@@ -5,7 +5,9 @@ import { filter } from 'rxjs';
 
 import { OverviewStore } from './overview/overview-store';
 import { formatBrl, monthName } from './shared/format';
+import { ToastHost } from './shared/toast';
 import { ImportDialog, ImportDialogStore } from './statement/import-dialog';
+import { TransactionDrawer } from './transaction/transaction-drawer';
 
 /**
  * Casca do app: barra lateral (navegacao, "A fazer" mes a mes, importar) + conteudo.
@@ -13,7 +15,7 @@ import { ImportDialog, ImportDialogStore } from './statement/import-dialog';
  */
 @Component({
   selector: 'app-root',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, ImportDialog],
+  imports: [RouterLink, RouterLinkActive, RouterOutlet, ImportDialog, TransactionDrawer, ToastHost],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })
@@ -26,7 +28,7 @@ export class App {
 
   protected readonly nav = [
     { path: '/mes', label: 'Mês', soon: false },
-    { path: '/transacoes', label: 'Transações', soon: true },
+    { path: '/transacoes', label: 'Transações', soon: false },
     { path: '/recorrentes', label: 'Recorrentes', soon: true },
   ];
 

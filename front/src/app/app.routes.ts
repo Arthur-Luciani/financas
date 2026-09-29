@@ -6,6 +6,7 @@ import { ReviewPage } from './review/review-page';
 import { SoonPage } from './shared/soon-page';
 import { ImportDialogStore } from './statement/import-dialog';
 import { MonthPage } from './transaction/month-page';
+import { TransactionsPage } from './transaction/transactions-page';
 
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'mes' },
@@ -16,14 +17,8 @@ export const routes: Routes = [
   { path: 'revisar', component: ReviewPage },
   { path: 'revisar/:period', component: ReviewPage },
   { path: 'categorias', component: CategoriesPage },
-  {
-    path: 'transacoes',
-    component: SoonPage,
-    data: {
-      title: 'Transações',
-      text: 'Todas as transações do mês, com busca por favorecido ou valor e filtros por categoria. Chega na próxima etapa.',
-    },
-  },
+  { path: 'transacoes', component: TransactionsPage },
+  { path: 'transacoes/:period', component: TransactionsPage },
   {
     path: 'recorrentes',
     component: SoonPage,

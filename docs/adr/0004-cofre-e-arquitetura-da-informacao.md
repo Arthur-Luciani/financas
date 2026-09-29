@@ -32,6 +32,9 @@ fios duplos de livro-caixa, com Libre Caslon Text nos números.
    (entradas − gasto total) e as categorias com as subcategorias.
 
 ## Consequências
-- Transações (lista com busca e filtros), a gaveta lateral de correção e os toasts vêm
-  na etapa seguinte. Até lá, a correção continua inline no Mês.
+- Etapa 2: tela Transações (busca e filtros no front, porque o volume de um mês é
+  pequeno), **gaveta lateral de correção** compartilhada entre o Mês e as Transações e
+  **toasts**. A gaveta mostra quantas transações o "sempre para este favorecido" alcança
+  (`GET /api/transactions/{id}/rule-scope`, com a mesma regra que a correção usa).
+  Entradas e estornos categorizados pelo sistema só mostram a explicação.
 - Recorrentes e anotações aparecem como "em breve", reservando o lugar no desenho.

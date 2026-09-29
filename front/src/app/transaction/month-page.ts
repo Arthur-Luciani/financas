@@ -2,21 +2,12 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { Router } from '@angular/router';
 
-import { CategoryStore } from '../category/category-store';
 import { OverviewStore } from '../overview/overview-store';
 import { capitalize, formatBrl, formatDayMonth, formatMoney, formatPeriod, monthName } from '../shared/format';
+import { MonthSwitcher } from '../shared/month-switcher';
 import { ImportDialogStore } from '../statement/import-dialog';
 import { KIND_LABELS, MonthSummary, Transaction, TransactionApi, payee } from './transaction-api';
-
-interface Editing {
-  transaction: Transaction;
-  /** categoria de topo escolhida no editor */
-  topId: number | null;
-  /** categoria final (topo ou subcategoria) */
-  categoryId: number | null;
-  extraordinary: boolean;
-  updateRule: boolean;
-}
+import { TransactionDrawerStore } from './transaction-drawer';
 
 /** Tons das categorias na barra empilhada, do maior gasto para o menor. */
 const SHADES = ['#6e2a27', '#241c19', '#b8914a', '#8a5a44', '#a3978d', '#c9b89a', '#ddd2c2'];
@@ -25,20 +16,20 @@ const UNCATEGORIZED = 'repeating-linear-gradient(135deg, #a3978d 0 4px, #d9d0c5 
 /**
  * A tela inicial: para onde foi o dinheiro no mes. Tarefas do mes (revisar, importar),
  * gasto do dia a dia com a barra por categoria, entradas e saldo, e o detalhe por
- * categoria/subcategoria com correcao clicando na transacao.
+ * categoria/subcategoria. Clicar numa transacao abre a gaveta de correcao.
  */
 @Component({
   selector: 'app-month-page',
-  imports: [NgTemplateOutlet],
+  imports: [NgTemplateOutlet, MonthSwitcher],
   templateUrl: './month-page.html',
   styleUrl: './month-page.css',
 })
 export class MonthPage {
   private readonly api = inject(TransactionApi);
   private readonly router = inject(Router);
-  protected readonly store = inject(CategoryStore);
   protected readonly overview = inject(OverviewStore);
   protected readonly importDialog = inject(ImportDialogStore);
+  protected readonly drawer = inject(TransactionDrawerStore);
 
   /** Parametro de rota `:period` ("2026-08"); sem ele, o ultimo mes importado. */
   readonly period = input<string>();
@@ -49,8 +40,6 @@ export class MonthPage {
   protected readonly withExtraordinary = signal(false);
   protected readonly openGroup = signal<number | null | undefined>(undefined);
   protected readonly openPart = signal<string | null>(null);
-  protected readonly editing = signal<Editing | null>(null);
-  protected readonly saving = signal(false);
 
   protected readonly title = computed(() => {
     const m = this.month();
@@ -65,9 +54,6 @@ export class MonthPage {
     const s = this.summary();
     return !!s && s.categories.length === 0 && s.incomes.length === 0 && s.pendingCount === 0;
   });
-
-  /** Seletor: os ultimos 6 meses (importados e buracos). */
-  protected readonly months = computed(() => (this.overview.overview()?.months ?? []).slice(-6));
 
   protected readonly pending = computed(() => {
     const m = this.month();
@@ -166,22 +152,14 @@ export class MonthPage {
     });
   });
 
-  /** Subcategorias ativas da categoria de topo escolhida no editor. */
-  protected readonly editingChildren = computed(() => {
-    const topId = this.editing()?.topId;
-    return this.store.tree().find((n) => n.category.id === topId)?.children ?? [];
-  });
-
   protected readonly payee = payee;
   protected readonly brl = formatBrl;
   protected readonly money = formatMoney;
   protected readonly dayMonth = formatDayMonth;
-  protected readonly periodLabel = formatPeriod;
   protected readonly monthName = monthName;
   protected readonly capitalize = capitalize;
 
   constructor() {
-    this.store.ensureLoaded();
     // recarrega o resumo quando o mes muda e sempre que a visao geral muda (import,
     // revisao, correcao chamam overview.refresh())
     effect((onCleanup) => {
@@ -204,10 +182,6 @@ export class MonthPage {
     return KIND_LABELS[t.kind];
   }
 
-  protected goMonth(period: string): void {
-    void this.router.navigate(['/mes', period]);
-  }
-
   protected review(): void {
     const m = this.month();
     void this.router.navigate(m ? ['/revisar', m] : ['/revisar']);
@@ -216,60 +190,9 @@ export class MonthPage {
   protected toggleGroup(categoryId: number | null): void {
     this.openGroup.set(this.openGroup() === categoryId ? undefined : categoryId);
     this.openPart.set(null);
-    this.editing.set(null);
   }
 
   protected togglePart(key: string): void {
     this.openPart.set(this.openPart() === key ? null : key);
-    this.editing.set(null);
-  }
-
-  protected edit(t: Transaction): void {
-    if (this.editing()?.transaction.id === t.id) {
-      this.editing.set(null);
-      return;
-    }
-    const category = this.store.get(t.categoryId);
-    this.editing.set({
-      transaction: t,
-      topId: category ? (category.parentId ?? category.id) : null,
-      categoryId: t.categoryId,
-      extraordinary: t.extraordinary,
-      updateRule: false,
-    });
-  }
-
-  /** Escolher uma categoria de topo no editor seleciona ela mesma ("geral"). */
-  protected pickTop(id: number): void {
-    this.patchEditing({ topId: id, categoryId: id });
-  }
-
-  protected patchEditing(change: Partial<Editing>): void {
-    const e = this.editing();
-    if (e) {
-      this.editing.set({ ...e, ...change });
-    }
-  }
-
-  protected save(): void {
-    const e = this.editing();
-    if (!e || e.categoryId === null || this.saving()) {
-      return;
-    }
-    this.saving.set(true);
-    this.api
-      .recategorize(e.transaction.id, {
-        categoryId: e.categoryId,
-        extraordinary: e.extraordinary,
-        updateRule: e.updateRule,
-      })
-      .subscribe({
-        next: () => {
-          this.saving.set(false);
-          this.editing.set(null);
-          this.overview.refresh();
-        },
-        error: () => this.saving.set(false),
-      });
   }
 }

@@ -98,6 +98,12 @@ class CategorizationApiIntegrationTest {
 		assertThat(next.get("status")).isEqualTo("IMPORTED");
 		assertThat(next.get("pendingCount")).isEqualTo(1);
 		assertThat(names(summary(client, "2026-09"))).containsExactly("Sem categoria", "Compras");
+
+		// "sempre para MERCADO EXEMPLO" agora alcanca agosto e setembro
+		Map<String, Object> scope = get(client, "/api/transactions/" + idOf(mercado) + "/rule-scope",
+				new ParameterizedTypeReference<>() {
+				});
+		assertThat(scope.get("count")).isEqualTo(2);
 	}
 
 	private static Map<String, Object> categorize(RestClient client, long id, long categoryId, boolean extraordinary,

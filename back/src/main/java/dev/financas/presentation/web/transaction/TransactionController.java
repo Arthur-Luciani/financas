@@ -55,6 +55,15 @@ public class TransactionController {
 		return Map.of("changed", changed);
 	}
 
+	/**
+	 * Quantas transacoes o "sempre para este favorecido" vai alcancar, para a tela mostrar
+	 * antes de salvar: {@code {"count": 4}}.
+	 */
+	@GetMapping("/{id}/rule-scope")
+	public Map<String, Integer> ruleScope(@PathVariable long id) {
+		return Map.of("count", recategorizeUseCase.ruleScope(id));
+	}
+
 	public record RecategorizeRequest(long categoryId, boolean extraordinary, boolean updateRule) {
 	}
 }

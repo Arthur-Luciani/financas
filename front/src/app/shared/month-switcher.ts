@@ -1,0 +1,75 @@
+import { Component, computed, inject, input } from '@angular/core';
+import { RouterLink } from '@angular/router';
+
+import { OverviewStore } from '../overview/overview-store';
+import { formatPeriod } from './format';
+
+/**
+ * Seletor dos ultimos meses com dados (e dos buracos, com um ponto), para as telas por
+ * mes. Cada botao leva a `<base>/<mes>` (ex.: /mes/2026-08, /transacoes/2026-08).
+ */
+@Component({
+  selector: 'app-month-switcher',
+  imports: [RouterLink],
+  template: `
+    @if (months().length > 1) {
+      <nav class="months">
+        @for (m of months(); track m.period) {
+          <a [routerLink]="[base(), m.period]" [class.on]="m.period === current()">
+            @if (!m.imported) {
+              <span class="missing-dot" title="Extrato não importado"></span>
+            }
+            {{ label(m.period) }}
+          </a>
+        }
+      </nav>
+    }
+  `,
+  styles: `
+    .months {
+      display: flex;
+      gap: 4px;
+      background: rgba(36, 28, 25, 0.05);
+      padding: 4px;
+      border-radius: var(--radius);
+      flex-wrap: wrap;
+    }
+    a {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      border-radius: var(--radius);
+      padding: 8px 14px;
+      font-size: 14px;
+      font-weight: 600;
+      color: #7a6e66;
+      text-decoration: none;
+    }
+    a:hover {
+      color: var(--ink);
+    }
+    a.on {
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: 0 1px 3px rgba(36, 28, 25, 0.1);
+    }
+    .missing-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--warn-dot);
+    }
+  `,
+})
+export class MonthSwitcher {
+  private readonly overview = inject(OverviewStore);
+
+  /** rota base ("/mes", "/transacoes") */
+  readonly base = input.required<string>();
+  /** mes selecionado ("2026-08") */
+  readonly current = input<string | null>(null);
+
+  /** os ultimos 6 meses (importados e buracos) */
+  protected readonly months = computed(() => (this.overview.overview()?.months ?? []).slice(-6));
+  protected readonly label = formatPeriod;
+}
