@@ -1,0 +1,98 @@
+/* Paleta e tipografia do prototipo "Para onde foi" (Claude Design). */
+:root {
+  --bg: #f5f4ef;
+  --bg-sidebar: #f0efe9;
+  --surface: #fffefb;
+  --ink: #1d1c19;
+  --ink-soft: #6d6a62;
+  --ink-muted: #8a877e;
+  --line: rgba(30, 28, 20, 0.08);
+  --line-strong: rgba(30, 28, 20, 0.15);
+  --green: #4c7a68;
+  --green-ink: #3f6d5b;
+  --green-soft: #e5ede8;
+  --warn-bg: #faf5e8;
+  --warn-line: #e8dcbf;
+  --warn-ink: #6b5320;
+  --error-bg: #fbf1ec;
+  --error-line: #ecd3c8;
+  --error-ink: #8f4430;
+  --serif: 'Instrument Serif', Georgia, serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: 'Hanken Grotesk', system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+
+button {
+  font-family: inherit;
+}
+
+a {
+  color: var(--green-ink);
+}
+
+.page-step {
+  font-size: 13px;
+  color: #7a776e;
+  margin-bottom: 6px;
+}
+
+h1 {
+  margin: 0;
+  font-size: 32px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.lead {
+  margin: 8px 0 0;
+  color: var(--ink-soft);
+  font-size: 15px;
+  line-height: 1.5;
+  max-width: 520px;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 26px 28px;
+}
+
+.btn {
+  border: 0;
+  border-radius: 10px;
+  padding: 12px 20px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  background: var(--ink);
+  color: #fff;
+  text-decoration: none;
+  display: inline-block;
+}
+
+.btn:disabled {
+  background: #b9b6ab;
+  cursor: default;
+}
+
+.btn-green {
+  background: var(--green);
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+}

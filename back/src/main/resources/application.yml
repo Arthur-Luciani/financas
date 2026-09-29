@@ -1,0 +1,19 @@
+financas:
+  data:
+    # Arquivo SQLite. Fica fora da pasta do projeto/jar de proposito (nao se perde em
+    # rebuilds e nunca vai para o Git). Sobrescreva com a variavel de ambiente
+    # FINANCAS_DATA_DBPATH ou -Dfinancas.data.db-path=... se quiser outro local.
+    db-path: "${user.home}/.financas/financas.db"
+
+server:
+  port: 8081
+
+spring:
+  application:
+    name: financas
+  flyway:
+    enabled: true
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 12MB
