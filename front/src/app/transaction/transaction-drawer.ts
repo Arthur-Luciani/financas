@@ -1,7 +1,5 @@
-import { NgTemplateOutlet } from '@angular/common';
 import { Component, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Observable, of, switchMap } from 'rxjs';
 
 import { CategoryStore } from '../category/category-store';
 import { OverviewStore } from '../overview/overview-store';
@@ -31,19 +29,17 @@ interface Draft {
   categoryId: number | null;
   extraordinary: boolean;
   scope: 'only' | 'always';
-  /** anotacao do usuario (editavel em qualquer transacao) */
-  note: string;
 }
 
 /**
  * Gaveta lateral para corrigir uma transacao: categoria (com subcategoria ou "Geral"),
  * escopo ("so esta" ou "sempre para o favorecido", com quantas transacoes alcanca) e
- * extraordinario, e a anotacao do usuario. Entradas e estornos que o sistema categorizou
- * sozinho so mostram a explicacao (mas aceitam anotacao). Montada uma vez na casca do app.
+ * extraordinario. A anotacao aparece so para leitura. Entradas e estornos que o sistema
+ * categorizou sozinho so mostram a explicacao. Tudo cabe na altura da tela, sem scroll.
+ * Montada uma vez na casca do app.
  */
 @Component({
   selector: 'app-transaction-drawer',
-  imports: [NgTemplateOutlet],
   templateUrl: './transaction-drawer.html',
   styleUrl: './transaction-drawer.css',
   host: { '(document:keydown.escape)': 'close()' },
@@ -114,7 +110,6 @@ export class TransactionDrawer {
       categoryId: t.categoryId,
       extraordinary: t.extraordinary,
       scope: 'only',
-      note: t.note ?? '',
     });
     this.error.set(null);
     this.scopeCount.set(null);
@@ -131,41 +126,18 @@ export class TransactionDrawer {
     }
   }
 
-  /** A anotacao mudou em relacao ao que esta salvo? */
-  protected noteChanged(t: Transaction, d: Draft): boolean {
-    return (d.note.trim() || null) !== (t.note || null);
-  }
-
-  /**
-   * Salva a anotacao (se mudou) e, quando a transacao e editavel e tem categoria
-   * escolhida, a categoria/escopo/extraordinario.
-   */
+  /** Salva a categoria, o escopo e o extraordinario. */
   protected save(): void {
     const t = this.current();
     const d = this.draft();
-    if (!t || !d || this.saving()) {
+    if (!t || !d || this.saving() || this.infoOnly() || d.categoryId === null) {
       return;
     }
-    const withCategory = !this.infoOnly() && d.categoryId !== null;
-    const noteChanged = this.noteChanged(t, d);
-    if (!withCategory && !noteChanged) {
-      return;
-    }
-    const note$: Observable<unknown> = noteChanged ? this.api.setNote(t.id, d.note.trim()) : of(null);
     this.saving.set(true);
-
-    if (!withCategory) {
-      note$.subscribe({
-        next: () => this.done(`Anotação salva: ${payee(t)}`, d.note.trim() ? `📝 ${d.note.trim()}` : 'Anotação removida.'),
-        error: (e: HttpErrorResponse) => this.fail(e),
-      });
-      return;
-    }
-
     const always = d.scope === 'always';
-    const categoryId = d.categoryId as number;
-    note$
-      .pipe(switchMap(() => this.api.recategorize(t.id, { categoryId, extraordinary: d.extraordinary, updateRule: always })))
+    const categoryId = d.categoryId;
+    this.api
+      .recategorize(t.id, { categoryId, extraordinary: d.extraordinary, updateRule: always })
       .subscribe({
         next: (r) => {
           const label = this.categories.label(categoryId);

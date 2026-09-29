@@ -44,7 +44,8 @@ financas/
   (e subcategoria) e por tipo (gastos, sem categoria, extraordinários, entradas, não é
   gasto); rendimentos somados numa linha.
 - **Gaveta de correção** (Mês e Transações): categoria/subcategoria e escopo, com
-  quantas transações o "sempre" alcança; entradas e estornos só explicam. Toast ao salvar.
+  quantas transações o "sempre" alcança; entradas e estornos só explicam. Cabe na altura
+  da tela, sem scroll; o "extraordinário" tem uma dica (?). Toast ao salvar.
   Correção de categoria clicando na transação ("só esta" ou
   "sempre para este favorecido").
 - **Categorias** (tela própria e atalho `N` na revisão): criar, renomear, reordenar (a
@@ -57,7 +58,7 @@ financas/
 - **Anotações rápidas (ADR-0006):** no import, cole as notas do mês ("390 aula de
   bateria"); o app associa pelo valor (e data, se houver). Valor repetido: você escolhe
   entre as candidatas. A anotação aparece na revisão, nas Transações, no Mês e na gaveta
-  (onde também dá para editar).
+  (só para leitura).
 - **Recorrentes (ADR-0007):** detectados sozinhos (mesmo favorecido, valor e dia parecidos,
   na maioria dos meses); "comprometido todo mês" e quanto do dia a dia foi recorrente;
   "provável" com só 2 meses; "não é recorrente" para falso positivo.
