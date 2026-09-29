@@ -26,4 +26,5 @@ costuma escrever (bloco de notas, WhatsApp para si mesmo).
 
 ## Consequências
 - `POST /api/notes/{mês}` associa; `PUT /api/transactions/{id}/note` define ou remove
-  (escolha entre candidatas e edição na gaveta).
+  (escolha entre candidatas). Desde 2026-09-29 a gaveta só mostra a anotação, sem
+  editar: o campo pesava na gaveta, que precisa caber na tela sem scroll.

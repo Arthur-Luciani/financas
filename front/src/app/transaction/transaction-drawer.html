@@ -3,57 +3,46 @@
   <aside class="drawer" role="dialog" aria-label="Corrigir transação">
     <div class="head">
       <div class="head-text">
-        <div class="meta">{{ dayMonth(t.date) }} · {{ kindLabels[t.kind] }}</div>
+        <div class="meta">
+          {{ dayMonth(t.date) }} · {{ kindLabels[t.kind] }}
+          @if (t.note) {
+            <span class="note">· 📝 {{ t.note }}</span>
+          }
+        </div>
         <div class="payee">{{ payee(t) }}</div>
       </div>
+      <div class="value">{{ t.amount > 0 ? '+' : '−' }}{{ brl(t.amount) }}</div>
       <button class="close" (click)="close()" aria-label="Fechar">×</button>
     </div>
-    <div class="value">{{ t.amount > 0 ? '+' : '−' }}{{ brl(t.amount) }}</div>
 
     @if (infoOnly()) {
       <div class="info">{{ explanation() }}</div>
-      @if (draft(); as d) {
-        <ng-container [ngTemplateOutlet]="noteField" [ngTemplateOutletContext]="{ $implicit: d }" />
-        <div class="actions">
-          <button class="btn" [disabled]="!noteChanged(t, d) || saving()" (click)="save()">Salvar anotação</button>
-          <button class="btn btn-ghost" (click)="close()">Fechar</button>
-        </div>
-      }
+      <div class="actions">
+        <button class="btn btn-ghost" (click)="close()">Fechar</button>
+      </div>
     } @else if (draft(); as d) {
-      <ng-container [ngTemplateOutlet]="noteField" [ngTemplateOutletContext]="{ $implicit: d }" />
-
       <div class="block">
         <div class="section-title">Categoria</div>
         <div class="cats">
           @for (n of categories.tree(); track n.category.id) {
-            <div class="cat">
-              <button class="cat-btn" [class.selected]="d.topId === n.category.id" (click)="pickTop(n.category.id)">
-                <span>{{ n.category.name }}</span>
-                @if (d.topId === n.category.id) {
-                  <span class="mark">
-                    @if (d.categoryId !== n.category.id) {
-                      › {{ categories.get(d.categoryId)?.name }}
-                    } @else {
-                      ✓
-                    }
-                  </span>
-                }
-              </button>
-              @if (d.topId === n.category.id && children().length > 0) {
-                <div class="subs">
-                  <button class="sub" [class.on]="d.categoryId === n.category.id" (click)="patch({ categoryId: n.category.id })">
-                    Geral
-                  </button>
-                  @for (c of children(); track c.id) {
-                    <button class="sub" [class.on]="d.categoryId === c.id" (click)="patch({ categoryId: c.id })">
-                      {{ c.name }}
-                    </button>
-                  }
-                </div>
+            <button class="cat-btn" [class.selected]="d.topId === n.category.id" (click)="pickTop(n.category.id)">
+              <span class="cat-name">{{ n.category.name }}</span>
+              @if (d.topId === n.category.id && d.categoryId === n.category.id) {
+                <span class="mark">✓</span>
               }
-            </div>
+            </button>
           }
         </div>
+        @if (children().length > 0) {
+          <div class="subs">
+            <button class="sub" [class.on]="d.categoryId === d.topId" (click)="patch({ categoryId: d.topId })">Geral</button>
+            @for (c of children(); track c.id) {
+              <button class="sub" [class.on]="d.categoryId === c.id" (click)="patch({ categoryId: c.id })">
+                {{ c.name }}
+              </button>
+            }
+          </div>
+        }
       </div>
 
       @if (t.counterpartyKey) {
@@ -63,7 +52,7 @@
             <span class="radio"><span></span></span>
             <span class="scope-text">
               <span class="scope-label">Só esta</span>
-              <span class="scope-sub">Corrige esta transação e não mexe na regra.</span>
+              <span class="scope-sub">Não mexe na regra.</span>
             </span>
           </button>
           <button class="scope" [class.on]="d.scope === 'always'" [class.discouraged]="!t.rememberByDefault" (click)="patch({ scope: 'always' })">
@@ -74,9 +63,9 @@
                 @if (!t.rememberByDefault) {
                   Favorecido genérico: melhor corrigir item a item.
                 } @else if (scopeCount(); as n) {
-                  Corrige a regra aprendida e {{ n === 1 ? 'esta transação' : 'as ' + n + ' transações deste favorecido' }}.
+                  Corrige a regra e {{ n === 1 ? 'esta transação' : n + ' transações' }}.
                 } @else {
-                  Corrige a regra aprendida e as transações deste favorecido.
+                  Corrige a regra e as transações deste favorecido.
                 }
               </span>
             </span>
@@ -84,33 +73,29 @@
         </div>
       }
 
-      <button class="toggle-extra" [class.on]="d.extraordinary" (click)="patch({ extraordinary: !d.extraordinary })">
-        <span class="box">{{ d.extraordinary ? '✓' : '' }}</span>
-        Extraordinário
-      </button>
+      <div class="extra-row">
+        <button class="toggle-extra" [class.on]="d.extraordinary" (click)="patch({ extraordinary: !d.extraordinary })">
+          <span class="box">{{ d.extraordinary ? '✓' : '' }}</span>
+          Extraordinário
+        </button>
+        <span class="tip" tabindex="0" aria-label="O que é extraordinário?" aria-describedby="extra-tip">
+          ?
+          <span class="tip-bubble" id="extra-tip" role="tooltip">
+            Gasto fora da rotina, como comprar um instrumento ou consertar o carro. Continua na
+            categoria, mas fica fora do gasto do <b>dia a dia</b> e dos recorrentes. Só entra no
+            total <b>com extraordinários</b>.
+          </span>
+        </span>
+      </div>
 
       @if (error(); as err) {
         <div class="error">{{ err }}</div>
       }
 
       <div class="actions">
-        <button class="btn" [disabled]="(d.categoryId === null && !noteChanged(t, d)) || saving()" (click)="save()">
-          Salvar
-        </button>
+        <button class="btn" [disabled]="d.categoryId === null || saving()" (click)="save()">Salvar</button>
         <button class="btn btn-ghost" (click)="close()">Cancelar</button>
       </div>
     }
   </aside>
 }
-
-<ng-template #noteField let-d>
-  <label class="block note-field">
-    <span class="section-title">Anotação</span>
-    <input
-      maxlength="120"
-      placeholder="Ex.: aula de bateria"
-      [value]="d.note"
-      (input)="patch({ note: $any($event.target).value })"
-    />
-  </label>
-</ng-template>
