@@ -26,19 +26,19 @@ class IgnoredRecurringRepositoryImpl implements IgnoredRecurringRepository {
 
 	@Override
 	public Set<String> findAll() {
-		return new HashSet<>(jdbc.sql("SELECT counterparty_key FROM recurring_ignored").query(String.class).list());
+		return new HashSet<>(jdbc.sql("SELECT group_key FROM recurring_ignored").query(String.class).list());
 	}
 
 	@Override
-	public void add(String counterpartyKey) {
-		jdbc.sql("INSERT OR IGNORE INTO recurring_ignored (counterparty_key, created_at) VALUES (:key, :now)")
-			.param("key", counterpartyKey)
+	public void add(String groupKey) {
+		jdbc.sql("INSERT OR IGNORE INTO recurring_ignored (group_key, created_at) VALUES (:key, :now)")
+			.param("key", groupKey)
 			.param("now", DateTimeFormatter.ISO_INSTANT.format(Instant.now()))
 			.update();
 	}
 
 	@Override
-	public void remove(String counterpartyKey) {
-		jdbc.sql("DELETE FROM recurring_ignored WHERE counterparty_key = :key").param("key", counterpartyKey).update();
+	public void remove(String groupKey) {
+		jdbc.sql("DELETE FROM recurring_ignored WHERE group_key = :key").param("key", groupKey).update();
 	}
 }

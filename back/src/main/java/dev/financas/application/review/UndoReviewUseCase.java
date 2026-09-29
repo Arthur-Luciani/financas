@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 import dev.financas.application.payee.PayeeReclassifier;
 import dev.financas.application.payee.PayeeRepository;
 import dev.financas.application.transaction.TransactionRepository;
+import dev.financas.domain.payee.Payee;
 import dev.financas.domain.transaction.Transaction;
 
 /**
@@ -47,8 +48,9 @@ public class UndoReviewUseCase {
 				}
 				else {
 					Instant now = Instant.now();
-					payeeRepository.save(payee.withNickname(change.previousNickname(), now)
-						.withDefaultCategory(change.previousDefaultCategoryId(), now));
+					Payee restored = payee.withNickname(change.previousNickname(), now)
+						.withDefaultCategory(change.previousDefaultCategoryId(), now);
+					payeeRepository.save(change.ruleAdded() ? restored.withoutFirstRule(now) : restored);
 				}
 				payeeReclassifier.reapply(keys);
 			});

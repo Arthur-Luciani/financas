@@ -184,10 +184,62 @@
   cursor: default;
 }
 
-.name-scope {
+.scope-chips {
   display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.chip-scope:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.scope-detail {
+  font-size: 12.5px;
+  color: #7a6e66;
+  line-height: 1.45;
+  min-height: 18px;
+}
+
+.scope-detail .warn {
+  color: var(--warn-ink);
+}
+
+.cond {
+  display: flex;
+  align-items: center;
   gap: 6px;
   flex-wrap: wrap;
+  color: var(--ink-soft);
+  margin-bottom: 3px;
+}
+
+.money {
+  width: 68px;
+  border: 1px solid rgba(36, 28, 25, 0.16);
+  border-radius: var(--radius);
+  background: var(--surface);
+  padding: 4px 7px;
+  font-size: 13px;
+  color: var(--ink);
+  text-align: right;
+  outline: none;
+}
+
+.money:focus {
+  border-color: var(--ink-muted);
+}
+
+.only-desc {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 170px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
 }
 
 .chip-scope {
@@ -195,7 +247,7 @@
   background: var(--surface);
   color: var(--ink);
   border-radius: var(--radius);
-  padding: 6px 12px;
+  padding: 5px 10px;
   font-size: 13px;
   cursor: pointer;
   max-width: 100%;
@@ -254,15 +306,17 @@
 }
 
 .extra-row {
+  margin-left: auto;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .toggle-extra {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  white-space: nowrap;
   border: 1px solid rgba(36, 28, 25, 0.12);
   background: transparent;
   color: var(--ink-soft);
@@ -316,8 +370,7 @@
 .tip-bubble {
   position: absolute;
   bottom: calc(100% + 8px);
-  left: 50%;
-  transform: translateX(-50%);
+  right: -6px;
   width: 260px;
   padding: 10px 12px;
   border-radius: var(--radius);
@@ -348,6 +401,7 @@
 /* os botoes ficam sempre no pe da gaveta */
 .actions {
   display: flex;
+  align-items: center;
   gap: 10px;
   margin-top: auto;
   padding-top: 4px;

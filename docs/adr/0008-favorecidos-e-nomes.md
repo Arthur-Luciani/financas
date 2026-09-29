@@ -1,7 +1,7 @@
 # ADR-0008: Favorecidos, regras com condição e o nome da transação
 
 ## Status
-Aceito (2026-09-29). Entregas 1 (nome manual) e 2 (favorecido) feitas; entrega 3 a fazer. Evolui o ADR-0002 (a regra deixa de ser só "favorecido → categoria")
+Aceito (2026-09-29). As três entregas estão feitas. Evolui o ADR-0002 (a regra deixa de ser só "favorecido → categoria")
 e muda o agrupamento do ADR-0007.
 
 ## Contexto
@@ -289,8 +289,15 @@ Pacotes (ADR-0001): o agregado `rule` vira `payee` em todas as camadas
    favorecido genérico; o desfazer restaura o cadastro de antes (`ReviewResult.payeeChange`)
    e reaplica. As regras antigas viraram favorecidos com a mesma categoria padrão. A
    tabela `payee_rule` e a mudança em `recurring_ignored` ficam para a V9 (entrega 3).
-3. **Regras com condição.** `PayeeRule`, escopo "sempre que for R$ X", reaplicação,
-   regras na tela Favorecidos, recorrentes pela identidade. Resolve o futebol.
+3. **Regras com condição** (feita). V9, `PayeeRule` (lista ordenada no agregado
+   `Payee`), escopo "Quando for R$ X" na gaveta (`POST /api/transactions/{id}/rule`, com
+   faixa editável e "só esta descrição"; a regra nova vai na frente), `L` com três
+   estados na revisão (`scope` `AMOUNT`; o desfazer tira a regra), regras na tela
+   Favorecidos (`PUT /api/payees/{id}/rules`, com quantas casam hoje) e recorrentes pela
+   identidade. Diferenças do desenho: a regra não tem id estável (a lista é trocada
+   inteira), então a identidade do recorrente é `payee:{id}:{NOME DA REGRA}` e não
+   `rule:{id}`; e `payeeName` na API é sempre o nome do favorecido (apelido ou extrato),
+   não o nome da regra. Resolve o futebol.
 
 Cada entrega atualiza `docs/dominio.md`, que descreve o que existe, não o que foi planejado.
 

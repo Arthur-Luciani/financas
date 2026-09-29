@@ -22,8 +22,10 @@ public record ReviewResult(List<Long> transactionIds, boolean titleChanged, Stri
 	 * @param created                   foi cadastrado por esta decisao (o desfazer apaga)
 	 * @param previousNickname          apelido de antes
 	 * @param previousDefaultCategoryId categoria padrao de antes
+	 * @param ruleAdded                 a decisao pos uma regra na frente das outras
+	 *                                  ("sempre que for R$ X"); o desfazer a tira
 	 */
 	public record PayeeChange(long payeeId, boolean created, String previousNickname,
-			Long previousDefaultCategoryId) {
+			Long previousDefaultCategoryId, boolean ruleAdded) {
 	}
 }

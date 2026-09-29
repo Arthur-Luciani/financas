@@ -43,21 +43,21 @@ public class RecurringController {
 		return RecurringResponse.from(getRecurringUseCase.execute(period), getPayeeBookUseCase.execute());
 	}
 
-	/** "Nao e recorrente": {@code {"counterpartyKey": "..."}}. */
+	/** "Nao e recorrente": {@code {"groupKey": "payee:3:FUTEBOL"}}. */
 	@PostMapping("/ignore")
 	public ResponseEntity<Void> ignore(@RequestBody KeyRequest request) {
-		ignoredRepository.add(request.counterpartyKey());
+		ignoredRepository.add(request.groupKey());
 		return ResponseEntity.noContent().build();
 	}
 
 	/** Desfaz o "nao e recorrente". */
 	@PostMapping("/restore")
 	public ResponseEntity<Void> restore(@RequestBody KeyRequest request) {
-		ignoredRepository.remove(request.counterpartyKey());
+		ignoredRepository.remove(request.groupKey());
 		return ResponseEntity.noContent().build();
 	}
 
-	public record KeyRequest(String counterpartyKey) {
+	public record KeyRequest(String groupKey) {
 	}
 
 	/**
@@ -81,11 +81,14 @@ public class RecurringController {
 	 * @param paidAmount quanto saiu no mes de referencia; nulo se nao apareceu nele
 	 * @param confident  false com so 2 meses de historico ("provavel")
 	 */
-	public record Item(String counterpartyKey, TransactionResponse latest, BigDecimal typicalAmount,
+	public record Item(String groupKey, String name, TransactionResponse latest, BigDecimal typicalAmount,
 			List<YearMonth> months, BigDecimal paidAmount, LocalDate paidOn, boolean confident) {
 
 		static Item from(RecurringPayment p, BigDecimal paidAmount, LocalDate paidOn, PayeeBook book) {
-			return new Item(p.counterpartyKey(), TransactionResponse.from(p.latest(), book), p.typicalAmount(), p.months(),
+			// o nome do grupo: o da regra que agrupou, o apelido ou o do extrato (sem o nome
+			// que o usuario deu so a ultima ocorrencia)
+			return new Item(p.groupKey(), book.nameOf(p.latest().withTitle(null)).name(),
+					TransactionResponse.from(p.latest(), book), p.typicalAmount(), p.months(),
 					paidAmount, paidOn, p.confident());
 		}
 	}

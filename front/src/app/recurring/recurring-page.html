@@ -59,11 +59,11 @@
           <span>Em {{ monthName(d.period) }}</span>
           <span></span>
         </div>
-        @for (i of d.items; track i.counterpartyKey) {
+        @for (i of d.items; track i.groupKey) {
           <div class="row">
             <button class="who" (click)="drawer.open(i.latest)">
               <span class="name">
-                {{ payee(i.latest) }}
+                {{ payee(i) }}
                 @if (!i.confident) {
                   <span class="probable" title="Apareceu em 2 meses. Com o 3º mês fica mais certo.">provável</span>
                 }
@@ -107,9 +107,9 @@
         </button>
         @if (showIgnored()) {
           <div class="card ignored-list">
-            @for (i of d.ignored; track i.counterpartyKey) {
+            @for (i of d.ignored; track i.groupKey) {
               <div class="ignored-row">
-                <span>{{ payee(i.latest) }} · {{ brl(i.typicalAmount) }}</span>
+                <span>{{ payee(i) }} · {{ brl(i.typicalAmount) }}</span>
                 <button class="restore" (click)="restore(i)">Restaurar</button>
               </div>
             }

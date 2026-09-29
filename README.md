@@ -69,6 +69,13 @@ financas/
   conta sua vai para "Não é gasto"). Tela própria para conferir, juntar nomes cortados
   pelo banco (a tela sugere) e separar. Toda mudança é reaplicada nas transações que
   seguiam o cadastro; as escolhidas a mão ficam.
+- **Regras com condição (ADR-0008):** "quando for R$ 55 para o Matheus, é Futebol" sem
+  que o churrasco vire futebol. Na gaveta, o escopo "Quando for R$ X" (valor exato ou
+  faixa, e opcionalmente a descrição do extrato) dá nome e categoria; na revisão, o `L`
+  alterna entre não lembrar, lembrar para o favorecido e lembrar quando for o mesmo valor.
+  Na tela Favorecidos dá para criar, reordenar e excluir regras (a primeira que casar
+  vale). Faixa serve para o salário, que varia com os descontos. Os recorrentes agrupam
+  pela regra: o futebol é um recorrente próprio.
 - **Recorrentes (ADR-0007):** detectados sozinhos (mesmo favorecido, valor e dia parecidos,
   na maioria dos meses); "comprometido todo mês" e quanto do dia a dia foi recorrente;
   "provável" com só 2 meses; "não é recorrente" para falso positivo.
@@ -88,7 +95,9 @@ financas/
 | `PUT` | `/api/payees/{id}` | Apelido, categoria padrão e "sou eu" |
 | `POST` | `/api/payees/{id}/merge` | Junta outro favorecido (ou chave) neste |
 | `DELETE` | `/api/payees/{id}/aliases/{key}` | Separa um nome do extrato |
-| `GET` | `/api/transactions/{id}/rule-scope` | Quantas transações o "sempre para este favorecido" alcança |
+| `PUT` | `/api/payees/{id}/rules` | Troca as regras com condição (a ordem é a prioridade) |
+| `POST` | `/api/transactions/{id}/rule` | "Quando for R$ X": cria a regra a partir da transação |
+| `GET` | `/api/transactions/{id}/rule-scope` | Quantas transações o "sempre para" alcança (com `amountMin`/`amountMax`/`description`, a regra "quando for") |
 | `PATCH` | `/api/transactions/{id}` | Corrige a categoria (`updateRule` também corrige a regra) |
 | `GET` | `/api/categories` | Todas as categorias (inclusive arquivadas), topo primeiro |
 | `POST` | `/api/categories` | Cria categoria (`parentId` = subcategoria) |

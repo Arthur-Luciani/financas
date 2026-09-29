@@ -17,13 +17,13 @@ import dev.financas.domain.transaction.Transaction;
  * @param note              anotacao do usuario ("aula de bateria"); nula se nao ha
  * @param title             nome dado pelo usuario a esta transacao ("Churrasco"); nulo se
  *                          nao ha
- * @param name              o nome para a tela: o dado pelo usuario, o apelido do
- *                          favorecido ou o que o extrato diz
- * @param payeeName         o nome sem o dado pelo usuario: o apelido ou o do extrato
+ * @param name              o nome para a tela: o dado pelo usuario, o da regra do
+ *                          favorecido que casou, o apelido ou o que o extrato diz
+ * @param payeeName         o nome do favorecido: o apelido ou o do extrato
  * @param originalName      o que o extrato diz: favorecido, a descricao se nao ha
  *                          favorecido, ou "Rendimento da aplicacao"
- * @param nameSource        de onde veio {@code name}: {@code MANUAL}, {@code NICKNAME} ou
- *                          {@code ORIGINAL}
+ * @param nameSource        de onde veio {@code name}: {@code MANUAL}, {@code RULE},
+ *                          {@code NICKNAME} ou {@code ORIGINAL}
  * @param payeeId           favorecido cadastrado; nulo se a chave nao tem cadastro
  * @param genericPayee      favorecido generico (PIX Marketplace): nao pode ter categoria
  *                          padrao

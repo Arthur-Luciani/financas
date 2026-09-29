@@ -25,6 +25,7 @@ export interface ReviewResult {
     created: boolean;
     previousNickname: string | null;
     previousDefaultCategoryId: number | null;
+    ruleAdded: boolean;
   } | null;
 }
 
@@ -40,7 +41,13 @@ export class ReviewApi {
 
   categorize(
     transactionId: number,
-    decision: { categoryId: number; extraordinary: boolean; remember: boolean; title?: string },
+    decision: {
+      categoryId: number;
+      extraordinary: boolean;
+      /** so este item; lembrar para o favorecido; lembrar quando for o mesmo valor */
+      scope: 'ONLY_THIS' | 'PAYEE' | 'AMOUNT';
+      title?: string;
+    },
   ): Observable<ReviewResult> {
     return this.http.post<ReviewResult>(`/api/review/${transactionId}`, decision);
   }

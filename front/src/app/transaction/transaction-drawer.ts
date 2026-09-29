@@ -5,7 +5,7 @@ import { Observable, map, of, switchMap } from 'rxjs';
 
 import { CategoryStore } from '../category/category-store';
 import { OverviewStore } from '../overview/overview-store';
-import { formatBrl, formatDayMonth } from '../shared/format';
+import { formatBrl, formatDayMonth, formatMoney, parseMoney } from '../shared/format';
 import { ToastStore } from '../shared/toast';
 import { KIND_LABELS, MAX_TITLE_LENGTH, Transaction, TransactionApi } from './transaction-api';
 import { autoExplanation, classify } from './transaction-view';
@@ -30,19 +30,26 @@ interface Draft {
   /** categoria final (topo = "Geral", ou subcategoria) */
   categoryId: number | null;
   extraordinary: boolean;
-  scope: 'only' | 'always';
+  /** so esta; sempre para o favorecido; quando for este valor (regra com condicao) */
+  scope: 'only' | 'always' | 'amount';
   /** o que esta no campo Nome (comeca com o nome atual) */
   name: string;
+  /** condicao da regra "quando for": faixa de valor como digitada ("55,00") */
+  amountMin: string;
+  amountMax: string;
+  /** a regra so vale para a descricao do extrato desta transacao ("PIX ENVIADO") */
+  onlyDescription: boolean;
 }
 
 /**
  * Gaveta lateral para corrigir uma transacao: nome (o titulo se edita no lugar),
  * categoria (com subcategoria ou "Geral"), escopo e extraordinario. O escopo vale para os
- * dois: "so esta" (nome e categoria so desta transacao) ou "sempre para o favorecido"
- * (apelido e categoria padrao do cadastro, com quantas transacoes alcanca; ADR-0008). A
- * anotacao aparece so para leitura. Entradas e estornos que o sistema categorizou sozinho
- * so explicam a categoria, mas aceitam nome. Tudo cabe na altura da tela, sem scroll.
- * Montada uma vez na casca do app.
+ * dois (ADR-0008): "so esta" (nome e categoria so desta transacao), "sempre para o
+ * favorecido" (apelido e categoria padrao do cadastro) ou "quando for R$ X" (regra com
+ * condicao: valor exato ou faixa, e opcionalmente a descricao do extrato), com quantas
+ * transacoes cada um alcanca. A anotacao aparece so para leitura. Entradas e estornos que
+ * o sistema categorizou sozinho so explicam a categoria, mas aceitam nome. Tudo cabe na
+ * altura da tela, sem scroll. Montada uma vez na casca do app.
  */
 @Component({
   selector: 'app-transaction-drawer',
@@ -59,8 +66,10 @@ export class TransactionDrawer {
   protected readonly categories = inject(CategoryStore);
 
   protected readonly draft = signal<Draft | null>(null);
-  /** quantas transacoes o "sempre" alcanca (null enquanto carrega) */
-  protected readonly scopeCount = signal<number | null>(null);
+  /** quantas transacoes o "sempre para" alcanca (null enquanto carrega) */
+  protected readonly payeeScopeCount = signal<number | null>(null);
+  /** quantas a regra "quando for" alcanca, com a condicao atual (null enquanto carrega) */
+  protected readonly amountScopeCount = signal<number | null>(null);
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
 
@@ -88,9 +97,43 @@ export class TransactionDrawer {
   protected readonly brl = formatBrl;
   protected readonly dayMonth = formatDayMonth;
 
+  /** A condicao da regra "quando for", ja entendida; null se a tela nao esta nela. */
+  private readonly condition = computed(() => {
+    const t = this.current();
+    const d = this.draft();
+    if (!t || !d || d.scope !== 'amount') {
+      return null;
+    }
+    return {
+      amountMin: parseMoney(d.amountMin),
+      amountMax: parseMoney(d.amountMax),
+      description: d.onlyDescription ? t.description : null,
+    };
+  });
+
+  /** O que ha de errado na condicao digitada; null se esta boa. */
+  protected readonly conditionError = computed(() => {
+    const t = this.current();
+    const c = this.condition();
+    if (!t || !c) {
+      return null;
+    }
+    if (Number.isNaN(c.amountMin) || Number.isNaN(c.amountMax)) {
+      return 'Não entendi o valor. Use algo como 55 ou 1.234,50.';
+    }
+    if (c.amountMin !== null && c.amountMax !== null && c.amountMin > c.amountMax) {
+      return 'O primeiro valor é maior que o segundo.';
+    }
+    const value = Math.abs(t.amount);
+    if ((c.amountMin !== null && value < c.amountMin) || (c.amountMax !== null && value > c.amountMax)) {
+      return `A faixa não inclui esta transação (${formatBrl(value)}).`;
+    }
+    return null;
+  });
+
   constructor() {
     this.categories.ensureLoaded();
-    // cada transacao aberta comeca um rascunho novo e busca o alcance do "sempre"
+    // cada transacao aberta comeca um rascunho novo e busca o alcance do "sempre para"
     effect((onCleanup) => {
       const t = this.current();
       if (!t) {
@@ -98,9 +141,20 @@ export class TransactionDrawer {
       }
       untracked(() => this.startDraft(t));
       if (t.counterpartyKey) {
-        const sub = this.api.ruleScope(t.id).subscribe((r) => this.scopeCount.set(r.count));
+        const sub = this.api.ruleScope(t.id).subscribe((r) => this.payeeScopeCount.set(r.count));
         onCleanup(() => sub.unsubscribe());
       }
+    });
+    // o alcance da regra "quando for" acompanha a condicao digitada
+    effect((onCleanup) => {
+      const t = this.current();
+      const c = this.condition();
+      this.amountScopeCount.set(null);
+      if (!t || !c || this.conditionError()) {
+        return;
+      }
+      const sub = this.api.ruleScope(t.id, c).subscribe((r) => this.amountScopeCount.set(r.count));
+      onCleanup(() => sub.unsubscribe());
     });
   }
 
@@ -118,9 +172,12 @@ export class TransactionDrawer {
       extraordinary: t.extraordinary,
       scope: 'only',
       name: t.name,
+      amountMin: formatMoney(t.amount),
+      amountMax: formatMoney(t.amount),
+      onlyDescription: false,
     });
     this.error.set(null);
-    this.scopeCount.set(null);
+    this.payeeScopeCount.set(null);
   }
 
   protected pickTop(id: number): void {
@@ -153,20 +210,40 @@ export class TransactionDrawer {
     );
   }
 
+  /** O nome que a regra "quando for" daria: o digitado ou o nome proprio que ja tinha. */
+  private ruleTitle(t: Transaction, d: Draft): string | null {
+    if (this.nameChanged()) {
+      return d.name.trim() || null;
+    }
+    return t.nameSource === 'MANUAL' ? t.title : null;
+  }
+
   protected readonly canSave = computed(() => {
     const t = this.current();
     const d = this.draft();
-    return !!t && !!d && (this.nameChanged() || this.categoryChanged(t, d));
+    if (!t || !d) {
+      return false;
+    }
+    if (d.scope === 'amount' && t.counterpartyKey) {
+      const category = this.infoOnly() ? null : d.categoryId;
+      return !this.conditionError() && (this.ruleTitle(t, d) !== null || category !== null);
+    }
+    return this.nameChanged() || this.categoryChanged(t, d);
   });
 
   /**
-   * Salva o nome (se mudou) e depois a categoria, o escopo e o extraordinario (se
-   * mudaram). Com "sempre para", o nome vira o apelido do favorecido.
+   * Salva conforme o escopo: "quando for" cria a regra (nome e categoria de uma vez); os
+   * outros salvam o nome (se mudou; com "sempre para", vira o apelido) e depois a
+   * categoria, o escopo e o extraordinario (se mudaram).
    */
   protected save(): void {
     const t = this.current();
     const d = this.draft();
     if (!t || !d || this.saving() || !this.canSave()) {
+      return;
+    }
+    if (d.scope === 'amount' && t.counterpartyKey) {
+      this.saveRule(t, d);
       return;
     }
     const always = d.scope === 'always' && !!t.counterpartyKey;
@@ -204,14 +281,54 @@ export class TransactionDrawer {
         next: ({ changed, shown }) => {
           const label = this.categories.label(categoryId);
           if (always) {
-            const updated = changed === 1 ? '1 transação atualizada.' : `${changed} transações atualizadas.`;
-            this.done(`Sempre: ${shown} → ${label}`, updated);
+            this.done(`Sempre: ${shown} → ${label}`, this.changedText(changed));
           } else {
             this.done(`${shown} → ${label}`, 'Só esta transação.');
           }
         },
         error: (e: HttpErrorResponse) => this.fail(e),
       });
+  }
+
+  private saveRule(t: Transaction, d: Draft): void {
+    const c = this.condition();
+    if (!c) {
+      return;
+    }
+    const title = this.ruleTitle(t, d);
+    const categoryId = this.infoOnly() ? null : d.categoryId;
+    this.saving.set(true);
+    this.api
+      .addRule(t.id, {
+        amountMin: c.amountMin,
+        amountMax: c.amountMax,
+        description: c.description,
+        title,
+        categoryId,
+        extraordinary: d.extraordinary,
+      })
+      .subscribe({
+        next: (r) => {
+          const what = [title, categoryId === null ? null : this.categories.label(categoryId)].filter(Boolean).join(' · ');
+          this.done(`Regra: ${t.payeeName} ${this.describeCondition(c)} → ${what}`, this.changedText(r.changed));
+        },
+        error: (e: HttpErrorResponse) => this.fail(e),
+      });
+  }
+
+  /** "de R$ 55,00", "de R$ 3.500,00 a R$ 4.500,00", "a partir de R$ 100,00". */
+  private describeCondition(c: { amountMin: number | null; amountMax: number | null }): string {
+    if (c.amountMin !== null && c.amountMax !== null) {
+      return c.amountMin === c.amountMax ? `de ${formatBrl(c.amountMin)}` : `de ${formatBrl(c.amountMin)} a ${formatBrl(c.amountMax)}`;
+    }
+    if (c.amountMin !== null) {
+      return `a partir de ${formatBrl(c.amountMin)}`;
+    }
+    return c.amountMax !== null ? `até ${formatBrl(c.amountMax)}` : '';
+  }
+
+  private changedText(changed: number): string {
+    return changed === 1 ? '1 transação atualizada.' : `${changed} transações atualizadas.`;
   }
 
   private done(text: string, detail: string): void {

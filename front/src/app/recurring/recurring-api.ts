@@ -5,7 +5,10 @@ import { Observable } from 'rxjs';
 import { Transaction } from '../transaction/transaction-api';
 
 export interface RecurringItem {
-  counterpartyKey: string;
+  /** o que se repete: a regra que da nome, o favorecido ou a chave do extrato */
+  groupKey: string;
+  /** o nome do grupo: o da regra, o apelido ou o do extrato */
+  name: string;
   /** ocorrencia mais recente (nome, categoria atual, anotacao) */
   latest: Transaction;
   /** valor tipico por mes (positivo) */
@@ -41,11 +44,11 @@ export class RecurringApi {
     return this.http.get<RecurringOverview>('/api/recurring', { params });
   }
 
-  ignore(counterpartyKey: string): Observable<void> {
-    return this.http.post<void>('/api/recurring/ignore', { counterpartyKey });
+  ignore(groupKey: string): Observable<void> {
+    return this.http.post<void>('/api/recurring/ignore', { groupKey });
   }
 
-  restore(counterpartyKey: string): Observable<void> {
-    return this.http.post<void>('/api/recurring/restore', { counterpartyKey });
+  restore(groupKey: string): Observable<void> {
+    return this.http.post<void>('/api/recurring/restore', { groupKey });
   }
 }

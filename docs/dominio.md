@@ -162,12 +162,25 @@ classDiagram
         String nickname
         Long defaultCategoryId
         boolean self  "sou eu"
+        List~PayeeRule~ rules  "em ordem"
+        ruleFor(transaction) PayeeRule
         categoryFor(transaction) Long
+    }
+
+    class PayeeRule {
+        Direction direction  "IN / OUT / nulo"
+        BigDecimal amountMin
+        BigDecimal amountMax  "exato = min igual a max"
+        String description
+        String title
+        Long categoryId
+        matches(transaction) bool
     }
 
     class PayeeBook {
         byKey(key) Payee
         nameOf(transaction) Name
+        groupKeyOf(transaction) String
     }
 
     class QuickNote {
@@ -177,7 +190,7 @@ classDiagram
     }
 
     class RecurringPayment {
-        String counterpartyKey
+        String groupKey  "regra, favorecido ou chave"
         BigDecimal typicalAmount
         List~YearMonth~ months
         boolean confident
@@ -192,6 +205,8 @@ classDiagram
     Transaction "*" --> "0..1" Category : categoryId
     Category "0..1" <-- "*" Category : parentId (subcategoria)
     Payee --> Category : defaultCategoryId
+    Payee "1" *-- "*" PayeeRule
+    PayeeRule --> Category : categoryId
     Payee ..> Transaction : aliases ∋ counterpartyKey (por valor, não FK)
     PayeeBook o-- Payee
     QuickNote ..> Transaction : vira note (pelo valor)
@@ -209,10 +224,14 @@ Pontos que não saltam aos olhos:
   favorecido pode ter várias (o Open Finance corta o nome em 25 caracteres), e cada chave
   pertence a no máximo um. Chave sem cadastro funciona sem favorecido.
 - **O nome na tela não é o favorecido.** A API devolve `name` (o `title` dado pelo
-  usuário, o apelido do favorecido ou o que o extrato diz), `payeeName` (o nome sem o
-  `title`), `originalName` (favorecido, descrição, ou "Rendimento da aplicação") e
-  `nameSource` (`MANUAL` | `NICKNAME` | `ORIGINAL`). Os recorrentes continuam agrupados
-  pela chave do extrato (ADR-0008).
+  usuário, o da regra do favorecido que casou, o apelido ou o que o extrato diz),
+  `payeeName` (o nome do favorecido: apelido ou extrato), `originalName` (favorecido,
+  descrição, ou "Rendimento da aplicação") e `nameSource` (`MANUAL` | `RULE` | `NICKNAME`
+  | `ORIGINAL`).
+- **Regras com condição:** a primeira da lista do favorecido que casar (direção, faixa de
+  valor sem sinal, descrição do extrato) dá nome e/ou categoria; o que ela não define vem
+  do padrão (apelido, categoria padrão, "sou eu"). Regra sem condição não existe: esse
+  papel é do padrão.
 - **Toda mudança no cadastro é reaplicada** (`PayeeReclassifier`): pendentes e `RULE` do
   favorecido vão para o que o cadastro diz, e uma `RULE` que perde o motivo volta a ser
   pendente. `MANUAL` e `AUTO` ficam.
@@ -302,7 +321,7 @@ sequenceDiagram
 ## 6. Modelo de dados (SQLite)
 
 Arquivo em `~/.financas/financas.db`, com o schema versionado pelo Flyway
-(`back/src/main/resources/db/migration`, V1 a V8).
+(`back/src/main/resources/db/migration`, V1 a V9).
 
 ```mermaid
 erDiagram
@@ -311,6 +330,8 @@ erDiagram
     category ||--o{ category : "subcategorias (parent_id)"
     category ||--o{ payee : "categoria padrão"
     payee ||--|{ payee_alias : "nomes do extrato"
+    payee ||--o{ payee_rule : "regras em ordem"
+    category ||--o{ payee_rule : "categoria da regra"
 
     statement {
         INTEGER id PK
@@ -365,8 +386,20 @@ erDiagram
         INTEGER payee_id FK
     }
 
+    payee_rule {
+        INTEGER id PK
+        INTEGER payee_id FK
+        INTEGER position "ordem = prioridade"
+        TEXT direction "IN | OUT | nulo"
+        TEXT amount_min "valor sem sinal"
+        TEXT amount_max
+        TEXT description "descrição do extrato"
+        TEXT title "nome que a regra dá"
+        INTEGER category_id FK
+    }
+
     recurring_ignored {
-        TEXT counterparty_key PK "marcado: não é recorrente"
+        TEXT group_key PK "payee:3:FUTEBOL, payee:3, key:ZAMP S A"
         TEXT created_at
     }
 ```
@@ -380,9 +413,9 @@ Convenções de armazenamento (`infra.config.JdbcConfig`):
 | enums | `TEXT` com o nome | legível no banco |
 | `boolean` | `INTEGER` 0/1 | SQLite não tem BOOLEAN |
 
-Relações que **não** são chave estrangeira: `payee_alias.counterparty_key` e
-`recurring_ignored.counterparty_key` casam com a chave **calculada** do favorecido da
-transação (`Counterparty.key(counterparty)`).
+Relações que **não** são chave estrangeira: `payee_alias.counterparty_key` casa com a
+chave **calculada** do favorecido da transação (`Counterparty.key(counterparty)`), e
+`recurring_ignored.group_key` com a identidade calculada por `PayeeBook.groupKeyOf`.
 
 ---
 
@@ -418,9 +451,12 @@ A mesma regra vale no resumo do mês (backend) e na lista de Transações (front
 - `ruleCount`.
 
 **Recorrentes** (`GET /api/recurring`), recalculados a cada consulta nos últimos 6 meses:
-mesmo favorecido em ≥ 2 meses (e em ≥ 60% dos meses desde que apareceu), ≤ 2 vezes por
-mês, valor a ±20% da mediana e dia do mês a ±7 dias. Com só 2 meses, o item é "provável".
-Candidatos: saídas do dia a dia, sem extraordinários, "não é gasto" nem favorecido genérico.
+mesmo grupo em ≥ 2 meses (e em ≥ 60% dos meses desde que apareceu), ≤ 2 vezes por mês,
+valor a ±20% da mediana e dia do mês a ±7 dias. Com só 2 meses, o item é "provável". O
+grupo é a regra que dá nome (`payee:3:FUTEBOL`), o favorecido cadastrado (`payee:3`) ou a
+chave do extrato (`key:ZAMP S A`): o churrasco para a mesma pessoa não entra no futebol.
+Candidatos: saídas do dia a dia, sem extraordinários, "não é gasto" nem favorecido
+genérico (a não ser que uma regra dê nome a ela).
 
 ---
 
@@ -434,12 +470,12 @@ Candidatos: saídas do dia a dia, sem extraordinários, "não é gasto" nem favo
 | categorização automática | `application/transaction/AutoCategorizer.java` |
 | a revisão e o "lembrar" | `application/review/CategorizeInReviewUseCase.java` |
 | correção "só esta" × "sempre" | `application/transaction/RecategorizeUseCase.java`, `RenameUseCase.java` |
-| favorecido, apelido, "sou eu" | `domain/payee/Payee.java`, `application/payee/PayeeReclassifier.java` |
+| favorecido, apelido, "sou eu", regras | `domain/payee/Payee.java`, `PayeeRule.java`, `application/payee/PayeeReclassifier.java` |
 | favorecido normalizado e "parece pessoa" | `domain/transaction/Counterparty.java` |
 | o resumo do mês | `application/transaction/GetMonthSummaryUseCase.java` |
 | recorrentes | `domain/recurring/RecurringDetector.java` |
 | anotações | `domain/transaction/QuickNote.java`, `application/transaction/AttachNotesUseCase.java` |
-| o schema | `back/src/main/resources/db/migration/V1..V8` |
+| o schema | `back/src/main/resources/db/migration/V1..V9` |
 
 ADRs: 0001 (arquitetura e fonte de dados) · 0002 (categorização e regras) ·
 0003 (subcategorias) · 0004 (Cofre e arquitetura da informação) · 0005 (formato pelo

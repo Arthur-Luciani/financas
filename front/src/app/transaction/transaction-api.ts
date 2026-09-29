@@ -40,11 +40,18 @@ export interface Transaction {
   payeeName: string;
   /** o que o extrato diz: favorecido, descricao ou "Rendimento da aplicacao" */
   originalName: string;
-  nameSource: 'MANUAL' | 'NICKNAME' | 'ORIGINAL';
+  nameSource: 'MANUAL' | 'RULE' | 'NICKNAME' | 'ORIGINAL';
   /** favorecido cadastrado; null se a chave nao tem cadastro */
   payeeId: number | null;
   /** favorecido generico (PIX Marketplace): sem categoria padrao */
   genericPayee: boolean;
+}
+
+/** Condicao de uma regra "quando for": faixa de valor (sem sinal) e descricao do extrato. */
+export interface RuleCondition {
+  amountMin: number | null;
+  amountMax: number | null;
+  description: string | null;
 }
 
 /** Onde vale o nome: so nesta transacao ou como apelido do favorecido. */
@@ -144,9 +151,24 @@ export class TransactionApi {
     return this.http.get<Transaction[]>('/api/transactions', { params: new HttpParams().set('period', period) });
   }
 
-  /** Quantas transacoes o "sempre para este favorecido" alcanca. */
-  ruleScope(id: number): Observable<{ count: number }> {
-    return this.http.get<{ count: number }>(`/api/transactions/${id}/rule-scope`);
+  /**
+   * Quantas transacoes o escopo alcanca: sem condicao, o "sempre para este favorecido";
+   * com condicao, a regra "quando for".
+   */
+  ruleScope(id: number, condition?: RuleCondition): Observable<{ count: number }> {
+    let params = new HttpParams();
+    if (condition?.amountMin != null) params = params.set('amountMin', condition.amountMin);
+    if (condition?.amountMax != null) params = params.set('amountMax', condition.amountMax);
+    if (condition?.description) params = params.set('description', condition.description);
+    return this.http.get<{ count: number }>(`/api/transactions/${id}/rule-scope`, { params });
+  }
+
+  /** "Sempre que for R$ X": cria a regra a partir desta transacao (a direcao e a dela). */
+  addRule(
+    id: number,
+    rule: RuleCondition & { title: string | null; categoryId: number | null; extraordinary: boolean },
+  ): Observable<{ changed: number }> {
+    return this.http.post<{ changed: number }>(`/api/transactions/${id}/rule`, rule);
   }
 
   /** Associa as anotacoes coladas as transacoes do mes, pelo valor (e data). */
