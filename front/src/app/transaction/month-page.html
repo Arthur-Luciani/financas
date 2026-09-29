@@ -199,7 +199,12 @@
   <button class="tx" [class.nested]="nested" [class.active]="drawer.transaction()?.id === t.id" (click)="drawer.open(t)">
     <span class="tx-date">{{ dayMonth(t.date) }}</span>
     <span class="tx-desc">
-      <span class="tx-payee">{{ kindLabel(t) }} · {{ payee(t) }}</span>
+      <span class="tx-payee">
+        {{ kindLabel(t) }} · {{ payee(t) }}
+        @if (renamedFrom(t); as orig) {
+          <span class="orig-name">{{ orig }}</span>
+        }
+      </span>
       @if (t.note) {
         <span class="tx-note">📝 {{ t.note }}</span>
       }

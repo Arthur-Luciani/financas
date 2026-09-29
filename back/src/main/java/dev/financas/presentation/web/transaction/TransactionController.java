@@ -7,6 +7,7 @@ import java.util.Map;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -15,8 +16,9 @@ import org.springframework.web.bind.annotation.RestController;
 import dev.financas.application.transaction.GetMonthSummaryUseCase;
 import dev.financas.application.transaction.ListTransactionsUseCase;
 import dev.financas.application.transaction.RecategorizeUseCase;
+import dev.financas.application.transaction.SetTitleUseCase;
 
-/** Adapter HTTP de transacoes: consulta do mes e correcao de categoria. */
+/** Adapter HTTP de transacoes: consulta do mes, correcao de categoria e nome. */
 @RestController
 @RequestMapping("/api/transactions")
 public class TransactionController {
@@ -24,12 +26,15 @@ public class TransactionController {
 	private final ListTransactionsUseCase listTransactionsUseCase;
 	private final GetMonthSummaryUseCase getMonthSummaryUseCase;
 	private final RecategorizeUseCase recategorizeUseCase;
+	private final SetTitleUseCase setTitleUseCase;
 
 	public TransactionController(ListTransactionsUseCase listTransactionsUseCase,
-			GetMonthSummaryUseCase getMonthSummaryUseCase, RecategorizeUseCase recategorizeUseCase) {
+			GetMonthSummaryUseCase getMonthSummaryUseCase, RecategorizeUseCase recategorizeUseCase,
+			SetTitleUseCase setTitleUseCase) {
 		this.listTransactionsUseCase = listTransactionsUseCase;
 		this.getMonthSummaryUseCase = getMonthSummaryUseCase;
 		this.recategorizeUseCase = recategorizeUseCase;
+		this.setTitleUseCase = setTitleUseCase;
 	}
 
 	/** {@code GET /api/transactions?period=2026-08} */
@@ -62,6 +67,15 @@ public class TransactionController {
 	@GetMapping("/{id}/rule-scope")
 	public Map<String, Integer> ruleScope(@PathVariable long id) {
 		return Map.of("count", recategorizeUseCase.ruleScope(id));
+	}
+
+	/** Da nome a uma transacao ({@code {"title": "Churrasco"}}; vazio volta ao favorecido). */
+	@PutMapping("/{id}/title")
+	public TransactionResponse setTitle(@PathVariable long id, @RequestBody SetTitleRequest request) {
+		return TransactionResponse.from(setTitleUseCase.execute(id, request.title()));
+	}
+
+	public record SetTitleRequest(String title) {
 	}
 
 	public record RecategorizeRequest(long categoryId, boolean extraordinary, boolean updateRule) {

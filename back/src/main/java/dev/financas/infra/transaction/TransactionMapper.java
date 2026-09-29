@@ -13,13 +13,13 @@ final class TransactionMapper {
 				transaction.date(), transaction.purchaseDate(), transaction.kind(), transaction.description(),
 				transaction.counterparty(), transaction.documentNumber(), transaction.amount(),
 				transaction.categoryId(), transaction.categorySource(), transaction.extraordinary(),
-				transaction.note(), transaction.createdAt());
+				transaction.note(), transaction.title(), transaction.createdAt());
 	}
 
 	static Transaction toDomain(TransactionEntity entity) {
 		return Transaction.reconstruct(entity.id(), entity.statementId(), entity.lineNumber(), entity.postedOn(),
 				entity.purchasedOn(), entity.kind(), entity.description(), entity.counterparty(),
 				entity.documentNumber(), entity.amount(), entity.categoryId(), entity.categorySource(),
-				entity.extraordinary(), entity.note(), entity.createdAt());
+				entity.extraordinary(), entity.note(), entity.title(), entity.createdAt());
 	}
 }

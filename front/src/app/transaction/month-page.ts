@@ -6,7 +6,7 @@ import { OverviewStore } from '../overview/overview-store';
 import { capitalize, formatBrl, formatDayMonth, formatMoney, formatPeriod, monthName } from '../shared/format';
 import { MonthSwitcher } from '../shared/month-switcher';
 import { ImportDialogStore } from '../statement/import-dialog';
-import { KIND_LABELS, MonthSummary, Transaction, TransactionApi, payee } from './transaction-api';
+import { KIND_LABELS, MonthSummary, Transaction, TransactionApi, payee, renamedFrom } from './transaction-api';
 import { TransactionDrawerStore } from './transaction-drawer';
 
 /** Tons das categorias na barra empilhada, do maior gasto para o menor. */
@@ -159,6 +159,7 @@ export class MonthPage {
   });
 
   protected readonly payee = payee;
+  protected readonly renamedFrom = renamedFrom;
   protected readonly brl = formatBrl;
   protected readonly money = formatMoney;
   protected readonly dayMonth = formatDayMonth;

@@ -148,3 +148,34 @@ kbd {
   padding: 1px 6px;
   background: var(--surface);
 }
+
+/* favorecido do extrato, menor, ao lado/embaixo do nome dado pelo usuario (ADR-0008) */
+.orig-name {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ink-faint);
+  letter-spacing: 0;
+}
+
+/* titulo que se edita no lugar: parece texto, vira campo no hover/foco */
+.name-input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  border-bottom: 1px dashed transparent;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  letter-spacing: inherit;
+  padding: 0 0 1px;
+  outline: none;
+  text-overflow: ellipsis;
+}
+
+.name-input:hover {
+  border-bottom-color: var(--line-strong);
+}
+
+.name-input:focus {
+  border-bottom: 1px solid var(--ink-muted);
+}

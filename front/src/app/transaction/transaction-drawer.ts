@@ -1,11 +1,12 @@
 import { Component, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
+import { Observable, of, switchMap } from 'rxjs';
 
 import { CategoryStore } from '../category/category-store';
 import { OverviewStore } from '../overview/overview-store';
 import { formatBrl, formatDayMonth } from '../shared/format';
 import { ToastStore } from '../shared/toast';
-import { KIND_LABELS, Transaction, TransactionApi, payee } from './transaction-api';
+import { KIND_LABELS, MAX_TITLE_LENGTH, Transaction, TransactionApi } from './transaction-api';
 import { autoExplanation, classify } from './transaction-view';
 
 /** Abre a gaveta de correcao de qualquer tela (Mes, Transacoes). */
@@ -29,14 +30,17 @@ interface Draft {
   categoryId: number | null;
   extraordinary: boolean;
   scope: 'only' | 'always';
+  /** o que esta no campo Nome (comeca com o nome atual) */
+  name: string;
 }
 
 /**
- * Gaveta lateral para corrigir uma transacao: categoria (com subcategoria ou "Geral"),
- * escopo ("so esta" ou "sempre para o favorecido", com quantas transacoes alcanca) e
- * extraordinario. A anotacao aparece so para leitura. Entradas e estornos que o sistema
- * categorizou sozinho so mostram a explicacao. Tudo cabe na altura da tela, sem scroll.
- * Montada uma vez na casca do app.
+ * Gaveta lateral para corrigir uma transacao: nome (o titulo se edita no lugar e vale so
+ * para ela), categoria (com subcategoria ou "Geral"), escopo ("so esta" ou "sempre para o
+ * favorecido", com quantas transacoes alcanca) e extraordinario. A anotacao aparece so
+ * para leitura. Entradas e estornos que o sistema categorizou sozinho so explicam a
+ * categoria, mas aceitam nome. Tudo cabe na altura da tela, sem scroll. Montada uma vez
+ * na casca do app.
  */
 @Component({
   selector: 'app-transaction-drawer',
@@ -77,7 +81,7 @@ export class TransactionDrawer {
   });
 
   protected readonly kindLabels = KIND_LABELS;
-  protected readonly payee = payee;
+  protected readonly maxTitle = MAX_TITLE_LENGTH;
   protected readonly brl = formatBrl;
   protected readonly dayMonth = formatDayMonth;
 
@@ -110,6 +114,7 @@ export class TransactionDrawer {
       categoryId: t.categoryId,
       extraordinary: t.extraordinary,
       scope: 'only',
+      name: t.name,
     });
     this.error.set(null);
     this.scopeCount.set(null);
@@ -126,26 +131,68 @@ export class TransactionDrawer {
     }
   }
 
-  /** Salva a categoria, o escopo e o extraordinario. */
+  /** O nome a gravar: vazio quando o campo esta vazio ou igual ao favorecido do extrato. */
+  private titleOf(t: Transaction, d: Draft): string {
+    const name = d.name.trim();
+    return name === t.originalName ? '' : name;
+  }
+
+  private titleChanged(t: Transaction, d: Draft): boolean {
+    return this.titleOf(t, d) !== (t.title ?? '');
+  }
+
+  /**
+   * A categoria mudou? Salvar sem mudar nada nao pode virar "so esta" (MANUAL) numa
+   * transacao que segue a regra.
+   */
+  private categoryChanged(t: Transaction, d: Draft): boolean {
+    return (
+      !this.infoOnly() &&
+      d.categoryId !== null &&
+      (d.categoryId !== t.categoryId || d.extraordinary !== t.extraordinary || d.scope === 'always')
+    );
+  }
+
+  protected readonly canSave = computed(() => {
+    const t = this.current();
+    const d = this.draft();
+    return !!t && !!d && (this.titleChanged(t, d) || this.categoryChanged(t, d));
+  });
+
+  /** Salva o nome (se mudou) e depois a categoria, o escopo e o extraordinario (se mudaram). */
   protected save(): void {
     const t = this.current();
     const d = this.draft();
-    if (!t || !d || this.saving() || this.infoOnly() || d.categoryId === null) {
+    if (!t || !d || this.saving() || !this.canSave()) {
       return;
     }
+    const title = this.titleOf(t, d);
+    const withTitle = this.titleChanged(t, d);
+    const withCategory = this.categoryChanged(t, d);
+    const name = title || t.originalName;
+    const title$: Observable<unknown> = withTitle ? this.api.setTitle(t.id, title) : of(null);
     this.saving.set(true);
+
+    if (!withCategory) {
+      title$.subscribe({
+        next: () => this.done(title ? `Nome salvo: ${title}` : `Nome removido: ${t.originalName}`, 'Só esta transação.'),
+        error: (e: HttpErrorResponse) => this.fail(e),
+      });
+      return;
+    }
+
     const always = d.scope === 'always';
-    const categoryId = d.categoryId;
-    this.api
-      .recategorize(t.id, { categoryId, extraordinary: d.extraordinary, updateRule: always })
+    const categoryId = d.categoryId as number;
+    title$
+      .pipe(switchMap(() => this.api.recategorize(t.id, { categoryId, extraordinary: d.extraordinary, updateRule: always })))
       .subscribe({
         next: (r) => {
           const label = this.categories.label(categoryId);
           if (always) {
             const updated = r.changed === 1 ? '1 transação atualizada.' : `${r.changed} transações atualizadas.`;
-            this.done(`Regra corrigida: ${payee(t)} → ${label}`, updated);
+            this.done(`Regra corrigida: ${t.originalName} → ${label}`, updated);
           } else {
-            this.done(`${payee(t)} → ${label}`, 'Só esta transação.');
+            this.done(`${name} → ${label}`, 'Só esta transação.');
           }
         },
         error: (e: HttpErrorResponse) => this.fail(e),

@@ -16,6 +16,9 @@ import dev.financas.domain.statement.StatementLine;
  */
 public final class Transaction {
 
+	/** Tamanho maximo do nome dado pelo usuario. */
+	public static final int MAX_TITLE_LENGTH = 60;
+
 	private final Long id;
 	private final long statementId;
 	private final int sequence;
@@ -30,11 +33,13 @@ public final class Transaction {
 	private final CategorySource categorySource;
 	private final boolean extraordinary;
 	private final String note;
+	private final String title;
 	private final Instant createdAt;
 
 	private Transaction(Long id, long statementId, int sequence, LocalDate date, LocalDate purchaseDate,
 			TransactionKind kind, String description, String counterparty, String documentNumber, BigDecimal amount,
-			Long categoryId, CategorySource categorySource, boolean extraordinary, String note, Instant createdAt) {
+			Long categoryId, CategorySource categorySource, boolean extraordinary, String note, String title,
+			Instant createdAt) {
 		this.id = id;
 		this.statementId = statementId;
 		this.sequence = sequence;
@@ -52,6 +57,10 @@ public final class Transaction {
 		this.categorySource = categorySource;
 		this.extraordinary = extraordinary;
 		this.note = note == null || note.isBlank() ? null : note.strip();
+		this.title = title == null || title.isBlank() ? null : title.strip();
+		if (this.title != null && this.title.length() > MAX_TITLE_LENGTH) {
+			throw new IllegalArgumentException("Nome com no máximo " + MAX_TITLE_LENGTH + " caracteres");
+		}
 		this.createdAt = Objects.requireNonNull(createdAt, "createdAt must not be null");
 	}
 
@@ -61,39 +70,49 @@ public final class Transaction {
 	 */
 	public static Transaction fromStatementLine(long statementId, int sequence, StatementLine line, Instant now) {
 		return new Transaction(null, statementId, sequence, line.postingDate(), line.purchaseDate(), line.kind(),
-				line.description(), line.counterparty(), line.documentNumber(), line.amount(), null, null, false, null, now);
+				line.description(), line.counterparty(), line.documentNumber(), line.amount(), null, null, false, null, null,
+				now);
 	}
 
 	/** Reconstroi uma transacao ja existente (vinda da persistencia). */
 	public static Transaction reconstruct(Long id, long statementId, int sequence, LocalDate date,
 			LocalDate purchaseDate, TransactionKind kind, String description, String counterparty,
 			String documentNumber, BigDecimal amount, Long categoryId, CategorySource categorySource,
-			boolean extraordinary, String note, Instant createdAt) {
+			boolean extraordinary, String note, String title, Instant createdAt) {
 		return new Transaction(id, statementId, sequence, date, purchaseDate, kind, description, counterparty,
-				documentNumber, amount, categoryId, categorySource, extraordinary, note, createdAt);
+				documentNumber, amount, categoryId, categorySource, extraordinary, note, title, createdAt);
 	}
 
 	public Transaction categorize(long categoryId, CategorySource source) {
 		Objects.requireNonNull(source, "source must not be null");
 		return new Transaction(id, statementId, sequence, date, purchaseDate, kind, description, counterparty,
-				documentNumber, amount, categoryId, source, extraordinary, note, createdAt);
+				documentNumber, amount, categoryId, source, extraordinary, note, title, createdAt);
 	}
 
 	/** Volta a ser pendente (desfazer na revisao). */
 	public Transaction uncategorize() {
 		return new Transaction(id, statementId, sequence, date, purchaseDate, kind, description, counterparty,
-				documentNumber, amount, null, null, false, note, createdAt);
+				documentNumber, amount, null, null, false, note, title, createdAt);
 	}
 
 	public Transaction withExtraordinary(boolean extraordinary) {
 		return new Transaction(id, statementId, sequence, date, purchaseDate, kind, description, counterparty,
-				documentNumber, amount, categoryId, categorySource, extraordinary, note, createdAt);
+				documentNumber, amount, categoryId, categorySource, extraordinary, note, title, createdAt);
 	}
 
 	/** A anotacao do usuario ("aula de bateria"); vazia remove. */
 	public Transaction withNote(String note) {
 		return new Transaction(id, statementId, sequence, date, purchaseDate, kind, description, counterparty,
-				documentNumber, amount, categoryId, categorySource, extraordinary, note, createdAt);
+				documentNumber, amount, categoryId, categorySource, extraordinary, note, title, createdAt);
+	}
+
+	/**
+	 * O nome que o usuario deu a esta transacao ("Churrasco"); vazio remove e a tela volta
+	 * a mostrar o favorecido. Vale so para ela: nenhuma regra o sobrescreve.
+	 */
+	public Transaction withTitle(String title) {
+		return new Transaction(id, statementId, sequence, date, purchaseDate, kind, description, counterparty,
+				documentNumber, amount, categoryId, categorySource, extraordinary, note, title, createdAt);
 	}
 
 	public boolean isPending() {
@@ -175,6 +194,11 @@ public final class Transaction {
 	/** Anotacao do usuario; nula se nao ha. */
 	public String note() {
 		return note;
+	}
+
+	/** Nome dado pelo usuario; nulo se nao ha (a tela mostra o favorecido). */
+	public String title() {
+		return title;
 	}
 
 	public Instant createdAt() {

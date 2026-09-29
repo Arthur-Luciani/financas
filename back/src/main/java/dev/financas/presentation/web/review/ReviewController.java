@@ -47,7 +47,7 @@ public class ReviewController {
 	@PostMapping("/{transactionId}")
 	public ReviewResult categorize(@PathVariable long transactionId, @RequestBody CategorizeRequest request) {
 		return categorizeInReviewUseCase.execute(new CategorizeInReviewUseCase.Command(transactionId,
-				request.categoryId(), request.extraordinary(), request.remember()));
+				request.categoryId(), request.extraordinary(), request.remember(), request.title()));
 	}
 
 	@PostMapping("/undo")
@@ -56,7 +56,8 @@ public class ReviewController {
 		return ResponseEntity.noContent().build();
 	}
 
-	public record CategorizeRequest(long categoryId, boolean extraordinary, boolean remember) {
+	/** @param title nome para a transacao; ausente = nao mexe, vazio = tira */
+	public record CategorizeRequest(long categoryId, boolean extraordinary, boolean remember, String title) {
 	}
 
 	/**

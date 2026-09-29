@@ -88,6 +88,7 @@ class RecurringDetectorTest {
 
 	private Transaction tx(String date, String payee, String amount) {
 		return Transaction.reconstruct(++ids, 1, (int) ids, LocalDate.parse(date), null, TransactionKind.DEBIT_CARD,
-				"DEBITO", payee, null, new BigDecimal(amount), null, null, false, null, Instant.now());
+				"DEBITO", payee, null, new BigDecimal(amount), null, null, false, null, null,
+				Instant.now());
 	}
 }
