@@ -5,11 +5,27 @@
       <div class="head-text">
         <div class="meta">
           {{ dayMonth(t.date) }} · {{ kindLabels[t.kind] }}
+          @if (draft(); as d) {
+            @if (d.name.trim() !== t.originalName) {
+              · <span class="orig">{{ t.originalName }}</span>
+            }
+          }
           @if (t.note) {
             <span class="note">· 📝 {{ t.note }}</span>
           }
         </div>
-        <div class="payee">{{ payee(t) }}</div>
+        @if (draft(); as d) {
+          <input
+            class="payee name-input"
+            aria-label="Nome da transação"
+            title="Dê um nome a esta transação (só a ela)"
+            [attr.maxlength]="maxTitle"
+            [placeholder]="t.originalName"
+            [value]="d.name"
+            (input)="patch({ name: $any($event.target).value })"
+            (keydown.enter)="save()"
+          />
+        }
       </div>
       <div class="value">{{ t.amount > 0 ? '+' : '−' }}{{ brl(t.amount) }}</div>
       <button class="close" (click)="close()" aria-label="Fechar">×</button>
@@ -18,6 +34,7 @@
     @if (infoOnly()) {
       <div class="info">{{ explanation() }}</div>
       <div class="actions">
+        <button class="btn" [disabled]="!canSave() || saving()" (click)="save()">Salvar nome</button>
         <button class="btn btn-ghost" (click)="close()">Fechar</button>
       </div>
     } @else if (draft(); as d) {
@@ -58,7 +75,7 @@
           <button class="scope" [class.on]="d.scope === 'always'" [class.discouraged]="!t.rememberByDefault" (click)="patch({ scope: 'always' })">
             <span class="radio"><span></span></span>
             <span class="scope-text">
-              <span class="scope-label">Sempre para {{ payee(t) }}</span>
+              <span class="scope-label">Sempre para {{ t.originalName }}</span>
               <span class="scope-sub">
                 @if (!t.rememberByDefault) {
                   Favorecido genérico: melhor corrigir item a item.
@@ -93,7 +110,7 @@
       }
 
       <div class="actions">
-        <button class="btn" [disabled]="d.categoryId === null || saving()" (click)="save()">Salvar</button>
+        <button class="btn" [disabled]="!canSave() || saving()" (click)="save()">Salvar</button>
         <button class="btn btn-ghost" (click)="close()">Cancelar</button>
       </div>
     }

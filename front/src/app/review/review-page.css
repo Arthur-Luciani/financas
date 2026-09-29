@@ -170,6 +170,10 @@ h1 {
   overflow-wrap: anywhere;
 }
 
+.current-payee::placeholder {
+  color: var(--ink-faint);
+}
+
 .current-value {
   font-family: var(--serif);
   font-size: 44px;

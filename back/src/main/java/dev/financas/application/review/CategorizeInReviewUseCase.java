@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.Objects;
 
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,6 +22,9 @@ import dev.financas.domain.transaction.Transaction;
  * Com {@code remember}, cria a regra para o favorecido e categoriza na hora as outras
  * pendentes do mesmo favorecido (elas "saem da fila juntas"). Sem {@code remember}, so
  * esta transacao muda.
+ *
+ * {@code title} nao nulo da nome a transacao escolhida (vazio tira o nome). O nome nao
+ * passa para as outras do favorecido: cada Pix para uma pessoa pode ser uma coisa.
  */
 @Component
 public class CategorizeInReviewUseCase {
@@ -36,7 +40,9 @@ public class CategorizeInReviewUseCase {
 		this.ruleRepository = ruleRepository;
 	}
 
-	public record Command(long transactionId, long categoryId, boolean extraordinary, boolean remember) {
+	/** @param title nome para a transacao escolhida; nulo = nao mexe no nome */
+	public record Command(long transactionId, long categoryId, boolean extraordinary, boolean remember,
+			String title) {
 	}
 
 	@Transactional
@@ -49,13 +55,19 @@ public class CategorizeInReviewUseCase {
 		categoryRepository.findActive(command.categoryId());
 
 		List<Long> changed = new ArrayList<>();
-		transactionRepository.save(transaction.categorize(command.categoryId(), CategorySource.MANUAL)
-			.withExtraordinary(command.extraordinary()));
+		Transaction decided = transaction.categorize(command.categoryId(), CategorySource.MANUAL)
+			.withExtraordinary(command.extraordinary());
+		if (command.title() != null) {
+			decided = decided.withTitle(command.title());
+		}
+		boolean titleChanged = !Objects.equals(decided.title(), transaction.title());
+		String previousTitle = titleChanged ? transaction.title() : null;
+		transactionRepository.save(decided);
 		changed.add(transaction.id());
 
 		String key = transaction.counterpartyKey();
 		if (!command.remember() || key == null) {
-			return new ReviewResult(changed, null);
+			return new ReviewResult(changed, null, titleChanged, previousTitle);
 		}
 
 		Instant now = Instant.now();
@@ -74,6 +86,6 @@ public class CategorizeInReviewUseCase {
 				changed.add(other.id());
 			}
 		}
-		return new ReviewResult(changed, createdRuleId);
+		return new ReviewResult(changed, createdRuleId, titleChanged, previousTitle);
 	}
 }

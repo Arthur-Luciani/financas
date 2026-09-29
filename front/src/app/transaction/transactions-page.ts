@@ -4,7 +4,7 @@ import { CategoryStore } from '../category/category-store';
 import { OverviewStore } from '../overview/overview-store';
 import { formatBrl, formatDayMonth, formatMoney, monthName } from '../shared/format';
 import { MonthSwitcher } from '../shared/month-switcher';
-import { KIND_LABELS, Transaction, TransactionApi, payee } from './transaction-api';
+import { KIND_LABELS, Transaction, TransactionApi, payee, renamedFrom } from './transaction-api';
 import { TransactionDrawerStore } from './transaction-drawer';
 import { TransactionClass, categoryPill, classify } from './transaction-view';
 
@@ -15,6 +15,8 @@ interface Row {
   date: string;
   kind: string;
   payee: string;
+  /** favorecido do extrato, quando a transacao tem outro nome */
+  original: string | null;
   extraordinary: boolean;
   note: string | null;
   pill: string;
@@ -85,7 +87,7 @@ export class TransactionsPage {
         const id = Number(cat);
         if (!c || (c.id !== id && c.parentId !== id)) return false;
       }
-      if (q && !(payee(t).toLowerCase().includes(q) || (t.note ?? '').toLowerCase().includes(q) || formatMoney(t.amount).includes(q))) return false;
+      if (q && !(payee(t).toLowerCase().includes(q) || t.originalName.toLowerCase().includes(q) || (t.note ?? '').toLowerCase().includes(q) || formatMoney(t.amount).includes(q))) return false;
       return true;
     });
   });
@@ -116,6 +118,7 @@ export class TransactionsPage {
             date: 'mês',
             kind: `${yields.length} lançamentos`,
             payee: 'Rendimento da aplicação ▸',
+            original: null,
             extraordinary: false,
             note: null,
             pill: 'Entrada',
@@ -133,6 +136,7 @@ export class TransactionsPage {
         date: formatDayMonth(t.date),
         kind: KIND_LABELS[t.kind],
         payee: payee(t),
+        original: renamedFrom(t),
         extraordinary: t.extraordinary,
         note: t.note,
         pill: categoryPill(cls, this.categories.label(t.categoryId)),

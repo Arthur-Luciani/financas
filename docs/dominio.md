@@ -120,6 +120,7 @@ classDiagram
         CategorySource categorySource
         boolean extraordinary
         String note
+        String title  "nome dado pelo usuário"
         counterpartyKey() String
         remembersByDefault() bool
     }
@@ -195,6 +196,10 @@ Pontos que não saltam aos olhos:
 - **A regra se liga à transação pelo favorecido normalizado, não por chave estrangeira.**
   `Counterparty.key("ZP* MARVERDE")` = `"ZP MARVERDE"` (maiúsculas, sem acento, sem
   pontuação). Essa chave não é gravada na transação: é calculada.
+- **O nome na tela não é o favorecido.** A API devolve `name` (o `title` dado pelo
+  usuário ou, sem ele, o que o extrato diz), `originalName` (favorecido, descrição, ou
+  "Rendimento da aplicação") e `nameSource` (`MANUAL` | `ORIGINAL`). As regras e os
+  recorrentes continuam pelo favorecido do extrato (ADR-0008).
 - **`Transaction` é imutável:** `categorize()`, `withNote()` etc. devolvem uma nova
   instância, e o repositório grava.
 - **`QuickNote` e `RecurringPayment` são valores de domínio, não tabelas.** A anotação
@@ -279,7 +284,7 @@ sequenceDiagram
 ## 6. Modelo de dados (SQLite)
 
 Arquivo em `~/.financas/financas.db`, com o schema versionado pelo Flyway
-(`back/src/main/resources/db/migration`, V1 a V6).
+(`back/src/main/resources/db/migration`, V1 a V7).
 
 ```mermaid
 erDiagram
@@ -313,6 +318,7 @@ erDiagram
         TEXT category_source "AUTO | RULE | MANUAL"
         INTEGER extraordinary "0/1"
         TEXT note "anotação do usuário"
+        TEXT title "nome dado pelo usuário"
         TEXT created_at
     }
 
@@ -407,7 +413,7 @@ Candidatos: saídas do dia a dia, sem extraordinários, "não é gasto" nem favo
 | o resumo do mês | `application/transaction/GetMonthSummaryUseCase.java` |
 | recorrentes | `domain/recurring/RecurringDetector.java` |
 | anotações | `domain/transaction/QuickNote.java`, `application/transaction/AttachNotesUseCase.java` |
-| o schema | `back/src/main/resources/db/migration/V1..V6` |
+| o schema | `back/src/main/resources/db/migration/V1..V7` |
 
 ADRs: 0001 (arquitetura e fonte de dados) · 0002 (categorização e regras) ·
 0003 (subcategorias) · 0004 (Cofre e arquitetura da informação) · 0005 (formato pelo

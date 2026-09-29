@@ -6,7 +6,7 @@ import { formatBrl, formatDayMonth, monthName } from '../shared/format';
 import { MonthSwitcher } from '../shared/month-switcher';
 import { ToastStore } from '../shared/toast';
 import { ImportDialogStore } from '../statement/import-dialog';
-import { payee } from '../transaction/transaction-api';
+import { originalName } from '../transaction/transaction-api';
 import { TransactionDrawerStore } from '../transaction/transaction-drawer';
 import { RecurringApi, RecurringItem, RecurringOverview } from './recurring-api';
 
@@ -49,7 +49,8 @@ export class RecurringPage {
   protected readonly brl = formatBrl;
   protected readonly dayMonth = formatDayMonth;
   protected readonly monthName = monthName;
-  protected readonly payee = payee;
+  /** recorrentes sao agrupados pelo favorecido do extrato, nao pelo nome de cada transacao */
+  protected readonly payee = originalName;
 
   constructor() {
     this.categories.ensureLoaded();
@@ -80,7 +81,7 @@ export class RecurringPage {
 
   protected ignore(item: RecurringItem): void {
     this.api.ignore(item.counterpartyKey).subscribe(() => {
-      this.toast.show(`${payee(item.latest)} não é recorrente`, 'Não aparece mais aqui. Dá para restaurar abaixo.');
+      this.toast.show(`${originalName(item.latest)} não é recorrente`, 'Não aparece mais aqui. Dá para restaurar abaixo.');
       this.reloadTick.update((n) => n + 1);
     });
   }

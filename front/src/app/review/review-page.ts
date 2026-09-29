@@ -5,7 +5,7 @@ import { Router } from '@angular/router';
 import { Category, CategoryNode, CategoryStore } from '../category/category-store';
 import { OverviewStore } from '../overview/overview-store';
 import { formatBrl, formatDayMonth, formatMoney, monthName } from '../shared/format';
-import { KIND_LABELS, payee } from '../transaction/transaction-api';
+import { KIND_LABELS, MAX_TITLE_LENGTH, payee, renamedFrom } from '../transaction/transaction-api';
 import { PendingItem, ReviewApi, ReviewResult } from './review-api';
 
 interface Feedback {
@@ -18,7 +18,9 @@ interface Feedback {
  *
  * Atalhos: 1..9, 0, - escolhem a categoria; se ela tiver subcategorias, abre o 2o passo
  * (1..9 = subcategoria, 0 ou Enter = so a categoria, Esc = voltar). N = nova categoria,
- * E = extraordinario, L = lembrar, Z = desfazer, Esc (no 1o passo) = voltar para o mes.
+ * E = extraordinario, L = lembrar, T = dar um nome (Enter volta aos atalhos, Esc desiste),
+ * Z = desfazer, Esc (no 1o passo) = voltar para o mes. O nome vai junto com a categoria e
+ * vale so para o item.
  */
 @Component({
   selector: 'app-review-page',
@@ -58,6 +60,11 @@ export class ReviewPage {
   protected readonly creating = signal(false);
   protected readonly createError = signal<string | null>(null);
   private readonly newNameInput = viewChild<ElementRef<HTMLInputElement>>('newName');
+  private readonly titleInput = viewChild<ElementRef<HTMLInputElement>>('titleInput');
+  /** O que o usuario digitou no nome do item atual; `null` = nao mexeu. */
+  protected readonly titleDraft = signal<string | null>(null);
+  /** O que o campo de nome mostra: o digitado ou o nome atual do item. */
+  protected readonly shownName = computed(() => this.titleDraft() ?? this.current()?.transaction.name ?? '');
 
   protected readonly upcoming = computed(() => this.queue().slice(1));
   protected readonly remember = computed(() => this.rememberOverride() ?? this.current()?.rememberByDefault ?? false);
@@ -74,6 +81,8 @@ export class ReviewPage {
 
   protected readonly kindLabels = KIND_LABELS;
   protected readonly payee = payee;
+  protected readonly renamedFrom = renamedFrom;
+  protected readonly maxTitle = MAX_TITLE_LENGTH;
   protected readonly brl = formatBrl;
   protected readonly money = formatMoney;
   protected readonly dayMonth = formatDayMonth;
@@ -124,6 +133,26 @@ export class ReviewPage {
     }
   }
 
+  protected focusTitle(): void {
+    const input = this.titleInput()?.nativeElement;
+    input?.focus();
+    input?.select();
+  }
+
+  /**
+   * O nome a enviar com a decisao: `undefined` se nao mudou; vazio tira o nome (campo
+   * vazio ou igual ao favorecido do extrato).
+   */
+  private titleToSend(item: PendingItem): string | undefined {
+    const draft = this.titleDraft();
+    if (draft === null) {
+      return undefined;
+    }
+    const name = draft.trim();
+    const title = name === item.transaction.originalName ? '' : name;
+    return title === (item.transaction.title ?? '') ? undefined : title;
+  }
+
   protected openCreate(): void {
     this.creating.set(true);
     this.createError.set(null);
@@ -161,16 +190,18 @@ export class ReviewPage {
       return;
     }
     const remember = this.remember() && !!item.counterpartyKey;
+    const title = this.titleToSend(item);
+    const name = title === undefined ? item.transaction.name : title || item.transaction.originalName;
     this.busy.set(true);
     this.api
-      .categorize(item.transaction.id, { categoryId: category.id, extraordinary: this.extraordinary(), remember })
+      .categorize(item.transaction.id, { categoryId: category.id, extraordinary: this.extraordinary(), remember, title })
       .subscribe({
         next: (result) => {
           const done = new Set(result.transactionIds);
           this.queue.update((q) => q.filter((i) => !done.has(i.transaction.id)));
           this.reviewedCount.update((n) => n + done.size);
           this.history.update((h) => [...h, result]);
-          this.feedback.set(this.describe(item, category, result));
+          this.feedback.set(this.describe(item, name, category, result));
           this.resetOptions();
           this.busy.set(false);
           this.overview.refresh();
@@ -247,6 +278,9 @@ export class ReviewPage {
     } else if (key === 'l') {
       event.preventDefault();
       this.toggleRemember();
+    } else if (key === 't') {
+      event.preventDefault();
+      this.focusTitle();
     } else if (key === 'z') {
       event.preventDefault();
       this.undo();
@@ -274,15 +308,16 @@ export class ReviewPage {
     this.rememberOverride.set(null);
     this.parent.set(null);
     this.creating.set(false);
+    this.titleDraft.set(null);
   }
 
-  private describe(item: PendingItem, category: Category, result: ReviewResult): Feedback {
-    const name = payee(item.transaction);
+  /** @param name o nome com que o item ficou (a regra, se houver, e do favorecido do extrato) */
+  private describe(item: PendingItem, name: string, category: Category, result: ReviewResult): Feedback {
     const label = this.store.label(category.id);
     const others = result.transactionIds.length - 1;
     if (result.createdRuleId !== null || others > 0) {
       return {
-        title: `Aprendi: ${name} → ${label}`,
+        title: `Aprendi: ${item.transaction.originalName} → ${label}`,
         detail: others > 0 ? `${others} iguais saíram da fila juntas.` : 'Nos próximos meses já vem categorizado.',
       };
     }

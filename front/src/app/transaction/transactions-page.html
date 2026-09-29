@@ -52,7 +52,12 @@
         >
           <span class="date">{{ r.date }}</span>
           <span class="desc">
-            <span class="desc-text"><span class="kind">{{ r.kind }} · </span>{{ r.payee }}</span>
+            <span class="desc-text">
+              <span class="kind">{{ r.kind }} · </span>{{ r.payee }}
+              @if (r.original) {
+                <span class="orig-name">{{ r.original }}</span>
+              }
+            </span>
             @if (r.note) {
               <span class="note">📝 {{ r.note }}</span>
             }

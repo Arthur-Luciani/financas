@@ -16,6 +16,9 @@ export interface PendingItem {
 export interface ReviewResult {
   transactionIds: number[];
   createdRuleId: number | null;
+  /** a decisao mudou o nome do item; o desfazer devolve `previousTitle` */
+  titleChanged: boolean;
+  previousTitle: string | null;
 }
 
 /** Cliente HTTP de `/api/review`. */
@@ -30,7 +33,7 @@ export class ReviewApi {
 
   categorize(
     transactionId: number,
-    decision: { categoryId: number; extraordinary: boolean; remember: boolean },
+    decision: { categoryId: number; extraordinary: boolean; remember: boolean; title?: string },
   ): Observable<ReviewResult> {
     return this.http.post<ReviewResult>(`/api/review/${transactionId}`, decision);
   }

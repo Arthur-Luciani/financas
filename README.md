@@ -59,6 +59,10 @@ financas/
   bateria"); o app associa pelo valor (e data, se houver). Valor repetido: você escolhe
   entre as candidatas. A anotação aparece na revisão, nas Transações, no Mês e na gaveta
   (só para leitura).
+- **Nome da transação (ADR-0008, entrega 1):** dá para dar um nome a qualquer transação
+  ("Churrasco", "Salário"), no título da gaveta ou com `T` na revisão. O nome vale só para
+  ela; o favorecido do extrato continua aparecendo, menor, ao lado. Renomear não mexe na
+  categoria nem tira a transação da regra; o desfazer da revisão devolve o nome anterior.
 - **Recorrentes (ADR-0007):** detectados sozinhos (mesmo favorecido, valor e dia parecidos,
   na maioria dos meses); "comprometido todo mês" e quanto do dia a dia foi recorrente;
   "provável" com só 2 meses; "não é recorrente" para falso positivo.
@@ -72,6 +76,7 @@ financas/
 | `GET` | `/api/transactions/summary?period=2026-08` | Gasto por categoria, entradas e pendentes |
 | `POST` | `/api/notes/{period}` | Associa as anotações coladas às transações do mês |
 | `PUT` | `/api/transactions/{id}/note` | Define (ou remove) a anotação de uma transação |
+| `PUT` | `/api/transactions/{id}/title` | Dá (ou tira, com vazio) o nome de uma transação |
 | `GET` | `/api/transactions/{id}/rule-scope` | Quantas transações o "sempre para este favorecido" alcança |
 | `PATCH` | `/api/transactions/{id}` | Corrige a categoria (`updateRule` também corrige a regra) |
 | `GET` | `/api/categories` | Todas as categorias (inclusive arquivadas), topo primeiro |

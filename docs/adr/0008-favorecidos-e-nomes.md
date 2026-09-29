@@ -1,7 +1,7 @@
 # ADR-0008: Favorecidos, regras com condição e o nome da transação
 
 ## Status
-Proposto (2026-09-29). Evolui o ADR-0002 (a regra deixa de ser só "favorecido → categoria")
+Aceito (2026-09-29). Entrega 1 (nome manual) feita; entregas 2 e 3 a fazer. Evolui o ADR-0002 (a regra deixa de ser só "favorecido → categoria")
 e muda o agrupamento do ADR-0007.
 
 ## Contexto
@@ -92,6 +92,10 @@ caracteres). O nome exibido segue esta ordem:
   detalhe ("pedal e baqueta"). Anotação colada não vira nome.
 - A API devolve os dois (`name` e `originalName`) mais a origem do nome (`MANUAL`, `RULE`,
   `NICKNAME`, `ORIGINAL`). O front não repete a regra de resolução.
+- **O campo Nome é o próprio título** (na gaveta e na revisão), editado no lugar: não
+  ocupa altura a mais. Apagar o nome ou deixá-lo igual ao favorecido tira o nome.
+- **Mudar só o nome não mexe na categoria.** Uma transação `RULE` renomeada continua
+  `RULE`; a gaveta só manda a correção de categoria quando ela mudou.
 
 ### 4. Categorização
 A ordem do `AutoCategorizer` passa a ser (sempre só em pendentes, idempotente):
@@ -194,7 +198,9 @@ A resolução é **domínio puro**: `Classification.of(payee, transaction)` devo
 casou, o nome exibido com a origem, e a categoria sugerida. A usam o `AutoCategorizer`, a
 reaplicação, as respostas da API e os recorrentes.
 
-## Migração (V7)
+## Migração (V8)
+
+A V7 (entrega 1) só acrescenta `bank_transaction.title`. A V8 cria o cadastro:
 
 ```sql
 CREATE TABLE payee (
@@ -226,8 +232,6 @@ CREATE TABLE payee_rule (
     CHECK (direction IS NOT NULL OR amount_min IS NOT NULL OR description IS NOT NULL),
     CHECK (title IS NOT NULL OR category_id IS NOT NULL)
 );
-
-ALTER TABLE bank_transaction ADD COLUMN title TEXT;
 
 -- cada regra antiga vira um favorecido com o mesmo id, a chave como alias e a
 -- categoria como padrao
@@ -268,10 +272,12 @@ Pacotes (ADR-0001): o agregado `rule` vira `payee` em todas as camadas
 
 ## Entregas
 
-1. **Nome manual.** Coluna `title`, `name`/`originalName` na API, nome em cima e
-   favorecido embaixo em Mês, Transações, Revisão e Recorrentes, campo Nome na gaveta e
-   na revisão (só esta). Já resolve o churrasco.
-2. **Favorecido.** V7, `Payee` com aliases, apelido, categoria padrão e "sou eu",
+1. **Nome manual** (feita). Coluna `title` (V7), `name`/`originalName`/`nameSource` na
+   API, `PUT /api/transactions/{id}/title`, `title` na decisão da revisão (o desfazer
+   devolve o nome anterior). Nome com o favorecido menor ao lado em Mês, Transações e
+   Revisão; os Recorrentes seguem mostrando o favorecido, porque agrupam por ele até a
+   entrega 3. Já resolve o churrasco.
+2. **Favorecido.** V8, `Payee` com aliases, apelido, categoria padrão e "sou eu",
    `AutoCategorizer` passo 2, escopo "sempre para" gravando apelido e categoria, tela
    Favorecidos com a junção. Resolve o salário e os nomes cortados.
 3. **Regras com condição.** `PayeeRule`, escopo "sempre que for R$ X", reaplicação,

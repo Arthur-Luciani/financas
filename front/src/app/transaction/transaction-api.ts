@@ -32,6 +32,13 @@ export interface Transaction {
   rememberByDefault: boolean;
   /** anotacao do usuario ("aula de bateria") */
   note: string | null;
+  /** nome dado pelo usuario ("Churrasco"); null se nao ha */
+  title: string | null;
+  /** o nome para a tela: o dado pelo usuario ou, sem ele, `originalName` */
+  name: string;
+  /** o que o extrato diz: favorecido, descricao ou "Rendimento da aplicacao" */
+  originalName: string;
+  nameSource: 'MANUAL' | 'ORIGINAL';
 }
 
 /** Uma linha de anotacao ja entendida ("390 aula de bateria"). */
@@ -95,13 +102,23 @@ export const KIND_LABELS: Record<TransactionKind, string> = {
   OTHER: 'Outro',
 };
 
-/** Texto do favorecido para a tela (rendimento nao tem favorecido). */
+/** O nome da transacao na tela: o dado pelo usuario ou o que o extrato diz. */
 export function payee(t: Transaction): string {
-  if (t.kind === 'INVESTMENT_YIELD') {
-    return 'Rendimento da aplicação';
-  }
-  return t.counterparty ?? t.description;
+  return t.name;
 }
+
+/** O que o extrato diz (favorecido): e a ele que as regras se referem. */
+export function originalName(t: Transaction): string {
+  return t.originalName;
+}
+
+/** O favorecido do extrato quando a transacao tem outro nome, para mostrar menor; senao null. */
+export function renamedFrom(t: Transaction): string | null {
+  return t.nameSource === 'MANUAL' && t.name !== t.originalName ? t.originalName : null;
+}
+
+/** Tamanho maximo do nome (igual ao backend). */
+export const MAX_TITLE_LENGTH = 60;
 
 /** Cliente HTTP de `/api/transactions`. */
 @Injectable({ providedIn: 'root' })
@@ -126,6 +143,11 @@ export class TransactionApi {
   /** Define a anotacao de uma transacao (vazia remove). */
   setNote(id: number, note: string): Observable<Transaction> {
     return this.http.put<Transaction>(`/api/transactions/${id}/note`, { note });
+  }
+
+  /** Da nome a transacao (vazio volta ao favorecido do extrato). */
+  setTitle(id: number, title: string): Observable<Transaction> {
+    return this.http.put<Transaction>(`/api/transactions/${id}/title`, { title });
   }
 
   summary(period: string): Observable<MonthSummary> {
