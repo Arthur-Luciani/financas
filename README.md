@@ -51,8 +51,10 @@ financas/
   ordem define os atalhos), arquivar/restaurar e **subcategorias** (Lazer › Futebol). A
   subcategoria é opcional, e o total da categoria é a soma das partes, sem duplicar
   (ADR-0003).
-- **Próximo:** identificação do formato do extrato pelo conteúdo (e banco na chave da
-  conta), anotações rápidas coladas no import e detecção de recorrentes.
+- **Formato pelo conteúdo (ADR-0005):** o arquivo é identificado pelos bytes (PDF, OFX)
+  e pelas marcas do extrato, nunca pela extensão; a conta inclui o banco
+  (`santander:0938/...`).
+- **Próximo:** anotações rápidas coladas no import e detecção de recorrentes.
 
 ## API
 
