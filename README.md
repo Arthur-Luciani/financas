@@ -39,14 +39,19 @@ financas/
   pendentes do mesmo favorecido saem juntas. Pix para pessoa e PIX Marketplace vêm com
   "lembrar" desmarcado (ADR-0002).
 - **Mês:** gasto do dia a dia com barra por categoria, entradas (rendimentos somados) e
-  saldo do mês; categorias com subcategorias, "dia a dia" x "com extraordinários" e correção de categoria clicando na transação ("só esta" ou
+  saldo do mês; categorias com subcategorias e "dia a dia" x "com extraordinários".
+- **Transações:** todas do mês, com busca por favorecido ou valor, filtro por categoria
+  (e subcategoria) e por tipo (gastos, sem categoria, extraordinários, entradas, não é
+  gasto); rendimentos somados numa linha.
+- **Gaveta de correção** (Mês e Transações): categoria/subcategoria e escopo, com
+  quantas transações o "sempre" alcança; entradas e estornos só explicam. Toast ao salvar.
+  Correção de categoria clicando na transação ("só esta" ou
   "sempre para este favorecido").
 - **Categorias** (tela própria e atalho `N` na revisão): criar, renomear, reordenar (a
   ordem define os atalhos), arquivar/restaurar e **subcategorias** (Lazer › Futebol). A
   subcategoria é opcional, e o total da categoria é a soma das partes, sem duplicar
   (ADR-0003).
-- **Próximo:** tela Transações, gaveta de correção e toasts (etapa 2 do Cofre);
-  identificação do formato do extrato pelo conteúdo (e banco na chave da
+- **Próximo:** identificação do formato do extrato pelo conteúdo (e banco na chave da
   conta), anotações rápidas coladas no import e detecção de recorrentes.
 
 ## API
@@ -56,6 +61,7 @@ financas/
 | `POST` | `/api/statements` (multipart `file`) | Importa um extrato; `status` = `IMPORTED` \| `ALREADY_IMPORTED` \| `BALANCE_MISMATCH` |
 | `GET` | `/api/transactions?period=2026-08` | Transações do mês |
 | `GET` | `/api/transactions/summary?period=2026-08` | Gasto por categoria, entradas e pendentes |
+| `GET` | `/api/transactions/{id}/rule-scope` | Quantas transações o "sempre para este favorecido" alcança |
 | `PATCH` | `/api/transactions/{id}` | Corrige a categoria (`updateRule` também corrige a regra) |
 | `GET` | `/api/categories` | Todas as categorias (inclusive arquivadas), topo primeiro |
 | `POST` | `/api/categories` | Cria categoria (`parentId` = subcategoria) |

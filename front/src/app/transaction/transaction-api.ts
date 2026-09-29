@@ -26,6 +26,10 @@ export interface Transaction {
   categoryId: number | null;
   categorySource: 'AUTO' | 'RULE' | 'MANUAL' | null;
   extraordinary: boolean;
+  /** favorecido normalizado (chave das regras); null sem favorecido */
+  counterpartyKey: string | null;
+  /** falso para favorecido generico/pessoa: melhor corrigir item a item */
+  rememberByDefault: boolean;
 }
 
 /** Categoria de topo; o total e a soma das `parts`. */
@@ -84,6 +88,16 @@ export function payee(t: Transaction): string {
 @Injectable({ providedIn: 'root' })
 export class TransactionApi {
   private readonly http = inject(HttpClient);
+
+  /** Todas as transacoes do mes, em ordem de data. */
+  list(period: string): Observable<Transaction[]> {
+    return this.http.get<Transaction[]>('/api/transactions', { params: new HttpParams().set('period', period) });
+  }
+
+  /** Quantas transacoes o "sempre para este favorecido" alcanca. */
+  ruleScope(id: number): Observable<{ count: number }> {
+    return this.http.get<{ count: number }>(`/api/transactions/${id}/rule-scope`);
+  }
 
   summary(period: string): Observable<MonthSummary> {
     return this.http.get<MonthSummary>('/api/transactions/summary', {

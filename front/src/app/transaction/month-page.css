@@ -28,42 +28,6 @@
   padding: 4px 10px;
 }
 
-.months {
-  display: flex;
-  gap: 4px;
-  background: rgba(36, 28, 25, 0.05);
-  padding: 4px;
-  border-radius: var(--radius);
-  flex-wrap: wrap;
-}
-
-.months button {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  border: 0;
-  border-radius: var(--radius);
-  padding: 8px 14px;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  background: transparent;
-  color: #7a6e66;
-}
-
-.months button.on {
-  background: var(--surface);
-  color: var(--ink);
-  box-shadow: 0 1px 3px rgba(36, 28, 25, 0.1);
-}
-
-.missing-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--warn-dot);
-}
-
 .muted {
   font-size: 13px;
   color: #7a6e66;
@@ -534,70 +498,6 @@
   font-size: 12px;
   color: var(--ink-muted);
   padding: 4px 4px 0;
-}
-
-/* correcao (vira gaveta lateral na proxima etapa) */
-
-.editor {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 14px;
-  margin: 4px 0 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.editor a {
-  cursor: pointer;
-  text-decoration: underline;
-}
-
-.editor-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.sub-chips {
-  padding-left: 12px;
-  border-left: 2px solid var(--accent-soft);
-}
-
-.chip {
-  border: 1px solid rgba(36, 28, 25, 0.12);
-  border-radius: var(--radius);
-  background: var(--surface-sunk);
-  padding: 7px 10px;
-  font-size: 13px;
-  cursor: pointer;
-  color: var(--ink);
-}
-
-.chip.selected {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
-}
-
-.editor-options {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  flex-wrap: wrap;
-  font-size: 13px;
-}
-
-.editor-options label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  cursor: pointer;
-}
-
-.editor-options .btn {
-  margin-left: auto;
 }
 
 @media (max-width: 760px) {

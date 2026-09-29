@@ -1,0 +1,68 @@
+<div class="page">
+  <header class="head">
+    <h1>Transações</h1>
+    <app-month-switcher base="/transacoes" [current]="month()" />
+  </header>
+
+  <div class="search">
+    <input
+      class="query"
+      type="search"
+      placeholder="Buscar favorecido ou valor"
+      [value]="query()"
+      (input)="onQuery($event)"
+    />
+    <select class="category" [value]="categoryFilter()" (change)="onCategory($event)">
+      <option value="">Todas as categorias</option>
+      <option value="pending">Sem categoria</option>
+      @for (n of categories.tree(); track n.category.id) {
+        <option [value]="n.category.id">{{ n.category.name }}</option>
+        @for (c of n.children; track c.id) {
+          <option [value]="c.id">&nbsp;&nbsp;&nbsp;{{ n.category.name }} › {{ c.name }}</option>
+        }
+      }
+    </select>
+  </div>
+
+  <div class="bar">
+    <div class="filters">
+      @for (f of filters; track f.id) {
+        <button [class.on]="filter() === f.id" (click)="filter.set(f.id)">{{ f.label }}</button>
+      }
+    </div>
+    @if (!missing() && !loading()) {
+      <div class="summary">{{ filtered().length }} transações · gastos {{ brl(spentInView()) }}</div>
+    }
+  </div>
+
+  <div class="card list">
+    @if (loading()) {
+      <div class="empty">Carregando…</div>
+    } @else if (missing()) {
+      <div class="empty">Sem extrato de {{ monthName(month()!) }}.</div>
+    } @else if (rows().length === 0) {
+      <div class="empty">Nada encontrado com esses filtros.</div>
+    } @else {
+      @for (r of rows(); track r.key) {
+        <button
+          class="row"
+          [class.pending]="r.cls === 'pending'"
+          [class.active]="r.transaction && drawer.transaction()?.id === r.transaction.id"
+          (click)="open(r)"
+        >
+          <span class="date">{{ r.date }}</span>
+          <span class="desc">
+            <span class="desc-text"><span class="kind">{{ r.kind }} · </span>{{ r.payee }}</span>
+            @if (r.extraordinary) {
+              <span class="badge-extra">extraordinário</span>
+            }
+          </span>
+          <span [class]="'pill pill-' + r.cls">{{ r.pill }}</span>
+          <span class="value" [class.inflow]="r.inflow" [class.muted]="r.cls === 'refund' || r.cls === 'not-spending'">
+            {{ r.value }}
+          </span>
+        </button>
+      }
+    }
+  </div>
+</div>

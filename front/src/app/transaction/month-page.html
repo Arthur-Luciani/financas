@@ -6,18 +6,7 @@
         <span class="all-clear">Tudo em dia ✓</span>
       }
     </div>
-    @if (months().length > 1) {
-      <nav class="months">
-        @for (m of months(); track m.period) {
-          <button [class.on]="m.period === month()" (click)="goMonth(m.period)">
-            @if (!m.imported) {
-              <span class="missing-dot"></span>
-            }
-            {{ periodLabel(m.period) }}
-          </button>
-        }
-      </nav>
-    }
+    <app-month-switcher base="/mes" [current]="month()" />
   </header>
 
   @if (nothingImported()) {
@@ -200,7 +189,7 @@
 </div>
 
 <ng-template #txRow let-t let-nested="nested">
-  <button class="tx" [class.nested]="nested" [class.active]="editing()?.transaction?.id === t.id" (click)="edit(t)">
+  <button class="tx" [class.nested]="nested" [class.active]="drawer.transaction()?.id === t.id" (click)="drawer.open(t)">
     <span class="tx-date">{{ dayMonth(t.date) }}</span>
     <span class="tx-desc">
       <span class="tx-payee">{{ kindLabel(t) }} · {{ payee(t) }}</span>
@@ -211,50 +200,4 @@
     <span class="tx-value">{{ t.amount > 0 ? '+' : '' }}{{ money(t.amount) }}</span>
   </button>
 
-  @if (editing(); as e) {
-    @if (e.transaction.id === t.id) {
-      <div class="editor">
-        @if (t.categoryId === null) {
-          <div class="muted">Pendente: categorize na <a (click)="review()">revisão</a> para o app aprender.</div>
-        } @else {
-          <div class="editor-chips">
-            @for (n of store.tree(); track n.category.id) {
-              <button class="chip" [class.selected]="e.topId === n.category.id" (click)="pickTop(n.category.id)">
-                {{ n.category.name }}
-              </button>
-            }
-          </div>
-          @if (editingChildren().length > 0) {
-            <div class="editor-chips sub-chips">
-              <button class="chip" [class.selected]="e.categoryId === e.topId" (click)="patchEditing({ categoryId: e.topId })">
-                Geral
-              </button>
-              @for (c of editingChildren(); track c.id) {
-                <button class="chip" [class.selected]="e.categoryId === c.id" (click)="patchEditing({ categoryId: c.id })">
-                  {{ c.name }}
-                </button>
-              }
-            </div>
-          }
-          <div class="editor-options">
-            <label>
-              <input type="checkbox" [checked]="e.extraordinary" (change)="patchEditing({ extraordinary: !e.extraordinary })" />
-              Extraordinário
-            </label>
-            @if (t.counterparty) {
-              <label>
-                <input type="radio" name="scope-{{ t.id }}" [checked]="!e.updateRule" (change)="patchEditing({ updateRule: false })" />
-                Só esta
-              </label>
-              <label>
-                <input type="radio" name="scope-{{ t.id }}" [checked]="e.updateRule" (change)="patchEditing({ updateRule: true })" />
-                Sempre para {{ payee(t) }}
-              </label>
-            }
-            <button class="btn btn-small" [disabled]="saving()" (click)="save()">Salvar</button>
-          </div>
-        }
-      </div>
-    }
-  }
 </ng-template>

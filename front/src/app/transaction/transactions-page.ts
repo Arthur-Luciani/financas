@@ -1,0 +1,185 @@
+import { Component, computed, effect, inject, input, signal } from '@angular/core';
+
+import { CategoryStore } from '../category/category-store';
+import { OverviewStore } from '../overview/overview-store';
+import { formatBrl, formatDayMonth, formatMoney, monthName } from '../shared/format';
+import { MonthSwitcher } from '../shared/month-switcher';
+import { KIND_LABELS, Transaction, TransactionApi, payee } from './transaction-api';
+import { TransactionDrawerStore } from './transaction-drawer';
+import { TransactionClass, categoryPill, classify } from './transaction-view';
+
+type Filter = 'all' | 'spending' | 'pending' | 'extraordinary' | 'income' | 'not-spending';
+
+interface Row {
+  key: string;
+  date: string;
+  kind: string;
+  payee: string;
+  extraordinary: boolean;
+  pill: string;
+  cls: TransactionClass;
+  value: string;
+  inflow: boolean;
+  transaction: Transaction | null;
+}
+
+const FILTERS: { id: Filter; label: string }[] = [
+  { id: 'all', label: 'Todas' },
+  { id: 'spending', label: 'Gastos' },
+  { id: 'pending', label: 'Sem categoria' },
+  { id: 'extraordinary', label: 'Extraordinários' },
+  { id: 'income', label: 'Entradas' },
+  { id: 'not-spending', label: 'Não é gasto' },
+];
+
+/**
+ * Todas as transacoes do mes, com busca (favorecido ou valor), filtro por categoria e por
+ * tipo. Rendimentos aparecem somados numa linha (que abre). Clicar numa transacao abre a
+ * gaveta de correcao.
+ */
+@Component({
+  selector: 'app-transactions-page',
+  imports: [MonthSwitcher],
+  templateUrl: './transactions-page.html',
+  styleUrl: './transactions-page.css',
+})
+export class TransactionsPage {
+  private readonly api = inject(TransactionApi);
+  protected readonly overview = inject(OverviewStore);
+  protected readonly categories = inject(CategoryStore);
+  protected readonly drawer = inject(TransactionDrawerStore);
+
+  /** Parametro de rota `:period`; sem ele, o ultimo mes importado. */
+  readonly period = input<string>();
+
+  protected readonly month = computed(() => this.period() ?? this.overview.overview()?.latest ?? null);
+  protected readonly transactions = signal<Transaction[]>([]);
+  protected readonly loading = signal(true);
+  protected readonly query = signal('');
+  protected readonly filter = signal<Filter>('all');
+  /** '' = todas; 'pending' = sem categoria; senao o id da categoria (topo inclui as subcategorias) */
+  protected readonly categoryFilter = signal('');
+  protected readonly yieldsOpen = signal(false);
+
+  protected readonly filters = FILTERS;
+  protected readonly missing = computed(() => {
+    const m = this.month();
+    return !!m && this.overview.isMissing(m);
+  });
+
+  protected readonly filtered = computed(() => {
+    const q = this.query().trim().toLowerCase();
+    const f = this.filter();
+    const cat = this.categoryFilter();
+    return this.transactions().filter((t) => {
+      const cls = this.classOf(t);
+      if (f === 'spending' && !((cls === 'expense' || cls === 'pending') && t.amount < 0)) return false;
+      if (f === 'pending' && cls !== 'pending') return false;
+      if (f === 'extraordinary' && !t.extraordinary) return false;
+      if (f === 'income' && cls !== 'income') return false;
+      if (f === 'not-spending' && !(cls === 'income' || cls === 'refund' || cls === 'not-spending')) return false;
+      if (cat === 'pending' && cls !== 'pending') return false;
+      if (cat && cat !== 'pending') {
+        const c = this.categories.get(t.categoryId);
+        const id = Number(cat);
+        if (!c || (c.id !== id && c.parentId !== id)) return false;
+      }
+      if (q && !(payee(t).toLowerCase().includes(q) || formatMoney(t.amount).includes(q))) return false;
+      return true;
+    });
+  });
+
+  protected readonly spentInView = computed(() =>
+    this.filtered()
+      .filter((t) => {
+        const cls = this.classOf(t);
+        return (cls === 'expense' || cls === 'pending') && t.amount < 0;
+      })
+      .reduce((sum, t) => sum - t.amount, 0),
+  );
+
+  /** Linhas da lista; sem busca, os rendimentos viram uma linha so (que abre). */
+  protected readonly rows = computed<Row[]>(() => {
+    const list = this.filtered();
+    const collapse = !this.query().trim() && !this.yieldsOpen();
+    const yields = list.filter((t) => t.kind === 'INVESTMENT_YIELD');
+    const rows: Row[] = [];
+    let yieldsAdded = false;
+    for (const t of list) {
+      if (collapse && t.kind === 'INVESTMENT_YIELD' && yields.length > 1) {
+        if (!yieldsAdded) {
+          yieldsAdded = true;
+          const total = yields.reduce((sum, y) => sum + y.amount, 0);
+          rows.push({
+            key: 'yields',
+            date: 'mês',
+            kind: `${yields.length} lançamentos`,
+            payee: 'Rendimento da aplicação ▸',
+            extraordinary: false,
+            pill: 'Entrada',
+            cls: 'income',
+            value: '+' + formatMoney(total),
+            inflow: true,
+            transaction: null,
+          });
+        }
+        continue;
+      }
+      const cls = this.classOf(t);
+      rows.push({
+        key: String(t.id),
+        date: formatDayMonth(t.date),
+        kind: KIND_LABELS[t.kind],
+        payee: payee(t),
+        extraordinary: t.extraordinary,
+        pill: categoryPill(cls, this.categories.label(t.categoryId)),
+        cls,
+        value: (t.amount > 0 ? '+' : '') + formatMoney(t.amount),
+        inflow: t.amount > 0,
+        transaction: t,
+      });
+    }
+    return rows;
+  });
+
+  protected readonly brl = formatBrl;
+  protected readonly monthName = monthName;
+
+  constructor() {
+    this.categories.ensureLoaded();
+    // recarrega quando o mes muda e quando a visao geral muda (correcao na gaveta, import)
+    effect((onCleanup) => {
+      const month = this.month();
+      this.overview.overview();
+      if (!month) {
+        this.loading.set(!this.overview.loaded());
+        return;
+      }
+      const sub = this.api.list(month).subscribe((txs) => {
+        this.transactions.set(txs);
+        this.loading.set(false);
+      });
+      onCleanup(() => sub.unsubscribe());
+    });
+  }
+
+  protected open(row: Row): void {
+    if (row.transaction) {
+      this.drawer.open(row.transaction);
+    } else {
+      this.yieldsOpen.set(true);
+    }
+  }
+
+  protected onQuery(event: Event): void {
+    this.query.set((event.target as HTMLInputElement).value);
+  }
+
+  protected onCategory(event: Event): void {
+    this.categoryFilter.set((event.target as HTMLSelectElement).value);
+  }
+
+  private classOf(t: Transaction): TransactionClass {
+    return classify(t, this.categories.get(t.categoryId));
+  }
+}

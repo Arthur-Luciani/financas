@@ -67,17 +67,33 @@ public class RecategorizeUseCase {
 			.orElseGet(() -> CategorizationRule.createNew(key, command.categoryId(), now)));
 
 		int changed = 1;
-		List<Transaction> followers = new ArrayList<>(transactionRepository.findByCategorySource(CategorySource.RULE));
-		followers.addAll(transactionRepository.findPending());
-		for (Transaction other : followers) {
-			if (other.id().equals(transaction.id()) || !key.equals(other.counterpartyKey())) {
-				continue;
-			}
+		for (Transaction other : ruleFollowers(transaction)) {
 			if (other.categoryId() == null || other.categoryId() != command.categoryId()) {
 				transactionRepository.save(other.categorize(command.categoryId(), CategorySource.RULE));
 				changed++;
 			}
 		}
 		return changed;
+	}
+
+	/**
+	 * Quantas transacoes o escopo "sempre para este favorecido" alcanca: esta mais as que
+	 * seguem a regra e as pendentes do mesmo favorecido. E o numero que a tela mostra antes
+	 * de salvar; 0 se a transacao nao tem favorecido (nao ha regra possivel).
+	 */
+	public int ruleScope(long transactionId) {
+		Transaction transaction = transactionRepository.findById(transactionId)
+			.orElseThrow(() -> new NoSuchElementException("Transação " + transactionId + " não existe"));
+		return transaction.counterpartyKey() == null ? 0 : 1 + ruleFollowers(transaction).size();
+	}
+
+	/** Outras transacoes do mesmo favorecido que seguem a regra (RULE) ou estao pendentes. */
+	private List<Transaction> ruleFollowers(Transaction transaction) {
+		String key = transaction.counterpartyKey();
+		List<Transaction> candidates = new ArrayList<>(transactionRepository.findByCategorySource(CategorySource.RULE));
+		candidates.addAll(transactionRepository.findPending());
+		return candidates.stream()
+			.filter(t -> !t.id().equals(transaction.id()) && key.equals(t.counterpartyKey()))
+			.toList();
 	}
 }
