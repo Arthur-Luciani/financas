@@ -10,6 +10,8 @@ import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import org.springframework.stereotype.Component;
+
 import dev.financas.application.statement.UnreadableStatementException;
 import dev.financas.domain.statement.ParsedStatement;
 import dev.financas.domain.statement.StatementLine;
@@ -34,8 +36,18 @@ import dev.financas.domain.transaction.TransactionKind;
  * a movimentacao anterior e a descricao. Cabecalhos/rodapes de pagina no meio da secao sao
  * ignorados. Qualquer erro de leitura aparece na conferencia de saldos
  * ({@link ParsedStatement#checkBalances()}), que confere inclusive o saldo de cada dia.
+ *
+ * <p>Reconhecido pelo titulo "EXTRATO CONSOLIDADO INTELIGENTE" e pelo codigo de layout
+ * "Extrato_PF_A4_Inteligente" do rodape - marcas do conteudo, que nao dependem de como o
+ * arquivo foi exportado ou renomeado.
  */
-final class SantanderStatementParser {
+@Component
+final class SantanderStatementParser implements StatementFormat {
+
+	/** Prefixo do banco na identificacao da conta. */
+	static final String BANK = "santander";
+
+	private static final List<String> MARKERS = List.of("EXTRATO CONSOLIDADO INTELIGENTE", "Extrato_PF_A4_Inteligente");
 
 	private static final String MONEY = "\\d{1,3}(?:\\.\\d{3})*,\\d{2}-?";
 
@@ -80,7 +92,18 @@ final class SantanderStatementParser {
 			Map.entry("setembro", 9), Map.entry("outubro", 10), Map.entry("novembro", 11),
 			Map.entry("dezembro", 12));
 
-	ParsedStatement parse(String text) {
+	@Override
+	public String description() {
+		return "extrato mensal do Santander (PDF)";
+	}
+
+	@Override
+	public boolean recognizes(String text) {
+		return MARKERS.stream().anyMatch(text::contains);
+	}
+
+	@Override
+	public ParsedStatement parse(String text) {
 		YearMonth period = parsePeriod(text);
 		String account = parseAccount(text);
 
@@ -186,7 +209,7 @@ final class SantanderStatementParser {
 		if (!branch.find() || !number.find()) {
 			throw new UnreadableStatementException("Não encontrei agência e conta no extrato");
 		}
-		return branch.group(1) + "/" + number.group(1);
+		return BANK + ":" + branch.group(1) + "/" + number.group(1);
 	}
 
 	private static boolean isPageNoise(String line) {

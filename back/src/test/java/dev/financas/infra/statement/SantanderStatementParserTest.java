@@ -23,7 +23,7 @@ class SantanderStatementParserTest {
 	void readsHeaderAndBalances() {
 		ParsedStatement statement = parser.parse(SantanderFixture.AUGUST_2026);
 
-		assertThat(statement.account()).isEqualTo("1234/01.000000-1");
+		assertThat(statement.account()).isEqualTo("santander:1234/01.000000-1");
 		assertThat(statement.period()).isEqualTo(YearMonth.of(2026, 8));
 		assertThat(statement.openingBalance()).isEqualByComparingTo("1000.00");
 		assertThat(statement.closingBalance()).isEqualByComparingTo("2850.10");

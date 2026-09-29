@@ -28,7 +28,7 @@ class RealSampleStatementTest {
 		List<Path> pdfs = samplePdfs();
 		assumeTrue(!pdfs.isEmpty(), "Sem extratos reais em " + SAMPLES.toAbsolutePath());
 
-		PdfStatementReader reader = new PdfStatementReader();
+		ContentStatementReader reader = new ContentStatementReader(List.of(new SantanderStatementParser()));
 		for (Path pdf : pdfs) {
 			ParsedStatement statement = reader.read(Files.readAllBytes(pdf));
 			BalanceCheck check = statement.checkBalances();
