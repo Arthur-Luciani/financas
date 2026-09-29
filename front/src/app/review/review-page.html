@@ -8,7 +8,7 @@
     @if (total() > 0) {
       <div class="progress">
         <div class="progress-text">
-          <strong>{{ reviewedCount() }} de {{ total() }}</strong> <span class="muted">revisados</span>
+          <strong>{{ reviewedCount() }} de {{ total() }}</strong>&nbsp;<span class="muted">revisados</span>
         </div>
         <div class="bar"><div class="bar-fill" [style.width.%]="progress()"></div></div>
       </div>
