@@ -27,9 +27,9 @@ export class App {
   protected readonly immersive = signal(false);
 
   protected readonly nav = [
-    { path: '/mes', label: 'Mês', soon: false },
-    { path: '/transacoes', label: 'Transações', soon: false },
-    { path: '/recorrentes', label: 'Recorrentes', soon: true },
+    { path: '/mes', label: 'Mês' },
+    { path: '/transacoes', label: 'Transações' },
+    { path: '/recorrentes', label: 'Recorrentes' },
   ];
 
   /** "A fazer": um item por mes a revisar e um por mes a importar, em ordem. */

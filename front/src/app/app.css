@@ -90,20 +90,6 @@
   font-weight: 600;
 }
 
-.nav-item.soon:not(.active) {
-  color: #7a6e66;
-}
-
-.tag {
-  font-size: 11px;
-  font-weight: 500;
-  color: var(--ink-muted);
-  border: 1px solid rgba(36, 28, 25, 0.12);
-  border-radius: var(--radius);
-  padding: 1px 7px;
-  white-space: nowrap;
-}
-
 .nav-title {
   font-size: 11px;
   letter-spacing: 0.08em;

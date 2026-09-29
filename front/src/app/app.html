@@ -10,12 +10,7 @@
 
       <nav class="nav">
         @for (n of nav; track n.path) {
-          <a class="nav-item" [routerLink]="n.path" routerLinkActive="active" [class.soon]="n.soon">
-            <span>{{ n.label }}</span>
-            @if (n.soon) {
-              <span class="tag">em breve</span>
-            }
-          </a>
+          <a class="nav-item" [routerLink]="n.path" routerLinkActive="active">{{ n.label }}</a>
         }
         <div class="nav-title">Ajustes</div>
         <a class="nav-item" routerLink="/categorias" routerLinkActive="active">Categorias</a>

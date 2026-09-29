@@ -2,8 +2,8 @@ import { inject } from '@angular/core';
 import { Router, Routes } from '@angular/router';
 
 import { CategoriesPage } from './category/categories-page';
+import { RecurringPage } from './recurring/recurring-page';
 import { ReviewPage } from './review/review-page';
-import { SoonPage } from './shared/soon-page';
 import { ImportDialogStore } from './statement/import-dialog';
 import { MonthPage } from './transaction/month-page';
 import { TransactionsPage } from './transaction/transactions-page';
@@ -19,14 +19,8 @@ export const routes: Routes = [
   { path: 'categorias', component: CategoriesPage },
   { path: 'transacoes', component: TransactionsPage },
   { path: 'transacoes/:period', component: TransactionsPage },
-  {
-    path: 'recorrentes',
-    component: SoonPage,
-    data: {
-      title: 'Recorrentes',
-      text: 'O app vai detectar sozinho o que se repete todo mês (mensalidade do futebol, assinaturas) e mostrar quanto do mês já está comprometido. É uma visão à parte, que não soma de novo no total.',
-    },
-  },
+  { path: 'recorrentes', component: RecurringPage },
+  { path: 'recorrentes/:period', component: RecurringPage },
   // links antigos: /importar abre o modal por cima do Mes
   {
     path: 'importar',
