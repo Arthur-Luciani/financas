@@ -143,6 +143,17 @@
   color: var(--ink-muted);
 }
 
+.note {
+  background: #f3efe2;
+  border-radius: var(--radius);
+  padding: 1px 7px;
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 45%;
+}
+
 .badge-extra {
   background: var(--extra-bg);
   color: var(--extra-ink);

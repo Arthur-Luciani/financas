@@ -255,3 +255,17 @@
   padding: 12px 20px;
   font-size: 15px;
 }
+
+.note-field input {
+  border: 1px solid rgba(36, 28, 25, 0.12);
+  border-radius: var(--radius);
+  background: #fbf8f2;
+  padding: 10px 12px;
+  font-size: 14px;
+  color: var(--ink);
+  outline: none;
+}
+
+.note-field input:focus {
+  border-color: var(--ink-muted);
+}

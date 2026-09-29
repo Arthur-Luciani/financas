@@ -177,6 +177,23 @@ h1 {
   white-space: nowrap;
 }
 
+.note {
+  align-self: flex-start;
+  background: #f3efe2;
+  border-radius: var(--radius);
+  padding: 6px 12px;
+  font-size: 15px;
+  color: var(--ink);
+}
+
+.row-note {
+  background: #f3efe2;
+  border-radius: var(--radius);
+  padding: 2px 7px;
+  font-size: 13px;
+  margin-left: 6px;
+}
+
 .tags {
   display: flex;
   gap: 8px;

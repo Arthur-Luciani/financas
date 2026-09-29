@@ -35,6 +35,9 @@
         <div class="current-info">
           <div class="muted">{{ dayMonth(item.transaction.date) }} · {{ kindLabels[item.transaction.kind] }}</div>
           <div class="current-payee">{{ payee(item.transaction) }}</div>
+          @if (item.transaction.note) {
+            <div class="note">📝 {{ item.transaction.note }}</div>
+          }
           <div class="tags">
             @if (sameCount() > 0 && remember()) {
               <span class="tag">+{{ sameCount() }} iguais na fila · saem juntas</span>
@@ -149,7 +152,12 @@
         @for (u of upcoming(); track u.transaction.id) {
           <div class="row" [class.dim]="isSameAsCurrent(u)">
             <span class="muted">{{ dayMonth(u.transaction.date) }}</span>
-            <span class="row-desc">{{ kindLabels[u.transaction.kind] }} · {{ payee(u.transaction) }}</span>
+            <span class="row-desc">
+              {{ kindLabels[u.transaction.kind] }} · {{ payee(u.transaction) }}
+              @if (u.transaction.note) {
+                <span class="row-note">📝 {{ u.transaction.note }}</span>
+              }
+            </span>
             <span class="row-value">{{ money(u.transaction.amount) }}</span>
           </div>
         }

@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 
 import { OverviewStore } from '../overview/overview-store';
 import { formatDayMonth, formatMoney, formatPeriod, monthName } from '../shared/format';
+import { KIND_LABELS, NotesResult, Transaction, TransactionApi, payee } from '../transaction/transaction-api';
 import { ImportResult, StatementApi } from './statement-api';
 
 /** Abre/fecha o modal de importacao de qualquer lugar do app (barra lateral, cards, rota /importar). */
@@ -21,8 +22,9 @@ export class ImportDialogStore {
 }
 
 /**
- * Importar o extrato: soltar o PDF, conferir os saldos e ver o resultado (lidas,
- * categorizadas pelas regras, para revisar). Montado uma vez na casca do app.
+ * Importar o extrato: soltar o PDF, colar as anotacoes do mes (opcional), conferir os
+ * saldos e ver o resultado (lidas, categorizadas, para revisar, anotacoes associadas).
+ * Montado uma vez na casca do app.
  */
 @Component({
   selector: 'app-import-dialog',
@@ -34,6 +36,7 @@ export class ImportDialog {
   private readonly api = inject(StatementApi);
   private readonly router = inject(Router);
   private readonly overview = inject(OverviewStore);
+  private readonly transactions = inject(TransactionApi);
   protected readonly store = inject(ImportDialogStore);
 
   protected readonly file = signal<File | null>(null);
@@ -41,6 +44,11 @@ export class ImportDialog {
   protected readonly processing = signal(false);
   protected readonly result = signal<ImportResult | null>(null);
   protected readonly error = signal<string | null>(null);
+  /** anotacoes coladas ("390 aula de bateria"), associadas depois do import */
+  protected readonly notes = signal('');
+  protected readonly notesResult = signal<NotesResult | null>(null);
+  /** anotacoes ambiguas ja resolvidas pelo usuario: indice -> id da transacao escolhida */
+  protected readonly chosen = signal<Record<number, number>>({});
 
   protected readonly periodLabel = computed(() => {
     const r = this.result();
@@ -62,7 +70,7 @@ export class ImportDialog {
 
   protected onPick(event: Event): void {
     const input = event.target as HTMLInputElement;
-    this.choose(input.files?.item(0) ?? null);
+    this.pickFile(input.files?.item(0) ?? null);
     input.value = '';
   }
 
@@ -74,7 +82,7 @@ export class ImportDialog {
   protected onDrop(event: DragEvent): void {
     event.preventDefault();
     this.dragging.set(false);
-    this.choose(event.dataTransfer?.files.item(0) ?? null);
+    this.pickFile(event.dataTransfer?.files.item(0) ?? null);
   }
 
   protected importFile(): void {
@@ -87,8 +95,19 @@ export class ImportDialog {
     this.api.importStatement(file).subscribe({
       next: (r) => {
         this.result.set(r);
-        this.processing.set(false);
         this.overview.refresh();
+        // com o mes gravado (novo ou ja existente), associa as anotacoes coladas
+        if (this.notes().trim() && r.status !== 'BALANCE_MISMATCH') {
+          this.transactions.attachNotes(r.period, this.notes()).subscribe({
+            next: (n) => {
+              this.notesResult.set(n);
+              this.processing.set(false);
+            },
+            error: () => this.processing.set(false),
+          });
+        } else {
+          this.processing.set(false);
+        }
       },
       error: (e: HttpErrorResponse) => {
         this.error.set(e.error?.message ?? 'Não foi possível importar o arquivo.');
@@ -97,8 +116,26 @@ export class ImportDialog {
     });
   }
 
+  protected onNotes(event: Event): void {
+    this.notes.set((event.target as HTMLTextAreaElement).value);
+  }
+
+  /** Anotacao que batia com mais de uma transacao: o usuario escolhe a certa. */
+  protected choose(index: number, text: string, transaction: Transaction): void {
+    this.transactions.setNote(transaction.id, text).subscribe(() => {
+      this.chosen.update((c) => ({ ...c, [index]: transaction.id }));
+    });
+  }
+
+  protected describe(t: Transaction): string {
+    return `${formatDayMonth(t.date)} · ${KIND_LABELS[t.kind]} · ${payee(t)} · ${formatMoney(t.amount)}`;
+  }
+
+  /** Outro PDF: mantem as anotacoes ja coladas. */
   protected retry(): void {
+    const notes = this.notes();
     this.reset();
+    this.notes.set(notes);
   }
 
   protected go(path: string[]): void {
@@ -106,7 +143,7 @@ export class ImportDialog {
     void this.router.navigate(path);
   }
 
-  private choose(file: File | null): void {
+  private pickFile(file: File | null): void {
     if (!file) {
       return;
     }
@@ -121,5 +158,8 @@ export class ImportDialog {
     this.error.set(null);
     this.processing.set(false);
     this.dragging.set(false);
+    this.notes.set('');
+    this.notesResult.set(null);
+    this.chosen.set({});
   }
 }
