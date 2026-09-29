@@ -57,7 +57,7 @@ class RecurringApiIntegrationTest {
 		Map<String, Object> both = recurring(client, "?period=2026-09");
 		assertThat(both.get("months")).isEqualTo(List.of("2026-08", "2026-09"));
 		List<Map<String, Object>> items = list(both, "items");
-		assertThat(items).extracting(i -> i.get("counterpartyKey")).containsExactly("PESSOA EXEMPLO", "MERCADO EXEMPLO");
+		assertThat(items).extracting(i -> i.get("groupKey")).containsExactly("key:PESSOA EXEMPLO", "key:MERCADO EXEMPLO");
 		assertThat(items.get(0).get("typicalAmount")).isEqualTo(100.0);
 		assertThat(items.get(0).get("paidAmount")).isEqualTo(100.0);
 		assertThat(items.get(0).get("paidOn")).isEqualTo("2026-09-05");
@@ -65,14 +65,14 @@ class RecurringApiIntegrationTest {
 		assertThat(both.get("committed")).isEqualTo(150.0);
 		assertThat(both.get("dailySpent")).isEqualTo(150.0);
 
-		client.post().uri("/api/recurring/ignore").body(Map.of("counterpartyKey", "PESSOA EXEMPLO")).retrieve()
+		client.post().uri("/api/recurring/ignore").body(Map.of("groupKey", "key:PESSOA EXEMPLO")).retrieve()
 			.toBodilessEntity();
 		Map<String, Object> ignored = recurring(client, "?period=2026-09");
-		assertThat(list(ignored, "items")).extracting(i -> i.get("counterpartyKey")).containsExactly("MERCADO EXEMPLO");
-		assertThat(list(ignored, "ignored")).extracting(i -> i.get("counterpartyKey")).containsExactly("PESSOA EXEMPLO");
+		assertThat(list(ignored, "items")).extracting(i -> i.get("groupKey")).containsExactly("key:MERCADO EXEMPLO");
+		assertThat(list(ignored, "ignored")).extracting(i -> i.get("groupKey")).containsExactly("key:PESSOA EXEMPLO");
 		assertThat(ignored.get("committed")).isEqualTo(50.0);
 
-		client.post().uri("/api/recurring/restore").body(Map.of("counterpartyKey", "PESSOA EXEMPLO")).retrieve()
+		client.post().uri("/api/recurring/restore").body(Map.of("groupKey", "key:PESSOA EXEMPLO")).retrieve()
 			.toBodilessEntity();
 		assertThat(list(recurring(client, "?period=2026-09"), "items")).hasSize(2);
 	}

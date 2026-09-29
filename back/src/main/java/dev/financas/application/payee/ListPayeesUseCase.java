@@ -14,6 +14,7 @@ import org.springframework.stereotype.Component;
 import dev.financas.application.transaction.TransactionRepository;
 import dev.financas.domain.payee.Payee;
 import dev.financas.domain.payee.PayeeBook;
+import dev.financas.domain.payee.PayeeRule;
 import dev.financas.domain.transaction.Counterparty;
 import dev.financas.domain.transaction.Transaction;
 
@@ -48,10 +49,18 @@ public class ListPayeesUseCase {
 	 * @param lastDate          ultima transacao; nula se nunca apareceu
 	 * @param generic           agrega compras diferentes: nao pode ter categoria padrao
 	 * @param mergeSuggestions  outros favorecidos com um nome que parece o mesmo cortado
+	 * @param rules             regras com condicao, em ordem de prioridade
+	 * @param descriptions      descricoes do extrato vistas neste favorecido (para a
+	 *                          condicao "descricao" das regras)
 	 */
 	public record Entry(Long id, String name, String nickname, Long defaultCategoryId, boolean self,
 			List<Alias> aliases, int transactionCount, BigDecimal total, LocalDate lastDate, boolean generic,
-			List<Suggestion> mergeSuggestions) {
+			List<Suggestion> mergeSuggestions, List<Rule> rules, List<String> descriptions) {
+	}
+
+	/** Uma regra com quantas transacoes ela da nome/categoria hoje (a primeira que casa). */
+	public record Rule(PayeeRule.Direction direction, BigDecimal amountMin, BigDecimal amountMax,
+			String description, String title, Long categoryId, int matchCount) {
 	}
 
 	/** @param originalName como o nome aparece no extrato (o mais frequente) */
@@ -138,9 +147,15 @@ public class ListPayeesUseCase {
 			BigDecimal total = txs.stream().map(Transaction::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
 			LocalDate last = txs.stream().map(Transaction::date).max(Comparator.naturalOrder()).orElse(null);
 			boolean generic = keys.stream().anyMatch(Counterparty::isGeneric);
+			List<Rule> rules = payee == null ? List.of() : payee.rules().stream().map(r -> {
+				int matches = (int) txs.stream().filter(t -> payee.ruleFor(t).filter(r::equals).isPresent()).count();
+				return new Rule(r.direction(), r.amountMin(), r.amountMax(), r.description(), r.title(),
+						r.categoryId(), matches);
+			}).toList();
+			List<String> descriptions = txs.stream().map(Transaction::description).distinct().sorted().toList();
 			return new Entry(payee == null ? null : payee.id(), name(byKey), payee == null ? null : payee.nickname(),
 					payee == null ? null : payee.defaultCategoryId(), payee != null && payee.self(), aliases,
-					txs.size(), total, last, generic, suggestions);
+					txs.size(), total, last, generic, suggestions, rules, descriptions);
 		}
 	}
 }

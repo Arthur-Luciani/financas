@@ -11,6 +11,20 @@ export interface PayeeAlias {
   transactionCount: number;
 }
 
+/** Regra com condicao: a primeira da lista que casar vale. */
+export interface PayeeRule {
+  direction: 'IN' | 'OUT' | null;
+  /** faixa do valor, sem sinal; null = sem limite */
+  amountMin: number | null;
+  amountMax: number | null;
+  /** so com esta descricao do extrato; null = qualquer uma */
+  description: string | null;
+  title: string | null;
+  categoryId: number | null;
+  /** quantas transacoes ela da nome/categoria hoje (so na leitura) */
+  matchCount?: number;
+}
+
 /** Uma linha da tela Favorecidos: cadastrado (`id`) ou chave do extrato sem cadastro. */
 export interface PayeeEntry {
   id: number | null;
@@ -28,6 +42,10 @@ export interface PayeeEntry {
   generic: boolean;
   /** outros com um nome que parece o mesmo cortado pelo banco */
   mergeSuggestions: { key: string; name: string }[];
+  /** regras com condicao, em ordem de prioridade */
+  rules: PayeeRule[];
+  /** descricoes do extrato vistas neste favorecido ("PIX ENVIADO") */
+  descriptions: string[];
 }
 
 export interface PayeeChanges {
@@ -57,6 +75,11 @@ export class PayeeApi {
   /** Junta neste o dono de `key` (outro favorecido ou chave sem cadastro). */
   merge(id: number, key: string): Observable<{ changed: number }> {
     return this.http.post<{ changed: number }>(`/api/payees/${id}/merge`, { key });
+  }
+
+  /** Troca as regras; a ordem e a prioridade. */
+  setRules(id: number, rules: PayeeRule[]): Observable<{ changed: number }> {
+    return this.http.put<{ changed: number }>(`/api/payees/${id}/rules`, rules);
   }
 
   /** Separa um nome do extrato. */

@@ -17,6 +17,7 @@ import dev.financas.application.payee.PayeeReclassifier;
 import dev.financas.application.payee.PayeeRepository;
 import dev.financas.application.transaction.TransactionRepository;
 import dev.financas.domain.payee.Payee;
+import dev.financas.domain.payee.PayeeRule;
 import dev.financas.domain.transaction.CategorySource;
 import dev.financas.domain.transaction.Transaction;
 
@@ -24,13 +25,16 @@ import dev.financas.domain.transaction.Transaction;
  * Caso de uso: o usuario escolheu a categoria de uma transacao pendente na revisao.
  *
  * <ul>
- * <li>Sem {@code remember}: so esta transacao muda. {@code title} nao nulo da nome a ela
- * (vazio tira).</li>
- * <li>Com {@code remember}: a categoria vira a categoria padrao do favorecido (cadastrado
- * agora, se preciso), e o nome digitado vira o apelido dele. O cadastro e reaplicado: as
- * pendentes do mesmo favorecido "saem da fila juntas" e as que ja o seguiam mudam
- * junto.</li>
+ * <li>{@link Scope#ONLY_THIS}: so esta transacao muda. {@code title} nao nulo da nome a
+ * ela (vazio tira).</li>
+ * <li>{@link Scope#PAYEE} ("lembrar para Fulano"): a categoria vira a categoria padrao do
+ * favorecido (cadastrado agora, se preciso), e o nome digitado vira o apelido dele.</li>
+ * <li>{@link Scope#AMOUNT} ("lembrar quando for R$ X"): uma regra de valor exato, na
+ * frente das outras do favorecido, da a categoria e o nome digitado.</li>
  * </ul>
+ *
+ * Lembrando, o cadastro e reaplicado: as pendentes do mesmo favorecido que ele alcanca
+ * "saem da fila juntas" e as que ja o seguiam mudam junto.
  */
 @Component
 public class CategorizeInReviewUseCase {
@@ -49,9 +53,12 @@ public class CategorizeInReviewUseCase {
 		this.payeeReclassifier = payeeReclassifier;
 	}
 
+	public enum Scope {
+		ONLY_THIS, PAYEE, AMOUNT
+	}
+
 	/** @param title nome digitado; nulo = nao mexe no nome */
-	public record Command(long transactionId, long categoryId, boolean extraordinary, boolean remember,
-			String title) {
+	public record Command(long transactionId, long categoryId, boolean extraordinary, Scope scope, String title) {
 	}
 
 	@Transactional
@@ -64,24 +71,33 @@ public class CategorizeInReviewUseCase {
 		categoryRepository.findActive(command.categoryId());
 
 		String key = transaction.counterpartyKey();
-		boolean remember = command.remember() && key != null;
+		Scope scope = key == null || command.scope() == null ? Scope.ONLY_THIS : command.scope();
+		boolean remember = scope != Scope.ONLY_THIS;
 		String typed = command.title() == null ? null : command.title().strip();
+		String typedForPayee = typed == null || typed.equals(transaction.originalName()) ? null : typed;
 
 		ReviewResult.PayeeChange payeeChange = null;
 		Payee payee = null;
 		if (remember) {
 			Instant now = Instant.now();
 			Optional<Payee> existing = payeeRepository.findByKey(key);
-			payee = existing.orElseGet(() -> Payee.createFor(key, now)).withDefaultCategory(command.categoryId(), now);
-			if (typed != null) {
-				payee = payee.withNickname(typed.equals(transaction.originalName()) ? null : typed, now);
+			payee = existing.orElseGet(() -> Payee.createFor(key, now));
+			if (scope == Scope.PAYEE) {
+				payee = payee.withDefaultCategory(command.categoryId(), now);
+				if (typed != null) {
+					payee = payee.withNickname(typedForPayee, now);
+				}
+			}
+			else {
+				payee = payee.withRuleFirst(PayeeRule.exactly(transaction, typedForPayee, command.categoryId()), now);
 			}
 			payee = payeeRepository.save(payee);
 			payeeChange = new ReviewResult.PayeeChange(payee.id(), existing.isEmpty(),
-					existing.map(Payee::nickname).orElse(null), existing.map(Payee::defaultCategoryId).orElse(null));
+					existing.map(Payee::nickname).orElse(null), existing.map(Payee::defaultCategoryId).orElse(null),
+					scope == Scope.AMOUNT);
 		}
 
-		// com "lembrar", o nome digitado foi para o apelido: a transacao fica sem nome proprio
+		// lembrando, o nome digitado foi para o cadastro: a transacao fica sem nome proprio
 		Transaction decided = transaction.categorize(command.categoryId(), CategorySource.MANUAL)
 			.withExtraordinary(command.extraordinary());
 		if (remember && typed != null) {

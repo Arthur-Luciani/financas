@@ -2,7 +2,9 @@ package dev.financas.application.payee;
 
 import java.time.Instant;
 import java.util.HashSet;
+import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.Objects;
 import java.util.Set;
 
 import org.springframework.stereotype.Component;
@@ -11,11 +13,12 @@ import org.springframework.transaction.annotation.Transactional;
 import dev.financas.application.category.CategoryRepository;
 import dev.financas.domain.payee.Payee;
 import dev.financas.domain.payee.PayeeBook;
+import dev.financas.domain.payee.PayeeRule;
 import dev.financas.domain.transaction.Counterparty;
 
 /**
- * Casos de uso da tela Favorecidos: cadastrar uma chave do extrato, editar o cadastro,
- * juntar e separar nomes. Toda mudanca reaplica o cadastro nas transacoes alcancadas
+ * Casos de uso da tela Favorecidos: cadastrar uma chave do extrato, editar o cadastro e as
+ * regras, juntar e separar nomes. Toda mudanca reaplica o cadastro nas transacoes alcancadas
  * ({@link PayeeReclassifier}) e devolve quantas mudaram.
  */
 @Component
@@ -56,6 +59,17 @@ public class EditPayeeUseCase {
 		Payee payee = payeeRepository.save(find(payeeId).withNickname(changes.nickname(), now)
 			.withDefaultCategory(changes.defaultCategoryId(), now)
 			.withSelf(changes.self(), now));
+		return payeeReclassifier.reapply(payee.aliases()).size();
+	}
+
+	/** Troca as regras com condicao (a ordem e a prioridade) e reaplica o cadastro. */
+	@Transactional
+	public int setRules(long payeeId, List<PayeeRule> rules) {
+		rules.stream()
+			.map(PayeeRule::categoryId)
+			.filter(Objects::nonNull)
+			.forEach(categoryRepository::findActive);
+		Payee payee = payeeRepository.save(find(payeeId).withRules(rules, Instant.now()));
 		return payeeReclassifier.reapply(payee.aliases()).size();
 	}
 

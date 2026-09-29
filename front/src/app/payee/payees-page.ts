@@ -4,10 +4,10 @@ import { Observable, map, of, switchMap } from 'rxjs';
 
 import { CategoryStore } from '../category/category-store';
 import { OverviewStore } from '../overview/overview-store';
-import { formatDayMonth, formatMoney } from '../shared/format';
+import { formatBrl, formatDayMonth, formatMoney, parseMoney } from '../shared/format';
 import { ToastStore } from '../shared/toast';
 import { MAX_TITLE_LENGTH } from '../transaction/transaction-api';
-import { PayeeApi, PayeeEntry } from './payee-api';
+import { PayeeApi, PayeeEntry, PayeeRule } from './payee-api';
 
 type Filter = 'all' | 'registered' | 'suggested';
 
@@ -16,11 +16,26 @@ interface Draft {
   /** '' = sem categoria padrao */
   categoryId: string;
   self: boolean;
+  /** regras como ficarao (sem a contagem) */
+  rules: PayeeRule[];
 }
+
+/** Formulario de regra nova, como digitado. */
+interface NewRule {
+  direction: '' | 'IN' | 'OUT';
+  amountMin: string;
+  amountMax: string;
+  description: string;
+  title: string;
+  categoryId: string;
+}
+
+const EMPTY_RULE: NewRule = { direction: 'OUT', amountMin: '', amountMax: '', description: '', title: '', categoryId: '' };
 
 /**
  * Tela Favorecidos (ADR-0008): ver e ajustar o cadastro - apelido, categoria padrao,
- * "sou eu" - e juntar ou separar nomes do extrato. O caminho normal continua sendo a
+ * "sou eu", regras com condicao (em ordem: a primeira que casar vale) - e juntar ou
+ * separar nomes do extrato. O caminho normal continua sendo a
  * gaveta e a revisao; aqui e para conferir e consertar. Uma chave sem cadastro vira
  * favorecido na primeira vez que algo e salvo.
  */
@@ -44,6 +59,9 @@ export class PayeesPage {
   /** linha aberta: a primeira chave identifica (o id muda ao cadastrar) */
   protected readonly openKey = signal<string | null>(null);
   protected readonly draft = signal<Draft | null>(null);
+  /** formulario de regra nova aberto */
+  protected readonly newRule = signal<NewRule | null>(null);
+  protected readonly newRuleError = signal<string | null>(null);
 
   protected readonly filters: { id: Filter; label: string }[] = [
     { id: 'all', label: 'Todos' },
@@ -102,13 +120,103 @@ export class PayeesPage {
       nickname: e.nickname ?? '',
       categoryId: e.defaultCategoryId === null ? '' : String(e.defaultCategoryId),
       self: e.self,
+      rules: e.rules.map(({ matchCount: _, ...r }) => r),
     });
+    this.newRule.set(null);
   }
 
   protected close(): void {
     this.openKey.set(null);
     this.draft.set(null);
+    this.newRule.set(null);
     this.error.set(null);
+  }
+
+  /** "Saída de R$ 55,00 · PIX ENVIADO" */
+  protected describeRule(r: PayeeRule): string {
+    const parts: string[] = [];
+    const direction = r.direction === 'OUT' ? 'Saída' : r.direction === 'IN' ? 'Entrada' : 'Qualquer valor';
+    if (r.amountMin !== null && r.amountMax !== null) {
+      parts.push(
+        r.amountMin === r.amountMax
+          ? `${direction} de ${formatBrl(r.amountMin)}`
+          : `${direction} de ${formatBrl(r.amountMin)} a ${formatBrl(r.amountMax)}`,
+      );
+    } else if (r.amountMin !== null) {
+      parts.push(`${direction} a partir de ${formatBrl(r.amountMin)}`);
+    } else if (r.amountMax !== null) {
+      parts.push(`${direction} até ${formatBrl(r.amountMax)}`);
+    } else if (r.direction !== null) {
+      parts.push(direction);
+    }
+    if (r.description) {
+      parts.push(r.description);
+    }
+    return parts.join(' · ');
+  }
+
+  /** "Futebol · Hobbies › Futebol" */
+  protected ruleResult(r: PayeeRule): string {
+    return [r.title, r.categoryId === null ? null : this.categories.label(r.categoryId)].filter(Boolean).join(' · ');
+  }
+
+  protected moveRule(index: number, delta: number): void {
+    const d = this.draft();
+    if (!d) return;
+    const rules = [...d.rules];
+    const [rule] = rules.splice(index, 1);
+    rules.splice(index + delta, 0, rule);
+    this.patch({ rules });
+  }
+
+  protected removeRule(index: number): void {
+    const d = this.draft();
+    if (d) this.patch({ rules: d.rules.filter((_, i) => i !== index) });
+  }
+
+  protected openNewRule(): void {
+    this.newRule.set({ ...EMPTY_RULE });
+    this.newRuleError.set(null);
+  }
+
+  protected patchNewRule(change: Partial<NewRule>): void {
+    const r = this.newRule();
+    if (r) this.newRule.set({ ...r, ...change });
+  }
+
+  /** Poe a regra nova na frente (a mais nova e mais especifica vence); salva com o resto. */
+  protected addNewRule(): void {
+    const r = this.newRule();
+    const d = this.draft();
+    if (!r || !d) return;
+    const amountMin = parseMoney(r.amountMin);
+    const amountMax = parseMoney(r.amountMax);
+    if (Number.isNaN(amountMin) || Number.isNaN(amountMax)) {
+      this.newRuleError.set('Não entendi o valor. Use algo como 55 ou 1.234,50.');
+      return;
+    }
+    if (amountMin !== null && amountMax !== null && amountMin > amountMax) {
+      this.newRuleError.set('O primeiro valor é maior que o segundo.');
+      return;
+    }
+    const rule: PayeeRule = {
+      direction: r.direction === '' ? null : r.direction,
+      amountMin,
+      amountMax,
+      description: r.description || null,
+      title: r.title.trim() || null,
+      categoryId: r.categoryId === '' ? null : Number(r.categoryId),
+    };
+    if (rule.direction === null && amountMin === null && amountMax === null && rule.description === null) {
+      this.newRuleError.set('Escolha pelo menos uma condição: entrada/saída, valor ou descrição.');
+      return;
+    }
+    if (rule.title === null && rule.categoryId === null) {
+      this.newRuleError.set('A regra precisa dar um nome ou uma categoria.');
+      return;
+    }
+    this.patch({ rules: [rule, ...d.rules] });
+    this.newRule.set(null);
   }
 
   protected patch(change: Partial<Draft>): void {
@@ -116,12 +224,20 @@ export class PayeesPage {
     if (d) this.draft.set({ ...d, ...change });
   }
 
-  protected changed(e: PayeeEntry, d: Draft): boolean {
+  private baseChanged(e: PayeeEntry, d: Draft): boolean {
     return (
       d.nickname.trim() !== (e.nickname ?? '') ||
       d.categoryId !== (e.defaultCategoryId === null ? '' : String(e.defaultCategoryId)) ||
       d.self !== e.self
     );
+  }
+
+  private rulesChanged(e: PayeeEntry, d: Draft): boolean {
+    return JSON.stringify(d.rules) !== JSON.stringify(e.rules.map(({ matchCount: _, ...r }) => r));
+  }
+
+  protected changed(e: PayeeEntry, d: Draft): boolean {
+    return this.baseChanged(e, d) || this.rulesChanged(e, d);
   }
 
   protected save(e: PayeeEntry): void {
@@ -132,8 +248,20 @@ export class PayeesPage {
       defaultCategoryId: d.categoryId === '' ? null : Number(d.categoryId),
       self: d.self,
     };
+    const withBase = this.baseChanged(e, d);
+    const withRules = this.rulesChanged(e, d);
     this.run(
-      this.idFor(e).pipe(switchMap((id) => this.api.update(id, changes))),
+      this.idFor(e).pipe(
+        switchMap((id) =>
+          (withBase ? this.api.update(id, changes) : of({ changed: 0 })).pipe(
+            switchMap((a) =>
+              (withRules ? this.api.setRules(id, d.rules) : of({ changed: 0 })).pipe(
+                map((b) => ({ changed: a.changed + b.changed })),
+              ),
+            ),
+          ),
+        ),
+      ),
       `Favorecido salvo: ${changes.nickname ?? e.name}`,
     );
   }

@@ -1,5 +1,6 @@
 package dev.financas.presentation.web.payee;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.SortedSet;
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 import dev.financas.application.payee.EditPayeeUseCase;
 import dev.financas.application.payee.ListPayeesUseCase;
 import dev.financas.domain.payee.Payee;
+import dev.financas.domain.payee.PayeeRule;
 
 /**
  * Adapter HTTP da tela Favorecidos (ADR-0008). As mudancas respondem quantas transacoes
@@ -58,6 +60,12 @@ public class PayeeController {
 		return Map.of("changed", editPayeeUseCase.merge(id, request.key()));
 	}
 
+	/** Troca as regras com condicao; a ordem da lista e a prioridade. */
+	@PutMapping("/{id}/rules")
+	public Map<String, Integer> setRules(@PathVariable long id, @RequestBody List<RuleRequest> rules) {
+		return Map.of("changed", editPayeeUseCase.setRules(id, rules.stream().map(RuleRequest::toDomain).toList()));
+	}
+
 	/** Separa um nome do extrato. */
 	@DeleteMapping("/{id}/aliases/{key}")
 	public Map<String, Integer> split(@PathVariable long id, @PathVariable String key) {
@@ -71,6 +79,14 @@ public class PayeeController {
 	}
 
 	public record MergeRequest(String key) {
+	}
+
+	public record RuleRequest(PayeeRule.Direction direction, BigDecimal amountMin, BigDecimal amountMax,
+			String description, String title, Long categoryId) {
+
+		PayeeRule toDomain() {
+			return new PayeeRule(direction, amountMin, amountMax, description, title, categoryId);
+		}
 	}
 
 	public record PayeeResponse(long id, String nickname, Long defaultCategoryId, boolean self,

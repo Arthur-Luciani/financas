@@ -58,7 +58,7 @@ class PayeeTest {
 	@Test
 	void nameComesFromTitleThenNicknameThenStatement() {
 		PayeeBook book = PayeeBook.of(List.of(Payee.reconstruct(1L, "Beltrano", null, false,
-				List.of("FULANO DE TAL"), NOW, NOW)));
+				List.of("FULANO DE TAL"), List.of(), NOW, NOW)));
 		assertThat(book.nameOf(tx("-55.00")).name()).isEqualTo("Beltrano");
 		assertThat(book.nameOf(tx("-55.00")).source()).isEqualTo(PayeeBook.NameSource.NICKNAME);
 		assertThat(book.nameOf(tx("-55.00").withTitle("Churrasco")).name()).isEqualTo("Churrasco");

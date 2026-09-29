@@ -58,8 +58,10 @@
             @if (sameCount() > 0 && remember()) {
               <span class="tag">+{{ sameCount() }} iguais na fila · saem juntas</span>
             }
-            @if (!item.rememberByDefault && item.counterpartyKey) {
+            @if (item.transaction.genericPayee) {
               <span class="tag">Favorecido genérico</span>
+            } @else if (!item.rememberByDefault && item.counterpartyKey) {
+              <span class="tag">Parece uma pessoa</span>
             }
           </div>
         </div>
@@ -137,9 +139,19 @@
       <div class="options">
         <div class="toggles">
           @if (canRemember()) {
-            <button class="toggle" [class.on]="remember()" (click)="toggleRemember()">
+            <button class="toggle" [class.on]="remember()" (click)="toggleRemember()" title="L alterna: não lembrar, para o favorecido, quando for este valor">
               <span class="box">{{ remember() ? '✓' : '' }}</span>
-              Lembrar para {{ item.transaction.payeeName }}
+              @switch (rememberMode()) {
+                @case ('payee') {
+                  Lembrar para {{ item.transaction.payeeName }}
+                }
+                @case ('amount') {
+                  Lembrar quando for {{ brl(item.transaction.amount) }}
+                }
+                @default {
+                  Lembrar
+                }
+              }
               <kbd>L</kbd>
             </button>
           }
@@ -154,11 +166,14 @@
           </button>
         </div>
         <div class="hint">
-          @if (remember()) {
+          @if (rememberMode() === 'payee') {
             Vou lembrar: nos próximos meses, {{ item.transaction.payeeName }} já vem categorizado.
             @if (titleEdited()) {
               O nome vira o apelido do favorecido.
             }
+          } @else if (rememberMode() === 'amount') {
+            Vou lembrar só quando for {{ brl(item.transaction.amount) }} para {{ item.transaction.payeeName }}{{ titleEdited() ? ', com este nome' : '' }};
+            outros valores continuam vindo para a revisão.
           } @else if (item.transaction.genericPayee) {
             Favorecido genérico: categorizo só este item. O nome vale só para ele.
           } @else if (!item.rememberByDefault && item.counterpartyKey) {

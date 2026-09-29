@@ -29,7 +29,7 @@ class RecurringDetectorTest {
 		List<RecurringPayment> found = RecurringDetector.detect(txs, JUN_TO_AUG);
 
 		assertThat(found).hasSize(1);
-		assertThat(found.get(0).counterpartyKey()).isEqualTo("ACADEMIA FORTE");
+		assertThat(found.get(0).groupKey()).isEqualTo("ACADEMIA FORTE");
 		assertThat(found.get(0).typicalAmount()).isEqualByComparingTo("99.90");
 		assertThat(found.get(0).months()).isEqualTo(JUN_TO_AUG);
 		assertThat(found.get(0).confident()).isTrue();

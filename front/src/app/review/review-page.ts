@@ -8,6 +8,9 @@ import { formatBrl, formatDayMonth, formatMoney, monthName } from '../shared/for
 import { KIND_LABELS, MAX_TITLE_LENGTH, payee, renamedFrom } from '../transaction/transaction-api';
 import { PendingItem, ReviewApi, ReviewResult } from './review-api';
 
+/** Lembrar o item: nao; para o favorecido; quando for o mesmo valor. */
+type RememberMode = 'off' | 'payee' | 'amount';
+
 interface Feedback {
   title: string;
   detail: string;
@@ -18,7 +21,8 @@ interface Feedback {
  *
  * Atalhos: 1..9, 0, - escolhem a categoria; se ela tiver subcategorias, abre o 2o passo
  * (1..9 = subcategoria, 0 ou Enter = so a categoria, Esc = voltar). N = nova categoria,
- * E = extraordinario, L = lembrar, T = dar um nome (Enter volta aos atalhos, Esc desiste),
+ * E = extraordinario, L = lembrar (alterna: nao / para o favorecido / quando for o mesmo
+ * valor), T = dar um nome (Enter volta aos atalhos, Esc desiste),
  * Z = desfazer, Esc (no 1o passo) = voltar para o mes. O nome vai junto com a categoria e
  * vale so para o item.
  */
@@ -53,7 +57,7 @@ export class ReviewPage {
 
   protected readonly extraordinary = signal(false);
   /** `null` = usar o padrao do item atual (`rememberByDefault`). */
-  private readonly rememberOverride = signal<boolean | null>(null);
+  private readonly rememberOverride = signal<RememberMode | null>(null);
   /** 2o passo: categoria escolhida que tem subcategorias. */
   protected readonly parent = signal<CategoryNode | null>(null);
   /** Formulario de nova categoria (no 2o passo, cria subcategoria de `parent`). */
@@ -67,24 +71,33 @@ export class ReviewPage {
   protected readonly shownName = computed(() => this.titleDraft() ?? this.current()?.transaction.name ?? '');
 
   protected readonly upcoming = computed(() => this.queue().slice(1));
-  /** Da para lembrar: tem favorecido e ele nao e generico (sem categoria padrao). */
-  protected readonly canRemember = computed(() => {
+  /**
+   * Como da para lembrar o item: para o favorecido (categoria padrao; nao para generico,
+   * que agrega compras diferentes) e quando for o mesmo valor (regra com condicao).
+   */
+  private readonly rememberModes = computed<RememberMode[]>(() => {
     const item = this.current();
-    return !!item?.counterpartyKey && !item.transaction.genericPayee;
+    if (!item?.counterpartyKey) {
+      return ['off'];
+    }
+    return item.transaction.genericPayee ? ['off', 'amount'] : ['off', 'payee', 'amount'];
   });
-  protected readonly remember = computed(
-    () => this.canRemember() && (this.rememberOverride() ?? this.current()?.rememberByDefault ?? false),
-  );
+  protected readonly canRemember = computed(() => this.rememberModes().length > 1);
+  protected readonly rememberMode = computed<RememberMode>(() => {
+    const override = this.rememberOverride();
+    if (override !== null && this.rememberModes().includes(override)) {
+      return override;
+    }
+    return this.current()?.rememberByDefault && this.rememberModes().includes('payee') ? 'payee' : 'off';
+  });
+  protected readonly remember = computed(() => this.rememberMode() !== 'off');
   /** O nome do item foi editado? */
   protected readonly titleEdited = computed(() => {
     const draft = this.titleDraft();
     return draft !== null && draft.trim() !== (this.current()?.transaction.name ?? '');
   });
-  /** Outras pendentes do mesmo favorecido (saem juntas se "lembrar" estiver marcado). */
-  protected readonly sameCount = computed(() => {
-    const key = this.current()?.counterpartyKey;
-    return key ? this.upcoming().filter((i) => i.counterpartyKey === key).length : 0;
-  });
+  /** Outras pendentes que o "lembrar" alcanca (saem juntas). */
+  protected readonly sameCount = computed(() => this.upcoming().filter((i) => this.isSameAsCurrent(i, true)).length);
   protected readonly total = computed(() => this.reviewedCount() + this.queue().length);
   protected readonly progress = computed(() =>
     this.total() === 0 ? 100 : Math.round((this.reviewedCount() / this.total()) * 100),
@@ -127,13 +140,27 @@ export class ReviewPage {
     void this.router.navigate(m ? ['/mes', m] : ['/mes']);
   }
 
-  protected isSameAsCurrent(item: PendingItem): boolean {
-    return this.remember() && !!item.counterpartyKey && item.counterpartyKey === this.current()?.counterpartyKey;
+  /**
+   * O item sai junto com o atual? Mesmo favorecido e, no "quando for", mesmo valor e
+   * direcao. Aproximado (a tela so ve a chave do extrato), o backend decide de verdade.
+   */
+  protected isSameAsCurrent(item: PendingItem, ignoreMode = false): boolean {
+    const current = this.current();
+    const mode = this.rememberMode();
+    if (!current || (!ignoreMode && mode === 'off') || !item.counterpartyKey) {
+      return false;
+    }
+    if (item.counterpartyKey !== current.counterpartyKey) {
+      return false;
+    }
+    return mode !== 'amount' || item.transaction.amount === current.transaction.amount;
   }
 
+  /** L: nao lembrar -> lembrar para o favorecido -> lembrar quando for o mesmo valor. */
   protected toggleRemember(): void {
-    if (this.canRemember()) {
-      this.rememberOverride.set(!this.remember());
+    const modes = this.rememberModes();
+    if (modes.length > 1) {
+      this.rememberOverride.set(modes[(modes.indexOf(this.rememberMode()) + 1) % modes.length]);
     }
   }
 
@@ -197,12 +224,13 @@ export class ReviewPage {
     if (!item || this.busy()) {
       return;
     }
-    const remember = this.remember();
+    const mode = this.rememberMode();
+    const scope = mode === 'payee' ? 'PAYEE' : mode === 'amount' ? 'AMOUNT' : 'ONLY_THIS';
     const title = this.titleToSend(item);
     const name = title === undefined ? item.transaction.name : title || item.transaction.payeeName;
     this.busy.set(true);
     this.api
-      .categorize(item.transaction.id, { categoryId: category.id, extraordinary: this.extraordinary(), remember, title })
+      .categorize(item.transaction.id, { categoryId: category.id, extraordinary: this.extraordinary(), scope, title })
       .subscribe({
         next: (result) => {
           const done = new Set(result.transactionIds);

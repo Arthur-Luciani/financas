@@ -10,6 +10,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.function.Function;
 
 import dev.financas.domain.transaction.Transaction;
 
@@ -53,13 +54,23 @@ public final class RecurringDetector {
 	 * @return recorrentes, do maior valor tipico para o menor
 	 */
 	public static List<RecurringPayment> detect(List<Transaction> candidates, List<YearMonth> months) {
+		return detect(candidates, months, Transaction::counterpartyKey);
+	}
+
+	/**
+	 * @param groupKey o que agrupa as ocorrencias (nulo = fica de fora): a chave do extrato,
+	 *                 ou a identidade de classificacao (regra que da nome, favorecido)
+	 */
+	public static List<RecurringPayment> detect(List<Transaction> candidates, List<YearMonth> months,
+			Function<Transaction, String> groupKey) {
 		if (months.size() < MIN_MONTHS) {
 			return List.of();
 		}
 		Map<String, List<Transaction>> byPayee = new LinkedHashMap<>();
 		for (Transaction t : candidates) {
-			if (t.counterpartyKey() != null && months.contains(YearMonth.from(t.date()))) {
-				byPayee.computeIfAbsent(t.counterpartyKey(), k -> new ArrayList<>()).add(t);
+			String key = groupKey.apply(t);
+			if (key != null && months.contains(YearMonth.from(t.date()))) {
+				byPayee.computeIfAbsent(key, k -> new ArrayList<>()).add(t);
 			}
 		}
 

@@ -18,7 +18,7 @@
           <input
             class="payee name-input"
             aria-label="Nome da transação"
-            title="Dê um nome a esta transação (só a ela)"
+            title="Dê um nome a esta transação"
             [attr.maxlength]="maxTitle"
             [placeholder]="t.originalName"
             [value]="d.name"
@@ -35,11 +35,11 @@
       <div class="info">{{ explanation() }}</div>
       @if (t.counterpartyKey && draft(); as d) {
         @if (nameChanged()) {
-          <div class="block">
-            <div class="section-title">O nome vale para</div>
-            <ng-container [ngTemplateOutlet]="nameScope" [ngTemplateOutletContext]="{ $implicit: d, t: t }" />
-          </div>
+          <ng-container [ngTemplateOutlet]="scopeBlock" [ngTemplateOutletContext]="{ $implicit: d, t: t, withCategory: false }" />
         }
+      }
+      @if (error(); as err) {
+        <div class="error">{{ err }}</div>
       }
       <div class="actions">
         <button class="btn" [disabled]="!canSave() || saving()" (click)="save()">Salvar nome</button>
@@ -71,59 +71,8 @@
       </div>
 
       @if (t.counterpartyKey) {
-        <div class="block">
-          <div class="section-title">Aplicar a</div>
-          <button class="scope" [class.on]="d.scope === 'only'" (click)="patch({ scope: 'only' })">
-            <span class="radio"><span></span></span>
-            <span class="scope-text">
-              <span class="scope-label">Só esta</span>
-              <span class="scope-sub">Não mexe no cadastro de {{ t.payeeName }}.</span>
-            </span>
-          </button>
-          <button
-            class="scope"
-            [class.on]="d.scope === 'always'"
-            [class.discouraged]="!t.rememberByDefault"
-            [disabled]="t.genericPayee"
-            (click)="patch({ scope: 'always' })"
-          >
-            <span class="radio"><span></span></span>
-            <span class="scope-text">
-              <span class="scope-label">Sempre para {{ t.payeeName }}</span>
-              <span class="scope-sub">
-                @if (t.genericPayee) {
-                  Favorecido genérico: agrega compras diferentes, corrija item a item.
-                } @else {
-                  Categoria padrão{{ nameChanged() ? ' e apelido' : '' }} do favorecido;
-                  @if (scopeCount(); as n) {
-                    {{ n === 1 ? 'muda esta transação' : 'muda ' + n + ' transações' }}.
-                  } @else {
-                    muda as transações dele.
-                  }
-                  @if (!t.rememberByDefault) {
-                    Parece uma pessoa: confira se é sempre a mesma coisa.
-                  }
-                }
-              </span>
-            </span>
-          </button>
-        </div>
+        <ng-container [ngTemplateOutlet]="scopeBlock" [ngTemplateOutletContext]="{ $implicit: d, t: t, withCategory: true }" />
       }
-
-      <div class="extra-row">
-        <button class="toggle-extra" [class.on]="d.extraordinary" (click)="patch({ extraordinary: !d.extraordinary })">
-          <span class="box">{{ d.extraordinary ? '✓' : '' }}</span>
-          Extraordinário
-        </button>
-        <span class="tip" tabindex="0" aria-label="O que é extraordinário?" aria-describedby="extra-tip">
-          ?
-          <span class="tip-bubble" id="extra-tip" role="tooltip">
-            Gasto fora da rotina, como comprar um instrumento ou consertar o carro. Continua na
-            categoria, mas fica fora do gasto do <b>dia a dia</b> e dos recorrentes. Só entra no
-            total <b>com extraordinários</b>.
-          </span>
-        </span>
-      </div>
 
       @if (error(); as err) {
         <div class="error">{{ err }}</div>
@@ -132,17 +81,94 @@
       <div class="actions">
         <button class="btn" [disabled]="!canSave() || saving()" (click)="save()">Salvar</button>
         <button class="btn btn-ghost" (click)="close()">Cancelar</button>
+        <span class="extra-row">
+          <button class="toggle-extra" [class.on]="d.extraordinary" (click)="patch({ extraordinary: !d.extraordinary })">
+            <span class="box">{{ d.extraordinary ? '✓' : '' }}</span>
+            Extraordinário
+          </button>
+          <span class="tip" tabindex="0" aria-label="O que é extraordinário?" aria-describedby="extra-tip">
+            ?
+            <span class="tip-bubble" id="extra-tip" role="tooltip">
+              Gasto fora da rotina, como comprar um instrumento ou consertar o carro. Continua na
+              categoria, mas fica fora do gasto do <b>dia a dia</b> e dos recorrentes. Só entra no
+              total <b>com extraordinários</b>.
+            </span>
+          </span>
+        </span>
       </div>
     }
   </aside>
 }
 
-<!-- escopo so do nome, para entradas e estornos (a categoria e do sistema) -->
-<ng-template #nameScope let-d let-t="t">
-  <div class="name-scope">
-    <button class="chip-scope" [class.on]="d.scope === 'only'" (click)="patch({ scope: 'only' })">Só esta</button>
-    <button class="chip-scope" [class.on]="d.scope === 'always'" (click)="patch({ scope: 'always' })">
-      Apelido de {{ t.originalName }}
-    </button>
+<!--
+  Escopo do nome e da categoria: so esta, sempre para o favorecido (apelido e categoria
+  padrao) ou quando for este valor (regra com condicao). Nas entradas e estornos
+  (withCategory = false) vale so para o nome.
+-->
+<ng-template #scopeBlock let-d let-t="t" let-withCategory="withCategory">
+  <div class="block">
+    <div class="section-title">{{ withCategory ? 'Aplicar a' : 'O nome vale para' }}</div>
+    <div class="scope-chips">
+      <button class="chip-scope" [class.on]="d.scope === 'only'" (click)="patch({ scope: 'only' })">Só esta</button>
+      <button
+        class="chip-scope"
+        [class.on]="d.scope === 'always'"
+        [disabled]="withCategory && t.genericPayee"
+        (click)="patch({ scope: 'always' })"
+      >
+        Sempre para {{ t.payeeName }}
+      </button>
+      <button class="chip-scope" [class.on]="d.scope === 'amount'" (click)="patch({ scope: 'amount' })">
+        Quando for {{ brl(t.amount) }}
+      </button>
+    </div>
+    <div class="scope-detail">
+      @switch (d.scope) {
+        @case ('only') {
+          Só esta transação; não mexe no cadastro de {{ t.payeeName }}.
+        }
+        @case ('always') {
+          @if (withCategory) {
+            Categoria padrão{{ nameChanged() ? ' e apelido' : '' }} de {{ t.payeeName }};
+            {{ payeeScopeCount() === null ? 'muda as transações dele' : payeeScopeCount() === 1 ? 'muda esta transação' : 'muda ' + payeeScopeCount() + ' transações' }}.
+            @if (!t.rememberByDefault) {
+              <span class="warn">Parece uma pessoa: confira se é sempre a mesma coisa.</span>
+            }
+          } @else {
+            O nome vira o apelido de {{ t.originalName }}.
+          }
+        }
+        @case ('amount') {
+          <div class="cond">
+            <span>{{ t.amount < 0 ? 'Saída' : 'Entrada' }} de</span>
+            <input
+              class="money"
+              inputmode="decimal"
+              aria-label="Valor mínimo"
+              [value]="d.amountMin"
+              (input)="patch({ amountMin: $any($event.target).value })"
+            />
+            <span>a</span>
+            <input
+              class="money"
+              inputmode="decimal"
+              aria-label="Valor máximo"
+              [value]="d.amountMax"
+              (input)="patch({ amountMax: $any($event.target).value })"
+            />
+            <label class="only-desc" [title]="t.description">
+              <input type="checkbox" [checked]="d.onlyDescription" (change)="patch({ onlyDescription: $any($event.target).checked })" />
+              só {{ t.description }}
+            </label>
+          </div>
+          @if (conditionError(); as err) {
+            <span class="warn">{{ err }}</span>
+          } @else {
+            Regra de {{ t.payeeName }}{{ withCategory ? ' (nome e categoria)' : ' (nome)' }};
+            {{ amountScopeCount() === null ? 'calculando…' : amountScopeCount() === 1 ? 'muda esta transação' : 'muda ' + amountScopeCount() + ' transações' }}.
+          }
+        }
+      }
+    </div>
   </div>
 </ng-template>
