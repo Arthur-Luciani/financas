@@ -23,8 +23,9 @@ export interface ReviewResult {
 export class ReviewApi {
   private readonly http = inject(HttpClient);
 
-  pending(): Observable<PendingItem[]> {
-    return this.http.get<PendingItem[]>('/api/review/pending');
+  /** Fila de um mes ("2026-08"). */
+  pending(period: string): Observable<PendingItem[]> {
+    return this.http.get<PendingItem[]>('/api/review/pending', { params: { period } });
   }
 
   categorize(

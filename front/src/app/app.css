@@ -6,14 +6,15 @@
 .sidebar {
   width: 236px;
   flex: none;
-  padding: 30px 18px;
-  border-right: 1px solid var(--line);
+  padding: 28px 16px;
+  border-right: 3px double rgba(36, 28, 25, 0.2);
   display: flex;
   flex-direction: column;
-  gap: 30px;
+  gap: 26px;
   position: sticky;
   top: 0;
   height: 100vh;
+  overflow-y: auto;
   background: var(--bg-sidebar);
 }
 
@@ -21,90 +22,187 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 0 8px;
-  font-weight: 600;
-  font-size: 15px;
-  letter-spacing: -0.01em;
+  padding: 0 10px;
+  text-decoration: none;
+  color: var(--ink);
 }
 
-.brand-dot {
-  width: 22px;
-  height: 22px;
+/* Logo: fechadura (circulo e haste) em couro vinho com anel de latao. */
+.lock {
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
-  background: var(--green);
+  background: var(--accent);
+  box-shadow: inset 0 0 0 2px var(--brass);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: none;
 }
 
-.steps {
+.lock-hole {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--bg-sidebar);
+}
+
+.lock-stem {
+  width: 3px;
+  height: 7px;
+  background: var(--bg-sidebar);
+  margin-top: -1px;
+}
+
+.brand-name {
+  font-family: var(--serif);
+  font-weight: 700;
+  font-size: 17px;
+  letter-spacing: 0.14em;
+}
+
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: var(--radius);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.nav-item:hover {
+  background: rgba(255, 254, 251, 0.7);
+}
+
+.nav-item.active {
+  background: var(--surface);
+  font-weight: 600;
+}
+
+.nav-item.soon:not(.active) {
+  color: #7a6e66;
+}
+
+.tag {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ink-muted);
+  border: 1px solid rgba(36, 28, 25, 0.12);
+  border-radius: var(--radius);
+  padding: 1px 7px;
+  white-space: nowrap;
+}
+
+.nav-title {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+  padding: 18px 12px 6px;
+}
+
+.todo {
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
 
-.steps-title {
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ink-muted);
-  padding: 0 10px 6px;
+.todo .nav-title {
+  padding-top: 0;
+  padding-bottom: 4px;
 }
 
-.step {
+.task {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px;
-  border-radius: 10px;
-  color: var(--ink);
-  text-decoration: none;
-}
-
-.step.active {
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid rgba(36, 28, 25, 0.1);
+  border-radius: var(--radius);
   background: var(--surface);
+  cursor: pointer;
+  text-align: left;
+  font-size: 14px;
+  color: var(--ink);
 }
 
-.step-dot {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
+.task:hover {
+  border-color: var(--ink);
+}
+
+.task-review {
+  border-color: var(--accent-line);
+}
+
+.task-review:hover {
+  border-color: var(--accent);
+}
+
+.badge {
+  min-width: 24px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 12px;
-  font-weight: 600;
-  background: rgba(30, 28, 20, 0.08);
-  color: var(--ink-soft);
-  flex: none;
 }
 
-.step.active .step-dot {
-  background: var(--ink);
-  color: #fff;
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--warn-dot);
 }
 
-.step-text {
+.clear {
+  padding: 6px 12px;
+  font-size: 13px;
+  color: var(--ok);
+}
+
+.foot {
+  margin-top: auto;
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 12px;
 }
 
-.step-label {
-  font-size: 14px;
-  font-weight: 600;
+.import-btn {
+  width: 100%;
 }
 
-.step-sub {
+.rules {
+  padding: 0 6px;
   font-size: 12px;
-  color: #7a776e;
+  line-height: 1.5;
+  color: var(--ink-muted);
 }
 
 .content {
   flex: 1;
   min-width: 0;
-  padding: 48px 56px 96px;
+  padding: 44px 56px 96px;
 }
 
 .content-inner {
-  max-width: 860px;
+  max-width: 900px;
   margin: 0 auto;
 }
 
@@ -118,7 +216,13 @@
     height: auto;
     position: static;
     padding: 16px;
-    gap: 12px;
+    gap: 14px;
+    border-right: 0;
+    border-bottom: 3px double rgba(36, 28, 25, 0.2);
+  }
+
+  .foot {
+    margin-top: 0;
   }
 
   .content {

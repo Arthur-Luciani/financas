@@ -1,191 +1,260 @@
 <div class="page">
   <header class="head">
-    <div>
-      <div class="page-step">Passo 3 de 3</div>
-      <h1>Mês</h1>
+    <div class="title-row">
+      <h1>{{ title() }}</h1>
+      @if (overview.allClear() && !missing()) {
+        <span class="all-clear">Tudo em dia ✓</span>
+      }
     </div>
-    <nav class="month-nav">
-      <a [routerLink]="['/mes', previous()]" aria-label="Mês anterior">‹ {{ periodLabel(previous()) }}</a>
-      <span class="month-current">{{ label() }}</span>
-      <a [routerLink]="['/mes', next()]" aria-label="Próximo mês">{{ periodLabel(next()) }} ›</a>
-    </nav>
+    @if (months().length > 1) {
+      <nav class="months">
+        @for (m of months(); track m.period) {
+          <button [class.on]="m.period === month()" (click)="goMonth(m.period)">
+            @if (!m.imported) {
+              <span class="missing-dot"></span>
+            }
+            {{ periodLabel(m.period) }}
+          </button>
+        }
+      </nav>
+    }
   </header>
 
-  @if (loading()) {
-    <div class="muted">Carregando…</div>
-  } @else if (isEmpty()) {
+  @if (nothingImported()) {
     <div class="card empty">
-      <div class="empty-title">Nada importado em {{ label() }}</div>
-      <div class="muted">Importe o extrato quando o mês fechar.</div>
-      <a class="btn" routerLink="/importar">Importar extrato</a>
+      <div class="empty-title">Bem-vindo ao Cofre</div>
+      <div class="empty-text">
+        Importe o extrato do mês que passou. Eu confiro os saldos, categorizo o que der e mostro para onde foi o
+        dinheiro.
+      </div>
+      <button class="btn btn-accent" (click)="importDialog.open()">Importar extrato</button>
     </div>
-  } @else if (summary(); as s) {
-    @if (s.pendingCount > 0) {
-      <a class="pending" routerLink="/revisar">
-        <span>{{ s.pendingCount }} transações ainda sem categoria aparecem como “Sem categoria”.</span>
-        <strong>Revisar →</strong>
-      </a>
-    }
-
-    <div class="totals">
-      <div class="card total-card">
-        <div class="muted">Gasto em {{ label() }}</div>
-        <div class="total-values">
-          <div>
-            <div class="big">{{ brl(s.spentWithoutExtraordinary) }}</div>
-            <div class="caption">dia a dia</div>
+  } @else if (!month() || loading()) {
+    <div class="muted">Carregando…</div>
+  } @else {
+    @if (pending() || nextImport()) {
+      <div class="tasks">
+        @if (pending(); as p) {
+          <div class="task-card task-review">
+            <div class="task-count">{{ p.count }}</div>
+            <div class="task-text">
+              @if (p.count > 20) {
+                <div class="task-title">para revisar: {{ monthName(month()!) }} ainda está incompleto</div>
+                <div class="task-sub">
+                  {{ brl(p.amount) }} do gasto ainda não tem categoria. O retrato do mês muda bastante depois da
+                  revisão.
+                </div>
+              } @else {
+                <div class="task-title">para revisar em {{ monthName(month()!) }}</div>
+                <div class="task-sub">{{ brl(p.amount) }} ainda sem categoria. Leva uns 2 minutos.</div>
+              }
+            </div>
+            <button class="btn btn-accent" (click)="review()">Revisar agora →</button>
           </div>
-          @if (extraordinaryCount() > 0) {
-            <div>
-              <div class="mid mid-muted">{{ brl(s.spent) }}</div>
-              <div class="caption">com {{ extraordinaryCount() }} extraordinário{{ extraordinaryCount() > 1 ? 's' : '' }}</div>
+        }
+        @if (nextImport(); as next) {
+          <div class="task-card">
+            <div class="task-doc"></div>
+            <div class="task-text">
+              <div class="task-title">{{ capitalize(monthName(next)) }} fechou</div>
+              <div class="task-sub">Importe o extrato para ver para onde foi.</div>
             </div>
-          }
-        </div>
-      </div>
-      <div class="card">
-        <div class="muted">Entradas</div>
-        <div class="mid">{{ brl(s.income) }}</div>
-        <div class="incomes">
-          @for (i of s.incomes; track i.id) {
-            <div class="income-row">
-              <span>{{ dayMonth(i.date) }} · {{ payee(i) }}</span>
-              <span>{{ money(i.amount) }}</span>
-            </div>
-          }
-        </div>
-      </div>
-    </div>
-
-    <section>
-      <div class="section-head">
-        <div class="section-title">Por categoria</div>
-        @if (extraordinaryCount() > 0) {
-          <div class="segmented">
-            <button [class.on]="!withExtraordinary()" (click)="withExtraordinary.set(false)">Dia a dia</button>
-            <button [class.on]="withExtraordinary()" (click)="withExtraordinary.set(true)">Com extraordinários</button>
+            <button class="btn btn-ghost" (click)="importDialog.open()">Importar extrato</button>
           </div>
         }
       </div>
+    }
 
-      <div class="card bars">
-        @for (b of bars(); track b.group.categoryId) {
-          <div class="bar-row" [class.open]="openGroup() === b.group.categoryId">
-            <button class="bar-btn" (click)="toggleGroup(b.group)">
-              <span class="bar-name" [class.uncategorized]="b.group.categoryId === null">{{ b.group.name }}</span>
-              <span class="bar-track">
-                <span
-                  class="bar-fill"
-                  [class.uncategorized]="b.group.categoryId === null"
-                  [style.width.%]="b.width"
-                ></span>
-              </span>
-              <span class="bar-value">{{ brl(b.value) }}</span>
-              <span class="bar-share">{{ b.share }}%</span>
-            </button>
+    @if (missing()) {
+      <div class="card empty">
+        <div class="empty-title">Sem extrato de {{ monthName(month()!) }}</div>
+        <div class="empty-text">
+          {{ capitalize(monthName(month()!)) }} ficou de fora. Sem ele não dá para ver para onde foi, e a conferência de
+          saldos entre os meses vizinhos fica em aberto.
+        </div>
+        <button class="btn" (click)="importDialog.open()">Importar {{ monthName(month()!) }}</button>
+      </div>
+    } @else if (isEmpty()) {
+      <div class="card empty">
+        <div class="empty-title">Nada importado em {{ monthName(month()!) }}</div>
+        <div class="empty-text">Importe o extrato quando o mês fechar.</div>
+        <button class="btn" (click)="importDialog.open()">Importar extrato</button>
+      </div>
+    } @else if (summary(); as s) {
+      <div class="totals">
+        <div class="card spend">
+          <div class="spend-top">
+            <div class="label">Gasto do dia a dia</div>
+            <div class="big">{{ brl(s.spentWithoutExtraordinary) }}</div>
+            <div class="spend-line">
+              <strong>{{ brl(s.spent) }}</strong>
+              @if (extraordinaries().length > 0) {
+                <span>{{ extraordinaryLine() }}</span>
+              } @else {
+                <span>no total, sem extraordinários neste mês</span>
+              }
+            </div>
+          </div>
+          @if (segments().length > 0) {
+            <div class="spend-bottom">
+              <div class="stack">
+                @for (sg of segments(); track sg.name) {
+                  <div class="segment" [style.flex-grow]="sg.value" [style.background]="sg.color" [title]="sg.name + ' · ' + brl(sg.value)"></div>
+                }
+              </div>
+              <div class="legend">
+                @for (sg of segments().slice(0, 4); track sg.name) {
+                  <span class="legend-item">
+                    <span class="swatch" [style.background]="sg.swatch"></span>
+                    {{ sg.name }} <strong>{{ sg.share }}%</strong>
+                  </span>
+                }
+              </div>
+            </div>
+          }
+        </div>
 
-            @if (openGroup() === b.group.categoryId) {
-              <div class="tx-list">
-                @for (p of b.parts; track p.part.subcategoryId) {
-                  @if (b.showParts) {
-                    <div class="part-head">
-                      <span>{{ p.part.name }}</span>
-                      <span>{{ brl(p.value) }}</span>
+        <div class="card income">
+          <div class="label">Entradas</div>
+          <div class="mid">{{ brl(s.income) }}</div>
+          <div class="income-rows">
+            @for (r of incomeRows(); track r.label) {
+              <div class="income-row">
+                <span>{{ r.label }}</span>
+                <span class="income-value">{{ money(r.value) }}</span>
+              </div>
+            }
+          </div>
+          <div class="balance">
+            <span>Saldo do mês</span>
+            <strong>{{ s.balance < 0 ? '−' : '+' }}{{ brl(s.balance) }}</strong>
+          </div>
+        </div>
+      </div>
+
+      <section class="categories">
+        <div class="section-head">
+          <div class="section-title">Por categoria</div>
+          @if (extraordinaries().length > 0) {
+            <div class="segmented">
+              <button [class.on]="!withExtraordinary()" (click)="withExtraordinary.set(false)">Dia a dia</button>
+              <button [class.on]="withExtraordinary()" (click)="withExtraordinary.set(true)">Com extraordinários</button>
+            </div>
+          }
+        </div>
+
+        <div class="card bars">
+          @for (b of bars(); track b.group.categoryId) {
+            <div class="bar-row" [class.open]="openGroup() === b.group.categoryId">
+              <button class="bar-btn" (click)="toggleGroup(b.group.categoryId)">
+                <span class="bar-name" [class.uncategorized]="b.group.categoryId === null">{{ b.group.name }}</span>
+                <span class="track">
+                  <span class="fill" [class.uncategorized]="b.group.categoryId === null" [style.width.%]="b.width"></span>
+                </span>
+                <span class="bar-value">{{ brl(b.value) }}</span>
+                <span class="bar-share">{{ b.share }}%</span>
+                <span class="chev">{{ openGroup() === b.group.categoryId ? '▾' : '▸' }}</span>
+              </button>
+
+              @if (openGroup() === b.group.categoryId) {
+                <div class="detail">
+                  @if (b.group.categoryId === null) {
+                    <div class="pending-note">
+                      <span>{{ b.count }} transações aguardando revisão</span>
+                      <button (click)="review()">Revisar →</button>
                     </div>
                   }
-                  @for (t of p.transactions; track t.id) {
-                    <button class="tx" [class.nested]="b.showParts" [class.active]="editing()?.transaction?.id === t.id" (click)="edit(t)">
-                      <span class="muted">{{ dayMonth(t.date) }}</span>
-                      <span class="tx-desc">
-                        <span>{{ kindLabels[t.kind] }} · {{ payee(t) }}</span>
-                        @if (t.extraordinary) {
-                          <span class="badge-extra">extraordinário</span>
-                        }
-                      </span>
-                      <span class="tx-value">{{ t.amount > 0 ? '+' : '' }}{{ money(t.amount) }}</span>
-                    </button>
-
-                    @if (editing(); as e) {
-                      @if (e.transaction.id === t.id) {
-                        <div class="editor">
-                          @if (t.categoryId === null) {
-                            <div class="muted">
-                              Pendente: categorize na <a routerLink="/revisar">revisão</a> para o app aprender.
-                            </div>
-                          } @else {
-                            <div class="editor-chips">
-                              @for (n of store.tree(); track n.category.id) {
-                                <button
-                                  class="chip"
-                                  [class.selected]="e.topId === n.category.id"
-                                  (click)="pickTop(n.category.id)"
-                                >
-                                  {{ n.category.name }}
-                                </button>
-                              }
-                            </div>
-                            @if (editingChildren().length > 0) {
-                              <div class="editor-chips sub-chips">
-                                <button
-                                  class="chip"
-                                  [class.selected]="e.categoryId === e.topId"
-                                  (click)="patchEditing({ categoryId: e.topId })"
-                                >
-                                  Geral
-                                </button>
-                                @for (c of editingChildren(); track c.id) {
-                                  <button
-                                    class="chip"
-                                    [class.selected]="e.categoryId === c.id"
-                                    (click)="patchEditing({ categoryId: c.id })"
-                                  >
-                                    {{ c.name }}
-                                  </button>
-                                }
-                              </div>
-                            }
-                            <div class="editor-options">
-                              <label>
-                                <input
-                                  type="checkbox"
-                                  [checked]="e.extraordinary"
-                                  (change)="patchEditing({ extraordinary: !e.extraordinary })"
-                                />
-                                Extraordinário
-                              </label>
-                              @if (t.counterparty) {
-                                <label>
-                                  <input
-                                    type="radio"
-                                    name="scope-{{ t.id }}"
-                                    [checked]="!e.updateRule"
-                                    (change)="patchEditing({ updateRule: false })"
-                                  />
-                                  Só esta
-                                </label>
-                                <label>
-                                  <input
-                                    type="radio"
-                                    name="scope-{{ t.id }}"
-                                    [checked]="e.updateRule"
-                                    (change)="patchEditing({ updateRule: true })"
-                                  />
-                                  Sempre para {{ payee(t) }}
-                                </label>
-                              }
-                              <button class="btn btn-small" [disabled]="saving()" (click)="save()">Salvar</button>
-                            </div>
+                  @if (b.showParts) {
+                    @for (p of b.parts; track p.key) {
+                      <button class="part-btn" (click)="togglePart(p.key)">
+                        <span class="part-name">{{ p.part.name }}</span>
+                        <span class="track thin"><span class="fill brass" [style.width.%]="p.width"></span></span>
+                        <span class="part-value">{{ brl(p.value) }}</span>
+                        <span class="part-count">{{ p.transactions.length }}</span>
+                        <span class="chev">{{ openPart() === p.key ? '▾' : '▸' }}</span>
+                      </button>
+                      @if (openPart() === p.key) {
+                        <div class="part-txs">
+                          @for (t of p.transactions; track t.id) {
+                            <ng-container [ngTemplateOutlet]="txRow" [ngTemplateOutletContext]="{ $implicit: t, nested: true }" />
                           }
                         </div>
                       }
                     }
+                  } @else {
+                    @for (p of b.parts; track p.key) {
+                      @for (t of p.transactions; track t.id) {
+                        <ng-container [ngTemplateOutlet]="txRow" [ngTemplateOutletContext]="{ $implicit: t, nested: false }" />
+                      }
+                    }
                   }
-                }
-              </div>
+                </div>
+              }
+            </div>
+          }
+        </div>
+        <div class="hint">Clique numa transação para corrigir a categoria.</div>
+      </section>
+    }
+  }
+</div>
+
+<ng-template #txRow let-t let-nested="nested">
+  <button class="tx" [class.nested]="nested" [class.active]="editing()?.transaction?.id === t.id" (click)="edit(t)">
+    <span class="tx-date">{{ dayMonth(t.date) }}</span>
+    <span class="tx-desc">
+      <span class="tx-payee">{{ kindLabel(t) }} · {{ payee(t) }}</span>
+      @if (t.extraordinary) {
+        <span class="badge-extra">extraordinário</span>
+      }
+    </span>
+    <span class="tx-value">{{ t.amount > 0 ? '+' : '' }}{{ money(t.amount) }}</span>
+  </button>
+
+  @if (editing(); as e) {
+    @if (e.transaction.id === t.id) {
+      <div class="editor">
+        @if (t.categoryId === null) {
+          <div class="muted">Pendente: categorize na <a (click)="review()">revisão</a> para o app aprender.</div>
+        } @else {
+          <div class="editor-chips">
+            @for (n of store.tree(); track n.category.id) {
+              <button class="chip" [class.selected]="e.topId === n.category.id" (click)="pickTop(n.category.id)">
+                {{ n.category.name }}
+              </button>
             }
+          </div>
+          @if (editingChildren().length > 0) {
+            <div class="editor-chips sub-chips">
+              <button class="chip" [class.selected]="e.categoryId === e.topId" (click)="patchEditing({ categoryId: e.topId })">
+                Geral
+              </button>
+              @for (c of editingChildren(); track c.id) {
+                <button class="chip" [class.selected]="e.categoryId === c.id" (click)="patchEditing({ categoryId: c.id })">
+                  {{ c.name }}
+                </button>
+              }
+            </div>
+          }
+          <div class="editor-options">
+            <label>
+              <input type="checkbox" [checked]="e.extraordinary" (change)="patchEditing({ extraordinary: !e.extraordinary })" />
+              Extraordinário
+            </label>
+            @if (t.counterparty) {
+              <label>
+                <input type="radio" name="scope-{{ t.id }}" [checked]="!e.updateRule" (change)="patchEditing({ updateRule: false })" />
+                Só esta
+              </label>
+              <label>
+                <input type="radio" name="scope-{{ t.id }}" [checked]="e.updateRule" (change)="patchEditing({ updateRule: true })" />
+                Sempre para {{ payee(t) }}
+              </label>
+            }
+            <button class="btn btn-small" [disabled]="saving()" (click)="save()">Salvar</button>
           </div>
         }
       </div>
-    </section>
+    }
   }
-</div>
+</ng-template>

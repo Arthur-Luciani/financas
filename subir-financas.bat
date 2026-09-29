@@ -21,9 +21,9 @@ if not exist "%JAR%" (
 
 netstat -ano | findstr ":%PORT%" | findstr "LISTENING" >nul
 if %errorlevel%==0 (
-    echo Para onde foi ja esta rodando na porta %PORT%.
+    echo Cofre ja esta rodando na porta %PORT%.
 ) else (
-    echo Subindo o Para onde foi...
+    echo Subindo o Cofre...
     start "financas" "%JAVA_EXE%" --enable-native-access=ALL-UNNAMED -jar "%JAR%"
     echo Aguardando o servidor subir...
     timeout /t 6 /nobreak >nul

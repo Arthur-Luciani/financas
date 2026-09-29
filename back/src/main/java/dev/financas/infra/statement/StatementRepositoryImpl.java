@@ -1,6 +1,7 @@
 package dev.financas.infra.statement;
 
 import java.time.YearMonth;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.stereotype.Repository;
@@ -36,5 +37,10 @@ class StatementRepositoryImpl implements StatementRepository {
 	@Override
 	public Optional<Statement> findEarliestAfter(String account, YearMonth period) {
 		return jdbcRepository.findEarliestAfter(account, period.toString()).map(StatementMapper::toDomain);
+	}
+
+	@Override
+	public List<Statement> findAll() {
+		return jdbcRepository.findAllOrdered().stream().map(StatementMapper::toDomain).toList();
 	}
 }

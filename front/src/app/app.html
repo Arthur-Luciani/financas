@@ -1,35 +1,57 @@
-<div class="shell">
-  <aside class="sidebar">
-    <div class="brand">
-      <span class="brand-dot"></span>
-      <span>Para onde foi</span>
-    </div>
-    <nav class="steps">
-      <div class="steps-title">Fechamento do mês</div>
-      @for (s of steps; track s.path) {
-        <a class="step" [routerLink]="s.path" routerLinkActive="active">
-          <span class="step-dot">{{ s.step }}</span>
-          <span class="step-text">
-            <span class="step-label">{{ s.label }}</span>
-            <span class="step-sub">{{ s.sub }}</span>
-          </span>
-        </a>
-      }
-    </nav>
-    <nav class="steps">
-      <div class="steps-title">Ajustes</div>
-      <a class="step" routerLink="/categorias" routerLinkActive="active">
-        <span class="step-dot">≡</span>
-        <span class="step-text">
-          <span class="step-label">Categorias</span>
-          <span class="step-sub">Criar, organizar, arquivar</span>
-        </span>
+@if (immersive()) {
+  <router-outlet />
+} @else {
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" routerLink="/mes" aria-label="Cofre">
+        <span class="lock"><span class="lock-hole"></span><span class="lock-stem"></span></span>
+        <span class="brand-name">COFRE</span>
       </a>
-    </nav>
-  </aside>
-  <main class="content">
-    <div class="content-inner">
-      <router-outlet />
-    </div>
-  </main>
-</div>
+
+      <nav class="nav">
+        @for (n of nav; track n.path) {
+          <a class="nav-item" [routerLink]="n.path" routerLinkActive="active" [class.soon]="n.soon">
+            <span>{{ n.label }}</span>
+            @if (n.soon) {
+              <span class="tag">em breve</span>
+            }
+          </a>
+        }
+        <div class="nav-title">Ajustes</div>
+        <a class="nav-item" routerLink="/categorias" routerLinkActive="active">Categorias</a>
+      </nav>
+
+      <div class="todo">
+        <div class="nav-title">A fazer</div>
+        @for (t of tasks(); track t.kind + t.period) {
+          <button class="task" [class.task-review]="t.kind === 'review'" [title]="t.title" (click)="openTask(t)">
+            <span>{{ t.label }}</span>
+            @if (t.kind === 'review') {
+              <span class="badge">{{ t.count }}</span>
+            } @else {
+              <span class="dot"></span>
+            }
+          </button>
+        }
+        @if (overview.allClear()) {
+          <div class="clear">Nada pendente ✓</div>
+        }
+      </div>
+
+      <div class="foot">
+        <button class="btn btn-ghost import-btn" (click)="importDialog.open()">Importar extrato</button>
+        @if (overview.overview(); as o) {
+          <div class="rules">Aprendendo com suas correções · {{ o.ruleCount }} regras</div>
+        }
+      </div>
+    </aside>
+
+    <main class="content">
+      <div class="content-inner">
+        <router-outlet />
+      </div>
+    </main>
+  </div>
+}
+
+<app-import-dialog />

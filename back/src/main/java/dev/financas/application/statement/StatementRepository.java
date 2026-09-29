@@ -1,6 +1,7 @@
 package dev.financas.application.statement;
 
 import java.time.YearMonth;
+import java.util.List;
 import java.util.Optional;
 
 import dev.financas.domain.statement.Statement;
@@ -17,4 +18,7 @@ public interface StatementRepository {
 
 	/** Extrato mais antigo da conta com periodo posterior a {@code period}. */
 	Optional<Statement> findEarliestAfter(String account, YearMonth period);
+
+	/** Todos os extratos importados, de todas as contas, em ordem de periodo. */
+	List<Statement> findAll();
 }

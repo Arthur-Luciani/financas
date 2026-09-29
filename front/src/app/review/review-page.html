@@ -1,19 +1,19 @@
-<div class="page">
-  <header class="head">
-    <div>
-      <div class="page-step">Passo 2 de 3</div>
-      <h1>Revisar</h1>
-      <p class="lead">Só o que eu não soube categorizar sozinho.</p>
-    </div>
+<div class="topbar">
+  <div class="topbar-inner">
+    <button class="back" (click)="back()">← Voltar para {{ monthLabel() || 'o mês' }} <kbd>Esc</kbd></button>
+    <div class="spacer"></div>
     @if (total() > 0) {
-      <div class="progress">
-        <div class="progress-text">
-          <strong>{{ reviewedCount() }} de {{ total() }}</strong>&nbsp;<span class="muted">revisados</span>
-        </div>
-        <div class="bar"><div class="bar-fill" [style.width.%]="progress()"></div></div>
-      </div>
+      <div class="progress-text"><strong>{{ reviewedCount() }} de {{ total() }}</strong>&nbsp;<span>revisados</span></div>
+      <div class="bar"><div class="bar-fill" [style.width.%]="progress()"></div></div>
     }
-  </header>
+  </div>
+</div>
+
+<div class="page">
+  <div>
+    <h1>Revisar {{ monthLabel() }}</h1>
+    <p class="lead">Só o que eu não soube categorizar sozinho. O progresso fica salvo se você sair.</p>
+  </div>
 
   @if (feedback(); as fb) {
     <div class="feedback">
@@ -35,11 +35,14 @@
         <div class="current-info">
           <div class="muted">{{ dayMonth(item.transaction.date) }} · {{ kindLabels[item.transaction.kind] }}</div>
           <div class="current-payee">{{ payee(item.transaction) }}</div>
-          @if (sameCount() > 0 && remember()) {
-            <div class="tags">
+          <div class="tags">
+            @if (sameCount() > 0 && remember()) {
               <span class="tag">+{{ sameCount() }} iguais na fila · saem juntas</span>
-            </div>
-          }
+            }
+            @if (!item.rememberByDefault && item.counterpartyKey) {
+              <span class="tag">Favorecido genérico</span>
+            }
+          </div>
         </div>
         <div class="current-value">
           {{ item.transaction.amount > 0 ? '+' : '' }}{{ brl(item.transaction.amount) }}
@@ -48,14 +51,11 @@
 
       @if (parent(); as p) {
         <div class="step2-head">
-          <button class="link-btn back" (click)="parent.set(null)">‹ Voltar <kbd>Esc</kbd></button>
-          <span class="step2-title">{{ p.category.name }} › qual?</span>
+          <button class="link-btn back-step" (click)="parent.set(null)">← Categorias</button>
+          <span>›</span>
+          <strong>{{ p.category.name }}</strong>
         </div>
         <div class="chips">
-          <button class="chip chip-general" (click)="choose(p.category)" [disabled]="busy()">
-            <span>Só {{ p.category.name }}</span>
-            <kbd>Enter</kbd>
-          </button>
           @for (c of p.children; track c.id; let i = $index) {
             <button class="chip" (click)="choose(c)" [disabled]="busy()">
               <span>{{ c.name }}</span>
@@ -64,6 +64,10 @@
               }
             </button>
           }
+          <button class="chip" (click)="choose(p.category)" [disabled]="busy()">
+            <span>Só {{ p.category.name }}</span>
+            <kbd>0</kbd>
+          </button>
           @if (!creating()) {
             <button class="chip chip-new" (click)="openCreate()">
               <span>+ Nova subcategoria</span>
@@ -102,7 +106,6 @@
             class="create-input"
             maxlength="40"
             [placeholder]="parent() ? 'Nova subcategoria de ' + parent()!.category.name : 'Nome da nova categoria'"
-            (keydown.escape)="cancelCreate()"
           />
           <button class="btn btn-small" type="submit" [disabled]="busy()">Criar e usar</button>
           <button class="link-btn" type="button" (click)="cancelCreate()">Cancelar</button>
@@ -113,32 +116,36 @@
       }
 
       <div class="options">
-        @if (item.counterpartyKey) {
-          <button class="toggle" [class.on]="remember()" (click)="toggleRemember()">
-            <span class="box">{{ remember() ? '✓' : '' }}</span>
-            Lembrar para {{ payee(item.transaction) }}
-            <kbd>L</kbd>
+        <div class="toggles">
+          @if (item.counterpartyKey) {
+            <button class="toggle" [class.on]="remember()" (click)="toggleRemember()">
+              <span class="box">{{ remember() ? '✓' : '' }}</span>
+              Lembrar para {{ payee(item.transaction) }}
+              <kbd>L</kbd>
+            </button>
+          }
+          <button class="toggle toggle-extra" [class.on]="extraordinary()" (click)="extraordinary.set(!extraordinary())">
+            <span class="box">{{ extraordinary() ? '✓' : '' }}</span>
+            Extraordinário
+            <kbd>E</kbd>
           </button>
-        }
-        <button class="toggle toggle-extra" [class.on]="extraordinary()" (click)="extraordinary.set(!extraordinary())">
-          <span class="box">{{ extraordinary() ? '✓' : '' }}</span>
-          Extraordinário
-          <kbd>E</kbd>
-        </button>
-      </div>
-      <div class="hint">
-        @if (remember()) {
-          Vou criar a regra: nos próximos meses, {{ payee(item.transaction) }} já vem categorizado.
-        } @else {
-          Só este item. Nada muda nos próximos meses.
-        }
-        Extraordinário = gasto grande e pontual, fora do total do dia a dia.
+        </div>
+        <div class="hint">
+          @if (remember()) {
+            Vou criar a regra: nos próximos meses, {{ payee(item.transaction) }} já vem categorizado.
+          } @else if (!item.rememberByDefault && item.counterpartyKey) {
+            Favorecido genérico: categorizo só este item, sem regra.
+          } @else {
+            Só este item, sem criar regra.
+          }
+          Extraordinário = gasto grande e pontual, fora do dia a dia.
+        </div>
       </div>
     </div>
 
     @if (upcoming().length > 0) {
       <div class="upcoming">
-        <div class="upcoming-title">Na fila · {{ upcoming().length }}</div>
+        <div class="section-title upcoming-title">Na fila · {{ upcoming().length }}</div>
         @for (u of upcoming(); track u.transaction.id) {
           <div class="row" [class.dim]="isSameAsCurrent(u)">
             <span class="muted">{{ dayMonth(u.transaction.date) }}</span>
@@ -154,9 +161,9 @@
       @if (reviewedCount() > 0) {
         <div class="muted">{{ reviewedCount() }} transações categorizadas.</div>
       } @else {
-        <div class="muted">Nada pendente. Importe um extrato para ter o que revisar.</div>
+        <div class="muted">Nada pendente em {{ monthLabel() }}.</div>
       }
-      <a class="btn btn-green" routerLink="/mes">Ver o mês →</a>
+      <button class="btn btn-accent" (click)="back()">Ver {{ monthLabel() }} completo →</button>
     </div>
   }
 </div>

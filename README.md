@@ -1,11 +1,12 @@
-# financas: "Para onde foi"
+# Cofre
 
 Controle pessoal de gastos a partir do extrato do banco. Uma vez por mês você importa o
 PDF do extrato; o sistema confere os saldos, guarda as transações e, nas próximas etapas,
 categoriza sozinho, aprendendo com as suas correções.
 
 As decisões de arquitetura estão em `docs/adr/`; leia antes de mexer na estrutura.
-O protótipo das telas está no Claude Design (projeto "Financas").
+O protótipo das telas está no Claude Design (projeto "Financas", arquivo `Cofre v3`).
+O nome **Cofre** é só da interface: repositório, pacotes e banco continuam `financas`.
 
 ## Estrutura
 
@@ -13,7 +14,8 @@ O protótipo das telas está no Claude Design (projeto "Financas").
 financas/
 ├── back/    # Spring Boot (Java 25): domain / application / infra / presentation.web,
 │            # cada camada com sub-pacotes por agregado (statement, transaction, ...)
-├── front/   # Angular 21: app/statement, app/transaction, app/review, app/shared
+├── front/   # Angular 21: app/overview, app/statement, app/transaction, app/review,
+│            # app/category, app/shared
 ├── docs/adr/
 └── amostras/  # extratos reais (NO .gitignore, nunca commitar)
 ```
@@ -29,18 +31,22 @@ financas/
   importado): entradas (salário, Pix/TED recebido, rendimento) e estorno pareado com o
   Pix original vão para "Não é gasto"; favorecido com regra aprendida vai para a
   categoria da regra.
+- **Casca de app (ADR-0004):** abre no último mês importado; "A fazer" na barra lateral
+  com um item por mês a revisar ou a importar; importar em modal; revisão por mês em tela
+  cheia (`/revisar/2026-08`).
 - **Revisar:** fila com um item por vez, atalhos `1`–`9` `0` `-` (categoria), `L`
   (lembrar), `E` (extraordinário) e `Z` (desfazer). Com "lembrar", a regra é criada e as
   pendentes do mesmo favorecido saem juntas. Pix para pessoa e PIX Marketplace vêm com
   "lembrar" desmarcado (ADR-0002).
-- **Mês:** gasto por categoria, alternando entre "dia a dia" e "com extraordinários",
-  entradas separadas e correção de categoria clicando na transação ("só esta" ou
+- **Mês:** gasto do dia a dia com barra por categoria, entradas (rendimentos somados) e
+  saldo do mês; categorias com subcategorias, "dia a dia" x "com extraordinários" e correção de categoria clicando na transação ("só esta" ou
   "sempre para este favorecido").
 - **Categorias** (tela própria e atalho `N` na revisão): criar, renomear, reordenar (a
   ordem define os atalhos), arquivar/restaurar e **subcategorias** (Lazer › Futebol). A
   subcategoria é opcional, e o total da categoria é a soma das partes, sem duplicar
   (ADR-0003).
-- **Próximo:** identificação do formato do extrato pelo conteúdo (e banco na chave da
+- **Próximo:** tela Transações, gaveta de correção e toasts (etapa 2 do Cofre);
+  identificação do formato do extrato pelo conteúdo (e banco na chave da
   conta), anotações rápidas coladas no import e detecção de recorrentes.
 
 ## API
@@ -55,9 +61,10 @@ financas/
 | `POST` | `/api/categories` | Cria categoria (`parentId` = subcategoria) |
 | `PATCH` | `/api/categories/{id}` | Renomeia (`name`) e/ou arquiva/restaura (`archived`) |
 | `POST` | `/api/categories/{id}/move` | Reordena (`direction`: `UP` \| `DOWN`) |
-| `GET` | `/api/review/pending` | Fila de revisão |
+| `GET` | `/api/review/pending?period=2026-08` | Fila de revisão do mês |
 | `POST` | `/api/review/{id}` | Categoriza na revisão (`remember` cria a regra) |
 | `POST` | `/api/review/undo` | Desfaz a decisão (recebe o corpo devolvido pelo POST acima) |
+| `GET` | `/api/overview` | Meses (e buracos), a importar, a revisar por mês, nº de regras |
 | `GET` | `/api/health` | Health check |
 
 ## Pré-requisitos

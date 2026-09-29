@@ -2,6 +2,9 @@ import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/
 import { provideHttpClient } from '@angular/common/http';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 
+// withComponentInputBinding: parametros de rota (:period) e `data` (titulo da SoonPage)
+// chegam como inputs dos componentes.
+
 import { routes } from './app.routes';
 
 export const appConfig: ApplicationConfig = {

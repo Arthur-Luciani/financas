@@ -31,4 +31,9 @@ class RuleRepositoryImpl implements RuleRepository {
 	public void deleteById(long id) {
 		jdbcRepository.deleteById(id);
 	}
+
+	@Override
+	public long count() {
+		return jdbcRepository.count();
+	}
 }

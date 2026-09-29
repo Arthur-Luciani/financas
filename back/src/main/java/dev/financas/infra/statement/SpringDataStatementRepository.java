@@ -1,5 +1,6 @@
 package dev.financas.infra.statement;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jdbc.repository.query.Query;
@@ -20,4 +21,7 @@ interface SpringDataStatementRepository extends CrudRepository<StatementEntity, 
 
 	@Query("SELECT * FROM statement WHERE account = :account AND period > :period ORDER BY period ASC LIMIT 1")
 	Optional<StatementEntity> findEarliestAfter(String account, String period);
+
+	@Query("SELECT * FROM statement ORDER BY period, account")
+	List<StatementEntity> findAllOrdered();
 }
