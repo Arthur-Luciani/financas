@@ -15,11 +15,13 @@ import dev.financas.domain.statement.BalanceCheck;
  * @param openingBalance   saldo inicial impresso
  * @param closingBalance   saldo final impresso
  * @param transactionCount quantas movimentacoes foram lidas
+ * @param pendingCount     quantas ficaram para a revisao (0 se nada foi gravado)
  * @param balanceCheck     conferencia de saldos (relevante quando {@code BALANCE_MISMATCH})
  * @param warnings         avisos que nao impedem o import (ex.: mes faltando)
  */
 public record ImportResult(Status status, String account, YearMonth period, BigDecimal openingBalance,
-		BigDecimal closingBalance, int transactionCount, BalanceCheck balanceCheck, List<ImportWarning> warnings) {
+		BigDecimal closingBalance, int transactionCount, int pendingCount, BalanceCheck balanceCheck,
+		List<ImportWarning> warnings) {
 
 	public enum Status {
 		/** Lido, saldos conferidos e gravado. */

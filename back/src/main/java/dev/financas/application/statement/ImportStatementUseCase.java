@@ -12,6 +12,7 @@ import java.util.stream.IntStream;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import dev.financas.application.transaction.AutoCategorizer;
 import dev.financas.application.transaction.TransactionRepository;
 import dev.financas.domain.statement.BalanceCheck;
 import dev.financas.domain.statement.ParsedStatement;
@@ -26,7 +27,8 @@ import dev.financas.domain.transaction.Transaction;
  * <li>Se o mes daquela conta ja foi importado, nao faz nada ({@code ALREADY_IMPORTED}) -
  * importar o mesmo extrato duas vezes nunca duplica transacoes.</li>
  * <li>Confere os saldos; se nao baterem, nao grava nada ({@code BALANCE_MISMATCH}).</li>
- * <li>Grava o extrato e as transacoes numa unica transacao de banco.</li>
+ * <li>Grava o extrato e as transacoes numa unica transacao de banco e ja categoriza o que
+ * da sozinho ({@link AutoCategorizer}); o resto vai para a fila de revisao.</li>
  * <li>Compara com os extratos vizinhos ja importados e avisa se ha mes faltando ou saldo
  * que nao encadeia.</li>
  * </ol>
@@ -37,12 +39,14 @@ public class ImportStatementUseCase {
 	private final StatementReader statementReader;
 	private final StatementRepository statementRepository;
 	private final TransactionRepository transactionRepository;
+	private final AutoCategorizer autoCategorizer;
 
 	public ImportStatementUseCase(StatementReader statementReader, StatementRepository statementRepository,
-			TransactionRepository transactionRepository) {
+			TransactionRepository transactionRepository, AutoCategorizer autoCategorizer) {
 		this.statementReader = statementReader;
 		this.statementRepository = statementRepository;
 		this.transactionRepository = transactionRepository;
+		this.autoCategorizer = autoCategorizer;
 	}
 
 	@Transactional
@@ -63,8 +67,15 @@ public class ImportStatementUseCase {
 			.mapToObj(i -> Transaction.fromStatementLine(statement.id(), i, parsed.lines().get(i), now))
 			.toList();
 		transactionRepository.saveAll(transactions);
+		autoCategorizer.categorizePending();
+		int pendingCount = (int) transactionRepository.findPending()
+			.stream()
+			.filter(t -> t.statementId() == statement.id())
+			.count();
 
-		return result(ImportResult.Status.IMPORTED, parsed, balanceCheck, continuityWarnings(statement));
+		return new ImportResult(ImportResult.Status.IMPORTED, parsed.account(), parsed.period(),
+				parsed.openingBalance(), parsed.closingBalance(), parsed.lines().size(), pendingCount, balanceCheck,
+				continuityWarnings(statement));
 	}
 
 	private List<ImportWarning> continuityWarnings(Statement statement) {
@@ -90,7 +101,7 @@ public class ImportStatementUseCase {
 	private static ImportResult result(ImportResult.Status status, ParsedStatement parsed, BalanceCheck balanceCheck,
 			List<ImportWarning> warnings) {
 		return new ImportResult(status, parsed.account(), parsed.period(), parsed.openingBalance(),
-				parsed.closingBalance(), parsed.lines().size(), balanceCheck, warnings);
+				parsed.closingBalance(), parsed.lines().size(), 0, balanceCheck, warnings);
 	}
 
 	private static String sha256(byte[] file) {

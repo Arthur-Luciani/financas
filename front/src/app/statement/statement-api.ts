@@ -12,6 +12,8 @@ export interface ImportResult {
   openingBalance: number;
   closingBalance: number;
   transactionCount: number;
+  /** quantas ficaram para a revisao */
+  pendingCount: number;
   balanceCheck: {
     ok: boolean;
     expectedClosing: number;

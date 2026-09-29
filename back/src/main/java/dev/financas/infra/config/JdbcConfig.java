@@ -15,6 +15,7 @@ import org.springframework.data.convert.WritingConverter;
 import org.springframework.data.jdbc.core.convert.JdbcCustomConversions;
 import org.springframework.data.jdbc.core.dialect.JdbcDialect;
 
+import dev.financas.domain.transaction.CategorySource;
 import dev.financas.domain.transaction.TransactionKind;
 
 /**
@@ -39,7 +40,58 @@ public class JdbcConfig {
 				LocalDateToTextConverter.INSTANCE, TextToLocalDateConverter.INSTANCE,
 				YearMonthToTextConverter.INSTANCE, TextToYearMonthConverter.INSTANCE,
 				BigDecimalToTextConverter.INSTANCE, TextToBigDecimalConverter.INSTANCE,
-				TransactionKindToTextConverter.INSTANCE, TextToTransactionKindConverter.INSTANCE));
+				TransactionKindToTextConverter.INSTANCE, TextToTransactionKindConverter.INSTANCE,
+				CategorySourceToTextConverter.INSTANCE, TextToCategorySourceConverter.INSTANCE,
+				BooleanToIntegerConverter.INSTANCE, IntegerToBooleanConverter.INSTANCE));
+	}
+
+	@WritingConverter
+	enum CategorySourceToTextConverter implements Converter<CategorySource, String> {
+
+		INSTANCE;
+
+		@Override
+		public String convert(CategorySource source) {
+			return source.name();
+		}
+	}
+
+	@ReadingConverter
+	enum TextToCategorySourceConverter implements Converter<String, CategorySource> {
+
+		INSTANCE;
+
+		@Override
+		public CategorySource convert(String source) {
+			return CategorySource.valueOf(source);
+		}
+	}
+
+	/**
+	 * SQLite nao tem BOOLEAN: colunas {@code INTEGER} 0/1. O driver devolve
+	 * {@code Integer}, e o Spring Data JDBC nao converte {@code Integer -> boolean} sem um
+	 * conversor explicito (validado no drum-coach).
+	 */
+	@WritingConverter
+	enum BooleanToIntegerConverter implements Converter<Boolean, Integer> {
+
+		INSTANCE;
+
+		@Override
+		public Integer convert(Boolean source) {
+			return source ? 1 : 0;
+		}
+	}
+
+	@ReadingConverter
+	enum IntegerToBooleanConverter implements Converter<Integer, Boolean> {
+
+		INSTANCE;
+
+		@Override
+		public Boolean convert(Integer source) {
+			return source != 0;
+		}
 	}
 
 	@WritingConverter

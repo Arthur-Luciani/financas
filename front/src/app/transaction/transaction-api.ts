@@ -23,6 +23,39 @@ export interface Transaction {
   counterparty: string | null;
   /** negativo = saida */
   amount: number;
+  categoryId: number | null;
+  categorySource: 'AUTO' | 'RULE' | 'MANUAL' | null;
+  extraordinary: boolean;
+}
+
+/** Categoria de topo; o total e a soma das `parts`. */
+export interface CategoryGroup {
+  /** null = "Sem categoria" */
+  categoryId: number | null;
+  name: string;
+  total: number;
+  totalWithoutExtraordinary: number;
+  parts: CategoryPart[];
+}
+
+/** Subcategoria dentro do grupo. */
+export interface CategoryPart {
+  /** null = "Geral" (categorizado so na categoria de topo) */
+  subcategoryId: number | null;
+  name: string;
+  total: number;
+  totalWithoutExtraordinary: number;
+  transactions: Transaction[];
+}
+
+export interface MonthSummary {
+  period: string;
+  spent: number;
+  spentWithoutExtraordinary: number;
+  income: number;
+  pendingCount: number;
+  categories: CategoryGroup[];
+  incomes: Transaction[];
 }
 
 export const KIND_LABELS: Record<TransactionKind, string> = {
@@ -37,12 +70,30 @@ export const KIND_LABELS: Record<TransactionKind, string> = {
   OTHER: 'Outro',
 };
 
+/** Texto do favorecido para a tela (rendimento nao tem favorecido). */
+export function payee(t: Transaction): string {
+  if (t.kind === 'INVESTMENT_YIELD') {
+    return 'Rendimento da aplicação';
+  }
+  return t.counterparty ?? t.description;
+}
+
 /** Cliente HTTP de `/api/transactions`. */
 @Injectable({ providedIn: 'root' })
 export class TransactionApi {
   private readonly http = inject(HttpClient);
 
-  listByPeriod(period: string): Observable<Transaction[]> {
-    return this.http.get<Transaction[]>('/api/transactions', { params: new HttpParams().set('period', period) });
+  summary(period: string): Observable<MonthSummary> {
+    return this.http.get<MonthSummary>('/api/transactions/summary', {
+      params: new HttpParams().set('period', period),
+    });
+  }
+
+  /** Corrige a categoria; `updateRule` tambem corrige a regra do favorecido. */
+  recategorize(
+    id: number,
+    change: { categoryId: number; extraordinary: boolean; updateRule: boolean },
+  ): Observable<{ changed: number }> {
+    return this.http.patch<{ changed: number }>(`/api/transactions/${id}`, change);
   }
 }

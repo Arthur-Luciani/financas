@@ -16,4 +16,10 @@ interface SpringDataTransactionRepository extends CrudRepository<TransactionEnti
 			WHERE posted_on >= :from AND posted_on <= :to
 			ORDER BY posted_on, statement_id, line_number""")
 	List<TransactionEntity> findPostedBetween(String from, String to);
+
+	@Query("SELECT * FROM bank_transaction WHERE category_id IS NULL ORDER BY posted_on, statement_id, line_number")
+	List<TransactionEntity> findPending();
+
+	@Query("SELECT * FROM bank_transaction WHERE category_source = :source")
+	List<TransactionEntity> findByCategorySource(String source);
 }
