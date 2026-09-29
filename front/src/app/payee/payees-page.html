@@ -1,0 +1,138 @@
+<div class="page">
+  <header>
+    <h1>Favorecidos</h1>
+    <p class="lead">
+      Apelido, categoria padrão e os nomes com que cada um aparece no extrato. O jeito normal de ensinar é pela gaveta
+      e pela revisão; aqui é para conferir, juntar nomes cortados pelo banco e consertar.
+    </p>
+  </header>
+
+  <div class="search">
+    <input
+      class="query"
+      type="search"
+      placeholder="Buscar favorecido"
+      [value]="query()"
+      (input)="query.set($any($event.target).value)"
+    />
+    <div class="filters">
+      @for (f of filters; track f.id) {
+        <button [class.on]="filter() === f.id" (click)="filter.set(f.id)">
+          {{ f.label }}
+          @if (f.id === 'suggested' && suggestedCount() > 0) {
+            <span class="count">{{ suggestedCount() }}</span>
+          }
+        </button>
+      }
+    </div>
+  </div>
+
+  <div class="card list">
+    @if (loading()) {
+      <div class="empty">Carregando…</div>
+    } @else if (rows().length === 0) {
+      <div class="empty">Nada encontrado.</div>
+    } @else {
+      @for (e of rows(); track keyOf(e)) {
+        <div class="item" [class.open]="openKey() === keyOf(e)">
+          <button class="row" (click)="toggle(e)">
+            <span class="who">
+              <span class="name">{{ e.name }}</span>
+              @if (originals(e); as orig) {
+                <span class="orig-name">{{ orig }}</span>
+              }
+              @if (e.self) {
+                <span class="badge">sou eu</span>
+              }
+              @if (e.generic) {
+                <span class="badge">genérico</span>
+              }
+              @if (e.mergeSuggestions.length > 0) {
+                <span class="badge badge-warn">juntar?</span>
+              }
+            </span>
+            <span class="cat">{{ categoryLabel(e) }}</span>
+            <span class="count-tx">{{ e.transactionCount }} {{ e.transactionCount === 1 ? 'transação' : 'transações' }}</span>
+            <span class="total" [class.inflow]="e.total > 0">{{ e.total > 0 ? '+' : '' }}{{ money(e.total) }}</span>
+          </button>
+
+          @if (openKey() === keyOf(e) && draft(); as d) {
+            <div class="editor">
+              <div class="fields">
+                <label class="field">
+                  <span class="section-title">Apelido</span>
+                  <input
+                    [attr.maxlength]="maxNickname"
+                    [placeholder]="e.aliases[0]?.originalName ?? ''"
+                    [value]="d.nickname"
+                    (input)="patch({ nickname: $any($event.target).value })"
+                    (keydown.enter)="save(e)"
+                  />
+                </label>
+                <label class="field">
+                  <span class="section-title">Categoria padrão</span>
+                  <select
+                    [disabled]="e.generic"
+                    [value]="d.categoryId"
+                    (change)="patch({ categoryId: $any($event.target).value })"
+                  >
+                    <option value="">Sem categoria padrão</option>
+                    @for (n of categories.tree(); track n.category.id) {
+                      <option [value]="'' + n.category.id" [selected]="d.categoryId === '' + n.category.id">
+                        {{ n.category.name }}
+                      </option>
+                      @for (c of n.children; track c.id) {
+                        <option [value]="'' + c.id" [selected]="d.categoryId === '' + c.id">
+                          {{ n.category.name }} › {{ c.name }}
+                        </option>
+                      }
+                    }
+                  </select>
+                  @if (e.generic) {
+                    <span class="hint">Genérico: agrega compras diferentes, então não tem categoria padrão.</span>
+                  }
+                </label>
+              </div>
+
+              <label class="self">
+                <input type="checkbox" [checked]="d.self" (change)="patch({ self: $any($event.target).checked })" />
+                <span>
+                  <strong>Sou eu</strong>
+                  <span class="hint">Conta minha: o que sai para ela é transferência própria e vai para "Não é gasto".</span>
+                </span>
+              </label>
+
+              <div class="aliases">
+                <div class="section-title">Nomes no extrato</div>
+                @for (a of e.aliases; track a.key) {
+                  <div class="alias">
+                    <span>{{ a.originalName }}</span>
+                    <span class="muted">{{ a.transactionCount }} {{ a.transactionCount === 1 ? 'transação' : 'transações' }}</span>
+                    @if (e.id !== null && e.aliases.length > 1) {
+                      <button class="link" [disabled]="busy()" (click)="split(e, a.key, a.originalName)">Separar</button>
+                    }
+                  </div>
+                }
+                @for (s of e.mergeSuggestions; track s.key) {
+                  <div class="alias suggestion">
+                    <span>Parece o mesmo que <strong>{{ s.name }}</strong> (nome cortado pelo banco).</span>
+                    <button class="link" [disabled]="busy()" (click)="merge(e, s.key, s.name)">Juntar</button>
+                  </div>
+                }
+              </div>
+
+              @if (error(); as err) {
+                <div class="error">{{ err }}</div>
+              }
+
+              <div class="actions">
+                <button class="btn btn-small" [disabled]="!changed(e, d) || busy()" (click)="save(e)">Salvar</button>
+                <button class="link" (click)="close()">Cancelar</button>
+              </div>
+            </div>
+          }
+        </div>
+      }
+    }
+  </div>
+</div>

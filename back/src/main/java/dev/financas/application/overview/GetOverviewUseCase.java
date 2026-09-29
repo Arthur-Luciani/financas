@@ -12,7 +12,8 @@ import java.util.TreeSet;
 
 import org.springframework.stereotype.Component;
 
-import dev.financas.application.rule.RuleRepository;
+import dev.financas.application.payee.PayeeRepository;
+import dev.financas.domain.payee.Payee;
 import dev.financas.application.statement.StatementRepository;
 import dev.financas.application.transaction.TransactionRepository;
 import dev.financas.domain.statement.Statement;
@@ -30,14 +31,14 @@ public class GetOverviewUseCase {
 
 	private final StatementRepository statementRepository;
 	private final TransactionRepository transactionRepository;
-	private final RuleRepository ruleRepository;
+	private final PayeeRepository payeeRepository;
 	private final Clock clock;
 
 	public GetOverviewUseCase(StatementRepository statementRepository, TransactionRepository transactionRepository,
-			RuleRepository ruleRepository, Clock clock) {
+			PayeeRepository payeeRepository, Clock clock) {
 		this.statementRepository = statementRepository;
 		this.transactionRepository = transactionRepository;
-		this.ruleRepository = ruleRepository;
+		this.payeeRepository = payeeRepository;
 		this.clock = clock;
 	}
 
@@ -80,6 +81,6 @@ public class GetOverviewUseCase {
 		});
 
 		return new Overview(months, imported.isEmpty() ? null : imported.last(), toImport, toReview,
-				ruleRepository.count());
+				payeeRepository.findAll().stream().filter(Payee::categorizes).count());
 	}
 }

@@ -119,6 +119,17 @@ public final class Transaction {
 		return categoryId == null;
 	}
 
+	/**
+	 * O que o extrato diz desta transacao: o favorecido ou, sem ele, a descricao. Rendimento
+	 * nao tem favorecido e vira "Rendimento da aplicacao".
+	 */
+	public String originalName() {
+		if (kind == TransactionKind.INVESTMENT_YIELD) {
+			return "Rendimento da aplicação";
+		}
+		return counterparty != null ? counterparty : description;
+	}
+
 	/** Chave do favorecido para as regras aprendidas (ver {@link Counterparty#key}). */
 	public String counterpartyKey() {
 		return Counterparty.key(counterparty);

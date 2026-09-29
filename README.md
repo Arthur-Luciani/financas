@@ -59,10 +59,16 @@ financas/
   bateria"); o app associa pelo valor (e data, se houver). Valor repetido: você escolhe
   entre as candidatas. A anotação aparece na revisão, nas Transações, no Mês e na gaveta
   (só para leitura).
-- **Nome da transação (ADR-0008, entrega 1):** dá para dar um nome a qualquer transação
-  ("Churrasco", "Salário"), no título da gaveta ou com `T` na revisão. O nome vale só para
-  ela; o favorecido do extrato continua aparecendo, menor, ao lado. Renomear não mexe na
-  categoria nem tira a transação da regra; o desfazer da revisão devolve o nome anterior.
+- **Nome da transação (ADR-0008):** dá para dar um nome a qualquer transação
+  ("Churrasco", "Salário"), no título da gaveta ou com `T` na revisão; o favorecido do
+  extrato continua aparecendo, menor, ao lado. "Só esta" dá nome só a ela; "sempre para"
+  (ou "lembrar" na revisão) faz dele o **apelido do favorecido**. Renomear não mexe na
+  categoria; o desfazer da revisão devolve o nome e o cadastro anteriores.
+- **Favorecidos (ADR-0008):** o favorecido virou cadastro: nomes do extrato, apelido,
+  categoria padrão (o antigo "sempre para este favorecido") e "sou eu" (saída para uma
+  conta sua vai para "Não é gasto"). Tela própria para conferir, juntar nomes cortados
+  pelo banco (a tela sugere) e separar. Toda mudança é reaplicada nas transações que
+  seguiam o cadastro; as escolhidas a mão ficam.
 - **Recorrentes (ADR-0007):** detectados sozinhos (mesmo favorecido, valor e dia parecidos,
   na maioria dos meses); "comprometido todo mês" e quanto do dia a dia foi recorrente;
   "provável" com só 2 meses; "não é recorrente" para falso positivo.
@@ -76,7 +82,12 @@ financas/
 | `GET` | `/api/transactions/summary?period=2026-08` | Gasto por categoria, entradas e pendentes |
 | `POST` | `/api/notes/{period}` | Associa as anotações coladas às transações do mês |
 | `PUT` | `/api/transactions/{id}/note` | Define (ou remove) a anotação de uma transação |
-| `PUT` | `/api/transactions/{id}/title` | Dá (ou tira, com vazio) o nome de uma transação |
+| `PUT` | `/api/transactions/{id}/name` | Dá nome (`scope` `ONLY_THIS`) ou apelido ao favorecido (`PAYEE`); vazio tira |
+| `GET` | `/api/payees` | Favorecidos e chaves sem cadastro, com movimento e sugestões de juntar |
+| `POST` | `/api/payees` | Cadastra uma chave do extrato (idempotente) |
+| `PUT` | `/api/payees/{id}` | Apelido, categoria padrão e "sou eu" |
+| `POST` | `/api/payees/{id}/merge` | Junta outro favorecido (ou chave) neste |
+| `DELETE` | `/api/payees/{id}/aliases/{key}` | Separa um nome do extrato |
 | `GET` | `/api/transactions/{id}/rule-scope` | Quantas transações o "sempre para este favorecido" alcança |
 | `PATCH` | `/api/transactions/{id}` | Corrige a categoria (`updateRule` também corrige a regra) |
 | `GET` | `/api/categories` | Todas as categorias (inclusive arquivadas), topo primeiro |

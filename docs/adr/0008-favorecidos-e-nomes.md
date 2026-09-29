@@ -1,7 +1,7 @@
 # ADR-0008: Favorecidos, regras com condição e o nome da transação
 
 ## Status
-Aceito (2026-09-29). Entrega 1 (nome manual) feita; entregas 2 e 3 a fazer. Evolui o ADR-0002 (a regra deixa de ser só "favorecido → categoria")
+Aceito (2026-09-29). Entregas 1 (nome manual) e 2 (favorecido) feitas; entrega 3 a fazer. Evolui o ADR-0002 (a regra deixa de ser só "favorecido → categoria")
 e muda o agrupamento do ADR-0007.
 
 ## Contexto
@@ -33,7 +33,9 @@ Um favorecido reúne:
 - **categoria padrão** (opcional): o antigo "sempre para este favorecido". Favorecido
   genérico (PIX Marketplace) não pode ter categoria padrão, pelo mesmo motivo do ADR-0002;
 - **"sou eu"**: marca contas do próprio usuário. Saída para "sou eu" é transferência
-  própria e vai sozinha para "Não é gasto" (`AUTO`). Entradas já vão para lá.
+  própria e vai sozinha para "Não é gasto". Entradas já vão para lá. A origem é `RULE`
+  (e não `AUTO`, como previsto de início): a categoria vem do cadastro, então desmarcar
+  "sou eu" devolve essas saídas para a revisão, como qualquer mudança de cadastro.
 
 **Criado sob demanda.** Uma chave sem cadastro continua funcionando como hoje. O
 favorecido nasce na primeira vez que o usuário configura algo (apelido, categoria padrão,
@@ -101,7 +103,7 @@ caracteres). O nome exibido segue esta ordem:
 A ordem do `AutoCategorizer` passa a ser (sempre só em pendentes, idempotente):
 
 1. Entradas → "Não é gasto" (`AUTO`), como hoje.
-2. **Saída para favorecido "sou eu" → "Não é gasto" (`AUTO`).**
+2. **Saída para favorecido "sou eu" → "Não é gasto" (`RULE`, ver item 1).**
 3. Estorno pareado → "Não é gasto" (`AUTO`), como hoje.
 4. **Regra do favorecido que casa e define categoria; senão, a categoria padrão** → `RULE`.
 
@@ -198,9 +200,11 @@ A resolução é **domínio puro**: `Classification.of(payee, transaction)` devo
 casou, o nome exibido com a origem, e a categoria sugerida. A usam o `AutoCategorizer`, a
 reaplicação, as respostas da API e os recorrentes.
 
-## Migração (V8)
+## Migração (V8 e V9)
 
-A V7 (entrega 1) só acrescenta `bank_transaction.title`. A V8 cria o cadastro:
+A V7 (entrega 1) só acrescenta `bank_transaction.title`. A V8 (entrega 2) cria `payee` e
+`payee_alias` e migra `categorization_rule`; a coluna "sou eu" se chama `is_self`. A V9
+(entrega 3) cria `payee_rule` e muda `recurring_ignored`. O desenho completo:
 
 ```sql
 CREATE TABLE payee (
@@ -277,9 +281,14 @@ Pacotes (ADR-0001): o agregado `rule` vira `payee` em todas as camadas
    devolve o nome anterior). Nome com o favorecido menor ao lado em Mês, Transações e
    Revisão; os Recorrentes seguem mostrando o favorecido, porque agrupam por ele até a
    entrega 3. Já resolve o churrasco.
-2. **Favorecido.** V8, `Payee` com aliases, apelido, categoria padrão e "sou eu",
+2. **Favorecido** (feita). V8, `Payee` com aliases, apelido, categoria padrão e "sou eu",
    `AutoCategorizer` passo 2, escopo "sempre para" gravando apelido e categoria, tela
-   Favorecidos com a junção. Resolve o salário e os nomes cortados.
+   Favorecidos com a junção. Resolve o salário e os nomes cortados. Também feito: o
+   nome digitado com "sempre para" (gaveta) ou "lembrar" (revisão) vira apelido
+   (`PUT /api/transactions/{id}/name` com `scope`); a revisão esconde "lembrar" para
+   favorecido genérico; o desfazer restaura o cadastro de antes (`ReviewResult.payeeChange`)
+   e reaplica. As regras antigas viraram favorecidos com a mesma categoria padrão. A
+   tabela `payee_rule` e a mudança em `recurring_ignored` ficam para a V9 (entrega 3).
 3. **Regras com condição.** `PayeeRule`, escopo "sempre que for R$ X", reaplicação,
    regras na tela Favorecidos, recorrentes pela identidade. Resolve o futebol.
 

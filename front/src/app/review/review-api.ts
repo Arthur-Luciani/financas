@@ -14,11 +14,18 @@ export interface PendingItem {
 
 /** O que uma decisao mudou - e o corpo que o "desfazer" recebe de volta. */
 export interface ReviewResult {
+  /** as que estavam pendentes e sairam da fila (a escolhida primeiro) */
   transactionIds: number[];
-  createdRuleId: number | null;
   /** a decisao mudou o nome do item; o desfazer devolve `previousTitle` */
   titleChanged: boolean;
   previousTitle: string | null;
+  /** o que mudou no cadastro do favorecido ("lembrar"); null se nada */
+  payeeChange: {
+    payeeId: number;
+    created: boolean;
+    previousNickname: string | null;
+    previousDefaultCategoryId: number | null;
+  } | null;
 }
 
 /** Cliente HTTP de `/api/review`. */

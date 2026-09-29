@@ -136,10 +136,10 @@
 
       <div class="options">
         <div class="toggles">
-          @if (item.counterpartyKey) {
+          @if (canRemember()) {
             <button class="toggle" [class.on]="remember()" (click)="toggleRemember()">
               <span class="box">{{ remember() ? '✓' : '' }}</span>
-              Lembrar para {{ item.transaction.originalName }}
+              Lembrar para {{ item.transaction.payeeName }}
               <kbd>L</kbd>
             </button>
           }
@@ -155,13 +155,18 @@
         </div>
         <div class="hint">
           @if (remember()) {
-            Vou criar a regra: nos próximos meses, {{ item.transaction.originalName }} já vem categorizado.
+            Vou lembrar: nos próximos meses, {{ item.transaction.payeeName }} já vem categorizado.
+            @if (titleEdited()) {
+              O nome vira o apelido do favorecido.
+            }
+          } @else if (item.transaction.genericPayee) {
+            Favorecido genérico: categorizo só este item. O nome vale só para ele.
           } @else if (!item.rememberByDefault && item.counterpartyKey) {
-            Favorecido genérico: categorizo só este item, sem regra.
+            Parece uma pessoa: categorizo só este item. O nome vale só para ele.
           } @else {
-            Só este item, sem criar regra.
+            Só este item, sem lembrar. O nome vale só para ele.
           }
-          O nome vale só para este item. Extraordinário = gasto grande e pontual, fora do dia a dia.
+          Extraordinário = gasto grande e pontual, fora do dia a dia.
         </div>
       </div>
     </div>

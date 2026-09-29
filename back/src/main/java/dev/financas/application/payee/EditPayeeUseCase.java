@@ -1,0 +1,97 @@
+package dev.financas.application.payee;
+
+import java.time.Instant;
+import java.util.HashSet;
+import java.util.NoSuchElementException;
+import java.util.Set;
+
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+import dev.financas.application.category.CategoryRepository;
+import dev.financas.domain.payee.Payee;
+import dev.financas.domain.payee.PayeeBook;
+import dev.financas.domain.transaction.Counterparty;
+
+/**
+ * Casos de uso da tela Favorecidos: cadastrar uma chave do extrato, editar o cadastro,
+ * juntar e separar nomes. Toda mudanca reaplica o cadastro nas transacoes alcancadas
+ * ({@link PayeeReclassifier}) e devolve quantas mudaram.
+ */
+@Component
+public class EditPayeeUseCase {
+
+	private final PayeeRepository payeeRepository;
+	private final CategoryRepository categoryRepository;
+	private final PayeeReclassifier payeeReclassifier;
+
+	public EditPayeeUseCase(PayeeRepository payeeRepository, CategoryRepository categoryRepository,
+			PayeeReclassifier payeeReclassifier) {
+		this.payeeRepository = payeeRepository;
+		this.categoryRepository = categoryRepository;
+		this.payeeReclassifier = payeeReclassifier;
+	}
+
+	/** Cadastra a chave do extrato (idempotente: devolve o cadastro que ja a tem). */
+	@Transactional
+	public Payee create(String key) {
+		String normalized = Counterparty.key(key);
+		if (normalized == null) {
+			throw new IllegalArgumentException("Nome do extrato vazio");
+		}
+		return payeeRepository.findByKey(normalized)
+			.orElseGet(() -> payeeRepository.save(Payee.createFor(normalized, Instant.now())));
+	}
+
+	/** @param defaultCategoryId nula = sem categoria padrao */
+	public record Changes(String nickname, Long defaultCategoryId, boolean self) {
+	}
+
+	@Transactional
+	public int update(long payeeId, Changes changes) {
+		if (changes.defaultCategoryId() != null) {
+			categoryRepository.findActive(changes.defaultCategoryId());
+		}
+		Instant now = Instant.now();
+		Payee payee = payeeRepository.save(find(payeeId).withNickname(changes.nickname(), now)
+			.withDefaultCategory(changes.defaultCategoryId(), now)
+			.withSelf(changes.self(), now));
+		return payeeReclassifier.reapply(payee.aliases()).size();
+	}
+
+	/**
+	 * Junta neste favorecido o dono de {@code key}: outro favorecido (que deixa de existir)
+	 * ou uma chave ainda sem cadastro.
+	 */
+	@Transactional
+	public int merge(long payeeId, String key) {
+		Payee payee = find(payeeId);
+		String normalized = Counterparty.key(key);
+		if (normalized == null || payee.aliases().contains(normalized)) {
+			throw new IllegalArgumentException("Nada para juntar");
+		}
+		Instant now = Instant.now();
+		PayeeBook book = payeeRepository.book();
+		Payee merged = book.byKey(normalized).map(other -> {
+			payeeRepository.deleteById(other.id());
+			return payee.merge(other, now);
+		}).orElseGet(() -> payee.withAlias(normalized, now));
+		payeeRepository.save(merged);
+		return payeeReclassifier.reapply(merged.aliases()).size();
+	}
+
+	/** Separa um nome do extrato, que volta a ser uma chave sem cadastro. */
+	@Transactional
+	public int split(long payeeId, String key) {
+		Payee payee = find(payeeId);
+		Payee rest = payeeRepository.save(payee.withoutAlias(key, Instant.now()));
+		Set<String> keys = new HashSet<>(rest.aliases());
+		keys.add(key);
+		return payeeReclassifier.reapply(keys).size();
+	}
+
+	private Payee find(long id) {
+		return payeeRepository.findById(id)
+			.orElseThrow(() -> new NoSuchElementException("Favorecido " + id + " não existe"));
+	}
+}

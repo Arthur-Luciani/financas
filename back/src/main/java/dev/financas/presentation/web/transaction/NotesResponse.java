@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 import dev.financas.application.transaction.AttachNotesUseCase;
+import dev.financas.domain.payee.PayeeBook;
 import dev.financas.domain.transaction.QuickNote;
 
 /** DTO de saida de {@code POST /api/notes/{period}}. */
@@ -25,16 +26,16 @@ public record NotesResponse(List<AttachedNote> attached, List<AmbiguousNote> amb
 	public record AmbiguousNote(NoteLine note, List<TransactionResponse> candidates) {
 	}
 
-	public static NotesResponse from(AttachNotesUseCase.Result result) {
+	public static NotesResponse from(AttachNotesUseCase.Result result, PayeeBook book) {
 		return new NotesResponse(
 				result.attached()
 					.stream()
-					.map(a -> new AttachedNote(NoteLine.from(a.note()), TransactionResponse.from(a.transaction())))
+					.map(a -> new AttachedNote(NoteLine.from(a.note()), TransactionResponse.from(a.transaction(), book)))
 					.toList(),
 				result.ambiguous()
 					.stream()
 					.map(a -> new AmbiguousNote(NoteLine.from(a.note()),
-							a.candidates().stream().map(TransactionResponse::from).toList()))
+							a.candidates().stream().map(t -> TransactionResponse.from(t, book)).toList()))
 					.toList(),
 				result.unmatched().stream().map(NoteLine::from).toList(), result.invalidLines());
 	}

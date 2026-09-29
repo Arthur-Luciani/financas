@@ -12,10 +12,12 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import dev.financas.application.payee.GetPayeeBookUseCase;
 import dev.financas.application.review.CategorizeInReviewUseCase;
 import dev.financas.application.review.ListPendingUseCase;
 import dev.financas.application.review.ReviewResult;
 import dev.financas.application.review.UndoReviewUseCase;
+import dev.financas.domain.payee.PayeeBook;
 import dev.financas.domain.transaction.Transaction;
 import dev.financas.presentation.web.transaction.TransactionResponse;
 
@@ -30,18 +32,22 @@ public class ReviewController {
 	private final ListPendingUseCase listPendingUseCase;
 	private final CategorizeInReviewUseCase categorizeInReviewUseCase;
 	private final UndoReviewUseCase undoReviewUseCase;
+	private final GetPayeeBookUseCase getPayeeBookUseCase;
 
 	public ReviewController(ListPendingUseCase listPendingUseCase,
-			CategorizeInReviewUseCase categorizeInReviewUseCase, UndoReviewUseCase undoReviewUseCase) {
+			CategorizeInReviewUseCase categorizeInReviewUseCase, UndoReviewUseCase undoReviewUseCase,
+			GetPayeeBookUseCase getPayeeBookUseCase) {
 		this.listPendingUseCase = listPendingUseCase;
 		this.categorizeInReviewUseCase = categorizeInReviewUseCase;
 		this.undoReviewUseCase = undoReviewUseCase;
+		this.getPayeeBookUseCase = getPayeeBookUseCase;
 	}
 
 	/** {@code GET /api/review/pending?period=2026-08}; sem {@code period}, todos os meses. */
 	@GetMapping("/pending")
 	public List<PendingResponse> pending(@RequestParam(required = false) YearMonth period) {
-		return listPendingUseCase.execute(period).stream().map(PendingResponse::from).toList();
+		PayeeBook book = getPayeeBookUseCase.execute();
+		return listPendingUseCase.execute(period).stream().map(t -> PendingResponse.from(t, book)).toList();
 	}
 
 	@PostMapping("/{transactionId}")
@@ -71,8 +77,8 @@ public class ReviewController {
 	public record PendingResponse(TransactionResponse transaction, String counterpartyKey,
 			boolean rememberByDefault) {
 
-		static PendingResponse from(Transaction t) {
-			return new PendingResponse(TransactionResponse.from(t), t.counterpartyKey(), t.remembersByDefault());
+		static PendingResponse from(Transaction t, PayeeBook book) {
+			return new PendingResponse(TransactionResponse.from(t, book), t.counterpartyKey(), t.remembersByDefault());
 		}
 	}
 }

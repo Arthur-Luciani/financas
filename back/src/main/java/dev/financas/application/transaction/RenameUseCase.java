@@ -1,0 +1,61 @@
+package dev.financas.application.transaction;
+
+import java.time.Instant;
+import java.util.NoSuchElementException;
+
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+import dev.financas.application.payee.PayeeRepository;
+import dev.financas.domain.payee.Payee;
+import dev.financas.domain.transaction.Transaction;
+
+/**
+ * Caso de uso: dar nome a uma transacao (ADR-0008). Funciona em qualquer transacao,
+ * inclusive entradas e estornos que o sistema categorizou sozinho.
+ *
+ * <ul>
+ * <li>{@link Scope#ONLY_THIS}: o nome vale so para ela ("Churrasco"). Vazio, ou igual ao
+ * nome que ela ja teria sem ele (apelido ou extrato), tira o nome.</li>
+ * <li>{@link Scope#PAYEE}: o nome vira o apelido do favorecido (cadastrado agora, se
+ * preciso) e vale para todas as transacoes dele; esta deixa de ter nome proprio. Vazio,
+ * ou igual ao nome do extrato, tira o apelido.</li>
+ * </ul>
+ */
+@Component
+public class RenameUseCase {
+
+	public enum Scope {
+		ONLY_THIS, PAYEE
+	}
+
+	private final TransactionRepository transactionRepository;
+	private final PayeeRepository payeeRepository;
+
+	public RenameUseCase(TransactionRepository transactionRepository, PayeeRepository payeeRepository) {
+		this.transactionRepository = transactionRepository;
+		this.payeeRepository = payeeRepository;
+	}
+
+	@Transactional
+	public Transaction execute(long transactionId, String name, Scope scope) {
+		Transaction transaction = transactionRepository.findById(transactionId)
+			.orElseThrow(() -> new NoSuchElementException("Transação " + transactionId + " não existe"));
+		String wanted = name == null ? "" : name.strip();
+
+		if (scope == Scope.PAYEE) {
+			String key = transaction.counterpartyKey();
+			if (key == null) {
+				throw new IllegalArgumentException("Esta transação não tem favorecido para receber um apelido");
+			}
+			Instant now = Instant.now();
+			payeeRepository.save(payeeRepository.findByKey(key)
+				.orElseGet(() -> Payee.createFor(key, now))
+				.withNickname(wanted.equals(transaction.originalName()) ? null : wanted, now));
+			return transactionRepository.save(transaction.withTitle(null));
+		}
+
+		String withoutTitle = payeeRepository.book().nameOf(transaction.withTitle(null)).name();
+		return transactionRepository.save(transaction.withTitle(wanted.equals(withoutTitle) ? null : wanted));
+	}
+}

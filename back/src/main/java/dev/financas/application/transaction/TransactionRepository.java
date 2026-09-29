@@ -23,4 +23,7 @@ public interface TransactionRepository {
 	List<Transaction> findPending();
 
 	List<Transaction> findByCategorySource(CategorySource source);
+
+	/** Todas as transacoes, em ordem de data e de extrato. */
+	List<Transaction> findAll();
 }

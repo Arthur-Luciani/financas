@@ -67,7 +67,19 @@ export class ReviewPage {
   protected readonly shownName = computed(() => this.titleDraft() ?? this.current()?.transaction.name ?? '');
 
   protected readonly upcoming = computed(() => this.queue().slice(1));
-  protected readonly remember = computed(() => this.rememberOverride() ?? this.current()?.rememberByDefault ?? false);
+  /** Da para lembrar: tem favorecido e ele nao e generico (sem categoria padrao). */
+  protected readonly canRemember = computed(() => {
+    const item = this.current();
+    return !!item?.counterpartyKey && !item.transaction.genericPayee;
+  });
+  protected readonly remember = computed(
+    () => this.canRemember() && (this.rememberOverride() ?? this.current()?.rememberByDefault ?? false),
+  );
+  /** O nome do item foi editado? */
+  protected readonly titleEdited = computed(() => {
+    const draft = this.titleDraft();
+    return draft !== null && draft.trim() !== (this.current()?.transaction.name ?? '');
+  });
   /** Outras pendentes do mesmo favorecido (saem juntas se "lembrar" estiver marcado). */
   protected readonly sameCount = computed(() => {
     const key = this.current()?.counterpartyKey;
@@ -120,7 +132,9 @@ export class ReviewPage {
   }
 
   protected toggleRemember(): void {
-    this.rememberOverride.set(!this.remember());
+    if (this.canRemember()) {
+      this.rememberOverride.set(!this.remember());
+    }
   }
 
   /** 1o passo: categoria de topo. Com subcategorias, abre o 2o passo. */
@@ -140,17 +154,11 @@ export class ReviewPage {
   }
 
   /**
-   * O nome a enviar com a decisao: `undefined` se nao mudou; vazio tira o nome (campo
-   * vazio ou igual ao favorecido do extrato).
+   * O nome a enviar com a decisao: `undefined` se nao mudou. Sem "lembrar", vale so para o
+   * item; com "lembrar", vira o apelido do favorecido. Vazio tira.
    */
   private titleToSend(item: PendingItem): string | undefined {
-    const draft = this.titleDraft();
-    if (draft === null) {
-      return undefined;
-    }
-    const name = draft.trim();
-    const title = name === item.transaction.originalName ? '' : name;
-    return title === (item.transaction.title ?? '') ? undefined : title;
+    return this.titleEdited() ? (this.titleDraft() ?? '').trim() : undefined;
   }
 
   protected openCreate(): void {
@@ -189,9 +197,9 @@ export class ReviewPage {
     if (!item || this.busy()) {
       return;
     }
-    const remember = this.remember() && !!item.counterpartyKey;
+    const remember = this.remember();
     const title = this.titleToSend(item);
-    const name = title === undefined ? item.transaction.name : title || item.transaction.originalName;
+    const name = title === undefined ? item.transaction.name : title || item.transaction.payeeName;
     this.busy.set(true);
     this.api
       .categorize(item.transaction.id, { categoryId: category.id, extraordinary: this.extraordinary(), remember, title })
@@ -311,13 +319,13 @@ export class ReviewPage {
     this.titleDraft.set(null);
   }
 
-  /** @param name o nome com que o item ficou (a regra, se houver, e do favorecido do extrato) */
+  /** @param name o nome com que o item ficou */
   private describe(item: PendingItem, name: string, category: Category, result: ReviewResult): Feedback {
     const label = this.store.label(category.id);
     const others = result.transactionIds.length - 1;
-    if (result.createdRuleId !== null || others > 0) {
+    if (result.payeeChange !== null || others > 0) {
       return {
-        title: `Aprendi: ${item.transaction.originalName} → ${label}`,
+        title: `Aprendi: ${name} → ${label}`,
         detail: others > 0 ? `${others} iguais saíram da fila juntas.` : 'Nos próximos meses já vem categorizado.',
       };
     }

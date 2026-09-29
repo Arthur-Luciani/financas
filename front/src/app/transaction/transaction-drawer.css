@@ -179,6 +179,37 @@
   opacity: 0.7;
 }
 
+.scope:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.name-scope {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.chip-scope {
+  border: 1px solid rgba(36, 28, 25, 0.14);
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: var(--radius);
+  padding: 6px 12px;
+  font-size: 13px;
+  cursor: pointer;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chip-scope.on {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+
 .radio {
   width: 16px;
   height: 16px;

@@ -6,16 +6,12 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-import dev.financas.application.category.CategoryRepository;
-import dev.financas.application.rule.RuleRepository;
-import dev.financas.domain.category.Category;
-import dev.financas.domain.rule.CategorizationRule;
+import dev.financas.application.payee.PayeeReclassifier;
 import dev.financas.domain.transaction.CategorySource;
 import dev.financas.domain.transaction.Transaction;
 import dev.financas.domain.transaction.TransactionKind;
@@ -27,8 +23,8 @@ import dev.financas.domain.transaction.TransactionKind;
  * <li><b>Entradas</b> (salario, Pix/TED recebido, rendimento) -> "Nao e gasto".</li>
  * <li><b>Estorno</b>: Pix devolvido + o Pix enviado de mesmo valor e favorecido que ele
  * anula -> os dois em "Nao e gasto" (um cancela o outro).</li>
- * <li><b>Regras aprendidas</b>: favorecido com regra -> categoria da regra (se ela nao
- * estiver arquivada).</li>
+ * <li><b>Cadastro do favorecido</b> (ADR-0008): saida para "sou eu" -> "Nao e gasto";
+ * senao, a categoria padrao (se ela nao estiver arquivada).</li>
  * </ol>
  *
  * Atua so sobre transacoes pendentes e e idempotente: roda depois de cada import e na
@@ -41,22 +37,18 @@ public class AutoCategorizer {
 			TransactionKind.PIX_RECEIVED, TransactionKind.INVESTMENT_YIELD);
 
 	private final TransactionRepository transactionRepository;
-	private final CategoryRepository categoryRepository;
-	private final RuleRepository ruleRepository;
+	private final PayeeReclassifier payeeReclassifier;
 
-	public AutoCategorizer(TransactionRepository transactionRepository, CategoryRepository categoryRepository,
-			RuleRepository ruleRepository) {
+	public AutoCategorizer(TransactionRepository transactionRepository, PayeeReclassifier payeeReclassifier) {
 		this.transactionRepository = transactionRepository;
-		this.categoryRepository = categoryRepository;
-		this.ruleRepository = ruleRepository;
+		this.payeeReclassifier = payeeReclassifier;
 	}
 
 	/** @return quantas transacoes pendentes foram categorizadas */
 	@Transactional
 	public int categorizePending() {
-		long notSpending = categoryRepository.findByCode(Category.NOT_SPENDING)
-			.orElseThrow(() -> new IllegalStateException("Categoria " + Category.NOT_SPENDING + " nao existe"))
-			.id();
+		PayeeReclassifier.Suggester suggester = payeeReclassifier.suggester();
+		long notSpending = suggester.notSpendingId();
 
 		Map<Long, Transaction> changed = new LinkedHashMap<>();
 		List<Transaction> pending = new ArrayList<>(transactionRepository.findPending());
@@ -67,16 +59,13 @@ public class AutoCategorizer {
 			}
 		}
 		pairRefunds(pending, changed, notSpending);
-		Set<Long> archived = new HashSet<>();
-		categoryRepository.findAll().stream().filter(Category::archived).forEach(c -> archived.add(c.id()));
 		for (Transaction t : pending) {
-			if (changed.containsKey(t.id()) || t.counterpartyKey() == null) {
-				continue;
+			if (!changed.containsKey(t.id())) {
+				Long category = suggester.categoryFor(t);
+				if (category != null) {
+					changed.put(t.id(), t.categorize(category, CategorySource.RULE));
+				}
 			}
-			// regra para categoria arquivada fica suspensa: a transacao vai para a revisao
-			Optional<CategorizationRule> rule = ruleRepository.findByCounterpartyKey(t.counterpartyKey())
-				.filter(r -> !archived.contains(r.categoryId()));
-			rule.ifPresent(r -> changed.put(t.id(), t.categorize(r.categoryId(), CategorySource.RULE)));
 		}
 
 		transactionRepository.saveAll(List.copyOf(changed.values()));

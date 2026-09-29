@@ -32,14 +32,23 @@ export interface Transaction {
   rememberByDefault: boolean;
   /** anotacao do usuario ("aula de bateria") */
   note: string | null;
-  /** nome dado pelo usuario ("Churrasco"); null se nao ha */
+  /** nome dado pelo usuario a esta transacao ("Churrasco"); null se nao ha */
   title: string | null;
-  /** o nome para a tela: o dado pelo usuario ou, sem ele, `originalName` */
+  /** o nome para a tela: o dado pelo usuario, o apelido do favorecido ou o do extrato */
   name: string;
+  /** o nome sem o dado pelo usuario: o apelido ou o do extrato */
+  payeeName: string;
   /** o que o extrato diz: favorecido, descricao ou "Rendimento da aplicacao" */
   originalName: string;
-  nameSource: 'MANUAL' | 'ORIGINAL';
+  nameSource: 'MANUAL' | 'NICKNAME' | 'ORIGINAL';
+  /** favorecido cadastrado; null se a chave nao tem cadastro */
+  payeeId: number | null;
+  /** favorecido generico (PIX Marketplace): sem categoria padrao */
+  genericPayee: boolean;
 }
+
+/** Onde vale o nome: so nesta transacao ou como apelido do favorecido. */
+export type NameScope = 'ONLY_THIS' | 'PAYEE';
 
 /** Uma linha de anotacao ja entendida ("390 aula de bateria"). */
 export interface NoteLine {
@@ -114,7 +123,12 @@ export function originalName(t: Transaction): string {
 
 /** O favorecido do extrato quando a transacao tem outro nome, para mostrar menor; senao null. */
 export function renamedFrom(t: Transaction): string | null {
-  return t.nameSource === 'MANUAL' && t.name !== t.originalName ? t.originalName : null;
+  return t.name !== t.originalName ? t.originalName : null;
+}
+
+/** O nome do favorecido: o apelido ou o do extrato (sem o nome dado a transacao). */
+export function payeeName(t: Transaction): string {
+  return t.payeeName;
 }
 
 /** Tamanho maximo do nome (igual ao backend). */
@@ -145,9 +159,9 @@ export class TransactionApi {
     return this.http.put<Transaction>(`/api/transactions/${id}/note`, { note });
   }
 
-  /** Da nome a transacao (vazio volta ao favorecido do extrato). */
-  setTitle(id: number, title: string): Observable<Transaction> {
-    return this.http.put<Transaction>(`/api/transactions/${id}/title`, { title });
+  /** Da nome a transacao (`ONLY_THIS`) ou apelido ao favorecido (`PAYEE`); vazio tira. */
+  rename(id: number, name: string, scope: NameScope): Observable<Transaction> {
+    return this.http.put<Transaction>(`/api/transactions/${id}/name`, { name, scope });
   }
 
   summary(period: string): Observable<MonthSummary> {
