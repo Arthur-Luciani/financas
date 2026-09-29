@@ -5,6 +5,7 @@ import java.time.YearMonth;
 import java.util.List;
 
 import dev.financas.application.transaction.MonthSummary;
+import dev.financas.domain.payee.PayeeBook;
 
 /** DTO de saida de {@code GET /api/transactions/summary}. */
 public record MonthSummaryResponse(YearMonth period, BigDecimal spent, BigDecimal spentWithoutExtraordinary,
@@ -29,22 +30,23 @@ public record MonthSummaryResponse(YearMonth period, BigDecimal spent, BigDecima
 			List<TransactionResponse> transactions) {
 	}
 
-	public static MonthSummaryResponse from(MonthSummary summary) {
+	public static MonthSummaryResponse from(MonthSummary summary, PayeeBook book) {
 		return new MonthSummaryResponse(summary.period(), summary.spent(), summary.spentWithoutExtraordinary(),
 				summary.income(), summary.balance(), summary.pendingCount(),
-				summary.categories().stream().map(MonthSummaryResponse::group).toList(),
-				summary.incomes().stream().map(TransactionResponse::from).toList());
+				summary.categories().stream().map(g -> group(g, book)).toList(),
+				summary.incomes().stream().map(t -> TransactionResponse.from(t, book)).toList());
 	}
 
-	private static CategoryGroup group(MonthSummary.CategorySpending g) {
+	private static CategoryGroup group(MonthSummary.CategorySpending g, PayeeBook book) {
 		return new CategoryGroup(g.category() == null ? null : g.category().id(),
 				g.category() == null ? "Sem categoria" : g.category().name(), g.totals().total(),
-				g.totals().totalWithoutExtraordinary(), g.parts().stream().map(MonthSummaryResponse::part).toList());
+				g.totals().totalWithoutExtraordinary(), g.parts().stream().map(p -> part(p, book)).toList());
 	}
 
-	private static Part part(MonthSummary.Part p) {
+	private static Part part(MonthSummary.Part p, PayeeBook book) {
 		return new Part(p.subcategory() == null ? null : p.subcategory().id(),
 				p.subcategory() == null ? "Geral" : p.subcategory().name(), p.totals().total(),
-				p.totals().totalWithoutExtraordinary(), p.transactions().stream().map(TransactionResponse::from).toList());
+				p.totals().totalWithoutExtraordinary(),
+				p.transactions().stream().map(t -> TransactionResponse.from(t, book)).toList());
 	}
 }

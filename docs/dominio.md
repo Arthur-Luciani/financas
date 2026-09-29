@@ -11,8 +11,8 @@ decisões e os porquês estão nos ADRs (`docs/adr/`); aqui fica o **como está*
 ## 1. A ideia em uma frase
 
 Uma vez por mês entra o **extrato** do banco. Cada linha vira uma **transação**, que
-ganha uma **categoria** de três jeitos: sozinha (entrada, estorno), por uma **regra**
-aprendida ou pelo usuário na **revisão**. Em cima disso vêm as visões: o **mês**, as
+ganha uma **categoria** de três jeitos: sozinha (entrada, estorno), pelo **cadastro do
+favorecido** (categoria padrão, "sou eu") ou pelo usuário na **revisão**. Em cima disso vêm as visões: o **mês**, as
 **transações**, os **recorrentes** e a **visão geral** (o "A fazer").
 
 ```mermaid
@@ -21,8 +21,8 @@ flowchart LR
     ST -->|"1 linha = 1"| TX[Transação<br/>bank_transaction]
     NOTE[/"Anotações coladas<br/>390 aula de bateria"/] -.->|"pelo valor"| TX
     TX -->|"categoria de"| CAT[Categoria<br/>category]
-    RULE[Regra aprendida<br/>categorization_rule] -->|"favorecido → categoria"| TX
-    RULE --> CAT
+    PAYEE[Favorecido<br/>payee + payee_alias] -->|"nomes do extrato → apelido, categoria padrão"| TX
+    PAYEE --> CAT
     TX --> MES([Mês])
     TX --> TRX([Transações])
     TX --> REC([Recorrentes])
@@ -41,12 +41,13 @@ quatro; o resto são leituras (views) montadas em `application`.
 | **Statement** | Um extrato mensal importado (uma conta, um mês) | `domain.statement` | `statement` |
 | **Transaction** | Uma movimentação da conta, com categoria, extraordinário e anotação | `domain.transaction` | `bank_transaction` |
 | **Category** | Categoria ou subcategoria (dois níveis) | `domain.category` | `category` |
-| **CategorizationRule** | "Favorecido X vai para a categoria Y" | `domain.rule` | `categorization_rule` |
+| **Payee** | Favorecido: nomes do extrato, apelido, categoria padrão, "sou eu" | `domain.payee` | `payee`, `payee_alias` |
 
 | Leitura (não é agregado) | Onde | Calculada a partir de |
 |---|---|---|
 | Resumo do mês (`MonthSummary`) | `application.transaction` | transações + categorias |
-| Visão geral (`Overview`): meses, a importar, a revisar | `application.overview` | extratos + pendentes + regras |
+| Visão geral (`Overview`): meses, a importar, a revisar | `application.overview` | extratos + pendentes + favorecidos |
+| Favorecidos (`ListPayeesUseCase.Entry`), com sugestões de juntar | `application.payee` | favorecidos + transações |
 | Recorrentes (`RecurringPayment`) | `domain.recurring` + `application.recurring` | transações dos últimos 6 meses |
 | Fila de revisão | `application.review` | transações pendentes |
 
@@ -56,13 +57,13 @@ flowchart TB
         W1[statement] --- W2[transaction] --- W3[review] --- W4[category] --- W5[overview] --- W6[recurring]
     end
     subgraph app["application"]
-        A1[statement] --- A2[transaction] --- A3[review] --- A4[category] --- A5[rule] --- A6[overview] --- A7[recurring]
+        A1[statement] --- A2[transaction] --- A3[review] --- A4[category] --- A5[payee] --- A6[overview] --- A7[recurring]
     end
     subgraph dom["domain"]
-        D1[statement] --- D2[transaction] --- D3[category] --- D4[rule] --- D5[recurring]
+        D1[statement] --- D2[transaction] --- D3[category] --- D4[payee] --- D5[recurring]
     end
     subgraph inf["infra"]
-        I1[statement<br/>PDF + Santander] --- I2[transaction] --- I3[category] --- I4[rule] --- I5[recurring] --- I6[config<br/>SQLite, conversões]
+        I1[statement<br/>PDF + Santander] --- I2[transaction] --- I3[category] --- I4[payee] --- I5[recurring] --- I6[config<br/>SQLite, conversões]
     end
     web --> app --> dom
     inf -.->|implementa os ports| app
@@ -141,7 +142,7 @@ classDiagram
     class CategorySource {
         <<enum>>
         AUTO  "sistema: entrada, estorno"
-        RULE  "regra aprendida"
+        RULE  "cadastro do favorecido"
         MANUAL  "usuário, só esta"
     }
 
@@ -155,10 +156,18 @@ classDiagram
         boolean archived
     }
 
-    class CategorizationRule {
+    class Payee {
         Long id
-        String counterpartyKey
-        long categoryId
+        Set~String~ aliases  "chaves normalizadas"
+        String nickname
+        Long defaultCategoryId
+        boolean self  "sou eu"
+        categoryFor(transaction) Long
+    }
+
+    class PayeeBook {
+        byKey(key) Payee
+        nameOf(transaction) Name
     }
 
     class QuickNote {
@@ -182,8 +191,9 @@ classDiagram
     Transaction --> CategorySource
     Transaction "*" --> "0..1" Category : categoryId
     Category "0..1" <-- "*" Category : parentId (subcategoria)
-    CategorizationRule --> Category : categoryId
-    CategorizationRule ..> Transaction : counterpartyKey (por valor, não FK)
+    Payee --> Category : defaultCategoryId
+    Payee ..> Transaction : aliases ∋ counterpartyKey (por valor, não FK)
+    PayeeBook o-- Payee
     QuickNote ..> Transaction : vira note (pelo valor)
     RecurringPayment ..> Transaction : detectado a partir de
 ```
@@ -193,13 +203,19 @@ Pontos que não saltam aos olhos:
 - **`ParsedStatement` não é persistido.** É o extrato como foi lido. Só vira `Statement`
   (e as linhas viram `Transaction`) se `checkBalances()` bater: saldo inicial + linhas =
   saldo final, conferindo também o saldo de cada dia.
-- **A regra se liga à transação pelo favorecido normalizado, não por chave estrangeira.**
-  `Counterparty.key("ZP* BLUVERDE")` = `"ZP BLUVERDE"` (maiúsculas, sem acento, sem
-  pontuação). Essa chave não é gravada na transação: é calculada.
+- **O favorecido se liga à transação pelos nomes do extrato normalizados, não por chave
+  estrangeira.** `Counterparty.key("ZP* BLUVERDE")` = `"ZP BLUVERDE"` (maiúsculas, sem
+  acento, sem pontuação). Essa chave não é gravada na transação: é calculada. Um
+  favorecido pode ter várias (o Open Finance corta o nome em 25 caracteres), e cada chave
+  pertence a no máximo um. Chave sem cadastro funciona sem favorecido.
 - **O nome na tela não é o favorecido.** A API devolve `name` (o `title` dado pelo
-  usuário ou, sem ele, o que o extrato diz), `originalName` (favorecido, descrição, ou
-  "Rendimento da aplicação") e `nameSource` (`MANUAL` | `ORIGINAL`). As regras e os
-  recorrentes continuam pelo favorecido do extrato (ADR-0008).
+  usuário, o apelido do favorecido ou o que o extrato diz), `payeeName` (o nome sem o
+  `title`), `originalName` (favorecido, descrição, ou "Rendimento da aplicação") e
+  `nameSource` (`MANUAL` | `NICKNAME` | `ORIGINAL`). Os recorrentes continuam agrupados
+  pela chave do extrato (ADR-0008).
+- **Toda mudança no cadastro é reaplicada** (`PayeeReclassifier`): pendentes e `RULE` do
+  favorecido vão para o que o cadastro diz, e uma `RULE` que perde o motivo volta a ser
+  pendente. `MANUAL` e `AUTO` ficam.
 - **`Transaction` é imutável:** `categorize()`, `withNote()` etc. devolvem uma nova
   instância, e o repositório grava.
 - **`QuickNote` e `RecurringPayment` são valores de domínio, não tabelas.** A anotação
@@ -214,14 +230,15 @@ stateDiagram-v2
     [*] --> Pendente : importada do extrato
 
     Pendente --> AUTO : entrada (salário, rendimento, Pix recebido)<br/>ou estorno pareado
-    Pendente --> RULE : favorecido tem regra
+    Pendente --> RULE : cadastro do favorecido dá categoria
     Pendente --> MANUAL : revisão, sem "lembrar"
-    Pendente --> RULE : revisão com "lembrar"<br/>(cria a regra, as iguais saem juntas)
+    Pendente --> RULE : revisão com "lembrar"<br/>(categoria padrão, as iguais saem juntas)
 
     MANUAL --> Pendente : desfazer (Z)
     RULE --> Pendente : desfazer (Z)
 
-    RULE --> RULE : regra corrigida ("sempre para X")
+    RULE --> RULE : cadastro mudou ("sempre para X", Favorecidos)
+    RULE --> Pendente : cadastro não dá mais categoria
     RULE --> MANUAL : corrigida "só esta"
     MANUAL --> RULE : corrigida "sempre para X"
     MANUAL --> MANUAL : corrigida "só esta"
@@ -242,7 +259,8 @@ do app. Ela só mexe em pendentes e é idempotente, nesta ordem:
 1. **Entradas** (TED/Pix recebido, rendimento) → "Não é gasto" (`AUTO`).
 2. **Estorno:** Pix devolvido + o Pix enviado de mesmo valor e favorecido → os dois em
    "Não é gasto" (`AUTO`).
-3. **Regras:** favorecido com regra (e categoria não arquivada) → categoria da regra (`RULE`).
+3. **Cadastro do favorecido:** saída para "sou eu" → "Não é gasto"; senão, a categoria
+   padrão (se não estiver arquivada) (`RULE`).
 
 ---
 
@@ -284,14 +302,15 @@ sequenceDiagram
 ## 6. Modelo de dados (SQLite)
 
 Arquivo em `~/.financas/financas.db`, com o schema versionado pelo Flyway
-(`back/src/main/resources/db/migration`, V1 a V7).
+(`back/src/main/resources/db/migration`, V1 a V8).
 
 ```mermaid
 erDiagram
     statement ||--o{ bank_transaction : "tem"
     category ||--o{ bank_transaction : "categoriza"
     category ||--o{ category : "subcategorias (parent_id)"
-    category ||--o{ categorization_rule : "destino"
+    category ||--o{ payee : "categoria padrão"
+    payee ||--|{ payee_alias : "nomes do extrato"
 
     statement {
         INTEGER id PK
@@ -332,12 +351,18 @@ erDiagram
         INTEGER archived "0/1"
     }
 
-    categorization_rule {
+    payee {
         INTEGER id PK
-        TEXT counterparty_key UK "favorecido normalizado"
-        INTEGER category_id FK
+        TEXT nickname "apelido"
+        INTEGER default_category_id FK "categoria padrão"
+        INTEGER is_self "0/1: sou eu"
         TEXT created_at
         TEXT updated_at
+    }
+
+    payee_alias {
+        TEXT counterparty_key PK "favorecido normalizado"
+        INTEGER payee_id FK
     }
 
     recurring_ignored {
@@ -355,7 +380,7 @@ Convenções de armazenamento (`infra.config.JdbcConfig`):
 | enums | `TEXT` com o nome | legível no banco |
 | `boolean` | `INTEGER` 0/1 | SQLite não tem BOOLEAN |
 
-Relações que **não** são chave estrangeira: `categorization_rule.counterparty_key` e
+Relações que **não** são chave estrangeira: `payee_alias.counterparty_key` e
 `recurring_ignored.counterparty_key` casam com a chave **calculada** do favorecido da
 transação (`Counterparty.key(counterparty)`).
 
@@ -408,13 +433,14 @@ Candidatos: saídas do dia a dia, sem extraordinários, "não é gasto" nem favo
 | o import inteiro | `application/statement/ImportStatementUseCase.java` |
 | categorização automática | `application/transaction/AutoCategorizer.java` |
 | a revisão e o "lembrar" | `application/review/CategorizeInReviewUseCase.java` |
-| correção "só esta" × "sempre" | `application/transaction/RecategorizeUseCase.java` |
+| correção "só esta" × "sempre" | `application/transaction/RecategorizeUseCase.java`, `RenameUseCase.java` |
+| favorecido, apelido, "sou eu" | `domain/payee/Payee.java`, `application/payee/PayeeReclassifier.java` |
 | favorecido normalizado e "parece pessoa" | `domain/transaction/Counterparty.java` |
 | o resumo do mês | `application/transaction/GetMonthSummaryUseCase.java` |
 | recorrentes | `domain/recurring/RecurringDetector.java` |
 | anotações | `domain/transaction/QuickNote.java`, `application/transaction/AttachNotesUseCase.java` |
-| o schema | `back/src/main/resources/db/migration/V1..V7` |
+| o schema | `back/src/main/resources/db/migration/V1..V8` |
 
 ADRs: 0001 (arquitetura e fonte de dados) · 0002 (categorização e regras) ·
 0003 (subcategorias) · 0004 (Cofre e arquitetura da informação) · 0005 (formato pelo
-conteúdo) · 0006 (anotações) · 0007 (recorrentes).
+conteúdo) · 0006 (anotações) · 0007 (recorrentes) · 0008 (favorecidos e nomes).

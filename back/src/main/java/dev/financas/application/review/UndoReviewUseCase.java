@@ -1,30 +1,58 @@
 package dev.financas.application.review;
 
+import java.time.Instant;
+import java.util.Set;
+
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-import dev.financas.application.rule.RuleRepository;
+import dev.financas.application.payee.PayeeReclassifier;
+import dev.financas.application.payee.PayeeRepository;
 import dev.financas.application.transaction.TransactionRepository;
 import dev.financas.domain.transaction.Transaction;
 
 /**
  * Caso de uso: desfazer a ultima decisao da revisao, a partir do {@link ReviewResult}
- * devolvido por {@link CategorizeInReviewUseCase}: as transacoes voltam a ficar pendentes
- * (a escolhida com o nome que tinha antes) e a regra criada (se houve) e apagada.
+ * devolvido por {@link CategorizeInReviewUseCase}:
+ *
+ * <ol>
+ * <li>o cadastro do favorecido volta ao que era (ou e apagado, se a decisao o criou) e e
+ * reaplicado, o que restaura as transacoes que ja o seguiam;</li>
+ * <li>as transacoes que estavam pendentes voltam a ficar pendentes, a escolhida com o
+ * nome que tinha antes.</li>
+ * </ol>
  */
 @Component
 public class UndoReviewUseCase {
 
 	private final TransactionRepository transactionRepository;
-	private final RuleRepository ruleRepository;
+	private final PayeeRepository payeeRepository;
+	private final PayeeReclassifier payeeReclassifier;
 
-	public UndoReviewUseCase(TransactionRepository transactionRepository, RuleRepository ruleRepository) {
+	public UndoReviewUseCase(TransactionRepository transactionRepository, PayeeRepository payeeRepository,
+			PayeeReclassifier payeeReclassifier) {
 		this.transactionRepository = transactionRepository;
-		this.ruleRepository = ruleRepository;
+		this.payeeRepository = payeeRepository;
+		this.payeeReclassifier = payeeReclassifier;
 	}
 
 	@Transactional
 	public void execute(ReviewResult decision) {
+		ReviewResult.PayeeChange change = decision.payeeChange();
+		if (change != null) {
+			payeeRepository.findById(change.payeeId()).ifPresent(payee -> {
+				Set<String> keys = Set.copyOf(payee.aliases());
+				if (change.created()) {
+					payeeRepository.deleteById(payee.id());
+				}
+				else {
+					Instant now = Instant.now();
+					payeeRepository.save(payee.withNickname(change.previousNickname(), now)
+						.withDefaultCategory(change.previousDefaultCategoryId(), now));
+				}
+				payeeReclassifier.reapply(keys);
+			});
+		}
 		for (Long id : decision.transactionIds()) {
 			transactionRepository.findById(id).ifPresent(t -> {
 				Transaction reverted = t.uncategorize();
@@ -32,9 +60,6 @@ public class UndoReviewUseCase {
 				transactionRepository.save(chosen && decision.titleChanged()
 						? reverted.withTitle(decision.previousTitle()) : reverted);
 			});
-		}
-		if (decision.createdRuleId() != null) {
-			ruleRepository.deleteById(decision.createdRuleId());
 		}
 	}
 }

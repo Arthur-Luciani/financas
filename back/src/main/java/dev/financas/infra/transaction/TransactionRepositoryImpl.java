@@ -59,4 +59,9 @@ class TransactionRepositoryImpl implements TransactionRepository {
 	public List<Transaction> findByCategorySource(CategorySource source) {
 		return jdbcRepository.findByCategorySource(source.name()).stream().map(TransactionMapper::toDomain).toList();
 	}
+
+	@Override
+	public List<Transaction> findAll() {
+		return jdbcRepository.findAllOrdered().stream().map(TransactionMapper::toDomain).toList();
+	}
 }

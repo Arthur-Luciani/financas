@@ -2,6 +2,7 @@ import { inject } from '@angular/core';
 import { Router, Routes } from '@angular/router';
 
 import { CategoriesPage } from './category/categories-page';
+import { PayeesPage } from './payee/payees-page';
 import { RecurringPage } from './recurring/recurring-page';
 import { ReviewPage } from './review/review-page';
 import { ImportDialogStore } from './statement/import-dialog';
@@ -17,6 +18,7 @@ export const routes: Routes = [
   { path: 'revisar', component: ReviewPage },
   { path: 'revisar/:period', component: ReviewPage },
   { path: 'categorias', component: CategoriesPage },
+  { path: 'favorecidos', component: PayeesPage },
   { path: 'transacoes', component: TransactionsPage },
   { path: 'transacoes/:period', component: TransactionsPage },
   { path: 'recorrentes', component: RecurringPage },

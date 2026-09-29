@@ -64,10 +64,10 @@ class CategorizationApiIntegrationTest {
 		assertThat(pessoa.get("rememberByDefault")).isEqualTo(false);
 
 		Map<String, Object> learned = categorize(client, idOf(mercado), MERCADO, false, true);
-		assertThat(learned.get("createdRuleId")).isNotNull();
+		assertThat(learned.get("payeeChange")).isNotNull();
 
 		Map<String, Object> once = categorize(client, idOf(pessoa), HOBBIES, true, false);
-		assertThat(once.get("createdRuleId")).isNull();
+		assertThat(once.get("payeeChange")).isNull();
 
 		Map<String, Object> summary = summary(client, "2026-08");
 		assertThat(summary.get("pendingCount")).isEqualTo(0);

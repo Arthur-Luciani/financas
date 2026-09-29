@@ -5,12 +5,25 @@ import java.util.List;
 /**
  * O que uma decisao na revisao mudou - exatamente o que o "desfazer" precisa reverter.
  *
- * @param transactionIds transacoes categorizadas (a escolhida + as iguais que sairam junto)
- * @param createdRuleId  regra criada por esta decisao; nulo se nenhuma foi criada
+ * @param transactionIds transacoes categorizadas que estavam pendentes (a escolhida + as
+ *                       do mesmo favorecido que sairam junto)
  * @param titleChanged   a decisao mudou o nome da transacao escolhida (a primeira de
  *                       {@code transactionIds})
  * @param previousTitle  o nome que ela tinha antes; nulo se nao tinha
+ * @param payeeChange    o que mudou no cadastro do favorecido ("lembrar"); nulo se nada
  */
-public record ReviewResult(List<Long> transactionIds, Long createdRuleId, boolean titleChanged,
-		String previousTitle) {
+public record ReviewResult(List<Long> transactionIds, boolean titleChanged, String previousTitle,
+		PayeeChange payeeChange) {
+
+	/**
+	 * Mudanca no cadastro do favorecido, com o estado de antes.
+	 *
+	 * @param payeeId                   o favorecido
+	 * @param created                   foi cadastrado por esta decisao (o desfazer apaga)
+	 * @param previousNickname          apelido de antes
+	 * @param previousDefaultCategoryId categoria padrao de antes
+	 */
+	public record PayeeChange(long payeeId, boolean created, String previousNickname,
+			Long previousDefaultCategoryId) {
+	}
 }

@@ -5,42 +5,51 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import dev.financas.application.category.CategoryRepository;
-import dev.financas.application.rule.RuleRepository;
+import dev.financas.application.payee.PayeeReclassifier;
+import dev.financas.application.payee.PayeeRepository;
 import dev.financas.application.transaction.TransactionRepository;
-import dev.financas.domain.rule.CategorizationRule;
+import dev.financas.domain.payee.Payee;
 import dev.financas.domain.transaction.CategorySource;
 import dev.financas.domain.transaction.Transaction;
 
 /**
  * Caso de uso: o usuario escolheu a categoria de uma transacao pendente na revisao.
  *
- * Com {@code remember}, cria a regra para o favorecido e categoriza na hora as outras
- * pendentes do mesmo favorecido (elas "saem da fila juntas"). Sem {@code remember}, so
- * esta transacao muda.
- *
- * {@code title} nao nulo da nome a transacao escolhida (vazio tira o nome). O nome nao
- * passa para as outras do favorecido: cada Pix para uma pessoa pode ser uma coisa.
+ * <ul>
+ * <li>Sem {@code remember}: so esta transacao muda. {@code title} nao nulo da nome a ela
+ * (vazio tira).</li>
+ * <li>Com {@code remember}: a categoria vira a categoria padrao do favorecido (cadastrado
+ * agora, se preciso), e o nome digitado vira o apelido dele. O cadastro e reaplicado: as
+ * pendentes do mesmo favorecido "saem da fila juntas" e as que ja o seguiam mudam
+ * junto.</li>
+ * </ul>
  */
 @Component
 public class CategorizeInReviewUseCase {
 
 	private final TransactionRepository transactionRepository;
 	private final CategoryRepository categoryRepository;
-	private final RuleRepository ruleRepository;
+	private final PayeeRepository payeeRepository;
+	private final PayeeReclassifier payeeReclassifier;
 
 	public CategorizeInReviewUseCase(TransactionRepository transactionRepository,
-			CategoryRepository categoryRepository, RuleRepository ruleRepository) {
+			CategoryRepository categoryRepository, PayeeRepository payeeRepository,
+			PayeeReclassifier payeeReclassifier) {
 		this.transactionRepository = transactionRepository;
 		this.categoryRepository = categoryRepository;
-		this.ruleRepository = ruleRepository;
+		this.payeeRepository = payeeRepository;
+		this.payeeReclassifier = payeeReclassifier;
 	}
 
-	/** @param title nome para a transacao escolhida; nulo = nao mexe no nome */
+	/** @param title nome digitado; nulo = nao mexe no nome */
 	public record Command(long transactionId, long categoryId, boolean extraordinary, boolean remember,
 			String title) {
 	}
@@ -54,38 +63,56 @@ public class CategorizeInReviewUseCase {
 		}
 		categoryRepository.findActive(command.categoryId());
 
-		List<Long> changed = new ArrayList<>();
+		String key = transaction.counterpartyKey();
+		boolean remember = command.remember() && key != null;
+		String typed = command.title() == null ? null : command.title().strip();
+
+		ReviewResult.PayeeChange payeeChange = null;
+		Payee payee = null;
+		if (remember) {
+			Instant now = Instant.now();
+			Optional<Payee> existing = payeeRepository.findByKey(key);
+			payee = existing.orElseGet(() -> Payee.createFor(key, now)).withDefaultCategory(command.categoryId(), now);
+			if (typed != null) {
+				payee = payee.withNickname(typed.equals(transaction.originalName()) ? null : typed, now);
+			}
+			payee = payeeRepository.save(payee);
+			payeeChange = new ReviewResult.PayeeChange(payee.id(), existing.isEmpty(),
+					existing.map(Payee::nickname).orElse(null), existing.map(Payee::defaultCategoryId).orElse(null));
+		}
+
+		// com "lembrar", o nome digitado foi para o apelido: a transacao fica sem nome proprio
 		Transaction decided = transaction.categorize(command.categoryId(), CategorySource.MANUAL)
 			.withExtraordinary(command.extraordinary());
-		if (command.title() != null) {
-			decided = decided.withTitle(command.title());
+		if (remember && typed != null) {
+			decided = decided.withTitle(null);
+		}
+		else if (typed != null) {
+			String withoutTitle = payeeRepository.book().nameOf(transaction.withTitle(null)).name();
+			decided = decided.withTitle(typed.equals(withoutTitle) ? null : typed);
 		}
 		boolean titleChanged = !Objects.equals(decided.title(), transaction.title());
-		String previousTitle = titleChanged ? transaction.title() : null;
-		transactionRepository.save(decided);
+
+		List<Long> changed = new ArrayList<>();
 		changed.add(transaction.id());
-
-		String key = transaction.counterpartyKey();
-		if (!command.remember() || key == null) {
-			return new ReviewResult(changed, null, titleChanged, previousTitle);
-		}
-
-		Instant now = Instant.now();
-		Long createdRuleId = null;
-		var existing = ruleRepository.findByCounterpartyKey(key);
-		if (existing.isPresent()) {
-			ruleRepository.save(existing.get().withCategory(command.categoryId(), now));
-		}
-		else {
-			createdRuleId = ruleRepository.save(CategorizationRule.createNew(key, command.categoryId(), now)).id();
-		}
-
-		for (Transaction other : transactionRepository.findPending()) {
-			if (key.equals(other.counterpartyKey())) {
-				transactionRepository.save(other.categorize(command.categoryId(), CategorySource.RULE));
-				changed.add(other.id());
+		if (remember) {
+			// so as pendentes "saem da fila" (e voltam no desfazer); as que ja seguiam o
+			// cadastro o desfazer restaura reaplicando o cadastro de antes
+			Set<Long> pendingBefore = payeeReclassifier.followers(payee.aliases())
+				.stream()
+				.filter(Transaction::isPending)
+				.map(Transaction::id)
+				.collect(Collectors.toSet());
+			transactionRepository.save(decided);
+			for (Transaction other : payeeReclassifier.reapply(payee.aliases())) {
+				if (!other.id().equals(transaction.id()) && pendingBefore.contains(other.id())) {
+					changed.add(other.id());
+				}
 			}
 		}
-		return new ReviewResult(changed, createdRuleId, titleChanged, previousTitle);
+		else {
+			transactionRepository.save(decided);
+		}
+		return new ReviewResult(changed, titleChanged, titleChanged ? transaction.title() : null, payeeChange);
 	}
 }

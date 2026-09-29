@@ -13,7 +13,7 @@ import java.util.List;
  * @param toImport   meses ja fechados sem extrato, em ordem: os buracos entre os
  *                   importados e os meses fechados depois do ultimo
  * @param toReview   meses com transacoes pendentes, em ordem, um item por mes
- * @param ruleCount  quantas regras o app ja aprendeu
+ * @param ruleCount  quantos favorecidos o cadastro ja categoriza sozinho
  */
 public record Overview(List<Month> months, YearMonth latest, List<YearMonth> toImport, List<PendingMonth> toReview,
 		long ruleCount) {

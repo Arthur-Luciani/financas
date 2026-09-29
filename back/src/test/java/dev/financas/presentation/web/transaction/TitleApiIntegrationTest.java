@@ -65,8 +65,8 @@ class TitleApiIntegrationTest {
 		// vazio volta ao favorecido; nome longo demais e recusado
 		assertThat(setTitle(client, id(salary), "").get("name")).isEqualTo("FULANO DE TAL");
 		HttpStatusCode tooLong = client.put()
-			.uri("/api/transactions/" + id(salary) + "/title")
-			.body(Map.of("title", "x".repeat(61)))
+			.uri("/api/transactions/" + id(salary) + "/name")
+			.body(Map.of("name", "x".repeat(61), "scope", "ONLY_THIS"))
 			.exchange((req, res) -> res.getStatusCode());
 		assertThat(tooLong.value()).isEqualTo(400);
 
@@ -91,8 +91,8 @@ class TitleApiIntegrationTest {
 
 	private static Map<String, Object> setTitle(RestClient client, long id, String title) {
 		return client.put()
-			.uri("/api/transactions/" + id + "/title")
-			.body(Map.of("title", title))
+			.uri("/api/transactions/" + id + "/name")
+			.body(Map.of("name", title, "scope", "ONLY_THIS"))
 			.retrieve()
 			.body(new ParameterizedTypeReference<>() {
 			});

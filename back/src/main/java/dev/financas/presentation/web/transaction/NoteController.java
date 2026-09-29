@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
+import dev.financas.application.payee.GetPayeeBookUseCase;
 import dev.financas.application.transaction.AttachNotesUseCase;
 import dev.financas.application.transaction.SetNoteUseCase;
 
@@ -17,22 +18,25 @@ public class NoteController {
 
 	private final AttachNotesUseCase attachNotesUseCase;
 	private final SetNoteUseCase setNoteUseCase;
+	private final GetPayeeBookUseCase getPayeeBookUseCase;
 
-	public NoteController(AttachNotesUseCase attachNotesUseCase, SetNoteUseCase setNoteUseCase) {
+	public NoteController(AttachNotesUseCase attachNotesUseCase, SetNoteUseCase setNoteUseCase,
+			GetPayeeBookUseCase getPayeeBookUseCase) {
 		this.attachNotesUseCase = attachNotesUseCase;
 		this.setNoteUseCase = setNoteUseCase;
+		this.getPayeeBookUseCase = getPayeeBookUseCase;
 	}
 
 	/** Associa as anotacoes coladas ({@code {"text": "390 aula de bateria\n..."}}) as transacoes do mes. */
 	@PostMapping("/api/notes/{period}")
 	public NotesResponse attach(@PathVariable YearMonth period, @RequestBody NotesRequest request) {
-		return NotesResponse.from(attachNotesUseCase.execute(period, request.text()));
+		return NotesResponse.from(attachNotesUseCase.execute(period, request.text()), getPayeeBookUseCase.execute());
 	}
 
 	/** Define a anotacao de uma transacao ({@code {"note": "..."}}; vazia remove). */
 	@PutMapping("/api/transactions/{id}/note")
 	public TransactionResponse setNote(@PathVariable long id, @RequestBody SetNoteRequest request) {
-		return TransactionResponse.from(setNoteUseCase.execute(id, request.note()));
+		return TransactionResponse.from(setNoteUseCase.execute(id, request.note()), getPayeeBookUseCase.execute());
 	}
 
 	public record NotesRequest(String text) {
