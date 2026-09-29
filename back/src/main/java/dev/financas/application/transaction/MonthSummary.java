@@ -22,6 +22,11 @@ import dev.financas.domain.transaction.Transaction;
 public record MonthSummary(YearMonth period, BigDecimal spent, BigDecimal spentWithoutExtraordinary,
 		BigDecimal income, int pendingCount, List<CategorySpending> categories, List<Transaction> incomes) {
 
+	/** Saldo do mes: entradas menos o gasto total (com extraordinarios). */
+	public BigDecimal balance() {
+		return income.subtract(spent);
+	}
+
 	/**
 	 * Gasto de uma categoria de topo. O total e a soma das partes: cada transacao esta em
 	 * exatamente uma {@link Part}.

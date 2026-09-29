@@ -1,23 +1,42 @@
-/* Paleta e tipografia do prototipo "Para onde foi" (Claude Design). */
+/*
+ * Identidade "Cofre" (prototipo Cofre v3 no Claude Design): papel timbrado, tinta,
+ * couro vinho, latao e o verde da luminaria para os estados de "ok". Cantos quase retos
+ * e fios duplos de livro-caixa como detalhe.
+ */
 :root {
-  --bg: #f5f4ef;
-  --bg-sidebar: #f0efe9;
-  --surface: #fffefb;
-  --ink: #1d1c19;
-  --ink-soft: #6d6a62;
-  --ink-muted: #8a877e;
-  --line: rgba(30, 28, 20, 0.08);
-  --line-strong: rgba(30, 28, 20, 0.15);
-  --green: #4c7a68;
-  --green-ink: #3f6d5b;
-  --green-soft: #e5ede8;
+  --bg: #f6f2ea;
+  --bg-sidebar: #efe9de;
+  --surface: #fffdf8;
+  --surface-sunk: #faf6ef;
+  --ink: #241c19;
+  --ink-body: #4d423c;
+  --ink-soft: #6f645d;
+  --ink-muted: #8a7e75;
+  --ink-faint: #a3978d;
+  --line: rgba(36, 28, 25, 0.08);
+  --line-strong: rgba(36, 28, 25, 0.15);
+  --ledger: 3px double rgba(36, 28, 25, 0.28);
+
+  --accent: #6e2a27; /* couro vinho: acao principal, barras */
+  --accent-hover: #5a211f;
+  --accent-soft: #f1e7e3;
+  --accent-line: #dcc6c0;
+  --brass: #b8914a;
+  --ok: #2f5a44; /* luminaria: conferido, links */
+
   --warn-bg: #faf5e8;
   --warn-line: #e8dcbf;
   --warn-ink: #6b5320;
+  --warn-dot: #c9a860;
+  --extra-bg: #f3e7d6;
+  --extra-ink: #7a5a24;
   --error-bg: #fbf1ec;
   --error-line: #ecd3c8;
   --error-ink: #8f4430;
-  --serif: 'Instrument Serif', Georgia, serif;
+
+  --radius: 3px;
+  --serif: 'Libre Caslon Text', Georgia, serif;
+  --mono: ui-monospace, Menlo, monospace;
 }
 
 * {
@@ -33,66 +52,99 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-button {
+button,
+input,
+select,
+textarea {
   font-family: inherit;
 }
 
 a {
-  color: var(--green-ink);
+  color: var(--ok);
 }
 
-.page-step {
-  font-size: 13px;
-  color: #7a776e;
-  margin-bottom: 6px;
+a:hover {
+  color: var(--ink);
 }
 
 h1 {
   margin: 0;
-  font-size: 32px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  font-family: var(--serif);
+  font-size: 34px;
+  font-weight: 400;
 }
 
 .lead {
-  margin: 8px 0 0;
+  margin: 10px 0 0;
   color: var(--ink-soft);
   font-size: 15px;
-  line-height: 1.5;
-  max-width: 520px;
+  line-height: 1.55;
+  max-width: 560px;
 }
 
 .card {
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: var(--radius);
   padding: 26px 28px;
+}
+
+.section-title {
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
 }
 
 .btn {
   border: 0;
-  border-radius: 10px;
-  padding: 12px 20px;
-  font-size: 15px;
+  border-radius: var(--radius);
+  padding: 11px 18px;
+  font-size: 14px;
   font-weight: 600;
   cursor: pointer;
   background: var(--ink);
   color: #fff;
   text-decoration: none;
   display: inline-block;
+  white-space: nowrap;
 }
 
 .btn:disabled {
-  background: #b9b6ab;
+  background: #bdb2a6;
   cursor: default;
 }
 
-.btn-green {
-  background: var(--green);
+.btn-accent {
+  background: var(--accent);
+}
+
+.btn-accent:hover:not(:disabled) {
+  background: var(--accent-hover);
 }
 
 .btn-ghost {
   background: transparent;
   color: var(--ink);
   border: 1px solid var(--line-strong);
+}
+
+.btn-ghost:hover:not(:disabled) {
+  background: var(--bg);
+}
+
+.btn-small {
+  padding: 8px 14px;
+  font-size: 13px;
+}
+
+kbd {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--ink-muted);
+  border: 1px solid rgba(36, 28, 25, 0.14);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  padding: 1px 6px;
+  background: var(--surface);
 }

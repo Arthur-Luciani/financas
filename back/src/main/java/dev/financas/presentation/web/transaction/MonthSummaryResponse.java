@@ -8,7 +8,8 @@ import dev.financas.application.transaction.MonthSummary;
 
 /** DTO de saida de {@code GET /api/transactions/summary}. */
 public record MonthSummaryResponse(YearMonth period, BigDecimal spent, BigDecimal spentWithoutExtraordinary,
-		BigDecimal income, int pendingCount, List<CategoryGroup> categories, List<TransactionResponse> incomes) {
+		BigDecimal income, BigDecimal balance, int pendingCount, List<CategoryGroup> categories,
+		List<TransactionResponse> incomes) {
 
 	/**
 	 * Categoria de topo; o total e a soma das {@code parts}.
@@ -30,7 +31,7 @@ public record MonthSummaryResponse(YearMonth period, BigDecimal spent, BigDecima
 
 	public static MonthSummaryResponse from(MonthSummary summary) {
 		return new MonthSummaryResponse(summary.period(), summary.spent(), summary.spentWithoutExtraordinary(),
-				summary.income(), summary.pendingCount(),
+				summary.income(), summary.balance(), summary.pendingCount(),
 				summary.categories().stream().map(MonthSummaryResponse::group).toList(),
 				summary.incomes().stream().map(TransactionResponse::from).toList());
 	}

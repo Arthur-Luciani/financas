@@ -1,9 +1,10 @@
-import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 
 import { Category, CategoryNode, CategoryStore } from '../category/category-store';
-import { formatBrl, formatDayMonth, formatMoney } from '../shared/format';
+import { OverviewStore } from '../overview/overview-store';
+import { formatBrl, formatDayMonth, formatMoney, monthName } from '../shared/format';
 import { KIND_LABELS, payee } from '../transaction/transaction-api';
 import { PendingItem, ReviewApi, ReviewResult } from './review-api';
 
@@ -13,22 +14,33 @@ interface Feedback {
 }
 
 /**
- * Passo 2: a fila de revisao. Um item por vez.
+ * A revisao de um mes ("Revisar agosto"), em tela cheia. Um item por vez.
  *
  * Atalhos: 1..9, 0, - escolhem a categoria; se ela tiver subcategorias, abre o 2o passo
- * (1..n = subcategoria, Enter = so a categoria, Esc = voltar). N = nova categoria,
- * E = extraordinario, L = lembrar, Z = desfazer.
+ * (1..9 = subcategoria, 0 ou Enter = so a categoria, Esc = voltar). N = nova categoria,
+ * E = extraordinario, L = lembrar, Z = desfazer, Esc (no 1o passo) = voltar para o mes.
  */
 @Component({
   selector: 'app-review-page',
-  imports: [RouterLink],
   templateUrl: './review-page.html',
   styleUrl: './review-page.css',
   host: { '(document:keydown)': 'onKey($event)' },
 })
 export class ReviewPage {
   private readonly api = inject(ReviewApi);
+  private readonly router = inject(Router);
+  private readonly overview = inject(OverviewStore);
   protected readonly store = inject(CategoryStore);
+
+  /** Parametro de rota `:period`; sem ele, o primeiro mes com pendentes. */
+  readonly period = input<string>();
+
+  protected readonly current = computed(() => this.queue()[0] ?? null);
+  protected readonly month = computed(() => this.period() ?? null);
+  protected readonly monthLabel = computed(() => {
+    const m = this.month();
+    return m ? monthName(m) : '';
+  });
 
   protected readonly queue = signal<PendingItem[]>([]);
   protected readonly loading = signal(true);
@@ -47,7 +59,6 @@ export class ReviewPage {
   protected readonly createError = signal<string | null>(null);
   private readonly newNameInput = viewChild<ElementRef<HTMLInputElement>>('newName');
 
-  protected readonly current = computed(() => this.queue()[0] ?? null);
   protected readonly upcoming = computed(() => this.queue().slice(1));
   protected readonly remember = computed(() => this.rememberOverride() ?? this.current()?.rememberByDefault ?? false);
   /** Outras pendentes do mesmo favorecido (saem juntas se "lembrar" estiver marcado). */
@@ -69,7 +80,30 @@ export class ReviewPage {
 
   constructor() {
     this.store.ensureLoaded();
-    this.reload();
+    if (!this.overview.loaded()) {
+      this.overview.refresh();
+    }
+    // (re)carrega a fila quando o mes muda. Sem :period, fixa o primeiro mes pendente na
+    // URL uma vez (senao, ao terminar o mes, a tela pularia sozinha para o proximo).
+    // So le a visao geral quando nao ha mes: com mes, o refresh a cada decisao nao pode
+    // disparar este efeito (zeraria o progresso).
+    effect(() => {
+      const month = this.month();
+      if (month) {
+        untracked(() => this.load(month));
+        return;
+      }
+      const overview = this.overview.overview();
+      if (overview) {
+        const first = overview.toReview[0]?.period;
+        untracked(() => void this.router.navigate(first ? ['/revisar', first] : ['/mes'], { replaceUrl: true }));
+      }
+    });
+  }
+
+  protected back(): void {
+    const m = this.month();
+    void this.router.navigate(m ? ['/mes', m] : ['/mes']);
   }
 
   protected isSameAsCurrent(item: PendingItem): boolean {
@@ -139,6 +173,7 @@ export class ReviewPage {
           this.feedback.set(this.describe(item, category, result));
           this.resetOptions();
           this.busy.set(false);
+          this.overview.refresh();
         },
         error: () => this.busy.set(false),
       });
@@ -146,7 +181,8 @@ export class ReviewPage {
 
   protected undo(): void {
     const last = this.history().at(-1);
-    if (!last || this.busy()) {
+    const month = this.month();
+    if (!last || !month || this.busy()) {
       return;
     }
     this.busy.set(true);
@@ -156,7 +192,8 @@ export class ReviewPage {
         this.reviewedCount.update((n) => Math.max(0, n - last.transactionIds.length));
         this.feedback.set(null);
         this.resetOptions();
-        this.reload();
+        this.overview.refresh();
+        this.load(month, false);
       },
       error: () => this.busy.set(false),
     });
@@ -170,15 +207,23 @@ export class ReviewPage {
     const key = event.key.toLowerCase();
     const parent = this.parent();
 
+    if (key === 'escape') {
+      event.preventDefault();
+      if (this.creating()) {
+        this.cancelCreate();
+      } else if (parent) {
+        this.parent.set(null);
+      } else {
+        this.back();
+      }
+      return;
+    }
+
     if (parent) {
       const index = Number(key) - 1;
-      if (key === 'enter') {
+      if (key === 'enter' || key === '0') {
         event.preventDefault();
         this.choose(parent.category);
-      } else if (key === 'escape') {
-        event.preventDefault();
-        this.parent.set(null);
-        this.creating.set(false);
       } else if (/^[1-9]$/.test(key) && parent.children[index]) {
         event.preventDefault();
         this.choose(parent.children[index]);
@@ -208,8 +253,16 @@ export class ReviewPage {
     }
   }
 
-  private reload(): void {
-    this.api.pending().subscribe((items) => {
+  /** @param fresh true ao entrar no mes (zera o progresso); false ao recarregar apos desfazer */
+  private load(month: string, fresh = true): void {
+    if (fresh) {
+      this.loading.set(true);
+      this.reviewedCount.set(0);
+      this.history.set([]);
+      this.feedback.set(null);
+      this.resetOptions();
+    }
+    this.api.pending(month).subscribe((items) => {
       this.queue.set(items);
       this.loading.set(false);
       this.busy.set(false);

@@ -53,6 +53,8 @@ export interface MonthSummary {
   spent: number;
   spentWithoutExtraordinary: number;
   income: number;
+  /** entradas - gasto total (com extraordinarios) */
+  balance: number;
   pendingCount: number;
   categories: CategoryGroup[];
   incomes: Transaction[];

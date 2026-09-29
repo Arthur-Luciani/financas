@@ -1,0 +1,135 @@
+@if (store.isOpen()) {
+  <div class="backdrop" (click)="close()"></div>
+  <div class="dialog" role="dialog" aria-labelledby="import-title">
+    <div class="head">
+      <div>
+        <div class="title" id="import-title">Importar extrato</div>
+        <div class="sub">Eu leio o PDF, confiro os saldos e categorizo o que já conheço.</div>
+      </div>
+      <button class="close" (click)="close()" aria-label="Fechar">×</button>
+    </div>
+
+    @if (result(); as r) {
+      @switch (r.status) {
+        @case ('IMPORTED') {
+          <div class="result">
+            <div class="result-head">
+              <div class="result-period">{{ periodLabel() }}</div>
+              <div class="pill-ok">Saldos conferidos ✓</div>
+            </div>
+            <div class="stats">
+              <div class="stat">
+                <div class="stat-big">{{ r.transactionCount }}</div>
+                <div class="stat-label">transações lidas</div>
+              </div>
+              <div class="stat">
+                <div class="stat-big ok">{{ r.transactionCount - r.pendingCount }}</div>
+                <div class="stat-label">categorizadas sozinhas</div>
+              </div>
+              <div class="stat">
+                <div class="stat-big" [class.accent]="r.pendingCount > 0">{{ r.pendingCount }}</div>
+                <div class="stat-label">para revisar</div>
+              </div>
+            </div>
+            <div class="check-line">
+              Saldo inicial {{ money(r.openingBalance) }} + movimentações = saldo final
+              {{ money(r.closingBalance) }} ✓
+            </div>
+            @for (w of r.warnings; track w.from) {
+              <div class="warning">
+                @if (w.type === 'MISSING_MONTHS') {
+                  @if (w.from === w.to) {
+                    Falta o extrato de {{ period(w.from) }}: importe-o para a conta fechar.
+                  } @else {
+                    Faltam os extratos de {{ period(w.from) }} a {{ period(w.to) }}: importe-os para a conta fechar.
+                  }
+                } @else {
+                  O saldo final de {{ period(w.from) }} não bate com o inicial de {{ period(w.to) }}. Algum dos dois
+                  extratos pode estar incompleto.
+                }
+              </div>
+            }
+            <div class="actions">
+              @if (r.pendingCount > 0) {
+                <button class="btn btn-accent" (click)="go(['/revisar', r.period])">
+                  Revisar {{ monthName(r.period) }} →
+                </button>
+                <button class="btn btn-ghost" (click)="go(['/mes', r.period])">Ver {{ monthName(r.period) }}</button>
+              } @else {
+                <button class="btn btn-accent" (click)="go(['/mes', r.period])">Ver {{ monthName(r.period) }} →</button>
+              }
+              <button class="btn btn-ghost" (click)="retry()">Importar outro</button>
+            </div>
+          </div>
+        }
+        @case ('ALREADY_IMPORTED') {
+          <div class="result">
+            <div class="result-head">
+              <div class="result-period">{{ periodLabel() }}</div>
+              <div class="pill-neutral">Já importado</div>
+            </div>
+            <div class="sub">Este mês já estava importado. Nada novo foi gravado, e nada foi duplicado.</div>
+            <div class="actions">
+              <button class="btn btn-ghost" (click)="go(['/mes', r.period])">Ver {{ monthName(r.period) }}</button>
+              <button class="btn btn-ghost" (click)="retry()">Importar outro</button>
+            </div>
+          </div>
+        }
+        @case ('BALANCE_MISMATCH') {
+          <div class="error-box">
+            <div class="error-title">Saldos não batem: faltou ler alguma transação</div>
+            <div class="error-text">
+              Inicial {{ money(r.openingBalance) }} + o que li dá {{ money(r.balanceCheck.computedClosing) }}, mas o
+              extrato diz {{ money(r.balanceCheck.expectedClosing) }}. Diferença de
+              R$ {{ money(r.balanceCheck.difference) }}.
+              @if (r.balanceCheck.firstMismatchDate; as d) {
+                O primeiro dia que não bate é {{ dayMonth(d) }}.
+              }
+              Nada foi salvo.
+            </div>
+            <div><button class="btn" (click)="retry()">Enviar outro PDF</button></div>
+          </div>
+        }
+      }
+    } @else {
+      <label
+        class="drop"
+        [class.has-file]="file()"
+        [class.dragging]="dragging()"
+        (dragover)="onDragOver($event)"
+        (dragleave)="dragging.set(false)"
+        (drop)="onDrop($event)"
+      >
+        <input type="file" accept="application/pdf,.pdf" (change)="onPick($event)" hidden />
+        @if (file(); as f) {
+          <div class="doc doc-filled">PDF</div>
+          <div class="drop-title">{{ f.name }}</div>
+          <div class="drop-sub">{{ (f.size / 1024).toFixed(0) }} KB · clique para trocar</div>
+        } @else {
+          <div class="doc"></div>
+          <div class="drop-title">Arraste o PDF do extrato aqui</div>
+          <div class="drop-sub">ou clique para escolher o arquivo</div>
+        }
+      </label>
+
+      <div class="soon">
+        <span><strong>Anotações do mês</strong> · cole “390 aula de bateria” e eu associo pelo valor</span>
+        <span class="tag">em breve</span>
+      </div>
+
+      @if (error(); as message) {
+        <div class="error-box">
+          <div class="error-title">Não consegui ler este arquivo</div>
+          <div class="error-text">{{ message }}</div>
+        </div>
+      }
+
+      <div class="actions">
+        <button class="btn" [disabled]="!file() || processing()" (click)="importFile()">Importar e conferir</button>
+        @if (processing()) {
+          <span class="sub">Lendo o extrato e conferindo saldos…</span>
+        }
+      </div>
+    }
+  </div>
+}

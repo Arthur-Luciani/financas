@@ -12,4 +12,6 @@ public interface RuleRepository {
 	Optional<CategorizationRule> findByCounterpartyKey(String counterpartyKey);
 
 	void deleteById(long id);
+
+	long count();
 }

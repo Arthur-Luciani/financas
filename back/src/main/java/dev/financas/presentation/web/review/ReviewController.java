@@ -1,5 +1,6 @@
 package dev.financas.presentation.web.review;
 
+import java.time.YearMonth;
 import java.util.List;
 
 import org.springframework.http.ResponseEntity;
@@ -8,6 +9,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import dev.financas.application.review.CategorizeInReviewUseCase;
@@ -36,9 +38,10 @@ public class ReviewController {
 		this.undoReviewUseCase = undoReviewUseCase;
 	}
 
+	/** {@code GET /api/review/pending?period=2026-08}; sem {@code period}, todos os meses. */
 	@GetMapping("/pending")
-	public List<PendingResponse> pending() {
-		return listPendingUseCase.execute().stream().map(PendingResponse::from).toList();
+	public List<PendingResponse> pending(@RequestParam(required = false) YearMonth period) {
+		return listPendingUseCase.execute(period).stream().map(PendingResponse::from).toList();
 	}
 
 	@PostMapping("/{transactionId}")

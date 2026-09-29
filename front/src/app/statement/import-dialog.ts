@@ -1,19 +1,40 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, Injectable, computed, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 
-import { formatDayMonth, formatMoney, formatPeriod } from '../shared/format';
+import { OverviewStore } from '../overview/overview-store';
+import { formatDayMonth, formatMoney, formatPeriod, monthName } from '../shared/format';
 import { ImportResult, StatementApi } from './statement-api';
 
-/** Passo 1: soltar o PDF do extrato, importar e mostrar a conferencia de saldos. */
+/** Abre/fecha o modal de importacao de qualquer lugar do app (barra lateral, cards, rota /importar). */
+@Injectable({ providedIn: 'root' })
+export class ImportDialogStore {
+  readonly isOpen = signal(false);
+
+  open(): void {
+    this.isOpen.set(true);
+  }
+
+  close(): void {
+    this.isOpen.set(false);
+  }
+}
+
+/**
+ * Importar o extrato: soltar o PDF, conferir os saldos e ver o resultado (lidas,
+ * categorizadas pelas regras, para revisar). Montado uma vez na casca do app.
+ */
 @Component({
-  selector: 'app-import-page',
-  imports: [RouterLink],
-  templateUrl: './import-page.html',
-  styleUrl: './import-page.css',
+  selector: 'app-import-dialog',
+  templateUrl: './import-dialog.html',
+  styleUrl: './import-dialog.css',
+  host: { '(document:keydown.escape)': 'close()' },
 })
-export class ImportPage {
+export class ImportDialog {
   private readonly api = inject(StatementApi);
+  private readonly router = inject(Router);
+  private readonly overview = inject(OverviewStore);
+  protected readonly store = inject(ImportDialogStore);
 
   protected readonly file = signal<File | null>(null);
   protected readonly dragging = signal(false);
@@ -29,6 +50,15 @@ export class ImportPage {
   protected readonly money = formatMoney;
   protected readonly dayMonth = formatDayMonth;
   protected readonly period = formatPeriod;
+  protected readonly monthName = monthName;
+
+  protected close(): void {
+    if (!this.store.isOpen()) {
+      return;
+    }
+    this.store.close();
+    this.reset();
+  }
 
   protected onPick(event: Event): void {
     const input = event.target as HTMLInputElement;
@@ -53,18 +83,27 @@ export class ImportPage {
       return;
     }
     this.processing.set(true);
-    this.result.set(null);
     this.error.set(null);
     this.api.importStatement(file).subscribe({
       next: (r) => {
         this.result.set(r);
         this.processing.set(false);
+        this.overview.refresh();
       },
       error: (e: HttpErrorResponse) => {
         this.error.set(e.error?.message ?? 'Não foi possível importar o arquivo.');
         this.processing.set(false);
       },
     });
+  }
+
+  protected retry(): void {
+    this.reset();
+  }
+
+  protected go(path: string[]): void {
+    this.close();
+    void this.router.navigate(path);
   }
 
   private choose(file: File | null): void {
@@ -74,5 +113,13 @@ export class ImportPage {
     this.file.set(file);
     this.result.set(null);
     this.error.set(null);
+  }
+
+  private reset(): void {
+    this.file.set(null);
+    this.result.set(null);
+    this.error.set(null);
+    this.processing.set(false);
+    this.dragging.set(false);
   }
 }
