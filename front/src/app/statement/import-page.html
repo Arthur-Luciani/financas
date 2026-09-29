@@ -1,0 +1,106 @@
+<div class="page">
+  <header>
+    <div class="page-step">Passo 1 de 3</div>
+    <h1>Importar o mês</h1>
+    <p class="lead">Solte o extrato em PDF. Eu leio, confiro os saldos e guardo as transações.</p>
+  </header>
+
+  <label
+    class="drop"
+    [class.has-file]="file()"
+    [class.dragging]="dragging()"
+    (dragover)="onDragOver($event)"
+    (dragleave)="dragging.set(false)"
+    (drop)="onDrop($event)"
+  >
+    <input type="file" accept="application/pdf,.pdf" (change)="onPick($event)" hidden />
+    @if (file(); as f) {
+      <div class="doc doc-filled">PDF</div>
+      <div class="drop-title">{{ f.name }}</div>
+      <div class="drop-sub">{{ (f.size / 1024).toFixed(0) }} KB · clique para trocar</div>
+    } @else {
+      <div class="doc"></div>
+      <div class="drop-title">Arraste o PDF do extrato aqui</div>
+      <div class="drop-sub">ou clique para escolher o arquivo</div>
+    }
+  </label>
+
+  <div class="actions">
+    <button class="btn" [disabled]="!file() || processing()" (click)="importFile()">Importar e conferir</button>
+    @if (processing()) {
+      <span class="muted">Lendo o extrato e conferindo saldos…</span>
+    }
+  </div>
+
+  @if (error(); as message) {
+    <div class="card card-error">
+      <div class="card-error-title">Não consegui ler este arquivo</div>
+      <div class="card-error-text">{{ message }}</div>
+    </div>
+  }
+
+  @if (result(); as r) {
+    @switch (r.status) {
+      @case ('IMPORTED') {
+        <div class="card result">
+          <div class="result-head">
+            <div class="result-period">{{ periodLabel() }}</div>
+            <div class="pill-ok">Saldos conferidos ✓</div>
+          </div>
+          <div class="stats">
+            <div class="stat">
+              <div class="stat-big">{{ r.transactionCount }}</div>
+              <div class="stat-label">transações lidas</div>
+            </div>
+            <div class="stat">
+              <div class="stat-mid">{{ money(r.openingBalance) }} → {{ money(r.closingBalance) }}</div>
+              <div class="stat-label">saldo inicial → final</div>
+            </div>
+          </div>
+          @for (w of r.warnings; track w.from) {
+            <div class="warning">
+              @if (w.type === 'MISSING_MONTHS') {
+                @if (w.from === w.to) {
+                  Falta o extrato de {{ period(w.from) }}: importe-o para não ficar buraco.
+                } @else {
+                  Faltam os extratos de {{ period(w.from) }} a {{ period(w.to) }}: importe-os para não ficar buraco.
+                }
+              } @else {
+                O saldo final de {{ period(w.from) }} não bate com o inicial de {{ period(w.to) }}. Algum dos
+                dois extratos pode estar incompleto.
+              }
+            </div>
+          }
+          <div>
+            <a class="btn btn-green" [routerLink]="['/mes', r.period]">Ver {{ periodLabel() }} →</a>
+          </div>
+        </div>
+      }
+      @case ('ALREADY_IMPORTED') {
+        <div class="card result">
+          <div class="result-head">
+            <div class="result-period">{{ periodLabel() }}</div>
+            <div class="pill-neutral">Já importado</div>
+          </div>
+          <div class="muted">Este mês já estava importado. Nada novo foi gravado, e nada foi duplicado.</div>
+          <div>
+            <a class="btn btn-ghost" [routerLink]="['/mes', r.period]">Ver {{ periodLabel() }} →</a>
+          </div>
+        </div>
+      }
+      @case ('BALANCE_MISMATCH') {
+        <div class="card card-error">
+          <div class="card-error-title">Saldos não batem: faltou ler alguma transação</div>
+          <div class="card-error-text">
+            Final esperado {{ money(r.balanceCheck.expectedClosing) }} · somando o que li dá
+            {{ money(r.balanceCheck.computedClosing) }} · diferença de R$ {{ money(r.balanceCheck.difference) }}.
+            @if (r.balanceCheck.firstMismatchDate; as d) {
+              O primeiro dia que não bate é {{ dayMonth(d) }}.
+            }
+            Nada foi gravado.
+          </div>
+        </div>
+      }
+    }
+  }
+</div>

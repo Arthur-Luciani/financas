@@ -1,0 +1,25 @@
+<div class="shell">
+  <aside class="sidebar">
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <span>Para onde foi</span>
+    </div>
+    <nav class="steps">
+      <div class="steps-title">Fechamento do mês</div>
+      @for (s of steps; track s.path) {
+        <a class="step" [routerLink]="s.path" routerLinkActive="active">
+          <span class="step-dot">{{ s.step }}</span>
+          <span class="step-text">
+            <span class="step-label">{{ s.label }}</span>
+            <span class="step-sub">{{ s.sub }}</span>
+          </span>
+        </a>
+      }
+    </nav>
+  </aside>
+  <main class="content">
+    <div class="content-inner">
+      <router-outlet />
+    </div>
+  </main>
+</div>

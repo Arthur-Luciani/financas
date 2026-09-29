@@ -1,0 +1,23 @@
+# Dados pessoais (extratos reais) - NUNCA commitar
+amostras/
+
+# Maven (back/)
+target/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# Angular / Node (front/)
+front/node_modules/
+front/dist/
+front/.angular/
+
+# Logs
+*.log
+
+# Banco de dados local (fica em %USERPROFILE%\.financas, nunca no repo)
+*.db
+*.db-shm
+*.db-wal
