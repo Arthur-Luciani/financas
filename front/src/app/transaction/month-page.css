@@ -485,6 +485,14 @@
   font-weight: 500;
 }
 
+.tx-note {
+  background: #f3efe2;
+  border-radius: var(--radius);
+  padding: 1px 6px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
 .badge-extra {
   background: var(--extra-bg);
   color: var(--extra-ink);

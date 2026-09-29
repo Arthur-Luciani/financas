@@ -18,5 +18,5 @@ import dev.financas.domain.transaction.TransactionKind;
 @Table("bank_transaction")
 record TransactionEntity(@Id Long id, long statementId, int lineNumber, LocalDate postedOn, LocalDate purchasedOn,
 		TransactionKind kind, String description, String counterparty, String documentNumber, BigDecimal amount,
-		Long categoryId, CategorySource categorySource, boolean extraordinary, Instant createdAt) {
+		Long categoryId, CategorySource categorySource, boolean extraordinary, String note, Instant createdAt) {
 }

@@ -53,6 +53,9 @@
           <span class="date">{{ r.date }}</span>
           <span class="desc">
             <span class="desc-text"><span class="kind">{{ r.kind }} · </span>{{ r.payee }}</span>
+            @if (r.note) {
+              <span class="note">📝 {{ r.note }}</span>
+            }
             @if (r.extraordinary) {
               <span class="badge-extra">extraordinário</span>
             }

@@ -54,7 +54,11 @@ financas/
 - **Formato pelo conteúdo (ADR-0005):** o arquivo é identificado pelos bytes (PDF, OFX)
   e pelas marcas do extrato, nunca pela extensão; a conta inclui o banco
   (`santander:0938/...`).
-- **Próximo:** anotações rápidas coladas no import e detecção de recorrentes.
+- **Anotações rápidas (ADR-0006):** no import, cole as notas do mês ("390 aula de
+  bateria"); o app associa pelo valor (e data, se houver). Valor repetido: você escolhe
+  entre as candidatas. A anotação aparece na revisão, nas Transações, no Mês e na gaveta
+  (onde também dá para editar).
+- **Próximo:** detecção de recorrentes.
 
 ## API
 
@@ -63,6 +67,8 @@ financas/
 | `POST` | `/api/statements` (multipart `file`) | Importa um extrato; `status` = `IMPORTED` \| `ALREADY_IMPORTED` \| `BALANCE_MISMATCH` |
 | `GET` | `/api/transactions?period=2026-08` | Transações do mês |
 | `GET` | `/api/transactions/summary?period=2026-08` | Gasto por categoria, entradas e pendentes |
+| `POST` | `/api/notes/{period}` | Associa as anotações coladas às transações do mês |
+| `PUT` | `/api/transactions/{id}/note` | Define (ou remove) a anotação de uma transação |
 | `GET` | `/api/transactions/{id}/rule-scope` | Quantas transações o "sempre para este favorecido" alcança |
 | `PATCH` | `/api/transactions/{id}` | Corrige a categoria (`updateRule` também corrige a regra) |
 | `GET` | `/api/categories` | Todas as categorias (inclusive arquivadas), topo primeiro |

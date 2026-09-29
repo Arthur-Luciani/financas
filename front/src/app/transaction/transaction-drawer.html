@@ -12,7 +12,16 @@
 
     @if (infoOnly()) {
       <div class="info">{{ explanation() }}</div>
+      @if (draft(); as d) {
+        <ng-container [ngTemplateOutlet]="noteField" [ngTemplateOutletContext]="{ $implicit: d }" />
+        <div class="actions">
+          <button class="btn" [disabled]="!noteChanged(t, d) || saving()" (click)="save()">Salvar anotação</button>
+          <button class="btn btn-ghost" (click)="close()">Fechar</button>
+        </div>
+      }
     } @else if (draft(); as d) {
+      <ng-container [ngTemplateOutlet]="noteField" [ngTemplateOutletContext]="{ $implicit: d }" />
+
       <div class="block">
         <div class="section-title">Categoria</div>
         <div class="cats">
@@ -85,9 +94,23 @@
       }
 
       <div class="actions">
-        <button class="btn" [disabled]="d.categoryId === null || saving()" (click)="save()">Salvar</button>
+        <button class="btn" [disabled]="(d.categoryId === null && !noteChanged(t, d)) || saving()" (click)="save()">
+          Salvar
+        </button>
         <button class="btn btn-ghost" (click)="close()">Cancelar</button>
       </div>
     }
   </aside>
 }
+
+<ng-template #noteField let-d>
+  <label class="block note-field">
+    <span class="section-title">Anotação</span>
+    <input
+      maxlength="120"
+      placeholder="Ex.: aula de bateria"
+      [value]="d.note"
+      (input)="patch({ note: $any($event.target).value })"
+    />
+  </label>
+</ng-template>

@@ -91,6 +91,58 @@
           </div>
         }
       }
+      @if (notesResult(); as n) {
+        <div class="notes-result">
+          <div class="section-title">Anotações</div>
+          @if (n.attached.length > 0) {
+            <div class="note-group">
+              @for (a of n.attached; track a.note.line) {
+                <div class="note-row ok">
+                  <span class="note-tag">📝 {{ a.note.text }}</span>
+                  <span class="arrow">→</span>
+                  <span class="note-target">{{ describe(a.transaction) }}</span>
+                </div>
+              }
+            </div>
+          }
+          @for (a of n.ambiguous; track a.note.line; let i = $index) {
+            <div class="note-choice">
+              <div class="note-question">
+                <span class="note-tag">📝 {{ a.note.text }}</span>
+                @if (chosen()[i]) {
+                  <span class="ok-text">associada ✓</span>
+                } @else {
+                  bate com {{ a.candidates.length }} transações de R$ {{ money(a.note.amount) }}. Qual é?
+                }
+              </div>
+              <div class="candidates">
+                @for (c of a.candidates; track c.id) {
+                  <button
+                    class="candidate"
+                    [class.on]="chosen()[i] === c.id"
+                    [disabled]="!!chosen()[i]"
+                    (click)="choose(i, a.note.text, c)"
+                  >
+                    {{ describe(c) }}
+                  </button>
+                }
+              </div>
+            </div>
+          }
+          @for (u of n.unmatched; track u.line) {
+            <div class="note-row warn">
+              Não achei transação de R$ {{ money(u.amount) }}
+              @if (u.date) {
+                em {{ dayMonth(u.date) }}
+              }
+              para “{{ u.text }}”.
+            </div>
+          }
+          @for (l of n.invalidLines; track l) {
+            <div class="note-row warn">Não entendi “{{ l }}”: escreva o valor e o que foi, como “390 aula de bateria”.</div>
+          }
+        </div>
+      }
     } @else {
       <label
         class="drop"
@@ -112,10 +164,19 @@
         }
       </label>
 
-      <div class="soon">
-        <span><strong>Anotações do mês</strong> · cole “390 aula de bateria” e eu associo pelo valor</span>
-        <span class="tag">em breve</span>
-      </div>
+      <label class="notes">
+        <span class="notes-head">
+          <strong>Anotações do mês</strong>
+          <span>opcional</span>
+        </span>
+        <textarea
+          rows="4"
+          placeholder="390 aula de bateria&#10;576,84 pedal e baqueta&#10;18/08 55 racha pizza"
+          [value]="notes()"
+          (input)="onNotes($event)"
+        ></textarea>
+        <span class="notes-hint">Uma linha por gasto: valor e o que foi (a data é opcional). Eu associo pelo valor.</span>
+      </label>
 
       @if (error(); as message) {
         <div class="error-box">

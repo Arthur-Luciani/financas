@@ -29,11 +29,12 @@ public final class Transaction {
 	private final Long categoryId;
 	private final CategorySource categorySource;
 	private final boolean extraordinary;
+	private final String note;
 	private final Instant createdAt;
 
 	private Transaction(Long id, long statementId, int sequence, LocalDate date, LocalDate purchaseDate,
 			TransactionKind kind, String description, String counterparty, String documentNumber, BigDecimal amount,
-			Long categoryId, CategorySource categorySource, boolean extraordinary, Instant createdAt) {
+			Long categoryId, CategorySource categorySource, boolean extraordinary, String note, Instant createdAt) {
 		this.id = id;
 		this.statementId = statementId;
 		this.sequence = sequence;
@@ -50,6 +51,7 @@ public final class Transaction {
 		this.categoryId = categoryId;
 		this.categorySource = categorySource;
 		this.extraordinary = extraordinary;
+		this.note = note == null || note.isBlank() ? null : note.strip();
 		this.createdAt = Objects.requireNonNull(createdAt, "createdAt must not be null");
 	}
 
@@ -59,33 +61,39 @@ public final class Transaction {
 	 */
 	public static Transaction fromStatementLine(long statementId, int sequence, StatementLine line, Instant now) {
 		return new Transaction(null, statementId, sequence, line.postingDate(), line.purchaseDate(), line.kind(),
-				line.description(), line.counterparty(), line.documentNumber(), line.amount(), null, null, false, now);
+				line.description(), line.counterparty(), line.documentNumber(), line.amount(), null, null, false, null, now);
 	}
 
 	/** Reconstroi uma transacao ja existente (vinda da persistencia). */
 	public static Transaction reconstruct(Long id, long statementId, int sequence, LocalDate date,
 			LocalDate purchaseDate, TransactionKind kind, String description, String counterparty,
 			String documentNumber, BigDecimal amount, Long categoryId, CategorySource categorySource,
-			boolean extraordinary, Instant createdAt) {
+			boolean extraordinary, String note, Instant createdAt) {
 		return new Transaction(id, statementId, sequence, date, purchaseDate, kind, description, counterparty,
-				documentNumber, amount, categoryId, categorySource, extraordinary, createdAt);
+				documentNumber, amount, categoryId, categorySource, extraordinary, note, createdAt);
 	}
 
 	public Transaction categorize(long categoryId, CategorySource source) {
 		Objects.requireNonNull(source, "source must not be null");
 		return new Transaction(id, statementId, sequence, date, purchaseDate, kind, description, counterparty,
-				documentNumber, amount, categoryId, source, extraordinary, createdAt);
+				documentNumber, amount, categoryId, source, extraordinary, note, createdAt);
 	}
 
 	/** Volta a ser pendente (desfazer na revisao). */
 	public Transaction uncategorize() {
 		return new Transaction(id, statementId, sequence, date, purchaseDate, kind, description, counterparty,
-				documentNumber, amount, null, null, false, createdAt);
+				documentNumber, amount, null, null, false, note, createdAt);
 	}
 
 	public Transaction withExtraordinary(boolean extraordinary) {
 		return new Transaction(id, statementId, sequence, date, purchaseDate, kind, description, counterparty,
-				documentNumber, amount, categoryId, categorySource, extraordinary, createdAt);
+				documentNumber, amount, categoryId, categorySource, extraordinary, note, createdAt);
+	}
+
+	/** A anotacao do usuario ("aula de bateria"); vazia remove. */
+	public Transaction withNote(String note) {
+		return new Transaction(id, statementId, sequence, date, purchaseDate, kind, description, counterparty,
+				documentNumber, amount, categoryId, categorySource, extraordinary, note, createdAt);
 	}
 
 	public boolean isPending() {
@@ -162,6 +170,11 @@ public final class Transaction {
 
 	public boolean extraordinary() {
 		return extraordinary;
+	}
+
+	/** Anotacao do usuario; nula se nao ha. */
+	public String note() {
+		return note;
 	}
 
 	public Instant createdAt() {

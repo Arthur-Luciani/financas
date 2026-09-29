@@ -30,6 +30,25 @@ export interface Transaction {
   counterpartyKey: string | null;
   /** falso para favorecido generico/pessoa: melhor corrigir item a item */
   rememberByDefault: boolean;
+  /** anotacao do usuario ("aula de bateria") */
+  note: string | null;
+}
+
+/** Uma linha de anotacao ja entendida ("390 aula de bateria"). */
+export interface NoteLine {
+  line: string;
+  amount: number;
+  date: string | null;
+  text: string;
+}
+
+/** Resultado de colar as anotacoes do mes. */
+export interface NotesResult {
+  attached: { note: NoteLine; transaction: Transaction }[];
+  /** bate com mais de uma transacao: o usuario escolhe */
+  ambiguous: { note: NoteLine; candidates: Transaction[] }[];
+  unmatched: NoteLine[];
+  invalidLines: string[];
 }
 
 /** Categoria de topo; o total e a soma das `parts`. */
@@ -97,6 +116,16 @@ export class TransactionApi {
   /** Quantas transacoes o "sempre para este favorecido" alcanca. */
   ruleScope(id: number): Observable<{ count: number }> {
     return this.http.get<{ count: number }>(`/api/transactions/${id}/rule-scope`);
+  }
+
+  /** Associa as anotacoes coladas as transacoes do mes, pelo valor (e data). */
+  attachNotes(period: string, text: string): Observable<NotesResult> {
+    return this.http.post<NotesResult>(`/api/notes/${period}`, { text });
+  }
+
+  /** Define a anotacao de uma transacao (vazia remove). */
+  setNote(id: number, note: string): Observable<Transaction> {
+    return this.http.put<Transaction>(`/api/transactions/${id}/note`, { note });
   }
 
   summary(period: string): Observable<MonthSummary> {

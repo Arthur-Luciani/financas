@@ -16,6 +16,7 @@ interface Row {
   kind: string;
   payee: string;
   extraordinary: boolean;
+  note: string | null;
   pill: string;
   cls: TransactionClass;
   value: string;
@@ -84,7 +85,7 @@ export class TransactionsPage {
         const id = Number(cat);
         if (!c || (c.id !== id && c.parentId !== id)) return false;
       }
-      if (q && !(payee(t).toLowerCase().includes(q) || formatMoney(t.amount).includes(q))) return false;
+      if (q && !(payee(t).toLowerCase().includes(q) || (t.note ?? '').toLowerCase().includes(q) || formatMoney(t.amount).includes(q))) return false;
       return true;
     });
   });
@@ -116,6 +117,7 @@ export class TransactionsPage {
             kind: `${yields.length} lançamentos`,
             payee: 'Rendimento da aplicação ▸',
             extraordinary: false,
+            note: null,
             pill: 'Entrada',
             cls: 'income',
             value: '+' + formatMoney(total),
@@ -132,6 +134,7 @@ export class TransactionsPage {
         kind: KIND_LABELS[t.kind],
         payee: payee(t),
         extraordinary: t.extraordinary,
+        note: t.note,
         pill: categoryPill(cls, this.categories.label(t.categoryId)),
         cls,
         value: (t.amount > 0 ? '+' : '') + formatMoney(t.amount),

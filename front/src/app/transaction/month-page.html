@@ -200,6 +200,9 @@
     <span class="tx-date">{{ dayMonth(t.date) }}</span>
     <span class="tx-desc">
       <span class="tx-payee">{{ kindLabel(t) }} · {{ payee(t) }}</span>
+      @if (t.note) {
+        <span class="tx-note">📝 {{ t.note }}</span>
+      }
       @if (t.extraordinary) {
         <span class="badge-extra">extraordinário</span>
       }
