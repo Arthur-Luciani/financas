@@ -58,7 +58,9 @@ financas/
   bateria"); o app associa pelo valor (e data, se houver). Valor repetido: você escolhe
   entre as candidatas. A anotação aparece na revisão, nas Transações, no Mês e na gaveta
   (onde também dá para editar).
-- **Próximo:** detecção de recorrentes.
+- **Recorrentes (ADR-0007):** detectados sozinhos (mesmo favorecido, valor e dia parecidos,
+  na maioria dos meses); "comprometido todo mês" e quanto do dia a dia foi recorrente;
+  "provável" com só 2 meses; "não é recorrente" para falso positivo.
 
 ## API
 
@@ -79,6 +81,8 @@ financas/
 | `POST` | `/api/review/{id}` | Categoriza na revisão (`remember` cria a regra) |
 | `POST` | `/api/review/undo` | Desfaz a decisão (recebe o corpo devolvido pelo POST acima) |
 | `GET` | `/api/overview` | Meses (e buracos), a importar, a revisar por mês, nº de regras |
+| `GET` | `/api/recurring?period=2026-09` | Recorrentes vistos a partir do mês |
+| `POST` | `/api/recurring/ignore` / `restore` | "Não é recorrente" e desfazer |
 | `GET` | `/api/health` | Health check |
 
 ## Pré-requisitos
