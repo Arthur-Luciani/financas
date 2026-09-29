@@ -56,6 +56,14 @@
               <div class="stat-mid">{{ money(r.openingBalance) }} → {{ money(r.closingBalance) }}</div>
               <div class="stat-label">saldo inicial → final</div>
             </div>
+            <div class="stat">
+              <div class="stat-big">{{ r.transactionCount - r.pendingCount }}</div>
+              <div class="stat-label">já categorizadas</div>
+            </div>
+            <div class="stat">
+              <div class="stat-big stat-warn">{{ r.pendingCount }}</div>
+              <div class="stat-label">para revisar</div>
+            </div>
           </div>
           @for (w of r.warnings; track w.from) {
             <div class="warning">
@@ -71,8 +79,13 @@
               }
             </div>
           }
-          <div>
-            <a class="btn btn-green" [routerLink]="['/mes', r.period]">Ver {{ periodLabel() }} →</a>
+          <div class="result-actions">
+            @if (r.pendingCount > 0) {
+              <a class="btn btn-green" routerLink="/revisar">Revisar {{ r.pendingCount }} itens →</a>
+              <a class="btn btn-ghost" [routerLink]="['/mes', r.period]">Ver {{ periodLabel() }}</a>
+            } @else {
+              <a class="btn btn-green" [routerLink]="['/mes', r.period]">Ver {{ periodLabel() }} →</a>
+            }
           </div>
         </div>
       }

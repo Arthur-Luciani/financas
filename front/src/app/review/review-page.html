@@ -1,0 +1,162 @@
+<div class="page">
+  <header class="head">
+    <div>
+      <div class="page-step">Passo 2 de 3</div>
+      <h1>Revisar</h1>
+      <p class="lead">Só o que eu não soube categorizar sozinho.</p>
+    </div>
+    @if (total() > 0) {
+      <div class="progress">
+        <div class="progress-text">
+          <strong>{{ reviewedCount() }} de {{ total() }}</strong> <span class="muted">revisados</span>
+        </div>
+        <div class="bar"><div class="bar-fill" [style.width.%]="progress()"></div></div>
+      </div>
+    }
+  </header>
+
+  @if (feedback(); as fb) {
+    <div class="feedback">
+      <span class="check">✓</span>
+      <div class="feedback-text">
+        <strong>{{ fb.title }}</strong> <span class="feedback-detail">{{ fb.detail }}</span>
+      </div>
+      @if (canUndo()) {
+        <button class="link-btn" (click)="undo()">Desfazer <kbd>Z</kbd></button>
+      }
+    </div>
+  }
+
+  @if (loading()) {
+    <div class="muted">Carregando…</div>
+  } @else if (current(); as item) {
+    <div class="current" [class.busy]="busy()">
+      <div class="current-head">
+        <div class="current-info">
+          <div class="muted">{{ dayMonth(item.transaction.date) }} · {{ kindLabels[item.transaction.kind] }}</div>
+          <div class="current-payee">{{ payee(item.transaction) }}</div>
+          @if (sameCount() > 0 && remember()) {
+            <div class="tags">
+              <span class="tag">+{{ sameCount() }} iguais na fila · saem juntas</span>
+            </div>
+          }
+        </div>
+        <div class="current-value">
+          {{ item.transaction.amount > 0 ? '+' : '' }}{{ brl(item.transaction.amount) }}
+        </div>
+      </div>
+
+      @if (parent(); as p) {
+        <div class="step2-head">
+          <button class="link-btn back" (click)="parent.set(null)">‹ Voltar <kbd>Esc</kbd></button>
+          <span class="step2-title">{{ p.category.name }} › qual?</span>
+        </div>
+        <div class="chips">
+          <button class="chip chip-general" (click)="choose(p.category)" [disabled]="busy()">
+            <span>Só {{ p.category.name }}</span>
+            <kbd>Enter</kbd>
+          </button>
+          @for (c of p.children; track c.id; let i = $index) {
+            <button class="chip" (click)="choose(c)" [disabled]="busy()">
+              <span>{{ c.name }}</span>
+              @if (i < 9) {
+                <kbd>{{ i + 1 }}</kbd>
+              }
+            </button>
+          }
+          @if (!creating()) {
+            <button class="chip chip-new" (click)="openCreate()">
+              <span>+ Nova subcategoria</span>
+              <kbd>N</kbd>
+            </button>
+          }
+        </div>
+      } @else {
+        <div class="chips">
+          @for (n of store.tree(); track n.category.id) {
+            <button class="chip" (click)="pick(n)" [disabled]="busy()">
+              <span>
+                {{ n.category.name }}
+                @if (n.children.length > 0) {
+                  <span class="has-subs">›</span>
+                }
+              </span>
+              @if (n.key) {
+                <kbd>{{ n.key }}</kbd>
+              }
+            </button>
+          }
+          @if (!creating()) {
+            <button class="chip chip-new" (click)="openCreate()">
+              <span>+ Nova categoria</span>
+              <kbd>N</kbd>
+            </button>
+          }
+        </div>
+      }
+
+      @if (creating()) {
+        <form class="create" (submit)="$event.preventDefault(); submitCreate(newName.value)">
+          <input
+            #newName
+            class="create-input"
+            maxlength="40"
+            [placeholder]="parent() ? 'Nova subcategoria de ' + parent()!.category.name : 'Nome da nova categoria'"
+            (keydown.escape)="cancelCreate()"
+          />
+          <button class="btn btn-small" type="submit" [disabled]="busy()">Criar e usar</button>
+          <button class="link-btn" type="button" (click)="cancelCreate()">Cancelar</button>
+          @if (createError(); as err) {
+            <span class="create-error">{{ err }}</span>
+          }
+        </form>
+      }
+
+      <div class="options">
+        @if (item.counterpartyKey) {
+          <button class="toggle" [class.on]="remember()" (click)="toggleRemember()">
+            <span class="box">{{ remember() ? '✓' : '' }}</span>
+            Lembrar para {{ payee(item.transaction) }}
+            <kbd>L</kbd>
+          </button>
+        }
+        <button class="toggle toggle-extra" [class.on]="extraordinary()" (click)="extraordinary.set(!extraordinary())">
+          <span class="box">{{ extraordinary() ? '✓' : '' }}</span>
+          Extraordinário
+          <kbd>E</kbd>
+        </button>
+      </div>
+      <div class="hint">
+        @if (remember()) {
+          Vou criar a regra: nos próximos meses, {{ payee(item.transaction) }} já vem categorizado.
+        } @else {
+          Só este item. Nada muda nos próximos meses.
+        }
+        Extraordinário = gasto grande e pontual, fora do total do dia a dia.
+      </div>
+    </div>
+
+    @if (upcoming().length > 0) {
+      <div class="upcoming">
+        <div class="upcoming-title">Na fila · {{ upcoming().length }}</div>
+        @for (u of upcoming(); track u.transaction.id) {
+          <div class="row" [class.dim]="isSameAsCurrent(u)">
+            <span class="muted">{{ dayMonth(u.transaction.date) }}</span>
+            <span class="row-desc">{{ kindLabels[u.transaction.kind] }} · {{ payee(u.transaction) }}</span>
+            <span class="row-value">{{ money(u.transaction.amount) }}</span>
+          </div>
+        }
+      </div>
+    }
+  } @else {
+    <div class="done">
+      <div class="done-title">Tudo revisado.</div>
+      @if (reviewedCount() > 0) {
+        <div class="muted">{{ reviewedCount() }} transações categorizadas.</div>
+      } @else {
+        <div class="muted">Nada pendente. Importe um extrato para ter o que revisar.</div>
+      }
+      <a class="btn btn-green" routerLink="/mes">Ver o mês →</a>
+    </div>
+  }
+</div>

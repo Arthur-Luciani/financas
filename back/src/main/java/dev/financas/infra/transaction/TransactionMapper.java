@@ -12,12 +12,14 @@ final class TransactionMapper {
 		return new TransactionEntity(transaction.id(), transaction.statementId(), transaction.sequence(),
 				transaction.date(), transaction.purchaseDate(), transaction.kind(), transaction.description(),
 				transaction.counterparty(), transaction.documentNumber(), transaction.amount(),
+				transaction.categoryId(), transaction.categorySource(), transaction.extraordinary(),
 				transaction.createdAt());
 	}
 
 	static Transaction toDomain(TransactionEntity entity) {
 		return Transaction.reconstruct(entity.id(), entity.statementId(), entity.lineNumber(), entity.postedOn(),
 				entity.purchasedOn(), entity.kind(), entity.description(), entity.counterparty(),
-				entity.documentNumber(), entity.amount(), entity.createdAt());
+				entity.documentNumber(), entity.amount(), entity.categoryId(), entity.categorySource(),
+				entity.extraordinary(), entity.createdAt());
 	}
 }

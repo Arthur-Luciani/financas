@@ -25,10 +25,23 @@ financas/
   gravado.
 - Reimportar o mesmo mês não duplica nada. Há aviso quando falta um mês entre os
   extratos importados ou quando os saldos de meses vizinhos não encadeiam.
-- Tela **Importar** funcional; tela **Mês** com totais (gasto e entradas) e a lista de
-  transações.
-- **Próximo:** categorias, fila de revisão com regras aprendidas, visão por categoria
-  com e sem extraordinários, anotações rápidas e correção de categoria.
+- **Categorização automática** no import (e na subida do app, para o que já estava
+  importado): entradas (salário, Pix/TED recebido, rendimento) e estorno pareado com o
+  Pix original vão para "Não é gasto"; favorecido com regra aprendida vai para a
+  categoria da regra.
+- **Revisar:** fila com um item por vez, atalhos `1`–`9` `0` `-` (categoria), `L`
+  (lembrar), `E` (extraordinário) e `Z` (desfazer). Com "lembrar", a regra é criada e as
+  pendentes do mesmo favorecido saem juntas. Pix para pessoa e PIX Marketplace vêm com
+  "lembrar" desmarcado (ADR-0002).
+- **Mês:** gasto por categoria, alternando entre "dia a dia" e "com extraordinários",
+  entradas separadas e correção de categoria clicando na transação ("só esta" ou
+  "sempre para este favorecido").
+- **Categorias** (tela própria e atalho `N` na revisão): criar, renomear, reordenar (a
+  ordem define os atalhos), arquivar/restaurar e **subcategorias** (Lazer › Futebol). A
+  subcategoria é opcional, e o total da categoria é a soma das partes, sem duplicar
+  (ADR-0003).
+- **Próximo:** identificação do formato do extrato pelo conteúdo (e banco na chave da
+  conta), anotações rápidas coladas no import e detecção de recorrentes.
 
 ## API
 
@@ -36,6 +49,15 @@ financas/
 |---|---|---|
 | `POST` | `/api/statements` (multipart `file`) | Importa um extrato; `status` = `IMPORTED` \| `ALREADY_IMPORTED` \| `BALANCE_MISMATCH` |
 | `GET` | `/api/transactions?period=2026-08` | Transações do mês |
+| `GET` | `/api/transactions/summary?period=2026-08` | Gasto por categoria, entradas e pendentes |
+| `PATCH` | `/api/transactions/{id}` | Corrige a categoria (`updateRule` também corrige a regra) |
+| `GET` | `/api/categories` | Todas as categorias (inclusive arquivadas), topo primeiro |
+| `POST` | `/api/categories` | Cria categoria (`parentId` = subcategoria) |
+| `PATCH` | `/api/categories/{id}` | Renomeia (`name`) e/ou arquiva/restaura (`archived`) |
+| `POST` | `/api/categories/{id}/move` | Reordena (`direction`: `UP` \| `DOWN`) |
+| `GET` | `/api/review/pending` | Fila de revisão |
+| `POST` | `/api/review/{id}` | Categoriza na revisão (`remember` cria a regra) |
+| `POST` | `/api/review/undo` | Desfaz a decisão (recebe o corpo devolvido pelo POST acima) |
 | `GET` | `/api/health` | Health check |
 
 ## Pré-requisitos

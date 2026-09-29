@@ -1,0 +1,158 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.error {
+  border: 1px solid var(--error-line);
+  background: var(--error-bg);
+  color: var(--error-ink);
+  border-radius: 12px;
+  padding: 12px 16px;
+  font-size: 14px;
+}
+
+.list {
+  padding: 8px 20px;
+}
+
+.item + .item {
+  border-top: 1px solid rgba(30, 28, 20, 0.07);
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+  padding: 6px 0;
+  font-size: 14px;
+}
+
+.line.sub {
+  padding-left: 40px;
+  min-height: 38px;
+  color: var(--ink-soft);
+}
+
+.key {
+  width: 22px;
+  flex: none;
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 12px;
+  color: var(--ink-muted);
+  text-align: center;
+}
+
+.name {
+  font-weight: 500;
+}
+
+.sub .name {
+  font-weight: 400;
+}
+
+.archived-name {
+  color: var(--ink-muted);
+}
+
+.badge {
+  font-size: 12px;
+  color: var(--ink-muted);
+  background: rgba(30, 28, 20, 0.05);
+  border-radius: 6px;
+  padding: 2px 8px;
+}
+
+.actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  opacity: 0.35;
+  transition: opacity 0.15s;
+}
+
+.line:hover .actions,
+.actions:focus-within {
+  opacity: 1;
+}
+
+.icon,
+.link {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font-size: 13px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  color: var(--green-ink);
+  font-weight: 600;
+}
+
+.icon {
+  color: var(--ink-soft);
+}
+
+.icon:hover:not(:disabled),
+.link:hover:not(:disabled) {
+  background: rgba(30, 28, 20, 0.05);
+}
+
+.icon:disabled,
+.link:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.muted-link {
+  color: var(--ink-muted);
+}
+
+.inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+}
+
+.inline input {
+  flex: 1;
+  max-width: 360px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 14px;
+  background: var(--surface);
+}
+
+.btn-small {
+  padding: 8px 14px;
+  font-size: 13px;
+}
+
+.add {
+  border: 0;
+  background: transparent;
+  color: var(--green-ink);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 14px 0 14px 34px;
+}
+
+.section-title {
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+  padding: 0 4px 10px;
+}
+
+.note {
+  font-size: 13px;
+  color: var(--ink-muted);
+  line-height: 1.5;
+}

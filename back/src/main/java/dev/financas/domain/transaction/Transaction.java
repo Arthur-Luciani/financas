@@ -9,9 +9,10 @@ import dev.financas.domain.statement.StatementLine;
 
 /**
  * Uma movimentacao da conta (gasto ou entrada), originada de uma linha de extrato
- * importado. A categoria entra numa etapa seguinte (fila de revisao + regras aprendidas).
+ * importado. Comeca pendente (sem categoria) e e categorizada pelo sistema, por uma regra
+ * aprendida ou pelo usuario na revisao ({@link CategorySource}).
  *
- * Entidade de dominio pura: sem anotacoes de Spring/JDBC.
+ * Entidade de dominio pura, imutavel: as mudancas devolvem uma nova instancia.
  */
 public final class Transaction {
 
@@ -25,11 +26,14 @@ public final class Transaction {
 	private final String counterparty;
 	private final String documentNumber;
 	private final BigDecimal amount;
+	private final Long categoryId;
+	private final CategorySource categorySource;
+	private final boolean extraordinary;
 	private final Instant createdAt;
 
 	private Transaction(Long id, long statementId, int sequence, LocalDate date, LocalDate purchaseDate,
 			TransactionKind kind, String description, String counterparty, String documentNumber, BigDecimal amount,
-			Instant createdAt) {
+			Long categoryId, CategorySource categorySource, boolean extraordinary, Instant createdAt) {
 		this.id = id;
 		this.statementId = statementId;
 		this.sequence = sequence;
@@ -40,28 +44,72 @@ public final class Transaction {
 		this.counterparty = counterparty;
 		this.documentNumber = documentNumber;
 		this.amount = Objects.requireNonNull(amount, "amount must not be null");
+		if ((categoryId == null) != (categorySource == null)) {
+			throw new IllegalArgumentException("categoryId e categorySource devem vir juntos");
+		}
+		this.categoryId = categoryId;
+		this.categorySource = categorySource;
+		this.extraordinary = extraordinary;
 		this.createdAt = Objects.requireNonNull(createdAt, "createdAt must not be null");
 	}
 
 	/**
-	 * Cria a transacao a partir da linha {@code sequence} (base 0, ordem do extrato) de um
-	 * extrato ja persistido.
+	 * Cria a transacao (pendente) a partir da linha {@code sequence} (base 0, ordem do
+	 * extrato) de um extrato ja persistido.
 	 */
 	public static Transaction fromStatementLine(long statementId, int sequence, StatementLine line, Instant now) {
 		return new Transaction(null, statementId, sequence, line.postingDate(), line.purchaseDate(), line.kind(),
-				line.description(), line.counterparty(), line.documentNumber(), line.amount(), now);
+				line.description(), line.counterparty(), line.documentNumber(), line.amount(), null, null, false, now);
 	}
 
 	/** Reconstroi uma transacao ja existente (vinda da persistencia). */
 	public static Transaction reconstruct(Long id, long statementId, int sequence, LocalDate date,
 			LocalDate purchaseDate, TransactionKind kind, String description, String counterparty,
-			String documentNumber, BigDecimal amount, Instant createdAt) {
+			String documentNumber, BigDecimal amount, Long categoryId, CategorySource categorySource,
+			boolean extraordinary, Instant createdAt) {
 		return new Transaction(id, statementId, sequence, date, purchaseDate, kind, description, counterparty,
-				documentNumber, amount, createdAt);
+				documentNumber, amount, categoryId, categorySource, extraordinary, createdAt);
 	}
 
-	public boolean isOutflow() {
-		return amount.signum() < 0;
+	public Transaction categorize(long categoryId, CategorySource source) {
+		Objects.requireNonNull(source, "source must not be null");
+		return new Transaction(id, statementId, sequence, date, purchaseDate, kind, description, counterparty,
+				documentNumber, amount, categoryId, source, extraordinary, createdAt);
+	}
+
+	/** Volta a ser pendente (desfazer na revisao). */
+	public Transaction uncategorize() {
+		return new Transaction(id, statementId, sequence, date, purchaseDate, kind, description, counterparty,
+				documentNumber, amount, null, null, false, createdAt);
+	}
+
+	public Transaction withExtraordinary(boolean extraordinary) {
+		return new Transaction(id, statementId, sequence, date, purchaseDate, kind, description, counterparty,
+				documentNumber, amount, categoryId, categorySource, extraordinary, createdAt);
+	}
+
+	public boolean isPending() {
+		return categoryId == null;
+	}
+
+	/** Chave do favorecido para as regras aprendidas (ver {@link Counterparty#key}). */
+	public String counterpartyKey() {
+		return Counterparty.key(counterparty);
+	}
+
+	/**
+	 * Padrao do "lembrar para as proximas" na revisao: sim para estabelecimento/empresa;
+	 * nao para favorecido generico (PIX Marketplace) e para Pix/TED que parece ir para uma
+	 * pessoa - cada pagamento a uma pessoa pode ser uma coisa diferente.
+	 */
+	public boolean remembersByDefault() {
+		String key = counterpartyKey();
+		if (key == null || Counterparty.isGeneric(key)) {
+			return false;
+		}
+		boolean personToPerson = kind == TransactionKind.PIX_SENT || kind == TransactionKind.PIX_RECEIVED
+				|| kind == TransactionKind.TRANSFER_SENT || kind == TransactionKind.TRANSFER_RECEIVED;
+		return !(personToPerson && Counterparty.looksLikePerson(key));
 	}
 
 	public Long id() {
@@ -102,6 +150,18 @@ public final class Transaction {
 
 	public BigDecimal amount() {
 		return amount;
+	}
+
+	public Long categoryId() {
+		return categoryId;
+	}
+
+	public CategorySource categorySource() {
+		return categorySource;
+	}
+
+	public boolean extraordinary() {
+		return extraordinary;
 	}
 
 	public Instant createdAt() {

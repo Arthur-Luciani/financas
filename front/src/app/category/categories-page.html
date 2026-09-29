@@ -1,0 +1,112 @@
+<div class="page">
+  <header>
+    <h1>Categorias</h1>
+    <p class="lead">
+      A ordem das categorias principais define os atalhos da revisão. Subcategorias detalham uma categoria
+      (Lazer › Futebol) sem duplicar o gasto: cada transação fica em um lugar só.
+    </p>
+  </header>
+
+  @if (error(); as err) {
+    <div class="error">{{ err }}</div>
+  }
+
+  <div class="card list">
+    @for (n of store.tree(); track n.category.id; let first = $first; let last = $last) {
+      <div class="item">
+        <div class="line">
+          <span class="key">{{ n.key ?? '' }}</span>
+          @if (editing() === 'rename-' + n.category.id) {
+            <form class="inline" (submit)="$event.preventDefault(); rename(n.category, name.value)">
+              <input #name [value]="n.category.name" maxlength="40" (keydown.escape)="cancel()" autofocus />
+              <button class="btn btn-small" type="submit" [disabled]="busy()">Salvar</button>
+              <button class="link" type="button" (click)="cancel()">Cancelar</button>
+            </form>
+          } @else {
+            <span class="name">{{ n.category.name }}</span>
+            @if (!n.category.countsAsSpending) {
+              <span class="badge">não entra no gasto</span>
+            }
+            <span class="actions">
+              <button class="icon" title="Subir" [disabled]="first || busy()" (click)="move(n.category, 'UP')">↑</button>
+              <button class="icon" title="Descer" [disabled]="last || busy()" (click)="move(n.category, 'DOWN')">↓</button>
+              <button class="link" (click)="startEdit('rename-' + n.category.id)">Renomear</button>
+              <button class="link" (click)="startEdit('sub-' + n.category.id)">+ Subcategoria</button>
+              @if (!n.category.code) {
+                <button class="link muted-link" [disabled]="busy()" (click)="archive(n.category)">Arquivar</button>
+              }
+            </span>
+          }
+        </div>
+
+        @for (c of n.children; track c.id; let cFirst = $first; let cLast = $last) {
+          <div class="line sub">
+            @if (editing() === 'rename-' + c.id) {
+              <form class="inline" (submit)="$event.preventDefault(); rename(c, subName.value)">
+                <input #subName [value]="c.name" maxlength="40" (keydown.escape)="cancel()" autofocus />
+                <button class="btn btn-small" type="submit" [disabled]="busy()">Salvar</button>
+                <button class="link" type="button" (click)="cancel()">Cancelar</button>
+              </form>
+            } @else {
+              <span class="name">{{ c.name }}</span>
+              <span class="actions">
+                <button class="icon" title="Subir" [disabled]="cFirst || busy()" (click)="move(c, 'UP')">↑</button>
+                <button class="icon" title="Descer" [disabled]="cLast || busy()" (click)="move(c, 'DOWN')">↓</button>
+                <button class="link" (click)="startEdit('rename-' + c.id)">Renomear</button>
+                <button class="link muted-link" [disabled]="busy()" (click)="archive(c)">Arquivar</button>
+              </span>
+            }
+          </div>
+        }
+
+        @if (editing() === 'sub-' + n.category.id) {
+          <form class="line sub inline" (submit)="$event.preventDefault(); createSub(n.category, newSub.value)">
+            <input
+              #newSub
+              maxlength="40"
+              [placeholder]="'Nova subcategoria de ' + n.category.name"
+              (keydown.escape)="cancel()"
+              autofocus
+            />
+            <button class="btn btn-small" type="submit" [disabled]="busy()">Criar</button>
+            <button class="link" type="button" (click)="cancel()">Cancelar</button>
+          </form>
+        }
+      </div>
+    }
+
+    <div class="item">
+      @if (editing() === 'new') {
+        <form class="line inline" (submit)="$event.preventDefault(); createTop(newTop.value)">
+          <input #newTop maxlength="40" placeholder="Nome da nova categoria" (keydown.escape)="cancel()" autofocus />
+          <button class="btn btn-small" type="submit" [disabled]="busy()">Criar</button>
+          <button class="link" type="button" (click)="cancel()">Cancelar</button>
+        </form>
+      } @else {
+        <button class="add" (click)="startEdit('new')">+ Nova categoria</button>
+      }
+    </div>
+  </div>
+
+  @if (archived().length > 0) {
+    <section>
+      <div class="section-title">Arquivadas</div>
+      <div class="card list">
+        @for (c of archived(); track c.id) {
+          <div class="line">
+            <span class="name archived-name">
+              @if (parentName(c); as p) {
+                {{ p }} ›
+              }
+              {{ c.name }}
+            </span>
+            <span class="actions">
+              <button class="link" [disabled]="busy()" (click)="restore(c)">Restaurar</button>
+            </span>
+          </div>
+        }
+      </div>
+      <p class="note">Arquivadas não aparecem na revisão nem na correção, e as regras delas ficam suspensas. O que já foi categorizado continua no histórico.</p>
+    </section>
+  }
+</div>

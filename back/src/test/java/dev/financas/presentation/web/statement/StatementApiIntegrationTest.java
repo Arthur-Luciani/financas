@@ -1,33 +1,26 @@
 package dev.financas.presentation.web.statement;
 
+import static dev.financas.presentation.web.ApiTestSupport.pdfWithText;
+import static dev.financas.presentation.web.ApiTestSupport.upload;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 
-import org.apache.pdfbox.pdmodel.PDDocument;
-import org.apache.pdfbox.pdmodel.PDPage;
-import org.apache.pdfbox.pdmodel.PDPageContentStream;
-import org.apache.pdfbox.pdmodel.font.PDType1Font;
-import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.core.ParameterizedTypeReference;
-import org.springframework.core.io.ByteArrayResource;
-import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.springframework.util.LinkedMultiValueMap;
-import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
 
 import dev.financas.infra.statement.SantanderFixture;
+import dev.financas.presentation.web.ApiTestSupport;
 import dev.financas.presentation.web.WebApplication;
 
 /**
@@ -50,7 +43,7 @@ class StatementApiIntegrationTest {
 
 	@Test
 	void importsOnceAndListsTransactionsOfTheMonth() throws IOException {
-		RestClient client = RestClient.create("http://localhost:" + port);
+		RestClient client = ApiTestSupport.client(port);
 		byte[] pdf = pdfWithText(SantanderFixture.AUGUST_2026);
 
 		Map<String, Object> first = upload(client, pdf);
@@ -73,41 +66,14 @@ class StatementApiIntegrationTest {
 		assertThat(transactions.get(0).get("kind")).isEqualTo("DEBIT_CARD");
 	}
 
-	private static Map<String, Object> upload(RestClient client, byte[] pdf) {
-		MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
-		body.add("file", new ByteArrayResource(pdf) {
-			@Override
-			public String getFilename() {
-				return "extrato.pdf";
-			}
-		});
-		return client.post()
-			.uri("/api/statements")
-			.contentType(MediaType.MULTIPART_FORM_DATA)
-			.body(body)
-			.retrieve()
-			.body(new ParameterizedTypeReference<>() {
-			});
-	}
-
-	/** PDF de uma pagina com uma linha de texto por linha de {@code text}. */
-	private static byte[] pdfWithText(String text) throws IOException {
-		try (PDDocument document = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
-			PDPage page = new PDPage();
-			document.addPage(page);
-			try (PDPageContentStream content = new PDPageContentStream(document, page)) {
-				content.beginText();
-				content.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 6);
-				content.setLeading(7);
-				content.newLineAtOffset(20, 770);
-				for (String line : text.split("\n")) {
-					content.showText(line);
-					content.newLine();
-				}
-				content.endText();
-			}
-			document.save(out);
-			return out.toByteArray();
+	@Test
+	void spaRoutesAreNeverServedFromStaleCache() {
+		RestClient client = ApiTestSupport.client(port);
+		for (String route : List.of("/", "/importar", "/mes/2026-08")) {
+			var response = client.get().uri(route).retrieve().toBodilessEntity();
+			assertThat(response.getHeaders().getCacheControl()).as(route).isEqualTo("no-cache");
 		}
+		var api = client.get().uri("/api/health").retrieve().toBodilessEntity();
+		assertThat(api.getHeaders().getCacheControl()).isNull();
 	}
 }

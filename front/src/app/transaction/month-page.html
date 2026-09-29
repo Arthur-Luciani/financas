@@ -13,39 +13,179 @@
 
   @if (loading()) {
     <div class="muted">Carregando…</div>
-  } @else if (transactions().length === 0) {
+  } @else if (isEmpty()) {
     <div class="card empty">
       <div class="empty-title">Nada importado em {{ label() }}</div>
       <div class="muted">Importe o extrato quando o mês fechar.</div>
       <a class="btn" routerLink="/importar">Importar extrato</a>
     </div>
-  } @else {
+  } @else if (summary(); as s) {
+    @if (s.pendingCount > 0) {
+      <a class="pending" routerLink="/revisar">
+        <span>{{ s.pendingCount }} transações ainda sem categoria aparecem como “Sem categoria”.</span>
+        <strong>Revisar →</strong>
+      </a>
+    }
+
     <div class="totals">
-      <div class="card">
+      <div class="card total-card">
         <div class="muted">Gasto em {{ label() }}</div>
-        <div class="big">{{ brl(spent()) }}</div>
+        <div class="total-values">
+          <div>
+            <div class="big">{{ brl(s.spentWithoutExtraordinary) }}</div>
+            <div class="caption">dia a dia</div>
+          </div>
+          @if (extraordinaryCount() > 0) {
+            <div>
+              <div class="mid mid-muted">{{ brl(s.spent) }}</div>
+              <div class="caption">com {{ extraordinaryCount() }} extraordinário{{ extraordinaryCount() > 1 ? 's' : '' }}</div>
+            </div>
+          }
+        </div>
       </div>
       <div class="card">
         <div class="muted">Entradas</div>
-        <div class="mid">{{ brl(income()) }}</div>
+        <div class="mid">{{ brl(s.income) }}</div>
+        <div class="incomes">
+          @for (i of s.incomes; track i.id) {
+            <div class="income-row">
+              <span>{{ dayMonth(i.date) }} · {{ payee(i) }}</span>
+              <span>{{ money(i.amount) }}</span>
+            </div>
+          }
+        </div>
       </div>
     </div>
 
-    <div class="note">
-      As categorias chegam no próximo passo, com a fila de revisão. Por enquanto, a lista completa do mês:
-    </div>
+    <section>
+      <div class="section-head">
+        <div class="section-title">Por categoria</div>
+        @if (extraordinaryCount() > 0) {
+          <div class="segmented">
+            <button [class.on]="!withExtraordinary()" (click)="withExtraordinary.set(false)">Dia a dia</button>
+            <button [class.on]="withExtraordinary()" (click)="withExtraordinary.set(true)">Com extraordinários</button>
+          </div>
+        }
+      </div>
 
-    <div class="card list">
-      @for (t of transactions(); track t.id) {
-        <div class="row" [class.inflow]="t.amount > 0">
-          <span class="date">{{ dayMonth(t.date) }}</span>
-          <span class="desc">
-            <span class="kind">{{ kindLabels[t.kind] }}</span>
-            <span>{{ t.counterparty ?? t.description }}</span>
-          </span>
-          <span class="value">{{ t.amount > 0 ? '+' : '' }}{{ money(t.amount) }}</span>
-        </div>
-      }
-    </div>
+      <div class="card bars">
+        @for (b of bars(); track b.group.categoryId) {
+          <div class="bar-row" [class.open]="openGroup() === b.group.categoryId">
+            <button class="bar-btn" (click)="toggleGroup(b.group)">
+              <span class="bar-name" [class.uncategorized]="b.group.categoryId === null">{{ b.group.name }}</span>
+              <span class="bar-track">
+                <span
+                  class="bar-fill"
+                  [class.uncategorized]="b.group.categoryId === null"
+                  [style.width.%]="b.width"
+                ></span>
+              </span>
+              <span class="bar-value">{{ brl(b.value) }}</span>
+              <span class="bar-share">{{ b.share }}%</span>
+            </button>
+
+            @if (openGroup() === b.group.categoryId) {
+              <div class="tx-list">
+                @for (p of b.parts; track p.part.subcategoryId) {
+                  @if (b.showParts) {
+                    <div class="part-head">
+                      <span>{{ p.part.name }}</span>
+                      <span>{{ brl(p.value) }}</span>
+                    </div>
+                  }
+                  @for (t of p.transactions; track t.id) {
+                    <button class="tx" [class.nested]="b.showParts" [class.active]="editing()?.transaction?.id === t.id" (click)="edit(t)">
+                      <span class="muted">{{ dayMonth(t.date) }}</span>
+                      <span class="tx-desc">
+                        <span>{{ kindLabels[t.kind] }} · {{ payee(t) }}</span>
+                        @if (t.extraordinary) {
+                          <span class="badge-extra">extraordinário</span>
+                        }
+                      </span>
+                      <span class="tx-value">{{ t.amount > 0 ? '+' : '' }}{{ money(t.amount) }}</span>
+                    </button>
+
+                    @if (editing(); as e) {
+                      @if (e.transaction.id === t.id) {
+                        <div class="editor">
+                          @if (t.categoryId === null) {
+                            <div class="muted">
+                              Pendente: categorize na <a routerLink="/revisar">revisão</a> para o app aprender.
+                            </div>
+                          } @else {
+                            <div class="editor-chips">
+                              @for (n of store.tree(); track n.category.id) {
+                                <button
+                                  class="chip"
+                                  [class.selected]="e.topId === n.category.id"
+                                  (click)="pickTop(n.category.id)"
+                                >
+                                  {{ n.category.name }}
+                                </button>
+                              }
+                            </div>
+                            @if (editingChildren().length > 0) {
+                              <div class="editor-chips sub-chips">
+                                <button
+                                  class="chip"
+                                  [class.selected]="e.categoryId === e.topId"
+                                  (click)="patchEditing({ categoryId: e.topId })"
+                                >
+                                  Geral
+                                </button>
+                                @for (c of editingChildren(); track c.id) {
+                                  <button
+                                    class="chip"
+                                    [class.selected]="e.categoryId === c.id"
+                                    (click)="patchEditing({ categoryId: c.id })"
+                                  >
+                                    {{ c.name }}
+                                  </button>
+                                }
+                              </div>
+                            }
+                            <div class="editor-options">
+                              <label>
+                                <input
+                                  type="checkbox"
+                                  [checked]="e.extraordinary"
+                                  (change)="patchEditing({ extraordinary: !e.extraordinary })"
+                                />
+                                Extraordinário
+                              </label>
+                              @if (t.counterparty) {
+                                <label>
+                                  <input
+                                    type="radio"
+                                    name="scope-{{ t.id }}"
+                                    [checked]="!e.updateRule"
+                                    (change)="patchEditing({ updateRule: false })"
+                                  />
+                                  Só esta
+                                </label>
+                                <label>
+                                  <input
+                                    type="radio"
+                                    name="scope-{{ t.id }}"
+                                    [checked]="e.updateRule"
+                                    (change)="patchEditing({ updateRule: true })"
+                                  />
+                                  Sempre para {{ payee(t) }}
+                                </label>
+                              }
+                              <button class="btn btn-small" [disabled]="saving()" (click)="save()">Salvar</button>
+                            </div>
+                          }
+                        </div>
+                      }
+                    }
+                  }
+                }
+              </div>
+            }
+          </div>
+        }
+      </div>
+    </section>
   }
 </div>

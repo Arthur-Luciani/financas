@@ -1,17 +1,238 @@
-import { Component } from '@angular/core';
+import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
 
-/** Passo 2: fila de revisao. Placeholder ate a proxima fatia (categorias + regras). */
+import { Category, CategoryNode, CategoryStore } from '../category/category-store';
+import { formatBrl, formatDayMonth, formatMoney } from '../shared/format';
+import { KIND_LABELS, payee } from '../transaction/transaction-api';
+import { PendingItem, ReviewApi, ReviewResult } from './review-api';
+
+interface Feedback {
+  title: string;
+  detail: string;
+}
+
+/**
+ * Passo 2: a fila de revisao. Um item por vez.
+ *
+ * Atalhos: 1..9, 0, - escolhem a categoria; se ela tiver subcategorias, abre o 2o passo
+ * (1..n = subcategoria, Enter = so a categoria, Esc = voltar). N = nova categoria,
+ * E = extraordinario, L = lembrar, Z = desfazer.
+ */
 @Component({
   selector: 'app-review-page',
   imports: [RouterLink],
-  template: `
-    <div class="page-step">Passo 2 de 3</div>
-    <h1>Revisar</h1>
-    <p class="lead">
-      A fila de revisão, com categoria em um clique e regras aprendidas, é a próxima etapa. Por enquanto,
-      importe o extrato e confira as transações no <a routerLink="/mes">Mês</a>.
-    </p>
-  `,
+  templateUrl: './review-page.html',
+  styleUrl: './review-page.css',
+  host: { '(document:keydown)': 'onKey($event)' },
 })
-export class ReviewPage {}
+export class ReviewPage {
+  private readonly api = inject(ReviewApi);
+  protected readonly store = inject(CategoryStore);
+
+  protected readonly queue = signal<PendingItem[]>([]);
+  protected readonly loading = signal(true);
+  protected readonly busy = signal(false);
+  protected readonly reviewedCount = signal(0);
+  protected readonly feedback = signal<Feedback | null>(null);
+  private readonly history = signal<ReviewResult[]>([]);
+
+  protected readonly extraordinary = signal(false);
+  /** `null` = usar o padrao do item atual (`rememberByDefault`). */
+  private readonly rememberOverride = signal<boolean | null>(null);
+  /** 2o passo: categoria escolhida que tem subcategorias. */
+  protected readonly parent = signal<CategoryNode | null>(null);
+  /** Formulario de nova categoria (no 2o passo, cria subcategoria de `parent`). */
+  protected readonly creating = signal(false);
+  protected readonly createError = signal<string | null>(null);
+  private readonly newNameInput = viewChild<ElementRef<HTMLInputElement>>('newName');
+
+  protected readonly current = computed(() => this.queue()[0] ?? null);
+  protected readonly upcoming = computed(() => this.queue().slice(1));
+  protected readonly remember = computed(() => this.rememberOverride() ?? this.current()?.rememberByDefault ?? false);
+  /** Outras pendentes do mesmo favorecido (saem juntas se "lembrar" estiver marcado). */
+  protected readonly sameCount = computed(() => {
+    const key = this.current()?.counterpartyKey;
+    return key ? this.upcoming().filter((i) => i.counterpartyKey === key).length : 0;
+  });
+  protected readonly total = computed(() => this.reviewedCount() + this.queue().length);
+  protected readonly progress = computed(() =>
+    this.total() === 0 ? 100 : Math.round((this.reviewedCount() / this.total()) * 100),
+  );
+  protected readonly canUndo = computed(() => this.history().length > 0);
+
+  protected readonly kindLabels = KIND_LABELS;
+  protected readonly payee = payee;
+  protected readonly brl = formatBrl;
+  protected readonly money = formatMoney;
+  protected readonly dayMonth = formatDayMonth;
+
+  constructor() {
+    this.store.ensureLoaded();
+    this.reload();
+  }
+
+  protected isSameAsCurrent(item: PendingItem): boolean {
+    return this.remember() && !!item.counterpartyKey && item.counterpartyKey === this.current()?.counterpartyKey;
+  }
+
+  protected toggleRemember(): void {
+    this.rememberOverride.set(!this.remember());
+  }
+
+  /** 1o passo: categoria de topo. Com subcategorias, abre o 2o passo. */
+  protected pick(node: CategoryNode): void {
+    if (node.children.length > 0) {
+      this.parent.set(node);
+      this.creating.set(false);
+    } else {
+      this.choose(node.category);
+    }
+  }
+
+  protected openCreate(): void {
+    this.creating.set(true);
+    this.createError.set(null);
+    setTimeout(() => this.newNameInput()?.nativeElement.focus());
+  }
+
+  protected cancelCreate(): void {
+    this.creating.set(false);
+    this.createError.set(null);
+  }
+
+  /** Cria a categoria (ou subcategoria, no 2o passo) e ja categoriza o item com ela. */
+  protected submitCreate(name: string): void {
+    const trimmed = name.trim();
+    if (!trimmed || this.busy()) {
+      return;
+    }
+    this.busy.set(true);
+    this.store.create(trimmed, this.parent()?.category.id ?? null).subscribe({
+      next: (created) => {
+        this.creating.set(false);
+        this.busy.set(false);
+        this.choose(created);
+      },
+      error: (e: HttpErrorResponse) => {
+        this.createError.set(e.error?.message ?? 'Não foi possível criar a categoria.');
+        this.busy.set(false);
+      },
+    });
+  }
+
+  protected choose(category: Category): void {
+    const item = this.current();
+    if (!item || this.busy()) {
+      return;
+    }
+    const remember = this.remember() && !!item.counterpartyKey;
+    this.busy.set(true);
+    this.api
+      .categorize(item.transaction.id, { categoryId: category.id, extraordinary: this.extraordinary(), remember })
+      .subscribe({
+        next: (result) => {
+          const done = new Set(result.transactionIds);
+          this.queue.update((q) => q.filter((i) => !done.has(i.transaction.id)));
+          this.reviewedCount.update((n) => n + done.size);
+          this.history.update((h) => [...h, result]);
+          this.feedback.set(this.describe(item, category, result));
+          this.resetOptions();
+          this.busy.set(false);
+        },
+        error: () => this.busy.set(false),
+      });
+  }
+
+  protected undo(): void {
+    const last = this.history().at(-1);
+    if (!last || this.busy()) {
+      return;
+    }
+    this.busy.set(true);
+    this.api.undo(last).subscribe({
+      next: () => {
+        this.history.update((h) => h.slice(0, -1));
+        this.reviewedCount.update((n) => Math.max(0, n - last.transactionIds.length));
+        this.feedback.set(null);
+        this.resetOptions();
+        this.reload();
+      },
+      error: () => this.busy.set(false),
+    });
+  }
+
+  protected onKey(event: KeyboardEvent): void {
+    const target = event.target as HTMLElement | null;
+    if (event.ctrlKey || event.metaKey || event.altKey || target?.closest('input, textarea, select')) {
+      return;
+    }
+    const key = event.key.toLowerCase();
+    const parent = this.parent();
+
+    if (parent) {
+      const index = Number(key) - 1;
+      if (key === 'enter') {
+        event.preventDefault();
+        this.choose(parent.category);
+      } else if (key === 'escape') {
+        event.preventDefault();
+        this.parent.set(null);
+        this.creating.set(false);
+      } else if (/^[1-9]$/.test(key) && parent.children[index]) {
+        event.preventDefault();
+        this.choose(parent.children[index]);
+      } else if (key === 'n') {
+        event.preventDefault();
+        this.openCreate();
+      }
+      return;
+    }
+
+    const node = this.store.tree().find((n) => n.key === key);
+    if (node) {
+      event.preventDefault();
+      this.pick(node);
+    } else if (key === 'n') {
+      event.preventDefault();
+      this.openCreate();
+    } else if (key === 'e') {
+      event.preventDefault();
+      this.extraordinary.update((v) => !v);
+    } else if (key === 'l') {
+      event.preventDefault();
+      this.toggleRemember();
+    } else if (key === 'z') {
+      event.preventDefault();
+      this.undo();
+    }
+  }
+
+  private reload(): void {
+    this.api.pending().subscribe((items) => {
+      this.queue.set(items);
+      this.loading.set(false);
+      this.busy.set(false);
+    });
+  }
+
+  private resetOptions(): void {
+    this.extraordinary.set(false);
+    this.rememberOverride.set(null);
+    this.parent.set(null);
+    this.creating.set(false);
+  }
+
+  private describe(item: PendingItem, category: Category, result: ReviewResult): Feedback {
+    const name = payee(item.transaction);
+    const label = this.store.label(category.id);
+    const others = result.transactionIds.length - 1;
+    if (result.createdRuleId !== null || others > 0) {
+      return {
+        title: `Aprendi: ${name} → ${label}`,
+        detail: others > 0 ? `${others} iguais saíram da fila juntas.` : 'Nos próximos meses já vem categorizado.',
+      };
+    }
+    return { title: `${name} → ${label}`, detail: 'Só este item, sem regra.' };
+  }
+}
