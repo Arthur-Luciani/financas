@@ -73,16 +73,23 @@
       <div class="totals">
         <div class="card spend">
           <div class="spend-top">
-            <div class="label">Gasto do dia a dia</div>
-            <div class="big">{{ brl(s.spentWithoutExtraordinary) }}</div>
-            <div class="spend-line">
-              <strong>{{ brl(s.spent) }}</strong>
-              @if (extraordinaries().length > 0) {
-                <span>{{ extraordinaryLine() }}</span>
-              } @else {
-                <span>no total, sem extraordinários neste mês</span>
-              }
-            </div>
+            @if (extraordinaries().length === 0) {
+              <div class="label">Gasto do mês</div>
+              <div class="big">{{ brl(s.spent) }}</div>
+              <div class="spend-line"><span>Sem extraordinários neste mês.</span></div>
+            } @else if (withExtraordinary()) {
+              <div class="label">Gasto total, com extraordinários</div>
+              <div class="big">{{ brl(s.spent) }}</div>
+              <div class="spend-line">
+                <strong>{{ brl(s.spentWithoutExtraordinary) }}</strong>&nbsp;<span>no dia a dia · o total inclui {{ extraordinaryLine() }}</span>
+              </div>
+            } @else {
+              <div class="label">Gasto do dia a dia</div>
+              <div class="big">{{ brl(s.spentWithoutExtraordinary) }}</div>
+              <div class="spend-line">
+                <strong>{{ brl(s.spent) }}</strong>&nbsp;<span>no total, com {{ extraordinaryLine() }}</span>
+              </div>
+            }
           </div>
           @if (segments().length > 0) {
             <div class="spend-bottom">

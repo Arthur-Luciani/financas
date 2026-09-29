@@ -72,29 +72,35 @@ export class MonthPage {
       .filter((t) => t.extraordinary),
   );
 
-  /** "com 1 extraordinário (Pessoa E R$ 3.200,00)" */
+  /** "1 extraordinário (Pessoa E R$ 3.200,00)" */
   protected readonly extraordinaryLine = computed(() => {
     const xs = this.extraordinaries();
     const list = xs.map((t) => `${payee(t)} ${formatBrl(t.amount)}`).join(', ');
-    return `com ${xs.length} extraordinário${xs.length > 1 ? 's' : ''} (${list})`;
+    return `${xs.length} extraordinário${xs.length > 1 ? 's' : ''} (${list})`;
   });
 
-  /** Barra empilhada do dia a dia, por categoria. */
+  /**
+   * Barra empilhada por categoria. Segue a alternancia "Dia a dia / Com extraordinarios",
+   * como o numero grande e a lista por categoria - a tela inteira mostra o mesmo recorte.
+   */
   protected readonly segments = computed(() => {
     const s = this.summary();
-    if (!s || s.spentWithoutExtraordinary <= 0) {
+    const all = this.withExtraordinary();
+    const base = s ? (all ? s.spent : s.spentWithoutExtraordinary) : 0;
+    if (!s || base <= 0) {
       return [];
     }
     let shade = 0;
     return s.categories
-      .filter((g) => g.totalWithoutExtraordinary > 0)
-      .sort((a, b) => b.totalWithoutExtraordinary - a.totalWithoutExtraordinary)
-      .map((g) => {
+      .map((g) => ({ g, value: all ? g.total : g.totalWithoutExtraordinary }))
+      .filter((x) => x.value > 0)
+      .sort((a, b) => b.value - a.value)
+      .map(({ g, value }) => {
         const color = g.categoryId === null ? UNCATEGORIZED : SHADES[Math.min(shade++, SHADES.length - 1)];
         return {
           name: g.name,
-          value: g.totalWithoutExtraordinary,
-          share: Math.round((g.totalWithoutExtraordinary / s.spentWithoutExtraordinary) * 100),
+          value,
+          share: Math.round((value / base) * 100),
           color,
           swatch: g.categoryId === null ? '#a3978d' : color,
         };
