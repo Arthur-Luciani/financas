@@ -36,7 +36,7 @@ const EMPTY_RULE: NewRule = { direction: 'OUT', amountMin: '', amountMax: '', de
  * Tela Favorecidos (ADR-0008): ver e ajustar o cadastro - apelido, categoria padrao,
  * "sou eu", regras com condicao (em ordem: a primeira que casar vale) - e juntar ou
  * separar nomes do extrato. O caminho normal continua sendo a
- * gaveta e a revisao; aqui e para conferir e consertar. Uma chave sem cadastro vira
+ * sidebar e a revisao; aqui e para conferir e consertar. Uma chave sem cadastro vira
  * favorecido na primeira vez que algo e salvo.
  */
 @Component({

@@ -38,7 +38,7 @@ export function categoryPill(cls: TransactionClass, label: string): string {
   }
 }
 
-/** Explicacao para o que o sistema categorizou sozinho e nao se corrige na gaveta. */
+/** Explicacao para o que o sistema categorizou sozinho e nao se corrige na sidebar. */
 export function autoExplanation(cls: TransactionClass): string {
   return cls === 'refund'
     ? 'Estorno pareado: o Pix e a devolução se anulam e não entram no gasto.'

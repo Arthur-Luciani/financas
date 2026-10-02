@@ -38,7 +38,7 @@ const FILTERS: { id: Filter; label: string }[] = [
 /**
  * Todas as transacoes do mes, com busca (favorecido ou valor), filtro por categoria e por
  * tipo. Rendimentos aparecem somados numa linha (que abre). Clicar numa transacao abre a
- * gaveta de correcao.
+ * sidebar de correcao.
  */
 @Component({
   selector: 'app-transactions-page',
@@ -154,7 +154,7 @@ export class TransactionsPage {
 
   constructor() {
     this.categories.ensureLoaded();
-    // recarrega quando o mes muda e quando a visao geral muda (correcao na gaveta, import)
+    // recarrega quando o mes muda e quando a visao geral muda (correcao na sidebar, import)
     effect((onCleanup) => {
       const month = this.month();
       this.overview.overview();

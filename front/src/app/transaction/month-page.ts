@@ -16,7 +16,7 @@ const UNCATEGORIZED = 'repeating-linear-gradient(135deg, #a3978d 0 4px, #d9d0c5 
 /**
  * A tela inicial: para onde foi o dinheiro no mes. Tarefas do mes (revisar, importar),
  * gasto do dia a dia com a barra por categoria, entradas e saldo, e o detalhe por
- * categoria/subcategoria. Clicar numa transacao abre a gaveta de correcao.
+ * categoria/subcategoria. Clicar numa transacao abre a sidebar de correcao.
  */
 @Component({
   selector: 'app-month-page',
