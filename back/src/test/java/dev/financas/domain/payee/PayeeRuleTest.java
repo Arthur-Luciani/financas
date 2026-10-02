@@ -94,11 +94,11 @@ class PayeeRuleTest {
 		boolean out = value.signum() < 0;
 		return Transaction.reconstruct(1L, 1, 0, LocalDate.of(2026, 8, 5), null,
 				out ? TransactionKind.PIX_SENT : TransactionKind.PIX_RECEIVED, out ? "PIX ENVIADO" : "PIX RECEBIDO",
-				"Beltrano", null, value, null, null, false, null, null, NOW);
+				"Beltrano", null, value, null, null, false, null, null, null, NOW);
 	}
 
 	private static Transaction ted(String amount) {
 		return Transaction.reconstruct(2L, 1, 1, LocalDate.of(2026, 8, 6), null, TransactionKind.TRANSFER_RECEIVED,
-				"TED CONTA SALARIO", "FULANO", null, new BigDecimal(amount), null, null, false, null, null, NOW);
+				"TED CONTA SALARIO", "FULANO", null, new BigDecimal(amount), null, null, false, null, null, null, NOW);
 	}
 }

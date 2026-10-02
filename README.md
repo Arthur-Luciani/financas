@@ -55,6 +55,9 @@ financas/
 - **Formato pelo conteúdo (ADR-0005):** o arquivo é identificado pelos bytes (PDF, OFX)
   e pelas marcas do extrato, nunca pela extensão; a conta inclui o banco
   (`santander:0938/...`).
+- **Extrato guardado (ADR-0010):** o PDF fica dentro do banco e cada transação guarda o
+  texto original das suas linhas (o 📄 na gaveta mostra). Para um mês importado antes
+  disso, reenvie o mesmo PDF: o app guarda o arquivo e completa o texto, sem duplicar.
 - **Anotações rápidas (ADR-0006):** no import, cole as notas do mês ("390 aula de
   bateria"); o app associa pelo valor (e data, se houver). Valor repetido: você escolhe
   entre as candidatas. A anotação aparece na revisão, nas Transações, no Mês e na gaveta

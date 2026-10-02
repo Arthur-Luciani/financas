@@ -24,6 +24,9 @@ public interface TransactionRepository {
 
 	List<Transaction> findByCategorySource(CategorySource source);
 
+	/** As transacoes de um extrato, na ordem das linhas. */
+	List<Transaction> findByStatement(long statementId);
+
 	/** Todas as transacoes, em ordem de data e de extrato. */
 	List<Transaction> findAll();
 }

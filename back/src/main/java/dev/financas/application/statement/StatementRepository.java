@@ -21,4 +21,10 @@ public interface StatementRepository {
 
 	/** Todos os extratos importados, de todas as contas, em ordem de periodo. */
 	List<Statement> findAll();
+
+	/** Guarda o arquivo do extrato como foi enviado (ADR-0010). */
+	void saveFile(long statementId, byte[] content);
+
+	/** O arquivo guardado do extrato; vazio se o mes foi importado antes de guardar. */
+	Optional<byte[]> findFile(long statementId);
 }

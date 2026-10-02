@@ -11,7 +11,7 @@ import dev.financas.application.statement.ImportWarning;
 /** DTO de saida de {@code POST /api/statements}. */
 public record ImportResultResponse(String status, String account, YearMonth period, BigDecimal openingBalance,
 		BigDecimal closingBalance, int transactionCount, int pendingCount, BalanceCheckResponse balanceCheck,
-		List<WarningResponse> warnings) {
+		List<WarningResponse> warnings, boolean archived) {
 
 	public static ImportResultResponse from(ImportResult result) {
 		var check = result.balanceCheck();
@@ -19,7 +19,7 @@ public record ImportResultResponse(String status, String account, YearMonth peri
 				result.openingBalance(), result.closingBalance(), result.transactionCount(), result.pendingCount(),
 				new BalanceCheckResponse(check.ok(), check.expectedClosing(), check.computedClosing(),
 						check.difference(), check.firstMismatchDate()),
-				result.warnings().stream().map(WarningResponse::from).toList());
+				result.warnings().stream().map(WarningResponse::from).toList(), result.archived());
 	}
 
 	public record BalanceCheckResponse(boolean ok, BigDecimal expectedClosing, BigDecimal computedClosing,

@@ -27,11 +27,14 @@ import dev.financas.domain.transaction.Transaction;
  * @param payeeId           favorecido cadastrado; nulo se a chave nao tem cadastro
  * @param genericPayee      favorecido generico (PIX Marketplace): nao pode ter categoria
  *                          padrao
+ * @param rawText           as linhas do extrato desta movimentacao, como sairam do PDF;
+ *                          nulo nos meses importados antes de guardar
  */
 public record TransactionResponse(long id, LocalDate date, LocalDate purchaseDate, String kind, String description,
 		String counterparty, BigDecimal amount, Long categoryId, String categorySource, boolean extraordinary,
 		String counterpartyKey, boolean rememberByDefault, String note, String title, String name,
-		String payeeName, String originalName, String nameSource, Long payeeId, boolean genericPayee) {
+		String payeeName, String originalName, String nameSource, Long payeeId, boolean genericPayee,
+		String rawText) {
 
 	public static TransactionResponse from(Transaction transaction, PayeeBook book) {
 		PayeeBook.Name name = book.nameOf(transaction);
@@ -43,6 +46,6 @@ public record TransactionResponse(long id, LocalDate date, LocalDate purchaseDat
 				transaction.extraordinary(), key, transaction.remembersByDefault(), transaction.note(),
 				transaction.title(), name.name(), name.payeeName(), transaction.originalName(), name.source().name(),
 				book.of(transaction).map(Payee::id).orElse(null),
-				book.of(transaction).map(Payee::isGeneric).orElse(Counterparty.isGeneric(key)));
+				book.of(transaction).map(Payee::isGeneric).orElse(Counterparty.isGeneric(key)), transaction.rawText());
 	}
 }

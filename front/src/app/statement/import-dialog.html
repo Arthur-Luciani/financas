@@ -68,7 +68,14 @@
               <div class="result-period">{{ periodLabel() }}</div>
               <div class="pill-neutral">Já importado</div>
             </div>
-            <div class="sub">Este mês já estava importado. Nada novo foi gravado, e nada foi duplicado.</div>
+            @if (r.archived) {
+              <div class="sub">
+                Este mês já estava importado, mas sem o arquivo original. Guardei o PDF e o texto de cada linha,
+                para dar para reler o mês se a leitura precisar de correção. Nada foi duplicado.
+              </div>
+            } @else {
+              <div class="sub">Este mês já estava importado. Nada novo foi gravado, e nada foi duplicado.</div>
+            }
             <div class="actions">
               <button class="btn btn-ghost" (click)="go(['/mes', r.period])">Ver {{ monthName(r.period) }}</button>
               <button class="btn btn-ghost" (click)="retry()">Importar outro</button>

@@ -122,6 +122,7 @@ classDiagram
         boolean extraordinary
         String note
         String title  "nome dado pelo usuário"
+        String rawText  "linhas do PDF, como vieram"
         counterpartyKey() String
         remembersByDefault() bool
     }
@@ -237,6 +238,9 @@ Pontos que não saltam aos olhos:
   pendente. `MANUAL` e `AUTO` ficam.
 - **`Transaction` é imutável:** `categorize()`, `withNote()` etc. devolvem uma nova
   instância, e o repositório grava.
+- **Os fatos do extrato ficam guardados** (ADR-0010): o PDF em `statement_file` (dentro
+  do banco, para entrar no backup) e o texto de cada movimentação em `raw_text`. Reenviar
+  o PDF de um mês importado antes disso guarda o arquivo e completa o texto, sem duplicar.
 - **`QuickNote` e `RecurringPayment` são valores de domínio, não tabelas.** A anotação
   acaba em `bank_transaction.note`; os recorrentes são recalculados a cada consulta.
 
@@ -321,11 +325,12 @@ sequenceDiagram
 ## 6. Modelo de dados (SQLite)
 
 Arquivo em `~/.financas/financas.db`, com o schema versionado pelo Flyway
-(`back/src/main/resources/db/migration`, V1 a V9).
+(`back/src/main/resources/db/migration`, V1 a V10).
 
 ```mermaid
 erDiagram
     statement ||--o{ bank_transaction : "tem"
+    statement ||--o| statement_file : "arquivo original"
     category ||--o{ bank_transaction : "categoriza"
     category ||--o{ category : "subcategorias (parent_id)"
     category ||--o{ payee : "categoria padrão"
@@ -341,6 +346,13 @@ erDiagram
         TEXT closing_balance
         TEXT file_hash "SHA-256 do PDF"
         TEXT imported_at
+    }
+
+    statement_file {
+        INTEGER statement_id PK "FK"
+        BLOB content "o PDF como foi enviado"
+        INTEGER size
+        TEXT stored_at
     }
 
     bank_transaction {
@@ -359,6 +371,7 @@ erDiagram
         INTEGER extraordinary "0/1"
         TEXT note "anotação do usuário"
         TEXT title "nome dado pelo usuário"
+        TEXT raw_text "linhas do PDF desta movimentação"
         TEXT created_at
     }
 
@@ -483,9 +496,9 @@ genérico (a não ser que uma regra dê nome a ela).
 | o resumo do mês | `application/transaction/GetMonthSummaryUseCase.java` |
 | recorrentes | `domain/recurring/RecurringDetector.java` |
 | anotações | `domain/transaction/QuickNote.java`, `application/transaction/AttachNotesUseCase.java` |
-| o schema | `back/src/main/resources/db/migration/V1..V9` |
+| o schema | `back/src/main/resources/db/migration/V1..V10` |
 
 ADRs: 0001 (arquitetura e fonte de dados) · 0002 (categorização e regras) ·
 0003 (subcategorias) · 0004 (Cofre e arquitetura da informação) · 0005 (formato pelo
 conteúdo) · 0006 (anotações) · 0007 (recorrentes) · 0008 (favorecidos e nomes) ·
-0009 (valor com sinal, backup e migrações).
+0009 (valor com sinal, backup e migrações) · 0010 (fatos e decisões).

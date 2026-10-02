@@ -14,6 +14,8 @@ export interface ImportResult {
   transactionCount: number;
   /** quantas ficaram para a revisao */
   pendingCount: number;
+  /** o PDF foi guardado agora (import novo, ou reenvio de um mes importado antes de guardar) */
+  archived: boolean;
   balanceCheck: {
     ok: boolean;
     expectedClosing: number;

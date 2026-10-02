@@ -18,9 +18,10 @@ import dev.financas.domain.transaction.TransactionKind;
  * @param documentNumber numero do documento no extrato; nulo quando o banco mostra "-"
  * @param amount         valor com sinal: negativo = saida, positivo = entrada
  * @param balanceAfter   saldo impresso ao fim do dia, so na ultima linha do dia; senao nulo
+ * @param rawText        as linhas do extrato desta movimentacao, como sairam do PDF
  */
 public record StatementLine(LocalDate postingDate, TransactionKind kind, String description, String counterparty,
-		LocalDate purchaseDate, String documentNumber, BigDecimal amount, BigDecimal balanceAfter) {
+		LocalDate purchaseDate, String documentNumber, BigDecimal amount, BigDecimal balanceAfter, String rawText) {
 
 	public StatementLine {
 		Objects.requireNonNull(postingDate, "postingDate must not be null");

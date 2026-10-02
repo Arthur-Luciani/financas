@@ -18,10 +18,12 @@ import dev.financas.domain.statement.BalanceCheck;
  * @param pendingCount     quantas ficaram para a revisao (0 se nada foi gravado)
  * @param balanceCheck     conferencia de saldos (relevante quando {@code BALANCE_MISMATCH})
  * @param warnings         avisos que nao impedem o import (ex.: mes faltando)
+ * @param archived         o arquivo do extrato foi guardado agora (num import novo, ou ao
+ *                         reenviar o PDF de um mes importado antes de guardar; ADR-0010)
  */
 public record ImportResult(Status status, String account, YearMonth period, BigDecimal openingBalance,
 		BigDecimal closingBalance, int transactionCount, int pendingCount, BalanceCheck balanceCheck,
-		List<ImportWarning> warnings) {
+		List<ImportWarning> warnings, boolean archived) {
 
 	public enum Status {
 		/** Lido, saldos conferidos e gravado. */
