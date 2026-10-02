@@ -111,6 +111,41 @@ public class ChangeRecorder {
 		}
 	}
 
+	/**
+	 * Anota a mudanca de fatos de uma transacao (reprocessar e o desfazer dele): nulo antes =
+	 * a linha entrou; nulo depois = saiu. No import nao anota: transacao nova do extrato nao
+	 * e mudanca a desfazer (desfazer um import nao apaga o mes).
+	 */
+	void factsChanged(long transactionId, Transaction before, Transaction after) {
+		Open current = this.current.get();
+		if (current != null && current.cause == ChangeCause.IMPORT) {
+			return;
+		}
+		if (before != null && after != null && sameFacts(before, after)
+				&& (current == null || !current.facts.containsKey(transactionId))) {
+			return; // fatos iguais
+		}
+		Open open = openFor("fatos da transacao " + transactionId);
+		ChangeBatch.FactChange earlier = open.facts.get(transactionId);
+		Transaction first = earlier != null ? earlier.before() : before;
+		boolean back = first == null ? after == null : after != null && sameFacts(first, after);
+		if (back) {
+			open.facts.remove(transactionId);
+		}
+		else {
+			open.facts.put(transactionId, new ChangeBatch.FactChange(transactionId, first, after));
+		}
+	}
+
+	/** Os fatos (o que o extrato diz, e a posicao nele) sao os mesmos? */
+	static boolean sameFacts(Transaction a, Transaction b) {
+		return a.statementId() == b.statementId() && a.sequence() == b.sequence() && a.date().equals(b.date())
+				&& Objects.equals(a.purchaseDate(), b.purchaseDate()) && a.kind() == b.kind()
+				&& a.description().equals(b.description()) && Objects.equals(a.counterparty(), b.counterparty())
+				&& Objects.equals(a.documentNumber(), b.documentNumber()) && a.amount().compareTo(b.amount()) == 0
+				&& Objects.equals(a.rawText(), b.rawText());
+	}
+
 	/** Anota a mudanca no cadastro de um favorecido (nulo antes = criado; nulo depois = removido). */
 	void payeeChanged(long payeeId, Payee before, Payee after) {
 		Open current = this.current.get();
@@ -154,18 +189,20 @@ public class ChangeRecorder {
 		private Long undoes;
 		private final Map<Long, ChangeBatch.TransactionChange> transactions = new LinkedHashMap<>();
 		private final Map<Long, ChangeBatch.PayeeChange> payees = new LinkedHashMap<>();
+		private final Map<Long, ChangeBatch.FactChange> facts = new LinkedHashMap<>();
 
 		Open(ChangeCause cause) {
 			this.cause = cause;
 		}
 
 		boolean isEmpty() {
-			return transactions.isEmpty() && payees.isEmpty();
+			return transactions.isEmpty() && payees.isEmpty() && facts.isEmpty();
 		}
 
 		ChangeBatch toBatch(Instant at) {
 			return new ChangeBatch(at, cause, summary != null ? summary : defaultSummary(), undoes,
-					List.copyOf(new ArrayList<>(transactions.values())), List.copyOf(new ArrayList<>(payees.values())));
+					List.copyOf(new ArrayList<>(transactions.values())), List.copyOf(new ArrayList<>(payees.values())),
+					List.copyOf(new ArrayList<>(facts.values())));
 		}
 
 		private String defaultSummary() {
@@ -178,6 +215,7 @@ public class ChangeRecorder {
 				case NOTES -> "Anotações";
 				case PAYEE -> "Favorecidos";
 				case UNDO -> "Desfazer";
+				case REPROCESS -> "Releitura de extrato";
 			} + (n == 0 ? "" : n == 1 ? " · 1 transação" : " · " + n + " transações");
 		}
 	}

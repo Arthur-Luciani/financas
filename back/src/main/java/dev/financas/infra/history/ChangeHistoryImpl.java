@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -23,11 +24,13 @@ import dev.financas.application.history.TransactionDecision;
 import dev.financas.domain.payee.Payee;
 import dev.financas.domain.payee.PayeeRule;
 import dev.financas.domain.transaction.CategorySource;
+import dev.financas.domain.transaction.Transaction;
+import dev.financas.domain.transaction.TransactionKind;
 
 /**
  * Implementacao do port {@link ChangeHistory} com {@link JdbcClient}. As tabelas sao so de
- * inclusao (o banco recusa UPDATE e DELETE, V11). O cadastro do favorecido e gravado como
- * fotografia JSON e remontado como {@link Payee} para desfazer.
+ * inclusao (o banco recusa UPDATE e DELETE, V11 e V13). O cadastro do favorecido e os fatos
+ * de uma transacao relida sao gravados como fotografia JSON e remontados para desfazer.
  */
 @Repository
 class ChangeHistoryImpl implements ChangeHistory {
@@ -90,6 +93,16 @@ class ChangeHistoryImpl implements ChangeHistory {
 				.param("a", toJson(change.after()))
 				.update();
 		}
+		for (ChangeBatch.FactChange change : batch.facts()) {
+			jdbc.sql("""
+					INSERT INTO transaction_fact_change (batch_id, transaction_id, before, after)
+					VALUES (:batch, :tx, :b, :a)""")
+				.param("batch", batchId)
+				.param("tx", change.transactionId())
+				.param("b", toJson(change.before()))
+				.param("a", toJson(change.after()))
+				.update();
+		}
 		return batchId;
 	}
 
@@ -136,8 +149,14 @@ class ChangeHistoryImpl implements ChangeHistory {
 							fromJson(payeeId, rs.getString("after"), s.at()));
 				})
 				.list();
+			List<ChangeBatch.FactChange> facts = jdbc
+				.sql("SELECT transaction_id, before, after FROM transaction_fact_change WHERE batch_id = :id ORDER BY id")
+				.param("id", batchId)
+				.query((rs, i) -> new ChangeBatch.FactChange(rs.getLong("transaction_id"),
+						transactionFromJson(rs.getString("before")), transactionFromJson(rs.getString("after"))))
+				.list();
 			return new StoredBatch(s.id(), s.at(), s.cause(), s.summary(), s.undoes(), s.undoneBy(), transactions,
-					payees);
+					payees, facts);
 		});
 	}
 
@@ -176,6 +195,14 @@ class ChangeHistoryImpl implements ChangeHistory {
 				rs.getInt("extraordinary_" + when) == 1, rs.getString("title_" + when), rs.getString("note_" + when));
 	}
 
+	private String toJson(Transaction transaction) {
+		return transaction == null ? null : json.writeValueAsString(TransactionSnapshot.of(transaction));
+	}
+
+	private Transaction transactionFromJson(String text) {
+		return text == null ? null : json.readValue(text, TransactionSnapshot.class).toDomain();
+	}
+
 	private String toJson(Payee payee) {
 		return payee == null ? null : json.writeValueAsString(PayeeSnapshot.of(payee));
 	}
@@ -190,6 +217,25 @@ class ChangeHistoryImpl implements ChangeHistory {
 		return Payee.reconstruct(payeeId, s.nickname(), s.defaultCategoryId(), s.self(), s.aliases(),
 				s.rules() == null ? List.of() : s.rules().stream().map(RuleSnapshot::toDomain).toList(), createdAt,
 				batchAt);
+	}
+
+	/** A fotografia completa de uma transacao (fatos e decisoes), como fica no historico. */
+	record TransactionSnapshot(long id, long statementId, int sequence, LocalDate date, LocalDate purchaseDate,
+			TransactionKind kind, String description, String counterparty, String documentNumber, BigDecimal amount,
+			Long categoryId, CategorySource categorySource, boolean extraordinary, String note, String title,
+			String rawText, Instant createdAt) {
+
+		static TransactionSnapshot of(Transaction t) {
+			return new TransactionSnapshot(t.id(), t.statementId(), t.sequence(), t.date(), t.purchaseDate(), t.kind(),
+					t.description(), t.counterparty(), t.documentNumber(), t.amount(), t.categoryId(), t.categorySource(),
+					t.extraordinary(), t.note(), t.title(), t.rawText(), t.createdAt());
+		}
+
+		Transaction toDomain() {
+			return Transaction.reconstruct(id, statementId, sequence, date, purchaseDate, kind, description,
+					counterparty, documentNumber, amount, categoryId, categorySource, extraordinary, note, title, rawText,
+					createdAt);
+		}
 	}
 
 	/** A fotografia do cadastro de um favorecido, como fica no historico. */

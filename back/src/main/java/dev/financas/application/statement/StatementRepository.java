@@ -11,6 +11,8 @@ public interface StatementRepository {
 
 	Statement save(Statement statement);
 
+	Optional<Statement> findById(long id);
+
 	Optional<Statement> findByAccountAndPeriod(String account, YearMonth period);
 
 	/** Extrato mais recente da conta com periodo anterior a {@code period}. */

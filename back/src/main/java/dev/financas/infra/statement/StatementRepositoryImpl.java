@@ -54,6 +54,11 @@ class StatementRepositoryImpl implements StatementRepository {
 	}
 
 	@Override
+	public Optional<Statement> findById(long id) {
+		return jdbcRepository.findById(id).map(StatementMapper::toDomain);
+	}
+
+	@Override
 	public Optional<Statement> findByAccountAndPeriod(String account, YearMonth period) {
 		return jdbcRepository.findByAccountAndPeriod(account, period.toString()).map(StatementMapper::toDomain);
 	}

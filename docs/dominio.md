@@ -248,6 +248,9 @@ Pontos que não saltam aos olhos:
 - **Os fatos do extrato ficam guardados** (ADR-0010): o PDF em `statement_file` (dentro
   do banco, para entrar no backup) e o texto de cada movimentação em `raw_text`. Reenviar
   o PDF de um mês importado antes disso guarda o arquivo e completa o texto, sem duplicar.
+  Reler o mês (`ReprocessStatementUseCase`) corrige os fatos com o leitor atual mantendo as
+  decisões; é um lote com os fatos de antes em `transaction_fact_change`, então dá para
+  desfazer.
 - **`QuickNote` e `RecurringPayment` são valores de domínio, não tabelas.** A anotação
   acaba em `bank_transaction.note`; os recorrentes são recalculados a cada consulta.
 
@@ -332,7 +335,7 @@ sequenceDiagram
 ## 6. Modelo de dados (SQLite)
 
 Arquivo em `~/.financas/financas.db`, com o schema versionado pelo Flyway
-(`back/src/main/resources/db/migration`, V1 a V12).
+(`back/src/main/resources/db/migration`, V1 a V13).
 
 ```mermaid
 erDiagram
@@ -447,6 +450,15 @@ erDiagram
         TEXT before "JSON; nulo = criado"
         TEXT after "JSON; nulo = removido"
     }
+
+    change_batch ||--o{ transaction_fact_change : "fatos (releitura)"
+
+    transaction_fact_change {
+        INTEGER batch_id FK
+        INTEGER transaction_id "sem FK"
+        TEXT before "JSON completo; nulo = linha nova"
+        TEXT after "JSON completo; nulo = linha que saiu"
+    }
 ```
 
 Convenções de armazenamento (`infra.config.JdbcConfig`):
@@ -528,7 +540,7 @@ genérico (a não ser que uma regra dê nome a ela).
 | o resumo do mês | `application/transaction/GetMonthSummaryUseCase.java` |
 | recorrentes | `domain/recurring/RecurringDetector.java` |
 | anotações | `domain/transaction/QuickNote.java`, `application/transaction/AttachNotesUseCase.java` |
-| o schema | `back/src/main/resources/db/migration/V1..V12` |
+| o schema | `back/src/main/resources/db/migration/V1..V13` |
 
 ADRs: 0001 (arquitetura e fonte de dados) · 0002 (categorização e regras) ·
 0003 (subcategorias) · 0004 (Cofre e arquitetura da informação) · 0005 (formato pelo

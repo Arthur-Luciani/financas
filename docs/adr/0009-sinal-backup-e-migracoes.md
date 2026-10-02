@@ -51,11 +51,20 @@ migrações foram feitos à mão.
 
 ## Como voltar uma release
 1. Parar o app.
-2. Copiar o backup `~/.financas/backups/financas-…-antes-V<n>.db` por cima de
+2. **Apagar `~/.financas/financas.db-wal` e `~/.financas/financas.db-shm`.** O banco roda
+   em modo WAL: gravações recentes ficam no `-wal` até irem para o `.db`. Um `-wal` que
+   sobra pode ser aplicado por cima do arquivo restaurado.
+3. Copiar o backup `~/.financas/backups/financas-…-antes-V<n>.db` por cima de
    `~/.financas/financas.db` (o que foi feito depois do backup se perde).
-3. Subir o jar da versão anterior.
+4. Subir o jar da versão anterior.
 
-Com a decisão 4, para voltar só o código (sem perder dados), basta o passo 3.
+Pelo mesmo motivo, **copiar só o `financas.db` com o app ligado não é backup**: perde o que
+ainda está no `-wal`. Os backups automáticos usam `VACUUM INTO`, que inclui o `-wal`; para
+uma cópia à mão, parar o app antes (ou usar a API de backup do SQLite). Os backups manuais
+feitos antes das V8 e V9 (`financas.antes-v8.db`, `financas.antes-v9.db`) foram copiados
+com o app ligado e podem não ter as últimas gravações daquele momento.
+
+Com a decisão 4, para voltar só o código (sem perder dados), basta o passo 4.
 
 ## Consequências
 - A partida dobrada explícita (transação com pernas, como GnuCash e Beancount) fica para

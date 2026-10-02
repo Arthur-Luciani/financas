@@ -64,6 +64,10 @@ financas/
 - **Extrato guardado (ADR-0010):** o PDF fica dentro do banco e cada transação guarda o
   texto original das suas linhas (o 📄 na gaveta mostra). Para um mês importado antes
   disso, reenvie o mesmo PDF: o app guarda o arquivo e completa o texto, sem duplicar.
+- **Reler extrato (ADR-0010):** na tela Extratos (Ajustes), "Reler" lê de novo o PDF
+  guardado com o leitor atual e mostra a diferença antes (linhas corrigidas, novas e que
+  saem). Aplicar mantém as categorias, nomes e anotações das linhas que continuam, e é
+  uma ação do histórico: dá para desfazer.
 - **Anotações rápidas (ADR-0006):** no import, cole as notas do mês ("390 aula de
   bateria"); o app associa pelo valor (e data, se houver). Valor repetido: você escolhe
   entre as candidatas. A anotação aparece na revisão, nas Transações, no Mês e na gaveta
@@ -94,6 +98,9 @@ financas/
 | Método | Rota | O que faz |
 |---|---|---|
 | `POST` | `/api/statements` (multipart `file`) | Importa um extrato; `status` = `IMPORTED` \| `ALREADY_IMPORTED` \| `BALANCE_MISMATCH` |
+| `GET` | `/api/statements` | Meses importados e se o PDF está guardado |
+| `GET` | `/api/statements/{id}/reprocess` | O que reler o mês mudaria (nada é gravado) |
+| `POST` | `/api/statements/{id}/reprocess` | Relê o mês (um lote no histórico, desfazível) |
 | `GET` | `/api/transactions?period=2026-08` | Transações do mês |
 | `GET` | `/api/transactions/summary?period=2026-08` | Gasto por categoria, entradas e pendentes |
 | `POST` | `/api/notes/{period}` | Associa as anotações coladas às transações do mês |
@@ -145,8 +152,9 @@ Os dados ficam em `%USERPROFILE%\.financas\financas.db`. Para usar outro arquivo
 
 Antes de cada migração do banco, o app faz um backup em
 `%USERPROFILE%\.financas\backups\` (guarda os 5 mais recentes). Para voltar uma release:
-parar o app, copiar o backup `financas-…-antes-V<n>.db` por cima de `financas.db` e subir o
-jar anterior (ADR-0009).
+parar o app, apagar `financas.db-wal` e `financas.db-shm`, copiar o backup
+`financas-…-antes-V<n>.db` por cima de `financas.db` e subir o jar anterior (ADR-0009). Com o
+app ligado, copiar só o `financas.db` não é backup: o que está no `-wal` fica de fora.
 
 ### Front em modo dev
 

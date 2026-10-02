@@ -15,7 +15,8 @@ import dev.financas.domain.transaction.Transaction;
 /**
  * O repositorio de transacoes que os casos de uso recebem: grava pelo repositorio de
  * verdade e anota no historico o antes e o depois das decisoes de cada transacao ja
- * existente (ADR-0010). Transacao nova (vinda do extrato) nao entra: e um fato.
+ * existente e, fora do import, dos fatos (linhas que mudam, entram ou saem ao reler o
+ * extrato; ADR-0010).
  */
 @Primary
 @Component
@@ -37,7 +38,22 @@ class RecordingTransactionRepository implements TransactionRepository {
 		if (before != null) {
 			recorder.transactionChanged(before, saved);
 		}
+		recorder.factsChanged(saved.id(), before, saved);
 		return saved;
+	}
+
+	@Override
+	public void deleteById(long id) {
+		Optional<Transaction> before = delegate.findById(id);
+		delegate.deleteById(id);
+		before.ifPresent(t -> recorder.factsChanged(id, t, null));
+	}
+
+	@Override
+	public Transaction restore(Transaction transaction) {
+		Transaction restored = delegate.restore(transaction);
+		recorder.factsChanged(restored.id(), null, restored);
+		return restored;
 	}
 
 	@Override

@@ -4,6 +4,7 @@ import java.time.YearMonth;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.data.jdbc.core.JdbcAggregateTemplate;
 import org.springframework.stereotype.Repository;
 
 import dev.financas.application.transaction.TransactionRepository;
@@ -15,9 +16,22 @@ import dev.financas.domain.transaction.Transaction;
 class TransactionRepositoryImpl implements TransactionRepository {
 
 	private final SpringDataTransactionRepository jdbcRepository;
+	private final JdbcAggregateTemplate template;
 
-	TransactionRepositoryImpl(SpringDataTransactionRepository jdbcRepository) {
+	TransactionRepositoryImpl(SpringDataTransactionRepository jdbcRepository, JdbcAggregateTemplate template) {
 		this.jdbcRepository = jdbcRepository;
+		this.template = template;
+	}
+
+	@Override
+	public void deleteById(long id) {
+		jdbcRepository.deleteById(id);
+	}
+
+	/** {@code insert} grava com o id que a transacao ja tem (o save trataria como atualizacao). */
+	@Override
+	public Transaction restore(Transaction transaction) {
+		return TransactionMapper.toDomain(template.insert(TransactionMapper.toEntity(transaction)));
 	}
 
 	@Override
