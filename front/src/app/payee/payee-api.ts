@@ -68,22 +68,22 @@ export class PayeeApi {
     return this.http.post<{ id: number }>('/api/payees', { key });
   }
 
-  update(id: number, changes: PayeeChanges): Observable<{ changed: number }> {
-    return this.http.put<{ changed: number }>(`/api/payees/${id}`, changes);
+  update(id: number, changes: PayeeChanges): Observable<{ changed: number; batchId: number | null }> {
+    return this.http.put<{ changed: number; batchId: number | null }>(`/api/payees/${id}`, changes);
   }
 
   /** Junta neste o dono de `key` (outro favorecido ou chave sem cadastro). */
-  merge(id: number, key: string): Observable<{ changed: number }> {
-    return this.http.post<{ changed: number }>(`/api/payees/${id}/merge`, { key });
+  merge(id: number, key: string): Observable<{ changed: number; batchId: number | null }> {
+    return this.http.post<{ changed: number; batchId: number | null }>(`/api/payees/${id}/merge`, { key });
   }
 
   /** Troca as regras; a ordem e a prioridade. */
-  setRules(id: number, rules: PayeeRule[]): Observable<{ changed: number }> {
-    return this.http.put<{ changed: number }>(`/api/payees/${id}/rules`, rules);
+  setRules(id: number, rules: PayeeRule[]): Observable<{ changed: number; batchId: number | null }> {
+    return this.http.put<{ changed: number; batchId: number | null }>(`/api/payees/${id}/rules`, rules);
   }
 
   /** Separa um nome do extrato. */
-  split(id: number, key: string): Observable<{ changed: number }> {
-    return this.http.delete<{ changed: number }>(`/api/payees/${id}/aliases/${encodeURIComponent(key)}`);
+  split(id: number, key: string): Observable<{ changed: number; batchId: number | null }> {
+    return this.http.delete<{ changed: number; batchId: number | null }>(`/api/payees/${id}/aliases/${encodeURIComponent(key)}`);
   }
 }

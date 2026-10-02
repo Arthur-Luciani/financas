@@ -1,20 +1,38 @@
 import { Component, Injectable, inject, signal } from '@angular/core';
 
+/** Botao opcional do aviso ("Desfazer"). */
+export interface ToastAction {
+  label: string;
+  run: () => void;
+}
+
 export interface ToastMessage {
   text: string;
   detail: string;
+  action?: ToastAction;
 }
 
-/** Aviso curto no rodape ("Regra corrigida · 4 transações atualizadas"), que some sozinho. */
+/**
+ * Aviso curto no rodape ("Regra corrigida · 4 transações atualizadas"), que some sozinho.
+ * Com acao (ex.: "Desfazer"), fica mais tempo na tela.
+ */
 @Injectable({ providedIn: 'root' })
 export class ToastStore {
   readonly message = signal<ToastMessage | null>(null);
   private timer: ReturnType<typeof setTimeout> | undefined;
 
-  show(text: string, detail = ''): void {
+  show(text: string, detail = '', action?: ToastAction): void {
     clearTimeout(this.timer);
-    this.message.set({ text, detail });
-    this.timer = setTimeout(() => this.message.set(null), 3600);
+    this.message.set({ text, detail, action });
+    this.timer = setTimeout(() => this.message.set(null), action ? 8000 : 3600);
+  }
+
+  /** Roda a acao do aviso e o fecha. */
+  act(): void {
+    const action = this.message()?.action;
+    clearTimeout(this.timer);
+    this.message.set(null);
+    action?.run();
   }
 }
 
@@ -26,6 +44,9 @@ export class ToastStore {
         <strong>{{ m.text }}</strong>
         @if (m.detail) {
           <span>{{ m.detail }}</span>
+        }
+        @if (m.action; as a) {
+          <button (click)="store.act()">{{ a.label }}</button>
         }
       </div>
     }
@@ -53,6 +74,20 @@ export class ToastStore {
     }
     span {
       color: #c9c6bd;
+    }
+    button {
+      margin-left: 6px;
+      border: 0;
+      background: transparent;
+      color: #e8c98a;
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 0;
+      white-space: nowrap;
+    }
+    button:hover {
+      text-decoration: underline;
     }
   `,
 })

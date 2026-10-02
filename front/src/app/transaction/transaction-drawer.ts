@@ -1,14 +1,13 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Observable, map, of, switchMap } from 'rxjs';
 
 import { CategoryStore } from '../category/category-store';
 import { OverviewStore } from '../overview/overview-store';
 import { formatBrl, formatDayMonth, formatMoney, parseMoney } from '../shared/format';
-import { ToastStore } from '../shared/toast';
 import { KIND_LABELS, MAX_TITLE_LENGTH, Transaction, TransactionApi } from './transaction-api';
 import { CAUSE_LABELS, Decision, HistoryApi, TransactionEntry, formatDateTime } from '../history/history-api';
+import { UndoService } from '../history/undo';
 import { autoExplanation, classify } from './transaction-view';
 
 /** Abre a gaveta de correcao de qualquer tela (Mes, Transacoes). */
@@ -62,7 +61,7 @@ interface Draft {
 export class TransactionDrawer {
   private readonly api = inject(TransactionApi);
   private readonly overview = inject(OverviewStore);
-  private readonly toast = inject(ToastStore);
+  private readonly undoService = inject(UndoService);
   protected readonly drawer = inject(TransactionDrawerStore);
   protected readonly categories = inject(CategoryStore);
 
@@ -292,40 +291,32 @@ export class TransactionDrawer {
     const name = d.name.trim();
     const withName = this.nameChanged();
     const withCategory = this.categoryChanged(t, d);
-    const name$: Observable<Transaction | null> = withName
-      ? this.api.rename(t.id, name, always ? 'PAYEE' : 'ONLY_THIS')
-      : of(null);
+    const categoryId = withCategory ? (d.categoryId as number) : null;
     this.saving.set(true);
-
-    if (!withCategory) {
-      name$.subscribe({
-        next: (renamed) => {
-          const shown = renamed?.name ?? t.name;
-          if (always) {
-            this.done(name ? `Apelido salvo: ${shown}` : `Apelido removido: ${t.originalName}`, 'Vale para todas as transações do favorecido.');
-          } else {
-            this.done(name ? `Nome salvo: ${shown}` : `Nome removido: ${shown}`, 'Só esta transação.');
-          }
-        },
-        error: (e: HttpErrorResponse) => this.fail(e),
-      });
-      return;
-    }
-
-    const categoryId = d.categoryId as number;
-    name$
-      .pipe(switchMap((renamed) =>
-        this.api.recategorize(t.id, { categoryId, extraordinary: d.extraordinary, updateRule: always }).pipe(
-          map((r) => ({ changed: r.changed, shown: renamed?.name ?? t.name })),
-        ),
-      ))
+    this.api
+      .correct(t.id, {
+        name: withName ? name : null,
+        nameScope: always ? 'PAYEE' : 'ONLY_THIS',
+        categoryId,
+        extraordinary: d.extraordinary,
+        updateRule: always,
+      })
       .subscribe({
-        next: ({ changed, shown }) => {
+        next: (r) => {
+          const shown = withName ? name || t.originalName : t.name;
+          if (categoryId === null) {
+            if (always) {
+              this.done(name ? `Apelido salvo: ${shown}` : `Apelido removido: ${t.originalName}`, 'Vale para todas as transações do favorecido.', r.batchId);
+            } else {
+              this.done(name ? `Nome salvo: ${shown}` : `Nome removido: ${t.originalName}`, 'Só esta transação.', r.batchId);
+            }
+            return;
+          }
           const label = this.categories.label(categoryId);
           if (always) {
-            this.done(`Sempre: ${shown} → ${label}`, this.changedText(changed));
+            this.done(`Sempre: ${shown} → ${label}`, this.changedText(r.changed), r.batchId);
           } else {
-            this.done(`${shown} → ${label}`, 'Só esta transação.');
+            this.done(`${shown} → ${label}`, 'Só esta transação.', r.batchId);
           }
         },
         error: (e: HttpErrorResponse) => this.fail(e),
@@ -352,7 +343,7 @@ export class TransactionDrawer {
       .subscribe({
         next: (r) => {
           const what = [title, categoryId === null ? null : this.categories.label(categoryId)].filter(Boolean).join(' · ');
-          this.done(`Regra: ${t.payeeName} ${this.describeCondition(c)} → ${what}`, this.changedText(r.changed));
+          this.done(`Regra: ${t.payeeName} ${this.describeCondition(c)} → ${what}`, this.changedText(r.changed), r.batchId);
         },
         error: (e: HttpErrorResponse) => this.fail(e),
       });
@@ -373,8 +364,9 @@ export class TransactionDrawer {
     return changed === 1 ? '1 transação atualizada.' : `${changed} transações atualizadas.`;
   }
 
-  private done(text: string, detail: string): void {
-    this.toast.show(text, detail);
+  /** Fecha a gaveta e avisa, com "Desfazer" para o lote da acao (ADR-0010). */
+  private done(text: string, detail: string, batchId: number | null): void {
+    this.undoService.offer(text, detail, batchId);
     this.saving.set(false);
     this.close();
     this.overview.refresh();

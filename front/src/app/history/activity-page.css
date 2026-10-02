@@ -26,7 +26,7 @@
 
 .batch {
   display: grid;
-  grid-template-columns: 48px 100px minmax(0, 1fr) auto;
+  grid-template-columns: 48px 100px minmax(0, 1fr) auto 84px;
   align-items: center;
   gap: 12px;
   padding: 10px 0;
@@ -74,9 +74,32 @@
   white-space: nowrap;
 }
 
+.undo {
+  justify-self: end;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--ink-body);
+  border-radius: var(--radius);
+  padding: 4px 10px;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.undo:hover {
+  border-color: var(--ink-muted);
+  color: var(--ink);
+}
+
+.undone {
+  justify-self: end;
+  font-size: 12px;
+  color: var(--ink-faint);
+  font-style: italic;
+}
+
 @media (max-width: 700px) {
   .batch {
-    grid-template-columns: 48px minmax(0, 1fr);
+    grid-template-columns: 48px minmax(0, 1fr) 84px;
   }
 
   .cause,

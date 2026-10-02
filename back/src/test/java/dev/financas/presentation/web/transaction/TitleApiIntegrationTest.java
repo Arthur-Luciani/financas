@@ -74,18 +74,16 @@ class TitleApiIntegrationTest {
 		Map<String, Object> pessoa = find(client, "Pessoa Exemplo");
 		setTitle(client, id(pessoa), "Presente");
 		Map<String, Object> decision = review(client, id(pessoa), "Churrasco");
-		assertThat(decision.get("titleChanged")).isEqualTo(true);
-		assertThat(decision.get("previousTitle")).isEqualTo("Presente");
 		assertThat(find(client, "Pessoa Exemplo").get("name")).isEqualTo("Churrasco");
 
-		client.post().uri("/api/review/undo").body(decision).retrieve().toBodilessEntity();
+		client.post().uri("/api/history/" + decision.get("batchId") + "/undo").retrieve().toBodilessEntity();
 		Map<String, Object> undone = find(client, "Pessoa Exemplo");
 		assertThat(undone.get("title")).isEqualTo("Presente");
 		assertThat(undone.get("categoryId")).isNull();
 
 		// sem title na revisao, o nome nao muda
 		Map<String, Object> untouched = review(client, id(pessoa), null);
-		assertThat(untouched.get("titleChanged")).isEqualTo(false);
+		assertThat(untouched.get("batchId")).isNotNull();
 		assertThat(find(client, "Pessoa Exemplo").get("title")).isEqualTo("Presente");
 	}
 

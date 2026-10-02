@@ -3,7 +3,6 @@ package dev.financas.presentation.web.review;
 import java.time.YearMonth;
 import java.util.List;
 
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -12,18 +11,18 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import dev.financas.application.history.ChangeRecorder;
 import dev.financas.application.payee.GetPayeeBookUseCase;
 import dev.financas.application.review.CategorizeInReviewUseCase;
 import dev.financas.application.review.ListPendingUseCase;
 import dev.financas.application.review.ReviewResult;
-import dev.financas.application.review.UndoReviewUseCase;
 import dev.financas.domain.payee.PayeeBook;
 import dev.financas.domain.transaction.Transaction;
 import dev.financas.presentation.web.transaction.TransactionResponse;
 
 /**
- * Adapter HTTP da fila de revisao. O corpo devolvido por {@code POST /{id}} e exatamente
- * o que {@code POST /undo} recebe para desfazer a decisao.
+ * Adapter HTTP da fila de revisao. Desfazer uma decisao e desfazer o lote dela no
+ * historico.
  */
 @RestController
 @RequestMapping("/api/review")
@@ -31,15 +30,15 @@ public class ReviewController {
 
 	private final ListPendingUseCase listPendingUseCase;
 	private final CategorizeInReviewUseCase categorizeInReviewUseCase;
-	private final UndoReviewUseCase undoReviewUseCase;
+	private final ChangeRecorder recorder;
 	private final GetPayeeBookUseCase getPayeeBookUseCase;
 
 	public ReviewController(ListPendingUseCase listPendingUseCase,
-			CategorizeInReviewUseCase categorizeInReviewUseCase, UndoReviewUseCase undoReviewUseCase,
+			CategorizeInReviewUseCase categorizeInReviewUseCase, ChangeRecorder recorder,
 			GetPayeeBookUseCase getPayeeBookUseCase) {
 		this.listPendingUseCase = listPendingUseCase;
 		this.categorizeInReviewUseCase = categorizeInReviewUseCase;
-		this.undoReviewUseCase = undoReviewUseCase;
+		this.recorder = recorder;
 		this.getPayeeBookUseCase = getPayeeBookUseCase;
 	}
 
@@ -50,16 +49,19 @@ public class ReviewController {
 		return listPendingUseCase.execute(period).stream().map(t -> PendingResponse.from(t, book)).toList();
 	}
 
+	/**
+	 * Decide uma pendente. Responde quais sairam da fila e o lote do historico, que e o que a
+	 * tela desfaz ({@code POST /api/history/{batchId}/undo}).
+	 */
 	@PostMapping("/{transactionId}")
-	public ReviewResult categorize(@PathVariable long transactionId, @RequestBody CategorizeRequest request) {
-		return categorizeInReviewUseCase.execute(new CategorizeInReviewUseCase.Command(transactionId,
+	public ReviewResponse categorize(@PathVariable long transactionId, @RequestBody CategorizeRequest request) {
+		ReviewResult result = categorizeInReviewUseCase.execute(new CategorizeInReviewUseCase.Command(transactionId,
 				request.categoryId(), request.extraordinary(), request.scopeOrRemember(), request.title()));
+		return new ReviewResponse(result.transactionIds(), result.remembered(), recorder.lastBatchId());
 	}
 
-	@PostMapping("/undo")
-	public ResponseEntity<Void> undo(@RequestBody ReviewResult decision) {
-		undoReviewUseCase.execute(decision);
-		return ResponseEntity.noContent().build();
+	/** @param batchId o lote do historico desta decisao (para desfazer) */
+	public record ReviewResponse(List<Long> transactionIds, boolean remembered, Long batchId) {
 	}
 
 	/**

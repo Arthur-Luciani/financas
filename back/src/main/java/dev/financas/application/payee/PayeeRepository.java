@@ -20,6 +20,12 @@ public interface PayeeRepository {
 
 	void deleteById(long id);
 
+	/**
+	 * Grava o favorecido com o id que ele ja tem, recriando-o se nao existe mais (desfazer
+	 * uma juncao ou um cadastro apagado, ADR-0010).
+	 */
+	Payee restore(Payee payee);
+
 	/** Todos os favorecidos, indexados pelos nomes do extrato. */
 	default PayeeBook book() {
 		return PayeeBook.of(findAll());

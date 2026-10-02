@@ -9,9 +9,10 @@ import dev.financas.domain.payee.Payee;
  * Um lote do historico: uma acao do usuario ou do app e tudo o que ela mudou (ADR-0010).
  *
  * @param summary texto para a tela ("Revisão: Futebol → Hobbies › Futebol")
+ * @param undoes  o lote que este desfaz; nulo se nao e um desfazer
  */
-public record ChangeBatch(Instant at, ChangeCause cause, String summary, List<TransactionChange> transactions,
-		List<PayeeChange> payees) {
+public record ChangeBatch(Instant at, ChangeCause cause, String summary, Long undoes,
+		List<TransactionChange> transactions, List<PayeeChange> payees) {
 
 	/** As decisoes de uma transacao antes e depois do lote. */
 	public record TransactionChange(long transactionId, TransactionDecision before, TransactionDecision after) {

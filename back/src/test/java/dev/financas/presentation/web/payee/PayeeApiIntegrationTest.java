@@ -54,7 +54,7 @@ class PayeeApiIntegrationTest {
 
 		// revisao com "lembrar" e um nome: cadastra o favorecido, e o nome vira apelido
 		Map<String, Object> decision = review(client, id(find(client, "Pessoa Exemplo")), HOBBIES, true, "Futebol");
-		assertThat(decision.get("payeeChange")).isNotNull();
+		assertThat(decision.get("remembered")).isEqualTo(true);
 		Map<String, Object> pessoa = find(client, "Pessoa Exemplo");
 		assertThat(pessoa.get("name")).isEqualTo("Futebol");
 		assertThat(pessoa.get("nameSource")).isEqualTo("NICKNAME");
@@ -62,7 +62,7 @@ class PayeeApiIntegrationTest {
 		assertThat(entry(client, "PESSOA EXEMPLO").get("defaultCategoryId")).isEqualTo((int) HOBBIES);
 
 		// desfazer apaga o cadastro criado pela decisao
-		client.post().uri("/api/review/undo").body(decision).retrieve().toBodilessEntity();
+		client.post().uri("/api/history/" + decision.get("batchId") + "/undo").retrieve().toBodilessEntity();
 		assertThat(entry(client, "PESSOA EXEMPLO").get("id")).isNull();
 		pessoa = find(client, "Pessoa Exemplo");
 		assertThat(pessoa.get("name")).isEqualTo("Pessoa Exemplo");

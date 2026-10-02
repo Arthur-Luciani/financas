@@ -93,7 +93,8 @@ class HistoryApiIntegrationTest {
 		assertThat(((Map<?, ?>) first.get("after")).get("source")).isEqualTo("MANUAL");
 
 		// mudanca de cadastro na tela Favorecidos
-		long payee = ((Number) ((Map<?, ?>) decision.get("payeeChange")).get("payeeId")).longValue();
+		assertThat(decision.get("remembered")).isEqualTo(true);
+		long payee = ((Number) find(client, "Pessoa Exemplo").get("payeeId")).longValue();
 		Map<String, Object> self = new HashMap<>();
 		self.put("nickname", "Eu");
 		self.put("defaultCategoryId", null);

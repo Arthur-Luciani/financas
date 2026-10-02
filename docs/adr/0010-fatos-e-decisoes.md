@@ -1,7 +1,7 @@
 # ADR-0010: Separar fatos de decisões — extrato guardado e histórico de decisões
 
 ## Status
-Aceito (2026-10-02). Continua o ADR-0009. Entregas 1 e 2 feitas.
+Aceito (2026-10-02). Continua o ADR-0009. Entregas 1, 2 e 3 feitas.
 
 ## Contexto
 Uma transação do Cofre mistura dois tipos de dado na mesma linha de `bank_transaction`:
@@ -120,8 +120,18 @@ funcionando com o banco novo.
    gaveta troca a correção pela linha do tempo; tela Atividade em Ajustes (só leitura).
    `transaction_change` não tem FK para `bank_transaction`, para o histórico sobreviver a
    uma linha que some ao reprocessar.
-3. **Desfazer:** desfazer qualquer lote sem conflito, substituindo o desfazer próprio da
-   revisão.
+3. **Desfazer** (feita). `POST /api/history/{id}/undo`: o conflito é pelo **estado**
+   (cada transação e favorecido do lote precisa estar como o lote deixou); com conflito,
+   409 com os lotes posteriores que mexeram nas mesmas coisas. Sem conflito, os "antes"
+   voltam num lote `UNDO` ligado ao desfeito (`undoes_batch_id`, V12), favorecidos
+   primeiro (os que mudaram, depois sai o criado, por fim volta o apagado com o mesmo id,
+   `PayeeRepository.restore`). Desfazer um desfazer é refazer, e os resumos não encadeiam
+   prefixos. O desfazer próprio da revisão (`/api/review/undo` e `UndoReviewUseCase`)
+   saiu: as respostas da revisão, da gaveta e de Favorecidos trazem o `batchId`
+   (`ChangeRecorder.lastBatchId`), e o aviso oferece "Desfazer". A gaveta salva nome e
+   categoria numa chamada só (`POST /api/transactions/{id}/correction`), um lote só.
+   Limite: salvar cadastro e regras juntos na tela Favorecidos ainda são dois lotes (o
+   "Desfazer" do aviso desfaz o último).
 4. **Reprocessar extrato:** a releitura com a diferença antes de aplicar.
 
 ## Consequências

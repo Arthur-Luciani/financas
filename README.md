@@ -57,7 +57,10 @@ financas/
   (`santander:0938/...`).
 - **Histórico (ADR-0010):** cada ação (revisão, correção, Favorecidos, import, anotação)
   fica registrada com o antes e o depois. O 🕘 na gaveta mostra a linha do tempo da
-  transação; a tela Atividade lista as ações, do mais novo para o mais velho.
+  transação; a tela Atividade lista as ações, do mais novo para o mais velho, com
+  **Desfazer** em qualquer uma que não tenha sido mexida depois (senão o aviso diz qual
+  desfazer antes). Desfazer um desfazer é refazer. O aviso depois de salvar na gaveta, na
+  revisão (`Z`) e em Favorecidos também oferece "Desfazer".
 - **Extrato guardado (ADR-0010):** o PDF fica dentro do banco e cada transação guarda o
   texto original das suas linhas (o 📄 na gaveta mostra). Para um mês importado antes
   disso, reenvie o mesmo PDF: o app guarda o arquivo e completa o texto, sem duplicar.
@@ -112,8 +115,9 @@ financas/
 | `PATCH` | `/api/categories/{id}` | Renomeia (`name`) e/ou arquiva/restaura (`archived`) |
 | `POST` | `/api/categories/{id}/move` | Reordena (`direction`: `UP` \| `DOWN`) |
 | `GET` | `/api/review/pending?period=2026-08` | Fila de revisão do mês |
-| `POST` | `/api/review/{id}` | Categoriza na revisão (`remember` cria a regra) |
-| `POST` | `/api/review/undo` | Desfaz a decisão (recebe o corpo devolvido pelo POST acima) |
+| `POST` | `/api/review/{id}` | Categoriza na revisão (`scope` `ONLY_THIS` / `PAYEE` / `AMOUNT`); responde o `batchId` |
+| `POST` | `/api/history/{batchId}/undo` | Desfaz um lote do histórico (409 com os lotes a desfazer antes, se algo mudou depois) |
+| `POST` | `/api/transactions/{id}/correction` | Correção da gaveta (nome e categoria) num lote só |
 | `GET` | `/api/overview` | Meses (e buracos), a importar, a revisar por mês, nº de regras |
 | `GET` | `/api/recurring?period=2026-09` | Recorrentes vistos a partir do mês |
 | `POST` | `/api/recurring/ignore` / `restore` | "Não é recorrente" e desfazer |

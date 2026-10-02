@@ -242,7 +242,9 @@ Pontos que não saltam aos olhos:
   import, anotação) é um lote em `change_batch` com o antes e o depois de cada transação e
   de cada favorecido. As tabelas do histórico são só de inclusão (o banco recusa alterar).
   Os casos de uso abrem o lote com `ChangeRecorder.within`; os repositórios que eles
-  recebem anotam as mudanças; mudar uma decisão fora de um lote é erro.
+  recebem anotam as mudanças; mudar uma decisão fora de um lote é erro. **Desfazer** um
+  lote aplica os "antes" num lote novo (`UNDO`, ligado por `undoes_batch_id`), desde que
+  nada do lote tenha mudado depois.
 - **Os fatos do extrato ficam guardados** (ADR-0010): o PDF em `statement_file` (dentro
   do banco, para entrar no backup) e o texto de cada movimentação em `raw_text`. Reenviar
   o PDF de um mês importado antes disso guarda o arquivo e completa o texto, sem duplicar.
@@ -330,7 +332,7 @@ sequenceDiagram
 ## 6. Modelo de dados (SQLite)
 
 Arquivo em `~/.financas/financas.db`, com o schema versionado pelo Flyway
-(`back/src/main/resources/db/migration`, V1 a V11).
+(`back/src/main/resources/db/migration`, V1 a V12).
 
 ```mermaid
 erDiagram
@@ -426,6 +428,7 @@ erDiagram
 
     change_batch {
         INTEGER id PK
+        INTEGER undoes_batch_id FK "o lote que este desfaz"
         TEXT at
         TEXT cause "IMPORT | STARTUP | REVIEW | DRAWER | NOTES | PAYEE | UNDO"
         TEXT summary "Revisão: Futebol → Hobbies › Futebol"
@@ -525,7 +528,7 @@ genérico (a não ser que uma regra dê nome a ela).
 | o resumo do mês | `application/transaction/GetMonthSummaryUseCase.java` |
 | recorrentes | `domain/recurring/RecurringDetector.java` |
 | anotações | `domain/transaction/QuickNote.java`, `application/transaction/AttachNotesUseCase.java` |
-| o schema | `back/src/main/resources/db/migration/V1..V11` |
+| o schema | `back/src/main/resources/db/migration/V1..V12` |
 
 ADRs: 0001 (arquitetura e fonte de dados) · 0002 (categorização e regras) ·
 0003 (subcategorias) · 0004 (Cofre e arquitetura da informação) · 0005 (formato pelo

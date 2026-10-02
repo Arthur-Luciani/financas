@@ -43,6 +43,14 @@ class RecordingPayeeRepository implements PayeeRepository {
 	}
 
 	@Override
+	public Payee restore(Payee payee) {
+		Payee before = delegate.findById(payee.id()).orElse(null);
+		Payee saved = delegate.restore(payee);
+		recorder.payeeChanged(saved.id(), before, saved);
+		return saved;
+	}
+
+	@Override
 	public Optional<Payee> findById(long id) {
 		return delegate.findById(id);
 	}
