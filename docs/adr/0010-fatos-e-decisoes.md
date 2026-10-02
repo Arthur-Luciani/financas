@@ -1,7 +1,7 @@
 # ADR-0010: Separar fatos de decisões — extrato guardado e histórico de decisões
 
 ## Status
-Aceito (2026-10-02). Continua o ADR-0009. Entrega 1 feita.
+Aceito (2026-10-02). Continua o ADR-0009. Entregas 1 e 2 feitas.
 
 ## Contexto
 Uma transação do Cofre mistura dois tipos de dado na mesma linha de `bank_transaction`:
@@ -109,9 +109,18 @@ funcionando com o banco novo.
    quando as linhas batem por posição, data e valor); "como estava no extrato" num balão
    (📄) no cabeçalho da gaveta, sem ocupar altura. O resultado do import ganhou
    `archived`.
-2. **Histórico:** as três tabelas, o registrador nos casos de uso que mudam decisões ou o
-   cadastro, o histórico na gaveta e a tela Atividade (só leitura).
-3. **Desfazer:** desfazer lote (pela *escolha B*), substituindo o desfazer próprio da
+2. **Histórico** (feita). As três tabelas (V11), com gatilhos que recusam `UPDATE` e
+   `DELETE`. O registrador (`ChangeRecorder`) abre um lote em cada ponto de entrada
+   (`within(REVIEW, …)` etc.; um lote dentro de outro entra no de fora) e os repositórios
+   de transações e favorecidos que os casos de uso recebem (`RecordingTransactionRepository`,
+   `RecordingPayeeRepository`, decorando os de JDBC) anotam o antes e o depois de cada
+   gravação. Várias gravações da mesma transação viram uma mudança; o que voltou ao que
+   era e o lote vazio não entram; **mudar uma decisão fora de um lote é erro**, para nenhum
+   caminho escapar. `GET /api/history` e `GET /api/transactions/{id}/history`; o 🕘 na
+   gaveta troca a correção pela linha do tempo; tela Atividade em Ajustes (só leitura).
+   `transaction_change` não tem FK para `bank_transaction`, para o histórico sobreviver a
+   uma linha que some ao reprocessar.
+3. **Desfazer:** desfazer qualquer lote sem conflito, substituindo o desfazer próprio da
    revisão.
 4. **Reprocessar extrato:** a releitura com a diferença antes de aplicar.
 

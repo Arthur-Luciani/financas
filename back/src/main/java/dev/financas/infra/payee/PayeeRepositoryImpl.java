@@ -10,7 +10,7 @@ import dev.financas.application.payee.PayeeRepository;
 import dev.financas.domain.payee.Payee;
 
 /** Implementacao do port {@link PayeeRepository} via Spring Data JDBC. */
-@Repository
+@Repository("jdbcPayeeRepository")
 class PayeeRepositoryImpl implements PayeeRepository {
 
 	private final SpringDataPayeeRepository jdbcRepository;

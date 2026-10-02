@@ -11,6 +11,8 @@ import java.util.Set;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import dev.financas.application.history.ChangeCause;
+import dev.financas.application.history.ChangeRecorder;
 import dev.financas.application.payee.PayeeReclassifier;
 import dev.financas.domain.transaction.CategorySource;
 import dev.financas.domain.transaction.Transaction;
@@ -38,15 +40,22 @@ public class AutoCategorizer {
 
 	private final TransactionRepository transactionRepository;
 	private final PayeeReclassifier payeeReclassifier;
+	private final ChangeRecorder recorder;
 
-	public AutoCategorizer(TransactionRepository transactionRepository, PayeeReclassifier payeeReclassifier) {
+	public AutoCategorizer(TransactionRepository transactionRepository, PayeeReclassifier payeeReclassifier,
+			ChangeRecorder recorder) {
 		this.transactionRepository = transactionRepository;
 		this.payeeReclassifier = payeeReclassifier;
+		this.recorder = recorder;
 	}
 
 	/** @return quantas transacoes pendentes foram categorizadas */
 	@Transactional
 	public int categorizePending() {
+		return recorder.within(ChangeCause.STARTUP, () -> categorizePendingRecorded());
+	}
+
+	private int categorizePendingRecorded() {
 		PayeeReclassifier.Suggester suggester = payeeReclassifier.suggester();
 		long notSpending = suggester.notSpendingId();
 
@@ -69,6 +78,8 @@ public class AutoCategorizer {
 		}
 
 		transactionRepository.saveAll(List.copyOf(changed.values()));
+		recorder.describe("Categorização automática: " + changed.size()
+				+ (changed.size() == 1 ? " transação" : " transações"));
 		return changed.size();
 	}
 

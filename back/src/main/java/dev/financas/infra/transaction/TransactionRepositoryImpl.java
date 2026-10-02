@@ -11,7 +11,7 @@ import dev.financas.domain.transaction.CategorySource;
 import dev.financas.domain.transaction.Transaction;
 
 /** Implementacao do port {@link TransactionRepository} via Spring Data JDBC. */
-@Repository
+@Repository("jdbcTransactionRepository")
 class TransactionRepositoryImpl implements TransactionRepository {
 
 	private final SpringDataTransactionRepository jdbcRepository;

@@ -1,0 +1,31 @@
+<div class="page">
+  <header>
+    <h1>Atividade</h1>
+    <p class="lead">
+      Tudo o que mudou nas categorias, nomes e favorecidos, de uma ação por vez: as suas e as que o app fez sozinho.
+      O histórico de cada transação está na gaveta (🕘).
+    </p>
+  </header>
+
+  @if (loading()) {
+    <div class="muted">Carregando…</div>
+  } @else if (batches().length === 0) {
+    <div class="card empty">Nada registrado ainda. O histórico começa a partir desta versão.</div>
+  } @else {
+    @for (g of days(); track g.day) {
+      <section>
+        <div class="section-title day">{{ g.day }}</div>
+        <div class="card list">
+          @for (b of g.items; track b.id) {
+            <div class="batch">
+              <span class="time">{{ time(b.at) }}</span>
+              <span class="cause cause-{{ b.cause.toLowerCase() }}">{{ causeLabels[b.cause] }}</span>
+              <span class="summary">{{ b.summary }}</span>
+              <span class="counts">{{ counts(b) }}</span>
+            </div>
+          }
+        </div>
+      </section>
+    }
+  }
+</div>

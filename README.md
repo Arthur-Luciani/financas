@@ -55,6 +55,9 @@ financas/
 - **Formato pelo conteúdo (ADR-0005):** o arquivo é identificado pelos bytes (PDF, OFX)
   e pelas marcas do extrato, nunca pela extensão; a conta inclui o banco
   (`santander:0938/...`).
+- **Histórico (ADR-0010):** cada ação (revisão, correção, Favorecidos, import, anotação)
+  fica registrada com o antes e o depois. O 🕘 na gaveta mostra a linha do tempo da
+  transação; a tela Atividade lista as ações, do mais novo para o mais velho.
 - **Extrato guardado (ADR-0010):** o PDF fica dentro do banco e cada transação guarda o
   texto original das suas linhas (o 📄 na gaveta mostra). Para um mês importado antes
   disso, reenvie o mesmo PDF: o app guarda o arquivo e completa o texto, sem duplicar.
@@ -93,6 +96,8 @@ financas/
 | `POST` | `/api/notes/{period}` | Associa as anotações coladas às transações do mês |
 | `PUT` | `/api/transactions/{id}/note` | Define (ou remove) a anotação de uma transação |
 | `PUT` | `/api/transactions/{id}/name` | Dá nome (`scope` `ONLY_THIS`) ou apelido ao favorecido (`PAYEE`); vazio tira |
+| `GET` | `/api/history?limit=50` | Os lotes mais recentes do histórico (tela Atividade) |
+| `GET` | `/api/transactions/{id}/history` | A linha do tempo de uma transação |
 | `GET` | `/api/payees` | Favorecidos e chaves sem cadastro, com movimento e sugestões de juntar |
 | `POST` | `/api/payees` | Cadastra uma chave do extrato (idempotente) |
 | `PUT` | `/api/payees/{id}` | Apelido, categoria padrão e "sou eu" |

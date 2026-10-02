@@ -6,6 +6,8 @@ import java.util.NoSuchElementException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import dev.financas.application.history.ChangeCause;
+import dev.financas.application.history.ChangeRecorder;
 import dev.financas.application.payee.PayeeRepository;
 import dev.financas.domain.payee.Payee;
 import dev.financas.domain.transaction.Transaction;
@@ -31,18 +33,28 @@ public class RenameUseCase {
 
 	private final TransactionRepository transactionRepository;
 	private final PayeeRepository payeeRepository;
+	private final ChangeRecorder recorder;
 
-	public RenameUseCase(TransactionRepository transactionRepository, PayeeRepository payeeRepository) {
+	public RenameUseCase(TransactionRepository transactionRepository, PayeeRepository payeeRepository,
+			ChangeRecorder recorder) {
 		this.transactionRepository = transactionRepository;
 		this.payeeRepository = payeeRepository;
+		this.recorder = recorder;
 	}
 
 	@Transactional
 	public Transaction execute(long transactionId, String name, Scope scope) {
+		return recorder.within(ChangeCause.DRAWER, () -> executeRecorded(transactionId, name, scope));
+	}
+
+	private Transaction executeRecorded(long transactionId, String name, Scope scope) {
 		Transaction transaction = transactionRepository.findById(transactionId)
 			.orElseThrow(() -> new NoSuchElementException("Transação " + transactionId + " não existe"));
 		String wanted = name == null ? "" : name.strip();
 
+		recorder.describe(scope == Scope.PAYEE
+				? "Apelido de " + transaction.originalName() + ": " + (wanted.isEmpty() ? "removido" : wanted)
+				: "Nome: " + transaction.originalName() + " → " + (wanted.isEmpty() ? "sem nome" : wanted));
 		if (scope == Scope.PAYEE) {
 			String key = transaction.counterpartyKey();
 			if (key == null) {

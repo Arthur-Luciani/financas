@@ -9,6 +9,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import dev.financas.application.category.CategoryRepository;
+import dev.financas.application.history.ChangeCause;
+import dev.financas.application.history.ChangeRecorder;
+import dev.financas.application.history.Labels;
 import dev.financas.application.transaction.TransactionRepository;
 import dev.financas.domain.payee.Payee;
 import dev.financas.domain.payee.PayeeRule;
@@ -31,13 +34,16 @@ public class AddRuleUseCase {
 	private final CategoryRepository categoryRepository;
 	private final PayeeRepository payeeRepository;
 	private final PayeeReclassifier payeeReclassifier;
+	private final ChangeRecorder recorder;
 
 	public AddRuleUseCase(TransactionRepository transactionRepository, CategoryRepository categoryRepository,
-			PayeeRepository payeeRepository, PayeeReclassifier payeeReclassifier) {
+			PayeeRepository payeeRepository, PayeeReclassifier payeeReclassifier,
+			ChangeRecorder recorder) {
 		this.transactionRepository = transactionRepository;
 		this.categoryRepository = categoryRepository;
 		this.payeeRepository = payeeRepository;
 		this.payeeReclassifier = payeeReclassifier;
+		this.recorder = recorder;
 	}
 
 	/**
@@ -54,6 +60,10 @@ public class AddRuleUseCase {
 	/** @return quantas transacoes mudaram (esta inclusive) */
 	@Transactional
 	public int execute(Command command) {
+		return recorder.within(ChangeCause.DRAWER, () -> executeRecorded(command));
+	}
+
+	private int executeRecorded(Command command) {
 		Transaction transaction = find(command.transactionId());
 		String key = transaction.counterpartyKey();
 		PayeeRule rule = ruleFrom(transaction, command);
@@ -65,6 +75,11 @@ public class AddRuleUseCase {
 		Payee payee = payeeRepository.save(
 				payeeRepository.findByKey(key).orElseGet(() -> Payee.createFor(key, now)).withRuleFirst(rule, now));
 
+		String result = rule.title() != null ? rule.title() : "";
+		if (rule.categoryId() != null) {
+			result += (result.isEmpty() ? "" : " · ") + Labels.category(categoryRepository, rule.categoryId());
+		}
+		recorder.describe("Regra de " + Labels.payee(payee) + ": R$ " + describe(rule) + " → " + result);
 		Transaction following = rule.title() != null ? transaction.withTitle(null) : transaction;
 		if (rule.categoryId() != null) {
 			following = following.categorize(rule.categoryId(), CategorySource.RULE)
@@ -94,6 +109,18 @@ public class AddRuleUseCase {
 			.stream()
 			.filter(t -> !t.id().equals(transaction.id()) && rule.matches(t))
 			.count();
+	}
+
+	/** "55.00", "3500.00 a 4500.00", "a partir de 100.00" (para o resumo do historico). */
+	private static String describe(PayeeRule rule) {
+		if (rule.amountMin() != null && rule.amountMax() != null) {
+			return rule.amountMin().compareTo(rule.amountMax()) == 0 ? rule.amountMin().toPlainString()
+					: rule.amountMin().toPlainString() + " a " + rule.amountMax().toPlainString();
+		}
+		if (rule.amountMin() != null) {
+			return "a partir de " + rule.amountMin().toPlainString();
+		}
+		return rule.amountMax() != null ? "até " + rule.amountMax().toPlainString() : "qualquer valor";
 	}
 
 	private static PayeeRule ruleFrom(Transaction transaction, Command command) {

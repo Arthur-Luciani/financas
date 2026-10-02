@@ -8,6 +8,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import dev.financas.application.category.CategoryRepository;
+import dev.financas.application.history.ChangeCause;
+import dev.financas.application.history.ChangeRecorder;
+import dev.financas.application.history.Labels;
 import dev.financas.application.payee.PayeeReclassifier;
 import dev.financas.application.payee.PayeeRepository;
 import dev.financas.domain.payee.Payee;
@@ -36,13 +39,16 @@ public class RecategorizeUseCase {
 	private final CategoryRepository categoryRepository;
 	private final PayeeRepository payeeRepository;
 	private final PayeeReclassifier payeeReclassifier;
+	private final ChangeRecorder recorder;
 
 	public RecategorizeUseCase(TransactionRepository transactionRepository, CategoryRepository categoryRepository,
-			PayeeRepository payeeRepository, PayeeReclassifier payeeReclassifier) {
+			PayeeRepository payeeRepository, PayeeReclassifier payeeReclassifier,
+			ChangeRecorder recorder) {
 		this.transactionRepository = transactionRepository;
 		this.categoryRepository = categoryRepository;
 		this.payeeRepository = payeeRepository;
 		this.payeeReclassifier = payeeReclassifier;
+		this.recorder = recorder;
 	}
 
 	public record Command(long transactionId, long categoryId, boolean extraordinary, boolean updateRule) {
@@ -50,6 +56,10 @@ public class RecategorizeUseCase {
 
 	@Transactional
 	public int execute(Command command) {
+		return recorder.within(ChangeCause.DRAWER, () -> executeRecorded(command));
+	}
+
+	private int executeRecorded(Command command) {
 		Transaction transaction = find(command.transactionId());
 		categoryRepository.findActive(command.categoryId());
 
@@ -58,9 +68,12 @@ public class RecategorizeUseCase {
 		transactionRepository.save(transaction
 			.categorize(command.categoryId(), followsPayee ? CategorySource.RULE : CategorySource.MANUAL)
 			.withExtraordinary(command.extraordinary()));
+		String label = Labels.category(categoryRepository, command.categoryId());
 		if (!followsPayee) {
+			recorder.describe("Correção: " + payeeRepository.book().nameOf(transaction).name() + " → " + label);
 			return 1;
 		}
+		recorder.describe("Sempre para " + transaction.originalName() + ": " + label);
 
 		Instant now = Instant.now();
 		Payee payee = payeeRepository.save(payeeRepository.findByKey(key)
