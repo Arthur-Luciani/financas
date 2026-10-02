@@ -14,6 +14,7 @@ import { Money } from '../shared/ui/money';
 import { PageHeader } from '../shared/ui/page-header';
 import { SearchField } from '../shared/ui/search-field';
 import { Tag } from '../shared/ui/tag';
+import { Skeleton } from '../shared/ui/skeleton';
 
 type Filter = 'all' | 'registered' | 'suggested';
 
@@ -47,7 +48,7 @@ const EMPTY_RULE: NewRule = { direction: 'OUT', amountMin: '', amountMax: '', de
  */
 @Component({
   selector: 'app-payees-page',
-  imports: [PageHeader, SearchField, Chips, EmptyState, Tag, Money],
+  imports: [PageHeader, SearchField, Chips, EmptyState, Tag, Money, Skeleton],
   templateUrl: './payees-page.html',
   styleUrl: './payees-page.css',
 })

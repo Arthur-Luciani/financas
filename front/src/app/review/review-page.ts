@@ -12,6 +12,7 @@ import { EmptyState } from '../shared/ui/empty-state';
 import { Money } from '../shared/ui/money';
 import { Tag } from '../shared/ui/tag';
 import { PrivacyToggle } from '../shared/privacy';
+import { Skeleton } from '../shared/ui/skeleton';
 
 /** Lembrar o item: nao; para o favorecido; quando for o mesmo valor. */
 type RememberMode = 'off' | 'payee' | 'amount';
@@ -33,7 +34,7 @@ interface Feedback {
  */
 @Component({
   selector: 'app-review-page',
-  imports: [EmptyState, Money, Tag, PrivacyToggle],
+  imports: [EmptyState, Money, Tag, PrivacyToggle, Skeleton],
   templateUrl: './review-page.html',
   styleUrl: './review-page.css',
   host: { '(document:keydown)': 'onKey($event)' },

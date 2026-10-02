@@ -13,6 +13,7 @@ import { CategoryPicker } from './category-picker';
 import { Money } from '../shared/ui/money';
 import { SegmentOption, Segmented } from '../shared/ui/segmented';
 import { Tip } from '../shared/ui/tip';
+import { Skeleton } from '../shared/ui/skeleton';
 
 /** Abre a sidebar de correcao de qualquer tela (Mes, Transacoes). */
 @Injectable({ providedIn: 'root' })
@@ -66,7 +67,7 @@ export const AMOUNT_OPS: { op: AmountOp; label: string }[] = [
  */
 @Component({
   selector: 'app-transaction-drawer',
-  imports: [CategoryPicker, RouterLink, Segmented, Tip, Money],
+  imports: [CategoryPicker, RouterLink, Segmented, Tip, Money, Skeleton],
   templateUrl: './transaction-drawer.html',
   styleUrl: './transaction-drawer.css',
   host: { '(document:keydown)': 'onKey($event)' },

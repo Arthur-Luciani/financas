@@ -13,7 +13,7 @@
 
   <div class="card list">
     @if (loading()) {
-      <app-empty-state size="small">Carregando…</app-empty-state>
+      <app-skeleton [rows]="8" />
     } @else if (rows().length === 0) {
       <app-empty-state size="small">Nada encontrado.</app-empty-state>
     } @else {

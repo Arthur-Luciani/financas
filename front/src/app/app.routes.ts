@@ -15,21 +15,21 @@ import { TransactionsPage } from './transaction/transactions-page';
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'mes' },
   // sem :period, o Mes abre no ultimo mes importado
-  { path: 'mes', component: MonthPage },
-  { path: 'mes/:period', component: MonthPage },
+  { path: 'mes', component: MonthPage, title: 'Mês' },
+  { path: 'mes/:period', component: MonthPage, title: 'Mês' },
   // sem :period, a revisao vai para o primeiro mes pendente
-  { path: 'revisar', component: ReviewPage },
-  { path: 'revisar/:period', component: ReviewPage },
-  { path: 'categorias', component: CategoriesPage },
-  { path: 'favorecidos', component: PayeesPage },
-  { path: 'atividade', component: ActivityPage },
+  { path: 'revisar', component: ReviewPage, title: 'Revisar' },
+  { path: 'revisar/:period', component: ReviewPage, title: 'Revisar' },
+  { path: 'categorias', component: CategoriesPage, title: 'Categorias' },
+  { path: 'favorecidos', component: PayeesPage, title: 'Favorecidos' },
+  { path: 'atividade', component: ActivityPage, title: 'Atividade' },
   // catalogo de componentes (referencia, fora do menu)
-  { path: 'componentes', component: ComponentsPage },
-  { path: 'extratos', component: StatementsPage },
-  { path: 'transacoes', component: TransactionsPage },
-  { path: 'transacoes/:period', component: TransactionsPage },
-  { path: 'recorrentes', component: RecurringPage },
-  { path: 'recorrentes/:period', component: RecurringPage },
+  { path: 'componentes', component: ComponentsPage, title: 'Componentes' },
+  { path: 'extratos', component: StatementsPage, title: 'Extratos' },
+  { path: 'transacoes', component: TransactionsPage, title: 'Transações' },
+  { path: 'transacoes/:period', component: TransactionsPage, title: 'Transações' },
+  { path: 'recorrentes', component: RecurringPage, title: 'Recorrentes' },
+  { path: 'recorrentes/:period', component: RecurringPage, title: 'Recorrentes' },
   // links antigos: /importar abre o modal por cima do Mes
   {
     path: 'importar',

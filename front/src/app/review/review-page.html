@@ -29,7 +29,7 @@
   }
 
   @if (loading()) {
-    <app-empty-state size="small">Carregando…</app-empty-state>
+    <app-skeleton kind="card" />
   } @else if (current(); as cur) {
     @for (item of [cur]; track item.transaction.id) {
     <div class="current" [class.busy]="busy()" animate.enter="anim-card-in">
