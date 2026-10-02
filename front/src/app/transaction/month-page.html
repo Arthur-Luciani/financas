@@ -62,23 +62,8 @@
       <div class="totals">
         <div class="card spend">
           <div class="spend-top">
-            @if (extraordinaries().length === 0) {
-              <div class="label">Gasto do mês</div>
-              <div class="big">{{ brl(s.spent) }}</div>
-              <div class="spend-line"><span>Sem extraordinários neste mês.</span></div>
-            } @else if (withExtraordinary()) {
-              <div class="label">Gasto total, com extraordinários</div>
-              <div class="big">{{ brl(s.spent) }}</div>
-              <div class="spend-line">
-                <strong>{{ brl(s.spentWithoutExtraordinary) }}</strong>&nbsp;<span>no dia a dia · o total inclui {{ extraordinaryLine() }}</span>
-              </div>
-            } @else {
-              <div class="label">Gasto do dia a dia</div>
-              <div class="big">{{ brl(s.spentWithoutExtraordinary) }}</div>
-              <div class="spend-line">
-                <strong>{{ brl(s.spent) }}</strong>&nbsp;<span>no total, com {{ extraordinaryLine() }}</span>
-              </div>
-            }
+            <div class="label">Gasto do dia a dia</div>
+            <div class="big">{{ brl(s.spentWithoutExtraordinary) }}</div>
           </div>
           @if (segments().length > 0) {
             <div class="spend-bottom">
@@ -97,6 +82,16 @@
               </div>
             </div>
           }
+          <div class="ledger">
+            <div class="ledger-row">
+              <span>Extraordinários</span>
+              <app-money [value]="extraordinaryTotal()" currency />
+            </div>
+            <div class="ledger-row total">
+              <span>Total do mês</span>
+              <app-money class="ledger-value" [value]="s.spent" currency />
+            </div>
+          </div>
         </div>
 
         <div class="card income">
@@ -110,9 +105,15 @@
               </div>
             }
           </div>
-          <div class="balance">
-            <span>Saldo do mês</span>
-            <app-money class="balance-value" [value]="s.balance" signed currency />
+          <div class="ledger">
+            <div class="ledger-row">
+              <span>Saldo do dia a dia</span>
+              <app-money [value]="s.income - s.spentWithoutExtraordinary" signed currency />
+            </div>
+            <div class="ledger-row total">
+              <span>Saldo com extraordinários</span>
+              <app-money class="ledger-value" [value]="s.balance" signed currency />
+            </div>
           </div>
         </div>
       </div>
@@ -135,7 +136,7 @@
               <button class="bar-btn" (click)="toggleGroup(b.group.categoryId)">
                 <span class="bar-name" [class.uncategorized]="b.group.categoryId === null">{{ b.group.name }}</span>
                 <span class="track">
-                  <span class="fill" [class.uncategorized]="b.group.categoryId === null" [style.width.%]="b.width"></span>
+                  <span class="fill" [style.width.%]="b.width" [style.background]="b.color"></span>
                 </span>
                 <span class="bar-value">{{ brl(b.value) }}</span>
                 <span class="bar-share">{{ b.share }}%</span>
@@ -154,7 +155,7 @@
                     @for (p of b.parts; track p.key) {
                       <button class="part-btn" (click)="togglePart(p.key)">
                         <span class="part-name">{{ p.part.name }}</span>
-                        <span class="track thin"><span class="fill brass" [style.width.%]="p.width"></span></span>
+                        <span class="track thin"><span class="fill part" [style.width.%]="p.width" [style.background]="b.color"></span></span>
                         <span class="part-value">{{ brl(p.value) }}</span>
                         <span class="part-count">{{ p.transactions.length }}</span>
                         <span class="chev">{{ openPart() === p.key ? '▾' : '▸' }}</span>
