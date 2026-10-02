@@ -53,6 +53,10 @@ financas/
   categoria, com quantas transações muda; se a transação já segue uma regra, a sidebar
   edita essa mesma. Entradas e estornos só aceitam nome. Cabe na altura da tela, sem
   rolar; o "extraordinário" tem a dica no canto da caixa. Aviso com "Desfazer" ao salvar.
+- **Esconder valores:** o olho ao lado do logo (e no topo da revisão) troca todo valor
+  em reais por "••••": telas, sidebar, avisos, histórico e extrato original. Percentuais e
+  barras continuam; campos de valor em edição ficam desfocados até receber o foco. A
+  escolha fica guardada no navegador.
 - **Categorias** (tela própria e atalho `N` na revisão): criar, renomear, reordenar (a
   ordem define os atalhos), arquivar/restaurar e **subcategorias** (Lazer › Futebol). A
   subcategoria é opcional, e o total da categoria é a soma das partes, sem duplicar

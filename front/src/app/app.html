@@ -3,10 +3,13 @@
 } @else {
   <div class="shell">
     <aside class="sidebar">
-      <a class="brand" routerLink="/mes" aria-label="Cofre">
-        <span class="lock"><span class="lock-hole"></span><span class="lock-stem"></span></span>
-        <span class="brand-name">COFRE</span>
-      </a>
+      <div class="brand-row">
+        <a class="brand" routerLink="/mes" aria-label="Cofre">
+          <span class="lock"><span class="lock-hole"></span><span class="lock-stem"></span></span>
+          <span class="brand-name">COFRE</span>
+        </a>
+        <app-privacy-toggle />
+      </div>
 
       <nav class="nav">
         @for (n of nav; track n.path) {

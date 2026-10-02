@@ -20,7 +20,7 @@
             <div class="list-row batch">
               <span class="cell-date">{{ time(b.at) }}</span>
               <app-tag class="cause" [tone]="causeTone(b)">{{ causeLabel(b) }}</app-tag>
-              <span class="ellipsis">{{ b.summary }}</span>
+              <span class="ellipsis">{{ mask(b.summary) }}</span>
               <span class="counts">{{ counts(b) }}</span>
               @if (b.undoneBy !== null) {
                 <span class="undone">desfeito</span>

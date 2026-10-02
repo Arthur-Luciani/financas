@@ -43,7 +43,7 @@
           <div class="raw">
             <div class="raw-title">Extrato de {{ statementMonth() }}</div>
             @if (t.rawText) {
-              <pre>{{ t.rawText }}</pre>
+              <pre>{{ mask(t.rawText) }}</pre>
             } @else {
               <div class="muted">
                 O texto original desta transação não foi guardado (importação antiga). Em Extratos, “Reler” guarda o
@@ -61,7 +61,7 @@
                     <span>{{ when(e.at) }}</span>
                     <span class="entry-cause">{{ causeLabels[e.cause] }}</span>
                   </div>
-                  <div class="entry-summary">{{ e.summary }}</div>
+                  <div class="entry-summary">{{ mask(e.summary) }}</div>
                   @for (c of changesOf(e); track c) {
                     <div class="entry-change">{{ c }}</div>
                   }

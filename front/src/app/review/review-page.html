@@ -2,6 +2,7 @@
   <div class="topbar-inner">
     <button class="back" (click)="back()">← Voltar para {{ monthLabel() || 'o mês' }} <kbd>Esc</kbd></button>
     <div class="spacer"></div>
+    <app-privacy-toggle />
     @if (total() > 0) {
       <div class="progress-text"><strong>{{ reviewedCount() }} de {{ total() }}</strong>&nbsp;<span>revisados</span></div>
       <div class="bar"><div class="bar-fill" [style.width.%]="progress()"></div></div>
