@@ -37,6 +37,12 @@ section {
   padding-left: 24px;
 }
 
+.to-month {
+  align-self: flex-start;
+  margin-left: -6px;
+  text-decoration: none;
+}
+
 .change {
   color: var(--ok);
 }

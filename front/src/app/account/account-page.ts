@@ -1,4 +1,5 @@
 import { Component, computed, effect, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
 import { OverviewStore } from '../overview/overview-store';
 import { capitalize, formatPeriod, monthName } from '../shared/format';
@@ -19,7 +20,7 @@ import { BalanceChart } from './balance-chart';
  */
 @Component({
   selector: 'app-account-page',
-  imports: [PageHeader, EmptyState, Money, Skeleton, Tag, BalanceChart],
+  imports: [RouterLink, PageHeader, EmptyState, Money, Skeleton, Tag, BalanceChart],
   templateUrl: './account-page.html',
   styleUrl: './account-page.css',
 })

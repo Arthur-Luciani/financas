@@ -32,7 +32,7 @@ financas/
   importado): entradas (salário, Pix/TED recebido, rendimento) e estorno pareado com o
   Pix original vão para "Não é gasto"; favorecido com regra aprendida vai para a
   categoria da regra.
-- **Casca de app (ADR-0004):** abre no último mês importado; "A fazer" na barra lateral
+- **Casca de app (ADR-0004):** abre na Conta (o Mês abre no último mês importado); "A fazer" na barra lateral
   com um item por mês a revisar ou a importar; importar em modal; revisão por mês em tela
   cheia (`/revisar/2026-08`).
 - **Revisar:** fila com um item por vez, atalhos `1`–`9` `0` `-` (categoria), `L`

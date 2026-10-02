@@ -14,7 +14,8 @@ import { MonthPage } from './transaction/month-page';
 import { TransactionsPage } from './transaction/transactions-page';
 
 export const routes: Routes = [
-  { path: '', pathMatch: 'full', redirectTo: 'mes' },
+  // a pagina inicial e a Conta: quanto ha, e dali para onde foi
+  { path: '', pathMatch: 'full', redirectTo: 'conta' },
   // sem :period, o Mes abre no ultimo mes importado
   { path: 'mes', component: MonthPage, title: 'Mês' },
   { path: 'mes/:period', component: MonthPage, title: 'Mês' },
@@ -43,5 +44,5 @@ export const routes: Routes = [
     ],
     children: [],
   },
-  { path: '**', redirectTo: 'mes' },
+  { path: '**', redirectTo: 'conta' },
 ];
