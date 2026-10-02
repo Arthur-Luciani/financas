@@ -50,6 +50,10 @@ public final class Transaction {
 		this.counterparty = counterparty;
 		this.documentNumber = documentNumber;
 		this.amount = Objects.requireNonNull(amount, "amount must not be null");
+		if (!kind.accepts(amount)) {
+			throw new IllegalArgumentException("Lançamento incoerente: " + kind + " (\"" + description
+					+ "\") não pode ter valor " + amount.toPlainString());
+		}
 		if ((categoryId == null) != (categorySource == null)) {
 			throw new IllegalArgumentException("categoryId e categorySource devem vir juntos");
 		}

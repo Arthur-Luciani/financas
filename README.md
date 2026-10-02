@@ -131,6 +131,11 @@ http://localhost:8081.
 Os dados ficam em `%USERPROFILE%\.financas\financas.db`. Para usar outro arquivo:
 `-Dfinancas.data.db-path=...`.
 
+Antes de cada migração do banco, o app faz um backup em
+`%USERPROFILE%\.financas\backups\` (guarda os 5 mais recentes). Para voltar uma release:
+parar o app, copiar o backup `financas-…-antes-V<n>.db` por cima de `financas.db` e subir o
+jar anterior (ADR-0009).
+
 ### Front em modo dev
 
 ```powershell

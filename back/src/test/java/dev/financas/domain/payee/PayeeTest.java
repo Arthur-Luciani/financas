@@ -67,7 +67,10 @@ class PayeeTest {
 	}
 
 	private static Transaction tx(String amount) {
-		return Transaction.reconstruct(1L, 1, 0, LocalDate.of(2026, 8, 5), null, TransactionKind.PIX_SENT,
-				"PIX ENVIADO", "Fulano de Tal", null, new BigDecimal(amount), null, null, false, null, null, NOW);
+		BigDecimal value = new BigDecimal(amount);
+		boolean out = value.signum() < 0;
+		return Transaction.reconstruct(1L, 1, 0, LocalDate.of(2026, 8, 5), null,
+				out ? TransactionKind.PIX_SENT : TransactionKind.PIX_RECEIVED, out ? "PIX ENVIADO" : "PIX RECEBIDO",
+				"Fulano de Tal", null, value, null, null, false, null, null, NOW);
 	}
 }

@@ -413,6 +413,14 @@ Convenções de armazenamento (`infra.config.JdbcConfig`):
 | enums | `TEXT` com o nome | legível no banco |
 | `boolean` | `INTEGER` 0/1 | SQLite não tem BOOLEAN |
 
+**Valor com sinal, do ponto de vista da conta: negativo = saída** (ADR-0009). Não há campo
+débito/crédito; o tipo precisa concordar com o sinal (`TransactionKind.accepts`: Pix
+enviado só sai, rendimento só entra, débito no cartão e "outro" aceitam os dois).
+
+**Migrações:** o app faz backup em `backups/` (ao lado do banco) antes de migrar, e uma
+release nunca apaga o que a anterior usa: expandir numa release, contrair na seguinte
+(ADR-0009).
+
 Relações que **não** são chave estrangeira: `payee_alias.counterparty_key` casa com a
 chave **calculada** do favorecido da transação (`Counterparty.key(counterparty)`), e
 `recurring_ignored.group_key` com a identidade calculada por `PayeeBook.groupKeyOf`.
@@ -479,4 +487,5 @@ genérico (a não ser que uma regra dê nome a ela).
 
 ADRs: 0001 (arquitetura e fonte de dados) · 0002 (categorização e regras) ·
 0003 (subcategorias) · 0004 (Cofre e arquitetura da informação) · 0005 (formato pelo
-conteúdo) · 0006 (anotações) · 0007 (recorrentes) · 0008 (favorecidos e nomes).
+conteúdo) · 0006 (anotações) · 0007 (recorrentes) · 0008 (favorecidos e nomes) ·
+0009 (valor com sinal, backup e migrações).
