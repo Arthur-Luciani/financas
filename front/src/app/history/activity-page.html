@@ -8,7 +8,7 @@
   </app-page-header>
 
   @if (loading()) {
-    <app-empty-state size="small">Carregando…</app-empty-state>
+    <div class="card list"><app-skeleton [rows]="5" /></div>
   } @else if (batches().length === 0) {
     <app-empty-state title="Nada registrado ainda">O histórico começa a partir desta versão.</app-empty-state>
   } @else {

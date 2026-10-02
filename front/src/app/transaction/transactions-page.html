@@ -26,7 +26,7 @@
 
   <div class="card list">
     @if (loading()) {
-      <app-empty-state size="small">Carregando…</app-empty-state>
+      <app-skeleton [rows]="8" />
     } @else if (missing()) {
       <app-empty-state size="small">Sem extrato de {{ monthName(month()!) }}.</app-empty-state>
     } @else if (rows().length === 0) {

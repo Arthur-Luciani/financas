@@ -57,7 +57,8 @@ financas/
   aparecem suaves, o aviso sobe, o que abre embaixo de uma linha desce, as barras do Mês
   crescem ao carregar e a próxima transação da revisão entra pela direita. A troca de tela
   cruza suave. Tudo curto (120–320 ms, `src/styles/motion.css`) e desligado para quem
-  pede menos movimento no sistema.
+  pede menos movimento no sistema. Enquanto carrega, cada tela mostra a forma do que vem
+  (esqueleto), e a aba do navegador diz em que tela você está ("Transações · Cofre").
 - **Esconder valores:** o olho ao lado do logo (e no topo da revisão) troca todo valor
   em reais por "••••": telas, sidebar, avisos, histórico e extrato original. Percentuais e
   barras continuam; campos de valor em edição ficam desfocados até receber o foco. A

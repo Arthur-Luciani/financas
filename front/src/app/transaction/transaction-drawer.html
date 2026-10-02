@@ -70,7 +70,7 @@
                 <div class="muted">Nada registrado para esta transação ainda.</div>
               }
             } @else {
-              <div class="muted">Carregando…</div>
+              <app-skeleton kind="lines" [rows]="4" />
             }
           </div>
           <div class="hist-foot">Para desfazer, use o aviso que aparece depois de salvar ou a tela <a routerLink="/atividade" (click)="close()">Atividade</a>.</div>

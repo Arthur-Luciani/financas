@@ -6,6 +6,7 @@ import { maskAmounts } from '../shared/format';
 import { EmptyState } from '../shared/ui/empty-state';
 import { PageHeader } from '../shared/ui/page-header';
 import { Tag, TagTone } from '../shared/ui/tag';
+import { Skeleton } from '../shared/ui/skeleton';
 
 /**
  * Tela Atividade (ADR-0010): o que o app e o usuario mudaram, lote a lote, do mais novo
@@ -15,7 +16,7 @@ import { Tag, TagTone } from '../shared/ui/tag';
  */
 @Component({
   selector: 'app-activity-page',
-  imports: [PageHeader, EmptyState, Tag],
+  imports: [PageHeader, EmptyState, Tag, Skeleton],
   templateUrl: './activity-page.html',
   styleUrl: './activity-page.css',
 })

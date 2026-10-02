@@ -13,6 +13,7 @@ import { Tag, TagTone } from '../shared/ui/tag';
 import { KIND_LABELS, Transaction, TransactionApi, payee, renamedFrom } from './transaction-api';
 import { TransactionDrawerStore } from './transaction-drawer';
 import { TransactionClass, categoryPill, classify } from './transaction-view';
+import { Skeleton } from '../shared/ui/skeleton';
 
 type Filter = 'all' | 'spending' | 'pending' | 'extraordinary' | 'income' | 'not-spending';
 
@@ -57,7 +58,7 @@ const FILTERS: ChipOption<Filter>[] = [
  */
 @Component({
   selector: 'app-transactions-page',
-  imports: [MonthSwitcher, PageHeader, SearchField, Chips, EmptyState, Tag, Money],
+  imports: [MonthSwitcher, PageHeader, SearchField, Chips, EmptyState, Tag, Money, Skeleton],
   templateUrl: './transactions-page.html',
   styleUrl: './transactions-page.css',
 })

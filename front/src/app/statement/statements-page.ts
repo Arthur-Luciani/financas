@@ -8,6 +8,7 @@ import { LineFacts, ReprocessPreview, StatementApi, StatementEntry } from './sta
 import { EmptyState } from '../shared/ui/empty-state';
 import { PageHeader } from '../shared/ui/page-header';
 import { Tag } from '../shared/ui/tag';
+import { Skeleton } from '../shared/ui/skeleton';
 
 /**
  * Tela Extratos (ADR-0010): os meses importados, se o PDF original esta guardado, e
@@ -16,7 +17,7 @@ import { Tag } from '../shared/ui/tag';
  */
 @Component({
   selector: 'app-statements-page',
-  imports: [PageHeader, EmptyState, Tag],
+  imports: [PageHeader, EmptyState, Tag, Skeleton],
   templateUrl: './statements-page.html',
   styleUrl: './statements-page.css',
 })

@@ -13,6 +13,7 @@ import { Tag } from '../shared/ui/tag';
 import { ImportDialogStore } from '../statement/import-dialog';
 import { KIND_LABELS, MonthSummary, Transaction, TransactionApi, payee, renamedFrom } from './transaction-api';
 import { TransactionDrawerStore } from './transaction-drawer';
+import { Skeleton } from '../shared/ui/skeleton';
 
 /** Tons das categorias na barra empilhada, do maior gasto para o menor. */
 const SHADES = [1, 2, 3, 4, 5, 6, 7].map((i) => `var(--chart-${i})`);
@@ -25,7 +26,7 @@ const UNCATEGORIZED = 'var(--chart-uncategorized)';
  */
 @Component({
   selector: 'app-month-page',
-  imports: [NgTemplateOutlet, MonthSwitcher, PageHeader, EmptyState, Money, Segmented, Tag],
+  imports: [NgTemplateOutlet, MonthSwitcher, PageHeader, EmptyState, Money, Segmented, Tag, Skeleton],
   templateUrl: './month-page.html',
   styleUrl: './month-page.css',
 })

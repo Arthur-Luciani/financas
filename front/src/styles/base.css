@@ -34,6 +34,17 @@ h1 {
   font-weight: 400;
 }
 
+::selection {
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+
+/* barras de rolagem finas, na cor dos fios */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-input) transparent;
+}
+
 /* foco so para teclado, igual em toda tela */
 :focus-visible {
   outline: 2px solid var(--accent-line-strong);

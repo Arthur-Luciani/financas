@@ -12,6 +12,7 @@ import { PageHeader } from '../shared/ui/page-header';
 import { EmptyState } from '../shared/ui/empty-state';
 import { Tag } from '../shared/ui/tag';
 import { Money } from '../shared/ui/money';
+import { Skeleton } from '../shared/ui/skeleton';
 
 /**
  * O que se repete todo mes (mensalidade, assinatura, aluguel), detectado sozinho, e
@@ -20,7 +21,7 @@ import { Money } from '../shared/ui/money';
  */
 @Component({
   selector: 'app-recurring-page',
-  imports: [MonthSwitcher, PageHeader, EmptyState, Tag, Money],
+  imports: [MonthSwitcher, PageHeader, EmptyState, Tag, Money, Skeleton],
   templateUrl: './recurring-page.html',
   styleUrl: './recurring-page.css',
 })

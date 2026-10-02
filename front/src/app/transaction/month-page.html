@@ -12,7 +12,7 @@
       <button emptyActions class="btn btn-accent" (click)="importDialog.open()">Importar extrato</button>
     </app-empty-state>
   } @else if (!month() || loading()) {
-    <div class="muted">Carregando…</div>
+    <app-skeleton kind="month" [rows]="5" />
   } @else {
     @if (pending() || nextImport()) {
       <div class="tasks">

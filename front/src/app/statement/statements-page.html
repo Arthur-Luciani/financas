@@ -7,7 +7,7 @@
   </app-page-header>
 
   @if (loading()) {
-    <app-empty-state size="small">Carregando…</app-empty-state>
+    <div class="card list"><app-skeleton [rows]="2" /></div>
   } @else if (statements().length === 0) {
     <app-empty-state title="Nenhum extrato ainda">
       Importe o PDF do mês que passou para começar.
@@ -70,7 +70,7 @@
                   }
                 }
               } @else {
-                <div class="muted">Relendo o PDF…</div>
+                <app-skeleton kind="lines" [rows]="3" />
               }
             </div>
           }
