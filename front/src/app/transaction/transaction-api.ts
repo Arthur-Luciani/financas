@@ -47,6 +47,18 @@ export interface Transaction {
   genericPayee: boolean;
   /** as linhas do extrato desta movimentacao, como sairam do PDF; null se nao guardado */
   rawText: string | null;
+  /** a regra com condicao do favorecido que esta transacao segue; null se nenhuma */
+  matchedRule: MatchedRule | null;
+}
+
+/** Uma regra com condicao, como a transacao a segue (valores sem sinal). */
+export interface MatchedRule {
+  direction: 'IN' | 'OUT' | null;
+  amountMin: number | null;
+  amountMax: number | null;
+  description: string | null;
+  title: string | null;
+  categoryId: number | null;
 }
 
 /** Condicao de uma regra "quando for": faixa de valor (sem sinal) e descricao do extrato. */

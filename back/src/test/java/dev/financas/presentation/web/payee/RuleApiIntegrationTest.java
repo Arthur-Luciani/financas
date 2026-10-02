@@ -86,6 +86,17 @@ class RuleApiIntegrationTest {
 			assertThat(other.get("categoryId")).isNull();
 		}
 
+		// a transacao diz qual regra segue; salvar de novo a partir dela edita a mesma regra
+		Map<?, ?> matched = (Map<?, ?>) find(client, "2026-08", "-60.0").get("matchedRule");
+		assertThat(matched.get("title")).isEqualTo("Futebol");
+		assertThat(matched.get("direction")).isEqualTo("OUT");
+		body.put("amountMin", 55);
+		body.put("amountMax", 65);
+		client.post().uri("/api/transactions/" + aug60 + "/rule").body(body).retrieve().toBodilessEntity();
+		assertThat(list(entry(client), "rules")).hasSize(1);
+		assertThat(((Number) list(entry(client), "rules").get(0).get("amountMin")).doubleValue()).isEqualTo(55.0);
+		assertThat(find(client, "2026-08", "-40.0").get("matchedRule")).isNull();
+
 		// o futebol vira um recorrente proprio, separado dos 40
 		Map<String, Object> recurring = client.get()
 			.uri("/api/recurring?period=2026-09")

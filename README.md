@@ -43,11 +43,15 @@ financas/
 - **Transações:** todas do mês, com busca por favorecido ou valor, filtro por categoria
   (e subcategoria) e por tipo (gastos, sem categoria, extraordinários, entradas, não é
   gasto); rendimentos somados numa linha.
-- **Gaveta de correção** (Mês e Transações): categoria/subcategoria e escopo, com
-  quantas transações o "sempre" alcança; entradas e estornos só explicam. Cabe na altura
-  da tela, sem scroll; o "extraordinário" tem uma dica (?). Toast ao salvar.
-  Correção de categoria clicando na transação ("só esta" ou
-  "sempre para este favorecido").
+- **Sidebar de correção** (Mês e Transações, `docs/prototipo-3/`): nome num campo
+  visível, valor, e abas Transação · Extrato original · Histórico. A categoria é um campo
+  que abre uma lista com busca, subcategorias recuadas embaixo da mãe ("Geral" explícito),
+  atalhos `/` e 1–9, e criar categoria ou subcategoria ali mesmo. A regra é "Só esta" ou
+  "Regra": o favorecido fica fixo e dá para acrescentar Valor (igual, entre, até, a partir
+  de) e Descrição; sem condição vira o padrão do favorecido. O ENTÃO espelha nome e
+  categoria, com quantas transações muda; se a transação já segue uma regra, a sidebar
+  edita essa mesma. Entradas e estornos só aceitam nome. Cabe na altura da tela, sem
+  rolar; o "extraordinário" tem a dica no canto da caixa. Aviso com "Desfazer" ao salvar.
 - **Categorias** (tela própria e atalho `N` na revisão): criar, renomear, reordenar (a
   ordem define os atalhos), arquivar/restaurar e **subcategorias** (Lazer › Futebol). A
   subcategoria é opcional, e o total da categoria é a soma das partes, sem duplicar
@@ -56,13 +60,13 @@ financas/
   e pelas marcas do extrato, nunca pela extensão; a conta inclui o banco
   (`santander:0938/...`).
 - **Histórico (ADR-0010):** cada ação (revisão, correção, Favorecidos, import, anotação)
-  fica registrada com o antes e o depois. O 🕘 na gaveta mostra a linha do tempo da
-  transação; a tela Atividade lista as ações, do mais novo para o mais velho, com
+  fica registrada com o antes e o depois. A aba Histórico da sidebar mostra a linha do
+  tempo da transação; a tela Atividade lista as ações, do mais novo para o mais velho, com
   **Desfazer** em qualquer uma que não tenha sido mexida depois (senão o aviso diz qual
-  desfazer antes). Desfazer um desfazer é refazer. O aviso depois de salvar na gaveta, na
+  desfazer antes). Desfazer um desfazer é refazer. O aviso depois de salvar na sidebar, na
   revisão (`Z`) e em Favorecidos também oferece "Desfazer".
 - **Extrato guardado (ADR-0010):** o PDF fica dentro do banco e cada transação guarda o
-  texto original das suas linhas (o 📄 na gaveta mostra). Para um mês importado antes
+  texto original das suas linhas (a aba Extrato original da sidebar mostra). Para um mês importado antes
   disso, reenvie o mesmo PDF: o app guarda o arquivo e completa o texto, sem duplicar.
 - **Reler extrato (ADR-0010):** na tela Extratos (Ajustes), "Reler" lê de novo o PDF
   guardado com o leitor atual e mostra a diferença antes (linhas corrigidas, novas e que
@@ -70,12 +74,12 @@ financas/
   uma ação do histórico: dá para desfazer.
 - **Anotações rápidas (ADR-0006):** no import, cole as notas do mês ("390 aula de
   bateria"); o app associa pelo valor (e data, se houver). Valor repetido: você escolhe
-  entre as candidatas. A anotação aparece na revisão, nas Transações, no Mês e na gaveta
+  entre as candidatas. A anotação aparece na revisão, nas Transações, no Mês e na sidebar
   (só para leitura).
 - **Nome da transação (ADR-0008):** dá para dar um nome a qualquer transação
-  ("Churrasco", "Salário"), no título da gaveta ou com `T` na revisão; o favorecido do
-  extrato continua aparecendo, menor, ao lado. "Só esta" dá nome só a ela; "sempre para"
-  (ou "lembrar" na revisão) faz dele o **apelido do favorecido**. Renomear não mexe na
+  ("Churrasco", "Salário"), no campo de nome da sidebar ou com `T` na revisão; o favorecido do
+  extrato continua aparecendo, menor, ao lado. "Só esta" dá nome só a ela; "Regra" sem
+  condição (ou "lembrar" na revisão) faz dele o **apelido do favorecido**. Renomear não mexe na
   categoria; o desfazer da revisão devolve o nome e o cadastro anteriores.
 - **Favorecidos (ADR-0008):** o favorecido virou cadastro: nomes do extrato, apelido,
   categoria padrão (o antigo "sempre para este favorecido") e "sou eu" (saída para uma
@@ -83,8 +87,8 @@ financas/
   pelo banco (a tela sugere) e separar. Toda mudança é reaplicada nas transações que
   seguiam o cadastro; as escolhidas a mão ficam.
 - **Regras com condição (ADR-0008):** "quando for R$ 55 para o Beltrano, é Futebol" sem
-  que o churrasco vire futebol. Na gaveta, o escopo "Quando for R$ X" (valor exato ou
-  faixa, e opcionalmente a descrição do extrato) dá nome e categoria; na revisão, o `L`
+  que o churrasco vire futebol. Na sidebar, "Regra" com condição de valor (igual, entre,
+  até, a partir de) e/ou de descrição dá nome e categoria; na revisão, o `L`
   alterna entre não lembrar, lembrar para o favorecido e lembrar quando for o mesmo valor.
   Na tela Favorecidos dá para criar, reordenar e excluir regras (a primeira que casar
   vale). Faixa serve para o salário, que varia com os descontos. Os recorrentes agrupam
@@ -124,7 +128,7 @@ financas/
 | `GET` | `/api/review/pending?period=2026-08` | Fila de revisão do mês |
 | `POST` | `/api/review/{id}` | Categoriza na revisão (`scope` `ONLY_THIS` / `PAYEE` / `AMOUNT`); responde o `batchId` |
 | `POST` | `/api/history/{batchId}/undo` | Desfaz um lote do histórico (409 com os lotes a desfazer antes, se algo mudou depois) |
-| `POST` | `/api/transactions/{id}/correction` | Correção da gaveta (nome e categoria) num lote só |
+| `POST` | `/api/transactions/{id}/correction` | Correção da sidebar (nome e categoria) num lote só |
 | `GET` | `/api/overview` | Meses (e buracos), a importar, a revisar por mês, nº de regras |
 | `GET` | `/api/recurring?period=2026-09` | Recorrentes vistos a partir do mês |
 | `POST` | `/api/recurring/ignore` / `restore` | "Não é recorrente" e desfazer |

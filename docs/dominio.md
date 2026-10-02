@@ -232,7 +232,9 @@ Pontos que não saltam aos olhos:
 - **Regras com condição:** a primeira da lista do favorecido que casar (direção, faixa de
   valor sem sinal, descrição do extrato) dá nome e/ou categoria; o que ela não define vem
   do padrão (apelido, categoria padrão, "sou eu"). Regra sem condição não existe: esse
-  papel é do padrão.
+  papel é do padrão. A API diz qual regra a transação segue (`matchedRule`), e criar
+  regra a partir de uma transação que já segue uma **edita essa regra no lugar**
+  (`Payee.withRuleReplaced`); senão a nova vai na frente.
 - **Toda mudança no cadastro é reaplicada** (`PayeeReclassifier`): pendentes e `RULE` do
   favorecido vão para o que o cadastro diz, e uma `RULE` que perde o motivo volta a ser
   pendente. `MANUAL` e `AUTO` ficam.

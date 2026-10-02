@@ -1,211 +1,220 @@
 @if (current(); as t) {
   <div class="backdrop" (click)="close()"></div>
   <aside class="drawer" role="dialog" aria-label="Corrigir transação">
-    <div class="head">
-      <div class="head-text">
+    <div class="top">
+      <div class="meta-row">
         <div class="meta">
-          {{ dayMonth(t.date) }} · {{ kindLabels[t.kind] }}
-          @if (draft(); as d) {
-            @if (d.name.trim() !== t.originalName && d.name.trim() !== '') {
-              · <span class="orig">{{ t.originalName }}</span>
-            }
-          }
+          {{ dayMonth(t.date) }} · {{ kindLabels[t.kind] }} · <b>{{ t.originalName }}</b>
           @if (t.note) {
-            <span class="note">· 📝 {{ t.note }}</span>
+            <span class="note"> · anotação “{{ t.note }}”</span>
           }
         </div>
-        @if (draft(); as d) {
+        <button class="close" (click)="close()" aria-label="Fechar">×</button>
+      </div>
+      @if (draft(); as d) {
+        <div class="name-row">
           <input
-            class="payee name-input"
+            class="name-input"
             aria-label="Nome da transação"
-            title="Dê um nome a esta transação"
             [attr.maxlength]="maxTitle"
             [placeholder]="t.originalName"
             [value]="d.name"
             (input)="patch({ name: $any($event.target).value })"
             (keydown.enter)="save()"
           />
-        }
-      </div>
-      <div class="value">{{ t.amount > 0 ? '+' : '−' }}{{ brl(t.amount) }}</div>
-      <button class="head-icon" (click)="view() === 'history' ? view.set('edit') : openHistory()" title="Histórico desta transação" aria-label="Histórico desta transação">🕘</button>
-      @if (t.rawText) {
-        <span class="raw" tabindex="0" aria-label="Como estava no extrato" aria-describedby="raw-text">
-          📄
-          <span class="raw-bubble" id="raw-text" role="tooltip">
-            <span class="raw-title">Como estava no extrato</span>
-            <pre>{{ t.rawText }}</pre>
-          </span>
-        </span>
+          <div class="value" [class.in]="t.amount > 0">{{ t.amount > 0 ? '+' : '−' }}{{ brl(t.amount) }}</div>
+        </div>
       }
-      <button class="close" (click)="close()" aria-label="Fechar">×</button>
+      <div class="tabs" role="tablist">
+        <button role="tab" [class.on]="tab() === 'main'" (click)="tab.set('main')">Transação</button>
+        <button role="tab" [class.on]="tab() === 'raw'" (click)="tab.set('raw')">Extrato original</button>
+        <button role="tab" [class.on]="tab() === 'hist'" (click)="tab.set('hist')">
+          Histórico
+          @if (entries(); as list) {
+            <span class="count">{{ list.length }}</span>
+          }
+        </button>
+      </div>
     </div>
 
-    @if (view() === 'history') {
-      <div class="history">
-        <div class="history-head">
-          <span class="section-title">Histórico</span>
-          <button class="link-back" (click)="view.set('edit')">← Voltar</button>
-        </div>
-        <div class="history-list">
-          @if (entries(); as list) {
-            @for (e of list; track e.batchId) {
-              <div class="entry">
-                <div class="entry-head">
-                  <span class="entry-when">{{ when(e.at) }}</span>
-                  <span class="entry-cause">{{ causeLabels[e.cause] }}</span>
-                </div>
-                <div class="entry-summary">{{ e.summary }}</div>
-                @for (c of changesOf(e); track c) {
-                  <div class="entry-change">{{ c }}</div>
-                }
+    <div class="body">
+      @switch (tab()) {
+        @case ('raw') {
+          <div class="raw">
+            <div class="raw-title">Extrato de {{ statementMonth() }}</div>
+            @if (t.rawText) {
+              <pre>{{ t.rawText }}</pre>
+            } @else {
+              <div class="muted">
+                O texto original desta transação não foi guardado (importação antiga). Em Extratos, “Reler” guarda o
+                texto sem mudar suas decisões.
               </div>
-            } @empty {
-              <div class="entry-empty">Nada registrado para esta transação ainda. O histórico começa a partir desta versão.</div>
-            }
-          } @else {
-            <div class="entry-empty">Carregando…</div>
-          }
-        </div>
-      </div>
-    } @else if (infoOnly()) {
-      <div class="info">{{ explanation() }}</div>
-      @if (t.counterpartyKey && draft(); as d) {
-        @if (nameChanged()) {
-          <ng-container [ngTemplateOutlet]="scopeBlock" [ngTemplateOutletContext]="{ $implicit: d, t: t, withCategory: false }" />
-        }
-      }
-      @if (error(); as err) {
-        <div class="error">{{ err }}</div>
-      }
-      <div class="actions">
-        <button class="btn" [disabled]="!canSave() || saving()" (click)="save()">Salvar nome</button>
-        <button class="btn btn-ghost" (click)="close()">Fechar</button>
-      </div>
-    } @else if (draft(); as d) {
-      <div class="block">
-        <div class="section-title">Categoria</div>
-        <div class="cats">
-          @for (n of categories.tree(); track n.category.id) {
-            <button class="cat-btn" [class.selected]="d.topId === n.category.id" (click)="pickTop(n.category.id)">
-              <span class="cat-name">{{ n.category.name }}</span>
-              @if (d.topId === n.category.id && d.categoryId === n.category.id) {
-                <span class="mark">✓</span>
-              }
-            </button>
-          }
-        </div>
-        @if (children().length > 0) {
-          <div class="subs">
-            <button class="sub" [class.on]="d.categoryId === d.topId" (click)="patch({ categoryId: d.topId })">Geral</button>
-            @for (c of children(); track c.id) {
-              <button class="sub" [class.on]="d.categoryId === c.id" (click)="patch({ categoryId: c.id })">
-                {{ c.name }}
-              </button>
             }
           </div>
         }
-      </div>
+        @case ('hist') {
+          <div class="history-list">
+            @if (entries(); as list) {
+              @for (e of list; track e.batchId) {
+                <div class="entry">
+                  <div class="entry-head">
+                    <span>{{ when(e.at) }}</span>
+                    <span class="entry-cause">{{ causeLabels[e.cause] }}</span>
+                  </div>
+                  <div class="entry-summary">{{ e.summary }}</div>
+                  @for (c of changesOf(e); track c) {
+                    <div class="entry-change">{{ c }}</div>
+                  }
+                </div>
+              } @empty {
+                <div class="muted">Nada registrado para esta transação ainda.</div>
+              }
+            } @else {
+              <div class="muted">Carregando…</div>
+            }
+          </div>
+          <div class="hist-foot">Para desfazer, use o aviso que aparece depois de salvar ou a tela <a routerLink="/atividade" (click)="close()">Atividade</a>.</div>
+        }
+        @default {
+          @if (draft(); as d) {
+            @if (infoOnly()) {
+              <div class="auto"><b>{{ autoLabel() }}</b> · {{ explanation() }}</div>
+            } @else {
+              <div class="field-row">
+                <span class="label">Categoria</span>
+                <app-category-picker class="grow" [value]="d.categoryId" (valueChange)="patch({ categoryId: $event })" />
+              </div>
+            }
 
-      @if (t.counterpartyKey) {
-        <ng-container [ngTemplateOutlet]="scopeBlock" [ngTemplateOutletContext]="{ $implicit: d, t: t, withCategory: true }" />
+            @if (t.counterpartyKey) {
+              <div class="field-row">
+                <span class="label">Regra</span>
+                <div class="seg grow">
+                  <button [class.on]="d.mode === 'only'" (click)="patch({ mode: 'only' })">Só esta</button>
+                  <button [class.on]="d.mode === 'rule'" (click)="patch({ mode: 'rule' })">
+                    {{ followsRule() ? 'Regra' : 'Criar regra' }}
+                  </button>
+                </div>
+              </div>
+
+              @if (d.mode === 'only') {
+                <div class="hint">
+                  @if (followsRule()) {
+                    Esta transação deixa de seguir a regra de {{ t.payeeName }}; ela continua valendo para as outras.
+                  } @else {
+                    Vale só para esta transação; não mexe no cadastro de {{ t.payeeName }}.
+                  }
+                </div>
+              } @else {
+                <div class="rule">
+                  <div class="rule-head">{{ ruleHeading() }}</div>
+                  <div class="rule-part">
+                    <span class="kw">SE</span>
+                    <div class="conds">
+                      <div class="cond">
+                        <span class="cond-name">Favorecido</span>
+                        <span class="cond-op">é</span>
+                        <b class="cond-fixed" [title]="t.originalName">{{ t.originalName }}</b>
+                      </div>
+                      @if (d.amountOp !== 'none') {
+                        <div class="cond">
+                          <span class="cond-name">Valor</span>
+                          <select class="cond-select" [value]="d.amountOp" (change)="patch({ amountOp: $any($event.target).value })" aria-label="Como comparar o valor">
+                            @for (o of amountOps; track o.op) {
+                              <option [value]="o.op" [selected]="o.op === d.amountOp">{{ o.label }}</option>
+                            }
+                          </select>
+                          <input class="money" inputmode="decimal" aria-label="Valor" [value]="d.amountA" (input)="patch({ amountA: $any($event.target).value })" />
+                          @if (d.amountOp === 'between') {
+                            <span class="cond-op">e</span>
+                            <input class="money" inputmode="decimal" aria-label="Valor máximo" [value]="d.amountB" (input)="patch({ amountB: $any($event.target).value })" />
+                          }
+                          @if (canRemove('amount')) {
+                            <button class="x" (click)="patch({ amountOp: 'none' })" aria-label="Tirar a condição de valor">×</button>
+                          }
+                        </div>
+                      }
+                      @if (d.withDescription) {
+                        <div class="cond">
+                          <span class="cond-name">Descrição</span>
+                          <span class="cond-op">é</span>
+                          <b class="cond-fixed" [title]="t.description">{{ t.description }}</b>
+                          @if (canRemove('description')) {
+                            <button class="x" (click)="patch({ withDescription: false })" aria-label="Tirar a condição de descrição">×</button>
+                          }
+                        </div>
+                      }
+                      @if (d.amountOp === 'none' || !d.withDescription) {
+                        <div class="add">
+                          @if (d.amountOp === 'none') {
+                            <button (click)="addAmount()">+ Valor</button>
+                          }
+                          @if (!d.withDescription) {
+                            <button (click)="patch({ withDescription: true })">+ Descrição</button>
+                          }
+                        </div>
+                      }
+                    </div>
+                  </div>
+                  <div class="rule-part">
+                    <span class="kw">ENTÃO</span>
+                    <div class="conds">
+                      @if (hasCondition()) {
+                        <div class="then">Nome <span class="arrow">→</span> <b>{{ ruleTitle() ?? t.payeeName }}</b></div>
+                      } @else {
+                        <div class="then">Apelido <span class="arrow">→</span> <b>{{ d.name.trim() || t.originalName }}</b></div>
+                      }
+                      @if (!infoOnly()) {
+                        <div class="then">Categoria <span class="arrow">→</span> <b>{{ categories.label(d.categoryId) }}</b></div>
+                      }
+                    </div>
+                  </div>
+                  <div class="rule-foot">
+                    @if (ruleProblem(); as problem) {
+                      <span class="warn">{{ problem }}</span>
+                    } @else {
+                      <span>{{ countText() }}</span>
+                      @if (!t.rememberByDefault && !hasCondition()) {
+                        <span class="warn"> · parece uma pessoa: confira se é sempre a mesma coisa</span>
+                      }
+                    }
+                    <a class="link" routerLink="/favorecidos" (click)="close()">Ver em Favorecidos</a>
+                  </div>
+                </div>
+              }
+            }
+          }
+        }
       }
+    </div>
 
-      @if (error(); as err) {
-        <div class="error">{{ err }}</div>
-      }
-
-      <div class="actions">
-        <button class="btn" [disabled]="!canSave() || saving()" (click)="save()">Salvar</button>
-        <button class="btn btn-ghost" (click)="close()">Cancelar</button>
-        <span class="extra-row">
-          <button class="toggle-extra" [class.on]="d.extraordinary" (click)="patch({ extraordinary: !d.extraordinary })">
-            <span class="box">{{ d.extraordinary ? '✓' : '' }}</span>
-            Extraordinário
-          </button>
-          <span class="tip" tabindex="0" aria-label="O que é extraordinário?" aria-describedby="extra-tip">
-            ?
-            <span class="tip-bubble" id="extra-tip" role="tooltip">
-              Gasto fora da rotina, como comprar um instrumento ou consertar o carro. Continua na
-              categoria, mas fica fora do gasto do <b>dia a dia</b> e dos recorrentes. Só entra no
-              total <b>com extraordinários</b>.
-            </span>
-          </span>
-        </span>
-      </div>
+    @if (error(); as err) {
+      <div class="error">{{ err }}</div>
     }
+
+    <div class="actions">
+      @if (tab() === 'main') {
+        <button class="btn" [class.idle]="!dirty()" [disabled]="!canSave()" (click)="save()">{{ saveLabel() }}</button>
+        <button class="btn btn-ghost" (click)="close()">{{ dirty() ? 'Cancelar' : 'Fechar' }}</button>
+        @if (!infoOnly()) {
+          @if (draft(); as d) {
+            <span class="extra" [class.on]="d.extraordinary">
+              <button class="extra-btn" (click)="patch({ extraordinary: !d.extraordinary })">
+                <span class="box">{{ d.extraordinary ? '✓' : '' }}</span>
+                Extraordinário
+              </button>
+              <span class="tip" tabindex="0" aria-label="O que é extraordinário?" aria-describedby="extra-tip">?</span>
+              <span class="tip-bubble" id="extra-tip" role="tooltip">
+                Gasto fora da rotina, como comprar um instrumento ou consertar o carro. Continua na categoria, mas fica
+                fora do gasto do <b>dia a dia</b> e dos recorrentes. Só entra no total <b>com extraordinários</b>.
+              </span>
+            </span>
+          }
+        }
+      } @else {
+        <button class="btn btn-ghost" (click)="tab.set('main')">← Transação</button>
+        <button class="btn btn-ghost" (click)="close()">Fechar</button>
+      }
+    </div>
   </aside>
 }
-
-<!--
-  Escopo do nome e da categoria: so esta, sempre para o favorecido (apelido e categoria
-  padrao) ou quando for este valor (regra com condicao). Nas entradas e estornos
-  (withCategory = false) vale so para o nome.
--->
-<ng-template #scopeBlock let-d let-t="t" let-withCategory="withCategory">
-  <div class="block">
-    <div class="section-title">{{ withCategory ? 'Aplicar a' : 'O nome vale para' }}</div>
-    <div class="scope-chips">
-      <button class="chip-scope" [class.on]="d.scope === 'only'" (click)="patch({ scope: 'only' })">Só esta</button>
-      <button
-        class="chip-scope"
-        [class.on]="d.scope === 'always'"
-        [disabled]="withCategory && t.genericPayee"
-        (click)="patch({ scope: 'always' })"
-      >
-        Sempre para {{ t.payeeName }}
-      </button>
-      <button class="chip-scope" [class.on]="d.scope === 'amount'" (click)="patch({ scope: 'amount' })">
-        Quando for {{ brl(t.amount) }}
-      </button>
-    </div>
-    <div class="scope-detail">
-      @switch (d.scope) {
-        @case ('only') {
-          Só esta transação; não mexe no cadastro de {{ t.payeeName }}.
-        }
-        @case ('always') {
-          @if (withCategory) {
-            Categoria padrão{{ nameChanged() ? ' e apelido' : '' }} de {{ t.payeeName }};
-            {{ payeeScopeCount() === null ? 'muda as transações dele' : payeeScopeCount() === 1 ? 'muda esta transação' : 'muda ' + payeeScopeCount() + ' transações' }}.
-            @if (!t.rememberByDefault) {
-              <span class="warn">Parece uma pessoa: confira se é sempre a mesma coisa.</span>
-            }
-          } @else {
-            O nome vira o apelido de {{ t.originalName }}.
-          }
-        }
-        @case ('amount') {
-          <div class="cond">
-            <span>{{ t.amount < 0 ? 'Saída' : 'Entrada' }} de</span>
-            <input
-              class="money"
-              inputmode="decimal"
-              aria-label="Valor mínimo"
-              [value]="d.amountMin"
-              (input)="patch({ amountMin: $any($event.target).value })"
-            />
-            <span>a</span>
-            <input
-              class="money"
-              inputmode="decimal"
-              aria-label="Valor máximo"
-              [value]="d.amountMax"
-              (input)="patch({ amountMax: $any($event.target).value })"
-            />
-            <label class="only-desc" [title]="t.description">
-              <input type="checkbox" [checked]="d.onlyDescription" (change)="patch({ onlyDescription: $any($event.target).checked })" />
-              só {{ t.description }}
-            </label>
-          </div>
-          @if (conditionError(); as err) {
-            <span class="warn">{{ err }}</span>
-          } @else {
-            Regra de {{ t.payeeName }}{{ withCategory ? ' (nome e categoria)' : ' (nome)' }};
-            {{ amountScopeCount() === null ? 'calculando…' : amountScopeCount() === 1 ? 'muda esta transação' : 'muda ' + amountScopeCount() + ' transações' }}.
-          }
-        }
-      }
-    </div>
-  </div>
-</ng-template>

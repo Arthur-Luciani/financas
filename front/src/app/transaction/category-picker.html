@@ -1,0 +1,65 @@
+<button class="field" [class.active]="isOpen()" (click)="isOpen() ? close() : open()" aria-haspopup="listbox">
+  <span class="field-value">
+    @if (selected(); as c) {
+      @if (selectedTop(); as top) {
+        <b>{{ top.name }}</b><span class="sep"> › </span><b class="sub">{{ c.parentId === null ? 'Geral' : c.name }}</b>
+      }
+    } @else {
+      <span class="empty">Sem categoria</span>
+    }
+  </span>
+  <kbd>/</kbd>
+  <span class="caret">▾</span>
+</button>
+
+@if (isOpen()) {
+  <div class="veil" (click)="close()"></div>
+  <div class="pop" role="listbox">
+    <div class="search">
+      <input #search placeholder="Buscar ou criar" [value]="query()" (input)="query.set($any($event.target).value)" (keydown)="onSearchKey($event)" />
+      <span class="hint">↵ escolhe</span>
+    </div>
+    <div class="list" #list>
+      @for (r of rows(); track r.key) {
+        <button
+          class="row"
+          [class.sub]="r.sub"
+          [class.selected]="r.selected"
+          [class.create]="r.create"
+          [class.muted]="r.muted"
+          [class.separator]="r.separator"
+          [attr.data-selected]="r.selected"
+          (click)="r.run()"
+        >
+          <span class="chev">{{ r.chevron }}</span>
+          <span class="label"><span class="prefix">{{ r.prefix }}</span>{{ r.label }}</span>
+          <span class="row-hint">{{ r.hint }}</span>
+          <span class="mark">{{ r.selected ? '✓' : '' }}</span>
+          <span class="kbd">{{ r.kbd }}</span>
+        </button>
+      } @empty {
+        <div class="none">Nenhuma categoria.</div>
+      }
+    </div>
+    <div class="foot">
+      @if (error(); as err) {
+        <span class="error">{{ err }}</span>
+      } @else if (creating(); as kind) {
+        <input
+          #newInput
+          [placeholder]="kind === 'sub' ? 'Nova subcategoria em ' + (subParent()?.name ?? '') : 'Nova categoria'"
+          maxlength="40"
+          [value]="newName()"
+          (input)="newName.set($any($event.target).value)"
+          (keydown)="onNewKey($event)"
+        />
+        <button class="create-btn" (click)="create(kind, newName())">Criar</button>
+      } @else {
+        <button class="link" (click)="startCreate('cat')">+ Nova categoria</button>
+        @if (subParent(); as parent) {
+          <button class="link" (click)="startCreate('sub')">+ Subcategoria em {{ parent.name }}</button>
+        }
+      }
+    </div>
+  </div>
+}
