@@ -28,8 +28,8 @@ export class App {
   protected readonly immersive = signal(false);
 
   protected readonly nav = [
-    { path: '/mes', label: 'Mês' },
     { path: '/conta', label: 'Conta' },
+    { path: '/mes', label: 'Mês' },
     { path: '/transacoes', label: 'Transações' },
     { path: '/recorrentes', label: 'Recorrentes' },
   ];

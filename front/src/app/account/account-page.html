@@ -32,6 +32,7 @@
             size="mid"
           />
           <div class="hint">de <app-money [value]="m.opening!" currency /> para <app-money [value]="m.closing!" currency /></div>
+          <a class="link-btn to-month" [routerLink]="['/mes', m.period]">Para onde foi em {{ monthName(m.period) }} →</a>
         </div>
       }
     </div>
