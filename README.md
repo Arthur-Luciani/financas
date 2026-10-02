@@ -104,6 +104,12 @@ financas/
   Na tela Favorecidos dá para criar, reordenar e excluir regras (a primeira que casar
   vale). Faixa serve para o salário, que varia com os descontos. Os recorrentes agrupam
   pela regra: o futebol é um recorrente próprio.
+- **Conta:** o saldo da conta corrente segundo o último extrato importado (com a data e o
+  aviso de quando atualiza), a variação no mês, a curva do saldo dia a dia (entradas e
+  extraordinários marcados; mês sem extrato aparece como faixa hachurada, e passando o
+  mouse aparece o saldo do dia) e o livro mês a mês: saldo inicial, entradas, saídas,
+  saldo final, com ✓ quando o mês abre com o saldo do anterior. No Mês, a sobra
+  (entradas − gastos) passou a se chamar "Sobrou", para não confundir com o saldo.
 - **Recorrentes (ADR-0007):** detectados sozinhos (mesmo favorecido, valor e dia parecidos,
   na maioria dos meses); "comprometido todo mês" e quanto do dia a dia foi recorrente;
   "provável" com só 2 meses; "não é recorrente" para falso positivo.
@@ -141,6 +147,7 @@ financas/
 | `POST` | `/api/history/{batchId}/undo` | Desfaz um lote do histórico (409 com os lotes a desfazer antes, se algo mudou depois) |
 | `POST` | `/api/transactions/{id}/correction` | Correção da sidebar (nome e categoria) num lote só |
 | `GET` | `/api/overview` | Meses (e buracos), a importar, a revisar por mês, nº de regras |
+| `GET` | `/api/account` | Conta: saldo do último extrato, livro mês a mês, saldo de cada dia e destaques |
 | `GET` | `/api/recurring?period=2026-09` | Recorrentes vistos a partir do mês |
 | `POST` | `/api/recurring/ignore` / `restore` | "Não é recorrente" e desfazer |
 | `GET` | `/api/health` | Health check |

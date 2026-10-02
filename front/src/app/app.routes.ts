@@ -2,6 +2,7 @@ import { inject } from '@angular/core';
 import { Router, Routes } from '@angular/router';
 
 import { CategoriesPage } from './category/categories-page';
+import { AccountPage } from './account/account-page';
 import { ActivityPage } from './history/activity-page';
 import { StatementsPage } from './statement/statements-page';
 import { ComponentsPage } from './shared/ui/components-page';
@@ -20,6 +21,7 @@ export const routes: Routes = [
   // sem :period, a revisao vai para o primeiro mes pendente
   { path: 'revisar', component: ReviewPage, title: 'Revisar' },
   { path: 'revisar/:period', component: ReviewPage, title: 'Revisar' },
+  { path: 'conta', component: AccountPage, title: 'Conta' },
   { path: 'categorias', component: CategoriesPage, title: 'Categorias' },
   { path: 'favorecidos', component: PayeesPage, title: 'Favorecidos' },
   { path: 'atividade', component: ActivityPage, title: 'Atividade' },
