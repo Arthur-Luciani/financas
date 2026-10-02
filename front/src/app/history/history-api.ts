@@ -3,7 +3,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 
 /** O que originou um lote do historico (ADR-0010). */
-export type ChangeCause = 'IMPORT' | 'STARTUP' | 'REVIEW' | 'DRAWER' | 'NOTES' | 'PAYEE' | 'UNDO';
+export type ChangeCause = 'IMPORT' | 'STARTUP' | 'REVIEW' | 'DRAWER' | 'NOTES' | 'PAYEE' | 'UNDO' | 'REPROCESS';
 
 export const CAUSE_LABELS: Record<ChangeCause, string> = {
   IMPORT: 'Import',
@@ -13,6 +13,7 @@ export const CAUSE_LABELS: Record<ChangeCause, string> = {
   NOTES: 'Anotação',
   PAYEE: 'Favorecidos',
   UNDO: 'Desfazer',
+  REPROCESS: 'Releitura',
 };
 
 /** Um lote: uma acao do usuario ou do app e quanto ela mudou. */

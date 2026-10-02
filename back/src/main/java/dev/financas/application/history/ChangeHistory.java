@@ -41,7 +41,8 @@ public interface ChangeHistory {
 
 	/** Um lote guardado, com o antes e o depois de tudo o que ele mudou. */
 	record StoredBatch(long id, Instant at, ChangeCause cause, String summary, Long undoes, Long undoneBy,
-			List<ChangeBatch.TransactionChange> transactions, List<ChangeBatch.PayeeChange> payees) {
+			List<ChangeBatch.TransactionChange> transactions, List<ChangeBatch.PayeeChange> payees,
+			List<ChangeBatch.FactChange> facts) {
 	}
 
 	/** Uma linha do historico de uma transacao. */

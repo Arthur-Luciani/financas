@@ -105,6 +105,38 @@ public final class Transaction {
 				documentNumber, amount, categoryId, source, extraordinary, note, title, rawText, createdAt);
 	}
 
+	/**
+	 * Os fatos relidos do extrato (reprocessar, ADR-0010), na posicao {@code sequence}. As
+	 * decisoes (categoria, nome, anotacao, extraordinario) ficam como estao.
+	 */
+	public Transaction withFacts(int sequence, StatementLine line) {
+		return new Transaction(id, statementId, sequence, line.postingDate(), line.purchaseDate(), line.kind(),
+				line.description(), line.counterparty(), line.documentNumber(), line.amount(), categoryId, categorySource,
+				extraordinary, note, title, line.rawText(), createdAt);
+	}
+
+	/** Os fatos (e a posicao) de outra fotografia desta transacao; as decisoes ficam (desfazer releitura). */
+	public Transaction withFactsOf(Transaction other) {
+		return new Transaction(id, other.statementId, other.sequence, other.date, other.purchaseDate, other.kind,
+				other.description, other.counterparty, other.documentNumber, other.amount, categoryId, categorySource,
+				extraordinary, note, title, other.rawText, createdAt);
+	}
+
+	/** A mesma transacao em outra posicao do extrato. */
+	public Transaction withSequence(int sequence) {
+		return new Transaction(id, statementId, sequence, date, purchaseDate, kind, description, counterparty,
+				documentNumber, amount, categoryId, categorySource, extraordinary, note, title, rawText, createdAt);
+	}
+
+	/** Os fatos desta transacao sao os desta linha do extrato? */
+	public boolean hasFactsOf(StatementLine line) {
+		return date.equals(line.postingDate()) && Objects.equals(purchaseDate, line.purchaseDate())
+				&& kind == line.kind() && description.equals(line.description())
+				&& Objects.equals(counterparty, line.counterparty())
+				&& Objects.equals(documentNumber, line.documentNumber()) && amount.compareTo(line.amount()) == 0
+				&& Objects.equals(rawText, line.rawText());
+	}
+
 	/** Volta a ser pendente (desfazer na revisao). */
 	public Transaction uncategorize() {
 		return new Transaction(id, statementId, sequence, date, purchaseDate, kind, description, counterparty,

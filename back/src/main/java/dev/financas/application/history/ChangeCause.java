@@ -15,5 +15,7 @@ public enum ChangeCause {
 	/** a tela Favorecidos */
 	PAYEE,
 	/** desfazer */
-	UNDO
+	UNDO,
+	/** reler um extrato com o leitor atual (muda fatos) */
+	REPROCESS
 }

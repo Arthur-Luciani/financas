@@ -1,0 +1,142 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.muted {
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+
+.empty {
+  padding: 18px 20px;
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+
+.list {
+  padding: 4px 14px;
+}
+
+.item + .item {
+  border-top: 1px solid rgba(30, 28, 20, 0.07);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 0;
+  font-size: 14px;
+}
+
+.period {
+  font-weight: 600;
+  min-width: 140px;
+}
+
+.count {
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+
+.file {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--ink-faint);
+}
+
+.file.ok {
+  color: var(--ok);
+}
+
+.link {
+  border: 0;
+  background: transparent;
+  color: var(--ok);
+  font-size: 13px;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
+.preview {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 0 16px;
+}
+
+.note {
+  font-size: 13.5px;
+  color: var(--ink-body);
+}
+
+.note.ok {
+  color: var(--ok);
+}
+
+.error {
+  border: 1px solid var(--error-line);
+  background: var(--error-bg);
+  color: var(--error-ink);
+  border-radius: var(--radius);
+  padding: 10px 14px;
+  font-size: 13.5px;
+}
+
+.diff {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 8px 10px;
+  background: var(--surface-sunk);
+  border-left: 2px solid var(--line-strong);
+  font-size: 13px;
+}
+
+.diff-added {
+  border-left-color: var(--ok);
+}
+
+.diff-removed {
+  border-left-color: var(--error-ink);
+}
+
+.diff-changed {
+  border-left-color: var(--warn-dot);
+}
+
+.tag {
+  flex: none;
+  min-width: 64px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.facts {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.before {
+  color: var(--ink-muted);
+  text-decoration: line-through;
+}
+
+.diff-removed .before {
+  text-decoration: line-through;
+}
+
+.after {
+  color: var(--ink);
+}
+
+.actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-top: 4px;
+}

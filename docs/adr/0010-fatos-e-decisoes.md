@@ -1,7 +1,7 @@
 # ADR-0010: Separar fatos de decisões — extrato guardado e histórico de decisões
 
 ## Status
-Aceito (2026-10-02). Continua o ADR-0009. Entregas 1, 2 e 3 feitas.
+Aceito (2026-10-02). Continua o ADR-0009. As quatro entregas estão feitas.
 
 ## Contexto
 Uma transação do Cofre mistura dois tipos de dado na mesma linha de `bank_transaction`:
@@ -132,7 +132,17 @@ funcionando com o banco novo.
    categoria numa chamada só (`POST /api/transactions/{id}/correction`), um lote só.
    Limite: salvar cadastro e regras juntos na tela Favorecidos ainda são dois lotes (o
    "Desfazer" do aviso desfaz o último).
-4. **Reprocessar extrato:** a releitura com a diferença antes de aplicar.
+4. **Reprocessar extrato** (feita). `GET`/`POST /api/statements/{id}/reprocess` e a tela
+   Extratos (Ajustes). Só relê se a conta, o mês e os saldos batem com os gravados. O
+   casamento (`StatementMatcher`) é pela posição quando o número de linhas é o mesmo;
+   senão por data + valor + favorecido, depois por data + valor. Mudar só de posição, ou só
+   completar o texto original que faltava, não aparece como diferença. Reprocessar muda
+   **fatos**, que o histórico de decisões não cobria: a V13 cria `transaction_fact_change`
+   (só de inclusão), com a fotografia completa antes e depois de cada linha afetada. O
+   registrador anota fatos em qualquer lote menos o import (transação nova do extrato não é
+   mudança a desfazer). O desfazer volta decisões e depois fatos (sai a linha que entrou,
+   volta com o mesmo id a que saiu), passando por posições temporárias porque a posição no
+   extrato é única.
 
 ## Consequências
 - Toda decisão passa a ter autor, hora e motivo. O "por quê" sai do histórico, não da

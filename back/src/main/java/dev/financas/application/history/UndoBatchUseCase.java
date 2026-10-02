@@ -3,6 +3,7 @@ package dev.financas.application.history;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.stream.Stream;
 
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -66,7 +67,12 @@ public class UndoBatchUseCase {
 				transactionRepository.save(t.withDecisions(b.categoryId(), b.source(), b.extraordinary(), b.title(),
 						b.note()));
 			}
-			return batch.transactions().size();
+			restoreFacts(batch.facts());
+			return (int) Stream
+				.concat(batch.transactions().stream().map(ChangeBatch.TransactionChange::transactionId),
+						batch.facts().stream().map(ChangeBatch.FactChange::transactionId))
+				.distinct()
+				.count();
 		});
 	}
 
@@ -101,8 +107,47 @@ public class UndoBatchUseCase {
 				changedPayees.add(change.payeeId());
 			}
 		}
+		for (ChangeBatch.FactChange change : batch.facts()) {
+			Transaction now = transactionRepository.findById(change.transactionId()).orElse(null);
+			boolean same = change.after() == null ? now == null
+					: now != null && ChangeRecorder.sameFacts(now, change.after());
+			if (!same) {
+				changedTransactions.add(change.transactionId());
+			}
+		}
 		if (!changedTransactions.isEmpty() || !changedPayees.isEmpty()) {
 			throw new UndoConflictException(history.laterTouching(batch.id(), changedTransactions, changedPayees));
+		}
+	}
+
+	/**
+	 * Volta os fatos de uma releitura: as linhas que ficaram vao para posicoes temporarias
+	 * (a posicao no extrato e unica), sai a que entrou, volta a que saiu (mesmo id e
+	 * decisoes de antes) e as que ficaram recebem os fatos e a posicao de antes.
+	 */
+	private void restoreFacts(List<ChangeBatch.FactChange> changes) {
+		int temp = 0;
+		for (ChangeBatch.FactChange c : changes) {
+			if (c.before() != null && c.after() != null) {
+				Transaction now = transactionRepository.findById(c.transactionId()).orElseThrow();
+				transactionRepository.save(now.withSequence(-(++temp)));
+			}
+		}
+		for (ChangeBatch.FactChange c : changes) {
+			if (c.before() == null) {
+				transactionRepository.deleteById(c.transactionId());
+			}
+		}
+		for (ChangeBatch.FactChange c : changes) {
+			if (c.after() == null) {
+				transactionRepository.restore(c.before());
+			}
+		}
+		for (ChangeBatch.FactChange c : changes) {
+			if (c.before() != null && c.after() != null) {
+				Transaction now = transactionRepository.findById(c.transactionId()).orElseThrow();
+				transactionRepository.save(now.withFactsOf(c.before()));
+			}
 		}
 	}
 

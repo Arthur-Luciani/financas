@@ -24,6 +24,12 @@ public interface TransactionRepository {
 
 	List<Transaction> findByCategorySource(CategorySource source);
 
+	/** Apaga uma transacao (linha que sumiu ao reler o extrato, ADR-0010). */
+	void deleteById(long id);
+
+	/** Recria uma transacao apagada, com o mesmo id (desfazer uma releitura). */
+	Transaction restore(Transaction transaction);
+
 	/** As transacoes de um extrato, na ordem das linhas. */
 	List<Transaction> findByStatement(long statementId);
 

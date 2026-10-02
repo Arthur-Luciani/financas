@@ -3,6 +3,7 @@ import { Router, Routes } from '@angular/router';
 
 import { CategoriesPage } from './category/categories-page';
 import { ActivityPage } from './history/activity-page';
+import { StatementsPage } from './statement/statements-page';
 import { PayeesPage } from './payee/payees-page';
 import { RecurringPage } from './recurring/recurring-page';
 import { ReviewPage } from './review/review-page';
@@ -21,6 +22,7 @@ export const routes: Routes = [
   { path: 'categorias', component: CategoriesPage },
   { path: 'favorecidos', component: PayeesPage },
   { path: 'atividade', component: ActivityPage },
+  { path: 'extratos', component: StatementsPage },
   { path: 'transacoes', component: TransactionsPage },
   { path: 'transacoes/:period', component: TransactionsPage },
   { path: 'recorrentes', component: RecurringPage },
