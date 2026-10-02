@@ -35,6 +35,10 @@
         <span>Fora do gasto: <app-money [value]="22.57" tone="muted" /></span>
         <span>Saldo: <app-money [value]="-6077.65" signed currency /></span>
       </div>
+      <div class="row-wrap">
+        <app-privacy-toggle withLabel />
+        <span class="hint">Esconder valores: todo valor passa por formatMoney/app-money e vira "••••".</span>
+      </div>
       <p class="lead">Texto de apoio (<code>.lead</code>) para explicar a tela em uma ou duas frases.</p>
       <p class="hint">Dica embaixo de um bloco (<code>.hint</code>).</p>
     </div>

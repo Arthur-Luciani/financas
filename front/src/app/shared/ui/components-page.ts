@@ -8,6 +8,7 @@ import { SearchField } from './search-field';
 import { SegmentOption, Segmented } from './segmented';
 import { Tag, TagTone } from './tag';
 import { Tip } from './tip';
+import { PrivacyToggle } from '../privacy';
 
 /**
  * Catalogo dos componentes e tokens do Cofre (/componentes, fora do menu). Serve de
@@ -15,7 +16,7 @@ import { Tip } from './tip';
  */
 @Component({
   selector: 'app-components-page',
-  imports: [PageHeader, Chips, Segmented, Tag, Money, SearchField, Tip, EmptyState],
+  imports: [PageHeader, Chips, Segmented, Tag, Money, SearchField, Tip, EmptyState, PrivacyToggle],
   templateUrl: './components-page.html',
   styleUrl: './components-page.css',
 })

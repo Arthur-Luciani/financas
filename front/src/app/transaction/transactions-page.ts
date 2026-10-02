@@ -2,7 +2,7 @@ import { Component, computed, effect, inject, input, signal } from '@angular/cor
 
 import { CategoryStore } from '../category/category-store';
 import { OverviewStore } from '../overview/overview-store';
-import { formatBrl, formatDayMonth, formatMoney, monthName } from '../shared/format';
+import { formatBrl, formatDayMonth, formatMoneyRaw, monthName } from '../shared/format';
 import { MonthSwitcher } from '../shared/month-switcher';
 import { ChipOption, Chips } from '../shared/ui/chips';
 import { EmptyState } from '../shared/ui/empty-state';
@@ -102,7 +102,7 @@ export class TransactionsPage {
         const id = Number(cat);
         if (!c || (c.id !== id && c.parentId !== id)) return false;
       }
-      if (q && !(payee(t).toLowerCase().includes(q) || t.originalName.toLowerCase().includes(q) || (t.note ?? '').toLowerCase().includes(q) || formatMoney(t.amount).includes(q))) return false;
+      if (q && !(payee(t).toLowerCase().includes(q) || t.originalName.toLowerCase().includes(q) || (t.note ?? '').toLowerCase().includes(q) || formatMoneyRaw(t.amount).includes(q))) return false;
       return true;
     });
   });

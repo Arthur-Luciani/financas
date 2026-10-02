@@ -169,6 +169,11 @@ button.list-row:hover,
   border-bottom: 1px solid var(--ink-muted);
 }
 
+/* valores escondidos: campos de valor em edicao ficam desfocados ate receber o foco */
+.values-hidden input[inputmode='decimal']:not(:focus) {
+  filter: blur(5px);
+}
+
 /* veu atras de sidebar e dialogos */
 .veil {
   position: fixed;

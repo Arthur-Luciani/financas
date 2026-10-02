@@ -2,6 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 
 import { BatchSummary, CAUSE_LABELS, HistoryApi, formatDateTime } from './history-api';
 import { UndoService } from './undo';
+import { maskAmounts } from '../shared/format';
 import { EmptyState } from '../shared/ui/empty-state';
 import { PageHeader } from '../shared/ui/page-header';
 import { Tag, TagTone } from '../shared/ui/tag';
@@ -40,6 +41,7 @@ export class ActivityPage {
   });
 
   protected readonly causeLabels = CAUSE_LABELS;
+  protected readonly mask = maskAmounts;
 
   constructor() {
     this.load();

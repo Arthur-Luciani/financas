@@ -4,7 +4,7 @@ import { RouterLink } from '@angular/router';
 
 import { CategoryStore } from '../category/category-store';
 import { OverviewStore } from '../overview/overview-store';
-import { formatBrl, formatDayMonth, formatMoney, parseMoney } from '../shared/format';
+import { formatBrl, formatDayMonth, formatMoneyRaw, maskAmounts, parseMoney } from '../shared/format';
 import { KIND_LABELS, MAX_TITLE_LENGTH, RuleCondition, Transaction, TransactionApi } from './transaction-api';
 import { CAUSE_LABELS, Decision, HistoryApi, TransactionEntry, formatDateTime } from '../history/history-api';
 import { UndoService } from '../history/undo';
@@ -100,6 +100,7 @@ export class TransactionDrawer {
   protected readonly dayMonth = formatDayMonth;
   protected readonly causeLabels = CAUSE_LABELS;
   protected readonly when = formatDateTime;
+  protected readonly mask = maskAmounts;
 
   /** O sistema decidiu sozinho (entrada, estorno): so o nome se corrige. */
   protected readonly infoOnly = computed(() => this.current()?.categorySource === 'AUTO');
@@ -370,7 +371,7 @@ export class TransactionDrawer {
   /** A condicao da regra que a transacao segue (ou nenhuma, com o valor dela sugerido). */
   private initialCondition(t: Transaction): Pick<Draft, 'amountOp' | 'amountA' | 'amountB' | 'withDescription'> {
     const r = t.matchedRule;
-    const value = formatMoney(t.amount);
+    const value = formatMoneyRaw(t.amount);
     if (!r) {
       return { amountOp: 'none', amountA: value, amountB: value, withDescription: false };
     }
@@ -381,8 +382,8 @@ export class TransactionDrawer {
     const a = op === 'max' ? max : min;
     return {
       amountOp: op,
-      amountA: a === null ? value : formatMoney(a),
-      amountB: max === null ? value : formatMoney(max),
+      amountA: a === null ? value : formatMoneyRaw(a),
+      amountB: max === null ? value : formatMoneyRaw(max),
       withDescription: r.description !== null,
     };
   }
@@ -398,7 +399,7 @@ export class TransactionDrawer {
   protected addAmount(): void {
     const t = this.current();
     if (t) {
-      this.patch({ amountOp: 'eq', amountA: formatMoney(t.amount), amountB: formatMoney(t.amount) });
+      this.patch({ amountOp: 'eq', amountA: formatMoneyRaw(t.amount), amountB: formatMoneyRaw(t.amount) });
     }
   }
 

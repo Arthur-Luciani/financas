@@ -5,6 +5,7 @@ import { filter } from 'rxjs';
 
 import { OverviewStore } from './overview/overview-store';
 import { formatBrl, monthName } from './shared/format';
+import { PrivacyToggle } from './shared/privacy';
 import { ToastHost } from './shared/toast';
 import { ImportDialog, ImportDialogStore } from './statement/import-dialog';
 import { TransactionDrawer } from './transaction/transaction-drawer';
@@ -15,7 +16,7 @@ import { TransactionDrawer } from './transaction/transaction-drawer';
  */
 @Component({
   selector: 'app-root',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, ImportDialog, TransactionDrawer, ToastHost],
+  imports: [RouterLink, RouterLinkActive, RouterOutlet, ImportDialog, TransactionDrawer, ToastHost, PrivacyToggle],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })
