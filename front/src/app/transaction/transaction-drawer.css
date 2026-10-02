@@ -103,6 +103,9 @@
 }
 
 .tabs button {
+  transition:
+    color var(--dur-fast) var(--ease),
+    border-color var(--dur) var(--ease);
   border: 0;
   border-bottom: 2px solid transparent;
   background: transparent;

@@ -30,7 +30,7 @@
           </div>
 
           @if (openId() === s.id) {
-            <div class="preview">
+            <div class="preview" animate.enter="anim-expand">
               @if (error(); as err) {
                 <div class="alert alert-error">{{ err }}</div>
               } @else if (preview(); as p) {

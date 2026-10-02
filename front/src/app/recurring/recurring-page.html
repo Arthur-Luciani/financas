@@ -97,7 +97,7 @@
           {{ showIgnored() ? '▾' : '▸' }} Ignorados ({{ d.ignored.length }})
         </button>
         @if (showIgnored()) {
-          <div class="card list">
+          <div class="card list" animate.enter="anim-expand">
             @for (i of d.ignored; track i.groupKey) {
               <div class="list-row ignored-row">
                 <span>{{ payee(i) }} · {{ brl(i.typicalAmount) }}</span>

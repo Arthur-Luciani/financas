@@ -119,6 +119,7 @@ kbd {
 }
 
 .row {
+  transition: background-color var(--dur-fast) var(--ease);
   width: 100%;
   display: flex;
   align-items: center;

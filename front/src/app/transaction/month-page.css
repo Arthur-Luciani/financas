@@ -118,6 +118,8 @@
 }
 
 .stack {
+  transform-origin: left;
+  animation: grow-x var(--dur-slow) var(--ease) both;
   display: flex;
   height: 12px;
   border-radius: var(--radius);
@@ -127,6 +129,7 @@
 
 /* largura proporcional ao valor via flex-grow (o template define), descontando os gaps */
 .segment {
+  transition: flex-grow var(--dur-slow) var(--ease);
   height: 100%;
   flex: 1 1 0;
   min-width: 2px;
@@ -286,7 +289,9 @@
   height: 100%;
   border-radius: 5px;
   background: var(--accent);
-  transition: width 0.35s;
+  transform-origin: left;
+  animation: grow-x var(--dur-slow) var(--ease) both;
+  transition: width var(--dur-slow) var(--ease);
 }
 
 .fill.uncategorized {
@@ -312,6 +317,10 @@
 .chev {
   color: var(--ink-faint);
   font-size: 12px;
+}
+
+.bar-row {
+  transition: background-color var(--dur) var(--ease);
 }
 
 .detail {

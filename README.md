@@ -53,6 +53,11 @@ financas/
   categoria, com quantas transações muda; se a transação já segue uma regra, a sidebar
   edita essa mesma. Entradas e estornos só aceitam nome. Cabe na altura da tela, sem
   rolar; o "extraordinário" tem a dica no canto da caixa. Aviso com "Desfazer" ao salvar.
+- **Movimento:** a sidebar desliza da direita, a janela de importar e a lista de categorias
+  aparecem suaves, o aviso sobe, o que abre embaixo de uma linha desce, as barras do Mês
+  crescem ao carregar e a próxima transação da revisão entra pela direita. A troca de tela
+  cruza suave. Tudo curto (120–320 ms, `src/styles/motion.css`) e desligado para quem
+  pede menos movimento no sistema.
 - **Esconder valores:** o olho ao lado do logo (e no topo da revisão) troca todo valor
   em reais por "••••": telas, sidebar, avisos, histórico e extrato original. Percentuais e
   barras continuam; campos de valor em edição ficam desfocados até receber o foco. A

@@ -17,7 +17,7 @@
   </div>
 
   @if (feedback(); as fb) {
-    <div class="feedback">
+    <div class="feedback" animate.enter="anim-drop-in">
       <span class="check">✓</span>
       <div class="feedback-text">
         <strong>{{ fb.title }}</strong> <span class="feedback-detail">{{ fb.detail }}</span>
@@ -30,8 +30,9 @@
 
   @if (loading()) {
     <app-empty-state size="small">Carregando…</app-empty-state>
-  } @else if (current(); as item) {
-    <div class="current" [class.busy]="busy()">
+  } @else if (current(); as cur) {
+    @for (item of [cur]; track item.transaction.id) {
+    <div class="current" [class.busy]="busy()" animate.enter="anim-card-in">
       <div class="current-head">
         <div class="current-info">
           <div class="muted">
@@ -184,6 +185,8 @@
         </div>
       </div>
     </div>
+
+    }
 
     @if (upcoming().length > 0) {
       <div class="upcoming">

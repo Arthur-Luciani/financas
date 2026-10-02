@@ -13,8 +13,8 @@
 </button>
 
 @if (isOpen()) {
-  <div class="veil" (click)="close()"></div>
-  <div class="pop" role="listbox">
+  <div class="veil" animate.enter="anim-fade-in" animate.leave="anim-fade-out" (click)="close()"></div>
+  <div class="pop" role="listbox" animate.enter="anim-drop-in" animate.leave="anim-drop-out">
     <div class="search">
       <input #search placeholder="Buscar ou criar" [value]="query()" (input)="query.set($any($event.target).value)" (keydown)="onSearchKey($event)" />
       <span class="hint">↵ escolhe</span>
