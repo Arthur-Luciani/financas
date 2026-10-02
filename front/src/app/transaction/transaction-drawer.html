@@ -28,6 +28,15 @@
         }
       </div>
       <div class="value">{{ t.amount > 0 ? '+' : '−' }}{{ brl(t.amount) }}</div>
+      @if (t.rawText) {
+        <span class="raw" tabindex="0" aria-label="Como estava no extrato" aria-describedby="raw-text">
+          📄
+          <span class="raw-bubble" id="raw-text" role="tooltip">
+            <span class="raw-title">Como estava no extrato</span>
+            <pre>{{ t.rawText }}</pre>
+          </span>
+        </span>
+      }
       <button class="close" (click)="close()" aria-label="Fechar">×</button>
     </div>
 

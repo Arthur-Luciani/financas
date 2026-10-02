@@ -44,6 +44,9 @@ class SantanderStatementParserTest {
 		assertThat(debit.documentNumber()).isEqualTo("123456");
 		assertThat(debit.amount()).isEqualByComparingTo("-50.00");
 		assertThat(debit.balanceAfter()).isEqualByComparingTo("950.00");
+		// o texto original fica guardado como saiu do PDF (ADR-0010)
+		assertThat(debit.rawText())
+			.isEqualTo("03/08 DEBITO VISA ELECTRON BRASIL\n02/08 MERCADO EXEMPLO\n123456 50,00- 950,00");
 
 		StatementLine singleLinePix = lines.get(1);
 		assertThat(singleLinePix.postingDate()).isEqualTo(LocalDate.of(2026, 8, 5));
@@ -61,6 +64,9 @@ class SantanderStatementParserTest {
 		assertThat(salaryAfterPageBreak.kind()).isEqualTo(TransactionKind.TRANSFER_RECEIVED);
 		assertThat(salaryAfterPageBreak.counterparty()).isEqualTo("FULANO DE TAL");
 		assertThat(salaryAfterPageBreak.amount()).isEqualByComparingTo("2000.00");
+		// o cabecalho da pagina nova nao entra no texto original
+		assertThat(salaryAfterPageBreak.rawText())
+			.isEqualTo("06/08 TED CONTA SALARIO\nFULANO DE TAL\n- 2.000,00 2.850,10");
 
 		assertThat(lines.get(4).kind()).isEqualTo(TransactionKind.PIX_SENT);
 		assertThat(lines.get(4).counterparty()).isEqualTo("LOJA EXEMPLO LTDA");

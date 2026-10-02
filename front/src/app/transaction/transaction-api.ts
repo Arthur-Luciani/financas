@@ -45,6 +45,8 @@ export interface Transaction {
   payeeId: number | null;
   /** favorecido generico (PIX Marketplace): sem categoria padrao */
   genericPayee: boolean;
+  /** as linhas do extrato desta movimentacao, como sairam do PDF; null se nao guardado */
+  rawText: string | null;
 }
 
 /** Condicao de uma regra "quando for": faixa de valor (sem sinal) e descricao do extrato. */

@@ -71,6 +71,6 @@ class PayeeTest {
 		boolean out = value.signum() < 0;
 		return Transaction.reconstruct(1L, 1, 0, LocalDate.of(2026, 8, 5), null,
 				out ? TransactionKind.PIX_SENT : TransactionKind.PIX_RECEIVED, out ? "PIX ENVIADO" : "PIX RECEBIDO",
-				"Fulano de Tal", null, value, null, null, false, null, null, NOW);
+				"Fulano de Tal", null, value, null, null, false, null, null, null, NOW);
 	}
 }

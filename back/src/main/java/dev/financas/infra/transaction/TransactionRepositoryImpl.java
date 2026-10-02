@@ -61,6 +61,11 @@ class TransactionRepositoryImpl implements TransactionRepository {
 	}
 
 	@Override
+	public List<Transaction> findByStatement(long statementId) {
+		return jdbcRepository.findByStatement(statementId).stream().map(TransactionMapper::toDomain).toList();
+	}
+
+	@Override
 	public List<Transaction> findAll() {
 		return jdbcRepository.findAllOrdered().stream().map(TransactionMapper::toDomain).toList();
 	}

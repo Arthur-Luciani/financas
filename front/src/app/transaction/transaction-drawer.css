@@ -435,3 +435,59 @@
     padding: 9px 18px;
   }
 }
+
+/* "como estava no extrato": o texto original, num balao (nao ocupa altura) */
+.raw {
+  position: relative;
+  padding-top: 18px;
+  font-size: 15px;
+  cursor: help;
+  outline: none;
+  opacity: 0.6;
+}
+
+.raw:hover,
+.raw:focus-visible {
+  opacity: 1;
+}
+
+.raw-bubble {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: -30px;
+  z-index: 2;
+  width: 320px;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--ink);
+  color: #f6f2ea;
+  box-shadow: 0 6px 20px rgba(36, 28, 25, 0.2);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.12s;
+  pointer-events: none;
+}
+
+.raw:hover .raw-bubble,
+.raw:focus .raw-bubble {
+  opacity: 1;
+  visibility: visible;
+}
+
+.raw-title {
+  display: block;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.7;
+  margin-bottom: 6px;
+}
+
+.raw-bubble pre {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

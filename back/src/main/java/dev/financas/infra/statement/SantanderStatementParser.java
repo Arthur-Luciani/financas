@@ -111,6 +111,8 @@ final class SantanderStatementParser implements StatementFormat {
 		BigDecimal closing = null;
 		List<StatementLine> lines = new ArrayList<>();
 		List<String> pending = new ArrayList<>();
+		// as linhas do PDF desta movimentacao, como vieram (ADR-0010)
+		List<String> raw = new ArrayList<>();
 		LocalDate postingDate = null;
 
 		for (String rawLine : text.split("\\R")) {
@@ -130,6 +132,7 @@ final class SantanderStatementParser implements StatementFormat {
 			if (opening == null) {
 				continue; // ainda antes da secao de movimentacao
 			}
+			raw.add(line);
 
 			Matcher amount = AMOUNT_LINE.matcher(line);
 			String textPart = amount.matches() ? amount.group("text").strip() : line;
@@ -150,8 +153,9 @@ final class SantanderStatementParser implements StatementFormat {
 				if (postingDate == null || pending.isEmpty()) {
 					throw new UnreadableStatementException("Movimentação sem data ou descrição: \"" + line + "\"");
 				}
-				lines.add(toLine(postingDate, pending, amount));
+				lines.add(toLine(postingDate, pending, amount, String.join("\n", raw)));
 				pending.clear();
+				raw.clear();
 			}
 		}
 
@@ -162,7 +166,7 @@ final class SantanderStatementParser implements StatementFormat {
 		return new ParsedStatement(account, period, opening, closing, lines);
 	}
 
-	private static StatementLine toLine(LocalDate postingDate, List<String> pending, Matcher amount) {
+	private static StatementLine toLine(LocalDate postingDate, List<String> pending, Matcher amount, String rawText) {
 		String first = pending.getFirst();
 		TransactionKind kind = TransactionKind.OTHER;
 		String description = first;
@@ -187,7 +191,7 @@ final class SantanderStatementParser implements StatementFormat {
 		String balance = amount.group("balance");
 		return new StatementLine(postingDate, kind, description, counterparty.isEmpty() ? null : counterparty,
 				purchaseDate, "-".equals(doc) ? null : doc, parseMoney(amount.group("amount")),
-				balance == null ? null : parseMoney(balance));
+				balance == null ? null : parseMoney(balance), rawText);
 	}
 
 	private static YearMonth parsePeriod(String text) {

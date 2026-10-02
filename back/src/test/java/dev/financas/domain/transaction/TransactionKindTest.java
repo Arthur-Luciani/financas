@@ -26,7 +26,7 @@ class TransactionKindTest {
 	void transactionRefusesAnIncoherentSign() {
 		assertThatThrownBy(() -> Transaction.reconstruct(1L, 1, 0, LocalDate.of(2026, 8, 5), null,
 				TransactionKind.PIX_SENT, "PIX ENVIADO", "Matheus", null, new BigDecimal("55.00"), null, null, false,
-				null, null, Instant.now()))
+				null, null, null, Instant.now()))
 			.isInstanceOf(IllegalArgumentException.class)
 			.hasMessageContaining("PIX_SENT");
 	}
