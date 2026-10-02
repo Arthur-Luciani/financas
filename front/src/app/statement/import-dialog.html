@@ -1,6 +1,6 @@
 @if (store.isOpen()) {
-  <div class="veil backdrop" (click)="close()"></div>
-  <div class="dialog" role="dialog" aria-labelledby="import-title">
+  <div class="veil backdrop" animate.enter="anim-fade-in" animate.leave="anim-fade-out" (click)="close()"></div>
+  <div animate.enter="anim-pop-in" animate.leave="anim-pop-out" class="dialog" role="dialog" aria-labelledby="import-title">
     <div class="head">
       <div>
         <div class="title" id="import-title">Importar extrato</div>

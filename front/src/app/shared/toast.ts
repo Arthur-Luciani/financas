@@ -40,7 +40,7 @@ export class ToastStore {
   selector: 'app-toast',
   template: `
     @if (store.message(); as m) {
-      <div class="toast" role="status">
+      <div class="toast" role="status" animate.enter="anim-rise-in" animate.leave="anim-rise-out">
         <strong>{{ m.text }}</strong>
         @if (m.detail) {
           <span>{{ m.detail }}</span>
@@ -56,7 +56,7 @@ export class ToastStore {
       position: fixed;
       left: 50%;
       bottom: 28px;
-      transform: translateX(-50%);
+      translate: -50% 0;
       z-index: var(--z-toast);
       background: var(--ink);
       color: var(--on-dark);

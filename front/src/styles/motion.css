@@ -1,0 +1,162 @@
+/*
+ * Movimento: curto (120-320 ms), com os tempos dos tokens. As classes `anim-*` sao usadas
+ * com animate.enter / animate.leave do Angular (o elemento so sai do DOM quando a animacao
+ * de saida termina). Quem pede menos movimento no sistema nao ve nada disso.
+ */
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes slide-in-right {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes slide-out-right {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+
+@keyframes pop-out {
+  to {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+}
+
+@keyframes drop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes drop-out {
+  to {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@keyframes rise-out {
+  to {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+}
+
+@keyframes grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* veu de sidebar e dialogos */
+.anim-fade-in {
+  animation: fade-in var(--dur) var(--ease);
+}
+
+.anim-fade-out {
+  animation: fade-out var(--dur-fast) var(--ease) forwards;
+}
+
+/* sidebar: entra pela direita */
+.anim-slide-in {
+  animation: slide-in-right var(--dur-slow) var(--ease);
+}
+
+.anim-slide-out {
+  animation: slide-out-right var(--dur) var(--ease) forwards;
+}
+
+/* dialogo */
+.anim-pop-in {
+  animation: pop-in var(--dur) var(--ease);
+}
+
+.anim-pop-out {
+  animation: pop-out var(--dur-fast) var(--ease) forwards;
+}
+
+/* lista suspensa */
+.anim-drop-in {
+  animation: drop-in var(--dur-fast) var(--ease);
+}
+
+.anim-drop-out {
+  animation: drop-out var(--dur-fast) var(--ease) forwards;
+}
+
+/* aviso no rodape */
+.anim-rise-in {
+  animation: rise-in var(--dur) var(--ease);
+}
+
+.anim-rise-out {
+  animation: rise-out var(--dur) var(--ease) forwards;
+}
+
+/* algo que abre embaixo de uma linha (detalhe da categoria, editor do favorecido) */
+.anim-expand {
+  animation: drop-in var(--dur) var(--ease);
+}
+
+/* a proxima transacao da revisao */
+.anim-card-in {
+  animation: card-in var(--dur-slow) var(--ease);
+}
+
+/* troca de tela (View Transitions do router): so o conteudo cruza, o menu fica parado */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--dur);
+  animation-timing-function: var(--ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0s !important;
+    transition-duration: 1ms !important;
+  }
+
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}

@@ -44,7 +44,7 @@
           </button>
 
           @if (openKey() === keyOf(e) && draft(); as d) {
-            <div class="editor">
+            <div class="editor" animate.enter="anim-expand">
               <div class="fields">
                 <label class="field">
                   <span class="section-title">Apelido</span>
@@ -114,7 +114,7 @@
                   <div class="hint">Nenhuma regra. Crie aqui ou pela sidebar da transação ("Regra", com valor ou descrição).</div>
                 }
                 @if (newRule(); as nr) {
-                  <div class="new-rule">
+                  <div class="new-rule" animate.enter="anim-expand">
                     <div class="new-rule-line">
                       <select class="select small" [value]="nr.direction" (change)="patchNewRule({ direction: $any($event.target).value })">
                         <option value="OUT" [selected]="nr.direction === 'OUT'">Saída</option>

@@ -143,7 +143,7 @@
               </button>
 
               @if (openGroup() === b.group.categoryId) {
-                <div class="detail">
+                <div class="detail" animate.enter="anim-expand">
                   @if (b.group.categoryId === null) {
                     <div class="pending-note alert alert-warn">
                       <span>{{ b.count }} transações aguardando revisão</span>
@@ -160,7 +160,7 @@
                         <span class="chev">{{ openPart() === p.key ? '▾' : '▸' }}</span>
                       </button>
                       @if (openPart() === p.key) {
-                        <div class="part-txs">
+                        <div class="part-txs" animate.enter="anim-expand">
                           @for (t of p.transactions; track t.id) {
                             <ng-container [ngTemplateOutlet]="txRow" [ngTemplateOutletContext]="{ $implicit: t, nested: true }" />
                           }

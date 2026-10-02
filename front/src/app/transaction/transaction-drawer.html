@@ -1,6 +1,6 @@
 @if (current(); as t) {
-  <div class="veil backdrop" (click)="close()"></div>
-  <aside class="drawer" role="dialog" aria-label="Corrigir transação">
+  <div class="veil backdrop" animate.enter="anim-fade-in" animate.leave="anim-fade-out" (click)="close()"></div>
+  <aside animate.enter="anim-slide-in" animate.leave="anim-slide-out" class="drawer" role="dialog" aria-label="Corrigir transação">
     <div class="top">
       <div class="meta-row">
         <div class="meta">
@@ -40,7 +40,7 @@
     <div class="body">
       @switch (tab()) {
         @case ('raw') {
-          <div class="raw">
+          <div class="raw" animate.enter="anim-fade-in">
             <div class="raw-title">Extrato de {{ statementMonth() }}</div>
             @if (t.rawText) {
               <pre>{{ mask(t.rawText) }}</pre>
@@ -53,7 +53,7 @@
           </div>
         }
         @case ('hist') {
-          <div class="history-list">
+          <div class="history-list" animate.enter="anim-fade-in">
             @if (entries(); as list) {
               @for (e of list; track e.batchId) {
                 <div class="entry">
@@ -99,7 +99,7 @@
               </div>
 
               @if (d.mode === 'only') {
-                <div class="hint">
+                <div class="hint" animate.enter="anim-fade-in">
                   @if (followsRule()) {
                     Esta transação deixa de seguir a regra de {{ t.payeeName }}; ela continua valendo para as outras.
                   } @else {
@@ -107,7 +107,7 @@
                   }
                 </div>
               } @else {
-                <div class="rule">
+                <div class="rule" animate.enter="anim-expand">
                   <div class="rule-head">{{ ruleHeading() }}</div>
                   <div class="rule-part">
                     <span class="kw">SE</span>
