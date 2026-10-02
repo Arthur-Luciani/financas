@@ -64,10 +64,10 @@ class CategorizationApiIntegrationTest {
 		assertThat(pessoa.get("rememberByDefault")).isEqualTo(false);
 
 		Map<String, Object> learned = categorize(client, idOf(mercado), MERCADO, false, true);
-		assertThat(learned.get("payeeChange")).isNotNull();
+		assertThat(learned.get("remembered")).isEqualTo(true);
 
 		Map<String, Object> once = categorize(client, idOf(pessoa), HOBBIES, true, false);
-		assertThat(once.get("payeeChange")).isNull();
+		assertThat(once.get("remembered")).isEqualTo(false);
 
 		Map<String, Object> summary = summary(client, "2026-08");
 		assertThat(summary.get("pendingCount")).isEqualTo(0);
@@ -77,7 +77,7 @@ class CategorizationApiIntegrationTest {
 		assertThat(names(summary)).containsExactly("Hobbies/Música", "Mercado");
 
 		// desfazer a ultima decisao: a pessoa volta para a fila
-		client.post().uri("/api/review/undo").body(once).retrieve().toBodilessEntity();
+		client.post().uri("/api/history/" + once.get("batchId") + "/undo").retrieve().toBodilessEntity();
 		assertThat(summary(client, "2026-08").get("pendingCount")).isEqualTo(1);
 		assertThat(names(summary(client, "2026-08"))).containsExactly("Sem categoria", "Mercado");
 

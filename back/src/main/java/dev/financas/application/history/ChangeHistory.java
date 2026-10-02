@@ -1,7 +1,9 @@
 package dev.financas.application.history;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Port do historico de decisoes, so de inclusao (ADR-0010), implementado por
@@ -18,9 +20,28 @@ public interface ChangeHistory {
 	/** O que aconteceu com uma transacao, do mais novo para o mais velho. */
 	List<TransactionEntry> ofTransaction(long transactionId);
 
-	/** Um lote na lista da tela Atividade. */
+	/** Um lote com tudo o que ele mudou (para desfazer). */
+	Optional<StoredBatch> find(long batchId);
+
+	/**
+	 * Os lotes depois de {@code batchId} que mexeram nestas transacoes ou favorecidos, do mais
+	 * novo para o mais velho: o que precisa ser desfeito antes (conflito).
+	 */
+	List<BatchSummary> laterTouching(long batchId, Collection<Long> transactionIds, Collection<Long> payeeIds);
+
+	/**
+	 * Um lote na lista da tela Atividade.
+	 *
+	 * @param undoes   o lote que este desfaz; nulo se nao e um desfazer
+	 * @param undoneBy o lote que desfez este; nulo se nao foi desfeito
+	 */
 	record BatchSummary(long id, Instant at, ChangeCause cause, String summary, int transactionCount,
-			int payeeCount) {
+			int payeeCount, Long undoes, Long undoneBy) {
+	}
+
+	/** Um lote guardado, com o antes e o depois de tudo o que ele mudou. */
+	record StoredBatch(long id, Instant at, ChangeCause cause, String summary, Long undoes, Long undoneBy,
+			List<ChangeBatch.TransactionChange> transactions, List<ChangeBatch.PayeeChange> payees) {
 	}
 
 	/** Uma linha do historico de uma transacao. */

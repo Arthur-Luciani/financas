@@ -3,7 +3,8 @@
     <h1>Atividade</h1>
     <p class="lead">
       Tudo o que mudou nas categorias, nomes e favorecidos, de uma ação por vez: as suas e as que o app fez sozinho.
-      O histórico de cada transação está na gaveta (🕘).
+      O histórico de cada transação está na gaveta (🕘). Dá para desfazer qualquer ação que não tenha sido mexida
+      depois.
     </p>
   </header>
 
@@ -19,9 +20,14 @@
           @for (b of g.items; track b.id) {
             <div class="batch">
               <span class="time">{{ time(b.at) }}</span>
-              <span class="cause cause-{{ b.cause.toLowerCase() }}">{{ causeLabels[b.cause] }}</span>
+              <span class="cause cause-{{ b.cause.toLowerCase() }}">{{ causeLabel(b) }}</span>
               <span class="summary">{{ b.summary }}</span>
               <span class="counts">{{ counts(b) }}</span>
+              @if (b.undoneBy !== null) {
+                <span class="undone">desfeito</span>
+              } @else {
+                <button class="undo" (click)="undo(b)">{{ undoLabel(b) }}</button>
+              }
             </div>
           }
         </div>

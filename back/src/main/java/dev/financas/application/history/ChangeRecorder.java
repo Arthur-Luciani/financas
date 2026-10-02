@@ -34,6 +34,8 @@ public class ChangeRecorder {
 
 	private final ChangeHistory history;
 	private final ThreadLocal<Open> current = new ThreadLocal<>();
+	/** O lote gravado pela ultima acao desta thread (para a resposta poder oferecer desfazer). */
+	private final ThreadLocal<Long> lastBatchId = new ThreadLocal<>();
 
 	public ChangeRecorder(ChangeHistory history) {
 		this.history = history;
@@ -46,11 +48,12 @@ public class ChangeRecorder {
 		if (outermost) {
 			open = new Open(cause);
 			current.set(open);
+			lastBatchId.remove();
 		}
 		try {
 			T result = work.get();
 			if (outermost && !open.isEmpty()) {
-				history.save(open.toBatch(Instant.now()));
+				lastBatchId.set(history.save(open.toBatch(Instant.now())));
 			}
 			return result;
 		}
@@ -66,6 +69,19 @@ public class ChangeRecorder {
 			work.run();
 			return null;
 		});
+	}
+
+	/**
+	 * O id do lote gravado pela ultima acao desta thread; nulo se ela nao mudou nada. Os
+	 * controllers devolvem na resposta, para a tela oferecer "Desfazer".
+	 */
+	public Long lastBatchId() {
+		return lastBatchId.get();
+	}
+
+	/** O lote aberto e o desfazer de {@code batchId}. */
+	void markUndoes(long batchId) {
+		openFor("desfazer " + batchId).undoes = batchId;
 	}
 
 	/** O texto do lote aberto para a tela; a ultima descricao vale. */
@@ -135,6 +151,7 @@ public class ChangeRecorder {
 
 		private final ChangeCause cause;
 		private String summary;
+		private Long undoes;
 		private final Map<Long, ChangeBatch.TransactionChange> transactions = new LinkedHashMap<>();
 		private final Map<Long, ChangeBatch.PayeeChange> payees = new LinkedHashMap<>();
 
@@ -147,7 +164,7 @@ public class ChangeRecorder {
 		}
 
 		ChangeBatch toBatch(Instant at) {
-			return new ChangeBatch(at, cause, summary != null ? summary : defaultSummary(),
+			return new ChangeBatch(at, cause, summary != null ? summary : defaultSummary(), undoes,
 					List.copyOf(new ArrayList<>(transactions.values())), List.copyOf(new ArrayList<>(payees.values())));
 		}
 

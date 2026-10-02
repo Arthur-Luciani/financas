@@ -12,21 +12,14 @@ export interface PendingItem {
   rememberByDefault: boolean;
 }
 
-/** O que uma decisao mudou - e o corpo que o "desfazer" recebe de volta. */
+/** O que uma decisao mudou na fila; desfazer e pelo historico (`batchId`). */
 export interface ReviewResult {
   /** as que estavam pendentes e sairam da fila (a escolhida primeiro) */
   transactionIds: number[];
-  /** a decisao mudou o nome do item; o desfazer devolve `previousTitle` */
-  titleChanged: boolean;
-  previousTitle: string | null;
-  /** o que mudou no cadastro do favorecido ("lembrar"); null se nada */
-  payeeChange: {
-    payeeId: number;
-    created: boolean;
-    previousNickname: string | null;
-    previousDefaultCategoryId: number | null;
-    ruleAdded: boolean;
-  } | null;
+  /** a decisao mexeu no cadastro do favorecido ("lembrar") */
+  remembered: boolean;
+  /** o lote desta decisao no historico */
+  batchId: number | null;
 }
 
 /** Cliente HTTP de `/api/review`. */
@@ -52,7 +45,4 @@ export class ReviewApi {
     return this.http.post<ReviewResult>(`/api/review/${transactionId}`, decision);
   }
 
-  undo(result: ReviewResult): Observable<void> {
-    return this.http.post<void>('/api/review/undo', result);
-  }
 }

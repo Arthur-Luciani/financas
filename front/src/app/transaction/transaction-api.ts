@@ -169,8 +169,25 @@ export class TransactionApi {
   addRule(
     id: number,
     rule: RuleCondition & { title: string | null; categoryId: number | null; extraordinary: boolean },
-  ): Observable<{ changed: number }> {
-    return this.http.post<{ changed: number }>(`/api/transactions/${id}/rule`, rule);
+  ): Observable<{ changed: number; batchId: number | null }> {
+    return this.http.post<{ changed: number; batchId: number | null }>(`/api/transactions/${id}/rule`, rule);
+  }
+
+  /**
+   * A correcao da gaveta numa chamada so (um lote so no historico): `name` null nao mexe
+   * no nome; `categoryId` null nao mexe na categoria.
+   */
+  correct(
+    id: number,
+    correction: {
+      name: string | null;
+      nameScope: NameScope;
+      categoryId: number | null;
+      extraordinary: boolean;
+      updateRule: boolean;
+    },
+  ): Observable<{ changed: number; batchId: number | null }> {
+    return this.http.post<{ changed: number; batchId: number | null }>(`/api/transactions/${id}/correction`, correction);
   }
 
   /** Associa as anotacoes coladas as transacoes do mes, pelo valor (e data). */

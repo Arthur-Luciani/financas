@@ -95,6 +95,16 @@ public final class Transaction {
 				documentNumber, amount, categoryId, source, extraordinary, note, title, rawText, createdAt);
 	}
 
+	/**
+	 * Volta as decisoes a um estado gravado no historico (desfazer, ADR-0010). Os fatos do
+	 * extrato nao mudam.
+	 */
+	public Transaction withDecisions(Long categoryId, CategorySource source, boolean extraordinary, String title,
+			String note) {
+		return new Transaction(id, statementId, sequence, date, purchaseDate, kind, description, counterparty,
+				documentNumber, amount, categoryId, source, extraordinary, note, title, rawText, createdAt);
+	}
+
 	/** Volta a ser pendente (desfazer na revisao). */
 	public Transaction uncategorize() {
 		return new Transaction(id, statementId, sequence, date, purchaseDate, kind, description, counterparty,

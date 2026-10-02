@@ -1,11 +1,13 @@
 import { Component, computed, inject, signal } from '@angular/core';
 
 import { BatchSummary, CAUSE_LABELS, HistoryApi, formatDateTime } from './history-api';
+import { UndoService } from './undo';
 
 /**
  * Tela Atividade (ADR-0010): o que o app e o usuario mudaram, lote a lote, do mais novo
  * para o mais velho. Cada lote e uma acao (uma revisao, uma correcao, um import) com
- * quantas transacoes e favorecidos ela mudou.
+ * quantas transacoes e favorecidos ela mudou, e da para desfazer qualquer um que nao
+ * tenha sido mexido depois (desfazer um desfazer e refazer).
  */
 @Component({
   selector: 'app-activity-page',
@@ -14,6 +16,7 @@ import { BatchSummary, CAUSE_LABELS, HistoryApi, formatDateTime } from './histor
 })
 export class ActivityPage {
   private readonly api = inject(HistoryApi);
+  private readonly undoService = inject(UndoService);
 
   protected readonly batches = signal<BatchSummary[]>([]);
   protected readonly loading = signal(true);
@@ -35,6 +38,25 @@ export class ActivityPage {
   protected readonly causeLabels = CAUSE_LABELS;
 
   constructor() {
+    this.load();
+  }
+
+  /** A etiqueta do lote: um desfazer de um desfazer aparece como "Refazer". */
+  protected causeLabel(b: BatchSummary): string {
+    return b.cause === 'UNDO' && b.summary.startsWith('Refazer:') ? 'Refazer' : this.causeLabels[b.cause];
+  }
+
+  /** O botao: desfazer um "Desfazer: ..." e refazer; o resto e desfazer. */
+  protected undoLabel(b: BatchSummary): string {
+    return b.summary.startsWith('Desfazer:') ? 'Refazer' : 'Desfazer';
+  }
+
+  /** Desfaz o lote (ou refaz, se ele e um desfazer); conflito aparece no aviso. */
+  protected undo(b: BatchSummary): void {
+    this.undoService.undo(b.id, () => this.load());
+  }
+
+  private load(): void {
     this.api.recent(200).subscribe((list) => {
       this.batches.set(list);
       this.loading.set(false);

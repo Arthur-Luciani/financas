@@ -116,7 +116,7 @@ class RuleApiIntegrationTest {
 		assertThat(find(client, "2026-09", "-40.0").get("name")).isEqualTo("Presente");
 		assertThat(list(entry(client), "rules")).hasSize(2);
 
-		client.post().uri("/api/review/undo").body(decision).retrieve().toBodilessEntity();
+		client.post().uri("/api/history/" + decision.get("batchId") + "/undo").retrieve().toBodilessEntity();
 		assertThat(find(client, "2026-09", "-40.0").get("categoryId")).isNull();
 		assertThat(find(client, "2026-08", "-40.0").get("name")).isEqualTo("Pessoa Exemplo");
 		List<Map<String, Object>> rules = list(entry(client), "rules");

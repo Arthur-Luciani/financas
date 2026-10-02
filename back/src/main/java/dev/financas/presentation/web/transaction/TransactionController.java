@@ -15,13 +15,16 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import dev.financas.application.history.ChangeRecorder;
 import dev.financas.application.payee.AddRuleUseCase;
 import dev.financas.application.payee.GetPayeeBookUseCase;
+import dev.financas.application.transaction.CorrectTransactionUseCase;
 import dev.financas.application.transaction.GetMonthSummaryUseCase;
 import dev.financas.application.transaction.ListTransactionsUseCase;
 import dev.financas.application.transaction.RecategorizeUseCase;
 import dev.financas.application.transaction.RenameUseCase;
 import dev.financas.domain.payee.PayeeBook;
+import dev.financas.presentation.web.ChangeResponse;
 
 /** Adapter HTTP de transacoes: consulta do mes, correcao de categoria e nome. */
 @RestController
@@ -34,16 +37,21 @@ public class TransactionController {
 	private final RenameUseCase renameUseCase;
 	private final GetPayeeBookUseCase getPayeeBookUseCase;
 	private final AddRuleUseCase addRuleUseCase;
+	private final CorrectTransactionUseCase correctTransactionUseCase;
+	private final ChangeRecorder recorder;
 
 	public TransactionController(ListTransactionsUseCase listTransactionsUseCase,
 			GetMonthSummaryUseCase getMonthSummaryUseCase, RecategorizeUseCase recategorizeUseCase,
-			RenameUseCase renameUseCase, GetPayeeBookUseCase getPayeeBookUseCase, AddRuleUseCase addRuleUseCase) {
+			RenameUseCase renameUseCase, GetPayeeBookUseCase getPayeeBookUseCase, AddRuleUseCase addRuleUseCase,
+			CorrectTransactionUseCase correctTransactionUseCase, ChangeRecorder recorder) {
 		this.listTransactionsUseCase = listTransactionsUseCase;
 		this.getMonthSummaryUseCase = getMonthSummaryUseCase;
 		this.recategorizeUseCase = recategorizeUseCase;
 		this.renameUseCase = renameUseCase;
 		this.getPayeeBookUseCase = getPayeeBookUseCase;
 		this.addRuleUseCase = addRuleUseCase;
+		this.correctTransactionUseCase = correctTransactionUseCase;
+		this.recorder = recorder;
 	}
 
 	/** {@code GET /api/transactions?period=2026-08} */
@@ -64,10 +72,10 @@ public class TransactionController {
 	 * regra do favorecido e as transacoes que a seguem. Responde quantas mudaram.
 	 */
 	@PatchMapping("/{id}")
-	public Map<String, Integer> recategorize(@PathVariable long id, @RequestBody RecategorizeRequest request) {
+	public ChangeResponse recategorize(@PathVariable long id, @RequestBody RecategorizeRequest request) {
 		int changed = recategorizeUseCase.execute(new RecategorizeUseCase.Command(id, request.categoryId(),
 				request.extraordinary(), request.updateRule()));
-		return Map.of("changed", changed);
+		return new ChangeResponse(changed, recorder.lastBatchId());
 	}
 
 	/**
@@ -91,10 +99,27 @@ public class TransactionController {
 	 * a dela) e responde quantas transacoes mudaram.
 	 */
 	@PostMapping("/{id}/rule")
-	public Map<String, Integer> addRule(@PathVariable long id, @RequestBody AddRuleRequest request) {
-		return Map.of("changed", addRuleUseCase.execute(new AddRuleUseCase.Command(id, request.amountMin(),
-				request.amountMax(), request.description(), request.title(), request.categoryId(),
-				Boolean.TRUE.equals(request.extraordinary()))));
+	public ChangeResponse addRule(@PathVariable long id, @RequestBody AddRuleRequest request) {
+		int changed = addRuleUseCase.execute(new AddRuleUseCase.Command(id, request.amountMin(), request.amountMax(),
+				request.description(), request.title(), request.categoryId(),
+				Boolean.TRUE.equals(request.extraordinary())));
+		return new ChangeResponse(changed, recorder.lastBatchId());
+	}
+
+	/**
+	 * A correcao da gaveta numa acao so (nome e categoria juntos, um lote so no historico):
+	 * {@code name} nulo nao mexe no nome; {@code categoryId} nulo nao mexe na categoria.
+	 */
+	@PostMapping("/{id}/correction")
+	public ChangeResponse correct(@PathVariable long id, @RequestBody CorrectionRequest request) {
+		int changed = correctTransactionUseCase.execute(new CorrectTransactionUseCase.Command(id, request.name(),
+				request.nameScope(), request.categoryId(), Boolean.TRUE.equals(request.extraordinary()),
+				Boolean.TRUE.equals(request.updateRule())));
+		return new ChangeResponse(changed, recorder.lastBatchId());
+	}
+
+	public record CorrectionRequest(String name, RenameUseCase.Scope nameScope, Long categoryId, Boolean extraordinary,
+			Boolean updateRule) {
 	}
 
 	public record AddRuleRequest(BigDecimal amountMin, BigDecimal amountMax, String description, String title,

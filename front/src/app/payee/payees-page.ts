@@ -5,7 +5,7 @@ import { Observable, map, of, switchMap } from 'rxjs';
 import { CategoryStore } from '../category/category-store';
 import { OverviewStore } from '../overview/overview-store';
 import { formatBrl, formatDayMonth, formatMoney, parseMoney } from '../shared/format';
-import { ToastStore } from '../shared/toast';
+import { UndoService } from '../history/undo';
 import { MAX_TITLE_LENGTH } from '../transaction/transaction-api';
 import { PayeeApi, PayeeEntry, PayeeRule } from './payee-api';
 
@@ -46,7 +46,7 @@ const EMPTY_RULE: NewRule = { direction: 'OUT', amountMin: '', amountMax: '', de
 })
 export class PayeesPage {
   private readonly api = inject(PayeeApi);
-  private readonly toast = inject(ToastStore);
+  private readonly undoService = inject(UndoService);
   private readonly overview = inject(OverviewStore);
   protected readonly categories = inject(CategoryStore);
 
@@ -253,10 +253,11 @@ export class PayeesPage {
     this.run(
       this.idFor(e).pipe(
         switchMap((id) =>
-          (withBase ? this.api.update(id, changes) : of({ changed: 0 })).pipe(
+          (withBase ? this.api.update(id, changes) : of({ changed: 0, batchId: null })).pipe(
             switchMap((a) =>
-              (withRules ? this.api.setRules(id, d.rules) : of({ changed: 0 })).pipe(
-                map((b) => ({ changed: a.changed + b.changed })),
+              (withRules ? this.api.setRules(id, d.rules) : of({ changed: 0, batchId: null })).pipe(
+                // dois lotes (cadastro e regras): o "Desfazer" do aviso desfaz o ultimo
+                map((b) => ({ changed: a.changed + b.changed, batchId: b.batchId ?? a.batchId })),
               ),
             ),
           ),
@@ -281,14 +282,14 @@ export class PayeesPage {
     return e.id !== null ? of(e.id) : this.api.create(this.keyOf(e)).pipe(map((p) => p.id));
   }
 
-  private run(action: Observable<{ changed: number }>, text: string): void {
+  private run(action: Observable<{ changed: number; batchId: number | null }>, text: string): void {
     this.busy.set(true);
     this.error.set(null);
     action.subscribe({
       next: (r) => {
         const detail =
           r.changed === 0 ? 'Nenhuma transação mudou.' : r.changed === 1 ? '1 transação atualizada.' : `${r.changed} transações atualizadas.`;
-        this.toast.show(text, detail);
+        this.undoService.offer(text, detail, r.batchId, () => this.load());
         this.busy.set(false);
         this.close();
         this.overview.refresh();

@@ -4,8 +4,6 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.NoSuchElementException;
-import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -86,12 +84,10 @@ public class CategorizeInReviewUseCase {
 		String typed = command.title() == null ? null : command.title().strip();
 		String typedForPayee = typed == null || typed.equals(transaction.originalName()) ? null : typed;
 
-		ReviewResult.PayeeChange payeeChange = null;
 		Payee payee = null;
 		if (remember) {
 			Instant now = Instant.now();
-			Optional<Payee> existing = payeeRepository.findByKey(key);
-			payee = existing.orElseGet(() -> Payee.createFor(key, now));
+			payee = payeeRepository.findByKey(key).orElseGet(() -> Payee.createFor(key, now));
 			if (scope == Scope.PAYEE) {
 				payee = payee.withDefaultCategory(command.categoryId(), now);
 				if (typed != null) {
@@ -102,9 +98,6 @@ public class CategorizeInReviewUseCase {
 				payee = payee.withRuleFirst(PayeeRule.exactly(transaction, typedForPayee, command.categoryId()), now);
 			}
 			payee = payeeRepository.save(payee);
-			payeeChange = new ReviewResult.PayeeChange(payee.id(), existing.isEmpty(),
-					existing.map(Payee::nickname).orElse(null), existing.map(Payee::defaultCategoryId).orElse(null),
-					scope == Scope.AMOUNT);
 		}
 
 		// lembrando, o nome digitado foi para o cadastro: a transacao fica sem nome proprio
@@ -117,13 +110,11 @@ public class CategorizeInReviewUseCase {
 			String withoutTitle = payeeRepository.book().nameOf(transaction.withTitle(null)).name();
 			decided = decided.withTitle(typed.equals(withoutTitle) ? null : typed);
 		}
-		boolean titleChanged = !Objects.equals(decided.title(), transaction.title());
 
 		List<Long> changed = new ArrayList<>();
 		changed.add(transaction.id());
 		if (remember) {
-			// so as pendentes "saem da fila" (e voltam no desfazer); as que ja seguiam o
-			// cadastro o desfazer restaura reaplicando o cadastro de antes
+			// so as pendentes "saem da fila"; o desfazer (historico) volta todas
 			Set<Long> pendingBefore = payeeReclassifier.followers(payee.aliases())
 				.stream()
 				.filter(Transaction::isPending)
@@ -147,6 +138,6 @@ public class CategorizeInReviewUseCase {
 		};
 		recorder.describe("Revisão: " + name + " → " + Labels.category(categoryRepository, command.categoryId())
 				+ remembered);
-		return new ReviewResult(changed, titleChanged, titleChanged ? transaction.title() : null, payeeChange);
+		return new ReviewResult(changed, remember);
 	}
 }

@@ -24,6 +24,16 @@ export interface BatchSummary {
   summary: string;
   transactionCount: number;
   payeeCount: number;
+  /** o lote que este desfaz; null se nao e um desfazer */
+  undoes: number | null;
+  /** o lote que desfez este; null se nao foi desfeito */
+  undoneBy: number | null;
+}
+
+/** Resposta de uma acao que muda decisoes: o lote dela no historico (null = nada mudou). */
+export interface ChangeResult {
+  changed: number;
+  batchId: number | null;
 }
 
 /** As decisoes sobre uma transacao num momento. */
@@ -52,6 +62,11 @@ export class HistoryApi {
 
   recent(limit = 100): Observable<BatchSummary[]> {
     return this.http.get<BatchSummary[]>('/api/history', { params: new HttpParams().set('limit', limit) });
+  }
+
+  /** Desfaz um lote (409 se algo mudou depois); responde o lote do desfazer. */
+  undo(batchId: number): Observable<ChangeResult> {
+    return this.http.post<ChangeResult>(`/api/history/${batchId}/undo`, {});
   }
 
   ofTransaction(id: number): Observable<TransactionEntry[]> {

@@ -6,6 +6,7 @@ import { Category, CategoryNode, CategoryStore } from '../category/category-stor
 import { OverviewStore } from '../overview/overview-store';
 import { formatBrl, formatDayMonth, formatMoney, monthName } from '../shared/format';
 import { KIND_LABELS, MAX_TITLE_LENGTH, payee, renamedFrom } from '../transaction/transaction-api';
+import { HistoryApi } from '../history/history-api';
 import { PendingItem, ReviewApi, ReviewResult } from './review-api';
 
 /** Lembrar o item: nao; para o favorecido; quando for o mesmo valor. */
@@ -34,6 +35,7 @@ interface Feedback {
 })
 export class ReviewPage {
   private readonly api = inject(ReviewApi);
+  private readonly historyApi = inject(HistoryApi);
   private readonly router = inject(Router);
   private readonly overview = inject(OverviewStore);
   protected readonly store = inject(CategoryStore);
@@ -246,14 +248,15 @@ export class ReviewPage {
       });
   }
 
+  /** Z: desfaz a ultima decisao pelo historico (ADR-0010) e devolve os itens a fila. */
   protected undo(): void {
     const last = this.history().at(-1);
     const month = this.month();
-    if (!last || !month || this.busy()) {
+    if (!last || !month || this.busy() || last.batchId === null) {
       return;
     }
     this.busy.set(true);
-    this.api.undo(last).subscribe({
+    this.historyApi.undo(last.batchId).subscribe({
       next: () => {
         this.history.update((h) => h.slice(0, -1));
         this.reviewedCount.update((n) => Math.max(0, n - last.transactionIds.length));
@@ -262,7 +265,10 @@ export class ReviewPage {
         this.overview.refresh();
         this.load(month, false);
       },
-      error: () => this.busy.set(false),
+      error: (e: HttpErrorResponse) => {
+        this.busy.set(false);
+        this.feedback.set({ title: 'Não deu para desfazer', detail: e.error?.message ?? '' });
+      },
     });
   }
 
@@ -351,7 +357,7 @@ export class ReviewPage {
   private describe(item: PendingItem, name: string, category: Category, result: ReviewResult): Feedback {
     const label = this.store.label(category.id);
     const others = result.transactionIds.length - 1;
-    if (result.payeeChange !== null || others > 0) {
+    if (result.remembered || others > 0) {
       return {
         title: `Aprendi: ${name} → ${label}`,
         detail: others > 0 ? `${others} iguais saíram da fila juntas.` : 'Nos próximos meses já vem categorizado.',
