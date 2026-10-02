@@ -6,6 +6,8 @@ import java.util.Set;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import dev.financas.application.history.ChangeCause;
+import dev.financas.application.history.ChangeRecorder;
 import dev.financas.application.payee.PayeeReclassifier;
 import dev.financas.application.payee.PayeeRepository;
 import dev.financas.application.transaction.TransactionRepository;
@@ -29,16 +31,24 @@ public class UndoReviewUseCase {
 	private final TransactionRepository transactionRepository;
 	private final PayeeRepository payeeRepository;
 	private final PayeeReclassifier payeeReclassifier;
+	private final ChangeRecorder recorder;
 
 	public UndoReviewUseCase(TransactionRepository transactionRepository, PayeeRepository payeeRepository,
-			PayeeReclassifier payeeReclassifier) {
+			PayeeReclassifier payeeReclassifier,
+			ChangeRecorder recorder) {
 		this.transactionRepository = transactionRepository;
 		this.payeeRepository = payeeRepository;
 		this.payeeReclassifier = payeeReclassifier;
+		this.recorder = recorder;
 	}
 
 	@Transactional
 	public void execute(ReviewResult decision) {
+		recorder.within(ChangeCause.UNDO, () -> executeRecorded(decision));
+	}
+
+	private void executeRecorded(ReviewResult decision) {
+		recorder.describe("Desfazer revisão");
 		ReviewResult.PayeeChange change = decision.payeeChange();
 		if (change != null) {
 			payeeRepository.findById(change.payeeId()).ifPresent(payee -> {

@@ -12,6 +12,8 @@ import java.util.stream.IntStream;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import dev.financas.application.history.ChangeCause;
+import dev.financas.application.history.ChangeRecorder;
 import dev.financas.application.transaction.AutoCategorizer;
 import dev.financas.application.transaction.TransactionRepository;
 import dev.financas.domain.statement.BalanceCheck;
@@ -43,17 +45,24 @@ public class ImportStatementUseCase {
 	private final StatementRepository statementRepository;
 	private final TransactionRepository transactionRepository;
 	private final AutoCategorizer autoCategorizer;
+	private final ChangeRecorder recorder;
 
 	public ImportStatementUseCase(StatementReader statementReader, StatementRepository statementRepository,
-			TransactionRepository transactionRepository, AutoCategorizer autoCategorizer) {
+			TransactionRepository transactionRepository, AutoCategorizer autoCategorizer,
+			ChangeRecorder recorder) {
 		this.statementReader = statementReader;
 		this.statementRepository = statementRepository;
 		this.transactionRepository = transactionRepository;
 		this.autoCategorizer = autoCategorizer;
+		this.recorder = recorder;
 	}
 
 	@Transactional
 	public ImportResult execute(byte[] file) {
+		return recorder.within(ChangeCause.IMPORT, () -> executeRecorded(file));
+	}
+
+	private ImportResult executeRecorded(byte[] file) {
 		ParsedStatement parsed = statementReader.read(file);
 		BalanceCheck balanceCheck = parsed.checkBalances();
 
@@ -79,6 +88,8 @@ public class ImportStatementUseCase {
 			.filter(t -> t.statementId() == statement.id())
 			.count();
 
+		recorder.describe("Import de " + parsed.period() + ": " + parsed.lines().size() + " transações, "
+				+ pendingCount + " para revisar");
 		return new ImportResult(ImportResult.Status.IMPORTED, parsed.account(), parsed.period(),
 				parsed.openingBalance(), parsed.closingBalance(), parsed.lines().size(), pendingCount, balanceCheck,
 				continuityWarnings(statement), true);

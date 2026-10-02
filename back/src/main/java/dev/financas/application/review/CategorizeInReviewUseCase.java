@@ -13,6 +13,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import dev.financas.application.category.CategoryRepository;
+import dev.financas.application.history.ChangeCause;
+import dev.financas.application.history.ChangeRecorder;
+import dev.financas.application.history.Labels;
 import dev.financas.application.payee.PayeeReclassifier;
 import dev.financas.application.payee.PayeeRepository;
 import dev.financas.application.transaction.TransactionRepository;
@@ -43,14 +46,17 @@ public class CategorizeInReviewUseCase {
 	private final CategoryRepository categoryRepository;
 	private final PayeeRepository payeeRepository;
 	private final PayeeReclassifier payeeReclassifier;
+	private final ChangeRecorder recorder;
 
 	public CategorizeInReviewUseCase(TransactionRepository transactionRepository,
 			CategoryRepository categoryRepository, PayeeRepository payeeRepository,
-			PayeeReclassifier payeeReclassifier) {
+			PayeeReclassifier payeeReclassifier,
+			ChangeRecorder recorder) {
 		this.transactionRepository = transactionRepository;
 		this.categoryRepository = categoryRepository;
 		this.payeeRepository = payeeRepository;
 		this.payeeReclassifier = payeeReclassifier;
+		this.recorder = recorder;
 	}
 
 	public enum Scope {
@@ -63,6 +69,10 @@ public class CategorizeInReviewUseCase {
 
 	@Transactional
 	public ReviewResult execute(Command command) {
+		return recorder.within(ChangeCause.REVIEW, () -> executeRecorded(command));
+	}
+
+	private ReviewResult executeRecorded(Command command) {
 		Transaction transaction = transactionRepository.findById(command.transactionId())
 			.orElseThrow(() -> new NoSuchElementException("Transação " + command.transactionId() + " não existe"));
 		if (!transaction.isPending()) {
@@ -129,6 +139,14 @@ public class CategorizeInReviewUseCase {
 		else {
 			transactionRepository.save(decided);
 		}
+		String name = payeeRepository.book().nameOf(decided).name();
+		String remembered = switch (scope) {
+			case ONLY_THIS -> "";
+			case PAYEE -> " · lembrar para " + Labels.payee(payee);
+			case AMOUNT -> " · lembrar quando for R$ " + transaction.amount().abs().toPlainString();
+		};
+		recorder.describe("Revisão: " + name + " → " + Labels.category(categoryRepository, command.categoryId())
+				+ remembered);
 		return new ReviewResult(changed, titleChanged, titleChanged ? transaction.title() : null, payeeChange);
 	}
 }

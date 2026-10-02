@@ -11,6 +11,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import dev.financas.application.category.CategoryRepository;
+import dev.financas.application.history.ChangeCause;
+import dev.financas.application.history.ChangeRecorder;
+import dev.financas.application.history.Labels;
 import dev.financas.domain.payee.Payee;
 import dev.financas.domain.payee.PayeeBook;
 import dev.financas.domain.payee.PayeeRule;
@@ -27,17 +30,25 @@ public class EditPayeeUseCase {
 	private final PayeeRepository payeeRepository;
 	private final CategoryRepository categoryRepository;
 	private final PayeeReclassifier payeeReclassifier;
+	private final ChangeRecorder recorder;
 
 	public EditPayeeUseCase(PayeeRepository payeeRepository, CategoryRepository categoryRepository,
-			PayeeReclassifier payeeReclassifier) {
+			PayeeReclassifier payeeReclassifier,
+			ChangeRecorder recorder) {
 		this.payeeRepository = payeeRepository;
 		this.categoryRepository = categoryRepository;
 		this.payeeReclassifier = payeeReclassifier;
+		this.recorder = recorder;
 	}
 
 	/** Cadastra a chave do extrato (idempotente: devolve o cadastro que ja a tem). */
 	@Transactional
 	public Payee create(String key) {
+		return recorder.within(ChangeCause.PAYEE, () -> createRecorded(key));
+	}
+
+	private Payee createRecorded(String key) {
+		recorder.describe("Cadastro de favorecido: " + key);
 		String normalized = Counterparty.key(key);
 		if (normalized == null) {
 			throw new IllegalArgumentException("Nome do extrato vazio");
@@ -52,10 +63,15 @@ public class EditPayeeUseCase {
 
 	@Transactional
 	public int update(long payeeId, Changes changes) {
+		return recorder.within(ChangeCause.PAYEE, () -> updateRecorded(payeeId, changes));
+	}
+
+	private int updateRecorded(long payeeId, Changes changes) {
 		if (changes.defaultCategoryId() != null) {
 			categoryRepository.findActive(changes.defaultCategoryId());
 		}
 		Instant now = Instant.now();
+		recorder.describe("Favorecido: " + Labels.payee(find(payeeId)));
 		Payee payee = payeeRepository.save(find(payeeId).withNickname(changes.nickname(), now)
 			.withDefaultCategory(changes.defaultCategoryId(), now)
 			.withSelf(changes.self(), now));
@@ -65,10 +81,15 @@ public class EditPayeeUseCase {
 	/** Troca as regras com condicao (a ordem e a prioridade) e reaplica o cadastro. */
 	@Transactional
 	public int setRules(long payeeId, List<PayeeRule> rules) {
+		return recorder.within(ChangeCause.PAYEE, () -> setRulesRecorded(payeeId, rules));
+	}
+
+	private int setRulesRecorded(long payeeId, List<PayeeRule> rules) {
 		rules.stream()
 			.map(PayeeRule::categoryId)
 			.filter(Objects::nonNull)
 			.forEach(categoryRepository::findActive);
+		recorder.describe("Regras de " + Labels.payee(find(payeeId)));
 		Payee payee = payeeRepository.save(find(payeeId).withRules(rules, Instant.now()));
 		return payeeReclassifier.reapply(payee.aliases()).size();
 	}
@@ -79,8 +100,13 @@ public class EditPayeeUseCase {
 	 */
 	@Transactional
 	public int merge(long payeeId, String key) {
+		return recorder.within(ChangeCause.PAYEE, () -> mergeRecorded(payeeId, key));
+	}
+
+	private int mergeRecorded(long payeeId, String key) {
 		Payee payee = find(payeeId);
 		String normalized = Counterparty.key(key);
+		recorder.describe("Juntei " + key + " em " + Labels.payee(payee));
 		if (normalized == null || payee.aliases().contains(normalized)) {
 			throw new IllegalArgumentException("Nada para juntar");
 		}
@@ -97,7 +123,12 @@ public class EditPayeeUseCase {
 	/** Separa um nome do extrato, que volta a ser uma chave sem cadastro. */
 	@Transactional
 	public int split(long payeeId, String key) {
+		return recorder.within(ChangeCause.PAYEE, () -> splitRecorded(payeeId, key));
+	}
+
+	private int splitRecorded(long payeeId, String key) {
 		Payee payee = find(payeeId);
+		recorder.describe("Separei " + key + " de " + Labels.payee(payee));
 		Payee rest = payeeRepository.save(payee.withoutAlias(key, Instant.now()));
 		Set<String> keys = new HashSet<>(rest.aliases());
 		keys.add(key);

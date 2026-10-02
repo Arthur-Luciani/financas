@@ -1,0 +1,28 @@
+package dev.financas.application.history;
+
+import java.time.Instant;
+import java.util.List;
+
+import dev.financas.domain.payee.Payee;
+
+/**
+ * Um lote do historico: uma acao do usuario ou do app e tudo o que ela mudou (ADR-0010).
+ *
+ * @param summary texto para a tela ("Revisão: Futebol → Hobbies › Futebol")
+ */
+public record ChangeBatch(Instant at, ChangeCause cause, String summary, List<TransactionChange> transactions,
+		List<PayeeChange> payees) {
+
+	/** As decisoes de uma transacao antes e depois do lote. */
+	public record TransactionChange(long transactionId, TransactionDecision before, TransactionDecision after) {
+	}
+
+	/**
+	 * O cadastro de um favorecido antes e depois do lote.
+	 *
+	 * @param before nulo = foi criado no lote
+	 * @param after  nulo = deixou de existir (juntado em outro ou apagado)
+	 */
+	public record PayeeChange(long payeeId, Payee before, Payee after) {
+	}
+}

@@ -9,6 +9,8 @@ import java.util.Set;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import dev.financas.application.history.ChangeCause;
+import dev.financas.application.history.ChangeRecorder;
 import dev.financas.domain.transaction.QuickNote;
 import dev.financas.domain.transaction.Transaction;
 
@@ -31,9 +33,12 @@ import dev.financas.domain.transaction.Transaction;
 public class AttachNotesUseCase {
 
 	private final TransactionRepository transactionRepository;
+	private final ChangeRecorder recorder;
 
-	public AttachNotesUseCase(TransactionRepository transactionRepository) {
+	public AttachNotesUseCase(TransactionRepository transactionRepository,
+			ChangeRecorder recorder) {
 		this.transactionRepository = transactionRepository;
+		this.recorder = recorder;
 	}
 
 	public record Attached(QuickNote note, Transaction transaction) {
@@ -48,6 +53,11 @@ public class AttachNotesUseCase {
 
 	@Transactional
 	public Result execute(YearMonth period, String text) {
+		return recorder.within(ChangeCause.NOTES, () -> executeRecorded(period, text));
+	}
+
+	private Result executeRecorded(YearMonth period, String text) {
+		recorder.describe("Anotações coladas em " + period);
 		QuickNote.Parsed parsed = QuickNote.parseAll(text, period);
 		List<Transaction> month = new ArrayList<>(transactionRepository.findByPeriod(period));
 

@@ -8,6 +8,7 @@ import { OverviewStore } from '../overview/overview-store';
 import { formatBrl, formatDayMonth, formatMoney, parseMoney } from '../shared/format';
 import { ToastStore } from '../shared/toast';
 import { KIND_LABELS, MAX_TITLE_LENGTH, Transaction, TransactionApi } from './transaction-api';
+import { CAUSE_LABELS, Decision, HistoryApi, TransactionEntry, formatDateTime } from '../history/history-api';
 import { autoExplanation, classify } from './transaction-view';
 
 /** Abre a gaveta de correcao de qualquer tela (Mes, Transacoes). */
@@ -96,6 +97,46 @@ export class TransactionDrawer {
   protected readonly maxTitle = MAX_TITLE_LENGTH;
   protected readonly brl = formatBrl;
   protected readonly dayMonth = formatDayMonth;
+  protected readonly causeLabels = CAUSE_LABELS;
+  protected readonly when = formatDateTime;
+
+  private readonly history = inject(HistoryApi);
+  /** O que a gaveta mostra: a correcao ou a linha do tempo da transacao (ADR-0010). */
+  protected readonly view = signal<'edit' | 'history'>('edit');
+  /** A linha do tempo (null enquanto carrega). */
+  protected readonly entries = signal<TransactionEntry[] | null>(null);
+
+  protected openHistory(): void {
+    const t = this.current();
+    if (!t) {
+      return;
+    }
+    this.view.set('history');
+    this.entries.set(null);
+    this.history.ofTransaction(t.id).subscribe((list) => this.entries.set(list));
+  }
+
+  /** O que mudou numa linha do tempo: "Mercado → Lazer", "nome: Futebol", ... */
+  protected changesOf(e: TransactionEntry): string[] {
+    const b: Decision = e.before;
+    const a: Decision = e.after;
+    const out: string[] = [];
+    if (b.categoryId !== a.categoryId) {
+      out.push(`${this.categories.label(b.categoryId)} → ${this.categories.label(a.categoryId)}`);
+    } else if (b.source !== a.source && a.source) {
+      out.push(`passa a seguir ${a.source === 'RULE' ? 'o cadastro' : a.source === 'MANUAL' ? 'a escolha manual' : 'o sistema'}`);
+    }
+    if (b.title !== a.title) {
+      out.push(a.title ? `nome: ${a.title}` : 'nome removido');
+    }
+    if (b.extraordinary !== a.extraordinary) {
+      out.push(a.extraordinary ? 'marcada como extraordinária' : 'deixa de ser extraordinária');
+    }
+    if (b.note !== a.note) {
+      out.push(a.note ? `anotação: ${a.note}` : 'anotação removida');
+    }
+    return out;
+  }
 
   /** A condicao da regra "quando for", ja entendida; null se a tela nao esta nela. */
   private readonly condition = computed(() => {
@@ -178,6 +219,7 @@ export class TransactionDrawer {
     });
     this.error.set(null);
     this.payeeScopeCount.set(null);
+    this.view.set('edit');
   }
 
   protected pickTop(id: number): void {

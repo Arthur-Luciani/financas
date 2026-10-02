@@ -238,6 +238,11 @@ Pontos que não saltam aos olhos:
   pendente. `MANUAL` e `AUTO` ficam.
 - **`Transaction` é imutável:** `categorize()`, `withNote()` etc. devolvem uma nova
   instância, e o repositório grava.
+- **Toda decisão tem histórico** (ADR-0010): cada ação (revisão, correção, Favorecidos,
+  import, anotação) é um lote em `change_batch` com o antes e o depois de cada transação e
+  de cada favorecido. As tabelas do histórico são só de inclusão (o banco recusa alterar).
+  Os casos de uso abrem o lote com `ChangeRecorder.within`; os repositórios que eles
+  recebem anotam as mudanças; mudar uma decisão fora de um lote é erro.
 - **Os fatos do extrato ficam guardados** (ADR-0010): o PDF em `statement_file` (dentro
   do banco, para entrar no backup) e o texto de cada movimentação em `raw_text`. Reenviar
   o PDF de um mês importado antes disso guarda o arquivo e completa o texto, sem duplicar.
@@ -325,7 +330,7 @@ sequenceDiagram
 ## 6. Modelo de dados (SQLite)
 
 Arquivo em `~/.financas/financas.db`, com o schema versionado pelo Flyway
-(`back/src/main/resources/db/migration`, V1 a V10).
+(`back/src/main/resources/db/migration`, V1 a V11).
 
 ```mermaid
 erDiagram
@@ -415,6 +420,30 @@ erDiagram
         TEXT group_key PK "payee:3:FUTEBOL, payee:3, key:ZAMP S A"
         TEXT created_at
     }
+
+    change_batch ||--o{ transaction_change : "antes e depois"
+    change_batch ||--o{ payee_change : "fotografias"
+
+    change_batch {
+        INTEGER id PK
+        TEXT at
+        TEXT cause "IMPORT | STARTUP | REVIEW | DRAWER | NOTES | PAYEE | UNDO"
+        TEXT summary "Revisão: Futebol → Hobbies › Futebol"
+    }
+
+    transaction_change {
+        INTEGER batch_id FK
+        INTEGER transaction_id "sem FK"
+        TEXT category_source_title_note_before "e extraordinário"
+        TEXT category_source_title_note_after
+    }
+
+    payee_change {
+        INTEGER batch_id FK
+        INTEGER payee_id "sem FK"
+        TEXT before "JSON; nulo = criado"
+        TEXT after "JSON; nulo = removido"
+    }
 ```
 
 Convenções de armazenamento (`infra.config.JdbcConfig`):
@@ -496,7 +525,7 @@ genérico (a não ser que uma regra dê nome a ela).
 | o resumo do mês | `application/transaction/GetMonthSummaryUseCase.java` |
 | recorrentes | `domain/recurring/RecurringDetector.java` |
 | anotações | `domain/transaction/QuickNote.java`, `application/transaction/AttachNotesUseCase.java` |
-| o schema | `back/src/main/resources/db/migration/V1..V10` |
+| o schema | `back/src/main/resources/db/migration/V1..V11` |
 
 ADRs: 0001 (arquitetura e fonte de dados) · 0002 (categorização e regras) ·
 0003 (subcategorias) · 0004 (Cofre e arquitetura da informação) · 0005 (formato pelo

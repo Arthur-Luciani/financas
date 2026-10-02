@@ -28,6 +28,7 @@
         }
       </div>
       <div class="value">{{ t.amount > 0 ? '+' : '−' }}{{ brl(t.amount) }}</div>
+      <button class="head-icon" (click)="view() === 'history' ? view.set('edit') : openHistory()" title="Histórico desta transação" aria-label="Histórico desta transação">🕘</button>
       @if (t.rawText) {
         <span class="raw" tabindex="0" aria-label="Como estava no extrato" aria-describedby="raw-text">
           📄
@@ -40,7 +41,34 @@
       <button class="close" (click)="close()" aria-label="Fechar">×</button>
     </div>
 
-    @if (infoOnly()) {
+    @if (view() === 'history') {
+      <div class="history">
+        <div class="history-head">
+          <span class="section-title">Histórico</span>
+          <button class="link-back" (click)="view.set('edit')">← Voltar</button>
+        </div>
+        <div class="history-list">
+          @if (entries(); as list) {
+            @for (e of list; track e.batchId) {
+              <div class="entry">
+                <div class="entry-head">
+                  <span class="entry-when">{{ when(e.at) }}</span>
+                  <span class="entry-cause">{{ causeLabels[e.cause] }}</span>
+                </div>
+                <div class="entry-summary">{{ e.summary }}</div>
+                @for (c of changesOf(e); track c) {
+                  <div class="entry-change">{{ c }}</div>
+                }
+              </div>
+            } @empty {
+              <div class="entry-empty">Nada registrado para esta transação ainda. O histórico começa a partir desta versão.</div>
+            }
+          } @else {
+            <div class="entry-empty">Carregando…</div>
+          }
+        </div>
+      </div>
+    } @else if (infoOnly()) {
       <div class="info">{{ explanation() }}</div>
       @if (t.counterpartyKey && draft(); as d) {
         @if (nameChanged()) {
