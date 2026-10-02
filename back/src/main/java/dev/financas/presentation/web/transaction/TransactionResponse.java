@@ -5,6 +5,7 @@ import java.time.LocalDate;
 
 import dev.financas.domain.payee.Payee;
 import dev.financas.domain.payee.PayeeBook;
+import dev.financas.domain.payee.PayeeRule;
 import dev.financas.domain.transaction.Counterparty;
 import dev.financas.domain.transaction.Transaction;
 
@@ -29,12 +30,24 @@ import dev.financas.domain.transaction.Transaction;
  *                          padrao
  * @param rawText           as linhas do extrato desta movimentacao, como sairam do PDF;
  *                          nulo nos meses importados antes de guardar
+ * @param matchedRule       a regra com condicao do favorecido que esta transacao segue
+ *                          (a sidebar abre ela para editar); nula se nenhuma casa
  */
 public record TransactionResponse(long id, LocalDate date, LocalDate purchaseDate, String kind, String description,
 		String counterparty, BigDecimal amount, Long categoryId, String categorySource, boolean extraordinary,
 		String counterpartyKey, boolean rememberByDefault, String note, String title, String name,
 		String payeeName, String originalName, String nameSource, Long payeeId, boolean genericPayee,
-		String rawText) {
+		String rawText, MatchedRule matchedRule) {
+
+	/** A condicao e o resultado da regra que casou. */
+	public record MatchedRule(PayeeRule.Direction direction, BigDecimal amountMin, BigDecimal amountMax,
+			String description, String title, Long categoryId) {
+
+		static MatchedRule of(PayeeRule r) {
+			return new MatchedRule(r.direction(), r.amountMin(), r.amountMax(), r.description(), r.title(),
+					r.categoryId());
+		}
+	}
 
 	public static TransactionResponse from(Transaction transaction, PayeeBook book) {
 		PayeeBook.Name name = book.nameOf(transaction);
@@ -46,6 +59,7 @@ public record TransactionResponse(long id, LocalDate date, LocalDate purchaseDat
 				transaction.extraordinary(), key, transaction.remembersByDefault(), transaction.note(),
 				transaction.title(), name.name(), name.payeeName(), transaction.originalName(), name.source().name(),
 				book.of(transaction).map(Payee::id).orElse(null),
-				book.of(transaction).map(Payee::isGeneric).orElse(Counterparty.isGeneric(key)), transaction.rawText());
+				book.of(transaction).map(Payee::isGeneric).orElse(Counterparty.isGeneric(key)), transaction.rawText(),
+				book.of(transaction).flatMap(p -> p.ruleFor(transaction)).map(MatchedRule::of).orElse(null));
 	}
 }

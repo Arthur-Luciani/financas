@@ -102,6 +102,17 @@ public final class Payee {
 		return withRules(all, now);
 	}
 
+	/** Troca uma regra por outra no mesmo lugar da lista (editar a regra que a transacao segue). */
+	public Payee withRuleReplaced(PayeeRule old, PayeeRule replacement, Instant now) {
+		List<PayeeRule> all = new ArrayList<>(rules);
+		int index = all.indexOf(old);
+		if (index < 0) {
+			throw new IllegalArgumentException("A regra não é deste favorecido");
+		}
+		all.set(index, Objects.requireNonNull(replacement, "replacement must not be null"));
+		return withRules(all, now);
+	}
+
 	/** Tira a primeira regra (desfazer o {@link #withRuleFirst}). */
 	public Payee withoutFirstRule(Instant now) {
 		return rules.isEmpty() ? this : withRules(rules.subList(1, rules.size()), now);

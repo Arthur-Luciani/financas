@@ -1,0 +1,272 @@
+/* o host nao e posicionado: a lista suspensa se posiciona no corpo da sidebar */
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.field {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid rgba(36, 28, 25, 0.2);
+  border-radius: var(--radius);
+  background: #fff;
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.field.active,
+.field:focus-visible {
+  border-color: var(--ink);
+  outline: none;
+}
+
+.field-value {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.field-value b {
+  font-weight: 600;
+}
+
+.field-value .sub {
+  color: var(--accent);
+}
+
+.sep,
+.empty {
+  color: var(--ink-muted);
+}
+
+kbd {
+  flex: none;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--ink-muted);
+  border: 1px solid rgba(36, 28, 25, 0.18);
+  border-radius: var(--radius);
+  padding: 0 5px;
+}
+
+.caret {
+  flex: none;
+  color: var(--ink-soft);
+  font-size: 11px;
+}
+
+.veil {
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 253, 248, 0.6);
+  z-index: 4;
+}
+
+.pop {
+  position: absolute;
+  left: 110px;
+  right: 24px;
+  top: 56px;
+  bottom: 12px;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  border: 1px solid rgba(36, 28, 25, 0.22);
+  border-radius: var(--radius);
+  box-shadow: 0 12px 30px rgba(36, 28, 25, 0.16);
+}
+
+.search {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 10px;
+  border-bottom: 1px solid rgba(36, 28, 25, 0.1);
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.hint {
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+
+.list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px 0 8px;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.row:hover {
+  background: var(--surface-sunk);
+}
+
+.row.sub {
+  height: 30px;
+  padding-left: 30px;
+  font-size: 13px;
+  background: #faf6ef;
+}
+
+.row.selected {
+  background: #f1e7e3;
+  font-weight: 600;
+}
+
+.row.muted {
+  color: var(--ink-soft);
+}
+
+.row.separator {
+  border-top: 1px solid rgba(36, 28, 25, 0.12);
+}
+
+.row.create {
+  color: var(--ok);
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.chev {
+  width: 12px;
+  flex: none;
+  color: var(--ink-muted);
+  font-size: 10px;
+}
+
+.label {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.prefix {
+  color: var(--ink-muted);
+  font-weight: 400;
+}
+
+.row-hint {
+  flex: none;
+  font-size: 12px;
+  color: var(--ink-muted);
+  font-weight: 400;
+}
+
+.mark {
+  flex: none;
+  width: 14px;
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.kbd {
+  flex: none;
+  width: 16px;
+  text-align: center;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--ink-faint);
+  font-weight: 400;
+}
+
+.none {
+  padding: 14px 12px;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.foot {
+  flex: none;
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 6px;
+  border-top: 1px solid rgba(36, 28, 25, 0.12);
+  background: #faf6ef;
+}
+
+.foot input {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  border: 1px solid var(--ink);
+  border-radius: var(--radius);
+  background: #fff;
+  font: inherit;
+  font-size: 13px;
+  padding: 0 8px;
+  outline: none;
+}
+
+.create-btn {
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--ink);
+  color: #fff;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 0 10px;
+  height: 30px;
+  cursor: pointer;
+}
+
+.link {
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ok);
+  padding: 5px 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.error {
+  font-size: 12.5px;
+  color: var(--error-ink);
+  padding: 5px 6px;
+}

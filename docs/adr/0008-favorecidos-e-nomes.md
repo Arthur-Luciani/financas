@@ -299,6 +299,17 @@ Pacotes (ADR-0001): o agregado `rule` vira `payee` em todas as camadas
    `rule:{id}`; e `payeeName` na API é sempre o nome do favorecido (apelido ou extrato),
    não o nome da regra. Resolve o futebol.
 
+**Revisão da sidebar (2026-10-02, `docs/prototipo-3/`).** A gaveta virou "sidebar" com o
+desenho da segunda rodada do Claude Design, enxugado para caber neste modelo. "Aplicar a"
+com três chips virou "Só esta | Regra": a regra é sempre do favorecido da transação
+(fixo), sem condição grava apelido e categoria padrão (o antigo "sempre para") e com
+condição de valor (igual, entre, até, a partir de) ou de descrição grava uma `PayeeRule`.
+A transação diz qual regra segue (`matchedRule` na API), e salvar a partir dela **edita a
+mesma regra no lugar** (`Payee.withRuleReplaced`) em vez de pôr outra na frente. Ficaram
+de fora do desenho: regras globais (sem favorecido), número/id de regra, tela Regras,
+"contém" na descrição, extraordinário como ação da regra e "aplicar às passadas"
+opcional (a regra sempre reaplica, como antes).
+
 Cada entrega atualiza `docs/dominio.md`, que descreve o que existe, não o que foi planejado.
 
 ## Consequências
