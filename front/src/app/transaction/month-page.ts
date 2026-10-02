@@ -5,13 +5,18 @@ import { Router } from '@angular/router';
 import { OverviewStore } from '../overview/overview-store';
 import { capitalize, formatBrl, formatDayMonth, formatMoney, formatPeriod, monthName } from '../shared/format';
 import { MonthSwitcher } from '../shared/month-switcher';
+import { EmptyState } from '../shared/ui/empty-state';
+import { Money } from '../shared/ui/money';
+import { PageHeader } from '../shared/ui/page-header';
+import { SegmentOption, Segmented } from '../shared/ui/segmented';
+import { Tag } from '../shared/ui/tag';
 import { ImportDialogStore } from '../statement/import-dialog';
 import { KIND_LABELS, MonthSummary, Transaction, TransactionApi, payee, renamedFrom } from './transaction-api';
 import { TransactionDrawerStore } from './transaction-drawer';
 
 /** Tons das categorias na barra empilhada, do maior gasto para o menor. */
-const SHADES = ['#6e2a27', '#241c19', '#b8914a', '#8a5a44', '#a3978d', '#c9b89a', '#ddd2c2'];
-const UNCATEGORIZED = 'repeating-linear-gradient(135deg, #a3978d 0 4px, #d9d0c5 4px 8px)';
+const SHADES = [1, 2, 3, 4, 5, 6, 7].map((i) => `var(--chart-${i})`);
+const UNCATEGORIZED = 'var(--chart-uncategorized)';
 
 /**
  * A tela inicial: para onde foi o dinheiro no mes. Tarefas do mes (revisar, importar),
@@ -20,11 +25,17 @@ const UNCATEGORIZED = 'repeating-linear-gradient(135deg, #a3978d 0 4px, #d9d0c5 
  */
 @Component({
   selector: 'app-month-page',
-  imports: [NgTemplateOutlet, MonthSwitcher],
+  imports: [NgTemplateOutlet, MonthSwitcher, PageHeader, EmptyState, Money, Segmented, Tag],
   templateUrl: './month-page.html',
   styleUrl: './month-page.css',
 })
 export class MonthPage {
+  /** "Dia a dia | Com extraordinarios" (visao das categorias) */
+  protected readonly spendViews: SegmentOption<'daily' | 'all'>[] = [
+    { id: 'daily', label: 'Dia a dia' },
+    { id: 'all', label: 'Com extraordinários' },
+  ];
+
   private readonly api = inject(TransactionApi);
   private readonly router = inject(Router);
   protected readonly overview = inject(OverviewStore);
@@ -102,7 +113,7 @@ export class MonthPage {
           value,
           share: Math.round((value / base) * 100),
           color,
-          swatch: g.categoryId === null ? '#a3978d' : color,
+          swatch: g.categoryId === null ? 'var(--ink-faint)' : color,
         };
       });
   });

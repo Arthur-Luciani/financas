@@ -1,0 +1,79 @@
+import { Component, signal } from '@angular/core';
+
+import { ChipOption, Chips } from './chips';
+import { EmptyState } from './empty-state';
+import { Money } from './money';
+import { PageHeader } from './page-header';
+import { SearchField } from './search-field';
+import { SegmentOption, Segmented } from './segmented';
+import { Tag, TagTone } from './tag';
+import { Tip } from './tip';
+
+/**
+ * Catalogo dos componentes e tokens do Cofre (/componentes, fora do menu). Serve de
+ * referencia ao montar uma tela nova: se algo nao esta aqui, vale criar aqui primeiro.
+ */
+@Component({
+  selector: 'app-components-page',
+  imports: [PageHeader, Chips, Segmented, Tag, Money, SearchField, Tip, EmptyState],
+  templateUrl: './components-page.html',
+  styleUrl: './components-page.css',
+})
+export class ComponentsPage {
+  protected readonly colors = [
+    ['--bg', 'Fundo'],
+    ['--bg-sidebar', 'Menu'],
+    ['--surface', 'Cartão'],
+    ['--surface-sunk', 'Rebaixado'],
+    ['--field', 'Campo'],
+    ['--ink', 'Tinta'],
+    ['--ink-body', 'Corpo'],
+    ['--ink-soft', 'Suave'],
+    ['--ink-muted', 'Apagado'],
+    ['--ink-faint', 'Fraco'],
+    ['--accent', 'Vinho'],
+    ['--accent-soft', 'Vinho claro'],
+    ['--brass', 'Latão'],
+    ['--ok', 'Luminária'],
+    ['--warn-bg', 'Atenção'],
+    ['--extra-bg', 'Extraordinário'],
+    ['--error-bg', 'Erro'],
+    ['--note-bg', 'Anotação'],
+  ];
+
+  protected readonly tones: { tone: TagTone; label: string }[] = [
+    { tone: 'neutral', label: 'genérico' },
+    { tone: 'category', label: 'Hobbies › Futebol' },
+    { tone: 'accent', label: 'Revisão' },
+    { tone: 'ok', label: 'Entrada' },
+    { tone: 'warn', label: 'juntar?' },
+    { tone: 'pending', label: 'Sem categoria' },
+    { tone: 'extra', label: 'extraordinário' },
+    { tone: 'note', label: '📝 aula de bateria' },
+    { tone: 'outline', label: 'Parece uma pessoa' },
+  ];
+
+  protected readonly chipOptions: ChipOption[] = [
+    { id: 'all', label: 'Todas' },
+    { id: 'spending', label: 'Gastos' },
+    { id: 'pending', label: 'Sem categoria' },
+    { id: 'suggested', label: 'Juntar?', count: 2 },
+  ];
+  protected readonly chip = signal('all');
+
+  protected readonly softOptions: SegmentOption[] = [
+    { id: 'daily', label: 'Dia a dia' },
+    { id: 'all', label: 'Com extraordinários' },
+  ];
+  protected readonly soft = signal('daily');
+
+  protected readonly solidOptions: SegmentOption[] = [
+    { id: 'only', label: 'Só esta' },
+    { id: 'rule', label: 'Regra' },
+  ];
+  protected readonly solid = signal('only');
+
+  protected readonly query = signal('');
+  protected readonly toggleOn = signal(true);
+  protected readonly extraOn = signal(false);
+}

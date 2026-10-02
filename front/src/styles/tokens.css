@@ -1,0 +1,101 @@
+/*
+ * Tokens do Cofre (prototipo Cofre v3 no Claude Design): papel timbrado, tinta, couro
+ * vinho, latao e o verde da luminaria para os estados de "ok". Cantos quase retos e fios
+ * duplos de livro-caixa como detalhe. Toda cor, sombra e tempo de animacao das telas vem
+ * daqui; o catalogo em /componentes mostra como ficam juntos.
+ */
+:root {
+  /* papel */
+  --bg: #f6f2ea;
+  --bg-sidebar: #efe9de;
+  --surface: #fffdf8;
+  --surface-sunk: #faf6ef;
+  /* campos e escolhas: branco, um pouco acima do papel */
+  --field: #fff;
+  --hover: rgba(36, 28, 25, 0.035);
+  --pending-row: #fdfaf1;
+
+  /* tinta */
+  --ink: #241c19;
+  --ink-body: #4d423c;
+  --ink-soft: #6f645d;
+  --ink-muted: #8a7e75;
+  --ink-faint: #a3978d;
+  --ink-disabled: #bdb2a6;
+
+  /* fios */
+  --line: rgba(36, 28, 25, 0.08);
+  --line-control: rgba(36, 28, 25, 0.14);
+  --line-strong: rgba(36, 28, 25, 0.15);
+  --line-input: rgba(36, 28, 25, 0.2);
+  --ledger: 3px double rgba(36, 28, 25, 0.28);
+  --ledger-soft: 3px double rgba(36, 28, 25, 0.2);
+  --track: rgba(36, 28, 25, 0.05);
+
+  /* couro vinho: acao principal, barras, selecao */
+  --accent: #6e2a27;
+  --accent-hover: #5a211f;
+  --accent-soft: #f1e7e3;
+  --accent-line: #dcc6c0;
+  --accent-line-strong: #cfaaa4;
+  --brass: #b8914a;
+  /* luminaria: conferido, links */
+  --ok: #2f5a44;
+
+  /* grafico do mes (uma cor por categoria, da maior para a menor) */
+  --chart-1: #6e2a27;
+  --chart-2: #241c19;
+  --chart-3: #b8914a;
+  --chart-4: #8a5a44;
+  --chart-5: #a3978d;
+  --chart-6: #c9b89a;
+  --chart-7: #ddd2c2;
+  --chart-uncategorized: repeating-linear-gradient(135deg, #a3978d 0 4px, #d9d0c5 4px 8px);
+
+  /* estados */
+  --warn-bg: #faf5e8;
+  --warn-line: #e8dcbf;
+  --warn-ink: #6b5320;
+  --warn-dot: #c9a860;
+  --pending-bg: #faf0da;
+  --extra-bg: #f3e7d6;
+  --extra-line: #d9bf93;
+  --extra-ink: #7a5a24;
+  --error-bg: #fbf1ec;
+  --error-line: #ecd3c8;
+  --error-ink: #8f4430;
+  --note-bg: #f3efe2;
+
+  /* sobre fundo escuro (aviso, dica, extrato original) */
+  --on-dark: #f6f2ea;
+  --on-dark-muted: #c9c6bd;
+  --on-dark-accent: #e8c98a;
+
+  /* forma e tipo */
+  --radius: 3px;
+  --serif: 'Libre Caslon Text', Georgia, serif;
+  --sans: 'Hanken Grotesk', system-ui, sans-serif;
+  --mono: ui-monospace, Menlo, monospace;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-md: 14px;
+  --text-lg: 15px;
+
+  /* camadas */
+  --shadow-card: 0 1px 2px rgba(36, 28, 25, 0.04), 0 8px 28px rgba(36, 28, 25, 0.05);
+  --shadow-pop: 0 12px 30px rgba(36, 28, 25, 0.16);
+  --shadow-panel: -12px 0 48px rgba(36, 28, 25, 0.14);
+  --shadow-dialog: 0 24px 80px rgba(36, 28, 25, 0.25);
+  --shadow-dark: 0 10px 30px rgba(0, 0, 0, 0.2);
+  --veil: rgba(29, 28, 25, 0.18);
+  --veil-strong: rgba(29, 28, 25, 0.32);
+  --z-dialog: 40;
+  --z-panel: 45;
+  --z-toast: 60;
+
+  /* movimento (a etapa de transicoes usa estes tempos) */
+  --dur-fast: 120ms;
+  --dur: 200ms;
+  --dur-slow: 320ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+}

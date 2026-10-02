@@ -3,6 +3,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Observable } from 'rxjs';
 
 import { Category, CategoryStore } from './category-store';
+import { PageHeader } from '../shared/ui/page-header';
+import { Tag } from '../shared/ui/tag';
 
 /**
  * Gerenciar categorias: criar (de topo ou subcategoria), renomear, reordenar (a ordem do
@@ -11,6 +13,7 @@ import { Category, CategoryStore } from './category-store';
  */
 @Component({
   selector: 'app-categories-page',
+  imports: [PageHeader, Tag],
   templateUrl: './categories-page.html',
   styleUrl: './categories-page.css',
 })

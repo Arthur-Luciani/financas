@@ -8,6 +8,12 @@ import { formatBrl, formatDayMonth, formatMoney, parseMoney } from '../shared/fo
 import { UndoService } from '../history/undo';
 import { MAX_TITLE_LENGTH } from '../transaction/transaction-api';
 import { PayeeApi, PayeeEntry, PayeeRule } from './payee-api';
+import { ChipOption, Chips } from '../shared/ui/chips';
+import { EmptyState } from '../shared/ui/empty-state';
+import { Money } from '../shared/ui/money';
+import { PageHeader } from '../shared/ui/page-header';
+import { SearchField } from '../shared/ui/search-field';
+import { Tag } from '../shared/ui/tag';
 
 type Filter = 'all' | 'registered' | 'suggested';
 
@@ -41,6 +47,7 @@ const EMPTY_RULE: NewRule = { direction: 'OUT', amountMin: '', amountMax: '', de
  */
 @Component({
   selector: 'app-payees-page',
+  imports: [PageHeader, SearchField, Chips, EmptyState, Tag, Money],
   templateUrl: './payees-page.html',
   styleUrl: './payees-page.css',
 })
@@ -63,11 +70,11 @@ export class PayeesPage {
   protected readonly newRule = signal<NewRule | null>(null);
   protected readonly newRuleError = signal<string | null>(null);
 
-  protected readonly filters: { id: Filter; label: string }[] = [
+  protected readonly filters = computed<ChipOption<Filter>[]>(() => [
     { id: 'all', label: 'Todos' },
     { id: 'registered', label: 'Cadastrados' },
-    { id: 'suggested', label: 'Juntar?' },
-  ];
+    { id: 'suggested', label: 'Juntar?', count: this.suggestedCount() },
+  ]);
 
   protected readonly rows = computed(() => {
     const q = this.query().trim().toLowerCase();

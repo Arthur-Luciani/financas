@@ -15,7 +15,8 @@ financas/
 ├── back/    # Spring Boot (Java 25): domain / application / infra / presentation.web,
 │            # cada camada com sub-pacotes por agregado (statement, transaction, ...)
 ├── front/   # Angular 21: app/overview, app/statement, app/transaction, app/review,
-│            # app/category, app/shared
+│            # app/category, app/shared; src/styles/ (tokens e classes globais) e
+│            # app/shared/ui/ (componentes de tela), com catálogo em /componentes
 ├── docs/adr/
 └── amostras/  # extratos reais (NO .gitignore, nunca commitar)
 ```

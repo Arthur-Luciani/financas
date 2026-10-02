@@ -1,0 +1,86 @@
+section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+section > .section-title {
+  padding: 0 4px;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.row-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.row-wrap.baseline {
+  align-items: baseline;
+  gap: 28px;
+}
+
+.grow {
+  flex: 1;
+}
+
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.swatch {
+  display: grid;
+  grid-template-columns: 28px 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 10px;
+  align-items: center;
+  padding: 8px 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  font-size: var(--text-sm);
+}
+
+.chip-color {
+  grid-row: span 2;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line-strong);
+}
+
+code {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+
+.demo-row {
+  grid-template-columns: 52px minmax(0, 1fr) auto 100px;
+}
+
+.solid-demo {
+  width: 260px;
+}
+
+.tip-box {
+  position: relative;
+}
+
+.tip-box .toggle {
+  padding-right: 26px;
+}
+
+.corner-tip {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+}

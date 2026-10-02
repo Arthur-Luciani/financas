@@ -5,6 +5,9 @@ import { UndoService } from '../history/undo';
 import { formatMoney, formatPeriod } from '../shared/format';
 import { ImportDialogStore } from './import-dialog';
 import { LineFacts, ReprocessPreview, StatementApi, StatementEntry } from './statement-api';
+import { EmptyState } from '../shared/ui/empty-state';
+import { PageHeader } from '../shared/ui/page-header';
+import { Tag } from '../shared/ui/tag';
 
 /**
  * Tela Extratos (ADR-0010): os meses importados, se o PDF original esta guardado, e
@@ -13,6 +16,7 @@ import { LineFacts, ReprocessPreview, StatementApi, StatementEntry } from './sta
  */
 @Component({
   selector: 'app-statements-page',
+  imports: [PageHeader, EmptyState, Tag],
   templateUrl: './statements-page.html',
   styleUrl: './statements-page.css',
 })

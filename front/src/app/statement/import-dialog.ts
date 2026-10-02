@@ -6,6 +6,7 @@ import { OverviewStore } from '../overview/overview-store';
 import { formatDayMonth, formatMoney, formatPeriod, monthName } from '../shared/format';
 import { KIND_LABELS, NotesResult, Transaction, TransactionApi, payee } from '../transaction/transaction-api';
 import { ImportResult, StatementApi } from './statement-api';
+import { Tag } from '../shared/ui/tag';
 
 /** Abre/fecha o modal de importacao de qualquer lugar do app (barra lateral, cards, rota /importar). */
 @Injectable({ providedIn: 'root' })
@@ -28,6 +29,7 @@ export class ImportDialogStore {
  */
 @Component({
   selector: 'app-import-dialog',
+  imports: [Tag],
   templateUrl: './import-dialog.html',
   styleUrl: './import-dialog.css',
   host: { '(document:keydown.escape)': 'close()' },

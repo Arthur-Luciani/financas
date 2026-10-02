@@ -28,7 +28,7 @@
   }
 
   @if (loading()) {
-    <div class="muted">Carregando…</div>
+    <app-empty-state size="small">Carregando…</app-empty-state>
   } @else if (current(); as item) {
     <div class="current" [class.busy]="busy()">
       <div class="current-head">
@@ -52,22 +52,20 @@
             (keydown.escape)="titleDraft.set(null); titleInput.blur()"
           />
           @if (item.transaction.note) {
-            <div class="note">📝 {{ item.transaction.note }}</div>
+            <app-tag class="note" tone="note" size="large">📝 {{ item.transaction.note }}</app-tag>
           }
           <div class="tags">
             @if (sameCount() > 0 && remember()) {
-              <span class="tag">+{{ sameCount() }} iguais na fila · saem juntas</span>
+              <app-tag tone="outline" size="large">+{{ sameCount() }} iguais na fila · saem juntas</app-tag>
             }
             @if (item.transaction.genericPayee) {
-              <span class="tag">Favorecido genérico</span>
+              <app-tag tone="outline" size="large">Favorecido genérico</app-tag>
             } @else if (!item.rememberByDefault && item.counterpartyKey) {
-              <span class="tag">Parece uma pessoa</span>
+              <app-tag tone="outline" size="large">Parece uma pessoa</app-tag>
             }
           </div>
         </div>
-        <div class="current-value">
-          {{ item.transaction.amount > 0 ? '+' : '' }}{{ brl(item.transaction.amount) }}
-        </div>
+        <app-money class="current-value" [value]="item.transaction.amount" currency inflowSign tone="inflow" />
       </div>
 
       @if (parent(); as p) {
@@ -124,7 +122,7 @@
         <form class="create" (submit)="$event.preventDefault(); submitCreate(newName.value)">
           <input
             #newName
-            class="create-input"
+            class="input create-input"
             maxlength="40"
             [placeholder]="parent() ? 'Nova subcategoria de ' + parent()!.category.name : 'Nome da nova categoria'"
           />
@@ -140,7 +138,7 @@
         <div class="toggles">
           @if (canRemember()) {
             <button class="toggle" [class.on]="remember()" (click)="toggleRemember()" title="L alterna: não lembrar, para o favorecido, quando for este valor">
-              <span class="box">{{ remember() ? '✓' : '' }}</span>
+              <span class="checkbox">{{ remember() ? '✓' : '' }}</span>
               @switch (rememberMode()) {
                 @case ('payee') {
                   Lembrar para {{ item.transaction.payeeName }}
@@ -159,8 +157,8 @@
             ✎ Dar um nome
             <kbd>T</kbd>
           </button>
-          <button class="toggle toggle-extra" [class.on]="extraordinary()" (click)="extraordinary.set(!extraordinary())">
-            <span class="box">{{ extraordinary() ? '✓' : '' }}</span>
+          <button class="toggle extra" [class.on]="extraordinary()" (click)="extraordinary.set(!extraordinary())">
+            <span class="checkbox">{{ extraordinary() ? '✓' : '' }}</span>
             Extraordinário
             <kbd>E</kbd>
           </button>
@@ -190,31 +188,30 @@
       <div class="upcoming">
         <div class="section-title upcoming-title">Na fila · {{ upcoming().length }}</div>
         @for (u of upcoming(); track u.transaction.id) {
-          <div class="row" [class.dim]="isSameAsCurrent(u)">
-            <span class="muted">{{ dayMonth(u.transaction.date) }}</span>
-            <span class="row-desc">
+          <div class="list-row row" [class.dim]="isSameAsCurrent(u)">
+            <span class="cell-date">{{ dayMonth(u.transaction.date) }}</span>
+            <span class="row-desc ellipsis">
               {{ kindLabels[u.transaction.kind] }} · {{ payee(u.transaction) }}
               @if (renamedFrom(u.transaction); as orig) {
                 <span class="orig-name">{{ orig }}</span>
               }
               @if (u.transaction.note) {
-                <span class="row-note">📝 {{ u.transaction.note }}</span>
+                <app-tag class="row-note" tone="note">📝 {{ u.transaction.note }}</app-tag>
               }
             </span>
-            <span class="row-value">{{ money(u.transaction.amount) }}</span>
+            <app-money class="row-value" [value]="u.transaction.amount" inflowSign tone="inflow" />
           </div>
         }
       </div>
     }
   } @else {
-    <div class="done">
-      <div class="done-title">Tudo revisado.</div>
+    <app-empty-state title="Tudo revisado.">
       @if (reviewedCount() > 0) {
-        <div class="muted">{{ reviewedCount() }} transações categorizadas.</div>
+        {{ reviewedCount() }} transações categorizadas.
       } @else {
-        <div class="muted">Nada pendente em {{ monthLabel() }}.</div>
+        Nada pendente em {{ monthLabel() }}.
       }
-      <button class="btn btn-accent" (click)="back()">Ver {{ monthLabel() }} completo →</button>
-    </div>
+      <button emptyActions class="btn btn-accent" (click)="back()">Ver {{ monthLabel() }} completo →</button>
+    </app-empty-state>
   }
 </div>

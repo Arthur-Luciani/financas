@@ -1,18 +1,11 @@
 <div class="page">
-  <header class="head">
-    <h1>Transações</h1>
-    <app-month-switcher base="/transacoes" [current]="month()" />
-  </header>
+  <app-page-header title="Transações">
+    <app-month-switcher pageActions base="/transacoes" [current]="month()" />
+  </app-page-header>
 
   <div class="search">
-    <input
-      class="query"
-      type="search"
-      placeholder="Buscar favorecido ou valor"
-      [value]="query()"
-      (input)="onQuery($event)"
-    />
-    <select class="category" [value]="categoryFilter()" (change)="onCategory($event)">
+    <app-search-field class="query" placeholder="Buscar favorecido ou valor" [(value)]="query" />
+    <select class="select category-filter" [value]="categoryFilter()" (change)="onCategory($event)">
       <option value="">Todas as categorias</option>
       <option value="pending">Sem categoria</option>
       @for (n of categories.tree(); track n.category.id) {
@@ -25,50 +18,49 @@
   </div>
 
   <div class="bar">
-    <div class="filters">
-      @for (f of filters; track f.id) {
-        <button [class.on]="filter() === f.id" (click)="filter.set(f.id)">{{ f.label }}</button>
-      }
-    </div>
+    <app-chips [options]="filters" [(value)]="filter" />
     @if (!missing() && !loading()) {
-      <div class="summary">{{ filtered().length }} transações · gastos {{ brl(spentInView()) }}</div>
+      <div class="muted">{{ filtered().length }} transações · gastos {{ brl(spentInView()) }}</div>
     }
   </div>
 
   <div class="card list">
     @if (loading()) {
-      <div class="empty">Carregando…</div>
+      <app-empty-state size="small">Carregando…</app-empty-state>
     } @else if (missing()) {
-      <div class="empty">Sem extrato de {{ monthName(month()!) }}.</div>
+      <app-empty-state size="small">Sem extrato de {{ monthName(month()!) }}.</app-empty-state>
     } @else if (rows().length === 0) {
-      <div class="empty">Nada encontrado com esses filtros.</div>
+      <app-empty-state size="small">Nada encontrado com esses filtros.</app-empty-state>
     } @else {
       @for (r of rows(); track r.key) {
         <button
-          class="row"
+          class="list-row row"
           [class.pending]="r.cls === 'pending'"
           [class.active]="r.transaction && drawer.transaction()?.id === r.transaction.id"
           (click)="open(r)"
         >
-          <span class="date">{{ r.date }}</span>
+          <span class="cell-date">{{ r.date }}</span>
           <span class="desc">
-            <span class="desc-text">
+            <span class="ellipsis">
               <span class="kind">{{ r.kind }} · </span>{{ r.payee }}
               @if (r.original) {
                 <span class="orig-name">{{ r.original }}</span>
               }
             </span>
             @if (r.note) {
-              <span class="note">📝 {{ r.note }}</span>
+              <app-tag tone="note" class="note">📝 {{ r.note }}</app-tag>
             }
             @if (r.extraordinary) {
-              <span class="badge-extra">extraordinário</span>
+              <app-tag tone="extra">extraordinário</app-tag>
             }
           </span>
-          <span [class]="'pill pill-' + r.cls">{{ r.pill }}</span>
-          <span class="value" [class.inflow]="r.inflow" [class.muted]="r.cls === 'refund' || r.cls === 'not-spending'">
-            {{ r.value }}
-          </span>
+          <app-tag class="pill" [tone]="r.pillTone">{{ r.pill }}</app-tag>
+          <app-money
+            class="cell-value"
+            [value]="r.amount"
+            inflowSign
+            [tone]="r.cls === 'refund' || r.cls === 'not-spending' ? 'muted' : 'inflow'"
+          />
         </button>
       }
     }

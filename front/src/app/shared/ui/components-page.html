@@ -1,0 +1,140 @@
+<div class="page">
+  <app-page-header title="Componentes">
+    <app-tag pageBadge tone="neutral" size="large">referência</app-tag>
+    <p pageLead class="lead">
+      As peças com que as telas do Cofre são montadas. Tokens em <code>src/styles/</code>, componentes em
+      <code>app/shared/ui/</code>. Tela nova usa o que está aqui; o que faltar, entra aqui primeiro.
+    </p>
+  </app-page-header>
+
+  <section>
+    <div class="section-title">Cores</div>
+    <div class="swatches">
+      @for (c of colors; track c[0]) {
+        <div class="swatch">
+          <span class="chip-color" [style.background]="'var(' + c[0] + ')'"></span>
+          <span class="swatch-name">{{ c[1] }}</span>
+          <code>{{ c[0] }}</code>
+        </div>
+      }
+    </div>
+  </section>
+
+  <section>
+    <div class="section-title">Tipo e valores · app-money</div>
+    <div class="card stack">
+      <div class="row-wrap baseline">
+        <app-money [value]="1480.50" currency size="big" />
+        <app-money [value]="5306.24" currency size="mid" />
+        <app-money [value]="-55" signed currency size="value" />
+        <app-money [value]="55" signed currency tone="inflow" size="value" />
+      </div>
+      <div class="row-wrap">
+        <span>Lista: <app-money [value]="-9.9" inflowSign tone="inflow" /></span>
+        <span>Entrada: <app-money [value]="3500.00" inflowSign tone="inflow" /></span>
+        <span>Fora do gasto: <app-money [value]="22.57" tone="muted" /></span>
+        <span>Saldo: <app-money [value]="-4210.40" signed currency /></span>
+      </div>
+      <p class="lead">Texto de apoio (<code>.lead</code>) para explicar a tela em uma ou duas frases.</p>
+      <p class="hint">Dica embaixo de um bloco (<code>.hint</code>).</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-title">Botões e ações</div>
+    <div class="card row-wrap">
+      <button class="btn btn-accent">Revisar agora →</button>
+      <button class="btn">Salvar</button>
+      <button class="btn btn-ghost">Cancelar</button>
+      <button class="btn" disabled>Nada mudou</button>
+      <button class="btn btn-small btn-ghost">Pequeno</button>
+      <button class="link-btn">+ Nova regra</button>
+      <button class="link-btn muted danger">Excluir</button>
+      <button class="icon-btn" title="Subir">↑</button>
+      <button class="icon-btn" title="Descer">↓</button>
+      <kbd>Esc</kbd>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-title">Campos e filtros</div>
+    <div class="card stack">
+      <div class="row-wrap">
+        <app-search-field class="grow" placeholder="Buscar favorecido ou valor" [(value)]="query" />
+        <select class="select">
+          <option>Todas as categorias</option>
+        </select>
+      </div>
+      <div class="row-wrap">
+        <input class="input" placeholder="Apelido" />
+        <input class="input small" placeholder="pequeno" />
+        <select class="select small"><option>Saída</option></select>
+      </div>
+      <app-chips [options]="chipOptions" [(value)]="chip" />
+      <div class="row-wrap">
+        <app-segmented [options]="softOptions" [(value)]="soft" />
+        <app-segmented class="solid-demo" variant="solid" [options]="solidOptions" [(value)]="solid" />
+      </div>
+      <div class="row-wrap">
+        <button class="toggle" [class.on]="toggleOn()" (click)="toggleOn.set(!toggleOn())">
+          <span class="checkbox">{{ toggleOn() ? '✓' : '' }}</span>
+          Lembrar
+        </button>
+        <span class="tip-box">
+          <button class="toggle extra" [class.on]="extraOn()" (click)="extraOn.set(!extraOn())">
+            <span class="checkbox">{{ extraOn() ? '✓' : '' }}</span>
+            Extraordinário
+          </button>
+          <app-tip class="corner-tip">O balão sai colado acima da caixa, alinhado à direita.</app-tip>
+        </span>
+        <span class="row-wrap">Dica solta <app-tip align="start">Alinhada à esquerda.</app-tip></span>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-title">Etiquetas · app-tag</div>
+    <div class="card row-wrap">
+      @for (t of tones; track t.tone) {
+        <app-tag [tone]="t.tone">{{ t.label }}</app-tag>
+      }
+      <app-tag tone="ok" size="large">Saldos conferidos ✓</app-tag>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-title">Lista · .list / .list-row</div>
+    <div class="card list">
+      <button class="list-row demo-row">
+        <span class="cell-date">03/08</span>
+        <span class="ellipsis">Débito · Primor <span class="orig-name">PRIMOR SUPERMERCA</span></span>
+        <app-tag tone="category">Mercado</app-tag>
+        <app-money class="cell-value" [value]="-9.9" inflowSign tone="inflow" />
+      </button>
+      <button class="list-row demo-row">
+        <span class="cell-date">06/08</span>
+        <span class="ellipsis">TED · Salário <app-tag tone="note">📝 agosto</app-tag></span>
+        <app-tag tone="ok">Entrada</app-tag>
+        <app-money class="cell-value" [value]="3500.00" inflowSign tone="inflow" />
+      </button>
+      <app-empty-state size="small">Nada encontrado com esses filtros.</app-empty-state>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-title">Avisos</div>
+    <div class="stack">
+      <div class="alert alert-warn">Falta o extrato de julho: importe-o para a conta fechar.</div>
+      <div class="alert alert-error">Não foi possível salvar.</div>
+      <div class="alert alert-ok">Nada muda: a leitura atual dá as mesmas 46 linhas.</div>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-title">Estado vazio · app-empty-state</div>
+    <app-empty-state title="Ainda cedo para saber">
+      Preciso de pelo menos 2 meses importados para achar o que se repete.
+      <button emptyActions class="btn">Importar extrato</button>
+    </app-empty-state>
+  </section>
+</div>

@@ -8,6 +8,9 @@ import { formatBrl, formatDayMonth, formatMoney, monthName } from '../shared/for
 import { KIND_LABELS, MAX_TITLE_LENGTH, payee, renamedFrom } from '../transaction/transaction-api';
 import { HistoryApi } from '../history/history-api';
 import { PendingItem, ReviewApi, ReviewResult } from './review-api';
+import { EmptyState } from '../shared/ui/empty-state';
+import { Money } from '../shared/ui/money';
+import { Tag } from '../shared/ui/tag';
 
 /** Lembrar o item: nao; para o favorecido; quando for o mesmo valor. */
 type RememberMode = 'off' | 'payee' | 'amount';
@@ -29,6 +32,7 @@ interface Feedback {
  */
 @Component({
   selector: 'app-review-page',
+  imports: [EmptyState, Money, Tag],
   templateUrl: './review-page.html',
   styleUrl: './review-page.css',
   host: { '(document:keydown)': 'onKey($event)' },

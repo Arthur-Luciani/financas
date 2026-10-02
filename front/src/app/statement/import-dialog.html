@@ -1,5 +1,5 @@
 @if (store.isOpen()) {
-  <div class="backdrop" (click)="close()"></div>
+  <div class="veil backdrop" (click)="close()"></div>
   <div class="dialog" role="dialog" aria-labelledby="import-title">
     <div class="head">
       <div>
@@ -15,7 +15,7 @@
           <div class="result">
             <div class="result-head">
               <div class="result-period">{{ periodLabel() }}</div>
-              <div class="pill-ok">Saldos conferidos ✓</div>
+              <app-tag tone="ok" size="large">Saldos conferidos ✓</app-tag>
             </div>
             <div class="stats">
               <div class="stat">
@@ -36,7 +36,7 @@
               {{ money(r.closingBalance) }} ✓
             </div>
             @for (w of r.warnings; track w.from) {
-              <div class="warning">
+              <div class="alert alert-warn">
                 @if (w.type === 'MISSING_MONTHS') {
                   @if (w.from === w.to) {
                     Falta o extrato de {{ period(w.from) }}: importe-o para a conta fechar.
@@ -66,7 +66,7 @@
           <div class="result">
             <div class="result-head">
               <div class="result-period">{{ periodLabel() }}</div>
-              <div class="pill-neutral">Já importado</div>
+              <app-tag tone="category" size="large">Já importado</app-tag>
             </div>
             @if (r.archived) {
               <div class="sub">
@@ -105,7 +105,7 @@
             <div class="note-group">
               @for (a of n.attached; track a.note.line) {
                 <div class="note-row ok">
-                  <span class="note-tag">📝 {{ a.note.text }}</span>
+                  <app-tag tone="note" size="large">📝 {{ a.note.text }}</app-tag>
                   <span class="arrow">→</span>
                   <span class="note-target">{{ describe(a.transaction) }}</span>
                 </div>
@@ -115,7 +115,7 @@
           @for (a of n.ambiguous; track a.note.line; let i = $index) {
             <div class="note-choice">
               <div class="note-question">
-                <span class="note-tag">📝 {{ a.note.text }}</span>
+                <app-tag tone="note" size="large">📝 {{ a.note.text }}</app-tag>
                 @if (chosen()[i]) {
                   <span class="ok-text">associada ✓</span>
                 } @else {
@@ -137,7 +137,7 @@
             </div>
           }
           @for (u of n.unmatched; track u.line) {
-            <div class="note-row warn">
+            <div class="alert alert-warn note-row">
               Não achei transação de R$ {{ money(u.amount) }}
               @if (u.date) {
                 em {{ dayMonth(u.date) }}
@@ -146,7 +146,7 @@
             </div>
           }
           @for (l of n.invalidLines; track l) {
-            <div class="note-row warn">Não entendi “{{ l }}”: escreva o valor e o que foi, como “390 aula de bateria”.</div>
+            <div class="alert alert-warn note-row">Não entendi “{{ l }}”: escreva o valor e o que foi, como “390 aula de bateria”.</div>
           }
         </div>
       }
@@ -177,6 +177,7 @@
           <span>opcional</span>
         </span>
         <textarea
+          class="textarea"
           rows="4"
           placeholder="390 aula de bateria&#10;576,84 pedal e baqueta&#10;18/08 55 racha pizza"
           [value]="notes()"
