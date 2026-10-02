@@ -1,47 +1,3 @@
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-}
-
-.head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: 20px;
-  flex-wrap: wrap;
-}
-
-.muted {
-  font-size: 13px;
-  color: #7a6e66;
-}
-
-.empty {
-  padding: 56px 32px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  text-align: center;
-}
-
-.empty-title {
-  font-family: var(--serif);
-  font-size: 34px;
-}
-
-.empty-text {
-  font-size: 15px;
-  color: var(--ink-soft);
-  max-width: 460px;
-  line-height: 1.55;
-}
-
-.empty .btn {
-  margin-top: 10px;
-}
-
 .summary {
   display: grid;
   grid-template-columns: minmax(0, 1.4fr) minmax(220px, 1fr);
@@ -54,14 +10,12 @@
 }
 
 .label {
-  font-size: 14px;
+  font-size: var(--text-md);
   color: var(--ink-soft);
 }
 
 .big {
-  font-family: var(--serif);
-  font-size: 52px;
-  line-height: 1;
+  display: block;
   margin: 10px 0 8px;
 }
 
@@ -74,7 +28,7 @@
 }
 
 .line {
-  font-size: 13px;
+  font-size: var(--text-sm);
   color: var(--ink-soft);
   line-height: 1.5;
 }
@@ -91,12 +45,20 @@
   align-items: center;
 }
 
+.row {
+  padding: 12px 0;
+}
+
 .list-head {
   padding: 10px 0;
   font-size: 11px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--ink-muted);
+}
+
+.list-head + .row {
+  border-top: 1px solid var(--line);
 }
 
 .months-head,
@@ -108,12 +70,6 @@
 .months-head span {
   width: 10px;
   text-align: center;
-}
-
-.row {
-  padding: 12px 0;
-  border-top: 1px solid rgba(36, 28, 25, 0.07);
-  font-size: 14px;
 }
 
 .who {
@@ -137,35 +93,23 @@
 .name {
   font-weight: 600;
   overflow-wrap: anywhere;
+  transition: color var(--dur-fast) var(--ease);
 }
 
-.probable {
+.name app-tag {
   margin-left: 6px;
-  font-size: 11px;
-  font-weight: 500;
-  color: var(--extra-ink);
-  background: var(--extra-bg);
-  border-radius: var(--radius);
-  padding: 1px 6px;
 }
 
 .cat {
-  font-size: 12px;
+  font-size: var(--text-xs);
   color: var(--ink-muted);
-}
-
-.note {
-  font-size: 12px;
-  background: #f3efe2;
-  border-radius: var(--radius);
-  padding: 1px 7px;
 }
 
 .dot {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  border: 1.5px solid #cdbfb2;
+  border: 1.5px solid var(--ink-disabled);
 }
 
 .dot.on {
@@ -177,50 +121,17 @@
   text-align: right;
 }
 
-.value {
-  font-weight: 600;
-}
-
 .status {
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 
 .paid {
   color: var(--ok);
 }
 
-.missing {
-  color: var(--warn-ink);
-  background: var(--warn-bg);
-  border-radius: var(--radius);
-  padding: 2px 8px;
-}
-
-.ignore,
-.restore,
-.ignored-toggle {
-  border: 0;
-  background: transparent;
-  font-size: 13px;
-  cursor: pointer;
-  color: var(--ink-muted);
-  text-align: right;
-}
-
-.ignore:hover {
-  color: var(--error-ink);
-}
-
-.restore {
-  color: var(--ok);
-  font-weight: 600;
-}
-
-.hint {
-  font-size: 12px;
-  color: var(--ink-muted);
-  line-height: 1.5;
-  padding: 0 4px;
+.ignore {
+  justify-self: end;
+  font-weight: 400;
 }
 
 .ignored {
@@ -231,12 +142,7 @@
 
 .ignored-toggle {
   align-self: flex-start;
-  text-align: left;
-  padding: 0 4px;
-}
-
-.ignored-list {
-  padding: 4px 18px;
+  font-weight: 400;
 }
 
 .ignored-row {
@@ -244,12 +150,11 @@
   justify-content: space-between;
   align-items: center;
   padding: 10px 0;
-  font-size: 14px;
   color: var(--ink-soft);
 }
 
-.ignored-row + .ignored-row {
-  border-top: 1px solid rgba(36, 28, 25, 0.07);
+.hint {
+  padding: 0 4px;
 }
 
 @media (max-width: 760px) {

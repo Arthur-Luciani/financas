@@ -4,6 +4,12 @@ import { CategoryStore } from '../category/category-store';
 import { OverviewStore } from '../overview/overview-store';
 import { formatBrl, formatDayMonth, formatMoney, monthName } from '../shared/format';
 import { MonthSwitcher } from '../shared/month-switcher';
+import { ChipOption, Chips } from '../shared/ui/chips';
+import { EmptyState } from '../shared/ui/empty-state';
+import { Money } from '../shared/ui/money';
+import { PageHeader } from '../shared/ui/page-header';
+import { SearchField } from '../shared/ui/search-field';
+import { Tag, TagTone } from '../shared/ui/tag';
 import { KIND_LABELS, Transaction, TransactionApi, payee, renamedFrom } from './transaction-api';
 import { TransactionDrawerStore } from './transaction-drawer';
 import { TransactionClass, categoryPill, classify } from './transaction-view';
@@ -20,13 +26,22 @@ interface Row {
   extraordinary: boolean;
   note: string | null;
   pill: string;
+  pillTone: TagTone;
   cls: TransactionClass;
-  value: string;
-  inflow: boolean;
+  amount: number;
   transaction: Transaction | null;
 }
 
-const FILTERS: { id: Filter; label: string }[] = [
+/** A cor da etiqueta da categoria pelo que a transacao e no mes. */
+const PILL_TONES: Record<TransactionClass, TagTone> = {
+  expense: 'category',
+  pending: 'pending',
+  income: 'ok',
+  refund: 'neutral',
+  'not-spending': 'neutral',
+};
+
+const FILTERS: ChipOption<Filter>[] = [
   { id: 'all', label: 'Todas' },
   { id: 'spending', label: 'Gastos' },
   { id: 'pending', label: 'Sem categoria' },
@@ -42,7 +57,7 @@ const FILTERS: { id: Filter; label: string }[] = [
  */
 @Component({
   selector: 'app-transactions-page',
-  imports: [MonthSwitcher],
+  imports: [MonthSwitcher, PageHeader, SearchField, Chips, EmptyState, Tag, Money],
   templateUrl: './transactions-page.html',
   styleUrl: './transactions-page.css',
 })
@@ -122,9 +137,9 @@ export class TransactionsPage {
             extraordinary: false,
             note: null,
             pill: 'Entrada',
+            pillTone: 'ok',
             cls: 'income',
-            value: '+' + formatMoney(total),
-            inflow: true,
+            amount: total,
             transaction: null,
           });
         }
@@ -140,9 +155,9 @@ export class TransactionsPage {
         extraordinary: t.extraordinary,
         note: t.note,
         pill: categoryPill(cls, this.categories.label(t.categoryId)),
+        pillTone: PILL_TONES[cls],
         cls,
-        value: (t.amount > 0 ? '+' : '') + formatMoney(t.amount),
-        inflow: t.amount > 0,
+        amount: t.amount,
         transaction: t,
       });
     }
@@ -176,10 +191,6 @@ export class TransactionsPage {
     } else {
       this.yieldsOpen.set(true);
     }
-  }
-
-  protected onQuery(event: Event): void {
-    this.query.set((event.target as HTMLInputElement).value);
   }
 
   protected onCategory(event: Event): void {

@@ -8,6 +8,10 @@ import { ToastStore } from '../shared/toast';
 import { ImportDialogStore } from '../statement/import-dialog';
 import { TransactionDrawerStore } from '../transaction/transaction-drawer';
 import { RecurringApi, RecurringItem, RecurringOverview } from './recurring-api';
+import { PageHeader } from '../shared/ui/page-header';
+import { EmptyState } from '../shared/ui/empty-state';
+import { Tag } from '../shared/ui/tag';
+import { Money } from '../shared/ui/money';
 
 /**
  * O que se repete todo mes (mensalidade, assinatura, aluguel), detectado sozinho, e
@@ -16,7 +20,7 @@ import { RecurringApi, RecurringItem, RecurringOverview } from './recurring-api'
  */
 @Component({
   selector: 'app-recurring-page',
-  imports: [MonthSwitcher],
+  imports: [MonthSwitcher, PageHeader, EmptyState, Tag, Money],
   templateUrl: './recurring-page.html',
   styleUrl: './recurring-page.css',
 })

@@ -7,7 +7,7 @@
   width: 236px;
   flex: none;
   padding: 28px 16px;
-  border-right: 3px double rgba(36, 28, 25, 0.2);
+  border-right: var(--ledger-soft);
   display: flex;
   flex-direction: column;
   gap: 26px;
@@ -69,6 +69,7 @@
 }
 
 .nav-item {
+  transition: background-color var(--dur-fast) var(--ease);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -110,12 +111,13 @@
 }
 
 .task {
+  transition: border-color var(--dur-fast) var(--ease);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
   padding: 10px 12px;
-  border: 1px solid rgba(36, 28, 25, 0.1);
+  border: 1px solid var(--line-control);
   border-radius: var(--radius);
   background: var(--surface);
   cursor: pointer;
@@ -204,7 +206,7 @@
     padding: 16px;
     gap: 14px;
     border-right: 0;
-    border-bottom: 3px double rgba(36, 28, 25, 0.2);
+    border-bottom: var(--ledger-soft);
   }
 
   .foot {

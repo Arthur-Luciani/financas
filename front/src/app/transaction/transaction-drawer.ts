@@ -10,6 +10,9 @@ import { CAUSE_LABELS, Decision, HistoryApi, TransactionEntry, formatDateTime } 
 import { UndoService } from '../history/undo';
 import { autoExplanation, classify } from './transaction-view';
 import { CategoryPicker } from './category-picker';
+import { Money } from '../shared/ui/money';
+import { SegmentOption, Segmented } from '../shared/ui/segmented';
+import { Tip } from '../shared/ui/tip';
 
 /** Abre a sidebar de correcao de qualquer tela (Mes, Transacoes). */
 @Injectable({ providedIn: 'root' })
@@ -63,7 +66,7 @@ export const AMOUNT_OPS: { op: AmountOp; label: string }[] = [
  */
 @Component({
   selector: 'app-transaction-drawer',
-  imports: [CategoryPicker, RouterLink],
+  imports: [CategoryPicker, RouterLink, Segmented, Tip, Money],
   templateUrl: './transaction-drawer.html',
   styleUrl: './transaction-drawer.css',
   host: { '(document:keydown)': 'onKey($event)' },
@@ -115,6 +118,12 @@ export class TransactionDrawer {
     const t = this.current();
     return !!t && (!!t.matchedRule || t.categorySource === 'RULE' || t.nameSource === 'RULE');
   });
+
+  /** "Só esta | Regra" ("Criar regra" quando a transacao ainda nao segue nenhuma). */
+  protected readonly modeOptions = computed<SegmentOption<'only' | 'rule'>[]>(() => [
+    { id: 'only', label: 'Só esta' },
+    { id: 'rule', label: this.followsRule() ? 'Regra' : 'Criar regra' },
+  ]);
 
   /** "agosto/2026", o mes do extrato da transacao. */
   protected readonly statementMonth = computed(() => {

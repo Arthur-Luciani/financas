@@ -1,5 +1,5 @@
 @if (current(); as t) {
-  <div class="backdrop" (click)="close()"></div>
+  <div class="veil backdrop" (click)="close()"></div>
   <aside class="drawer" role="dialog" aria-label="Corrigir transação">
     <div class="top">
       <div class="meta-row">
@@ -22,7 +22,7 @@
             (input)="patch({ name: $any($event.target).value })"
             (keydown.enter)="save()"
           />
-          <div class="value" [class.in]="t.amount > 0">{{ t.amount > 0 ? '+' : '−' }}{{ brl(t.amount) }}</div>
+          <app-money class="value" [value]="t.amount" signed currency tone="inflow" size="value" />
         </div>
       }
       <div class="tabs" role="tablist">
@@ -89,12 +89,13 @@
             @if (t.counterpartyKey) {
               <div class="field-row">
                 <span class="label">Regra</span>
-                <div class="seg grow">
-                  <button [class.on]="d.mode === 'only'" (click)="patch({ mode: 'only' })">Só esta</button>
-                  <button [class.on]="d.mode === 'rule'" (click)="patch({ mode: 'rule' })">
-                    {{ followsRule() ? 'Regra' : 'Criar regra' }}
-                  </button>
-                </div>
+                <app-segmented
+                  class="grow"
+                  variant="solid"
+                  [options]="modeOptions()"
+                  [value]="d.mode"
+                  (valueChange)="patch({ mode: $event })"
+                />
               </div>
 
               @if (d.mode === 'only') {
@@ -198,16 +199,15 @@
         <button class="btn btn-ghost" (click)="close()">{{ dirty() ? 'Cancelar' : 'Fechar' }}</button>
         @if (!infoOnly()) {
           @if (draft(); as d) {
-            <span class="extra" [class.on]="d.extraordinary">
-              <button class="extra-btn" (click)="patch({ extraordinary: !d.extraordinary })">
-                <span class="box">{{ d.extraordinary ? '✓' : '' }}</span>
+            <span class="extra">
+              <button class="toggle extra extra-btn" [class.on]="d.extraordinary" (click)="patch({ extraordinary: !d.extraordinary })">
+                <span class="checkbox">{{ d.extraordinary ? '✓' : '' }}</span>
                 Extraordinário
               </button>
-              <span class="tip" tabindex="0" aria-label="O que é extraordinário?" aria-describedby="extra-tip">?</span>
-              <span class="tip-bubble" id="extra-tip" role="tooltip">
+              <app-tip class="extra-tip" label="O que é extraordinário?">
                 Gasto fora da rotina, como comprar um instrumento ou consertar o carro. Continua na categoria, mas fica
                 fora do gasto do <b>dia a dia</b> e dos recorrentes. Só entra no total <b>com extraordinários</b>.
-              </span>
+              </app-tip>
             </span>
           }
         }

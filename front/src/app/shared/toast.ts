@@ -57,13 +57,13 @@ export class ToastStore {
       left: 50%;
       bottom: 28px;
       transform: translateX(-50%);
-      z-index: 60;
+      z-index: var(--z-toast);
       background: var(--ink);
-      color: var(--surface);
+      color: var(--on-dark);
       border-radius: var(--radius);
       padding: 12px 18px;
       font-size: 14px;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+      box-shadow: var(--shadow-dark);
       display: flex;
       gap: 10px;
       align-items: baseline;
@@ -73,13 +73,13 @@ export class ToastStore {
       font-weight: 600;
     }
     span {
-      color: #c9c6bd;
+      color: var(--on-dark-muted);
     }
     button {
       margin-left: 6px;
       border: 0;
       background: transparent;
-      color: #e8c98a;
+      color: var(--on-dark-accent);
       font: inherit;
       font-weight: 600;
       cursor: pointer;

@@ -29,7 +29,7 @@ import { formatPeriod } from './format';
     .months {
       display: flex;
       gap: 4px;
-      background: rgba(36, 28, 25, 0.05);
+      background: var(--track);
       padding: 4px;
       border-radius: var(--radius);
       flex-wrap: wrap;
@@ -42,7 +42,8 @@ import { formatPeriod } from './format';
       padding: 8px 14px;
       font-size: 14px;
       font-weight: 600;
-      color: #7a6e66;
+      color: var(--ink-soft);
+      transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease);
       text-decoration: none;
     }
     a:hover {

@@ -1,62 +1,46 @@
 <div class="page">
-  <header>
-    <h1>Favorecidos</h1>
-    <p class="lead">
+  <app-page-header title="Favorecidos">
+    <p pageLead class="lead">
       Apelido, categoria padrão e os nomes com que cada um aparece no extrato. O jeito normal de ensinar é pela sidebar
       da transação e pela revisão; aqui é para conferir, juntar nomes cortados pelo banco e consertar.
     </p>
-  </header>
+  </app-page-header>
 
   <div class="search">
-    <input
-      class="query"
-      type="search"
-      placeholder="Buscar favorecido"
-      [value]="query()"
-      (input)="query.set($any($event.target).value)"
-    />
-    <div class="filters">
-      @for (f of filters; track f.id) {
-        <button [class.on]="filter() === f.id" (click)="filter.set(f.id)">
-          {{ f.label }}
-          @if (f.id === 'suggested' && suggestedCount() > 0) {
-            <span class="count">{{ suggestedCount() }}</span>
-          }
-        </button>
-      }
-    </div>
+    <app-search-field class="query" placeholder="Buscar favorecido" [(value)]="query" />
+    <app-chips [options]="filters()" [(value)]="filter" />
   </div>
 
   <div class="card list">
     @if (loading()) {
-      <div class="empty">Carregando…</div>
+      <app-empty-state size="small">Carregando…</app-empty-state>
     } @else if (rows().length === 0) {
-      <div class="empty">Nada encontrado.</div>
+      <app-empty-state size="small">Nada encontrado.</app-empty-state>
     } @else {
       @for (e of rows(); track keyOf(e)) {
-        <div class="item" [class.open]="openKey() === keyOf(e)">
-          <button class="row" (click)="toggle(e)">
+        <div class="list-item" [class.open]="openKey() === keyOf(e)">
+          <button class="list-row row" (click)="toggle(e)">
             <span class="who">
               <span class="name">{{ e.name }}</span>
               @if (originals(e); as orig) {
                 <span class="orig-name">{{ orig }}</span>
               }
               @if (e.self) {
-                <span class="badge">sou eu</span>
+                <app-tag>sou eu</app-tag>
               }
               @if (e.generic) {
-                <span class="badge">genérico</span>
+                <app-tag>genérico</app-tag>
               }
               @if (e.rules.length > 0) {
-                <span class="badge">{{ e.rules.length }} {{ e.rules.length === 1 ? 'regra' : 'regras' }}</span>
+                <app-tag>{{ e.rules.length }} {{ e.rules.length === 1 ? 'regra' : 'regras' }}</app-tag>
               }
               @if (e.mergeSuggestions.length > 0) {
-                <span class="badge badge-warn">juntar?</span>
+                <app-tag tone="warn">juntar?</app-tag>
               }
             </span>
-            <span class="cat">{{ categoryLabel(e) }}</span>
+            <span class="cat ellipsis">{{ categoryLabel(e) }}</span>
             <span class="count-tx">{{ e.transactionCount }} {{ e.transactionCount === 1 ? 'transação' : 'transações' }}</span>
-            <span class="total" [class.inflow]="e.total > 0">{{ e.total > 0 ? '+' : '' }}{{ money(e.total) }}</span>
+            <app-money class="cell-value" [value]="e.total" inflowSign tone="inflow" />
           </button>
 
           @if (openKey() === keyOf(e) && draft(); as d) {
@@ -65,6 +49,7 @@
                 <label class="field">
                   <span class="section-title">Apelido</span>
                   <input
+                    class="input"
                     [attr.maxlength]="maxNickname"
                     [placeholder]="e.aliases[0]?.originalName ?? ''"
                     [value]="d.nickname"
@@ -75,6 +60,7 @@
                 <label class="field">
                   <span class="section-title">Categoria padrão</span>
                   <select
+                    class="select"
                     [disabled]="e.generic"
                     [value]="d.categoryId"
                     (change)="patch({ categoryId: $any($event.target).value })"
@@ -116,30 +102,30 @@
                     <span class="rule-arrow">→</span>
                     <span class="rule-result">{{ ruleResult(r) }}</span>
                     @if (e.rules[i] && e.rules[i].matchCount !== undefined && describeRule(e.rules[i]) === describeRule(r)) {
-                      <span class="muted">{{ e.rules[i].matchCount }} hoje</span>
+                      <span class="hint">{{ e.rules[i].matchCount }} hoje</span>
                     }
                     <span class="rule-actions">
-                      <button class="icon" title="Subir" [disabled]="first" (click)="moveRule(i, -1)">↑</button>
-                      <button class="icon" title="Descer" [disabled]="last" (click)="moveRule(i, 1)">↓</button>
-                      <button class="link muted-link" (click)="removeRule(i)">Excluir</button>
+                      <button class="icon-btn" title="Subir" [disabled]="first" (click)="moveRule(i, -1)">↑</button>
+                      <button class="icon-btn" title="Descer" [disabled]="last" (click)="moveRule(i, 1)">↓</button>
+                      <button class="link-btn muted danger" (click)="removeRule(i)">Excluir</button>
                     </span>
                   </div>
                 } @empty {
-                  <div class="muted">Nenhuma regra. Crie aqui ou pela sidebar da transação ("Regra", com valor ou descrição).</div>
+                  <div class="hint">Nenhuma regra. Crie aqui ou pela sidebar da transação ("Regra", com valor ou descrição).</div>
                 }
                 @if (newRule(); as nr) {
                   <div class="new-rule">
                     <div class="new-rule-line">
-                      <select [value]="nr.direction" (change)="patchNewRule({ direction: $any($event.target).value })">
+                      <select class="select small" [value]="nr.direction" (change)="patchNewRule({ direction: $any($event.target).value })">
                         <option value="OUT" [selected]="nr.direction === 'OUT'">Saída</option>
                         <option value="IN" [selected]="nr.direction === 'IN'">Entrada</option>
                         <option value="" [selected]="nr.direction === ''">Entrada ou saída</option>
                       </select>
                       <span>de R$</span>
-                      <input class="money" inputmode="decimal" placeholder="mín." [value]="nr.amountMin" (input)="patchNewRule({ amountMin: $any($event.target).value })" />
+                      <input class="input small money" inputmode="decimal" placeholder="mín." [value]="nr.amountMin" (input)="patchNewRule({ amountMin: $any($event.target).value })" />
                       <span>a</span>
-                      <input class="money" inputmode="decimal" placeholder="máx." [value]="nr.amountMax" (input)="patchNewRule({ amountMax: $any($event.target).value })" />
-                      <select [value]="nr.description" (change)="patchNewRule({ description: $any($event.target).value })">
+                      <input class="input small money" inputmode="decimal" placeholder="máx." [value]="nr.amountMax" (input)="patchNewRule({ amountMax: $any($event.target).value })" />
+                      <select class="select small" [value]="nr.description" (change)="patchNewRule({ description: $any($event.target).value })">
                         <option value="">qualquer descrição</option>
                         @for (desc of e.descriptions; track desc) {
                           <option [value]="desc" [selected]="nr.description === desc">{{ desc }}</option>
@@ -148,8 +134,8 @@
                     </div>
                     <div class="new-rule-line">
                       <span>→</span>
-                      <input class="rule-title" [attr.maxlength]="maxNickname" placeholder="Nome (ex.: Futebol)" [value]="nr.title" (input)="patchNewRule({ title: $any($event.target).value })" />
-                      <select [value]="nr.categoryId" (change)="patchNewRule({ categoryId: $any($event.target).value })">
+                      <input class="input small rule-title" [attr.maxlength]="maxNickname" placeholder="Nome (ex.: Futebol)" [value]="nr.title" (input)="patchNewRule({ title: $any($event.target).value })" />
+                      <select class="select small" [value]="nr.categoryId" (change)="patchNewRule({ categoryId: $any($event.target).value })">
                         <option value="">sem categoria</option>
                         @for (n of categories.tree(); track n.category.id) {
                           <option [value]="'' + n.category.id" [selected]="nr.categoryId === '' + n.category.id">{{ n.category.name }}</option>
@@ -159,14 +145,14 @@
                         }
                       </select>
                       <button class="btn btn-small btn-ghost" (click)="addNewRule()">Pôr na lista</button>
-                      <button class="link" (click)="newRule.set(null)">Cancelar</button>
+                      <button class="link-btn" (click)="newRule.set(null)">Cancelar</button>
                     </div>
                     @if (newRuleError(); as err) {
                       <div class="hint warn">{{ err }}</div>
                     }
                   </div>
                 } @else {
-                  <button class="link add-rule" (click)="openNewRule()">+ Nova regra</button>
+                  <button class="link-btn add-rule" (click)="openNewRule()">+ Nova regra</button>
                 }
               </div>
 
@@ -175,27 +161,27 @@
                 @for (a of e.aliases; track a.key) {
                   <div class="alias">
                     <span>{{ a.originalName }}</span>
-                    <span class="muted">{{ a.transactionCount }} {{ a.transactionCount === 1 ? 'transação' : 'transações' }}</span>
+                    <span class="hint">{{ a.transactionCount }} {{ a.transactionCount === 1 ? 'transação' : 'transações' }}</span>
                     @if (e.id !== null && e.aliases.length > 1) {
-                      <button class="link" [disabled]="busy()" (click)="split(e, a.key, a.originalName)">Separar</button>
+                      <button class="link-btn" [disabled]="busy()" (click)="split(e, a.key, a.originalName)">Separar</button>
                     }
                   </div>
                 }
                 @for (s of e.mergeSuggestions; track s.key) {
-                  <div class="alias suggestion">
+                  <div class="alias alert alert-warn">
                     <span>Parece o mesmo que <strong>{{ s.name }}</strong> (nome cortado pelo banco).</span>
-                    <button class="link" [disabled]="busy()" (click)="merge(e, s.key, s.name)">Juntar</button>
+                    <button class="link-btn" [disabled]="busy()" (click)="merge(e, s.key, s.name)">Juntar</button>
                   </div>
                 }
               </div>
 
               @if (error(); as err) {
-                <div class="error">{{ err }}</div>
+                <div class="alert alert-error">{{ err }}</div>
               }
 
               <div class="actions">
                 <button class="btn btn-small" [disabled]="!changed(e, d) || busy()" (click)="save(e)">Salvar</button>
-                <button class="link" (click)="close()">Cancelar</button>
+                <button class="link-btn" (click)="close()">Cancelar</button>
               </div>
             </div>
           }

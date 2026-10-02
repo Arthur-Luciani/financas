@@ -11,9 +11,9 @@
   gap: 8px;
   height: 38px;
   padding: 0 10px;
-  border: 1px solid rgba(36, 28, 25, 0.2);
+  border: 1px solid var(--line-input);
   border-radius: var(--radius);
-  background: #fff;
+  background: var(--field);
   font: inherit;
   font-size: 14px;
   color: var(--ink);
@@ -53,7 +53,7 @@ kbd {
   font-family: var(--mono);
   font-size: 11px;
   color: var(--ink-muted);
-  border: 1px solid rgba(36, 28, 25, 0.18);
+  border: 1px solid var(--line-control);
   border-radius: var(--radius);
   padding: 0 5px;
 }
@@ -80,10 +80,10 @@ kbd {
   z-index: 5;
   display: flex;
   flex-direction: column;
-  background: #fff;
-  border: 1px solid rgba(36, 28, 25, 0.22);
+  background: var(--field);
+  border: 1px solid var(--line-input);
   border-radius: var(--radius);
-  box-shadow: 0 12px 30px rgba(36, 28, 25, 0.16);
+  box-shadow: var(--shadow-pop);
 }
 
 .search {
@@ -93,7 +93,7 @@ kbd {
   gap: 8px;
   height: 36px;
   padding: 0 10px;
-  border-bottom: 1px solid rgba(36, 28, 25, 0.1);
+  border-bottom: 1px solid var(--line);
 }
 
 .search input {
@@ -142,11 +142,11 @@ kbd {
   height: 30px;
   padding-left: 30px;
   font-size: 13px;
-  background: #faf6ef;
+  background: var(--surface-sunk);
 }
 
 .row.selected {
-  background: #f1e7e3;
+  background: var(--accent-soft);
   font-weight: 600;
 }
 
@@ -155,7 +155,7 @@ kbd {
 }
 
 .row.separator {
-  border-top: 1px solid rgba(36, 28, 25, 0.12);
+  border-top: 1px solid var(--line-control);
 }
 
 .row.create {
@@ -220,8 +220,8 @@ kbd {
   gap: 6px;
   flex-wrap: wrap;
   padding: 6px;
-  border-top: 1px solid rgba(36, 28, 25, 0.12);
-  background: #faf6ef;
+  border-top: 1px solid var(--line-control);
+  background: var(--surface-sunk);
 }
 
 .foot input {
@@ -230,7 +230,7 @@ kbd {
   height: 30px;
   border: 1px solid var(--ink);
   border-radius: var(--radius);
-  background: #fff;
+  background: var(--field);
   font: inherit;
   font-size: 13px;
   padding: 0 8px;

@@ -1,32 +1,31 @@
 <div class="page">
-  <header>
-    <h1>Atividade</h1>
-    <p class="lead">
+  <app-page-header title="Atividade">
+    <p pageLead class="lead">
       Tudo o que mudou nas categorias, nomes e favorecidos, de uma ação por vez: as suas e as que o app fez sozinho.
       O histórico de cada transação está na aba Histórico da sidebar (clique na transação). Dá para desfazer
       qualquer ação que não tenha sido mexida depois.
     </p>
-  </header>
+  </app-page-header>
 
   @if (loading()) {
-    <div class="muted">Carregando…</div>
+    <app-empty-state size="small">Carregando…</app-empty-state>
   } @else if (batches().length === 0) {
-    <div class="card empty">Nada registrado ainda. O histórico começa a partir desta versão.</div>
+    <app-empty-state title="Nada registrado ainda">O histórico começa a partir desta versão.</app-empty-state>
   } @else {
     @for (g of days(); track g.day) {
       <section>
         <div class="section-title day">{{ g.day }}</div>
         <div class="card list">
           @for (b of g.items; track b.id) {
-            <div class="batch">
-              <span class="time">{{ time(b.at) }}</span>
-              <span class="cause cause-{{ b.cause.toLowerCase() }}">{{ causeLabel(b) }}</span>
-              <span class="summary">{{ b.summary }}</span>
+            <div class="list-row batch">
+              <span class="cell-date">{{ time(b.at) }}</span>
+              <app-tag class="cause" [tone]="causeTone(b)">{{ causeLabel(b) }}</app-tag>
+              <span class="ellipsis">{{ b.summary }}</span>
               <span class="counts">{{ counts(b) }}</span>
               @if (b.undoneBy !== null) {
                 <span class="undone">desfeito</span>
               } @else {
-                <button class="undo" (click)="undo(b)">{{ undoLabel(b) }}</button>
+                <button class="btn btn-ghost btn-small undo" (click)="undo(b)">{{ undoLabel(b) }}</button>
               }
             </div>
           }

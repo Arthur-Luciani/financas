@@ -2,6 +2,9 @@ import { Component, computed, inject, signal } from '@angular/core';
 
 import { BatchSummary, CAUSE_LABELS, HistoryApi, formatDateTime } from './history-api';
 import { UndoService } from './undo';
+import { EmptyState } from '../shared/ui/empty-state';
+import { PageHeader } from '../shared/ui/page-header';
+import { Tag, TagTone } from '../shared/ui/tag';
 
 /**
  * Tela Atividade (ADR-0010): o que o app e o usuario mudaram, lote a lote, do mais novo
@@ -11,6 +14,7 @@ import { UndoService } from './undo';
  */
 @Component({
   selector: 'app-activity-page',
+  imports: [PageHeader, EmptyState, Tag],
   templateUrl: './activity-page.html',
   styleUrl: './activity-page.css',
 })
@@ -44,6 +48,11 @@ export class ActivityPage {
   /** A etiqueta do lote: um desfazer de um desfazer aparece como "Refazer". */
   protected causeLabel(b: BatchSummary): string {
     return b.cause === 'UNDO' && b.summary.startsWith('Refazer:') ? 'Refazer' : this.causeLabels[b.cause];
+  }
+
+  /** A cor da etiqueta: suas correcoes em vinho, mudancas de cadastro em amarelo. */
+  protected causeTone(b: BatchSummary): TagTone {
+    return b.cause === 'REVIEW' || b.cause === 'DRAWER' ? 'accent' : b.cause === 'PAYEE' ? 'warn' : 'neutral';
   }
 
   /** O botao: desfazer um "Desfazer: ..." e refazer; o resto e desfazer. */

@@ -1,23 +1,16 @@
 <div class="page">
-  <header class="head">
-    <div class="title-row">
-      <h1>{{ title() }}</h1>
-      @if (overview.allClear() && !missing()) {
-        <span class="all-clear">Tudo em dia ✓</span>
-      }
-    </div>
-    <app-month-switcher base="/mes" [current]="month()" />
-  </header>
+  <app-page-header [title]="title()">
+    @if (overview.allClear() && !missing()) {
+      <app-tag pageBadge tone="ok" size="large">Tudo em dia ✓</app-tag>
+    }
+    <app-month-switcher pageActions base="/mes" [current]="month()" />
+  </app-page-header>
 
   @if (nothingImported()) {
-    <div class="card empty">
-      <div class="empty-title">Bem-vindo ao Cofre</div>
-      <div class="empty-text">
-        Importe o extrato do mês que passou. Eu confiro os saldos, categorizo o que der e mostro para onde foi o
-        dinheiro.
-      </div>
-      <button class="btn btn-accent" (click)="importDialog.open()">Importar extrato</button>
-    </div>
+    <app-empty-state title="Bem-vindo ao Cofre">
+      Importe o extrato do mês que passou. Eu confiro os saldos, categorizo o que der e mostro para onde foi o dinheiro.
+      <button emptyActions class="btn btn-accent" (click)="importDialog.open()">Importar extrato</button>
+    </app-empty-state>
   } @else if (!month() || loading()) {
     <div class="muted">Carregando…</div>
   } @else {
@@ -55,20 +48,16 @@
     }
 
     @if (missing()) {
-      <div class="card empty">
-        <div class="empty-title">Sem extrato de {{ monthName(month()!) }}</div>
-        <div class="empty-text">
-          {{ capitalize(monthName(month()!)) }} ficou de fora. Sem ele não dá para ver para onde foi, e a conferência de
-          saldos entre os meses vizinhos fica em aberto.
-        </div>
-        <button class="btn" (click)="importDialog.open()">Importar {{ monthName(month()!) }}</button>
-      </div>
+      <app-empty-state [title]="'Sem extrato de ' + monthName(month()!)">
+        {{ capitalize(monthName(month()!)) }} ficou de fora. Sem ele não dá para ver para onde foi, e a conferência de
+        saldos entre os meses vizinhos fica em aberto.
+        <button emptyActions class="btn" (click)="importDialog.open()">Importar {{ monthName(month()!) }}</button>
+      </app-empty-state>
     } @else if (isEmpty()) {
-      <div class="card empty">
-        <div class="empty-title">Nada importado em {{ monthName(month()!) }}</div>
-        <div class="empty-text">Importe o extrato quando o mês fechar.</div>
-        <button class="btn" (click)="importDialog.open()">Importar extrato</button>
-      </div>
+      <app-empty-state [title]="'Nada importado em ' + monthName(month()!)">
+        Importe o extrato quando o mês fechar.
+        <button emptyActions class="btn" (click)="importDialog.open()">Importar extrato</button>
+      </app-empty-state>
     } @else if (summary(); as s) {
       <div class="totals">
         <div class="card spend">
@@ -117,13 +106,13 @@
             @for (r of incomeRows(); track r.label) {
               <div class="income-row">
                 <span>{{ r.label }}</span>
-                <span class="income-value">{{ money(r.value) }}</span>
+                <app-money class="income-value" [value]="r.value" />
               </div>
             }
           </div>
           <div class="balance">
             <span>Saldo do mês</span>
-            <strong>{{ s.balance < 0 ? '−' : '+' }}{{ brl(s.balance) }}</strong>
+            <app-money class="balance-value" [value]="s.balance" signed currency />
           </div>
         </div>
       </div>
@@ -132,10 +121,11 @@
         <div class="section-head">
           <div class="section-title">Por categoria</div>
           @if (extraordinaries().length > 0) {
-            <div class="segmented">
-              <button [class.on]="!withExtraordinary()" (click)="withExtraordinary.set(false)">Dia a dia</button>
-              <button [class.on]="withExtraordinary()" (click)="withExtraordinary.set(true)">Com extraordinários</button>
-            </div>
+            <app-segmented
+              [options]="spendViews"
+              [value]="withExtraordinary() ? 'all' : 'daily'"
+              (valueChange)="withExtraordinary.set($event === 'all')"
+            />
           }
         </div>
 
@@ -155,7 +145,7 @@
               @if (openGroup() === b.group.categoryId) {
                 <div class="detail">
                   @if (b.group.categoryId === null) {
-                    <div class="pending-note">
+                    <div class="pending-note alert alert-warn">
                       <span>{{ b.count }} transações aguardando revisão</span>
                       <button (click)="review()">Revisar →</button>
                     </div>
@@ -199,20 +189,20 @@
   <button class="tx" [class.nested]="nested" [class.active]="drawer.transaction()?.id === t.id" (click)="drawer.open(t)">
     <span class="tx-date">{{ dayMonth(t.date) }}</span>
     <span class="tx-desc">
-      <span class="tx-payee">
+      <span class="tx-payee ellipsis">
         {{ kindLabel(t) }} · {{ payee(t) }}
         @if (renamedFrom(t); as orig) {
           <span class="orig-name">{{ orig }}</span>
         }
       </span>
       @if (t.note) {
-        <span class="tx-note">📝 {{ t.note }}</span>
+        <app-tag tone="note">📝 {{ t.note }}</app-tag>
       }
       @if (t.extraordinary) {
-        <span class="badge-extra">extraordinário</span>
+        <app-tag tone="extra">extraordinário</app-tag>
       }
     </span>
-    <span class="tx-value">{{ t.amount > 0 ? '+' : '' }}{{ money(t.amount) }}</span>
+    <app-money class="tx-value" [value]="t.amount" inflowSign tone="inflow" />
   </button>
 
 </ng-template>
