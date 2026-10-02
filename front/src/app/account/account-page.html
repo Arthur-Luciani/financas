@@ -1,0 +1,103 @@
+<div class="page">
+  <app-page-header title="Conta">
+    @if (account()) {
+      <p pageLead class="lead">{{ accountLine() }} · conta corrente, segundo os extratos importados.</p>
+    }
+  </app-page-header>
+
+  @if (accounts() === null) {
+    <app-skeleton kind="month" [rows]="3" />
+  } @else if (account(); as a) {
+    <div class="card hero">
+      <div class="hero-main">
+        <div class="label">Saldo em {{ fullDate(a.balanceDate) }}</div>
+        <app-money class="balance" [value]="a.balance" currency size="big" />
+        <div class="hint">
+          do último extrato importado
+          @if (nextImport(); as next) {
+            · atualiza quando você importar {{ monthName(next) }}
+            <button class="link-btn" (click)="importDialog.open()">Importar</button>
+          }
+        </div>
+      </div>
+      @if (lastMonth(); as m) {
+        <div class="hero-side">
+          <div class="label">Em {{ monthName(m.period) }}</div>
+          <app-money
+            class="change"
+            [class.down]="m.closing! < m.opening!"
+            [value]="m.closing! - m.opening!"
+            signed
+            currency
+            size="mid"
+          />
+          <div class="hint">de <app-money [value]="m.opening!" currency /> para <app-money [value]="m.closing!" currency /></div>
+        </div>
+      }
+    </div>
+
+    <section class="chart-section">
+      <div class="section-head">
+        <div class="section-title">Saldo dia a dia</div>
+        <div class="legend">
+          <span class="legend-item"><span class="dot in"></span>entrada</span>
+          <span class="legend-item"><span class="dot extra"></span>extraordinário</span>
+        </div>
+      </div>
+      <div class="card chart-card">
+        <app-balance-chart [days]="a.days" [months]="a.months" [highlights]="a.highlights" />
+      </div>
+    </section>
+
+    <section>
+      <div class="section-head">
+        <div class="section-title">Mês a mês</div>
+      </div>
+      <div class="card list ledger">
+        <div class="ledger-head">
+          <span>Mês</span>
+          <span class="num">Saldo inicial</span>
+          <span class="num">Entradas</span>
+          <span class="num">Saídas</span>
+          <span class="num">Saldo final</span>
+          <span></span>
+        </div>
+        @for (m of ledger(); track m.period) {
+          @if (m.imported) {
+            <div class="list-row ledger-row">
+              <span class="month">{{ period(m.period) }}</span>
+              <app-money class="num muted" [value]="m.opening!" />
+              <app-money class="num in" [value]="m.income!" inflowSign tone="inflow" />
+              <span class="num out">−<app-money [value]="m.outflow!" /></span>
+              <app-money class="num strong" [value]="m.closing!" [signed]="m.closing! < 0" />
+              <span class="check">
+                @if (m.continues) {
+                  <span title="Abre com o saldo final do mês anterior">✓</span>
+                }
+              </span>
+            </div>
+          } @else {
+            <div class="list-row ledger-row missing">
+              <span class="month">{{ period(m.period) }}</span>
+              <span class="missing-text">
+                <app-tag tone="warn">sem extrato</app-tag>
+                o saldo entre os meses vizinhos fica sem conferência
+              </span>
+              <button class="link-btn" (click)="importDialog.open()">Importar</button>
+            </div>
+          }
+        }
+      </div>
+      <p class="hint ledger-hint">
+        Saldo inicial + entradas − saídas = saldo final, como no extrato. ✓ quando o mês abre com o saldo final do
+        anterior. Entradas e saídas aqui são tudo o que passou pela conta (inclusive o que não é gasto, como
+        transferências suas).
+      </p>
+    </section>
+  } @else {
+    <app-empty-state title="Nenhuma conta ainda">
+      Importe o extrato do mês que passou: o saldo da conta vem dele.
+      <button emptyActions class="btn btn-accent" (click)="importDialog.open()">Importar extrato</button>
+    </app-empty-state>
+  }
+</div>

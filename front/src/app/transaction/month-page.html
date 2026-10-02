@@ -107,11 +107,11 @@
           </div>
           <div class="ledger">
             <div class="ledger-row">
-              <span>Saldo do dia a dia</span>
+              <span>Sobrou no dia a dia</span>
               <app-money [value]="s.income - s.spentWithoutExtraordinary" signed currency />
             </div>
             <div class="ledger-row total">
-              <span>Saldo com extraordinários</span>
+              <span>Sobrou com extraordinários</span>
               <app-money class="ledger-value" [value]="s.balance" signed currency />
             </div>
           </div>

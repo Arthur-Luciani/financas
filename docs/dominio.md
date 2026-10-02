@@ -525,6 +525,20 @@ chave do extrato (`key:ZAMP S A`): o churrasco para a mesma pessoa não entra no
 Candidatos: saídas do dia a dia, sem extraordinários, "não é gasto" nem favorecido
 genérico (a não ser que uma regra dê nome a ela).
 
+**Conta** (`GET /api/account`), sem tabela própria, uma entrada por conta:
+
+- `balance` / `balanceDate`: o saldo final do último extrato e o último dia dele (o app não
+  fala com o banco; a tela mostra a data);
+- `months`: do primeiro ao último mês importado, em livro-caixa (saldo inicial, entradas,
+  saídas, saldo final; tudo o que passou pela conta, inclusive "não é gasto"); buracos
+  com `imported: false`; `continues` quando o mês abre com o saldo final do anterior;
+- `days`: o saldo no fim de cada dia com movimento (saldo inicial + transações em ordem;
+  o fim do mês vale o saldo final do extrato);
+- `highlights`: entradas (menos rendimentos) e extraordinários, para marcar na curva.
+
+É o estoque; o Mês é o fluxo ("sobrou no mês" = entradas − gastos), por isso o Mês não
+usa a palavra "saldo".
+
 ---
 
 ## 9. Onde olhar primeiro
