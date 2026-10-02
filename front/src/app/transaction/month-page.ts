@@ -84,31 +84,44 @@ export class MonthPage {
       .filter((t) => t.extraordinary),
   );
 
-  /** "1 extraordinário (Pessoa E R$ 9.459,00)" */
-  protected readonly extraordinaryLine = computed(() => {
-    const xs = this.extraordinaries();
-    const list = xs.map((t) => `${payee(t)} ${formatBrl(t.amount)}`).join(', ');
-    return `${xs.length} extraordinário${xs.length > 1 ? 's' : ''} (${list})`;
+  /** Quanto foi extraordinario no mes (0 se nada). */
+  protected readonly extraordinaryTotal = computed(() => {
+    const s = this.summary();
+    return s ? s.spent - s.spentWithoutExtraordinary : 0;
   });
 
   /**
-   * Barra empilhada por categoria. Segue a alternancia "Dia a dia / Com extraordinarios",
-   * como o numero grande e a lista por categoria - a tela inteira mostra o mesmo recorte.
+   * A cor de cada categoria, fixa no mes: pela ordem do gasto do dia a dia (a maior leva a
+   * primeira cor), e as que so tem extraordinario vem depois. A faixa do gasto e as barras
+   * "Por categoria" usam a mesma, com ou sem extraordinarios.
    */
+  private readonly colors = computed(() => {
+    const map = new Map<number | null, string>();
+    const s = this.summary();
+    if (!s) {
+      return map;
+    }
+    let shade = 0;
+    [...s.categories]
+      .sort((a, b) => b.totalWithoutExtraordinary - a.totalWithoutExtraordinary || b.total - a.total)
+      .forEach((g) => map.set(g.categoryId, g.categoryId === null ? UNCATEGORIZED : SHADES[Math.min(shade++, SHADES.length - 1)]));
+    return map;
+  });
+
+  /** Faixa do gasto do dia a dia por categoria (acompanha o numero grande, que e o dia a dia). */
   protected readonly segments = computed(() => {
     const s = this.summary();
-    const all = this.withExtraordinary();
-    const base = s ? (all ? s.spent : s.spentWithoutExtraordinary) : 0;
+    const base = s?.spentWithoutExtraordinary ?? 0;
     if (!s || base <= 0) {
       return [];
     }
-    let shade = 0;
+    const colors = this.colors();
     return s.categories
-      .map((g) => ({ g, value: all ? g.total : g.totalWithoutExtraordinary }))
+      .map((g) => ({ g, value: g.totalWithoutExtraordinary }))
       .filter((x) => x.value > 0)
       .sort((a, b) => b.value - a.value)
       .map(({ g, value }) => {
-        const color = g.categoryId === null ? UNCATEGORIZED : SHADES[Math.min(shade++, SHADES.length - 1)];
+        const color = colors.get(g.categoryId) ?? UNCATEGORIZED;
         return {
           name: g.name,
           value,
@@ -147,6 +160,7 @@ export class MonthPage {
       .filter((r) => r.value !== 0)
       .sort((a, b) => b.value - a.value);
     const max = rows.length ? Math.max(...rows.map((r) => r.value)) : 1;
+    const colors = this.colors();
     return rows.map((r) => {
       const parts = r.group.parts
         .map((p) => ({
@@ -160,6 +174,7 @@ export class MonthPage {
       const partMax = parts.length ? Math.max(...parts.map((p) => p.value)) : 1;
       return {
         ...r,
+        color: colors.get(r.group.categoryId) ?? UNCATEGORIZED,
         width: Math.max(0, (r.value / max) * 100),
         share: base > 0 ? Math.round((r.value / base) * 100) : 0,
         parts: parts.map((p) => ({ ...p, width: partMax > 0 ? Math.max(0, (p.value / partMax) * 100) : 0 })),

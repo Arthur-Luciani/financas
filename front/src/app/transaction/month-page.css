@@ -99,19 +99,7 @@
   white-space: nowrap;
 }
 
-.spend-line {
-  font-size: 14px;
-  line-height: 1.5;
-  color: var(--ink-soft);
-}
-
-.spend-line strong {
-  color: var(--ink);
-  font-weight: 600;
-}
-
 .spend-bottom {
-  margin-top: auto;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -191,20 +179,34 @@
   color: var(--ink);
 }
 
-.balance {
+/* linhas de livro-caixa no pe dos cartoes: extraordinarios e total; os dois saldos */
+.ledger {
   margin-top: auto;
-  border-top: var(--ledger);
-  padding-top: 12px;
   display: flex;
-  justify-content: space-between;
-  align-items: baseline;
+  flex-direction: column;
+  gap: 8px;
   font-size: 13px;
   color: var(--ink-soft);
 }
 
-.balance-value {
-  font-size: 15px;
+.ledger-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.ledger-row app-money {
   color: var(--ink);
+}
+
+.ledger-row.total {
+  border-top: var(--ledger);
+  padding-top: 10px;
+}
+
+.ledger-value {
+  font-size: 15px;
   font-weight: 600;
 }
 
@@ -294,13 +296,6 @@
   transition: width var(--dur-slow) var(--ease);
 }
 
-.fill.uncategorized {
-  background: var(--ink-faint);
-}
-
-.fill.brass {
-  background: var(--brass);
-}
 
 .bar-value {
   text-align: right;
@@ -442,4 +437,9 @@
 
 .categories > .hint {
   padding: 4px 4px 0;
+}
+
+/* subcategoria: a cor da categoria, mais clara */
+.fill.part {
+  opacity: 0.55;
 }
