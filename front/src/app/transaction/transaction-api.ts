@@ -186,7 +186,7 @@ export class TransactionApi {
   }
 
   /**
-   * A correcao da gaveta numa chamada so (um lote so no historico): `name` null nao mexe
+   * A correcao da sidebar numa chamada so (um lote so no historico): `name` null nao mexe
    * no nome; `categoryId` null nao mexe na categoria.
    */
   correct(

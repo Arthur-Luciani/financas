@@ -2,8 +2,8 @@
   <header>
     <h1>Favorecidos</h1>
     <p class="lead">
-      Apelido, categoria padrão e os nomes com que cada um aparece no extrato. O jeito normal de ensinar é pela gaveta
-      e pela revisão; aqui é para conferir, juntar nomes cortados pelo banco e consertar.
+      Apelido, categoria padrão e os nomes com que cada um aparece no extrato. O jeito normal de ensinar é pela sidebar
+      da transação e pela revisão; aqui é para conferir, juntar nomes cortados pelo banco e consertar.
     </p>
   </header>
 
@@ -125,7 +125,7 @@
                     </span>
                   </div>
                 } @empty {
-                  <div class="muted">Nenhuma regra. Crie aqui ou pela gaveta ("Quando for R$ X").</div>
+                  <div class="muted">Nenhuma regra. Crie aqui ou pela sidebar da transação ("Regra", com valor ou descrição).</div>
                 }
                 @if (newRule(); as nr) {
                   <div class="new-rule">
