@@ -46,7 +46,7 @@
 }
 
 .row {
-  padding: 12px 0;
+  padding: 9px 0;
 }
 
 .list-head {
@@ -149,7 +149,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 10px 0;
+  padding: 7px 0;
   color: var(--ink-soft);
 }
 

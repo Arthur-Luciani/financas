@@ -258,7 +258,7 @@
 
 .bar-btn {
   grid-template-columns: 200px minmax(0, 1fr) 110px 40px 14px;
-  padding: 13px 14px;
+  padding: 10px 14px;
   font-size: 14px;
 }
 
@@ -371,7 +371,7 @@
   grid-template-columns: 52px minmax(0, 1fr) auto;
   gap: 14px;
   align-items: center;
-  padding: 9px 8px;
+  padding: 7px 8px;
   border: 0;
   border-top: 1px solid var(--line);
   background: transparent;
