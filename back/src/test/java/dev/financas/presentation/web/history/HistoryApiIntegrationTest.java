@@ -77,9 +77,9 @@ class HistoryApiIntegrationTest {
 		assertThat(reviewed.get("payeeCount")).isEqualTo(1);
 
 		// correcao na gaveta e desfazer da revisao tambem viram lotes
-		client.patch()
-			.uri("/api/transactions/" + pessoa)
-			.body(Map.of("categoryId", COMPRAS, "extraordinary", false, "updateRule", false))
+		client.post()
+			.uri("/api/transactions/" + pessoa + "/correction")
+			.body(Map.of("nameScope", "ONLY_THIS", "categoryId", COMPRAS, "extraordinary", false, "updateRule", false))
 			.retrieve()
 			.toBodilessEntity();
 		assertThat(recent(client).get(0).get("summary")).isEqualTo("Correção: Futebol → Compras");

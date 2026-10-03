@@ -88,9 +88,10 @@ class CategoryApiIntegrationTest {
 		// arquivar: some das opcoes (nao aceita novas transacoes), mas o historico continua
 		client.patch().uri("/api/categories/" + supermercado).body(Map.of("archived", true)).retrieve().toBodilessEntity();
 		assertThat(category(client, supermercado).get("archived")).isEqualTo(true);
-		assertThatThrownBy(() -> client.patch()
-			.uri("/api/transactions/" + pessoaTx)
-			.body(Map.of("categoryId", supermercado, "extraordinary", false, "updateRule", false))
+		assertThatThrownBy(() -> client.post()
+			.uri("/api/transactions/" + pessoaTx + "/correction")
+			.body(Map.of("nameScope", "ONLY_THIS", "categoryId", supermercado, "extraordinary", false, "updateRule",
+					false))
 			.retrieve()
 			.toBodilessEntity()).isInstanceOf(HttpClientErrorException.BadRequest.class);
 

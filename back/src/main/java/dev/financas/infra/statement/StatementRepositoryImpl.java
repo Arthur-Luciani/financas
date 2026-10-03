@@ -49,6 +49,14 @@ class StatementRepositoryImpl implements StatementRepository {
 	}
 
 	@Override
+	public boolean hasFile(long statementId) {
+		return jdbc.sql("SELECT EXISTS (SELECT 1 FROM statement_file WHERE statement_id = :id)")
+			.param("id", statementId)
+			.query(Boolean.class)
+			.single();
+	}
+
+	@Override
 	public Statement save(Statement statement) {
 		return StatementMapper.toDomain(jdbcRepository.save(StatementMapper.toEntity(statement)));
 	}

@@ -20,6 +20,7 @@
 	<description>Para onde foi: controle pessoal de gastos a partir do extrato do banco</description>
 
 	<properties>
+		<skipTests>false</skipTests>
 		<java.version>25</java.version>
 		<sqlite-jdbc.version>3.53.4.0</sqlite-jdbc.version>
 		<flyway.version>13.4.0</flyway.version>
@@ -126,6 +127,18 @@
 						<phase>generate-resources</phase>
 						<configuration>
 							<arguments>run build</arguments>
+						</configuration>
+					</execution>
+					<!-- testes do front (Vitest) junto com os do back; -DskipTests pula os dois -->
+					<execution>
+						<id>npm-test</id>
+						<goals>
+							<goal>npm</goal>
+						</goals>
+						<phase>test</phase>
+						<configuration>
+							<arguments>run test -- --watch=false</arguments>
+							<skip>${skipTests}</skip>
 						</configuration>
 					</execution>
 				</executions>

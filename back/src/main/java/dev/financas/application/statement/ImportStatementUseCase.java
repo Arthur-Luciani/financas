@@ -103,7 +103,7 @@ public class ImportStatementUseCase {
 	 * @return se guardou o arquivo agora
 	 */
 	private boolean archiveIfMissing(Statement statement, ParsedStatement parsed, byte[] file) {
-		if (!statement.fileHash().equals(sha256(file)) || statementRepository.findFile(statement.id()).isPresent()) {
+		if (!statement.fileHash().equals(sha256(file)) || statementRepository.hasFile(statement.id())) {
 			return false;
 		}
 		statementRepository.saveFile(statement.id(), file);

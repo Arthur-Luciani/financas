@@ -333,14 +333,14 @@ function time(date: string): number {
   return Date.parse(date + 'T00:00:00Z');
 }
 
-function endOfMonth(period: string): string {
+export function endOfMonth(period: string): string {
   const [y, m] = period.split('-').map(Number);
   const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
   return `${period}-${String(last).padStart(2, '0')}`;
 }
 
 /** Ha algum mes sem extrato entre as duas datas (exclusive)? */
-function hasGapBetween(a: string, b: string, missing: Set<string>): boolean {
+export function hasGapBetween(a: string, b: string, missing: Set<string>): boolean {
   if (missing.size === 0) {
     return false;
   }

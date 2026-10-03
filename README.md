@@ -104,7 +104,7 @@ financas/
   Na tela Favorecidos dá para criar, reordenar e excluir regras (a primeira que casar
   vale). Faixa serve para o salário, que varia com os descontos. Os recorrentes agrupam
   pela regra: o futebol é um recorrente próprio.
-- **Conta:** o saldo da conta corrente segundo o último extrato importado (com a data e o
+- **Conta (ADR-0011):** o saldo da conta corrente segundo o último extrato importado (com a data e o
   aviso de quando atualiza), a variação no mês, a curva do saldo dia a dia (entradas e
   extraordinários marcados; mês sem extrato aparece como faixa hachurada, e passando o
   mouse aparece o saldo do dia) e o livro mês a mês: saldo inicial, entradas, saídas,
@@ -126,7 +126,6 @@ financas/
 | `GET` | `/api/transactions/summary?period=2026-08` | Gasto por categoria, entradas e pendentes |
 | `POST` | `/api/notes/{period}` | Associa as anotações coladas às transações do mês |
 | `PUT` | `/api/transactions/{id}/note` | Define (ou remove) a anotação de uma transação |
-| `PUT` | `/api/transactions/{id}/name` | Dá nome (`scope` `ONLY_THIS`) ou apelido ao favorecido (`PAYEE`); vazio tira |
 | `GET` | `/api/history?limit=50` | Os lotes mais recentes do histórico (tela Atividade) |
 | `GET` | `/api/transactions/{id}/history` | A linha do tempo de uma transação |
 | `GET` | `/api/payees` | Favorecidos e chaves sem cadastro, com movimento e sugestões de juntar |
@@ -137,7 +136,6 @@ financas/
 | `PUT` | `/api/payees/{id}/rules` | Troca as regras com condição (a ordem é a prioridade) |
 | `POST` | `/api/transactions/{id}/rule` | "Quando for R$ X": cria a regra a partir da transação |
 | `GET` | `/api/transactions/{id}/rule-scope` | Quantas transações o "sempre para" alcança (com `amountMin`/`amountMax`/`description`, a regra "quando for") |
-| `PATCH` | `/api/transactions/{id}` | Corrige a categoria (`updateRule` também corrige a regra) |
 | `GET` | `/api/categories` | Todas as categorias (inclusive arquivadas), topo primeiro |
 | `POST` | `/api/categories` | Cria categoria (`parentId` = subcategoria) |
 | `PATCH` | `/api/categories/{id}` | Renomeia (`name`) e/ou arquiva/restaura (`archived`) |
@@ -192,3 +190,10 @@ npm start          # http://localhost:4200, com proxy de /api para :8081
 - `RealSampleStatementTest`: lê todo PDF em `amostras/` e exige saldos conferindo ao
   centavo; é pulado se a pasta não existir.
 - `StatementApiIntegrationTest`: ponta a ponta via HTTP com SQLite temporário.
+- `AccountApiIntegrationTest`: a tela Conta com dois meses e um buraco no meio.
+- **Front (Vitest, `npm test` em `front/`):** as regras da sidebar (`correction.spec.ts`:
+  qual chamada salvar faz em cada caso, o que impede salvar), a sidebar montada criando
+  uma regra pela tela (`transaction-drawer.spec.ts`), o formato de dinheiro com os valores
+  escondidos (`format.spec.ts`) e os buracos da curva da Conta (`balance-chart.spec.ts`).
+- `mvn install` roda os dois lados; `-DskipTests` pula os dois (`-Dskip.npm` pula a
+  instalação e o build do front, mas não os testes dele).
