@@ -4,7 +4,7 @@ import java.util.Set;
 
 /**
  * Port dos grupos marcados como "nao e recorrente" (identidade de agrupamento, ver
- * {@code PayeeBook#groupKeyOf}), implementado por {@code infra.recurring}.
+ * {@code Classifier#groupKeyOf}), implementado por {@code infra.recurring}.
  */
 public interface IgnoredRecurringRepository {
 

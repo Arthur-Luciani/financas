@@ -24,10 +24,11 @@ public interface ChangeHistory {
 	Optional<StoredBatch> find(long batchId);
 
 	/**
-	 * Os lotes depois de {@code batchId} que mexeram nestas transacoes ou favorecidos, do mais
-	 * novo para o mais velho: o que precisa ser desfeito antes (conflito).
+	 * Os lotes depois de {@code batchId} que mexeram nestas transacoes, favorecidos ou regras,
+	 * do mais novo para o mais velho: o que precisa ser desfeito antes (conflito).
 	 */
-	List<BatchSummary> laterTouching(long batchId, Collection<Long> transactionIds, Collection<Long> payeeIds);
+	List<BatchSummary> laterTouching(long batchId, Collection<Long> transactionIds, Collection<Long> payeeIds,
+			Collection<Long> ruleIds);
 
 	/**
 	 * Um lote na lista da tela Atividade.
@@ -36,13 +37,13 @@ public interface ChangeHistory {
 	 * @param undoneBy o lote que desfez este; nulo se nao foi desfeito
 	 */
 	record BatchSummary(long id, Instant at, ChangeCause cause, String summary, int transactionCount,
-			int payeeCount, Long undoes, Long undoneBy) {
+			int payeeCount, int ruleCount, Long undoes, Long undoneBy) {
 	}
 
 	/** Um lote guardado, com o antes e o depois de tudo o que ele mudou. */
 	record StoredBatch(long id, Instant at, ChangeCause cause, String summary, Long undoes, Long undoneBy,
 			List<ChangeBatch.TransactionChange> transactions, List<ChangeBatch.PayeeChange> payees,
-			List<ChangeBatch.FactChange> facts) {
+			List<ChangeBatch.RuleChange> rules, List<ChangeBatch.FactChange> facts) {
 	}
 
 	/** Uma linha do historico de uma transacao. */

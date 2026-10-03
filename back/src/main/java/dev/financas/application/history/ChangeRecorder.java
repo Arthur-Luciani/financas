@@ -11,12 +11,14 @@ import java.util.function.Supplier;
 import org.springframework.stereotype.Component;
 
 import dev.financas.domain.payee.Payee;
+import dev.financas.domain.rule.Rule;
 import dev.financas.domain.transaction.Transaction;
 
 /**
  * Registrador de mudancas do historico (ADR-0010). Os casos de uso que mudam decisoes
- * abrem um lote com {@link #within}; os repositorios de transacoes e de favorecidos
- * ({@link RecordingTransactionRepository}, {@link RecordingPayeeRepository}) anotam nele
+ * abrem um lote com {@link #within}; os repositorios de transacoes, favorecidos e regras
+ * ({@link RecordingTransactionRepository}, {@link RecordingPayeeRepository},
+ * {@link RecordingRuleRepository}) anotam nele
  * o antes e o depois de cada gravacao; ao fim, o lote e gravado no {@link ChangeHistory}
  * na mesma transacao de banco do caso de uso.
  *
@@ -163,6 +165,23 @@ public class ChangeRecorder {
 		}
 	}
 
+	/** Anota a mudanca numa regra (nula antes = criada; nula depois = excluida). */
+	void ruleChanged(long ruleId, Rule before, Rule after) {
+		Open current = this.current.get();
+		if (Objects.equals(before, after) && (current == null || !current.rules.containsKey(ruleId))) {
+			return; // nada mudou
+		}
+		Open open = openFor("regra " + ruleId);
+		ChangeBatch.RuleChange earlier = open.rules.get(ruleId);
+		Rule first = earlier != null ? earlier.before() : before;
+		if (Objects.equals(first, after)) {
+			open.rules.remove(ruleId);
+		}
+		else {
+			open.rules.put(ruleId, new ChangeBatch.RuleChange(ruleId, first, after));
+		}
+	}
+
 	private Open openFor(String what) {
 		Open open = current.get();
 		if (open == null) {
@@ -178,7 +197,7 @@ public class ChangeRecorder {
 			return a == b;
 		}
 		return Objects.equals(a.nickname(), b.nickname()) && Objects.equals(a.defaultCategoryId(), b.defaultCategoryId())
-				&& a.self() == b.self() && a.aliases().equals(b.aliases()) && a.rules().equals(b.rules());
+				&& a.self() == b.self() && a.aliases().equals(b.aliases());
 	}
 
 	/** O lote aberto nesta thread. */
@@ -189,6 +208,7 @@ public class ChangeRecorder {
 		private Long undoes;
 		private final Map<Long, ChangeBatch.TransactionChange> transactions = new LinkedHashMap<>();
 		private final Map<Long, ChangeBatch.PayeeChange> payees = new LinkedHashMap<>();
+		private final Map<Long, ChangeBatch.RuleChange> rules = new LinkedHashMap<>();
 		private final Map<Long, ChangeBatch.FactChange> facts = new LinkedHashMap<>();
 
 		Open(ChangeCause cause) {
@@ -196,13 +216,13 @@ public class ChangeRecorder {
 		}
 
 		boolean isEmpty() {
-			return transactions.isEmpty() && payees.isEmpty() && facts.isEmpty();
+			return transactions.isEmpty() && payees.isEmpty() && rules.isEmpty() && facts.isEmpty();
 		}
 
 		ChangeBatch toBatch(Instant at) {
 			return new ChangeBatch(at, cause, summary != null ? summary : defaultSummary(), undoes,
 					List.copyOf(new ArrayList<>(transactions.values())), List.copyOf(new ArrayList<>(payees.values())),
-					List.copyOf(new ArrayList<>(facts.values())));
+					List.copyOf(new ArrayList<>(rules.values())), List.copyOf(new ArrayList<>(facts.values())));
 		}
 
 		private String defaultSummary() {
@@ -214,6 +234,7 @@ public class ChangeRecorder {
 				case DRAWER -> "Correção";
 				case NOTES -> "Anotações";
 				case PAYEE -> "Favorecidos";
+				case RULES -> "Regras";
 				case UNDO -> "Desfazer";
 				case REPROCESS -> "Releitura de extrato";
 			} + (n == 0 ? "" : n == 1 ? " · 1 transação" : " · " + n + " transações");

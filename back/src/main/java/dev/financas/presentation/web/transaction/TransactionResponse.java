@@ -2,10 +2,12 @@ package dev.financas.presentation.web.transaction;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Optional;
 
+import dev.financas.application.rule.RuleView;
 import dev.financas.domain.payee.Payee;
-import dev.financas.domain.payee.PayeeBook;
-import dev.financas.domain.payee.PayeeRule;
+import dev.financas.domain.rule.Classifier;
+import dev.financas.domain.rule.Rule;
 import dev.financas.domain.transaction.Counterparty;
 import dev.financas.domain.transaction.Transaction;
 
@@ -18,8 +20,8 @@ import dev.financas.domain.transaction.Transaction;
  * @param note              anotacao do usuario ("aula de bateria"); nula se nao ha
  * @param title             nome dado pelo usuario a esta transacao ("Churrasco"); nulo se
  *                          nao ha
- * @param name              o nome para a tela: o dado pelo usuario, o da regra do
- *                          favorecido que casou, o apelido ou o que o extrato diz
+ * @param name              o nome para a tela: o dado pelo usuario, o da regra que
+ *                          casou, o apelido ou o que o extrato diz
  * @param payeeName         o nome do favorecido: o apelido ou o do extrato
  * @param originalName      o que o extrato diz: favorecido, a descricao se nao ha
  *                          favorecido, ou "Rendimento da aplicacao"
@@ -30,36 +32,33 @@ import dev.financas.domain.transaction.Transaction;
  *                          padrao
  * @param rawText           as linhas do extrato desta movimentacao, como sairam do PDF;
  *                          nulo nos meses importados antes de guardar
- * @param matchedRule       a regra com condicao do favorecido que esta transacao segue
- *                          (a sidebar abre ela para editar); nula se nenhuma casa
+ * @param matchedRule       a regra que esta transacao segue: a que da a categoria, senao a
+ *                          do nome, senao a do extraordinario (a sidebar abre ela para
+ *                          editar); nula se nenhuma casa
+ * @param nameRuleId        a regra que da o nome, se nao e a mesma de {@code matchedRule}
  */
 public record TransactionResponse(long id, LocalDate date, LocalDate purchaseDate, String kind, String description,
 		String counterparty, BigDecimal amount, Long categoryId, String categorySource, boolean extraordinary,
 		String counterpartyKey, boolean rememberByDefault, String note, String title, String name,
 		String payeeName, String originalName, String nameSource, Long payeeId, boolean genericPayee,
-		String rawText, MatchedRule matchedRule) {
+		String rawText, RuleView matchedRule, Long nameRuleId) {
 
-	/** A condicao e o resultado da regra que casou. */
-	public record MatchedRule(PayeeRule.Direction direction, BigDecimal amountMin, BigDecimal amountMax,
-			String description, String title, Long categoryId) {
-
-		static MatchedRule of(PayeeRule r) {
-			return new MatchedRule(r.direction(), r.amountMin(), r.amountMax(), r.description(), r.title(),
-					r.categoryId());
-		}
-	}
-
-	public static TransactionResponse from(Transaction transaction, PayeeBook book) {
-		PayeeBook.Name name = book.nameOf(transaction);
+	public static TransactionResponse from(Transaction transaction, Classifier classifier) {
+		Classifier.Name name = classifier.nameOf(transaction);
 		String key = transaction.counterpartyKey();
+		Optional<Payee> payee = classifier.payees().of(transaction);
+		Optional<Rule> followed = classifier.followedRule(transaction);
+		Long nameRuleId = classifier.nameRule(transaction)
+			.map(Rule::id)
+			.filter(id -> followed.map(f -> !f.id().equals(id)).orElse(true))
+			.orElse(null);
 		return new TransactionResponse(transaction.id(), transaction.date(), transaction.purchaseDate(),
 				transaction.kind().name(), transaction.description(), transaction.counterparty(),
 				transaction.amount(), transaction.categoryId(),
 				transaction.categorySource() == null ? null : transaction.categorySource().name(),
 				transaction.extraordinary(), key, transaction.remembersByDefault(), transaction.note(),
 				transaction.title(), name.name(), name.payeeName(), transaction.originalName(), name.source().name(),
-				book.of(transaction).map(Payee::id).orElse(null),
-				book.of(transaction).map(Payee::isGeneric).orElse(Counterparty.isGeneric(key)), transaction.rawText(),
-				book.of(transaction).flatMap(p -> p.ruleFor(transaction)).map(MatchedRule::of).orElse(null));
+				payee.map(Payee::id).orElse(null), payee.map(Payee::isGeneric).orElse(Counterparty.isGeneric(key)),
+				transaction.rawText(), followed.map(RuleView::of).orElse(null), nameRuleId);
 	}
 }

@@ -3,7 +3,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 
 /** O que originou um lote do historico (ADR-0010). */
-export type ChangeCause = 'IMPORT' | 'STARTUP' | 'REVIEW' | 'DRAWER' | 'NOTES' | 'PAYEE' | 'UNDO' | 'REPROCESS';
+export type ChangeCause = 'IMPORT' | 'STARTUP' | 'REVIEW' | 'DRAWER' | 'NOTES' | 'PAYEE' | 'RULES' | 'UNDO' | 'REPROCESS';
 
 export const CAUSE_LABELS: Record<ChangeCause, string> = {
   IMPORT: 'Import',
@@ -12,6 +12,7 @@ export const CAUSE_LABELS: Record<ChangeCause, string> = {
   DRAWER: 'Correção',
   NOTES: 'Anotação',
   PAYEE: 'Favorecidos',
+  RULES: 'Regras',
   UNDO: 'Desfazer',
   REPROCESS: 'Releitura',
 };
@@ -25,6 +26,7 @@ export interface BatchSummary {
   summary: string;
   transactionCount: number;
   payeeCount: number;
+  ruleCount: number;
   /** o lote que este desfaz; null se nao e um desfazer */
   undoes: number | null;
   /** o lote que desfez este; null se nao foi desfeito */

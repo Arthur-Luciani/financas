@@ -114,8 +114,16 @@
                     <div class="conds">
                       <div class="cond">
                         <span class="cond-name">Favorecido</span>
-                        <span class="cond-op">é</span>
-                        <b class="cond-fixed" [title]="t.originalName">{{ t.originalName }}</b>
+                        <select class="cond-select" [value]="d.payeeOp" (change)="setPayeeOp($any($event.target).value)" aria-label="Como comparar o favorecido">
+                          @for (o of payeeOps; track o.op) {
+                            <option [value]="o.op" [selected]="o.op === d.payeeOp">{{ o.label }}</option>
+                          }
+                        </select>
+                        @if (d.payeeOp === 'payee') {
+                          <b class="cond-fixed" [title]="t.originalName">{{ t.payeeName }}</b>
+                        } @else if (d.payeeOp !== 'any') {
+                          <input class="cond-text" aria-label="Trecho do nome do favorecido" [value]="d.payeeText" (input)="patch({ payeeText: $any($event.target).value })" />
+                        }
                       </div>
                       @if (d.amountOp !== 'none') {
                         <div class="cond">
@@ -130,28 +138,60 @@
                             <span class="cond-op">e</span>
                             <input class="money" inputmode="decimal" aria-label="Valor máximo" [value]="d.amountB" (input)="patch({ amountB: $any($event.target).value })" />
                           }
-                          @if (canRemove('amount')) {
+                          @if (canRemove()) {
                             <button class="x" (click)="patch({ amountOp: 'none' })" aria-label="Tirar a condição de valor">×</button>
                           }
                         </div>
                       }
-                      @if (d.withDescription) {
+                      @if (d.descriptionOp !== 'none') {
                         <div class="cond">
                           <span class="cond-name">Descrição</span>
-                          <span class="cond-op">é</span>
-                          <b class="cond-fixed" [title]="t.description">{{ t.description }}</b>
-                          @if (canRemove('description')) {
-                            <button class="x" (click)="patch({ withDescription: false })" aria-label="Tirar a condição de descrição">×</button>
+                          <select class="cond-select" [value]="d.descriptionOp" (change)="patch({ descriptionOp: $any($event.target).value })" aria-label="Como comparar a descrição">
+                            @for (o of descriptionOps; track o.op) {
+                              <option [value]="o.op" [selected]="o.op === d.descriptionOp">{{ o.label }}</option>
+                            }
+                          </select>
+                          <input class="cond-text" aria-label="Descrição do extrato" [value]="d.descriptionText" (input)="patch({ descriptionText: $any($event.target).value })" />
+                          @if (canRemove()) {
+                            <button class="x" (click)="patch({ descriptionOp: 'none' })" aria-label="Tirar a condição de descrição">×</button>
                           }
                         </div>
                       }
-                      @if (d.amountOp === 'none' || !d.withDescription) {
+                      @if (d.withKind) {
+                        <div class="cond">
+                          <span class="cond-name">Tipo</span>
+                          <span class="cond-op">é</span>
+                          <b class="cond-fixed">{{ kindLabels[t.kind] }}</b>
+                          @if (canRemove()) {
+                            <button class="x" (click)="patch({ withKind: false })" aria-label="Tirar a condição de tipo">×</button>
+                          }
+                        </div>
+                      }
+                      @if (d.withDay) {
+                        <div class="cond">
+                          <span class="cond-name">Dia</span>
+                          <span class="cond-op">de</span>
+                          <input class="day" inputmode="numeric" aria-label="Primeiro dia do mês" [value]="d.dayA" (input)="patch({ dayA: $any($event.target).value })" />
+                          <span class="cond-op">a</span>
+                          <input class="day" inputmode="numeric" aria-label="Último dia do mês" [value]="d.dayB" (input)="patch({ dayB: $any($event.target).value })" />
+                          @if (canRemove()) {
+                            <button class="x" (click)="patch({ withDay: false })" aria-label="Tirar a condição de dia">×</button>
+                          }
+                        </div>
+                      }
+                      @if (d.amountOp === 'none' || d.descriptionOp === 'none' || !d.withKind || !d.withDay) {
                         <div class="add">
                           @if (d.amountOp === 'none') {
                             <button (click)="addAmount()">+ Valor</button>
                           }
-                          @if (!d.withDescription) {
-                            <button (click)="patch({ withDescription: true })">+ Descrição</button>
+                          @if (d.descriptionOp === 'none') {
+                            <button (click)="patch({ descriptionOp: 'IS' })">+ Descrição</button>
+                          }
+                          @if (!d.withKind) {
+                            <button (click)="patch({ withKind: true })">+ Tipo</button>
+                          }
+                          @if (!d.withDay) {
+                            <button (click)="patch({ withDay: true })">+ Dia</button>
                           }
                         </div>
                       }
@@ -167,6 +207,9 @@
                       }
                       @if (!infoOnly()) {
                         <div class="then">Categoria <span class="arrow">→</span> <b>{{ categories.label(d.categoryId) }}</b></div>
+                        @if (hasCondition() && d.extraordinary) {
+                          <div class="then">Marca <span class="arrow">→</span> <b>extraordinário</b></div>
+                        }
                       }
                     </div>
                   </div>

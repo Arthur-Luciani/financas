@@ -2,6 +2,8 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 
+import { Rule } from '../transaction/transaction-api';
+
 /** Um nome do extrato de um favorecido. */
 export interface PayeeAlias {
   /** chave normalizada ("MATHEUS HENRIQUE RAYMUNDO") */
@@ -11,19 +13,11 @@ export interface PayeeAlias {
   transactionCount: number;
 }
 
-/** Regra com condicao: a primeira da lista que casar vale. */
-export interface PayeeRule {
-  direction: 'IN' | 'OUT' | null;
-  /** faixa do valor, sem sinal; null = sem limite */
-  amountMin: number | null;
-  amountMax: number | null;
-  /** so com esta descricao do extrato; null = qualquer uma */
-  description: string | null;
-  title: string | null;
-  categoryId: number | null;
-  /** quantas transacoes ela da nome/categoria hoje (so na leitura) */
-  matchCount?: number;
-}
+/**
+ * Regra que tem o favorecido como condicao (ADR-0012). Na leitura, `matchCount` diz
+ * quantas transacoes seguem a regra hoje.
+ */
+export type PayeeRule = Rule;
 
 /** Uma linha da tela Favorecidos: cadastrado (`id`) ou chave do extrato sem cadastro. */
 export interface PayeeEntry {
@@ -42,7 +36,7 @@ export interface PayeeEntry {
   generic: boolean;
   /** outros com um nome que parece o mesmo cortado pelo banco */
   mergeSuggestions: { key: string; name: string }[];
-  /** regras com condicao, em ordem de prioridade */
+  /** regras que tem este favorecido como condicao, em ordem de prioridade */
   rules: PayeeRule[];
   /** descricoes do extrato vistas neste favorecido ("PIX ENVIADO") */
   descriptions: string[];
@@ -77,7 +71,7 @@ export class PayeeApi {
     return this.http.post<{ changed: number; batchId: number | null }>(`/api/payees/${id}/merge`, { key });
   }
 
-  /** Troca as regras; a ordem e a prioridade. */
+  /** Troca as regras do favorecido; a ordem e a prioridade. Com id edita, sem id cria, as que faltam saem. */
   setRules(id: number, rules: PayeeRule[]): Observable<{ changed: number; batchId: number | null }> {
     return this.http.put<{ changed: number; batchId: number | null }>(`/api/payees/${id}/rules`, rules);
   }

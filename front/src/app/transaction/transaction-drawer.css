@@ -297,7 +297,38 @@
   outline: none;
 }
 
+/* trecho do nome do favorecido ou da descricao: ocupa o resto da linha */
+.cond-text {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  border: 1px solid var(--line-input);
+  border-radius: var(--radius);
+  background: var(--field);
+  padding: 0 7px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--ink);
+  outline: none;
+}
+
+.day {
+  width: 38px;
+  height: 28px;
+  border: 1px solid var(--line-input);
+  border-radius: var(--radius);
+  background: var(--field);
+  padding: 0 6px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--ink);
+  text-align: right;
+  outline: none;
+}
+
 .money:focus,
+.cond-text:focus,
+.day:focus,
 .cond-select:focus {
   border-color: var(--ink);
 }
@@ -319,6 +350,7 @@
 
 .add {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
 }
 

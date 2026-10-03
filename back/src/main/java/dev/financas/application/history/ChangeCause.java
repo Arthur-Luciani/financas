@@ -14,6 +14,8 @@ public enum ChangeCause {
 	NOTES,
 	/** a tela Favorecidos */
 	PAYEE,
+	/** a tela Regras (ADR-0012) */
+	RULES,
 	/** desfazer */
 	UNDO,
 	/** reler um extrato com o leitor atual (muda fatos) */

@@ -11,8 +11,8 @@ import dev.financas.application.category.CategoryRepository;
 import dev.financas.application.history.ChangeCause;
 import dev.financas.application.history.ChangeRecorder;
 import dev.financas.application.history.Labels;
-import dev.financas.application.payee.PayeeReclassifier;
 import dev.financas.application.payee.PayeeRepository;
+import dev.financas.application.rule.Reclassifier;
 import dev.financas.domain.payee.Payee;
 import dev.financas.domain.transaction.CategorySource;
 import dev.financas.domain.transaction.Transaction;
@@ -27,7 +27,8 @@ import dev.financas.domain.transaction.Transaction;
  * <li>{@code updateRule = true}: a categoria vira a categoria padrao do favorecido
  * (cadastrado agora, se preciso), e o cadastro e reaplicado: as transacoes que o seguiam
  * - de qualquer mes e com qualquer nome do extrato do favorecido - e as pendentes mudam
- * junto. As que o usuario ajustou a mao ({@code MANUAL}) sao preservadas.</li>
+ * junto. As que o usuario ajustou a mao ({@code MANUAL}) sao preservadas. O padrao do
+ * favorecido nao marca extraordinario: isso e de regra com condicao (ADR-0012).</li>
  * </ul>
  *
  * @return quantas transacoes mudaram
@@ -38,16 +39,16 @@ public class RecategorizeUseCase {
 	private final TransactionRepository transactionRepository;
 	private final CategoryRepository categoryRepository;
 	private final PayeeRepository payeeRepository;
-	private final PayeeReclassifier payeeReclassifier;
+	private final Reclassifier reclassifier;
 	private final ChangeRecorder recorder;
 
 	public RecategorizeUseCase(TransactionRepository transactionRepository, CategoryRepository categoryRepository,
-			PayeeRepository payeeRepository, PayeeReclassifier payeeReclassifier,
+			PayeeRepository payeeRepository, Reclassifier reclassifier,
 			ChangeRecorder recorder) {
 		this.transactionRepository = transactionRepository;
 		this.categoryRepository = categoryRepository;
 		this.payeeRepository = payeeRepository;
-		this.payeeReclassifier = payeeReclassifier;
+		this.reclassifier = reclassifier;
 		this.recorder = recorder;
 	}
 
@@ -65,12 +66,16 @@ public class RecategorizeUseCase {
 
 		String key = transaction.counterpartyKey();
 		boolean followsPayee = command.updateRule() && key != null;
+		if (followsPayee && command.extraordinary()) {
+			throw new IllegalArgumentException(
+					"O padrão do favorecido não marca extraordinário: use uma regra com condição ou \"Só esta\"");
+		}
 		transactionRepository.save(transaction
 			.categorize(command.categoryId(), followsPayee ? CategorySource.RULE : CategorySource.MANUAL)
 			.withExtraordinary(command.extraordinary()));
 		String label = Labels.category(categoryRepository, command.categoryId());
 		if (!followsPayee) {
-			recorder.describe("Correção: " + payeeRepository.book().nameOf(transaction).name() + " → " + label);
+			recorder.describe("Correção: " + reclassifier.classifier().nameOf(transaction).name() + " → " + label);
 			return 1;
 		}
 		recorder.describe("Sempre para " + transaction.originalName() + ": " + label);
@@ -80,7 +85,7 @@ public class RecategorizeUseCase {
 			.orElseGet(() -> Payee.createFor(key, now))
 			.withDefaultCategory(command.categoryId(), now));
 		int changed = 1;
-		for (Transaction other : payeeReclassifier.reapply(payee.aliases())) {
+		for (Transaction other : reclassifier.reapply()) {
 			if (!other.id().equals(transaction.id())) {
 				changed++;
 			}
@@ -100,9 +105,9 @@ public class RecategorizeUseCase {
 			return 0;
 		}
 		Set<String> keys = payeeRepository.findByKey(key).map(Payee::aliases).map(Set::copyOf).orElse(Set.of(key));
-		return 1 + (int) payeeReclassifier.followers(keys)
+		return 1 + (int) reclassifier.followers()
 			.stream()
-			.filter(t -> !t.id().equals(transaction.id()))
+			.filter(t -> !t.id().equals(transaction.id()) && keys.contains(t.counterpartyKey()))
 			.count();
 	}
 

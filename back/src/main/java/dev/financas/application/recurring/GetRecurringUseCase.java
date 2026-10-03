@@ -13,14 +13,14 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
 import dev.financas.application.category.CategoryRepository;
-import dev.financas.application.payee.PayeeRepository;
+import dev.financas.application.rule.Reclassifier;
 import dev.financas.application.statement.StatementRepository;
 import dev.financas.application.transaction.GetMonthSummaryUseCase;
 import dev.financas.application.transaction.TransactionRepository;
 import dev.financas.domain.category.Category;
-import dev.financas.domain.payee.PayeeBook;
 import dev.financas.domain.recurring.RecurringDetector;
 import dev.financas.domain.recurring.RecurringPayment;
+import dev.financas.domain.rule.Classifier;
 import dev.financas.domain.statement.Statement;
 import dev.financas.domain.transaction.Counterparty;
 import dev.financas.domain.transaction.Transaction;
@@ -30,7 +30,7 @@ import dev.financas.domain.transaction.Transaction;
  *
  * Candidatas a recorrente: saidas do dia a dia - gasto categorizado ou pendente, sem
  * extraordinarios, sem "nao e gasto" e sem favorecido generico (PIX Marketplace), a nao
- * ser que uma regra do favorecido de nome a ela. Pix para pessoa entra: aluguel ou
+ * ser que uma regra de nome a ela. Pix para pessoa entra: aluguel ou
  * mensalidade paga a uma pessoa e recorrente de verdade.
  *
  * O que se repete e agrupado pela identidade de classificacao (ADR-0008, item 7): a regra
@@ -48,17 +48,17 @@ public class GetRecurringUseCase {
 	private final CategoryRepository categoryRepository;
 	private final IgnoredRecurringRepository ignoredRepository;
 	private final GetMonthSummaryUseCase monthSummary;
-	private final PayeeRepository payeeRepository;
+	private final Reclassifier reclassifier;
 
 	public GetRecurringUseCase(StatementRepository statementRepository, TransactionRepository transactionRepository,
 			CategoryRepository categoryRepository, IgnoredRecurringRepository ignoredRepository,
-			GetMonthSummaryUseCase monthSummary, PayeeRepository payeeRepository) {
+			GetMonthSummaryUseCase monthSummary, Reclassifier reclassifier) {
 		this.statementRepository = statementRepository;
 		this.transactionRepository = transactionRepository;
 		this.categoryRepository = categoryRepository;
 		this.ignoredRepository = ignoredRepository;
 		this.monthSummary = monthSummary;
-		this.payeeRepository = payeeRepository;
+		this.reclassifier = reclassifier;
 	}
 
 	/** @param period mes de referencia; nulo para o ultimo mes importado */
@@ -75,7 +75,7 @@ public class GetRecurringUseCase {
 		Map<Long, Category> categories = categoryRepository.findAll()
 			.stream()
 			.collect(Collectors.toMap(Category::id, Function.identity()));
-		PayeeBook book = payeeRepository.book();
+		Classifier book = reclassifier.classifier();
 		List<Transaction> candidates = new ArrayList<>();
 		for (YearMonth month : window) {
 			transactionRepository.findByPeriod(month)
@@ -110,7 +110,7 @@ public class GetRecurringUseCase {
 		return new RecurringOverview(reference, window, items, ignored, committed, dailySpent);
 	}
 
-	private static boolean isCandidate(Transaction t, Map<Long, Category> categories, PayeeBook book) {
+	private static boolean isCandidate(Transaction t, Map<Long, Category> categories, Classifier book) {
 		if (t.amount().signum() >= 0 || t.extraordinary() || t.counterpartyKey() == null) {
 			return false;
 		}

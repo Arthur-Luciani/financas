@@ -35,6 +35,7 @@ const TX: Transaction = {
   genericPayee: false,
   rawText: null,
   matchedRule: null,
+  nameRuleId: null,
 };
 
 /**
@@ -110,9 +111,16 @@ describe('sidebar de correção (tela)', () => {
 
     const req = http.expectOne((r) => r.method === 'POST' && r.url === '/api/transactions/1/rule');
     expect(req.request.body).toEqual({
+      byPayee: true,
+      counterpartyOp: null,
+      counterpartyText: null,
+      descriptionOp: null,
+      descriptionText: null,
+      kinds: null,
       amountMin: 60,
       amountMax: 60,
-      description: null,
+      dayMin: null,
+      dayMax: null,
       title: 'Futebol',
       categoryId: 6,
       extraordinary: false,

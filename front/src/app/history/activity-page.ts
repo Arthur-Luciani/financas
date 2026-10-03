@@ -87,6 +87,9 @@ export class ActivityPage {
     if (b.payeeCount > 0) {
       parts.push(b.payeeCount === 1 ? '1 favorecido' : `${b.payeeCount} favorecidos`);
     }
+    if (b.ruleCount > 0) {
+      parts.push(b.ruleCount === 1 ? '1 regra' : `${b.ruleCount} regras`);
+    }
     return parts.join(' · ');
   }
 }

@@ -3,21 +3,24 @@ package dev.financas.application.history;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.Objects;
 import java.util.stream.Stream;
 
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import dev.financas.application.payee.PayeeRepository;
+import dev.financas.application.rule.RuleRepository;
 import dev.financas.application.transaction.TransactionRepository;
 import dev.financas.domain.payee.Payee;
+import dev.financas.domain.rule.Rule;
 import dev.financas.domain.transaction.Transaction;
 
 /**
  * Caso de uso: desfazer um lote do historico (ADR-0010, entrega 3).
  *
  * <ol>
- * <li><b>Conflito pelo estado:</b> cada transacao e cada favorecido do lote precisa estar
+ * <li><b>Conflito pelo estado:</b> cada transacao, favorecido e regra do lote precisa estar
  * exatamente como o lote deixou. Se algo mudou depois, nada e feito e a resposta lista os
  * lotes posteriores que mexeram nas mesmas coisas ({@link UndoConflictException}).</li>
  * <li>Aplica os "antes" num lote novo ({@code UNDO}) ligado ao desfeito. O historico nao
@@ -26,7 +29,8 @@ import dev.financas.domain.transaction.Transaction;
  *
  * Os favorecidos voltam antes das transacoes, e na ordem que evita nome do extrato
  * duplicado: primeiro os que mudaram, depois sai o que foi criado, por fim volta o que
- * deixou de existir (juntado em outro ou apagado).
+ * deixou de existir (juntado em outro ou apagado). As regras voltam depois dos favorecidos
+ * (a regra nao tem FK para o favorecido, entao a ordem entre elas nao importa).
  */
 @Component
 public class UndoBatchUseCase {
@@ -38,13 +42,15 @@ public class UndoBatchUseCase {
 	private final ChangeRecorder recorder;
 	private final TransactionRepository transactionRepository;
 	private final PayeeRepository payeeRepository;
+	private final RuleRepository ruleRepository;
 
 	public UndoBatchUseCase(ChangeHistory history, ChangeRecorder recorder, TransactionRepository transactionRepository,
-			PayeeRepository payeeRepository) {
+			PayeeRepository payeeRepository, RuleRepository ruleRepository) {
 		this.history = history;
 		this.recorder = recorder;
 		this.transactionRepository = transactionRepository;
 		this.payeeRepository = payeeRepository;
+		this.ruleRepository = ruleRepository;
 	}
 
 	/** @return quantas transacoes voltaram */
@@ -61,6 +67,7 @@ public class UndoBatchUseCase {
 			recorder.markUndoes(batchId);
 			recorder.describe(undoSummary(batch.summary()));
 			restorePayees(batch.payees());
+			restoreRules(batch.rules());
 			for (ChangeBatch.TransactionChange change : batch.transactions()) {
 				Transaction t = transactionRepository.findById(change.transactionId()).orElseThrow();
 				TransactionDecision b = change.before();
@@ -107,6 +114,13 @@ public class UndoBatchUseCase {
 				changedPayees.add(change.payeeId());
 			}
 		}
+		List<Long> changedRules = new ArrayList<>();
+		for (ChangeBatch.RuleChange change : batch.rules()) {
+			Rule now = ruleRepository.findById(change.ruleId()).orElse(null);
+			if (!Objects.equals(now, change.after())) {
+				changedRules.add(change.ruleId());
+			}
+		}
 		for (ChangeBatch.FactChange change : batch.facts()) {
 			Transaction now = transactionRepository.findById(change.transactionId()).orElse(null);
 			boolean same = change.after() == null ? now == null
@@ -115,8 +129,9 @@ public class UndoBatchUseCase {
 				changedTransactions.add(change.transactionId());
 			}
 		}
-		if (!changedTransactions.isEmpty() || !changedPayees.isEmpty()) {
-			throw new UndoConflictException(history.laterTouching(batch.id(), changedTransactions, changedPayees));
+		if (!changedTransactions.isEmpty() || !changedPayees.isEmpty() || !changedRules.isEmpty()) {
+			throw new UndoConflictException(
+					history.laterTouching(batch.id(), changedTransactions, changedPayees, changedRules));
 		}
 	}
 
@@ -147,6 +162,18 @@ public class UndoBatchUseCase {
 			if (c.before() != null && c.after() != null) {
 				Transaction now = transactionRepository.findById(c.transactionId()).orElseThrow();
 				transactionRepository.save(now.withFactsOf(c.before()));
+			}
+		}
+	}
+
+	/** Sai a regra criada; a que mudou ou foi excluida volta como era (mesmo id e prioridade). */
+	private void restoreRules(List<ChangeBatch.RuleChange> changes) {
+		for (ChangeBatch.RuleChange c : changes) {
+			if (c.before() == null) {
+				ruleRepository.deleteById(c.ruleId());
+			}
+			else {
+				ruleRepository.restore(c.before());
 			}
 		}
 	}

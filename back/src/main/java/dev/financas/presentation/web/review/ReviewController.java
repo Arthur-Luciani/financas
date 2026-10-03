@@ -12,11 +12,11 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import dev.financas.application.history.ChangeRecorder;
-import dev.financas.application.payee.GetPayeeBookUseCase;
+import dev.financas.application.rule.GetClassifierUseCase;
 import dev.financas.application.review.CategorizeInReviewUseCase;
 import dev.financas.application.review.ListPendingUseCase;
 import dev.financas.application.review.ReviewResult;
-import dev.financas.domain.payee.PayeeBook;
+import dev.financas.domain.rule.Classifier;
 import dev.financas.domain.transaction.Transaction;
 import dev.financas.presentation.web.transaction.TransactionResponse;
 
@@ -31,21 +31,21 @@ public class ReviewController {
 	private final ListPendingUseCase listPendingUseCase;
 	private final CategorizeInReviewUseCase categorizeInReviewUseCase;
 	private final ChangeRecorder recorder;
-	private final GetPayeeBookUseCase getPayeeBookUseCase;
+	private final GetClassifierUseCase getClassifierUseCase;
 
 	public ReviewController(ListPendingUseCase listPendingUseCase,
 			CategorizeInReviewUseCase categorizeInReviewUseCase, ChangeRecorder recorder,
-			GetPayeeBookUseCase getPayeeBookUseCase) {
+			GetClassifierUseCase getClassifierUseCase) {
 		this.listPendingUseCase = listPendingUseCase;
 		this.categorizeInReviewUseCase = categorizeInReviewUseCase;
 		this.recorder = recorder;
-		this.getPayeeBookUseCase = getPayeeBookUseCase;
+		this.getClassifierUseCase = getClassifierUseCase;
 	}
 
 	/** {@code GET /api/review/pending?period=2026-08}; sem {@code period}, todos os meses. */
 	@GetMapping("/pending")
 	public List<PendingResponse> pending(@RequestParam(required = false) YearMonth period) {
-		PayeeBook book = getPayeeBookUseCase.execute();
+		Classifier book = getClassifierUseCase.execute();
 		return listPendingUseCase.execute(period).stream().map(t -> PendingResponse.from(t, book)).toList();
 	}
 
@@ -93,7 +93,7 @@ public class ReviewController {
 	public record PendingResponse(TransactionResponse transaction, String counterpartyKey,
 			boolean rememberByDefault) {
 
-		static PendingResponse from(Transaction t, PayeeBook book) {
+		static PendingResponse from(Transaction t, Classifier book) {
 			return new PendingResponse(TransactionResponse.from(t, book), t.counterpartyKey(), t.remembersByDefault());
 		}
 	}

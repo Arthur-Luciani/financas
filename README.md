@@ -101,9 +101,17 @@ financas/
   que o churrasco vire futebol. Na sidebar, "Regra" com condição de valor (igual, entre,
   até, a partir de) e/ou de descrição dá nome e categoria; na revisão, o `L`
   alterna entre não lembrar, lembrar para o favorecido e lembrar quando for o mesmo valor.
-  Na tela Favorecidos dá para criar, reordenar e excluir regras (a primeira que casar
-  vale). Faixa serve para o salário, que varia com os descontos. Os recorrentes agrupam
-  pela regra: o futebol é um recorrente próprio.
+  Na tela Favorecidos dá para criar, reordenar e excluir as regras do favorecido. Faixa
+  serve para o salário, que varia com os descontos. Os recorrentes agrupam pela regra: o
+  futebol é um recorrente próprio.
+- **Motor de regras (ADR-0012):** a regra não pertence mais a um favorecido. O favorecido
+  é uma condição ("é Norden", ou "nome contém NORDEN", que pega `NordenBlumenau` e as
+  outras variações), junto com descrição (é/contém), tipo, valor e dia do mês. A regra dá
+  nome, categoria e/ou **marca extraordinário** ("PIX Marketplace a partir de R$ 500").
+  Cada campo vem da primeira regra que o define, então uma regra só de nome e outra só de
+  categoria convivem. Regra nova entra no topo da prioridade; salvar a partir de uma
+  transação que já segue uma regra edita essa regra. Criar, editar e excluir regra fica no
+  histórico e se desfaz.
 - **Conta (ADR-0011):** o saldo da conta corrente segundo o último extrato importado (com a data e o
   aviso de quando atualiza), a variação no mês, a curva do saldo dia a dia (entradas e
   extraordinários marcados; mês sem extrato aparece como faixa hachurada, e passando o
@@ -133,9 +141,9 @@ financas/
 | `PUT` | `/api/payees/{id}` | Apelido, categoria padrão e "sou eu" |
 | `POST` | `/api/payees/{id}/merge` | Junta outro favorecido (ou chave) neste |
 | `DELETE` | `/api/payees/{id}/aliases/{key}` | Separa um nome do extrato |
-| `PUT` | `/api/payees/{id}/rules` | Troca as regras com condição (a ordem é a prioridade) |
-| `POST` | `/api/transactions/{id}/rule` | "Quando for R$ X": cria a regra a partir da transação |
-| `GET` | `/api/transactions/{id}/rule-scope` | Quantas transações o "sempre para" alcança (com `amountMin`/`amountMax`/`description`, a regra "quando for") |
+| `PUT` | `/api/payees/{id}/rules` | Troca as regras que têm o favorecido como condição (a ordem é a prioridade; com `id` edita, sem cria) |
+| `POST` | `/api/transactions/{id}/rule` | Cria a regra a partir da transação, ou edita a que ela segue (`byPayee`, `counterpartyOp`/`Text`, `descriptionOp`/`Text`, `kinds`, `amountMin`/`Max`, `dayMin`/`Max`, `title`, `categoryId`, `extraordinary`) |
+| `GET` | `/api/transactions/{id}/rule-scope` | Quantas transações o padrão do favorecido alcança (com alguma condição além do favorecido, a regra; mesmos parâmetros do `POST …/rule`) |
 | `GET` | `/api/categories` | Todas as categorias (inclusive arquivadas), topo primeiro |
 | `POST` | `/api/categories` | Cria categoria (`parentId` = subcategoria) |
 | `PATCH` | `/api/categories/{id}` | Renomeia (`name`) e/ou arquiva/restaura (`archived`) |

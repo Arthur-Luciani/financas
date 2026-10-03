@@ -1,6 +1,5 @@
 package dev.financas.presentation.web.payee;
 
-import java.math.BigDecimal;
 import java.util.List;
 import java.util.SortedSet;
 
@@ -16,8 +15,8 @@ import org.springframework.web.bind.annotation.RestController;
 import dev.financas.application.history.ChangeRecorder;
 import dev.financas.application.payee.EditPayeeUseCase;
 import dev.financas.application.payee.ListPayeesUseCase;
+import dev.financas.application.rule.RuleView;
 import dev.financas.domain.payee.Payee;
-import dev.financas.domain.payee.PayeeRule;
 import dev.financas.presentation.web.ChangeResponse;
 
 /**
@@ -68,10 +67,13 @@ public class PayeeController {
 		return changed(editPayeeUseCase.merge(id, request.key()));
 	}
 
-	/** Troca as regras com condicao; a ordem da lista e a prioridade. */
+	/**
+	 * Troca as regras do favorecido (as que tem ele como condicao); a ordem da lista e a
+	 * prioridade entre elas. Com id, edita no lugar; sem id, cria; as que faltam saem.
+	 */
 	@PutMapping("/{id}/rules")
-	public ChangeResponse setRules(@PathVariable long id, @RequestBody List<RuleRequest> rules) {
-		return changed(editPayeeUseCase.setRules(id, rules.stream().map(RuleRequest::toDomain).toList()));
+	public ChangeResponse setRules(@PathVariable long id, @RequestBody List<RuleView> rules) {
+		return changed(editPayeeUseCase.setRules(id, rules.stream().map(RuleView::toDomain).toList()));
 	}
 
 	/** Separa um nome do extrato. */
@@ -87,14 +89,6 @@ public class PayeeController {
 	}
 
 	public record MergeRequest(String key) {
-	}
-
-	public record RuleRequest(PayeeRule.Direction direction, BigDecimal amountMin, BigDecimal amountMax,
-			String description, String title, Long categoryId) {
-
-		PayeeRule toDomain() {
-			return new PayeeRule(direction, amountMin, amountMax, description, title, categoryId);
-		}
 	}
 
 	public record PayeeResponse(long id, String nickname, Long defaultCategoryId, boolean self,

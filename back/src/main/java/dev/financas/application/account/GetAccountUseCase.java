@@ -12,10 +12,10 @@ import java.util.TreeMap;
 
 import org.springframework.stereotype.Component;
 
-import dev.financas.application.payee.PayeeRepository;
+import dev.financas.application.rule.Reclassifier;
 import dev.financas.application.statement.StatementRepository;
 import dev.financas.application.transaction.TransactionRepository;
-import dev.financas.domain.payee.PayeeBook;
+import dev.financas.domain.rule.Classifier;
 import dev.financas.domain.statement.Statement;
 import dev.financas.domain.transaction.Transaction;
 import dev.financas.domain.transaction.TransactionKind;
@@ -34,13 +34,13 @@ public class GetAccountUseCase {
 
 	private final StatementRepository statementRepository;
 	private final TransactionRepository transactionRepository;
-	private final PayeeRepository payeeRepository;
+	private final Reclassifier reclassifier;
 
 	public GetAccountUseCase(StatementRepository statementRepository, TransactionRepository transactionRepository,
-			PayeeRepository payeeRepository) {
+			Reclassifier reclassifier) {
 		this.statementRepository = statementRepository;
 		this.transactionRepository = transactionRepository;
-		this.payeeRepository = payeeRepository;
+		this.reclassifier = reclassifier;
 	}
 
 	/**
@@ -82,13 +82,13 @@ public class GetAccountUseCase {
 		for (Statement s : statementRepository.findAll()) {
 			byAccount.computeIfAbsent(s.account(), a -> new ArrayList<>()).add(s);
 		}
-		PayeeBook book = payeeRepository.book();
+		Classifier book = reclassifier.classifier();
 		List<Account> accounts = new ArrayList<>();
 		byAccount.forEach((account, statements) -> accounts.add(accountOf(account, statements, book)));
 		return accounts;
 	}
 
-	private Account accountOf(String account, List<Statement> statements, PayeeBook book) {
+	private Account accountOf(String account, List<Statement> statements, Classifier book) {
 		statements.sort(Comparator.comparing(Statement::period));
 		Map<YearMonth, Statement> byPeriod = new LinkedHashMap<>();
 		statements.forEach(s -> byPeriod.put(s.period(), s));

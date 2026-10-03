@@ -1,5 +1,5 @@
-import { Draft, conditionError, initialMode, isDirty, planSave, ruleProblem, saveLabel, startDraft } from './correction';
-import { MatchedRule, Transaction } from './transaction-api';
+import { Draft, conditionError, describeCondition, initialMode, isDirty, normalize, planSave, ruleProblem, saveLabel, startDraft } from './correction';
+import { Rule, Transaction } from './transaction-api';
 
 /** Uma transacao de Pix de R$ 60 para Pessoa Exemplo, sem categoria; o teste muda o que precisa. */
 function tx(over: Partial<Transaction> = {}): Transaction {
@@ -26,11 +26,44 @@ function tx(over: Partial<Transaction> = {}): Transaction {
     genericPayee: false,
     rawText: null,
     matchedRule: null,
+    nameRuleId: null,
     ...over,
   };
 }
 
-const FUTEBOL: MatchedRule = { direction: 'OUT', amountMin: 60, amountMax: 60, description: null, title: 'Futebol', categoryId: 6 };
+const FUTEBOL: Rule = {
+  id: 3,
+  priority: 1,
+  enabled: true,
+  payeeId: 4,
+  counterpartyOp: null,
+  counterpartyText: null,
+  descriptionOp: null,
+  descriptionText: null,
+  kinds: null,
+  direction: 'OUT',
+  amountMin: 60,
+  amountMax: 60,
+  dayMin: null,
+  dayMax: null,
+  title: 'Futebol',
+  categoryId: 6,
+  extraordinary: false,
+};
+
+/** A condicao sem nada alem do favorecido; o teste muda o que precisa. */
+const ONLY_PAYEE = {
+  byPayee: true,
+  counterpartyOp: null,
+  counterpartyText: null,
+  descriptionOp: null,
+  descriptionText: null,
+  kinds: null,
+  amountMin: null,
+  amountMax: null,
+  dayMin: null,
+  dayMax: null,
+};
 
 /** A transacao que ja segue a regra do futebol. */
 function futebol(): Transaction {
@@ -104,7 +137,7 @@ describe('sidebar de correção', () => {
       const plan = planSave(tx(), d);
       expect(plan.kind).toBe('rule');
       if (plan.kind === 'rule') {
-        expect(plan.rule).toEqual({ amountMin: 55, amountMax: 65, description: null, title: 'Futebol', categoryId: 6, extraordinary: false });
+        expect(plan.rule).toEqual({ ...ONLY_PAYEE, amountMin: 55, amountMax: 65, title: 'Futebol', categoryId: 6, extraordinary: false });
       }
     });
 
@@ -120,9 +153,35 @@ describe('sidebar de correção', () => {
       expect(isDirty(t, edit(t, { amountA: '60' }))).toBe(false);
     });
 
-    it('só com esta descrição vai na condição', () => {
-      const plan = planSave(tx(), edit(tx(), { mode: 'rule', withDescription: true, categoryId: 6 }));
-      expect(plan.kind === 'rule' && plan.rule.description).toBe('PIX ENVIADO');
+    it('descrição "é" ou "contém" vai na condição, normalizada', () => {
+      const plan = planSave(tx(), edit(tx(), { mode: 'rule', descriptionOp: 'IS', categoryId: 6 }));
+      expect(plan.kind === 'rule' && [plan.rule.descriptionOp, plan.rule.descriptionText]).toEqual(['IS', 'PIX ENVIADO']);
+      const partial = planSave(tx(), edit(tx(), { mode: 'rule', descriptionOp: 'CONTAINS', descriptionText: 'pix', categoryId: 6 }));
+      expect(partial.kind === 'rule' && partial.rule.descriptionText).toBe('PIX');
+    });
+
+    it('"nome contém" troca o favorecido por um trecho do nome (pega as variações)', () => {
+      const t = tx({ kind: 'DEBIT_CARD', description: 'DEBITO VISA ELECTRON BRASIL', counterparty: 'NordenBlumenau', counterpartyKey: 'NORDENBLUMENAU', amount: -36 });
+      const d = edit(t, { mode: 'rule', payeeOp: 'CONTAINS', payeeText: 'Norden', categoryId: 2 });
+      expect(ruleProblem(t, d)).toBeNull();
+      const plan = planSave(t, d);
+      expect(plan.kind).toBe('rule');
+      if (plan.kind === 'rule') {
+        expect(plan.rule).toEqual({ ...ONLY_PAYEE, byPayee: false, counterpartyOp: 'CONTAINS', counterpartyText: 'NORDEN', title: null, categoryId: 2, extraordinary: false });
+        expect(describeCondition(plan.condition)).toBe('nome contém NORDEN');
+      }
+    });
+
+    it('tipo e dia do mês vão na condição', () => {
+      const plan = planSave(tx(), edit(tx(), { mode: 'rule', withKind: true, withDay: true, dayA: '1', dayB: '10', categoryId: 6 }));
+      expect(plan.kind === 'rule' && [plan.rule.kinds, plan.rule.dayMin, plan.rule.dayMax]).toEqual([['PIX_SENT'], 1, 10]);
+    });
+
+    it('regra com condição pode marcar extraordinário', () => {
+      const t = tx({ counterparty: 'Pix Marketplace', counterpartyKey: 'PIX MARKETPLACE', genericPayee: true, amount: -645.05 });
+      const d = edit(t, { mode: 'rule', amountOp: 'min', amountA: '500', extraordinary: true, categoryId: 7 });
+      const plan = planSave(t, d);
+      expect(plan.kind === 'rule' && plan.rule.extraordinary).toBe(true);
     });
 
     it('nome igual ao do favorecido não vira nome da regra', () => {
@@ -139,9 +198,27 @@ describe('sidebar de correção', () => {
       expect(conditionError(tx(), edit(tx(), { mode: 'rule', amountOp: 'between', amountA: '50', amountB: '' }))).toBe('Falta um dos valores.');
     });
 
-    it('favorecido genérico precisa de condição', () => {
+    it('favorecido genérico precisa de condição que separe as compras', () => {
       const t = tx({ genericPayee: true, originalName: 'PIX Marketplace' });
       expect(ruleProblem(t, edit(t, { mode: 'rule', categoryId: 7 }))).toContain('genérico');
+      // tipo nao separa: todo PIX Marketplace e Pix
+      expect(ruleProblem(t, edit(t, { mode: 'rule', withKind: true, categoryId: 7 }))).toContain('genérico');
+    });
+
+    it('extraordinário no padrão do favorecido (sem condição) não vale', () => {
+      expect(ruleProblem(tx(), edit(tx(), { mode: 'rule', categoryId: 7, extraordinary: true }))).toContain('extraordinário');
+    });
+
+    it('"contém" curto, que não inclui a transação, e "qualquer um" sem outra condição', () => {
+      expect(conditionError(tx(), edit(tx(), { mode: 'rule', payeeOp: 'CONTAINS', payeeText: 'pe' }))).toContain('3 letras');
+      expect(conditionError(tx(), edit(tx(), { mode: 'rule', payeeOp: 'CONTAINS', payeeText: 'outra' }))).toContain('não contém');
+      expect(conditionError(tx(), edit(tx(), { mode: 'rule', payeeOp: 'any' }))).toContain('qualquer favorecido');
+      expect(conditionError(tx(), edit(tx(), { mode: 'rule', withDay: true, dayA: '10', dayB: '20' }))).toContain('dia 5');
+      expect(conditionError(tx(), edit(tx(), { mode: 'rule', descriptionOp: 'IS', descriptionText: 'TED' }))).toContain('não é');
+    });
+
+    it('normaliza como o backend: maiúsculas, sem acento nem pontuação', () => {
+      expect(normalize('Área azul / Centro')).toBe('AREA AZUL CENTRO');
     });
 
     it('regra com condição precisa de nome ou categoria', () => {

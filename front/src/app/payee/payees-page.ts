@@ -6,7 +6,7 @@ import { CategoryStore } from '../category/category-store';
 import { OverviewStore } from '../overview/overview-store';
 import { formatBrl, formatDayMonth, formatMoney, parseMoney } from '../shared/format';
 import { UndoService } from '../history/undo';
-import { MAX_TITLE_LENGTH } from '../transaction/transaction-api';
+import { KIND_LABELS, MAX_TITLE_LENGTH } from '../transaction/transaction-api';
 import { PayeeApi, PayeeEntry, PayeeRule } from './payee-api';
 import { ChipOption, Chips } from '../shared/ui/chips';
 import { EmptyState } from '../shared/ui/empty-state';
@@ -41,7 +41,7 @@ const EMPTY_RULE: NewRule = { direction: 'OUT', amountMin: '', amountMax: '', de
 
 /**
  * Tela Favorecidos (ADR-0008): ver e ajustar o cadastro - apelido, categoria padrao,
- * "sou eu", regras com condicao (em ordem: a primeira que casar vale) - e juntar ou
+ * "sou eu", as regras que tem o favorecido como condicao (em ordem) - e juntar ou
  * separar nomes do extrato. O caminho normal continua sendo a
  * sidebar e a revisao; aqui e para conferir e consertar. Uma chave sem cadastro vira
  * favorecido na primeira vez que algo e salvo.
@@ -140,7 +140,7 @@ export class PayeesPage {
     this.error.set(null);
   }
 
-  /** "Saída de R$ 55,00 · PIX ENVIADO" */
+  /** "Saída de R$ 55,00 · PIX ENVIADO · dia 1 a 10" */
   protected describeRule(r: PayeeRule): string {
     const parts: string[] = [];
     const direction = r.direction === 'OUT' ? 'Saída' : r.direction === 'IN' ? 'Entrada' : 'Qualquer valor';
@@ -157,15 +157,26 @@ export class PayeesPage {
     } else if (r.direction !== null) {
       parts.push(direction);
     }
-    if (r.description) {
-      parts.push(r.description);
+    if (r.descriptionText) {
+      parts.push(r.descriptionOp === 'IS' ? r.descriptionText : `descrição contém ${r.descriptionText}`);
+    }
+    if (r.kinds && r.kinds.length > 0) {
+      parts.push(r.kinds.map((k) => KIND_LABELS[k]).join('/'));
+    }
+    if (r.dayMin !== null || r.dayMax !== null) {
+      parts.push(r.dayMin === r.dayMax ? `dia ${r.dayMin}` : `dia ${r.dayMin ?? 1} a ${r.dayMax ?? 31}`);
+    }
+    if (r.enabled === false) {
+      parts.push('desligada');
     }
     return parts.join(' · ');
   }
 
-  /** "Futebol · Hobbies › Futebol" */
+  /** "Futebol · Hobbies › Futebol · extraordinário" */
   protected ruleResult(r: PayeeRule): string {
-    return [r.title, r.categoryId === null ? null : this.categories.label(r.categoryId)].filter(Boolean).join(' · ');
+    return [r.title, r.categoryId === null ? null : this.categories.label(r.categoryId), r.extraordinary ? 'extraordinário' : null]
+      .filter(Boolean)
+      .join(' · ');
   }
 
   protected moveRule(index: number, delta: number): void {
@@ -208,14 +219,25 @@ export class PayeesPage {
       return;
     }
     const rule: PayeeRule = {
+      id: null,
+      priority: null,
+      enabled: true,
+      payeeId: null,
+      counterpartyOp: null,
+      counterpartyText: null,
+      descriptionOp: r.description ? 'IS' : null,
+      descriptionText: r.description || null,
+      kinds: null,
       direction: r.direction === '' ? null : r.direction,
       amountMin,
       amountMax,
-      description: r.description || null,
+      dayMin: null,
+      dayMax: null,
       title: r.title.trim() || null,
       categoryId: r.categoryId === '' ? null : Number(r.categoryId),
+      extraordinary: false,
     };
-    if (rule.direction === null && amountMin === null && amountMax === null && rule.description === null) {
+    if (rule.direction === null && amountMin === null && amountMax === null && rule.descriptionText === null) {
       this.newRuleError.set('Escolha pelo menos uma condição: entrada/saída, valor ou descrição.');
       return;
     }

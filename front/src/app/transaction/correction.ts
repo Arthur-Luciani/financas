@@ -1,5 +1,5 @@
 import { formatBrl, formatMoneyRaw, parseMoney } from '../shared/format';
-import { NameScope, RuleCondition, Transaction } from './transaction-api';
+import { KIND_LABELS, NameScope, Rule, RuleCondition, TextOp, Transaction } from './transaction-api';
 
 /**
  * As regras da sidebar de correcao, sem Angular: o rascunho inicial, a condicao digitada,
@@ -11,20 +11,39 @@ import { NameScope, RuleCondition, Transaction } from './transaction-api';
 /** A condicao de valor da regra: nenhuma, igual, entre, ate ou a partir de. */
 export type AmountOp = 'none' | 'eq' | 'between' | 'max' | 'min';
 
+/**
+ * A condicao de favorecido: "e" o favorecido desta transacao (todos os nomes do extrato
+ * dele), o nome do extrato "contem"/"comeca com" um texto, ou qualquer favorecido.
+ */
+export type PayeeOp = 'payee' | 'CONTAINS' | 'STARTS_WITH' | 'any';
+
+/** A condicao de descricao: nenhuma, "e" ou "contem". */
+export type DescriptionOp = 'none' | 'IS' | 'CONTAINS';
+
 export interface Draft {
   /** o que esta no campo Nome (comeca com o nome atual) */
   name: string;
   /** categoria final (topo = "Geral", ou subcategoria) */
   categoryId: number | null;
   extraordinary: boolean;
-  /** so esta transacao, ou regra do favorecido (com ou sem condicao) */
+  /** so esta transacao, ou regra (com ou sem condicao) */
   mode: 'only' | 'rule';
+  payeeOp: PayeeOp;
+  /** o texto do "contem"/"comeca com" do favorecido, como digitado */
+  payeeText: string;
   amountOp: AmountOp;
   /** valores como digitados ("55,00"); `amountB` so no "entre" */
   amountA: string;
   amountB: string;
-  /** a regra so vale para a descricao do extrato desta transacao ("PIX ENVIADO") */
-  withDescription: boolean;
+  descriptionOp: DescriptionOp;
+  /** a descricao do extrato, como digitada ("PIX ENVIADO") */
+  descriptionText: string;
+  /** a regra so vale para o tipo desta transacao (Pix, Debito...) */
+  withKind: boolean;
+  /** a regra so vale entre estes dias do mes */
+  withDay: boolean;
+  dayA: string;
+  dayB: string;
 }
 
 export const AMOUNT_OPS: { op: AmountOp; label: string }[] = [
@@ -33,6 +52,40 @@ export const AMOUNT_OPS: { op: AmountOp; label: string }[] = [
   { op: 'max', label: 'até' },
   { op: 'min', label: 'a partir de' },
 ];
+
+export const PAYEE_OPS: { op: PayeeOp; label: string }[] = [
+  { op: 'payee', label: 'é' },
+  { op: 'CONTAINS', label: 'contém' },
+  { op: 'STARTS_WITH', label: 'começa com' },
+  { op: 'any', label: 'qualquer um' },
+];
+
+export const DESCRIPTION_OPS: { op: DescriptionOp; label: string }[] = [
+  { op: 'IS', label: 'é' },
+  { op: 'CONTAINS', label: 'contém' },
+];
+
+/** "contem" com menos letras pegaria quase tudo (o mesmo limite do backend). */
+export const MIN_PARTIAL_LENGTH = 3;
+
+/** A forma com que as regras comparam texto: maiusculas, sem acento, sem pontuacao. */
+export function normalize(text: string | null | undefined): string {
+  return (text ?? '')
+    .normalize('NFD')
+    .replace(/\p{M}+/gu, '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, ' ')
+    .trim();
+}
+
+function textMatches(op: TextOp, text: string, value: string | null): boolean {
+  const key = normalize(value);
+  const wanted = normalize(text);
+  if (!key || !wanted) {
+    return false;
+  }
+  return op === 'IS' ? key === wanted : op === 'CONTAINS' ? key.includes(wanted) : key.startsWith(wanted);
+}
 
 /** O sistema decidiu sozinho (entrada, estorno): so o nome se corrige. */
 export function isInfoOnly(t: Transaction): boolean {
@@ -60,12 +113,28 @@ export function startDraft(t: Transaction): Draft {
   };
 }
 
-/** A condicao da regra que a transacao segue (ou nenhuma, com o valor dela sugerido). */
-export function initialCondition(t: Transaction): Pick<Draft, 'amountOp' | 'amountA' | 'amountB' | 'withDescription'> {
+type ConditionFields = Omit<Draft, 'name' | 'categoryId' | 'extraordinary' | 'mode'>;
+
+/** A condicao da regra que a transacao segue (ou so o favorecido, com os valores dela sugeridos). */
+export function initialCondition(t: Transaction): ConditionFields {
   const r = t.matchedRule;
   const value = formatMoneyRaw(t.amount);
+  const day = String(dayOf(t));
+  const base: ConditionFields = {
+    payeeOp: 'payee',
+    payeeText: t.counterpartyKey ?? '',
+    amountOp: 'none',
+    amountA: value,
+    amountB: value,
+    descriptionOp: 'none',
+    descriptionText: t.description,
+    withKind: false,
+    withDay: false,
+    dayA: day,
+    dayB: day,
+  };
   if (!r) {
-    return { amountOp: 'none', amountA: value, amountB: value, withDescription: false };
+    return base;
   }
   const min = r.amountMin;
   const max = r.amountMax;
@@ -73,14 +142,39 @@ export function initialCondition(t: Transaction): Pick<Draft, 'amountOp' | 'amou
     min !== null && max !== null ? (min === max ? 'eq' : 'between') : min !== null ? 'min' : max !== null ? 'max' : 'none';
   const a = op === 'max' ? max : min;
   return {
+    ...base,
+    payeeOp: payeeOpOf(r),
+    payeeText: r.counterpartyText ?? base.payeeText,
     amountOp: op,
     amountA: a === null ? value : formatMoneyRaw(a),
     amountB: max === null ? value : formatMoneyRaw(max),
-    withDescription: r.description !== null,
+    descriptionOp: r.descriptionOp === 'IS' || r.descriptionOp === 'CONTAINS' ? r.descriptionOp : 'none',
+    descriptionText: r.descriptionText ?? base.descriptionText,
+    withKind: !!r.kinds && r.kinds.length > 0,
+    withDay: r.dayMin !== null || r.dayMax !== null,
+    dayA: r.dayMin === null ? '1' : String(r.dayMin),
+    dayB: r.dayMax === null ? '31' : String(r.dayMax),
   };
 }
 
-/** A condicao da regra, ja entendida (NaN onde o valor nao foi entendido); null fora do modo regra. */
+/** A condicao de favorecido de uma regra: o cadastro (ou o nome exato), um trecho do nome, ou nenhuma. */
+function payeeOpOf(r: Rule): PayeeOp {
+  if (r.payeeId !== null || r.counterpartyOp === 'IS') {
+    return 'payee';
+  }
+  return r.counterpartyOp ?? 'any';
+}
+
+function dayOf(t: Transaction): number {
+  return Number(t.date.slice(8, 10));
+}
+
+function parseDay(text: string): number {
+  const trimmed = text.trim();
+  return /^\d{1,2}$/.test(trimmed) ? Number(trimmed) : NaN;
+}
+
+/** A condicao da regra, ja entendida (NaN onde o numero nao foi entendido); null fora do modo regra. */
 export function conditionOf(t: Transaction, d: Draft): RuleCondition | null {
   if (d.mode !== 'rule') {
     return null;
@@ -89,11 +183,48 @@ export function conditionOf(t: Transaction, d: Draft): RuleCondition | null {
   const b = d.amountOp === 'between' ? parseMoney(d.amountB) : null;
   const [amountMin, amountMax] =
     d.amountOp === 'eq' ? [a, a] : d.amountOp === 'between' ? [a, b] : d.amountOp === 'max' ? [null, a] : [a, null];
-  return { amountMin, amountMax, description: d.withDescription ? t.description : null };
+  const partial = d.payeeOp === 'CONTAINS' || d.payeeOp === 'STARTS_WITH';
+  const followedKinds = t.matchedRule?.kinds;
+  return {
+    byPayee: d.payeeOp === 'payee',
+    counterpartyOp: partial ? (d.payeeOp as TextOp) : null,
+    counterpartyText: partial ? normalize(d.payeeText) : null,
+    descriptionOp: d.descriptionOp === 'none' ? null : d.descriptionOp,
+    descriptionText: d.descriptionOp === 'none' ? null : normalize(d.descriptionText),
+    kinds: d.withKind ? (followedKinds && followedKinds.length > 0 ? [...followedKinds] : [t.kind]) : null,
+    amountMin,
+    amountMax,
+    dayMin: d.withDay ? parseDay(d.dayA) : null,
+    dayMax: d.withDay ? parseDay(d.dayB) : null,
+  };
 }
 
+/**
+ * A condicao vai alem de "e o favorecido"? Sem nada alem dele, a regra e o padrao do
+ * favorecido (apelido e categoria padrao); com algo, e uma regra.
+ */
 export function hasCondition(c: RuleCondition | null): boolean {
-  return !!c && (c.amountMin !== null || c.amountMax !== null || c.description !== null);
+  return (
+    !!c &&
+    (!c.byPayee ||
+      c.descriptionOp !== null ||
+      (c.kinds !== null && c.kinds.length > 0) ||
+      c.amountMin !== null ||
+      c.amountMax !== null ||
+      c.dayMin !== null ||
+      c.dayMax !== null)
+  );
+}
+
+/** Quantas condicoes alem do favorecido (para nao deixar a regra seguida sem nenhuma). */
+export function extraConditions(d: Draft): number {
+  return (
+    (d.payeeOp === 'payee' ? 0 : 1) +
+    (d.amountOp === 'none' ? 0 : 1) +
+    (d.descriptionOp === 'none' ? 0 : 1) +
+    (d.withKind ? 1 : 0) +
+    (d.withDay ? 1 : 0)
+  );
 }
 
 /** O que ha de errado na condicao digitada; null se esta boa. */
@@ -118,6 +249,41 @@ export function conditionError(t: Transaction, d: Draft): string | null {
   if ((c.amountMin !== null && value < c.amountMin) || (c.amountMax !== null && value > c.amountMax)) {
     return `A condição não inclui esta transação (${formatBrl(value)}).`;
   }
+  if (c.counterpartyOp) {
+    if ((c.counterpartyText ?? '').length < MIN_PARTIAL_LENGTH) {
+      return `Escreva pelo menos ${MIN_PARTIAL_LENGTH} letras do favorecido.`;
+    }
+    if (!textMatches(c.counterpartyOp, c.counterpartyText!, t.counterparty)) {
+      return `O favorecido desta transação (${t.originalName}) não ${c.counterpartyOp === 'CONTAINS' ? 'contém' : 'começa com'} “${c.counterpartyText}”.`;
+    }
+  }
+  if (c.descriptionOp) {
+    if (!c.descriptionText) {
+      return 'Falta a descrição.';
+    }
+    if (c.descriptionOp === 'CONTAINS' && c.descriptionText.length < MIN_PARTIAL_LENGTH) {
+      return `Escreva pelo menos ${MIN_PARTIAL_LENGTH} letras da descrição.`;
+    }
+    if (!textMatches(c.descriptionOp, c.descriptionText, t.description)) {
+      return `A descrição desta transação (${t.description}) não ${c.descriptionOp === 'IS' ? 'é' : 'contém'} “${c.descriptionText}”.`;
+    }
+  }
+  if (d.withDay) {
+    const [a, b] = [c.dayMin!, c.dayMax!];
+    if (Number.isNaN(a) || Number.isNaN(b) || a < 1 || b < 1 || a > 31 || b > 31) {
+      return 'Dia do mês entre 1 e 31.';
+    }
+    if (a > b) {
+      return 'O primeiro dia é maior que o segundo.';
+    }
+    const day = dayOf(t);
+    if (day < a || day > b) {
+      return `A condição não inclui esta transação (dia ${day}).`;
+    }
+  }
+  if (d.payeeOp === 'any' && d.amountOp === 'none' && d.descriptionOp === 'none' && !d.withKind && !d.withDay) {
+    return 'Para qualquer favorecido, escolha outra condição (valor, descrição, tipo ou dia).';
+  }
   return null;
 }
 
@@ -141,10 +307,18 @@ export function ruleProblem(t: Transaction, d: Draft): string | null {
   if (error) {
     return error;
   }
-  if (!hasCondition(conditionOf(t, d))) {
-    return t.genericPayee && !isInfoOnly(t) ? `${t.originalName} é genérico: acrescente uma condição.` : null;
+  const c = conditionOf(t, d);
+  const separates = !!c && (c.descriptionOp !== null || c.amountMin !== null || c.amountMax !== null || c.dayMin !== null);
+  if (t.genericPayee && !isInfoOnly(t) && d.payeeOp === 'payee' && !separates) {
+    return `${t.originalName} é genérico: acrescente uma condição (valor, descrição ou dia).`;
   }
-  if (ruleTitle(t, d) === null && ruleCategory(t, d) === null) {
+  if (!hasCondition(c)) {
+    if (d.extraordinary && !isInfoOnly(t)) {
+      return 'Para marcar extraordinário por regra, acrescente uma condição (valor, descrição…).';
+    }
+    return null;
+  }
+  if (ruleTitle(t, d) === null && ruleCategory(t, d) === null && !(d.extraordinary && !isInfoOnly(t))) {
     return isInfoOnly(t) ? 'Dê um nome para a regra.' : 'Escolha uma categoria ou dê um nome.';
   }
   return null;
@@ -152,6 +326,28 @@ export function ruleProblem(t: Transaction, d: Draft): string | null {
 
 export function nameChanged(t: Transaction, d: Draft): boolean {
   return d.name.trim() !== t.name;
+}
+
+/** A condicao da regra seguida, no formato da sidebar (para saber se mudou). */
+export function conditionOfRule(t: Transaction, r: Rule): RuleCondition {
+  const partial = r.payeeId === null && (r.counterpartyOp === 'CONTAINS' || r.counterpartyOp === 'STARTS_WITH');
+  return {
+    byPayee: r.payeeId !== null || r.counterpartyOp === 'IS',
+    counterpartyOp: partial ? r.counterpartyOp : null,
+    counterpartyText: partial ? r.counterpartyText : null,
+    descriptionOp: r.descriptionOp,
+    descriptionText: r.descriptionOp ? r.descriptionText : null,
+    kinds: r.kinds && r.kinds.length > 0 ? [...r.kinds] : null,
+    amountMin: r.amountMin,
+    amountMax: r.amountMax,
+    dayMin: r.dayMin,
+    dayMax: r.dayMax,
+  };
+}
+
+function sameCondition(a: RuleCondition, b: RuleCondition): boolean {
+  const keys = Object.keys(a) as (keyof RuleCondition)[];
+  return keys.every((k) => JSON.stringify(a[k] ?? null) === JSON.stringify(b[k] ?? null));
 }
 
 /** Algo mudou desde que abriu? Sem mudanca, o botao diz "Nada mudou". */
@@ -166,7 +362,7 @@ export function isDirty(t: Transaction, d: Draft): boolean {
   const c = conditionOf(t, d);
   if (c) {
     const r = t.matchedRule;
-    return c.amountMin !== (r?.amountMin ?? null) || c.amountMax !== (r?.amountMax ?? null) || c.description !== (r?.description ?? null);
+    return r ? !sameCondition(c, conditionOfRule(t, r)) : hasCondition(c);
   }
   return false;
 }
@@ -183,6 +379,9 @@ export function saveLabel(t: Transaction, d: Draft): string {
   return existing ? 'Salvar regra' : 'Criar regra';
 }
 
+/** O que a regra da, como a API recebe. */
+export type RuleResult = { title: string | null; categoryId: number | null; extraordinary: boolean };
+
 /** O que salvar faz, como dado: a chamada e o que o aviso diz. */
 export type SavePlan =
   | {
@@ -195,7 +394,7 @@ export type SavePlan =
   | {
       kind: 'rule';
       /** POST /api/transactions/{id}/rule (o backend edita a regra seguida, se houver) */
-      rule: RuleCondition & { title: string | null; categoryId: number | null; extraordinary: boolean };
+      rule: RuleCondition & RuleResult;
       condition: RuleCondition;
     };
 
@@ -203,7 +402,7 @@ export type SavePlan =
  * Qual chamada salvar faz:
  * - "So esta": o nome (se mudou, ou se vinha da regra) e a categoria (se mudou, ou se
  *   vinha do cadastro) viram escolha manual desta transacao;
- * - "Regra" sem condicao: apelido e categoria padrao do favorecido;
+ * - "Regra" sem condicao alem do favorecido: apelido e categoria padrao do favorecido;
  * - "Regra" com condicao: cria a regra, ou edita a que a transacao segue.
  */
 export function planSave(t: Transaction, d: Draft): SavePlan {
@@ -230,7 +429,12 @@ export function planSave(t: Transaction, d: Draft): SavePlan {
   if (condition && hasCondition(condition)) {
     return {
       kind: 'rule',
-      rule: { ...condition, title: ruleTitle(t, d), categoryId: ruleCategory(t, d), extraordinary: d.extraordinary },
+      rule: {
+        ...condition,
+        title: ruleTitle(t, d),
+        categoryId: ruleCategory(t, d),
+        extraordinary: !isInfoOnly(t) && d.extraordinary,
+      },
       condition,
     };
   }
@@ -238,14 +442,20 @@ export function planSave(t: Transaction, d: Draft): SavePlan {
   const categoryId = ruleCategory(t, d);
   return {
     kind: 'payee',
-    correction: { name: withName ? name : null, nameScope: 'PAYEE', categoryId, extraordinary: d.extraordinary, updateRule: categoryId !== null },
+    correction: { name: withName ? name : null, nameScope: 'PAYEE', categoryId, extraordinary: false, updateRule: categoryId !== null },
     shownName: withName ? name || t.originalName : t.payeeName,
   };
 }
 
-/** "de R$ 55,00", "de R$ 3.500,00 a R$ 4.500,00", "a partir de R$ 100,00", "com PIX ENVIADO". */
+/**
+ * A condicao em prosa, para o aviso: "de R$ 55,00", "nome contém NORDEN · de R$ 3.500,00 a
+ * R$ 4.500,00", "com PIX ENVIADO · Pix · dia 1 a 10".
+ */
 export function describeCondition(c: RuleCondition): string {
   const parts: string[] = [];
+  if (c.counterpartyOp) {
+    parts.push(`nome ${c.counterpartyOp === 'CONTAINS' ? 'contém' : 'começa com'} ${c.counterpartyText}`);
+  }
   if (c.amountMin !== null && c.amountMax !== null) {
     parts.push(c.amountMin === c.amountMax ? `de ${formatBrl(c.amountMin)}` : `de ${formatBrl(c.amountMin)} a ${formatBrl(c.amountMax)}`);
   } else if (c.amountMin !== null) {
@@ -253,8 +463,14 @@ export function describeCondition(c: RuleCondition): string {
   } else if (c.amountMax !== null) {
     parts.push(`até ${formatBrl(c.amountMax)}`);
   }
-  if (c.description) {
-    parts.push(`com ${c.description}`);
+  if (c.descriptionOp) {
+    parts.push(c.descriptionOp === 'IS' ? `com ${c.descriptionText}` : `descrição contém ${c.descriptionText}`);
   }
-  return parts.join(' ');
+  if (c.kinds && c.kinds.length > 0) {
+    parts.push(c.kinds.map((k) => KIND_LABELS[k]).join('/'));
+  }
+  if (c.dayMin !== null && c.dayMax !== null) {
+    parts.push(c.dayMin === c.dayMax ? `dia ${c.dayMin}` : `dia ${c.dayMin} a ${c.dayMax}`);
+  }
+  return parts.join(' · ');
 }
