@@ -47,25 +47,64 @@ export interface Transaction {
   genericPayee: boolean;
   /** as linhas do extrato desta movimentacao, como sairam do PDF; null se nao guardado */
   rawText: string | null;
-  /** a regra com condicao do favorecido que esta transacao segue; null se nenhuma */
-  matchedRule: MatchedRule | null;
+  /**
+   * a regra que esta transacao segue (ADR-0012): a que da a categoria, senao a do nome,
+   * senao a do extraordinario; null se nenhuma casa
+   */
+  matchedRule: Rule | null;
+  /** a regra que da o nome, quando nao e a mesma de `matchedRule` */
+  nameRuleId: number | null;
 }
 
-/** Uma regra com condicao, como a transacao a segue (valores sem sinal). */
-export interface MatchedRule {
+/** Como uma condicao de texto compara (sempre pela forma normalizada, sem acento). */
+export type TextOp = 'IS' | 'CONTAINS' | 'STARTS_WITH';
+
+/**
+ * Uma regra (ADR-0012): condicoes que precisam casar todas e o que ela da. Valores sem
+ * sinal; textos ja normalizados (maiusculas, sem acento).
+ */
+export interface Rule {
+  id: number | null;
+  /** menor vale antes */
+  priority: number | null;
+  enabled: boolean | null;
+  /** favorecido cadastrado (todos os nomes do extrato dele); null = qualquer */
+  payeeId: number | null;
+  counterpartyOp: TextOp | null;
+  counterpartyText: string | null;
+  descriptionOp: TextOp | null;
+  descriptionText: string | null;
+  /** tipos aceitos; null ou vazio = qualquer */
+  kinds: TransactionKind[] | null;
   direction: 'IN' | 'OUT' | null;
   amountMin: number | null;
   amountMax: number | null;
-  description: string | null;
+  /** dia do mes do lancamento */
+  dayMin: number | null;
+  dayMax: number | null;
   title: string | null;
   categoryId: number | null;
+  extraordinary: boolean | null;
+  /** so na leitura: quantas transacoes seguem a regra */
+  matchCount?: number | null;
 }
 
-/** Condicao de uma regra "quando for": faixa de valor (sem sinal) e descricao do extrato. */
+/**
+ * A condicao da regra da sidebar. A direcao e sempre a da transacao (o backend poe).
+ * `byPayee` = "e o favorecido desta transacao"; sem ele, `counterpartyOp` compara o nome do
+ * extrato (ou, nulo, qualquer favorecido).
+ */
 export interface RuleCondition {
+  byPayee: boolean;
+  counterpartyOp: TextOp | null;
+  counterpartyText: string | null;
+  descriptionOp: TextOp | null;
+  descriptionText: string | null;
+  kinds: TransactionKind[] | null;
   amountMin: number | null;
   amountMax: number | null;
-  description: string | null;
+  dayMin: number | null;
+  dayMax: number | null;
 }
 
 /** Onde vale o nome: so nesta transacao ou como apelido do favorecido. */
@@ -171,13 +210,19 @@ export class TransactionApi {
    */
   ruleScope(id: number, condition?: RuleCondition): Observable<{ count: number }> {
     let params = new HttpParams();
-    if (condition?.amountMin != null) params = params.set('amountMin', condition.amountMin);
-    if (condition?.amountMax != null) params = params.set('amountMax', condition.amountMax);
-    if (condition?.description) params = params.set('description', condition.description);
+    if (condition) {
+      for (const [key, value] of Object.entries(condition)) {
+        if (Array.isArray(value)) {
+          for (const v of value) params = params.append(key, v);
+        } else if (value !== null && value !== undefined && value !== '') {
+          params = params.set(key, value);
+        }
+      }
+    }
     return this.http.get<{ count: number }>(`/api/transactions/${id}/rule-scope`, { params });
   }
 
-  /** "Sempre que for R$ X": cria a regra a partir desta transacao (a direcao e a dela). */
+  /** A regra da sidebar: cria a partir desta transacao (a direcao e a dela) ou edita a que ela segue. */
   addRule(
     id: number,
     rule: RuleCondition & { title: string | null; categoryId: number | null; extraordinary: boolean },

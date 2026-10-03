@@ -163,24 +163,37 @@ classDiagram
         String nickname
         Long defaultCategoryId
         boolean self  "sou eu"
-        List~PayeeRule~ rules  "em ordem"
-        ruleFor(transaction) PayeeRule
-        categoryFor(transaction) Long
     }
 
-    class PayeeRule {
+    class Rule {
+        Long id
+        int priority  "menor vale antes"
+        boolean enabled
+        Long payeeId  "condição: o favorecido"
+        TextMatch counterparty  "nome é/contém/começa com"
+        TextMatch description  "é/contém"
+        Set~TransactionKind~ kinds
         Direction direction  "IN / OUT / nulo"
         BigDecimal amountMin
         BigDecimal amountMax  "exato = min igual a max"
-        String description
+        Integer dayMin
+        Integer dayMax
         String title
         Long categoryId
-        matches(transaction) bool
+        boolean extraordinary
+        matches(transaction, payeeId) bool
     }
 
     class PayeeBook {
         byKey(key) Payee
+        of(transaction) Payee
+    }
+
+    class Classifier {
         nameOf(transaction) Name
+        categoryFor(transaction) Long
+        extraordinary(transaction) bool
+        followedRule(transaction) Rule
         groupKeyOf(transaction) String
     }
 
@@ -206,10 +219,12 @@ classDiagram
     Transaction "*" --> "0..1" Category : categoryId
     Category "0..1" <-- "*" Category : parentId (subcategoria)
     Payee --> Category : defaultCategoryId
-    Payee "1" *-- "*" PayeeRule
-    PayeeRule --> Category : categoryId
+    Rule ..> Payee : payeeId (condição, não FK)
+    Rule --> Category : categoryId
     Payee ..> Transaction : aliases ∋ counterpartyKey (por valor, não FK)
     PayeeBook o-- Payee
+    Classifier o-- PayeeBook
+    Classifier o-- Rule
     QuickNote ..> Transaction : vira note (pelo valor)
     RecurringPayment ..> Transaction : detectado a partir de
 ```
@@ -225,24 +240,29 @@ Pontos que não saltam aos olhos:
   favorecido pode ter várias (o Open Finance corta o nome em 25 caracteres), e cada chave
   pertence a no máximo um. Chave sem cadastro funciona sem favorecido.
 - **O nome na tela não é o favorecido.** A API devolve `name` (o `title` dado pelo
-  usuário, o da regra do favorecido que casou, o apelido ou o que o extrato diz),
+  usuário, o da regra que casou, o apelido ou o que o extrato diz),
   `payeeName` (o nome do favorecido: apelido ou extrato), `originalName` (favorecido,
   descrição, ou "Rendimento da aplicação") e `nameSource` (`MANUAL` | `RULE` | `NICKNAME`
   | `ORIGINAL`).
-- **Regras com condição:** a primeira da lista do favorecido que casar (direção, faixa de
-  valor sem sinal, descrição do extrato) dá nome e/ou categoria; o que ela não define vem
-  do padrão (apelido, categoria padrão, "sou eu"). Regra sem condição não existe: esse
-  papel é do padrão. A API diz qual regra a transação segue (`matchedRule`), e criar
-  regra a partir de uma transação que já segue uma **edita essa regra no lugar**
-  (`Payee.withRuleReplaced`); senão a nova vai na frente.
-- **Toda mudança no cadastro é reaplicada** (`PayeeReclassifier`): pendentes e `RULE` do
-  favorecido vão para o que o cadastro diz, e uma `RULE` que perde o motivo volta a ser
-  pendente. `MANUAL` e `AUTO` ficam.
+- **Regras (ADR-0012):** uma lista só, em ordem de prioridade, que não pertence a nenhum
+  favorecido: o favorecido é uma condição como as outras (o cadastro, ou o nome do
+  extrato é/contém/começa com um texto), junto com descrição (é/contém), tipo, direção,
+  faixa de valor sem sinal e dia do mês. Todas as condições precisam casar. Cada campo é
+  resolvido **separadamente** pelo `Classifier`: o nome vem da primeira regra que casa e dá
+  nome; a categoria, da primeira que dá categoria (senão "sou eu", senão a categoria
+  padrão); o extraordinário, de alguma que o marque. O padrão do favorecido (apelido,
+  categoria padrão, "sou eu") é o que vale quando nenhuma regra define o campo. A API diz
+  qual regra a transação segue (`matchedRule`: a da categoria, senão a do nome), e criar
+  regra a partir de uma transação que já segue uma **edita essa regra no lugar**; senão a
+  nova entra no topo. Regra que só identifica um favorecido genérico é recusada.
+- **Toda mudança no cadastro é reaplicada** (`Reclassifier`): todas as pendentes e `RULE`
+  vão para o que o cadastro diz (inclusive o extraordinário, que numa `RULE` é das
+  regras), e uma `RULE` que perde o motivo volta a ser pendente. `MANUAL` e `AUTO` ficam.
 - **`Transaction` é imutável:** `categorize()`, `withNote()` etc. devolvem uma nova
   instância, e o repositório grava.
 - **Toda decisão tem histórico** (ADR-0010): cada ação (revisão, correção, Favorecidos,
-  import, anotação) é um lote em `change_batch` com o antes e o depois de cada transação e
-  de cada favorecido. As tabelas do histórico são só de inclusão (o banco recusa alterar).
+  import, anotação) é um lote em `change_batch` com o antes e o depois de cada transação,
+  de cada favorecido e de cada regra. As tabelas do histórico são só de inclusão (o banco recusa alterar).
   Os casos de uso abrem o lote com `ChangeRecorder.within`; os repositórios que eles
   recebem anotam as mudanças; mudar uma decisão fora de um lote é erro. **Desfazer** um
   lote aplica os "antes" num lote novo (`UNDO`, ligado por `undoes_batch_id`), desde que
@@ -337,7 +357,7 @@ sequenceDiagram
 ## 6. Modelo de dados (SQLite)
 
 Arquivo em `~/.financas/financas.db`, com o schema versionado pelo Flyway
-(`back/src/main/resources/db/migration`, V1 a V13).
+(`back/src/main/resources/db/migration`, V1 a V14).
 
 ```mermaid
 erDiagram
@@ -347,8 +367,7 @@ erDiagram
     category ||--o{ category : "subcategorias (parent_id)"
     category ||--o{ payee : "categoria padrão"
     payee ||--|{ payee_alias : "nomes do extrato"
-    payee ||--o{ payee_rule : "regras em ordem"
-    category ||--o{ payee_rule : "categoria da regra"
+    category ||--o{ rule : "categoria da regra"
 
     statement {
         INTEGER id PK
@@ -411,20 +430,28 @@ erDiagram
         INTEGER payee_id FK
     }
 
-    payee_rule {
+    rule {
         INTEGER id PK
-        INTEGER payee_id FK
-        INTEGER position "ordem = prioridade"
+        INTEGER priority "menor vale antes"
+        INTEGER enabled
+        INTEGER payee_id "condição; sem FK"
+        TEXT counterparty_op "IS | CONTAINS | STARTS_WITH"
+        TEXT counterparty_text "normalizado"
+        TEXT description_op
+        TEXT description_text
+        TEXT kinds "PIX_SENT,DEBIT_CARD"
         TEXT direction "IN | OUT | nulo"
         TEXT amount_min "valor sem sinal"
         TEXT amount_max
-        TEXT description "descrição do extrato"
+        INTEGER day_min
+        INTEGER day_max
         TEXT title "nome que a regra dá"
         INTEGER category_id FK
+        INTEGER extraordinary
     }
 
     recurring_ignored {
-        TEXT group_key PK "payee:3:FUTEBOL, payee:3, key:ZAMP S A"
+        TEXT group_key PK "rule:7, payee:3, key:ZAMP S A"
         TEXT created_at
     }
 
@@ -482,7 +509,10 @@ release nunca apaga o que a anterior usa: expandir numa release, contrair na seg
 
 Relações que **não** são chave estrangeira: `payee_alias.counterparty_key` casa com a
 chave **calculada** do favorecido da transação (`Counterparty.key(counterparty)`), e
-`recurring_ignored.group_key` com a identidade calculada por `PayeeBook.groupKeyOf`.
+`recurring_ignored.group_key` com a identidade calculada por `Classifier.groupKeyOf`, e
+`rule.payee_id` com o favorecido (sem FK: regra de favorecido que sumiu não casa com
+nada). A `payee_rule` (V9) não é mais lida nem escrita desde a V14 e sai numa release
+seguinte (ADR-0009).
 
 ---
 
@@ -520,7 +550,7 @@ A mesma regra vale no resumo do mês (backend) e na lista de Transações (front
 **Recorrentes** (`GET /api/recurring`), recalculados a cada consulta nos últimos 6 meses:
 mesmo grupo em ≥ 2 meses (e em ≥ 60% dos meses desde que apareceu), ≤ 2 vezes por mês,
 valor a ±20% da mediana e dia do mês a ±7 dias. Com só 2 meses, o item é "provável". O
-grupo é a regra que dá nome (`payee:3:FUTEBOL`), o favorecido cadastrado (`payee:3`) ou a
+grupo é a regra que dá nome (`rule:7`), o favorecido cadastrado (`payee:3`) ou a
 chave do extrato (`key:ZAMP S A`): o churrasco para a mesma pessoa não entra no futebol.
 Candidatos: saídas do dia a dia, sem extraordinários, "não é gasto" nem favorecido
 genérico (a não ser que uma regra dê nome a ela).
@@ -551,15 +581,16 @@ usa a palavra "saldo".
 | categorização automática | `application/transaction/AutoCategorizer.java` |
 | a revisão e o "lembrar" | `application/review/CategorizeInReviewUseCase.java` |
 | correção "só esta" × "sempre" | `application/transaction/RecategorizeUseCase.java`, `RenameUseCase.java` |
-| favorecido, apelido, "sou eu", regras | `domain/payee/Payee.java`, `PayeeRule.java`, `application/payee/PayeeReclassifier.java` |
+| favorecido, apelido, "sou eu" | `domain/payee/Payee.java` |
+| regras e de onde vem nome, categoria e extraordinário | `domain/rule/Rule.java`, `Classifier.java`, `application/rule/Reclassifier.java`, `AddRuleUseCase.java` |
 | favorecido normalizado e "parece pessoa" | `domain/transaction/Counterparty.java` |
 | o resumo do mês | `application/transaction/GetMonthSummaryUseCase.java` |
 | recorrentes | `domain/recurring/RecurringDetector.java` |
 | anotações | `domain/transaction/QuickNote.java`, `application/transaction/AttachNotesUseCase.java` |
-| o schema | `back/src/main/resources/db/migration/V1..V13` |
+| o schema | `back/src/main/resources/db/migration/V1..V14` |
 
 ADRs: 0001 (arquitetura e fonte de dados) · 0002 (categorização e regras) ·
 0003 (subcategorias) · 0004 (Cofre e arquitetura da informação) · 0005 (formato pelo
 conteúdo) · 0006 (anotações) · 0007 (recorrentes) · 0008 (favorecidos e nomes) ·
 0009 (valor com sinal, backup e migrações) · 0010 (fatos e decisões) · 0011 (base visual,
-esconder valores, movimento e Conta).
+esconder valores, movimento e Conta) · 0012 (motor de regras).

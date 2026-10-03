@@ -7,7 +7,7 @@ import { OverviewStore } from '../overview/overview-store';
 import { formatBrl, formatDayMonth, formatMoneyRaw, maskAmounts } from '../shared/format';
 import { KIND_LABELS, MAX_TITLE_LENGTH, RuleCondition, Transaction, TransactionApi } from './transaction-api';
 import * as rules from './correction';
-import { AMOUNT_OPS, AmountOp, Draft, SavePlan } from './correction';
+import { AMOUNT_OPS, AmountOp, DESCRIPTION_OPS, Draft, PAYEE_OPS, SavePlan } from './correction';
 import { CAUSE_LABELS, Decision, HistoryApi, TransactionEntry, formatDateTime } from '../history/history-api';
 import { UndoService } from '../history/undo';
 import { autoExplanation, classify } from './transaction-view';
@@ -34,10 +34,10 @@ export class TransactionDrawerStore {
 /**
  * Sidebar de correcao (prototipo-3, v2 enxuta). Abas Transacao, Extrato original e
  * Historico. Na Transacao: nome (campo visivel), categoria (seletor com busca) e a regra:
- * "So esta" ou "Regra". A regra e sempre do favorecido da transacao, fixo; sem condicao
- * vira o padrao do favorecido (apelido e categoria padrao), com condicao de valor ou de
- * descricao vira uma regra do cadastro (ADR-0008) — se a transacao ja segue uma, edita a
- * mesma. O ENTAO espelha nome e categoria escolhidos no topo e a sidebar mostra quantas
+ * "So esta" ou "Regra". Sem condicao alem de "favorecido e X", a regra e o padrao do
+ * favorecido (apelido e categoria padrao); com outra condicao (nome do extrato contem,
+ * valor, descricao, tipo, dia) vira uma regra (ADR-0012) — se a transacao ja segue uma,
+ * edita a mesma. O ENTAO espelha nome e categoria escolhidos no topo e a sidebar mostra quantas
  * transacoes a regra muda. Entradas e estornos que o sistema categorizou sozinho so
  * aceitam nome. Tudo cabe na altura da tela, sem rolar. Montada uma vez na casca do app.
  */
@@ -69,6 +69,8 @@ export class TransactionDrawer {
 
   protected readonly current = this.drawer.transaction;
   protected readonly amountOps = AMOUNT_OPS;
+  protected readonly payeeOps = PAYEE_OPS;
+  protected readonly descriptionOps = DESCRIPTION_OPS;
   protected readonly kindLabels = KIND_LABELS;
   protected readonly maxTitle = MAX_TITLE_LENGTH;
   protected readonly brl = formatBrl;
@@ -240,13 +242,23 @@ export class TransactionDrawer {
     }
   }
 
-  /** Pode tirar esta condicao? A regra que a transacao segue nao fica sem nenhuma. */
-  protected canRemove(which: 'amount' | 'description'): boolean {
+  /** Pode tirar uma condicao? A regra que a transacao segue nao fica sem nenhuma alem do favorecido. */
+  protected canRemove(): boolean {
     const d = this.draft();
-    if (!d || !this.keepsCondition()) {
-      return true;
+    return !d || !this.keepsCondition() || rules.extraConditions(d) > 1;
+  }
+
+  /** "Favorecido é / contém / começa com / qualquer um". */
+  protected setPayeeOp(op: Draft['payeeOp']): void {
+    const d = this.draft();
+    if (!d) {
+      return;
     }
-    return which === 'amount' ? d.withDescription : d.amountOp !== 'none';
+    // voltar para "e o favorecido" tira uma condicao
+    const removes = op === 'payee' && d.payeeOp !== 'payee';
+    if (!removes || this.canRemove()) {
+      this.patch({ payeeOp: op });
+    }
   }
 
   protected opLabel(op: AmountOp): string {

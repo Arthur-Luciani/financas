@@ -1,11 +1,10 @@
 package dev.financas.application.payee;
 
 import java.time.Instant;
-import java.util.HashSet;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Objects;
-import java.util.Set;
 
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,30 +13,34 @@ import dev.financas.application.category.CategoryRepository;
 import dev.financas.application.history.ChangeCause;
 import dev.financas.application.history.ChangeRecorder;
 import dev.financas.application.history.Labels;
+import dev.financas.application.rule.Reclassifier;
+import dev.financas.application.rule.RuleRepository;
 import dev.financas.domain.payee.Payee;
 import dev.financas.domain.payee.PayeeBook;
-import dev.financas.domain.payee.PayeeRule;
+import dev.financas.domain.rule.Classifier;
+import dev.financas.domain.rule.Rule;
 import dev.financas.domain.transaction.Counterparty;
 
 /**
  * Casos de uso da tela Favorecidos: cadastrar uma chave do extrato, editar o cadastro e as
- * regras, juntar e separar nomes. Toda mudanca reaplica o cadastro nas transacoes alcancadas
- * ({@link PayeeReclassifier}) e devolve quantas mudaram.
+ * regras do favorecido, juntar e separar nomes. Toda mudanca reaplica o cadastro nas
+ * transacoes alcancadas ({@link Reclassifier}) e devolve quantas mudaram.
  */
 @Component
 public class EditPayeeUseCase {
 
 	private final PayeeRepository payeeRepository;
 	private final CategoryRepository categoryRepository;
-	private final PayeeReclassifier payeeReclassifier;
+	private final RuleRepository ruleRepository;
+	private final Reclassifier reclassifier;
 	private final ChangeRecorder recorder;
 
 	public EditPayeeUseCase(PayeeRepository payeeRepository, CategoryRepository categoryRepository,
-			PayeeReclassifier payeeReclassifier,
-			ChangeRecorder recorder) {
+			RuleRepository ruleRepository, Reclassifier reclassifier, ChangeRecorder recorder) {
 		this.payeeRepository = payeeRepository;
 		this.categoryRepository = categoryRepository;
-		this.payeeReclassifier = payeeReclassifier;
+		this.ruleRepository = ruleRepository;
+		this.reclassifier = reclassifier;
 		this.recorder = recorder;
 	}
 
@@ -72,26 +75,65 @@ public class EditPayeeUseCase {
 		}
 		Instant now = Instant.now();
 		recorder.describe("Favorecido: " + Labels.payee(find(payeeId)));
-		Payee payee = payeeRepository.save(find(payeeId).withNickname(changes.nickname(), now)
+		payeeRepository.save(find(payeeId).withNickname(changes.nickname(), now)
 			.withDefaultCategory(changes.defaultCategoryId(), now)
 			.withSelf(changes.self(), now));
-		return payeeReclassifier.reapply(payee.aliases()).size();
+		return reclassifier.reapply().size();
 	}
 
-	/** Troca as regras com condicao (a ordem e a prioridade) e reaplica o cadastro. */
+	/**
+	 * Troca as regras do favorecido (as que tem ele como condicao), na ordem dada, e reaplica
+	 * o cadastro. As que vem com id sao editadas no lugar; as sem id sao criadas; as que
+	 * faltam sao excluidas. O bloco do favorecido fica onde estava a primeira regra dele na
+	 * lista geral (ou no topo, se ele nao tinha nenhuma), e a lista e renumerada.
+	 */
 	@Transactional
-	public int setRules(long payeeId, List<PayeeRule> rules) {
+	public int setRules(long payeeId, List<Rule> rules) {
 		return recorder.within(ChangeCause.PAYEE, () -> setRulesRecorded(payeeId, rules));
 	}
 
-	private int setRulesRecorded(long payeeId, List<PayeeRule> rules) {
+	private int setRulesRecorded(long payeeId, List<Rule> rules) {
 		rules.stream()
-			.map(PayeeRule::categoryId)
+			.map(Rule::categoryId)
 			.filter(Objects::nonNull)
 			.forEach(categoryRepository::findActive);
-		recorder.describe("Regras de " + Labels.payee(find(payeeId)));
-		Payee payee = payeeRepository.save(find(payeeId).withRules(rules, Instant.now()));
-		return payeeReclassifier.reapply(payee.aliases()).size();
+		Payee payee = find(payeeId);
+		recorder.describe("Regras de " + Labels.payee(payee));
+		Classifier classifier = reclassifier.classifier();
+		List<Rule> own = rules.stream().map(r -> r.withPayee(payeeId)).toList();
+		for (Rule rule : own) {
+			if (classifier.onlyIdentifiesGeneric(rule)) {
+				throw new IllegalArgumentException(
+						"Favorecido genérico agrega compras diferentes: acrescente uma condição (valor, descrição…)");
+			}
+		}
+
+		List<Rule> all = new ArrayList<>(classifier.rules());
+		int at = 0;
+		for (int i = 0; i < all.size(); i++) {
+			if (Objects.equals(all.get(i).payeeId(), payeeId)) {
+				at = i;
+				break;
+			}
+		}
+		List<Long> kept = own.stream().map(Rule::id).filter(Objects::nonNull).toList();
+		for (Rule old : all) {
+			if (Objects.equals(old.payeeId(), payeeId) && !kept.contains(old.id())) {
+				ruleRepository.deleteById(old.id());
+			}
+		}
+		List<Rule> others = all.stream().filter(r -> !Objects.equals(r.payeeId(), payeeId)).toList();
+		List<Rule> ordered = new ArrayList<>(others.subList(0, Math.min(at, others.size())));
+		ordered.addAll(own);
+		ordered.addAll(others.subList(Math.min(at, others.size()), others.size()));
+		for (int i = 0; i < ordered.size(); i++) {
+			Rule rule = ordered.get(i);
+			// as do favorecido sempre (podem ter mudado); as outras so se mudaram de lugar
+			if (Objects.equals(rule.payeeId(), payeeId) || rule.priority() != i + 1) {
+				ruleRepository.save(rule.withPriority(i + 1));
+			}
+		}
+		return reclassifier.reapply().size();
 	}
 
 	/**
@@ -113,11 +155,17 @@ public class EditPayeeUseCase {
 		Instant now = Instant.now();
 		PayeeBook book = payeeRepository.book();
 		Payee merged = book.byKey(normalized).map(other -> {
+			// as regras do outro passam a ser deste
+			for (Rule rule : ruleRepository.findAll()) {
+				if (other.id().equals(rule.payeeId())) {
+					ruleRepository.save(rule.withPayee(payee.id()));
+				}
+			}
 			payeeRepository.deleteById(other.id());
 			return payee.merge(other, now);
 		}).orElseGet(() -> payee.withAlias(normalized, now));
 		payeeRepository.save(merged);
-		return payeeReclassifier.reapply(merged.aliases()).size();
+		return reclassifier.reapply().size();
 	}
 
 	/** Separa um nome do extrato, que volta a ser uma chave sem cadastro. */
@@ -129,10 +177,8 @@ public class EditPayeeUseCase {
 	private int splitRecorded(long payeeId, String key) {
 		Payee payee = find(payeeId);
 		recorder.describe("Separei " + key + " de " + Labels.payee(payee));
-		Payee rest = payeeRepository.save(payee.withoutAlias(key, Instant.now()));
-		Set<String> keys = new HashSet<>(rest.aliases());
-		keys.add(key);
-		return payeeReclassifier.reapply(keys).size();
+		payeeRepository.save(payee.withoutAlias(key, Instant.now()));
+		return reclassifier.reapply().size();
 	}
 
 	private Payee find(long id) {

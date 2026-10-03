@@ -5,7 +5,7 @@ import java.time.YearMonth;
 import java.util.List;
 
 import dev.financas.application.transaction.MonthSummary;
-import dev.financas.domain.payee.PayeeBook;
+import dev.financas.domain.rule.Classifier;
 
 /** DTO de saida de {@code GET /api/transactions/summary}. */
 public record MonthSummaryResponse(YearMonth period, BigDecimal spent, BigDecimal spentWithoutExtraordinary,
@@ -30,20 +30,20 @@ public record MonthSummaryResponse(YearMonth period, BigDecimal spent, BigDecima
 			List<TransactionResponse> transactions) {
 	}
 
-	public static MonthSummaryResponse from(MonthSummary summary, PayeeBook book) {
+	public static MonthSummaryResponse from(MonthSummary summary, Classifier book) {
 		return new MonthSummaryResponse(summary.period(), summary.spent(), summary.spentWithoutExtraordinary(),
 				summary.income(), summary.balance(), summary.pendingCount(),
 				summary.categories().stream().map(g -> group(g, book)).toList(),
 				summary.incomes().stream().map(t -> TransactionResponse.from(t, book)).toList());
 	}
 
-	private static CategoryGroup group(MonthSummary.CategorySpending g, PayeeBook book) {
+	private static CategoryGroup group(MonthSummary.CategorySpending g, Classifier book) {
 		return new CategoryGroup(g.category() == null ? null : g.category().id(),
 				g.category() == null ? "Sem categoria" : g.category().name(), g.totals().total(),
 				g.totals().totalWithoutExtraordinary(), g.parts().stream().map(p -> part(p, book)).toList());
 	}
 
-	private static Part part(MonthSummary.Part p, PayeeBook book) {
+	private static Part part(MonthSummary.Part p, Classifier book) {
 		return new Part(p.subcategory() == null ? null : p.subcategory().id(),
 				p.subcategory() == null ? "Geral" : p.subcategory().name(), p.totals().total(),
 				p.totals().totalWithoutExtraordinary(),

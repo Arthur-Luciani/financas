@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.List;
 
 import dev.financas.domain.payee.Payee;
+import dev.financas.domain.rule.Rule;
 import dev.financas.domain.transaction.Transaction;
 
 /**
@@ -13,7 +14,8 @@ import dev.financas.domain.transaction.Transaction;
  * @param undoes  o lote que este desfaz; nulo se nao e um desfazer
  */
 public record ChangeBatch(Instant at, ChangeCause cause, String summary, Long undoes,
-		List<TransactionChange> transactions, List<PayeeChange> payees, List<FactChange> facts) {
+		List<TransactionChange> transactions, List<PayeeChange> payees, List<RuleChange> rules,
+		List<FactChange> facts) {
 
 	/** As decisoes de uma transacao antes e depois do lote. */
 	public record TransactionChange(long transactionId, TransactionDecision before, TransactionDecision after) {
@@ -26,6 +28,15 @@ public record ChangeBatch(Instant at, ChangeCause cause, String summary, Long un
 	 * @param after  nulo = deixou de existir (juntado em outro ou apagado)
 	 */
 	public record PayeeChange(long payeeId, Payee before, Payee after) {
+	}
+
+	/**
+	 * Uma regra antes e depois do lote (ADR-0012), com a prioridade.
+	 *
+	 * @param before nula = foi criada no lote
+	 * @param after  nula = foi excluida
+	 */
+	public record RuleChange(long ruleId, Rule before, Rule after) {
 	}
 
 	/**

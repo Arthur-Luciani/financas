@@ -8,12 +8,15 @@ import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Repository;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 import tools.jackson.databind.json.JsonMapper;
 
@@ -22,15 +25,17 @@ import dev.financas.application.history.ChangeCause;
 import dev.financas.application.history.ChangeHistory;
 import dev.financas.application.history.TransactionDecision;
 import dev.financas.domain.payee.Payee;
-import dev.financas.domain.payee.PayeeRule;
+import dev.financas.domain.rule.Rule;
+import dev.financas.domain.rule.TextMatch;
 import dev.financas.domain.transaction.CategorySource;
 import dev.financas.domain.transaction.Transaction;
 import dev.financas.domain.transaction.TransactionKind;
 
 /**
  * Implementacao do port {@link ChangeHistory} com {@link JdbcClient}. As tabelas sao so de
- * inclusao (o banco recusa UPDATE e DELETE, V11 e V13). O cadastro do favorecido e os fatos
- * de uma transacao relida sao gravados como fotografia JSON e remontados para desfazer.
+ * inclusao (o banco recusa UPDATE e DELETE, V11, V13 e V14). O cadastro do favorecido, as
+ * regras e os fatos de uma transacao relida sao gravados como fotografia JSON e remontados
+ * para desfazer.
  */
 @Repository
 class ChangeHistoryImpl implements ChangeHistory {
@@ -39,6 +44,7 @@ class ChangeHistoryImpl implements ChangeHistory {
 			SELECT b.id, b.at, b.cause, b.summary, b.undoes_batch_id,
 			    (SELECT count(*) FROM transaction_change t WHERE t.batch_id = b.id) AS tx_count,
 			    (SELECT count(*) FROM payee_change p WHERE p.batch_id = b.id) AS payee_count,
+			    (SELECT count(*) FROM rule_change r WHERE r.batch_id = b.id) AS rule_count,
 			    (SELECT max(u.id) FROM change_batch u WHERE u.undoes_batch_id = b.id) AS undone_by
 			FROM change_batch b""";
 
@@ -89,6 +95,14 @@ class ChangeHistoryImpl implements ChangeHistory {
 			jdbc.sql("INSERT INTO payee_change (batch_id, payee_id, before, after) VALUES (:batch, :payee, :b, :a)")
 				.param("batch", batchId)
 				.param("payee", change.payeeId())
+				.param("b", toJson(change.before()))
+				.param("a", toJson(change.after()))
+				.update();
+		}
+		for (ChangeBatch.RuleChange change : batch.rules()) {
+			jdbc.sql("INSERT INTO rule_change (batch_id, rule_id, before, after) VALUES (:batch, :rule, :b, :a)")
+				.param("batch", batchId)
+				.param("rule", change.ruleId())
 				.param("b", toJson(change.before()))
 				.param("a", toJson(change.after()))
 				.update();
@@ -149,6 +163,15 @@ class ChangeHistoryImpl implements ChangeHistory {
 							fromJson(payeeId, rs.getString("after"), s.at()));
 				})
 				.list();
+			List<ChangeBatch.RuleChange> rules = jdbc
+				.sql("SELECT rule_id, before, after FROM rule_change WHERE batch_id = :id ORDER BY id")
+				.param("id", batchId)
+				.query((rs, i) -> {
+					long ruleId = rs.getLong("rule_id");
+					return new ChangeBatch.RuleChange(ruleId, ruleFromJson(ruleId, rs.getString("before")),
+							ruleFromJson(ruleId, rs.getString("after")));
+				})
+				.list();
 			List<ChangeBatch.FactChange> facts = jdbc
 				.sql("SELECT transaction_id, before, after FROM transaction_fact_change WHERE batch_id = :id ORDER BY id")
 				.param("id", batchId)
@@ -156,22 +179,26 @@ class ChangeHistoryImpl implements ChangeHistory {
 						transactionFromJson(rs.getString("before")), transactionFromJson(rs.getString("after"))))
 				.list();
 			return new StoredBatch(s.id(), s.at(), s.cause(), s.summary(), s.undoes(), s.undoneBy(), transactions,
-					payees, facts);
+					payees, rules, facts);
 		});
 	}
 
 	@Override
-	public List<BatchSummary> laterTouching(long batchId, Collection<Long> transactionIds, Collection<Long> payeeIds) {
+	public List<BatchSummary> laterTouching(long batchId, Collection<Long> transactionIds, Collection<Long> payeeIds,
+			Collection<Long> ruleIds) {
 		// os ids vem do proprio historico (numeros), entao vao direto na consulta
 		String tx = transactionIds.isEmpty() ? "-1"
 				: transactionIds.stream().map(String::valueOf).collect(Collectors.joining(","));
 		String payees = payeeIds.isEmpty() ? "-1"
 				: payeeIds.stream().map(String::valueOf).collect(Collectors.joining(","));
+		String rules = ruleIds.isEmpty() ? "-1"
+				: ruleIds.stream().map(String::valueOf).collect(Collectors.joining(","));
 		return jdbc.sql(SUMMARY_COLUMNS + """
 				 WHERE b.id > :id AND (
 				    EXISTS (SELECT 1 FROM transaction_change t WHERE t.batch_id = b.id AND t.transaction_id IN (%s))
-				    OR EXISTS (SELECT 1 FROM payee_change p WHERE p.batch_id = b.id AND p.payee_id IN (%s)))
-				ORDER BY b.id DESC""".formatted(tx, payees))
+				    OR EXISTS (SELECT 1 FROM payee_change p WHERE p.batch_id = b.id AND p.payee_id IN (%s))
+				    OR EXISTS (SELECT 1 FROM rule_change r WHERE r.batch_id = b.id AND r.rule_id IN (%s)))
+				ORDER BY b.id DESC""".formatted(tx, payees, rules))
 			.param("id", batchId)
 			.query((rs, i) -> summary(rs))
 			.list();
@@ -184,7 +211,7 @@ class ChangeHistoryImpl implements ChangeHistory {
 		Long undoneById = rs.wasNull() ? null : undoneBy;
 		return new BatchSummary(rs.getLong("id"), Instant.parse(rs.getString("at")),
 				ChangeCause.valueOf(rs.getString("cause")), rs.getString("summary"), rs.getInt("tx_count"),
-				rs.getInt("payee_count"), undoesId, undoneById);
+				rs.getInt("payee_count"), rs.getInt("rule_count"), undoesId, undoneById);
 	}
 
 	private static TransactionDecision decision(ResultSet rs, String when) throws SQLException {
@@ -207,15 +234,25 @@ class ChangeHistoryImpl implements ChangeHistory {
 		return payee == null ? null : json.writeValueAsString(PayeeSnapshot.of(payee));
 	}
 
-	/** Remonta a fotografia; sem data de criacao (fotografias antigas), usa a do lote. */
+	private String toJson(Rule rule) {
+		return rule == null ? null : json.writeValueAsString(RuleSnapshot.of(rule));
+	}
+
+	private Rule ruleFromJson(long ruleId, String text) {
+		return text == null ? null : json.readValue(text, RuleSnapshot.class).toDomain(ruleId);
+	}
+
+	/**
+	 * Remonta a fotografia; sem data de criacao (fotografias antigas), usa a do lote. As
+	 * fotografias de antes da V14 trazem as regras do favorecido: ficam de fora (ADR-0012).
+	 */
 	private Payee fromJson(long payeeId, String text, Instant batchAt) {
 		if (text == null) {
 			return null;
 		}
 		PayeeSnapshot s = json.readValue(text, PayeeSnapshot.class);
 		Instant createdAt = s.createdAt() != null ? s.createdAt() : batchAt;
-		return Payee.reconstruct(payeeId, s.nickname(), s.defaultCategoryId(), s.self(), s.aliases(),
-				s.rules() == null ? List.of() : s.rules().stream().map(RuleSnapshot::toDomain).toList(), createdAt,
+		return Payee.reconstruct(payeeId, s.nickname(), s.defaultCategoryId(), s.self(), s.aliases(), createdAt,
 				batchAt);
 	}
 
@@ -239,27 +276,36 @@ class ChangeHistoryImpl implements ChangeHistory {
 	}
 
 	/** A fotografia do cadastro de um favorecido, como fica no historico. */
+	@JsonIgnoreProperties(ignoreUnknown = true)
 	record PayeeSnapshot(String nickname, Long defaultCategoryId, boolean self, List<String> aliases,
-			List<RuleSnapshot> rules, Instant createdAt) {
+			Instant createdAt) {
 
 		static PayeeSnapshot of(Payee payee) {
 			return new PayeeSnapshot(payee.nickname(), payee.defaultCategoryId(), payee.self(),
-					List.copyOf(payee.aliases()), payee.rules().stream().map(RuleSnapshot::of).toList(),
-					payee.createdAt());
+					List.copyOf(payee.aliases()), payee.createdAt());
 		}
 	}
 
-	record RuleSnapshot(String direction, BigDecimal amountMin, BigDecimal amountMax, String description, String title,
-			Long categoryId) {
+	/** A fotografia de uma regra (com a prioridade), como fica no historico. */
+	@JsonIgnoreProperties(ignoreUnknown = true)
+	record RuleSnapshot(int priority, boolean enabled, Long payeeId, TextMatch.Op counterpartyOp,
+			String counterpartyText, TextMatch.Op descriptionOp, String descriptionText, Set<TransactionKind> kinds,
+			Rule.Direction direction, BigDecimal amountMin, BigDecimal amountMax, Integer dayMin, Integer dayMax,
+			String title, Long categoryId, boolean extraordinary) {
 
-		static RuleSnapshot of(PayeeRule rule) {
-			return new RuleSnapshot(rule.direction() == null ? null : rule.direction().name(), rule.amountMin(),
-					rule.amountMax(), rule.description(), rule.title(), rule.categoryId());
+		static RuleSnapshot of(Rule r) {
+			TextMatch c = r.counterparty();
+			TextMatch d = r.description();
+			return new RuleSnapshot(r.priority(), r.enabled(), r.payeeId(), c == null ? null : c.op(),
+					c == null ? null : c.text(), d == null ? null : d.op(), d == null ? null : d.text(), r.kinds(),
+					r.direction(), r.amountMin(), r.amountMax(), r.dayMin(), r.dayMax(), r.title(), r.categoryId(),
+					r.extraordinary());
 		}
 
-		PayeeRule toDomain() {
-			return new PayeeRule(direction == null ? null : PayeeRule.Direction.valueOf(direction), amountMin,
-					amountMax, description, title, categoryId);
+		Rule toDomain(long id) {
+			return new Rule(id, priority, enabled, payeeId, TextMatch.of(counterpartyOp, counterpartyText),
+					TextMatch.of(descriptionOp, descriptionText), kinds, direction, amountMin, amountMax, dayMin,
+					dayMax, title, categoryId, extraordinary);
 		}
 	}
 }

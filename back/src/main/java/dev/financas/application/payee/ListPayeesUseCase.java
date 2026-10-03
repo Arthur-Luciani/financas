@@ -11,10 +11,13 @@ import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Component;
 
+import dev.financas.application.rule.Reclassifier;
+import dev.financas.application.rule.RuleView;
 import dev.financas.application.transaction.TransactionRepository;
 import dev.financas.domain.payee.Payee;
 import dev.financas.domain.payee.PayeeBook;
-import dev.financas.domain.payee.PayeeRule;
+import dev.financas.domain.rule.Classifier;
+import dev.financas.domain.rule.Rule;
 import dev.financas.domain.transaction.Counterparty;
 import dev.financas.domain.transaction.Transaction;
 
@@ -32,11 +35,11 @@ public class ListPayeesUseCase {
 	static final int MIN_PREFIX_TO_SUGGEST = 20;
 
 	private final TransactionRepository transactionRepository;
-	private final PayeeRepository payeeRepository;
+	private final Reclassifier reclassifier;
 
-	public ListPayeesUseCase(TransactionRepository transactionRepository, PayeeRepository payeeRepository) {
+	public ListPayeesUseCase(TransactionRepository transactionRepository, Reclassifier reclassifier) {
 		this.transactionRepository = transactionRepository;
-		this.payeeRepository = payeeRepository;
+		this.reclassifier = reclassifier;
 	}
 
 	/**
@@ -49,18 +52,14 @@ public class ListPayeesUseCase {
 	 * @param lastDate          ultima transacao; nula se nunca apareceu
 	 * @param generic           agrega compras diferentes: nao pode ter categoria padrao
 	 * @param mergeSuggestions  outros favorecidos com um nome que parece o mesmo cortado
-	 * @param rules             regras com condicao, em ordem de prioridade
+	 * @param rules             regras que tem este favorecido como condicao, em ordem de
+	 *                          prioridade, com quantas transacoes seguem cada uma
 	 * @param descriptions      descricoes do extrato vistas neste favorecido (para a
 	 *                          condicao "descricao" das regras)
 	 */
 	public record Entry(Long id, String name, String nickname, Long defaultCategoryId, boolean self,
 			List<Alias> aliases, int transactionCount, BigDecimal total, LocalDate lastDate, boolean generic,
-			List<Suggestion> mergeSuggestions, List<Rule> rules, List<String> descriptions) {
-	}
-
-	/** Uma regra com quantas transacoes ela da nome/categoria hoje (a primeira que casa). */
-	public record Rule(PayeeRule.Direction direction, BigDecimal amountMin, BigDecimal amountMax,
-			String description, String title, Long categoryId, int matchCount) {
+			List<Suggestion> mergeSuggestions, List<RuleView> rules, List<String> descriptions) {
 	}
 
 	/** @param originalName como o nome aparece no extrato (o mais frequente) */
@@ -72,7 +71,8 @@ public class ListPayeesUseCase {
 	}
 
 	public List<Entry> execute() {
-		PayeeBook book = payeeRepository.book();
+		Classifier classifier = reclassifier.classifier();
+		PayeeBook book = classifier.payees();
 		Map<String, List<Transaction>> byKey = transactionRepository.findAll()
 			.stream()
 			.filter(t -> t.counterpartyKey() != null)
@@ -88,7 +88,7 @@ public class ListPayeesUseCase {
 			.forEach(key -> drafts.add(new Draft(null, List.of(key))));
 
 		return drafts.stream()
-			.map(d -> d.toEntry(byKey, suggestionsFor(d, drafts, byKey)))
+			.map(d -> d.toEntry(byKey, suggestionsFor(d, drafts, byKey), classifier))
 			.sorted(Comparator.comparingInt(Entry::transactionCount).reversed().thenComparing(Entry::name))
 			.toList();
 	}
@@ -114,6 +114,12 @@ public class ListPayeesUseCase {
 				&& longer.startsWith(shorter);
 	}
 
+	/** A transacao segue a regra: e dela que vem o nome, a categoria ou o extraordinario. */
+	static boolean follows(Classifier classifier, Transaction t, Rule rule) {
+		return classifier.followedRule(t).map(r -> r.id().equals(rule.id())).orElse(false)
+				|| classifier.nameRule(t).map(r -> r.id().equals(rule.id())).orElse(false);
+	}
+
 	/** Favorecido cadastrado ou chave solta, antes de virar {@link Entry}. */
 	private record Draft(Payee payee, List<String> keys) {
 
@@ -131,7 +137,7 @@ public class ListPayeesUseCase {
 				.orElse(keys.getFirst());
 		}
 
-		Entry toEntry(Map<String, List<Transaction>> byKey, List<Suggestion> suggestions) {
+		Entry toEntry(Map<String, List<Transaction>> byKey, List<Suggestion> suggestions, Classifier classifier) {
 			List<Transaction> txs = keys.stream().flatMap(k -> byKey.getOrDefault(k, List.of()).stream()).toList();
 			List<Alias> aliases = keys.stream().map(k -> {
 				List<Transaction> own = byKey.getOrDefault(k, List.of());
@@ -147,11 +153,12 @@ public class ListPayeesUseCase {
 			BigDecimal total = txs.stream().map(Transaction::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
 			LocalDate last = txs.stream().map(Transaction::date).max(Comparator.naturalOrder()).orElse(null);
 			boolean generic = keys.stream().anyMatch(Counterparty::isGeneric);
-			List<Rule> rules = payee == null ? List.of() : payee.rules().stream().map(r -> {
-				int matches = (int) txs.stream().filter(t -> payee.ruleFor(t).filter(r::equals).isPresent()).count();
-				return new Rule(r.direction(), r.amountMin(), r.amountMax(), r.description(), r.title(),
-						r.categoryId(), matches);
-			}).toList();
+			List<RuleView> rules = payee == null ? List.of()
+					: classifier.rules()
+						.stream()
+						.filter(r -> payee.id().equals(r.payeeId()))
+						.map(r -> RuleView.of(r, (int) txs.stream().filter(t -> follows(classifier, t, r)).count()))
+						.toList();
 			List<String> descriptions = txs.stream().map(Transaction::description).distinct().sorted().toList();
 			return new Entry(payee == null ? null : payee.id(), name(byKey), payee == null ? null : payee.nickname(),
 					payee == null ? null : payee.defaultCategoryId(), payee != null && payee.self(), aliases,

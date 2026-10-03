@@ -24,7 +24,7 @@ class PayeeRepositoryImpl implements PayeeRepository {
 
 	/**
 	 * O Spring Data JDBC trata um agregado com id como atualizacao; para recriar com o mesmo
-	 * id, insere a linha do favorecido antes e deixa o save gravar os nomes e as regras.
+	 * id, insere a linha do favorecido antes e deixa o save gravar os nomes.
 	 */
 	@Override
 	public Payee restore(Payee payee) {

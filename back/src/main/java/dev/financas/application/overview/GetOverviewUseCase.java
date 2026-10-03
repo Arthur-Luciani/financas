@@ -13,9 +13,10 @@ import java.util.TreeSet;
 import org.springframework.stereotype.Component;
 
 import dev.financas.application.payee.PayeeRepository;
-import dev.financas.domain.payee.Payee;
+import dev.financas.application.rule.RuleRepository;
 import dev.financas.application.statement.StatementRepository;
 import dev.financas.application.transaction.TransactionRepository;
+import dev.financas.domain.payee.Payee;
 import dev.financas.domain.statement.Statement;
 import dev.financas.domain.transaction.Transaction;
 
@@ -32,13 +33,15 @@ public class GetOverviewUseCase {
 	private final StatementRepository statementRepository;
 	private final TransactionRepository transactionRepository;
 	private final PayeeRepository payeeRepository;
+	private final RuleRepository ruleRepository;
 	private final Clock clock;
 
 	public GetOverviewUseCase(StatementRepository statementRepository, TransactionRepository transactionRepository,
-			PayeeRepository payeeRepository, Clock clock) {
+			PayeeRepository payeeRepository, RuleRepository ruleRepository, Clock clock) {
 		this.statementRepository = statementRepository;
 		this.transactionRepository = transactionRepository;
 		this.payeeRepository = payeeRepository;
+		this.ruleRepository = ruleRepository;
 		this.clock = clock;
 	}
 
@@ -81,6 +84,7 @@ public class GetOverviewUseCase {
 		});
 
 		return new Overview(months, imported.isEmpty() ? null : imported.last(), toImport, toReview,
-				payeeRepository.findAll().stream().filter(Payee::categorizes).count());
+				payeeRepository.findAll().stream().filter(Payee::categorizes).count()
+						+ ruleRepository.findAll().stream().filter(r -> r.enabled() && r.categoryId() != null).count());
 	}
 }

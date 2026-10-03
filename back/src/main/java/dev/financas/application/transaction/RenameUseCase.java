@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 import dev.financas.application.history.ChangeCause;
 import dev.financas.application.history.ChangeRecorder;
 import dev.financas.application.payee.PayeeRepository;
+import dev.financas.application.rule.Reclassifier;
 import dev.financas.domain.payee.Payee;
 import dev.financas.domain.transaction.Transaction;
 
@@ -33,12 +34,14 @@ public class RenameUseCase {
 
 	private final TransactionRepository transactionRepository;
 	private final PayeeRepository payeeRepository;
+	private final Reclassifier reclassifier;
 	private final ChangeRecorder recorder;
 
 	public RenameUseCase(TransactionRepository transactionRepository, PayeeRepository payeeRepository,
-			ChangeRecorder recorder) {
+			Reclassifier reclassifier, ChangeRecorder recorder) {
 		this.transactionRepository = transactionRepository;
 		this.payeeRepository = payeeRepository;
+		this.reclassifier = reclassifier;
 		this.recorder = recorder;
 	}
 
@@ -67,7 +70,7 @@ public class RenameUseCase {
 			return transactionRepository.save(transaction.withTitle(null));
 		}
 
-		String withoutTitle = payeeRepository.book().nameOf(transaction.withTitle(null)).name();
+		String withoutTitle = reclassifier.classifier().nameOf(transaction.withTitle(null)).name();
 		return transactionRepository.save(transaction.withTitle(wanted.equals(withoutTitle) ? null : wanted));
 	}
 }

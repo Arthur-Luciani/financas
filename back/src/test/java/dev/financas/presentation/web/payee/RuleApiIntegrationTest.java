@@ -23,7 +23,7 @@ import dev.financas.presentation.web.ApiTestSupport;
 import dev.financas.presentation.web.WebApplication;
 
 /**
- * Regras com condicao (ADR-0008, entrega 3), com o extrato ficticio em agosto e setembro:
+ * Regras (ADR-0008, entrega 3, e ADR-0012), com o extrato ficticio em agosto e setembro:
  * a mesma pessoa recebe R$ 60 (o futebol) e R$ 40 (outra coisa) nos dois meses. A regra
  * de valor exato da nome e categoria so ao futebol, alcanca o outro mes, vira recorrente
  * proprio, e a revisao "quando for R$ X" se desfaz. Faixa de valor da nome ao salario.
@@ -105,14 +105,13 @@ class RuleApiIntegrationTest {
 			});
 		List<Map<String, Object>> items = list(recurring, "items");
 		Map<String, Object> futebol = items.stream()
-			.filter(i -> ((String) i.get("groupKey")).endsWith(":FUTEBOL"))
+			.filter(i -> ((String) i.get("groupKey")).startsWith("rule:"))
 			.findFirst()
 			.orElseThrow();
 		assertThat(futebol.get("typicalAmount")).isEqualTo(60.0);
+		assertThat(futebol.get("groupKey")).isEqualTo("rule:" + matched.get("id"));
 		// os 40 da mesma pessoa ficam no favorecido (cadastrado pela regra), fora do futebol
-		String futebolKey = (String) futebol.get("groupKey");
-		assertThat(items).extracting(i -> i.get("groupKey"))
-			.contains(futebolKey.substring(0, futebolKey.lastIndexOf(':')));
+		assertThat(items).extracting(i -> i.get("groupKey")).contains("payee:" + entry(client).get("id"));
 
 		// revisao "lembrar quando for R$ 40" com nome: os dois meses saem juntos; desfazer volta
 		Map<String, Object> review = new HashMap<>(Map.of("categoryId", COMPRAS, "extraordinary", false, "scope",
@@ -159,6 +158,92 @@ class RuleApiIntegrationTest {
 		Map<String, Object> salary = find(client, "2026-08", "2000.0");
 		assertThat(salary.get("name")).isEqualTo("Salário");
 		assertThat(salary.get("categorySource")).isEqualTo("AUTO");
+	}
+
+	/**
+	 * Regra global (ADR-0012): "nome contem MERCADO" pega o debito no MERCADO EXEMPLO
+	 * e o Pix ao MERCADO EXEMPLO CENTRO, que sao favorecidos diferentes. Editar a regra a
+	 * partir de uma delas acrescenta valor e extraordinario; desfazer volta cada passo. Juntar
+	 * favorecidos leva as regras do que some.
+	 */
+	@Test
+	void globalRuleCrossesPayeesMarksExtraordinaryAndUndoes() throws IOException {
+		RestClient client = ApiTestSupport.client(port);
+		String july = SantanderFixture.AUGUST_2026.replace("05/08 PIX ENVIADO Pessoa Exemplo - 100,00-\n",
+				"05/08 PIX ENVIADO Outra Pessoa - 65,00-\nPIX ENVIADO MERCADO EXEMPLO CENTRO - 35,00-\n")
+			.replace("agosto/2026", "julho/2026")
+			.replace("/08", "/07")
+			.replace("31/07", "30/06");
+		ApiTestSupport.upload(client, ApiTestSupport.pdfWithText(july));
+
+		long debit = id(find(client, "2026-07", "-50.0"));
+		long pix = id(find(client, "2026-07", "-35.0"));
+		String contains = "?byPayee=false&counterpartyOp=CONTAINS&counterpartyText=mercado";
+		assertThat(scope(client, debit, contains)).isEqualTo(2);
+
+		Map<String, Object> body = new HashMap<>();
+		body.put("byPayee", false);
+		body.put("counterpartyOp", "CONTAINS");
+		body.put("counterpartyText", "mercado");
+		body.put("categoryId", COMPRAS);
+		Map<String, Object> created = client.post()
+			.uri("/api/transactions/" + debit + "/rule")
+			.body(body)
+			.retrieve()
+			.body(new ParameterizedTypeReference<>() {
+			});
+		assertThat(created.get("changed")).isEqualTo(2);
+		for (String amount : List.of("-50.0", "-35.0")) {
+			Map<String, Object> t = find(client, "2026-07", amount);
+			assertThat(t.get("categoryId")).isEqualTo((int) COMPRAS);
+			assertThat(t.get("categorySource")).isEqualTo("RULE");
+			Map<?, ?> rule = (Map<?, ?>) t.get("matchedRule");
+			assertThat(rule.get("counterpartyOp")).isEqualTo("CONTAINS");
+			assertThat(rule.get("counterpartyText")).isEqualTo("MERCADO");
+		}
+
+		// a partir do Pix, a mesma regra ganha "a partir de R$ 35" e marca extraordinario
+		body.put("amountMin", 35);
+		body.put("extraordinary", true);
+		Map<String, Object> edited = client.post()
+			.uri("/api/transactions/" + pix + "/rule")
+			.body(body)
+			.retrieve()
+			.body(new ParameterizedTypeReference<>() {
+			});
+		assertThat(find(client, "2026-07", "-50.0").get("extraordinary")).isEqualTo(true);
+		assertThat(find(client, "2026-07", "-35.0").get("extraordinary")).isEqualTo(true);
+		assertThat(((Map<?, ?>) find(client, "2026-07", "-35.0").get("matchedRule")).get("id"))
+			.isEqualTo(((Map<?, ?>) find(client, "2026-07", "-50.0").get("matchedRule")).get("id"));
+
+		// desfazer a edicao: a regra volta a ser so o "contem", sem extraordinario
+		client.post().uri("/api/history/" + edited.get("batchId") + "/undo").retrieve().toBodilessEntity();
+		assertThat(find(client, "2026-07", "-50.0").get("extraordinary")).isEqualTo(false);
+		assertThat(((Map<?, ?>) find(client, "2026-07", "-50.0").get("matchedRule")).get("amountMin")).isNull();
+		// desfazer a criacao: a regra sai e as duas voltam para a revisao
+		client.post().uri("/api/history/" + created.get("batchId") + "/undo").retrieve().toBodilessEntity();
+		assertThat(find(client, "2026-07", "-50.0").get("categoryId")).isNull();
+		assertThat(find(client, "2026-07", "-35.0").get("matchedRule")).isNull();
+
+		// regra do favorecido Outra Pessoa; juntar a pessoa em outro favorecido leva a regra
+		long sixtyFive = id(find(client, "2026-07", "-65.0"));
+		Map<String, Object> futebol = new HashMap<>(Map.of("amountMin", 65, "amountMax", 65, "title", "Futebol"));
+		client.post().uri("/api/transactions/" + sixtyFive + "/rule").body(futebol).retrieve().toBodilessEntity();
+		long centro = ((Number) client.post()
+			.uri("/api/payees")
+			.body(Map.of("key", "MERCADO EXEMPLO CENTRO"))
+			.retrieve()
+			.body(new ParameterizedTypeReference<Map<String, Object>>() {
+			})
+			.get("id")).longValue();
+		client.post()
+			.uri("/api/payees/" + centro + "/merge")
+			.body(Map.of("key", "OUTRA PESSOA"))
+			.retrieve()
+			.toBodilessEntity();
+		Map<String, Object> afterMerge = find(client, "2026-07", "-65.0");
+		assertThat(afterMerge.get("name")).isEqualTo("Futebol");
+		assertThat(((Number) ((Map<?, ?>) afterMerge.get("matchedRule")).get("payeeId")).longValue()).isEqualTo(centro);
 	}
 
 	private static int scope(RestClient client, long id, String query) {

@@ -14,11 +14,12 @@ import dev.financas.application.category.CategoryRepository;
 import dev.financas.application.history.ChangeCause;
 import dev.financas.application.history.ChangeRecorder;
 import dev.financas.application.history.Labels;
-import dev.financas.application.payee.PayeeReclassifier;
 import dev.financas.application.payee.PayeeRepository;
+import dev.financas.application.rule.Reclassifier;
+import dev.financas.application.rule.RuleRepository;
 import dev.financas.application.transaction.TransactionRepository;
 import dev.financas.domain.payee.Payee;
-import dev.financas.domain.payee.PayeeRule;
+import dev.financas.domain.rule.Rule;
 import dev.financas.domain.transaction.CategorySource;
 import dev.financas.domain.transaction.Transaction;
 
@@ -30,12 +31,12 @@ import dev.financas.domain.transaction.Transaction;
  * ela (vazio tira).</li>
  * <li>{@link Scope#PAYEE} ("lembrar para Fulano"): a categoria vira a categoria padrao do
  * favorecido (cadastrado agora, se preciso), e o nome digitado vira o apelido dele.</li>
- * <li>{@link Scope#AMOUNT} ("lembrar quando for R$ X"): uma regra de valor exato, na
- * frente das outras do favorecido, da a categoria e o nome digitado.</li>
+ * <li>{@link Scope#AMOUNT} ("lembrar quando for R$ X"): uma regra de valor exato para o
+ * favorecido, no topo da prioridade, da a categoria, o nome digitado e o extraordinario.</li>
  * </ul>
  *
- * Lembrando, o cadastro e reaplicado: as pendentes do mesmo favorecido que ele alcanca
- * "saem da fila juntas" e as que ja o seguiam mudam junto.
+ * Lembrando, o cadastro e reaplicado: as pendentes que ele passa a alcancar "saem da fila
+ * juntas" e as que ja o seguiam mudam junto.
  */
 @Component
 public class CategorizeInReviewUseCase {
@@ -43,17 +44,18 @@ public class CategorizeInReviewUseCase {
 	private final TransactionRepository transactionRepository;
 	private final CategoryRepository categoryRepository;
 	private final PayeeRepository payeeRepository;
-	private final PayeeReclassifier payeeReclassifier;
+	private final RuleRepository ruleRepository;
+	private final Reclassifier reclassifier;
 	private final ChangeRecorder recorder;
 
 	public CategorizeInReviewUseCase(TransactionRepository transactionRepository,
-			CategoryRepository categoryRepository, PayeeRepository payeeRepository,
-			PayeeReclassifier payeeReclassifier,
-			ChangeRecorder recorder) {
+			CategoryRepository categoryRepository, PayeeRepository payeeRepository, RuleRepository ruleRepository,
+			Reclassifier reclassifier, ChangeRecorder recorder) {
 		this.transactionRepository = transactionRepository;
 		this.categoryRepository = categoryRepository;
 		this.payeeRepository = payeeRepository;
-		this.payeeReclassifier = payeeReclassifier;
+		this.ruleRepository = ruleRepository;
+		this.reclassifier = reclassifier;
 		this.recorder = recorder;
 	}
 
@@ -94,10 +96,12 @@ public class CategorizeInReviewUseCase {
 					payee = payee.withNickname(typedForPayee, now);
 				}
 			}
-			else {
-				payee = payee.withRuleFirst(PayeeRule.exactly(transaction, typedForPayee, command.categoryId()), now);
-			}
 			payee = payeeRepository.save(payee);
+			if (scope == Scope.AMOUNT) {
+				ruleRepository.save(Rule.exactly(payee.id(), transaction, typedForPayee, command.categoryId(),
+						command.extraordinary())
+					.withPriority(ruleRepository.topPriority()));
+			}
 		}
 
 		// lembrando, o nome digitado foi para o cadastro: a transacao fica sem nome proprio
@@ -107,7 +111,7 @@ public class CategorizeInReviewUseCase {
 			decided = decided.withTitle(null);
 		}
 		else if (typed != null) {
-			String withoutTitle = payeeRepository.book().nameOf(transaction.withTitle(null)).name();
+			String withoutTitle = reclassifier.classifier().nameOf(transaction.withTitle(null)).name();
 			decided = decided.withTitle(typed.equals(withoutTitle) ? null : typed);
 		}
 
@@ -115,14 +119,14 @@ public class CategorizeInReviewUseCase {
 		changed.add(transaction.id());
 		if (remember) {
 			// so as pendentes "saem da fila"; o desfazer (historico) volta todas
-			Set<Long> pendingBefore = payeeReclassifier.followers(payee.aliases())
+			Set<Long> pendingBefore = reclassifier.followers()
 				.stream()
 				.filter(Transaction::isPending)
 				.map(Transaction::id)
 				.collect(Collectors.toSet());
 			transactionRepository.save(decided);
-			for (Transaction other : payeeReclassifier.reapply(payee.aliases())) {
-				if (!other.id().equals(transaction.id()) && pendingBefore.contains(other.id())) {
+			for (Transaction other : reclassifier.reapply()) {
+				if (!other.id().equals(transaction.id()) && pendingBefore.contains(other.id()) && !other.isPending()) {
 					changed.add(other.id());
 				}
 			}
@@ -130,7 +134,7 @@ public class CategorizeInReviewUseCase {
 		else {
 			transactionRepository.save(decided);
 		}
-		String name = payeeRepository.book().nameOf(decided).name();
+		String name = reclassifier.classifier().nameOf(decided).name();
 		String remembered = switch (scope) {
 			case ONLY_THIS -> "";
 			case PAYEE -> " · lembrar para " + Labels.payee(payee);

@@ -10,7 +10,7 @@ import dev.financas.domain.transaction.Transaction;
  * Um gasto que se repete todo mes.
  *
  * @param groupKey        o que se repete: a regra que da nome, o favorecido ou a chave
- *                        do extrato (ver {@code PayeeBook#groupKeyOf})
+ *                        do extrato (ver {@code Classifier#groupKeyOf})
  * @param latest          a ocorrencia mais recente (nome, categoria atual)
  * @param typicalAmount   valor tipico por mes (positivo): a mediana dos meses
  * @param months          meses em que apareceu, em ordem
