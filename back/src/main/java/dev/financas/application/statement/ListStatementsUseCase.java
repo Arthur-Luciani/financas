@@ -34,7 +34,7 @@ public class ListStatementsUseCase {
 			.sorted(Comparator.comparing(Statement::period).reversed())
 			.map(s -> new Entry(s.id(), s.account(), s.period(), s.importedAt(),
 					transactionRepository.findByStatement(s.id()).size(),
-					statementRepository.findFile(s.id()).isPresent()))
+					statementRepository.hasFile(s.id())))
 			.toList();
 	}
 }

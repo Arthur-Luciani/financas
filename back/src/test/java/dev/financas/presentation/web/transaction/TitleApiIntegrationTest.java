@@ -64,9 +64,9 @@ class TitleApiIntegrationTest {
 
 		// vazio volta ao favorecido; nome longo demais e recusado
 		assertThat(setTitle(client, id(salary), "").get("name")).isEqualTo("FULANO DE TAL");
-		HttpStatusCode tooLong = client.put()
-			.uri("/api/transactions/" + id(salary) + "/name")
-			.body(Map.of("name", "x".repeat(61), "scope", "ONLY_THIS"))
+		HttpStatusCode tooLong = client.post()
+			.uri("/api/transactions/" + id(salary) + "/correction")
+			.body(Map.of("name", "x".repeat(61), "nameScope", "ONLY_THIS", "extraordinary", false, "updateRule", false))
 			.exchange((req, res) -> res.getStatusCode());
 		assertThat(tooLong.value()).isEqualTo(400);
 
@@ -87,13 +87,19 @@ class TitleApiIntegrationTest {
 		assertThat(find(client, "Pessoa Exemplo").get("title")).isEqualTo("Presente");
 	}
 
+	/** Da nome pela correcao da sidebar (so o nome) e devolve a transacao como fica. */
 	private static Map<String, Object> setTitle(RestClient client, long id, String title) {
-		return client.put()
-			.uri("/api/transactions/" + id + "/name")
-			.body(Map.of("name", title, "scope", "ONLY_THIS"))
+		client.post()
+			.uri("/api/transactions/" + id + "/correction")
+			.body(Map.of("name", title, "nameScope", "ONLY_THIS", "extraordinary", false, "updateRule", false))
+			.retrieve()
+			.toBodilessEntity();
+		List<Map<String, Object>> all = client.get()
+			.uri("/api/transactions?period=2026-08")
 			.retrieve()
 			.body(new ParameterizedTypeReference<>() {
 			});
+		return all.stream().filter(t -> ((Number) t.get("id")).longValue() == id).findFirst().orElseThrow();
 	}
 
 	private static Map<String, Object> review(RestClient client, long id, String title) {

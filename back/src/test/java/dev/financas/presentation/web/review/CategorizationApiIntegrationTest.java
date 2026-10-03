@@ -82,9 +82,9 @@ class CategorizationApiIntegrationTest {
 		assertThat(names(summary(client, "2026-08"))).containsExactly("Sem categoria", "Mercado");
 
 		// corrigir a regra: MERCADO EXEMPLO passa a ser Compras
-		client.patch()
-			.uri("/api/transactions/" + idOf(mercado))
-			.body(Map.of("categoryId", COMPRAS, "extraordinary", false, "updateRule", true))
+		client.post()
+			.uri("/api/transactions/" + idOf(mercado) + "/correction")
+			.body(Map.of("nameScope", "ONLY_THIS", "categoryId", COMPRAS, "extraordinary", false, "updateRule", true))
 			.retrieve()
 			.toBodilessEntity();
 		assertThat(names(summary(client, "2026-08"))).containsExactly("Sem categoria", "Compras");

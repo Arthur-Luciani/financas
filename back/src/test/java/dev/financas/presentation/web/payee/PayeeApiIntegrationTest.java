@@ -136,13 +136,19 @@ class PayeeApiIntegrationTest {
 		return result.get("changed");
 	}
 
+	/** Da nome pela correcao da sidebar (so o nome) e devolve a transacao como fica. */
 	private static Map<String, Object> rename(RestClient client, long id, String name, String scope) {
-		return client.put()
-			.uri("/api/transactions/" + id + "/name")
-			.body(Map.of("name", name, "scope", scope))
+		client.post()
+			.uri("/api/transactions/" + id + "/correction")
+			.body(Map.of("name", name, "nameScope", scope, "extraordinary", false, "updateRule", false))
+			.retrieve()
+			.toBodilessEntity();
+		List<Map<String, Object>> all = client.get()
+			.uri("/api/transactions?period=2026-08")
 			.retrieve()
 			.body(new ParameterizedTypeReference<>() {
 			});
+		return all.stream().filter(t -> ((Number) t.get("id")).longValue() == id).findFirst().orElseThrow();
 	}
 
 	private static Map<String, Object> review(RestClient client, long id, long categoryId, boolean remember,

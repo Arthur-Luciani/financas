@@ -212,22 +212,9 @@ export class TransactionApi {
     return this.http.put<Transaction>(`/api/transactions/${id}/note`, { note });
   }
 
-  /** Da nome a transacao (`ONLY_THIS`) ou apelido ao favorecido (`PAYEE`); vazio tira. */
-  rename(id: number, name: string, scope: NameScope): Observable<Transaction> {
-    return this.http.put<Transaction>(`/api/transactions/${id}/name`, { name, scope });
-  }
-
   summary(period: string): Observable<MonthSummary> {
     return this.http.get<MonthSummary>('/api/transactions/summary', {
       params: new HttpParams().set('period', period),
     });
-  }
-
-  /** Corrige a categoria; `updateRule` tambem corrige a regra do favorecido. */
-  recategorize(
-    id: number,
-    change: { categoryId: number; extraordinary: boolean; updateRule: boolean },
-  ): Observable<{ changed: number }> {
-    return this.http.patch<{ changed: number }>(`/api/transactions/${id}`, change);
   }
 }

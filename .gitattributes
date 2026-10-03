@@ -1,0 +1,11 @@
+# Texto sempre em LF, no repositorio e na copia de trabalho (o core.autocrlf do Windows
+# ficava convertendo para CRLF e avisando a cada commit). O .bat roda no cmd: CRLF.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+*.png binary
+*.jpg binary
+*.ico binary
+*.pdf binary
+*.jar binary

@@ -561,4 +561,5 @@ usa a palavra "saldo".
 ADRs: 0001 (arquitetura e fonte de dados) · 0002 (categorização e regras) ·
 0003 (subcategorias) · 0004 (Cofre e arquitetura da informação) · 0005 (formato pelo
 conteúdo) · 0006 (anotações) · 0007 (recorrentes) · 0008 (favorecidos e nomes) ·
-0009 (valor com sinal, backup e migrações) · 0010 (fatos e decisões).
+0009 (valor com sinal, backup e migrações) · 0010 (fatos e decisões) · 0011 (base visual,
+esconder valores, movimento e Conta).

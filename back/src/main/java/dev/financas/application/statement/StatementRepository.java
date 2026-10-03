@@ -29,4 +29,7 @@ public interface StatementRepository {
 
 	/** O arquivo guardado do extrato; vazio se o mes foi importado antes de guardar. */
 	Optional<byte[]> findFile(long statementId);
+
+	/** O arquivo do extrato esta guardado? (sem carregar o PDF) */
+	boolean hasFile(long statementId);
 }

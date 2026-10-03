@@ -6,10 +6,8 @@ import java.util.List;
 import java.util.Map;
 
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -34,7 +32,6 @@ public class TransactionController {
 	private final ListTransactionsUseCase listTransactionsUseCase;
 	private final GetMonthSummaryUseCase getMonthSummaryUseCase;
 	private final RecategorizeUseCase recategorizeUseCase;
-	private final RenameUseCase renameUseCase;
 	private final GetPayeeBookUseCase getPayeeBookUseCase;
 	private final AddRuleUseCase addRuleUseCase;
 	private final CorrectTransactionUseCase correctTransactionUseCase;
@@ -42,12 +39,11 @@ public class TransactionController {
 
 	public TransactionController(ListTransactionsUseCase listTransactionsUseCase,
 			GetMonthSummaryUseCase getMonthSummaryUseCase, RecategorizeUseCase recategorizeUseCase,
-			RenameUseCase renameUseCase, GetPayeeBookUseCase getPayeeBookUseCase, AddRuleUseCase addRuleUseCase,
+			GetPayeeBookUseCase getPayeeBookUseCase, AddRuleUseCase addRuleUseCase,
 			CorrectTransactionUseCase correctTransactionUseCase, ChangeRecorder recorder) {
 		this.listTransactionsUseCase = listTransactionsUseCase;
 		this.getMonthSummaryUseCase = getMonthSummaryUseCase;
 		this.recategorizeUseCase = recategorizeUseCase;
-		this.renameUseCase = renameUseCase;
 		this.getPayeeBookUseCase = getPayeeBookUseCase;
 		this.addRuleUseCase = addRuleUseCase;
 		this.correctTransactionUseCase = correctTransactionUseCase;
@@ -65,17 +61,6 @@ public class TransactionController {
 	@GetMapping("/summary")
 	public MonthSummaryResponse summary(@RequestParam YearMonth period) {
 		return MonthSummaryResponse.from(getMonthSummaryUseCase.execute(period), getPayeeBookUseCase.execute());
-	}
-
-	/**
-	 * Corrige a categoria de uma transacao. {@code updateRule = true} tambem corrige a
-	 * regra do favorecido e as transacoes que a seguem. Responde quantas mudaram.
-	 */
-	@PatchMapping("/{id}")
-	public ChangeResponse recategorize(@PathVariable long id, @RequestBody RecategorizeRequest request) {
-		int changed = recategorizeUseCase.execute(new RecategorizeUseCase.Command(id, request.categoryId(),
-				request.extraordinary(), request.updateRule()));
-		return new ChangeResponse(changed, recorder.lastBatchId());
 	}
 
 	/**
@@ -107,7 +92,7 @@ public class TransactionController {
 	}
 
 	/**
-	 * A correcao da gaveta numa acao so (nome e categoria juntos, um lote so no historico):
+	 * A correcao da sidebar numa acao so (nome e categoria juntos, um lote so no historico):
 	 * {@code name} nulo nao mexe no nome; {@code categoryId} nulo nao mexe na categoria.
 	 */
 	@PostMapping("/{id}/correction")
@@ -124,22 +109,5 @@ public class TransactionController {
 
 	public record AddRuleRequest(BigDecimal amountMin, BigDecimal amountMax, String description, String title,
 			Long categoryId, Boolean extraordinary) {
-	}
-
-	/**
-	 * Da nome a uma transacao: {@code {"name": "Churrasco", "scope": "ONLY_THIS"}} vale so
-	 * para ela; {@code "scope": "PAYEE"} vira o apelido do favorecido. Vazio tira o nome.
-	 */
-	@PutMapping("/{id}/name")
-	public TransactionResponse rename(@PathVariable long id, @RequestBody RenameRequest request) {
-		RenameUseCase.Scope scope = request.scope() == null ? RenameUseCase.Scope.ONLY_THIS : request.scope();
-		return TransactionResponse.from(renameUseCase.execute(id, request.name(), scope),
-				getPayeeBookUseCase.execute());
-	}
-
-	public record RenameRequest(String name, RenameUseCase.Scope scope) {
-	}
-
-	public record RecategorizeRequest(long categoryId, boolean extraordinary, boolean updateRule) {
 	}
 }
