@@ -1,10 +1,7 @@
 package dev.financas.application.payee;
 
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.NoSuchElementException;
-import java.util.Objects;
 
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,13 +14,12 @@ import dev.financas.application.rule.Reclassifier;
 import dev.financas.application.rule.RuleRepository;
 import dev.financas.domain.payee.Payee;
 import dev.financas.domain.payee.PayeeBook;
-import dev.financas.domain.rule.Classifier;
 import dev.financas.domain.rule.Rule;
 import dev.financas.domain.transaction.Counterparty;
 
 /**
- * Casos de uso da tela Favorecidos: cadastrar uma chave do extrato, editar o cadastro e as
- * regras do favorecido, juntar e separar nomes. Toda mudanca reaplica o cadastro nas
+ * Casos de uso da tela Favorecidos: cadastrar uma chave do extrato, editar o cadastro,
+ * juntar e separar nomes (as regras ficam na tela Regras, ADR-0012). Toda mudanca reaplica o cadastro nas
  * transacoes alcancadas ({@link Reclassifier}) e devolve quantas mudaram.
  */
 @Component
@@ -78,61 +74,6 @@ public class EditPayeeUseCase {
 		payeeRepository.save(find(payeeId).withNickname(changes.nickname(), now)
 			.withDefaultCategory(changes.defaultCategoryId(), now)
 			.withSelf(changes.self(), now));
-		return reclassifier.reapply().size();
-	}
-
-	/**
-	 * Troca as regras do favorecido (as que tem ele como condicao), na ordem dada, e reaplica
-	 * o cadastro. As que vem com id sao editadas no lugar; as sem id sao criadas; as que
-	 * faltam sao excluidas. O bloco do favorecido fica onde estava a primeira regra dele na
-	 * lista geral (ou no topo, se ele nao tinha nenhuma), e a lista e renumerada.
-	 */
-	@Transactional
-	public int setRules(long payeeId, List<Rule> rules) {
-		return recorder.within(ChangeCause.PAYEE, () -> setRulesRecorded(payeeId, rules));
-	}
-
-	private int setRulesRecorded(long payeeId, List<Rule> rules) {
-		rules.stream()
-			.map(Rule::categoryId)
-			.filter(Objects::nonNull)
-			.forEach(categoryRepository::findActive);
-		Payee payee = find(payeeId);
-		recorder.describe("Regras de " + Labels.payee(payee));
-		Classifier classifier = reclassifier.classifier();
-		List<Rule> own = rules.stream().map(r -> r.withPayee(payeeId)).toList();
-		for (Rule rule : own) {
-			if (classifier.onlyIdentifiesGeneric(rule)) {
-				throw new IllegalArgumentException(
-						"Favorecido genérico agrega compras diferentes: acrescente uma condição (valor, descrição…)");
-			}
-		}
-
-		List<Rule> all = new ArrayList<>(classifier.rules());
-		int at = 0;
-		for (int i = 0; i < all.size(); i++) {
-			if (Objects.equals(all.get(i).payeeId(), payeeId)) {
-				at = i;
-				break;
-			}
-		}
-		List<Long> kept = own.stream().map(Rule::id).filter(Objects::nonNull).toList();
-		for (Rule old : all) {
-			if (Objects.equals(old.payeeId(), payeeId) && !kept.contains(old.id())) {
-				ruleRepository.deleteById(old.id());
-			}
-		}
-		List<Rule> others = all.stream().filter(r -> !Objects.equals(r.payeeId(), payeeId)).toList();
-		List<Rule> ordered = new ArrayList<>(others.subList(0, Math.min(at, others.size())));
-		ordered.addAll(own);
-		ordered.addAll(others.subList(Math.min(at, others.size()), others.size()));
-		for (int i = 0; i < ordered.size(); i++) {
-			Rule rule = ordered.get(i);
-			// as do favorecido sempre (podem ter mudado); as outras so se mudaram de lugar
-			if (Objects.equals(rule.payeeId(), payeeId) || rule.priority() != i + 1) {
-				ruleRepository.save(rule.withPriority(i + 1));
-			}
-		}
 		return reclassifier.reapply().size();
 	}
 

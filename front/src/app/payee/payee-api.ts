@@ -71,11 +71,6 @@ export class PayeeApi {
     return this.http.post<{ changed: number; batchId: number | null }>(`/api/payees/${id}/merge`, { key });
   }
 
-  /** Troca as regras do favorecido; a ordem e a prioridade. Com id edita, sem id cria, as que faltam saem. */
-  setRules(id: number, rules: PayeeRule[]): Observable<{ changed: number; batchId: number | null }> {
-    return this.http.put<{ changed: number; batchId: number | null }>(`/api/payees/${id}/rules`, rules);
-  }
-
   /** Separa um nome do extrato. */
   split(id: number, key: string): Observable<{ changed: number; batchId: number | null }> {
     return this.http.delete<{ changed: number; batchId: number | null }>(`/api/payees/${id}/aliases/${encodeURIComponent(key)}`);

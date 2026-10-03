@@ -200,3 +200,7 @@
     grid-template-columns: 1fr;
   }
 }
+
+.push {
+  margin-left: auto;
+}

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -137,9 +138,27 @@ class RuleApiIntegrationTest {
 		assertThat(rules.get(0).get("matchCount")).isEqualTo(2);
 		assertThat(entry(client).get("descriptions")).isEqualTo(List.of("PIX ENVIADO"));
 
-		// tirar as regras: o futebol perde nome e categoria (volta para a revisao)
-		long payee = ((Number) entry(client).get("id")).longValue();
-		assertThat(changed(client.put().uri("/api/payees/" + payee + "/rules").body(List.of()))).isEqualTo(2);
+		// a tela Regras lista o futebol com quantas o seguem; desligar tira nome e categoria
+		List<Map<String, Object>> all = client.get()
+			.uri("/api/rules")
+			.retrieve()
+			.body(new ParameterizedTypeReference<>() {
+			});
+		Map<?, ?> listed = all.stream()
+			.map(e -> (Map<?, ?>) e.get("rule"))
+			.filter(r -> "Futebol".equals(r.get("title")))
+			.findFirst()
+			.orElseThrow();
+		assertThat(listed.get("matchCount")).isEqualTo(2);
+		Map<String, Object> off = new HashMap<>(Map.of("payeeId", listed.get("payeeId"), "direction", "OUT",
+				"amountMin", 55, "amountMax", 65, "title", "Futebol", "categoryId", HOBBIES, "enabled", false));
+		assertThat(changed(client.put().uri("/api/rules/" + listed.get("id")).body(off))).isEqualTo(2);
+		assertThat(find(client, "2026-08", "-60.0").get("categoryId")).isNull();
+		off.put("enabled", true);
+		assertThat(changed(client.put().uri("/api/rules/" + listed.get("id")).body(off))).isEqualTo(2);
+
+		// excluir as regras: o futebol perde nome e categoria (volta para a revisao)
+		assertThat(changed(client.delete().uri("/api/rules/" + listed.get("id")))).isEqualTo(2);
 		assertThat(find(client, "2026-08", "-60.0").get("categoryId")).isNull();
 		assertThat(find(client, "2026-08", "-60.0").get("name")).isEqualTo("Pessoa Exemplo");
 
@@ -156,7 +175,8 @@ class RuleApiIntegrationTest {
 		salaryRule.put("amountMin", 1500);
 		salaryRule.put("amountMax", 2500);
 		salaryRule.put("title", "Salário");
-		client.put().uri("/api/payees/" + fulano + "/rules").body(List.of(salaryRule)).retrieve().toBodilessEntity();
+		salaryRule.put("payeeId", fulano);
+		client.post().uri("/api/rules").body(salaryRule).retrieve().toBodilessEntity();
 		Map<String, Object> salary = find(client, "2026-08", "2000.0");
 		assertThat(salary.get("name")).isEqualTo("Salário");
 		assertThat(salary.get("categorySource")).isEqualTo("AUTO");
@@ -327,6 +347,18 @@ class RuleApiIntegrationTest {
 			});
 		assertThat(list(deleting, "changes")).extracting(c -> c.get("pendingAfter")).containsExactlyInAnyOrder(false,
 				true);
+
+		// reordenar: a da padaria passa a vir antes da de cima, e o Pix do centro volta para ela
+		List<Map<String, Object>> rules = client.get()
+			.uri("/api/rules")
+			.retrieve()
+			.body(new ParameterizedTypeReference<>() {
+			});
+		List<Object> ids = new ArrayList<>(rules.stream().map(e -> ((Map<?, ?>) e.get("rule")).get("id")).toList());
+		ids.remove(padariaRule.get("id"));
+		ids.add(ids.indexOf(wideRule.get("id")), padariaRule.get("id"));
+		assertThat(changed(client.put().uri("/api/rules/order").body(ids))).isEqualTo(1);
+		assertThat(find(client, "2026-06", "-35.0").get("categoryId")).isEqualTo((int) HOBBIES);
 	}
 
 	private static Map<String, Object> preview(RestClient client, long id, Map<String, Object> body) {
@@ -338,7 +370,7 @@ class RuleApiIntegrationTest {
 			});
 	}
 
-	private static int changed(RestClient.RequestBodySpec request) {
+	private static int changed(RestClient.RequestHeadersSpec<?> request) {
 		Map<String, Integer> result = request.retrieve().body(new ParameterizedTypeReference<>() {
 		});
 		return result.get("changed");

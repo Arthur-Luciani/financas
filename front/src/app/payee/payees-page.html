@@ -94,65 +94,21 @@
               <div class="rules">
                 <div class="rules-head">
                   <span class="section-title">Regras</span>
-                  <span class="hint">A primeira que casar vale; o que ela não define vem do apelido e da categoria padrão.</span>
+                  @if (e.id !== null) {
+                    <a class="link-btn" routerLink="/regras" [queryParams]="{ favorecido: e.id }">
+                      {{ e.rules.length > 0 ? 'Ver e editar em Regras' : 'Criar em Regras' }}
+                    </a>
+                  }
                 </div>
-                @for (r of d.rules; track $index; let i = $index; let first = $first; let last = $last) {
+                @for (r of e.rules; track r.id) {
                   <div class="rule">
                     <span class="rule-cond">{{ describeRule(r) }}</span>
                     <span class="rule-arrow">→</span>
                     <span class="rule-result">{{ ruleResult(r) }}</span>
-                    @if (e.rules[i] && e.rules[i].matchCount !== undefined && describeRule(e.rules[i]) === describeRule(r)) {
-                      <span class="hint">{{ e.rules[i].matchCount }} hoje</span>
-                    }
-                    <span class="rule-actions">
-                      <button class="icon-btn" title="Subir" [disabled]="first" (click)="moveRule(i, -1)">↑</button>
-                      <button class="icon-btn" title="Descer" [disabled]="last" (click)="moveRule(i, 1)">↓</button>
-                      <button class="link-btn muted danger" (click)="removeRule(i)">Excluir</button>
-                    </span>
+                    <span class="hint push">{{ r.matchCount ?? 0 }} hoje</span>
                   </div>
                 } @empty {
-                  <div class="hint">Nenhuma regra. Crie aqui ou pela sidebar da transação ("Regra", com valor ou descrição).</div>
-                }
-                @if (newRule(); as nr) {
-                  <div class="new-rule" animate.enter="anim-expand">
-                    <div class="new-rule-line">
-                      <select class="select small" [value]="nr.direction" (change)="patchNewRule({ direction: $any($event.target).value })">
-                        <option value="OUT" [selected]="nr.direction === 'OUT'">Saída</option>
-                        <option value="IN" [selected]="nr.direction === 'IN'">Entrada</option>
-                        <option value="" [selected]="nr.direction === ''">Entrada ou saída</option>
-                      </select>
-                      <span>de R$</span>
-                      <input class="input small money" inputmode="decimal" placeholder="mín." [value]="nr.amountMin" (input)="patchNewRule({ amountMin: $any($event.target).value })" />
-                      <span>a</span>
-                      <input class="input small money" inputmode="decimal" placeholder="máx." [value]="nr.amountMax" (input)="patchNewRule({ amountMax: $any($event.target).value })" />
-                      <select class="select small" [value]="nr.description" (change)="patchNewRule({ description: $any($event.target).value })">
-                        <option value="">qualquer descrição</option>
-                        @for (desc of e.descriptions; track desc) {
-                          <option [value]="desc" [selected]="nr.description === desc">{{ desc }}</option>
-                        }
-                      </select>
-                    </div>
-                    <div class="new-rule-line">
-                      <span>→</span>
-                      <input class="input small rule-title" [attr.maxlength]="maxNickname" placeholder="Nome (ex.: Futebol)" [value]="nr.title" (input)="patchNewRule({ title: $any($event.target).value })" />
-                      <select class="select small" [value]="nr.categoryId" (change)="patchNewRule({ categoryId: $any($event.target).value })">
-                        <option value="">sem categoria</option>
-                        @for (n of categories.tree(); track n.category.id) {
-                          <option [value]="'' + n.category.id" [selected]="nr.categoryId === '' + n.category.id">{{ n.category.name }}</option>
-                          @for (c of n.children; track c.id) {
-                            <option [value]="'' + c.id" [selected]="nr.categoryId === '' + c.id">{{ n.category.name }} › {{ c.name }}</option>
-                          }
-                        }
-                      </select>
-                      <button class="btn btn-small btn-ghost" (click)="addNewRule()">Pôr na lista</button>
-                      <button class="link-btn" (click)="newRule.set(null)">Cancelar</button>
-                    </div>
-                    @if (newRuleError(); as err) {
-                      <div class="hint warn">{{ err }}</div>
-                    }
-                  </div>
-                } @else {
-                  <button class="link-btn add-rule" (click)="openNewRule()">+ Nova regra</button>
+                  <div class="hint">Nenhuma regra com este favorecido. Crie pela sidebar da transação ou na tela Regras.</div>
                 }
               </div>
 

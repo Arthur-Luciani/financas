@@ -587,6 +587,7 @@ usa a palavra "saldo".
 | favorecido, apelido, "sou eu" | `domain/payee/Payee.java` |
 | regras e de onde vem nome, categoria e extraordinário | `domain/rule/Rule.java`, `Classifier.java`, `application/rule/Reclassifier.java`, `AddRuleUseCase.java` |
 | a prévia de uma regra | `application/rule/RulePreviewer.java` |
+| a tela Regras | `application/rule/EditRuleUseCase.java`, `front/src/app/rule/` |
 | favorecido normalizado e "parece pessoa" | `domain/transaction/Counterparty.java` |
 | o resumo do mês | `application/transaction/GetMonthSummaryUseCase.java` |
 | recorrentes | `domain/recurring/RecurringDetector.java` |

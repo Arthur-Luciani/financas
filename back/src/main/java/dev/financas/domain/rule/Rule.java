@@ -43,8 +43,6 @@ public record Rule(Long id, int priority, boolean enabled, Long payeeId, TextMat
 
 	public Rule {
 		kinds = kinds == null || kinds.isEmpty() ? Set.of() : Set.copyOf(EnumSet.copyOf(kinds));
-		amountMin = amountMin == null ? null : amountMin.stripTrailingZeros();
-		amountMax = amountMax == null ? null : amountMax.stripTrailingZeros();
 		title = title == null || title.isBlank() ? null : title.strip();
 		if (payeeId == null && counterparty == null && description == null && kinds.isEmpty() && direction == null
 				&& amountMin == null && amountMax == null && dayMin == null && dayMax == null) {
