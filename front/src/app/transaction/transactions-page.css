@@ -24,7 +24,7 @@
 .row {
   grid-template-columns: 52px minmax(160px, 1fr) minmax(0, 190px) 100px;
   gap: 16px;
-  padding: 12px;
+  padding: 6px 12px;
 }
 
 .row.pending {

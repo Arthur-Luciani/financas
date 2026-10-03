@@ -198,7 +198,8 @@
 }
 
 .content-inner {
-  max-width: 900px;
+  /* mais largo nas telas de lista; a revisao (tela cheia) tem a sua */
+  max-width: 1080px;
   margin: 0 auto;
 }
 
