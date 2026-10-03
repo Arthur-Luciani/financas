@@ -452,6 +452,91 @@
   color: var(--ink-soft);
 }
 
+/* previa da regra: so a lista rola */
+.preview {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.back-link {
+  align-self: flex-start;
+  border: 0;
+  background: transparent;
+  padding: 0 0 6px;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ok);
+  cursor: pointer;
+}
+
+.pv-title {
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+
+.pv-row {
+  padding: 6px 10px;
+  border-left: 2px solid var(--accent-line);
+  background: var(--surface-sunk);
+}
+
+.pv-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.pv-change {
+  font-size: 12.5px;
+  color: var(--ink-soft);
+}
+
+.pv-section {
+  margin-top: 10px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.pv-hint,
+.pv-note {
+  font-size: 12.5px;
+  color: var(--ink-soft);
+}
+
+.pv-rule,
+.pv-manual {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  font-size: 13px;
+}
+
+.pv-manual {
+  cursor: pointer;
+}
+
+.pv-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pv-count {
+  font-weight: 600;
+}
+
 /* historico: so a lista rola */
 .history-list {
   flex: 1;

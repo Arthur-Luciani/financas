@@ -112,6 +112,10 @@ financas/
   categoria convivem. Regra nova entra no topo da prioridade; salvar a partir de uma
   transação que já segue uma regra edita essa regra. Criar, editar e excluir regra fica no
   histórico e se desfaz.
+- **Prévia da regra (ADR-0012):** antes de salvar, a sidebar diz quantas transações mudam
+  e "Ver o que muda" abre a lista (antes → depois), as regras de que a nova tira
+  transações, as regras acima que continuam pegando (com "Pôr acima") e as transações
+  escolhidas à mão que a regra casa, que podem ser marcadas para passar a segui-la.
 - **Conta (ADR-0011):** o saldo da conta corrente segundo o último extrato importado (com a data e o
   aviso de quando atualiza), a variação no mês, a curva do saldo dia a dia (entradas e
   extraordinários marcados; mês sem extrato aparece como faixa hachurada, e passando o
@@ -142,8 +146,9 @@ financas/
 | `POST` | `/api/payees/{id}/merge` | Junta outro favorecido (ou chave) neste |
 | `DELETE` | `/api/payees/{id}/aliases/{key}` | Separa um nome do extrato |
 | `PUT` | `/api/payees/{id}/rules` | Troca as regras que têm o favorecido como condição (a ordem é a prioridade; com `id` edita, sem cria) |
-| `POST` | `/api/transactions/{id}/rule` | Cria a regra a partir da transação, ou edita a que ela segue (`byPayee`, `counterpartyOp`/`Text`, `descriptionOp`/`Text`, `kinds`, `amountMin`/`Max`, `dayMin`/`Max`, `title`, `categoryId`, `extraordinary`) |
-| `GET` | `/api/transactions/{id}/rule-scope` | Quantas transações o padrão do favorecido alcança (com alguma condição além do favorecido, a regra; mesmos parâmetros do `POST …/rule`) |
+| `POST` | `/api/transactions/{id}/rule` | Cria a regra a partir da transação, ou edita a que ela segue (`byPayee`, `counterpartyOp`/`Text`, `descriptionOp`/`Text`, `kinds`, `amountMin`/`Max`, `dayMin`/`Max`, `title`, `categoryId`, `extraordinary`; da prévia, `adopt` e `aboveRuleId`) |
+| `POST` | `/api/transactions/{id}/rule/preview` | Prévia do que salvar faria, sem gravar: o que muda, de quais regras tira, quais regras acima a escondem e as manuais que casa (sem condição além do favorecido, a prévia do padrão dele) |
+| `POST` | `/api/rules/preview` | A mesma prévia para criar, editar ou excluir (`delete`) uma regra fora da sidebar |
 | `GET` | `/api/categories` | Todas as categorias (inclusive arquivadas), topo primeiro |
 | `POST` | `/api/categories` | Cria categoria (`parentId` = subcategoria) |
 | `PATCH` | `/api/categories/{id}` | Renomeia (`name`) e/ou arquiva/restaura (`archived`) |

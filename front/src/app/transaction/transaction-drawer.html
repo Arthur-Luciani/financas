@@ -52,6 +52,68 @@
             }
           </div>
         }
+        @case ('preview') {
+          <div class="preview" animate.enter="anim-fade-in">
+            <button class="back-link" (click)="tab.set('main')">← Voltar para a regra</button>
+            @if (preview(); as p) {
+              <div class="pv-title">{{ countText() }}</div>
+              @for (c of p.changes; track c.transactionId) {
+                <div class="pv-row">
+                  <div class="pv-head">
+                    <span>{{ dayMonth(c.date) }} · {{ c.nameAfter }}</span>
+                    <app-money [value]="c.amount" signed />
+                  </div>
+                  @for (line of previewChange(c); track line) {
+                    <div class="pv-change" [class.warn]="c.pendingAfter">{{ line }}</div>
+                  }
+                </div>
+              } @empty {
+                <div class="muted">Nenhuma transação muda de nome, categoria ou extraordinário.</div>
+              }
+
+              @if (p.takenFrom.length > 0) {
+                <div class="pv-section">Tira transações de outras regras</div>
+                @for (r of p.takenFrom; track r.ruleId) {
+                  <div class="pv-rule">
+                    <span class="pv-label">{{ mask(r.label) }}</span>
+                    <span class="pv-count">{{ r.count }}</span>
+                  </div>
+                }
+              }
+
+              @if (p.shadowedBy.length > 0) {
+                <div class="pv-section">Regras acima continuam pegando</div>
+                @for (r of p.shadowedBy; track r.ruleId) {
+                  <div class="pv-rule">
+                    <span class="pv-label">{{ mask(r.label) }}</span>
+                    <span class="pv-count">{{ r.count }}</span>
+                    <button class="link-btn" (click)="above.set(r.ruleId)">Pôr acima</button>
+                  </div>
+                }
+              }
+              @if (above() !== null) {
+                <div class="pv-note">
+                  Vai entrar acima da regra escolhida.
+                  <button class="link-btn" (click)="above.set(null)">Desfazer</button>
+                </div>
+              }
+
+              @if (p.manual.length > 0) {
+                <div class="pv-section">Escolhidas à mão que a regra casa</div>
+                <div class="pv-hint">Não mudam, a não ser que você marque para seguirem a regra.</div>
+                @for (m of p.manual; track m.transactionId) {
+                  <label class="pv-manual">
+                    <input type="checkbox" [checked]="adopt().has(m.transactionId)" (change)="toggleAdopt(m.transactionId)" />
+                    <span class="pv-label">{{ dayMonth(m.date) }} · {{ m.name }} · {{ categories.label(m.categoryId) }}</span>
+                    <app-money [value]="m.amount" signed />
+                  </label>
+                }
+              }
+            } @else {
+              <app-skeleton kind="lines" [rows]="4" />
+            }
+          </div>
+        }
         @case ('hist') {
           <div class="history-list" animate.enter="anim-fade-in">
             @if (entries(); as list) {
@@ -218,11 +280,15 @@
                       <span class="warn">{{ problem }}</span>
                     } @else {
                       <span>{{ countText() }}</span>
-                      @if (!t.rememberByDefault && !hasCondition()) {
+                      @if (attention()) {
+                        <span class="warn"> · confira a prévia</span>
+                      } @else if (!t.rememberByDefault && !hasCondition()) {
                         <span class="warn"> · parece uma pessoa: confira se é sempre a mesma coisa</span>
                       }
+                      @if (preview()) {
+                        <button class="link link-btn" (click)="tab.set('preview')">Ver o que muda ›</button>
+                      }
                     }
-                    <a class="link" routerLink="/favorecidos" (click)="close()">Ver em Favorecidos</a>
                   </div>
                 </div>
               }
@@ -237,7 +303,7 @@
     }
 
     <div class="actions">
-      @if (tab() === 'main') {
+      @if (tab() === 'main' || tab() === 'preview') {
         <button class="btn" [class.idle]="!dirty()" [disabled]="!canSave()" (click)="save()">{{ saveLabel() }}</button>
         <button class="btn btn-ghost" (click)="close()">{{ dirty() ? 'Cancelar' : 'Fechar' }}</button>
         @if (!infoOnly()) {

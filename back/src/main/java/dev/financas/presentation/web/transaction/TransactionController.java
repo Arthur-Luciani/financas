@@ -3,7 +3,6 @@ package dev.financas.presentation.web.transaction;
 import java.math.BigDecimal;
 import java.time.YearMonth;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 import org.springframework.web.bind.annotation.GetMapping;
@@ -17,10 +16,10 @@ import org.springframework.web.bind.annotation.RestController;
 import dev.financas.application.history.ChangeRecorder;
 import dev.financas.application.rule.AddRuleUseCase;
 import dev.financas.application.rule.GetClassifierUseCase;
+import dev.financas.application.rule.RulePreviewer;
 import dev.financas.application.transaction.CorrectTransactionUseCase;
 import dev.financas.application.transaction.GetMonthSummaryUseCase;
 import dev.financas.application.transaction.ListTransactionsUseCase;
-import dev.financas.application.transaction.RecategorizeUseCase;
 import dev.financas.application.transaction.RenameUseCase;
 import dev.financas.domain.rule.Classifier;
 import dev.financas.domain.rule.TextMatch;
@@ -34,19 +33,17 @@ public class TransactionController {
 
 	private final ListTransactionsUseCase listTransactionsUseCase;
 	private final GetMonthSummaryUseCase getMonthSummaryUseCase;
-	private final RecategorizeUseCase recategorizeUseCase;
 	private final GetClassifierUseCase getClassifierUseCase;
 	private final AddRuleUseCase addRuleUseCase;
 	private final CorrectTransactionUseCase correctTransactionUseCase;
 	private final ChangeRecorder recorder;
 
 	public TransactionController(ListTransactionsUseCase listTransactionsUseCase,
-			GetMonthSummaryUseCase getMonthSummaryUseCase, RecategorizeUseCase recategorizeUseCase,
+			GetMonthSummaryUseCase getMonthSummaryUseCase,
 			GetClassifierUseCase getClassifierUseCase, AddRuleUseCase addRuleUseCase,
 			CorrectTransactionUseCase correctTransactionUseCase, ChangeRecorder recorder) {
 		this.listTransactionsUseCase = listTransactionsUseCase;
 		this.getMonthSummaryUseCase = getMonthSummaryUseCase;
-		this.recategorizeUseCase = recategorizeUseCase;
 		this.getClassifierUseCase = getClassifierUseCase;
 		this.addRuleUseCase = addRuleUseCase;
 		this.correctTransactionUseCase = correctTransactionUseCase;
@@ -67,18 +64,19 @@ public class TransactionController {
 	}
 
 	/**
-	 * Quantas transacoes o escopo vai alcancar, para a tela mostrar antes de salvar:
-	 * {@code {"count": 4}}. Sem condicao alem do favorecido, o padrao do favorecido; com
-	 * alguma (valor, descricao, tipo, dia, ou o nome do extrato no lugar do favorecido), a
-	 * regra (ADR-0012).
+	 * O que salvar a regra da sidebar faria, sem gravar (ADR-0012, item 5): as transacoes que
+	 * mudam, de quais regras ela tira transacoes, quais regras acima a escondem e as manuais
+	 * que ela casa. Sem condicao alem do favorecido, e a previa do padrao dele (categoria
+	 * padrao e apelido).
 	 */
-	@GetMapping("/{id}/rule-scope")
-	public Map<String, Integer> ruleScope(@PathVariable long id, ConditionParams c) {
+	@PostMapping("/{id}/rule/preview")
+	public RulePreviewer.Preview previewRule(@PathVariable long id, @RequestBody AddRuleRequest request) {
+		ConditionParams c = request.condition();
 		if (c.onlyPayee()) {
-			return Map.of("count", recategorizeUseCase.ruleScope(id));
+			return addRuleUseCase.previewPayee(id, request.title(), request.categoryId());
 		}
-		// so a condicao importa para o alcance; o resultado (categoria 0) nao e gravado
-		return Map.of("count", addRuleUseCase.scope(c.toCommand(id, null, 0L, false)));
+		return addRuleUseCase.preview(c.toCommand(id, request.title(), request.categoryId(),
+				Boolean.TRUE.equals(request.extraordinary()), null, request.aboveRuleId()));
 	}
 
 	/**
@@ -88,7 +86,8 @@ public class TransactionController {
 	@PostMapping("/{id}/rule")
 	public ChangeResponse addRule(@PathVariable long id, @RequestBody AddRuleRequest request) {
 		int changed = addRuleUseCase.execute(request.condition()
-			.toCommand(id, request.title(), request.categoryId(), Boolean.TRUE.equals(request.extraordinary())));
+			.toCommand(id, request.title(), request.categoryId(), Boolean.TRUE.equals(request.extraordinary()),
+					request.adopt(), request.aboveRuleId()));
 		return new ChangeResponse(changed, recorder.lastBatchId());
 	}
 
@@ -129,16 +128,22 @@ public class TransactionController {
 					&& amountMax == null && dayMin == null && dayMax == null;
 		}
 
-		AddRuleUseCase.Command toCommand(long id, String title, Long categoryId, boolean extraordinary) {
+		AddRuleUseCase.Command toCommand(long id, String title, Long categoryId, boolean extraordinary,
+				Set<Long> adopt, Long aboveRuleId) {
 			return new AddRuleUseCase.Command(id, payee(), counterpartyOp, counterpartyText, descriptionOp,
-					descriptionText, kinds, amountMin, amountMax, dayMin, dayMax, title, categoryId, extraordinary);
+					descriptionText, kinds, amountMin, amountMax, dayMin, dayMax, title, categoryId, extraordinary,
+					adopt, aboveRuleId);
 		}
 	}
 
+	/**
+	 * A regra da sidebar: condicao, resultado e, saindo da previa, as manuais que passam a
+	 * segui-la ({@code adopt}) e a regra logo abaixo da qual ela entra ({@code aboveRuleId}).
+	 */
 	public record AddRuleRequest(Boolean byPayee, TextMatch.Op counterpartyOp, String counterpartyText,
 			TextMatch.Op descriptionOp, String descriptionText, Set<TransactionKind> kinds, BigDecimal amountMin,
 			BigDecimal amountMax, Integer dayMin, Integer dayMax, String title, Long categoryId,
-			Boolean extraordinary) {
+			Boolean extraordinary, Set<Long> adopt, Long aboveRuleId) {
 
 		ConditionParams condition() {
 			return new ConditionParams(byPayee, counterpartyOp, counterpartyText, descriptionOp, descriptionText, kinds,

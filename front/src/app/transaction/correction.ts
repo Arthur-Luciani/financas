@@ -1,5 +1,5 @@
 import { formatBrl, formatMoneyRaw, parseMoney } from '../shared/format';
-import { KIND_LABELS, NameScope, Rule, RuleCondition, TextOp, Transaction } from './transaction-api';
+import { KIND_LABELS, NameScope, Rule, RuleCondition, RuleRequest, TextOp, Transaction } from './transaction-api';
 
 /**
  * As regras da sidebar de correcao, sem Angular: o rascunho inicial, a condicao digitada,
@@ -445,6 +445,39 @@ export function planSave(t: Transaction, d: Draft): SavePlan {
     correction: { name: withName ? name : null, nameScope: 'PAYEE', categoryId, extraordinary: false, updateRule: categoryId !== null },
     shownName: withName ? name || t.originalName : t.payeeName,
   };
+}
+
+/** A condicao vazia: so "e o favorecido". */
+const ONLY_PAYEE: RuleCondition = {
+  byPayee: true,
+  counterpartyOp: null,
+  counterpartyText: null,
+  descriptionOp: null,
+  descriptionText: null,
+  kinds: null,
+  amountMin: null,
+  amountMax: null,
+  dayMin: null,
+  dayMax: null,
+};
+
+/**
+ * O que pedir a previa (ADR-0012, item 5): a regra que salvar criaria ou editaria, ou -
+ * sem condicao alem do favorecido - o padrao dele (o nome vira apelido; a categoria,
+ * categoria padrao). Null em "So esta" ou com a regra invalida.
+ */
+export function previewRequest(t: Transaction, d: Draft): RuleRequest | null {
+  if (d.mode !== 'rule' || !t.counterpartyKey || ruleProblem(t, d)) {
+    return null;
+  }
+  const plan = planSave(t, d);
+  if (plan.kind === 'rule') {
+    return plan.rule;
+  }
+  if (plan.kind === 'payee') {
+    return { ...ONLY_PAYEE, title: plan.correction.name, categoryId: plan.correction.categoryId, extraordinary: false };
+  }
+  return null;
 }
 
 /**

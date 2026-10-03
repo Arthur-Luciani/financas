@@ -1,7 +1,7 @@
 # ADR-0012: Motor de regras — regra como entidade, prévia, tela Regras e sugestões
 
 ## Status
-Aceito (2026-10-03). Entrega 1 feita; 2 a 4 pendentes. Evolui o ADR-0008 (a `PayeeRule` deixa de ser do favorecido) e
+Aceito (2026-10-03). Entregas 1 e 2 feitas; 3 e 4 pendentes. Evolui o ADR-0008 (a `PayeeRule` deixa de ser do favorecido) e
 retoma o que a revisão da sidebar deixou de fora: regras globais, id estável, tela
 Regras, "contém", extraordinário como ação.
 
@@ -272,8 +272,16 @@ Saem `PUT /api/payees/{id}/rules` e `/rules/order` do favorecido.
    - "favorecido: qualquer um" na sidebar exige outra condição além da direção;
    - a condição de favorecido "contém" vem preenchida com o nome do extrato desta
      transação (não com o trecho comum entre os nomes do favorecido).
-2. **Prévia e conflitos.** `/api/rules/preview`, a lista na sidebar, "escondida por",
-   "pôr acima de" e adoção das manuais.
+2. **Prévia e conflitos** (feita). `RulePreviewer` simula o cadastro antes e depois e
+   compara transação a transação (nome, categoria, extraordinário). A sidebar chama
+   `POST /api/transactions/{id}/rule/preview` a cada mudança do rascunho e mostra "Muda N
+   transações"; "Ver o que muda" abre a prévia numa visão da própria sidebar (a lista rola
+   por dentro). "Pôr acima" e as manuais marcadas vão no salvar (`aboveRuleId`, `adopt`).
+   `POST /api/rules/preview` (criar, editar, excluir) fica pronto para a tela Regras.
+   Diferenças do desenho: o `rule-scope` saiu (a prévia o substitui, inclusive para o
+   padrão do favorecido, que agora também tem prévia); a prévia diz também quantas
+   transações a regra pega (`matchCount`), para a sidebar distinguir "nada muda porque já
+   está assim" de "não pega nada".
 3. **Tela Regras.** `/regras` no menu (perto de Favorecidos e Categorias), reordenar,
    ligar e desligar, excluir com prévia. Favorecidos passa a só apontar para ela.
 4. **Sugestões.** As duas heurísticas na revisão e no aviso da sidebar, e o "não sugerir

@@ -2,7 +2,6 @@ package dev.financas.application.transaction;
 
 import java.time.Instant;
 import java.util.NoSuchElementException;
-import java.util.Set;
 
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -91,24 +90,6 @@ public class RecategorizeUseCase {
 			}
 		}
 		return changed;
-	}
-
-	/**
-	 * Quantas transacoes o escopo "sempre para este favorecido" alcanca: esta mais as que
-	 * seguem o cadastro e as pendentes, com qualquer nome do extrato do favorecido. E o
-	 * numero que a tela mostra antes de salvar; 0 se a transacao nao tem favorecido.
-	 */
-	public int ruleScope(long transactionId) {
-		Transaction transaction = find(transactionId);
-		String key = transaction.counterpartyKey();
-		if (key == null) {
-			return 0;
-		}
-		Set<String> keys = payeeRepository.findByKey(key).map(Payee::aliases).map(Set::copyOf).orElse(Set.of(key));
-		return 1 + (int) reclassifier.followers()
-			.stream()
-			.filter(t -> !t.id().equals(transaction.id()) && keys.contains(t.counterpartyKey()))
-			.count();
 	}
 
 	private Transaction find(long id) {
