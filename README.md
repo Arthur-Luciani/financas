@@ -101,7 +101,7 @@ financas/
   que o churrasco vire futebol. Na sidebar, "Regra" com condição de valor (igual, entre,
   até, a partir de) e/ou de descrição dá nome e categoria; na revisão, o `L`
   alterna entre não lembrar, lembrar para o favorecido e lembrar quando for o mesmo valor.
-  Na tela Favorecidos dá para criar, reordenar e excluir as regras do favorecido. Faixa
+  Na tela Favorecidos aparecem as regras do favorecido (editar é na tela Regras). Faixa
   serve para o salário, que varia com os descontos. Os recorrentes agrupam pela regra: o
   futebol é um recorrente próprio.
 - **Motor de regras (ADR-0012):** a regra não pertence mais a um favorecido. O favorecido
@@ -112,6 +112,12 @@ financas/
   categoria convivem. Regra nova entra no topo da prioridade; salvar a partir de uma
   transação que já segue uma regra edita essa regra. Criar, editar e excluir regra fica no
   histórico e se desfaz.
+- **Tela Regras (ADR-0012):** todas as regras numa lista só, em ordem, cada uma em prosa
+  ("JP Batera · descrição é PIX ENVIADO · saída · R$ 390 → Aula Bateria"), com quantas
+  transações a seguem e o último mês. Dá para subir e descer, ligar e desligar, criar,
+  editar com qualquer condição (inclusive "qualquer favorecido", tipos e dia do mês) vendo a
+  prévia, e excluir vendo o que volta para a revisão. Da tela Favorecidos, "Ver e editar em
+  Regras" abre a lista só com as regras daquele favorecido.
 - **Prévia da regra (ADR-0012):** antes de salvar, a sidebar diz quantas transações mudam
   e "Ver o que muda" abre a lista (antes → depois), as regras de que a nova tira
   transações, as regras acima que continuam pegando (com "Pôr acima") e as transações
@@ -145,9 +151,14 @@ financas/
 | `PUT` | `/api/payees/{id}` | Apelido, categoria padrão e "sou eu" |
 | `POST` | `/api/payees/{id}/merge` | Junta outro favorecido (ou chave) neste |
 | `DELETE` | `/api/payees/{id}/aliases/{key}` | Separa um nome do extrato |
-| `PUT` | `/api/payees/{id}/rules` | Troca as regras que têm o favorecido como condição (a ordem é a prioridade; com `id` edita, sem cria) |
 | `POST` | `/api/transactions/{id}/rule` | Cria a regra a partir da transação, ou edita a que ela segue (`byPayee`, `counterpartyOp`/`Text`, `descriptionOp`/`Text`, `kinds`, `amountMin`/`Max`, `dayMin`/`Max`, `title`, `categoryId`, `extraordinary`; da prévia, `adopt` e `aboveRuleId`) |
 | `POST` | `/api/transactions/{id}/rule/preview` | Prévia do que salvar faria, sem gravar: o que muda, de quais regras tira, quais regras acima a escondem e as manuais que casa (sem condição além do favorecido, a prévia do padrão dele) |
+| `GET` | `/api/rules` | Todas as regras em ordem, em prosa, com quantas transações seguem cada uma e o último mês |
+| `GET` | `/api/rules/payees` | Favorecidos cadastrados, para a condição "favorecido é" |
+| `POST` | `/api/rules` | Cria uma regra no topo |
+| `PUT` | `/api/rules/{id}` | Edita no lugar (`enabled` liga e desliga) |
+| `DELETE` | `/api/rules/{id}` | Exclui |
+| `PUT` | `/api/rules/order` | Nova ordem (os ids de todas, a primeira vale antes) |
 | `POST` | `/api/rules/preview` | A mesma prévia para criar, editar ou excluir (`delete`) uma regra fora da sidebar |
 | `GET` | `/api/categories` | Todas as categorias (inclusive arquivadas), topo primeiro |
 | `POST` | `/api/categories` | Cria categoria (`parentId` = subcategoria) |

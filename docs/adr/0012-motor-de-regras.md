@@ -1,7 +1,7 @@
 # ADR-0012: Motor de regras — regra como entidade, prévia, tela Regras e sugestões
 
 ## Status
-Aceito (2026-10-03). Entregas 1 e 2 feitas; 3 e 4 pendentes. Evolui o ADR-0008 (a `PayeeRule` deixa de ser do favorecido) e
+Aceito (2026-10-03). Entregas 1 a 3 feitas; a 4 está pendente. Evolui o ADR-0008 (a `PayeeRule` deixa de ser do favorecido) e
 retoma o que a revisão da sidebar deixou de fora: regras globais, id estável, tela
 Regras, "contém", extraordinário como ação.
 
@@ -282,8 +282,16 @@ Saem `PUT /api/payees/{id}/rules` e `/rules/order` do favorecido.
    padrão do favorecido, que agora também tem prévia); a prévia diz também quantas
    transações a regra pega (`matchCount`), para a sidebar distinguir "nada muda porque já
    está assim" de "não pega nada".
-3. **Tela Regras.** `/regras` no menu (perto de Favorecidos e Categorias), reordenar,
-   ligar e desligar, excluir com prévia. Favorecidos passa a só apontar para ela.
+3. **Tela Regras** (feita). `/regras` no menu, depois de Favorecidos. Lista em ordem com
+   a regra em prosa, quantas transações a seguem (nome, categoria ou extraordinário) e o
+   último mês; subir e descer (só com a lista inteira na tela, sem filtro), ligar e
+   desligar, editor no lugar com a prévia, excluir com a prévia da exclusão. Favorecidos
+   mostra as regras do favorecido só para ler e leva para `/regras?favorecido={id}`; o
+   `PUT /api/payees/{id}/rules` saiu. Diferenças do desenho: a busca é por texto (a prosa
+   da regra e a categoria), não um filtro por categoria; as manuais que casam aparecem na
+   prévia da tela só como contagem (adotar continua sendo pela sidebar); reordenar é por
+   ↑/↓, sem arrastar. A tela é carregada sob demanda (assim como o catálogo de
+   componentes), para o pacote inicial ficar abaixo do orçamento de 500 kB.
 4. **Sugestões.** As duas heurísticas na revisão e no aviso da sidebar, e o "não sugerir
    de novo".
 

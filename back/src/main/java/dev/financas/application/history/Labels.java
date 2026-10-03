@@ -91,8 +91,13 @@ public final class Labels {
 	/** "55", "3500 a 4500", "a partir de 100", "até 30". */
 	private static String amount(BigDecimal min, BigDecimal max) {
 		if (min != null && max != null) {
-			return min.compareTo(max) == 0 ? min.toPlainString() : min.toPlainString() + " a " + max.toPlainString();
+			return min.compareTo(max) == 0 ? plain(min) : plain(min) + " a " + plain(max);
 		}
-		return min != null ? "a partir de " + min.toPlainString() : "até " + max.toPlainString();
+		return min != null ? "a partir de " + plain(min) : "até " + plain(max);
+	}
+
+	/** "55" e nao "55.00" nem "5.5E+1". */
+	private static String plain(BigDecimal value) {
+		return value.stripTrailingZeros().toPlainString();
 	}
 }

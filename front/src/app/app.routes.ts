@@ -5,7 +5,6 @@ import { CategoriesPage } from './category/categories-page';
 import { AccountPage } from './account/account-page';
 import { ActivityPage } from './history/activity-page';
 import { StatementsPage } from './statement/statements-page';
-import { ComponentsPage } from './shared/ui/components-page';
 import { PayeesPage } from './payee/payees-page';
 import { RecurringPage } from './recurring/recurring-page';
 import { ReviewPage } from './review/review-page';
@@ -25,9 +24,11 @@ export const routes: Routes = [
   { path: 'conta', component: AccountPage, title: 'Conta' },
   { path: 'categorias', component: CategoriesPage, title: 'Categorias' },
   { path: 'favorecidos', component: PayeesPage, title: 'Favorecidos' },
+  // carregada sob demanda: e uma tela de ajuste, fora do caminho do dia a dia
+  { path: 'regras', loadComponent: () => import('./rule/rules-page').then((m) => m.RulesPage), title: 'Regras' },
   { path: 'atividade', component: ActivityPage, title: 'Atividade' },
   // catalogo de componentes (referencia, fora do menu)
-  { path: 'componentes', component: ComponentsPage, title: 'Componentes' },
+  { path: 'componentes', loadComponent: () => import('./shared/ui/components-page').then((m) => m.ComponentsPage), title: 'Componentes' },
   { path: 'extratos', component: StatementsPage, title: 'Extratos' },
   { path: 'transacoes', component: TransactionsPage, title: 'Transações' },
   { path: 'transacoes/:period', component: TransactionsPage, title: 'Transações' },
