@@ -107,6 +107,67 @@ export interface RuleCondition {
   dayMax: number | null;
 }
 
+/**
+ * A regra da sidebar como a API recebe: condicao, resultado e, saindo da previa, as manuais
+ * que passam a segui-la (`adopt`) e a regra logo abaixo da qual ela entra (`aboveRuleId`).
+ */
+export type RuleRequest = RuleCondition & {
+  title: string | null;
+  categoryId: number | null;
+  extraordinary: boolean;
+  adopt?: number[];
+  aboveRuleId?: number | null;
+};
+
+/** Uma transacao que a mudanca no cadastro muda. */
+export interface PreviewChange {
+  transactionId: number;
+  date: string;
+  amount: number;
+  originalName: string;
+  nameBefore: string;
+  nameAfter: string;
+  categoryBefore: number | null;
+  categoryAfter: number | null;
+  extraordinaryBefore: boolean;
+  extraordinaryAfter: boolean;
+  /** fica sem categoria: volta para a revisao */
+  pendingAfter: boolean;
+}
+
+/** Uma regra existente e quantas transacoes ela perde (ou continua pegando). */
+export interface PreviewRuleCount {
+  ruleId: number;
+  priority: number;
+  /** "Matheus · saída · R$ 55 → Futebol" */
+  label: string;
+  count: number;
+}
+
+/** Uma transacao escolhida a mao que a regra casa (nao muda, a nao ser que seja adotada). */
+export interface PreviewManual {
+  transactionId: number;
+  date: string;
+  amount: number;
+  name: string;
+  categoryId: number | null;
+  extraordinary: boolean;
+}
+
+/** A previa de uma mudanca no cadastro (ADR-0012, item 5). */
+export interface RulePreview {
+  /** a regra simulada (-1 = nova); null ao mexer so no favorecido */
+  draftId: number | null;
+  changes: PreviewChange[];
+  /** regras que perdem transacoes para esta */
+  takenFrom: PreviewRuleCount[];
+  /** regras acima que continuam pegando transacoes que esta casaria */
+  shadowedBy: PreviewRuleCount[];
+  manual: PreviewManual[];
+  /** quantas transacoes a regra casa, mudem ou nao (0 ao mexer so no favorecido) */
+  matchCount: number;
+}
+
 /** Onde vale o nome: so nesta transacao ou como apelido do favorecido. */
 export type NameScope = 'ONLY_THIS' | 'PAYEE';
 
@@ -205,28 +266,15 @@ export class TransactionApi {
   }
 
   /**
-   * Quantas transacoes o escopo alcanca: sem condicao, o "sempre para este favorecido";
-   * com condicao, a regra "quando for".
+   * O que salvar a regra faria, sem gravar (ADR-0012): sem condicao alem do favorecido, o
+   * padrao dele (`title` vira apelido, `categoryId` categoria padrao); senao, a regra.
    */
-  ruleScope(id: number, condition?: RuleCondition): Observable<{ count: number }> {
-    let params = new HttpParams();
-    if (condition) {
-      for (const [key, value] of Object.entries(condition)) {
-        if (Array.isArray(value)) {
-          for (const v of value) params = params.append(key, v);
-        } else if (value !== null && value !== undefined && value !== '') {
-          params = params.set(key, value);
-        }
-      }
-    }
-    return this.http.get<{ count: number }>(`/api/transactions/${id}/rule-scope`, { params });
+  previewRule(id: number, rule: RuleRequest): Observable<RulePreview> {
+    return this.http.post<RulePreview>(`/api/transactions/${id}/rule/preview`, rule);
   }
 
   /** A regra da sidebar: cria a partir desta transacao (a direcao e a dela) ou edita a que ela segue. */
-  addRule(
-    id: number,
-    rule: RuleCondition & { title: string | null; categoryId: number | null; extraordinary: boolean },
-  ): Observable<{ changed: number; batchId: number | null }> {
+  addRule(id: number, rule: RuleRequest): Observable<{ changed: number; batchId: number | null }> {
     return this.http.post<{ changed: number; batchId: number | null }>(`/api/transactions/${id}/rule`, rule);
   }
 

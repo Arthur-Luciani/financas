@@ -5,7 +5,7 @@ import { RouterLink } from '@angular/router';
 import { CategoryStore } from '../category/category-store';
 import { OverviewStore } from '../overview/overview-store';
 import { formatBrl, formatDayMonth, formatMoneyRaw, maskAmounts } from '../shared/format';
-import { KIND_LABELS, MAX_TITLE_LENGTH, RuleCondition, Transaction, TransactionApi } from './transaction-api';
+import { KIND_LABELS, MAX_TITLE_LENGTH, PreviewChange, RuleCondition, RulePreview, Transaction, TransactionApi } from './transaction-api';
 import * as rules from './correction';
 import { AMOUNT_OPS, AmountOp, DESCRIPTION_OPS, Draft, PAYEE_OPS, SavePlan } from './correction';
 import { CAUSE_LABELS, Decision, HistoryApi, TransactionEntry, formatDateTime } from '../history/history-api';
@@ -59,11 +59,15 @@ export class TransactionDrawer {
   private readonly picker = viewChild(CategoryPicker);
 
   protected readonly draft = signal<Draft | null>(null);
-  /** quantas transacoes a regra muda, com a condicao atual (null enquanto carrega) */
-  protected readonly scopeCount = signal<number | null>(null);
+  /** o que salvar a regra mudaria, com a condicao atual (null enquanto carrega) */
+  protected readonly preview = signal<RulePreview | null>(null);
+  /** manuais que a regra casa e o usuario quer que passem a segui-la */
+  protected readonly adopt = signal<ReadonlySet<number>>(new Set());
+  /** "por acima de": a regra logo abaixo da qual a nova entra; null = no topo / onde estava */
+  protected readonly above = signal<number | null>(null);
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
-  protected readonly tab = signal<'main' | 'raw' | 'hist'>('main');
+  protected readonly tab = signal<'main' | 'raw' | 'hist' | 'preview'>('main');
   /** A linha do tempo (null enquanto carrega). */
   protected readonly entries = signal<TransactionEntry[] | null>(null);
 
@@ -123,8 +127,21 @@ export class TransactionDrawer {
   protected readonly ruleTitle = computed(() => this.with((t, d) => rules.ruleTitle(t, d), null));
   protected readonly ruleProblem = computed(() => this.with((t, d) => rules.ruleProblem(t, d), null));
   protected readonly dirty = computed(() => this.with((t, d) => rules.isDirty(t, d), false));
-  protected readonly saveLabel = computed(() => this.with((t, d) => rules.saveLabel(t, d), 'Nada mudou'));
-  protected readonly canSave = computed(() => this.dirty() && !this.ruleProblem() && !this.saving());
+  protected readonly saveLabel = computed(() => {
+    const label = this.with((t, d) => rules.saveLabel(t, d), 'Nada mudou');
+    // so a previa mudou (manuais adotadas, "por acima de"): salva a regra como esta
+    return label === 'Nada mudou' && (this.adopt().size > 0 || this.above() !== null) ? 'Salvar regra' : label;
+  });
+  protected readonly canSave = computed(
+    () => (this.dirty() || this.adopt().size > 0 || this.above() !== null) && !this.ruleProblem() && !this.saving(),
+  );
+  /** O que pedir a previa; null em "So esta" ou com a regra invalida. */
+  protected readonly previewRequest = computed(() => this.with((t, d) => rules.previewRequest(t, d), null));
+  /** Algo na previa pede atencao: tira de outra regra, e escondida, ou casa com manuais. */
+  protected readonly attention = computed(() => {
+    const p = this.preview();
+    return !!p && (p.takenFrom.length > 0 || p.shadowedBy.length > 0 || p.manual.length > 0);
+  });
 
   /** A transacao segue uma regra com condicao e nao pode ficar sem nenhuma. */
   protected readonly keepsCondition = computed(() => !!this.current()?.matchedRule);
@@ -160,16 +177,24 @@ export class TransactionDrawer {
       const sub = this.history.ofTransaction(t.id).subscribe((list) => this.entries.set(list));
       onCleanup(() => sub.unsubscribe());
     });
-    // quantas a regra muda acompanha a condicao digitada
+    // a previa acompanha o rascunho (condicao, nome, categoria) e o "por acima de"
     effect((onCleanup) => {
       const t = this.current();
-      const c = this.condition();
-      const has = this.hasCondition();
-      this.scopeCount.set(null);
-      if (!t || !c || !t.counterpartyKey || this.conditionError()) {
+      const request = this.previewRequest();
+      const above = this.above();
+      this.preview.set(null);
+      if (!t || !request) {
         return;
       }
-      const sub = this.api.ruleScope(t.id, has ? c : undefined).subscribe((r) => this.scopeCount.set(r.count));
+      const sub = this.api.previewRule(t.id, { ...request, aboveRuleId: above }).subscribe({
+        next: (p) => {
+          this.preview.set(p);
+          // so ficam adotadas as manuais que a regra ainda casa
+          const still = new Set(p.manual.map((m) => m.transactionId));
+          this.adopt.update((ids) => new Set([...ids].filter((id) => still.has(id))));
+        },
+        error: () => this.preview.set(null),
+      });
       onCleanup(() => sub.unsubscribe());
     });
   }
@@ -222,7 +247,9 @@ export class TransactionDrawer {
   private startDraft(t: Transaction): void {
     this.draft.set(rules.startDraft(t));
     this.error.set(null);
-    this.scopeCount.set(null);
+    this.preview.set(null);
+    this.adopt.set(new Set());
+    this.above.set(null);
     this.entries.set(null);
     this.tab.set('main');
   }
@@ -266,11 +293,49 @@ export class TransactionDrawer {
   }
 
   protected countText(): string {
-    const n = this.scopeCount();
-    if (n === null) {
+    const p = this.preview();
+    if (!p) {
       return 'Calculando…';
     }
-    return n === 1 ? 'Muda só esta transação' : `Muda ${n} transações`;
+    const n = p.changes.length + this.adopt().size;
+    if (n === 0) {
+      // a regra pega transacoes que ja estao como ela diz
+      if (p.matchCount === 0) {
+        return 'Não muda nenhuma transação';
+      }
+      return p.matchCount === 1
+        ? 'Nada muda: a transação que ela pega já está assim'
+        : `Nada muda: as ${p.matchCount} que ela pega já estão assim`;
+    }
+    return n === 1 ? 'Muda 1 transação' : `Muda ${n} transações`;
+  }
+
+  /** "Mercado → Lazer", "volta para a revisão", "nome: Futebol", "extraordinária" */
+  protected previewChange(c: PreviewChange): string[] {
+    const out: string[] = [];
+    if (c.categoryBefore !== c.categoryAfter) {
+      const after = c.pendingAfter ? 'volta para a revisão' : this.categories.label(c.categoryAfter);
+      out.push(`${this.categories.label(c.categoryBefore)} → ${after}`);
+    }
+    if (c.nameBefore !== c.nameAfter) {
+      out.push(`nome: ${c.nameBefore} → ${c.nameAfter}`);
+    }
+    if (c.extraordinaryBefore !== c.extraordinaryAfter) {
+      out.push(c.extraordinaryAfter ? 'passa a ser extraordinária' : 'deixa de ser extraordinária');
+    }
+    return out;
+  }
+
+  protected toggleAdopt(id: number): void {
+    this.adopt.update((ids) => {
+      const next = new Set(ids);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
   }
 
   /** O que mudou numa linha do tempo: "Mercado → Lazer", "nome: Futebol", ... */
@@ -303,7 +368,10 @@ export class TransactionDrawer {
     }
     const plan = rules.planSave(t, d);
     this.saving.set(true);
-    const request = plan.kind === 'rule' ? this.api.addRule(t.id, plan.rule) : this.api.correct(t.id, plan.correction);
+    const request =
+      plan.kind === 'rule'
+        ? this.api.addRule(t.id, { ...plan.rule, adopt: [...this.adopt()], aboveRuleId: this.above() })
+        : this.api.correct(t.id, plan.correction);
     request.subscribe({
       next: (r) => this.done(this.toast(t, plan), plan.kind === 'only' ? 'Só esta transação.' : this.changedText(r.changed), r.batchId),
       error: (e: HttpErrorResponse) => this.fail(e),

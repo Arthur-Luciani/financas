@@ -1,4 +1,4 @@
-import { Draft, conditionError, describeCondition, initialMode, isDirty, normalize, planSave, ruleProblem, saveLabel, startDraft } from './correction';
+import { Draft, conditionError, describeCondition, initialMode, isDirty, normalize, planSave, previewRequest, ruleProblem, saveLabel, startDraft } from './correction';
 import { Rule, Transaction } from './transaction-api';
 
 /** Uma transacao de Pix de R$ 60 para Pessoa Exemplo, sem categoria; o teste muda o que precisa. */
@@ -187,6 +187,20 @@ describe('sidebar de correção', () => {
     it('nome igual ao do favorecido não vira nome da regra', () => {
       const plan = planSave(tx(), edit(tx(), { mode: 'rule', amountOp: 'eq', amountA: '60', categoryId: 6 }));
       expect(plan.kind === 'rule' && plan.rule.title).toBeNull();
+    });
+  });
+
+  describe('o que a prévia pede', () => {
+    it('em "Só esta" ou com a regra inválida, nada', () => {
+      expect(previewRequest(tx(), startDraft(tx()))).toBeNull();
+      expect(previewRequest(tx(), edit(tx(), { mode: 'rule', amountOp: 'eq', amountA: 'abc', categoryId: 6 }))).toBeNull();
+    });
+
+    it('com condição, a regra; sem, o padrão do favorecido (nome vira apelido)', () => {
+      const rule = previewRequest(tx(), edit(tx(), { mode: 'rule', amountOp: 'eq', amountA: '60', categoryId: 6 }));
+      expect(rule?.amountMin).toBe(60);
+      const payee = previewRequest(tx(), edit(tx(), { mode: 'rule', name: 'Matheus', categoryId: 9 }));
+      expect(payee).toEqual({ ...ONLY_PAYEE, title: 'Matheus', categoryId: 9, extraordinary: false });
     });
   });
 

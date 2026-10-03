@@ -255,6 +255,9 @@ Pontos que não saltam aos olhos:
   qual regra a transação segue (`matchedRule`: a da categoria, senão a do nome), e criar
   regra a partir de uma transação que já segue uma **edita essa regra no lugar**; senão a
   nova entra no topo. Regra que só identifica um favorecido genérico é recusada.
+- **Antes de salvar, a prévia** (`RulePreviewer`) simula o cadastro com a mudança e diz o
+  que muda, de quais regras a nova tira transações, quais regras acima a escondem e quais
+  manuais ela casa (estas só mudam se o usuário as adotar).
 - **Toda mudança no cadastro é reaplicada** (`Reclassifier`): todas as pendentes e `RULE`
   vão para o que o cadastro diz (inclusive o extraordinário, que numa `RULE` é das
   regras), e uma `RULE` que perde o motivo volta a ser pendente. `MANUAL` e `AUTO` ficam.
@@ -583,6 +586,7 @@ usa a palavra "saldo".
 | correção "só esta" × "sempre" | `application/transaction/RecategorizeUseCase.java`, `RenameUseCase.java` |
 | favorecido, apelido, "sou eu" | `domain/payee/Payee.java` |
 | regras e de onde vem nome, categoria e extraordinário | `domain/rule/Rule.java`, `Classifier.java`, `application/rule/Reclassifier.java`, `AddRuleUseCase.java` |
+| a prévia de uma regra | `application/rule/RulePreviewer.java` |
 | favorecido normalizado e "parece pessoa" | `domain/transaction/Counterparty.java` |
 | o resumo do mês | `application/transaction/GetMonthSummaryUseCase.java` |
 | recorrentes | `domain/recurring/RecurringDetector.java` |

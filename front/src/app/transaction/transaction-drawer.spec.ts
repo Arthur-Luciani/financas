@@ -5,7 +5,7 @@ import { provideRouter } from '@angular/router';
 
 import { Category } from '../category/category-store';
 import { TransactionDrawer, TransactionDrawerStore } from './transaction-drawer';
-import { Transaction } from './transaction-api';
+import { RulePreview, Transaction } from './transaction-api';
 
 const CATEGORIES: Category[] = [
   { id: 6, parentId: null, name: 'Hobbies', position: 0, countsAsSpending: true, code: null, archived: false },
@@ -38,6 +38,32 @@ const TX: Transaction = {
   nameRuleId: null,
 };
 
+function change(id: number): RulePreview['changes'][number] {
+  return {
+    transactionId: id,
+    date: '2026-08-05',
+    amount: -60,
+    originalName: 'Pessoa Exemplo',
+    nameBefore: 'Pessoa Exemplo',
+    nameAfter: 'Futebol',
+    categoryBefore: null,
+    categoryAfter: 6,
+    extraordinaryBefore: false,
+    extraordinaryAfter: false,
+    pendingAfter: false,
+  };
+}
+
+/** A previa: muda esta e a de setembro; casa com uma manual de julho. */
+const PREVIEW: RulePreview = {
+  draftId: -1,
+  changes: [change(1), change(2)],
+  takenFrom: [],
+  shadowedBy: [],
+  manual: [{ transactionId: 9, date: '2026-07-05', amount: -60, name: 'Pessoa Exemplo', categoryId: 7, extraordinary: false }],
+  matchCount: 3,
+};
+
 /**
  * A sidebar montada (componente e template), com o HTTP simulado: abre uma transacao,
  * cria uma regra pela tela e confere a chamada que sai.
@@ -47,14 +73,14 @@ describe('sidebar de correção (tela)', () => {
   let el: HTMLElement;
   let fixture: ReturnType<typeof TestBed.createComponent<TransactionDrawer>>;
 
-  /** Responde o que a sidebar pede ao abrir (categorias, historico, alcance da regra). */
+  /** Responde o que a sidebar pede (categorias, historico, previa da regra). */
   function answerReads(): void {
     for (const req of http.match(() => true)) {
-      if (req.request.method !== 'GET') continue;
       const url = req.request.url;
+      if (req.request.method === 'POST' && url.endsWith('/rule/preview')) req.flush(PREVIEW);
+      if (req.request.method !== 'GET') continue;
       if (url === '/api/categories') req.flush(CATEGORIES);
       else if (url.endsWith('/history')) req.flush([]);
-      else if (url.endsWith('/rule-scope')) req.flush({ count: 2 });
     }
   }
 
@@ -124,7 +150,35 @@ describe('sidebar de correção (tela)', () => {
       title: 'Futebol',
       categoryId: 6,
       extraordinary: false,
+      adopt: [],
+      aboveRuleId: null,
     });
     req.flush({ changed: 2, batchId: 10 });
+  });
+
+  it('a prévia lista o que muda e deixa a manual passar a seguir a regra', async () => {
+    button('Criar regra').click();
+    await render();
+    button('+ Valor').click();
+    await render();
+    el.querySelector<HTMLButtonElement>('app-category-picker .field')!.click();
+    await render();
+    [...el.querySelectorAll<HTMLButtonElement>('.pop .row')].find((r) => r.textContent?.includes('Hobbies'))!.click();
+    await render();
+
+    expect(el.querySelector('.rule-foot')?.textContent).toContain('confira a prévia');
+    button('Ver o que muda').click();
+    await render();
+    expect(el.querySelectorAll('.pv-row').length).toBe(2);
+    expect(el.querySelector('.pv-manual')?.textContent).toContain('Compras');
+
+    el.querySelector<HTMLInputElement>('.pv-manual input')!.click();
+    await render();
+    expect(el.querySelector('.pv-title')?.textContent).toContain('Muda 3 transações');
+
+    el.querySelector<HTMLButtonElement>('.actions .btn')!.click();
+    const req = http.expectOne((r) => r.method === 'POST' && r.url === '/api/transactions/1/rule');
+    expect(req.request.body.adopt).toEqual([9]);
+    req.flush({ changed: 3, batchId: 11 });
   });
 });

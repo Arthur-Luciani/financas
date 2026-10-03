@@ -63,8 +63,10 @@ class RuleApiIntegrationTest {
 		long aug60 = id(find(client, "2026-08", "-60.0"));
 		long aug40 = id(find(client, "2026-08", "-40.0"));
 
-		// alcance antes de salvar: o 60 de agosto e o de setembro
-		assertThat(scope(client, aug60, "?amountMin=60&amountMax=60")).isEqualTo(2);
+		// previa antes de salvar: mudam o 60 de agosto e o de setembro
+		Map<String, Object> asked = new HashMap<>(
+				Map.of("amountMin", 60, "amountMax", 60, "title", "Futebol", "categoryId", HOBBIES));
+		assertThat(list(preview(client, aug60, asked), "changes")).hasSize(2);
 
 		// "sempre que for R$ 60 para Pessoa Exemplo" -> Futebol / Hobbies
 		Map<String, Object> body = new HashMap<>();
@@ -178,14 +180,12 @@ class RuleApiIntegrationTest {
 
 		long debit = id(find(client, "2026-07", "-50.0"));
 		long pix = id(find(client, "2026-07", "-35.0"));
-		String contains = "?byPayee=false&counterpartyOp=CONTAINS&counterpartyText=mercado";
-		assertThat(scope(client, debit, contains)).isEqualTo(2);
-
 		Map<String, Object> body = new HashMap<>();
 		body.put("byPayee", false);
 		body.put("counterpartyOp", "CONTAINS");
 		body.put("counterpartyText", "mercado");
 		body.put("categoryId", COMPRAS);
+		assertThat(list(preview(client, debit, body), "changes")).hasSize(2);
 		Map<String, Object> created = client.post()
 			.uri("/api/transactions/" + debit + "/rule")
 			.body(body)
@@ -246,13 +246,96 @@ class RuleApiIntegrationTest {
 		assertThat(((Number) ((Map<?, ?>) afterMerge.get("matchedRule")).get("payeeId")).longValue()).isEqualTo(centro);
 	}
 
-	private static int scope(RestClient client, long id, String query) {
-		Map<String, Integer> result = client.get()
-			.uri("/api/transactions/" + id + "/rule-scope" + query)
+	/**
+	 * Previa (ADR-0012, item 5), em junho: uma manual que a regra casa e passa a segui-la; uma
+	 * regra nova no topo que tira transacoes de outra; e a de baixo, editada, escondida pela
+	 * de cima.
+	 */
+	@Test
+	void previewListsChangesManualsTakenAndShadowed() throws IOException {
+		RestClient client = ApiTestSupport.client(port);
+		String june = SantanderFixture.AUGUST_2026
+			.replace("05/08 PIX ENVIADO Pessoa Exemplo - 100,00-\n",
+					"05/08 PIX ENVIADO Pessoa Junho - 65,00-\nPIX ENVIADO PADARIA JUNHO CENTRO - 35,00-\n")
+			.replace("MERCADO EXEMPLO", "PADARIA JUNHO")
+			.replace("agosto/2026", "junho/2026")
+			.replace("/08", "/06")
+			.replace("31/07", "31/05");
+		ApiTestSupport.upload(client, ApiTestSupport.pdfWithText(june));
+		long debit = id(find(client, "2026-06", "-50.0"));
+		long centro = id(find(client, "2026-06", "-35.0"));
+		long pessoa = id(find(client, "2026-06", "-65.0"));
+
+		// a padaria do centro e escolhida a mao (Compras)
+		client.post()
+			.uri("/api/transactions/" + centro + "/correction")
+			.body(Map.of("categoryId", COMPRAS))
+			.retrieve()
+			.toBodilessEntity();
+
+		// "nome contem PADARIA JUNHO" -> Hobbies: muda o debito; a manual so aparece na lista
+		Map<String, Object> padaria = new HashMap<>(Map.of("byPayee", false, "counterpartyOp", "CONTAINS",
+				"counterpartyText", "padaria junho", "categoryId", HOBBIES));
+		Map<String, Object> first = preview(client, debit, padaria);
+		assertThat(list(first, "changes")).extracting(c -> ((Number) c.get("transactionId")).longValue())
+			.containsExactly(debit);
+		assertThat(list(first, "manual")).extracting(c -> ((Number) c.get("transactionId")).longValue())
+			.containsExactly(centro);
+
+		// salvar adotando a manual: as duas seguem a regra
+		padaria.put("adopt", List.of(centro));
+		assertThat(changed(client.post().uri("/api/transactions/" + debit + "/rule").body(padaria))).isEqualTo(2);
+		assertThat(find(client, "2026-06", "-35.0").get("categorySource")).isEqualTo("RULE");
+		assertThat(find(client, "2026-06", "-35.0").get("categoryId")).isEqualTo((int) HOBBIES);
+		Map<?, ?> padariaRule = (Map<?, ?>) find(client, "2026-06", "-50.0").get("matchedRule");
+
+		// a partir da Pessoa Junho, "nome contem JUNHO, PIX ENVIADO, a partir de R$ 30" ->
+		// Compras, no topo: tira o Pix do centro da regra da padaria
+		Map<String, Object> wide = new HashMap<>(Map.of("byPayee", false, "counterpartyOp", "CONTAINS",
+				"counterpartyText", "junho", "amountMin", 30, "descriptionOp", "IS", "descriptionText", "PIX ENVIADO",
+				"categoryId", COMPRAS));
+		Map<String, Object> second = preview(client, pessoa, wide);
+		List<Map<String, Object>> taken = list(second, "takenFrom");
+		assertThat(taken).hasSize(1);
+		assertThat(taken.get(0).get("ruleId")).isEqualTo(padariaRule.get("id"));
+		assertThat(taken.get(0).get("count")).isEqualTo(1);
+		client.post().uri("/api/transactions/" + pessoa + "/rule").body(wide).retrieve().toBodilessEntity();
+		Map<?, ?> wideRule = (Map<?, ?>) find(client, "2026-06", "-65.0").get("matchedRule");
+
+		// editar a da padaria pela tela de regras: a de cima continua com o Pix do centro
+		Map<String, Object> edited = new HashMap<>(Map.of("id", padariaRule.get("id"), "counterpartyOp", "CONTAINS",
+				"counterpartyText", "PADARIA JUNHO", "title", "Padaria", "categoryId", HOBBIES));
+		Map<String, Object> third = client.post()
+			.uri("/api/rules/preview")
+			.body(Map.of("rule", edited))
 			.retrieve()
 			.body(new ParameterizedTypeReference<>() {
 			});
-		return result.get("count");
+		List<Map<String, Object>> shadowed = list(third, "shadowedBy");
+		assertThat(shadowed).extracting(r -> r.get("ruleId")).containsExactly(wideRule.get("id"));
+		assertThat(shadowed.get(0).get("count")).isEqualTo(1);
+		// o nome "Padaria" muda as duas (nome e categoria sao resolvidos separados)
+		assertThat(list(third, "changes")).hasSize(2);
+
+		// excluir a de cima: o Pix do centro volta para a da padaria; a Pessoa fica sem regra
+		Map<String, Object> deleting = client.post()
+			.uri("/api/rules/preview")
+			.body(Map.of("rule", Map.of("id", wideRule.get("id"), "amountMin", 30, "categoryId", COMPRAS),
+					"delete", true))
+			.retrieve()
+			.body(new ParameterizedTypeReference<>() {
+			});
+		assertThat(list(deleting, "changes")).extracting(c -> c.get("pendingAfter")).containsExactlyInAnyOrder(false,
+				true);
+	}
+
+	private static Map<String, Object> preview(RestClient client, long id, Map<String, Object> body) {
+		return client.post()
+			.uri("/api/transactions/" + id + "/rule/preview")
+			.body(body)
+			.retrieve()
+			.body(new ParameterizedTypeReference<>() {
+			});
 	}
 
 	private static int changed(RestClient.RequestBodySpec request) {
