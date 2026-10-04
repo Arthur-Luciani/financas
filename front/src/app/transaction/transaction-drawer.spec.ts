@@ -6,6 +6,7 @@ import { provideRouter } from '@angular/router';
 import { Category } from '../category/category-store';
 import { TransactionDrawer, TransactionDrawerStore } from './transaction-drawer';
 import { RulePreview, Transaction } from './transaction-api';
+import { RuleSuggestion } from '../rule/rule-api';
 
 const CATEGORIES: Category[] = [
   { id: 6, parentId: null, name: 'Hobbies', position: 0, countsAsSpending: true, code: null, archived: false },
@@ -72,6 +73,8 @@ describe('sidebar de correção (tela)', () => {
   let http: HttpTestingController;
   let el: HTMLElement;
   let fixture: ReturnType<typeof TestBed.createComponent<TransactionDrawer>>;
+  /** o que o backend sugere para a transacao aberta */
+  let suggestions: RuleSuggestion[] = [];
 
   /** Responde o que a sidebar pede (categorias, historico, previa da regra). */
   function answerReads(): void {
@@ -80,6 +83,7 @@ describe('sidebar de correção (tela)', () => {
       if (req.request.method === 'POST' && url.endsWith('/rule/preview')) req.flush(PREVIEW);
       if (req.request.method !== 'GET') continue;
       if (url === '/api/categories') req.flush(CATEGORIES);
+      else if (url === '/api/rules/suggestions') req.flush(suggestions);
       else if (url.endsWith('/history')) req.flush([]);
     }
   }
@@ -98,6 +102,7 @@ describe('sidebar de correção (tela)', () => {
   }
 
   beforeEach(async () => {
+    suggestions = [];
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
     });
@@ -180,5 +185,33 @@ describe('sidebar de correção (tela)', () => {
     const req = http.expectOne((r) => r.method === 'POST' && r.url === '/api/transactions/1/rule');
     expect(req.request.body.adopt).toEqual([9]);
     req.flush({ changed: 3, batchId: 11 });
+  });
+
+  it('aceitar a sugestão preenche a regra e adota as manuais', async () => {
+    suggestions = [
+      {
+        signature: 'REPEATED:PESSOA EXEMPLO:6:60',
+        kind: 'REPEATED',
+        text: 'Você pôs 2 de R$ 60 para Pessoa Exemplo em Hobbies à mão. Criar a regra?',
+        proposal: { byPayee: true, counterpartyOp: null, counterpartyText: null, amountMin: 60, amountMax: 60, title: 'Futebol', categoryId: 6 },
+        adopt: [9],
+        reach: 1,
+      },
+    ];
+    TestBed.inject(TransactionDrawerStore).close();
+    await render();
+    TestBed.inject(TransactionDrawerStore).open({ ...TX, id: 2 });
+    await render();
+    expect(el.querySelector('.suggestion')?.textContent).toContain('Criar a regra?');
+
+    button('Criar regra').click();
+    await render();
+    expect(el.querySelector('.suggestion')).toBeNull();
+    expect(el.querySelector<HTMLInputElement>('.name-input')!.value).toBe('Futebol');
+
+    el.querySelector<HTMLButtonElement>('.actions .btn')!.click();
+    const req = http.expectOne((r) => r.method === 'POST' && r.url === '/api/transactions/2/rule');
+    expect([req.request.body.amountMin, req.request.body.categoryId, req.request.body.adopt]).toEqual([60, 6, [9]]);
+    req.flush({ changed: 2, batchId: 12 });
   });
 });

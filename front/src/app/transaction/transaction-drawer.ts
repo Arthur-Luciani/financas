@@ -16,18 +16,25 @@ import { Money } from '../shared/ui/money';
 import { SegmentOption, Segmented } from '../shared/ui/segmented';
 import { Tip } from '../shared/ui/tip';
 import { Skeleton } from '../shared/ui/skeleton';
+import { RuleApi, RuleSuggestion } from '../rule/rule-api';
 
 /** Abre a sidebar de correcao de qualquer tela (Mes, Transacoes). */
 @Injectable({ providedIn: 'root' })
 export class TransactionDrawerStore {
   readonly transaction = signal<Transaction | null>(null);
+  /** a sugestao de regra com que a sidebar abre ja preenchida (vinda da revisao) */
+  readonly suggestion = signal<RuleSuggestion | null>(null);
+  /** conta os salvamentos, para quem abriu a sidebar recarregar (a revisao) */
+  readonly saved = signal(0);
 
-  open(t: Transaction): void {
+  open(t: Transaction, suggestion: RuleSuggestion | null = null): void {
+    this.suggestion.set(suggestion);
     this.transaction.set(t);
   }
 
   close(): void {
     this.transaction.set(null);
+    this.suggestion.set(null);
   }
 }
 
@@ -53,6 +60,7 @@ export class TransactionDrawer {
   private readonly overview = inject(OverviewStore);
   private readonly undoService = inject(UndoService);
   private readonly history = inject(HistoryApi);
+  private readonly ruleApi = inject(RuleApi);
   protected readonly drawer = inject(TransactionDrawerStore);
   protected readonly categories = inject(CategoryStore);
 
@@ -65,6 +73,8 @@ export class TransactionDrawer {
   protected readonly adopt = signal<ReadonlySet<number>>(new Set());
   /** "por acima de": a regra logo abaixo da qual a nova entra; null = no topo / onde estava */
   protected readonly above = signal<number | null>(null);
+  /** sugestoes de regra para esta transacao (ADR-0012, item 7) */
+  protected readonly suggestions = signal<RuleSuggestion[]>([]);
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly tab = signal<'main' | 'raw' | 'hist' | 'preview'>('main');
@@ -175,7 +185,19 @@ export class TransactionDrawer {
       }
       untracked(() => this.startDraft(t));
       const sub = this.history.ofTransaction(t.id).subscribe((list) => this.entries.set(list));
-      onCleanup(() => sub.unsubscribe());
+      // a sugestao vinda da revisao ja chega aceita; senao, pergunta se ha alguma
+      const given = untracked(() => this.drawer.suggestion());
+      const asking =
+        !given && t.counterpartyKey && t.categorySource !== 'AUTO' && t.categorySource !== 'RULE'
+          ? this.ruleApi.suggestions(t.id).subscribe((list) => this.suggestions.set(list))
+          : null;
+      if (given) {
+        untracked(() => this.applySuggestion(given));
+      }
+      onCleanup(() => {
+        sub.unsubscribe();
+        asking?.unsubscribe();
+      });
     });
     // a previa acompanha o rascunho (condicao, nome, categoria) e o "por acima de"
     effect((onCleanup) => {
@@ -250,6 +272,7 @@ export class TransactionDrawer {
     this.preview.set(null);
     this.adopt.set(new Set());
     this.above.set(null);
+    this.suggestions.set([]);
     this.entries.set(null);
     this.tab.set('main');
   }
@@ -326,6 +349,23 @@ export class TransactionDrawer {
     return out;
   }
 
+  /** Aceitar a sugestao: o rascunho vira a regra dela, com as manuais adotadas; falta salvar. */
+  protected applySuggestion(s: RuleSuggestion): void {
+    const t = this.current();
+    const d = this.draft();
+    if (!t || !d) {
+      return;
+    }
+    this.draft.set(rules.draftFromSuggestion(t, d, s.proposal));
+    this.adopt.set(new Set(s.adopt));
+    this.suggestions.set([]);
+  }
+
+  protected dismissSuggestion(s: RuleSuggestion): void {
+    this.suggestions.update((list) => list.filter((x) => x.signature !== s.signature));
+    this.ruleApi.dismiss(s.signature).subscribe();
+  }
+
   protected toggleAdopt(id: number): void {
     this.adopt.update((ids) => {
       const next = new Set(ids);
@@ -400,6 +440,7 @@ export class TransactionDrawer {
   /** Fecha a sidebar e avisa, com "Desfazer" para o lote da acao (ADR-0010). */
   private done(text: string, detail: string, batchId: number | null): void {
     this.undoService.offer(text, detail, batchId);
+    this.drawer.saved.update((n) => n + 1);
     this.saving.set(false);
     this.close();
     this.overview.refresh();

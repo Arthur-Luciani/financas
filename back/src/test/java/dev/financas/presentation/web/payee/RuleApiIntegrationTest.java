@@ -361,6 +361,90 @@ class RuleApiIntegrationTest {
 		assertThat(find(client, "2026-06", "-35.0").get("categoryId")).isEqualTo((int) HOBBIES);
 	}
 
+	/**
+	 * Sugestoes (ADR-0012, item 7), em maio: duas compras na PADARIA MAIO escolhidas a mao em
+	 * Hobbies sugerem a categoria padrao; dispensada, some. Com o padrao feito, o debito na
+	 * PADARIA MAIO CENTRO (pendente) sugere "nome comeca com PADARIA MAIO", adotando as duas.
+	 */
+	@Test
+	void suggestionsFromRepeatedChoicesAndSimilarNames() throws IOException {
+		RestClient client = ApiTestSupport.client(port);
+		String may = SantanderFixture.AUGUST_2026
+			.replace("05/08 PIX ENVIADO Pessoa Exemplo - 100,00-\n",
+					"05/08 PIX ENVIADO PADARIA MAIO - 60,00-\nPIX ENVIADO PADARIA MAIO - 40,00-\n")
+			.replace("MERCADO EXEMPLO", "PADARIA MAIO CENTRO")
+			.replace("agosto/2026", "maio/2026")
+			.replace("/08", "/05")
+			.replace("31/07", "30/04");
+		ApiTestSupport.upload(client, ApiTestSupport.pdfWithText(may));
+		long sixty = id(find(client, "2026-05", "-60.0"));
+		long forty = id(find(client, "2026-05", "-40.0"));
+		long debit = id(find(client, "2026-05", "-50.0"));
+
+		for (long id : List.of(sixty, forty)) {
+			client.post()
+				.uri("/api/transactions/" + id + "/correction")
+				.body(Map.of("categoryId", HOBBIES))
+				.retrieve()
+				.toBodilessEntity();
+		}
+		List<Map<String, Object>> repeated = suggestions(client, forty);
+		assertThat(repeated).hasSize(1);
+		assertThat(repeated.get(0).get("kind")).isEqualTo("REPEATED");
+		Map<?, ?> proposal = (Map<?, ?>) repeated.get(0).get("proposal");
+		assertThat(proposal.get("byPayee")).isEqualTo(true);
+		assertThat(proposal.get("categoryId")).isEqualTo((int) HOBBIES);
+
+		// "nao sugerir de novo"
+		client.post()
+			.uri("/api/rules/suggestions/dismiss")
+			.body(Map.of("signature", repeated.get(0).get("signature")))
+			.retrieve()
+			.toBodilessEntity();
+		assertThat(suggestions(client, forty)).isEmpty();
+
+		// com o padrao da PADARIA MAIO feito, o debito da filial sugere "comeca com"
+		long padaria = ((Number) client.post()
+			.uri("/api/payees")
+			.body(Map.of("key", "PADARIA MAIO"))
+			.retrieve()
+			.body(new ParameterizedTypeReference<Map<String, Object>>() {
+			})
+			.get("id")).longValue();
+		client.put()
+			.uri("/api/payees/" + padaria)
+			.body(Map.of("nickname", "Padaria", "defaultCategoryId", HOBBIES, "self", false))
+			.retrieve()
+			.toBodilessEntity();
+		List<Map<String, Object>> similar = suggestions(client, debit);
+		assertThat(similar).hasSize(1);
+		assertThat(similar.get(0).get("kind")).isEqualTo("SIMILAR");
+		Map<?, ?> rule = (Map<?, ?>) similar.get(0).get("proposal");
+		assertThat(rule.get("counterpartyOp")).isEqualTo("STARTS_WITH");
+		assertThat(rule.get("counterpartyText")).isEqualTo("PADARIA MAIO");
+		assertThat(rule.get("title")).isEqualTo("Padaria");
+		assertThat(similar.get(0).get("reach")).isEqualTo(1);
+		assertThat((List<?>) similar.get(0).get("adopt")).hasSize(2);
+
+		// aceitar = criar a regra como a sidebar faz, adotando as manuais
+		Map<String, Object> body = new HashMap<>(Map.of("byPayee", false, "counterpartyOp", "STARTS_WITH",
+				"counterpartyText", "PADARIA MAIO", "title", "Padaria", "categoryId", HOBBIES, "adopt",
+				similar.get(0).get("adopt")));
+		assertThat(changed(client.post().uri("/api/transactions/" + debit + "/rule").body(body))).isEqualTo(3);
+		assertThat(find(client, "2026-05", "-50.0").get("name")).isEqualTo("Padaria");
+		assertThat(find(client, "2026-05", "-60.0").get("categorySource")).isEqualTo("RULE");
+		// seguindo a regra, nao ha mais o que sugerir
+		assertThat(suggestions(client, debit)).isEmpty();
+	}
+
+	private static List<Map<String, Object>> suggestions(RestClient client, long id) {
+		return client.get()
+			.uri("/api/rules/suggestions?transactionId=" + id)
+			.retrieve()
+			.body(new ParameterizedTypeReference<>() {
+			});
+	}
+
 	private static Map<String, Object> preview(RestClient client, long id, Map<String, Object> body) {
 		return client.post()
 			.uri("/api/transactions/" + id + "/rule/preview")

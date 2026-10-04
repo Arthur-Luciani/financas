@@ -138,6 +138,15 @@
           <div class="hist-foot">Para desfazer, use o aviso que aparece depois de salvar ou a tela <a routerLink="/atividade" (click)="close()">Atividade</a>.</div>
         }
         @default {
+          @for (s of suggestions(); track s.signature) {
+            <div class="suggestion" animate.enter="anim-fade-in">
+              <span class="suggestion-text">{{ mask(s.text) }}</span>
+              <span class="suggestion-actions">
+                <button class="link-btn" (click)="applySuggestion(s)">Criar regra</button>
+                <button class="link-btn muted" (click)="dismissSuggestion(s)">Não sugerir</button>
+              </span>
+            </div>
+          }
           @if (draft(); as d) {
             @if (infoOnly()) {
               <div class="auto"><b>{{ autoLabel() }}</b> · {{ explanation() }}</div>

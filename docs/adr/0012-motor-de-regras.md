@@ -1,7 +1,7 @@
 # ADR-0012: Motor de regras — regra como entidade, prévia, tela Regras e sugestões
 
 ## Status
-Aceito (2026-10-03). Entregas 1 a 3 feitas; a 4 está pendente. Evolui o ADR-0008 (a `PayeeRule` deixa de ser do favorecido) e
+Aceito (2026-10-03). As quatro entregas estão feitas (a 4 em 2026-10-04). Evolui o ADR-0008 (a `PayeeRule` deixa de ser do favorecido) e
 retoma o que a revisão da sidebar deixou de fora: regras globais, id estável, tela
 Regras, "contém", extraordinário como ação.
 
@@ -292,8 +292,23 @@ Saem `PUT /api/payees/{id}/rules` e `/rules/order` do favorecido.
    prévia da tela só como contagem (adotar continua sendo pela sidebar); reordenar é por
    ↑/↓, sem arrastar. A tela é carregada sob demanda (assim como o catálogo de
    componentes), para o pacote inicial ficar abaixo do orçamento de 500 kB.
-4. **Sugestões.** As duas heurísticas na revisão e no aviso da sidebar, e o "não sugerir
-   de novo".
+4. **Sugestões** (feita). `SuggestRulesUseCase` (`GET /api/rules/suggestions?transactionId=`)
+   e `POST /api/rules/suggestions/dismiss` (V15, `rule_suggestion_dismissed`). Correção
+   repetida de estabelecimento vira categoria padrão; de pessoa, só com o mesmo valor, vira
+   regra de valor com o nome mais usado e adota as manuais. Diferenças do desenho:
+   - "nome parecido" é **começo comum** de pelo menos 5 letras ("nome começa com
+     AURORA"), não "contém": loja começa pela marca e a cidade vem no fim, e um favorecido
+     chamado `VILANOVA` (existe nos dados reais) faria toda compra em Vilanova virar
+     sugestão. Nome de pessoa não gera "nome parecido" (BELTRANO … e BELTRANO … não são o
+     mesmo);
+   - a sugestão aparece **ao abrir a sidebar** (antes de salvar), e não no aviso depois de
+     "Só esta": cabe numa linha acima da categoria e "Criar regra" já preenche o rascunho,
+     com a prévia. Na revisão, aparece sobre a transação da vez e abre a sidebar preenchida;
+     a fila recarrega quando ela salva;
+   - transação escolhida à mão passa a abrir a sidebar em "Só esta" (antes abria em
+     "Regra" se o favorecido tinha apelido, e aceitar a sugestão não mudava nada na tela);
+   - com os dados reais de agosto não há sugestão: cada favorecido tem no máximo uma escolha
+     manual e já tem categoria padrão.
 
 Cada entrega atualiza `docs/dominio.md` e o README.
 

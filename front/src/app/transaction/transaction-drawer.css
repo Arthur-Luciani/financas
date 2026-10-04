@@ -659,3 +659,28 @@
     padding: 9px 16px;
   }
 }
+
+/* sugestao de regra (ADR-0012): uma linha, acima da categoria */
+.suggestion {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--ok);
+  border-radius: var(--radius);
+  background: var(--surface-sunk);
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+
+.suggestion-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.suggestion-actions {
+  flex: none;
+  display: flex;
+  gap: 8px;
+}
