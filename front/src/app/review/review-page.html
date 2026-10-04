@@ -136,6 +136,14 @@
         </form>
       }
 
+      @if (suggestion(); as sg) {
+        <div class="suggestion" animate.enter="anim-fade-in">
+          <span class="suggestion-text">{{ sg.text }}</span>
+          <button class="link-btn" (click)="openSuggestion()">Criar regra</button>
+          <button class="link-btn muted" (click)="dismissSuggestion()">Não sugerir</button>
+        </div>
+      }
+
       <div class="options">
         <div class="toggles">
           @if (canRemember()) {

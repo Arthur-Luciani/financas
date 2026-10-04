@@ -1,4 +1,5 @@
 import { formatBrl, formatMoneyRaw, parseMoney } from '../shared/format';
+import type { SuggestionProposal } from '../rule/rule-api';
 import { KIND_LABELS, NameScope, Rule, RuleCondition, RuleRequest, TextOp, Transaction } from './transaction-api';
 
 /**
@@ -97,9 +98,15 @@ export function followsRule(t: Transaction): boolean {
   return !!t.matchedRule || t.categorySource === 'RULE' || t.nameSource === 'RULE';
 }
 
-/** O modo com que a sidebar abre: regra se a transacao ja segue o cadastro (ou tem apelido). */
+/**
+ * O modo com que a sidebar abre: regra se a transacao ja segue o cadastro (ou tem apelido);
+ * "So esta" se a categoria foi escolhida a mao para ela.
+ */
 export function initialMode(t: Transaction): 'only' | 'rule' {
-  return t.counterpartyKey && (followsRule(t) || t.nameSource === 'NICKNAME') ? 'rule' : 'only';
+  if (!t.counterpartyKey || t.categorySource === 'MANUAL') {
+    return 'only';
+  }
+  return followsRule(t) || t.nameSource === 'NICKNAME' ? 'rule' : 'only';
 }
 
 /** O rascunho de quando a sidebar abre. */
@@ -444,6 +451,27 @@ export function planSave(t: Transaction, d: Draft): SavePlan {
     kind: 'payee',
     correction: { name: withName ? name : null, nameScope: 'PAYEE', categoryId, extraordinary: false, updateRule: categoryId !== null },
     shownName: withName ? name || t.originalName : t.payeeName,
+  };
+}
+
+/**
+ * O rascunho com a regra de uma sugestao (ADR-0012, item 7): modo regra, a condicao dela
+ * (favorecido, trecho do nome, valor) e o resultado (nome, categoria). O resto da condicao
+ * fica como estava.
+ */
+export function draftFromSuggestion(t: Transaction, d: Draft, p: SuggestionProposal): Draft {
+  const partial = !p.byPayee && (p.counterpartyOp === 'CONTAINS' || p.counterpartyOp === 'STARTS_WITH');
+  const exact = p.amountMin !== null && p.amountMin === p.amountMax;
+  return {
+    ...d,
+    mode: 'rule',
+    payeeOp: partial ? (p.counterpartyOp as PayeeOp) : 'payee',
+    payeeText: partial ? (p.counterpartyText ?? '') : d.payeeText,
+    amountOp: exact ? 'eq' : 'none',
+    amountA: exact ? formatMoneyRaw(p.amountMin!) : d.amountA,
+    name: p.title ?? d.name,
+    categoryId: p.categoryId ?? d.categoryId,
+    extraordinary: false,
   };
 }
 

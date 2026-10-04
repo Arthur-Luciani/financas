@@ -9,12 +9,14 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import dev.financas.application.history.ChangeRecorder;
 import dev.financas.application.rule.EditRuleUseCase;
 import dev.financas.application.rule.RulePreviewer;
 import dev.financas.application.rule.RuleView;
+import dev.financas.application.rule.SuggestRulesUseCase;
 import dev.financas.presentation.web.ChangeResponse;
 
 /**
@@ -26,10 +28,13 @@ import dev.financas.presentation.web.ChangeResponse;
 public class RuleController {
 
 	private final EditRuleUseCase editRuleUseCase;
+	private final SuggestRulesUseCase suggestRulesUseCase;
 	private final ChangeRecorder recorder;
 
-	public RuleController(EditRuleUseCase editRuleUseCase, ChangeRecorder recorder) {
+	public RuleController(EditRuleUseCase editRuleUseCase, SuggestRulesUseCase suggestRulesUseCase,
+			ChangeRecorder recorder) {
 		this.editRuleUseCase = editRuleUseCase;
+		this.suggestRulesUseCase = suggestRulesUseCase;
 		this.recorder = recorder;
 	}
 
@@ -81,6 +86,21 @@ public class RuleController {
 		return editRuleUseCase.preview(request.rule().toDomain(), Boolean.TRUE.equals(request.delete()));
 	}
 
+	/** {@code GET /api/rules/suggestions?transactionId=12}: regras que valeria criar a partir dela. */
+	@GetMapping("/suggestions")
+	public List<SuggestRulesUseCase.Suggestion> suggestions(@RequestParam long transactionId) {
+		return suggestRulesUseCase.forTransaction(transactionId);
+	}
+
+	/** "Nao sugerir de novo": {@code {"signature": "REPEATED:NORDEN:2"}}. */
+	@PostMapping("/suggestions/dismiss")
+	public void dismiss(@RequestBody DismissRequest request) {
+		suggestRulesUseCase.dismiss(request.signature());
+	}
+
 	public record PreviewRequest(RuleView rule, Boolean delete) {
+	}
+
+	public record DismissRequest(String signature) {
 	}
 }

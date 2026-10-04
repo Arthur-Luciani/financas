@@ -329,3 +329,22 @@ h1 {
   border-color: currentColor;
   border-bottom-width: 1px;
 }
+
+/* sugestao de regra para o item da vez (ADR-0012) */
+.suggestion {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--ok);
+  border-radius: var(--radius);
+  background: var(--surface-sunk);
+  font-size: 13px;
+}
+
+.suggestion-text {
+  flex: 1;
+  min-width: 0;
+}

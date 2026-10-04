@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 
-import { Rule, RulePreview } from '../transaction/transaction-api';
+import { Rule, RulePreview, TextOp } from '../transaction/transaction-api';
 
 /** Uma regra na tela Regras. */
 export interface RuleEntry {
@@ -25,6 +25,35 @@ export interface PayeeOption {
 }
 
 export type ChangeResult = { changed: number; batchId: number | null };
+
+/**
+ * A regra que uma sugestao propoe, no formato da sidebar: sem condicao alem do favorecido
+ * (`byPayee`, sem valor), e o padrao dele; senao, uma regra.
+ */
+export interface SuggestionProposal {
+  byPayee: boolean;
+  counterpartyOp: TextOp | null;
+  counterpartyText: string | null;
+  amountMin: number | null;
+  amountMax: number | null;
+  title: string | null;
+  categoryId: number | null;
+}
+
+/** Uma sugestao de regra (ADR-0012, item 7). */
+export interface RuleSuggestion {
+  /** identifica a sugestao para "nao sugerir de novo" */
+  signature: string;
+  /** correcao repetida ou nome parecido */
+  kind: 'REPEATED' | 'SIMILAR';
+  /** a frase para a tela */
+  text: string;
+  proposal: SuggestionProposal;
+  /** escolhidas a mao que passam a seguir a regra, se aceita */
+  adopt: number[];
+  /** quantas transacoes mudam ao aceitar (sem contar as adotadas) */
+  reach: number;
+}
 
 /** Cliente HTTP de `/api/rules` (ADR-0012). As mudancas respondem quantas transacoes mudaram. */
 @Injectable({ providedIn: 'root' })
@@ -56,6 +85,16 @@ export class RuleApi {
   /** A nova ordem: os ids de todas as regras, a primeira vale antes. */
   reorder(ids: number[]): Observable<ChangeResult> {
     return this.http.put<ChangeResult>('/api/rules/order', ids);
+  }
+
+  /** Regras que valeria criar a partir desta transacao. */
+  suggestions(transactionId: number): Observable<RuleSuggestion[]> {
+    return this.http.get<RuleSuggestion[]>('/api/rules/suggestions', { params: { transactionId } });
+  }
+
+  /** "Nao sugerir de novo". */
+  dismiss(signature: string): Observable<void> {
+    return this.http.post<void>('/api/rules/suggestions/dismiss', { signature });
   }
 
   /** O que criar (sem id), editar ou excluir (`remove`) mudaria, sem gravar. */

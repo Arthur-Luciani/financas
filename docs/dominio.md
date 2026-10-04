@@ -360,7 +360,7 @@ sequenceDiagram
 ## 6. Modelo de dados (SQLite)
 
 Arquivo em `~/.financas/financas.db`, com o schema versionado pelo Flyway
-(`back/src/main/resources/db/migration`, V1 a V14).
+(`back/src/main/resources/db/migration`, V1 a V15).
 
 ```mermaid
 erDiagram
@@ -588,11 +588,12 @@ usa a palavra "saldo".
 | regras e de onde vem nome, categoria e extraordinário | `domain/rule/Rule.java`, `Classifier.java`, `application/rule/Reclassifier.java`, `AddRuleUseCase.java` |
 | a prévia de uma regra | `application/rule/RulePreviewer.java` |
 | a tela Regras | `application/rule/EditRuleUseCase.java`, `front/src/app/rule/` |
+| sugestões de regra | `application/rule/SuggestRulesUseCase.java` |
 | favorecido normalizado e "parece pessoa" | `domain/transaction/Counterparty.java` |
 | o resumo do mês | `application/transaction/GetMonthSummaryUseCase.java` |
 | recorrentes | `domain/recurring/RecurringDetector.java` |
 | anotações | `domain/transaction/QuickNote.java`, `application/transaction/AttachNotesUseCase.java` |
-| o schema | `back/src/main/resources/db/migration/V1..V14` |
+| o schema | `back/src/main/resources/db/migration/V1..V15` |
 
 ADRs: 0001 (arquitetura e fonte de dados) · 0002 (categorização e regras) ·
 0003 (subcategorias) · 0004 (Cofre e arquitetura da informação) · 0005 (formato pelo

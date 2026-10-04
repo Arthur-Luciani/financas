@@ -118,6 +118,11 @@ financas/
   editar com qualquer condição (inclusive "qualquer favorecido", tipos e dia do mês) vendo a
   prévia, e excluir vendo o que volta para a revisão. Da tela Favorecidos, "Ver e editar em
   Regras" abre a lista só com as regras daquele favorecido.
+- **Sugestões de regra (ADR-0012):** ao abrir a sidebar (e na revisão, sobre a transação
+  da vez), o app sugere regra quando você já escolheu à mão a mesma categoria 2 vezes para
+  o mesmo favorecido (para pessoa, só com o mesmo valor) ou quando o nome começa igual ao
+  de um favorecido que já tem categoria ("NordenBlumenau parece Norden"). "Criar regra"
+  preenche a regra com a prévia; "Não sugerir" não mostra aquela sugestão de novo.
 - **Prévia da regra (ADR-0012):** antes de salvar, a sidebar diz quantas transações mudam
   e "Ver o que muda" abre a lista (antes → depois), as regras de que a nova tira
   transações, as regras acima que continuam pegando (com "Pôr acima") e as transações
@@ -160,6 +165,8 @@ financas/
 | `DELETE` | `/api/rules/{id}` | Exclui |
 | `PUT` | `/api/rules/order` | Nova ordem (os ids de todas, a primeira vale antes) |
 | `POST` | `/api/rules/preview` | A mesma prévia para criar, editar ou excluir (`delete`) uma regra fora da sidebar |
+| `GET` | `/api/rules/suggestions?transactionId=` | Regras que valeria criar a partir desta transação (correção repetida, nome parecido) |
+| `POST` | `/api/rules/suggestions/dismiss` | "Não sugerir de novo" (`signature`) |
 | `GET` | `/api/categories` | Todas as categorias (inclusive arquivadas), topo primeiro |
 | `POST` | `/api/categories` | Cria categoria (`parentId` = subcategoria) |
 | `PATCH` | `/api/categories/{id}` | Renomeia (`name`) e/ou arquiva/restaura (`archived`) |

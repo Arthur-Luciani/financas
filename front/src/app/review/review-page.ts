@@ -13,6 +13,8 @@ import { Money } from '../shared/ui/money';
 import { Tag } from '../shared/ui/tag';
 import { PrivacyToggle } from '../shared/privacy';
 import { Skeleton } from '../shared/ui/skeleton';
+import { RuleApi, RuleSuggestion } from '../rule/rule-api';
+import { TransactionDrawerStore } from '../transaction/transaction-drawer';
 
 /** Lembrar o item: nao; para o favorecido; quando for o mesmo valor. */
 type RememberMode = 'off' | 'payee' | 'amount';
@@ -57,6 +59,8 @@ export class ReviewPage {
   });
 
   protected readonly queue = signal<PendingItem[]>([]);
+  /** sugestao de regra para o item da vez (ADR-0012, item 7); null se nenhuma */
+  protected readonly suggestion = signal<RuleSuggestion | null>(null);
   protected readonly loading = signal(true);
   protected readonly busy = signal(false);
   protected readonly reviewedCount = signal(0);
@@ -120,8 +124,31 @@ export class ReviewPage {
   protected readonly money = formatMoney;
   protected readonly dayMonth = formatDayMonth;
 
+  private readonly ruleApi = inject(RuleApi);
+  private readonly drawer = inject(TransactionDrawerStore);
+
   constructor() {
     this.store.ensureLoaded();
+    // a sugestao acompanha o item da vez
+    effect((onCleanup) => {
+      const item = this.current();
+      this.suggestion.set(null);
+      if (!item || !item.counterpartyKey) {
+        return;
+      }
+      const sub = this.ruleApi.suggestions(item.transaction.id).subscribe((list) => this.suggestion.set(list[0] ?? null));
+      onCleanup(() => sub.unsubscribe());
+    });
+    // a regra criada pela sidebar tira itens da fila: recarrega sem zerar o progresso
+    const savedAtStart = this.drawer.saved();
+    effect(() => {
+      if (this.drawer.saved() > savedAtStart) {
+        const month = untracked(() => this.month());
+        if (month) {
+          untracked(() => this.load(month, false));
+        }
+      }
+    });
     if (!this.overview.loaded()) {
       this.overview.refresh();
     }
@@ -141,6 +168,23 @@ export class ReviewPage {
         untracked(() => void this.router.navigate(first ? ['/revisar', first] : ['/mes'], { replaceUrl: true }));
       }
     });
+  }
+
+  /** Aceitar: abre a sidebar com a regra da sugestao preenchida e a previa. */
+  protected openSuggestion(): void {
+    const item = this.current();
+    const s = this.suggestion();
+    if (item && s) {
+      this.drawer.open(item.transaction, s);
+    }
+  }
+
+  protected dismissSuggestion(): void {
+    const s = this.suggestion();
+    if (s) {
+      this.suggestion.set(null);
+      this.ruleApi.dismiss(s.signature).subscribe();
+    }
   }
 
   protected back(): void {

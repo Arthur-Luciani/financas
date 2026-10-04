@@ -1,4 +1,4 @@
-import { Draft, conditionError, describeCondition, initialMode, isDirty, normalize, planSave, previewRequest, ruleProblem, saveLabel, startDraft } from './correction';
+import { Draft, conditionError, describeCondition, draftFromSuggestion, initialMode, isDirty, normalize, planSave, previewRequest, ruleProblem, saveLabel, startDraft } from './correction';
 import { Rule, Transaction } from './transaction-api';
 
 /** Uma transacao de Pix de R$ 60 para Pessoa Exemplo, sem categoria; o teste muda o que precisa. */
@@ -94,6 +94,10 @@ describe('sidebar de correção', () => {
       expect([between.amountOp, between.amountA, between.amountB]).toEqual(['between', '55,00', '65,00']);
       expect(startDraft(tx({ matchedRule: { ...FUTEBOL, amountMin: null, amountMax: 100 } })).amountOp).toBe('max');
       expect(startDraft(tx({ matchedRule: { ...FUTEBOL, amountMin: 50, amountMax: null } })).amountOp).toBe('min');
+    });
+
+    it('escolhida à mão abre em "Só esta", mesmo com apelido', () => {
+      expect(initialMode(tx({ categorySource: 'MANUAL', categoryId: 7, nameSource: 'NICKNAME' }))).toBe('only');
     });
 
     it('sem favorecido, sempre "Só esta"', () => {
@@ -201,6 +205,35 @@ describe('sidebar de correção', () => {
       expect(rule?.amountMin).toBe(60);
       const payee = previewRequest(tx(), edit(tx(), { mode: 'rule', name: 'Matheus', categoryId: 9 }));
       expect(payee).toEqual({ ...ONLY_PAYEE, title: 'Matheus', categoryId: 9, extraordinary: false });
+    });
+  });
+
+  describe('sugestão de regra', () => {
+    it('"nome começa com": a regra vira o trecho do nome, com nome e categoria', () => {
+      const t = tx({ kind: 'DEBIT_CARD', counterparty: 'PADARIA MAIO CENTRO', counterpartyKey: 'PADARIA MAIO CENTRO', amount: -50 });
+      const d = draftFromSuggestion(t, startDraft(t), {
+        byPayee: false,
+        counterpartyOp: 'STARTS_WITH',
+        counterpartyText: 'PADARIA MAIO',
+        amountMin: null,
+        amountMax: null,
+        title: 'Padaria',
+        categoryId: 6,
+      });
+      expect([d.mode, d.payeeOp, d.payeeText, d.name, d.categoryId]).toEqual(['rule', 'STARTS_WITH', 'PADARIA MAIO', 'Padaria', 6]);
+      const plan = planSave(t, d);
+      expect(plan.kind === 'rule' && [plan.rule.counterpartyOp, plan.rule.counterpartyText, plan.rule.title]).toEqual(['STARTS_WITH', 'PADARIA MAIO', 'Padaria']);
+    });
+
+    it('pessoa com o mesmo valor: regra de valor do favorecido; estabelecimento: o padrão dele', () => {
+      const person = draftFromSuggestion(tx(), startDraft(tx()), {
+        byPayee: true, counterpartyOp: null, counterpartyText: null, amountMin: 60, amountMax: 60, title: 'Futebol', categoryId: 6,
+      });
+      expect([person.payeeOp, person.amountOp, person.amountA]).toEqual(['payee', 'eq', '60,00']);
+      const store = draftFromSuggestion(tx(), startDraft(tx()), {
+        byPayee: true, counterpartyOp: null, counterpartyText: null, amountMin: null, amountMax: null, title: null, categoryId: 7,
+      });
+      expect(planSave(tx(), store).kind).toBe('payee');
     });
   });
 
