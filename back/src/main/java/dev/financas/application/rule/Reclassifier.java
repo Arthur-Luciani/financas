@@ -9,11 +9,13 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import dev.financas.application.category.CategoryRepository;
+import dev.financas.application.history.DerivedState;
 import dev.financas.application.payee.PayeeRepository;
 import dev.financas.application.transaction.TransactionRepository;
 import dev.financas.domain.category.Category;
 import dev.financas.domain.rule.Classifier;
 import dev.financas.domain.transaction.CategorySource;
+import dev.financas.domain.transaction.Resolution;
 import dev.financas.domain.transaction.Transaction;
 
 /**
@@ -30,9 +32,12 @@ import dev.financas.domain.transaction.Transaction;
  *
  * Uma regra pode alcancar transacoes de qualquer favorecido, entao a reaplicacao passa por
  * todas as que seguem o cadastro (o volume de um usuario e pequeno).
+ *
+ * Tambem grava, em todas as transacoes, o que o cadastro resolve para elas (nome,
+ * favorecido, regras; {@link Resolution}): ao fim de cada lote, como {@link DerivedState}.
  */
 @Component
-public class Reclassifier {
+public class Reclassifier implements DerivedState {
 
 	private final TransactionRepository transactionRepository;
 	private final PayeeRepository payeeRepository;
@@ -68,6 +73,22 @@ public class Reclassifier {
 			}
 		}
 		return changed;
+	}
+
+	/**
+	 * Grava a resolucao de cada transacao que mudou: nome, favorecido e regras. Roda ao fim
+	 * de cada lote (e na subida, que preenche as transacoes de antes da V16).
+	 */
+	@Override
+	@Transactional
+	public void refresh() {
+		Classifier classifier = classifier();
+		for (Transaction t : transactionRepository.findAll()) {
+			Resolution resolution = classifier.resolve(t);
+			if (!resolution.equals(t.resolution())) {
+				transactionRepository.save(t.withResolution(resolution));
+			}
+		}
 	}
 
 	/** Transacoes que o cadastro alcanca: pendentes ou {@code RULE}. */

@@ -244,6 +244,10 @@ Pontos que não saltam aos olhos:
   `payeeName` (o nome do favorecido: apelido ou extrato), `originalName` (favorecido,
   descrição, ou "Rendimento da aplicação") e `nameSource` (`MANUAL` | `RULE` | `NICKNAME`
   | `ORIGINAL`).
+- **A resolução é gravada (ADR-0012, item 9).** Nome, origem do nome, favorecido
+  cadastrado, nome do favorecido e a regra que dá cada campo ficam em `bank_transaction`
+  (`Resolution`). O `Reclassifier.refresh()` regrava ao fim de cada lote do histórico;
+  as leituras não recalculam. Decidir (reaplicar, prévia, sugestões) usa o `Classifier`.
 - **Regras (ADR-0012):** uma lista só, em ordem de prioridade, que não pertence a nenhum
   favorecido: o favorecido é uma condição como as outras (o cadastro, ou o nome do
   extrato é/contém/começa com um texto), junto com descrição (é/contém), tipo, direção,
@@ -360,7 +364,7 @@ sequenceDiagram
 ## 6. Modelo de dados (SQLite)
 
 Arquivo em `~/.financas/financas.db`, com o schema versionado pelo Flyway
-(`back/src/main/resources/db/migration`, V1 a V15).
+(`back/src/main/resources/db/migration`, V1 a V16).
 
 ```mermaid
 erDiagram
@@ -407,6 +411,13 @@ erDiagram
         TEXT title "nome dado pelo usuário"
         TEXT raw_text "linhas do PDF desta movimentação"
         TEXT created_at
+        INTEGER payee_id "resolução: favorecido cadastrado"
+        TEXT payee_name "resolução: apelido ou extrato"
+        TEXT name "resolução: nome mostrado"
+        TEXT name_source "MANUAL | RULE | NICKNAME | ORIGINAL"
+        INTEGER name_rule_id "regra que dá o nome"
+        INTEGER category_rule_id "regra que dá a categoria"
+        INTEGER extraordinary_rule_id "regra que marca extraordinário"
     }
 
     category {
@@ -593,7 +604,7 @@ usa a palavra "saldo".
 | o resumo do mês | `application/transaction/GetMonthSummaryUseCase.java` |
 | recorrentes | `domain/recurring/RecurringDetector.java` |
 | anotações | `domain/transaction/QuickNote.java`, `application/transaction/AttachNotesUseCase.java` |
-| o schema | `back/src/main/resources/db/migration/V1..V15` |
+| o schema | `back/src/main/resources/db/migration/V1..V16` |
 
 ADRs: 0001 (arquitetura e fonte de dados) · 0002 (categorização e regras) ·
 0003 (subcategorias) · 0004 (Cofre e arquitetura da informação) · 0005 (formato pelo

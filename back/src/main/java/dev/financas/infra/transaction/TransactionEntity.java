@@ -8,6 +8,7 @@ import org.springframework.data.annotation.Id;
 import org.springframework.data.relational.core.mapping.Table;
 
 import dev.financas.domain.transaction.CategorySource;
+import dev.financas.domain.transaction.NameSource;
 import dev.financas.domain.transaction.TransactionKind;
 
 /**
@@ -19,5 +20,6 @@ import dev.financas.domain.transaction.TransactionKind;
 record TransactionEntity(@Id Long id, long statementId, int lineNumber, LocalDate postedOn, LocalDate purchasedOn,
 		TransactionKind kind, String description, String counterparty, String documentNumber, BigDecimal amount,
 		Long categoryId, CategorySource categorySource, boolean extraordinary, String note, String title,
-		String rawText, Instant createdAt) {
+		String rawText, Instant createdAt, Long payeeId, String payeeName, String name, NameSource nameSource,
+		Long nameRuleId, Long categoryRuleId, Long extraordinaryRuleId) {
 }

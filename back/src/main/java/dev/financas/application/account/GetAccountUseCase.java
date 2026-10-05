@@ -88,6 +88,11 @@ public class GetAccountUseCase {
 		return accounts;
 	}
 
+	/** O nome gravado; o cadastro so resolve uma transacao que ainda nao tem (a subida preenche). */
+	private static String nameOf(Transaction t, Classifier book) {
+		return (t.resolution() != null ? t.resolution() : book.resolve(t)).name();
+	}
+
 	private Account accountOf(String account, List<Statement> statements, Classifier book) {
 		statements.sort(Comparator.comparing(Statement::period));
 		Map<YearMonth, Statement> byPeriod = new LinkedHashMap<>();
@@ -126,7 +131,7 @@ public class GetAccountUseCase {
 				running = running.add(t.amount());
 				endOfDay.put(t.date(), running);
 				if (t.extraordinary() || (t.amount().signum() > 0 && t.kind() != TransactionKind.INVESTMENT_YIELD)) {
-					highlights.add(new Highlight(t.id(), t.date(), book.nameOf(t).name(), t.amount(), t.extraordinary()));
+					highlights.add(new Highlight(t.id(), t.date(), nameOf(t, book), t.amount(), t.extraordinary()));
 				}
 			}
 			endOfDay.forEach((date, balance) -> days.add(new Day(date, balance)));

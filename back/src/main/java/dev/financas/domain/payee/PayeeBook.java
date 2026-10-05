@@ -43,6 +43,11 @@ public final class PayeeBook {
 		return key == null ? Optional.empty() : Optional.ofNullable(byKey.get(key));
 	}
 
+	/** O favorecido com este id; vazio se nulo ou se ele nao existe mais. */
+	public Optional<Payee> byId(Long id) {
+		return id == null ? Optional.empty() : payees.stream().filter(p -> id.equals(p.id())).findFirst();
+	}
+
 	public Optional<Payee> of(Transaction transaction) {
 		return byKey(transaction.counterpartyKey());
 	}

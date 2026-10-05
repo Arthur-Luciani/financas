@@ -19,6 +19,7 @@ import dev.financas.domain.payee.PayeeBook;
 import dev.financas.domain.rule.Classifier;
 import dev.financas.domain.rule.Rule;
 import dev.financas.domain.transaction.Counterparty;
+import dev.financas.domain.transaction.Resolution;
 import dev.financas.domain.transaction.Transaction;
 
 /**
@@ -114,10 +115,10 @@ public class ListPayeesUseCase {
 				&& longer.startsWith(shorter);
 	}
 
-	/** A transacao segue a regra: e dela que vem o nome, a categoria ou o extraordinario. */
+	/** A transacao segue a regra: e dela que vem o nome, a categoria ou o extraordinario (o gravado). */
 	static boolean follows(Classifier classifier, Transaction t, Rule rule) {
-		return classifier.followedRule(t).map(r -> r.id().equals(rule.id())).orElse(false)
-				|| classifier.nameRule(t).map(r -> r.id().equals(rule.id())).orElse(false);
+		Resolution r = t.resolution() != null ? t.resolution() : classifier.resolve(t);
+		return rule.id().equals(r.followedRuleId()) || rule.id().equals(r.nameRuleId());
 	}
 
 	/** Favorecido cadastrado ou chave solta, antes de virar {@link Entry}. */

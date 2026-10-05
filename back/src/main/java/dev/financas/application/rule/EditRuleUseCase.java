@@ -8,8 +8,10 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,6 +24,7 @@ import dev.financas.application.payee.PayeeRepository;
 import dev.financas.application.transaction.TransactionRepository;
 import dev.financas.domain.rule.Classifier;
 import dev.financas.domain.rule.Rule;
+import dev.financas.domain.transaction.Resolution;
 import dev.financas.domain.transaction.Transaction;
 
 /**
@@ -71,10 +74,12 @@ public class EditRuleUseCase {
 		Map<Long, Integer> counts = new HashMap<>();
 		Map<Long, YearMonth> last = new HashMap<>();
 		for (Transaction t : transactionRepository.findAll()) {
+			// o gravado; o cadastro so resolve uma transacao que ainda nao tem
+			Resolution r = t.resolution() != null ? t.resolution() : classifier.resolve(t);
 			Set<Long> following = new HashSet<>();
-			classifier.followedRule(t).ifPresent(r -> following.add(r.id()));
-			classifier.nameRule(t).ifPresent(r -> following.add(r.id()));
-			classifier.extraordinaryRule(t).ifPresent(r -> following.add(r.id()));
+			Stream.of(r.categoryRuleId(), r.nameRuleId(), r.extraordinaryRuleId())
+				.filter(Objects::nonNull)
+				.forEach(following::add);
 			for (Long id : following) {
 				counts.merge(id, 1, Integer::sum);
 				last.merge(id, YearMonth.from(t.date()), (a, b) -> a.isAfter(b) ? a : b);
