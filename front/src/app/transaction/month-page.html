@@ -118,6 +118,24 @@
         </div>
       </div>
 
+      @if (highlights().length > 0) {
+        <section class="highlights">
+          <div class="section-head">
+            <div class="section-title">Fora do normal no dia a dia</div>
+            <a class="link-btn" [routerLink]="['/tendencias', month()]">Ver tendências →</a>
+          </div>
+          <div class="card highlight-list">
+            @for (h of highlights(); track h.categoryId) {
+              <div class="highlight">
+                <span class="highlight-name">{{ h.name }}</span>
+                <app-money class="highlight-value" [value]="h.comparison.last ?? 0" currency />
+                <span class="highlight-text" [class.up]="h.up" [class.down]="!h.up">{{ h.text }}</span>
+              </div>
+            }
+          </div>
+        </section>
+      }
+
       <section class="categories">
         <div class="section-head">
           <div class="section-title">Por categoria</div>

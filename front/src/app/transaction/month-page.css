@@ -210,6 +210,64 @@
   font-weight: 600;
 }
 
+/* fora do normal (ADR-0013, item 7) */
+
+.highlights {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.highlights .link-btn {
+  text-decoration: none;
+}
+
+.highlight-list {
+  padding: 8px 24px;
+}
+
+.highlight {
+  display: grid;
+  grid-template-columns: 200px 130px minmax(0, 1fr);
+  gap: 16px;
+  align-items: baseline;
+  padding: 9px 0;
+  font-size: 14px;
+}
+
+.highlight + .highlight {
+  border-top: 1px solid var(--line);
+}
+
+.highlight-name {
+  font-weight: 500;
+}
+
+.highlight-value {
+  text-align: right;
+  font-weight: 600;
+}
+
+.highlight-text.up {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.highlight-text.down {
+  color: var(--ok);
+  font-weight: 600;
+}
+
+@media (max-width: 760px) {
+  .highlight {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .highlight-text {
+    grid-column: 1 / -1;
+  }
+}
+
 /* por categoria */
 
 .categories {
