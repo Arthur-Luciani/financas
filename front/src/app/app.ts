@@ -30,6 +30,7 @@ export class App {
   protected readonly nav = [
     { path: '/conta', label: 'Conta' },
     { path: '/mes', label: 'Mês' },
+    { path: '/tendencias', label: 'Tendências' },
     { path: '/transacoes', label: 'Transações' },
     { path: '/recorrentes', label: 'Recorrentes' },
   ];

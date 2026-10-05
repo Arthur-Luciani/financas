@@ -280,6 +280,10 @@ Pontos que não saltam aos olhos:
   Reler o mês (`ReprocessStatementUseCase`) corrige os fatos com o leitor atual mantendo as
   decisões; é um lote com os fatos de antes em `transaction_fact_change`, então dá para
   desfazer.
+- **Tendências são leitura (ADR-0013).** Cada mês da janela é o resumo do Mês
+  (`GetMonthSummaryUseCase`), então os números batem entre as telas; a janela não começa
+  antes do primeiro extrato e o mês sem extrato fica nulo, fora das médias. Os favorecidos
+  agrupam pela resolução gravada. Média, variação e destaques ficam no front.
 - **`QuickNote` e `RecurringPayment` são valores de domínio, não tabelas.** A anotação
   acaba em `bank_transaction.note`; os recorrentes são recalculados a cada consulta.
 
@@ -603,6 +607,7 @@ usa a palavra "saldo".
 | favorecido normalizado e "parece pessoa" | `domain/transaction/Counterparty.java` |
 | o resumo do mês | `application/transaction/GetMonthSummaryUseCase.java` |
 | recorrentes | `domain/recurring/RecurringDetector.java` |
+| tendências | `application/trend/GetTrendsUseCase.java`, `front/src/app/trend/trends.ts` (média, variação, destaques) |
 | anotações | `domain/transaction/QuickNote.java`, `application/transaction/AttachNotesUseCase.java` |
 | o schema | `back/src/main/resources/db/migration/V1..V16` |
 
@@ -610,4 +615,4 @@ ADRs: 0001 (arquitetura e fonte de dados) · 0002 (categorização e regras) ·
 0003 (subcategorias) · 0004 (Cofre e arquitetura da informação) · 0005 (formato pelo
 conteúdo) · 0006 (anotações) · 0007 (recorrentes) · 0008 (favorecidos e nomes) ·
 0009 (valor com sinal, backup e migrações) · 0010 (fatos e decisões) · 0011 (base visual,
-esconder valores, movimento e Conta) · 0012 (motor de regras).
+esconder valores, movimento e Conta) · 0012 (motor de regras) · 0013 (tendências).

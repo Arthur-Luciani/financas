@@ -136,6 +136,14 @@ financas/
   mouse aparece o saldo do dia) e o livro mês a mês: saldo inicial, entradas, saídas,
   saldo final, com ✓ quando o mês abre com o saldo do anterior. No Mês, a sobra
   (entradas − gastos) passou a se chamar "Sobrou", para não confundir com o saldo.
+- **Tendências (ADR-0013):** o gasto entre meses, em 6 ou 12 meses, no dia a dia ou com
+  extraordinários: os meses lado a lado (gasto, entradas, sobrou; mês sem extrato hachurado
+  e mês com pendentes marcado) e cada categoria com uma barra por mês, o último mês, a
+  média dos anteriores e a variação (em cor quando passa de 20% e R$ 50). Abrir a categoria
+  mostra as subcategorias e quem mais pesa. Os números de cada mês são os mesmos do Mês.
+- **Fora do normal no Mês:** até 3 categorias do dia a dia com variação relevante contra
+  a média dos meses anteriores ("Compras: 67% acima da média de 4 meses"), com link para
+  as Tendências.
 - **Recorrentes (ADR-0007):** detectados sozinhos (mesmo favorecido, valor e dia parecidos,
   na maioria dos meses); "comprometido todo mês" e quanto do dia a dia foi recorrente;
   "provável" com só 2 meses; "não é recorrente" para falso positivo.
@@ -180,6 +188,7 @@ financas/
 | `POST` | `/api/transactions/{id}/correction` | Correção da sidebar (nome e categoria) num lote só |
 | `GET` | `/api/overview` | Meses (e buracos), a importar, a revisar por mês, nº de regras |
 | `GET` | `/api/account` | Conta: saldo do último extrato, livro mês a mês, saldo de cada dia e destaques |
+| `GET` | `/api/trends?to=2026-08&months=6` | Tendências: os meses da janela e, por categoria, o gasto de cada mês (com e sem extraordinários), as subcategorias e os favorecidos |
 | `GET` | `/api/recurring?period=2026-09` | Recorrentes vistos a partir do mês |
 | `POST` | `/api/recurring/ignore` / `restore` | "Não é recorrente" e desfazer |
 | `GET` | `/api/health` | Health check |

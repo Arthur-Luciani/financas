@@ -1,6 +1,6 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 import { OverviewStore } from '../overview/overview-store';
 import { capitalize, formatBrl, formatDayMonth, formatMoney, formatPeriod, monthName } from '../shared/format';
@@ -14,6 +14,8 @@ import { ImportDialogStore } from '../statement/import-dialog';
 import { KIND_LABELS, MonthSummary, Transaction, TransactionApi, payee, renamedFrom } from './transaction-api';
 import { TransactionDrawerStore } from './transaction-drawer';
 import { Skeleton } from '../shared/ui/skeleton';
+import { TrendApi, Trends } from '../trend/trend-api';
+import { highlightText, highlights, previousImported } from '../trend/trends';
 
 /** Tons das categorias na barra empilhada, do maior gasto para o menor. */
 const SHADES = [1, 2, 3, 4, 5, 6, 7].map((i) => `var(--chart-${i})`);
@@ -26,7 +28,7 @@ const UNCATEGORIZED = 'var(--chart-uncategorized)';
  */
 @Component({
   selector: 'app-month-page',
-  imports: [NgTemplateOutlet, MonthSwitcher, PageHeader, EmptyState, Money, Segmented, Tag, Skeleton],
+  imports: [NgTemplateOutlet, RouterLink, MonthSwitcher, PageHeader, EmptyState, Money, Segmented, Tag, Skeleton],
   templateUrl: './month-page.html',
   styleUrl: './month-page.css',
 })
@@ -38,6 +40,7 @@ export class MonthPage {
   ];
 
   private readonly api = inject(TransactionApi);
+  private readonly trendApi = inject(TrendApi);
   private readonly router = inject(Router);
   protected readonly overview = inject(OverviewStore);
   protected readonly importDialog = inject(ImportDialogStore);
@@ -48,6 +51,8 @@ export class MonthPage {
 
   protected readonly month = computed(() => this.period() ?? this.overview.overview()?.latest ?? null);
   protected readonly summary = signal<MonthSummary | null>(null);
+  /** Os 6 meses ate este, para os destaques (ADR-0013, item 7). */
+  private readonly trends = signal<Trends | null>(null);
   protected readonly loading = signal(true);
   protected readonly withExtraordinary = signal(false);
   protected readonly openGroup = signal<number | null | undefined>(undefined);
@@ -185,6 +190,23 @@ export class MonthPage {
     });
   });
 
+  /**
+   * O que fugiu do normal neste mes, no dia a dia: ate 3 categorias com variacao relevante
+   * contra a media dos meses anteriores.
+   */
+  protected readonly highlights = computed(() => {
+    const t = this.trends();
+    if (!t || t.to !== this.month()) {
+      return [];
+    }
+    const previous = previousImported(t, monthName);
+    return highlights(t, 'daily').map((h) => ({
+      ...h,
+      text: highlightText(h.comparison, previous),
+      up: h.comparison.isNew || (h.comparison.diff ?? 0) > 0,
+    }));
+  });
+
   protected readonly payee = payee;
   protected readonly renamedFrom = renamedFrom;
   protected readonly brl = formatBrl;
@@ -207,7 +229,11 @@ export class MonthPage {
         this.summary.set(summary);
         this.loading.set(false);
       });
-      onCleanup(() => s.unsubscribe());
+      const t = this.trendApi.get(month, 6).subscribe((trends) => this.trends.set(trends));
+      onCleanup(() => {
+        s.unsubscribe();
+        t.unsubscribe();
+      });
     });
   }
 

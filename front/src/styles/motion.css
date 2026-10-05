@@ -83,6 +83,12 @@
   }
 }
 
+@keyframes grow-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+
 /* veu de sidebar e dialogos */
 .anim-fade-in {
   animation: fade-in var(--dur) var(--ease);

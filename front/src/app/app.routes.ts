@@ -18,6 +18,9 @@ export const routes: Routes = [
   // sem :period, o Mes abre no ultimo mes importado
   { path: 'mes', component: MonthPage, title: 'Mês' },
   { path: 'mes/:period', component: MonthPage, title: 'Mês' },
+  // sem :period, a janela termina no ultimo mes importado (ADR-0013); carregada sob demanda
+  { path: 'tendencias', loadComponent: () => import('./trend/trends-page').then((m) => m.TrendsPage), title: 'Tendências' },
+  { path: 'tendencias/:period', loadComponent: () => import('./trend/trends-page').then((m) => m.TrendsPage), title: 'Tendências' },
   // sem :period, a revisao vai para o primeiro mes pendente
   { path: 'revisar', component: ReviewPage, title: 'Revisar' },
   { path: 'revisar/:period', component: ReviewPage, title: 'Revisar' },
