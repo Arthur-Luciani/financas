@@ -36,11 +36,12 @@ public final class Transaction {
 	private final String title;
 	private final String rawText;
 	private final Instant createdAt;
+	private final Resolution resolution;
 
 	private Transaction(Long id, long statementId, int sequence, LocalDate date, LocalDate purchaseDate,
 			TransactionKind kind, String description, String counterparty, String documentNumber, BigDecimal amount,
 			Long categoryId, CategorySource categorySource, boolean extraordinary, String note, String title,
-			String rawText, Instant createdAt) {
+			String rawText, Instant createdAt, Resolution resolution) {
 		this.id = id;
 		this.statementId = statementId;
 		this.sequence = sequence;
@@ -68,6 +69,7 @@ public final class Transaction {
 		}
 		this.rawText = rawText;
 		this.createdAt = Objects.requireNonNull(createdAt, "createdAt must not be null");
+		this.resolution = resolution;
 	}
 
 	/**
@@ -77,22 +79,33 @@ public final class Transaction {
 	public static Transaction fromStatementLine(long statementId, int sequence, StatementLine line, Instant now) {
 		return new Transaction(null, statementId, sequence, line.postingDate(), line.purchaseDate(), line.kind(),
 				line.description(), line.counterparty(), line.documentNumber(), line.amount(), null, null, false, null, null,
-				line.rawText(), now);
+				line.rawText(), now, null);
 	}
 
-	/** Reconstroi uma transacao ja existente (vinda da persistencia). */
+	/** Reconstroi uma transacao ja existente (vinda da persistencia), ainda sem resolucao. */
 	public static Transaction reconstruct(Long id, long statementId, int sequence, LocalDate date,
 			LocalDate purchaseDate, TransactionKind kind, String description, String counterparty,
 			String documentNumber, BigDecimal amount, Long categoryId, CategorySource categorySource,
 			boolean extraordinary, String note, String title, String rawText, Instant createdAt) {
+		return reconstruct(id, statementId, sequence, date, purchaseDate, kind, description, counterparty,
+				documentNumber, amount, categoryId, categorySource, extraordinary, note, title, rawText, createdAt, null);
+	}
+
+	/** Reconstroi uma transacao ja existente (vinda da persistencia), com a resolucao gravada. */
+	public static Transaction reconstruct(Long id, long statementId, int sequence, LocalDate date,
+			LocalDate purchaseDate, TransactionKind kind, String description, String counterparty,
+			String documentNumber, BigDecimal amount, Long categoryId, CategorySource categorySource,
+			boolean extraordinary, String note, String title, String rawText, Instant createdAt,
+			Resolution resolution) {
 		return new Transaction(id, statementId, sequence, date, purchaseDate, kind, description, counterparty,
-				documentNumber, amount, categoryId, categorySource, extraordinary, note, title, rawText, createdAt);
+				documentNumber, amount, categoryId, categorySource, extraordinary, note, title, rawText, createdAt,
+				resolution);
 	}
 
 	public Transaction categorize(long categoryId, CategorySource source) {
 		Objects.requireNonNull(source, "source must not be null");
 		return new Transaction(id, statementId, sequence, date, purchaseDate, kind, description, counterparty,
-				documentNumber, amount, categoryId, source, extraordinary, note, title, rawText, createdAt);
+				documentNumber, amount, categoryId, source, extraordinary, note, title, rawText, createdAt, resolution);
 	}
 
 	/**
@@ -102,7 +115,7 @@ public final class Transaction {
 	public Transaction withDecisions(Long categoryId, CategorySource source, boolean extraordinary, String title,
 			String note) {
 		return new Transaction(id, statementId, sequence, date, purchaseDate, kind, description, counterparty,
-				documentNumber, amount, categoryId, source, extraordinary, note, title, rawText, createdAt);
+				documentNumber, amount, categoryId, source, extraordinary, note, title, rawText, createdAt, resolution);
 	}
 
 	/**
@@ -112,20 +125,20 @@ public final class Transaction {
 	public Transaction withFacts(int sequence, StatementLine line) {
 		return new Transaction(id, statementId, sequence, line.postingDate(), line.purchaseDate(), line.kind(),
 				line.description(), line.counterparty(), line.documentNumber(), line.amount(), categoryId, categorySource,
-				extraordinary, note, title, line.rawText(), createdAt);
+				extraordinary, note, title, line.rawText(), createdAt, resolution);
 	}
 
 	/** Os fatos (e a posicao) de outra fotografia desta transacao; as decisoes ficam (desfazer releitura). */
 	public Transaction withFactsOf(Transaction other) {
 		return new Transaction(id, other.statementId, other.sequence, other.date, other.purchaseDate, other.kind,
 				other.description, other.counterparty, other.documentNumber, other.amount, categoryId, categorySource,
-				extraordinary, note, title, other.rawText, createdAt);
+				extraordinary, note, title, other.rawText, createdAt, resolution);
 	}
 
 	/** A mesma transacao em outra posicao do extrato. */
 	public Transaction withSequence(int sequence) {
 		return new Transaction(id, statementId, sequence, date, purchaseDate, kind, description, counterparty,
-				documentNumber, amount, categoryId, categorySource, extraordinary, note, title, rawText, createdAt);
+				documentNumber, amount, categoryId, categorySource, extraordinary, note, title, rawText, createdAt, resolution);
 	}
 
 	/** Os fatos desta transacao sao os desta linha do extrato? */
@@ -140,18 +153,18 @@ public final class Transaction {
 	/** Volta a ser pendente (desfazer na revisao). */
 	public Transaction uncategorize() {
 		return new Transaction(id, statementId, sequence, date, purchaseDate, kind, description, counterparty,
-				documentNumber, amount, null, null, false, note, title, rawText, createdAt);
+				documentNumber, amount, null, null, false, note, title, rawText, createdAt, resolution);
 	}
 
 	public Transaction withExtraordinary(boolean extraordinary) {
 		return new Transaction(id, statementId, sequence, date, purchaseDate, kind, description, counterparty,
-				documentNumber, amount, categoryId, categorySource, extraordinary, note, title, rawText, createdAt);
+				documentNumber, amount, categoryId, categorySource, extraordinary, note, title, rawText, createdAt, resolution);
 	}
 
 	/** A anotacao do usuario ("aula de bateria"); vazia remove. */
 	public Transaction withNote(String note) {
 		return new Transaction(id, statementId, sequence, date, purchaseDate, kind, description, counterparty,
-				documentNumber, amount, categoryId, categorySource, extraordinary, note, title, rawText, createdAt);
+				documentNumber, amount, categoryId, categorySource, extraordinary, note, title, rawText, createdAt, resolution);
 	}
 
 	/**
@@ -160,7 +173,7 @@ public final class Transaction {
 	 */
 	public Transaction withTitle(String title) {
 		return new Transaction(id, statementId, sequence, date, purchaseDate, kind, description, counterparty,
-				documentNumber, amount, categoryId, categorySource, extraordinary, note, title, rawText, createdAt);
+				documentNumber, amount, categoryId, categorySource, extraordinary, note, title, rawText, createdAt, resolution);
 	}
 
 	public boolean isPending() {
@@ -261,7 +274,7 @@ public final class Transaction {
 	 */
 	public Transaction withRawText(String rawText) {
 		return new Transaction(id, statementId, sequence, date, purchaseDate, kind, description, counterparty,
-				documentNumber, amount, categoryId, categorySource, extraordinary, note, title, rawText, createdAt);
+				documentNumber, amount, categoryId, categorySource, extraordinary, note, title, rawText, createdAt, resolution);
 	}
 
 	/** As linhas do extrato desta movimentacao, como sairam do PDF; nulo se nao guardado. */
@@ -276,5 +289,20 @@ public final class Transaction {
 
 	public Instant createdAt() {
 		return createdAt;
+	}
+
+	/**
+	 * O que o cadastro resolveu para esta transacao (nome, favorecido, regras), gravado
+	 * junto dela; nulo numa transacao nova ate o fim do lote que a criou.
+	 */
+	public Resolution resolution() {
+		return resolution;
+	}
+
+	/** A mesma transacao com o que o cadastro resolveu para ela (ver {@link Resolution}). */
+	public Transaction withResolution(Resolution resolution) {
+		return new Transaction(id, statementId, sequence, date, purchaseDate, kind, description, counterparty,
+				documentNumber, amount, categoryId, categorySource, extraordinary, note, title, rawText, createdAt,
+				resolution);
 	}
 }

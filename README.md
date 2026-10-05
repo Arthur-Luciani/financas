@@ -127,6 +127,9 @@ financas/
   e "Ver o que muda" abre a lista (antes → depois), as regras de que a nova tira
   transações, as regras acima que continuam pegando (com "Pôr acima") e as transações
   escolhidas à mão que a regra casa, que podem ser marcadas para passar a segui-la.
+- **Resolução gravada (ADR-0012):** nome, favorecido e a regra que dá o nome, a categoria e
+  o extraordinário ficam gravados em cada transação e são refeitos ao fim de cada ação;
+  as telas só leem. A primeira subida depois da atualização preenche as transações antigas.
 - **Conta (ADR-0011):** o saldo da conta corrente segundo o último extrato importado (com a data e o
   aviso de quando atualiza), a variação no mês, a curva do saldo dia a dia (entradas e
   extraordinários marcados; mês sem extrato aparece como faixa hachurada, e passando o

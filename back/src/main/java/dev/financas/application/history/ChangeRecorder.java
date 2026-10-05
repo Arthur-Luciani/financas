@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.function.Supplier;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
 import dev.financas.domain.payee.Payee;
@@ -29,18 +30,23 @@ import dev.financas.domain.transaction.Transaction;
  * o ultimo depois. O que voltou ao que era nao entra.</li>
  * <li>Lote sem mudanca nao e gravado.</li>
  * <li>Mudar uma decisao fora de um lote e erro: nenhum caminho escapa do historico.</li>
+ * <li>Ao fim do lote de fora, o estado derivado ({@link DerivedState}) e refeito, dentro
+ * dele.</li>
  * </ul>
  */
 @Component
 public class ChangeRecorder {
 
 	private final ChangeHistory history;
+	/** Por provider: quem refaz o estado derivado grava pelos repositorios que anotam aqui. */
+	private final ObjectProvider<DerivedState> derived;
 	private final ThreadLocal<Open> current = new ThreadLocal<>();
 	/** O lote gravado pela ultima acao desta thread (para a resposta poder oferecer desfazer). */
 	private final ThreadLocal<Long> lastBatchId = new ThreadLocal<>();
 
-	public ChangeRecorder(ChangeHistory history) {
+	public ChangeRecorder(ChangeHistory history, ObjectProvider<DerivedState> derived) {
 		this.history = history;
+		this.derived = derived;
 	}
 
 	/** Roda {@code work} dentro de um lote (ou do lote ja aberto) e grava o lote ao fim. */
@@ -54,8 +60,11 @@ public class ChangeRecorder {
 		}
 		try {
 			T result = work.get();
-			if (outermost && !open.isEmpty()) {
-				lastBatchId.set(history.save(open.toBatch(Instant.now())));
+			if (outermost) {
+				derived.orderedStream().forEach(DerivedState::refresh);
+				if (!open.isEmpty()) {
+					lastBatchId.set(history.save(open.toBatch(Instant.now())));
+				}
 			}
 			return result;
 		}

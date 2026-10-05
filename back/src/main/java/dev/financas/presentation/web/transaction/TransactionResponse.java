@@ -7,8 +7,8 @@ import java.util.Optional;
 import dev.financas.application.rule.RuleView;
 import dev.financas.domain.payee.Payee;
 import dev.financas.domain.rule.Classifier;
-import dev.financas.domain.rule.Rule;
 import dev.financas.domain.transaction.Counterparty;
+import dev.financas.domain.transaction.Resolution;
 import dev.financas.domain.transaction.Transaction;
 
 /**
@@ -43,22 +43,24 @@ public record TransactionResponse(long id, LocalDate date, LocalDate purchaseDat
 		String payeeName, String originalName, String nameSource, Long payeeId, boolean genericPayee,
 		String rawText, RuleView matchedRule, Long nameRuleId) {
 
+	/**
+	 * Le o que esta gravado na transacao ({@link Resolution}); o cadastro so empresta a regra
+	 * (para a prosa) e o favorecido. Uma transacao ainda sem resolucao (nova, no meio do lote
+	 * que a criou) e resolvida aqui.
+	 */
 	public static TransactionResponse from(Transaction transaction, Classifier classifier) {
-		Classifier.Name name = classifier.nameOf(transaction);
+		Resolution r = transaction.resolution() != null ? transaction.resolution() : classifier.resolve(transaction);
 		String key = transaction.counterpartyKey();
-		Optional<Payee> payee = classifier.payees().of(transaction);
-		Optional<Rule> followed = classifier.followedRule(transaction);
-		Long nameRuleId = classifier.nameRule(transaction)
-			.map(Rule::id)
-			.filter(id -> followed.map(f -> !f.id().equals(id)).orElse(true))
-			.orElse(null);
+		Optional<Payee> payee = classifier.payees().byId(r.payeeId());
+		Long followedId = r.followedRuleId();
+		Long nameRuleId = r.nameRuleId() != null && !r.nameRuleId().equals(followedId) ? r.nameRuleId() : null;
 		return new TransactionResponse(transaction.id(), transaction.date(), transaction.purchaseDate(),
 				transaction.kind().name(), transaction.description(), transaction.counterparty(),
 				transaction.amount(), transaction.categoryId(),
 				transaction.categorySource() == null ? null : transaction.categorySource().name(),
 				transaction.extraordinary(), key, transaction.remembersByDefault(), transaction.note(),
-				transaction.title(), name.name(), name.payeeName(), transaction.originalName(), name.source().name(),
-				payee.map(Payee::id).orElse(null), payee.map(Payee::isGeneric).orElse(Counterparty.isGeneric(key)),
-				transaction.rawText(), followed.map(RuleView::of).orElse(null), nameRuleId);
+				transaction.title(), r.name(), r.payeeName(), transaction.originalName(), r.nameSource().name(),
+				r.payeeId(), payee.map(Payee::isGeneric).orElse(Counterparty.isGeneric(key)), transaction.rawText(),
+				classifier.rule(followedId).map(RuleView::of).orElse(null), nameRuleId);
 	}
 }

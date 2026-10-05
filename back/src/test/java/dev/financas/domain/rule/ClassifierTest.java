@@ -14,6 +14,8 @@ import org.junit.jupiter.api.Test;
 import dev.financas.domain.payee.Payee;
 import dev.financas.domain.payee.PayeeBook;
 import dev.financas.domain.rule.Rule.Direction;
+import dev.financas.domain.transaction.NameSource;
+import dev.financas.domain.transaction.Resolution;
 import dev.financas.domain.transaction.Transaction;
 import dev.financas.domain.transaction.TransactionKind;
 
@@ -35,7 +37,7 @@ class ClassifierTest {
 				List.of(rule(1, Rule.exactly(3L, pix("Matheus", "-55.00"), "Futebol", HOBBIES, false))));
 
 		assertThat(c.nameOf(pix("Matheus", "-55.00")).name()).isEqualTo("Futebol");
-		assertThat(c.nameOf(pix("Matheus", "-55.00")).source()).isEqualTo(Classifier.NameSource.RULE);
+		assertThat(c.nameOf(pix("Matheus", "-55.00")).source()).isEqualTo(NameSource.RULE);
 		assertThat(c.categoryFor(pix("Matheus", "-55.00"), NOT_SPENDING, Set.of())).isEqualTo(HOBBIES);
 
 		// churrasco: nao casa, fica com o padrao
@@ -58,6 +60,22 @@ class ClassifierTest {
 		assertThat(c.categoryFor(futebol, NOT_SPENDING, Set.of())).isEqualTo(HOBBIES);
 		assertThat(c.followedRule(futebol)).contains(categoryOnly);
 		assertThat(c.nameRule(futebol)).contains(nameOnly);
+	}
+
+	@Test
+	void resolutionHasTheNameThePayeeAndTheRuleOfEachField() {
+		Rule nameOnly = rule(1, Rule.of(3L, Direction.OUT, new BigDecimal("50"), new BigDecimal("60"), null,
+				"Futebol", null, false));
+		Rule categoryOnly = rule(2, Rule.of(3L, Direction.OUT, null, null, null, null, HOBBIES, true));
+		Classifier c = Classifier.of(PayeeBook.of(List.of(MATHEUS)), List.of(categoryOnly, nameOnly));
+
+		assertThat(c.resolve(pix("Matheus", "-55.00")))
+			.isEqualTo(new Resolution(3L, "Matheus", "Futebol", NameSource.RULE, 1L, 2L, 2L));
+		assertThat(c.resolve(pix("Matheus", "-55.00")).followedRuleId()).isEqualTo(2L);
+		assertThat(c.resolve(pix("Matheus", "-55.00").withTitle("Churrasco")))
+			.isEqualTo(new Resolution(3L, "Matheus", "Churrasco", NameSource.MANUAL, 1L, 2L, 2L));
+		assertThat(c.resolve(pix("Outra Pessoa", "-55.00")))
+			.isEqualTo(new Resolution(null, "Outra Pessoa", "Outra Pessoa", NameSource.ORIGINAL, null, null, null));
 	}
 
 	@Test
@@ -129,7 +147,7 @@ class ClassifierTest {
 	void nameComesFromTitleThenNicknameThenStatement() {
 		Classifier c = Classifier.of(PayeeBook.of(List.of(MATHEUS)), List.of());
 		assertThat(c.nameOf(pix("Matheus", "-55.00")).name()).isEqualTo("Matheus");
-		assertThat(c.nameOf(pix("Matheus", "-55.00")).source()).isEqualTo(Classifier.NameSource.NICKNAME);
+		assertThat(c.nameOf(pix("Matheus", "-55.00")).source()).isEqualTo(NameSource.NICKNAME);
 		assertThat(c.nameOf(pix("Matheus", "-55.00").withTitle("Churrasco")).name()).isEqualTo("Churrasco");
 		assertThat(c.nameOf(pix("Matheus", "-55.00").withTitle("Churrasco")).payeeName()).isEqualTo("Matheus");
 		assertThat(Classifier.empty().nameOf(pix("Fulano de Tal", "-55.00")).name()).isEqualTo("Fulano de Tal");

@@ -153,6 +153,31 @@ para depois e aproveita a integração do OCR.
   restaura apelido, categoria padrão e "sou eu", e ignora as regras (hoje há um lote
   assim, "Regras de Giassi").
 
+### 9. A resolução é gravada (V16)
+Até aqui a categoria era gravada, mas o nome era recalculado pelo `Classifier` a cada
+leitura. Agora tudo o que responde "o que é esta transação" fica no banco, junto dela:
+`payee_id`, `payee_name`, `name`, `name_source`, e a regra que dá cada campo
+(`name_rule_id`, `category_rule_id`, `extraordinary_rule_id`). É o valor `Resolution` da
+`Transaction`. Assim as telas e as consultas (tendências, busca, perguntas em SQL) só leem.
+
+- **Decidir calcula, ler lê.** O `Classifier` continua sendo o motor: a reaplicação, a
+  prévia, as sugestões e os recorrentes (análise) usam o cadastro. As respostas da API,
+  a Conta, a tela Regras e Favorecidos ("quantas seguem") leem o gravado.
+- **Refeita ao fim de cada lote.** O `ChangeRecorder`, ao fechar o lote de fora, chama o
+  `DerivedState` (o `Reclassifier.refresh()`), que grava a resolução de quem mudou. Todo
+  caminho que muda decisão, fato ou cadastro já passa por um lote, então o gravado não
+  fica para trás: import, revisão, sidebar, Favorecidos, Regras, releitura e desfazer.
+- **Não é decisão, então não vai para o histórico.** O histórico continua com as decisões
+  (categoria, origem, extraordinário, nome manual, anotação) e com o cadastro antes e
+  depois (`payee_change`, `rule_change`). Ao desfazer, o cadastro volta e a resolução é
+  refeita a partir dele. Pôr o nome resolvido no histórico faria os lotes anteriores à
+  V16 (que não têm nome) parecerem mexidos depois e travaria o desfazer deles.
+- **Preenchimento na subida.** A V16 só cria as colunas (o SQL não avalia regras). A
+  primeira subida preenche todas, sem lote no histórico (não muda decisão). Até lá, e numa
+  transação nova no meio do lote que a criou, quem lê resolve na hora.
+- `category_rule_id` é a primeira regra que casa e dá categoria, mesmo numa `MANUAL`: é a
+  que a sidebar edita. A categoria padrão do favorecido e o "sou eu" não têm regra (nulo).
+
 ## Modelo
 
 ```mermaid

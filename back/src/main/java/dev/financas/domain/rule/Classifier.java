@@ -10,6 +10,8 @@ import java.util.Set;
 import dev.financas.domain.payee.Payee;
 import dev.financas.domain.payee.PayeeBook;
 import dev.financas.domain.transaction.Counterparty;
+import dev.financas.domain.transaction.NameSource;
+import dev.financas.domain.transaction.Resolution;
 import dev.financas.domain.transaction.Transaction;
 
 /**
@@ -29,18 +31,6 @@ import dev.financas.domain.transaction.Transaction;
  * operacao (o volume de um usuario e pequeno).
  */
 public final class Classifier {
-
-	/** De onde veio o nome mostrado. */
-	public enum NameSource {
-		/** o usuario deu nome a esta transacao */
-		MANUAL,
-		/** uma regra que casou */
-		RULE,
-		/** o apelido do favorecido */
-		NICKNAME,
-		/** o que o extrato diz */
-		ORIGINAL
-	}
 
 	/**
 	 * O nome da transacao na tela.
@@ -81,6 +71,11 @@ public final class Classifier {
 	/** Todas as regras, em ordem de prioridade (inclusive as desligadas). */
 	public List<Rule> rules() {
 		return rules;
+	}
+
+	/** A regra com este id; vazio se nulo ou se ela nao existe mais. */
+	public Optional<Rule> rule(Long id) {
+		return id == null ? Optional.empty() : rules.stream().filter(r -> id.equals(r.id())).findFirst();
 	}
 
 	/** As regras que casam com a transacao, em ordem. */
@@ -145,12 +140,30 @@ public final class Classifier {
 	}
 
 	/**
+	 * Tudo o que o cadastro resolve para a transacao, para gravar junto dela (ver
+	 * {@link Resolution}). As regras que casam sao procuradas uma vez so.
+	 */
+	public Resolution resolve(Transaction transaction) {
+		List<Rule> matching = matching(transaction);
+		Optional<Rule> naming = matching.stream().filter(r -> r.title() != null).findFirst();
+		Name name = nameOf(transaction, naming);
+		return new Resolution(payees.of(transaction).map(Payee::id).orElse(null), name.payeeName(), name.name(),
+				name.source(), naming.map(Rule::id).orElse(null),
+				matching.stream().filter(r -> r.categoryId() != null).findFirst().map(Rule::id).orElse(null),
+				matching.stream().filter(Rule::extraordinary).findFirst().map(Rule::id).orElse(null));
+	}
+
+	/**
 	 * Nome mostrado: o dado pelo usuario, o da regra que casar, o apelido ou o que o extrato
 	 * diz.
 	 */
 	public Name nameOf(Transaction transaction) {
+		return nameOf(transaction, nameRule(transaction));
+	}
+
+	private Name nameOf(Transaction transaction, Optional<Rule> naming) {
 		Optional<Payee> payee = payees.of(transaction);
-		String fromRule = nameRule(transaction).map(Rule::title).orElse(null);
+		String fromRule = naming.map(Rule::title).orElse(null);
 		String nickname = payee.map(Payee::nickname).orElse(null);
 		NameSource source = fromRule != null ? NameSource.RULE
 				: nickname != null ? NameSource.NICKNAME : NameSource.ORIGINAL;
