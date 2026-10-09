@@ -1,0 +1,19 @@
+package dev.financas.classification.application.suggestion;
+
+import java.util.Set;
+
+/**
+ * Port das sugestões dispensadas: "não sugerir de novo" (regras) e "não é a mesma coisa"
+ * (junções), pela assinatura. Preferência de tela, fora do histórico.
+ */
+public interface DismissalRepository {
+
+	enum Kind {
+		RULE, JOIN
+	}
+
+	Set<String> findAll(Kind kind);
+
+	/** Dispensa a sugestão (idempotente). */
+	void add(Kind kind, String signature);
+}

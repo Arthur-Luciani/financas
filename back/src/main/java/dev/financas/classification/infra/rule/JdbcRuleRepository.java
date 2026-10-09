@@ -1,0 +1,136 @@
+package dev.financas.classification.infra.rule;
+
+import java.math.BigDecimal;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.core.simple.JdbcClient.StatementSpec;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.jdbc.support.KeyHolder;
+import org.springframework.stereotype.Repository;
+
+import dev.financas.classification.application.rule.RuleRepository;
+import dev.financas.classification.domain.rule.Direction;
+import dev.financas.classification.domain.rule.Rule;
+import dev.financas.classification.domain.rule.TextMatch;
+import dev.financas.ledger.domain.transaction.Channel;
+
+/** As regras com {@link JdbcClient}, uma linha por regra; os meios como {@code "PIX,TED"}. */
+@Repository
+public class JdbcRuleRepository implements RuleRepository {
+
+	private static final String COLUMNS = """
+			priority, enabled, payee_id, counterparty_op, counterparty_text, description_op, description_text,
+			channels, direction, amount_min, amount_max, day_min, day_max, account_id, document, title,
+			counter_account_id, extraordinary""";
+
+	private final JdbcClient jdbc;
+
+	public JdbcRuleRepository(JdbcClient jdbc) {
+		this.jdbc = jdbc;
+	}
+
+	@Override
+	public List<Rule> findAll() {
+		return jdbc.sql("SELECT * FROM rule ORDER BY priority, id").query((rs, i) -> map(rs)).list();
+	}
+
+	@Override
+	public Optional<Rule> findById(long id) {
+		return jdbc.sql("SELECT * FROM rule WHERE id = :id").param("id", id).query((rs, i) -> map(rs)).optional();
+	}
+
+	@Override
+	public Rule save(Rule rule) {
+		if (rule.id() != null && exists(rule.id())) {
+			params(jdbc.sql("""
+					UPDATE rule SET priority = :priority, enabled = :enabled, payee_id = :payeeId,
+					    counterparty_op = :counterpartyOp, counterparty_text = :counterpartyText,
+					    description_op = :descriptionOp, description_text = :descriptionText, channels = :channels,
+					    direction = :direction, amount_min = :amountMin, amount_max = :amountMax, day_min = :dayMin,
+					    day_max = :dayMax, account_id = :accountId, document = :document, title = :title,
+					    counter_account_id = :counterAccountId, extraordinary = :extraordinary
+					WHERE id = :id"""), rule).update();
+			return findById(rule.id()).orElseThrow();
+		}
+		KeyHolder key = new GeneratedKeyHolder();
+		params(jdbc.sql("INSERT INTO rule (id, " + COLUMNS + """
+				) VALUES (:id, :priority, :enabled, :payeeId, :counterpartyOp, :counterpartyText, :descriptionOp,
+				    :descriptionText, :channels, :direction, :amountMin, :amountMax, :dayMin, :dayMax, :accountId,
+				    :document, :title, :counterAccountId, :extraordinary)"""), rule).update(key);
+		return findById(rule.id() != null ? rule.id() : key.getKey().longValue()).orElseThrow();
+	}
+
+	@Override
+	public void delete(long id) {
+		jdbc.sql("DELETE FROM rule WHERE id = :id").param("id", id).update();
+	}
+
+	private boolean exists(long id) {
+		return jdbc.sql("SELECT count(*) FROM rule WHERE id = :id").param("id", id).query(Integer.class).single() > 0;
+	}
+
+	private static StatementSpec params(StatementSpec spec, Rule rule) {
+		Rule.Conditions when = rule.when();
+		return spec.param("id", rule.id())
+			.param("priority", rule.priority())
+			.param("enabled", rule.enabled() ? 1 : 0)
+			.param("payeeId", when.payeeId())
+			.param("counterpartyOp", when.counterparty() == null ? null : when.counterparty().op().name())
+			.param("counterpartyText", when.counterparty() == null ? null : when.counterparty().text())
+			.param("descriptionOp", when.description() == null ? null : when.description().op().name())
+			.param("descriptionText", when.description() == null ? null : when.description().text())
+			.param("channels", when.channels().isEmpty() ? null
+					: when.channels().stream().map(Channel::name).sorted().collect(Collectors.joining(",")))
+			.param("direction", when.direction() == null ? null : when.direction().name())
+			.param("amountMin", when.amountMin() == null ? null : when.amountMin().toPlainString())
+			.param("amountMax", when.amountMax() == null ? null : when.amountMax().toPlainString())
+			.param("dayMin", when.dayMin())
+			.param("dayMax", when.dayMax())
+			.param("accountId", when.accountId())
+			.param("document", when.document())
+			.param("title", rule.then().title())
+			.param("counterAccountId", rule.then().counterAccountId())
+			.param("extraordinary", rule.then().extraordinary() ? 1 : 0);
+	}
+
+	private static Rule map(ResultSet rs) throws SQLException {
+		String channels = rs.getString("channels");
+		String direction = rs.getString("direction");
+		Rule.Conditions when = new Rule.Conditions(longOrNull(rs, "payee_id"),
+				textMatch(rs.getString("counterparty_op"), rs.getString("counterparty_text")),
+				textMatch(rs.getString("description_op"), rs.getString("description_text")),
+				channels == null ? Set.of()
+						: Arrays.stream(channels.split(",")).map(Channel::valueOf).collect(Collectors.toSet()),
+				direction == null ? null : Direction.valueOf(direction), decimal(rs.getString("amount_min")),
+				decimal(rs.getString("amount_max")), intOrNull(rs, "day_min"), intOrNull(rs, "day_max"),
+				longOrNull(rs, "account_id"), rs.getString("document"));
+		return new Rule(rs.getLong("id"), rs.getInt("priority"), rs.getInt("enabled") == 1, when,
+				new Rule.Actions(rs.getString("title"), longOrNull(rs, "counter_account_id"),
+						rs.getInt("extraordinary") == 1));
+	}
+
+	private static TextMatch textMatch(String op, String text) {
+		return op == null ? null : new TextMatch(TextMatch.Op.valueOf(op), text);
+	}
+
+	private static BigDecimal decimal(String text) {
+		return text == null ? null : new BigDecimal(text);
+	}
+
+	private static Long longOrNull(ResultSet rs, String column) throws SQLException {
+		long value = rs.getLong(column);
+		return rs.wasNull() ? null : value;
+	}
+
+	private static Integer intOrNull(ResultSet rs, String column) throws SQLException {
+		int value = rs.getInt(column);
+		return rs.wasNull() ? null : value;
+	}
+}

@@ -49,7 +49,8 @@ class HealthFlowTest extends FlowTest {
 				String.class);
 
 		assertThat(tables).containsExactly("account", "aggregate_change", "balance_assertion", "change_batch", "entry",
-				"flyway_schema_history", "ledger_transaction");
+				"flyway_schema_history", "join_suggestion_dismissed", "ledger_transaction", "payee", "payee_identifier",
+				"rule", "rule_suggestion_dismissed", "transaction_resolution");
 		assertThat(migrations).containsExactly("V1__baseline.sql", "V2__livro.sql", "V3__historico.sql",
 				"V4__classificacao.sql");
 		String file = jdbc.queryForObject("PRAGMA database_list", (rs, i) -> rs.getString("file"));
