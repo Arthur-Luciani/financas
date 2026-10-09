@@ -1,7 +1,8 @@
 package dev.financas.history.domain;
 
 /**
- * O que originou um lote (ADR-0010, ADR-0016). As decisões se desfazem; o que vem de uma fonte
+ * O que originou um lote (ADR-0010, ADR-0016). Gravado no banco pelo nome: nunca renomeie. As
+ * decisões se desfazem; o que vem de uma fonte
  * (âncora de saldo; na R4, a sincronização) fica no histórico, mas não se desfaz.
  */
 public enum ChangeCause {
@@ -10,6 +11,12 @@ public enum ChangeCause {
 	TRANSACTION("Transação", true),
 	/** O cadastro de contas e categorias. */
 	ACCOUNTS("Contas e categorias", true),
+	/** A revisão das pendentes (classificar, "lembrar" para o favorecido ou pelo valor). */
+	REVIEW("Revisão", true),
+	/** O cadastro de regras e a correção que cria ou edita uma regra. */
+	RULES("Regras", true),
+	/** O cadastro de favorecidos (apelido, conta padrão, "sou eu", juntar e separar). */
+	PAYEES("Favorecidos", true),
 	/** Uma âncora de saldo e o saldo de abertura que ela recalcula: fato, não decisão. */
 	ANCHOR("Âncora de saldo", false),
 	/** Desfazer (ou refazer) outro lote. */

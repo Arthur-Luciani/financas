@@ -1,0 +1,189 @@
+package dev.financas.classification.infra;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.math.BigDecimal;
+import java.nio.file.Path;
+import java.time.LocalDate;
+import java.util.Set;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.dao.DataAccessException;
+import org.springframework.jdbc.core.simple.JdbcClient;
+
+import dev.financas.boot.support.TestDatabase;
+import dev.financas.classification.application.suggestion.DismissalRepository.Kind;
+import dev.financas.classification.domain.classifier.NameSource;
+import dev.financas.classification.domain.classifier.Resolution;
+import dev.financas.classification.domain.payee.Payee;
+import dev.financas.classification.domain.payee.PayeeIdentifier;
+import dev.financas.classification.domain.rule.Direction;
+import dev.financas.classification.domain.rule.Rule;
+import dev.financas.classification.domain.rule.TextMatch;
+import dev.financas.classification.domain.rule.TextMatch.Op;
+import dev.financas.classification.infra.payee.JdbcPayeeRepository;
+import dev.financas.classification.infra.resolution.JdbcResolutionRepository;
+import dev.financas.classification.infra.rule.JdbcRuleRepository;
+import dev.financas.classification.infra.suggestion.JdbcDismissalRepository;
+import dev.financas.ledger.domain.account.Account;
+import dev.financas.ledger.domain.account.AccountClass;
+import dev.financas.ledger.domain.account.AccountType;
+import dev.financas.ledger.domain.account.SystemAccount;
+import dev.financas.ledger.domain.transaction.Channel;
+import dev.financas.ledger.domain.transaction.CounterpartyAccount;
+import dev.financas.ledger.domain.transaction.Entry;
+import dev.financas.ledger.domain.transaction.EntryStatus;
+import dev.financas.ledger.domain.transaction.Transaction;
+import dev.financas.ledger.infra.account.JdbcAccountRepository;
+import dev.financas.ledger.infra.transaction.JdbcTransactionRepository;
+
+/** Ida e volta de favorecido, regra, resolução e dispensas no SQLite (com as restrições do banco). */
+class ClassificationPersistenceTest {
+
+	@TempDir
+	Path dir;
+
+	private JdbcClient jdbc;
+
+	private JdbcPayeeRepository payees;
+
+	private JdbcRuleRepository rules;
+
+	private JdbcResolutionRepository resolutions;
+
+	private JdbcDismissalRepository dismissals;
+
+	private JdbcAccountRepository accounts;
+
+	private Account checking;
+
+	private Account market;
+
+	@BeforeEach
+	void setUp() {
+		jdbc = TestDatabase.copyIn(dir);
+		payees = new JdbcPayeeRepository(jdbc);
+		rules = new JdbcRuleRepository(jdbc);
+		resolutions = new JdbcResolutionRepository(jdbc);
+		dismissals = new JdbcDismissalRepository(jdbc);
+		accounts = new JdbcAccountRepository(jdbc, TestDatabase.JSON);
+		checking = accounts.save(Account.tracked("Santander", AccountType.CHECKING, null, LocalDate.of(2020, 1, 1), 0));
+		market = accounts.save(Account.category("Mercado", AccountClass.EXPENSE, 0));
+	}
+
+	@Test
+	void aPayeeGoesAndComesBackWithItsIdentifiers() {
+		Payee payee = new Payee(null,
+				Set.of(PayeeIdentifier.name("Primor"), PayeeIdentifier.document("12.345.678/0001-90"),
+						PayeeIdentifier.account(new CounterpartyAccount("033", "1", "999"))),
+				"Primor", market.id(), false);
+
+		Payee saved = payees.save(payee);
+
+		assertThat(saved.id()).isNotNull();
+		assertThat(saved).isEqualTo(payee.withId(saved.id()));
+		assertThat(payees.findById(saved.id())).contains(saved);
+		assertThat(payees.findAll()).containsExactly(saved);
+	}
+
+	@Test
+	void savingReplacesTheIdentifiers() {
+		Payee saved = payees.save(Payee.createFor(PayeeIdentifier.name("AURORA"))
+			.withIdentifier(PayeeIdentifier.name("AURORAVILANOVA")));
+
+		Payee changed = payees.save(saved.withoutIdentifier(PayeeIdentifier.name("AURORA")).markSelf(null));
+
+		assertThat(payees.findById(saved.id())).contains(changed);
+		assertThat(changed.identifiers()).containsExactly(PayeeIdentifier.name("AURORAVILANOVA"));
+		assertThat(changed.self()).isTrue();
+	}
+
+	@Test
+	void anIdentifierBelongsToOnePayeeInTheDatabaseToo() {
+		payees.save(Payee.createFor(PayeeIdentifier.name("AURORA")));
+
+		assertThatThrownBy(() -> payees.save(Payee.createFor(PayeeIdentifier.name("AURORA"))))
+			.isInstanceOf(DataAccessException.class);
+	}
+
+	@Test
+	void deletingAndRecreatingWithTheSameId() {
+		Payee saved = payees.save(Payee.createFor(PayeeIdentifier.name("AURORA")).withNickname("Aurora"));
+
+		payees.delete(saved.id());
+		assertThat(payees.findById(saved.id())).isEmpty();
+		assertThat(jdbc.sql("SELECT count(*) FROM payee_identifier").query(Integer.class).single()).isZero();
+
+		assertThat(payees.save(saved)).isEqualTo(saved);
+	}
+
+	@Test
+	void aRuleWithEveryConditionGoesAndComesBack() {
+		long payeeId = payees.save(Payee.createFor(PayeeIdentifier.name("BELTRANO"))).id();
+		Rule rule = new Rule(null, 3, false, Rule.Conditions.builder()
+			.payee(payeeId)
+			.counterparty(new TextMatch(Op.CONTAINS, "aurora"))
+			.description(new TextMatch(Op.IS, "PIX ENVIADO"))
+			.channels(Set.of(Channel.PIX, Channel.TED))
+			.direction(Direction.OUT)
+			.amount(new BigDecimal("50"), new BigDecimal("60.5"))
+			.days(1, 10)
+			.account(checking.id())
+			.document("123.456.789-01")
+			.build(), new Rule.Actions("Futebol", market.id(), true));
+
+		Rule saved = rules.save(rule);
+
+		assertThat(saved).isEqualTo(rule.withId(saved.id()));
+		assertThat(rules.findById(saved.id())).contains(saved);
+	}
+
+	@Test
+	void aMinimalRuleAndTheOrder() {
+		Rule second = rules.save(new Rule(null, 2, true, Rule.Conditions.builder().direction(Direction.IN).build(),
+				new Rule.Actions(null, null, true)));
+		Rule first = rules.save(new Rule(null, 1, true, Rule.Conditions.builder().days(5, null).build(),
+				new Rule.Actions("Dia 5", null, false)));
+
+		assertThat(rules.findAll()).containsExactly(first, second);
+
+		Rule moved = rules.save(second.withPriority(0));
+		assertThat(rules.findAll()).containsExactly(moved, first);
+
+		rules.delete(first.id());
+		assertThat(rules.findAll()).containsExactly(moved);
+		assertThat(rules.save(first)).isEqualTo(first);
+	}
+
+	@Test
+	void theResolutionIsReplacedAndLeavesWithTheTransaction() {
+		JdbcTransactionRepository transactions = new JdbcTransactionRepository(jdbc);
+		Account suspense = accounts.findSystem(SystemAccount.SUSPENSE);
+		Entry fact = Entry.fact(checking, new BigDecimal("-10.00"), LocalDate.of(2026, 8, 5), EntryStatus.POSTED,
+				Channel.PIX, "PIX", null);
+		Transaction tx = transactions.save(Transaction.pending(LocalDate.of(2026, 8, 5), fact, suspense));
+		Resolution first = new Resolution(null, null, "PIX", NameSource.REPORTED, null, null, null);
+		Resolution second = new Resolution(4L, "Beltrano", "Futebol", NameSource.RULE, 1L, 2L, 3L);
+
+		resolutions.save(tx.id(), first);
+		resolutions.save(tx.id(), second);
+
+		assertThat(resolutions.find(tx.id())).contains(second);
+		assertThat(resolutions.findAll()).containsEntry(tx.id(), second).hasSize(1);
+		transactions.delete(tx.id());
+		assertThat(resolutions.find(tx.id())).isEmpty();
+	}
+
+	@Test
+	void dismissalsAreKeptByKindAndAreIdempotent() {
+		dismissals.add(Kind.RULE, "REPEATED:X:1");
+		dismissals.add(Kind.RULE, "REPEATED:X:1");
+		dismissals.add(Kind.JOIN, "JOIN:1:2");
+
+		assertThat(dismissals.findAll(Kind.RULE)).containsExactly("REPEATED:X:1");
+		assertThat(dismissals.findAll(Kind.JOIN)).containsExactly("JOIN:1:2");
+	}
+}

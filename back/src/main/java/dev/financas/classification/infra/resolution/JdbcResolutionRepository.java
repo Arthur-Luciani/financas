@@ -1,0 +1,74 @@
+package dev.financas.classification.infra.resolution;
+
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Optional;
+
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+import dev.financas.classification.application.resolution.ResolutionRepository;
+import dev.financas.classification.domain.classifier.NameSource;
+import dev.financas.classification.domain.classifier.Resolution;
+
+/** A resolução gravada, uma linha por transação; some junto com ela (FK em cascata). */
+@Repository
+public class JdbcResolutionRepository implements ResolutionRepository {
+
+	private final JdbcClient jdbc;
+
+	public JdbcResolutionRepository(JdbcClient jdbc) {
+		this.jdbc = jdbc;
+	}
+
+	@Override
+	public Optional<Resolution> find(long transactionId) {
+		return jdbc.sql("SELECT * FROM transaction_resolution WHERE transaction_id = :id")
+			.param("id", transactionId)
+			.query((rs, i) -> map(rs))
+			.optional();
+	}
+
+	@Override
+	public Map<Long, Resolution> findAll() {
+		Map<Long, Resolution> all = new LinkedHashMap<>();
+		jdbc.sql("SELECT * FROM transaction_resolution ORDER BY transaction_id")
+			.query((rs, i) -> all.put(rs.getLong("transaction_id"), map(rs)))
+			.list();
+		return all;
+	}
+
+	@Override
+	public void save(long transactionId, Resolution r) {
+		jdbc.sql("""
+				INSERT INTO transaction_resolution (transaction_id, payee_id, payee_name, name, name_source,
+				    name_rule_id, account_rule_id, extraordinary_rule_id)
+				VALUES (:id, :payeeId, :payeeName, :name, :nameSource, :nameRuleId, :accountRuleId, :extraordinaryRuleId)
+				ON CONFLICT (transaction_id) DO UPDATE SET payee_id = excluded.payee_id,
+				    payee_name = excluded.payee_name, name = excluded.name, name_source = excluded.name_source,
+				    name_rule_id = excluded.name_rule_id, account_rule_id = excluded.account_rule_id,
+				    extraordinary_rule_id = excluded.extraordinary_rule_id""")
+			.param("id", transactionId)
+			.param("payeeId", r.payeeId())
+			.param("payeeName", r.payeeName())
+			.param("name", r.name())
+			.param("nameSource", r.nameSource().name())
+			.param("nameRuleId", r.nameRuleId())
+			.param("accountRuleId", r.accountRuleId())
+			.param("extraordinaryRuleId", r.extraordinaryRuleId())
+			.update();
+	}
+
+	private static Resolution map(ResultSet rs) throws SQLException {
+		return new Resolution(longOrNull(rs, "payee_id"), rs.getString("payee_name"), rs.getString("name"),
+				NameSource.valueOf(rs.getString("name_source")), longOrNull(rs, "name_rule_id"),
+				longOrNull(rs, "account_rule_id"), longOrNull(rs, "extraordinary_rule_id"));
+	}
+
+	private static Long longOrNull(ResultSet rs, String column) throws SQLException {
+		long value = rs.getLong(column);
+		return rs.wasNull() ? null : value;
+	}
+}

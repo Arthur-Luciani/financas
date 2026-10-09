@@ -1,0 +1,387 @@
+package dev.financas.classification.domain.classifier;
+
+import static dev.financas.classification.domain.Fatos.DIA;
+import static dev.financas.classification.domain.Fatos.documento;
+import static dev.financas.classification.domain.Fatos.fato;
+import static dev.financas.classification.domain.Fatos.nome;
+import static dev.financas.classification.domain.Fatos.pendente;
+import static dev.financas.classification.domain.Fatos.pix;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+
+import dev.financas.classification.domain.Plano;
+import dev.financas.classification.domain.payee.Payee;
+import dev.financas.classification.domain.payee.PayeeIdentifier;
+import dev.financas.classification.domain.payee.Payees;
+import dev.financas.classification.domain.rule.Direction;
+import dev.financas.classification.domain.rule.Rule;
+import dev.financas.classification.domain.rule.TextMatch;
+import dev.financas.classification.domain.rule.TextMatch.Op;
+import dev.financas.ledger.domain.account.Account;
+import dev.financas.ledger.domain.balance.BalanceAssertion;
+import dev.financas.ledger.domain.balance.OpeningBalance;
+import dev.financas.ledger.domain.transaction.Channel;
+import dev.financas.ledger.domain.transaction.ClassificationSource;
+import dev.financas.ledger.domain.transaction.Transaction;
+
+class ClassifierTest {
+
+	private final Plano plano = new Plano();
+
+	private final Payee beltrano = new Payee(3L, Set.of(PayeeIdentifier.name("BELTRANO AUGUSTO")), "Beltrano",
+			plano.pessoas.id(), false);
+
+	private Rule futebol(long id, int priority) {
+		return Rule.exactly(3L, pix(plano.corrente, "-55.00", "Beltrano Augusto").facts().getFirst(), "Futebol",
+				plano.esporte.id(), false).withId(id).withPriority(priority);
+	}
+
+	private Classifier classifier(List<Payee> payees, List<Rule> rules) {
+		return Classifier.of(new Payees(payees), rules, plano.contas());
+	}
+
+	private Transaction out(String valor, String nome) {
+		return pix(plano.corrente, "-" + valor, nome);
+	}
+
+	private Transaction in(String valor, String nome) {
+		return pix(plano.corrente, valor, nome);
+	}
+
+	@Nested
+	class CounterAccount {
+
+		@Test
+		void footballIsExactlyFiftyFiveAndTheBarbecueFallsBackToTheDefault() {
+			Classifier c = classifier(List.of(beltrano), List.of(futebol(1, 1)));
+
+			assertThat(c.decide(out("55.00", "Beltrano Augusto")))
+				.contains(new Decision(plano.esporte, ClassificationSource.RULE, false, 1L));
+			// churrasco: a regra não casa, fica a conta padrão
+			assertThat(c.decide(out("120.00", "Beltrano Augusto")))
+				.contains(new Decision(plano.pessoas, ClassificationSource.RULE, false, null));
+			// 55 recebido (ele pagando de volta) não é o futebol: a conta padrão, como reembolso
+			assertThat(c.decide(in("55.00", "Beltrano Augusto")))
+				.contains(new Decision(plano.pessoas, ClassificationSource.RULE, false, null));
+		}
+
+		@Test
+		void eachFieldComesFromTheFirstRuleThatDefinesIt() {
+			Rule nameOnly = new Rule(1L, 1, true, Rule.Conditions.builder().payee(3L).direction(Direction.OUT)
+				.amount(new BigDecimal("50"), new BigDecimal("60")).build(), new Rule.Actions("Futebol", null, false));
+			Rule accountOnly = new Rule(2L, 2, true, Rule.Conditions.builder().payee(3L).direction(Direction.OUT).build(),
+					new Rule.Actions(null, plano.hobbies.id(), false));
+			Classifier c = classifier(List.of(beltrano), List.of(accountOnly, nameOnly));
+
+			Transaction futebol = out("55.00", "Beltrano Augusto");
+			assertThat(c.resolve(futebol).name()).isEqualTo("Futebol");
+			// a primeira não dá conta: vem a da segunda regra, não a padrão
+			assertThat(c.decide(futebol)).contains(new Decision(plano.hobbies, ClassificationSource.RULE, false, 2L));
+		}
+
+		@Test
+		void containsCatchesVariantsOfTheSameStoreAcrossPayees() {
+			Rule aurora = new Rule(1L, 1, true,
+					Rule.Conditions.builder().counterparty(new TextMatch(Op.CONTAINS, "AURORA")).build(),
+					new Rule.Actions(null, plano.restaurantes.id(), false));
+			Classifier c = classifier(List.of(), List.of(aurora));
+
+			assertThat(c.decide(out("40.00", "AuroraVilanova")).map(Decision::account)).contains(plano.restaurantes);
+			assertThat(c.decide(out("40.00", "Aurora Lagoa")).map(Decision::account)).contains(plano.restaurantes);
+		}
+
+		@Test
+		void anArchivedAccountIsSkippedAndTheNextRuleApplies() {
+			Rule first = new Rule(1L, 1, true, Rule.Conditions.builder().payee(3L).build(),
+					new Rule.Actions(null, plano.restaurantes.id(), false));
+			Rule second = new Rule(2L, 2, true, Rule.Conditions.builder().payee(3L).build(),
+					new Rule.Actions(null, plano.transporte.id(), false));
+			List<Account> contas = new ArrayList<>(plano.contas());
+			contas.replaceAll(conta -> conta.equals(plano.restaurantes) ? conta.archive() : conta);
+			Classifier c = Classifier.of(new Payees(List.of(beltrano)), List.of(first, second), contas);
+
+			assertThat(c.decide(out("10.00", "Beltrano Augusto")).map(Decision::account)).contains(plano.transporte);
+		}
+
+		@Test
+		void archivingKeepsWhatIsAlreadyInTheAccountButNewOnesSkipIt() {
+			Rule restaurants = new Rule(1L, 1, true, Rule.Conditions.builder().payee(3L).build(),
+					new Rule.Actions(null, plano.restaurantes.id(), false));
+			Transaction before = classifier(List.of(beltrano), List.of(restaurants)).apply(out("10.00", "Beltrano Augusto"));
+			List<Account> contas = new ArrayList<>(plano.contas());
+			contas.replaceAll(conta -> conta.equals(plano.restaurantes) ? conta.archive() : conta);
+			Classifier archived = Classifier.of(new Payees(List.of(beltrano)), List.of(restaurants), contas);
+
+			// o que já está na categoria continua no histórico
+			assertThat(archived.apply(before)).isSameAs(before);
+			// o que chega depois não vai para ela: cai na conta padrão do favorecido
+			assertThat(archived.decide(out("20.00", "Beltrano Augusto")).map(Decision::account))
+				.contains(plano.pessoas);
+		}
+
+		@Test
+		void theAccountOfTheFactItselfIsSkipped() {
+			Rule toChecking = new Rule(1L, 1, true, Rule.Conditions.builder().direction(Direction.OUT).build(),
+					new Rule.Actions(null, plano.corrente.id(), false));
+			Classifier c = classifier(List.of(), List.of(toChecking));
+
+			assertThat(c.decide(out("10.00", "Loja"))).isEmpty();
+		}
+
+		@Test
+		void aDisabledRuleMatchesNothing() {
+			Classifier c = classifier(List.of(), List.of(futebol(1, 1).withEnabled(false)));
+			assertThat(c.decide(out("55.00", "Beltrano Augusto"))).isEmpty();
+		}
+
+		@Test
+		void salaryByRangeDescriptionChannelAndDay() {
+			Rule salario = new Rule(1L, 1, true, Rule.Conditions.builder()
+				.description(new TextMatch(Op.IS, "TED CONTA SALARIO"))
+				.channels(Set.of(Channel.TED))
+				.amount(new BigDecimal("3500"), new BigDecimal("4500"))
+				.days(1, 10)
+				.build(), new Rule.Actions("Salário", plano.receitas.id(), false));
+			Classifier c = classifier(List.of(), List.of(salario));
+
+			Transaction tx = pendente(
+					fato(plano.corrente, "4100.00", DIA, Channel.TED, "TED CONTA SALARIO", nome("ARTHUR LUCIANI")));
+			assertThat(c.decide(tx)).contains(new Decision(plano.receitas, ClassificationSource.RULE, false, 1L));
+			assertThat(c.resolve(tx).name()).isEqualTo("Salário");
+		}
+
+		@Test
+		void aPayeeFoundByDocumentGivesItsDefault() {
+			Payee primor = new Payee(4L, Set.of(PayeeIdentifier.document("12345678000190")), "Primor",
+					plano.restaurantes.id(), false);
+			Classifier c = classifier(List.of(primor), List.of());
+
+			Transaction tx = pendente(fato(plano.corrente, "-87.40", DIA, Channel.DEBIT, "COMPRA",
+					documento("PRIMOR SUPERMERCA", "12.345.678/0001-90")));
+			assertThat(c.decide(tx).map(Decision::account)).contains(plano.restaurantes);
+			assertThat(c.resolve(tx).payeeId()).isEqualTo(4L);
+		}
+
+		@Test
+		void noRuleNoPayeeAnOutflowStaysPending() {
+			assertThat(classifier(List.of(), List.of()).decide(out("10.00", "Loja"))).isEmpty();
+		}
+	}
+
+	@Nested
+	class Automatic {
+
+		private final Payee eu = new Payee(5L, Set.of(PayeeIdentifier.name("ARTHUR LUCIANI")), null, null, true);
+
+		@Test
+		void outflowToSelfIsATransferToOwnUntrackedAccounts() {
+			Classifier c = classifier(List.of(eu), List.of());
+
+			assertThat(c.decide(out("500.00", "Arthur Luciani")))
+				.contains(new Decision(plano.proprias, ClassificationSource.AUTO, false, null));
+		}
+
+		@Test
+		void outflowToSelfWithAnAccountGoesToIt() {
+			Classifier c = classifier(List.of(eu.markSelf(plano.poupanca)), List.of());
+
+			assertThat(c.decide(out("500.00", "Arthur Luciani")))
+				.contains(new Decision(plano.poupanca, ClassificationSource.AUTO, false, null));
+		}
+
+		@Test
+		void inflowFromSelfWithoutARuleStaysPending() {
+			assertThat(classifier(List.of(eu), List.of()).decide(in("500.00", "Arthur Luciani"))).isEmpty();
+		}
+
+		@Test
+		void inflowWithoutARuleIsIncomeAndAYieldIsYield() {
+			Classifier c = classifier(List.of(), List.of());
+
+			assertThat(c.decide(in("40.00", "Fulano de Tal")))
+				.contains(new Decision(plano.receitas, ClassificationSource.AUTO, false, null));
+			Transaction rendimento = pendente(fato(plano.corrente, "0.57", DIA, Channel.YIELD, "REMUNERACAO", null));
+			assertThat(c.decide(rendimento))
+				.contains(new Decision(plano.rendimentos, ClassificationSource.AUTO, false, null));
+		}
+
+		@Test
+		void aRuleBeatsTheAutomaticIncome() {
+			Rule reembolso = new Rule(1L, 1, true, Rule.Conditions.builder().counterparty(new TextMatch(Op.IS, "FULANO"))
+				.build(), new Rule.Actions(null, plano.restaurantes.id(), false));
+
+			assertThat(classifier(List.of(), List.of(reembolso)).decide(in("40.00", "Fulano")).map(Decision::account))
+				.contains(plano.restaurantes);
+		}
+
+		@Test
+		void aPaymentIntoTheCardIsNotIncome() {
+			assertThat(classifier(List.of(), List.of()).decide(pix(plano.cartao, "300.00", "Santander"))).isEmpty();
+		}
+
+		@Test
+		void aReversalWithoutItsPairIsNotIncome() {
+			Transaction devolvido = pendente(
+					fato(plano.corrente, "22.57", DIA, Channel.REVERSAL, "PIX DEVOLVIDO", nome("Loja")));
+			assertThat(classifier(List.of(), List.of()).decide(devolvido)).isEmpty();
+		}
+
+		@Test
+		void extraordinaryComesFromAMatchingRule() {
+			Rule bateria = new Rule(1L, 1, true, Rule.Conditions.builder().amount(new BigDecimal("3000"), null).build(),
+					new Rule.Actions(null, null, true));
+			Rule hobbies = new Rule(2L, 2, true, Rule.Conditions.builder().direction(Direction.OUT).build(),
+					new Rule.Actions(null, plano.hobbies.id(), false));
+
+			assertThat(classifier(List.of(), List.of(bateria, hobbies)).decide(out("3200.00", "Loja de Música")))
+				.contains(new Decision(plano.hobbies, ClassificationSource.RULE, true, 2L));
+		}
+	}
+
+	@Nested
+	class Name {
+
+		@Test
+		void fromTheTitleThenTheRuleThenTheNicknameThenTheReportedName() {
+			Classifier c = classifier(List.of(beltrano), List.of(futebol(1, 1)));
+
+			assertThat(c.resolve(out("55.00", "Beltrano Augusto").withTitle("Pelada")))
+				.extracting(Resolution::name, Resolution::nameSource)
+				.containsExactly("Pelada", NameSource.MANUAL);
+			assertThat(c.resolve(out("55.00", "Beltrano Augusto")))
+				.extracting(Resolution::name, Resolution::nameSource)
+				.containsExactly("Futebol", NameSource.RULE);
+			assertThat(c.resolve(out("120.00", "Beltrano Augusto")))
+				.extracting(Resolution::name, Resolution::nameSource)
+				.containsExactly("Beltrano", NameSource.NICKNAME);
+			assertThat(c.resolve(out("120.00", "Loja do Zé")))
+				.extracting(Resolution::name, Resolution::nameSource)
+				.containsExactly("Loja do Zé", NameSource.REPORTED);
+		}
+
+		@Test
+		void withoutACounterpartyTheDescriptionIsTheName() {
+			Transaction tarifa = pendente(fato(plano.corrente, "-12.00", DIA, Channel.FEE, "TARIFA MENSAL", null));
+			assertThat(classifier(List.of(), List.of()).resolve(tarifa))
+				.extracting(Resolution::name, Resolution::payeeName, Resolution::nameSource)
+				.containsExactly("TARIFA MENSAL", null, NameSource.REPORTED);
+		}
+
+		@Test
+		void resolutionHasThePayeeAndTheRuleOfEachField() {
+			Rule extra = new Rule(2L, 2, true, Rule.Conditions.builder().payee(3L).build(),
+					new Rule.Actions(null, null, true));
+			Classifier c = classifier(List.of(beltrano), List.of(futebol(1, 1), extra));
+
+			Resolution resolution = c.resolve(out("55.00", "Beltrano Augusto"));
+
+			assertThat(resolution).isEqualTo(new Resolution(3L, "Beltrano", "Futebol", NameSource.RULE, 1L, 1L, 2L));
+		}
+
+		@Test
+		void theAccountRuleIsResolvedEvenForAManualClassification() {
+			Classifier c = classifier(List.of(beltrano), List.of(futebol(1, 1)));
+			Transaction manual = out("55.00", "Beltrano Augusto").classify(plano.hobbies, ClassificationSource.MANUAL);
+
+			assertThat(c.resolve(manual).accountRuleId()).isEqualTo(1L);
+			assertThat(c.followedRule(manual).map(Rule::id)).contains(1L);
+		}
+	}
+
+	@Nested
+	class Apply {
+
+		private final Classifier c = classifier(List.of(beltrano), List.of(futebol(1, 1)));
+
+		@Test
+		void aPendingTransactionGetsTheDecision() {
+			Transaction tx = c.apply(out("55.00", "Beltrano Augusto"));
+
+			assertThat(tx.isPending()).isFalse();
+			assertThat(tx.source()).isEqualTo(ClassificationSource.RULE);
+			assertThat(tx.counters()).singleElement().satisfies(e -> assertThat(e.account().id()).isEqualTo(plano.esporte.id()));
+		}
+
+		@Test
+		void whatDoesNotChangeIsTheSameInstance() {
+			Transaction once = c.apply(out("55.00", "Beltrano Augusto"));
+			assertThat(c.apply(once)).isSameAs(once);
+
+			Transaction pending = out("10.00", "Loja");
+			assertThat(c.apply(pending)).isSameAs(pending);
+		}
+
+		@Test
+		void aRuleClassificationThatLostItsReasonGoesBackToPending() {
+			Transaction followed = c.apply(out("55.00", "Beltrano Augusto"));
+
+			Transaction tx = classifier(List.of(), List.of()).apply(followed);
+
+			assertThat(tx.isPending()).isTrue();
+			assertThat(tx.source()).isNull();
+		}
+
+		@Test
+		void anAutoClassificationIsAlsoReapplied() {
+			Payee eu = new Payee(5L, Set.of(PayeeIdentifier.name("ARTHUR LUCIANI")), null, null, true);
+			Transaction transfer = classifier(List.of(eu), List.of()).apply(out("500.00", "Arthur Luciani"));
+			assertThat(transfer.source()).isEqualTo(ClassificationSource.AUTO);
+
+			assertThat(classifier(List.of(eu.unmarkSelf()), List.of()).apply(transfer).isPending()).isTrue();
+		}
+
+		@Test
+		void manualIsNeverTouched() {
+			Transaction manual = out("55.00", "Beltrano Augusto").classify(plano.hobbies, ClassificationSource.MANUAL);
+			assertThat(c.apply(manual)).isSameAs(manual);
+		}
+
+		@Test
+		void aJoinedTransactionIsNeverTouched() {
+			Transaction joined = out("22.57", "Loja").join(in("22.57", "Loja"), ClassificationSource.AUTO);
+			assertThat(c.apply(joined)).isSameAs(joined);
+		}
+
+		@Test
+		void theOpeningBalanceIsNeverTouched() {
+			Account conta = plano.corrente;
+			Transaction opening = OpeningBalance
+				.forAnchor(conta, new BalanceAssertion(conta.id(), DIA, new BigDecimal("1234.56"), null), List.of(),
+						plano.saldoInicial)
+				.orElseThrow();
+
+			assertThat(c.apply(opening)).isSameAs(opening);
+		}
+	}
+
+	@Test
+	void groupKeyFollowsTheNamingRuleThenThePayeeThenTheName() {
+		Classifier c = classifier(List.of(beltrano), List.of(futebol(1, 1)));
+
+		assertThat(c.groupKeyOf(out("55.00", "Beltrano Augusto"))).isEqualTo("rule:1");
+		assertThat(c.groupKeyOf(out("120.00", "Beltrano Augusto"))).isEqualTo("payee:3");
+		assertThat(c.groupKeyOf(out("120.00", "Zamp S.A."))).isEqualTo("key:ZAMP S A");
+		assertThat(c.groupKeyOf(pendente(fato(plano.corrente, "-1.00", DIA, Channel.FEE, "TARIFA", null)))).isNull();
+	}
+
+	@Test
+	void aRuleThatOnlyIdentifiesAGenericPayeeIsCaught() {
+		Payee marketplace = new Payee(9L, Set.of(PayeeIdentifier.name("PIX MARKETPLACE")), null, null, false);
+		Classifier c = classifier(List.of(marketplace), List.of());
+
+		assertThat(c.onlyIdentifiesGeneric(Rule.Conditions.builder().payee(9L).direction(Direction.OUT).build()))
+			.isTrue();
+		assertThat(c.onlyIdentifiesGeneric(
+				Rule.Conditions.builder().counterparty(new TextMatch(Op.IS, "Pix Marketplace")).build())).isTrue();
+		assertThat(c.onlyIdentifiesGeneric(
+				Rule.Conditions.builder().payee(9L).amount(BigDecimal.TEN, BigDecimal.TEN).build())).isFalse();
+		assertThat(c.onlyIdentifiesGeneric(Rule.Conditions.builder().payee(3L).build())).isFalse();
+	}
+}

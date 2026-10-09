@@ -60,7 +60,7 @@ class LedgerPropertyTest {
 		Stream.concat(TRACKED.stream(), CONTRAS.stream()).forEach(account -> BY_ID.put(account.id(), account));
 	}
 
-	sealed interface Op permits Create, Mirror, Classify, Split, Join, Separate, Revise {
+	sealed interface Op permits Create, Mirror, Classify, Split, Join, Separate, Revise, Unclassify {
 
 		/** A mesma operação, com tudo efetivado. */
 		default Op posted() {
@@ -91,6 +91,10 @@ class LedgerPropertyTest {
 	record Separate(int tx) implements Op {
 	}
 
+	/** O app desfaz a própria classificação (a regra perdeu o motivo). */
+	record Unclassify(int tx) implements Op {
+	}
+
 	record Revise(int tx, int fact, long cents, EntryStatus status, int day) implements Op {
 		@Override
 		public Op posted() {
@@ -114,6 +118,7 @@ class LedgerPropertyTest {
 					.as(Split::new)),
 				Tuple.of(3, index.map(Join::new)),
 				Tuple.of(2, index.map(Separate::new)),
+				Tuple.of(2, index.map(Unclassify::new)),
 				Tuple.of(3, Combinators.combine(index, index, cents, status, day).as(Revise::new)));
 		return op.list().ofMinSize(1).ofMaxSize(40);
 	}
@@ -281,7 +286,13 @@ class LedgerPropertyTest {
 				if (partner < 0) {
 					return Outcome.SKIPPED;
 				}
-				pool.set(i, a.join(pool.get(partner), ClassificationSource.AUTO));
+				try {
+					pool.set(i, a.join(pool.get(partner), ClassificationSource.AUTO));
+				}
+				catch (IllegalArgumentException refused) {
+					// um fato e uma contrapartida do mesmo movimento: o que sobra pode não fechar
+					return Outcome.REFUSED;
+				}
 				pool.remove(partner);
 			}
 			case Separate s -> {
@@ -292,6 +303,15 @@ class LedgerPropertyTest {
 				List<Transaction> parts = pool.get(i).separate(A_CLASSIFICAR);
 				pool.remove(i);
 				pool.addAll(i, parts);
+			}
+			case Unclassify u -> {
+				int i = u.tx() % pool.size();
+				try {
+					pool.set(i, pool.get(i).unclassify(A_CLASSIFICAR));
+				}
+				catch (IllegalStateException refused) {
+					return Outcome.REFUSED;
+				}
 			}
 			case Revise r -> {
 				int i = r.tx() % pool.size();
@@ -307,7 +327,11 @@ class LedgerPropertyTest {
 
 	/** O que sobra da transação numa junção: tudo menos "A classificar". */
 	private static BigDecimal keptSum(Transaction tx) {
-		return sum(tx.entries().stream().filter(entry -> !entry.account().isSystem(SystemAccount.SUSPENSE)).toList());
+		boolean byTheApp = tx.source() == ClassificationSource.RULE || tx.source() == ClassificationSource.AUTO;
+		return sum(tx.entries()
+			.stream()
+			.filter(entry -> entry.isFact() || (!byTheApp && !entry.account().isSystem(SystemAccount.SUSPENSE)))
+			.toList());
 	}
 
 	private static BigDecimal sum(Collection<Entry> entries) {

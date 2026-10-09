@@ -1,0 +1,166 @@
+package dev.financas.classification.domain.payee;
+
+import static dev.financas.ledger.domain.Contas.aClassificar;
+import static dev.financas.ledger.domain.Contas.propriasNaoAcompanhadas;
+import static dev.financas.ledger.domain.Contas.umaCategoria;
+import static dev.financas.ledger.domain.Contas.umaPoupanca;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.util.Set;
+
+import org.junit.jupiter.api.Test;
+
+import dev.financas.ledger.domain.account.Account;
+
+class PayeeTest {
+
+	private final Account restaurantes = umaCategoria("Restaurantes");
+
+	private final Account poupanca = umaPoupanca();
+
+	private static final PayeeIdentifier AURORA = PayeeIdentifier.name("AURORA");
+
+	private static final PayeeIdentifier MARKETPLACE = PayeeIdentifier.name("PIX MARKETPLACE");
+
+	@Test
+	void aNewPayeeHasOnlyTheIdentifierItWasCreatedFor() {
+		Payee payee = Payee.createFor(AURORA);
+
+		assertThat(payee.id()).isNull();
+		assertThat(payee.identifiers()).containsExactly(AURORA);
+		assertThat(payee.nickname()).isNull();
+		assertThat(payee.defaultAccountId()).isNull();
+		assertThat(payee.self()).isFalse();
+	}
+
+	@Test
+	void needsAnIdentifier() {
+		assertThatThrownBy(() -> new Payee(1L, Set.of(), null, null, false))
+			.isInstanceOf(IllegalArgumentException.class)
+			.hasMessage("Favorecido precisa de pelo menos um identificador");
+	}
+
+	@Test
+	void nicknameIsTrimmedAndLimited() {
+		assertThat(Payee.createFor(AURORA).withNickname("  Aurora ").nickname()).isEqualTo("Aurora");
+		assertThat(Payee.createFor(AURORA).withNickname(" ").nickname()).isNull();
+		assertThatThrownBy(() -> Payee.createFor(AURORA).withNickname("x".repeat(61)))
+			.isInstanceOf(IllegalArgumentException.class);
+	}
+
+	@Test
+	void theDefaultAccountIsACategoryOrAnAccountOfYours() {
+		assertThat(Payee.createFor(AURORA).withDefaultAccount(restaurantes).defaultAccountId())
+			.isEqualTo(restaurantes.id());
+		assertThat(Payee.createFor(AURORA).withDefaultAccount(poupanca).defaultAccountId()).isEqualTo(poupanca.id());
+		assertThat(Payee.createFor(AURORA).withDefaultAccount(restaurantes).withDefaultAccount(null).defaultAccountId())
+			.isNull();
+	}
+
+	@Test
+	void suspenseIsNotADefault() {
+		assertThatThrownBy(() -> Payee.createFor(AURORA).withDefaultAccount(aClassificar()))
+			.isInstanceOf(IllegalArgumentException.class)
+			.hasMessage("\"A classificar\" não é uma classificação");
+	}
+
+	@Test
+	void archivedAccountIsNotADefault() {
+		assertThatThrownBy(() -> Payee.createFor(AURORA).withDefaultAccount(restaurantes.archive()))
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessage("\"Restaurantes\" está arquivada");
+	}
+
+	@Test
+	void genericPayeeCannotHaveADefaultAccount() {
+		assertThatThrownBy(() -> Payee.createFor(MARKETPLACE).withDefaultAccount(restaurantes))
+			.isInstanceOf(IllegalArgumentException.class)
+			.hasMessage("Favorecido genérico agrega compras diferentes: não dá para ter conta padrão");
+	}
+
+	@Test
+	void selfWithoutAnAccountGoesToOwnUntrackedAccounts() {
+		Payee me = Payee.createFor(AURORA).withDefaultAccount(restaurantes).markSelf(null);
+
+		assertThat(me.self()).isTrue();
+		assertThat(me.defaultAccountId()).isNull();
+	}
+
+	@Test
+	void selfWithAnAccountOfYours() {
+		assertThat(Payee.createFor(AURORA).markSelf(poupanca).defaultAccountId()).isEqualTo(poupanca.id());
+		assertThat(Payee.createFor(AURORA).markSelf(propriasNaoAcompanhadas()).self()).isTrue();
+	}
+
+	@Test
+	void selfAccountMustBeAnAccountOfYours() {
+		assertThatThrownBy(() -> Payee.createFor(AURORA).markSelf(restaurantes))
+			.isInstanceOf(IllegalArgumentException.class)
+			.hasMessage("A conta de \"sou eu\" tem de ser uma conta sua");
+		assertThatThrownBy(() -> Payee.createFor(AURORA).markSelf(null).withDefaultAccount(restaurantes))
+			.isInstanceOf(IllegalArgumentException.class)
+			.hasMessage("A conta de \"sou eu\" tem de ser uma conta sua");
+	}
+
+	@Test
+	void unmarkingSelfDropsItsAccount() {
+		Payee payee = Payee.createFor(AURORA).markSelf(poupanca).unmarkSelf();
+
+		assertThat(payee.self()).isFalse();
+		assertThat(payee.defaultAccountId()).isNull();
+	}
+
+	@Test
+	void genericCanBeSelf() {
+		assertThat(Payee.createFor(MARKETPLACE).markSelf(null).self()).isTrue();
+	}
+
+	@Test
+	void mergeKeepsItsOwnSettingsAndFillsTheRest() {
+		Payee aurora = new Payee(1L, Set.of(AURORA), null, restaurantes.id(), false);
+		Payee other = new Payee(2L, Set.of(PayeeIdentifier.name("AURORAVILANOVA"), PayeeIdentifier.document("123")),
+				"Aurora", 99L, false);
+
+		Payee merged = aurora.merge(other);
+
+		assertThat(merged.id()).isEqualTo(1L);
+		assertThat(merged.identifiers()).hasSize(3);
+		assertThat(merged.nickname()).isEqualTo("Aurora");
+		assertThat(merged.defaultAccountId()).isEqualTo(restaurantes.id());
+	}
+
+	@Test
+	void absorbingAGenericNameDropsTheDefaultAccount() {
+		Payee aurora = Payee.createFor(AURORA).withDefaultAccount(restaurantes);
+
+		assertThat(aurora.withIdentifier(MARKETPLACE).defaultAccountId()).isNull();
+		assertThat(aurora.merge(Payee.createFor(MARKETPLACE)).defaultAccountId()).isNull();
+	}
+
+	@Test
+	void selfKeepsItsAccountEvenIfGeneric() {
+		Payee me = Payee.createFor(AURORA).markSelf(poupanca);
+		assertThat(me.withIdentifier(MARKETPLACE).defaultAccountId()).isEqualTo(poupanca.id());
+	}
+
+	@Test
+	void separatesAnIdentifierButNotTheOnlyOne() {
+		Payee payee = Payee.createFor(AURORA).withIdentifier(PayeeIdentifier.name("AURORAVILANOVA"));
+
+		assertThat(payee.withoutIdentifier(AURORA).identifiers()).containsExactly(PayeeIdentifier.name("AURORAVILANOVA"));
+		assertThatThrownBy(() -> Payee.createFor(AURORA).withoutIdentifier(AURORA))
+			.isInstanceOf(IllegalArgumentException.class)
+			.hasMessage("Este é o único identificador do favorecido");
+		assertThatThrownBy(() -> payee.withoutIdentifier(MARKETPLACE)).isInstanceOf(IllegalArgumentException.class);
+	}
+
+	@Test
+	void theNameShownIsTheNicknameOrTheFirstName() {
+		Payee payee = new Payee(1L, Set.of(PayeeIdentifier.document("123"), AURORA), null, null, false);
+
+		assertThat(payee.label()).isEqualTo("AURORA");
+		assertThat(payee.withNickname("Aurora").label()).isEqualTo("Aurora");
+		assertThat(new Payee(1L, Set.of(PayeeIdentifier.document("123")), null, null, false).label()).isEqualTo("123");
+	}
+}

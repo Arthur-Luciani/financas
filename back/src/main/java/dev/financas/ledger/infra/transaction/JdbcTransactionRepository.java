@@ -80,6 +80,11 @@ public class JdbcTransactionRepository implements TransactionRepository {
 	}
 
 	@Override
+	public List<Transaction> findAll() {
+		return load("1 = 1", spec -> spec);
+	}
+
+	@Override
 	public List<Transaction> findByAccount(long accountId) {
 		return load("EXISTS (SELECT 1 FROM entry x WHERE x.transaction_id = t.id AND x.account_id = :account)",
 				spec -> spec.param("account", accountId));

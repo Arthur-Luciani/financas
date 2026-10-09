@@ -17,6 +17,7 @@ import dev.financas.ledger.domain.transaction.Channel;
 import dev.financas.ledger.domain.transaction.ClassificationSource;
 import dev.financas.ledger.domain.transaction.Entry;
 import dev.financas.ledger.domain.transaction.EntryStatus;
+import dev.financas.ledger.domain.transaction.ReportedCounterparty;
 import dev.financas.ledger.domain.transaction.Transaction;
 
 /**
@@ -43,19 +44,30 @@ public class RecordTransactionUseCase {
 	 * @param amount           no sinal do livro: na conta corrente, negativo é saída
 	 * @param date             a data da operação; nula = a do lançamento
 	 * @param status           nulo = efetivado
-	 * @param counterAccountId a contrapartida; nula = fica pendente
+	 * @param counterparty     quem está do outro lado, como o usuário informou; nula = ninguém
+	 * @param counterAccountId a contrapartida; nula = fica pendente (e a classificação tenta
+	 *                         classificar ao fim do lote)
 	 */
 	public record Command(long accountId, BigDecimal amount, LocalDate postedOn, LocalDate date, EntryStatus status,
-			Channel channel, String description, Long counterAccountId) {
+			Channel channel, String description, ReportedCounterparty counterparty, Long counterAccountId) {
 	}
 
+	/**
+	 * @return a transação como ficou depois do lote (quem fecha o lote pode tê-la classificado, ou
+	 *         juntado com outra; ela mantém o id)
+	 */
 	@Transactional
 	public Recorded<Transaction> execute(Command command) {
+		Recorded<Transaction> recorded = record(command);
+		return new Recorded<>(transactions.findExisting(recorded.value().id()), recorded.batchId());
+	}
+
+	private Recorded<Transaction> record(Command command) {
 		return recorder.recorded(ChangeCause.TRANSACTION, () -> {
 			Account account = accounts.findExisting(command.accountId());
 			Entry fact = Entry.fact(account, command.amount(), command.postedOn(),
 					Objects.requireNonNullElse(command.status(), EntryStatus.POSTED), command.channel(),
-					command.description(), null);
+					command.description(), command.counterparty());
 			Transaction tx = Transaction.pending(Objects.requireNonNullElse(command.date(), command.postedOn()), fact,
 					accounts.findSystem(SystemAccount.SUSPENSE));
 			String summary = "Lançamento à mão em " + account.name();

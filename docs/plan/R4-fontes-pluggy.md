@@ -38,6 +38,10 @@ saldo de abertura.
   Não muda a **data da operação** da transação: decidir se a fonte pode mudá-la.
 - *(R1)* Junção com um dos fatos `REMOVED` deixa o dinheiro "sumido" entre as contas: a conciliação
   aponta o caso. "Sou eu" com conta acompanhada + o outro lado chegando: ver a R3.
+- *(R3, ADR-0017)* Traduzir devolução e estorno para `Channel.REVERSAL`: só com essa marca a
+  classificação junta sozinha o estorno com a saída que ele anula. A sincronização só cria pendentes:
+  a classificação (automático, regras, estorno, resolução gravada) roda ao fim do lote pelo
+  `BatchClosing`, sem a R4 depender dela. A migração da R3 é a `V4`: a da R4 vem depois.
 - **Sincronizar**: sob demanda (botão/endpoint) e na subida do app; agendamento simples (ex.: a
   cada N horas com o app ligado). Webhook fica para quando houver URL pública (servidor caseiro).
 - Credenciais fora do repositório (`~/.financas/` ou variável de ambiente), nunca no banco em

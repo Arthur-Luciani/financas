@@ -1,0 +1,57 @@
+package dev.financas.classification.web;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.HashMap;
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+
+import tools.jackson.databind.JsonNode;
+
+/**
+ * O automático (ADR-0014, itens 5, 7 e 12): saída para "sou eu" é transferência, fora do gasto;
+ * entrada vira Receitas, rendimento vira Rendimentos; entrada de "sou eu" fica para a revisão.
+ */
+class SelfAndIncomeFlowTest extends ClassificationFlowTest {
+
+	@Test
+	void anOutflowToSelfIsATransferAndNotSpending() {
+		long checking = checking("Santander");
+		JsonNode before = pix(checking, "-500.00", "2026-08-02", "Joaquim Pedro Alves Barro");
+		assertThat(pending(before)).isTrue();
+		long me = api().post(Map.of("name", "Joaquim Pedro Alves Barro"), "/api/payees").ok().get("payee").get("id")
+			.asLong();
+
+		Map<String, Object> self = new HashMap<>();
+		self.put("self", true);
+		api().put(self, "/api/payees/{id}", me).ok();
+
+		long ownUntracked = systemAccount("OWN_UNTRACKED");
+		JsonNode reclassified = transaction(before.get("id").asLong());
+		assertThat(counterAccount(reclassified)).isEqualTo(ownUntracked);
+		assertThat(reclassified.get("source").asString()).isEqualTo("AUTO");
+		assertThat(natures(reclassified)).containsExactly("TRANSFER");
+
+		JsonNode next = pix(checking, "-300.00", "2026-08-09", "JOAQUIM PEDRO ALVES BARRO");
+		assertThat(natures(next)).containsExactly("TRANSFER");
+		assertThat(pending(pix(checking, "4100.00", "2026-08-05", "Joaquim Pedro Alves Barro"))).isTrue();
+
+		api().put(new HashMap<>(Map.of("self", false)), "/api/payees/{id}", me).ok();
+		assertThat(pending(transaction(next.get("id").asLong()))).isTrue();
+	}
+
+	@Test
+	void anInflowIsIncomeAndAYieldIsYield() {
+		long checking = checking("Itaú");
+
+		JsonNode income = pix(checking, "40.00", "2026-08-03", "Fulano de Tal");
+		JsonNode yield = record(checking, "0.57", "2026-08-31", "YIELD", "REMUNERACAO APLICACAO", null);
+
+		assertThat(counterAccount(income)).isEqualTo(systemAccount("INCOME"));
+		assertThat(income.get("source").asString()).isEqualTo("AUTO");
+		assertThat(natures(income)).containsExactly("INCOME");
+		assertThat(counterAccount(yield)).isEqualTo(systemAccount("YIELD"));
+		assertThat(resolution(yield.get("id").asLong()).get("name").asString()).isEqualTo("REMUNERACAO APLICACAO");
+	}
+}

@@ -48,6 +48,12 @@ public interface TransactionRepository {
 	 */
 	List<Transaction> findByPeriod(LocalDate from, LocalDate to, Long accountId);
 
+	/**
+	 * Todas as transações, por data e id. A reaplicação das regras e a prévia passam por todas (o
+	 * volume de um usuário é pequeno).
+	 */
+	List<Transaction> findAll();
+
 	/** Todas as transações com lançamento na conta. */
 	List<Transaction> findByAccount(long accountId);
 

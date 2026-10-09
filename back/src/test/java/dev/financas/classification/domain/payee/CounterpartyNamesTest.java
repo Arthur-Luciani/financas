@@ -1,0 +1,59 @@
+package dev.financas.classification.domain.payee;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.api.Test;
+
+import dev.financas.ledger.domain.transaction.PersonType;
+
+class CounterpartyNamesTest {
+
+	@Test
+	void keyIgnoresCaseAccentsAndPunctuation() {
+		assertThat(CounterpartyNames.key("Beltrano  Augusto Ávila")).isEqualTo("BELTRANO AUGUSTO AVILA");
+		assertThat(CounterpartyNames.key("ZP* MARVERDE")).isEqualTo(CounterpartyNames.key("ZP. MARVERDE"));
+		assertThat(CounterpartyNames.key("PIX Marketplace")).isEqualTo("PIX MARKETPLACE");
+		assertThat(CounterpartyNames.key("  ")).isNull();
+		assertThat(CounterpartyNames.key("*-*")).isNull();
+		assertThat(CounterpartyNames.key(null)).isNull();
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "Maria Aparecida da Silva", "CARLOS EDUARDO SANTOS", "Ana Souza" })
+	void namesLookLikePeople(String name) {
+		assertThat(CounterpartyNames.looksLikePerson(CounterpartyNames.key(name))).isTrue();
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "UBER DO BRASIL TECNOLOGIA", "INGRESSO COM LTDA", "PARK CENTRO EMPREENDIMENT",
+			"ZAMP S A", "PIX Marketplace", "12345678Otavio", "PRIMOR SUPERMERCA", "AuroraVilanova" })
+	void companiesDoNotLookLikePeople(String name) {
+		assertThat(CounterpartyNames.looksLikePerson(CounterpartyNames.key(name))).isFalse();
+	}
+
+	@Test
+	void marketplaceIsGeneric() {
+		assertThat(CounterpartyNames.isGeneric(CounterpartyNames.key("PIX Marketplace"))).isTrue();
+		assertThat(CounterpartyNames.isGeneric(CounterpartyNames.key("UBER DO BRASIL TECNOLOGIA"))).isFalse();
+		assertThat(CounterpartyNames.isGeneric(null)).isFalse();
+	}
+
+	@Test
+	void thePersonTypeFromTheSourceComesFirstAndTheHeuristicIsThePlanB() {
+		assertThat(CounterpartyNames.isPerson(PersonType.COMPANY, "Ana Souza")).isFalse();
+		assertThat(CounterpartyNames.isPerson(PersonType.INDIVIDUAL, "UBER DO BRASIL TECNOLOGIA")).isTrue();
+		assertThat(CounterpartyNames.isPerson(null, "Ana Souza")).isTrue();
+		assertThat(CounterpartyNames.isPerson(null, "PRIMOR SUPERMERCA")).isFalse();
+		assertThat(CounterpartyNames.isPerson(null, null)).isFalse();
+	}
+
+	@Test
+	void aCutNameLooksLikeTheLongerOneWhenTheCutIsLongEnough() {
+		assertThat(CounterpartyNames.truncationOf("ROSANA APARECIDA DIAS LI", "ROSANA APARECIDA DIAS LIMA")).isTrue();
+		assertThat(CounterpartyNames.truncationOf("ROSANA APARECIDA", "ROSANA APARECIDA DIAS LIMA")).isFalse();
+		assertThat(CounterpartyNames.truncationOf("ROSANA APARECIDA DIAS LIMA", "ROSANA APARECIDA DIAS LIMA"))
+			.isFalse();
+	}
+}
