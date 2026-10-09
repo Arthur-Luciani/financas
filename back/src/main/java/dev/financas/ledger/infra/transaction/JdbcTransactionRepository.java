@@ -1,0 +1,345 @@
+package dev.financas.ledger.infra.transaction;
+
+import java.math.BigDecimal;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.function.UnaryOperator;
+
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.core.simple.JdbcClient.StatementSpec;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.jdbc.support.KeyHolder;
+import org.springframework.stereotype.Repository;
+
+import dev.financas.ledger.application.transaction.TransactionRepository;
+import dev.financas.ledger.domain.Money;
+import dev.financas.ledger.domain.account.AccountClass;
+import dev.financas.ledger.domain.account.AccountRef;
+import dev.financas.ledger.domain.account.AccountType;
+import dev.financas.ledger.domain.account.SystemAccount;
+import dev.financas.ledger.domain.balance.BalanceMode;
+import dev.financas.ledger.domain.transaction.Channel;
+import dev.financas.ledger.domain.transaction.ClassificationSource;
+import dev.financas.ledger.domain.transaction.CounterpartyAccount;
+import dev.financas.ledger.domain.transaction.Entry;
+import dev.financas.ledger.domain.transaction.EntryRole;
+import dev.financas.ledger.domain.transaction.EntryStatus;
+import dev.financas.ledger.domain.transaction.PersonType;
+import dev.financas.ledger.domain.transaction.ReportedCounterparty;
+import dev.financas.ledger.domain.transaction.Transaction;
+
+/**
+ * As transações do Livro com {@link JdbcClient}. Não usa o Spring Data JDBC porque ele apaga e
+ * reinsere a coleção filha a cada gravação, e o lançamento de fato precisa de id estável (a
+ * revisão da fonte o acha pelo id; o registro de origem se vincula a ele).
+ *
+ * Os lançamentos são gravados pelo id: juntar e separar só mudam o {@code transaction_id} do fato.
+ * O {@link AccountRef} de cada lançamento é remontado pelo join com {@code account} (classe, tipo e
+ * código de sistema nunca mudam). Os lançamentos voltam com os de fato primeiro, em ordem de id.
+ */
+@Repository
+public class JdbcTransactionRepository implements TransactionRepository {
+
+	private static final String ENTRY_COLUMNS = """
+			SELECT e.*, a.klass, a.type, a.system_code
+			FROM entry e JOIN account a ON a.id = e.account_id""";
+
+	private static final String ENTRY_ORDER = " ORDER BY CASE e.role WHEN 'FACT' THEN 0 ELSE 1 END, e.id";
+
+	private final JdbcClient jdbc;
+
+	public JdbcTransactionRepository(JdbcClient jdbc) {
+		this.jdbc = jdbc;
+	}
+
+	@Override
+	public Optional<Transaction> findById(long id) {
+		return load("t.id = :id", spec -> spec.param("id", id)).stream().findFirst();
+	}
+
+	@Override
+	public List<Transaction> findByPeriod(LocalDate from, LocalDate to, Long accountId) {
+		String where = "t.date BETWEEN :from AND :to";
+		if (accountId != null) {
+			where += " AND EXISTS (SELECT 1 FROM entry x WHERE x.transaction_id = t.id AND x.account_id = :account)";
+		}
+		return load(where, spec -> {
+			StatementSpec with = spec.param("from", from.toString()).param("to", to.toString());
+			return accountId == null ? with : with.param("account", accountId);
+		});
+	}
+
+	@Override
+	public List<Transaction> findByAccount(long accountId) {
+		return load("EXISTS (SELECT 1 FROM entry x WHERE x.transaction_id = t.id AND x.account_id = :account)",
+				spec -> spec.param("account", accountId));
+	}
+
+	/**
+	 * Em duas passadas: primeiro grava cada transação e os seus lançamentos (o fato que veio de
+	 * outra muda de {@code transaction_id}); depois apaga, em cada uma, as contrapartidas que saíram,
+	 * e por fim as transações apagadas com o que sobrou nelas. Entre as passadas uma transação pode
+	 * não fechar; por isso nada é lido no meio.
+	 */
+	@Override
+	public List<Transaction> saveAll(List<Transaction> transactions, Collection<Long> deletedIds) {
+		Set<Long> involved = new HashSet<>(deletedIds);
+		transactions.stream().map(Transaction::id).filter(Objects::nonNull).forEach(involved::add);
+		for (Transaction tx : transactions) {
+			requireNoEntryFromOutside(tx, involved);
+		}
+		Map<Long, Set<Long>> kept = new LinkedHashMap<>();
+		for (Transaction tx : transactions) {
+			long id = saveHeader(tx);
+			Set<Long> entryIds = new HashSet<>();
+			for (Entry entry : tx.entries()) {
+				entryIds.add(saveEntry(id, entry));
+			}
+			kept.put(id, entryIds);
+		}
+		kept.forEach(this::removeEntriesThatLeft);
+		for (long id : deletedIds) {
+			jdbc.sql("DELETE FROM entry WHERE transaction_id = :id").param("id", id).update();
+			jdbc.sql("DELETE FROM ledger_transaction WHERE id = :id").param("id", id).update();
+		}
+		return kept.keySet().stream().map(id -> findById(id).orElseThrow()).toList();
+	}
+
+	/** O lançamento que já está gravado em outra transação só muda se ela também está nesta gravação. */
+	private void requireNoEntryFromOutside(Transaction tx, Set<Long> involved) {
+		for (Entry entry : tx.entries()) {
+			if (entry.id() == null) {
+				continue;
+			}
+			Optional<Long> owner = jdbc.sql("SELECT transaction_id FROM entry WHERE id = :id")
+				.param("id", entry.id())
+				.query(Long.class)
+				.optional();
+			if (owner.isPresent() && !owner.get().equals(tx.id()) && !involved.contains(owner.get())) {
+				throw new IllegalStateException("O lançamento " + entry.id() + " está na transação " + owner.get()
+						+ ", que não faz parte desta gravação");
+			}
+		}
+	}
+
+	/** Apaga as contrapartidas que saíram da transação; um fato nunca sai sem ir para outra. */
+	private void removeEntriesThatLeft(long transactionId, Set<Long> kept) {
+		Map<Long, EntryRole> current = new LinkedHashMap<>();
+		jdbc.sql("SELECT id, role FROM entry WHERE transaction_id = :tx")
+			.param("tx", transactionId)
+			.query((rs, i) -> current.put(rs.getLong("id"), EntryRole.valueOf(rs.getString("role"))))
+			.list();
+		for (Map.Entry<Long, EntryRole> row : current.entrySet()) {
+			if (kept.contains(row.getKey())) {
+				continue;
+			}
+			if (row.getValue() == EntryRole.FACT) {
+				throw new IllegalStateException("O lançamento de fato " + row.getKey() + " sairia da transação "
+						+ transactionId + " sem ir para outra: fatos não se apagam");
+			}
+			jdbc.sql("DELETE FROM entry WHERE id = :id").param("id", row.getKey()).update();
+		}
+	}
+
+	@Override
+	public Optional<Transaction> findOpeningBalance(long accountId) {
+		return load("t.opening_balance_of = :account", spec -> spec.param("account", accountId)).stream().findFirst();
+	}
+
+	@Override
+	public boolean isOpeningBalance(long id) {
+		return jdbc.sql("SELECT count(*) FROM ledger_transaction WHERE id = :id AND opening_balance_of IS NOT NULL")
+			.param("id", id)
+			.query(Integer.class)
+			.single() > 0;
+	}
+
+	@Override
+	public Transaction saveOpeningBalance(long accountId, Transaction opening) {
+		Transaction saved = save(opening);
+		jdbc.sql("UPDATE ledger_transaction SET opening_balance_of = :account WHERE id = :id")
+			.param("account", accountId)
+			.param("id", saved.id())
+			.update();
+		return saved;
+	}
+
+	@Override
+	public BigDecimal balance(long accountId, LocalDate date, BalanceMode mode) {
+		// a soma é em BigDecimal: o sum() do SQLite sobre TEXT passaria por REAL (ponto flutuante)
+		String statuses = mode == BalanceMode.WITH_PENDING ? "('POSTED', 'PENDING')" : "('POSTED')";
+		return jdbc.sql("SELECT amount FROM entry WHERE account_id = :account AND posted_on <= :date AND status IN "
+				+ statuses)
+			.param("account", accountId)
+			.param("date", date.toString())
+			.query(String.class)
+			.list()
+			.stream()
+			.map(BigDecimal::new)
+			.reduce(Money.ZERO, BigDecimal::add);
+	}
+
+	@Override
+	public boolean hasEntries(long accountId) {
+		return jdbc.sql("SELECT count(*) FROM entry WHERE account_id = :account")
+			.param("account", accountId)
+			.query(Integer.class)
+			.single() > 0;
+	}
+
+	@Override
+	public boolean hasEntriesAfter(long accountId, LocalDate date) {
+		return jdbc.sql("SELECT count(*) FROM entry WHERE account_id = :account AND posted_on > :date"
+				+ " AND status <> 'REMOVED'")
+			.param("account", accountId)
+			.param("date", date.toString())
+			.query(Integer.class)
+			.single() > 0;
+	}
+
+	/** Grava a linha da transação e devolve o id. */
+	private long saveHeader(Transaction tx) {
+		if (tx.id() != null && exists("ledger_transaction", tx.id())) {
+			jdbc.sql("""
+					UPDATE ledger_transaction SET date = :date, title = :title, note = :note,
+					    extraordinary = :extraordinary, source = :source
+					WHERE id = :id""")
+				.param("id", tx.id())
+				.param("date", tx.date().toString())
+				.param("title", tx.title())
+				.param("note", tx.note())
+				.param("extraordinary", tx.extraordinary() ? 1 : 0)
+				.param("source", tx.source() == null ? null : tx.source().name())
+				.update();
+			return tx.id();
+		}
+		KeyHolder key = new GeneratedKeyHolder();
+		jdbc.sql("""
+				INSERT INTO ledger_transaction (id, date, title, note, extraordinary, source)
+				VALUES (:id, :date, :title, :note, :extraordinary, :source)""")
+			.param("id", tx.id())
+			.param("date", tx.date().toString())
+			.param("title", tx.title())
+			.param("note", tx.note())
+			.param("extraordinary", tx.extraordinary() ? 1 : 0)
+			.param("source", tx.source() == null ? null : tx.source().name())
+			.update(key);
+		return tx.id() != null ? tx.id() : key.getKey().longValue();
+	}
+
+	/** Grava o lançamento na transação (movendo-o, se estava em outra) e devolve o id. */
+	private long saveEntry(long transactionId, Entry entry) {
+		boolean update = entry.id() != null && exists("entry", entry.id());
+		String sql = update ? """
+				UPDATE entry SET transaction_id = :tx, account_id = :account, amount = :amount, posted_on = :postedOn,
+				    status = :status, role = :role, channel = :channel, description = :description,
+				    counterparty_name = :cpName, counterparty_document = :cpDocument,
+				    counterparty_person_type = :cpPersonType, counterparty_bank = :cpBank,
+				    counterparty_branch = :cpBranch, counterparty_account_number = :cpNumber
+				WHERE id = :id""" : """
+				INSERT INTO entry (id, transaction_id, account_id, amount, posted_on, status, role, channel, description,
+				    counterparty_name, counterparty_document, counterparty_person_type, counterparty_bank,
+				    counterparty_branch, counterparty_account_number)
+				VALUES (:id, :tx, :account, :amount, :postedOn, :status, :role, :channel, :description, :cpName,
+				    :cpDocument, :cpPersonType, :cpBank, :cpBranch, :cpNumber)""";
+		ReportedCounterparty cp = entry.counterparty();
+		CounterpartyAccount cpAccount = cp == null ? null : cp.account();
+		KeyHolder key = new GeneratedKeyHolder();
+		StatementSpec spec = jdbc.sql(sql)
+			.param("id", entry.id())
+			.param("tx", transactionId)
+			.param("account", entry.account().id())
+			.param("amount", entry.amount().toPlainString())
+			.param("postedOn", entry.postedOn().toString())
+			.param("status", entry.status().name())
+			.param("role", entry.role().name())
+			.param("channel", entry.channel() == null ? null : entry.channel().name())
+			.param("description", entry.description())
+			.param("cpName", cp == null ? null : cp.name())
+			.param("cpDocument", cp == null ? null : cp.document())
+			.param("cpPersonType", cp == null || cp.personType() == null ? null : cp.personType().name())
+			.param("cpBank", cpAccount == null ? null : cpAccount.bank())
+			.param("cpBranch", cpAccount == null ? null : cpAccount.branch())
+			.param("cpNumber", cpAccount == null ? null : cpAccount.number());
+		if (update) {
+			spec.update();
+			return entry.id();
+		}
+		spec.update(key);
+		return entry.id() != null ? entry.id() : key.getKey().longValue();
+	}
+
+	private boolean exists(String table, long id) {
+		return jdbc.sql("SELECT count(*) FROM " + table + " WHERE id = :id")
+			.param("id", id)
+			.query(Integer.class)
+			.single() > 0;
+	}
+
+	/** As transações que satisfazem {@code where} (sobre {@code ledger_transaction t}), por data e id. */
+	private List<Transaction> load(String where, UnaryOperator<StatementSpec> params) {
+		Map<Long, Header> headers = new LinkedHashMap<>();
+		params.apply(jdbc.sql("SELECT t.* FROM ledger_transaction t WHERE " + where + " ORDER BY t.date, t.id"))
+			.query((rs, i) -> headers.put(rs.getLong("id"), header(rs)))
+			.list();
+		if (headers.isEmpty()) {
+			return List.of();
+		}
+		Map<Long, List<Entry>> entries = new LinkedHashMap<>();
+		params.apply(jdbc.sql(ENTRY_COLUMNS + " WHERE e.transaction_id IN (SELECT t.id FROM ledger_transaction t WHERE "
+				+ where + ")" + ENTRY_ORDER))
+			.query((rs, i) -> entries.computeIfAbsent(rs.getLong("transaction_id"), k -> new ArrayList<>()).add(entry(rs)))
+			.list();
+		List<Transaction> result = new ArrayList<>();
+		headers.forEach((id, h) -> result.add(new Transaction(id, h.date(), entries.getOrDefault(id, List.of()),
+				h.title(), h.note(), h.extraordinary(), h.source())));
+		return result;
+	}
+
+	private static Header header(ResultSet rs) throws SQLException {
+		String source = rs.getString("source");
+		return new Header(LocalDate.parse(rs.getString("date")), rs.getString("title"), rs.getString("note"),
+				rs.getInt("extraordinary") == 1, source == null ? null : ClassificationSource.valueOf(source));
+	}
+
+	private static Entry entry(ResultSet rs) throws SQLException {
+		String system = rs.getString("system_code");
+		AccountRef account = new AccountRef(rs.getLong("account_id"), AccountClass.valueOf(rs.getString("klass")),
+				AccountType.valueOf(rs.getString("type")), system == null ? null : SystemAccount.valueOf(system));
+		String channel = rs.getString("channel");
+		return new Entry(rs.getLong("id"), account, new BigDecimal(rs.getString("amount")),
+				LocalDate.parse(rs.getString("posted_on")), EntryStatus.valueOf(rs.getString("status")),
+				EntryRole.valueOf(rs.getString("role")), channel == null ? null : Channel.valueOf(channel),
+				rs.getString("description"), counterparty(rs));
+	}
+
+	private static ReportedCounterparty counterparty(ResultSet rs) throws SQLException {
+		String name = rs.getString("counterparty_name");
+		String document = rs.getString("counterparty_document");
+		String personType = rs.getString("counterparty_person_type");
+		String bank = rs.getString("counterparty_bank");
+		String branch = rs.getString("counterparty_branch");
+		String number = rs.getString("counterparty_account_number");
+		CounterpartyAccount account = bank == null && branch == null && number == null ? null
+				: new CounterpartyAccount(bank, branch, number);
+		if (name == null && document == null && personType == null && account == null) {
+			return null;
+		}
+		return new ReportedCounterparty(name, document, personType == null ? null : PersonType.valueOf(personType),
+				account);
+	}
+
+	private record Header(LocalDate date, String title, String note, boolean extraordinary,
+			ClassificationSource source) {
+	}
+}

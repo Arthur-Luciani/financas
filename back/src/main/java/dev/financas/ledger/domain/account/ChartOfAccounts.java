@@ -1,6 +1,7 @@
 package dev.financas.ledger.domain.account;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -92,6 +93,37 @@ public final class ChartOfAccounts {
 			}
 		}
 		return account.restore();
+	}
+
+	/** Para onde a conta vai entre as irmãs. */
+	public enum Direction {
+		UP, DOWN
+	}
+
+	/**
+	 * Sobe ou desce a conta entre as irmãs ativas (a mesma mãe e a mesma classe): troca de posição
+	 * com a vizinha. No topo das categorias, a ordem são os atalhos da revisão (ADR-0003).
+	 *
+	 * @return as contas que mudaram, a movida primeiro; vazio nos extremos
+	 */
+	public List<Account> move(long id, Direction direction) {
+		Account account = find(id);
+		if (account.system() != null) {
+			throw new IllegalStateException("\"" + account.name() + "\" é usada pelo sistema e não muda de lugar");
+		}
+		List<Account> siblings = accounts.stream()
+			.filter(other -> Objects.equals(other.parentId(), account.parentId()))
+			.filter(other -> other.klass() == account.klass() && other.system() == null)
+			.filter(other -> !other.archived() || other.id().equals(account.id()))
+			.sorted(Comparator.comparingInt(Account::position).thenComparing(Account::id))
+			.toList();
+		int index = siblings.indexOf(account);
+		int neighbor = direction == Direction.UP ? index - 1 : index + 1;
+		if (neighbor < 0 || neighbor >= siblings.size()) {
+			return List.of();
+		}
+		Account other = siblings.get(neighbor);
+		return List.of(account.withPosition(other.position()), other.withPosition(account.position()));
 	}
 
 	/** A posição de uma conta nova entre as filhas de {@code parentId} (nulo: as do topo). */

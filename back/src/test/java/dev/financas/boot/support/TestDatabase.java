@@ -1,0 +1,31 @@
+package dev.financas.boot.support;
+
+import java.nio.file.Path;
+
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.sqlite.SQLiteConfig;
+import org.sqlite.SQLiteDataSource;
+
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Base leve dos testes de persistência: uma cópia do {@link TemplateDatabase banco-modelo} e um
+ * {@link JdbcClient} sobre ela, sem subir o Spring. Chaves estrangeiras ligadas, como no app.
+ */
+public final class TestDatabase {
+
+	public static final JsonMapper JSON = JsonMapper.builder().build();
+
+	private TestDatabase() {
+	}
+
+	/** Copia o banco-modelo para {@code dir} e devolve um cliente sobre a cópia. */
+	public static JdbcClient copyIn(Path dir) {
+		Path db = TemplateDatabase.copyTo(dir);
+		SQLiteConfig config = new SQLiteConfig();
+		config.enforceForeignKeys(true);
+		SQLiteDataSource dataSource = new SQLiteDataSource(config);
+		dataSource.setUrl("jdbc:sqlite:" + db);
+		return JdbcClient.create(dataSource);
+	}
+}

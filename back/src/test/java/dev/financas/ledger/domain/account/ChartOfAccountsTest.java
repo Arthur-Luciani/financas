@@ -114,4 +114,67 @@ class ChartOfAccountsTest {
 		assertThat(chart.nextPosition(lazer.id())).isEqualTo(6);
 		assertThat(chart.nextPosition(mercado.id())).isZero();
 	}
+	@Test
+	void movingUpSwapsThePositionWithTheActiveSiblingAbove() {
+		Account market = Contas.persistida(Account.category("Mercado", AccountClass.EXPENSE, 0));
+		Account leisure = Contas.persistida(Account.category("Lazer", AccountClass.EXPENSE, 1));
+		ChartOfAccounts chart = new ChartOfAccounts(List.of(market, leisure));
+
+		assertThat(chart.move(leisure.id(), ChartOfAccounts.Direction.UP))
+			.containsExactly(leisure.withPosition(0), market.withPosition(1));
+	}
+
+	@Test
+	void movingDownSwapsWithTheSiblingBelow() {
+		Account market = Contas.persistida(Account.category("Mercado", AccountClass.EXPENSE, 0));
+		Account leisure = Contas.persistida(Account.category("Lazer", AccountClass.EXPENSE, 1));
+		ChartOfAccounts chart = new ChartOfAccounts(List.of(market, leisure));
+
+		assertThat(chart.move(market.id(), ChartOfAccounts.Direction.DOWN))
+			.containsExactly(market.withPosition(1), leisure.withPosition(0));
+	}
+
+	@Test
+	void atTheEndsNothingMoves() {
+		Account market = Contas.persistida(Account.category("Mercado", AccountClass.EXPENSE, 0));
+		Account leisure = Contas.persistida(Account.category("Lazer", AccountClass.EXPENSE, 1));
+		ChartOfAccounts chart = new ChartOfAccounts(List.of(market, leisure));
+
+		assertThat(chart.move(market.id(), ChartOfAccounts.Direction.UP)).isEmpty();
+		assertThat(chart.move(leisure.id(), ChartOfAccounts.Direction.DOWN)).isEmpty();
+	}
+
+	@Test
+	void archivedSiblingsAreSkipped() {
+		Account market = Contas.persistida(Account.category("Mercado", AccountClass.EXPENSE, 0));
+		Account old = Contas.persistida(Account.category("Antiga", AccountClass.EXPENSE, 1)).archive();
+		Account leisure = Contas.persistida(Account.category("Lazer", AccountClass.EXPENSE, 2));
+		ChartOfAccounts chart = new ChartOfAccounts(List.of(market, old, leisure));
+
+		assertThat(chart.move(leisure.id(), ChartOfAccounts.Direction.UP))
+			.containsExactly(leisure.withPosition(0), market.withPosition(2));
+	}
+
+	@Test
+	void siblingsAreOfTheSameParentAndTheSameClass() {
+		Account leisure = Contas.persistida(Account.category("Lazer", AccountClass.EXPENSE, 0));
+		Account salary = Contas.persistida(Account.category("Salário", AccountClass.INCOME, 1));
+		Account football = Contas.persistida(Account.childOf(leisure, "Futebol", 2));
+		Account music = Contas.persistida(Account.category("Música", AccountClass.EXPENSE, 3));
+		ChartOfAccounts chart = new ChartOfAccounts(List.of(leisure, salary, football, music));
+
+		assertThat(chart.move(music.id(), ChartOfAccounts.Direction.UP))
+			.containsExactly(music.withPosition(0), leisure.withPosition(3));
+		assertThat(chart.move(football.id(), ChartOfAccounts.Direction.UP)).isEmpty();
+	}
+
+	@Test
+	void aSystemAccountDoesNotMove() {
+		Account suspense = Contas.aClassificar();
+		ChartOfAccounts chart = new ChartOfAccounts(List.of(suspense));
+
+		assertThatThrownBy(() -> chart.move(suspense.id(), ChartOfAccounts.Direction.DOWN))
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessage("\"A classificar\" é usada pelo sistema e não muda de lugar");
+	}
 }

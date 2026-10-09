@@ -7,6 +7,9 @@ categoria, conexão) e o que sai (importar PDF, Extratos, anotações coladas).
 
 ## Escopo
 - **Cliente da API** novo (tipos do contrato das R2–R5); um só lugar com `HttpClient`.
+  *(R2)* Contrato no handoff da R2: valores no sinal do livro, como número JSON (os saldos trazem
+  também `normalBalance`); toda escrita devolve `batchId` para o "Desfazer"; erros `{code,
+  message}`; a lista de contas é plana por posição e o nome da conta do lançamento sai dela.
 - Proxy de dev para a 8082; o build do jar continua empacotando o front (o app novo serve a SPA
   em `static/`, como o atual).
 - **Conta**: várias contas, patrimônio, última sincronização e divergência no lugar de "próximo

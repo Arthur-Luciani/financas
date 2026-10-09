@@ -42,6 +42,11 @@ Tudo em `dev.financas.classification`, usando o Livro (R2).
 - *(R1, com a R4)* "Sou eu" com **conta específica acompanhada**: a contrapartida fica nessa conta,
   e quando o outro lado chega pela fonte o `join` recusa (a contrapartida soma com o fato novo).
   Decidir a junção que troca essa contrapartida pelo fato.
+- *(R2)* Histórico (ADR-0016): registrar um `TrackedAggregate` para favorecido e regra (fotografia
+  JSON ida e volta igual, como o `SnapshotRoundTripTest`) e as causas novas em `ChangeCause`
+  (revisão, regras, favorecidos; desfazíveis). Gravar transações pelos ports do Livro
+  (`TransactionRepository`, que já anota no lote); a classificação automática sobre `MANUAL` é
+  recusada pelo domínio.
 
 **Revisão, correção, prévia e sugestões**
 - Fila de pendentes por mês (inclui pendentes de status, ADR-0014, item 10).
