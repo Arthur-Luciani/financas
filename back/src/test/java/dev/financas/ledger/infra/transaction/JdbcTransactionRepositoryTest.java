@@ -170,6 +170,7 @@ class JdbcTransactionRepositoryTest {
 		assertThat(transactions.findByPeriod(LocalDate.of(2026, 8, 1), LocalDate.of(2026, 9, 30), checking.id()))
 			.containsExactly(august, september);
 		assertThat(transactions.findByAccount(savings.id())).containsExactly(inSavings);
+		assertThat(transactions.findAll()).containsExactly(inSavings, august, september);
 	}
 
 	@Test

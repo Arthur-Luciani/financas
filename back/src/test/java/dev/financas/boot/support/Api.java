@@ -32,6 +32,14 @@ public final class Api {
 		return exchange(HttpMethod.PATCH, body, uri, variables);
 	}
 
+	public Response put(Object body, String uri, Object... variables) {
+		return exchange(HttpMethod.PUT, body, uri, variables);
+	}
+
+	public Response delete(String uri, Object... variables) {
+		return exchange(HttpMethod.DELETE, null, uri, variables);
+	}
+
 	private Response exchange(HttpMethod method, Object body, String uri, Object... variables) {
 		RestClient.RequestBodySpec spec = client.method(method).uri(uri, variables);
 		if (body != null) {

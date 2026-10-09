@@ -10,5 +10,11 @@ public enum Channel {
 	FEE,
 	/** Rendimento. */
 	YIELD,
-	WITHDRAWAL, DEPOSIT, OTHER
+	WITHDRAWAL, DEPOSIT,
+	/**
+	 * Devolução ou estorno de um lançamento anterior (o Pix devolvido): a fonte é quem reconhece. A
+	 * classificação junta sozinha a devolução com a saída que ela anula (ADR-0017).
+	 */
+	REVERSAL,
+	OTHER
 }

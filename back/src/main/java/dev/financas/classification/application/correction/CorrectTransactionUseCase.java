@@ -1,0 +1,368 @@
+package dev.financas.classification.application.correction;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.function.UnaryOperator;
+
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+import dev.financas.classification.application.Labels;
+import dev.financas.classification.application.Reclassifier;
+import dev.financas.classification.application.payee.EditPayeesUseCase;
+import dev.financas.classification.application.payee.PayeeRepository;
+import dev.financas.classification.application.rule.EditRulesUseCase;
+import dev.financas.classification.application.rule.PreviewReport;
+import dev.financas.classification.application.rule.RuleRepository;
+import dev.financas.classification.domain.classifier.Classifier;
+import dev.financas.classification.domain.payee.CounterpartyNames;
+import dev.financas.classification.domain.payee.Payee;
+import dev.financas.classification.domain.payee.PayeeIdentifier;
+import dev.financas.classification.domain.preview.RulePreview;
+import dev.financas.classification.domain.rule.Direction;
+import dev.financas.classification.domain.rule.Rule;
+import dev.financas.classification.domain.rule.RuleOrder;
+import dev.financas.classification.domain.rule.TextMatch;
+import dev.financas.history.application.ChangeRecorder;
+import dev.financas.history.application.Recorded;
+import dev.financas.history.domain.ChangeCause;
+import dev.financas.ledger.application.account.AccountRepository;
+import dev.financas.ledger.application.transaction.TransactionRepository;
+import dev.financas.ledger.domain.account.Account;
+import dev.financas.ledger.domain.account.SystemAccount;
+import dev.financas.ledger.domain.transaction.Channel;
+import dev.financas.ledger.domain.transaction.ClassificationSource;
+import dev.financas.ledger.domain.transaction.Entry;
+import dev.financas.ledger.domain.transaction.ReportedCounterparty;
+import dev.financas.ledger.domain.transaction.Transaction;
+
+/**
+ * Caso de uso: a correção de uma transação (a sidebar e a revisão; ADR-0008, item 5; ADR-0012, item
+ * 4), numa ação só e num lote só.
+ *
+ * <ul>
+ * <li>{@link Scope#ONLY_THIS}: a conta (como {@code MANUAL}), o nome, a anotação e o extraordinário
+ * valem só para esta.</li>
+ * <li>{@link Scope#PAYEE} ("lembrar para Fulano"): a conta vira a conta padrão do favorecido
+ * (cadastrado agora, se preciso) e o nome digitado vira o apelido.</li>
+ * <li>{@link Scope#AMOUNT} ("lembrar quando for R$ X"): uma regra de valor exato para o favorecido, no
+ * topo, com a conta, o nome e o extraordinário.</li>
+ * <li>{@link Scope#RULE}: a regra da sidebar, com as condições dadas; edita no lugar a regra que a
+ * transação já segue, senão cria uma no topo.</li>
+ * </ul>
+ *
+ * Nos três últimos, a transação (e as manuais em {@code adopt}) passa a seguir o cadastro, e o
+ * cadastro é reaplicado ao fim do lote: as pendentes que ele passa a alcançar saem da fila juntas.
+ */
+@Component
+public class CorrectTransactionUseCase {
+
+	private final TransactionRepository transactions;
+
+	private final AccountRepository accounts;
+
+	private final PayeeRepository payees;
+
+	private final RuleRepository rules;
+
+	private final EditPayeesUseCase editPayees;
+
+	private final EditRulesUseCase editRules;
+
+	private final Reclassifier reclassifier;
+
+	private final ChangeRecorder recorder;
+
+	public CorrectTransactionUseCase(TransactionRepository transactions, AccountRepository accounts,
+			PayeeRepository payees, RuleRepository rules, EditPayeesUseCase editPayees, EditRulesUseCase editRules,
+			Reclassifier reclassifier, ChangeRecorder recorder) {
+		this.transactions = transactions;
+		this.accounts = accounts;
+		this.payees = payees;
+		this.rules = rules;
+		this.editPayees = editPayees;
+		this.editRules = editRules;
+		this.reclassifier = reclassifier;
+		this.recorder = recorder;
+	}
+
+	public enum Scope {
+		ONLY_THIS, PAYEE, AMOUNT, RULE
+	}
+
+	/**
+	 * As condições da regra da sidebar; a direção é sempre a da transação.
+	 *
+	 * @param byPayee          a condição de favorecido é "o favorecido desta transação"
+	 * @param counterpartyOp   sem {@code byPayee}: como comparar o nome; nulo = qualquer
+	 * @param sameAccount      só na conta desta transação
+	 */
+	public record RuleDraft(boolean byPayee, TextMatch.Op counterpartyOp, String counterpartyText,
+			TextMatch.Op descriptionOp, String descriptionText, Set<Channel> channels, BigDecimal amountMin,
+			BigDecimal amountMax, Integer dayMin, Integer dayMax, boolean sameAccount, String document) {
+	}
+
+	/**
+	 * @param accountId     a conta de contrapartida; nula = não mexe (em {@code ONLY_THIS})
+	 * @param title         o nome digitado; nulo = não mexe; vazio tira
+	 * @param note          a anotação; nula = não mexe; vazia tira (só em {@code ONLY_THIS})
+	 * @param extraordinary nulo = não mexe
+	 * @param rule          as condições, em {@code RULE}
+	 * @param adopt         as manuais que passam a seguir a regra (a prévia as lista)
+	 * @param aboveRuleId   põe a regra logo acima desta (a prévia diz quem a esconde)
+	 */
+	public record Command(long transactionId, Scope scope, Long accountId, String title, String note,
+			Boolean extraordinary, RuleDraft rule, Set<Long> adopt, Long aboveRuleId) {
+
+		public Command {
+			Objects.requireNonNull(scope, "scope must not be null");
+			adopt = adopt == null ? Set.of() : Set.copyOf(adopt);
+		}
+	}
+
+	/** A correção num lote da causa do escopo: transação, favorecidos ou regras. */
+	@Transactional
+	public Recorded<Transaction> correct(Command command) {
+		return correct(command, switch (command.scope()) {
+			case ONLY_THIS -> ChangeCause.TRANSACTION;
+			case PAYEE -> ChangeCause.PAYEES;
+			case AMOUNT, RULE -> ChangeCause.RULES;
+		});
+	}
+
+	/** A correção num lote da causa dada (a revisão usa a sua). */
+	@Transactional
+	public Recorded<Transaction> correct(Command command, ChangeCause cause) {
+		Recorded<Transaction> recorded = recorder.recorded(cause, () -> apply(command));
+		return new Recorded<>(transactions.findExisting(command.transactionId()), recorded.batchId());
+	}
+
+	/** O que salvar faria (só nos escopos que mexem no cadastro), sem gravar nada. */
+	public PreviewReport preview(Command command) {
+		Transaction tx = transactions.findExisting(command.transactionId());
+		Classifier now = reclassifier.classifier();
+		Account suspense = accounts.findSystem(SystemAccount.SUSPENSE);
+		return switch (command.scope()) {
+			case ONLY_THIS -> throw new IllegalArgumentException("A prévia é de uma mudança no cadastro");
+			case PAYEE -> {
+				Payee changed = payeeDefault(tx, command, now.payees().resolve(counterparty(tx)).orElseGet(() -> draftPayee(tx, now)));
+				Classifier after = now.withPayees(now.payees().with(changed));
+				yield PreviewReport.of(RulePreview.of(transactions.findAll(), now, after, null, tx.id(),
+						following(command.title() != null, suspense)), now, after);
+			}
+			case AMOUNT, RULE -> {
+				Optional<Payee> payee = now.payees().resolve(counterparty(tx));
+				Optional<Rule> followed = command.scope() == Scope.RULE ? now.followedRule(tx) : Optional.empty();
+				Rule asked = ruleFrom(tx, command, payee.map(Payee::id).orElse(null),
+						followed.map(Rule::then).orElse(null));
+				// favorecido ainda sem cadastro: o nome informado faz o papel dele
+				Rule rule = needsPayee(command) && payee.isEmpty()
+						? asked.withConditions(asked.when().withPayee(null)
+							.withCounterparty(new TextMatch(TextMatch.Op.IS, counterparty(tx).name())))
+						: asked;
+				requireMatches(tx, rule, payee.map(Payee::id).orElse(null));
+				EditRulesUseCase.check(rule, now);
+				Rule draft = followed.map(old -> rule.withId(old.id()).withPriority(old.priority()))
+					.orElseGet(() -> rule.withId(RulePreview.DRAFT_ID).withPriority(EditRulesUseCase.topPriority(now)));
+				if (command.aboveRuleId() != null) {
+					Rule above = now.rule(command.aboveRuleId())
+						.orElseThrow(() -> new IllegalArgumentException("A regra " + command.aboveRuleId() + " não existe"));
+					draft = draft.withPriority(above.priority() - 1);
+				}
+				List<Rule> after = new ArrayList<>(now.rules());
+				long replaced = draft.id();
+				after.removeIf(r -> r.id() == replaced);
+				after.add(draft);
+				Classifier with = now.withRules(after);
+				yield PreviewReport.of(RulePreview.of(transactions.findAll(), now, with, draft, tx.id(),
+						following(rule.then().title() != null, suspense)), now, with);
+			}
+		};
+	}
+
+	private Transaction apply(Command command) {
+		Transaction tx = transactions.findExisting(command.transactionId());
+		transactions.requireNotOpeningBalance(tx.id());
+		Classifier classifier = reclassifier.classifier();
+		Account suspense = accounts.findSystem(SystemAccount.SUSPENSE);
+		String name = classifier.resolve(tx).name();
+		switch (command.scope()) {
+			case ONLY_THIS -> {
+				Transaction next = tx;
+				if (command.accountId() != null) {
+					next = next.classify(accounts.findExisting(command.accountId()), ClassificationSource.MANUAL);
+				}
+				if (command.extraordinary() != null && command.extraordinary() != next.extraordinary()) {
+					if (next.isPending() && command.extraordinary()) {
+						// a pendente vai ser classificada pelo cadastro, que decidiria o extraordinário
+						throw new IllegalArgumentException("Escolha a conta para marcar como extraordinária");
+					}
+					// o extraordinário de quem segue o cadastro é do cadastro: mudar à mão é decidir só esta
+					next = next.isPending() || !classifier.follows(next)
+							? next.withExtraordinary(command.extraordinary())
+							: next.classify(accountOf(next), ClassificationSource.MANUAL)
+								.withExtraordinary(command.extraordinary());
+				}
+				if (command.title() != null) {
+					String withoutTitle = classifier.resolve(tx.withTitle(null)).name();
+					String typed = command.title().strip();
+					next = next.withTitle(typed.equals(withoutTitle) ? null : typed);
+				}
+				if (command.note() != null) {
+					next = next.withNote(command.note());
+				}
+				recorder.describe("Correção: " + name + describeAccount(classifier, command.accountId()));
+				return transactions.save(next);
+			}
+			case PAYEE -> {
+				if (Boolean.TRUE.equals(command.extraordinary())) {
+					throw new IllegalArgumentException(
+							"O padrão do favorecido não marca extraordinário: use uma regra com condição ou \"Só esta\"");
+				}
+				Payee payee = payees.save(payeeDefault(tx, command, editPayees.ensureFor(tx)));
+				recorder.describe("Sempre para " + payee.label() + describeAccount(classifier, command.accountId()));
+				return transactions.save(following(command.title() != null, suspense).apply(tx));
+			}
+			case AMOUNT, RULE -> {
+				Optional<Rule> followed = command.scope() == Scope.RULE ? classifier.followedRule(tx) : Optional.empty();
+				Long payeeId = needsPayee(command) ? editPayees.ensureFor(tx).id() : null;
+				Rule rule = ruleFrom(tx, command, payeeId, followed.map(Rule::then).orElse(null));
+				classifier = reclassifier.classifier();
+				requireMatches(tx, rule, payeeId);
+				EditRulesUseCase.check(rule, classifier);
+				Rule saved = followed.isPresent()
+						? rules.save(rule.withId(followed.get().id()).withPriority(followed.get().priority()))
+						: editRules.saveOnTop(rule);
+				if (command.aboveRuleId() != null) {
+					if (command.aboveRuleId().equals(saved.id())) {
+						throw new IllegalArgumentException("A regra não fica acima dela mesma");
+					}
+					List<Rule> all = rules.findAll();
+					RuleOrder.changed(all, RuleOrder.above(all, saved, command.aboveRuleId())).forEach(rules::save);
+				}
+				recorder.describe((followed.isPresent() ? "Regra editada: " : "Regra: ")
+						+ Labels.rule(saved, reclassifier.classifier()));
+				UnaryOperator<Transaction> follow = following(saved.then().title() != null, suspense);
+				Transaction result = transactions.save(follow.apply(tx));
+				Classifier withRule = reclassifier.classifier();
+				for (long id : command.adopt()) {
+					Transaction manual = transactions.findExisting(id);
+					Optional<Entry> fact = Classifier.theFact(manual);
+					if (id != tx.id() && manual.source() == ClassificationSource.MANUAL && fact.isPresent()
+							&& saved.matches(fact.get(), withRule.payeeOf(manual).map(Payee::id).orElse(null))) {
+						transactions.save(follow.apply(manual));
+					}
+				}
+				return result;
+			}
+		}
+		throw new IllegalStateException("Escopo desconhecido: " + command.scope());
+	}
+
+	/** A transação passando a seguir o cadastro: devolvida ao app e, se o cadastro dá nome, sem o próprio. */
+	private static UnaryOperator<Transaction> following(boolean dropsTitle, Account suspense) {
+		return tx -> (dropsTitle ? tx.withTitle(null) : tx).release(suspense);
+	}
+
+	/** O favorecido com a conta padrão e o apelido da correção (nome igual ao informado tira o apelido). */
+	private Payee payeeDefault(Transaction tx, Command command, Payee payee) {
+		Payee next = payee;
+		if (command.accountId() != null) {
+			next = next.withDefaultAccount(accounts.findExisting(command.accountId()));
+		}
+		if (command.title() != null) {
+			String typed = command.title().strip();
+			ReportedCounterparty reported = counterparty(tx);
+			next = next.withNickname(reported != null && typed.equals(reported.name().strip()) ? null : typed);
+		}
+		return next;
+	}
+
+	/** O favorecido que a prévia simula quando ele ainda não existe. */
+	private static Payee draftPayee(Transaction tx, Classifier classifier) {
+		List<PayeeIdentifier> free = PayeeIdentifier.of(counterparty(tx))
+			.stream()
+			.filter(identifier -> classifier.payees().owner(identifier).isEmpty())
+			.toList();
+		if (free.isEmpty()) {
+			throw new IllegalArgumentException("Esta transação não tem contraparte para virar favorecido");
+		}
+		return new Payee(null, new TreeSet<>(free), null, null, false);
+	}
+
+	/**
+	 * A regra pedida. Na edição da regra seguida ({@code kept}), o que a correção não traz (nulo) fica
+	 * como estava nela.
+	 */
+	private Rule ruleFrom(Transaction tx, Command command, Long payeeId, Rule.Actions kept) {
+		Entry fact = Classifier.theFact(tx)
+			.orElseThrow(() -> new IllegalArgumentException("Uma transação juntada não recebe regra"));
+		String reported = fact.counterparty() == null ? null : fact.counterparty().name();
+		String title;
+		if (command.title() == null) {
+			title = kept == null ? null : kept.title();
+		}
+		else {
+			String typed = command.title().strip();
+			title = typed.isEmpty() || (reported != null && typed.equals(reported.strip())) ? null : typed;
+		}
+		Long account = command.accountId() != null ? command.accountId() : kept == null ? null : kept.counterAccountId();
+		boolean extraordinary = command.extraordinary() != null ? command.extraordinary()
+				: kept != null && kept.extraordinary();
+		Rule.Actions then = new Rule.Actions(title, account, extraordinary);
+		if (command.scope() == Scope.AMOUNT) {
+			BigDecimal value = fact.amount().abs();
+			return Rule.of(Rule.Conditions.builder()
+				.payee(payeeId)
+				.direction(Direction.of(fact))
+				.amount(value, value)
+				.build(), then);
+		}
+		RuleDraft d = Objects.requireNonNull(command.rule(), "Informe as condições da regra");
+		Rule.Conditions when = Rule.Conditions.builder()
+			.payee(d.byPayee() ? payeeId : null)
+			.counterparty(d.byPayee() ? null : TextMatch.of(d.counterpartyOp(), d.counterpartyText()))
+			.description(TextMatch.of(d.descriptionOp(), d.descriptionText()))
+			.channels(d.channels())
+			.direction(Direction.of(fact))
+			.amount(d.amountMin(), d.amountMax())
+			.days(d.dayMin(), d.dayMax())
+			.account(d.sameAccount() ? fact.account().id() : null)
+			.document(d.document())
+			.build();
+		return Rule.of(when, then);
+	}
+
+	private static boolean needsPayee(Command command) {
+		return command.scope() == Scope.AMOUNT || (command.rule() != null && command.rule().byPayee());
+	}
+
+	private static void requireMatches(Transaction tx, Rule rule, Long payeeId) {
+		Entry fact = Classifier.theFact(tx)
+			.orElseThrow(() -> new IllegalArgumentException("Uma transação juntada não recebe regra"));
+		if (!rule.matches(fact, payeeId)) {
+			throw new IllegalArgumentException("A condição da regra não inclui esta transação");
+		}
+	}
+
+	private static ReportedCounterparty counterparty(Transaction tx) {
+		ReportedCounterparty reported = tx.facts().getFirst().counterparty();
+		if (reported == null || CounterpartyNames.key(reported.name()) == null) {
+			throw new IllegalArgumentException("Esta transação não tem contraparte para receber uma regra");
+		}
+		return reported;
+	}
+
+	private Account accountOf(Transaction tx) {
+		return accounts.findExisting(tx.counters().getFirst().account().id());
+	}
+
+	private static String describeAccount(Classifier classifier, Long accountId) {
+		return accountId == null ? "" : " → " + Labels.account(classifier, accountId);
+	}
+}

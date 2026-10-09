@@ -103,6 +103,7 @@ class JdbcAccountRepositoryTest {
 		accounts.save(Account.category("Mercado", AccountClass.EXPENSE, 5));
 
 		assertThat(accounts.findAll()).extracting(Account::name)
-			.containsExactly("A classificar", "Saldo inicial", "Contas próprias não acompanhadas", "Mercado");
+			.containsExactly("A classificar", "Saldo inicial", "Contas próprias não acompanhadas", "Receitas",
+					"Rendimentos", "Mercado");
 	}
 }

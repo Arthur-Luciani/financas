@@ -1,0 +1,235 @@
+package dev.financas.classification.domain.suggestion;
+
+import java.math.BigDecimal;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+import dev.financas.classification.domain.classifier.Classifier;
+import dev.financas.classification.domain.payee.CounterpartyNames;
+import dev.financas.classification.domain.payee.Payee;
+import dev.financas.classification.domain.payee.PayeeIdentifier;
+import dev.financas.classification.domain.rule.Direction;
+import dev.financas.classification.domain.rule.Rule;
+import dev.financas.classification.domain.rule.TextMatch;
+import dev.financas.ledger.domain.transaction.ClassificationSource;
+import dev.financas.ledger.domain.transaction.Entry;
+import dev.financas.ledger.domain.transaction.ReportedCounterparty;
+import dev.financas.ledger.domain.transaction.Transaction;
+
+/**
+ * Sugestões de regra para uma transação (ADR-0012, item 7), determinísticas e calculadas na
+ * leitura:
+ *
+ * <ul>
+ * <li><b>Correção repetida</b> ({@link Kind#REPEATED}): 2 ou mais transações da mesma contraparte
+ * classificadas à mão na mesma conta. Para estabelecimento, vira a conta padrão do favorecido; para
+ * pessoa, só com o mesmo valor, e vira regra de valor (o futebol, sem pegar o churrasco).</li>
+ * <li><b>Nome parecido</b> ({@link Kind#SIMILAR}): o nome começa igual ao de um favorecido que já
+ * tem conta padrão, com pelo menos {@value #MIN_SIMILAR} letras em comum ({@code NordenBlumenau} e
+ * Norden). Vira "nome começa com": loja começa pela marca e a cidade vem no fim.</li>
+ * </ul>
+ *
+ * Genérico e "sou eu" não geram sugestão, nem nome de pessoa parecido; as dispensadas somem.
+ */
+public final class RuleSuggestions {
+
+	/** O começo comum precisa ter pelo menos isto para "nome parecido". */
+	public static final int MIN_SIMILAR = 5;
+
+	/** Escolhas à mão iguais a partir das quais vale sugerir. */
+	public static final int MIN_REPEATED = 2;
+
+	public enum Kind {
+		REPEATED, SIMILAR
+	}
+
+	/**
+	 * A regra sugerida, no formato da correção: só com o favorecido e sem valor, é o padrão dele
+	 * (conta padrão); senão, uma regra.
+	 *
+	 * @param byPayee a condição é "o favorecido desta transação"
+	 */
+	public record Proposal(boolean byPayee, TextMatch.Op counterpartyOp, String counterpartyText,
+			BigDecimal amountMin, BigDecimal amountMax, String title, Long accountId) {
+
+		/** É só a conta padrão do favorecido (nenhuma condição além dele)? */
+		public boolean isPayeeDefault() {
+			return byPayee && amountMin == null && amountMax == null;
+		}
+	}
+
+	/**
+	 * Uma sugestão.
+	 *
+	 * @param signature identifica a sugestão para "não sugerir de novo"
+	 * @param adopt     transações manuais que passam a seguir a regra, se aceita
+	 * @param sameCount quantas escolhas à mão iguais (correção repetida)
+	 * @param payeeId   o favorecido de que ela fala (o parecido, em "nome parecido"); nulo se ele ainda
+	 *                  não existe
+	 * @param name      o nome da contraparte desta transação
+	 */
+	public record Suggestion(String signature, Kind kind, Proposal proposal, List<Long> adopt, int sameCount,
+			Long payeeId, String name) {
+	}
+
+	private RuleSuggestions() {
+	}
+
+	public static List<Suggestion> forTransaction(Transaction tx, Collection<Transaction> all, Classifier classifier,
+			Set<String> dismissed) {
+		Optional<Entry> fact = Classifier.theFact(tx);
+		if (fact.isEmpty() || (tx.source() != null && tx.source() != ClassificationSource.MANUAL)) {
+			return List.of();
+		}
+		ReportedCounterparty reported = fact.get().counterparty();
+		String key = reported == null ? null : CounterpartyNames.key(reported.name());
+		if (key == null || CounterpartyNames.isGeneric(key)) {
+			return List.of();
+		}
+		Optional<Payee> payee = classifier.payeeOf(tx);
+		if (payee.map(p -> p.self() || p.isGeneric()).orElse(false)) {
+			return List.of();
+		}
+		Optional<Suggestion> found = repeated(tx, fact.get(), key, all, classifier, payee)
+			.filter(s -> !dismissed.contains(s.signature()));
+		if (found.isEmpty()) {
+			found = similar(tx, fact.get(), key, all, classifier).filter(s -> !dismissed.contains(s.signature()));
+		}
+		return found.map(List::of).orElse(List.of());
+	}
+
+	private static Optional<Suggestion> repeated(Transaction tx, Entry fact, String key, Collection<Transaction> all,
+			Classifier classifier, Optional<Payee> payee) {
+		boolean person = CounterpartyNames.isPerson(fact.counterparty().personType(), fact.counterparty().name());
+		List<Transaction> manual = all.stream()
+			.filter(other -> other.source() == ClassificationSource.MANUAL && accountOf(other) != null)
+			.filter(other -> Classifier.theFact(other).isPresent() && sameCounterparty(other, key, payee, classifier))
+			.filter(other -> !person || other.facts().getFirst().amount().compareTo(fact.amount()) == 0)
+			.toList();
+		Long account = tx.source() == ClassificationSource.MANUAL ? accountOf(tx) : mostFrequent(manual);
+		if (account == null) {
+			return Optional.empty();
+		}
+		List<Transaction> same = manual.stream().filter(other -> account.equals(accountOf(other))).toList();
+		if (same.size() < MIN_REPEATED) {
+			return Optional.empty();
+		}
+		boolean alreadyGiven = payee.map(Payee::defaultAccountId).map(account::equals).orElse(false)
+				|| classifier.matching(tx).stream()
+					.filter(rule -> rule.then().counterAccountId() != null)
+					.findFirst()
+					.map(rule -> account.equals(rule.then().counterAccountId()))
+					.orElse(false);
+		if (alreadyGiven) {
+			return Optional.empty();
+		}
+		Long payeeId = payee.map(Payee::id).orElse(null);
+		String name = fact.counterparty().name().strip();
+		if (!person) {
+			return Optional.of(new Suggestion("REPEATED:" + key + ":" + account, Kind.REPEATED,
+					new Proposal(true, null, null, null, null, null, account), List.of(), same.size(), payeeId, name));
+		}
+		BigDecimal value = fact.amount().abs();
+		List<Long> adopt = same.stream().map(Transaction::id).filter(id -> !Objects.equals(id, tx.id())).toList();
+		return Optional.of(new Suggestion("REPEATED:" + key + ":" + account + ":" + value.toPlainString(),
+				Kind.REPEATED, new Proposal(true, null, null, value, value, mostFrequentTitle(same), account), adopt,
+				same.size(), payeeId, name));
+	}
+
+	private static Optional<Suggestion> similar(Transaction tx, Entry fact, String key, Collection<Transaction> all,
+			Classifier classifier) {
+		// nome de pessoa começar igual (MATHEUS ...) não diz nada
+		if (key.length() < MIN_SIMILAR
+				|| CounterpartyNames.isPerson(fact.counterparty().personType(), fact.counterparty().name())) {
+			return Optional.empty();
+		}
+		record Match(Payee payee, String text) {
+		}
+		PayeeIdentifier own = PayeeIdentifier.name(key);
+		Optional<Match> best = classifier.payees()
+			.all()
+			.stream()
+			.filter(p -> p.defaultAccountId() != null && !p.isGeneric() && !p.self() && !p.identifiers().contains(own))
+			.flatMap(p -> p.identifiers()
+				.stream()
+				.filter(identifier -> identifier.kind() == PayeeIdentifier.Kind.NAME
+						&& !CounterpartyNames.looksLikePerson(identifier.value()))
+				.map(identifier -> new Match(p, commonStart(key, identifier.value()))))
+			.filter(match -> match.text().length() >= MIN_SIMILAR)
+			.max(Comparator.comparingInt(match -> match.text().length()));
+		if (best.isEmpty()) {
+			return Optional.empty();
+		}
+		Payee similar = best.get().payee();
+		String text = best.get().text();
+		long account = similar.defaultAccountId();
+		if (tx.source() == ClassificationSource.MANUAL && !Objects.equals(accountOf(tx), account)) {
+			return Optional.empty();
+		}
+		Rule rule = Rule.of(Rule.Conditions.builder()
+			.counterparty(new TextMatch(TextMatch.Op.STARTS_WITH, text))
+			.direction(Direction.of(fact))
+			.build(), new Rule.Actions(similar.nickname(), account, false));
+		List<Long> adopt = all.stream()
+			.filter(other -> other.source() == ClassificationSource.MANUAL && !Objects.equals(other.id(), tx.id())
+					&& Objects.equals(accountOf(other), account)
+					&& Classifier.theFact(other).map(o -> rule.matches(o, null)).orElse(false))
+			.map(Transaction::id)
+			.toList();
+		return Optional.of(new Suggestion("SIMILAR:" + key + ":" + text + ":" + account, Kind.SIMILAR,
+				new Proposal(false, TextMatch.Op.STARTS_WITH, text, null, null, similar.nickname(), account), adopt, 0,
+				similar.id(), fact.counterparty().name().strip()));
+	}
+
+	/** O começo comum de dois nomes normalizados, sem espaço sobrando ("NORDEN"). */
+	static String commonStart(String a, String b) {
+		int n = 0;
+		while (n < a.length() && n < b.length() && a.charAt(n) == b.charAt(n)) {
+			n++;
+		}
+		return a.substring(0, n).strip();
+	}
+
+	private static boolean sameCounterparty(Transaction other, String key, Optional<Payee> payee,
+			Classifier classifier) {
+		if (payee.isPresent()) {
+			return classifier.payeeOf(other).map(p -> Objects.equals(p.id(), payee.get().id())).orElse(false);
+		}
+		ReportedCounterparty reported = other.facts().getFirst().counterparty();
+		return reported != null && key.equals(CounterpartyNames.key(reported.name()));
+	}
+
+	/** A conta de contrapartida; nula se pendente ou dividida. */
+	private static Long accountOf(Transaction tx) {
+		return tx.isPending() || tx.counters().size() != 1 ? null : tx.counters().getFirst().account().id();
+	}
+
+	private static Long mostFrequent(List<Transaction> manual) {
+		return manual.stream()
+			.collect(Collectors.groupingBy(RuleSuggestions::accountOf, Collectors.counting()))
+			.entrySet()
+			.stream()
+			.max(Map.Entry.<Long, Long>comparingByValue().thenComparing(Map.Entry.comparingByKey()))
+			.map(Map.Entry::getKey)
+			.orElse(null);
+	}
+
+	private static String mostFrequentTitle(List<Transaction> manual) {
+		return manual.stream()
+			.map(Transaction::title)
+			.filter(Objects::nonNull)
+			.collect(Collectors.groupingBy(Function.identity(), Collectors.counting()))
+			.entrySet()
+			.stream()
+			.max(Map.Entry.<String, Long>comparingByValue().thenComparing(Map.Entry.comparingByKey()))
+			.map(Map.Entry::getKey)
+			.orElse(null);
+	}
+}

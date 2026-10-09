@@ -83,7 +83,7 @@ class UndoPropertyTest {
 				account(create, "Poupança", AccountType.SAVINGS, null));
 		categories = List.of(account(create, "Mercado", AccountType.CATEGORY, AccountClass.EXPENSE),
 				account(create, "Lazer", AccountType.CATEGORY, AccountClass.EXPENSE),
-				account(create, "Receitas", AccountType.CATEGORY, AccountClass.INCOME));
+				account(create, "Salário", AccountType.CATEGORY, AccountClass.INCOME));
 	}
 
 	@AfterContainer
@@ -137,15 +137,14 @@ class UndoPropertyTest {
 			Recorded<?> recorded = switch (c.kind()) {
 				case RECORD -> context.getBean(RecordTransactionUseCase.class)
 					.execute(new RecordTransactionUseCase.Command(pick(tracked, c.a()), c.amount(),
-							DAY.plusDays(c.b() % 20), null, null, null, "PIX", null));
+							DAY.plusDays(c.b() % 20), null, null, null, "PIX", null, null));
 				case MIRROR -> mirror(c, state);
 				case CLASSIFY -> state.isEmpty() ? null
 						: context.getBean(ClassifyTransactionUseCase.class)
 							.classify(pick(state, c.a()).id(), pick(categories, c.b()));
 				case SPLIT -> state.isEmpty() ? null : split(c, pick(state, c.a()));
 				case JOIN -> join(c, state);
-				case SEPARATE -> state.isEmpty() ? null
-						: context.getBean(JoinTransactionsUseCase.class).separate(pick(state, c.a()).id());
+				case SEPARATE -> separate(c, state);
 				case EDIT -> state.isEmpty() ? null
 						: context.getBean(EditTransactionUseCase.class)
 							.execute(pick(state, c.a()).id(), c.b() % 2 == 0 ? "Nome " + c.b() : "", null,
@@ -158,6 +157,13 @@ class UndoPropertyTest {
 		}
 	}
 
+	/** Separa uma das transações juntadas (escolher qualquer uma quase nunca acertaria uma juntada). */
+	private static Recorded<?> separate(Command c, List<Transaction> state) {
+		List<Transaction> joined = state.stream().filter(tx -> tx.facts().size() > 1).toList();
+		return joined.isEmpty() ? null
+				: context.getBean(JoinTransactionsUseCase.class).separate(pick(joined, c.a()).id());
+	}
+
 	/** Lança na outra conta o oposto de um fato, para o juntar ter par. */
 	private static Recorded<?> mirror(Command c, List<Transaction> state) {
 		if (state.isEmpty()) {
@@ -167,7 +173,7 @@ class UndoPropertyTest {
 		long account = tx.facts().getFirst().account().id() == tracked.get(0) ? tracked.get(1) : tracked.get(0);
 		return context.getBean(RecordTransactionUseCase.class)
 			.execute(new RecordTransactionUseCase.Command(account, tx.factsTotal().negate(),
-					DAY.plusDays(c.b() % 20), null, null, null, "PIX", null));
+					DAY.plusDays(c.b() % 20), null, null, null, "PIX", null, null));
 	}
 
 	private static Recorded<?> split(Command c, Transaction tx) {

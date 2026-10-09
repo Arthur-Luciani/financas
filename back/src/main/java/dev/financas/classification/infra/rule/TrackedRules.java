@@ -1,0 +1,106 @@
+package dev.financas.classification.infra.rule;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
+import org.springframework.stereotype.Component;
+
+import tools.jackson.databind.json.JsonMapper;
+
+import dev.financas.classification.application.ClassificationAggregates;
+import dev.financas.classification.domain.rule.Direction;
+import dev.financas.classification.domain.rule.Rule;
+import dev.financas.classification.domain.rule.TextMatch;
+import dev.financas.classification.infra.payee.JdbcPayeeRepository;
+import dev.financas.history.application.TrackedAggregate;
+import dev.financas.ledger.domain.transaction.Channel;
+import dev.financas.ledger.infra.account.JdbcAccountRepository;
+
+/**
+ * A regra no histórico (ADR-0012, item 8; ADR-0016), inclusive a posição. O desfazer recria com o
+ * mesmo id; o favorecido e as contas da regra têm de existir.
+ */
+@Component
+public class TrackedRules implements TrackedAggregate<Rule> {
+
+	private final JdbcRuleRepository rules;
+
+	private final JdbcPayeeRepository payees;
+
+	private final JdbcAccountRepository accounts;
+
+	private final JsonMapper json;
+
+	public TrackedRules(JdbcRuleRepository rules, JdbcPayeeRepository payees, JdbcAccountRepository accounts,
+			JsonMapper json) {
+		this.rules = rules;
+		this.payees = payees;
+		this.accounts = accounts;
+		this.json = json;
+	}
+
+	@Override
+	public String type() {
+		return ClassificationAggregates.RULE;
+	}
+
+	@Override
+	public Optional<Rule> find(long id) {
+		return rules.findById(id);
+	}
+
+	@Override
+	public void restore(List<Rule> states, List<Long> removedIds) {
+		removedIds.forEach(rules::delete);
+		for (Rule state : states) {
+			Long payeeId = state.when().payeeId();
+			if (payeeId != null && payees.findById(payeeId).isEmpty()) {
+				throw new IllegalStateException("O favorecido " + payeeId + " não existe mais: refaça antes o lote que o criou");
+			}
+			for (Long accountId : new Long[] { state.when().accountId(), state.then().counterAccountId() }) {
+				if (accountId != null && accounts.findById(accountId).isEmpty()) {
+					throw new IllegalStateException(
+							"A conta " + accountId + " não existe mais: refaça antes o lote que a criou");
+				}
+			}
+			rules.save(state);
+		}
+	}
+
+	@Override
+	public String toSnapshot(Rule state) {
+		return json.writeValueAsString(RuleSnapshot.of(state));
+	}
+
+	@Override
+	public Rule fromSnapshot(String snapshot) {
+		return json.readValue(snapshot, RuleSnapshot.class).toDomain();
+	}
+
+	/** A regra como fica no histórico, plana. */
+	record RuleSnapshot(Long id, int priority, boolean enabled, Long payeeId, TextMatch.Op counterpartyOp,
+			String counterpartyText, TextMatch.Op descriptionOp, String descriptionText, Set<Channel> channels,
+			Direction direction, BigDecimal amountMin, BigDecimal amountMax, Integer dayMin, Integer dayMax,
+			Long accountId, String document, String title, Long counterAccountId, boolean extraordinary) {
+
+		static RuleSnapshot of(Rule r) {
+			Rule.Conditions w = r.when();
+			TextMatch c = w.counterparty();
+			TextMatch d = w.description();
+			return new RuleSnapshot(r.id(), r.priority(), r.enabled(), w.payeeId(), c == null ? null : c.op(),
+					c == null ? null : c.text(), d == null ? null : d.op(), d == null ? null : d.text(), w.channels(),
+					w.direction(), w.amountMin(), w.amountMax(), w.dayMin(), w.dayMax(), w.accountId(), w.document(),
+					r.then().title(), r.then().counterAccountId(), r.then().extraordinary());
+		}
+
+		Rule toDomain() {
+			return new Rule(id, priority, enabled,
+					new Rule.Conditions(payeeId, TextMatch.of(counterpartyOp, counterpartyText),
+							TextMatch.of(descriptionOp, descriptionText), channels, direction, amountMin, amountMax,
+							dayMin, dayMax, accountId, document),
+					new Rule.Actions(title, counterAccountId, extraordinary));
+		}
+	}
+}

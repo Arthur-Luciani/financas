@@ -1,0 +1,161 @@
+package dev.financas.classification.application.payee;
+
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.TreeSet;
+
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+import dev.financas.classification.application.rule.RuleRepository;
+import dev.financas.classification.domain.payee.Payee;
+import dev.financas.classification.domain.payee.PayeeIdentifier;
+import dev.financas.classification.domain.payee.Payees;
+import dev.financas.classification.domain.rule.Rule;
+import dev.financas.history.application.ChangeRecorder;
+import dev.financas.history.application.Recorded;
+import dev.financas.history.domain.ChangeCause;
+import dev.financas.ledger.application.account.AccountRepository;
+import dev.financas.ledger.application.transaction.TransactionRepository;
+import dev.financas.ledger.domain.account.Account;
+import dev.financas.ledger.domain.transaction.ReportedCounterparty;
+import dev.financas.ledger.domain.transaction.Transaction;
+
+/**
+ * Casos de uso da tela Favorecidos (ADR-0008): cadastrar, editar o padrão (apelido, conta padrão, "sou
+ * eu"), juntar e separar identificadores. O cadastro é reaplicado ao fim do lote
+ * ({@code ClassifyOnBatchClose}).
+ */
+@Component
+public class EditPayeesUseCase {
+
+	private final PayeeRepository payees;
+
+	private final RuleRepository rules;
+
+	private final AccountRepository accounts;
+
+	private final TransactionRepository transactions;
+
+	private final ChangeRecorder recorder;
+
+	public EditPayeesUseCase(PayeeRepository payees, RuleRepository rules, AccountRepository accounts,
+			TransactionRepository transactions, ChangeRecorder recorder) {
+		this.payees = payees;
+		this.rules = rules;
+		this.accounts = accounts;
+		this.transactions = transactions;
+		this.recorder = recorder;
+	}
+
+	/**
+	 * O favorecido da contraparte da transação, cadastrado agora se preciso, com os identificadores
+	 * dela que estão livres (idempotente).
+	 */
+	@Transactional
+	public Recorded<Payee> createFor(long transactionId) {
+		return recorder.recorded(ChangeCause.PAYEES, () -> {
+			Payee payee = ensureFor(transactions.findExisting(transactionId));
+			recorder.describe("Favorecido: " + payee.label());
+			return payee;
+		});
+	}
+
+	/** Cadastra um nome (idempotente: devolve o favorecido que já o tem). */
+	@Transactional
+	public Recorded<Payee> createForName(String name) {
+		return recorder.recorded(ChangeCause.PAYEES, () -> {
+			PayeeIdentifier identifier = PayeeIdentifier.name(name);
+			Payee payee = payees.payees().owner(identifier).orElseGet(() -> payees.save(Payee.createFor(identifier)));
+			recorder.describe("Favorecido: " + payee.label());
+			return payee;
+		});
+	}
+
+	/**
+	 * O padrão do favorecido.
+	 *
+	 * @param defaultAccountId a conta padrão; em "sou eu", a conta sua das saídas (nula = "Contas
+	 *                         próprias não acompanhadas")
+	 */
+	public record Changes(String nickname, Long defaultAccountId, boolean self) {
+	}
+
+	@Transactional
+	public Recorded<Payee> update(long id, Changes changes) {
+		return recorder.recorded(ChangeCause.PAYEES, () -> {
+			Payee current = payees.findExisting(id);
+			Account account = changes.defaultAccountId() == null ? null : accounts.findExisting(changes.defaultAccountId());
+			Payee next = current.withNickname(changes.nickname());
+			next = changes.self() ? next.markSelf(account) : next.unmarkSelf().withDefaultAccount(account);
+			recorder.describe("Favorecido: " + next.label());
+			return payees.save(next);
+		});
+	}
+
+	/** Junta o outro favorecido neste: os identificadores e as regras dele passam para este. */
+	@Transactional
+	public Recorded<Payee> merge(long id, long otherId) {
+		return recorder.recorded(ChangeCause.PAYEES, () -> {
+			if (id == otherId) {
+				throw new IllegalArgumentException("Um favorecido não se junta com ele mesmo");
+			}
+			Payee payee = payees.findExisting(id);
+			Payee other = payees.findExisting(otherId);
+			recorder.describe("Juntar " + other.label() + " em " + payee.label());
+			for (Rule rule : rules.findAll()) {
+				if (Objects.equals(rule.when().payeeId(), otherId)) {
+					rules.save(rule.withConditions(rule.when().withPayee(id)));
+				}
+			}
+			payees.delete(otherId);
+			return payees.save(payee.merge(other));
+		});
+	}
+
+	/** Acrescenta um nome sem favorecido a este. */
+	@Transactional
+	public Recorded<Payee> addName(long id, String name) {
+		return recorder.recorded(ChangeCause.PAYEES, () -> {
+			Payee payee = payees.findExisting(id);
+			PayeeIdentifier identifier = PayeeIdentifier.name(name);
+			payees.payees().requireAvailable(identifier, id);
+			recorder.describe("Juntar " + identifier.value() + " em " + payee.label());
+			return payees.save(payee.withIdentifier(identifier));
+		});
+	}
+
+	/** Separa um identificador, que volta a não ter favorecido. */
+	@Transactional
+	public Recorded<Payee> separate(long id, PayeeIdentifier identifier) {
+		return recorder.recorded(ChangeCause.PAYEES, () -> {
+			Payee payee = payees.findExisting(id);
+			recorder.describe("Separar " + identifier.value() + " de " + payee.label());
+			return payees.save(payee.withoutIdentifier(identifier));
+		});
+	}
+
+	/**
+	 * O favorecido da transação, cadastrado com os identificadores livres da contraparte se ainda não
+	 * existe. Precisa estar num lote.
+	 *
+	 * @throws IllegalArgumentException se a transação não tem contraparte
+	 */
+	public Payee ensureFor(Transaction tx) {
+		Payees all = payees.payees();
+		ReportedCounterparty reported = tx.facts().getFirst().counterparty();
+		Optional<Payee> existing = all.resolve(reported);
+		if (existing.isPresent()) {
+			return existing.get();
+		}
+		List<PayeeIdentifier> free = PayeeIdentifier.of(reported)
+			.stream()
+			.filter(identifier -> all.owner(identifier).isEmpty())
+			.toList();
+		if (free.isEmpty()) {
+			throw new IllegalArgumentException("Esta transação não tem contraparte para virar favorecido");
+		}
+		return payees.save(new Payee(null, new TreeSet<>(free), null, null, false));
+	}
+}

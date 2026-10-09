@@ -1,0 +1,123 @@
+package dev.financas.classification.web;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.StreamSupport;
+
+import tools.jackson.databind.JsonNode;
+
+import dev.financas.boot.support.Api.Response;
+import dev.financas.boot.support.FlowTest;
+
+/** Os passos dos fluxos da Classificação pela API, como a tela os faria. */
+abstract class ClassificationFlowTest extends FlowTest {
+
+	protected long checking(String name) {
+		return account(Map.of("name", name, "type", "CHECKING"));
+	}
+
+	protected long savings(String name) {
+		return account(Map.of("name", name, "type", "SAVINGS"));
+	}
+
+	protected long category(String name) {
+		return account(Map.of("name", name, "type", "CATEGORY", "klass", "EXPENSE"));
+	}
+
+	protected long systemAccount(String code) {
+		return list(api().get("/api/accounts").ok()).stream()
+			.filter(a -> !a.get("system").isNull() && a.get("system").asString().equals(code))
+			.findFirst()
+			.orElseThrow()
+			.get("id")
+			.asLong();
+	}
+
+	private long account(Map<String, Object> body) {
+		return api().post(body, "/api/accounts").ok().get("account").get("id").asLong();
+	}
+
+	/** Lança à mão um Pix com contraparte; devolve a transação como ficou depois do lote. */
+	protected JsonNode pix(long accountId, String amount, String date, String name) {
+		return record(accountId, amount, date, "PIX", amount.startsWith("-") ? "PIX ENVIADO" : "PIX RECEBIDO",
+				Map.of("name", name));
+	}
+
+	/** Um Pix para uma pessoa (a fonte diz o tipo). */
+	protected JsonNode pixToPerson(long accountId, String amount, String date, String name) {
+		return record(accountId, amount, date, "PIX", "PIX ENVIADO", Map.of("name", name, "personType", "INDIVIDUAL"));
+	}
+
+	protected JsonNode record(long accountId, String amount, String date, String channel, String description,
+			Map<String, Object> counterparty) {
+		Map<String, Object> body = new HashMap<>();
+		body.put("accountId", accountId);
+		body.put("amount", amount);
+		body.put("postedOn", date);
+		body.put("channel", channel);
+		body.put("description", description);
+		body.put("counterparty", counterparty);
+		return api().post(body, "/api/transactions").ok().get("transaction");
+	}
+
+	protected JsonNode transaction(long id) {
+		return api().get("/api/transactions/{id}", id).ok();
+	}
+
+	protected JsonNode resolution(long id) {
+		return api().get("/api/transactions/{id}/resolution", id).ok();
+	}
+
+	protected Response review(long id, Map<String, Object> decision) {
+		return api().post(decision, "/api/review/{id}", id);
+	}
+
+	protected List<JsonNode> queue(String month) {
+		return list(api().get("/api/review?month={month}", month).ok());
+	}
+
+	protected Response correct(long id, Map<String, Object> correction) {
+		return api().post(correction, "/api/transactions/{id}/correction", id);
+	}
+
+	protected JsonNode previewCorrection(long id, Map<String, Object> correction) {
+		return api().post(correction, "/api/transactions/{id}/correction/preview", id).ok();
+	}
+
+	protected Response createRule(Map<String, Object> rule) {
+		return api().post(rule, "/api/rules");
+	}
+
+	protected List<JsonNode> rules() {
+		return list(api().get("/api/rules").ok());
+	}
+
+	protected List<JsonNode> payees() {
+		return list(api().get("/api/payees").ok());
+	}
+
+	protected Response undo(long batchId) {
+		return api().post(null, "/api/history/{id}/undo", batchId);
+	}
+
+	protected static boolean pending(JsonNode transaction) {
+		return transaction.get("pending").asBoolean();
+	}
+
+	/** A conta da contrapartida única; nula se pendente ou sem contrapartida. */
+	protected static Long counterAccount(JsonNode transaction) {
+		List<JsonNode> counters = list(transaction.get("entries")).stream()
+			.filter(entry -> entry.get("role").asString().equals("COUNTER"))
+			.toList();
+		return counters.size() == 1 && !pending(transaction) ? counters.getFirst().get("accountId").asLong() : null;
+	}
+
+	protected static List<String> natures(JsonNode transaction) {
+		return list(transaction.get("natures")).stream().map(n -> n.get("nature").asString()).toList();
+	}
+
+	protected static List<JsonNode> list(JsonNode array) {
+		return StreamSupport.stream(array.spliterator(), false).toList();
+	}
+}
