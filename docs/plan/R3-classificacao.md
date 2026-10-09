@@ -88,4 +88,31 @@ Os fluxos de revisão, regra, "sou eu", estorno e prévia passam via HTTP; propr
 nenhuma transação desequilibrada; CI verde.
 
 ## Handoff
-_(preencher ao terminar a fase)_
+
+**Parcial (sessão 1: parei no fim da etapa 2 do plano, com o domínio pronto).** Branch
+`feat/r3-classificacao`, sem PR.
+
+**Feito**
+- Mudanças fora da Classificação (em TDD): `Transaction.unclassify` (feito pelo app) e `release` (o
+  usuário devolve a classificação ao app, inclusive a manual); `join` em que o fato substitui a
+  contrapartida provisória de mesma conta e valor (só quando a junção simples não fecha);
+  `SystemAccount.INCOME`/`YIELD`; `Channel.REVERSAL`; `TransactionRepository.findAll`; contraparte em
+  `POST /api/transactions`; `ChangeCause` `REVIEW`/`RULES`/`PAYEES`; port `BatchClosing` no
+  `ChangeRecorder`.
+- `V4__classificacao.sql`, por enquanto só com as duas contas de sistema (as tabelas entram no mesmo
+  arquivo, antes de publicar).
+- Domínio da Classificação: `CounterpartyNames`, `PayeeIdentifier`, `Payee`, `Payees`, `TextMatch`,
+  `Direction`, `Rule`, `RuleOrder`, `Classifier` (com `Decision`, `Resolution`, `NameSource`),
+  `RefundPairs`, `RulePreview`, `RuleSuggestions`, `JoinSuggestions`; `ClassificationPropertyTest`
+  (conferida no vermelho).
+
+**Falta:** tabelas da V4, repositórios JDBC, `TrackedPayees`/`TrackedRules` + teste de ida e volta
+das fotografias, aplicação (`Reclassifier`, `ClassifyOnBatchClose`, casos de uso), API, fluxos via
+HTTP, `mvn install`, `/code-review`, ADR-0017, handoff final, PR e CI.
+
+**Decisões do usuário:** Receitas e Rendimentos como contas de sistema; estorno automático só com
+`REVERSAL`; "sou eu" com conta acompanhada → sugestão de junção (`ARRIVED`); entrada de "sou eu" sem
+regra fica pendente.
+
+**Pegadinhas:** o saldo de abertura é `AUTO` (o `follows` o exclui pela contrapartida em "Saldo
+inicial"); o shell desta máquina come barras invertidas em heredoc (escreva Java pelo Write).
