@@ -89,6 +89,14 @@ public record Transaction(Long id, LocalDate date, List<Entry> entries, String t
 		return entries.stream().anyMatch(Transaction::isSuspense);
 	}
 
+	/**
+	 * As partes da transação e a natureza de cada uma (gasto, receita, transferência…), derivadas
+	 * das classes das contas (ADR-0014, item 5).
+	 */
+	public List<NaturePart> natures() {
+		return NatureRules.partsOf(facts(), counters());
+	}
+
 	public Transaction withId(Long newId) {
 		return new Transaction(newId, date, entries, title, note, extraordinary, source);
 	}
