@@ -23,7 +23,10 @@ import dev.financas.ledger.application.transaction.GetTransactionsUseCase;
 import dev.financas.ledger.application.transaction.JoinTransactionsUseCase;
 import dev.financas.ledger.application.transaction.RecordTransactionUseCase;
 import dev.financas.ledger.domain.transaction.Channel;
+import dev.financas.ledger.domain.transaction.CounterpartyAccount;
 import dev.financas.ledger.domain.transaction.EntryStatus;
+import dev.financas.ledger.domain.transaction.PersonType;
+import dev.financas.ledger.domain.transaction.ReportedCounterparty;
 import dev.financas.ledger.domain.transaction.Transaction;
 
 /**
@@ -83,7 +86,8 @@ class TransactionController {
 		require(request.postedOn(), "Informe a data do lançamento");
 		return TransactionChange.of(recordTransaction.execute(new RecordTransactionUseCase.Command(request.accountId(),
 				request.amount(), request.postedOn(), request.date(), request.status(), request.channel(),
-				request.description(), request.counterAccountId())));
+				request.description(), request.counterparty() == null ? null : request.counterparty().toDomain(),
+				request.counterAccountId())));
 	}
 
 	@PostMapping("/{id}/classify")
@@ -131,7 +135,18 @@ class TransactionController {
 	 * @param date   a data da operação; ausente = a do lançamento
 	 */
 	record RecordRequest(Long accountId, BigDecimal amount, LocalDate postedOn, LocalDate date, EntryStatus status,
-			Channel channel, String description, Long counterAccountId) {
+			Channel channel, String description, CounterpartyRequest counterparty, Long counterAccountId) {
+	}
+
+	/** Quem está do outro lado; qualquer campo pode faltar. */
+	record CounterpartyRequest(String name, String document, PersonType personType, String bank, String branch,
+			String number) {
+
+		ReportedCounterparty toDomain() {
+			CounterpartyAccount account = bank == null && branch == null && number == null ? null
+					: new CounterpartyAccount(bank, branch, number);
+			return new ReportedCounterparty(name, document, personType, account);
+		}
 	}
 
 	record ClassifyRequest(Long accountId) {

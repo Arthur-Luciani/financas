@@ -14,6 +14,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
@@ -129,6 +130,28 @@ class AccountTest {
 		assertThat(propriasNaoAcompanhadas().klass()).isEqualTo(AccountClass.ASSET);
 		assertThat(propriasNaoAcompanhadas().type()).isEqualTo(AccountType.OWN_UNTRACKED);
 		assertThat(aClassificar().isSystem(SystemAccount.SUSPENSE)).isTrue();
+	}
+
+	@Test
+	void incomeAndYieldAreSystemCategoriesOfIncome() {
+		Account income = Account.system(SystemAccount.INCOME);
+		Account yield = Account.system(SystemAccount.YIELD);
+
+		assertThat(income.name()).isEqualTo("Receitas");
+		assertThat(yield.name()).isEqualTo("Rendimentos");
+		assertThat(List.of(income, yield)).allSatisfy(account -> {
+			assertThat(account.klass()).isEqualTo(AccountClass.INCOME);
+			assertThat(account.isCategory()).isTrue();
+			assertThat(account.isTopLevel()).isTrue();
+		});
+	}
+
+	@Test
+	void incomeSystemCategoryIsNeitherRenamedNorArchivedNorParent() {
+		Account income = persistida(Account.system(SystemAccount.INCOME));
+		assertThatThrownBy(() -> income.rename("Entradas")).isInstanceOf(IllegalStateException.class);
+		assertThatThrownBy(income::archive).isInstanceOf(IllegalStateException.class);
+		assertThatThrownBy(() -> Account.childOf(income, "Salário", 0)).isInstanceOf(IllegalArgumentException.class);
 	}
 
 	@Test

@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.util.Objects;
 import java.util.function.Supplier;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
 import dev.financas.history.domain.AggregateKey;
@@ -20,6 +21,8 @@ import dev.financas.history.domain.OpenBatch;
  * <li>Um lote dentro de outro entra no de fora.</li>
  * <li>As regras de acúmulo são do {@link OpenBatch}; lote sem mudança não é gravado.</li>
  * <li>Mudar algo fora de um lote é erro: nenhum caminho escapa do histórico.</li>
+ * <li>Antes de gravar o lote de fora, os {@link BatchClosing} agem sobre ele, e o que eles gravam
+ * entra no lote.</li>
  * </ul>
  */
 @Component
@@ -29,14 +32,18 @@ public class ChangeRecorder {
 
 	private final Clock clock;
 
+	/** Pelo provedor: quem fecha o lote usa repositórios que dependem deste registrador. */
+	private final ObjectProvider<BatchClosing> closings;
+
 	private final ThreadLocal<OpenBatch> current = new ThreadLocal<>();
 
 	/** O lote gravado pela última ação desta thread (para a resposta oferecer "Desfazer"). */
 	private final ThreadLocal<Long> lastBatchId = new ThreadLocal<>();
 
-	public ChangeRecorder(ChangeHistory history, Clock clock) {
+	public ChangeRecorder(ChangeHistory history, Clock clock, ObjectProvider<BatchClosing> closings) {
 		this.history = history;
 		this.clock = clock;
+		this.closings = closings;
 	}
 
 	/** Roda {@code work} dentro de um lote (ou do lote já aberto) e grava o lote ao fim. */
@@ -49,6 +56,9 @@ public class ChangeRecorder {
 		try {
 			T result = work.get();
 			if (outermost) {
+				if (!current.get().isEmpty()) {
+					closings.orderedStream().forEach(closing -> closing.closing(current.get()));
+				}
 				OpenBatch batch = current.get();
 				if (!batch.isEmpty()) {
 					lastBatchId.set(history.save(clock.instant(), batch));

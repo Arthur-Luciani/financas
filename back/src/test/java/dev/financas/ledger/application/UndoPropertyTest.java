@@ -83,7 +83,7 @@ class UndoPropertyTest {
 				account(create, "Poupança", AccountType.SAVINGS, null));
 		categories = List.of(account(create, "Mercado", AccountType.CATEGORY, AccountClass.EXPENSE),
 				account(create, "Lazer", AccountType.CATEGORY, AccountClass.EXPENSE),
-				account(create, "Receitas", AccountType.CATEGORY, AccountClass.INCOME));
+				account(create, "Salário", AccountType.CATEGORY, AccountClass.INCOME));
 	}
 
 	@AfterContainer
@@ -137,7 +137,7 @@ class UndoPropertyTest {
 			Recorded<?> recorded = switch (c.kind()) {
 				case RECORD -> context.getBean(RecordTransactionUseCase.class)
 					.execute(new RecordTransactionUseCase.Command(pick(tracked, c.a()), c.amount(),
-							DAY.plusDays(c.b() % 20), null, null, null, "PIX", null));
+							DAY.plusDays(c.b() % 20), null, null, null, "PIX", null, null));
 				case MIRROR -> mirror(c, state);
 				case CLASSIFY -> state.isEmpty() ? null
 						: context.getBean(ClassifyTransactionUseCase.class)
@@ -167,7 +167,7 @@ class UndoPropertyTest {
 		long account = tx.facts().getFirst().account().id() == tracked.get(0) ? tracked.get(1) : tracked.get(0);
 		return context.getBean(RecordTransactionUseCase.class)
 			.execute(new RecordTransactionUseCase.Command(account, tx.factsTotal().negate(),
-					DAY.plusDays(c.b() % 20), null, null, null, "PIX", null));
+					DAY.plusDays(c.b() % 20), null, null, null, "PIX", null, null));
 	}
 
 	private static Recorded<?> split(Command c, Transaction tx) {

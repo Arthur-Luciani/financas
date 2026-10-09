@@ -268,6 +268,119 @@ class TransactionOperationsTest {
 			Transaction a = umaPendente(corrente, "-22.57");
 			assertThatThrownBy(() -> a.join(a, ClassificationSource.AUTO)).isInstanceOf(IllegalArgumentException.class);
 		}
+
+		@Test
+		void theFactThatArrivesReplacesTheProvisionalCounterInItsAccount() {
+			// "sou eu" com a poupança: a saída já foi classificada como transferência para ela
+			Transaction out = umaPendente(corrente, "-500.00").classify(poupanca, ClassificationSource.AUTO);
+			Transaction arrived = umaPendente(poupanca, "500.00", DIA.plusDays(1));
+
+			Transaction tx = out.join(arrived, ClassificationSource.MANUAL);
+
+			assertThat(tx.entries()).containsExactly(out.facts().getFirst(), arrived.facts().getFirst());
+			assertThat(tx.counters()).isEmpty();
+			assertThat(tx.natures()).extracting(NaturePart::nature).containsExactly(Nature.TRANSFER);
+		}
+
+		@Test
+		void theFactReplacesTheCounterWhicheverSideIsJoined() {
+			Transaction out = umaPendente(corrente, "-500.00").classify(poupanca, ClassificationSource.AUTO);
+			Transaction arrived = umaPendente(poupanca, "500.00", DIA.plusDays(1));
+
+			Transaction tx = arrived.join(out, ClassificationSource.MANUAL);
+
+			assertThat(tx.facts()).hasSize(2);
+			assertThat(tx.counters()).isEmpty();
+			assertThat(tx.id()).isEqualTo(arrived.id());
+		}
+
+		@Test
+		void whenTheJoinAlreadyBalancesNoCounterIsReplaced() {
+			Transaction out = umaPendente(corrente, "-500.00").classify(poupanca, ClassificationSource.AUTO);
+			Transaction transfer = umaPendente(poupanca, "500.00").join(umaPendente(corrente, "-500.00"),
+					ClassificationSource.MANUAL);
+
+			Transaction tx = out.join(transfer, ClassificationSource.MANUAL);
+
+			assertThat(tx.facts()).hasSize(3);
+			assertThat(tx.counters()).singleElement()
+				.satisfies(counter -> assertThat(counter.account().id()).isEqualTo(poupanca.id()));
+		}
+
+		@Test
+		void aCounterOfAnotherAmountIsNotReplaced() {
+			Transaction out = umaPendente(corrente, "-500.00").classify(poupanca, ClassificationSource.AUTO);
+			Transaction arrived = umaPendente(poupanca, "400.00", DIA.plusDays(1));
+
+			assertThatThrownBy(() -> out.join(arrived, ClassificationSource.MANUAL))
+				.isInstanceOf(IllegalArgumentException.class)
+				.hasMessage("As transações não se anulam: juntas somam 400.00");
+		}
+	}
+
+	@Nested
+	class Unclassify {
+
+		@Test
+		void ruleClassificationGoesBackToSuspense() {
+			Transaction classified = umaPendente(corrente, "-87.40").withTitle("Giassi")
+				.classify(mercado, ClassificationSource.RULE)
+				.withExtraordinary(true);
+
+			Transaction tx = classified.unclassify(A_CLASSIFICAR);
+
+			assertThat(tx.isPending()).isTrue();
+			assertThat(tx.source()).isNull();
+			assertThat(tx.extraordinary()).isFalse();
+			assertThat(tx.counters()).singleElement().satisfies(counter -> {
+				assertThat(counter.account().id()).isEqualTo(A_CLASSIFICAR.id());
+				assertThat(counter.amount()).isEqualTo(valor("87.40"));
+			});
+			assertThat(tx.facts()).isEqualTo(classified.facts());
+			assertThat(tx.title()).isEqualTo("Giassi");
+			assertThat(tx.id()).isEqualTo(classified.id());
+		}
+
+		@Test
+		void autoSplitGoesBackToASingleSuspenseCounter() {
+			Transaction split = umaPendente(corrente, "-100.00").split(
+					List.of(new Allocation(mercado, valor("60.00")), new Allocation(limpeza, valor("40.00"))),
+					ClassificationSource.AUTO);
+
+			assertThat(split.unclassify(A_CLASSIFICAR).counters()).singleElement()
+				.satisfies(counter -> assertThat(counter.amount()).isEqualTo(valor("100.00")));
+		}
+
+		@Test
+		void manualClassificationIsNeverUndoneByTheApp() {
+			Transaction manual = umGasto(corrente, "10.00", mercado);
+			assertThatThrownBy(() -> manual.unclassify(A_CLASSIFICAR))
+				.isInstanceOf(IllegalStateException.class)
+				.hasMessage("Classificação manual não volta a pendente sozinha");
+		}
+
+		@Test
+		void aPendingTransactionHasNothingToUndo() {
+			Transaction pending = umaPendente(corrente, "-10.00");
+			assertThatThrownBy(() -> pending.unclassify(A_CLASSIFICAR))
+				.isInstanceOf(IllegalStateException.class)
+				.hasMessage("A transação já está pendente");
+		}
+
+		@Test
+		void factsThatCancelOutDoNotGoBackToPending() {
+			Transaction reversal = umaPendente(corrente, "-22.57").join(umaPendente(corrente, "22.57"),
+					ClassificationSource.AUTO);
+			assertThatThrownBy(() -> reversal.unclassify(A_CLASSIFICAR))
+				.isInstanceOf(IllegalStateException.class)
+				.hasMessage("Os lançamentos de fato se anulam: não há o que classificar");
+		}
+
+		@Test
+		void needsTheSuspenseAccount() {
+			Transaction tx = umaPendente(corrente, "-10.00").classify(mercado, ClassificationSource.RULE);
+			assertThatThrownBy(() -> tx.unclassify(mercado)).isInstanceOf(IllegalArgumentException.class);
+		}
 	}
 
 	@Nested

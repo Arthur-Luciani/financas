@@ -151,9 +151,36 @@ public record Transaction(Long id, LocalDate date, List<Entry> entries, String t
 	}
 
 	/**
+	 * Volta a pendente (ADR-0012): a classificação do app ({@code RULE} ou {@code AUTO}) que perdeu
+	 * o motivo. As contrapartidas viram uma só, em "A classificar", e o extraordinário (que vinha da
+	 * regra) sai; nome e anotação ficam.
+	 *
+	 * @throws IllegalStateException se a classificação é manual, se já está pendente ou se os fatos
+	 *                               se anulam
+	 */
+	public Transaction unclassify(Account suspense) {
+		requireSuspense(suspense);
+		if (source == ClassificationSource.MANUAL) {
+			throw new IllegalStateException("Classificação manual não volta a pendente sozinha");
+		}
+		if (isPending()) {
+			throw new IllegalStateException("A transação já está pendente");
+		}
+		if (factsTotal().signum() == 0) {
+			throw new IllegalStateException("Os lançamentos de fato se anulam: não há o que classificar");
+		}
+		Entry counter = Entry.counter(suspense.ref(), factsTotal().negate(), date, counterStatusOf(entries));
+		return new Transaction(id, date, concat(facts(), List.of(counter)), title, note, false, null);
+	}
+
+	/**
 	 * Junta com {@code other} numa transação só (transferência, estorno, pagamento de fatura,
 	 * ADR-0014, item 6): ficam os fatos das duas e as contrapartidas que não são "A classificar".
 	 * A data é a menor; as decisões são as desta, completadas pelas da outra.
+	 *
+	 * Um fato substitui a contrapartida de mesma conta e mesmo valor: a transferência para a sua
+	 * poupança, classificada antes de o lado da poupança chegar pela fonte, junta com ele sem contar
+	 * o dinheiro duas vezes.
 	 *
 	 * @throws IllegalArgumentException se o que fica não soma zero
 	 */
@@ -166,6 +193,12 @@ public record Transaction(Long id, LocalDate date, List<Entry> entries, String t
 		for (Entry entry : concat(entries, other.entries)) {
 			if (!isSuspense(entry)) {
 				kept.add(entry);
+			}
+		}
+		if (sum(kept).signum() != 0) {
+			List<Entry> replaced = withFactsReplacingCounters(kept);
+			if (sum(replaced).signum() == 0) {
+				kept = replaced;
 			}
 		}
 		BigDecimal sum = sum(kept);
@@ -234,6 +267,19 @@ public record Transaction(Long id, LocalDate date, List<Entry> entries, String t
 			}
 		}
 		return new Transaction(id, date, withCounterStatus(concat(facts, counters)), title, note, extraordinary, source);
+	}
+
+	/** Sem as contrapartidas que um fato da mesma conta e do mesmo valor substitui. */
+	private static List<Entry> withFactsReplacingCounters(List<Entry> entries) {
+		List<Entry> result = new ArrayList<>(entries);
+		for (Entry fact : entries.stream().filter(Entry::isFact).toList()) {
+			result.stream()
+				.filter(entry -> entry.isCounter() && entry.account().id() == fact.account().id()
+						&& entry.amount().compareTo(fact.amount()) == 0)
+				.findFirst()
+				.ifPresent(result::remove);
+		}
+		return result;
 	}
 
 	private Transaction withCounters(List<Entry> counters, ClassificationSource newSource) {
