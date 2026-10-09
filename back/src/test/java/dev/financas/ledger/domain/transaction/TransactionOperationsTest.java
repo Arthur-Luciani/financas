@@ -319,6 +319,36 @@ class TransactionOperationsTest {
 	}
 
 	@Nested
+	class Release {
+
+		@Test
+		void theUserHandsAManualClassificationBackToTheApp() {
+			Transaction manual = umGasto(corrente, "55.00", mercado).withExtraordinary(true).withNote("pelada");
+
+			Transaction tx = manual.release(A_CLASSIFICAR);
+
+			assertThat(tx.isPending()).isTrue();
+			assertThat(tx.source()).isNull();
+			assertThat(tx.extraordinary()).isFalse();
+			assertThat(tx.note()).isEqualTo("pelada");
+			assertThat(tx.facts()).isEqualTo(manual.facts());
+		}
+
+		@Test
+		void aPendingTransactionStaysAsItIs() {
+			Transaction pending = umaPendente(corrente, "-10.00");
+			assertThat(pending.release(A_CLASSIFICAR)).isSameAs(pending);
+		}
+
+		@Test
+		void factsThatCancelOutAreNotReleased() {
+			Transaction reversal = umaPendente(corrente, "-22.57").join(umaPendente(corrente, "22.57"),
+					ClassificationSource.MANUAL);
+			assertThatThrownBy(() -> reversal.release(A_CLASSIFICAR)).isInstanceOf(IllegalStateException.class);
+		}
+	}
+
+	@Nested
 	class Unclassify {
 
 		@Test

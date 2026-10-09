@@ -166,6 +166,21 @@ public record Transaction(Long id, LocalDate date, List<Entry> entries, String t
 		if (isPending()) {
 			throw new IllegalStateException("A transação já está pendente");
 		}
+		return backToSuspense(suspense);
+	}
+
+	/**
+	 * O usuário devolve a classificação ao app (passar a seguir uma regra, ADR-0012, item 5): volta a
+	 * pendente, inclusive se era manual, para o cadastro decidir. A pendente fica como está.
+	 *
+	 * @throws IllegalStateException se os fatos se anulam
+	 */
+	public Transaction release(Account suspense) {
+		requireSuspense(suspense);
+		return isPending() ? this : backToSuspense(suspense);
+	}
+
+	private Transaction backToSuspense(Account suspense) {
 		if (factsTotal().signum() == 0) {
 			throw new IllegalStateException("Os lançamentos de fato se anulam: não há o que classificar");
 		}
