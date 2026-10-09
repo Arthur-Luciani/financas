@@ -64,7 +64,7 @@ class RuleController {
 	}
 
 	/** @param delete a prévia da exclusão da regra {@code rule.id} */
-	record PreviewRequest(RuleView rule, boolean delete) {
+	record PreviewRequest(RuleView rule, Boolean delete) {
 	}
 
 	record DismissRequest(String signature) {
@@ -106,15 +106,19 @@ class RuleController {
 		return new BatchOnly(editRules.reorder(request.ids()).batchId());
 	}
 
+	/** A prévia de criar ({@code rule} sem id), editar ({@code rule} com id) ou excluir ({@code delete}). */
 	@PostMapping("/preview")
 	PreviewReport preview(@RequestBody PreviewRequest request) {
 		if (request.rule() == null) {
 			throw new IllegalArgumentException("Informe a regra");
 		}
-		if (request.delete() && request.rule().id() == null) {
-			throw new IllegalArgumentException("Informe a regra a excluir");
+		if (Boolean.TRUE.equals(request.delete())) {
+			if (request.rule().id() == null) {
+				throw new IllegalArgumentException("Informe a regra a excluir");
+			}
+			return editRules.previewDelete(request.rule().id());
 		}
-		return editRules.preview(request.rule().toDomain(), request.delete());
+		return editRules.preview(request.rule().toDomain());
 	}
 
 	@GetMapping("/{id}/history")

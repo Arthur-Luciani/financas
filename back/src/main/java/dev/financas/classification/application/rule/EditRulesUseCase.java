@@ -134,11 +134,8 @@ public class EditRulesUseCase {
 		});
 	}
 
-	/**
-	 * O que mudaria: sem id, uma regra nova no topo; com id, a regra editada no lugar ou, com
-	 * {@code delete}, excluída.
-	 */
-	public PreviewReport preview(Rule rule, boolean delete) {
+	/** O que mudaria: sem id, uma regra nova no topo; com id, a regra editada no lugar. */
+	public PreviewReport preview(Rule rule) {
 		Classifier now = reclassifier.classifier();
 		List<Rule> after = new ArrayList<>(now.rules());
 		Rule draft;
@@ -150,16 +147,21 @@ public class EditRulesUseCase {
 			after.removeIf(r -> r.id().equals(rule.id()));
 			draft = rule.withPriority(current.priority());
 		}
-		if (delete) {
-			Classifier without = now.withRules(after);
-			return PreviewReport.of(RulePreview.of(transactions.findAll(), now, without, null, null,
-					UnaryOperator.identity()), now, without);
-		}
 		check(draft, now);
 		after.add(draft);
 		Classifier with = now.withRules(after);
 		return PreviewReport.of(
 				RulePreview.of(transactions.findAll(), now, with, draft, null, UnaryOperator.identity()), now, with);
+	}
+
+	/** O que mudaria ao excluir a regra: o que volta para a revisão ou cai na regra de baixo. */
+	public PreviewReport previewDelete(long id) {
+		rules.findExisting(id);
+		Classifier now = reclassifier.classifier();
+		Classifier without = now.withRules(now.rules().stream().filter(r -> r.id() != id).toList());
+		return PreviewReport.of(
+				RulePreview.of(transactions.findAll(), now, without, null, null, UnaryOperator.identity()), now,
+				without);
 	}
 
 	/** Grava a regra nova (sem id) no topo da lista, renumerando as outras; devolve a gravada. Num lote. */

@@ -234,6 +234,9 @@ public class CorrectTransactionUseCase {
 						? rules.save(rule.withId(followed.get().id()).withPriority(followed.get().priority()))
 						: editRules.saveOnTop(rule);
 				if (command.aboveRuleId() != null) {
+					if (command.aboveRuleId().equals(saved.id())) {
+						throw new IllegalArgumentException("A regra não fica acima dela mesma");
+					}
 					List<Rule> all = rules.findAll();
 					RuleOrder.changed(all, RuleOrder.above(all, saved, command.aboveRuleId())).forEach(rules::save);
 				}

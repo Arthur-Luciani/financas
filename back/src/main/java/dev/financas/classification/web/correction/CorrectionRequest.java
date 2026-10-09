@@ -26,17 +26,17 @@ public record CorrectionRequest(Scope scope, Long accountId, String title, Strin
 	 * @param byPayee     a condição é "o favorecido desta transação"
 	 * @param sameAccount só na conta desta transação
 	 */
-	public record RuleRequest(boolean byPayee, TextMatch.Op counterpartyOp, String counterpartyText,
+	public record RuleRequest(Boolean byPayee, TextMatch.Op counterpartyOp, String counterpartyText,
 			TextMatch.Op descriptionOp, String descriptionText, Set<Channel> channels, BigDecimal amountMin,
-			BigDecimal amountMax, Integer dayMin, Integer dayMax, boolean sameAccount, String document) {
+			BigDecimal amountMax, Integer dayMin, Integer dayMax, Boolean sameAccount, String document) {
 	}
 
 	public Command toCommand(long transactionId) {
 		RuleDraft draft = rule == null ? null
-				: new RuleDraft(rule.byPayee(), rule.counterpartyOp(), rule.counterpartyText(), rule.descriptionOp(),
-						rule.descriptionText(), rule.channels(), rule.amountMin(), rule.amountMax(), rule.dayMin(),
-						rule.dayMax(), rule.sameAccount(), rule.document());
-		if ((scope == Scope.RULE) && draft == null) {
+				: new RuleDraft(Boolean.TRUE.equals(rule.byPayee()), rule.counterpartyOp(), rule.counterpartyText(),
+						rule.descriptionOp(), rule.descriptionText(), rule.channels(), rule.amountMin(), rule.amountMax(),
+						rule.dayMin(), rule.dayMax(), Boolean.TRUE.equals(rule.sameAccount()), rule.document());
+		if (scope == Scope.RULE && draft == null) {
 			throw new IllegalArgumentException("Informe as condições da regra");
 		}
 		return new Command(transactionId, scope == null ? Scope.ONLY_THIS : scope, accountId, title, note,
