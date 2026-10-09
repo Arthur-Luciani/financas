@@ -1,0 +1,215 @@
+package dev.financas.ledger.infra.transaction;
+
+import static dev.financas.ledger.domain.transaction.ClassificationSource.MANUAL;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.math.BigDecimal;
+import java.nio.file.Path;
+import java.time.LocalDate;
+import java.util.List;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.jdbc.core.simple.JdbcClient;
+
+import dev.financas.boot.support.TestDatabase;
+import dev.financas.ledger.domain.account.Account;
+import dev.financas.ledger.domain.account.AccountClass;
+import dev.financas.ledger.domain.account.AccountType;
+import dev.financas.ledger.domain.account.SystemAccount;
+import dev.financas.ledger.domain.balance.Balance;
+import dev.financas.ledger.domain.balance.BalanceMode;
+import dev.financas.ledger.domain.transaction.Channel;
+import dev.financas.ledger.domain.transaction.CounterpartyAccount;
+import dev.financas.ledger.domain.transaction.Entry;
+import dev.financas.ledger.domain.transaction.EntryStatus;
+import dev.financas.ledger.domain.transaction.PersonType;
+import dev.financas.ledger.domain.transaction.ReportedCounterparty;
+import dev.financas.ledger.domain.transaction.Transaction;
+import dev.financas.ledger.infra.account.JdbcAccountRepository;
+
+class JdbcTransactionRepositoryTest {
+
+	private static final LocalDate DAY = LocalDate.of(2026, 8, 5);
+
+	@TempDir
+	Path dir;
+
+	private JdbcClient jdbc;
+
+	private JdbcTransactionRepository transactions;
+
+	private Account suspense;
+
+	private Account checking;
+
+	private Account savings;
+
+	private Account market;
+
+	@BeforeEach
+	void setUp() {
+		jdbc = TestDatabase.copyIn(dir);
+		JdbcAccountRepository accounts = new JdbcAccountRepository(jdbc, TestDatabase.JSON);
+		transactions = new JdbcTransactionRepository(jdbc);
+		suspense = accounts.findSystem(SystemAccount.SUSPENSE);
+		checking = accounts.save(Account.tracked("Santander", AccountType.CHECKING, null, null, 0));
+		savings = accounts.save(Account.tracked("Poupança", AccountType.SAVINGS, null, null, 1));
+		market = accounts.save(Account.category("Mercado", AccountClass.EXPENSE, 0));
+	}
+
+	@Test
+	void aTransactionGoesAndComesBackWithItsEntriesAndTheReportedCounterparty() {
+		ReportedCounterparty counterparty = new ReportedCounterparty("Mercado Bom Preço", "12.345.678/0001-90",
+				PersonType.COMPANY, new CounterpartyAccount("033", "0001", "12345-6"));
+		Entry fact = Entry.fact(checking, new BigDecimal("-87.40"), DAY, EntryStatus.PENDING, Channel.DEBIT,
+				"COMPRA CARTAO DEBITO", counterparty);
+		Transaction pending = Transaction.pending(DAY, fact, suspense).withTitle("Mercado").withNote("semana")
+			.withExtraordinary(true);
+
+		Transaction saved = transactions.save(pending);
+
+		assertThat(saved.id()).isNotNull();
+		assertThat(saved.entries()).allSatisfy(entry -> assertThat(entry.id()).isNotNull());
+		assertThat(transactions.findById(saved.id())).contains(saved);
+		assertThat(saved).usingRecursiveComparison().ignoringFields("id", "entries.id").isEqualTo(pending);
+		assertThat(saved.facts().getFirst().account()).isEqualTo(checking.ref());
+	}
+
+	@Test
+	void classifyingKeepsTheFactIdAndRecreatesTheCounter() {
+		Transaction saved = save(checking, "-87.40", DAY);
+		long factId = saved.facts().getFirst().id();
+		long suspenseId = saved.counters().getFirst().id();
+
+		Transaction classified = transactions.save(saved.classify(market, MANUAL));
+
+		assertThat(classified.facts().getFirst().id()).isEqualTo(factId);
+		assertThat(classified.counters()).singleElement().satisfies(counter -> {
+			assertThat(counter.id()).isNotEqualTo(suspenseId);
+			assertThat(counter.account().id()).isEqualTo(market.id());
+		});
+		assertThat(count("SELECT count(*) FROM entry WHERE id = " + suspenseId)).isZero();
+	}
+
+	@Test
+	void joiningMovesTheOtherFactKeepingItsIdAndSeparatingMovesItBack() {
+		Transaction out = save(checking, "-500.00", DAY);
+		Transaction in = save(savings, "500.00", DAY.plusDays(1));
+		long inFactId = in.facts().getFirst().id();
+
+		Transaction joined = transactions.save(out.join(in, MANUAL));
+		transactions.delete(in.id());
+
+		assertThat(joined.facts()).extracting(Entry::id).contains(inFactId);
+		assertThat(transactions.findById(in.id())).isEmpty();
+
+		List<Transaction> parts = joined.separate(suspense);
+		Transaction second = transactions.save(parts.get(1));
+		Transaction first = transactions.save(parts.get(0));
+
+		assertThat(second.facts()).extracting(Entry::id).containsExactly(inFactId);
+		assertThat(first.facts()).extracting(Entry::id).containsExactly(out.facts().getFirst().id());
+		assertThat(first.id()).isEqualTo(out.id());
+	}
+
+	@Test
+	void savingWithAnIdThatIsNotThereRecreatesTheTransactionAndItsEntriesWithTheSameIds() {
+		Transaction saved = save(checking, "-87.40", DAY);
+		transactions.delete(saved.id());
+
+		Transaction restored = transactions.save(saved);
+
+		assertThat(restored).isEqualTo(saved);
+	}
+
+	@Test
+	void aFactNeverLeavesATransactionWithoutGoingToAnother() {
+		Transaction out = save(checking, "-500.00", DAY);
+		Transaction in = save(savings, "500.00", DAY);
+		Transaction joined = transactions.save(out.join(in, MANUAL));
+		Transaction onlyTheFirstPart = joined.separate(suspense).getFirst();
+
+		assertThatThrownBy(() -> transactions.save(onlyTheFirstPart)).isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("fatos não se apagam");
+	}
+
+	@Test
+	void theOpeningBalanceIsMarkedForItsAccount() {
+		Transaction opening = Transaction.pending(DAY,
+				Entry.fact(checking, new BigDecimal("100.00"), DAY, EntryStatus.POSTED, null, "Saldo inicial", null),
+				suspense);
+
+		Transaction saved = transactions.saveOpeningBalance(checking.id(), opening);
+
+		assertThat(transactions.findOpeningBalance(checking.id())).contains(saved);
+		assertThat(transactions.findOpeningBalance(savings.id())).isEmpty();
+		transactions.delete(saved.id());
+		assertThat(transactions.findOpeningBalance(checking.id())).isEmpty();
+	}
+
+	@Test
+	void findsByPeriodOfTheOperationDateAndByAccount() {
+		Transaction august = save(checking, "-10.00", LocalDate.of(2026, 8, 31));
+		Transaction september = save(checking, "-20.00", LocalDate.of(2026, 9, 1));
+		Transaction inSavings = save(savings, "30.00", LocalDate.of(2026, 8, 10));
+
+		assertThat(transactions.findByPeriod(LocalDate.of(2026, 8, 1), LocalDate.of(2026, 8, 31), null))
+			.containsExactly(inSavings, august);
+		assertThat(transactions.findByPeriod(LocalDate.of(2026, 8, 1), LocalDate.of(2026, 9, 30), checking.id()))
+			.containsExactly(august, september);
+		assertThat(transactions.findByAccount(savings.id())).containsExactly(inSavings);
+	}
+
+	@Test
+	void theBalanceInSqlMatchesTheDomainBalance() {
+		save(checking, "1000.00", LocalDate.of(2026, 8, 1));
+		save(checking, "-87.40", LocalDate.of(2026, 8, 5));
+		save(checking, "-12.35", LocalDate.of(2026, 8, 5), EntryStatus.PENDING);
+		save(checking, "-50.00", LocalDate.of(2026, 8, 6), EntryStatus.REMOVED);
+		save(checking, "0.57", LocalDate.of(2026, 8, 31));
+		Transaction out = save(checking, "-500.00", LocalDate.of(2026, 8, 10));
+		Transaction in = save(savings, "500.00", LocalDate.of(2026, 8, 12));
+		transactions.save(out.join(in, MANUAL));
+		transactions.delete(in.id());
+		List<Transaction> all = transactions.findByPeriod(LocalDate.of(2000, 1, 1), LocalDate.of(2100, 1, 1), null);
+
+		for (Account account : List.of(checking, savings, suspense, market)) {
+			for (LocalDate day = LocalDate.of(2026, 7, 31); !day.isAfter(LocalDate.of(2026, 9, 1)); day = day.plusDays(1)) {
+				for (BalanceMode mode : BalanceMode.values()) {
+					assertThat(transactions.balance(account.id(), day, mode))
+						.as("%s em %s (%s)", account.name(), day, mode)
+						.isEqualTo(Balance.of(account.id(), all, day, mode));
+				}
+			}
+		}
+		assertThat(transactions.balance(checking.id(), LocalDate.of(2026, 8, 5), BalanceMode.POSTED))
+			.isEqualTo(new BigDecimal("912.60"));
+	}
+
+	@Test
+	void knowsWhetherAnAccountHasEntriesAndAfterADate() {
+		save(checking, "-87.40", DAY);
+		save(checking, "-10.00", DAY.plusDays(3), EntryStatus.REMOVED);
+
+		assertThat(transactions.hasEntries(checking.id())).isTrue();
+		assertThat(transactions.hasEntries(market.id())).isFalse();
+		assertThat(transactions.hasEntriesAfter(checking.id(), DAY.minusDays(1))).isTrue();
+		assertThat(transactions.hasEntriesAfter(checking.id(), DAY)).isFalse();
+	}
+
+	private Transaction save(Account account, String amount, LocalDate day) {
+		return save(account, amount, day, EntryStatus.POSTED);
+	}
+
+	private Transaction save(Account account, String amount, LocalDate day, EntryStatus status) {
+		Entry fact = Entry.fact(account, new BigDecimal(amount), day, status, Channel.PIX, "PIX", null);
+		return transactions.save(Transaction.pending(day, fact, suspense));
+	}
+
+	private int count(String sql) {
+		return jdbc.sql(sql).query(Integer.class).single();
+	}
+}
