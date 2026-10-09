@@ -14,13 +14,15 @@ import java.util.List;
 import java.util.stream.Stream;
 
 import org.flywaydb.core.Flyway;
+import org.flywaydb.core.api.MigrationInfo;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.sqlite.SQLiteDataSource;
 
 /**
  * Backup antes de migrar (ADR-0009): só quando há migração pendente num banco que já tem dados.
- * A migração pendente é artificial ({@code db/cofre-backup-test}, só nos testes).
+ * A migração pendente é artificial ({@code db/cofre-backup-test}, só nos testes), numa versão
+ * alta ({@code V9999}) para continuar depois das migrações de verdade.
  */
 class BackupBeforeMigrateTest {
 
@@ -39,9 +41,9 @@ class BackupBeforeMigrateTest {
 
 		List<Path> backups = list(dir.resolve("backups"));
 		assertThat(backups).hasSize(1);
-		assertThat(backups.getFirst().getFileName().toString()).isEqualTo("cofre-20261009-173000-000Z-antes-V2.db");
-		assertThat(maxVersion(backups.getFirst())).isEqualTo("1");
-		assertThat(maxVersion(db)).isEqualTo("2");
+		assertThat(backups.getFirst().getFileName().toString()).isEqualTo("cofre-20261009-173000-000Z-antes-V9999.db");
+		assertThat(maxVersion(backups.getFirst())).isEqualTo(latestVersion());
+		assertThat(maxVersion(db)).isEqualTo("9999");
 	}
 
 	@Test
@@ -53,7 +55,7 @@ class BackupBeforeMigrateTest {
 				"classpath:db/cofre-backup-test", "classpath:db/cofre-backup-test-repeatable"));
 
 		assertThat(list(dir.resolve("backups"))).extracting(p -> p.getFileName().toString())
-			.containsExactly("cofre-20261009-173000-000Z-antes-V2.db");
+			.containsExactly("cofre-20261009-173000-000Z-antes-V9999.db");
 	}
 
 	@Test
@@ -75,7 +77,7 @@ class BackupBeforeMigrateTest {
 		new BackupBeforeMigrate(dir.resolve("backups"), CLOCK).migrate(flyway(db, "classpath:db/cofre"));
 
 		assertThat(dir.resolve("backups")).doesNotExist();
-		assertThat(maxVersion(db)).isEqualTo("1");
+		assertThat(maxVersion(db)).isEqualTo(latestVersion());
 	}
 
 	@Test
@@ -88,8 +90,18 @@ class BackupBeforeMigrateTest {
 		assertThat(dir.resolve("backups")).doesNotExist();
 	}
 
+	/** A última versão das migrações de verdade ({@code db/cofre}). */
+	private static String latestVersion() {
+		MigrationInfo[] all = flyway("jdbc:sqlite::memory:", "classpath:db/cofre").info().all();
+		return all[all.length - 1].getVersion().getVersion();
+	}
+
 	private static Flyway flyway(Path db, String... locations) {
-		return Flyway.configure().dataSource("jdbc:sqlite:" + db, null, null).locations(locations).load();
+		return flyway("jdbc:sqlite:" + db, locations);
+	}
+
+	private static Flyway flyway(String url, String... locations) {
+		return Flyway.configure().dataSource(url, null, null).locations(locations).load();
 	}
 
 	private static List<Path> list(Path dir) throws Exception {
