@@ -2,6 +2,11 @@
 
 > **Status:** material para pensar, não plano de refatoração. Escrito em 2026-10-08, antes da
 > integração com o Pluggy (Open Finance). Nada aqui é decisão: as decisões viram ADRs.
+>
+> **Decidido no [ADR-0014](../adr/0014-livro-em-partida-dobrada.md) (2026-10-09):** partida
+> dobrada completa (e não o híbrido do documento 4, D3), categorias como contas de despesa e
+> receita, natureza derivada das contas, fontes separadas do domínio, PDF fora como fonte ativa,
+> pendentes no Mês. Cartão e aplicação automática ficam para depois.
 
 ## O problema
 
