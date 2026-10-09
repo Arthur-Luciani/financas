@@ -105,8 +105,12 @@ script de atualização no PC (servidor caseiro).
 - `mvn install` local: 105 testes do back (81 do v0 + 24 novos) e 52 do front, verdes, em ~1 min.
 - App novo pelo jar na 8082: criou e migrou `~/.financas/cofre.db` (V1), `/api/health` respondeu.
 - App atual pelo jar na 8081 com o `financas.db`: subiu e respondeu `/api/categories`.
-- CI e release: ver o PR desta fase; o PR de release `0.1.0` e a GitHub Release só existem depois
-  do merge (registrados num PR `docs:` à parte, se algo mudar).
+- CI: PR #2 verde (build + título), mergeado por squash; CI verde na `main` depois do merge.
+- Release: o release-please abriu o PR #3 (`chore(main): release 0.1.0`, changelog só com a R0,
+  versão em `pom.xml`, `package.json`, `package-lock.json` e manifest), mergeado. A GitHub Release
+  `v0.1.0` tem `financas-0.1.0.jar` (41 MB) e `financas-0.1.0.jar.sha256`; o SHA256 confere, o
+  `build-info` do jar diz `0.1.0`, e o app novo subido do jar da release (banco temporário)
+  respondeu `/api/health` com `"version":"0.1.0"`.
 
 **Medidas**
 - Teste de fluxo: o primeiro contexto do `CofreApplication` sobe em ~2,3 s (JVM fria); os
@@ -147,8 +151,14 @@ script de atualização no PC (servidor caseiro).
   com uma propriedade que falha de propósito). Ao atualizar o Boot ou o jqwik, rodar um teste de
   propriedade quebrado para ver se o motor ainda é descoberto.
 - O jqwik grava `back/.jqwik-database` (no `.gitignore`).
-- PRs abertos pelo release-please (com o `GITHUB_TOKEN`) não disparam o CI; o build da release
-  roda no próprio `release.yml`.
+- O CI de um PR aberto pelo release-please fica parado em "aguardando aprovação"
+  (`action_required`), porque o autor é o `github-actions[bot]`. Ele roda quando alguém aprova a
+  execução ou faz push na branch do PR. Ao mergear o PR de release, o GitHub marca essa execução
+  pendente como `failure`, sem nenhum job: não é falha de verdade. O jar da release é montado
+  e testado no próprio `release.yml`.
+- O `CHANGELOG.md` inicial tinha o título `# Changelog`, e o release-please o rebaixou para um
+  `## Changelog` sobrando no fim do primeiro PR de release (corrigido à mão na branch do PR #3).
+  Não se repete: dali em diante o arquivo da `main` já está no formato dele.
 
 **Revisão (/code-review)**
 - Corrigido: ordem textual do `Instant`, migração repetível (`R__`) derrubando o backup, nome do
