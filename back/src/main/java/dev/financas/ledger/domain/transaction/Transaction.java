@@ -91,10 +91,12 @@ public record Transaction(Long id, LocalDate date, List<Entry> entries, String t
 
 	/**
 	 * As partes da transação e a natureza de cada uma (gasto, receita, transferência…), derivadas
-	 * das classes das contas (ADR-0014, item 5).
+	 * das classes das contas (ADR-0014, item 5). Lançamento removido não entra em análise.
 	 */
 	public List<NaturePart> natures() {
-		return NatureRules.partsOf(facts(), counters());
+		List<Entry> counted = entries.stream().filter(entry -> entry.status() != EntryStatus.REMOVED).toList();
+		return NatureRules.partsOf(counted.stream().filter(Entry::isFact).toList(),
+				counted.stream().filter(Entry::isCounter).toList());
 	}
 
 	public Transaction withId(Long newId) {
@@ -115,10 +117,10 @@ public record Transaction(Long id, LocalDate date, List<Entry> entries, String t
 
 	/**
 	 * Classifica: troca todas as contrapartidas (a de "A classificar" ou as atuais) por uma só, na
-	 * conta {@code contra}.
+	 * conta {@code contra}. Classificação {@code MANUAL} só é trocada por outra {@code MANUAL}.
 	 */
 	public Transaction classify(Account contra, ClassificationSource newSource) {
-		Objects.requireNonNull(newSource, "source must not be null");
+		requireClassifiable(newSource);
 		requireCounterAccount(contra);
 		Entry counter = Entry.counter(contra.ref(), factsTotal().negate(), date, counterStatusOf(entries));
 		return withCounters(List.of(counter), newSource);
@@ -126,7 +128,7 @@ public record Transaction(Long id, LocalDate date, List<Entry> entries, String t
 
 	/** Divide: várias contrapartidas, que juntas equilibram os fatos. */
 	public Transaction split(List<Allocation> allocations, ClassificationSource newSource) {
-		Objects.requireNonNull(newSource, "source must not be null");
+		requireClassifiable(newSource);
 		if (allocations.isEmpty()) {
 			throw new IllegalArgumentException("A divisão precisa de pelo menos uma parte");
 		}
@@ -238,6 +240,16 @@ public record Transaction(Long id, LocalDate date, List<Entry> entries, String t
 		return new Transaction(id, date, concat(facts(), counters), title, note, extraordinary, newSource);
 	}
 
+	private void requireClassifiable(ClassificationSource newSource) {
+		Objects.requireNonNull(newSource, "source must not be null");
+		if (source == ClassificationSource.MANUAL && newSource != ClassificationSource.MANUAL) {
+			throw new IllegalStateException("Classificação manual não é sobrescrita por regra nem pelo automático");
+		}
+		if (factsTotal().signum() == 0) {
+			throw new IllegalStateException("Os lançamentos de fato se anulam: não há o que classificar");
+		}
+	}
+
 	private void requireCounterAccount(Account account) {
 		if (account.isSystem(SystemAccount.SUSPENSE)) {
 			throw new IllegalArgumentException("\"" + account.name() + "\" não é uma classificação");
@@ -252,9 +264,7 @@ public record Transaction(Long id, LocalDate date, List<Entry> entries, String t
 	}
 
 	private static void requireSuspense(Account account) {
-		if (!account.isSystem(SystemAccount.SUSPENSE)) {
-			throw new IllegalArgumentException("Esperada a conta \"" + SystemAccount.SUSPENSE.label() + "\"");
-		}
+		account.requireSystem(SystemAccount.SUSPENSE);
 	}
 
 	private static boolean isSuspense(Entry entry) {

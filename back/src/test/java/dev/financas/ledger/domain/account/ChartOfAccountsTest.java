@@ -51,6 +51,17 @@ class ChartOfAccountsTest {
 	}
 
 	@Test
+	void unsavedAccountsAreNotTheSameAccount() {
+		ChartOfAccounts chart = new ChartOfAccounts(List.of())
+			.with(Account.system(SystemAccount.SUSPENSE))
+			.with(Account.system(SystemAccount.OPENING_BALANCE));
+
+		assertThat(chart.accounts()).hasSize(2);
+		assertThatThrownBy(() -> chart.ensureNameAvailable("a classificar", null))
+			.isInstanceOf(IllegalStateException.class);
+	}
+
+	@Test
 	void archivingTheParentArchivesItsChildren() {
 		Account lazer = umaCategoria("Lazer");
 		Account futebol = umaSubcategoria(lazer, "Futebol");

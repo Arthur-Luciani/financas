@@ -14,7 +14,6 @@ import static org.assertj.core.api.Assertions.tuple;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
@@ -141,15 +140,31 @@ class AnchorTest {
 	}
 
 	@Test
-	void anExistingOpeningIsRecomputed() {
-		BalanceAssertion today = anchor(31, "2134.56");
-		Transaction first = OpeningBalance.forAnchor(corrente, today, august, opening).orElseThrow();
-		List<Transaction> withOpening = new ArrayList<>(august);
-		withOpening.add(first);
+	void aTransactionClassifiedAsOpeningBalanceByTheUserStillCounts() {
+		List<Transaction> txs = new ArrayList<>(august);
+		txs.add(umaPendente(corrente, "-300.00", day(12)).classify(opening, ClassificationSource.MANUAL));
 
-		Optional<Transaction> again = OpeningBalance.forAnchor(corrente, today, withOpening, opening);
+		assertThat(OpeningBalance.forAnchor(corrente, anchor(31, "600.00"), txs, opening)).isEmpty();
+	}
 
-		assertThat(again).hasValueSatisfying(tx -> assertThat(tx.entries()).isEqualTo(first.entries()));
+	@Test
+	void removedEntriesDoNotDateTheOpening() {
+		List<Transaction> txs = new ArrayList<>(august);
+		txs.add(umaPendente(umFato(corrente, "-5.00", LocalDate.of(2019, 1, 1), EntryStatus.REMOVED)));
+
+		Transaction tx = OpeningBalance.forAnchor(corrente, anchor(31, "2134.56"), txs, opening).orElseThrow();
+
+		assertThat(tx.date()).isEqualTo(day(1));
+	}
+
+	@Test
+	void openingOfAClosedAccountIsNotAfterTheClosing() {
+		Account closed = corrente.close(day(20));
+		BalanceAssertion late = new BalanceAssertion(closed.id(), day(25), valor("10.00"), null);
+
+		Transaction tx = OpeningBalance.forAnchor(closed, late, List.of(), opening).orElseThrow();
+
+		assertThat(tx.date()).isEqualTo(day(20));
 	}
 
 	@Test

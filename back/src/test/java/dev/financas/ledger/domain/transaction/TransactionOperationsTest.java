@@ -106,6 +106,39 @@ class TransactionOperationsTest {
 		}
 
 		@Test
+		void ruleOrAutoNeverOverwritesAManualClassification() {
+			Transaction manual = umGasto(corrente, "10.00", mercado);
+
+			assertThatThrownBy(() -> manual.classify(limpeza, ClassificationSource.RULE))
+				.isInstanceOf(IllegalStateException.class)
+				.hasMessage("Classificação manual não é sobrescrita por regra nem pelo automático");
+			assertThatThrownBy(() -> manual.split(List.of(new Allocation(limpeza, valor("10.00"))),
+					ClassificationSource.AUTO))
+				.isInstanceOf(IllegalStateException.class);
+			assertThat(manual.classify(limpeza, ClassificationSource.MANUAL).counters().getFirst().account().id())
+				.isEqualTo(limpeza.id());
+		}
+
+		@Test
+		void ruleReplacesAnAutoClassification() {
+			Transaction auto = umaPendente(corrente, "-10.00").classify(mercado, ClassificationSource.AUTO);
+			assertThat(auto.classify(limpeza, ClassificationSource.RULE).source()).isEqualTo(ClassificationSource.RULE);
+		}
+
+		@Test
+		void factsThatCancelOutHaveNothingToClassify() {
+			Transaction transfer = umaPendente(corrente, "-500.00").join(umaPendente(poupanca, "500.00"),
+					ClassificationSource.MANUAL);
+
+			assertThatThrownBy(() -> transfer.classify(mercado, ClassificationSource.MANUAL))
+				.isInstanceOf(IllegalStateException.class)
+				.hasMessage("Os lançamentos de fato se anulam: não há o que classificar");
+			assertThatThrownBy(() -> transfer.split(List.of(new Allocation(mercado, valor("1.00"))),
+					ClassificationSource.MANUAL))
+				.isInstanceOf(IllegalStateException.class);
+		}
+
+		@Test
 		void needsASource() {
 			Transaction tx = umaPendente(corrente, "-10.00");
 			assertThatThrownBy(() -> tx.classify(mercado, null)).isInstanceOf(NullPointerException.class);

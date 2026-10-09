@@ -22,12 +22,15 @@ public final class ChartOfAccounts {
 		return accounts;
 	}
 
-	/** O mesmo plano, com {@code changed} no lugar da conta de mesmo id (ou acrescentada). */
+	/**
+	 * O mesmo plano, com {@code changed} no lugar da conta de mesmo id; acrescentada se ainda não
+	 * foi gravada ou se o id não está no plano.
+	 */
 	public ChartOfAccounts with(Account changed) {
 		List<Account> next = new ArrayList<>();
 		boolean replaced = false;
 		for (Account account : accounts) {
-			if (Objects.equals(account.id(), changed.id())) {
+			if (changed.id() != null && changed.id().equals(account.id())) {
 				next.add(changed);
 				replaced = true;
 			}
@@ -58,7 +61,8 @@ public final class ChartOfAccounts {
 	public void ensureNameAvailable(String name, Long ignoreId) {
 		String wanted = key(Account.normalizeName(name));
 		for (Account account : accounts) {
-			if (!Objects.equals(account.id(), ignoreId) && key(account.name()).equals(wanted)) {
+			boolean itself = ignoreId != null && ignoreId.equals(account.id());
+			if (!itself && key(account.name()).equals(wanted)) {
 				throw new IllegalStateException("Já existe uma " + (account.isCategory() ? "categoria" : "conta")
 						+ " chamada \"" + account.name() + "\"" + (account.archived() ? " (arquivada)" : ""));
 			}

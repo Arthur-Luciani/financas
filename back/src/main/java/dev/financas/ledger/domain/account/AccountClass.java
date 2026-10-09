@@ -9,12 +9,21 @@ import java.math.BigDecimal;
  */
 public enum AccountClass {
 
-	ASSET(1), LIABILITY(-1), EXPENSE(1), INCOME(-1), EQUITY(-1);
+	ASSET(1, "ativo"), LIABILITY(-1, "passivo"), EXPENSE(1, "despesa"), INCOME(-1, "receita"),
+	EQUITY(-1, "patrimônio");
 
 	private final int normalSign;
 
-	AccountClass(int normalSign) {
+	private final String label;
+
+	AccountClass(int normalSign, String label) {
 		this.normalSign = normalSign;
+		this.label = label;
+	}
+
+	/** O nome da classe nas mensagens. */
+	public String label() {
+		return label;
 	}
 
 	/** +1 se a classe cresce no positivo, −1 se cresce no negativo. */

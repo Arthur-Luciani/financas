@@ -21,45 +21,42 @@ import dev.financas.ledger.domain.transaction.Transaction;
  */
 public final class OpeningBalance {
 
-	private static final String DESCRIPTION = SystemAccount.OPENING_BALANCE.label();
-
 	private OpeningBalance() {
 	}
 
 	/**
 	 * A transação de abertura da conta para a âncora, datada no primeiro dia em que a conta tem
-	 * lançamento (ou no da âncora, se for antes). Uma abertura que já exista entre as transações é
-	 * ignorada no cálculo: o resultado é a abertura como deve ser, para substituí-la.
+	 * lançamento (ou no da âncora, se for antes), e nunca depois do encerramento.
 	 *
-	 * @return vazio se os lançamentos já batem com a âncora
+	 * @param transactions as transações da conta <b>sem</b> a abertura atual, se houver: quem
+	 *                     chama sabe qual é, e a substitui pelo resultado (ou a apaga, se vazio)
+	 * @return vazio se os lançamentos já batem com a âncora: a conta não precisa de abertura
 	 */
 	public static Optional<Transaction> forAnchor(Account account, BalanceAssertion anchor,
 			Collection<Transaction> transactions, Account openingAccount) {
-		if (!openingAccount.isSystem(SystemAccount.OPENING_BALANCE)) {
-			throw new IllegalArgumentException("Esperada a conta \"" + DESCRIPTION + "\"");
-		}
+		openingAccount.requireSystem(SystemAccount.OPENING_BALANCE);
 		if (!Objects.equals(account.id(), anchor.accountId())) {
 			throw new IllegalArgumentException("A âncora é de outra conta");
 		}
-		List<Transaction> withoutOpening = transactions.stream().filter(tx -> !isOpening(tx)).toList();
-		BigDecimal difference = BalanceCheck.of(anchor, withoutOpening).difference();
+		BigDecimal difference = BalanceCheck.of(anchor, transactions).difference();
 		if (difference.signum() == 0) {
 			return Optional.empty();
 		}
-		LocalDate date = withoutOpening.stream()
+		LocalDate date = transactions.stream()
 			.flatMap(tx -> tx.entries().stream())
 			.filter(entry -> entry.account().id() == anchor.accountId())
+			.filter(entry -> entry.status() != EntryStatus.REMOVED)
 			.map(Entry::postedOn)
 			.filter(day -> day.isBefore(anchor.date()))
 			.min(LocalDate::compareTo)
 			.orElse(anchor.date());
-		Entry fact = Entry.fact(account, difference, date, EntryStatus.POSTED, null, DESCRIPTION, null);
+		if (account.closedOn() != null && date.isAfter(account.closedOn())) {
+			date = account.closedOn();
+		}
+		String description = SystemAccount.OPENING_BALANCE.label();
+		Entry fact = Entry.fact(account, difference, date, EntryStatus.POSTED, null, description, null);
 		Entry counter = Entry.counter(openingAccount.ref(), difference.negate(), date, EntryStatus.POSTED);
 		return Optional
 			.of(new Transaction(null, date, List.of(fact, counter), null, null, false, ClassificationSource.AUTO));
-	}
-
-	private static boolean isOpening(Transaction tx) {
-		return tx.entries().stream().anyMatch(entry -> entry.account().isSystem(SystemAccount.OPENING_BALANCE));
 	}
 }

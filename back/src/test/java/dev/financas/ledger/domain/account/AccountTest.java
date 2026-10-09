@@ -42,7 +42,16 @@ class AccountTest {
 	void typeMustAllowTheClass() {
 		assertThatThrownBy(() -> new Account(1L, "Cartão", AccountClass.ASSET, AccountType.CREDIT_CARD, null, 0, false,
 				null, null, null, null))
-			.isInstanceOf(IllegalArgumentException.class);
+			.isInstanceOf(IllegalArgumentException.class)
+			.hasMessage("Uma conta do tipo cartão de crédito não pode ser de ativo");
+	}
+
+	@Test
+	void requireSystemNamesTheExpectedAccount() {
+		aClassificar().requireSystem(SystemAccount.SUSPENSE);
+		assertThatThrownBy(() -> umaCategoria("Mercado").requireSystem(SystemAccount.OPENING_BALANCE))
+			.isInstanceOf(IllegalArgumentException.class)
+			.hasMessage("Esperada a conta \"Saldo inicial\"");
 	}
 
 	@Test

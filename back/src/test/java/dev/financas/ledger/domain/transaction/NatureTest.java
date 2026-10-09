@@ -126,6 +126,17 @@ class NatureTest {
 	}
 
 	@Test
+	void removedEntriesHaveNoNature() {
+		Transaction removed = umaPendente(umFato(corrente, "-87.40", DIA, EntryStatus.REMOVED))
+			.classify(mercado, ClassificationSource.MANUAL);
+		assertThat(removed.natures()).isEmpty();
+
+		Transaction returned = umaPendente(corrente, "-22.57").join(
+				umaPendente(umFato(corrente, "22.57", DIA, EntryStatus.REMOVED)), ClassificationSource.AUTO);
+		assertThat(returned.natures()).isEmpty();
+	}
+
+	@Test
 	void partlyPendingTransactionHasAPendingPart() {
 		Transaction split = umaPendente(corrente, "-100.00").split(
 				List.of(new Allocation(mercado, valor("60.00")), new Allocation(umaCategoria("Limpeza"), valor("40.00"))),

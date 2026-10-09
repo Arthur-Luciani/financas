@@ -29,10 +29,10 @@ public record Account(Long id, String name, AccountClass klass, AccountType type
 		Objects.requireNonNull(klass, "klass must not be null");
 		Objects.requireNonNull(type, "type must not be null");
 		if (!type.allows(klass)) {
-			throw new IllegalArgumentException("Uma conta do tipo " + type + " não pode ser da classe " + klass);
+			throw new IllegalArgumentException("Uma conta do tipo " + type.label() + " não pode ser de " + klass.label());
 		}
 		if (system != null && (system.type() != type || system.klass() != klass || parentId != null)) {
-			throw new IllegalArgumentException("A conta de sistema " + system + " não tem essa forma");
+			throw new IllegalArgumentException("\"" + system.label() + "\" é uma conta de sistema de forma fixa");
 		}
 		if (position < 0) {
 			throw new IllegalArgumentException("Posição negativa");
@@ -54,7 +54,7 @@ public record Account(Long id, String name, AccountClass klass, AccountType type
 	public static Account tracked(String name, AccountType type, AccountDetails details, LocalDate openedOn,
 			int position) {
 		if (type == AccountType.CATEGORY || type == AccountType.SYSTEM) {
-			throw new IllegalArgumentException("Uma conta do tipo " + type + " não é uma conta sua");
+			throw new IllegalArgumentException("Uma conta do tipo " + type.label() + " não é uma conta sua");
 		}
 		return new Account(null, name, type.singleClass(), type, null, position, false, null, openedOn, null, details);
 	}
@@ -89,6 +89,17 @@ public record Account(Long id, String name, AccountClass klass, AccountType type
 
 	public boolean isSystem(SystemAccount code) {
 		return system == code;
+	}
+
+	/**
+	 * Garante que esta é a conta de sistema {@code code}.
+	 *
+	 * @throws IllegalArgumentException se for outra conta
+	 */
+	public void requireSystem(SystemAccount code) {
+		if (system != code) {
+			throw new IllegalArgumentException("Esperada a conta \"" + code.label() + "\"");
+		}
 	}
 
 	/** Contas de despesa e de receita: na interface, "categoria". */

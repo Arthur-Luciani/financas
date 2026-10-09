@@ -12,19 +12,28 @@ import java.util.Set;
 /** O tipo da conta e as classes que ele admite (ADR-0014, item 2). */
 public enum AccountType {
 
-	CHECKING(ASSET), SAVINGS(ASSET), PAYMENT(ASSET), INVESTMENT(ASSET), CASH(ASSET),
+	CHECKING("conta corrente", ASSET), SAVINGS("poupança", ASSET), PAYMENT("conta de pagamento", ASSET),
+	INVESTMENT("investimento", ASSET), CASH("dinheiro", ASSET),
 	/** Conta sua que o Cofre não acompanha (sem lançamentos de fato): destino das transferências. */
-	OWN_UNTRACKED(ASSET),
-	CREDIT_CARD(LIABILITY), LOAN(LIABILITY),
+	OWN_UNTRACKED("conta própria não acompanhada", ASSET),
+	CREDIT_CARD("cartão de crédito", LIABILITY), LOAN("empréstimo", LIABILITY),
 	/** Categoria: conta de despesa (gasto) ou de receita. */
-	CATEGORY(EXPENSE, INCOME),
+	CATEGORY("categoria", EXPENSE, INCOME),
 	/** Contas internas do sistema ("A classificar", "Saldo inicial"). */
-	SYSTEM(EQUITY);
+	SYSTEM("sistema", EQUITY);
+
+	private final String label;
 
 	private final Set<AccountClass> classes;
 
-	AccountType(AccountClass first, AccountClass... others) {
+	AccountType(String label, AccountClass first, AccountClass... others) {
+		this.label = label;
 		this.classes = EnumSet.of(first, others);
+	}
+
+	/** O nome do tipo nas mensagens. */
+	public String label() {
+		return label;
 	}
 
 	public boolean allows(AccountClass klass) {
@@ -34,7 +43,7 @@ public enum AccountType {
 	/** A classe do tipo, quando ele só admite uma. */
 	public AccountClass singleClass() {
 		if (classes.size() != 1) {
-			throw new IllegalArgumentException("O tipo " + this + " admite mais de uma classe");
+			throw new IllegalArgumentException("O tipo " + label + " admite mais de uma classe");
 		}
 		return classes.iterator().next();
 	}
