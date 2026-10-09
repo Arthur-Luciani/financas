@@ -35,6 +35,13 @@ Tudo em `dev.financas.classification`, usando o Livro (R2).
 - Resolução gravada na transação (ADR-0012, item 9): nome, origem do nome, favorecido, regras que
   dão cada campo. Refeita ao fim de cada lote.
 - Reaplicação a cada mudança de cadastro (pendentes, `RULE` e `AUTO`); `MANUAL` fica.
+- *(R1)* **Voltar a pendente** não existe no domínio: `classify` recusa "A classificar". A regra
+  que perde o motivo volta a pendente (ADR-0012) → acrescentar a operação na `Transaction`
+  (ex.: `unclassify(suspense)`), em TDD. O domínio já recusa `RULE`/`AUTO` sobre `MANUAL` e
+  classificar uma transação cujos fatos se anulam.
+- *(R1, com a R4)* "Sou eu" com **conta específica acompanhada**: a contrapartida fica nessa conta,
+  e quando o outro lado chega pela fonte o `join` recusa (a contrapartida soma com o fato novo).
+  Decidir a junção que troca essa contrapartida pelo fato.
 
 **Revisão, correção, prévia e sugestões**
 - Fila de pendentes por mês (inclui pendentes de status, ADR-0014, item 10).

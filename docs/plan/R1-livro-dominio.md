@@ -191,7 +191,7 @@ passam; o domínio não tem dependência de Spring/JDBC (ArchUnit); CI verde.
 - Não corrigido: subconta de conta bancária (o ADR-0014 diz que a hierarquia vale para todas as
   classes; se a R2 achar estranho na API, restringir lá com ADR).
 
-**Pendências descobertas**
+**Pendências descobertas** (levadas para os arquivos das fases, marcadas com *(R1)*: R2, R3, R4)
 - **Voltar a pendente** não existe no domínio: a R3 precisa (regra que perde o motivo volta a
   pendente, ADR-0012) — por exemplo `unclassify(suspense)`.
 - **Contrapartida numa conta acompanhada** ("sou eu" com conta específica) e depois o outro lado
