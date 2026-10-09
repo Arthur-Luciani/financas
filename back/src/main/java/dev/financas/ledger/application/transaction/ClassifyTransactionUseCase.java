@@ -1,0 +1,65 @@
+package dev.financas.ledger.application.transaction;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.stream.Collectors;
+
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+import dev.financas.history.application.ChangeRecorder;
+import dev.financas.history.application.Recorded;
+import dev.financas.history.domain.ChangeCause;
+import dev.financas.ledger.application.account.AccountRepository;
+import dev.financas.ledger.domain.account.Account;
+import dev.financas.ledger.domain.transaction.Allocation;
+import dev.financas.ledger.domain.transaction.ClassificationSource;
+import dev.financas.ledger.domain.transaction.Transaction;
+
+/**
+ * Caso de uso: classificar (trocar a contrapartida por uma conta) ou dividir (várias
+ * contrapartidas) uma transação. A API classifica sempre como {@code MANUAL}.
+ */
+@Component
+public class ClassifyTransactionUseCase {
+
+	private final TransactionRepository transactions;
+
+	private final AccountRepository accounts;
+
+	private final ChangeRecorder recorder;
+
+	public ClassifyTransactionUseCase(TransactionRepository transactions, AccountRepository accounts,
+			ChangeRecorder recorder) {
+		this.transactions = transactions;
+		this.accounts = accounts;
+		this.recorder = recorder;
+	}
+
+	/** Uma parte da divisão, com o valor no sinal do livro (num gasto, positivo). */
+	public record Part(long accountId, BigDecimal amount) {
+	}
+
+	@Transactional
+	public Recorded<Transaction> classify(long id, long accountId) {
+		return recorder.recorded(ChangeCause.TRANSACTION, () -> {
+			Transaction tx = transactions.findExisting(id);
+			Account contra = accounts.findExisting(accountId);
+			recorder.describe("Classificar: " + contra.name());
+			return transactions.save(tx.classify(contra, ClassificationSource.MANUAL));
+		});
+	}
+
+	@Transactional
+	public Recorded<Transaction> split(long id, List<Part> parts) {
+		return recorder.recorded(ChangeCause.TRANSACTION, () -> {
+			Transaction tx = transactions.findExisting(id);
+			List<Allocation> allocations = parts.stream()
+				.map(part -> new Allocation(accounts.findExisting(part.accountId()), part.amount()))
+				.toList();
+			recorder.describe("Dividir: "
+					+ allocations.stream().map(a -> a.account().name()).collect(Collectors.joining(", ")));
+			return transactions.save(tx.split(allocations, ClassificationSource.MANUAL));
+		});
+	}
+}

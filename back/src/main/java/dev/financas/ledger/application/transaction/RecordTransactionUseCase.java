@@ -1,0 +1,71 @@
+package dev.financas.ledger.application.transaction;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.Objects;
+
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+import dev.financas.history.application.ChangeRecorder;
+import dev.financas.history.application.Recorded;
+import dev.financas.history.domain.ChangeCause;
+import dev.financas.ledger.application.account.AccountRepository;
+import dev.financas.ledger.domain.account.Account;
+import dev.financas.ledger.domain.account.SystemAccount;
+import dev.financas.ledger.domain.transaction.Channel;
+import dev.financas.ledger.domain.transaction.ClassificationSource;
+import dev.financas.ledger.domain.transaction.Entry;
+import dev.financas.ledger.domain.transaction.EntryStatus;
+import dev.financas.ledger.domain.transaction.Transaction;
+
+/**
+ * Caso de uso: lançar à mão. O lançamento de fato numa conta acompanhada nasce contra "A
+ * classificar" e, se a contrapartida veio junto, já é classificado como {@code MANUAL}, num lote só.
+ */
+@Component
+public class RecordTransactionUseCase {
+
+	private final TransactionRepository transactions;
+
+	private final AccountRepository accounts;
+
+	private final ChangeRecorder recorder;
+
+	public RecordTransactionUseCase(TransactionRepository transactions, AccountRepository accounts,
+			ChangeRecorder recorder) {
+		this.transactions = transactions;
+		this.accounts = accounts;
+		this.recorder = recorder;
+	}
+
+	/**
+	 * @param amount           no sinal do livro: na conta corrente, negativo é saída
+	 * @param date             a data da operação; nula = a do lançamento
+	 * @param status           nulo = efetivado
+	 * @param counterAccountId a contrapartida; nula = fica pendente
+	 */
+	public record Command(long accountId, BigDecimal amount, LocalDate postedOn, LocalDate date, EntryStatus status,
+			Channel channel, String description, Long counterAccountId) {
+	}
+
+	@Transactional
+	public Recorded<Transaction> execute(Command command) {
+		return recorder.recorded(ChangeCause.TRANSACTION, () -> {
+			Account account = accounts.findExisting(command.accountId());
+			Entry fact = Entry.fact(account, command.amount(), command.postedOn(),
+					Objects.requireNonNullElse(command.status(), EntryStatus.POSTED), command.channel(),
+					command.description(), null);
+			Transaction tx = Transaction.pending(Objects.requireNonNullElse(command.date(), command.postedOn()), fact,
+					accounts.findSystem(SystemAccount.SUSPENSE));
+			String summary = "Lançamento à mão em " + account.name();
+			if (command.counterAccountId() != null) {
+				Account contra = accounts.findExisting(command.counterAccountId());
+				tx = tx.classify(contra, ClassificationSource.MANUAL);
+				summary += " → " + contra.name();
+			}
+			recorder.describe(summary);
+			return transactions.save(tx);
+		});
+	}
+}

@@ -63,6 +63,12 @@ public class ChangeRecorder {
 		}
 	}
 
+	/** Como {@link #within}, devolvendo também o lote gravado (para a resposta oferecer "Desfazer"). */
+	public <T> Recorded<T> recorded(ChangeCause cause, Supplier<T> work) {
+		T value = within(cause, work);
+		return new Recorded<>(value, lastBatchId());
+	}
+
 	public void within(ChangeCause cause, Runnable work) {
 		within(cause, () -> {
 			work.run();

@@ -1,6 +1,7 @@
 package dev.financas.ledger.application.account;
 
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 
 import dev.financas.ledger.domain.account.Account;
@@ -13,6 +14,15 @@ public interface AccountRepository {
 	List<Account> findAll();
 
 	Optional<Account> findById(long id);
+
+	/**
+	 * A conta com esse id.
+	 *
+	 * @throws NoSuchElementException se não existe
+	 */
+	default Account findExisting(long id) {
+		return findById(id).orElseThrow(() -> new NoSuchElementException("A conta " + id + " não existe"));
+	}
 
 	/** A conta de sistema, criada pela migração. */
 	Account findSystem(SystemAccount code);

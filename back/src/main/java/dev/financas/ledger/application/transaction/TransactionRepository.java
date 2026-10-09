@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 
 import dev.financas.ledger.domain.balance.BalanceMode;
@@ -16,6 +17,24 @@ import dev.financas.ledger.domain.transaction.Transaction;
 public interface TransactionRepository {
 
 	Optional<Transaction> findById(long id);
+
+	/**
+	 * A transação com esse id.
+	 *
+	 * @throws NoSuchElementException se não existe
+	 */
+	default Transaction findExisting(long id) {
+		return findById(id).orElseThrow(() -> new NoSuchElementException("A transação " + id + " não existe"));
+	}
+
+	/** É o saldo de abertura de alguma conta? */
+	default boolean isOpeningBalance(Transaction transaction) {
+		return transaction.facts()
+			.stream()
+			.anyMatch(fact -> findOpeningBalance(fact.account().id())
+				.filter(opening -> opening.id().equals(transaction.id()))
+				.isPresent());
+	}
 
 	/**
 	 * As transações com data da operação entre {@code from} e {@code to} (inclusive), por data e
