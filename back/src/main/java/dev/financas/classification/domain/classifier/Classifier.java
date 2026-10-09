@@ -251,6 +251,14 @@ public final class Classifier {
 		if (naming.isPresent()) {
 			return "rule:" + naming.get().id();
 		}
+		return identityOf(tx);
+	}
+
+	/**
+	 * Quem está do outro lado: o favorecido ({@code payee:3}), senão o nome informado normalizado
+	 * ({@code key:ZAMP S A}); nulo sem nenhum dos dois.
+	 */
+	public String identityOf(Transaction tx) {
 		Optional<Payee> payee = payeeOf(tx);
 		if (payee.isPresent()) {
 			return "payee:" + payee.get().id();

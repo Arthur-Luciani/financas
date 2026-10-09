@@ -8,11 +8,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
-import dev.financas.classification.domain.payee.CounterpartyNames;
-import dev.financas.classification.domain.payee.Payee;
 import dev.financas.ledger.domain.transaction.Channel;
 import dev.financas.ledger.domain.transaction.Entry;
-import dev.financas.ledger.domain.transaction.ReportedCounterparty;
 import dev.financas.ledger.domain.transaction.Transaction;
 
 /**
@@ -44,7 +41,7 @@ public final class RefundPairs {
 					|| !refund.isPending()) {
 				continue;
 			}
-			String identity = identity(refund, classifier);
+			String identity = classifier.identityOf(refund);
 			if (identity == null) {
 				continue;
 			}
@@ -68,17 +65,6 @@ public final class RefundPairs {
 		Entry out = candidate.facts().getFirst();
 		return out.channel() != Channel.REVERSAL && out.amount().negate().compareTo(back.amount()) == 0
 				&& out.account().id() == back.account().id() && !out.postedOn().isAfter(back.postedOn())
-				&& identity.equals(identity(candidate, classifier));
-	}
-
-	/** Quem está do outro lado: o favorecido, senão o nome normalizado; nulo sem nenhum dos dois. */
-	private static String identity(Transaction tx, Classifier classifier) {
-		Optional<Payee> payee = classifier.payeeOf(tx);
-		if (payee.isPresent()) {
-			return "payee:" + payee.get().id();
-		}
-		ReportedCounterparty reported = tx.facts().getFirst().counterparty();
-		String key = reported == null ? null : CounterpartyNames.key(reported.name());
-		return key == null ? null : "key:" + key;
+				&& identity.equals(classifier.identityOf(candidate));
 	}
 }
