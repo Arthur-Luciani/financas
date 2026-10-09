@@ -30,7 +30,14 @@ saldo de abertura.
   com id novo, casado por conta + valor próximo + data próxima + contraparte), ou remoção (marcar
   `REMOVED`, idempotente, pode voltar).
 - **Âncoras**: saldo da conta a cada sincronização (e `balance` por transação, quando vier);
-  **saldo de abertura** na primeira sincronização (ADR-0014, item 8).
+  **saldo de abertura** na primeira sincronização (ADR-0014, item 8). *(R1)* Âncora no sinal do
+  livro (o tradutor converte o saldo do cartão); `OpeningBalance.forAnchor` recebe as transações
+  sem a abertura atual (a R2 grava qual é).
+- *(R1)* Revisão de fato: `reviseFact(entryId, fato, suspense)` recebe o fato inteiro como a fonte o
+  vê e nunca é recusado (sem contrapartida ou com várias, a diferença vai para "A classificar").
+  Não muda a **data da operação** da transação: decidir se a fonte pode mudá-la.
+- *(R1)* Junção com um dos fatos `REMOVED` deixa o dinheiro "sumido" entre as contas: a conciliação
+  aponta o caso. "Sou eu" com conta acompanhada + o outro lado chegando: ver a R3.
 - **Sincronizar**: sob demanda (botão/endpoint) e na subida do app; agendamento simples (ex.: a
   cada N horas com o app ligado). Webhook fica para quando houver URL pública (servidor caseiro).
 - Credenciais fora do repositório (`~/.financas/` ou variável de ambiente), nunca no banco em
