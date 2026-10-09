@@ -1,0 +1,288 @@
+package dev.financas.ledger.domain.transaction;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+
+import dev.financas.ledger.domain.Money;
+import dev.financas.ledger.domain.account.Account;
+import dev.financas.ledger.domain.account.SystemAccount;
+
+/**
+ * Uma transação em partida dobrada (ADR-0014): dois ou mais lançamentos que **somam zero**, ao
+ * menos um de fato, e as decisões (nome, anotação, extraordinário, quem classificou). O construtor
+ * recusa o que não fecha; as operações devolvem uma nova instância, sempre equilibrada.
+ *
+ * Pendente é ter lançamento em "A classificar" (ADR-0014, item 4). As contrapartidas acompanham o
+ * status dos fatos ({@link EntryStatus#ofCounters}).
+ *
+ * @param id     nulo enquanto não persistida
+ * @param date   a data da operação (a da compra); cada lançamento tem a sua data na conta
+ * @param source quem classificou; nulo enquanto nunca foi classificada
+ */
+public record Transaction(Long id, LocalDate date, List<Entry> entries, String title, String note,
+		boolean extraordinary, ClassificationSource source) {
+
+	public static final int MAX_TITLE_LENGTH = 60;
+
+	public Transaction {
+		Objects.requireNonNull(date, "date must not be null");
+		entries = List.copyOf(entries);
+		if (entries.size() < 2) {
+			throw new IllegalArgumentException("Uma transação tem pelo menos dois lançamentos");
+		}
+		if (entries.stream().noneMatch(Entry::isFact)) {
+			throw new IllegalArgumentException("Uma transação tem pelo menos um lançamento de fato");
+		}
+		BigDecimal sum = sum(entries);
+		if (sum.signum() != 0) {
+			throw new IllegalArgumentException("A transação não fecha: os lançamentos somam " + sum.toPlainString());
+		}
+		EntryStatus counterStatus = counterStatusOf(entries);
+		if (entries.stream().anyMatch(entry -> entry.isCounter() && entry.status() != counterStatus)) {
+			throw new IllegalArgumentException("A contrapartida tem de acompanhar o status dos lançamentos de fato");
+		}
+		Set<Long> ids = new HashSet<>();
+		for (Entry entry : entries) {
+			if (entry.id() != null && !ids.add(entry.id())) {
+				throw new IllegalArgumentException("Lançamento " + entry.id() + " repetido na transação");
+			}
+		}
+		title = clean(title);
+		if (title != null && title.length() > MAX_TITLE_LENGTH) {
+			throw new IllegalArgumentException("Nome com no máximo " + MAX_TITLE_LENGTH + " caracteres");
+		}
+		note = clean(note);
+	}
+
+	/** Transação nova: o lançamento de fato contra "A classificar", sem decisões. */
+	public static Transaction pending(LocalDate date, Entry fact, Account suspense) {
+		requireSuspense(suspense);
+		if (!fact.isFact()) {
+			throw new IllegalArgumentException("Uma transação nova começa por um lançamento de fato");
+		}
+		Entry counter = Entry.counter(suspense.ref(), fact.amount().negate(), date,
+				EntryStatus.ofCounters(List.of(fact.status())));
+		return new Transaction(null, date, List.of(fact, counter), null, null, false, null);
+	}
+
+	public List<Entry> facts() {
+		return entries.stream().filter(Entry::isFact).toList();
+	}
+
+	public List<Entry> counters() {
+		return entries.stream().filter(Entry::isCounter).toList();
+	}
+
+	/** A soma dos lançamentos de fato: o que as contrapartidas equilibram. */
+	public BigDecimal factsTotal() {
+		return sum(facts());
+	}
+
+	/** Pendente de classificação: tem lançamento em "A classificar". */
+	public boolean isPending() {
+		return entries.stream().anyMatch(Transaction::isSuspense);
+	}
+
+	public Transaction withId(Long newId) {
+		return new Transaction(newId, date, entries, title, note, extraordinary, source);
+	}
+
+	public Transaction withTitle(String newTitle) {
+		return new Transaction(id, date, entries, newTitle, note, extraordinary, source);
+	}
+
+	public Transaction withNote(String newNote) {
+		return new Transaction(id, date, entries, title, newNote, extraordinary, source);
+	}
+
+	public Transaction withExtraordinary(boolean newExtraordinary) {
+		return new Transaction(id, date, entries, title, note, newExtraordinary, source);
+	}
+
+	/**
+	 * Classifica: troca todas as contrapartidas (a de "A classificar" ou as atuais) por uma só, na
+	 * conta {@code contra}.
+	 */
+	public Transaction classify(Account contra, ClassificationSource newSource) {
+		Objects.requireNonNull(newSource, "source must not be null");
+		requireCounterAccount(contra);
+		Entry counter = Entry.counter(contra.ref(), factsTotal().negate(), date, counterStatusOf(entries));
+		return withCounters(List.of(counter), newSource);
+	}
+
+	/** Divide: várias contrapartidas, que juntas equilibram os fatos. */
+	public Transaction split(List<Allocation> allocations, ClassificationSource newSource) {
+		Objects.requireNonNull(newSource, "source must not be null");
+		if (allocations.isEmpty()) {
+			throw new IllegalArgumentException("A divisão precisa de pelo menos uma parte");
+		}
+		Set<Long> accounts = new HashSet<>();
+		List<Entry> counters = new ArrayList<>();
+		for (Allocation allocation : allocations) {
+			requireCounterAccount(allocation.account());
+			if (!accounts.add(allocation.account().id())) {
+				throw new IllegalArgumentException("\"" + allocation.account().name() + "\" aparece duas vezes na divisão");
+			}
+			counters.add(Entry.counter(allocation.account().ref(), allocation.amount(), date, counterStatusOf(entries)));
+		}
+		BigDecimal expected = factsTotal().negate();
+		BigDecimal total = sum(counters);
+		if (total.compareTo(expected) != 0) {
+			throw new IllegalArgumentException(
+					"A divisão soma " + total.toPlainString() + " e deveria somar " + expected.toPlainString());
+		}
+		return withCounters(counters, newSource);
+	}
+
+	/**
+	 * Junta com {@code other} numa transação só (transferência, estorno, pagamento de fatura,
+	 * ADR-0014, item 6): ficam os fatos das duas e as contrapartidas que não são "A classificar".
+	 * A data é a menor; as decisões são as desta, completadas pelas da outra.
+	 *
+	 * @throws IllegalArgumentException se o que fica não soma zero
+	 */
+	public Transaction join(Transaction other, ClassificationSource newSource) {
+		Objects.requireNonNull(newSource, "source must not be null");
+		if (other == this || (id != null && id.equals(other.id))) {
+			throw new IllegalArgumentException("Uma transação não se junta com ela mesma");
+		}
+		List<Entry> kept = new ArrayList<>();
+		for (Entry entry : concat(entries, other.entries)) {
+			if (!isSuspense(entry)) {
+				kept.add(entry);
+			}
+		}
+		BigDecimal sum = sum(kept);
+		if (sum.signum() != 0) {
+			throw new IllegalArgumentException("As transações não se anulam: juntas somam " + sum.toPlainString());
+		}
+		LocalDate joinedDate = date.isAfter(other.date) ? other.date : date;
+		return new Transaction(id, joinedDate, withCounterStatus(kept), title != null ? title : other.title,
+				note != null ? note : other.note, extraordinary || other.extraordinary, newSource);
+	}
+
+	/**
+	 * Desfaz a junção: cada lançamento de fato volta a ser uma transação contra "A classificar",
+	 * datada pelo próprio lançamento e sem decisões. A primeira mantém o id desta.
+	 */
+	public List<Transaction> separate(Account suspense) {
+		requireSuspense(suspense);
+		List<Entry> facts = facts();
+		if (facts.size() < 2) {
+			throw new IllegalStateException("Só se separa uma transação com dois ou mais lançamentos de fato");
+		}
+		List<Transaction> parts = new ArrayList<>();
+		for (Entry fact : facts) {
+			Transaction part = pending(fact.postedOn(), fact, suspense);
+			parts.add(parts.isEmpty() ? part.withId(id) : part);
+		}
+		return parts;
+	}
+
+	/**
+	 * Revisão de um fato vinda da fonte (valor, data, status, descrição): as decisões ficam. Se o
+	 * valor muda e há uma contrapartida só, ela acompanha (e sai, se zerar); sem contrapartida ou
+	 * com várias, a diferença vai para "A classificar" e a transação volta a ser pendente.
+	 */
+	public Transaction reviseFact(long entryId, Entry revised, Account suspense) {
+		requireSuspense(suspense);
+		Entry old = entries.stream()
+			.filter(entry -> Objects.equals(entry.id(), entryId))
+			.findFirst()
+			.orElseThrow(() -> new IllegalArgumentException("Lançamento " + entryId + " não está nesta transação"));
+		if (!old.isFact() || !revised.isFact()) {
+			throw new IllegalArgumentException("Só um lançamento de fato é revisado, e por outro fato");
+		}
+		if (revised.account().id() != old.account().id()) {
+			throw new IllegalArgumentException("A revisão não muda a conta do lançamento");
+		}
+		List<Entry> facts = new ArrayList<>();
+		for (Entry fact : facts()) {
+			facts.add(fact == old ? revised.withId(entryId) : fact);
+		}
+		BigDecimal delta = revised.amount().subtract(old.amount());
+		List<Entry> counters = new ArrayList<>(counters());
+		if (delta.signum() != 0) {
+			int target = counters.size() == 1 ? 0 : indexOfSuspense(counters);
+			if (target < 0) {
+				counters.add(Entry.counter(suspense.ref(), delta.negate(), date, EntryStatus.POSTED));
+			}
+			else {
+				BigDecimal amount = counters.get(target).amount().subtract(delta);
+				if (amount.signum() == 0) {
+					counters.remove(target);
+				}
+				else {
+					counters.set(target, counters.get(target).withAmount(amount));
+				}
+			}
+		}
+		return new Transaction(id, date, withCounterStatus(concat(facts, counters)), title, note, extraordinary, source);
+	}
+
+	private Transaction withCounters(List<Entry> counters, ClassificationSource newSource) {
+		return new Transaction(id, date, concat(facts(), counters), title, note, extraordinary, newSource);
+	}
+
+	private void requireCounterAccount(Account account) {
+		if (account.isSystem(SystemAccount.SUSPENSE)) {
+			throw new IllegalArgumentException("\"" + account.name() + "\" não é uma classificação");
+		}
+		if (account.archived()) {
+			throw new IllegalStateException("\"" + account.name() + "\" está arquivada");
+		}
+		Entry.requireAccepts(account, date);
+		if (facts().stream().anyMatch(fact -> Objects.equals(fact.account().id(), account.id()))) {
+			throw new IllegalArgumentException("A contrapartida não pode ser a conta do próprio lançamento");
+		}
+	}
+
+	private static void requireSuspense(Account account) {
+		if (!account.isSystem(SystemAccount.SUSPENSE)) {
+			throw new IllegalArgumentException("Esperada a conta \"" + SystemAccount.SUSPENSE.label() + "\"");
+		}
+	}
+
+	private static boolean isSuspense(Entry entry) {
+		return entry.account().isSystem(SystemAccount.SUSPENSE);
+	}
+
+	private static int indexOfSuspense(List<Entry> counters) {
+		for (int i = 0; i < counters.size(); i++) {
+			if (isSuspense(counters.get(i))) {
+				return i;
+			}
+		}
+		return -1;
+	}
+
+	/** Os lançamentos com as contrapartidas no status que os fatos pedem. */
+	private static List<Entry> withCounterStatus(List<Entry> entries) {
+		EntryStatus status = counterStatusOf(entries);
+		return entries.stream().map(entry -> entry.isCounter() ? entry.withStatus(status) : entry).toList();
+	}
+
+	private static EntryStatus counterStatusOf(List<Entry> entries) {
+		return EntryStatus.ofCounters(entries.stream().filter(Entry::isFact).map(Entry::status).toList());
+	}
+
+	private static BigDecimal sum(Collection<Entry> entries) {
+		return entries.stream().map(Entry::amount).reduce(Money.ZERO, BigDecimal::add);
+	}
+
+	private static List<Entry> concat(List<Entry> first, List<Entry> second) {
+		List<Entry> all = new ArrayList<>(first);
+		all.addAll(second);
+		return all;
+	}
+
+	private static String clean(String text) {
+		return text == null || text.isBlank() ? null : text.strip();
+	}
+}
