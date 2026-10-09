@@ -1,0 +1,212 @@
+package dev.financas.classification.application.rule;
+
+import java.time.YearMonth;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.function.UnaryOperator;
+import java.util.stream.Stream;
+
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+import dev.financas.classification.application.Labels;
+import dev.financas.classification.application.Reclassifier;
+import dev.financas.classification.domain.classifier.Classifier;
+import dev.financas.classification.domain.classifier.Resolution;
+import dev.financas.classification.domain.preview.RulePreview;
+import dev.financas.classification.domain.rule.Rule;
+import dev.financas.classification.domain.rule.RuleOrder;
+import dev.financas.history.application.ChangeRecorder;
+import dev.financas.history.application.Recorded;
+import dev.financas.history.domain.ChangeCause;
+import dev.financas.ledger.application.transaction.TransactionRepository;
+import dev.financas.ledger.domain.account.Account;
+import dev.financas.ledger.domain.account.AccountClass;
+import dev.financas.ledger.domain.transaction.Transaction;
+
+/**
+ * Casos de uso da tela Regras (ADR-0012, item 6): listar com quantas transações seguem cada regra,
+ * criar (no topo), editar no lugar, ligar e desligar, excluir, reordenar e a prévia de cada mudança.
+ * O cadastro é reaplicado ao fim do lote.
+ */
+@Component
+public class EditRulesUseCase {
+
+	private final RuleRepository rules;
+
+	private final TransactionRepository transactions;
+
+	private final Reclassifier reclassifier;
+
+	private final ChangeRecorder recorder;
+
+	public EditRulesUseCase(RuleRepository rules, TransactionRepository transactions, Reclassifier reclassifier,
+			ChangeRecorder recorder) {
+		this.rules = rules;
+		this.transactions = transactions;
+		this.reclassifier = reclassifier;
+		this.recorder = recorder;
+	}
+
+	/**
+	 * Uma regra na tela.
+	 *
+	 * @param label       a regra em prosa
+	 * @param followCount quantas transações a seguem (dela vem o nome, a conta ou o extraordinário)
+	 * @param lastMonth   o último mês com transação que a segue; nulo se nenhuma
+	 */
+	public record Entry(Rule rule, String label, int followCount, YearMonth lastMonth) {
+	}
+
+	/** Todas as regras, em ordem de prioridade. */
+	public List<Entry> list() {
+		Classifier classifier = reclassifier.classifier();
+		Map<Long, Integer> counts = new HashMap<>();
+		Map<Long, YearMonth> last = new HashMap<>();
+		for (Transaction tx : transactions.findAll()) {
+			Resolution r = reclassifier.resolutionOf(tx);
+			Set<Long> following = new HashSet<>();
+			Stream.of(r.accountRuleId(), r.nameRuleId(), r.extraordinaryRuleId())
+				.filter(Objects::nonNull)
+				.forEach(following::add);
+			for (Long id : following) {
+				counts.merge(id, 1, Integer::sum);
+				last.merge(id, YearMonth.from(tx.date()), (a, b) -> a.isAfter(b) ? a : b);
+			}
+		}
+		return classifier.rules()
+			.stream()
+			.map(rule -> new Entry(rule, Labels.rule(rule, classifier), counts.getOrDefault(rule.id(), 0),
+					last.get(rule.id())))
+			.toList();
+	}
+
+	/** Cria a regra no topo. */
+	@Transactional
+	public Recorded<Rule> create(Rule rule) {
+		return recorder.recorded(ChangeCause.RULES, () -> {
+			Classifier classifier = reclassifier.classifier();
+			check(rule, classifier);
+			Rule saved = saveOnTop(rule.withId(null));
+			recorder.describe("Regra criada: " + Labels.rule(saved, classifier));
+			return saved;
+		});
+	}
+
+	/** Edita no lugar (a prioridade fica a de antes); ligar e desligar também. */
+	@Transactional
+	public Recorded<Rule> update(long id, Rule rule) {
+		return recorder.recorded(ChangeCause.RULES, () -> {
+			Rule current = rules.findExisting(id);
+			Classifier classifier = reclassifier.classifier();
+			check(rule, classifier);
+			Rule saved = rules.save(rule.withId(id).withPriority(current.priority()));
+			boolean onlySwitched = current.withEnabled(saved.enabled()).equals(saved) && current.enabled() != saved.enabled();
+			recorder.describe((onlySwitched ? saved.enabled() ? "Regra ligada: " : "Regra desligada: " : "Regra editada: ")
+					+ Labels.rule(saved, classifier));
+			return saved;
+		});
+	}
+
+	@Transactional
+	public Recorded<Void> delete(long id) {
+		return recorder.recorded(ChangeCause.RULES, () -> {
+			Rule current = rules.findExisting(id);
+			rules.delete(id);
+			recorder.describe("Regra excluída: " + Labels.rule(current, reclassifier.classifier()));
+			return null;
+		});
+	}
+
+	/** Põe as regras nesta ordem (a primeira vale antes): todas, uma vez cada. */
+	@Transactional
+	public Recorded<Void> reorder(List<Long> ids) {
+		return recorder.recorded(ChangeCause.RULES, () -> {
+			List<Rule> all = rules.findAll();
+			RuleOrder.changed(all, RuleOrder.reorder(all, ids)).forEach(rules::save);
+			recorder.describe("Ordem das regras");
+			return null;
+		});
+	}
+
+	/**
+	 * O que mudaria: sem id, uma regra nova no topo; com id, a regra editada no lugar ou, com
+	 * {@code delete}, excluída.
+	 */
+	public PreviewReport preview(Rule rule, boolean delete) {
+		Classifier now = reclassifier.classifier();
+		List<Rule> after = new ArrayList<>(now.rules());
+		Rule draft;
+		if (rule.id() == null) {
+			draft = rule.withId(RulePreview.DRAFT_ID).withPriority(topPriority(now));
+		}
+		else {
+			Rule current = rules.findExisting(rule.id());
+			after.removeIf(r -> r.id().equals(rule.id()));
+			draft = rule.withPriority(current.priority());
+		}
+		if (delete) {
+			Classifier without = now.withRules(after);
+			return PreviewReport.of(RulePreview.of(transactions.findAll(), now, without, null, null,
+					UnaryOperator.identity()), now, without);
+		}
+		check(draft, now);
+		after.add(draft);
+		Classifier with = now.withRules(after);
+		return PreviewReport.of(
+				RulePreview.of(transactions.findAll(), now, with, draft, null, UnaryOperator.identity()), now, with);
+	}
+
+	/** Grava a regra nova (sem id) no topo da lista, renumerando as outras; devolve a gravada. Num lote. */
+	public Rule saveOnTop(Rule rule) {
+		List<Rule> all = rules.findAll();
+		Rule saved = null;
+		for (Rule changed : RuleOrder.changed(all, RuleOrder.onTop(all, rule))) {
+			Rule result = rules.save(changed);
+			if (changed.id() == null) {
+				saved = result;
+			}
+		}
+		return saved;
+	}
+
+	/** A prioridade de quem fica acima de todas (para simular uma regra nova). */
+	public static int topPriority(Classifier classifier) {
+		return classifier.rules().stream().mapToInt(Rule::priority).min().orElse(1) - 1;
+	}
+
+	/**
+	 * As validações da regra que dependem do cadastro: as contas e o favorecido existem, a conta dada
+	 * é uma classificação e não está arquivada, e a regra não só identifica um favorecido genérico.
+	 */
+	public static void check(Rule rule, Classifier classifier) {
+		Long counter = rule.then().counterAccountId();
+		if (counter != null) {
+			Account account = classifier.account(counter)
+				.orElseThrow(() -> new IllegalArgumentException("A conta " + counter + " não existe"));
+			if (account.klass() == AccountClass.EQUITY) {
+				throw new IllegalArgumentException("\"" + account.name() + "\" não é uma classificação");
+			}
+			if (account.archived()) {
+				throw new IllegalStateException("\"" + account.name() + "\" está arquivada");
+			}
+		}
+		Long accountId = rule.when().accountId();
+		if (accountId != null && classifier.account(accountId).isEmpty()) {
+			throw new IllegalArgumentException("A conta " + accountId + " não existe");
+		}
+		Long payeeId = rule.when().payeeId();
+		if (payeeId != null && classifier.payees().byId(payeeId).isEmpty()) {
+			throw new IllegalArgumentException("O favorecido " + payeeId + " não existe");
+		}
+		if (classifier.onlyIdentifiesGeneric(rule.when())) {
+			throw new IllegalArgumentException(
+					"Favorecido genérico agrega compras diferentes: acrescente uma condição (valor, descrição…)");
+		}
+	}
+}

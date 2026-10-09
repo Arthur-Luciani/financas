@@ -193,6 +193,9 @@ public record Transaction(Long id, LocalDate date, List<Entry> entries, String t
 	 * ADR-0014, item 6): ficam os fatos das duas e as contrapartidas que não são "A classificar".
 	 * A data é a menor; as decisões são as desta, completadas pelas da outra.
 	 *
+	 * A classificação do app ({@code RULE}, {@code AUTO}) cede à junção, como "A classificar": a
+	 * entrada que o automático pôs em Receitas junta com a saída que a transferiu. A manual fica.
+	 *
 	 * Um fato substitui a contrapartida de mesma conta e mesmo valor: a transferência para a sua
 	 * poupança, classificada antes de o lado da poupança chegar pela fonte, junta com ele sem contar
 	 * o dinheiro duas vezes.
@@ -205,9 +208,11 @@ public record Transaction(Long id, LocalDate date, List<Entry> entries, String t
 			throw new IllegalArgumentException("Uma transação não se junta com ela mesma");
 		}
 		List<Entry> kept = new ArrayList<>();
-		for (Entry entry : concat(entries, other.entries)) {
-			if (!isSuspense(entry)) {
-				kept.add(entry);
+		for (Transaction side : List.of(this, other)) {
+			for (Entry entry : side.entries) {
+				if (entry.isFact() || (!isSuspense(entry) && !side.classifiedByTheApp())) {
+					kept.add(entry);
+				}
 			}
 		}
 		if (sum(kept).signum() != 0) {
@@ -295,6 +300,10 @@ public record Transaction(Long id, LocalDate date, List<Entry> entries, String t
 				.ifPresent(result::remove);
 		}
 		return result;
+	}
+
+	private boolean classifiedByTheApp() {
+		return source == ClassificationSource.RULE || source == ClassificationSource.AUTO;
 	}
 
 	private Transaction withCounters(List<Entry> counters, ClassificationSource newSource) {

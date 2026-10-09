@@ -60,7 +60,9 @@ class JoinFlowTest extends LedgerFlowTest {
 		undo(batch).ok();
 
 		assertThat(transaction(outId).get("pending").asBoolean()).isTrue();
-		assertThat(transaction(inId).get("pending").asBoolean()).isTrue();
+		// a entrada voltou como estava antes de juntar: o automático da classificação a pôs em Receitas
+		assertThat(transaction(inId).get("source").asString()).isEqualTo("AUTO");
+		assertThat(transaction(inId)).isEqualTo(in);
 		assertThat(entryIds(transaction(outId))).isEqualTo(entryIds(out));
 		assertThat(entryIds(transaction(inId))).isEqualTo(entryIds(in));
 		assertThat(transactions("2026-08-12", "2026-08-12", null)).hasSize(2);

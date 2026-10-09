@@ -52,8 +52,17 @@ public class RecordTransactionUseCase {
 			Channel channel, String description, ReportedCounterparty counterparty, Long counterAccountId) {
 	}
 
+	/**
+	 * @return a transação como ficou depois do lote (quem fecha o lote pode tê-la classificado, ou
+	 *         juntado com outra; ela mantém o id)
+	 */
 	@Transactional
 	public Recorded<Transaction> execute(Command command) {
+		Recorded<Transaction> recorded = record(command);
+		return new Recorded<>(transactions.findExisting(recorded.value().id()), recorded.batchId());
+	}
+
+	private Recorded<Transaction> record(Command command) {
 		return recorder.recorded(ChangeCause.TRANSACTION, () -> {
 			Account account = accounts.findExisting(command.accountId());
 			Entry fact = Entry.fact(account, command.amount(), command.postedOn(),

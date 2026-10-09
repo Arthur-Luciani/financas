@@ -56,8 +56,9 @@ class RefundPairsTest {
 
 		Transaction joined = new RefundPair(original, refund).joined(plano.aClassificar);
 
-		assertThat(joined.id()).isEqualTo(original.id());
-		assertThat(joined.facts()).containsExactly(original.facts().getFirst(), refund.facts().getFirst());
+		assertThat(joined.id()).isEqualTo(refund.id());
+		assertThat(joined.date()).isEqualTo(original.date());
+		assertThat(joined.facts()).containsExactlyInAnyOrder(original.facts().getFirst(), refund.facts().getFirst());
 		assertThat(joined.counters()).isEmpty();
 		assertThat(joined.source()).isEqualTo(ClassificationSource.AUTO);
 		assertThat(joined.natures()).extracting(NaturePart::nature).containsExactly(Nature.REVERSAL);

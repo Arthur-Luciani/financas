@@ -321,7 +321,11 @@ class LedgerPropertyTest {
 
 	/** O que sobra da transação numa junção: tudo menos "A classificar". */
 	private static BigDecimal keptSum(Transaction tx) {
-		return sum(tx.entries().stream().filter(entry -> !entry.account().isSystem(SystemAccount.SUSPENSE)).toList());
+		boolean byTheApp = tx.source() == ClassificationSource.RULE || tx.source() == ClassificationSource.AUTO;
+		return sum(tx.entries()
+			.stream()
+			.filter(entry -> entry.isFact() || (!byTheApp && !entry.account().isSystem(SystemAccount.SUSPENSE)))
+			.toList());
 	}
 
 	private static BigDecimal sum(Collection<Entry> entries) {

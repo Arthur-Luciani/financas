@@ -21,10 +21,11 @@ import dev.financas.ledger.domain.transaction.Transaction;
  * usuário confirmar a junção:
  *
  * <ul>
- * <li>{@link Kind#TRANSFER}: saída numa conta sua e entrada de mesmo valor em outra, pendentes, a
- * até {@value #TRANSFER_DAYS} dias;</li>
+ * <li>{@link Kind#TRANSFER}: saída numa conta sua e entrada de mesmo valor em outra, pendentes ou
+ * classificadas pelo app (a entrada que o automático pôs em Receitas), a até {@value #TRANSFER_DAYS}
+ * dias;</li>
  * <li>{@link Kind#ARRIVED}: a transferência já classificada para uma conta sua (o "sou eu" com a
- * poupança) e o lado dessa conta que chegou depois, pendente;</li>
+ * poupança) e o lado dessa conta que chegou depois;</li>
  * <li>{@link Kind#REVERSAL}: saída e entrada de mesmo valor e mesma contraparte na mesma conta, a
  * entrada até {@value #REVERSAL_DAYS} dias depois, sem a marca de devolução da fonte.</li>
  * </ul>
@@ -91,34 +92,39 @@ public final class JoinSuggestions {
 	}
 
 	private static Optional<JoinSuggestion> pair(Transaction a, Transaction b, Classifier classifier) {
-		Entry fa = a.facts().getFirst();
-		Entry fb = b.facts().getFirst();
-		if (fa.amount().add(fb.amount()).signum() != 0) {
+		if (a.facts().getFirst().amount().add(b.facts().getFirst().amount()).signum() != 0) {
 			return Optional.empty();
 		}
-		if (a.isPending() && b.isPending()) {
-			Transaction out = fa.amount().signum() < 0 ? a : b;
-			Transaction in = out == a ? b : a;
-			long days = ChronoUnit.DAYS.between(out.facts().getFirst().postedOn(), in.facts().getFirst().postedOn());
-			if (fa.account().id() != fb.account().id()) {
-				return Math.abs(days) <= TRANSFER_DAYS ? Optional.of(suggestion(out, in, Kind.TRANSFER))
-						: Optional.empty();
+		for (Transaction classified : List.of(a, b)) {
+			Transaction arrived = classified == a ? b : a;
+			if (isTheOtherSide(classified, arrived) && classifier.follows(arrived)
+					&& distance(classified, arrived) <= TRANSFER_DAYS) {
+				return Optional.of(suggestion(classified, arrived, Kind.ARRIVED));
 			}
-			String identity = classifier.identityOf(a);
-			return days >= 0 && days <= REVERSAL_DAYS && identity != null && identity.equals(classifier.identityOf(b))
-							? Optional.of(suggestion(out, in, Kind.REVERSAL)) : Optional.empty();
 		}
-		Transaction classified = a.isPending() ? b : a;
-		Transaction arrived = classified == a ? b : a;
-		if (!arrived.isPending() || classified.counters().size() != 1) {
+		if (!classifier.follows(a) || !classifier.follows(b)) {
 			return Optional.empty();
+		}
+		Entry fa = a.facts().getFirst();
+		Transaction out = fa.amount().signum() < 0 ? a : b;
+		Transaction in = out == a ? b : a;
+		long days = ChronoUnit.DAYS.between(out.facts().getFirst().postedOn(), in.facts().getFirst().postedOn());
+		if (fa.account().id() != b.facts().getFirst().account().id()) {
+			return Math.abs(days) <= TRANSFER_DAYS ? Optional.of(suggestion(out, in, Kind.TRANSFER)) : Optional.empty();
+		}
+		String identity = classifier.identityOf(a);
+		return days >= 0 && days <= REVERSAL_DAYS && identity != null && identity.equals(classifier.identityOf(b))
+				? Optional.of(suggestion(out, in, Kind.REVERSAL)) : Optional.empty();
+	}
+
+	/** A contrapartida única de {@code classified} está na conta do fato de {@code arrived}, com o mesmo valor. */
+	private static boolean isTheOtherSide(Transaction classified, Transaction arrived) {
+		if (classified.isPending() || classified.counters().size() != 1) {
+			return false;
 		}
 		Entry counter = classified.counters().getFirst();
 		Entry fact = arrived.facts().getFirst();
-		boolean sameSide = counter.account().id() == fact.account().id()
-				&& counter.amount().compareTo(fact.amount()) == 0;
-		return sameSide && distance(classified, arrived) <= TRANSFER_DAYS
-				? Optional.of(suggestion(classified, arrived, Kind.ARRIVED)) : Optional.empty();
+		return counter.account().id() == fact.account().id() && counter.amount().compareTo(fact.amount()) == 0;
 	}
 
 	private static JoinSuggestion suggestion(Transaction first, Transaction second, Kind kind) {

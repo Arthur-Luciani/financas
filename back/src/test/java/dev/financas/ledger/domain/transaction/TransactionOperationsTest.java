@@ -270,9 +270,32 @@ class TransactionOperationsTest {
 		}
 
 		@Test
+		void theClassificationOfTheAppGivesWayToTheJoin() {
+			// a entrada na poupança chegou e o automático a pôs em Receitas; o usuário junta com a saída
+			Transaction out = umaPendente(corrente, "-500.00");
+			Transaction in = umaPendente(poupanca, "500.00").classify(Contas.umaCategoriaDeReceita("Receitas"),
+					ClassificationSource.AUTO);
+
+			Transaction tx = out.join(in, ClassificationSource.MANUAL);
+
+			assertThat(tx.counters()).isEmpty();
+			assertThat(tx.natures()).extracting(NaturePart::nature).containsExactly(Nature.TRANSFER);
+		}
+
+		@Test
+		void aManualClassificationDoesNotGiveWay() {
+			Transaction out = umaPendente(corrente, "-500.00");
+			Transaction in = umaPendente(poupanca, "500.00").classify(Contas.umaCategoriaDeReceita("Salário"),
+					ClassificationSource.MANUAL);
+
+			assertThatThrownBy(() -> out.join(in, ClassificationSource.MANUAL))
+				.isInstanceOf(IllegalArgumentException.class);
+		}
+
+		@Test
 		void theFactThatArrivesReplacesTheProvisionalCounterInItsAccount() {
-			// "sou eu" com a poupança: a saída já foi classificada como transferência para ela
-			Transaction out = umaPendente(corrente, "-500.00").classify(poupanca, ClassificationSource.AUTO);
+			// a saída já foi classificada à mão como transferência para a poupança
+			Transaction out = umaPendente(corrente, "-500.00").classify(poupanca, ClassificationSource.MANUAL);
 			Transaction arrived = umaPendente(poupanca, "500.00", DIA.plusDays(1));
 
 			Transaction tx = out.join(arrived, ClassificationSource.MANUAL);
@@ -284,7 +307,7 @@ class TransactionOperationsTest {
 
 		@Test
 		void theFactReplacesTheCounterWhicheverSideIsJoined() {
-			Transaction out = umaPendente(corrente, "-500.00").classify(poupanca, ClassificationSource.AUTO);
+			Transaction out = umaPendente(corrente, "-500.00").classify(poupanca, ClassificationSource.MANUAL);
 			Transaction arrived = umaPendente(poupanca, "500.00", DIA.plusDays(1));
 
 			Transaction tx = arrived.join(out, ClassificationSource.MANUAL);
@@ -296,7 +319,7 @@ class TransactionOperationsTest {
 
 		@Test
 		void whenTheJoinAlreadyBalancesNoCounterIsReplaced() {
-			Transaction out = umaPendente(corrente, "-500.00").classify(poupanca, ClassificationSource.AUTO);
+			Transaction out = umaPendente(corrente, "-500.00").classify(poupanca, ClassificationSource.MANUAL);
 			Transaction transfer = umaPendente(poupanca, "500.00").join(umaPendente(corrente, "-500.00"),
 					ClassificationSource.MANUAL);
 
@@ -309,7 +332,7 @@ class TransactionOperationsTest {
 
 		@Test
 		void aCounterOfAnotherAmountIsNotReplaced() {
-			Transaction out = umaPendente(corrente, "-500.00").classify(poupanca, ClassificationSource.AUTO);
+			Transaction out = umaPendente(corrente, "-500.00").classify(poupanca, ClassificationSource.MANUAL);
 			Transaction arrived = umaPendente(poupanca, "400.00", DIA.plusDays(1));
 
 			assertThatThrownBy(() -> out.join(arrived, ClassificationSource.MANUAL))

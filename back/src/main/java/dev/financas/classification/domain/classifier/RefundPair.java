@@ -10,11 +10,12 @@ import dev.financas.ledger.domain.transaction.Transaction;
 public record RefundPair(Transaction original, Transaction refund) {
 
 	/**
-	 * As duas numa transação só ({@code AUTO}), com o id da original. Se o app já tinha classificado a
-	 * original, a classificação sai antes: o estorno não tem contrapartida.
+	 * As duas numa transação só ({@code AUTO}), com o id da devolução (a que acabou de chegar; a
+	 * original deixa de existir) e a data da original. Se o app já tinha classificado a original, a
+	 * classificação sai antes: o estorno não tem contrapartida.
 	 */
 	public Transaction joined(Account suspense) {
 		Transaction base = original.isPending() ? original : original.unclassify(suspense);
-		return base.join(refund, ClassificationSource.AUTO);
+		return refund.join(base, ClassificationSource.AUTO);
 	}
 }

@@ -1,0 +1,107 @@
+package dev.financas.classification.web.correction;
+
+import java.time.YearMonth;
+import java.util.List;
+
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import dev.financas.classification.application.correction.CorrectTransactionUseCase;
+import dev.financas.classification.application.resolution.GetResolutionUseCase;
+import dev.financas.classification.application.review.ReviewUseCase;
+import dev.financas.classification.application.rule.PreviewReport;
+import dev.financas.classification.domain.classifier.Resolution;
+import dev.financas.history.application.Recorded;
+import dev.financas.ledger.domain.transaction.Transaction;
+import dev.financas.ledger.web.transaction.TransactionView;
+
+/**
+ * A correção (sidebar), a revisão das pendentes e a resolução de uma transação. Toda escrita devolve
+ * o lote do histórico e a transação como ficou depois dele (já reclassificada).
+ */
+@RestController
+class CorrectionController {
+
+	private final CorrectTransactionUseCase correct;
+
+	private final ReviewUseCase review;
+
+	private final GetResolutionUseCase resolution;
+
+	CorrectionController(CorrectTransactionUseCase correct, ReviewUseCase review, GetResolutionUseCase resolution) {
+		this.correct = correct;
+		this.review = review;
+		this.resolution = resolution;
+	}
+
+	/** @param followedRuleId a regra que a correção edita ("Regra" na sidebar) */
+	record ResolutionView(long transactionId, Long payeeId, String payeeName, String name, String nameSource,
+			Long nameRuleId, Long accountRuleId, Long extraordinaryRuleId, Long followedRuleId, String groupKey) {
+
+		static ResolutionView of(GetResolutionUseCase.View v) {
+			Resolution r = v.resolution();
+			return new ResolutionView(v.transaction().id(), r.payeeId(), r.payeeName(), r.name(),
+					r.nameSource().name(), r.nameRuleId(), r.accountRuleId(), r.extraordinaryRuleId(),
+					v.followedRuleId(), v.groupKey());
+		}
+	}
+
+	record CorrectionResponse(TransactionView transaction, ResolutionView resolution, Long batchId) {
+	}
+
+	/**
+	 * Uma pendente na fila da revisão.
+	 *
+	 * @param statusPending ainda não efetivada na fonte
+	 * @param remember      o padrão do "lembrar"
+	 */
+	record ReviewItem(TransactionView transaction, String name, String payeeName, boolean statusPending,
+			boolean remember) {
+	}
+
+	/** @param leftTheQueue as outras pendentes que saíram da fila junto */
+	record ReviewResponse(TransactionView transaction, ResolutionView resolution, List<Long> leftTheQueue,
+			Long batchId) {
+	}
+
+	@GetMapping("/api/transactions/{id}/resolution")
+	ResolutionView resolution(@PathVariable long id) {
+		return ResolutionView.of(resolution.of(id));
+	}
+
+	@PostMapping("/api/transactions/{id}/correction")
+	CorrectionResponse correct(@PathVariable long id, @RequestBody CorrectionRequest request) {
+		Recorded<Transaction> recorded = correct.correct(request.toCommand(id));
+		return new CorrectionResponse(TransactionView.of(recorded.value()), ResolutionView.of(resolution.of(id)),
+				recorded.batchId());
+	}
+
+	@PostMapping("/api/transactions/{id}/correction/preview")
+	PreviewReport preview(@PathVariable long id, @RequestBody CorrectionRequest request) {
+		return correct.preview(request.toCommand(id));
+	}
+
+	/** @param month {@code yyyy-MM}; ausente = todos os meses */
+	@GetMapping("/api/review")
+	List<ReviewItem> queue(@RequestParam(required = false) YearMonth month) {
+		return review.queue(month)
+			.stream()
+			.map(item -> new ReviewItem(TransactionView.of(item.transaction()), item.resolution().name(),
+					item.resolution().payeeName(), item.statusPending(), item.remember()))
+			.toList();
+	}
+
+	@PostMapping("/api/review/{id}")
+	ReviewResponse decide(@PathVariable long id, @RequestBody CorrectionRequest request) {
+		if (request.accountId() == null) {
+			throw new IllegalArgumentException("Informe a conta da classificação");
+		}
+		Recorded<ReviewUseCase.Decision> recorded = review.decide(request.toCommand(id));
+		return new ReviewResponse(TransactionView.of(recorded.value().transaction()),
+				ResolutionView.of(resolution.of(id)), recorded.value().leftTheQueue(), recorded.batchId());
+	}
+}

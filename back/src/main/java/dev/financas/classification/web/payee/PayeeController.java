@@ -1,0 +1,127 @@
+package dev.financas.classification.web.payee;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import dev.financas.classification.application.ClassificationAggregates;
+import dev.financas.classification.application.payee.EditPayeesUseCase;
+import dev.financas.classification.application.payee.ListPayeesUseCase;
+import dev.financas.classification.domain.payee.Payee;
+import dev.financas.classification.domain.payee.PayeeIdentifier;
+import dev.financas.history.application.GetHistoryUseCase;
+import dev.financas.history.application.Recorded;
+import dev.financas.history.web.BatchView;
+
+/** A tela Favorecidos (ADR-0008): listar, cadastrar, editar o padrão, juntar e separar. */
+@RestController
+@RequestMapping("/api/payees")
+class PayeeController {
+
+	private final ListPayeesUseCase listPayees;
+
+	private final EditPayeesUseCase editPayees;
+
+	private final GetHistoryUseCase history;
+
+	PayeeController(ListPayeesUseCase listPayees, EditPayeesUseCase editPayees, GetHistoryUseCase history) {
+		this.listPayees = listPayees;
+		this.editPayees = editPayees;
+		this.history = history;
+	}
+
+	/** @param defaultAccountId em "sou eu", a conta sua das saídas (nula = "Contas próprias não acompanhadas") */
+	record PayeeView(long id, String name, String nickname, Long defaultAccountId, boolean self, boolean generic,
+			List<PayeeIdentifier> identifiers) {
+
+		static PayeeView of(Payee p) {
+			return new PayeeView(p.id(), p.label(), p.nickname(), p.defaultAccountId(), p.self(), p.isGeneric(),
+					List.copyOf(p.identifiers()));
+		}
+	}
+
+	/** @param id nulo = nome visto ainda sem cadastro */
+	record PayeeEntry(Long id, String name, String nickname, Long defaultAccountId, boolean self, boolean generic,
+			List<PayeeIdentifier> identifiers, int transactionCount, BigDecimal total, LocalDate lastDate,
+			List<ListPayeesUseCase.MergeSuggestion> mergeSuggestions, List<Long> ruleIds) {
+	}
+
+	record PayeeChange(PayeeView payee, Long batchId) {
+
+		static PayeeChange of(Recorded<Payee> recorded) {
+			return new PayeeChange(PayeeView.of(recorded.value()), recorded.batchId());
+		}
+	}
+
+	/** Cadastrar a contraparte de uma transação ({@code transactionId}) ou um nome ({@code name}). */
+	record CreateRequest(Long transactionId, String name) {
+	}
+
+	record UpdateRequest(String nickname, Long defaultAccountId, Boolean self) {
+	}
+
+	/** Juntar outro favorecido ({@code otherId}) ou um nome sem cadastro ({@code name}). */
+	record MergeRequest(Long otherId, String name) {
+	}
+
+	record SeparateRequest(PayeeIdentifier.Kind kind, String value) {
+	}
+
+	@GetMapping
+	List<PayeeEntry> list() {
+		return listPayees.execute()
+			.stream()
+			.map(e -> new PayeeEntry(e.id(), e.name(), e.nickname(), e.defaultAccountId(), e.self(), e.generic(),
+					e.identifiers(), e.transactionCount(), e.total(), e.lastDate(), e.mergeSuggestions(), e.ruleIds()))
+			.toList();
+	}
+
+	@PostMapping
+	PayeeChange create(@RequestBody CreateRequest request) {
+		if (request.transactionId() != null) {
+			return PayeeChange.of(editPayees.createFor(request.transactionId()));
+		}
+		if (request.name() == null) {
+			throw new IllegalArgumentException("Informe a transação ou o nome");
+		}
+		return PayeeChange.of(editPayees.createForName(request.name()));
+	}
+
+	@PutMapping("/{id}")
+	PayeeChange update(@PathVariable long id, @RequestBody UpdateRequest request) {
+		return PayeeChange.of(editPayees.update(id, new EditPayeesUseCase.Changes(request.nickname(),
+				request.defaultAccountId(), Boolean.TRUE.equals(request.self()))));
+	}
+
+	@PostMapping("/{id}/merge")
+	PayeeChange merge(@PathVariable long id, @RequestBody MergeRequest request) {
+		if (request.otherId() != null) {
+			return PayeeChange.of(editPayees.merge(id, request.otherId()));
+		}
+		if (request.name() == null) {
+			throw new IllegalArgumentException("Informe o favorecido ou o nome a juntar");
+		}
+		return PayeeChange.of(editPayees.addName(id, request.name()));
+	}
+
+	@PostMapping("/{id}/separate")
+	PayeeChange separate(@PathVariable long id, @RequestBody SeparateRequest request) {
+		if (request.kind() == null || request.value() == null) {
+			throw new IllegalArgumentException("Informe o identificador a separar");
+		}
+		return PayeeChange.of(editPayees.separate(id, new PayeeIdentifier(request.kind(), request.value())));
+	}
+
+	@GetMapping("/{id}/history")
+	List<BatchView> history(@PathVariable long id) {
+		return history.of(ClassificationAggregates.PAYEE, id).stream().map(BatchView::of).toList();
+	}
+}

@@ -1,0 +1,141 @@
+package dev.financas.classification.web.rule;
+
+import java.time.YearMonth;
+import java.util.List;
+
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import dev.financas.classification.application.ClassificationAggregates;
+import dev.financas.classification.application.rule.EditRulesUseCase;
+import dev.financas.classification.application.rule.PreviewReport;
+import dev.financas.classification.application.suggestion.SuggestionsUseCase;
+import dev.financas.classification.domain.rule.Rule;
+import dev.financas.classification.domain.suggestion.RuleSuggestions;
+import dev.financas.classification.web.correction.CorrectionRequest;
+import dev.financas.history.application.GetHistoryUseCase;
+import dev.financas.history.application.Recorded;
+import dev.financas.history.web.BatchView;
+
+/**
+ * A tela Regras (ADR-0012, item 6) e as sugestões de regra. Toda escrita devolve o lote do histórico.
+ */
+@RestController
+@RequestMapping("/api/rules")
+class RuleController {
+
+	private final EditRulesUseCase editRules;
+
+	private final SuggestionsUseCase suggestions;
+
+	private final GetHistoryUseCase history;
+
+	RuleController(EditRulesUseCase editRules, SuggestionsUseCase suggestions, GetHistoryUseCase history) {
+		this.editRules = editRules;
+		this.suggestions = suggestions;
+		this.history = history;
+	}
+
+	/**
+	 * @param followCount quantas transações seguem a regra
+	 * @param lastMonth   o último mês em que alguma a seguiu
+	 */
+	record RuleEntry(RuleView rule, String label, int followCount, YearMonth lastMonth) {
+	}
+
+	record RuleChange(RuleView rule, Long batchId) {
+
+		static RuleChange of(Recorded<Rule> recorded) {
+			return new RuleChange(RuleView.of(recorded.value()), recorded.batchId());
+		}
+	}
+
+	record BatchOnly(Long batchId) {
+	}
+
+	record OrderRequest(List<Long> ids) {
+	}
+
+	/** @param delete a prévia da exclusão da regra {@code rule.id} */
+	record PreviewRequest(RuleView rule, boolean delete) {
+	}
+
+	record DismissRequest(String signature) {
+	}
+
+	/** Uma sugestão; aceitar é mandar {@code command} para a correção da transação. */
+	record SuggestionView(String signature, RuleSuggestions.Kind kind, String text, CorrectionRequest command,
+			int reach) {
+	}
+
+	@GetMapping
+	List<RuleEntry> list() {
+		return editRules.list()
+			.stream()
+			.map(e -> new RuleEntry(RuleView.of(e.rule()), e.label(), e.followCount(), e.lastMonth()))
+			.toList();
+	}
+
+	@PostMapping
+	RuleChange create(@RequestBody RuleView request) {
+		return RuleChange.of(editRules.create(request.toDomain()));
+	}
+
+	@PutMapping("/{id}")
+	RuleChange update(@PathVariable long id, @RequestBody RuleView request) {
+		return RuleChange.of(editRules.update(id, request.toDomain()));
+	}
+
+	@DeleteMapping("/{id}")
+	BatchOnly delete(@PathVariable long id) {
+		return new BatchOnly(editRules.delete(id).batchId());
+	}
+
+	@PutMapping("/order")
+	BatchOnly reorder(@RequestBody OrderRequest request) {
+		if (request.ids() == null) {
+			throw new IllegalArgumentException("Informe a ordem das regras");
+		}
+		return new BatchOnly(editRules.reorder(request.ids()).batchId());
+	}
+
+	@PostMapping("/preview")
+	PreviewReport preview(@RequestBody PreviewRequest request) {
+		if (request.rule() == null) {
+			throw new IllegalArgumentException("Informe a regra");
+		}
+		if (request.delete() && request.rule().id() == null) {
+			throw new IllegalArgumentException("Informe a regra a excluir");
+		}
+		return editRules.preview(request.rule().toDomain(), request.delete());
+	}
+
+	@GetMapping("/{id}/history")
+	List<BatchView> history(@PathVariable long id) {
+		return history.of(ClassificationAggregates.RULE, id).stream().map(BatchView::of).toList();
+	}
+
+	@GetMapping("/suggestions")
+	List<SuggestionView> suggestions(@RequestParam long transactionId) {
+		return suggestions.forTransaction(transactionId)
+			.stream()
+			.map(s -> new SuggestionView(s.signature(), s.kind(), s.text(), CorrectionRequest.of(s.command()),
+					s.reach()))
+			.toList();
+	}
+
+	@PostMapping("/suggestions/dismiss")
+	void dismiss(@RequestBody DismissRequest request) {
+		if (request.signature() == null || request.signature().isBlank()) {
+			throw new IllegalArgumentException("Informe a sugestão");
+		}
+		suggestions.dismissRule(request.signature());
+	}
+}

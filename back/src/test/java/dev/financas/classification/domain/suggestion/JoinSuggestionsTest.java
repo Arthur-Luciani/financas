@@ -38,6 +38,18 @@ class JoinSuggestionsTest {
 	}
 
 	@Test
+	void anInflowTheAppPutInIncomeCanBeTheOtherSideOfATransfer() {
+		Transaction out = pix(plano.corrente, "-500.00", "Arthur", DIA);
+		Transaction in = classifier.apply(pix(plano.poupanca, "500.00", "Arthur", DIA));
+		assertThat(in.source()).isEqualTo(ClassificationSource.AUTO);
+
+		assertThat(JoinSuggestions.find(List.of(out, in), classifier, Set.of())).singleElement().satisfies(s -> {
+			assertThat(s.kind()).isEqualTo(Kind.TRANSFER);
+			assertThat(s.first().join(s.second(), ClassificationSource.MANUAL).counters()).isEmpty();
+		});
+	}
+
+	@Test
 	void farApartOrDifferentValuesAreNot() {
 		Transaction out = pix(plano.corrente, "-500.00", "Arthur", DIA);
 
