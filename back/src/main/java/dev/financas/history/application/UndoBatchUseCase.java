@@ -20,7 +20,8 @@ import dev.financas.history.domain.UndoStep;
  * <ol>
  * <li><b>Conflito pelo estado:</b> cada agregado do lote precisa estar exatamente como o lote o
  * deixou. Se algo mudou depois, nada é feito e a resposta lista os lotes posteriores que mexeram
- * nas mesmas coisas ({@link UndoConflictException}).</li>
+ * nas mesmas coisas e ainda têm efeito ({@link UndoConflictException}): um lote desfeito e o
+ * desfazer dele se anulam e ficam de fora.</li>
  * <li>Aplica os "antes" na ordem do {@link ChangeBatch#undoSteps}, num lote novo ({@code UNDO})
  * ligado ao desfeito. Os passos seguidos do mesmo tipo vão de uma vez ao
  * {@link TrackedAggregate#restore}, porque juntar e separar movem fatos entre transações e o
@@ -42,15 +43,16 @@ public class UndoBatchUseCase {
 		this.tracked = tracked;
 	}
 
-	/** @return o id do lote do desfazer */
+	/** @return o id do lote do desfazer; nulo se nada mudou */
 	@Transactional
-	public long execute(long batchId) {
+	public Long execute(long batchId) {
 		ChangeBatch batch = history.find(batchId)
 			.orElseThrow(() -> new NoSuchElementException("O lote " + batchId + " não existe"));
 		List<UndoStep> steps = batch.undoSteps();
 		List<AggregateKey> conflicts = batch.conflicts(this::current);
 		if (!conflicts.isEmpty()) {
-			throw new UndoConflictException(history.laterTouching(batchId, conflicts));
+			throw new UndoConflictException(
+					history.laterTouching(batchId, conflicts).stream().filter(this::stillHasEffect).toList());
 		}
 		recorder.within(ChangeCause.UNDO, () -> {
 			recorder.undoing(batchId);
@@ -63,6 +65,23 @@ public class UndoBatchUseCase {
 			before.forEach((key, state) -> recorder.changed(key, state, current(key)));
 		});
 		return recorder.lastBatchId();
+	}
+
+	/**
+	 * O lote ainda muda o estado? Não, se foi desfeito; um desfazer só tem efeito se o encadeamento
+	 * até o lote original tem um número par de desfazeres (o refazer de um desfazer, por exemplo).
+	 */
+	private boolean stillHasEffect(ChangeHistory.BatchSummary batch) {
+		if (batch.undoneBy() != null) {
+			return false;
+		}
+		int undos = 0;
+		Long target = batch.undoes();
+		while (target != null) {
+			undos++;
+			target = history.find(target).map(ChangeBatch::undoes).orElse(null);
+		}
+		return undos % 2 == 0;
 	}
 
 	private Object current(AggregateKey key) {

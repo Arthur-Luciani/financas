@@ -27,8 +27,9 @@ import dev.financas.ledger.domain.transaction.Transaction;
  * Casos de uso das âncoras de saldo (ADR-0014, item 8): gravar uma (e recalcular o saldo de
  * abertura pela mais antiga) e listar as da conta, conferidas, com a cobertura.
  *
- * A âncora é fato (vem de uma fonte ou do usuário olhando o banco), não decisão: o lote dela fica
- * no histórico, mas não se desfaz (ADR-0016).
+ * A âncora é fato (vem de uma fonte ou do usuário olhando o banco), não decisão, e não entra no
+ * histórico. O lote dela registra a troca do saldo de abertura que ela causa (sem troca, não há
+ * lote) e não se desfaz (ADR-0016).
  */
 @Component
 public class AnchorsUseCase {

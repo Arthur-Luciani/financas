@@ -11,6 +11,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import dev.financas.history.application.TrackedAggregate;
 import dev.financas.ledger.application.LedgerAggregates;
+import dev.financas.ledger.infra.account.JdbcAccountRepository;
 import dev.financas.ledger.domain.account.AccountClass;
 import dev.financas.ledger.domain.account.AccountRef;
 import dev.financas.ledger.domain.account.AccountType;
@@ -27,17 +28,23 @@ import dev.financas.ledger.domain.transaction.Transaction;
 
 /**
  * A transação no histórico: a fotografia completa (decisões e lançamentos, com os ids) e o
- * desfazer, que grava pelo repositório de verdade (o desfazer anota as mudanças ele mesmo).
+ * desfazer, que grava pelo repositório de verdade (o desfazer anota as mudanças ele mesmo). Uma
+ * conta da fotografia pode ter deixado de existir (o desfazer da criação dela): aí o estado não
+ * volta, com o motivo.
  */
 @Component
 public class TrackedTransactions implements TrackedAggregate<Transaction> {
 
 	private final JdbcTransactionRepository transactions;
 
+	private final JdbcAccountRepository accounts;
+
 	private final JsonMapper json;
 
-	public TrackedTransactions(JdbcTransactionRepository transactions, JsonMapper json) {
+	public TrackedTransactions(JdbcTransactionRepository transactions, JdbcAccountRepository accounts,
+			JsonMapper json) {
 		this.transactions = transactions;
+		this.accounts = accounts;
 		this.json = json;
 	}
 
@@ -53,6 +60,15 @@ public class TrackedTransactions implements TrackedAggregate<Transaction> {
 
 	@Override
 	public void restore(List<Transaction> states, List<Long> removedIds) {
+		states.stream()
+			.flatMap(tx -> tx.entries().stream())
+			.map(entry -> entry.account().id())
+			.distinct()
+			.filter(id -> accounts.findById(id).isEmpty())
+			.findFirst()
+			.ifPresent(id -> {
+				throw new IllegalStateException("A conta " + id + " não existe mais: refaça antes o lote que a criou");
+			});
 		transactions.saveAll(states, removedIds);
 	}
 

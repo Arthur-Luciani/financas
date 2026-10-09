@@ -74,10 +74,31 @@ class OpeningBalanceFlowTest extends LedgerFlowTest {
 		assertThat(undo.status()).isEqualTo(409);
 		assertThat(undo.body().get("message").asString()).contains("não se desfaz");
 
-		Response join = join(opening(itau).get("id").asLong(), other);
+		long openingId = opening(itau).get("id").asLong();
+		Response join = join(openingId, other);
 		assertThat(join.status()).isEqualTo(409);
 		assertThat(join.body().get("message").asString())
-			.isEqualTo("O saldo de abertura não se junta com outra transação");
+			.isEqualTo("O saldo de abertura é calculado pela âncora e não muda à mão");
+
+		long market = category("Mercado da abertura");
+		Response classify = classify(openingId, market);
+		assertThat(classify.status()).isEqualTo(409);
+		Response split = api().post(Map.of("parts", List.of(Map.of("accountId", market, "amount", "200.00"))),
+				"/api/transactions/{id}/split", openingId);
+		assertThat(split.status()).isEqualTo(409);
+	}
+
+	@Test
+	void undoingTheCreationOfAnAccountWithAnAnchorIsRefusedWithTheReason() {
+		JsonNode created = api().post(Map.of("name", "Conta com âncora", "type", "CHECKING"), "/api/accounts").ok();
+		long account = created.get("account").get("id").asLong();
+		anchor(account, "2026-08-31", "0.00").ok();
+
+		Response undo = undo(created.get("batchId").asLong());
+
+		assertThat(undo.status()).isEqualTo(409);
+		assertThat(undo.body().get("message").asString())
+			.isEqualTo("\"Conta com âncora\" já tem âncoras de saldo e não pode ser apagada");
 	}
 
 	@Test

@@ -41,9 +41,8 @@ public class JoinTransactionsUseCase {
 		return recorder.recorded(ChangeCause.TRANSACTION, () -> {
 			Transaction tx = transactions.findExisting(id);
 			Transaction other = transactions.findExisting(otherId);
-			if (transactions.isOpeningBalance(tx) || transactions.isOpeningBalance(other)) {
-				throw new IllegalStateException("O saldo de abertura não se junta com outra transação");
-			}
+			transactions.requireNotOpeningBalance(id);
+			transactions.requireNotOpeningBalance(otherId);
 			Transaction joined = tx.join(other, ClassificationSource.MANUAL);
 			recorder.describe("Juntar 2 transações");
 			return transactions.saveAll(List.of(joined), List.of(otherId)).getFirst();

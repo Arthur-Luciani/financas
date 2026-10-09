@@ -44,6 +44,7 @@ public class ClassifyTransactionUseCase {
 	public Recorded<Transaction> classify(long id, long accountId) {
 		return recorder.recorded(ChangeCause.TRANSACTION, () -> {
 			Transaction tx = transactions.findExisting(id);
+			transactions.requireNotOpeningBalance(id);
 			Account contra = accounts.findExisting(accountId);
 			recorder.describe("Classificar: " + contra.name());
 			return transactions.save(tx.classify(contra, ClassificationSource.MANUAL));
@@ -54,6 +55,7 @@ public class ClassifyTransactionUseCase {
 	public Recorded<Transaction> split(long id, List<Part> parts) {
 		return recorder.recorded(ChangeCause.TRANSACTION, () -> {
 			Transaction tx = transactions.findExisting(id);
+			transactions.requireNotOpeningBalance(id);
 			List<Allocation> allocations = parts.stream()
 				.map(part -> new Allocation(accounts.findExisting(part.accountId()), part.amount()))
 				.toList();

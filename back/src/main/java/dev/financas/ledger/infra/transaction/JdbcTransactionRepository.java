@@ -157,6 +157,14 @@ public class JdbcTransactionRepository implements TransactionRepository {
 	}
 
 	@Override
+	public boolean isOpeningBalance(long id) {
+		return jdbc.sql("SELECT count(*) FROM ledger_transaction WHERE id = :id AND opening_balance_of IS NOT NULL")
+			.param("id", id)
+			.query(Integer.class)
+			.single() > 0;
+	}
+
+	@Override
 	public Transaction saveOpeningBalance(long accountId, Transaction opening) {
 		Transaction saved = save(opening);
 		jdbc.sql("UPDATE ledger_transaction SET opening_balance_of = :account WHERE id = :id")

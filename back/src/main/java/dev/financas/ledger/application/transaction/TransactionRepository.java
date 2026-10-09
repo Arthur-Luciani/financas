@@ -28,12 +28,18 @@ public interface TransactionRepository {
 	}
 
 	/** É o saldo de abertura de alguma conta? */
-	default boolean isOpeningBalance(Transaction transaction) {
-		return transaction.facts()
-			.stream()
-			.anyMatch(fact -> findOpeningBalance(fact.account().id())
-				.filter(opening -> opening.id().equals(transaction.id()))
-				.isPresent());
+	boolean isOpeningBalance(long id);
+
+	/**
+	 * O saldo de abertura é calculado pela âncora (ADR-0014, item 8): não se classifica, divide nem
+	 * junta à mão.
+	 *
+	 * @throws IllegalStateException se a transação é um saldo de abertura
+	 */
+	default void requireNotOpeningBalance(long id) {
+		if (isOpeningBalance(id)) {
+			throw new IllegalStateException("O saldo de abertura é calculado pela âncora e não muda à mão");
+		}
 	}
 
 	/**

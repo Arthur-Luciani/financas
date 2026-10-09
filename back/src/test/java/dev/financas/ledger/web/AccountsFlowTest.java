@@ -126,6 +126,13 @@ class AccountsFlowTest extends LedgerFlowTest {
 		assertThat(unreadable.body().get("code").asString()).isEqualTo("INVALID");
 		assertThat(onACategory.status()).isEqualTo(400);
 		assertThat(onACategory.body().get("message").asString()).isEqualTo("Lançamento de fato só numa conta acompanhada");
+
+		Response noRoute = api().get("/api/nada-aqui");
+		Response wrongMethod = api().patch(Map.of(), "/api/history");
+		assertThat(noRoute.status()).isEqualTo(404);
+		assertThat(noRoute.body().get("code").asString()).isEqualTo("NOT_FOUND");
+		assertThat(wrongMethod.status()).isEqualTo(405);
+		assertThat(wrongMethod.body().get("code").asString()).isEqualTo("INVALID");
 	}
 
 	private static List<String> names(JsonNode accounts) {

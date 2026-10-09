@@ -29,9 +29,9 @@ import dev.financas.ledger.infra.transaction.TrackedTransactions;
  */
 class SnapshotRoundTripTest {
 
-	private final TrackedTransactions transactions = new TrackedTransactions(null, TestDatabase.JSON);
+	private final TrackedTransactions transactions = new TrackedTransactions(null, null, TestDatabase.JSON);
 
-	private final TrackedAccounts accounts = new TrackedAccounts(null, null, TestDatabase.JSON);
+	private final TrackedAccounts accounts = new TrackedAccounts(null, null, null, TestDatabase.JSON);
 
 	@Test
 	void aTransactionWithEverythingComesBackEqual() {

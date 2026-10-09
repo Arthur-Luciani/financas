@@ -112,6 +112,46 @@ class ClassifyFlowTest extends LedgerFlowTest {
 	}
 
 	@Test
+	void theConflictListsOnlyTheLaterBatchesThatStillHaveEffect() {
+		long sicredi = checking("Sicredi");
+		long id = record(sicredi, "-15.00", "2026-08-16").get("transaction").get("id").asLong();
+		long first = edit(id, "Primeiro");
+		long second = edit(id, "Segundo");
+		long third = edit(id, "Terceiro");
+		undo(third).ok();
+
+		Response conflict = undo(first);
+
+		assertThat(conflict.status()).isEqualTo(409);
+		assertThat(list(conflict.body().get("conflicts"))).extracting(b -> b.get("id").asLong())
+			.containsExactly(second);
+		assertThat(conflict.body().get("message").asString()).isEqualTo("Algo deste lote mudou depois. Desfaça antes: Editar: nome Segundo");
+	}
+
+	@Test
+	void redoingAClassificationIntoACategoryThatNoLongerExistsIsRefusedWithTheReason() {
+		long banrisul = checking("Banrisul");
+		JsonNode created = api().post(Map.of("name", "Passageira", "type", "CATEGORY", "klass", "EXPENSE"),
+				"/api/accounts").ok();
+		long category = created.get("account").get("id").asLong();
+		long id = record(banrisul, "-40.00", "2026-08-17").get("transaction").get("id").asLong();
+		long classified = classify(id, category).ok().get("batchId").asLong();
+		long unclassified = undo(classified).ok().get("batchId").asLong();
+		undo(created.get("batchId").asLong()).ok();
+
+		Response redo = undo(unclassified);
+
+		assertThat(redo.status()).isEqualTo(409);
+		assertThat(redo.body().get("message").asString())
+			.isEqualTo("A conta " + category + " não existe mais: refaça antes o lote que a criou");
+		assertThat(transaction(id).get("pending").asBoolean()).isTrue();
+	}
+
+	private long edit(long id, String title) {
+		return api().patch(Map.of("title", title), "/api/transactions/{id}", id).ok().get("batchId").asLong();
+	}
+
+	@Test
 	void splittingInTwoCategoriesAndUndoing() {
 		long bradesco = checking("Bradesco");
 		long food = category("Comida");

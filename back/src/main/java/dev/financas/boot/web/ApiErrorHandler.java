@@ -7,8 +7,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -21,15 +23,16 @@ import dev.financas.history.web.BatchView;
  * As respostas de erro da API do app novo, num formato só: {@code {"code": "...", "message": "..."}},
  * com a mensagem em português. O domínio lança {@link IllegalArgumentException} para entrada
  * inválida (400) e {@link IllegalStateException} para estado que não permite (409), já com a
- * mensagem para o usuário.
+ * mensagem para o usuário. O resto é erro do servidor: 500 com uma mensagem genérica, e o detalhe
+ * no log.
  */
 @RestControllerAdvice
 public class ApiErrorHandler {
 
 	private static final Logger log = LoggerFactory.getLogger(ApiErrorHandler.class);
 
-	@ExceptionHandler({ IllegalArgumentException.class, NullPointerException.class })
-	ResponseEntity<ApiError> invalid(RuntimeException e) {
+	@ExceptionHandler(IllegalArgumentException.class)
+	ResponseEntity<ApiError> invalid(IllegalArgumentException e) {
 		return error(HttpStatus.BAD_REQUEST, ErrorCode.INVALID, e.getMessage());
 	}
 
@@ -68,7 +71,23 @@ public class ApiErrorHandler {
 			log.warn("Restrição do banco", e);
 			return error(HttpStatus.CONFLICT, ErrorCode.CONFLICT, "A gravação conflita com dados já gravados");
 		}
-		throw e;
+		return unexpected(e);
+	}
+
+	/**
+	 * O resto: as respostas de erro do próprio Spring (405, rota inexistente…) mantêm o status; o
+	 * que sobra é erro do servidor.
+	 */
+	@ExceptionHandler(Exception.class)
+	ResponseEntity<ApiError> unexpected(Exception e) {
+		if (e instanceof ErrorResponse response && response.getStatusCode().is4xxClientError()) {
+			HttpStatusCode status = response.getStatusCode();
+			return status.value() == HttpStatus.NOT_FOUND.value()
+					? error(HttpStatus.NOT_FOUND, ErrorCode.NOT_FOUND, "Recurso não encontrado")
+					: ResponseEntity.status(status).body(new ApiError(ErrorCode.INVALID, "Requisição inválida"));
+		}
+		log.error("Erro inesperado na API", e);
+		return error(HttpStatus.INTERNAL_SERVER_ERROR, ErrorCode.INTERNAL, "Erro inesperado no servidor");
 	}
 
 	private static ResponseEntity<ApiError> error(HttpStatus status, ErrorCode code, String message) {
@@ -84,7 +103,9 @@ public class ApiErrorHandler {
 		/** O estado não permite (409). */
 		CONFLICT,
 		/** O lote não pode ser desfeito: algo dele mudou depois (409, com os lotes). */
-		UNDO_CONFLICT
+		UNDO_CONFLICT,
+		/** Erro do servidor (500): o detalhe está no log. */
+		INTERNAL
 	}
 
 	public record ApiError(ErrorCode code, String message) {

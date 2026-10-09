@@ -17,11 +17,13 @@ import dev.financas.ledger.domain.account.AccountType;
 import dev.financas.ledger.domain.account.BankDetails;
 import dev.financas.ledger.domain.account.ChartOfAccounts;
 import dev.financas.ledger.domain.account.SystemAccount;
+import dev.financas.ledger.infra.balance.JdbcBalanceAssertionRepository;
 import dev.financas.ledger.infra.transaction.JdbcTransactionRepository;
 
 /**
  * A conta no histórico. O desfazer passa pelas regras do plano de contas: o nome que volta não pode
- * ter sido tomado por outra conta, e a conta criada só sai se não tem lançamentos nem subcontas.
+ * ter sido tomado por outra conta, e a conta criada só sai se não tem lançamentos, âncoras nem
+ * subcontas.
  */
 @Component
 public class TrackedAccounts implements TrackedAggregate<Account> {
@@ -30,11 +32,15 @@ public class TrackedAccounts implements TrackedAggregate<Account> {
 
 	private final JdbcTransactionRepository transactions;
 
+	private final JdbcBalanceAssertionRepository anchors;
+
 	private final JsonMapper json;
 
-	public TrackedAccounts(JdbcAccountRepository accounts, JdbcTransactionRepository transactions, JsonMapper json) {
+	public TrackedAccounts(JdbcAccountRepository accounts, JdbcTransactionRepository transactions,
+			JdbcBalanceAssertionRepository anchors, JsonMapper json) {
 		this.accounts = accounts;
 		this.transactions = transactions;
+		this.anchors = anchors;
 		this.json = json;
 	}
 
@@ -58,6 +64,10 @@ public class TrackedAccounts implements TrackedAggregate<Account> {
 			Account account = accounts.findById(id).orElseThrow();
 			if (transactions.hasEntries(id)) {
 				throw new IllegalStateException("\"" + account.name() + "\" já tem lançamentos e não pode ser apagada");
+			}
+			if (!anchors.findByAccount(id).isEmpty()) {
+				throw new IllegalStateException(
+						"\"" + account.name() + "\" já tem âncoras de saldo e não pode ser apagada");
 			}
 			if (accounts.findAll().stream().anyMatch(other -> Objects.equals(other.parentId(), id))) {
 				throw new IllegalStateException("\"" + account.name() + "\" tem subcontas e não pode ser apagada");

@@ -1,7 +1,6 @@
 package dev.financas.ledger.application.account;
 
 import java.time.LocalDate;
-import java.util.Objects;
 
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -56,7 +55,9 @@ public class CreateAccountUseCase {
 		if (command.parentId() != null) {
 			return Account.childOf(accounts.findExisting(command.parentId()), command.name(), position);
 		}
-		Objects.requireNonNull(command.type(), "Informe o tipo da conta");
+		if (command.type() == null) {
+			throw new IllegalArgumentException("Informe o tipo da conta");
+		}
 		if (command.type() == AccountType.CATEGORY) {
 			if (command.klass() == null) {
 				throw new IllegalArgumentException("Informe se a categoria é de despesa ou de receita");

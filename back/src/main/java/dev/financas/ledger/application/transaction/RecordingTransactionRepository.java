@@ -86,6 +86,11 @@ public class RecordingTransactionRepository implements TransactionRepository {
 	}
 
 	@Override
+	public boolean isOpeningBalance(long id) {
+		return delegate.isOpeningBalance(id);
+	}
+
+	@Override
 	public BigDecimal balance(long accountId, LocalDate date, BalanceMode mode) {
 		return delegate.balance(accountId, date, mode);
 	}

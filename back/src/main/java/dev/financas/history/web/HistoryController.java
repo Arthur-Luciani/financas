@@ -36,7 +36,7 @@ class HistoryController {
 		return new UndoResponse(undoBatch.execute(id));
 	}
 
-	/** @param batchId o lote do desfazer (desfazê-lo é refazer) */
-	record UndoResponse(long batchId) {
+	/** @param batchId o lote do desfazer (desfazê-lo é refazer); nulo se nada mudou */
+	record UndoResponse(Long batchId) {
 	}
 }
