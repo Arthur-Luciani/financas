@@ -2,6 +2,7 @@ package dev.financas.ledger.application.transaction;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -32,10 +33,25 @@ public interface TransactionRepository {
 	 * @return a transação como ficou gravada
 	 * @throws IllegalStateException se um lançamento de fato sairia sem ir para outra transação
 	 */
-	Transaction save(Transaction transaction);
+	default Transaction save(Transaction transaction) {
+		return saveAll(List.of(transaction), List.of()).getFirst();
+	}
+
+	/**
+	 * Grava e apaga transações de uma vez, como juntar (grava a que fica, apaga a absorvida) e
+	 * separar (grava as partes). Um lançamento de fato pode mudar de transação, desde que as duas
+	 * estejam nesta gravação; nenhum estado intermediário é lido.
+	 *
+	 * @return as transações gravadas, na ordem de {@code transactions}
+	 * @throws IllegalStateException se um fato sairia sem ir para outra transação, ou viria de uma
+	 *                               transação fora desta gravação
+	 */
+	List<Transaction> saveAll(List<Transaction> transactions, Collection<Long> deletedIds);
 
 	/** Apaga a transação e os lançamentos que ainda estão nela. */
-	void delete(long id);
+	default void delete(long id) {
+		saveAll(List.of(), List.of(id));
+	}
 
 	/** A transação que é o saldo de abertura da conta, se houver. */
 	Optional<Transaction> findOpeningBalance(long accountId);

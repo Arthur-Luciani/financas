@@ -1,0 +1,106 @@
+package dev.financas.ledger.application.transaction;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.context.annotation.Primary;
+import org.springframework.stereotype.Component;
+
+import dev.financas.history.application.ChangeRecorder;
+import dev.financas.history.domain.AggregateKey;
+import dev.financas.ledger.application.LedgerAggregates;
+import dev.financas.ledger.domain.balance.BalanceMode;
+import dev.financas.ledger.domain.transaction.Transaction;
+
+/**
+ * O repositório de transações que os casos de uso recebem: grava pelo de verdade e anota no
+ * histórico o antes e o depois de cada transação envolvida (ADR-0010, ADR-0016). O antes e o
+ * depois são relidos do banco, nunca tirados do objeto em memória, para o desfazer comparar
+ * estados lidos do mesmo jeito.
+ */
+@Primary
+@Component
+public class RecordingTransactionRepository implements TransactionRepository {
+
+	private final TransactionRepository delegate;
+
+	private final ChangeRecorder recorder;
+
+	public RecordingTransactionRepository(@Qualifier("jdbcTransactionRepository") TransactionRepository delegate,
+			ChangeRecorder recorder) {
+		this.delegate = delegate;
+		this.recorder = recorder;
+	}
+
+	@Override
+	public List<Transaction> saveAll(List<Transaction> transactions, Collection<Long> deletedIds) {
+		Set<Long> involved = new LinkedHashSet<>();
+		transactions.stream().map(Transaction::id).filter(Objects::nonNull).forEach(involved::add);
+		involved.addAll(deletedIds);
+		Map<Long, Transaction> before = new LinkedHashMap<>();
+		for (long id : involved) {
+			before.put(id, delegate.findById(id).orElse(null));
+		}
+		List<Transaction> saved = delegate.saveAll(transactions, deletedIds);
+		saved.forEach(tx -> involved.add(tx.id()));
+		for (long id : involved) {
+			recorder.changed(key(id), before.get(id), delegate.findById(id).orElse(null));
+		}
+		return saved;
+	}
+
+	@Override
+	public Transaction saveOpeningBalance(long accountId, Transaction opening) {
+		Transaction saved = delegate.saveOpeningBalance(accountId, opening);
+		recorder.changed(key(saved.id()), null, saved);
+		return saved;
+	}
+
+	@Override
+	public Optional<Transaction> findById(long id) {
+		return delegate.findById(id);
+	}
+
+	@Override
+	public List<Transaction> findByPeriod(LocalDate from, LocalDate to, Long accountId) {
+		return delegate.findByPeriod(from, to, accountId);
+	}
+
+	@Override
+	public List<Transaction> findByAccount(long accountId) {
+		return delegate.findByAccount(accountId);
+	}
+
+	@Override
+	public Optional<Transaction> findOpeningBalance(long accountId) {
+		return delegate.findOpeningBalance(accountId);
+	}
+
+	@Override
+	public BigDecimal balance(long accountId, LocalDate date, BalanceMode mode) {
+		return delegate.balance(accountId, date, mode);
+	}
+
+	@Override
+	public boolean hasEntries(long accountId) {
+		return delegate.hasEntries(accountId);
+	}
+
+	@Override
+	public boolean hasEntriesAfter(long accountId, LocalDate date) {
+		return delegate.hasEntriesAfter(accountId, date);
+	}
+
+	private static AggregateKey key(long id) {
+		return new AggregateKey(LedgerAggregates.TRANSACTION, id);
+	}
+}

@@ -100,15 +100,14 @@ class JdbcTransactionRepositoryTest {
 		Transaction in = save(savings, "500.00", DAY.plusDays(1));
 		long inFactId = in.facts().getFirst().id();
 
-		Transaction joined = transactions.save(out.join(in, MANUAL));
-		transactions.delete(in.id());
+		Transaction joined = transactions.saveAll(List.of(out.join(in, MANUAL)), List.of(in.id())).getFirst();
 
 		assertThat(joined.facts()).extracting(Entry::id).contains(inFactId);
 		assertThat(transactions.findById(in.id())).isEmpty();
 
-		List<Transaction> parts = joined.separate(suspense);
-		Transaction second = transactions.save(parts.get(1));
-		Transaction first = transactions.save(parts.get(0));
+		List<Transaction> parts = transactions.saveAll(joined.separate(suspense), List.of());
+		Transaction first = parts.get(0);
+		Transaction second = parts.get(1);
 
 		assertThat(second.facts()).extracting(Entry::id).containsExactly(inFactId);
 		assertThat(first.facts()).extracting(Entry::id).containsExactly(out.facts().getFirst().id());
@@ -129,11 +128,21 @@ class JdbcTransactionRepositoryTest {
 	void aFactNeverLeavesATransactionWithoutGoingToAnother() {
 		Transaction out = save(checking, "-500.00", DAY);
 		Transaction in = save(savings, "500.00", DAY);
-		Transaction joined = transactions.save(out.join(in, MANUAL));
+		Transaction joined = transactions.saveAll(List.of(out.join(in, MANUAL)), List.of(in.id())).getFirst();
 		Transaction onlyTheFirstPart = joined.separate(suspense).getFirst();
 
 		assertThatThrownBy(() -> transactions.save(onlyTheFirstPart)).isInstanceOf(IllegalStateException.class)
 			.hasMessageContaining("fatos não se apagam");
+	}
+
+	@Test
+	void aFactDoesNotComeFromATransactionOutsideTheSave() {
+		Transaction out = save(checking, "-500.00", DAY);
+		Transaction in = save(savings, "500.00", DAY);
+
+		assertThatThrownBy(() -> transactions.save(out.join(in, MANUAL))).isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("não faz parte desta gravação");
+		assertThat(transactions.findById(in.id())).contains(in);
 	}
 
 	@Test
@@ -172,8 +181,7 @@ class JdbcTransactionRepositoryTest {
 		save(checking, "0.57", LocalDate.of(2026, 8, 31));
 		Transaction out = save(checking, "-500.00", LocalDate.of(2026, 8, 10));
 		Transaction in = save(savings, "500.00", LocalDate.of(2026, 8, 12));
-		transactions.save(out.join(in, MANUAL));
-		transactions.delete(in.id());
+		transactions.saveAll(List.of(out.join(in, MANUAL)), List.of(in.id()));
 		List<Transaction> all = transactions.findByPeriod(LocalDate.of(2000, 1, 1), LocalDate.of(2100, 1, 1), null);
 
 		for (Account account : List.of(checking, savings, suspense, market)) {

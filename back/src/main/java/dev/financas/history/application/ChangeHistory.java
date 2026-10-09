@@ -1,0 +1,49 @@
+package dev.financas.history.application;
+
+import java.time.Instant;
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+
+import dev.financas.history.domain.AggregateKey;
+import dev.financas.history.domain.ChangeBatch;
+import dev.financas.history.domain.ChangeCause;
+import dev.financas.history.domain.OpenBatch;
+
+/** Port do histórico, só de inclusão (ADR-0010, ADR-0016). */
+public interface ChangeHistory {
+
+	/** Grava o lote e as mudanças dele; devolve o id do lote. */
+	long save(Instant at, OpenBatch batch);
+
+	/** Os lotes mais recentes, do mais novo para o mais velho. */
+	List<BatchSummary> recent(int limit);
+
+	/** Os lotes que mexeram no agregado, do mais novo para o mais velho (a linha do tempo). */
+	List<BatchSummary> touching(AggregateKey key);
+
+	/** Um lote com o antes e o depois de tudo o que ele mudou. */
+	Optional<ChangeBatch> find(long batchId);
+
+	/**
+	 * Os lotes depois de {@code batchId} que mexeram nestes agregados, do mais novo para o mais
+	 * velho: o que precisa ser desfeito antes (conflito).
+	 */
+	List<BatchSummary> laterTouching(long batchId, Collection<AggregateKey> keys);
+
+	/**
+	 * Um lote na lista.
+	 *
+	 * @param changeCount quantos agregados ele mudou
+	 * @param undoes      o lote que este desfaz; nulo se não é um desfazer
+	 * @param undoneBy    o lote que desfez este; nulo se não foi desfeito
+	 */
+	record BatchSummary(long id, Instant at, ChangeCause cause, String summary, int changeCount, Long undoes,
+			Long undoneBy) {
+
+		/** Ainda dá para desfazer (sem olhar conflito): não foi desfeito e a causa permite. */
+		public boolean undoable() {
+			return undoneBy == null && cause.undoable();
+		}
+	}
+}

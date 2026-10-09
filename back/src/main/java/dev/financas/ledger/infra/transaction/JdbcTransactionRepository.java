@@ -5,10 +5,12 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.UnaryOperator;
@@ -83,35 +85,70 @@ public class JdbcTransactionRepository implements TransactionRepository {
 				spec -> spec.param("account", accountId));
 	}
 
+	/**
+	 * Em duas passadas: primeiro grava cada transação e os seus lançamentos (o fato que veio de
+	 * outra muda de {@code transaction_id}); depois apaga, em cada uma, as contrapartidas que saíram,
+	 * e por fim as transações apagadas com o que sobrou nelas. Entre as passadas uma transação pode
+	 * não fechar; por isso nada é lido no meio.
+	 */
 	@Override
-	public Transaction save(Transaction transaction) {
-		long id = saveHeader(transaction);
+	public List<Transaction> saveAll(List<Transaction> transactions, Collection<Long> deletedIds) {
+		Set<Long> involved = new HashSet<>(deletedIds);
+		transactions.stream().map(Transaction::id).filter(Objects::nonNull).forEach(involved::add);
+		for (Transaction tx : transactions) {
+			requireNoEntryFromOutside(tx, involved);
+		}
+		Map<Long, Set<Long>> kept = new LinkedHashMap<>();
+		for (Transaction tx : transactions) {
+			long id = saveHeader(tx);
+			Set<Long> entryIds = new HashSet<>();
+			for (Entry entry : tx.entries()) {
+				entryIds.add(saveEntry(id, entry));
+			}
+			kept.put(id, entryIds);
+		}
+		kept.forEach(this::removeEntriesThatLeft);
+		for (long id : deletedIds) {
+			jdbc.sql("DELETE FROM entry WHERE transaction_id = :id").param("id", id).update();
+			jdbc.sql("DELETE FROM ledger_transaction WHERE id = :id").param("id", id).update();
+		}
+		return kept.keySet().stream().map(id -> findById(id).orElseThrow()).toList();
+	}
+
+	/** O lançamento que já está gravado em outra transação só muda se ela também está nesta gravação. */
+	private void requireNoEntryFromOutside(Transaction tx, Set<Long> involved) {
+		for (Entry entry : tx.entries()) {
+			if (entry.id() == null) {
+				continue;
+			}
+			Optional<Long> owner = jdbc.sql("SELECT transaction_id FROM entry WHERE id = :id")
+				.param("id", entry.id())
+				.query(Long.class)
+				.optional();
+			if (owner.isPresent() && !owner.get().equals(tx.id()) && !involved.contains(owner.get())) {
+				throw new IllegalStateException("O lançamento " + entry.id() + " está na transação " + owner.get()
+						+ ", que não faz parte desta gravação");
+			}
+		}
+	}
+
+	/** Apaga as contrapartidas que saíram da transação; um fato nunca sai sem ir para outra. */
+	private void removeEntriesThatLeft(long transactionId, Set<Long> kept) {
 		Map<Long, EntryRole> current = new LinkedHashMap<>();
 		jdbc.sql("SELECT id, role FROM entry WHERE transaction_id = :tx")
-			.param("tx", id)
+			.param("tx", transactionId)
 			.query((rs, i) -> current.put(rs.getLong("id"), EntryRole.valueOf(rs.getString("role"))))
 			.list();
-		Set<Long> kept = new HashSet<>();
-		for (Entry entry : transaction.entries()) {
-			kept.add(saveEntry(id, entry));
-		}
 		for (Map.Entry<Long, EntryRole> row : current.entrySet()) {
 			if (kept.contains(row.getKey())) {
 				continue;
 			}
 			if (row.getValue() == EntryRole.FACT) {
-				throw new IllegalStateException("O lançamento de fato " + row.getKey()
-						+ " sairia da transação " + id + " sem ir para outra: fatos não se apagam");
+				throw new IllegalStateException("O lançamento de fato " + row.getKey() + " sairia da transação "
+						+ transactionId + " sem ir para outra: fatos não se apagam");
 			}
 			jdbc.sql("DELETE FROM entry WHERE id = :id").param("id", row.getKey()).update();
 		}
-		return findById(id).orElseThrow();
-	}
-
-	@Override
-	public void delete(long id) {
-		jdbc.sql("DELETE FROM entry WHERE transaction_id = :id").param("id", id).update();
-		jdbc.sql("DELETE FROM ledger_transaction WHERE id = :id").param("id", id).update();
 	}
 
 	@Override
