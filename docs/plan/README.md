@@ -8,7 +8,7 @@ Cada fase é executada numa **sessão nova** do Claude Code com o [prompt padrã
 
 | Fase | Arquivo | Depende de | Status |
 |---|---|---|---|
-| R0 Fundação | [R0-fundacao.md](R0-fundacao.md) | — | ⬜ |
+| R0 Fundação | [R0-fundacao.md](R0-fundacao.md) | — | ✅ |
 | R1 Livro: domínio | [R1-livro-dominio.md](R1-livro-dominio.md) | R0 | ⬜ |
 | R2 Livro: persistência, API e histórico | [R2-livro-persistencia-historico.md](R2-livro-persistencia-historico.md) | R1 | ⬜ |
 | R3 Classificação | [R3-classificacao.md](R3-classificacao.md) | R2 | ⬜ |

@@ -55,16 +55,16 @@ Qualquer domínio (R1 em diante), front do app novo (R6), mudar o jar para o app
 script de atualização no PC (servidor caseiro).
 
 ## Checklist
-- [ ] `ci.yml` (build + testes) e `pr-title` funcionando num PR real
-- [ ] `release.yml` + config do release-please + manifest + `CHANGELOG.md`
-- [ ] versão sem `-SNAPSHOT` no `pom.xml` e no `package.json`, controlada pelo release-please
-- [ ] `CofreApplication` + configuração própria + `cofre.db` + Flyway `db/cofre`
-- [ ] datasource, conversões, `Clock` e backup antes de migrar portados para `boot.infra`
-- [ ] `/api/health` do app novo
-- [ ] jqwik + ArchUnit + regras de arquitetura
-- [ ] banco-modelo de teste + base de teste de fluxo + teste de exemplo
-- [ ] app atual intacto: `subir-financas.bat` e todos os testes antigos verdes
-- [ ] README (desenvolvimento) e handoff
+- [x] `ci.yml` (build + testes) e `pr-title` funcionando num PR real
+- [x] `release.yml` + config do release-please + manifest + `CHANGELOG.md`
+- [x] versão sem `-SNAPSHOT` no `pom.xml` e no `package.json`, controlada pelo release-please
+- [x] `CofreApplication` + configuração própria + `cofre.db` + Flyway `db/cofre`
+- [x] datasource, conversões, `Clock` e backup antes de migrar portados para `boot.infra`
+- [x] `/api/health` do app novo
+- [x] jqwik + ArchUnit + regras de arquitetura
+- [x] banco-modelo de teste + base de teste de fluxo + teste de exemplo
+- [x] app atual intacto: `subir-financas.bat` e todos os testes antigos verdes
+- [x] README (desenvolvimento) e handoff
 
 ## Critério de pronto
 - O PR desta fase passa no CI (build + testes + título) e é mergeado por squash.
@@ -76,4 +76,86 @@ script de atualização no PC (servidor caseiro).
   `mvn install`.
 
 ## Handoff
-_(preencher ao terminar a fase: feito, pendente, decisões, pegadinhas, pendências descobertas)_
+
+**Feito**
+- Processo: `ci.yml` (`mvn -B install` com JDK 25 Temurin, cache do Maven e de
+  `back/target/frontend-tools` + `~/.npm`; concorrência por ref; job `pr-title`), `release.yml`
+  (release-please + job que monta o jar e anexa `financas-X.Y.Z.jar` e `.sha256`),
+  `release-please-config.json`, `.release-please-manifest.json` (`0.0.0`), `CHANGELOG.md`.
+  Versão `0.0.0` (nada lançado ainda) no `pom.xml` (marcador `x-release-please-version`, sem
+  `-SNAPSHOT`) e no `front/package.json` e `package-lock.json`; o PR de release leva tudo a `0.1.0`.
+- Repositório no GitHub alinhado ao stemma: só squash merge, branch apagada no merge, Actions
+  pode criar PR (sem isso o release-please não abre o PR de release).
+- App novo: `dev.financas.boot.CofreApplication` (varre só os pacotes novos;
+  `@EnableJdbcRepositories` nos `*.infra` novos), `cofre.yml` (porta 8082,
+  `cofre.data.db-path` = `~/.financas/cofre.db`, Flyway em `db/cofre`), `db/cofre/V1__baseline.sql`
+  (só comentário). `boot.infra.config` portado do v0: `CofreDataProperties`, `DataSourceConfig`
+  (WAL, `busy_timeout` 5 s, `foreign_keys`), `SqliteJdbcDialect`, `JdbcConfig`, `ClockConfig`,
+  `DatabaseBackup` + `BackupBeforeMigrate` (prefixo `cofre-`, horário do nome em UTC, `Clock`
+  injetado, migrações repetíveis tratadas).
+- `GET /api/health` → `{"status":"ok","version":"0.0.0","db":"1"}` (`GetHealthUseCase` + port
+  `SystemStatus`, implementado com o `build-info` do Maven e o Flyway).
+- Testes: `ArchitectureTest` (8 regras, ADR-0015 item 4; conferidas no vermelho com classes
+  plantadas), `TemplateDatabase` + `FlowTest`, `HealthFlowTest`, `JdbcConversionsTest` (ida e
+  volta pelo Spring Data JDBC), `DatabaseBackupTest`, `BackupBeforeMigrateTest`,
+  `DataSourceConfigTest`, `MoneyAsTextPropertyTest` e `InstantAsTextPropertyTest` (jqwik).
+- `subir-cofre-dev.bat`.
+
+**Critério de pronto, verificado**
+- `mvn install` local: 105 testes do back (81 do v0 + 24 novos) e 52 do front, verdes, em ~1 min.
+- App novo pelo jar na 8082: criou e migrou `~/.financas/cofre.db` (V1), `/api/health` respondeu.
+- App atual pelo jar na 8081 com o `financas.db`: subiu e respondeu `/api/categories`.
+- CI e release: ver o PR desta fase; o PR de release `0.1.0` e a GitHub Release só existem depois
+  do merge (registrados num PR `docs:` à parte, se algo mudar).
+
+**Medidas**
+- Teste de fluxo: o primeiro contexto do `CofreApplication` sobe em ~2,3 s (JVM fria); os
+  seguintes em ~0,6 s. `HealthFlowTest` inteiro: ~1 s. Um contexto por classe (`AFTER_CLASS`).
+
+**Decisões**
+- Configuração própria por `spring.config.name=cofre` (`CofreApplication.CONFIG`), não por perfil:
+  um perfil herdaria o `application.yml` do v0 (porta, banco, Flyway).
+- release-please com manifest `0.0.0` + `initial-version: 0.1.0` (o plano dizia manifest `0.1.0`).
+  Uma versão diferente de `0.0.0` no manifest é tratada como já lançada (a primeira release sairia
+  `0.2.0`); com `0.0.0` e sem `initial-version`, sairia `1.0.0` (o que aconteceu no stemma).
+  `bootstrap-sha` = `c6ee03a` (topo da `main` antes desta fase).
+- `ledger` pode depender de `history` ("todos podem usar history", CLAUDE.md).
+- Enums vão pelo nome sem conversor: o Spring Data JDBC já faz isso (o v0 tinha um par por enum,
+  desnecessário; o `JdbcConversionsTest` cobre).
+- Health como caso de uso + port (`SystemStatus`), para o `web` só chamar `application`.
+- `Instant` gravado com 9 casas fixas na fração (`2026-10-09T17:30:00.000000000Z`): a ordem do
+  texto é a ordem do tempo, e o SQL do histórico (R2) pode ordenar e comparar. O `ISO_INSTANT` do
+  v0 omite a fração zero e quebra a ordem.
+- Nome do backup com o horário em UTC (`cofre-20261009-173000-000Z-antes-V2.db`), para a limpeza
+  dos 5 mais recentes não errar no horário de verão. O release roda os testes ao montar o jar.
+- Fora da R0, apesar de listados em `referencia-v1.md` como R0: fallback da SPA e filtro de
+  cache do `index.html` (R6/R7, quando o front novo existir) e o `GlobalExceptionHandler` (R2,
+  com a primeira validação de entrada).
+
+**Pegadinhas**
+- Ao subir o app atual pela primeira vez nesta fase, o `financas.db` real migrou de V15 para V16
+  (migração do commit `7c5ed34`, que ainda não tinha rodado no banco). O backup automático
+  `financas-20261009-145539-685-antes-V16.db` foi feito, e o mais antigo (`antes-V10`) saiu pela
+  regra dos 5.
+- Os dois apps compartilham `~/.financas/backups/`: cada um só limpa os do seu prefixo
+  (`financas-` e `cofre-`).
+- O app novo na 8082 também serve o `static/` do front atual em `/` (vem no classpath do jar).
+  Inofensivo; some quando a R6/R7 resolverem a SPA.
+- `@DynamicPropertySource` chama o fornecedor do valor a cada leitura da propriedade: a cópia do
+  banco-modelo é feita no corpo do método (uma vez por contexto), nunca no fornecedor.
+- jqwik 1.10.1 é feito para o JUnit Platform 1.14, mas roda no JUnit 6 do Boot 4.1 (verificado
+  com uma propriedade que falha de propósito). Ao atualizar o Boot ou o jqwik, rodar um teste de
+  propriedade quebrado para ver se o motor ainda é descoberto.
+- O jqwik grava `back/.jqwik-database` (no `.gitignore`).
+- PRs abertos pelo release-please (com o `GITHUB_TOKEN`) não disparam o CI; o build da release
+  roda no próprio `release.yml`.
+
+**Revisão (/code-review)**
+- Corrigido: ordem textual do `Instant`, migração repetível (`R__`) derrubando o backup, nome do
+  backup em horário local, versão do manifest, jar da release sem testes, `deleteOnExit` do
+  banco-modelo, acentos no `.bat` (UTF-8 + `chcp 65001`), teste do health dependente do build.
+- Não corrigido: `flyway.info()` a cada `/api/health` (chamada rara) e pool de conexões (o
+  `SQLiteDataSource` abre uma conexão por uso, como no v0; medir quando as leituras da R5 existirem).
+
+**Pendências descobertas**
+- Nenhuma.

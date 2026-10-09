@@ -240,3 +240,47 @@ npm start          # http://localhost:4200, com proxy de /api para :8081
   escondidos (`format.spec.ts`) e os buracos da curva da Conta (`balance-chart.spec.ts`).
 - `mvn install` roda os dois lados; `-DskipTests` pula os dois (`-Dskip.npm` pula a
   instalação e o build do front, mas não os testes dele).
+
+## Desenvolvimento
+
+O Cofre está numa reescrita lado a lado (ADR-0014 e ADR-0015; plano em `docs/plan/`). Até o
+corte (R7), o jar carrega dois apps:
+
+| | App atual (v0) | App novo |
+|---|---|---|
+| Entrada | `presentation.web.WebApplication` | `boot.CofreApplication` |
+| Configuração | `application.yml` | `cofre.yml` (`spring.config.name=cofre`) |
+| Banco | `~/.financas/financas.db`, `db/migration` | `~/.financas/cofre.db`, `db/cofre` |
+| Porta | 8081 (`subir-financas.bat`) | 8082 (`subir-cofre-dev.bat`) |
+
+O app novo responde em `GET /api/health` (`{status, version, db}`). Para outro banco:
+`-Dcofre.data.db-path=...` ou `COFRE_DATA_DBPATH`. Os backups antes de migrar vão para a mesma
+pasta `backups/`, com o prefixo `cofre-`.
+
+### Fluxo de trabalho
+
+1. Uma branch por tarefa, com o prefixo do tipo: `feat/`, `fix/`, `docs/`, `refactor/`, `test/`,
+   `chore/`, `perf/`.
+2. PR para a `main`, com título em Conventional Commits, em português (`feat: livro em partida
+   dobrada, domínio (R1)`). O CI (`.github/workflows/ci.yml`) roda o `mvn -B install` (front e
+   back, todos os testes) e confere o título.
+3. **CI verde antes do merge** (o repositório não tem proteção de branch; a regra é do
+   `CLAUDE.md`). Merge só por squash; a branch é apagada no merge.
+4. Releases pelo release-please (`.github/workflows/release.yml`): a cada merge na `main` ele
+   atualiza um PR de release com a versão (SemVer, a partir dos títulos) e o `CHANGELOG.md`. Ao
+   mergear esse PR, sai a tag `vX.Y.Z` e a GitHub Release com `financas-X.Y.Z.jar` e o SHA256. As
+   fases da reescrita saem como `0.x`; o corte é a `v1.0.0`. A versão no `pom.xml` e no
+   `front/package.json` é do release-please: não mude à mão.
+
+### Testes do app novo
+
+- **Domínio** em TDD, sem Spring nem mocks; invariantes com **jqwik** (`@Property`).
+- **Fluxos via HTTP**: estenda `boot.support.FlowTest`. Cada classe sobe o `CofreApplication`
+  numa porta aleatória, com uma cópia do banco-modelo (migrado uma vez por execução a partir de
+  `db/cofre`, em `TemplateDatabase`). SQLite de verdade, nunca H2.
+- **Arquitetura**: `ArchitectureTest` (ArchUnit) com as regras do ADR-0015, item 4.
+
+```powershell
+cd back
+mvn test -Dskip.installnodenpm -Dskip.npm -Dtest='dev.financas.boot.**'   # testes de um contexto
+```

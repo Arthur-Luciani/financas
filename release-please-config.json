@@ -1,0 +1,24 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "release-type": "simple",
+  "include-component-in-tag": false,
+  "bump-minor-pre-major": true,
+  "initial-version": "0.1.0",
+  "bootstrap-sha": "c6ee03ad065bbac1b5ee4ef49663585f82671395",
+  "packages": {
+    ".": {
+      "package-name": "financas",
+      "changelog-path": "CHANGELOG.md",
+      "extra-files": [
+        { "type": "generic", "path": "back/pom.xml" },
+        { "type": "json", "path": "front/package.json", "jsonpath": "$.version" },
+        { "type": "json", "path": "front/package-lock.json", "jsonpath": "$.version" },
+        {
+          "type": "json",
+          "path": "front/package-lock.json",
+          "jsonpath": "$.packages[''].version"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,2 @@
+-- Linha de base do Cofre novo (ADR-0014/0015). Sem tabelas ainda: o livro chega na R2.
+-- Esta migração existe para o Flyway criar o histórico e o banco nascer versionado.
