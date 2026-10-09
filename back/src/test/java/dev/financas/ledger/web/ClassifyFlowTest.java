@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
@@ -46,7 +47,7 @@ class ClassifyFlowTest extends LedgerFlowTest {
 	@Test
 	void theBalanceAlsoComesInTheSignOfTheClass() {
 		long nubank = checking("Nubank");
-		long salary = api().post(java.util.Map.of("name", "Salário", "type", "CATEGORY", "klass", "INCOME"),
+		long salary = api().post(Map.of("name", "Salário", "type", "CATEGORY", "klass", "INCOME"),
 				"/api/accounts").ok().get("account").get("id").asLong();
 		long id = record(nubank, "4100.00", "2026-08-05").get("transaction").get("id").asLong();
 		classify(id, salary).ok();
@@ -111,12 +112,63 @@ class ClassifyFlowTest extends LedgerFlowTest {
 	}
 
 	@Test
+	void splittingInTwoCategoriesAndUndoing() {
+		long bradesco = checking("Bradesco");
+		long food = category("Comida");
+		long cleaning = category("Limpeza");
+		long id = record(bradesco, "-100.00", "2026-08-14").get("transaction").get("id").asLong();
+
+		JsonNode split = api().post(Map.of("parts", List.of(Map.of("accountId", food, "amount", "70.00"),
+				Map.of("accountId", cleaning, "amount", "30.00"))), "/api/transactions/{id}/split", id).ok();
+
+		assertThat(counterAccounts(split.get("transaction"))).containsExactly(food, cleaning);
+		assertThat(balance(cleaning, "2026-08-31", "POSTED")).isEqualByComparingTo("30.00");
+
+		Response wrong = api().post(Map.of("parts", List.of(Map.of("accountId", food, "amount", "90.00"))),
+				"/api/transactions/{id}/split", id);
+		assertThat(wrong.status()).isEqualTo(400);
+		assertThat(wrong.body().get("message").asString()).isEqualTo("A divisão soma 90.00 e deveria somar 100.00");
+
+		undo(split.get("batchId").asLong()).ok();
+		assertThat(transaction(id).get("pending").asBoolean()).isTrue();
+	}
+
+	@Test
+	void titleNoteAndExtraordinaryAreDecisionsThatAreUndone() {
+		long santander = checking("Santander música");
+		long id = record(santander, "-9459.00", "2026-08-15").get("transaction").get("id").asLong();
+
+		JsonNode edited = api()
+			.patch(Map.of("title", "Bateria", "note", "parcela única", "extraordinary", true),
+					"/api/transactions/{id}", id)
+			.ok();
+
+		JsonNode tx = edited.get("transaction");
+		assertThat(tx.get("title").asString()).isEqualTo("Bateria");
+		assertThat(tx.get("note").asString()).isEqualTo("parcela única");
+		assertThat(tx.get("extraordinary").asBoolean()).isTrue();
+
+		JsonNode cleared = api().patch(Map.of("note", ""), "/api/transactions/{id}", id).ok();
+		assertThat(cleared.get("transaction").get("note").isNull()).isTrue();
+		assertThat(cleared.get("transaction").get("title").asString()).isEqualTo("Bateria");
+
+		assertThat(undo(edited.get("batchId").asLong()).status()).isEqualTo(409);
+		undo(cleared.get("batchId").asLong()).ok();
+		undo(edited.get("batchId").asLong()).ok();
+
+		JsonNode back = transaction(id);
+		assertThat(back.get("title").isNull()).isTrue();
+		assertThat(back.get("note").isNull()).isTrue();
+		assertThat(back.get("extraordinary").asBoolean()).isFalse();
+	}
+
+	@Test
 	void recordingAlreadyClassifiedIsOneBatch() {
 		long c6 = checking("C6");
 		long bakery = category("Padaria");
 
 		JsonNode recorded = api()
-			.post(java.util.Map.of("accountId", c6, "amount", "-12.50", "postedOn", "2026-08-08", "counterAccountId",
+			.post(Map.of("accountId", c6, "amount", "-12.50", "postedOn", "2026-08-08", "counterAccountId",
 					bakery), "/api/transactions")
 			.ok();
 
