@@ -122,5 +122,7 @@ cd ../front; npm test                              # testes do front (Vitest)
 
 - JDK 25: o `java` do PATH desta máquina é o 23; o Maven usa o JDK certo via `JAVA_HOME`
   (`C:\Users\Dell\.jdks\temurin-25.0.2`).
-- App atual: `subir-financas.bat` (porta 8081). App novo em dev: ver `docs/plan/R0-fundacao.md`
-  (handoff) depois que a R0 for concluída.
+- App atual: `subir-financas.bat` (porta 8081). App novo em dev: `subir-cofre-dev.bat` (porta
+  8082, mesmo jar do `mvn install`, `GET /api/health`).
+- Teste de fluxo do app novo: estenda `dev.financas.boot.support.FlowTest` (banco-modelo copiado
+  por classe, cliente HTTP em `client()`).
