@@ -39,9 +39,33 @@ class BackupBeforeMigrateTest {
 
 		List<Path> backups = list(dir.resolve("backups"));
 		assertThat(backups).hasSize(1);
-		assertThat(backups.getFirst().getFileName().toString()).isEqualTo("cofre-20261009-143000-000-antes-V2.db");
+		assertThat(backups.getFirst().getFileName().toString()).isEqualTo("cofre-20261009-173000-000Z-antes-V2.db");
 		assertThat(maxVersion(backups.getFirst())).isEqualTo("1");
 		assertThat(maxVersion(db)).isEqualTo("2");
+	}
+
+	@Test
+	void namesTheBackupAfterTheLastVersionEvenWithRepeatableMigrationsPending() throws Exception {
+		Path db = dir.resolve("cofre.db");
+		flyway(db, "classpath:db/cofre").migrate();
+
+		new BackupBeforeMigrate(dir.resolve("backups"), CLOCK).migrate(flyway(db, "classpath:db/cofre",
+				"classpath:db/cofre-backup-test", "classpath:db/cofre-backup-test-repeatable"));
+
+		assertThat(list(dir.resolve("backups"))).extracting(p -> p.getFileName().toString())
+			.containsExactly("cofre-20261009-173000-000Z-antes-V2.db");
+	}
+
+	@Test
+	void backsUpBeforeOnlyRepeatableMigrations() throws Exception {
+		Path db = dir.resolve("cofre.db");
+		flyway(db, "classpath:db/cofre").migrate();
+
+		new BackupBeforeMigrate(dir.resolve("backups"), CLOCK)
+			.migrate(flyway(db, "classpath:db/cofre", "classpath:db/cofre-backup-test-repeatable"));
+
+		assertThat(list(dir.resolve("backups"))).extracting(p -> p.getFileName().toString())
+			.containsExactly("cofre-20261009-173000-000Z-antes-repetiveis.db");
 	}
 
 	@Test

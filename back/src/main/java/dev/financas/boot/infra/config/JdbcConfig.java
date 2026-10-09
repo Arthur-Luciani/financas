@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeFormatterBuilder;
 import java.util.List;
 
 import org.springframework.context.annotation.Bean;
@@ -65,14 +66,23 @@ public class JdbcConfig {
 		}
 	}
 
+	/**
+	 * Sempre com 9 casas na fração ({@code 2026-10-09T17:30:00.000000000Z}): com largura fixa, a
+	 * ordem do texto é a ordem do tempo, e o SQL pode ordenar e comparar instantes. O
+	 * {@code ISO_INSTANT} omite a fração quando é zero, e {@code "…00Z"} ficaria depois de
+	 * {@code "…00.500Z"}.
+	 */
 	@WritingConverter
 	enum InstantToTextConverter implements Converter<Instant, String> {
 
 		INSTANCE;
 
+		private static final DateTimeFormatter FIXED_WIDTH = new DateTimeFormatterBuilder().appendInstant(9)
+			.toFormatter();
+
 		@Override
 		public String convert(Instant source) {
-			return DateTimeFormatter.ISO_INSTANT.format(source);
+			return FIXED_WIDTH.format(source);
 		}
 	}
 

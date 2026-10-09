@@ -38,8 +38,9 @@ public final class TemplateDatabase {
 			Path db = dir.resolve("cofre.db");
 			// sem WAL (o padrão do driver): ao fechar, tudo está no arquivo, e a cópia é completa
 			Flyway.configure().dataSource("jdbc:sqlite:" + db, null, null).locations("classpath:db/cofre").load().migrate();
-			db.toFile().deleteOnExit();
+			// o JVM apaga na ordem inversa do registro: o arquivo antes da pasta
 			dir.toFile().deleteOnExit();
+			db.toFile().deleteOnExit();
 			return db;
 		}
 		catch (IOException e) {

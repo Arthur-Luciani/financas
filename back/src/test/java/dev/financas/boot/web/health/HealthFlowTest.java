@@ -6,7 +6,9 @@ import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.info.BuildProperties;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.jdbc.core.JdbcTemplate;
 
@@ -21,6 +23,9 @@ class HealthFlowTest extends FlowTest {
 	@Autowired
 	private JdbcTemplate jdbc;
 
+	@Autowired
+	private ObjectProvider<BuildProperties> build;
+
 	@Test
 	void answersOkWithTheVersionAndTheSchema() {
 		Map<String, Object> health = client().get()
@@ -30,7 +35,9 @@ class HealthFlowTest extends FlowTest {
 			});
 
 		assertThat(health).containsEntry("status", "ok").containsEntry("db", "1");
-		assertThat((String) health.get("version")).matches("\\d+\\.\\d+\\.\\d+");
+		// do build do Maven; rodando da IDE sem o build-info, "dev"
+		BuildProperties properties = build.getIfAvailable();
+		assertThat(health).containsEntry("version", properties == null ? "dev" : properties.getVersion());
 	}
 
 	@Test

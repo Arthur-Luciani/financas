@@ -8,7 +8,7 @@ import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.stream.Stream;
 
@@ -28,10 +28,10 @@ class DatabaseBackupTest {
 		execute(dataSource, "CREATE TABLE t (v TEXT)", "INSERT INTO t VALUES ('futebol')");
 
 		Path backups = dir.resolve("backups");
-		LocalDateTime start = LocalDateTime.of(2026, 10, 9, 14, 0);
+		Instant start = Instant.parse("2026-10-09T14:00:00Z");
 		Path first = null;
 		for (int i = 0; i < 7; i++) {
-			Path created = DatabaseBackup.create(dataSource, backups, "antes-V" + (2 + i), start.plusMinutes(i));
+			Path created = DatabaseBackup.create(dataSource, backups, "antes-V" + (2 + i), start.plusSeconds(60L * i));
 			first = first == null ? created : first;
 		}
 		List<Path> deleted = DatabaseBackup.keepNewest(backups, 5);
@@ -40,11 +40,11 @@ class DatabaseBackupTest {
 		try (Stream<Path> left = Files.list(backups)) {
 			assertThat(left.map(p -> p.getFileName().toString()).sorted().toList()).hasSize(5)
 				.first()
-				.isEqualTo("cofre-20261009-140200-000-antes-V4.db");
+				.isEqualTo("cofre-20261009-140200-000Z-antes-V4.db");
 		}
 
 		SQLiteDataSource copy = new SQLiteDataSource();
-		copy.setUrl("jdbc:sqlite:" + backups.resolve("cofre-20261009-140600-000-antes-V8.db"));
+		copy.setUrl("jdbc:sqlite:" + backups.resolve("cofre-20261009-140600-000Z-antes-V8.db"));
 		try (Connection c = copy.getConnection(); Statement s = c.createStatement();
 				ResultSet rs = s.executeQuery("SELECT v FROM t")) {
 			assertThat(rs.next()).isTrue();

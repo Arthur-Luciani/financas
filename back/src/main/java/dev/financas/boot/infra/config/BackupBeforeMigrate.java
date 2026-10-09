@@ -2,7 +2,8 @@ package dev.financas.boot.infra.config;
 
 import java.nio.file.Path;
 import java.time.Clock;
-import java.time.LocalDateTime;
+import java.util.Arrays;
+import java.util.Objects;
 
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.MigrationInfo;
@@ -38,12 +39,24 @@ final class BackupBeforeMigrate implements FlywayMigrationStrategy {
 		MigrationInfoService info = flyway.info();
 		MigrationInfo[] pending = info.pending();
 		if (info.current() != null && pending.length > 0) {
-			String target = pending[pending.length - 1].getVersion().getVersion();
-			Path backup = DatabaseBackup.create(flyway.getConfiguration().getDataSource(), dir, "antes-V" + target,
-					LocalDateTime.now(clock));
-			log.info("Backup antes de migrar de V{} para V{}: {}", info.current().getVersion(), target, backup);
+			String label = label(pending);
+			Path backup = DatabaseBackup.create(flyway.getConfiguration().getDataSource(), dir, label, clock.instant());
+			log.info("Backup antes de migrar a partir da V{} ({}): {}", info.current().getVersion(), label, backup);
 			DatabaseBackup.keepNewest(dir, KEEP).forEach(old -> log.info("Backup antigo apagado: {}", old.getFileName()));
 		}
 		flyway.migrate();
+	}
+
+	/**
+	 * "antes-V" + a última versão pendente. Migrações repetíveis ({@code R__}) não têm versão e vêm
+	 * depois das versionadas; se só elas estão pendentes, "antes-repetiveis".
+	 */
+	private static String label(MigrationInfo[] pending) {
+		return Arrays.stream(pending)
+			.map(MigrationInfo::getVersion)
+			.filter(Objects::nonNull)
+			.reduce((first, second) -> second)
+			.map(version -> "antes-V" + version.getVersion())
+			.orElse("antes-repetiveis");
 	}
 }

@@ -43,10 +43,10 @@ jobs:
           distribution: temurin
           java-version: 25
           cache: maven
-      # os testes já rodaram no CI do merge; aqui só o jar (front incluído)
+      # com os testes: o CI do mesmo commit roda em paralelo e nada espera por ele
       - name: Montar o jar
         working-directory: back
-        run: mvn -B package -DskipTests
+        run: mvn -B package
       - name: Anexar à release
         env:
           GH_TOKEN: ${{ github.token }}

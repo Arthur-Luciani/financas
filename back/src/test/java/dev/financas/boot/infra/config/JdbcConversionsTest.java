@@ -64,7 +64,7 @@ class JdbcConversionsTest extends FlowTest {
 			.containsEntry("amount_type", "text")
 			.containsEntry("day", "2026-10-09")
 			.containsEntry("period", "2026-10")
-			.containsEntry("at", "2026-10-09T17:30:00Z")
+			.containsEntry("at", "2026-10-09T17:30:00.000000000Z")
 			.containsEntry("flag", 1)
 			.containsEntry("flag_type", "integer")
 			.containsEntry("kind", "EXPENSE");
