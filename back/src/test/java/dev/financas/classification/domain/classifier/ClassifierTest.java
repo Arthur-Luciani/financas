@@ -111,6 +111,22 @@ class ClassifierTest {
 		}
 
 		@Test
+		void archivingKeepsWhatIsAlreadyInTheAccountButNewOnesSkipIt() {
+			Rule restaurants = new Rule(1L, 1, true, Rule.Conditions.builder().payee(3L).build(),
+					new Rule.Actions(null, plano.restaurantes.id(), false));
+			Transaction before = classifier(List.of(matheus), List.of(restaurants)).apply(out("10.00", "Matheus Henrique"));
+			List<Account> contas = new ArrayList<>(plano.contas());
+			contas.replaceAll(conta -> conta.equals(plano.restaurantes) ? conta.archive() : conta);
+			Classifier archived = Classifier.of(new Payees(List.of(matheus)), List.of(restaurants), contas);
+
+			// o que já está na categoria continua no histórico
+			assertThat(archived.apply(before)).isSameAs(before);
+			// o que chega depois não vai para ela: cai na conta padrão do favorecido
+			assertThat(archived.decide(out("20.00", "Matheus Henrique")).map(Decision::account))
+				.contains(plano.pessoas);
+		}
+
+		@Test
 		void theAccountOfTheFactItselfIsSkipped() {
 			Rule toChecking = new Rule(1L, 1, true, Rule.Conditions.builder().direction(Direction.OUT).build(),
 					new Rule.Actions(null, plano.corrente.id(), false));

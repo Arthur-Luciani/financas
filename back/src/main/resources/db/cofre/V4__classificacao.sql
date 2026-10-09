@@ -3,10 +3,23 @@
 
 -- As categorias de receita do automático (SystemAccount INCOME e YIELD; ADR-0014, item 12): as
 -- entradas sem regra vão para Receitas, e os rendimentos da conta para Rendimentos. Posição = ordem
--- do enum.
-INSERT INTO account (name, klass, type, position, system_code) VALUES
-    ('Receitas', 'INCOME', 'CATEGORY', 3, 'INCOME'),
-    ('Rendimentos', 'INCOME', 'CATEGORY', 4, 'YIELD');
+-- do enum. O nome é único: uma categoria de receita de topo que o usuário já tenha criado com o mesmo
+-- nome vira a de sistema (com o que já está nela); outra conta com o nome é renomeada.
+UPDATE account SET system_code = 'INCOME', name = 'Receitas'
+WHERE system_code IS NULL AND parent_id IS NULL AND klass = 'INCOME' AND type = 'CATEGORY'
+    AND name = 'Receitas' COLLATE NOCASE;
+UPDATE account SET name = name || ' (antiga)' WHERE system_code IS NULL AND name = 'Receitas' COLLATE NOCASE;
+INSERT INTO account (name, klass, type, position, system_code)
+SELECT 'Receitas', 'INCOME', 'CATEGORY', 3, 'INCOME'
+WHERE NOT EXISTS (SELECT 1 FROM account WHERE system_code = 'INCOME');
+
+UPDATE account SET system_code = 'YIELD', name = 'Rendimentos'
+WHERE system_code IS NULL AND parent_id IS NULL AND klass = 'INCOME' AND type = 'CATEGORY'
+    AND name = 'Rendimentos' COLLATE NOCASE;
+UPDATE account SET name = name || ' (antiga)' WHERE system_code IS NULL AND name = 'Rendimentos' COLLATE NOCASE;
+INSERT INTO account (name, klass, type, position, system_code)
+SELECT 'Rendimentos', 'INCOME', 'CATEGORY', 4, 'YIELD'
+WHERE NOT EXISTS (SELECT 1 FROM account WHERE system_code = 'YIELD');
 
 -- Favorecido (ADR-0008, ADR-0014, item 7): o padrão (apelido, conta padrão, "sou eu"). Em "sou eu",
 -- default_account_id é a conta sua para onde vão as saídas (nula = "Contas próprias não

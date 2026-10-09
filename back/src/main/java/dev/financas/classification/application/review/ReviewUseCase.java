@@ -2,6 +2,7 @@ package dev.financas.classification.application.review;
 
 import java.time.YearMonth;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -62,11 +63,14 @@ public class ReviewUseCase {
 	/** @param month o mês da fila (pela data da operação); nulo = todos */
 	public List<Item> queue(YearMonth month) {
 		Classifier classifier = reclassifier.classifier();
-		return transactions.findAll()
+		List<Transaction> pending = transactions.findAll()
 			.stream()
 			.filter(Transaction::isPending)
 			.filter(tx -> month == null || YearMonth.from(tx.date()).equals(month))
-			.map(tx -> new Item(tx, reclassifier.resolutionOf(tx),
+			.toList();
+		Map<Long, Resolution> resolutions = reclassifier.resolutionsOf(pending);
+		return pending.stream()
+			.map(tx -> new Item(tx, resolutions.get(tx.id()),
 					tx.facts().stream().anyMatch(fact -> fact.status() == EntryStatus.PENDING),
 					remembersByDefault(tx, classifier)))
 			.toList();

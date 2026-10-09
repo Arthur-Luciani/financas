@@ -283,11 +283,17 @@ public final class Classifier {
 	}
 
 	/**
-	 * A conta serve de contrapartida para a transação: existe, não está arquivada nem encerrada antes
-	 * da data, não é "A classificar" nem a conta do próprio fato.
+	 * A conta serve de contrapartida para a transação: existe, não está encerrada antes da data, não é
+	 * "A classificar" nem a conta do próprio fato, e não está arquivada — salvo se a transação já está
+	 * nela (arquivar tira a conta das opções, mas o que já foi classificado continua no histórico).
 	 */
 	private Optional<Account> usable(Long accountId, Transaction tx, Entry fact) {
-		return account(accountId).filter(account -> !account.archived() && account.acceptsEntryOn(tx.date())
-				&& !account.isSystem(SystemAccount.SUSPENSE) && account.id() != fact.account().id());
+		return account(accountId).filter(account -> (!account.archived() || isIn(tx, account))
+				&& account.acceptsEntryOn(tx.date()) && !account.isSystem(SystemAccount.SUSPENSE)
+				&& account.id() != fact.account().id());
+	}
+
+	private static boolean isIn(Transaction tx, Account account) {
+		return !tx.isPending() && tx.counters().size() == 1 && tx.counters().getFirst().account().id() == account.id();
 	}
 }

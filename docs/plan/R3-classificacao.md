@@ -116,7 +116,7 @@ nenhuma transação desequilibrada; CI verde.
   `TransactionOperationsTest` e `AccountTest`); propriedades (`ClassificationPropertyTest`, comando
   `Unclassify` na `LedgerPropertyTest`); persistência (`ClassificationPersistenceTest`,
   `ClassificationSnapshotTest`); fluxos (`ReviewFlowTest`, `RuleFlowTest`, `SelfAndIncomeFlowTest`,
-  `RefundFlowTest`, `PreviewFlowTest`, `SuggestionFlowTest`, `PayeesFlowTest`).
+  `RefundFlowTest`, `PreviewFlowTest`, `SuggestionFlowTest`, `PayeesFlowTest`, `CorrectionFlowTest`).
 
 **Critério de pronto, verificado**
 - Fluxos via HTTP com SQLite dedicado: revisar com "lembrar" → as pendentes do favorecido saem juntas
@@ -133,7 +133,7 @@ nenhuma transação desequilibrada; CI verde.
   que desfazer volta exatamente ao estado anterior.
 - Nenhuma transação desequilibrada: a varredura do `FlowTest` roda depois de cada fluxo.
 - ArchUnit verde com classes reais da Classificação nas quatro camadas.
-- `mvn clean install` local: 490 testes do back e os do front, verdes.
+- `mvn clean install` local: 495 testes do back (81 do v0) e os do front, verdes.
 - App novo pelo jar (banco temporário, porta 8093): health `"db":"4"`, lançar, fila, revisão com
   "lembrar", favorecidos, regras, junções, erro 400 e histórico respondendo.
 - CI: ver o PR desta fase.
@@ -141,7 +141,9 @@ nenhuma transação desequilibrada; CI verde.
 **Decisões** (do usuário nesta fase: Receitas e Rendimentos como contas de sistema; estorno
 automático só com `REVERSAL`; "sou eu" com conta acompanhada → sugestão de junção; entrada de "sou
 eu" sem regra fica pendente)
-- A classificação é feita ao fim do lote, dentro dele; o desfazer não reclassifica.
+- A classificação é feita ao fim do lote, dentro dele; o desfazer só reaplica o cadastro (quando
+  mexe nele) e não reclassifica o que chegou.
+- Arquivar uma categoria a tira das opções do cadastro, mas o que já está nela fica.
 - A devolução que chega fica com o id; a saída original é absorvida.
 - A correção da sidebar edita no lugar a regra que a transação segue; "pôr acima" dela mesma é
   recusado. Os escopos `PAYEE`, `AMOUNT` e `RULE` devolvem a transação ao app (`release`) e o fim do
@@ -191,6 +193,21 @@ eu" sem regra fica pendente)
   count}], shadowedBy: [...], manual: [{transactionId, date, amount, name, accountId}], matchCount}`.
 - Contas de sistema novas na lista de contas: `system` = `INCOME` ("Receitas") e `YIELD`
   ("Rendimentos").
+
+**Revisão (/code-review)**
+- Corrigido, cada um com teste: arquivar uma categoria reclassificava o passado (agora o que já está
+  nela fica; `ClassifierTest`, `CorrectionFlowTest`); a V4 quebraria a subida se já houvesse
+  "Receitas"/"Rendimentos" (agora adota a categoria de receita do usuário ou renomeia a outra conta;
+  conferido aplicando V2–V4 num banco com os dois conflitos); marcar extraordinário num estorno
+  juntado estourava; o extraordinário marcado numa pendente se perdia ao classificar (agora pede a
+  conta); desfazer o lote de uma regra deixava classificadas as transações que ela pegou depois
+  (agora o desfazer reaplica quando mexe no cadastro); editar a regra seguida pela sidebar apagava o
+  nome ou a conta que não vinham; a original e a devolução chegando no mesmo lote (R4) reclassificaria
+  a original já absorvida; juntar dois lados classificados à mão contava a poupança em dobro (agora o
+  fato sempre substitui a contrapartida do mesmo movimento, e o que não fecha é recusado); a fila e a
+  tela Regras liam a resolução uma a uma; todo lote relia a tabela inteira de resoluções, e qualquer
+  mudança de conta (até renomear) reaplicava o cadastro.
+- Não corrigido: nada da lista ficou de fora.
 
 **Pegadinhas**
 - O saldo de abertura é `AUTO`: o `Classifier.follows` o exclui pela contrapartida em "Saldo inicial".

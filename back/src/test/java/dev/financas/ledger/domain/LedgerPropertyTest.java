@@ -286,7 +286,13 @@ class LedgerPropertyTest {
 				if (partner < 0) {
 					return Outcome.SKIPPED;
 				}
-				pool.set(i, a.join(pool.get(partner), ClassificationSource.AUTO));
+				try {
+					pool.set(i, a.join(pool.get(partner), ClassificationSource.AUTO));
+				}
+				catch (IllegalArgumentException refused) {
+					// um fato e uma contrapartida do mesmo movimento: o que sobra pode não fechar
+					return Outcome.REFUSED;
+				}
 				pool.remove(partner);
 			}
 			case Separate s -> {

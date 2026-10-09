@@ -30,7 +30,8 @@ import dev.financas.ledger.domain.transaction.Transaction;
 /**
  * Invariantes da classificação (ADR-0015, item 3), com cadastros e transações aleatórios:
  * reaplicar é idempotente, nunca toca o que o usuário escolheu, o resultado só depende do cadastro
- * de agora (não do caminho) e toda transação continua somando zero.
+ * de agora (não do caminho; salvo o que já estava numa categoria que foi arquivada, que fica) e toda
+ * transação continua somando zero.
  */
 class ClassificationPropertyTest {
 
@@ -151,7 +152,14 @@ class ClassificationPropertyTest {
 		Classifier second = now.classifier();
 		for (Transaction tx : all) {
 			Transaction direct = second.apply(tx);
-			Transaction throughTheOther = second.apply(first.apply(tx));
+			Transaction viaFirst = first.apply(tx);
+			Transaction throughTheOther = second.apply(viaFirst);
+			if (now.archiveRestaurants() && isIn(throughTheOther, PLANO.restaurantes)
+					&& viaFirst.source() != ClassificationSource.MANUAL) {
+				// a única exceção: o que já estava na categoria arquivada continua lá (o histórico)
+				assertThat(isIn(viaFirst, PLANO.restaurantes)).isTrue();
+				continue;
+			}
 			assertThat(throughTheOther.isPending()).isEqualTo(direct.isPending());
 			assertThat(throughTheOther.source()).isEqualTo(direct.source());
 			assertThat(throughTheOther.extraordinary()).isEqualTo(direct.extraordinary());
@@ -159,6 +167,10 @@ class ClassificationPropertyTest {
 				.containsExactlyElementsOf(direct.counters().stream().map(e -> org.assertj.core.groups.Tuple
 					.tuple(e.account().id(), e.amount())).toList());
 		}
+	}
+
+	private static boolean isIn(Transaction tx, Account account) {
+		return !tx.isPending() && tx.counters().size() == 1 && tx.counters().getFirst().account().id() == account.id();
 	}
 
 	@Property(tries = 300)

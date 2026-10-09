@@ -157,7 +157,9 @@ public class CorrectTransactionUseCase {
 			}
 			case AMOUNT, RULE -> {
 				Optional<Payee> payee = now.payees().resolve(counterparty(tx));
-				Rule asked = ruleFrom(tx, command, payee.map(Payee::id).orElse(null));
+				Optional<Rule> followed = command.scope() == Scope.RULE ? now.followedRule(tx) : Optional.empty();
+				Rule asked = ruleFrom(tx, command, payee.map(Payee::id).orElse(null),
+						followed.map(Rule::then).orElse(null));
 				// favorecido ainda sem cadastro: o nome informado faz o papel dele
 				Rule rule = needsPayee(command) && payee.isEmpty()
 						? asked.withConditions(asked.when().withPayee(null)
@@ -165,7 +167,6 @@ public class CorrectTransactionUseCase {
 						: asked;
 				requireMatches(tx, rule, payee.map(Payee::id).orElse(null));
 				EditRulesUseCase.check(rule, now);
-				Optional<Rule> followed = command.scope() == Scope.RULE ? now.followedRule(tx) : Optional.empty();
 				Rule draft = followed.map(old -> rule.withId(old.id()).withPriority(old.priority()))
 					.orElseGet(() -> rule.withId(RulePreview.DRAFT_ID).withPriority(EditRulesUseCase.topPriority(now)));
 				if (command.aboveRuleId() != null) {
@@ -197,8 +198,12 @@ public class CorrectTransactionUseCase {
 					next = next.classify(accounts.findExisting(command.accountId()), ClassificationSource.MANUAL);
 				}
 				if (command.extraordinary() != null && command.extraordinary() != next.extraordinary()) {
+					if (next.isPending() && command.extraordinary()) {
+						// a pendente vai ser classificada pelo cadastro, que decidiria o extraordinário
+						throw new IllegalArgumentException("Escolha a conta para marcar como extraordinária");
+					}
 					// o extraordinário de quem segue o cadastro é do cadastro: mudar à mão é decidir só esta
-					next = next.isPending() || next.source() == ClassificationSource.MANUAL
+					next = next.isPending() || !classifier.follows(next)
 							? next.withExtraordinary(command.extraordinary())
 							: next.classify(accountOf(next), ClassificationSource.MANUAL)
 								.withExtraordinary(command.extraordinary());
@@ -224,12 +229,12 @@ public class CorrectTransactionUseCase {
 				return transactions.save(following(command.title() != null, suspense).apply(tx));
 			}
 			case AMOUNT, RULE -> {
+				Optional<Rule> followed = command.scope() == Scope.RULE ? classifier.followedRule(tx) : Optional.empty();
 				Long payeeId = needsPayee(command) ? editPayees.ensureFor(tx).id() : null;
-				Rule rule = ruleFrom(tx, command, payeeId);
+				Rule rule = ruleFrom(tx, command, payeeId, followed.map(Rule::then).orElse(null));
 				classifier = reclassifier.classifier();
 				requireMatches(tx, rule, payeeId);
 				EditRulesUseCase.check(rule, classifier);
-				Optional<Rule> followed = command.scope() == Scope.RULE ? classifier.followedRule(tx) : Optional.empty();
 				Rule saved = followed.isPresent()
 						? rules.save(rule.withId(followed.get().id()).withPriority(followed.get().priority()))
 						: editRules.saveOnTop(rule);
@@ -290,14 +295,26 @@ public class CorrectTransactionUseCase {
 		return new Payee(null, new TreeSet<>(free), null, null, false);
 	}
 
-	private Rule ruleFrom(Transaction tx, Command command, Long payeeId) {
+	/**
+	 * A regra pedida. Na edição da regra seguida ({@code kept}), o que a correção não traz (nulo) fica
+	 * como estava nela.
+	 */
+	private Rule ruleFrom(Transaction tx, Command command, Long payeeId, Rule.Actions kept) {
 		Entry fact = Classifier.theFact(tx)
 			.orElseThrow(() -> new IllegalArgumentException("Uma transação juntada não recebe regra"));
 		String reported = fact.counterparty() == null ? null : fact.counterparty().name();
-		String title = command.title() == null || command.title().isBlank()
-				|| (reported != null && command.title().strip().equals(reported.strip())) ? null : command.title();
-		boolean extraordinary = Boolean.TRUE.equals(command.extraordinary());
-		Rule.Actions then = new Rule.Actions(title, command.accountId(), extraordinary);
+		String title;
+		if (command.title() == null) {
+			title = kept == null ? null : kept.title();
+		}
+		else {
+			String typed = command.title().strip();
+			title = typed.isEmpty() || (reported != null && typed.equals(reported.strip())) ? null : typed;
+		}
+		Long account = command.accountId() != null ? command.accountId() : kept == null ? null : kept.counterAccountId();
+		boolean extraordinary = command.extraordinary() != null ? command.extraordinary()
+				: kept != null && kept.extraordinary();
+		Rule.Actions then = new Rule.Actions(title, account, extraordinary);
 		if (command.scope() == Scope.AMOUNT) {
 			BigDecimal value = fact.amount().abs();
 			return Rule.of(Rule.Conditions.builder()

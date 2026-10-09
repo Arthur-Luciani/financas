@@ -68,8 +68,10 @@ public class EditRulesUseCase {
 		Classifier classifier = reclassifier.classifier();
 		Map<Long, Integer> counts = new HashMap<>();
 		Map<Long, YearMonth> last = new HashMap<>();
-		for (Transaction tx : transactions.findAll()) {
-			Resolution r = reclassifier.resolutionOf(tx);
+		List<Transaction> all = transactions.findAll();
+		Map<Long, Resolution> resolutions = reclassifier.resolutionsOf(all);
+		for (Transaction tx : all) {
+			Resolution r = resolutions.get(tx.id());
 			Set<Long> following = new HashSet<>();
 			Stream.of(r.accountRuleId(), r.nameRuleId(), r.extraordinaryRuleId())
 				.filter(Objects::nonNull)

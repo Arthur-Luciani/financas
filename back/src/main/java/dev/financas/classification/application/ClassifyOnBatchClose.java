@@ -2,6 +2,7 @@ package dev.financas.classification.application;
 
 import java.util.HashSet;
 import java.util.LinkedHashSet;
+import java.util.Objects;
 import java.util.Set;
 
 import org.springframework.stereotype.Component;
@@ -11,6 +12,7 @@ import dev.financas.history.domain.AggregateChange;
 import dev.financas.history.domain.ChangeCause;
 import dev.financas.history.domain.OpenBatch;
 import dev.financas.ledger.application.LedgerAggregates;
+import dev.financas.ledger.domain.account.Account;
 import dev.financas.ledger.domain.transaction.Entry;
 import dev.financas.ledger.domain.transaction.Transaction;
 
@@ -19,20 +21,19 @@ import dev.financas.ledger.domain.transaction.Transaction;
  * mesmo lote):
  *
  * <ol>
- * <li>fora do desfazer, se o lote mexeu no cadastro (favorecido, regra, conta), reaplica tudo;</li>
+ * <li>se o lote mexeu no cadastro (favorecido, regra, conta arquivada, restaurada ou encerrada),
+ * reaplica tudo, inclusive no desfazer: a regra que o desfazer apaga leva junto o que ela classificou
+ * depois;</li>
  * <li>fora do desfazer, classifica as pendentes com <b>lançamento de fato novo</b> (um id de fato que
  * não estava em nenhum "antes" do lote): o lançar à mão e, na R4, a sincronização. Separar e
  * desfazer não criam fatos, então não reclassificam o que o usuário separou;</li>
  * <li>sempre, refaz a resolução gravada das transações tocadas (de todas, se o cadastro mudou).</li>
  * </ol>
- *
- * O desfazer só restaura fotografias: o que a classificação derivou no lote original está nelas.
  */
 @Component
 public class ClassifyOnBatchClose implements BatchClosing {
 
-	private static final Set<String> CADASTRO = Set.of(ClassificationAggregates.PAYEE, ClassificationAggregates.RULE,
-			LedgerAggregates.ACCOUNT);
+	private static final Set<String> CADASTRO = Set.of(ClassificationAggregates.PAYEE, ClassificationAggregates.RULE);
 
 	private final Reclassifier reclassifier;
 
@@ -42,7 +43,7 @@ public class ClassifyOnBatchClose implements BatchClosing {
 
 	@Override
 	public void closing(OpenBatch batch) {
-		boolean cadastroChanged = batch.changes().stream().anyMatch(c -> CADASTRO.contains(c.key().type()));
+		boolean cadastroChanged = batch.changes().stream().anyMatch(ClassifyOnBatchClose::changesTheCadastro);
 		Set<Long> touched = new LinkedHashSet<>();
 		Set<Long> factsBefore = new HashSet<>();
 		for (AggregateChange change : batch.changes()) {
@@ -53,10 +54,10 @@ public class ClassifyOnBatchClose implements BatchClosing {
 				}
 			}
 		}
+		if (cadastroChanged) {
+			touched.addAll(reclassifier.reapply());
+		}
 		if (batch.cause() != ChangeCause.UNDO) {
-			if (cadastroChanged) {
-				touched.addAll(reclassifier.reapply());
-			}
 			Set<Long> arrived = new LinkedHashSet<>();
 			for (AggregateChange change : batch.changes()) {
 				if (change.after() instanceof Transaction after && after.isPending()
@@ -67,5 +68,22 @@ public class ClassifyOnBatchClose implements BatchClosing {
 			touched.addAll(reclassifier.classifyArrived(arrived));
 		}
 		reclassifier.refreshResolutions(cadastroChanged ? null : touched);
+	}
+
+	/**
+	 * O que muda o que o cadastro decide: favorecido e regra; de uma conta, só arquivar, restaurar e
+	 * encerrar (renomear ou mudar de lugar não muda nada).
+	 */
+	private static boolean changesTheCadastro(AggregateChange change) {
+		if (CADASTRO.contains(change.key().type())) {
+			return true;
+		}
+		if (!change.key().type().equals(LedgerAggregates.ACCOUNT)) {
+			return false;
+		}
+		if (!(change.before() instanceof Account before) || !(change.after() instanceof Account after)) {
+			return false;
+		}
+		return before.archived() != after.archived() || !Objects.equals(before.closedOn(), after.closedOn());
 	}
 }

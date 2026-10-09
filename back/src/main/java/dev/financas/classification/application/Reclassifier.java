@@ -1,7 +1,7 @@
 package dev.financas.classification.application;
 
-import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -92,6 +92,7 @@ public class Reclassifier {
 			transactions.saveAll(List.of(reversal), List.of(pair.original().id()));
 			changed.add(reversal.id());
 			joined.add(pair.refund().id());
+			joined.add(pair.original().id());
 		}
 		for (Transaction tx : arrived) {
 			if (joined.contains(tx.id())) {
@@ -107,14 +108,25 @@ public class Reclassifier {
 
 	/** Grava a resolução das transações, se mudou (todas, com {@code ids} nulo). */
 	public void refreshResolutions(Collection<Long> ids) {
+		if (ids != null && ids.isEmpty()) {
+			return;
+		}
 		Classifier classifier = classifier();
-		Map<Long, Resolution> stored = resolutions.findAll();
-		List<Transaction> targets = ids == null ? transactions.findAll() : byIds(ids);
-		for (Transaction tx : targets) {
-			Resolution resolution = classifier.resolve(tx);
-			if (!resolution.equals(stored.get(tx.id()))) {
-				resolutions.save(tx.id(), resolution);
+		if (ids == null) {
+			Map<Long, Resolution> stored = resolutions.findAll();
+			for (Transaction tx : transactions.findAll()) {
+				save(tx, classifier.resolve(tx), stored.get(tx.id()));
 			}
+			return;
+		}
+		for (long id : ids) {
+			transactions.findById(id).ifPresent(tx -> save(tx, classifier.resolve(tx), resolutions.find(id).orElse(null)));
+		}
+	}
+
+	private void save(Transaction tx, Resolution resolution, Resolution stored) {
+		if (!resolution.equals(stored)) {
+			resolutions.save(tx.id(), resolution);
 		}
 	}
 
@@ -129,17 +141,26 @@ public class Reclassifier {
 		}
 	}
 
+	/** A resolução gravada de cada transação (lidas de uma vez); calculada na hora se ainda não há. */
+	public Map<Long, Resolution> resolutionsOf(Collection<Transaction> txs) {
+		Map<Long, Resolution> stored = resolutions.findAll();
+		Classifier classifier = null;
+		Map<Long, Resolution> result = new HashMap<>();
+		for (Transaction tx : txs) {
+			Resolution resolution = stored.get(tx.id());
+			if (resolution == null) {
+				classifier = classifier == null ? classifier() : classifier;
+				resolution = classifier.resolve(tx);
+			}
+			result.put(tx.id(), resolution);
+		}
+		return result;
+	}
+
 	/** A resolução gravada da transação; calculada na hora se ainda não há. */
 	public Resolution resolutionOf(Transaction tx) {
 		Optional<Resolution> stored = resolutions.find(tx.id());
 		return stored.orElseGet(() -> classifier().resolve(tx));
 	}
 
-	private List<Transaction> byIds(Collection<Long> ids) {
-		List<Transaction> found = new ArrayList<>();
-		for (long id : ids) {
-			transactions.findById(id).ifPresent(found::add);
-		}
-		return found;
-	}
 }

@@ -318,16 +318,16 @@ class TransactionOperationsTest {
 		}
 
 		@Test
-		void whenTheJoinAlreadyBalancesNoCounterIsReplaced() {
-			Transaction out = umaPendente(corrente, "-500.00").classify(poupanca, ClassificationSource.MANUAL);
-			Transaction transfer = umaPendente(poupanca, "500.00").join(umaPendente(corrente, "-500.00"),
+		void aFactAndACounterOfTheSameMovementAreNeverBothKept() {
+			// a saída classificada à mão como transferência para a poupança, e o lado da poupança
+			// classificado à mão como receita: juntas, a poupança contaria em dobro
+			Transaction out = umaPendente(corrente, "-100.00").classify(poupanca, ClassificationSource.MANUAL);
+			Transaction in = umaPendente(poupanca, "100.00").classify(Contas.umaCategoriaDeReceita("Salário"),
 					ClassificationSource.MANUAL);
 
-			Transaction tx = out.join(transfer, ClassificationSource.MANUAL);
-
-			assertThat(tx.facts()).hasSize(3);
-			assertThat(tx.counters()).singleElement()
-				.satisfies(counter -> assertThat(counter.account().id()).isEqualTo(poupanca.id()));
+			assertThatThrownBy(() -> out.join(in, ClassificationSource.MANUAL))
+				.isInstanceOf(IllegalArgumentException.class)
+				.hasMessage("As transações não se anulam: juntas somam -100.00");
 		}
 
 		@Test

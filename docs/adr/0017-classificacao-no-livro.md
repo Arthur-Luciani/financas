@@ -18,12 +18,15 @@ reconhecer uma devolução sem o `TransactionKind` do v0; e como juntar o que o 
 - O histórico define o port `BatchClosing`; o `ChangeRecorder` o chama antes de gravar o lote de
   fora, e o que ele gravar entra no mesmo lote (desfazer o lote desfaz também o derivado).
 - A Classificação implementa (`ClassifyOnBatchClose`):
-  1. fora do desfazer, se o lote mexeu no cadastro (favorecido, regra ou conta), reaplica tudo;
+  1. se o lote mexeu no cadastro (favorecido, regra; de uma conta, só arquivar, restaurar e
+     encerrar), reaplica tudo, inclusive no desfazer: a regra que o desfazer apaga leva junto o que
+     ela classificou em lotes posteriores (o conflito pelo estado só olha a regra);
   2. fora do desfazer, classifica as pendentes com **lançamento de fato novo** (um id de fato que
      não estava em nenhum "antes" do lote). Lançar à mão e sincronizar criam fatos; separar e
      desfazer não, então o que o usuário separou não é reclassificado sozinho;
   3. sempre, refaz a resolução gravada das transações tocadas (todas, se o cadastro mudou).
-- O desfazer só restaura fotografias: o que a classificação derivou no lote original está nelas.
+- Fora a reaplicação do cadastro, o desfazer só restaura fotografias: o que a classificação derivou
+  no lote original está nelas, e as transações que chegaram não são reclassificadas.
 - Consequência: a R4 só cria transações pendentes; a classificação vem sem a R4 depender dela.
 
 ### 2. A resolução gravada fica na Classificação
@@ -45,8 +48,9 @@ conta padrão do favorecido (`RULE`) → entrada numa conta de ativo, que não �
 devolução → Rendimentos (meio rendimento) ou Receitas (`AUTO`) → pendente.
 - Só transações com **um** lançamento de fato seguem o cadastro; as juntadas são decisão de juntar.
 - O saldo de abertura (`AUTO`, contrapartida em "Saldo inicial") nunca é tocado.
-- Conta que não serve (arquivada, encerrada antes da data, "A classificar", a do próprio fato) é
-  pulada e a próxima vale.
+- Conta que não serve (encerrada antes da data, "A classificar", a do próprio fato) é pulada e a
+  próxima vale. A **arquivada** só é pulada para o que ainda não está nela: arquivar tira a categoria
+  das opções, mas o que já foi classificado nela continua no histórico.
 - **Entrada de "sou eu" sem regra fica pendente** (escolha do usuário): não é entrada externa, e ir
   para Receitas inflaria o Mês com dinheiro que só mudou de conta.
 - Reaplicar mexe em pendentes, `RULE` e `AUTO`; a que perde o motivo volta a pendente
@@ -63,9 +67,10 @@ devolução → Rendimentos (meio rendimento) ou Receitas (`AUTO`) → pendente.
 ### 6. Juntar o que o app classificou
 - A classificação do app (`RULE`, `AUTO`) **cede à junção**, como "A classificar": a entrada que o
   automático pôs em Receitas junta com a saída que a transferiu. A manual fica.
-- Um fato substitui a contrapartida de mesma conta e valor quando a junção simples não fecha: a
-  saída classificada à mão como transferência para a poupança junta com o lado da poupança que chegou
-  depois.
+- Um fato substitui a contrapartida de mesma conta e valor (é o mesmo movimento visto pelo outro
+  lado): a saída classificada à mão como transferência para a poupança junta com o lado da poupança
+  que chegou depois. Se o resto não fecha (o outro lado foi classificado à mão como outra coisa), a
+  junção é recusada, em vez de contar a poupança em dobro.
 - "Sou eu" com conta acompanhada: a saída vira transferência para essa conta; quando o lado dela
   chega, o app **sugere** a junção (`ARRIVED`) e o usuário confirma (escolha do usuário).
 

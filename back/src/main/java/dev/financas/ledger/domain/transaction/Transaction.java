@@ -196,9 +196,10 @@ public record Transaction(Long id, LocalDate date, List<Entry> entries, String t
 	 * A classificação do app ({@code RULE}, {@code AUTO}) cede à junção, como "A classificar": a
 	 * entrada que o automático pôs em Receitas junta com a saída que a transferiu. A manual fica.
 	 *
-	 * Um fato substitui a contrapartida de mesma conta e mesmo valor: a transferência para a sua
-	 * poupança, classificada antes de o lado da poupança chegar pela fonte, junta com ele sem contar
-	 * o dinheiro duas vezes.
+	 * Um fato substitui a contrapartida de mesma conta e mesmo valor, que é o mesmo movimento visto pelo
+	 * outro lado: a transferência para a sua poupança, classificada antes de o lado da poupança chegar
+	 * pela fonte, junta com ele sem contar o dinheiro duas vezes. Se o resto não fecha (o outro lado
+	 * foi classificado à mão como outra coisa), a junção é recusada.
 	 *
 	 * @throws IllegalArgumentException se o que fica não soma zero
 	 */
@@ -215,12 +216,7 @@ public record Transaction(Long id, LocalDate date, List<Entry> entries, String t
 				}
 			}
 		}
-		if (sum(kept).signum() != 0) {
-			List<Entry> replaced = withFactsReplacingCounters(kept);
-			if (sum(replaced).signum() == 0) {
-				kept = replaced;
-			}
-		}
+		kept = withFactsReplacingCounters(kept);
 		BigDecimal sum = sum(kept);
 		if (sum.signum() != 0) {
 			throw new IllegalArgumentException("As transações não se anulam: juntas somam " + sum.toPlainString());
