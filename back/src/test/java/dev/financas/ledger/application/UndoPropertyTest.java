@@ -144,8 +144,7 @@ class UndoPropertyTest {
 							.classify(pick(state, c.a()).id(), pick(categories, c.b()));
 				case SPLIT -> state.isEmpty() ? null : split(c, pick(state, c.a()));
 				case JOIN -> join(c, state);
-				case SEPARATE -> state.isEmpty() ? null
-						: context.getBean(JoinTransactionsUseCase.class).separate(pick(state, c.a()).id());
+				case SEPARATE -> separate(c, state);
 				case EDIT -> state.isEmpty() ? null
 						: context.getBean(EditTransactionUseCase.class)
 							.execute(pick(state, c.a()).id(), c.b() % 2 == 0 ? "Nome " + c.b() : "", null,
@@ -156,6 +155,13 @@ class UndoPropertyTest {
 		catch (IllegalArgumentException | IllegalStateException refused) {
 			return Optional.empty();
 		}
+	}
+
+	/** Separa uma das transações juntadas (escolher qualquer uma quase nunca acertaria uma juntada). */
+	private static Recorded<?> separate(Command c, List<Transaction> state) {
+		List<Transaction> joined = state.stream().filter(tx -> tx.facts().size() > 1).toList();
+		return joined.isEmpty() ? null
+				: context.getBean(JoinTransactionsUseCase.class).separate(pick(joined, c.a()).id());
 	}
 
 	/** Lança na outra conta o oposto de um fato, para o juntar ter par. */
