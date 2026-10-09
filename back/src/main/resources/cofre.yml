@@ -1,0 +1,17 @@
+# Configuração do app novo (CofreApplication). Lida no lugar do application.yml, que é do app
+# atual: o CofreApplication sobe com spring.config.name=cofre.
+cofre:
+  data:
+    # Arquivo SQLite, fora da pasta do projeto (dados pessoais, nunca no Git). Sobrescreva com a
+    # variável de ambiente COFRE_DATA_DBPATH ou -Dcofre.data.db-path=...
+    db-path: "${user.home}/.financas/cofre.db"
+
+server:
+  port: 8082
+
+spring:
+  application:
+    name: cofre
+  flyway:
+    enabled: true
+    locations: classpath:db/cofre

@@ -1,0 +1,87 @@
+package dev.financas.boot.infra.config;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.ResultSet;
+import java.sql.Statement;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.stream.Stream;
+
+import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.sqlite.SQLiteDataSource;
+
+/**
+ * Backup antes de migrar (ADR-0009): só quando há migração pendente num banco que já tem dados.
+ * A migração pendente é artificial ({@code db/cofre-backup-test}, só nos testes).
+ */
+class BackupBeforeMigrateTest {
+
+	private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-10-09T17:30:00Z"), ZoneId.of("America/Sao_Paulo"));
+
+	@TempDir
+	Path dir;
+
+	@Test
+	void backsUpTheOldVersionBeforeMigrating() throws Exception {
+		Path db = dir.resolve("cofre.db");
+		flyway(db, "classpath:db/cofre").migrate();
+
+		new BackupBeforeMigrate(dir.resolve("backups"), CLOCK)
+			.migrate(flyway(db, "classpath:db/cofre", "classpath:db/cofre-backup-test"));
+
+		List<Path> backups = list(dir.resolve("backups"));
+		assertThat(backups).hasSize(1);
+		assertThat(backups.getFirst().getFileName().toString()).isEqualTo("cofre-20261009-143000-000-antes-V2.db");
+		assertThat(maxVersion(backups.getFirst())).isEqualTo("1");
+		assertThat(maxVersion(db)).isEqualTo("2");
+	}
+
+	@Test
+	void aNewDatabaseHasNothingToProtect() throws Exception {
+		Path db = dir.resolve("cofre.db");
+
+		new BackupBeforeMigrate(dir.resolve("backups"), CLOCK).migrate(flyway(db, "classpath:db/cofre"));
+
+		assertThat(dir.resolve("backups")).doesNotExist();
+		assertThat(maxVersion(db)).isEqualTo("1");
+	}
+
+	@Test
+	void aDatabaseUpToDateIsNotCopied() throws Exception {
+		Path db = dir.resolve("cofre.db");
+		flyway(db, "classpath:db/cofre").migrate();
+
+		new BackupBeforeMigrate(dir.resolve("backups"), CLOCK).migrate(flyway(db, "classpath:db/cofre"));
+
+		assertThat(dir.resolve("backups")).doesNotExist();
+	}
+
+	private static Flyway flyway(Path db, String... locations) {
+		return Flyway.configure().dataSource("jdbc:sqlite:" + db, null, null).locations(locations).load();
+	}
+
+	private static List<Path> list(Path dir) throws Exception {
+		try (Stream<Path> files = Files.list(dir)) {
+			return files.toList();
+		}
+	}
+
+	private static String maxVersion(Path db) throws Exception {
+		SQLiteDataSource dataSource = new SQLiteDataSource();
+		dataSource.setUrl("jdbc:sqlite:" + db);
+		try (Connection c = dataSource.getConnection(); Statement s = c.createStatement();
+				ResultSet rs = s.executeQuery(
+						"SELECT version FROM flyway_schema_history WHERE success = 1 ORDER BY installed_rank DESC LIMIT 1")) {
+			rs.next();
+			return rs.getString(1);
+		}
+	}
+}

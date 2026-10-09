@@ -21,3 +21,6 @@ front/.angular/
 *.db
 *.db-shm
 *.db-wal
+
+# jqwik (exemplos que falharam, para repetir primeiro)
+.jqwik-database
