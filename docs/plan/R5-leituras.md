@@ -23,6 +23,9 @@ Tudo em `dev.financas.insights`, lendo `ledger` e `classification`.
 - **A fazer / Visão geral**: a revisar por mês; contas sem dados desde uma data (conexão com erro
   ou desatualizada); divergências de saldo.
 - API de cada leitura.
+- *(R2)* O saldo filtra em SQL e soma em `BigDecimal` no Java (`sum()` do SQLite sobre `TEXT` passa
+  por `REAL`): medir com as somas do Mês e da Conta, e decidir (somar em centavos inteiros no SQL,
+  por exemplo) se pesar.
 
 **Testes**
 - Domínio em TDD para os cálculos puros (resumo do mês, detector de recorrentes, cobertura,

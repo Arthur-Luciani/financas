@@ -1,0 +1,134 @@
+package dev.financas.ledger.infra.transaction;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+
+import org.springframework.stereotype.Component;
+
+import tools.jackson.databind.json.JsonMapper;
+
+import dev.financas.history.application.TrackedAggregate;
+import dev.financas.ledger.application.LedgerAggregates;
+import dev.financas.ledger.infra.account.JdbcAccountRepository;
+import dev.financas.ledger.domain.account.AccountClass;
+import dev.financas.ledger.domain.account.AccountRef;
+import dev.financas.ledger.domain.account.AccountType;
+import dev.financas.ledger.domain.account.SystemAccount;
+import dev.financas.ledger.domain.transaction.Channel;
+import dev.financas.ledger.domain.transaction.ClassificationSource;
+import dev.financas.ledger.domain.transaction.CounterpartyAccount;
+import dev.financas.ledger.domain.transaction.Entry;
+import dev.financas.ledger.domain.transaction.EntryRole;
+import dev.financas.ledger.domain.transaction.EntryStatus;
+import dev.financas.ledger.domain.transaction.PersonType;
+import dev.financas.ledger.domain.transaction.ReportedCounterparty;
+import dev.financas.ledger.domain.transaction.Transaction;
+
+/**
+ * A transação no histórico: a fotografia completa (decisões e lançamentos, com os ids) e o
+ * desfazer, que grava pelo repositório de verdade (o desfazer anota as mudanças ele mesmo). Uma
+ * conta da fotografia pode ter deixado de existir (o desfazer da criação dela): aí o estado não
+ * volta, com o motivo.
+ */
+@Component
+public class TrackedTransactions implements TrackedAggregate<Transaction> {
+
+	private final JdbcTransactionRepository transactions;
+
+	private final JdbcAccountRepository accounts;
+
+	private final JsonMapper json;
+
+	public TrackedTransactions(JdbcTransactionRepository transactions, JdbcAccountRepository accounts,
+			JsonMapper json) {
+		this.transactions = transactions;
+		this.accounts = accounts;
+		this.json = json;
+	}
+
+	@Override
+	public String type() {
+		return LedgerAggregates.TRANSACTION;
+	}
+
+	@Override
+	public Optional<Transaction> find(long id) {
+		return transactions.findById(id);
+	}
+
+	@Override
+	public void restore(List<Transaction> states, List<Long> removedIds) {
+		states.stream()
+			.flatMap(tx -> tx.entries().stream())
+			.map(entry -> entry.account().id())
+			.distinct()
+			.filter(id -> accounts.findById(id).isEmpty())
+			.findFirst()
+			.ifPresent(id -> {
+				throw new IllegalStateException("A conta " + id + " não existe mais: refaça antes o lote que a criou");
+			});
+		transactions.saveAll(states, removedIds);
+	}
+
+	@Override
+	public String toSnapshot(Transaction state) {
+		return json.writeValueAsString(TransactionSnapshot.of(state));
+	}
+
+	@Override
+	public Transaction fromSnapshot(String snapshot) {
+		return json.readValue(snapshot, TransactionSnapshot.class).toDomain();
+	}
+
+	/** A transação como fica no histórico. */
+	record TransactionSnapshot(Long id, LocalDate date, String title, String note, boolean extraordinary,
+			ClassificationSource source, List<EntrySnapshot> entries) {
+
+		static TransactionSnapshot of(Transaction tx) {
+			return new TransactionSnapshot(tx.id(), tx.date(), tx.title(), tx.note(), tx.extraordinary(), tx.source(),
+					tx.entries().stream().map(EntrySnapshot::of).toList());
+		}
+
+		Transaction toDomain() {
+			return new Transaction(id, date, entries.stream().map(EntrySnapshot::toDomain).toList(), title, note,
+					extraordinary, source);
+		}
+	}
+
+	/** Um lançamento como fica no histórico, com a conta como o lançamento a guarda. */
+	record EntrySnapshot(Long id, long accountId, AccountClass accountClass, AccountType accountType,
+			SystemAccount accountSystem, BigDecimal amount, LocalDate postedOn, EntryStatus status, EntryRole role,
+			Channel channel, String description, CounterpartySnapshot counterparty) {
+
+		static EntrySnapshot of(Entry e) {
+			return new EntrySnapshot(e.id(), e.account().id(), e.account().klass(), e.account().type(),
+					e.account().system(), e.amount(), e.postedOn(), e.status(), e.role(), e.channel(), e.description(),
+					e.counterparty() == null ? null : CounterpartySnapshot.of(e.counterparty()));
+		}
+
+		Entry toDomain() {
+			return new Entry(id, new AccountRef(accountId, accountClass, accountType, accountSystem), amount, postedOn,
+					status, role, channel, description, counterparty == null ? null : counterparty.toDomain());
+		}
+	}
+
+	/** A contraparte informada como fica no histórico. */
+	record CounterpartySnapshot(String name, String document, PersonType personType, String bank, String branch,
+			String number) {
+
+		static CounterpartySnapshot of(ReportedCounterparty cp) {
+			CounterpartyAccount account = cp.account();
+			return new CounterpartySnapshot(cp.name(), cp.document(), cp.personType(),
+					account == null ? null : account.bank(), account == null ? null : account.branch(),
+					account == null ? null : account.number());
+		}
+
+		ReportedCounterparty toDomain() {
+			CounterpartyAccount account = bank == null && branch == null && number == null ? null
+					: new CounterpartyAccount(bank, branch, number);
+			return new ReportedCounterparty(name, document, personType, account);
+		}
+	}
+}

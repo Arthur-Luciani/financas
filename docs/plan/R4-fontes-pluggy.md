@@ -44,6 +44,13 @@ saldo de abertura.
   texto puro nem em log.
 - Histórico: sincronização é um lote; lançamento novo não é decisão a desfazer; revisão de fato
   entra no histórico de fatos (ADR-0010).
+- *(R2)* O histórico separa fatos de decisões pela **causa** do lote (ADR-0016): criar a causa da
+  sincronização como não desfazível (como `ANCHOR`) e decidir se a criação de transações pela fonte
+  entra no lote (no v0 o import não entrava; hoje o `RecordingTransactionRepository` anota toda
+  gravação). Âncora pelo `AnchorsUseCase.record` (uma por conta e dia; recalcula a abertura pela
+  mais antiga). A abertura só é recalculada ao gravar âncora: lançamentos que chegam antes da
+  primeira âncora pedem recalcular. Revisão de fato grava com `saveAll`; um fato nunca some da
+  transação.
 
 **API (`sources.web`)**: conexões (listar, estado, sincronizar agora), registros de origem de um
 lançamento (para a aba "como veio do banco" da sidebar).
