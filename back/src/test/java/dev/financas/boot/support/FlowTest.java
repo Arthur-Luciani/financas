@@ -48,7 +48,8 @@ public abstract class FlowTest {
 	 */
 	public static final String NO_SYNC = "cofre.pluggy.sync.enabled=false";
 
-	public static final String NO_CREDENTIALS_FILE = "cofre.pluggy.credentials-file=target/sem-credenciais-pluggy.properties";
+	public static final String NO_CREDENTIALS_FILE = "cofre.pluggy.credentials-file="
+			+ "target/sem-credenciais-pluggy.properties";
 
 	public static final String NO_CLIENT_ID = "cofre.pluggy.client-id=";
 

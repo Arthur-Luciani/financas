@@ -16,6 +16,7 @@ import dev.financas.sources.application.record.LinkedFacts;
 import dev.financas.sources.application.sync.SourceGateway.Fetched;
 import dev.financas.sources.domain.connection.AccountLink;
 import dev.financas.sources.domain.connection.Connection;
+import dev.financas.sources.domain.connection.ConnectionStatus;
 import dev.financas.sources.domain.connection.SourceItem;
 import dev.financas.sources.domain.snapshot.SourceAccount;
 import dev.financas.sources.domain.snapshot.SourceTransaction;
@@ -103,6 +104,14 @@ public class SyncConnectionUseCase {
 					+ "PLUGGY_CLIENT_SECRET, ou crie ~/.financas/pluggy.properties com clientId e clientSecret");
 		}
 		SourceItem item = gateway.item(connection.externalId());
+		if (item.status() == ConnectionStatus.UPDATING) {
+			// o que a fonte tem pode estar pela metade: ler agora removeria o que só não chegou ainda
+			Connection observed = applier.observe(connection, item);
+			if (force) {
+				throw new IllegalStateException("O Pluggy está atualizando a conexão agora: tente de novo em alguns minutos");
+			}
+			return SyncResult.unread(observed);
+		}
 		if (!force && !connection.hasNewData(item)) {
 			return SyncResult.unread(applier.observe(connection, item));
 		}
@@ -110,7 +119,7 @@ public class SyncConnectionUseCase {
 		List<Fetched<SourceAccount>> accounts = gateway.accounts(connection.externalId());
 		List<SyncApplier.AccountFetch> fetches = new ArrayList<>();
 		for (Fetched<SourceAccount> account : accounts) {
-			if (account.translated() != null && Connection.tracks(account.translated())) {
+			if (account.translated() != null && connection.follows(account.translated())) {
 				SyncWindow window = windowFor(connection, account.translated(), today);
 				List<Fetched<SourceTransaction>> transactions = gateway.transactions(account.externalId(),
 						window.from());

@@ -27,12 +27,17 @@ public record SyncWindow(LocalDate from) {
 	}
 
 	/**
-	 * @param oldestOpenPending a data do pendente mais antigo que ainda não foi efetivado nem removido;
+	 * @param oldestOpenPending a data do pendente mais antigo que ainda não foi efetivado nem removido (a
+	 *                          janela começa um dia antes dele, para ele poder sumir ou ser efetivado);
 	 *                          nula se não há
 	 */
 	public static SyncWindow next(LocalDate today, LocalDate oldestOpenPending) {
 		LocalDate from = today.minusDays(NEXT_DAYS);
-		return new SyncWindow(oldestOpenPending != null && oldestOpenPending.isBefore(from) ? oldestOpenPending : from);
+		if (oldestOpenPending != null && !oldestOpenPending.isAfter(from)) {
+			// um dia antes: a faixa de remoção começa no dia seguinte, e o pendente tem de estar nela
+			return new SyncWindow(oldestOpenPending.minusDays(1));
+		}
+		return new SyncWindow(from);
 	}
 
 	/**

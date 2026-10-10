@@ -137,6 +137,8 @@ class PluggyClientTest {
 		assertThat(PluggyClient.cursorOf("after=YWJj%3D")).isEqualTo("YWJj=");
 		assertThat(PluggyClient.cursorOf("?accountId=x&after=YWJj%3D")).isEqualTo("YWJj=");
 		assertThat(PluggyClient.cursorOf("YWJj%3D")).isEqualTo("YWJj=");
+		assertThat(PluggyClient.cursorOf("abc+def/==")).as("o + do base64 não vira espaço").isEqualTo("abc+def/==");
+		assertThat(PluggyClient.cursorOf("after=abc+def%2F")).isEqualTo("abc+def/");
 	}
 
 	@Test

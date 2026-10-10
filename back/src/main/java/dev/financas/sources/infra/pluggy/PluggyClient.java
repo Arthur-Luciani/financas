@@ -116,10 +116,15 @@ public class PluggyClient {
 		String query = next.startsWith("?") ? next.substring(1) : next;
 		for (String pair : query.split("&")) {
 			if (pair.startsWith("after=")) {
-				return URLDecoder.decode(pair.substring("after=".length()), StandardCharsets.UTF_8);
+				return decode(pair.substring("after=".length()));
 			}
 		}
-		return URLDecoder.decode(next, StandardCharsets.UTF_8);
+		return decode(next);
+	}
+
+	/** Só as sequências {@code %XX}: o {@code +} de um cursor em base64 não vira espaço. */
+	private static String decode(String value) {
+		return URLDecoder.decode(value.replace("+", "%2B"), StandardCharsets.UTF_8);
 	}
 
 	private JsonNode get(String path, String what) {

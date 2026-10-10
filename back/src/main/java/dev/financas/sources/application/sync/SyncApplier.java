@@ -89,7 +89,8 @@ public class SyncApplier {
 	}
 
 	/** O que foi lido de uma conta acompanhada. */
-	public record AccountFetch(Fetched<SourceAccount> account, SyncWindow window, List<Fetched<SourceTransaction>> transactions) {
+	public record AccountFetch(Fetched<SourceAccount> account, SyncWindow window,
+			List<Fetched<SourceTransaction>> transactions) {
 	}
 
 	/** Só o estado da conexão (a fonte não tinha nada novo). */
@@ -138,11 +139,11 @@ public class SyncApplier {
 	/** Conta nova no mapa: a acompanhada ganha uma conta no Livro; as outras ficam ignoradas. */
 	private Connection mapAccounts(Connection connection, List<Fetched<SourceAccount>> sourceAccounts) {
 		Connection current = connection;
-		for (Fetched<SourceAccount> fetched : sourceAccounts) {
-			SourceAccount account = fetched.translated();
-			if (account == null || current.linkOf(account.externalId()).isPresent()) {
-				continue;
-			}
+		List<SourceAccount> translated = sourceAccounts.stream()
+			.map(Fetched::translated)
+			.filter(Objects::nonNull)
+			.toList();
+		for (SourceAccount account : connection.unlinked(translated)) {
 			Long accountId = Connection.tracks(account) ? createLedgerAccount(account).id() : null;
 			current = current.linked(account, accountId);
 		}

@@ -24,23 +24,15 @@ class SourceRecordTest {
 	}
 
 	@Test
-	void theSamePayloadIsTheSameVersion() {
+	void theDigestTellsTheVersion() {
 		SourceRecord primeiro = SourceRecord.received(1L, RecordKind.TRANSACTION, "t1", null, PAYLOAD, AGORA);
 		SourceRecord depois = SourceRecord.received(1L, RecordKind.TRANSACTION, "t1", null, PAYLOAD,
 				AGORA.plusSeconds(3600));
 		SourceRecord mudou = SourceRecord.received(1L, RecordKind.TRANSACTION, "t1", null,
 				"{\"id\":\"t1\",\"amount\":-88}", AGORA);
 
-		assertThat(depois.sameVersionAs(primeiro)).isTrue();
-		assertThat(mudou.sameVersionAs(primeiro)).isFalse();
-	}
-
-	@Test
-	void anotherIdIsNeverTheSameVersion() {
-		SourceRecord t1 = SourceRecord.received(1L, RecordKind.TRANSACTION, "t1", null, PAYLOAD, AGORA);
-		SourceRecord t2 = SourceRecord.received(1L, RecordKind.TRANSACTION, "t2", null, PAYLOAD, AGORA);
-
-		assertThat(t2.sameVersionAs(t1)).isFalse();
+		assertThat(depois.digest()).isEqualTo(primeiro.digest());
+		assertThat(mudou.digest()).isNotEqualTo(primeiro.digest());
 	}
 
 	@Test

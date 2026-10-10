@@ -5,6 +5,9 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.function.Function;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import tools.jackson.databind.JsonNode;
 
 import dev.financas.sources.application.sync.SourceException;
@@ -15,6 +18,8 @@ import dev.financas.sources.domain.snapshot.SourceTransaction;
 
 /** A fonte Pluggy: o cliente HTTP mais o tradutor, com o JSON de cada coisa para o registro de origem. */
 public class PluggyGateway implements SourceGateway {
+
+	private static final Logger log = LoggerFactory.getLogger(PluggyGateway.class);
 
 	private final PluggyClient client;
 
@@ -57,8 +62,22 @@ public class PluggyGateway implements SourceGateway {
 		return client.transactions(accountExternalId, from)
 			.stream()
 			.map(node -> new Fetched<>(text(node, "id"), text(node, "providerId"), node.toString(),
-					translated(node, translator::transaction)))
+					translatedOrNull(node, translator::transaction)))
 			.toList();
+	}
+
+	/**
+	 * Uma transação que o Cofre não entende (valor com mais de duas casas, sem data) não para as
+	 * outras: fica sem tradução (o registro de origem é guardado) e vai para o log.
+	 */
+	static <T> T translatedOrNull(JsonNode node, Function<JsonNode, T> translation) {
+		try {
+			return translation.apply(node);
+		}
+		catch (RuntimeException e) {
+			log.warn("Transação do Pluggy ignorada ({}): {}", text(node, "id"), e.getMessage());
+			return null;
+		}
 	}
 
 	/** O que o tradutor não entende é erro da fonte, não da entrada do usuário. */

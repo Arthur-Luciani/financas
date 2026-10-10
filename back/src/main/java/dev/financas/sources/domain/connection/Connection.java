@@ -72,6 +72,14 @@ public record Connection(Long id, SourceKind source, String externalId, Connecti
 		return new Connection(id, source, externalId, item.status(), item.detail(), at, updated, accounts);
 	}
 
+	/**
+	 * A sincronização lê esta conta? Se o tipo é acompanhado e o mapa não a ignorou (um vínculo não
+	 * muda, mesmo que a fonte passe a informar outro tipo).
+	 */
+	public boolean follows(SourceAccount account) {
+		return tracks(account) && linkOf(account.externalId()).map(AccountLink::tracked).orElse(true);
+	}
+
 	public Optional<AccountLink> linkOf(String accountExternalId) {
 		return accounts.stream().filter(link -> link.externalId().equals(accountExternalId)).findFirst();
 	}

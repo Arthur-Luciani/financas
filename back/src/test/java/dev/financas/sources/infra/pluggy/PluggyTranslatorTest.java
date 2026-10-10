@@ -133,6 +133,15 @@ class PluggyTranslatorTest {
 		assertThat(tx.counterparty().document()).isEqualTo("33444555000191");
 	}
 
+	@ParameterizedTest
+	@CsvSource({ "DEVOLUÇÃO PIX   Fulano", "Devolução de compra   Loja", "ESTORNO   Loja" })
+	void aReversalIsRecognizedWithOrWithoutAccents(String description) {
+		ObjectNode tx = transaction(9);
+		tx.put("description", description);
+
+		assertThat(translator.transaction(tx).channel()).isEqualTo(Channel.REVERSAL);
+	}
+
 	@Test
 	void aDebitCardPurchaseTakesTheNameWithoutThePurchaseDate() {
 		SourceTransaction tx = translator.transaction(transaction(3));

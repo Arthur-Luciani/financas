@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 
 import dev.financas.boot.support.Api.Response;
 import dev.financas.sources.application.sync.SyncConnectionUseCase;
@@ -39,6 +40,42 @@ class ConnectionsFlowTest extends SourcesFlowTest {
 		assertThat(connection.get("status").asString()).isEqualTo("LOGIN_ERROR");
 		assertThat(connection.get("statusLabel").asString()).isEqualTo("erro de login");
 		assertThat(connection.get("statusDetail").asString()).contains("Meu Pluggy");
+	}
+
+	@Test
+	void whileThePluggyIsUpdatingNothingIsReadEvenWhenAsked() {
+		long connectionId = connect();
+		sync(connectionId);
+		long accountId = checkingAccount(connectionId);
+		int before = transactions(accountId).size();
+		ObjectNode updating = PluggyFixtures.item();
+		updating.put("status", "UPDATING");
+		PLUGGY.item(updating);
+		PLUGGY.transactions(fixturesWithout(3, 5, 6));
+
+		Response response = syncResponse(connectionId);
+
+		assertThat(response.status()).isEqualTo(409);
+		assertThat(response.body().get("message").asString()).contains("atualizando");
+		assertThat(transactions(accountId)).hasSize(before);
+		assertThat(transactions(accountId)).noneMatch(tx -> list(tx.get("entries")).stream()
+			.anyMatch(entry -> entry.get("status").asString().equals("REMOVED")));
+		assertThat(connection(connectionId).get("status").asString()).isEqualTo("UPDATING");
+	}
+
+	@Test
+	void anAccountIgnoredByTheMapStaysIgnoredEvenIfTheSourceChangesItsKind() {
+		long connectionId = connect();
+		sync(connectionId);
+		java.util.List<ObjectNode> accounts = PluggyFixtures.accounts();
+		ObjectNode card = accounts.get(1);
+		card.put("type", "BANK").put("subtype", "CHECKING_ACCOUNT");
+		PLUGGY.accounts(accounts);
+
+		JsonNode result = sync(connectionId);
+
+		assertThat(result.get("read").asBoolean()).isTrue();
+		assertThat(list(connection(connectionId).get("accounts")).get(1).get("accountId").isNull()).isTrue();
 	}
 
 	@Test

@@ -79,8 +79,18 @@ class SnapshotTest {
 	@Test
 	void laterSyncsReadThirtyDaysOrSinceTheOldestOpenPending() {
 		assertThat(SyncWindow.next(HOJE, null).from()).isEqualTo(HOJE.minusDays(30));
-		assertThat(SyncWindow.next(HOJE, HOJE.minusDays(45)).from()).isEqualTo(HOJE.minusDays(45));
+		assertThat(SyncWindow.next(HOJE, HOJE.minusDays(45)).from()).as("um dia antes do pendente")
+			.isEqualTo(HOJE.minusDays(46));
 		assertThat(SyncWindow.next(HOJE, HOJE.minusDays(3)).from()).isEqualTo(HOJE.minusDays(30));
+	}
+
+	@Test
+	void theOldestOpenPendingCanStillDisappearOrBePosted() {
+		LocalDate pendente = HOJE.minusDays(45);
+
+		DateRange remocao = SyncWindow.next(HOJE, pendente).removalRange();
+
+		assertThat(remocao.from()).isBeforeOrEqualTo(pendente);
 	}
 
 	@Test

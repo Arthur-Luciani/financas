@@ -33,7 +33,7 @@ public interface SourceGateway {
 	 * Um dado como chegou da fonte e a tradução dele.
 	 *
 	 * @param payload    o JSON como chegou
-	 * @param translated nulo se não vira nada no Livro (uma transação de valor zero): o registro
+	 * @param translated nulo se não vira nada no Livro (valor zero, ou algo que o Cofre não entende): o registro
 	 *                   fica guardado mesmo assim
 	 */
 	record Fetched<T>(String externalId, String providerId, String payload, T translated) {

@@ -102,6 +102,17 @@ class ConnectionTest {
 	}
 
 	@Test
+	void theConnectionFollowsATrackedKindUnlessTheMapIgnoresIt() {
+		SourceAccount virouCorrente = new SourceAccount("k1", AccountKind.CHECKING, "Cartão", null, "1", BigDecimal.ONE);
+		Connection conexao = Connection.pluggy("item-1").linked(CARTAO, null);
+
+		assertThat(conexao.follows(CORRENTE)).as("ainda fora do mapa").isTrue();
+		assertThat(conexao.follows(CARTAO)).isFalse();
+		assertThat(conexao.follows(virouCorrente)).as("o vínculo ignorado não muda").isFalse();
+		assertThat(conexao.linked(CORRENTE, 7L).follows(CORRENTE)).isTrue();
+	}
+
+	@Test
 	void anUntrackedKindIsNeverLinkedToTheLedger() {
 		assertThatThrownBy(() -> Connection.pluggy("item-1").linked(CARTAO, 9L))
 			.isInstanceOf(IllegalArgumentException.class);

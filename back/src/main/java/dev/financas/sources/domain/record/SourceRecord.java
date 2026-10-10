@@ -36,14 +36,11 @@ public record SourceRecord(Long id, long connectionId, RecordKind kind, String e
 	/** O que acabou de chegar da fonte, ainda sem vínculo. */
 	public static SourceRecord received(long connectionId, RecordKind kind, String externalId, String providerId,
 			String payload, Instant receivedAt) {
-		String digest = payload == null ? "" : digestOf(payload);
-		return new SourceRecord(null, connectionId, kind, externalId, providerId, payload, digest, receivedAt, null);
-	}
-
-	/** O mesmo dado da mesma coisa, da mesma conexão: não é versão nova. */
-	public boolean sameVersionAs(SourceRecord other) {
-		return connectionId == other.connectionId && kind == other.kind && externalId.equals(other.externalId)
-				&& digest.equals(other.digest);
+		if (payload == null || payload.isBlank()) {
+			throw new IllegalArgumentException("O registro de origem guarda o dado como chegou");
+		}
+		return new SourceRecord(null, connectionId, kind, externalId, providerId, payload, digestOf(payload),
+				receivedAt, null);
 	}
 
 	public SourceRecord linkedTo(long newEntryId) {

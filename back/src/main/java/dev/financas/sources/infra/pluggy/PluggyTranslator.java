@@ -1,6 +1,7 @@
 package dev.financas.sources.infra.pluggy;
 
 import java.math.BigDecimal;
+import java.text.Normalizer;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -100,7 +101,7 @@ public class PluggyTranslator {
 	}
 
 	private static Channel channel(String operationType, String paymentMethod, String description) {
-		if (description != null && REVERSAL.matcher(description.strip().toUpperCase(Locale.ROOT)).find()) {
+		if (description != null && REVERSAL.matcher(plain(description)).find()) {
 			return Channel.REVERSAL;
 		}
 		Channel byOperation = operationType == null ? null : BY_OPERATION_TYPE.get(operationType);
@@ -159,6 +160,11 @@ public class PluggyTranslator {
 		}
 		String name = collapse(PURCHASE_DATE.matcher(parts[1]).replaceFirst(""));
 		return name == null || name.isEmpty() ? null : name;
+	}
+
+	/** Maiúsculas e sem acento, para reconhecer o texto fixo do banco. */
+	private static String plain(String text) {
+		return Normalizer.normalize(text.strip(), Normalizer.Form.NFD).replaceAll("\\p{M}", "").toUpperCase(Locale.ROOT);
 	}
 
 	private static String collapse(String text) {

@@ -96,6 +96,10 @@ public final class FakePluggy implements AutoCloseable {
 		accounts.getFirst().put("balance", new java.math.BigDecimal(balance));
 	}
 
+	public void accounts(List<ObjectNode> newAccounts) {
+		accounts = List.copyOf(newAccounts);
+	}
+
 	public void transactions(List<ObjectNode> newTransactions) {
 		transactions = List.copyOf(newTransactions);
 	}
