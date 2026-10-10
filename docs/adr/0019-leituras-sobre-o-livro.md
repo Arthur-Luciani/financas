@@ -29,10 +29,12 @@ Escolha do usuário.
   conta**: a abertura foi calculada por ela, então esse trecho está conferido por construção.
   `Coverage.of(checks, start)` no Livro; o `coverage` de `GET /api/accounts/{id}/anchors` muda junto.
 - Um dia está coberto se **alguma** conta acompanhada o cobre.
-- O dia de hoje ainda muda (a âncora é a da véspera): o mês corrente está coberto quando a cobertura
-  chega a ontem.
-- Cada mês fica `COVERED` (todos os dias até ontem), `PARTIAL` (parte) ou `NONE`. Os meses que existem
-  vão do primeiro com dado até o corrente.
+- **Folga de 3 dias** (escolha do usuário, com os dados reais): a âncora do Pluggy é a da véspera de um
+  retrato que chega de madrugada, então fica uns dois dias atrás de hoje. O mês está coberto quando a
+  cobertura chega a 3 dias atrás (a mesma folga do "sem dados desde" do item 5). Assim o mês corrente
+  não aparece sempre parcial, e o recém-fechado não sai das médias enquanto a fonte alcança.
+- Cada mês fica `COVERED` (todos os dias até 3 dias atrás), `PARTIAL` (parte) ou `NONE`. Os meses que
+  existem vão do primeiro com dado até o corrente.
 
 ### 2. Mês parcial aparece, mas fica fora das médias
 Escolha do usuário. O mês `PARTIAL` mostra os números, marcado; a média das Tendências usa só os meses
@@ -53,8 +55,7 @@ conhecido.
 
 ### 5. Conta parada sai das âncoras, não das conexões
 O `insights` lê só o Livro e a Classificação. "Contas sem dados desde uma data" é a conta acompanhada
-(aberta) cuja última âncora tem mais de 3 dias (o Pluggy atualiza a cada 24 h e a âncora é da
-véspera), ou que tem lançamentos e nunca foi conferida. A última âncora que não bate é uma
+(aberta) cuja última âncora tem mais de 3 dias (a folga do item 1), ou que tem lançamentos e nunca foi conferida. A última âncora que não bate é uma
 divergência. O estado da conexão (erro de login, atualizando) continua em `GET /api/connections`; a
 R6 mostra os dois juntos.
 

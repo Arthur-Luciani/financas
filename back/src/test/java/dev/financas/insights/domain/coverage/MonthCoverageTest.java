@@ -40,20 +40,32 @@ class MonthCoverageTest {
 	}
 
 	@Test
-	void theCurrentMonthIsCoveredWhenTheCoverageReachesYesterday() {
-		MonthCoverage upToDate = MonthCoverage.of(List.of(List.of(range("2026-08-01", "2026-10-09"))), TODAY);
+	void theCurrentMonthIsCoveredWhenTheCoverageReachesThreeDaysAgo() {
+		// a âncora do Pluggy é a da véspera do retrato, que chega de madrugada: fica até dois dias atrás
+		MonthCoverage upToDate = MonthCoverage.of(List.of(List.of(range("2026-08-01", "2026-10-08"))), TODAY);
+		MonthCoverage justInTime = MonthCoverage.of(List.of(List.of(range("2026-08-01", "2026-10-07"))), TODAY);
 		MonthCoverage late = MonthCoverage.of(List.of(List.of(range("2026-08-01", "2026-10-05"))), TODAY);
 
 		assertThat(upToDate.of(YearMonth.of(2026, 10))).isEqualTo(CoverageLevel.COVERED);
+		assertThat(justInTime.of(YearMonth.of(2026, 10))).isEqualTo(CoverageLevel.COVERED);
 		assertThat(late.of(YearMonth.of(2026, 10))).isEqualTo(CoverageLevel.PARTIAL);
 		assertThat(upToDate.of(YearMonth.of(2026, 11))).isEqualTo(CoverageLevel.NONE);
 	}
 
 	@Test
-	void onTheFirstDayTheCurrentMonthFollowsTheCoverageOfYesterday() {
+	void theMonthThatJustEndedIsCoveredWhileTheSourceCatchesUp() {
+		LocalDate second = LocalDate.of(2026, 10, 2);
+		MonthCoverage coverage = MonthCoverage.of(List.of(List.of(range("2026-08-01", "2026-09-29"))), second);
+
+		assertThat(coverage.of(YearMonth.of(2026, 9))).isEqualTo(CoverageLevel.COVERED);
+		assertThat(coverage.of(YearMonth.of(2026, 10))).isEqualTo(CoverageLevel.COVERED);
+	}
+
+	@Test
+	void onTheFirstDaysTheCurrentMonthFollowsTheCoverageOfThreeDaysAgo() {
 		LocalDate first = LocalDate.of(2026, 10, 1);
 
-		assertThat(MonthCoverage.of(List.of(List.of(range("2026-08-01", "2026-09-30"))), first)
+		assertThat(MonthCoverage.of(List.of(List.of(range("2026-08-01", "2026-09-28"))), first)
 			.of(YearMonth.of(2026, 10))).isEqualTo(CoverageLevel.COVERED);
 		assertThat(MonthCoverage.of(List.of(List.of(range("2026-08-01", "2026-09-20"))), first)
 			.of(YearMonth.of(2026, 10))).isEqualTo(CoverageLevel.NONE);

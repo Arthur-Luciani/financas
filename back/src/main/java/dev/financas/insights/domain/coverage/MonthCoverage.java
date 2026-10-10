@@ -13,10 +13,17 @@ import dev.financas.ledger.domain.balance.DateRange;
 
 /**
  * A cobertura vista por mês (ADR-0014, item 11; ADR-0019): no lugar dos "meses importados", um dia
- * tem dados quando alguma conta acompanhada o cobre. O dia de hoje ainda muda (a âncora é a da
- * véspera), então o mês corrente está coberto quando a cobertura chega a ontem.
+ * tem dados quando alguma conta acompanhada o cobre. Os últimos dias ainda não podem estar conferidos
+ * (a âncora do Pluggy é a da véspera de um retrato que chega de madrugada): o mês está coberto quando
+ * a cobertura chega a {@value #GRACE_DAYS} dias atrás.
  */
 public final class MonthCoverage {
+
+	/**
+	 * A folga da fonte, em dias: até aqui, a falta de âncora é atraso normal; depois, a conta está parada
+	 * (o "A fazer" usa a mesma folga).
+	 */
+	public static final int GRACE_DAYS = 3;
 
 	/** As faixas cobertas, juntas e em ordem, sem sobreposição. */
 	private final List<DateRange> ranges;
@@ -53,10 +60,10 @@ public final class MonthCoverage {
 
 	public CoverageLevel of(YearMonth month) {
 		LocalDate from = month.atDay(1);
-		LocalDate yesterday = today.minusDays(1);
-		LocalDate to = month.atEndOfMonth().isBefore(yesterday) ? month.atEndOfMonth() : yesterday;
+		LocalDate expected = today.minusDays(GRACE_DAYS);
+		LocalDate to = month.atEndOfMonth().isBefore(expected) ? month.atEndOfMonth() : expected;
 		if (to.isBefore(from)) {
-			return month.equals(YearMonth.from(today)) && covers(yesterday) ? CoverageLevel.COVERED : CoverageLevel.NONE;
+			return month.equals(YearMonth.from(today)) && covers(expected) ? CoverageLevel.COVERED : CoverageLevel.NONE;
 		}
 		long days = ChronoUnit.DAYS.between(from, to) + 1;
 		long covered = 0;

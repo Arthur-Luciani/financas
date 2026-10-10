@@ -32,11 +32,8 @@ import dev.financas.ledger.domain.transaction.Transaction;
 public record Overview(List<MonthStatus> months, YearMonth lastMonth, List<PendingMonth> toReview,
 		List<StaleAccount> stale, List<Divergence> divergences) {
 
-	/**
-	 * A âncora da fonte é a do fim da véspera, e o Pluggy atualiza a cada 24 h: mais de três dias sem
-	 * âncora nova é conexão parada.
-	 */
-	public static final int STALE_AFTER_DAYS = 3;
+	/** Mais dias que isso sem âncora nova é conta parada: a folga da cobertura. */
+	public static final int STALE_AFTER_DAYS = MonthCoverage.GRACE_DAYS;
 
 	public Overview {
 		months = List.copyOf(months);
