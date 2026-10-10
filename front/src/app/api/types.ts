@@ -408,12 +408,12 @@ export interface SyncResult {
 export interface SourceRecord {
   id: number;
   connectionId: number;
-  kind: string;
+  kind: 'ACCOUNT' | 'TRANSACTION';
   externalId: string;
   providerId: string | null;
   receivedAt: string;
-  /** o JSON da fonte, como chegou */
-  payload: string;
+  /** o JSON da fonte, como chegou (já lido) */
+  payload: unknown;
 }
 
 // ---------------------------------------------------------------- Leituras

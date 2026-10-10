@@ -30,6 +30,11 @@ describe('como veio do banco', () => {
     expect(hidden).not.toContain('60.5');
   });
 
+  it('aceita o JSON já lido (a API manda o objeto)', () => {
+    expect(formatPayload({ amount: -60.5, id: 'tx-1' }, false)).toBe(['{', '  "amount": -60.5,', '  "id": "tx-1"', '}'].join('\n'));
+    expect(formatPayload({ amount: -60.5 }, true)).toContain('"amount": "••••"');
+  });
+
   it('o que não é JSON volta como veio', () => {
     expect(formatPayload('linha do extrato', false)).toBe('linha do extrato');
   });

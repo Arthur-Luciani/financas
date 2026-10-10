@@ -63,7 +63,7 @@
                   }
                 </div>
                 @for (r of f.records; track r.id) {
-                  <div class="raw-meta">Recebido {{ when(r.receivedAt) }} · {{ r.kind }}</div>
+                  <div class="raw-meta">Recebido do banco {{ when(r.receivedAt) }}</div>
                   <pre>{{ payload(r) }}</pre>
                 } @empty {
                   <div class="muted">Lançado à mão: não veio do banco.</div>
