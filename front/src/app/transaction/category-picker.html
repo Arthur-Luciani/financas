@@ -1,7 +1,9 @@
 <button class="field" [class.active]="isOpen()" (click)="isOpen() ? close() : open()" aria-haspopup="listbox">
   <span class="field-value">
     @if (selected(); as c) {
-      @if (selectedTop(); as top) {
+      @if (!c.category) {
+        <b>{{ c.name }}</b><span class="sep"> · </span><span class="sub">transferência</span>
+      } @else if (selectedTop(); as top) {
         <b>{{ top.name }}</b><span class="sep"> › </span><b class="sub">{{ c.parentId === null ? 'Geral' : c.name }}</b>
       }
     } @else {
@@ -26,9 +28,10 @@
           [class.sub]="r.sub"
           [class.selected]="r.selected"
           [class.create]="r.create"
-          [class.muted]="r.muted"
+          [class.heading]="r.heading"
           [class.separator]="r.separator"
           [attr.data-selected]="r.selected"
+          [disabled]="r.heading"
           (click)="r.run()"
         >
           <span class="chev">{{ r.chevron }}</span>
@@ -55,7 +58,7 @@
         />
         <button class="create-btn" (click)="create(kind, newName())">Criar</button>
       } @else {
-        <button class="link" (click)="startCreate('cat')">+ Nova categoria</button>
+        <button class="link" (click)="startCreate('cat')">+ Nova categoria{{ direction() === 'IN' ? ' de receita' : '' }}</button>
         @if (subParent(); as parent) {
           <button class="link" (click)="startCreate('sub')">+ Subcategoria em {{ parent.name }}</button>
         }

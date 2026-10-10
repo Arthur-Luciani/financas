@@ -3,14 +3,11 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 
-import { Category } from '../category/category-store';
-import { Rule, RulePreview } from '../transaction/transaction-api';
-import { RuleEntry } from './rule-api';
+import { account } from '../api/testing';
+import { Preview, Rule, RuleEntry } from '../api/types';
 import { RulesPage } from './rules-page';
 
-const CATEGORIES: Category[] = [
-  { id: 2, parentId: null, name: 'Restaurantes', position: 0, countsAsSpending: true, code: null, archived: false },
-];
+const ACCOUNTS = [account({ id: 2, name: 'Restaurantes' })];
 
 function rule(id: number, title: string, enabled = true): Rule {
   return {
@@ -22,25 +19,26 @@ function rule(id: number, title: string, enabled = true): Rule {
     counterpartyText: title.toUpperCase(),
     descriptionOp: null,
     descriptionText: null,
-    kinds: null,
+    channels: null,
     direction: 'OUT',
     amountMin: null,
     amountMax: null,
     dayMin: null,
     dayMax: null,
+    accountId: null,
+    document: null,
     title,
-    categoryId: 2,
+    counterAccountId: 2,
     extraordinary: false,
-    matchCount: 3,
   };
 }
 
 const ENTRIES: RuleEntry[] = [
-  { rule: rule(1, 'Norden'), label: 'nome contém NORDEN · saída → Norden · Restaurantes', payeeName: null, lastMonth: '2026-08' },
-  { rule: rule(2, 'Giassi', false), label: 'nome contém GIASSI · saída → Giassi · Restaurantes', payeeName: null, lastMonth: null },
+  { rule: rule(1, 'Norden'), label: 'nome contém NORDEN · saída → Norden · Restaurantes', followCount: 3, lastMonth: '2026-08' },
+  { rule: rule(2, 'Giassi', false), label: 'nome contém GIASSI · saída → Giassi · Restaurantes', followCount: 0, lastMonth: null },
 ];
 
-const PREVIEW: RulePreview = { draftId: 1, changes: [], takenFrom: [], shadowedBy: [], manual: [], matchCount: 3 };
+const PREVIEW: Preview = { draftId: 1, changes: [], takenFrom: [], shadowedBy: [], manual: [], matchCount: 3 };
 
 /** A tela Regras montada, com o HTTP simulado. */
 describe('tela Regras', () => {
@@ -52,8 +50,8 @@ describe('tela Regras', () => {
     for (const req of http.match(() => true)) {
       const url = req.request.url;
       if (req.request.method === 'GET' && url === '/api/rules') req.flush(ENTRIES);
-      else if (req.request.method === 'GET' && url === '/api/rules/payees') req.flush([]);
-      else if (req.request.method === 'GET' && url === '/api/categories') req.flush(CATEGORIES);
+      else if (req.request.method === 'GET' && url === '/api/payees') req.flush([]);
+      else if (req.request.method === 'GET' && url === '/api/accounts') req.flush(ACCOUNTS);
       else if (req.request.method === 'POST' && url === '/api/rules/preview') req.flush(PREVIEW);
     }
   }
@@ -84,8 +82,8 @@ describe('tela Regras', () => {
   it('desce a primeira regra mandando a nova ordem', async () => {
     el.querySelector<HTMLButtonElement>('button[title="Descer"]')!.click();
     const req = http.expectOne((r) => r.method === 'PUT' && r.url === '/api/rules/order');
-    expect(req.request.body).toEqual([2, 1]);
-    req.flush({ changed: 0, batchId: 5 });
+    expect(req.request.body).toEqual({ ids: [2, 1] });
+    req.flush({ batchId: 5 });
   });
 
   it('abre o editor, mostra a prévia e salva no lugar', async () => {
@@ -104,6 +102,6 @@ describe('tela Regras', () => {
     const req = http.expectOne((r) => r.method === 'PUT' && r.url === '/api/rules/1');
     expect(req.request.body.title).toBe('Norden Blumenau');
     expect(req.request.body.counterpartyText).toBe('NORDEN');
-    req.flush({ changed: 1, batchId: 6 });
+    req.flush({ rule: rule(1, 'Norden Blumenau'), batchId: 6 });
   });
 });

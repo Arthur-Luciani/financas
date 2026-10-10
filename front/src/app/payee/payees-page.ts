@@ -1,38 +1,44 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { HttpErrorResponse } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
 import { Observable, map, of, switchMap } from 'rxjs';
 
-import { CategoryStore } from '../category/category-store';
-import { OverviewStore } from '../overview/overview-store';
-import { formatBrl, formatDayMonth, formatMoney } from '../shared/format';
+import { AccountStore } from '../account/account-store';
+import { ClassificationApi, PayeeChange } from '../api/classification-api';
+import { apiMessage } from '../api/errors';
+import { PayeeEntry, PayeeIdentifier, RuleEntry } from '../api/types';
 import { UndoService } from '../history/undo';
-import { KIND_LABELS, MAX_TITLE_LENGTH } from '../transaction/transaction-api';
-import { PayeeApi, PayeeEntry, PayeeRule } from './payee-api';
+import { OverviewStore } from '../overview/overview-store';
+import { formatDayMonth, formatMoney } from '../shared/format';
 import { ChipOption, Chips } from '../shared/ui/chips';
 import { EmptyState } from '../shared/ui/empty-state';
 import { Money } from '../shared/ui/money';
 import { PageHeader } from '../shared/ui/page-header';
 import { SearchField } from '../shared/ui/search-field';
-import { Tag } from '../shared/ui/tag';
 import { Skeleton } from '../shared/ui/skeleton';
+import { Tag } from '../shared/ui/tag';
+import { MAX_TITLE_LENGTH } from '../transaction/correction';
 
 type Filter = 'all' | 'registered' | 'suggested';
 
 interface Draft {
   nickname: string;
-  /** '' = sem categoria padrao */
-  categoryId: string;
+  /** '' = sem conta padrão */
+  accountId: string;
   self: boolean;
 }
 
+const IDENTIFIER_LABELS: Record<PayeeIdentifier['kind'], string> = {
+  DOCUMENT: 'Documento',
+  ACCOUNT: 'Conta',
+  NAME: 'Nome',
+};
+
 /**
- * Tela Favorecidos (ADR-0008): ver e ajustar o cadastro - apelido, categoria padrao,
- * "sou eu", as regras que tem o favorecido como condicao (so para ver; editar e na tela
- * Regras) - e juntar ou
- * separar nomes do extrato. O caminho normal continua sendo a
- * sidebar e a revisao; aqui e para conferir e consertar. Uma chave sem cadastro vira
- * favorecido na primeira vez que algo e salvo.
+ * Tela Favorecidos (ADR-0008, com a conta padrão do ADR-0014, item 7): ver e ajustar o cadastro —
+ * apelido, conta padrão (uma categoria ou uma conta sua), "sou eu", as regras que têm o favorecido
+ * como condição (só para ver; editar é na tela Regras) — e juntar ou separar identificadores (nomes,
+ * documento, conta). O caminho normal continua sendo a sidebar e a revisão; aqui é para conferir e
+ * consertar. Um nome sem cadastro vira favorecido na primeira vez que algo é salvo.
  */
 @Component({
   selector: 'app-payees-page',
@@ -41,18 +47,19 @@ interface Draft {
   styleUrl: './payees-page.css',
 })
 export class PayeesPage {
-  private readonly api = inject(PayeeApi);
+  private readonly api = inject(ClassificationApi);
   private readonly undoService = inject(UndoService);
   private readonly overview = inject(OverviewStore);
-  protected readonly categories = inject(CategoryStore);
+  protected readonly accounts = inject(AccountStore);
 
   protected readonly entries = signal<PayeeEntry[]>([]);
+  private readonly rules = signal<Map<number, RuleEntry>>(new Map());
   protected readonly loading = signal(true);
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly query = signal('');
   protected readonly filter = signal<Filter>('all');
-  /** linha aberta: a primeira chave identifica (o id muda ao cadastrar) */
+  /** linha aberta (o id muda ao cadastrar: a chave é o nome) */
   protected readonly openKey = signal<string | null>(null);
   protected readonly draft = signal<Draft | null>(null);
 
@@ -69,10 +76,7 @@ export class PayeesPage {
       if (f === 'registered' && e.id === null) return false;
       if (f === 'suggested' && e.mergeSuggestions.length === 0) return false;
       if (!q) return true;
-      return (
-        e.name.toLowerCase().includes(q) ||
-        e.aliases.some((a) => a.originalName.toLowerCase().includes(q) || a.key.toLowerCase().includes(q))
-      );
+      return e.name.toLowerCase().includes(q) || e.identifiers.some((i) => i.value.toLowerCase().includes(q));
     });
   });
   protected readonly suggestedCount = computed(() => this.entries().filter((e) => e.mergeSuggestions.length > 0).length);
@@ -80,25 +84,33 @@ export class PayeesPage {
   protected readonly money = formatMoney;
   protected readonly dayMonth = formatDayMonth;
   protected readonly maxNickname = MAX_TITLE_LENGTH;
+  protected readonly identifierLabel = (i: PayeeIdentifier) => IDENTIFIER_LABELS[i.kind];
 
   constructor() {
-    this.categories.ensureLoaded();
+    this.accounts.ensureLoaded();
     this.load();
   }
 
   protected keyOf(e: PayeeEntry): string {
-    return e.aliases[0]?.key ?? e.name;
+    return e.id === null ? 'name:' + e.name : 'id:' + e.id;
   }
 
-  /** Nomes do extrato para mostrar menor (quando o nome e apelido, ou ha mais de um). */
+  /** Os outros nomes com que aparece (quando o nome é apelido, ou há mais de um). */
   protected originals(e: PayeeEntry): string {
-    const names = e.aliases.map((a) => a.originalName).filter((n) => n !== e.name);
-    return names.join(' · ');
+    return e.identifiers
+      .filter((i) => i.kind === 'NAME' && i.value !== e.name)
+      .map((i) => i.value)
+      .join(' · ');
   }
 
-  protected categoryLabel(e: PayeeEntry): string {
-    if (e.self) return 'Não é gasto (sou eu)';
-    return e.defaultCategoryId === null ? '' : this.categories.label(e.defaultCategoryId);
+  protected accountLabel(e: PayeeEntry): string {
+    const label = e.defaultAccountId === null ? '' : this.accounts.label(e.defaultAccountId);
+    return e.self ? (label ? `Sou eu · ${label}` : 'Sou eu') : label;
+  }
+
+  protected rulesOf(e: PayeeEntry): RuleEntry[] {
+    const all = this.rules();
+    return e.ruleIds.map((id) => all.get(id)).filter((r): r is RuleEntry => !!r);
   }
 
   protected toggle(e: PayeeEntry): void {
@@ -111,7 +123,7 @@ export class PayeesPage {
     this.error.set(null);
     this.draft.set({
       nickname: e.nickname ?? '',
-      categoryId: e.defaultCategoryId === null ? '' : String(e.defaultCategoryId),
+      accountId: e.defaultAccountId === null ? '' : String(e.defaultAccountId),
       self: e.self,
     });
   }
@@ -122,60 +134,17 @@ export class PayeesPage {
     this.error.set(null);
   }
 
-  /** "Saída de R$ 55,00 · PIX ENVIADO · dia 1 a 10" */
-  protected describeRule(r: PayeeRule): string {
-    const parts: string[] = [];
-    const direction = r.direction === 'OUT' ? 'Saída' : r.direction === 'IN' ? 'Entrada' : 'Qualquer valor';
-    if (r.amountMin !== null && r.amountMax !== null) {
-      parts.push(
-        r.amountMin === r.amountMax
-          ? `${direction} de ${formatBrl(r.amountMin)}`
-          : `${direction} de ${formatBrl(r.amountMin)} a ${formatBrl(r.amountMax)}`,
-      );
-    } else if (r.amountMin !== null) {
-      parts.push(`${direction} a partir de ${formatBrl(r.amountMin)}`);
-    } else if (r.amountMax !== null) {
-      parts.push(`${direction} até ${formatBrl(r.amountMax)}`);
-    } else if (r.direction !== null) {
-      parts.push(direction);
-    }
-    if (r.descriptionText) {
-      parts.push(r.descriptionOp === 'IS' ? r.descriptionText : `descrição contém ${r.descriptionText}`);
-    }
-    if (r.kinds && r.kinds.length > 0) {
-      parts.push(r.kinds.map((k) => KIND_LABELS[k]).join('/'));
-    }
-    if (r.dayMin !== null || r.dayMax !== null) {
-      parts.push(r.dayMin === r.dayMax ? `dia ${r.dayMin}` : `dia ${r.dayMin ?? 1} a ${r.dayMax ?? 31}`);
-    }
-    if (r.enabled === false) {
-      parts.push('desligada');
-    }
-    return parts.join(' · ');
-  }
-
-  /** "Futebol · Hobbies › Futebol · extraordinário" */
-  protected ruleResult(r: PayeeRule): string {
-    return [r.title, r.categoryId === null ? null : this.categories.label(r.categoryId), r.extraordinary ? 'extraordinário' : null]
-      .filter(Boolean)
-      .join(' · ');
-  }
-
   protected patch(change: Partial<Draft>): void {
     const d = this.draft();
     if (d) this.draft.set({ ...d, ...change });
   }
 
-  private baseChanged(e: PayeeEntry, d: Draft): boolean {
+  protected changed(e: PayeeEntry, d: Draft): boolean {
     return (
       d.nickname.trim() !== (e.nickname ?? '') ||
-      d.categoryId !== (e.defaultCategoryId === null ? '' : String(e.defaultCategoryId)) ||
+      d.accountId !== (e.defaultAccountId === null ? '' : String(e.defaultAccountId)) ||
       d.self !== e.self
     );
-  }
-
-  protected changed(e: PayeeEntry, d: Draft): boolean {
-    return this.baseChanged(e, d);
   }
 
   protected save(e: PayeeEntry): void {
@@ -183,54 +152,54 @@ export class PayeesPage {
     if (!d || this.busy() || !this.changed(e, d)) return;
     const changes = {
       nickname: d.nickname.trim() || null,
-      defaultCategoryId: d.categoryId === '' ? null : Number(d.categoryId),
+      defaultAccountId: d.accountId === '' ? null : Number(d.accountId),
       self: d.self,
     };
     this.run(
-      this.idFor(e).pipe(switchMap((id) => this.api.update(id, changes))),
+      this.idFor(e).pipe(switchMap((id) => this.api.updatePayee(id, changes))),
       `Favorecido salvo: ${changes.nickname ?? e.name}`,
     );
   }
 
-  /** Junta nesta linha o dono de `key`. */
-  protected merge(e: PayeeEntry, key: string, name: string): void {
-    this.run(this.idFor(e).pipe(switchMap((id) => this.api.merge(id, key))), `Juntei ${name} em ${e.name}`);
+  /** Junta nesta linha o outro favorecido (ou o nome sem cadastro). */
+  protected merge(e: PayeeEntry, other: { payeeId: number | null; name: string }): void {
+    const what = other.payeeId === null ? { name: other.name } : { otherId: other.payeeId };
+    this.run(this.idFor(e).pipe(switchMap((id) => this.api.mergePayee(id, what))), `Juntei ${other.name} em ${e.name}`);
   }
 
-  protected split(e: PayeeEntry, key: string, name: string): void {
+  protected separate(e: PayeeEntry, identifier: PayeeIdentifier): void {
     if (e.id === null) return;
-    this.run(this.api.split(e.id, key), `Separei ${name} de ${e.name}`);
+    this.run(this.api.separatePayee(e.id, identifier), `Separei ${identifier.value} de ${e.name}`);
   }
 
-  /** O id do cadastro; uma chave sem cadastro e cadastrada agora. */
+  /** O id do cadastro; um nome sem cadastro é cadastrado agora. */
   private idFor(e: PayeeEntry): Observable<number> {
-    return e.id !== null ? of(e.id) : this.api.create(this.keyOf(e)).pipe(map((p) => p.id));
+    return e.id !== null ? of(e.id) : this.api.createPayee({ name: e.name }).pipe(map((r) => r.payee.id));
   }
 
-  private run(action: Observable<{ changed: number; batchId: number | null }>, text: string): void {
+  private run(action: Observable<PayeeChange>, text: string): void {
     this.busy.set(true);
     this.error.set(null);
     action.subscribe({
       next: (r) => {
-        const detail =
-          r.changed === 0 ? 'Nenhuma transação mudou.' : r.changed === 1 ? '1 transação atualizada.' : `${r.changed} transações atualizadas.`;
-        this.undoService.offer(text, detail, r.batchId, () => this.load());
+        this.undoService.offer(text, '', r.batchId, () => this.load());
         this.busy.set(false);
         this.close();
         this.overview.refresh();
         this.load();
       },
-      error: (err: HttpErrorResponse) => {
+      error: (err) => {
         this.busy.set(false);
-        this.error.set(err.error?.message ?? 'Não foi possível salvar.');
+        this.error.set(apiMessage(err));
       },
     });
   }
 
   private load(): void {
-    this.api.list().subscribe((list) => {
+    this.api.payees().subscribe((list) => {
       this.entries.set(list);
       this.loading.set(false);
     });
+    this.api.rules().subscribe((list) => this.rules.set(new Map(list.map((r) => [r.rule.id!, r]))));
   }
 }

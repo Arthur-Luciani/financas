@@ -1,42 +1,58 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { forkJoin } from 'rxjs';
 
-export interface Overview {
-  /** do primeiro ao ultimo mes importado; buracos com `imported: false` */
-  months: { period: string; imported: boolean }[];
-  /** ultimo mes importado ("2026-08"); null se nada foi importado */
-  latest: string | null;
-  /** meses ja fechados sem extrato, em ordem */
-  toImport: string[];
-  /** um item por mes com transacoes pendentes, em ordem */
-  toReview: { period: string; count: number; amount: number }[];
-  ruleCount: number;
-}
+import { InsightsApi } from '../api/insights-api';
+import { SourcesApi } from '../api/sources-api';
+import { Connection, CoverageLevel, Overview } from '../api/types';
+import { todoItems } from './todo';
 
 /**
- * Visao geral usada pela casca (bloco "A fazer", seletor de meses). Quem muda algo que
- * afeta a visao geral (import, revisao, correcao) chama `refresh()`.
+ * A visão geral usada pela casca ("A fazer", seletor de meses) e pelas telas que abrem no último
+ * mês com dado: o `/api/overview` e as conexões. Quem muda algo que afeta a visão geral (revisão,
+ * correção, sincronização, desfazer) chama `refresh()`; as telas que leem `overview()` num
+ * `effect` recarregam junto.
  */
 @Injectable({ providedIn: 'root' })
 export class OverviewStore {
-  private readonly http = inject(HttpClient);
+  private readonly insights = inject(InsightsApi);
+  private readonly sources = inject(SourcesApi);
 
   readonly overview = signal<Overview | null>(null);
+  readonly connections = signal<Connection[]>([]);
   readonly loaded = computed(() => this.overview() !== null);
-  readonly allClear = computed(() => {
+
+  /** O último mês com dado (onde o Mês, as Transações e os Recorrentes abrem). */
+  readonly lastMonth = computed(() => this.overview()?.lastMonth ?? null);
+
+  readonly todo = computed(() => {
     const o = this.overview();
-    return !!o && o.toImport.length === 0 && o.toReview.length === 0;
+    return o ? todoItems(o, this.connections(), new Date().getFullYear()) : [];
+  });
+
+  readonly allClear = computed(() => this.loaded() && this.todo().length === 0);
+
+  /** A última sincronização entre as conexões (instante ISO), ou null. */
+  readonly lastSync = computed(() => {
+    const times = this.connections()
+      .map((c) => c.lastSyncAt)
+      .filter((t): t is string => !!t)
+      .sort();
+    return times.at(-1) ?? null;
   });
 
   refresh(): void {
-    this.http.get<Overview>('/api/overview').subscribe((o) => this.overview.set(o));
+    forkJoin({ overview: this.insights.overview(), connections: this.sources.connections() }).subscribe(({ overview, connections }) => {
+      this.connections.set(connections);
+      this.overview.set(overview);
+    });
   }
 
-  pendingIn(period: string): { count: number; amount: number } | null {
+  pendingIn(period: string): { count: number; outflow: number } | null {
     return this.overview()?.toReview.find((r) => r.period === period) ?? null;
   }
 
-  isMissing(period: string): boolean {
-    return !!this.overview()?.months.some((m) => m.period === period && !m.imported);
+  /** A cobertura de um mês; fora da faixa de meses com dado, `NONE`. */
+  coverage(period: string): CoverageLevel {
+    return this.overview()?.months.find((m) => m.period === period)?.coverage ?? 'NONE';
   }
 }

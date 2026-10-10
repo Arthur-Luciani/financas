@@ -1,52 +1,63 @@
 import { Component, Injectable, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
-import { HttpErrorResponse } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
+import { forkJoin, map, of, switchMap } from 'rxjs';
 
-import { CategoryStore } from '../category/category-store';
-import { OverviewStore } from '../overview/overview-store';
-import { formatBrl, formatDayMonth, formatMoneyRaw, maskAmounts } from '../shared/format';
-import { KIND_LABELS, MAX_TITLE_LENGTH, PreviewChange, RuleCondition, RulePreview, Transaction, TransactionApi } from './transaction-api';
-import * as rules from './correction';
-import { AMOUNT_OPS, AmountOp, DESCRIPTION_OPS, Draft, PAYEE_OPS, SavePlan } from './correction';
-import { CAUSE_LABELS, Decision, HistoryApi, TransactionEntry, formatDateTime } from '../history/history-api';
+import { AccountStore } from '../account/account-store';
+import { ClassificationApi } from '../api/classification-api';
+import { apiMessage } from '../api/errors';
+import { HistoryApi } from '../api/history-api';
+import { LedgerApi } from '../api/ledger-api';
+import { SourcesApi } from '../api/sources-api';
+import { Batch, Correction, CorrectionRule, Entry, Preview, PreviewChange, RuleSuggestion, SourceRecord } from '../api/types';
+import { causeLabel } from '../history/history';
 import { UndoService } from '../history/undo';
-import { autoExplanation, classify } from './transaction-view';
-import { CategoryPicker } from './category-picker';
+import { channelLabel, facts, statusPending } from '../ledger/transactions';
+import { OverviewStore } from '../overview/overview-store';
+import { formatBrl, formatDateTime, formatDayMonth, formatMoneyRaw, maskAmounts } from '../shared/format';
+import { valuesHidden } from '../shared/privacy';
 import { Money } from '../shared/ui/money';
 import { SegmentOption, Segmented } from '../shared/ui/segmented';
-import { Tip } from '../shared/ui/tip';
 import { Skeleton } from '../shared/ui/skeleton';
-import { RuleApi, RuleSuggestion } from '../rule/rule-api';
+import { Tip } from '../shared/ui/tip';
+import { CategoryPicker } from './category-picker';
+import * as rules from './correction';
+import { AMOUNT_OPS, AmountOp, DESCRIPTION_OPS, Draft, MAX_TITLE_LENGTH, PAYEE_OPS, SavePlan, Subject } from './correction';
+import { formatPayload } from './source-record';
 
-/** Abre a sidebar de correcao de qualquer tela (Mes, Transacoes). */
+/** Abre a sidebar de correção de qualquer tela (Mês, Transações, Revisão, Recorrentes). */
 @Injectable({ providedIn: 'root' })
 export class TransactionDrawerStore {
-  readonly transaction = signal<Transaction | null>(null);
-  /** a sugestao de regra com que a sidebar abre ja preenchida (vinda da revisao) */
+  readonly transactionId = signal<number | null>(null);
+  /** a sugestão de regra com que a sidebar abre já preenchida (vinda da revisão) */
   readonly suggestion = signal<RuleSuggestion | null>(null);
-  /** conta os salvamentos, para quem abriu a sidebar recarregar (a revisao) */
+  /** conta os salvamentos, para quem abriu a sidebar recarregar (a revisão) */
   readonly saved = signal(0);
 
-  open(t: Transaction, suggestion: RuleSuggestion | null = null): void {
+  open(transactionId: number, suggestion: RuleSuggestion | null = null): void {
     this.suggestion.set(suggestion);
-    this.transaction.set(t);
+    this.transactionId.set(transactionId);
   }
 
   close(): void {
-    this.transaction.set(null);
+    this.transactionId.set(null);
     this.suggestion.set(null);
   }
 }
 
+/** Os registros de origem de um lançamento de fato, para a aba "Como veio do banco". */
+interface FactRecords {
+  entry: Entry;
+  records: SourceRecord[];
+}
+
 /**
- * Sidebar de correcao (prototipo-3, v2 enxuta). Abas Transacao, Extrato original e
- * Historico. Na Transacao: nome (campo visivel), categoria (seletor com busca) e a regra:
- * "So esta" ou "Regra". Sem condicao alem de "favorecido e X", a regra e o padrao do
- * favorecido (apelido e categoria padrao); com outra condicao (nome do extrato contem,
- * valor, descricao, tipo, dia) vira uma regra (ADR-0012) — se a transacao ja segue uma,
- * edita a mesma. O ENTAO espelha nome e categoria escolhidos no topo e a sidebar mostra quantas
- * transacoes a regra muda. Entradas e estornos que o sistema categorizou sozinho so
- * aceitam nome. Tudo cabe na altura da tela, sem rolar. Montada uma vez na casca do app.
+ * Sidebar de correção (protótipo-3, v2 enxuta), sobre o Livro (ADR-0014). Abas Transação, Como
+ * veio do banco e Histórico. Na Transação: nome, categoria (a contrapartida: despesa, receita ou
+ * conta sua), anotação e a regra: "Só esta" ou "Regra". Sem condição além de "favorecido é X", a
+ * regra é o padrão do favorecido (apelido e conta padrão); com outra condição (nome contém, valor,
+ * descrição, meio, dia) vira uma regra (ADR-0012) — se a transação já segue uma, edita a mesma. A
+ * transação juntada (transferência, estorno) e o saldo de abertura só aceitam nome e anotação; a
+ * juntada se separa daqui. Montada uma vez na casca do app.
  */
 @Component({
   selector: 'app-transaction-drawer',
@@ -56,174 +67,222 @@ export class TransactionDrawerStore {
   host: { '(document:keydown)': 'onKey($event)' },
 })
 export class TransactionDrawer {
-  private readonly api = inject(TransactionApi);
+  private readonly classification = inject(ClassificationApi);
+  private readonly ledger = inject(LedgerApi);
+  private readonly sources = inject(SourcesApi);
+  private readonly history = inject(HistoryApi);
   private readonly overview = inject(OverviewStore);
   private readonly undoService = inject(UndoService);
-  private readonly history = inject(HistoryApi);
-  private readonly ruleApi = inject(RuleApi);
   protected readonly drawer = inject(TransactionDrawerStore);
-  protected readonly categories = inject(CategoryStore);
+  protected readonly accounts = inject(AccountStore);
 
   private readonly picker = viewChild(CategoryPicker);
 
+  /** A transação aberta, a resolução e a regra seguida (null enquanto carrega). */
+  protected readonly subject = signal<Subject | null>(null);
   protected readonly draft = signal<Draft | null>(null);
-  /** o que salvar a regra mudaria, com a condicao atual (null enquanto carrega) */
-  protected readonly preview = signal<RulePreview | null>(null);
-  /** manuais que a regra casa e o usuario quer que passem a segui-la */
+  /** o que salvar a regra mudaria, com a condição atual (null enquanto carrega) */
+  protected readonly preview = signal<Preview | null>(null);
+  /** o back recusou a regra na prévia (genérico sozinho, por exemplo) */
+  protected readonly previewError = signal<string | null>(null);
+  /** manuais que a regra casa e o usuário quer que passem a segui-la */
   protected readonly adopt = signal<ReadonlySet<number>>(new Set());
-  /** "por acima de": a regra logo abaixo da qual a nova entra; null = no topo / onde estava */
+  /** "pôr acima de": a regra logo abaixo da qual a nova entra; null = no topo / onde estava */
   protected readonly above = signal<number | null>(null);
-  /** sugestoes de regra para esta transacao (ADR-0012, item 7) */
+  /** sugestões de regra para esta transação (ADR-0012, item 7) */
   protected readonly suggestions = signal<RuleSuggestion[]>([]);
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly tab = signal<'main' | 'raw' | 'hist' | 'preview'>('main');
   /** A linha do tempo (null enquanto carrega). */
-  protected readonly entries = signal<TransactionEntry[] | null>(null);
+  protected readonly entries = signal<Batch[] | null>(null);
+  /** Como veio do banco (null enquanto carrega). */
+  protected readonly records = signal<FactRecords[] | null>(null);
 
-  protected readonly current = this.drawer.transaction;
+  protected readonly open = computed(() => this.drawer.transactionId() !== null);
   protected readonly amountOps = AMOUNT_OPS;
   protected readonly payeeOps = PAYEE_OPS;
   protected readonly descriptionOps = DESCRIPTION_OPS;
-  protected readonly kindLabels = KIND_LABELS;
   protected readonly maxTitle = MAX_TITLE_LENGTH;
   protected readonly brl = formatBrl;
   protected readonly dayMonth = formatDayMonth;
-  protected readonly causeLabels = CAUSE_LABELS;
+  protected readonly causeLabel = causeLabel;
   protected readonly when = formatDateTime;
   protected readonly mask = maskAmounts;
+  protected readonly channelLabel = channelLabel;
 
-  /** O sistema decidiu sozinho (entrada, estorno): so o nome se corrige. */
-  protected readonly infoOnly = computed(() => {
-    const t = this.current();
-    return !!t && rules.isInfoOnly(t);
+  /** O lançamento de fato (o primeiro, na juntada). */
+  protected readonly fact = computed(() => {
+    const s = this.subject();
+    return s ? facts(s.transaction)[0] : null;
   });
-  protected readonly explanation = computed(() => {
-    const t = this.current();
-    // a faixa ja diz "Entrada"; a explicacao nao repete
-    return t ? autoExplanation(classify(t, this.categories.get(t.categoryId))).replace(/^Entrada\. /, '') : '';
+  protected readonly allFacts = computed(() => {
+    const s = this.subject();
+    return s ? facts(s.transaction) : [];
   });
-  protected readonly autoLabel = computed(() => {
-    const t = this.current();
-    return t && t.amount < 0 ? 'Estorno' : 'Entrada';
-  });
-
-  /** A transacao segue uma regra ou o padrao do favorecido. */
-  protected readonly followsRule = computed(() => {
-    const t = this.current();
-    return !!t && rules.followsRule(t);
+  protected readonly direction = computed<'IN' | 'OUT'>(() => ((this.fact()?.amount ?? 0) < 0 ? 'OUT' : 'IN'));
+  protected readonly factAccounts = computed(() => this.allFacts().map((e) => e.accountId));
+  protected readonly statusPending = computed(() => {
+    const s = this.subject();
+    return !!s && statusPending(s.transaction);
   });
 
-  /** "Só esta | Regra" ("Criar regra" quando a transacao ainda nao segue nenhuma). */
+  /** Por que não se classifica aqui (juntada, abertura); null se se classifica. */
+  protected readonly fixed = computed(() => this.with((s) => rules.fixedReason(s), null));
+  protected readonly joined = computed(() => this.allFacts().length > 1);
+  protected readonly hasCounterparty = computed(() => this.with((s) => rules.normalize(rules.reportedName(s)) !== '', false));
+  protected readonly reportedName = computed(() => this.with((s) => rules.reportedName(s), null));
+  protected readonly payeeName = computed(() => this.with((s) => rules.payeeName(s), ''));
+
+  /** A transação segue uma regra ou o padrão do favorecido. */
+  protected readonly followsRule = computed(() => this.with((s) => rules.followsRule(s), false));
+
+  /** "Só esta | Regra" ("Criar regra" quando a transação ainda não segue nenhuma). */
   protected readonly modeOptions = computed<SegmentOption<'only' | 'rule'>[]>(() => [
     { id: 'only', label: 'Só esta' },
     { id: 'rule', label: this.followsRule() ? 'Regra' : 'Criar regra' },
   ]);
 
-  /** "agosto/2026", o mes do extrato da transacao. */
-  protected readonly statementMonth = computed(() => {
-    const t = this.current();
-    if (!t) {
-      return '';
-    }
-    const [year, month] = t.date.split('-').map(Number);
-    return `${MONTHS[month - 1]}/${year}`;
-  });
-
-  /** A condicao da regra, ja entendida; null fora do modo regra. */
-  protected readonly condition = computed<RuleCondition | null>(() => this.with((t, d) => rules.conditionOf(t, d), null));
+  /** A condição da regra, já entendida; null fora do modo regra. */
+  protected readonly condition = computed<CorrectionRule | null>(() => this.withDraft((s, d) => rules.conditionOf(s, d), null));
   protected readonly hasCondition = computed(() => rules.hasCondition(this.condition()));
-  protected readonly conditionError = computed(() => this.with((t, d) => rules.conditionError(t, d), null));
-  protected readonly ruleTitle = computed(() => this.with((t, d) => rules.ruleTitle(t, d), null));
-  protected readonly ruleProblem = computed(() => this.with((t, d) => rules.ruleProblem(t, d), null));
-  protected readonly dirty = computed(() => this.with((t, d) => rules.isDirty(t, d), false));
+  protected readonly ruleTitle = computed(() => this.withDraft((s, d) => rules.ruleTitle(s, d), null));
+  protected readonly ruleProblem = computed(() => this.withDraft((s, d) => rules.ruleProblem(s, d), null) ?? this.previewError());
+  protected readonly dirty = computed(() => this.withDraft((s, d) => rules.isDirty(s, d), false));
   protected readonly saveLabel = computed(() => {
-    const label = this.with((t, d) => rules.saveLabel(t, d), 'Nada mudou');
-    // so a previa mudou (manuais adotadas, "por acima de"): salva a regra como esta
+    const label = this.withDraft((s, d) => rules.saveLabel(s, d), 'Nada mudou');
+    // só a prévia mudou (manuais adotadas, "pôr acima de"): salva a regra como está
     return label === 'Nada mudou' && (this.adopt().size > 0 || this.above() !== null) ? 'Salvar regra' : label;
   });
   protected readonly canSave = computed(
     () => (this.dirty() || this.adopt().size > 0 || this.above() !== null) && !this.ruleProblem() && !this.saving(),
   );
-  /** O que pedir a previa; null em "So esta" ou com a regra invalida. */
-  protected readonly previewRequest = computed(() => this.with((t, d) => rules.previewRequest(t, d), null));
-  /** Algo na previa pede atencao: tira de outra regra, e escondida, ou casa com manuais. */
+  /** O que pedir à prévia; null em "Só esta" ou com a regra inválida. */
+  protected readonly previewRequest = computed(() => this.withDraft((s, d) => rules.previewRequest(s, d), null));
+  /** Algo na prévia pede atenção: tira de outra regra, é escondida, ou casa com manuais. */
   protected readonly attention = computed(() => {
     const p = this.preview();
     return !!p && (p.takenFrom.length > 0 || p.shadowedBy.length > 0 || p.manual.length > 0);
   });
 
-  /** A transacao segue uma regra com condicao e nao pode ficar sem nenhuma. */
-  protected readonly keepsCondition = computed(() => !!this.current()?.matchedRule);
+  /** A transação segue uma regra com condição e não pode ficar sem nenhuma. */
+  protected readonly keepsCondition = computed(() => !!this.subject()?.rule);
 
-  /** O cabecalho da caixa da regra. */
+  /** O cabeçalho da caixa da regra. */
   protected readonly ruleHeading = computed(() => {
-    const t = this.current();
-    if (!t) {
-      return '';
-    }
     if (!this.hasCondition()) {
       return 'Padrão do favorecido — vale para todas as transações dele';
     }
-    return t.matchedRule ? 'A regra que esta transação segue' : 'Nova regra — vale para esta e para as próximas';
+    return this.subject()?.rule ? 'A regra que esta transação segue' : 'Nova regra — vale para esta e para as próximas';
   });
 
-  /** Aplica uma regra de correction.ts a transacao aberta e ao rascunho. */
-  private with<T>(fn: (t: Transaction, d: Draft) => T, otherwise: T): T {
-    const t = this.current();
+  /** Aplica uma regra de correction.ts à transação aberta. */
+  private with<T>(fn: (s: Subject) => T, otherwise: T): T {
+    const s = this.subject();
+    return s ? fn(s) : otherwise;
+  }
+
+  /** Aplica uma regra de correction.ts à transação aberta e ao rascunho. */
+  private withDraft<T>(fn: (s: Subject, d: Draft) => T, otherwise: T): T {
+    const s = this.subject();
     const d = this.draft();
-    return t && d ? fn(t, d) : otherwise;
+    return s && d ? fn(s, d) : otherwise;
   }
 
   constructor() {
-    this.categories.ensureLoaded();
-    // cada transacao aberta comeca um rascunho novo e busca o historico (o numero da aba)
+    this.accounts.ensureLoaded();
+    // cada transação aberta carrega a transação, a resolução e a regra seguida, e começa um
+    // rascunho novo; o histórico e os registros de origem vêm junto (o número da aba)
     effect((onCleanup) => {
-      const t = this.current();
-      if (!t) {
+      const id = this.drawer.transactionId();
+      untracked(() => this.reset());
+      if (id === null) {
         return;
       }
-      untracked(() => this.startDraft(t));
-      const sub = this.history.ofTransaction(t.id).subscribe((list) => this.entries.set(list));
-      // a sugestao vinda da revisao ja chega aceita; senao, pergunta se ha alguma
       const given = untracked(() => this.drawer.suggestion());
-      const asking =
-        !given && t.counterpartyKey && t.categorySource !== 'AUTO' && t.categorySource !== 'RULE'
-          ? this.ruleApi.suggestions(t.id).subscribe((list) => this.suggestions.set(list))
-          : null;
-      if (given) {
-        untracked(() => this.applySuggestion(given));
-      }
+      const load = forkJoin({
+        transaction: this.ledger.transaction(id),
+        resolution: this.classification.resolution(id),
+        rules: this.classification.rules(),
+      }).subscribe({
+        next: ({ transaction, resolution, rules: list }) => {
+          const rule = list.find((r) => r.rule.id === resolution.followedRuleId)?.rule ?? null;
+          const s: Subject = { transaction, resolution, rule };
+          this.subject.set(s);
+          this.draft.set(rules.startDraft(s));
+          if (given) {
+            this.applySuggestion(given);
+          } else if (rules.normalize(rules.reportedName(s)) && !rules.fixedReason(s) && transaction.source !== 'RULE') {
+            this.classification.ruleSuggestions(id).subscribe((found) => this.suggestions.set(found));
+          }
+          this.loadRecords(s);
+        },
+        error: (e) => this.error.set(apiMessage(e)),
+      });
+      const hist = this.history.transactionHistory(id).subscribe((list) => this.entries.set(list));
       onCleanup(() => {
-        sub.unsubscribe();
-        asking?.unsubscribe();
+        load.unsubscribe();
+        hist.unsubscribe();
       });
     });
-    // a previa acompanha o rascunho (condicao, nome, categoria) e o "por acima de"
+    // a prévia acompanha o rascunho (condição, nome, conta) e o "pôr acima de"
     effect((onCleanup) => {
-      const t = this.current();
+      const id = this.drawer.transactionId();
       const request = this.previewRequest();
       const above = this.above();
       this.preview.set(null);
-      if (!t || !request) {
+      this.previewError.set(null);
+      if (id === null || !request) {
         return;
       }
-      const sub = this.api.previewRule(t.id, { ...request, aboveRuleId: above }).subscribe({
+      const sub = this.classification.previewCorrection(id, { ...request, aboveRuleId: above }).subscribe({
         next: (p) => {
           this.preview.set(p);
-          // so ficam adotadas as manuais que a regra ainda casa
+          // só ficam adotadas as manuais que a regra ainda casa
           const still = new Set(p.manual.map((m) => m.transactionId));
-          this.adopt.update((ids) => new Set([...ids].filter((id) => still.has(id))));
+          this.adopt.update((ids) => new Set([...ids].filter((x) => still.has(x))));
         },
-        error: () => this.preview.set(null),
+        error: (e) => this.previewError.set(apiMessage(e)),
       });
       onCleanup(() => sub.unsubscribe());
     });
   }
 
+  private reset(): void {
+    this.subject.set(null);
+    this.draft.set(null);
+    this.error.set(null);
+    this.preview.set(null);
+    this.previewError.set(null);
+    this.adopt.set(new Set());
+    this.above.set(null);
+    this.suggestions.set([]);
+    this.entries.set(null);
+    this.records.set(null);
+    this.saving.set(false);
+    this.tab.set('main');
+  }
+
+  private loadRecords(s: Subject): void {
+    const list = facts(s.transaction);
+    if (list.length === 0) {
+      this.records.set([]);
+      return;
+    }
+    forkJoin(list.map((entry) => this.sources.sourceRecords(entry.id))).subscribe({
+      next: (found) => this.records.set(list.map((entry, i) => ({ entry, records: found[i] }))),
+      error: () => this.records.set(list.map((entry) => ({ entry, records: [] }))),
+    });
+  }
+
+  /** O JSON da fonte, legível (com os valores escondidos quando o olho está fechado). */
+  protected payload(r: SourceRecord): string {
+    return formatPayload(r.payload, valuesHidden());
+  }
+
   /** Esc fecha a lista de categorias antes da sidebar; `/` abre a lista; 1–9, 0, - escolhem. */
   protected onKey(e: KeyboardEvent): void {
-    if (!this.current()) {
+    if (!this.open()) {
       return;
     }
     const picker = this.picker();
@@ -237,7 +296,7 @@ export class TransactionDrawer {
     }
     const target = e.target as HTMLElement | null;
     const typing = !!target && (target.tagName === 'INPUT' || target.tagName === 'SELECT' || target.tagName === 'TEXTAREA');
-    if (typing || e.ctrlKey || e.metaKey || e.altKey || this.tab() !== 'main' || this.infoOnly() || !picker) {
+    if (typing || e.ctrlKey || e.metaKey || e.altKey || this.tab() !== 'main' || this.fixed() || !picker) {
       return;
     }
     if (e.key === '/') {
@@ -245,36 +304,15 @@ export class TransactionDrawer {
       picker.open();
       return;
     }
-    if (picker.opened()) {
-      return;
-    }
-    const node = this.categories.tree().find((n) => n.key === e.key);
-    if (node) {
+    if (!picker.opened() && picker.shortcut(e.key)) {
       e.preventDefault();
-      if (node.children.length > 0) {
-        picker.open(node.category.id);
-      } else {
-        this.patch({ categoryId: node.category.id });
-      }
     }
   }
 
   protected close(): void {
-    if (this.current()) {
+    if (this.open()) {
       this.drawer.close();
     }
-  }
-
-  /** Rascunho novo (modo e condicoes vem da regra que a transacao segue). */
-  private startDraft(t: Transaction): void {
-    this.draft.set(rules.startDraft(t));
-    this.error.set(null);
-    this.preview.set(null);
-    this.adopt.set(new Set());
-    this.above.set(null);
-    this.suggestions.set([]);
-    this.entries.set(null);
-    this.tab.set('main');
   }
 
   protected patch(change: Partial<Draft>): void {
@@ -284,15 +322,13 @@ export class TransactionDrawer {
     }
   }
 
-  /** Acrescenta a condicao de valor (comeca em "e igual a" o valor desta transacao). */
+  /** Acrescenta a condição de valor (começa em "é igual a" o valor desta transação). */
   protected addAmount(): void {
-    const t = this.current();
-    if (t) {
-      this.patch({ amountOp: 'eq', amountA: formatMoneyRaw(t.amount), amountB: formatMoneyRaw(t.amount) });
-    }
+    const value = formatMoneyRaw(this.fact()?.amount ?? 0);
+    this.patch({ amountOp: 'eq', amountA: value, amountB: value });
   }
 
-  /** Pode tirar uma condicao? A regra que a transacao segue nao fica sem nenhuma alem do favorecido. */
+  /** Pode tirar uma condição? A regra que a transação segue não fica sem nenhuma além do favorecido. */
   protected canRemove(): boolean {
     const d = this.draft();
     return !d || !this.keepsCondition() || rules.extraConditions(d) > 1;
@@ -304,7 +340,7 @@ export class TransactionDrawer {
     if (!d) {
       return;
     }
-    // voltar para "e o favorecido" tira uma condicao
+    // voltar para "é o favorecido" tira uma condição
     const removes = op === 'payee' && d.payeeOp !== 'payee';
     if (!removes || this.canRemove()) {
       this.patch({ payeeOp: op });
@@ -322,13 +358,11 @@ export class TransactionDrawer {
     }
     const n = p.changes.length + this.adopt().size;
     if (n === 0) {
-      // a regra pega transacoes que ja estao como ela diz
+      // a regra pega transações que já estão como ela diz
       if (p.matchCount === 0) {
         return 'Não muda nenhuma transação';
       }
-      return p.matchCount === 1
-        ? 'Nada muda: a transação que ela pega já está assim'
-        : `Nada muda: as ${p.matchCount} que ela pega já estão assim`;
+      return p.matchCount === 1 ? 'Nada muda: a transação que ela pega já está assim' : `Nada muda: as ${p.matchCount} que ela pega já estão assim`;
     }
     return n === 1 ? 'Muda 1 transação' : `Muda ${n} transações`;
   }
@@ -336,9 +370,9 @@ export class TransactionDrawer {
   /** "Mercado → Lazer", "volta para a revisão", "nome: Futebol", "extraordinária" */
   protected previewChange(c: PreviewChange): string[] {
     const out: string[] = [];
-    if (c.categoryBefore !== c.categoryAfter) {
-      const after = c.pendingAfter ? 'volta para a revisão' : this.categories.label(c.categoryAfter);
-      out.push(`${this.categories.label(c.categoryBefore)} → ${after}`);
+    if (c.accountBefore !== c.accountAfter) {
+      const after = c.pendingAfter ? 'volta para a revisão' : this.accounts.categoryLabel(c.accountAfter);
+      out.push(`${this.accounts.categoryLabel(c.accountBefore)} → ${after}`);
     }
     if (c.nameBefore !== c.nameAfter) {
       out.push(`nome: ${c.nameBefore} → ${c.nameAfter}`);
@@ -349,21 +383,21 @@ export class TransactionDrawer {
     return out;
   }
 
-  /** Aceitar a sugestao: o rascunho vira a regra dela, com as manuais adotadas; falta salvar. */
-  protected applySuggestion(s: RuleSuggestion): void {
-    const t = this.current();
+  /** Aceitar a sugestão: o rascunho vira a regra dela, com as manuais adotadas; falta salvar. */
+  protected applySuggestion(suggestion: RuleSuggestion): void {
+    const s = this.subject();
     const d = this.draft();
-    if (!t || !d) {
+    if (!s || !d) {
       return;
     }
-    this.draft.set(rules.draftFromSuggestion(t, d, s.proposal));
-    this.adopt.set(new Set(s.adopt));
+    this.draft.set(rules.draftFromSuggestion(s, d, suggestion.command));
+    this.adopt.set(new Set(suggestion.command.adopt ?? []));
     this.suggestions.set([]);
   }
 
-  protected dismissSuggestion(s: RuleSuggestion): void {
-    this.suggestions.update((list) => list.filter((x) => x.signature !== s.signature));
-    this.ruleApi.dismiss(s.signature).subscribe();
+  protected dismissSuggestion(suggestion: RuleSuggestion): void {
+    this.suggestions.update((list) => list.filter((x) => x.signature !== suggestion.signature));
+    this.classification.dismissRuleSuggestion(suggestion.signature).subscribe();
   }
 
   protected toggleAdopt(id: number): void {
@@ -378,66 +412,63 @@ export class TransactionDrawer {
     });
   }
 
-  /** O que mudou numa linha do tempo: "Mercado → Lazer", "nome: Futebol", ... */
-  protected changesOf(e: TransactionEntry): string[] {
-    const b: Decision = e.before;
-    const a: Decision = e.after;
-    const out: string[] = [];
-    if (b.categoryId !== a.categoryId) {
-      out.push(`${this.categories.label(b.categoryId)} → ${this.categories.label(a.categoryId)}`);
-    } else if (b.source !== a.source && a.source) {
-      out.push(`passa a seguir ${a.source === 'RULE' ? 'o cadastro' : a.source === 'MANUAL' ? 'a escolha manual' : 'o sistema'}`);
-    }
-    if (b.title !== a.title) {
-      out.push(a.title ? `nome: ${a.title}` : 'nome removido');
-    }
-    if (b.extraordinary !== a.extraordinary) {
-      out.push(a.extraordinary ? 'marcada como extraordinária' : 'deixa de ser extraordinária');
-    }
-    if (b.note !== a.note) {
-      out.push(a.note ? `anotação: ${a.note}` : 'anotação removida');
-    }
-    return out;
-  }
-
   protected save(): void {
-    const t = this.current();
+    const s = this.subject();
     const d = this.draft();
-    if (!t || !d || !this.canSave()) {
+    if (!s || !d || !this.canSave()) {
       return;
     }
-    const plan = rules.planSave(t, d);
+    const plan = rules.planSave(s, d);
+    const correction: Correction =
+      plan.kind === 'only' ? plan.correction : { ...plan.correction, adopt: [...this.adopt()], aboveRuleId: this.above() };
+    const id = s.transaction.id;
+    const changed = this.preview() ? this.preview()!.changes.length + this.adopt().size : 0;
     this.saving.set(true);
-    const request =
-      plan.kind === 'rule'
-        ? this.api.addRule(t.id, { ...plan.rule, adopt: [...this.adopt()], aboveRuleId: this.above() })
-        : this.api.correct(t.id, plan.correction);
-    request.subscribe({
-      next: (r) => this.done(this.toast(t, plan), plan.kind === 'only' ? 'Só esta transação.' : this.changedText(r.changed), r.batchId),
-      error: (e: HttpErrorResponse) => this.fail(e),
+    // a anotação fora de "Só esta" vai à parte, depois da correção
+    const note$ = plan.note !== null ? this.ledger.edit(id, { note: plan.note }).pipe(map(() => null)) : of(null);
+    this.classification
+      .correct(id, correction)
+      .pipe(switchMap((r) => note$.pipe(map(() => r))))
+      .subscribe({
+        next: (r) => this.done(this.toast(s, plan), plan.kind === 'only' ? 'Só esta transação.' : this.changedText(changed), r.batchId),
+        error: (e) => this.fail(e),
+      });
+  }
+
+  /** Separa a transação juntada nas duas de antes (cada uma volta a ser classificada). */
+  protected separate(): void {
+    const s = this.subject();
+    if (!s || this.saving()) {
+      return;
+    }
+    this.saving.set(true);
+    this.ledger.separate(s.transaction.id).subscribe({
+      next: (r) => this.done('Separadas', `${r.transactions.length} transações de novo.`, r.batchId),
+      error: (e) => this.fail(e),
     });
   }
 
   /** O que o aviso diz depois de salvar. */
-  private toast(t: Transaction, plan: SavePlan): string {
+  private toast(s: Subject, plan: SavePlan): string {
+    const c = plan.correction;
+    const account = c.accountId === undefined || c.accountId === null ? null : this.accounts.label(c.accountId);
+    const payee = rules.payeeName(s);
     if (plan.kind === 'rule') {
-      const what = [plan.rule.title, plan.rule.categoryId === null ? null : this.categories.label(plan.rule.categoryId)]
-        .filter(Boolean)
-        .join(' · ');
-      return `Regra: ${t.payeeName} ${rules.describeCondition(plan.condition)} → ${what}`;
+      const what = [c.title || null, account].filter(Boolean).join(' · ');
+      return `Regra: ${payee} ${rules.describeCondition(c.rule!)} → ${what}`;
     }
-    const categoryId = plan.correction.categoryId;
+    const shown = c.title === undefined ? (plan.kind === 'payee' ? payee : s.resolution.name) : c.title || payee;
     if (plan.kind === 'payee') {
-      return categoryId === null ? `Apelido salvo: ${plan.shownName}` : `Sempre: ${plan.shownName} → ${this.categories.label(categoryId)}`;
+      return account === null ? `Apelido salvo: ${shown}` : `Sempre: ${shown} → ${account}`;
     }
-    return categoryId === null ? `Nome salvo: ${plan.shownName}` : `${plan.shownName} → ${this.categories.label(categoryId)}`;
+    return account === null ? `Salvo: ${shown}` : `${shown} → ${account}`;
   }
 
   private changedText(changed: number): string {
-    return changed === 1 ? '1 transação atualizada.' : `${changed} transações atualizadas.`;
+    return changed === 0 ? '' : changed === 1 ? '1 transação atualizada.' : `${changed} transações atualizadas.`;
   }
 
-  /** Fecha a sidebar e avisa, com "Desfazer" para o lote da acao (ADR-0010). */
+  /** Fecha a sidebar e avisa, com "Desfazer" para o lote da ação (ADR-0016). */
   private done(text: string, detail: string, batchId: number | null): void {
     this.undoService.offer(text, detail, batchId);
     this.drawer.saved.update((n) => n + 1);
@@ -446,10 +477,8 @@ export class TransactionDrawer {
     this.overview.refresh();
   }
 
-  private fail(e: HttpErrorResponse): void {
+  private fail(e: unknown): void {
     this.saving.set(false);
-    this.error.set(e.error?.message ?? 'Não foi possível salvar.');
+    this.error.set(apiMessage(e));
   }
 }
-
-const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];

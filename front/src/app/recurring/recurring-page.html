@@ -9,16 +9,15 @@
   @if (data(); as d) {
     @if (d.months.length < 2) {
       <app-empty-state title="Ainda cedo para saber">
-        Preciso de pelo menos 2 meses importados para achar o que se repete.
+        Preciso de pelo menos 2 meses com dados do banco para achar o que se repete.
         @if (d.months.length === 1) {
           Hoje tenho só {{ monthName(d.months[0]) }}.
         }
-        Importe o próximo extrato quando o mês fechar.
-        <button emptyActions class="btn" (click)="importDialog.open()">Importar extrato</button>
+        <a emptyActions class="btn" routerLink="/conexoes">Ver conexões</a>
       </app-empty-state>
     } @else if (d.items.length === 0) {
       <app-empty-state title="Nada se repete">
-        Nos {{ d.months.length }} meses importados, nenhum gasto apareceu todo mês com valor parecido.
+        Nos {{ d.months.length }} meses com dados, nenhum gasto apareceu todo mês com valor parecido.
       </app-empty-state>
     } @else {
       <div class="summary card">
@@ -52,17 +51,19 @@
         </div>
         @for (i of d.items; track i.groupKey) {
           <div class="list-row row">
-            <button class="who" (click)="drawer.open(i.latest)">
+            <button class="who" (click)="openLatest(i)">
               <span class="name">
-                {{ payee(i) }}
+                {{ i.name }}
                 @if (!i.confident) {
                   <app-tag tone="extra" title="Apareceu em 2 meses. Com o 3º mês fica mais certo.">provável</app-tag>
                 }
               </span>
-              <span class="cat">{{ categoryLabel(i) }}</span>
-              @if (i.latest.note) {
-                <app-tag tone="note">📝 {{ i.latest.note }}</app-tag>
-              }
+              <span class="cat">
+                {{ i.occurrences.length }} {{ i.occurrences.length === 1 ? 'vez' : 'vezes' }}
+                @if (latestName(i); as last) {
+                  · a última como {{ last }}
+                }
+              </span>
             </button>
             <span class="dots">
               @for (m of d.months; track m) {
@@ -91,16 +92,16 @@
       </div>
     }
 
-    @if (d.ignored.length > 0) {
+    @if (d.dismissed.length > 0) {
       <section class="ignored">
         <button class="link-btn muted ignored-toggle" (click)="showIgnored.set(!showIgnored())">
-          {{ showIgnored() ? '▾' : '▸' }} Ignorados ({{ d.ignored.length }})
+          {{ showIgnored() ? '▾' : '▸' }} Ignorados ({{ d.dismissed.length }})
         </button>
         @if (showIgnored()) {
           <div class="card list" animate.enter="anim-expand">
-            @for (i of d.ignored; track i.groupKey) {
+            @for (i of d.dismissed; track i.groupKey) {
               <div class="list-row ignored-row">
-                <span>{{ payee(i) }} · {{ brl(i.typicalAmount) }}</span>
+                <span>{{ i.name }} · {{ brl(i.typicalAmount) }}</span>
                 <button class="link-btn" (click)="restore(i)">Restaurar</button>
               </div>
             }

@@ -1,38 +1,68 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { HttpErrorResponse } from '@angular/common/http';
 import { Observable } from 'rxjs';
 
-import { Category, CategoryStore } from './category-store';
+import { AccountStore } from '../account/account-store';
+import { AccountChange } from '../api/ledger-api';
+import { apiMessage } from '../api/errors';
+import { Account } from '../api/types';
+import { UndoService } from '../history/undo';
+import { CATEGORY_KEYS, accountTree } from '../ledger/accounts';
 import { PageHeader } from '../shared/ui/page-header';
+import { SegmentOption, Segmented } from '../shared/ui/segmented';
 import { Tag } from '../shared/ui/tag';
 
+type Kind = 'EXPENSE' | 'INCOME';
+
 /**
- * Gerenciar categorias: criar (de topo ou subcategoria), renomear, reordenar (a ordem do
- * topo define os atalhos da revisao) e arquivar/restaurar. Nada e apagado: categoria
- * arquivada some das opcoes, mas o historico continua.
+ * Gerenciar categorias (contas de despesa e de receita, ADR-0014, item 2), em duas abas: criar (de
+ * topo ou subcategoria), renomear, reordenar (a ordem das despesas de topo define os atalhos da
+ * revisão) e arquivar/restaurar. Nada é apagado: categoria arquivada some das opções, mas o que já
+ * está nela fica. Receitas e Rendimentos são do sistema: não se renomeiam nem têm subcategorias.
  */
 @Component({
   selector: 'app-categories-page',
-  imports: [PageHeader, Tag],
+  imports: [PageHeader, Segmented, Tag],
   templateUrl: './categories-page.html',
   styleUrl: './categories-page.css',
 })
 export class CategoriesPage {
-  protected readonly store = inject(CategoryStore);
+  protected readonly store = inject(AccountStore);
+  private readonly undo = inject(UndoService);
 
-  /** id em edicao de nome; 'new' = nova de topo; 'sub-<id>' = nova subcategoria de <id> */
+  protected readonly kinds: SegmentOption<Kind>[] = [
+    { id: 'EXPENSE', label: 'Despesas' },
+    { id: 'INCOME', label: 'Receitas' },
+  ];
+  protected readonly kind = signal<Kind>('EXPENSE');
+
+  /** id em edição de nome; 'new' = nova de topo; 'sub-<id>' = nova subcategoria de <id> */
   protected readonly editing = signal<string | null>(null);
   protected readonly error = signal<string | null>(null);
   protected readonly busy = signal(false);
 
-  protected readonly archived = computed(() => this.store.all().filter((c) => c.archived));
+  private readonly ofKind = computed(() => this.store.all().filter((a) => a.category && a.klass === this.kind()));
+
+  /** A árvore das ativas, com o atalho da revisão nas despesas de topo. */
+  protected readonly tree = computed(() =>
+    accountTree(this.ofKind().filter((a) => !a.archived)).map((node, i) => ({
+      ...node,
+      key: this.kind() === 'EXPENSE' ? (CATEGORY_KEYS[i] ?? null) : null,
+    })),
+  );
+
+  protected readonly archived = computed(() => this.ofKind().filter((a) => a.archived));
 
   constructor() {
     this.store.ensureLoaded();
   }
 
-  protected parentName(c: Category): string | null {
-    return this.store.get(c.parentId)?.name ?? null;
+  protected setKind(kind: Kind): void {
+    this.kind.set(kind);
+    this.cancel();
+  }
+
+  protected parentName(a: Account): string | null {
+    return this.store.get(a.parentId)?.name ?? null;
   }
 
   protected startEdit(key: string): void {
@@ -46,47 +76,50 @@ export class CategoriesPage {
   }
 
   protected createTop(name: string): void {
-    this.run(this.store.create(name.trim(), null));
+    this.run(this.store.create({ name: name.trim(), type: 'CATEGORY', klass: this.kind() }), `Categoria criada: ${name.trim()}`);
   }
 
-  protected createSub(parent: Category, name: string): void {
-    this.run(this.store.create(name.trim(), parent.id));
+  protected createSub(parent: Account, name: string): void {
+    this.run(this.store.create({ name: name.trim(), type: 'CATEGORY', parentId: parent.id }), `Subcategoria criada: ${parent.name} › ${name.trim()}`);
   }
 
-  protected rename(c: Category, name: string): void {
-    if (name.trim() === c.name) {
+  protected rename(a: Account, name: string): void {
+    if (name.trim() === a.name) {
       this.cancel();
       return;
     }
-    this.run(this.store.update(c.id, { name: name.trim() }));
+    this.run(this.store.update(a.id, { name: name.trim() }), `Renomeada: ${name.trim()}`);
   }
 
-  protected archive(c: Category): void {
-    this.run(this.store.update(c.id, { archived: true }));
+  protected archive(a: Account): void {
+    this.run(this.store.update(a.id, { archived: true }), `Arquivada: ${a.name}`);
   }
 
-  protected restore(c: Category): void {
-    this.run(this.store.update(c.id, { archived: false }));
+  protected restore(a: Account): void {
+    this.run(this.store.update(a.id, { archived: false }), `Restaurada: ${a.name}`);
   }
 
-  protected move(c: Category, direction: 'UP' | 'DOWN'): void {
-    this.run(this.store.move(c.id, direction));
+  protected move(a: Account, direction: 'UP' | 'DOWN'): void {
+    this.run(this.store.move(a.id, direction), '');
   }
 
-  private run(action: Observable<unknown>): void {
+  private run(action: Observable<AccountChange>, done: string): void {
     if (this.busy()) {
       return;
     }
     this.busy.set(true);
     this.error.set(null);
     action.subscribe({
-      next: () => {
+      next: (r) => {
         this.busy.set(false);
         this.editing.set(null);
+        if (done) {
+          this.undo.offer(done, '', r.batchId);
+        }
       },
-      error: (e: HttpErrorResponse) => {
+      error: (e) => {
         this.busy.set(false);
-        this.error.set(e.error?.message ?? 'Não foi possível salvar.');
+        this.error.set(apiMessage(e));
       },
     });
   }

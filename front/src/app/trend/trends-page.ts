@@ -2,6 +2,10 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
+import { AccountStore } from '../account/account-store';
+import { InsightsApi } from '../api/insights-api';
+import { CategoryTrend, Comparison, PartTrend, Trends } from '../api/types';
+import { centsSum } from '../ledger/transactions';
 import { OverviewStore } from '../overview/overview-store';
 import { capitalize, formatBrl, monthName } from '../shared/format';
 import { MonthSwitcher } from '../shared/month-switcher';
@@ -11,11 +15,9 @@ import { PageHeader } from '../shared/ui/page-header';
 import { SegmentOption, Segmented } from '../shared/ui/segmented';
 import { Skeleton } from '../shared/ui/skeleton';
 import { Tag } from '../shared/ui/tag';
-import { ImportDialogStore } from '../statement/import-dialog';
-import { Amount, TrendApi, TrendCategory, TrendPayee, Trends } from './trend-api';
-import { Comparison, SpendView, baseLabel, changeLabel, compare, pick, previousImported, sortedCategories } from './trends';
+import { SpendView, baseLabel, changeLabel, comparisonOf, pick, previousCovered, sortedCategories } from './trends';
 
-/** Uma barra da linha: altura na escala da propria linha; null = mes sem extrato. */
+/** Uma barra da linha: altura na escala da própria linha; null = mês sem cobertura. */
 interface Spark {
   period: string;
   value: number | null;
@@ -34,9 +36,11 @@ interface Row {
 const TOP_PAYEES = 5;
 
 /**
- * Tendencias (ADR-0013): o gasto entre meses. No topo, os meses lado a lado (gasto,
- * entradas, sobrou); embaixo, cada categoria com uma barra por mes, o ultimo mes, a media
- * dos anteriores e a variacao. Abrir uma categoria mostra as subcategorias e quem mais pesa.
+ * Tendências (ADR-0013, sobre o Livro): o gasto entre meses. No topo, os meses lado a lado (gasto,
+ * entradas, sobrou); embaixo, cada categoria com uma barra por mês, o último mês, a média dos
+ * anteriores cobertos e a variação (prontas do back). Mês sem cobertura fica nulo e fora das
+ * médias; o mês em andamento aparece marcado. Abrir uma categoria mostra as subcategorias e quem
+ * mais pesa.
  */
 @Component({
   selector: 'app-trends-page',
@@ -54,11 +58,11 @@ export class TrendsPage {
     { id: 'all', label: 'Com extraordinários' },
   ];
 
-  private readonly api = inject(TrendApi);
+  private readonly api = inject(InsightsApi);
   protected readonly overview = inject(OverviewStore);
-  protected readonly importDialog = inject(ImportDialogStore);
+  protected readonly accounts = inject(AccountStore);
 
-  /** Parametro de rota `:period`: o ultimo mes da janela; sem ele, o ultimo importado. */
+  /** Parâmetro de rota `:period`: o último mês da janela; sem ele, o último mês fechado com dado. */
   readonly period = input<string>();
 
   protected readonly size = signal<'6' | '12'>('6');
@@ -66,28 +70,28 @@ export class TrendsPage {
   protected readonly data = signal<Trends | null>(null);
   protected readonly open = signal<number | null | undefined>(undefined);
 
-  protected readonly end = computed(() => this.period() ?? this.overview.overview()?.latest ?? null);
-  protected readonly nothingImported = computed(() => this.overview.overview()?.latest === null);
+  protected readonly noData = computed(() => this.overview.loaded() && this.overview.lastMonth() === null);
 
   protected readonly months = computed(() => this.data()?.months ?? []);
-  protected readonly importedCount = computed(() => this.months().filter((m) => m.imported).length);
-  /** O mes antes do ultimo com extrato (para "contra julho" quando a base e um mes so). */
+  protected readonly coveredCount = computed(() => this.months().filter((m) => m.coverage === 'COVERED' && !m.inProgress).length);
+  /** O mês coberto antes do último (para "contra julho" quando a base é um mês só). */
   private readonly previousName = computed(() => {
     const t = this.data();
-    return t ? previousImported(t, monthName) : null;
+    return t ? previousCovered(t, monthName) : null;
   });
 
-  /** As colunas do topo: a barra do gasto na escala do maior mes. */
+  /** As colunas do topo: a barra do gasto na escala do maior mês. */
   protected readonly columns = computed(() => {
     const view = this.view();
     const months = this.months();
-    const max = Math.max(0, ...months.map((m) => (m.imported ? (pick(m.spent, view) ?? 0) : 0)));
+    const max = Math.max(0, ...months.map((m) => (m.coverage !== 'NONE' ? (pick(m.spent, view) ?? 0) : 0)));
     return months.map((m, i) => {
       const spent = pick(m.spent, view) ?? 0;
       return {
         month: m,
+        hasData: m.coverage !== 'NONE',
         spent,
-        left: m.income - spent,
+        left: centsSum([m.income, -spent]),
         height: max > 0 ? Math.max(2, (spent / max) * 100) : 0,
         label: capitalize(monthName(m.period)).slice(0, 3),
         last: i === months.length - 1,
@@ -97,64 +101,70 @@ export class TrendsPage {
 
   protected readonly rows = computed(() => {
     const t = this.data();
-    return t ? sortedCategories(t, this.view()).map((c) => ({ category: c, row: this.row(String(c.categoryId), c.name, c.values) })) : [];
+    return t
+      ? sortedCategories(t, this.view()).map((c) => ({
+          category: c,
+          row: this.row(String(c.accountId), this.accounts.categoryLabel(c.accountId), c),
+        }))
+      : [];
   });
 
+  /** "média de 5 meses", "julho": contra o que o último mês é comparado. */
   protected readonly baseText = computed(() => {
-    const months = this.months();
-    const c = compare(months.map((m) => (m.imported ? m.spent : null)), this.view());
-    return baseLabel(c, this.previousName());
+    const before = this.months()
+      .slice(0, -1)
+      .filter((m) => m.coverage === 'COVERED' && !m.inProgress).length;
+    return before === 0 ? '' : baseLabel({ baseMonths: before } as Comparison, this.previousName());
   });
 
   protected readonly brl = formatBrl;
   protected readonly monthName = monthName;
 
   constructor() {
+    this.accounts.ensureLoaded();
     effect((onCleanup) => {
-      const end = this.end();
+      const end = this.period();
       const size = Number(this.size());
       this.overview.overview();
-      if (!this.overview.loaded() || !end) {
+      if (!this.overview.loaded()) {
         return;
       }
-      const sub = this.api.get(end, size).subscribe((d) => this.data.set(d));
+      const sub = this.api.trends(size, end).subscribe((d) => this.data.set(d));
       onCleanup(() => sub.unsubscribe());
     });
   }
 
-  protected toggle(categoryId: number | null): void {
-    this.open.set(this.open() === categoryId ? undefined : categoryId);
+  protected toggle(accountId: number | null): void {
+    this.open.set(this.open() === accountId ? undefined : accountId);
   }
 
-  /** As subcategorias de uma categoria, no mesmo formato (so quando ha mais de uma parte). */
-  protected parts(c: TrendCategory): Row[] {
+  /** As subcategorias de uma categoria, no mesmo formato (só quando há mais de uma parte). */
+  protected parts(c: CategoryTrend): Row[] {
     const view = this.view();
     return c.parts.length < 2
       ? []
       : c.parts
           .filter((p) => p.values.some((v) => (pick(v, view) ?? 0) > 0))
-          .map((p) => this.row(String(p.subcategoryId), p.name, p.values));
+          .map((p) => this.row(String(p.accountId), p.accountId === null ? 'Geral' : (this.accounts.get(p.accountId)?.name ?? ''), p));
   }
 
-  /** Quem mais pesa na categoria, na visao escolhida. */
-  protected payees(c: TrendCategory): { payee: TrendPayee; total: number; perMonth: number }[] {
+  /** Quem mais pesa na categoria, na visão escolhida. */
+  protected payees(c: CategoryTrend) {
     const view = this.view();
-    const months = Math.max(1, this.importedCount());
     return c.payees
-      .map((payee) => ({ payee, total: pick(payee.total, view) ?? 0 }))
+      .map((payee) => ({ payee, total: pick(payee.total, view) ?? 0, perMonth: pick(payee.average, view) ?? 0 }))
       .filter((p) => p.total > 0)
       .sort((a, b) => b.total - a.total)
-      .slice(0, TOP_PAYEES)
-      .map((p) => ({ ...p, perMonth: p.total / months }));
+      .slice(0, TOP_PAYEES);
   }
 
-  /** "aparece em 4 de 6 meses" (os meses com extrato da janela). */
-  protected presence(p: TrendPayee): string {
-    const total = this.importedCount();
-    return p.months === total ? (total === 1 ? 'no mês' : `todos os ${total} meses`) : `${p.months} de ${total} meses`;
+  /** "aparece em 4 de 6 meses" (os meses cobertos da janela). */
+  protected presence(months: number): string {
+    const total = this.coveredCount();
+    return months === total ? (total === 1 ? 'no mês' : `todos os ${total} meses`) : `${months} de ${total} meses`;
   }
 
-  /** Relevante: vinho quando sobe (ou e nova), verde quando cai; senao, discreta. */
+  /** Relevante: vinho quando sobe (ou é nova), verde quando cai; senão, discreta. */
   protected changeClass(c: Comparison): string {
     if (!c.relevant) {
       return 'change muted';
@@ -162,22 +172,22 @@ export class TrendsPage {
     return c.isNew || (c.diff ?? 0) > 0 ? 'change up' : 'change down';
   }
 
-  /** "R$ 400,00 acima da média" (no balao da etiqueta). */
+  /** "R$ 400,00 acima da média" (no balão da etiqueta). */
   protected diffTitle(c: Comparison): string {
     const diff = c.diff ?? 0;
     return formatBrl(Math.abs(diff)) + (diff >= 0 ? ' acima' : ' abaixo') + ' da média';
   }
 
   protected title(name: string, s: Spark): string {
-    return `${name} · ${capitalize(monthName(s.period))}: ` + (s.value === null ? 'sem extrato' : formatBrl(s.value));
+    return `${name} · ${capitalize(monthName(s.period))}: ` + (s.value === null ? 'sem dados' : formatBrl(s.value));
   }
 
-  private row(key: string, name: string, values: (Amount | null)[]): Row {
+  private row(key: string, name: string, trend: PartTrend): Row {
     const view = this.view();
     const months = this.months();
-    const picked = values.map((v) => pick(v, view));
+    const picked = trend.values.map((v) => pick(v, view));
     const max = Math.max(0, ...picked.map((v) => v ?? 0));
-    const comparison = compare(values, view);
+    const comparison = comparisonOf(trend, view);
     return {
       key,
       name,

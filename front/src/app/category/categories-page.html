@@ -1,9 +1,11 @@
 <div class="page">
   <app-page-header title="Categorias">
     <p pageLead class="lead">
-      A ordem das categorias principais define os atalhos da revisão. Subcategorias detalham uma categoria
-      (Lazer › Futebol) sem duplicar o gasto: cada transação fica em um lugar só.
+      Para onde o dinheiro vai (despesas) e de onde vem (receitas). A ordem das despesas principais define os atalhos
+      da revisão. Subcategorias detalham uma categoria (Lazer › Futebol) sem duplicar o valor: cada transação fica em
+      um lugar só.
     </p>
+    <app-segmented pageActions [options]="kinds" [value]="kind()" (valueChange)="setKind($event)" />
   </app-page-header>
 
   @if (error(); as err) {
@@ -11,28 +13,28 @@
   }
 
   <div class="card list">
-    @for (n of store.tree(); track n.category.id; let first = $first; let last = $last) {
+    @for (n of tree(); track n.account.id; let first = $first; let last = $last) {
       <div class="item">
         <div class="line">
           <span class="key">{{ n.key ?? '' }}</span>
-          @if (editing() === 'rename-' + n.category.id) {
-            <form class="inline" (submit)="$event.preventDefault(); rename(n.category, name.value)">
-              <input class="input" #name [value]="n.category.name" maxlength="40" (keydown.escape)="cancel()" autofocus />
+          @if (editing() === 'rename-' + n.account.id) {
+            <form class="inline" (submit)="$event.preventDefault(); rename(n.account, name.value)">
+              <input class="input" #name [value]="n.account.name" maxlength="40" (keydown.escape)="cancel()" autofocus />
               <button class="btn btn-small" type="submit" [disabled]="busy()">Salvar</button>
               <button class="link-btn" type="button" (click)="cancel()">Cancelar</button>
             </form>
           } @else {
-            <span class="name">{{ n.category.name }}</span>
-            @if (!n.category.countsAsSpending) {
-              <app-tag>não entra no gasto</app-tag>
+            <span class="name">{{ n.account.name }}</span>
+            @if (n.account.system) {
+              <app-tag title="Criada pelo Cofre: recebe as entradas automáticas">do sistema</app-tag>
             }
             <span class="actions">
-              <button class="icon-btn" title="Subir" [disabled]="first || busy()" (click)="move(n.category, 'UP')">↑</button>
-              <button class="icon-btn" title="Descer" [disabled]="last || busy()" (click)="move(n.category, 'DOWN')">↓</button>
-              <button class="link-btn" (click)="startEdit('rename-' + n.category.id)">Renomear</button>
-              <button class="link-btn" (click)="startEdit('sub-' + n.category.id)">+ Subcategoria</button>
-              @if (!n.category.code) {
-                <button class="link-btn muted danger" [disabled]="busy()" (click)="archive(n.category)">Arquivar</button>
+              <button class="icon-btn" title="Subir" [disabled]="first || busy()" (click)="move(n.account, 'UP')">↑</button>
+              <button class="icon-btn" title="Descer" [disabled]="last || busy()" (click)="move(n.account, 'DOWN')">↓</button>
+              @if (!n.account.system) {
+                <button class="link-btn" (click)="startEdit('rename-' + n.account.id)">Renomear</button>
+                <button class="link-btn" (click)="startEdit('sub-' + n.account.id)">+ Subcategoria</button>
+                <button class="link-btn muted danger" [disabled]="busy()" (click)="archive(n.account)">Arquivar</button>
               }
             </span>
           }
@@ -58,13 +60,13 @@
           </div>
         }
 
-        @if (editing() === 'sub-' + n.category.id) {
-          <form class="line sub inline" (submit)="$event.preventDefault(); createSub(n.category, newSub.value)">
+        @if (editing() === 'sub-' + n.account.id) {
+          <form class="line sub inline" (submit)="$event.preventDefault(); createSub(n.account, newSub.value)">
             <input
               class="input"
               #newSub
               maxlength="40"
-              [placeholder]="'Nova subcategoria de ' + n.category.name"
+              [placeholder]="'Nova subcategoria de ' + n.account.name"
               (keydown.escape)="cancel()"
               autofocus
             />
@@ -78,12 +80,19 @@
     <div class="item">
       @if (editing() === 'new') {
         <form class="line inline" (submit)="$event.preventDefault(); createTop(newTop.value)">
-          <input class="input" #newTop maxlength="40" placeholder="Nome da nova categoria" (keydown.escape)="cancel()" autofocus />
+          <input
+            class="input"
+            #newTop
+            maxlength="40"
+            [placeholder]="kind() === 'EXPENSE' ? 'Nome da nova categoria' : 'Nome da nova categoria de receita (Salário…)'"
+            (keydown.escape)="cancel()"
+            autofocus
+          />
           <button class="btn btn-small" type="submit" [disabled]="busy()">Criar</button>
           <button class="link-btn" type="button" (click)="cancel()">Cancelar</button>
         </form>
       } @else {
-        <button class="link-btn add" (click)="startEdit('new')">+ Nova categoria</button>
+        <button class="link-btn add" (click)="startEdit('new')">+ Nova categoria{{ kind() === 'INCOME' ? ' de receita' : '' }}</button>
       }
     </div>
   </div>
@@ -106,7 +115,10 @@
           </div>
         }
       </div>
-      <p class="hint">Arquivadas não aparecem na revisão nem na correção, e as regras delas ficam suspensas. O que já foi categorizado continua no histórico.</p>
+      <p class="hint">
+        Arquivadas não aparecem na revisão nem na correção, e as regras delas ficam suspensas. O que já está nelas
+        continua lá.
+      </p>
     </section>
   }
 </div>

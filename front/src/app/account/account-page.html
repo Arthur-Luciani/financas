@@ -1,104 +1,149 @@
 <div class="page">
   <app-page-header title="Conta">
-    @if (account()) {
-      <p pageLead class="lead">{{ accountLine() }} · conta corrente, segundo os extratos importados.</p>
-    }
+    <p pageLead class="lead">Quanto você tem, conta por conta, conferido com o banco.</p>
   </app-page-header>
 
-  @if (accounts() === null) {
+  @if (netWorth() === null) {
     <app-skeleton kind="month" [rows]="3" />
-  } @else if (account(); as a) {
+  } @else if (selected(); as a) {
+    <div class="card worth">
+      <div class="worth-main">
+        <div class="label">Patrimônio hoje</div>
+        <app-money class="balance" [value]="netWorth()!.total" [signed]="netWorth()!.total < 0" currency size="big" />
+        @if (netWorth()!.liabilities !== 0) {
+          <div class="hint">
+            <app-money [value]="netWorth()!.assets" currency /> em contas −
+            <app-money [value]="netWorth()!.liabilities" currency /> em dívidas
+          </div>
+        }
+      </div>
+      @if (accounts().length > 1) {
+        <nav class="account-tabs" aria-label="Contas">
+          @for (x of accounts(); track x.accountId) {
+            <a class="account-tab" [class.active]="x.accountId === a.accountId" [routerLink]="['/conta', x.accountId]">
+              <span class="tab-name">{{ x.name }}</span>
+              <app-money [value]="x.balance" [signed]="x.balance < 0" currency />
+            </a>
+          }
+        </nav>
+      }
+    </div>
+
     <div class="card hero">
       <div class="hero-main">
-        <div class="label">Saldo em {{ fullDate(a.balanceDate) }}</div>
-        <app-money class="balance" [value]="a.balance" currency size="big" />
+        <div class="label">{{ a.name }} · {{ typeLabel(a.type) }}@if (a.closedOn) { · encerrada em {{ dayMonth(a.closedOn) }}}</div>
+        <app-money class="balance" [value]="a.balance" [signed]="a.balance < 0" currency size="mid" />
         <div class="hint">
-          do último extrato importado
-          @if (nextImport(); as next) {
-            · atualiza quando você importar {{ monthName(next) }}
-            <button class="link-btn" (click)="importDialog.open()">Importar</button>
+          saldo efetivado, calculado pelos lançamentos
+          @if (a.balanceWithPending !== a.balance) {
+            · com os pendentes, <app-money [value]="a.balanceWithPending" [signed]="a.balanceWithPending < 0" currency />
+          }
+        </div>
+        <div class="checks">
+          @if (a.lastAnchor; as anchor) {
+            @if (anchor.matches) {
+              <app-tag tone="ok">Conferido com o banco em {{ dayMonth(anchor.date) }} ✓</app-tag>
+            } @else {
+              <app-tag tone="warn">Não bate com o banco em {{ dayMonth(anchor.date) }}</app-tag>
+              <span class="hint">
+                o banco diz <app-money [value]="inClass(anchor.balance)" currency />, o Cofre calcula
+                <app-money [value]="inClass(anchor.computed)" currency /> (diferença de <app-money [value]="anchor.difference" currency />)
+              </span>
+            }
+          } @else {
+            <app-tag tone="warn">Nunca conferida com o banco</app-tag>
+          }
+          @if (stale(); as s) {
+            @if (s.since) {
+              <app-tag tone="warn">sem dados novos desde {{ dayMonth(s.since) }}</app-tag>
+            }
+          }
+          @if (connection(); as c) {
+            <a class="conn" routerLink="/conexoes">
+              <app-tag [tone]="statusTone(c.status)">Pluggy · {{ c.statusLabel }}</app-tag>
+              @if (c.lastSyncAt) {
+                <span class="hint">sincronizado {{ when(c.lastSyncAt) }}</span>
+              }
+            </a>
           }
         </div>
       </div>
       @if (lastMonth(); as m) {
         <div class="hero-side">
-          <div class="label">Em {{ monthName(m.period) }}</div>
-          <app-money
-            class="change"
-            [class.down]="m.closing! < m.opening!"
-            [value]="m.closing! - m.opening!"
-            signed
-            currency
-            size="mid"
-          />
-          <div class="hint">de <app-money [value]="m.opening!" currency /> para <app-money [value]="m.closing!" currency /></div>
+          <div class="label">Em {{ monthName(m.period) }}@if (m.coverage === 'PARTIAL') { (parcial)}</div>
+          <app-money class="change" [class.down]="m.closing < m.opening" [value]="m.closing - m.opening" signed currency size="mid" />
+          <div class="hint">de <app-money [value]="m.opening" currency /> para <app-money [value]="m.closing" currency /></div>
           <a class="link-btn to-month" [routerLink]="['/mes', m.period]">Para onde foi em {{ monthName(m.period) }} →</a>
         </div>
       }
     </div>
 
-    <section class="chart-section">
-      <div class="section-head">
-        <div class="section-title">Saldo dia a dia</div>
-        <div class="legend">
-          <span class="legend-item"><span class="dot in"></span>entrada</span>
-          <span class="legend-item"><span class="dot extra"></span>extraordinário</span>
-        </div>
-      </div>
-      <div class="card chart-card">
-        <app-balance-chart [days]="a.days" [months]="a.months" [highlights]="a.highlights" />
-      </div>
-    </section>
+    @if (activity(); as act) {
+      @if (act.days.length) {
+        <section class="chart-section">
+          <div class="section-head">
+            <div class="section-title">Saldo dia a dia</div>
+            <div class="legend">
+              <span class="legend-item"><span class="dot in"></span>entrada</span>
+              <span class="legend-item"><span class="dot extra"></span>extraordinário</span>
+            </div>
+          </div>
+          <div class="card chart-card">
+            <app-balance-chart [days]="act.days" [months]="act.months" [highlights]="act.highlights" />
+          </div>
+        </section>
+      }
 
-    <section>
-      <div class="section-head">
-        <div class="section-title">Mês a mês</div>
-      </div>
-      <div class="card list ledger">
-        <div class="ledger-head">
-          <span>Mês</span>
-          <span class="num">Saldo inicial</span>
-          <span class="num">Entradas</span>
-          <span class="num">Saídas</span>
-          <span class="num">Saldo final</span>
-          <span></span>
+      <section>
+        <div class="section-head">
+          <div class="section-title">Mês a mês</div>
         </div>
-        @for (m of ledger(); track m.period) {
-          @if (m.imported) {
-            <div class="list-row ledger-row">
-              <span class="month">{{ period(m.period) }}</span>
-              <app-money class="num muted" [value]="m.opening!" />
-              <app-money class="num in" [value]="m.income!" inflowSign tone="inflow" />
-              <span class="num out">−<app-money [value]="m.outflow!" /></span>
-              <app-money class="num strong" [value]="m.closing!" [signed]="m.closing! < 0" />
-              <span class="check">
-                @if (m.continues) {
-                  <span title="Abre com o saldo final do mês anterior">✓</span>
-                }
-              </span>
-            </div>
-          } @else {
-            <div class="list-row ledger-row missing">
-              <span class="month">{{ period(m.period) }}</span>
-              <span class="missing-text">
-                <app-tag tone="warn">sem extrato</app-tag>
-                o saldo entre os meses vizinhos fica sem conferência
-              </span>
-              <button class="link-btn" (click)="importDialog.open()">Importar</button>
-            </div>
+        <div class="card list ledger">
+          <div class="ledger-head">
+            <span>Mês</span>
+            <span class="num">Saldo inicial</span>
+            <span class="num">Entradas</span>
+            <span class="num">Saídas</span>
+            <span class="num">Saldo final</span>
+            <span></span>
+          </div>
+          @for (m of ledger(); track m.period) {
+            @if (m.coverage !== 'NONE') {
+              <div class="list-row ledger-row">
+                <span class="month">{{ period(m.period) }}</span>
+                <app-money class="num muted" [value]="m.opening" [signed]="m.opening < 0" />
+                <app-money class="num in" [value]="m.income" inflowSign tone="inflow" />
+                <span class="num out">−<app-money [value]="m.outflow" /></span>
+                <app-money class="num strong" [value]="m.closing" [signed]="m.closing < 0" />
+                <span class="check">
+                  @if (m.coverage === 'COVERED') {
+                    <span title="Conferido com o banco">✓</span>
+                  } @else {
+                    <span class="partial" title="Só parte do mês está conferida com o banco">½</span>
+                  }
+                </span>
+              </div>
+            } @else {
+              <div class="list-row ledger-row missing">
+                <span class="month">{{ period(m.period) }}</span>
+                <span class="missing-text">
+                  <app-tag tone="warn">sem dados</app-tag>
+                  o banco não mandou lançamentos conferidos deste mês
+                </span>
+              </div>
+            }
           }
-        }
-      </div>
-      <p class="hint ledger-hint">
-        Saldo inicial + entradas − saídas = saldo final, como no extrato. ✓ quando o mês abre com o saldo final do
-        anterior. Entradas e saídas aqui são tudo o que passou pela conta (inclusive o que não é gasto, como
-        transferências suas).
-      </p>
-    </section>
+        </div>
+        <p class="hint ledger-hint">
+          Saldo inicial + entradas − saídas = saldo final. ✓ quando o mês inteiro está conferido com o banco, ½ quando só
+          uma parte. Entradas e saídas são tudo o que passou pela conta (inclusive transferências suas).
+        </p>
+      </section>
+    }
   } @else {
     <app-empty-state title="Nenhuma conta ainda">
-      Importe o extrato do mês que passou: o saldo da conta vem dele.
-      <button emptyActions class="btn btn-accent" (click)="importDialog.open()">Importar extrato</button>
+      As contas chegam pela conexão com o banco (Pluggy). Confira a conexão e sincronize.
+      <a emptyActions class="btn btn-accent" routerLink="/conexoes">Ver conexões</a>
     </app-empty-state>
   }
 </div>

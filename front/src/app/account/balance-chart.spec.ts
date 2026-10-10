@@ -7,7 +7,7 @@ describe('curva do saldo', () => {
     expect(endOfMonth('2026-08')).toBe('2026-08-31');
   });
 
-  it('a linha quebra só quando há mês sem extrato no meio', () => {
+  it('a linha quebra só quando há mês sem cobertura no meio', () => {
     const missing = new Set(['2026-07']);
     expect(hasGapBetween('2026-06-30', '2026-08-03', missing)).toBe(true);
     expect(hasGapBetween('2026-08-31', '2026-09-02', missing)).toBe(false);
