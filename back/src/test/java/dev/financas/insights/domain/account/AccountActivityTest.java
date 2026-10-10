@@ -168,6 +168,18 @@ class AccountActivityTest {
 
 		assertThat(activity.balance()).isEqualTo(valor("120.00"));
 		assertThat(activity.days().getLast().balance()).isEqualTo(valor("120.00"));
+		assertThat(activity.highlights()).as("a compra no cartão não é entrada").isEmpty();
+	}
+
+	@Test
+	void anIncomeIsWhatComesIntoTheAccountWhateverItsClass() {
+		Account cartao = umCartao();
+		Transaction estorno = umaPendente(cartao, "80.00", date("2026-09-12")).classify(mercado,
+				ClassificationSource.MANUAL);
+
+		AccountActivity activity = AccountActivity.of(cartao, List.of(estorno), List.of(), TODAY, Map.of());
+
+		assertThat(activity.highlights()).extracting(Highlight::amount).containsExactly(valor("-80.00"));
 	}
 
 	@Test

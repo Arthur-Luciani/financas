@@ -69,7 +69,8 @@ public class GetRecurringUseCase {
 		Classifier classifier = reclassifier.classifier();
 		List<RecurringCandidate> candidates = new ArrayList<>();
 		for (Transaction tx : txs) {
-			RecurringCandidate.of(tx, classifier.groupKeyOf(tx), isGeneric(tx, classifier),
+			boolean namedByRule = classifier.matching(tx).stream().anyMatch(rule -> rule.then().title() != null);
+			RecurringCandidate.of(tx, classifier.groupKeyOf(tx), isGeneric(tx, classifier), namedByRule,
 					MonthSummary.nameOf(tx, nameOf))
 				.ifPresent(candidates::add);
 		}
@@ -99,7 +100,7 @@ public class GetRecurringUseCase {
 	private static boolean isGeneric(Transaction tx, Classifier classifier) {
 		Optional<Payee> payee = classifier.payeeOf(tx);
 		if (payee.isPresent()) {
-			return payee.map(Payee::isGeneric).orElse(false);
+			return payee.get().isGeneric();
 		}
 		ReportedCounterparty reported = tx.facts().getFirst().counterparty();
 		return reported != null && CounterpartyNames.isGeneric(CounterpartyNames.key(reported.name()));

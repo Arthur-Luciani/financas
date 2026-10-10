@@ -77,7 +77,11 @@ class TrendsTest {
 	@Test
 	void theWindowStartsAtTheFirstMonthWithDataAndEndsAtTheLastByDefault() {
 		assertThat(Trends.window(null, 12, coverage)).containsExactly(YearMonth.of(2026, 5), YearMonth.of(2026, 6),
-				YearMonth.of(2026, 7), YearMonth.of(2026, 8), YearMonth.of(2026, 9), YearMonth.of(2026, 10));
+				YearMonth.of(2026, 7), YearMonth.of(2026, 8), YearMonth.of(2026, 9));
+		assertThat(Trends.window(null, 12, MonthCoverage.of(List.of(List.of(
+				new DateRange(LocalDate.parse("2026-10-01"), LocalDate.parse("2026-10-08")))), TODAY)))
+			.as("só o mês corrente tem dado")
+			.containsExactly(YearMonth.of(2026, 10));
 		assertThat(Trends.window(YearMonth.of(2026, 9), 2, coverage)).containsExactly(YearMonth.of(2026, 8),
 				YearMonth.of(2026, 9));
 		assertThat(Trends.window(null, 6, MonthCoverage.of(List.of(), TODAY))).isEmpty();
@@ -138,6 +142,35 @@ class TrendsTest {
 			.containsExactly(tuple(3L, "Clube", valor("110.00"), 2), tuple(4L, "Cinema", valor("20.00"), 1),
 					tuple(null, "Pipoca", valor("10.00"), 1));
 		assertThat(lazerTrend.payees().getFirst().average()).isEqualTo(new Totals(valor("55.00"), valor("55.00")));
+	}
+
+	@Test
+	void thePayeeAverageIsOverTheCoveredMonthsOnly() {
+		spent("100.00", mercado, YearMonth.of(2026, 5), 1L, "Zaffari");
+		spent("100.00", mercado, YearMonth.of(2026, 6), 1L, "Zaffari");
+		spent("100.00", mercado, YearMonth.of(2026, 8), 1L, "Zaffari");
+
+		PayeeTrend zaffari = trends(YearMonth.of(2026, 8), 4).categories().getFirst().payees().getFirst();
+
+		assertThat(zaffari.total().total()).isEqualTo(valor("300.00"));
+		assertThat(zaffari.months()).isEqualTo(3);
+		assertThat(zaffari.average()).as("maio é parcial e julho não tem cobertura")
+			.isEqualTo(new Totals(valor("100.00"), valor("100.00")));
+	}
+
+	@Test
+	void byDefaultTheWindowEndsAtTheLastClosedMonthAndTheCurrentMonthIsNeverRelevant() {
+		assertThat(Trends.window(null, 2, coverage)).as("outubro ainda está em andamento")
+			.containsExactly(YearMonth.of(2026, 8), YearMonth.of(2026, 9));
+		spent("100.00", mercado, YearMonth.of(2026, 9), 1L, "Zaffari");
+		spent("10.00", mercado, YearMonth.of(2026, 10), 1L, "Zaffari");
+
+		Trends trends = trends(YearMonth.of(2026, 10), 2);
+
+		assertThat(trends.months().getLast().inProgress()).isTrue();
+		assertThat(trends.months().getFirst().inProgress()).isFalse();
+		assertThat(trends.categories().getFirst().total().change()).isNotNull();
+		assertThat(trends.categories().getFirst().total().relevant()).isFalse();
 	}
 
 	@Test

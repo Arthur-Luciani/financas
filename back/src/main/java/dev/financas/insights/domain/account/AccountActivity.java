@@ -142,9 +142,10 @@ public record AccountActivity(long accountId, BigDecimal balance, BigDecimal bal
 			if (here.isEmpty() || isOpening(tx)) {
 				continue;
 			}
-			BigDecimal amount = account.klass()
-				.toNormal(here.stream().map(Entry::amount).reduce(Money.ZERO, BigDecimal::add));
-			boolean income = amount.signum() > 0 && !isYield(tx) && !isReversal(tx);
+			BigDecimal ledger = here.stream().map(Entry::amount).reduce(Money.ZERO, BigDecimal::add);
+			BigDecimal amount = account.klass().toNormal(ledger);
+			// entra na conta (no sinal do livro): no cartão, a compra aumenta a dívida e não é entrada
+			boolean income = ledger.signum() > 0 && !isYield(tx) && !isReversal(tx);
 			if (tx.extraordinary() || income) {
 				LocalDate date = here.stream().map(Entry::postedOn).min(LocalDate::compareTo).orElseThrow();
 				highlights.add(new Highlight(tx.id(), date, MonthSummary.nameOf(tx, names), amount, tx.extraordinary()));

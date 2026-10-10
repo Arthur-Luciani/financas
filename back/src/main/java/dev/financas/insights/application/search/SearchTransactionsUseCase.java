@@ -1,6 +1,7 @@
 package dev.financas.insights.application.search;
 
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -45,13 +46,14 @@ public class SearchTransactionsUseCase {
 		if (to.isBefore(from)) {
 			throw new IllegalArgumentException("O período termina antes de começar");
 		}
-		if (from.plusDays(MAX_DAYS).isBefore(to)) {
+		if (ChronoUnit.DAYS.between(from, to) + 1 > MAX_DAYS) {
 			throw new IllegalArgumentException("O período vai até " + MAX_DAYS + " dias");
 		}
 		List<Transaction> txs = transactions.findByPeriod(from, to, null);
 		Map<Long, SearchLabels> labels = new HashMap<>();
 		Map<Long, Resolution> resolutions = names.resolutions(txs);
-		resolutions.forEach((id, resolution) -> labels.put(id, new SearchLabels(resolution.name(), resolution.payeeName())));
+		resolutions.forEach(
+				(id, resolution) -> labels.put(id, new SearchLabels(resolution.name(), resolution.payeeName())));
 		return new Found(TransactionSearch.of(txs, filter, accounts.findAll(), labels), labels);
 	}
 }

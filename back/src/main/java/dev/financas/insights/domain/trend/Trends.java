@@ -52,7 +52,7 @@ public record Trends(List<TrendMonth> months, List<CategoryTrend> categories) {
 	 * A janela: {@code months} meses terminando em {@code to}, sem começar antes do primeiro mês com
 	 * dado.
 	 *
-	 * @param to o último mês; nulo para o último mês com dado
+	 * @param to o último mês; nulo para o último mês fechado com dado (o corrente só se for o único)
 	 * @return vazia se nenhum mês tem dado
 	 */
 	public static List<YearMonth> window(YearMonth to, int months, MonthCoverage coverage) {
@@ -64,6 +64,9 @@ public record Trends(List<TrendMonth> months, List<CategoryTrend> categories) {
 		}
 		YearMonth first = coverage.first().orElseThrow();
 		YearMonth end = to != null ? to : coverage.last().orElseThrow();
+		if (to == null && end.equals(coverage.current()) && first.isBefore(end)) {
+			end = end.minusMonths(1);
+		}
 		YearMonth start = end.minusMonths(months - 1L);
 		if (start.isBefore(first)) {
 			start = first.isAfter(end) ? end : first;
@@ -82,18 +85,20 @@ public record Trends(List<TrendMonth> months, List<CategoryTrend> categories) {
 	public static Trends of(List<YearMonth> window, MonthCoverage coverage, Map<YearMonth, MonthSummary> summaries,
 			Map<Long, PayeeKey> payees) {
 		List<CoverageLevel> levels = window.stream().map(coverage::of).toList();
+		boolean lastInProgress = !window.isEmpty() && window.getLast().equals(coverage.current());
 		int coveredMonths = (int) levels.stream().filter(level -> level == CoverageLevel.COVERED).count();
 		List<TrendMonth> months = new ArrayList<>();
 		Map<Long, CategoryAcc> categories = new LinkedHashMap<>();
 		for (int i = 0; i < window.size(); i++) {
 			YearMonth period = window.get(i);
 			if (levels.get(i) == CoverageLevel.NONE) {
-				months.add(new TrendMonth(period, CoverageLevel.NONE, null, null, null, 0, 0));
+				months.add(new TrendMonth(period, CoverageLevel.NONE, period.equals(coverage.current()), null, null,
+						null, 0, 0));
 				continue;
 			}
 			MonthSummary summary = summaries.getOrDefault(period, MonthSummary.of(period, List.of(), List.of(), Map.of()));
-			months.add(new TrendMonth(period, levels.get(i), summary.spent(), summary.income(), summary.left(),
-					summary.pendingCount(), summary.provisionalCount()));
+			months.add(new TrendMonth(period, levels.get(i), period.equals(coverage.current()), summary.spent(),
+					summary.income(), summary.left(), summary.pendingCount(), summary.provisionalCount()));
 			for (CategoryGroup group : summary.spending()) {
 				CategoryAcc acc = categories.computeIfAbsent(group.accountId(), id -> new CategoryAcc(window.size()));
 				acc.values[i] = group.totals();
@@ -102,13 +107,13 @@ public record Trends(List<TrendMonth> months, List<CategoryTrend> categories) {
 					for (MonthLine line : part.lines()) {
 						PayeeKey key = payees.getOrDefault(line.transactionId(), new PayeeKey(null, line.name()));
 						acc.payees.computeIfAbsent(key.payeeId() != null ? "payee:" + key.payeeId() : "name:" + key.name(),
-								k -> new PayeeAcc(key)).add(line, period);
+								k -> new PayeeAcc(key)).add(line, period, levels.get(i) == CoverageLevel.COVERED);
 					}
 				}
 			}
 		}
 		List<CategoryTrend> trends = new ArrayList<>();
-		categories.forEach((id, acc) -> trends.add(acc.toTrend(id, levels, coveredMonths)));
+		categories.forEach((id, acc) -> trends.add(acc.toTrend(id, levels, coveredMonths, lastInProgress)));
 		trends.sort(Comparator.comparing((CategoryTrend trend) -> trend.accountId() == null)
 			.thenComparing(trend -> sum(trend.values()), BY_TOTAL_DESC));
 		return new Trends(months, trends);
@@ -127,9 +132,10 @@ public record Trends(List<TrendMonth> months, List<CategoryTrend> categories) {
 		return values.stream().filter(Objects::nonNull).reduce(Totals.ZERO, Totals::plus);
 	}
 
-	private static Comparison compare(List<Totals> values, List<CoverageLevel> levels,
+	private static Comparison compare(List<Totals> values, List<CoverageLevel> levels, boolean lastInProgress,
 			Function<Totals, BigDecimal> view) {
-		return Comparison.of(values.stream().map(value -> value == null ? null : view.apply(value)).toList(), levels);
+		return Comparison.of(values.stream().map(value -> value == null ? null : view.apply(value)).toList(), levels,
+				lastInProgress);
 	}
 
 	private static final class CategoryAcc {
@@ -144,13 +150,13 @@ public record Trends(List<TrendMonth> months, List<CategoryTrend> categories) {
 			this.values = new Totals[size];
 		}
 
-		CategoryTrend toTrend(Long id, List<CoverageLevel> levels, int coveredMonths) {
+		CategoryTrend toTrend(Long id, List<CoverageLevel> levels, int coveredMonths, boolean lastInProgress) {
 			List<Totals> filled = filled(values, levels);
 			List<PartTrend> partTrends = new ArrayList<>();
 			parts.forEach((partId, partValues) -> {
 				List<Totals> partFilled = filled(partValues, levels);
-				partTrends.add(new PartTrend(partId, partFilled, compare(partFilled, levels, Totals::total),
-						compare(partFilled, levels, Totals::dayToDay)));
+				partTrends.add(new PartTrend(partId, partFilled, compare(partFilled, levels, lastInProgress, Totals::total),
+						compare(partFilled, levels, lastInProgress, Totals::dayToDay)));
 			});
 			partTrends.sort(Comparator.comparing((PartTrend part) -> sum(part.values()), BY_TOTAL_DESC));
 			List<PayeeTrend> payeeTrends = payees.values()
@@ -159,8 +165,8 @@ public record Trends(List<TrendMonth> months, List<CategoryTrend> categories) {
 				.sorted(Comparator.comparing(PayeeTrend::total, BY_TOTAL_DESC))
 				.limit(TOP_PAYEES)
 				.toList();
-			return new CategoryTrend(id, filled, compare(filled, levels, Totals::total),
-					compare(filled, levels, Totals::dayToDay), partTrends, payeeTrends);
+			return new CategoryTrend(id, filled, compare(filled, levels, lastInProgress, Totals::total),
+					compare(filled, levels, lastInProgress, Totals::dayToDay), partTrends, payeeTrends);
 		}
 	}
 
@@ -170,20 +176,26 @@ public record Trends(List<TrendMonth> months, List<CategoryTrend> categories) {
 
 		private Totals total = Totals.ZERO;
 
+		/** Só dos meses cobertos por inteiro: a base da média. */
+		private Totals covered = Totals.ZERO;
+
 		private final Set<YearMonth> months = new HashSet<>();
 
 		PayeeAcc(PayeeKey key) {
 			this.key = key;
 		}
 
-		void add(MonthLine line, YearMonth period) {
+		void add(MonthLine line, YearMonth period, boolean coveredMonth) {
 			total = total.plus(line.amount(), line.extraordinary());
+			if (coveredMonth) {
+				covered = covered.plus(line.amount(), line.extraordinary());
+			}
 			months.add(period);
 		}
 
 		PayeeTrend toTrend(int coveredMonths) {
 			Totals average = coveredMonths == 0 ? null
-					: new Totals(divide(total.total(), coveredMonths), divide(total.dayToDay(), coveredMonths));
+					: new Totals(divide(covered.total(), coveredMonths), divide(covered.dayToDay(), coveredMonths));
 			return new PayeeTrend(key.payeeId(), key.name(), total, average, months.size());
 		}
 

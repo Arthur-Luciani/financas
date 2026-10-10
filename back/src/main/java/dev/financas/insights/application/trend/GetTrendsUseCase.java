@@ -56,12 +56,9 @@ public class GetTrendsUseCase {
 		List<Transaction> txs = transactions.findByPeriod(window.getFirst().atDay(1), window.getLast().atEndOfMonth(),
 				null);
 		Map<Long, Resolution> resolutions = names.resolutions(txs);
-		Map<Long, String> nameOf = new HashMap<>();
+		Map<Long, String> nameOf = Names.of(resolutions);
 		Map<Long, PayeeKey> payees = new HashMap<>();
 		resolutions.forEach((id, resolution) -> {
-			if (resolution.name() != null) {
-				nameOf.put(id, resolution.name());
-			}
 			String payee = resolution.payeeName() != null ? resolution.payeeName() : resolution.name();
 			payees.put(id, new PayeeKey(resolution.payeeId(), payee));
 		});

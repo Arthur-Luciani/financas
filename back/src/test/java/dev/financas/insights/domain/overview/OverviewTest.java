@@ -114,4 +114,16 @@ class OverviewTest {
 		assertThat(overview.divergences()).extracting(Divergence::accountId, Divergence::date, Divergence::difference)
 			.containsExactly(tuple(corrente.id(), LocalDate.parse("2026-10-09"), valor("10.00")));
 	}
+
+	@Test
+	void aClosedAccountNeedsNoAttention() {
+		Account encerrada = corrente.close(LocalDate.parse("2026-09-30"));
+		List<AccountState> accounts = List.of(
+				new AccountState(encerrada, check(encerrada, "2026-09-30", "10.00", "0.00"), true));
+
+		Overview overview = Overview.of(coverage, List.of(), accounts, TODAY);
+
+		assertThat(overview.divergences()).isEmpty();
+		assertThat(overview.stale()).isEmpty();
+	}
 }

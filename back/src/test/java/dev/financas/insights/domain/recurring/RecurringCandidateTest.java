@@ -37,7 +37,7 @@ class RecurringCandidateTest {
 	void aClassifiedSpendingIsACandidateWithItsSpendingAndTheOperationDate() {
 		Transaction tx = spent("55.00");
 
-		assertThat(RecurringCandidate.of(tx, "rule:7", false, "Futebol")).hasValueSatisfying(candidate -> {
+		assertThat(RecurringCandidate.of(tx, "rule:7", false, true, "Futebol")).hasValueSatisfying(candidate -> {
 			assertThat(candidate.transactionId()).isEqualTo(tx.id());
 			assertThat(candidate.date()).isEqualTo(DAY);
 			assertThat(candidate.amount()).isEqualTo(valor("55.00"));
@@ -48,7 +48,7 @@ class RecurringCandidateTest {
 
 	@Test
 	void aPendingOutflowIsACandidate() {
-		assertThat(RecurringCandidate.of(umaPendente(corrente, "-100.00", DAY), "key:PESSOA", false, "Pessoa"))
+		assertThat(RecurringCandidate.of(umaPendente(corrente, "-100.00", DAY), "key:PESSOA", false, false, "Pessoa"))
 			.isPresent();
 	}
 
@@ -61,22 +61,23 @@ class RecurringCandidateTest {
 		Transaction refund = umaPendente(corrente, "40.00", DAY).classify(lazer, ClassificationSource.MANUAL);
 		Transaction pendingInflow = umaPendente(corrente, "40.00", DAY);
 
-		assertThat(RecurringCandidate.of(income, "payee:1", false, "Empresa")).isEmpty();
-		assertThat(RecurringCandidate.of(transfer, "payee:2", false, "Eu")).isEmpty();
-		assertThat(RecurringCandidate.of(refund, "payee:3", false, "Loja")).isEmpty();
-		assertThat(RecurringCandidate.of(pendingInflow, "payee:3", false, "Loja")).isEmpty();
-		assertThat(RecurringCandidate.of(spent("9459.00").withExtraordinary(true), "payee:4", false, "Loja"))
+		assertThat(RecurringCandidate.of(income, "payee:1", false, false, "Empresa")).isEmpty();
+		assertThat(RecurringCandidate.of(transfer, "payee:2", false, false, "Eu")).isEmpty();
+		assertThat(RecurringCandidate.of(refund, "payee:3", false, false, "Loja")).isEmpty();
+		assertThat(RecurringCandidate.of(pendingInflow, "payee:3", false, false, "Loja")).isEmpty();
+		assertThat(RecurringCandidate.of(spent("9459.00").withExtraordinary(true), "payee:4", false, false, "Loja"))
 			.isEmpty();
 	}
 
 	@Test
 	void aGenericPayeeIsNotACandidateUnlessARuleNamesIt() {
-		assertThat(RecurringCandidate.of(spent("30.00"), "key:PIX MARKETPLACE", true, "PIX MARKETPLACE")).isEmpty();
-		assertThat(RecurringCandidate.of(spent("30.00"), "rule:9", true, "Aluguel")).isPresent();
+		assertThat(RecurringCandidate.of(spent("30.00"), "key:PIX MARKETPLACE", true, false, "PIX MARKETPLACE"))
+			.isEmpty();
+		assertThat(RecurringCandidate.of(spent("30.00"), "rule:9", true, true, "Aluguel")).isPresent();
 	}
 
 	@Test
 	void withoutAGroupThereIsNoCandidate() {
-		assertThat(RecurringCandidate.of(spent("30.00"), null, false, "?")).isEmpty();
+		assertThat(RecurringCandidate.of(spent("30.00"), null, false, false, "?")).isEmpty();
 	}
 }

@@ -77,6 +77,11 @@ public final class MonthCoverage {
 		return covered == days ? CoverageLevel.COVERED : covered == 0 ? CoverageLevel.NONE : CoverageLevel.PARTIAL;
 	}
 
+	/** O mês de hoje, ainda em andamento. */
+	public YearMonth current() {
+		return YearMonth.from(today);
+	}
+
 	/** O mês tem algum dia coberto? */
 	public boolean hasData(YearMonth month) {
 		return of(month) != CoverageLevel.NONE;

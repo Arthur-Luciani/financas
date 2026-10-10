@@ -19,7 +19,8 @@ import dev.financas.ledger.domain.Money;
  * @param change     diff / média (fração); nula sem média positiva
  * @param isNew      só aparece no último mês (antes, zero em todos os meses da média)
  * @param relevant   diferença grande o bastante para virar destaque: pelo menos
- *                   {@value #RELEVANT_PERCENT}% e R$ {@value #RELEVANT_AMOUNT}
+ *                   {@value #RELEVANT_PERCENT}% e R$ {@value #RELEVANT_AMOUNT}; nunca no mês em
+ *                   andamento (meio mês contra meses inteiros não é queda)
  */
 public record Comparison(BigDecimal last, BigDecimal average, int baseMonths, BigDecimal diff, BigDecimal change,
 		boolean isNew, boolean relevant) {
@@ -35,6 +36,11 @@ public record Comparison(BigDecimal last, BigDecimal average, int baseMonths, Bi
 	 * @param coverage a cobertura de cada mês, na mesma ordem
 	 */
 	public static Comparison of(List<BigDecimal> values, List<CoverageLevel> coverage) {
+		return of(values, coverage, false);
+	}
+
+	/** @param lastInProgress o último mês é o de hoje, ainda em andamento */
+	public static Comparison of(List<BigDecimal> values, List<CoverageLevel> coverage, boolean lastInProgress) {
 		if (values.size() != coverage.size()) {
 			throw new IllegalArgumentException("Um valor e uma cobertura por mês");
 		}
@@ -54,7 +60,7 @@ public record Comparison(BigDecimal last, BigDecimal average, int baseMonths, Bi
 		BigDecimal diff = last == null || average == null ? null : last.subtract(average);
 		BigDecimal change = diff == null || average.signum() <= 0 ? null : diff.divide(average, 4, RoundingMode.HALF_UP);
 		boolean isNew = last != null && last.signum() > 0 && average != null && average.signum() == 0;
-		boolean relevant = diff != null && diff.abs().compareTo(BigDecimal.valueOf(RELEVANT_AMOUNT)) >= 0
+		boolean relevant = !lastInProgress && diff != null && diff.abs().compareTo(BigDecimal.valueOf(RELEVANT_AMOUNT)) >= 0
 				&& (isNew || (change != null && change.abs().compareTo(RELEVANT_SHARE) >= 0));
 		return new Comparison(last, average, base, diff, change, isNew, relevant);
 	}

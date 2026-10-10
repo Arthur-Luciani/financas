@@ -27,8 +27,13 @@ public class Names {
 
 	/** O nome mostrado de cada transação, pelo id (só as que têm nome). */
 	public Map<Long, String> of(Collection<Transaction> transactions) {
+		return of(resolutions(transactions));
+	}
+
+	/** O nome mostrado de cada transação, das resoluções já lidas. */
+	public static Map<Long, String> of(Map<Long, Resolution> resolutions) {
 		Map<Long, String> names = new HashMap<>();
-		resolutions(transactions).forEach((id, resolution) -> {
+		resolutions.forEach((id, resolution) -> {
 			if (resolution.name() != null) {
 				names.put(id, resolution.name());
 			}

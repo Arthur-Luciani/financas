@@ -27,7 +27,7 @@ import dev.financas.ledger.domain.transaction.Transaction;
  * @param toReview    os meses com transações em "A classificar", em ordem
  * @param stale       as contas acompanhadas sem âncora há mais de {@value #STALE_AFTER_DAYS} dias (ou
  *                    nunca conferidas)
- * @param divergences as contas cuja última âncora não bate
+ * @param divergences as contas abertas cuja última âncora não bate
  */
 public record Overview(List<MonthStatus> months, YearMonth lastMonth, List<PendingMonth> toReview,
 		List<StaleAccount> stale, List<Divergence> divergences) {
@@ -102,7 +102,7 @@ public record Overview(List<MonthStatus> months, YearMonth lastMonth, List<Pendi
 		List<Divergence> result = new ArrayList<>();
 		for (AccountState state : accounts) {
 			BalanceCheck last = state.lastAnchor();
-			if (last != null && !last.matches()) {
+			if (state.account().closedOn() == null && last != null && !last.matches()) {
 				result.add(new Divergence(state.account().id(), state.account().name(), last.assertion().date(),
 						last.assertion().balance(), last.computed(), last.difference()));
 			}

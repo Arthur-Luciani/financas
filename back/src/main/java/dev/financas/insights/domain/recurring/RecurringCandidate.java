@@ -24,15 +24,17 @@ public record RecurringCandidate(Long transactionId, LocalDate date, BigDecimal 
 	 * extraordinário, e sem favorecido genérico (PIX Marketplace), salvo uma regra que dê nome a ela.
 	 * Transferência, estorno, receita e reembolso não gastam e ficam de fora.
 	 *
-	 * @param groupKey o {@code groupKeyOf} da classificação; nulo, a transação fica de fora
-	 * @param generic  o favorecido (ou o nome informado) é genérico
+	 * @param groupKey    o {@code groupKeyOf} da classificação; nulo, a transação fica de fora
+	 * @param generic     o favorecido (ou o nome informado) é genérico
+	 * @param namedByRule uma regra dá nome à transação
 	 */
-	public static Optional<RecurringCandidate> of(Transaction tx, String groupKey, boolean generic, String name) {
+	public static Optional<RecurringCandidate> of(Transaction tx, String groupKey, boolean generic,
+			boolean namedByRule, String name) {
 		BigDecimal spent = Spending.of(tx);
 		if (groupKey == null || tx.extraordinary() || spent.signum() <= 0) {
 			return Optional.empty();
 		}
-		if (generic && !groupKey.startsWith("rule:")) {
+		if (generic && !namedByRule) {
 			return Optional.empty();
 		}
 		return Optional.of(new RecurringCandidate(tx.id(), tx.date(), spent, groupKey, name));

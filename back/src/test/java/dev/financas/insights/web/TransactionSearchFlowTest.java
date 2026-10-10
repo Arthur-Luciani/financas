@@ -60,6 +60,12 @@ class TransactionSearchFlowTest extends InsightsFlowTest {
 	void anInvalidPeriodIsABadRequest() {
 		assertThat(api().get("/api/transactions/search?from=2026-09-30&to=2026-09-01").status()).isEqualTo(400);
 		assertThat(api().get("/api/transactions/search?from=2025-01-01&to=2026-09-01").status()).isEqualTo(400);
+		assertThat(api().get("/api/transactions/search?from=2026-01-01&to=2027-02-05").status())
+			.as("401 dias")
+			.isEqualTo(400);
+		assertThat(api().get("/api/transactions/search?from=2026-01-01&to=2027-02-04").status())
+			.as("400 dias")
+			.isEqualTo(200);
 		assertThat(api().get("/api/transactions/search?from=2026-09-01&to=2026-09-30&nature=XYZ").status())
 			.isEqualTo(400);
 	}
