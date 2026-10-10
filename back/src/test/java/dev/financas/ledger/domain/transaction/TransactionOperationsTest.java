@@ -91,6 +91,23 @@ class TransactionOperationsTest {
 		}
 
 		@Test
+		void keepsTheArchivedCategoryItIsAlreadyIn() {
+			Transaction tx = umaPendente(corrente, "-10.00").classify(mercado, ClassificationSource.RULE)
+				.withExtraordinary(true);
+
+			Transaction again = tx.classify(mercado.archive(), ClassificationSource.RULE).withExtraordinary(false);
+
+			assertThat(again.counters()).singleElement()
+				.satisfies(counter -> assertThat(counter.account().id()).isEqualTo(mercado.id()));
+			assertThat(again.extraordinary()).isFalse();
+			// a divisão que passa por ela, não
+			Transaction split = umaPendente(corrente, "-10.00").classify(mercado, ClassificationSource.MANUAL);
+			assertThatThrownBy(() -> split.split(List.of(new Allocation(mercado.archive(), valor("10.00"))),
+					ClassificationSource.MANUAL))
+				.isInstanceOf(IllegalStateException.class);
+		}
+
+		@Test
 		void refusesAnAccountClosedBeforeTheDate() {
 			Transaction tx = umaPendente(corrente, "-10.00");
 			Account closed = poupanca.close(DIA.minusDays(1));
