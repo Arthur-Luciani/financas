@@ -44,9 +44,11 @@ mês parcial conta como mês da janela (os últimos 6 com dado).
 ### 3. Média e variação no back
 O ADR-0013 deixava média, variação e relevância no front (`trends.ts`). Elas passam para o domínio
 (`Comparison`, porte do `compare` do v0, com o item 2), calculadas para as duas visões (dia a dia e
-com extraordinários). A troca de visão continua sem chamar o back, o critério "mês sem cobertura fora
-das médias" fica testado no fluxo via HTTP, e o Mês (destaques, na R6) e as Tendências usam a mesma
-conta. Os rótulos ("↑ 40%", "nova", "média de 5 meses") continuam no front.
+com extraordinários). O mês de hoje, em andamento, nunca é "relevante" (meio mês contra meses
+inteiros), e sem `to` a janela termina no último mês fechado. A troca de visão continua sem chamar o
+back, o critério "mês sem cobertura fora das médias" fica testado no fluxo via HTTP, e o Mês
+(destaques, na R6) e as Tendências usam a mesma conta. Os rótulos ("↑ 40%", "nova", "média de 5
+meses") continuam no front.
 
 ### 4. Patrimônio só das contas acompanhadas
 Escolha do usuário. Patrimônio = ativos − passivos das contas acompanhadas. "Contas próprias não
