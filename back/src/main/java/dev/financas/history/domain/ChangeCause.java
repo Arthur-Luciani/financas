@@ -3,7 +3,7 @@ package dev.financas.history.domain;
 /**
  * O que originou um lote (ADR-0010, ADR-0016). Gravado no banco pelo nome: nunca renomeie. As
  * decisões se desfazem; o que vem de uma fonte
- * (âncora de saldo; na R4, a sincronização) fica no histórico, mas não se desfaz.
+ * (âncora de saldo, sincronização) fica no histórico, mas não se desfaz.
  */
 public enum ChangeCause {
 
@@ -19,6 +19,11 @@ public enum ChangeCause {
 	PAYEES("Favorecidos", true),
 	/** Uma âncora de saldo e o saldo de abertura que ela recalcula: fato, não decisão. */
 	ANCHOR("Âncora de saldo", false),
+	/**
+	 * Uma sincronização com uma fonte (R4): as transações que chegaram, as revisões e remoções de
+	 * fatos e as âncoras. Fato, não decisão; a classificação que o fim do lote faz entra junto.
+	 */
+	SYNC("Sincronização", false),
 	/** Desfazer (ou refazer) outro lote. */
 	UNDO("Desfazer", true);
 

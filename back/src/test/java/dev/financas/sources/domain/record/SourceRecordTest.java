@@ -1,0 +1,66 @@
+package dev.financas.sources.domain.record;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.time.Instant;
+
+import org.junit.jupiter.api.Test;
+
+class SourceRecordTest {
+
+	private static final Instant AGORA = Instant.parse("2026-08-05T12:00:00Z");
+
+	private static final String PAYLOAD = "{\"id\":\"t1\",\"amount\":-87.4}";
+
+	@Test
+	void aReceivedRecordKeepsThePayloadAsItCameWithItsDigest() {
+		SourceRecord registro = SourceRecord.received(1L, RecordKind.TRANSACTION, "t1", "p1", PAYLOAD, AGORA);
+
+		assertThat(registro.id()).isNull();
+		assertThat(registro.entryId()).isNull();
+		assertThat(registro.payload()).isEqualTo(PAYLOAD);
+		assertThat(registro.digest()).hasSize(64).matches("[0-9a-f]+");
+	}
+
+	@Test
+	void theSamePayloadIsTheSameVersion() {
+		SourceRecord primeiro = SourceRecord.received(1L, RecordKind.TRANSACTION, "t1", null, PAYLOAD, AGORA);
+		SourceRecord depois = SourceRecord.received(1L, RecordKind.TRANSACTION, "t1", null, PAYLOAD,
+				AGORA.plusSeconds(3600));
+		SourceRecord mudou = SourceRecord.received(1L, RecordKind.TRANSACTION, "t1", null,
+				"{\"id\":\"t1\",\"amount\":-88}", AGORA);
+
+		assertThat(depois.sameVersionAs(primeiro)).isTrue();
+		assertThat(mudou.sameVersionAs(primeiro)).isFalse();
+	}
+
+	@Test
+	void anotherIdIsNeverTheSameVersion() {
+		SourceRecord t1 = SourceRecord.received(1L, RecordKind.TRANSACTION, "t1", null, PAYLOAD, AGORA);
+		SourceRecord t2 = SourceRecord.received(1L, RecordKind.TRANSACTION, "t2", null, PAYLOAD, AGORA);
+
+		assertThat(t2.sameVersionAs(t1)).isFalse();
+	}
+
+	@Test
+	void aRecordIsLinkedToTheFactItGenerated() {
+		SourceRecord registro = SourceRecord.received(1L, RecordKind.TRANSACTION, "t1", null, PAYLOAD, AGORA)
+			.linkedTo(42L);
+
+		assertThat(registro.entryId()).isEqualTo(42L);
+	}
+
+	@Test
+	void anAccountRecordIsNotLinkedToAFact() {
+		SourceRecord conta = SourceRecord.received(1L, RecordKind.ACCOUNT, "c1", null, "{}", AGORA);
+
+		assertThatThrownBy(() -> conta.linkedTo(42L)).isInstanceOf(IllegalStateException.class);
+	}
+
+	@Test
+	void thePayloadIsRequired() {
+		assertThatThrownBy(() -> SourceRecord.received(1L, RecordKind.TRANSACTION, "t1", null, " ", AGORA))
+			.isInstanceOf(IllegalArgumentException.class);
+	}
+}
