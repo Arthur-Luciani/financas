@@ -208,6 +208,10 @@ conta corrente)
   `RENDIMENTO_APLIC_FINANCEIRA` → `YIELD`; o desconhecido vai pelo `paymentMethod`, senão `OTHER`; a
   data é o dia em São Paulo (o Pluggy manda UTC: um Pix às 23h27 vem como 02h27 do dia seguinte); a
   descrição tem os espaços colapsados; valor zero não vira lançamento (o registro fica).
+- A data vem do campo `date` do Pluggy, não da descrição (decisão do usuário depois da revisão): a
+  compra no débito traz a data da compra na descrição ("07/09 MERCADO"), às vezes dias antes do
+  lançamento, mas ela não é usada como data da operação. Para débito e Pix, a data da operação e a do
+  lançamento continuam iguais (ADR-0014, item 11).
 - O nome da conta criada é o do banco (o Meu Pluggy não manda a instituição: fica "Banco Santander").
 - O `itemId` do arquivo de credenciais é conectado sozinho na subida (ainda não há tela).
 
@@ -226,9 +230,6 @@ conta corrente)
 - O shell desta máquina tropeça em aspas dentro de heredoc com Python: escreva o script num arquivo.
 
 **Pendências descobertas**
-- R5/R6: a compra no débito traz a **data da compra** na descrição ("07/09 MERCADO"), às vezes dias
-  antes do lançamento; o ADR-0014 (item 11) diz que o Mês usa a data da operação. Decidir se o
-  tradutor a usa como data da operação (inferindo o ano).
 - R6: tela das conexões (estado, "Sincronizar agora", credencial ausente), aba "como veio do banco"
   na sidebar (`/api/entries/{id}/source-records`), aviso do `removedFromJoined`.
 - Desfazer: depois que a fonte revisa um fato (o pendente efetivado), a decisão anterior naquela
