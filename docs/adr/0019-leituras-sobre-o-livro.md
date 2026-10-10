@@ -56,9 +56,8 @@ conhecido.
 ### 5. Conta parada sai das âncoras, não das conexões
 O `insights` lê só o Livro e a Classificação. "Contas sem dados desde uma data" é a conta acompanhada
 (aberta) cuja última âncora tem mais de 3 dias (a folga do item 1), ou que tem lançamentos e nunca
-foi conferida. A última âncora que não bate é uma
-divergência. O estado da conexão (erro de login, atualizando) continua em `GET /api/connections`; a
-R6 mostra os dois juntos.
+foi conferida. A última âncora que não bate é uma divergência. O estado da conexão (erro de login,
+atualizando) continua em `GET /api/connections`; a R6 mostra os dois juntos.
 
 ### 6. O que cada leitura conta
 - **Mês** (porte do v0, pela classe das contas): despesa no gasto da categoria de topo (a entrada
