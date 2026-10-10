@@ -26,6 +26,7 @@ import net.jqwik.api.lifecycle.AfterContainer;
 import net.jqwik.api.lifecycle.BeforeContainer;
 
 import dev.financas.boot.CofreApplication;
+import dev.financas.boot.support.FlowTest;
 import dev.financas.boot.support.TemplateDatabase;
 import dev.financas.history.application.Recorded;
 import dev.financas.history.application.UndoBatchUseCase;
@@ -68,7 +69,9 @@ class UndoPropertyTest {
 		// como argumentos, não como propriedades padrão: essas perdem para o cofre.yml, e o contexto
 		// abriria o banco de verdade em ~/.financas
 		context = new SpringApplicationBuilder(CofreApplication.class).properties(CofreApplication.CONFIG)
-			.run("--cofre.data.db-path=" + db, "--server.port=0", "--logging.level.root=WARN");
+			.run("--cofre.data.db-path=" + db, "--server.port=0", "--logging.level.root=WARN",
+					"--" + FlowTest.NO_SYNC, "--" + FlowTest.NO_CREDENTIALS_FILE, "--" + FlowTest.NO_CLIENT_ID,
+					"--" + FlowTest.NO_CLIENT_SECRET, "--" + FlowTest.NO_PLUGGY);
 		String opened = context.getBean(JdbcClient.class)
 			.sql("PRAGMA database_list")
 			.query((rs, i) -> rs.getString("file"))

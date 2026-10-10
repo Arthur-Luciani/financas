@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import dev.financas.history.application.UndoConflictException;
+import dev.financas.sources.application.sync.SourceException;
 import dev.financas.history.web.BatchView;
 
 /**
@@ -59,6 +60,13 @@ public class ApiErrorHandler {
 	@ExceptionHandler(IllegalStateException.class)
 	ResponseEntity<ApiError> conflict(IllegalStateException e) {
 		return error(HttpStatus.CONFLICT, ErrorCode.CONFLICT, e.getMessage());
+	}
+
+	/** A fonte (o Pluggy) falhou: 502, com a mensagem para o usuário (sem credencial). */
+	@ExceptionHandler(SourceException.class)
+	ResponseEntity<ApiError> source(SourceException e) {
+		log.warn("Fonte falhou: {}", e.getMessage());
+		return error(HttpStatus.BAD_GATEWAY, ErrorCode.SOURCE, e.getMessage());
 	}
 
 	/**
@@ -104,6 +112,8 @@ public class ApiErrorHandler {
 		CONFLICT,
 		/** O lote não pode ser desfeito: algo dele mudou depois (409, com os lotes). */
 		UNDO_CONFLICT,
+		/** A fonte (o Pluggy) não respondeu ou recusou (502). */
+		SOURCE,
 		/** Erro do servidor (500): o detalhe está no log. */
 		INTERNAL
 	}

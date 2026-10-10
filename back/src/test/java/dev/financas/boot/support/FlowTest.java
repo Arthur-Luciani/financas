@@ -36,9 +36,25 @@ import dev.financas.boot.CofreApplication;
  * zero (ADR-0014; a soma zero é do domínio, e esta é a conferência de que nenhum caminho a furou).
  */
 @SpringBootTest(classes = CofreApplication.class, webEnvironment = WebEnvironment.RANDOM_PORT,
-		properties = CofreApplication.CONFIG)
+		properties = { CofreApplication.CONFIG, FlowTest.NO_SYNC, FlowTest.NO_CREDENTIALS_FILE, FlowTest.NO_CLIENT_ID,
+				FlowTest.NO_CLIENT_SECRET, FlowTest.NO_PLUGGY })
 @DirtiesContext(classMode = ClassMode.AFTER_CLASS)
 public abstract class FlowTest {
+
+	/*
+	 * Nenhum teste fala com o Pluggy de verdade nem lê as credenciais da máquina (o
+	 * ~/.financas/pluggy.properties e as variáveis de ambiente): sem agendador, sem credencial e com
+	 * a URL num endereço fechado. Os testes das Fontes apontam para o Pluggy falso.
+	 */
+	public static final String NO_SYNC = "cofre.pluggy.sync.enabled=false";
+
+	public static final String NO_CREDENTIALS_FILE = "cofre.pluggy.credentials-file=target/sem-credenciais-pluggy.properties";
+
+	public static final String NO_CLIENT_ID = "cofre.pluggy.client-id=";
+
+	public static final String NO_CLIENT_SECRET = "cofre.pluggy.client-secret=";
+
+	public static final String NO_PLUGGY = "cofre.pluggy.base-url=http://127.0.0.1:9";
 
 	@TempDir
 	static Path dataDir;

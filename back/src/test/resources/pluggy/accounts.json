@@ -1,0 +1,59 @@
+{
+  "total": 2,
+  "totalPages": 1,
+  "page": 1,
+  "results": [
+    {
+      "id": "0a0b0c0d-0000-4000-8000-0000000c0001",
+      "type": "BANK",
+      "subtype": "CHECKING_ACCOUNT",
+      "name": "Banco Santander",
+      "balance": 5234.56,
+      "currencyCode": "BRL",
+      "itemId": "6f1d2c3b-0000-4000-8000-00000000a001",
+      "number": "01000123456-7",
+      "createdAt": "2026-10-09T01:34:22.545Z",
+      "updatedAt": "2026-10-10T01:35:28.258Z",
+      "marketingName": null,
+      "taxNumber": "000.111.222-33",
+      "owner": "FULANO DE TAL EXEMPLO",
+      "bankData": {
+        "transferNumber": "033/0001/01000123456-7",
+        "closingBalance": 5234.56,
+        "automaticallyInvestedBalance": 5234.56,
+        "overdraftContractedLimit": 0,
+        "overdraftUsedLimit": 0,
+        "unarrangedOverdraftAmount": 0,
+        "hasReservedBalance": null,
+        "reservedBalances": null
+      },
+      "creditData": null
+    },
+    {
+      "id": "0a0b0c0d-0000-4000-8000-0000000c0002",
+      "type": "CREDIT",
+      "subtype": "CREDIT_CARD",
+      "name": "CARTAO EXEMPLO GOLD",
+      "balance": 0,
+      "currencyCode": "BRL",
+      "itemId": "6f1d2c3b-0000-4000-8000-00000000a001",
+      "number": "4321",
+      "createdAt": "2026-10-09T01:34:23.151Z",
+      "updatedAt": "2026-10-10T01:35:28.267Z",
+      "marketingName": null,
+      "taxNumber": null,
+      "owner": "FULANO DE TAL EXEMPLO",
+      "bankData": null,
+      "creditData": {
+        "level": "GOLD",
+        "brand": "MASTERCARD",
+        "balanceCloseDate": null,
+        "balanceDueDate": "2026-10-20",
+        "availableCreditLimit": 0.01,
+        "minimumPayment": 0,
+        "creditLimit": 0.01,
+        "status": "ACTIVE"
+      }
+    }
+  ]
+}
