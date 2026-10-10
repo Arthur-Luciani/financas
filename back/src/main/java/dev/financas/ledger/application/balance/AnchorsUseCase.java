@@ -60,7 +60,7 @@ public class AnchorsUseCase {
 			.stream()
 			.map(anchor -> BalanceCheck.of(anchor, all))
 			.toList();
-		return new Anchors(checks, Coverage.of(checks));
+		return new Anchors(checks, Coverage.of(checks, Coverage.startOfData(accountId, all)));
 	}
 
 	/**
