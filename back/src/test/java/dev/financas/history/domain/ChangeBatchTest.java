@@ -55,6 +55,14 @@ class ChangeBatchTest {
 	}
 
 	@Test
+	void aSynchronizationIsNotUndone() {
+		ChangeBatch sync = batch(ChangeCause.SYNC, "Sincronização", new AggregateChange(A, null, "pendente"));
+
+		assertThatThrownBy(sync::undoSteps).isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("não se desfaz");
+	}
+
+	@Test
 	void theConflictsAreTheAggregatesThatAreNoLongerAsTheBatchLeftThem() {
 		ChangeBatch batch = batch(ChangeCause.TRANSACTION, "Juntar", new AggregateChange(A, "a antes", "a depois"),
 				new AggregateChange(B, "b antes", null), new AggregateChange(C, null, "c criada"));

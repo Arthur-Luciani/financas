@@ -1,0 +1,24 @@
+{
+  "id": "6f1d2c3b-0000-4000-8000-00000000a001",
+  "connector": {
+    "id": 200,
+    "name": "MeuPluggy",
+    "type": "PERSONAL_BANK"
+  },
+  "createdAt": "2026-10-09T01:38:48.197Z",
+  "updatedAt": "2026-10-10T01:35:28.282Z",
+  "status": "UPDATED",
+  "executionStatus": "SUCCESS",
+  "lastUpdatedAt": "2026-10-10T01:35:28.280Z",
+  "nextAutoSyncAt": "2026-10-11T01:35:28.280Z",
+  "autoSyncDisabledAt": null,
+  "consentExpiresAt": "2027-10-09T01:39:03.540Z",
+  "statusDetail": null,
+  "error": null,
+  "webhookUrl": null,
+  "clientUserId": null,
+  "consecutiveFailedLoginAttempts": 0,
+  "products": ["ACCOUNTS", "TRANSACTIONS"],
+  "userAction": null,
+  "parameter": null
+}

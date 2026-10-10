@@ -5,6 +5,17 @@ cofre:
     # Arquivo SQLite, fora da pasta do projeto (dados pessoais, nunca no Git). Sobrescreva com a
     # variável de ambiente COFRE_DATA_DBPATH ou -Dcofre.data.db-path=...
     db-path: "${user.home}/.financas/cofre.db"
+  # Fonte Pluggy (R4). Credenciais pelas variáveis de ambiente ou, sem elas, pelo arquivo
+  # ~/.financas/pluggy.properties (clientId, clientSecret e itemId). Nunca no repositório.
+  pluggy:
+    client-id: "${PLUGGY_CLIENT_ID:}"
+    client-secret: "${PLUGGY_CLIENT_SECRET:}"
+    sync:
+      # Na subida e, com o app ligado, a cada hora: lê o item e só busca as transações quando o
+      # Pluggy atualizou (no Meu Pluggy, uma vez por dia).
+      enabled: true
+      interval: PT1H
+      initial-delay: PT10S
 
 server:
   port: 8082

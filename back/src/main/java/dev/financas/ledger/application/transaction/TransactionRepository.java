@@ -54,6 +54,9 @@ public interface TransactionRepository {
 	 */
 	List<Transaction> findAll();
 
+	/** A transação que tem o lançamento (de fato ou contrapartida), se houver. */
+	Optional<Transaction> findByEntryId(long entryId);
+
 	/** Todas as transações com lançamento na conta. */
 	List<Transaction> findByAccount(long accountId);
 

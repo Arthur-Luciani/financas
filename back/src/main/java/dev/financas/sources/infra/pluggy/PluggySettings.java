@@ -1,0 +1,65 @@
+package dev.financas.sources.infra.pluggy;
+
+import java.io.IOException;
+import java.io.Reader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Optional;
+import java.util.Properties;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * Onde estão as credenciais e o item do Pluggy: as propriedades (variáveis de ambiente) primeiro,
+ * depois o arquivo. O arquivo é relido a cada pedido, para valer sem reiniciar o app.
+ */
+public class PluggySettings {
+
+	private static final Logger log = LoggerFactory.getLogger(PluggySettings.class);
+
+	private final PluggyProperties properties;
+
+	public PluggySettings(PluggyProperties properties) {
+		this.properties = properties;
+	}
+
+	public Optional<PluggyCredentials> credentials() {
+		if (hasText(properties.clientId()) && hasText(properties.clientSecret())) {
+			return Optional.of(new PluggyCredentials(properties.clientId(), properties.clientSecret()));
+		}
+		Properties file = file();
+		String clientId = file.getProperty("clientId");
+		String clientSecret = file.getProperty("clientSecret");
+		return hasText(clientId) && hasText(clientSecret)
+				? Optional.of(new PluggyCredentials(clientId, clientSecret)) : Optional.empty();
+	}
+
+	/** O item a conectar: o do arquivo, senão o da propriedade. */
+	public Optional<String> itemId() {
+		String fromFile = file().getProperty("itemId");
+		if (hasText(fromFile)) {
+			return Optional.of(fromFile.strip());
+		}
+		return hasText(properties.itemId()) ? Optional.of(properties.itemId().strip()) : Optional.empty();
+	}
+
+	private Properties file() {
+		Properties file = new Properties();
+		Path path = properties.credentialsPath();
+		if (Files.isRegularFile(path)) {
+			try (Reader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
+				file.load(reader);
+			}
+			catch (IOException e) {
+				log.warn("Não foi possível ler {}: {}", path, e.getMessage());
+			}
+		}
+		return file;
+	}
+
+	private static boolean hasText(String text) {
+		return text != null && !text.isBlank();
+	}
+}

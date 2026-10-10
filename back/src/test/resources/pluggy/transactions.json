@@ -1,0 +1,576 @@
+[
+  {
+    "id": "7e000000-0000-4000-8000-000000000001",
+    "description": "REMUNERACAO APLICACAO AUTOMATICA",
+    "descriptionRaw": "REMUNERACAO APLICACAO AUTOMATICA",
+    "currencyCode": "BRL",
+    "amount": 0.05,
+    "amountInAccountCurrency": null,
+    "date": "2026-09-02T05:13:10.112Z",
+    "category": "Proceeds interests and dividends",
+    "categoryId": "00001111",
+    "balance": null,
+    "accountId": "0a0b0c0d-0000-4000-8000-0000000c0001",
+    "providerCode": null,
+    "status": "POSTED",
+    "paymentData": {
+      "payer": null,
+      "paymentMethod": "OTHER",
+      "reason": null,
+      "receiver": {
+        "accountNumber": null,
+        "branchNumber": null,
+        "documentNumber": {
+          "type": "CPF",
+          "value": "000.111.222-33"
+        },
+        "name": null,
+        "routingNumber": null,
+        "routingNumberISPB": null
+      },
+      "receiverReferenceId": null,
+      "authenticationCode": null,
+      "referenceNumber": null,
+      "boletoMetadata": null
+    },
+    "type": "CREDIT",
+    "operationType": "RENDIMENTO_APLIC_FINANCEIRA",
+    "operationTypeAdditionalInfo": null,
+    "creditCardMetadata": null,
+    "merchant": null,
+    "providerId": null,
+    "order": 1,
+    "createdAt": "2026-10-09T01:34:22.660Z",
+    "updatedAt": "2026-10-09T01:34:22.660Z"
+  },
+  {
+    "id": "7e000000-0000-4000-8000-000000000002",
+    "description": "TED CONTA SALARIO   EMPRESA EXEMPLO LTDA",
+    "descriptionRaw": "TED CONTA SALARIO   EMPRESA EXEMPLO LTDA",
+    "currencyCode": "BRL",
+    "amount": 4100.0,
+    "amountInAccountCurrency": null,
+    "date": "2026-09-05T11:00:40.386Z",
+    "category": "Salary",
+    "categoryId": "00002222",
+    "balance": null,
+    "accountId": "0a0b0c0d-0000-4000-8000-0000000c0001",
+    "providerCode": null,
+    "status": "POSTED",
+    "paymentData": {
+      "payer": null,
+      "paymentMethod": "OTHER",
+      "reason": null,
+      "receiver": {
+        "accountNumber": null,
+        "branchNumber": null,
+        "documentNumber": {
+          "type": "CPF",
+          "value": "000.111.222-33"
+        },
+        "name": null,
+        "routingNumber": null,
+        "routingNumberISPB": null
+      },
+      "receiverReferenceId": null,
+      "authenticationCode": null,
+      "referenceNumber": null,
+      "boletoMetadata": null
+    },
+    "type": "CREDIT",
+    "operationType": "PORTABILIDADE_SALARIO",
+    "operationTypeAdditionalInfo": null,
+    "creditCardMetadata": null,
+    "merchant": null,
+    "providerId": null,
+    "order": 2,
+    "createdAt": "2026-10-09T01:34:22.660Z",
+    "updatedAt": "2026-10-09T01:34:22.660Z"
+  },
+  {
+    "id": "7e000000-0000-4000-8000-000000000003",
+    "description": "DEBITO VISA ELECTRON BRASIL   07/09 MERCADO BOM PRECO",
+    "descriptionRaw": "DEBITO VISA ELECTRON BRASIL   07/09 MERCADO BOM PRECO",
+    "currencyCode": "BRL",
+    "amount": -87.4,
+    "amountInAccountCurrency": null,
+    "date": "2026-09-08T16:38:53.302Z",
+    "category": "Groceries",
+    "categoryId": "00003333",
+    "balance": null,
+    "accountId": "0a0b0c0d-0000-4000-8000-0000000c0001",
+    "providerCode": null,
+    "status": "POSTED",
+    "paymentData": {
+      "payer": {
+        "accountNumber": null,
+        "branchNumber": null,
+        "documentNumber": {
+          "type": "CPF",
+          "value": "000.111.222-33"
+        },
+        "name": null,
+        "routingNumber": null,
+        "routingNumberISPB": null
+      },
+      "paymentMethod": "OTHER",
+      "reason": null,
+      "receiver": null,
+      "receiverReferenceId": null,
+      "authenticationCode": null,
+      "referenceNumber": null,
+      "boletoMetadata": null
+    },
+    "type": "DEBIT",
+    "operationType": "CARTAO",
+    "operationTypeAdditionalInfo": null,
+    "creditCardMetadata": null,
+    "merchant": null,
+    "providerId": null,
+    "order": 0,
+    "createdAt": "2026-10-09T01:34:22.660Z",
+    "updatedAt": "2026-10-09T01:34:22.660Z"
+  },
+  {
+    "id": "7e000000-0000-4000-8000-000000000004",
+    "description": "DEBITO VISA ELECTRON BRASIL   10/09 PADARIA PAO DOURADO",
+    "descriptionRaw": "DEBITO VISA ELECTRON BRASIL   10/09 PADARIA PAO DOURADO",
+    "currencyCode": "BRL",
+    "amount": -36.1,
+    "amountInAccountCurrency": null,
+    "date": "2026-09-10T12:01:02.003Z",
+    "category": "Eating out",
+    "categoryId": "00004444",
+    "balance": null,
+    "accountId": "0a0b0c0d-0000-4000-8000-0000000c0001",
+    "providerCode": null,
+    "status": "POSTED",
+    "paymentData": {
+      "payer": {
+        "accountNumber": null,
+        "branchNumber": null,
+        "documentNumber": {
+          "type": "CPF",
+          "value": "000.111.222-33"
+        },
+        "name": null,
+        "routingNumber": null,
+        "routingNumberISPB": null
+      },
+      "paymentMethod": "OTHER",
+      "reason": null,
+      "receiver": null,
+      "receiverReferenceId": null,
+      "authenticationCode": null,
+      "referenceNumber": null,
+      "boletoMetadata": null
+    },
+    "type": "DEBIT",
+    "operationType": "CARTAO",
+    "operationTypeAdditionalInfo": null,
+    "creditCardMetadata": null,
+    "merchant": {
+      "cnae": "1091102",
+      "cnpj": "11222333000181",
+      "category": "Eating out",
+      "businessName": "PADARIA PAO DOURADO LTDA"
+    },
+    "providerId": null,
+    "order": 1,
+    "createdAt": "2026-10-09T01:34:22.660Z",
+    "updatedAt": "2026-10-09T01:34:22.660Z"
+  },
+  {
+    "id": "7e000000-0000-4000-8000-000000000005",
+    "description": "PIX ENVIADO   Joao da Silva Exemplo",
+    "descriptionRaw": "PIX ENVIADO   Joao da Silva Exemplo",
+    "currencyCode": "BRL",
+    "amount": -55.0,
+    "amountInAccountCurrency": null,
+    "date": "2026-09-12T22:10:00.000Z",
+    "category": "Transfer - PIX",
+    "categoryId": "00005555",
+    "balance": null,
+    "accountId": "0a0b0c0d-0000-4000-8000-0000000c0001",
+    "providerCode": null,
+    "status": "POSTED",
+    "paymentData": {
+      "payer": {
+        "accountNumber": null,
+        "branchNumber": null,
+        "documentNumber": {
+          "type": "CPF",
+          "value": "000.111.222-33"
+        },
+        "name": null,
+        "routingNumber": null,
+        "routingNumberISPB": null
+      },
+      "paymentMethod": "PIX",
+      "reason": null,
+      "receiver": {
+        "accountNumber": "000012345678-9",
+        "branchNumber": "0001",
+        "documentNumber": {
+          "type": "CPF",
+          "value": "111.222.333-96"
+        },
+        "name": null,
+        "routingNumber": "260",
+        "routingNumberISPB": "18236120"
+      },
+      "receiverReferenceId": null,
+      "authenticationCode": null,
+      "referenceNumber": null,
+      "boletoMetadata": null
+    },
+    "type": "DEBIT",
+    "operationType": "PIX",
+    "operationTypeAdditionalInfo": null,
+    "creditCardMetadata": null,
+    "merchant": null,
+    "providerId": null,
+    "order": 2,
+    "createdAt": "2026-10-09T01:34:22.660Z",
+    "updatedAt": "2026-10-09T01:34:22.660Z"
+  },
+  {
+    "id": "7e000000-0000-4000-8000-000000000006",
+    "description": "PIX ENVIADO   Transporte Exemplo",
+    "descriptionRaw": "PIX ENVIADO   Transporte Exemplo",
+    "currencyCode": "BRL",
+    "amount": -30.97,
+    "amountInAccountCurrency": null,
+    "date": "2026-09-15T21:49:04.171Z",
+    "category": "Taxi and ride-hailing",
+    "categoryId": "00006666",
+    "balance": null,
+    "accountId": "0a0b0c0d-0000-4000-8000-0000000c0001",
+    "providerCode": null,
+    "status": "POSTED",
+    "paymentData": {
+      "payer": {
+        "accountNumber": null,
+        "branchNumber": null,
+        "documentNumber": {
+          "type": "CPF",
+          "value": "000.111.222-33"
+        },
+        "name": null,
+        "routingNumber": null,
+        "routingNumberISPB": null
+      },
+      "paymentMethod": "PIX",
+      "reason": null,
+      "receiver": {
+        "accountNumber": "00000000000000098765-4",
+        "branchNumber": "0001",
+        "documentNumber": {
+          "type": "CNPJ",
+          "value": "22.333.444/0001-05"
+        },
+        "name": "TRANSPORTE EXEMPLO TECNOLOGIA LTDA",
+        "routingNumber": null,
+        "routingNumberISPB": null
+      },
+      "receiverReferenceId": null,
+      "authenticationCode": null,
+      "referenceNumber": null,
+      "boletoMetadata": null
+    },
+    "type": "DEBIT",
+    "operationType": "PIX",
+    "operationTypeAdditionalInfo": null,
+    "creditCardMetadata": null,
+    "merchant": {
+      "cnae": "4923001",
+      "cnpj": "22333444000105",
+      "category": "Services",
+      "businessName": "TRANSPORTE EXEMPLO TECNOLOGIA LTDA"
+    },
+    "providerId": null,
+    "order": 0,
+    "createdAt": "2026-10-09T01:34:22.660Z",
+    "updatedAt": "2026-10-09T01:34:22.660Z"
+  },
+  {
+    "id": "7e000000-0000-4000-8000-000000000007",
+    "description": "PIX RECEBIDO   Maria Souza Exemplo",
+    "descriptionRaw": "PIX RECEBIDO   Maria Souza Exemplo",
+    "currencyCode": "BRL",
+    "amount": 38,
+    "amountInAccountCurrency": null,
+    "date": "2026-10-01T02:27:01.186Z",
+    "category": "Transfer - PIX",
+    "categoryId": "00007777",
+    "balance": null,
+    "accountId": "0a0b0c0d-0000-4000-8000-0000000c0001",
+    "providerCode": null,
+    "status": "POSTED",
+    "paymentData": {
+      "payer": {
+        "accountNumber": "00000000000000054321-0",
+        "branchNumber": "0001",
+        "documentNumber": {
+          "type": "CPF",
+          "value": "222.333.444-05"
+        },
+        "name": null,
+        "routingNumber": "077",
+        "routingNumberISPB": "00416968"
+      },
+      "paymentMethod": "PIX",
+      "reason": null,
+      "receiver": {
+        "accountNumber": null,
+        "branchNumber": null,
+        "documentNumber": {
+          "type": "CPF",
+          "value": "000.111.222-33"
+        },
+        "name": null,
+        "routingNumber": null,
+        "routingNumberISPB": null
+      },
+      "receiverReferenceId": null,
+      "authenticationCode": null,
+      "referenceNumber": null,
+      "boletoMetadata": null
+    },
+    "type": "CREDIT",
+    "operationType": "PIX",
+    "operationTypeAdditionalInfo": null,
+    "creditCardMetadata": null,
+    "merchant": null,
+    "providerId": null,
+    "order": 1,
+    "createdAt": "2026-10-09T01:34:22.660Z",
+    "updatedAt": "2026-10-09T01:34:22.660Z"
+  },
+  {
+    "id": "7e000000-0000-4000-8000-000000000008",
+    "description": "PIX ENVIADO   PIX Marketplace",
+    "descriptionRaw": "PIX ENVIADO   PIX Marketplace",
+    "currencyCode": "BRL",
+    "amount": -22.57,
+    "amountInAccountCurrency": null,
+    "date": "2026-09-19T14:00:00.000Z",
+    "category": "Shopping",
+    "categoryId": "00008888",
+    "balance": null,
+    "accountId": "0a0b0c0d-0000-4000-8000-0000000c0001",
+    "providerCode": null,
+    "status": "POSTED",
+    "paymentData": {
+      "payer": {
+        "accountNumber": null,
+        "branchNumber": null,
+        "documentNumber": {
+          "type": "CPF",
+          "value": "000.111.222-33"
+        },
+        "name": null,
+        "routingNumber": null,
+        "routingNumberISPB": null
+      },
+      "paymentMethod": "PIX",
+      "reason": null,
+      "receiver": {
+        "accountNumber": null,
+        "branchNumber": null,
+        "documentNumber": {
+          "type": "CNPJ",
+          "value": "33.444.555/0001-91"
+        },
+        "name": "PAGAMENTOS EXEMPLO INSTITUICAO DE PAGAMENTO LTDA",
+        "routingNumber": null,
+        "routingNumberISPB": null
+      },
+      "receiverReferenceId": null,
+      "authenticationCode": null,
+      "referenceNumber": null,
+      "boletoMetadata": null
+    },
+    "type": "DEBIT",
+    "operationType": "PIX",
+    "operationTypeAdditionalInfo": null,
+    "creditCardMetadata": null,
+    "merchant": {
+      "cnae": "6619399",
+      "cnpj": "33444555000191",
+      "category": "Services",
+      "businessName": "PAGAMENTOS EXEMPLO INSTITUICAO DE PAGAMENTO LTDA"
+    },
+    "providerId": null,
+    "order": 2,
+    "createdAt": "2026-10-09T01:34:22.660Z",
+    "updatedAt": "2026-10-09T01:34:22.660Z"
+  },
+  {
+    "id": "7e000000-0000-4000-8000-000000000009",
+    "description": "PIX DEVOLVIDO   PIX Marketplace",
+    "descriptionRaw": "PIX DEVOLVIDO   PIX Marketplace",
+    "currencyCode": "BRL",
+    "amount": 22.57,
+    "amountInAccountCurrency": null,
+    "date": "2026-09-26T15:30:00.000Z",
+    "category": "Transfer - PIX",
+    "categoryId": "00009999",
+    "balance": null,
+    "accountId": "0a0b0c0d-0000-4000-8000-0000000c0001",
+    "providerCode": null,
+    "status": "POSTED",
+    "paymentData": {
+      "payer": {
+        "accountNumber": null,
+        "branchNumber": null,
+        "documentNumber": {
+          "type": "CNPJ",
+          "value": "33.444.555/0001-91"
+        },
+        "name": "PAGAMENTOS EXEMPLO INSTITUICAO DE PAGAMENTO LTDA",
+        "routingNumber": null,
+        "routingNumberISPB": null
+      },
+      "paymentMethod": "PIX",
+      "reason": null,
+      "receiver": {
+        "accountNumber": null,
+        "branchNumber": null,
+        "documentNumber": {
+          "type": "CPF",
+          "value": "000.111.222-33"
+        },
+        "name": null,
+        "routingNumber": null,
+        "routingNumberISPB": null
+      },
+      "receiverReferenceId": null,
+      "authenticationCode": null,
+      "referenceNumber": null,
+      "boletoMetadata": null
+    },
+    "type": "CREDIT",
+    "operationType": "PIX",
+    "operationTypeAdditionalInfo": null,
+    "creditCardMetadata": null,
+    "merchant": null,
+    "providerId": null,
+    "order": 0,
+    "createdAt": "2026-10-09T01:34:22.660Z",
+    "updatedAt": "2026-10-09T01:34:22.660Z"
+  },
+  {
+    "id": "7e000000-0000-4000-8000-000000000010",
+    "description": "PAGTO TRIBUTO EM INTERNET   SECRETARIA DA FAZENDA EXEMPLO",
+    "descriptionRaw": "PAGTO TRIBUTO EM INTERNET   SECRETARIA DA FAZENDA EXEMPLO",
+    "currencyCode": "BRL",
+    "amount": -149.37,
+    "amountInAccountCurrency": null,
+    "date": "2026-09-16T17:38:16.709Z",
+    "category": "Taxes",
+    "categoryId": "00011110",
+    "balance": null,
+    "accountId": "0a0b0c0d-0000-4000-8000-0000000c0001",
+    "providerCode": null,
+    "status": "POSTED",
+    "paymentData": {
+      "payer": {
+        "accountNumber": null,
+        "branchNumber": null,
+        "documentNumber": {
+          "type": "CPF",
+          "value": "000.111.222-33"
+        },
+        "name": null,
+        "routingNumber": null,
+        "routingNumberISPB": null
+      },
+      "paymentMethod": "OTHER",
+      "reason": null,
+      "receiver": {
+        "accountNumber": null,
+        "branchNumber": null,
+        "documentNumber": {
+          "type": "CNPJ",
+          "value": "44.555.666/0001-50"
+        },
+        "name": "SECRETARIA DA FAZENDA EXEMPLO",
+        "routingNumber": null,
+        "routingNumberISPB": null
+      },
+      "receiverReferenceId": null,
+      "authenticationCode": null,
+      "referenceNumber": null,
+      "boletoMetadata": null
+    },
+    "type": "DEBIT",
+    "operationType": "CONVENIO_ARRECADACAO",
+    "operationTypeAdditionalInfo": null,
+    "creditCardMetadata": null,
+    "merchant": {
+      "cnae": "8411600",
+      "cnpj": "44555666000150",
+      "category": "Services",
+      "businessName": "SECRETARIA DA FAZENDA EXEMPLO"
+    },
+    "providerId": null,
+    "order": 1,
+    "createdAt": "2026-10-09T01:34:22.660Z",
+    "updatedAt": "2026-10-09T01:34:22.660Z"
+  },
+  {
+    "id": "7e000000-0000-4000-8000-000000000011",
+    "description": "PIX ENVIADO   Lanchonete Exemplo",
+    "descriptionRaw": "PIX ENVIADO   Lanchonete Exemplo",
+    "currencyCode": "BRL",
+    "amount": -20.0,
+    "amountInAccountCurrency": null,
+    "date": "2026-10-08T19:20:00.000Z",
+    "category": "Eating out",
+    "categoryId": "00012221",
+    "balance": null,
+    "accountId": "0a0b0c0d-0000-4000-8000-0000000c0001",
+    "providerCode": null,
+    "status": "PENDING",
+    "paymentData": {
+      "payer": {
+        "accountNumber": null,
+        "branchNumber": null,
+        "documentNumber": {
+          "type": "CPF",
+          "value": "000.111.222-33"
+        },
+        "name": null,
+        "routingNumber": null,
+        "routingNumberISPB": null
+      },
+      "paymentMethod": "PIX",
+      "reason": null,
+      "receiver": {
+        "accountNumber": null,
+        "branchNumber": null,
+        "documentNumber": {
+          "type": "CNPJ",
+          "value": "55.666.777/0001-02"
+        },
+        "name": "LANCHONETE EXEMPLO LTDA",
+        "routingNumber": null,
+        "routingNumberISPB": null
+      },
+      "receiverReferenceId": null,
+      "authenticationCode": null,
+      "referenceNumber": null,
+      "boletoMetadata": null
+    },
+    "type": "DEBIT",
+    "operationType": "PIX",
+    "operationTypeAdditionalInfo": null,
+    "creditCardMetadata": null,
+    "merchant": null,
+    "providerId": null,
+    "order": 2,
+    "createdAt": "2026-10-09T01:34:22.660Z",
+    "updatedAt": "2026-10-09T01:34:22.660Z"
+  }
+]
