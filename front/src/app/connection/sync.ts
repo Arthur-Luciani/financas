@@ -1,5 +1,5 @@
 import { Injectable, inject, signal } from '@angular/core';
-import { concatMap, from, toArray } from 'rxjs';
+import { catchError, concatMap, from, map, of, toArray } from 'rxjs';
 
 import { AccountStore } from '../account/account-store';
 import { apiMessage } from '../api/errors';
@@ -29,22 +29,28 @@ export class SyncService {
       return;
     }
     this.running.set(true);
+    // uma conexão com erro não impede as outras: cada uma vira um resultado ou uma falha
     from(ids)
       .pipe(
-        concatMap((id) => this.api.sync(id)),
+        concatMap((id) =>
+          this.api.sync(id).pipe(
+            map((result): SyncResult | string => result),
+            catchError((e) => of(apiMessage(e))),
+          ),
+        ),
         toArray(),
       )
-      .subscribe({
-        next: (results) => {
-          this.running.set(false);
-          this.after();
-          this.toast.show(...this.summary(results));
-        },
-        error: (e) => {
-          this.running.set(false);
-          this.after();
-          this.toast.show('Não deu para sincronizar', apiMessage(e));
-        },
+      .subscribe((outcomes) => {
+        this.running.set(false);
+        this.after();
+        const results = outcomes.filter((o): o is SyncResult => typeof o !== 'string');
+        const failures = outcomes.filter((o): o is string => typeof o === 'string');
+        if (results.length === 0) {
+          this.toast.show('Não deu para sincronizar', failures.join(' '));
+          return;
+        }
+        const [text, detail] = this.summary(results);
+        this.toast.show(text, [detail, ...failures.map((f) => 'Uma conexão falhou: ' + f)].filter((x) => x).join(' '));
       });
   }
 

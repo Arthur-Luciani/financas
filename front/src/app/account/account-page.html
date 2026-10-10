@@ -46,8 +46,8 @@
             } @else {
               <app-tag tone="warn">Não bate com o banco em {{ dayMonth(anchor.date) }}</app-tag>
               <span class="hint">
-                o banco diz <app-money [value]="inClass(anchor.balance)" currency />, o Cofre calcula
-                <app-money [value]="inClass(anchor.computed)" currency /> (diferença de <app-money [value]="anchor.difference" currency />)
+                o banco diz <app-money [value]="inClass(anchor.balance)" [signed]="inClass(anchor.balance) < 0" currency />, o Cofre calcula
+                <app-money [value]="inClass(anchor.computed)" [signed]="inClass(anchor.computed) < 0" currency /> (diferença de <app-money [value]="anchor.difference" [signed]="anchor.difference < 0" currency />)
               </span>
             }
           } @else {

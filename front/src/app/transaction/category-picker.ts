@@ -3,6 +3,7 @@ import { Component, ElementRef, computed, inject, input, output, signal, viewChi
 import { AccountStore } from '../account/account-store';
 import { apiMessage } from '../api/errors';
 import { CATEGORY_KEYS, PickerGroup, pickerGroups } from '../ledger/accounts';
+import { normalize } from './correction';
 
 /** Uma linha da lista suspensa. */
 interface Row {
@@ -266,6 +267,3 @@ export class CategoryPicker {
   }
 }
 
-function normalize(s: string): string {
-  return s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
-}

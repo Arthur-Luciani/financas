@@ -80,6 +80,8 @@ export class ReviewPage {
   protected readonly reviewedCount = signal(0);
   protected readonly feedback = signal<Feedback | null>(null);
   private readonly history = signal<Done[]>([]);
+  /** a última carga da fila: resposta de uma carga mais velha é descartada */
+  private loadSeq = 0;
 
   protected readonly extraordinary = signal(false);
   /** `null` = usar o padrão do item atual (`remember`). */
@@ -164,7 +166,8 @@ export class ReviewPage {
       if (this.drawer.saved() > savedAtStart) {
         const month = untracked(() => this.month());
         if (month) {
-          untracked(() => this.load(month, false));
+          // o que a regra tirou da fila conta como revisado
+          untracked(() => this.load(month, false, true));
         }
       }
     });
@@ -222,9 +225,11 @@ export class ReviewPage {
       return;
     }
     this.busy.set(true);
+    const leaving = this.queue().filter((i) => i.transaction.id === s.first.id || i.transaction.id === s.second.id).length;
     this.ledger.join(s.first.id, s.second.id).subscribe({
       next: (r) => {
-        this.history.update((h) => [...h, { batchId: r.batchId, count: 0 }]);
+        this.reviewedCount.update((n) => n + leaving);
+        this.history.update((h) => [...h, { batchId: r.batchId, count: leaving }]);
         this.feedback.set({ title: 'Juntadas', detail: 'Ficam fora do gasto. Para separar, abra a transação.' });
         this.overview.refresh();
         this.load(month, false);
@@ -430,8 +435,11 @@ export class ReviewPage {
     }
   }
 
-  /** @param fresh true ao entrar no mês (zera o progresso); false ao recarregar depois de desfazer */
-  private load(month: string, fresh = true): void {
+  /**
+   * @param fresh     true ao entrar no mês (zera o progresso); false ao recarregar depois de desfazer
+   * @param countLeft as que saíram da fila desde a carga anterior contam como revisadas
+   */
+  private load(month: string, fresh = true, countLeft = false): void {
     if (fresh) {
       this.loading.set(true);
       this.reviewedCount.set(0);
@@ -439,10 +447,29 @@ export class ReviewPage {
       this.feedback.set(null);
       this.resetOptions();
     }
-    this.api.review(month).subscribe((items) => {
-      this.queue.set(items);
-      this.loading.set(false);
-      this.busy.set(false);
+    const seq = ++this.loadSeq;
+    const before = this.queue().map((i) => i.transaction.id);
+    this.api.review(month).subscribe({
+      next: (items) => {
+        if (seq !== this.loadSeq) {
+          return;
+        }
+        if (countLeft) {
+          const now = new Set(items.map((i) => i.transaction.id));
+          this.reviewedCount.update((n) => n + before.filter((id) => !now.has(id)).length);
+        }
+        this.queue.set(items);
+        this.loading.set(false);
+        this.busy.set(false);
+      },
+      error: (e) => {
+        if (seq !== this.loadSeq) {
+          return;
+        }
+        this.loading.set(false);
+        this.busy.set(false);
+        this.feedback.set({ title: 'Não deu para carregar a fila', detail: apiMessage(e) });
+      },
     });
     this.api.joinSuggestions().subscribe((list) => this.joins.set(suggestionsIn(list, month)));
   }

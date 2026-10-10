@@ -1,6 +1,6 @@
 import { Component, Injectable, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { forkJoin, map, of, switchMap } from 'rxjs';
+import { Subscription, catchError, forkJoin, map, of, switchMap } from 'rxjs';
 
 import { AccountStore } from '../account/account-store';
 import { ClassificationApi } from '../api/classification-api';
@@ -200,6 +200,8 @@ export class TransactionDrawer {
         return;
       }
       const given = untracked(() => this.drawer.suggestion());
+      // tudo o que a transação aberta pede fica aqui: trocar de transação cancela o que ainda não voltou
+      const subs = new Subscription();
       const load = forkJoin({
         transaction: this.ledger.transaction(id),
         resolution: this.classification.resolution(id),
@@ -213,17 +215,20 @@ export class TransactionDrawer {
           if (given) {
             this.applySuggestion(given);
           } else if (rules.normalize(rules.reportedName(s)) && !rules.fixedReason(s) && transaction.source !== 'RULE') {
-            this.classification.ruleSuggestions(id).subscribe((found) => this.suggestions.set(found));
+            subs.add(this.classification.ruleSuggestions(id).subscribe((found) => this.suggestions.set(found)));
           }
-          this.loadRecords(s);
+          subs.add(this.loadRecords(s));
         },
         error: (e) => this.error.set(apiMessage(e)),
       });
-      const hist = this.history.transactionHistory(id).subscribe((list) => this.entries.set(list));
-      onCleanup(() => {
-        load.unsubscribe();
-        hist.unsubscribe();
-      });
+      subs.add(load);
+      subs.add(
+        this.history.transactionHistory(id).subscribe({
+          next: (list) => this.entries.set(list),
+          error: () => this.entries.set([]),
+        }),
+      );
+      onCleanup(() => subs.unsubscribe());
     });
     // a prévia acompanha o rascunho (condição, nome, conta) e o "pôr acima de"
     effect((onCleanup) => {
@@ -263,13 +268,13 @@ export class TransactionDrawer {
     this.tab.set('main');
   }
 
-  private loadRecords(s: Subject): void {
+  private loadRecords(s: Subject): Subscription {
     const list = facts(s.transaction);
     if (list.length === 0) {
       this.records.set([]);
-      return;
+      return Subscription.EMPTY;
     }
-    forkJoin(list.map((entry) => this.sources.sourceRecords(entry.id))).subscribe({
+    return forkJoin(list.map((entry) => this.sources.sourceRecords(entry.id))).subscribe({
       next: (found) => this.records.set(list.map((entry, i) => ({ entry, records: found[i] }))),
       error: () => this.records.set(list.map((entry) => ({ entry, records: [] }))),
     });
@@ -424,13 +429,23 @@ export class TransactionDrawer {
     const id = s.transaction.id;
     const changed = this.preview() ? this.preview()!.changes.length + this.adopt().size : 0;
     this.saving.set(true);
-    // a anotação fora de "Só esta" vai à parte, depois da correção
-    const note$ = plan.note !== null ? this.ledger.edit(id, { note: plan.note }).pipe(map(() => null)) : of(null);
+    // a anotação fora de "Só esta" vai à parte, depois da correção; se só ela falhar, a correção já
+    // está salva: o aviso diz e oferece o desfazer da correção
+    const note$ =
+      plan.note !== null
+        ? this.ledger.edit(id, { note: plan.note }).pipe(
+            map(() => null),
+            catchError((e) => of(apiMessage(e))),
+          )
+        : of(null);
     this.classification
       .correct(id, correction)
-      .pipe(switchMap((r) => note$.pipe(map(() => r))))
+      .pipe(switchMap((r) => note$.pipe(map((noteError) => ({ r, noteError })))))
       .subscribe({
-        next: (r) => this.done(this.toast(s, plan), plan.kind === 'only' ? 'Só esta transação.' : this.changedText(changed), r.batchId),
+        next: ({ r, noteError }) => {
+          const detail = plan.kind === 'only' ? 'Só esta transação.' : this.changedText(changed);
+          this.done(this.toast(s, plan), noteError ? `${detail} A anotação não foi salva: ${noteError}`.trim() : detail, r.batchId);
+        },
         error: (e) => this.fail(e),
       });
   }

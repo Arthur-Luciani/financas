@@ -92,7 +92,7 @@ Todas as telas funcionando com o app novo e dados reais do Pluggy; `npm test` e 
   meses (setembro contra a média de 10 meses, outubro/2025 parcial fora); Atividade com os lotes e
   "Refazer". Com o olho fechado, nenhum valor visível no Mês.
 - **Falta a sua conferência** no `cofre.db` real (`subir-cofre-dev.bat`, porta 8082).
-- `npm test`: 102 testes verdes. `mvn clean install` local: 726 testes do back (com o `SpaFlowTest`) e 102
+- `npm test`: 103 testes verdes (102 antes da revisão). `mvn clean install` local: 726 testes do back (com o `SpaFlowTest`) e 102
   do front, verdes. CI: ver o PR desta fase.
 
 **Decisões** (do usuário: front adaptado no lugar, o v0 fica sem tela até a R7, com o jar anterior em
@@ -129,3 +129,18 @@ Todas as telas funcionando com o app novo e dados reais do Pluggy; `npm test` e 
 - A conta padrão do favorecido lista também a própria conta acompanhada (Banco Santander): escolhê-la
   faria a transferência para ela mesma. Filtrar no front ou recusar no back.
 - Recorrentes continua vazio sem regras (pendência da R5).
+
+**Revisão (/code-review)**
+- Corrigido: na sidebar, a anotação que falha depois da correção de uma regra deixava a tela como se
+  nada tivesse sido salvo (agora o aviso diz e oferece o desfazer da correção); respostas da
+  transação anterior (sugestão de regra, registros de origem) podiam cair na transação aberta
+  depois (agora tudo o que a transação pede é cancelado ao trocar); o histórico com erro ficava
+  carregando para sempre; "Sincronizar agora" parava na primeira conexão com erro (agora cada uma
+  segue e o aviso diz qual falhou); Favorecidos criava o cadastro e, se o passo seguinte falhasse,
+  tentava criar de novo (agora recarrega a lista no erro); a primeira carga das contas que falhava
+  nunca era repetida; a Revisão travava se recarregar a fila falhasse, aceitava resposta velha fora
+  de ordem e não contava como revisado o que saía da fila por junção ou por regra da sidebar; o
+  "A fazer" e a Conta perdiam o sinal de saldo negativo na divergência (com teste); o seletor tinha
+  um `normalize` próprio (agora usa o da sidebar).
+- Não corrigido: nada da lista ficou de fora.
+

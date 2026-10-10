@@ -1,5 +1,5 @@
 import { Connection, Overview } from '../api/types';
-import { formatBrl, formatDayMonth, monthName } from '../shared/format';
+import { formatBrl, formatDayMonth, formatSignedBrl, monthName } from '../shared/format';
 
 /** Um item do "A fazer" da casca: o que mostrar e para onde ir. */
 export interface TodoItem {
@@ -46,8 +46,8 @@ export function todoItems(overview: Overview, connections: Connection[], current
     key: 'divergence-' + d.accountId,
     label: `Saldo do ${d.name} não bate`,
     title:
-      `Em ${formatDayMonth(d.date)} o banco diz ${formatBrl(d.balance)} e o Cofre calcula ${formatBrl(d.computed)}` +
-      ` (diferença de ${formatBrl(d.difference)}).`,
+      `Em ${formatDayMonth(d.date)} o banco diz ${formatSignedBrl(d.balance)} e o Cofre calcula ${formatSignedBrl(d.computed)}` +
+      ` (diferença de ${formatSignedBrl(d.difference)}).`,
     count: 0,
     route: ['/conta', d.accountId],
   }));

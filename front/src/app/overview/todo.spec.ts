@@ -66,6 +66,16 @@ describe('A fazer', () => {
     expect(items[0].route).toEqual(['/conta', 1]);
   });
 
+  it('na divergência com saldo negativo, o sinal aparece', () => {
+    const [item] = todoItems(
+      overview({ divergences: [{ accountId: 1, name: 'Banco Santander', date: '2026-10-08', balance: -100, computed: 100, difference: -200 }] }),
+      [],
+      2026,
+    );
+
+    expect(item.title).toBe('Em 08/10 o banco diz −R$ 100,00 e o Cofre calcula R$ 100,00 (diferença de −R$ 200,00).');
+  });
+
   it('conexão com erro, desatualizada ou sem credencial leva às Conexões', () => {
     const items = todoItems(
       overview(),

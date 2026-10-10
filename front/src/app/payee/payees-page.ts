@@ -191,6 +191,8 @@ export class PayeesPage {
       error: (err) => {
         this.busy.set(false);
         this.error.set(apiMessage(err));
+        // o cadastro pode ter sido criado antes do passo que falhou: a lista traz o id novo
+        this.load();
       },
     });
   }

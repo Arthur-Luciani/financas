@@ -25,11 +25,11 @@ export class AccountStore {
   /** As contas acompanhadas (as da tela Conta). */
   readonly tracked = computed(() => trackedAccounts(this.all()));
 
-  /** Carrega uma vez; as telas chamam no construtor. */
+  /** Carrega uma vez; as telas chamam no construtor. Se a carga falha, a próxima chamada tenta de novo. */
   ensureLoaded(): void {
     if (!this.loaded) {
       this.loaded = true;
-      this.reload().subscribe();
+      this.reload().subscribe({ error: () => (this.loaded = false) });
     }
   }
 
