@@ -1,0 +1,133 @@
+import { Injectable, inject } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { Observable } from 'rxjs';
+
+import {
+  Batch,
+  Correction,
+  CorrectionResult,
+  JoinSuggestion,
+  Payee,
+  PayeeEntry,
+  PayeeIdentifierKind,
+  Preview,
+  Resolution,
+  ReviewItem,
+  ReviewResult,
+  Rule,
+  RuleEntry,
+  RuleSuggestion,
+} from './types';
+
+/** A Classificação: revisão, correção, favorecidos, regras e sugestões (R3). */
+@Injectable({ providedIn: 'root' })
+export class ClassificationApi {
+  private readonly http = inject(HttpClient);
+
+  resolution(transactionId: number): Observable<Resolution> {
+    return this.http.get<Resolution>(`/api/transactions/${transactionId}/resolution`);
+  }
+
+  correct(transactionId: number, correction: Correction): Observable<CorrectionResult> {
+    return this.http.post<CorrectionResult>(`/api/transactions/${transactionId}/correction`, correction);
+  }
+
+  /** O que a correção faria no cadastro (escopo `PAYEE`, `AMOUNT` ou `RULE`), sem gravar. */
+  previewCorrection(transactionId: number, correction: Correction): Observable<Preview> {
+    return this.http.post<Preview>(`/api/transactions/${transactionId}/correction/preview`, correction);
+  }
+
+  /** A fila da revisão; sem mês, todas. */
+  review(month?: string): Observable<ReviewItem[]> {
+    return this.http.get<ReviewItem[]>('/api/review', month ? { params: { month } } : {});
+  }
+
+  /** Classifica na revisão (a correção leva a conta). */
+  classify(transactionId: number, correction: Correction): Observable<ReviewResult> {
+    return this.http.post<ReviewResult>(`/api/review/${transactionId}`, correction);
+  }
+
+  payees(): Observable<PayeeEntry[]> {
+    return this.http.get<PayeeEntry[]>('/api/payees');
+  }
+
+  /** Cadastra o favorecido de uma transação ou um nome (idempotente). */
+  createPayee(from: { transactionId: number } | { name: string }): Observable<PayeeChange> {
+    return this.http.post<PayeeChange>('/api/payees', from);
+  }
+
+  /** Troca o padrão inteiro: apelido, conta padrão e "sou eu". */
+  updatePayee(id: number, change: { nickname: string | null; defaultAccountId: number | null; self: boolean }): Observable<PayeeChange> {
+    return this.http.put<PayeeChange>(`/api/payees/${id}`, change);
+  }
+
+  mergePayee(id: number, other: { otherId: number } | { name: string }): Observable<PayeeChange> {
+    return this.http.post<PayeeChange>(`/api/payees/${id}/merge`, other);
+  }
+
+  separatePayee(id: number, identifier: { kind: PayeeIdentifierKind; value: string }): Observable<PayeeChange> {
+    return this.http.post<PayeeChange>(`/api/payees/${id}/separate`, identifier);
+  }
+
+  payeeHistory(id: number): Observable<Batch[]> {
+    return this.http.get<Batch[]>(`/api/payees/${id}/history`);
+  }
+
+  rules(): Observable<RuleEntry[]> {
+    return this.http.get<RuleEntry[]>('/api/rules');
+  }
+
+  /** Nova regra, no topo. */
+  createRule(rule: Rule): Observable<RuleChange> {
+    return this.http.post<RuleChange>('/api/rules', rule);
+  }
+
+  /** Edita no lugar (inclusive ligar e desligar). */
+  updateRule(id: number, rule: Rule): Observable<RuleChange> {
+    return this.http.put<RuleChange>(`/api/rules/${id}`, rule);
+  }
+
+  deleteRule(id: number): Observable<{ batchId: number | null }> {
+    return this.http.delete<{ batchId: number | null }>(`/api/rules/${id}`);
+  }
+
+  /** A ordem nova (todas as regras, uma vez cada). */
+  orderRules(ids: number[]): Observable<{ batchId: number | null }> {
+    return this.http.put<{ batchId: number | null }>('/api/rules/order', { ids });
+  }
+
+  /** A prévia de criar (sem id), editar (com id) ou apagar uma regra. */
+  previewRule(rule: Rule, remove = false): Observable<Preview> {
+    return this.http.post<Preview>('/api/rules/preview', { rule, delete: remove });
+  }
+
+  ruleHistory(id: number): Observable<Batch[]> {
+    return this.http.get<Batch[]>(`/api/rules/${id}/history`);
+  }
+
+  ruleSuggestions(transactionId: number): Observable<RuleSuggestion[]> {
+    return this.http.get<RuleSuggestion[]>('/api/rules/suggestions', { params: { transactionId } });
+  }
+
+  dismissRuleSuggestion(signature: string): Observable<void> {
+    return this.http.post<void>('/api/rules/suggestions/dismiss', { signature });
+  }
+
+  joinSuggestions(): Observable<JoinSuggestion[]> {
+    return this.http.get<JoinSuggestion[]>('/api/join-suggestions');
+  }
+
+  dismissJoinSuggestion(signature: string): Observable<void> {
+    return this.http.post<void>('/api/join-suggestions/dismiss', { signature });
+  }
+}
+
+export interface PayeeChange {
+  payee: Payee;
+  batchId: number | null;
+}
+
+export interface RuleChange {
+  rule: Rule;
+  batchId: number | null;
+}

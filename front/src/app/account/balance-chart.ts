@@ -1,7 +1,11 @@
 import { Component, ElementRef, OnDestroy, afterNextRender, computed, inject, input, signal } from '@angular/core';
 
 import { formatBrl, formatDayMonth, formatMoney } from '../shared/format';
-import { AccountDay, AccountHighlight, AccountMonth } from './account-api';
+import { AccountActivity } from '../api/types';
+
+type AccountDay = AccountActivity['days'][number];
+type AccountMonth = AccountActivity['months'][number];
+type AccountHighlight = AccountActivity['highlights'][number];
 
 const HEIGHT = 240;
 const PAD_TOP = 18;
@@ -19,7 +23,7 @@ interface Point {
 
 /**
  * Curva do saldo da conta: um degrau por dia (o saldo muda no dia do movimento), area
- * clara embaixo, os meses no eixo, os meses sem extrato como faixa hachurada (a linha
+ * clara embaixo, os meses no eixo, os meses sem dados como faixa hachurada (a linha
  * nao atravessa o buraco) e pontos nas entradas e nos extraordinarios. Passando o mouse,
  * mostra o saldo do dia e o que aconteceu nele. Desenhada na largura real (sem esticar o
  * texto) e redesenhada quando a largura muda.
@@ -40,7 +44,7 @@ interface Point {
 
       @for (g of geometry().gaps; track g.x) {
         <rect class="gap" [attr.x]="g.x" [attr.y]="padTop" [attr.width]="g.w" [attr.height]="plotHeight" />
-        <text class="gap-label" [attr.x]="g.x + g.w / 2" [attr.y]="padTop + plotHeight / 2">sem extrato</text>
+        <text class="gap-label" [attr.x]="g.x + g.w / 2" [attr.y]="padTop + plotHeight / 2">sem dados</text>
       }
       @for (t of geometry().yTicks; track t.y) {
         <line class="grid" x1="0" [attr.x2]="width() - padRight" [attr.y1]="t.y" [attr.y2]="t.y" />
@@ -253,10 +257,10 @@ export class BalanceChart implements OnDestroy {
     max += pad;
     const y = (v: number) => PAD_TOP + (1 - (v - min) / (max - min)) * this.plotHeight;
 
-    const missing = new Set(months.filter((m) => !m.imported).map((m) => m.period));
+    const missing = new Set(months.filter((m) => m.coverage === 'NONE').map((m) => m.period));
     const points: Point[] = days.map((d) => ({ t: time(d.date), x: x(time(d.date)), y: y(d.balance), day: d }));
 
-    // degraus; a linha quebra onde ha mes sem extrato entre dois pontos
+    // degraus; a linha quebra onde ha mes sem cobertura entre dois pontos
     const segments: { line: string; area: string }[] = [];
     let current: Point[] = [];
     const flush = () => {
@@ -280,7 +284,7 @@ export class BalanceChart implements OnDestroy {
     flush();
 
     const gaps = months
-      .filter((m) => !m.imported)
+      .filter((m) => m.coverage === 'NONE')
       .map((m) => {
         const start = x(time(`${m.period}-01`));
         return { x: start, w: x(time(endOfMonth(m.period))) - start };
@@ -339,7 +343,7 @@ export function endOfMonth(period: string): string {
   return `${period}-${String(last).padStart(2, '0')}`;
 }
 
-/** Ha algum mes sem extrato entre as duas datas (exclusive)? */
+/** Ha algum mes sem cobertura entre as duas datas (exclusive)? */
 export function hasGapBetween(a: string, b: string, missing: Set<string>): boolean {
   if (missing.size === 0) {
     return false;

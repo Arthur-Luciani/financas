@@ -21,7 +21,7 @@ applyClass(valuesHidden());
 
 /**
  * Esconder valores: troca todo valor em reais por "••••" (telas, sidebar, avisos, textos
- * do historico e o extrato original). Percentuais e barras continuam: mostram proporcao,
+ * do historico e o registro de origem). Percentuais e barras continuam: mostram proporcao,
  * nao quanto. A escolha fica guardada neste navegador.
  */
 @Injectable({ providedIn: 'root' })

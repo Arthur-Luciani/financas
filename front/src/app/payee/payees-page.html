@@ -1,8 +1,8 @@
 <div class="page">
   <app-page-header title="Favorecidos">
     <p pageLead class="lead">
-      Apelido, categoria padrão e os nomes com que cada um aparece no extrato. O jeito normal de ensinar é pela sidebar
-      da transação e pela revisão; aqui é para conferir, juntar nomes cortados pelo banco e consertar.
+      Apelido, conta padrão e os nomes e documentos com que cada um aparece no banco. O jeito normal de ensinar é pela
+      sidebar da transação e pela revisão; aqui é para conferir, juntar nomes cortados pelo banco e consertar.
     </p>
   </app-page-header>
 
@@ -31,14 +31,14 @@
               @if (e.generic) {
                 <app-tag>genérico</app-tag>
               }
-              @if (e.rules.length > 0) {
-                <app-tag>{{ e.rules.length }} {{ e.rules.length === 1 ? 'regra' : 'regras' }}</app-tag>
+              @if (e.ruleIds.length > 0) {
+                <app-tag>{{ e.ruleIds.length }} {{ e.ruleIds.length === 1 ? 'regra' : 'regras' }}</app-tag>
               }
               @if (e.mergeSuggestions.length > 0) {
                 <app-tag tone="warn">juntar?</app-tag>
               }
             </span>
-            <span class="cat ellipsis">{{ categoryLabel(e) }}</span>
+            <span class="cat ellipsis">{{ accountLabel(e) }}</span>
             <span class="count-tx">{{ e.transactionCount }} {{ e.transactionCount === 1 ? 'transação' : 'transações' }}</span>
             <app-money class="cell-value" [value]="e.total" inflowSign tone="inflow" />
           </button>
@@ -51,34 +51,45 @@
                   <input
                     class="input"
                     [attr.maxlength]="maxNickname"
-                    [placeholder]="e.aliases[0]?.originalName ?? ''"
+                    [placeholder]="e.name"
                     [value]="d.nickname"
                     (input)="patch({ nickname: $any($event.target).value })"
                     (keydown.enter)="save(e)"
                   />
                 </label>
                 <label class="field">
-                  <span class="section-title">Categoria padrão</span>
+                  <span class="section-title">Conta padrão</span>
                   <select
                     class="select"
                     [disabled]="e.generic"
-                    [value]="d.categoryId"
-                    (change)="patch({ categoryId: $any($event.target).value })"
+                    [value]="d.accountId"
+                    (change)="patch({ accountId: $any($event.target).value })"
                   >
-                    <option value="">Sem categoria padrão</option>
-                    @for (n of categories.tree(); track n.category.id) {
-                      <option [value]="'' + n.category.id" [selected]="d.categoryId === '' + n.category.id">
-                        {{ n.category.name }}
-                      </option>
-                      @for (c of n.children; track c.id) {
-                        <option [value]="'' + c.id" [selected]="d.categoryId === '' + c.id">
-                          {{ n.category.name }} › {{ c.name }}
-                        </option>
+                    <option value="">Sem conta padrão</option>
+                    <optgroup label="Despesas">
+                      @for (n of accounts.options().expenses; track n.account.id) {
+                        <option [value]="'' + n.account.id" [selected]="d.accountId === '' + n.account.id">{{ n.account.name }}</option>
+                        @for (c of n.children; track c.id) {
+                          <option [value]="'' + c.id" [selected]="d.accountId === '' + c.id">{{ n.account.name }} › {{ c.name }}</option>
+                        }
                       }
-                    }
+                    </optgroup>
+                    <optgroup label="Receitas">
+                      @for (n of accounts.options().incomes; track n.account.id) {
+                        <option [value]="'' + n.account.id" [selected]="d.accountId === '' + n.account.id">{{ n.account.name }}</option>
+                        @for (c of n.children; track c.id) {
+                          <option [value]="'' + c.id" [selected]="d.accountId === '' + c.id">{{ n.account.name }} › {{ c.name }}</option>
+                        }
+                      }
+                    </optgroup>
+                    <optgroup label="Suas contas (transferência)">
+                      @for (a of accounts.options().own; track a.id) {
+                        <option [value]="'' + a.id" [selected]="d.accountId === '' + a.id">{{ a.name }}</option>
+                      }
+                    </optgroup>
                   </select>
                   @if (e.generic) {
-                    <span class="hint">Genérico: agrega compras diferentes, então não tem categoria padrão.</span>
+                    <span class="hint">Genérico: agrega compras diferentes, então não tem conta padrão.</span>
                   }
                 </label>
               </div>
@@ -87,7 +98,7 @@
                 <input type="checkbox" [checked]="d.self" (change)="patch({ self: $any($event.target).checked })" />
                 <span>
                   <strong>Sou eu</strong>
-                  <span class="hint">Conta minha: o que sai para ela é transferência própria e vai para "Não é gasto".</span>
+                  <span class="hint">É você: o que sai para ele é transferência para uma conta sua, fora do gasto.</span>
                 </span>
               </label>
 
@@ -96,16 +107,17 @@
                   <span class="section-title">Regras</span>
                   @if (e.id !== null) {
                     <a class="link-btn" routerLink="/regras" [queryParams]="{ favorecido: e.id }">
-                      {{ e.rules.length > 0 ? 'Ver e editar em Regras' : 'Criar em Regras' }}
+                      {{ e.ruleIds.length > 0 ? 'Ver e editar em Regras' : 'Criar em Regras' }}
                     </a>
                   }
                 </div>
-                @for (r of e.rules; track r.id) {
+                @for (r of rulesOf(e); track r.rule.id) {
                   <div class="rule">
-                    <span class="rule-cond">{{ describeRule(r) }}</span>
-                    <span class="rule-arrow">→</span>
-                    <span class="rule-result">{{ ruleResult(r) }}</span>
-                    <span class="hint push">{{ r.matchCount ?? 0 }} hoje</span>
+                    <span class="rule-cond">{{ r.label }}</span>
+                    @if (r.rule.enabled === false) {
+                      <app-tag>desligada</app-tag>
+                    }
+                    <span class="hint push">{{ r.followCount }} hoje</span>
                   </div>
                 } @empty {
                   <div class="hint">Nenhuma regra com este favorecido. Crie pela sidebar da transação ou na tela Regras.</div>
@@ -113,20 +125,20 @@
               </div>
 
               <div class="aliases">
-                <div class="section-title">Nomes no extrato</div>
-                @for (a of e.aliases; track a.key) {
+                <div class="section-title">Como aparece no banco</div>
+                @for (i of e.identifiers; track i.kind + i.value) {
                   <div class="alias">
-                    <span>{{ a.originalName }}</span>
-                    <span class="hint">{{ a.transactionCount }} {{ a.transactionCount === 1 ? 'transação' : 'transações' }}</span>
-                    @if (e.id !== null && e.aliases.length > 1) {
-                      <button class="link-btn" [disabled]="busy()" (click)="split(e, a.key, a.originalName)">Separar</button>
+                    <span class="hint">{{ identifierLabel(i) }}</span>
+                    <span>{{ i.value }}</span>
+                    @if (e.id !== null && e.identifiers.length > 1) {
+                      <button class="link-btn" [disabled]="busy()" (click)="separate(e, i)">Separar</button>
                     }
                   </div>
                 }
-                @for (s of e.mergeSuggestions; track s.key) {
+                @for (s of e.mergeSuggestions; track s.payeeId ?? s.name) {
                   <div class="alias alert alert-warn">
                     <span>Parece o mesmo que <strong>{{ s.name }}</strong> (nome cortado pelo banco).</span>
-                    <button class="link-btn" [disabled]="busy()" (click)="merge(e, s.key, s.name)">Juntar</button>
+                    <button class="link-btn" [disabled]="busy()" (click)="merge(e, s)">Juntar</button>
                   </div>
                 }
               </div>

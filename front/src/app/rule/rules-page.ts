@@ -1,10 +1,12 @@
 import { Component, computed, effect, inject, signal } from '@angular/core';
-import { HttpErrorResponse } from '@angular/common/http';
 import { NgTemplateOutlet } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Observable } from 'rxjs';
 
-import { CategoryStore } from '../category/category-store';
+import { AccountStore } from '../account/account-store';
+import { ClassificationApi } from '../api/classification-api';
+import { apiMessage } from '../api/errors';
+import { Channel, Preview, PreviewChange, RuleEntry } from '../api/types';
 import { UndoService } from '../history/undo';
 import { OverviewStore } from '../overview/overview-store';
 import { formatDayMonth, maskAmounts } from '../shared/format';
@@ -16,10 +18,16 @@ import { SearchField } from '../shared/ui/search-field';
 import { Skeleton } from '../shared/ui/skeleton';
 import { Tag } from '../shared/ui/tag';
 import { CategoryPicker } from '../transaction/category-picker';
-import { AMOUNT_OPS } from '../transaction/correction';
-import { MAX_TITLE_LENGTH, PreviewChange, RulePreview, TransactionKind } from '../transaction/transaction-api';
-import { ChangeResult, PayeeOption, RuleApi, RuleEntry } from './rule-api';
-import { FORM_KINDS, RuleForm, emptyForm, formOf, ruleOf } from './rule-form';
+import { AMOUNT_OPS, MAX_TITLE_LENGTH } from '../transaction/correction';
+import { FORM_CHANNELS, RuleForm, emptyForm, formOf, ruleOf } from './rule-form';
+
+/** Um favorecido cadastrado, para a condição "favorecido é". */
+interface PayeeOption {
+  id: number;
+  name: string;
+  /** agrega compras diferentes: precisa de outra condição */
+  generic: boolean;
+}
 
 type Filter = 'all' | 'on' | 'off';
 
@@ -29,11 +37,12 @@ type Open = 'new' | number | null;
 const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
 /**
- * Tela Regras (ADR-0012, item 6): todas as regras em ordem de prioridade (a primeira que
- * define um campo vale), cada uma em prosa, com quantas transacoes a seguem e o ultimo mes.
- * Da para reordenar, ligar e desligar, editar (com a previa do que muda) e excluir (a
- * previa diz o que volta para a revisao). O caminho normal de criar regra continua sendo a
- * sidebar da transacao; aqui e para ver tudo junto e consertar.
+ * Tela Regras (ADR-0012, item 6): todas as regras em ordem de prioridade (a primeira que define um
+ * campo vale), cada uma em prosa, com quantas transações a seguem e o último mês. Dá para
+ * reordenar, ligar e desligar, editar (com a prévia do que muda) e excluir (a prévia diz o que
+ * volta para a revisão). As condições novas do Livro (meio, conta, documento) e a contrapartida
+ * (categoria ou conta sua) entram aqui. O caminho normal de criar regra continua sendo a sidebar
+ * da transação; aqui é para ver tudo junto e consertar.
  */
 @Component({
   selector: 'app-rules-page',
@@ -42,12 +51,12 @@ const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', '
   styleUrl: './rules-page.css',
 })
 export class RulesPage {
-  private readonly api = inject(RuleApi);
+  private readonly api = inject(ClassificationApi);
   private readonly undoService = inject(UndoService);
   private readonly overview = inject(OverviewStore);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  protected readonly categories = inject(CategoryStore);
+  protected readonly accounts = inject(AccountStore);
 
   protected readonly entries = signal<RuleEntry[]>([]);
   protected readonly payees = signal<PayeeOption[]>([]);
@@ -60,12 +69,12 @@ export class RulesPage {
   protected readonly payeeFilter = signal<number | null>(null);
   protected readonly open = signal<Open>(null);
   protected readonly form = signal<RuleForm | null>(null);
-  protected readonly preview = signal<RulePreview | null>(null);
-  /** a exclusao pedida e a previa dela, esperando confirmar */
-  protected readonly deleting = signal<RulePreview | null>(null);
+  protected readonly preview = signal<Preview | null>(null);
+  /** a exclusão pedida e a prévia dela, esperando confirmar */
+  protected readonly deleting = signal<Preview | null>(null);
 
   protected readonly amountOps = AMOUNT_OPS;
-  protected readonly kinds = FORM_KINDS;
+  protected readonly channels = FORM_CHANNELS;
   protected readonly maxTitle = MAX_TITLE_LENGTH;
   protected readonly dayMonth = formatDayMonth;
   protected readonly mask = maskAmounts;
@@ -86,7 +95,7 @@ export class RulesPage {
       if (f === 'off' && e.rule.enabled !== false) return false;
       if (payee !== null && e.rule.payeeId !== payee) return false;
       if (!q) return true;
-      const category = e.rule.categoryId === null ? '' : this.categories.label(e.rule.categoryId);
+      const category = e.rule.counterAccountId === null ? '' : this.accounts.label(e.rule.counterAccountId);
       return e.label.toLowerCase().includes(q) || category.toLowerCase().includes(q);
     });
   });
@@ -113,12 +122,14 @@ export class RulesPage {
   });
 
   constructor() {
-    this.categories.ensureLoaded();
+    this.accounts.ensureLoaded();
     this.route.queryParamMap.subscribe((params) => {
       const id = params.get('favorecido');
       this.payeeFilter.set(id === null ? null : Number(id));
     });
-    this.api.payees().subscribe((list) => this.payees.set(list));
+    this.api.payees().subscribe((list) =>
+      this.payees.set(list.filter((p) => p.id !== null).map((p) => ({ id: p.id!, name: p.nickname ?? p.name, generic: p.generic }))),
+    );
     this.load();
     // a previa acompanha o formulario (com uma pausa curta enquanto digita)
     effect((onCleanup) => {
@@ -129,9 +140,9 @@ export class RulesPage {
       }
       let sub: { unsubscribe(): void } | null = null;
       const timer = setTimeout(() => {
-        sub = this.api.preview(p.rule).subscribe({
+        sub = this.api.previewRule(p.rule).subscribe({
           next: (result) => this.preview.set(result),
-          error: (e: HttpErrorResponse) => this.error.set(e.error?.message ?? null),
+          error: (e) => this.error.set(apiMessage(e)),
         });
       }, 250);
       onCleanup(() => {
@@ -195,14 +206,14 @@ export class RulesPage {
     }
   }
 
-  protected toggleKind(kind: TransactionKind): void {
+  protected toggleChannel(channel: Channel): void {
     const f = this.form();
     if (f) {
-      this.patch({ kinds: f.kinds.includes(kind) ? f.kinds.filter((k) => k !== kind) : [...f.kinds, kind] });
+      this.patch({ channels: f.channels.includes(channel) ? f.channels.filter((k) => k !== channel) : [...f.channels, channel] });
     }
   }
 
-  protected countText(p: RulePreview): string {
+  protected countText(p: Preview): string {
     const n = p.changes.length;
     if (n === 0) {
       if (p.matchCount === 0) {
@@ -218,9 +229,9 @@ export class RulesPage {
   /** "Mercado → Lazer", "volta para a revisão", "nome: Futebol", "extraordinária" */
   protected changeLines(c: PreviewChange): string[] {
     const out: string[] = [];
-    if (c.categoryBefore !== c.categoryAfter) {
-      const after = c.pendingAfter ? 'volta para a revisão' : this.categories.label(c.categoryAfter);
-      out.push(`${this.categories.label(c.categoryBefore)} → ${after}`);
+    if (c.accountBefore !== c.accountAfter) {
+      const after = c.pendingAfter ? 'volta para a revisão' : this.accounts.categoryLabel(c.accountAfter);
+      out.push(`${this.accounts.categoryLabel(c.accountBefore)} → ${after}`);
     }
     if (c.nameBefore !== c.nameAfter) {
       out.push(`nome: ${c.nameBefore} → ${c.nameAfter}`);
@@ -235,7 +246,7 @@ export class RulesPage {
     const p = this.parsed();
     const open = this.open();
     if (!p || !('rule' in p) || this.busy()) return;
-    const request = open === 'new' ? this.api.create(p.rule) : this.api.update(open as number, p.rule);
+    const request = open === 'new' ? this.api.createRule(p.rule) : this.api.updateRule(open as number, p.rule);
     this.run(request, open === 'new' ? 'Regra criada' : 'Regra salva');
   }
 
@@ -243,16 +254,16 @@ export class RulesPage {
   protected toggleEnabled(e: RuleEntry): void {
     if (this.busy()) return;
     const enabled = e.rule.enabled === false;
-    this.run(this.api.update(e.rule.id!, { ...e.rule, enabled }), enabled ? 'Regra ligada' : 'Regra desligada');
+    this.run(this.api.updateRule(e.rule.id!, { ...e.rule, enabled }), enabled ? 'Regra ligada' : 'Regra desligada');
   }
 
   /** Primeiro clique: a previa da exclusao; o segundo confirma. */
   protected askDelete(e: RuleEntry): void {
-    this.api.preview(e.rule, true).subscribe((p) => this.deleting.set(p));
+    this.api.previewRule(e.rule, true).subscribe((p) => this.deleting.set(p));
   }
 
   protected confirmDelete(id: number): void {
-    this.run(this.api.delete(id), 'Regra excluída');
+    this.run(this.api.deleteRule(id), 'Regra excluída');
   }
 
   protected move(e: RuleEntry, delta: number): void {
@@ -261,31 +272,29 @@ export class RulesPage {
     const i = ids.indexOf(e.rule.id!);
     const [id] = ids.splice(i, 1);
     ids.splice(i + delta, 0, id);
-    this.run(this.api.reorder(ids), delta < 0 ? 'Regra subiu' : 'Regra desceu');
+    this.run(this.api.orderRules(ids), delta < 0 ? 'Regra subiu' : 'Regra desceu');
   }
 
-  private run(action: Observable<ChangeResult>, text: string): void {
+  private run(action: Observable<{ batchId: number | null }>, text: string): void {
     this.busy.set(true);
     this.error.set(null);
     action.subscribe({
       next: (r) => {
-        const detail =
-          r.changed === 0 ? 'Nenhuma transação mudou.' : r.changed === 1 ? '1 transação atualizada.' : `${r.changed} transações atualizadas.`;
-        this.undoService.offer(text, detail, r.batchId, () => this.load());
+        this.undoService.offer(text, '', r.batchId, () => this.load());
         this.busy.set(false);
         this.close();
         this.overview.refresh();
         this.load();
       },
-      error: (err: HttpErrorResponse) => {
+      error: (err) => {
         this.busy.set(false);
-        this.error.set(err.error?.message ?? 'Não foi possível salvar.');
+        this.error.set(apiMessage(err));
       },
     });
   }
 
   private load(): void {
-    this.api.list().subscribe((list) => {
+    this.api.rules().subscribe((list) => {
       this.entries.set(list);
       this.loading.set(false);
     });

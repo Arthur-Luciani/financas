@@ -1,22 +1,24 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpErrorResponse } from '@angular/common/http';
 
+import { AccountStore } from '../account/account-store';
+import { apiError, apiMessage } from '../api/errors';
+import { HistoryApi } from '../api/history-api';
 import { OverviewStore } from '../overview/overview-store';
 import { ToastStore } from '../shared/toast';
-import { HistoryApi } from './history-api';
 
 /**
- * Desfazer pelo historico (ADR-0010), igual em toda tela: o aviso de uma acao oferece
- * "Desfazer"; desfeito, o aviso oferece "Refazer" (desfazer o desfazer). Conflito (algo
- * mudou depois) aparece no aviso com os lotes a desfazer antes.
+ * Desfazer pelo histórico (ADR-0016), igual em toda tela: o aviso de uma ação oferece
+ * "Desfazer"; desfeito, oferece "Refazer" (desfazer o desfazer). Conflito (algo mudou depois)
+ * aparece no aviso com os lotes a desfazer antes.
  */
 @Injectable({ providedIn: 'root' })
 export class UndoService {
   private readonly api = inject(HistoryApi);
   private readonly toast = inject(ToastStore);
   private readonly overview = inject(OverviewStore);
+  private readonly accounts = inject(AccountStore);
 
-  /** Aviso de uma acao com "Desfazer" (sem lote, so o aviso). */
+  /** Aviso de uma ação com "Desfazer" (sem lote, só o aviso). */
   offer(text: string, detail: string, batchId: number | null, afterUndo?: () => void): void {
     if (batchId === null) {
       this.toast.show(text, detail);
@@ -30,21 +32,22 @@ export class UndoService {
     this.api.undo(batchId).subscribe({
       next: (r) => {
         this.overview.refresh();
+        this.accounts.reload().subscribe();
         afterUndo?.();
-        const detail = r.changed === 1 ? '1 transação voltou.' : r.changed > 1 ? `${r.changed} transações voltaram.` : '';
-        this.offerRedo('Desfeito', detail, r.batchId, afterUndo);
+        if (r.batchId === null) {
+          this.toast.show('Nada mudou', 'O que esse lote fez já não estava valendo.');
+        } else {
+          const redo = r.batchId;
+          this.toast.show('Desfeito', '', { label: 'Refazer', run: () => this.undo(redo, afterUndo) });
+        }
       },
-      error: (e: HttpErrorResponse) => {
-        this.toast.show(e.status === 409 ? 'Não deu para desfazer' : 'Erro ao desfazer', e.error?.message ?? '');
+      error: (e) => {
+        const conflicts = apiError(e)?.conflicts ?? [];
+        const detail = conflicts.length
+          ? 'Desfaça antes: ' + conflicts.map((b) => b.summary).join('; ') + '.'
+          : apiMessage(e);
+        this.toast.show('Não deu para desfazer', detail);
       },
     });
-  }
-
-  private offerRedo(text: string, detail: string, batchId: number | null, afterUndo?: () => void): void {
-    if (batchId === null) {
-      this.toast.show(text, detail);
-      return;
-    }
-    this.toast.show(text, detail, { label: 'Refazer', run: () => this.undo(batchId, afterUndo) });
   }
 }

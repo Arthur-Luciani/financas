@@ -13,8 +13,24 @@
 <div class="page">
   <div>
     <h1>Revisar {{ monthLabel() }}</h1>
-    <p class="lead">Só o que eu não soube categorizar sozinho. O progresso fica salvo se você sair.</p>
+    <p class="lead">Só o que eu não soube classificar sozinho. O progresso fica salvo se você sair.</p>
   </div>
+
+  @for (j of joins(); track j.signature) {
+    <div class="join card" animate.enter="anim-fade-in">
+      <div class="join-question">{{ joinQuestion(j.kind) }}</div>
+      @for (t of [j.first, j.second]; track t.id) {
+        <div class="join-leg">
+          <span>{{ dayMonth(t.date) }} · {{ accounts.label(t.entries[0].accountId) }} · {{ t.entries[0].counterparty?.name ?? t.entries[0].description }}</span>
+          <app-money [value]="amountOf(t)" inflowSign tone="inflow" currency />
+        </div>
+      }
+      <div class="join-actions">
+        <button class="btn btn-small" [disabled]="busy()" (click)="join(j)">Juntar</button>
+        <button class="link-btn muted" (click)="dismissJoin(j)">Não é a mesma coisa</button>
+      </div>
+    </div>
+  }
 
   @if (feedback(); as fb) {
     <div class="feedback" animate.enter="anim-drop-in">
@@ -36,9 +52,12 @@
       <div class="current-head">
         <div class="current-info">
           <div class="muted">
-            {{ dayMonth(item.transaction.date) }} · {{ kindLabels[item.transaction.kind] }}
-            @if (shownName().trim() !== item.transaction.originalName) {
-              · {{ item.transaction.originalName }}
+            {{ dayMonth(item.transaction.date) }}
+            @if (channel(item)) {
+              · {{ channel(item) }}
+            }
+            @if (shownName().trim() !== reported(item)) {
+              · {{ reported(item) }}
             }
           </div>
           <input
@@ -47,7 +66,7 @@
             aria-label="Nome da transação"
             title="Dê um nome a esta transação (T)"
             [attr.maxlength]="maxTitle"
-            [placeholder]="item.transaction.originalName"
+            [placeholder]="reported(item)"
             [value]="shownName()"
             (input)="titleDraft.set($any($event.target).value)"
             (keydown.enter)="titleInput.blur()"
@@ -60,21 +79,22 @@
             @if (sameCount() > 0 && remember()) {
               <app-tag tone="outline" size="large">+{{ sameCount() }} iguais na fila · saem juntas</app-tag>
             }
-            @if (item.transaction.genericPayee) {
-              <app-tag tone="outline" size="large">Favorecido genérico</app-tag>
-            } @else if (!item.rememberByDefault && item.counterpartyKey) {
-              <app-tag tone="outline" size="large">Parece uma pessoa</app-tag>
+            @if (item.statusPending) {
+              <app-tag tone="pending" size="large">Pendente no banco</app-tag>
+            }
+            @if (!item.remember && canRemember()) {
+              <app-tag tone="outline" size="large">Pessoa ou favorecido genérico</app-tag>
             }
           </div>
         </div>
-        <app-money class="current-value" [value]="item.transaction.amount" currency inflowSign tone="inflow" />
+        <app-money class="current-value" [value]="amountOf(item.transaction)" currency inflowSign tone="inflow" />
       </div>
 
       @if (parent(); as p) {
         <div class="step2-head">
           <button class="link-btn back-step" (click)="parent.set(null)">← Categorias</button>
           <span>›</span>
-          <strong>{{ p.category.name }}</strong>
+          <strong>{{ p.account.name }}</strong>
         </div>
         <div class="chips">
           @for (c of p.children; track c.id; let i = $index) {
@@ -85,8 +105,8 @@
               }
             </button>
           }
-          <button class="chip" (click)="choose(p.category)" [disabled]="busy()">
-            <span>Só {{ p.category.name }}</span>
+          <button class="chip" (click)="choose(p.account)" [disabled]="busy()">
+            <span>Só {{ p.account.name }}</span>
             <kbd>0</kbd>
           </button>
           @if (!creating()) {
@@ -98,16 +118,16 @@
         </div>
       } @else {
         <div class="chips">
-          @for (n of store.tree(); track n.category.id) {
-            <button class="chip" (click)="pick(n)" [disabled]="busy()">
+          @for (p of primary(); track p.node.account.id) {
+            <button class="chip" (click)="pick(p.node)" [disabled]="busy()">
               <span>
-                {{ n.category.name }}
-                @if (n.children.length > 0) {
+                {{ p.node.account.name }}
+                @if (p.node.children.length > 0) {
                   <span class="has-subs">›</span>
                 }
               </span>
-              @if (n.key) {
-                <kbd>{{ n.key }}</kbd>
+              @if (p.key) {
+                <kbd>{{ p.key }}</kbd>
               }
             </button>
           }
@@ -120,13 +140,31 @@
         </div>
       }
 
+      @if (!parent()) {
+        @for (g of groups().slice(1); track g.title) {
+          @if (g.nodes.length > 0) {
+            <div class="other-group">
+              <span class="other-title">{{ g.title }}</span>
+              @for (n of g.nodes; track n.account.id) {
+                <button class="chip chip-small" (click)="pick(n)" [disabled]="busy()">
+                  {{ n.account.name }}
+                  @if (n.children.length > 0) {
+                    <span class="has-subs">›</span>
+                  }
+                </button>
+              }
+            </div>
+          }
+        }
+      }
+
       @if (creating()) {
         <form class="create" (submit)="$event.preventDefault(); submitCreate(newName.value)">
           <input
             #newName
             class="input create-input"
             maxlength="40"
-            [placeholder]="parent() ? 'Nova subcategoria de ' + parent()!.category.name : 'Nome da nova categoria'"
+            [placeholder]="parent() ? 'Nova subcategoria de ' + parent()!.account.name : 'Nome da nova categoria'"
           />
           <button class="btn btn-small" type="submit" [disabled]="busy()">Criar e usar</button>
           <button class="link-btn" type="button" (click)="cancelCreate()">Cancelar</button>
@@ -151,10 +189,10 @@
               <span class="checkbox">{{ remember() ? '✓' : '' }}</span>
               @switch (rememberMode()) {
                 @case ('payee') {
-                  Lembrar para {{ item.transaction.payeeName }}
+                  Lembrar para {{ item.payeeName ?? item.name }}
                 }
                 @case ('amount') {
-                  Lembrar quando for {{ brl(item.transaction.amount) }}
+                  Lembrar quando for {{ brl(amountOf(item.transaction)) }}
                 }
                 @default {
                   Lembrar
@@ -175,17 +213,15 @@
         </div>
         <div class="hint">
           @if (rememberMode() === 'payee') {
-            Vou lembrar: nos próximos meses, {{ item.transaction.payeeName }} já vem categorizado.
+            Vou lembrar: nos próximos meses, {{ item.payeeName ?? item.name }} já vem classificado.
             @if (titleEdited()) {
               O nome vira o apelido do favorecido.
             }
           } @else if (rememberMode() === 'amount') {
-            Vou lembrar só quando for {{ brl(item.transaction.amount) }} para {{ item.transaction.payeeName }}{{ titleEdited() ? ', com este nome' : '' }};
+            Vou lembrar só quando for {{ brl(amountOf(item.transaction)) }} para {{ item.payeeName ?? item.name }}{{ titleEdited() ? ', com este nome' : '' }};
             outros valores continuam vindo para a revisão.
-          } @else if (item.transaction.genericPayee) {
-            Favorecido genérico: categorizo só este item. O nome vale só para ele.
-          } @else if (!item.rememberByDefault && item.counterpartyKey) {
-            Parece uma pessoa: categorizo só este item. O nome vale só para ele.
+          } @else if (!item.remember && canRemember()) {
+            Parece uma pessoa ou um favorecido genérico: classifico só este item. O nome vale só para ele.
           } @else {
             Só este item, sem lembrar. O nome vale só para ele.
           }
@@ -203,15 +239,18 @@
           <div class="list-row row" [class.dim]="isSameAsCurrent(u)">
             <span class="cell-date">{{ dayMonth(u.transaction.date) }}</span>
             <span class="row-desc ellipsis">
-              {{ kindLabels[u.transaction.kind] }} · {{ payee(u.transaction) }}
-              @if (renamedFrom(u.transaction); as orig) {
-                <span class="orig-name">{{ orig }}</span>
+              @if (channel(u)) {
+                {{ channel(u) }} ·
+              }
+              {{ u.name }}
+              @if (u.name !== reported(u)) {
+                <span class="orig-name">{{ reported(u) }}</span>
               }
               @if (u.transaction.note) {
                 <app-tag class="row-note" tone="note">📝 {{ u.transaction.note }}</app-tag>
               }
             </span>
-            <app-money class="row-value" [value]="u.transaction.amount" inflowSign tone="inflow" />
+            <app-money class="row-value" [value]="amountOf(u.transaction)" inflowSign tone="inflow" />
           </div>
         }
       </div>
@@ -219,7 +258,7 @@
   } @else {
     <app-empty-state title="Tudo revisado.">
       @if (reviewedCount() > 0) {
-        {{ reviewedCount() }} transações categorizadas.
+        {{ reviewedCount() }} transações classificadas.
       } @else {
         Nada pendente em {{ monthLabel() }}.
       }

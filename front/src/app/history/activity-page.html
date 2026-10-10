@@ -1,16 +1,16 @@
 <div class="page">
   <app-page-header title="Atividade">
     <p pageLead class="lead">
-      Tudo o que mudou nas categorias, nomes e favorecidos, de uma ação por vez: as suas e as que o app fez sozinho.
-      O histórico de cada transação está na aba Histórico da sidebar (clique na transação). Dá para desfazer
-      qualquer ação que não tenha sido mexida depois.
+      Tudo o que mudou, uma ação por vez: as suas, as que o app fez sozinho e o que chegou do banco. O histórico de cada
+      transação está na aba Histórico da sidebar (clique na transação). Dá para desfazer qualquer decisão que não tenha
+      sido mexida depois; o que veio do banco não se desfaz.
     </p>
   </app-page-header>
 
   @if (loading()) {
     <div class="card list"><app-skeleton [rows]="5" /></div>
   } @else if (batches().length === 0) {
-    <app-empty-state title="Nada registrado ainda">O histórico começa a partir desta versão.</app-empty-state>
+    <app-empty-state title="Nada registrado ainda">As ações aparecem aqui conforme você revisa, corrige e sincroniza.</app-empty-state>
   } @else {
     @for (g of days(); track g.day) {
       <section>
@@ -24,8 +24,10 @@
               <span class="counts">{{ counts(b) }}</span>
               @if (b.undoneBy !== null) {
                 <span class="undone">desfeito</span>
-              } @else {
+              } @else if (canUndo(b)) {
                 <button class="btn btn-ghost btn-small undo" (click)="undo(b)">{{ undoLabel(b) }}</button>
+              } @else {
+                <span class="undone">do banco</span>
               }
             </div>
           }

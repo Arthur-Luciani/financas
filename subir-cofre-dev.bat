@@ -35,4 +35,4 @@ if %errorlevel%==0 (
     timeout /t 6 /nobreak >nul
 )
 
-start "" http://localhost:%PORT%/api/health
+start "" http://localhost:%PORT%/

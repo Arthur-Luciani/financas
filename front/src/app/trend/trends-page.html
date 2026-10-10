@@ -1,14 +1,14 @@
 <div class="page">
   <app-page-header title="Tendências">
-    @if (end()) {
-      <app-month-switcher pageActions base="/tendencias" [current]="end()" />
+    @if (data(); as d) {
+      <app-month-switcher pageActions base="/tendencias" [current]="d.to" />
     }
   </app-page-header>
 
-  @if (nothingImported()) {
+  @if (noData()) {
     <app-empty-state title="Ainda sem meses para comparar">
-      Importe o extrato do mês que passou. As tendências aparecem conforme os meses chegam.
-      <button emptyActions class="btn btn-accent" (click)="importDialog.open()">Importar extrato</button>
+      Os lançamentos chegam pela conexão com o banco. As tendências aparecem conforme os meses chegam.
+      <a emptyActions class="btn btn-accent" routerLink="/conexoes">Ver conexões</a>
     </app-empty-state>
   } @else if (!data()) {
     <app-skeleton kind="month" [rows]="6" />
@@ -22,15 +22,19 @@
     <div class="months" [style.--cols]="columns().length">
       <div class="row-head"></div>
       @for (c of columns(); track c.month.period) {
-        <a class="col-bar" [routerLink]="['/mes', c.month.period]" [class.gap]="!c.month.imported" [class.last]="c.last"
-          [title]="c.month.imported ? 'Abrir ' + monthName(c.month.period) : monthName(c.month.period) + ': sem extrato'">
+        <a class="col-bar" [routerLink]="['/mes', c.month.period]" [class.gap]="!c.hasData" [class.last]="c.last"
+          [title]="c.hasData ? 'Abrir ' + monthName(c.month.period) : monthName(c.month.period) + ': sem dados'">
           @if (c.month.pendingCount > 0) {
             <app-tag tone="pending" [title]="c.month.pendingCount + ' transações sem categoria: o mês está incompleto'">
               {{ c.month.pendingCount }} sem categoria
             </app-tag>
+          } @else if (c.month.inProgress) {
+            <app-tag tone="outline" title="O mês ainda não fechou: fica fora das médias">em andamento</app-tag>
+          } @else if (c.month.coverage === 'PARTIAL') {
+            <app-tag tone="outline" title="Só parte do mês está conferida com o banco: fica fora das médias">parcial</app-tag>
           }
           <span class="col-area">
-            @if (c.month.imported) {
+            @if (c.hasData) {
               <span class="col-fill" [style.height.%]="c.height"></span>
             }
           </span>
@@ -45,10 +49,10 @@
       <div class="row-head">{{ view() === 'daily' ? 'Gasto do dia a dia' : 'Gasto com extraordinários' }}</div>
       @for (c of columns(); track c.month.period) {
         <div class="cell strong" [class.last]="c.last">
-          @if (c.month.imported) {
+          @if (c.hasData) {
             <app-money [value]="c.spent" />
           } @else {
-            <span class="no-statement">sem extrato</span>
+            <span class="no-statement">sem dados</span>
           }
         </div>
       }
@@ -56,7 +60,7 @@
       <div class="row-head">Entradas</div>
       @for (c of columns(); track c.month.period) {
         <div class="cell" [class.last]="c.last">
-          @if (c.month.imported) {
+          @if (c.hasData) {
             <app-money [value]="c.month.income" />
           }
         </div>
@@ -65,7 +69,7 @@
       <div class="row-head total">Sobrou</div>
       @for (c of columns(); track c.month.period) {
         <div class="cell total" [class.last]="c.last">
-          @if (c.month.imported) {
+          @if (c.hasData) {
             <app-money [value]="c.left" signed />
           }
         </div>
@@ -73,9 +77,9 @@
     </div>
     </div>
 
-    @if (importedCount() < 2) {
+    @if (coveredCount() < 2) {
       <div class="alert alert-warn">
-        A comparação começa no segundo mês importado. Por enquanto, os valores de {{ monthName(data()!.to) }}.
+        A comparação começa no segundo mês coberto. Por enquanto, os valores de {{ monthName(data()!.to) }}.
       </div>
     }
 
@@ -98,15 +102,15 @@
         </div>
 
         @for (r of rows(); track r.row.key) {
-          <div class="item" [class.open]="open() === r.category.categoryId">
-            <button class="line" (click)="toggle(r.category.categoryId)">
-              <span class="name" [class.uncategorized]="r.category.categoryId === null">{{ r.row.name }}</span>
+          <div class="item" [class.open]="open() === r.category.accountId">
+            <button class="line" (click)="toggle(r.category.accountId)">
+              <span class="name" [class.uncategorized]="r.category.accountId === null">{{ r.row.name }}</span>
               <ng-container *ngTemplateOutlet="spark; context: { $implicit: r.row }" />
               <ng-container *ngTemplateOutlet="figures; context: { $implicit: r.row }" />
-              <span class="chev">{{ open() === r.category.categoryId ? '▾' : '▸' }}</span>
+              <span class="chev">{{ open() === r.category.accountId ? '▾' : '▸' }}</span>
             </button>
 
-            @if (open() === r.category.categoryId) {
+            @if (open() === r.category.accountId) {
               <div class="detail" animate.enter="anim-expand">
                 @for (p of parts(r.category); track p.key) {
                   <div class="line part">
@@ -124,7 +128,7 @@
                       @for (p of list; track p.payee.payeeId ?? p.payee.name) {
                         <div class="payee">
                           <span class="ellipsis">{{ p.payee.name }}</span>
-                          <span class="muted">{{ presence(p.payee) }}</span>
+                          <span class="muted">{{ presence(p.payee.months) }}</span>
                           <span class="num muted">
                             <app-money [value]="p.perMonth" /> /mês
                           </span>

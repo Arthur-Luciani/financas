@@ -1,49 +1,22 @@
-import { Amount, TrendCategory, Trends } from './trend-api';
+import { CategoryTrend, Comparison, PartTrend, Totals, Trends } from '../api/types';
+import { centsSum } from '../ledger/transactions';
 
-/** "Dia a dia | Com extraordinarios", como no Mes. */
+/**
+ * As Tendências como a tela as mostra (ADR-0013). A média e a variação vêm prontas do back
+ * (`Comparison`, R5); aqui só a escolha da visão, a ordem e os rótulos.
+ */
+
+/** "Dia a dia | Com extraordinários", como no Mês. */
 export type SpendView = 'daily' | 'all';
 
-/** A variacao vira etiqueta a partir desta fracao da media... */
-export const RELEVANT_SHARE = 0.2;
-/** ...e desta diferenca em reais (as duas juntas). */
-export const RELEVANT_AMOUNT = 50;
-
-/** O gasto na visao escolhida; null no mes sem extrato. */
-export function pick(amount: Amount | null, view: SpendView): number | null {
-  return amount === null ? null : view === 'daily' ? amount.daily : amount.total;
+/** O gasto na visão escolhida; null no mês sem cobertura. */
+export function pick(totals: Totals | null, view: SpendView): number | null {
+  return totals === null ? null : view === 'daily' ? totals.dayToDay : totals.total;
 }
 
-/** O ultimo mes da janela contra a media dos anteriores (ADR-0013, item 4). */
-export interface Comparison {
-  /** null se o ultimo mes nao tem extrato */
-  last: number | null;
-  /** media dos meses anteriores com extrato (sem gasto conta zero); null sem nenhum */
-  average: number | null;
-  /** quantos meses entraram na media */
-  baseMonths: number;
-  /** last - average; null sem um dos dois */
-  diff: number | null;
-  /** diff / average; null sem media positiva */
-  change: number | null;
-  /** so aparece no ultimo mes (antes, zero em todos os meses com extrato) */
-  isNew: boolean;
-  /** diferenca grande o bastante para virar etiqueta e destaque */
-  relevant: boolean;
-}
-
-export function compare(values: (Amount | null)[], view: SpendView): Comparison {
-  const last = values.length === 0 ? null : pick(values[values.length - 1], view);
-  const base = values
-    .slice(0, -1)
-    .map((v) => pick(v, view))
-    .filter((v): v is number => v !== null);
-  const average = base.length === 0 ? null : base.reduce((a, b) => a + b, 0) / base.length;
-  const diff = last === null || average === null ? null : last - average;
-  const change = diff === null || average === null || average <= 0 ? null : diff / average;
-  const isNew = last !== null && last > 0 && average === 0;
-  const relevant =
-    diff !== null && Math.abs(diff) >= RELEVANT_AMOUNT && (isNew || (change !== null && Math.abs(change) >= RELEVANT_SHARE));
-  return { last, average, baseMonths: base.length, diff, change, isNew, relevant };
+/** O último mês da janela contra a média dos anteriores cobertos, na visão escolhida. */
+export function comparisonOf(trend: PartTrend, view: SpendView): Comparison {
+  return view === 'daily' ? trend.dayToDay : trend.total;
 }
 
 /** "↑ 40%", "↓ 25%", "nova", "=" ou "—" (sem como comparar). */
@@ -61,7 +34,7 @@ export function changeLabel(c: Comparison): string {
   return (c.change > 0 ? '↑ ' : '↓ ') + pct + '%';
 }
 
-/** "média de 5 meses", "julho" (com um mes so, o nome dele), "" sem base. */
+/** "média de 5 meses", "julho" (com um mês só, o nome dele), "" sem base. */
 export function baseLabel(c: Comparison, previousMonthName: string | null): string {
   if (c.baseMonths === 0) {
     return '';
@@ -72,47 +45,45 @@ export function baseLabel(c: Comparison, previousMonthName: string | null): stri
   return `média de ${c.baseMonths} meses`;
 }
 
-/** O gasto na janela, na visao escolhida (para ordenar). */
-export function windowTotal(values: (Amount | null)[], view: SpendView): number {
-  return values.reduce((sum, v) => sum + (pick(v, view) ?? 0), 0);
+/** O gasto na janela, na visão escolhida (para ordenar). */
+export function windowTotal(values: (Totals | null)[], view: SpendView): number {
+  return centsSum(values.map((v) => pick(v, view) ?? 0));
 }
 
 /**
- * As categorias do maior gasto na janela para o menor, na visao escolhida; as sem gasto
- * nenhum nessa visao saem, e "Sem categoria" fica por ultimo.
+ * As categorias do maior gasto na janela para o menor, na visão escolhida; as sem gasto nenhum
+ * nessa visão saem, e "Sem categoria" fica por último.
  */
-export function sortedCategories(trends: Trends, view: SpendView): TrendCategory[] {
+export function sortedCategories(trends: Trends, view: SpendView): CategoryTrend[] {
   return trends.categories
     .filter((c) => windowTotal(c.values, view) > 0)
     .sort(
       (a, b) =>
-        Number(a.categoryId === null) - Number(b.categoryId === null) ||
-        windowTotal(b.values, view) - windowTotal(a.values, view),
+        Number(a.accountId === null) - Number(b.accountId === null) || windowTotal(b.values, view) - windowTotal(a.values, view),
     );
 }
 
 export interface Highlight {
-  categoryId: number;
-  name: string;
+  accountId: number;
   comparison: Comparison;
 }
 
 /**
- * O que fugiu do normal no ultimo mes: as categorias com variacao relevante, da maior
- * diferenca para a menor ("Sem categoria" nao entra: e falta de revisao, nao gasto).
+ * O que fugiu do normal no último mês: as categorias com variação relevante, da maior diferença
+ * para a menor ("Sem categoria" não entra: é falta de revisão, não gasto).
  */
 export function highlights(trends: Trends, view: SpendView, max = 3): Highlight[] {
   return trends.categories
-    .filter((c) => c.categoryId !== null)
-    .map((c) => ({ categoryId: c.categoryId!, name: c.name, comparison: compare(c.values, view) }))
+    .filter((c) => c.accountId !== null)
+    .map((c) => ({ accountId: c.accountId!, comparison: comparisonOf(c, view) }))
     .filter((h) => h.comparison.relevant)
-    .sort((a, b) => Math.abs(b.comparison.diff!) - Math.abs(a.comparison.diff!))
+    .sort((a, b) => Math.abs(b.comparison.diff ?? 0) - Math.abs(a.comparison.diff ?? 0))
     .slice(0, max);
 }
 
-/** O nome do ultimo mes com extrato antes do fim da janela ("julho"); null sem nenhum. */
-export function previousImported(trends: Trends, name: (period: string) => string): string | null {
-  const before = trends.months.slice(0, -1).filter((m) => m.imported);
+/** O nome do último mês coberto antes do fim da janela ("julho"); null sem nenhum. */
+export function previousCovered(trends: Trends, name: (period: string) => string): string | null {
+  const before = trends.months.slice(0, -1).filter((m) => m.coverage === 'COVERED');
   return before.length > 0 ? name(before[before.length - 1].period) : null;
 }
 

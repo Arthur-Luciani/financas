@@ -684,3 +684,44 @@
   display: flex;
   gap: 8px;
 }
+
+/* anotacao */
+.note-input {
+  min-width: 0;
+  padding: 7px 10px;
+  border: 1px solid var(--line-control);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font: inherit;
+  font-size: var(--text-sm);
+  color: var(--ink);
+}
+
+/* as pernas da transacao juntada */
+.legs {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.leg {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: var(--text-sm);
+}
+
+.legs .link-btn {
+  align-self: flex-start;
+  margin-left: -6px;
+}
+
+/* como veio do banco */
+.raw-meta {
+  margin-top: 8px;
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
+}
