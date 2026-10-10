@@ -22,8 +22,22 @@ public record SyncWindow(LocalDate from) {
 		Objects.requireNonNull(from, "from must not be null");
 	}
 
-	public static SyncWindow first(LocalDate today) {
-		return new SyncWindow(today.minusMonths(FIRST_MONTHS));
+	/**
+	 * @param since o início do histórico escolhido pelo usuário; nulo = o que a fonte libera
+	 */
+	public static SyncWindow first(LocalDate today, LocalDate since) {
+		LocalDate limit = today.minusMonths(FIRST_MONTHS);
+		return new SyncWindow(since != null && since.isAfter(limit) ? since : limit);
+	}
+
+	/**
+	 * A data cabe no histórico? O que é anterior ao início fica de fora (a fonte filtra por um instante
+	 * em UTC, então o fim do dia anterior pode vir).
+	 *
+	 * @param since o início do histórico; nulo = tudo cabe
+	 */
+	public static boolean withinHistory(LocalDate date, LocalDate since) {
+		return since == null || !date.isBefore(since);
 	}
 
 	/**

@@ -116,26 +116,30 @@ public class SyncConnectionUseCase {
 			return SyncResult.unread(applier.observe(connection, item));
 		}
 		LocalDate today = LocalDate.now(clock.withZone(gateway.zone()));
+		LocalDate since = gateway.historyStart();
 		List<Fetched<SourceAccount>> accounts = gateway.accounts(connection.externalId());
 		List<SyncApplier.AccountFetch> fetches = new ArrayList<>();
 		for (Fetched<SourceAccount> account : accounts) {
 			if (account.translated() != null && connection.follows(account.translated())) {
-				SyncWindow window = windowFor(connection, account.translated(), today);
-				List<Fetched<SourceTransaction>> transactions = gateway.transactions(account.externalId(),
-						window.from());
+				SyncWindow window = windowFor(connection, account.translated(), today, since);
+				// o que é de antes do início do histórico fica de fora (a fonte filtra em UTC)
+				List<Fetched<SourceTransaction>> transactions = gateway.transactions(account.externalId(), window.from())
+					.stream()
+					.filter(t -> t.translated() == null || SyncWindow.withinHistory(t.translated().date(), since))
+					.toList();
 				fetches.add(new SyncApplier.AccountFetch(account, window, transactions));
 			}
 		}
 		LocalDate snapshotDay = item.updatedAt() == null ? today
 				: LocalDate.ofInstant(item.updatedAt(), gateway.zone());
-		return applier.apply(connection, item, accounts, fetches, snapshotDay);
+		return applier.apply(connection, item, accounts, fetches, snapshotDay, since);
 	}
 
 	/** A conta nova lê o histórico inteiro; a conhecida, a janela das revisões. */
-	private SyncWindow windowFor(Connection connection, SourceAccount account, LocalDate today) {
+	private SyncWindow windowFor(Connection connection, SourceAccount account, LocalDate today, LocalDate since) {
 		Optional<Long> accountId = connection.linkOf(account.externalId()).map(AccountLink::accountId);
 		if (accountId.isEmpty()) {
-			return SyncWindow.first(today);
+			return SyncWindow.first(today, since);
 		}
 		return SyncWindow.next(today, linkedFacts.oldestOpenPending(connection.id(), accountId.get()).orElse(null));
 	}

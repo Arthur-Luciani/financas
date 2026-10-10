@@ -65,7 +65,7 @@ class PluggyGatewayTest {
 
 	private static PluggyGateway gateway(URI baseUrl) {
 		PluggySettings settings = new PluggySettings(new PluggyProperties(baseUrl, FakePluggy.CLIENT_ID,
-				FakePluggy.CLIENT_SECRET, "target/sem-credenciais-pluggy.properties", null, null));
+				FakePluggy.CLIENT_SECRET, "target/sem-credenciais-pluggy.properties", null, null, null));
 		Clock clock = Clock.fixed(Instant.parse("2026-10-10T15:00:00Z"), ZoneOffset.UTC);
 		return new PluggyGateway(new PluggyClient(baseUrl, settings::credentials, clock), new PluggyTranslator(),
 				settings);

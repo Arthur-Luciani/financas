@@ -22,6 +22,9 @@ public interface SourceGateway {
 	/** O fuso em que a fonte data as coisas: o dia do retrato sai dele. */
 	ZoneId zone();
 
+	/** O início do histórico que o usuário escolheu (a primeira sincronização não lê antes); nulo = o que a fonte libera. */
+	LocalDate historyStart();
+
 	SourceItem item(String itemId);
 
 	List<Fetched<SourceAccount>> accounts(String itemId);

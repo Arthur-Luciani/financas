@@ -27,6 +27,12 @@ public final class Contas {
 				ABERTURA, 0));
 	}
 
+	/** A corrente acompanhada desde `desde` (nulo: sem data de início dos lançamentos). */
+	public static Account umaCorrenteDesde(LocalDate desde) {
+		return persistida(Account.tracked("Santander", AccountType.CHECKING, new BankDetails("Santander", "0001 / 12345-6"),
+				desde, 0));
+	}
+
 	public static Account umaPoupanca() {
 		return persistida(Account.tracked("Poupança", AccountType.SAVINGS, new BankDetails("Santander", "0001 / 60012-3"),
 				ABERTURA, 1));

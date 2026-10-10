@@ -39,6 +39,11 @@ public class PluggyGateway implements SourceGateway {
 	}
 
 	@Override
+	public LocalDate historyStart() {
+		return settings.since().orElse(null);
+	}
+
+	@Override
 	public ZoneId zone() {
 		return PluggyTranslator.ZONE;
 	}
