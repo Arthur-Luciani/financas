@@ -98,6 +98,42 @@ class AnchorTest {
 	}
 
 	@Test
+	void theOpeningMakesTheFirstMatchingAnchorCoverFromTheStartOfTheData() {
+		assertThat(Coverage.of(List.of(check(10, true), check(20, true)), day(1)))
+			.containsExactly(new DateRange(day(1), day(20)));
+		assertThat(Coverage.of(List.of(check(10, true), check(15, false), check(20, true)), day(1)))
+			.containsExactly(new DateRange(day(1), day(10)), new DateRange(day(20), day(20)));
+	}
+
+	@Test
+	void theStartOfTheDataDoesNotCoverAFirstAnchorThatDoesNotMatch() {
+		assertThat(Coverage.of(List.of(check(10, false), check(20, true)), day(1)))
+			.containsExactly(new DateRange(day(20), day(20)));
+	}
+
+	@Test
+	void theStartOfTheDataAfterTheFirstAnchorChangesNothing() {
+		assertThat(Coverage.of(List.of(check(10, true)), day(12))).containsExactly(new DateRange(day(10), day(10)));
+		assertThat(Coverage.of(List.of(check(10, true)), null)).containsExactly(new DateRange(day(10), day(10)));
+		assertThat(Coverage.of(List.of(), day(1))).isEmpty();
+	}
+
+	@Test
+	void theStartOfTheDataIsTheFirstEntryThatWasNotRemoved() {
+		Transaction july = umaPendente(corrente, "-5.00", LocalDate.of(2026, 7, 20));
+		Entry fact = july.facts().getFirst();
+		Transaction removed = july.reviseFact(fact.id(),
+				umFato(corrente, "-5.00", LocalDate.of(2026, 7, 20), EntryStatus.REMOVED), A_CLASSIFICAR);
+		List<Transaction> txs = new ArrayList<>(august);
+
+		txs.add(removed);
+		assertThat(Coverage.startOfData(corrente.id(), txs)).isEqualTo(day(1));
+		txs.set(txs.size() - 1, july);
+		assertThat(Coverage.startOfData(corrente.id(), txs)).isEqualTo(LocalDate.of(2026, 7, 20));
+		assertThat(Coverage.startOfData(corrente.id() + 1, txs)).isNull();
+	}
+
+	@Test
 	void coverageIsPerAccount() {
 		BalanceCheck other = new BalanceCheck(new BalanceAssertion(corrente.id() + 1, day(2), valor("1.00"), null),
 				valor("1.00"));

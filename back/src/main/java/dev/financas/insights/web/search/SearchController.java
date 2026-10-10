@@ -1,0 +1,59 @@
+package dev.financas.insights.web.search;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import dev.financas.insights.application.search.SearchTransactionsUseCase;
+import dev.financas.insights.application.search.SearchTransactionsUseCase.Found;
+import dev.financas.insights.domain.search.SearchLabels;
+import dev.financas.insights.domain.search.TransactionFilter;
+import dev.financas.ledger.domain.transaction.Nature;
+import dev.financas.ledger.web.transaction.TransactionView;
+
+/** A tela Transações: o período pela data da operação, com busca e filtros. */
+@RestController
+class SearchController {
+
+	private final SearchTransactionsUseCase search;
+
+	SearchController(SearchTransactionsUseCase search) {
+		this.search = search;
+	}
+
+	@GetMapping("/api/transactions/search")
+	SearchResponse search(@RequestParam LocalDate from, @RequestParam LocalDate to,
+			@RequestParam(required = false) String q, @RequestParam(required = false) Long categoryId,
+			@RequestParam(required = false) Nature nature, @RequestParam(required = false) Boolean extraordinary,
+			@RequestParam(required = false) Boolean pending) {
+		Found found = search.search(from, to, new TransactionFilter(q, categoryId, nature, extraordinary, pending));
+		return new SearchResponse(found.search().spent(), found.search()
+			.transactions()
+			.stream()
+			.map(tx -> Row.of(TransactionView.of(tx), found.labels().get(tx.id())))
+			.toList());
+	}
+
+	/**
+	 * @param spent o gasto das transações encontradas (positivo), pela regra do Mês
+	 */
+	record SearchResponse(BigDecimal spent, List<Row> transactions) {
+	}
+
+	/**
+	 * Uma transação com o que a classificação resolveu.
+	 *
+	 * @param name      o nome mostrado
+	 * @param payeeName o favorecido; nulo se não há
+	 */
+	record Row(TransactionView transaction, String name, String payeeName) {
+
+		static Row of(TransactionView transaction, SearchLabels labels) {
+			return new Row(transaction, labels == null ? null : labels.name(), labels == null ? null : labels.payeeName());
+		}
+	}
+}

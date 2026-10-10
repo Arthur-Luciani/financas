@@ -23,7 +23,8 @@ class OpeningBalanceFlowTest extends LedgerFlowTest {
 
 		assertThat(first.get("batchId").isNumber()).isTrue();
 		assertThat(first.get("anchors").get(0).get("matches").asBoolean()).isTrue();
-		assertThat(first.get("coverage").get(0).get("from").asString()).isEqualTo("2026-08-31");
+		// a abertura confere tudo desde o primeiro lançamento (ADR-0019)
+		assertThat(first.get("coverage").get(0).get("from").asString()).isEqualTo("2026-08-15");
 		JsonNode opening = opening(santander);
 		assertThat(opening.get("date").asString()).isEqualTo("2026-08-15");
 		assertThat(opening.get("natures").get(0).get("nature").asString()).isEqualTo("ADJUSTMENT");
