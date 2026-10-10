@@ -71,12 +71,22 @@ public class AnchorsUseCase {
 	 */
 	@Transactional
 	public Recorded<Anchors> record(long accountId, LocalDate date, BigDecimal balance) {
+		return record(accountId, date, balance, null);
+	}
+
+	/**
+	 * Como {@link #record(long, LocalDate, BigDecimal)}, para a âncora que uma fonte informou.
+	 *
+	 * @param sourceRecordId o registro de origem do saldo; nulo se não há
+	 */
+	@Transactional
+	public Recorded<Anchors> record(long accountId, LocalDate date, BigDecimal balance, Long sourceRecordId) {
 		return recorder.recorded(ChangeCause.ANCHOR, () -> {
 			Account account = accounts.findExisting(accountId);
 			if (!account.ref().isTracked()) {
 				throw new IllegalArgumentException("Âncora de saldo só numa conta sua acompanhada");
 			}
-			anchors.save(new BalanceAssertion(accountId, date, balance, null));
+			anchors.save(new BalanceAssertion(accountId, date, balance, sourceRecordId));
 			recorder.describe("Âncora: " + account.name() + " em " + date.format(DATE));
 			refreshOpeningBalance(account);
 			return list(accountId);

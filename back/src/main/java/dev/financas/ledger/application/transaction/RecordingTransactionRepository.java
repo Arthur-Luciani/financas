@@ -81,6 +81,11 @@ public class RecordingTransactionRepository implements TransactionRepository {
 	}
 
 	@Override
+	public Optional<Transaction> findByEntryId(long entryId) {
+		return delegate.findByEntryId(entryId);
+	}
+
+	@Override
 	public List<Transaction> findByAccount(long accountId) {
 		return delegate.findByAccount(accountId);
 	}

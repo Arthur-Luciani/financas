@@ -68,6 +68,14 @@ public class JdbcTransactionRepository implements TransactionRepository {
 	}
 
 	@Override
+	public Optional<Transaction> findByEntryId(long entryId) {
+		return load("EXISTS (SELECT 1 FROM entry x WHERE x.transaction_id = t.id AND x.id = :entry)",
+				spec -> spec.param("entry", entryId))
+			.stream()
+			.findFirst();
+	}
+
+	@Override
 	public List<Transaction> findByPeriod(LocalDate from, LocalDate to, Long accountId) {
 		String where = "t.date BETWEEN :from AND :to";
 		if (accountId != null) {

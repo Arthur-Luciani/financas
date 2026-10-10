@@ -1,0 +1,28 @@
+package dev.financas.sources.application.connection;
+
+import java.util.List;
+import java.util.NoSuchElementException;
+import java.util.Optional;
+
+import dev.financas.sources.domain.connection.Connection;
+import dev.financas.sources.domain.connection.SourceKind;
+
+/** Port das conexões, com o mapa de contas. */
+public interface ConnectionRepository {
+
+	List<Connection> findAll();
+
+	Optional<Connection> findById(long id);
+
+	/**
+	 * @throws NoSuchElementException se não existe
+	 */
+	default Connection findExisting(long id) {
+		return findById(id).orElseThrow(() -> new NoSuchElementException("A conexão " + id + " não existe"));
+	}
+
+	Optional<Connection> findByExternalId(SourceKind source, String externalId);
+
+	/** Grava a conexão e o mapa (sem id, cria). Um vínculo do mapa nunca muda depois de gravado. */
+	Connection save(Connection connection);
+}

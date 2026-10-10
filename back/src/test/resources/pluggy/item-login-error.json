@@ -1,0 +1,27 @@
+{
+  "id": "6f1d2c3b-0000-4000-8000-00000000a001",
+  "connector": {
+    "id": 200,
+    "name": "MeuPluggy",
+    "type": "PERSONAL_BANK"
+  },
+  "createdAt": "2026-10-09T01:38:48.197Z",
+  "updatedAt": "2026-10-11T01:35:30.000Z",
+  "status": "LOGIN_ERROR",
+  "executionStatus": "INVALID_CREDENTIALS",
+  "lastUpdatedAt": "2026-10-10T01:35:28.280Z",
+  "nextAutoSyncAt": null,
+  "autoSyncDisabledAt": "2026-10-11T01:35:30.000Z",
+  "consentExpiresAt": "2027-10-09T01:39:03.540Z",
+  "statusDetail": null,
+  "error": {
+    "code": "INVALID_CREDENTIALS",
+    "message": "Invalid credentials"
+  },
+  "webhookUrl": null,
+  "clientUserId": null,
+  "consecutiveFailedLoginAttempts": 1,
+  "products": ["ACCOUNTS", "TRANSACTIONS"],
+  "userAction": null,
+  "parameter": null
+}
