@@ -5,6 +5,8 @@ import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.Optional;
 import java.util.Properties;
 
@@ -43,6 +45,25 @@ public class PluggySettings {
 			return Optional.of(fromFile.strip());
 		}
 		return hasText(properties.itemId()) ? Optional.of(properties.itemId().strip()) : Optional.empty();
+	}
+
+	/**
+	 * O início do histórico (a primeira sincronização não lê antes dele): o do arquivo ({@code since}),
+	 * senão o da propriedade. Data que não se entende é ignorada, com um aviso no log.
+	 */
+	public Optional<LocalDate> since() {
+		String fromFile = file().getProperty("since");
+		String value = hasText(fromFile) ? fromFile : properties.since();
+		if (!hasText(value)) {
+			return Optional.empty();
+		}
+		try {
+			return Optional.of(LocalDate.parse(value.strip()));
+		}
+		catch (DateTimeParseException e) {
+			log.warn("Início do histórico do Pluggy ignorado (use yyyy-MM-dd): {}", value);
+			return Optional.empty();
+		}
 	}
 
 	private Properties file() {

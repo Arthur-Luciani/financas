@@ -26,7 +26,8 @@ public final class OpeningBalance {
 
 	/**
 	 * A transação de abertura da conta para a âncora, datada no primeiro dia em que a conta tem
-	 * lançamento (ou no da âncora, se for antes), e nunca depois do encerramento.
+	 * lançamento (ou no da âncora, se for antes), ou no dia em que o Cofre passou a acompanhá-la
+	 * ({@code openedOn}, o início do histórico) se ele vem antes; nunca depois do encerramento.
 	 *
 	 * @param transactions as transações da conta <b>sem</b> a abertura atual, se houver: quem
 	 *                     chama sabe qual é, e a substitui pelo resultado (ou a apaga, se vazio)
@@ -50,6 +51,10 @@ public final class OpeningBalance {
 			.filter(day -> day.isBefore(anchor.date()))
 			.min(LocalDate::compareTo)
 			.orElse(anchor.date());
+		// a conta acompanhada desde uma data (o início do histórico): o saldo de abertura é o desse dia
+		if (account.openedOn() != null && account.openedOn().isBefore(date)) {
+			date = account.openedOn();
+		}
 		if (account.closedOn() != null && date.isAfter(account.closedOn())) {
 			date = account.closedOn();
 		}

@@ -101,16 +101,16 @@ public class SyncApplier {
 
 	@Transactional
 	public SyncResult apply(Connection connection, SourceItem item, List<Fetched<SourceAccount>> sourceAccounts,
-			List<AccountFetch> fetches, LocalDate snapshotDay) {
+			List<AccountFetch> fetches, LocalDate snapshotDay, LocalDate since) {
 		Recorded<SyncResult> recorded = recorder.recorded(ChangeCause.SYNC,
-				() -> applyInBatch(connection, item, sourceAccounts, fetches, snapshotDay));
+				() -> applyInBatch(connection, item, sourceAccounts, fetches, snapshotDay, since));
 		return recorded.value().withBatchId(recorded.batchId());
 	}
 
 	private SyncResult applyInBatch(Connection connection, SourceItem item, List<Fetched<SourceAccount>> sourceAccounts,
-			List<AccountFetch> fetches, LocalDate snapshotDay) {
+			List<AccountFetch> fetches, LocalDate snapshotDay, LocalDate since) {
 		Instant now = clock.instant();
-		Connection current = connections.save(mapAccounts(connection.observed(item), sourceAccounts));
+		Connection current = connections.save(mapAccounts(connection.observed(item), sourceAccounts, fetches, since));
 		Tally tally = new Tally();
 		List<AccountAnchor> anchored = new ArrayList<>();
 		for (AccountFetch fetch : fetches) {
@@ -137,23 +137,34 @@ public class SyncApplier {
 	}
 
 	/** Conta nova no mapa: a acompanhada ganha uma conta no Livro; as outras ficam ignoradas. */
-	private Connection mapAccounts(Connection connection, List<Fetched<SourceAccount>> sourceAccounts) {
+	/**
+	 * Liga as contas novas da fonte ao Livro. Com o início do histórico escolhido, a conta criada é
+	 * acompanhada desde o começo da janela lida (o saldo de abertura fica nesse dia).
+	 */
+	private Connection mapAccounts(Connection connection, List<Fetched<SourceAccount>> sourceAccounts,
+			List<AccountFetch> fetches, LocalDate since) {
 		Connection current = connection;
 		List<SourceAccount> translated = sourceAccounts.stream()
 			.map(Fetched::translated)
 			.filter(Objects::nonNull)
 			.toList();
 		for (SourceAccount account : connection.unlinked(translated)) {
-			Long accountId = Connection.tracks(account) ? createLedgerAccount(account).id() : null;
+			LocalDate openedOn = since == null ? null
+					: fetches.stream()
+						.filter(fetch -> fetch.account().externalId().equals(account.externalId()))
+						.map(fetch -> fetch.window().from())
+						.findFirst()
+						.orElse(null);
+			Long accountId = Connection.tracks(account) ? createLedgerAccount(account, openedOn).id() : null;
 			current = current.linked(account, accountId);
 		}
 		return current;
 	}
 
-	private Account createLedgerAccount(SourceAccount account) {
+	private Account createLedgerAccount(SourceAccount account, LocalDate openedOn) {
 		String name = AccountNames.suggest(account, accounts.findAll().stream().map(Account::name).toList());
 		return createAccount.execute(new CreateAccountUseCase.Command(name, AccountType.CHECKING, null, null,
-				account.institution(), account.number(), null))
+				account.institution(), account.number(), openedOn))
 			.value();
 	}
 
