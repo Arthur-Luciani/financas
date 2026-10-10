@@ -348,3 +348,48 @@ h1 {
   flex: 1;
   min-width: 0;
 }
+
+/* sugestoes de juncao */
+.join {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 18px;
+}
+
+.join-question {
+  font-weight: 600;
+}
+
+.join-leg {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: var(--text-sm);
+  color: var(--ink-body);
+}
+
+.join-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* receitas, despesas e contas suas, fora do grupo principal */
+.other-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.other-title {
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
+  margin-right: 4px;
+}
+
+.chip-small {
+  padding: 4px 10px;
+  font-size: var(--text-sm);
+}

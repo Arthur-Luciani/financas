@@ -1,7 +1,8 @@
 # ADR-0011: Base visual do front, esconder valores, movimento e a tela Conta
 
 ## Status
-Aceito (2026-10-02). Registra decisões tomadas em rodadas curtas, uma por commit
+Aceito (2026-10-02). Os itens 1 a 3 continuam valendo; o item 4 (a Conta) e o "A fazer" da casca
+mudaram com o app novo (ADR-0020). Registra decisões tomadas em rodadas curtas, uma por commit
 (`574a265` a `d1139dd`), depois da sidebar nova (`docs/prototipo-3/`, revisão no ADR-0008).
 
 ## Contexto

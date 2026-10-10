@@ -21,8 +21,8 @@ export function formatMoneyRaw(value: number): string {
 }
 
 /**
- * Esconde os valores de um texto pronto (resumo do historico vindo do backend, linhas do
- * extrato): "Regra de X: R$ 55,00" -> "Regra de X: R$ ••••". Sem esconder, devolve igual.
+ * Esconde os valores de um texto pronto (resumo do historico vindo do backend, registros
+ * de origem): "Regra de X: R$ 55,00" -> "Regra de X: R$ ••••". Sem esconder, devolve igual.
  */
 export function maskAmounts(text: string): string {
   return valuesHidden() ? text.replace(/\d{1,3}(?:\.\d{3})*,\d{2}/g, HIDDEN_AMOUNT) : text;
@@ -68,4 +68,17 @@ export function capitalize(text: string): string {
 export function formatDayMonth(isoDate: string): string {
   const [, month, day] = isoDate.split('-');
   return `${day}/${month}`;
+}
+
+/** Com o sinal quando ele importa (saldo negativo, diferença): -10 -> "−R$ 10,00". */
+export function formatSignedBrl(value: number): string {
+  return (value < 0 ? '−' : '') + formatBrl(value);
+}
+
+const dayMonthTime = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+
+/** Um instante no fuso do navegador: "10/10 às 09:34". */
+export function formatDateTime(iso: string): string {
+  const parts = Object.fromEntries(dayMonthTime.formatToParts(new Date(iso)).map((p) => [p.type, p.value]));
+  return `${parts['day']}/${parts['month']} às ${parts['hour']}:${parts['minute']}`;
 }

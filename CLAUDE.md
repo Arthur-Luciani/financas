@@ -18,6 +18,7 @@ em partida dobrada, com as fontes (Pluggy) separadas do domínio. Até o corte (
 | Banco | `~/.financas/financas.db`, migrações `db/migration` | `~/.financas/cofre.db`, migrações `db/cofre` |
 | Porta | 8081 | 8082 (dev) |
 | Fonte de dados | PDF do Santander | Pluggy (Open Finance) |
+| Front | sem tela desde a R6 (jar anterior em `~/.financas/financas-v0.jar`) | `front/`, contrato em `front/src/app/api/` (ADR-0020) |
 
 **O app atual é referência de lógica, não de estrutura** (`docs/plan/referencia-v1.md`). Só
 recebe correção se algo quebrar em uso.

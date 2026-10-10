@@ -5,8 +5,8 @@ import { OverviewStore } from '../overview/overview-store';
 import { formatPeriod } from './format';
 
 /**
- * Seletor dos ultimos meses com dados (e dos buracos, com um ponto), para as telas por
- * mes. Cada botao leva a `<base>/<mes>` (ex.: /mes/2026-08, /transacoes/2026-08).
+ * Seletor dos ultimos meses com dados (sem cobertura, ponto cheio; parcial, ponto vazado), para
+ * as telas por mes. Cada botao leva a `<base>/<mes>` (ex.: /mes/2026-08, /transacoes/2026-08).
  */
 @Component({
   selector: 'app-month-switcher',
@@ -16,8 +16,10 @@ import { formatPeriod } from './format';
       <nav class="months">
         @for (m of months(); track m.period) {
           <a [routerLink]="[base(), m.period]" [class.on]="m.period === current()">
-            @if (!m.imported) {
-              <span class="missing-dot" title="Extrato não importado"></span>
+            @if (m.coverage === 'NONE') {
+              <span class="missing-dot" title="Sem dados do banco"></span>
+            } @else if (m.coverage === 'PARTIAL') {
+              <span class="missing-dot partial" title="Só parte do mês conferida com o banco"></span>
             }
             {{ label(m.period) }}
           </a>
@@ -60,6 +62,10 @@ import { formatPeriod } from './format';
       border-radius: 50%;
       background: var(--warn-dot);
     }
+    .missing-dot.partial {
+      background: transparent;
+      border: 1.5px solid var(--warn-dot);
+    }
   `,
 })
 export class MonthSwitcher {
@@ -70,7 +76,7 @@ export class MonthSwitcher {
   /** mes selecionado ("2026-08") */
   readonly current = input<string | null>(null);
 
-  /** os ultimos 6 meses (importados e buracos) */
+  /** os ultimos 6 meses (com e sem cobertura) */
   protected readonly months = computed(() => (this.overview.overview()?.months ?? []).slice(-6));
   protected readonly label = formatPeriod;
 }

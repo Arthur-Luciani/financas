@@ -1,4 +1,4 @@
-import { Rule } from '../transaction/transaction-api';
+import { Rule } from '../api/types';
 import { RuleForm, emptyForm, formOf, ruleOf } from './rule-form';
 
 const NORDEN: Rule = {
@@ -10,14 +10,16 @@ const NORDEN: Rule = {
   counterpartyText: 'NORDEN',
   descriptionOp: null,
   descriptionText: null,
-  kinds: ['DEBIT_CARD'],
+  channels: ['DEBIT'],
   direction: 'OUT',
   amountMin: 10,
   amountMax: 60,
   dayMin: null,
   dayMax: null,
+  accountId: 1,
+  document: '12345678000190',
   title: 'Norden',
-  categoryId: 2,
+  counterAccountId: 2,
   extraordinary: false,
 };
 
@@ -28,17 +30,50 @@ function form(change: Partial<RuleForm>): RuleForm {
 describe('formulário de regra', () => {
   it('ida e volta: a regra vira formulário e o formulário volta a ser a mesma regra', () => {
     const f = formOf(NORDEN);
-    expect([f.payeeOp, f.payeeText, f.amountOp, f.amountA, f.amountB]).toEqual(['CONTAINS', 'NORDEN', 'between', '10,00', '60,00']);
+    expect([f.payeeOp, f.payeeText, f.amountOp, f.amountA, f.amountB, f.accountId, f.document]).toEqual([
+      'CONTAINS',
+      'NORDEN',
+      'between',
+      '10,00',
+      '60,00',
+      1,
+      '12345678000190',
+    ]);
     const back = ruleOf(f, 7);
     expect('rule' in back && back.rule).toEqual({ ...NORDEN, priority: null });
   });
 
-  it('normaliza os textos e lê dia, tipo e favorecido cadastrado', () => {
+  it('normaliza os textos e lê dia, meio, conta, documento e favorecido cadastrado', () => {
     const r = ruleOf(
-      form({ payeeOp: 'payee', payeeId: 3, descriptionOp: 'CONTAINS', descriptionText: 'pix enviado', withDay: true, dayA: '1', dayB: '10', kinds: ['PIX_SENT'], categoryId: 6 }),
+      form({
+        payeeOp: 'payee',
+        payeeId: 3,
+        descriptionOp: 'CONTAINS',
+        descriptionText: 'pix enviado',
+        withDay: true,
+        dayA: '1',
+        dayB: '10',
+        channels: ['PIX'],
+        accountId: 1,
+        document: '12.345.678/0001-90',
+        counterAccountId: 6,
+      }),
       null,
     );
-    expect('rule' in r && [r.rule.payeeId, r.rule.descriptionText, r.rule.dayMin, r.rule.dayMax, r.rule.kinds]).toEqual([3, 'PIX ENVIADO', 1, 10, ['PIX_SENT']]);
+    expect('rule' in r && [r.rule.payeeId, r.rule.descriptionText, r.rule.dayMin, r.rule.dayMax, r.rule.channels, r.rule.accountId, r.rule.document]).toEqual([
+      3,
+      'PIX ENVIADO',
+      1,
+      10,
+      ['PIX'],
+      1,
+      '12345678000190',
+    ]);
+  });
+
+  it('o documento sozinho já separa (qualquer favorecido com aquele CPF/CNPJ)', () => {
+    const r = ruleOf(form({ document: '123.456.789-00', counterAccountId: 6 }), null);
+    expect('rule' in r && r.rule.document).toBe('12345678900');
   });
 
   it('o que impede salvar', () => {
@@ -46,14 +81,15 @@ describe('formulário de regra', () => {
       const r = ruleOf(f, null);
       return 'error' in r ? r.error : '';
     };
-    expect(error(form({ categoryId: 6 }))).toContain('qualquer favorecido');
-    expect(error(form({ direction: '', categoryId: 6 }))).toContain('pelo menos uma condição');
-    expect(error(form({ payeeOp: 'payee', categoryId: 6 }))).toBe('Escolha o favorecido.');
-    expect(error(form({ payeeOp: 'CONTAINS', payeeText: 'ab', categoryId: 6 }))).toContain('3 letras');
+    expect(error(form({ counterAccountId: 6 }))).toContain('qualquer favorecido');
+    expect(error(form({ direction: '', counterAccountId: 6 }))).toContain('pelo menos uma condição');
+    expect(error(form({ payeeOp: 'payee', counterAccountId: 6 }))).toBe('Escolha o favorecido.');
+    expect(error(form({ payeeOp: 'CONTAINS', payeeText: 'ab', counterAccountId: 6 }))).toContain('3 letras');
     expect(error(form({ payeeOp: 'CONTAINS', payeeText: 'norden' }))).toContain('nome, uma categoria');
-    expect(error(form({ amountOp: 'between', amountA: '70', amountB: '50', categoryId: 6 }))).toContain('maior');
-    expect(error(form({ withDay: true, dayA: '40', dayB: '41', categoryId: 6 }))).toContain('entre 1 e 31');
-    // so marcar extraordinario ja e um resultado
+    expect(error(form({ amountOp: 'between', amountA: '70', amountB: '50', counterAccountId: 6 }))).toContain('maior');
+    expect(error(form({ withDay: true, dayA: '40', dayB: '41', counterAccountId: 6 }))).toContain('entre 1 e 31');
+    expect(error(form({ document: 'abc', counterAccountId: 6 }))).toContain('documento');
+    // só marcar extraordinário já é um resultado
     expect(error(form({ amountOp: 'min', amountA: '500', extraordinary: true }))).toBe('');
   });
 });

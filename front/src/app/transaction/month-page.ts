@@ -2,6 +2,10 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
+import { AccountStore } from '../account/account-store';
+import { InsightsApi } from '../api/insights-api';
+import { Month, MonthGroup, MonthLine, Trends } from '../api/types';
+import { centsSum } from '../ledger/transactions';
 import { OverviewStore } from '../overview/overview-store';
 import { capitalize, formatBrl, formatDayMonth, formatMoney, formatPeriod, monthName } from '../shared/format';
 import { MonthSwitcher } from '../shared/month-switcher';
@@ -9,22 +13,20 @@ import { EmptyState } from '../shared/ui/empty-state';
 import { Money } from '../shared/ui/money';
 import { PageHeader } from '../shared/ui/page-header';
 import { SegmentOption, Segmented } from '../shared/ui/segmented';
-import { Tag } from '../shared/ui/tag';
-import { ImportDialogStore } from '../statement/import-dialog';
-import { KIND_LABELS, MonthSummary, Transaction, TransactionApi, payee, renamedFrom } from './transaction-api';
-import { TransactionDrawerStore } from './transaction-drawer';
 import { Skeleton } from '../shared/ui/skeleton';
-import { TrendApi, Trends } from '../trend/trend-api';
-import { highlightText, highlights, previousImported } from '../trend/trends';
+import { Tag } from '../shared/ui/tag';
+import { highlightText, highlights, previousCovered } from '../trend/trends';
+import { TransactionDrawerStore } from './transaction-drawer';
 
 /** Tons das categorias na barra empilhada, do maior gasto para o menor. */
 const SHADES = [1, 2, 3, 4, 5, 6, 7].map((i) => `var(--chart-${i})`);
 const UNCATEGORIZED = 'var(--chart-uncategorized)';
 
 /**
- * A tela inicial: para onde foi o dinheiro no mes. Tarefas do mes (revisar, importar),
- * gasto do dia a dia com a barra por categoria, entradas e saldo, e o detalhe por
- * categoria/subcategoria. Clicar numa transacao abre a sidebar de correcao.
+ * Para onde foi o dinheiro no mês (pela data da operação): o gasto do dia a dia com a barra por
+ * categoria, os extraordinários, as entradas por categoria, o "Sobrou" e o detalhe por
+ * categoria e subcategoria. Transferências e estornos ficam fora; o reembolso abate o gasto da
+ * categoria. Clicar numa transação abre a sidebar de correção.
  */
 @Component({
   selector: 'app-month-page',
@@ -33,25 +35,24 @@ const UNCATEGORIZED = 'var(--chart-uncategorized)';
   styleUrl: './month-page.css',
 })
 export class MonthPage {
-  /** "Dia a dia | Com extraordinarios" (visao das categorias) */
+  /** "Dia a dia | Com extraordinários" (visão das categorias) */
   protected readonly spendViews: SegmentOption<'daily' | 'all'>[] = [
     { id: 'daily', label: 'Dia a dia' },
     { id: 'all', label: 'Com extraordinários' },
   ];
 
-  private readonly api = inject(TransactionApi);
-  private readonly trendApi = inject(TrendApi);
+  private readonly api = inject(InsightsApi);
   private readonly router = inject(Router);
   protected readonly overview = inject(OverviewStore);
-  protected readonly importDialog = inject(ImportDialogStore);
+  protected readonly accounts = inject(AccountStore);
   protected readonly drawer = inject(TransactionDrawerStore);
 
-  /** Parametro de rota `:period` ("2026-08"); sem ele, o ultimo mes importado. */
+  /** Parâmetro de rota `:period` ("2026-08"); sem ele, o último mês com dado. */
   readonly period = input<string>();
 
-  protected readonly month = computed(() => this.period() ?? this.overview.overview()?.latest ?? null);
-  protected readonly summary = signal<MonthSummary | null>(null);
-  /** Os 6 meses ate este, para os destaques (ADR-0013, item 7). */
+  protected readonly month = computed(() => this.period() ?? this.overview.lastMonth());
+  protected readonly summary = signal<Month | null>(null);
+  /** Os 6 meses até este, para os destaques (ADR-0013, item 7). */
   private readonly trends = signal<Trends | null>(null);
   protected readonly loading = signal(true);
   protected readonly withExtraordinary = signal(false);
@@ -62,43 +63,36 @@ export class MonthPage {
     const m = this.month();
     return m ? formatPeriod(m) : 'Cofre';
   });
-  protected readonly missing = computed(() => {
-    const m = this.month();
-    return !!m && this.overview.isMissing(m);
-  });
-  protected readonly nothingImported = computed(() => this.overview.overview()?.latest === null);
+  /** Nada chegou do banco ainda. */
+  protected readonly noData = computed(() => this.overview.loaded() && this.overview.lastMonth() === null);
   protected readonly isEmpty = computed(() => {
     const s = this.summary();
-    return !!s && s.categories.length === 0 && s.incomes.length === 0 && s.pendingCount === 0;
+    return !!s && s.spending.length === 0 && s.incomes.length === 0 && s.pendingCount === 0;
   });
 
   protected readonly pending = computed(() => {
     const m = this.month();
     return m ? this.overview.pendingIn(m) : null;
   });
-  /** Mes fechado mais recente ainda sem extrato (depois do ultimo importado). */
-  protected readonly nextImport = computed(() => {
-    const o = this.overview.overview();
-    const next = o?.toImport.at(-1);
-    return next && (!o?.latest || next > o.latest) ? next : null;
-  });
 
-  protected readonly extraordinaries = computed(() =>
-    (this.summary()?.categories ?? [])
-      .flatMap((g) => g.parts.flatMap((p) => p.transactions))
-      .filter((t) => t.extraordinary),
-  );
-
-  /** Quanto foi extraordinario no mes (0 se nada). */
+  /** Quanto foi extraordinário no mês (0 se nada). */
   protected readonly extraordinaryTotal = computed(() => {
     const s = this.summary();
-    return s ? s.spent - s.spentWithoutExtraordinary : 0;
+    return s ? centsSum([s.spent.total, -s.spent.dayToDay]) : 0;
+  });
+
+  protected readonly hasExtraordinary = computed(() => this.extraordinaryTotal() !== 0);
+
+  /** O que sobrou no dia a dia: entradas − gasto sem os extraordinários. */
+  protected readonly leftDayToDay = computed(() => {
+    const s = this.summary();
+    return s ? centsSum([s.income, -s.spent.dayToDay]) : 0;
   });
 
   /**
-   * A cor de cada categoria, fixa no mes: pela ordem do gasto do dia a dia (a maior leva a
-   * primeira cor), e as que so tem extraordinario vem depois. A faixa do gasto e as barras
-   * "Por categoria" usam a mesma, com ou sem extraordinarios.
+   * A cor de cada categoria, fixa no mês: pela ordem do gasto do dia a dia (a maior leva a
+   * primeira cor), e as que só têm extraordinário vêm depois. A faixa do gasto e as barras "Por
+   * categoria" usam a mesma, com ou sem extraordinários.
    */
   private readonly colors = computed(() => {
     const map = new Map<number | null, string>();
@@ -107,51 +101,50 @@ export class MonthPage {
       return map;
     }
     let shade = 0;
-    [...s.categories]
-      .sort((a, b) => b.totalWithoutExtraordinary - a.totalWithoutExtraordinary || b.total - a.total)
-      .forEach((g) => map.set(g.categoryId, g.categoryId === null ? UNCATEGORIZED : SHADES[Math.min(shade++, SHADES.length - 1)]));
+    [...s.spending]
+      .sort((a, b) => b.totals.dayToDay - a.totals.dayToDay || b.totals.total - a.totals.total)
+      .forEach((g) => map.set(g.accountId, g.accountId === null ? UNCATEGORIZED : SHADES[Math.min(shade++, SHADES.length - 1)]));
     return map;
   });
 
-  /** Faixa do gasto do dia a dia por categoria (acompanha o numero grande, que e o dia a dia). */
+  /** Faixa do gasto do dia a dia por categoria (acompanha o número grande, que é o dia a dia). */
   protected readonly segments = computed(() => {
     const s = this.summary();
-    const base = s?.spentWithoutExtraordinary ?? 0;
+    const base = s?.spent.dayToDay ?? 0;
     if (!s || base <= 0) {
       return [];
     }
     const colors = this.colors();
-    return s.categories
-      .map((g) => ({ g, value: g.totalWithoutExtraordinary }))
+    return s.spending
+      .map((g) => ({ g, value: g.totals.dayToDay }))
       .filter((x) => x.value > 0)
       .sort((a, b) => b.value - a.value)
       .map(({ g, value }) => {
-        const color = colors.get(g.categoryId) ?? UNCATEGORIZED;
+        const color = colors.get(g.accountId) ?? UNCATEGORIZED;
         return {
-          name: g.name,
+          key: String(g.accountId),
+          name: this.groupName(g),
           value,
           share: Math.round((value / base) * 100),
           color,
-          swatch: g.categoryId === null ? 'var(--ink-faint)' : color,
+          swatch: g.accountId === null ? 'var(--ink-faint)' : color,
         };
       });
   });
 
-  /** Entradas: cada salario/Pix recebido numa linha, rendimentos somados numa so. */
-  protected readonly incomeRows = computed(() => {
-    const incomes = this.summary()?.incomes ?? [];
-    const yields = incomes.filter((t) => t.kind === 'INVESTMENT_YIELD');
-    const rows = incomes
-      .filter((t) => t.kind !== 'INVESTMENT_YIELD')
-      .map((t) => ({ label: `${formatDayMonth(t.date)} · ${payee(t)}`, value: t.amount }));
-    if (yields.length > 0) {
-      rows.push({
-        label: `Rendimentos · ${yields.length} lançamento${yields.length > 1 ? 's' : ''}`,
-        value: yields.reduce((sum, t) => sum + t.amount, 0),
-      });
-    }
-    return rows;
-  });
+  /** Entradas por categoria (Receitas, Rendimentos, Salário…), da maior para a menor. */
+  protected readonly incomeRows = computed(() =>
+    [...(this.summary()?.incomes ?? [])]
+      .sort((a, b) => b.totals.total - a.totals.total)
+      .map((g) => {
+        const count = g.parts.reduce((n, p) => n + p.lines.length, 0);
+        return {
+          key: String(g.accountId),
+          label: `${this.groupName(g)} · ${count} ${count === 1 ? 'lançamento' : 'lançamentos'}`,
+          value: g.totals.total,
+        };
+      }),
+  );
 
   protected readonly bars = computed(() => {
     const s = this.summary();
@@ -159,9 +152,9 @@ export class MonthPage {
       return [];
     }
     const all = this.withExtraordinary();
-    const base = all ? s.spent : s.spentWithoutExtraordinary;
-    const rows = s.categories
-      .map((g) => ({ group: g, value: all ? g.total : g.totalWithoutExtraordinary }))
+    const base = all ? s.spent.total : s.spent.dayToDay;
+    const rows = s.spending
+      .map((g) => ({ group: g, name: this.groupName(g), value: all ? g.totals.total : g.totals.dayToDay }))
       .filter((r) => r.value !== 0)
       .sort((a, b) => b.value - a.value);
     const max = rows.length ? Math.max(...rows.map((r) => r.value)) : 1;
@@ -169,46 +162,46 @@ export class MonthPage {
     return rows.map((r) => {
       const parts = r.group.parts
         .map((p) => ({
-          part: p,
-          key: `${r.group.categoryId}|${p.subcategoryId}`,
-          value: all ? p.total : p.totalWithoutExtraordinary,
-          transactions: all ? p.transactions : p.transactions.filter((t) => !t.extraordinary),
+          name: p.accountId === null ? 'Geral' : (this.accounts.get(p.accountId)?.name ?? ''),
+          key: `${r.group.accountId}|${p.accountId}`,
+          accountId: p.accountId,
+          value: all ? p.totals.total : p.totals.dayToDay,
+          lines: all ? p.lines : p.lines.filter((l) => !l.extraordinary),
         }))
-        .filter((p) => p.transactions.length > 0)
+        .filter((p) => p.lines.length > 0)
         .sort((a, b) => b.value - a.value);
       const partMax = parts.length ? Math.max(...parts.map((p) => p.value)) : 1;
       return {
         ...r,
-        color: colors.get(r.group.categoryId) ?? UNCATEGORIZED,
+        color: colors.get(r.group.accountId) ?? UNCATEGORIZED,
         width: Math.max(0, (r.value / max) * 100),
         share: base > 0 ? Math.round((r.value / base) * 100) : 0,
         parts: parts.map((p) => ({ ...p, width: partMax > 0 ? Math.max(0, (p.value / partMax) * 100) : 0 })),
-        count: parts.reduce((n, p) => n + p.transactions.length, 0),
-        /** so mostra o nivel de subcategoria quando ha alguma subcategoria usada */
-        showParts: parts.some((p) => p.part.subcategoryId !== null),
+        count: parts.reduce((n, p) => n + p.lines.length, 0),
+        /** só mostra o nível de subcategoria quando há alguma subcategoria usada */
+        showParts: parts.some((p) => p.accountId !== null),
       };
     });
   });
 
   /**
-   * O que fugiu do normal neste mes, no dia a dia: ate 3 categorias com variacao relevante
-   * contra a media dos meses anteriores.
+   * O que fugiu do normal neste mês, no dia a dia: até 3 categorias com variação relevante contra
+   * a média dos meses anteriores cobertos.
    */
   protected readonly highlights = computed(() => {
     const t = this.trends();
     if (!t || t.to !== this.month()) {
       return [];
     }
-    const previous = previousImported(t, monthName);
+    const previous = previousCovered(t, monthName);
     return highlights(t, 'daily').map((h) => ({
       ...h,
+      name: this.accounts.label(h.accountId),
       text: highlightText(h.comparison, previous),
       up: h.comparison.isNew || (h.comparison.diff ?? 0) > 0,
     }));
   });
 
-  protected readonly payee = payee;
-  protected readonly renamedFrom = renamedFrom;
   protected readonly brl = formatBrl;
   protected readonly money = formatMoney;
   protected readonly dayMonth = formatDayMonth;
@@ -216,8 +209,9 @@ export class MonthPage {
   protected readonly capitalize = capitalize;
 
   constructor() {
-    // recarrega o resumo quando o mes muda e sempre que a visao geral muda (import,
-    // revisao, correcao chamam overview.refresh())
+    this.accounts.ensureLoaded();
+    // recarrega o resumo quando o mês muda e sempre que a visão geral muda (revisão, correção,
+    // sincronização e desfazer chamam overview.refresh())
     effect((onCleanup) => {
       const month = this.month();
       this.overview.overview();
@@ -225,11 +219,11 @@ export class MonthPage {
         this.loading.set(!this.overview.loaded());
         return;
       }
-      const s = this.api.summary(month).subscribe((summary) => {
+      const s = this.api.month(month).subscribe((summary) => {
         this.summary.set(summary);
         this.loading.set(false);
       });
-      const t = this.trendApi.get(month, 6).subscribe((trends) => this.trends.set(trends));
+      const t = this.api.trends(6, month).subscribe((trends) => this.trends.set(trends));
       onCleanup(() => {
         s.unsubscribe();
         t.unsubscribe();
@@ -237,9 +231,13 @@ export class MonthPage {
     });
   }
 
-  /** Tipado para o `ng-template` da linha de transacao (onde o contexto e `any`). */
-  protected kindLabel(t: Transaction): string {
-    return KIND_LABELS[t.kind];
+  protected groupName(g: MonthGroup): string {
+    return this.accounts.categoryLabel(g.accountId);
+  }
+
+  /** Tipado para o `ng-template` da linha (onde o contexto é `any`). */
+  protected line(l: MonthLine): MonthLine {
+    return l;
   }
 
   protected review(): void {
@@ -247,8 +245,8 @@ export class MonthPage {
     void this.router.navigate(m ? ['/revisar', m] : ['/revisar']);
   }
 
-  protected toggleGroup(categoryId: number | null): void {
-    this.openGroup.set(this.openGroup() === categoryId ? undefined : categoryId);
+  protected toggleGroup(accountId: number | null): void {
+    this.openGroup.set(this.openGroup() === accountId ? undefined : accountId);
     this.openPart.set(null);
   }
 

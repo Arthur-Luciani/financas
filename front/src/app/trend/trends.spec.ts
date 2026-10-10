@@ -1,93 +1,92 @@
-import { Amount, TrendCategory, Trends } from './trend-api';
-import { baseLabel, changeLabel, compare, highlightText, highlights, sortedCategories } from './trends';
+import { CategoryTrend, Comparison, Totals, TrendMonth, Trends } from '../api/types';
+import { baseLabel, changeLabel, comparisonOf, highlightText, highlights, pick, previousCovered, sortedCategories } from './trends';
 
-const a = (total: number, daily = total): Amount => ({ total, daily });
+const t = (total: number, dayToDay = total): Totals => ({ total, dayToDay });
 
-function category(categoryId: number | null, name: string, values: (Amount | null)[]): TrendCategory {
-  return { categoryId, name, values, parts: [], payees: [] };
+function comparison(over: Partial<Comparison> = {}): Comparison {
+  return { last: 150, average: 100, baseMonths: 3, diff: 50, change: 0.5, isNew: false, relevant: true, ...over };
 }
 
-function trends(categories: TrendCategory[]): Trends {
-  return { to: '2026-08', months: [], categories };
+const FLAT = comparison({ last: 100, diff: 0, change: 0, relevant: false });
+
+function category(accountId: number | null, values: (Totals | null)[], over: Partial<CategoryTrend> = {}): CategoryTrend {
+  return { accountId, values, total: FLAT, dayToDay: FLAT, parts: [], payees: [], ...over };
+}
+
+function month(period: string, coverage: TrendMonth['coverage'] = 'COVERED'): TrendMonth {
+  return { period, coverage, inProgress: false, spent: t(0), income: 0, left: 0, pendingCount: 0, provisionalCount: 0 };
+}
+
+function trends(categories: CategoryTrend[], months: TrendMonth[] = []): Trends {
+  return { to: '2026-08', months, categories };
 }
 
 describe('tendências', () => {
-  it('compara o último mês com a média dos anteriores com extrato (sem gasto conta zero)', () => {
-    const c = compare([a(100), null, a(0), a(200), a(150)], 'all');
-    expect(c.average).toBe(100);
-    expect(c.baseMonths).toBe(3);
-    expect(c.last).toBe(150);
-    expect(c.diff).toBe(50);
-    expect(c.change).toBe(0.5);
-    expect(c.relevant).toBe(true);
-    expect(changeLabel(c)).toBe('↑ 50%');
+  it('o valor e a comparação da visão escolhida (dia a dia sem os extraordinários)', () => {
+    const c = category(1, [t(9859, 400)], { total: comparison(), dayToDay: FLAT });
+
+    expect(pick(t(9859, 400), 'all')).toBe(9859);
+    expect(pick(t(9859, 400), 'daily')).toBe(400);
+    expect(pick(null, 'daily')).toBeNull();
+    expect(comparisonOf(c, 'all').relevant).toBe(true);
+    expect(comparisonOf(c, 'daily').relevant).toBe(false);
   });
 
-  it('o dia a dia deixa o extraordinário de fora', () => {
-    // a bateria de R$ 9.459 em agosto: com extraordinários dispara, no dia a dia não
-    const values = [a(400), a(420), a(9859, 400)];
-    expect(compare(values, 'all').relevant).toBe(true);
-    expect(compare(values, 'daily').relevant).toBe(false);
-    expect(changeLabel(compare(values, 'daily'))).toBe('↓ 2%');
-  });
-
-  it('só é relevante com 20% e R$ 50 juntos', () => {
-    // 30% mas só R$ 30
-    expect(compare([a(100), a(130)], 'all').relevant).toBe(false);
-    // R$ 100 mas só 5%
-    expect(compare([a(2000), a(2100)], 'all').relevant).toBe(false);
-    // caiu 40% e R$ 200
-    const down = compare([a(500), a(300)], 'all');
-    expect(down.relevant).toBe(true);
-    expect(changeLabel(down)).toBe('↓ 40%');
-  });
-
-  it('sem mês anterior não compara; categoria que só aparece agora é "nova"', () => {
-    const alone = compare([a(80)], 'all');
-    expect(alone.average).toBeNull();
-    expect(alone.relevant).toBe(false);
-    expect(changeLabel(alone)).toBe('—');
-    expect(baseLabel(alone, null)).toBe('');
-
-    const fresh = compare([a(0), a(0), a(120)], 'all');
-    expect(fresh.isNew).toBe(true);
-    expect(fresh.relevant).toBe(true);
-    expect(changeLabel(fresh)).toBe('nova');
-
-    // último mês sem extrato: nada a comparar
-    expect(compare([a(80), null], 'all').last).toBeNull();
+  it('rótulo da variação', () => {
+    expect(changeLabel(comparison())).toBe('↑ 50%');
+    expect(changeLabel(comparison({ change: -0.4, diff: -200 }))).toBe('↓ 40%');
+    expect(changeLabel(comparison({ isNew: true, change: null }))).toBe('nova');
+    expect(changeLabel(comparison({ change: null, average: null }))).toBe('—');
+    expect(changeLabel(comparison({ change: 0.001 }))).toBe('=');
   });
 
   it('a base diz quantos meses entraram, ou o nome do mês quando é um só', () => {
-    expect(baseLabel(compare([a(1), a(2), a(3)], 'all'), 'julho')).toBe('média de 2 meses');
-    expect(baseLabel(compare([a(1), a(2)], 'all'), 'julho')).toBe('julho');
+    expect(baseLabel(comparison({ baseMonths: 2 }), 'julho')).toBe('média de 2 meses');
+    expect(baseLabel(comparison({ baseMonths: 1 }), 'julho')).toBe('julho');
+    expect(baseLabel(comparison({ baseMonths: 0 }), null)).toBe('');
   });
 
   it('ordena pelo gasto na janela, na visão escolhida, com "Sem categoria" por último', () => {
-    const t = trends([
-      category(null, 'Sem categoria', [a(900), a(900)]),
-      category(1, 'Mercado', [a(300), a(300)]),
-      category(2, 'Lazer', [a(100), a(9000, 100)]),
-      category(3, 'Só extraordinário', [a(0), a(500, 0)]),
+    const list = trends([
+      category(null, [t(900), t(900)]),
+      category(1, [t(300), t(300)]),
+      category(2, [t(100), t(9000, 100)]),
+      category(3, [t(0), t(500, 0)]),
     ]);
-    expect(sortedCategories(t, 'all').map((c) => c.name)).toEqual(['Lazer', 'Mercado', 'Só extraordinário', 'Sem categoria']);
-    expect(sortedCategories(t, 'daily').map((c) => c.name)).toEqual(['Mercado', 'Lazer', 'Sem categoria']);
+
+    expect(sortedCategories(list, 'all').map((c) => c.accountId)).toEqual([2, 1, 3, null]);
+    expect(sortedCategories(list, 'daily').map((c) => c.accountId)).toEqual([1, 2, null]);
+  });
+
+  it('o mês sem cobertura (nulo) não soma na janela', () => {
+    const list = trends([category(1, [null, t(10)]), category(2, [t(5), t(4)])]);
+
+    expect(sortedCategories(list, 'all').map((c) => c.accountId)).toEqual([1, 2]);
   });
 
   it('destaques: as relevantes, da maior diferença para a menor, sem "Sem categoria"', () => {
-    const t = trends([
-      category(null, 'Sem categoria', [a(0), a(900)]),
-      category(1, 'Mercado', [a(1000), a(1400)]),
-      category(2, 'Delivery', [a(300), a(500)]),
-      category(3, 'Farmácia', [a(100), a(110)]),
+    const list = trends([
+      category(null, [], { total: comparison({ diff: 900 }) }),
+      category(1, [], { total: comparison({ diff: 400 }) }),
+      category(2, [], { total: comparison({ diff: -200, change: -0.4 }) }),
+      category(3, [], { total: comparison({ diff: 10, relevant: false }) }),
     ]);
-    expect(highlights(t, 'all').map((h) => h.name)).toEqual(['Mercado', 'Delivery']);
-    expect(highlights(t, 'all', 1).map((h) => h.name)).toEqual(['Mercado']);
+
+    expect(highlights(list, 'all').map((h) => h.accountId)).toEqual([1, 2]);
+    expect(highlights(list, 'all', 1).map((h) => h.accountId)).toEqual([1]);
+    expect(highlights(list, 'daily')).toEqual([]);
+  });
+
+  it('o mês anterior coberto, para "abaixo de julho"', () => {
+    const list = trends([], [month('2026-06'), month('2026-07', 'PARTIAL'), month('2026-08')]);
+
+    expect(previousCovered(list, (p) => p)).toBe('2026-06');
+    expect(previousCovered(trends([], [month('2026-08')]), (p) => p)).toBeNull();
   });
 
   it('o texto do destaque diz quanto e contra o quê', () => {
-    expect(highlightText(compare([a(1000), a(1000), a(1400)], 'all'), 'julho')).toBe('40% acima da média de 2 meses');
-    expect(highlightText(compare([a(400), a(300)], 'all'), 'julho')).toBe('25% abaixo de julho');
-    expect(highlightText(compare([a(0), a(120)], 'all'), 'julho')).toBe('não aparecia antes');
+    expect(highlightText(comparison({ change: 0.4, diff: 400, baseMonths: 2 }), 'julho')).toBe('40% acima da média de 2 meses');
+    expect(highlightText(comparison({ change: -0.25, diff: -100, baseMonths: 1 }), 'julho')).toBe('25% abaixo de julho');
+    expect(highlightText(comparison({ isNew: true }), 'julho')).toBe('não aparecia antes');
   });
 });

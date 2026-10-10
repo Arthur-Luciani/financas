@@ -1,60 +1,64 @@
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
 
-import { CategoryStore } from '../category/category-store';
+import { AccountStore } from '../account/account-store';
+import { endOfMonth } from '../account/balance-chart';
+import { InsightsApi } from '../api/insights-api';
+import { Nature, SearchFilter, SearchRow } from '../api/types';
+import { amountOf, centsSum, channelLabel, channelOf, counterAccountId, mainNature, natureLabel, natureTone, statusPending } from '../ledger/transactions';
 import { OverviewStore } from '../overview/overview-store';
-import { formatBrl, formatDayMonth, formatMoneyRaw, monthName } from '../shared/format';
+import { formatBrl, formatDayMonth, monthName } from '../shared/format';
 import { MonthSwitcher } from '../shared/month-switcher';
 import { ChipOption, Chips } from '../shared/ui/chips';
 import { EmptyState } from '../shared/ui/empty-state';
 import { Money } from '../shared/ui/money';
 import { PageHeader } from '../shared/ui/page-header';
 import { SearchField } from '../shared/ui/search-field';
-import { Tag, TagTone } from '../shared/ui/tag';
-import { KIND_LABELS, Transaction, TransactionApi, payee, renamedFrom } from './transaction-api';
-import { TransactionDrawerStore } from './transaction-drawer';
-import { TransactionClass, categoryPill, classify } from './transaction-view';
 import { Skeleton } from '../shared/ui/skeleton';
+import { Tag, TagTone } from '../shared/ui/tag';
+import { TransactionDrawerStore } from './transaction-drawer';
 
-type Filter = 'all' | 'spending' | 'pending' | 'extraordinary' | 'income' | 'not-spending';
+type Filter = 'all' | 'pending' | 'extraordinary' | Exclude<Nature, 'PENDING'>;
 
 interface Row {
   key: string;
   date: string;
   kind: string;
-  payee: string;
-  /** favorecido do extrato, quando a transacao tem outro nome */
+  name: string;
+  /** o favorecido, quando a transação tem outro nome */
   original: string | null;
   extraordinary: boolean;
+  /** algum fato ainda pendente no banco */
+  provisional: boolean;
+  pending: boolean;
   note: string | null;
   pill: string;
   pillTone: TagTone;
-  cls: TransactionClass;
+  /** fora do gasto e das entradas (transferência, estorno, ajuste): valor apagado */
+  muted: boolean;
   amount: number;
-  transaction: Transaction | null;
+  transactionId: number | null;
 }
-
-/** A cor da etiqueta da categoria pelo que a transacao e no mes. */
-const PILL_TONES: Record<TransactionClass, TagTone> = {
-  expense: 'category',
-  pending: 'pending',
-  income: 'ok',
-  refund: 'neutral',
-  'not-spending': 'neutral',
-};
 
 const FILTERS: ChipOption<Filter>[] = [
   { id: 'all', label: 'Todas' },
-  { id: 'spending', label: 'Gastos' },
+  { id: 'EXPENSE', label: 'Gastos' },
   { id: 'pending', label: 'Sem categoria' },
   { id: 'extraordinary', label: 'Extraordinários' },
-  { id: 'income', label: 'Entradas' },
-  { id: 'not-spending', label: 'Não é gasto' },
+  { id: 'INCOME', label: 'Receitas' },
+  { id: 'REFUND', label: 'Reembolsos' },
+  { id: 'TRANSFER', label: 'Transferências' },
+  { id: 'REVERSAL', label: 'Estornos' },
 ];
 
+const MUTED: Nature[] = ['TRANSFER', 'REVERSAL', 'ADJUSTMENT', 'DEBT_PAYMENT'];
+
+/** Espera o usuário parar de digitar antes de buscar. */
+const SEARCH_DELAY_MS = 250;
+
 /**
- * Todas as transacoes do mes, com busca (favorecido ou valor), filtro por categoria e por
- * tipo. Rendimentos aparecem somados numa linha (que abre). Clicar numa transacao abre a
- * sidebar de correcao.
+ * As transações do mês (pela data da operação), com busca (nome, favorecido, descrição, anotação
+ * ou valor), filtro por natureza e por categoria. A busca roda no back (R5). Rendimentos aparecem
+ * somados numa linha (que abre). Clicar numa transação abre a sidebar de correção.
  */
 @Component({
   selector: 'app-transactions-page',
@@ -63,103 +67,78 @@ const FILTERS: ChipOption<Filter>[] = [
   styleUrl: './transactions-page.css',
 })
 export class TransactionsPage {
-  private readonly api = inject(TransactionApi);
+  private readonly api = inject(InsightsApi);
   protected readonly overview = inject(OverviewStore);
-  protected readonly categories = inject(CategoryStore);
+  protected readonly accounts = inject(AccountStore);
   protected readonly drawer = inject(TransactionDrawerStore);
 
-  /** Parametro de rota `:period`; sem ele, o ultimo mes importado. */
+  /** Parâmetro de rota `:period`; sem ele, o último mês com dado. */
   readonly period = input<string>();
 
-  protected readonly month = computed(() => this.period() ?? this.overview.overview()?.latest ?? null);
-  protected readonly transactions = signal<Transaction[]>([]);
+  protected readonly month = computed(() => this.period() ?? this.overview.lastMonth());
+  protected readonly found = signal<SearchRow[]>([]);
+  protected readonly spent = signal(0);
   protected readonly loading = signal(true);
   protected readonly query = signal('');
   protected readonly filter = signal<Filter>('all');
-  /** '' = todas; 'pending' = sem categoria; senao o id da categoria (topo inclui as subcategorias) */
+  /** '' = todas; senão o id da categoria (a de topo inclui as subcategorias) */
   protected readonly categoryFilter = signal('');
   protected readonly yieldsOpen = signal(false);
 
   protected readonly filters = FILTERS;
-  protected readonly missing = computed(() => {
+  protected readonly noCoverage = computed(() => {
     const m = this.month();
-    return !!m && this.overview.isMissing(m);
+    return !!m && this.overview.coverage(m) === 'NONE' && this.found().length === 0;
   });
 
-  protected readonly filtered = computed(() => {
-    const q = this.query().trim().toLowerCase();
-    const f = this.filter();
-    const cat = this.categoryFilter();
-    return this.transactions().filter((t) => {
-      const cls = this.classOf(t);
-      if (f === 'spending' && !((cls === 'expense' || cls === 'pending') && t.amount < 0)) return false;
-      if (f === 'pending' && cls !== 'pending') return false;
-      if (f === 'extraordinary' && !t.extraordinary) return false;
-      if (f === 'income' && cls !== 'income') return false;
-      if (f === 'not-spending' && !(cls === 'income' || cls === 'refund' || cls === 'not-spending')) return false;
-      if (cat === 'pending' && cls !== 'pending') return false;
-      if (cat && cat !== 'pending') {
-        const c = this.categories.get(t.categoryId);
-        const id = Number(cat);
-        if (!c || (c.id !== id && c.parentId !== id)) return false;
-      }
-      if (q && !(payee(t).toLowerCase().includes(q) || t.originalName.toLowerCase().includes(q) || (t.note ?? '').toLowerCase().includes(q) || formatMoneyRaw(t.amount).includes(q))) return false;
-      return true;
-    });
-  });
-
-  protected readonly spentInView = computed(() =>
-    this.filtered()
-      .filter((t) => {
-        const cls = this.classOf(t);
-        return (cls === 'expense' || cls === 'pending') && t.amount < 0;
-      })
-      .reduce((sum, t) => sum - t.amount, 0),
-  );
-
-  /** Linhas da lista; sem busca, os rendimentos viram uma linha so (que abre). */
+  /** Linhas da lista; sem busca nem filtro, os rendimentos viram uma linha só (que abre). */
   protected readonly rows = computed<Row[]>(() => {
-    const list = this.filtered();
-    const collapse = !this.query().trim() && !this.yieldsOpen();
-    const yields = list.filter((t) => t.kind === 'INVESTMENT_YIELD');
+    const list = this.found();
+    const collapse = !this.query().trim() && this.filter() === 'all' && !this.categoryFilter() && !this.yieldsOpen();
+    const yields = list.filter((r) => channelOf(r.transaction) === 'YIELD');
     const rows: Row[] = [];
     let yieldsAdded = false;
-    for (const t of list) {
-      if (collapse && t.kind === 'INVESTMENT_YIELD' && yields.length > 1) {
+    for (const r of list) {
+      const t = r.transaction;
+      if (collapse && yields.length > 1 && channelOf(t) === 'YIELD') {
         if (!yieldsAdded) {
           yieldsAdded = true;
-          const total = yields.reduce((sum, y) => sum + y.amount, 0);
           rows.push({
             key: 'yields',
             date: 'mês',
             kind: `${yields.length} lançamentos`,
-            payee: 'Rendimento da aplicação ▸',
+            name: 'Rendimentos ▸',
             original: null,
             extraordinary: false,
+            provisional: false,
+            pending: false,
             note: null,
-            pill: 'Entrada',
+            pill: this.accounts.label(counterAccountId(t)) || 'Rendimentos',
             pillTone: 'ok',
-            cls: 'income',
-            amount: total,
-            transaction: null,
+            muted: false,
+            amount: centsSum(yields.map((y) => amountOf(y.transaction))),
+            transactionId: null,
           });
         }
         continue;
       }
-      const cls = this.classOf(t);
+      const nature = mainNature(t);
+      const counter = counterAccountId(t);
       rows.push({
         key: String(t.id),
         date: formatDayMonth(t.date),
-        kind: KIND_LABELS[t.kind],
-        payee: payee(t),
-        original: renamedFrom(t),
+        kind: channelLabel(channelOf(t)),
+        name: r.name,
+        original: r.payeeName && r.payeeName !== r.name ? r.payeeName : null,
         extraordinary: t.extraordinary,
+        provisional: statusPending(t),
+        pending: t.pending,
         note: t.note,
-        pill: categoryPill(cls, this.categories.label(t.categoryId)),
-        pillTone: PILL_TONES[cls],
-        cls,
-        amount: t.amount,
-        transaction: t,
+        pill: t.pending ? 'Sem categoria' : counter !== null ? this.accounts.label(counter) : natureLabel(nature),
+        pillTone: natureTone(nature),
+        muted: MUTED.includes(nature),
+        amount: amountOf(t),
+        transactionId: t.id,
       });
     }
     return rows;
@@ -169,8 +148,9 @@ export class TransactionsPage {
   protected readonly monthName = monthName;
 
   constructor() {
-    this.categories.ensureLoaded();
-    // recarrega quando o mes muda e quando a visao geral muda (correcao na sidebar, import)
+    this.accounts.ensureLoaded();
+    // busca quando o mês, a busca ou os filtros mudam, e quando a visão geral muda (correção na
+    // sidebar, sincronização, desfazer)
     effect((onCleanup) => {
       const month = this.month();
       this.overview.overview();
@@ -178,17 +158,36 @@ export class TransactionsPage {
         this.loading.set(!this.overview.loaded());
         return;
       }
-      const sub = this.api.list(month).subscribe((txs) => {
-        this.transactions.set(txs);
-        this.loading.set(false);
-      });
-      onCleanup(() => sub.unsubscribe());
+      const filter = this.searchFilter(month);
+      const timer = setTimeout(() => {
+        const sub = this.api.search(filter).subscribe((result) => {
+          this.found.set(result.transactions);
+          this.spent.set(result.spent);
+          this.loading.set(false);
+        });
+        onCleanup(() => sub.unsubscribe());
+      }, filter.q ? SEARCH_DELAY_MS : 0);
+      onCleanup(() => clearTimeout(timer));
     });
   }
 
+  private searchFilter(month: string): SearchFilter {
+    const f = this.filter();
+    const category = this.categoryFilter();
+    return {
+      from: `${month}-01`,
+      to: endOfMonth(month),
+      q: this.query().trim() || undefined,
+      categoryId: category ? Number(category) : undefined,
+      nature: f === 'all' || f === 'pending' || f === 'extraordinary' ? undefined : f,
+      pending: f === 'pending' ? true : undefined,
+      extraordinary: f === 'extraordinary' ? true : undefined,
+    };
+  }
+
   protected open(row: Row): void {
-    if (row.transaction) {
-      this.drawer.open(row.transaction);
+    if (row.transactionId !== null) {
+      this.drawer.open(row.transactionId);
     } else {
       this.yieldsOpen.set(true);
     }
@@ -196,9 +195,5 @@ export class TransactionsPage {
 
   protected onCategory(event: Event): void {
     this.categoryFilter.set((event.target as HTMLSelectElement).value);
-  }
-
-  private classOf(t: Transaction): TransactionClass {
-    return classify(t, this.categories.get(t.categoryId));
   }
 }

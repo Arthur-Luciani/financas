@@ -19,13 +19,13 @@
         <a class="nav-item" routerLink="/categorias" routerLinkActive="active">Categorias</a>
         <a class="nav-item" routerLink="/favorecidos" routerLinkActive="active">Favorecidos</a>
         <a class="nav-item" routerLink="/regras" routerLinkActive="active">Regras</a>
-        <a class="nav-item" routerLink="/extratos" routerLinkActive="active">Extratos</a>
+        <a class="nav-item" routerLink="/conexoes" routerLinkActive="active">Conexões</a>
         <a class="nav-item" routerLink="/atividade" routerLinkActive="active">Atividade</a>
       </nav>
 
       <div class="todo">
         <div class="nav-title">A fazer</div>
-        @for (t of tasks(); track t.kind + t.period) {
+        @for (t of overview.todo(); track t.key) {
           <button class="task" [class.task-review]="t.kind === 'review'" [title]="t.title" (click)="openTask(t)">
             <span>{{ t.label }}</span>
             @if (t.kind === 'review') {
@@ -40,12 +40,16 @@
         }
       </div>
 
-      <div class="foot">
-        <button class="btn btn-ghost import-btn" (click)="importDialog.open()">Importar extrato</button>
-        @if (overview.overview(); as o) {
-          <div class="rules">Aprendendo com suas correções · {{ o.ruleCount }} regras</div>
-        }
-      </div>
+      @if (overview.connections().length) {
+        <div class="foot">
+          <button class="btn btn-ghost sync-btn" [disabled]="syncService.running()" (click)="syncService.sync()">
+            {{ syncService.running() ? 'Sincronizando…' : 'Sincronizar agora' }}
+          </button>
+          @if (overview.lastSync(); as last) {
+            <div class="last-sync">Última sincronização {{ when(last) }}</div>
+          }
+        </div>
+      }
     </aside>
 
     <main class="content">
@@ -56,6 +60,5 @@
   </div>
 }
 
-<app-import-dialog />
 <app-transaction-drawer />
 <app-toast />
