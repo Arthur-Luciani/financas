@@ -71,9 +71,25 @@ class SnapshotTest {
 
 	@Test
 	void theFirstSyncReadsTwelveMonths() {
-		SyncWindow janela = SyncWindow.first(HOJE);
+		SyncWindow janela = SyncWindow.first(HOJE, null);
 
 		assertThat(janela.from()).isEqualTo(LocalDate.of(2025, 8, 5));
+	}
+
+	@Test
+	void theFirstSyncStartsAtTheHistoryStartWhenItIsInsideTheTwelveMonths() {
+		assertThat(SyncWindow.first(HOJE, LocalDate.of(2026, 1, 1)).from()).isEqualTo(LocalDate.of(2026, 1, 1));
+		assertThat(SyncWindow.first(HOJE, LocalDate.of(2020, 1, 1)).from()).as("a fonte não libera mais que 12 meses")
+			.isEqualTo(LocalDate.of(2025, 8, 5));
+	}
+
+	@Test
+	void whatIsDatedBeforeTheHistoryStartStaysOut() {
+		LocalDate inicio = LocalDate.of(2026, 1, 1);
+
+		assertThat(SyncWindow.withinHistory(LocalDate.of(2025, 12, 31), inicio)).isFalse();
+		assertThat(SyncWindow.withinHistory(inicio, inicio)).isTrue();
+		assertThat(SyncWindow.withinHistory(LocalDate.of(2025, 12, 31), null)).as("sem início, tudo entra").isTrue();
 	}
 
 	@Test

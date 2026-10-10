@@ -3,6 +3,7 @@ package dev.financas.ledger.domain.balance;
 import static dev.financas.ledger.domain.Contas.saldoInicial;
 import static dev.financas.ledger.domain.Contas.umaCategoria;
 import static dev.financas.ledger.domain.Contas.umaCorrente;
+import static dev.financas.ledger.domain.Contas.umaCorrenteDesde;
 import static dev.financas.ledger.domain.Transacoes.A_CLASSIFICAR;
 import static dev.financas.ledger.domain.Transacoes.umFato;
 import static dev.financas.ledger.domain.Transacoes.umaPendente;
@@ -33,7 +34,8 @@ class AnchorTest {
 		return LocalDate.of(2026, 8, day);
 	}
 
-	private final Account corrente = umaCorrente();
+	/** sem data de início: a abertura fica no primeiro lançamento */
+	private final Account corrente = umaCorrenteDesde(null);
 
 	private final Account opening = saldoInicial();
 
@@ -158,6 +160,40 @@ class AnchorTest {
 		withOpening.add(tx);
 		assertThat(BalanceCheck.of(today, withOpening).matches()).isTrue();
 		assertThat(Balance.of(corrente.id(), withOpening, day(1), BalanceMode.POSTED)).isEqualTo(valor("2234.56"));
+	}
+
+	@Test
+	void theOpeningIsOnTheDayTheAccountStartsWhenItComesBeforeTheFirstEntry() {
+		// o Cofre lê a conta desde 01/08 (o início do histórico), e o primeiro lançamento é do dia 3
+		Account desde = umaCorrenteDesde(day(1));
+		List<Transaction> txs = List.of(umaPendente(desde, "-87.40", day(3)), umaPendente(desde, "-12.60", day(10)));
+		BalanceAssertion hoje = new BalanceAssertion(desde.id(), day(31), valor("900.00"), null);
+
+		Transaction tx = OpeningBalance.forAnchor(desde, hoje, txs, opening).orElseThrow();
+
+		assertThat(tx.date()).isEqualTo(day(1));
+		assertThat(tx.facts()).singleElement().satisfies(fact -> assertThat(fact.amount()).isEqualTo(valor("1000.00")));
+	}
+
+	@Test
+	void anEntryBeforeTheStartStillDatesTheOpening() {
+		Account desde = umaCorrenteDesde(day(5));
+		List<Transaction> txs = List.of(umaPendente(desde, "-87.40", day(3)));
+
+		Transaction tx = OpeningBalance.forAnchor(desde, new BalanceAssertion(desde.id(), day(31), valor("900.00"), null), txs,
+				opening).orElseThrow();
+
+		assertThat(tx.date()).isEqualTo(day(3));
+	}
+
+	@Test
+	void aStartAfterTheAnchorDoesNotMoveTheOpening() {
+		Account desde = umaCorrenteDesde(day(31));
+
+		Transaction tx = OpeningBalance.forAnchor(desde, new BalanceAssertion(desde.id(), day(20), valor("10.00"), null),
+				List.of(), opening).orElseThrow();
+
+		assertThat(tx.date()).isEqualTo(day(20));
 	}
 
 	@Test

@@ -96,7 +96,7 @@ Dependências entre contextos: `ledger` não depende de ninguém; `classificatio
 **Dados pessoais**
 - Nada de dado real no repositório: bancos em `~/.financas/`, credenciais do Pluggy fora do
   repositório (`PLUGGY_CLIENT_ID`/`PLUGGY_CLIENT_SECRET` ou `~/.financas/pluggy.properties` com
-  `clientId`, `clientSecret` e `itemId`; ADR-0018), extratos e respostas gravadas em `amostras/`
+  `clientId`, `clientSecret`, `itemId` e `since`, o início do histórico; ADR-0018 e ADR-0021), extratos e respostas gravadas em `amostras/`
   (no `.gitignore`). Fixtures do Pluggy são anonimizadas antes do commit.
 - Teste nenhum lê as credenciais da máquina nem chama o Pluggy: o `FlowTest` desliga o agendador e
   as credenciais; as Fontes usam o `FakePluggy`. Contexto de teste novo fora do `FlowTest` repete as
