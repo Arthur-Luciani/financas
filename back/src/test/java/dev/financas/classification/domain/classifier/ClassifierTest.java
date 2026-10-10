@@ -127,6 +127,27 @@ class ClassifierTest {
 		}
 
 		@Test
+		void inAnArchivedAccountOnlyTheOtherDecisionsChange() {
+			// achado pelo ClassificationPropertyTest no CI: a regra que marcava extraordinário sai, a
+			// categoria (arquivada) fica a mesma e só o extraordinário muda
+			Rule extraordinary = new Rule(1L, 1, true, Rule.Conditions.builder().payee(3L).build(),
+					new Rule.Actions(null, plano.restaurantes.id(), true));
+			Rule ordinary = new Rule(1L, 1, true, Rule.Conditions.builder().payee(3L).build(),
+					new Rule.Actions(null, plano.restaurantes.id(), false));
+			Transaction before = classifier(List.of(beltrano), List.of(extraordinary))
+				.apply(out("10.00", "Beltrano Augusto"));
+			List<Account> contas = new ArrayList<>(plano.contas());
+			contas.replaceAll(conta -> conta.equals(plano.restaurantes) ? conta.archive() : conta);
+
+			Transaction after = Classifier.of(new Payees(List.of(beltrano)), List.of(ordinary), contas).apply(before);
+
+			assertThat(after.counters()).singleElement()
+				.satisfies(counter -> assertThat(counter.account().id()).isEqualTo(plano.restaurantes.id()));
+			assertThat(after.extraordinary()).isFalse();
+			assertThat(after.source()).isEqualTo(ClassificationSource.RULE);
+		}
+
+		@Test
 		void theAccountOfTheFactItselfIsSkipped() {
 			Rule toChecking = new Rule(1L, 1, true, Rule.Conditions.builder().direction(Direction.OUT).build(),
 					new Rule.Actions(null, plano.corrente.id(), false));

@@ -118,10 +118,15 @@ public record Transaction(Long id, LocalDate date, List<Entry> entries, String t
 	/**
 	 * Classifica: troca todas as contrapartidas (a de "A classificar" ou as atuais) por uma só, na
 	 * conta {@code contra}. Classificação {@code MANUAL} só é trocada por outra {@code MANUAL}.
+	 *
+	 * A categoria arquivada não recebe classificação nova, mas a transação que já está toda nela
+	 * continua lá (arquivar não muda o passado): reclassificar nela só troca quem classificou.
 	 */
 	public Transaction classify(Account contra, ClassificationSource newSource) {
 		requireClassifiable(newSource);
-		requireCounterAccount(contra);
+		if (!(contra.archived() && isEntirelyIn(contra))) {
+			requireCounterAccount(contra);
+		}
 		Entry counter = Entry.counter(contra.ref(), factsTotal().negate(), date, counterStatusOf(entries));
 		return withCounters(List.of(counter), newSource);
 	}
@@ -314,6 +319,12 @@ public record Transaction(Long id, LocalDate date, List<Entry> entries, String t
 		if (factsTotal().signum() == 0) {
 			throw new IllegalStateException("Os lançamentos de fato se anulam: não há o que classificar");
 		}
+	}
+
+	/** Todas as contrapartidas (uma só) já estão na conta. */
+	private boolean isEntirelyIn(Account account) {
+		List<Entry> counters = counters();
+		return counters.size() == 1 && Objects.equals(counters.getFirst().account().id(), account.id());
 	}
 
 	private void requireCounterAccount(Account account) {
