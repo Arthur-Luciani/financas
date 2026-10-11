@@ -11,7 +11,7 @@ import dev.financas.boot.support.Api;
 import dev.financas.boot.support.FlowTest;
 
 /**
- * O app novo serve a SPA: as rotas do Angular (F5, link direto) caem no {@code index.html}, sempre
+ * O Cofre serve a SPA: as rotas do Angular (F5, link direto) caem no {@code index.html}, sempre
  * sem cache, e a API continua respondendo 404 no formato dela. O {@code index.html} dos testes está
  * em {@code src/test/resources/static}, para o teste não depender do build do front.
  */

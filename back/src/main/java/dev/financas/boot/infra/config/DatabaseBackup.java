@@ -23,10 +23,10 @@ import javax.sql.DataSource;
  * O horário no nome é em UTC ({@code cofre-20261009-173000-000Z-antes-V2.db}): sem horário de
  * verão nem mudança de fuso, a ordem do nome é sempre a ordem do tempo, e a limpeza confia nela.
  *
- * A pasta é a mesma do app atual ({@code ~/.financas/backups}); o prefixo {@value #PREFIX} separa
+ * A pasta é a mesma do app antigo ({@code ~/.financas/backups}); o prefixo {@value #PREFIX} separa
  * as cópias de cada um, e a limpeza só olha as deste app.
  */
-final class DatabaseBackup {
+public final class DatabaseBackup {
 
 	static final String PREFIX = "cofre-";
 
@@ -40,7 +40,7 @@ final class DatabaseBackup {
 	 * @param label o motivo, no nome do arquivo ("antes-V2")
 	 * @return o arquivo criado
 	 */
-	static Path create(DataSource dataSource, Path dir, String label, Instant now) {
+	public static Path create(DataSource dataSource, Path dir, String label, Instant now) {
 		Path target = dir.resolve(PREFIX + STAMP.format(now) + "-" + label + ".db");
 		try {
 			Files.createDirectories(dir);

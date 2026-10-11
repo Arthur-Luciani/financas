@@ -9,7 +9,7 @@ import org.springframework.web.client.RestClient;
 import tools.jackson.databind.JsonNode;
 
 /**
- * A API do app novo nos testes de fluxo: devolve o status e o corpo em JSON, sem lançar exceção nas
+ * A API do Cofre nos testes de fluxo: devolve o status e o corpo em JSON, sem lançar exceção nas
  * respostas de erro, para o teste conferir o formato de erro também.
  */
 public final class Api {

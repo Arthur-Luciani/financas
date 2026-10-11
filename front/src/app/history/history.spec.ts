@@ -14,6 +14,7 @@ describe('histórico', () => {
     expect(causeLabel(batch({ cause: 'PAYEES' }))).toBe('Favorecidos');
     expect(causeLabel(batch({ cause: 'ANCHOR' }))).toBe('Conferência de saldo');
     expect(causeLabel(batch({ cause: 'SYNC' }))).toBe('Sincronização');
+    expect(causeLabel(batch({ cause: 'MIGRATION' }))).toBe('Migração do app antigo');
     expect(causeLabel(batch({ cause: 'UNDO' }))).toBe('Desfazer');
   });
 
