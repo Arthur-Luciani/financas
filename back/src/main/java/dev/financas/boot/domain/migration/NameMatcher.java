@@ -14,9 +14,9 @@ import java.util.Set;
 import dev.financas.classification.domain.payee.CounterpartyNames;
 
 /**
- * Casa as transações do PDF (app antigo) com os lançamentos de fato do Pluggy na mesma conta, só
- * para aprender o nome que o Pluggy usa para cada favorecido. O PDF e o Pluggy datam a mesma
- * operação com até dois dias de diferença, então a data é aproximada:
+ * Casa as transações do app antigo com os lançamentos de fato da mesma conta no Livro, só para
+ * aprender o nome que a fonte usa para cada favorecido. As duas datam a mesma operação com até dois
+ * dias de diferença, então a data é aproximada:
  *
  * <ul>
  * <li>o valor é exatamente o mesmo, com o mesmo sinal;</li>
@@ -31,7 +31,7 @@ public final class NameMatcher {
 
 	public static final int MAX_DAYS = 3;
 
-	/** Um lançamento de fato do Pluggy: a transação do Livro, a data na conta, o valor e o nome. */
+	/** Um lançamento de fato: a transação do Livro, a data na conta, o valor e o nome informado. */
 	public record Candidate(long transactionId, LocalDate postedOn, BigDecimal amount, String counterpartyName) {
 	}
 

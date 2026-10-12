@@ -25,11 +25,13 @@ import dev.financas.boot.domain.migration.V0Data;
 import dev.financas.boot.domain.migration.V0Payee;
 import dev.financas.boot.domain.migration.V0Rule;
 import dev.financas.boot.domain.migration.V0Transaction;
+import dev.financas.classification.domain.rule.Direction;
 
 /**
  * Lê o {@code financas.db} do app antigo numa conexão própria, só de leitura: o arquivo nunca muda.
  * Só aceita o banco na última versão do app antigo (a migração V16), que é a que o schema abaixo
- * conhece.
+ * conhece. Traduz o vocabulário de lá: os tipos do Santander viram meios ({@link KindChannels}) e a
+ * conta do extrato, o número dela.
  */
 @Component
 public class JdbcV0Database implements V0Database {
@@ -103,13 +105,17 @@ public class JdbcV0Database implements V0Database {
 				       description_text, kinds, direction, amount_min, amount_max, day_min, day_max, title,
 				       category_id, extraordinary
 				FROM rule ORDER BY priority, id""")
-			.query((rs, n) -> new V0Rule(rs.getLong("id"), rs.getInt("priority"), rs.getInt("enabled") == 1,
-					longOrNull(rs, "payee_id"), rs.getString("counterparty_op"),
-					rs.getString("counterparty_text"), rs.getString("description_op"), rs.getString("description_text"),
-					kinds(rs.getString("kinds")), rs.getString("direction"), decimal(rs.getString("amount_min")),
-					decimal(rs.getString("amount_max")), intOrNull(rs, "day_min"),
-					intOrNull(rs, "day_max"), rs.getString("title"), longOrNull(rs, "category_id"),
-					rs.getInt("extraordinary") == 1))
+			.query((rs, n) -> {
+				KindChannels kinds = KindChannels.of(kinds(rs.getString("kinds")));
+				String direction = rs.getString("direction");
+				return new V0Rule(rs.getLong("id"), rs.getInt("priority"), rs.getInt("enabled") == 1,
+						longOrNull(rs, "payee_id"), rs.getString("counterparty_op"), rs.getString("counterparty_text"),
+						rs.getString("description_op"), rs.getString("description_text"), kinds.channels(),
+						direction != null ? Direction.valueOf(direction) : kinds.direction(),
+						decimal(rs.getString("amount_min")), decimal(rs.getString("amount_max")), intOrNull(rs, "day_min"),
+						intOrNull(rs, "day_max"), rs.getString("title"), longOrNull(rs, "category_id"),
+						rs.getInt("extraordinary") == 1);
+			})
 			.list();
 	}
 
@@ -122,10 +128,16 @@ public class JdbcV0Database implements V0Database {
 				SELECT t.id, s.account, t.posted_on, t.amount, t.counterparty, t.payee_id
 				FROM bank_transaction t JOIN statement s ON s.id = t.statement_id
 				ORDER BY t.posted_on, t.id""")
-			.query((rs, n) -> new V0Transaction(rs.getLong("id"), rs.getString("account"),
+			.query((rs, n) -> new V0Transaction(rs.getLong("id"), accountNumber(rs.getString("account")),
 					LocalDate.parse(rs.getString("posted_on")), new BigDecimal(rs.getString("amount")),
 					rs.getString("counterparty"), longOrNull(rs, "payee_id")))
 			.list();
+	}
+
+	/** O número da conta do extrato ({@code santander:0938/01.027295-4} → {@code 01.027295-4}). */
+	static String accountNumber(String statementAccount) {
+		String account = statementAccount.substring(statementAccount.lastIndexOf(':') + 1);
+		return account.substring(account.indexOf('/') + 1);
 	}
 
 	private static Set<String> kinds(String kinds) {

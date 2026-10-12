@@ -21,6 +21,8 @@ front/.angular/
 *.db
 *.db-shm
 *.db-wal
+# exceção: o banco do app antigo dos testes da migração (só schema, sem dado real; ADR-0022)
+!back/src/test/resources/v0/financas-v0.db
 
 # jqwik (exemplos que falharam, para repetir primeiro)
 .jqwik-database

@@ -8,8 +8,8 @@ import dev.financas.classification.domain.rule.Rule;
 import dev.financas.classification.domain.rule.TextMatch;
 
 /**
- * Uma regra do app antigo nos termos do Livro (ADR-0014, "O que continua igual"): o tipo vira meio
- * ({@link KindChannels}), a categoria vira a conta de contrapartida e o favorecido, o migrado. A
+ * Uma regra do app antigo nos termos do Livro (ADR-0014, "O que continua igual"): a categoria vira a
+ * conta de contrapartida e o favorecido, o migrado (os meios já vêm traduzidos). A
  * categoria "Não é gasto" não existe mais: numa entrada ela vira "Receitas"; numa saída a regra a
  * perde (era transferência ou estorno, que o Livro decide de outro jeito).
  */
@@ -49,8 +49,7 @@ public final class RuleTranslator {
 				return new Skipped("o favorecido da condição não foi migrado");
 			}
 		}
-		KindChannels kinds = KindChannels.of(old.kinds());
-		Direction direction = old.direction() != null ? Direction.valueOf(old.direction()) : kinds.direction();
+		Direction direction = old.direction();
 		Long counterAccountId = null;
 		String note = null;
 		if (old.categoryId() != null && targets.notSpending().contains(old.categoryId())) {
@@ -73,7 +72,7 @@ public final class RuleTranslator {
 		}
 		try {
 			Rule.Conditions when = new Rule.Conditions(payeeId, textMatch(old.counterpartyOp(), old.counterpartyText()),
-					textMatch(old.descriptionOp(), old.descriptionText()), kinds.channels(), direction, old.amountMin(),
+					textMatch(old.descriptionOp(), old.descriptionText()), old.channels(), direction, old.amountMin(),
 					old.amountMax(), old.dayMin(), old.dayMax(), null, null);
 			Rule.Actions then = new Rule.Actions(old.title(), counterAccountId, old.extraordinary());
 			return new Translated(Rule.of(when, then).withEnabled(old.enabled()), note);

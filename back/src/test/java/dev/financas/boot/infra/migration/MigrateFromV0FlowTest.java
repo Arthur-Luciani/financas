@@ -67,13 +67,18 @@ class MigrateFromV0FlowTest extends SourcesFlowTest {
 		assertThat(report.text()).contains("""
 				Migrado
 				- Categorias: 15 criadas, 1 reaproveitada, 3 arquivadas
-				- Favorecidos: 6 criados, 1 reaproveitado, com 5 nomes do Pluggy aprendidos
+				- Favorecidos: 7 criados, 1 reaproveitado, com 5 nomes do Pluggy aprendidos
 				- Regras: 8
 				- Recorrentes ignorados: 4
 				""")
 			.contains("- Favorecido Padaria: já existia no Cofre como PADARIA PAO DOURADO; o cadastro de lá ficou como "
 					+ "estava")
 			.contains("- Regra 5 (TARIFA): só dava a categoria \"Não é gasto\", que não existe mais, a uma saída")
+			.contains("- Categoria Transferências: é subcategoria de \"Não é gasto\", que não existe mais")
+			.contains("- Favorecido FULANO POUPANCA: a categoria padrão era \"Não é gasto\", que não existe mais; "
+					+ "ficou sem conta padrão")
+			// a regra que o Cofre recusa fica de fora sem derrubar o resto (nada de rollback do lote)
+			.contains("- Regra 10 (PIX MARKETPLACE): o Cofre recusa: Favorecido genérico agrega compras diferentes")
 			.contains("- Recorrente ignorado payee:99: o favorecido ou a regra dele não foi migrado")
 			.contains("- Regra 4: a categoria \"Não é gasto\" virou \"Receitas\"")
 			.contains("- Regra 7 (Xyz): perdeu a categoria \"Não é gasto\" (só vale para entradas)")
@@ -81,7 +86,7 @@ class MigrateFromV0FlowTest extends SourcesFlowTest {
 					+ "ficou sem conta padrão")
 			.contains("Transações do PDF sem par no Pluggy (1, só informativo: os nomes delas não foram aprendidos)\n"
 					+ "- 25/09/2026  -149,37  SEC FAZENDA: nenhum lançamento com esse valor até 3 dias de distância");
-		try (var backups = Files.list(databaseFile().getParent().resolve("backups"))) {
+		try (var backups = Files.list(databaseFile().getParent().resolve("backups").resolve("migracao-v0"))) {
 			assertThat(backups.map(p -> p.getFileName().toString())).anyMatch(name -> name.endsWith("-antes-migracao-v0.db"));
 		}
 
@@ -98,7 +103,7 @@ class MigrateFromV0FlowTest extends SourcesFlowTest {
 
 		// favorecidos: nomes do PDF e os aprendidos do Pluggy, apelido, conta padrão, "sou eu"
 		List<JsonNode> payees = list(api().get("/api/payees").ok()).stream().filter(p -> !p.get("id").isNull()).toList();
-		assertThat(payees).hasSize(7);
+		assertThat(payees).hasSize(8);
 		assertThat(names(payee(payees, "Mercado do bairro"))).containsExactly("MERCADO BOM PRECO");
 		assertThat(payee(payees, "Mercado do bairro").get("defaultAccountId").asLong()).isEqualTo(mercado);
 		assertThat(names(payeeNamed(payees, "LANCH EXEMPLO"))).containsExactlyInAnyOrder("LANCH EXEMPLO",

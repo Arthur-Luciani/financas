@@ -16,8 +16,9 @@ import dev.financas.boot.support.V0Fixture;
 import dev.financas.sources.web.SourcesFlowTest;
 
 /**
- * A migração recusada não grava nada: sem a conta do Pluggy para casar com a do extrato, e com uma
- * conta do Cofre que tem o nome de uma categoria antiga mas não é a mesma categoria.
+ * A migração recusada não grava nada: sem a conta do Pluggy para casar com a do extrato, com uma conta
+ * do Cofre que tem o nome de uma categoria antiga mas não é a mesma categoria, e com a mesma categoria
+ * arquivada no Cofre.
  */
 class MigrateFromV0RefusedFlowTest extends SourcesFlowTest {
 
@@ -36,9 +37,9 @@ class MigrateFromV0RefusedFlowTest extends SourcesFlowTest {
 
 		// antes de sincronizar, a conta do extrato não tem par
 		assertThatThrownBy(() -> migration.migrate(v0Db)).isInstanceOf(IllegalStateException.class)
-			.hasMessage("A conta santander:0001/00.123456-7 do app antigo não tem par entre as contas do Cofre: "
+			.hasMessage("A conta 00.123456-7 do app antigo não tem par entre as contas do Cofre: "
 					+ "sincronize o Pluggy antes de migrar.");
-		assertNothingMigrated();
+		assertNothingMigrated(0);
 
 		// sincronizado, mas "Lazer" já é uma categoria de receita: recusa depois de ter criado outras
 		sync(connect());
@@ -47,11 +48,22 @@ class MigrateFromV0RefusedFlowTest extends SourcesFlowTest {
 		assertThatThrownBy(() -> migration.migrate(v0Db)).isInstanceOf(IllegalStateException.class)
 			.hasMessage("Já existe no Cofre uma conta chamada \"Lazer\" que não é a mesma categoria de despesa do app "
 					+ "antigo: renomeie-a e migre de novo.");
-		assertNothingMigrated();
+		assertNothingMigrated(0);
+
+		// "Lazer" renomeada; agora "Saúde" é a mesma categoria, mas arquivada no Cofre
+		long lazer = jdbc.sql("SELECT id FROM account WHERE name = 'Lazer'").query(Long.class).single();
+		api().patch(Map.of("name", "Lazeres"), "/api/accounts/{id}", lazer).ok();
+		long saude = category("Saúde");
+		api().patch(Map.of("archived", true), "/api/accounts/{id}", saude).ok();
+
+		assertThatThrownBy(() -> migration.migrate(v0Db)).isInstanceOf(IllegalStateException.class)
+			.hasMessage("A categoria \"Saúde\" do Cofre está arquivada: restaure-a (ou renomeie-a) e migre de novo.");
+		assertNothingMigrated(1);
 	}
 
-	private void assertNothingMigrated() {
-		assertThat(jdbc.sql("SELECT COUNT(*) FROM account WHERE klass = 'EXPENSE'").query(Integer.class).single()).isZero();
+	private void assertNothingMigrated(int expenseAccounts) {
+		assertThat(jdbc.sql("SELECT COUNT(*) FROM account WHERE klass = 'EXPENSE'").query(Integer.class).single())
+			.isEqualTo(expenseAccounts);
 		assertThat(jdbc.sql("SELECT COUNT(*) FROM payee").query(Integer.class).single()).isZero();
 		assertThat(jdbc.sql("SELECT COUNT(*) FROM rule").query(Integer.class).single()).isZero();
 		assertThat(jdbc.sql("SELECT COUNT(*) FROM change_batch WHERE cause = 'MIGRATION'").query(Integer.class).single())

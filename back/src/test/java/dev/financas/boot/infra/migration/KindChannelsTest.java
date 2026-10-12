@@ -1,4 +1,4 @@
-package dev.financas.boot.domain.migration;
+package dev.financas.boot.infra.migration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

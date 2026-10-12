@@ -1,4 +1,4 @@
-package dev.financas.boot.domain.migration;
+package dev.financas.boot.infra.migration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -9,10 +9,12 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
+import dev.financas.boot.domain.migration.MigrationReport;
 import dev.financas.boot.domain.migration.NameMatcher.Reason;
 import dev.financas.boot.domain.migration.NameMatcher.Unmatched;
+import dev.financas.boot.domain.migration.V0Transaction;
 
-class MigrationReportTest {
+class MigrationReportTextTest {
 
 	@Test
 	void theReportTellsWhatWasMigratedWhatWasLeftOutAndWhatToCheck() {
@@ -24,12 +26,12 @@ class MigrationReportTest {
 			.ignoredRecurring(2)
 			.leftOut("Regra 5 (TARIFA): só dava a categoria \"Não é gasto\", que não existe mais, a uma saída")
 			.toCheck("Regra 7 (Xyz): perdeu a categoria \"Não é gasto\" (só vale para entradas)")
-			.withoutPluggy(List.of(
+			.unmatched(List.of(
 					new Unmatched(transaction(6, LocalDate.of(2026, 9, 25), "-149.37", "ALGUEM"), Reason.NO_CANDIDATE),
 					new Unmatched(transaction(7, LocalDate.of(2026, 9, 2), "4100.00", "EMPRESA"), Reason.AMBIGUOUS)))
 			.build();
 
-		assertThat(report.render(LocalDateTime.of(2026, 10, 11, 9, 5))).isEqualTo("""
+		assertThat(MigrationReportText.render(report, LocalDateTime.of(2026, 10, 11, 9, 5))).isEqualTo("""
 				Migração do app antigo
 				======================
 				Feita em 11/10/2026 09:05. Tudo entrou num lote só: dá para desfazer na Atividade.
@@ -58,7 +60,7 @@ class MigrationReportTest {
 	void emptySectionsSayNothing() {
 		MigrationReport report = MigrationReport.builder().build();
 
-		assertThat(report.render(LocalDateTime.of(2026, 10, 11, 9, 5))).contains("""
+		assertThat(MigrationReportText.render(report, LocalDateTime.of(2026, 10, 11, 9, 5))).contains("""
 				Ficou de fora (0)
 				- nada
 
@@ -68,6 +70,6 @@ class MigrationReportTest {
 	}
 
 	private static V0Transaction transaction(long id, LocalDate day, String amount, String counterparty) {
-		return new V0Transaction(id, "santander:0001/00.123456-7", day, new BigDecimal(amount), counterparty, null);
+		return new V0Transaction(id, "00.123456-7", day, new BigDecimal(amount), counterparty, null);
 	}
 }

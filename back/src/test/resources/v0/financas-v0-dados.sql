@@ -7,7 +7,7 @@
 -- por ";" no fim da linha).
 
 -- Categorias: Hobbies renomeada, Lazer antes de Moradia, subcategorias fora da ordem do id, uma mãe
--- arquivada com a filha, uma filha arquivada sob mãe ativa.
+-- arquivada com a filha, uma filha arquivada sob mãe ativa e uma filha de "Não é gasto".
 UPDATE category SET name = 'Hobbies' WHERE id = 6;
 UPDATE category SET position = 4 WHERE id = 5;
 UPDATE category SET position = 5 WHERE id = 4;
@@ -17,6 +17,7 @@ INSERT INTO category (id, name, position, counts_as_spending, code, parent_id, a
 INSERT INTO category (id, name, position, counts_as_spending, code, parent_id, archived) VALUES (15, 'Antigos', 12, 1, NULL, NULL, 1);
 INSERT INTO category (id, name, position, counts_as_spending, code, parent_id, archived) VALUES (16, 'Coisas antigas', 1, 1, NULL, 15, 1);
 INSERT INTO category (id, name, position, counts_as_spending, code, parent_id, archived) VALUES (17, 'Cinema', 1, 1, NULL, 5, 1);
+INSERT INTO category (id, name, position, counts_as_spending, code, parent_id, archived) VALUES (18, 'Transferências', 1, 0, NULL, 11, 0);
 
 -- Favorecidos (os nomes como o PDF trazia).
 INSERT INTO payee (id, nickname, default_category_id, is_self, created_at, updated_at) VALUES (1, 'Mercado do bairro', 1, 0, '2026-09-01T10:00:00Z', '2026-09-01T10:00:00Z');
@@ -26,6 +27,7 @@ INSERT INTO payee (id, nickname, default_category_id, is_self, created_at, updat
 INSERT INTO payee (id, nickname, default_category_id, is_self, created_at, updated_at) VALUES (5, 'Padaria', 2, 0, '2026-09-01T10:00:00Z', '2026-09-01T10:00:00Z');
 INSERT INTO payee (id, nickname, default_category_id, is_self, created_at, updated_at) VALUES (6, NULL, 9, 0, '2026-09-01T10:00:00Z', '2026-09-01T10:00:00Z');
 INSERT INTO payee (id, nickname, default_category_id, is_self, created_at, updated_at) VALUES (7, NULL, 2, 0, '2026-09-01T10:00:00Z', '2026-09-01T10:00:00Z');
+INSERT INTO payee (id, nickname, default_category_id, is_self, created_at, updated_at) VALUES (8, NULL, 18, 0, '2026-09-01T10:00:00Z', '2026-09-01T10:00:00Z');
 INSERT INTO payee_alias (counterparty_key, payee_id) VALUES ('MERCADO BOM PRECO', 1);
 INSERT INTO payee_alias (counterparty_key, payee_id) VALUES ('TRANSP EXEMPLO', 2);
 INSERT INTO payee_alias (counterparty_key, payee_id) VALUES ('JOAO S EXEMPLO', 3);
@@ -34,6 +36,7 @@ INSERT INTO payee_alias (counterparty_key, payee_id) VALUES ('PADARIA PAO DOURAD
 INSERT INTO payee_alias (counterparty_key, payee_id) VALUES ('MARIA SOUZA EXEMPLO', 6);
 INSERT INTO payee_alias (counterparty_key, payee_id) VALUES ('LANCH EXEMPLO', 7);
 INSERT INTO payee_alias (counterparty_key, payee_id) VALUES ('LANCHONETE EX', 7);
+INSERT INTO payee_alias (counterparty_key, payee_id) VALUES ('FULANO POUPANCA', 8);
 
 -- Regras, em ordem de prioridade.
 INSERT INTO rule (id, priority, enabled, payee_id, counterparty_op, counterparty_text, description_op, description_text, kinds, direction, amount_min, amount_max, day_min, day_max, title, category_id, extraordinary, created_at, updated_at) VALUES (1, 0, 1, NULL, 'CONTAINS', 'FAZENDA', NULL, NULL, 'BILL_PAYMENT', NULL, NULL, NULL, NULL, NULL, NULL, 4, 1, '2026-09-01T10:00:00Z', '2026-09-01T10:00:00Z');
@@ -45,6 +48,7 @@ INSERT INTO rule (id, priority, enabled, payee_id, counterparty_op, counterparty
 INSERT INTO rule (id, priority, enabled, payee_id, counterparty_op, counterparty_text, description_op, description_text, kinds, direction, amount_min, amount_max, day_min, day_max, title, category_id, extraordinary, created_at, updated_at) VALUES (7, 6, 1, NULL, 'CONTAINS', 'XYZ', NULL, NULL, NULL, 'OUT', NULL, NULL, NULL, NULL, 'Xyz', 11, 0, '2026-09-01T10:00:00Z', '2026-09-01T10:00:00Z');
 INSERT INTO rule (id, priority, enabled, payee_id, counterparty_op, counterparty_text, description_op, description_text, kinds, direction, amount_min, amount_max, day_min, day_max, title, category_id, extraordinary, created_at, updated_at) VALUES (8, 7, 1, 5, NULL, NULL, NULL, NULL, NULL, 'OUT', NULL, NULL, NULL, NULL, NULL, 2, 0, '2026-09-01T10:00:00Z', '2026-09-01T10:00:00Z');
 INSERT INTO rule (id, priority, enabled, payee_id, counterparty_op, counterparty_text, description_op, description_text, kinds, direction, amount_min, amount_max, day_min, day_max, title, category_id, extraordinary, created_at, updated_at) VALUES (9, 8, 1, NULL, 'IS', 'LOJA VELHA', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 16, 0, '2026-09-01T10:00:00Z', '2026-09-01T10:00:00Z');
+INSERT INTO rule (id, priority, enabled, payee_id, counterparty_op, counterparty_text, description_op, description_text, kinds, direction, amount_min, amount_max, day_min, day_max, title, category_id, extraordinary, created_at, updated_at) VALUES (10, 9, 1, NULL, 'IS', 'PIX MARKETPLACE', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 7, 0, '2026-09-01T10:00:00Z', '2026-09-01T10:00:00Z');
 
 -- "Não é recorrente" e uma sugestão dispensada (esta não migra).
 INSERT INTO recurring_ignored (group_key, created_at) VALUES ('payee:2', '2026-09-20T10:00:00Z');

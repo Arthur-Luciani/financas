@@ -35,6 +35,7 @@ import dev.financas.boot.domain.migration.V0Data;
 import dev.financas.boot.domain.migration.V0Payee;
 import dev.financas.boot.domain.migration.V0Rule;
 import dev.financas.boot.domain.migration.V0Transaction;
+import dev.financas.classification.application.Reclassifier;
 import dev.financas.classification.application.payee.EditPayeesUseCase;
 import dev.financas.classification.application.payee.PayeeRepository;
 import dev.financas.classification.application.rule.EditRulesUseCase;
@@ -63,8 +64,8 @@ import dev.financas.ledger.domain.transaction.Transaction;
 
 /**
  * Migra o cadastro do app antigo para o Cofre (R7, ADR-0022): categorias, favorecidos, regras e
- * recorrentes ignorados. Nenhuma decisão das transações do PDF migra; elas só servem para ensinar ao
- * favorecido migrado o nome que o Pluggy usa ({@link NameMatcher}).
+ * recorrentes ignorados. Nenhuma decisão das transações antigas migra; elas só servem para ensinar ao
+ * favorecido migrado o nome que a fonte usa ({@link NameMatcher}).
  *
  * Tudo entra num lote só ({@link ChangeCause#MIGRATION}), pelos casos de uso de sempre: o histórico
  * guarda o antes e o depois, o fim do lote reclassifica as transações com o cadastro novo, e o lote
@@ -96,10 +97,12 @@ public class MigrateFromV0UseCase {
 
 	private final GetRecurringUseCase recurring;
 
+	private final Reclassifier reclassifier;
+
 	public MigrateFromV0UseCase(V0Database v0, ChangeRecorder recorder, ChangeHistory history,
 			AccountRepository accounts, CreateAccountUseCase createAccount, UpdateAccountUseCase updateAccount,
 			PayeeRepository payees, EditPayeesUseCase editPayees, EditRulesUseCase editRules,
-			TransactionRepository transactions, GetRecurringUseCase recurring) {
+			TransactionRepository transactions, GetRecurringUseCase recurring, Reclassifier reclassifier) {
 		this.v0 = v0;
 		this.recorder = recorder;
 		this.history = history;
@@ -111,6 +114,7 @@ public class MigrateFromV0UseCase {
 		this.editRules = editRules;
 		this.transactions = transactions;
 		this.recurring = recurring;
+		this.reclassifier = reclassifier;
 	}
 
 	/** O lote gravado (para o "Desfazer") e o relatório. */
@@ -155,7 +159,7 @@ public class MigrateFromV0UseCase {
 		return undo == null || !inEffect(undo, batches);
 	}
 
-	/** A conta acompanhada de cada conta dos extratos; recusa se alguma não tem par. */
+	/** A conta acompanhada de cada conta antiga; recusa se alguma não tem par. */
 	private Map<String, Account> trackedAccounts(List<V0Transaction> old) {
 		List<Account> tracked = accounts.findAll()
 			.stream()
@@ -179,6 +183,11 @@ public class MigrateFromV0UseCase {
 		Map<Long, Long> ids = new HashMap<>();
 		int created = 0;
 		int reused = 0;
+		Set<Long> notSpending = CategoryOrder.notSpending(old);
+		old.stream()
+			.filter(category -> notSpending.contains(category.id()) && !category.notSpending())
+			.forEach(category -> report.leftOut("Categoria " + category.name()
+					+ ": é subcategoria de \"Não é gasto\", que não existe mais"));
 		for (V0Category category : CategoryOrder.of(old)) {
 			Long parentId = null;
 			if (category.parentId() != null) {
@@ -195,6 +204,11 @@ public class MigrateFromV0UseCase {
 						|| !Objects.equals(account.parentId(), parentId)) {
 					throw new IllegalStateException("Já existe no Cofre uma conta chamada \"" + account.name()
 							+ "\" que não é a mesma categoria de despesa do app antigo: renomeie-a e migre de novo.");
+				}
+				if (account.archived()) {
+					// a regra e o favorecido não apontam para categoria arquivada
+					throw new IllegalStateException("A categoria \"" + account.name()
+							+ "\" do Cofre está arquivada: restaure-a (ou renomeie-a) e migre de novo.");
 				}
 				ids.put(category.id(), account.id());
 				reused++;
@@ -226,7 +240,7 @@ public class MigrateFromV0UseCase {
 	 * outros nascem com os nomes livres, e o nome que já é de um favorecido do Cofre fica com ele.
 	 */
 	private Map<Long, Long> payees(V0Data data, Map<Long, Long> categories, MigrationReport.Builder report) {
-		Set<Long> notSpending = notSpending(data.categories());
+		Set<Long> notSpending = CategoryOrder.notSpending(data.categories());
 		Map<Long, Long> ids = new HashMap<>();
 		int created = 0;
 		int reused = 0;
@@ -279,6 +293,9 @@ public class MigrateFromV0UseCase {
 		}
 		else if (old.defaultCategoryId() != null && !old.self()) {
 			defaultAccountId = categories.get(old.defaultCategoryId());
+			if (defaultAccountId == null) {
+				report.toCheck(old.label() + ": a categoria padrão não foi migrada; ficou sem conta padrão");
+			}
 		}
 		if (old.nickname() != null || defaultAccountId != null || old.self()) {
 			editPayees.update(id, new EditPayeesUseCase.Changes(old.nickname(), defaultAccountId, old.self()));
@@ -286,14 +303,15 @@ public class MigrateFromV0UseCase {
 	}
 
 	/**
-	 * Para cada transação do PDF de um favorecido migrado que casa com um lançamento do Pluggy, o nome
-	 * que o Pluggy dá passa a ser também do favorecido (se ainda não é de ninguém).
+	 * Para cada transação antiga de um favorecido migrado que casa com um lançamento de fato, o nome que
+	 * a fonte dá passa a ser também do favorecido (se ainda não é de ninguém nem é genérico).
 	 */
 	private void learnNames(V0Data data, Map<String, Account> tracked, Map<Long, Long> payeeIds,
 			MigrationReport.Builder report) {
 		int learned = 0;
 		Set<String> notes = new LinkedHashSet<>();
 		List<NameMatcher.Unmatched> unmatched = new ArrayList<>();
+		Payees book = payees.payees();
 		Map<Long, V0Payee> oldPayees = data.payees()
 			.stream()
 			.collect(Collectors.toMap(V0Payee::id, payee -> payee));
@@ -316,9 +334,9 @@ public class MigrateFromV0UseCase {
 					continue;
 				}
 				PayeeIdentifier name = PayeeIdentifier.name(key);
-				Optional<Payee> owner = payees.payees().owner(name);
+				Optional<Payee> owner = book.owner(name);
 				if (owner.isEmpty()) {
-					editPayees.addName(payeeId, candidate.counterpartyName());
+					book = book.with(editPayees.addName(payeeId, candidate.counterpartyName()).value());
 					learned++;
 				}
 				else if (!owner.get().id().equals(payeeId)) {
@@ -329,7 +347,7 @@ public class MigrateFromV0UseCase {
 		}
 		notes.forEach(report::toCheck);
 		report.learnedNames(learned);
-		report.withoutPluggy(unmatched);
+		report.unmatched(unmatched);
 	}
 
 	/** Os lançamentos de fato da conta que ainda valem, como candidatos ao casamento. */
@@ -351,7 +369,7 @@ public class MigrateFromV0UseCase {
 	 */
 	private Map<Long, Long> rules(V0Data data, Map<Long, Long> categories, Map<Long, Long> payeeIds,
 			MigrationReport.Builder report) {
-		RuleTranslator.Targets targets = new RuleTranslator.Targets(categories, notSpending(data.categories()),
+		RuleTranslator.Targets targets = new RuleTranslator.Targets(categories, CategoryOrder.notSpending(data.categories()),
 				accounts.findSystem(SystemAccount.INCOME).id(), payeeIds);
 		List<V0Rule> ordered = data.rules()
 			.stream()
@@ -364,15 +382,18 @@ public class MigrateFromV0UseCase {
 			switch (RuleTranslator.translate(old, targets)) {
 				case Skipped skipped -> leftOut.add(old.label() + ": " + skipped.reason());
 				case Translated translated -> {
+					// confere antes: a recusa de dentro do create marcaria a transação inteira para desfazer
 					try {
-						Rule rule = editRules.create(translated.rule()).value();
-						ids.put(old.id(), rule.id());
-						if (translated.note() != null) {
-							toCheck.add(old.label() + ": " + translated.note());
-						}
+						EditRulesUseCase.check(translated.rule(), reclassifier.classifier());
 					}
 					catch (IllegalArgumentException | IllegalStateException e) {
 						leftOut.add(old.label() + ": o Cofre recusa: " + e.getMessage());
+						continue;
+					}
+					Rule rule = editRules.create(translated.rule()).value();
+					ids.put(old.id(), rule.id());
+					if (translated.note() != null) {
+						toCheck.add(old.label() + ": " + translated.note());
 					}
 				}
 			}
@@ -408,9 +429,5 @@ public class MigrateFromV0UseCase {
 			}
 		}
 		report.ignoredRecurring(migrated);
-	}
-
-	private static Set<Long> notSpending(List<V0Category> categories) {
-		return categories.stream().filter(V0Category::notSpending).map(V0Category::id).collect(Collectors.toSet());
 	}
 }

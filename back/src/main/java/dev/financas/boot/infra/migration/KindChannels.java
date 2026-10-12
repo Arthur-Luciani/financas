@@ -1,4 +1,4 @@
-package dev.financas.boot.domain.migration;
+package dev.financas.boot.infra.migration;
 
 import java.util.EnumSet;
 import java.util.HashSet;
@@ -8,20 +8,20 @@ import dev.financas.classification.domain.rule.Direction;
 import dev.financas.ledger.domain.transaction.Channel;
 
 /**
- * Os tipos do app antigo (o vocabulário do Santander) como meios do Livro (ADR-0014, item 5). A
- * direção que o tipo trazia ({@code PIX_SENT} é saída) vira a condição de direção quando todos os
- * tipos têm a mesma.
+ * Os tipos do app antigo (o vocabulário do Santander) como meios do Livro (ADR-0014, item 5): a
+ * tradução da fonte fica na infra, como a do Pluggy. A direção que o tipo trazia ({@code PIX_SENT} é
+ * saída) vira a condição de direção quando todos os tipos têm a mesma.
  *
  * @param channels  os meios; vazio = qualquer
  * @param direction a direção que os tipos implicam; nula se nenhuma ou mais de uma
  */
-public record KindChannels(Set<Channel> channels, Direction direction) {
+record KindChannels(Set<Channel> channels, Direction direction) {
 
 	public KindChannels {
 		channels = Set.copyOf(channels);
 	}
 
-	public static KindChannels of(Set<String> kinds) {
+	static KindChannels of(Set<String> kinds) {
 		Set<Channel> channels = EnumSet.noneOf(Channel.class);
 		Set<Direction> directions = new HashSet<>();
 		boolean anyDirection = false;

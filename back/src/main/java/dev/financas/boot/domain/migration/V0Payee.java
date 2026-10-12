@@ -6,7 +6,7 @@ import java.util.List;
  * Um favorecido do app antigo (v0).
  *
  * @param defaultCategoryId a categoria padrão; nula se não há
- * @param names             os nomes do extrato (aliases), já normalizados
+ * @param names             os nomes que o app antigo guardava, já normalizados
  */
 public record V0Payee(long id, String nickname, Long defaultCategoryId, boolean self, List<String> names) {
 

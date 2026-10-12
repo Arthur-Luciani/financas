@@ -28,7 +28,7 @@ import dev.financas.boot.infra.config.DatabaseBackup;
 /**
  * A migração do app antigo pela linha de comando ({@code migrar-do-app-antigo.bat}): com
  * {@code cofre.migration.v0-db} apontando para o {@code financas.db}, faz o backup do
- * {@code cofre.db}, migra, grava o relatório ao lado do banco ({@code migracao-v0-<data>.txt}) e
+ * {@code cofre.db} (em {@code backups/migracao-v0/}, fora da limpeza dos backups de schema), migra, grava o relatório ao lado do banco ({@code migracao-v0-<data>.txt}) e
  * encerra o app (com {@code cofre.migration.exit=false}, segue rodando: é o que os testes usam).
  */
 @Component
@@ -91,12 +91,14 @@ public class MigrateFromV0Runner implements ApplicationRunner {
 	/** Faz o backup, a migração e grava o relatório. */
 	Report migrate() {
 		Path dir = properties.resolveDbPath().getParent();
-		Path backup = DatabaseBackup.create(dataSource, dir.resolve("backups"), "antes-migracao-v0", clock.instant());
+		// numa subpasta: a limpeza dos backups antes de migrar o schema só olha a pasta de cima
+		Path backup = DatabaseBackup.create(dataSource, dir.resolve("backups").resolve("migracao-v0"), "antes-migracao-v0",
+				clock.instant());
 		log.info("Backup do banco antes da migração: {}", backup);
 		MigrateFromV0UseCase.Result result = migration.migrate(v0Db);
 		LocalDateTime now = LocalDateTime.now(clock);
 		Path file = dir.resolve("migracao-v0-" + STAMP.format(now) + ".txt");
-		String text = result.report().render(now);
+		String text = MigrationReportText.render(result.report(), now);
 		try {
 			Files.writeString(file, text, StandardCharsets.UTF_8);
 		}

@@ -27,6 +27,15 @@ class CategoryOrderTest {
 	}
 
 	@Test
+	void notSpendingIncludesItsSubcategoriesAndNoneIsMigrated() {
+		List<V0Category> categories = List.of(new V0Category(11, "Não é gasto", null, 11, false, true),
+				category(18, "Transferências", 11L, 1), category(1, "Mercado", null, 1));
+
+		assertThat(CategoryOrder.notSpending(categories)).containsExactlyInAnyOrder(11L, 18L);
+		assertThat(CategoryOrder.of(categories)).extracting(V0Category::name).containsExactly("Mercado");
+	}
+
+	@Test
 	void theSamePositionIsOrderedById() {
 		List<V0Category> categories = List.of(category(4, "B", null, 1), category(2, "A", null, 1));
 

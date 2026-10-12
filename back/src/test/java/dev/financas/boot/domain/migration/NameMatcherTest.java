@@ -103,7 +103,7 @@ class NameMatcherTest {
 	}
 
 	private static V0Transaction old(long id, LocalDate day, String amount, String counterparty) {
-		return new V0Transaction(id, "santander:0001/00.123456-7", day, new BigDecimal(amount), counterparty, null);
+		return new V0Transaction(id, "00.123456-7", day, new BigDecimal(amount), counterparty, null);
 	}
 
 	private static Candidate candidate(long id, LocalDate day, String amount, String name) {

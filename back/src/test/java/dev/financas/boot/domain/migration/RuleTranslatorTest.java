@@ -27,8 +27,8 @@ class RuleTranslatorTest {
 
 	@Test
 	void conditionsAndActionsAreCarriedOver() {
-		V0Rule old = new V0Rule(5, 2, true, 7L, "CONTAINS", "POSTO", "IS", "COMPRA CARTAO", Set.of("DEBIT_CARD"),
-				"OUT", new BigDecimal("10.00"), new BigDecimal("300.00"), 1, 10, "Combustível", 12L, true);
+		V0Rule old = new V0Rule(5, 2, true, 7L, "CONTAINS", "POSTO", "IS", "COMPRA CARTAO", Set.of(Channel.DEBIT),
+				Direction.OUT, new BigDecimal("10.00"), new BigDecimal("300.00"), 1, 10, "Combustível", 12L, true);
 
 		Rule rule = translated(old).rule();
 
@@ -51,22 +51,15 @@ class RuleTranslatorTest {
 
 	@Test
 	void aDisabledRuleStaysDisabled() {
-		V0Rule old = rule(null, "CONTAINS", "UBER", null, null, 1L).withEnabled(false);
+		V0Rule old = new V0Rule(5, 0, false, null, "CONTAINS", "UBER", null, null, Set.of(), null, null, null, null,
+				null, null, 1L, false);
 
 		assertThat(translated(old).rule().enabled()).isFalse();
 	}
 
 	@Test
-	void theKindOfOneDirectionGivesTheDirection() {
-		V0Rule old = new V0Rule(5, 0, true, null, "IS", "LOJA Y", null, null, Set.of("PIX_SENT"), null, null, null,
-				null, null, "Loja", null, false);
-
-		assertThat(translated(old).rule().when().direction()).isEqualTo(Direction.OUT);
-	}
-
-	@Test
 	void notSpendingOnAnIncomingRuleBecomesIncome() {
-		V0Rule old = rule(7L, null, null, "IN", null, NOT_SPENDING);
+		V0Rule old = rule(7L, null, null, Direction.IN, null, NOT_SPENDING);
 
 		Translated translated = translated(old);
 
@@ -76,7 +69,7 @@ class RuleTranslatorTest {
 
 	@Test
 	void notSpendingOnAnOutgoingRuleKeepsOnlyTheOtherActions() {
-		V0Rule old = rule(null, "CONTAINS", "XYZ", "OUT", "Xyz", NOT_SPENDING);
+		V0Rule old = rule(null, "CONTAINS", "XYZ", Direction.OUT, "Xyz", NOT_SPENDING);
 
 		Translated translated = translated(old);
 
@@ -87,7 +80,7 @@ class RuleTranslatorTest {
 
 	@Test
 	void notSpendingAsTheOnlyActionOfAnOutgoingRuleIsLeftOut() {
-		V0Rule old = rule(null, "STARTS_WITH", "TARIFA", "OUT", null, NOT_SPENDING);
+		V0Rule old = rule(null, "STARTS_WITH", "TARIFA", Direction.OUT, null, NOT_SPENDING);
 
 		assertThat(RuleTranslator.translate(old, targets)).isEqualTo(
 				new Skipped("só dava a categoria \"Não é gasto\", que não existe mais, a uma saída"));
@@ -95,7 +88,7 @@ class RuleTranslatorTest {
 
 	@Test
 	void aRuleOfAPayeeThatWasNotMigratedIsLeftOut() {
-		V0Rule old = rule(8L, null, null, "OUT", "Algo", null);
+		V0Rule old = rule(8L, null, null, Direction.OUT, "Algo", null);
 
 		assertThat(RuleTranslator.translate(old, targets))
 			.isEqualTo(new Skipped("o favorecido da condição não foi migrado"));
@@ -104,7 +97,7 @@ class RuleTranslatorTest {
 	@Test
 	void aRuleTheNewDomainRefusesIsLeftOutWithTheReason() {
 		// "contém" com menos de 3 letras: o domínio novo recusa
-		V0Rule old = rule(null, "CONTAINS", "AB", "OUT", "Ab", null);
+		V0Rule old = rule(null, "CONTAINS", "AB", Direction.OUT, "Ab", null);
 
 		assertThat(RuleTranslator.translate(old, targets)).isInstanceOf(Skipped.class);
 	}
@@ -113,7 +106,7 @@ class RuleTranslatorTest {
 		return (Translated) RuleTranslator.translate(old, targets);
 	}
 
-	private static V0Rule rule(Long payeeId, String counterpartyOp, String counterpartyText, String direction,
+	private static V0Rule rule(Long payeeId, String counterpartyOp, String counterpartyText, Direction direction,
 			String title, Long categoryId) {
 		return new V0Rule(5, 0, true, payeeId, counterpartyOp, counterpartyText, null, null, Set.of(), direction, null,
 				null, null, null, title, categoryId, false);

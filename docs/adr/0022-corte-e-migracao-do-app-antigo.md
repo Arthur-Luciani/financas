@@ -36,7 +36,7 @@ cadastro migrado, como todos os outros meses. As transações do PDF servem só 
 ### 3. Uma vez, pela linha de comando, num lote que se desfaz
 - `migrar-do-app-antigo.bat` sobe o jar sem web e sem sincronização, com
   `cofre.migration.v0-db` apontando para o `financas.db`. O `MigrateFromV0Runner` faz o backup do
-  `cofre.db` (`antes-migracao-v0`), migra, grava o relatório em `~/.financas/migracao-v0-<data>.txt` e
+  `cofre.db` (em `backups/migracao-v0/`, fora da limpeza dos backups de schema), migra, grava o relatório em `~/.financas/migracao-v0-<data>.txt` e
   encerra.
 - A migração (`MigrateFromV0UseCase`, em `boot`, o único contexto que pode usar todos) chama os casos
   de uso de sempre dentro de **um lote** com a causa nova `ChangeCause.MIGRATION`, desfazível: o
@@ -46,10 +46,15 @@ cadastro migrado, como todos os outros meses. As transações do PDF servem só 
 - Recusa sem gravar nada (uma transação de banco só): o banco antigo fora da última versão (V16); um
   lote de migração em vigor (não desfeito, ou refeito); uma conta dos extratos sem par entre as contas
   acompanhadas (pelo número da conta no fim da identificação do Pluggy: o Pluggy não traz a agência);
-  uma conta do Cofre com o nome de uma categoria antiga que não é a mesma categoria de despesa.
+  uma conta do Cofre com o nome de uma categoria antiga que não é a mesma categoria de despesa, ou que
+  é, mas está arquivada (a regra e o favorecido não apontam para categoria arquivada).
 - O banco antigo é lido numa conexão só de leitura (`JdbcV0Database`), sem nada do código antigo: o
   schema da V16 está no leitor, e o teste usa o `financas-v0.db` gerado pelas migrações antigas antes
-  de elas saírem.
+  de elas saírem (só o schema; uma exceção no `.gitignore`, que ignora `*.db`).
+- O vocabulário do app antigo é traduzido na infra (`boot.infra.migration`), como o do Pluggy em
+  `sources.infra`: os tipos do Santander viram meios (`KindChannels`), a conta do extrato vira o número
+  dela, e o texto do relatório (com "PDF" e "Pluggy") é do `MigrationReportText`. O domínio da migração
+  (`boot.domain.migration`) só tem as regras.
 
 ### 4. As transações do PDF ensinam ao favorecido o nome que o Pluggy usa
 Escolha do usuário. Cada transação do PDF de um favorecido migrado casa com um lançamento de fato do
@@ -61,7 +66,8 @@ juntaria lojas diferentes). O que não casa vai para o relatório, só como info
 ### 5. Como o cadastro vira Livro
 - **Categorias** → contas de despesa, mães antes das filhas, na ordem de antes; arquivadas por último
   (a regra e o favorecido não apontam para categoria arquivada). Uma categoria de despesa de mesmo
-  nome e lugar no Cofre é reaproveitada. "Não é gasto" não migra.
+  nome e lugar no Cofre é reaproveitada. "Não é gasto" e as filhas dela não migram (as filhas vão
+  para o relatório, e quem as tinha como padrão fica como "Não é gasto").
 - **Favorecidos** (`PayeePlan`): se os nomes dele que o Cofre conhece são todos de um mesmo
   favorecido, é ele: é reaproveitado (o usuário já o tinha recriado), ganha os nomes que faltam e o
   cadastro de lá fica. Senão, nasce com os nomes livres, apelido, conta padrão e "sou eu"; a categoria
@@ -70,7 +76,10 @@ juntaria lojas diferentes). O que não casa vai para o relatório, só como info
   vira também a condição de direção), categoria → conta de contrapartida, favorecido → o migrado. Com
   "Não é gasto": numa entrada vira "Receitas"; numa saída a regra perde a categoria e, sem outra ação,
   não migra. Criadas da última para a primeira (cada uma entra no topo): ficam na ordem de antes,
-  acima das que o Cofre já tinha. A desligada continua desligada.
+  acima das que o Cofre já tinha. A desligada continua desligada. A que o Cofre recusa
+  (`EditRulesUseCase.check`: só um favorecido genérico, uma conta que não serve) é conferida **antes**
+  de criar e fica de fora no relatório: a recusa de dentro do `create`, que é `@Transactional`, marcaria
+  a transação da migração inteira para desfazer.
 - **Recorrentes ignorados** → as chaves com os ids novos (`GroupKeys`).
 - As sugestões de regra dispensadas não migram (a assinatura usa ids de categoria do v0).
 
