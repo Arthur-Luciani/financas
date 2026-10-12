@@ -15,7 +15,7 @@ Cada fase é executada numa **sessão nova** do Claude Code com o [prompt padrã
 | R4 Fontes: Pluggy | [R4-fontes-pluggy.md](R4-fontes-pluggy.md) | R2 | ✅ |
 | R5 Leituras | [R5-leituras.md](R5-leituras.md) | R3, R4 | ✅ |
 | R6 Front | [R6-front.md](R6-front.md) | R5 | ✅ |
-| R7 Corte (v1.0.0) | [R7-corte.md](R7-corte.md) | R6 | 🟡 |
+| R7 Corte (v1.0.0) | [R7-corte.md](R7-corte.md) | R6 | ✅ |
 
 Legenda: ⬜ não iniciada · 🟡 em andamento · ✅ concluída · ⛔ bloqueada
 

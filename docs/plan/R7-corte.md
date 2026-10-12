@@ -34,7 +34,7 @@ Funcionalidades novas; cartão; servidor caseiro.
 
 ## Checklist
 - [x] ferramenta de migração + relatório + teste
-- [ ] migração rodada nos dados reais (pelo usuário) e conferida
+- [x] migração rodada nos dados reais (pelo usuário) e conferida
 - [x] jar e `.bat` no app novo
 - [x] código, migrações e testes antigos removidos
 - [x] ArchUnit ajustado
@@ -82,8 +82,12 @@ migrados; nenhum código antigo no repositório; CI verde; GitHub Release v1.0.0
   criados + 1 reaproveitado ("JP Batera", que o usuário já tinha recriado), 3 regras, nada de fora, as
   46 transações do PDF com par no Pluggy; pendentes 236 → 161, 87 transações passaram a seguir regra ou
   favorecido.
-- **Pendente:** a migração rodada pelo usuário no `cofre.db` real e conferida; a release v1.0.0 (PR do
-  release-please depois do merge).
+- Migração no `cofre.db` real em 12/10/2026 (a pedido do usuário, com os comandos do `.bat`; backup em
+  `~/.financas/backups/migracao-v0/`): o mesmo resultado do ensaio, nada de fora, um lote `MIGRATION`
+  desfazível. O Cofre subiu pelo jar na 8081 (`/api/health` ok) com as categorias (árvore de antes), 19
+  favorecidos (16 com conta padrão, 1 "sou eu") e as 3 regras: a do salário segue 4 transações, a do
+  futebol 6. Transações: 104 `AUTO`, 87 `RULE`, 161 pendentes (eram 116 `AUTO` e 236 pendentes).
+- **Pendente:** a release v1.0.0 (PR do release-please depois do merge).
 - CI: ver o PR desta fase.
 
 **Decisões** (do usuário, nesta sessão)
@@ -106,7 +110,11 @@ migrados; nenhum código antigo no repositório; CI verde; GitHub Release v1.0.0
 - A saída do Java redirecionada sai em cp1252 no Windows: o `.bat` passa `-Dstdout.encoding=UTF-8`.
 
 **Pendências descobertas**
-- Nenhuma nova além das da R6 (seletor de meses, "A fazer" longo, anotação e meio no Mês, conta padrão
+- A regra "Aula Bateria" (do JP Batera) veio com a condição "descrição é PIX ENVIADO", do PDF; no Pluggy
+  a descrição traz o nome ("PIX ENVIADO Joao Paulo de Souza"), então ela não pega nenhuma das 5 aulas.
+  Ajuste do usuário na tela Regras (tirar a condição de descrição, ou "contém"). Outras regras antigas
+  com "descrição é" podem ter o mesmo problema.
+- Fora isso, nenhuma nova além das da R6 (seletor de meses, "A fazer" longo, anotação e meio no Mês, conta padrão
   listando a própria conta, Recorrentes sem regras).
 
 **Revisão (/code-review)**
