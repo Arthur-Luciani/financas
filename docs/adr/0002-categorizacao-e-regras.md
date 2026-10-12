@@ -3,6 +3,8 @@
 ## Status
 Aceito (2026-09-29).
 
+**Depois do corte (v1.0.0, 2026-10-12):** Substituído em parte pelo ADR-0014: a categoria é uma conta de despesa ou de receita e o "Não é gasto" saiu (virou natureza). A cascata de classificação está no ADR-0017; `AUTO`, `RULE` e `MANUAL` continuam.
+
 ## Contexto
 Categorizar à mão foi um dos motivos de o usuário abandonar as planilhas. O app precisa
 aprender com as decisões do usuário, mas sem aprender errado nos casos em que o mesmo

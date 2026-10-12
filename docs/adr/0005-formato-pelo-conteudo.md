@@ -3,6 +3,8 @@
 ## Status
 Aceito (2026-09-29). Complementa o ADR-0001.
 
+**Depois do corte (v1.0.0, 2026-10-12):** Substituído pelo ADR-0014 (item 9): o PDF deixou de ser fonte, e o leitor saiu na v1.0.0 (ADR-0022).
+
 ## Contexto
 O leitor entregava todo arquivo ao parser do Santander. Ele só recusava algo por falha
 indireta (o texto não tinha "SALDO EM dd/mm") ou pela conferência de saldos. Além disso, a

@@ -3,6 +3,8 @@
 ## Status
 Aceito (2026-10-02). Continua o ADR-0009. As quatro entregas estão feitas.
 
+**Depois do corte (v1.0.0, 2026-10-12):** Generalizado pelo ADR-0014 (item 3: fato e decisão dentro da transação) e pelo ADR-0016 (histórico por fotografia de qualquer agregado).
+
 ## Contexto
 Uma transação do Cofre mistura dois tipos de dado na mesma linha de `bank_transaction`:
 

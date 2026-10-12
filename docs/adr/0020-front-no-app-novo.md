@@ -4,6 +4,8 @@
 Aceito (2026-10-10). Implementado na R6. Muda o ADR-0011 (item 4, a tela Conta; e o "A fazer" da
 casca) e completa o ADR-0015 (item 1, o front é adaptado na R6).
 
+**Depois do corte (v1.0.0, 2026-10-12):** O item 1 valeu até a R7: o jar sobe o Cofre na 8081 e o `subir-cofre-dev.bat` saiu (ADR-0022).
+
 ## Contexto
 Até a R5, o front Angular falava com o app atual (v0, porta 8081): categorias como entidade, a
 transação com o tipo do Santander, o "Não é gasto", o import do PDF, a tela Extratos e as anotações

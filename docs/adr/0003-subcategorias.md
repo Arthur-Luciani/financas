@@ -3,6 +3,8 @@
 ## Status
 Aceito (2026-09-29).
 
+**Depois do corte (v1.0.0, 2026-10-12):** Continua valendo no Livro: as subcategorias são contas filhas (ADR-0014, item 2), com os mesmos dois níveis e o arquivamento.
+
 ## Contexto
 O usuário quer criar categorias próprias e detalhar algumas (Lazer → cinema, shows,
 futebol). Um gasto como "mensalidade do futebol" parece ter duas naturezas ao mesmo tempo

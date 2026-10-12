@@ -3,6 +3,8 @@
 ## Status
 Aceito (2026-10-02).
 
+**Depois do corte (v1.0.0, 2026-10-12):** O sinal foi generalizado pelo ADR-0014 (item 1, sinal pela classe da conta); o backup antes de migrar continua, no `cofre.db`.
+
 ## Contexto
 Revisando a modelagem com o usuário, surgiram duas dúvidas:
 

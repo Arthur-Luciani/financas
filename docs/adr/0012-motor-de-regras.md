@@ -5,6 +5,8 @@ Aceito (2026-10-03). As quatro entregas estão feitas (a 4 em 2026-10-04). Evolu
 retoma o que a revisão da sidebar deixou de fora: regras globais, id estável, tela
 Regras, "contém", extraordinário como ação.
 
+**Depois do corte (v1.0.0, 2026-10-12):** Continua valendo sobre o Livro: meio no lugar do tipo, conta de contrapartida no lugar da categoria e as condições novas de conta e documento (ADR-0014, ADR-0017).
+
 ## Contexto
 Em agosto/2026, **15 das 46 transações** (um terço) foram categorizadas à mão (`MANUAL`).
 Os motivos:
