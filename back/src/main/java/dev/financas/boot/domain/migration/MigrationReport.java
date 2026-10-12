@@ -18,7 +18,7 @@ import dev.financas.boot.domain.migration.NameMatcher.Unmatched;
  * nomes: nenhuma decisão do PDF migra).
  */
 public record MigrationReport(int categories, int reusedCategories, int archivedCategories, int payees,
-		int learnedNames, int rules, int ignoredRecurring, List<String> leftOut, List<String> toCheck,
+		int reusedPayees, int learnedNames, int rules, int ignoredRecurring, List<String> leftOut, List<String> toCheck,
 		List<Unmatched> withoutPluggy) {
 
 	private static final Locale PT_BR = Locale.of("pt", "BR");
@@ -54,7 +54,11 @@ public record MigrationReport(int categories, int reusedCategories, int archived
 			.append(", ")
 			.append(count(archivedCategories, "arquivada", "arquivadas"))
 			.append('\n');
-		text.append("- Favorecidos: ").append(payees).append(", com ")
+		text.append("- Favorecidos: ")
+			.append(count(payees, "criado", "criados"))
+			.append(", ")
+			.append(count(reusedPayees, "reaproveitado", "reaproveitados"))
+			.append(", com ")
 			.append(count(learnedNames, "nome do Pluggy aprendido", "nomes do Pluggy aprendidos"))
 			.append('\n');
 		text.append("- Regras: ").append(rules).append('\n');
@@ -105,6 +109,8 @@ public record MigrationReport(int categories, int reusedCategories, int archived
 
 		private int payees;
 
+		private int reusedPayees;
+
 		private int learnedNames;
 
 		private int rules;
@@ -127,8 +133,13 @@ public record MigrationReport(int categories, int reusedCategories, int archived
 			return this;
 		}
 
-		public Builder payees(int migrated, int learned) {
-			payees = migrated;
+		public Builder payees(int created, int reused) {
+			payees = created;
+			reusedPayees = reused;
+			return this;
+		}
+
+		public Builder learnedNames(int learned) {
 			learnedNames = learned;
 			return this;
 		}
@@ -159,8 +170,8 @@ public record MigrationReport(int categories, int reusedCategories, int archived
 		}
 
 		public MigrationReport build() {
-			return new MigrationReport(categories, reusedCategories, archivedCategories, payees, learnedNames, rules,
-					ignoredRecurring, leftOut, toCheck, withoutPluggy);
+			return new MigrationReport(categories, reusedCategories, archivedCategories, payees, reusedPayees,
+					learnedNames, rules, ignoredRecurring, leftOut, toCheck, withoutPluggy);
 		}
 	}
 }

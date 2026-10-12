@@ -40,5 +40,5 @@ if %errorlevel%==0 (
     exit /b 1
 )
 
-"%JAVA_EXE%" --enable-native-access=ALL-UNNAMED -jar "%JAR%" --spring.main.web-application-type=none --cofre.pluggy.sync.enabled=false "--cofre.migration.v0-db=%V0_DB%"
+"%JAVA_EXE%" --enable-native-access=ALL-UNNAMED -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 -jar "%JAR%" --spring.main.web-application-type=none --cofre.pluggy.sync.enabled=false "--cofre.migration.v0-db=%V0_DB%"
 pause

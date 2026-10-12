@@ -22,6 +22,10 @@ import dev.financas.boot.domain.migration.GroupKeys;
 import dev.financas.boot.domain.migration.MigrationReport;
 import dev.financas.boot.domain.migration.NameMatcher;
 import dev.financas.boot.domain.migration.NameMatcher.Candidate;
+import dev.financas.boot.domain.migration.PayeePlan;
+import dev.financas.boot.domain.migration.PayeePlan.Create;
+import dev.financas.boot.domain.migration.PayeePlan.Reuse;
+import dev.financas.boot.domain.migration.PayeePlan.Skip;
 import dev.financas.boot.domain.migration.RuleTranslator;
 import dev.financas.boot.domain.migration.RuleTranslator.Skipped;
 import dev.financas.boot.domain.migration.RuleTranslator.Translated;
@@ -37,6 +41,7 @@ import dev.financas.classification.application.rule.EditRulesUseCase;
 import dev.financas.classification.domain.payee.CounterpartyNames;
 import dev.financas.classification.domain.payee.Payee;
 import dev.financas.classification.domain.payee.PayeeIdentifier;
+import dev.financas.classification.domain.payee.Payees;
 import dev.financas.classification.domain.rule.Rule;
 import dev.financas.history.application.ChangeHistory;
 import dev.financas.history.application.ChangeHistory.BatchSummary;
@@ -216,45 +221,68 @@ public class MigrateFromV0UseCase {
 			.findFirst();
 	}
 
-	/** Os favorecidos, com os nomes livres; o nome que já é de um favorecido do Cofre fica com ele. */
+	/**
+	 * Os favorecidos ({@link PayeePlan}): o que o Cofre já tem é reaproveitado, com o cadastro de lá; os
+	 * outros nascem com os nomes livres, e o nome que já é de um favorecido do Cofre fica com ele.
+	 */
 	private Map<Long, Long> payees(V0Data data, Map<Long, Long> categories, MigrationReport.Builder report) {
 		Set<Long> notSpending = notSpending(data.categories());
 		Map<Long, Long> ids = new HashMap<>();
+		int created = 0;
+		int reused = 0;
 		for (V0Payee old : data.payees().stream().sorted(Comparator.comparingLong(V0Payee::id)).toList()) {
-			List<String> free = new ArrayList<>();
+			Payees book = payees.payees();
+			Map<String, Long> owners = new HashMap<>();
 			for (String name : old.names()) {
-				Optional<Payee> owner = payees.payees().owner(PayeeIdentifier.name(name));
-				if (owner.isPresent()) {
-					report.toCheck(old.label() + ": o nome " + name + " já é do favorecido " + owner.get().label()
-							+ " do Cofre e ficou com ele");
+				book.owner(PayeeIdentifier.name(name)).ifPresent(owner -> owners.put(name, owner.id()));
+			}
+			switch (PayeePlan.of(old, owners)) {
+				case Skip skip -> {
+					report.leftOut(old.label() + ": os nomes já são de favorecidos diferentes do Cofre ("
+							+ String.join(", ", skip.taken()) + ")");
+					continue;
 				}
-				else {
-					free.add(name);
+				case Reuse reuse -> {
+					reuse.newNames().forEach(name -> editPayees.addName(reuse.payeeId(), name));
+					report.toCheck(old.label() + ": já existia no Cofre como " + payees.findExisting(reuse.payeeId()).label()
+							+ "; o cadastro de lá ficou como estava");
+					ids.put(old.id(), reuse.payeeId());
+					reused++;
+					continue;
+				}
+				case Create create -> {
+					for (String name : create.taken()) {
+						report.toCheck(old.label() + ": o nome " + name + " já é do favorecido "
+								+ book.byId(owners.get(name)).map(Payee::label).orElse(name) + " do Cofre e ficou com ele");
+					}
+					long id = editPayees.createForName(create.names().getFirst()).value().id();
+					create.names().stream().skip(1).forEach(name -> editPayees.addName(id, name));
+					ids.put(old.id(), id);
+					created++;
+					update(old, id, categories, notSpending, report);
 				}
 			}
-			if (free.isEmpty()) {
-				report.leftOut(old.label() + ": todos os nomes já são de favorecidos do Cofre");
-				continue;
-			}
-			long id = editPayees.createForName(free.getFirst()).value().id();
-			free.stream().skip(1).forEach(name -> editPayees.addName(id, name));
-			Long defaultAccountId = null;
-			if (old.defaultCategoryId() != null && notSpending.contains(old.defaultCategoryId())) {
-				if (!old.self()) {
-					report.toCheck(old.label()
-							+ ": a categoria padrão era \"Não é gasto\", que não existe mais; ficou sem conta padrão");
-				}
-			}
-			else if (old.defaultCategoryId() != null && !old.self()) {
-				defaultAccountId = categories.get(old.defaultCategoryId());
-			}
-			if (old.nickname() != null || defaultAccountId != null || old.self()) {
-				editPayees.update(id, new EditPayeesUseCase.Changes(old.nickname(), defaultAccountId, old.self()));
-			}
-			ids.put(old.id(), id);
 		}
-		report.payees(ids.size(), 0);
+		report.payees(created, reused);
 		return ids;
+	}
+
+	/** O padrão do favorecido criado: apelido, conta padrão e "sou eu". */
+	private void update(V0Payee old, long id, Map<Long, Long> categories, Set<Long> notSpending,
+			MigrationReport.Builder report) {
+		Long defaultAccountId = null;
+		if (old.defaultCategoryId() != null && notSpending.contains(old.defaultCategoryId())) {
+			if (!old.self()) {
+				report.toCheck(old.label()
+						+ ": a categoria padrão era \"Não é gasto\", que não existe mais; ficou sem conta padrão");
+			}
+		}
+		else if (old.defaultCategoryId() != null && !old.self()) {
+			defaultAccountId = categories.get(old.defaultCategoryId());
+		}
+		if (old.nickname() != null || defaultAccountId != null || old.self()) {
+			editPayees.update(id, new EditPayeesUseCase.Changes(old.nickname(), defaultAccountId, old.self()));
+		}
 	}
 
 	/**
@@ -300,7 +328,7 @@ public class MigrateFromV0UseCase {
 			}
 		}
 		notes.forEach(report::toCheck);
-		report.payees(payeeIds.size(), learned);
+		report.learnedNames(learned);
 		report.withoutPluggy(unmatched);
 	}
 

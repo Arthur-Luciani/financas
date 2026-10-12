@@ -18,7 +18,8 @@ class MigrationReportTest {
 	void theReportTellsWhatWasMigratedWhatWasLeftOutAndWhatToCheck() {
 		MigrationReport report = MigrationReport.builder()
 			.categories(9, 1, 2)
-			.payees(6, 3)
+			.payees(6, 1)
+			.learnedNames(3)
 			.rules(5)
 			.ignoredRecurring(2)
 			.leftOut("Regra 5 (TARIFA): só dava a categoria \"Não é gasto\", que não existe mais, a uma saída")
@@ -37,7 +38,7 @@ class MigrationReportTest {
 
 				Migrado
 				- Categorias: 9 criadas, 1 reaproveitada, 2 arquivadas
-				- Favorecidos: 6, com 3 nomes do Pluggy aprendidos
+				- Favorecidos: 6 criados, 1 reaproveitado, com 3 nomes do Pluggy aprendidos
 				- Regras: 5
 				- Recorrentes ignorados: 2
 

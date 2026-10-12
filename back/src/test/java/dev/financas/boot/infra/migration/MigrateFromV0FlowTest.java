@@ -67,15 +67,13 @@ class MigrateFromV0FlowTest extends SourcesFlowTest {
 		assertThat(report.text()).contains("""
 				Migrado
 				- Categorias: 15 criadas, 1 reaproveitada, 3 arquivadas
-				- Favorecidos: 6, com 4 nomes do Pluggy aprendidos
-				- Regras: 7
-				- Recorrentes ignorados: 3
+				- Favorecidos: 6 criados, 1 reaproveitado, com 5 nomes do Pluggy aprendidos
+				- Regras: 8
+				- Recorrentes ignorados: 4
 				""")
-			.contains("- Favorecido Padaria: o nome PADARIA PAO DOURADO já é do favorecido PADARIA PAO DOURADO do Cofre e ficou com ele")
-			.contains("- Favorecido Padaria: todos os nomes já são de favorecidos do Cofre")
+			.contains("- Favorecido Padaria: já existia no Cofre como PADARIA PAO DOURADO; o cadastro de lá ficou como "
+					+ "estava")
 			.contains("- Regra 5 (TARIFA): só dava a categoria \"Não é gasto\", que não existe mais, a uma saída")
-			.contains("- Regra 8: o favorecido da condição não foi migrado")
-			.contains("- Recorrente ignorado payee:5: o favorecido ou a regra dele não foi migrado")
 			.contains("- Recorrente ignorado payee:99: o favorecido ou a regra dele não foi migrado")
 			.contains("- Regra 4: a categoria \"Não é gasto\" virou \"Receitas\"")
 			.contains("- Regra 7 (Xyz): perdeu a categoria \"Não é gasto\" (só vale para entradas)")
@@ -111,13 +109,15 @@ class MigrateFromV0FlowTest extends SourcesFlowTest {
 		JsonNode self = payeeNamed(payees, "JOAO S EXEMPLO");
 		assertThat(self.get("self").asBoolean()).isTrue();
 		assertThat(names(self)).contains("JOAO DA SILVA EXEMPLO");
-		assertThat(payees).filteredOn(p -> p.get("id").asLong() == padaria).singleElement()
-			.satisfies(p -> assertThat(p.get("nickname").isNull()).isTrue());
+		// o favorecido que o Cofre já tinha é reaproveitado: ganha o nome do Pluggy, o cadastro fica
+		JsonNode padariaNow = payees.stream().filter(p -> p.get("id").asLong() == padaria).findFirst().orElseThrow();
+		assertThat(padariaNow.get("nickname").isNull()).isTrue();
+		assertThat(names(padariaNow)).containsExactlyInAnyOrder("PADARIA PAO DOURADO", "PADARIA PAO DOURADO LTDA");
 
 		// regras: na ordem de antes, com os meios no lugar dos tipos
 		List<JsonNode> rules = list(api().get("/api/rules").ok()).stream().map(entry -> entry.get("rule")).toList();
 		assertThat(rules).extracting(rule -> rule.path("title").asString(rule.path("counterpartyText").asString("")))
-			.containsExactly("FAZENDA", "Lanche da tarde", "Pix do começo do mês", "", "Uber", "Xyz", "LOJA VELHA");
+			.containsExactly("FAZENDA", "Lanche da tarde", "Pix do começo do mês", "", "Uber", "Xyz", "", "LOJA VELHA");
 		assertThat(list(rules.get(0).get("channels"))).extracting(JsonNode::asString).containsExactly("BOLETO");
 		assertThat(rules.get(0).get("direction").asString()).isEqualTo("OUT");
 		assertThat(list(rules.get(2).get("channels"))).extracting(JsonNode::asString).containsExactly("PIX");
@@ -125,12 +125,14 @@ class MigrateFromV0FlowTest extends SourcesFlowTest {
 		assertThat(rules.get(3).get("counterAccountId").asLong()).isEqualTo(systemAccount(accounts, "INCOME"));
 		assertThat(rules.get(4).get("enabled").asBoolean()).isFalse();
 		assertThat(rules.get(5).get("counterAccountId").isNull()).isTrue();
-		assertThat(rules.get(6).get("counterAccountId").asLong()).isEqualTo(account(accounts, "Coisas antigas").get("id").asLong());
+		assertThat(rules.get(6).get("payeeId").asLong()).isEqualTo(padaria);
+		assertThat(rules.get(7).get("counterAccountId").asLong()).isEqualTo(account(accounts, "Coisas antigas").get("id").asLong());
 
 		// recorrentes ignorados com os ids novos
 		long transp = payeeNamed(payees, "TRANSP EXEMPLO").get("id").asLong();
 		assertThat(jdbc.sql("SELECT group_key FROM recurring_dismissed").query(String.class).list())
-			.containsExactlyInAnyOrder("payee:" + transp, "rule:" + rules.get(1).get("id").asLong(), "key:NETFLIX COM");
+			.containsExactlyInAnyOrder("payee:" + transp, "payee:" + padaria, "rule:" + rules.get(1).get("id").asLong(),
+					"key:NETFLIX COM");
 
 		// as transações do Pluggy reclassificadas pelo cadastro migrado; nenhuma decisão do PDF
 		assertThat(counter(checking, 3)).isEqualTo(mercado);
@@ -142,6 +144,7 @@ class MigrateFromV0FlowTest extends SourcesFlowTest {
 		assertThat(counter(checking, 2)).isEqualTo(systemAccount(accounts, "INCOME"));
 		assertThat(counter(checking, 7)).isEqualTo(account(accounts, "Pessoas").get("id").asLong());
 		assertThat(counter(checking, 11)).isEqualTo(account(accounts, "Restaurantes e lanches").get("id").asLong());
+		assertThat(counter(checking, 4)).isEqualTo(account(accounts, "Restaurantes e lanches").get("id").asLong());
 		assertThat(transactions(checking)).noneMatch(tx -> tx.path("source").asString("").equals("MANUAL"));
 
 		// rodar de novo é recusado
@@ -163,7 +166,7 @@ class MigrateFromV0FlowTest extends SourcesFlowTest {
 		assertThat(counterSystem(checking, 6)).isEqualTo("SUSPENSE");
 
 		// desfeita, a migração pode rodar de novo
-		assertThat(migration.migrate(v0Db).report().rules()).isEqualTo(7);
+		assertThat(migration.migrate(v0Db).report().rules()).isEqualTo(8);
 	}
 
 	private long syncedConnection() {
