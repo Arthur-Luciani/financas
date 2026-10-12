@@ -17,14 +17,13 @@
 	<packaging>jar</packaging>
 
 	<name>financas</name>
-	<description>Para onde foi: controle pessoal de gastos a partir do extrato do banco</description>
+	<description>Cofre: para onde vai o dinheiro, num livro em partida dobrada com os dados do Open Finance (Pluggy)</description>
 
 	<properties>
 		<skipTests>false</skipTests>
 		<java.version>25</java.version>
 		<sqlite-jdbc.version>3.53.4.0</sqlite-jdbc.version>
 		<flyway.version>13.4.0</flyway.version>
-		<pdfbox.version>3.0.5</pdfbox.version>
 		<frontend-maven-plugin.version>2.0.2</frontend-maven-plugin.version>
 		<jqwik.version>1.10.1</jqwik.version>
 		<archunit.version>1.5.1</archunit.version>
@@ -32,7 +31,7 @@
 	</properties>
 
 	<dependencies>
-		<!-- Web (presentation.web entry point) -->
+		<!-- Web (API e a SPA do front) -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-web</artifactId>
@@ -60,13 +59,6 @@
 			<version>${flyway.version}</version>
 		</dependency>
 
-		<!-- Leitura do extrato em PDF (infra.statement) -->
-		<dependency>
-			<groupId>org.apache.pdfbox</groupId>
-			<artifactId>pdfbox</artifactId>
-			<version>${pdfbox.version}</version>
-		</dependency>
-
 		<!-- Test -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
@@ -91,13 +83,13 @@
 	<build>
 		<finalName>financas</finalName>
 		<plugins>
-			<!-- Diferente do drum-coach, aqui ha um unico entry point (WebApplication), entao
-			     o jar repackaged classico (`java -jar target/financas.jar`) basta. -->
+			<!-- Uma classe de entrada só (CofreApplication): o jar repackaged clássico
+			     (`java -jar target/financas.jar`) basta. -->
 			<plugin>
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>
 				<configuration>
-					<mainClass>dev.financas.presentation.web.WebApplication</mainClass>
+					<mainClass>dev.financas.boot.CofreApplication</mainClass>
 				</configuration>
 				<executions>
 					<!-- META-INF/build-info.properties: a versao que o /api/health do app novo mostra -->

@@ -6,9 +6,9 @@ import java.nio.file.Paths;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * Local do arquivo SQLite do app novo. Por padrão fica em {@code ~/.financas/cofre.db}, fora da
+ * Local do arquivo SQLite do Cofre. Por padrão fica em {@code ~/.financas/cofre.db}, fora da
  * pasta do projeto (os dados são pessoais e nunca vão para o Git), ao lado do
- * {@code financas.db} do app atual.
+ * {@code financas.db} do app antigo, que fica guardado.
  *
  * Configurável por {@code cofre.data.db-path} no {@code cofre.yml}, pela variável de ambiente
  * {@code COFRE_DATA_DBPATH} ou pela propriedade da JVM equivalente.

@@ -4,6 +4,8 @@
 Aceito (2026-09-29). As três entregas estão feitas. Evolui o ADR-0002 (a regra deixa de ser só "favorecido → categoria")
 e muda o agrupamento do ADR-0007.
 
+**Depois do corte (v1.0.0, 2026-10-12):** Evoluído pelo ADR-0014 (item 7) e pelo ADR-0017 (item 8): o favorecido tem identificadores (documento, conta, nomes) e conta padrão no lugar da categoria padrão; "sou eu" vira transferência.
+
 ## Contexto
 Hoje o nome que aparece em toda tela é o favorecido cru do extrato:
 `JOAQUIM PEDRO ALVES BARRO` no lugar de "Salário", `Beltrano Augusto Pereira` no lugar de

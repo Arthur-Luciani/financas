@@ -1,5 +1,4 @@
-# Configuração do app novo (CofreApplication). Lida no lugar do application.yml, que é do app
-# atual: o CofreApplication sobe com spring.config.name=cofre.
+# Configuração do Cofre (CofreApplication, que sobe com spring.config.name=cofre).
 cofre:
   data:
     # Arquivo SQLite, fora da pasta do projeto (dados pessoais, nunca no Git). Sobrescreva com a
@@ -18,7 +17,7 @@ cofre:
       initial-delay: PT10S
 
 server:
-  port: 8082
+  port: 8081
 
 spring:
   application:

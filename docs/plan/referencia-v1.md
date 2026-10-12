@@ -1,7 +1,8 @@
 # Referência: lógica do app atual (v0) que vale portar
 
-App atual: pacotes `dev.financas.{domain,application,infra,presentation}` em
-`back/src/main/java/dev/financas/`, commit de referência `dbd70bd`.
+App antigo (v0): pacotes `dev.financas.{domain,application,infra,presentation}` em
+`back/src/main/java/dev/financas/`, commit de referência `dbd70bd`. Ele saiu do repositório na R7
+(ADR-0022): os caminhos abaixo valem nesse commit.
 
 **Porte a lógica, não a estrutura.** O v0 foi desenhado em torno do extrato em PDF
 (`docs/redesign/02-mapa-do-acoplamento.md`): a transação pertence ao extrato, a conta é texto, o

@@ -4,6 +4,8 @@
 Aceito (2026-10-09). Diz **como** implementar o ADR-0014. O plano das fases está em
 `docs/plan/README.md`.
 
+**Depois do corte (v1.0.0, 2026-10-12):** A reescrita terminou na R7: o jar sobe o `CofreApplication`, e o código antigo saiu (ADR-0022).
+
 ## Contexto
 O ADR-0014 muda todas as peças do domínio: transação, categoria, favorecido, regra, histórico
 e leituras. Os dados atuais não restringem o desenho (um mês importado; o Pluggy trará o

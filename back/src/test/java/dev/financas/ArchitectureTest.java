@@ -10,9 +10,9 @@ import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
 
 /**
- * Regras de arquitetura do app novo (ADR-0015, item 4). Valem só para os pacotes novos; o app
- * atual (v0) fica de fora até o corte (R7). Enquanto os contextos estão vazios, as regras
- * passam sem classes ({@code allowEmptyShould}) e começam a valer à medida que o código chega.
+ * Regras de arquitetura do Cofre (ADR-0015, item 4): o domínio puro, os ports na aplicação e as
+ * dependências entre os contextos. Um contexto ou camada sem classes passa
+ * ({@code allowEmptyShould}).
  */
 @AnalyzeClasses(packages = "dev.financas", importOptions = ImportOption.DoNotIncludeTests.class)
 class ArchitectureTest {
@@ -20,15 +20,13 @@ class ArchitectureTest {
 	private static final List<String> CONTEXTS = List.of("ledger", "classification", "sources", "insights",
 			"history", "boot");
 
-	private static final String NEW = "dev.financas.[ledger|classification|sources|insights|history|boot]..";
+	private static final String DOMAIN = "dev.financas.[ledger|classification|sources|insights|history|boot].domain..";
 
-	private static final String NEW_DOMAIN = "dev.financas.[ledger|classification|sources|insights|history|boot].domain..";
-
-	private static final String NEW_APPLICATION = "dev.financas.[ledger|classification|sources|insights|history|boot].application..";
+	private static final String APPLICATION = "dev.financas.[ledger|classification|sources|insights|history|boot].application..";
 
 	@ArchTest
 	static final ArchRule domainIsPureJava = noClasses().that()
-		.resideInAPackage(NEW_DOMAIN)
+		.resideInAPackage(DOMAIN)
 		.should()
 		.dependOnClassesThat()
 		.resideInAnyPackage("org.springframework..", "java.sql..", "javax.sql..", "com.fasterxml.jackson..",
@@ -38,7 +36,7 @@ class ArchitectureTest {
 
 	@ArchTest
 	static final ArchRule applicationDoesNotKnowInfraNorWeb = noClasses().that()
-		.resideInAPackage(NEW_APPLICATION)
+		.resideInAPackage(APPLICATION)
 		.should()
 		.dependOnClassesThat()
 		.resideInAnyPackage("..infra..", "..web..")
@@ -60,16 +58,6 @@ class ArchitectureTest {
 	@ArchTest
 	static final ArchRule insightsReadLedgerAndClassification = contextMayOnlyUse("insights", "ledger",
 			"classification", "history");
-
-	@ArchTest
-	static final ArchRule newCodeDoesNotUseTheOldApp = noClasses().that()
-		.resideInAPackage(NEW)
-		.should()
-		.dependOnClassesThat()
-		.resideInAnyPackage("dev.financas.domain..", "dev.financas.application..", "dev.financas.infra..",
-				"dev.financas.presentation..")
-		.allowEmptyShould(true)
-		.because("o código novo porta a lógica do v0, nunca a importa (ADR-0015)");
 
 	/** O contexto só pode depender dos contextos permitidos; {@code boot} monta tudo e ninguém depende dele. */
 	private static ArchRule contextMayOnlyUse(String context, String... allowed) {

@@ -8,6 +8,7 @@
   "packages": {
     ".": {
       "package-name": "financas",
+      "release-as": "1.0.0",
       "changelog-path": "CHANGELOG.md",
       "extra-files": [
         { "type": "generic", "path": "back/pom.xml" },

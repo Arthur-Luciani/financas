@@ -14,7 +14,7 @@ import jakarta.servlet.http.HttpServletResponse;
  * O {@code index.html} da SPA sai sempre com {@code Cache-Control: no-cache}: sem isso, o navegador
  * o guarda por heurística e, depois de um build novo, abre o JavaScript velho. Os arquivos JS e CSS
  * têm hash no nome e continuam em cache. Vale para {@code /}, {@code /index.html} e as rotas que o
- * {@link SpaForwardController} encaminha. Porte do {@code SpaNoCacheFilter} do app atual.
+ * {@link SpaForwardController} encaminha. Porte do {@code SpaNoCacheFilter} do app antigo.
  */
 @Component
 class SpaNoCacheFilter extends OncePerRequestFilter {

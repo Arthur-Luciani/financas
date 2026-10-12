@@ -153,6 +153,14 @@ class RuleTest {
 		}
 
 		@Test
+		void aFactWithoutChannelDoesNotMatchAChannelCondition() {
+			// o saldo de abertura e o lançamento que a fonte não diz o meio
+			Rule rule = rule(Rule.Conditions.builder().channels(Set.of(Channel.PIX)));
+
+			assertThat(rule.matches(fato(corrente, "-10.00", DIA, null, "ALGO", null), null)).isFalse();
+		}
+
+		@Test
 		void accountOfTheFact() {
 			Rule rule = rule(Rule.Conditions.builder().account(poupanca.id()));
 

@@ -9,6 +9,7 @@ const CAUSE_LABELS: Record<ChangeCause, string> = {
   PAYEES: 'Favorecidos',
   ANCHOR: 'Conferência de saldo',
   SYNC: 'Sincronização',
+  MIGRATION: 'Migração do app antigo',
   UNDO: 'Desfazer',
 };
 

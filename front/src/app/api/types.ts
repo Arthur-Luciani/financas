@@ -1,5 +1,5 @@
 /**
- * O contrato da API do app novo (handoffs da R2 à R5), num lugar só. Valores em reais chegam
+ * O contrato da API do Cofre (handoffs da R2 à R5), num lugar só. Valores em reais chegam
  * como número JSON com duas casas, **no sinal do livro** (ativo e despesa crescem no positivo;
  * passivo, receita e patrimônio, no negativo), salvo onde o comentário diz outra coisa. Datas
  * "yyyy-MM-dd", meses "yyyy-MM", instantes ISO-8601.
@@ -146,6 +146,7 @@ export type ChangeCause =
   | 'PAYEES'
   | 'ANCHOR'
   | 'SYNC'
+  | 'MIGRATION'
   | 'UNDO';
 
 export interface Batch {

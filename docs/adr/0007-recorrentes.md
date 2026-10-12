@@ -3,6 +3,8 @@
 ## Status
 Aceito (2026-09-29). Completa o item 7 do ADR-0003 ("mensalidade" é comportamento, não categoria).
 
+**Depois do corte (v1.0.0, 2026-10-12):** Continua valendo sobre o Livro, com o dia da operação e a cobertura no lugar dos meses importados (ADR-0019).
+
 ## Contexto
 O usuário quer saber o que se repete todo mês (mensalidade do futebol, assinaturas,
 aula) e quanto do mês já está comprometido com isso, sem precisar marcar nada e sem que

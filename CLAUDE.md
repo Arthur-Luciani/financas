@@ -6,39 +6,31 @@ cada sessão.
 ## O que é
 
 **Cofre** (repositório e pacotes `financas`): app pessoal, de um usuário, para saber para onde
-vai o dinheiro. Roda local (Spring Boot + Angular num jar, SQLite em `~/.financas/`).
+vai o dinheiro. Roda local (Spring Boot + Angular num jar, SQLite em `~/.financas/cofre.db`, porta
+8081). O domínio é um livro em partida dobrada (ADR-0014), com as fontes (Pluggy) separadas do
+domínio; a reescrita lado a lado (ADR-0015, fases R0 a R7) terminou no corte da v1.0.0.
 
-O Cofre está numa **reescrita lado a lado** (ADR-0014 e ADR-0015): o domínio passa a ser um livro
-em partida dobrada, com as fontes (Pluggy) separadas do domínio. Até o corte (fase R7) convivem:
-
-| | App atual (v0, em uso) | App novo (em construção) |
-|---|---|---|
-| Entrada | `dev.financas.presentation.web.WebApplication` (o do jar) | `dev.financas.boot.CofreApplication` |
-| Pacotes | `dev.financas.{domain,application,infra,presentation}` | `dev.financas.{ledger,classification,sources,insights,history,boot}` |
-| Banco | `~/.financas/financas.db`, migrações `db/migration` | `~/.financas/cofre.db`, migrações `db/cofre` |
-| Porta | 8081 | 8082 (dev) |
-| Fonte de dados | PDF do Santander | Pluggy (Open Finance) |
-| Front | sem tela desde a R6 (jar anterior em `~/.financas/financas-v0.jar`) | `front/`, contrato em `front/src/app/api/` (ADR-0020) |
-
-**O app atual é referência de lógica, não de estrutura** (`docs/plan/referencia-v1.md`). Só
-recebe correção se algo quebrar em uso.
+O app antigo (v0, PDF do Santander) saiu do repositório na R7. O banco dele
+(`~/.financas/financas.db`) fica guardado, e o cadastro é migrado uma vez pelo
+`migrar-do-app-antigo.bat` (ADR-0022). A lógica dele que serviu de referência está em
+`docs/plan/referencia-v1.md` (commit `dbd70bd`) e no histórico do Git.
 
 ## Onde está cada coisa
 
 | O quê | Onde |
 |---|---|
-| Plano e status das fases | `docs/plan/README.md` (comece por aqui) |
-| Fase atual: escopo, checklist, critério de pronto, handoff | `docs/plan/R*.md` |
+| Plano e status das fases da reescrita | `docs/plan/README.md` |
+| Cada fase: escopo, checklist, critério de pronto, handoff | `docs/plan/R*.md` |
 | Decisões de arquitetura (e o porquê) | `docs/adr/` |
 | O modelo novo | `docs/adr/0014-livro-em-partida-dobrada.md` |
 | Estratégia de reescrita, testes e processo | `docs/adr/0015-reescrita-lado-a-lado-testes-e-processo.md` |
 | Estudo que levou ao modelo | `docs/redesign/` |
-| Lógica do app atual a portar | `docs/plan/referencia-v1.md` |
+| Lógica do app antigo que foi portada | `docs/plan/referencia-v1.md` |
 | Prompt padrão das sessões | `docs/plan/prompt-de-sessao.md` |
-| Como o app atual funciona | `docs/dominio.md`, `README.md` |
+| Como o Cofre funciona (domínio e tabelas) | `docs/dominio.md`, `README.md` |
 | Protótipo visual | Claude Design, projeto "Financas", arquivo `Cofre v3` |
 
-## Arquitetura do app novo
+## Arquitetura
 
 ```
 back/src/main/java/dev/financas/
@@ -47,10 +39,10 @@ back/src/main/java/dev/financas/
   sources/         conexões, registros de origem, conciliação, cliente do Pluggy
   insights/        Mês, Transações, Conta, Tendências, Recorrentes, A fazer
   history/         lotes, antes/depois, desfazer
-  boot/            CofreApplication, configuração, banco, backup
+  boot/            CofreApplication, configuração, banco, backup, SPA, migração do app antigo
     cada contexto: domain/ application/ infra/ web/, com sub-pacotes por agregado
-back/src/main/resources/db/cofre/   migrações Flyway do app novo (V1…)
-front/src/app/                      Angular 21 (adaptado ao app novo na R6)
+back/src/main/resources/db/cofre/   migrações Flyway (V1…)
+front/src/app/                      Angular 21; contrato da API em api/ (ADR-0020)
 ```
 
 Dependências entre contextos: `ledger` não depende de ninguém; `classification` → `ledger`;
@@ -78,7 +70,6 @@ Dependências entre contextos: `ledger` não depende de ninguém; `classificatio
 **Código e camadas**
 - `web` só valida entrada, chama um caso de uso e serializa a saída.
 - `application` define os ports (repositórios, relógio, cliente externo); `infra` implementa.
-- O código novo **não importa nada** dos pacotes antigos. Lógica reaproveitada é portada.
 - Datas: `LocalDate` para datas de negócio, `Instant` para registro; o `Clock` é injetado.
 - Mudança de schema = migração Flyway nova em `db/cofre`. Migração publicada não é editada.
 - Constantes de domínio (classes de conta, contas de sistema, meios) definidas uma vez.
@@ -127,7 +118,8 @@ cd ../front; npm test                              # testes do front (Vitest)
 
 - JDK 25: o `java` do PATH desta máquina é o 23; o Maven usa o JDK certo via `JAVA_HOME`
   (`C:\Users\Dell\.jdks\temurin-25.0.2`).
-- App atual: `subir-financas.bat` (porta 8081). App novo em dev: `subir-cofre-dev.bat` (porta
-  8082, mesmo jar do `mvn install`, `GET /api/health`).
-- Teste de fluxo do app novo: estenda `dev.financas.boot.support.FlowTest` (banco-modelo copiado
+- Subir: `subir-financas.bat` (o jar do `mvn install`, porta 8081, `GET /api/health`). O front em
+  dev (`npm start`) faz proxy de `/api` para a 8081.
+- Migração do app antigo (uma vez): `migrar-do-app-antigo.bat`, com o Cofre fechado.
+- Teste de fluxo: estenda `dev.financas.boot.support.FlowTest` (banco-modelo copiado
   por classe, cliente HTTP em `client()`).

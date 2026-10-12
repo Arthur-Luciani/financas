@@ -3,6 +3,8 @@
 ## Status
 Aceito (2026-10-05).
 
+**Depois do corte (v1.0.0, 2026-10-12):** Continua valendo; a média e a variação passaram para o back e usam só os meses cobertos (ADR-0019, itens 2 e 3).
+
 ## Contexto
 O objetivo do Cofre é "saber para onde o dinheiro vai", e até aqui ele responde isso **um
 mês por vez**. A Conta atravessa os meses, mas mostra o saldo, não o gasto. Não há como

@@ -24,6 +24,11 @@ public enum ChangeCause {
 	 * fatos e as âncoras. Fato, não decisão; a classificação que o fim do lote faz entra junto.
 	 */
 	SYNC("Sincronização", false),
+	/**
+	 * A migração do cadastro do app antigo (R7): categorias, favorecidos e regras, num lote só, que se
+	 * desfaz inteiro.
+	 */
+	MIGRATION("Migração do app antigo", true),
 	/** Desfazer (ou refazer) outro lote. */
 	UNDO("Desfazer", true);
 
