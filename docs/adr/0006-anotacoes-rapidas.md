@@ -3,6 +3,8 @@
 ## Status
 Aceito (2026-09-29).
 
+**Depois do corte (v1.0.0, 2026-10-12):** Substituído: as anotações coladas no import saíram com o PDF (ADR-0020, item 6). A anotação é editada na sidebar.
+
 ## Contexto
 O extrato do Santander só sai com o mês fechado e não traz a mensagem do Pix. Um mês
 depois, "Pix · Pessoa B · R$ 390" vira um mistério. O usuário já anota os gastos onde

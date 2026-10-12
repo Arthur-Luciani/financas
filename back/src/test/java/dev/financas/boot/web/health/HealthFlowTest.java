@@ -15,8 +15,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import dev.financas.boot.support.FlowTest;
 
 /**
- * O app novo sobe com a configuração e as migrações próprias ({@code cofre.yml}, {@code db/cofre}),
- * sem herdar nada do app atual, e diz que está de pé.
+ * O Cofre sobe com a sua configuração e as suas migrações ({@code cofre.yml}, {@code db/cofre}) e
+ * diz que está de pé.
  */
 class HealthFlowTest extends FlowTest {
 

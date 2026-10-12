@@ -3,6 +3,8 @@
 ## Status
 Aceito (2026-09-29).
 
+**Depois do corte (v1.0.0, 2026-10-12):** Substituído pelo ADR-0014 e pelo ADR-0015: a fonte é o Pluggy, não o PDF, e os pacotes são por contexto (com as camadas e os sub-pacotes por agregado deste ADR dentro de cada um). O leitor do Santander saiu na v1.0.0 (ADR-0022).
+
 ## Contexto
 App pessoal, de um único usuário, para responder "para onde foi o meu dinheiro" com o
 mínimo de trabalho. Tentativas anteriores (planilha; os repositórios `controle-gastos` e

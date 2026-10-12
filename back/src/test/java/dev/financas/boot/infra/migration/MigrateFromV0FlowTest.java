@@ -1,0 +1,244 @@
+package dev.financas.boot.infra.migration;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Clock;
+import java.util.List;
+import java.util.Map;
+
+import javax.sql.DataSource;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.jdbc.core.simple.JdbcClient;
+
+import dev.financas.boot.application.migration.MigrateFromV0UseCase;
+import dev.financas.boot.infra.config.CofreDataProperties;
+import dev.financas.boot.support.V0Fixture;
+import dev.financas.sources.web.SourcesFlowTest;
+import tools.jackson.databind.JsonNode;
+
+/**
+ * A migração do app antigo (R7, ADR-0022): o Pluggy já sincronizou, o usuário já tinha criado a
+ * categoria "Mercado" e o favorecido da padaria no Cofre, e roda a migração pela linha de comando. O
+ * cadastro antigo entra num lote só, o Cofre reclassifica as transações com ele, nenhuma decisão do
+ * PDF migra, e o lote se desfaz inteiro.
+ */
+class MigrateFromV0FlowTest extends SourcesFlowTest {
+
+	@TempDir
+	static Path v0Dir;
+
+	@Autowired
+	private MigrateFromV0UseCase migration;
+
+	@Autowired
+	private DataSource dataSource;
+
+	@Autowired
+	private CofreDataProperties properties;
+
+	@Autowired
+	private Clock clock;
+
+	@Autowired
+	private ConfigurableApplicationContext context;
+
+	@Autowired
+	private JdbcClient jdbc;
+
+	@Test
+	void theOldRegistryIsMigratedInOneBatchThatCanBeUndone() throws Exception {
+		long checking = checkingAccount(syncedConnection());
+		long mercado = category("Mercado");
+		long padaria = api().post(Map.of("name", "PADARIA PAO DOURADO"), "/api/payees").ok().get("payee").get("id").asLong();
+		Path v0Db = V0Fixture.copyTo(v0Dir);
+
+		MigrateFromV0Runner.Report report = runner(v0Db).migrate();
+
+		// o relatório, ao lado do banco, e o backup de antes
+		assertThat(report.file().getParent()).isEqualTo(databaseFile().getParent());
+		assertThat(Files.readString(report.file())).isEqualTo(report.text());
+		assertThat(report.text()).contains("""
+				Migrado
+				- Categorias: 15 criadas, 1 reaproveitada, 3 arquivadas
+				- Favorecidos: 7 criados, 1 reaproveitado, com 5 nomes do Pluggy aprendidos
+				- Regras: 8
+				- Recorrentes ignorados: 4
+				""")
+			.contains("- Favorecido Padaria: já existia no Cofre como PADARIA PAO DOURADO; o cadastro de lá ficou como "
+					+ "estava")
+			.contains("- Regra 5 (TARIFA): só dava a categoria \"Não é gasto\", que não existe mais, a uma saída")
+			.contains("- Categoria Transferências: é subcategoria de \"Não é gasto\", que não existe mais")
+			.contains("- Favorecido FULANO POUPANCA: a categoria padrão era \"Não é gasto\", que não existe mais; "
+					+ "ficou sem conta padrão")
+			// a regra que o Cofre recusa fica de fora sem derrubar o resto (nada de rollback do lote)
+			.contains("- Regra 10 (PIX MARKETPLACE): o Cofre recusa: Favorecido genérico agrega compras diferentes")
+			.contains("- Recorrente ignorado payee:99: o favorecido ou a regra dele não foi migrado")
+			.contains("- Regra 4: a categoria \"Não é gasto\" virou \"Receitas\"")
+			.contains("- Regra 7 (Xyz): perdeu a categoria \"Não é gasto\" (só vale para entradas)")
+			.contains("- Favorecido EMPRESA EXEMPLO: a categoria padrão era \"Não é gasto\", que não existe mais; "
+					+ "ficou sem conta padrão")
+			.contains("Transações do PDF sem par no Pluggy (1, só informativo: os nomes delas não foram aprendidos)\n"
+					+ "- 25/09/2026  -149,37  SEC FAZENDA: nenhum lançamento com esse valor até 3 dias de distância");
+		try (var backups = Files.list(databaseFile().getParent().resolve("backups").resolve("migracao-v0"))) {
+			assertThat(backups.map(p -> p.getFileName().toString())).anyMatch(name -> name.endsWith("-antes-migracao-v0.db"));
+		}
+
+		// categorias: a "Mercado" do Cofre reaproveitada, a ordem e a árvore de antes, as arquivadas
+		List<JsonNode> accounts = list(api().get("/api/accounts?includeArchived=true").ok());
+		assertThat(expenseTopLevel(accounts)).containsExactly("Mercado", "Restaurantes e lanches", "Transporte", "Lazer",
+				"Moradia e contas", "Hobbies", "Compras", "Saúde", "Pessoas", "Outros", "Antigos");
+		assertThat(childrenOf(accounts, "Transporte")).containsExactly("Aplicativos", "Combustível");
+		assertThat(account(accounts, "Mercado").get("id").asLong()).isEqualTo(mercado);
+		assertThat(accounts).filteredOn(a -> a.get("archived").asBoolean())
+			.extracting(a -> a.get("name").asString())
+			.containsExactlyInAnyOrder("Antigos", "Coisas antigas", "Cinema");
+		assertThat(accounts).noneMatch(a -> a.get("name").asString().equals("Não é gasto"));
+
+		// favorecidos: nomes do PDF e os aprendidos do Pluggy, apelido, conta padrão, "sou eu"
+		List<JsonNode> payees = list(api().get("/api/payees").ok()).stream().filter(p -> !p.get("id").isNull()).toList();
+		assertThat(payees).hasSize(8);
+		assertThat(names(payee(payees, "Mercado do bairro"))).containsExactly("MERCADO BOM PRECO");
+		assertThat(payee(payees, "Mercado do bairro").get("defaultAccountId").asLong()).isEqualTo(mercado);
+		assertThat(names(payeeNamed(payees, "LANCH EXEMPLO"))).containsExactlyInAnyOrder("LANCH EXEMPLO",
+				"LANCHONETE EX", "LANCHONETE EXEMPLO LTDA");
+		assertThat(names(payeeNamed(payees, "TRANSP EXEMPLO"))).contains("TRANSPORTE EXEMPLO TECNOLOGIA LTDA");
+		assertThat(names(payeeNamed(payees, "EMPRESA EXEMPLO"))).contains("EMPRESA EXEMPLO LTDA");
+		assertThat(payeeNamed(payees, "EMPRESA EXEMPLO").get("defaultAccountId").isNull()).isTrue();
+		JsonNode self = payeeNamed(payees, "JOAO S EXEMPLO");
+		assertThat(self.get("self").asBoolean()).isTrue();
+		assertThat(names(self)).contains("JOAO DA SILVA EXEMPLO");
+		// o favorecido que o Cofre já tinha é reaproveitado: ganha o nome do Pluggy, o cadastro fica
+		JsonNode padariaNow = payees.stream().filter(p -> p.get("id").asLong() == padaria).findFirst().orElseThrow();
+		assertThat(padariaNow.get("nickname").isNull()).isTrue();
+		assertThat(names(padariaNow)).containsExactlyInAnyOrder("PADARIA PAO DOURADO", "PADARIA PAO DOURADO LTDA");
+
+		// regras: na ordem de antes, com os meios no lugar dos tipos
+		List<JsonNode> rules = list(api().get("/api/rules").ok()).stream().map(entry -> entry.get("rule")).toList();
+		assertThat(rules).extracting(rule -> rule.path("title").asString(rule.path("counterpartyText").asString("")))
+			.containsExactly("FAZENDA", "Lanche da tarde", "Pix do começo do mês", "", "Uber", "Xyz", "", "LOJA VELHA");
+		assertThat(list(rules.get(0).get("channels"))).extracting(JsonNode::asString).containsExactly("BOLETO");
+		assertThat(rules.get(0).get("direction").asString()).isEqualTo("OUT");
+		assertThat(list(rules.get(2).get("channels"))).extracting(JsonNode::asString).containsExactly("PIX");
+		assertThat(rules.get(2).get("direction").isNull()).isTrue();
+		assertThat(rules.get(3).get("counterAccountId").asLong()).isEqualTo(systemAccount(accounts, "INCOME"));
+		assertThat(rules.get(4).get("enabled").asBoolean()).isFalse();
+		assertThat(rules.get(5).get("counterAccountId").isNull()).isTrue();
+		assertThat(rules.get(6).get("payeeId").asLong()).isEqualTo(padaria);
+		assertThat(rules.get(7).get("counterAccountId").asLong()).isEqualTo(account(accounts, "Coisas antigas").get("id").asLong());
+
+		// recorrentes ignorados com os ids novos
+		long transp = payeeNamed(payees, "TRANSP EXEMPLO").get("id").asLong();
+		assertThat(jdbc.sql("SELECT group_key FROM recurring_dismissed").query(String.class).list())
+			.containsExactlyInAnyOrder("payee:" + transp, "payee:" + padaria, "rule:" + rules.get(1).get("id").asLong(),
+					"key:NETFLIX COM");
+
+		// as transações do Pluggy reclassificadas pelo cadastro migrado; nenhuma decisão do PDF
+		assertThat(counter(checking, 3)).isEqualTo(mercado);
+		assertThat(counter(checking, 6)).isEqualTo(account(accounts, "Aplicativos").get("id").asLong());
+		assertThat(transactionOf(checking, 6).get("source").asString()).isEqualTo("RULE");
+		assertThat(transactionOf(checking, 6).get("title").isNull()).isTrue();
+		assertThat(counter(checking, 5)).isEqualTo(systemAccount(accounts, "OWN_UNTRACKED"));
+		assertThat(counter(checking, 10)).isEqualTo(account(accounts, "Moradia e contas").get("id").asLong());
+		assertThat(counter(checking, 2)).isEqualTo(systemAccount(accounts, "INCOME"));
+		assertThat(counter(checking, 7)).isEqualTo(account(accounts, "Pessoas").get("id").asLong());
+		assertThat(counter(checking, 11)).isEqualTo(account(accounts, "Restaurantes e lanches").get("id").asLong());
+		assertThat(counter(checking, 4)).isEqualTo(account(accounts, "Restaurantes e lanches").get("id").asLong());
+		assertThat(transactions(checking)).noneMatch(tx -> tx.path("source").asString("").equals("MANUAL"));
+
+		// rodar de novo é recusado
+		assertThatThrownBy(() -> migration.migrate(v0Db)).isInstanceOf(IllegalStateException.class)
+			.hasMessage("O app antigo já foi migrado. Para migrar de novo, desfaça a migração na Atividade.");
+
+		// a migração é um lote só, que se desfaz inteiro
+		JsonNode batch = list(api().get("/api/history").ok()).getFirst();
+		assertThat(batch.get("cause").asString()).isEqualTo("MIGRATION");
+		assertThat(batch.get("summary").asString()).isEqualTo("Migração do app antigo");
+		api().post(null, "/api/history/{id}/undo", batch.get("id").asLong()).ok();
+
+		List<JsonNode> after = list(api().get("/api/accounts?includeArchived=true").ok());
+		assertThat(expenseTopLevel(after)).containsExactly("Mercado");
+		assertThat(list(api().get("/api/payees").ok())).filteredOn(p -> !p.get("id").isNull())
+			.extracting(p -> p.get("id").asLong())
+			.containsExactly(padaria);
+		assertThat(list(api().get("/api/rules").ok())).isEmpty();
+		assertThat(counterSystem(checking, 6)).isEqualTo("SUSPENSE");
+
+		// desfeita, a migração pode rodar de novo
+		assertThat(migration.migrate(v0Db).report().rules()).isEqualTo(8);
+	}
+
+	private long syncedConnection() {
+		long connectionId = connect();
+		sync(connectionId);
+		return connectionId;
+	}
+
+	private MigrateFromV0Runner runner(Path v0Db) {
+		return new MigrateFromV0Runner(migration, dataSource, properties, clock, context, v0Db.toString(), false);
+	}
+
+	private long counter(long accountId, int n) {
+		return counterEntry(accountId, n).get("accountId").asLong();
+	}
+
+	private String counterSystem(long accountId, int n) {
+		return counterEntry(accountId, n).path("accountSystem").asString("");
+	}
+
+	private JsonNode counterEntry(long accountId, int n) {
+		return list(transactionOf(accountId, n).get("entries")).stream()
+			.filter(entry -> entry.get("role").asString().equals("COUNTER"))
+			.findFirst()
+			.orElseThrow();
+	}
+
+	private static List<String> expenseTopLevel(List<JsonNode> accounts) {
+		return accounts.stream()
+			.filter(a -> a.get("klass").asString().equals("EXPENSE") && a.get("parentId").isNull())
+			.map(a -> a.get("name").asString())
+			.toList();
+	}
+
+	private static List<String> childrenOf(List<JsonNode> accounts, String parent) {
+		long parentId = account(accounts, parent).get("id").asLong();
+		return accounts.stream()
+			.filter(a -> !a.get("parentId").isNull() && a.get("parentId").asLong() == parentId)
+			.map(a -> a.get("name").asString())
+			.toList();
+	}
+
+	private static JsonNode account(List<JsonNode> accounts, String name) {
+		return accounts.stream().filter(a -> a.get("name").asString().equals(name)).findFirst().orElseThrow();
+	}
+
+	private static long systemAccount(List<JsonNode> accounts, String system) {
+		return accounts.stream()
+			.filter(a -> a.path("system").asString("").equals(system))
+			.findFirst()
+			.orElseThrow()
+			.get("id")
+			.asLong();
+	}
+
+	private static JsonNode payee(List<JsonNode> payees, String nickname) {
+		return payees.stream().filter(p -> nickname.equals(p.path("nickname").asString(null))).findFirst().orElseThrow();
+	}
+
+	private static JsonNode payeeNamed(List<JsonNode> payees, String name) {
+		return payees.stream().filter(p -> names(p).contains(name)).findFirst().orElseThrow();
+	}
+
+	private static List<String> names(JsonNode payee) {
+		return list(payee.get("identifiers")).stream()
+			.filter(identifier -> identifier.get("kind").asString().equals("NAME"))
+			.map(identifier -> identifier.get("value").asString())
+			.toList();
+	}
+}

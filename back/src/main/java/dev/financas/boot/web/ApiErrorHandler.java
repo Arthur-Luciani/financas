@@ -21,7 +21,7 @@ import dev.financas.sources.application.sync.SourceException;
 import dev.financas.history.web.BatchView;
 
 /**
- * As respostas de erro da API do app novo, num formato só: {@code {"code": "...", "message": "..."}},
+ * As respostas de erro da API do Cofre, num formato só: {@code {"code": "...", "message": "..."}},
  * com a mensagem em português. O domínio lança {@link IllegalArgumentException} para entrada
  * inválida (400) e {@link IllegalStateException} para estado que não permite (409), já com a
  * mensagem para o usuário. O resto é erro do servidor: 500 com uma mensagem genérica, e o detalhe

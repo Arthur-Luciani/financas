@@ -5,13 +5,12 @@ import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.data.jdbc.repository.config.EnableJdbcRepositories;
 
 /**
- * Entrada do app novo (ADR-0015): o livro em partida dobrada, lado a lado com o app atual até o
- * corte (R7).
+ * Entrada do Cofre: o livro em partida dobrada (ADR-0014), com os contextos do ADR-0015.
  *
- * Varre só os pacotes novos, e lê a própria configuração ({@code cofre.yml}) no lugar do
- * {@code application.yml}, que é do app atual. {@code @EnableJdbcRepositories} é explícito porque
- * a autoconfiguração só procuraria repositórios no pacote desta classe, não nos {@code infra} de
- * cada contexto.
+ * Lê a configuração do {@code cofre.yml} (nome que vem da reescrita lado a lado, quando o
+ * {@code application.yml} era do app antigo). {@code @EnableJdbcRepositories} é explícito porque a
+ * autoconfiguração só procuraria repositórios no pacote desta classe, não nos {@code infra} de cada
+ * contexto.
  */
 @SpringBootApplication(scanBasePackages = { "dev.financas.ledger", "dev.financas.classification",
 		"dev.financas.sources", "dev.financas.insights", "dev.financas.history", "dev.financas.boot" })
@@ -20,7 +19,7 @@ import org.springframework.data.jdbc.repository.config.EnableJdbcRepositories;
 		"dev.financas.boot.infra" })
 public class CofreApplication {
 
-	/** Configuração própria do app novo: {@code cofre.yml} em vez do {@code application.yml}. */
+	/** A configuração do Cofre: {@code cofre.yml}. */
 	public static final String CONFIG = "spring.config.name=cofre";
 
 	public static void main(String[] args) {

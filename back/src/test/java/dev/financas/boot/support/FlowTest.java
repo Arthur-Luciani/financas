@@ -26,7 +26,7 @@ import dev.financas.boot.CofreApplication;
 
 /**
  * Base dos testes de fluxo (ADR-0015, item 3): sobe o {@link CofreApplication} numa porta
- * aleatória, com a configuração própria do app novo, apontando para uma cópia do
+ * aleatória, com a configuração do Cofre ({@code cofre.yml}), apontando para uma cópia do
  * {@link TemplateDatabase banco-modelo}.
  *
  * Cada classe de teste tem o seu contexto e a sua cópia ({@code AFTER_CLASS}): um fluxo de
@@ -88,7 +88,7 @@ public abstract class FlowTest {
 		return dataDir.resolve("cofre.db");
 	}
 
-	/** A API do app novo, sem lançar exceção nas respostas de erro (para conferi-las). */
+	/** A API do Cofre, sem lançar exceção nas respostas de erro (para conferi-las). */
 	protected Api api() {
 		return new Api(client());
 	}

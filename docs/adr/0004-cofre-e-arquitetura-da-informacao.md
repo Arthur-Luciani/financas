@@ -3,6 +3,8 @@
 ## Status
 Aceito (2026-09-29). Substitui a navegação "Importar → Revisar → Mês" do primeiro protótipo.
 
+**Depois do corte (v1.0.0, 2026-10-12):** A casca continua; o "a importar" do "A fazer" saiu com o PDF, e os meses vêm da cobertura (ADR-0019, ADR-0020).
+
 ## Contexto
 A primeira versão foi organizada em volta do fluxo de fechamento do mês: a barra lateral
 eram os passos, e o app abria em Importar. Funcionava, mas tinha "cara de pipeline". Numa

@@ -131,7 +131,8 @@ public record Rule(Long id, int priority, boolean enabled, Conditions when, Acti
 			if (description != null && !description.matches(fact.description())) {
 				return false;
 			}
-			if (!channels.isEmpty() && !channels.contains(fact.channel())) {
+			// sem meio (o saldo de abertura), não casa: o Set.of não aceita contains(null)
+			if (!channels.isEmpty() && (fact.channel() == null || !channels.contains(fact.channel()))) {
 				return false;
 			}
 			if (direction != null && Direction.of(fact) != direction) {
