@@ -88,7 +88,7 @@ C:\ProgramData\Domus\
   `%USERPROFILE%\.financas` do usuário que abriu o instalador. Primeiro confere a cópia
   (`PRAGMA integrity_check` e contagem de transações igual), depois move os originais para
   `~/.financas/antes-da-instalacao/` e avisa que podem ser apagados depois de conferir o Cofre
-  instalado (pergunta em aberto 6).
+  instalado (decisão 6 do README do plano).
 
 ### 4. Java próprio, gerado com `jlink`
 - Cada versão traz o seu runtime (`jlink` do Temurin 25, só os módulos que o jar usa,
@@ -125,10 +125,14 @@ C:\ProgramData\Domus\
   `windows-latest`). Sem assinatura de código: o aviso do SmartScreen é aceito e documentado.
 - **Sem perguntas técnicas**: a porta é a do bloco do app na tabela do Domus (item 11; o Cofre,
   **7320**). Se ela estiver em uso ou numa faixa excluída pelo Windows, o instalador **para e diz quem
-  a ocupa**, em vez de escolher outra. O Tailscale é detectado. Se ele estiver instalado, logado e com
-  HTTPS, o instalador liga `tailscale serve --bg --https=7320 http://127.0.0.1:7320` (**o mesmo número
-  no PC e no tailnet**), nunca por cima de outro app. Se não estiver, avisa e segue. O instalador não
-  instala o Tailscale.
+  a ocupa**, em vez de escolher outra.
+- **Tailscale pelo instalador, em todo app do Domus** (decisão do usuário): o instalador verifica e,
+  se faltar, **instala o Tailscale** (MSI oficial, versão e SHA256 fixados no motor, como o Stemma),
+  abre o login (`tailscale up`, autenticação no navegador), confere o HTTPS do tailnet (`CertDomains`;
+  se estiver desligado, leva ao painel) e liga `tailscale serve --bg --https=7320
+  http://127.0.0.1:7320` (**o mesmo número no PC e no tailnet**), nunca por cima de outro app. O
+  usuário pode pular ("Continuar sem o celular"); o Cofre funciona no PC do mesmo jeito. O
+  desinstalador não remove o Tailscale (outros apps usam).
 - **Atualizar**: backup do banco (cópia dos arquivos com o serviço parado) → nova versão em
   `versoes\` → para o serviço → aponta para a nova → sobe → espera o `/api/health` com a versão nova
   (até 2 min). Na falha: restaura o banco, volta para a anterior, sobe e avisa. `/SIMULATEFAILURE`
@@ -177,7 +181,7 @@ C:\ProgramData\Domus\
   `check: "indisponivel"` e nunca 500. As notas juntam as releases entre a versão atual e a nova.
 - **Aviso**: uma linha no pé da barra lateral ("v1.3.0 disponível · Atualizar") e no "Mais" do celular,
   e o item na bandeja. **Um toque**: o Cofre fica fora do ar por ~1 min, a tela mostra "Atualizando…" e
-  volta sozinha. Não atualiza sozinho (pergunta em aberto 4).
+  volta sozinha. Não atualiza sozinho (decisão 4 do README do plano).
 
 ### 9. Segurança da porta sempre aberta
 Com o Cofre sempre no ar, dois itens da M1 do ADR-0023 vêm para cá (I1), antes do serviço:
@@ -190,8 +194,9 @@ Com o Cofre sempre no ar, dois itens da M1 do ADR-0023 vêm para cá (I1), antes
   para ela. As portas comuns de desenvolvimento (8080, 8081, 4200, 5173…) ficam fora da faixa do Domus
   e nunca são usadas por um app instalado. Desenvolvimento e uso real não dividem nem porta nem banco,
   e o `mvn clean install` nunca esbarra num jar em uso.
-- O `subir-financas.bat` sai (o Menu Iniciar e a bandeja tomam o lugar). O `migrar-do-app-antigo.bat`
-  fica até o usuário confirmar que não precisa mais (pergunta em aberto 11).
+- O `subir-financas.bat` e o `migrar-do-app-antigo.bat` saem na I2 (o Menu Iniciar e a bandeja tomam
+  o lugar do primeiro; a migração do app antigo já foi feita). O código da migração
+  (`MigrateFromV0Runner`) fica.
 
 ### 11. Domus: o padrão comum dos apps instalados
 O Cofre é o primeiro app instalado num padrão que vai valer para os próximos (o Stemma migra depois).
@@ -219,7 +224,9 @@ servidor a use no socket, o que Spring Boot e uvicorn não fazem. A reserva é u
 5. Memória limitada desde o primeiro dia (no Cofre, `-Xmx` e coletor serial no XML do serviço), com a
    memória parada e o tempo de subida medidos e registrados.
 6. Pastas no padrão: `Program Files\Domus\<App>` e `ProgramData\Domus\<App>`.
-7. Registrado em `ProgramData\Domus\apps\<app>.json` (id, nome, serviço, porta, versão, pastas,
+7. Instalador que garante o Tailscale (instala se faltar, login, HTTPS, `serve` no número do app;
+   item 6).
+8. Registrado em `ProgramData\Domus\apps\<app>.json` (id, nome, serviço, porta, versão, pastas,
    endereço do tailnet), gravado pelo instalador e apagado pelo desinstalador.
 
 **O motor, o instalador e a bandeja não conhecem o app.** Tudo o que é do Cofre (id, nome, porta,

@@ -34,12 +34,19 @@ pastas vêm do `deploy/app.json`, por `#define` gerado no build)
   aviso sobre `~/.financas/antes-da-instalacao/`.
 - **Porta**: `Test-DomusPort` (I1) antes de qualquer outra tela. Se a 7320 estiver ocupada, o
   instalador para e diz qual processo a usa; não há tela de porta.
-- **Tailscale** (motor: `Get-DomusTailscaleState`, `Enable-DomusTailscaleServe`): instalado, logado, com
-  HTTPS (`CertDomains`)? Se sim, `tailscale serve --bg --https=7320 http://127.0.0.1:7320` (o mesmo
+- **Tailscale** (padrão do Domus, decisão do usuário: todo instalador verifica e instala; motor:
+  `Get-DomusTailscaleState`, `Install-DomusTailscale`, `Enable-DomusTailscaleServe`, portados do
+  Stemma):
+  - não instalado → o botão **Instalar** baixa o MSI oficial (versão e SHA256 fixados no módulo, num só
+    lugar para todos os apps), confere o SHA256, instala em silêncio e apaga o MSI;
+  - não logado → **Entrar** roda `tailscale up` e abre a autenticação no navegador; **Verificar de novo**;
+  - sem HTTPS no tailnet → **Abrir o painel** (DNS → *HTTPS Certificates*) e **Verificar de novo**;
+  - tudo pronto → `tailscale serve --bg --https=7320 http://127.0.0.1:7320` (o mesmo
   número, ADR-0025, item 11), só se a 7320 do tailnet estiver livre ou já apontar para o Cofre
   (`tailscale serve status --json`). Grava `serveByInstaller` no `install.json` e o endereço no
-  registro do Domus. Se não estiver pronto, a tela diz o que falta e
-  "Continuar sem o celular".
+  registro do Domus.
+  - A tela só aparece quando há o que fazer, e sempre tem **Continuar sem o celular**.
+  - O desinstalador nunca remove o Tailscale.
 - O mesmo `.exe` **atualiza** (detecta `install.json` + serviço) pelo `Update-DomusVersion` da I1, com a
   volta automática. `/SIMULATEFAILURE`, `/ROOT=`, `/DATAROOT=`, `/SERVICEID=`, `/PORT=`, `/SKIPTAILSCALE`,
   `/NOTRAY`, `/RESULTFILE=` (este último a I3 usa).
@@ -91,7 +98,8 @@ padrão do Domus: o mesmo código, compilado como `Cofre.exe` com o nome e o íc
 - O job Windows do `ci.yml` (I1) passa a compilar também o instalador com um pacote de teste.
 
 **Limpeza do repositório**
-- Sai o `subir-financas.bat`. Sai o `migrar-do-app-antigo.bat` se a pergunta em aberto 11 confirmar.
+- Saem o `subir-financas.bat` e o `migrar-do-app-antigo.bat` (a migração já foi feita; o
+  `MigrateFromV0Runner` fica).
 - `CLAUDE.md`: comandos (o Cofre instalado na 7320; o back de dev continua na 8081), a seção "Dados pessoais" (os dados
   reais em `C:\ProgramData\Domus\Cofre\dados`, o token da I3 no mesmo lugar), `docs/operacao.md` na tabela
   "Onde está cada coisa".
@@ -108,7 +116,8 @@ padrão do Domus: o mesmo código, compilado como `Cofre.exe` com o nome e o íc
 **Testes**
 - Pester: `Get-DomusTailscaleState` e a decisão do `serve` com saídas gravadas do
   `tailscale status --json` e do `serve status --json` (7320 livre, 7320 já do Cofre, 7320 de outro
-  app → não liga e avisa; a 443 do Stemma nunca é tocada); o `.iss` gerado a partir do manifesto;
+  app → não liga e avisa; a 443 do Stemma nunca é tocada; sem Tailscale → oferece instalar; o SHA256
+  errado do MSI não instala nada); o `.iss` gerado a partir do manifesto;
   o desinstalador só desliga o `serve` que aponta para a porta dele; o descritor do serviço ganha só
   `RPWP` para `IU` (função pura sobre a string SDDL).
 - Front (Vitest): a página `/celular` com e sem endereço do Tailscale.
@@ -121,14 +130,14 @@ padrão do Domus: o mesmo código, compilado como `Cofre.exe` com o nome e o íc
   telas; o QR lido pelo celular.
 
 ## Fora do escopo
-Atualizar pelo app e o item da bandeja para isso (I3); instalar o Tailscale; assinatura de código;
+Atualizar pelo app e o item da bandeja para isso (I3); atualizar o Tailscale (é dele); assinatura de código;
 atalho da demo (vem com a D1 do ADR-0024).
 
 ## Checklist
 - [ ] diagnóstico do tamanho da bandeja do Stemma e protótipo do menu nativo registrados
 - [ ] `installer/domus.iss` lendo o manifesto (instalar, atualizar, desinstalar, ensaio paralelo)
 - [ ] registro do Domus gravado e apagado pelo instalador
-- [ ] Tailscale detectado e `serve` sem tomar a porta de outro app
+- [ ] Tailscale verificado e instalado se faltar (MSI fixado), login, HTTPS, `serve` sem tomar a porta de outro app
 - [ ] direito de iniciar/parar para `IU`
 - [ ] bandeja com menu nativo, ícone por DPI, sem janelas próprias
 - [ ] página `/celular` + `GET /api/sistema/acesso`

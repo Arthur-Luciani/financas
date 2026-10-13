@@ -62,7 +62,7 @@ em paralelo (ela mexe no `front/` e em filtros do `boot.web` que não se cruzam 
 | Logs | rotação por arquivo | rotação **com teto total** (50 MB do app) |
 | Instalador | Inno Setup + motor PowerShell, `##STAGE`/`##PROGRESS` | o mesmo desenho; porte do motor, sem a parte de ferramentas e cache, **sem nada do app no código** (manifesto `deploy/app.json`) |
 | Portas | a primeira livre a partir da 8000; 443 ou 8443 no tailnet | **fixa, do bloco do app** na faixa do Domus (7320); o mesmo número no tailnet; ocupada → o instalador para e explica |
-| Tailscale | instala o MSI se faltar, liga o `serve` | só detecta; liga o `serve` se já estiver pronto |
+| Tailscale | instala o MSI se faltar, liga o `serve` | o mesmo, como **regra de todo instalador do Domus** (versão e SHA256 do MSI num só lugar) |
 | Bandeja | `ContextMenuStrip` escuro + janela do QR (grandes no monitor de 27") | **menu nativo do Windows** (escala por monitor) e QR **no navegador** (`/celular`) |
 | Parar/Iniciar | pede administrador | sem UAC (direito de iniciar/parar o serviço dado aos usuários interativos) |
 | Atualizar pelo app | API pública do GitHub, estado no banco | **token fino** (repositório privado), estado num arquivo em `ProgramData` |
@@ -159,47 +159,30 @@ registro no padrão) está no ADR-0025, item 11. É o que deixa abertas as saíd
 | O código do motor ficar preso ao Cofre e o padrão não sair | I1/I2: manifesto `app.json`; revisão no PR: nenhum "Cofre" fora do manifesto |
 | Desenvolvimento brigando com o Cofre instalado | Instalado na 7320 com `ProgramData`; o de dev na 8081 com `~/.financas` |
 
-## Perguntas em aberto
+## Decisões tomadas com o usuário
 
-Cada uma com a opção recomendada, que o plano assume até o usuário dizer o contrário.
+Todas as perguntas do plano foram respondidas (2026-10-13):
 
-1. **Conta do serviço.** **Recomendado: conta virtual `NT SERVICE\cofre`**, verificada no início da I1.
-   Alternativa: LocalSystem, como o Stemma (funciona com certeza, com mais privilégio que o necessário).
-2. **Onde fica o programa.** O usuário pediu `ProgramData`. **Recomendado: dados em
-   `C:\ProgramData\Domus\Cofre` e programa em `C:\Program Files\Domus\Cofre`.** `Program Files` já é protegido
-   pelo Windows, e em `ProgramData` qualquer usuário pode criar arquivos, então o motor teria de
-   blindar a pasta. Alternativa: tudo em `ProgramData\Domus\Cofre`, com a pasta do programa protegida pelo
-   motor, como o Stemma fez com `C:\stemma`.
-3. **Releases com o repositório privado.** **Recomendado: token fino do GitHub, só leitura, só do
-   `financas`**, guardado em `ProgramData\Domus\Cofre\dados`. Alternativas: um repositório público só com os
-   instaladores (o jar se descompila); ou não ter atualização pelo app (só o `.exe` à mão).
-   Validade do token: a mais longa que o GitHub permitir. O app avisa quando o GitHub recusar o token.
-4. **Atualizar sozinho?** **Recomendado: não. O app avisa e atualiza com um toque.** Alternativa:
-   atualizar sozinho de madrugada, se o PC estiver ligado (fica fácil de ligar depois, porque a tarefa
-   é a mesma).
-5. **Quantas versões guardar.** **Recomendado: 2** (a no ar e a anterior). Alternativa: 1 (a anterior só
-   existe durante a atualização; a volta manual passa a ser reinstalar o `.exe` antigo).
-6. **O que fazer com `~/.financas` depois da cópia.** **Recomendado: mover o `cofre.db`, os `-wal`/`-shm`
-   e o `pluggy.properties` para `~/.financas/antes-da-instalacao/`**, e o fim do instalador diz que
-   podem ser apagados depois de conferir o Cofre instalado. O back de desenvolvimento começa com um
-   banco vazio (ou com os dados fictícios da demo, quando a D2 existir). Alternativa: deixar uma cópia
-   dos dados reais como banco de desenvolvimento (fica fora da proteção).
-7. **Portas.** *Decidido com o usuário*: faixa do Domus 7300–7399, Cofre na **7320** (no PC e no
-   tailnet), demo na 7321; o desenvolvimento fica nas portas de sempre (8081 para o back do Cofre).
-8. **Menu da bandeja.** **Recomendado: menu nativo do Windows**, como o do Tailscale, que se ajusta
-   sozinho a cada monitor (escuro se o Windows estiver escuro). Alternativa: o menu escuro desenhado do
-   Stemma, com a escala calculada pelo monitor a cada abertura (mais código para manter).
-9. **Tailscale pelo instalador.** **Recomendado: só detectar e ligar o `serve`** (o Tailscale já está
-   no PC por causa do Stemma). Alternativa: instalar o MSI se faltar, como o Stemma.
-10. **Parar e Iniciar pela bandeja sem pedir administrador.** **Recomendado: sim** (só iniciar e parar;
-    mudar a configuração do serviço continua exigindo administrador). Alternativa: UAC a cada clique,
-    como o Stemma.
-11. **`migrar-do-app-antigo.bat`.** A migração do app antigo já foi feita no corte (R7)?
-    **Recomendado: se sim, o `.bat` sai na I2**, junto com o `subir-financas.bat`. O código da migração
-    (`MigrateFromV0Runner`) fica.
-12. **Backup diário** (era a pergunta 7 do plano do PWA). **Recomendado: opcional na I1**: com o
-    serviço sempre no ar, uma cópia por dia (`DatabaseBackup`), guardando 7, em `dados\backups\diario`.
-    O teto é ~7 × o banco. Alternativa: deixar para depois.
+1. **Conta do serviço**: conta virtual `NT SERVICE\cofre`, verificada no início da I1; LocalSystem só
+   se a verificação falhar.
+2. **Pastas**: programa em `C:\Program Files\Domus\Cofre`, dados em `C:\ProgramData\Domus\Cofre`.
+3. **Releases com o repositório privado**: token fino do GitHub, só leitura, só do `financas`, em
+   `ProgramData\Domus\Cofre\dados`; validade a mais longa que o GitHub permitir; o app avisa quando o
+   token for recusado.
+4. **Atualizar**: com um toque, não sozinho.
+5. **Versões guardadas**: 2 (a no ar e a anterior).
+6. **`~/.financas` depois da cópia**: banco e credenciais movidos para `~/.financas/antes-da-instalacao/`;
+   o back de desenvolvimento começa com um banco vazio (ou com os dados fictícios da demo, quando a D2
+   existir).
+7. **Portas**: faixa do Domus 7300–7399; Cofre na **7320** (no PC e no tailnet), demo na 7321, ensaio
+   na 7329; o desenvolvimento nas portas de sempre (8081 para o back do Cofre).
+8. **Menu da bandeja**: menu nativo do Windows.
+9. **Tailscale**: **todo instalador do Domus verifica e instala o Tailscale se faltar** (MSI com versão
+   e SHA256 fixados), faz o login, confere o HTTPS e liga o `serve`; dá para pular.
+10. **Parar e Iniciar pela bandeja**: sem pedir administrador (só iniciar e parar).
+11. **`migrar-do-app-antigo.bat`**: a migração já foi feita; o `.bat` sai na I2, junto com o
+    `subir-financas.bat`. O `MigrateFromV0Runner` fica.
+12. **Backup diário**: opcional na I1, uma cópia por dia, guardando 7.
 
 ## Relação com os outros planos
 
@@ -216,7 +199,7 @@ Estes ajustes são feitos nos PRs de cada plano depois que este for aceito:
 - A página `/celular` (QR) da I2 serve também ao PWA. A M1 não precisa de outro QR.
 - A pergunta 1 do PWA (porta HTTPS) vira a 7320 do Domus, no lugar da 8443; o PWA é instalado por
   `https://<pc>.<tailnet>.ts.net:7320`.
-- A pergunta 6 do PWA (desenvolvimento com o Cofre sempre no ar) é respondida pela pergunta 7 daqui.
+- A pergunta 6 do PWA (desenvolvimento com o Cofre sempre no ar) é respondida pela decisão 7 daqui.
 
 **Demonstração (ADR-0024, `docs/plan/demo/`)**
 - O isolamento (`DemoEnvironment`, `cofre.pluggy.enabled=false`, teste com sentinelas) não muda.
@@ -240,5 +223,5 @@ pensada e o contrato do app (ADR-0025, item 11) a deixe possível.
 | Apps pouco usados ligados o dia todo | a) o app desliga sozinho depois de N min sem uso, e o hub ou a bandeja liga; b) o hub escuta a porta, sobe o app no primeiro acesso e repassa (ativação sob demanda) | um app usado poucas vezes por semana; (b) se ligar à mão incomodar |
 | Muitos apps / o PC precisa ficar ligado | servidor caseiro em Linux (o notebook em espera): systemd com limite de memória, ativação sob demanda e reinício; os mesmos jars | quando o "PC ligado" incomodar, ou muitos apps |
 | Cada app reinventando o instalador | **repositório-modelo do Domus**: `deploy/`, `installer/`, bandeja e workflows de release, extraídos daqui | quando o Stemma migrar (dois apps iguais = padrão provado) |
-| Atualizar à mão todo app | atualizar sozinho de madrugada (pergunta 4) | quando o um toque se mostrar repetitivo |
+| Atualizar à mão todo app | atualizar sozinho de madrugada (decisão 4) | quando o um toque se mostrar repetitivo |
 | Aviso do SmartScreen | assinatura de código do instalador | se incomodar |

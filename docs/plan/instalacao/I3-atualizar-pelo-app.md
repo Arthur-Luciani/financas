@@ -97,7 +97,7 @@ trás no disco. Decisões: [ADR-0025](../../adr/0025-servico-instalador-e-atuali
   simulada com a volta, e `ProgramData\Domus\Cofre\downloads` vazia no fim.
 
 ## Fora do escopo
-Atualizar sozinho de madrugada (pergunta em aberto 4); canal de pré-release; atualizar a partir de um
+Atualizar sozinho de madrugada (decisão 4 do README do plano); canal de pré-release; atualizar a partir de um
 jar local (o desenvolvimento usa `deploy\update.ps1`).
 
 ## Checklist

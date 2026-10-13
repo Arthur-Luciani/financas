@@ -57,7 +57,7 @@ itens 1 a 5 e 9 a 11 (o contrato do app e o motor que não conhece o app são do
   depois (contrato do app, item 4).
 - A mensagem de "sem credenciais" do Pluggy (`SyncConnectionUseCase`) cita o caminho configurado
   (`credentialsPath()`), não `~/.financas` fixo.
-- **Opcional (pergunta em aberto 12): backup diário.** Um agendamento no `boot.infra` com o `Clock`
+- **Opcional (decisão 12 do README do plano): backup diário.** Um agendamento no `boot.infra` com o `Clock`
   faz uma cópia por dia com o `DatabaseBackup` em `backups/diario/`, guardando 7, fora da limpeza dos
   backups de schema. Desligado por padrão (`cofre.backup.daily.enabled`) e ligado pelo serviço.
 
