@@ -22,33 +22,38 @@ o estado e dá os atalhos, com o tamanho certo no notebook e no monitor de 27". 
 
 ## Escopo
 
-**Instalador** (`installer/cofre.iss`, Inno Setup 6.3+)
+**Instalador** (`installer/domus.iss`, Inno Setup 6.3+; padrão do Domus: nome, `AppId`, ícone, porta e
+pastas vêm do `deploy/app.json`, por `#define` gerado no build)
 - Sem lógica: telas + chamadas ao motor (`setup.ps1`) lendo `##STAGE`/`##PROGRESS`/`##RESULT`/`##ERROR`
-  com `ExecAndLogOutput`. `PrivilegesRequired=admin`, `DefaultDirName={autopf}\Cofre`, `AppId` fixo.
+  com `ExecAndLogOutput`. `PrivilegesRequired=admin`, `DefaultDirName={autopf}\Domus\<App>`, `AppId` fixo.
 - O **usuário original** (quem abriu o `.exe`) vai para o motor, que acha o `~/.financas` dele. Se a
   pasta não existir, uma tela pergunta onde está o Cofre atual (ou "começar vazio").
 - Telas: boas-vindas → (só na primeira instalação) dados encontrados em `~/.financas` → (só se houver o
   que fazer) Tailscale → **Pronto para instalar** (endereço local e do celular, espaço necessário e livre,
   versão atual → nova numa atualização) → progresso em etapas numeradas → fim com **Abrir o Cofre** e o
   aviso sobre `~/.financas/antes-da-instalacao/`.
-- **Tailscale** (motor: `Get-CofreTailscaleState`, `Enable-CofreTailscaleServe`): instalado, logado, com
-  HTTPS (`CertDomains`)? Se sim, `tailscale serve --bg --https=<443 se livre, senão 8443>
-  http://127.0.0.1:<porta>`, nunca por cima de outro app (`tailscale serve status --json`). Grava
-  `httpsPort` e `serveByInstaller` no `install.json`. Se não estiver pronto, a tela diz o que falta e
+- **Porta**: `Test-DomusPort` (I1) antes de qualquer outra tela. Se a 7320 estiver ocupada, o
+  instalador para e diz qual processo a usa; não há tela de porta.
+- **Tailscale** (motor: `Get-DomusTailscaleState`, `Enable-DomusTailscaleServe`): instalado, logado, com
+  HTTPS (`CertDomains`)? Se sim, `tailscale serve --bg --https=7320 http://127.0.0.1:7320` (o mesmo
+  número, ADR-0025, item 11), só se a 7320 do tailnet estiver livre ou já apontar para o Cofre
+  (`tailscale serve status --json`). Grava `serveByInstaller` no `install.json` e o endereço no
+  registro do Domus. Se não estiver pronto, a tela diz o que falta e
   "Continuar sem o celular".
-- O mesmo `.exe` **atualiza** (detecta `install.json` + serviço) pelo `Update-CofreVersion` da I1, com a
+- O mesmo `.exe` **atualiza** (detecta `install.json` + serviço) pelo `Update-DomusVersion` da I1, com a
   volta automática. `/SIMULATEFAILURE`, `/ROOT=`, `/DATAROOT=`, `/SERVICEID=`, `/PORT=`, `/SKIPTAILSCALE`,
   `/NOTRAY`, `/RESULTFILE=` (este último a I3 usa).
 - **Desinstalador**: para e remove o serviço, desliga o `serve` só se ele ainda aponta para esta porta e
-  foi o instalador que ligou, remove atalhos, a bandeja do login e `Program Files\Cofre`. Pergunta se
-  apaga `ProgramData\Cofre` (padrão: não).
+  foi o instalador que ligou, remove atalhos, a bandeja do login e `Program Files\Domus\Cofre`. Pergunta se
+  apaga `ProgramData\Domus\Cofre` (padrão: não).
 - `EstimatedSize` real em "Adicionar ou remover programas".
 - Direito de **iniciar e parar** o serviço para os usuários interativos (`sc sdset`, ACE `RPWP` para
   `IU`, preservando o resto do descritor). Nada de `DC` (mudar a configuração).
 - Menu Iniciar: **Cofre** (abre o navegador e põe o ícone na bandeja, se não estiver). Login: a bandeja
   abre para todos os usuários (`HKLM\...\Run`).
 
-**Bandeja** (`installer/tray/CofreTray.cs` + `Cofre.manifest`; porte do Stemma com as mudanças do ADR)
+**Bandeja** (`installer/tray/DomusTray.cs` + `Domus.manifest`; porte do Stemma com as mudanças do ADR;
+padrão do Domus: o mesmo código, compilado como `Cofre.exe` com o nome e o ícone do manifesto)
 - C# 5, compilado no `installer/build.ps1` com o `csc` do .NET Framework 4. Manifesto PerMonitorV2 e
   Common Controls 6.
 - **Menu nativo** (`NotifyIcon.ContextMenu`): cabeçalho com o estado ("Cofre · no ar · v1.2.0" /
@@ -64,11 +69,13 @@ o estado e dá os atalhos, com o tamanho certo no notebook e no monitor de 27". 
   `NotifyIcon`, que o Windows desenha.
 - Parar e Iniciar pelo `ServiceController` direto (o direito vem do instalador), sem UAC. Iniciar
   espera o `/api/health`.
-- Lê só o `install.json` (porta, `httpsPort`) e o `/api/health`.
+- Lê só o seu registro em `ProgramData\Domus\apps\<id>.json` (nome, serviço, porta, endereço do
+  tailnet) e o `/api/health`. Nada no código cita o Cofre. É a base do hub do Domus, se vier (README,
+  "Mapeado, com gatilho").
 
 **Front: página `/celular`**
 - Rota `celular` (fora da navegação principal; o link fica em "Mais"/Ajustes): o QR do endereço do
-  Tailscale (`https://<pc>.<tailnet>.ts.net[:8443]`), o endereço em texto copiável e a dica "No Chrome,
+  Tailscale (`https://<pc>.<tailnet>.ts.net:7320`), o endereço em texto copiável e a dica "No Chrome,
   ⋮ → Instalar app". Sem Tailscale, explica que o Cofre abre só neste PC.
 - O endereço vem de `GET /api/sistema/acesso` (`boot`), lido de propriedades que o serviço recebe do
   motor (`cofre.acesso.tailnet-url`). O serviço não lê o `install.json`, para não depender da
@@ -85,21 +92,23 @@ o estado e dá os atalhos, com o tamanho certo no notebook e no monitor de 27". 
 
 **Limpeza do repositório**
 - Sai o `subir-financas.bat`. Sai o `migrar-do-app-antigo.bat` se a pergunta em aberto 11 confirmar.
-- `CLAUDE.md`: comandos (o Cofre instalado, o back de dev na 8091), a seção "Dados pessoais" (os dados
-  reais em `C:\ProgramData\Cofre\dados`, o token da I3 no mesmo lugar), `docs/operacao.md` na tabela
+- `CLAUDE.md`: comandos (o Cofre instalado na 7320; o back de dev continua na 8081), a seção "Dados pessoais" (os dados
+  reais em `C:\ProgramData\Domus\Cofre\dados`, o token da I3 no mesmo lugar), `docs/operacao.md` na tabela
   "Onde está cada coisa".
 - `README.md`: instalar pelo `.exe`; o resto aponta para o `docs/operacao.md`.
 - `docs/plan/README.md` da raiz: uma linha para este plano.
 
 **Docs**
 - `docs/operacao.md` completo, no molde do do Stemma: instalar, atualizar, bandeja, parar e iniciar,
-  desinstalar, portas (8081, 8082 da demo, 8091 dev, 443/8443 do Tailscale), espaço em disco (o
+  desinstalar, portas (a tabela do Domus: 7320 do Cofre, 7321 da demo, 7329 do ensaio, o mesmo número no tailnet; o
+  desenvolvimento nas portas de sempre; como conferir exclusões do Windows), espaço em disco (o
   orçamento do README do plano e como conferir), layout, logs e diagnóstico, energia ("nunca suspender
   na tomada", vindo da M2 do PWA), voltar versão, ensaio paralelo, apêndice dos scripts.
 
 **Testes**
-- Pester: `Get-CofreTailscaleState` e a escolha da porta HTTPS com saídas gravadas do
-  `tailscale status --json` e do `serve status --json` (443 livre, 443 do Stemma, 443 e 8443 tomadas);
+- Pester: `Get-DomusTailscaleState` e a decisão do `serve` com saídas gravadas do
+  `tailscale status --json` e do `serve status --json` (7320 livre, 7320 já do Cofre, 7320 de outro
+  app → não liga e avisa; a 443 do Stemma nunca é tocada); o `.iss` gerado a partir do manifesto;
   o desinstalador só desliga o `serve` que aponta para a porta dele; o descritor do serviço ganha só
   `RPWP` para `IU` (função pura sobre a string SDDL).
 - Front (Vitest): a página `/celular` com e sem endereço do Tailscale.
@@ -117,7 +126,8 @@ atalho da demo (vem com a D1 do ADR-0024).
 
 ## Checklist
 - [ ] diagnóstico do tamanho da bandeja do Stemma e protótipo do menu nativo registrados
-- [ ] `installer/cofre.iss` (instalar, atualizar, desinstalar, ensaio paralelo)
+- [ ] `installer/domus.iss` lendo o manifesto (instalar, atualizar, desinstalar, ensaio paralelo)
+- [ ] registro do Domus gravado e apagado pelo instalador
 - [ ] Tailscale detectado e `serve` sem tomar a porta de outro app
 - [ ] direito de iniciar/parar para `IU`
 - [ ] bandeja com menu nativo, ícone por DPI, sem janelas próprias

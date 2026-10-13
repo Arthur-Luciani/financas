@@ -7,11 +7,11 @@ trás no disco. Decisões: [ADR-0025](../../adr/0025-servico-instalador-e-atuali
 
 ## Antes de começar
 1. **Verificar o disparo da tarefa pela conta do serviço** (risco principal). No ensaio paralelo da
-   I2: criar `\Cofre-ensaio\Atualizar` (SYSTEM, sob demanda, só um `echo` num arquivo), dar à conta
+   I2: criar `\Domus\cofre-ensaio\Atualizar` (SYSTEM, sob demanda, só um `echo` num arquivo), dar à conta
    virtual do serviço de ensaio `GR`/`GX` no descritor da tarefa (`RegisteredTask.SetSecurityDescriptor`
    pelo COM do Agendador) e confirmar que o processo do serviço consegue rodá-la (`schtasks /run`, pelo
    próprio Java num endpoint temporário ou com `PsExec -u "NT SERVICE\..."`). Se não der, plano B: a
-   tarefa roda a cada minuto e só age se existir `ProgramData\Cofre\atualizacao\pedido.json`, gravado
+   tarefa roda a cada minuto e só age se existir `ProgramData\Domus\Cofre\atualizacao\pedido.json`, gravado
    pelo serviço. Registrar no handoff e no ADR-0025.
 2. **Verificar o acesso às releases com o token**: criar um token fino (só o `financas`,
    `Contents: read`, a validade mais longa permitida) e conferir, de fora do código:
@@ -30,7 +30,7 @@ trás no disco. Decisões: [ADR-0025](../../adr/0025-servico-instalador-e-atuali
   timeout de 5 s, URL base configurável para os testes); `schtasks /run /tn <tarefa>` com
   `ProcessBuilder` (binário e nome da tarefa por configuração); leitura do `resultado.json`.
 - Configuração (`cofre.update.*`): `enabled` (falso por padrão e nos testes; o serviço liga),
-  `repository`, `token-file` (`ProgramData\Cofre\dados\atualizacao.properties`, chave `githubToken`),
+  `repository`, `token-file` (`ProgramData\Domus\Cofre\dados\atualizacao.properties`, chave `githubToken`),
   `api-base-url`, `task`, `state-dir`.
 - `GET /api/sistema/atualizacao` → `{ atual, nova?, notas[], check: "ok"|"indisponivel"|"sem-token"|
   "token-recusado", estado: "parado"|"atualizando"|"falhou", motivo? }`:
@@ -49,14 +49,14 @@ trás no disco. Decisões: [ADR-0025](../../adr/0025-servico-instalador-e-atuali
   rodar a tarefa. O encerramento gracioso da I1 cobre o resto.
 
 **Motor** (`deploy/`)
-- `Invoke-CofreAppUpdate` (o que a tarefa roda): lê o `pedido.json`; baixa
-  `Cofre-Setup-<tag>.exe` + `.sha256` **dessa tag** com o token para `ProgramData\Cofre\downloads`
+- `Invoke-DomusAppUpdate` (o que a tarefa roda): lê o `pedido.json`; baixa
+  `Cofre-Setup-<tag>.exe` + `.sha256` **dessa tag** com o token para `ProgramData\Domus\Cofre\downloads`
   (apagando qualquer sobra antes); confere o SHA256; roda `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART
   /NOTRAY /RESULTFILE=<arq> /LOG=<logs\update-<tag>.log>`; grava o `resultado.json` (`ok|erro`,
   versão, motivo, quando); **apaga o download em qualquer caso** (`finally`); reabre a bandeja na sessão
-  de quem está logado pela tarefa `\Cofre\Bandeja` (grupo Usuários, interativa).
-- O instalador (I2) passa a criar e atualizar `\Cofre\Atualizar` (SYSTEM, sob demanda, limite de
-  30 min) e `\Cofre\Bandeja`, com a ACE da conta do serviço na primeira. O desinstalador as remove.
+  de quem está logado pela tarefa `\Domus\Cofre\Bandeja` (grupo Usuários, interativa).
+- O instalador (I2) passa a criar e atualizar `\Domus\Cofre\Atualizar` (SYSTEM, sob demanda, limite de
+  30 min) e `\Domus\Cofre\Bandeja`, com a ACE da conta do serviço na primeira. O desinstalador as remove.
 - Tela opcional do token no instalador ("Atualizar pelo app": colar o token; link para criar um com o
   escopo certo). O `atualizacao.properties` é gravado com a ACL de `dados`.
 
@@ -88,13 +88,13 @@ trás no disco. Decisões: [ADR-0025](../../adr/0025-servico-instalador-e-atuali
   instalador anexado é ignorada; pré-release é ignorada; 401 vira `token-recusado`; timeout vira
   `indisponivel` e não 500; o cache de 6 h com `Clock` fixo; `POST` com versão errada → 409; `POST` duas
   vezes → 409; `pedido.json` velho vira `falhou`; o `resultado.json` lido na subida.
-- Pester: `Invoke-CofreAppUpdate` com o instalador falso (um `.cmd` que grava `ok` ou `erro` no
+- Pester: `Invoke-DomusAppUpdate` com o instalador falso (um `.cmd` que grava `ok` ou `erro` no
   `RESULTFILE`): SHA256 errado não roda nada; download apagado no sucesso e na falha; `resultado.json`
   gravado nos dois casos.
 - Front (Vitest): a linha de aviso e o painel (com e sem notas, estado atualizando e falhou).
 - **Ensaio de ponta a ponta** (handoff): duas releases que já tragam a I3 (ou um `releases.json`
   local no ensaio paralelo), atualização pelo desktop e pelo celular (se o PWA já estiver no ar), falha
-  simulada com a volta, e `ProgramData\Cofre\downloads` vazia no fim.
+  simulada com a volta, e `ProgramData\Domus\Cofre\downloads` vazia no fim.
 
 ## Fora do escopo
 Atualizar sozinho de madrugada (pergunta em aberto 4); canal de pré-release; atualizar a partir de um
@@ -104,7 +104,7 @@ jar local (o desenvolvimento usa `deploy\update.ps1`).
 - [ ] disparo da tarefa pela conta do serviço verificado (ou plano B registrado)
 - [ ] token fino verificado; validade registrada
 - [ ] `GET`/`POST /api/sistema/atualizacao` com GitHub falso nos testes
-- [ ] `Invoke-CofreAppUpdate` + tarefas `\Cofre\Atualizar` e `\Cofre\Bandeja` no instalador
+- [ ] `Invoke-DomusAppUpdate` + tarefas `\Domus\Cofre\Atualizar` e `\Domus\Cofre\Bandeja` no instalador
 - [ ] tela opcional do token no instalador
 - [ ] item na bandeja; aviso e painel no front
 - [ ] `docs/operacao.md` (atualizar pelo app, token)
@@ -115,7 +115,7 @@ jar local (o desenvolvimento usa `deploy\update.ps1`).
   na bandeja em até 6 h (ou logo depois de reiniciar o serviço). **Atualizar** deixa o Cofre na versão
   nova em ~1 min, com o banco intacto.
 - Com o instalador forçado a falhar, a versão anterior continua no ar e o app mostra o motivo.
-- Depois de qualquer atualização, `ProgramData\Cofre\downloads` está vazia e `Program Files\Cofre\versoes`
+- Depois de qualquer atualização, `ProgramData\Domus\Cofre\downloads` está vazia e `Program Files\Domus\Cofre\versoes`
   tem no máximo 2 pastas.
 - Sem token, nada quebra: o painel "Sobre" diz como configurar.
 - CI verde.

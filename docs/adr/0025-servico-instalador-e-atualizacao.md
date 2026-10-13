@@ -3,7 +3,9 @@
 ## Status
 Proposto (2026-10-13). Plano em [docs/plan/instalacao/](../plan/instalacao/README.md) (fases I1 a I3).
 Não muda o domínio. Substitui o item 4 do ADR-0023 (tarefa agendada) e tira do item 6 dele o instalador,
-a bandeja e a atualização pelo app. Completa o ADR-0022 (o jar na 8081, a release com o jar).
+a bandeja e a atualização pelo app. Completa o ADR-0022 (a release com o jar). É também a primeira aplicação do **Domus**, o padrão
+comum dos apps pessoais do usuário (item 11): o que vale para todo app está marcado assim e vai para o
+repositório do padrão quando o segundo app (o Stemma) migrar.
 
 ## Contexto
 Hoje o Cofre sobe pelo `subir-financas.bat`: o `java` de um JDK num caminho fixo
@@ -38,10 +40,11 @@ O que é diferente do Stemma:
   Windows, **sem login** (início automático atrasado), e reinicia se cair (10 s, 30 s, depois a cada
   60 s). Assim o celular (ADR-0023) alcança o Cofre depois de um reinício do Windows Update.
 - O WinSW roda o `java.exe` do runtime da versão (item 4) com os caminhos explícitos (item 3), a
-  porta, `-Djava.io.tmpdir`, `-Duser.language=pt -Duser.country=BR` e o log em arquivo. É o `java.exe`
+  porta, a memória limitada (`-Xmx`, `-XX:+UseSerialGC`; valores medidos na I1), `-Djava.io.tmpdir`,
+  `-Duser.language=pt -Duser.country=BR` e o log em arquivo. É o `java.exe`
   e não o `javaw.exe`: o WinSW para o serviço com Ctrl+C, e o Spring encerra com
   `server.shutdown: graceful` (a sincronização em andamento termina ou é desfeita pela transação).
-- O **ícone na bandeja** (`Cofre.exe`, item 7) abre no login e mostra o estado. Sair fecha só o
+- O **ícone na bandeja** (`Cofre.exe`, compilado do código comum do Domus com o nome e o ícone do app; item 7) abre no login e mostra o estado. Sair fecha só o
   ícone; o Cofre continua no ar.
 - Descartado: um app de bandeja **sem** serviço (só no ar depois do login), e a tarefa agendada S4U do
   ADR-0023 (não tem bandeja, nem reinício com espera, nem desinstalação).
@@ -49,7 +52,7 @@ O que é diferente do Stemma:
 ### 2. Conta do serviço: conta virtual `NT SERVICE\cofre`
 - O serviço roda com a **conta virtual** do próprio serviço. Ela não tem senha e não pede nada na
   instalação, como o LocalSystem. Ela só tem o que recebe explicitamente: modificar
-  `C:\ProgramData\Cofre\dados`, `logs`, `tmp` e `atualizacao`, e ler `C:\Program Files\Cofre`.
+  `C:\ProgramData\Domus\Cofre\dados`, `logs`, `tmp` e `atualizacao`, e ler `C:\Program Files\Domus\Cofre`.
 - Uma falha no servidor web, no Jackson ou numa biblioteca nativa (o `sqlite-jdbc`) não vira controle
   da máquina, como viraria com o LocalSystem. Os dados e as credenciais do Pluggy ficam legíveis só
   pelo serviço e pelos administradores, e não por qualquer processo do usuário.
@@ -60,25 +63,27 @@ O que é diferente do Stemma:
 
 ### 3. Pastas: programa em `Program Files`, dados em `ProgramData`
 ```
-C:\Program Files\Cofre\           só administradores alteram (padrão do Windows)
+C:\Program Files\Domus\Cofre\     só administradores alteram (padrão do Windows)
   versoes\vX.Y.Z\                 cofre.jar + runtime\ (o Java do item 4); no máximo 2 versões
-  setup\                          Cofre.exe (bandeja), WinSW, motor (PowerShell), desinstalador
-  install.json                    porta, porta HTTPS do Tailscale, versão no ar, conta do serviço
-C:\ProgramData\Cofre\             sem herança: SYSTEM e Administradores; o serviço onde precisa
-  dados\                          cofre.db, pluggy.properties, atualizacao.properties (token, item 8)
-    backups\                      os de antes de migrar (5, como hoje) e os de antes de atualizar (3)
-  logs\                           cofre.log com rotação e teto; logs do WinSW e do instalador
-  tmp\                            java.io.tmpdir (a DLL do sqlite-jdbc); limpo a cada subida
-  atualizacao\                    pedido.json (gravado pelo serviço) e resultado.json (pela tarefa), item 8
-  downloads\                      só durante uma atualização; esvaziado no fim, com sucesso ou não
+  setup\                          bandeja, WinSW, motor (PowerShell), app.json, desinstalador
+  install.json                    porta, versão no ar, conta do serviço, se o instalador ligou o serve
+C:\ProgramData\Domus\
+  apps\cofre.json                 registro do app no Domus (item 11); Usuários só leem
+  Cofre\                          sem herança: SYSTEM e Administradores; o serviço onde precisa
+    dados\                        cofre.db, pluggy.properties, atualizacao.properties (token, item 8)
+      backups\                    os de antes de migrar (5, como hoje) e os de antes de atualizar (3)
+    logs\                         cofre.log com rotação e teto; logs do WinSW e do instalador
+    tmp\                          java.io.tmpdir (a DLL do sqlite-jdbc); limpo a cada subida
+    atualizacao\                  pedido.json (gravado pelo serviço) e resultado.json (pela tarefa), item 8
+    downloads\                    só durante uma atualização; esvaziado no fim, com sucesso ou não
 ```
 - O serviço recebe `--cofre.data.db-path` e `--cofre.pluggy.credentials-file` apontando para `dados\`.
   O padrão do `cofre.yml` (`~/.financas`) continua valendo para o desenvolvimento.
 - **Sem junction e sem hardlink.** O WinSW aponta para `versoes\vX.Y.Z` direto, e o motor reescreve a
   configuração dele a cada troca. O tamanho que o Explorer mostra é o real.
-- `ProgramData\Cofre` nasce sem herança: por padrão, qualquer usuário cria arquivos em `ProgramData`.
+- `ProgramData\Domus\Cofre` nasce sem herança: por padrão, qualquer usuário cria arquivos em `ProgramData`.
   `dados` e `logs` (o log pode citar descrições de transações) não são legíveis por `Usuários`.
-  A bandeja não lê nada dali: só fala com o `/api/health` e lê o `install.json`.
+  A bandeja não lê nada dali: só fala com o `/api/health` e lê o registro do app em `ProgramData\Domus\apps`.
 - **Primeira instalação**: o instalador copia o `cofre.db` e o `pluggy.properties` de
   `%USERPROFILE%\.financas` do usuário que abriu o instalador. Primeiro confere a cópia
   (`PRAGMA integrity_check` e contagem de transações igual), depois move os originais para
@@ -109,24 +114,26 @@ C:\ProgramData\Cofre\             sem herança: SYSTEM e Administradores; o serv
 - O CI reprova o instalador acima de 120 MB. Os testes do motor conferem que, depois de três
   atualizações seguidas, sobram 2 versões e `downloads` está vazia.
 - "Adicionar ou remover programas" mostra o tamanho real (`EstimatedSize` calculado na instalação).
-- O desinstalador apaga `Program Files\Cofre` inteiro e pergunta antes de apagar
-  `ProgramData\Cofre` (padrão: manter os dados).
+- O desinstalador apaga `Program Files\Domus\Cofre` inteiro e pergunta antes de apagar
+  `ProgramData\Domus\Cofre` (padrão: manter os dados).
 
 ### 6. Instalador Inno Setup, o mesmo `.exe` instala e atualiza
-- `installer/cofre.iss` (Inno Setup 6.3+), sem lógica: monta as telas e chama o motor
-  (`deploy/setup.ps1` + `deploy/CofreDeploy.psm1`), com o mesmo protocolo do Stemma (`##STAGE`,
+- `installer/domus.iss` (Inno Setup 6.3+), sem lógica, com os dados do app vindos do `app.json` (item 11): monta as telas e chama o motor
+  (`deploy/setup.ps1` + `deploy/DomusDeploy.psm1`), com o mesmo protocolo do Stemma (`##STAGE`,
   `##PROGRESS`, `##RESULT`, `##ERROR`). Os scripts de linha de comando usam as mesmas funções.
 - `Cofre-Setup-vX.Y.Z.exe` + `.sha256` na GitHub Release, gerados pelo `release.yml` (job `installer`,
   `windows-latest`). Sem assinatura de código: o aviso do SmartScreen é aceito e documentado.
-- **Sem perguntas técnicas**: a porta é a 8081 se estiver livre (senão, a próxima livre e não
-  reservada); o Tailscale é detectado. Se ele estiver instalado, logado e com HTTPS, o instalador liga
-  `tailscale serve --bg --https=<443 se livre, senão 8443> http://127.0.0.1:<porta>`, nunca por cima
-  de outro app. Se não estiver, avisa e segue. O instalador não instala o Tailscale.
+- **Sem perguntas técnicas**: a porta é a do bloco do app na tabela do Domus (item 11; o Cofre,
+  **7320**). Se ela estiver em uso ou numa faixa excluída pelo Windows, o instalador **para e diz quem
+  a ocupa**, em vez de escolher outra. O Tailscale é detectado. Se ele estiver instalado, logado e com
+  HTTPS, o instalador liga `tailscale serve --bg --https=7320 http://127.0.0.1:7320` (**o mesmo número
+  no PC e no tailnet**), nunca por cima de outro app. Se não estiver, avisa e segue. O instalador não
+  instala o Tailscale.
 - **Atualizar**: backup do banco (cópia dos arquivos com o serviço parado) → nova versão em
   `versoes\` → para o serviço → aponta para a nova → sobe → espera o `/api/health` com a versão nova
   (até 2 min). Na falha: restaura o banco, volta para a anterior, sobe e avisa. `/SIMULATEFAILURE`
   testa a volta. A versão mais velha sai só depois do sucesso.
-- `/ROOT=` e `/DATAROOT=` (com `/SERVICEID=` e `/PORT=`) permitem um ensaio paralelo que não toca na
+- `/ROOT=` e `/DATAROOT=` (com `/SERVICEID=` e `/PORT=`, a 7329 do bloco) permitem um ensaio paralelo que não toca na
   instalação real.
 
 ### 7. Bandeja: menu nativo do Windows e nada de janela própria
@@ -152,15 +159,15 @@ C:\ProgramData\Cofre\             sem herança: SYSTEM e Administradores; o serv
 ### 8. Releases e atualização pelo app
 - **As releases continuam no repositório `financas`**, privado. A consulta e o download usam um
   **token de acesso fino do GitHub** (*fine-grained*), só leitura, só do repositório `financas`
-  (`Contents: read`). Ele fica em `ProgramData\Cofre\dados\atualizacao.properties`, legível só pelo
+  (`Contents: read`). Ele fica em `ProgramData\Domus\Cofre\dados\atualizacao.properties`, legível só pelo
   serviço e pelos administradores. O instalador oferece o campo (opcional) e a bandeja leva à mesma
   tela. Sem token, nada quebra: o app só diz que não consegue verificar versões, e atualizar é rodar
   o `.exe` à mão.
-- **Quem atualiza é uma tarefa agendada** `\Cofre\Atualizar` (SYSTEM, sob demanda), criada pelo
+- **Quem atualiza é uma tarefa agendada** `\Domus\Cofre\Atualizar` (SYSTEM, sob demanda), criada pelo
   instalador. O serviço não pode se atualizar de dentro, porque parar o serviço mata os filhos dele.
   A tarefa baixa o `Cofre-Setup-vX.Y.Z.exe` **da versão que o app mostrou**, confere o SHA256, roda em
   modo silencioso (`/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /NOTRAY /RESULTFILE=`), apaga o download
-  e grava o resultado em `ProgramData\Cofre\atualizacao\resultado.json`. O serviço lê esse arquivo na
+  e grava o resultado em `ProgramData\Domus\Cofre\atualizacao\resultado.json`. O serviço lê esse arquivo na
   subida. O Stemma guardava esse estado no banco. Aqui ele fica num arquivo para manter o banco do
   livro sem tabelas do instalador: é estado da máquina, não do domínio.
 - O serviço dispara a tarefa (`schtasks /run`). Isso exige que a conta virtual possa executar essa
@@ -178,12 +185,47 @@ Com o Cofre sempre no ar, dois itens da M1 do ADR-0023 vêm para cá (I1), antes
 - o **filtro de `Host`** contra DNS rebinding (`localhost`, `127.0.0.1`, `*.ts.net`; o resto, 403).
 
 ### 10. Desenvolvimento no mesmo PC
-- O Cofre instalado usa a 8081 e os dados de `ProgramData`. O back de desenvolvimento passa para a
-  **8091**, com o banco de `~/.financas` (padrão do `cofre.yml`), e o `proxy.conf.json` do front aponta
-  para ela. Desenvolvimento e uso real não dividem nem porta nem banco, e o `mvn clean install` nunca
-  esbarra num jar em uso.
+- O Cofre instalado usa a **7320** e os dados de `ProgramData`. O desenvolvimento continua como hoje:
+  o back na **8081** (padrão do `cofre.yml`) com o banco de `~/.financas`, e o `npm start` com proxy
+  para ela. As portas comuns de desenvolvimento (8080, 8081, 4200, 5173…) ficam fora da faixa do Domus
+  e nunca são usadas por um app instalado. Desenvolvimento e uso real não dividem nem porta nem banco,
+  e o `mvn clean install` nunca esbarra num jar em uso.
 - O `subir-financas.bat` sai (o Menu Iniciar e a bandeja tomam o lugar). O `migrar-do-app-antigo.bat`
   fica até o usuário confirmar que não precisa mais (pergunta em aberto 11).
+
+### 11. Domus: o padrão comum dos apps instalados
+O Cofre é o primeiro app instalado num padrão que vai valer para os próximos (o Stemma migra depois).
+O nome do padrão é **Domus**. Agora entra só o que é barato e evita refazer cada app depois; o resto
+fica mapeado, com o gatilho que o dispara (README do plano, "Depois deste plano").
+
+**Portas.** O Windows não tem como reservar uma porta para um app comum: as exclusões do `netsh`
+costumam barrar o próprio app, e a reserva da API (`CreatePersistentTcpPortReservation`) pede que o
+servidor a use no socket, o que Spring Boot e uvicorn não fazem. A reserva é uma **convenção**:
+- **faixa 7300–7399**, abaixo da faixa dinâmica do Windows (49152+) e longe das portas de ferramentas
+  de desenvolvimento; **blocos de 10 por app**: 7300 fica para o próprio Domus (um hub, se vier), 7310
+  o Stemma (quando migrar), 7320 o Cofre, 7321 a demonstração do Cofre (ADR-0024), 7329 o ensaio do
+  instalador;
+- **o mesmo número no tailnet**: `https://<pc>.<tailnet>.ts.net:7320`;
+- a tabela fica no repositório do padrão (por enquanto, aqui); o instalador confere e para se a porta
+  estiver ocupada, e conferir a faixa contra `netsh int ipv4 show excludedportrange protocol=tcp` é o
+  primeiro passo da I1.
+
+**Contrato do app** (todo app do Domus cumpre):
+1. Porta fixa do seu bloco, só em `127.0.0.1`; o acesso de fora só pelo `tailscale serve`.
+2. Pode ser parado a qualquer hora: encerramento gracioso, todo estado na pasta de dados do app.
+3. Nada periódico depende de estar ligado: o que roda de tempos em tempos recupera o atraso na subida
+   (o Cofre já sincroniza na subida). É o que permite o uso sob demanda depois.
+4. `GET /api/health` com `version` e a memória em uso (`memoryMb`), que é o que um hub leria.
+5. Memória limitada desde o primeiro dia (no Cofre, `-Xmx` e coletor serial no XML do serviço), com a
+   memória parada e o tempo de subida medidos e registrados.
+6. Pastas no padrão: `Program Files\Domus\<App>` e `ProgramData\Domus\<App>`.
+7. Registrado em `ProgramData\Domus\apps\<app>.json` (id, nome, serviço, porta, versão, pastas,
+   endereço do tailnet), gravado pelo instalador e apagado pelo desinstalador.
+
+**O motor, o instalador e a bandeja não conhecem o app.** Tudo o que é do Cofre (id, nome, porta,
+runtime, argumentos, pastas de dados, arquivos a copiar na primeira instalação) fica num manifesto,
+`deploy/app.json`. O módulo é `DomusDeploy.psm1`, o `.iss` e a bandeja leem o manifesto, e o código
+não cita "Cofre". Extrair o repositório-modelo do Domus depois é mover `deploy/` e `installer/`.
 
 ## Alternativas descartadas
 - **Tarefa agendada S4U + script** (ADR-0023, item 4): sem bandeja, sem desinstalação e sem caminho
@@ -196,6 +238,9 @@ Com o Cofre sempre no ar, dois itens da M1 do ADR-0023 vêm para cá (I1), antes
 - **`jpackage` com MSI/WiX**: cópia escondida em `C:\Windows\Installer` (item 4).
 - **Bandeja em Java** (`java.awt.SystemTray`): outra JVM residente (~80 MB de RAM), e os menus do AWT
   no Windows têm os mesmos problemas de escala.
+- **Reservar portas no Windows** (`netsh ... excludedportrange` ou a API de reserva): item 11.
+- **"Primeira porta livre"**, como o Stemma: a porta de cada app muda de instalação para instalação, e
+  o endereço do celular junto.
 - **Repositório público só para as releases**: deixaria o app (o jar se descompila) e as notas de
   versão públicas. O token resolve com uma linha de configuração.
 - **Atualizar sozinho, sem toque**: uma migração de schema mexe no banco. O usuário escolhe a hora, e a
@@ -206,13 +251,15 @@ Com o Cofre sempre no ar, dois itens da M1 do ADR-0023 vêm para cá (I1), antes
   dependência do uso. Continua sendo dependência do desenvolvimento.
 - Os dados reais saem de `~/.financas` e ficam protegidos em `ProgramData`. Abrir o banco à mão
   (DB Browser, `sqlite3`) passa a pedir administrador.
-- O `CLAUDE.md` muda na I2: comandos (subir, porta do back de dev), a seção de dados pessoais
-  (`ProgramData\Cofre\dados`), a tabela "Onde está cada coisa" (`docs/operacao.md`).
+- O `CLAUDE.md` muda na I2: comandos (o Cofre instalado na 7320; o de dev continua na 8081), a seção
+  de dados pessoais (`ProgramData\Domus\Cofre\dados`), a tabela "Onde está cada coisa" (`docs/operacao.md`).
 - O plano do PWA perde a M2 e parte da M1. O da demonstração troca o `demo-cofre.bat` por um atalho
   que usa o runtime instalado. Os ajustes estão no README do plano.
 - O CI ganha um job no Windows (Pester no Windows PowerShell 5.1, `jlink`, o jar subindo com o runtime
   e o instalador compilado), que roda só quando `deploy/`, `installer/` ou os workflows mudam, além
   da release.
+- O Stemma fica como está até migrar para o Domus. Quando migrar, sai da 443 para a 7310 e o PWA dele
+  no celular é reinstalado uma vez (outra origem).
 - Testes: o motor com Pester (versões guardadas, limpeza, volta de versão, portas, ACL) e o back com
   testes de fluxo (filtro de `Host`, consulta de versão com um GitHub falso, disparo da atualização
   com um executor falso). Nenhum teste chama o GitHub, o Pluggy ou o Tailscale de verdade.
