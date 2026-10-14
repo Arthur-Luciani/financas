@@ -147,9 +147,28 @@ Describe 'Versões' {
         Select-DomusVersionsToRemove -Names @('v1.1.0', 'v1.2.0', 'v1.3.0') -Current 'v1.2.0' | Should -Be @('v1.3.0')
     }
 
+    It 'com a anterior informada (a de onde a atualização veio), guarda ela, mesmo que não seja a mais nova abaixo' {
+        # 1.0.0 → 1.1.0 → voltou para 1.0.0 → 1.2.0: a anterior é a 1.0.0, não a 1.1.0
+        Select-DomusVersionsToRemove -Names @('v1.0.0', 'v1.1.0', 'v1.2.0') -Current '1.2.0' -Previous '1.0.0' |
+            Should -Be @('v1.1.0')
+    }
+
     It 'nunca apaga a no ar e ignora pastas que não são versão' {
         Select-DomusVersionsToRemove -Names @('v1.0.0') -Current '1.0.0' | Should -BeNullOrEmpty
         Select-DomusVersionsToRemove -Names @('v1.0.0', 'v0.9.0', '.tmp-v2.0.0', 'lixo') -Current '1.0.0' | Should -BeNullOrEmpty
+    }
+}
+
+Describe 'Wait-DomusHealth' {
+    It 'aceita um health só com a versão (outro app do Domus pode não ter db nem memoryMb)' {
+        Mock -ModuleName DomusDeploy Invoke-RestMethod { [pscustomobject]@{ version = '2.0.0' } }
+        Wait-DomusHealth -Port 7330 -Path '/health' -ExpectedVersion 'v2.0.0' -TimeoutSec 5 -IntervalSec 1 | Should -BeTrue
+    }
+
+    It 'outra versão não serve' {
+        Mock -ModuleName DomusDeploy Invoke-RestMethod { [pscustomobject]@{ version = '1.9.0' } }
+        Mock -ModuleName DomusDeploy Start-Sleep { }
+        Wait-DomusHealth -Port 7330 -Path '/health' -ExpectedVersion '2.0.0' -TimeoutSec 1 -IntervalSec 1 3>$null | Should -BeFalse
     }
 }
 
@@ -391,9 +410,16 @@ Describe 'Copy-DomusFirstInstallData' {
             if ($state.checks -eq 1) { @('integrity=ok', 'transactions=42') } else { @('integrity=ok', 'transactions=41') }
         }
 
+        Mock -ModuleName DomusDeploy Invoke-DomusDbCheck {
+            # a conferência de um banco em WAL cria o -wal ao lado de cada arquivo conferido
+            Set-Content -LiteralPath ([IO.Path]::ChangeExtension($File, '.db-wal')) -Value ''
+            $state.checks++
+            if ($state.checks -eq 1) { @('integrity=ok', 'transactions=42') } else { @('integrity=ok', 'transactions=41') }
+        }
+
         { Copy-DomusFirstInstallData -Layout $layout -Manifest $manifest -Version '1.0.0' -UserProfile $profileDir } |
             Should -Throw '*não confere*'
-        Test-Path -LiteralPath (Join-Path $layout.Data 'exemplo.db') | Should -BeFalse
+        @(Get-ChildItem -LiteralPath $layout.Data -File).Count | Should -Be 0
         Test-Path -LiteralPath (Join-Path $source 'exemplo.db') | Should -BeTrue
         Test-Path -LiteralPath (Join-Path $source 'antes') | Should -BeFalse
     }
@@ -477,6 +503,63 @@ Describe 'Update-DomusVersion' {
         Get-RunningVersion | Should -Be '1.0.0'
     }
 
+    It 'uma exceção no meio (o serviço não sobe) também volta: banco, XML e versão nova removida' {
+        Mock -ModuleName DomusDeploy Start-DomusService {
+            $running = Get-DomusServiceXmlVersion -Layout $layout
+            if ($running -eq '1.0.1') { throw 'O serviço não pôde ser iniciado' }
+            Add-Content -LiteralPath (Join-Path $layout.Data 'exemplo.db') -Value "subiu $running"
+        }
+
+        { Update-DomusVersion -Layout $layout -Manifest $manifest -PackageDir (New-TestPackage '1.0.1') } |
+            Should -Throw '*voltou para a 1.0.0*'
+
+        Get-RunningVersion | Should -Be '1.0.0'
+        Get-Content -LiteralPath (Join-Path $layout.Data 'exemplo.db') | Should -Be @('banco da 1.0.0', 'subiu 1.0.0')
+        Test-Path -LiteralPath (Join-Path $layout.Versions 'v1.0.1') | Should -BeFalse
+        (Get-DomusInstallInfo -Layout $layout).versao | Should -Be '1.0.0'
+    }
+
+    It 'uma falha ao copiar a versão nova não para o serviço nem mexe no banco' {
+        Mock -ModuleName DomusDeploy Install-DomusVersion { throw 'disco cheio' }
+
+        { Update-DomusVersion -Layout $layout -Manifest $manifest -PackageDir (New-TestPackage '1.0.1') } | Should -Throw '*disco cheio*'
+
+        Should -Invoke -ModuleName DomusDeploy Stop-DomusService -Times 0 -Exactly
+        Get-Content -LiteralPath (Join-Path $layout.Data 'exemplo.db') | Should -Be 'banco da 1.0.0'
+    }
+
+    It 'depois de voltar, dá para tentar de novo a mesma versão' {
+        Update-DomusVersion -Layout $layout -Manifest $manifest -PackageDir (New-TestPackage '1.0.1') | Out-Null
+        Invoke-DomusRollback -Layout $layout -Manifest $manifest | Out-Null
+
+        Update-DomusVersion -Layout $layout -Manifest $manifest -PackageDir (New-TestPackage '1.0.1') | Out-Null
+
+        Get-RunningVersion | Should -Be '1.0.1'
+    }
+
+    It 'atualizar depois de voltar guarda a versão de onde veio, não a mais nova abaixo' {
+        Update-DomusVersion -Layout $layout -Manifest $manifest -PackageDir (New-TestPackage '1.0.1') | Out-Null
+        Invoke-DomusRollback -Layout $layout -Manifest $manifest | Out-Null
+
+        Update-DomusVersion -Layout $layout -Manifest $manifest -PackageDir (New-TestPackage '1.0.2') | Out-Null
+
+        @(Get-ChildItem -LiteralPath $layout.Versions -Directory | ForEach-Object Name | Sort-Object) | Should -Be @('v1.0.0', 'v1.0.2')
+        Invoke-DomusRollback -Layout $layout -Manifest $manifest | Out-Null
+        Get-RunningVersion | Should -Be '1.0.0'
+    }
+
+    It 'voltar versão guarda antes o banco de agora (o que foi feito na versão nova)' {
+        Update-DomusVersion -Layout $layout -Manifest $manifest -PackageDir (New-TestPackage '1.0.1') | Out-Null
+        Add-Content -LiteralPath (Join-Path $layout.Data 'exemplo.db') -Value 'feito na 1.0.1'
+
+        Invoke-DomusRollback -Layout $layout -Manifest $manifest | Out-Null
+
+        $saved = @(Get-ChildItem -LiteralPath (Join-Path $layout.Data 'backups\antes-de-voltar') -Directory)
+        $saved.Count | Should -Be 1
+        $saved[0].Name | Should -Match 'v1\.0\.1$'
+        Get-Content -LiteralPath (Join-Path $saved[0].FullName 'exemplo.db') | Should -Contain 'feito na 1.0.1'
+    }
+
     It 'recusa a versão que já está no ar' {
         { Update-DomusVersion -Layout $layout -Manifest $manifest -PackageDir (New-TestPackage '1.0.0') } | Should -Throw '*já está*'
     }
@@ -489,6 +572,46 @@ Describe 'Update-DomusVersion' {
         Get-RunningVersion | Should -Be '1.0.0'
         Get-Content -LiteralPath (Join-Path $layout.Data 'exemplo.db') | Should -Be @('banco da 1.0.0', 'subiu 1.0.0')
         (Get-DomusInstallInfo -Layout $layout).versao | Should -Be '1.0.0'
+    }
+}
+
+Describe 'Install-DomusApp' {
+    BeforeEach {
+        $manifest = New-TestManifest
+        $layout = New-TestLayout
+        Mock -ModuleName DomusDeploy Test-DomusService { $false }
+        Mock -ModuleName DomusDeploy Test-DomusPort { }
+        Mock -ModuleName DomusDeploy Initialize-DomusFolders {
+            foreach ($path in $Layout.Root, $Layout.Versions, $Layout.Setup, $Layout.Data, $Layout.Logs) {
+                New-Item -ItemType Directory -Force -Path $path | Out-Null
+            }
+        }
+        Mock -ModuleName DomusDeploy Copy-DomusFirstInstallData { [pscustomobject]@{ Copied = $true; Reason = $null } }
+        Mock -ModuleName DomusDeploy Install-DomusService { }
+        Mock -ModuleName DomusDeploy Start-DomusService { }
+        Mock -ModuleName DomusDeploy Uninstall-DomusService { }
+        Mock -ModuleName DomusDeploy Register-DomusApp { }
+    }
+
+    It 'instala, sobe e registra' {
+        Mock -ModuleName DomusDeploy Wait-DomusHealth { $true }
+
+        $result = Install-DomusApp -Layout $layout -Manifest $manifest -PackageDir (New-TestPackage '1.0.0') -UserProfile $TestDrive
+
+        $result.Version | Should -Be '1.0.0'
+        (Get-DomusInstallInfo -Layout $layout).versao | Should -Be '1.0.0'
+        Should -Invoke -ModuleName DomusDeploy Register-DomusApp -Times 1 -Exactly
+    }
+
+    It 'se não responde depois de instalar, desfaz o serviço e o install.json, para dar para tentar de novo' {
+        Mock -ModuleName DomusDeploy Wait-DomusHealth { $false }
+
+        { Install-DomusApp -Layout $layout -Manifest $manifest -PackageDir (New-TestPackage '1.0.0') -UserProfile $TestDrive } |
+            Should -Throw '*não respondeu*'
+
+        Should -Invoke -ModuleName DomusDeploy Uninstall-DomusService -Times 1 -Exactly
+        Test-Path -LiteralPath $layout.InstallInfo | Should -BeFalse
+        Should -Invoke -ModuleName DomusDeploy Register-DomusApp -Times 0 -Exactly
     }
 }
 

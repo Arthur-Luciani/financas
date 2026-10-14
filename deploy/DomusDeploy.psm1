@@ -219,14 +219,19 @@ function Get-DomusVersionFromPackage {
 
 function Select-DomusVersionsToRemove {
     <#
-      Guarda a versão no ar e a anterior (a mais nova abaixo dela, para voltar) e devolve o resto,
-      da mais nova para a mais velha. Nomes que não são versão ficam fora.
+      Guarda a versão no ar e a anterior, para voltar, e devolve o resto, da mais nova para a mais
+      velha. A anterior é `$Previous` (a de onde a atualização veio, que pode não ser a mais nova
+      abaixo da no ar depois de uma volta de versão); sem ela, a mais nova abaixo da no ar. Nomes que
+      não são versão ficam fora.
     #>
-    param([Parameter(Mandatory)][AllowEmptyCollection()][string[]]$Names, [Parameter(Mandatory)][string]$Current)
+    param([Parameter(Mandatory)][AllowEmptyCollection()][string[]]$Names, [Parameter(Mandatory)][string]$Current,
+        [string]$Previous)
     $current = ConvertTo-DomusVersion $Current
     $versions = @($Names | Where-Object { ConvertTo-DomusVersion $_ } | Sort-Object { ConvertTo-DomusVersion $_ } -Descending)
-    $previous = @($versions | Where-Object { (ConvertTo-DomusVersion $_) -lt $current } | Select-Object -First 1)
-    return @($versions | Where-Object { (ConvertTo-DomusVersion $_) -ne $current -and $previous -notcontains $_ })
+    $previousVersion = if ($Previous) { ConvertTo-DomusVersion $Previous } else {
+        $versions | ForEach-Object { ConvertTo-DomusVersion $_ } | Where-Object { $_ -lt $current } | Select-Object -First 1
+    }
+    return @($versions | Where-Object { (ConvertTo-DomusVersion $_) -ne $current -and (ConvertTo-DomusVersion $_) -ne $previousVersion })
 }
 
 function Get-DomusVersionDir([Parameter(Mandatory)]$Layout, [Parameter(Mandatory)][string]$Version) {
@@ -623,11 +628,16 @@ function Wait-DomusHealth {
     do {
         try {
             $health = Invoke-RestMethod -Uri "http://127.0.0.1:$Port$Path" -TimeoutSec 5
-            if ($health.version -eq $expected) {
-                Write-DomusStep "No ar: versão $($health.version), banco $($health.db), memória $($health.memoryMb) MB"
+            $version = Get-DomusField $health 'version'
+            if ($version -eq $expected) {
+                $details = @(foreach ($name in 'db', 'memoryMb') {
+                        $value = Get-DomusField $health $name
+                        if ($null -ne $value) { "$name $value" }
+                    })
+                Write-DomusStep "No ar: versão $version$(if ($details) { ', ' + ($details -join ', ') })"
                 return $true
             }
-            $last = "versão $($health.version)"
+            $last = "versão $version"
         }
         catch { $last = $_.Exception.Message }
         Start-Sleep -Seconds $IntervalSec
@@ -682,7 +692,9 @@ function Copy-DomusFirstInstallData {
         }
     }
     catch {
-        foreach ($file in $files) { Remove-Item -LiteralPath (Join-DomusPath $Layout.Data $file) -Force -ErrorAction SilentlyContinue }
+        foreach ($file in @(@($files) + @($Manifest.banco.arquivos) | Select-Object -Unique)) {
+            Remove-Item -LiteralPath (Join-DomusPath $Layout.Data $file) -Force -ErrorAction SilentlyContinue
+        }
         throw
     }
     Write-DomusStep "Banco conferido: $($copy -join ', ')"
@@ -701,15 +713,20 @@ function Copy-DomusFirstInstallData {
 }
 
 function Backup-DomusDatabase {
-    <# Cópia dos arquivos do banco (serviço parado) em `backups\antes-de-atualizar`, guardando 3. #>
-    param([Parameter(Mandatory)]$Layout, [Parameter(Mandatory)]$Manifest, [Parameter(Mandatory)][string]$FromVersion)
-    $dir = Join-DomusPath $Layout.Backups ("{0}-v{1}" -f (Get-Date).ToString('yyyyMMdd-HHmmss-fff'), $FromVersion)
+    <#
+      Cópia dos arquivos do banco (serviço parado) numa pasta `<horário>-v<versão>` em `$Root`
+      (padrão: `backups\antes-de-atualizar`), guardando as 3 mais recentes dela.
+    #>
+    param([Parameter(Mandatory)]$Layout, [Parameter(Mandatory)]$Manifest, [Parameter(Mandatory)][string]$FromVersion,
+        [string]$Root)
+    if (-not $Root) { $Root = $Layout.Backups }
+    $dir = Join-DomusPath $Root ("{0}-v{1}" -f (Get-Date).ToString('yyyyMMdd-HHmmss-fff'), $FromVersion)
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
     foreach ($file in @($Manifest.banco.arquivos)) {
         $path = Join-DomusPath $Layout.Data $file
         if (Test-Path -LiteralPath $path) { Copy-Item -LiteralPath $path -Destination (Join-DomusPath $dir $file) }
     }
-    $all = @(Get-ChildItem -LiteralPath $Layout.Backups -Directory | Sort-Object Name -Descending)
+    $all = @(Get-ChildItem -LiteralPath $Root -Directory | Sort-Object Name -Descending)
     $all | Select-Object -Skip $script:BackupsToKeep | ForEach-Object { Remove-Item -LiteralPath $_.FullName -Recurse -Force }
     return $dir
 }
@@ -742,9 +759,9 @@ function Install-DomusVersion {
 }
 
 function Remove-DomusOldVersions {
-    param([Parameter(Mandatory)]$Layout, [Parameter(Mandatory)][string]$Current)
+    param([Parameter(Mandatory)]$Layout, [Parameter(Mandatory)][string]$Current, [string]$Previous)
     $names = @(Get-ChildItem -LiteralPath $Layout.Versions -Directory | ForEach-Object Name)
-    foreach ($name in (Select-DomusVersionsToRemove -Names $names -Current $Current)) {
+    foreach ($name in (Select-DomusVersionsToRemove -Names $names -Current $Current -Previous $Previous)) {
         Write-DomusStep "Removendo a versão antiga $name"
         Remove-Item -LiteralPath (Join-DomusPath $Layout.Versions $name) -Recurse -Force
     }
@@ -805,13 +822,23 @@ function Install-DomusApp {
     Enter-DomusStage 4 $total 'Trazendo os dados'
     $copy = Copy-DomusFirstInstallData -Layout $Layout -Manifest $Manifest -Version $version -UserProfile $UserProfile
     if (-not $copy.Copied) { Write-DomusStep "Dados não copiados: $($copy.Reason)" }
-    Enter-DomusStage 5 $total 'Registrando o serviço'
-    Install-DomusService -Layout $Layout -Manifest $Manifest -Version $version -Account $Account -WinSWSource $WinSWSource
-    Set-DomusInstallInfo -Layout $Layout -Values @{ versao = $version; anterior = $null; conta = $Account; instaladoEm = (Get-Date).ToString('o') }
-    Enter-DomusStage 6 $total 'Subindo'
-    Start-DomusService -ServiceId $Layout.ServiceId
-    if (-not (Wait-DomusHealth -Port $Layout.Port -Path $Manifest.health -ExpectedVersion $version)) {
-        throw "$($Manifest.nome) não respondeu depois de instalar: veja os logs em $($Layout.Logs)."
+    try {
+        Enter-DomusStage 5 $total 'Registrando o serviço'
+        Install-DomusService -Layout $Layout -Manifest $Manifest -Version $version -Account $Account -WinSWSource $WinSWSource
+        Set-DomusInstallInfo -Layout $Layout -Values @{ versao = $version; anterior = $null; conta = $Account; instaladoEm = (Get-Date).ToString('o') }
+        Enter-DomusStage 6 $total 'Subindo'
+        Start-DomusService -ServiceId $Layout.ServiceId
+        $ok = Wait-DomusHealth -Port $Layout.Port -Path $Manifest.health -ExpectedVersion $version
+        $failure = $null
+    }
+    catch { $ok = $false; $failure = $_.Exception.Message }
+    if (-not $ok) {
+        # desfaz o serviço para a próxima tentativa começar do zero; os dados já copiados ficam
+        try { Uninstall-DomusService -Layout $Layout } catch { Write-Warning "Não foi possível remover o serviço: $($_.Exception.Message)" }
+        if (Test-Path -LiteralPath $Layout.InstallInfo) { Remove-Item -LiteralPath $Layout.InstallInfo -Force }
+        $kept = if ($copy.Copied) { " Os dados já estão em $($Layout.Data); os originais, em $(Get-DomusField $copy 'Kept')." } else { '' }
+        $reason = if ($failure) { " ($failure)" } else { '' }
+        throw "$($Manifest.nome) não respondeu depois de instalar$reason; o serviço foi removido. Veja os logs em $($Layout.Logs).$kept"
     }
     Register-DomusApp -Layout $Layout -Manifest $Manifest -Version $version
     Complete-DomusProgress
@@ -834,29 +861,53 @@ function Update-DomusVersion {
     if ($to -eq $from) { throw "A versão $to já está no ar." }
     $account = "$($info.conta)"
     $total = 5
+    $copied = $false
+    $stopped = $false
+    $backup = $null
+    $ok = $false
+    $failure = $null
     try {
-        Enter-DomusStage 1 $total "Copiando a versão $to"
-        Install-DomusVersion -Layout $Layout -PackageDir $PackageDir -Version $to | Out-Null
-        Enter-DomusStage 2 $total 'Parando e guardando o banco'
-        Stop-DomusService -ServiceId $Layout.ServiceId
-        $backup = Backup-DomusDatabase -Layout $Layout -Manifest $Manifest -FromVersion $from
-        Enter-DomusStage 3 $total "Subindo a versão $to"
-        $ok = Switch-DomusRunningVersion -Layout $Layout -Manifest $Manifest -Version $to -Account $account
-        if ($SimulateFailure) { Write-DomusStep 'Falha simulada (-SimulateFailure)'; $ok = $false }
-        if (-not $ok) {
-            Enter-DomusStage 4 $total "Voltando para a $from"
+        try {
+            Enter-DomusStage 1 $total "Copiando a versão $to"
+            $dir = Get-DomusVersionDir $Layout $to
+            # sobra de uma volta de versão: copia de novo, do pacote
+            if (Test-Path -LiteralPath $dir) { Remove-Item -LiteralPath $dir -Recurse -Force }
+            Install-DomusVersion -Layout $Layout -PackageDir $PackageDir -Version $to | Out-Null
+            $copied = $true
+            Enter-DomusStage 2 $total 'Parando e guardando o banco'
+            $stopped = $true
             Stop-DomusService -ServiceId $Layout.ServiceId
-            Restore-DomusDatabase -Layout $Layout -Manifest $Manifest -BackupDir $backup
-            $back = Switch-DomusRunningVersion -Layout $Layout -Manifest $Manifest -Version $from -Account $account
-            Remove-Item -LiteralPath (Get-DomusVersionDir $Layout $to) -Recurse -Force -ErrorAction SilentlyContinue
-            if (-not $back) { throw "A versão $to não subiu, e a $from também não respondeu depois de voltar: veja os logs em $($Layout.Logs)." }
-            throw "A versão $to não subiu; voltou para a $from, com o banco de antes."
+            $backup = Backup-DomusDatabase -Layout $Layout -Manifest $Manifest -FromVersion $from
+            Enter-DomusStage 3 $total "Subindo a versão $to"
+            $ok = Switch-DomusRunningVersion -Layout $Layout -Manifest $Manifest -Version $to -Account $account
+            if ($SimulateFailure) { Write-DomusStep 'Falha simulada (-SimulateFailure)'; $ok = $false }
+        }
+        catch { $ok = $false; $failure = $_.Exception.Message }
+        if (-not $ok) {
+            $back = $false
+            if ($stopped) {
+                Enter-DomusStage 4 $total "Voltando para a $from"
+                try {
+                    Stop-DomusService -ServiceId $Layout.ServiceId
+                    if ($backup) { Restore-DomusDatabase -Layout $Layout -Manifest $Manifest -BackupDir $backup }
+                    $back = Switch-DomusRunningVersion -Layout $Layout -Manifest $Manifest -Version $from -Account $account
+                }
+                catch { Write-Warning "A volta para a $from falhou: $($_.Exception.Message)" }
+            }
+            if ($copied) { Remove-Item -LiteralPath (Get-DomusVersionDir $Layout $to) -Recurse -Force -ErrorAction SilentlyContinue }
+            # nada foi parado (a cópia da versão falhou): a versão no ar continua como estava
+            if (-not $stopped) { throw $failure }
+            $reason = if ($failure) { " ($failure)" } else { '' }
+            if (-not $back) {
+                throw "A versão $to não subiu$reason, e a $from também não respondeu depois de voltar: veja os logs em $($Layout.Logs)."
+            }
+            throw "A versão $to não subiu$reason; voltou para a $from, com o banco de antes."
         }
         Enter-DomusStage 4 $total 'Registrando'
         Set-DomusInstallInfo -Layout $Layout -Values @{ versao = $to; anterior = $from; atualizadoEm = (Get-Date).ToString('o') }
         Register-DomusApp -Layout $Layout -Manifest $Manifest -Version $to
         Enter-DomusStage 5 $total 'Limpando versões antigas'
-        Remove-DomusOldVersions -Layout $Layout -Current $to
+        Remove-DomusOldVersions -Layout $Layout -Current $to -Previous $from
         Complete-DomusProgress
         return [pscustomobject]@{ From = $from; Version = $to }
     }
@@ -866,7 +917,8 @@ function Update-DomusVersion {
 function Invoke-DomusRollback {
     <#
       Volta para a versão anterior, com o banco do último backup de antes de atualizar feito na
-      anterior (uma migração da nova pode ter mudado o banco de um jeito que a anterior não lê).
+      anterior (uma migração da nova pode ter mudado o banco de um jeito que a anterior não lê). O que
+      foi feito na versão nova não vai junto: o banco de agora fica antes em `backups\antes-de-voltar`.
     #>
     param([Parameter(Mandatory)]$Layout, [Parameter(Mandatory)]$Manifest)
     $info = Get-DomusInstallInfo -Layout $Layout
@@ -878,6 +930,8 @@ function Invoke-DomusRollback {
             Where-Object { $_.Name -like "*-v$to" } | Sort-Object Name -Descending | Select-Object -First 1)
     if ($backup.Count -eq 0) { throw "Nenhum backup do banco feito na versão $to." }
     Stop-DomusService -ServiceId $Layout.ServiceId
+    $saved = Backup-DomusDatabase -Layout $Layout -Manifest $Manifest -FromVersion $from -Root (Join-DomusPath $Layout.Data 'backups' 'antes-de-voltar')
+    Write-DomusStep "O banco de agora (versão $from) foi guardado em $saved"
     Restore-DomusDatabase -Layout $Layout -Manifest $Manifest -BackupDir $backup[0].FullName
     if (-not (Switch-DomusRunningVersion -Layout $Layout -Manifest $Manifest -Version $to -Account "$($info.conta)")) {
         throw "A versão $to não respondeu depois de voltar: veja os logs em $($Layout.Logs)."

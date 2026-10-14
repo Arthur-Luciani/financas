@@ -1,5 +1,9 @@
 package dev.financas.boot;
 
+import java.io.FileDescriptor;
+import java.io.FileOutputStream;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 
 import org.springframework.boot.autoconfigure.SpringBootApplication;
@@ -28,8 +32,10 @@ public class CofreApplication {
 
 	public static void main(String[] args) {
 		if (args.length == 2 && DatabaseCheck.COMMAND.equals(args[0])) {
-			// o motor do instalador conferindo um banco, sem subir o Cofre
-			System.exit(DatabaseCheck.run(Path.of(args[1]), System.out));
+			// o motor do instalador conferindo um banco, sem subir o Cofre; em UTF-8, que é como o motor
+			// lê (redirecionada, a saída padrão do Java sairia no cp1252 do Windows)
+			PrintStream out = new PrintStream(new FileOutputStream(FileDescriptor.out), true, StandardCharsets.UTF_8);
+			System.exit(DatabaseCheck.run(Path.of(args[1]), out));
 		}
 		new SpringApplicationBuilder(CofreApplication.class).properties(CONFIG).run(args);
 	}

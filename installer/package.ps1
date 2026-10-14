@@ -15,7 +15,8 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-$manifest = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\deploy\app.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+Import-Module (Join-Path $PSScriptRoot '..\deploy\DomusDeploy.psm1') -Force
+$manifest = Read-DomusManifest -Path (Join-Path $PSScriptRoot '..\deploy\app.json')
 if (-not $Version) {
     [xml]$pom = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\back\pom.xml') -Raw -Encoding UTF8
     $Version = $pom.project.version

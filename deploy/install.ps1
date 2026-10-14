@@ -24,7 +24,8 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot
-$manifest = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'app.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+Import-Module (Join-Path $PSScriptRoot 'DomusDeploy.psm1') -Force
+$manifest = Read-DomusManifest -Path (Join-Path $PSScriptRoot 'app.json')
 if (-not $PackageDir) {
     # a versão mais nova montada em build\<id>-vX.Y.Z
     $PackageDir = Get-ChildItem -LiteralPath (Join-Path $repo 'build') -Directory -Filter "$($manifest.id)-v*" -ErrorAction SilentlyContinue |

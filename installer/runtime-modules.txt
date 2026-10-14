@@ -19,5 +19,5 @@ jdk.zipfs
 jdk.crypto.ec
 # Datas, números e meses em português (só o java.base não traz o pt-BR; ver --include-locales):
 jdk.localedata
-# A saída do verificar-banco no console (cp850) e arquivos em outras codificações:
+# As codificações do Windows que o java.base não traz (o cp850 do console, entre outras):
 jdk.charsets

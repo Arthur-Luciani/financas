@@ -37,7 +37,7 @@ public class DailyBackupConfig {
 			backup.runIfDue().ifPresent(file -> log.info("Backup diário do banco: {}", file));
 		}
 		catch (RuntimeException e) {
-			log.warn("Backup diário do banco falhou: {}", e.getMessage());
+			log.warn("Backup diário do banco falhou: {}", e.getMessage(), e);
 		}
 	}
 }

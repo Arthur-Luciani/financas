@@ -60,6 +60,10 @@ O que é diferente do Stemma:
 - **Verificado antes de tudo** (primeiro item da I1): o WinSW instala com a conta virtual, o Java
   sobe, grava no `dados` e alcança o Pluggy. Se algo falhar, o plano cai para o **LocalSystem**, o
   caminho do Stemma, e mantém as pastas protegidas (item 3). A queda é registrada no handoff e neste ADR.
+- **Resultado da verificação (I1, 2026-10-14): a conta virtual funciona.** O WinSW 2.12 instala com
+  `<serviceaccount><domain>NT SERVICE</domain><user>cofre</user></serviceaccount>` (sem senha), o Java
+  roda como `NT SERVICE\cofre`, grava só onde recebeu permissão, não lê o perfil do usuário e alcança o
+  Pluggy e o GitHub. O LocalSystem fica só como reserva (`-Account localsystem` no motor).
 
 ### 3. Pastas: programa em `Program Files`, dados em `ProgramData`
 ```

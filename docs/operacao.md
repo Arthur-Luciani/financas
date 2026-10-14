@@ -49,7 +49,8 @@ C:\ProgramData\Domus\
   apps\cofre.json                  registro do app no Domus (Usuários só leem)
   Cofre\                           sem herança: SYSTEM e Administradores; Usuários leem
     dados\                         cofre.db, pluggy.properties; nem Usuários leem; o serviço modifica
-      backups\                     os de antes de migrar (5), diario\ (7), antes-de-atualizar\ (3)
+      backups\                     os de antes de migrar (5), diario\ (7), antes-de-atualizar\ (3),
+                                   antes-de-voltar\ (3)
     logs\                          cofre.log (10 MB por arquivo, 50 MB e 14 dias no total),
                                    cofre.out/err.log do WinSW (3), instalador\ (os 10 últimos)
     tmp\                           java.io.tmpdir, limpo a cada subida
@@ -102,7 +103,8 @@ A atualização copia a versão nova para `versoes\`, para o serviço, copia o b
 `backups\antes-de-atualizar\`, aponta o serviço para a nova, sobe e espera o health com a versão nova.
 Se não subir, restaura o banco, volta para a anterior e apaga a nova. Só depois do sucesso a versão mais
 velha sai (ficam a no ar e a anterior). Voltar versão restaura o banco do backup feito na anterior,
-porque uma migração da nova pode ter mudado o banco.
+porque uma migração da nova pode ter mudado o banco: o que foi feito depois da atualização não volta
+junto, mas o banco de antes da volta fica guardado em `backups\antes-de-voltar\`.
 
 ## Parar, iniciar, logs
 
