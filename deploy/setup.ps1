@@ -46,6 +46,13 @@ Import-Module (Join-Path $PSScriptRoot 'DomusDeploy.psm1') -Force
 
 function Write-Result([string]$Key, [string]$Value) { Write-Host "##RESULT $Key=$Value" }
 
+function Copy-DomusEngine {
+    <# O motor e o manifesto vão para `setup\` (desinstalar e voltar versão rodam dali depois). #>
+    $from = [IO.Path]::GetFullPath($PSScriptRoot).TrimEnd([char]'\')
+    if ($from -ieq $layout.Setup.TrimEnd([char]'\')) { return }
+    Copy-Item -Path (Join-Path $PSScriptRoot '*') -Include '*.ps1', '*.psm1', '*.json' -Destination $layout.Setup -Force
+}
+
 $app = Read-DomusManifest -Path $Manifest
 $layoutArgs = @{ Manifest = $app }
 if ($Root) { $layoutArgs.Root = $Root }
@@ -81,7 +88,7 @@ try {
             if (-not $PackageDir) { throw 'Passe -PackageDir (a pasta da versão montada pelo installer\package.ps1).' }
             $result = Install-DomusApp -Layout $layout -Manifest $app -PackageDir $PackageDir -UserProfile $UserProfile `
                 -Account $Account -WinSWSource $WinSWSource
-            Copy-Item -Path (Join-Path $PSScriptRoot '*') -Include '*.ps1', '*.psm1', '*.json' -Destination $layout.Setup -Force
+            Copy-DomusEngine
             Write-Result 'version' $result.Version
             Write-Result 'url' $result.Url
             Write-Result 'datacopied' $result.DataCopied
@@ -90,7 +97,7 @@ try {
             Assert-DomusAdmin
             if (-not $PackageDir) { throw 'Passe -PackageDir (a pasta da versão nova).' }
             $result = Update-DomusVersion -Layout $layout -Manifest $app -PackageDir $PackageDir -SimulateFailure:$SimulateFailure
-            Copy-Item -Path (Join-Path $PSScriptRoot '*') -Include '*.ps1', '*.psm1', '*.json' -Destination $layout.Setup -Force
+            Copy-DomusEngine
             Write-Result 'from' $result.From
             Write-Result 'version' $result.Version
         }

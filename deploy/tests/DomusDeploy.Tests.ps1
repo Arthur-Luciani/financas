@@ -350,6 +350,19 @@ Describe 'Copy-DomusFirstInstallData' {
         Should -Invoke -ModuleName DomusDeploy Invoke-DomusDbCheck -Times 2 -Exactly
     }
 
+    It 'o que a conferência cria na origem (o -wal de um banco em WAL) vai junto com o original' {
+        Mock -ModuleName DomusDeploy Invoke-DomusDbCheck {
+            Set-Content -LiteralPath ([IO.Path]::ChangeExtension($File, '.db-wal')) -Value ''
+            @('integrity=ok', 'transactions=42')
+        }
+
+        Copy-DomusFirstInstallData -Layout $layout -Manifest $manifest -Version '1.0.0' -UserProfile $profileDir | Out-Null
+
+        Test-Path -LiteralPath (Join-Path $source 'exemplo.db-wal') | Should -BeFalse
+        Test-Path -LiteralPath (Join-Path $source 'antes\exemplo.db-wal') | Should -BeTrue
+        @(Get-ChildItem -LiteralPath $source -File).Count | Should -Be 0
+    }
+
     It 'destino que já tem banco: não copia nada nem mexe no original' {
         Set-Content -LiteralPath (Join-Path $layout.Data 'exemplo.db') -Value 'banco instalado'
 

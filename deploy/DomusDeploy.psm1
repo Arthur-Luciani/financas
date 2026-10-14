@@ -692,7 +692,10 @@ function Copy-DomusFirstInstallData {
         $keep = "$keep-$((Get-Date).ToString('yyyyMMdd-HHmmss'))"
     }
     New-Item -ItemType Directory -Force -Path $keep | Out-Null
-    foreach ($file in $files) { Move-Item -LiteralPath (Join-DomusPath $source $file) -Destination (Join-DomusPath $keep $file) }
+    # relida agora: a conferência de um banco em WAL cria o -wal e o -shm, que vão junto com ele
+    $toMove = @(@($first.arquivos) + @($Manifest.banco.arquivos) | Select-Object -Unique |
+            Where-Object { Test-Path -LiteralPath (Join-DomusPath $source $_) })
+    foreach ($file in $toMove) { Move-Item -LiteralPath (Join-DomusPath $source $file) -Destination (Join-DomusPath $keep $file) }
     Write-DomusStep "Originais guardados em $keep (podem ser apagados depois de conferir o app instalado)"
     return [pscustomobject]@{ Copied = $true; Reason = $null; Source = $source; Kept = $keep; Check = $copy }
 }
