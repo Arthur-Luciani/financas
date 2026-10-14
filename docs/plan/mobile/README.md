@@ -4,14 +4,20 @@ Usar o Cofre no celular como o Stemma já é usado: instalado como app pela tela
 jar que roda no PC pelo Tailscale, em HTTPS. As decisões estão no
 [ADR-0023](../../adr/0023-cofre-no-celular-pwa-pelo-tailscale.md) (proposto). O processo e os testes
 são os da reescrita ([ADR-0015](../../adr/0015-reescrita-lado-a-lado-testes-e-processo.md)), em
-menor escala: quatro fases, cada uma numa sessão.
+menor escala: três fases (M1, M3, M4), cada uma numa sessão.
+
+**Depende do plano de instalação** ([ADR-0025](../../adr/0025-servico-instalador-e-atualizacao.md),
+[docs/plan/instalacao/](../instalacao/README.md)), que é executado antes. Ele faz o Cofre ficar sempre
+no ar como serviço do Windows, na **7320** (faixa do Domus), só em `127.0.0.1`, com o filtro de `Host`,
+e o instalador liga o `tailscale serve` no mesmo número. A antiga M2 ("sempre no ar no PC") saiu deste
+plano, e a M1 ficou só com o PWA.
 
 ## Status
 
 | Fase | Arquivo | Depende de | Status |
 |---|---|---|---|
-| M1 Acesso seguro e PWA instalável | [M1-acesso-e-pwa.md](M1-acesso-e-pwa.md) | — | ⬜ |
-| M2 Sempre no ar no PC | [M2-sempre-no-ar.md](M2-sempre-no-ar.md) | M1 | ⬜ |
+| M1 PWA instalável | [M1-acesso-e-pwa.md](M1-acesso-e-pwa.md) | I1 e I2 do plano de instalação | ⬜ |
+| ~~M2 Sempre no ar no PC~~ | substituída pelo [plano de instalação](../instalacao/README.md) (I1, I2) | — | — |
 | M3 Celular: casca e telas do dia a dia | [M3-celular-dia-a-dia.md](M3-celular-dia-a-dia.md) | M1 | ⬜ |
 | M4 Celular: Revisar, Tendências, Recorrentes e Ajustes | [M4-celular-demais-telas.md](M4-celular-demais-telas.md) | M3 | ⬜ |
 
@@ -21,48 +27,47 @@ Legenda: ⬜ não iniciada · 🟡 em andamento · ✅ concluída · ⛔ bloquea
 
 ```mermaid
 flowchart LR
-    M1[M1 Acesso e PWA] --> M2[M2 Sempre no ar]
+    I1[I1 Serviço] --> I2[I2 Instalador e bandeja] --> M1[M1 PWA]
     M1 --> M3[M3 Celular: dia a dia] --> M4[M4 Celular: demais telas]
 ```
 
-Depois da M1, **M2 e M3 podem rodar em paralelo** (a M2 mexe em scripts, `cofre.yml` e
-`docs/operacao.md`; a M3, só no `front/`). A M4 pode esperar o uso mostrar que faz falta: o pedido
-original do servidor caseiro era "ao menos Mês e Transações", que é a M3.
+A M1 pode começar depois da I1 (o serviço, o bind e o filtro de `Host`), mas só se confere no celular
+de verdade com o `tailscale serve` da I2 (ou ligado à mão, no ensaio). A M4 pode esperar o uso mostrar
+que faz falta: o pedido original do servidor caseiro era "ao menos Mês e Transações", que é a M3.
 
 ## O que é necessário e o que é opcional
 
 | Para… | Precisa | Fase |
 |---|---|---|
-| Abrir o Cofre no celular e instalar como app | Tailscale no PC (já tem, por causa do Stemma) e no celular; `tailscale serve` na 8443; service worker e manifest; PC ligado com o Cofre aberto (o `subir-financas.bat` basta) | M1 |
-| Não precisar lembrar de abrir o Cofre no PC | tarefa agendada que sobe o jar sozinho; jar fora do `back/target` | M2 |
+| Cofre sempre no ar no PC, só em `127.0.0.1`, com o `tailscale serve` na 7320 | o Cofre instalado (serviço, instalador que garante o Tailscale) | I1, I2 (plano de instalação) |
+| Abrir o Cofre no celular e instalar como app | Tailscale no celular; service worker e manifest | M1 |
 | Usar sem brigar com a tela | casca com barra de navegação embaixo, Mês, Transações, sidebar de correção, Conta | M3 |
 | Revisar e ajustar o cadastro pelo celular | Revisar sem teclado, Tendências, Recorrentes, Ajustes | M4 |
 | Usar com o PC desligado | servidor caseiro (notebook com Ubuntu), **em espera**; nada deste plano o impede | depois |
 
-**Não é preciso:** servidor caseiro, rede local aberta, porta no roteador, certificado próprio, login,
-instalador, serviço do Windows. **O PC precisa estar ligado e acordado** enquanto o celular usa o Cofre
+**Não é preciso:** servidor caseiro, rede local aberta, porta no roteador, certificado próprio, login. **O PC precisa estar ligado e acordado** enquanto o celular usa o Cofre
 (como no Stemma).
 
 ## Reaproveitado do Stemma e diferenças
 
 | Assunto | Stemma | Cofre |
 |---|---|---|
-| Acesso | `127.0.0.1:<porta>` + `tailscale serve --https=443` | o mesmo, na **8443** (a 443 é do Stemma); bind em `127.0.0.1` é novo (hoje o Spring escuta em todas as interfaces) |
+| Acesso | `127.0.0.1:<porta>` + `tailscale serve --https=443` | o mesmo, na **7320** (o mesmo número no PC e no tailnet, regra do Domus); bind e `serve` vêm do plano de instalação |
 | Service worker | `vite-plugin-pwa` (Workbox), `registerType: 'prompt'` | `@angular/service-worker` (`ngsw`), `SwUpdate` com aviso; nenhum `dataGroup` |
 | Cache | só a casca; API e stems nunca | só a casca; API nunca e com `no-store` |
 | Ícones | gerados de SVG por `sharp`, PNGs commitados | o mesmo, da fechadura do `favicon.svg` |
 | Aviso de versão nova | toast persistente "Nova versão disponível · Recarregar" | o mesmo; o `ToastStore` de hoje some sozinho e precisa de um modo persistente (o Stemma teve o mesmo problema) |
 | Modo app | sem seleção ao segurar, sem pinça, só instalado | o mesmo (pergunta em aberto 4) |
 | Cabeçalhos | `index.html`, `sw.js`, manifest `no-cache`; assets `immutable` | `SpaNoCacheFilter` estendido aos arquivos do `ngsw` e ao manifest |
-| Rodar no PC | serviço WinSW (LocalSystem), instalador `.exe`, bandeja | tarefa agendada do usuário e um script; sem instalador (ADR-0023, item 4) |
-| Segurança sem login | só o tailnet | o tailnet + filtro de `Host` (anti DNS rebinding) + `no-store` |
+| Rodar no PC | serviço WinSW (LocalSystem), instalador `.exe`, bandeja | serviço WinSW (conta virtual), instalador e bandeja do Domus (ADR-0025) |
+| Segurança sem login | só o tailnet | o tailnet + filtro de `Host` (anti DNS rebinding, ADR-0025) + `no-store` (M1) |
 | Telas | mobile-first desde o começo, com desenho no Claude Design | desktop-first; o celular é adaptação (M3, M4), sem desenho novo (pergunta em aberto 3) |
-| Atualizar pelo app | F5c (tarefa SYSTEM + instalador silencioso) | fora |
+| Atualizar pelo app | F5c (tarefa SYSTEM + instalador silencioso) | I3 do plano de instalação; o "Nova versão disponível · Recarregar" da M1 aparece depois |
 
 Pegadinhas do Stemma que valem aqui: o PWA instalado abre mesmo com o Tailscale do celular desligado
 (a casca vem do service worker) e aí dá erro de conexão; o servidor de dev (`npm start`) não serve
 service worker, então "instalar" por ele cria só um atalho; cada origem é um app diferente (instalar
-pelo `:8443`, não por outro endereço).
+pelo `:7320`, não por outro endereço).
 
 ## Convenções de todas as fases
 
@@ -80,22 +85,19 @@ pelo `:8443`, não por outro endereço).
 - Toda fase termina com: checklist marcado, critério de pronto verificado, CI verde, **handoff**
   preenchido e esta tabela atualizada, tudo no PR da fase.
 - Item fora do escopo descoberto → "Pendências descobertas" do handoff, não implementar.
-- Ao terminar a M1: `docs/operacao.md` (novo) entra na tabela "Onde está cada coisa" do `CLAUDE.md`, e
-  este plano entra no `docs/plan/README.md` da raiz (este PR não mexe nos dois, para não conflitar com
-  outro PR aberto).
+- Ao terminar a M1: este plano entra no `docs/plan/README.md` da raiz (este PR não mexe nele, para não
+  conflitar com os outros PRs abertos). O `docs/operacao.md` já entra no `CLAUDE.md` na I2 do plano de
+  instalação.
 
 ## Riscos acompanhados
 
 | Risco | Onde é tratado |
 |---|---|
-| Dados financeiros sem login expostos na rede local (hoje o Spring escuta em todas as interfaces) | M1: `server.address: 127.0.0.1`, conferido com outro aparelho da Wi-Fi |
-| Página maliciosa no PC lendo a API por DNS rebinding | M1: filtro de `Host` com teste de fluxo |
+| Dados financeiros sem login expostos na rede local (hoje o Spring escuta em todas as interfaces) | I1 do plano de instalação: `127.0.0.1`; a M1 confere com outro aparelho da Wi-Fi |
+| Página maliciosa no PC lendo a API por DNS rebinding | I1 do plano de instalação: filtro de `Host` com teste de fluxo |
 | Service worker servindo versão velha ou guardando dado da API | M1: só casca, sem `dataGroup`, `no-store` na API, `no-cache` nos arquivos do `ngsw`; aviso de versão nova |
-| O `Host` que chega pelo `tailscale serve` não ser o `*.ts.net` esperado | M1, primeiro item (verificar antes de escrever o filtro) |
-| A 443 do tailnet ser do Stemma | M1: `--https=8443`; conferir `tailscale serve status` antes |
-| PC dormindo ou reiniciado sem login: o celular não alcança o Cofre | M2: tarefa agendada (S4U na inicialização, verificada primeiro); energia documentada |
-| `mvn clean install` falhar com o jar em uso travado no Windows | M2: jar em uso copiado para `~/.financas/app/` |
-| Duas instâncias no mesmo `cofre.db` (a sempre no ar e a de desenvolvimento) sincronizando juntas | M2: documentar parar a tarefa no desenvolvimento do back (pergunta em aberto 6) |
+| O `Host` que chega pelo `tailscale serve` não ser o `*.ts.net` esperado | M1, primeiro item: conferir que o filtro da I1 aceita o que chega |
+| PC dormindo ou reiniciado sem login: o celular não alcança o Cofre | plano de instalação: serviço que sobe sem login; energia no `docs/operacao.md` da I2 |
 | Sidebar de correção cortada pelo teclado virtual | M3: corpo que rola, `100dvh`, `interactive-widget=resizes-content` |
 | Revisão depender de atalhos de teclado | M4: toda ação com alvo de toque |
 | Desktop mudar sem querer | M3 e M4: capturas antes e depois em 1280 px |
@@ -105,13 +107,10 @@ pelo `:8443`, não por outro endereço).
 
 Cada uma com a opção recomendada, que o plano assume até o usuário dizer o contrário.
 
-1. **Porta HTTPS no tailnet.** A 443 é do Stemma. **Recomendado: 8443**
-   (`https://<pc>.<tailnet>.ts.net:8443`). Alternativa: trocar com o Stemma (não vale a pena: o PWA do
-   Stemma já instalado teria de ser reinstalado).
-2. **Como o Cofre fica no ar no PC.** **Recomendado: tarefa agendada com a conta do usuário, na
-   inicialização sem login (S4U)**, verificada no início da M2; se não funcionar, no logon. Alternativas:
-   continuar só com o `subir-financas.bat` (o celular depende de o Cofre estar aberto) ou serviço do
-   Windows como o Stemma (pede administrador e caminhos explícitos).
+1. **Porta HTTPS no tailnet.** *Resolvida pelo ADR-0025*: **7320**, o mesmo número do PC
+   (`https://<pc>.<tailnet>.ts.net:7320`), ligada pelo instalador.
+2. **Como o Cofre fica no ar no PC.** *Resolvida pelo ADR-0025*: serviço do Windows com instalador e
+   bandeja.
 3. **Desenho das telas do celular.** Não há tela de celular no protótipo "Cofre v3" do Claude Design.
    **Recomendado: adaptar com os tokens e componentes que existem, sem desenho novo**, e mostrar as
    capturas no PR. Alternativa: desenhar antes no Claude Design (mais uma sessão antes da M3).
@@ -121,13 +120,10 @@ Cada uma com a opção recomendada, que o plano assume até o usuário dizer o c
 5. **Esconder valores no celular.** **Recomendado: manter como é, uma escolha por aparelho** (o
    `localStorage` já separa), começando visível. Alternativa: o app instalado abrir sempre com os valores
    escondidos.
-6. **Desenvolvimento com o Cofre sempre no ar.** **Recomendado: o front em dev (`npm start`) continua
-   falando com o da 8081; para mexer no back, parar a tarefa** (`schtasks /end`), como está documentado
-   na M2. Alternativa: o dev do back em outra porta com uma cópia do banco.
-7. **Backup diário.** Hoje só há o backup antes de cada migração, no mesmo disco. **Recomendado: item
-   opcional da M2** (uma cópia por dia com o `DatabaseBackup` que já existe, guardando 7, numa pasta
-   configurável que pode ficar numa pasta sincronizada com a nuvem). Alternativa: deixar para o servidor
-   caseiro.
+6. **Desenvolvimento com o Cofre sempre no ar.** *Resolvida pelo ADR-0025*: o instalado fica na 7320
+   com os dados de `ProgramData`; o desenvolvimento continua na 8081 com `~/.financas`, e o
+   `npm start` continua com proxy para ela.
+7. **Backup diário.** *Resolvida pelo ADR-0025*: opcional na I1 do plano de instalação.
 8. **Fontes.** **Recomendado: servir pelo próprio app** (arquivos OFL em `front/public/fonts`), no lugar
    do Google Fonts. Alternativa: manter o Google Fonts e só cachear pelo service worker.
 9. **Navegação de baixo no celular.** **Recomendado: Conta · Mês · Transações · A fazer (com o número) ·
@@ -138,8 +134,8 @@ Cada uma com a opção recomendada, que o plano assume até o usuário dizer o c
 
 ## Depois deste plano
 
-- Servidor caseiro (notebook com Ubuntu e systemd): tira a dependência do PC ligado. Troca a tarefa da
-  M2 por um serviço; o resto (bind, `tailscale serve`, PWA, telas) vale igual.
-- Atualizar o Cofre de dentro do app, como a F5c do Stemma.
+- Servidor caseiro (notebook com Ubuntu e systemd): tira a dependência do PC ligado. Troca o serviço
+  do Windows por um do systemd; o resto (bind, `tailscale serve`, PWA, telas) vale igual. Está na
+  tabela "Mapeado, com gatilho" do plano de instalação.
 - Identidade do Tailscale (`Tailscale-User-Login`) ou ACL no tailnet, se outras pessoas entrarem nele.
 - Webhook do Pluggy (precisa de URL pública, fora do tailnet).

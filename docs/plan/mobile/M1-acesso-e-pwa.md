@@ -1,28 +1,28 @@
-# M1 — Acesso seguro e PWA instalável
+# M1 — PWA instalável
 
 ## Objetivo
-Abrir o Cofre no celular por `https://<pc>.<tailnet>.ts.net:8443` e instalá-lo na tela inicial, com o
-jar fechado para a rede local e a API protegida contra DNS rebinding. As telas ainda são as de hoje
-(o layout do celular é a M3). Decisões: [ADR-0023](../../adr/0023-cofre-no-celular-pwa-pelo-tailscale.md),
-itens 1 a 3.
+Abrir o Cofre no celular por `https://<pc>.<tailnet>.ts.net:7320` e instalá-lo na tela inicial. O
+Cofre já roda instalado (plano de instalação, I1 e I2): serviço na 7320, só em `127.0.0.1`, com o
+filtro de `Host`, e o `tailscale serve` ligado pelo instalador. Esta fase é o PWA. As telas ainda são as
+de hoje (o layout do celular é a M3). Decisões:
+[ADR-0023](../../adr/0023-cofre-no-celular-pwa-pelo-tailscale.md), itens 1 a 3, e
+[ADR-0025](../../adr/0025-servico-instalador-e-atualizacao.md).
 
 ## Antes de começar
-1. **Verificar no PC** (só leitura): `tailscale status` (o PC e o celular no tailnet),
-   `tailscale serve status` (a 443 → Stemma; a 8443 livre) e se o HTTPS do tailnet está ligado
-   (`CertDomains` no `tailscale status --json`). Se a 8443 estiver ocupada, parar e levar ao usuário.
-2. **Verificar o `Host` que chega pelo `tailscale serve`**: subir o jar, ligar o
-   `tailscale serve --bg --https=8443 http://127.0.0.1:8081`, abrir pelo celular e registrar o `Host`
-   (e o `X-Forwarded-Host`, se vier) num log temporário. O filtro do item "Back" depende disso.
-3. Ler, no repositório `stemma`, o handoff da F5 (pegadinhas do PWA) e a seção "App no celular" do
+1. Ler o handoff da I1 e da I2 do plano de instalação e o `docs/operacao.md`.
+2. **Verificar no PC** (só leitura): `tailscale status` (o PC e o celular no tailnet) e
+   `tailscale serve status` (a 7320 → `http://127.0.0.1:7320`, ligada pelo instalador). Se não estiver,
+   resolver pelo instalador (I2), não à mão.
+3. **Verificar o `Host` que chega pelo `tailscale serve`**: abrir pelo celular e conferir no log que o
+   filtro de `Host` da I1 aceita o que chega (e o `X-Forwarded-Host`, se vier). Se não aceitar, o ajuste
+   é no filtro, com teste.
+4. Ler, no repositório `stemma`, o handoff da F5 (pegadinhas do PWA) e a seção "App no celular" do
    `docs/operacao.md`.
 
 ## Escopo
 
 **Back** (`boot`)
-- `server.address: 127.0.0.1` no `cofre.yml`.
-- `boot.web.security.HostFilter` (nome a confirmar): atende só `Host` em `cofre.web.allowed-hosts`
-  (padrão: `localhost`, `127.0.0.1` e o sufixo `.ts.net`, com qualquer porta); fora da lista, 403 no
-  formato da API (`{code: "HOST_NOT_ALLOWED", message}`). Vale para tudo, SPA e `/api`.
+- O bind em `127.0.0.1` e o filtro de `Host` já vêm da I1 do plano de instalação.
 - `Cache-Control: no-store` em `/api/**` (um filtro, junto do `SpaNoCacheFilter` ou nele).
 - `SpaNoCacheFilter`: `no-cache` também em `ngsw-worker.js`, `ngsw.json`, `safety-worker.js` e
   `manifest.webmanifest` (hoje um arquivo com ponto não recebe nada).
@@ -63,17 +63,15 @@ itens 1 a 3.
   e o CSS em `styles/base.css` sob `[data-standalone]`; `touch-action: manipulation` em tudo.
 
 **Operação**
-- `docs/operacao.md` (novo): subir, endereço do celular, ligar o
-  `tailscale serve --bg --https=8443 http://127.0.0.1:8081` (uma vez; fica gravado), conferir
-  (`tailscale serve status`), instalar no Android (Chrome → ⋮ → Instalar app), o que fica no celular e o
-  que não fica, e o que fazer com o celular perdido. Sem script para o `serve`: é um comando, uma vez.
-- O `subir-financas.bat` continua igual.
+- `docs/operacao.md` (já existe, da I2): seção "App no celular": endereço
+  (`https://<pc>.<tailnet>.ts.net:7320`, também no QR da bandeja e da página `/celular`), instalar no
+  Android (Chrome → ⋮ → Instalar app), o que fica no celular e o que não fica, e o que fazer com o
+  celular perdido.
 
 **Testes**
-- Fluxo (`FlowTest`): `Host` fora da lista → 403 no formato da API, na SPA e no `/api`; `localhost` e
-  `algo.tail123.ts.net:8443` → 200; `/api/health` com `Cache-Control: no-store`; `ngsw-worker.js`,
+- Fluxo (`FlowTest`): `/api/health` com `Cache-Control: no-store`; `ngsw-worker.js`,
   `ngsw.json` e `manifest.webmanifest` com `no-cache` (arquivos de teste em `src/test/resources/static`,
-  como o `index.html` do `SpaFlowTest`); tipo do manifest; o `server.address` resolvido é `127.0.0.1`.
+  como o `index.html` do `SpaFlowTest`); tipo do manifest.
 - Vitest: aviso de versão nova com um `SwUpdate` falso (aparece no `VERSION_READY`, não some com outro
   aviso, "Recarregar" ativa e recarrega); `apiMessage` para status 0, 502 e 504; o estado "sem conexão"
   da casca; `isStandalone` e o modo app com `matchMedia` falso.
@@ -81,13 +79,12 @@ itens 1 a 3.
   `Page.getInstallabilityErrors` vazio e o service worker ativo (como no Stemma). Registrar no handoff.
 
 ## Fora do escopo
-Layout do celular (M3, M4), Cofre sempre no ar e jar fora do `target` (M2), atualizar pelo app,
+Layout do celular (M3, M4), bind, filtro de `Host`, `tailscale serve` e atualizar pelo app (plano de
+instalação),
 identidade do Tailscale, iPhone em aparelho.
 
 ## Checklist
-- [ ] verificações do "Antes de começar" (8443 livre, HTTPS do tailnet, `Host` pelo `serve`)
-- [ ] `server.address: 127.0.0.1`
-- [ ] filtro de `Host` + teste de fluxo
+- [ ] verificações do "Antes de começar" (`serve` na 7320, `Host` aceito pelo filtro da I1)
 - [ ] `no-store` na API e `no-cache` nos arquivos do `ngsw` e no manifest + testes
 - [ ] service worker, `ngsw-config.json` sem `dataGroups`
 - [ ] manifest, ícones (script + PNGs), metas do `index.html`
@@ -95,22 +92,22 @@ identidade do Tailscale, iPhone em aparelho.
 - [ ] aviso de versão nova (persistente) + testes
 - [ ] estado "sem conexão" + testes
 - [ ] modo app quando instalado
-- [ ] `tailscale serve` na 8443 e `docs/operacao.md`
+- [ ] seção "App no celular" no `docs/operacao.md`
 - [ ] instalabilidade conferida (headless) e instalação no celular
 
 ## Critério de pronto
-- No celular (Android, Chrome), `https://<pc>.<tailnet>.ts.net:8443` abre o Cofre com os dados do PC;
+- No celular (Android, Chrome), `https://<pc>.<tailnet>.ts.net:7320` abre o Cofre com os dados do PC;
   "Instalar app" põe o ícone da fechadura na tela inicial, e o app abre em tela cheia com a cor do
   papel.
 - Com o Tailscale do celular desligado, o app instalado abre a casca e mostra "sem conexão"; religado,
   "Tentar de novo" carrega.
-- Depois de um build novo no PC (jar trocado), o app instalado mostra "Nova versão disponível ·
+- Depois de uma versão nova instalada no PC, o app instalado mostra "Nova versão disponível ·
   Recarregar", e recarregar traz a versão nova.
 - No Cache Storage do celular (DevTools remoto) ou do headless só há a casca; nenhuma resposta de
   `/api`.
-- Outro aparelho da mesma Wi-Fi, fora do tailnet, não abre `http://<ip-do-pc>:8081`; um `Host` forjado
-  recebe 403.
-- O desktop em `http://localhost:8081` continua igual (e também mostra o aviso de versão nova).
+- Outro aparelho da mesma Wi-Fi, fora do tailnet, não abre `http://<ip-do-pc>:7320` (conferência da
+  proteção da I1).
+- O desktop em `http://localhost:7320` continua igual (e também mostra o aviso de versão nova).
 - `npm test`, `mvn clean install` e CI verdes.
 
 ## Handoff

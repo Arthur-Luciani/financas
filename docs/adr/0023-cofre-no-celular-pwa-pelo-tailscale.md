@@ -2,7 +2,10 @@
 
 ## Status
 Proposto (2026-10-12). Plano em [docs/plan/mobile/](../plan/mobile/README.md) (fases M1 a M4). Não muda
-o domínio; completa o ADR-0020 (o front) e o ADR-0022 (o jar na 8081) com o acesso pelo celular.
+o domínio; completa o ADR-0020 (o front) e o ADR-0022 com o acesso pelo celular. Depende do
+[ADR-0025](0025-servico-instalador-e-atualizacao.md) (o Cofre instalado no padrão Domus), que substituiu o
+item 4 deste ADR (como o Cofre fica no ar) e trouxe para a I1 dele o bind em `127.0.0.1` e o filtro de
+`Host` (item 3).
 
 ## Contexto
 O Cofre roda no PC Windows do usuário: o jar na 8081, o SQLite em `~/.financas/cofre.db`, sem login,
@@ -29,9 +32,9 @@ O que é diferente no Cofre:
 - A **443 do tailnet já é do Stemma** neste PC.
 - As telas são desktop-first (barra lateral de 236 px, sidebar de correção que não rola, atalhos de
   teclado na Revisão), com alguns ajustes em `max-width: 760px` já feitos.
-- O Cofre não precisa de GPU, de Python nem de instalador: é um jar e um JDK. O Stemma virou serviço
-  do Windows (WinSW, LocalSystem) por razões que o Cofre não tem.
-- O Cofre lê dados e credenciais pelo `user.home` (`~/.financas/cofre.db`, `~/.financas/pluggy.properties`).
+- Pelo ADR-0025, o Cofre passa a ser um serviço do Windows instalado (WinSW, conta virtual), na
+  **7320** (faixa do Domus, 7300–7399), com os dados em `C:\ProgramData\Domus\Cofre`, e o instalador
+  garante o Tailscale e liga o `tailscale serve` no mesmo número.
 
 ## Decisões
 
@@ -56,16 +59,15 @@ O que é diferente no Cofre:
   no lugar do Google Fonts: a casca abre igual sem internet e nenhuma requisição sai para terceiros.
 - "Modo app" como o do Stemma, só com `display-mode: standalone`: sem seleção e sem menu ao segurar
   (campos de texto continuam normais), sem zoom de pinça; `viewport-fit=cover` com as margens seguras.
-- O desktop em `http://localhost:8081` também ganha o service worker (`localhost` é contexto seguro):
+- O desktop em `http://localhost:7320` também ganha o service worker (`localhost` é contexto seguro):
   o mesmo aviso de versão nova e a opção de instalar como app no Chrome ou no Edge.
 
-### 2. Acesso só pelo tailnet, em HTTPS na 8443
-- O jar escuta só em `127.0.0.1` (`server.address` no `cofre.yml`). Corrige a exposição de hoje na
-  rede local.
-- O celular chega pelo `tailscale serve --bg --https=8443 http://127.0.0.1:8081`:
-  `https://<pc>.<tailnet>.ts.net:8443`. A 443 é do Stemma; uma porta HTTPS por app, nunca por caminho
-  (`/cofre` quebra a SPA, como o Stemma registrou). O `--bg` deixa a configuração gravada no Tailscale,
-  e ela volta sozinha depois de reiniciar o PC.
+### 2. Acesso só pelo tailnet, em HTTPS na 7320
+- O jar escuta só em `127.0.0.1` (ADR-0025, I1). Corrige a exposição de hoje na rede local.
+- O celular chega pelo `tailscale serve --bg --https=7320 http://127.0.0.1:7320`, que o instalador do
+  ADR-0025 liga: `https://<pc>.<tailnet>.ts.net:7320`. É o mesmo número do PC, pela regra do Domus. Uma
+  porta HTTPS por app, nunca por caminho (`/cofre` quebra a SPA, como o Stemma registrou). O `--bg`
+  deixa a configuração gravada no Tailscale, e ela volta sozinha depois de reiniciar o PC.
 - O certificado é o do Tailscale (`*.ts.net`, renovado por ele). O HTTPS do tailnet já está ligado
   por causa do Stemma.
 - Nunca `tailscale funnel` (internet aberta) e nunca porta aberta no roteador.
@@ -73,8 +75,9 @@ O que é diferente no Cofre:
 ### 3. Sem login: a fronteira é o tailnet, com três travas baratas
 O Cofre tem um usuário, e os aparelhos dele são os únicos no tailnet. Login, token ou PIN trariam
 sessão, tela de entrada e recuperação, sem proteger nada que o tailnet já não proteja. As travas:
-1. **Bind em `127.0.0.1`** (item 2): só o próprio PC e o `tailscale serve` alcançam a porta.
-2. **Filtro de `Host`** no `boot.web`: a requisição só é atendida com `Host` igual a `localhost`,
+1. **Bind em `127.0.0.1`** (item 2; feito na I1 do ADR-0025): só o próprio PC e o `tailscale serve`
+   alcançam a porta.
+2. **Filtro de `Host`** no `boot.web` (feito na I1 do ADR-0025): a requisição só é atendida com `Host` igual a `localhost`,
    `127.0.0.1` ou um nome `*.ts.net` (lista em `cofre.web.allowed-hosts`); qualquer outro recebe 403.
    Fecha o *DNS rebinding*: uma página maliciosa aberta no navegador do PC que faz um nome dela
    resolver para `127.0.0.1` e lê a API como se fosse a mesma origem.
@@ -85,24 +88,16 @@ que falha): sem trabalho a mais contra CSRF.
 
 Fica para depois, se o tailnet ganhar aparelhos de outras pessoas: conferir o cabeçalho de identidade
 que o `tailscale serve` injeta (`Tailscale-User-Login`) contra uma lista, ou uma ACL no painel do
-Tailscale limitando a porta 8443 aos aparelhos do usuário. Celular perdido: remover o aparelho no
+Tailscale limitando a porta 7320 aos aparelhos do usuário. Celular perdido: remover o aparelho no
 painel do Tailscale corta o acesso (o celular não guarda dado nenhum, item 1).
 
 ### 4. O Cofre continua no PC, sempre no ar enquanto o PC estiver ligado
 - O PC precisa estar **ligado e acordado**. Com ele dormindo ou desligado, o celular abre a casca e vê o
   aviso de "não consegui falar com o Cofre". O servidor caseiro (notebook com Ubuntu) continua em
-  espera e é o que tira essa dependência; nada deste ADR o impede: só troca a forma de subir o jar.
-- O Cofre sobe sozinho por uma **tarefa agendada do Windows** com a conta do usuário (o `user.home`
-  continua o mesmo, sem caminhos explícitos): na inicialização do PC sem precisar de login (tarefa
-  S4U, sem guardar senha), se a verificação da M2 confirmar que funciona; senão, no logon. `javaw`
-  sem console, log em arquivo com rotação, reinício na falha, sem o limite de 72 h que o Agendador põe
-  por padrão.
-- O jar em uso fica **fora de `back/target`** (`~/.financas/app/cofre.jar`): no Windows o jar em uso
-  fica travado, e o `mvn clean install` do desenvolvimento quebraria. Um script copia o jar novo, troca,
-  espera o `/api/health` com a versão nova e, se ele não responder, volta o jar anterior.
-- Descartado: serviço do Windows (WinSW como LocalSystem, o caminho do Stemma). Pede administrador,
-  um binário a mais e caminhos explícitos para dados e credenciais (o `user.home` do LocalSystem é outro),
-  para ganhar só a subida sem login, que a tarefa S4U também dá.
+  espera e é o que tira essa dependência.
+- **Como o Cofre fica no ar é o ADR-0025**: serviço do Windows que sobe sem login, reinicia se cair e
+  roda fora de `back/target`. A tarefa agendada S4U que este item propunha (e a M2 do plano) foi
+  substituída por ele.
 
 ### 5. Um front só, responsivo
 - O celular usa o mesmo front, com um ponto de quebra só, o de 760 px que as telas já usam, lido por
@@ -116,12 +111,12 @@ painel do Tailscale corta o acesso (o celular não guarda dado nenhum, item 1).
   Ajustes depois (M4).
 
 ### 6. Fora
-Atualizar o Cofre de dentro do app (a F5c do Stemma), instalador `.exe`, ícone na bandeja, webhook do
+Instalador, bandeja e atualização pelo app (são do ADR-0025), webhook do
 Pluggy (o `tailscale serve` é só do tailnet: continua sem URL pública, ADR-0018), modo offline,
 notificações push e app nativo.
 
 ## Alternativas descartadas
-- **Rede local por IP** (`http://192.168.x.x:8081`): sem HTTPS não há service worker nem instalação, e
+- **Rede local por IP** (`http://192.168.x.x:7320`): sem HTTPS não há service worker nem instalação, e
   qualquer aparelho da Wi-Fi veria as finanças.
 - **Certificado próprio** (mkcert, CA instalada no celular): trabalho por aparelho, renovação manual, e
   continua exposto na rede local.
@@ -136,6 +131,7 @@ notificações push e app nativo.
   dois (os lotes já são por requisição).
 - O `/api/**` fica um pouco mais restrito: um `Host` fora da lista recebe 403. O `npm start` (proxy do
   Angular, `Host: localhost`) e os testes de fluxo (`localhost`) continuam passando.
-- A mudança de `server.address` é a única mudança de comportamento para quem usa só o desktop.
+- Para quem usa só o desktop, nada muda além do que o ADR-0025 já muda (a porta 7320 e o Cofre
+  instalado): o service worker e o aviso de versão nova.
 - O ensaio de cada fase com o celular é manual e fica no handoff; o CI cobre o filtro, os cabeçalhos,
   o build do service worker e as funções puras do front (ADR-0015, item 3).
