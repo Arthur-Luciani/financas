@@ -38,6 +38,10 @@ server:
 
 # Log em arquivo só quando alguém passa --logging.file.name (o serviço); sem ele, só o console.
 logging:
+  level:
+    # o /api/health lê o histórico do Flyway, e cada leitura logaria "Database: ..." em INFO: com um
+    # hub ou a bandeja consultando o health, o cofre.log encheria só disso
+    org.flywaydb.core.FlywayExecutor: WARN
   logback:
     rollingpolicy:
       max-file-size: 10MB

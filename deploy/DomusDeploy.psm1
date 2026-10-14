@@ -1,0 +1,902 @@
+﻿# Motor de instalação do Domus (ADR-0025, itens 1 a 6 e 11): serviço do Windows pelo WinSW, pastas
+# e ACLs, portas, versões com volta e a primeira cópia dos dados. Não conhece o app: tudo o que é do
+# app vem do manifesto (deploy/app.json). Usado pelo setup.ps1, pelos atalhos install.ps1 e
+# update.ps1 e, na I2, pelo instalador. Compatível com o Windows PowerShell 5.1. Salvo com BOM.
+
+Set-StrictMode -Version Latest
+
+# WinSW 2.12.0 (x64), o mesmo do Stemma, conferido pelo SHA256 antes de usar.
+$script:WinSWUrl = 'https://github.com/winsw/winsw/releases/download/v2.12.0/WinSW-x64.exe'
+$script:WinSWSha256 = '05b82d46ad331cc16bdc00de5c6332c1ef818df8ceefcd49c726553209b3a0da'
+
+# Faixa do Domus: 7300–7399, blocos de 10 por app (ADR-0025, item 11).
+$script:PortMin = 7300
+$script:PortMax = 7399
+
+# Pastas de dados que um app pode pedir para o serviço escrever, e os marcadores dos argumentos.
+$script:KnownFolders = @('dados', 'logs', 'tmp', 'atualizacao')
+$script:KnownMarkers = @('dados', 'logs', 'tmp', 'porta', 'arquivo', 'perfil')
+
+# SIDs conhecidos (os nomes mudam com o idioma do Windows; os SIDs, não).
+$script:SidSystem = 'S-1-5-18'
+$script:SidAdmins = 'S-1-5-32-544'
+$script:SidUsers = 'S-1-5-32-545'
+
+$script:BackupsToKeep = 3
+$script:VersionsFolder = 'versoes'
+
+function Join-DomusPath {
+    <# [IO.Path]::Combine: o Join-Path do 5.1 exige que o drive exista (o ensaio pode apontar outro). #>
+    param([Parameter(Mandatory)][string]$Base, [Parameter(Mandatory, ValueFromRemainingArguments)][string[]]$Parts)
+    $path = $Base
+    foreach ($part in $Parts) { $path = [IO.Path]::Combine($path, $part) }
+    return $path
+}
+
+# --- saída e protocolo com o instalador ----------------------------------------------
+# Com o protocolo ligado (setup.ps1, lido pelo Inno na I2), a etapa sai como
+# `##STAGE Etapa i de n: texto` e o avanço como `##PROGRESS 0..1000`. Sem ele, como `==> texto`.
+
+$script:ProgressProtocol = $false
+
+function Set-DomusProgressProtocol([bool]$Enabled) { $script:ProgressProtocol = $Enabled }
+
+function Write-DomusStep([string]$Message) {
+    if ($script:ProgressProtocol) { Write-Host "==> $Message" } else { Write-Host "==> $Message" -ForegroundColor Cyan }
+}
+
+function Enter-DomusStage {
+    param([Parameter(Mandatory)][int]$Index, [Parameter(Mandatory)][int]$Total, [Parameter(Mandatory)][string]$Text)
+    if ($script:ProgressProtocol) {
+        Write-Host "##STAGE Etapa $Index de ${Total}: $Text"
+        Write-Host ("##PROGRESS {0}" -f [int](1000 * ($Index - 1) / $Total))
+    }
+    else { Write-DomusStep "Etapa $Index de ${Total}: $Text" }
+}
+
+function Complete-DomusProgress {
+    if ($script:ProgressProtocol) { Write-Host '##PROGRESS 1000' }
+}
+
+# --- manifesto ------------------------------------------------------------------------
+
+function Get-DomusField($Object, [string]$Name) {
+    <# O campo, ou $null se não existe (o StrictMode não deixa ler campo ausente). #>
+    $property = $Object.PSObject.Properties[$Name]
+    if ($property) { return $property.Value }
+    return $null
+}
+
+function Assert-DomusManifest {
+    <# Esquema do app.json: falha com a primeira coisa errada, em português. #>
+    param([Parameter(Mandatory)]$Manifest)
+    $required = 'id', 'nome', 'servico', 'porta', 'portaEnsaio', 'runtime', 'artefato', 'health', 'argumentosJvm',
+    'argumentosApp', 'pastasDoServico', 'pastasPrivadas', 'banco', 'primeiraInstalacao'
+    foreach ($name in $required) {
+        if ($null -eq (Get-DomusField $Manifest $name)) { throw "Manifesto sem o campo '$name'." }
+    }
+    foreach ($name in 'id', 'servico') {
+        if ("$(Get-DomusField $Manifest $name)" -cnotmatch '^[a-z][a-z0-9-]{1,30}$') {
+            throw "Manifesto: '$name' precisa ser minúsculo, sem espaço (letras, números e hífen)."
+        }
+    }
+    foreach ($name in 'porta', 'portaEnsaio') {
+        $port = [int](Get-DomusField $Manifest $name)
+        if ($port -lt $script:PortMin -or $port -gt $script:PortMax) {
+            throw "Manifesto: $name $port fora da faixa do Domus ($($script:PortMin)–$($script:PortMax))."
+        }
+    }
+    if ($Manifest.runtime -ne 'java') { throw "Manifesto: runtime '$($Manifest.runtime)' desconhecido (só 'java')." }
+    if ("$($Manifest.health)" -notmatch '^/') { throw "Manifesto: health precisa começar com '/'." }
+    foreach ($folder in @($Manifest.pastasDoServico)) {
+        if ($script:KnownFolders -notcontains $folder) { throw "Manifesto: pasta do serviço '$folder' desconhecida." }
+    }
+    foreach ($folder in @($Manifest.pastasPrivadas)) {
+        if (@($Manifest.pastasDoServico) -notcontains $folder) {
+            throw "Manifesto: pasta privada '$folder' não está entre as pastas do serviço."
+        }
+    }
+    foreach ($name in 'arquivos', 'verificar') {
+        if (@(Get-DomusField $Manifest.banco $name).Count -eq 0) { throw "Manifesto: banco sem '$name'." }
+    }
+    foreach ($name in 'origem', 'arquivos', 'guardarEm') {
+        if ($null -eq (Get-DomusField $Manifest.primeiraInstalacao $name)) { throw "Manifesto: primeiraInstalacao sem '$name'." }
+    }
+    $texts = @($Manifest.argumentosJvm) + @($Manifest.argumentosApp) + @($Manifest.banco.verificar) + @($Manifest.primeiraInstalacao.origem)
+    foreach ($text in $texts) {
+        foreach ($match in [regex]::Matches("$text", '\{([^}]*)\}')) {
+            if ($script:KnownMarkers -notcontains $match.Groups[1].Value) {
+                throw "Manifesto: marcador {$($match.Groups[1].Value)} desconhecido em '$text'."
+            }
+        }
+    }
+}
+
+function Read-DomusManifest {
+    param([Parameter(Mandatory)][string]$Path)
+    $manifest = Get-Content -LiteralPath $Path -Raw -Encoding UTF8 | ConvertFrom-Json
+    Assert-DomusManifest $manifest
+    return $manifest
+}
+
+function Resolve-DomusTemplate {
+    <# Troca os marcadores {nome} pelos valores. #>
+    param([Parameter(Mandatory)][AllowEmptyString()][string]$Text, [Parameter(Mandatory)][hashtable]$Values)
+    $result = $Text
+    foreach ($key in $Values.Keys) { $result = $result.Replace("{$key}", "$($Values[$key])") }
+    return $result
+}
+
+# --- layout: pastas, registro e install.json ----------------------------------------------
+
+function Get-DomusLayout {
+    <#
+      Onde fica cada coisa do app. Padrão: `Program Files\Domus\<Nome>` (programa) e
+      `ProgramData\Domus\<Nome>` (dados), com o registro em `ProgramData\Domus\apps\<servico>.json`.
+      O ensaio passa outras raízes, outro serviço e outra porta; o registro dele fica ao lado dos
+      dados do ensaio, para não se misturar com o da instalação real.
+    #>
+    param(
+        [Parameter(Mandatory)]$Manifest,
+        [string]$Root,
+        [string]$DataRoot,
+        [string]$ServiceId,
+        [int]$Port
+    )
+    if (-not $Root) { $Root = Join-DomusPath $env:ProgramFiles 'Domus' $Manifest.nome }
+    if (-not $DataRoot) { $DataRoot = Join-DomusPath $env:ProgramData 'Domus' $Manifest.nome }
+    if (-not $ServiceId) { $ServiceId = $Manifest.servico }
+    if (-not $Port) { $Port = [int]$Manifest.porta }
+    $Root = [IO.Path]::GetFullPath($Root)
+    $DataRoot = [IO.Path]::GetFullPath($DataRoot)
+    $data = Join-DomusPath $DataRoot 'dados'
+    $logs = Join-DomusPath $DataRoot 'logs'
+    $apps = Join-DomusPath ([IO.Path]::GetDirectoryName($DataRoot)) 'apps'
+    return [pscustomobject]@{
+        Id            = $Manifest.id
+        Name          = $Manifest.nome
+        ServiceId     = $ServiceId
+        Port          = $Port
+        Root          = $Root
+        Versions      = Join-DomusPath $Root $script:VersionsFolder
+        Setup         = Join-DomusPath $Root 'setup'
+        InstallInfo   = Join-DomusPath $Root 'install.json'
+        DataRoot      = $DataRoot
+        Data          = $data
+        Logs          = $logs
+        Tmp           = Join-DomusPath $DataRoot 'tmp'
+        Updates       = Join-DomusPath $DataRoot 'atualizacao'
+        Downloads     = Join-DomusPath $DataRoot 'downloads'
+        Backups       = Join-DomusPath $data 'backups' 'antes-de-atualizar'
+        InstallerLogs = Join-DomusPath $logs 'instalador'
+        AppsDir       = $apps
+        Registration  = Join-DomusPath $apps "$ServiceId.json"
+    }
+}
+
+function Write-DomusJson([string]$Path, $Value) {
+    $dir = [IO.Path]::GetDirectoryName($Path)
+    if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
+    [IO.File]::WriteAllText($Path, ($Value | ConvertTo-Json -Depth 5), [Text.UTF8Encoding]::new($false))
+}
+
+function Get-DomusInstallInfo {
+    <# O install.json (versão no ar, a anterior, conta do serviço…), ou $null se não instalado. #>
+    param([Parameter(Mandatory)]$Layout)
+    if (-not (Test-Path -LiteralPath $Layout.InstallInfo)) { return $null }
+    return Get-Content -LiteralPath $Layout.InstallInfo -Raw -Encoding UTF8 | ConvertFrom-Json
+}
+
+function Set-DomusInstallInfo {
+    <# Grava o install.json juntando `$Values` ao que já existe. #>
+    param([Parameter(Mandatory)]$Layout, [Parameter(Mandatory)][hashtable]$Values)
+    $info = [ordered]@{}
+    $current = Get-DomusInstallInfo -Layout $Layout
+    if ($current) { foreach ($property in $current.PSObject.Properties) { $info[$property.Name] = $property.Value } }
+    foreach ($key in $Values.Keys) { $info[$key] = $Values[$key] }
+    $info['id'] = $Layout.Id
+    $info['servico'] = $Layout.ServiceId
+    $info['porta'] = $Layout.Port
+    $info['dados'] = $Layout.DataRoot
+    Write-DomusJson $Layout.InstallInfo ([pscustomobject]$info)
+}
+
+# --- versões ------------------------------------------------------------------------
+
+function ConvertTo-DomusVersion {
+    param([string]$Name)
+    if ($Name -match '^v?(\d+\.\d+\.\d+)$') { return [version]$Matches[1] }
+    return $null
+}
+
+function Get-DomusVersionFromPackage {
+    <# A versão da pasta de um pacote (`<id>-vX.Y.Z`, como o installer/package.ps1 monta). #>
+    param([Parameter(Mandatory)]$Manifest, [Parameter(Mandatory)][string]$PackageDir)
+    $name = [IO.Path]::GetFileName($PackageDir.TrimEnd('\', '/'))
+    if ($name -match ('^' + [regex]::Escape($Manifest.id) + '-v(\d+\.\d+\.\d+)$')) { return $Matches[1] }
+    throw "Pacote '$name' não é de $($Manifest.nome) ($($Manifest.id)-vX.Y.Z)."
+}
+
+function Select-DomusVersionsToRemove {
+    <#
+      Guarda a versão no ar e a anterior (a mais nova abaixo dela, para voltar) e devolve o resto,
+      da mais nova para a mais velha. Nomes que não são versão ficam fora.
+    #>
+    param([Parameter(Mandatory)][AllowEmptyCollection()][string[]]$Names, [Parameter(Mandatory)][string]$Current)
+    $current = ConvertTo-DomusVersion $Current
+    $versions = @($Names | Where-Object { ConvertTo-DomusVersion $_ } | Sort-Object { ConvertTo-DomusVersion $_ } -Descending)
+    $previous = @($versions | Where-Object { (ConvertTo-DomusVersion $_) -lt $current } | Select-Object -First 1)
+    return @($versions | Where-Object { (ConvertTo-DomusVersion $_) -ne $current -and $previous -notcontains $_ })
+}
+
+function Get-DomusVersionDir([Parameter(Mandatory)]$Layout, [Parameter(Mandatory)][string]$Version) {
+    return Join-DomusPath $Layout.Versions ('v' + $Version.TrimStart('v'))
+}
+
+# --- executáveis, downloads e SHA256 ---------------------------------------------------------
+
+function Invoke-DomusNative {
+    <#
+      Roda um executável, mostra a saída e falha se o código de saída não for 0. No 5.1, cada linha
+      de stderr vira um ErrorRecord, e com ErrorActionPreference=Stop um aviso derrubaria o script:
+      só o código de saída decide. Devolve as linhas do stdout.
+    #>
+    param([Parameter(Mandatory)][string]$FilePath, [string[]]$Arguments = @(), [switch]$Quiet)
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    $stdout = New-Object System.Collections.Generic.List[string]
+    try {
+        & $FilePath @Arguments 2>&1 | ForEach-Object {
+            if ($_ -is [System.Management.Automation.ErrorRecord]) { if (-not $Quiet) { Out-Host -InputObject "$_" } }
+            else { $stdout.Add("$_"); if (-not $Quiet) { Out-Host -InputObject "$_" } }
+        }
+        $code = $LASTEXITCODE
+    }
+    finally { $ErrorActionPreference = $previous }
+    if ($code -ne 0) {
+        throw "'$([IO.Path]::GetFileName($FilePath)) $($Arguments -join ' ')' falhou (código $code): $($stdout -join ' ')"
+    }
+    return $stdout.ToArray()
+}
+
+function Assert-DomusSha256 {
+    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string]$Expected)
+    $actual = (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($actual -ne $Expected.ToLowerInvariant()) {
+        throw "SHA256 não confere para $([IO.Path]::GetFileName($Path)): esperado $Expected, veio $actual."
+    }
+}
+
+function Invoke-DomusDownload {
+    param([Parameter(Mandatory)][string]$Url, [Parameter(Mandatory)][string]$Dest)
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    $previous = $ProgressPreference
+    $ProgressPreference = 'SilentlyContinue'  # a barra de progresso do 5.1 deixa o download lento
+    try { Invoke-WebRequest -Uri $Url -OutFile $Dest -UseBasicParsing }
+    finally { $ProgressPreference = $previous }
+}
+
+function Get-DomusWinSW {
+    <# O WinSW em `$Dest`: de `$Source` (cópia já baixada) ou da release oficial; sempre conferido. #>
+    param([Parameter(Mandatory)][string]$Dest, [string]$Source)
+    if (Test-Path -LiteralPath $Dest) { Assert-DomusSha256 -Path $Dest -Expected $script:WinSWSha256; return }
+    $tmp = "$Dest.download"
+    if ($Source -and (Test-Path -LiteralPath $Source)) { Copy-Item -LiteralPath $Source -Destination $tmp -Force }
+    else {
+        Write-DomusStep 'Baixando o WinSW 2.12.0'
+        Invoke-DomusDownload -Url $script:WinSWUrl -Dest $tmp
+    }
+    Assert-DomusSha256 -Path $tmp -Expected $script:WinSWSha256
+    Move-Item -LiteralPath $tmp -Destination $Dest -Force
+}
+
+# --- configuração do serviço (WinSW) ------------------------------------------------------
+
+function Get-DomusServiceSid {
+    <#
+      O SID do serviço (NT SERVICE\<nome>), como o Windows calcula: S-1-5-80 + SHA1 do nome em
+      maiúsculas (UTF-16). Dá para conceder acesso a ele antes de o serviço existir.
+    #>
+    param([Parameter(Mandatory)][string]$ServiceName)
+    $sha = [Security.Cryptography.SHA1]::Create()
+    try { $hash = $sha.ComputeHash([Text.Encoding]::Unicode.GetBytes($ServiceName.ToUpperInvariant())) }
+    finally { $sha.Dispose() }
+    $parts = for ($i = 0; $i -lt 20; $i += 4) { [BitConverter]::ToUInt32($hash, $i) }
+    return 'S-1-5-80-' + ($parts -join '-')
+}
+
+function ConvertTo-DomusArgument([string]$Value) {
+    <# Um argumento da linha de comando: entre aspas se tem espaço (ex.: Program Files). #>
+    if ($Value -eq '' -or $Value -match '[\s"]') { return '"' + $Value.Replace('"', '\"') + '"' }
+    return $Value
+}
+
+function Get-DomusMarkerValues([Parameter(Mandatory)]$Layout) {
+    return @{ dados = $Layout.Data; logs = $Layout.Logs; tmp = $Layout.Tmp; porta = $Layout.Port }
+}
+
+function Get-DomusJavaCommand {
+    <# O java.exe do runtime da versão e os argumentos da JVM do manifesto, já resolvidos. #>
+    param([Parameter(Mandatory)]$Manifest, [Parameter(Mandatory)]$Layout, [Parameter(Mandatory)][string]$Version)
+    $dir = Get-DomusVersionDir $Layout $Version
+    $values = Get-DomusMarkerValues $Layout
+    return [pscustomobject]@{
+        Dir     = $dir
+        Java    = Join-DomusPath $dir 'runtime' 'bin' 'java.exe'
+        Jar     = Join-DomusPath $dir $Manifest.artefato
+        JvmArgs = @($Manifest.argumentosJvm | ForEach-Object { Resolve-DomusTemplate $_ $values })
+        AppArgs = @($Manifest.argumentosApp | ForEach-Object { Resolve-DomusTemplate $_ $values })
+    }
+}
+
+function New-DomusServiceXml {
+    <#
+      A configuração do WinSW para a versão: o java.exe do runtime dela com os argumentos do
+      manifesto, início automático atrasado, reinício se cair, Ctrl+C e prazo para parar, log por
+      tamanho. Conta virtual (NT SERVICE\<servico>, sem senha) ou LocalSystem (sem conta declarada).
+    #>
+    param(
+        [Parameter(Mandatory)]$Manifest,
+        [Parameter(Mandatory)]$Layout,
+        [Parameter(Mandatory)][string]$Version,
+        [Parameter(Mandatory)][ValidateSet('virtual', 'localsystem')][string]$Account
+    )
+    $command = Get-DomusJavaCommand -Manifest $Manifest -Layout $Layout -Version $Version
+    $arguments = @($command.JvmArgs) + @('-jar', $command.Jar) + @($command.AppArgs)
+    $line = ($arguments | ForEach-Object { ConvertTo-DomusArgument $_ }) -join ' '
+    $e = { param($text) [Security.SecurityElement]::Escape("$text") }
+    $accountXml = ''
+    if ($Account -eq 'virtual') {
+        $accountXml = @"
+
+  <serviceaccount>
+    <domain>NT SERVICE</domain>
+    <user>$(& $e $Layout.ServiceId)</user>
+  </serviceaccount>
+"@
+    }
+    return @"
+<!-- Gerado pelo DomusDeploy (ADR-0025): não edite; a próxima atualização reescreve. -->
+<service>
+  <id>$(& $e $Layout.ServiceId)</id>
+  <name>$(& $e $Manifest.nome)</name>
+  <description>$(& $e $Manifest.descricao)</description>
+  <executable>$(& $e $command.Java)</executable>
+  <arguments>$(& $e $line)</arguments>
+  <workingdirectory>$(& $e $command.Dir)</workingdirectory>
+  <startmode>Automatic</startmode>
+  <delayedAutoStart>true</delayedAutoStart>$accountXml
+  <stopparentprocessfirst>true</stopparentprocessfirst>
+  <stoptimeout>30 sec</stoptimeout>
+  <onfailure action="restart" delay="10 sec"/>
+  <onfailure action="restart" delay="30 sec"/>
+  <onfailure action="restart" delay="60 sec"/>
+  <resetfailure>1 hour</resetfailure>
+  <logpath>$(& $e $Layout.Logs)</logpath>
+  <log mode="roll-by-size">
+    <sizeThreshold>10240</sizeThreshold>
+    <keepFiles>3</keepFiles>
+  </log>
+</service>
+"@
+}
+
+function Get-DomusServiceXmlPath([Parameter(Mandatory)]$Layout) { return Join-DomusPath $Layout.Setup "$($Layout.ServiceId).xml" }
+
+function Write-DomusServiceXml {
+    <# Grava a configuração do WinSW (ao lado do `<servico>.exe`); o WinSW a relê a cada subida. #>
+    param([Parameter(Mandatory)]$Manifest, [Parameter(Mandatory)]$Layout, [Parameter(Mandatory)][string]$Version,
+        [Parameter(Mandatory)][string]$Account)
+    $xml = New-DomusServiceXml -Manifest $Manifest -Layout $Layout -Version $Version -Account $Account
+    if (-not (Test-Path -LiteralPath $Layout.Setup)) { New-Item -ItemType Directory -Force -Path $Layout.Setup | Out-Null }
+    [IO.File]::WriteAllText((Get-DomusServiceXmlPath $Layout), $xml, [Text.UTF8Encoding]::new($false))
+}
+
+function Get-DomusServiceXmlVersion {
+    <# A versão para onde a configuração do WinSW aponta, ou $null. #>
+    param([Parameter(Mandatory)]$Layout)
+    $path = Get-DomusServiceXmlPath $Layout
+    if (-not (Test-Path -LiteralPath $path)) { return $null }
+    $executable = ([xml](Get-Content -LiteralPath $path -Raw -Encoding UTF8)).service.executable
+    $relative = $executable.Substring($Layout.Versions.Length).TrimStart('\')
+    return ($relative -split '\\')[0].TrimStart('v')
+}
+
+# --- portas ------------------------------------------------------------------------------
+
+function ConvertFrom-DomusExcludedPortRanges {
+    <# Saída do `netsh int ipv4 show excludedportrange protocol=tcp` → faixas {Start, End}. #>
+    param([AllowEmptyCollection()][AllowNull()][string[]]$Lines)
+    return @(foreach ($line in @($Lines)) {
+            if ($line -match '^\s*(\d+)\s+(\d+)') { [pscustomobject]@{ Start = [int]$Matches[1]; End = [int]$Matches[2] } }
+        })
+}
+
+function ConvertFrom-DomusDynamicPortRange {
+    <#
+      Saída do `netsh int ipv4 show dynamicport tcp` → {Start, End}. Pega os dois primeiros números
+      depois de ':' (início e quantidade), porque os rótulos mudam com o idioma do Windows.
+    #>
+    param([AllowEmptyCollection()][AllowNull()][string[]]$Lines)
+    $numbers = @(foreach ($line in @($Lines)) { if ($line -match ':\s*(\d+)\s*$') { [int]$Matches[1] } })
+    if ($numbers.Count -lt 2) { return [pscustomobject]@{ Start = 49152; End = 65535 } }
+    return [pscustomobject]@{ Start = $numbers[0]; End = $numbers[0] + $numbers[1] - 1 }
+}
+
+function Get-DomusNetsh([string[]]$Arguments) {
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try { return @(& netsh.exe @Arguments 2>$null) }
+    finally { $ErrorActionPreference = $previous }
+}
+
+function Get-DomusExcludedPortRanges { ConvertFrom-DomusExcludedPortRanges (Get-DomusNetsh @('int', 'ipv4', 'show', 'excludedportrange', 'protocol=tcp')) }
+
+function Get-DomusDynamicPortRange { ConvertFrom-DomusDynamicPortRange (Get-DomusNetsh @('int', 'ipv4', 'show', 'dynamicport', 'tcp')) }
+
+function Get-DomusListeningPorts {
+    <# Porta → PID de quem escuta. #>
+    $map = @{}
+    foreach ($connection in @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue)) {
+        if ($connection) { $map[[int]$connection.LocalPort] = [int]$connection.OwningProcess }
+    }
+    return $map
+}
+
+function Get-DomusPortProblem {
+    <# Por que a porta não serve ("em uso por java (PID 123)", "reservada pelo Windows…") ou $null. #>
+    param([Parameter(Mandatory)][int]$Port, [AllowEmptyCollection()][object[]]$ExcludedRanges, [hashtable]$Listening, $DynamicRange)
+    if ($Listening.ContainsKey($Port)) {
+        $owner = $Listening[$Port]
+        $process = Get-Process -Id $owner -ErrorAction SilentlyContinue
+        $name = if ($process) { $process.ProcessName } else { 'outro programa' }
+        return "em uso por $name (PID $owner)"
+    }
+    foreach ($range in @($ExcludedRanges)) {
+        if ($Port -ge $range.Start -and $Port -le $range.End) {
+            return "reservada pelo Windows ($($range.Start)–$($range.End): Hyper-V, WSL ou Docker)"
+        }
+    }
+    if ($DynamicRange -and $Port -ge $DynamicRange.Start -and $Port -le $DynamicRange.End) {
+        return "na faixa dinâmica do Windows ($($DynamicRange.Start)–$($DynamicRange.End))"
+    }
+    return $null
+}
+
+function Test-DomusPort {
+    <# A porta do app está livre? Se não, para e diz por quê. Nunca escolhe outra (ADR-0025, item 6). #>
+    param([Parameter(Mandatory)][int]$Port)
+    $problem = Get-DomusPortProblem -Port $Port -ExcludedRanges (Get-DomusExcludedPortRanges) -Listening (Get-DomusListeningPorts) `
+        -DynamicRange (Get-DomusDynamicPortRange)
+    if ($problem) { throw "A porta $Port não serve: $problem. Libere a porta e tente de novo." }
+}
+
+# --- pastas e ACLs ------------------------------------------------------------------------
+
+function New-DomusRule {
+    param([Parameter(Mandatory)][string]$Sid, [Parameter(Mandatory)][string]$Rights, [switch]$ThisFolderOnly)
+    $inheritance = if ($ThisFolderOnly) { 'None' } else { 'ContainerInherit,ObjectInherit' }
+    return New-Object Security.AccessControl.FileSystemAccessRule(
+        (New-Object Security.Principal.SecurityIdentifier $Sid), $Rights, $inheritance, 'None', 'Allow')
+}
+
+function Set-DomusProtectedAcl {
+    <# Troca a ACL da pasta por só estas regras, sem herança de cima (os filhos herdam dela). #>
+    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][object[]]$Rules)
+    $acl = New-Object Security.AccessControl.DirectorySecurity
+    $acl.SetAccessRuleProtection($true, $false)
+    foreach ($rule in $Rules) { $acl.AddAccessRule($rule) }
+    (Get-Item -LiteralPath $Path).SetAccessControl($acl)
+}
+
+function Add-DomusRule {
+    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)]$Rule)
+    $acl = Get-Acl -LiteralPath $Path
+    $acl.AddAccessRule($Rule)
+    (Get-Item -LiteralPath $Path).SetAccessControl($acl)
+}
+
+function New-DomusFolder([string]$Path) {
+    if (-not (Test-Path -LiteralPath $Path)) { New-Item -ItemType Directory -Force -Path $Path | Out-Null }
+}
+
+function Initialize-DomusFolders {
+    <#
+      Cria as pastas do app com as ACLs do ADR-0025 (item 3) antes de gravar qualquer coisa nelas:
+      - programa: herda de Program Files (só administradores alteram); o serviço lê;
+      - dados do app: sem herança; SYSTEM e Administradores com controle total, Usuários só leem;
+      - pastas privadas (dados, logs): nem Usuários leem;
+      - o serviço modifica só as pastas em que escreve.
+      O SID do serviço é calculado (Get-DomusServiceSid), então dá para fazer isto antes de instalá-lo.
+    #>
+    param([Parameter(Mandatory)]$Layout, [Parameter(Mandatory)]$Manifest, [Parameter(Mandatory)][string]$ServiceSid)
+    Write-DomusStep "Criando as pastas em $($Layout.Root) e $($Layout.DataRoot)"
+    foreach ($path in $Layout.Root, $Layout.Versions, $Layout.Setup) { New-DomusFolder $path }
+    Add-DomusRule $Layout.Root (New-DomusRule $ServiceSid 'ReadAndExecute')
+
+    New-DomusFolder $Layout.DataRoot
+    Set-DomusProtectedAcl $Layout.DataRoot @(
+        (New-DomusRule $script:SidSystem 'FullControl'), (New-DomusRule $script:SidAdmins 'FullControl'),
+        (New-DomusRule $script:SidUsers 'ReadAndExecute'), (New-DomusRule $ServiceSid 'ReadAndExecute' -ThisFolderOnly))
+    $folders = @{ dados = $Layout.Data; logs = $Layout.Logs; tmp = $Layout.Tmp; atualizacao = $Layout.Updates }
+    foreach ($name in $script:KnownFolders) {
+        $path = $folders[$name]
+        New-DomusFolder $path
+        if (@($Manifest.pastasPrivadas) -contains $name) {
+            Set-DomusProtectedAcl $path @((New-DomusRule $script:SidSystem 'FullControl'), (New-DomusRule $script:SidAdmins 'FullControl'))
+        }
+        if (@($Manifest.pastasDoServico) -contains $name) { Add-DomusRule $path (New-DomusRule $ServiceSid 'Modify') }
+    }
+    New-DomusFolder $Layout.Downloads
+
+    if (-not (Test-Path -LiteralPath $Layout.AppsDir)) {
+        New-DomusFolder $Layout.AppsDir
+        Set-DomusProtectedAcl $Layout.AppsDir @(
+            (New-DomusRule $script:SidSystem 'FullControl'), (New-DomusRule $script:SidAdmins 'FullControl'),
+            (New-DomusRule $script:SidUsers 'ReadAndExecute'))
+    }
+}
+
+# --- registro do app no Domus ----------------------------------------------------------------
+
+function Register-DomusApp {
+    <# `apps\<servico>.json`: o que um hub ou a bandeja do Domus precisa saber do app (ADR-0025, item 11). #>
+    param([Parameter(Mandatory)]$Layout, [Parameter(Mandatory)]$Manifest, [Parameter(Mandatory)][string]$Version, [string]$TailnetUrl)
+    Write-DomusJson $Layout.Registration ([pscustomobject][ordered]@{
+            id           = $Manifest.id
+            nome         = $Manifest.nome
+            servico      = $Layout.ServiceId
+            porta        = $Layout.Port
+            versao       = $Version
+            programa     = $Layout.Root
+            dados        = $Layout.DataRoot
+            health       = "http://127.0.0.1:$($Layout.Port)$($Manifest.health)"
+            tailnet      = $(if ($TailnetUrl) { $TailnetUrl } else { $null })
+            atualizadoEm = (Get-Date).ToString('o')
+        })
+}
+
+function Unregister-DomusApp {
+    param([Parameter(Mandatory)]$Layout)
+    if (Test-Path -LiteralPath $Layout.Registration) { Remove-Item -LiteralPath $Layout.Registration -Force }
+}
+
+# --- serviço -----------------------------------------------------------------------------
+
+function Test-DomusAdmin {
+    $principal = New-Object Security.Principal.WindowsPrincipal ([Security.Principal.WindowsIdentity]::GetCurrent())
+    return $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+}
+
+function Assert-DomusAdmin {
+    if (-not (Test-DomusAdmin)) { throw 'Rode como administrador (instalar e atualizar um serviço do Windows exige).' }
+}
+
+function Test-DomusService([string]$ServiceId) { return [bool](Get-Service -Name $ServiceId -ErrorAction SilentlyContinue) }
+
+function Install-DomusService {
+    <# Registra o serviço com o WinSW (`setup\<servico>.exe` + `.xml`). #>
+    param([Parameter(Mandatory)]$Layout, [Parameter(Mandatory)]$Manifest, [Parameter(Mandatory)][string]$Version,
+        [Parameter(Mandatory)][string]$Account, [string]$WinSWSource)
+    Write-DomusStep "Registrando o serviço $($Layout.ServiceId) ($Account)"
+    $exe = Join-DomusPath $Layout.Setup "$($Layout.ServiceId).exe"
+    Get-DomusWinSW -Dest $exe -Source $WinSWSource
+    Write-DomusServiceXml -Manifest $Manifest -Layout $Layout -Version $Version -Account $Account
+    Invoke-DomusNative -FilePath $exe -Arguments @('install') | Out-Null
+}
+
+function Start-DomusService {
+    param([Parameter(Mandatory)][string]$ServiceId)
+    Write-DomusStep "Iniciando o serviço $ServiceId"
+    Start-Service -Name $ServiceId
+}
+
+function Stop-DomusService {
+    <# Para e espera parar (o WinSW manda Ctrl+C e dá o prazo do stoptimeout antes de matar). #>
+    param([Parameter(Mandatory)][string]$ServiceId, [int]$TimeoutSec = 60)
+    $service = Get-Service -Name $ServiceId -ErrorAction SilentlyContinue
+    if (-not $service) { throw "O serviço '$ServiceId' não existe." }
+    if ($service.Status -ne 'Stopped') {
+        Write-DomusStep "Parando o serviço $ServiceId"
+        Stop-Service -Name $ServiceId -Force
+        $service.WaitForStatus('Stopped', [TimeSpan]::FromSeconds($TimeoutSec))
+    }
+}
+
+function Uninstall-DomusService {
+    param([Parameter(Mandatory)]$Layout)
+    if (-not (Test-DomusService $Layout.ServiceId)) { return }
+    Stop-DomusService -ServiceId $Layout.ServiceId
+    Write-DomusStep "Removendo o serviço $($Layout.ServiceId)"
+    $exe = Join-DomusPath $Layout.Setup "$($Layout.ServiceId).exe"
+    if (Test-Path -LiteralPath $exe) { Invoke-DomusNative -FilePath $exe -Arguments @('uninstall') | Out-Null }
+    else { Invoke-DomusNative -FilePath 'sc.exe' -Arguments @('delete', $Layout.ServiceId) | Out-Null }
+}
+
+function Wait-DomusHealth {
+    <# Espera o health responder com a versão esperada. Devolve $true/$false. #>
+    param([Parameter(Mandatory)][int]$Port, [Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string]$ExpectedVersion,
+        [int]$TimeoutSec = 120, [int]$IntervalSec = 2)
+    $expected = $ExpectedVersion.TrimStart('v')
+    $deadline = (Get-Date).AddSeconds($TimeoutSec)
+    $last = 'sem resposta'
+    do {
+        try {
+            $health = Invoke-RestMethod -Uri "http://127.0.0.1:$Port$Path" -TimeoutSec 5
+            if ($health.version -eq $expected) {
+                Write-DomusStep "No ar: versão $($health.version), banco $($health.db), memória $($health.memoryMb) MB"
+                return $true
+            }
+            $last = "versão $($health.version)"
+        }
+        catch { $last = $_.Exception.Message }
+        Start-Sleep -Seconds $IntervalSec
+    } while ((Get-Date) -lt $deadline)
+    Write-Warning "O health não respondeu com a versão $expected em $TimeoutSec s (último: $last)."
+    return $false
+}
+
+# --- banco: conferência, primeira cópia, backup e restauração --------------------------------
+
+function Invoke-DomusDbCheck {
+    <#
+      Confere um arquivo do banco com o próprio app da versão (`banco.verificar` do manifesto) e
+      devolve as linhas que ele imprime; falha se o app disser que não está íntegro.
+    #>
+    param([Parameter(Mandatory)]$Layout, [Parameter(Mandatory)]$Manifest, [Parameter(Mandatory)][string]$Version,
+        [Parameter(Mandatory)][string]$File)
+    $command = Get-DomusJavaCommand -Manifest $Manifest -Layout $Layout -Version $Version
+    $check = @($Manifest.banco.verificar | ForEach-Object { Resolve-DomusTemplate $_ @{ arquivo = $File } })
+    $arguments = @($command.JvmArgs) + @('-jar', $command.Jar) + $check
+    return Invoke-DomusNative -FilePath $command.Java -Arguments $arguments -Quiet
+}
+
+function Copy-DomusFirstInstallData {
+    <#
+      Primeira instalação (ADR-0025, item 3): copia os arquivos de `primeiraInstalacao` da pasta do
+      usuário original (o instalador elevado pode estar em outro perfil) para `dados`, confere o
+      banco (original e cópia dizendo o mesmo) e só então move os originais para `guardarEm`, sem
+      apagar nada. Destino que já tem banco: não copia nada.
+    #>
+    param([Parameter(Mandatory)]$Layout, [Parameter(Mandatory)]$Manifest, [Parameter(Mandatory)][string]$Version,
+        [Parameter(Mandatory)][string]$UserProfile)
+    $first = $Manifest.primeiraInstalacao
+    $database = @($Manifest.banco.arquivos)[0]
+    $source = Resolve-DomusTemplate $first.origem @{ perfil = $UserProfile.TrimEnd('\') }
+    $target = Join-DomusPath $Layout.Data $database
+    if (Test-Path -LiteralPath $target) {
+        return [pscustomobject]@{ Copied = $false; Reason = "o destino já tem banco ($target)"; Source = $source }
+    }
+    $sourceDb = Join-DomusPath $source $database
+    if (-not (Test-Path -LiteralPath $sourceDb)) {
+        return [pscustomobject]@{ Copied = $false; Reason = "nenhum banco em ${source}: começa vazio"; Source = $source }
+    }
+    $files = @($first.arquivos | Where-Object { Test-Path -LiteralPath (Join-DomusPath $source $_) })
+    Write-DomusStep "Copiando de $source para $($Layout.Data): $($files -join ', ')"
+    foreach ($file in $files) { Copy-Item -LiteralPath (Join-DomusPath $source $file) -Destination (Join-DomusPath $Layout.Data $file) }
+    try {
+        $original = @(Invoke-DomusDbCheck -Layout $Layout -Manifest $Manifest -Version $Version -File $sourceDb)
+        $copy = @(Invoke-DomusDbCheck -Layout $Layout -Manifest $Manifest -Version $Version -File $target)
+        if (($original -join "`n") -ne ($copy -join "`n")) {
+            throw "A cópia do banco não confere com o original (original: $($original -join ', '); cópia: $($copy -join ', '))."
+        }
+    }
+    catch {
+        foreach ($file in $files) { Remove-Item -LiteralPath (Join-DomusPath $Layout.Data $file) -Force -ErrorAction SilentlyContinue }
+        throw
+    }
+    Write-DomusStep "Banco conferido: $($copy -join ', ')"
+    $keep = Join-DomusPath $source $first.guardarEm
+    if (Test-Path -LiteralPath $keep) {
+        # nunca sobrescreve o que já foi guardado: uma pasta nova ao lado
+        $keep = "$keep-$((Get-Date).ToString('yyyyMMdd-HHmmss'))"
+    }
+    New-Item -ItemType Directory -Force -Path $keep | Out-Null
+    foreach ($file in $files) { Move-Item -LiteralPath (Join-DomusPath $source $file) -Destination (Join-DomusPath $keep $file) }
+    Write-DomusStep "Originais guardados em $keep (podem ser apagados depois de conferir o app instalado)"
+    return [pscustomobject]@{ Copied = $true; Reason = $null; Source = $source; Kept = $keep; Check = $copy }
+}
+
+function Backup-DomusDatabase {
+    <# Cópia dos arquivos do banco (serviço parado) em `backups\antes-de-atualizar`, guardando 3. #>
+    param([Parameter(Mandatory)]$Layout, [Parameter(Mandatory)]$Manifest, [Parameter(Mandatory)][string]$FromVersion)
+    $dir = Join-DomusPath $Layout.Backups ("{0}-v{1}" -f (Get-Date).ToString('yyyyMMdd-HHmmss-fff'), $FromVersion)
+    New-Item -ItemType Directory -Force -Path $dir | Out-Null
+    foreach ($file in @($Manifest.banco.arquivos)) {
+        $path = Join-DomusPath $Layout.Data $file
+        if (Test-Path -LiteralPath $path) { Copy-Item -LiteralPath $path -Destination (Join-DomusPath $dir $file) }
+    }
+    $all = @(Get-ChildItem -LiteralPath $Layout.Backups -Directory | Sort-Object Name -Descending)
+    $all | Select-Object -Skip $script:BackupsToKeep | ForEach-Object { Remove-Item -LiteralPath $_.FullName -Recurse -Force }
+    return $dir
+}
+
+function Restore-DomusDatabase {
+    <# Volta os arquivos do banco do backup (os que não estavam no backup são apagados). #>
+    param([Parameter(Mandatory)]$Layout, [Parameter(Mandatory)]$Manifest, [Parameter(Mandatory)][string]$BackupDir)
+    Write-DomusStep "Restaurando o banco de $BackupDir"
+    foreach ($file in @($Manifest.banco.arquivos)) {
+        $path = Join-DomusPath $Layout.Data $file
+        $saved = Join-DomusPath $BackupDir $file
+        if (Test-Path -LiteralPath $saved) { Copy-Item -LiteralPath $saved -Destination $path -Force }
+        elseif (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Force }
+    }
+}
+
+# --- versões no disco, downloads e logs ------------------------------------------------------
+
+function Install-DomusVersion {
+    <# Copia o pacote para `versoes\vX.Y.Z` (por uma pasta temporária, para não deixar meia versão). #>
+    param([Parameter(Mandatory)]$Layout, [Parameter(Mandatory)][string]$PackageDir, [Parameter(Mandatory)][string]$Version)
+    $dest = Get-DomusVersionDir $Layout $Version
+    if (Test-Path -LiteralPath $dest) { throw "A versão $Version já existe em $dest." }
+    $tmp = Join-DomusPath $Layout.Versions ".tmp-v$Version"
+    if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force }
+    Write-DomusStep "Copiando a versão $Version para $dest"
+    Copy-Item -LiteralPath $PackageDir -Destination $tmp -Recurse
+    Rename-Item -LiteralPath $tmp -NewName ([IO.Path]::GetFileName($dest))
+    return $dest
+}
+
+function Remove-DomusOldVersions {
+    param([Parameter(Mandatory)]$Layout, [Parameter(Mandatory)][string]$Current)
+    $names = @(Get-ChildItem -LiteralPath $Layout.Versions -Directory | ForEach-Object Name)
+    foreach ($name in (Select-DomusVersionsToRemove -Names $names -Current $Current)) {
+        Write-DomusStep "Removendo a versão antiga $name"
+        Remove-Item -LiteralPath (Join-DomusPath $Layout.Versions $name) -Recurse -Force
+    }
+}
+
+function Clear-DomusDownloads {
+    param([Parameter(Mandatory)]$Layout)
+    if (Test-Path -LiteralPath $Layout.Downloads) {
+        Get-ChildItem -LiteralPath $Layout.Downloads -Force | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
+function Remove-DomusOldInstallerLogs {
+    <# Guarda os `$Keep` logs do instalador mais recentes (`instalador-*.log`). #>
+    param([Parameter(Mandatory)][string]$Dir, [int]$Keep = 10)
+    if (-not (Test-Path -LiteralPath $Dir)) { return }
+    Get-ChildItem -LiteralPath $Dir -File -Filter 'instalador-*.log' | Sort-Object LastWriteTime -Descending |
+        Select-Object -Skip $Keep | Remove-Item -Force
+}
+
+# --- fluxos: instalar, atualizar, voltar, desinstalar --------------------------------------------
+
+function Switch-DomusRunningVersion {
+    <# Para o serviço, aponta a configuração para `$Version` e sobe; devolve se o health respondeu com ela. #>
+    param([Parameter(Mandatory)]$Layout, [Parameter(Mandatory)]$Manifest, [Parameter(Mandatory)][string]$Version,
+        [Parameter(Mandatory)][string]$Account)
+    Stop-DomusService -ServiceId $Layout.ServiceId
+    Write-DomusServiceXml -Manifest $Manifest -Layout $Layout -Version $Version -Account $Account
+    Start-DomusService -ServiceId $Layout.ServiceId
+    return Wait-DomusHealth -Port $Layout.Port -Path $Manifest.health -ExpectedVersion $Version
+}
+
+function Install-DomusApp {
+    <#
+      Instalação nova: porta, pastas, versão, primeira cópia dos dados, serviço, health, registro.
+      `$UserProfile` é o perfil do usuário que pediu a instalação (de onde vêm os dados).
+    #>
+    param(
+        [Parameter(Mandatory)]$Layout,
+        [Parameter(Mandatory)]$Manifest,
+        [Parameter(Mandatory)][string]$PackageDir,
+        [Parameter(Mandatory)][string]$UserProfile,
+        [ValidateSet('virtual', 'localsystem')][string]$Account = 'virtual',
+        [string]$WinSWSource
+    )
+    $version = Get-DomusVersionFromPackage -Manifest $Manifest -PackageDir $PackageDir
+    if (Test-DomusService $Layout.ServiceId) { throw "O serviço $($Layout.ServiceId) já existe: use a atualização." }
+    $total = 6
+    Enter-DomusStage 1 $total "Conferindo a porta $($Layout.Port)"
+    Test-DomusPort -Port $Layout.Port
+    Enter-DomusStage 2 $total 'Criando as pastas'
+    $sid = if ($Account -eq 'virtual') { Get-DomusServiceSid $Layout.ServiceId } else { $script:SidSystem }
+    Initialize-DomusFolders -Layout $Layout -Manifest $Manifest -ServiceSid $sid
+    Enter-DomusStage 3 $total "Copiando a versão $version"
+    if (-not (Test-Path -LiteralPath (Get-DomusVersionDir $Layout $version))) {
+        Install-DomusVersion -Layout $Layout -PackageDir $PackageDir -Version $version | Out-Null
+    }
+    Enter-DomusStage 4 $total 'Trazendo os dados'
+    $copy = Copy-DomusFirstInstallData -Layout $Layout -Manifest $Manifest -Version $version -UserProfile $UserProfile
+    if (-not $copy.Copied) { Write-DomusStep "Dados não copiados: $($copy.Reason)" }
+    Enter-DomusStage 5 $total 'Registrando o serviço'
+    Install-DomusService -Layout $Layout -Manifest $Manifest -Version $version -Account $Account -WinSWSource $WinSWSource
+    Set-DomusInstallInfo -Layout $Layout -Values @{ versao = $version; anterior = $null; conta = $Account; instaladoEm = (Get-Date).ToString('o') }
+    Enter-DomusStage 6 $total 'Subindo'
+    Start-DomusService -ServiceId $Layout.ServiceId
+    if (-not (Wait-DomusHealth -Port $Layout.Port -Path $Manifest.health -ExpectedVersion $version)) {
+        throw "$($Manifest.nome) não respondeu depois de instalar: veja os logs em $($Layout.Logs)."
+    }
+    Register-DomusApp -Layout $Layout -Manifest $Manifest -Version $version
+    Complete-DomusProgress
+    return [pscustomobject]@{ Version = $version; Url = "http://127.0.0.1:$($Layout.Port)/"; DataCopied = $copy.Copied }
+}
+
+function Update-DomusVersion {
+    <#
+      Atualização (ADR-0025, item 6): versão nova em `versoes\` → para → backup do banco → aponta
+      para a nova → sobe → espera o health com a versão nova. Na falha (ou com -SimulateFailure):
+      restaura o banco, volta para a anterior, sobe, apaga a versão nova e falha. A mais velha sai
+      só depois do sucesso; `downloads` é esvaziada no fim, com sucesso ou não.
+    #>
+    param([Parameter(Mandatory)]$Layout, [Parameter(Mandatory)]$Manifest, [Parameter(Mandatory)][string]$PackageDir,
+        [switch]$SimulateFailure)
+    $info = Get-DomusInstallInfo -Layout $Layout
+    if (-not $info) { throw "$($Manifest.nome) não está instalado em $($Layout.Root)." }
+    $from = "$($info.versao)"
+    $to = Get-DomusVersionFromPackage -Manifest $Manifest -PackageDir $PackageDir
+    if ($to -eq $from) { throw "A versão $to já está no ar." }
+    $account = "$($info.conta)"
+    $total = 5
+    try {
+        Enter-DomusStage 1 $total "Copiando a versão $to"
+        Install-DomusVersion -Layout $Layout -PackageDir $PackageDir -Version $to | Out-Null
+        Enter-DomusStage 2 $total 'Parando e guardando o banco'
+        Stop-DomusService -ServiceId $Layout.ServiceId
+        $backup = Backup-DomusDatabase -Layout $Layout -Manifest $Manifest -FromVersion $from
+        Enter-DomusStage 3 $total "Subindo a versão $to"
+        $ok = Switch-DomusRunningVersion -Layout $Layout -Manifest $Manifest -Version $to -Account $account
+        if ($SimulateFailure) { Write-DomusStep 'Falha simulada (-SimulateFailure)'; $ok = $false }
+        if (-not $ok) {
+            Enter-DomusStage 4 $total "Voltando para a $from"
+            Stop-DomusService -ServiceId $Layout.ServiceId
+            Restore-DomusDatabase -Layout $Layout -Manifest $Manifest -BackupDir $backup
+            $back = Switch-DomusRunningVersion -Layout $Layout -Manifest $Manifest -Version $from -Account $account
+            Remove-Item -LiteralPath (Get-DomusVersionDir $Layout $to) -Recurse -Force -ErrorAction SilentlyContinue
+            if (-not $back) { throw "A versão $to não subiu, e a $from também não respondeu depois de voltar: veja os logs em $($Layout.Logs)." }
+            throw "A versão $to não subiu; voltou para a $from, com o banco de antes."
+        }
+        Enter-DomusStage 4 $total 'Registrando'
+        Set-DomusInstallInfo -Layout $Layout -Values @{ versao = $to; anterior = $from; atualizadoEm = (Get-Date).ToString('o') }
+        Register-DomusApp -Layout $Layout -Manifest $Manifest -Version $to
+        Enter-DomusStage 5 $total 'Limpando versões antigas'
+        Remove-DomusOldVersions -Layout $Layout -Current $to
+        Complete-DomusProgress
+        return [pscustomobject]@{ From = $from; Version = $to }
+    }
+    finally { Clear-DomusDownloads -Layout $Layout }
+}
+
+function Invoke-DomusRollback {
+    <#
+      Volta para a versão anterior, com o banco do último backup de antes de atualizar feito na
+      anterior (uma migração da nova pode ter mudado o banco de um jeito que a anterior não lê).
+    #>
+    param([Parameter(Mandatory)]$Layout, [Parameter(Mandatory)]$Manifest)
+    $info = Get-DomusInstallInfo -Layout $Layout
+    if (-not $info -or -not $info.anterior) { throw 'Não há versão anterior para voltar.' }
+    $from = "$($info.versao)"
+    $to = "$($info.anterior)"
+    if (-not (Test-Path -LiteralPath (Get-DomusVersionDir $Layout $to))) { throw "A versão $to não está mais em $($Layout.Versions)." }
+    $backup = @(Get-ChildItem -LiteralPath $Layout.Backups -Directory -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -like "*-v$to" } | Sort-Object Name -Descending | Select-Object -First 1)
+    if ($backup.Count -eq 0) { throw "Nenhum backup do banco feito na versão $to." }
+    Stop-DomusService -ServiceId $Layout.ServiceId
+    Restore-DomusDatabase -Layout $Layout -Manifest $Manifest -BackupDir $backup[0].FullName
+    if (-not (Switch-DomusRunningVersion -Layout $Layout -Manifest $Manifest -Version $to -Account "$($info.conta)")) {
+        throw "A versão $to não respondeu depois de voltar: veja os logs em $($Layout.Logs)."
+    }
+    Set-DomusInstallInfo -Layout $Layout -Values @{ versao = $to; anterior = $null; voltouDe = $from; atualizadoEm = (Get-Date).ToString('o') }
+    Register-DomusApp -Layout $Layout -Manifest $Manifest -Version $to
+    return [pscustomobject]@{ From = $from; Version = $to }
+}
+
+function Uninstall-DomusApp {
+    <# Remove o serviço, o registro e o programa; com -RemoveData, também os dados. #>
+    param([Parameter(Mandatory)]$Layout, [switch]$RemoveData)
+    Uninstall-DomusService -Layout $Layout
+    Unregister-DomusApp -Layout $Layout
+    if (Test-Path -LiteralPath $Layout.Root) {
+        Write-DomusStep "Apagando $($Layout.Root)"
+        Remove-Item -LiteralPath $Layout.Root -Recurse -Force
+    }
+    if ($RemoveData -and (Test-Path -LiteralPath $Layout.DataRoot)) {
+        Write-DomusStep "Apagando os dados em $($Layout.DataRoot)"
+        Remove-Item -LiteralPath $Layout.DataRoot -Recurse -Force
+    }
+}
+
+Export-ModuleMember -Function *-Domus*

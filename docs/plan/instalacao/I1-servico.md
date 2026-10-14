@@ -142,15 +142,15 @@ atualizar pelo app (I3); PWA (ADR-0023); demo (ADR-0024).
 
 ## Checklist
 - [ ] verificação da conta virtual registrada (ou a troca para LocalSystem no ADR-0025)
-- [ ] runtime `jlink` medido; lista de módulos em `installer/runtime-modules.txt`
-- [ ] `server.address`, filtro de `Host`, encerramento gracioso, log com teto, limpeza do `tmp`
-- [ ] faixa do Domus conferida no PC
+- [x] runtime `jlink` medido; lista de módulos em `installer/runtime-modules.txt`
+- [x] `server.address`, filtro de `Host`, encerramento gracioso, log com teto, limpeza do `tmp`
+- [x] faixa do Domus conferida no PC
 - [ ] memória e tempo de subida medidos; `-Xmx` escolhido; `memoryMb` no `/api/health`
-- [ ] `deploy/app.json` + motor (`DomusDeploy.psm1`, `setup.ps1`, `install.ps1`, `update.ps1`) com Pester, sem "Cofre" no módulo
+- [x] `deploy/app.json` + motor (`DomusDeploy.psm1`, `setup.ps1`, `install.ps1`, `update.ps1`) com Pester, sem "Cofre" no módulo
 - [ ] registro em `ProgramData\Domus\apps\cofre.json`
 - [ ] cópia de `~/.financas` conferida e original movido
 - [ ] job Windows no CI (Pester, runtime, jar subindo, orçamento)
-- [ ] (opcional) backup diário + teste
+- [x] (opcional) backup diário + teste
 - [ ] `docs/operacao.md` (scripts)
 - [ ] ensaio paralelo e instalação real no handoff
 

@@ -1,7 +1,7 @@
 # ADR-0025: O Cofre como serviço do Windows, com instalador, bandeja e atualização pelo app
 
 ## Status
-Proposto (2026-10-13). Plano em [docs/plan/instalacao/](../plan/instalacao/README.md) (fases I1 a I3).
+Aceito (2026-10-13; decisões confirmadas com o usuário, aplicado a partir da I1 em 2026-10-14). Plano em [docs/plan/instalacao/](../plan/instalacao/README.md) (fases I1 a I3).
 Não muda o domínio. Substitui o item 4 do ADR-0023 (tarefa agendada) e tira do item 6 dele o instalador,
 a bandeja e a atualização pelo app. Completa o ADR-0022 (a release com o jar). É também a primeira aplicação do **Domus**, o padrão
 comum dos apps pessoais do usuário (item 11): o que vale para todo app está marcado assim e vai para o
