@@ -39,6 +39,11 @@ public class PluggyGateway implements SourceGateway {
 	}
 
 	@Override
+	public String credentialsLocation() {
+		return settings.credentialsFile().toString();
+	}
+
+	@Override
 	public LocalDate historyStart() {
 		return settings.since().orElse(null);
 	}

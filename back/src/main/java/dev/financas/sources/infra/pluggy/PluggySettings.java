@@ -38,6 +38,11 @@ public class PluggySettings {
 				? Optional.of(new PluggyCredentials(clientId, clientSecret)) : Optional.empty();
 	}
 
+	/** O arquivo das credenciais configurado ({@code cofre.pluggy.credentials-file}), absoluto. */
+	public Path credentialsFile() {
+		return properties.credentialsPath().toAbsolutePath();
+	}
+
 	/** O item a conectar: o do arquivo, senão o da propriedade. */
 	public Optional<String> itemId() {
 		String fromFile = file().getProperty("itemId");

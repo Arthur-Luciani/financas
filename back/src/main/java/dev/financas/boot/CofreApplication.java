@@ -1,8 +1,12 @@
 package dev.financas.boot;
 
+import java.nio.file.Path;
+
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.data.jdbc.repository.config.EnableJdbcRepositories;
+
+import dev.financas.boot.infra.config.DatabaseCheck;
 
 /**
  * Entrada do Cofre: o livro em partida dobrada (ADR-0014), com os contextos do ADR-0015.
@@ -23,6 +27,10 @@ public class CofreApplication {
 	public static final String CONFIG = "spring.config.name=cofre";
 
 	public static void main(String[] args) {
+		if (args.length == 2 && DatabaseCheck.COMMAND.equals(args[0])) {
+			// o motor do instalador conferindo um banco, sem subir o Cofre
+			System.exit(DatabaseCheck.run(Path.of(args[1]), System.out));
+		}
 		new SpringApplicationBuilder(CofreApplication.class).properties(CONFIG).run(args);
 	}
 }

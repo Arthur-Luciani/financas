@@ -1,0 +1,2 @@
+# Ouvintes que precisam rodar antes de o contexto subir (não dá para registrá-los como @Component).
+org.springframework.context.ApplicationListener=dev.financas.boot.infra.runtime.TmpDirCleaner

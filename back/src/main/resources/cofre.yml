@@ -15,13 +15,40 @@ cofre:
       enabled: true
       interval: PT1H
       initial-delay: PT10S
+  # Os nomes que o Cofre atende no Host (contra DNS rebinding; ADR-0025, item 9). O que começa com
+  # ponto vale para os nomes que terminam nele: ".ts.net" é o endereço do Tailscale.
+  web:
+    allowed-hosts: localhost, 127.0.0.1, .ts.net
+  # Pasta do java.io.tmpdir que o Cofre limpa a cada subida (a DLL do sqlite-jdbc fica nela). O
+  # serviço do Windows passa a sua; vazio, como no desenvolvimento, não limpa nada.
+  runtime:
+    tmp-dir: ""
+  # Uma cópia por dia do banco em backups/diario/, guardando 7. O serviço liga; o desenvolvimento não.
+  backup:
+    daily:
+      enabled: false
 
+# Só nesta máquina: de fora, só pelo `tailscale serve` (ADR-0025, item 9). O serviço do Windows
+# passa --server.port=7320; o desenvolvimento fica na 8081.
 server:
+  address: 127.0.0.1
   port: 8081
+  # Parar o serviço (Ctrl+C do WinSW) espera as requisições em andamento terminarem.
+  shutdown: graceful
+
+# Log em arquivo só quando alguém passa --logging.file.name (o serviço); sem ele, só o console.
+logging:
+  logback:
+    rollingpolicy:
+      max-file-size: 10MB
+      total-size-cap: 50MB
+      max-history: 14
 
 spring:
   application:
     name: cofre
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
   flyway:
     enabled: true
     locations: classpath:db/cofre
