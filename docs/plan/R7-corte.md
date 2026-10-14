@@ -39,7 +39,7 @@ Funcionalidades novas; cartão; servidor caseiro.
 - [x] código, migrações e testes antigos removidos
 - [x] ArchUnit ajustado
 - [x] `docs/dominio.md`, `README.md`, notas nos ADRs
-- [ ] release v1.0.0
+- [x] release v1.0.0
 
 ## Critério de pronto
 O usuário usa o Cofre v1.0.0 com os dados do Pluggy e as categorias, favorecidos e regras
@@ -87,7 +87,8 @@ migrados; nenhum código antigo no repositório; CI verde; GitHub Release v1.0.0
   desfazível. O Cofre subiu pelo jar na 8081 (`/api/health` ok) com as categorias (árvore de antes), 19
   favorecidos (16 com conta padrão, 1 "sou eu") e as 3 regras: a do salário segue 4 transações, a do
   futebol 6. Transações: 104 `AUTO`, 87 `RULE`, 161 pendentes (eram 116 `AUTO` e 236 pendentes).
-- **Pendente:** a release v1.0.0 (PR do release-please depois do merge).
+- Release v1.0.0 em 12/10/2026 (PR #6 do release-please), com o `financas-1.0.0.jar` e o SHA256; o
+  `release-as` saiu da configuração logo depois.
 - CI: ver o PR desta fase.
 
 **Decisões** (do usuário, nesta sessão)
