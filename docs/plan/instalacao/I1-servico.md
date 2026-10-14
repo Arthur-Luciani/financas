@@ -149,7 +149,7 @@ atualizar pelo app (I3); PWA (ADR-0023); demo (ADR-0024).
 - [x] `deploy/app.json` + motor (`DomusDeploy.psm1`, `setup.ps1`, `install.ps1`, `update.ps1`) com Pester, sem "Cofre" no módulo
 - [x] registro em `ProgramData\Domus\apps\cofre.json`
 - [x] cópia de `~/.financas` conferida e original movido
-- [ ] job Windows no CI (Pester, runtime, jar subindo, orçamento)
+- [x] job Windows no CI (Pester, runtime, jar subindo, orçamento)
 - [x] (opcional) backup diário + teste
 - [x] `docs/operacao.md` (scripts)
 - [x] ensaio paralelo e instalação real no handoff
@@ -243,7 +243,7 @@ apagado no fim)
   o horário de `Started CofreApplication` no `cofre.log` tem de ser anterior ao do login (evento 7001
   do Winlogon).
 - Outro aparelho na Wi-Fi: o celular (Tailscale desligado) **não abre** `http://192.168.1.11:7320`.
-- CI verde com o job Windows: no PR.
+- CI verde no PR #19, com o job Windows (Pester 59/59 no PowerShell 5.1, fumaça com 89,2 MB, ~3 min).
 
 **Decisões**
 - Conta virtual confirmada (ADR-0025, item 2): o plano B (LocalSystem) não foi preciso.
