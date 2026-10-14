@@ -107,7 +107,7 @@ prints novos para o README.
 
 ## Critério de pronto
 - `mvn clean install` verde, com o `DemoFlowTest` e o `DemoIsolationProcessTest`.
-- `demo-cofre.bat` sobe a demo em poucos segundos (anotar o tempo da semeadura) já com os 7 meses;
+- O atalho "Cofre · Demonstração" sobe a demo em poucos segundos (anotar o tempo da semeadura) já com os 7 meses;
   o roteiro do README funciona de ponta a ponta na janela InPrivate, inclusive "Sincronizar agora" e
   "Desfazer".
 - O usuário olhou a demo e o catálogo de nomes e não reconheceu nada da vida real dele.

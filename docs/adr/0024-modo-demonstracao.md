@@ -3,7 +3,10 @@
 ## Status
 Proposto (2026-10-12). O plano está em `docs/plan/demo/` (fases D1 a D3). Não muda nenhuma decisão
 anterior; usa a fonte separada do domínio do ADR-0014 (item 8), a sincronização do ADR-0018 e o
-histórico do ADR-0016.
+histórico do ADR-0016. Segue o padrão Domus do
+[ADR-0025](0025-servico-instalador-e-atualizacao.md) (o Cofre instalado, executado antes): a porta da
+demo vem da faixa do Domus, os dados reais passam a morar em `C:\ProgramData\Domus\Cofre\dados`, e a
+demo é aberta por um atalho do instalador.
 
 ## Contexto
 O usuário quer mostrar o Cofre a amigos sem mostrar os próprios dados. Hoje o app só sabe rodar com
@@ -26,10 +29,15 @@ inclusive no JSON dos registros de origem.
 ## Decisões
 
 ### 1. Um perfil `demo` no mesmo jar
-A demonstração é o mesmo jar com `--spring.profiles.active=demo` (`demo-cofre.bat`), e não outro
-app nem outro build. Assim ela mostra exatamente a versão que o usuário usa. O perfil carrega o
-`cofre-demo.yml` (o `spring.config.name` é `cofre`) com a porta **8082**, para rodar ao lado do Cofre
-real (8081).
+A demonstração é o mesmo jar com `--spring.profiles.active=demo`, e não outro app nem outro build.
+Assim ela mostra exatamente a versão que o usuário usa. O perfil carrega o `cofre-demo.yml` (o
+`spring.config.name` é `cofre`) com a porta **7321**, do bloco do Cofre na faixa do Domus (ADR-0025,
+item 11), para rodar ao lado do Cofre instalado (7320) e do de desenvolvimento (8081).
+
+Ela é aberta pelo atalho **"Cofre · Demonstração"** do Menu Iniciar (e por um item na bandeja), que o
+instalador cria. O atalho roda um script do pacote (`demo.ps1`) **como o usuário, não como o serviço**,
+com o `java.exe` do runtime da versão no ar. Para o desenvolvimento, o mesmo script aceita o jar de
+`back/target`.
 
 ### 2. Isolamento por construção, conferido por teste
 Os dados reais ficam inalcançáveis no perfil `demo`, em camadas:
@@ -44,14 +52,17 @@ Os dados reais ficam inalcançáveis no perfil `demo`, em camadas:
    (padrão `true`); o `SourceGateway` da demonstração é outro (item 3). As Fontes não conhecem o
    perfil, só a propriedade.
 3. **Guarda na abertura do banco:** no perfil `demo`, o `DataSourceConfig` recusa um caminho fora do
-   diretório da demonstração ou dentro de `~/.financas`.
-4. **O `.bat`** limpa `PLUGGY_CLIENT_ID`, `PLUGGY_CLIENT_SECRET` e `COFRE_DATA_DBPATH` antes de subir
-   (`setlocal`).
+   diretório da demonstração, dentro de `~/.financas` ou dentro de `C:\ProgramData\Domus` (onde
+   ficam os dados reais do Cofre instalado e de todo app do Domus).
+4. **O script** (`demo.ps1`) limpa `PLUGGY_CLIENT_ID`, `PLUGGY_CLIENT_SECRET` e `COFRE_DATA_DBPATH` antes de subir
+   (o processo filho não herda as variáveis).
 
 O teste que prova: o app sobe num **processo filho** com o perfil `demo`, um `user.home` falso com
-sentinelas (`.financas/cofre.db`, `pluggy.properties`, `financas.db`), as variáveis `PLUGGY_*` e
+sentinelas (`.financas/cofre.db`, `pluggy.properties`, `financas.db`), um `ProgramData\Domus` falso
+com as sentinelas do Cofre instalado (`Cofre\dados\cofre.db`, `pluggy.properties`,
+`atualizacao.properties` com um token-sentinela, `apps\cofre.json`), as variáveis `PLUGGY_*` e
 `COFRE_DATA_DBPATH` apontando para as sentinelas e a URL do Pluggy apontando para uma armadilha HTTP.
-Ao fim, as sentinelas estão intactas, nada novo apareceu no `user.home` falso e a armadilha não
+Ao fim, as sentinelas estão intactas, nada novo apareceu no `user.home` nem no `ProgramData` falsos e a armadilha não
 recebeu nenhum pedido. O ArchUnit fixa quem pode ler a máquina (`System.getProperty`/`getenv`) e o que
 o código da demonstração não pode usar.
 
@@ -86,11 +97,13 @@ faixa, não há como distinguir de longe a demo do Cofre real.
 
 ### 6. Mostrar local; rede local como opção; público, não por agora
 - O jeito recomendado é na própria máquina: presencialmente ou compartilhando **a janela** do
-  navegador numa chamada. O `.bat` abre a demo numa janela InPrivate do Edge (sem o histórico, o
+  navegador numa chamada. O atalho abre a demo numa janela InPrivate do Edge (sem o histórico, o
   preenchimento automático e as abas do Cofre real).
-- A rede local (o celular do amigo no mesmo Wi-Fi) fica para a D3 e depende de o Cofre real escutar
-  só em `127.0.0.1`: hoje o Spring sobe nas interfaces todas, e liberar o `java.exe` no firewall do
-  Windows para a demo liberaria também a 8081, sem login.
+- A rede local (o celular do amigo no mesmo Wi-Fi) fica para a D3. Ela dependia de o Cofre real
+  escutar só em `127.0.0.1`, o que a I1 do ADR-0025 já faz. Mesmo assim, a regra de firewall é só da
+  porta 7321, nunca do `java.exe` inteiro.
+- A demo **nunca** é publicada pelo `tailscale serve`: o amigo não está no tailnet, e o tailnet é do
+  Cofre real.
 - Hospedar publicamente fica de fora: exige empacotar e publicar, o host grátis dorme e muda de
   regra, e qualquer um poderia escrever nas telas (anotações, nomes) o que o próximo visitante vê.
 
@@ -118,10 +131,9 @@ faixa, não há como distinguir de longe a demo do Cofre real.
   uma mudança quebrar a semeadura, o teste de fluxo da demo quebra no CI.
 - A demo não tem senha. Na rede local, qualquer um no mesmo Wi-Fi a vê enquanto ela estiver aberta
   (são dados fictícios); o Cofre real continua só no `localhost`.
-- O PWA do celular (ADR-0023, em planejamento) e a demo moram em origens diferentes (portas
-  diferentes): o service worker e o `localStorage` de um não enxergam os do outro. O service worker
+- O PWA do celular (ADR-0023) e a demo moram em origens diferentes (7320 pelo tailnet × 7321 local): o service worker e o `localStorage` de um não enxergam os do outro. O service worker
   não pode guardar respostas de `/api`, e a demo não deve se oferecer para instalar como "Cofre".
 
 ## Referências
 - `docs/plan/demo/README.md` (estudo, opções e perguntas em aberto) e as fases D1 a D3.
-- ADR-0009 (backup), ADR-0014, ADR-0016, ADR-0018, ADR-0021, ADR-0022.
+- ADR-0009 (backup), ADR-0014, ADR-0016, ADR-0018, ADR-0021, ADR-0022, ADR-0023, ADR-0025.
