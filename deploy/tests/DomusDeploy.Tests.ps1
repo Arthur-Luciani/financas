@@ -244,6 +244,13 @@ Describe 'New-DomusServiceXml' {
         $other.service.arguments | Should -Match '--server.port=7339'
     }
 
+    It 'o ensaio tem nome de exibição próprio (o Windows recusa dois serviços com o mesmo nome)' {
+        $ensaio = Get-DomusLayout -Manifest $manifest -Root 'C:\e\P' -DataRoot 'C:\e\D' -ServiceId 'exemplo-ensaio' -Port 7339
+        $other = [xml](New-DomusServiceXml -Manifest $manifest -Layout $ensaio -Version '1.2.3' -Account virtual)
+        $other.service.name | Should -Be 'Exemplo (exemplo-ensaio)'
+        $xml.service.name | Should -Be 'Exemplo'
+    }
+
     It 'conta virtual do próprio serviço, sem senha' {
         $xml.service.serviceaccount.domain | Should -Be 'NT SERVICE'
         $xml.service.serviceaccount.user | Should -Be 'exemplo'
@@ -314,6 +321,24 @@ Describe 'Portas' {
         Test-DomusPort -Port 7321 | Should -BeNullOrEmpty
     }
 
+    It 'só conta quem escuta onde o app escuta (127.0.0.1): o tailscaled no IP do tailnet não ocupa a porta' {
+        $connections = @(
+            [pscustomobject]@{ LocalAddress = '100.101.102.103'; LocalPort = 7329; OwningProcess = 10 },
+            [pscustomobject]@{ LocalAddress = 'fd7a:115c:a1e0::1'; LocalPort = 7329; OwningProcess = 10 },
+            [pscustomobject]@{ LocalAddress = '192.168.0.10'; LocalPort = 7331; OwningProcess = 11 },
+            [pscustomobject]@{ LocalAddress = '127.0.0.1'; LocalPort = 7320; OwningProcess = 20 },
+            [pscustomobject]@{ LocalAddress = '0.0.0.0'; LocalPort = 8001; OwningProcess = 21 },
+            [pscustomobject]@{ LocalAddress = '::'; LocalPort = 5183; OwningProcess = 22 },
+            [pscustomobject]@{ LocalAddress = '::1'; LocalPort = 7330; OwningProcess = 23 })
+        $map = ConvertFrom-DomusListeners -Connections $connections
+        $map.ContainsKey(7329) | Should -BeFalse
+        $map.ContainsKey(7331) | Should -BeFalse
+        $map[7320] | Should -Be 20
+        $map[8001] | Should -Be 21
+        $map[5183] | Should -Be 22
+        $map[7330] | Should -Be 23
+    }
+
     It 'lê a saída do netsh' {
         $ranges = ConvertFrom-DomusExcludedPortRanges @('Start Port    End Port', '----------    --------',
             '      5357        5357', '     50000       50059     *', '', '* - Administered port exclusions.')
@@ -345,6 +370,16 @@ Describe 'Registro do app no Domus' {
 
         Unregister-DomusApp -Layout $layout
         Test-Path -LiteralPath $layout.Registration | Should -BeFalse
+    }
+
+    It 'não apaga o registro de outra instalação com o mesmo serviço' {
+        $layout = New-TestLayout
+        Register-DomusApp -Layout $layout -Manifest (New-TestManifest) -Version '1.2.3'
+        $other = Get-DomusLayout -Manifest (New-TestManifest) -Root (Join-Path $TestDrive 'outra\Programa') -DataRoot $layout.DataRoot
+        $other.Registration | Should -Be $layout.Registration
+
+        Unregister-DomusApp -Layout $other
+        Test-Path -LiteralPath $layout.Registration | Should -BeTrue
     }
 }
 
@@ -842,6 +877,54 @@ Describe 'Uninstall-DomusApp' {
         Uninstall-DomusApp -Layout $layout -KeepRoot
 
         Test-Path -LiteralPath $layout.Root | Should -BeTrue
+    }
+
+    It '-RemoveData apaga os dados que o install.json aponta' {
+        Uninstall-DomusApp -Layout $layout -RemoveData
+
+        Test-Path -LiteralPath $layout.DataRoot | Should -BeFalse
+    }
+
+    It 'sem o install.json, -RemoveData não apaga nada (os dados podem ser de outra instalação)' {
+        Remove-Item -LiteralPath $layout.InstallInfo
+        Uninstall-DomusApp -Layout $layout -RemoveData -KeepRoot -WarningAction SilentlyContinue
+
+        Test-Path -LiteralPath $layout.Data | Should -BeTrue
+    }
+}
+
+Describe 'Uninstall-DomusService' {
+    BeforeEach {
+        $layout = New-TestLayout
+        Mock -ModuleName DomusDeploy Test-DomusService { $true }
+        Mock -ModuleName DomusDeploy Stop-DomusService { }
+        Mock -ModuleName DomusDeploy Invoke-DomusNative { }
+    }
+
+    It 'remove o serviço desta instalação' {
+        $exe = Join-Path $layout.Setup 'exemplo.exe'
+        Mock -ModuleName DomusDeploy Get-DomusServiceBinary { "`"$exe`"" }
+
+        Uninstall-DomusService -Layout $layout
+
+        Should -Invoke -ModuleName DomusDeploy Stop-DomusService -Times 1 -Exactly
+        Should -Invoke -ModuleName DomusDeploy Invoke-DomusNative -Times 1 -Exactly
+    }
+
+    It 'não toca no serviço de mesmo nome de outra instalação' {
+        Mock -ModuleName DomusDeploy Get-DomusServiceBinary { '"C:\Program Files\Domus\Exemplo\setup\exemplo.exe"' }
+
+        Uninstall-DomusService -Layout $layout
+
+        Should -Invoke -ModuleName DomusDeploy Stop-DomusService -Times 0 -Exactly
+        Should -Invoke -ModuleName DomusDeploy Invoke-DomusNative -Times 0 -Exactly
+    }
+
+    It 'compara o caminho do serviço sem aspas e sem diferenciar maiúsculas' {
+        Test-DomusServiceBinary -ImagePath '"C:\Program Files\Domus\X\setup\x.exe"' -Expected 'c:\program files\domus\x\setup\X.EXE' | Should -BeTrue
+        Test-DomusServiceBinary -ImagePath 'C:\Program Files\Domus\X\setup\x.exe' -Expected 'C:\Program Files\Domus\X\setup\x.exe' | Should -BeTrue
+        Test-DomusServiceBinary -ImagePath '"C:\Outra\setup\x.exe"' -Expected 'C:\Program Files\Domus\X\setup\x.exe' | Should -BeFalse
+        Test-DomusServiceBinary -ImagePath '' -Expected 'C:\Program Files\Domus\X\setup\x.exe' | Should -BeFalse
     }
 }
 
