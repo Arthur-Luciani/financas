@@ -9,13 +9,18 @@ Set-StrictMode -Version Latest
 $script:WinSWUrl = 'https://github.com/winsw/winsw/releases/download/v2.12.0/WinSW-x64.exe'
 $script:WinSWSha256 = '05b82d46ad331cc16bdc00de5c6332c1ef818df8ceefcd49c726553209b3a0da'
 
+# Tailscale: o MSI oficial numa versão fixa, conferido pelo SHA256, para todo app do Domus (ADR-0025,
+# item 6). Depois de instalado, ele se atualiza sozinho.
+$script:TailscaleMsiUrl = 'https://pkgs.tailscale.com/stable/tailscale-setup-1.102.4-amd64.msi'
+$script:TailscaleMsiSha256 = '80eb007e39dfebe17299fa1a09c79a8e1d934f76e0246c0817ebe3af675b7ef6'
+
 # Faixa do Domus: 7300–7399, blocos de 10 por app (ADR-0025, item 11).
 $script:PortMin = 7300
 $script:PortMax = 7399
 
 # Pastas de dados que um app pode pedir para o serviço escrever, e os marcadores dos argumentos.
 $script:KnownFolders = @('dados', 'logs', 'tmp', 'atualizacao')
-$script:KnownMarkers = @('dados', 'logs', 'tmp', 'porta', 'arquivo', 'perfil')
+$script:KnownMarkers = @('dados', 'logs', 'tmp', 'porta', 'arquivo', 'perfil', 'tailnet')
 
 # SIDs conhecidos (os nomes mudam com o idioma do Windows; os SIDs, não).
 $script:SidSystem = 'S-1-5-18'
@@ -70,11 +75,15 @@ function Get-DomusField($Object, [string]$Name) {
 function Assert-DomusManifest {
     <# Esquema do app.json: falha com a primeira coisa errada, em português. #>
     param([Parameter(Mandatory)]$Manifest)
-    $required = 'id', 'nome', 'servico', 'porta', 'portaEnsaio', 'runtime', 'artefato', 'health', 'argumentosJvm',
-    'argumentosApp', 'pastasDoServico', 'pastasPrivadas', 'banco', 'primeiraInstalacao'
+    $required = 'id', 'appId', 'nome', 'icone', 'servico', 'porta', 'portaEnsaio', 'runtime', 'artefato', 'health',
+    'argumentosJvm', 'argumentosApp', 'pastasDoServico', 'pastasPrivadas', 'banco', 'primeiraInstalacao'
     foreach ($name in $required) {
         if ($null -eq (Get-DomusField $Manifest $name)) { throw "Manifesto sem o campo '$name'." }
     }
+    if ("$($Manifest.appId)" -notmatch '^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$') {
+        throw "Manifesto: appId precisa ser um GUID sem chaves (é o AppId do instalador e não muda nunca)."
+    }
+    if ("$($Manifest.icone)" -notmatch '\.ico$') { throw "Manifesto: icone precisa ser um arquivo .ico." }
     foreach ($name in 'id', 'servico') {
         if ("$(Get-DomusField $Manifest $name)" -cnotmatch '^[a-z][a-z0-9-]{1,30}$') {
             throw "Manifesto: '$name' precisa ser minúsculo, sem espaço (letras, números e hífen)."
@@ -316,15 +325,16 @@ function ConvertTo-DomusArgument([string]$Value) {
     return $Value
 }
 
-function Get-DomusMarkerValues([Parameter(Mandatory)]$Layout) {
-    return @{ dados = $Layout.Data; logs = $Layout.Logs; tmp = $Layout.Tmp; porta = $Layout.Port }
+function Get-DomusMarkerValues([Parameter(Mandatory)]$Layout, [string]$TailnetUrl) {
+    return @{ dados = $Layout.Data; logs = $Layout.Logs; tmp = $Layout.Tmp; porta = $Layout.Port; tailnet = "$TailnetUrl" }
 }
 
 function Get-DomusJavaCommand {
     <# O java.exe do runtime da versão e os argumentos da JVM do manifesto, já resolvidos. #>
-    param([Parameter(Mandatory)]$Manifest, [Parameter(Mandatory)]$Layout, [Parameter(Mandatory)][string]$Version)
+    param([Parameter(Mandatory)]$Manifest, [Parameter(Mandatory)]$Layout, [Parameter(Mandatory)][string]$Version,
+        [string]$TailnetUrl)
     $dir = Get-DomusVersionDir $Layout $Version
-    $values = Get-DomusMarkerValues $Layout
+    $values = Get-DomusMarkerValues $Layout $TailnetUrl
     return [pscustomobject]@{
         Dir     = $dir
         Java    = Join-DomusPath $dir 'runtime' 'bin' 'java.exe'
@@ -339,14 +349,16 @@ function New-DomusServiceXml {
       A configuração do WinSW para a versão: o java.exe do runtime dela com os argumentos do
       manifesto, início automático atrasado, reinício se cair, Ctrl+C e prazo para parar, log por
       tamanho. Conta virtual (NT SERVICE\<servico>, sem senha) ou LocalSystem (sem conta declarada).
+      `$TailnetUrl` é o endereço do celular (marcador {tailnet}; vazio sem o Tailscale).
     #>
     param(
         [Parameter(Mandatory)]$Manifest,
         [Parameter(Mandatory)]$Layout,
         [Parameter(Mandatory)][string]$Version,
-        [Parameter(Mandatory)][ValidateSet('virtual', 'localsystem')][string]$Account
+        [Parameter(Mandatory)][ValidateSet('virtual', 'localsystem')][string]$Account,
+        [string]$TailnetUrl
     )
-    $command = Get-DomusJavaCommand -Manifest $Manifest -Layout $Layout -Version $Version
+    $command = Get-DomusJavaCommand -Manifest $Manifest -Layout $Layout -Version $Version -TailnetUrl $TailnetUrl
     $arguments = @($command.JvmArgs) + @('-jar', $command.Jar) + @($command.AppArgs)
     $line = ($arguments | ForEach-Object { ConvertTo-DomusArgument $_ }) -join ' '
     $e = { param($text) [Security.SecurityElement]::Escape("$text") }
@@ -391,8 +403,8 @@ function Get-DomusServiceXmlPath([Parameter(Mandatory)]$Layout) { return Join-Do
 function Write-DomusServiceXml {
     <# Grava a configuração do WinSW (ao lado do `<servico>.exe`); o WinSW a relê a cada subida. #>
     param([Parameter(Mandatory)]$Manifest, [Parameter(Mandatory)]$Layout, [Parameter(Mandatory)][string]$Version,
-        [Parameter(Mandatory)][string]$Account)
-    $xml = New-DomusServiceXml -Manifest $Manifest -Layout $Layout -Version $Version -Account $Account
+        [Parameter(Mandatory)][string]$Account, [string]$TailnetUrl)
+    $xml = New-DomusServiceXml -Manifest $Manifest -Layout $Layout -Version $Version -Account $Account -TailnetUrl $TailnetUrl
     if (-not (Test-Path -LiteralPath $Layout.Setup)) { New-Item -ItemType Directory -Force -Path $Layout.Setup | Out-Null }
     [IO.File]::WriteAllText((Get-DomusServiceXmlPath $Layout), $xml, [Text.UTF8Encoding]::new($false))
 }
@@ -556,6 +568,7 @@ function Register-DomusApp {
             programa     = $Layout.Root
             dados        = $Layout.DataRoot
             health       = "http://127.0.0.1:$($Layout.Port)$($Manifest.health)"
+            url          = "http://localhost:$($Layout.Port)/"
             tailnet      = $(if ($TailnetUrl) { $TailnetUrl } else { $null })
             atualizadoEm = (Get-Date).ToString('o')
         })
@@ -582,12 +595,42 @@ function Test-DomusService([string]$ServiceId) { return [bool](Get-Service -Name
 function Install-DomusService {
     <# Registra o serviço com o WinSW (`setup\<servico>.exe` + `.xml`). #>
     param([Parameter(Mandatory)]$Layout, [Parameter(Mandatory)]$Manifest, [Parameter(Mandatory)][string]$Version,
-        [Parameter(Mandatory)][string]$Account, [string]$WinSWSource)
+        [Parameter(Mandatory)][string]$Account, [string]$WinSWSource, [string]$TailnetUrl)
     Write-DomusStep "Registrando o serviço $($Layout.ServiceId) ($Account)"
     $exe = Join-DomusPath $Layout.Setup "$($Layout.ServiceId).exe"
     Get-DomusWinSW -Dest $exe -Source $WinSWSource
-    Write-DomusServiceXml -Manifest $Manifest -Layout $Layout -Version $Version -Account $Account
+    Write-DomusServiceXml -Manifest $Manifest -Layout $Layout -Version $Version -Account $Account -TailnetUrl $TailnetUrl
     Invoke-DomusNative -FilePath $exe -Arguments @('install') | Out-Null
+}
+
+function Add-DomusStartStopAce {
+    <#
+      A SDDL do serviço com o direito de iniciar (RP) e parar (WP) para os usuários interativos (IU),
+      no fim do DACL e antes do SACL; o resto do descritor fica como está. Nunca dá DC (mudar a
+      configuração). Se os usuários interativos já iniciam e param, devolve a mesma SDDL.
+    #>
+    param([Parameter(Mandatory)][string]$Sddl)
+    foreach ($ace in [regex]::Matches($Sddl, '\(A;[^;]*;([A-Z]*);[^;]*;[^;]*;IU\)')) {
+        $rights = @([regex]::Matches($ace.Groups[1].Value, '..') | ForEach-Object { $_.Value })
+        if ($rights -contains 'RP' -and $rights -contains 'WP') { return $Sddl }
+    }
+    $new = '(A;;RPWP;;;IU)'
+    $sacl = $Sddl.IndexOf('S:')
+    if ($sacl -lt 0) { return $Sddl + $new }
+    return $Sddl.Substring(0, $sacl) + $new + $Sddl.Substring($sacl)
+}
+
+function Grant-DomusStartStop {
+    <# Os usuários interativos iniciam e param o serviço sem pedir administrador (a bandeja; ADR-0025, item 7). #>
+    param([Parameter(Mandatory)][string]$ServiceId)
+    $current = (@(Invoke-DomusNative -FilePath 'sc.exe' -Arguments @('sdshow', $ServiceId) -Quiet) |
+            Where-Object { "$_".Trim() } | Select-Object -First 1)
+    $current = "$current".Trim()
+    if (-not $current) { throw "Não foi possível ler as permissões do serviço $ServiceId." }
+    $updated = Add-DomusStartStopAce $current
+    if ($updated -eq $current) { return }
+    Write-DomusStep 'Dando aos usuários o direito de iniciar e parar o serviço'
+    Invoke-DomusNative -FilePath 'sc.exe' -Arguments @('sdset', $ServiceId, $updated) -Quiet | Out-Null
 }
 
 function Start-DomusService {
@@ -661,18 +704,39 @@ function Invoke-DomusDbCheck {
     return Invoke-DomusNative -FilePath $command.Java -Arguments $arguments -Quiet
 }
 
+function Get-DomusFirstInstallSource {
+    <#
+      De onde viriam os dados na primeira instalação: `primeiraInstalacao.origem` no perfil do usuário
+      original (ou `$SourceDir`, a pasta escolhida no instalador), se o banco está lá e quanto ocupa.
+    #>
+    param([Parameter(Mandatory)]$Manifest, [Parameter(Mandatory)][string]$UserProfile, [string]$SourceDir)
+    $path = if ($SourceDir) { $SourceDir.TrimEnd('\') } else {
+        Resolve-DomusTemplate $Manifest.primeiraInstalacao.origem @{ perfil = $UserProfile.TrimEnd('\') }
+    }
+    $database = Join-DomusPath $path @($Manifest.banco.arquivos)[0]
+    $found = Test-Path -LiteralPath $database
+    $bytes = 0
+    if ($found) {
+        foreach ($file in @($Manifest.primeiraInstalacao.arquivos)) {
+            $item = Get-Item -LiteralPath (Join-DomusPath $path $file) -ErrorAction SilentlyContinue
+            if ($item) { $bytes += $item.Length }
+        }
+    }
+    return [pscustomobject]@{ Path = $path; Found = $found; SizeMB = [math]::Ceiling($bytes / 1MB) }
+}
+
 function Copy-DomusFirstInstallData {
     <#
       Primeira instalação (ADR-0025, item 3): copia os arquivos de `primeiraInstalacao` da pasta do
-      usuário original (o instalador elevado pode estar em outro perfil) para `dados`, confere o
-      banco (original e cópia dizendo o mesmo) e só então move os originais para `guardarEm`, sem
-      apagar nada. Destino que já tem banco: não copia nada.
+      usuário original (o instalador elevado pode estar em outro perfil), ou de `$SourceDir`, para
+      `dados`, confere o banco (original e cópia dizendo o mesmo) e só então move os originais para
+      `guardarEm`, sem apagar nada. Destino que já tem banco: não copia nada.
     #>
     param([Parameter(Mandatory)]$Layout, [Parameter(Mandatory)]$Manifest, [Parameter(Mandatory)][string]$Version,
-        [Parameter(Mandatory)][string]$UserProfile)
+        [Parameter(Mandatory)][string]$UserProfile, [string]$SourceDir)
     $first = $Manifest.primeiraInstalacao
     $database = @($Manifest.banco.arquivos)[0]
-    $source = Resolve-DomusTemplate $first.origem @{ perfil = $UserProfile.TrimEnd('\') }
+    $source = (Get-DomusFirstInstallSource -Manifest $Manifest -UserProfile $UserProfile -SourceDir $SourceDir).Path
     $target = Join-DomusPath $Layout.Data $database
     if (Test-Path -LiteralPath $target) {
         return [pscustomobject]@{ Copied = $false; Reason = "o destino já tem banco ($target)"; Source = $source }
@@ -743,6 +807,226 @@ function Restore-DomusDatabase {
     }
 }
 
+# --- Tailscale: o acesso pelo celular (ADR-0025, itens 6 e 11) ----------------------------------
+# Todo instalador do Domus garante o Tailscale e publica o app no mesmo número da porta local
+# (https://<pc>.<tailnet>.ts.net:<porta>), nunca por cima de outro app. Porte do Stemma.
+
+function Get-DomusTailscaleExe {
+    $default = if ($env:ProgramFiles) { Join-DomusPath $env:ProgramFiles 'Tailscale' 'tailscale.exe' }
+    if ($default -and (Test-Path -LiteralPath $default)) { return $default }
+    $command = Get-Command tailscale -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($command) { return $command.Source }
+    return $null
+}
+
+function Get-DomusTailscaleOutput([string[]]$Arguments) {
+    <# A saída de um comando de leitura do Tailscale (vazia se ele não responde). #>
+    $exe = Get-DomusTailscaleExe
+    if (-not $exe) { return '' }
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try { return (@(& $exe @Arguments 2>$null) -join "`n") }
+    finally { $ErrorActionPreference = $previous }
+}
+
+function ConvertFrom-DomusTailscaleStatus {
+    <#
+      `tailscale status --json` → o estado para o instalador: needslogin | stopped | starting |
+      nohttps (o tailnet sem certificados HTTPS) | ready, com o nome HTTPS do PC e o link de login.
+    #>
+    param([Parameter(Mandatory)][AllowEmptyString()][string]$Json)
+    $status = $Json | ConvertFrom-Json
+    $self = Get-DomusField $status 'Self'
+    $dnsName = if ($self) { "$(Get-DomusField $self 'DNSName')".TrimEnd('.') } else { '' }
+    $certDomains = @(Get-DomusField $status 'CertDomains' | Where-Object { $_ })
+    $authUrl = "$(Get-DomusField $status 'AuthURL')"
+    $state = switch ("$(Get-DomusField $status 'BackendState')") {
+        'Running' { if ($certDomains.Count -gt 0) { 'ready' } else { 'nohttps' } }
+        'NeedsLogin' { 'needslogin' }
+        'NeedsMachineAuth' { 'needslogin' }
+        'NoState' { 'needslogin' }
+        'Stopped' { 'stopped' }
+        default { 'starting' }
+    }
+    $hostName = if ($certDomains.Count -gt 0) { "$($certDomains[0])" } else { $dnsName }
+    return [pscustomobject]@{ State = $state; Host = $hostName; AuthUrl = $authUrl }
+}
+
+function Get-DomusTailscaleState {
+    if (-not (Get-DomusTailscaleExe)) { return [pscustomobject]@{ State = 'missing'; Host = ''; AuthUrl = '' } }
+    $json = Get-DomusTailscaleOutput @('status', '--json')
+    if (-not $json.Trim()) { return [pscustomobject]@{ State = 'starting'; Host = ''; AuthUrl = '' } }
+    try { return ConvertFrom-DomusTailscaleStatus -Json $json }
+    catch { return [pscustomobject]@{ State = 'starting'; Host = ''; AuthUrl = '' } }
+}
+
+function Install-DomusTailscale {
+    <# O MSI oficial (versão e SHA256 fixados acima), em silêncio; o MSI é apagado no fim, instalando ou não. #>
+    param([string]$DownloadDir = (Join-DomusPath ([IO.Path]::GetTempPath()) 'domus-tailscale'))
+    New-DomusFolder $DownloadDir
+    $msi = Join-DomusPath $DownloadDir (($script:TailscaleMsiUrl -split '/')[-1])
+    try {
+        Write-DomusStep 'Baixando o Tailscale'
+        Invoke-DomusDownload -Url $script:TailscaleMsiUrl -Dest $msi
+        Assert-DomusSha256 -Path $msi -Expected $script:TailscaleMsiSha256
+        Write-DomusStep 'Instalando o Tailscale'
+        $process = Start-Process -FilePath 'msiexec.exe' -ArgumentList @('/i', "`"$msi`"", '/qn', '/norestart') -Wait -PassThru
+        if (@(0, 3010) -notcontains $process.ExitCode) { throw "A instalação do Tailscale falhou (código $($process.ExitCode))." }
+    }
+    finally { Remove-Item -LiteralPath $msi -Force -ErrorAction SilentlyContinue }
+}
+
+function Start-DomusTailscaleLogin {
+    <# `tailscale up` em segundo plano e abre no navegador a página de login que ele gerar. #>
+    $exe = Get-DomusTailscaleExe
+    if (-not $exe) { throw 'O Tailscale não está instalado.' }
+    Start-Process -FilePath $exe -ArgumentList 'up' -WindowStyle Hidden
+    $deadline = (Get-Date).AddSeconds(20)
+    do {
+        Start-Sleep -Seconds 1
+        $state = Get-DomusTailscaleState
+        if ($state.AuthUrl) { Start-Process $state.AuthUrl; return $state }
+        if ($state.State -in 'ready', 'nohttps') { return $state }
+    } while ((Get-Date) -lt $deadline)
+    return Get-DomusTailscaleState
+}
+
+function Get-DomusServeTarget([int]$Port) { return "http://127.0.0.1:$Port" }
+
+function ConvertFrom-DomusServeStatus {
+    <#
+      `tailscale serve status --json` → o que a porta HTTPS `$HttpsPort` publica: o proxy do "/",
+      '(outro)' (site que não é um proxy simples), '(outro: TCP)' (encaminhamento TCP),
+      '(desconhecido)' (saída que não é JSON) ou $null se está livre.
+    #>
+    param([AllowEmptyString()][AllowNull()][string]$Json, [Parameter(Mandatory)][int]$HttpsPort)
+    if (-not $Json -or -not $Json.Trim()) { return $null }
+    try { $status = $Json | ConvertFrom-Json }
+    catch { return '(desconhecido)' }
+    if (-not $status) { return $null }
+    $web = Get-DomusField $status 'Web'
+    if ($web) {
+        foreach ($site in $web.PSObject.Properties) {
+            if ($site.Name -notmatch ":$HttpsPort$") { continue }
+            $handlers = Get-DomusField $site.Value 'Handlers'
+            $root = if ($handlers) { Get-DomusField $handlers '/' } else { $null }
+            $proxy = if ($root) { Get-DomusField $root 'Proxy' } else { $null }
+            if ($proxy) { return "$proxy" }
+            return '(outro)'
+        }
+    }
+    $tcp = Get-DomusField $status 'TCP'
+    if ($tcp -and (Get-DomusField $tcp "$HttpsPort")) { return '(outro: TCP)' }
+    return $null
+}
+
+function Get-DomusServeJson { return Get-DomusTailscaleOutput @('serve', 'status', '--json') }
+
+function Get-DomusServePortState {
+    <# Regra única (instalar, atualizar, desinstalar): a porta no tailnet está 'free', é deste app ('ours') ou de outro ('other'). #>
+    param([AllowEmptyString()][AllowNull()][string]$Target, [Parameter(Mandatory)][int]$Port)
+    if (-not $Target) { return 'free' }
+    if ($Target -eq (Get-DomusServeTarget $Port)) { return 'ours' }
+    return 'other'
+}
+
+function Connect-DomusTailscale {
+    <#
+      Decide e liga o acesso pelo celular: com o Tailscale pronto, publica a porta do app no mesmo
+      número do tailnet, se ela estiver livre ou já for dele. Nunca falha a instalação por causa do
+      Tailscale: sem ele pronto, devolve o que `$Current` (o install.json) já tinha; com a porta de
+      outro app, fica sem endereço. Devolve {Url, ByInstaller} (ByInstaller: foi o instalador que ligou).
+    #>
+    param([Parameter(Mandatory)][int]$Port, $Current, [switch]$Skip)
+    $keep = [pscustomobject]@{ Url = $null; ByInstaller = $false }
+    if ($Current) {
+        $keep.Url = Get-DomusField $Current 'tailnet'
+        $keep.ByInstaller = [bool](Get-DomusField $Current 'serveByInstaller')
+    }
+    if ($Skip) { return $keep }
+    $state = Get-DomusTailscaleState
+    if ($state.State -ne 'ready') {
+        Write-Warning "O Tailscale não está pronto ($($state.State)): o acesso pelo celular fica como estava."
+        return $keep
+    }
+    $url = "https://$($state.Host):$Port"
+    $target = ConvertFrom-DomusServeStatus -Json (Get-DomusServeJson) -HttpsPort $Port
+    switch (Get-DomusServePortState -Target $target -Port $Port) {
+        'ours' {
+            Write-DomusStep "Já publicado no Tailscale: $url"
+            return [pscustomobject]@{ Url = $url; ByInstaller = $keep.ByInstaller }
+        }
+        'other' {
+            Write-Warning "A porta $Port do Tailscale já publica '$target', de outro app: este fica sem o endereço do celular."
+            return [pscustomobject]@{ Url = $null; ByInstaller = $false }
+        }
+    }
+    try {
+        Write-DomusStep "Publicando no Tailscale: $url"
+        Invoke-DomusNative -FilePath (Get-DomusTailscaleExe) -Arguments @('serve', '--bg', "--https=$Port", (Get-DomusServeTarget $Port)) | Out-Null
+        return [pscustomobject]@{ Url = $url; ByInstaller = $true }
+    }
+    catch {
+        Write-Warning "Não foi possível publicar no Tailscale: $($_.Exception.Message)"
+        return [pscustomobject]@{ Url = $null; ByInstaller = $false }
+    }
+}
+
+function Disable-DomusTailscaleServe {
+    <#
+      Desliga a porta no tailnet só se foi o instalador que ligou (`$Info.serveByInstaller`), se ela
+      ainda aponta para este app e se ninguém mais escuta a porta local (chame depois de remover o
+      serviço: alguém escutando é outra instalação no mesmo endereço).
+    #>
+    param([Parameter(Mandatory)][int]$Port, $Info)
+    if (-not $Info -or -not (Get-DomusField $Info 'serveByInstaller')) { return }
+    $exe = Get-DomusTailscaleExe
+    if (-not $exe) { return }
+    $target = ConvertFrom-DomusServeStatus -Json (Get-DomusServeJson) -HttpsPort $Port
+    switch (Get-DomusServePortState -Target $target -Port $Port) {
+        'free' { return }
+        'other' { Write-DomusStep "A porta $Port do Tailscale publica '$target', não este app: fica como está."; return }
+    }
+    if ((Get-DomusListeningPorts).ContainsKey($Port)) {
+        Write-DomusStep "A porta $Port continua em uso: outra instalação usa o mesmo endereço no Tailscale, que fica como está."
+        return
+    }
+    Write-DomusStep "Desligando o tailscale serve da $Port"
+    Invoke-DomusNative -FilePath $exe -Arguments @('serve', "--https=$Port", 'off') | Out-Null
+}
+
+# --- instalador (Inno Setup) ---------------------------------------------------------------
+
+function ConvertTo-DomusInnoString([string]$Value) { return '"' + $Value.Replace('"', '""') + '"' }
+
+function New-DomusInnoDefines {
+    <# O que o .iss sabe do app, como `#define` (o installer\build.ps1 grava num arquivo incluído pelo domus.iss). #>
+    param([Parameter(Mandatory)]$Manifest, [Parameter(Mandatory)][string]$Version)
+    $defines = [ordered]@{
+        AppGuid        = $Manifest.appId
+        AppId          = $Manifest.id
+        AppName        = $Manifest.nome
+        AppDescription = "$(Get-DomusField $Manifest 'descricao')"
+        AppVersion     = $Version.TrimStart('v')
+        AppService     = $Manifest.servico
+        AppPort        = $Manifest.porta
+        AppTestPort    = $Manifest.portaEnsaio
+        AppExe         = "$($Manifest.nome).exe"
+        AppHealth      = $Manifest.health
+    }
+    $lines = @('; Gerado pelo installer\build.ps1 a partir do deploy\app.json: não edite.')
+    foreach ($key in $defines.Keys) { $lines += "#define $key $(ConvertTo-DomusInnoString "$($defines[$key])")" }
+    return ($lines -join "`r`n") + "`r`n"
+}
+
+function Get-DomusFolderSizeKb {
+    <# Tamanho de uma pasta em KB (o EstimatedSize de "Adicionar ou remover programas"); 0 se não existe. #>
+    param([Parameter(Mandatory)][string]$Path)
+    if (-not (Test-Path -LiteralPath $Path)) { return 0 }
+    $bytes = (Get-ChildItem -LiteralPath $Path -Recurse -File -Force -ErrorAction SilentlyContinue | Measure-Object -Property Length -Sum).Sum
+    return [int64][math]::Ceiling([double]$bytes / 1KB)
+}
+
 # --- versões no disco, downloads e logs ------------------------------------------------------
 
 function Install-DomusVersion {
@@ -787,17 +1071,19 @@ function Remove-DomusOldInstallerLogs {
 function Switch-DomusRunningVersion {
     <# Para o serviço, aponta a configuração para `$Version` e sobe; devolve se o health respondeu com ela. #>
     param([Parameter(Mandatory)]$Layout, [Parameter(Mandatory)]$Manifest, [Parameter(Mandatory)][string]$Version,
-        [Parameter(Mandatory)][string]$Account)
+        [Parameter(Mandatory)][string]$Account, [string]$TailnetUrl)
     Stop-DomusService -ServiceId $Layout.ServiceId
-    Write-DomusServiceXml -Manifest $Manifest -Layout $Layout -Version $Version -Account $Account
+    Write-DomusServiceXml -Manifest $Manifest -Layout $Layout -Version $Version -Account $Account -TailnetUrl $TailnetUrl
     Start-DomusService -ServiceId $Layout.ServiceId
     return Wait-DomusHealth -Port $Layout.Port -Path $Manifest.health -ExpectedVersion $Version
 }
 
 function Install-DomusApp {
     <#
-      Instalação nova: porta, pastas, versão, primeira cópia dos dados, serviço, health, registro.
-      `$UserProfile` é o perfil do usuário que pediu a instalação (de onde vêm os dados).
+      Instalação nova: porta, pastas, versão, primeira cópia dos dados, Tailscale, serviço (com o
+      direito de iniciar e parar para os usuários), health, registro. `$UserProfile` é o perfil do
+      usuário que pediu a instalação (de onde vêm os dados), `$SourceDir` a pasta que ele escolheu no
+      lugar dela; `-SkipData` começa vazio e `-SkipTailscale` não mexe no Tailscale.
     #>
     param(
         [Parameter(Mandatory)]$Layout,
@@ -805,11 +1091,14 @@ function Install-DomusApp {
         [Parameter(Mandatory)][string]$PackageDir,
         [Parameter(Mandatory)][string]$UserProfile,
         [ValidateSet('virtual', 'localsystem')][string]$Account = 'virtual',
-        [string]$WinSWSource
+        [string]$WinSWSource,
+        [string]$SourceDir,
+        [switch]$SkipData,
+        [switch]$SkipTailscale
     )
     $version = Get-DomusVersionFromPackage -Manifest $Manifest -PackageDir $PackageDir
     if (Test-DomusService $Layout.ServiceId) { throw "O serviço $($Layout.ServiceId) já existe: use a atualização." }
-    $total = 6
+    $total = 7
     Enter-DomusStage 1 $total "Conferindo a porta $($Layout.Port)"
     Test-DomusPort -Port $Layout.Port
     Enter-DomusStage 2 $total 'Criando as pastas'
@@ -820,29 +1109,41 @@ function Install-DomusApp {
         Install-DomusVersion -Layout $Layout -PackageDir $PackageDir -Version $version | Out-Null
     }
     Enter-DomusStage 4 $total 'Trazendo os dados'
-    $copy = Copy-DomusFirstInstallData -Layout $Layout -Manifest $Manifest -Version $version -UserProfile $UserProfile
+    if ($SkipData) { $copy = [pscustomobject]@{ Copied = $false; Reason = 'começa vazio, como pedido' } }
+    else { $copy = Copy-DomusFirstInstallData -Layout $Layout -Manifest $Manifest -Version $version -UserProfile $UserProfile -SourceDir $SourceDir }
     if (-not $copy.Copied) { Write-DomusStep "Dados não copiados: $($copy.Reason)" }
+    # o endereço do celular entra no serviço: o serve é ligado antes de subir (sem o app, ele só espera)
+    Enter-DomusStage 5 $total 'Acesso pelo celular (Tailscale)'
+    $tailscale = Connect-DomusTailscale -Port $Layout.Port -Skip:$SkipTailscale
     try {
-        Enter-DomusStage 5 $total 'Registrando o serviço'
-        Install-DomusService -Layout $Layout -Manifest $Manifest -Version $version -Account $Account -WinSWSource $WinSWSource
-        Set-DomusInstallInfo -Layout $Layout -Values @{ versao = $version; anterior = $null; conta = $Account; instaladoEm = (Get-Date).ToString('o') }
-        Enter-DomusStage 6 $total 'Subindo'
+        Enter-DomusStage 6 $total 'Registrando o serviço'
+        Install-DomusService -Layout $Layout -Manifest $Manifest -Version $version -Account $Account -WinSWSource $WinSWSource `
+            -TailnetUrl $tailscale.Url
+        Grant-DomusStartStop -ServiceId $Layout.ServiceId
+        Set-DomusInstallInfo -Layout $Layout -Values @{ versao = $version; anterior = $null; conta = $Account; instaladoEm = (Get-Date).ToString('o')
+            tailnet = $tailscale.Url; serveByInstaller = $tailscale.ByInstaller
+        }
+        Enter-DomusStage 7 $total 'Subindo'
         Start-DomusService -ServiceId $Layout.ServiceId
         $ok = Wait-DomusHealth -Port $Layout.Port -Path $Manifest.health -ExpectedVersion $version
         $failure = $null
     }
     catch { $ok = $false; $failure = $_.Exception.Message }
     if (-not $ok) {
-        # desfaz o serviço para a próxima tentativa começar do zero; os dados já copiados ficam
+        # desfaz o serviço e o serve para a próxima tentativa começar do zero; os dados já copiados ficam
         try { Uninstall-DomusService -Layout $Layout } catch { Write-Warning "Não foi possível remover o serviço: $($_.Exception.Message)" }
+        try { Disable-DomusTailscaleServe -Port $Layout.Port -Info ([pscustomobject]@{ serveByInstaller = $tailscale.ByInstaller }) }
+        catch { Write-Warning "Não foi possível desligar o tailscale serve: $($_.Exception.Message)" }
         if (Test-Path -LiteralPath $Layout.InstallInfo) { Remove-Item -LiteralPath $Layout.InstallInfo -Force }
         $kept = if ($copy.Copied) { " Os dados já estão em $($Layout.Data); os originais, em $(Get-DomusField $copy 'Kept')." } else { '' }
         $reason = if ($failure) { " ($failure)" } else { '' }
         throw "$($Manifest.nome) não respondeu depois de instalar$reason; o serviço foi removido. Veja os logs em $($Layout.Logs).$kept"
     }
-    Register-DomusApp -Layout $Layout -Manifest $Manifest -Version $version
+    Register-DomusApp -Layout $Layout -Manifest $Manifest -Version $version -TailnetUrl $tailscale.Url
     Complete-DomusProgress
-    return [pscustomobject]@{ Version = $version; Url = "http://127.0.0.1:$($Layout.Port)/"; DataCopied = $copy.Copied }
+    return [pscustomobject]@{ Version = $version; Url = "http://localhost:$($Layout.Port)/"; TailnetUrl = $tailscale.Url
+        DataCopied = $copy.Copied; DataKept = Get-DomusField $copy 'Kept'
+    }
 }
 
 function Update-DomusVersion {
@@ -850,22 +1151,25 @@ function Update-DomusVersion {
       Atualização (ADR-0025, item 6): versão nova em `versoes\` → para → backup do banco → aponta
       para a nova → sobe → espera o health com a versão nova. Na falha (ou com -SimulateFailure):
       restaura o banco, volta para a anterior, sobe, apaga a versão nova e falha. A mais velha sai
-      só depois do sucesso; `downloads` é esvaziada no fim, com sucesso ou não.
+      só depois do sucesso; `downloads` é esvaziada no fim, com sucesso ou não. Antes de parar, confere
+      o acesso pelo celular (liga o `serve` se ainda não existe; `-SkipTailscale` não mexe) e o direito
+      de iniciar e parar dos usuários: é assim que uma instalação mais velha ganha os dois.
     #>
     param([Parameter(Mandatory)]$Layout, [Parameter(Mandatory)]$Manifest, [Parameter(Mandatory)][string]$PackageDir,
-        [switch]$SimulateFailure)
+        [switch]$SimulateFailure, [switch]$SkipTailscale)
     $info = Get-DomusInstallInfo -Layout $Layout
     if (-not $info) { throw "$($Manifest.nome) não está instalado em $($Layout.Root)." }
     $from = "$($info.versao)"
     $to = Get-DomusVersionFromPackage -Manifest $Manifest -PackageDir $PackageDir
     if ($to -eq $from) { throw "A versão $to já está no ar." }
     $account = "$($info.conta)"
-    $total = 5
+    $total = 6
     $copied = $false
     $stopped = $false
     $backup = $null
     $ok = $false
     $failure = $null
+    $tailnet = Get-DomusField $info 'tailnet'
     try {
         try {
             Enter-DomusStage 1 $total "Copiando a versão $to"
@@ -874,23 +1178,29 @@ function Update-DomusVersion {
             if (Test-Path -LiteralPath $dir) { Remove-Item -LiteralPath $dir -Recurse -Force }
             Install-DomusVersion -Layout $Layout -PackageDir $PackageDir -Version $to | Out-Null
             $copied = $true
-            Enter-DomusStage 2 $total 'Parando e guardando o banco'
+            Enter-DomusStage 2 $total 'Acesso pelo celular (Tailscale)'
+            $tailscale = Connect-DomusTailscale -Port $Layout.Port -Current $info -Skip:$SkipTailscale
+            $tailnet = $tailscale.Url
+            # gravado já: o serve independe da versão, e a volta usa o mesmo endereço
+            Set-DomusInstallInfo -Layout $Layout -Values @{ tailnet = $tailnet; serveByInstaller = $tailscale.ByInstaller }
+            Grant-DomusStartStop -ServiceId $Layout.ServiceId
+            Enter-DomusStage 3 $total 'Parando e guardando o banco'
             $stopped = $true
             Stop-DomusService -ServiceId $Layout.ServiceId
             $backup = Backup-DomusDatabase -Layout $Layout -Manifest $Manifest -FromVersion $from
-            Enter-DomusStage 3 $total "Subindo a versão $to"
-            $ok = Switch-DomusRunningVersion -Layout $Layout -Manifest $Manifest -Version $to -Account $account
+            Enter-DomusStage 4 $total "Subindo a versão $to"
+            $ok = Switch-DomusRunningVersion -Layout $Layout -Manifest $Manifest -Version $to -Account $account -TailnetUrl $tailnet
             if ($SimulateFailure) { Write-DomusStep 'Falha simulada (-SimulateFailure)'; $ok = $false }
         }
         catch { $ok = $false; $failure = $_.Exception.Message }
         if (-not $ok) {
             $back = $false
             if ($stopped) {
-                Enter-DomusStage 4 $total "Voltando para a $from"
+                Enter-DomusStage 5 $total "Voltando para a $from"
                 try {
                     Stop-DomusService -ServiceId $Layout.ServiceId
                     if ($backup) { Restore-DomusDatabase -Layout $Layout -Manifest $Manifest -BackupDir $backup }
-                    $back = Switch-DomusRunningVersion -Layout $Layout -Manifest $Manifest -Version $from -Account $account
+                    $back = Switch-DomusRunningVersion -Layout $Layout -Manifest $Manifest -Version $from -Account $account -TailnetUrl $tailnet
                 }
                 catch { Write-Warning "A volta para a $from falhou: $($_.Exception.Message)" }
             }
@@ -903,13 +1213,13 @@ function Update-DomusVersion {
             }
             throw "A versão $to não subiu$reason; voltou para a $from, com o banco de antes."
         }
-        Enter-DomusStage 4 $total 'Registrando'
+        Enter-DomusStage 5 $total 'Registrando'
         Set-DomusInstallInfo -Layout $Layout -Values @{ versao = $to; anterior = $from; atualizadoEm = (Get-Date).ToString('o') }
-        Register-DomusApp -Layout $Layout -Manifest $Manifest -Version $to
-        Enter-DomusStage 5 $total 'Limpando versões antigas'
+        Register-DomusApp -Layout $Layout -Manifest $Manifest -Version $to -TailnetUrl $tailnet
+        Enter-DomusStage 6 $total 'Limpando versões antigas'
         Remove-DomusOldVersions -Layout $Layout -Current $to -Previous $from
         Complete-DomusProgress
-        return [pscustomobject]@{ From = $from; Version = $to }
+        return [pscustomobject]@{ From = $from; Version = $to; Url = "http://localhost:$($Layout.Port)/"; TailnetUrl = $tailnet }
     }
     finally { Clear-DomusDownloads -Layout $Layout }
 }
@@ -933,20 +1243,28 @@ function Invoke-DomusRollback {
     $saved = Backup-DomusDatabase -Layout $Layout -Manifest $Manifest -FromVersion $from -Root (Join-DomusPath $Layout.Data 'backups' 'antes-de-voltar')
     Write-DomusStep "O banco de agora (versão $from) foi guardado em $saved"
     Restore-DomusDatabase -Layout $Layout -Manifest $Manifest -BackupDir $backup[0].FullName
-    if (-not (Switch-DomusRunningVersion -Layout $Layout -Manifest $Manifest -Version $to -Account "$($info.conta)")) {
+    $tailnet = Get-DomusField $info 'tailnet'
+    if (-not (Switch-DomusRunningVersion -Layout $Layout -Manifest $Manifest -Version $to -Account "$($info.conta)" -TailnetUrl $tailnet)) {
         throw "A versão $to não respondeu depois de voltar: veja os logs em $($Layout.Logs)."
     }
     Set-DomusInstallInfo -Layout $Layout -Values @{ versao = $to; anterior = $null; voltouDe = $from; atualizadoEm = (Get-Date).ToString('o') }
-    Register-DomusApp -Layout $Layout -Manifest $Manifest -Version $to
+    Register-DomusApp -Layout $Layout -Manifest $Manifest -Version $to -TailnetUrl $tailnet
     return [pscustomobject]@{ From = $from; Version = $to }
 }
 
 function Uninstall-DomusApp {
-    <# Remove o serviço, o registro e o programa; com -RemoveData, também os dados. #>
-    param([Parameter(Mandatory)]$Layout, [switch]$RemoveData)
+    <#
+      Remove o serviço, o `serve` que o instalador ligou, o registro e o programa; com -RemoveData,
+      também os dados. -KeepRoot deixa a pasta do programa para o desinstalador do instalador, que
+      roda de dentro dela e apaga o resto no fim.
+    #>
+    param([Parameter(Mandatory)]$Layout, [switch]$RemoveData, [switch]$KeepRoot)
+    $info = Get-DomusInstallInfo -Layout $Layout
     Uninstall-DomusService -Layout $Layout
+    try { Disable-DomusTailscaleServe -Port $Layout.Port -Info $info }
+    catch { Write-Warning "Não foi possível desligar o tailscale serve: $($_.Exception.Message)" }
     Unregister-DomusApp -Layout $Layout
-    if (Test-Path -LiteralPath $Layout.Root) {
+    if (-not $KeepRoot -and (Test-Path -LiteralPath $Layout.Root)) {
         Write-DomusStep "Apagando $($Layout.Root)"
         Remove-Item -LiteralPath $Layout.Root -Recurse -Force
     }

@@ -1,0 +1,13 @@
+{
+  "Version": "1.102.4-t3caf7d9e7-g084ee3b64",
+  "BackendState": "Stopped",
+  "AuthURL": "",
+  "Self": {
+    "HostName": "pc",
+    "DNSName": "pc.tailnet.ts.net.",
+    "Online": false
+  },
+  "CertDomains": [
+    "pc.tailnet.ts.net"
+  ]
+}
