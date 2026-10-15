@@ -143,16 +143,26 @@ function Get-DomusLayout {
       Onde fica cada coisa do app. Padrão: `Program Files\Domus\<Nome>` (programa) e
       `ProgramData\Domus\<Nome>` (dados), com o registro em `ProgramData\Domus\apps\<servico>.json`.
       O ensaio passa outras raízes, outro serviço e outra porta; o registro dele fica ao lado dos
-      dados do ensaio, para não se misturar com o da instalação real.
+      dados do ensaio, para não se misturar com o da instalação real. Com -FromInstallInfo, o que não
+      foi passado (serviço, porta, dados) vem do install.json da raiz, se existir: é como o
+      desinstalador, que só sabe a raiz, acha um ensaio.
     #>
     param(
         [Parameter(Mandatory)]$Manifest,
         [string]$Root,
         [string]$DataRoot,
         [string]$ServiceId,
-        [int]$Port
+        [int]$Port,
+        [switch]$FromInstallInfo
     )
     if (-not $Root) { $Root = Join-DomusPath $env:ProgramFiles 'Domus' $Manifest.nome }
+    $infoPath = Join-DomusPath ([IO.Path]::GetFullPath($Root)) 'install.json'
+    if ($FromInstallInfo -and (Test-Path -LiteralPath $infoPath)) {
+        $info = Get-Content -LiteralPath $infoPath -Raw -Encoding UTF8 | ConvertFrom-Json
+        if (-not $DataRoot) { $DataRoot = Get-DomusField $info 'dados' }
+        if (-not $ServiceId) { $ServiceId = Get-DomusField $info 'servico' }
+        if (-not $Port) { $Port = [int](Get-DomusField $info 'porta') }
+    }
     if (-not $DataRoot) { $DataRoot = Join-DomusPath $env:ProgramData 'Domus' $Manifest.nome }
     if (-not $ServiceId) { $ServiceId = $Manifest.servico }
     if (-not $Port) { $Port = [int]$Manifest.porta }
@@ -1162,6 +1172,9 @@ function Update-DomusVersion {
     $from = "$($info.versao)"
     $to = Get-DomusVersionFromPackage -Manifest $Manifest -PackageDir $PackageDir
     if ($to -eq $from) { throw "A versão $to já está no ar." }
+    if ((ConvertTo-DomusVersion $to) -lt (ConvertTo-DomusVersion $from)) {
+        throw "A versão $to é mais velha que a no ar ($from): uma migração da $from pode ter mudado o banco. Para voltar, use a volta de versão."
+    }
     $account = "$($info.conta)"
     $total = 6
     $copied = $false

@@ -71,7 +71,8 @@ if ($Root) { $layoutArgs.Root = $Root }
 if ($DataRoot) { $layoutArgs.DataRoot = $DataRoot }
 if ($ServiceId) { $layoutArgs.ServiceId = $ServiceId }
 if ($Port) { $layoutArgs.Port = $Port }
-$layout = Get-DomusLayout @layoutArgs
+# uma instalação existente diz o próprio serviço, porta e dados (o desinstalador só sabe a raiz)
+$layout = Get-DomusLayout @layoutArgs -FromInstallInfo:($Mode -ne 'Install')
 Set-DomusProgressProtocol (-not $Console)
 
 $transcript = Join-Path $env:TEMP ("instalador-{0}-{1}.log" -f (Get-Date).ToString('yyyyMMdd-HHmmss'), $Mode.ToLowerInvariant())
@@ -94,6 +95,7 @@ try {
             Write-Result 'portuse' "$problem"
             Write-Result 'root' $layout.Root
             Write-Result 'dataroot' $layout.DataRoot
+            Write-Result 'registration' $layout.Registration
             Write-Result 'tailnet' $(if ($info) { "$(Get-DomusField $info 'tailnet')" } else { '' })
             if (-not $SkipTailscale) {
                 $tailscale = Get-DomusTailscaleState

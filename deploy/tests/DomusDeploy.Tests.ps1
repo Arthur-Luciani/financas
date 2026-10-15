@@ -141,6 +141,19 @@ Describe 'Get-DomusLayout' {
         $layout.Port | Should -Be 7339
     }
 
+    It 'o layout de uma instalação existente sai do install.json dela (o desinstalador só sabe a raiz)' {
+        $ensaio = Get-DomusLayout -Manifest (New-TestManifest) -Root (Join-Path $TestDrive 'ens\Programa') `
+            -DataRoot (Join-Path $TestDrive 'ens\Dados\Exemplo') -ServiceId 'exemplo-ensaio' -Port 7339
+        Set-DomusInstallInfo -Layout $ensaio -Values @{ versao = '1.0.0' }
+
+        $found = Get-DomusLayout -Manifest (New-TestManifest) -Root (Join-Path $TestDrive 'ens\Programa') -FromInstallInfo
+
+        $found.ServiceId | Should -Be 'exemplo-ensaio'
+        $found.Port | Should -Be 7339
+        $found.DataRoot | Should -Be $ensaio.DataRoot
+        $found.Registration | Should -Be $ensaio.Registration
+    }
+
     It 'grava e lê o install.json' {
         $layout = New-TestLayout
         Get-DomusInstallInfo -Layout $layout | Should -BeNullOrEmpty
@@ -646,6 +659,13 @@ Describe 'Update-DomusVersion' {
 
     It 'recusa a versão que já está no ar' {
         { Update-DomusVersion -Layout $layout -Manifest $manifest -PackageDir (New-TestPackage '1.0.0') } | Should -Throw '*já está*'
+    }
+
+    It 'recusa uma versão mais velha que a no ar (uma migração da no ar pode ter mudado o banco)' {
+        Update-DomusVersion -Layout $layout -Manifest $manifest -PackageDir (New-TestPackage '1.0.2') | Out-Null
+
+        { Update-DomusVersion -Layout $layout -Manifest $manifest -PackageDir (New-TestPackage '1.0.1') } | Should -Throw '*mais velha*'
+        Get-RunningVersion | Should -Be '1.0.2'
     }
 
     It 'voltar versão: a anterior com o banco de antes da atualização' {
