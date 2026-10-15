@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.1.0](https://github.com/Arthur-Luciani/financas/compare/v1.0.0...v1.1.0) (2026-10-15)
+
+
+### Features
+
+* Cofre como serviço do Windows (I1) ([#19](https://github.com/Arthur-Luciani/financas/issues/19)) ([933dc32](https://github.com/Arthur-Luciani/financas/commit/933dc3227fbd045a74e23491aed44281d633f19c))
+* instalador e bandeja do Cofre (I2) ([#21](https://github.com/Arthur-Luciani/financas/issues/21)) ([67b75a6](https://github.com/Arthur-Luciani/financas/commit/67b75a65fad2b323dc6313b7b34cbfd18cd0d2ea))
+
+
+### Bug Fixes
+
+* ensaio paralelo não derruba mais a instalação real (I2) ([#50](https://github.com/Arthur-Luciani/financas/issues/50)) ([445cffc](https://github.com/Arthur-Luciani/financas/commit/445cffc77e10b4c7a762bc3288c48e0fc9c829f7))
+
 ## [1.0.0](https://github.com/Arthur-Luciani/financas/compare/v0.1.0...v1.0.0) (2026-10-12)
 
 
