@@ -11,7 +11,7 @@ sessões: [prompt-de-sessao.md](prompt-de-sessao.md).
 | Plano | Épico | Pasta | Depende de | Status |
 |---|---|---|---|---|
 | Reescrita: livro em partida dobrada (R0 a R7, v1.0.0) | — (antes das issues) | [reescrita/](reescrita/README.md) | — | ✅ |
-| O Cofre instalado: serviço, instalador, bandeja e atualização pelo app (ADR-0025) | [#22](https://github.com/Arthur-Luciani/financas/issues/22) | [instalacao/](instalacao/README.md) | — | 🟡 I1 ✅, I2 🟡 (falta o ensaio, [#25](https://github.com/Arthur-Luciani/financas/issues/25)), I3 ⬜ |
+| O Cofre instalado: serviço, instalador, bandeja e atualização pelo app (ADR-0025) | [#22](https://github.com/Arthur-Luciani/financas/issues/22) | [instalacao/](instalacao/README.md) | — | 🟡 I1 ✅, I2 ✅, I3 ⬜ |
 | O Cofre no celular: PWA pelo Tailscale (ADR-0023) | [#23](https://github.com/Arthur-Luciani/financas/issues/23) | [mobile/](mobile/README.md) | instalação (I1, I2) | ⬜ |
 | Modo demonstração (ADR-0024) | [#24](https://github.com/Arthur-Luciani/financas/issues/24) | [demo/](demo/README.md) | instalação (I2) | ⬜ |
 

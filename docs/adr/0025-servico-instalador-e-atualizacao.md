@@ -187,7 +187,10 @@ C:\ProgramData\Domus\
   subida. O Stemma guardava esse estado no banco. Aqui ele fica num arquivo para manter o banco do
   livro sem tabelas do instalador: é estado da máquina, não do domínio.
 - O serviço dispara a tarefa (`schtasks /run`). Isso exige que a conta virtual possa executar essa
-  tarefa (ACE no descritor de segurança dela), e é verificado no início da I3.
+  tarefa (ACE no descritor de segurança dela), e é verificado no início da I3. Verificado no ensaio da
+  I2 (2026-10-15): com `GR`/`GX` para o SID do serviço no DACL da tarefa, a conta virtual roda a tarefa
+  SYSTEM por `schtasks /run`; sem a ACE, "Acesso negado". O plano B (tarefa a cada minuto que reage a
+  um `pedido.json`) não é necessário.
 - **Consulta**: `GET /api/sistema/atualizacao` (contexto `boot`), com cache de 6 h em memória. Só
   conta como novidade a release que já tem o instalador anexado. Falha vira
   `check: "indisponivel"` e nunca 500. As notas juntam as releases entre a versão atual e a nova.
