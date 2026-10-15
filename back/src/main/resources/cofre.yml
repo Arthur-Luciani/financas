@@ -71,6 +71,13 @@ spring:
     name: cofre
   lifecycle:
     timeout-per-shutdown-phase: 20s
+  # Parar o serviço (uma atualização pelo app, a bandeja) espera também a sincronização agendada em
+  # andamento, e não só as requisições; dentro do stoptimeout de 30 s do WinSW.
+  task:
+    scheduling:
+      shutdown:
+        await-termination: true
+        await-termination-period: 20s
   flyway:
     enabled: true
     locations: classpath:db/cofre

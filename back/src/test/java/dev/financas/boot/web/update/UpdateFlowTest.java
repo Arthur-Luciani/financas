@@ -173,6 +173,29 @@ class UpdateFlowTest extends FlowTest {
 	}
 
 	@Test
+	void aNewReleaseStillWithoutTheInstallerIsAskedAgainInFiveMinutes() {
+		GITHUB.release(minor(1).tag(), false, false, "* nova", "app.jar");
+		assertThat(status().get("available").isNull()).isTrue();
+
+		// o job do instalador anexou o .exe e o .sha256
+		GITHUB.reset();
+		GITHUB.publish(minor(1).tag(), "* nova");
+		clock.advance(Duration.ofMinutes(6));
+
+		assertThat(status().get("available").asString()).isEqualTo(minor(1).toString());
+	}
+
+	@Test
+	void aRequestForTheVersionNowRunningIsDoneEvenWithoutResult() throws IOException {
+		// a versão nova já subiu e a tarefa ainda não gravou o resultado (ou foi instalada à mão)
+		Files.createDirectories(updateDir.resolve("estado"));
+		Files.writeString(updateDir.resolve("estado").resolve("pedido.json"),
+				"{\"versao\":\"%s\",\"pedidoEm\":\"%s\"}".formatted(current, clock.instant()));
+
+		assertThat(status().get("state").asString()).isEqualTo("IDLE");
+	}
+
+	@Test
 	void updatingWritesTheRequestAndStartsTheTask() throws IOException {
 		GITHUB.publish(minor(1).tag(), "* nova");
 

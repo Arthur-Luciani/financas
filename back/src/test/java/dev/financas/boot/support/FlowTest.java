@@ -38,7 +38,7 @@ import dev.financas.boot.CofreApplication;
 @SpringBootTest(classes = CofreApplication.class, webEnvironment = WebEnvironment.RANDOM_PORT,
 		properties = { CofreApplication.CONFIG, FlowTest.NO_SYNC, FlowTest.NO_CREDENTIALS_FILE, FlowTest.NO_CLIENT_ID,
 				FlowTest.NO_CLIENT_SECRET, FlowTest.NO_PLUGGY, FlowTest.NO_DAILY_BACKUP, FlowTest.NO_UPDATE,
-				FlowTest.NO_UPDATE_TOKEN, FlowTest.NO_UPDATE_TASK, FlowTest.NO_GITHUB })
+				FlowTest.NO_UPDATE_TOKEN, FlowTest.NO_UPDATE_TASK, FlowTest.NO_UPDATE_STATE, FlowTest.NO_GITHUB })
 @DirtiesContext(classMode = ClassMode.AFTER_CLASS)
 public abstract class FlowTest {
 
@@ -71,6 +71,9 @@ public abstract class FlowTest {
 	public static final String NO_UPDATE_TOKEN = "cofre.update.token-file=target/sem-token-github.properties";
 
 	public static final String NO_UPDATE_TASK = "cofre.update.task=";
+
+	/** Nem o pedido e o resultado da máquina (~/.financas/atualizacao). */
+	public static final String NO_UPDATE_STATE = "cofre.update.state-dir=target/sem-estado-atualizacao";
 
 	public static final String NO_GITHUB = "cofre.update.api-base-url=http://127.0.0.1:9";
 

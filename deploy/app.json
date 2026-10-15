@@ -27,6 +27,7 @@
     "--cofre.acesso.tailnet-url={tailnet}",
     "--cofre.update.enabled=true",
     "--cofre.update.repository={repositorio}",
+    "--cofre.update.installer-prefix={nome}-Setup-",
     "--cofre.update.token-file={dados}\\atualizacao.properties",
     "--cofre.update.state-dir={atualizacao}",
     "--cofre.update.task={tarefaAtualizar}",

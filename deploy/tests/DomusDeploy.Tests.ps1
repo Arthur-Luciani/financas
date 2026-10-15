@@ -1193,6 +1193,8 @@ Describe 'Atualização pelo app: manifesto, layout e registro' {
         $arguments | Should -Contain "--cofre.update.task=$($layout.UpdateTaskFull)"
         $arguments | Should -Contain "--cofre.update.token-file=$($layout.TokenFile)"
         $arguments | Should -Contain "--cofre.update.repository=$($layout.Repository)"
+        # o mesmo nome que o build dá ao instalador e que a tarefa procura na release
+        $arguments | Should -Contain "--cofre.update.installer-prefix=$($manifest.nome)-Setup-"
     }
 
     It 'repositório, api e tela são conferidos' {
@@ -1471,6 +1473,40 @@ Describe 'Invoke-DomusAppUpdate' {
 
         Should -Invoke -ModuleName DomusDeploy Get-DomusReleaseInstaller -Times 0 -Exactly
         Test-Path -LiteralPath $local | Should -BeTrue
+    }
+
+    It 'o resultado do instalador fica em downloads (só administradores), não na pasta do serviço' {
+        Invoke-DomusAppUpdate -Layout $layout -Manifest $manifest | Out-Null
+
+        ($state.arguments | Where-Object { $_ -like '/RESULTFILE=*' }) | Should -Be "/RESULTFILE=`"$($layout.Downloads)\instalador.txt`""
+        Test-Path -LiteralPath (Join-Path $layout.Updates 'instalador.txt') | Should -BeFalse
+    }
+
+    It 'a pasta do serviço virou junção: não segue, não roda nada e não grava pelo link' {
+        $target = Join-Path $TestDrive 'alvo-da-juncao'
+        New-Item -ItemType Directory -Force -Path $target | Out-Null
+        [IO.File]::WriteAllText((Join-Path $target 'pedido.json'), '{"versao":"1.2.0","pedidoEm":"2026-10-15T12:00:00Z"}')
+        Remove-Item -LiteralPath $layout.Updates -Recurse -Force
+        New-Item -ItemType Junction -Path $layout.Updates -Target $target | Out-Null
+
+        $result = Invoke-DomusAppUpdate -Layout $layout -Manifest $manifest -WarningAction SilentlyContinue
+
+        $result.Ok | Should -BeFalse
+        $result.Reason | Should -Match 'link ou uma junção'
+        Should -Invoke -ModuleName DomusDeploy Invoke-DomusInstaller -Times 0 -Exactly
+        Test-Path -LiteralPath (Join-Path $target 'resultado.json') | Should -BeFalse
+        (Get-Item -LiteralPath $layout.Updates).Delete()
+    }
+
+    It 'um link no lugar do resultado é apagado, e o destino fica intacto' {
+        $victim = Join-Path $TestDrive 'vitima.txt'
+        Set-Content -LiteralPath $victim -Value 'intacto'
+        New-Item -ItemType HardLink -Path $layout.UpdateResult -Target $victim -ErrorAction SilentlyContinue | Out-Null
+
+        Invoke-DomusAppUpdate -Layout $layout -Manifest $manifest | Out-Null
+
+        Get-Content -LiteralPath $victim | Should -Be 'intacto'
+        (Get-Content -LiteralPath $layout.UpdateResult -Raw -Encoding UTF8 | ConvertFrom-Json).ok | Should -BeTrue
     }
 
     It 'o resultado do instalador: ok|versão ou erro|motivo' {

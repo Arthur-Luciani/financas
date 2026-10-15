@@ -5,7 +5,8 @@ import java.time.Instant;
 import java.util.Optional;
 
 /**
- * Em que pé está a atualização, pelo pedido (do app) e pelo resultado (da tarefa). Um pedido sem o
+ * Em que pé está a atualização, pelo pedido (do app), pelo resultado (da tarefa) e pela versão no ar.
+ * Um pedido de versão que já está no ar está resolvido. Um pedido sem o
  * seu resultado está em andamento até o limite da tarefa (30 min); depois, falhou (o PC pode ter
  * desligado no meio). O resultado do pedido o encerra: certo, nada em andamento; errado, falhou com
  * o motivo, até o próximo pedido.
@@ -21,8 +22,14 @@ public record UpdateProgress(State state, Optional<String> reason, Optional<Upda
 		IDLE, RUNNING, FAILED
 	}
 
-	public static UpdateProgress of(Optional<UpdateRequest> request, Optional<UpdateResult> result, Instant now) {
-		if (request.isEmpty()) {
+	/**
+	 * @param current a versão no ar ({@code null} se não se sabe, como no desenvolvimento): um pedido
+	 *                de versão igual ou abaixo dela está resolvido (a nova já subiu e a tarefa ainda vai
+	 *                gravar o resultado, ou ela foi instalada à mão depois de uma falha)
+	 */
+	public static UpdateProgress of(Optional<UpdateRequest> request, Optional<UpdateResult> result, AppVersion current,
+			Instant now) {
+		if (request.isEmpty() || (current != null && request.get().version().compareTo(current) <= 0)) {
 			return new UpdateProgress(State.IDLE, Optional.empty(), result);
 		}
 		UpdateRequest asked = request.get();

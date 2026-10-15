@@ -22,8 +22,10 @@ class UpdateProgressTest {
 
 	private static final UpdateRequest REQUEST = new UpdateRequest(V2, ASKED);
 
+	private static final AppVersion V1 = AppVersion.parse("1.1.0");
+
 	private static UpdateProgress at(Optional<UpdateRequest> request, Optional<UpdateResult> result, Duration later) {
-		return UpdateProgress.of(request, result, ASKED.plus(later));
+		return UpdateProgress.of(request, result, V1, ASKED.plus(later));
 	}
 
 	@Test
@@ -82,6 +84,26 @@ class UpdateProgressTest {
 
 		assertThat(progress.state()).isEqualTo(State.IDLE);
 		assertThat(progress.last()).contains(ok);
+	}
+
+	@Test
+	void aRequestForTheVersionAlreadyRunningIsDone() {
+		// a nova já subiu e a tarefa ainda não gravou o resultado, ou a versão foi instalada à mão depois
+		// de uma falha: nada em andamento, nada falhou
+		UpdateResult failed = UpdateResult.failed(V2, "SHA256 não confere", ASKED, ASKED.plusSeconds(60));
+
+		assertThat(UpdateProgress.of(Optional.of(REQUEST), Optional.empty(), V2, ASKED.plusSeconds(30)).state())
+			.isEqualTo(State.IDLE);
+		assertThat(UpdateProgress.of(Optional.of(REQUEST), Optional.of(failed), V2, ASKED.plus(Duration.ofDays(2))).state())
+			.isEqualTo(State.IDLE);
+		assertThat(UpdateProgress.of(Optional.of(REQUEST), Optional.empty(), AppVersion.parse("1.3.0"), ASKED.plus(Duration.ofHours(1))).state())
+			.isEqualTo(State.IDLE);
+	}
+
+	@Test
+	void withAnUnknownCurrentVersionTheFilesDecide() {
+		assertThat(UpdateProgress.of(Optional.of(REQUEST), Optional.empty(), null, ASKED.plusSeconds(30)).state())
+			.isEqualTo(State.RUNNING);
 	}
 
 	@Test

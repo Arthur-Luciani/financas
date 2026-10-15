@@ -2,6 +2,8 @@ package dev.financas.boot.infra.update;
 
 import java.io.IOException;
 import java.nio.charset.Charset;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.concurrent.TimeUnit;
 
 import org.springframework.stereotype.Component;
@@ -15,6 +17,8 @@ import dev.financas.boot.application.update.UpdateLauncher;
  */
 @Component
 class SchtasksUpdateLauncher implements UpdateLauncher {
+
+	static final long TIMEOUT_SECONDS = 30;
 
 	private final UpdateProperties properties;
 
@@ -32,17 +36,21 @@ class SchtasksUpdateLauncher implements UpdateLauncher {
 		if (!available()) {
 			throw new IllegalStateException("sem a tarefa de atualização");
 		}
-		ProcessBuilder builder = new ProcessBuilder(properties.schtasksBin(), "/run", "/tn", properties.task())
-			.redirectErrorStream(true);
+		Path output = null;
 		try {
-			Process process = builder.start();
-			byte[] output = process.getInputStream().readAllBytes();
-			if (!process.waitFor(30, TimeUnit.SECONDS)) {
+			// a saída vai para um arquivo: ler o pipe antes de esperar travaria sem prazo
+			output = Files.createTempFile("schtasks-", ".txt");
+			Process process = new ProcessBuilder(properties.schtasksBin(), "/run", "/tn", properties.task())
+				.redirectErrorStream(true)
+				.redirectOutput(output.toFile())
+				.start();
+			if (!process.waitFor(TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
 				process.destroyForcibly();
-				throw new IllegalStateException("o schtasks não respondeu em 30 s");
+				throw new IllegalStateException("o schtasks não respondeu em " + TIMEOUT_SECONDS + " s");
 			}
 			if (process.exitValue() != 0) {
-				String text = new String(output, Charset.forName(System.getProperty("native.encoding", "UTF-8")))
+				String text = new String(Files.readAllBytes(output),
+						Charset.forName(System.getProperty("native.encoding", "UTF-8")))
 					.strip();
 				throw new IllegalStateException("o schtasks terminou com o código " + process.exitValue()
 						+ (text.isEmpty() ? "" : " (" + text + ")"));
@@ -54,6 +62,16 @@ class SchtasksUpdateLauncher implements UpdateLauncher {
 		catch (InterruptedException e) {
 			Thread.currentThread().interrupt();
 			throw new IllegalStateException("interrompido esperando o schtasks", e);
+		}
+		finally {
+			if (output != null) {
+				try {
+					Files.deleteIfExists(output);
+				}
+				catch (IOException e) {
+					// fica no tmp do serviço, que é limpo a cada subida
+				}
+			}
 		}
 	}
 }

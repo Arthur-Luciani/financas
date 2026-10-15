@@ -79,8 +79,8 @@ atualiza com um toque (ADR-0025, item 8):
   v1.3.0…** (abre o Cofre no aviso). Ele consulta as releases ao abrir e a cada 30 min, mas o GitHub só
   é perguntado a cada 6 h (uma falha, a cada 5 min): uma release recém-publicada pode levar até 6 h para
   aparecer, ou aparece logo depois de reiniciar o serviço. Só conta a release que já tem o
-  `Cofre-Setup-vX.Y.Z.exe` e o `.sha256` anexados (o job do instalador termina minutos depois dela);
-  rascunho e pré-release não contam.
+  `Cofre-Setup-vX.Y.Z.exe` e o `.sha256` anexados (o job do instalador termina minutos depois dela, e
+  enquanto ele não termina o GitHub é perguntado de novo a cada 5 min); rascunho e pré-release não contam.
 - **Ver** abre o painel: a versão no ar → a nova e as notas de todas as versões entre as duas.
   **Atualizar** grava o pedido (`atualizacao\pedido.json`, só a versão) e dispara a tarefa
   `\Domus\Cofre\Atualizar` (SYSTEM). Se o Pluggy estiver sincronizando, espera até 2 min antes.
@@ -91,7 +91,7 @@ atualiza com um toque (ADR-0025, item 8):
 - **Na tela**: "Atualizando o Cofre… volta em instantes" (~1 min fora do ar). Quando a versão nova
   responde, a tela recarrega sozinha e avisa "Cofre atualizado para a v1.3.0". Na falha, o painel mostra
   o motivo e "A versão anterior continua no ar". Uma atualização sem resultado em 30 min (o PC desligou
-  no meio) conta como falha.
+  no meio) conta como falha; instalar a versão pedida à mão depois disso a dá por resolvida.
 - Não atualiza sozinho: é sempre um toque (uma migração mexe no banco, e quem escolhe a hora é você).
 
 O serviço (conta virtual) só dispara a tarefa: ela tem no descritor uma ACE de leitura e execução para

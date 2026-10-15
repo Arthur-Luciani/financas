@@ -6,6 +6,7 @@ import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 
 import { UpdateStatus } from '../api/types';
+import { ToastStore } from '../shared/toast';
 import { AboutPage } from './about-page';
 import { UpdateNotice } from './update-notice';
 import { UpdatePanel } from './update-panel';
@@ -191,10 +192,13 @@ describe('atualizar pelo app', () => {
   });
 
   it('depois de recarregar na versão pedida: o aviso, uma vez', () => {
+    const toast = TestBed.inject(ToastStore);
     sessionStorage.setItem('cofre.atualizacao', '1.3.0');
     store.refresh();
+    // o back já conta o pedido da versão no ar como resolvido, mesmo antes de a tarefa gravar o resultado
     answer(status({ current: '1.3.0' }));
 
+    expect(toast.message()?.text).toBe('Cofre atualizado para a v1.3.0');
     expect(sessionStorage.getItem('cofre.atualizacao')).toBeNull();
   });
 });

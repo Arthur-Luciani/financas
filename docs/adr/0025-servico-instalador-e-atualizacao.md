@@ -198,8 +198,11 @@ C:\ProgramData\Domus\
 - **Pedido e resultado em arquivos** (I3): o app grava `atualizacao\pedido.json` (`versao`, `pedidoEm`)
   e a tarefa grava `atualizacao\resultado.json` (`ok`, `versao`, `motivo`, `pedidoEm`, `quando`),
   repetindo o instante do pedido que atendeu: é isso que liga os dois. O estado é derivado a cada
-  consulta (pedido sem o seu resultado = atualizando; com mais de 30 min, o limite da tarefa, falhou), e
-  não só na subida, porque a tarefa grava o resultado depois que o serviço já voltou.
+  consulta (pedido sem o seu resultado = atualizando; com mais de 30 min, o limite da tarefa, falhou;
+  pedido de uma versão igual ou abaixo da que está no ar = resolvido), e não só na subida, porque a
+  tarefa grava o resultado depois que o serviço já voltou. A tarefa (SYSTEM) não segue junção nem link
+  na pasta `atualizacao`, que é do serviço, e o resultado do instalador fica em `downloads`, onde só
+  administradores escrevem.
 - **O pedido só traz a versão.** O repositório vem do manifesto instalado em `Program Files` (só
   administradores alteram) e o token, de `dados`: a conta do serviço escolhe qual versão publicada, nunca
   o que o SYSTEM baixa e roda.

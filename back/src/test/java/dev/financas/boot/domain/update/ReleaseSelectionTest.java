@@ -69,6 +69,18 @@ class ReleaseSelectionTest {
 	}
 
 	@Test
+	void aNewerReleaseStillWithoutTheInstallerIsPending() {
+		Release waiting = new Release("v1.4.0", false, false, "", Set.of("app.jar"));
+
+		assertThat(SELECTION.pending(AppVersion.parse("1.2.0"), List.of(release("v1.3.0"), waiting))).isTrue();
+		assertThat(SELECTION.pending(AppVersion.parse("1.2.0"), List.of(release("v1.3.0")))).isFalse();
+		// abaixo da atual, ou pré-release, não espera nada
+		assertThat(SELECTION.pending(AppVersion.parse("1.5.0"), List.of(waiting))).isFalse();
+		assertThat(SELECTION.pending(AppVersion.parse("1.2.0"),
+				List.of(new Release("v1.4.0", false, true, "", Set.of())))).isFalse();
+	}
+
+	@Test
 	void draftsPreReleasesAndOddTagsAreIgnored() {
 		Release draft = new Release("v1.3.0", true, false, "", release("v1.3.0").assets());
 		Release pre = new Release("v1.4.0", false, true, "", release("v1.4.0").assets());

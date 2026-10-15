@@ -48,6 +48,17 @@ public record ReleaseSelection(String installerPrefix) {
 		return newest.map(target -> new Offer(target, notes(releases, current, target)));
 	}
 
+	/**
+	 * Se há uma release publicada acima da atual que ainda não tem o instalador anexado (o job dele
+	 * termina minutos depois da release): a lista vale pouco tempo, para ela aparecer logo.
+	 */
+	public boolean pending(AppVersion current, List<Release> releases) {
+		return releases.stream()
+			.filter(release -> !release.draft() && !release.prerelease() && !installable(release))
+			.flatMap(release -> AppVersion.tryParse(release.tag()).stream())
+			.anyMatch(version -> version.compareTo(current) > 0);
+	}
+
 	private List<VersionNotes> notes(List<Release> releases, AppVersion current, AppVersion target) {
 		return releases.stream()
 			.filter(release -> !release.draft() && !release.prerelease())

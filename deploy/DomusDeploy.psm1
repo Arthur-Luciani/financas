@@ -21,7 +21,7 @@ $script:PortMax = 7399
 # Pastas de dados que um app pode pedir para o serviço escrever, e os marcadores dos argumentos.
 $script:KnownFolders = @('dados', 'logs', 'tmp', 'atualizacao')
 $script:KnownMarkers = @('dados', 'logs', 'tmp', 'porta', 'arquivo', 'perfil', 'tailnet', 'atualizacao', 'tarefaAtualizar',
-    'repositorio')
+    'repositorio', 'nome')
 
 # SIDs conhecidos (os nomes mudam com o idioma do Windows; os SIDs, não).
 $script:SidSystem = 'S-1-5-18'
@@ -366,6 +366,7 @@ function ConvertTo-DomusArgument([string]$Value) {
 function Get-DomusMarkerValues([Parameter(Mandatory)]$Layout, [string]$TailnetUrl) {
     return @{ dados = $Layout.Data; logs = $Layout.Logs; tmp = $Layout.Tmp; porta = $Layout.Port; tailnet = "$TailnetUrl"
         atualizacao = $Layout.Updates; tarefaAtualizar = $Layout.UpdateTaskFull; repositorio = $Layout.Repository
+        nome = $Layout.Name
     }
 }
 
@@ -1286,9 +1287,25 @@ function Unregister-DomusTasks {
     catch { Write-Verbose "Pasta das tarefas: $($_.Exception.Message)" }
 }
 
+function Assert-DomusNoReparsePoint {
+    <#
+      A pasta `atualizacao` é do serviço (ele grava o pedido nela), e a tarefa roda como SYSTEM: se ela
+      (ou o arquivo) virou junção ou link, a tarefa poderia ler ou gravar outro arquivo do sistema.
+      Recusa, em vez de seguir.
+    #>
+    param([Parameter(Mandatory)][string[]]$Path)
+    foreach ($item in $Path) {
+        $found = Get-Item -LiteralPath $item -Force -ErrorAction SilentlyContinue
+        if ($found -and ($found.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            throw "$item é um link ou uma junção: a atualização não segue links na pasta do serviço."
+        }
+    }
+}
+
 function Read-DomusUpdateRequest {
     <# O pedido que o app gravou: {Version, RequestedAt} (o instante volta igual no resultado). #>
     param([Parameter(Mandatory)]$Layout)
+    Assert-DomusNoReparsePoint $Layout.Updates, $Layout.UpdateRequest
     if (-not (Test-Path -LiteralPath $Layout.UpdateRequest)) { throw 'o app não pediu nenhuma versão (sem o pedido.json).' }
     $request = Get-Content -LiteralPath $Layout.UpdateRequest -Raw -Encoding UTF8 | ConvertFrom-Json
     $version = "$(Get-DomusField $request 'versao')"
@@ -1423,8 +1440,14 @@ function Get-DomusAppUpdateInstallerArguments {
 }
 
 function Write-DomusUpdateResult {
-    <# O resultado para o app (`resultado.json`), com o instante do pedido que ele atende. #>
+    <#
+      O resultado para o app (`resultado.json`), com o instante do pedido que ele atende. A pasta é do
+      serviço: nada de seguir link (o arquivo anterior é apagado antes, e um link nele some, sem tocar o
+      destino).
+    #>
     param([Parameter(Mandatory)]$Layout, [Parameter(Mandatory)][bool]$Ok, [string]$Version, [string]$Reason, [string]$RequestedAt)
+    Assert-DomusNoReparsePoint $Layout.Updates
+    if (Test-Path -LiteralPath $Layout.UpdateResult) { Remove-Item -LiteralPath $Layout.UpdateResult -Force }
     Write-DomusJson $Layout.UpdateResult ([pscustomobject][ordered]@{
             ok       = $Ok
             versao   = $(if ($Version) { $Version } else { $null })
@@ -1449,7 +1472,9 @@ function Invoke-DomusAppUpdate {
             $request = Read-DomusUpdateRequest -Layout $Layout
             $exe = Get-DomusAppInstaller -Layout $Layout -Manifest $Manifest -Version $request.Version -InstallerPath $InstallerPath
             $tag = 'v' + $request.Version.TrimStart('v')
-            $installerResult = Join-DomusPath $Layout.Updates 'instalador.txt'
+            # o resultado do instalador fica em `downloads` (só administradores escrevem), não na pasta do serviço
+            New-DomusFolder $Layout.Downloads
+            $installerResult = Join-DomusPath $Layout.Downloads 'instalador.txt'
             if (Test-Path -LiteralPath $installerResult) { Remove-Item -LiteralPath $installerResult -Force }
             New-DomusFolder $Layout.Logs
             $log = Join-DomusPath $Layout.Logs "update-$tag.log"

@@ -73,7 +73,7 @@ class UndoPropertyTest {
 					"--" + FlowTest.NO_SYNC, "--" + FlowTest.NO_CREDENTIALS_FILE, "--" + FlowTest.NO_CLIENT_ID,
 					"--" + FlowTest.NO_CLIENT_SECRET, "--" + FlowTest.NO_PLUGGY, "--" + FlowTest.NO_DAILY_BACKUP,
 					"--" + FlowTest.NO_UPDATE, "--" + FlowTest.NO_UPDATE_TOKEN, "--" + FlowTest.NO_UPDATE_TASK,
-					"--" + FlowTest.NO_GITHUB);
+					"--" + FlowTest.NO_UPDATE_STATE, "--" + FlowTest.NO_GITHUB);
 		String opened = context.getBean(JdbcClient.class)
 			.sql("PRAGMA database_list")
 			.query((rs, i) -> rs.getString("file"))
