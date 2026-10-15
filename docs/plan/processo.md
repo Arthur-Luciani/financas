@@ -43,7 +43,9 @@ depende: [I2]       # fases de que esta depende
 ---
 ```
 
-Os planos e as fases de antes das issues (reescrita, I1) ficam sem `issue`. Os ADRs têm o próprio
+Os planos e as fases de antes das issues (reescrita, I1) ficam sem `issue`; fase ou plano aberto
+sem `issue` o verificador acusa. Depois de mudar um cabeçalho, `node tools/verificar.mjs --corrigir`
+acerta o status e a issue nas tabelas. Os ADRs têm o próprio
 cabeçalho (`status`, `substituido-por`), descrito em [`docs/adr/README.md`](../adr/README.md).
 
 ## 4. Fases
@@ -70,7 +72,31 @@ handoff, cada item de "Pendências descobertas" termina com o destino:
 
 Sem pendência: `- Nenhuma.`
 
-## 6. Sessões do Claude
+## 6. O verificador
+
+`tools/verificar.mjs` confere por máquina o que este arquivo pede (ADR-0026, item 7): estrutura e
+ligações, nunca o conteúdo. Node puro, sem dependências; os testes estão em `tools/verificar.test.mjs`.
+
+```bash
+node tools/verificar.mjs                    # docs: cabeçalhos, seções, pendências, tabelas, ADRs, links, raiz de docs/
+node tools/verificar.mjs --corrigir         # acerta status e issue nas tabelas a partir dos cabeçalhos
+node tools/verificar.mjs --base origin/main # + migração Flyway publicada não editada
+node --test tools/*.test.mjs                # testes do verificador
+```
+
+- **No CI** (job `docs`): os testes, o repositório, as migrações e o PR (`Closes #N` ou `Refs #N` com
+  a issue existente, título em Conventional Commits, prefixo da branch; o PR do release-please fica
+  isento).
+- **No Claude Code** (`.claude/settings.json`): um hook roda o verificador antes de `git push` e antes
+  de abrir um PR, e o que ele achar chega ao Claude como contexto.
+- **Por enquanto só avisa** (`--avisar`, #46). Depois de uns PRs sem falso positivo, o `--avisar` sai
+  do CI e do hook: o CI reprova e o hook nega o push ou o PR.
+- Os rótulos ficam em `.github/rotulos.json` (cor e descrição); o workflow `Rótulos` os cria ou
+  atualiza no GitHub quando o arquivo muda na `main`.
+
+Regra nova de estrutura entra no verificador, com teste, no mesmo PR que a cria aqui.
+
+## 7. Sessões do Claude
 
 Toda sessão começa com o [prompt padrão](prompt-de-sessao.md), na variante da tarefa (fase de plano
 ou issue pequena): plano primeiro, implementação depois da aprovação, `/code-review` antes do PR.
