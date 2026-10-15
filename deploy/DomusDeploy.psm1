@@ -386,7 +386,7 @@ function New-DomusServiceXml {
 <!-- Gerado pelo DomusDeploy (ADR-0025): não edite; a próxima atualização reescreve. -->
 <service>
   <id>$(& $e $Layout.ServiceId)</id>
-  <name>$(& $e $Manifest.nome)</name>
+  <name>$(& $e (Get-DomusServiceDisplayName -Manifest $Manifest -Layout $Layout))</name>
   <description>$(& $e $Manifest.descricao)</description>
   <executable>$(& $e $command.Java)</executable>
   <arguments>$(& $e $line)</arguments>
@@ -406,6 +406,13 @@ function New-DomusServiceXml {
   </log>
 </service>
 "@
+}
+
+function Get-DomusServiceDisplayName {
+    <# O nome do app; um ensaio (outro serviço) leva o serviço junto: o Windows recusa dois serviços com o mesmo nome de exibição. #>
+    param([Parameter(Mandatory)]$Manifest, [Parameter(Mandatory)]$Layout)
+    if ($Layout.ServiceId -eq $Manifest.servico) { return $Manifest.nome }
+    return "$($Manifest.nome) ($($Layout.ServiceId))"
 }
 
 function Get-DomusServiceXmlPath([Parameter(Mandatory)]$Layout) { return Join-DomusPath $Layout.Setup "$($Layout.ServiceId).xml" }
@@ -461,13 +468,27 @@ function Get-DomusExcludedPortRanges { ConvertFrom-DomusExcludedPortRanges (Get-
 
 function Get-DomusDynamicPortRange { ConvertFrom-DomusDynamicPortRange (Get-DomusNetsh @('int', 'ipv4', 'show', 'dynamicport', 'tcp')) }
 
-function Get-DomusListeningPorts {
-    <# Porta → PID de quem escuta. #>
+function ConvertFrom-DomusListeners {
+    <#
+      Porta → PID de quem escuta onde o app escuta (127.0.0.1): o loopback e o "qualquer endereço". Quem
+      escuta só noutro IP não ocupa a porta do app: é o caso do tailscaled no IP do tailnet, depois do
+      `tailscale serve` na mesma porta.
+    #>
+    param([AllowEmptyCollection()][object[]]$Connections)
     $map = @{}
-    foreach ($connection in @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue)) {
-        if ($connection) { $map[[int]$connection.LocalPort] = [int]$connection.OwningProcess }
+    foreach ($connection in @($Connections)) {
+        if (-not $connection) { continue }
+        $address = "$($connection.LocalAddress)"
+        if ($address -like '127.*' -or $address -in '0.0.0.0', '::', '::1') {
+            $map[[int]$connection.LocalPort] = [int]$connection.OwningProcess
+        }
     }
     return $map
+}
+
+function Get-DomusListeningPorts {
+    <# Porta → PID de quem escuta onde o app escutaria. #>
+    return ConvertFrom-DomusListeners -Connections @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue)
 }
 
 function Get-DomusPortProblem {
@@ -585,8 +606,22 @@ function Register-DomusApp {
 }
 
 function Unregister-DomusApp {
+    <# Apaga o registro só se ele é desta instalação (a mesma pasta do programa): o de outra, com o mesmo serviço, fica. #>
     param([Parameter(Mandatory)]$Layout)
-    if (Test-Path -LiteralPath $Layout.Registration) { Remove-Item -LiteralPath $Layout.Registration -Force }
+    if (-not (Test-Path -LiteralPath $Layout.Registration)) { return }
+    $app = Get-Content -LiteralPath $Layout.Registration -Raw -Encoding UTF8 | ConvertFrom-Json
+    $programa = Get-DomusField $app 'programa'
+    if ($programa -and -not (Test-DomusSamePath $programa $Layout.Root)) {
+        Write-DomusStep "O registro $($Layout.Registration) é da instalação em ${programa}: fica como está."
+        return
+    }
+    Remove-Item -LiteralPath $Layout.Registration -Force
+}
+
+function Test-DomusSamePath([string]$A, [string]$B) {
+    if (-not $A -or -not $B) { return $false }
+    return [string]::Equals([IO.Path]::GetFullPath($A.Trim().Trim('"')).TrimEnd('\'),
+        [IO.Path]::GetFullPath($B.Trim().Trim('"')).TrimEnd('\'), [StringComparison]::OrdinalIgnoreCase)
 }
 
 # --- serviço -----------------------------------------------------------------------------
@@ -661,9 +696,30 @@ function Stop-DomusService {
     }
 }
 
+function Get-DomusServiceBinary([string]$ServiceId) {
+    <# O executável registrado do serviço (ImagePath), ou $null. #>
+    $key = "HKLM:\SYSTEM\CurrentControlSet\Services\$ServiceId"
+    return (Get-ItemProperty -LiteralPath $key -Name ImagePath -ErrorAction SilentlyContinue).ImagePath
+}
+
+function Test-DomusServiceBinary {
+    <# O ImagePath (com ou sem aspas) é o executável esperado? #>
+    param([string]$ImagePath, [Parameter(Mandatory)][string]$Expected)
+    if (-not $ImagePath) { return $false }
+    $path = $ImagePath.Trim()
+    if ($path.StartsWith('"')) { $path = $path.Substring(1, $path.IndexOf('"', 1) - 1) }
+    return Test-DomusSamePath $path $Expected
+}
+
 function Uninstall-DomusService {
+    <# Remove o serviço só se ele roda o WinSW desta instalação: um de mesmo nome noutra pasta (a instalação real, vista de um ensaio) fica. #>
     param([Parameter(Mandatory)]$Layout)
     if (-not (Test-DomusService $Layout.ServiceId)) { return }
+    $binary = Get-DomusServiceBinary $Layout.ServiceId
+    if (-not (Test-DomusServiceBinary -ImagePath $binary -Expected (Join-DomusPath $Layout.Setup "$($Layout.ServiceId).exe"))) {
+        Write-DomusStep "O serviço $($Layout.ServiceId) é de outra instalação ($binary): fica como está."
+        return
+    }
     Stop-DomusService -ServiceId $Layout.ServiceId
     Write-DomusStep "Removendo o serviço $($Layout.ServiceId)"
     $exe = Join-DomusPath $Layout.Setup "$($Layout.ServiceId).exe"
@@ -1283,6 +1339,10 @@ function Uninstall-DomusApp {
     if (-not $KeepRoot -and (Test-Path -LiteralPath $Layout.Root)) {
         Write-DomusStep "Apagando $($Layout.Root)"
         Remove-Item -LiteralPath $Layout.Root -Recurse -Force
+    }
+    if ($RemoveData -and -not ($info -and (Test-DomusSamePath (Get-DomusField $info 'dados') $Layout.DataRoot))) {
+        Write-Warning "Sem o install.json desta instalação, os dados em $($Layout.DataRoot) ficam (podem ser de outra)."
+        $RemoveData = $false
     }
     if ($RemoveData -and (Test-Path -LiteralPath $Layout.DataRoot)) {
         Write-DomusStep "Apagando os dados em $($Layout.DataRoot)"
