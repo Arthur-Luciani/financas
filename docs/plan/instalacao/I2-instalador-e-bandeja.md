@@ -1,7 +1,7 @@
 ---
 fase: I2
 issue: 25
-status: em-andamento
+status: concluida
 pr: 21
 depende: [I1]
 ---
@@ -142,7 +142,7 @@ Atualizar pelo app e o item da bandeja para isso (I3); atualizar o Tailscale (é
 atalho da demo (vem com a D1 do ADR-0024).
 
 ## Checklist
-- [ ] diagnóstico do tamanho da bandeja do Stemma e protótipo do menu nativo registrados (no ensaio, decisão do usuário: só o notebook estava conectado)
+- [x] diagnóstico do tamanho da bandeja do Stemma e protótipo do menu nativo registrados (o menu nativo conferido no ensaio, só no notebook; o monitor de 27" e o Stemma ficaram para a [#51](https://github.com/Arthur-Luciani/financas/issues/51), decisão do usuário)
 - [x] `installer/domus.iss` lendo o manifesto (instalar, atualizar, desinstalar, ensaio paralelo)
 - [x] registro do Domus gravado e apagado pelo instalador
 - [x] Tailscale verificado e instalado se faltar (MSI fixado), login, HTTPS, `serve` sem tomar a porta de outro app
@@ -152,7 +152,7 @@ atalho da demo (vem com a D1 do ADR-0024).
 - [x] job `installer` no `release.yml`; instalador compilado no CI
 - [x] `subir-financas.bat` fora; `CLAUDE.md`, `README.md`, `docs/plan/README.md`
 - [x] `docs/operacao.md` completo
-- [ ] ensaio manual completo no handoff
+- [x] ensaio manual completo no handoff
 
 ## Critério de pronto
 - Uma release de teste (ou o `.exe` montado pelo CI) instala do zero numa pasta de ensaio e, na
@@ -166,7 +166,7 @@ atalho da demo (vem com a D1 do ADR-0024).
 
 ## Handoff
 
-**Feito** (parcial: o código está pronto e no CI; falta o ensaio no PC)
+**Feito** (código no PR #21; correções do ensaio no #50; release 1.1.0 no #20)
 - Motor (`deploy/DomusDeploy.psm1`, `setup.ps1`): Tailscale portado do Stemma com nomes `Domus`
   (`ConvertFrom-DomusTailscaleStatus`, `Get-DomusTailscaleState`, `Install-DomusTailscale` com o MSI
   1.102.4 e o SHA256 fixados e conferidos, `ConvertFrom-DomusServeStatus`, `Get-DomusServePortState`,
@@ -198,16 +198,38 @@ atalho da demo (vem com a D1 do ADR-0024).
   pasta escolhida sem banco é erro; login e Unattended Mode do Tailscale como o usuário original;
   ordem permissões → Tailscale na atualização; `/celular` com erro e endereço local corretos; `hasdata`
   tolerante; modo leve na tela do Tailscale).
+- Ensaio no PC (2026-10-15), com instaladores 1.1.0 e 1.1.1 montados da main (versão do `pom` trocada só
+  no build) e, na real, o `Cofre-Setup-v1.1.0.exe` da release. O primeiro ensaio achou três bugs no
+  motor, corrigidos no PR #50 (ver Pegadinhas): o ensaio de antes da correção removeu o serviço real.
+- Na sessão, a verificação que a I3 pede antes de começar (passo 1): a conta virtual dispara a tarefa
+  agendada. Resultado no "Antes de começar" da I3 e no ADR-0025, item 8.
 
 **Critério de pronto, verificado**
-- CI verde no PR #21 (job Windows compilando bandeja e instalador). `mvn clean install` local verde
-  (743 do back, 107 do front); Pester 99 (5 de ACL pulam sem administrador).
-- **Pendente (ensaio no PC, com o usuário):** instalação do zero no ensaio e atualização da real; a volta
-  com `/SIMULATEFAILURE`; a bandeja (estado, parar/iniciar sem UAC, tamanho do menu igual ao do
-  Tailscale no notebook e no monitor de 27"); o QR lido pelo celular; o desinstalador do ensaio sem
-  derrubar a real nem a 443 do Stemma. Junto, o diagnóstico da bandeja do Stemma e a conferência do menu
-  nativo (passos 2 e 3 de "Antes de começar"), adiados para o ensaio por decisão do usuário (só o
-  notebook estava conectado).
+- CI verde no PR #21 e no #50 (job Windows compilando bandeja e instalador); release 1.1.0 com o job
+  `installer` verde e o `.exe` + `.sha256` anexados. `mvn clean install` local verde (743 do back, 107 do
+  front); Pester 112 como administrador (7 novos no #50).
+- **Instala do zero no ensaio** (`/ROOT=C:\DomusEnsaio\Programa /DATAROOT=C:\DomusEnsaio\Dados\Cofre
+  /SERVICEID=cofre-ensaio /PORT=7329 /USERPROFILE=<perfil de ensaio>`, com uma cópia do banco de
+  desenvolvimento e sem credenciais): `ok|1.1.0`, as 7 etapas, o banco conferido e o original em
+  `antes-da-instalacao`, o serviço "Cofre (cofre-ensaio)", o `serve` na 7329, `/api/sistema/acesso` com o
+  endereço e a bandeja como o usuário. Depois, a 1.1.1 por cima: `ok|1.1.1`, `anterior: 1.1.0`, as duas
+  versões em `versoes\`.
+- **`/SIMULATEFAILURE`** (1.1.1 sobre a 1.1.0): a 1.1.1 sobe, a falha simulada, o banco do backup volta, a
+  1.1.0 sobe de novo; `erro|A versão 1.1.1 não subiu; voltou para a 1.1.0, com o banco de antes.`, a
+  mensagem na tela, a `v1.1.1` apagada e o `install.json` intacto.
+- **Bandeja** (notebook, 1536×864 a 125%): estado certo, ícone nítido, Parar (cinza) e Iniciar sem UAC,
+  Abrir, "Abrir no celular…" com o QR, e o menu do mesmo tamanho do menu do Tailscale. O monitor de 27"
+  não pôde ser conectado: a conferência lá e o diagnóstico do Stemma ficaram para a #51.
+- **Desinstalar o ensaio** pelo "Aplicativos instalados", com os dados: serviço, pastas, atalho, Run e
+  entrada de desinstalação removidos, a 7329 desligada no Tailscale; a 443 (Stemma), a 5183 e o `cofre`
+  real (1.0.0, `apps\cofre.json`) intactos.
+- **Atualiza a real sem perder nada** (1.0.0 da I1 → 1.1.0, instalador da release, SHA256 conferido):
+  `verificar-banco` antes e depois com `integrity=ok` e as mesmas 352 transações; health 1.1.0;
+  `anterior: 1.0.0`, o backup de antes de atualizar, o `(A;;RPWP;;;IU)` no serviço, o `serve` na 7320, o
+  tailnet no `install.json` e no registro, a bandeja em `Program Files\Domus\Cofre\Cofre.exe` com o Run,
+  o Unattended Mode ligado (`ForceDaemon: true`).
+- **Celular**: "Abrir no celular…" mostra o QR, e o celular abre o Cofre real por
+  `https://<pc>.<tailnet>.ts.net:7320` (e o de ensaio pela 7329).
 
 **Decisões**
 - A bandeja fica na raiz (`Program Files\Domus\Cofre\Cofre.exe`), não em `setup\`: o WinSW já é
@@ -230,6 +252,15 @@ atalho da demo (vem com a D1 do ADR-0024).
   (a bandeja) não lê PNG nos tamanhos pequenos.
 - Pendência da I1 ("uma atualização que falhou ocupa um dos 3 backups"): mantido como está; o backup da
   tentativa é uma cópia válida do banco de antes.
+- Um ensaio tem nome de exibição próprio, "Cofre (cofre-ensaio)", no serviço como no Menu Iniciar; a
+  instalação real continua "Cofre" (#50).
+- O desinstalador e a volta de uma instalação que falhou só mexem no que é desta instalação: o serviço
+  cujo executável é o WinSW desta raiz, o registro cujo `programa` é esta raiz e, com `-RemoveData`, os
+  dados que o `install.json` desta raiz aponta. Na dúvida, o motor deixa como está e avisa (#50).
+- A porta só conta como ocupada por quem escuta onde o app escuta (loopback, `0.0.0.0`, `::`): o
+  `tailscaled` no IP do tailnet, depois do `serve` na mesma porta, não conta (#50).
+- O monitor de 27" fica para a #51: no notebook o menu nativo ficou certo, e o usuário preferiu não
+  esperar o monitor ("seguindo os padrões do Stemma já deve funcionar bem").
 
 **Pegadinhas**
 - `powershell -File`: no 5.1, o `$PSScriptRoot` chega vazio no valor padrão de um parâmetro. O
@@ -239,8 +270,26 @@ atalho da demo (vem com a D1 do ADR-0024).
 - O prettier do front não tem configuração: rodar reformata arquivos inteiros. Não rodar.
 - `Set-Content -Encoding UTF8` do 5.1 grava BOM (ruim num `.md`).
 - O `tailscale up` sem flags é recusado quando as preferências não são as padrão (no PC: `RouteAll`).
+- **O ensaio paralelo derrubou a instalação real** (antes do #50), por três bugs em cadeia: (1) o XML do
+  WinSW do ensaio tinha o mesmo `<name>` da real ("Cofre"), e o Windows recusa dois serviços com o mesmo
+  nome de exibição (1078); (2) a volta da instalação que falhou apaga o `install.json`, o Inno roda o
+  próprio desinstalador, que só passa `-Root`, e o `Get-DomusLayout -FromInstallInfo` sem o arquivo caía no
+  serviço padrão do manifesto: parou e removeu o `cofre` real e o `apps\cofre.json` (os dados e o
+  programa ficaram; o serviço foi registrado de novo com o WinSW e o XML da I1); (3) depois do `serve`, o
+  `tailscaled` escuta a mesma porta no IP do tailnet, o motor achou que a porta local estava ocupada e
+  deixou o `serve` do ensaio ligado. Na I1 nada disso apareceu porque o ensaio veio antes da instalação
+  real. Lição: todo ensaio do Domus roda com a instalação real no ar.
+- Uma instalação nova que falha move os originais de `~/.financas` para `antes-da-instalacao` antes de o
+  serviço subir; para tentar de novo do zero no ensaio, é preciso devolver o banco ao perfil.
+- O serviço apontado direto para o `powershell.exe` (`sc config binPath=`) não roda nada (1053 na hora: o
+  PowerShell não fala com o gerenciador de serviços). Para rodar algo como a conta virtual, troca-se o
+  `<executable>` do XML do WinSW do ensaio, e o WinSW sobe o processo como a conta.
+- O `!` do Claude Code roda no bash: o instalador com `/LOG=` precisa de `MSYS_NO_PATHCONV=1`.
 
 **Pendências descobertas**
-- O ensaio completo (acima) e, se ele mostrar algo, as correções num PR `fix:`. → [#25](https://github.com/Arthur-Luciani/financas/issues/25).
-- O PR #20 (release-please 1.1.0) fica segurado até o ensaio passar: é a primeira release com o
-  instalador. → [#25](https://github.com/Arthur-Luciani/financas/issues/25).
+- O ensaio completo e as correções num PR `fix:`. → resolvida (este handoff; correções no #50).
+- O PR #20 (release-please 1.1.0) segurado até o ensaio passar. → resolvida (mergeado depois do #50; a
+  release 1.1.0 tem o instalador).
+- Conferir a bandeja no monitor de 27" e o diagnóstico da bandeja do Stemma. → [#51](https://github.com/Arthur-Luciani/financas/issues/51).
+- O `get-inno.ps1` usa o Inno que achar instalado: o da release saiu com o 6.7.1 do runner, não o 6.7.3
+  fixado. → [#52](https://github.com/Arthur-Luciani/financas/issues/52).
