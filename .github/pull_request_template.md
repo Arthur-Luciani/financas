@@ -9,6 +9,7 @@ Closes #
 
 - [ ] `mvn install` (ou o que a mudança pede: `npm test`, Pester)
 - [ ] `/code-review`
+- [ ] `node tools/verificar.mjs`
 
 ## Docs
 

@@ -137,3 +137,31 @@ jobs:
             perf
             build
             ci
+
+  # O verificador determinístico das docs e do processo (ADR-0026, #46): estrutura e ligações,
+  # nunca o conteúdo. Por enquanto só avisa (anotações no PR); passa a reprovar depois de uns PRs
+  # sem falso positivo.
+  docs:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Testes do verificador
+        run: node --test tools/*.test.mjs
+      - name: Verificar docs, processo e migrações
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          args="--avisar"
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            args="$args --pr --base origin/$GITHUB_BASE_REF"
+          fi
+          node tools/verificar.mjs $args

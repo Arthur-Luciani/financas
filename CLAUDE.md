@@ -125,6 +125,8 @@ Dependências entre contextos: `ledger` não depende de ninguém; `classificatio
 - Item fora do escopo descoberto durante o trabalho → **issue nova na hora**, não implementar. No
   handoff, cada "Pendência descoberta" termina com o destino (`→ #N`, `→ resolvida (onde)` ou
   `→ descartada (por quê)`).
+- Antes do PR, `node tools/verificar.mjs` (o hook do `.claude/settings.json` também roda antes de
+  `git push` e de abrir PR; o CI repete). Regra de estrutura nova entra nele, com teste.
 - Decisão de arquitetura nova ou mudada → ADR em `docs/adr/`.
 - `docs/dominio.md` descreve o que existe; só muda quando o código muda.
 
@@ -137,6 +139,8 @@ mvn install -Dskip.installnodenpm -Dskip.npm       # só o back
 mvn test -Dtest='dev.financas.ledger.**'           # testes de um contexto
 cd ../front; npm test                              # testes do front (Vitest)
 cd ..; Invoke-Pester deploy/tests                  # motor (PowerShell 5.1; como administrador, com os de ACL)
+node tools/verificar.mjs                           # docs e processo (ADR-0026); --corrigir acerta as tabelas
+node --test tools/*.test.mjs                       # testes do verificador
 ```
 
 - JDK 25: o `java` do PATH desta máquina é o 23; o Maven usa o JDK certo via `JAVA_HOME`

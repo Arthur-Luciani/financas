@@ -1,0 +1,27 @@
+name: Rótulos
+
+# Os rótulos das issues (ADR-0026) ficam em .github/rotulos.json: cor e descrição versionadas.
+# Cria ou atualiza; nunca apaga (um rótulo que sai do arquivo fica no GitHub até ser apagado à mão).
+on:
+  push:
+    branches: [main]
+    paths: ['.github/rotulos.json']
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+jobs:
+  sincronizar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          jq -c '.[]' .github/rotulos.json | while read -r r; do
+            gh label create "$(jq -r .nome <<<"$r")" \
+              --color "$(jq -r .cor <<<"$r")" \
+              --description "$(jq -r .descricao <<<"$r")" \
+              --force --repo "$GITHUB_REPOSITORY"
+          done

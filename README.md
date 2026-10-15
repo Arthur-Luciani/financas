@@ -175,9 +175,11 @@ mvn test -Dskip.installnodenpm -Dskip.npm -Dtest='dev.financas.ledger.**'   # te
 2. PR para a `main`, com título em Conventional Commits, em português. O CI
    (`.github/workflows/ci.yml`) roda o `mvn -B install` (front e back, todos os testes) e confere o
    título.
-3. **CI verde antes do merge** (o repositório não tem proteção de branch; a regra é do `CLAUDE.md`).
+3. O job `docs` do CI roda o verificador de docs e processo (`tools/verificar.mjs`, ADR-0026); por
+   enquanto só avisa.
+4. **CI verde antes do merge** (o repositório não tem proteção de branch; a regra é do `CLAUDE.md`).
    Merge só por squash; a branch é apagada no merge.
-4. Releases pelo release-please (`.github/workflows/release.yml`): a cada merge na `main` ele atualiza
+5. Releases pelo release-please (`.github/workflows/release.yml`): a cada merge na `main` ele atualiza
    um PR de release com a versão (SemVer, a partir dos títulos) e o `CHANGELOG.md`. Ao mergear esse
    PR, sai a tag `vX.Y.Z` e a GitHub Release com `financas-X.Y.Z.jar` e o SHA256. A versão no
    `pom.xml` e no `front/package.json` é do release-please: não mude à mão.

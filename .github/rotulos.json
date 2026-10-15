@@ -1,0 +1,15 @@
+[
+  { "nome": "bug", "cor": "d73a4a", "descricao": "Algo que não funciona como deveria" },
+  { "nome": "melhoria", "cor": "a2eeef", "descricao": "Mudança pequena, sem plano" },
+  { "nome": "plano", "cor": "5319e7", "descricao": "Épico: implementação grande, com plano em docs/plan/" },
+  { "nome": "docs", "cor": "0075ca", "descricao": "Só documentação" },
+  { "nome": "chore", "cor": "cfd3d7", "descricao": "Manutenção, CI, processo" },
+  { "nome": "ideia", "cor": "fef2c0", "descricao": "Para pensar; vira épico se for adiante" },
+  { "nome": "livro", "cor": "c5def5", "descricao": "Área: contas, transações, lançamentos, âncoras" },
+  { "nome": "classificação", "cor": "bfdadc", "descricao": "Área: favorecidos, regras, revisão" },
+  { "nome": "fontes", "cor": "d4c5f9", "descricao": "Área: Pluggy, sincronização, conciliação" },
+  { "nome": "leituras", "cor": "f9d0c4", "descricao": "Área: Mês, Transações, Conta, Tendências, Recorrentes" },
+  { "nome": "front", "cor": "1d76db", "descricao": "Área: telas (Angular)" },
+  { "nome": "instalação", "cor": "0e8a16", "descricao": "Área: serviço, instalador, bandeja, atualização" },
+  { "nome": "esperando-uso", "cor": "e4e669", "descricao": "Só vale fazer quando o uso mostrar que falta" }
+]
