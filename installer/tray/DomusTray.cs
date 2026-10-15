@@ -1,0 +1,504 @@
+// Ícone de um app do Domus na bandeja do Windows (ADR-0025, item 7). O app em si é o serviço; este
+// programa só mostra o estado e dá atalhos: abrir, abrir no celular, parar/iniciar, sair. Sair fecha
+// só o ícone (o serviço continua), como no Tailscale.
+//
+// Não conhece o app: lê só o registro dele no Domus (ProgramData\Domus\apps\<id>.json: nome, serviço,
+// endereço) e o health. O mesmo código é compilado com o nome e o ícone de cada app
+// (installer\build.ps1, com o csc do .NET Framework 4: C# 5, sem interpolação de string nem "?.").
+//
+//   <App>.exe --registro <apps\id.json> [--open]
+//   --open: abre o navegador (atalho do Menu Iniciar); no login, só aparece o ícone.
+//
+// Menu nativo do Windows (o mesmo do ícone do Tailscale): com o manifesto PerMonitorV2, o Windows o
+// desenha na escala do monitor onde ele abre. Sem janelas próprias: o QR do celular abre no navegador
+// (/celular) e os avisos vão no balão do ícone.
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.IO;
+using System.Net;
+using System.Runtime.InteropServices;
+using System.ServiceProcess;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Web.Script.Serialization;
+using System.Windows.Forms;
+
+namespace Domus
+{
+    internal static class Program
+    {
+        [STAThread]
+        private static int Main(string[] args)
+        {
+            string registry = null;
+            bool open = false;
+            for (int i = 0; i < args.Length; i++)
+            {
+                if (args[i] == "--registro" && i + 1 < args.Length) registry = args[i + 1];
+                if (args[i] == "--open") open = true;
+            }
+            if (registry == null) return 2;
+
+            // nada derruba o ícone: um erro inesperado é ignorado e o estado volta no próximo ciclo
+            Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+            Application.ThreadException += delegate { };
+
+            bool created;
+            using (var mutex = new Mutex(true, @"Local\DomusTray-" + MutexName(registry), out created))
+            {
+                AppInfo app = AppInfo.Read(registry);
+                if (open || !created) Shell.Open(app.Url);
+                if (!created) return 0;
+                Theme.FollowWindows();
+                Application.EnableVisualStyles();
+                Application.SetCompatibleTextRenderingDefault(false);
+                Application.Run(new TrayContext(registry));
+            }
+            return 0;
+        }
+
+        private static string MutexName(string registry)
+        {
+            return Regex.Replace(Path.GetFullPath(registry).ToLowerInvariant(), "[^a-z0-9]", "_");
+        }
+    }
+
+    /// <summary>O registro do app no Domus (gravado pelo instalador; Usuários só leem).</summary>
+    internal sealed class AppInfo
+    {
+        public string Name = "App";
+        public string Service;
+        public string Url = "http://localhost/";
+        public string Health;
+        public string Tailnet;
+        public bool Found;
+
+        public static AppInfo Read(string path)
+        {
+            var info = new AppInfo();
+            try
+            {
+                var data = new JavaScriptSerializer().DeserializeObject(File.ReadAllText(path, Encoding.UTF8))
+                    as Dictionary<string, object>;
+                if (data == null) return info;
+                info.Name = Text(data, "nome") ?? info.Name;
+                info.Service = Text(data, "servico");
+                info.Url = Text(data, "url") ?? info.Url;
+                info.Health = Text(data, "health");
+                info.Tailnet = Text(data, "tailnet");
+                info.Found = info.Service != null;
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+            catch (ArgumentException) { }
+            catch (InvalidOperationException) { }
+            return info;
+        }
+
+        private static string Text(Dictionary<string, object> data, string key)
+        {
+            object value;
+            return data.TryGetValue(key, out value) && value != null && value.ToString().Length > 0 ? value.ToString() : null;
+        }
+    }
+
+    internal static class Shell
+    {
+        public static void Open(string url)
+        {
+            try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
+            catch (System.ComponentModel.Win32Exception) { }
+            catch (InvalidOperationException) { }
+        }
+    }
+
+    /// <summary>Menu escuro quando o Windows está escuro (uxtheme, ordinais 135 e 136); se falhar, o claro.</summary>
+    internal static class Theme
+    {
+        [DllImport("uxtheme.dll", EntryPoint = "#135")]
+        private static extern int SetPreferredAppMode(int mode);
+
+        [DllImport("uxtheme.dll", EntryPoint = "#136")]
+        private static extern void FlushMenuThemes();
+
+        public static void FollowWindows()
+        {
+            try
+            {
+                SetPreferredAppMode(1); // AllowDark: segue o tema do Windows
+                FlushMenuThemes();
+            }
+            catch (EntryPointNotFoundException) { }
+            catch (DllNotFoundException) { }
+        }
+    }
+
+    /// <summary>O ícone do próprio .exe no tamanho da DPI do monitor da bandeja.</summary>
+    internal static class Icons
+    {
+        private const int SmallIconMetric = 49; // SM_CXSMICON
+        private const int GroupIcon = 14; // RT_GROUP_ICON
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr FindWindow(string className, string windowName);
+
+        [DllImport("user32.dll")]
+        private static extern uint GetDpiForWindow(IntPtr hwnd);
+
+        [DllImport("user32.dll")]
+        private static extern int GetSystemMetricsForDpi(int index, uint dpi);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern bool DestroyIcon(IntPtr icon);
+
+        [DllImport("kernel32.dll")]
+        private static extern IntPtr GetModuleHandle(string name);
+
+        [DllImport("comctl32.dll")]
+        private static extern int LoadIconWithScaleDown(IntPtr instance, IntPtr name, int cx, int cy, out IntPtr icon);
+
+        private delegate bool EnumResNameProc(IntPtr module, IntPtr type, IntPtr name, IntPtr param);
+
+        [DllImport("kernel32.dll")]
+        private static extern bool EnumResourceNames(IntPtr module, IntPtr type, EnumResNameProc callback, IntPtr param);
+
+        /// <summary>A DPI da barra de tarefas (onde fica a bandeja); 96 se não der para saber.</summary>
+        public static uint TrayDpi()
+        {
+            try
+            {
+                IntPtr taskbar = FindWindow("Shell_TrayWnd", null);
+                uint dpi = taskbar == IntPtr.Zero ? 0 : GetDpiForWindow(taskbar);
+                return dpi == 0 ? 96 : dpi;
+            }
+            catch (EntryPointNotFoundException) { return 96; }
+        }
+
+        public static int SmallIconSize(uint dpi)
+        {
+            try
+            {
+                int size = GetSystemMetricsForDpi(SmallIconMetric, dpi);
+                return size > 0 ? size : (int)(16 * dpi / 96);
+            }
+            catch (EntryPointNotFoundException) { return (int)(16 * dpi / 96); }
+        }
+
+        /// <summary>O ícone do .exe (compilado com /win32icon) no tamanho pedido, escolhido do .ico pelo Windows.</summary>
+        public static Icon Load(int size)
+        {
+            IntPtr module = GetModuleHandle(null);
+            IntPtr first = IntPtr.Zero;
+            EnumResourceNames(module, (IntPtr)GroupIcon, delegate (IntPtr m, IntPtr t, IntPtr name, IntPtr p)
+            {
+                first = name;
+                return false;
+            }, IntPtr.Zero);
+            IntPtr handle;
+            if (first != IntPtr.Zero && LoadIconWithScaleDown(module, first, size, size, out handle) == 0)
+            {
+                // uma cópia gerenciada, para devolver o handle ao Windows
+                using (Icon loaded = Icon.FromHandle(handle))
+                {
+                    Icon copy = (Icon)loaded.Clone();
+                    DestroyIcon(handle);
+                    return copy;
+                }
+            }
+            return new Icon(SystemIcons.Application, size, size);
+        }
+
+        /// <summary>O mesmo ícone em cinza, meio transparente (parado, iniciando).</summary>
+        public static Icon Gray(Icon source)
+        {
+            using (Bitmap color = source.ToBitmap())
+            using (var gray = new Bitmap(color.Width, color.Height))
+            {
+                for (int y = 0; y < color.Height; y++)
+                {
+                    for (int x = 0; x < color.Width; x++)
+                    {
+                        Color c = color.GetPixel(x, y);
+                        int l = (int)(c.R * 0.3 + c.G * 0.59 + c.B * 0.11);
+                        gray.SetPixel(x, y, Color.FromArgb(c.A * 3 / 5, l, l, l));
+                    }
+                }
+                IntPtr handle = gray.GetHicon();
+                using (Icon temporary = Icon.FromHandle(handle))
+                {
+                    Icon copy = (Icon)temporary.Clone();
+                    DestroyIcon(handle);
+                    return copy;
+                }
+            }
+        }
+    }
+
+    /// <summary>O que o ícone mostra: o serviço (pelo Windows) e a versão (pelo health).</summary>
+    internal sealed class Status
+    {
+        public string Service; // null = o serviço não existe
+        public string Version; // null = o health não respondeu
+
+        public bool Running { get { return Service == "Running" && Version != null; } }
+
+        public bool Starting { get { return (Service == "Running" && Version == null) || Service == "StartPending"; } }
+
+        public bool CanStop { get { return Service == "Running" || Service == "StartPending"; } }
+
+        public string Text
+        {
+            get
+            {
+                if (Service == null) return "não instalado";
+                if (Running) return "no ar · v" + Version;
+                if (Starting) return "iniciando…";
+                if (Service == "StopPending") return "parando…";
+                return "parado";
+            }
+        }
+    }
+
+    internal sealed class TrayContext : ApplicationContext
+    {
+        private const int RefreshMs = 5000;
+        private const int HealthTimeoutMs = 1500;
+        private const int StartTimeoutSec = 120;
+
+        private readonly string registry;
+        private readonly SynchronizationContext ui;
+        private readonly NotifyIcon icon;
+        private readonly ContextMenu menu;
+        private readonly MenuItem header;
+        private readonly MenuItem startStop;
+        private readonly System.Windows.Forms.Timer timer;
+        private AppInfo app;
+        private Icon iconOn;
+        private Icon iconOff;
+        private uint iconDpi;
+        private Status status = new Status();
+        private int checking; // 1 enquanto uma consulta está em andamento (Interlocked)
+        private volatile bool busy; // parando ou iniciando pelo menu
+
+        public TrayContext(string registry)
+        {
+            this.registry = registry;
+            ui = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
+            app = AppInfo.Read(registry);
+
+            header = new MenuItem(app.Name) { Enabled = false };
+            var open = new MenuItem("Abrir o " + app.Name, delegate { Shell.Open(app.Url); }) { DefaultItem = true };
+            var phone = new MenuItem("Abrir no celular…", delegate { Shell.Open(app.Url.TrimEnd('/') + "/celular"); });
+            startStop = new MenuItem("Parar o " + app.Name, delegate { ToggleService(); });
+            var quit = new MenuItem("Sair (o " + app.Name + " continua no ar)", delegate { Quit(); });
+            menu = new ContextMenu(new[] { header, new MenuItem("-"), open, phone, new MenuItem("-"), startStop, quit });
+            menu.Popup += delegate { Refresh(); };
+
+            LoadIcons();
+            icon = new NotifyIcon { Icon = iconOff, Text = app.Name, ContextMenu = menu, Visible = true };
+            icon.MouseClick += delegate (object sender, MouseEventArgs e)
+            {
+                if (e.Button == MouseButtons.Left) Shell.Open(app.Url);
+            };
+
+            timer = new System.Windows.Forms.Timer { Interval = RefreshMs };
+            timer.Tick += delegate { Refresh(); };
+            timer.Start();
+            Refresh();
+        }
+
+        // --- estado ------------------------------------------------------------------
+
+        /// <summary>Consulta fora da tela (o health pode demorar) e aplica de volta nela.</summary>
+        private void Refresh()
+        {
+            if (Interlocked.Exchange(ref checking, 1) == 1) return;
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                Status current = new Status();
+                AppInfo info = app;
+                try
+                {
+                    info = AppInfo.Read(registry);
+                    current = Check(info);
+                }
+                catch (Exception) { }
+                finally
+                {
+                    ui.Post(delegate
+                    {
+                        Interlocked.Exchange(ref checking, 0);
+                        app = info;
+                        Apply(current);
+                    }, null);
+                }
+            });
+        }
+
+        private static Status Check(AppInfo info)
+        {
+            var current = new Status { Service = ServiceStatus(info.Service) };
+            if (current.Service == "Running") current.Version = HealthVersion(info);
+            return current;
+        }
+
+        private void Apply(Status current)
+        {
+            try
+            {
+                status = current;
+                if (Icons.TrayDpi() != iconDpi) LoadIcons();
+                header.Text = app.Name + " · " + current.Text;
+                icon.Text = Truncate(app.Name + " · " + current.Text, 63);
+                icon.Icon = current.Running ? iconOn : iconOff;
+                startStop.Text = (current.CanStop ? "Parar o " : "Iniciar o ") + app.Name;
+                startStop.Enabled = current.Service != null && !busy && current.Service != "StopPending";
+            }
+            catch (Exception) { }
+        }
+
+        private static string ServiceStatus(string service)
+        {
+            if (service == null) return null;
+            try
+            {
+                using (var controller = new ServiceController(service))
+                {
+                    return controller.Status.ToString();
+                }
+            }
+            catch (InvalidOperationException) { return null; }
+        }
+
+        private static string HealthVersion(AppInfo info)
+        {
+            if (info.Health == null) return null;
+            try
+            {
+                var request = (HttpWebRequest)WebRequest.Create(info.Health);
+                request.Timeout = HealthTimeoutMs;
+                request.ReadWriteTimeout = HealthTimeoutMs;
+                request.Proxy = null;
+                using (var response = request.GetResponse())
+                using (var reader = new StreamReader(response.GetResponseStream()))
+                {
+                    Match match = Regex.Match(reader.ReadToEnd(), "\"version\"\\s*:\\s*\"([^\"]+)\"");
+                    return match.Success ? match.Groups[1].Value : null;
+                }
+            }
+            catch (WebException) { return null; }
+            catch (IOException) { return null; }
+            catch (UriFormatException) { return null; }
+        }
+
+        // --- ações -------------------------------------------------------------------
+
+        /// <summary>
+        /// Parar e iniciar direto pelo Windows, sem pedir administrador: o instalador deu aos usuários
+        /// interativos só esse direito. Parar não muda o início automático (volta no próximo boot).
+        /// </summary>
+        private void ToggleService()
+        {
+            if (busy || app.Service == null) return;
+            bool stop = status.CanStop;
+            busy = true;
+            startStop.Enabled = false;
+            AppInfo info = app;
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                string error = null;
+                bool ok = true;
+                try
+                {
+                    using (var controller = new ServiceController(info.Service))
+                    {
+                        if (stop)
+                        {
+                            controller.Stop();
+                            controller.WaitForStatus(ServiceControllerStatus.Stopped, TimeSpan.FromSeconds(60));
+                        }
+                        else
+                        {
+                            controller.Start();
+                            ok = WaitHealth(info);
+                        }
+                    }
+                }
+                catch (InvalidOperationException e) { error = Reason(e); }
+                catch (System.ServiceProcess.TimeoutException) { error = "o Windows não respondeu a tempo"; }
+                ui.Post(delegate
+                {
+                    busy = false;
+                    if (error != null)
+                    {
+                        Balloon((stop ? "Não foi possível parar o " : "Não foi possível iniciar o ") + info.Name, error, ToolTipIcon.Error);
+                    }
+                    else if (!ok)
+                    {
+                        Balloon(info.Name + " não respondeu", "O serviço subiu, mas não respondeu em " + StartTimeoutSec + " s.", ToolTipIcon.Warning);
+                    }
+                    else
+                    {
+                        Balloon(info.Name + (stop ? " parado" : " no ar"),
+                            stop ? "Ele volta sozinho no próximo início do Windows." : "Clique no ícone para abrir.", ToolTipIcon.Info);
+                    }
+                    Refresh();
+                }, null);
+            });
+        }
+
+        private static bool WaitHealth(AppInfo info)
+        {
+            DateTime deadline = DateTime.UtcNow.AddSeconds(StartTimeoutSec);
+            while (DateTime.UtcNow < deadline)
+            {
+                if (HealthVersion(info) != null) return true;
+                Thread.Sleep(1000);
+            }
+            return false;
+        }
+
+        private static string Reason(InvalidOperationException e)
+        {
+            var win32 = e.InnerException as System.ComponentModel.Win32Exception;
+            if (win32 != null && win32.NativeErrorCode == 5) return "sem permissão; rode o instalador de novo para corrigir";
+            return win32 != null ? win32.Message : e.Message;
+        }
+
+        private void Balloon(string title, string text, ToolTipIcon kind)
+        {
+            try { icon.ShowBalloonTip(5000, title, text, kind); }
+            catch (Exception) { }
+        }
+
+        private void Quit()
+        {
+            timer.Stop();
+            icon.Visible = false;
+            icon.Dispose();
+            ExitThread();
+        }
+
+        // --- ícone -------------------------------------------------------------------
+
+        private void LoadIcons()
+        {
+            Icon previousOn = iconOn;
+            Icon previousOff = iconOff;
+            iconDpi = Icons.TrayDpi();
+            iconOn = Icons.Load(Icons.SmallIconSize(iconDpi));
+            iconOff = Icons.Gray(iconOn);
+            if (icon != null) icon.Icon = status.Running ? iconOn : iconOff;
+            if (previousOn != null) previousOn.Dispose();
+            if (previousOff != null) previousOff.Dispose();
+        }
+
+        private static string Truncate(string text, int max)
+        {
+            return text.Length <= max ? text : text.Substring(0, max);
+        }
+    }
+}

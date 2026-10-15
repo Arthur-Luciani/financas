@@ -1,0 +1,11 @@
+{
+  "Version": "1.102.4-t3caf7d9e7-g084ee3b64",
+  "BackendState": "NeedsLogin",
+  "AuthURL": "https://login.tailscale.com/a/abc123",
+  "Self": {
+    "HostName": "pc",
+    "DNSName": "",
+    "Online": false
+  },
+  "CertDomains": null
+}

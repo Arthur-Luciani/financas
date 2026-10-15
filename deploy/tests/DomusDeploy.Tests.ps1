@@ -17,7 +17,9 @@ BeforeAll {
         param([hashtable]$Override = @{})
         $manifest = [ordered]@{
             id                 = 'exemplo'
+            appId              = '0B5E4C1A-7F2D-4E8B-9A31-6C2D8E4F1A70'
             nome               = 'Exemplo'
+            icone              = 'app.ico'
             descricao          = 'App de exemplo'
             servico            = 'exemplo'
             porta              = 7330
@@ -53,6 +55,15 @@ BeforeAll {
         Set-Content -LiteralPath (Join-Path $dir 'runtime\bin\java.exe') -Value 'java'
         return $dir
     }
+
+    function Get-Fixture([string]$Name) {
+        <# Saídas gravadas do `tailscale status --json` e do `tailscale serve status --json` (anonimizadas). #>
+        return Get-Content -LiteralPath (Join-Path $PSScriptRoot "fixtures\tailscale\$Name") -Raw -Encoding UTF8
+    }
+
+    # SDDL padrão de um serviço novo (sc sdshow), com o SACL.
+    $script:DefaultSddl = 'D:(A;;CCLCSWRPWPDTLOCRRC;;;SY)(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;BA)(A;;CCLCSWLOCRRC;;;IU)' +
+        '(A;;CCLCSWLOCRRC;;;SU)S:(AU;FA;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;WD)'
 }
 
 Describe 'Manifesto' {
@@ -90,6 +101,19 @@ Describe 'Manifesto' {
         { Assert-DomusManifest (New-TestManifest @{ pastasDoServico = @('dados', 'windows') }) } | Should -Throw '*windows*'
         { Assert-DomusManifest (New-TestManifest @{ pastasDoServico = @('dados'); pastasPrivadas = @('logs') }) } | Should -Throw '*logs*'
     }
+
+    It 'o appId do instalador é um GUID fixo' {
+        { Assert-DomusManifest (New-TestManifest @{ appId = 'exemplo' }) } | Should -Throw '*appId*'
+        { Assert-DomusManifest (New-TestManifest @{ appId = '{0B5E4C1A-7F2D-4E8B-9A31-6C2D8E4F1A70}' }) } | Should -Throw '*appId*'
+    }
+
+    It 'o ícone é um .ico' {
+        { Assert-DomusManifest (New-TestManifest @{ icone = 'app.png' }) } | Should -Throw '*icone*'
+    }
+
+    It 'aceita o marcador {tailnet} (o endereço do celular)' {
+        { Assert-DomusManifest (New-TestManifest @{ argumentosApp = @('--acesso={tailnet}') }) } | Should -Not -Throw
+    }
 }
 
 Describe 'Get-DomusLayout' {
@@ -115,6 +139,19 @@ Describe 'Get-DomusLayout' {
         $layout.Registration | Should -Be 'D:\e\Dados\apps\exemplo-ensaio.json'
         $layout.ServiceId | Should -Be 'exemplo-ensaio'
         $layout.Port | Should -Be 7339
+    }
+
+    It 'o layout de uma instalação existente sai do install.json dela (o desinstalador só sabe a raiz)' {
+        $ensaio = Get-DomusLayout -Manifest (New-TestManifest) -Root (Join-Path $TestDrive 'ens\Programa') `
+            -DataRoot (Join-Path $TestDrive 'ens\Dados\Exemplo') -ServiceId 'exemplo-ensaio' -Port 7339
+        Set-DomusInstallInfo -Layout $ensaio -Values @{ versao = '1.0.0' }
+
+        $found = Get-DomusLayout -Manifest (New-TestManifest) -Root (Join-Path $TestDrive 'ens\Programa') -FromInstallInfo
+
+        $found.ServiceId | Should -Be 'exemplo-ensaio'
+        $found.Port | Should -Be 7339
+        $found.DataRoot | Should -Be $ensaio.DataRoot
+        $found.Registration | Should -Be $ensaio.Registration
     }
 
     It 'grava e lê o install.json' {
@@ -233,6 +270,14 @@ Describe 'New-DomusServiceXml' {
         $xml.service.log.keepFiles | Should -Be '3'
     }
 
+    It 'o endereço do tailnet entra pelo marcador {tailnet}; sem ele, vazio' {
+        $withTailnet = New-TestManifest @{ argumentosApp = @('--server.port={porta}', '--acesso={tailnet}') }
+        $on = [xml](New-DomusServiceXml -Manifest $withTailnet -Layout $layout -Version '1.2.3' -Account virtual -TailnetUrl 'https://pc.tailnet.ts.net:7330')
+        $on.service.arguments | Should -Match '--acesso=https://pc.tailnet.ts.net:7330$'
+        $off = [xml](New-DomusServiceXml -Manifest $withTailnet -Layout $layout -Version '1.2.3' -Account virtual)
+        $off.service.arguments | Should -Match '--acesso=$'
+    }
+
     It 'escapa o que o XML não aceita' {
         $special = New-TestManifest @{ argumentosApp = @('--nome=A&B<C>') }
         $text = New-DomusServiceXml -Manifest $special -Layout $layout -Version '1.2.3' -Account virtual
@@ -295,6 +340,7 @@ Describe 'Registro do app no Domus' {
         $app.programa | Should -Be $layout.Root
         $app.dados | Should -Be $layout.DataRoot
         $app.health | Should -Be 'http://127.0.0.1:7330/api/health'
+        $app.url | Should -Be 'http://localhost:7330/'
         $app.tailnet | Should -Be 'https://pc.tail.ts.net:7330'
 
         Unregister-DomusApp -Layout $layout
@@ -424,6 +470,35 @@ Describe 'Copy-DomusFirstInstallData' {
         Test-Path -LiteralPath (Join-Path $source 'antes') | Should -BeFalse
     }
 
+    It 'a pasta escolhida no instalador vale no lugar da do perfil' {
+        $chosen = Join-Path $TestDrive ("escolhida-" + [guid]::NewGuid().ToString('N').Substring(0, 6))
+        New-Item -ItemType Directory -Force -Path $chosen | Out-Null
+        Set-Content -LiteralPath (Join-Path $chosen 'exemplo.db') -Value 'banco escolhido'
+
+        $result = Copy-DomusFirstInstallData -Layout $layout -Manifest $manifest -Version '1.0.0' -UserProfile $profileDir -SourceDir $chosen
+
+        $result.Copied | Should -BeTrue
+        Get-Content -LiteralPath (Join-Path $layout.Data 'exemplo.db') | Should -Be 'banco escolhido'
+        Test-Path -LiteralPath (Join-Path $source 'exemplo.db') | Should -BeTrue
+    }
+
+    It 'a pasta escolhida sem o banco é um erro, não uma instalação vazia' {
+        $chosen = Join-Path $TestDrive ("vazia-" + [guid]::NewGuid().ToString('N').Substring(0, 6))
+        New-Item -ItemType Directory -Force -Path $chosen | Out-Null
+
+        { Copy-DomusFirstInstallData -Layout $layout -Manifest $manifest -Version '1.0.0' -UserProfile $profileDir -SourceDir $chosen } |
+            Should -Throw '*exemplo.db*'
+        @(Get-ChildItem -LiteralPath $layout.Data -File).Count | Should -Be 0
+    }
+
+    It 'diz de onde viriam os dados e quanto ocupam (a tela do instalador)' {
+        $found = Get-DomusFirstInstallSource -Manifest $manifest -UserProfile $profileDir
+        $found.Path | Should -Be $source
+        $found.Found | Should -BeTrue
+        $found.SizeMB | Should -BeGreaterOrEqual 0
+        (Get-DomusFirstInstallSource -Manifest $manifest -UserProfile (Join-Path $TestDrive 'ninguem')).Found | Should -BeFalse
+    }
+
     It 'nunca sobrescreve o que já foi guardado antes' {
         New-Item -ItemType Directory -Force -Path (Join-Path $source 'antes') | Out-Null
         Set-Content -LiteralPath (Join-Path $source 'antes\exemplo.db') -Value 'guardado antes'
@@ -455,7 +530,58 @@ Describe 'Update-DomusVersion' {
             Add-Content -LiteralPath (Join-Path $layout.Data 'exemplo.db') -Value "subiu $running"
         }
         Mock -ModuleName DomusDeploy Wait-DomusHealth { $true }
+        Mock -ModuleName DomusDeploy Grant-DomusStartStop { }
+        Mock -ModuleName DomusDeploy Connect-DomusTailscale { [pscustomobject]@{ Url = $null; ByInstaller = $false } }
         function Get-RunningVersion { Get-DomusServiceXmlVersion -Layout $layout }
+    }
+
+    It 'mantém o endereço do tailnet no XML e dá aos usuários o direito de iniciar e parar' {
+        $manifest = New-TestManifest @{ argumentosApp = @('--server.port={porta}', '--acesso={tailnet}') }
+        Set-DomusInstallInfo -Layout $layout -Values @{ tailnet = 'https://pc.tailnet.ts.net:7330'; serveByInstaller = $true }
+        Mock -ModuleName DomusDeploy Connect-DomusTailscale { [pscustomobject]@{ Url = $Current.tailnet; ByInstaller = $Current.serveByInstaller } }
+
+        Update-DomusVersion -Layout $layout -Manifest $manifest -PackageDir (New-TestPackage '1.0.1') | Out-Null
+
+        ([xml](Get-Content -LiteralPath (Get-DomusServiceXmlPath $layout) -Raw)).service.arguments |
+            Should -Match '--acesso=https://pc.tailnet.ts.net:7330$'
+        Should -Invoke -ModuleName DomusDeploy Grant-DomusStartStop -Times 1 -Exactly
+        (Get-Content -LiteralPath $layout.Registration -Raw | ConvertFrom-Json).tailnet | Should -Be 'https://pc.tailnet.ts.net:7330'
+    }
+
+    It 'liga o celular numa instalação que ainda não tinha (a da I1)' {
+        Mock -ModuleName DomusDeploy Connect-DomusTailscale { [pscustomobject]@{ Url = 'https://pc.tailnet.ts.net:7330'; ByInstaller = $true } }
+
+        Update-DomusVersion -Layout $layout -Manifest $manifest -PackageDir (New-TestPackage '1.0.1') | Out-Null
+
+        $info = Get-DomusInstallInfo -Layout $layout
+        $info.tailnet | Should -Be 'https://pc.tailnet.ts.net:7330'
+        $info.serveByInstaller | Should -BeTrue
+    }
+
+    It 'se não dá para conceder o direito de iniciar e parar, nada muda: nem o serve, nem o install.json, nem o serviço' {
+        Mock -ModuleName DomusDeploy Grant-DomusStartStop { throw 'sc sdset: acesso negado' }
+
+        { Update-DomusVersion -Layout $layout -Manifest $manifest -PackageDir (New-TestPackage '1.0.1') } | Should -Throw '*acesso negado*'
+
+        Should -Invoke -ModuleName DomusDeploy Connect-DomusTailscale -Times 0 -Exactly
+        Should -Invoke -ModuleName DomusDeploy Stop-DomusService -Times 0 -Exactly
+        Get-DomusField (Get-DomusInstallInfo -Layout $layout) 'tailnet' | Should -BeNullOrEmpty
+    }
+
+    It 'a volta depois de ligar o celular registra a versão anterior com o endereço novo' {
+        Mock -ModuleName DomusDeploy Connect-DomusTailscale { [pscustomobject]@{ Url = 'https://pc.tailnet.ts.net:7330'; ByInstaller = $true } }
+
+        { Update-DomusVersion -Layout $layout -Manifest $manifest -PackageDir (New-TestPackage '1.0.1') -SimulateFailure } | Should -Throw
+
+        $app = Get-Content -LiteralPath $layout.Registration -Raw | ConvertFrom-Json
+        $app.versao | Should -Be '1.0.0'
+        $app.tailnet | Should -Be 'https://pc.tailnet.ts.net:7330'
+    }
+
+    It 'a atualização sem o Tailscale (-SkipTailscale) não mexe nele' {
+        Update-DomusVersion -Layout $layout -Manifest $manifest -PackageDir (New-TestPackage '1.0.1') -SkipTailscale | Out-Null
+
+        Should -Invoke -ModuleName DomusDeploy Connect-DomusTailscale -ParameterFilter { $Skip } -Times 1 -Exactly
     }
 
     It 'três atualizações seguidas: 2 versões, downloads vazia, 3 backups' {
@@ -564,6 +690,13 @@ Describe 'Update-DomusVersion' {
         { Update-DomusVersion -Layout $layout -Manifest $manifest -PackageDir (New-TestPackage '1.0.0') } | Should -Throw '*já está*'
     }
 
+    It 'recusa uma versão mais velha que a no ar (uma migração da no ar pode ter mudado o banco)' {
+        Update-DomusVersion -Layout $layout -Manifest $manifest -PackageDir (New-TestPackage '1.0.2') | Out-Null
+
+        { Update-DomusVersion -Layout $layout -Manifest $manifest -PackageDir (New-TestPackage '1.0.1') } | Should -Throw '*mais velha*'
+        Get-RunningVersion | Should -Be '1.0.2'
+    }
+
     It 'voltar versão: a anterior com o banco de antes da atualização' {
         Update-DomusVersion -Layout $layout -Manifest $manifest -PackageDir (New-TestPackage '1.0.1') | Out-Null
 
@@ -591,6 +724,9 @@ Describe 'Install-DomusApp' {
         Mock -ModuleName DomusDeploy Start-DomusService { }
         Mock -ModuleName DomusDeploy Uninstall-DomusService { }
         Mock -ModuleName DomusDeploy Register-DomusApp { }
+        Mock -ModuleName DomusDeploy Grant-DomusStartStop { }
+        Mock -ModuleName DomusDeploy Connect-DomusTailscale { [pscustomobject]@{ Url = $null; ByInstaller = $false } }
+        Mock -ModuleName DomusDeploy Disable-DomusTailscaleServe { }
     }
 
     It 'instala, sobe e registra' {
@@ -601,6 +737,50 @@ Describe 'Install-DomusApp' {
         $result.Version | Should -Be '1.0.0'
         (Get-DomusInstallInfo -Layout $layout).versao | Should -Be '1.0.0'
         Should -Invoke -ModuleName DomusDeploy Register-DomusApp -Times 1 -Exactly
+        Should -Invoke -ModuleName DomusDeploy Grant-DomusStartStop -Times 1 -Exactly
+    }
+
+    It 'com o Tailscale pronto, publica antes de subir e grava o endereço no serviço, no install.json e no registro' {
+        Mock -ModuleName DomusDeploy Wait-DomusHealth { $true }
+        Mock -ModuleName DomusDeploy Connect-DomusTailscale { [pscustomobject]@{ Url = 'https://pc.tailnet.ts.net:7330'; ByInstaller = $true } }
+
+        $result = Install-DomusApp -Layout $layout -Manifest $manifest -PackageDir (New-TestPackage '1.0.0') -UserProfile $TestDrive
+
+        $result.TailnetUrl | Should -Be 'https://pc.tailnet.ts.net:7330'
+        Should -Invoke -ModuleName DomusDeploy Install-DomusService -ParameterFilter { $TailnetUrl -eq 'https://pc.tailnet.ts.net:7330' } -Times 1 -Exactly
+        Should -Invoke -ModuleName DomusDeploy Register-DomusApp -ParameterFilter { $TailnetUrl -eq 'https://pc.tailnet.ts.net:7330' } -Times 1 -Exactly
+        $info = Get-DomusInstallInfo -Layout $layout
+        $info.tailnet | Should -Be 'https://pc.tailnet.ts.net:7330'
+        $info.serveByInstaller | Should -BeTrue
+    }
+
+    It '-SkipTailscale e -SkipData: sem celular e sem trazer dados' {
+        Mock -ModuleName DomusDeploy Wait-DomusHealth { $true }
+
+        Install-DomusApp -Layout $layout -Manifest $manifest -PackageDir (New-TestPackage '1.0.0') -UserProfile $TestDrive `
+            -SkipTailscale -SkipData | Out-Null
+
+        Should -Invoke -ModuleName DomusDeploy Connect-DomusTailscale -ParameterFilter { $Skip } -Times 1 -Exactly
+        Should -Invoke -ModuleName DomusDeploy Copy-DomusFirstInstallData -Times 0 -Exactly
+    }
+
+    It 'a pasta de dados escolhida vai para a cópia' {
+        Mock -ModuleName DomusDeploy Wait-DomusHealth { $true }
+
+        Install-DomusApp -Layout $layout -Manifest $manifest -PackageDir (New-TestPackage '1.0.0') -UserProfile $TestDrive `
+            -SourceDir 'D:\backup\.exemplo' | Out-Null
+
+        Should -Invoke -ModuleName DomusDeploy Copy-DomusFirstInstallData -ParameterFilter { $SourceDir -eq 'D:\backup\.exemplo' } -Times 1 -Exactly
+    }
+
+    It 'se não sobe, desliga o serve que acabou de ligar' {
+        Mock -ModuleName DomusDeploy Wait-DomusHealth { $false }
+        Mock -ModuleName DomusDeploy Connect-DomusTailscale { [pscustomobject]@{ Url = 'https://pc.tailnet.ts.net:7330'; ByInstaller = $true } }
+
+        { Install-DomusApp -Layout $layout -Manifest $manifest -PackageDir (New-TestPackage '1.0.0') -UserProfile $TestDrive } |
+            Should -Throw '*não respondeu*'
+
+        Should -Invoke -ModuleName DomusDeploy Disable-DomusTailscaleServe -ParameterFilter { $Info.serveByInstaller } -Times 1 -Exactly
     }
 
     It 'se não responde depois de instalar, desfaz o serviço e o install.json, para dar para tentar de novo' {
@@ -641,10 +821,282 @@ Describe 'Logs do instalador' {
     }
 }
 
+Describe 'Uninstall-DomusApp' {
+    BeforeEach {
+        $layout = New-TestLayout
+        New-Item -ItemType Directory -Force -Path $layout.Setup, $layout.Data | Out-Null
+        Set-DomusInstallInfo -Layout $layout -Values @{ versao = '1.0.0'; serveByInstaller = $true; tailnet = 'https://pc.tailnet.ts.net:7330' }
+        Mock -ModuleName DomusDeploy Uninstall-DomusService { }
+        Mock -ModuleName DomusDeploy Disable-DomusTailscaleServe { }
+    }
+
+    It 'desliga o serve com o que o install.json diz, depois de remover o serviço' {
+        Uninstall-DomusApp -Layout $layout
+
+        Should -Invoke -ModuleName DomusDeploy Disable-DomusTailscaleServe -ParameterFilter { $Port -eq 7330 -and $Info.serveByInstaller } -Times 1 -Exactly
+        Test-Path -LiteralPath $layout.Root | Should -BeFalse
+        Test-Path -LiteralPath $layout.Data | Should -BeTrue
+    }
+
+    It '-KeepRoot deixa a raiz para o desinstalador do instalador apagar' {
+        Uninstall-DomusApp -Layout $layout -KeepRoot
+
+        Test-Path -LiteralPath $layout.Root | Should -BeTrue
+    }
+}
+
+Describe 'Tailscale' {
+    It 'lê o estado do tailscale status --json' {
+        $ready = ConvertFrom-DomusTailscaleStatus -Json (Get-Fixture 'status-ready.json')
+        $ready.State | Should -Be 'ready'
+        $ready.Host | Should -Be 'pc.tailnet.ts.net'
+        (ConvertFrom-DomusTailscaleStatus -Json (Get-Fixture 'status-nohttps.json')).State | Should -Be 'nohttps'
+        $login = ConvertFrom-DomusTailscaleStatus -Json (Get-Fixture 'status-needslogin.json')
+        $login.State | Should -Be 'needslogin'
+        $login.AuthUrl | Should -Be 'https://login.tailscale.com/a/abc123'
+        (ConvertFrom-DomusTailscaleStatus -Json (Get-Fixture 'status-stopped.json')).State | Should -Be 'stopped'
+        (ConvertFrom-DomusTailscaleStatus -Json '{"BackendState":"Starting"}').State | Should -Be 'starting'
+    }
+
+    It 'sabe se o Tailscale fica conectado sem login (Unattended Mode, o ForceDaemon das preferências)' {
+        Test-DomusTailscaleUnattended -PrefsJson (Get-Fixture 'prefs-unattended.json') | Should -BeTrue
+        Test-DomusTailscaleUnattended -PrefsJson (Get-Fixture 'prefs-com-login.json') | Should -BeFalse
+        Test-DomusTailscaleUnattended -PrefsJson 'não é json' | Should -BeFalse
+        Test-DomusTailscaleUnattended -PrefsJson '' | Should -BeFalse
+    }
+
+    It 'sem o Tailscale instalado, oferece instalar' {
+        Mock -ModuleName DomusDeploy Get-DomusTailscaleExe { $null }
+        (Get-DomusTailscaleState).State | Should -Be 'missing'
+    }
+
+    It 'lê o que cada porta HTTPS publica no serve status --json' {
+        ConvertFrom-DomusServeStatus -Json (Get-Fixture 'serve-outros-apps.json') -HttpsPort 7330 | Should -BeNullOrEmpty
+        ConvertFrom-DomusServeStatus -Json (Get-Fixture 'serve-outros-apps.json') -HttpsPort 443 | Should -Be 'http://127.0.0.1:8001'
+        ConvertFrom-DomusServeStatus -Json (Get-Fixture 'serve-app-na-7330.json') -HttpsPort 7330 | Should -Be 'http://127.0.0.1:7330'
+        ConvertFrom-DomusServeStatus -Json (Get-Fixture 'serve-outro-na-7330.json') -HttpsPort 7330 | Should -Be 'http://127.0.0.1:9000'
+        ConvertFrom-DomusServeStatus -Json (Get-Fixture 'serve-tcp-na-7330.json') -HttpsPort 7330 | Should -Be '(outro: TCP)'
+        ConvertFrom-DomusServeStatus -Json 'No serve config' -HttpsPort 7330 | Should -Be '(desconhecido)'
+        ConvertFrom-DomusServeStatus -Json '' -HttpsPort 7330 | Should -BeNullOrEmpty
+    }
+
+    It 'a porta no tailnet está livre, já é deste app ou é de outro' {
+        Get-DomusServePortState -Target $null -Port 7330 | Should -Be 'free'
+        Get-DomusServePortState -Target 'http://127.0.0.1:7330' -Port 7330 | Should -Be 'ours'
+        Get-DomusServePortState -Target 'http://127.0.0.1:9000' -Port 7330 | Should -Be 'other'
+        Get-DomusServePortState -Target '(desconhecido)' -Port 7330 | Should -Be 'other'
+    }
+}
+
+Describe 'Connect-DomusTailscale' {
+    BeforeEach {
+        Mock -ModuleName DomusDeploy Get-DomusTailscaleExe { 'C:\tailscale.exe' }
+        Mock -ModuleName DomusDeploy Get-DomusTailscaleState { ConvertFrom-DomusTailscaleStatus -Json (Get-Fixture 'status-ready.json') }
+        Mock -ModuleName DomusDeploy Get-DomusServeJson { Get-Fixture 'serve-outros-apps.json' }
+        Mock -ModuleName DomusDeploy Invoke-DomusNative { }
+    }
+
+    It 'pronto e a porta livre no tailnet: publica no mesmo número, sem tocar na 443' {
+        $result = Connect-DomusTailscale -Port 7330
+
+        $result.Url | Should -Be 'https://pc.tailnet.ts.net:7330'
+        $result.ByInstaller | Should -BeTrue
+        Should -Invoke -ModuleName DomusDeploy Invoke-DomusNative -ParameterFilter {
+            ($Arguments -join ' ') -eq 'serve --bg --https=7330 http://127.0.0.1:7330'
+        } -Times 1 -Exactly
+        Should -Invoke -ModuleName DomusDeploy Invoke-DomusNative -ParameterFilter { ($Arguments -join ' ') -match '443' } -Times 0 -Exactly
+    }
+
+    It 'já publicado para este app: não liga de novo e guarda quem ligou' {
+        Mock -ModuleName DomusDeploy Get-DomusServeJson { Get-Fixture 'serve-app-na-7330.json' }
+
+        $result = Connect-DomusTailscale -Port 7330 -Current ([pscustomobject]@{ tailnet = $null; serveByInstaller = $true })
+
+        $result.Url | Should -Be 'https://pc.tailnet.ts.net:7330'
+        $result.ByInstaller | Should -BeTrue
+        Should -Invoke -ModuleName DomusDeploy Invoke-DomusNative -Times 0 -Exactly
+        (Connect-DomusTailscale -Port 7330).ByInstaller | Should -BeFalse
+    }
+
+    It 'a porta no tailnet é de outro app: não toca, avisa e fica sem endereço' {
+        Mock -ModuleName DomusDeploy Get-DomusServeJson { Get-Fixture 'serve-outro-na-7330.json' }
+
+        $result = Connect-DomusTailscale -Port 7330 3>$null
+
+        $result.Url | Should -BeNullOrEmpty
+        Should -Invoke -ModuleName DomusDeploy Invoke-DomusNative -Times 0 -Exactly
+    }
+
+    It 'o Tailscale não está pronto: nada muda (a atualização silenciosa não perde o endereço)' {
+        Mock -ModuleName DomusDeploy Get-DomusTailscaleState { ConvertFrom-DomusTailscaleStatus -Json (Get-Fixture 'status-nohttps.json') }
+        $current = [pscustomobject]@{ tailnet = 'https://pc.tailnet.ts.net:7330'; serveByInstaller = $true }
+
+        $result = Connect-DomusTailscale -Port 7330 -Current $current 3>$null
+
+        $result.Url | Should -Be 'https://pc.tailnet.ts.net:7330'
+        $result.ByInstaller | Should -BeTrue
+        (Connect-DomusTailscale -Port 7330 3>$null).Url | Should -BeNullOrEmpty
+        Should -Invoke -ModuleName DomusDeploy Invoke-DomusNative -Times 0 -Exactly
+    }
+
+    It '-Skip: nem consulta o Tailscale' {
+        $result = Connect-DomusTailscale -Port 7330 -Skip
+
+        $result.Url | Should -BeNullOrEmpty
+        Should -Invoke -ModuleName DomusDeploy Get-DomusTailscaleState -Times 0 -Exactly
+    }
+
+    It 'o serve falhou: avisa e segue sem endereço, sem derrubar a instalação' {
+        Mock -ModuleName DomusDeploy Invoke-DomusNative { throw 'serve: acesso negado' }
+
+        $result = Connect-DomusTailscale -Port 7330 3>$null
+
+        $result.Url | Should -BeNullOrEmpty
+        $result.ByInstaller | Should -BeFalse
+    }
+}
+
+Describe 'Install-DomusTailscale' {
+    BeforeEach {
+        # a tela do Tailscale vem antes da instalação: o MSI vai para uma pasta temporária
+        $downloads = Join-Path $TestDrive ("dl-" + [guid]::NewGuid().ToString('N').Substring(0, 6))
+        Mock -ModuleName DomusDeploy Invoke-DomusDownload { Set-Content -LiteralPath $Dest -Value 'msi' }
+        Mock -ModuleName DomusDeploy Start-Process { [pscustomobject]@{ ExitCode = 0 } }
+    }
+
+    It 'o MSI com o SHA256 errado não instala nada e é apagado' {
+        { Install-DomusTailscale -DownloadDir $downloads } | Should -Throw '*SHA256*'
+
+        Should -Invoke -ModuleName DomusDeploy Start-Process -Times 0 -Exactly
+        @(Get-ChildItem -LiteralPath $downloads -Force).Count | Should -Be 0
+    }
+
+    It 'confere, instala em silêncio e apaga o MSI' {
+        Mock -ModuleName DomusDeploy Assert-DomusSha256 { }
+
+        Install-DomusTailscale -DownloadDir $downloads
+
+        Should -Invoke -ModuleName DomusDeploy Start-Process -ParameterFilter { $FilePath -eq 'msiexec.exe' -and ($ArgumentList -contains '/qn') } -Times 1 -Exactly
+        @(Get-ChildItem -LiteralPath $downloads -Force).Count | Should -Be 0
+    }
+}
+
+Describe 'Disable-DomusTailscaleServe' {
+    BeforeEach {
+        Mock -ModuleName DomusDeploy Get-DomusTailscaleExe { 'C:\tailscale.exe' }
+        Mock -ModuleName DomusDeploy Get-DomusServeJson { Get-Fixture 'serve-app-na-7330.json' }
+        Mock -ModuleName DomusDeploy Get-DomusListeningPorts { @{} }
+        Mock -ModuleName DomusDeploy Invoke-DomusNative { }
+        $ours = [pscustomobject]@{ serveByInstaller = $true }
+    }
+
+    It 'desliga só a porta deste app, quando foi o instalador que ligou' {
+        Disable-DomusTailscaleServe -Port 7330 -Info $ours
+
+        Should -Invoke -ModuleName DomusDeploy Invoke-DomusNative -ParameterFilter { ($Arguments -join ' ') -eq 'serve --https=7330 off' } -Times 1 -Exactly
+        Should -Invoke -ModuleName DomusDeploy Invoke-DomusNative -ParameterFilter { ($Arguments -join ' ') -match '443' } -Times 0 -Exactly
+    }
+
+    It 'não desliga o que o instalador não ligou' {
+        Disable-DomusTailscaleServe -Port 7330 -Info ([pscustomobject]@{ serveByInstaller = $false })
+        Disable-DomusTailscaleServe -Port 7330 -Info $null
+        Should -Invoke -ModuleName DomusDeploy Invoke-DomusNative -Times 0 -Exactly
+    }
+
+    It 'não desliga se a porta no tailnet aponta para outro app' {
+        Mock -ModuleName DomusDeploy Get-DomusServeJson { Get-Fixture 'serve-outro-na-7330.json' }
+        Disable-DomusTailscaleServe -Port 7330 -Info $ours
+        Should -Invoke -ModuleName DomusDeploy Invoke-DomusNative -Times 0 -Exactly
+    }
+
+    It 'não desliga se alguém ainda escuta a porta local (outra instalação no mesmo endereço)' {
+        Mock -ModuleName DomusDeploy Get-DomusListeningPorts { @{ 7330 = 1234 } }
+        Disable-DomusTailscaleServe -Port 7330 -Info $ours
+        Should -Invoke -ModuleName DomusDeploy Invoke-DomusNative -Times 0 -Exactly
+    }
+
+    It 'sem o Tailscale, não faz nada' {
+        Mock -ModuleName DomusDeploy Get-DomusTailscaleExe { $null }
+        { Disable-DomusTailscaleServe -Port 7330 -Info $ours } | Should -Not -Throw
+        Should -Invoke -ModuleName DomusDeploy Invoke-DomusNative -Times 0 -Exactly
+    }
+}
+
+Describe 'Direito de iniciar e parar o serviço' {
+    It 'a SDDL ganha só RP e WP para os usuários interativos, no DACL, e o SACL fica' {
+        $sddl = Add-DomusStartStopAce $script:DefaultSddl
+
+        $sddl | Should -Be ('D:(A;;CCLCSWRPWPDTLOCRRC;;;SY)(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;BA)(A;;CCLCSWLOCRRC;;;IU)' +
+            '(A;;CCLCSWLOCRRC;;;SU)(A;;RPWP;;;IU)S:(AU;FA;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;WD)')
+    }
+
+    It 'aplicar duas vezes dá o mesmo que uma' {
+        $once = Add-DomusStartStopAce $script:DefaultSddl
+        Add-DomusStartStopAce $once | Should -Be $once
+    }
+
+    It 'nunca dá DC (mudar a configuração)' {
+        $before = ([regex]::Matches($script:DefaultSddl, 'DC')).Count
+        $after = ([regex]::Matches((Add-DomusStartStopAce $script:DefaultSddl), 'DC')).Count
+        $after | Should -Be $before
+    }
+
+    It 'sem SACL, a ACE vai no fim' {
+        Add-DomusStartStopAce 'D:(A;;CCLCSWLOCRRC;;;IU)' | Should -Be 'D:(A;;CCLCSWLOCRRC;;;IU)(A;;RPWP;;;IU)'
+    }
+
+    It 'aplica pelo sc só quando muda' {
+        $state = @{ sddl = $script:DefaultSddl }
+        Mock -ModuleName DomusDeploy Invoke-DomusNative {
+            if ($Arguments[0] -eq 'sdshow') { return @('', $state.sddl) }
+            $state.sddl = $Arguments[2]
+        }
+
+        Grant-DomusStartStop -ServiceId 'exemplo'
+        Grant-DomusStartStop -ServiceId 'exemplo'
+
+        Should -Invoke -ModuleName DomusDeploy Invoke-DomusNative -ParameterFilter { $Arguments[0] -eq 'sdset' -and $Arguments[1] -eq 'exemplo' } -Times 1 -Exactly
+        $state.sddl | Should -Match '\(A;;RPWP;;;IU\)S:'
+    }
+}
+
+Describe 'New-DomusInnoDefines' {
+    It 'tudo o que o .iss sabe do app vem do manifesto' {
+        $manifest = New-TestManifest @{ descricao = 'App "de" exemplo' }
+        $text = (New-DomusInnoDefines -Manifest $manifest -Version '1.2.3') -replace "`r", ''
+
+        $text | Should -Match '(?m)^#define AppGuid "0B5E4C1A-7F2D-4E8B-9A31-6C2D8E4F1A70"$'
+        $text | Should -Match '(?m)^#define AppName "Exemplo"$'
+        $text | Should -Match '(?m)^#define AppVersion "1\.2\.3"$'
+        $text | Should -Match '(?m)^#define AppService "exemplo"$'
+        $text | Should -Match '(?m)^#define AppPort "7330"$'
+        $text | Should -Match '(?m)^#define AppTestPort "7339"$'
+        $text | Should -Match '(?m)^#define AppExe "Exemplo\.exe"$'
+        $text | Should -Match '(?m)^#define AppId "exemplo"$'
+        $text | Should -Match '(?m)^#define AppHealth "/api/health"$'
+        $text | Should -Match '(?m)^#define AppDescription "App ""de"" exemplo"$'
+    }
+}
+
+Describe 'Get-DomusFolderSizeKb' {
+    It 'soma os arquivos da pasta, em KB' {
+        $dir = Join-Path $TestDrive 'tamanho'
+        New-Item -ItemType Directory -Force -Path (Join-Path $dir 'sub') | Out-Null
+        [IO.File]::WriteAllBytes((Join-Path $dir 'a.bin'), (New-Object byte[] 2048))
+        [IO.File]::WriteAllBytes((Join-Path $dir 'sub\b.bin'), (New-Object byte[] 1024))
+        Get-DomusFolderSizeKb $dir | Should -Be 3
+        Get-DomusFolderSizeKb (Join-Path $TestDrive 'nada') | Should -Be 0
+    }
+}
+
 Describe 'O motor não conhece o app' {
-    It 'nenhuma menção ao Cofre no módulo e no setup' {
-        foreach ($file in 'DomusDeploy.psm1', 'setup.ps1') {
-            Get-Content -LiteralPath (Join-Path $PSScriptRoot "..\$file") -Raw | Should -Not -Match '(?i)cofre|financas'
+    It 'nenhuma menção ao Cofre no módulo, no setup, no instalador e na bandeja' {
+        $files = @('deploy\DomusDeploy.psm1', 'deploy\setup.ps1', 'installer\domus.iss', 'installer\build.ps1',
+            'installer\get-inno.ps1', 'installer\tray\DomusTray.cs', 'installer\tray\Domus.manifest')
+        foreach ($file in $files) {
+            $path = Join-Path $PSScriptRoot "..\..\$file"
+            Test-Path -LiteralPath $path | Should -BeTrue -Because $file
+            Get-Content -LiteralPath $path -Raw | Should -Not -Match '(?i)cofre|financas' -Because $file
         }
     }
 }

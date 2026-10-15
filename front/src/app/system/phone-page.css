@@ -1,0 +1,72 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.phone {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  padding: 24px 28px;
+  flex-wrap: wrap;
+}
+
+/* legível de um celular a 30–40 cm: grande, sem passar da tela */
+.qr {
+  width: min(320px, 70vw);
+  height: auto;
+  flex: none;
+  border-radius: 10px;
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+.how {
+  flex: 1 1 280px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.how ol {
+  margin: 0;
+  padding-left: 1.2em;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: var(--ink-body);
+}
+
+.address-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.address {
+  font-size: var(--text-sm);
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--surface-sunk);
+  border: 1px solid var(--line);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.phone-off {
+  padding: 18px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.phone-off p {
+  margin: 0;
+}
+
+.hint {
+  color: var(--ink-soft);
+  font-size: var(--text-sm);
+}

@@ -68,8 +68,9 @@ O que é diferente do Stemma:
 ### 3. Pastas: programa em `Program Files`, dados em `ProgramData`
 ```
 C:\Program Files\Domus\Cofre\     só administradores alteram (padrão do Windows)
+  Cofre.exe, unins000.exe         bandeja e desinstalador (na raiz: em setup\ o WinSW já se chama cofre.exe)
   versoes\vX.Y.Z\                 cofre.jar + runtime\ (o Java do item 4); no máximo 2 versões
-  setup\                          bandeja, WinSW, motor (PowerShell), app.json, desinstalador
+  setup\                          WinSW, motor (PowerShell), app.json
   install.json                    porta, versão no ar, conta do serviço, se o instalador ligou o serve
 C:\ProgramData\Domus\
   apps\cofre.json                 registro do app no Domus (item 11); Usuários só leem
@@ -83,6 +84,9 @@ C:\ProgramData\Domus\
 ```
 - O serviço recebe `--cofre.data.db-path` e `--cofre.pluggy.credentials-file` apontando para `dados\`.
   O padrão do `cofre.yml` (`~/.financas`) continua valendo para o desenvolvimento.
+- **A bandeja fica na raiz, e não em `setup\`** (mudado na I2): o WinSW é `setup\<servico>.exe`
+  (`cofre.exe`, o nome que o serviço da I1 já registrou), e o Windows não distingue `Cofre.exe` de
+  `cofre.exe`. A raiz é o `{app}` do Inno, com o desinstalador ao lado.
 - **Sem junction e sem hardlink.** O WinSW aponta para `versoes\vX.Y.Z` direto, e o motor reescreve a
   configuração dele a cada troca. O tamanho que o Explorer mostra é o real.
 - `ProgramData\Domus\Cofre` nasce sem herança: por padrão, qualquer usuário cria arquivos em `ProgramData`.

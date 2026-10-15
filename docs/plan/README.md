@@ -19,6 +19,12 @@ Cada fase é executada numa **sessão nova** do Claude Code com o [prompt padrã
 
 Legenda: ⬜ não iniciada · 🟡 em andamento · ✅ concluída · ⛔ bloqueada
 
+## Depois da reescrita
+
+| Plano | Arquivo | Status |
+|---|---|---|
+| O Cofre instalado: serviço, instalador, bandeja e atualização pelo app (ADR-0025, padrão Domus) | [instalacao/README.md](instalacao/README.md) | 🟡 I1 ✅, I2 🟡 (falta o ensaio), I3 ⬜ |
+
 ## Dependências
 
 ```mermaid

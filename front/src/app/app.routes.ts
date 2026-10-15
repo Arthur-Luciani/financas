@@ -30,6 +30,8 @@ export const routes: Routes = [
   { path: 'regras', loadComponent: () => import('./rule/rules-page').then((m) => m.RulesPage), title: 'Regras' },
   { path: 'conexoes', loadComponent: () => import('./connection/connections-page').then((m) => m.ConnectionsPage), title: 'Conexões' },
   { path: 'atividade', component: ActivityPage, title: 'Atividade' },
+  // o QR do endereço do Tailscale (I2): aberta pela bandeja e pelos Ajustes
+  { path: 'celular', loadComponent: () => import('./system/phone-page').then((m) => m.PhonePage), title: 'Abrir no celular' },
   // catálogo de componentes (referência, fora do menu)
   { path: 'componentes', loadComponent: () => import('./shared/ui/components-page').then((m) => m.ComponentsPage), title: 'Componentes' },
   { path: 'transacoes', component: TransactionsPage, title: 'Transações' },
