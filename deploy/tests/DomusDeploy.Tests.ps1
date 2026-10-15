@@ -1056,7 +1056,7 @@ Describe 'Get-DomusFolderSizeKb' {
 Describe 'O motor não conhece o app' {
     It 'nenhuma menção ao Cofre no módulo, no setup, no instalador e na bandeja' {
         $files = @('deploy\DomusDeploy.psm1', 'deploy\setup.ps1', 'installer\domus.iss', 'installer\build.ps1',
-            'installer\tray\DomusTray.cs', 'installer\tray\Domus.manifest')
+            'installer\get-inno.ps1', 'installer\tray\DomusTray.cs', 'installer\tray\Domus.manifest')
         foreach ($file in $files) {
             $path = Join-Path $PSScriptRoot "..\..\$file"
             Test-Path -LiteralPath $path | Should -BeTrue -Because $file

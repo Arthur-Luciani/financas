@@ -59,8 +59,9 @@ jobs:
               - 'front/**'
               - '.github/workflows/**'
 
-  # O motor de instalação (Pester no Windows PowerShell 5.1, o que vem no Windows) e o pacote de uma
-  # versão: runtime jlink, o jar subindo com ele e o orçamento de disco (ADR-0025, itens 4 e 5).
+  # O motor de instalação (Pester no Windows PowerShell 5.1, o que vem no Windows), o pacote de uma
+  # versão (runtime jlink, o jar subindo com ele, o orçamento de disco) e o instalador com a bandeja
+  # (ADR-0025, itens 4 a 7).
   windows:
     needs: changes
     if: needs.changes.outputs.windows == 'true'
@@ -104,6 +105,17 @@ jobs:
           ./installer/package.ps1
       - name: O jar sobe com o runtime (fumaça e orçamento)
         run: ./installer/smoke-test.ps1
+      # a bandeja e o .iss compilados (erro de compilação reprova) e o teto de 120 MB (ADR-0025, item 5)
+      - name: Instalador
+        run: |
+          $package = Get-ChildItem build -Directory | Where-Object Name -match '-v\d+\.\d+\.\d+$' | Select-Object -First 1
+          ./installer/build.ps1 -PackageDir $package.FullName
+      # o .exe do commit, para o ensaio no PC (uma semana basta)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: instalador
+          path: build/instalador/*-Setup-*.exe*
+          retention-days: 7
 
   pr-title:
     if: github.event_name == 'pull_request'

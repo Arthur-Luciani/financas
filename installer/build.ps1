@@ -7,7 +7,7 @@
 .DESCRIPTION
   Gera os #define do app a partir do deploy\app.json, compila a bandeja (installer\tray, com o csc do
   .NET Framework 4 que vem em todo Windows) com o nome e o ícone do app, baixa o WinSW (versão e
-  SHA256 fixados no motor) e roda o ISCC (Inno Setup 6.3+) sobre o installer\domus.iss. Reprova se o
+  SHA256 fixados no motor) e roda o ISCC (Inno Setup 6.3+, do get-inno.ps1) sobre o installer\domus.iss. Reprova se o
   instalador passar de -MaxMB (orçamento do ADR-0025, item 5).
 
 .EXAMPLE
@@ -26,22 +26,12 @@ Import-Module (Join-Path $repo 'deploy\DomusDeploy.psm1') -Force
 $manifestPath = Join-Path $repo 'deploy\app.json'
 $manifest = Read-DomusManifest -Path $manifestPath
 
-function Find-Iscc {
-    $candidates = @()
-    $command = Get-Command iscc -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
-    if ($command) { $candidates += $command.Source }
-    foreach ($base in ${env:ProgramFiles(x86)}, $env:ProgramFiles, (Join-Path $env:LOCALAPPDATA 'Programs')) {
-        if ($base) { $candidates += Join-Path $base 'Inno Setup 6\ISCC.exe' }
-    }
-    foreach ($path in $candidates) { if (Test-Path -LiteralPath $path) { return $path } }
-    throw 'ISCC.exe (Inno Setup 6) não encontrado. Instale com: winget install JRSoftware.InnoSetup'
-}
-
 $PackageDir = (Resolve-Path -LiteralPath $PackageDir).Path
 $version = Get-DomusVersionFromPackage -Manifest $manifest -PackageDir $PackageDir
 $icon = Join-Path $repo "deploy\$($manifest.icone)"
 if (-not (Test-Path -LiteralPath $icon)) { throw "Ícone não encontrado: $icon (gere com installer\gen-icon.mjs)." }
-if (-not $Iscc) { $Iscc = Find-Iscc }
+# o instalado ou, se faltar, o Inno fixado no get-inno.ps1
+if (-not $Iscc) { $Iscc = & (Join-Path $PSScriptRoot 'get-inno.ps1') | Select-Object -Last 1 }
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 $OutDir = (Resolve-Path -LiteralPath $OutDir).Path
 

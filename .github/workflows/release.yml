@@ -55,3 +55,43 @@ jobs:
           cp back/target/financas.jar "$jar"
           sha256sum "$jar" > "$jar.sha256"
           gh release upload "$TAG" "$jar" "$jar.sha256" --clobber
+
+  # O instalador do Cofre instalado (ADR-0025, item 6): o jar da release, o runtime jlink, a fumaça e
+  # o .exe com a bandeja. O jar continua anexado (é o que o desenvolvimento e o servidor caseiro usam).
+  installer:
+    needs: [release-please, package]
+    if: needs.release-please.outputs.release_created == 'true'
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: powershell
+    env:
+      TAG: ${{ needs.release-please.outputs.tag_name }}
+      VERSION: ${{ needs.release-please.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+      - name: Baixar e conferir o jar da release
+        run: |
+          gh release download $env:TAG --pattern "financas-$env:VERSION.jar*" --dir build
+          $jar = "build/financas-$env:VERSION.jar"
+          $expected = ((Get-Content "$jar.sha256" -Raw) -split '\s+')[0]
+          $actual = (Get-FileHash $jar -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -ne $expected) { throw "SHA256 do jar não confere: $actual, esperado $expected." }
+      - name: Runtime jlink, pacote e fumaça
+        run: |
+          ./installer/build-runtime.ps1
+          ./installer/package.ps1 -Version $env:VERSION -Jar "build/financas-$env:VERSION.jar" | Out-Null
+          ./installer/smoke-test.ps1 -PackageDir "build/cofre-v$env:VERSION"
+      - name: Instalador
+        run: ./installer/build.ps1 -PackageDir "build/cofre-v$env:VERSION"
+      - name: Anexar à release
+        run: |
+          $exe = "build/instalador/Cofre-Setup-v$env:VERSION.exe"
+          gh release upload $env:TAG $exe "$exe.sha256" --clobber
