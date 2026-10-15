@@ -1,0 +1,72 @@
+@if (store.panelOpen()) {
+  <div class="veil backdrop" animate.enter="anim-fade-in" animate.leave="anim-fade-out" (click)="store.close()"></div>
+  <aside animate.enter="anim-slide-in" animate.leave="anim-slide-out" class="panel" role="dialog" aria-label="Atualização do Cofre">
+    <div class="top">
+      <h2>Atualização</h2>
+      <button class="close" (click)="store.close()" aria-label="Fechar">×</button>
+    </div>
+
+    <div class="body">
+      @if (store.status(); as status) {
+        @if (store.running()) {
+          <div class="running" role="status">
+            <strong>Atualizando o Cofre… volta em instantes.</strong>
+            <p>Ele fica fora do ar por cerca de um minuto. Esta tela recarrega sozinha quando a versão nova subir.</p>
+          </div>
+        } @else {
+          @if (store.failed()) {
+            <div class="alert alert-warn failed">
+              <strong>A atualização não deu certo.</strong> {{ status.reason }}
+              <div>A versão anterior continua no ar.</div>
+            </div>
+          }
+
+          @if (status.available; as available) {
+            <div class="versions">
+              <span class="from">v{{ status.current }}</span>
+              <span class="arrow" aria-hidden="true">→</span>
+              <span class="to">v{{ available }}</span>
+            </div>
+
+            @if (status.notes.length) {
+              <div class="notes">
+                @for (n of status.notes; track n.version) {
+                  <section class="note">
+                    <h3>v{{ n.version }}</h3>
+                    @for (s of n.sections; track $index) {
+                      @if (s.title) {
+                        <h4>{{ s.title }}</h4>
+                      }
+                      <ul>
+                        @for (item of s.items; track $index) {
+                          <li>{{ item }}</li>
+                        }
+                      </ul>
+                    }
+                  </section>
+                }
+              </div>
+            } @else {
+              <p class="muted no-notes">A release não traz notas.</p>
+            }
+          } @else {
+            <p class="muted latest">O Cofre está na versão mais nova (v{{ status.current }}).</p>
+          }
+        }
+
+        @if (store.error(); as message) {
+          <div class="alert alert-warn">{{ message }}</div>
+        }
+      }
+    </div>
+
+    @if (store.available() && !store.running()) {
+      <div class="actions">
+        <p class="muted">O Cofre fica fora do ar por cerca de um minuto, e o banco é guardado antes. Se a versão nova não subir, ele volta sozinho para a de agora.</p>
+        <button class="btn btn-accent update" [disabled]="store.sending()" (click)="store.update()">
+          {{ store.sending() ? 'Preparando…' : 'Atualizar' }}
+        </button>
+      </div>
+    }
+  </aside>
+}

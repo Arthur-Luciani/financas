@@ -1,0 +1,158 @@
+import { Injectable, computed, inject, signal } from '@angular/core';
+
+import { apiMessage } from '../api/errors';
+import { SystemApi } from '../api/system-api';
+import { UpdateStatus } from '../api/types';
+import { ToastStore } from '../shared/toast';
+
+/** a versão para a qual a tela pediu a atualização (o aviso depois de recarregar) */
+const UPDATED_KEY = 'cofre.atualizacao';
+
+/**
+ * Atualizar pelo app (I3; ADR-0025, item 8). Consulta se há versão nova ao abrir e a cada 30 min
+ * (o back guarda a resposta do GitHub por 6 h). Depois de pedir a atualização, ou ao abrir com uma
+ * em andamento, consulta a cada 3 s: o Cofre fica fora do ar ~1 min; quando volta com outra
+ * versão, a tela recarrega; quando a tarefa grava a falha, mostra o motivo.
+ */
+@Injectable({ providedIn: 'root' })
+export class UpdateStore {
+  static readonly REFRESH_MS = 30 * 60_000;
+  static readonly WATCH_MS = 3_000;
+
+  private readonly api = inject(SystemApi);
+  private readonly toast = inject(ToastStore);
+
+  readonly status = signal<UpdateStatus | null>(null);
+  readonly panelOpen = signal(false);
+  readonly sending = signal(false);
+  /** o pedido foi recusado (409) ou não chegou */
+  readonly error = signal<string | null>(null);
+
+  readonly available = computed(() => this.status()?.available ?? null);
+  readonly running = computed(() => this.watching() || this.status()?.state === 'RUNNING');
+  readonly failed = computed(() => !this.running() && this.status()?.state === 'FAILED');
+
+  private readonly watching = signal(false);
+  private refreshTimer: ReturnType<typeof setInterval> | undefined;
+  private watchTimer: ReturnType<typeof setInterval> | undefined;
+  /** a versão no ar quando a espera começou */
+  private from: string | null = null;
+
+  /** Começa a consultar (a casca do app chama uma vez). */
+  start(): void {
+    this.refresh();
+    clearInterval(this.refreshTimer);
+    this.refreshTimer = setInterval(() => this.refresh(), UpdateStore.REFRESH_MS);
+  }
+
+  refresh(): void {
+    this.api.update().subscribe({
+      next: (status) => this.apply(status),
+      // sem resposta, o aviso só não aparece
+      error: () => undefined,
+    });
+  }
+
+  open(): void {
+    this.error.set(null);
+    this.panelOpen.set(true);
+    this.refresh();
+  }
+
+  close(): void {
+    this.panelOpen.set(false);
+  }
+
+  update(): void {
+    const version = this.available();
+    if (!version || this.sending() || this.running()) return;
+    this.sending.set(true);
+    this.error.set(null);
+    this.api.requestUpdate(version).subscribe({
+      next: (status) => {
+        this.sending.set(false);
+        remember(version);
+        this.status.set(status);
+        this.watch(status.current);
+      },
+      error: (e) => {
+        this.sending.set(false);
+        this.error.set(apiMessage(e));
+      },
+    });
+  }
+
+  /** Recarrega a tela (separado para os testes). */
+  reload(): void {
+    location.reload();
+  }
+
+  private apply(status: UpdateStatus): void {
+    this.status.set(status);
+    if (this.watching()) {
+      if (this.from !== null && status.current !== this.from) {
+        this.stopWatching();
+        this.reload();
+        return;
+      }
+      if (status.state === 'FAILED' || status.state === 'IDLE') {
+        // a tarefa terminou sem trocar a versão (a falha volta para a anterior)
+        this.stopWatching();
+        forget();
+      }
+      return;
+    }
+    if (status.state === 'RUNNING') {
+      this.watch(status.current);
+      return;
+    }
+    this.announceUpdated(status);
+  }
+
+  private watch(from: string): void {
+    this.from = from;
+    this.watching.set(true);
+    clearInterval(this.watchTimer);
+    this.watchTimer = setInterval(() => this.refresh(), UpdateStore.WATCH_MS);
+  }
+
+  private stopWatching(): void {
+    clearInterval(this.watchTimer);
+    this.watchTimer = undefined;
+    this.watching.set(false);
+  }
+
+  /** Depois de recarregar na versão nova: o aviso, uma vez. */
+  private announceUpdated(status: UpdateStatus): void {
+    const asked = recalled();
+    if (!asked) return;
+    forget();
+    if (asked === status.current) {
+      this.toast.show(`Cofre atualizado para a v${status.current}`);
+    }
+  }
+}
+
+function remember(version: string): void {
+  try {
+    sessionStorage.setItem(UPDATED_KEY, version);
+  } catch {
+    // sem armazenamento, só não há o aviso depois de recarregar
+  }
+}
+
+function recalled(): string | null {
+  try {
+    return sessionStorage.getItem(UPDATED_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function forget(): void {
+  try {
+    sessionStorage.removeItem(UPDATED_KEY);
+  } catch {
+    // idem
+  }
+}
