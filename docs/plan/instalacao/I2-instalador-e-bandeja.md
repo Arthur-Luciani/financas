@@ -158,17 +158,81 @@ atalho da demo (vem com a D1 do ADR-0024).
 
 ## Handoff
 
-**Feito**
-- 
+**Feito** (parcial: o código está pronto e no CI; falta o ensaio no PC)
+- Motor (`deploy/DomusDeploy.psm1`, `setup.ps1`): Tailscale portado do Stemma com nomes `Domus`
+  (`ConvertFrom-DomusTailscaleStatus`, `Get-DomusTailscaleState`, `Install-DomusTailscale` com o MSI
+  1.102.4 e o SHA256 fixados e conferidos, `ConvertFrom-DomusServeStatus`, `Get-DomusServePortState`,
+  `Connect-DomusTailscale`, `Disable-DomusTailscaleServe`, `Test-DomusTailscaleUnattended`); direito de
+  iniciar/parar (`Add-DomusStartStopAce`, função pura sobre a SDDL, e `Grant-DomusStartStop`);
+  `New-DomusInnoDefines`; `Get-DomusFolderSizeKb`; `Get-DomusFirstInstallSource` e `-SourceDir`/`-SkipData`
+  na primeira cópia; o endereço do tailnet (marcador `{tailnet}`) no XML do serviço, no `install.json`
+  (`tailnet`, `serveByInstaller`) e no registro (`url`, `tailnet`); a atualização recusa versão mais
+  velha e liga o celular de uma instalação que ainda não tinha (a da I1); `Get-DomusLayout -FromInstallInfo`
+  (o desinstalador só sabe a raiz); `Uninstall -KeepRoot`. `setup.ps1`: `Check` com Tailscale, dados de
+  origem e `hasdata`; modos `Tailscale` (leve) e `TailscaleInstall`. 99 testes Pester.
+- Manifesto: `appId` (GUID fixo do Inno), `icone` (`deploy/app.ico`, 16 a 256 px, gerado do favicon pelo
+  `installer/gen-icon.mjs`), `--cofre.acesso.tailnet-url={tailnet}`.
+- Instalador `installer/domus.iss` + `installer/build.ps1` + `installer/get-inno.ps1` (Inno 6.7.3 fixado
+  por SHA256 se faltar). Telas, linha de comando, desinstalador, `EstimatedSize`, Menu Iniciar e
+  `HKLM\...\Run` como no escopo. Instalador de 73,5 MB.
+- Bandeja `installer/tray/DomusTray.cs` + `Domus.manifest`: menu nativo, ícone pela DPI do monitor da
+  barra de tarefas (`LoadIconWithScaleDown` do recurso do próprio `.exe`), cinza quando parado, health a
+  cada 5 s fora da thread da tela, parar/iniciar pelo `ServiceController`, avisos no balão. Compilada e
+  conferida de pé contra o registro real (32 MB de memória); o menu ainda não foi olhado nas telas.
+- Back: `GET /api/sistema/acesso` (`boot.application.access`, `infra.access`, `web.access`), com dois
+  testes de fluxo e o teste do caso de uso. Front: página `/celular` (QR pelo `encode` do `uqr@0.1.3`,
+  desenhado em SVG no template), link em Ajustes, 4 testes Vitest.
+- CI: o job Windows compila a bandeja e o instalador e guarda o `.exe` por 7 dias. Release: job
+  `installer` (jar da release conferido, runtime, fumaça, `.exe` + `.sha256`).
+- Limpeza: saíram `subir-financas.bat` e `migrar-do-app-antigo.bat`; `CLAUDE.md`, `README.md`,
+  `docs/dominio.md`, `docs/plan/README.md` (linha do plano), `docs/operacao.md` completo, ADR-0025 (item 3).
+- `/code-review`: 10 achados, todos corrigidos (instalação nova que falha agora se desinstala sozinha;
+  pasta escolhida sem banco é erro; login e Unattended Mode do Tailscale como o usuário original;
+  ordem permissões → Tailscale na atualização; `/celular` com erro e endereço local corretos; `hasdata`
+  tolerante; modo leve na tela do Tailscale).
 
 **Critério de pronto, verificado**
-- 
+- CI verde no PR #21 (job Windows compilando bandeja e instalador). `mvn clean install` local verde
+  (743 do back, 107 do front); Pester 99 (5 de ACL pulam sem administrador).
+- **Pendente (ensaio no PC, com o usuário):** instalação do zero no ensaio e atualização da real; a volta
+  com `/SIMULATEFAILURE`; a bandeja (estado, parar/iniciar sem UAC, tamanho do menu igual ao do
+  Tailscale no notebook e no monitor de 27"); o QR lido pelo celular; o desinstalador do ensaio sem
+  derrubar a real nem a 443 do Stemma. Junto, o diagnóstico da bandeja do Stemma e a conferência do menu
+  nativo (passos 2 e 3 de "Antes de começar"), adiados para o ensaio por decisão do usuário (só o
+  notebook estava conectado).
 
 **Decisões**
-- 
+- A bandeja fica na raiz (`Program Files\Domus\Cofre\Cofre.exe`), não em `setup\`: o WinSW já é
+  `setup\cofre.exe` (nome do serviço da I1) e o Windows não distingue maiúsculas. O `{app}` do Inno é a
+  raiz. ADR-0025, item 3, atualizado.
+- **Unattended Mode do Tailscale** (decisão do usuário): com o celular ligado, o instalador roda
+  `tailscale set --unattended` como o usuário original e avisa na tela "Pronto". Sem isso, depois de um
+  reinício o serviço sobe sem login, mas o Tailscale fica desconectado e o celular não alcança o Cofre.
+  Vale para todo o Tailscale do PC. No PC estava desligado.
+- O login do Tailscale é feito pelo instalador como o usuário original (`ExecAsOriginalUser` +
+  `ShellExecAsOriginalUser` para o link), e não pelo motor elevado; se não conectar, a mensagem leva ao
+  ícone do Tailscale. Por isso o `Start-DomusTailscaleLogin` saiu do motor.
+- A versão e o WinSW vão para o `{tmp}` do instalador; o motor copia para `versoes\` e `setup\`. Nada do
+  payload fica no disco depois.
+- Instalação nova que não sobe: o motor tira o serviço e o `serve`, e o instalador roda o próprio
+  desinstalador em silêncio (os dados copiados ficam).
+- Mesma versão ou versão mais velha: o instalador recusa logo na abertura (o motor também recusa a mais
+  velha). Voltar é o `-Mode Rollback`.
+- Ícone `.ico` com DIB de 32 bits até 64 px e PNG só no de 256: o `System.Drawing` do .NET Framework
+  (a bandeja) não lê PNG nos tamanhos pequenos.
+- Pendência da I1 ("uma atualização que falhou ocupa um dos 3 backups"): mantido como está; o backup da
+  tentativa é uma cópia válida do banco de antes.
 
 **Pegadinhas**
-- 
+- `powershell -File`: no 5.1, o `$PSScriptRoot` chega vazio no valor padrão de um parâmetro. O
+  `setup.ps1` da I1 só funcionava por `&` (os atalhos); o Inno chama por `-File`. Corrigido (o padrão do
+  `-Manifest` é resolvido no corpo).
+- `[IO.File]::Exists` não lança em acesso negado (devolve `false`); o `Test-Path -ErrorAction Stop` lança.
+- O prettier do front não tem configuração: rodar reformata arquivos inteiros. Não rodar.
+- `Set-Content -Encoding UTF8` do 5.1 grava BOM (ruim num `.md`).
+- O `tailscale up` sem flags é recusado quando as preferências não são as padrão (no PC: `RouteAll`).
 
 **Pendências descobertas**
-- 
+- O ensaio completo (acima) e, se ele mostrar algo, as correções num PR `fix:`.
+- O PR #20 (release-please 1.1.0) fica segurado até o ensaio passar: é a primeira release com o
+  instalador.
