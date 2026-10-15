@@ -105,7 +105,7 @@ só de leitura:
 
 1. <https://github.com/settings/personal-access-tokens/new>: *Repository access* → **Only select
    repositories** → `financas`; *Permissions* → *Repository* → **Contents: Read-only** (o *Metadata* entra
-   sozinho); *Expiration*: a mais longa que o GitHub oferecer.
+   sozinho); *Expiration*: a mais longa que o GitHub oferecer (em 2026-10-15 ele aceitou "No expiration").
 2. Cole na tela **Atualizar pelo app** do instalador (rode o instalador da versão atual de novo, se
    preciso), ou grave à mão, como administrador, em
    `C:\ProgramData\Domus\Cofre\dados\atualizacao.properties`:

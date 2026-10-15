@@ -1349,8 +1349,9 @@ function Get-DomusReleaseInstaller {
 function Save-DomusGitHubAsset {
     <#
       Baixa um asset de repositório privado: a API responde com um redirecionamento para um endereço
-      temporário já assinado, que recusa o `Authorization`. Então o token vai só na primeira
-      requisição, sem seguir o redirecionamento, e o endereço assinado é baixado sem ele.
+      temporário já assinado (fora do GitHub). O token vai só na primeira requisição, sem seguir o
+      redirecionamento, e o endereço assinado é baixado sem ele: o token não sai do GitHub, e o
+      download não depende de o destino aceitar ou recusar o `Authorization` (o S3 antigo recusava).
     #>
     param([Parameter(Mandatory)][string]$Url, [Parameter(Mandatory)][string]$Token, [Parameter(Mandatory)][string]$Dest)
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12

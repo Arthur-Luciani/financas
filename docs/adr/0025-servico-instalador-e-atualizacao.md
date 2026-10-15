@@ -206,9 +206,13 @@ C:\ProgramData\Domus\
 - **O pedido só traz a versão.** O repositório vem do manifesto instalado em `Program Files` (só
   administradores alteram) e o token, de `dados`: a conta do serviço escolhe qual versão publicada, nunca
   o que o SYSTEM baixa e roda.
-- **Download de repositório privado**: a API do asset responde com um redirecionamento para um endereço
-  assinado que recusa o `Authorization`. O motor manda o token só na primeira requisição, sem seguir o
-  redirecionamento, e baixa o endereço assinado sem ele.
+- **Download de repositório privado**: a API do asset responde com um redirecionamento (302) para um
+  endereço assinado fora do GitHub (`release-assets.githubusercontent.com`). O motor manda o token só na
+  primeira requisição, sem seguir o redirecionamento, e baixa o endereço assinado sem ele: o token não sai
+  do GitHub. Verificado em 2026-10-15 com o token fino (73,5 MB em 3 s, SHA256 conferido); o endereço
+  assinado hoje aceita o `Authorization`, mas o download não depende disso.
+- **Token**: fino, só o repositório `financas`, `Contents: Read-only`. O GitHub aceitou **sem
+  expiração** (2026-10-15); o aviso de token recusado continua valendo para um token revogado.
 - **Tarefas** (I3): `\Domus\<App>\Atualizar` (SYSTEM, sob demanda, 30 min, uma por vez) e
   `\Domus\<App>\Bandeja` (grupo Usuários, interativa); um ensaio leva o serviço no nome
   (`Atualizar-cofre-ensaio`). O instalador (motor) as recria a cada instalação e atualização, e o
