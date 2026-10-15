@@ -1,7 +1,7 @@
 ---
 fase: I3
 issue: 26
-status: nao-iniciada
+status: em-andamento
 depende: [I2]
 ---
 

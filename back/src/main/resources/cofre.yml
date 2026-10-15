@@ -27,6 +27,20 @@ cofre:
   # em QR. O motor de instalação passa ao serviço quando liga o `tailscale serve`; vazio, sem celular.
   acesso:
     tailnet-url: ""
+  # Atualizar pelo app (ADR-0025, item 8): consulta as releases com o token fino do GitHub (só
+  # leitura, só este repositório) e dispara a tarefa agendada que instala a versão nova. O serviço liga
+  # e passa as pastas e a tarefa; o desenvolvimento fica desligado (dá para ligar com
+  # --cofre.update.enabled=true para ver a consulta, sem tarefa).
+  update:
+    enabled: false
+    repository: Arthur-Luciani/financas
+    token-file: "${user.home}/.financas/atualizacao.properties"
+    state-dir: "${user.home}/.financas/atualizacao"
+    api-base-url: https://api.github.com
+    task: ""
+    schtasks-bin: schtasks
+    installer-prefix: Cofre-Setup-
+    timeout: PT5S
   # Uma cópia por dia do banco em backups/diario/, guardando 7. O serviço liga; o desenvolvimento não.
   backup:
     daily:
