@@ -1,0 +1,29 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "Bash(git push*)",
+            "command": "node \"$CLAUDE_PROJECT_DIR/tools/verificar.mjs\" --hook --avisar",
+            "timeout": 30,
+            "statusMessage": "Verificando docs e processo (ADR-0026)"
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__github__create_pull_request",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/tools/verificar.mjs\" --hook --avisar",
+            "timeout": 30,
+            "statusMessage": "Verificando o PR e as docs (ADR-0026)"
+          }
+        ]
+      }
+    ]
+  }
+}
