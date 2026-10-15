@@ -46,8 +46,12 @@ informações" → "Executar assim mesmo".
 
 O que fica instalado: o serviço `cofre` (conta virtual `NT SERVICE\cofre`, início automático atrasado,
 reinício se cair), o atalho **Cofre** no Menu Iniciar, a bandeja no login de qualquer usuário
-(`HKLM\...\Run`), o `tailscale serve --https=7320` (se ligado) e o registro em
-`ProgramData\Domus\apps\cofre.json`. "Adicionar ou remover programas" mostra o tamanho real.
+(`HKLM\...\Run`), o `tailscale serve --https=7320` (se ligado), as tarefas agendadas
+`\Domus\Cofre\Atualizar` e `\Domus\Cofre\Bandeja` (a [atualização pelo app](#atualizar-pelo-app)) e o
+registro em `ProgramData\Domus\apps\cofre.json`. "Adicionar ou remover programas" mostra o tamanho real.
+
+A tela **Atualizar pelo app** (opcional, depois da do celular) pede o token do GitHub que deixa o Cofre
+avisar das versões novas e atualizar com um toque; vazio, pula (veja [o token](#o-token-do-github)).
 
 ## Atualizar
 
@@ -65,6 +69,61 @@ atualiza. Na tela "Pronto": "Atualizar o Cofre 1.0.0 para a 1.1.0".
 
 O Cofre fica fora do ar por cerca de 1 minuto. Instalar de novo a mesma versão, ou uma mais velha, é
 recusado (para voltar, veja abaixo). `/SIMULATEFAILURE` força a volta, para testar.
+
+## Atualizar pelo app
+
+Com o [token do GitHub](#o-token-do-github) configurado, o Cofre avisa quando sai uma versão nova e
+atualiza com um toque (ADR-0025, item 8):
+
+- **Aviso**: no pé da barra lateral, "v1.3.0 disponível · Ver"; na bandeja, o item **Atualizar para
+  v1.3.0…** (abre o Cofre no aviso). Ele consulta as releases ao abrir e a cada 30 min, mas o GitHub só
+  é perguntado a cada 6 h (uma falha, a cada 5 min): uma release recém-publicada pode levar até 6 h para
+  aparecer, ou aparece logo depois de reiniciar o serviço. Só conta a release que já tem o
+  `Cofre-Setup-vX.Y.Z.exe` e o `.sha256` anexados (o job do instalador termina minutos depois dela, e
+  enquanto ele não termina o GitHub é perguntado de novo a cada 5 min); rascunho e pré-release não contam.
+- **Ver** abre o painel: a versão no ar → a nova e as notas de todas as versões entre as duas.
+  **Atualizar** grava o pedido (`atualizacao\pedido.json`, só a versão) e dispara a tarefa
+  `\Domus\Cofre\Atualizar` (SYSTEM). Se o Pluggy estiver sincronizando, espera até 2 min antes.
+- **A tarefa** baixa o instalador **dessa** versão para `downloads\`, confere o SHA256, roda o instalador
+  em silêncio (`/VERYSILENT /NOTRAY /RESULTFILE=`: backup, versão nova e volta automática são os do
+  [Atualizar](#atualizar)), grava `atualizacao\resultado.json`, apaga o download (com sucesso ou não) e
+  reabre a bandeja na sessão de quem está logado (tarefa `\Domus\Cofre\Bandeja`).
+- **Na tela**: "Atualizando o Cofre… volta em instantes" (~1 min fora do ar). Quando a versão nova
+  responde, a tela recarrega sozinha e avisa "Cofre atualizado para a v1.3.0". Na falha, o painel mostra
+  o motivo e "A versão anterior continua no ar". Uma atualização sem resultado em 30 min (o PC desligou
+  no meio) conta como falha; instalar a versão pedida à mão depois disso a dá por resolvida.
+- Não atualiza sozinho: é sempre um toque (uma migração mexe no banco, e quem escolhe a hora é você).
+
+O serviço (conta virtual) só dispara a tarefa: ela tem no descritor uma ACE de leitura e execução para
+`NT SERVICE\cofre`. De onde baixar vem do manifesto instalado em `Program Files` (só administradores
+alteram), nunca do pedido: o serviço escolhe só **qual** versão publicada.
+
+### O token do GitHub
+
+O repositório é privado, então a consulta e o download precisam de um token **fino** (*fine-grained*),
+só de leitura:
+
+1. <https://github.com/settings/personal-access-tokens/new>: *Repository access* → **Only select
+   repositories** → `financas`; *Permissions* → *Repository* → **Contents: Read-only** (o *Metadata* entra
+   sozinho); *Expiration*: a mais longa que o GitHub oferecer (em 2026-10-15 ele aceitou "No expiration").
+2. Cole na tela **Atualizar pelo app** do instalador (rode o instalador da versão atual de novo, se
+   preciso), ou grave à mão, como administrador, em
+   `C:\ProgramData\Domus\Cofre\dados\atualizacao.properties`:
+
+   ```properties
+   githubToken=github_pat_...
+   ```
+
+   O arquivo herda a ACL de `dados`: só o serviço e os administradores leem. O Cofre o relê a cada
+   consulta (não precisa reiniciar).
+
+Sem token, nada quebra: o Cofre funciona igual, só não consulta. O aviso fica só em Ajustes → **Sobre**
+("precisa de um token do GitHub"), nunca na barra lateral. Para atualizar sem token, rode o `.exe` da
+versão nova.
+
+**Quando ele vence** (ou é revogado), o GitHub o recusa: o **Sobre** diz "O GitHub recusou o token" e o
+aviso de versão nova some. Crie outro (passo 1) e troque a linha do arquivo, ou cole o novo na tela do
+instalador (com um token já gravado, ela diz "vazio mantém o atual").
 
 ## Voltar versão
 
@@ -85,16 +144,18 @@ estado e dá atalhos; o Cofre é o serviço, e **Sair** fecha só o ícone (o Co
 Tailscale. Ele volta no próximo login, ou pelo atalho **Cofre** do Menu Iniciar.
 
 - **Clique**: abre o Cofre no navegador (`http://localhost:7320/`).
-- **Menu** (botão direito): o estado ("Cofre · no ar · v1.1.0", "parado", "iniciando…"), **Abrir o
-  Cofre**, **Abrir no celular…** (a página `/celular`, com o QR do endereço do Tailscale), **Parar o
-  Cofre** / **Iniciar o Cofre** e **Sair**.
+- **Menu** (botão direito): o estado ("Cofre · no ar · v1.1.0", "parado", "iniciando…",
+  "atualizando…"), **Abrir o Cofre**, **Abrir no celular…** (a página `/celular`, com o QR do endereço do
+  Tailscale), **Atualizar para vX.Y.Z…** (só com versão nova; abre o Cofre no aviso, onde se confirma),
+  **Parar o Cofre** / **Iniciar o Cofre** e **Sair**.
 - O ícone fica cinza com o Cofre parado ou subindo. O estado é conferido a cada 5 s (o serviço pelo
   Windows, a versão pelo `/api/health`).
 - O menu é o nativo do Windows: com a escala por monitor, o tamanho acompanha a tela onde ele abre
   (notebook ou monitor). Segue o tema escuro do Windows. Não há janelas próprias: o QR abre no
   navegador, e os avisos ("Cofre parado", "sem permissão") vão no balão do ícone.
-- A bandeja lê só o registro do app (`ProgramData\Domus\apps\cofre.json`) e o `/api/health`. Não lê os
-  dados.
+- A bandeja lê só o registro do app (`ProgramData\Domus\apps\cofre.json`), o `/api/health` e, a cada
+  30 min, o `/api/sistema/atualizacao` (a cada 5 s durante uma atualização, com o ícone cinza). Não lê os
+  dados e não dispara a atualização.
 
 ## Parar e iniciar
 
@@ -140,8 +201,9 @@ tailscale serve --https=7320 off   # desliga só a do Cofre (o desinstalador faz
 
 "Adicionar ou remover programas" → Cofre. O desinstalador fecha a bandeja, para e remove o serviço,
 desliga o `serve` da 7320 (só se ele ainda aponta para o Cofre, se foi o instalador que ligou e se
-ninguém mais escuta a porta), apaga o registro em `ProgramData\Domus\apps`, os atalhos, a bandeja do
-login e `C:\Program Files\Domus\Cofre`. Pergunta antes de apagar `C:\ProgramData\Domus\Cofre` (o banco,
+ninguém mais escuta a porta), remove as tarefas `\Domus\Cofre\*` (só as que apontam para esta
+instalação), apaga o registro em `ProgramData\Domus\apps`, os atalhos, a bandeja do login e
+`C:\Program Files\Domus\Cofre`. Pergunta antes de apagar `C:\ProgramData\Domus\Cofre` (o banco,
 as credenciais, os backups e os logs); o padrão é manter. O Tailscale nunca é removido (outros apps
 usam).
 
@@ -184,14 +246,15 @@ C:\Program Files\Domus\Cofre\      só administradores alteram; o serviço lê
 C:\ProgramData\Domus\
   apps\cofre.json                  registro do app no Domus (Usuários só leem; a bandeja lê daqui)
   Cofre\                           sem herança: SYSTEM e Administradores; Usuários leem
-    dados\                         cofre.db, pluggy.properties; nem Usuários leem; o serviço modifica
+    dados\                         cofre.db, pluggy.properties, atualizacao.properties (o token do GitHub);
+                                   nem Usuários leem; o serviço modifica
       backups\                     os de antes de migrar (5), diario\ (7), antes-de-atualizar\ (3),
                                    antes-de-voltar\ (3)
     logs\                          cofre.log (10 MB por arquivo, 50 MB e 14 dias no total),
                                    cofre.out/err.log do WinSW (3), instalador\ (os 10 últimos)
     tmp\                           java.io.tmpdir, limpo a cada subida
-    atualizacao\                   da I3
-    downloads\                     só durante uma atualização
+    atualizacao\                   pedido.json (do app) e resultado.json (da tarefa): a atualização pelo app
+    downloads\                     só durante uma atualização (o instalador e o .sha256)
 ```
 
 O serviço roda com a conta virtual `NT SERVICE\cofre`, que só tem o que recebe: modificar `dados`,
@@ -236,6 +299,10 @@ Get-WinEvent -LogName System -MaxEvents 50 | Where-Object ProviderName -eq 'Serv
 - O `cofre.out.log`/`cofre.err.log` (WinSW) só têm o que o Java escreve antes do log do Spring começar
   (um erro de subida, por exemplo).
 - O log do próprio instalador (Inno) fica em `%TEMP%\Setup Log *.txt`.
+- Atualização pelo app: `logs\update-vX.Y.Z.log` (o Inno), `logs\instalador\instalador-*-appupdate.log`
+  (a tarefa: download, SHA256, resultado), `logs\instalador\instalador-*-update.log` (o motor) e
+  `atualizacao\resultado.json` (o que o app mostra). A tarefa: `Get-ScheduledTask -TaskPath \Domus\Cofre\`
+  e `Get-ScheduledTaskInfo -TaskPath \Domus\Cofre\ -TaskName Atualizar` (o último resultado).
 - O `cofre.json` e o `install.json` dizem a versão, a porta e o endereço do tailnet que o instalador
   gravou.
 
@@ -266,6 +333,30 @@ e só apaga dados que o `install.json` dele aponta; o serviço do ensaio aparece
 `/SKIPTAILSCALE` deixa o Tailscale de fora; `/NOTRAY` não abre a bandeja no fim; `/RESULTFILE=<arq>`
 grava `ok|<versão>` ou `erro|<motivo>` (a atualização pelo app, I3). Com `/VERYSILENT
 /SUPPRESSMSGBOXES`, o instalador roda sem telas e termina com código 1 na falha.
+
+**Atualizar pelo app no ensaio, sem publicar release.** O ensaio ganha as tarefas
+`\Domus\Cofre\Atualizar-cofre-ensaio` e `Bandeja-cofre-ensaio`. Para o aviso, o back do ensaio precisa
+de uma lista de releases falsa: um servidor local que responda `GET /repos/Arthur-Luciani/financas/releases`
+com a release nova e os nomes dos assets, apontado por um `config\cofre.yml` na pasta da versão no ar
+(`versoes\vX.Y.Z\config\cofre.yml`, lido pelo Spring ao subir):
+
+```yaml
+cofre:
+  update:
+    api-base-url: http://127.0.0.1:8099
+```
+
+O ensaio também precisa de um `atualizacao.properties` (qualquer token: o servidor local não confere).
+Para o download, troque à mão o argumento da tarefa, acrescentando `-InstallerPath` com o instalador
+local (com o `.sha256` ao lado, ele é conferido); a próxima atualização recria a tarefa sem ele:
+
+```powershell
+$t = Get-ScheduledTask -TaskPath \Domus\Cofre\ -TaskName Atualizar-cofre-ensaio
+$t.Actions[0].Arguments += ' -InstallerPath "C:\DomusEnsaio\Cofre-Setup-v1.1.1.exe"'
+Set-ScheduledTask -InputObject $t
+```
+
+O mesmo vale para a falha (`-SimulateFailure` no argumento da tarefa).
 
 Os mesmos passos pelos scripts, sem o instalador:
 
@@ -303,12 +394,12 @@ arquivo); rode de novo só se a marca mudar.
 
 | Script | O que faz |
 |---|---|
-| `deploy/app.json` | O manifesto do app: id, `appId` do instalador, nome, ícone, porta, runtime, argumentos, pastas, banco, primeira instalação. O único lugar que cita o Cofre. |
-| `deploy/DomusDeploy.psm1` | O motor: layout e `install.json`, registro no Domus, pastas e ACLs, portas, WinSW, serviço e o direito de iniciar/parar, Tailscale (`serve`), primeira cópia dos dados, atualização com volta, limpeza, desinstalação. |
-| `deploy/setup.ps1` | O motor pela linha de comando, com o protocolo do instalador (`##STAGE`, `##PROGRESS`, `##RESULT`, `##ERROR`). Modos: `Check`, `Install`, `Update`, `Rollback`, `Uninstall`, `Start`, `Stop`, `Tailscale` (só o estado dele, para a tela do instalador), `TailscaleInstall`. |
+| `deploy/app.json` | O manifesto do app: id, `appId` do instalador, nome, ícone, porta, runtime, argumentos, pastas, banco, primeira instalação e a atualização pelo app (repositório, a API e a tela que a bandeja usa). O único lugar que cita o Cofre. |
+| `deploy/DomusDeploy.psm1` | O motor: layout e `install.json`, registro no Domus, pastas e ACLs, portas, WinSW, serviço e o direito de iniciar/parar, Tailscale (`serve`), primeira cópia dos dados, atualização com volta, as tarefas e a atualização pelo app, limpeza, desinstalação. |
+| `deploy/setup.ps1` | O motor pela linha de comando, com o protocolo do instalador (`##STAGE`, `##PROGRESS`, `##RESULT`, `##ERROR`). Modos: `Check`, `Install`, `Update`, `Rollback`, `Uninstall`, `Start`, `Stop`, `Tailscale` (só o estado dele, para a tela do instalador), `TailscaleInstall`, `AppUpdate` (a tarefa da atualização pelo app; `-InstallerPath` no ensaio). |
 | `deploy/install.ps1`, `deploy/update.ps1` | Atalhos de console sobre o `setup.ps1` (a I1 instalava por eles; servem ao diagnóstico). |
 | `deploy/tests/` | Pester 5 no Windows PowerShell 5.1; `Invoke-Pester deploy/tests` como administrador (os de ACL pulam sem elevação). Nada chama o Windows, o Tailscale ou a rede de verdade. |
 | `installer/build-runtime.ps1`, `package.ps1`, `smoke-test.ps1` | Runtime `jlink`, a pasta da versão e a fumaça com o orçamento. |
 | `installer/build.ps1`, `get-inno.ps1`, `domus.iss` | O instalador: telas no Inno Setup, lógica no motor. |
-| `installer/tray/DomusTray.cs`, `Domus.manifest` | A bandeja (C# 5, PerMonitorV2). Lê só o registro do app e o health. |
+| `installer/tray/DomusTray.cs`, `Domus.manifest` | A bandeja (C# 5, PerMonitorV2). Lê só o registro do app, o health e o aviso de versão nova. |
 | `installer/gen-icon.mjs` | O `deploy/app.ico` a partir do favicon. |

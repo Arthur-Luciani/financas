@@ -1158,6 +1158,13 @@ Describe 'New-DomusInnoDefines' {
         $text | Should -Match '(?m)^#define AppId "exemplo"$'
         $text | Should -Match '(?m)^#define AppHealth "/api/health"$'
         $text | Should -Match '(?m)^#define AppDescription "App ""de"" exemplo"$'
+        $text | Should -Match '(?m)^#define AppRepository ""$'
+    }
+
+    It 'o repositório das releases, quando o app atualiza pelo app' {
+        $manifest = New-TestManifest @{ atualizacao = [ordered]@{ repositorio = 'dono/exemplo'; api = '/v'; tela = '/' } }
+        (New-DomusInnoDefines -Manifest $manifest -Version '1.2.3') -replace "`r", '' |
+            Should -Match '(?m)^#define AppRepository "dono/exemplo"$'
     }
 }
 
@@ -1169,6 +1176,381 @@ Describe 'Get-DomusFolderSizeKb' {
         [IO.File]::WriteAllBytes((Join-Path $dir 'sub\b.bin'), (New-Object byte[] 1024))
         Get-DomusFolderSizeKb $dir | Should -Be 3
         Get-DomusFolderSizeKb (Join-Path $TestDrive 'nada') | Should -Be 0
+    }
+}
+
+Describe 'Atualização pelo app: manifesto, layout e registro' {
+    BeforeAll {
+        $script:Update = [ordered]@{ repositorio = 'dono/exemplo'; api = '/api/versao'; tela = '/?versao=1' }
+    }
+
+    It 'o manifesto do Cofre tem a atualização e os marcadores dela' {
+        $manifest = Read-DomusManifest -Path $script:ManifestPath
+        $layout = Get-DomusLayout -Manifest $manifest -Root (Join-Path $TestDrive 'Programa') -DataRoot (Join-Path $TestDrive 'Dados')
+        $arguments = (Get-DomusJavaCommand -Manifest $manifest -Layout $layout -Version '1.0.0').AppArgs
+
+        $arguments | Should -Contain "--cofre.update.state-dir=$($layout.Updates)"
+        $arguments | Should -Contain "--cofre.update.task=$($layout.UpdateTaskFull)"
+        $arguments | Should -Contain "--cofre.update.token-file=$($layout.TokenFile)"
+        $arguments | Should -Contain "--cofre.update.repository=$($layout.Repository)"
+        # o mesmo nome que o build dá ao instalador e que a tarefa procura na release
+        $arguments | Should -Contain "--cofre.update.installer-prefix=$($manifest.nome)-Setup-"
+    }
+
+    It 'repositório, api e tela são conferidos' {
+        { Assert-DomusManifest (New-TestManifest @{ atualizacao = @{ repositorio = 'sem-barra'; api = '/a'; tela = '/' } }) } |
+            Should -Throw '*dono/repositorio*'
+        { Assert-DomusManifest (New-TestManifest @{ atualizacao = @{ repositorio = 'a/b'; api = 'api'; tela = '/' } }) } |
+            Should -Throw '*atualizacao.api*'
+        { Assert-DomusManifest (New-TestManifest @{ atualizacao = $script:Update; pastasDoServico = @('dados', 'logs'); pastasPrivadas = @('dados') }) } |
+            Should -Throw "*pasta 'atualizacao'*"
+        { Assert-DomusManifest (New-TestManifest @{ atualizacao = $script:Update }) } | Should -Not -Throw
+    }
+
+    It 'as tarefas ficam numa pasta do app; um ensaio leva o serviço no nome' {
+        $manifest = New-TestManifest @{ atualizacao = $script:Update }
+        $real = Get-DomusLayout -Manifest $manifest -Root (Join-Path $TestDrive 'Programa')
+        $trial = Get-DomusLayout -Manifest $manifest -Root (Join-Path $TestDrive 'Ensaio') -ServiceId 'exemplo-ensaio'
+
+        $real.TaskPath | Should -Be '\Domus\Exemplo\'
+        $real.UpdateTaskFull | Should -Be '\Domus\Exemplo\Atualizar'
+        $real.TrayTask | Should -Be 'Bandeja'
+        $trial.UpdateTaskFull | Should -Be '\Domus\Exemplo\Atualizar-exemplo-ensaio'
+        $trial.TrayTask | Should -Be 'Bandeja-exemplo-ensaio'
+        $real.Repository | Should -Be 'dono/exemplo'
+        $real.TrayExe | Should -Be (Join-Path $real.Root 'Exemplo.exe')
+    }
+
+    It 'sem atualização no manifesto, sem tarefas' {
+        $layout = New-TestLayout
+        $layout.UpdateTask | Should -BeNullOrEmpty
+        $layout.UpdateTaskFull | Should -Be ''
+    }
+
+    It 'o registro diz à bandeja onde perguntar e que tela abrir' {
+        $manifest = New-TestManifest @{ atualizacao = $script:Update }
+        $layout = New-TestLayout -Manifest $manifest
+        Register-DomusApp -Layout $layout -Manifest $manifest -Version '1.0.0'
+
+        $app = Get-Content -LiteralPath $layout.Registration -Raw | ConvertFrom-Json
+        $app.atualizacao.api | Should -Be 'http://127.0.0.1:7330/api/versao'
+        $app.atualizacao.tela | Should -Be 'http://localhost:7330/?versao=1'
+    }
+
+    It 'sem atualização no manifesto, o registro não tem o campo preenchido' {
+        $layout = New-TestLayout
+        Register-DomusApp -Layout $layout -Manifest (New-TestManifest) -Version '1.0.0'
+        (Get-Content -LiteralPath $layout.Registration -Raw | ConvertFrom-Json).atualizacao | Should -BeNullOrEmpty
+    }
+}
+
+Describe 'Tarefas da atualização pelo app' {
+    BeforeAll {
+        $script:Sid = 'S-1-5-80-1-2-3-4-5'
+        # o descritor de uma tarefa nova, como o Agendador devolve (só o DACL)
+        $script:TaskSddl = 'D:(A;;FA;;;BA)(A;;FA;;;SY)'
+    }
+
+    It 'a ACE dá leitura e execução ao serviço, no DACL, antes do SACL' {
+        Add-DomusTaskAce -Sddl $script:TaskSddl -Sid $script:Sid | Should -Be "D:(A;;FA;;;BA)(A;;FA;;;SY)(A;;GRGX;;;$($script:Sid))"
+        Add-DomusTaskAce -Sddl 'D:(A;;FA;;;BA)S:(AU;FA;FA;;;WD)' -Sid $script:Sid |
+            Should -Be "D:(A;;FA;;;BA)(A;;GRGX;;;$($script:Sid))S:(AU;FA;FA;;;WD)"
+    }
+
+    It 'aplicar de novo não duplica (nem quando o Agendador gravou a ACE em hexadecimal)' {
+        $once = Add-DomusTaskAce -Sddl $script:TaskSddl -Sid $script:Sid
+        Add-DomusTaskAce -Sddl $once -Sid $script:Sid | Should -Be $once
+        $stored = "D:(A;;FA;;;BA)(A;;0x1200a9;;;$($script:Sid))"
+        Add-DomusTaskAce -Sddl $stored -Sid $script:Sid | Should -Be $stored
+    }
+
+    It 'a tarefa roda o setup.ps1 da instalação no modo AppUpdate' {
+        $layout = New-TestLayout -Manifest (New-TestManifest @{ atualizacao = $script:Update })
+        Get-DomusAppUpdateArguments -Layout $layout |
+            Should -Be ("-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$($layout.Setup)\setup.ps1`" " +
+                "-Mode AppUpdate -Root `"$($layout.Root)`"")
+    }
+
+    Context 'registrar' {
+        BeforeEach {
+            $manifest = New-TestManifest @{ atualizacao = [ordered]@{ repositorio = 'dono/exemplo'; api = '/v'; tela = '/' } }
+            $layout = New-TestLayout -Manifest $manifest
+            Mock -ModuleName DomusDeploy Register-ScheduledTask { }
+            Mock -ModuleName DomusDeploy Grant-DomusTaskRun { }
+        }
+
+        It 'Atualizar como SYSTEM (até 30 min) e Bandeja para os usuários; o serviço pode disparar a primeira' {
+            Register-DomusTasks -Layout $layout -Manifest $manifest -Account virtual
+
+            Should -Invoke -ModuleName DomusDeploy Register-ScheduledTask -ParameterFilter {
+                $TaskPath -eq '\Domus\Exemplo\' -and $TaskName -eq 'Atualizar' -and $Principal.LogonType -eq 'ServiceAccount' -and $Principal.RunLevel -eq 'Highest' -and
+                $Settings.ExecutionTimeLimit -eq 'PT30M' -and $Action.Arguments -match '-Mode AppUpdate'
+            } -Times 1 -Exactly
+            Should -Invoke -ModuleName DomusDeploy Register-ScheduledTask -ParameterFilter {
+                $TaskName -eq 'Bandeja' -and $Principal.GroupId -and $Principal.RunLevel -eq 'Limited' -and $Action.Execute -eq $layout.TrayExe
+            } -Times 1 -Exactly
+            Should -Invoke -ModuleName DomusDeploy Grant-DomusTaskRun -ParameterFilter {
+                $TaskName -eq 'Atualizar' -and $Sid -eq (Get-DomusServiceSid 'exemplo')
+            } -Times 1 -Exactly
+        }
+
+        It 'com LocalSystem, sem ACE (o serviço já é SYSTEM)' {
+            Register-DomusTasks -Layout $layout -Manifest $manifest -Account localsystem
+
+            Should -Invoke -ModuleName DomusDeploy Grant-DomusTaskRun -Times 0 -Exactly
+        }
+
+        It 'sem atualização no manifesto, nada' {
+            Register-DomusTasks -Layout (New-TestLayout) -Manifest (New-TestManifest) -Account virtual
+
+            Should -Invoke -ModuleName DomusDeploy Register-ScheduledTask -Times 0 -Exactly
+        }
+    }
+
+    Context 'remover' {
+        BeforeEach {
+            $manifest = New-TestManifest @{ atualizacao = [ordered]@{ repositorio = 'dono/exemplo'; api = '/v'; tela = '/' } }
+            $layout = New-TestLayout -Manifest $manifest
+            Mock -ModuleName DomusDeploy Unregister-ScheduledTask { }
+            Mock -ModuleName DomusDeploy Get-DomusScheduler { throw 'sem Agendador no teste' }
+        }
+
+        It 'remove só as tarefas desta instalação' {
+            $root = $layout.Root
+            Mock -ModuleName DomusDeploy Get-ScheduledTask {
+                $execute = if ($TaskName -eq 'Atualizar') { 'powershell.exe' } else { 'C:\Outra\Exemplo.exe' }
+                [pscustomobject]@{ Actions = @([pscustomobject]@{ Execute = $execute; Arguments = "-File `"$root\setup\setup.ps1`"" }) }
+            }
+            Mock -ModuleName DomusDeploy Get-ScheduledTask -ParameterFilter { $TaskName -eq 'Bandeja' } {
+                [pscustomobject]@{ Actions = @([pscustomobject]@{ Execute = 'C:\Outra\Exemplo.exe'; Arguments = '--registro x' }) }
+            }
+
+            Unregister-DomusTasks -Layout $layout
+
+            Should -Invoke -ModuleName DomusDeploy Unregister-ScheduledTask -ParameterFilter { $TaskName -eq 'Atualizar' } -Times 1 -Exactly
+            Should -Invoke -ModuleName DomusDeploy Unregister-ScheduledTask -ParameterFilter { $TaskName -eq 'Bandeja' } -Times 0 -Exactly
+        }
+
+        It 'o desinstalar remove as tarefas' {
+            Mock -ModuleName DomusDeploy Uninstall-DomusService { }
+            Mock -ModuleName DomusDeploy Disable-DomusTailscaleServe { }
+            Mock -ModuleName DomusDeploy Unregister-DomusTasks { }
+
+            Uninstall-DomusApp -Layout $layout -KeepRoot
+
+            Should -Invoke -ModuleName DomusDeploy Unregister-DomusTasks -Times 1 -Exactly
+        }
+    }
+}
+
+Describe 'Invoke-DomusAppUpdate' {
+    BeforeAll {
+        function Get-TestSha([string]$Text) {
+            $sha = [Security.Cryptography.SHA256]::Create()
+            try { ($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($Text)) | ForEach-Object { $_.ToString('x2') }) -join '' }
+            finally { $sha.Dispose() }
+        }
+    }
+
+    BeforeEach {
+        $manifest = New-TestManifest @{ atualizacao = [ordered]@{ repositorio = 'dono/exemplo'; api = '/v'; tela = '/' } }
+        $layout = New-TestLayout -Manifest $manifest
+        New-Item -ItemType Directory -Force -Path $layout.Updates, $layout.Data, $layout.Downloads | Out-Null
+        [IO.File]::WriteAllText($layout.UpdateRequest, '{"versao":"1.2.0","pedidoEm":"2026-10-15T12:00:00.123Z"}')
+        [IO.File]::WriteAllText($layout.TokenFile, "githubToken=github_pat_teste`n")
+        # sobra de uma atualização antiga
+        Set-Content -LiteralPath (Join-Path $layout.Downloads 'Exemplo-Setup-v1.1.0.exe') -Value 'velho'
+
+        $state = @{ exe = 'instalador 1.2.0'; sha = $null; code = 0; result = 'ok|1.2.0'; arguments = $null }
+        $state.sha = Get-TestSha $state.exe
+        Mock -ModuleName DomusDeploy Get-DomusReleaseInstaller {
+            [pscustomobject]@{ Tag = 'v1.2.0'
+                Exe = [pscustomobject]@{ name = 'Exemplo-Setup-v1.2.0.exe'; url = 'https://api/assets/1' }
+                Sha = [pscustomobject]@{ name = 'Exemplo-Setup-v1.2.0.exe.sha256'; url = 'https://api/assets/2' }
+            }
+        }
+        Mock -ModuleName DomusDeploy Save-DomusGitHubAsset {
+            $text = if ($Url -like '*/2') { "$($state.sha)  Exemplo-Setup-v1.2.0.exe" } else { $state.exe }
+            [IO.File]::WriteAllText($Dest, $text)
+        }
+        # o "instalador": grava o resultado no /RESULTFILE= e sai com o código
+        Mock -ModuleName DomusDeploy Invoke-DomusInstaller {
+            $state.arguments = $Arguments
+            $state.downloadsDuring = @(Get-ChildItem -LiteralPath $layout.Downloads -Name)
+            $file = ($Arguments | Where-Object { $_ -like '/RESULTFILE=*' }) -replace '^/RESULTFILE="?([^"]*)"?$', '$1'
+            [IO.File]::WriteAllText($file, $state.result)
+            return $state.code
+        }
+        Mock -ModuleName DomusDeploy Start-ScheduledTask { }
+        function Get-Result { Get-Content -LiteralPath $layout.UpdateResult -Raw -Encoding UTF8 | ConvertFrom-Json }
+    }
+
+    It 'baixa a versão do pedido, confere, instala em silêncio, grava o resultado e apaga o download' {
+        $result = Invoke-DomusAppUpdate -Layout $layout -Manifest $manifest
+
+        $result.Ok | Should -BeTrue
+        Should -Invoke -ModuleName DomusDeploy Get-DomusReleaseInstaller -ParameterFilter {
+            $Repository -eq 'dono/exemplo' -and $Version -eq '1.2.0' -and $Prefix -eq 'Exemplo-Setup-' -and $Token -eq 'github_pat_teste'
+        } -Times 1 -Exactly
+        $state.downloadsDuring | Should -Be @('Exemplo-Setup-v1.2.0.exe', 'Exemplo-Setup-v1.2.0.exe.sha256')
+        $state.arguments | Should -Contain '/VERYSILENT'
+        $state.arguments | Should -Contain '/NOTRAY'
+        $state.arguments | Should -Contain "/SERVICEID=exemplo"
+        $state.arguments | Should -Contain "/ROOT=`"$($layout.Root)`""
+        $saved = Get-Result
+        $saved.ok | Should -BeTrue
+        $saved.versao | Should -Be '1.2.0'
+        $saved.pedidoEm | Should -Be '2026-10-15T12:00:00.123Z'
+        $saved.quando | Should -Match '^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$'
+        @(Get-ChildItem -LiteralPath $layout.Downloads -Force).Count | Should -Be 0
+        Should -Invoke -ModuleName DomusDeploy Start-ScheduledTask -ParameterFilter { $TaskName -eq 'Bandeja' } -Times 1 -Exactly
+    }
+
+    It 'SHA256 errado: não roda nada, grava o erro e apaga o download' {
+        $state.sha = 'a' * 64
+
+        $result = Invoke-DomusAppUpdate -Layout $layout -Manifest $manifest
+
+        $result.Ok | Should -BeFalse
+        Should -Invoke -ModuleName DomusDeploy Invoke-DomusInstaller -Times 0 -Exactly
+        (Get-Result).motivo | Should -Match 'SHA256 não confere'
+        (Get-Result).pedidoEm | Should -Be '2026-10-15T12:00:00.123Z'
+        @(Get-ChildItem -LiteralPath $layout.Downloads -Force).Count | Should -Be 0
+    }
+
+    It 'o instalador falhou (e voltou): o motivo dele vai para o app; o download sai' {
+        $state.code = 1
+        $state.result = 'erro|A versão 1.2.0 não subiu; voltou para a 1.1.0, com o banco de antes.'
+
+        $result = Invoke-DomusAppUpdate -Layout $layout -Manifest $manifest -SimulateFailure
+
+        $result.Ok | Should -BeFalse
+        $state.arguments | Should -Contain '/SIMULATEFAILURE'
+        (Get-Result).ok | Should -BeFalse
+        (Get-Result).motivo | Should -Be 'A versão 1.2.0 não subiu; voltou para a 1.1.0, com o banco de antes.'
+        @(Get-ChildItem -LiteralPath $layout.Downloads -Force).Count | Should -Be 0
+    }
+
+    It 'o instalador saiu sem dizer nada: o código e o log' {
+        $state.code = 5
+        $state.result = ''
+
+        Invoke-DomusAppUpdate -Layout $layout -Manifest $manifest | Out-Null
+
+        (Get-Result).motivo | Should -Match 'código 5.*update-v1\.2\.0\.log'
+    }
+
+    It 'sem pedido: não baixa nada' {
+        Remove-Item -LiteralPath $layout.UpdateRequest
+
+        $result = Invoke-DomusAppUpdate -Layout $layout -Manifest $manifest
+
+        $result.Ok | Should -BeFalse
+        $result.Reason | Should -Match 'não pediu'
+        Should -Invoke -ModuleName DomusDeploy Get-DomusReleaseInstaller -Times 0 -Exactly
+        (Get-Result).ok | Should -BeFalse
+    }
+
+    It 'sem token: diz isso' {
+        Remove-Item -LiteralPath $layout.TokenFile
+
+        (Invoke-DomusAppUpdate -Layout $layout -Manifest $manifest).Reason | Should -Match 'token'
+        Should -Invoke -ModuleName DomusDeploy Invoke-DomusInstaller -Times 0 -Exactly
+    }
+
+    It 'o token com BOM (Bloco de Notas) é lido' {
+        [IO.File]::WriteAllText($layout.TokenFile, "githubToken=github_pat_teste`r`n", [Text.UTF8Encoding]::new($true))
+
+        Read-DomusUpdateToken -Layout $layout | Should -Be 'github_pat_teste'
+    }
+
+    It '-InstallerPath (ensaio sem release): usa o local, conferido, e não o apaga' {
+        $local = Join-Path $TestDrive 'Exemplo-Setup-v1.2.0.exe'
+        [IO.File]::WriteAllText($local, 'local')
+        [IO.File]::WriteAllText("$local.sha256", (Get-TestSha 'local'))
+
+        (Invoke-DomusAppUpdate -Layout $layout -Manifest $manifest -InstallerPath $local).Ok | Should -BeTrue
+
+        Should -Invoke -ModuleName DomusDeploy Get-DomusReleaseInstaller -Times 0 -Exactly
+        Test-Path -LiteralPath $local | Should -BeTrue
+    }
+
+    It 'o resultado do instalador fica em downloads (só administradores), não na pasta do serviço' {
+        Invoke-DomusAppUpdate -Layout $layout -Manifest $manifest | Out-Null
+
+        ($state.arguments | Where-Object { $_ -like '/RESULTFILE=*' }) | Should -Be "/RESULTFILE=`"$($layout.Downloads)\instalador.txt`""
+        Test-Path -LiteralPath (Join-Path $layout.Updates 'instalador.txt') | Should -BeFalse
+    }
+
+    It 'a pasta do serviço virou junção: não segue, não roda nada e não grava pelo link' {
+        $target = Join-Path $TestDrive 'alvo-da-juncao'
+        New-Item -ItemType Directory -Force -Path $target | Out-Null
+        [IO.File]::WriteAllText((Join-Path $target 'pedido.json'), '{"versao":"1.2.0","pedidoEm":"2026-10-15T12:00:00Z"}')
+        Remove-Item -LiteralPath $layout.Updates -Recurse -Force
+        New-Item -ItemType Junction -Path $layout.Updates -Target $target | Out-Null
+
+        $result = Invoke-DomusAppUpdate -Layout $layout -Manifest $manifest -WarningAction SilentlyContinue
+
+        $result.Ok | Should -BeFalse
+        $result.Reason | Should -Match 'link ou uma junção'
+        Should -Invoke -ModuleName DomusDeploy Invoke-DomusInstaller -Times 0 -Exactly
+        Test-Path -LiteralPath (Join-Path $target 'resultado.json') | Should -BeFalse
+        (Get-Item -LiteralPath $layout.Updates).Delete()
+    }
+
+    It 'um link no lugar do resultado é apagado, e o destino fica intacto' {
+        $victim = Join-Path $TestDrive 'vitima.txt'
+        Set-Content -LiteralPath $victim -Value 'intacto'
+        New-Item -ItemType HardLink -Path $layout.UpdateResult -Target $victim -ErrorAction SilentlyContinue | Out-Null
+
+        Invoke-DomusAppUpdate -Layout $layout -Manifest $manifest | Out-Null
+
+        Get-Content -LiteralPath $victim | Should -Be 'intacto'
+        (Get-Content -LiteralPath $layout.UpdateResult -Raw -Encoding UTF8 | ConvertFrom-Json).ok | Should -BeTrue
+    }
+
+    It 'o resultado do instalador: ok|versão ou erro|motivo' {
+        (ConvertFrom-DomusInstallerResult 'ok|1.2.0').Ok | Should -BeTrue
+        (ConvertFrom-DomusInstallerResult ([char]0xFEFF + "erro|não deu`r`n")).Text | Should -Be 'não deu'
+        (ConvertFrom-DomusInstallerResult '').Ok | Should -BeFalse
+    }
+
+    It 'o código de saída do instalador de verdade volta' {
+        $cmd = Join-Path $TestDrive 'instalador.cmd'
+        Set-Content -LiteralPath $cmd -Value '@exit /b 3' -Encoding ASCII
+
+        Invoke-DomusInstaller -Path $cmd -Arguments @('/VERYSILENT') | Should -Be 3
+    }
+
+    It 'o SHA256 do arquivo .sha256 (com ou sem o nome)' {
+        $file = Join-Path $TestDrive 'x.sha256'
+        Set-Content -LiteralPath $file -Value ('AB' * 32 + '  x.exe')
+        Get-DomusSha256FromFile $file | Should -Be ('ab' * 32)
+        Set-Content -LiteralPath $file -Value 'nada'
+        { Get-DomusSha256FromFile $file } | Should -Throw '*SHA256*'
+    }
+}
+
+Describe 'Install e Update registram as tarefas' {
+    It 'a atualização (re)cria as tarefas antes de parar o serviço' {
+        $manifest = New-TestManifest @{ atualizacao = [ordered]@{ repositorio = 'dono/exemplo'; api = '/v'; tela = '/' } }
+        $layout = New-TestLayout -Manifest $manifest
+        New-Item -ItemType Directory -Force -Path $layout.Versions, $layout.Setup, $layout.Data | Out-Null
+        Copy-Item -LiteralPath (New-TestPackage '1.0.0') -Destination (Join-Path $layout.Versions 'v1.0.0') -Recurse
+        Set-DomusInstallInfo -Layout $layout -Values @{ versao = '1.0.0'; anterior = $null; conta = 'virtual' }
+        Write-DomusServiceXml -Manifest $manifest -Layout $layout -Version '1.0.0' -Account virtual
+        $order = [Collections.Generic.List[string]]::new()
+        Mock -ModuleName DomusDeploy Register-DomusTasks { $order.Add('tarefas') }
+        Mock -ModuleName DomusDeploy Stop-DomusService { $order.Add('parar') }
+        Mock -ModuleName DomusDeploy Start-DomusService { }
+        Mock -ModuleName DomusDeploy Wait-DomusHealth { $true }
+        Mock -ModuleName DomusDeploy Grant-DomusStartStop { }
+        Mock -ModuleName DomusDeploy Connect-DomusTailscale { [pscustomobject]@{ Url = $null; ByInstaller = $false } }
+
+        Update-DomusVersion -Layout $layout -Manifest $manifest -PackageDir (New-TestPackage '1.0.1') | Out-Null
+
+        $order[0] | Should -Be 'tarefas'
+        Should -Invoke -ModuleName DomusDeploy Register-DomusTasks -ParameterFilter { $Account -eq 'virtual' } -Times 1 -Exactly
     }
 }
 

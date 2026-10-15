@@ -25,6 +25,12 @@
     "--cofre.runtime.tmp-dir={tmp}",
     "--cofre.backup.daily.enabled=true",
     "--cofre.acesso.tailnet-url={tailnet}",
+    "--cofre.update.enabled=true",
+    "--cofre.update.repository={repositorio}",
+    "--cofre.update.installer-prefix={nome}-Setup-",
+    "--cofre.update.token-file={dados}\\atualizacao.properties",
+    "--cofre.update.state-dir={atualizacao}",
+    "--cofre.update.task={tarefaAtualizar}",
     "--logging.file.name={logs}\\cofre.log",
     "--logging.threshold.console=OFF"
   ],
@@ -33,6 +39,11 @@
   "banco": {
     "arquivos": ["cofre.db", "cofre.db-wal", "cofre.db-shm"],
     "verificar": ["verificar-banco", "{arquivo}"]
+  },
+  "atualizacao": {
+    "repositorio": "Arthur-Luciani/financas",
+    "api": "/api/sistema/atualizacao",
+    "tela": "/?atualizacao=1"
   },
   "primeiraInstalacao": {
     "origem": "{perfil}\\.financas",

@@ -1,0 +1,67 @@
+<div class="page">
+  <app-page-header title="Sobre o Cofre" />
+
+  @if (store.status(); as status) {
+    <section class="card about">
+      <div class="row">
+        <span class="label">Versão</span>
+        <span class="value version">v{{ status.current }}</span>
+      </div>
+
+      <div class="row">
+        <span class="label">Atualizações</span>
+        <div class="value check">
+          @switch (status.check) {
+            @case ('OK') {
+              @if (status.available; as available) {
+                <span>A v{{ available }} está disponível.</span>
+                <button class="btn btn-small see" (click)="store.open()">Ver</button>
+              } @else {
+                <span>O Cofre está na versão mais nova.</span>
+              }
+            }
+            @case ('UNAVAILABLE') {
+              <span>Não deu para consultar as versões agora. O Cofre tenta de novo em alguns minutos.</span>
+            }
+            @case ('NO_TOKEN') {
+              <div class="token">
+                <p>
+                  Para o Cofre avisar das versões novas e atualizar com um toque, ele precisa de um token do GitHub (só
+                  leitura, só deste repositório). Sem ele, tudo funciona igual; para atualizar, rode o instalador da
+                  versão nova.
+                </p>
+                <p>Grave o token em <code class="path">{{ status.tokenFile }}</code>, numa linha <code>githubToken=…</code>, ou cole na tela "Atualizar pelo app" do instalador.</p>
+                <a [href]="guide" target="_blank" rel="noopener">Como criar o token</a>
+              </div>
+            }
+            @case ('TOKEN_REJECTED') {
+              <div class="token">
+                <p>O GitHub recusou o token: ele pode ter vencido ou sido revogado.</p>
+                <p>Crie outro e troque a linha <code>githubToken=…</code> em <code class="path">{{ status.tokenFile }}</code> (ou rode o instalador e cole o novo).</p>
+                <a [href]="guide" target="_blank" rel="noopener">Como criar o token</a>
+              </div>
+            }
+            @case ('DISABLED') {
+              <span>Este Cofre não atualiza pelo app (desenvolvimento).</span>
+            }
+          }
+        </div>
+      </div>
+
+      @if (status.last; as last) {
+        <div class="row">
+          <span class="label">Última atualização</span>
+          <span class="value last">
+            @if (last.succeeded) {
+              Para a v{{ last.version }}, {{ when(last.finishedAt) }}.
+            } @else {
+              A da v{{ last.version }} falhou, {{ when(last.finishedAt) }}: {{ last.reason }}
+            }
+          </span>
+        </div>
+      }
+    </section>
+  } @else {
+    <app-skeleton kind="card" />
+  }
+</div>

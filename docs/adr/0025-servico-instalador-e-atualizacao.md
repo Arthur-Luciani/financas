@@ -191,9 +191,32 @@ C:\ProgramData\Domus\
   I2 (2026-10-15): com `GR`/`GX` para o SID do serviço no DACL da tarefa, a conta virtual roda a tarefa
   SYSTEM por `schtasks /run`; sem a ACE, "Acesso negado". O plano B (tarefa a cada minuto que reage a
   um `pedido.json`) não é necessário.
-- **Consulta**: `GET /api/sistema/atualizacao` (contexto `boot`), com cache de 6 h em memória. Só
-  conta como novidade a release que já tem o instalador anexado. Falha vira
-  `check: "indisponivel"` e nunca 500. As notas juntam as releases entre a versão atual e a nova.
+- **Consulta**: `GET /api/sistema/atualizacao` (contexto `boot`), com cache de 6 h em memória (5 min
+  para a falha). Só conta como novidade a release que já tem o instalador e o `.sha256` anexados. Falha
+  vira `check: "UNAVAILABLE"` (ou `NO_TOKEN`, `TOKEN_REJECTED`) e nunca 500. As notas juntam as releases
+  entre a versão atual e a nova. O contrato segue o resto da API (nomes em inglês, ADR-0020).
+- **Pedido e resultado em arquivos** (I3): o app grava `atualizacao\pedido.json` (`versao`, `pedidoEm`)
+  e a tarefa grava `atualizacao\resultado.json` (`ok`, `versao`, `motivo`, `pedidoEm`, `quando`),
+  repetindo o instante do pedido que atendeu: é isso que liga os dois. O estado é derivado a cada
+  consulta (pedido sem o seu resultado = atualizando; com mais de 30 min, o limite da tarefa, falhou;
+  pedido de uma versão igual ou abaixo da que está no ar = resolvido), e não só na subida, porque a
+  tarefa grava o resultado depois que o serviço já voltou. A tarefa (SYSTEM) não segue junção nem link
+  na pasta `atualizacao`, que é do serviço, e o resultado do instalador fica em `downloads`, onde só
+  administradores escrevem.
+- **O pedido só traz a versão.** O repositório vem do manifesto instalado em `Program Files` (só
+  administradores alteram) e o token, de `dados`: a conta do serviço escolhe qual versão publicada, nunca
+  o que o SYSTEM baixa e roda.
+- **Download de repositório privado**: a API do asset responde com um redirecionamento (302) para um
+  endereço assinado fora do GitHub (`release-assets.githubusercontent.com`). O motor manda o token só na
+  primeira requisição, sem seguir o redirecionamento, e baixa o endereço assinado sem ele: o token não sai
+  do GitHub. Verificado em 2026-10-15 com o token fino (73,5 MB em 3 s, SHA256 conferido); o endereço
+  assinado hoje aceita o `Authorization`, mas o download não depende disso.
+- **Token**: fino, só o repositório `financas`, `Contents: Read-only`. O GitHub aceitou **sem
+  expiração** (2026-10-15); o aviso de token recusado continua valendo para um token revogado.
+- **Tarefas** (I3): `\Domus\<App>\Atualizar` (SYSTEM, sob demanda, 30 min, uma por vez) e
+  `\Domus\<App>\Bandeja` (grupo Usuários, interativa); um ensaio leva o serviço no nome
+  (`Atualizar-cofre-ensaio`). O instalador (motor) as recria a cada instalação e atualização, e o
+  desinstalador remove só as que apontam para a pasta dele.
 - **Aviso**: uma linha no pé da barra lateral ("v1.3.0 disponível · Atualizar") e no "Mais" do celular,
   e o item na bandeja. **Um toque**: o Cofre fica fora do ar por ~1 min, a tela mostra "Atualizando…" e
   volta sozinha. Não atualiza sozinho (decisão 4 do README do plano).

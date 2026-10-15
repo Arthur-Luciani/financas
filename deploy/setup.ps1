@@ -12,7 +12,8 @@
     ##ERROR texto    falha (com exit code 1)
   Modos:
     Check             estado: instalado, versão no ar, serviço, porta (portuse = por que não serve),
-                      Tailscale (estado, host, a porta no tailnet), dados de origem e se o destino já tem banco
+                      Tailscale (estado, host, a porta no tailnet), dados de origem, se o destino já tem banco
+                      e se já há o token do GitHub (hastoken)
     Install           instalação nova: porta, pastas e ACLs, versão, dados do usuário, Tailscale, serviço, registro
     Update            -PackageDir com a versão nova; backup e volta automática (-SimulateFailure testa)
     Rollback          volta para a versão anterior, com o banco de antes da atualização
@@ -22,6 +23,9 @@
     Tailscale         só o Tailscale (rápido, para a tela dele): estado, host, a porta no tailnet,
                       o link de login, se fica conectado sem login (unattended) e o caminho do exe
     TailscaleInstall  baixa e instala o Tailscale (MSI fixado e conferido)
+    AppUpdate         a tarefa agendada da atualização pelo app (SYSTEM): a versão do pedido.json, o
+                      instalador dela baixado da release e conferido, instalação silenciosa e o
+                      resultado.json; -InstallerPath usa um instalador local (ensaio sem release)
   O login e o Unattended Mode do Tailscale o instalador faz como o usuário que o abriu (não elevado).
   Primeira instalação: -UserProfile (o perfil do usuário que abriu o instalador), -SourceDir (outra
   pasta com os dados) ou -SkipData (começar vazio). -SkipTailscale não mexe no Tailscale.
@@ -30,7 +34,8 @@
 #>
 param(
     [Parameter(Mandatory)]
-    [ValidateSet('Check', 'Install', 'Update', 'Rollback', 'Uninstall', 'Start', 'Stop', 'Tailscale', 'TailscaleInstall')]
+    [ValidateSet('Check', 'Install', 'Update', 'Rollback', 'Uninstall', 'Start', 'Stop', 'Tailscale', 'TailscaleInstall',
+        'AppUpdate')]
     [string]$Mode,
     [string]$Manifest,
     [string]$Root,
@@ -43,6 +48,7 @@ param(
     [ValidateSet('virtual', 'localsystem')]
     [string]$Account = 'virtual',
     [string]$WinSWSource,
+    [string]$InstallerPath,
     [switch]$SimulateFailure,
     [switch]$SkipData,
     [switch]$SkipTailscale,
@@ -96,7 +102,7 @@ $layout = Get-DomusLayout @layoutArgs -FromInstallInfo:($Mode -ne 'Install')
 Set-DomusProgressProtocol (-not $Console)
 
 $transcript = Join-Path $env:TEMP ("instalador-{0}-{1}.log" -f (Get-Date).ToString('yyyyMMdd-HHmmss'), $Mode.ToLowerInvariant())
-$logging = $Mode -in 'Install', 'Update', 'Rollback'
+$logging = $Mode -in 'Install', 'Update', 'Rollback', 'AppUpdate'
 if ($logging) { Start-Transcript -LiteralPath $transcript | Out-Null }
 $code = 0
 try {
@@ -127,6 +133,9 @@ try {
             # sem administrador, `dados` não é legível (só o serviço e os administradores)
             $hasData = try { if (Test-Path -LiteralPath $database -ErrorAction Stop) { 'yes' } else { 'no' } } catch { 'unknown' }
             Write-Result 'hasdata' $hasData
+            # o token do GitHub da atualização pelo app (mesma regra: só administradores leem `dados`)
+            $hasToken = try { if (Test-Path -LiteralPath $layout.TokenFile -ErrorAction Stop) { 'yes' } else { 'no' } } catch { 'unknown' }
+            Write-Result 'hastoken' $hasToken
         }
         'Install' {
             Assert-DomusAdmin
@@ -172,6 +181,13 @@ try {
             Write-Result 'tailscale' (Get-DomusTailscaleState).State
         }
         'Tailscale' { Write-TailscaleResult }
+        'AppUpdate' {
+            Assert-DomusAdmin
+            $result = Invoke-DomusAppUpdate -Layout $layout -Manifest $app -InstallerPath $InstallerPath -SimulateFailure:$SimulateFailure
+            Write-Result 'ok' $result.Ok
+            Write-Result 'version' "$($result.Version)"
+            if (-not $result.Ok) { throw $result.Reason }
+        }
     }
 }
 catch {
