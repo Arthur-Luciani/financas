@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.0](https://github.com/Arthur-Luciani/financas/compare/v1.1.0...v1.2.0) (2026-10-15)
+
+
+### Features
+
+* atualizar o Cofre pelo app (I3) ([#55](https://github.com/Arthur-Luciani/financas/issues/55)) ([1b10120](https://github.com/Arthur-Luciani/financas/commit/1b10120fd2426ae1c9dfa3cbc5a0fdbde5bb1bd9))
+
 ## [1.1.0](https://github.com/Arthur-Luciani/financas/compare/v1.0.0...v1.1.0) (2026-10-15)
 
 
