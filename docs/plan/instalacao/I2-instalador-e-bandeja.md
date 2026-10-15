@@ -134,16 +134,16 @@ Atualizar pelo app e o item da bandeja para isso (I3); atualizar o Tailscale (é
 atalho da demo (vem com a D1 do ADR-0024).
 
 ## Checklist
-- [ ] diagnóstico do tamanho da bandeja do Stemma e protótipo do menu nativo registrados
-- [ ] `installer/domus.iss` lendo o manifesto (instalar, atualizar, desinstalar, ensaio paralelo)
-- [ ] registro do Domus gravado e apagado pelo instalador
-- [ ] Tailscale verificado e instalado se faltar (MSI fixado), login, HTTPS, `serve` sem tomar a porta de outro app
-- [ ] direito de iniciar/parar para `IU`
-- [ ] bandeja com menu nativo, ícone por DPI, sem janelas próprias
-- [ ] página `/celular` + `GET /api/sistema/acesso`
-- [ ] job `installer` no `release.yml`; instalador compilado no CI
-- [ ] `subir-financas.bat` fora; `CLAUDE.md`, `README.md`, `docs/plan/README.md`
-- [ ] `docs/operacao.md` completo
+- [ ] diagnóstico do tamanho da bandeja do Stemma e protótipo do menu nativo registrados (no ensaio, decisão do usuário: só o notebook estava conectado)
+- [x] `installer/domus.iss` lendo o manifesto (instalar, atualizar, desinstalar, ensaio paralelo)
+- [x] registro do Domus gravado e apagado pelo instalador
+- [x] Tailscale verificado e instalado se faltar (MSI fixado), login, HTTPS, `serve` sem tomar a porta de outro app
+- [x] direito de iniciar/parar para `IU`
+- [x] bandeja com menu nativo, ícone por DPI, sem janelas próprias
+- [x] página `/celular` + `GET /api/sistema/acesso`
+- [x] job `installer` no `release.yml`; instalador compilado no CI
+- [x] `subir-financas.bat` fora; `CLAUDE.md`, `README.md`, `docs/plan/README.md`
+- [x] `docs/operacao.md` completo
 - [ ] ensaio manual completo no handoff
 
 ## Critério de pronto

@@ -1,9 +1,9 @@
 # Operação: o Cofre instalado
 
 Como o Cofre roda instalado no PC (ADR-0025): um serviço do Windows, com Java próprio, dados em
-`ProgramData`, só em `127.0.0.1`. Nesta fase (I1) a instalação e a atualização são por scripts de
-administrador; a I2 troca os scripts por um instalador `.exe` com ícone na bandeja e completa este
-documento.
+`ProgramData`, só em `127.0.0.1`, um ícone perto do relógio e o celular pelo Tailscale. Ele é o primeiro
+app do **Domus**, o padrão dos apps pessoais instalados: o motor, o instalador e a bandeja não conhecem o
+app, e tudo o que é do Cofre fica em `deploy/app.json` (e no `deploy/app.ico`).
 
 ## Instalado × desenvolvimento
 
@@ -15,38 +15,166 @@ documento.
 | Jar | `C:\Program Files\Domus\Cofre\versoes\vX.Y.Z\cofre.jar` | `back/target/financas.jar` |
 | Log | `C:\ProgramData\Domus\Cofre\logs\cofre.log` | console |
 | Backup diário | ligado (7 dias) | desligado |
+| Celular | `https://<pc>.<tailnet>.ts.net:7320` | — |
 
 Os dois não dividem porta nem banco: o `mvn clean install` roda com o serviço no ar, e o back de
-desenvolvimento sobe na 8081 sem mexer nele. Depois da instalação, o `~/.financas` fica sem banco (os
-originais vão para `~/.financas/antes-da-instalacao/`): o desenvolvimento começa com um banco vazio.
+desenvolvimento sobe na 8081 (`java -jar back\target\financas.jar`) sem mexer nele. Depois da primeira
+instalação, o `~/.financas` fica sem banco (os originais vão para `~/.financas/antes-da-instalacao/`): o
+desenvolvimento começa com um banco vazio.
 
-## Faixa de portas do Domus
+## Instalar
 
-O Windows não reserva porta para um app comum; a reserva é esta convenção (ADR-0025, item 11). O
-instalador confere e para se a porta do app estiver ocupada, em vez de escolher outra.
+Baixe da última GitHub Release o `Cofre-Setup-vX.Y.Z.exe` (e, se quiser conferir, o `.sha256` ao lado)
+e abra. Ele pede administrador. Sem assinatura de código, o Windows mostra o aviso do SmartScreen: "Mais
+informações" → "Executar assim mesmo".
+
+1. **Porta.** Antes de qualquer tela, o instalador confere a 7320. Ocupada (ou reservada pelo Windows),
+   ele para e diz quem a usa; não escolhe outra.
+2. **Seus dados** (só na primeira instalação). Ele acha o `~/.financas` de quem abriu o instalador (não o
+   do administrador que confirmou o UAC) e oferece: trazer de lá, trazer de outra pasta ou começar vazio.
+   A cópia é conferida (`PRAGMA integrity_check` e a mesma contagem de transações, pelo próprio jar) e só
+   então os originais vão para `~/.financas/antes-da-instalacao/`. Nada é apagado.
+3. **Celular (Tailscale).** Só aparece quando há o que fazer: instalar o Tailscale (o MSI oficial, versão
+   e SHA256 fixados no motor), entrar (`tailscale up`, login no navegador) ou ligar os certificados HTTPS
+   do tailnet (painel → DNS → *HTTPS Certificates*). **Continuar sem o celular** pula: o Cofre funciona no
+   PC do mesmo jeito, e rodar o instalador de novo liga o celular depois.
+4. **Pronto para instalar**: os endereços (PC e celular), de onde vêm os dados e o espaço necessário e
+   livre.
+5. **Progresso** em etapas numeradas: porta, pastas e permissões, versão, dados, Tailscale, serviço,
+   subida (até o `/api/health` responder com a versão nova).
+6. **Fim**: os endereços, **Abrir o Cofre** e o aviso sobre `~/.financas/antes-da-instalacao/`.
+
+O que fica instalado: o serviço `cofre` (conta virtual `NT SERVICE\cofre`, início automático atrasado,
+reinício se cair), o atalho **Cofre** no Menu Iniciar, a bandeja no login de qualquer usuário
+(`HKLM\...\Run`), o `tailscale serve --https=7320` (se ligado) e o registro em
+`ProgramData\Domus\apps\cofre.json`. "Adicionar ou remover programas" mostra o tamanho real.
+
+## Atualizar
+
+Abra o `Cofre-Setup` da versão nova: o mesmo `.exe` detecta a instalação (`install.json` + serviço) e
+atualiza. Na tela "Pronto": "Atualizar o Cofre 1.0.0 para a 1.1.0".
+
+1. a versão nova vai para `versoes\vX.Y.Z`;
+2. o acesso pelo celular é conferido (o `serve` é ligado se ainda não existe e a 7320 do tailnet está
+   livre) e os usuários ganham o direito de iniciar e parar o serviço;
+3. o serviço para e o banco é copiado para `backups\antes-de-atualizar\` (guarda 3);
+4. o serviço aponta para a versão nova e sobe; o instalador espera o `/api/health` com a versão nova
+   (até 2 min);
+5. na falha, o banco de antes é restaurado, a versão anterior volta e o instalador diz por quê;
+6. no sucesso, fica a versão no ar e a anterior; a mais velha sai.
+
+O Cofre fica fora do ar por cerca de 1 minuto. Instalar de novo a mesma versão, ou uma mais velha, é
+recusado (para voltar, veja abaixo). `/SIMULATEFAILURE` força a volta, para testar.
+
+## Voltar versão
+
+Como administrador, na pasta do motor instalado:
+
+```powershell
+& "C:\Program Files\Domus\Cofre\setup\setup.ps1" -Mode Rollback -Console
+```
+
+Volta para a versão anterior com o banco do último backup feito nela (uma migração da nova pode ter
+mudado o banco de um jeito que a anterior não lê). O que foi feito na versão nova não volta junto, mas o
+banco de antes da volta fica em `backups\antes-de-voltar\` (guarda 3).
+
+## A bandeja
+
+O ícone da fechadura perto do relógio (`C:\Program Files\Domus\Cofre\Cofre.exe`). Ele só mostra o
+estado e dá atalhos; o Cofre é o serviço, e **Sair** fecha só o ícone (o Cofre continua no ar), como no
+Tailscale. Ele volta no próximo login, ou pelo atalho **Cofre** do Menu Iniciar.
+
+- **Clique**: abre o Cofre no navegador (`http://localhost:7320/`).
+- **Menu** (botão direito): o estado ("Cofre · no ar · v1.1.0", "parado", "iniciando…"), **Abrir o
+  Cofre**, **Abrir no celular…** (a página `/celular`, com o QR do endereço do Tailscale), **Parar o
+  Cofre** / **Iniciar o Cofre** e **Sair**.
+- O ícone fica cinza com o Cofre parado ou subindo. O estado é conferido a cada 5 s (o serviço pelo
+  Windows, a versão pelo `/api/health`).
+- O menu é o nativo do Windows: com a escala por monitor, o tamanho acompanha a tela onde ele abre
+  (notebook ou monitor). Segue o tema escuro do Windows. Não há janelas próprias: o QR abre no
+  navegador, e os avisos ("Cofre parado", "sem permissão") vão no balão do ícone.
+- A bandeja lê só o registro do app (`ProgramData\Domus\apps\cofre.json`) e o `/api/health`. Não lê os
+  dados.
+
+## Parar e iniciar
+
+Pela bandeja, **sem pedir administrador**: o instalador dá aos usuários interativos só o direito de
+iniciar e parar o serviço (`RP`/`WP` para `IU` no descritor dele), nunca o de mudar a configuração.
+Iniciar espera o Cofre responder. Também funciona pelo PowerShell (sem elevação):
+
+```powershell
+Stop-Service cofre
+Start-Service cofre
+sc.exe sdshow cofre      # o descritor: (A;;RPWP;;;IU) é o direito da bandeja
+```
+
+Parar manda Ctrl+C ao Java (o WinSW), e o Spring encerra com graça: a requisição em andamento termina, e
+uma sincronização interrompida é desfeita pela transação do banco. Parar não muda o início automático: o
+Cofre volta no próximo boot. O serviço sobe sem login (início automático atrasado, ~2 min depois do boot)
+e reinicia se cair (10 s, 30 s, depois a cada 60 s).
+
+## No celular
+
+O instalador liga `tailscale serve --bg --https=7320 http://127.0.0.1:7320`: o mesmo número no PC e no
+tailnet. No celular (com o Tailscale ligado na mesma conta), abra `https://<pc>.<tailnet>.ts.net:7320`,
+ou leia o QR em **Abrir no celular…** (bandeja) ou em Ajustes → **Abrir no celular**. No Chrome,
+⋮ → **Instalar app**.
+
+O instalador nunca liga o `serve` por cima de outro app: se a 7320 do tailnet já publica outra coisa, o
+Cofre fica sem o endereço do celular e a tela "Pronto" avisa. A 443 (o Stemma, hoje) nunca é tocada.
+
+```powershell
+tailscale serve status          # o que o Tailscale publica neste PC
+tailscale serve --https=7320 off   # desliga só a do Cofre (o desinstalador faz isso sozinho)
+```
+
+## Desinstalar
+
+"Adicionar ou remover programas" → Cofre. O desinstalador fecha a bandeja, para e remove o serviço,
+desliga o `serve` da 7320 (só se ele ainda aponta para o Cofre, se foi o instalador que ligou e se
+ninguém mais escuta a porta), apaga o registro em `ProgramData\Domus\apps`, os atalhos, a bandeja do
+login e `C:\Program Files\Domus\Cofre`. Pergunta antes de apagar `C:\ProgramData\Domus\Cofre` (o banco,
+as credenciais, os backups e os logs); o padrão é manter. O Tailscale nunca é removido (outros apps
+usam).
+
+## Portas (faixa do Domus)
+
+O Windows não reserva porta para um app comum; a reserva é esta convenção (ADR-0025, item 11). Cada
+app tem um bloco de 10 e usa **o mesmo número no tailnet**. O instalador confere e para se a porta do
+app estiver ocupada, em vez de escolher outra.
 
 | Porta | Uso |
 |---|---|
 | 7300–7309 | o próprio Domus (um hub, se vier) |
-| 7310–7319 | Stemma (quando migrar) |
+| 7310–7319 | Stemma (quando migrar; hoje na 8000 e na 443 do tailnet) |
 | 7320 | Cofre |
 | 7321 | Cofre · demonstração (ADR-0024) |
 | 7322–7328 | reservadas ao Cofre |
 | 7329 | ensaio do instalador do Cofre |
 | 7330–7399 | próximos apps |
 
-Conferido em 2026-10-14: nenhuma exclusão do Windows (`netsh int ipv4 show excludedportrange
-protocol=tcp`) na faixa, e a faixa dinâmica começa em 49152.
+O desenvolvimento usa as portas de sempre (8080, 8081, 4200, 5173…), fora da faixa. Para conferir se
+algo no Windows pega a faixa (Hyper-V, WSL e Docker reservam blocos; a faixa dinâmica começa em 49152):
+
+```powershell
+netsh int ipv4 show excludedportrange protocol=tcp      # faixas reservadas pelo Windows
+netsh int ipv4 show dynamicport tcp                      # a faixa dinâmica
+Get-NetTCPConnection -State Listen | Where-Object LocalPort -in 7300..7399   # quem escuta na faixa
+```
+
+Conferido em 2026-10-14: nenhuma exclusão na faixa, e a faixa dinâmica começa em 49152.
 
 ## Pastas
 
 ```
 C:\Program Files\Domus\Cofre\      só administradores alteram; o serviço lê
+  Cofre.exe                        a bandeja (na raiz: em setup\ já está o WinSW como cofre.exe)
+  unins000.exe, unins000.dat       o desinstalador
   versoes\vX.Y.Z\                  cofre.jar + runtime\ (no máximo 2 versões: a no ar e a anterior)
   setup\                           cofre.exe (WinSW) + cofre.xml, o motor (DomusDeploy.psm1, setup.ps1), app.json
-  install.json                     versão no ar, a anterior, conta do serviço, porta
+  install.json                     versão no ar, a anterior, conta do serviço, porta, endereço do tailnet
 C:\ProgramData\Domus\
-  apps\cofre.json                  registro do app no Domus (Usuários só leem)
+  apps\cofre.json                  registro do app no Domus (Usuários só leem; a bandeja lê daqui)
   Cofre\                           sem herança: SYSTEM e Administradores; Usuários leem
     dados\                         cofre.db, pluggy.properties; nem Usuários leem; o serviço modifica
       backups\                     os de antes de migrar (5), diario\ (7), antes-de-atualizar\ (3),
@@ -62,7 +190,83 @@ O serviço roda com a conta virtual `NT SERVICE\cofre`, que só tem o que recebe
 `logs`, `tmp` e `atualizacao`, e ler o programa. Abrir o banco à mão (DB Browser, `sqlite3`) pede
 administrador.
 
-## Montar uma versão
+## Espaço em disco
+
+Nada cresce sozinho (ADR-0025, item 5):
+
+| O quê | Regra | Teto |
+|---|---|---|
+| Versões | a no ar + a anterior | ~180 MB (89 MB cada: jar 36 + runtime 53) |
+| Downloads | apagados no fim de cada atualização | 0 em repouso |
+| `tmp` | limpo a cada subida | ~5 MB |
+| Logs | 10 MB por arquivo, 50 MB e 14 dias; WinSW 3 arquivos; instalador 10 | ≤ 70 MB |
+| Backups | 5 antes de migrar + 7 diários + 3 antes de atualizar + 3 antes de voltar | ~18 × o banco |
+| Caches, ferramentas, hardlinks | nenhum | 0 |
+
+O instalador tem ~75 MB (o CI reprova acima de 120). Sem junction nem hardlink: o tamanho que o Explorer
+mostra é o real. Para conferir (como administrador):
+
+```powershell
+foreach ($p in 'C:\Program Files\Domus\Cofre', 'C:\ProgramData\Domus\Cofre') {
+  '{0}: {1:N0} MB' -f $p, ((Get-ChildItem $p -Recurse -File -Force | Measure-Object Length -Sum).Sum / 1MB)
+}
+Get-ChildItem 'C:\Program Files\Domus\Cofre\versoes'       # no máximo 2
+Get-ChildItem 'C:\ProgramData\Domus\Cofre\downloads'       # vazio
+```
+
+## Logs e diagnóstico
+
+```powershell
+Get-Content "C:\ProgramData\Domus\Cofre\logs\cofre.log" -Tail 50 -Wait   # o app (como administrador)
+Get-ChildItem "C:\ProgramData\Domus\Cofre\logs\instalador"               # cada instalação e atualização
+Invoke-RestMethod http://localhost:7320/api/health                       # versão, banco e memória
+sc.exe qc cofre                                                          # configuração do serviço
+Get-WinEvent -LogName System -MaxEvents 50 | Where-Object ProviderName -eq 'Service Control Manager'
+```
+
+- O Windows mostra 0 bytes para o `cofre.log` aberto pelo serviço até alguém ler o arquivo.
+- O `cofre.out.log`/`cofre.err.log` (WinSW) só têm o que o Java escreve antes do log do Spring começar
+  (um erro de subida, por exemplo).
+- O log do próprio instalador (Inno) fica em `%TEMP%\Setup Log *.txt`.
+- O `cofre.json` e o `install.json` dizem a versão, a porta e o endereço do tailnet que o instalador
+  gravou.
+
+## Energia
+
+O Cofre só está no ar com o PC ligado. Para o celular alcançá-lo de fora, o PC não pode suspender:
+Configurações → Sistema → Energia → "Quando conectado, colocar o dispositivo em suspensão após":
+**Nunca** (na bateria, pode suspender). A tela pode desligar à vontade. Depois de um reinício (o Windows
+Update), o serviço sobe sozinho, sem login.
+
+## Ensaio paralelo
+
+Para testar um instalador sem tocar na instalação real: outra pasta de programa, outra de dados, outro
+serviço e a porta de ensaio do bloco (7329). O ensaio aparece como "Cofre (cofre-ensaio)" no Menu
+Iniciar e em "Adicionar ou remover programas", com o registro ao lado dos dados do ensaio, e o seu
+`serve` fica na 7329: desinstalar o ensaio não derruba a real.
+
+```powershell
+.\Cofre-Setup-v1.1.0.exe /ROOT=C:\DomusEnsaio\Programa /DATAROOT=C:\DomusEnsaio\Dados\Cofre `
+  /SERVICEID=cofre-ensaio /PORT=7329 /USERPROFILE=C:\DomusEnsaio\perfil
+.\Cofre-Setup-v1.1.1.exe /ROOT=C:\DomusEnsaio\Programa /DATAROOT=C:\DomusEnsaio\Dados\Cofre `
+  /SERVICEID=cofre-ensaio /PORT=7329 /SIMULATEFAILURE            # a volta automática
+```
+
+`/SKIPTAILSCALE` deixa o Tailscale de fora; `/NOTRAY` não abre a bandeja no fim; `/RESULTFILE=<arq>`
+grava `ok|<versão>` ou `erro|<motivo>` (a atualização pelo app, I3). Com `/VERYSILENT
+/SUPPRESSMSGBOXES`, o instalador roda sem telas e termina com código 1 na falha.
+
+Os mesmos passos pelos scripts, sem o instalador:
+
+```powershell
+.\deploy\install.ps1 -Root C:\DomusEnsaio\Programa -DataRoot C:\DomusEnsaio\Dados\Cofre `
+  -ServiceId cofre-ensaio -Port 7329 -UserProfile C:\DomusEnsaio\perfil
+.\deploy\update.ps1 -Root C:\DomusEnsaio\Programa -DataRoot C:\DomusEnsaio\Dados\Cofre `
+  -ServiceId cofre-ensaio -Port 7329 -PackageDir build\cofre-v1.0.1
+.\deploy\setup.ps1 -Mode Uninstall -Console -Root C:\DomusEnsaio\Programa -RemoveData
+```
+
+## Montar uma versão e o instalador
 
 No PowerShell, na raiz do repositório:
 
@@ -71,81 +275,29 @@ cd back; mvn -B package -DskipTests; cd ..       # o jar (com o front)
 .\installer\build-runtime.ps1                     # build\runtime (jlink, ~53 MB)
 .\installer\package.ps1                           # build\cofre-vX.Y.Z (jar + runtime, ~89 MB)
 .\installer\smoke-test.ps1                        # sobe na 7329 com o runtime e confere o health
+.\installer\build.ps1 -PackageDir build\cofre-vX.Y.Z   # build\instalador\Cofre-Setup-vX.Y.Z.exe + .sha256
 ```
 
-A lista de módulos do runtime está em `installer/runtime-modules.txt` (como foi tirada e por que cada
-módulo extra entra está no próprio arquivo).
+O `build.ps1` compila a bandeja (o `csc` do .NET Framework 4 que vem no Windows) com o nome e o ícone do
+manifesto, baixa o WinSW conferido, gera os `#define` do `domus.iss` a partir do `app.json` e roda o
+Inno Setup (o instalado, ou o 6.7.3 que o `get-inno.ps1` baixa e confere). No CI, o job Windows faz o
+mesmo em todo PR que mexe em `deploy/`, `installer/`, `back/` ou `front/` e guarda o `.exe` como
+artefato por 7 dias; a release (`release.yml`, job `installer`) anexa o `.exe` e o `.sha256`.
 
-## Instalar (uma vez)
+A lista de módulos do runtime está em `installer/runtime-modules.txt`. O ícone (`deploy/app.ico`, de
+16 a 256 px) sai do `front/public/favicon.svg` pelo `installer/gen-icon.mjs` (instruções no próprio
+arquivo); rode de novo só se a marca mudar.
 
-Num PowerShell **como administrador**, com o Cofre de desenvolvimento fechado:
+## Apêndice: os scripts
 
-```powershell
-.\deploy\install.ps1
-```
-
-Ele confere a porta 7320, cria as pastas com as permissões, copia a versão mais nova de `build\`, traz
-o `cofre.db` e o `pluggy.properties` de `~/.financas` (confere o banco copiado com o original pelo
-`verificar-banco` do jar e só então move os originais para `~/.financas/antes-da-instalacao/`), registra
-o serviço, sobe e espera o `/api/health`. O log da instalação fica em `logs\instalador\`.
-
-Depois: `http://localhost:7320`.
-
-## Atualizar e voltar versão
-
-```powershell
-.\deploy\update.ps1 -PackageDir build\cofre-v1.1.0                    # atualizar
-.\deploy\update.ps1 -PackageDir build\cofre-v1.1.0 -SimulateFailure   # testar a volta
-.\deploy\update.ps1 -Rollback                                         # voltar para a anterior
-```
-
-A atualização copia a versão nova para `versoes\`, para o serviço, copia o banco para
-`backups\antes-de-atualizar\`, aponta o serviço para a nova, sobe e espera o health com a versão nova.
-Se não subir, restaura o banco, volta para a anterior e apaga a nova. Só depois do sucesso a versão mais
-velha sai (ficam a no ar e a anterior). Voltar versão restaura o banco do backup feito na anterior,
-porque uma migração da nova pode ter mudado o banco: o que foi feito depois da atualização não volta
-junto, mas o banco de antes da volta fica guardado em `backups\antes-de-voltar\`.
-
-## Parar, iniciar, logs
-
-```powershell
-Stop-Service cofre       # ou: .\deploy\setup.ps1 -Mode Stop -Console
-Start-Service cofre
-Get-Content "C:\ProgramData\Domus\Cofre\logs\cofre.log" -Tail 50 -Wait   # como administrador
-```
-
-Parar manda Ctrl+C ao Java (o WinSW), e o Spring encerra com graça: a requisição em andamento termina, e
-uma sincronização interrompida é desfeita pela transação do banco. Parar não muda o início automático: o
-Cofre volta no próximo boot. O serviço sobe sem login (início automático atrasado) e reinicia se cair
-(10 s, 30 s, depois a cada 60 s).
-
-## Desinstalar
-
-```powershell
-.\deploy\setup.ps1 -Mode Uninstall -Console              # mantém C:\ProgramData\Domus\Cofre
-.\deploy\setup.ps1 -Mode Uninstall -Console -RemoveData  # apaga também os dados
-```
-
-## Ensaio paralelo
-
-Para testar o motor sem tocar na instalação real, com outro serviço, outras pastas e a porta de ensaio:
-
-```powershell
-.\deploy\install.ps1 -Root C:\DomusEnsaio\Programa -DataRoot C:\DomusEnsaio\Dados\Cofre `
-  -ServiceId cofre-ensaio -Port 7329 -UserProfile C:\DomusEnsaio\perfil
-.\deploy\update.ps1 -Root C:\DomusEnsaio\Programa -DataRoot C:\DomusEnsaio\Dados\Cofre `
-  -ServiceId cofre-ensaio -Port 7329 -PackageDir build\cofre-v1.0.1
-.\deploy\setup.ps1 -Mode Uninstall -Console -Root C:\DomusEnsaio\Programa `
-  -DataRoot C:\DomusEnsaio\Dados\Cofre -ServiceId cofre-ensaio -Port 7329 -RemoveData
-```
-
-## Testes do motor
-
-`deploy/tests/DomusDeploy.Tests.ps1`, com Pester 5 no Windows PowerShell 5.1, **como administrador**
-(os testes de ACL pulam sem elevação):
-
-```powershell
-Invoke-Pester deploy/tests
-```
-
-Os testes não instalam serviço nem chamam a rede: o que fala com o Windows é substituído por `Mock`.
+| Script | O que faz |
+|---|---|
+| `deploy/app.json` | O manifesto do app: id, `appId` do instalador, nome, ícone, porta, runtime, argumentos, pastas, banco, primeira instalação. O único lugar que cita o Cofre. |
+| `deploy/DomusDeploy.psm1` | O motor: layout e `install.json`, registro no Domus, pastas e ACLs, portas, WinSW, serviço e o direito de iniciar/parar, Tailscale (`serve`), primeira cópia dos dados, atualização com volta, limpeza, desinstalação. |
+| `deploy/setup.ps1` | O motor pela linha de comando, com o protocolo do instalador (`##STAGE`, `##PROGRESS`, `##RESULT`, `##ERROR`). Modos: `Check`, `Install`, `Update`, `Rollback`, `Uninstall`, `Start`, `Stop`, `TailscaleInstall`, `TailscaleLogin`. |
+| `deploy/install.ps1`, `deploy/update.ps1` | Atalhos de console sobre o `setup.ps1` (a I1 instalava por eles; servem ao diagnóstico). |
+| `deploy/tests/` | Pester 5 no Windows PowerShell 5.1; `Invoke-Pester deploy/tests` como administrador (os de ACL pulam sem elevação). Nada chama o Windows, o Tailscale ou a rede de verdade. |
+| `installer/build-runtime.ps1`, `package.ps1`, `smoke-test.ps1` | Runtime `jlink`, a pasta da versão e a fumaça com o orçamento. |
+| `installer/build.ps1`, `get-inno.ps1`, `domus.iss` | O instalador: telas no Inno Setup, lógica no motor. |
+| `installer/tray/DomusTray.cs`, `Domus.manifest` | A bandeja (C# 5, PerMonitorV2). Lê só o registro do app e o health. |
+| `installer/gen-icon.mjs` | O `deploy/app.ico` a partir do favicon. |

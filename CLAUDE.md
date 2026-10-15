@@ -6,13 +6,16 @@ cada sessão.
 ## O que é
 
 **Cofre** (repositório e pacotes `financas`): app pessoal, de um usuário, para saber para onde
-vai o dinheiro. Roda local (Spring Boot + Angular num jar, SQLite em `~/.financas/cofre.db`, porta
-8081). O domínio é um livro em partida dobrada (ADR-0014), com as fontes (Pluggy) separadas do
-domínio; a reescrita lado a lado (ADR-0015, fases R0 a R7) terminou no corte da v1.0.0.
+vai o dinheiro. Spring Boot + Angular num jar, SQLite. Roda instalado no PC como serviço do Windows
+(ADR-0025, o primeiro app do padrão **Domus**): `Cofre-Setup-vX.Y.Z.exe` da Release, Java próprio
+(`jlink`), porta **7320** só em `127.0.0.1`, dados em `C:\ProgramData\Domus\Cofre\dados`, ícone na
+bandeja e o celular pelo `tailscale serve`. O desenvolvimento fica na 8081 com `~/.financas`. O domínio
+é um livro em partida dobrada (ADR-0014), com as fontes (Pluggy) separadas do domínio; a reescrita lado
+a lado (ADR-0015, fases R0 a R7) terminou no corte da v1.0.0.
 
 O app antigo (v0, PDF do Santander) saiu do repositório na R7. O banco dele
-(`~/.financas/financas.db`) fica guardado, e o cadastro é migrado uma vez pelo
-`migrar-do-app-antigo.bat` (ADR-0022). A lógica dele que serviu de referência está em
+(`~/.financas/financas.db`) fica guardado, e o cadastro já foi migrado (ADR-0022; o
+`MigrateFromV0Runner` continua no jar). A lógica dele que serviu de referência está em
 `docs/plan/referencia-v1.md` (commit `dbd70bd`) e no histórico do Git.
 
 ## Onde está cada coisa
@@ -28,6 +31,8 @@ O app antigo (v0, PDF do Santander) saiu do repositório na R7. O banco dele
 | Lógica do app antigo que foi portada | `docs/plan/referencia-v1.md` |
 | Prompt padrão das sessões | `docs/plan/prompt-de-sessao.md` |
 | Como o Cofre funciona (domínio e tabelas) | `docs/dominio.md`, `README.md` |
+| O Cofre instalado: instalar, atualizar, bandeja, portas, pastas, logs, espaço, ensaio | `docs/operacao.md` |
+| Plano do Cofre instalado (I1 a I3) e o padrão Domus | `docs/plan/instalacao/`, `docs/adr/0025-servico-instalador-e-atualizacao.md` |
 | Protótipo visual | Claude Design, projeto "Financas", arquivo `Cofre v3` |
 
 ## Arquitetura
@@ -39,10 +44,13 @@ back/src/main/java/dev/financas/
   sources/         conexões, registros de origem, conciliação, cliente do Pluggy
   insights/        Mês, Transações, Conta, Tendências, Recorrentes, A fazer
   history/         lotes, antes/depois, desfazer
-  boot/            CofreApplication, configuração, banco, backup, SPA, migração do app antigo
+  boot/            CofreApplication, configuração, banco, backup, SPA, health, acesso, migração do app antigo
     cada contexto: domain/ application/ infra/ web/, com sub-pacotes por agregado
 back/src/main/resources/db/cofre/   migrações Flyway (V1…)
 front/src/app/                      Angular 21; contrato da API em api/ (ADR-0020)
+deploy/                             motor de instalação do Domus (DomusDeploy.psm1, setup.ps1, Pester)
+                                    e o manifesto do app (app.json, app.ico): o único lugar que cita o Cofre
+installer/                          runtime jlink, pacote da versão, instalador (domus.iss) e bandeja (tray/)
 ```
 
 Dependências entre contextos: `ledger` não depende de ninguém; `classification` → `ledger`;
@@ -85,10 +93,16 @@ Dependências entre contextos: `ledger` não depende de ninguém; `classificatio
 - Regras de arquitetura no ArchUnit; não desligue uma regra para passar, corrija o código.
 
 **Dados pessoais**
-- Nada de dado real no repositório: bancos em `~/.financas/`, credenciais do Pluggy fora do
-  repositório (`PLUGGY_CLIENT_ID`/`PLUGGY_CLIENT_SECRET` ou `~/.financas/pluggy.properties` com
+- Nada de dado real no repositório. Os dados reais ficam em `C:\ProgramData\Domus\Cofre\dados` (o
+  Cofre instalado: banco, `pluggy.properties` e, na I3, o token do GitHub; só o serviço e os
+  administradores leem); os de desenvolvimento, em `~/.financas/` (o original de antes da instalação
+  está em `~/.financas/antes-da-instalacao/`). Credenciais do Pluggy fora do repositório
+  (`PLUGGY_CLIENT_ID`/`PLUGGY_CLIENT_SECRET` ou o `pluggy.properties` ao lado do banco, com
   `clientId`, `clientSecret`, `itemId` e `since`, o início do histórico; ADR-0018 e ADR-0021), extratos e respostas gravadas em `amostras/`
-  (no `.gitignore`). Fixtures do Pluggy são anonimizadas antes do commit.
+  (no `.gitignore`). Fixtures do Pluggy e saídas gravadas do Tailscale são anonimizadas antes do
+  commit (`pc.tailnet.ts.net`).
+- Teste nenhum chama o Tailscale, o GitHub ou o Windows de verdade: o Pester troca o que fala com
+  eles por `Mock`.
 - Teste nenhum lê as credenciais da máquina nem chama o Pluggy: o `FlowTest` desliga o agendador e
   as credenciais; as Fontes usam o `FakePluggy`. Contexto de teste novo fora do `FlowTest` repete as
   mesmas propriedades (veja o `UndoPropertyTest`).
@@ -114,12 +128,17 @@ mvn clean install                                  # front + back, todos os test
 mvn install -Dskip.installnodenpm -Dskip.npm       # só o back
 mvn test -Dtest='dev.financas.ledger.**'           # testes de um contexto
 cd ../front; npm test                              # testes do front (Vitest)
+cd ..; Invoke-Pester deploy/tests                  # motor (PowerShell 5.1; como administrador, com os de ACL)
 ```
 
 - JDK 25: o `java` do PATH desta máquina é o 23; o Maven usa o JDK certo via `JAVA_HOME`
   (`C:\Users\Dell\.jdks\temurin-25.0.2`).
-- Subir: `subir-financas.bat` (o jar do `mvn install`, porta 8081, `GET /api/health`). O front em
-  dev (`npm start`) faz proxy de `/api` para a 8081.
-- Migração do app antigo (uma vez): `migrar-do-app-antigo.bat`, com o Cofre fechado.
+- O Cofre instalado: `http://localhost:7320` (serviço `cofre`, ícone na bandeja); instalar,
+  atualizar, voltar versão, logs e ensaio paralelo em `docs/operacao.md`.
+- Back de dev: `java -jar back\target\financas.jar` (com o `java` do `JAVA_HOME`), porta 8081,
+  `~/.financas`, sem mexer no instalado. O front em dev (`npm start`) faz proxy de `/api` para a 8081.
+- Montar o instalador: `installer\build-runtime.ps1`, `installer\package.ps1` e
+  `installer\build.ps1 -PackageDir build\cofre-vX.Y.Z` (`build\instalador\Cofre-Setup-vX.Y.Z.exe`).
+  O CI do PR guarda o `.exe` como artefato por 7 dias; a release o anexa.
 - Teste de fluxo: estenda `dev.financas.boot.support.FlowTest` (banco-modelo copiado
   por classe, cliente HTTP em `client()`).

@@ -44,7 +44,7 @@ O código fica em `back/src/main/java/dev/financas/`, um pacote por contexto (AD
 | Fontes | `sources` | conexões, mapa de contas, registros de origem, conciliação, cliente do Pluggy |
 | Leituras | `insights` | Mês, Transações, Conta, Tendências, Recorrentes, A fazer, cobertura |
 | Histórico | `history` | lotes, antes e depois, desfazer |
-| Aplicação | `boot` | `CofreApplication`, banco, backup, SPA, erros da API, migração do app antigo |
+| Aplicação | `boot` | `CofreApplication`, banco, backup, SPA, erros da API, filtro de `Host`, health e acesso pelo celular (o Cofre instalado, ADR-0025), migração do app antigo |
 
 ```mermaid
 flowchart BT
@@ -301,7 +301,7 @@ A soma zero é regra do domínio, não do banco: os testes de fluxo varrem o ban
 ## 10. A migração do app antigo (`boot.*.migration`)
 
 O app antigo (v0, PDF do Santander, `~/.financas/financas.db`) saiu na v1.0.0. O cadastro dele é
-migrado uma vez pelo `migrar-do-app-antigo.bat` (ADR-0022): categorias viram contas de despesa
+migrado uma vez pelo jar na linha de comando (`--cofre.migration.v0-db`, ADR-0022): categorias viram contas de despesa
 (árvore, ordem, arquivadas; "Não é gasto" não migra), favorecidos viram favorecidos (nomes, apelido,
 conta padrão, "sou eu"), regras viram regras (tipo → meio, categoria → contrapartida) e os recorrentes
 ignorados vêm com os ids novos. Nenhuma decisão das transações do PDF migra: elas só ensinam ao

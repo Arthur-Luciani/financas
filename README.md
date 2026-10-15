@@ -2,8 +2,10 @@
 
 Controle pessoal de gastos: saber para onde vai o dinheiro. O Cofre lê as contas e os lançamentos do
 banco pelo Open Finance (Pluggy), guarda tudo num **livro em partida dobrada** e classifica cada
-lançamento numa categoria, aprendendo com as suas correções (regras e favorecidos). Roda local: um jar
-com o back (Spring Boot) e o front (Angular), e o banco SQLite em `~/.financas/`.
+lançamento numa categoria, aprendendo com as suas correções (regras e favorecidos). Roda no PC como um
+serviço do Windows, instalado por um `.exe` (ADR-0025): um jar com o back (Spring Boot) e o front
+(Angular), um Java próprio e o banco SQLite em `C:\ProgramData\Domus\Cofre\dados`. No celular, abre
+pelo Tailscale.
 
 As decisões de arquitetura estão em `docs/adr/` (o modelo atual começa no ADR-0014); o mapa do domínio
 e das tabelas, em `docs/dominio.md`; o plano da reescrita, em `docs/plan/`. O protótipo das telas está
@@ -17,7 +19,9 @@ financas/
 ├── back/     # Spring Boot (Java 25), um pacote por contexto (ledger, classification, sources,
 │             # insights, history, boot), cada um com domain / application / infra / web
 ├── front/    # Angular 21; o contrato da API em src/app/api/
-├── docs/     # adr/, plan/, dominio.md, redesign/ (o estudo que levou ao modelo)
+├── deploy/   # motor de instalação do Domus (PowerShell) e o manifesto do app (app.json)
+├── installer/  # runtime jlink, pacote da versão, instalador Inno Setup e a bandeja
+├── docs/     # adr/, plan/, dominio.md, operacao.md, redesign/ (o estudo que levou ao modelo)
 └── amostras/ # dados reais (no .gitignore, nunca commitar)
 ```
 
@@ -84,42 +88,52 @@ erros no formato `{code, message}`.
 | `GET` | `/api/net-worth` · `/api/accounts/{id}/activity` | Patrimônio · a tela Conta |
 | `GET` | `/api/overview` | O "A fazer" e os meses com a cobertura |
 | `GET` · `POST` | `/api/history` · `/api/history/{id}/undo` | Atividade · desfazer (409 com os lotes a desfazer antes) |
-| `GET` | `/api/health` | `{status, version, db}` |
+| `GET` | `/api/health` | `{status, version, db, memoryMb}` |
+| `GET` | `/api/sistema/acesso` | O endereço do Cofre no Tailscale (`tailnetUrl`, ou `null`), para a página `/celular` |
 
-## Pré-requisitos
+## Instalar e usar
 
-- **JDK 25.** O `java` do PATH nesta máquina é o 23; os `.bat` usam o caminho completo
-  (`C:\Users\Dell\.jdks\temurin-25.0.2`). O `mvn` usa o JDK certo via `JAVA_HOME`.
+Baixe o `Cofre-Setup-vX.Y.Z.exe` da última GitHub Release e abra (pede administrador). O mesmo `.exe`
+instala e atualiza: o Cofre vira um serviço do Windows na porta **7320** (só neste PC), sobe com o
+Windows, mesmo sem login, e ganha um ícone perto do relógio (abrir, abrir no celular, parar/iniciar).
+Na primeira instalação, os dados de `~/.financas` são copiados, conferidos e guardados em
+`~/.financas/antes-da-instalacao/`. O instalador também liga o Tailscale, para o celular abrir o Cofre
+em `https://<pc>.<tailnet>.ts.net:7320`.
+
+Tudo sobre o Cofre instalado (atualizar, voltar versão, bandeja, portas, pastas, logs, espaço em
+disco, ensaio paralelo, desinstalar) está em [`docs/operacao.md`](docs/operacao.md).
+
+## Desenvolvimento
+
+- **JDK 25.** O `java` do PATH nesta máquina é o 23; o `mvn` usa o JDK certo via `JAVA_HOME`
+  (`C:\Users\Dell\.jdks\temurin-25.0.2`).
 - Maven. Node e npm são baixados pelo próprio build (`frontend-maven-plugin`).
 - Credenciais do Pluggy fora do repositório: `PLUGGY_CLIENT_ID` e `PLUGGY_CLIENT_SECRET`, ou
   `~/.financas/pluggy.properties` com `clientId`, `clientSecret`, `itemId` e `since` (o início do
-  histórico, `yyyy-MM-dd`).
-
-## Como rodar
+  histórico, `yyyy-MM-dd`). No Cofre instalado, o arquivo fica em `C:\ProgramData\Domus\Cofre\dados`.
 
 ```powershell
 cd back
 mvn clean install                                   # builda front + back e roda os testes
 mvn install -Dskip.installnodenpm -Dskip.npm        # só o back (mais rápido)
+& "$env:JAVA_HOME\bin\java" --enable-native-access=ALL-UNNAMED -jar target\financas.jar   # http://localhost:8081
 ```
 
-Depois, dê dois cliques em `subir-financas.bat`, que sobe o jar e abre http://localhost:8081.
+O back de desenvolvimento fica na **8081**, com o banco em `%USERPROFILE%\.financas\cofre.db`: não
+divide porta nem banco com o Cofre instalado (7320), e o `mvn clean install` roda com ele no ar. Para
+usar outro arquivo: `-Dcofre.data.db-path=...` ou `COFRE_DATA_DBPATH`.
 
-Os dados ficam em `%USERPROFILE%\.financas\cofre.db`. Para usar outro arquivo:
-`-Dcofre.data.db-path=...` ou `COFRE_DATA_DBPATH`.
+Antes de cada migração do banco, o app faz um backup em `backups\` ao lado do banco (guarda os 5 mais
+recentes, prefixo `cofre-`). Com o app ligado, copiar só o `cofre.db` não é backup: o que está no
+`-wal` fica de fora.
 
-Antes de cada migração do banco, o app faz um backup em `%USERPROFILE%\.financas\backups\` (guarda
-os 5 mais recentes, prefixo `cofre-`). Para voltar uma release: parar o app, apagar `cofre.db-wal` e
-`cofre.db-shm`, copiar o backup `cofre-…-antes-V<n>.db` por cima de `cofre.db` e subir o jar anterior
-(ADR-0009). Com o app ligado, copiar só o `cofre.db` não é backup: o que está no `-wal` fica de fora.
+### Migração do app antigo (feita)
 
-### Migração do app antigo (uma vez)
-
-O app antigo (v0, PDF do Santander) saiu na v1.0.0; o banco dele, `~/.financas/financas.db`, fica
-guardado. Para trazer o cadastro dele (categorias, favorecidos, regras, recorrentes ignorados): feche o
-Cofre, sincronize o Pluggy pelo menos uma vez antes e rode `migrar-do-app-antigo.bat`. Ele faz o
-backup do `cofre.db`, migra num lote só (desfazível na Atividade), mostra o relatório e o grava em
-`~/.financas/migracao-v0-<data>.txt`. As decisões das transações do PDF não migram (ADR-0022).
+O app antigo (v0, PDF do Santander) saiu na v1.0.0, e o cadastro dele já foi migrado (ADR-0022). O
+código da migração ficou no jar: com o Cofre fechado, `java -jar financas.jar
+--spring.main.web-application-type=none --cofre.pluggy.sync.enabled=false
+--cofre.migration.v0-db=<financas.db>` faz o backup do `cofre.db`, migra num lote só (desfazível na
+Atividade) e grava o relatório em `migracao-v0-<data>.txt`, ao lado do banco.
 
 ### Front em modo dev
 
