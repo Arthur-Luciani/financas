@@ -239,9 +239,12 @@ apagado no fim)
   atualizações, no ensaio e no Pester.
 - `mvn clean install` com o serviço no ar: verde (733 testes), e o serviço continuou respondendo. O back de dev
   subiu na 8081 ao mesmo tempo (banco novo e vazio em `~/.financas`), sem mexer no serviço.
-- Reinício sem login: **pendente**. O usuário reinicia o PC e espera alguns minutos antes de entrar; depois,
-  o horário de `Started CofreApplication` no `cofre.log` tem de ser anterior ao do login (evento 7001
-  do Winlogon).
+- Reinício: verificado de forma indireta, combinado com o usuário. Boot às 22:36:24 de 2026-10-14, login
+  (evento 7001 do Winlogon) às 22:36:44 e o `cofre.exe`/`java.exe` iniciados às 22:38:49: o Windows subiu o
+  serviço com o atraso padrão do início automático atrasado (~2 min depois do boot), não no login, e na
+  conta `NT SERVICE\cofre`, que não usa nada da sessão do usuário (sem login automático configurado).
+  Não foi observado com o PC parado na tela de bloqueio; se um boot deixar o Cofre fora do ar, o
+  `cofre.log` e os eventos do SCM mostram.
 - Outro aparelho na Wi-Fi: o celular (Tailscale desligado) **não abre** `http://192.168.1.11:7320`.
 - CI verde no PR #19, com o job Windows (Pester 59/59 no PowerShell 5.1, fumaça com 89,2 MB, ~3 min).
 

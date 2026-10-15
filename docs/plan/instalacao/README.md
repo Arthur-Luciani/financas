@@ -18,7 +18,7 @@ conhece o app. O que é do padrão fica marcado e vai para o repositório-modelo
 
 | Fase | Arquivo | Depende de | Status |
 |---|---|---|---|
-| I1 Serviço do Windows (por script) | [I1-servico.md](I1-servico.md) | — | 🟡 |
+| I1 Serviço do Windows (por script) | [I1-servico.md](I1-servico.md) | — | ✅ |
 | I2 Instalador e bandeja | [I2-instalador-e-bandeja.md](I2-instalador-e-bandeja.md) | I1 | ⬜ |
 | I3 Atualizar pelo app | [I3-atualizar-pelo-app.md](I3-atualizar-pelo-app.md) | I2 | ⬜ |
 
