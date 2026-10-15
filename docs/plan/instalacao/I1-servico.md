@@ -141,18 +141,18 @@ Instalador `.exe`, bandeja, `tailscale serve` pelo script, Menu Iniciar, release
 atualizar pelo app (I3); PWA (ADR-0023); demo (ADR-0024).
 
 ## Checklist
-- [ ] verificação da conta virtual registrada (ou a troca para LocalSystem no ADR-0025)
-- [ ] runtime `jlink` medido; lista de módulos em `installer/runtime-modules.txt`
-- [ ] `server.address`, filtro de `Host`, encerramento gracioso, log com teto, limpeza do `tmp`
-- [ ] faixa do Domus conferida no PC
-- [ ] memória e tempo de subida medidos; `-Xmx` escolhido; `memoryMb` no `/api/health`
-- [ ] `deploy/app.json` + motor (`DomusDeploy.psm1`, `setup.ps1`, `install.ps1`, `update.ps1`) com Pester, sem "Cofre" no módulo
-- [ ] registro em `ProgramData\Domus\apps\cofre.json`
-- [ ] cópia de `~/.financas` conferida e original movido
-- [ ] job Windows no CI (Pester, runtime, jar subindo, orçamento)
-- [ ] (opcional) backup diário + teste
-- [ ] `docs/operacao.md` (scripts)
-- [ ] ensaio paralelo e instalação real no handoff
+- [x] verificação da conta virtual registrada (ou a troca para LocalSystem no ADR-0025)
+- [x] runtime `jlink` medido; lista de módulos em `installer/runtime-modules.txt`
+- [x] `server.address`, filtro de `Host`, encerramento gracioso, log com teto, limpeza do `tmp`
+- [x] faixa do Domus conferida no PC
+- [x] memória e tempo de subida medidos; `-Xmx` escolhido; `memoryMb` no `/api/health`
+- [x] `deploy/app.json` + motor (`DomusDeploy.psm1`, `setup.ps1`, `install.ps1`, `update.ps1`) com Pester, sem "Cofre" no módulo
+- [x] registro em `ProgramData\Domus\apps\cofre.json`
+- [x] cópia de `~/.financas` conferida e original movido
+- [x] job Windows no CI (Pester, runtime, jar subindo, orçamento)
+- [x] (opcional) backup diário + teste
+- [x] `docs/operacao.md` (scripts)
+- [x] ensaio paralelo e instalação real no handoff
 
 ## Critério de pronto
 - No PC, `deploy\install.ps1` instala o Cofre como serviço (conta virtual ou LocalSystem, pela
@@ -169,16 +169,132 @@ atualizar pelo app (I3); PWA (ADR-0023); demo (ADR-0024).
 ## Handoff
 
 **Feito**
-- 
+- Back (`boot`): `server.address: 127.0.0.1`; filtro de `Host` (`boot.web.host.HostFilter`,
+  `cofre.web.allowed-hosts`: `localhost`, `127.0.0.1`, `.ts.net`; fora, 403 `HOST_NOT_ALLOWED`, na SPA e
+  na API); `server.shutdown: graceful` com 20 s por fase; log em arquivo só com `--logging.file.name`
+  (10 MB / 50 MB / 14 dias); `TmpDirCleaner` (no `spring.factories`, antes do contexto; só dentro de
+  `cofre.runtime.tmp-dir`); `memoryMb` no `/api/health`; mensagem de credenciais com o caminho
+  configurado (`SourceGateway.credentialsLocation()`); backup diário opcional (`DailyBackup`,
+  `cofre.backup.daily.enabled`, `backups/diario/`, 7); `java -jar cofre.jar verificar-banco <arquivo>`
+  (`DatabaseCheck`, sem subir o Spring). Proxy do `npm start` em `127.0.0.1:8081`; `HOST_NOT_ALLOWED` no
+  contrato do front.
+- Runtime: `installer/build-runtime.ps1` (jlink a partir da imagem do JDK; o Temurin 25 não traz
+  `jmods`), `installer/runtime-modules.txt`, `installer/package.ps1` (`build/cofre-vX.Y.Z`),
+  `installer/smoke-test.ps1` (sobe com o runtime e os argumentos do manifesto, health, `verificar-banco`,
+  orçamento).
+- Motor: `deploy/app.json`, `deploy/DomusDeploy.psm1` (nada do Cofre no código; um teste Pester
+  confere), `deploy/setup.ps1` (modos e protocolo), `deploy/install.ps1`, `deploy/update.ps1`; 59 testes
+  Pester.
+- CI: jobs `changes` (filtro de caminhos) e `windows` (Pester no 5.1, jar, runtime, fumaça e orçamento).
+- `docs/operacao.md` (começo); ADR-0025 aceito, item 2 com o resultado.
+- Instalado de verdade no PC em 2026-10-14 (versão 1.0.0 deste branch, de antes das correções do
+  `/code-review`, que mexem só no motor e em dois detalhes do jar: a saída do `verificar-banco` em UTF-8
+  e a causa no log do backup diário).
+- `/code-review`: 10 achados, todos corrigidos menos a leitura da versão do pom repetida no
+  `package.ps1` e no `smoke-test.ps1`. Os do motor ganharam teste Pester antes da correção: exceção no
+  meio da atualização (ex.: o serviço não sobe) agora volta a versão; a limpeza guarda a `anterior`
+  do `install.json`, e não a mais nova abaixo da no ar; depois de uma volta, dá para tentar a mesma
+  versão de novo; o health de outro app sem `db`/`memoryMb` não quebra o `Wait-DomusHealth`; uma
+  instalação que não sobe remove o serviço e o `install.json`; a cópia que não confere sai inteira
+  (com o `-wal`/`-shm`); voltar versão guarda antes o banco de agora em `backups\antes-de-voltar`.
+  59 testes Pester.
+
+**Medições** (Temurin 25.0.2, runtime jlink, banco real copiado, uso pela API: Mês, Tendências,
+Recorrentes, Patrimônio, conexões e uma sincronização com o Pluggy)
+- Runtime 52,9 MB; jar 36,2 MB; **versão 89,1 MB** (duas versões ≈ 178 MB, meta ≤ 300). Teto no CI:
+  107 MB (+20%).
+- Subida até o `/api/health`: ~5 s (uma medida de 14,6 s, rodando junto com outros processos).
+- Memória (working set em uso / pico / parado depois de 5 min / privada): sem flags 264 / 306 / 267 /
+  294 MB; serial + 256m 257 / 293 / 286 / 414; serial + 192m 241 / 281 / 242 / 325; serial + 128m
+  218 / 264 / 219 / 258. Nenhum `OutOfMemoryError` nem erro no log.
+- **Escolhido `-Xmx192m -XX:+UseSerialGC`**: 128m passou, mas sem folga para o banco crescer; 192m custa
+  ~20 MB parado. Subida de ~5 s deixa o uso sob demanda viável.
+
+**Ensaio paralelo** (`cofre-ensaio`, 7329, `C:\DomusEnsaio`, cópia do banco real e das credenciais;
+apagado no fim)
+- **Conta virtual verificada, sem precisar do LocalSystem**: o WinSW 2.12 instala com
+  `<serviceaccount><domain>NT SERVICE</domain><user>cofre-ensaio</user></serviceaccount>` (sem
+  `<password>` nem `<allowservicelogon>`); `sc qc` mostra `NT SERVICE\cofre-ensaio` e o `java.exe` roda
+  como ela; grava em `dados` e `tmp` só com as ACEs do motor; a DLL do `sqlite-jdbc` é extraída no
+  `tmp`; uma sonda com a mesma conta mostrou `api.pluggy.ai` 403 (alcançado, sem credencial) e
+  `api.github.com` 200, e que ela **não lê o `~/.financas` do usuário**; uma sincronização forçada pela
+  API rodou com o Pluggy de verdade.
+- `Stop-Service`: o log do Spring mostra `Commencing graceful shutdown` … `Graceful shutdown complete`
+  pelo `SpringApplicationShutdownHook` (Ctrl+C do WinSW), e o processo termina sem ser morto.
+- `tmp` limpo a cada subida; backup diário criado 1 min depois da subida.
+- Três atualizações seguidas (1.0.1, 1.0.2, 1.0.3; jars montados com a versão do pom trocada só no
+  build): sobram `v1.0.2` e `v1.0.3`, `downloads` vazia, 3 backups em `antes-de-atualizar`; health e
+  registro na 1.0.3. `-SimulateFailure`: voltou para a 1.0.3 com o banco de antes e apagou a versão
+  nova. `-Rollback`: voltou para a 1.0.2 com o backup feito nela. Desinstalação limpa (serviço,
+  registro, pastas).
 
 **Critério de pronto, verificado**
-- 
+- `deploy\install.ps1` instalou o serviço `cofre` com a conta virtual (`NT SERVICE\cofre`, início
+  automático atrasado); banco conferido pelo `verificar-banco` (íntegro e mesma contagem de transações no
+  original e na cópia) e originais movidos para `~/.financas/antes-da-instalacao/`.
+- Escuta só em `127.0.0.1:7320` (`Get-NetTCPConnection`); pelo IP da Wi-Fi não conecta a partir do PC.
+  `http://localhost:7320` com os dados reais; sincronização pela API ok.
+- `ProgramData\Domus\apps\cofre.json` com a versão 1.0.0.
+- `update.ps1`: troca de versão, volta na falha simulada e 2 pastas + `downloads` vazia depois de três
+  atualizações, no ensaio e no Pester.
+- `mvn clean install` com o serviço no ar: verde (733 testes), e o serviço continuou respondendo. O back de dev
+  subiu na 8081 ao mesmo tempo (banco novo e vazio em `~/.financas`), sem mexer no serviço.
+- Reinício: verificado de forma indireta, combinado com o usuário. Boot às 22:36:24 de 2026-10-14, login
+  (evento 7001 do Winlogon) às 22:36:44 e o `cofre.exe`/`java.exe` iniciados às 22:38:49: o Windows subiu o
+  serviço com o atraso padrão do início automático atrasado (~2 min depois do boot), não no login, e na
+  conta `NT SERVICE\cofre`, que não usa nada da sessão do usuário (sem login automático configurado).
+  Não foi observado com o PC parado na tela de bloqueio; se um boot deixar o Cofre fora do ar, o
+  `cofre.log` e os eventos do SCM mostram.
+- Outro aparelho na Wi-Fi: o celular (Tailscale desligado) **não abre** `http://192.168.1.11:7320`.
+- CI verde no PR #19, com o job Windows (Pester 59/59 no PowerShell 5.1, fumaça com 89,2 MB, ~3 min).
 
 **Decisões**
-- 
+- Conta virtual confirmada (ADR-0025, item 2): o plano B (LocalSystem) não foi preciso.
+- ACLs pelo .NET (`FileSystemAccessRule` com `SecurityIdentifier`), não pelo `icacls`: o `icacls`
+  recusa o SID de um serviço que ainda não existe ("No mapping between account names and security
+  IDs"), e o motor dá as permissões antes de instalar o serviço. O SID vem de `Get-DomusServiceSid`
+  (S-1-5-80 + SHA1 do nome em maiúsculas, conferido com `sc showsid`). SIDs conhecidos no lugar dos
+  nomes, que mudam com o idioma do Windows.
+- A conferência do banco é um modo do próprio jar (`verificar-banco`), rodado com o runtime da versão: o
+  runtime não tem `sqlite3`, e o jar já tem o driver.
+- O registro de um ensaio fica ao lado dos dados do ensaio (`<DataRoot>\..\apps\`), não no
+  `ProgramData\Domus\apps` real.
+- `Test-DomusPort` recusa também a faixa dinâmica do Windows, além das exclusões e das portas em uso.
+- O serviço passa `--logging.threshold.console=OFF`: sem isso, o log iria também para o
+  `cofre.out.log` do WinSW (o dobro de disco).
+- `org.flywaydb.core.FlywayExecutor` em WARN: cada `GET /api/health` lê o histórico do Flyway e logava
+  "Database: ..." em INFO; com um hub ou a bandeja consultando o health, o `cofre.log` encheria disso.
+- Voltar versão (`-Rollback`) restaura o banco do último backup feito na versão anterior (uma migração da
+  nova pode ter deixado o banco ilegível para a anterior). O que foi feito na versão nova não volta
+  junto, mas o banco de antes da volta fica em `backups\antes-de-voltar` (3). Depois disso, `anterior`
+  fica vazio.
+- A versão guardada para voltar é a `anterior` do `install.json` (de onde a atualização veio), e não a
+  mais nova abaixo da no ar.
+- Runtime com `--include-locales=en,pt` (o `jdk.localedata` inteiro pesa ~30 MB) e `jdk.charsets` (a
+  saída do `verificar-banco` no console cp850).
+- Backup diário incluído (decisão 12 do README do plano), ligado só pelo serviço.
 
 **Pegadinhas**
-- 
+- PowerShell: `$account` e `$Account` são a mesma variável (com a validação do parâmetro).
+- PowerShell 5.1: `"... $source: ..."` é lido como variável com drive; use `${source}`. O `Join-Path`
+  exige que o drive exista; o motor usa `[IO.Path]::Combine`.
+- Arquivos `.ps1`/`.psm1` com acento vão com BOM (o 5.1 lê sem BOM como ANSI).
+- SQLite em WAL: abrir só para leitura cria o `-wal` e o `-shm` e não os apaga. A primeira versão do
+  motor movia só os arquivos listados antes da conferência e deixava esses dois no `~/.financas`
+  (achado no ensaio; corrigido: relê na hora de mover, com teste no Pester).
+- O Windows mostra 0 bytes para o `cofre.log` aberto pelo serviço até alguém ler o arquivo.
+- O `HttpClient` do JDK não deixa trocar o `Host`: o teste do filtro manda HTTP cru pelo socket.
+- O `install.ps1` sem `-PackageDir` pega a versão mais nova de `build\`: os pacotes de ensaio com versão
+  falsa precisam sair de lá antes da instalação real.
+- `java.exe` com a saída redirecionada escreve no cp1252 do Windows: o `verificar-banco` monta a saída
+  em UTF-8, que é como o `setup.ps1` lê.
+- Os testes Pester de ACL precisam de administrador (pulam sem elevação; o runner do GitHub é elevado).
 
 **Pendências descobertas**
-- 
+- O `subir-financas.bat` agora sobe o back de dev com o `~/.financas` vazio; o uso real é
+  `http://localhost:7320`. O `.bat` sai na I2, como planejado, junto com o `CLAUDE.md`.
+- Uma atualização que falhou ocupa um dos 3 backups de `antes-de-atualizar`. Ver na I2 se vale guardar
+  só os de atualizações que deram certo.
+- O `/api/health` consulta o Flyway a cada chamada; se o hub do Domus vier, guardar a versão do banco na
+  subida (só muda por migração).
+- O registro (`apps\cofre.json`) sai com `tailnet: null`: a I2 preenche ao ligar o `tailscale serve`.

@@ -1,0 +1,39 @@
+{
+  "id": "cofre",
+  "nome": "Cofre",
+  "descricao": "Cofre: para onde vai o dinheiro. Só em 127.0.0.1; de fora, pelo tailscale serve.",
+  "servico": "cofre",
+  "porta": 7320,
+  "portaEnsaio": 7329,
+  "runtime": "java",
+  "artefato": "cofre.jar",
+  "health": "/api/health",
+  "argumentosJvm": [
+    "-Xmx192m",
+    "-XX:+UseSerialGC",
+    "-Djava.io.tmpdir={tmp}",
+    "-Duser.language=pt",
+    "-Duser.country=BR",
+    "--enable-native-access=ALL-UNNAMED"
+  ],
+  "argumentosApp": [
+    "--server.port={porta}",
+    "--cofre.data.db-path={dados}\\cofre.db",
+    "--cofre.pluggy.credentials-file={dados}\\pluggy.properties",
+    "--cofre.runtime.tmp-dir={tmp}",
+    "--cofre.backup.daily.enabled=true",
+    "--logging.file.name={logs}\\cofre.log",
+    "--logging.threshold.console=OFF"
+  ],
+  "pastasDoServico": ["dados", "logs", "tmp", "atualizacao"],
+  "pastasPrivadas": ["dados", "logs"],
+  "banco": {
+    "arquivos": ["cofre.db", "cofre.db-wal", "cofre.db-shm"],
+    "verificar": ["verificar-banco", "{arquivo}"]
+  },
+  "primeiraInstalacao": {
+    "origem": "{perfil}\\.financas",
+    "arquivos": ["cofre.db", "cofre.db-wal", "cofre.db-shm", "pluggy.properties"],
+    "guardarEm": "antes-da-instalacao"
+  }
+}

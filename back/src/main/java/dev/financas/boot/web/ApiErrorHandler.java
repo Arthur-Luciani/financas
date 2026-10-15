@@ -115,7 +115,9 @@ public class ApiErrorHandler {
 		/** A fonte (o Pluggy) não respondeu ou recusou (502). */
 		SOURCE,
 		/** Erro do servidor (500): o detalhe está no log. */
-		INTERNAL
+		INTERNAL,
+		/** O nome no {@code Host} não é o do Cofre (403; contra DNS rebinding). */
+		HOST_NOT_ALLOWED
 	}
 
 	public record ApiError(ErrorCode code, String message) {

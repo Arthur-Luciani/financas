@@ -37,6 +37,74 @@ jobs:
       # front (build + Vitest) e back (todos os testes), como o `mvn install` local
       - run: mvn -B install
 
+  # O job Windows custa o dobro dos minutos (repositório privado): só quando algo que vai para o
+  # pacote ou para o motor mudou.
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      windows: ${{ steps.filter.outputs.windows }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            windows:
+              - 'deploy/**'
+              - 'installer/**'
+              - 'back/**'
+              - 'front/**'
+              - '.github/workflows/**'
+
+  # O motor de instalação (Pester no Windows PowerShell 5.1, o que vem no Windows) e o pacote de uma
+  # versão: runtime jlink, o jar subindo com ele e o orçamento de disco (ADR-0025, itens 4 e 5).
+  windows:
+    needs: changes
+    if: needs.changes.outputs.windows == 'true'
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: maven
+      - uses: actions/cache@v4
+        with:
+          path: |
+            back/target/frontend-tools
+            ~/AppData/Local/npm-cache
+          key: front-${{ runner.os }}-${{ hashFiles('back/pom.xml', 'front/package-lock.json') }}
+          restore-keys: front-${{ runner.os }}-
+      - name: Pester no Windows PowerShell 5.1
+        run: |
+          $PSVersionTable.PSVersion
+          if (-not (Get-Module -ListAvailable Pester | Where-Object { $_.Version -ge [version]'5.5' })) {
+            Install-Module Pester -MinimumVersion 5.5 -Scope CurrentUser -Force -SkipPublisherCheck
+          }
+          Import-Module Pester -MinimumVersion 5.5
+          $config = New-PesterConfiguration
+          $config.Run.Path = 'deploy/tests'
+          $config.Run.Exit = $true
+          $config.Output.Verbosity = 'Detailed'
+          Invoke-Pester -Configuration $config
+      # os testes do back rodam no job build
+      - name: Montar o jar
+        working-directory: back
+        run: mvn -B package -DskipTests
+      - name: Runtime jlink e pacote da versão
+        run: |
+          ./installer/build-runtime.ps1
+          ./installer/package.ps1
+      - name: O jar sobe com o runtime (fumaça e orçamento)
+        run: ./installer/smoke-test.ps1
+
   pr-title:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest

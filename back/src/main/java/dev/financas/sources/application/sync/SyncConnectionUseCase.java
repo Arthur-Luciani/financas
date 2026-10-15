@@ -101,7 +101,7 @@ public class SyncConnectionUseCase {
 	private SyncResult syncLocked(Connection connection, boolean force) {
 		if (!gateway.configured()) {
 			throw new IllegalStateException("Credenciais do Pluggy não configuradas: defina PLUGGY_CLIENT_ID e "
-					+ "PLUGGY_CLIENT_SECRET, ou crie ~/.financas/pluggy.properties com clientId e clientSecret");
+					+ "PLUGGY_CLIENT_SECRET, ou crie " + gateway.credentialsLocation() + " com clientId e clientSecret");
 		}
 		SourceItem item = gateway.item(connection.externalId());
 		if (item.status() == ConnectionStatus.UPDATING) {

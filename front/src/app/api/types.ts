@@ -164,7 +164,7 @@ export interface Batch {
 
 /** O erro da API: `{code, message}`; no conflito de desfazer, os lotes que ainda têm efeito. */
 export interface ApiError {
-  code: 'INVALID' | 'NOT_FOUND' | 'CONFLICT' | 'UNDO_CONFLICT' | 'SOURCE' | 'INTERNAL';
+  code: 'INVALID' | 'NOT_FOUND' | 'CONFLICT' | 'UNDO_CONFLICT' | 'SOURCE' | 'INTERNAL' | 'HOST_NOT_ALLOWED';
   message: string;
   conflicts?: Batch[];
 }

@@ -1,0 +1,23 @@
+# Módulos do runtime jlink do Cofre (ADR-0025, item 4). Um por linha; # comenta.
+# O que o jdeps encontrou no jar (jdeps --multi-release 25 --ignore-missing-deps --print-module-deps
+# sobre BOOT-INF/classes e BOOT-INF/lib, 2026-10-14):
+java.base
+java.compiler
+java.desktop
+java.instrument
+java.management
+java.net.http
+java.prefs
+java.scripting
+java.security.jgss
+java.sql.rowset
+jdk.jfr
+jdk.unsupported
+# O que o Spring, o Tomcat e o Logback carregam por reflexão ou serviço e o jdeps não vê:
+java.naming
+jdk.zipfs
+jdk.crypto.ec
+# Datas, números e meses em português (só o java.base não traz o pt-BR; ver --include-locales):
+jdk.localedata
+# As codificações do Windows que o java.base não traz (o cp850 do console, entre outras):
+jdk.charsets
