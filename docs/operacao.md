@@ -251,7 +251,10 @@ Update), o serviço sobe sozinho, sem login.
 Para testar um instalador sem tocar na instalação real: outra pasta de programa, outra de dados, outro
 serviço e a porta de ensaio do bloco (7329). O ensaio aparece como "Cofre (cofre-ensaio)" no Menu
 Iniciar e em "Adicionar ou remover programas", com o registro ao lado dos dados do ensaio, e o seu
-`serve` fica na 7329: desinstalar o ensaio não derruba a real.
+`serve` fica na 7329: desinstalar o ensaio não derruba a real. O desinstalador (e a volta de uma
+instalação que falhou) só remove o serviço cujo executável está na pasta dele, só apaga o registro dele
+e só apaga dados que o `install.json` dele aponta; o serviço do ensaio aparece como
+"Cofre (cofre-ensaio)" também em `services.msc`.
 
 ```powershell
 .\Cofre-Setup-v1.1.0.exe /ROOT=C:\DomusEnsaio\Programa /DATAROOT=C:\DomusEnsaio\Dados\Cofre `

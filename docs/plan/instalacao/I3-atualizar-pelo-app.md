@@ -20,6 +20,13 @@ trás no disco. Decisões: [ADR-0025](../../adr/0025-servico-instalador-e-atuali
    próprio Java num endpoint temporário ou com `PsExec -u "NT SERVICE\..."`). Se não der, plano B: a
    tarefa roda a cada minuto e só age se existir `ProgramData\Domus\Cofre\atualizacao\pedido.json`, gravado
    pelo serviço. Registrar no handoff e no ADR-0025.
+   **Feito no ensaio da I2 (2026-10-15): funciona, vale o plano A.** Tarefa SYSTEM criada por
+   `schtasks /create /ru SYSTEM`; ACE `(A;;GRGX;;;<SID de NT SERVICE\cofre-ensaio>)` acrescentada ao DACL
+   pelo COM (`GetSecurityDescriptor(4)` / `SetSecurityDescriptor(sddl, 0)`; o Agendador a grava como
+   `0x1200a9`). Rodando como a conta virtual (o `<executable>` do XML do WinSW do ensaio trocado por um
+   script, por um instante), `schtasks /run` deu êxito e a tarefa rodou; o COM (`GetTask`) também a
+   enxerga. Uma tarefa de controle, igual mas sem a ACE: "Acesso negado" no `schtasks` e no COM. O
+   resultado não depende do Java: a I3 dispara pelo `ProcessBuilder` como previsto.
 2. **Verificar o acesso às releases com o token**: criar um token fino (só o `financas`,
    `Contents: read`, a validade mais longa permitida) e conferir, de fora do código:
    `GET /repos/Arthur-Luciani/financas/releases` e o download de um asset
