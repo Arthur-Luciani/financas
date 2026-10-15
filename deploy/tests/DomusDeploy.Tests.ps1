@@ -1158,6 +1158,13 @@ Describe 'New-DomusInnoDefines' {
         $text | Should -Match '(?m)^#define AppId "exemplo"$'
         $text | Should -Match '(?m)^#define AppHealth "/api/health"$'
         $text | Should -Match '(?m)^#define AppDescription "App ""de"" exemplo"$'
+        $text | Should -Match '(?m)^#define AppRepository ""$'
+    }
+
+    It 'o repositório das releases, quando o app atualiza pelo app' {
+        $manifest = New-TestManifest @{ atualizacao = [ordered]@{ repositorio = 'dono/exemplo'; api = '/v'; tela = '/' } }
+        (New-DomusInnoDefines -Manifest $manifest -Version '1.2.3') -replace "`r", '' |
+            Should -Match '(?m)^#define AppRepository "dono/exemplo"$'
     }
 }
 

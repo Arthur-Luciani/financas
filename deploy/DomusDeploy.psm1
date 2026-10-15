@@ -67,7 +67,8 @@ function Complete-DomusProgress {
 # --- manifesto ------------------------------------------------------------------------
 
 function Get-DomusField($Object, [string]$Name) {
-    <# O campo, ou $null se não existe (o StrictMode não deixa ler campo ausente). #>
+    <# O campo, ou $null se não existe (o StrictMode não deixa ler campo ausente) ou se o objeto é $null. #>
+    if ($null -eq $Object) { return $null }
     $property = $Object.PSObject.Properties[$Name]
     if ($property) { return $property.Value }
     return $null
@@ -1120,6 +1121,8 @@ function New-DomusInnoDefines {
         AppTestPort    = $Manifest.portaEnsaio
         AppExe         = "$($Manifest.nome).exe"
         AppHealth      = $Manifest.health
+        # vazio: o app não atualiza pelo app (sem a tela do token)
+        AppRepository  = "$(Get-DomusField (Get-DomusField $Manifest 'atualizacao') 'repositorio')"
     }
     $lines = @('; Gerado pelo installer\build.ps1 a partir do deploy\app.json: não edite.')
     foreach ($key in $defines.Keys) { $lines += "#define $key $(ConvertTo-DomusInnoString "$($defines[$key])")" }

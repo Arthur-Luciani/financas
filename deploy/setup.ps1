@@ -12,7 +12,8 @@
     ##ERROR texto    falha (com exit code 1)
   Modos:
     Check             estado: instalado, versão no ar, serviço, porta (portuse = por que não serve),
-                      Tailscale (estado, host, a porta no tailnet), dados de origem e se o destino já tem banco
+                      Tailscale (estado, host, a porta no tailnet), dados de origem, se o destino já tem banco
+                      e se já há o token do GitHub (hastoken)
     Install           instalação nova: porta, pastas e ACLs, versão, dados do usuário, Tailscale, serviço, registro
     Update            -PackageDir com a versão nova; backup e volta automática (-SimulateFailure testa)
     Rollback          volta para a versão anterior, com o banco de antes da atualização
@@ -132,6 +133,9 @@ try {
             # sem administrador, `dados` não é legível (só o serviço e os administradores)
             $hasData = try { if (Test-Path -LiteralPath $database -ErrorAction Stop) { 'yes' } else { 'no' } } catch { 'unknown' }
             Write-Result 'hasdata' $hasData
+            # o token do GitHub da atualização pelo app (mesma regra: só administradores leem `dados`)
+            $hasToken = try { if (Test-Path -LiteralPath $layout.TokenFile -ErrorAction Stop) { 'yes' } else { 'no' } } catch { 'unknown' }
+            Write-Result 'hastoken' $hasToken
         }
         'Install' {
             Assert-DomusAdmin
