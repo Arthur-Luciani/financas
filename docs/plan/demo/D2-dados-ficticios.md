@@ -1,3 +1,10 @@
+---
+fase: D2
+issue: 31
+status: nao-iniciada
+depende: [D1]
+---
+
 # D2 — Dados fictícios e sincronização de demonstração
 
 ## Objetivo

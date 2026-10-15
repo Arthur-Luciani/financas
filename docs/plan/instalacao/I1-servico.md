@@ -1,3 +1,9 @@
+---
+fase: I1
+status: concluida
+pr: 19
+---
+
 # I1 — Serviço do Windows (por script)
 
 ## Objetivo
@@ -292,9 +298,9 @@ apagado no fim)
 
 **Pendências descobertas**
 - O `subir-financas.bat` agora sobe o back de dev com o `~/.financas` vazio; o uso real é
-  `http://localhost:7320`. O `.bat` sai na I2, como planejado, junto com o `CLAUDE.md`.
+  `http://localhost:7320`. O `.bat` sai na I2, como planejado, junto com o `CLAUDE.md`. → resolvida (I2: o `.bat` saiu).
 - Uma atualização que falhou ocupa um dos 3 backups de `antes-de-atualizar`. Ver na I2 se vale guardar
-  só os de atualizações que deram certo.
+  só os de atualizações que deram certo. → resolvida (I2: decidido manter; o backup da tentativa é uma cópia válida).
 - O `/api/health` consulta o Flyway a cada chamada; se o hub do Domus vier, guardar a versão do banco na
-  subida (só muda por migração).
-- O registro (`apps\cofre.json`) sai com `tailnet: null`: a I2 preenche ao ligar o `tailscale serve`.
+  subida (só muda por migração). → descartada (triagem de 2026-10-15: só se o hub do Domus vier).
+- O registro (`apps\cofre.json`) sai com `tailnet: null`: a I2 preenche ao ligar o `tailscale serve`. → resolvida (I2: o motor preenche ao ligar o `tailscale serve`).

@@ -5,7 +5,7 @@ App antigo (v0): pacotes `dev.financas.{domain,application,infra,presentation}` 
 (ADR-0022): os caminhos abaixo valem nesse commit.
 
 **Porte a lógica, não a estrutura.** O v0 foi desenhado em torno do extrato em PDF
-(`docs/redesign/02-mapa-do-acoplamento.md`): a transação pertence ao extrato, a conta é texto, o
+(`docs/estudos/redesign/02-mapa-do-acoplamento.md`): a transação pertence ao extrato, a conta é texto, o
 tipo é o vocabulário do Santander, "Não é gasto" é categoria. Leia o trecho, entenda o
 comportamento e reescreva nas regras do `CLAUDE.md`. **Nunca importe** uma classe do v0 no código
 novo (o ArchUnit recusa).

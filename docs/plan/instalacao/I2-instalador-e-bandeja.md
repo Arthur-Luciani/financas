@@ -1,3 +1,11 @@
+---
+fase: I2
+issue: 25
+status: em-andamento
+pr: 21
+depende: [I1]
+---
+
 # I2 — Instalador e bandeja
 
 ## Objetivo
@@ -233,6 +241,6 @@ atalho da demo (vem com a D1 do ADR-0024).
 - O `tailscale up` sem flags é recusado quando as preferências não são as padrão (no PC: `RouteAll`).
 
 **Pendências descobertas**
-- O ensaio completo (acima) e, se ele mostrar algo, as correções num PR `fix:`.
+- O ensaio completo (acima) e, se ele mostrar algo, as correções num PR `fix:`. → [#25](https://github.com/Arthur-Luciani/financas/issues/25).
 - O PR #20 (release-please 1.1.0) fica segurado até o ensaio passar: é a primeira release com o
-  instalador.
+  instalador. → [#25](https://github.com/Arthur-Luciani/financas/issues/25).

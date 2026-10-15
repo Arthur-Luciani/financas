@@ -1,3 +1,7 @@
+---
+status: aceito
+---
+
 # ADR-0025: O Cofre como serviço do Windows, com instalador, bandeja e atualização pelo app
 
 ## Status

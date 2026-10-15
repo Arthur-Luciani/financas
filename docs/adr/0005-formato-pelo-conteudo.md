@@ -1,3 +1,8 @@
+---
+status: substituido
+substituido-por: [14]
+---
+
 # ADR-0005: Identificar o extrato pelo conteúdo e o banco na conta
 
 ## Status

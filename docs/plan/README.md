@@ -1,67 +1,28 @@
-# Plano: Cofre v1 (livro em partida dobrada)
+# Planos
 
-Reescrita lado a lado do domínio ([ADR-0014](../adr/0014-livro-em-partida-dobrada.md)) com o
-processo e a estratégia de testes do [ADR-0015](../adr/0015-reescrita-lado-a-lado-testes-e-processo.md).
-Cada fase é executada numa **sessão nova** do Claude Code com o [prompt padrão](prompt-de-sessao.md).
+Todo trabalho começa numa issue ([ADR-0026](../adr/0026-issues-como-origem-do-trabalho.md)). Tarefa
+pequena se resolve na própria issue; implementação grande vira um **épico** (rótulo `plano`) com um
+plano aqui, uma pasta por plano e uma sub-issue por fase. O estado oficial é o da issue; os cabeçalhos
+dos arquivos e as tabelas apontam para ela. Como trabalhar: [processo.md](processo.md). Prompt das
+sessões: [prompt-de-sessao.md](prompt-de-sessao.md).
 
-## Status
+## Planos
 
-| Fase | Arquivo | Depende de | Status |
-|---|---|---|---|
-| R0 Fundação | [R0-fundacao.md](R0-fundacao.md) | — | ✅ |
-| R1 Livro: domínio | [R1-livro-dominio.md](R1-livro-dominio.md) | R0 | ✅ |
-| R2 Livro: persistência, API e histórico | [R2-livro-persistencia-historico.md](R2-livro-persistencia-historico.md) | R1 | ✅ |
-| R3 Classificação | [R3-classificacao.md](R3-classificacao.md) | R2 | ✅ |
-| R4 Fontes: Pluggy | [R4-fontes-pluggy.md](R4-fontes-pluggy.md) | R2 | ✅ |
-| R5 Leituras | [R5-leituras.md](R5-leituras.md) | R3, R4 | ✅ |
-| R6 Front | [R6-front.md](R6-front.md) | R5 | ✅ |
-| R7 Corte (v1.0.0) | [R7-corte.md](R7-corte.md) | R6 | ✅ |
+| Plano | Épico | Pasta | Depende de | Status |
+|---|---|---|---|---|
+| Reescrita: livro em partida dobrada (R0 a R7, v1.0.0) | — (antes das issues) | [reescrita/](reescrita/README.md) | — | ✅ |
+| O Cofre instalado: serviço, instalador, bandeja e atualização pelo app (ADR-0025) | [#22](https://github.com/Arthur-Luciani/financas/issues/22) | [instalacao/](instalacao/README.md) | — | 🟡 I1 ✅, I2 🟡 (falta o ensaio, [#25](https://github.com/Arthur-Luciani/financas/issues/25)), I3 ⬜ |
+| O Cofre no celular: PWA pelo Tailscale (ADR-0023) | [#23](https://github.com/Arthur-Luciani/financas/issues/23) | [mobile/](mobile/README.md) | instalação (I1, I2) | ⬜ |
+| Modo demonstração (ADR-0024) | [#24](https://github.com/Arthur-Luciani/financas/issues/24) | [demo/](demo/README.md) | instalação (I2) | ⬜ |
 
-Legenda: ⬜ não iniciada · 🟡 em andamento · ✅ concluída · ⛔ bloqueada
-
-## Depois da reescrita
-
-| Plano | Arquivo | Status |
-|---|---|---|
-| O Cofre instalado: serviço, instalador, bandeja e atualização pelo app (ADR-0025, padrão Domus) | [instalacao/README.md](instalacao/README.md) | 🟡 I1 ✅, I2 🟡 (falta o ensaio), I3 ⬜ |
-
-## Dependências
+Legenda: ⬜ não iniciado · 🟡 em andamento · ✅ concluído · ⛔ bloqueado
 
 ```mermaid
 flowchart LR
-    R0[R0 Fundação] --> R1[R1 Livro: domínio] --> R2[R2 Livro: persistência e histórico]
-    R2 --> R3[R3 Classificação]
-    R2 --> R4[R4 Fontes: Pluggy]
-    R3 --> R5[R5 Leituras]
-    R4 --> R5
-    R5 --> R6[R6 Front] --> R7[R7 Corte v1.0.0]
+    R[Reescrita R0–R7] --> I[Instalação I1–I3]
+    I --> M[Celular M1–M4]
+    I --> D[Demonstração D1–D3]
 ```
 
-Depois da R2, **R3 e R4 podem rodar em paralelo** em sessões separadas, cada uma no seu git
-worktree. O contrato entre elas é o Livro (R2): a R4 cria transações com a contrapartida em
-"A classificar"; a R3 classifica qualquer transação nessa situação.
-
-## Convenções de todas as fases
-
-- Uma branch por fase (`feat/r1-livro-dominio`), PR com squash merge, título em Conventional
-  Commits com a fase entre parênteses (`feat: livro em partida dobrada, domínio (R1)`).
-- **Domínio em TDD**; fluxos com teste de integração via HTTP e SQLite dedicado (ADR-0015).
-- Toda fase termina com: checklist marcado, critério de pronto verificado, CI verde, PR
-  mergeado, **handoff** preenchido e esta tabela atualizada (tudo no PR da fase).
-- Item fora do escopo descoberto durante a fase → "Pendências descobertas" do handoff (ou no
-  arquivo da fase futura certa), não implementar.
-- Fase grande demais para uma sessão → parar num ponto estável, handoff parcial, continuar em
-  sessão nova.
-- O app atual (v0) não é tocado, salvo correção de algo quebrado em uso.
-
-## Riscos acompanhados
-
-| Risco | Onde é tratado |
-|---|---|
-| Escrita que deixa transação desequilibrada | R1 (domínio recusa) + propriedades jqwik em R1–R4 |
-| Categorias como contas quebrarem regras, resolução e revisão | R3 (portar com os testes do v0 como referência de comportamento) |
-| Pendente que muda de id/valor no Pluggy perder a classificação | R4 (conciliação) |
-| Credenciais e conector do Pluggy para uso pessoal | R4, primeiro item (verificar antes de tudo) |
-| Sincronização sem webhook (app local, sem URL pública) | R4 (sincronizar sob demanda e na subida; webhook fica para o servidor caseiro) |
-| Dois apps no mesmo jar até o corte | R0 (varreduras de pacote separadas, ArchUnit) e R7 |
-| Minutos do GitHub Actions no repositório privado | R0 (cache do Maven e do Node) |
+O resto do backlog (bugs, melhorias, ideias) está só nas
+[issues abertas](https://github.com/Arthur-Luciani/financas/issues), sem plano.

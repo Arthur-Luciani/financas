@@ -1,3 +1,7 @@
+---
+status: aceito
+---
+
 # ADR-0017: A classificação no Livro
 
 ## Status
@@ -101,4 +105,4 @@ devolução → Rendimentos (meio rendimento) ou Receitas (`AUTO`) → pendente.
 ## Referências
 - ADR-0002, ADR-0008, ADR-0012 (classificação, favorecidos e regras do v0), ADR-0014, ADR-0015,
   ADR-0016.
-- `docs/plan/R3-classificacao.md` (handoff, com o contrato da API).
+- `docs/plan/reescrita/R3-classificacao.md` (handoff, com o contrato da API).
