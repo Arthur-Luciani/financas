@@ -1,3 +1,8 @@
+---
+status: substituido
+substituido-por: [14, 15]
+---
+
 # ADR-0001: Arquitetura, fonte de dados e organização por agregado
 
 ## Status

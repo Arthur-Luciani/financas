@@ -1,3 +1,8 @@
+---
+status: substituido-em-parte
+substituido-por: [14, 16]
+---
+
 # ADR-0010: Separar fatos de decisões — extrato guardado e histórico de decisões
 
 ## Status

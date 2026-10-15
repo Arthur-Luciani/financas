@@ -1,3 +1,7 @@
+---
+status: aceito
+---
+
 # ADR-0012: Motor de regras — regra como entidade, prévia, tela Regras e sugestões
 
 ## Status

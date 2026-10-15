@@ -1,4 +1,11 @@
+---
+issue: 22
+status: em-andamento
+---
+
 # Plano: o Cofre instalado (serviço, bandeja e atualização pelo app)
+
+Épico: [#22](https://github.com/Arthur-Luciani/financas/issues/22) (as fases são sub-issues dele).
 
 Trocar o `subir-financas.bat` por um Cofre instalado como o Stemma: um `.exe` que instala e atualiza,
 um serviço do Windows que sobe sem login, um ícone na bandeja e, por fim, a atualização com um toque
@@ -16,11 +23,11 @@ conhece o app. O que é do padrão fica marcado e vai para o repositório-modelo
 
 ## Status
 
-| Fase | Arquivo | Depende de | Status |
-|---|---|---|---|
-| I1 Serviço do Windows (por script) | [I1-servico.md](I1-servico.md) | — | ✅ |
-| I2 Instalador e bandeja | [I2-instalador-e-bandeja.md](I2-instalador-e-bandeja.md) | I1 | 🟡 código pronto; falta o ensaio no PC |
-| I3 Atualizar pelo app | [I3-atualizar-pelo-app.md](I3-atualizar-pelo-app.md) | I2 | ⬜ |
+| Fase | Arquivo | Issue | Depende de | Status |
+|---|---|---|---|---|
+| I1 Serviço do Windows (por script) | [I1-servico.md](I1-servico.md) | — | — | ✅ |
+| I2 Instalador e bandeja | [I2-instalador-e-bandeja.md](I2-instalador-e-bandeja.md) | [#25](https://github.com/Arthur-Luciani/financas/issues/25) | I1 | 🟡 código pronto; falta o ensaio no PC |
+| I3 Atualizar pelo app | [I3-atualizar-pelo-app.md](I3-atualizar-pelo-app.md) | [#26](https://github.com/Arthur-Luciani/financas/issues/26) | I2 | ⬜ |
 
 Legenda: ⬜ não iniciada · 🟡 em andamento · ✅ concluída · ⛔ bloqueada
 

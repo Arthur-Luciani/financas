@@ -1,3 +1,10 @@
+---
+fase: R7
+status: concluida
+pr: 14
+depende: [R6]
+---
+
 # R7 — Corte (v1.0.0)
 
 ## Objetivo
@@ -47,7 +54,7 @@ migrados; nenhum código antigo no repositório; CI verde; GitHub Release v1.0.0
 
 ## Handoff
 
-**Feito** (as decisões estão no [ADR-0022](../adr/0022-corte-e-migracao-do-app-antigo.md))
+**Feito** (as decisões estão no [ADR-0022](../../adr/0022-corte-e-migracao-do-app-antigo.md))
 - **Migração do cadastro** (`boot`, o único contexto que pode usar todos):
   - `boot.domain.migration`, em TDD: `CategoryOrder` (ordem de criação; "Não é gasto" e as filhas
     fora), `PayeePlan` (criar, reaproveitar o favorecido que o Cofre já tem ou pular), `RuleTranslator`
@@ -114,9 +121,9 @@ migrados; nenhum código antigo no repositório; CI verde; GitHub Release v1.0.0
 - A regra "Aula Bateria" (do Ciclano Batera) veio com a condição "descrição é PIX ENVIADO", do PDF; no Pluggy
   a descrição traz o nome ("PIX ENVIADO Ciclano Ferreira Lopes"), então ela não pega nenhuma das 5 aulas.
   Ajuste do usuário na tela Regras (tirar a condição de descrição, ou "contém"). Outras regras antigas
-  com "descrição é" podem ter o mesmo problema.
+  com "descrição é" podem ter o mesmo problema. → [#41](https://github.com/Arthur-Luciani/financas/issues/41).
 - Fora isso, nenhuma nova além das da R6 (seletor de meses, "A fazer" longo, anotação e meio no Mês, conta padrão
-  listando a própria conta, Recorrentes sem regras).
+  listando a própria conta, Recorrentes sem regras). → [#33](https://github.com/Arthur-Luciani/financas/issues/33), [#36](https://github.com/Arthur-Luciani/financas/issues/36), [#37](https://github.com/Arthur-Luciani/financas/issues/37), [#38](https://github.com/Arthur-Luciani/financas/issues/38), [#39](https://github.com/Arthur-Luciani/financas/issues/39).
 
 **Revisão (/code-review)**
 - Corrigido: a fixture fora do Git; a regra recusada pelo Cofre derrubando a migração inteira

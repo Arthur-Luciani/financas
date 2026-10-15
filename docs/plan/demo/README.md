@@ -1,4 +1,11 @@
+---
+issue: 24
+status: nao-iniciada
+---
+
 # Plano: modo demonstração
+
+Épico: [#24](https://github.com/Arthur-Luciani/financas/issues/24) (as fases são sub-issues dele).
 
 > "Como o app é financeiro, eu gostaria de mostrar para amigos sem vazar meus dados. Estude a
 > possibilidade de ter uma execução de desenvolvimento para poder mostrar sem vazar dados meus."
@@ -17,11 +24,11 @@ com o JDK fixo e o `fix` à parte do `127.0.0.1` saíram do plano.
 
 ## Status
 
-| Fase | Arquivo | Depende de | Status |
-|---|---|---|---|
-| D1 Perfil `demo` isolado | [D1-perfil-isolado.md](D1-perfil-isolado.md) | I2 do plano de instalação | ⬜ |
-| D2 Dados fictícios e sincronização | [D2-dados-ficticios.md](D2-dados-ficticios.md) | D1 | ⬜ |
-| D3 Celular na rede local (opcional) | [D3-rede-local.md](D3-rede-local.md) | D2 | ⬜ |
+| Fase | Arquivo | Issue | Depende de | Status |
+|---|---|---|---|---|
+| D1 Perfil `demo` isolado | [D1-perfil-isolado.md](D1-perfil-isolado.md) | [#30](https://github.com/Arthur-Luciani/financas/issues/30) | I2 do plano de instalação | ⬜ |
+| D2 Dados fictícios e sincronização | [D2-dados-ficticios.md](D2-dados-ficticios.md) | [#31](https://github.com/Arthur-Luciani/financas/issues/31) | D1 | ⬜ |
+| D3 Celular na rede local (opcional) | [D3-rede-local.md](D3-rede-local.md) | [#32](https://github.com/Arthur-Luciani/financas/issues/32) | D2 | ⬜ |
 
 Legenda: ⬜ não iniciada · 🟡 em andamento · ✅ concluída · ⛔ bloqueada
 
@@ -116,7 +123,7 @@ migração do ADR-0022.
 | 4 | A demo semear dados fictícios no banco real | o semeador só existe no perfil `demo` e só roda num banco recém-criado no diretório da demo | D2 |
 | 5 | Navegador: histórico, autocompletar da barra (digitar `localhost:8` sugere o Cofre real), abas abertas do Cofre real, extensões | o atalho abre a demo em janela **InPrivate** do Edge; compartilhar **a janela**, não a tela; a faixa "Demonstração" e o título da aba deixam claro qual é qual | D1 |
 | 6 | Mesma origem compartilhando `localStorage`, cache HTTP ou service worker com o Cofre real | portas diferentes = origens diferentes (7320 × 7321); o PWA (ADR-0023) não pode guardar `/api` no service worker; a demo não se oferece para instalar como "Cofre" | D1, D3 |
-| 7 | **Dados reais que já estão no repositório**: o handoff da R7 cita o nome de uma pessoa real (num favorecido e numa descrição do Pluggy) e contagens reais; o ADR-0022 tem contagens e nomes de categorias reais; os prints de `docs/prototipo-2/prints` e `docs/prototipo-3/prints` parecem mostrar valores do mês real de agosto/2026 | não mostrar o repositório a ninguém; PR `docs:` à parte para anonimizar os docs e trocar os prints (o histórico do Git mantém as versões antigas: o repositório tem de continuar privado) | pendência, fora das fases |
+| 7 | **Dados reais que já estão no repositório**: o handoff da R7 cita o nome de uma pessoa real (num favorecido e numa descrição do Pluggy) e contagens reais; o ADR-0022 tem contagens e nomes de categorias reais; os prints de `docs/prototipos/2/prints` e `docs/prototipos/3/prints` parecem mostrar valores do mês real de agosto/2026 | não mostrar o repositório a ninguém; PR `docs:` à parte para anonimizar os docs e trocar os prints (o histórico do Git mantém as versões antigas: o repositório tem de continuar privado) | pendência, fora das fases: [#47](https://github.com/Arthur-Luciani/financas/issues/47) |
 | 8 | Fixtures e nomes da demo parecidos com os reais | as fixtures do Pluggy já são anonimizadas ("… EXEMPLO"), mas a demo **não as reaproveita**: catálogo próprio de nomes inventados, banco fictício (o real revela o banco do usuário), revisado pelo usuário no PR da D2 | D2 |
 | 9 | CPF/CNPJ fictícios que por acaso são de alguém | dígito verificador errado de propósito, com teste | D2 |
 | 10 | Logs | o Cofre só loga no console (sem arquivo; `*.log` no `.gitignore`); a janela do Cofre real mostra o caminho do banco (com o usuário do Windows) e contagens de sincronização. Não compartilhar a janela do console; a demo loga só dados fictícios | D1 (nota no README) |
@@ -163,11 +170,11 @@ a que o plano assume; a sessão da fase muda o plano se a resposta for outra.
 | 10 | Limpar os dados reais que já estão nos docs (handoff da R7, ADR-0022, prints do protótipo)? | Sim, num PR `docs:` à parte; o repositório continua privado (o histórico guarda as versões antigas). |
 | 11 | Congelar "hoje" (`cofre.demo.today`) para prints reproduzíveis? | Não agora: datas sempre relativas ao dia real. Pendência. |
 | 12 | Perfil no mesmo jar, ou outro jar/classe de entrada? | Perfil no mesmo jar. |
-| 13 | Listar a demo na tabela de `docs/plan/README.md`? | Sim, uma linha com o link para esta pasta, no PR da D1 (este PR não mexe nele). |
+| 13 | Listar a demo na tabela de `docs/plan/README.md`? | Sim, uma linha com o link para esta pasta. *(Feito na reorganização das docs, #45.)* |
 
 ## Convenções
 
-As mesmas de `docs/plan/README.md`: uma branch por fase (`feat/d1-perfil-demo`), PR com squash merge,
+As de [`docs/plan/processo.md`](../processo.md): uma branch por fase (`feat/d1-perfil-demo`), PR com squash merge,
 título com a fase entre parênteses (`feat: perfil de demonstração isolado (D1)`), domínio em TDD,
 fluxos via HTTP com SQLite dedicado, checklist, critério de pronto, handoff e a tabela de status
 **desta pasta** atualizados no PR da fase. O ADR-0024 passa a "Aceito" no PR da D1 (com o que a

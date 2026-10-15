@@ -1,3 +1,7 @@
+---
+status: aceito
+---
+
 # ADR-0022: Corte para o Cofre e migração do cadastro do app antigo
 
 ## Status

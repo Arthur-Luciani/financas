@@ -1,3 +1,8 @@
+---
+status: substituido-em-parte
+substituido-por: [14]
+---
+
 # ADR-0009: Valor com sinal, backup antes de migrar e migrações em duas fases
 
 ## Status

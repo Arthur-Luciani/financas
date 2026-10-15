@@ -1,3 +1,10 @@
+---
+fase: R6
+status: concluida
+pr: 12
+depende: [R5]
+---
+
 # R6 — Front
 
 ## Objetivo
@@ -51,7 +58,7 @@ Todas as telas funcionando com o app novo e dados reais do Pluggy; `npm test` e 
 
 ## Handoff
 
-**Feito** (as decisões de arquitetura estão no [ADR-0020](../adr/0020-front-no-app-novo.md))
+**Feito** (as decisões de arquitetura estão no [ADR-0020](../../adr/0020-front-no-app-novo.md))
 - Back (transversal): `boot.web.spa` (`SpaForwardController`, `SpaNoCacheFilter`, portados do v0) e
   `SpaFlowTest` (com um `index.html` de teste em `src/test/resources/static`). `front/proxy.conf.json`
   na 8082; `subir-cofre-dev.bat` abre `/`.
@@ -121,14 +128,14 @@ Todas as telas funcionando com o app novo e dados reais do Pluggy; `npm test` e 
 
 **Pendências descobertas**
 - O seletor de meses mostra só os 6 últimos; com 12 meses do Pluggy, os anteriores só pelas Tendências
-  (clicar na coluna) ou pela URL.
+  (clicar na coluna) ou pela URL. → [#36](https://github.com/Arthur-Luciani/financas/issues/36).
 - O "A fazer" lista 13 meses a revisar com os dados reais (309 pendentes): a barra lateral fica longa;
-  agrupar ("Revisar 13 meses") ou mostrar só os 3 mais recentes.
+  agrupar ("Revisar 13 meses") ou mostrar só os 3 mais recentes. → [#37](https://github.com/Arthur-Luciani/financas/issues/37).
 - As linhas do Mês (`MonthLine`) não trazem anotação nem meio, e o item dos Recorrentes não traz a
-  categoria: o v0 mostrava os três. Acrescentar no back se fizer falta.
+  categoria: o v0 mostrava os três. Acrescentar no back se fizer falta. → [#38](https://github.com/Arthur-Luciani/financas/issues/38).
 - A conta padrão do favorecido lista também a própria conta acompanhada (Banco Santander): escolhê-la
-  faria a transferência para ela mesma. Filtrar no front ou recusar no back.
-- Recorrentes continua vazio sem regras (pendência da R5).
+  faria a transferência para ela mesma. Filtrar no front ou recusar no back. → [#33](https://github.com/Arthur-Luciani/financas/issues/33).
+- Recorrentes continua vazio sem regras (pendência da R5). → [#39](https://github.com/Arthur-Luciani/financas/issues/39).
 
 **Revisão (/code-review)**
 - Corrigido: na sidebar, a anotação que falha depois da correção de uma regra deixava a tela como se

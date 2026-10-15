@@ -1,3 +1,10 @@
+---
+fase: R3
+status: concluida
+pr: 8
+depende: [R2]
+---
+
 # R3 — Classificação
 
 ## Objetivo
@@ -89,7 +96,7 @@ nenhuma transação desequilibrada; CI verde.
 
 ## Handoff
 
-**Feito** (as decisões de arquitetura estão no [ADR-0017](../adr/0017-classificacao-no-livro.md))
+**Feito** (as decisões de arquitetura estão no [ADR-0017](../../adr/0017-classificacao-no-livro.md))
 - Livro e histórico (em TDD): `Transaction.unclassify` (o app volta a pendente; recusa manual) e
   `release` (o usuário devolve a classificação ao app); na junção, a classificação do app
   (`RULE`/`AUTO`) cede, e um fato substitui a contrapartida provisória de mesma conta e valor quando a
@@ -223,8 +230,8 @@ eu" sem regra fica pendente)
 **Pendências descobertas**
 - R4: traduzir devoluções e estornos para `Channel.REVERSAL`; a sincronização só cria pendentes (a
   classificação vem do `BatchClosing`); se a R4 mergear antes com uma `V4`, renomear a da R3 para
-  `V5`.
+  `V5`. → resolvida (R4: `Channel.REVERSAL` no `PluggyTranslator`; migrações renumeradas no merge).
 - R5: a resolução gravada (`transaction_resolution`) é a fonte do nome, do favorecido e do
-  `groupKey`; reaplicar e reler todas as transações ao fim de cada lote de cadastro é o ponto a medir.
+  `groupKey`; reaplicar e reler todas as transações ao fim de cada lote de cadastro é o ponto a medir. → [#42](https://github.com/Arthur-Luciani/financas/issues/42).
 - R6: o favorecido sem apelido aparece pelo nome normalizado (`PRIMOR`); a tela pode mostrar o nome
-  informado da transação. Receitas e Rendimentos não se renomeiam nem têm subcategorias.
+  informado da transação. Receitas e Rendimentos não se renomeiam nem têm subcategorias. → descartada (triagem de 2026-10-15: só se incomodar no uso).

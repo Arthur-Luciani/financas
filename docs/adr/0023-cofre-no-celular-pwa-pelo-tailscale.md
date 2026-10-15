@@ -1,3 +1,7 @@
+---
+status: proposto
+---
+
 # ADR-0023: O Cofre no celular: PWA pelo Tailscale, sem login
 
 ## Status

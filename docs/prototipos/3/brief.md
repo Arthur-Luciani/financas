@@ -1,7 +1,7 @@
 # Brief 3 para o Claude Design: a sidebar de correção de transação
 
 Cole o texto abaixo (a partir do `---`) no **mesmo projeto "Financas"** do Claude Design e
-anexe os 9 prints de `docs/prototipo-3/prints/`. Os prints são do app real com os dados de
+anexe os 9 prints de `docs/prototipos/3/prints/`. Os prints são do app real com os dados de
 agosto/2026 **anonimizados** (pessoas viraram "Pessoa A…E" e "FULANO DE TAL"; conta e
 saldos trocados). Os prints 08 e 09 têm **categorias a mais, inventadas**, para mostrar o
 que acontece quando a lista cresce.

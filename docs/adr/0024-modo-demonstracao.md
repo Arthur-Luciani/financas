@@ -1,3 +1,7 @@
+---
+status: proposto
+---
+
 # ADR-0024: Modo demonstração, isolado e com dados fictícios
 
 ## Status

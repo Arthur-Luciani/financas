@@ -1,12 +1,16 @@
+---
+status: aceito
+---
+
 # ADR-0014: Livro em partida dobrada, fontes separadas do domínio
 
 ## Status
-Aceito (2026-10-09). Decide as questões em aberto de `docs/redesign/04-conceitos-e-tradeoffs.md`.
+Aceito (2026-10-09). Decide as questões em aberto de `docs/estudos/redesign/04-conceitos-e-tradeoffs.md`.
 A refatoração ainda não foi planejada: o caminho de migração é assunto do próximo ADR.
 
 ## Contexto
 O Cofre nasceu em cima do PDF mensal do Santander, e o domínio foi moldado pela importação
-(`docs/redesign/02-mapa-do-acoplamento.md`): a transação pertence ao extrato e é identificada
+(`docs/estudos/redesign/02-mapa-do-acoplamento.md`): a transação pertence ao extrato e é identificada
 pela linha, a conta é um texto dentro do extrato, o saldo só existe nas bordas do documento,
 os meses que existem são os importados, o tipo da transação é o vocabulário do Santander e a
 natureza da operação (entrada, estorno, transferência própria) virou a categoria "Não é gasto".
@@ -309,7 +313,7 @@ classDiagram
 - `docs/dominio.md` só muda quando a implementação mudar (ele descreve o que existe).
 
 ## Referências
-- Estudo completo em `docs/redesign/` (inventário, acoplamento, referências, trade-offs, esboço).
+- Estudo completo em `docs/estudos/redesign/` (inventário, acoplamento, referências, trade-offs, esboço).
 - W. E. McCarthy, *The REA Accounting Model* (1982); G. Geerts e W. E. McCarthy, *Extended-REA*
   (2002).
 - D. Ellerman, *On Double-Entry Bookkeeping: The Mathematical Treatment* (2014).

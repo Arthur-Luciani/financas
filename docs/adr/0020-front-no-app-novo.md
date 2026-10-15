@@ -1,3 +1,7 @@
+---
+status: aceito
+---
+
 # ADR-0020: O front passa a ser do app novo
 
 ## Status

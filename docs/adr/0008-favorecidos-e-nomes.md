@@ -1,3 +1,8 @@
+---
+status: substituido-em-parte
+substituido-por: [14, 17]
+---
+
 # ADR-0008: Favorecidos, regras com condição e o nome da transação
 
 ## Status
@@ -301,7 +306,7 @@ Pacotes (ADR-0001): o agregado `rule` vira `payee` em todas as camadas
    `rule:{id}`; e `payeeName` na API é sempre o nome do favorecido (apelido ou extrato),
    não o nome da regra. Resolve o futebol.
 
-**Revisão da sidebar (2026-10-02, `docs/prototipo-3/`).** A gaveta virou "sidebar" com o
+**Revisão da sidebar (2026-10-02, `docs/prototipos/3/`).** A gaveta virou "sidebar" com o
 desenho da segunda rodada do Claude Design, enxugado para caber neste modelo. "Aplicar a"
 com três chips virou "Só esta | Regra": a regra é sempre do favorecido da transação
 (fixo), sem condição grava apelido e categoria padrão (o antigo "sempre para") e com

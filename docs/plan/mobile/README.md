@@ -1,4 +1,11 @@
+---
+issue: 23
+status: nao-iniciada
+---
+
 # Plano: o Cofre no celular (PWA)
+
+Épico: [#23](https://github.com/Arthur-Luciani/financas/issues/23) (as fases são sub-issues dele).
 
 Usar o Cofre no celular como o Stemma já é usado: instalado como app pela tela inicial, falando com o
 jar que roda no PC pelo Tailscale, em HTTPS. As decisões estão no
@@ -14,12 +21,12 @@ plano, e a M1 ficou só com o PWA.
 
 ## Status
 
-| Fase | Arquivo | Depende de | Status |
-|---|---|---|---|
-| M1 PWA instalável | [M1-acesso-e-pwa.md](M1-acesso-e-pwa.md) | I1 e I2 do plano de instalação | ⬜ |
-| ~~M2 Sempre no ar no PC~~ | substituída pelo [plano de instalação](../instalacao/README.md) (I1, I2) | — | — |
-| M3 Celular: casca e telas do dia a dia | [M3-celular-dia-a-dia.md](M3-celular-dia-a-dia.md) | M1 | ⬜ |
-| M4 Celular: Revisar, Tendências, Recorrentes e Ajustes | [M4-celular-demais-telas.md](M4-celular-demais-telas.md) | M3 | ⬜ |
+| Fase | Arquivo | Issue | Depende de | Status |
+|---|---|---|---|---|
+| M1 PWA instalável | [M1-acesso-e-pwa.md](M1-acesso-e-pwa.md) | [#27](https://github.com/Arthur-Luciani/financas/issues/27) | I1 e I2 do plano de instalação | ⬜ |
+| ~~M2 Sempre no ar no PC~~ | substituída pelo [plano de instalação](../instalacao/README.md) (I1, I2) | — | — | — |
+| M3 Celular: casca e telas do dia a dia | [M3-celular-dia-a-dia.md](M3-celular-dia-a-dia.md) | [#28](https://github.com/Arthur-Luciani/financas/issues/28) | M1 | ⬜ |
+| M4 Celular: Revisar, Tendências, Recorrentes e Ajustes | [M4-celular-demais-telas.md](M4-celular-demais-telas.md) | [#29](https://github.com/Arthur-Luciani/financas/issues/29) | M3 | ⬜ |
 
 Legenda: ⬜ não iniciada · 🟡 em andamento · ✅ concluída · ⛔ bloqueada
 
@@ -84,10 +91,10 @@ pelo `:7320`, não por outro endereço).
 - O desktop não pode piorar: toda mudança de layout fica atrás do ponto de quebra (760 px).
 - Toda fase termina com: checklist marcado, critério de pronto verificado, CI verde, **handoff**
   preenchido e esta tabela atualizada, tudo no PR da fase.
-- Item fora do escopo descoberto → "Pendências descobertas" do handoff, não implementar.
-- Ao terminar a M1: este plano entra no `docs/plan/README.md` da raiz (este PR não mexe nele, para não
-  conflitar com os outros PRs abertos). O `docs/operacao.md` já entra no `CLAUDE.md` na I2 do plano de
-  instalação.
+- Item fora do escopo descoberto → issue nova e o destino nas "Pendências descobertas" do handoff
+  ([`processo.md`](../processo.md)), não implementar.
+- Este plano já está no `docs/plan/README.md` da raiz (reorganização das docs, #45): cada fase
+  atualiza o status lá. O `docs/operacao.md` já entra no `CLAUDE.md` na I2 do plano de instalação.
 
 ## Riscos acompanhados
 

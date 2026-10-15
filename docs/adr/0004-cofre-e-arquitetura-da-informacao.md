@@ -1,3 +1,7 @@
+---
+status: aceito
+---
+
 # ADR-0004: "Cofre" e a arquitetura da informação de app de gastos
 
 ## Status
