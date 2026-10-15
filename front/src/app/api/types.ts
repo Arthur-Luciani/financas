@@ -590,3 +590,11 @@ export interface Overview {
   stale: { accountId: number; name: string; since: string | null }[];
   divergences: { accountId: number; name: string; date: string; balance: number; computed: number; difference: number }[];
 }
+
+// --- sistema (boot) ---
+
+/** Por onde o Cofre abre fora deste PC (`GET /api/sistema/acesso`; I2). */
+export interface Access {
+  /** o endereço do `tailscale serve` (`https://<pc>.<tailnet>.ts.net:7320`); null sem o Tailscale */
+  tailnetUrl: string | null;
+}
