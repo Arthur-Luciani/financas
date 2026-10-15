@@ -51,10 +51,22 @@ describe('página Abrir no celular', () => {
     expect(writeText).toHaveBeenCalledWith('https://pc.tailnet.ts.net:7320');
   });
 
-  it('sem o Tailscale: explica que o Cofre abre só neste PC, sem QR', async () => {
+  it('sem o Tailscale: explica que o Cofre abre só neste PC (o endereço por onde ele está aberto), sem QR', async () => {
     await render({ tailnetUrl: null });
 
     expect(el.querySelector('svg.qr')).toBeNull();
     expect(el.textContent).toContain('só neste PC');
+    expect(el.textContent).toContain(location.origin);
+  });
+
+  it('a consulta falhou: diz isso, e não que falta o Tailscale', async () => {
+    fixture.detectChanges();
+    http.expectOne('/api/sistema/acesso').flush({ code: 'X', message: 'falhou' }, { status: 500, statusText: 'Erro' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(el.querySelector('svg.qr')).toBeNull();
+    expect(el.textContent).not.toContain('só neste PC');
+    expect(el.textContent).toContain('Não foi possível');
   });
 });

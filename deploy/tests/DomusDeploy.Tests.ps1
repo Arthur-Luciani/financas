@@ -482,6 +482,15 @@ Describe 'Copy-DomusFirstInstallData' {
         Test-Path -LiteralPath (Join-Path $source 'exemplo.db') | Should -BeTrue
     }
 
+    It 'a pasta escolhida sem o banco é um erro, não uma instalação vazia' {
+        $chosen = Join-Path $TestDrive ("vazia-" + [guid]::NewGuid().ToString('N').Substring(0, 6))
+        New-Item -ItemType Directory -Force -Path $chosen | Out-Null
+
+        { Copy-DomusFirstInstallData -Layout $layout -Manifest $manifest -Version '1.0.0' -UserProfile $profileDir -SourceDir $chosen } |
+            Should -Throw '*exemplo.db*'
+        @(Get-ChildItem -LiteralPath $layout.Data -File).Count | Should -Be 0
+    }
+
     It 'diz de onde viriam os dados e quanto ocupam (a tela do instalador)' {
         $found = Get-DomusFirstInstallSource -Manifest $manifest -UserProfile $profileDir
         $found.Path | Should -Be $source
@@ -547,6 +556,26 @@ Describe 'Update-DomusVersion' {
         $info = Get-DomusInstallInfo -Layout $layout
         $info.tailnet | Should -Be 'https://pc.tailnet.ts.net:7330'
         $info.serveByInstaller | Should -BeTrue
+    }
+
+    It 'se não dá para conceder o direito de iniciar e parar, nada muda: nem o serve, nem o install.json, nem o serviço' {
+        Mock -ModuleName DomusDeploy Grant-DomusStartStop { throw 'sc sdset: acesso negado' }
+
+        { Update-DomusVersion -Layout $layout -Manifest $manifest -PackageDir (New-TestPackage '1.0.1') } | Should -Throw '*acesso negado*'
+
+        Should -Invoke -ModuleName DomusDeploy Connect-DomusTailscale -Times 0 -Exactly
+        Should -Invoke -ModuleName DomusDeploy Stop-DomusService -Times 0 -Exactly
+        Get-DomusField (Get-DomusInstallInfo -Layout $layout) 'tailnet' | Should -BeNullOrEmpty
+    }
+
+    It 'a volta depois de ligar o celular registra a versão anterior com o endereço novo' {
+        Mock -ModuleName DomusDeploy Connect-DomusTailscale { [pscustomobject]@{ Url = 'https://pc.tailnet.ts.net:7330'; ByInstaller = $true } }
+
+        { Update-DomusVersion -Layout $layout -Manifest $manifest -PackageDir (New-TestPackage '1.0.1') -SimulateFailure } | Should -Throw
+
+        $app = Get-Content -LiteralPath $layout.Registration -Raw | ConvertFrom-Json
+        $app.versao | Should -Be '1.0.0'
+        $app.tailnet | Should -Be 'https://pc.tailnet.ts.net:7330'
     }
 
     It 'a atualização sem o Tailscale (-SkipTailscale) não mexe nele' {
@@ -827,6 +856,13 @@ Describe 'Tailscale' {
         $login.AuthUrl | Should -Be 'https://login.tailscale.com/a/abc123'
         (ConvertFrom-DomusTailscaleStatus -Json (Get-Fixture 'status-stopped.json')).State | Should -Be 'stopped'
         (ConvertFrom-DomusTailscaleStatus -Json '{"BackendState":"Starting"}').State | Should -Be 'starting'
+    }
+
+    It 'sabe se o Tailscale fica conectado sem login (Unattended Mode, o ForceDaemon das preferências)' {
+        Test-DomusTailscaleUnattended -PrefsJson (Get-Fixture 'prefs-unattended.json') | Should -BeTrue
+        Test-DomusTailscaleUnattended -PrefsJson (Get-Fixture 'prefs-com-login.json') | Should -BeFalse
+        Test-DomusTailscaleUnattended -PrefsJson 'não é json' | Should -BeFalse
+        Test-DomusTailscaleUnattended -PrefsJson '' | Should -BeFalse
     }
 
     It 'sem o Tailscale instalado, oferece instalar' {

@@ -5,6 +5,8 @@
 
   @if (!loaded()) {
     <app-skeleton kind="card" />
+  } @else if (error(); as message) {
+    <div class="alert alert-warn">Não foi possível saber o endereço do celular: {{ message }}</div>
   } @else if (qr(); as code) {
     <section class="card phone">
       <svg
@@ -32,7 +34,7 @@
     </section>
   } @else {
     <section class="card phone-off">
-      <p>Sem o Tailscale, o Cofre abre <strong>só neste PC</strong>, em <code>http://localhost:7320</code>.</p>
+      <p>Sem o Tailscale, o Cofre abre <strong>só neste PC</strong>, em <code>{{ here }}</code>.</p>
       <p class="hint">
         Para usar no celular, rode o instalador do Cofre de novo e conecte o Tailscale na tela dele: o endereço e o QR
         aparecem aqui.

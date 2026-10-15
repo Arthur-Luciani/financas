@@ -19,8 +19,10 @@
     Uninstall         remove serviço, serve, registro e programa (-RemoveData apaga também os dados;
                       -KeepRoot deixa a pasta do programa para o desinstalador do instalador)
     Start/Stop        inicia ou para o serviço
+    Tailscale         só o Tailscale (rápido, para a tela dele): estado, host, a porta no tailnet,
+                      o link de login, se fica conectado sem login (unattended) e o caminho do exe
     TailscaleInstall  baixa e instala o Tailscale (MSI fixado e conferido)
-    TailscaleLogin    `tailscale up` e abre o login no navegador
+  O login e o Unattended Mode do Tailscale o instalador faz como o usuário que o abriu (não elevado).
   Primeira instalação: -UserProfile (o perfil do usuário que abriu o instalador), -SourceDir (outra
   pasta com os dados) ou -SkipData (começar vazio). -SkipTailscale não mexe no Tailscale.
   Ensaio paralelo, sem tocar na instalação real: -Root, -DataRoot, -ServiceId e -Port (a portaEnsaio).
@@ -28,7 +30,7 @@
 #>
 param(
     [Parameter(Mandatory)]
-    [ValidateSet('Check', 'Install', 'Update', 'Rollback', 'Uninstall', 'Start', 'Stop', 'TailscaleInstall', 'TailscaleLogin')]
+    [ValidateSet('Check', 'Install', 'Update', 'Rollback', 'Uninstall', 'Start', 'Stop', 'Tailscale', 'TailscaleInstall')]
     [string]$Mode,
     [string]$Manifest,
     [string]$Root,
@@ -57,6 +59,24 @@ $OutputEncoding = [Text.UTF8Encoding]::new($false)
 Import-Module (Join-Path $PSScriptRoot 'DomusDeploy.psm1') -Force
 
 function Write-Result([string]$Key, [string]$Value) { Write-Host "##RESULT $Key=$Value" }
+
+function Write-TailscaleResult {
+    <# O estado do Tailscale para a tela dele (e para o Check). #>
+    $tailscale = Get-DomusTailscaleState
+    Write-Result 'tailscale' $tailscale.State
+    Write-Result 'host' $tailscale.Host
+    Write-Result 'authurl' $tailscale.AuthUrl
+    Write-Result 'tailscaleexe' "$(Get-DomusTailscaleExe)"
+    $serve = ''
+    $unattended = ''
+    if ($tailscale.State -eq 'ready') {
+        $target = ConvertFrom-DomusServeStatus -Json (Get-DomusServeJson) -HttpsPort $layout.Port
+        $serve = Get-DomusServePortState -Target $target -Port $layout.Port
+        $unattended = if (Test-DomusTailscaleUnattended -PrefsJson (Get-DomusTailscaleOutput @('debug', 'prefs'))) { 'yes' } else { 'no' }
+    }
+    Write-Result 'serve' $serve
+    Write-Result 'unattended' $unattended
+}
 
 function Copy-DomusEngine {
     <# O motor e o manifesto vão para `setup\` (desinstalar e voltar versão rodam dali depois). #>
@@ -97,24 +117,15 @@ try {
             Write-Result 'dataroot' $layout.DataRoot
             Write-Result 'registration' $layout.Registration
             Write-Result 'tailnet' $(if ($info) { "$(Get-DomusField $info 'tailnet')" } else { '' })
-            if (-not $SkipTailscale) {
-                $tailscale = Get-DomusTailscaleState
-                Write-Result 'tailscale' $tailscale.State
-                Write-Result 'host' $tailscale.Host
-                $serve = ''
-                if ($tailscale.State -eq 'ready') {
-                    $target = ConvertFrom-DomusServeStatus -Json (Get-DomusServeJson) -HttpsPort $layout.Port
-                    $serve = Get-DomusServePortState -Target $target -Port $layout.Port
-                }
-                Write-Result 'serve' $serve
-            }
+            if (-not $SkipTailscale) { Write-TailscaleResult }
             $source = Get-DomusFirstInstallSource -Manifest $app -UserProfile $UserProfile -SourceDir $SourceDir
             Write-Result 'datasource' $source.Path
             Write-Result 'datafound' $(if ($source.Found) { 'yes' } else { 'no' })
             Write-Result 'datamb' $source.SizeMB
+            Write-Result 'datafile' @($app.banco.arquivos)[0]
             $database = Join-DomusPath $layout.Data @($app.banco.arquivos)[0]
             # sem administrador, `dados` não é legível (só o serviço e os administradores)
-            $hasData = try { if ([IO.File]::Exists($database)) { 'yes' } else { 'no' } } catch { 'unknown' }
+            $hasData = try { if (Test-Path -LiteralPath $database -ErrorAction Stop) { 'yes' } else { 'no' } } catch { 'unknown' }
             Write-Result 'hasdata' $hasData
         }
         'Install' {
@@ -160,11 +171,7 @@ try {
             Install-DomusTailscale
             Write-Result 'tailscale' (Get-DomusTailscaleState).State
         }
-        'TailscaleLogin' {
-            $tailscale = Start-DomusTailscaleLogin
-            Write-Result 'tailscale' $tailscale.State
-            Write-Result 'host' $tailscale.Host
-        }
+        'Tailscale' { Write-TailscaleResult }
     }
 }
 catch {

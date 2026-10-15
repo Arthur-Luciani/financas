@@ -120,6 +120,14 @@ tailnet. No celular (com o Tailscale ligado na mesma conta), abra `https://<pc>.
 ou leia o QR em **Abrir no celular…** (bandeja) ou em Ajustes → **Abrir no celular**. No Chrome,
 ⋮ → **Instalar app**.
 
+Com o celular ligado, o instalador também deixa o Tailscale conectado **sem login** (`tailscale set
+--unattended`, o "Run unattended" das preferências dele, rodado como o usuário que abriu o instalador):
+o serviço do Cofre sobe sem ninguém logado, e sem isso o celular só o alcançaria depois de um login.
+Vale para todo o Tailscale do PC (o Stemma também). Se não der para ligar, a tela final diz como fazer
+pelo ícone do Tailscale. O login do Tailscale (**Entrar**, no instalador) também roda como esse usuário;
+se não conectar por ali (preferências que o `tailscale up` sem flags recusa), conecte pelo ícone do
+Tailscale e clique em **Verificar de novo**.
+
 O instalador nunca liga o `serve` por cima de outro app: se a 7320 do tailnet já publica outra coisa, o
 Cofre fica sem o endereço do celular e a tela "Pronto" avisa. A 443 (o Stemma, hoje) nunca é tocada.
 
@@ -294,7 +302,7 @@ arquivo); rode de novo só se a marca mudar.
 |---|---|
 | `deploy/app.json` | O manifesto do app: id, `appId` do instalador, nome, ícone, porta, runtime, argumentos, pastas, banco, primeira instalação. O único lugar que cita o Cofre. |
 | `deploy/DomusDeploy.psm1` | O motor: layout e `install.json`, registro no Domus, pastas e ACLs, portas, WinSW, serviço e o direito de iniciar/parar, Tailscale (`serve`), primeira cópia dos dados, atualização com volta, limpeza, desinstalação. |
-| `deploy/setup.ps1` | O motor pela linha de comando, com o protocolo do instalador (`##STAGE`, `##PROGRESS`, `##RESULT`, `##ERROR`). Modos: `Check`, `Install`, `Update`, `Rollback`, `Uninstall`, `Start`, `Stop`, `TailscaleInstall`, `TailscaleLogin`. |
+| `deploy/setup.ps1` | O motor pela linha de comando, com o protocolo do instalador (`##STAGE`, `##PROGRESS`, `##RESULT`, `##ERROR`). Modos: `Check`, `Install`, `Update`, `Rollback`, `Uninstall`, `Start`, `Stop`, `Tailscale` (só o estado dele, para a tela do instalador), `TailscaleInstall`. |
 | `deploy/install.ps1`, `deploy/update.ps1` | Atalhos de console sobre o `setup.ps1` (a I1 instalava por eles; servem ao diagnóstico). |
 | `deploy/tests/` | Pester 5 no Windows PowerShell 5.1; `Invoke-Pester deploy/tests` como administrador (os de ACL pulam sem elevação). Nada chama o Windows, o Tailscale ou a rede de verdade. |
 | `installer/build-runtime.ps1`, `package.ps1`, `smoke-test.ps1` | Runtime `jlink`, a pasta da versão e a fumaça com o orçamento. |

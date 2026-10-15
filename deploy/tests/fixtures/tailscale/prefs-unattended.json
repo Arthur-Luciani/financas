@@ -1,0 +1,7 @@
+{
+  "ControlURL": "https://controlplane.tailscale.com",
+  "RouteAll": true,
+  "WantRunning": true,
+  "CorpDNS": true,
+  "ForceDaemon": true
+}

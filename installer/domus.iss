@@ -92,7 +92,9 @@ var
   { Resultado do motor (linhas ##RESULT). }
   Installed, InstalledVersion, ServiceState, CheckPort, PortUse, CheckDataRoot, Registration: String;
   InstalledTailnet, TsState, TsHost, ServeState: String;
-  DataSource, DataFound, DataMB, HasData: String;
+  DataSource, DataFound, DataMB, DataFile, HasData: String;
+  TsAuthUrl, TsExe, TsUnattended: String;
+  UnattendedFailed: Boolean;
   ResultUrl, ResultTailnet, ResultVersion, ResultDataKept, ResultSizeKb, ErrorText, LastStep: String;
   { Progresso: a etapa ("Etapa 3 de 7: …") e o avanço de 0 a 1000. }
   StageText: String;
@@ -226,6 +228,10 @@ begin
     else if Key = 'datasource' then DataSource := Value
     else if Key = 'datafound' then DataFound := Value
     else if Key = 'datamb' then DataMB := Value
+    else if Key = 'datafile' then DataFile := Value
+    else if Key = 'authurl' then TsAuthUrl := Value
+    else if Key = 'tailscaleexe' then TsExe := Value
+    else if Key = 'unattended' then TsUnattended := Value
     else if Key = 'hasdata' then HasData := Value
     else if Key = 'url' then ResultUrl := Value
     else if Key = 'datakept' then ResultDataKept := Value
@@ -419,9 +425,39 @@ procedure RefreshTailscale;
 begin
   WizardForm.NextButton.Enabled := False;
   TsStatus.Caption := 'Verificando o Tailscale…';
-  RunEngineQuick('Check');
+  { só o Tailscale: o Check inteiro (portas, dados) seria lento a cada clique }
+  RunEngineQuick('Tailscale');
   UpdateTailscalePage;
   WizardForm.NextButton.Enabled := True;
+end;
+
+{ `tailscale up` como quem abriu o instalador (a conexão e o navegador são dele, não do administrador
+  elevado) e o link de login no navegador dele. Se o Tailscale não conectar por aqui (por exemplo, com
+  preferências que o `up` sem flags recusa), a pessoa conecta pelo ícone dele. }
+procedure TailscaleLogin;
+var
+  ResultCode, I: Integer;
+begin
+  TsAuthUrl := '';
+  if (TsExe = '') or not ExecAsOriginalUser(TsExe, 'up', '', SW_HIDE, ewNoWait, ResultCode) then
+  begin
+    SuppressibleMsgBox('Não consegui iniciar o Tailscale por aqui. Conecte pelo ícone do Tailscale, perto do relógio, ' +
+      'e clique em Verificar de novo.', mbInformation, MB_OK, IDOK);
+    Exit;
+  end;
+  for I := 1 to 8 do
+  begin
+    Sleep(1000);
+    RunEngineQuick('Tailscale');
+    if TsAuthUrl <> '' then
+    begin
+      ShellExecAsOriginalUser('open', TsAuthUrl, '', '', SW_SHOWNORMAL, ewNoWait, ResultCode);
+      Exit;
+    end;
+    if (TsState = 'ready') or (TsState = 'nohttps') then Exit;
+  end;
+  SuppressibleMsgBox('O Tailscale não conectou por aqui. Conecte pelo ícone do Tailscale, perto do relógio (Log in ou ' +
+    'Connect), e clique em Verificar de novo.', mbInformation, MB_OK, IDOK);
 end;
 
 procedure TsActionClick(Sender: TObject);
@@ -433,11 +469,13 @@ begin
       TsStatus.Caption := 'Baixando e instalando o Tailscale…';
       if not RunEngineQuick('TailscaleInstall') then
         SuppressibleMsgBox('Não foi possível instalar o Tailscale: ' + ErrorText, mbError, MB_OK, IDOK);
+      { o caminho do tailscale.exe recém-instalado }
+      RunEngineQuick('Tailscale');
     end
     else
     begin
       TsStatus.Caption := 'Abrindo o login do Tailscale no navegador…';
-      RunEngineQuick('TailscaleLogin');
+      TailscaleLogin;
     end;
     RefreshTailscale;
   finally
@@ -469,6 +507,26 @@ begin
     Result := 'https://' + TsHost + ':' + CheckPort
   else if IsUpdate then
     Result := InstalledTailnet;
+end;
+
+{ Com o celular ligado, o Tailscale precisa ficar conectado sem login: o serviço sobe sem ninguém
+  logado, e o celular só o alcança se o Tailscale também estiver no ar (decisão do usuário, I2). }
+function SetsUnattended: Boolean;
+begin
+  Result := (not SkipTailscale) and (TsState = 'ready') and (TsUnattended = 'no') and (TsExe <> '') and (PhoneAddress <> '');
+end;
+
+{ `tailscale set --unattended` como quem abriu o instalador (a conexão é dele); confere depois. }
+procedure EnsureUnattended;
+var
+  ResultCode: Integer;
+begin
+  if not SetsUnattended then Exit;
+  ExecAsOriginalUser(TsExe, 'set --unattended', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  RunEngineQuick('Tailscale');
+  UnattendedFailed := TsUnattended <> 'yes';
+  if UnattendedFailed then
+    Log('O Unattended Mode do Tailscale não ligou (código ' + IntToStr(ResultCode) + ').');
 end;
 
 { --- telas ---------------------------------------------------------------------------- }
@@ -611,9 +669,10 @@ begin
   Result := True;
   if CurPageID = OtherDirPage.ID then
   begin
-    if not DirExists(Trim(OtherDirPage.Values[0])) then
+    if not FileExists(AddBackslash(Trim(OtherDirPage.Values[0])) + DataFile) then
     begin
-      SuppressibleMsgBox('Essa pasta não existe.', mbError, MB_OK, IDOK);
+      SuppressibleMsgBox('Essa pasta não tem o ' + DataFile + '. Escolha a pasta onde ele está, ou volte e escolha começar vazio.',
+        mbError, MB_OK, IDOK);
       Result := False;
     end;
   end
@@ -656,7 +715,12 @@ begin
   Result := Result + NewLine + 'Endereços' + NewLine + Space + 'Neste PC: http://localhost:' + CheckPort + NewLine;
   Phone := PhoneAddress;
   if Phone <> '' then
-    Result := Result + Space + 'No celular: ' + Phone + NewLine
+  begin
+    Result := Result + Space + 'No celular: ' + Phone + NewLine;
+    if SetsUnattended then
+      Result := Result + Space + 'O Tailscale passa a ficar conectado mesmo sem login (Unattended Mode), para o celular' + NewLine +
+        Space + 'alcançar o {#AppName} depois de um reinício. Vale para todo o Tailscale deste PC.' + NewLine;
+  end
   else if (not SkipTailscale) and (TsState = 'ready') and (ServeState = 'other') then
     Result := Result + Space + 'No celular: a porta ' + CheckPort + ' do Tailscale já é de outro app; o {#AppName} fica sem ela.' + NewLine
   else
@@ -758,17 +822,25 @@ begin
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
+var
+  ResultCode: Integer;
 begin
   if CurStep = ssPostInstall then
   begin
     RunInstall;
+    if Succeeded then
+      EnsureUnattended;
     WriteResultFile;
     { o ícone, como o usuário (não elevado); numa atualização que falhou também: a versão anterior está no ar }
     if (Succeeded or IsUpdate) and not HasFlag('NOTRAY') then
       StartTray;
   end
   else if (CurStep = ssDone) and Succeeded then
-    WriteEstimatedSize;
+    WriteEstimatedSize
+  else if (CurStep = ssDone) and not IsUpdate then
+    { instalação nova que não subiu: o motor já tirou o serviço; o desinstalador tira o resto (o
+      registro em "Adicionar ou remover programas", o atalho, a bandeja no login), sem os dados }
+    Exec(ExpandConstant('{uninstallexe}'), '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
 end;
 
 procedure OpenButtonClick(Sender: TObject);
@@ -800,6 +872,9 @@ begin
     Text := Text + 'No celular: ' + ResultTailnet + #13#10 + '(o QR code está no ícone perto do relógio → Abrir no celular…)' + #13#10
   else
     Text := Text + 'Sem o celular por enquanto: dá para ligar depois, rodando o instalador de novo.' + #13#10;
+  if UnattendedFailed then
+    Text := Text + #13#10 + 'Não consegui deixar o Tailscale conectado sem login: no ícone do Tailscale, ative ' +
+      '"Run unattended" (Preferências), para o celular alcançar o {#AppName} depois de um reinício.' + #13#10;
   if ResultDataKept <> '' then
     Text := Text + #13#10 + 'Seus dados foram copiados e conferidos. Os originais estão em ' + ResultDataKept +
       ' e podem ser apagados depois de conferir o {#AppName} instalado.' + #13#10;

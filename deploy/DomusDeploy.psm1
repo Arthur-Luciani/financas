@@ -753,6 +753,8 @@ function Copy-DomusFirstInstallData {
     }
     $sourceDb = Join-DomusPath $source $database
     if (-not (Test-Path -LiteralPath $sourceDb)) {
+        # a pasta escolhida no instalador sem o banco é engano, não um pedido para começar vazio
+        if ($SourceDir) { throw "A pasta escolhida ($source) não tem o $database." }
         return [pscustomobject]@{ Copied = $false; Reason = "nenhum banco em ${source}: começa vazio"; Source = $source }
     }
     $files = @($first.arquivos | Where-Object { Test-Path -LiteralPath (Join-DomusPath $source $_) })
@@ -870,6 +872,19 @@ function Get-DomusTailscaleState {
     catch { return [pscustomobject]@{ State = 'starting'; Host = ''; AuthUrl = '' } }
 }
 
+function Test-DomusTailscaleUnattended {
+    <#
+      `tailscale debug prefs` → o Tailscale fica conectado sem ninguém logado (o Unattended Mode do
+      Windows, ForceDaemon)? Sem isso, depois de um reinício o serviço do app sobe, mas o celular não
+      o alcança até alguém fazer login.
+    #>
+    param([AllowEmptyString()][AllowNull()][string]$PrefsJson)
+    if (-not $PrefsJson -or -not $PrefsJson.Trim()) { return $false }
+    try { $prefs = $PrefsJson | ConvertFrom-Json }
+    catch { return $false }
+    return [bool](Get-DomusField $prefs 'ForceDaemon')
+}
+
 function Install-DomusTailscale {
     <# O MSI oficial (versão e SHA256 fixados acima), em silêncio; o MSI é apagado no fim, instalando ou não. #>
     param([string]$DownloadDir = (Join-DomusPath ([IO.Path]::GetTempPath()) 'domus-tailscale'))
@@ -884,21 +899,6 @@ function Install-DomusTailscale {
         if (@(0, 3010) -notcontains $process.ExitCode) { throw "A instalação do Tailscale falhou (código $($process.ExitCode))." }
     }
     finally { Remove-Item -LiteralPath $msi -Force -ErrorAction SilentlyContinue }
-}
-
-function Start-DomusTailscaleLogin {
-    <# `tailscale up` em segundo plano e abre no navegador a página de login que ele gerar. #>
-    $exe = Get-DomusTailscaleExe
-    if (-not $exe) { throw 'O Tailscale não está instalado.' }
-    Start-Process -FilePath $exe -ArgumentList 'up' -WindowStyle Hidden
-    $deadline = (Get-Date).AddSeconds(20)
-    do {
-        Start-Sleep -Seconds 1
-        $state = Get-DomusTailscaleState
-        if ($state.AuthUrl) { Start-Process $state.AuthUrl; return $state }
-        if ($state.State -in 'ready', 'nohttps') { return $state }
-    } while ((Get-Date) -lt $deadline)
-    return Get-DomusTailscaleState
 }
 
 function Get-DomusServeTarget([int]$Port) { return "http://127.0.0.1:$Port" }
@@ -1191,12 +1191,13 @@ function Update-DomusVersion {
             if (Test-Path -LiteralPath $dir) { Remove-Item -LiteralPath $dir -Recurse -Force }
             Install-DomusVersion -Layout $Layout -PackageDir $PackageDir -Version $to | Out-Null
             $copied = $true
-            Enter-DomusStage 2 $total 'Acesso pelo celular (Tailscale)'
+            Enter-DomusStage 2 $total 'Permissões e acesso pelo celular (Tailscale)'
+            # antes do Tailscale: se falhar, nada mudou (nem o serve, nem o install.json)
+            Grant-DomusStartStop -ServiceId $Layout.ServiceId
             $tailscale = Connect-DomusTailscale -Port $Layout.Port -Current $info -Skip:$SkipTailscale
             $tailnet = $tailscale.Url
             # gravado já: o serve independe da versão, e a volta usa o mesmo endereço
             Set-DomusInstallInfo -Layout $Layout -Values @{ tailnet = $tailnet; serveByInstaller = $tailscale.ByInstaller }
-            Grant-DomusStartStop -ServiceId $Layout.ServiceId
             Enter-DomusStage 3 $total 'Parando e guardando o banco'
             $stopped = $true
             Stop-DomusService -ServiceId $Layout.ServiceId
@@ -1214,6 +1215,8 @@ function Update-DomusVersion {
                     Stop-DomusService -ServiceId $Layout.ServiceId
                     if ($backup) { Restore-DomusDatabase -Layout $Layout -Manifest $Manifest -BackupDir $backup }
                     $back = Switch-DomusRunningVersion -Layout $Layout -Manifest $Manifest -Version $from -Account $account -TailnetUrl $tailnet
+                    # o endereço do celular pode ter sido ligado agora: o registro acompanha
+                    if ($back) { Register-DomusApp -Layout $Layout -Manifest $Manifest -Version $from -TailnetUrl $tailnet }
                 }
                 catch { Write-Warning "A volta para a $from falhou: $($_.Exception.Message)" }
             }

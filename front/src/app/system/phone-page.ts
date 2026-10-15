@@ -1,6 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { encode } from 'uqr';
 
+import { apiMessage } from '../api/errors';
 import { SystemApi } from '../api/system-api';
 import { ToastStore } from '../shared/toast';
 import { PageHeader } from '../shared/ui/page-header';
@@ -35,6 +36,10 @@ export class PhonePage {
 
   protected readonly loaded = signal(false);
   protected readonly url = signal<string | null>(null);
+  /** a consulta falhou: não dá para dizer se há Tailscale */
+  protected readonly error = signal<string | null>(null);
+  /** por onde este Cofre está aberto (a porta muda no desenvolvimento e no ensaio) */
+  protected readonly here = location.origin;
   protected readonly qr = computed(() => {
     const url = this.url();
     return url ? qrPath(url) : null;
@@ -46,7 +51,10 @@ export class PhonePage {
         this.url.set(access.tailnetUrl);
         this.loaded.set(true);
       },
-      error: () => this.loaded.set(true),
+      error: (e) => {
+        this.error.set(apiMessage(e));
+        this.loaded.set(true);
+      },
     });
   }
 
