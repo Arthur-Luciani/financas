@@ -1,3 +1,7 @@
+---
+status: aceito
+---
+
 # ADR-0016: Histórico genérico por fotografia
 
 ## Status
@@ -81,4 +85,4 @@ pode depender de nenhum deles (ADR-0015, item 4).
 ## Referências
 - ADR-0010 (histórico de decisões), ADR-0014 (livro em partida dobrada), ADR-0015 (camadas e
   contextos).
-- `docs/plan/R2-livro-persistencia-historico.md` (handoff, com o contrato da API).
+- `docs/plan/reescrita/R2-livro-persistencia-historico.md` (handoff, com o contrato da API).

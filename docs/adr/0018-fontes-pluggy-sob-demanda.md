@@ -1,3 +1,8 @@
+---
+status: substituido-em-parte
+substituido-por: [21]
+---
+
 # ADR-0018: Fontes: o Pluggy sob demanda, conciliação por janela
 
 ## Status
@@ -91,4 +96,4 @@ Pluggy falso).
 ## Referências
 - Pluggy: Meu Pluggy (uso pessoal), ciclo de vida do item, `GET /v2/transactions` (cursor),
   transações (pendente → efetivado, ids que mudam, remoções que voltam).
-- ADR-0014, ADR-0016, ADR-0017; `docs/plan/R4-fontes-pluggy.md` (handoff, com o contrato da API).
+- ADR-0014, ADR-0016, ADR-0017; `docs/plan/reescrita/R4-fontes-pluggy.md` (handoff, com o contrato da API).

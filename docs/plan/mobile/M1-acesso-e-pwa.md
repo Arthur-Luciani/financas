@@ -1,3 +1,10 @@
+---
+fase: M1
+issue: 27
+status: nao-iniciada
+depende: [I1, I2]
+---
+
 # M1 — PWA instalável
 
 ## Objetivo

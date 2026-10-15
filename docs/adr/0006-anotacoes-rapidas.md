@@ -1,3 +1,8 @@
+---
+status: substituido
+substituido-por: [20]
+---
+
 # ADR-0006: Anotações rápidas associadas pelo valor
 
 ## Status

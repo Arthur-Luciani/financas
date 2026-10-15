@@ -16,24 +16,28 @@ a lado (ADR-0015, fases R0 a R7) terminou no corte da v1.0.0.
 O app antigo (v0, PDF do Santander) saiu do repositório na R7. O banco dele
 (`~/.financas/financas.db`) fica guardado, e o cadastro já foi migrado (ADR-0022; o
 `MigrateFromV0Runner` continua no jar). A lógica dele que serviu de referência está em
-`docs/plan/referencia-v1.md` (commit `dbd70bd`) e no histórico do Git.
+`docs/plan/reescrita/referencia-v1.md` (commit `dbd70bd`) e no histórico do Git.
 
 ## Onde está cada coisa
 
 | O quê | Onde |
 |---|---|
-| Plano e status das fases da reescrita | `docs/plan/README.md` |
-| Cada fase: escopo, checklist, critério de pronto, handoff | `docs/plan/R*.md` |
-| Decisões de arquitetura (e o porquê) | `docs/adr/` |
+| O que falta fazer (bugs, melhorias, épicos, ideias) | as issues do GitHub (ADR-0026) |
+| Mapa das docs (o que é vivo, o que é registro) | `docs/README.md` |
+| Índice dos planos, com o épico de cada um | `docs/plan/README.md` |
+| Como o trabalho anda: issues, planos, fases, rótulos, cabeçalhos | `docs/plan/processo.md` |
+| Cada fase: escopo, checklist, critério de pronto, handoff | `docs/plan/<plano>/*.md` |
+| Decisões de arquitetura (e o porquê), com o status de cada uma | `docs/adr/README.md` |
 | O modelo novo | `docs/adr/0014-livro-em-partida-dobrada.md` |
-| Estratégia de reescrita, testes e processo | `docs/adr/0015-reescrita-lado-a-lado-testes-e-processo.md` |
-| Estudo que levou ao modelo | `docs/redesign/` |
-| Lógica do app antigo que foi portada | `docs/plan/referencia-v1.md` |
+| Estratégia de reescrita, testes e processo | `docs/adr/0015-reescrita-lado-a-lado-testes-e-processo.md`, `docs/adr/0026-issues-como-origem-do-trabalho.md` |
+| A reescrita (R0 a R7), encerrada na v1.0.0 | `docs/plan/reescrita/` |
+| Estudo que levou ao modelo | `docs/estudos/redesign/` |
+| Lógica do app antigo que foi portada | `docs/plan/reescrita/referencia-v1.md` |
 | Prompt padrão das sessões | `docs/plan/prompt-de-sessao.md` |
 | Como o Cofre funciona (domínio e tabelas) | `docs/dominio.md`, `README.md` |
 | O Cofre instalado: instalar, atualizar, bandeja, portas, pastas, logs, espaço, ensaio | `docs/operacao.md` |
 | Plano do Cofre instalado (I1 a I3) e o padrão Domus | `docs/plan/instalacao/`, `docs/adr/0025-servico-instalador-e-atualizacao.md` |
-| Protótipo visual | Claude Design, projeto "Financas", arquivo `Cofre v3` |
+| Protótipo visual | Claude Design, projeto "Financas", arquivo `Cofre v3`; briefs em `docs/prototipos/` |
 
 ## Arquitetura
 
@@ -107,16 +111,20 @@ Dependências entre contextos: `ledger` não depende de ninguém; `classificatio
   as credenciais; as Fontes usam o `FakePluggy`. Contexto de teste novo fora do `FlowTest` repete as
   mesmas propriedades (veja o `UndoPropertyTest`).
 
-**Processo** (ADR-0015, item 5)
+**Processo** (ADR-0015, item 5, e ADR-0026; detalhes em `docs/plan/processo.md`)
+- **Todo trabalho começa numa issue.** Tarefa pequena se resolve na própria issue, sem plano;
+  implementação grande vira épico (rótulo `plano`) com plano em `docs/plan/<nome>/` e uma sub-issue
+  por fase. O PR fecha a issue (`Closes #N`) ou a cita (`Refs #N`).
 - Uma branch por tarefa (`feat/`, `fix/`, `docs/`, `refactor/`, `test/`, `chore/`, `perf/`), PR com
   squash merge, título em Conventional Commits em português.
 - **CI verde antes do merge.** O repositório não tem proteção de branch: a regra é esta.
 - Antes de mudanças transversais, liste tudo o que será afetado e só depois implemente.
-- Ao terminar uma fase: checklist, critério de pronto verificado, **handoff** e tabela de status em
-  `docs/plan/README.md`, tudo **no PR da fase**. O que ficar para depois do merge vira na hora um
-  PR `docs:` à parte.
-- Item fora do escopo descoberto durante a fase → "Pendências descobertas" no handoff, não
-  implementar.
+- Ao terminar uma fase: checklist, critério de pronto verificado, **handoff**, cabeçalho YAML da fase
+  e tabela de status do plano, tudo **no PR da fase**. O que ficar para depois do merge vira na hora
+  um PR `docs:` à parte.
+- Item fora do escopo descoberto durante o trabalho → **issue nova na hora**, não implementar. No
+  handoff, cada "Pendência descoberta" termina com o destino (`→ #N`, `→ resolvida (onde)` ou
+  `→ descartada (por quê)`).
 - Decisão de arquitetura nova ou mudada → ADR em `docs/adr/`.
 - `docs/dominio.md` descreve o que existe; só muda quando o código muda.
 

@@ -1,3 +1,7 @@
+---
+status: aceito
+---
+
 # ADR-0003: Subcategorias, gerenciamento de categorias e "mensalidade" como recorrência
 
 ## Status

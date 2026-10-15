@@ -1,8 +1,12 @@
+---
+status: aceito
+---
+
 # ADR-0015: Reescrita lado a lado, estratégia de testes e processo de trabalho
 
 ## Status
 Aceito (2026-10-09). Diz **como** implementar o ADR-0014. O plano das fases está em
-`docs/plan/README.md`.
+`docs/plan/reescrita/README.md`. O item 5 (processo) é completado pelo ADR-0026: todo trabalho começa numa issue.
 
 **Depois do corte (v1.0.0, 2026-10-12):** A reescrita terminou na R7: o jar sobe o `CofreApplication`, e o código antigo saiu (ADR-0022).
 
@@ -39,7 +43,7 @@ referência de processo, com a diferença de que lá foi um repositório novo e 
   `db/cofre` começando do V1, porta 8082 em desenvolvimento. O app atual continua sendo o do
   jar e funcionando com o `financas.db` até o corte.
 - **O novo não depende do antigo**, nem para reaproveitar uma classe. A lógica que vale é
-  portada (copiada e reescrita nas regras novas), guiada por `docs/plan/referencia-v1.md`:
+  portada (copiada e reescrita nas regras novas), guiada por `docs/plan/reescrita/referencia-v1.md`:
   "porte a lógica, não a estrutura".
 - **No corte (fase R7)** o jar passa a subir o `CofreApplication`, o que der do `financas.db` é
   migrado (categorias, favorecidos, regras) e os pacotes, migrações e testes antigos são

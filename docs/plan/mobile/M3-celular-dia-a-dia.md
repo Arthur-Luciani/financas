@@ -1,3 +1,10 @@
+---
+fase: M3
+issue: 28
+status: nao-iniciada
+depende: [M1]
+---
+
 # M3 — Celular: casca e telas do dia a dia
 
 ## Objetivo

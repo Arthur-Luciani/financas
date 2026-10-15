@@ -1,3 +1,10 @@
+---
+fase: D1
+issue: 30
+status: nao-iniciada
+depende: [I2]
+---
+
 # D1 — Perfil `demo` isolado
 
 ## Objetivo
@@ -108,7 +115,7 @@ instalador e o `app.json`), porque a demo é aberta por um atalho que o instalad
   desenvolvimento, o que é isolado, como mostrar com segurança: janela InPrivate, compartilhar a janela,
   não a tela).
 - `docs/dominio.md`: uma linha sobre o perfil `demo` em "Aplicação" (porque o código muda).
-- `docs/plan/README.md`: uma linha apontando para `docs/plan/demo/`.
+- `docs/plan/README.md`: a linha do plano já existe (reorganização das docs, #45); atualizar o status.
 - ADR-0024 → "Aceito", com o que a sessão mudar.
 
 ## Fora do escopo
@@ -124,7 +131,7 @@ Dados fictícios e semeadura (D2); rede local e celular (D3); botão "Recomeçar
 - [ ] `deploy/demo.ps1` (limpa as variáveis, runtime instalado ou `-Jar`, InPrivate) + atalho no `app.json` + `proxy.demo.conf.json`
 - [ ] `DemoIsolationProcessTest`, `DemoProfileTest`, `DemoEnvironmentTest`, Vitest
 - [ ] regras novas no ArchUnit (conferidas no vermelho com uma classe plantada)
-- [ ] README, `docs/dominio.md`, linha no `docs/plan/README.md`, ADR-0024 aceito
+- [ ] README, `docs/dominio.md`, status do plano no `docs/plan/README.md`, ADR-0024 aceito
 - [ ] handoff e tabela de status de `docs/plan/demo/README.md`
 
 ## Critério de pronto

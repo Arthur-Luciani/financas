@@ -1,0 +1,27 @@
+name: Melhoria ou ajuste
+description: Uma mudança pequena, que cabe numa sessão e num PR, sem plano.
+labels: ["melhoria"]
+body:
+  - type: textarea
+    id: hoje
+    attributes:
+      label: Hoje
+      description: Como é hoje e por que incomoda. Sem dados reais.
+    validations:
+      required: true
+  - type: textarea
+    id: proposta
+    attributes:
+      label: Proposta
+  - type: textarea
+    id: pronto
+    attributes:
+      label: Pronto quando
+      description: O que precisa estar verdade no fim, e como se confere (teste, tela).
+    validations:
+      required: true
+  - type: input
+    id: origem
+    attributes:
+      label: Origem
+      placeholder: "uso, handoff da fase X, revisão do PR #N…"

@@ -1,7 +1,7 @@
 # Brief 2 para o Claude Design: de "pipeline" para app de gastos
 
 Cole o texto abaixo (a partir do `---`) no **mesmo projeto "Financas"** do Claude Design e
-anexe os 4 prints de `docs/prototipo-2/prints/`. Os prints são do app real, com dados de
+anexe os 4 prints de `docs/prototipos/2/prints/`. Os prints são do app real, com dados de
 agosto/2026 **anonimizados** (pessoas viraram "Pessoa A…E").
 
 ---

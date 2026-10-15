@@ -1,3 +1,10 @@
+---
+fase: M4
+issue: 29
+status: nao-iniciada
+depende: [M3]
+---
+
 # M4 — Celular: Revisar, Tendências, Recorrentes e Ajustes
 
 ## Objetivo

@@ -1,3 +1,7 @@
+---
+status: aceito
+---
+
 # ADR-0007: Recorrentes detectados sozinhos
 
 ## Status

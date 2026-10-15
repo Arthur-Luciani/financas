@@ -1,3 +1,10 @@
+---
+fase: R5
+status: concluida
+pr: 10
+depende: [R3, R4]
+---
+
 # R5 — Leituras
 
 ## Objetivo
@@ -53,7 +60,7 @@ API documentado no handoff para a R6.
 
 ## Handoff
 
-**Feito** (as decisões de arquitetura estão no [ADR-0019](../adr/0019-leituras-sobre-o-livro.md))
+**Feito** (as decisões de arquitetura estão no [ADR-0019](../../adr/0019-leituras-sobre-o-livro.md))
 - `ledger` (transversal): `Coverage.of(checks, start)` e `Coverage.startOfData`: a primeira âncora
   que bate cobre desde o primeiro lançamento da conta. O `coverage` de `GET /api/accounts/{id}/anchors`
   (R2) muda junto (o `OpeningBalanceFlowTest` foi ajustado).
@@ -156,13 +163,13 @@ depois de ver os dados reais)
 - Recorrentes com os dados reais: nada aparece sem regras. O futebol (R$ 55 todo mês) cai porque um
   mês tem 55 + 25 e um pagamento foi no dia 20; com a regra de nome do v0 ("Futebol") ele aparece. Um
   pagamento de R$ 390 em 5 meses, em dias de 2 a 29, cai pela regra dos ±7 dias. Ajustar os limites
-  do ADR-0007 depois que as regras do v0 vierem (R7) ou quando o usuário quiser.
+  do ADR-0007 depois que as regras do v0 vierem (R7) ou quando o usuário quiser. → [#39](https://github.com/Arthur-Luciani/financas/issues/39).
 - R6: a tela Conta mostra o `stale`/`divergences` do `/api/overview` junto do estado da conexão
-  (`/api/connections`); o `trends.ts` do v0 vira só formatação (rótulos), com `Comparison` pronto.
+  (`/api/connections`); o `trends.ts` do v0 vira só formatação (rótulos), com `Comparison` pronto. → resolvida (R6: `account/account-page`).
 - R6: os nomes das categorias e contas não vêm nas leituras (só ids), como na R2: a tela usa
-  `GET /api/accounts?includeArchived=true`.
+  `GET /api/accounts?includeArchived=true`. → resolvida (R6: `GET /api/accounts?includeArchived=true`).
 - A cobertura é recalculada a cada leitura (lê as transações de cada conta acompanhada); se o volume
-  crescer muito, guardar as faixas.
+  crescer muito, guardar as faixas. → [#42](https://github.com/Arthur-Luciani/financas/issues/42).
 
 **Revisão (/code-review)**
 - Corrigido, cada um com teste: num passivo (cartão), toda compra virava destaque de entrada (agora

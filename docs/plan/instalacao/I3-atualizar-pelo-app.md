@@ -1,3 +1,10 @@
+---
+fase: I3
+issue: 26
+status: nao-iniciada
+depende: [I2]
+---
+
 # I3 — Atualizar pelo app
 
 ## Objetivo

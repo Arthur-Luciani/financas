@@ -1,3 +1,9 @@
+---
+fase: R0
+status: concluida
+pr: 2
+---
+
 # R0 — Fundação
 
 ## Objetivo

@@ -1,3 +1,7 @@
+---
+status: aceito
+---
+
 # ADR-0019: Leituras sobre o Livro: cobertura, médias e o que fica de fora
 
 ## Status

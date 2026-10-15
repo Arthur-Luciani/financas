@@ -1,3 +1,10 @@
+---
+fase: R1
+status: concluida
+pr: 5
+depende: [R0]
+---
+
 # R1 — Livro: domínio
 
 ## Objetivo
@@ -193,10 +200,10 @@ passam; o domínio não tem dependência de Spring/JDBC (ArchUnit); CI verde.
 
 **Pendências descobertas** (levadas para os arquivos das fases, marcadas com *(R1)*: R2, R3, R4)
 - **Voltar a pendente** não existe no domínio: a R3 precisa (regra que perde o motivo volta a
-  pendente, ADR-0012) — por exemplo `unclassify(suspense)`.
+  pendente, ADR-0012) — por exemplo `unclassify(suspense)`. → resolvida (R3: `unclassify` em `Transaction`).
 - **Contrapartida numa conta acompanhada** ("sou eu" com conta específica) e depois o outro lado
   chegando: o `join` recusa (a contrapartida fica e soma com o fato novo). R3/R4 decidem a junção
-  que troca essa contrapartida pelo fato.
-- `reviseFact` não muda a data da operação da transação; a R4 decide se a fonte pode mudá-la.
+  que troca essa contrapartida pelo fato. → [#43](https://github.com/Arthur-Luciani/financas/issues/43) (só importa com uma segunda conta acompanhada).
+- `reviseFact` não muda a data da operação da transação; a R4 decide se a fonte pode mudá-la. → resolvida (ADR-0018, item 4: a fonte não muda a data da operação).
 - Junção com um dos fatos removido pela fonte deixa o dinheiro "sumido" entre as contas (os saldos
-  não somam zero sem os removidos); a conciliação da R4 deve apontar o caso.
+  não somam zero sem os removidos); a conciliação da R4 deve apontar o caso. → resolvida (R4: `removedFromJoined` na sincronização e na tela de conexões).

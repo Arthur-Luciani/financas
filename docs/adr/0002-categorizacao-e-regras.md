@@ -1,3 +1,8 @@
+---
+status: substituido-em-parte
+substituido-por: [14, 17]
+---
+
 # ADR-0002: Categorização automática, regras aprendidas e revisão
 
 ## Status

@@ -1,3 +1,10 @@
+---
+fase: R4
+status: concluida
+pr: 9
+depende: [R2]
+---
+
 # R4 — Fontes: Pluggy
 
 ## Objetivo
@@ -115,7 +122,7 @@ classifica). Todos os testes usam fixtures e o servidor falso; CI verde.
 - Erros reais: credencial errada → 401 `CLIENT_KEYS_UNAUTHORIZED`; `apiKey` inválida → 403
   `API_KEY_MISSING_OR_INVALID`; item de outra aplicação → 404 `ITEM_NOT_FOUND`.
 
-**Feito** (as decisões de arquitetura estão no [ADR-0018](../adr/0018-fontes-pluggy-sob-demanda.md))
+**Feito** (as decisões de arquitetura estão no [ADR-0018](../../adr/0018-fontes-pluggy-sob-demanda.md))
 - `history`: `ChangeCause.SYNC` (não desfazível).
 - `ledger` (transversal): `TransactionRepository.findByEntryId`; `SourceFactsUseCase` (`arrive`,
   `revise`, `remove`: os fatos que vêm da fonte, no lote aberto); `AnchorsUseCase.record` com o
@@ -231,14 +238,14 @@ conta corrente)
 
 **Pendências descobertas**
 - R6: tela das conexões (estado, "Sincronizar agora", credencial ausente), aba "como veio do banco"
-  na sidebar (`/api/entries/{id}/source-records`), aviso do `removedFromJoined`.
+  na sidebar (`/api/entries/{id}/source-records`), aviso do `removedFromJoined`. → resolvida (R6: `connection/connections.ts` e a aba no `transaction-drawer`).
 - Desfazer: depois que a fonte revisa um fato (o pendente efetivado), a decisão anterior naquela
   transação não se desfaz mais (conflito por estado com um lote `SYNC`). Avaliar comparar só as
-  decisões no conflito.
+  decisões no conflito. → [#34](https://github.com/Arthur-Luciani/financas/issues/34).
 - Quando aparecer um pendente de verdade: conferir se o saldo do Pluggy inclui os pendentes (a âncora
-  hoje desconta só os efetivados do dia).
-- Lançamento à mão antes da primeira âncora não recalcula a abertura (só a âncora e a sincronização).
-- R7: conciliar agosto/2026 do PDF com o que o Pluggy trouxe (ADR-0014, item 9).
+  hoje desconta só os efetivados do dia). → [#40](https://github.com/Arthur-Luciani/financas/issues/40).
+- Lançamento à mão antes da primeira âncora não recalcula a abertura (só a âncora e a sincronização). → [#35](https://github.com/Arthur-Luciani/financas/issues/35).
+- R7: conciliar agosto/2026 do PDF com o que o Pluggy trouxe (ADR-0014, item 9). → resolvida (R7 e ADR-0022: nenhuma decisão do PDF migra).
 
 **Revisão (/code-review)**
 - Corrigido, cada um com teste que reproduzia o problema: o pendente aberto mais antigo ficava fora

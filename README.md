@@ -21,7 +21,7 @@ financas/
 ├── front/    # Angular 21; o contrato da API em src/app/api/
 ├── deploy/   # motor de instalação do Domus (PowerShell) e o manifesto do app (app.json)
 ├── installer/  # runtime jlink, pacote da versão, instalador Inno Setup e a bandeja
-├── docs/     # adr/, plan/, dominio.md, operacao.md, redesign/ (o estudo que levou ao modelo)
+├── docs/     # mapa em docs/README.md: dominio.md, operacao.md, adr/, plan/, estudos/, prototipos/
 └── amostras/ # dados reais (no .gitignore, nunca commitar)
 ```
 
@@ -168,8 +168,10 @@ mvn test -Dskip.installnodenpm -Dskip.npm -Dtest='dev.financas.ledger.**'   # te
 
 ## Fluxo de trabalho
 
-1. Uma branch por tarefa, com o prefixo do tipo: `feat/`, `fix/`, `docs/`, `refactor/`, `test/`,
-   `chore/`, `perf/`.
+1. Todo trabalho começa numa issue (ADR-0026, `docs/plan/processo.md`): tarefa pequena se resolve na
+   própria issue; implementação grande vira épico com plano em `docs/plan/`. Uma branch por tarefa,
+   com o prefixo do tipo: `feat/`, `fix/`, `docs/`, `refactor/`, `test/`, `chore/`, `perf/`; o PR
+   fecha a issue (`Closes #N`).
 2. PR para a `main`, com título em Conventional Commits, em português. O CI
    (`.github/workflows/ci.yml`) roda o `mvn -B install` (front e back, todos os testes) e confere o
    título.

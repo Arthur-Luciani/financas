@@ -1,3 +1,10 @@
+---
+fase: D3
+issue: 32
+status: nao-iniciada
+depende: [D2]
+---
+
 # D3 — Celular na rede local (opcional)
 
 ## Objetivo

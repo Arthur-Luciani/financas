@@ -1,3 +1,8 @@
+---
+status: substituido-em-parte
+substituido-por: [19]
+---
+
 # ADR-0013: Tendências — o gasto entre meses
 
 ## Status

@@ -1,3 +1,10 @@
+---
+fase: R2
+status: concluida
+pr: 7
+depende: [R1]
+---
+
 # R2 — Livro: persistência, API e histórico
 
 ## Objetivo
@@ -154,7 +161,7 @@ depois de todos os testes; o histórico desfaz classificar, juntar e separar; CI
   contexto; é o teste mais lento do back). Persistência: ~0,1 s por classe, menos a de transações
   (~1 s, pela comparação de saldo dia a dia).
 
-**Decisões** (as de arquitetura estão no [ADR-0016](../adr/0016-historico-generico-por-fotografia.md))
+**Decisões** (as de arquitetura estão no [ADR-0016](../../adr/0016-historico-generico-por-fotografia.md))
 - Histórico genérico: uma tabela de mudanças com a fotografia JSON do agregado inteiro; cada
   contexto registra o seu `TrackedAggregate`; fatos × decisões pela causa do lote
   (`ChangeCause.undoable()`): `ANCHOR` fica no histórico, mas não se desfaz (409).
@@ -236,15 +243,15 @@ duas casas, **no sinal do livro**; enums pelo nome)
 
 **Pendências descobertas**
 - R3: registrar `TrackedAggregate` de favorecido e regra; causas novas (revisão, regras,
-  favorecidos) em `ChangeCause`; "voltar a pendente" continua faltando no domínio.
+  favorecidos) em `ChangeCause`; "voltar a pendente" continua faltando no domínio. → resolvida (R3: `REVIEW`, `RULES` e `PAYEES` em `ChangeCause`; `unclassify` em `Transaction`).
 - R4: decidir se a criação de transações pela sincronização entra no lote (no v0 o import não
   entrava) e criar a causa da sincronização (não desfazível, como `ANCHOR`); recalcular a abertura
   quando chegam lançamentos antes da primeira âncora (hoje só ao gravar âncora); a revisão de fato
-  usa `saveAll`.
+  usa `saveAll`. → resolvida em parte (R4: causa `SYNC`, não desfazível); a abertura → [#35](https://github.com/Arthur-Luciani/financas/issues/35).
 - R5: o saldo filtra em SQL e soma em Java (o `sum()` do SQLite sobre `TEXT` passa por `REAL`);
-  medir quando as leituras do Mês somarem muitos lançamentos.
+  medir quando as leituras do Mês somarem muitos lançamentos. → [#42](https://github.com/Arthur-Luciani/financas/issues/42).
 - R6: valores chegam como número JSON (formatar sem passar por conta em ponto flutuante); a lista
-  de contas é plana por posição.
+  de contas é plana por posição. → resolvida (R6: valores formatados em `shared/format.ts`; árvore em `ledger/accounts.ts`).
 
 **Revisão (/code-review)**
 - Corrigido (cada um com teste de fluxo que reproduzia o problema): classificar e dividir aceitavam

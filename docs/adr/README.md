@@ -1,0 +1,42 @@
+# Decisões de arquitetura (ADRs)
+
+Cada ADR registra uma decisão e o porquê. O status atual fica no cabeçalho YAML do arquivo
+(`status` e, quando houver, `substituido-por`); a seção "Status" de cada um conta a história.
+
+| Status | Quando |
+|---|---|
+| `proposto` | decidido no papel, ainda não aplicado |
+| `aceito` | vale |
+| `substituido-em-parte` | parte das decisões foi trocada por outro ADR; o resto vale |
+| `substituido` | não vale mais; ler o que o substituiu |
+
+ADR novo: o próximo número, o cabeçalho com o status, e esta tabela atualizada no mesmo PR.
+
+| ADR | Decisão | Status |
+|---|---|---|
+| [0001](0001-arquitetura-e-fonte-de-dados.md) | Arquitetura, fonte de dados e organização por agregado | Substituído por ADR-0014, ADR-0015 |
+| [0002](0002-categorizacao-e-regras.md) | Categorização automática, regras aprendidas e revisão | Substituído em parte por ADR-0014, ADR-0017 |
+| [0003](0003-subcategorias.md) | Subcategorias, gerenciamento de categorias e "mensalidade" como recorrência | Aceito |
+| [0004](0004-cofre-e-arquitetura-da-informacao.md) | "Cofre" e a arquitetura da informação de app de gastos | Aceito |
+| [0005](0005-formato-pelo-conteudo.md) | Identificar o extrato pelo conteúdo e o banco na conta | Substituído por ADR-0014 |
+| [0006](0006-anotacoes-rapidas.md) | Anotações rápidas associadas pelo valor | Substituído por ADR-0020 |
+| [0007](0007-recorrentes.md) | Recorrentes detectados sozinhos | Aceito |
+| [0008](0008-favorecidos-e-nomes.md) | Favorecidos, regras com condição e o nome da transação | Substituído em parte por ADR-0014, ADR-0017 |
+| [0009](0009-sinal-backup-e-migracoes.md) | Valor com sinal, backup antes de migrar e migrações em duas fases | Substituído em parte por ADR-0014 |
+| [0010](0010-fatos-e-decisoes.md) | Separar fatos de decisões — extrato guardado e histórico de decisões | Substituído em parte por ADR-0014, ADR-0016 |
+| [0011](0011-base-visual-e-conta.md) | Base visual do front, esconder valores, movimento e a tela Conta | Substituído em parte por ADR-0020 |
+| [0012](0012-motor-de-regras.md) | Motor de regras — regra como entidade, prévia, tela Regras e sugestões | Aceito |
+| [0013](0013-tendencias.md) | Tendências — o gasto entre meses | Substituído em parte por ADR-0019 |
+| [0014](0014-livro-em-partida-dobrada.md) | Livro em partida dobrada, fontes separadas do domínio | Aceito |
+| [0015](0015-reescrita-lado-a-lado-testes-e-processo.md) | Reescrita lado a lado, estratégia de testes e processo de trabalho | Aceito |
+| [0016](0016-historico-generico-por-fotografia.md) | Histórico genérico por fotografia | Aceito |
+| [0017](0017-classificacao-no-livro.md) | A classificação no Livro | Aceito |
+| [0018](0018-fontes-pluggy-sob-demanda.md) | Fontes: o Pluggy sob demanda, conciliação por janela | Substituído em parte por ADR-0021 |
+| [0019](0019-leituras-sobre-o-livro.md) | Leituras sobre o Livro: cobertura, médias e o que fica de fora | Aceito |
+| [0020](0020-front-no-app-novo.md) | O front passa a ser do app novo | Aceito |
+| [0021](0021-inicio-do-historico.md) | Início do histórico escolhido pelo usuário | Aceito |
+| [0022](0022-corte-e-migracao-do-app-antigo.md) | Corte para o Cofre e migração do cadastro do app antigo | Aceito |
+| [0023](0023-cofre-no-celular-pwa-pelo-tailscale.md) | O Cofre no celular: PWA pelo Tailscale, sem login | Proposto |
+| [0024](0024-modo-demonstracao.md) | Modo demonstração, isolado e com dados fictícios | Proposto |
+| [0025](0025-servico-instalador-e-atualizacao.md) | O Cofre como serviço do Windows, com instalador, bandeja e atualização pelo app | Aceito |
+| [0026](0026-issues-como-origem-do-trabalho.md) | Issues como origem do trabalho, planos como detalhe | Aceito |

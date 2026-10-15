@@ -1,3 +1,7 @@
+---
+status: aceito
+---
+
 # ADR-0021: Início do histórico escolhido pelo usuário
 
 ## Status
