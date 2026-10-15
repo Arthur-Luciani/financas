@@ -1,6 +1,8 @@
 {
   "id": "cofre",
+  "appId": "1384BDBE-667F-43E2-91DA-449D76E3E370",
   "nome": "Cofre",
+  "icone": "app.ico",
   "descricao": "Cofre: para onde vai o dinheiro. Só em 127.0.0.1; de fora, pelo tailscale serve.",
   "servico": "cofre",
   "porta": 7320,
@@ -22,6 +24,7 @@
     "--cofre.pluggy.credentials-file={dados}\\pluggy.properties",
     "--cofre.runtime.tmp-dir={tmp}",
     "--cofre.backup.daily.enabled=true",
+    "--cofre.acesso.tailnet-url={tailnet}",
     "--logging.file.name={logs}\\cofre.log",
     "--logging.threshold.console=OFF"
   ],

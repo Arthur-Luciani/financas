@@ -26,7 +26,7 @@ import dev.financas.boot.infra.config.CofreDataProperties;
 import dev.financas.boot.infra.config.DatabaseBackup;
 
 /**
- * A migração do app antigo pela linha de comando ({@code migrar-do-app-antigo.bat}): com
+ * A migração do app antigo pela linha de comando (o jar sem web; ADR-0022, já feita): com
  * {@code cofre.migration.v0-db} apontando para o {@code financas.db}, faz o backup do
  * {@code cofre.db} (em {@code backups/migracao-v0/}, fora da limpeza dos backups de schema), migra, grava o relatório ao lado do banco ({@code migracao-v0-<data>.txt}) e
  * encerra o app (com {@code cofre.migration.exit=false}, segue rodando: é o que os testes usam).

@@ -1,0 +1,16 @@
+{
+  "TCP": {
+    "7330": {
+      "HTTPS": true
+    }
+  },
+  "Web": {
+    "pc.tailnet.ts.net:7330": {
+      "Handlers": {
+        "/": {
+          "Proxy": "http://127.0.0.1:9000"
+        }
+      }
+    }
+  }
+}
