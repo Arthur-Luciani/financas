@@ -11,6 +11,8 @@
 ;   /SKIPTAILSCALE        não mexe no Tailscale
 ;   /NOTRAY               não abre o ícone da bandeja no fim (a atualização pelo app, como SYSTEM)
 ;   /RESULTFILE=<arq>     grava "ok|<versão>" ou "erro|<motivo>" (a atualização pelo app, I3)
+; A tela "Atualizar pelo app" (opcional) grava o token fino do GitHub em <dados>\atualizacao.properties,
+; que herda a ACL de dados (só o serviço e os administradores leem).
 ; Na falha, o instalador termina com código de saída 1 (útil com /VERYSILENT).
 
 #ifndef Defines
@@ -86,13 +88,16 @@ var
   DataPage: TInputOptionWizardPage;
   OtherDirPage: TInputDirWizardPage;
   TailscalePage: TWizardPage;
+  TokenPage: TInputQueryWizardPage;
+  TokenLink: TNewStaticText;
+  TokenSaved: Boolean;
   TsStatus: TNewStaticText;
   TsAction, TsRefresh, TsPanel: TNewButton;
   OpenButton: TNewButton;
   { Resultado do motor (linhas ##RESULT). }
   Installed, InstalledVersion, ServiceState, CheckPort, PortUse, CheckDataRoot, Registration: String;
   InstalledTailnet, TsState, TsHost, ServeState: String;
-  DataSource, DataFound, DataMB, DataFile, HasData: String;
+  DataSource, DataFound, DataMB, DataFile, HasData, HasToken: String;
   TsAuthUrl, TsExe, TsUnattended: String;
   UnattendedFailed: Boolean;
   ResultUrl, ResultTailnet, ResultVersion, ResultDataKept, ResultSizeKb, ErrorText, LastStep: String;
@@ -233,6 +238,7 @@ begin
     else if Key = 'tailscaleexe' then TsExe := Value
     else if Key = 'unattended' then TsUnattended := Value
     else if Key = 'hasdata' then HasData := Value
+    else if Key = 'hastoken' then HasToken := Value
     else if Key = 'url' then ResultUrl := Value
     else if Key = 'datakept' then ResultDataKept := Value
     else if Key = 'sizekb' then ResultSizeKb := Value
@@ -529,6 +535,29 @@ begin
     Log('O Unattended Mode do Tailscale não ligou (código ' + IntToStr(ResultCode) + ').');
 end;
 
+{ --- atualizar pelo app (I3) --------------------------------------------------------------- }
+
+procedure TokenLinkClick(Sender: TObject);
+var
+  ErrorCode: Integer;
+begin
+  ShellExecAsOriginalUser('open', 'https://github.com/settings/personal-access-tokens/new', '', '', SW_SHOWNORMAL, ewNoWait, ErrorCode);
+end;
+
+{ O token colado na tela, em <dados>\atualizacao.properties (herda a ACL de dados). Vazio: fica o que já havia. }
+procedure SaveToken;
+var
+  Token: String;
+begin
+  TokenSaved := False;
+  if '{#AppRepository}' = '' then Exit;
+  Token := Trim(TokenPage.Values[0]);
+  if Token = '' then Exit;
+  TokenSaved := SaveStringToFile(CheckDataRoot + '\dados\atualizacao.properties', 'githubToken=' + Token + #13#10, False);
+  if not TokenSaved then
+    Log('Não foi possível gravar o token em ' + CheckDataRoot + '\dados.');
+end;
+
 { --- telas ---------------------------------------------------------------------------- }
 
 procedure InitializeWizard;
@@ -592,6 +621,22 @@ begin
   TsRefresh.Height := WizardForm.NextButton.Height;
   TsRefresh.Caption := 'Verificar de novo';
   TsRefresh.OnClick := @TsRefreshClick;
+
+  TokenPage := CreateInputQueryPage(TailscalePage.ID, 'Atualizar pelo app',
+    'Avisar das versões novas e atualizar com um toque (opcional).',
+    'As versões do {#AppName} ficam num repositório privado do GitHub ({#AppRepository}). Para o {#AppName} ' +
+    'consultar e baixar, ele precisa de um token fino do GitHub: só o repositório {#AppRepository}, permissão ' +
+    '"Contents: Read-only", a validade mais longa que o GitHub permitir. Sem token, tudo funciona; para ' +
+    'atualizar, rode o instalador da versão nova.');
+  TokenPage.Add('Token do GitHub (github_pat_…):', True);
+  TokenLink := TNewStaticText.Create(TokenPage);
+  TokenLink.Parent := TokenPage.Surface;
+  TokenLink.Top := TokenPage.Edits[0].Top + TokenPage.Edits[0].Height + ScaleY(12);
+  TokenLink.Caption := 'Criar um token no GitHub';
+  TokenLink.Font.Style := [fsUnderline];
+  TokenLink.Font.Color := clBlue;
+  TokenLink.Cursor := crHand;
+  TokenLink.OnClick := @TokenLinkClick;
 end;
 
 function ShouldSkipPage(PageID: Integer): Boolean;
@@ -603,7 +648,9 @@ begin
     Result := IsUpdate or (HasData = 'yes') or (DataPage.SelectedValueIndex <> OptOther)
   else if PageID = TailscalePage.ID then
     { só aparece quando há o que fazer (instalar, entrar, ligar o HTTPS) }
-    Result := HasFlag('SKIPTAILSCALE') or (TsState = 'ready');
+    Result := HasFlag('SKIPTAILSCALE') or (TsState = 'ready')
+  else if PageID = TokenPage.ID then
+    Result := '{#AppRepository}' = '';
 end;
 
 procedure ShowFinished; forward;
@@ -614,6 +661,11 @@ begin
   begin
     ChoseNoPhone := False;
     RefreshTailscale;
+  end
+  else if CurPageID = TokenPage.ID then
+  begin
+    if HasToken = 'yes' then
+      TokenPage.PromptLabels[0].Caption := 'Já há um token. Para trocar (vencido, revogado), cole o novo; vazio mantém o atual:'
   end
   else if (CurPageID = wpReady) and IsUpdate then
     WizardForm.NextButton.Caption := 'Atualizar'
@@ -829,7 +881,10 @@ begin
   begin
     RunInstall;
     if Succeeded then
+    begin
       EnsureUnattended;
+      SaveToken;
+    end;
     WriteResultFile;
     { o ícone, como o usuário (não elevado); numa atualização que falhou também: a versão anterior está no ar }
     if (Succeeded or IsUpdate) and not HasFlag('NOTRAY') then

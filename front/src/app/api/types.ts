@@ -598,3 +598,41 @@ export interface Access {
   /** o endereço do `tailscale serve` (`https://<pc>.<tailnet>.ts.net:7320`); null sem o Tailscale */
   tailnetUrl: string | null;
 }
+
+// ---------------------------------------------------------------- Sistema: atualizar pelo app (I3)
+
+/** Como foi a consulta às releases. */
+export type UpdateCheck = 'OK' | 'UNAVAILABLE' | 'NO_TOKEN' | 'TOKEN_REJECTED' | 'DISABLED';
+
+/** Em que pé está uma atualização pedida. */
+export type UpdateState = 'IDLE' | 'RUNNING' | 'FAILED';
+
+export interface UpdateNotes {
+  version: string;
+  /** seções em português ("Novidades", "Correções"); título vazio para os itens sem seção */
+  sections: { title: string; items: string[] }[];
+}
+
+export interface UpdateResult {
+  succeeded: boolean;
+  version: string;
+  reason: string | null;
+  finishedAt: string;
+}
+
+export interface UpdateStatus {
+  /** a versão no ar */
+  current: string;
+  /** a versão nova; null sem versão nova ou sem consulta */
+  available: string | null;
+  /** as notas das versões acima da atual até a nova, da mais nova para a mais velha */
+  notes: UpdateNotes[];
+  check: UpdateCheck;
+  state: UpdateState;
+  /** por que a atualização falhou (FAILED) */
+  reason: string | null;
+  /** o último resultado gravado pela tarefa */
+  last: UpdateResult | null;
+  /** onde fica o token do GitHub */
+  tokenFile: string;
+}

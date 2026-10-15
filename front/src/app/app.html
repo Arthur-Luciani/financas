@@ -22,6 +22,7 @@
         <a class="nav-item" routerLink="/conexoes" routerLinkActive="active">Conexões</a>
         <a class="nav-item" routerLink="/atividade" routerLinkActive="active">Atividade</a>
         <a class="nav-item" routerLink="/celular" routerLinkActive="active">Abrir no celular</a>
+        <a class="nav-item" routerLink="/sobre" routerLinkActive="active">Sobre</a>
       </nav>
 
       <div class="todo">
@@ -41,16 +42,17 @@
         }
       </div>
 
-      @if (overview.connections().length) {
-        <div class="foot">
+      <div class="foot">
+        @if (overview.connections().length) {
           <button class="btn btn-ghost sync-btn" [disabled]="syncService.running()" (click)="syncService.sync()">
             {{ syncService.running() ? 'Sincronizando…' : 'Sincronizar agora' }}
           </button>
           @if (overview.lastSync(); as last) {
             <div class="last-sync">Última sincronização {{ when(last) }}</div>
           }
-        </div>
-      }
+        }
+        <app-update-notice />
+      </div>
     </aside>
 
     <main class="content">
@@ -62,4 +64,5 @@
 }
 
 <app-transaction-drawer />
+<app-update-panel />
 <app-toast />

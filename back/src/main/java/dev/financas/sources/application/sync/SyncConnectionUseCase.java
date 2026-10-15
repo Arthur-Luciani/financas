@@ -1,10 +1,12 @@
 package dev.financas.sources.application.sync;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 
 import org.slf4j.Logger;
@@ -96,6 +98,26 @@ public class SyncConnectionUseCase {
 		finally {
 			running.unlock();
 		}
+	}
+
+	/**
+	 * Espera a sincronização em andamento terminar, por no máximo {@code max} (a atualização do app
+	 * não para o serviço no meio de uma).
+	 *
+	 * @return se nenhuma ficou em andamento
+	 */
+	public boolean awaitIdle(Duration max) {
+		try {
+			if (!running.tryLock(max.toMillis(), TimeUnit.MILLISECONDS)) {
+				return false;
+			}
+		}
+		catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			return false;
+		}
+		running.unlock();
+		return true;
 	}
 
 	private SyncResult syncLocked(Connection connection, boolean force) {

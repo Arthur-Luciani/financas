@@ -1,6 +1,7 @@
 // Ícone de um app do Domus na bandeja do Windows (ADR-0025, item 7). O app em si é o serviço; este
 // programa só mostra o estado e dá atalhos: abrir, abrir no celular, parar/iniciar, sair. Sair fecha
-// só o ícone (o serviço continua), como no Tailscale.
+// só o ícone (o serviço continua), como no Tailscale. Com a atualização pelo app (I3), mostra
+// "Atualizar para vX.Y.Z…" quando há versão nova: abre o app no aviso, para ver as notas e confirmar lá.
 //
 // Não conhece o app: lê só o registro dele no Domus (ProgramData\Domus\apps\<id>.json: nome, serviço,
 // endereço) e o health. O mesmo código é compilado com o nome e o ícone de cada app
@@ -74,6 +75,8 @@ namespace Domus
         public string Url = "http://localhost/";
         public string Health;
         public string Tailnet;
+        public string UpdateApi; // onde perguntar se há versão nova (null: o app não atualiza pelo app)
+        public string UpdateScreen; // a tela do app que mostra a versão nova
         public bool Found;
 
         public static AppInfo Read(string path)
@@ -89,6 +92,13 @@ namespace Domus
                 info.Url = Text(data, "url") ?? info.Url;
                 info.Health = Text(data, "health");
                 info.Tailnet = Text(data, "tailnet");
+                object update;
+                var updateData = data.TryGetValue("atualizacao", out update) ? update as Dictionary<string, object> : null;
+                if (updateData != null)
+                {
+                    info.UpdateApi = Text(updateData, "api");
+                    info.UpdateScreen = Text(updateData, "tela");
+                }
                 info.Found = info.Service != null;
             }
             catch (IOException) { }
@@ -262,9 +272,18 @@ namespace Domus
         }
     }
 
+    /// <summary>A última consulta à atualização pelo app.</summary>
+    internal sealed class UpdateInfo
+    {
+        public string Available; // a versão nova, ou null
+        public bool Updating;
+        public DateTime CheckedAt;
+    }
+
     internal sealed class TrayContext : ApplicationContext
     {
         private const int RefreshMs = 5000;
+        private static readonly TimeSpan UpdateEvery = TimeSpan.FromMinutes(30);
         private const int HealthTimeoutMs = 1500;
         private const int StartTimeoutSec = 120;
 
@@ -274,12 +293,14 @@ namespace Domus
         private readonly ContextMenu menu;
         private readonly MenuItem header;
         private readonly MenuItem startStop;
+        private readonly MenuItem updateItem;
         private readonly System.Windows.Forms.Timer timer;
         private AppInfo app;
         private Icon iconOn;
         private Icon iconOff;
         private uint iconDpi;
         private Status status = new Status();
+        private UpdateInfo update; // null até a primeira consulta
         private int checking; // 1 enquanto uma consulta está em andamento (Interlocked)
         private volatile bool busy; // parando ou iniciando pelo menu
 
@@ -294,7 +315,9 @@ namespace Domus
             var phone = new MenuItem("Abrir no celular…", delegate { Shell.Open(app.Url.TrimEnd('/') + "/celular"); });
             startStop = new MenuItem("Parar o " + app.Name, delegate { ToggleService(); });
             var quit = new MenuItem("Sair (o " + app.Name + " continua no ar)", delegate { Quit(); });
-            menu = new ContextMenu(new[] { header, new MenuItem("-"), open, phone, new MenuItem("-"), startStop, quit });
+            // não atualiza daqui: abre o app no aviso, com as notas, e a confirmação é lá
+            updateItem = new MenuItem("Atualizar", delegate { Shell.Open(app.UpdateScreen ?? app.Url); }) { Visible = false };
+            menu = new ContextMenu(new[] { header, new MenuItem("-"), open, phone, updateItem, new MenuItem("-"), startStop, quit });
             menu.Popup += delegate { Refresh(); };
 
             LoadIcons();
@@ -320,10 +343,12 @@ namespace Domus
             {
                 Status current = new Status();
                 AppInfo info = app;
+                UpdateInfo latest = update;
                 try
                 {
                     info = AppInfo.Read(registry);
                     current = Check(info);
+                    if (current.Running && UpdateDue(info, latest)) latest = CheckUpdate(info) ?? latest;
                 }
                 catch (Exception) { }
                 finally
@@ -332,6 +357,7 @@ namespace Domus
                     {
                         Interlocked.Exchange(ref checking, 0);
                         app = info;
+                        update = latest;
                         Apply(current);
                     }, null);
                 }
@@ -345,15 +371,59 @@ namespace Domus
             return current;
         }
 
+        /// <summary>A cada 30 min (o app guarda a resposta do GitHub); durante uma atualização, a cada ciclo.</summary>
+        private static bool UpdateDue(AppInfo info, UpdateInfo latest)
+        {
+            if (info.UpdateApi == null) return false;
+            return latest == null || latest.Updating || DateTime.UtcNow - latest.CheckedAt >= UpdateEvery;
+        }
+
+        private static UpdateInfo CheckUpdate(AppInfo info)
+        {
+            try
+            {
+                var request = (HttpWebRequest)WebRequest.Create(info.UpdateApi);
+                request.Timeout = HealthTimeoutMs * 4;
+                request.ReadWriteTimeout = HealthTimeoutMs * 4;
+                request.Proxy = null;
+                using (var response = request.GetResponse())
+                using (var reader = new StreamReader(response.GetResponseStream(), Encoding.UTF8))
+                {
+                    var data = new JavaScriptSerializer().DeserializeObject(reader.ReadToEnd()) as Dictionary<string, object>;
+                    if (data == null) return null;
+                    object available, state;
+                    data.TryGetValue("available", out available);
+                    data.TryGetValue("state", out state);
+                    return new UpdateInfo
+                    {
+                        Available = available == null ? null : available.ToString(),
+                        Updating = state != null && state.ToString() == "RUNNING",
+                        CheckedAt = DateTime.UtcNow
+                    };
+                }
+            }
+            catch (WebException) { return null; }
+            catch (IOException) { return null; }
+            catch (UriFormatException) { return null; }
+            catch (ArgumentException) { return null; }
+            catch (InvalidOperationException) { return null; }
+        }
+
         private void Apply(Status current)
         {
             try
             {
                 status = current;
                 if (Icons.TrayDpi() != iconDpi) LoadIcons();
-                header.Text = app.Name + " · " + current.Text;
-                icon.Text = Truncate(app.Name + " · " + current.Text, 63);
-                icon.Icon = current.Running ? iconOn : iconOff;
+                // a atualização para e sobe o serviço: até ela terminar, "atualizando…" e cinza
+                bool updating = update != null && update.Updating && DateTime.UtcNow - update.CheckedAt < UpdateEvery;
+                string text = updating ? "atualizando…" : current.Text;
+                header.Text = app.Name + " · " + text;
+                icon.Text = Truncate(app.Name + " · " + text, 63);
+                icon.Icon = current.Running && !updating ? iconOn : iconOff;
+                bool offer = !updating && update != null && update.Available != null && app.UpdateScreen != null;
+                updateItem.Visible = offer;
+                if (offer) updateItem.Text = "Atualizar para v" + update.Available + "…";
                 startStop.Text = (current.CanStop ? "Parar o " : "Iniciar o ") + app.Name;
                 startStop.Enabled = current.Service != null && !busy && current.Service != "StopPending";
             }

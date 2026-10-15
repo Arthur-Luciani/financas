@@ -20,7 +20,8 @@ $script:PortMax = 7399
 
 # Pastas de dados que um app pode pedir para o serviço escrever, e os marcadores dos argumentos.
 $script:KnownFolders = @('dados', 'logs', 'tmp', 'atualizacao')
-$script:KnownMarkers = @('dados', 'logs', 'tmp', 'porta', 'arquivo', 'perfil', 'tailnet')
+$script:KnownMarkers = @('dados', 'logs', 'tmp', 'porta', 'arquivo', 'perfil', 'tailnet', 'atualizacao', 'tarefaAtualizar',
+    'repositorio', 'nome')
 
 # SIDs conhecidos (os nomes mudam com o idioma do Windows; os SIDs, não).
 $script:SidSystem = 'S-1-5-18'
@@ -66,7 +67,8 @@ function Complete-DomusProgress {
 # --- manifesto ------------------------------------------------------------------------
 
 function Get-DomusField($Object, [string]$Name) {
-    <# O campo, ou $null se não existe (o StrictMode não deixa ler campo ausente). #>
+    <# O campo, ou $null se não existe (o StrictMode não deixa ler campo ausente) ou se o objeto é $null. #>
+    if ($null -eq $Object) { return $null }
     $property = $Object.PSObject.Properties[$Name]
     if ($property) { return $property.Value }
     return $null
@@ -110,6 +112,18 @@ function Assert-DomusManifest {
     }
     foreach ($name in 'origem', 'arquivos', 'guardarEm') {
         if ($null -eq (Get-DomusField $Manifest.primeiraInstalacao $name)) { throw "Manifesto: primeiraInstalacao sem '$name'." }
+    }
+    $update = Get-DomusField $Manifest 'atualizacao'
+    if ($null -ne $update) {
+        if ("$(Get-DomusField $update 'repositorio')" -notmatch '^[\w.-]+/[\w.-]+$') {
+            throw "Manifesto: atualizacao.repositorio precisa ser 'dono/repositorio'."
+        }
+        foreach ($name in 'api', 'tela') {
+            if ("$(Get-DomusField $update $name)" -notmatch '^/') { throw "Manifesto: atualizacao.$name precisa começar com '/'." }
+        }
+        if (@($Manifest.pastasDoServico) -notcontains 'atualizacao') {
+            throw "Manifesto: com 'atualizacao', o serviço precisa escrever na pasta 'atualizacao' (o pedido)."
+        }
     }
     $texts = @($Manifest.argumentosJvm) + @($Manifest.argumentosApp) + @($Manifest.banco.verificar) + @($Manifest.primeiraInstalacao.origem)
     foreach ($text in $texts) {
@@ -171,6 +185,11 @@ function Get-DomusLayout {
     $data = Join-DomusPath $DataRoot 'dados'
     $logs = Join-DomusPath $DataRoot 'logs'
     $apps = Join-DomusPath ([IO.Path]::GetDirectoryName($DataRoot)) 'apps'
+    $updates = Join-DomusPath $DataRoot 'atualizacao'
+    # as tarefas da atualização pelo app (ADR-0025, item 8); um ensaio leva o serviço no nome
+    $update = Get-DomusField $Manifest 'atualizacao'
+    $suffix = if ($ServiceId -eq $Manifest.servico) { '' } else { "-$ServiceId" }
+    $taskPath = "\Domus\$($Manifest.nome)\"
     return [pscustomobject]@{
         Id            = $Manifest.id
         Name          = $Manifest.nome
@@ -184,7 +203,16 @@ function Get-DomusLayout {
         Data          = $data
         Logs          = $logs
         Tmp           = Join-DomusPath $DataRoot 'tmp'
-        Updates       = Join-DomusPath $DataRoot 'atualizacao'
+        Updates       = $updates
+        UpdateRequest = Join-DomusPath $updates 'pedido.json'
+        UpdateResult  = Join-DomusPath $updates 'resultado.json'
+        TokenFile     = Join-DomusPath $data 'atualizacao.properties'
+        Repository    = $(if ($update) { "$($update.repositorio)" } else { '' })
+        TaskPath      = $taskPath
+        UpdateTask    = $(if ($update) { "Atualizar$suffix" } else { $null })
+        TrayTask      = $(if ($update) { "Bandeja$suffix" } else { $null })
+        UpdateTaskFull = $(if ($update) { "$($taskPath)Atualizar$suffix" } else { '' })
+        TrayExe       = Join-DomusPath $Root "$($Manifest.nome).exe"
         Downloads     = Join-DomusPath $DataRoot 'downloads'
         Backups       = Join-DomusPath $data 'backups' 'antes-de-atualizar'
         InstallerLogs = Join-DomusPath $logs 'instalador'
@@ -336,7 +364,10 @@ function ConvertTo-DomusArgument([string]$Value) {
 }
 
 function Get-DomusMarkerValues([Parameter(Mandatory)]$Layout, [string]$TailnetUrl) {
-    return @{ dados = $Layout.Data; logs = $Layout.Logs; tmp = $Layout.Tmp; porta = $Layout.Port; tailnet = "$TailnetUrl" }
+    return @{ dados = $Layout.Data; logs = $Layout.Logs; tmp = $Layout.Tmp; porta = $Layout.Port; tailnet = "$TailnetUrl"
+        atualizacao = $Layout.Updates; tarefaAtualizar = $Layout.UpdateTaskFull; repositorio = $Layout.Repository
+        nome = $Layout.Name
+    }
 }
 
 function Get-DomusJavaCommand {
@@ -601,8 +632,20 @@ function Register-DomusApp {
             health       = "http://127.0.0.1:$($Layout.Port)$($Manifest.health)"
             url          = "http://localhost:$($Layout.Port)/"
             tailnet      = $(if ($TailnetUrl) { $TailnetUrl } else { $null })
+            atualizacao  = $(Get-DomusUpdateRegistration -Layout $Layout -Manifest $Manifest)
             atualizadoEm = (Get-Date).ToString('o')
         })
+}
+
+function Get-DomusUpdateRegistration {
+    <# Para a bandeja: onde perguntar se há versão nova e que tela abrir para mostrar (ou $null, sem atualização pelo app). #>
+    param([Parameter(Mandatory)]$Layout, [Parameter(Mandatory)]$Manifest)
+    $update = Get-DomusField $Manifest 'atualizacao'
+    if (-not $update) { return $null }
+    return [pscustomobject][ordered]@{
+        api  = "http://127.0.0.1:$($Layout.Port)$($update.api)"
+        tela = "http://localhost:$($Layout.Port)$($update.tela)"
+    }
 }
 
 function Unregister-DomusApp {
@@ -1079,6 +1122,8 @@ function New-DomusInnoDefines {
         AppTestPort    = $Manifest.portaEnsaio
         AppExe         = "$($Manifest.nome).exe"
         AppHealth      = $Manifest.health
+        # vazio: o app não atualiza pelo app (sem a tela do token)
+        AppRepository  = "$(Get-DomusField (Get-DomusField $Manifest 'atualizacao') 'repositorio')"
     }
     $lines = @('; Gerado pelo installer\build.ps1 a partir do deploy\app.json: não edite.')
     foreach ($key in $defines.Keys) { $lines += "#define $key $(ConvertTo-DomusInnoString "$($defines[$key])")" }
@@ -1130,6 +1175,331 @@ function Remove-DomusOldInstallerLogs {
     if (-not (Test-Path -LiteralPath $Dir)) { return }
     Get-ChildItem -LiteralPath $Dir -File -Filter 'instalador-*.log' | Sort-Object LastWriteTime -Descending |
         Select-Object -Skip $Keep | Remove-Item -Force
+}
+
+# --- atualização pelo app (ADR-0025, item 8) ----------------------------------------------------
+# O app grava o pedido (`atualizacao\pedido.json`, só a versão) e dispara a tarefa `Atualizar`
+# (SYSTEM, sob demanda). A tarefa roda o `Invoke-DomusAppUpdate`: baixa o instalador dessa versão
+# da release, confere o SHA256, roda em silêncio, grava `atualizacao\resultado.json` e apaga o
+# download. O repositório vem do manifesto (em Program Files), nunca do pedido: o serviço escolhe só
+# qual versão publicada, não o que o SYSTEM roda.
+
+function Get-DomusAppUpdateArguments {
+    <# A linha de comando da tarefa `Atualizar`: o setup.ps1 que o instalador deixou em `setup\`. #>
+    param([Parameter(Mandatory)]$Layout)
+    $setup = Join-DomusPath $Layout.Setup 'setup.ps1'
+    return "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$setup`" -Mode AppUpdate -Root `"$($Layout.Root)`""
+}
+
+function Add-DomusTaskAce {
+    <#
+      A SDDL da tarefa com leitura e execução (GRGX) para o SID (a conta virtual do serviço), no fim
+      do DACL e antes do SACL. Se o SID já lê e executa, devolve a mesma SDDL.
+    #>
+    param([Parameter(Mandatory)][string]$Sddl, [Parameter(Mandatory)][string]$Sid)
+    foreach ($ace in [regex]::Matches($Sddl, '\(A;[^;]*;([^;]*);[^;]*;[^;]*;' + [regex]::Escape($Sid) + '\)')) {
+        $rights = $ace.Groups[1].Value
+        if ($rights -eq 'GA' -or ($rights -match 'GR' -and $rights -match 'GX') -or $rights -match '^0x') { return $Sddl }
+    }
+    $new = "(A;;GRGX;;;$Sid)"
+    if ($Sddl -notmatch 'D:') { $Sddl = 'D:' + $Sddl }
+    $sacl = $Sddl.IndexOf('S:')
+    if ($sacl -lt 0) { return $Sddl + $new }
+    return $Sddl.Substring(0, $sacl) + $new + $Sddl.Substring($sacl)
+}
+
+function Get-DomusScheduler {
+    $scheduler = New-Object -ComObject 'Schedule.Service'
+    $scheduler.Connect()
+    return $scheduler
+}
+
+function Grant-DomusTaskRun {
+    <#
+      A conta do serviço pode disparar a tarefa (`schtasks /run`): ACE no descritor dela, pelo COM do
+      Agendador (o PowerShell não tem cmdlet para isso). Verificado no ensaio da I2.
+    #>
+    param([Parameter(Mandatory)][string]$TaskPath, [Parameter(Mandatory)][string]$TaskName, [Parameter(Mandatory)][string]$Sid)
+    $task = (Get-DomusScheduler).GetFolder($TaskPath.TrimEnd('\')).GetTask($TaskName)
+    $current = $task.GetSecurityDescriptor(4)  # só o DACL
+    $updated = Add-DomusTaskAce -Sddl $current -Sid $Sid
+    if ($updated -ne $current) { $task.SetSecurityDescriptor($updated, 0) }
+}
+
+function Register-DomusTasks {
+    <#
+      Cria (ou recria) as tarefas da atualização pelo app: `Atualizar` (SYSTEM, sob demanda, até
+      30 min, uma por vez), que a conta virtual do serviço pode disparar, e `Bandeja` (o grupo
+      Usuários, na sessão de quem está logado), que reabre o ícone depois (como SYSTEM o instalador
+      não abre nada na sessão do usuário). Sem `atualizacao` no manifesto, nada.
+    #>
+    param([Parameter(Mandatory)]$Layout, [Parameter(Mandatory)]$Manifest, [Parameter(Mandatory)][string]$Account)
+    if (-not $Layout.UpdateTask) { return }
+    Write-DomusStep "Registrando as tarefas de atualização em $($Layout.TaskPath)"
+    $update = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument (Get-DomusAppUpdateArguments -Layout $Layout)
+    $system = New-ScheduledTaskPrincipal -UserId $script:SidSystem -LogonType ServiceAccount -RunLevel Highest
+    $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
+        -ExecutionTimeLimit (New-TimeSpan -Minutes 30) -MultipleInstances IgnoreNew
+    Register-ScheduledTask -TaskPath $Layout.TaskPath -TaskName $Layout.UpdateTask -Action $update -Principal $system `
+        -Settings $settings -Description "Atualiza o $($Manifest.nome) para a versão que o app mostrou." -Force | Out-Null
+    if ($Account -eq 'virtual') {
+        Grant-DomusTaskRun -TaskPath $Layout.TaskPath -TaskName $Layout.UpdateTask -Sid (Get-DomusServiceSid $Layout.ServiceId)
+    }
+
+    $tray = New-ScheduledTaskAction -Execute $Layout.TrayExe -Argument "--registro `"$($Layout.Registration)`""
+    $users = New-ScheduledTaskPrincipal -GroupId $script:SidUsers -RunLevel Limited
+    $traySettings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
+        -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew
+    Register-ScheduledTask -TaskPath $Layout.TaskPath -TaskName $Layout.TrayTask -Action $tray -Principal $users `
+        -Settings $traySettings -Description "Abre o ícone do $($Manifest.nome) na bandeja depois de atualizar pelo app." -Force | Out-Null
+}
+
+function Test-DomusTaskOwned {
+    <# A tarefa é desta instalação: a ação dela aponta para dentro desta raiz (a de um ensaio, não). #>
+    param([Parameter(Mandatory)]$Task, [Parameter(Mandatory)]$Layout)
+    foreach ($action in @($Task.Actions)) {
+        $text = "$($action.Execute) $($action.Arguments)"
+        if ($text.IndexOf($Layout.Root.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase) -ge 0) { return $true }
+    }
+    return $false
+}
+
+function Unregister-DomusTasks {
+    <# Remove as tarefas desta instalação (as de outra, com o mesmo nome, ficam) e a pasta delas, se ficar vazia. #>
+    param([Parameter(Mandatory)]$Layout)
+    if (-not $Layout.UpdateTask) { return }
+    foreach ($name in $Layout.UpdateTask, $Layout.TrayTask) {
+        $task = Get-ScheduledTask -TaskPath $Layout.TaskPath -TaskName $name -ErrorAction SilentlyContinue
+        if (-not $task) { continue }
+        if (-not (Test-DomusTaskOwned -Task $task -Layout $Layout)) {
+            Write-DomusStep "A tarefa $($Layout.TaskPath)$name é de outra instalação: fica como está."
+            continue
+        }
+        Unregister-ScheduledTask -TaskPath $Layout.TaskPath -TaskName $name -Confirm:$false
+    }
+    try {
+        $scheduler = Get-DomusScheduler
+        $folder = $scheduler.GetFolder($Layout.TaskPath.TrimEnd('\'))
+        if ($folder.GetTasks(1).Count -eq 0 -and $folder.GetFolders(0).Count -eq 0) {
+            $scheduler.GetFolder([IO.Path]::GetDirectoryName($Layout.TaskPath.TrimEnd('\'))).DeleteFolder($folder.Name, 0)
+        }
+    }
+    catch { Write-Verbose "Pasta das tarefas: $($_.Exception.Message)" }
+}
+
+function Assert-DomusNoReparsePoint {
+    <#
+      A pasta `atualizacao` é do serviço (ele grava o pedido nela), e a tarefa roda como SYSTEM: se ela
+      (ou o arquivo) virou junção ou link, a tarefa poderia ler ou gravar outro arquivo do sistema.
+      Recusa, em vez de seguir.
+    #>
+    param([Parameter(Mandatory)][string[]]$Path)
+    foreach ($item in $Path) {
+        $found = Get-Item -LiteralPath $item -Force -ErrorAction SilentlyContinue
+        if ($found -and ($found.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            throw "$item é um link ou uma junção: a atualização não segue links na pasta do serviço."
+        }
+    }
+}
+
+function Read-DomusUpdateRequest {
+    <# O pedido que o app gravou: {Version, RequestedAt} (o instante volta igual no resultado). #>
+    param([Parameter(Mandatory)]$Layout)
+    Assert-DomusNoReparsePoint $Layout.Updates, $Layout.UpdateRequest
+    if (-not (Test-Path -LiteralPath $Layout.UpdateRequest)) { throw 'o app não pediu nenhuma versão (sem o pedido.json).' }
+    $request = Get-Content -LiteralPath $Layout.UpdateRequest -Raw -Encoding UTF8 | ConvertFrom-Json
+    $version = "$(Get-DomusField $request 'versao')"
+    if (-not (ConvertTo-DomusVersion $version)) { throw "o pedido traz uma versão inválida ('$version')." }
+    return [pscustomobject]@{ Version = $version; RequestedAt = "$(Get-DomusField $request 'pedidoEm')" }
+}
+
+function Read-DomusUpdateToken {
+    <# O token fino do GitHub (`githubToken=` no atualizacao.properties de `dados`). #>
+    param([Parameter(Mandatory)]$Layout)
+    if (-not (Test-Path -LiteralPath $Layout.TokenFile)) { throw "sem o token do GitHub ($($Layout.TokenFile))." }
+    foreach ($line in (Get-Content -LiteralPath $Layout.TokenFile -Encoding UTF8)) {
+        if ("$line".TrimStart([char]0xFEFF) -match '^\s*githubToken\s*[=:]\s*(\S+)\s*$') { return $Matches[1] }
+    }
+    throw "sem githubToken em $($Layout.TokenFile)."
+}
+
+function Get-DomusGitHubHeaders([string]$Token, [string]$Accept = 'application/vnd.github+json') {
+    return @{ Authorization = "Bearer $Token"; Accept = $Accept; 'User-Agent' = 'Domus'; 'X-GitHub-Api-Version' = '2022-11-28' }
+}
+
+function Invoke-DomusGitHubApi {
+    param([Parameter(Mandatory)][string]$Url, [Parameter(Mandatory)][string]$Token)
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    return Invoke-RestMethod -Uri $Url -Headers (Get-DomusGitHubHeaders $Token) -UseBasicParsing -TimeoutSec 30
+}
+
+function Get-DomusReleaseInstaller {
+    <# Os assets do instalador e do SHA256 dele na release da versão: {Exe, Sha} (com `url` e `name`). #>
+    param([Parameter(Mandatory)][string]$Repository, [Parameter(Mandatory)][string]$Version,
+        [Parameter(Mandatory)][string]$Prefix, [Parameter(Mandatory)][string]$Token)
+    $tag = 'v' + $Version.TrimStart('v')
+    $release = Invoke-DomusGitHubApi -Url "https://api.github.com/repos/$Repository/releases/tags/$tag" -Token $Token
+    $name = "$Prefix$tag.exe"
+    $exe = @($release.assets) | Where-Object { $_.name -eq $name } | Select-Object -First 1
+    $sha = @($release.assets) | Where-Object { $_.name -eq "$name.sha256" } | Select-Object -First 1
+    if (-not $exe -or -not $sha) { throw "a release $tag não tem o $name e o $name.sha256 anexados." }
+    return [pscustomobject]@{ Exe = $exe; Sha = $sha; Tag = $tag }
+}
+
+function Save-DomusGitHubAsset {
+    <#
+      Baixa um asset de repositório privado: a API responde com um redirecionamento para um endereço
+      temporário já assinado (fora do GitHub). O token vai só na primeira requisição, sem seguir o
+      redirecionamento, e o endereço assinado é baixado sem ele: o token não sai do GitHub, e o
+      download não depende de o destino aceitar ou recusar o `Authorization` (o S3 antigo recusava).
+    #>
+    param([Parameter(Mandatory)][string]$Url, [Parameter(Mandatory)][string]$Token, [Parameter(Mandatory)][string]$Dest)
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    $request = [Net.HttpWebRequest]::Create($Url)
+    $request.AllowAutoRedirect = $false
+    $request.UserAgent = 'Domus'
+    $request.Accept = 'application/octet-stream'
+    $request.Timeout = 30000
+    $request.Headers.Add('Authorization', "Bearer $Token")
+    $request.Headers.Add('X-GitHub-Api-Version', '2022-11-28')
+    $response = $request.GetResponse()
+    try {
+        $status = [int]$response.StatusCode
+        if ($status -ge 300 -and $status -lt 400) {
+            $location = $response.Headers['Location']
+            if (-not $location) { throw "o GitHub redirecionou $Url sem dizer para onde." }
+            Invoke-DomusDownload -Url $location -Dest $Dest
+            return
+        }
+        $out = [IO.File]::Create($Dest)
+        try { $response.GetResponseStream().CopyTo($out) } finally { $out.Dispose() }
+    }
+    finally { $response.Dispose() }
+}
+
+function Get-DomusSha256FromFile {
+    <# O hash de um `.sha256` (`<hash>  <arquivo>` ou só o hash). #>
+    param([Parameter(Mandatory)][string]$Path)
+    $hash = ((Get-Content -LiteralPath $Path -Raw -Encoding UTF8).Trim() -split '\s+')[0]
+    if ($hash -notmatch '^[0-9a-fA-F]{64}$') { throw "$([IO.Path]::GetFileName($Path)) não traz um SHA256." }
+    return $hash.ToLowerInvariant()
+}
+
+function Get-DomusAppInstaller {
+    <#
+      O instalador da versão pedida em `downloads` (esvaziada antes), conferido pelo SHA256 publicado
+      ao lado. Com `-InstallerPath` (ensaio, sem publicar release), usa esse, conferido se houver o
+      `.sha256` ao lado.
+    #>
+    param([Parameter(Mandatory)]$Layout, [Parameter(Mandatory)]$Manifest, [Parameter(Mandatory)][string]$Version,
+        [string]$InstallerPath)
+    if ($InstallerPath) {
+        $exe = (Resolve-Path -LiteralPath $InstallerPath).Path
+        if (Test-Path -LiteralPath "$exe.sha256") { Assert-DomusSha256 -Path $exe -Expected (Get-DomusSha256FromFile "$exe.sha256") }
+        return $exe
+    }
+    $token = Read-DomusUpdateToken -Layout $Layout
+    $asset = Get-DomusReleaseInstaller -Repository $Layout.Repository -Version $Version -Prefix "$($Manifest.nome)-Setup-" -Token $token
+    New-DomusFolder $Layout.Downloads
+    Clear-DomusDownloads -Layout $Layout
+    $exe = Join-DomusPath $Layout.Downloads $asset.Exe.name
+    Write-DomusStep "Baixando o instalador $($asset.Tag)"
+    Save-DomusGitHubAsset -Url $asset.Sha.url -Token $token -Dest "$exe.sha256"
+    Save-DomusGitHubAsset -Url $asset.Exe.url -Token $token -Dest $exe
+    Assert-DomusSha256 -Path $exe -Expected (Get-DomusSha256FromFile "$exe.sha256")
+    return $exe
+}
+
+function Invoke-DomusInstaller {
+    <# Roda o instalador e devolve o código de saída. #>
+    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string[]]$Arguments)
+    $process = Start-Process -FilePath $Path -ArgumentList $Arguments -PassThru -WindowStyle Hidden
+    # WaitForExit, e não -Wait: o -Wait do 5.1 espera também os processos que sobram (a bandeja, o serviço)
+    $process.WaitForExit()
+    return $process.ExitCode
+}
+
+function ConvertFrom-DomusInstallerResult {
+    <# O arquivo do /RESULTFILE= do instalador: `ok|1.2.0` ou `erro|motivo`. #>
+    param([AllowEmptyString()][string]$Text)
+    $line = "$Text".Trim().TrimStart([char]0xFEFF)
+    $bar = $line.IndexOf('|')
+    if ($bar -lt 0) { return [pscustomobject]@{ Ok = $false; Text = $null } }
+    $value = $line.Substring($bar + 1).Trim()
+    return [pscustomobject]@{ Ok = ($line.Substring(0, $bar) -eq 'ok'); Text = $(if ($value) { $value } else { $null }) }
+}
+
+function Get-DomusAppUpdateInstallerArguments {
+    <# Silencioso, sem bandeja (é SYSTEM), nesta instalação (raiz, dados, serviço e porta: um ensaio atualiza o ensaio). #>
+    param([Parameter(Mandatory)]$Layout, [Parameter(Mandatory)][string]$ResultFile, [Parameter(Mandatory)][string]$Log,
+        [switch]$SimulateFailure)
+    $arguments = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/NOTRAY', "/ROOT=`"$($Layout.Root)`"",
+        "/DATAROOT=`"$($Layout.DataRoot)`"", "/SERVICEID=$($Layout.ServiceId)", "/PORT=$($Layout.Port)",
+        "/RESULTFILE=`"$ResultFile`"", "/LOG=`"$Log`"")
+    if ($SimulateFailure) { $arguments += '/SIMULATEFAILURE' }
+    return $arguments
+}
+
+function Write-DomusUpdateResult {
+    <#
+      O resultado para o app (`resultado.json`), com o instante do pedido que ele atende. A pasta é do
+      serviço: nada de seguir link (o arquivo anterior é apagado antes, e um link nele some, sem tocar o
+      destino).
+    #>
+    param([Parameter(Mandatory)]$Layout, [Parameter(Mandatory)][bool]$Ok, [string]$Version, [string]$Reason, [string]$RequestedAt)
+    Assert-DomusNoReparsePoint $Layout.Updates
+    if (Test-Path -LiteralPath $Layout.UpdateResult) { Remove-Item -LiteralPath $Layout.UpdateResult -Force }
+    Write-DomusJson $Layout.UpdateResult ([pscustomobject][ordered]@{
+            ok       = $Ok
+            versao   = $(if ($Version) { $Version } else { $null })
+            motivo   = $(if ($Reason) { $Reason } else { $null })
+            pedidoEm = $(if ($RequestedAt) { $RequestedAt } else { $null })
+            quando   = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ss.fffZ', [Globalization.CultureInfo]::InvariantCulture)
+        })
+}
+
+function Invoke-DomusAppUpdate {
+    <#
+      A tarefa `Atualizar`: a versão do pedido → instalador dela (baixado e conferido) → instalação
+      silenciosa (backup, versão nova e volta automática são do instalador) → `resultado.json` → apaga
+      o download → reabre a bandeja. Não lança: o resultado vai para o arquivo, que o app lê.
+    #>
+    param([Parameter(Mandatory)]$Layout, [Parameter(Mandatory)]$Manifest, [string]$InstallerPath, [switch]$SimulateFailure)
+    $request = $null
+    $ok = $false
+    $reason = $null
+    try {
+        try {
+            $request = Read-DomusUpdateRequest -Layout $Layout
+            $exe = Get-DomusAppInstaller -Layout $Layout -Manifest $Manifest -Version $request.Version -InstallerPath $InstallerPath
+            $tag = 'v' + $request.Version.TrimStart('v')
+            # o resultado do instalador fica em `downloads` (só administradores escrevem), não na pasta do serviço
+            New-DomusFolder $Layout.Downloads
+            $installerResult = Join-DomusPath $Layout.Downloads 'instalador.txt'
+            if (Test-Path -LiteralPath $installerResult) { Remove-Item -LiteralPath $installerResult -Force }
+            New-DomusFolder $Layout.Logs
+            $log = Join-DomusPath $Layout.Logs "update-$tag.log"
+            Write-DomusStep "Rodando o instalador $tag"
+            $code = Invoke-DomusInstaller -Path $exe -Arguments (Get-DomusAppUpdateInstallerArguments -Layout $Layout `
+                    -ResultFile $installerResult -Log $log -SimulateFailure:$SimulateFailure)
+            $text = if (Test-Path -LiteralPath $installerResult) { Get-Content -LiteralPath $installerResult -Raw -Encoding UTF8 } else { '' }
+            if (Test-Path -LiteralPath $installerResult) { Remove-Item -LiteralPath $installerResult -Force }
+            $result = ConvertFrom-DomusInstallerResult $text
+            if ($code -eq 0 -and $result.Ok) { $ok = $true }
+            elseif ($result.Text -and -not $result.Ok) { $reason = $result.Text }
+            else { $reason = "O instalador da $tag parou com o código $code. Veja $log." }
+        }
+        catch { $reason = "A atualização não começou: $($_.Exception.Message.TrimEnd('.'))." }
+    }
+    finally { Clear-DomusDownloads -Layout $Layout }
+    Write-DomusStep $(if ($ok) { "Atualizado para a $($request.Version)" } else { "Falhou: $reason" })
+    $version = if ($request) { $request.Version } else { $null }
+    $requestedAt = if ($request) { $request.RequestedAt } else { $null }
+    try { Write-DomusUpdateResult -Layout $Layout -Ok $ok -Version $version -Reason $reason -RequestedAt $requestedAt }
+    catch { Write-Warning "Não deu para gravar o resultado: $($_.Exception.Message)" }
+    try { if ($Layout.TrayTask) { Start-ScheduledTask -TaskPath $Layout.TaskPath -TaskName $Layout.TrayTask } }
+    catch { Write-Warning "Ícone da bandeja: $($_.Exception.Message)" }
+    return [pscustomobject]@{ Ok = $ok; Version = $version; Reason = $reason }
 }
 
 # --- fluxos: instalar, atualizar, voltar, desinstalar --------------------------------------------
@@ -1186,6 +1556,7 @@ function Install-DomusApp {
         Install-DomusService -Layout $Layout -Manifest $Manifest -Version $version -Account $Account -WinSWSource $WinSWSource `
             -TailnetUrl $tailscale.Url
         Grant-DomusStartStop -ServiceId $Layout.ServiceId
+        Register-DomusTasks -Layout $Layout -Manifest $Manifest -Account $Account
         Set-DomusInstallInfo -Layout $Layout -Values @{ versao = $version; anterior = $null; conta = $Account; instaladoEm = (Get-Date).ToString('o')
             tailnet = $tailscale.Url; serveByInstaller = $tailscale.ByInstaller
         }
@@ -1198,6 +1569,7 @@ function Install-DomusApp {
     if (-not $ok) {
         # desfaz o serviço e o serve para a próxima tentativa começar do zero; os dados já copiados ficam
         try { Uninstall-DomusService -Layout $Layout } catch { Write-Warning "Não foi possível remover o serviço: $($_.Exception.Message)" }
+        try { Unregister-DomusTasks -Layout $Layout } catch { Write-Warning "Não foi possível remover as tarefas: $($_.Exception.Message)" }
         try { Disable-DomusTailscaleServe -Port $Layout.Port -Info ([pscustomobject]@{ serveByInstaller = $tailscale.ByInstaller }) }
         catch { Write-Warning "Não foi possível desligar o tailscale serve: $($_.Exception.Message)" }
         if (Test-Path -LiteralPath $Layout.InstallInfo) { Remove-Item -LiteralPath $Layout.InstallInfo -Force }
@@ -1247,9 +1619,11 @@ function Update-DomusVersion {
             if (Test-Path -LiteralPath $dir) { Remove-Item -LiteralPath $dir -Recurse -Force }
             Install-DomusVersion -Layout $Layout -PackageDir $PackageDir -Version $to | Out-Null
             $copied = $true
-            Enter-DomusStage 2 $total 'Permissões e acesso pelo celular (Tailscale)'
+            Enter-DomusStage 2 $total 'Permissões, tarefas e acesso pelo celular (Tailscale)'
             # antes do Tailscale: se falhar, nada mudou (nem o serve, nem o install.json)
             Grant-DomusStartStop -ServiceId $Layout.ServiceId
+            # é assim que uma instalação de antes da atualização pelo app ganha as tarefas
+            Register-DomusTasks -Layout $Layout -Manifest $Manifest -Account $account
             $tailscale = Connect-DomusTailscale -Port $Layout.Port -Current $info -Skip:$SkipTailscale
             $tailnet = $tailscale.Url
             # gravado já: o serve independe da versão, e a volta usa o mesmo endereço
@@ -1333,6 +1707,7 @@ function Uninstall-DomusApp {
     param([Parameter(Mandatory)]$Layout, [switch]$RemoveData, [switch]$KeepRoot)
     $info = Get-DomusInstallInfo -Layout $Layout
     Uninstall-DomusService -Layout $Layout
+    try { Unregister-DomusTasks -Layout $Layout } catch { Write-Warning "Não foi possível remover as tarefas: $($_.Exception.Message)" }
     try { Disable-DomusTailscaleServe -Port $Layout.Port -Info $info }
     catch { Write-Warning "Não foi possível desligar o tailscale serve: $($_.Exception.Message)" }
     Unregister-DomusApp -Layout $Layout

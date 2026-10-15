@@ -98,7 +98,7 @@ Dependências entre contextos: `ledger` não depende de ninguém; `classificatio
 
 **Dados pessoais**
 - Nada de dado real no repositório. Os dados reais ficam em `C:\ProgramData\Domus\Cofre\dados` (o
-  Cofre instalado: banco, `pluggy.properties` e, na I3, o token do GitHub; só o serviço e os
+  Cofre instalado: banco, `pluggy.properties` e `atualizacao.properties`, o token do GitHub; só o serviço e os
   administradores leem); os de desenvolvimento, em `~/.financas/` (o original de antes da instalação
   está em `~/.financas/antes-da-instalacao/`). Credenciais do Pluggy fora do repositório
   (`PLUGGY_CLIENT_ID`/`PLUGGY_CLIENT_SECRET` ou o `pluggy.properties` ao lado do banco, com
