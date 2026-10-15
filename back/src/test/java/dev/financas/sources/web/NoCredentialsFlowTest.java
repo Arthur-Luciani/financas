@@ -31,7 +31,9 @@ class NoCredentialsFlowTest extends FlowTest {
 		Response response = api().post(null, "/api/connections/{id}/sync", id);
 
 		assertThat(response.status()).isEqualTo(409);
+		// cita o arquivo configurado (o do FlowTest; no serviço, o de ProgramData), não um caminho fixo
 		assertThat(response.body().get("message").asString()).contains("PLUGGY_CLIENT_ID")
-			.contains("pluggy.properties");
+			.contains("sem-credenciais-pluggy.properties")
+			.doesNotContain("~/.financas");
 	}
 }

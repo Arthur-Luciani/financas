@@ -16,7 +16,7 @@ import dev.financas.boot.support.FlowTest;
 
 /**
  * O Cofre sobe com a sua configuração e as suas migrações ({@code cofre.yml}, {@code db/cofre}) e
- * diz que está de pé.
+ * diz que está de pé, com a versão e a memória em uso.
  */
 class HealthFlowTest extends FlowTest {
 
@@ -38,6 +38,19 @@ class HealthFlowTest extends FlowTest {
 		// do build do Maven; rodando da IDE sem o build-info, "dev"
 		BuildProperties properties = build.getIfAvailable();
 		assertThat(health).containsEntry("version", properties == null ? "dev" : properties.getVersion());
+	}
+
+	@Test
+	void tellsTheMemoryInUse() {
+		Map<String, Object> health = client().get()
+			.uri("/api/health")
+			.retrieve()
+			.body(new ParameterizedTypeReference<>() {
+			});
+
+		// o que um hub do Domus leria (ADR-0025, item 11): heap e não heap em uso, em MB
+		assertThat(health.get("memoryMb")).isInstanceOf(Integer.class);
+		assertThat((Integer) health.get("memoryMb")).isPositive();
 	}
 
 	@Test

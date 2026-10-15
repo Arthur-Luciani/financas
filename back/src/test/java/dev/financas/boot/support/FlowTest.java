@@ -37,7 +37,7 @@ import dev.financas.boot.CofreApplication;
  */
 @SpringBootTest(classes = CofreApplication.class, webEnvironment = WebEnvironment.RANDOM_PORT,
 		properties = { CofreApplication.CONFIG, FlowTest.NO_SYNC, FlowTest.NO_CREDENTIALS_FILE, FlowTest.NO_CLIENT_ID,
-				FlowTest.NO_CLIENT_SECRET, FlowTest.NO_PLUGGY })
+				FlowTest.NO_CLIENT_SECRET, FlowTest.NO_PLUGGY, FlowTest.NO_DAILY_BACKUP })
 @DirtiesContext(classMode = ClassMode.AFTER_CLASS)
 public abstract class FlowTest {
 
@@ -56,6 +56,9 @@ public abstract class FlowTest {
 	public static final String NO_CLIENT_SECRET = "cofre.pluggy.client-secret=";
 
 	public static final String NO_PLUGGY = "cofre.pluggy.base-url=http://127.0.0.1:9";
+
+	/** Sem o backup diário do serviço (já é o padrão; explícito, como o resto do que roda sozinho). */
+	public static final String NO_DAILY_BACKUP = "cofre.backup.daily.enabled=false";
 
 	@TempDir
 	static Path dataDir;
@@ -86,6 +89,11 @@ public abstract class FlowTest {
 	/** O arquivo do banco desta classe de teste. */
 	protected static Path databaseFile() {
 		return dataDir.resolve("cofre.db");
+	}
+
+	/** A porta em que o Cofre deste teste escuta. */
+	protected int port() {
+		return port;
 	}
 
 	/** A API do Cofre, sem lançar exceção nas respostas de erro (para conferi-las). */

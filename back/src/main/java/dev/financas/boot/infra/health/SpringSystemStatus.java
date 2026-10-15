@@ -1,5 +1,7 @@
 package dev.financas.boot.infra.health;
 
+import java.lang.management.ManagementFactory;
+import java.lang.management.MemoryMXBean;
 import java.util.Optional;
 
 import org.flywaydb.core.Flyway;
@@ -12,7 +14,8 @@ import dev.financas.boot.application.health.SystemStatus;
 
 /**
  * Versão pelo {@code META-INF/build-info.properties} (goal {@code build-info} do Maven) e banco
- * pelo histórico do Flyway. Fora de um build do Maven (direto da IDE), a versão é "dev".
+ * pelo histórico do Flyway. Fora de um build do Maven (direto da IDE), a versão é "dev". A memória
+ * é a que a JVM usa no heap e fora dele (metaspace, código compilado), sem contar a reservada.
  */
 @Component
 class SpringSystemStatus implements SystemStatus {
@@ -36,5 +39,12 @@ class SpringSystemStatus implements SystemStatus {
 	public Optional<String> schemaVersion() {
 		MigrationInfo current = flyway.info().current();
 		return Optional.ofNullable(current).map(info -> info.getVersion().getVersion());
+	}
+
+	@Override
+	public long memoryMb() {
+		MemoryMXBean memory = ManagementFactory.getMemoryMXBean();
+		long bytes = memory.getHeapMemoryUsage().getUsed() + memory.getNonHeapMemoryUsage().getUsed();
+		return Math.round(bytes / (1024.0 * 1024.0));
 	}
 }

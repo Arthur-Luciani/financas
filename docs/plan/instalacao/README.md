@@ -3,7 +3,7 @@
 Trocar o `subir-financas.bat` por um Cofre instalado como o Stemma: um `.exe` que instala e atualiza,
 um serviço do Windows que sobe sem login, um ícone na bandeja e, por fim, a atualização com um toque
 no app. As decisões estão no [ADR-0025](../../adr/0025-servico-instalador-e-atualizacao.md)
-(proposto). O processo e os testes são os da reescrita
+(aceito). O processo e os testes são os da reescrita
 ([ADR-0015](../../adr/0015-reescrita-lado-a-lado-testes-e-processo.md)), em menor escala: três fases,
 cada uma numa sessão.
 
@@ -18,7 +18,7 @@ conhece o app. O que é do padrão fica marcado e vai para o repositório-modelo
 
 | Fase | Arquivo | Depende de | Status |
 |---|---|---|---|
-| I1 Serviço do Windows (por script) | [I1-servico.md](I1-servico.md) | — | ⬜ |
+| I1 Serviço do Windows (por script) | [I1-servico.md](I1-servico.md) | — | ✅ |
 | I2 Instalador e bandeja | [I2-instalador-e-bandeja.md](I2-instalador-e-bandeja.md) | I1 | ⬜ |
 | I3 Atualizar pelo app | [I3-atualizar-pelo-app.md](I3-atualizar-pelo-app.md) | I2 | ⬜ |
 

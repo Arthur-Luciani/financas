@@ -26,3 +26,6 @@ front/.angular/
 
 # jqwik (exemplos que falharam, para repetir primeiro)
 .jqwik-database
+
+# Runtime jlink e pastas das versões (installer/)
+build/

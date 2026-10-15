@@ -2,7 +2,7 @@ package dev.financas.boot.application.health;
 
 import org.springframework.stereotype.Component;
 
-/** O app está de pé: versão e banco migrado. */
+/** O app está de pé: versão, banco migrado e memória em uso. */
 @Component
 public class GetHealthUseCase {
 
@@ -13,10 +13,13 @@ public class GetHealthUseCase {
 	}
 
 	public Health get() {
-		return new Health("ok", status.version(), status.schemaVersion().orElse(null));
+		return new Health("ok", status.version(), status.schemaVersion().orElse(null), status.memoryMb());
 	}
 
-	/** @param db a última migração aplicada ao banco, {@code null} se nenhuma */
-	public record Health(String status, String version, String db) {
+	/**
+	 * @param db a última migração aplicada ao banco, {@code null} se nenhuma
+	 * @param memoryMb a memória da JVM em uso, em MB (o que um hub do Domus lê; ADR-0025, item 11)
+	 */
+	public record Health(String status, String version, String db, long memoryMb) {
 	}
 }

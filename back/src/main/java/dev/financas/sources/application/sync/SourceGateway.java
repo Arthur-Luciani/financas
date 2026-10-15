@@ -19,6 +19,9 @@ public interface SourceGateway {
 	/** A credencial da fonte está configurada (sem dizer qual é)? */
 	boolean configured();
 
+	/** Onde o usuário põe a credencial, para a mensagem de quando ela falta ("o arquivo X"). */
+	String credentialsLocation();
+
 	/** O fuso em que a fonte data as coisas: o dia do retrato sai dele. */
 	ZoneId zone();
 
