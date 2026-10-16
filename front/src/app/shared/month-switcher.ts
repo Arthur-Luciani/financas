@@ -1,18 +1,29 @@
 import { Component, computed, inject, input } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
+import { CoverageLevel } from '../api/types';
 import { OverviewStore } from '../overview/overview-store';
-import { formatPeriod } from './format';
+import { capitalize, formatPeriod, monthName } from './format';
+
+/** Quantos meses viram botao; os anteriores ficam na lista. */
+const RECENT = 6;
+
+/** Os meses de um ano na lista dos anteriores. */
+interface OlderYear {
+  year: string;
+  months: { period: string; coverage: CoverageLevel }[];
+}
 
 /**
- * Seletor dos ultimos meses com dados (sem cobertura, ponto cheio; parcial, ponto vazado), para
- * as telas por mes. Cada botao leva a `<base>/<mes>` (ex.: /mes/2026-08, /transacoes/2026-08).
+ * Seletor dos meses com dados (sem cobertura, ponto cheio; parcial, ponto vazado), para as telas
+ * por mes: os ultimos {@link RECENT} viram botoes, e os anteriores ficam numa lista por ano, para
+ * chegar a qualquer mes. Cada mes leva a `<base>/<mes>` (ex.: /mes/2026-08, /transacoes/2026-08).
  */
 @Component({
   selector: 'app-month-switcher',
   imports: [RouterLink],
   template: `
-    @if (months().length > 1) {
+    @if (all().length > 1) {
       <nav class="months">
         @for (m of months(); track m.period) {
           <a [routerLink]="[base(), m.period]" [class.on]="m.period === current()">
@@ -23,6 +34,18 @@ import { formatPeriod } from './format';
             }
             {{ label(m.period) }}
           </a>
+        }
+        @if (older().length > 0) {
+          <select class="select small older" aria-label="Meses anteriores" (change)="go($any($event.target).value)">
+            <option value="" [selected]="olderCurrent() === ''">Anteriores…</option>
+            @for (g of older(); track g.year) {
+              <optgroup [label]="g.year">
+                @for (m of g.months; track m.period) {
+                  <option [value]="m.period" [selected]="m.period === olderCurrent()">{{ olderLabel(m) }}</option>
+                }
+              </optgroup>
+            }
+          </select>
         }
       </nav>
     }
@@ -62,6 +85,11 @@ import { formatPeriod } from './format';
       border-radius: 50%;
       background: var(--warn-dot);
     }
+    .older {
+      align-self: center;
+      width: auto;
+      margin-left: 4px;
+    }
     .missing-dot.partial {
       background: transparent;
       border: 1.5px solid var(--warn-dot);
@@ -70,13 +98,48 @@ import { formatPeriod } from './format';
 })
 export class MonthSwitcher {
   private readonly overview = inject(OverviewStore);
+  private readonly router = inject(Router);
 
   /** rota base ("/mes", "/transacoes") */
   readonly base = input.required<string>();
   /** mes selecionado ("2026-08") */
   readonly current = input<string | null>(null);
 
-  /** os ultimos 6 meses (com e sem cobertura) */
-  protected readonly months = computed(() => (this.overview.overview()?.months ?? []).slice(-6));
+  /** todos os meses (com e sem cobertura), em ordem */
+  protected readonly all = computed(() => this.overview.overview()?.months ?? []);
+
+  /** os ultimos meses, em botoes */
+  protected readonly months = computed(() => this.all().slice(-RECENT));
+
+  /** os anteriores, do mais novo ao mais antigo, por ano */
+  protected readonly older = computed(() => {
+    const years: OlderYear[] = [];
+    for (const m of this.all().slice(0, -RECENT).reverse()) {
+      const year = m.period.slice(0, 4);
+      if (years.at(-1)?.year !== year) {
+        years.push({ year, months: [] });
+      }
+      years.at(-1)!.months.push(m);
+    }
+    return years;
+  });
+
+  /** o mes aberto, se for um dos anteriores; vazio se nao */
+  protected readonly olderCurrent = computed(() => {
+    const current = this.current();
+    return this.older().some((g) => g.months.some((m) => m.period === current)) ? current! : '';
+  });
+
   protected readonly label = formatPeriod;
+
+  protected olderLabel(m: { period: string; coverage: CoverageLevel }): string {
+    const name = capitalize(monthName(m.period));
+    return m.coverage === 'NONE' ? `${name} · sem dados` : m.coverage === 'PARTIAL' ? `${name} · parcial` : name;
+  }
+
+  protected go(period: string): void {
+    if (period) {
+      void this.router.navigate([this.base(), period]);
+    }
+  }
 }
