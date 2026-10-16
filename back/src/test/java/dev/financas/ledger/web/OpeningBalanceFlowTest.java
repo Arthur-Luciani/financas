@@ -100,6 +100,30 @@ class OpeningBalanceFlowTest extends LedgerFlowTest {
 	}
 
 	@Test
+	void undoingTheEntryThatRemovedTheOpeningAfterANewOneWasCreatedKeepsOnlyOne() {
+		long inter = checking("Inter");
+		anchor(inter, "2026-08-31", "-200.00").ok();
+		assertThat(openings(inter)).hasSize(1);
+
+		// o lançamento que faz a conta bater com a âncora: a abertura sai
+		long matching = record(inter, "-200.00", "2026-08-10").get("batchId").asLong();
+		assertThat(openings(inter)).isEmpty();
+		// outro lançamento: uma abertura nova, com outro id
+		record(inter, "100.00", "2026-08-12");
+		assertThat(openings(inter)).hasSize(1);
+
+		// desfazer o primeiro traz a abertura antiga de volta, e a conta fica com uma só
+		undo(matching).ok();
+
+		assertThat(openings(inter)).hasSize(1);
+		assertThat(balance(inter, "2026-08-31", "POSTED")).isEqualByComparingTo("-200.00");
+		assertThat(anchors(inter).get("anchors").get(0).get("matches").asBoolean()).isTrue();
+		record(inter, "-30.00", "2026-08-14");
+		assertThat(openings(inter)).hasSize(1);
+		assertThat(balance(inter, "2026-08-31", "POSTED")).isEqualByComparingTo("-200.00");
+	}
+
+	@Test
 	void anAnchorThatAlreadyMatchesNeedsNoOpeningBalance() {
 		long nubank = checking("Nubank");
 		record(nubank, "250.00", "2026-08-02");
