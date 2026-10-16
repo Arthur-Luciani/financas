@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.StreamSupport;
@@ -132,6 +133,23 @@ public abstract class SourcesFlowTest extends FlowTest {
 	}
 
 	/** As transações das fixtures sem as de número {@code ns}. */
+	/**
+	 * O Pluggy recria o pendente da fixture 11 efetivado, com outro id, no dia seguinte e com centavos
+	 * a mais, e o app sincroniza.
+	 */
+	protected JsonNode syncWithThePendingPostedUnderAnotherId(long connectionId) {
+		ObjectNode posted = PluggyFixtures.transaction(11);
+		posted.put("id", "7e000000-0000-4000-8000-000000000012");
+		posted.put("status", "POSTED");
+		posted.put("amount", new BigDecimal("-20.10"));
+		posted.put("date", "2026-10-09T13:00:00.000Z");
+		List<ObjectNode> now = new ArrayList<>(fixturesWithout(11));
+		now.add(posted);
+		PLUGGY.transactions(now);
+		PLUGGY.updatedAt(Instant.parse("2026-10-10T14:00:00Z"));
+		return sync(connectionId);
+	}
+
 	protected static List<ObjectNode> fixturesWithout(int... ns) {
 		return PluggyFixtures.transactions().stream().filter(tx -> {
 			for (int n : ns) {

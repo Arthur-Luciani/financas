@@ -7,9 +7,13 @@ import java.math.RoundingMode;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
@@ -30,14 +34,20 @@ import dev.financas.boot.support.FlowTest;
 import dev.financas.boot.support.TemplateDatabase;
 import dev.financas.history.application.Recorded;
 import dev.financas.history.application.UndoBatchUseCase;
+import dev.financas.ledger.application.account.AccountRepository;
 import dev.financas.ledger.application.account.CreateAccountUseCase;
 import dev.financas.ledger.application.transaction.ClassifyTransactionUseCase;
 import dev.financas.ledger.application.transaction.EditTransactionUseCase;
 import dev.financas.ledger.application.transaction.JoinTransactionsUseCase;
 import dev.financas.ledger.application.transaction.RecordTransactionUseCase;
+import dev.financas.ledger.application.transaction.SourceFactsUseCase;
 import dev.financas.ledger.application.transaction.TransactionRepository;
+import dev.financas.ledger.domain.account.Account;
 import dev.financas.ledger.domain.account.AccountClass;
 import dev.financas.ledger.domain.account.AccountType;
+import dev.financas.ledger.domain.account.SystemAccount;
+import dev.financas.ledger.domain.transaction.Entry;
+import dev.financas.ledger.domain.transaction.EntryStatus;
 import dev.financas.ledger.domain.transaction.Transaction;
 
 /**
@@ -124,6 +134,101 @@ class UndoPropertyTest {
 				coverage.check(kind, true).count(count -> count > 0);
 			}
 		});
+	}
+
+	/**
+	 * Fato e decisão não se misturam (ADR-0014): se a fonte revisa um fato (o pendente efetivado, o
+	 * valor corrigido) depois do lote, desfazê-lo leva de volta só as decisões. Desfazer e revisar
+	 * comutam: o resultado é o estado de antes com a mesma revisão, e refazer, o de depois com ela.
+	 */
+	@Property(tries = 40)
+	void undoingAfterTheSourceRevisedTheFactsTakesBackOnlyTheDecisions(@ForAll("commands") List<Command> commands,
+			@ForAll("revisions") List<Revision> revisions) {
+		UndoBatchUseCase undo = context.getBean(UndoBatchUseCase.class);
+		int next = 0;
+		for (Command command : commands) {
+			List<Transaction> before = all();
+			Optional<Long> batch = run(command, before);
+			if (batch.isEmpty()) {
+				continue;
+			}
+			List<Transaction> after = all();
+			Set<Long> older = before.stream()
+				.flatMap(tx -> tx.facts().stream())
+				.map(Entry::id)
+				.collect(Collectors.toSet());
+			List<Entry> candidates = after.stream()
+				.flatMap(tx -> tx.facts().stream())
+				.filter(fact -> older.contains(fact.id()))
+				.toList();
+			boolean revisedAny = false;
+			for (int i = 0; i < 2 && next < revisions.size() && !candidates.isEmpty(); i++) {
+				revise(revisions.get(next++), candidates);
+				revisedAny = true;
+			}
+			Statistics.label("desfeito depois da revisão").collect(revisedAny);
+			Map<Long, Entry> facts = all().stream()
+				.flatMap(tx -> tx.facts().stream())
+				.collect(Collectors.toMap(Entry::id, fact -> fact));
+
+			long undoBatch = undo.execute(batch.get());
+			assertThat(withoutCounterIds(all())).as("desfazer %s", command)
+				.isEqualTo(withoutCounterIds(revisedBy(before, facts)));
+
+			undo.execute(undoBatch);
+			assertThat(withoutCounterIds(all())).as("refazer %s", command)
+				.isEqualTo(withoutCounterIds(revisedBy(after, facts)));
+		}
+		Statistics.label("desfeito depois da revisão").coverage(coverage -> coverage.check(true).count(c -> c > 0));
+	}
+
+	@Provide
+	Arbitrary<List<Revision>> revisions() {
+		return Combinators
+			.combine(Arbitraries.integers().between(0, 1_000), Arbitraries.integers().between(1, 50_000),
+					Arbitraries.integers().between(0, 3), Arbitraries.of(EntryStatus.PENDING, EntryStatus.POSTED))
+			.as(Revision::new)
+			.list()
+			.ofMaxSize(24);
+	}
+
+	/**
+	 * A fonte revisa um fato: valor (do mesmo sinal, para o cadastro não mudar de ideia sobre a
+	 * transação), data, status e descrição.
+	 */
+	private static void revise(Revision r, List<Entry> candidates) {
+		Entry old = pick(candidates, r.pick());
+		BigDecimal amount = BigDecimal.valueOf(r.cents(), 2);
+		context.getBean(SourceFactsUseCase.class)
+			.revise(old.id(), new SourceFactsUseCase.Fact(old.amount().signum() < 0 ? amount.negate() : amount,
+					old.postedOn().plusDays(r.days()), r.status(), old.channel(), "REVISADO " + r.cents(),
+					old.counterparty()));
+	}
+
+	/** As transações com cada fato revisado como a sincronização revisa ({@link Transaction#reviseFact}). */
+	private static List<Transaction> revisedBy(List<Transaction> transactions, Map<Long, Entry> facts) {
+		Account suspense = context.getBean(AccountRepository.class).findSystem(SystemAccount.SUSPENSE);
+		List<Transaction> result = new ArrayList<>();
+		for (Transaction tx : transactions) {
+			Transaction revised = tx;
+			for (Entry fact : tx.facts()) {
+				Entry now = facts.get(fact.id());
+				if (now != null && !now.equals(fact)) {
+					revised = revised.reviseFact(fact.id(), now, suspense);
+				}
+			}
+			result.add(revised);
+		}
+		return result;
+	}
+
+	/** A contrapartida que a revisão cria só ganha id ao ser gravada. */
+	private static List<Transaction> withoutCounterIds(List<Transaction> transactions) {
+		return transactions.stream()
+			.map(tx -> new Transaction(tx.id(), tx.date(),
+					tx.entries().stream().map(e -> e.isCounter() ? e.withId(null) : e).toList(), tx.title(), tx.note(),
+					tx.extraordinary(), tx.source()))
+			.toList();
 	}
 
 	@Provide
@@ -221,6 +326,10 @@ class UndoPropertyTest {
 
 	enum Kind {
 		RECORD, MIRROR, CLASSIFY, SPLIT, JOIN, SEPARATE, EDIT
+	}
+
+	/** Uma revisão da fonte: qual fato, o novo valor em centavos, quantos dias depois e o status. */
+	record Revision(int pick, int cents, int days, EntryStatus status) {
 	}
 
 	/** Um comando e os números de que ele precisa (índices e valor em centavos). */
