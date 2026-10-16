@@ -89,8 +89,8 @@ node --test tools/*.test.mjs                # testes do verificador
   isento).
 - **No Claude Code** (`.claude/settings.json`): um hook roda o verificador antes de `git push` e antes
   de abrir um PR, e o que ele achar chega ao Claude como contexto.
-- **Por enquanto só avisa** (`--avisar`, #46). Depois de uns PRs sem falso positivo, o `--avisar` sai
-  do CI e do hook: o CI reprova e o hook nega o push ou o PR.
+- **Bloqueia** (#46): o CI reprova o PR e o hook nega o push ou o PR enquanto houver achado. O
+  `--avisar` (relata, mas sai com 0) fica só para rodar à mão.
 - Os rótulos ficam em `.github/rotulos.json` (cor e descrição); o workflow `Rótulos` os cria ou
   atualiza no GitHub quando o arquivo muda na `main`.
 
