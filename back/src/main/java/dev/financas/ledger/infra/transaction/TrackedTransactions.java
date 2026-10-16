@@ -19,6 +19,7 @@ import dev.financas.ledger.domain.account.AccountClass;
 import dev.financas.ledger.domain.account.AccountRef;
 import dev.financas.ledger.domain.account.AccountType;
 import dev.financas.ledger.domain.account.SystemAccount;
+import dev.financas.ledger.domain.balance.OpeningBalance;
 import dev.financas.ledger.domain.transaction.Channel;
 import dev.financas.ledger.domain.transaction.ClassificationSource;
 import dev.financas.ledger.domain.transaction.CounterpartyAccount;
@@ -73,6 +74,9 @@ public class TrackedTransactions implements TrackedAggregate<Transaction> {
 				throw new IllegalStateException("A conta " + id + " não existe mais: refaça antes o lote que a criou");
 			});
 		transactions.saveAll(states, removedIds);
+		states.stream()
+			.filter(OpeningBalance::isOpening)
+			.forEach(opening -> transactions.markOpeningBalance(opening.id(), opening.facts().getFirst().account().id()));
 	}
 
 	/**

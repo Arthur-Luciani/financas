@@ -6,7 +6,8 @@ status: aceito
 
 ## Status
 Aceito (2026-10-09). Generaliza o ADR-0010 para o modelo do ADR-0014; implementado na R2. O
-conflito do item 3 passou a descontar as revisões da fonte em 2026-10-16 (#34).
+conflito do item 3 passou a descontar as revisões da fonte em 2026-10-16 (#34); a troca do saldo de
+abertura do item 4 também entra nos lotes de decisão desde a mesma data (#35).
 
 ## Contexto
 O histórico do v0 (ADR-0010) guardava as decisões de uma transação em colunas
@@ -68,6 +69,12 @@ pode depender de nenhum deles (ADR-0015, item 4).
 - A âncora de saldo é fato (o saldo que o banco informou) e não é um agregado do histórico. O lote
   dela registra a troca do saldo de abertura que ela causa (sem troca, não há lote); desfazê-lo
   deixaria a âncora sem a abertura que ela pede.
+- Desde a #35 a abertura também é refeita ao fim de todo lote que mexe nos lançamentos de uma conta
+  acompanhada (lançar à mão antes da âncora, classificar como transferência, juntar, desfazer), no
+  mesmo lote e mudada no lugar (mesmo id e mesmos lançamentos). Desfazer o lote desfaz a troca; o
+  fato da abertura é tratado como os da fonte (#34) e o recálculo ao fim do desfazer o acerta, então
+  dois lotes que mexeram na abertura não se bloqueiam. O desfazer que recria uma abertura devolve a
+  marca dela (`opening_balance_of`), reconhecida pela forma (`OpeningBalance.isOpening`).
 
 ### 5. O Livro grava com JDBC direto, não com o Spring Data JDBC
 - O Spring Data JDBC apaga e reinsere a coleção filha a cada gravação; o lançamento de fato

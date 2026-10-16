@@ -153,10 +153,10 @@ class JdbcTransactionRepositoryTest {
 
 		Transaction saved = transactions.saveOpeningBalance(checking.id(), opening);
 
-		assertThat(transactions.findOpeningBalance(checking.id())).contains(saved);
-		assertThat(transactions.findOpeningBalance(savings.id())).isEmpty();
+		assertThat(transactions.findOpeningBalances(checking.id())).containsExactly(saved);
+		assertThat(transactions.findOpeningBalances(savings.id())).isEmpty();
 		transactions.delete(saved.id());
-		assertThat(transactions.findOpeningBalance(checking.id())).isEmpty();
+		assertThat(transactions.findOpeningBalances(checking.id())).isEmpty();
 	}
 
 	@Test

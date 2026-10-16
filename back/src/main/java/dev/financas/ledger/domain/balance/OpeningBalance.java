@@ -64,4 +64,33 @@ public final class OpeningBalance {
 		return Optional
 			.of(new Transaction(null, date, List.of(fact, counter), null, null, false, ClassificationSource.AUTO));
 	}
+
+	/**
+	 * A abertura nova no lugar da atual: o mesmo id e os mesmos lançamentos, com a data e os valores
+	 * da nova. O histórico vê uma mudança, não um apagar e criar, e o fato dela é revisado como os da
+	 * fonte (o desfazer não o leva de volta: a abertura é refeita pela âncora).
+	 */
+	public static Transaction inPlaceOf(Transaction current, Transaction next) {
+		requireOpening(current);
+		requireOpening(next);
+		Entry fact = next.facts().getFirst().withId(current.facts().getFirst().id());
+		Entry counter = next.counters().getFirst().withId(current.counters().getFirst().id());
+		return new Transaction(current.id(), next.date(), List.of(fact, counter), null, null, false,
+				ClassificationSource.AUTO);
+	}
+
+	/**
+	 * É uma abertura feita pelo app? Pela forma: automática, um fato e uma contrapartida em "Saldo
+	 * inicial". A transação que o usuário classificou como saldo inicial é manual e não é abertura.
+	 */
+	public static boolean isOpening(Transaction tx) {
+		return tx.source() == ClassificationSource.AUTO && tx.facts().size() == 1 && tx.counters().size() == 1
+				&& tx.counters().getFirst().account().isSystem(SystemAccount.OPENING_BALANCE);
+	}
+
+	private static void requireOpening(Transaction tx) {
+		if (!isOpening(tx)) {
+			throw new IllegalArgumentException("A transação " + tx.id() + " não é um saldo de abertura");
+		}
+	}
 }

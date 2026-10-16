@@ -5,6 +5,7 @@ import java.util.LinkedHashSet;
 import java.util.Objects;
 import java.util.Set;
 
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 import dev.financas.history.application.BatchClosing;
@@ -29,8 +30,11 @@ import dev.financas.ledger.domain.transaction.Transaction;
  * desfazer não criam fatos, então não reclassificam o que o usuário separou;</li>
  * <li>sempre, refaz a resolução gravada das transações tocadas (de todas, se o cadastro mudou).</li>
  * </ol>
+ *
+ * Antes do saldo de abertura do Livro, que confere o que a classificação lançou nas contas suas.
  */
 @Component
+@Order(0)
 public class ClassifyOnBatchClose implements BatchClosing {
 
 	private static final Set<String> CADASTRO = Set.of(ClassificationAggregates.PAYEE, ClassificationAggregates.RULE);

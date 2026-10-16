@@ -87,10 +87,10 @@ public interface TransactionRepository {
 		saveAll(List.of(), List.of(id));
 	}
 
-	/** A transação que é o saldo de abertura da conta, se houver. */
-	Optional<Transaction> findOpeningBalance(long accountId);
+	/** As transações que são o saldo de abertura da conta: nenhuma ou uma (o recálculo acerta o resto). */
+	List<Transaction> findOpeningBalances(long accountId);
 
-	/** Grava uma transação nova como o saldo de abertura da conta (a atual já foi apagada). */
+	/** Grava a transação como o saldo de abertura da conta: a nova, ou a atual mudada no lugar. */
 	Transaction saveOpeningBalance(long accountId, Transaction opening);
 
 	/** O saldo da conta no fim do dia, no sinal do livro (como {@code Balance.of}). */
