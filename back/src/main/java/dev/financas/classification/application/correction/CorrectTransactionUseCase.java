@@ -15,7 +15,6 @@ import org.springframework.transaction.annotation.Transactional;
 import dev.financas.classification.application.Labels;
 import dev.financas.classification.application.Reclassifier;
 import dev.financas.classification.application.payee.EditPayeesUseCase;
-import dev.financas.classification.application.payee.PayeeRepository;
 import dev.financas.classification.application.rule.EditRulesUseCase;
 import dev.financas.classification.application.rule.PreviewReport;
 import dev.financas.classification.application.rule.RuleRepository;
@@ -66,8 +65,6 @@ public class CorrectTransactionUseCase {
 
 	private final AccountRepository accounts;
 
-	private final PayeeRepository payees;
-
 	private final RuleRepository rules;
 
 	private final EditPayeesUseCase editPayees;
@@ -79,11 +76,10 @@ public class CorrectTransactionUseCase {
 	private final ChangeRecorder recorder;
 
 	public CorrectTransactionUseCase(TransactionRepository transactions, AccountRepository accounts,
-			PayeeRepository payees, RuleRepository rules, EditPayeesUseCase editPayees, EditRulesUseCase editRules,
-			Reclassifier reclassifier, ChangeRecorder recorder) {
+			RuleRepository rules, EditPayeesUseCase editPayees, EditRulesUseCase editRules, Reclassifier reclassifier,
+			ChangeRecorder recorder) {
 		this.transactions = transactions;
 		this.accounts = accounts;
-		this.payees = payees;
 		this.rules = rules;
 		this.editPayees = editPayees;
 		this.editRules = editRules;
@@ -224,7 +220,7 @@ public class CorrectTransactionUseCase {
 					throw new IllegalArgumentException(
 							"O padrão do favorecido não marca extraordinário: use uma regra com condição ou \"Só esta\"");
 				}
-				Payee payee = payees.save(payeeDefault(tx, command, editPayees.ensureFor(tx)));
+				Payee payee = editPayees.save(payeeDefault(tx, command, editPayees.ensureFor(tx)));
 				recorder.describe("Sempre para " + payee.label() + describeAccount(classifier, command.accountId()));
 				return transactions.save(following(command.title() != null, suspense).apply(tx));
 			}

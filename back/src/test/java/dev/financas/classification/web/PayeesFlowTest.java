@@ -92,4 +92,49 @@ class PayeesFlowTest extends ClassificationFlowTest {
 		api().put(new HashMap<>(Map.of("defaultAccountId", savings, "self", true)), "/api/payees/{id}", teodoro).ok();
 		assertThat(counterAccount(transaction(sent.get("id").asLong()))).isEqualTo(savings);
 	}
+
+	@Test
+	void joiningBringsTransactionsFromTheDefaultAccountAndIsRefused() {
+		long checking = checking("Banco Verde");
+		long savings = savings("Poupança Verde");
+		JsonNode fromChecking = pix(checking, "-30.00", "2026-09-05", "Valquíria Souza");
+		JsonNode fromSavings = pix(savings, "-40.00", "2026-09-06", "VALQUIRIA SOUZA SANTOS");
+		pix(savings, "-45.00", "2026-09-07", "VALQUIRIA S");
+		long valquiria = api().post(Map.of("transactionId", fromChecking.get("id").asLong()), "/api/payees").ok()
+			.get("payee").get("id").asLong();
+		api().put(new HashMap<>(Map.of("nickname", "Valquíria", "defaultAccountId", savings)), "/api/payees/{id}",
+				valquiria).ok();
+		long other = api().post(Map.of("transactionId", fromSavings.get("id").asLong()), "/api/payees").ok()
+			.get("payee").get("id").asLong();
+
+		var merged = api().post(Map.of("otherId", other), "/api/payees/{id}/merge", valquiria);
+		var named = api().post(Map.of("name", "VALQUIRIA S"), "/api/payees/{id}/merge", valquiria);
+
+		String refusal = "\"Poupança Verde\" é a conta das transações de Valquíria: como conta padrão, seria uma transferência para ela mesma";
+		assertThat(merged.status()).isEqualTo(400);
+		assertThat(merged.body().get("message").asString()).isEqualTo(refusal);
+		assertThat(named.status()).isEqualTo(400);
+		assertThat(named.body().get("message").asString()).isEqualTo(refusal);
+		assertThat(payees().stream().filter(p -> !p.get("id").isNull()).map(p -> p.get("id").asLong()))
+			.contains(valquiria, other);
+		assertThat(counterAccount(transaction(fromChecking.get("id").asLong()))).isEqualTo(savings);
+	}
+
+	@Test
+	void correctingByThePayeeWithTheAccountOfItsOtherTransactionsIsRefused() {
+		long checking = checking("Banco Roxo");
+		long savings = savings("Poupança Roxa");
+		JsonNode fromChecking = pix(checking, "-60.00", "2026-09-08", "Wanderley");
+		pix(savings, "-70.00", "2026-09-09", "Wanderley");
+
+		var refused = correct(fromChecking.get("id").asLong(),
+				Map.of("scope", "PAYEE", "accountId", savings, "title", "Wander"));
+
+		assertThat(refused.status()).isEqualTo(400);
+		assertThat(refused.body().get("message").asString()).isEqualTo(
+				"\"Poupança Roxa\" é a conta das transações de Wander: como conta padrão, seria uma transferência para ela mesma");
+		assertThat(pending(transaction(fromChecking.get("id").asLong()))).isTrue();
+		assertThat(payees().stream().filter(p -> p.get("name").asString().equals("Wanderley")).map(p -> p.get("id")))
+			.allMatch(JsonNode::isNull);
+	}
 }
