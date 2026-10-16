@@ -165,8 +165,8 @@ public class JdbcTransactionRepository implements TransactionRepository {
 	}
 
 	@Override
-	public Optional<Transaction> findOpeningBalance(long accountId) {
-		return load("t.opening_balance_of = :account", spec -> spec.param("account", accountId)).stream().findFirst();
+	public List<Transaction> findOpeningBalances(long accountId) {
+		return load("t.opening_balance_of = :account", spec -> spec.param("account", accountId));
 	}
 
 	@Override
@@ -180,11 +180,16 @@ public class JdbcTransactionRepository implements TransactionRepository {
 	@Override
 	public Transaction saveOpeningBalance(long accountId, Transaction opening) {
 		Transaction saved = save(opening);
+		markOpeningBalance(saved.id(), accountId);
+		return saved;
+	}
+
+	/** Marca a transação gravada como o saldo de abertura da conta (o desfazer a recria sem a marca). */
+	public void markOpeningBalance(long id, long accountId) {
 		jdbc.sql("UPDATE ledger_transaction SET opening_balance_of = :account WHERE id = :id")
 			.param("account", accountId)
-			.param("id", saved.id())
+			.param("id", id)
 			.update();
-		return saved;
 	}
 
 	@Override

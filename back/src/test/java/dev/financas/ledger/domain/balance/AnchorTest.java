@@ -249,6 +249,35 @@ class AnchorTest {
 	}
 
 	@Test
+	void theNewOpeningTakesThePlaceOfTheCurrentOne() {
+		Transaction computed = OpeningBalance.forAnchor(corrente, anchor(31, "2134.56"), august, opening).orElseThrow();
+		Transaction current = new Transaction(70L, computed.date(),
+				List.of(computed.facts().getFirst().withId(71L), computed.counters().getFirst().withId(72L)), null,
+				null, false, ClassificationSource.AUTO);
+		List<Transaction> earlier = new ArrayList<>(august);
+		earlier.add(umaPendente(corrente, "-34.56", LocalDate.of(2026, 7, 28)));
+		Transaction next = OpeningBalance.forAnchor(corrente, anchor(31, "2134.56"), earlier, opening).orElseThrow();
+
+		Transaction replaced = OpeningBalance.inPlaceOf(current, next);
+
+		assertThat(replaced.id()).isEqualTo(70L);
+		assertThat(replaced.date()).isEqualTo(LocalDate.of(2026, 7, 28));
+		assertThat(replaced.entries()).extracting(Entry::id, Entry::amount, Entry::postedOn)
+			.containsExactly(tuple(71L, valor("1269.12"), LocalDate.of(2026, 7, 28)),
+					tuple(72L, valor("-1269.12"), LocalDate.of(2026, 7, 28)));
+	}
+
+	@Test
+	void anOpeningIsRecognizedByItsShapeAndNotByTheAccountAlone() {
+		Transaction auto = OpeningBalance.forAnchor(corrente, anchor(31, "2134.56"), august, opening).orElseThrow();
+		Transaction byTheUser = umaPendente(corrente, "-300.00", day(12)).classify(opening, ClassificationSource.MANUAL);
+
+		assertThat(OpeningBalance.isOpening(auto)).isTrue();
+		assertThat(OpeningBalance.isOpening(byTheUser)).isFalse();
+		assertThat(OpeningBalance.isOpening(august.getFirst())).isFalse();
+	}
+
+	@Test
 	void openingNeedsTheOpeningBalanceAccountAndTheSameAccount() {
 		assertThatThrownBy(() -> OpeningBalance.forAnchor(corrente, anchor(31, "1.00"), august, A_CLASSIFICAR))
 			.isInstanceOf(IllegalArgumentException.class);

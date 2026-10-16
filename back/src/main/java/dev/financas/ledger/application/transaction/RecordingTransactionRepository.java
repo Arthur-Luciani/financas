@@ -60,8 +60,9 @@ public class RecordingTransactionRepository implements TransactionRepository {
 
 	@Override
 	public Transaction saveOpeningBalance(long accountId, Transaction opening) {
+		Transaction before = opening.id() == null ? null : delegate.findById(opening.id()).orElse(null);
 		Transaction saved = delegate.saveOpeningBalance(accountId, opening);
-		recorder.changed(key(saved.id()), null, saved);
+		recorder.changed(key(saved.id()), before, saved);
 		return saved;
 	}
 
@@ -91,8 +92,8 @@ public class RecordingTransactionRepository implements TransactionRepository {
 	}
 
 	@Override
-	public Optional<Transaction> findOpeningBalance(long accountId) {
-		return delegate.findOpeningBalance(accountId);
+	public List<Transaction> findOpeningBalances(long accountId) {
+		return delegate.findOpeningBalances(accountId);
 	}
 
 	@Override
