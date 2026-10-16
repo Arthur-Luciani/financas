@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.Objects;
 
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,12 +19,13 @@ import dev.financas.history.domain.UndoStep;
  * Caso de uso: desfazer um lote (ADR-0010, entrega 3; ADR-0016).
  *
  * <ol>
- * <li><b>Conflito pelo estado:</b> cada agregado do lote precisa estar exatamente como o lote o
- * deixou. Se algo mudou depois, nada é feito e a resposta lista os lotes posteriores que mexeram
- * nas mesmas coisas e ainda têm efeito ({@link UndoConflictException}): um lote desfeito e o
- * desfazer dele se anulam e ficam de fora.</li>
- * <li>Aplica os "antes" na ordem do {@link ChangeBatch#undoSteps}, num lote novo ({@code UNDO})
- * ligado ao desfeito. Os passos seguidos do mesmo tipo vão de uma vez ao
+ * <li><b>Conflito pelo estado:</b> cada agregado do lote precisa estar como o lote o deixou, fora
+ * os fatos que a fonte revisou depois ({@link TrackedAggregate#withFactsOf}). Se algo mais mudou,
+ * nada é feito e a resposta lista os lotes posteriores que mexeram nas mesmas coisas e ainda têm
+ * efeito ({@link UndoConflictException}): um lote desfeito e o desfazer dele se anulam e ficam de
+ * fora.</li>
+ * <li>Aplica os "antes" na ordem do {@link ChangeBatch#undoSteps}, com os fatos de agora, num lote
+ * novo ({@code UNDO}) ligado ao desfeito. Os passos seguidos do mesmo tipo vão de uma vez ao
  * {@link TrackedAggregate#restore}, porque juntar e separar movem fatos entre transações e o
  * meio do caminho não fecha. Desfazer o desfazer é refazer.</li>
  * </ol>
@@ -49,10 +51,13 @@ public class UndoBatchUseCase {
 		ChangeBatch batch = history.find(batchId)
 			.orElseThrow(() -> new NoSuchElementException("O lote " + batchId + " não existe"));
 		List<UndoStep> steps = batch.undoSteps();
-		List<AggregateKey> conflicts = batch.conflicts(this::current);
+		List<AggregateKey> conflicts = batch.conflicts(this::asLeft);
 		if (!conflicts.isEmpty()) {
-			throw new UndoConflictException(
-					history.laterTouching(batchId, conflicts).stream().filter(this::stillHasEffect).toList());
+			throw new UndoConflictException(history.laterTouching(batchId, conflicts)
+				.stream()
+				.filter(this::stillHasEffect)
+				.filter(later -> later.cause().undoable() || !onlyRevisedFacts(later.id(), conflicts))
+				.toList());
 		}
 		recorder.within(ChangeCause.UNDO, () -> {
 			recorder.undoing(batchId);
@@ -84,8 +89,31 @@ public class UndoBatchUseCase {
 		return undos % 2 == 0;
 	}
 
+	/**
+	 * O lote da fonte só revisou fatos nestes agregados? Então ele não é o que impede: o desfazer
+	 * passa por cima das revisões, e a lista mostra só as decisões a desfazer antes.
+	 */
+	private boolean onlyRevisedFacts(long batchId, List<AggregateKey> keys) {
+		return history.find(batchId)
+			.orElseThrow()
+			.changes()
+			.stream()
+			.filter(change -> keys.contains(change.key()))
+			.allMatch(change -> change.before() != null && change.after() != null && Objects.equals(
+					tracked.get(change.key().type()).withFactsOf(change.after(), change.before()), change.before()));
+	}
+
 	private Object current(AggregateKey key) {
 		return tracked.get(key.type()).find(key.id()).orElse(null);
+	}
+
+	/** O agregado está como o lote o deixou ({@code after}), descontadas as revisões da fonte? */
+	private boolean asLeft(AggregateKey key, Object after) {
+		Object now = current(key);
+		if (now == null || after == null) {
+			return Objects.equals(now, after);
+		}
+		return Objects.equals(tracked.get(key.type()).withFactsOf(now, after), after);
 	}
 
 	private void restore(List<UndoStep> run) {
@@ -97,7 +125,7 @@ public class UndoBatchUseCase {
 				removed.add(step.key().id());
 			}
 			else {
-				states.add(step.state());
+				states.add(aggregate.withFactsOf(step.state(), aggregate.find(step.key().id()).orElse(null)));
 			}
 		}
 		aggregate.restore(states, removed);

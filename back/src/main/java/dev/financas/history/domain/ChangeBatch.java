@@ -4,7 +4,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import java.util.function.Function;
+import java.util.function.BiPredicate;
 
 /**
  * Um lote gravado no histórico, com o antes e o depois de cada agregado que mudou.
@@ -63,11 +63,12 @@ public record ChangeBatch(long id, Instant at, ChangeCause cause, String summary
 	/**
 	 * Os agregados que não estão mais como o lote os deixou (conflito pelo estado, ADR-0010).
 	 *
-	 * @param current o estado atual de cada agregado; nulo se não existe
+	 * @param asLeft o agregado da chave está como este "depois" (nulo = não existe)? Quem chama dá o
+	 *               critério: o desfazer não conta o que a fonte revisou depois
 	 */
-	public List<AggregateKey> conflicts(Function<AggregateKey, Object> current) {
+	public List<AggregateKey> conflicts(BiPredicate<AggregateKey, Object> asLeft) {
 		return changes.stream()
-			.filter(change -> !Objects.equals(current.apply(change.key()), change.after()))
+			.filter(change -> !asLeft.test(change.key(), change.after()))
 			.map(AggregateChange::key)
 			.toList();
 	}

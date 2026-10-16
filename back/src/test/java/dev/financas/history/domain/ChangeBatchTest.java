@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import org.junit.jupiter.api.Test;
 
@@ -68,7 +69,7 @@ class ChangeBatchTest {
 				new AggregateChange(B, "b antes", null), new AggregateChange(C, null, "c criada"));
 		Map<AggregateKey, Object> now = Map.of(A, "a depois", B, "b voltou", C, "c mudou");
 
-		assertThat(batch.conflicts(now::get)).containsExactly(B, C);
+		assertThat(batch.conflicts((key, after) -> Objects.equals(now.get(key), after))).containsExactly(B, C);
 	}
 
 	@Test
@@ -77,7 +78,7 @@ class ChangeBatchTest {
 				new AggregateChange(B, "b antes", null));
 		Map<AggregateKey, Object> now = Map.of(A, "a depois");
 
-		assertThat(batch.conflicts(now::get)).isEmpty();
+		assertThat(batch.conflicts((key, after) -> Objects.equals(now.get(key), after))).isEmpty();
 	}
 
 	@Test

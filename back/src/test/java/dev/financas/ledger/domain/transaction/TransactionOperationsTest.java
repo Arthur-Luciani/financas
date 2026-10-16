@@ -15,6 +15,7 @@ import static org.assertj.core.api.Assertions.tuple;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -610,6 +611,50 @@ class TransactionOperationsTest {
 			long factId = tx.facts().getFirst().id();
 			assertThatThrownBy(() -> tx.reviseFact(factId, umFato(corrente, "-11.00", DIA), Contas.saldoInicial()))
 				.isInstanceOf(IllegalArgumentException.class);
+		}
+	}
+
+	@Nested
+	class WithFactsAsIn {
+
+		@Test
+		void takesTheRevisedFactsAndKeepsTheDecisions() {
+			Transaction pending = umaPendente(umFato(corrente, "-49.90", DIA, EntryStatus.PENDING)).withNote("pão");
+			Entry fact = pending.facts().getFirst();
+			Entry now = umFato(corrente, "-52.00", DIA.plusDays(1), EntryStatus.POSTED).withId(fact.id());
+
+			Transaction rebased = pending.withFactsAsIn(id -> id.equals(fact.id()) ? Optional.of(now) : Optional.empty(),
+					A_CLASSIFICAR);
+
+			assertThat(rebased).isEqualTo(pending.reviseFact(fact.id(), now, A_CLASSIFICAR));
+			assertThat(rebased.facts()).containsExactly(now);
+			assertThat(rebased.isPending()).isTrue();
+			assertThat(rebased.note()).isEqualTo("pão");
+		}
+
+		@Test
+		void goingBackToTheOldFactsUndoesTheRevision() {
+			Transaction split = umaPendente(corrente, "-100.00").split(
+					List.of(new Allocation(mercado, valor("60.00")), new Allocation(limpeza, valor("40.00"))),
+					ClassificationSource.MANUAL);
+			Entry fact = split.facts().getFirst();
+			Transaction revised = split.reviseFact(fact.id(), umFato(corrente, "-110.00", DIA), A_CLASSIFICAR);
+
+			Transaction back = revised.withFactsAsIn(id -> Optional.of(fact), A_CLASSIFICAR);
+
+			assertThat(back).isEqualTo(split);
+		}
+
+		@Test
+		void aFactThatIsNotThereOrDidNotChangeStays() {
+			Transaction transfer = umaPendente(corrente, "-500.00").join(umaPendente(poupanca, "500.00"),
+					ClassificationSource.MANUAL);
+			Entry out = transfer.facts().getFirst();
+
+			Transaction same = transfer.withFactsAsIn(id -> id.equals(out.id()) ? Optional.of(out) : Optional.empty(),
+					A_CLASSIFICAR);
+
+			assertThat(same).isSameAs(transfer);
 		}
 	}
 }

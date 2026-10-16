@@ -2,17 +2,12 @@ package dev.financas.sources.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
 import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.node.ObjectNode;
-
-import dev.financas.sources.infra.pluggy.PluggyFixtures;
 
 /**
  * O pendente classificado que a fonte efetiva com outro id (ADR-0014, item 10): a conciliação casa
@@ -32,18 +27,7 @@ class PendingPostedFlowTest extends SourcesFlowTest {
 		long factId = factOf(accountId, 11).get("id").asLong();
 		api().post(Map.of("accountId", lanches), "/api/transactions/{id}/classify", transactionId).ok();
 
-		// o Pluggy recria o pendente efetivado, com outro id, no dia seguinte e com centavos a mais
-		ObjectNode posted = PluggyFixtures.transaction(11);
-		posted.put("id", "7e000000-0000-4000-8000-000000000012");
-		posted.put("status", "POSTED");
-		posted.put("amount", new java.math.BigDecimal("-20.10"));
-		posted.put("date", "2026-10-09T13:00:00.000Z");
-		List<ObjectNode> now = new ArrayList<>(fixturesWithout(11));
-		now.add(posted);
-		PLUGGY.transactions(now);
-		PLUGGY.updatedAt(Instant.parse("2026-10-10T14:00:00Z"));
-
-		JsonNode result = sync(connectionId);
+		JsonNode result = syncWithThePendingPostedUnderAnotherId(connectionId);
 
 		assertThat(result.get("created").asInt()).isZero();
 		assertThat(result.get("revised").asInt()).isEqualTo(1);

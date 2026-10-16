@@ -2,8 +2,11 @@ package dev.financas.ledger.infra.transaction;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
 
 import org.springframework.stereotype.Component;
 
@@ -70,6 +73,22 @@ public class TrackedTransactions implements TrackedAggregate<Transaction> {
 				throw new IllegalStateException("A conta " + id + " não existe mais: refaça antes o lote que a criou");
 			});
 		transactions.saveAll(states, removedIds);
+	}
+
+	/**
+	 * Os fatos como estão em {@code reference} ou, se ela não os tem (o desfazer de juntar ou separar
+	 * os leva de uma transação a outra), como estão agora no Livro.
+	 */
+	@Override
+	public Transaction withFactsOf(Transaction state, Transaction reference) {
+		Map<Long, Entry> facts = new HashMap<>();
+		if (reference != null) {
+			reference.facts().forEach(fact -> facts.put(fact.id(), fact));
+		}
+		Function<Long, Optional<Entry>> current = id -> Optional.ofNullable(facts.get(id))
+			.or(() -> transactions.findByEntryId(id)
+				.flatMap(tx -> tx.facts().stream().filter(fact -> id.equals(fact.id())).findFirst()));
+		return state.withFactsAsIn(current, accounts.findSystem(SystemAccount.SUSPENSE));
 	}
 
 	@Override

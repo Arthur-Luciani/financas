@@ -29,6 +29,18 @@ public interface TrackedAggregate<T> {
 	 */
 	void restore(List<T> states, List<Long> removedIds);
 
+	/**
+	 * O estado com o que não é decisão (os fatos, que só a fonte muda, ADR-0014) como em
+	 * {@code reference}, ou como está agora se ela não o tem. O desfazer compara e restaura por aqui:
+	 * leva de volta as decisões e deixa as revisões da fonte. O padrão é o próprio estado (tudo é
+	 * decisão).
+	 *
+	 * @param reference o outro estado do mesmo agregado; nulo se ele não existe
+	 */
+	default T withFactsOf(T state, T reference) {
+		return state;
+	}
+
 	/** A fotografia do estado, em JSON. */
 	String toSnapshot(T state);
 
