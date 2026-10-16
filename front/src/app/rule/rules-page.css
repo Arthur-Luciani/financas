@@ -79,6 +79,12 @@
   min-width: 64px;
 }
 
+/* a regra sem uso aberta: o porquê provável */
+.idle-note {
+  font-size: var(--text-sm);
+  color: var(--warn-ink);
+}
+
 .new-head {
   padding: 10px 10px 0;
   font-weight: 600;
