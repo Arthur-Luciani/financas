@@ -67,4 +67,29 @@ class PayeesFlowTest extends ClassificationFlowTest {
 		assertThat(pending(transaction(b.get("id").asLong()))).isTrue();
 		assertThat(counterAccount(transaction(a.get("id").asLong()))).isEqualTo(market);
 	}
+
+	@Test
+	void theAccountOfItsOwnTransactionsIsNotADefault() {
+		long checking = checking("Banco Azul");
+		long savings = savings("Poupança Azul");
+		JsonNode sent = pix(checking, "-50.00", "2026-09-04", "Teodoro");
+		long teodoro = api().post(Map.of("transactionId", sent.get("id").asLong()), "/api/payees").ok().get("payee")
+			.get("id").asLong();
+
+		JsonNode entry = payees().stream().filter(p -> p.get("id").asLong() == teodoro).findFirst().orElseThrow();
+		assertThat(list(entry.get("factAccountIds")).stream().map(JsonNode::asLong)).containsExactly(checking);
+
+		var asDefault = api().put(new HashMap<>(Map.of("nickname", "Teodoro", "defaultAccountId", checking)),
+				"/api/payees/{id}", teodoro);
+		var asSelf = api().put(new HashMap<>(Map.of("defaultAccountId", checking, "self", true)), "/api/payees/{id}",
+				teodoro);
+		assertThat(asDefault.status()).isEqualTo(400);
+		assertThat(asDefault.body().get("message").asString()).isEqualTo(
+				"\"Banco Azul\" é a conta das transações de Teodoro: como conta padrão, seria uma transferência para ela mesma");
+		assertThat(asSelf.status()).isEqualTo(400);
+		assertThat(pending(transaction(sent.get("id").asLong()))).isTrue();
+
+		api().put(new HashMap<>(Map.of("defaultAccountId", savings, "self", true)), "/api/payees/{id}", teodoro).ok();
+		assertThat(counterAccount(transaction(sent.get("id").asLong()))).isEqualTo(savings);
+	}
 }

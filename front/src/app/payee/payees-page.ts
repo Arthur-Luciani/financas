@@ -5,7 +5,7 @@ import { Observable, map, of, switchMap } from 'rxjs';
 import { AccountStore } from '../account/account-store';
 import { ClassificationApi, PayeeChange } from '../api/classification-api';
 import { apiMessage } from '../api/errors';
-import { PayeeEntry, PayeeIdentifier, RuleEntry } from '../api/types';
+import { Account, PayeeEntry, PayeeIdentifier, RuleEntry } from '../api/types';
 import { UndoService } from '../history/undo';
 import { OverviewStore } from '../overview/overview-store';
 import { formatDayMonth, formatMoney } from '../shared/format';
@@ -106,6 +106,11 @@ export class PayeesPage {
   protected accountLabel(e: PayeeEntry): string {
     const label = e.defaultAccountId === null ? '' : this.accounts.label(e.defaultAccountId);
     return e.self ? (label ? `Sou eu · ${label}` : 'Sou eu') : label;
+  }
+
+  /** As suas contas que servem de conta padrão: não a das próprias transações (salvo a já escolhida, para aparecer). */
+  protected ownOptions(e: PayeeEntry): Account[] {
+    return this.accounts.options().own.filter((a) => !e.factAccountIds.includes(a.id) || a.id === e.defaultAccountId);
   }
 
   protected rulesOf(e: PayeeEntry): RuleEntry[] {

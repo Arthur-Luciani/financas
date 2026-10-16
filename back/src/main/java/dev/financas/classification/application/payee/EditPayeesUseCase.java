@@ -1,5 +1,6 @@
 package dev.financas.classification.application.payee;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -9,6 +10,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import dev.financas.classification.application.rule.RuleRepository;
+import dev.financas.classification.domain.classifier.Classifier;
 import dev.financas.classification.domain.payee.Payee;
 import dev.financas.classification.domain.payee.PayeeIdentifier;
 import dev.financas.classification.domain.payee.Payees;
@@ -89,9 +91,37 @@ public class EditPayeesUseCase {
 			Account account = changes.defaultAccountId() == null ? null : accounts.findExisting(changes.defaultAccountId());
 			Payee next = current.withNickname(changes.nickname());
 			next = changes.self() ? next.markSelf(account) : next.unmarkSelf().withDefaultAccount(account);
+			if (account != null && !account.isCategory()
+					&& factAccountIds(transactionsOf(current)).contains(account.id())) {
+				throw new IllegalArgumentException("\"" + account.name() + "\" é a conta das transações de " + next.label()
+						+ ": como conta padrão, seria uma transferência para ela mesma");
+			}
 			recorder.describe("Favorecido: " + next.label());
 			return payees.save(next);
 		});
+	}
+
+	/**
+	 * As contas onde estão os fatos das transações do favorecido (as de um fato só, que são as que a
+	 * conta padrão classifica): nenhuma delas serve de conta padrão.
+	 */
+	static List<Long> factAccountIds(Collection<Transaction> ofThePayee) {
+		return ofThePayee.stream()
+			.flatMap(tx -> Classifier.theFact(tx).stream())
+			.map(fact -> fact.account().id())
+			.distinct()
+			.sorted()
+			.toList();
+	}
+
+	private List<Transaction> transactionsOf(Payee payee) {
+		Payees all = payees.payees();
+		return transactions.findAll()
+			.stream()
+			.filter(tx -> all.resolve(tx.facts().getFirst().counterparty())
+				.filter(p -> p.id().equals(payee.id()))
+				.isPresent())
+			.toList();
 	}
 
 	/** Junta o outro favorecido neste: os identificadores e as regras dele passam para este. */
