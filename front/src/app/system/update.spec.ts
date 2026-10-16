@@ -24,6 +24,7 @@ function status(over: Partial<UpdateStatus> = {}): UpdateStatus {
     reason: null,
     last: null,
     tokenFile: 'C:\\ProgramData\\Domus\\Cofre\\dados\\atualizacao.properties',
+    checkedAt: null,
     ...over,
   };
 }
@@ -206,9 +207,10 @@ describe('atualizar pelo app', () => {
 describe('página Sobre', () => {
   let http: HttpTestingController;
   let el: HTMLElement;
+  let fixture: ReturnType<typeof TestBed.createComponent<AboutPage>>;
 
   function render(body: UpdateStatus): void {
-    const fixture = TestBed.createComponent(AboutPage);
+    fixture = TestBed.createComponent(AboutPage);
     el = fixture.nativeElement;
     fixture.detectChanges();
     http.expectOne(URL).flush(body);
@@ -221,6 +223,42 @@ describe('página Sobre', () => {
   });
 
   afterEach(() => http.verify());
+
+  it('verificar: "Verificando…" enquanto espera e, com versão nova, mostra ela', () => {
+    render(status({ checkedAt: new Date(Date.now() - 3 * 60_000).toISOString() }));
+    expect(el.querySelector('.checked')!.textContent).toContain('Verificado há 3 min');
+
+    const button = el.querySelector<HTMLButtonElement>('.verify button')!;
+    button.click();
+    fixture.detectChanges();
+    expect(button.textContent!.trim()).toBe('Verificando…');
+    expect(button.disabled).toBe(true);
+
+    http.expectOne({ method: 'POST', url: URL + '/verificar' }).flush(status({ ...NEW, checkedAt: new Date().toISOString() }));
+    fixture.detectChanges();
+    expect(button.textContent!.trim()).toBe('Verificar atualizações');
+    expect(el.textContent).toContain('A v1.3.0 está disponível');
+    expect(el.querySelector('.checked')!.textContent).toContain('agora há pouco');
+    expect(TestBed.inject(UpdateStore).available()).toBe('1.3.0');
+  });
+
+  it('verificar sem novidade: avisa que está na mais nova', () => {
+    render(status());
+    const show = vi.spyOn(TestBed.inject(ToastStore), 'show');
+
+    el.querySelector<HTMLButtonElement>('.verify button')!.click();
+    http.expectOne({ method: 'POST', url: URL + '/verificar' }).flush(status({ checkedAt: new Date().toISOString() }));
+    fixture.detectChanges();
+
+    expect(show).toHaveBeenCalledWith('O Cofre já está na versão mais nova');
+    expect(el.textContent).toContain('na versão mais nova');
+  });
+
+  it('desligado (desenvolvimento): sem o botão', () => {
+    render(status({ check: 'DISABLED' }));
+
+    expect(el.querySelector('.verify')).toBeNull();
+  });
 
   it('mostra a versão no ar e que está na mais nova', () => {
     render(status());

@@ -90,7 +90,8 @@ erros no formato `{code, message}`.
 | `GET` · `POST` | `/api/history` · `/api/history/{id}/undo` | Atividade · desfazer (409 com os lotes a desfazer antes) |
 | `GET` | `/api/health` | `{status, version, db, memoryMb}` |
 | `GET` | `/api/sistema/acesso` | O endereço do Cofre no Tailscale (`tailnetUrl`, ou `null`), para a página `/celular` |
-| `GET` | `/api/sistema/atualizacao` | Versão no ar, a nova (`available`) com as notas, como foi a consulta ao GitHub (`check`) e o estado de uma atualização pedida (`state`, `reason`, `last`) |
+| `GET` | `/api/sistema/atualizacao` | Versão no ar, a nova (`available`) com as notas, como foi a consulta ao GitHub (`check`) e quando (`checkedAt`), e o estado de uma atualização pedida (`state`, `reason`, `last`) |
+| `POST` | `/api/sistema/atualizacao/verificar` | Sem corpo: consulta o GitHub sem esperar o cache de 6 h (no máximo uma vez por minuto) e devolve o mesmo do `GET` |
 | `POST` | `/api/sistema/atualizacao` | `{version}`: atualiza para a versão nova que o app mostrou (202; 409 sem a tarefa, com uma em andamento ou com outra versão) |
 
 ## Instalar e usar

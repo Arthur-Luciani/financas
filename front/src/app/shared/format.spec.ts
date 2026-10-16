@@ -1,4 +1,4 @@
-import { formatBrl, formatDateTime, formatMoney, formatMoneyRaw, formatSignedBrl, maskAmounts, parseMoney } from './format';
+import { formatAgo, formatBrl, formatDateTime, formatMoney, formatMoneyRaw, formatSignedBrl, maskAmounts, parseMoney } from './format';
 import { valuesHidden } from './privacy';
 
 describe('formato de dinheiro', () => {
@@ -17,6 +17,14 @@ describe('formato de dinheiro', () => {
 
   it('data e hora de um instante, no fuso local', () => {
     expect(formatDateTime('2026-10-10T12:34:56Z')).toMatch(/^10\/10 às \d{2}:34$/);
+  });
+
+  it('há quanto tempo: minutos, horas e, depois de um dia, a data', () => {
+    const now = new Date('2026-10-16T15:00:00Z');
+    expect(formatAgo('2026-10-16T14:59:30Z', now)).toBe('agora há pouco');
+    expect(formatAgo('2026-10-16T14:57:00Z', now)).toBe('há 3 min');
+    expect(formatAgo('2026-10-16T12:10:00Z', now)).toBe('há 2 h');
+    expect(formatAgo('2026-10-14T12:34:00Z', now)).toMatch(/^em 14\/10 às \d{2}:34$/);
   });
 
   it('entende o que o usuário digita', () => {
