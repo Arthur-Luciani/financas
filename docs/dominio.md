@@ -155,7 +155,8 @@ no `openedOn` da conta quando ele vem antes, ADR-0021). `BalanceCheck` confere c
 
 **Favorecido** (`domain.payee`): o padrão de quem está do outro lado. Tem **identificadores** (documento
 só com dígitos, conta `banco|agência|número`, nomes normalizados por `CounterpartyNames.key`), cada um
-de no máximo um favorecido; apelido; **conta padrão** (uma categoria ou uma conta sua); e "sou eu" (a
+de no máximo um favorecido; apelido; **conta padrão** (uma categoria ou uma conta sua, mas não a conta
+onde estão as transações dele, que viraria transferência para ela mesma); e "sou eu" (a
 saída vira transferência para a conta dele ou para "Contas próprias não acompanhadas"). A resolução
 procura por documento, depois conta, depois nome. Nomes genéricos (`PIX MARKETPLACE`…) não identificam
 ninguém sozinhos.

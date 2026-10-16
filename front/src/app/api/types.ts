@@ -359,6 +359,8 @@ export interface PayeeEntry {
   lastDate: string | null;
   mergeSuggestions: { payeeId: number | null; name: string }[];
   ruleIds: number[];
+  /** as contas onde estão as transações dele, que não servem de conta padrão */
+  factAccountIds: number[];
 }
 
 export type JoinKind = 'TRANSFER' | 'ARRIVED' | 'REVERSAL';

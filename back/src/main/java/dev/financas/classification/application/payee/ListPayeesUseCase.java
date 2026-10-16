@@ -47,10 +47,11 @@ public class ListPayeesUseCase {
 	 * @param lastDate         a última transação; nula se nenhuma
 	 * @param mergeSuggestions outros com um nome que parece este cortado
 	 * @param ruleIds          as regras que têm este favorecido como condição, em ordem
+	 * @param factAccountIds   as contas onde estão as transações dele, que não servem de conta padrão
 	 */
 	public record Entry(Long id, String name, String nickname, Long defaultAccountId, boolean self, boolean generic,
 			List<PayeeIdentifier> identifiers, int transactionCount, BigDecimal total, LocalDate lastDate,
-			List<MergeSuggestion> mergeSuggestions, List<Long> ruleIds) {
+			List<MergeSuggestion> mergeSuggestions, List<Long> ruleIds, List<Long> factAccountIds) {
 	}
 
 	/** Juntar com outro: o favorecido ({@code payeeId}) ou o nome sem cadastro ({@code name}). */
@@ -105,11 +106,12 @@ public class ListPayeesUseCase {
 			}
 			BigDecimal total = own.stream().map(Transaction::factsTotal).reduce(Money.ZERO, BigDecimal::add);
 			LocalDate last = own.stream().map(Transaction::date).max(Comparator.naturalOrder()).orElse(null);
+			List<Long> factAccountIds = EditPayeesUseCase.factAccountIds(own);
 			Payee payee = draft.payee();
 			if (payee == null) {
 				entries.add(new Entry(null, reportedName(own, draft.key()), null, null, false,
 						CounterpartyNames.isGeneric(draft.key()), List.of(PayeeIdentifier.name(draft.key())),
-						own.size(), total, last, suggestions, List.of()));
+						own.size(), total, last, suggestions, List.of(), factAccountIds));
 			}
 			else {
 				List<Long> ruleIds = classifier.rules()
@@ -119,7 +121,7 @@ public class ListPayeesUseCase {
 					.toList();
 				entries.add(new Entry(payee.id(), payee.label(), payee.nickname(), payee.defaultAccountId(),
 						payee.self(), payee.isGeneric(), List.copyOf(payee.identifiers()), own.size(), total, last,
-						suggestions, ruleIds));
+						suggestions, ruleIds, factAccountIds));
 			}
 		}
 		entries.sort(Comparator.comparingInt(Entry::transactionCount).reversed().thenComparing(Entry::name));
