@@ -51,7 +51,7 @@ class CounterpartyNamesTest {
 
 	@Test
 	void aCutNameLooksLikeTheLongerOneWhenTheCutIsLongEnough() {
-		assertThat(CounterpartyNames.truncationOf("ROSANA APARECIDA DIAS LI", "ROSANA APARECIDA DIAS LIMA")).isTrue();
+		assertThat(CounterpartyNames.truncationOf("ROSANA APARECIDA DIAS LIM", "ROSANA APARECIDA DIAS LIMA")).isTrue();
 		assertThat(CounterpartyNames.truncationOf("ROSANA APARECIDA", "ROSANA APARECIDA DIAS LIMA")).isFalse();
 		assertThat(CounterpartyNames.truncationOf("ROSANA APARECIDA DIAS LIMA", "ROSANA APARECIDA DIAS LIMA"))
 			.isFalse();

@@ -173,7 +173,7 @@ class ClassifierTest {
 			Classifier c = classifier(List.of(), List.of(salario));
 
 			Transaction tx = pendente(
-					fato(plano.corrente, "4100.00", DIA, Channel.TED, "TED CONTA SALARIO", nome("ARTHUR LUCIANI")));
+					fato(plano.corrente, "4100.00", DIA, Channel.TED, "TED CONTA SALARIO", nome("JOAQUIM ALVES")));
 			assertThat(c.decide(tx)).contains(new Decision(plano.receitas, ClassificationSource.RULE, false, 1L));
 			assertThat(c.resolve(tx).name()).isEqualTo("Salário");
 		}
@@ -199,13 +199,13 @@ class ClassifierTest {
 	@Nested
 	class Automatic {
 
-		private final Payee eu = new Payee(5L, Set.of(PayeeIdentifier.name("ARTHUR LUCIANI")), null, null, true);
+		private final Payee eu = new Payee(5L, Set.of(PayeeIdentifier.name("JOAQUIM ALVES")), null, null, true);
 
 		@Test
 		void outflowToSelfIsATransferToOwnUntrackedAccounts() {
 			Classifier c = classifier(List.of(eu), List.of());
 
-			assertThat(c.decide(out("500.00", "Arthur Luciani")))
+			assertThat(c.decide(out("500.00", "Joaquim Alves")))
 				.contains(new Decision(plano.proprias, ClassificationSource.AUTO, false, null));
 		}
 
@@ -213,13 +213,13 @@ class ClassifierTest {
 		void outflowToSelfWithAnAccountGoesToIt() {
 			Classifier c = classifier(List.of(eu.markSelf(plano.poupanca)), List.of());
 
-			assertThat(c.decide(out("500.00", "Arthur Luciani")))
+			assertThat(c.decide(out("500.00", "Joaquim Alves")))
 				.contains(new Decision(plano.poupanca, ClassificationSource.AUTO, false, null));
 		}
 
 		@Test
 		void inflowFromSelfWithoutARuleStaysPending() {
-			assertThat(classifier(List.of(eu), List.of()).decide(in("500.00", "Arthur Luciani"))).isEmpty();
+			assertThat(classifier(List.of(eu), List.of()).decide(in("500.00", "Joaquim Alves"))).isEmpty();
 		}
 
 		@Test
@@ -351,8 +351,8 @@ class ClassifierTest {
 
 		@Test
 		void anAutoClassificationIsAlsoReapplied() {
-			Payee eu = new Payee(5L, Set.of(PayeeIdentifier.name("ARTHUR LUCIANI")), null, null, true);
-			Transaction transfer = classifier(List.of(eu), List.of()).apply(out("500.00", "Arthur Luciani"));
+			Payee eu = new Payee(5L, Set.of(PayeeIdentifier.name("JOAQUIM ALVES")), null, null, true);
+			Transaction transfer = classifier(List.of(eu), List.of()).apply(out("500.00", "Joaquim Alves"));
 			assertThat(transfer.source()).isEqualTo(ClassificationSource.AUTO);
 
 			assertThat(classifier(List.of(eu.unmarkSelf()), List.of()).apply(transfer).isPending()).isTrue();

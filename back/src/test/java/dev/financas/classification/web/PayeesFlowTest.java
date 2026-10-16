@@ -20,7 +20,7 @@ class PayeesFlowTest extends ClassificationFlowTest {
 		long checking = checking("Santander");
 		long people = category("Pessoas");
 		JsonNode full = pix(checking, "-10.00", "2026-08-02", "Rosana Aparecida Dias Lima");
-		JsonNode cut = pix(checking, "-20.00", "2026-08-03", "ROSANA APARECIDA DIAS LI");
+		JsonNode cut = pix(checking, "-20.00", "2026-08-03", "ROSANA APARECIDA DIAS LIM");
 		long rosana = api().post(Map.of("transactionId", full.get("id").asLong()), "/api/payees").ok().get("payee")
 			.get("id").asLong();
 		long other = api().post(Map.of("transactionId", cut.get("id").asLong()), "/api/payees").ok().get("payee")

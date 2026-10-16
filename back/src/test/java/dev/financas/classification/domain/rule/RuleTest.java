@@ -137,7 +137,7 @@ class RuleTest {
 		@Test
 		void descriptionChannelAndDayOfTheMonth() {
 			Entry salario = fato(corrente, "4100.00", DIA.withDayOfMonth(5), Channel.TED, "TED CONTA SALARIO",
-					nome("ARTHUR"));
+					nome("JOAQUIM"));
 			Rule rule = rule(Rule.Conditions.builder()
 				.description(new TextMatch(Op.IS, "ted conta salário"))
 				.channels(Set.of(Channel.TED))

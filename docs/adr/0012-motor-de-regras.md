@@ -17,7 +17,7 @@ Os motivos:
 
 | Caso | Exemplo real | Por que a regra de hoje não pega |
 |---|---|---|
-| Variações do mesmo estabelecimento | `AuroraVilaNova` (o favorecido Aurora existe) | a regra é do favorecido e a chave tem que ser igual; não há "contém" |
+| Variações do mesmo estabelecimento | `AuroraVilanova` (o favorecido Aurora existe) | a regra é do favorecido e a chave tem que ser igual; não há "contém" |
 | Estabelecimento novo | Uber, Ingresso.com, Doce Gelado | nada a aprender; daqui para frente só pega se a correção virar regra |
 | Genérico | PIX Marketplace (4×, 2 extraordinárias) | sem favorecido útil, e regra não marca extraordinário |
 | Pessoa | Pix para pessoas | precisa de condição de valor ou descrição (já existe) |
@@ -136,7 +136,7 @@ Determinística (sem modelo), calculada na leitura:
 - **Correção repetida:** 2 ou mais transações `MANUAL` com o mesmo favorecido e a mesma
   categoria (a atual inclusive) → "Criar regra: Aurora → Restaurantes? (pegaria N)".
 - **Nome parecido:** uma pendente cuja chave contém, ou é contida por, um nome de
-  favorecido que já tem categoria (mínimo de 5 caracteres) → "AuroraVilaNova parece
+  favorecido que já tem categoria (mínimo de 5 caracteres) → "AuroraVilanova parece
   Aurora: criar 'nome contém AURORA'?".
 - Genéricos e "sou eu" não geram sugestão. Pessoa só gera com valor igual nas duas
   transações (o futebol).
@@ -292,7 +292,7 @@ Saem `PUT /api/payees/{id}/rules` e `/rules/order` do favorecido.
 ## Entregas
 1. **Modelo** (feita). V14, `Rule` + `Classifier` com resolução por campo, migração das
    `PayeeRule`, condições novas, ação extraordinário, `rule_change` e desfazer,
-   recorrentes por `rule:{id}`, sidebar com `contém`, tipo e dia. Resolve o `AuroraVilaNova`
+   recorrentes por `rule:{id}`, sidebar com `contém`, tipo e dia. Resolve o `AuroraVilanova`
    e o "PIX Marketplace de R$ X é extraordinário". Diferenças do desenho:
    - o editor de regras da tela Favorecidos continua até a entrega 3, agora sobre as regras
      que têm o favorecido como condição (`PUT /api/payees/{id}/rules` com id edita, sem id

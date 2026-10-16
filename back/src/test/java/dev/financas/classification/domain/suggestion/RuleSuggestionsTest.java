@@ -144,10 +144,10 @@ class RuleSuggestionsTest {
 
 	@Test
 	void genericSelfAndAppClassifiedDoNotSuggest() {
-		Payee eu = new Payee(1L, Set.of(PayeeIdentifier.name("ARTHUR")), null, null, true);
-		Transaction self1 = manual("-10.00", "Arthur", plano.poupanca);
-		Transaction self2 = manual("-20.00", "Arthur", plano.poupanca);
-		Transaction self3 = pix(plano.corrente, "-30.00", "Arthur");
+		Payee eu = new Payee(1L, Set.of(PayeeIdentifier.name("JOAQUIM")), null, null, true);
+		Transaction self1 = manual("-10.00", "Joaquim", plano.poupanca);
+		Transaction self2 = manual("-20.00", "Joaquim", plano.poupanca);
+		Transaction self3 = pix(plano.corrente, "-30.00", "Joaquim");
 		assertThat(RuleSuggestions.forTransaction(self3, List.of(self1, self2, self3), classifier(eu), Set.of()))
 			.isEmpty();
 
