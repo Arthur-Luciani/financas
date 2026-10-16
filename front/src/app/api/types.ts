@@ -438,6 +438,9 @@ export interface MonthLine {
   extraordinary: boolean;
   /** algum fato ainda pendente na fonte */
   provisional: boolean;
+  note: string | null;
+  /** o meio do lançamento de fato; null se lançado sem */
+  channel: Channel | null;
 }
 
 export interface MonthPart {
@@ -565,6 +568,8 @@ export interface Trends {
 export interface RecurringItem {
   groupKey: string;
   name: string;
+  /** a categoria da ocorrência mais recente; null se pendente */
+  categoryId: number | null;
   latestTransactionId: number | null;
   typicalAmount: number;
   months: string[];

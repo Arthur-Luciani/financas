@@ -34,7 +34,7 @@ class RecurringDetectorTest {
 	}
 
 	private RecurringCandidate tx(String date, String key, String amount, Channel channel) {
-		return new RecurringCandidate(++ids, LocalDate.parse(date), new BigDecimal(amount), key, key, channel);
+		return new RecurringCandidate(++ids, LocalDate.parse(date), new BigDecimal(amount), key, key, channel, null);
 	}
 
 	@Test

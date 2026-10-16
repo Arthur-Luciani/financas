@@ -2,6 +2,7 @@ package dev.financas.insights.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
@@ -71,6 +72,34 @@ class MonthFlowTest extends InsightsFlowTest {
 		assertThat(september.get("coverage").asString()).isEqualTo("COVERED");
 		assertThat(september.get("spent").get("total").decimalValue()).isEqualByComparingTo("10.00");
 		assertThat(month("2026-07").get("coverage").asString()).isEqualTo("NONE");
+	}
+
+	@Test
+	void aLineShowsTheNoteAndTheChannel() {
+		long santander = checking("Banco Lilás");
+		long mercado = category("Feira");
+		long debit = api().post(Map.of("accountId", santander, "amount", "-80.00", "postedOn", "2026-05-04", "channel",
+				"DEBIT", "description", "COMPRA CARTAO", "counterAccountId", mercado), "/api/transactions")
+			.ok()
+			.get("transaction")
+			.get("id")
+			.asLong();
+		api().patch(Map.of("note", "churrasco"), "/api/transactions/{id}", debit).ok();
+		long manual = api().post(Map.of("accountId", santander, "amount", "-12.00", "postedOn", "2026-05-06",
+				"description", "FEIRINHA", "counterAccountId", mercado), "/api/transactions")
+			.ok()
+			.get("transaction")
+			.get("id")
+			.asLong();
+
+		List<JsonNode> lines = list(group(month("2026-05").get("spending"), mercado).get("parts").get(0).get("lines"));
+
+		JsonNode noted = lines.stream().filter(l -> l.get("transactionId").asLong() == debit).findFirst().orElseThrow();
+		assertThat(noted.get("note").asString()).isEqualTo("churrasco");
+		assertThat(noted.get("channel").asString()).isEqualTo("DEBIT");
+		JsonNode plain = lines.stream().filter(l -> l.get("transactionId").asLong() == manual).findFirst().orElseThrow();
+		assertThat(plain.get("note").isNull()).isTrue();
+		assertThat(plain.get("channel").isNull()).isTrue();
 	}
 
 	@Test

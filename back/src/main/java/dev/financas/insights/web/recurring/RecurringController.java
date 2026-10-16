@@ -73,11 +73,12 @@ class RecurringController {
 	 *
 	 * @param groupKey      a identidade (o que vai no "não é recorrente")
 	 * @param name          o nome da ocorrência mais recente
+	 * @param categoryId    a categoria da ocorrência mais recente; nula se pendente
 	 * @param confident     falso com só dois meses ("provável")
 	 * @param paidAmount    quanto saiu no mês de referência; nulo se não apareceu
 	 * @param occurrences   as ocorrências, por data
 	 */
-	record Item(String groupKey, String name, Long latestTransactionId, BigDecimal typicalAmount,
+	record Item(String groupKey, String name, Long categoryId, Long latestTransactionId, BigDecimal typicalAmount,
 			List<YearMonth> months, boolean confident, BigDecimal paidAmount, LocalDate paidOn,
 			List<Occurrence> occurrences) {
 
@@ -86,7 +87,8 @@ class RecurringController {
 		}
 
 		static Item of(RecurringPayment payment, BigDecimal paidAmount, LocalDate paidOn) {
-			return new Item(payment.groupKey(), payment.latest().name(), payment.latest().transactionId(),
+			return new Item(payment.groupKey(), payment.latest().name(), payment.latest().categoryId(),
+					payment.latest().transactionId(),
 					payment.typicalAmount(), payment.months(), payment.confident(), paidAmount, paidOn,
 					payment.occurrences().stream().map(Occurrence::of).toList());
 		}

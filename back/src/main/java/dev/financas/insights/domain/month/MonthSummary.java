@@ -109,7 +109,8 @@ public record MonthSummary(YearMonth period, Totals spent, BigDecimal income, Bi
 	}
 
 	private static MonthLine line(Transaction tx, BigDecimal amount, Map<Long, String> names, boolean provisional) {
-		return new MonthLine(tx.id(), tx.date(), nameOf(tx, names), Money.of(amount), tx.extraordinary(), provisional);
+		return new MonthLine(tx.id(), tx.date(), nameOf(tx, names), Money.of(amount), tx.extraordinary(), provisional,
+				tx.note(), tx.facts().isEmpty() ? null : tx.facts().getFirst().channel());
 	}
 
 	/** O nome resolvido; sem ele, o nome dado, a contraparte informada ou a descrição. */
