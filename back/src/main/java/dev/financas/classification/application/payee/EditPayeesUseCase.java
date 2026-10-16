@@ -91,14 +91,29 @@ public class EditPayeesUseCase {
 			Account account = changes.defaultAccountId() == null ? null : accounts.findExisting(changes.defaultAccountId());
 			Payee next = current.withNickname(changes.nickname());
 			next = changes.self() ? next.markSelf(account) : next.unmarkSelf().withDefaultAccount(account);
-			if (account != null && !account.isCategory()
-					&& factAccountIds(transactionsOf(current)).contains(account.id())) {
-				throw new IllegalArgumentException("\"" + account.name() + "\" é a conta das transações de " + next.label()
-						+ ": como conta padrão, seria uma transferência para ela mesma");
-			}
 			recorder.describe("Favorecido: " + next.label());
-			return payees.save(next);
+			return save(next);
 		});
+	}
+
+	/**
+	 * Grava o favorecido e confere a conta padrão contra as transações que ele tem com o cadastro já
+	 * gravado (juntar e acrescentar nome trazem transações novas). Precisa estar numa transação, que a
+	 * recusa desfaz.
+	 *
+	 * @throws IllegalArgumentException se a conta padrão é a conta das transações dele
+	 */
+	public Payee save(Payee payee) {
+		Payee saved = payees.save(payee);
+		if (saved.defaultAccountId() == null) {
+			return saved;
+		}
+		Account account = accounts.findExisting(saved.defaultAccountId());
+		if (!account.isCategory() && factAccountIds(transactionsOf(saved)).contains(account.id())) {
+			throw new IllegalArgumentException("\"" + account.name() + "\" é a conta das transações de " + saved.label()
+					+ ": como conta padrão, seria uma transferência para ela mesma");
+		}
+		return saved;
 	}
 
 	/**
@@ -140,7 +155,7 @@ public class EditPayeesUseCase {
 				}
 			}
 			payees.delete(otherId);
-			return payees.save(payee.merge(other));
+			return save(payee.merge(other));
 		});
 	}
 
@@ -152,7 +167,7 @@ public class EditPayeesUseCase {
 			PayeeIdentifier identifier = PayeeIdentifier.name(name);
 			payees.payees().requireAvailable(identifier, id);
 			recorder.describe("Juntar " + identifier.value() + " em " + payee.label());
-			return payees.save(payee.withIdentifier(identifier));
+			return save(payee.withIdentifier(identifier));
 		});
 	}
 
