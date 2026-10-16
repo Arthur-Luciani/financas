@@ -7,7 +7,7 @@ status: aceito
 ## Status
 Aceito (2026-09-29). Substitui a navegação "Importar → Revisar → Mês" do primeiro protótipo.
 
-**Depois do corte (v1.0.0, 2026-10-12):** A casca continua; o "a importar" do "A fazer" saiu com o PDF, e os meses vêm da cobertura (ADR-0019, ADR-0020).
+**Depois do corte (v1.0.0, 2026-10-12):** A casca continua; o "a importar" do "A fazer" saiu com o PDF, e os meses vêm da cobertura (ADR-0019, ADR-0020). Com mais de 3 meses a revisar, o "A fazer" mostra só os 3 mais recentes e um "ver todos" que abre os outros no lugar (#37).
 
 ## Contexto
 A primeira versão foi organizada em volta do fluxo de fechamento do mês: a barra lateral

@@ -3,7 +3,8 @@ import { formatBrl, formatDayMonth, formatSignedBrl, monthName } from '../shared
 
 /** Um item do "A fazer" da casca: o que mostrar e para onde ir. */
 export interface TodoItem {
-  kind: 'review' | 'stale' | 'divergence' | 'connection';
+  /** `more`: abre ou fecha os meses a revisar escondidos ({@link withRecentReviews}) */
+  kind: 'review' | 'stale' | 'divergence' | 'connection' | 'more';
   key: string;
   label: string;
   /** a dica ao passar o mouse */
@@ -67,4 +68,33 @@ export function todoItems(overview: Overview, connections: Connection[], current
       route: ['/conexoes'],
     }));
   return [...review, ...stale, ...divergences, ...problems];
+}
+
+/** Quantos meses a revisar o "A fazer" mostra fechado. */
+export const RECENT_REVIEWS = 3;
+
+/**
+ * Com mais de {@link RECENT_REVIEWS} meses a revisar, fechado, só os mais recentes e um "ver todos"
+ * no lugar dos outros, para o "A fazer" não crescer sem limite; aberto, todos e um "ver só os
+ * recentes". Os outros itens ficam como estão.
+ */
+export function withRecentReviews(items: TodoItem[], showAll: boolean): TodoItem[] {
+  const reviews = items.filter((i) => i.kind === 'review');
+  if (reviews.length <= RECENT_REVIEWS) {
+    return items;
+  }
+  const hidden = reviews.slice(0, reviews.length - RECENT_REVIEWS);
+  const hiddenCount = hidden.reduce((sum, i) => sum + i.count, 0);
+  const toggle: TodoItem = {
+    kind: 'more',
+    key: 'review-more',
+    label: showAll ? `Ver só os ${RECENT_REVIEWS} recentes` : `Ver todos os ${reviews.length} meses`,
+    title: showAll
+      ? ''
+      : `Mais ${hidden.length} ${hidden.length === 1 ? 'mês' : 'meses'} com ${hiddenCount} ${hiddenCount === 1 ? 'transação' : 'transações'} a revisar`,
+    count: 0,
+    route: [],
+  };
+  const shown = showAll ? reviews : reviews.slice(-RECENT_REVIEWS);
+  return [...shown, toggle, ...items.filter((i) => i.kind !== 'review')];
 }
