@@ -4,7 +4,7 @@ import { forkJoin } from 'rxjs';
 import { InsightsApi } from '../api/insights-api';
 import { SourcesApi } from '../api/sources-api';
 import { Connection, CoverageLevel, Overview } from '../api/types';
-import { todoItems } from './todo';
+import { todoItems, withRecentReviews } from './todo';
 
 /**
  * A visão geral usada pela casca ("A fazer", seletor de meses) e pelas telas que abrem no último
@@ -24,9 +24,12 @@ export class OverviewStore {
   /** O último mês com dado (onde o Mês, as Transações e os Recorrentes abrem). */
   readonly lastMonth = computed(() => this.overview()?.lastMonth ?? null);
 
+  /** o "A fazer" com todos os meses a revisar, não só os recentes */
+  readonly allReviews = signal(false);
+
   readonly todo = computed(() => {
     const o = this.overview();
-    return o ? todoItems(o, this.connections(), new Date().getFullYear()) : [];
+    return o ? withRecentReviews(todoItems(o, this.connections(), new Date().getFullYear()), this.allReviews()) : [];
   });
 
   readonly allClear = computed(() => this.loaded() && this.todo().length === 0);

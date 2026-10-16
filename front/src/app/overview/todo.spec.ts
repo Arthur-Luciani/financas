@@ -1,5 +1,5 @@
 import { Connection, Overview } from '../api/types';
-import { todoItems } from './todo';
+import { TodoItem, todoItems, withRecentReviews } from './todo';
 
 function overview(over: Partial<Overview> = {}): Overview {
   return { months: [], lastMonth: '2026-09', toReview: [], stale: [], divergences: [], ...over };
@@ -105,5 +105,45 @@ describe('A fazer', () => {
     );
 
     expect(items.map((i) => i.kind)).toEqual(['review', 'stale', 'divergence', 'connection']);
+  });
+
+  describe('com muitos meses a revisar', () => {
+    const months = ['2026-02', '2026-03', '2026-04', '2026-05', '2026-06'];
+    const items = (): TodoItem[] =>
+      todoItems(
+        overview({
+          toReview: months.map((period, i) => ({ period, count: i + 1, outflow: 10 })),
+          stale: [{ accountId: 7, name: 'Poupança', since: null }],
+        }),
+        [],
+        2026,
+      );
+
+    it('mostra só os 3 mais recentes e o "ver todos" com os escondidos; o resto fica', () => {
+      const shown = withRecentReviews(items(), false);
+
+      expect(shown.map((i) => i.label)).toEqual([
+        'Revisar abril',
+        'Revisar maio',
+        'Revisar junho',
+        'Ver todos os 5 meses',
+        'Poupança nunca conferida',
+      ]);
+      expect(shown[3]).toMatchObject({ kind: 'more', title: 'Mais 2 meses com 3 transações a revisar' });
+    });
+
+    it('aberto, mostra todos e o "ver só os recentes"', () => {
+      const shown = withRecentReviews(items(), true);
+
+      expect(shown.filter((i) => i.kind === 'review').length).toBe(5);
+      expect(shown[5]).toMatchObject({ kind: 'more', label: 'Ver só os 3 recentes' });
+      expect(shown.at(-1)!.label).toBe('Poupança nunca conferida');
+    });
+
+    it('com até 3 meses, nada muda', () => {
+      const three = todoItems(overview({ toReview: months.slice(0, 3).map((period) => ({ period, count: 1, outflow: 10 })) }), [], 2026);
+
+      expect(withRecentReviews(three, false)).toEqual(three);
+    });
   });
 });

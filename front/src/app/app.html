@@ -28,14 +28,18 @@
       <div class="todo">
         <div class="nav-title">A fazer</div>
         @for (t of overview.todo(); track t.key) {
-          <button class="task" [class.task-review]="t.kind === 'review'" [title]="t.title" (click)="openTask(t)">
-            <span>{{ t.label }}</span>
-            @if (t.kind === 'review') {
-              <span class="badge">{{ t.count }}</span>
-            } @else {
-              <span class="dot"></span>
-            }
-          </button>
+          @if (t.kind === 'more') {
+            <button class="task-more" [title]="t.title" (click)="openTask(t)">{{ t.label }}</button>
+          } @else {
+            <button class="task" [class.task-review]="t.kind === 'review'" [title]="t.title" (click)="openTask(t)">
+              <span>{{ t.label }}</span>
+              @if (t.kind === 'review') {
+                <span class="badge">{{ t.count }}</span>
+              } @else {
+                <span class="dot"></span>
+              }
+            </button>
+          }
         }
         @if (overview.allClear()) {
           <div class="clear">Nada pendente ✓</div>

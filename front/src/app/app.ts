@@ -73,6 +73,10 @@ export class App {
   }
 
   protected openTask(task: TodoItem): void {
+    if (task.kind === 'more') {
+      this.overview.allReviews.update((all) => !all);
+      return;
+    }
     void this.router.navigate(task.route);
   }
 }

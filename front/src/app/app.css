@@ -167,6 +167,23 @@
   background: var(--warn-dot);
 }
 
+/* abre ou fecha os meses a revisar mais antigos */
+.task-more {
+  align-self: flex-start;
+  padding: 2px 12px;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.task-more:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
 .clear {
   padding: 6px 12px;
   font-size: 13px;
