@@ -7,7 +7,9 @@ import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 
 import dev.financas.ledger.domain.Money;
 import dev.financas.ledger.domain.account.Account;
@@ -288,6 +290,26 @@ public record Transaction(Long id, LocalDate date, List<Entry> entries, String t
 			}
 		}
 		return new Transaction(id, date, withCounterStatus(concat(facts, counters)), title, note, extraordinary, source);
+	}
+
+	/**
+	 * A transação com os fatos como {@code current} os dá (pelo id do lançamento), cada diferença
+	 * aplicada como {@link #reviseFact}: as decisões ficam. Desfazer uma decisão depois de a fonte
+	 * revisar o fato leva de volta só a decisão (ADR-0014: fato e decisão não se misturam). O fato que
+	 * {@code current} não dá fica como está; a mesma instância se nenhum muda.
+	 */
+	public Transaction withFactsAsIn(Function<Long, Optional<Entry>> current, Account suspense) {
+		Transaction result = this;
+		for (Entry fact : facts()) {
+			if (fact.id() == null) {
+				continue;
+			}
+			Optional<Entry> now = current.apply(fact.id());
+			if (now.isPresent() && !now.get().equals(fact)) {
+				result = result.reviseFact(fact.id(), now.get(), suspense);
+			}
+		}
+		return result;
 	}
 
 	/** Sem as contrapartidas que um fato da mesma conta e do mesmo valor substitui. */

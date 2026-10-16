@@ -5,7 +5,8 @@ status: aceito
 # ADR-0016: Histórico genérico por fotografia
 
 ## Status
-Aceito (2026-10-09). Generaliza o ADR-0010 para o modelo do ADR-0014; implementado na R2.
+Aceito (2026-10-09). Generaliza o ADR-0010 para o modelo do ADR-0014; implementado na R2. O
+conflito do item 3 passou a descontar as revisões da fonte em 2026-10-16 (#34).
 
 ## Contexto
 O histórico do v0 (ADR-0010) guardava as decisões de uma transação em colunas
@@ -45,6 +46,12 @@ pode depender de nenhum deles (ADR-0015, item 4).
 ### 3. Desfazer pelo estado, aplicando por tipo e de uma vez
 - Conflito pelo estado, como no ADR-0010: cada agregado do lote tem de estar igual ao "depois".
   Senão, 409 com os lotes posteriores que tocaram os mesmos agregados.
+- Fora os fatos (#34): a sincronização que só revisa um fato (o pendente efetivado, o valor
+  corrigido) não bloqueia o desfazer das decisões anteriores. O agregado diz o que é fato
+  (`TrackedAggregate.withFactsOf`; na transação, os lançamentos de fato, revisados como na
+  `reviseFact`): o conflito compara o estado de agora com os fatos do "depois", e o desfazer
+  aplica o "antes" sobre os fatos de agora. Desfazer e revisar comutam (propriedade no
+  `UndoPropertyTest`). O lote da fonte que só revisou fatos não aparece entre os que bloqueiam.
 - A ordem é do domínio (`ChangeBatch.undoSteps`): recria os apagados, volta os alterados, apaga os
   criados (na ordem inversa). Os passos seguidos do mesmo tipo vão juntos ao `restore`, porque
   juntar e separar movem fatos entre transações e o meio do caminho não fecha (uma transação sem

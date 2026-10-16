@@ -219,7 +219,8 @@ contextos registram os seus tipos (`TrackedAggregate`: transação, conta, favor
 | `SYNC`, `ANCHOR` (fatos da fonte) | não |
 
 Desfazer confere o estado (cada agregado tem de estar como o lote deixou; senão, 409 com os lotes que
-mexeram depois), grava um lote novo (`UNDO`) e desfazer o desfazer é refazer.
+mexeram depois), grava um lote novo (`UNDO`) e desfazer o desfazer é refazer. Os fatos que a fonte
+revisou depois não contam: o desfazer leva de volta as decisões e deixa os fatos como estão.
 
 ---
 
