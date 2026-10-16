@@ -74,7 +74,9 @@ pode depender de nenhum deles (ADR-0015, item 4).
   mesmo lote e mudada no lugar (mesmo id e mesmos lançamentos). Desfazer o lote desfaz a troca; o
   fato da abertura é tratado como os da fonte (#34) e o recálculo ao fim do desfazer o acerta, então
   dois lotes que mexeram na abertura não se bloqueiam. O desfazer que recria uma abertura devolve a
-  marca dela (`opening_balance_of`), reconhecida pela forma (`OpeningBalance.isOpening`).
+  marca dela (`opening_balance_of`), reconhecida pela forma (`OpeningBalance.isOpening`), se a conta não
+  tem outra: a marca é uma por conta, e a abertura apagada que volta depois de outra criada (#77) fica
+  sem ela. O recálculo reconhece as aberturas pela marca e pela forma e fica com uma só, a marcada.
 
 ### 5. O Livro grava com JDBC direto, não com o Spring Data JDBC
 - O Spring Data JDBC apaga e reinsere a coleção filha a cada gravação; o lançamento de fato

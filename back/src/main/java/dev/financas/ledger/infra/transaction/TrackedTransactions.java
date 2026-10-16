@@ -74,9 +74,14 @@ public class TrackedTransactions implements TrackedAggregate<Transaction> {
 				throw new IllegalStateException("A conta " + id + " não existe mais: refaça antes o lote que a criou");
 			});
 		transactions.saveAll(states, removedIds);
-		states.stream()
-			.filter(OpeningBalance::isOpening)
-			.forEach(opening -> transactions.markOpeningBalance(opening.id(), opening.facts().getFirst().account().id()));
+		// a marca é uma por conta: se a conta já tem outra abertura (criada depois da que volta), a que
+		// volta fica sem ela, e o recálculo no fim do lote fica com uma só
+		states.stream().filter(OpeningBalance::isOpening).forEach(opening -> {
+			long accountId = opening.facts().getFirst().account().id();
+			if (transactions.findOpeningBalances(accountId).isEmpty()) {
+				transactions.markOpeningBalance(opening.id(), accountId);
+			}
+		});
 	}
 
 	/**

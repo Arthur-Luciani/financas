@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.springframework.stereotype.Component;
 
@@ -39,19 +40,22 @@ public class OpeningBalances {
 	/**
 	 * Refaz a abertura: a atual muda no lugar (mesmo id e mesmos lançamentos), é criada se falta ou
 	 * apagada se os lançamentos já batem com a âncora. Sem âncora, nada. Se a conta tem mais de uma
-	 * abertura (o desfazer de um lote que a apagou, depois de outro que a criou), fica uma só.
+	 * abertura (o desfazer de um lote que a apagou, depois de outro que a criou, a traz de volta sem a
+	 * marca, que é uma por conta), fica uma só: a marcada.
 	 */
 	public void refresh(Account account) {
 		List<BalanceAssertion> all = anchors.findByAccount(account.id());
 		if (all.isEmpty()) {
 			return;
 		}
-		List<Transaction> openings = transactions.findOpeningBalances(account.id());
-		Set<Long> openingIds = openings.stream().map(Transaction::id).collect(Collectors.toSet());
-		List<Transaction> others = transactions.findByAccount(account.id())
-			.stream()
-			.filter(tx -> !openingIds.contains(tx.id()))
+		List<Transaction> marked = transactions.findOpeningBalances(account.id());
+		Set<Long> markedIds = marked.stream().map(Transaction::id).collect(Collectors.toSet());
+		List<Transaction> ofAccount = transactions.findByAccount(account.id());
+		List<Transaction> openings = Stream
+			.concat(marked.stream(), ofAccount.stream().filter(tx -> !markedIds.contains(tx.id()) && OpeningBalance.isOpening(tx)))
 			.toList();
+		Set<Long> openingIds = openings.stream().map(Transaction::id).collect(Collectors.toSet());
+		List<Transaction> others = ofAccount.stream().filter(tx -> !openingIds.contains(tx.id())).toList();
 		Optional<Transaction> next = OpeningBalance.forAnchor(account, all.getFirst(), others,
 				accounts.findSystem(SystemAccount.OPENING_BALANCE));
 		Optional<Transaction> current = openings.stream().findFirst();
@@ -62,7 +66,7 @@ public class OpeningBalances {
 		else if (current.isEmpty()) {
 			transactions.saveOpeningBalance(account.id(), next.get());
 		}
-		else if (!sameOpening(current.get(), next.get())) {
+		else if (!markedIds.contains(current.get().id()) || !sameOpening(current.get(), next.get())) {
 			transactions.saveOpeningBalance(account.id(), OpeningBalance.inPlaceOf(current.get(), next.get()));
 		}
 	}
