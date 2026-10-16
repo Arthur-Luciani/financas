@@ -29,19 +29,35 @@ interface PayeeOption {
   generic: boolean;
 }
 
-type Filter = 'all' | 'on' | 'off';
+type Filter = 'all' | 'on' | 'off' | 'idle';
 
 /** "nova" = o editor de uma regra nova; um numero = a regra aberta. */
 type Open = 'new' | number | null;
 
 const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
+/** Os meses (com o atual) em que alguma transação precisa ter seguido a regra para ela contar como em uso. */
+export const IDLE_MONTHS = 3;
+
+/**
+ * Ligada e sem nenhuma transação que a siga nos últimos {@link IDLE_MONTHS} meses: quebrada (a
+ * condição não casa mais com o que o banco manda), coberta por outra acima ou só sem uso.
+ */
+export function isIdle(e: RuleEntry, today: Date): boolean {
+  if (e.rule.enabled === false) return false;
+  if (!e.lastMonth) return true;
+  const [year, month] = e.lastMonth.split('-').map(Number);
+  const age = (today.getFullYear() - year) * 12 + today.getMonth() + 1 - month;
+  return age >= IDLE_MONTHS;
+}
+
 /**
  * Tela Regras (ADR-0012, item 6): todas as regras em ordem de prioridade (a primeira que define um
  * campo vale), cada uma em prosa, com quantas transações a seguem e o último mês. Dá para
  * reordenar, ligar e desligar, editar (com a prévia do que muda) e excluir (a prévia diz o que
  * volta para a revisão). As condições novas do Livro (meio, conta, documento) e a contrapartida
- * (categoria ou conta sua) entram aqui. O caminho normal de criar regra continua sendo a sidebar
+ * (categoria ou conta sua) entram aqui. As ligadas que ninguém seguiu nos últimos meses ficam marcadas
+ * "sem uso", com um filtro, para achar as quebradas sem procurar. O caminho normal de criar regra continua sendo a sidebar
  * da transação; aqui é para ver tudo junto e consertar.
  */
 @Component({
@@ -79,11 +95,15 @@ export class RulesPage {
   protected readonly dayMonth = formatDayMonth;
   protected readonly mask = maskAmounts;
   protected readonly isPending = (c: PreviewChange): boolean => c.pendingAfter;
+  private readonly today = new Date();
+  protected readonly idle = (e: RuleEntry): boolean => isIdle(e, this.today);
+  protected readonly idleMonths = IDLE_MONTHS;
 
   protected readonly filters = computed<ChipOption<Filter>[]>(() => [
     { id: 'all', label: 'Todas', count: this.entries().length },
     { id: 'on', label: 'Ligadas' },
     { id: 'off', label: 'Desligadas', count: this.entries().filter((e) => e.rule.enabled === false).length },
+    { id: 'idle', label: 'Sem uso', count: this.entries().filter(this.idle).length },
   ]);
 
   protected readonly rows = computed(() => {
@@ -93,6 +113,7 @@ export class RulesPage {
     return this.entries().filter((e) => {
       if (f === 'on' && e.rule.enabled === false) return false;
       if (f === 'off' && e.rule.enabled !== false) return false;
+      if (f === 'idle' && !this.idle(e)) return false;
       if (payee !== null && e.rule.payeeId !== payee) return false;
       if (!q) return true;
       const category = e.rule.counterAccountId === null ? '' : this.accounts.label(e.rule.counterAccountId);
@@ -165,6 +186,12 @@ export class RulesPage {
     const [year, month] = e.lastMonth.split('-').map(Number);
     return `${MONTHS[month - 1]}/${String(year).slice(2)}`;
   }
+
+  /** A regra aberta no editor, se for uma que já existe. */
+  protected readonly openEntry = computed(() => {
+    const open = this.open();
+    return typeof open === 'number' ? (this.entries().find((e) => e.rule.id === open) ?? null) : null;
+  });
 
   protected toggleOpen(e: RuleEntry): void {
     if (this.open() === e.rule.id) {
