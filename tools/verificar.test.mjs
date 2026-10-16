@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, test } from 'node:test';
 import {
-  ancora, corrigirTabelas, issuesDoCorpo, lerCabecalho, verificarAdrs, verificarLinks, verificarMigracoes,
+  ancora, corrigirTabelas, issuesDoCorpo, lerCabecalho, lerGhPrCreate, verificarAdrs, verificarLinks, verificarMigracoes,
   verificarPlanos, verificarPr, verificarRaizDocs, verificarRepositorio,
 } from './verificar.mjs';
 
@@ -317,6 +317,44 @@ describe('PR', () => {
   });
 });
 
+describe('gh pr create na linha do Bash', () => {
+  const corpo = 'Closes #37\n\n## O que muda\nO "ver todos" (com parênteses) e `crases`; $HOME fica literal.\n';
+  const heredoc = `"$(cat <<'EOF'\n${corpo}EOF\n)"`;
+
+  test('fora do gh pr create, nada', () => {
+    assert.equal(lerGhPrCreate('git push -u origin feat/x'), null);
+    assert.equal(lerGhPrCreate('gh pr view 12'), null);
+  });
+
+  test('título e corpo entre aspas', () => {
+    assert.deepEqual(lerGhPrCreate(`gh pr create --title "fix: conta" --body 'Closes #3'`),
+      { titulo: 'fix: conta', corpo: 'Closes #3', branch: null });
+  });
+
+  test('o jeito das sessões: depois de cd e git push, título com aspas escapadas e corpo num heredoc', () => {
+    const comando = `cd /c/git/financas && git push -q -u origin feat/x 2>&1 | grep -v "^remote:"; ` +
+      `gh pr create --title "feat: \\"A fazer\\" mostra só 3" --body ${heredoc}`;
+    assert.deepEqual(lerGhPrCreate(comando), { titulo: 'feat: "A fazer" mostra só 3', corpo, branch: null });
+  });
+
+  test('--title=, -t, -H e -b', () => {
+    assert.deepEqual(lerGhPrCreate(`gh pr create --title='chore: x' -H chore/x -b "Refs #9"`),
+      { titulo: 'chore: x', corpo: 'Refs #9', branch: 'chore/x' });
+    assert.deepEqual(lerGhPrCreate(`gh pr create -t "docs: y" -b x`).titulo, 'docs: y');
+  });
+
+  test('corpo de --body-file - (heredoc da própria linha) e --fill ficam sem conferir', () => {
+    assert.deepEqual(lerGhPrCreate(`gh pr create --title "fix: z" --body-file - <<'EOF'\nsem issue\nEOF`),
+      { titulo: 'fix: z', corpo: null, branch: null });
+    assert.deepEqual(lerGhPrCreate('gh pr create --fill'), { titulo: null, corpo: null, branch: null });
+  });
+
+  test('--body-file com arquivo é lido; variável no título deixa o título sem conferir', () => {
+    const lido = lerGhPrCreate('gh pr create --title "$TITULO" --body-file pr.md', { lerArquivo: (c) => (c === 'pr.md' ? 'Closes #5' : null) });
+    assert.deepEqual(lido, { titulo: null, corpo: 'Closes #5', branch: null });
+  });
+});
+
 describe('migrações Flyway publicadas', () => {
   const git = (raiz, ...args) => execFileSync('git', args, { cwd: raiz, stdio: 'pipe' });
 
@@ -358,7 +396,7 @@ describe('linha de comando e hook', () => {
   const script = fileURLToPath(new URL('./verificar.mjs', import.meta.url));
   const rodar = (caminho, entrada, ...args) => execFileSync(process.execPath, [caminho, ...args], { input: entrada, encoding: 'utf8' });
 
-  test('o hook não faz nada fora de git push', () => {
+  test('o hook não faz nada fora de git push e gh pr create', () => {
     assert.equal(rodar(script, JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'ls' } }), '--hook', '--avisar'), '');
   });
 
@@ -368,6 +406,21 @@ describe('linha de comando e hook', () => {
     assert.equal(aviso.permissionDecision, undefined);
     assert.match(aviso.additionalContext, /pr\/titulo/);
     assert.equal(JSON.parse(rodar(script, pr, '--hook')).hookSpecificOutput.permissionDecision, 'deny');
+  });
+
+  test('o hook nega o gh pr create com título fora do padrão, com o motivo', () => {
+    const bash = (command) => JSON.stringify({ tool_name: 'Bash', tool_input: { command } });
+    const negado = JSON.parse(rodar(script, bash(`gh pr create --title "Arruma coisa" --body "Closes #1" --head fix/x`), '--hook'));
+    assert.equal(negado.hookSpecificOutput.permissionDecision, 'deny');
+    assert.match(negado.hookSpecificOutput.permissionDecisionReason, /pr\/titulo/);
+    assert.doesNotMatch(negado.hookSpecificOutput.permissionDecisionReason, /pr\/issue|pr\/branch/);
+  });
+
+  test('o hook deixa passar o gh pr create em ordem, com o corpo num heredoc ou sem dar para ler', () => {
+    const bash = (command) => JSON.stringify({ tool_name: 'Bash', tool_input: { command } });
+    const corpo = `"$(cat <<'EOF'\nCloses #59\n\nTexto com "aspas".\nEOF\n)"`;
+    assert.equal(rodar(script, bash(`gh pr create --title "chore: hook" --head chore/x --body ${corpo}`), '--hook'), '');
+    assert.equal(rodar(script, bash(`gh pr create --title "chore: hook" --head chore/x --body-file - <<'EOF'\nx\nEOF`), '--hook'), '');
   });
 
   test('roda também chamado por um caminho com link simbólico', (t) => {

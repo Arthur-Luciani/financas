@@ -88,7 +88,9 @@ node --test tools/*.test.mjs                # testes do verificador
   a issue existente, título em Conventional Commits, prefixo da branch; o PR do release-please fica
   isento).
 - **No Claude Code** (`.claude/settings.json`): um hook roda o verificador antes de `git push` e antes
-  de abrir um PR, e o que ele achar chega ao Claude como contexto.
+  de abrir um PR (pela ferramenta do GitHub ou pelo `gh pr create` no Bash), e o que ele achar chega ao
+  Claude como contexto. No `gh pr create`, o título, o corpo e a branch saem da própria linha de comando;
+  o que não dá para ler nela (`--body-file -`, `--fill`, título por variável) fica para o CI.
 - **Bloqueia** (#46): o CI reprova o PR e o hook nega o push ou o PR enquanto houver achado. O
   `--avisar` (relata, mas sai com 0) fica só para rodar à mão.
 - Os rótulos ficam em `.github/rotulos.json` (cor e descrição); o workflow `Rótulos` os cria ou
