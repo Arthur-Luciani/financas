@@ -370,10 +370,16 @@ describe('linha de comando e hook', () => {
     assert.equal(JSON.parse(rodar(script, pr, '--hook')).hookSpecificOutput.permissionDecision, 'deny');
   });
 
-  test('roda também chamado por um caminho com link simbólico', () => {
+  test('roda também chamado por um caminho com link simbólico', (t) => {
     const pasta = repo({});
     const link = join(pasta, 'verificar.mjs');
-    symlinkSync(script, link);
+    try {
+      symlinkSync(script, link);
+    } catch (e) {
+      // o Windows só cria link simbólico como administrador ou no modo de desenvolvedor
+      if (e.code === 'EPERM') return t.skip('sem permissão para criar link simbólico');
+      throw e;
+    }
     const pr = JSON.stringify({ tool_name: 'mcp__github__create_pull_request', tool_input: { title: 'Arruma', body: '', head: 'x' } });
     assert.match(rodar(link, pr, '--hook', '--avisar'), /pr\/titulo/);
   });
@@ -381,7 +387,7 @@ describe('linha de comando e hook', () => {
 
 describe('o repositório de verdade', () => {
   test('está em ordem', () => {
-    const raiz = join(dirname(new URL(import.meta.url).pathname), '..');
+    const raiz = join(dirname(fileURLToPath(import.meta.url)), '..');
     assert.deepEqual(verificarRepositorio(raiz), []);
   });
 });

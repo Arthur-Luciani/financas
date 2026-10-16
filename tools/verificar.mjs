@@ -7,7 +7,7 @@
 //   node tools/verificar.mjs --base origin/main   # + migrações Flyway publicadas não editadas
 //   node tools/verificar.mjs --pr            # + o PR do evento do GitHub Actions (CI)
 //   node tools/verificar.mjs --hook          # hook PreToolUse do Claude Code (lê o JSON do stdin)
-//   --avisar                                 # relata, mas sai com 0 (implantação, #46)
+//   --avisar                                 # relata, mas sai com 0 (só para rodar à mão)
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
