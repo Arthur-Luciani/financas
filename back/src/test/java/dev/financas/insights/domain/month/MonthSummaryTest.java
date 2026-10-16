@@ -24,6 +24,7 @@ import org.junit.jupiter.api.Test;
 
 import dev.financas.ledger.domain.account.Account;
 import dev.financas.ledger.domain.transaction.Allocation;
+import dev.financas.ledger.domain.transaction.Channel;
 import dev.financas.ledger.domain.transaction.ClassificationSource;
 import dev.financas.ledger.domain.transaction.Entry;
 import dev.financas.ledger.domain.transaction.EntryStatus;
@@ -234,6 +235,15 @@ class MonthSummaryTest {
 		assertThat(summary.spending().getFirst().parts().getFirst().lines())
 			.extracting(MonthLine::name, MonthLine::date)
 			.containsExactly(tuple("Zaffari", day(31)));
+	}
+
+	@Test
+	void aLineCarriesTheNoteAndTheChannelOfTheFact() {
+		Transaction noted = spent("80.00", mercado, 4).withNote("churrasco");
+
+		assertThat(summary(noted).spending().getFirst().parts().getFirst().lines())
+			.extracting(MonthLine::note, MonthLine::channel)
+			.containsExactly(tuple("churrasco", Channel.PIX));
 	}
 
 	@Test

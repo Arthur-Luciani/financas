@@ -2,10 +2,14 @@ package dev.financas.insights.domain.recurring;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.Optional;
 
 import dev.financas.insights.domain.month.Spending;
+import dev.financas.ledger.domain.account.AccountClass;
 import dev.financas.ledger.domain.transaction.Channel;
+import dev.financas.ledger.domain.transaction.Entry;
+import dev.financas.ledger.domain.transaction.EntryStatus;
 import dev.financas.ledger.domain.transaction.Transaction;
 
 /**
@@ -16,10 +20,11 @@ import dev.financas.ledger.domain.transaction.Transaction;
  * @param groupKey a identidade do que se repete: a regra que dá nome, o favorecido ou o nome
  *                 informado ({@code rule:7}, {@code payee:3}, {@code key:…})
  * @param name     o nome mostrado
- * @param channel  o meio do lançamento de fato; nulo se não há (lançado à mão)
+ * @param channel    o meio do lançamento de fato; nulo se não há (lançado à mão)
+ * @param categoryId a categoria do gasto (a da maior parte, se dividido); nula se pendente
  */
 public record RecurringCandidate(Long transactionId, LocalDate date, BigDecimal amount, String groupKey,
-		String name, Channel channel) {
+		String name, Channel channel, Long categoryId) {
 
 	/**
 	 * A transação como candidata: saída do dia a dia (gasto classificado ou pendente), sem
@@ -40,6 +45,13 @@ public record RecurringCandidate(Long transactionId, LocalDate date, BigDecimal 
 			return Optional.empty();
 		}
 		Channel channel = tx.facts().isEmpty() ? null : tx.facts().getFirst().channel();
-		return Optional.of(new RecurringCandidate(tx.id(), tx.date(), spent, groupKey, name, channel));
+		Long categoryId = tx.counters()
+			.stream()
+			.filter(counter -> counter.status() != EntryStatus.REMOVED)
+			.filter(counter -> counter.account().klass() == AccountClass.EXPENSE)
+			.max(Comparator.comparing(Entry::amount))
+			.map(counter -> counter.account().id())
+			.orElse(null);
+		return Optional.of(new RecurringCandidate(tx.id(), tx.date(), spent, groupKey, name, channel, categoryId));
 	}
 }

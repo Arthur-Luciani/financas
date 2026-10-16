@@ -24,7 +24,7 @@ class RecurringOverviewTest {
 	private long ids;
 
 	private RecurringCandidate tx(String date, String key, String amount) {
-		return new RecurringCandidate(++ids, LocalDate.parse(date), new BigDecimal(amount), key, key, Channel.DEBIT);
+		return new RecurringCandidate(++ids, LocalDate.parse(date), new BigDecimal(amount), key, key, Channel.DEBIT, null);
 	}
 
 	private final List<RecurringCandidate> candidates = List.of(tx("2026-07-05", "rule:1", "100.00"),

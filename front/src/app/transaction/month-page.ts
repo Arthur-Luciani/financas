@@ -5,7 +5,7 @@ import { Router, RouterLink } from '@angular/router';
 import { AccountStore } from '../account/account-store';
 import { InsightsApi } from '../api/insights-api';
 import { Month, MonthGroup, MonthLine, Trends } from '../api/types';
-import { centsSum } from '../ledger/transactions';
+import { centsSum, channelLabel } from '../ledger/transactions';
 import { OverviewStore } from '../overview/overview-store';
 import { capitalize, formatBrl, formatDayMonth, formatMoney, formatPeriod, monthName } from '../shared/format';
 import { MonthSwitcher } from '../shared/month-switcher';
@@ -238,6 +238,11 @@ export class MonthPage {
   /** Tipado para o `ng-template` da linha (onde o contexto é `any`). */
   protected line(l: MonthLine): MonthLine {
     return l;
+  }
+
+  /** "Pix", "Débito"…; vazio se a linha não tem meio */
+  protected channel(l: MonthLine): string {
+    return channelLabel(l.channel);
   }
 
   protected review(): void {

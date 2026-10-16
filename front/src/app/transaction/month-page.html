@@ -209,7 +209,14 @@
   >
     <span class="tx-date">{{ dayMonth(line(l).date) }}</span>
     <span class="tx-desc">
-      <span class="tx-payee ellipsis">{{ line(l).name }}</span>
+      <span class="tx-payee ellipsis">
+        @if (channel(line(l)); as k) {
+          <span class="tx-kind">{{ k }} · </span>
+        }{{ line(l).name }}
+      </span>
+      @if (line(l).note) {
+        <app-tag tone="note" class="tx-note">📝 {{ line(l).note }}</app-tag>
+      }
       @if (line(l).provisional) {
         <app-tag tone="pending" title="Ainda pendente no banco: o valor e a data podem mudar">pendente no banco</app-tag>
       }
