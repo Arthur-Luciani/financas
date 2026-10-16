@@ -18,9 +18,9 @@ class SelfAndIncomeFlowTest extends ClassificationFlowTest {
 	@Test
 	void anOutflowToSelfIsATransferAndNotSpending() {
 		long checking = checking("Santander");
-		JsonNode before = pix(checking, "-500.00", "2026-08-02", "Arthur Felipe Luciani Cor");
+		JsonNode before = pix(checking, "-500.00", "2026-08-02", "Joaquim Pedro Alves Barro");
 		assertThat(pending(before)).isTrue();
-		long me = api().post(Map.of("name", "Arthur Felipe Luciani Cor"), "/api/payees").ok().get("payee").get("id")
+		long me = api().post(Map.of("name", "Joaquim Pedro Alves Barro"), "/api/payees").ok().get("payee").get("id")
 			.asLong();
 
 		Map<String, Object> self = new HashMap<>();
@@ -33,9 +33,9 @@ class SelfAndIncomeFlowTest extends ClassificationFlowTest {
 		assertThat(reclassified.get("source").asString()).isEqualTo("AUTO");
 		assertThat(natures(reclassified)).containsExactly("TRANSFER");
 
-		JsonNode next = pix(checking, "-300.00", "2026-08-09", "ARTHUR FELIPE LUCIANI COR");
+		JsonNode next = pix(checking, "-300.00", "2026-08-09", "JOAQUIM PEDRO ALVES BARRO");
 		assertThat(natures(next)).containsExactly("TRANSFER");
-		assertThat(pending(pix(checking, "4100.00", "2026-08-05", "Arthur Felipe Luciani Cor"))).isTrue();
+		assertThat(pending(pix(checking, "4100.00", "2026-08-05", "Joaquim Pedro Alves Barro"))).isTrue();
 
 		api().put(new HashMap<>(Map.of("self", false)), "/api/payees/{id}", me).ok();
 		assertThat(pending(transaction(next.get("id").asLong()))).isTrue();

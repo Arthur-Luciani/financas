@@ -19,16 +19,16 @@ class PayeeTest {
 
 	private final Account poupanca = umaPoupanca();
 
-	private static final PayeeIdentifier NORDEN = PayeeIdentifier.name("NORDEN");
+	private static final PayeeIdentifier AURORA = PayeeIdentifier.name("AURORA");
 
 	private static final PayeeIdentifier MARKETPLACE = PayeeIdentifier.name("PIX MARKETPLACE");
 
 	@Test
 	void aNewPayeeHasOnlyTheIdentifierItWasCreatedFor() {
-		Payee payee = Payee.createFor(NORDEN);
+		Payee payee = Payee.createFor(AURORA);
 
 		assertThat(payee.id()).isNull();
-		assertThat(payee.identifiers()).containsExactly(NORDEN);
+		assertThat(payee.identifiers()).containsExactly(AURORA);
 		assertThat(payee.nickname()).isNull();
 		assertThat(payee.defaultAccountId()).isNull();
 		assertThat(payee.self()).isFalse();
@@ -43,31 +43,31 @@ class PayeeTest {
 
 	@Test
 	void nicknameIsTrimmedAndLimited() {
-		assertThat(Payee.createFor(NORDEN).withNickname("  Norden ").nickname()).isEqualTo("Norden");
-		assertThat(Payee.createFor(NORDEN).withNickname(" ").nickname()).isNull();
-		assertThatThrownBy(() -> Payee.createFor(NORDEN).withNickname("x".repeat(61)))
+		assertThat(Payee.createFor(AURORA).withNickname("  Aurora ").nickname()).isEqualTo("Aurora");
+		assertThat(Payee.createFor(AURORA).withNickname(" ").nickname()).isNull();
+		assertThatThrownBy(() -> Payee.createFor(AURORA).withNickname("x".repeat(61)))
 			.isInstanceOf(IllegalArgumentException.class);
 	}
 
 	@Test
 	void theDefaultAccountIsACategoryOrAnAccountOfYours() {
-		assertThat(Payee.createFor(NORDEN).withDefaultAccount(restaurantes).defaultAccountId())
+		assertThat(Payee.createFor(AURORA).withDefaultAccount(restaurantes).defaultAccountId())
 			.isEqualTo(restaurantes.id());
-		assertThat(Payee.createFor(NORDEN).withDefaultAccount(poupanca).defaultAccountId()).isEqualTo(poupanca.id());
-		assertThat(Payee.createFor(NORDEN).withDefaultAccount(restaurantes).withDefaultAccount(null).defaultAccountId())
+		assertThat(Payee.createFor(AURORA).withDefaultAccount(poupanca).defaultAccountId()).isEqualTo(poupanca.id());
+		assertThat(Payee.createFor(AURORA).withDefaultAccount(restaurantes).withDefaultAccount(null).defaultAccountId())
 			.isNull();
 	}
 
 	@Test
 	void suspenseIsNotADefault() {
-		assertThatThrownBy(() -> Payee.createFor(NORDEN).withDefaultAccount(aClassificar()))
+		assertThatThrownBy(() -> Payee.createFor(AURORA).withDefaultAccount(aClassificar()))
 			.isInstanceOf(IllegalArgumentException.class)
 			.hasMessage("\"A classificar\" não é uma classificação");
 	}
 
 	@Test
 	void archivedAccountIsNotADefault() {
-		assertThatThrownBy(() -> Payee.createFor(NORDEN).withDefaultAccount(restaurantes.archive()))
+		assertThatThrownBy(() -> Payee.createFor(AURORA).withDefaultAccount(restaurantes.archive()))
 			.isInstanceOf(IllegalStateException.class)
 			.hasMessage("\"Restaurantes\" está arquivada");
 	}
@@ -81,7 +81,7 @@ class PayeeTest {
 
 	@Test
 	void selfWithoutAnAccountGoesToOwnUntrackedAccounts() {
-		Payee me = Payee.createFor(NORDEN).withDefaultAccount(restaurantes).markSelf(null);
+		Payee me = Payee.createFor(AURORA).withDefaultAccount(restaurantes).markSelf(null);
 
 		assertThat(me.self()).isTrue();
 		assertThat(me.defaultAccountId()).isNull();
@@ -89,23 +89,23 @@ class PayeeTest {
 
 	@Test
 	void selfWithAnAccountOfYours() {
-		assertThat(Payee.createFor(NORDEN).markSelf(poupanca).defaultAccountId()).isEqualTo(poupanca.id());
-		assertThat(Payee.createFor(NORDEN).markSelf(propriasNaoAcompanhadas()).self()).isTrue();
+		assertThat(Payee.createFor(AURORA).markSelf(poupanca).defaultAccountId()).isEqualTo(poupanca.id());
+		assertThat(Payee.createFor(AURORA).markSelf(propriasNaoAcompanhadas()).self()).isTrue();
 	}
 
 	@Test
 	void selfAccountMustBeAnAccountOfYours() {
-		assertThatThrownBy(() -> Payee.createFor(NORDEN).markSelf(restaurantes))
+		assertThatThrownBy(() -> Payee.createFor(AURORA).markSelf(restaurantes))
 			.isInstanceOf(IllegalArgumentException.class)
 			.hasMessage("A conta de \"sou eu\" tem de ser uma conta sua");
-		assertThatThrownBy(() -> Payee.createFor(NORDEN).markSelf(null).withDefaultAccount(restaurantes))
+		assertThatThrownBy(() -> Payee.createFor(AURORA).markSelf(null).withDefaultAccount(restaurantes))
 			.isInstanceOf(IllegalArgumentException.class)
 			.hasMessage("A conta de \"sou eu\" tem de ser uma conta sua");
 	}
 
 	@Test
 	void unmarkingSelfDropsItsAccount() {
-		Payee payee = Payee.createFor(NORDEN).markSelf(poupanca).unmarkSelf();
+		Payee payee = Payee.createFor(AURORA).markSelf(poupanca).unmarkSelf();
 
 		assertThat(payee.self()).isFalse();
 		assertThat(payee.defaultAccountId()).isNull();
@@ -118,38 +118,38 @@ class PayeeTest {
 
 	@Test
 	void mergeKeepsItsOwnSettingsAndFillsTheRest() {
-		Payee norden = new Payee(1L, Set.of(NORDEN), null, restaurantes.id(), false);
-		Payee other = new Payee(2L, Set.of(PayeeIdentifier.name("NORDENBLUMENAU"), PayeeIdentifier.document("123")),
-				"Norden", 99L, false);
+		Payee aurora = new Payee(1L, Set.of(AURORA), null, restaurantes.id(), false);
+		Payee other = new Payee(2L, Set.of(PayeeIdentifier.name("AURORAVILANOVA"), PayeeIdentifier.document("123")),
+				"Aurora", 99L, false);
 
-		Payee merged = norden.merge(other);
+		Payee merged = aurora.merge(other);
 
 		assertThat(merged.id()).isEqualTo(1L);
 		assertThat(merged.identifiers()).hasSize(3);
-		assertThat(merged.nickname()).isEqualTo("Norden");
+		assertThat(merged.nickname()).isEqualTo("Aurora");
 		assertThat(merged.defaultAccountId()).isEqualTo(restaurantes.id());
 	}
 
 	@Test
 	void absorbingAGenericNameDropsTheDefaultAccount() {
-		Payee norden = Payee.createFor(NORDEN).withDefaultAccount(restaurantes);
+		Payee aurora = Payee.createFor(AURORA).withDefaultAccount(restaurantes);
 
-		assertThat(norden.withIdentifier(MARKETPLACE).defaultAccountId()).isNull();
-		assertThat(norden.merge(Payee.createFor(MARKETPLACE)).defaultAccountId()).isNull();
+		assertThat(aurora.withIdentifier(MARKETPLACE).defaultAccountId()).isNull();
+		assertThat(aurora.merge(Payee.createFor(MARKETPLACE)).defaultAccountId()).isNull();
 	}
 
 	@Test
 	void selfKeepsItsAccountEvenIfGeneric() {
-		Payee me = Payee.createFor(NORDEN).markSelf(poupanca);
+		Payee me = Payee.createFor(AURORA).markSelf(poupanca);
 		assertThat(me.withIdentifier(MARKETPLACE).defaultAccountId()).isEqualTo(poupanca.id());
 	}
 
 	@Test
 	void separatesAnIdentifierButNotTheOnlyOne() {
-		Payee payee = Payee.createFor(NORDEN).withIdentifier(PayeeIdentifier.name("NORDENBLUMENAU"));
+		Payee payee = Payee.createFor(AURORA).withIdentifier(PayeeIdentifier.name("AURORAVILANOVA"));
 
-		assertThat(payee.withoutIdentifier(NORDEN).identifiers()).containsExactly(PayeeIdentifier.name("NORDENBLUMENAU"));
-		assertThatThrownBy(() -> Payee.createFor(NORDEN).withoutIdentifier(NORDEN))
+		assertThat(payee.withoutIdentifier(AURORA).identifiers()).containsExactly(PayeeIdentifier.name("AURORAVILANOVA"));
+		assertThatThrownBy(() -> Payee.createFor(AURORA).withoutIdentifier(AURORA))
 			.isInstanceOf(IllegalArgumentException.class)
 			.hasMessage("Este é o único identificador do favorecido");
 		assertThatThrownBy(() -> payee.withoutIdentifier(MARKETPLACE)).isInstanceOf(IllegalArgumentException.class);
@@ -157,10 +157,10 @@ class PayeeTest {
 
 	@Test
 	void theNameShownIsTheNicknameOrTheFirstName() {
-		Payee payee = new Payee(1L, Set.of(PayeeIdentifier.document("123"), NORDEN), null, null, false);
+		Payee payee = new Payee(1L, Set.of(PayeeIdentifier.document("123"), AURORA), null, null, false);
 
-		assertThat(payee.label()).isEqualTo("NORDEN");
-		assertThat(payee.withNickname("Norden").label()).isEqualTo("Norden");
+		assertThat(payee.label()).isEqualTo("AURORA");
+		assertThat(payee.withNickname("Aurora").label()).isEqualTo("Aurora");
 		assertThat(new Payee(1L, Set.of(PayeeIdentifier.document("123")), null, null, false).label()).isEqualTo("123");
 	}
 }

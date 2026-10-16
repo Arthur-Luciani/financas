@@ -37,8 +37,8 @@ class ClassificationPropertyTest {
 
 	private static final Plano PLANO = new Plano();
 
-	private static final List<String> NAMES = List.of("Matheus Henrique", "Giassi Supermerca", "NordenBlumenau",
-			"Pix Marketplace", "Arthur Luciani", "Uber do Brasil");
+	private static final List<String> NAMES = List.of("Beltrano Augusto", "Primor Supermerca", "AuroraVilanova",
+			"Pix Marketplace", "Joaquim Alves", "Uber do Brasil");
 
 	private static final List<Account> TRACKED = List.of(PLANO.corrente, PLANO.poupanca, PLANO.cartao);
 

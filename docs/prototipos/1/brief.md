@@ -43,7 +43,7 @@ Mercado · Restaurantes e lanches · Transporte · Moradia e contas · Lazer · 
 | 03/08 | Débito · PRIMOR SUPERMERCADOS | -9,90 | Mercado |
 | 04/08 | Pix · PIX Marketplace | -132,44 | (revisar) |
 | 06/08 | TED salário | +3.500,00 | Não é gasto (entrada) |
-| 08/08 | Débito · AuroraVilaNova (4x) | -36,00 / -28,00 / -22,00 / -12,00 | (revisar) |
+| 08/08 | Débito · AuroraVilanova (4x) | -36,00 / -28,00 / -22,00 / -12,00 | (revisar) |
 | 08/08 | Pix · UBER DO BRASIL | -8,58 | Transporte |
 | 10/08 | Pix · Pessoa A | -55,00 | (revisar) · 📝 racha pizza |
 | 12/08 | Pix · INGRESSO COM LTDA | -30,00 | Lazer |

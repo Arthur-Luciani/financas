@@ -41,8 +41,8 @@ public final class CounterpartyNames {
 	}
 
 	/**
-	 * A chave: maiúsculas, sem acento, com espaços e pontuação colapsados. "Matheus  Henrique" e
-	 * "MATHEUS HENRIQUE" viram a mesma; "ZP* BLUVERDE" e "ZP. BLUVERDE" também. Nula se não sobra
+	 * A chave: maiúsculas, sem acento, com espaços e pontuação colapsados. "Beltrano  Augusto" e
+	 * "BELTRANO AUGUSTO" viram a mesma; "ZP* MARVERDE" e "ZP. MARVERDE" também. Nula se não sobra
 	 * nada.
 	 */
 	public static String key(String name) {

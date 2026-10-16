@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 
 /**
- * A regra com valor (ADR-0008): o Pix de R$ 55 para o Matheus é o futebol, o churrasco de R$ 120 para
+ * A regra com valor (ADR-0008): o Pix de R$ 55 para o Beltrano é o futebol, o churrasco de R$ 120 para
  * ele não; o próximo futebol já chega classificado.
  */
 class RuleFlowTest extends ClassificationFlowTest {
@@ -18,9 +18,9 @@ class RuleFlowTest extends ClassificationFlowTest {
 	void footballIsFiftyFiveAndTheBarbecueIsNot() {
 		long checking = checking("Santander");
 		long sport = category("Esporte");
-		JsonNode first = pixToPerson(checking, "-55.00", "2026-08-04", "Matheus Henrique");
-		JsonNode second = pixToPerson(checking, "-55.00", "2026-08-11", "Matheus Henrique");
-		JsonNode barbecue = pixToPerson(checking, "-120.00", "2026-08-15", "Matheus Henrique");
+		JsonNode first = pixToPerson(checking, "-55.00", "2026-08-04", "Beltrano Augusto");
+		JsonNode second = pixToPerson(checking, "-55.00", "2026-08-11", "Beltrano Augusto");
+		JsonNode barbecue = pixToPerson(checking, "-120.00", "2026-08-15", "Beltrano Augusto");
 		assertThat(queue("2026-08")).allSatisfy(item -> assertThat(item.get("remember").asBoolean()).isFalse());
 
 		JsonNode decision = review(first.get("id").asLong(),
@@ -32,16 +32,16 @@ class RuleFlowTest extends ClassificationFlowTest {
 		assertThat(secondNow.get("source").asString()).isEqualTo("RULE");
 		assertThat(resolution(second.get("id").asLong()).get("name").asString()).isEqualTo("Futebol");
 		assertThat(pending(transaction(barbecue.get("id").asLong()))).isTrue();
-		assertThat(resolution(barbecue.get("id").asLong()).get("name").asString()).isEqualTo("Matheus Henrique");
+		assertThat(resolution(barbecue.get("id").asLong()).get("name").asString()).isEqualTo("Beltrano Augusto");
 
-		JsonNode next = pixToPerson(checking, "-55.00", "2026-09-01", "MATHEUS HENRIQUE");
+		JsonNode next = pixToPerson(checking, "-55.00", "2026-09-01", "BELTRANO AUGUSTO");
 		assertThat(counterAccount(next)).isEqualTo(sport);
 		assertThat(next.get("source").asString()).isEqualTo("RULE");
 
 		long ruleId = resolution(next.get("id").asLong()).get("accountRuleId").asLong();
 		JsonNode rule = rule(ruleId);
 		// sem apelido, o favorecido aparece pelo nome normalizado
-		assertThat(rule.get("label").asString()).isEqualTo("MATHEUS HENRIQUE · saída · R$ 55,00 → Futebol · Esporte");
+		assertThat(rule.get("label").asString()).isEqualTo("BELTRANO AUGUSTO · saída · R$ 55,00 → Futebol · Esporte");
 		assertThat(rule.get("followCount").asInt()).isEqualTo(3);
 		assertThat(rule.get("lastMonth").asString()).isEqualTo("2026-09");
 	}

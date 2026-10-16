@@ -23,20 +23,20 @@ class PreviewFlowTest extends ClassificationFlowTest {
 		long people = category("Pessoas");
 		long sport = category("Esporte");
 		long hobbies = category("Hobbies");
-		long everything = createRule(Map.of("counterpartyOp", "CONTAINS", "counterpartyText", "MATHEUS",
+		long everything = createRule(Map.of("counterpartyOp", "CONTAINS", "counterpartyText", "BELTRANO",
 				"counterAccountId", people)).ok().get("rule").get("id").asLong();
-		JsonNode game = pixToPerson(checking, "-55.00", "2026-08-04", "Matheus Henrique");
-		JsonNode manual = pixToPerson(checking, "-55.00", "2026-08-11", "Matheus Henrique");
+		JsonNode game = pixToPerson(checking, "-55.00", "2026-08-04", "Beltrano Augusto");
+		JsonNode manual = pixToPerson(checking, "-55.00", "2026-08-11", "Beltrano Augusto");
 		correct(manual.get("id").asLong(), Map.of("accountId", hobbies)).ok();
 		assertThat(counterAccount(game)).isEqualTo(people);
 
 		// a sidebar, a partir do jogo: a regra que ele segue é editada no lugar; nova, com outra condição
 		Map<String, Object> asked = new HashMap<>(Map.of("scope", "RULE", "accountId", sport, "title", "Futebol",
-				"rule", Map.of("counterpartyOp", "IS", "counterpartyText", "Matheus Henrique", "amountMin", "55",
+				"rule", Map.of("counterpartyOp", "IS", "counterpartyText", "Beltrano Augusto", "amountMin", "55",
 						"amountMax", "55")));
 		JsonNode preview = previewCorrection(game.get("id").asLong(), asked);
 
-		// edita no lugar a regra que o jogo segue: ela deixa de pegar "tudo do Matheus"
+		// edita no lugar a regra que o jogo segue: ela deixa de pegar "tudo do Beltrano"
 		assertThat(preview.get("draftId").asLong()).isEqualTo(everything);
 		assertThat(preview.get("matchCount").asInt()).isEqualTo(2);
 		assertThat(list(preview.get("manual"))).singleElement()
@@ -49,9 +49,9 @@ class PreviewFlowTest extends ClassificationFlowTest {
 		});
 
 		// a regra geral de novo, abaixo de uma de valor que ela esconde
-		long general = createRule(Map.of("counterpartyOp", "CONTAINS", "counterpartyText", "MATHEUS",
+		long general = createRule(Map.of("counterpartyOp", "CONTAINS", "counterpartyText", "BELTRANO",
 				"counterAccountId", people)).ok().get("rule").get("id").asLong();
-		Map<String, Object> footballRule = Map.of("counterpartyOp", "IS", "counterpartyText", "Matheus Henrique",
+		Map<String, Object> footballRule = Map.of("counterpartyOp", "IS", "counterpartyText", "Beltrano Augusto",
 				"amountMin", "55", "amountMax", "55", "title", "Futebol", "counterAccountId", sport);
 		long football = createRule(footballRule).ok().get("rule").get("id").asLong();
 		api().put(Map.of("ids", List.of(general, football, everything)), "/api/rules/order").ok();
@@ -62,7 +62,7 @@ class PreviewFlowTest extends ClassificationFlowTest {
 
 		assertThat(list(shadowed.get("shadowedBy"))).singleElement().satisfies(r -> {
 			assertThat(r.get("ruleId").asLong()).isEqualTo(general);
-			assertThat(r.get("label").asString()).isEqualTo("nome contém MATHEUS → Pessoas");
+			assertThat(r.get("label").asString()).isEqualTo("nome contém BELTRANO → Pessoas");
 		});
 
 		// salvar pela sidebar: o jogo segue a geral, que é editada no lugar; a manual é adotada

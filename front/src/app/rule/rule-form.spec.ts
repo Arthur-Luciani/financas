@@ -1,13 +1,13 @@
 import { Rule } from '../api/types';
 import { RuleForm, emptyForm, formOf, ruleOf } from './rule-form';
 
-const NORDEN: Rule = {
+const AURORA: Rule = {
   id: 7,
   priority: 2,
   enabled: true,
   payeeId: null,
   counterpartyOp: 'CONTAINS',
-  counterpartyText: 'NORDEN',
+  counterpartyText: 'AURORA',
   descriptionOp: null,
   descriptionText: null,
   channels: ['DEBIT'],
@@ -18,7 +18,7 @@ const NORDEN: Rule = {
   dayMax: null,
   accountId: 1,
   document: '12345678000190',
-  title: 'Norden',
+  title: 'Aurora',
   counterAccountId: 2,
   extraordinary: false,
 };
@@ -29,10 +29,10 @@ function form(change: Partial<RuleForm>): RuleForm {
 
 describe('formulário de regra', () => {
   it('ida e volta: a regra vira formulário e o formulário volta a ser a mesma regra', () => {
-    const f = formOf(NORDEN);
+    const f = formOf(AURORA);
     expect([f.payeeOp, f.payeeText, f.amountOp, f.amountA, f.amountB, f.accountId, f.document]).toEqual([
       'CONTAINS',
-      'NORDEN',
+      'AURORA',
       'between',
       '10,00',
       '60,00',
@@ -40,7 +40,7 @@ describe('formulário de regra', () => {
       '12345678000190',
     ]);
     const back = ruleOf(f, 7);
-    expect('rule' in back && back.rule).toEqual({ ...NORDEN, priority: null });
+    expect('rule' in back && back.rule).toEqual({ ...AURORA, priority: null });
   });
 
   it('normaliza os textos e lê dia, meio, conta, documento e favorecido cadastrado', () => {
@@ -85,7 +85,7 @@ describe('formulário de regra', () => {
     expect(error(form({ direction: '', counterAccountId: 6 }))).toContain('pelo menos uma condição');
     expect(error(form({ payeeOp: 'payee', counterAccountId: 6 }))).toBe('Escolha o favorecido.');
     expect(error(form({ payeeOp: 'CONTAINS', payeeText: 'ab', counterAccountId: 6 }))).toContain('3 letras');
-    expect(error(form({ payeeOp: 'CONTAINS', payeeText: 'norden' }))).toContain('nome, uma categoria');
+    expect(error(form({ payeeOp: 'CONTAINS', payeeText: 'aurora' }))).toContain('nome, uma categoria');
     expect(error(form({ amountOp: 'between', amountA: '70', amountB: '50', counterAccountId: 6 }))).toContain('maior');
     expect(error(form({ withDay: true, dayA: '40', dayB: '41', counterAccountId: 6 }))).toContain('entre 1 e 31');
     expect(error(form({ document: 'abc', counterAccountId: 6 }))).toContain('documento');

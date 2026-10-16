@@ -77,9 +77,9 @@ class ClassificationPersistenceTest {
 	@Test
 	void aPayeeGoesAndComesBackWithItsIdentifiers() {
 		Payee payee = new Payee(null,
-				Set.of(PayeeIdentifier.name("Giassi"), PayeeIdentifier.document("12.345.678/0001-90"),
+				Set.of(PayeeIdentifier.name("Primor"), PayeeIdentifier.document("12.345.678/0001-90"),
 						PayeeIdentifier.account(new CounterpartyAccount("033", "1", "999"))),
-				"Giassi", market.id(), false);
+				"Primor", market.id(), false);
 
 		Payee saved = payees.save(payee);
 
@@ -91,27 +91,27 @@ class ClassificationPersistenceTest {
 
 	@Test
 	void savingReplacesTheIdentifiers() {
-		Payee saved = payees.save(Payee.createFor(PayeeIdentifier.name("NORDEN"))
-			.withIdentifier(PayeeIdentifier.name("NORDENBLUMENAU")));
+		Payee saved = payees.save(Payee.createFor(PayeeIdentifier.name("AURORA"))
+			.withIdentifier(PayeeIdentifier.name("AURORAVILANOVA")));
 
-		Payee changed = payees.save(saved.withoutIdentifier(PayeeIdentifier.name("NORDEN")).markSelf(null));
+		Payee changed = payees.save(saved.withoutIdentifier(PayeeIdentifier.name("AURORA")).markSelf(null));
 
 		assertThat(payees.findById(saved.id())).contains(changed);
-		assertThat(changed.identifiers()).containsExactly(PayeeIdentifier.name("NORDENBLUMENAU"));
+		assertThat(changed.identifiers()).containsExactly(PayeeIdentifier.name("AURORAVILANOVA"));
 		assertThat(changed.self()).isTrue();
 	}
 
 	@Test
 	void anIdentifierBelongsToOnePayeeInTheDatabaseToo() {
-		payees.save(Payee.createFor(PayeeIdentifier.name("NORDEN")));
+		payees.save(Payee.createFor(PayeeIdentifier.name("AURORA")));
 
-		assertThatThrownBy(() -> payees.save(Payee.createFor(PayeeIdentifier.name("NORDEN"))))
+		assertThatThrownBy(() -> payees.save(Payee.createFor(PayeeIdentifier.name("AURORA"))))
 			.isInstanceOf(DataAccessException.class);
 	}
 
 	@Test
 	void deletingAndRecreatingWithTheSameId() {
-		Payee saved = payees.save(Payee.createFor(PayeeIdentifier.name("NORDEN")).withNickname("Norden"));
+		Payee saved = payees.save(Payee.createFor(PayeeIdentifier.name("AURORA")).withNickname("Aurora"));
 
 		payees.delete(saved.id());
 		assertThat(payees.findById(saved.id())).isEmpty();
@@ -122,10 +122,10 @@ class ClassificationPersistenceTest {
 
 	@Test
 	void aRuleWithEveryConditionGoesAndComesBack() {
-		long payeeId = payees.save(Payee.createFor(PayeeIdentifier.name("MATHEUS"))).id();
+		long payeeId = payees.save(Payee.createFor(PayeeIdentifier.name("BELTRANO"))).id();
 		Rule rule = new Rule(null, 3, false, Rule.Conditions.builder()
 			.payee(payeeId)
-			.counterparty(new TextMatch(Op.CONTAINS, "norden"))
+			.counterparty(new TextMatch(Op.CONTAINS, "aurora"))
 			.description(new TextMatch(Op.IS, "PIX ENVIADO"))
 			.channels(Set.of(Channel.PIX, Channel.TED))
 			.direction(Direction.OUT)
@@ -166,7 +166,7 @@ class ClassificationPersistenceTest {
 				Channel.PIX, "PIX", null);
 		Transaction tx = transactions.save(Transaction.pending(LocalDate.of(2026, 8, 5), fact, suspense));
 		Resolution first = new Resolution(null, null, "PIX", NameSource.REPORTED, null, null, null);
-		Resolution second = new Resolution(4L, "Matheus", "Futebol", NameSource.RULE, 1L, 2L, 3L);
+		Resolution second = new Resolution(4L, "Beltrano", "Futebol", NameSource.RULE, 1L, 2L, 3L);
 
 		resolutions.save(tx.id(), first);
 		resolutions.save(tx.id(), second);

@@ -13,7 +13,7 @@ e muda o agrupamento do ADR-0007.
 
 ## Contexto
 Hoje o nome que aparece em toda tela é o favorecido cru do extrato:
-`FULANO DE TAL DA SILVA CO` no lugar de "Salário", `Beltrano Augusto Pereira` no lugar de
+`JOAQUIM PEDRO ALVES BARRO` no lugar de "Salário", `Beltrano Augusto Pereira` no lugar de
 "Futebol". O usuário quer dar nome às coisas, mas sem que o Pix de churrasco para a mesma
 pessoa vire "Futebol".
 
@@ -22,11 +22,11 @@ O que o extrato do Santander oferece para identificar a contraparte:
 | Campo | Exemplos reais |
 |---|---|
 | descrição | `TED CONTA SALARIO`, `PIX ENVIADO`, `PIX ENVIADO OPEN FINANCE` |
-| favorecido | `FULANO DE TAL DA SILVA CO`, `Beltrano Augusto Pereira` |
+| favorecido | `JOAQUIM PEDRO ALVES BARRO`, `Beltrano Augusto Pereira` |
 | nº do documento | sempre `-` em Pix e TED |
 
 Não há CPF, CNPJ nem chave Pix. **O nome é a única identidade, e ele varia:** o Pix via
-Open Finance corta em 25 caracteres e vem em maiúsculas (`BELTRANA APARECIDA DA SIL`),
+Open Finance corta em 25 caracteres e vem em maiúsculas (`ROSANA APARECIDA DIAS LIM`),
 e o Pix comum vem inteiro. Por outro lado, a descrição separa bem alguns casos: o salário
 é o único `TED CONTA SALARIO`.
 
@@ -76,7 +76,7 @@ Exemplos com os dados reais:
 
 | Favorecido | Regra | Resultado |
 |---|---|---|
-| Eu (`FULANO DE TAL DA SILVA CO`, "sou eu") | descrição = `TED CONTA SALARIO` | nome **Salário** |
+| Eu (`JOAQUIM PEDRO ALVES BARRO`, "sou eu") | descrição = `TED CONTA SALARIO` | nome **Salário** |
 | ou, se quiser separar | entrada entre 3.000 e 4.000 | **Salário** |
 | | entrada entre 1.500 e 2.000 | **Adiantamento** |
 | Beltrano (apelido) | saída de exatamente 55,00 | **Futebol** · Esporte |

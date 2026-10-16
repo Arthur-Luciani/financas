@@ -21,17 +21,17 @@ class PayeesTest {
 
 	private final Payee byAccount = new Payee(2L, Set.of(PayeeIdentifier.account(CONTA)), "Pela conta", null, false);
 
-	private final Payee byName = new Payee(3L, Set.of(PayeeIdentifier.name("MATHEUS HENRIQUE")), "Pelo nome", null,
+	private final Payee byName = new Payee(3L, Set.of(PayeeIdentifier.name("BELTRANO AUGUSTO")), "Pelo nome", null,
 			false);
 
 	private final Payees payees = new Payees(List.of(byDocument, byAccount, byName));
 
 	@Test
 	void resolvesByDocumentThenAccountThenName() {
-		assertThat(payees.resolve(new ReportedCounterparty("Matheus Henrique", "123.456.789-01", null, CONTA)))
+		assertThat(payees.resolve(new ReportedCounterparty("Beltrano Augusto", "123.456.789-01", null, CONTA)))
 			.contains(byDocument);
-		assertThat(payees.resolve(new ReportedCounterparty("Matheus Henrique", "999", null, CONTA))).contains(byAccount);
-		assertThat(payees.resolve(new ReportedCounterparty("matheus henrique", null, null, null))).contains(byName);
+		assertThat(payees.resolve(new ReportedCounterparty("Beltrano Augusto", "999", null, CONTA))).contains(byAccount);
+		assertThat(payees.resolve(new ReportedCounterparty("beltrano augusto", null, null, null))).contains(byName);
 		assertThat(payees.resolve(new ReportedCounterparty("Outro", null, null, null))).isEmpty();
 		assertThat(payees.resolve(null)).isEmpty();
 	}
@@ -64,7 +64,7 @@ class PayeesTest {
 
 	@Test
 	void withAndWithoutAPayee() {
-		Payee renamed = byName.withNickname("Matheus");
+		Payee renamed = byName.withNickname("Beltrano");
 
 		assertThat(payees.with(renamed).byId(3L)).contains(renamed);
 		assertThat(payees.without(3L).all()).containsExactly(byDocument, byAccount);

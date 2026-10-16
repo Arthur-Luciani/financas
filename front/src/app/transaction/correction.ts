@@ -533,7 +533,7 @@ export function previewRequest(s: Subject, d: Draft): Correction | null {
 }
 
 /**
- * A condição em prosa, para o aviso: "de R$ 55,00", "nome contém NORDEN · de R$ 3.500,00 a
+ * A condição em prosa, para o aviso: "de R$ 55,00", "nome contém AURORA · de R$ 3.500,00 a
  * R$ 4.500,00", "com PIX ENVIADO · Pix · dia 1 a 10".
  */
 export function describeCondition(c: CorrectionRule): string {
