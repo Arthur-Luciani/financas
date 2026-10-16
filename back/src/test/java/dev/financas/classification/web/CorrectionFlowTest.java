@@ -50,12 +50,12 @@ class CorrectionFlowTest extends ClassificationFlowTest {
 		long checking = checking("Inter");
 		long sport = category("Futebol");
 		long hobbies = category("Lazer");
-		JsonNode game = pixToPerson(checking, "-55.00", "2026-08-04", "Matheus Souza");
+		JsonNode game = pixToPerson(checking, "-55.00", "2026-08-04", "Beltrano Souza");
 		correct(game.get("id").asLong(), Map.of("scope", "RULE", "accountId", sport, "title", "Pelada", "rule",
-				Map.of("counterpartyOp", "IS", "counterpartyText", "Matheus Souza"))).ok();
+				Map.of("counterpartyOp", "IS", "counterpartyText", "Beltrano Souza"))).ok();
 
 		JsonNode changed = correct(game.get("id").asLong(), Map.of("scope", "RULE", "accountId", hobbies, "rule",
-				Map.of("counterpartyOp", "IS", "counterpartyText", "Matheus Souza"))).ok();
+				Map.of("counterpartyOp", "IS", "counterpartyText", "Beltrano Souza"))).ok();
 
 		assertThat(counterAccount(changed.get("transaction"))).isEqualTo(hobbies);
 		assertThat(changed.get("resolution").get("name").asString()).isEqualTo("Pelada");

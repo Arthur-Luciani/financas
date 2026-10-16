@@ -35,11 +35,11 @@ class ClassifierTest {
 
 	private final Plano plano = new Plano();
 
-	private final Payee matheus = new Payee(3L, Set.of(PayeeIdentifier.name("MATHEUS HENRIQUE")), "Matheus",
+	private final Payee beltrano = new Payee(3L, Set.of(PayeeIdentifier.name("BELTRANO AUGUSTO")), "Beltrano",
 			plano.pessoas.id(), false);
 
 	private Rule futebol(long id, int priority) {
-		return Rule.exactly(3L, pix(plano.corrente, "-55.00", "Matheus Henrique").facts().getFirst(), "Futebol",
+		return Rule.exactly(3L, pix(plano.corrente, "-55.00", "Beltrano Augusto").facts().getFirst(), "Futebol",
 				plano.esporte.id(), false).withId(id).withPriority(priority);
 	}
 
@@ -60,15 +60,15 @@ class ClassifierTest {
 
 		@Test
 		void footballIsExactlyFiftyFiveAndTheBarbecueFallsBackToTheDefault() {
-			Classifier c = classifier(List.of(matheus), List.of(futebol(1, 1)));
+			Classifier c = classifier(List.of(beltrano), List.of(futebol(1, 1)));
 
-			assertThat(c.decide(out("55.00", "Matheus Henrique")))
+			assertThat(c.decide(out("55.00", "Beltrano Augusto")))
 				.contains(new Decision(plano.esporte, ClassificationSource.RULE, false, 1L));
 			// churrasco: a regra não casa, fica a conta padrão
-			assertThat(c.decide(out("120.00", "Matheus Henrique")))
+			assertThat(c.decide(out("120.00", "Beltrano Augusto")))
 				.contains(new Decision(plano.pessoas, ClassificationSource.RULE, false, null));
 			// 55 recebido (ele pagando de volta) não é o futebol: a conta padrão, como reembolso
-			assertThat(c.decide(in("55.00", "Matheus Henrique")))
+			assertThat(c.decide(in("55.00", "Beltrano Augusto")))
 				.contains(new Decision(plano.pessoas, ClassificationSource.RULE, false, null));
 		}
 
@@ -78,9 +78,9 @@ class ClassifierTest {
 				.amount(new BigDecimal("50"), new BigDecimal("60")).build(), new Rule.Actions("Futebol", null, false));
 			Rule accountOnly = new Rule(2L, 2, true, Rule.Conditions.builder().payee(3L).direction(Direction.OUT).build(),
 					new Rule.Actions(null, plano.hobbies.id(), false));
-			Classifier c = classifier(List.of(matheus), List.of(accountOnly, nameOnly));
+			Classifier c = classifier(List.of(beltrano), List.of(accountOnly, nameOnly));
 
-			Transaction futebol = out("55.00", "Matheus Henrique");
+			Transaction futebol = out("55.00", "Beltrano Augusto");
 			assertThat(c.resolve(futebol).name()).isEqualTo("Futebol");
 			// a primeira não dá conta: vem a da segunda regra, não a padrão
 			assertThat(c.decide(futebol)).contains(new Decision(plano.hobbies, ClassificationSource.RULE, false, 2L));
@@ -88,13 +88,13 @@ class ClassifierTest {
 
 		@Test
 		void containsCatchesVariantsOfTheSameStoreAcrossPayees() {
-			Rule norden = new Rule(1L, 1, true,
-					Rule.Conditions.builder().counterparty(new TextMatch(Op.CONTAINS, "NORDEN")).build(),
+			Rule aurora = new Rule(1L, 1, true,
+					Rule.Conditions.builder().counterparty(new TextMatch(Op.CONTAINS, "AURORA")).build(),
 					new Rule.Actions(null, plano.restaurantes.id(), false));
-			Classifier c = classifier(List.of(), List.of(norden));
+			Classifier c = classifier(List.of(), List.of(aurora));
 
-			assertThat(c.decide(out("40.00", "NordenBlumenau")).map(Decision::account)).contains(plano.restaurantes);
-			assertThat(c.decide(out("40.00", "Norden Joinville")).map(Decision::account)).contains(plano.restaurantes);
+			assertThat(c.decide(out("40.00", "AuroraVilanova")).map(Decision::account)).contains(plano.restaurantes);
+			assertThat(c.decide(out("40.00", "Aurora Lagoa")).map(Decision::account)).contains(plano.restaurantes);
 		}
 
 		@Test
@@ -105,24 +105,24 @@ class ClassifierTest {
 					new Rule.Actions(null, plano.transporte.id(), false));
 			List<Account> contas = new ArrayList<>(plano.contas());
 			contas.replaceAll(conta -> conta.equals(plano.restaurantes) ? conta.archive() : conta);
-			Classifier c = Classifier.of(new Payees(List.of(matheus)), List.of(first, second), contas);
+			Classifier c = Classifier.of(new Payees(List.of(beltrano)), List.of(first, second), contas);
 
-			assertThat(c.decide(out("10.00", "Matheus Henrique")).map(Decision::account)).contains(plano.transporte);
+			assertThat(c.decide(out("10.00", "Beltrano Augusto")).map(Decision::account)).contains(plano.transporte);
 		}
 
 		@Test
 		void archivingKeepsWhatIsAlreadyInTheAccountButNewOnesSkipIt() {
 			Rule restaurants = new Rule(1L, 1, true, Rule.Conditions.builder().payee(3L).build(),
 					new Rule.Actions(null, plano.restaurantes.id(), false));
-			Transaction before = classifier(List.of(matheus), List.of(restaurants)).apply(out("10.00", "Matheus Henrique"));
+			Transaction before = classifier(List.of(beltrano), List.of(restaurants)).apply(out("10.00", "Beltrano Augusto"));
 			List<Account> contas = new ArrayList<>(plano.contas());
 			contas.replaceAll(conta -> conta.equals(plano.restaurantes) ? conta.archive() : conta);
-			Classifier archived = Classifier.of(new Payees(List.of(matheus)), List.of(restaurants), contas);
+			Classifier archived = Classifier.of(new Payees(List.of(beltrano)), List.of(restaurants), contas);
 
 			// o que já está na categoria continua no histórico
 			assertThat(archived.apply(before)).isSameAs(before);
 			// o que chega depois não vai para ela: cai na conta padrão do favorecido
-			assertThat(archived.decide(out("20.00", "Matheus Henrique")).map(Decision::account))
+			assertThat(archived.decide(out("20.00", "Beltrano Augusto")).map(Decision::account))
 				.contains(plano.pessoas);
 		}
 
@@ -134,12 +134,12 @@ class ClassifierTest {
 					new Rule.Actions(null, plano.restaurantes.id(), true));
 			Rule ordinary = new Rule(1L, 1, true, Rule.Conditions.builder().payee(3L).build(),
 					new Rule.Actions(null, plano.restaurantes.id(), false));
-			Transaction before = classifier(List.of(matheus), List.of(extraordinary))
-				.apply(out("10.00", "Matheus Henrique"));
+			Transaction before = classifier(List.of(beltrano), List.of(extraordinary))
+				.apply(out("10.00", "Beltrano Augusto"));
 			List<Account> contas = new ArrayList<>(plano.contas());
 			contas.replaceAll(conta -> conta.equals(plano.restaurantes) ? conta.archive() : conta);
 
-			Transaction after = Classifier.of(new Payees(List.of(matheus)), List.of(ordinary), contas).apply(before);
+			Transaction after = Classifier.of(new Payees(List.of(beltrano)), List.of(ordinary), contas).apply(before);
 
 			assertThat(after.counters()).singleElement()
 				.satisfies(counter -> assertThat(counter.account().id()).isEqualTo(plano.restaurantes.id()));
@@ -159,7 +159,7 @@ class ClassifierTest {
 		@Test
 		void aDisabledRuleMatchesNothing() {
 			Classifier c = classifier(List.of(), List.of(futebol(1, 1).withEnabled(false)));
-			assertThat(c.decide(out("55.00", "Matheus Henrique"))).isEmpty();
+			assertThat(c.decide(out("55.00", "Beltrano Augusto"))).isEmpty();
 		}
 
 		@Test
@@ -173,19 +173,19 @@ class ClassifierTest {
 			Classifier c = classifier(List.of(), List.of(salario));
 
 			Transaction tx = pendente(
-					fato(plano.corrente, "4100.00", DIA, Channel.TED, "TED CONTA SALARIO", nome("ARTHUR LUCIANI")));
+					fato(plano.corrente, "4100.00", DIA, Channel.TED, "TED CONTA SALARIO", nome("JOAQUIM ALVES")));
 			assertThat(c.decide(tx)).contains(new Decision(plano.receitas, ClassificationSource.RULE, false, 1L));
 			assertThat(c.resolve(tx).name()).isEqualTo("Salário");
 		}
 
 		@Test
 		void aPayeeFoundByDocumentGivesItsDefault() {
-			Payee giassi = new Payee(4L, Set.of(PayeeIdentifier.document("12345678000190")), "Giassi",
+			Payee primor = new Payee(4L, Set.of(PayeeIdentifier.document("12345678000190")), "Primor",
 					plano.restaurantes.id(), false);
-			Classifier c = classifier(List.of(giassi), List.of());
+			Classifier c = classifier(List.of(primor), List.of());
 
 			Transaction tx = pendente(fato(plano.corrente, "-87.40", DIA, Channel.DEBIT, "COMPRA",
-					documento("GIASSI SUPERMERCA", "12.345.678/0001-90")));
+					documento("PRIMOR SUPERMERCA", "12.345.678/0001-90")));
 			assertThat(c.decide(tx).map(Decision::account)).contains(plano.restaurantes);
 			assertThat(c.resolve(tx).payeeId()).isEqualTo(4L);
 		}
@@ -199,13 +199,13 @@ class ClassifierTest {
 	@Nested
 	class Automatic {
 
-		private final Payee eu = new Payee(5L, Set.of(PayeeIdentifier.name("ARTHUR LUCIANI")), null, null, true);
+		private final Payee eu = new Payee(5L, Set.of(PayeeIdentifier.name("JOAQUIM ALVES")), null, null, true);
 
 		@Test
 		void outflowToSelfIsATransferToOwnUntrackedAccounts() {
 			Classifier c = classifier(List.of(eu), List.of());
 
-			assertThat(c.decide(out("500.00", "Arthur Luciani")))
+			assertThat(c.decide(out("500.00", "Joaquim Alves")))
 				.contains(new Decision(plano.proprias, ClassificationSource.AUTO, false, null));
 		}
 
@@ -213,13 +213,13 @@ class ClassifierTest {
 		void outflowToSelfWithAnAccountGoesToIt() {
 			Classifier c = classifier(List.of(eu.markSelf(plano.poupanca)), List.of());
 
-			assertThat(c.decide(out("500.00", "Arthur Luciani")))
+			assertThat(c.decide(out("500.00", "Joaquim Alves")))
 				.contains(new Decision(plano.poupanca, ClassificationSource.AUTO, false, null));
 		}
 
 		@Test
 		void inflowFromSelfWithoutARuleStaysPending() {
-			assertThat(classifier(List.of(eu), List.of()).decide(in("500.00", "Arthur Luciani"))).isEmpty();
+			assertThat(classifier(List.of(eu), List.of()).decide(in("500.00", "Joaquim Alves"))).isEmpty();
 		}
 
 		@Test
@@ -271,17 +271,17 @@ class ClassifierTest {
 
 		@Test
 		void fromTheTitleThenTheRuleThenTheNicknameThenTheReportedName() {
-			Classifier c = classifier(List.of(matheus), List.of(futebol(1, 1)));
+			Classifier c = classifier(List.of(beltrano), List.of(futebol(1, 1)));
 
-			assertThat(c.resolve(out("55.00", "Matheus Henrique").withTitle("Pelada")))
+			assertThat(c.resolve(out("55.00", "Beltrano Augusto").withTitle("Pelada")))
 				.extracting(Resolution::name, Resolution::nameSource)
 				.containsExactly("Pelada", NameSource.MANUAL);
-			assertThat(c.resolve(out("55.00", "Matheus Henrique")))
+			assertThat(c.resolve(out("55.00", "Beltrano Augusto")))
 				.extracting(Resolution::name, Resolution::nameSource)
 				.containsExactly("Futebol", NameSource.RULE);
-			assertThat(c.resolve(out("120.00", "Matheus Henrique")))
+			assertThat(c.resolve(out("120.00", "Beltrano Augusto")))
 				.extracting(Resolution::name, Resolution::nameSource)
-				.containsExactly("Matheus", NameSource.NICKNAME);
+				.containsExactly("Beltrano", NameSource.NICKNAME);
 			assertThat(c.resolve(out("120.00", "Loja do Zé")))
 				.extracting(Resolution::name, Resolution::nameSource)
 				.containsExactly("Loja do Zé", NameSource.REPORTED);
@@ -299,17 +299,17 @@ class ClassifierTest {
 		void resolutionHasThePayeeAndTheRuleOfEachField() {
 			Rule extra = new Rule(2L, 2, true, Rule.Conditions.builder().payee(3L).build(),
 					new Rule.Actions(null, null, true));
-			Classifier c = classifier(List.of(matheus), List.of(futebol(1, 1), extra));
+			Classifier c = classifier(List.of(beltrano), List.of(futebol(1, 1), extra));
 
-			Resolution resolution = c.resolve(out("55.00", "Matheus Henrique"));
+			Resolution resolution = c.resolve(out("55.00", "Beltrano Augusto"));
 
-			assertThat(resolution).isEqualTo(new Resolution(3L, "Matheus", "Futebol", NameSource.RULE, 1L, 1L, 2L));
+			assertThat(resolution).isEqualTo(new Resolution(3L, "Beltrano", "Futebol", NameSource.RULE, 1L, 1L, 2L));
 		}
 
 		@Test
 		void theAccountRuleIsResolvedEvenForAManualClassification() {
-			Classifier c = classifier(List.of(matheus), List.of(futebol(1, 1)));
-			Transaction manual = out("55.00", "Matheus Henrique").classify(plano.hobbies, ClassificationSource.MANUAL);
+			Classifier c = classifier(List.of(beltrano), List.of(futebol(1, 1)));
+			Transaction manual = out("55.00", "Beltrano Augusto").classify(plano.hobbies, ClassificationSource.MANUAL);
 
 			assertThat(c.resolve(manual).accountRuleId()).isEqualTo(1L);
 			assertThat(c.followedRule(manual).map(Rule::id)).contains(1L);
@@ -319,11 +319,11 @@ class ClassifierTest {
 	@Nested
 	class Apply {
 
-		private final Classifier c = classifier(List.of(matheus), List.of(futebol(1, 1)));
+		private final Classifier c = classifier(List.of(beltrano), List.of(futebol(1, 1)));
 
 		@Test
 		void aPendingTransactionGetsTheDecision() {
-			Transaction tx = c.apply(out("55.00", "Matheus Henrique"));
+			Transaction tx = c.apply(out("55.00", "Beltrano Augusto"));
 
 			assertThat(tx.isPending()).isFalse();
 			assertThat(tx.source()).isEqualTo(ClassificationSource.RULE);
@@ -332,7 +332,7 @@ class ClassifierTest {
 
 		@Test
 		void whatDoesNotChangeIsTheSameInstance() {
-			Transaction once = c.apply(out("55.00", "Matheus Henrique"));
+			Transaction once = c.apply(out("55.00", "Beltrano Augusto"));
 			assertThat(c.apply(once)).isSameAs(once);
 
 			Transaction pending = out("10.00", "Loja");
@@ -341,7 +341,7 @@ class ClassifierTest {
 
 		@Test
 		void aRuleClassificationThatLostItsReasonGoesBackToPending() {
-			Transaction followed = c.apply(out("55.00", "Matheus Henrique"));
+			Transaction followed = c.apply(out("55.00", "Beltrano Augusto"));
 
 			Transaction tx = classifier(List.of(), List.of()).apply(followed);
 
@@ -351,8 +351,8 @@ class ClassifierTest {
 
 		@Test
 		void anAutoClassificationIsAlsoReapplied() {
-			Payee eu = new Payee(5L, Set.of(PayeeIdentifier.name("ARTHUR LUCIANI")), null, null, true);
-			Transaction transfer = classifier(List.of(eu), List.of()).apply(out("500.00", "Arthur Luciani"));
+			Payee eu = new Payee(5L, Set.of(PayeeIdentifier.name("JOAQUIM ALVES")), null, null, true);
+			Transaction transfer = classifier(List.of(eu), List.of()).apply(out("500.00", "Joaquim Alves"));
 			assertThat(transfer.source()).isEqualTo(ClassificationSource.AUTO);
 
 			assertThat(classifier(List.of(eu.unmarkSelf()), List.of()).apply(transfer).isPending()).isTrue();
@@ -360,7 +360,7 @@ class ClassifierTest {
 
 		@Test
 		void manualIsNeverTouched() {
-			Transaction manual = out("55.00", "Matheus Henrique").classify(plano.hobbies, ClassificationSource.MANUAL);
+			Transaction manual = out("55.00", "Beltrano Augusto").classify(plano.hobbies, ClassificationSource.MANUAL);
 			assertThat(c.apply(manual)).isSameAs(manual);
 		}
 
@@ -384,10 +384,10 @@ class ClassifierTest {
 
 	@Test
 	void groupKeyFollowsTheNamingRuleThenThePayeeThenTheName() {
-		Classifier c = classifier(List.of(matheus), List.of(futebol(1, 1)));
+		Classifier c = classifier(List.of(beltrano), List.of(futebol(1, 1)));
 
-		assertThat(c.groupKeyOf(out("55.00", "Matheus Henrique"))).isEqualTo("rule:1");
-		assertThat(c.groupKeyOf(out("120.00", "Matheus Henrique"))).isEqualTo("payee:3");
+		assertThat(c.groupKeyOf(out("55.00", "Beltrano Augusto"))).isEqualTo("rule:1");
+		assertThat(c.groupKeyOf(out("120.00", "Beltrano Augusto"))).isEqualTo("payee:3");
 		assertThat(c.groupKeyOf(out("120.00", "Zamp S.A."))).isEqualTo("key:ZAMP S A");
 		assertThat(c.groupKeyOf(pendente(fato(plano.corrente, "-1.00", DIA, Channel.FEE, "TARIFA", null)))).isNull();
 	}

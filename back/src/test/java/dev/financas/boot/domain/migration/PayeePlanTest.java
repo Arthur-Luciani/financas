@@ -21,7 +21,7 @@ class PayeePlanTest {
 	@Test
 	void whenTheCofreAlreadyHasThePayeeItIsReused() {
 		// o usuário recriou o favorecido no Cofre com o mesmo nome
-		assertThat(PayeePlan.of(payee("JOAO PAULO"), Map.of("JOAO PAULO", 2L))).isEqualTo(new Reuse(2, List.of()));
+		assertThat(PayeePlan.of(payee("CICLANO FERREIRA"), Map.of("CICLANO FERREIRA", 2L))).isEqualTo(new Reuse(2, List.of()));
 	}
 
 	@Test

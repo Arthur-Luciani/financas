@@ -6,7 +6,7 @@ import dev.financas.classification.domain.payee.CounterpartyNames;
 
 /**
  * Uma condição de texto de uma regra (ADR-0012): "é", "contém" ou "começa com", comparando pela
- * chave normalizada ({@link CounterpartyNames#key}). Assim "Norden" casa com "NordenBlumenau" e
+ * chave normalizada ({@link CounterpartyNames#key}). Assim "Aurora" casa com "AuroraVilanova" e
  * "ted conta salário" com "TED CONTA SALARIO".
  *
  * @param text já normalizado

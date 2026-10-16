@@ -34,8 +34,8 @@ function rule(id: number, title: string, enabled = true): Rule {
 }
 
 const ENTRIES: RuleEntry[] = [
-  { rule: rule(1, 'Norden'), label: 'nome contém NORDEN · saída → Norden · Restaurantes', followCount: 3, lastMonth: '2026-08' },
-  { rule: rule(2, 'Giassi', false), label: 'nome contém GIASSI · saída → Giassi · Restaurantes', followCount: 0, lastMonth: null },
+  { rule: rule(1, 'Aurora'), label: 'nome contém AURORA · saída → Aurora · Restaurantes', followCount: 3, lastMonth: '2026-08' },
+  { rule: rule(2, 'Primor', false), label: 'nome contém PRIMOR · saída → Primor · Restaurantes', followCount: 0, lastMonth: null },
 ];
 
 const PREVIEW: Preview = { draftId: 1, changes: [], takenFrom: [], shadowedBy: [], manual: [], matchCount: 3 };
@@ -74,7 +74,7 @@ describe('tela Regras', () => {
   it('lista as regras em ordem, com quantas seguem cada uma e as desligadas marcadas', () => {
     const rows = [...el.querySelectorAll('.list-item')];
     expect(rows.length).toBe(2);
-    expect(rows[0].textContent).toContain('NORDEN');
+    expect(rows[0].textContent).toContain('AURORA');
     expect(rows[0].textContent).toContain('3 transações');
     expect(rows[1].textContent).toContain('desligada');
   });
@@ -95,13 +95,13 @@ describe('tela Regras', () => {
     expect(el.querySelector('.preview')?.textContent).toContain('as 3 que ela pega já estão assim');
 
     const title = el.querySelector<HTMLInputElement>('.editor input[maxlength]')!;
-    title.value = 'Norden Blumenau';
+    title.value = 'Aurora Vilanova';
     title.dispatchEvent(new Event('input'));
     fixture.detectChanges();
     el.querySelector<HTMLButtonElement>('.editor .actions .btn')!.click();
     const req = http.expectOne((r) => r.method === 'PUT' && r.url === '/api/rules/1');
-    expect(req.request.body.title).toBe('Norden Blumenau');
-    expect(req.request.body.counterpartyText).toBe('NORDEN');
-    req.flush({ rule: rule(1, 'Norden Blumenau'), batchId: 6 });
+    expect(req.request.body.title).toBe('Aurora Vilanova');
+    expect(req.request.body.counterpartyText).toBe('AURORA');
+    req.flush({ rule: rule(1, 'Aurora Vilanova'), batchId: 6 });
   });
 });

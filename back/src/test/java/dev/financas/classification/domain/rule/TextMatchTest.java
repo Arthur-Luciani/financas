@@ -12,7 +12,7 @@ class TextMatchTest {
 	@Test
 	void comparesByTheNormalizedKey() {
 		assertThat(new TextMatch(Op.IS, "ted conta salário").matches("TED CONTA SALARIO")).isTrue();
-		assertThat(new TextMatch(Op.CONTAINS, "Norden").matches("NordenBlumenau")).isTrue();
+		assertThat(new TextMatch(Op.CONTAINS, "Aurora").matches("AuroraVilanova")).isTrue();
 		assertThat(new TextMatch(Op.STARTS_WITH, "uber").matches("UBER DO BRASIL")).isTrue();
 		assertThat(new TextMatch(Op.STARTS_WITH, "brasil").matches("UBER DO BRASIL")).isFalse();
 		assertThat(new TextMatch(Op.IS, "uber").matches(null)).isFalse();

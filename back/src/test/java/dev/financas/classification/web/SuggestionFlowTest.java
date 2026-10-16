@@ -19,9 +19,9 @@ class SuggestionFlowTest extends ClassificationFlowTest {
 	void aRepeatedManualChoiceIsSuggestedAndAccepted() {
 		long checking = checking("Santander");
 		long market = category("Mercado");
-		JsonNode one = pix(checking, "-40.00", "2026-08-02", "Giassi Supermerca");
-		JsonNode two = pix(checking, "-60.00", "2026-08-09", "Giassi Supermerca");
-		JsonNode three = pix(checking, "-30.00", "2026-08-16", "Giassi Supermerca");
+		JsonNode one = pix(checking, "-40.00", "2026-08-02", "Primor Supermerca");
+		JsonNode two = pix(checking, "-60.00", "2026-08-09", "Primor Supermerca");
+		JsonNode three = pix(checking, "-30.00", "2026-08-16", "Primor Supermerca");
 		correct(one.get("id").asLong(), Map.of("accountId", market)).ok();
 		correct(two.get("id").asLong(), Map.of("accountId", market)).ok();
 
@@ -31,7 +31,7 @@ class SuggestionFlowTest extends ClassificationFlowTest {
 		assertThat(suggestions).singleElement().satisfies(s -> {
 			assertThat(s.get("kind").asString()).isEqualTo("REPEATED");
 			assertThat(s.get("text").asString())
-				.isEqualTo("Você pôs 2 de Giassi Supermerca em Mercado à mão. Sempre que for Giassi Supermerca, Mercado?");
+				.isEqualTo("Você pôs 2 de Primor Supermerca em Mercado à mão. Sempre que for Primor Supermerca, Mercado?");
 			assertThat(s.get("reach").asInt()).isEqualTo(1);
 			assertThat(s.get("command").get("scope").asString()).isEqualTo("PAYEE");
 		});
@@ -43,7 +43,7 @@ class SuggestionFlowTest extends ClassificationFlowTest {
 		assertThat(accepted.get("transaction").get("source").asString()).isEqualTo("RULE");
 		assertThat(list(api().get("/api/rules/suggestions?transactionId={id}", three.get("id").asLong()).ok()))
 			.isEmpty();
-		JsonNode next = pix(checking, "-15.00", "2026-08-30", "Giassi Supermerca");
+		JsonNode next = pix(checking, "-15.00", "2026-08-30", "Primor Supermerca");
 		assertThat(counterAccount(next)).isEqualTo(market);
 	}
 

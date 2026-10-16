@@ -12,8 +12,8 @@ class CounterpartyNamesTest {
 
 	@Test
 	void keyIgnoresCaseAccentsAndPunctuation() {
-		assertThat(CounterpartyNames.key("Matheus  Henrique Ávila")).isEqualTo("MATHEUS HENRIQUE AVILA");
-		assertThat(CounterpartyNames.key("ZP* BLUVERDE")).isEqualTo(CounterpartyNames.key("ZP. BLUVERDE"));
+		assertThat(CounterpartyNames.key("Beltrano  Augusto Ávila")).isEqualTo("BELTRANO AUGUSTO AVILA");
+		assertThat(CounterpartyNames.key("ZP* MARVERDE")).isEqualTo(CounterpartyNames.key("ZP. MARVERDE"));
 		assertThat(CounterpartyNames.key("PIX Marketplace")).isEqualTo("PIX MARKETPLACE");
 		assertThat(CounterpartyNames.key("  ")).isNull();
 		assertThat(CounterpartyNames.key("*-*")).isNull();
@@ -28,7 +28,7 @@ class CounterpartyNamesTest {
 
 	@ParameterizedTest
 	@ValueSource(strings = { "UBER DO BRASIL TECNOLOGIA", "INGRESSO COM LTDA", "REK PARKING EMPREENDIMENT",
-			"ZAMP S A", "PIX Marketplace", "62848363Daniel", "GIASSI SUPERMERCA", "NordenBlumenau" })
+			"ZAMP S A", "PIX Marketplace", "12345678Otavio", "PRIMOR SUPERMERCA", "AuroraVilanova" })
 	void companiesDoNotLookLikePeople(String name) {
 		assertThat(CounterpartyNames.looksLikePerson(CounterpartyNames.key(name))).isFalse();
 	}
@@ -45,15 +45,15 @@ class CounterpartyNamesTest {
 		assertThat(CounterpartyNames.isPerson(PersonType.COMPANY, "Ana Souza")).isFalse();
 		assertThat(CounterpartyNames.isPerson(PersonType.INDIVIDUAL, "UBER DO BRASIL TECNOLOGIA")).isTrue();
 		assertThat(CounterpartyNames.isPerson(null, "Ana Souza")).isTrue();
-		assertThat(CounterpartyNames.isPerson(null, "GIASSI SUPERMERCA")).isFalse();
+		assertThat(CounterpartyNames.isPerson(null, "PRIMOR SUPERMERCA")).isFalse();
 		assertThat(CounterpartyNames.isPerson(null, null)).isFalse();
 	}
 
 	@Test
 	void aCutNameLooksLikeTheLongerOneWhenTheCutIsLongEnough() {
-		assertThat(CounterpartyNames.truncationOf("JESSICA MARIENA FANFA SOA", "JESSICA MARIENA FANFA SOARES")).isTrue();
-		assertThat(CounterpartyNames.truncationOf("JESSICA MARIENA", "JESSICA MARIENA FANFA SOARES")).isFalse();
-		assertThat(CounterpartyNames.truncationOf("JESSICA MARIENA FANFA SOARES", "JESSICA MARIENA FANFA SOARES"))
+		assertThat(CounterpartyNames.truncationOf("ROSANA APARECIDA DIAS LIM", "ROSANA APARECIDA DIAS LIMA")).isTrue();
+		assertThat(CounterpartyNames.truncationOf("ROSANA APARECIDA", "ROSANA APARECIDA DIAS LIMA")).isFalse();
+		assertThat(CounterpartyNames.truncationOf("ROSANA APARECIDA DIAS LIMA", "ROSANA APARECIDA DIAS LIMA"))
 			.isFalse();
 	}
 }

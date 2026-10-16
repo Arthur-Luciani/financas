@@ -32,8 +32,8 @@ import dev.financas.ledger.domain.transaction.Transaction;
  * classificadas à mão na mesma conta. Para estabelecimento, vira a conta padrão do favorecido; para
  * pessoa, só com o mesmo valor, e vira regra de valor (o futebol, sem pegar o churrasco).</li>
  * <li><b>Nome parecido</b> ({@link Kind#SIMILAR}): o nome começa igual ao de um favorecido que já
- * tem conta padrão, com pelo menos {@value #MIN_SIMILAR} letras em comum ({@code NordenBlumenau} e
- * Norden). Vira "nome começa com": loja começa pela marca e a cidade vem no fim.</li>
+ * tem conta padrão, com pelo menos {@value #MIN_SIMILAR} letras em comum ({@code AuroraVilanova} e
+ * Aurora). Vira "nome começa com": loja começa pela marca e a cidade vem no fim.</li>
  * </ul>
  *
  * Genérico e "sou eu" não geram sugestão, nem nome de pessoa parecido; as dispensadas somem.
@@ -145,7 +145,7 @@ public final class RuleSuggestions {
 
 	private static Optional<Suggestion> similar(Transaction tx, Entry fact, String key, Collection<Transaction> all,
 			Classifier classifier) {
-		// nome de pessoa começar igual (MATHEUS ...) não diz nada
+		// nome de pessoa começar igual (BELTRANO ...) não diz nada
 		if (key.length() < MIN_SIMILAR
 				|| CounterpartyNames.isPerson(fact.counterparty().personType(), fact.counterparty().name())) {
 			return Optional.empty();
@@ -188,7 +188,7 @@ public final class RuleSuggestions {
 				similar.id(), fact.counterparty().name().strip()));
 	}
 
-	/** O começo comum de dois nomes normalizados, sem espaço sobrando ("NORDEN"). */
+	/** O começo comum de dois nomes normalizados, sem espaço sobrando ("AURORA"). */
 	static String commonStart(String a, String b) {
 		int n = 0;
 		while (n < a.length() && n < b.length() && a.charAt(n) == b.charAt(n)) {

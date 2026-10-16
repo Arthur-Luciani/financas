@@ -30,7 +30,7 @@ class PayeeIdentifierTest {
 
 	@Test
 	void nameIsTheNormalizedKey() {
-		assertThat(PayeeIdentifier.name("Matheus  Henrique")).isEqualTo(new PayeeIdentifier(Kind.NAME, "MATHEUS HENRIQUE"));
+		assertThat(PayeeIdentifier.name("Beltrano  Augusto")).isEqualTo(new PayeeIdentifier(Kind.NAME, "BELTRANO AUGUSTO"));
 	}
 
 	@Test
@@ -43,18 +43,18 @@ class PayeeIdentifierTest {
 
 	@Test
 	void theReportedCounterpartyGivesDocumentThenAccountThenName() {
-		ReportedCounterparty reported = new ReportedCounterparty("Matheus Henrique", "123.456.789-01",
+		ReportedCounterparty reported = new ReportedCounterparty("Beltrano Augusto", "123.456.789-01",
 				PersonType.INDIVIDUAL, new CounterpartyAccount("260", "0001", "999"));
 
 		assertThat(PayeeIdentifier.of(reported)).containsExactly(PayeeIdentifier.document("12345678901"),
 				PayeeIdentifier.account(new CounterpartyAccount("260", "1", "999")),
-				PayeeIdentifier.name("MATHEUS HENRIQUE"));
+				PayeeIdentifier.name("BELTRANO AUGUSTO"));
 	}
 
 	@Test
 	void whatTheSourceDidNotInformIsLeftOut() {
-		assertThat(PayeeIdentifier.of(new ReportedCounterparty("Giassi", null, null, null)))
-			.containsExactly(PayeeIdentifier.name("GIASSI"));
+		assertThat(PayeeIdentifier.of(new ReportedCounterparty("Primor", null, null, null)))
+			.containsExactly(PayeeIdentifier.name("PRIMOR"));
 		assertThat(PayeeIdentifier.of(new ReportedCounterparty(" ", "-", null, new CounterpartyAccount(null, null, null))))
 			.isEmpty();
 		assertThat(PayeeIdentifier.of(null)).isEmpty();

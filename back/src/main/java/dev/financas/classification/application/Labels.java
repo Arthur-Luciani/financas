@@ -34,7 +34,7 @@ public final class Labels {
 		return classifier.payees().byId(id).map(Payee::label).orElse("favorecido " + id);
 	}
 
-	/** A regra em prosa: "Matheus · saída · R$ 55,00 → Futebol · Esporte". */
+	/** A regra em prosa: "Beltrano · saída · R$ 55,00 → Futebol · Esporte". */
 	public static String rule(Rule rule, Classifier classifier) {
 		Rule.Conditions w = rule.when();
 		List<String> parts = new ArrayList<>();

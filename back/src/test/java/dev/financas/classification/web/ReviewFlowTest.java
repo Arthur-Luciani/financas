@@ -18,24 +18,24 @@ class ReviewFlowTest extends ClassificationFlowTest {
 	void rememberingForThePayeeTakesTheOthersAlongAndUndoBringsEverythingBack() {
 		long checking = checking("Santander");
 		long market = category("Mercado");
-		JsonNode first = pix(checking, "-87.40", "2026-08-03", "Giassi Supermerca");
-		JsonNode second = pix(checking, "-40.10", "2026-08-10", "GIASSI SUPERMERCA");
-		JsonNode third = pix(checking, "-12.00", "2026-08-20", "Giassi  Supermerca");
+		JsonNode first = pix(checking, "-87.40", "2026-08-03", "Primor Supermerca");
+		JsonNode second = pix(checking, "-40.10", "2026-08-10", "PRIMOR SUPERMERCA");
+		JsonNode third = pix(checking, "-12.00", "2026-08-20", "Primor  Supermerca");
 		JsonNode other = pix(checking, "-30.00", "2026-08-21", "Uber do Brasil");
 		assertThat(queue("2026-08")).hasSize(4)
 			.allSatisfy(item -> assertThat(item.get("remember").asBoolean()).isTrue());
 
 		JsonNode decision = review(first.get("id").asLong(),
-				Map.of("scope", "PAYEE", "accountId", market, "title", "Giassi")).ok();
+				Map.of("scope", "PAYEE", "accountId", market, "title", "Primor")).ok();
 
 		assertThat(counterAccount(decision.get("transaction"))).isEqualTo(market);
 		assertThat(decision.get("transaction").get("source").asString()).isEqualTo("RULE");
-		assertThat(decision.get("resolution").get("name").asString()).isEqualTo("Giassi");
+		assertThat(decision.get("resolution").get("name").asString()).isEqualTo("Primor");
 		assertThat(decision.get("leftTheQueue")).extracting(JsonNode::asLong)
 			.containsExactly(second.get("id").asLong(), third.get("id").asLong());
 		assertThat(queue("2026-08")).singleElement()
 			.satisfies(item -> assertThat(item.get("transaction").get("id").asLong()).isEqualTo(other.get("id").asLong()));
-		assertThat(resolution(third.get("id").asLong()).get("name").asString()).isEqualTo("Giassi");
+		assertThat(resolution(third.get("id").asLong()).get("name").asString()).isEqualTo("Primor");
 		long batch = decision.get("batchId").asLong();
 
 		undo(batch).ok();
@@ -43,7 +43,7 @@ class ReviewFlowTest extends ClassificationFlowTest {
 		assertThat(queue("2026-08")).hasSize(4);
 		assertThat(pending(transaction(first.get("id").asLong()))).isTrue();
 		assertThat(payees()).noneMatch(p -> !p.get("id").isNull());
-		assertThat(resolution(first.get("id").asLong()).get("name").asString()).isEqualTo("Giassi Supermerca");
+		assertThat(resolution(first.get("id").asLong()).get("name").asString()).isEqualTo("Primor Supermerca");
 	}
 
 	@Test

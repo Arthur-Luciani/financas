@@ -29,7 +29,7 @@ class RuleTest {
 
 	private final Account esporte = umaCategoria("Esporte");
 
-	private static final Long MATHEUS = 3L;
+	private static final Long BELTRANO = 3L;
 
 	private Entry pix(String valor, String nome) {
 		return fato(corrente, valor, DIA, Channel.PIX, "PIX ENVIADO", nome(nome));
@@ -103,13 +103,13 @@ class RuleTest {
 	class Matching {
 
 		@Test
-		void footballIsExactlyFiftyFiveOutToMatheus() {
-			Rule futebol = Rule.exactly(MATHEUS, pix("-55.00", "Matheus"), "Futebol", esporte.id(), false);
+		void footballIsExactlyFiftyFiveOutToBeltrano() {
+			Rule futebol = Rule.exactly(BELTRANO, pix("-55.00", "Beltrano"), "Futebol", esporte.id(), false);
 
-			assertThat(futebol.matches(pix("-55.00", "Matheus"), MATHEUS)).isTrue();
-			assertThat(futebol.matches(pix("-120.00", "Matheus"), MATHEUS)).isFalse();
+			assertThat(futebol.matches(pix("-55.00", "Beltrano"), BELTRANO)).isTrue();
+			assertThat(futebol.matches(pix("-120.00", "Beltrano"), BELTRANO)).isFalse();
 			// ele pagando de volta não é o futebol
-			assertThat(futebol.matches(pix("55.00", "Matheus"), MATHEUS)).isFalse();
+			assertThat(futebol.matches(pix("55.00", "Beltrano"), BELTRANO)).isFalse();
 			assertThat(futebol.matches(pix("-55.00", "Outro"), 4L)).isFalse();
 			assertThat(futebol.matches(pix("-55.00", "Outro"), null)).isFalse();
 		}
@@ -117,27 +117,27 @@ class RuleTest {
 		@Test
 		void disabledMatchesNothing() {
 			Rule rule = new Rule(1L, 1, false, Rule.Conditions.builder().direction(Direction.OUT).build(), conta(esporte));
-			assertThat(rule.matches(pix("-55.00", "Matheus"), null)).isFalse();
+			assertThat(rule.matches(pix("-55.00", "Beltrano"), null)).isFalse();
 		}
 
 		@Test
 		void counterpartyNameIsContainsStartsWith() {
-			Entry norden = pix("-40.00", "NordenBlumenau");
+			Entry aurora = pix("-40.00", "AuroraVilanova");
 
-			assertThat(rule(Rule.Conditions.builder().counterparty(new TextMatch(Op.CONTAINS, "norden")))
-				.matches(norden, null)).isTrue();
-			assertThat(rule(Rule.Conditions.builder().counterparty(new TextMatch(Op.STARTS_WITH, "NORDEN")))
-				.matches(norden, null)).isTrue();
-			assertThat(rule(Rule.Conditions.builder().counterparty(new TextMatch(Op.IS, "NORDEN")))
-				.matches(norden, null)).isFalse();
-			assertThat(rule(Rule.Conditions.builder().counterparty(new TextMatch(Op.CONTAINS, "BLUMENAU")))
+			assertThat(rule(Rule.Conditions.builder().counterparty(new TextMatch(Op.CONTAINS, "aurora")))
+				.matches(aurora, null)).isTrue();
+			assertThat(rule(Rule.Conditions.builder().counterparty(new TextMatch(Op.STARTS_WITH, "AURORA")))
+				.matches(aurora, null)).isTrue();
+			assertThat(rule(Rule.Conditions.builder().counterparty(new TextMatch(Op.IS, "AURORA")))
+				.matches(aurora, null)).isFalse();
+			assertThat(rule(Rule.Conditions.builder().counterparty(new TextMatch(Op.CONTAINS, "VILANOVA")))
 				.matches(fato(corrente, "-1.00", DIA, Channel.PIX, null, null), null)).isFalse();
 		}
 
 		@Test
 		void descriptionChannelAndDayOfTheMonth() {
 			Entry salario = fato(corrente, "4100.00", DIA.withDayOfMonth(5), Channel.TED, "TED CONTA SALARIO",
-					nome("ARTHUR"));
+					nome("JOAQUIM"));
 			Rule rule = rule(Rule.Conditions.builder()
 				.description(new TextMatch(Op.IS, "ted conta salário"))
 				.channels(Set.of(Channel.TED))
@@ -186,19 +186,19 @@ class RuleTest {
 
 	@Test
 	void onlyThePayeeSeparatesWhenThereIsNoDescriptionAmountNorDay() {
-		assertThat(Rule.Conditions.builder().payee(MATHEUS).direction(Direction.OUT).channels(Set.of(Channel.PIX))
+		assertThat(Rule.Conditions.builder().payee(BELTRANO).direction(Direction.OUT).channels(Set.of(Channel.PIX))
 			.build()
 			.onlyIdentifiesPayee()).isTrue();
-		assertThat(Rule.Conditions.builder().payee(MATHEUS).amount(BigDecimal.TEN, BigDecimal.TEN).build()
+		assertThat(Rule.Conditions.builder().payee(BELTRANO).amount(BigDecimal.TEN, BigDecimal.TEN).build()
 			.onlyIdentifiesPayee()).isFalse();
-		assertThat(Rule.Conditions.builder().payee(MATHEUS).days(1, 5).build().onlyIdentifiesPayee()).isFalse();
-		assertThat(Rule.Conditions.builder().payee(MATHEUS).description(new TextMatch(Op.CONTAINS, "LUZ")).build()
+		assertThat(Rule.Conditions.builder().payee(BELTRANO).days(1, 5).build().onlyIdentifiesPayee()).isFalse();
+		assertThat(Rule.Conditions.builder().payee(BELTRANO).description(new TextMatch(Op.CONTAINS, "LUZ")).build()
 			.onlyIdentifiesPayee()).isFalse();
 	}
 
 	@Test
 	void withIdPriorityAndEnabledKeepTheRest() {
-		Rule rule = Rule.exactly(MATHEUS, pix("-55.00", "Matheus"), "Futebol", esporte.id(), false);
+		Rule rule = Rule.exactly(BELTRANO, pix("-55.00", "Beltrano"), "Futebol", esporte.id(), false);
 
 		Rule changed = rule.withId(7L).withPriority(3).withEnabled(false);
 

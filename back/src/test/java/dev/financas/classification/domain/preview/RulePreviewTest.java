@@ -28,14 +28,14 @@ class RulePreviewTest {
 
 	private final Plano plano = new Plano();
 
-	private final Payee matheus = new Payee(3L, Set.of(PayeeIdentifier.name("MATHEUS")), "Matheus", null, false);
+	private final Payee beltrano = new Payee(3L, Set.of(PayeeIdentifier.name("BELTRANO")), "Beltrano", null, false);
 
-	/** Tudo para Matheus é Pessoas. */
+	/** Tudo para Beltrano é Pessoas. */
 	private final Rule pessoas = new Rule(1L, 1, true, Rule.Conditions.builder().payee(3L).build(),
 			new Rule.Actions(null, plano.pessoas.id(), false));
 
 	private Classifier now(List<Rule> rules) {
-		return Classifier.of(new Payees(List.of(matheus)), rules, plano.contas());
+		return Classifier.of(new Payees(List.of(beltrano)), rules, plano.contas());
 	}
 
 	private static Rule draft(Rule.Conditions when, Rule.Actions then, int priority) {
@@ -51,8 +51,8 @@ class RulePreviewTest {
 	@Test
 	void aNewRuleOnTopTakesTransactionsFromTheRuleBelow() {
 		Classifier now = now(List.of(pessoas));
-		Transaction jogo = now.apply(pix(plano.corrente, "-55.00", "Matheus"));
-		Transaction churrasco = now.apply(pix(plano.corrente, "-120.00", "Matheus"));
+		Transaction jogo = now.apply(pix(plano.corrente, "-55.00", "Beltrano"));
+		Transaction churrasco = now.apply(pix(plano.corrente, "-120.00", "Beltrano"));
 		Rule draft = draft(futebol, new Rule.Actions("Futebol", plano.esporte.id(), false), 0);
 
 		RulePreview.Result preview = RulePreview.of(List.of(jogo, churrasco), now, now.withRules(List.of(draft, pessoas)),
@@ -60,7 +60,7 @@ class RulePreviewTest {
 
 		assertThat(preview.changes()).singleElement().satisfies(change -> {
 			assertThat(change.transaction()).isEqualTo(jogo);
-			assertThat(change.nameBefore()).isEqualTo("Matheus");
+			assertThat(change.nameBefore()).isEqualTo("Beltrano");
 			assertThat(change.nameAfter()).isEqualTo("Futebol");
 			assertThat(change.accountBefore()).isEqualTo(plano.pessoas.id());
 			assertThat(change.accountAfter()).isEqualTo(plano.esporte.id());
@@ -74,7 +74,7 @@ class RulePreviewTest {
 	@Test
 	void aRuleAboveThatKeepsTheTransactionsShadowsTheDraft() {
 		Classifier now = now(List.of(pessoas));
-		Transaction jogo = now.apply(pix(plano.corrente, "-55.00", "Matheus"));
+		Transaction jogo = now.apply(pix(plano.corrente, "-55.00", "Beltrano"));
 		Rule draft = draft(futebol, new Rule.Actions(null, plano.esporte.id(), false), 2);
 
 		RulePreview.Result preview = RulePreview.of(List.of(jogo), now, now.withRules(List.of(pessoas, draft)), draft,
@@ -88,7 +88,7 @@ class RulePreviewTest {
 	@Test
 	void manualTransactionsThatMatchAreListedButDoNotChange() {
 		Classifier now = now(List.of());
-		Transaction manual = pix(plano.corrente, "-55.00", "Matheus").classify(plano.hobbies, ClassificationSource.MANUAL);
+		Transaction manual = pix(plano.corrente, "-55.00", "Beltrano").classify(plano.hobbies, ClassificationSource.MANUAL);
 		Rule draft = draft(futebol, new Rule.Actions(null, plano.esporte.id(), false), 0);
 
 		RulePreview.Result preview = RulePreview.of(List.of(manual), now, now.withRules(List.of(draft)), draft, null,
@@ -101,7 +101,7 @@ class RulePreviewTest {
 	@Test
 	void theOriginIsForcedToFollowTheDraft() {
 		Classifier now = now(List.of());
-		Transaction origin = pix(plano.corrente, "-55.00", "Matheus").withTitle("Pelada")
+		Transaction origin = pix(plano.corrente, "-55.00", "Beltrano").withTitle("Pelada")
 			.classify(plano.hobbies, ClassificationSource.MANUAL);
 		Rule draft = draft(futebol, new Rule.Actions("Futebol", plano.esporte.id(), false), 0);
 
@@ -116,7 +116,7 @@ class RulePreviewTest {
 	@Test
 	void deletingARuleSendsItsTransactionsBackToPending() {
 		Classifier now = now(List.of(pessoas));
-		Transaction jogo = now.apply(pix(plano.corrente, "-55.00", "Matheus"));
+		Transaction jogo = now.apply(pix(plano.corrente, "-55.00", "Beltrano"));
 		Transaction outro = now.apply(pix(plano.corrente, "-10.00", "Loja"));
 
 		RulePreview.Result preview = RulePreview.of(List.of(jogo, outro), now, now.withRules(List.of()), null, null,
@@ -134,9 +134,9 @@ class RulePreviewTest {
 	void changesAreListedFromTheMostRecent() {
 		Classifier now = now(List.of());
 		List<Transaction> all = new ArrayList<>();
-		all.add(pix(plano.corrente, "-1.00", "Norden", plano.corrente.openedOn().plusDays(1)));
-		all.add(pix(plano.corrente, "-2.00", "Norden", plano.corrente.openedOn().plusDays(9)));
-		Rule draft = draft(Rule.Conditions.builder().counterparty(new TextMatch(Op.IS, "NORDEN")).build(),
+		all.add(pix(plano.corrente, "-1.00", "Aurora", plano.corrente.openedOn().plusDays(1)));
+		all.add(pix(plano.corrente, "-2.00", "Aurora", plano.corrente.openedOn().plusDays(9)));
+		Rule draft = draft(Rule.Conditions.builder().counterparty(new TextMatch(Op.IS, "AURORA")).build(),
 				new Rule.Actions(null, plano.restaurantes.id(), false), 0);
 
 		RulePreview.Result preview = RulePreview.of(all, now, now.withRules(List.of(draft)), draft, null,

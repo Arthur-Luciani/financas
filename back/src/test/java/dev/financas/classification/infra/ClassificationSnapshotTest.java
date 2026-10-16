@@ -31,9 +31,9 @@ class ClassificationSnapshotTest {
 
 	@Test
 	void aPayeeWithEverythingComesBackEqual() {
-		Payee payee = new Payee(3L, Set.of(PayeeIdentifier.name("Matheus Henrique"), PayeeIdentifier.document("123"),
-				PayeeIdentifier.account(new CounterpartyAccount("260", "1", "99"))), "Matheus", 7L, true);
-		Payee minimal = new Payee(4L, Set.of(PayeeIdentifier.name("Giassi")), null, null, false);
+		Payee payee = new Payee(3L, Set.of(PayeeIdentifier.name("Beltrano Augusto"), PayeeIdentifier.document("123"),
+				PayeeIdentifier.account(new CounterpartyAccount("260", "1", "99"))), "Beltrano", 7L, true);
+		Payee minimal = new Payee(4L, Set.of(PayeeIdentifier.name("Primor")), null, null, false);
 
 		assertThat(payees.fromSnapshot(payees.toSnapshot(payee))).isEqualTo(payee);
 		assertThat(payees.fromSnapshot(payees.toSnapshot(minimal))).isEqualTo(minimal);
@@ -43,7 +43,7 @@ class ClassificationSnapshotTest {
 	void aRuleWithEverythingComesBackEqual() {
 		Rule rule = new Rule(9L, 4, false, Rule.Conditions.builder()
 			.payee(3L)
-			.counterparty(new TextMatch(Op.STARTS_WITH, "NORDEN"))
+			.counterparty(new TextMatch(Op.STARTS_WITH, "AURORA"))
 			.description(new TextMatch(Op.CONTAINS, "PIX"))
 			.channels(Set.of(Channel.PIX, Channel.DEBIT))
 			.direction(Direction.OUT)

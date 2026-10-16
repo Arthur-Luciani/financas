@@ -38,7 +38,7 @@ class TransactionOperationsTest {
 
 		@Test
 		void replacesSuspenseWithTheCategory() {
-			Transaction pending = umaPendente(corrente, "-87.40").withTitle("Giassi");
+			Transaction pending = umaPendente(corrente, "-87.40").withTitle("Primor");
 
 			Transaction tx = pending.classify(mercado, ClassificationSource.RULE);
 
@@ -50,7 +50,7 @@ class TransactionOperationsTest {
 				assertThat(counter.postedOn()).isEqualTo(tx.date());
 			});
 			assertThat(tx.facts()).isEqualTo(pending.facts());
-			assertThat(tx.title()).isEqualTo("Giassi");
+			assertThat(tx.title()).isEqualTo("Primor");
 			assertThat(tx.id()).isEqualTo(pending.id());
 		}
 
@@ -393,7 +393,7 @@ class TransactionOperationsTest {
 
 		@Test
 		void ruleClassificationGoesBackToSuspense() {
-			Transaction classified = umaPendente(corrente, "-87.40").withTitle("Giassi")
+			Transaction classified = umaPendente(corrente, "-87.40").withTitle("Primor")
 				.classify(mercado, ClassificationSource.RULE)
 				.withExtraordinary(true);
 
@@ -407,7 +407,7 @@ class TransactionOperationsTest {
 				assertThat(counter.amount()).isEqualTo(valor("87.40"));
 			});
 			assertThat(tx.facts()).isEqualTo(classified.facts());
-			assertThat(tx.title()).isEqualTo("Giassi");
+			assertThat(tx.title()).isEqualTo("Primor");
 			assertThat(tx.id()).isEqualTo(classified.id());
 		}
 

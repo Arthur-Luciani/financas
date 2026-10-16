@@ -222,19 +222,19 @@ describe('sidebar de correção', () => {
           fact({
             amount: -36,
             channel: 'DEBIT',
-            description: 'MERCADO NORDEN',
-            counterparty: { name: 'NordenBlumenau', document: null, personType: 'COMPANY', bank: null, branch: null, accountNumber: null },
+            description: 'MERCADO AURORA',
+            counterparty: { name: 'AuroraVilanova', document: null, personType: 'COMPANY', bank: null, branch: null, accountNumber: null },
           }),
           counter(),
         ],
       });
-      const d = edit(s, { mode: 'rule', payeeOp: 'CONTAINS', payeeText: 'Norden', accountId: 2 });
+      const d = edit(s, { mode: 'rule', payeeOp: 'CONTAINS', payeeText: 'Aurora', accountId: 2 });
       expect(ruleProblem(s, d)).toBeNull();
       const plan = planSave(s, d);
       const rule = plan.correction.rule!;
-      expect(rule).toEqual({ ...ONLY_PAYEE, byPayee: false, counterpartyOp: 'CONTAINS', counterpartyText: 'NORDEN' });
+      expect(rule).toEqual({ ...ONLY_PAYEE, byPayee: false, counterpartyOp: 'CONTAINS', counterpartyText: 'AURORA' });
       expect(plan.correction.title).toBe('');
-      expect(describeCondition(rule)).toBe('nome contém NORDEN');
+      expect(describeCondition(rule)).toBe('nome contém AURORA');
     });
 
     it('meio e dia do mês vão na condição', () => {
@@ -276,8 +276,8 @@ describe('sidebar de correção', () => {
       const rule = previewRequest(s, edit(s, { mode: 'rule', amountOp: 'eq', amountA: '60', accountId: 6 }));
       expect(rule?.scope).toBe('RULE');
       expect(rule?.rule?.amountMin).toBe(60);
-      const payee = previewRequest(s, edit(s, { mode: 'rule', name: 'Matheus', accountId: 9 }));
-      expect(payee).toEqual({ scope: 'PAYEE', accountId: 9, title: 'Matheus' });
+      const payee = previewRequest(s, edit(s, { mode: 'rule', name: 'Beltrano', accountId: 9 }));
+      expect(payee).toEqual({ scope: 'PAYEE', accountId: 9, title: 'Beltrano' });
     });
   });
 
