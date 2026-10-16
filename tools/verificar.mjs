@@ -11,7 +11,7 @@
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join, normalize, relative, sep } from 'node:path';
+import { dirname, join, normalize, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const STATUS_FASE = ['nao-iniciada', 'em-andamento', 'concluida', 'bloqueada'];
@@ -398,20 +398,132 @@ export function verificarMigracoes(raiz, base) {
 // ---------- PR ----------
 
 /** O PR diz de onde veio, o título segue Conventional Commits e a branch tem o prefixo do tipo. */
-export function verificarPr({ titulo = '', corpo = '', branch = '' }, { conferirTitulo = true } = {}) {
+export function verificarPr({ titulo = '', corpo = '', branch = '' }, { conferirTitulo = true, conferirCorpo = true } = {}) {
   if (branch.startsWith('release-please--')) return [];
   const achados = [];
   const tipos = TIPOS_COMMIT.join('|');
   if (conferirTitulo && !new RegExp(`^(${tipos})(\\([^()]+\\))?!?: \\S`, 'u').test(titulo)) {
     achados.push(achado('pr/titulo', 'PR', 0, `título "${titulo}" fora de Conventional Commits (${TIPOS_COMMIT.join(', ')})`));
   }
-  if (!issuesDoCorpo(corpo).length) {
+  if (conferirCorpo && !issuesDoCorpo(corpo).length) {
     achados.push(achado('pr/issue', 'PR', 0, 'o corpo do PR não diz de que issue veio: "Closes #N" (ou "Refs #N" se só avança parte dela)'));
   }
   if (branch && !PREFIXOS_BRANCH.some((p) => branch.startsWith(p))) {
     achados.push(achado('pr/branch', 'PR', 0, `branch "${branch}" sem o prefixo do tipo (${PREFIXOS_BRANCH.join(', ')})`));
   }
   return achados;
+}
+
+/**
+ * O PR de um `gh pr create` na linha do Bash: título, corpo e branch, quando dá para saber pela
+ * própria linha. null se a linha não abre PR; cada campo, null se não dá para saber (sem `--head`, a
+ * branch é a atual; `--fill`, título por variável, `--body-file -`). O corpo num heredoc dentro de
+ * `"$(cat <<'EOF' … EOF)"` é lido; o de `--body-file arquivo`, pelo `lerArquivo`.
+ */
+export function lerGhPrCreate(comando, { lerArquivo = () => null } = {}) {
+  const inicio = comando.search(/(?:^|[\s;&|(])gh\s+pr\s+create\b/);
+  if (inicio < 0) return null;
+  const palavras = palavrasDoShell(comando.slice(inicio).replace(/^[\s;&|(]/, ''));
+  let titulo, corpo, branch;
+  for (let k = 3; k < palavras.length; k++) {
+    const palavra = palavras[k];
+    if (palavra === null) continue;
+    const igual = palavra.startsWith('--') ? palavra.indexOf('=') : -1;
+    const opcao = igual > 0 ? palavra.slice(0, igual) : palavra;
+    const valor = () => (igual > 0 ? palavra.slice(igual + 1) : palavras[++k] ?? null);
+    if (opcao === '--title' || opcao === '-t') titulo = valor();
+    else if (opcao === '--body' || opcao === '-b') corpo = valor();
+    else if (opcao === '--body-file' || opcao === '-F') {
+      const arquivo = valor();
+      corpo = arquivo === null || arquivo === '-' ? null : lerArquivo(arquivo);
+    } else if (opcao === '--head' || opcao === '-H') branch = valor();
+  }
+  return { titulo: titulo ?? null, corpo: corpo ?? null, branch: branch ?? null };
+}
+
+/**
+ * As palavras de um comando do shell até o fim dele (quebra de linha, `;`, `|`, `&` ou o começo de
+ * um heredoc), com as aspas resolvidas; null na palavra que depende de variável ou de outro comando.
+ * A exceção é `$(cat <<'EOF' … EOF)`, que vira o texto do heredoc.
+ */
+function palavrasDoShell(texto) {
+  const palavras = [];
+  let atual = '', tem = false, desconhecida = false, i = 0;
+  const fechar = () => {
+    if (tem) palavras.push(desconhecida ? null : atual);
+    atual = ''; tem = false; desconhecida = false;
+  };
+  const substituir = () => {
+    const s = substituicao(texto, i);
+    if (s.texto === null) desconhecida = true; else atual += s.texto;
+    i = s.fim;
+  };
+  while (i < texto.length) {
+    const c = texto[i];
+    if ('\n;|&'.includes(c) || texto.startsWith('<<', i)) break;
+    if (c === ' ' || c === '\t') { fechar(); i++; continue; }
+    tem = true;
+    if (c === '\\') {
+      if (texto[i + 1] !== '\n') atual += texto[i + 1] ?? '';
+      i += 2;
+    } else if (c === "'") {
+      const fim = texto.indexOf("'", i + 1);
+      if (fim < 0) { desconhecida = true; break; }
+      atual += texto.slice(i + 1, fim);
+      i = fim + 1;
+    } else if (c === '"') {
+      i++;
+      while (i < texto.length && texto[i] !== '"') {
+        if (texto[i] === '\\' && '"\\$`\n'.includes(texto[i + 1])) {
+          if (texto[i + 1] !== '\n') atual += texto[i + 1];
+          i += 2;
+        } else if (texto.startsWith('$(', i)) {
+          substituir();
+        } else {
+          if (texto[i] === '`' || (texto[i] === '$' && /[\w{]/.test(texto[i + 1] ?? ''))) desconhecida = true;
+          atual += texto[i++];
+        }
+      }
+      i++;
+    } else if (texto.startsWith('$(', i)) {
+      substituir();
+    } else {
+      if (c === '`' || (c === '$' && /[\w{]/.test(texto[i + 1] ?? ''))) desconhecida = true;
+      atual += c;
+      i++;
+    }
+  }
+  fechar();
+  return palavras;
+}
+
+/** O `$(…)` que começa em `i`: o texto, se for `cat <<EOF` (o heredoc), e onde termina. */
+function substituicao(texto, i) {
+  const m = /^\$\(\s*cat\s+<<-?\s*(['"]?)(\w+)\1[ \t]*\n/.exec(texto.slice(i));
+  if (m) {
+    const comeco = i + m[0].length;
+    const resto = texto.slice(comeco);
+    const fim = resto.search(new RegExp(`^${m[2]}[ \\t]*$`, 'm'));
+    if (fim < 0) return { texto: null, fim: texto.length };
+    const depois = texto.indexOf(')', comeco + fim + m[2].length);
+    return { texto: resto.slice(0, fim), fim: depois < 0 ? texto.length : depois + 1 };
+  }
+  let nivel = 0;
+  for (let k = i + 1; k < texto.length; k++) {
+    if (texto[k] === '(') nivel++;
+    else if (texto[k] === ')' && --nivel === 0) return { texto: null, fim: k + 1 };
+  }
+  return { texto: null, fim: texto.length };
+}
+
+/** A branch em que a pasta está; null fora de um repositório ou com o HEAD solto (o CI). */
+function branchAtual(pasta) {
+  try {
+    const nome = execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: pasta, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    return nome && nome !== 'HEAD' ? nome : null;
+  } catch {
+    return null;
+  }
 }
 
 export function issuesDoCorpo(corpo) {
@@ -500,15 +612,26 @@ async function executarHook(raiz, avisar) {
   try { entrada = JSON.parse(await lerStdin() || '{}'); } catch { /* sem entrada: só o repositório */ }
   const ferramenta = entrada.tool_name ?? '';
   const input = entrada.tool_input ?? {};
-  if (ferramenta === 'Bash' && !/\bgit\s+push\b/.test(input.command ?? '')) return 0;
+  const pasta = entrada.cwd ?? raiz;
+  const comando = ferramenta === 'Bash' ? input.command ?? '' : '';
+  const lerArquivo = (arquivo) => { try { return readFileSync(resolve(pasta, arquivo), 'utf8'); } catch { return null; } };
+  const ghPr = ferramenta === 'Bash' ? lerGhPrCreate(comando, { lerArquivo }) : null;
+  if (ferramenta === 'Bash' && !ghPr && !/\bgit\s+push\b/.test(comando)) return 0;
   const achados = verificarRepositorio(raiz);
   if (/create_pull_request/.test(ferramenta)) {
     achados.push(...verificarPr({ titulo: input.title, corpo: input.body, branch: input.head }));
   }
+  if (ghPr) {
+    // o que não dá para ler na linha (corpo de --body-file -, título por variável) fica para o CI
+    achados.push(...verificarPr(
+      { titulo: ghPr.titulo ?? '', corpo: ghPr.corpo ?? '', branch: ghPr.branch ?? branchAtual(pasta) ?? '' },
+      { conferirTitulo: ghPr.titulo !== null, conferirCorpo: ghPr.corpo !== null },
+    ));
+  }
   if (!achados.length) return 0;
   const texto = `Verificador (tools/verificar.mjs, ADR-0026) achou ${achados.length} problema(s):\n${formatar(achados, avisar)}`;
   const saida = avisar
-    ? { systemMessage: `Verificador: ${achados.length} aviso(s) antes de ${ferramenta === 'Bash' ? 'git push' : 'abrir o PR'}`,
+    ? { systemMessage: `Verificador: ${achados.length} aviso(s) antes de ${ferramenta === 'Bash' && !ghPr ? 'git push' : 'abrir o PR'}`,
         hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: `${texto}\nCorrija no mesmo PR (ou diga ao usuário por que não).` } }
     : { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: `${texto}\nCorrija e tente de novo.` } };
   console.log(JSON.stringify(saida));

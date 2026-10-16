@@ -10,6 +10,13 @@
             "command": "node \"$CLAUDE_PROJECT_DIR/tools/verificar.mjs\" --hook",
             "timeout": 30,
             "statusMessage": "Verificando docs e processo (ADR-0026)"
+          },
+          {
+            "type": "command",
+            "if": "Bash(gh pr create*)",
+            "command": "node \"$CLAUDE_PROJECT_DIR/tools/verificar.mjs\" --hook",
+            "timeout": 30,
+            "statusMessage": "Verificando o PR e as docs (ADR-0026)"
           }
         ]
       },
