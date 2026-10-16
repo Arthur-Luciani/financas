@@ -59,6 +59,7 @@
                 }
               </span>
               <span class="cat">
+                {{ accounts.categoryLabel(i.categoryId) }} ·
                 {{ i.occurrences.length }} {{ i.occurrences.length === 1 ? 'vez' : 'vezes' }}
                 @if (latestName(i); as last) {
                   · a última como {{ last }}

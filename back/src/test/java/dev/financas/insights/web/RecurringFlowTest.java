@@ -41,9 +41,11 @@ class RecurringFlowTest extends InsightsFlowTest {
 		assertThat(clube.get("confident").asBoolean()).isTrue();
 		assertThat(clube.get("paidOn").asString()).isEqualTo("2026-09-10");
 		assertThat(clube.get("occurrences")).hasSize(3);
+		assertThat(clube.get("categoryId").asLong()).isEqualTo(lazer);
 		JsonNode imobiliaria = recurring.get("items").get(0);
 		assertThat(imobiliaria.get("confident").asBoolean()).as("dois meses: provável").isFalse();
 		assertThat(imobiliaria.get("latestTransactionId").asLong()).isEqualTo(aluguel);
+		assertThat(imobiliaria.get("categoryId").isNull()).as("pendente: sem categoria").isTrue();
 		assertThat(recurring.get("committed").decimalValue()).isEqualByComparingTo("1555.00");
 		assertThat(recurring.get("dailySpent").decimalValue()).isEqualByComparingTo("1585.00");
 

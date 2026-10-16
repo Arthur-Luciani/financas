@@ -2,6 +2,7 @@ import { Component, computed, effect, inject, input, signal } from '@angular/cor
 
 import { RouterLink } from '@angular/router';
 
+import { AccountStore } from '../account/account-store';
 import { InsightsApi } from '../api/insights-api';
 import { Recurring, RecurringItem } from '../api/types';
 import { centsSum } from '../ledger/transactions';
@@ -32,6 +33,7 @@ export class RecurringPage {
   private readonly toast = inject(ToastStore);
   protected readonly overview = inject(OverviewStore);
   protected readonly drawer = inject(TransactionDrawerStore);
+  protected readonly accounts = inject(AccountStore);
 
   /** Parâmetro de rota `:period`; sem ele, o último mês com dado. */
   readonly period = input<string>();
@@ -53,6 +55,7 @@ export class RecurringPage {
   protected readonly monthName = monthName;
 
   constructor() {
+    this.accounts.ensureLoaded();
     effect((onCleanup) => {
       const month = this.period();
       this.reloadTick();

@@ -466,6 +466,14 @@
   text-overflow: ellipsis;
 }
 
+.tx-kind {
+  color: var(--ink-muted);
+}
+
+.tx-note {
+  max-width: 45%;
+}
+
 .tx-value {
   font-weight: 500;
 }
