@@ -146,7 +146,9 @@ negativo. Gastar R$ 10 é `corrente −10 / Mercado +10`; o salário é `corrent
 **Saldos** (`domain.balance`). O saldo é sempre calculado pelos lançamentos (`Balance`, efetivado ou
 com pendentes). A **âncora** (`BalanceAssertion`) diz "no fim deste dia o saldo era X" segundo a fonte;
 a âncora mais antiga calcula o **saldo de abertura** (`OpeningBalance`, contra "Saldo inicial", datado
-no `openedOn` da conta quando ele vem antes, ADR-0021). `BalanceCheck` confere cada âncora e
+no `openedOn` da conta quando ele vem antes, ADR-0021). A abertura é refeita ao gravar uma âncora e
+ao fim de todo lote que mexe nos lançamentos de uma conta acompanhada (`OpeningBalanceOnBatchClose`),
+mudada no lugar e no mesmo lote: desfazê-lo desfaz também a troca. `BalanceCheck` confere cada âncora e
 `Coverage` diz que trechos estão conferidos (ADR-0019, item 1).
 
 ---

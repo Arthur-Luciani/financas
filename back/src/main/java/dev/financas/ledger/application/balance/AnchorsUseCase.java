@@ -4,7 +4,6 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
-import java.util.Optional;
 
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,12 +14,10 @@ import dev.financas.history.domain.ChangeCause;
 import dev.financas.ledger.application.account.AccountRepository;
 import dev.financas.ledger.application.transaction.TransactionRepository;
 import dev.financas.ledger.domain.account.Account;
-import dev.financas.ledger.domain.account.SystemAccount;
 import dev.financas.ledger.domain.balance.BalanceAssertion;
 import dev.financas.ledger.domain.balance.BalanceCheck;
 import dev.financas.ledger.domain.balance.Coverage;
 import dev.financas.ledger.domain.balance.DateRange;
-import dev.financas.ledger.domain.balance.OpeningBalance;
 import dev.financas.ledger.domain.transaction.Transaction;
 
 /**
@@ -42,13 +39,16 @@ public class AnchorsUseCase {
 
 	private final BalanceAssertionRepository anchors;
 
+	private final OpeningBalances openingBalances;
+
 	private final ChangeRecorder recorder;
 
 	public AnchorsUseCase(AccountRepository accounts, TransactionRepository transactions,
-			BalanceAssertionRepository anchors, ChangeRecorder recorder) {
+			BalanceAssertionRepository anchors, OpeningBalances openingBalances, ChangeRecorder recorder) {
 		this.accounts = accounts;
 		this.transactions = transactions;
 		this.anchors = anchors;
+		this.openingBalances = openingBalances;
 		this.recorder = recorder;
 	}
 
@@ -88,31 +88,9 @@ public class AnchorsUseCase {
 			}
 			anchors.save(new BalanceAssertion(accountId, date, balance, sourceRecordId));
 			recorder.describe("Âncora: " + account.name() + " em " + date.format(DATE));
-			refreshOpeningBalance(account);
+			openingBalances.refresh(account);
 			return list(accountId);
 		});
-	}
-
-	private void refreshOpeningBalance(Account account) {
-		BalanceAssertion first = anchors.findByAccount(account.id()).getFirst();
-		Optional<Transaction> current = transactions.findOpeningBalance(account.id());
-		List<Transaction> others = transactions.findByAccount(account.id())
-			.stream()
-			.filter(tx -> current.map(opening -> !opening.id().equals(tx.id())).orElse(true))
-			.toList();
-		Optional<Transaction> next = OpeningBalance.forAnchor(account, first, others,
-				accounts.findSystem(SystemAccount.OPENING_BALANCE));
-		if (current.isPresent() && next.isPresent() && sameOpening(current.get(), next.get())) {
-			return;
-		}
-		current.ifPresent(opening -> transactions.delete(opening.id()));
-		next.ifPresent(opening -> transactions.saveOpeningBalance(account.id(), opening));
-	}
-
-	/** Mesma data e mesmo valor: a abertura atual continua valendo. */
-	private static boolean sameOpening(Transaction current, Transaction next) {
-		return current.date().equals(next.date())
-				&& current.factsTotal().compareTo(next.factsTotal()) == 0;
 	}
 
 	/** As âncoras conferidas, por data, e os intervalos cobertos. */

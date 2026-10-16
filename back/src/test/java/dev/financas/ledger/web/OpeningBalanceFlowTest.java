@@ -2,6 +2,7 @@ package dev.financas.ledger.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 
@@ -51,6 +52,51 @@ class OpeningBalanceFlowTest extends LedgerFlowTest {
 		assertThat(checks.getLast().get("difference").decimalValue()).isEqualByComparingTo("800.00");
 		assertThat(list(earlier.get("coverage"))).singleElement()
 			.satisfies(range -> assertThat(range.get("to").asString()).isEqualTo("2026-08-01"));
+	}
+
+	@Test
+	void anEntryBeforeTheAnchorRedoesTheOpeningInTheSameBatch() {
+		long bradesco = checking("Bradesco");
+		long poupanca = savings("Poupança Bradesco");
+		record(bradesco, "-100.00", "2026-08-15");
+		anchor(bradesco, "2026-08-31", "1000.00").ok();
+		long openingId = opening(bradesco).get("id").asLong();
+
+		// esquecido: um gasto antes do primeiro lançamento
+		long forgotten = record(bradesco, "-50.00", "2026-08-10").get("batchId").asLong();
+
+		assertThat(opening(bradesco).get("id").asLong()).as("a mesma abertura, mudada no lugar").isEqualTo(openingId);
+		assertThat(opening(bradesco).get("date").asString()).isEqualTo("2026-08-10");
+		assertThat(openingAmount(bradesco)).isEqualByComparingTo("1150.00");
+		assertThat(balance(bradesco, "2026-08-31", "POSTED")).isEqualByComparingTo("1000.00");
+
+		// depois da âncora, a abertura não muda
+		record(bradesco, "20.00", "2026-09-05");
+		assertThat(openingAmount(bradesco)).isEqualByComparingTo("1150.00");
+
+		// a transferência da poupança é lançamento na conta também
+		long sent = record(poupanca, "-200.00", "2026-08-20").get("transaction").get("id").asLong();
+		classify(sent, bradesco).ok();
+		assertThat(openingAmount(bradesco)).isEqualByComparingTo("950.00");
+		assertThat(balance(bradesco, "2026-08-31", "POSTED")).isEqualByComparingTo("1000.00");
+
+		// desfazer o lançamento desfaz a troca da abertura; refazer a refaz
+		long undone = undo(forgotten).ok().get("batchId").asLong();
+		assertThat(opening(bradesco).get("date").asString()).isEqualTo("2026-08-15");
+		assertThat(openingAmount(bradesco)).isEqualByComparingTo("900.00");
+		undo(undone).ok();
+		assertThat(openingAmount(bradesco)).isEqualByComparingTo("950.00");
+		assertThat(balance(bradesco, "2026-08-31", "POSTED")).isEqualByComparingTo("1000.00");
+
+		// o que faltava lançado: a abertura sai; desfeito, ela volta, uma só
+		long missing = record(bradesco, "950.00", "2026-08-01").get("batchId").asLong();
+		assertThat(openings(bradesco)).isEmpty();
+		undo(missing).ok();
+		record(bradesco, "-5.00", "2026-08-12");
+		assertThat(openings(bradesco)).hasSize(1);
+		assertThat(openingAmount(bradesco)).isEqualByComparingTo("955.00");
+		assertThat(balance(bradesco, "2026-08-31", "POSTED")).isEqualByComparingTo("1000.00");
+		assertThat(anchors(bradesco).get("anchors").get(0).get("matches").asBoolean()).isTrue();
 	}
 
 	@Test
@@ -122,10 +168,17 @@ class OpeningBalanceFlowTest extends LedgerFlowTest {
 
 	/** A transação de abertura: a que tem contrapartida em "Saldo inicial". */
 	private JsonNode opening(long accountId) {
+		return openings(accountId).stream().findFirst().orElseThrow();
+	}
+
+	private List<JsonNode> openings(long accountId) {
 		return transactions("2026-01-01", "2026-12-31", accountId).stream()
 			.filter(tx -> list(tx.get("entries")).stream()
 				.anyMatch(entry -> "OPENING_BALANCE".equals(entry.get("accountSystem").asString(null))))
-			.findFirst()
-			.orElseThrow();
+			.toList();
+	}
+
+	private BigDecimal openingAmount(long accountId) {
+		return opening(accountId).get("natures").get(0).get("amount").decimalValue();
 	}
 }

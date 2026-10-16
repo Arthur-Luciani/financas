@@ -1,0 +1,74 @@
+package dev.financas.ledger.application.balance;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+import org.springframework.stereotype.Component;
+
+import dev.financas.ledger.application.account.AccountRepository;
+import dev.financas.ledger.application.transaction.TransactionRepository;
+import dev.financas.ledger.domain.account.Account;
+import dev.financas.ledger.domain.account.SystemAccount;
+import dev.financas.ledger.domain.balance.BalanceAssertion;
+import dev.financas.ledger.domain.balance.OpeningBalance;
+import dev.financas.ledger.domain.transaction.Transaction;
+
+/**
+ * O saldo de abertura da conta (ADR-0014, item 8), refeito pela âncora mais antiga: quando ela é
+ * gravada e quando um lote mexe nos lançamentos da conta ({@link OpeningBalanceOnBatchClose}).
+ * Precisa estar num lote: a troca entra nele.
+ */
+@Component
+public class OpeningBalances {
+
+	private final AccountRepository accounts;
+
+	private final TransactionRepository transactions;
+
+	private final BalanceAssertionRepository anchors;
+
+	public OpeningBalances(AccountRepository accounts, TransactionRepository transactions,
+			BalanceAssertionRepository anchors) {
+		this.accounts = accounts;
+		this.transactions = transactions;
+		this.anchors = anchors;
+	}
+
+	/**
+	 * Refaz a abertura: a atual muda no lugar (mesmo id e mesmos lançamentos), é criada se falta ou
+	 * apagada se os lançamentos já batem com a âncora. Sem âncora, nada. Se a conta tem mais de uma
+	 * abertura (o desfazer de um lote que a apagou, depois de outro que a criou), fica uma só.
+	 */
+	public void refresh(Account account) {
+		List<BalanceAssertion> all = anchors.findByAccount(account.id());
+		if (all.isEmpty()) {
+			return;
+		}
+		List<Transaction> openings = transactions.findOpeningBalances(account.id());
+		Set<Long> openingIds = openings.stream().map(Transaction::id).collect(Collectors.toSet());
+		List<Transaction> others = transactions.findByAccount(account.id())
+			.stream()
+			.filter(tx -> !openingIds.contains(tx.id()))
+			.toList();
+		Optional<Transaction> next = OpeningBalance.forAnchor(account, all.getFirst(), others,
+				accounts.findSystem(SystemAccount.OPENING_BALANCE));
+		Optional<Transaction> current = openings.stream().findFirst();
+		openings.stream().skip(1).forEach(extra -> transactions.delete(extra.id()));
+		if (next.isEmpty()) {
+			current.ifPresent(opening -> transactions.delete(opening.id()));
+		}
+		else if (current.isEmpty()) {
+			transactions.saveOpeningBalance(account.id(), next.get());
+		}
+		else if (!sameOpening(current.get(), next.get())) {
+			transactions.saveOpeningBalance(account.id(), OpeningBalance.inPlaceOf(current.get(), next.get()));
+		}
+	}
+
+	/** Mesma data e mesmo valor: a abertura atual continua valendo. */
+	private static boolean sameOpening(Transaction current, Transaction next) {
+		return current.date().equals(next.date()) && current.factsTotal().compareTo(next.factsTotal()) == 0;
+	}
+}
