@@ -1,8 +1,11 @@
 # Brief 2 para o Claude Design: de "pipeline" para app de gastos
 
 Cole o texto abaixo (a partir do `---`) no **mesmo projeto "Financas"** do Claude Design e
-anexe os 4 prints de `docs/prototipos/2/prints/`. Os prints são do app real, com dados de
-agosto/2026 **anonimizados** (pessoas viraram "Pessoa A…E").
+anexe os 4 prints das telas.
+
+Os prints que iam anexados (do app real, com dados de agosto/2026) saíram do repositório por
+mostrarem dados reais (#47); as citações "print N" abaixo ficam como registro do que foi enviado.
+Prints novos virão da demonstração (#31).
 
 ---
 
@@ -55,7 +58,7 @@ números grandes).
   Equipamentos. Uma transação fica em **um lugar só**, e o total da categoria é a soma das
   subcategorias mais o "geral". No Mês, clicar numa categoria mostra as subcategorias com
   os totais e depois as transações.
-- **Extraordinário**: gasto grande e pontual (ex.: compra de uma bateria de R$ 9.459) que
+- **Extraordinário**: gasto grande e pontual (ex.: compra de uma bateria de R$ 3.200) que
   fica fora do "dia a dia". Alternância "Dia a dia / Com extraordinários".
 - **Entradas** separadas do gasto (salário, rendimento). Rendimentos devem ser agrupados
   numa linha.
@@ -78,9 +81,9 @@ números grandes).
 
 ## Dados de agosto/2026 (reais, anonimizados)
 
-- Gasto dia a dia **R$ 2.812,18**; com extraordinários R$ 12.271,18 (1 extraordinário:
-  bateria, R$ 9.459).
-- Entradas R$ 6.193,53 (2 salários: 3.986,29 e 2.201,00; rendimentos: 6,24 no mês).
+- Gasto dia a dia **R$ 2.812,18**; com extraordinários R$ 6.012,18 (1 extraordinário:
+  bateria, R$ 3.200).
+- Entradas R$ 5.306,24 (2 salários: 3.500,00 e 1.800,00; rendimentos: 6,24 no mês).
 - Por categoria (dia a dia): Sem categoria 983,12 (14 pendentes) · Compras 576,84 ·
   Hobbies/Música 522,44 (Aulas 390, Equipamentos 132,44) · Transporte 356,80
   (Combustível 315,22, Estacionamento 33, Aplicativo 8,58) · Restaurantes e lanches

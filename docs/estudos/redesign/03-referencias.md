@@ -64,7 +64,7 @@ fica em aberto quando um lado da dualidade aconteceu e o outro ainda não) e uma
 - **Claim** = o saldo do cartão de crédito: comprei (um lado aconteceu), ainda não paguei
   (o outro não). A fatura em aberto é exatamente isso.
 - **Camada de políticas** = o motor de regras do Cofre (ADR-0012) já é isso: tipos
-  ("quando for Pix para Matheus de R$ 55") que classificam eventos.
+  ("quando for Pix para Beltrano de R$ 55") que classificam eventos.
 
 ### ISO/IEC 15944-4
 

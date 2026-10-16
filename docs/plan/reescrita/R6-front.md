@@ -85,8 +85,8 @@ Todas as telas funcionando com o app novo e dados reais do Pluggy; `npm test` e 
 
 **Critério de pronto, verificado**
 - Todas as telas com o app novo e dados reais do Pluggy: jar com banco temporário (scratchpad, porta
-  8095) e as credenciais da máquina; a subida trouxe as 458 transações, patrimônio R$ 28.228,24 com a
-  âncora de 08/10 batendo. A extensão do Chrome não estava conectada nesta sessão: a conferência foi
+  8095) e as credenciais da máquina; a subida trouxe as 458 transações, com o patrimônio batendo com a
+  âncora de 08/10. A extensão do Chrome não estava conectada nesta sessão: a conferência foi
   feita com o Chrome headless pelo protocolo DevTools (script Node, sem dependências), com captura de
   tela de cada uma. As 13 rotas abriram sem erro de console nem resposta HTTP com erro. Fluxos
   conferidos com escrita: revisar criando a categoria "Mercado" pelo `N`, desfazer pelo `Z` e

@@ -68,7 +68,7 @@ Duas tabelas que **nunca** recebem `UPDATE` nem `DELETE`:
 
 - `change_batch`: uma ação do usuário ou do app (`id`, `at`, `cause`, `summary`).
   `cause` é `REVIEW`, `DRAWER`, `PAYEE` (tela Favorecidos), `IMPORT`, `STARTUP`,
-  `REPROCESS` ou `UNDO`. `summary` é um texto como "Sempre: Norden → Lazer".
+  `REPROCESS` ou `UNDO`. `summary` é um texto como "Sempre: Aurora → Lazer".
 - `transaction_change`: o antes e o depois de **uma** transação naquele lote
   (`batch_id`, `transaction_id`, categoria/origem/extraordinário/nome/anotação antes e
   depois).

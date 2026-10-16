@@ -86,7 +86,7 @@ migrados; nenhum código antigo no repositório; CI verde; GitHub Release v1.0.0
 
 **Critério de pronto**
 - Ensaio com cópias dos bancos reais (scratchpad, nada no real): 16 categorias criadas, 17 favorecidos
-  criados + 1 reaproveitado ("JP Batera", que o usuário já tinha recriado), 3 regras, nada de fora, as
+  criados + 1 reaproveitado ("Ciclano Batera", que o usuário já tinha recriado), 3 regras, nada de fora, as
   46 transações do PDF com par no Pluggy; pendentes 236 → 161, 87 transações passaram a seguir regra ou
   favorecido.
 - Migração no `cofre.db` real em 12/10/2026 (a pedido do usuário, com os comandos do `.bat`; backup em
@@ -118,8 +118,8 @@ migrados; nenhum código antigo no repositório; CI verde; GitHub Release v1.0.0
 - A saída do Java redirecionada sai em cp1252 no Windows: o `.bat` passa `-Dstdout.encoding=UTF-8`.
 
 **Pendências descobertas**
-- A regra "Aula Bateria" (do JP Batera) veio com a condição "descrição é PIX ENVIADO", do PDF; no Pluggy
-  a descrição traz o nome ("PIX ENVIADO Joao Paulo de Souza"), então ela não pega nenhuma das 5 aulas.
+- A regra "Aula Bateria" (do Ciclano Batera) veio com a condição "descrição é PIX ENVIADO", do PDF; no Pluggy
+  a descrição traz o nome ("PIX ENVIADO Ciclano Ferreira Lopes"), então ela não pega nenhuma das 5 aulas.
   Ajuste do usuário na tela Regras (tirar a condição de descrição, ou "contém"). Outras regras antigas
   com "descrição é" podem ter o mesmo problema. → [#41](https://github.com/Arthur-Luciani/financas/issues/41).
 - Fora isso, nenhuma nova além das da R6 (seletor de meses, "A fazer" longo, anotação e meio no Mês, conta padrão

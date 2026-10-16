@@ -169,11 +169,11 @@ Os comportamentos do documento 1, no modelo novo.
 Valores ilustrativos.
 
 **1. Débito no mercado.** Um registro (linha do PDF ou JSON do Pluggy) → lançamento na
-corrente (−87,40, meio DEBITO, contraparte GIASSI) → operação GASTO, categoria Mercado
+corrente (−87,40, meio DEBITO, contraparte PRIMOR) → operação GASTO, categoria Mercado
 (`RULE`, pela categoria padrão do favorecido).
 
-**2. Futebol.** Lançamento na corrente (−55,00, PIX, contraparte Matheus, CPF quando o
-Pluggy trouxer) → operação GASTO; a regra "favorecido Matheus · R$ 55" dá nome Futebol e
+**2. Futebol.** Lançamento na corrente (−55,00, PIX, contraparte Beltrano, CPF quando o
+Pluggy trouxer) → operação GASTO; a regra "favorecido Beltrano · R$ 55" dá nome Futebol e
 categoria Esporte. Igual a hoje.
 
 **3. Salário.** Lançamento na corrente (+4.100, TED, contraparte o empregador ou você mesmo,

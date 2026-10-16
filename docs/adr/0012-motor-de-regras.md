@@ -17,7 +17,7 @@ Os motivos:
 
 | Caso | Exemplo real | Por que a regra de hoje não pega |
 |---|---|---|
-| Variações do mesmo estabelecimento | `NordenBlumenau` (o favorecido Norden existe) | a regra é do favorecido e a chave tem que ser igual; não há "contém" |
+| Variações do mesmo estabelecimento | `AuroraVilaNova` (o favorecido Aurora existe) | a regra é do favorecido e a chave tem que ser igual; não há "contém" |
 | Estabelecimento novo | Uber, Ingresso.com, Milky Lover | nada a aprender; daqui para frente só pega se a correção virar regra |
 | Genérico | PIX Marketplace (4×, 2 extraordinárias) | sem favorecido útil, e regra não marca extraordinário |
 | Pessoa | Pix para pessoas | precisa de condição de valor ou descrição (já existe) |
@@ -90,8 +90,8 @@ transação que segue regra faz dela `MANUAL` ("Só esta"), como já acontece co
 
 ### 4. Sidebar e revisão continuam sendo o caminho principal
 "Só esta | Regra" fica. Na opção Regra:
-- a condição de favorecido nasce como **"é Norden"** (cadastrado sob demanda, como hoje) e
-  pode virar **"nome contém NORDEN"**, já preenchido com o maior trecho em comum entre o
+- a condição de favorecido nasce como **"é Aurora"** (cadastrado sob demanda, como hoje) e
+  pode virar **"nome contém AURORA"**, já preenchido com o maior trecho em comum entre o
   nome desta transação e os do favorecido;
 - o editor de condição ganha `contém` na descrição, tipo e dia do mês. Valor e direção
   ficam como estão;
@@ -119,7 +119,7 @@ A regra sempre se reaplica a pendentes e `RULE`, como hoje. O que muda é que ag
 para ver o efeito antes de salvar.
 
 ### 6. Tela Regras (`/regras`)
-- Todas as regras na ordem de prioridade, cada uma em prosa ("Saída · nome contém NORDEN
+- Todas as regras na ordem de prioridade, cada uma em prosa ("Saída · nome contém AURORA
   → Restaurantes e lanches"), com quantas transações seguem a regra hoje e o último mês
   em que alguma casou.
 - Reordenar (arrastar ou ↑/↓), ligar e desligar, editar (painel à direita com a prévia) e
@@ -134,10 +134,10 @@ para ver o efeito antes de salvar.
 Determinística (sem modelo), calculada na leitura:
 
 - **Correção repetida:** 2 ou mais transações `MANUAL` com o mesmo favorecido e a mesma
-  categoria (a atual inclusive) → "Criar regra: Norden → Restaurantes? (pegaria N)".
+  categoria (a atual inclusive) → "Criar regra: Aurora → Restaurantes? (pegaria N)".
 - **Nome parecido:** uma pendente cuja chave contém, ou é contida por, um nome de
-  favorecido que já tem categoria (mínimo de 5 caracteres) → "NordenBlumenau parece
-  Norden: criar 'nome contém NORDEN'?".
+  favorecido que já tem categoria (mínimo de 5 caracteres) → "AuroraVilaNova parece
+  Aurora: criar 'nome contém AURORA'?".
 - Genéricos e "sou eu" não geram sugestão. Pessoa só gera com valor igual nas duas
   transações (o futebol).
 
@@ -157,7 +157,7 @@ para depois e aproveita a integração do OCR.
   regra (inclusive a posição). Nova causa de lote: `RULES` (tela Regras).
 - As fotografias antigas de favorecido trazem `rules`. Desfazer um lote anterior à V14
   restaura apelido, categoria padrão e "sou eu", e ignora as regras (hoje há um lote
-  assim, "Regras de Giassi").
+  assim, "Regras de Primor").
 
 ### 9. A resolução é gravada (V16)
 Até aqui a categoria era gravada, mas o nome era recalculado pelo `Classifier` a cada
@@ -292,7 +292,7 @@ Saem `PUT /api/payees/{id}/rules` e `/rules/order` do favorecido.
 ## Entregas
 1. **Modelo** (feita). V14, `Rule` + `Classifier` com resolução por campo, migração das
    `PayeeRule`, condições novas, ação extraordinário, `rule_change` e desfazer,
-   recorrentes por `rule:{id}`, sidebar com `contém`, tipo e dia. Resolve o `NordenBlumenau`
+   recorrentes por `rule:{id}`, sidebar com `contém`, tipo e dia. Resolve o `AuroraVilaNova`
    e o "PIX Marketplace de R$ X é extraordinário". Diferenças do desenho:
    - o editor de regras da tela Favorecidos continua até a entrega 3, agora sobre as regras
      que têm o favorecido como condição (`PUT /api/payees/{id}/rules` com id edita, sem id
@@ -328,10 +328,9 @@ Saem `PUT /api/payees/{id}/rules` e `/rules/order` do favorecido.
    repetida de estabelecimento vira categoria padrão; de pessoa, só com o mesmo valor, vira
    regra de valor com o nome mais usado e adota as manuais. Diferenças do desenho:
    - "nome parecido" é **começo comum** de pelo menos 5 letras ("nome começa com
-     NORDEN"), não "contém": loja começa pela marca e a cidade vem no fim, e um favorecido
-     chamado `BLUMENAU` (existe nos dados reais) faria toda compra em Blumenau virar
-     sugestão. Nome de pessoa não gera "nome parecido" (MATHEUS … e MATHEUS … não são o
-     mesmo);
+     AURORA"), não "contém": loja começa pela marca e a cidade vem no fim, e um favorecido
+     com o nome da cidade (há um nos dados reais) faria toda compra na cidade virar sugestão.
+     Nome de pessoa não gera "nome parecido" (BELTRANO … e BELTRANO … não são o mesmo);
    - a sugestão aparece **ao abrir a sidebar** (antes de salvar), e não no aviso depois de
      "Só esta": cabe numa linha acima da categoria e "Criar regra" já preenche o rascunho,
      com a prévia. Na revisão, aparece sobre a transação da vez e abre a sidebar preenchida;

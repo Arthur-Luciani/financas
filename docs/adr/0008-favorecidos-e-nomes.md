@@ -13,7 +13,7 @@ e muda o agrupamento do ADR-0007.
 
 ## Contexto
 Hoje o nome que aparece em toda tela é o favorecido cru do extrato:
-`ARTHUR FELIPE LUCIANI COR` no lugar de "Salário", `Matheus Henrique Raymundo` no lugar de
+`FULANO DE TAL DA SILVA CO` no lugar de "Salário", `Beltrano Augusto Pereira` no lugar de
 "Futebol". O usuário quer dar nome às coisas, mas sem que o Pix de churrasco para a mesma
 pessoa vire "Futebol".
 
@@ -22,11 +22,11 @@ O que o extrato do Santander oferece para identificar a contraparte:
 | Campo | Exemplos reais |
 |---|---|
 | descrição | `TED CONTA SALARIO`, `PIX ENVIADO`, `PIX ENVIADO OPEN FINANCE` |
-| favorecido | `ARTHUR FELIPE LUCIANI COR`, `Matheus Henrique Raymundo` |
+| favorecido | `FULANO DE TAL DA SILVA CO`, `Beltrano Augusto Pereira` |
 | nº do documento | sempre `-` em Pix e TED |
 
 Não há CPF, CNPJ nem chave Pix. **O nome é a única identidade, e ele varia:** o Pix via
-Open Finance corta em 25 caracteres e vem em maiúsculas (`JESSICA MARIENA FANFA SOA`),
+Open Finance corta em 25 caracteres e vem em maiúsculas (`BELTRANA APARECIDA DA SIL`),
 e o Pix comum vem inteiro. Por outro lado, a descrição separa bem alguns casos: o salário
 é o único `TED CONTA SALARIO`.
 
@@ -76,11 +76,11 @@ Exemplos com os dados reais:
 
 | Favorecido | Regra | Resultado |
 |---|---|---|
-| Eu (`ARTHUR FELIPE LUCIANI COR`, "sou eu") | descrição = `TED CONTA SALARIO` | nome **Salário** |
-| ou, se quiser separar | entrada entre 3.500 e 4.500 | **Salário** |
-| | entrada entre 2.000 e 2.500 | **Adiantamento** |
-| Matheus (apelido) | saída de exatamente 55,00 | **Futebol** · Esporte |
-| Matheus | *(nenhuma casa: churrasco de 120)* | nome "Matheus", vai para a revisão |
+| Eu (`FULANO DE TAL DA SILVA CO`, "sou eu") | descrição = `TED CONTA SALARIO` | nome **Salário** |
+| ou, se quiser separar | entrada entre 3.000 e 4.000 | **Salário** |
+| | entrada entre 1.500 e 2.000 | **Adiantamento** |
+| Beltrano (apelido) | saída de exatamente 55,00 | **Futebol** · Esporte |
+| Beltrano | *(nenhuma casa: churrasco de 120)* | nome "Beltrano", vai para a revisão |
 
 A faixa atende o salário, que varia com os descontos. O futebol usa valor exato.
 
@@ -129,9 +129,9 @@ Na **gaveta de correção** e na **revisão**:
 - campo **Nome** (na revisão, atalho `T`), com o nome exibido atual como placeholder;
 - **"Aplicar a"** com três escopos:
   - ○ **Só esta**: nome manual e categoria `MANUAL`;
-  - ○ **Sempre para Matheus**: grava o nome como apelido e a categoria como categoria
+  - ○ **Sempre para Beltrano**: grava o nome como apelido e a categoria como categoria
     padrão;
-  - ○ **Sempre que for R$ 55 para Matheus**: cria uma regra com valor exato e a direção
+  - ○ **Sempre que for R$ 55 para Beltrano**: cria uma regra com valor exato e a direção
     da transação, já preenchida. Um "editar condição" abre a faixa (`entre __ e __`) e a
     descrição.
 - O escopo inicial segue a heurística de hoje: estabelecimento → "sempre para", pessoa ou
