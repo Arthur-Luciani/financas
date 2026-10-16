@@ -11,7 +11,7 @@ O que está aqui e o que é vivo. O que ainda falta fazer não fica nas docs: fi
 | [plan/](plan/README.md) | os planos (um por épico), as fases, o [processo](plan/processo.md) e o [prompt das sessões](plan/prompt-de-sessao.md) | vivo enquanto o plano está aberto; registro depois |
 | [plan/reescrita/](plan/reescrita/README.md) | a reescrita R0 a R7 e a [referência do app antigo](plan/reescrita/referencia-v1.md) | registro (encerrada na v1.0.0) |
 | [estudos/](estudos/redesign/README.md) | estudos que levaram a decisões (o redesenho do domínio, antes do ADR-0014) | registro |
-| [prototipos/](prototipos/) | os briefs enviados ao Claude Design (projeto "Financas") e os prints | registro |
+| [prototipos/](prototipos/) | os briefs enviados ao Claude Design (projeto "Financas") | registro |
 
 Regras:
 - Arquivo novo na raiz de `docs/` só se for vivo e de primeiro nível como `dominio.md`; o resto vai

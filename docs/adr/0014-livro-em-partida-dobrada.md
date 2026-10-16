@@ -280,7 +280,7 @@ classDiagram
 | Pix devolvido | Corrente −22,57 (dia 5) / Corrente +22,57 (dia 7), juntadas (`AUTO`) | estorno |
 | Pix para "sou eu" | Corrente −500 / Contas próprias não acompanhadas +500 | transferência |
 | Pix recebido sem regra | Corrente +40 / A classificar −40 → classificado como Receitas ou como reembolso numa categoria de gasto | receita ou reembolso |
-| Bateria (extraordinária) | Corrente −9.459 / Hobbies › Música +9.459, extraordinário | gasto (fora do dia a dia) |
+| Bateria (extraordinária) | Corrente −3.200 / Hobbies › Música +3.200, extraordinário | gasto (fora do dia a dia) |
 | Saldo de abertura | Corrente +1.234,56 / Saldo inicial −1.234,56 | ajuste |
 | Compra no cartão (futuro) | Cartão −120 / Restaurantes +120 | gasto, na data da compra |
 | Pagamento da fatura (futuro) | Corrente −300 / Cartão +300, juntadas | pagamento de fatura |

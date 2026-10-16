@@ -196,7 +196,7 @@ ADR-0010 já fez entre fatos e decisões, levada para o nível das entidades:
 | Operação | Lançamentos | Natureza | Categoria |
 |---|---|---|---|
 | Compra no débito | 1 (corrente, −) | gasto | Mercado |
-| Pix para o Matheus | 1 (corrente, −) | gasto | Futebol |
+| Pix para o Beltrano | 1 (corrente, −) | gasto | Futebol |
 | Salário | 1 (corrente, +) | receita | (receita: Salário) |
 | Compra no cartão | 1 (cartão, + dívida) | gasto | Restaurantes |
 | Pagamento da fatura | 2 (corrente −, cartão − dívida) | pagamento de fatura | — |

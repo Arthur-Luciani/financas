@@ -233,5 +233,5 @@ eu" sem regra fica pendente)
   `V5`. → resolvida (R4: `Channel.REVERSAL` no `PluggyTranslator`; migrações renumeradas no merge).
 - R5: a resolução gravada (`transaction_resolution`) é a fonte do nome, do favorecido e do
   `groupKey`; reaplicar e reler todas as transações ao fim de cada lote de cadastro é o ponto a medir. → [#42](https://github.com/Arthur-Luciani/financas/issues/42).
-- R6: o favorecido sem apelido aparece pelo nome normalizado (`GIASSI`); a tela pode mostrar o nome
+- R6: o favorecido sem apelido aparece pelo nome normalizado (`PRIMOR`); a tela pode mostrar o nome
   informado da transação. Receitas e Rendimentos não se renomeiam nem têm subcategorias. → descartada (triagem de 2026-10-15: só se incomodar no uso).

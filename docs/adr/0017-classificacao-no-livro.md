@@ -99,7 +99,7 @@ devolução → Rendimentos (meio rendimento) ou Receitas (`AUTO`) → pendente.
 - Reaplicar tudo a cada mudança de cadastro e reler as transações ao fim de cada lote é barato no
   volume de um usuário; a R5 mede quando as leituras crescerem.
 - A R4 precisa traduzir devoluções para `REVERSAL` e não precisa chamar a Classificação.
-- O favorecido sem apelido aparece pelo nome normalizado (`GIASSI`); a tela pode mostrar o nome
+- O favorecido sem apelido aparece pelo nome normalizado (`PRIMOR`); a tela pode mostrar o nome
   informado da transação.
 
 ## Referências

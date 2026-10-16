@@ -28,7 +28,7 @@ janela termina no último mês importado. O seletor de mês anda com a janela.
 ### 2. A janela e a visão
 - **6 meses** por padrão, com "6 meses | 12 meses" (`app-segmented soft`).
 - **"Dia a dia | Com extraordinários"**, como no Mês, e abre em dia a dia: a bateria de
-  agosto (R$ 9.459) não pode puxar a média.
+  agosto (R$ 3.200) não pode puxar a média.
 - **As mesmas contas do Mês.** Cada mês da janela é o `GetMonthSummaryUseCase` daquele
   mês: o número de agosto nas Tendências é o mesmo do Mês, sempre.
 
@@ -64,7 +64,7 @@ A linha abre, como no Mês, e mostra:
   "Geral" para o que está só na categoria de topo;
 - **quem mais pesa**: os 5 favorecidos com mais gasto na janela, com o total, a média por
   mês com extrato e em quantos meses apareceram. Agrupa pelo favorecido gravado (o
-  cadastro, senão o nome do extrato), então "Norden" junta as variações do nome.
+  cadastro, senão o nome do extrato), então "Aurora" junta as variações do nome.
 
 ### 6. Pouco histórico
 Com um mês só, a tela mostra os valores daquele mês e uma dica: "a comparação começa no
