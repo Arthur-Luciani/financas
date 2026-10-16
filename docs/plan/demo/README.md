@@ -108,8 +108,8 @@ migração do ADR-0022.
    reembolso, e o "Sincronizar agora" trazendo novidades.
 3. Mostrar **na própria máquina** (opção 1). A **rede local** (D3) é opcional; o Cofre real já
    escuta só em `127.0.0.1` (I1 do plano de instalação). Nada público por agora.
-4. Antes de mostrar o **repositório** a alguém (não a demo), limpar os dados reais que já estão nos
-   docs (seção 4, item 7), num PR `docs:` à parte.
+4. Antes de mostrar o **repositório** a alguém (não a demo), limpar os dados reais que estavam nos
+   docs (seção 4, item 7): as docs e os prints na #47; o código e os testes na #60.
 
 ---
 
@@ -123,7 +123,7 @@ migração do ADR-0022.
 | 4 | A demo semear dados fictícios no banco real | o semeador só existe no perfil `demo` e só roda num banco recém-criado no diretório da demo | D2 |
 | 5 | Navegador: histórico, autocompletar da barra (digitar `localhost:8` sugere o Cofre real), abas abertas do Cofre real, extensões | o atalho abre a demo em janela **InPrivate** do Edge; compartilhar **a janela**, não a tela; a faixa "Demonstração" e o título da aba deixam claro qual é qual | D1 |
 | 6 | Mesma origem compartilhando `localStorage`, cache HTTP ou service worker com o Cofre real | portas diferentes = origens diferentes (7320 × 7321); o PWA (ADR-0023) não pode guardar `/api` no service worker; a demo não se oferece para instalar como "Cofre" | D1, D3 |
-| 7 | **Dados reais que já estão no repositório**: o handoff da R7 cita o nome de uma pessoa real (num favorecido e numa descrição do Pluggy) e contagens reais; o ADR-0022 tem contagens e nomes de categorias reais; os prints de `docs/prototipos/2/prints` e `docs/prototipos/3/prints` parecem mostrar valores do mês real de agosto/2026 | não mostrar o repositório a ninguém; PR `docs:` à parte para anonimizar os docs e trocar os prints (o histórico do Git mantém as versões antigas: o repositório tem de continuar privado) | pendência, fora das fases: [#47](https://github.com/Arthur-Luciani/financas/issues/47) |
+| 7 | **Dados reais que já estão no repositório**: o handoff da R7 cita o nome de uma pessoa real (num favorecido e numa descrição do Pluggy) e contagens reais; o ADR-0022 tem contagens e nomes de categorias reais; os prints de `docs/prototipos/2/prints` e `docs/prototipos/3/prints` parecem mostrar valores do mês real de agosto/2026 | não mostrar o repositório a ninguém; PR `docs:` à parte para anonimizar os docs e trocar os prints (o histórico do Git mantém as versões antigas: o repositório tem de continuar privado) | docs anonimizadas e prints removidos ([#47](https://github.com/Arthur-Luciani/financas/issues/47)); código e testes: [#60](https://github.com/Arthur-Luciani/financas/issues/60) |
 | 8 | Fixtures e nomes da demo parecidos com os reais | as fixtures do Pluggy já são anonimizadas ("… EXEMPLO"), mas a demo **não as reaproveita**: catálogo próprio de nomes inventados, banco fictício (o real revela o banco do usuário), revisado pelo usuário no PR da D2 | D2 |
 | 9 | CPF/CNPJ fictícios que por acaso são de alguém | dígito verificador errado de propósito, com teste | D2 |
 | 10 | Logs | o Cofre só loga no console (sem arquivo; `*.log` no `.gitignore`); a janela do Cofre real mostra o caminho do banco (com o usuário do Windows) e contagens de sincronização. Não compartilhar a janela do console; a demo loga só dados fictícios | D1 (nota no README) |

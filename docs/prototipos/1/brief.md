@@ -16,7 +16,7 @@ Quero um protótipo clicável (desktop, português do Brasil) de um app pessoal 
   576,84 pedal e baqueta
   55 racha pizza
   ```
-- Resultado depois do import: "Agosto/2026: 41 transações · saldos conferidos ✓ (inicial 14.250,50 → final 8.172,35) · 3 anotações associadas · 9 para revisar".
+- Resultado depois do import: "Agosto/2026: 41 transações · saldos conferidos ✓ (inicial 14.250,00 → final 8.172,35) · 3 anotações associadas · 9 para revisar".
 - Estado de erro: "Saldos não batem: faltou ler alguma transação" e "Falta o extrato de julho (o saldo inicial não bate com o final anterior)".
 
 ### 2. Revisar (a tela mais importante: precisa ser rápida)
@@ -43,7 +43,7 @@ Mercado · Restaurantes e lanches · Transporte · Moradia e contas · Lazer · 
 | 03/08 | Débito · PRIMOR SUPERMERCADOS | -9,90 | Mercado |
 | 04/08 | Pix · PIX Marketplace | -132,44 | (revisar) |
 | 06/08 | TED salário | +3.500,00 | Não é gasto (entrada) |
-| 08/08 | Débito · AuroraVilanova (4x) | -36,00 / -28,00 / -22,00 / -12,00 | (revisar) |
+| 08/08 | Débito · AuroraVilaNova (4x) | -36,00 / -28,00 / -22,00 / -12,00 | (revisar) |
 | 08/08 | Pix · UBER DO BRASIL | -8,58 | Transporte |
 | 10/08 | Pix · Pessoa A | -55,00 | (revisar) · 📝 racha pizza |
 | 12/08 | Pix · INGRESSO COM LTDA | -30,00 | Lazer |
