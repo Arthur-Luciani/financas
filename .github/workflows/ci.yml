@@ -139,8 +139,7 @@ jobs:
             ci
 
   # O verificador determinístico das docs e do processo (ADR-0026, #46): estrutura e ligações,
-  # nunca o conteúdo. Por enquanto só avisa (anotações no PR); passa a reprovar depois de uns PRs
-  # sem falso positivo.
+  # nunca o conteúdo. Reprova o PR, com uma anotação por achado.
   docs:
     runs-on: ubuntu-latest
     permissions:
@@ -160,8 +159,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          args="--avisar"
+          args=""
           if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
-            args="$args --pr --base origin/$GITHUB_BASE_REF"
+            args="--pr --base origin/$GITHUB_BASE_REF"
           fi
           node tools/verificar.mjs $args

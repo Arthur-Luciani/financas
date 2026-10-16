@@ -177,8 +177,8 @@ mvn test -Dskip.installnodenpm -Dskip.npm -Dtest='dev.financas.ledger.**'   # te
 2. PR para a `main`, com título em Conventional Commits, em português. O CI
    (`.github/workflows/ci.yml`) roda o `mvn -B install` (front e back, todos os testes) e confere o
    título.
-3. O job `docs` do CI roda o verificador de docs e processo (`tools/verificar.mjs`, ADR-0026); por
-   enquanto só avisa.
+3. O job `docs` do CI roda o verificador de docs e processo (`tools/verificar.mjs`, ADR-0026) e
+   reprova o PR enquanto houver achado.
 4. **CI verde antes do merge** (o repositório não tem proteção de branch; a regra é do `CLAUDE.md`).
    Merge só por squash; a branch é apagada no merge.
 5. Releases pelo release-please (`.github/workflows/release.yml`): a cada merge na `main` ele atualiza
