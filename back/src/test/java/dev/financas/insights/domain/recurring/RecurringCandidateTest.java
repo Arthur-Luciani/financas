@@ -13,6 +13,7 @@ import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
 
 import dev.financas.ledger.domain.account.Account;
+import dev.financas.ledger.domain.transaction.Channel;
 import dev.financas.ledger.domain.transaction.ClassificationSource;
 import dev.financas.ledger.domain.transaction.Transaction;
 
@@ -43,6 +44,7 @@ class RecurringCandidateTest {
 			assertThat(candidate.amount()).isEqualTo(valor("55.00"));
 			assertThat(candidate.groupKey()).isEqualTo("rule:7");
 			assertThat(candidate.name()).isEqualTo("Futebol");
+			assertThat(candidate.channel()).as("o meio do fato").isEqualTo(Channel.PIX);
 		});
 	}
 
