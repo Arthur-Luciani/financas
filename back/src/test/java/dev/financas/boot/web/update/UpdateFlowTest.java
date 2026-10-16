@@ -173,6 +173,51 @@ class UpdateFlowTest extends FlowTest {
 	}
 
 	@Test
+	void verifyingIgnoresTheKeptAnswerButAsksAtMostOnceAMinute() {
+		GITHUB.publish(current.tag(), "* atual");
+		JsonNode first = status();
+		assertThat(first.get("available").isNull()).isTrue();
+		assertThat(Instant.parse(first.get("checkedAt").asString())).isEqualTo(clock.instant());
+
+		GITHUB.publish(minor(1).tag(), "* nova");
+		clock.advance(Duration.ofMinutes(2));
+		assertThat(status().get("available").isNull()).as("o GET segue com a consulta guardada").isTrue();
+		JsonNode verified = verify();
+		assertThat(verified.get("available").asString()).isEqualTo(minor(1).toString());
+		assertThat(Instant.parse(verified.get("checkedAt").asString())).isEqualTo(clock.instant());
+		assertThat(status().get("available").asString()).as("e a guarda").isEqualTo(minor(1).toString());
+
+		GITHUB.publish(minor(2).tag(), "* mais nova");
+		clock.advance(Duration.ofSeconds(30));
+		assertThat(verify().get("available").asString()).as("menos de 60 s: a consulta guardada")
+			.isEqualTo(minor(1).toString());
+		assertThat(GITHUB.requests()).hasSize(2);
+
+		clock.advance(Duration.ofSeconds(31));
+		assertThat(verify().get("available").asString()).isEqualTo(minor(2).toString());
+		assertThat(GITHUB.requests()).hasSize(3);
+	}
+
+	@Test
+	void aFailedVerificationIsAnAnswerNotAnError() throws IOException {
+		GITHUB.failWith(503);
+		Response unavailable = api().post(null, "/api/sistema/atualizacao/verificar");
+		assertThat(unavailable.status()).isEqualTo(200);
+		assertThat(unavailable.body().get("check").asString()).isEqualTo("UNAVAILABLE");
+
+		// a falha também conta para os 60 s: nem com o token de volta ele pergunta de novo antes
+		GITHUB.failWith(0);
+		clock.advance(Duration.ofSeconds(20));
+		assertThat(verify().get("check").asString()).isEqualTo("UNAVAILABLE");
+		clock.advance(Duration.ofSeconds(41));
+		assertThat(verify().get("check").asString()).isEqualTo("OK");
+
+		Files.delete(tokenFile());
+		clock.advance(Duration.ofMinutes(1));
+		assertThat(verify().get("check").asString()).isEqualTo("NO_TOKEN");
+	}
+
+	@Test
 	void aNewReleaseStillWithoutTheInstallerIsAskedAgainInFiveMinutes() {
 		GITHUB.release(minor(1).tag(), false, false, "* nova", "app.jar");
 		assertThat(status().get("available").isNull()).isTrue();
@@ -295,6 +340,10 @@ class UpdateFlowTest extends FlowTest {
 
 	private JsonNode status() {
 		return api().get("/api/sistema/atualizacao").ok();
+	}
+
+	private JsonNode verify() {
+		return api().post(null, "/api/sistema/atualizacao/verificar").ok();
 	}
 
 	private AppVersion minor(int plus) {

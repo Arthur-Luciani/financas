@@ -192,7 +192,9 @@ C:\ProgramData\Domus\
   SYSTEM por `schtasks /run`; sem a ACE, "Acesso negado". O plano B (tarefa a cada minuto que reage a
   um `pedido.json`) não é necessário.
 - **Consulta**: `GET /api/sistema/atualizacao` (contexto `boot`), com cache de 6 h em memória (5 min
-  para a falha). Só conta como novidade a release que já tem o instalador e o `.sha256` anexados. Falha
+  para a falha). O botão **Verificar atualizações** do Sobre (`POST /api/sistema/atualizacao/verificar`,
+  #57) pergunta sem esperar o cache, no máximo uma vez por minuto desde a última consulta (com sucesso
+  ou não), e guarda a resposta; a resposta diz quando foi a consulta (`checkedAt`). Só conta como novidade a release que já tem o instalador e o `.sha256` anexados. Falha
   vira `check: "UNAVAILABLE"` (ou `NO_TOKEN`, `TOKEN_REJECTED`) e nunca 500. As notas juntam as releases
   entre a versão atual e a nova. O contrato segue o resto da API (nomes em inglês, ADR-0020).
 - **Pedido e resultado em arquivos** (I3): o app grava `atualizacao\pedido.json` (`versao`, `pedidoEm`)

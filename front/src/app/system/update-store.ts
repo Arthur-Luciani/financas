@@ -12,7 +12,8 @@ const UPDATED_KEY = 'cofre.atualizacao';
  * Atualizar pelo app (I3; ADR-0025, item 8). Consulta se há versão nova ao abrir e a cada 30 min
  * (o back guarda a resposta do GitHub por 6 h). Depois de pedir a atualização, ou ao abrir com uma
  * em andamento, consulta a cada 3 s: o Cofre fica fora do ar ~1 min; quando volta com outra
- * versão, a tela recarrega; quando a tarefa grava a falha, mostra o motivo.
+ * versão, a tela recarrega; quando a tarefa grava a falha, mostra o motivo. O "Verificar
+ * atualizações" do Sobre pede uma consulta nova sem esperar as 6 h.
  */
 @Injectable({ providedIn: 'root' })
 export class UpdateStore {
@@ -25,6 +26,8 @@ export class UpdateStore {
   readonly status = signal<UpdateStatus | null>(null);
   readonly panelOpen = signal(false);
   readonly sending = signal(false);
+  /** o "Verificar atualizações" esperando a resposta */
+  readonly checking = signal(false);
   /** o pedido foi recusado (409) ou não chegou */
   readonly error = signal<string | null>(null);
 
@@ -50,6 +53,25 @@ export class UpdateStore {
       next: (status) => this.apply(status),
       // sem resposta, o aviso só não aparece
       error: () => undefined,
+    });
+  }
+
+  /** Verificar agora; com versão nova, a linha da barra lateral aparece na hora. */
+  verify(): void {
+    if (this.checking()) return;
+    this.checking.set(true);
+    this.api.verifyUpdate().subscribe({
+      next: (status) => {
+        this.checking.set(false);
+        this.apply(status);
+        if (status.check === 'OK' && !status.available) {
+          this.toast.show('O Cofre já está na versão mais nova');
+        }
+      },
+      error: () => {
+        this.checking.set(false);
+        this.toast.show('Não deu para verificar agora');
+      },
     });
   }
 

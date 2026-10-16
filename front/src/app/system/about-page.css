@@ -47,6 +47,19 @@
   flex-wrap: wrap;
 }
 
+/* o botão e quando foi a última consulta, sempre numa linha própria */
+.verify {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.checked {
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+
 .token p {
   margin: 0 0 8px;
   line-height: 1.5;

@@ -17,6 +17,11 @@ export class SystemApi {
     return this.http.get<UpdateStatus>('/api/sistema/atualizacao');
   }
 
+  /** Consulta as releases agora, sem esperar a resposta guardada (no máximo uma vez por minuto). */
+  verifyUpdate(): Observable<UpdateStatus> {
+    return this.http.post<UpdateStatus>('/api/sistema/atualizacao/verificar', {});
+  }
+
   /** Atualiza para a versão nova que o app mostrou (202: a tarefa começou). */
   requestUpdate(version: string): Observable<UpdateStatus> {
     return this.http.post<UpdateStatus>('/api/sistema/atualizacao', { version });

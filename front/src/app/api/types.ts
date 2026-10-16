@@ -642,4 +642,6 @@ export interface UpdateStatus {
   last: UpdateResult | null;
   /** onde fica o token do GitHub */
   tokenFile: string;
+  /** quando as releases foram consultadas; null se nunca (ou desligado) */
+  checkedAt: string | null;
 }

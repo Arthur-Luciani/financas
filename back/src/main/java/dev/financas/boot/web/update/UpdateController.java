@@ -22,7 +22,7 @@ import dev.financas.boot.domain.update.ReleaseSelection.VersionNotes;
 import dev.financas.boot.domain.update.UpdateProgress.State;
 import dev.financas.boot.domain.update.UpdateResult;
 
-/** Atualizar pelo app (ADR-0025, item 8): há versão nova, e atualizar para ela. */
+/** Atualizar pelo app (ADR-0025, item 8): há versão nova, verificar agora e atualizar para ela. */
 @RestController
 @RequestMapping("/api/sistema/atualizacao")
 class UpdateController {
@@ -39,6 +39,12 @@ class UpdateController {
 	@GetMapping
 	UpdateView status() {
 		return UpdateView.of(check.status());
+	}
+
+	/** O botão Verificar atualizações: consulta sem esperar a resposta guardada (uma vez por minuto). */
+	@PostMapping("/verificar")
+	UpdateView verify() {
+		return UpdateView.of(check.refresh());
 	}
 
 	@PostMapping
@@ -61,15 +67,17 @@ class UpdateController {
 	 * @param reason    por que ela falhou ({@code FAILED})
 	 * @param last      o último resultado gravado pela tarefa
 	 * @param tokenFile onde fica o token do GitHub
+	 * @param checkedAt quando as releases foram consultadas; {@code null} se nunca (ou desligado)
 	 */
 	record UpdateView(String current, String available, List<NotesView> notes, Check check, State state,
-			String reason, ResultView last, String tokenFile) {
+			String reason, ResultView last, String tokenFile, Instant checkedAt) {
 
 		static UpdateView of(UpdateStatus status) {
 			return new UpdateView(status.current(), status.offer().map(offer -> offer.version().toString()).orElse(null),
 					status.offer().map(Offer::notes).orElse(List.of()).stream().map(NotesView::of).toList(),
 					status.check(), status.progress().state(), status.progress().reason().orElse(null),
-					status.progress().last().map(ResultView::of).orElse(null), status.tokenLocation());
+					status.progress().last().map(ResultView::of).orElse(null), status.tokenLocation(),
+					status.checkedAt().orElse(null));
 		}
 	}
 
