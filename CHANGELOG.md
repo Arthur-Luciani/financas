@@ -1,5 +1,26 @@
 # Changelog
 
+## [1.3.0](https://github.com/Arthur-Luciani/financas/compare/v1.2.0...v1.3.0) (2026-10-16)
+
+
+### Features
+
+* "A fazer" mostra só os 3 meses mais recentes a revisar ([#73](https://github.com/Arthur-Luciani/financas/issues/73)) ([c34a336](https://github.com/Arthur-Luciani/financas/commit/c34a3364fa4b36ffd942210ef0dcc55659491004)), closes [#37](https://github.com/Arthur-Luciani/financas/issues/37)
+* anotação e meio nas linhas do Mês, categoria nos Recorrentes ([#72](https://github.com/Arthur-Luciani/financas/issues/72)) ([0f64f42](https://github.com/Arthur-Luciani/financas/commit/0f64f4237e94529eff8dcbd389ef419dbf66de85)), closes [#38](https://github.com/Arthur-Luciani/financas/issues/38)
+* botão "Verificar atualizações" no Sobre ([#78](https://github.com/Arthur-Luciani/financas/issues/78)) ([0aa5d6b](https://github.com/Arthur-Luciani/financas/commit/0aa5d6b8a9134d5d74aae079fdba6db77f39d8c8)), closes [#57](https://github.com/Arthur-Luciani/financas/issues/57)
+* regras sem uso marcadas e filtradas na tela Regras ([#70](https://github.com/Arthur-Luciani/financas/issues/70)) ([df4c89c](https://github.com/Arthur-Luciani/financas/commit/df4c89c3982bef57af6c0397122140253a67b961)), closes [#41](https://github.com/Arthur-Luciani/financas/issues/41)
+* seletor de meses alcança os meses anteriores aos 6 últimos ([#74](https://github.com/Arthur-Luciani/financas/issues/74)) ([d0ec6d7](https://github.com/Arthur-Luciani/financas/commit/d0ec6d7b769cf4bf8a034dac8b9a6fe25de0c850)), closes [#36](https://github.com/Arthur-Luciani/financas/issues/36)
+
+
+### Bug Fixes
+
+* conta padrão do favorecido não aceita a conta das transações dele ([#64](https://github.com/Arthur-Luciani/financas/issues/64)) ([2ae848c](https://github.com/Arthur-Luciani/financas/commit/2ae848cf44bbb010fd59423d72ede76198f5fcb3)), closes [#33](https://github.com/Arthur-Luciani/financas/issues/33)
+* desfazer não quebra quando a abertura apagada volta e já existe outra ([#79](https://github.com/Arthur-Luciani/financas/issues/79)) ([2af697a](https://github.com/Arthur-Luciani/financas/commit/2af697a3b5fb5d2991dae0b94bc7e7bd456e06bc)), closes [#77](https://github.com/Arthur-Luciani/financas/issues/77)
+* desfazer uma decisão depois de a fonte revisar o fato ([#67](https://github.com/Arthur-Luciani/financas/issues/67)) ([db36e5f](https://github.com/Arthur-Luciani/financas/commit/db36e5fba38f4385f34ec40b3ad2e69c4fd44cf7)), closes [#34](https://github.com/Arthur-Luciani/financas/issues/34)
+* juntar favorecidos e corrigir pela sidebar conferem a conta das transações ([#66](https://github.com/Arthur-Luciani/financas/issues/66)) ([cf62555](https://github.com/Arthur-Luciani/financas/commit/cf62555e5b27de3f831995713705e287c84ee083)), closes [#63](https://github.com/Arthur-Luciani/financas/issues/63)
+* o saldo de abertura acompanha os lançamentos antes da âncora ([#69](https://github.com/Arthur-Luciani/financas/issues/69)) ([ce1242c](https://github.com/Arthur-Luciani/financas/commit/ce1242cdf4581fb9c8d533d1b7d478e6bbd524d3)), closes [#35](https://github.com/Arthur-Luciani/financas/issues/35)
+* recorrentes pagos à mão sem dia certo e com pagamento a mais no mês ([#71](https://github.com/Arthur-Luciani/financas/issues/71)) ([eba7cb9](https://github.com/Arthur-Luciani/financas/commit/eba7cb9da93bbcafc905e3d7bcdd3b9ce2d50fc1)), closes [#39](https://github.com/Arthur-Luciani/financas/issues/39)
+
 ## [1.2.0](https://github.com/Arthur-Luciani/financas/compare/v1.1.0...v1.2.0) (2026-10-15)
 
 
