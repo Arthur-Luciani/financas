@@ -382,9 +382,9 @@ cd back; mvn -B package -DskipTests; cd ..       # o jar (com o front)
 
 O `build.ps1` compila a bandeja (o `csc` do .NET Framework 4 que vem no Windows) com o nome e o ícone do
 manifesto, baixa o WinSW conferido, gera os `#define` do `domus.iss` a partir do `app.json` e roda o
-Inno Setup sempre na versão fixada, a 6.7.3: o `get-inno.ps1` usa um Inno instalado só se for essa versão e,
-se não, baixa a 6.7.3, confere o SHA256 e a instala só para o usuário em `%LOCALAPPDATA%\Programs\Inno Setup 6.7.3`,
-sem mexer em outro Inno da máquina (o runner do CI traz outra versão). No CI, o job Windows faz o
+Inno Setup sempre na versão fixada, a 6.7.3, de uma pasta própria (`%LOCALAPPDATA%\Programs\Inno Setup 6.7.3`):
+na primeira vez, o `get-inno.ps1` baixa a 6.7.3, confere o SHA256 e a instala lá só para o usuário. Outro Inno
+da máquina (o runner do CI traz o dele) não é usado nem mexido. No CI, o job Windows faz o
 mesmo em todo PR que mexe em `deploy/`, `installer/`, `back/` ou `front/` e guarda o `.exe` como
 artefato por 7 dias; a release (`release.yml`, job `installer`) anexa o `.exe` e o `.sha256`.
 
