@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 
 import dev.financas.insights.domain.coverage.MonthCoverage;
 import dev.financas.ledger.domain.balance.DateRange;
+import dev.financas.ledger.domain.transaction.Channel;
 
 /** Os recorrentes vistos de um mês (porte do {@code GetRecurringUseCase} do v0, ADR-0007, itens 1, 5 e 6). */
 class RecurringOverviewTest {
@@ -23,7 +24,7 @@ class RecurringOverviewTest {
 	private long ids;
 
 	private RecurringCandidate tx(String date, String key, String amount) {
-		return new RecurringCandidate(++ids, LocalDate.parse(date), new BigDecimal(amount), key, key);
+		return new RecurringCandidate(++ids, LocalDate.parse(date), new BigDecimal(amount), key, key, Channel.DEBIT);
 	}
 
 	private final List<RecurringCandidate> candidates = List.of(tx("2026-07-05", "rule:1", "100.00"),

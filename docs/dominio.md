@@ -234,7 +234,7 @@ revisou depois não contam: o desfazer leva de volta as decisões e deixa os fat
 | **Transações** (`TransactionSearch`) | os filtros da tela (período, natureza, categoria, conta, texto) e o gasto entre meses |
 | **Conta** (`AccountActivity`, `NetWorth`) | patrimônio das contas acompanhadas, saldo, curva e livro mês a mês pela data de cada lançamento, com a cobertura |
 | **Tendências** (`Trends`, `Comparison`) | os mesmos números do Mês por mês; média só dos meses cobertos; variação relevante (20% e R$ 50) |
-| **Recorrentes** (`RecurringDetector`) | o que gasta, agrupado pelo `groupKeyOf` (regra que dá nome, favorecido ou nome informado); ≥ 2 meses e ≥ 60% dos meses, valor perto da mediana |
+| **Recorrentes** (`RecurringDetector`) | o que gasta, agrupado pelo `groupKeyOf` (regra que dá nome, favorecido ou nome informado); ≥ 2 meses e ≥ 60% dos meses, até 2 por mês, o total ou um pagamento do mês perto da mediana, e perto do mesmo dia salvo o que se paga à mão (Pix, TED, boleto) |
 | **A fazer** (`Overview`) | meses a revisar, contas sem dados novos, saldos que não batem, conexões com erro |
 
 A **cobertura** (`MonthCoverage`) diz se cada mês está coberto, parcial ou sem dados; o parcial aparece
