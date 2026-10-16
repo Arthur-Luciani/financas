@@ -77,6 +77,15 @@ export function formatSignedBrl(value: number): string {
 
 const dayMonthTime = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
+/** Há quanto tempo: "agora há pouco", "há 3 min", "há 2 h"; depois de um dia, "em 10/10 às 09:34". */
+export function formatAgo(iso: string, now: Date = new Date()): string {
+  const minutes = Math.floor((now.getTime() - new Date(iso).getTime()) / 60_000);
+  if (minutes < 1) return 'agora há pouco';
+  if (minutes < 60) return `há ${minutes} min`;
+  if (minutes < 24 * 60) return `há ${Math.floor(minutes / 60)} h`;
+  return `em ${formatDateTime(iso)}`;
+}
+
 /** Um instante no fuso do navegador: "10/10 às 09:34". */
 export function formatDateTime(iso: string): string {
   const parts = Object.fromEntries(dayMonthTime.formatToParts(new Date(iso)).map((p) => [p.type, p.value]));

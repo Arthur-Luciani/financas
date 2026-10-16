@@ -78,7 +78,8 @@ atualiza com um toque (ADR-0025, item 8):
 - **Aviso**: no pé da barra lateral, "v1.3.0 disponível · Ver"; na bandeja, o item **Atualizar para
   v1.3.0…** (abre o Cofre no aviso). Ele consulta as releases ao abrir e a cada 30 min, mas o GitHub só
   é perguntado a cada 6 h (uma falha, a cada 5 min): uma release recém-publicada pode levar até 6 h para
-  aparecer, ou aparece logo depois de reiniciar o serviço. Só conta a release que já tem o
+  aparecer. Para não esperar, o botão **Verificar atualizações** do **Sobre** (Ajustes) pergunta na hora (no
+  máximo uma vez por minuto) e diz quando foi a última consulta. Só conta a release que já tem o
   `Cofre-Setup-vX.Y.Z.exe` e o `.sha256` anexados (o job do instalador termina minutos depois dela, e
   enquanto ele não termina o GitHub é perguntado de novo a cada 5 min); rascunho e pré-release não contam.
 - **Ver** abre o painel: a versão no ar → a nova e as notas de todas as versões entre as duas.

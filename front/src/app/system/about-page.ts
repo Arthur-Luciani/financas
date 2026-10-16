@@ -2,7 +2,7 @@ import { Component, inject } from '@angular/core';
 
 import { PageHeader } from '../shared/ui/page-header';
 import { Skeleton } from '../shared/ui/skeleton';
-import { formatDateTime } from '../shared/format';
+import { formatAgo, formatDateTime } from '../shared/format';
 import { UpdateStore } from './update-store';
 
 /**
@@ -19,6 +19,7 @@ import { UpdateStore } from './update-store';
 export class AboutPage {
   protected readonly store = inject(UpdateStore);
   protected readonly when = formatDateTime;
+  protected readonly ago = formatAgo;
   protected readonly guide = 'https://github.com/Arthur-Luciani/financas/blob/main/docs/operacao.md#atualizar-pelo-app';
 
   constructor() {
