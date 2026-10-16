@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.util.Optional;
 
 import dev.financas.insights.domain.month.Spending;
+import dev.financas.ledger.domain.transaction.Channel;
 import dev.financas.ledger.domain.transaction.Transaction;
 
 /**
@@ -15,9 +16,10 @@ import dev.financas.ledger.domain.transaction.Transaction;
  * @param groupKey a identidade do que se repete: a regra que dá nome, o favorecido ou o nome
  *                 informado ({@code rule:7}, {@code payee:3}, {@code key:…})
  * @param name     o nome mostrado
+ * @param channel  o meio do lançamento de fato; nulo se não há (lançado à mão)
  */
 public record RecurringCandidate(Long transactionId, LocalDate date, BigDecimal amount, String groupKey,
-		String name) {
+		String name, Channel channel) {
 
 	/**
 	 * A transação como candidata: saída do dia a dia (gasto classificado ou pendente), sem
@@ -37,6 +39,7 @@ public record RecurringCandidate(Long transactionId, LocalDate date, BigDecimal 
 		if (generic && !namedByRule) {
 			return Optional.empty();
 		}
-		return Optional.of(new RecurringCandidate(tx.id(), tx.date(), spent, groupKey, name));
+		Channel channel = tx.facts().isEmpty() ? null : tx.facts().getFirst().channel();
+		return Optional.of(new RecurringCandidate(tx.id(), tx.date(), spent, groupKey, name, channel));
 	}
 }

@@ -6,13 +6,17 @@ import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.function.Predicate;
 
 import dev.financas.ledger.domain.Money;
+import dev.financas.ledger.domain.transaction.Channel;
 
 /**
  * Detecta o que se repete todo mês (mensalidade, assinatura, aluguel) a partir das saídas do dia a
@@ -25,10 +29,13 @@ import dev.financas.ledger.domain.Money;
  * {@value #MIN_PRESENCE_PERCENT}% dos meses desde a primeira vez que apareceu;</li>
  * <li>tem no máximo {@value #MAX_PER_MONTH} lançamentos por mês (mercado e restaurante frequentes não
  * são "contas fixas");</li>
- * <li>tem valor estável: o total de cada mês fica dentro de ±{@value #TOLERANCE_PERCENT}% do valor
- * típico (a mediana dos meses);</li>
+ * <li>tem valor estável: em cada mês, o total ou um dos pagamentos fica dentro de
+ * ±{@value #TOLERANCE_PERCENT}% do valor típico (a mediana dos totais dos meses); o pagamento a mais
+ * para a mesma pessoa num mês não desfaz a mensalidade;</li>
  * <li>cai perto do mesmo dia do mês: a primeira ocorrência de cada mês fica a no máximo
- * {@value #MAX_DAY_DISTANCE} dias do dia típico, pela data da operação.</li>
+ * {@value #MAX_DAY_DISTANCE} dias do dia típico, pela data da operação. Só vale para a cobrança: o
+ * que é pago à mão ({@link #PAID_BY_HAND}, em todas as ocorrências) cai no dia em que a pessoa
+ * paga, e o dia não diz nada.</li>
  * </ul>
  * Com só {@value #MIN_MONTHS} meses o resultado é "provável": a certeza vem a partir de
  * {@value #CONFIDENT_MONTHS}.
@@ -46,6 +53,9 @@ public final class RecurringDetector {
 	static final int MAX_DAY_DISTANCE = 7;
 
 	static final int CONFIDENT_MONTHS = 3;
+
+	/** Os meios de quem paga à mão (a aula, a mensalidade da pessoa): sem dia certo. */
+	static final Set<Channel> PAID_BY_HAND = EnumSet.of(Channel.PIX, Channel.TED, Channel.BOLETO);
 
 	private RecurringDetector() {
 	}
@@ -90,8 +100,13 @@ public final class RecurringDetector {
 		BigDecimal typical = median(monthly);
 		BigDecimal tolerance = typical.multiply(BigDecimal.valueOf(TOLERANCE_PERCENT))
 			.divide(BigDecimal.valueOf(100), Money.SCALE, RoundingMode.HALF_UP);
-		boolean stable = monthly.stream().allMatch(v -> v.subtract(typical).abs().compareTo(tolerance) <= 0);
-		if (!stable || !sameDayOfMonth(perMonth.values())) {
+		Predicate<BigDecimal> near = v -> v.subtract(typical).abs().compareTo(tolerance) <= 0;
+		boolean stable = perMonth.values()
+			.stream()
+			.allMatch(l -> near.test(l.stream().map(RecurringCandidate::amount).reduce(Money.ZERO, BigDecimal::add))
+					|| l.stream().map(RecurringCandidate::amount).anyMatch(near));
+		boolean byHand = occurrences.stream().allMatch(c -> c.channel() != null && PAID_BY_HAND.contains(c.channel()));
+		if (!stable || !byHand && !sameDayOfMonth(perMonth.values())) {
 			return Optional.empty();
 		}
 		List<RecurringCandidate> ordered = occurrences.stream()
