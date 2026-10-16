@@ -83,7 +83,7 @@
                       }
                     </optgroup>
                     <optgroup label="Suas contas (transferência)">
-                      @for (a of accounts.options().own; track a.id) {
+                      @for (a of ownOptions(e); track a.id) {
                         <option [value]="'' + a.id" [selected]="d.accountId === '' + a.id">{{ a.name }}</option>
                       }
                     </optgroup>
