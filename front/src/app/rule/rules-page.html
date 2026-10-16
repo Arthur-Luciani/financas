@@ -51,6 +51,8 @@
               <span class="label">{{ mask(e.label) }}</span>
               @if (e.rule.enabled === false) {
                 <app-tag>desligada</app-tag>
+              } @else if (idle(e)) {
+                <app-tag tone="warn" title="Nenhuma transação seguiu esta regra nos últimos {{ idleMonths }} meses">sem uso</app-tag>
               }
             </button>
             <span class="count-tx">
@@ -79,6 +81,18 @@
 <ng-template #editor let-entry>
   @if (form(); as f) {
     <div class="editor" animate.enter="anim-expand">
+      @if (openEntry(); as current) {
+        @if (idle(current)) {
+          <div class="idle-note">
+            @if (month(current); as m) {
+              Nenhuma transação segue esta regra desde {{ m }}.
+            } @else {
+              Nenhuma transação segue esta regra.
+            }
+            Pode ser uma condição que não casa mais com o que o banco manda, ou uma regra acima que pega tudo antes.
+          </div>
+        }
+      }
       <div class="block">
         <span class="kw">SE</span>
         <div class="conds">
@@ -227,6 +241,12 @@
           <span class="warn">{{ problem }}</span>
         } @else if (preview(); as p) {
           <div class="pv-title">{{ countText(p) }}</div>
+          @if (p.matchCount === 0 && f.descriptionOp === 'IS') {
+            <div class="pv-note warn">
+              “Descrição é” exige a descrição inteira, e a do banco costuma trazer o nome junto (“PIX ENVIADO Fulano”).
+              Experimente “contém”.
+            </div>
+          }
           @for (c of p.changes; track c.transactionId) {
             <div class="pv-row">
               <span class="pv-date">{{ dayMonth(c.date) }}</span>

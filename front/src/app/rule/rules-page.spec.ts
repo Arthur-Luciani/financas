@@ -5,7 +5,7 @@ import { provideRouter } from '@angular/router';
 
 import { account } from '../api/testing';
 import { Preview, Rule, RuleEntry } from '../api/types';
-import { RulesPage } from './rules-page';
+import { RulesPage, isIdle } from './rules-page';
 
 const ACCOUNTS = [account({ id: 2, name: 'Restaurantes' })];
 
@@ -36,9 +36,43 @@ function rule(id: number, title: string, enabled = true): Rule {
 const ENTRIES: RuleEntry[] = [
   { rule: rule(1, 'Aurora'), label: 'nome contém AURORA · saída → Aurora · Restaurantes', followCount: 3, lastMonth: '2026-08' },
   { rule: rule(2, 'Primor', false), label: 'nome contém PRIMOR · saída → Primor · Restaurantes', followCount: 0, lastMonth: null },
+  {
+    rule: { ...rule(3, 'Aula Bateria'), counterpartyOp: null, counterpartyText: null, descriptionOp: 'IS', descriptionText: 'PIX ENVIADO' },
+    label: 'descrição é PIX ENVIADO · saída → Aula Bateria · Restaurantes',
+    followCount: 4,
+    lastMonth: '2026-07',
+  },
 ];
 
+/** O dia dos testes da tela: a janela de uso vai de agosto a outubro. */
+const TODAY = new Date(2026, 9, 16);
+
 const PREVIEW: Preview = { draftId: 1, changes: [], takenFrom: [], shadowedBy: [], manual: [], matchCount: 3 };
+
+describe('regra sem uso', () => {
+  const entry = (lastMonth: string | null, enabled = true): RuleEntry => ({
+    rule: rule(1, 'Aurora', enabled),
+    label: '',
+    followCount: lastMonth ? 1 : 0,
+    lastMonth,
+  });
+
+  it('é a ligada que ninguém seguiu no mês atual nem nos dois anteriores', () => {
+    expect(isIdle(entry('2026-10'), TODAY)).toBe(false);
+    expect(isIdle(entry('2026-08'), TODAY)).toBe(false);
+    expect(isIdle(entry('2026-07'), TODAY)).toBe(true);
+    expect(isIdle(entry(null), TODAY)).toBe(true);
+  });
+
+  it('conta os meses através da virada do ano', () => {
+    expect(isIdle(entry('2025-11'), new Date(2026, 0, 5))).toBe(false);
+    expect(isIdle(entry('2025-10'), new Date(2026, 0, 5))).toBe(true);
+  });
+
+  it('a desligada não conta como sem uso', () => {
+    expect(isIdle(entry(null, false), TODAY)).toBe(false);
+  });
+});
 
 /** A tela Regras montada, com o HTTP simulado. */
 describe('tela Regras', () => {
@@ -64,6 +98,8 @@ describe('tela Regras', () => {
   }
 
   beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(TODAY);
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(RulesPage);
@@ -71,18 +107,47 @@ describe('tela Regras', () => {
     await render();
   });
 
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('lista as regras em ordem, com quantas seguem cada uma e as desligadas marcadas', () => {
     const rows = [...el.querySelectorAll('.list-item')];
-    expect(rows.length).toBe(2);
+    expect(rows.length).toBe(3);
     expect(rows[0].textContent).toContain('AURORA');
     expect(rows[0].textContent).toContain('3 transações');
     expect(rows[1].textContent).toContain('desligada');
   });
 
+  it('marca e filtra as regras sem uso nos últimos meses', async () => {
+    const rows = [...el.querySelectorAll('.list-item')];
+    expect(rows.map((r) => r.textContent!.includes('sem uso'))).toEqual([false, false, true]);
+
+    const chip = [...el.querySelectorAll<HTMLButtonElement>('app-chips button')].find((b) => b.textContent!.includes('Sem uso'))!;
+    expect(chip.textContent).toContain('1');
+    chip.click();
+    fixture.detectChanges();
+    const filtered = [...el.querySelectorAll('.list-item')];
+    expect(filtered.length).toBe(1);
+    expect(filtered[0].textContent).toContain('PIX ENVIADO');
+  });
+
+  it('a regra sem uso aberta diz desde quando e, com "descrição é" que não pega nada, sugere "contém"', async () => {
+    el.querySelectorAll<HTMLButtonElement>('.what')[2].click();
+    fixture.detectChanges();
+    await new Promise((r) => setTimeout(r, 300));
+    const req = http.expectOne((r) => r.method === 'POST' && r.url === '/api/rules/preview');
+    req.flush({ ...PREVIEW, matchCount: 0 });
+    fixture.detectChanges();
+
+    expect(el.querySelector('.idle-note')?.textContent).toContain('desde jul/26');
+    expect(el.querySelector('.preview')?.textContent).toContain('Experimente “contém”');
+  });
+
   it('desce a primeira regra mandando a nova ordem', async () => {
     el.querySelector<HTMLButtonElement>('button[title="Descer"]')!.click();
     const req = http.expectOne((r) => r.method === 'PUT' && r.url === '/api/rules/order');
-    expect(req.request.body).toEqual({ ids: [2, 1] });
+    expect(req.request.body).toEqual({ ids: [2, 1, 3] });
     req.flush({ batchId: 5 });
   });
 
