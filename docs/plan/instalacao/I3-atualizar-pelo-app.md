@@ -202,6 +202,14 @@ jar local (o desenvolvimento usa `deploy\update.ps1`).
   `serve` da 7320, a bandeja) intacta.
 - CI verde no PR.
 - Com releases de verdade (1.2.0 → 1.2.1, ambas com a I3), depois do merge → #54.
+- **Ponta a ponta real** (2026-10-18, #54): a 1.2.0 da release instalada na real em 2026-10-15 (tarefas
+  `Atualizar` e `Bandeja` criadas), e a atualização pedida pelo app para a **1.3.0** da release (em vez
+  de uma 1.2.1 só para o teste). A tarefa baixou o instalador e terminou com `ok=True`; do pedido
+  (12:38:53) à versão nova no ar, ~30 s. `verificar-banco` pelo jar da 1.3.0: a cópia de
+  `antes-de-atualizar\…-v1.2.0` e o banco no ar, ambos `integrity=ok`, com 352 e 364 transações (as 12 a
+  mais vieram da sincronização depois da subida). `downloads` vazia; `versoes` com `v1.2.0` e
+  `v1.3.0` (a `v1.1.0` removida). O aviso foi visto no app; **o item "Atualizar para vX.Y.Z…" da bandeja
+  não foi olhado**, nem no ensaio nem na real.
 
 **Decisões**
 - **Estado em arquivos, lido a cada consulta**: o pedido de uma versão igual ou abaixo da que está no ar
@@ -245,7 +253,7 @@ jar local (o desenvolvimento usa `deploy\update.ps1`).
   log da tarefa (`instalador\*-appupdate.log`) tem as duas.
 
 **Pendências descobertas**
-- Ponta a ponta com releases de verdade e o item da bandeja olhado. → [#54](https://github.com/Arthur-Luciani/financas/issues/54)
+- Ponta a ponta com releases de verdade e o item da bandeja olhado. → [#54](https://github.com/Arthur-Luciani/financas/issues/54) (feito na real em 2026-10-18, 1.2.0 → 1.3.0; o item da bandeja ficou sem olhar, por decisão do usuário)
 - A linha do aviso no "Mais" do celular. → [#28](https://github.com/Arthur-Luciani/financas/issues/28) (comentário com o que reaproveitar)
 - URL da API do GitHub configurável no motor, para ensaiar o download sem release. → descartada (o
   `-InstallerPath` cobre o ensaio, e o download real foi verificado com o token no passo 2).
