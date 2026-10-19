@@ -1,7 +1,8 @@
 ---
 fase: D1
 issue: 30
-status: em-andamento
+pr: 121
+status: concluida
 depende: [I2]
 ---
 
