@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { AccountStore } from '../account/account-store';
@@ -9,7 +9,8 @@ import { OverviewStore } from '../overview/overview-store';
 import { formatDateTime } from '../shared/format';
 import { EmptyState } from '../shared/ui/empty-state';
 import { Tag } from '../shared/ui/tag';
-import { statusTone } from './connections';
+import { UpdateStore } from '../system/update-store';
+import { pluggyPropertiesPath, statusTone } from './connections';
 import { SyncService } from './sync';
 
 const KIND_LABELS: Record<Connection['accounts'][number]['kind'], string> = {
@@ -35,6 +36,10 @@ export class ConnectionsSection {
   protected readonly overview = inject(OverviewStore);
   protected readonly accounts = inject(AccountStore);
   protected readonly syncService = inject(SyncService);
+  private readonly update = inject(UpdateStore);
+
+  /** o `pluggy.properties` do Cofre que está rodando (a pasta dos dados vem do back) */
+  protected readonly pluggyFile = computed(() => pluggyPropertiesPath(this.update.status()?.dataDir));
 
   protected readonly itemId = signal('');
   protected readonly busy = signal(false);
