@@ -1,0 +1,303 @@
+import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+
+import { account } from '../api/testing';
+import { PayeeEntry, Preview, Rule, RuleEntry } from '../api/types';
+import { LearnedPage } from './learned-page';
+
+const ACCOUNTS = [account({ id: 2, name: 'Restaurantes' }), account({ id: 3, name: 'Mercado' })];
+
+function rule(id: number, payeeId: number | null, over: Partial<Rule> = {}): Rule {
+  return {
+    id,
+    priority: id,
+    enabled: true,
+    payeeId,
+    counterpartyOp: payeeId === null ? 'CONTAINS' : null,
+    counterpartyText: payeeId === null ? 'UBER' : null,
+    descriptionOp: null,
+    descriptionText: null,
+    channels: null,
+    direction: 'OUT',
+    amountMin: null,
+    amountMax: null,
+    dayMin: null,
+    dayMax: null,
+    accountId: null,
+    document: null,
+    title: null,
+    counterAccountId: 2,
+    extraordinary: false,
+    ...over,
+  };
+}
+
+// a ordem global: 1 (geral), 2 (Aurora), 3 (Primor), 4 (geral), 5 (Aurora)
+const RULES: RuleEntry[] = [
+  { rule: rule(1, null), label: 'nome contém UBER · saída → Restaurantes', followCount: 2, lastMonth: '2026-10' },
+  { rule: rule(2, 7), label: 'Favorecido é Aurora · valor é igual a 55,00 → Restaurantes', followCount: 3, lastMonth: '2026-10' },
+  { rule: rule(3, 8), label: 'Favorecido é Primor → Mercado', followCount: 1, lastMonth: '2026-09' },
+  { rule: rule(4, null, { counterpartyText: 'IFOOD' }), label: 'nome contém IFOOD · saída → Restaurantes', followCount: 0, lastMonth: null },
+  { rule: rule(5, 7), label: 'Favorecido é Aurora · descrição contém JANTAR → Restaurantes', followCount: 0, lastMonth: '2026-05' },
+];
+
+function payee(over: Partial<PayeeEntry> & { name: string }): PayeeEntry {
+  return {
+    id: null,
+    nickname: null,
+    defaultAccountId: null,
+    self: false,
+    generic: false,
+    identifiers: [{ kind: 'NAME', value: over.name.toUpperCase() }],
+    transactionCount: 2,
+    total: -50,
+    lastDate: '2026-10-01',
+    mergeSuggestions: [],
+    ruleIds: [],
+    factAccountIds: [],
+    ...over,
+  };
+}
+
+const PAYEES: PayeeEntry[] = [
+  payee({
+    id: 7,
+    name: 'Aurora',
+    identifiers: [
+      { kind: 'NAME', value: 'AURORA' },
+      { kind: 'NAME', value: 'AURORA VILANOVA' },
+    ],
+    defaultAccountId: 2,
+    ruleIds: [2, 5],
+    transactionCount: 12,
+  }),
+  payee({ id: 8, name: 'Primor', ruleIds: [3], mergeSuggestions: [{ payeeId: null, name: 'PRIMOR LTDA' }] }),
+  payee({ name: 'PIX MARKETPLACE', generic: true }),
+];
+
+const PREVIEW: Preview = { draftId: 1, changes: [], takenFrom: [], shadowedBy: [], manual: [], matchCount: 1 };
+
+const TODAY = new Date(2026, 9, 16);
+
+describe('O que o Cofre aprendeu', () => {
+  let http: HttpTestingController;
+  let harness: RouterTestingHarness;
+  let el: HTMLElement;
+
+  function answer(): void {
+    for (const req of http.match(() => true)) {
+      const url = req.request.url;
+      if (req.request.method === 'GET' && url === '/api/rules') req.flush(RULES);
+      else if (req.request.method === 'GET' && url === '/api/payees') req.flush(PAYEES);
+      else if (req.request.method === 'GET' && url === '/api/accounts') req.flush(ACCOUNTS);
+      else if (req.request.method === 'POST' && url === '/api/rules/preview') req.flush(PREVIEW);
+    }
+  }
+
+  async function open(url = '/aprendido'): Promise<void> {
+    await harness.navigateByUrl(url, LearnedPage);
+    answer();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    el = harness.routeNativeElement!;
+  }
+
+  const items = () => [...el.querySelectorAll<HTMLElement>('.page > .card > .list-item')];
+  const item = (text: string) => items().find((i) => i.querySelector('.row')!.textContent!.includes(text))!;
+  const button = (scope: HTMLElement, text: string) =>
+    [...scope.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent!.trim().startsWith(text))!;
+
+  function click(b: HTMLElement): void {
+    b.click();
+    harness.detectChanges();
+  }
+
+  function toggle(text: string): HTMLElement {
+    click(item(text).querySelector<HTMLButtonElement>('.row')!);
+    return item(text);
+  }
+
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(TODAY);
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([
+          { path: 'aprendido', component: LearnedPage },
+          { path: 'aprendido/regras', children: [] },
+        ]),
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    harness = await RouterTestingHarness.create();
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  it('uma linha por favorecido, com as etiquetas, a categoria padrão e quantas transações', async () => {
+    await open();
+    const aurora = item('Aurora');
+    expect(aurora.textContent).toContain('AURORA VILANOVA');
+    expect(aurora.textContent).toContain('2 regras');
+    expect(aurora.textContent).toContain('sem uso');
+    expect(aurora.textContent).toContain('Restaurantes');
+    expect(aurora.textContent).toContain('12 transações');
+    expect(item('Primor').textContent).toContain('juntar?');
+    expect(item('PIX MARKETPLACE').textContent).toContain('nome genérico');
+  });
+
+  it('as regras sem favorecido ficam em "Regras gerais", no topo', async () => {
+    await open();
+    expect(items()[0].querySelector('.row')!.textContent).toContain('Regras gerais');
+    expect(items()[0].textContent).toContain('2 regras');
+
+    const general = toggle('Regras gerais');
+    const rules = [...general.querySelectorAll('app-rule-list .label')].map((l) => l.textContent!);
+    expect(rules.length).toBe(2);
+    expect(rules[0]).toContain('UBER');
+    expect(rules[1]).toContain('IFOOD');
+  });
+
+  it('o favorecido aberto mostra as regras dele em QUANDO … ENTÃO …, na ordem em que valem', async () => {
+    await open();
+    const aurora = toggle('Aurora');
+    const rules = [...aurora.querySelectorAll('app-rule-list .label')].map((l) => l.textContent!.replace(/\s+/g, ' ').trim());
+    expect(rules).toEqual([
+      'QUANDO Favorecido é Aurora · valor é igual a 55,00 ENTÃO Restaurantes',
+      'QUANDO Favorecido é Aurora · descrição contém JANTAR ENTÃO Restaurantes',
+    ]);
+    expect(aurora.querySelector('app-rule-list')!.textContent).toContain('sem uso');
+  });
+
+  it('chegando com ?favorecido=, abre o favorecido', async () => {
+    await open('/aprendido?favorecido=8');
+    expect(item('Primor').classList).toContain('open');
+    expect(item('Primor').textContent).toContain('Favorecido é Primor');
+  });
+
+  it('o link leva a todas as regras, na ordem em que valem', async () => {
+    await open();
+    const link = el.querySelector<HTMLAnchorElement>('a[href="/aprendido/regras"]')!;
+    expect(link.textContent).toContain('Todas as regras');
+  });
+
+  it('os filtros: Sem categoria padrão deixa de fora quem tem e o nome genérico', async () => {
+    await open();
+    click(button(el.querySelector('app-chips')!, 'Sem categoria padrão'));
+    const names = items().map((i) => i.querySelector('.row .name')!.textContent);
+    expect(names).toEqual(['Primor']);
+  });
+
+  it('salva o nome, a categoria padrão e o "sou eu"', async () => {
+    await open();
+    const aurora = toggle('Aurora');
+    const name = aurora.querySelector<HTMLInputElement>('.payee-editor input.input')!;
+    name.value = 'Aurora Vilanova';
+    name.dispatchEvent(new Event('input'));
+    const self = aurora.querySelector<HTMLInputElement>('.self input')!;
+    self.checked = true;
+    self.dispatchEvent(new Event('change'));
+    harness.detectChanges();
+    click(button(aurora, 'Salvar'));
+
+    const req = http.expectOne((r) => r.method === 'PUT' && r.url === '/api/payees/7');
+    expect(req.request.body).toEqual({ nickname: 'Aurora Vilanova', defaultAccountId: 2, self: true });
+    req.flush({ payee: { id: 7 }, batchId: 9 });
+  });
+
+  it('o nome sem cadastro é cadastrado antes de salvar', async () => {
+    await open();
+    const pix = toggle('PIX MARKETPLACE');
+    const name = pix.querySelector<HTMLInputElement>('.payee-editor input.input')!;
+    name.value = 'Marketplace';
+    name.dispatchEvent(new Event('input'));
+    harness.detectChanges();
+    click(button(pix, 'Salvar'));
+
+    const create = http.expectOne((r) => r.method === 'POST' && r.url === '/api/payees');
+    expect(create.request.body).toEqual({ name: 'PIX MARKETPLACE' });
+    create.flush({ payee: { id: 20 }, batchId: 10 });
+    http.expectOne((r) => r.method === 'PUT' && r.url === '/api/payees/20').flush({ payee: { id: 20 }, batchId: 11 });
+  });
+
+  it('junta a sugestão e separa um nome', async () => {
+    await open();
+    const primor = toggle('Primor');
+    click(button(primor, 'Juntar'));
+    const merge = http.expectOne((r) => r.method === 'POST' && r.url === '/api/payees/8/merge');
+    expect(merge.request.body).toEqual({ name: 'PRIMOR LTDA' });
+    merge.flush({ payee: { id: 8 }, batchId: 12 });
+    answer();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
+    const aurora = toggle('Aurora');
+    click(button(aurora, 'Separar'));
+    const separate = http.expectOne((r) => r.method === 'POST' && r.url === '/api/payees/7/separate');
+    expect(separate.request.body).toEqual({ kind: 'NAME', value: 'AURORA' });
+    separate.flush({ payee: { id: 7 }, batchId: 13 });
+  });
+
+  it('liga e desliga uma regra do favorecido sem fechar o favorecido', async () => {
+    await open();
+    const aurora = toggle('Aurora');
+    click(button(aurora.querySelector('app-rule-list')!, 'Desligar'));
+    const req = http.expectOne((r) => r.method === 'PUT' && r.url === '/api/rules/2');
+    expect(req.request.body.enabled).toBe(false);
+    req.flush({ rule: rule(2, 7, { enabled: false }), batchId: 14 });
+    answer();
+    harness.detectChanges();
+    expect(item('Aurora').classList).toContain('open');
+  });
+
+  it('subir uma regra do favorecido a põe antes da anterior dele, na ordem global', async () => {
+    await open();
+    const aurora = toggle('Aurora');
+    const ups = aurora.querySelectorAll<HTMLButtonElement>('app-rule-list button[title="Subir"]');
+    click(ups[1]);
+    const req = http.expectOne((r) => r.method === 'PUT' && r.url === '/api/rules/order');
+    expect(req.request.body).toEqual({ ids: [1, 5, 2, 3, 4] });
+    req.flush({ batchId: 15 });
+  });
+
+  it('edita uma regra do favorecido com a prévia', async () => {
+    await open();
+    const aurora = toggle('Aurora');
+    click(aurora.querySelector<HTMLButtonElement>('app-rule-list .what')!);
+    await new Promise((r) => setTimeout(r, 300));
+    answer();
+    harness.detectChanges();
+    expect(aurora.querySelector('.preview')?.textContent).toContain('a transação que ela pega já está assim');
+
+    const title = aurora.querySelector<HTMLInputElement>('app-rule-editor input[maxlength]')!;
+    title.value = 'Jantar';
+    title.dispatchEvent(new Event('input'));
+    harness.detectChanges();
+    click(aurora.querySelector<HTMLButtonElement>('app-rule-editor .actions .btn')!);
+    const req = http.expectOne((r) => r.method === 'PUT' && r.url === '/api/rules/2');
+    expect(req.request.body.title).toBe('Jantar');
+    expect(req.request.body.payeeId).toBe(7);
+  });
+
+  it('cria uma regra já com o favorecido na condição', async () => {
+    await open();
+    const aurora = toggle('Aurora');
+    click(button(aurora, '+ Nova regra para Aurora'));
+    expect(aurora.querySelector('app-rule-list')!.textContent).toContain('Nova regra');
+    const select = aurora.querySelector<HTMLSelectElement>('app-rule-editor .cond select')!;
+    expect(select.value).toBe('payee');
+
+    const title = aurora.querySelector<HTMLInputElement>('app-rule-editor input[maxlength]')!;
+    title.value = 'Aurora';
+    title.dispatchEvent(new Event('input'));
+    harness.detectChanges();
+    click(aurora.querySelector<HTMLButtonElement>('app-rule-editor .actions .btn')!);
+    const req = http.expectOne((r) => r.method === 'POST' && r.url === '/api/rules');
+    expect(req.request.body.payeeId).toBe(7);
+  });
+});

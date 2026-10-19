@@ -1,10 +1,10 @@
-import { Channel, Rule, TextOp } from '../api/types';
+import { Channel, Rule, RuleEntry, TextOp } from '../api/types';
 import { CHANNEL_LABELS } from '../ledger/transactions';
 import { formatMoneyRaw, parseMoney } from '../shared/format';
 import { AmountOp, MIN_PARTIAL_LENGTH, normalize } from '../transaction/correction';
 
 /**
- * O formulário de uma regra na tela Regras (ADR-0012, item 6; ADR-0014: meio, conta e documento),
+ * O formulário de uma regra no editor de regras (ADR-0012, item 6; ADR-0014: meio, conta e documento),
  * sem Angular: o estado como digitado, de e para a {@link Rule} da API, e o que está errado nele.
  * Diferente da sidebar, aqui a regra não parte de uma transação: qualquer condição pode ser
  * escolhida.
@@ -212,4 +212,19 @@ export function ruleOf(form: RuleForm, id: number | null): { rule: Rule } | { er
 export function ruleSentence(label: string): { when: string; then: string } {
   const arrow = label.indexOf(' → ');
   return arrow < 0 ? { when: label, then: '' } : { when: label.slice(0, arrow), then: label.slice(arrow + 3) };
+}
+
+/** Os meses (com o atual) em que alguma transação precisa ter seguido a regra para ela contar como em uso. */
+export const IDLE_MONTHS = 3;
+
+/**
+ * Ligada e sem nenhuma transação que a siga nos últimos {@link IDLE_MONTHS} meses: quebrada (a
+ * condição não casa mais com o que o banco manda), coberta por outra acima ou só sem uso.
+ */
+export function isIdle(e: RuleEntry, today: Date): boolean {
+  if (e.rule.enabled === false) return false;
+  if (!e.lastMonth) return true;
+  const [year, month] = e.lastMonth.split('-').map(Number);
+  const age = (today.getFullYear() - year) * 12 + today.getMonth() + 1 - month;
+  return age >= IDLE_MONTHS;
 }

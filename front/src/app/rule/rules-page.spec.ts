@@ -5,7 +5,8 @@ import { provideRouter } from '@angular/router';
 
 import { account } from '../api/testing';
 import { Preview, Rule, RuleEntry } from '../api/types';
-import { RulesPage, isIdle } from './rules-page';
+import { isIdle } from './rule-form';
+import { RulesPage } from './rules-page';
 
 const ACCOUNTS = [account({ id: 2, name: 'Restaurantes' })];
 
