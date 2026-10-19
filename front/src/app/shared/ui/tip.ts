@@ -1,6 +1,32 @@
-import { Component, input } from '@angular/core';
+import { Component, ElementRef, inject, input } from '@angular/core';
 
 let nextId = 0;
+
+/** A largura do balão (o máximo; em tela estreita ele encolhe para caber) e a folga até a borda da tela. */
+const BUBBLE_WIDTH = 270;
+const EDGE = 12;
+/** O balão sai 3px para fora do "?" (`left`/`right: -3px`). */
+const OVERHANG = 3;
+
+/** A largura do balão: a de sempre, ou a tela menos a folga dos dois lados quando ela é estreita. */
+export function tipWidth(viewport: number): number {
+  return Math.min(BUBBLE_WIDTH, viewport - 2 * EDGE);
+}
+
+/**
+ * Quanto deslocar o balão na horizontal para ele ficar inteiro na tela: 0 quando já cabe, senão o
+ * necessário para encostar na folga da borda. Recebe o "?" (`left`/`right`), o alinhamento e a
+ * largura da tela.
+ */
+export function tipShift(mark: { left: number; right: number }, align: 'start' | 'end', viewport: number): number {
+  const width = tipWidth(viewport);
+  const left = align === 'end' ? mark.right + OVERHANG - width : mark.left - OVERHANG;
+  const right = left + width;
+  if (left < EDGE) {
+    return EDGE - left;
+  }
+  return right > viewport - EDGE ? viewport - EDGE - right : 0;
+}
 
 /**
  * Dica "?": abre no hover e no foco (teclado), sem mudar o cursor para "?". O balao
@@ -10,7 +36,12 @@ let nextId = 0;
  */
 @Component({
   selector: 'app-tip',
-  host: { '[class]': '"tip-" + align()' },
+  host: {
+    '[class]': '"tip-" + align()',
+    '(mouseenter)': 'fit()',
+    '(focusin)': 'fit()',
+    '(window:resize)': 'fit()',
+  },
   template: `
     <span class="mark" tabindex="0" [attr.aria-label]="label()" [attr.aria-describedby]="id">?</span>
     <span class="bubble" role="tooltip" [id]="id"><ng-content /></span>
@@ -47,7 +78,10 @@ let nextId = 0;
     .bubble {
       position: absolute;
       bottom: calc(100% + 3px);
-      width: 270px;
+      /* a largura e o deslocamento vêm de tipWidth e tipShift (ao abrir e ao girar a tela) */
+      width: var(--tip-width, min(270px, calc(100vw - 24px)));
+      /* o deslocamento calculado ao abrir (tipShift), para o balão não passar da borda da tela */
+      translate: var(--tip-shift, 0) 0;
       padding: 10px 12px;
       border-radius: var(--radius);
       background: var(--ink);
@@ -91,4 +125,16 @@ export class Tip {
   readonly label = input('O que é isto?');
   readonly align = input<'start' | 'end'>('end');
   protected readonly id = `tip-${++nextId}`;
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  /** Ao abrir, afasta o balão da borda da tela (no celular ele alargava a página). */
+  protected fit(): void {
+    const mark = this.host.nativeElement.querySelector('.mark')?.getBoundingClientRect();
+    if (mark) {
+      const viewport = document.documentElement.clientWidth;
+      const style = this.host.nativeElement.style;
+      style.setProperty('--tip-width', `${tipWidth(viewport)}px`);
+      style.setProperty('--tip-shift', `${tipShift(mark, this.align(), viewport)}px`);
+    }
+  }
 }
