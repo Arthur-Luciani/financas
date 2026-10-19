@@ -1,7 +1,7 @@
 ---
 fase: D2
 issue: 31
-status: nao-iniciada
+status: em-andamento
 depende: [D1]
 ---
 
@@ -103,14 +103,14 @@ crédito acompanhado (o Cofre ainda não acompanha cartão: na demo ele aparece 
 prints novos para o README.
 
 ## Checklist
-- [ ] `DemoLife` + `DemoCatalog` em TDD, com as propriedades jqwik
+- [x] `DemoLife` + `DemoCatalog` em TDD, com as propriedades jqwik
 - [ ] catálogo de nomes revisado pelo usuário (no PR)
-- [ ] `DemoGateway` com os dois retratos
-- [ ] `ChangeCause.DEMO`
-- [ ] `SeedDemoUseCase` + `DemoSeeder`
-- [ ] `DemoGatewayTest`, `DemoFlowTest`, regra nova no ArchUnit
-- [ ] `README.md` (roteiro) e `docs/dominio.md`
-- [ ] handoff e tabela de status de `docs/plan/demo/README.md`
+- [x] `DemoGateway` com os dois retratos
+- [x] `ChangeCause.DEMO`
+- [x] `SeedDemoUseCase` + `DemoSeeder`
+- [x] `DemoGatewayTest`, `DemoFlowTest`, regra nova no ArchUnit
+- [x] `README.md` (roteiro) e `docs/dominio.md`
+- [x] handoff e tabela de status de `docs/plan/demo/README.md`
 
 ## Critério de pronto
 - `mvn clean install` verde, com o `DemoFlowTest` e o `DemoIsolationProcessTest`.
@@ -123,19 +123,65 @@ prints novos para o README.
 ## Handoff
 
 **Feito**
-- 
+- Domínio (`boot.domain.demo`, TDD): `DemoLife.generate(seed, today)` (contas, fatos, saldos dos dois retratos e o
+  cadastro), `DemoCatalog` (nomes inventados, num lugar só), `DemoDocuments` (CPF/CNPJ com o dígito verificador
+  errado). `DemoLifeTest` (9) e `DemoLifePropertyTest` (7 propriedades jqwik).
+- `DemoGateway` (`boot.infra.demo`) de verdade: JSON no formato do Pluggy traduzido pelo `PluggyTranslator`, dois
+  retratos, `advance()`, item desconhecido recusado. `DemoGatewayTest` (11).
+- Semeadura: `SeedDemoUseCase` + `DemoCadastro` (`boot.application.demo`, lote `ChangeCause.DEMO`) e `DemoSeeder`
+  (`ApplicationRunner` do perfil `demo`); a porta `DemoSource` mantém `application` sem conhecer `infra`.
+- `ChangeCause.DEMO` ("Dados da demonstração") no back e no front (tipo, rótulo, spec).
+- Testes de fluxo: `DemoFlowTest` (8), `DemoUndoFlowTest` (1) sobre `DemoFlowBase`; ArchUnit: regra nova
+  `demoSeedsOnlyThroughUseCases` e ajuste da `demoNeverTouchesRealDataOrPluggy`.
+- Docs: `README.md` (o que a demo tem e o roteiro), `docs/operacao.md`, `docs/dominio.md`.
 
 **Critério de pronto, verificado**
-- 
+- `mvn clean install`: 927 testes, 0 falhas (inclui `DemoFlowTest`, `DemoUndoFlowTest`, `DemoIsolationProcessTest`).
+  `npm test` 256 verdes; `node tools/verificar.mjs` limpo; `node --test tools/*.test.mjs` 51 verdes. Mutação: um
+  `ConnectionRepository` plantado no `DemoSeeder` deixou a regra nova vermelha (revertido).
+- Manual (`java -jar back	argetinancas.jar --spring.profiles.active=demo`): a demo subiu em 4,3 s, **semeada em
+  1,6 s** (291 lançamentos, 30 categorias), 15 itens em "A classificar" no mês corrente e `demo: true` no health;
+  "Sincronizar agora" funcionou com o relógio real e a segunda vez não mudou nada.
+- **Não verificado:** o atalho do Menu Iniciar e a janela InPrivate (precisam do `.exe` do CI, #120) e a leitura da
+  demo pelo usuário.
+- **Falta (é do usuário, no PR):** revisar o catálogo de nomes (`DemoCatalog`) e olhar a demo: "não reconheci
+  nada da minha vida".
 
 **Decisões**
-- 
+- O `PluggyTranslator` é a única classe do pacote `..pluggy..` que a demo pode usar (só traduz JSON): a regra do
+  ArchUnit da D1 passou a excluí-lo pelo nome qualificado.
+- As decisões à mão (extraordinário com anotação e um nome) caem em saídas do mês anterior que o cadastro deixou
+  em "A classificar", e **não** há revisão manual (`REVIEW`): classificar uma saída numa categoria do lote `DEMO`
+  impediria desfazê-lo ("a categoria já tem lançamentos").
+- Mês anterior com 2 a 4 em "A classificar" e o corrente com 10 a 15, por construção do gerador, qualquer que seja
+  o dia de hoje; no dia 1 as do mês corrente caem em hoje e entram como pendentes.
+- Os fatos de hoje sem pendência (`NEW`) chegam só no "Sincronizar agora"; o retrato 2 devolve os pendentes
+  efetivados com outro id e a conciliação os casa pelo "pendente que sumiu".
+- `ITEM_ID` fica em `DemoSource`, uma constante só.
 
 **Pegadinhas**
-- 
+- O lote `DEMO` só se desfaz **antes** do "Sincronizar agora": a sincronização classifica as compras novas nas
+  categorias dele. Por isso o desfazer tem a classe de teste própria (`DemoUndoFlowTest`) e o roteiro do README
+  põe o desfazer antes de sincronizar.
+- **Refazer o lote `DEMO` não funciona** (nem o da migração): 409 "A conta N não existe mais". → #131
+- O Início mostra, na primeira vista, "chegaram 291 · classifiquei 17 · ficaram para você 274 · faltam 19": o ciclo
+  conta o lote `SYNC` e o cadastro entra depois, no lote `DEMO`. É o preço de o lote `DEMO` ser desfazível.
+- Semente fixa, mas o consumo do sorteio depende do dia de hoje: a vida é a mesma só dentro do mesmo dia (as
+  datas acompanham o calendário de qualquer forma).
+- Contexto de teste novo com o perfil `demo` precisa de `cofre.demo.dir` por propriedade de `@SpringBootTest` (o
+  `@DynamicPropertySource` chega tarde para o `DemoEnvironment`).
 
 **Revisão (/code-review)**
-- 
+- 10 achados. Corrigidos: constante `ITEM_ID` duplicada entre semeador e gateway; método `anchorBalance` sem uso no
+  código principal (saiu do `DemoLife`; a propriedade o calcula); a exceção da regra do ArchUnit era por nome simples.
+- Descartados: semeadura não atômica e meio semeada após falha (o banco é novo a cada subida, a falha derruba a
+  subida); `decisions` ignora sem fila de 2 (o gerador garante de 2 a 4); demo de pé além da meia-noite (a demo é de
+  um uso só e se recomeça fechando e abrindo); `advance()` com dois campos `volatile` (sem agendador, só o "Sincronizar
+  agora" lê); `random` consumido de acordo com o dia (a promessa é "mesmo dia"); dia 1 com pendentes (comportamento
+  assumido e documentado); JSON refeito a cada leitura (1,6 s no total, sem efeito sentido).
 
 **Pendências descobertas**
-- 
+- Refazer o lote `DEMO` e o `MIGRATION` dá 409 → [#131](https://github.com/Arthur-Luciani/financas/issues/131)
+- Início da demo com "ficaram para você 274" → descartada (consequência de gravar o cadastro depois da sincronização,
+  que é o que torna o lote `DEMO` desfazível)
+- Ensaio do atalho e da janela InPrivate com o `.exe` do CI → [#120](https://github.com/Arthur-Luciani/financas/issues/120)

@@ -10,6 +10,7 @@ const CAUSE_LABELS: Record<ChangeCause, string> = {
   ANCHOR: 'Conferência de saldo',
   SYNC: 'Sincronização',
   MIGRATION: 'Migração do app antigo',
+  DEMO: 'Dados da demonstração',
   UNDO: 'Desfazer',
 };
 

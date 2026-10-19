@@ -29,6 +29,11 @@ public enum ChangeCause {
 	 * desfaz inteiro.
 	 */
 	MIGRATION("Migração do app antigo", true),
+	/**
+	 * O cadastro da demonstração (D2, ADR-0024): categorias, favorecidos e regras fictícios, num lote só, que se
+	 * desfaz inteiro (as transações voltam para "A classificar").
+	 */
+	DEMO("Dados da demonstração", true),
 	/** Desfazer (ou refazer) outro lote. */
 	UNDO("Desfazer", true);
 
