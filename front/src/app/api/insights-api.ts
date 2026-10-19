@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 
-import { AccountActivity, Month, NetWorth, Overview, Recurring, SearchFilter, SearchResult, Trends } from './types';
+import { AccountActivity, Cycle, Month, NetWorth, Overview, Recurring, SearchFilter, SearchResult, Trends } from './types';
 
 /** As leituras sobre o Livro (R5). */
 @Injectable({ providedIn: 'root' })
@@ -22,6 +22,11 @@ export class InsightsApi {
       }
     }
     return this.http.get<SearchResult>('/api/transactions/search', { params });
+  }
+
+  /** O ciclo da última sincronização com novidade e o que o Cofre aprendeu na semana (o Início). */
+  cycle(): Observable<Cycle> {
+    return this.http.get<Cycle>('/api/cycle');
   }
 
   netWorth(): Observable<NetWorth> {

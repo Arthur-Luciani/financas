@@ -1,5 +1,5 @@
 import { inject } from '@angular/core';
-import { Router, Routes, UrlTree } from '@angular/router';
+import { RedirectFunction, Router, Routes, UrlTree } from '@angular/router';
 
 import { CategoriesPage } from './category/categories-page';
 import { AccountPage } from './account/account-page';
@@ -10,14 +10,20 @@ import type { SystemSection } from './system/system-page';
 import { MonthPage } from './transaction/month-page';
 import { TransactionsPage } from './transaction/transactions-page';
 
+/** A Conta virou o Início (ADR-0027, item 3): `/conta` e `/conta/:accountId` levam a ele, com a conta. */
+const toHome: RedirectFunction = ({ params }) => {
+  const accountId = params['accountId'] as string | undefined;
+  return inject(Router).createUrlTree(accountId ? ['/inicio', accountId] : ['/inicio']);
+};
+
 /** As telas que viraram seção do Sistema (ADR-0027, item 2) levam a ela: nenhum destino se perde. */
 function toSystem(section: SystemSection): () => UrlTree {
   return () => inject(Router).createUrlTree(['/sistema'], { fragment: section });
 }
 
 export const routes: Routes = [
-  // a página inicial é a Conta: quanto há, e dali para onde foi
-  { path: '', pathMatch: 'full', redirectTo: 'conta' },
+  // a página inicial é o Início: o ciclo da última sincronização, e dali para onde foi
+  { path: '', pathMatch: 'full', redirectTo: 'inicio' },
   // sem :period, o Mês abre no último mês com dado
   { path: 'mes', component: MonthPage, title: 'Mês' },
   { path: 'mes/:period', component: MonthPage, title: 'Mês' },
@@ -28,8 +34,10 @@ export const routes: Routes = [
   { path: 'revisar', component: ReviewPage, title: 'Revisar' },
   { path: 'revisar/:period', component: ReviewPage, title: 'Revisar' },
   // sem :accountId, a primeira conta acompanhada
-  { path: 'conta', component: AccountPage, title: 'Conta' },
-  { path: 'conta/:accountId', component: AccountPage, title: 'Conta' },
+  { path: 'inicio', component: AccountPage, title: 'Início' },
+  { path: 'inicio/:accountId', component: AccountPage, title: 'Início' },
+  { path: 'conta', pathMatch: 'full', redirectTo: toHome },
+  { path: 'conta/:accountId', redirectTo: toHome },
   { path: 'categorias', component: CategoriesPage, title: 'Categorias' },
   { path: 'favorecidos', component: PayeesPage, title: 'Favorecidos' },
   // carregadas sob demanda: fora do caminho do dia a dia
@@ -47,5 +55,5 @@ export const routes: Routes = [
   { path: 'transacoes/:period', component: TransactionsPage, title: 'Transações' },
   { path: 'recorrentes', component: RecurringPage, title: 'Recorrentes' },
   { path: 'recorrentes/:period', component: RecurringPage, title: 'Recorrentes' },
-  { path: '**', redirectTo: 'conta' },
+  { path: '**', redirectTo: 'inicio' },
 ];

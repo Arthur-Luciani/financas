@@ -6,10 +6,9 @@ export interface NavItem {
 
 /**
  * As Visões (ADR-0027, item 2): cada uma responde uma pergunta; no celular, viram as abas (M3).
- * A Conta vira o Início na N3.
  */
 export const VIEWS: readonly NavItem[] = [
-  { path: '/conta', label: 'Conta' },
+  { path: '/inicio', label: 'Início' },
   { path: '/mes', label: 'Mês' },
   { path: '/transacoes', label: 'Transações' },
   { path: '/recorrentes', label: 'Recorrentes' },

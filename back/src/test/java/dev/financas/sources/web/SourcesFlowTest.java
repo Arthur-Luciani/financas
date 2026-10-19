@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.stream.StreamSupport;
 
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
@@ -23,6 +24,7 @@ import tools.jackson.databind.node.ObjectNode;
 
 import dev.financas.boot.support.Api.Response;
 import dev.financas.boot.support.FlowTest;
+import dev.financas.boot.support.MutableClock;
 import dev.financas.sources.infra.pluggy.FakePluggy;
 import dev.financas.sources.infra.pluggy.PluggyFixtures;
 
@@ -37,6 +39,9 @@ public abstract class SourcesFlowTest extends FlowTest {
 
 	protected static final FakePluggy PLUGGY = new FakePluggy();
 
+	/** O relógio do app: parado em {@link #NOW}; o teste que o adianta volta a {@code NOW} no fim. */
+	protected static final MutableClock CLOCK = new MutableClock(NOW, ZoneId.of("America/Sao_Paulo"));
+
 	@DynamicPropertySource
 	static void pluggy(DynamicPropertyRegistry registry) {
 		registry.add("cofre.pluggy.base-url", () -> PLUGGY.baseUrl().toString());
@@ -50,13 +55,18 @@ public abstract class SourcesFlowTest extends FlowTest {
 		PLUGGY.reset();
 	}
 
+	@AfterEach
+	void resetClock() {
+		CLOCK.set(NOW);
+	}
+
 	@TestConfiguration
 	static class FixedClock {
 
 		@Bean
 		@Primary
 		Clock fixedClock() {
-			return Clock.fixed(NOW, ZoneId.of("America/Sao_Paulo"));
+			return CLOCK;
 		}
 	}
 

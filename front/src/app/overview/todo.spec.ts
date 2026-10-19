@@ -44,7 +44,7 @@ describe('A fazer', () => {
     expect(items[1].title).toBe('12 transações · R$ 870,50 sem categoria');
   });
 
-  it('conta parada, conta nunca conferida e saldo que não bate levam à Conta', () => {
+  it('conta parada, conta nunca conferida e saldo que não bate levam ao Início', () => {
     const items = todoItems(
       overview({
         stale: [
@@ -63,8 +63,8 @@ describe('A fazer', () => {
       'Saldo do Banco Santander não bate',
     ]);
     expect(items[2].title).toBe('Em 08/10 o banco diz R$ 100,00 e o Cofre calcula R$ 90,00 (diferença de R$ 10,00).');
-    expect(items.every((i) => i.route[0] === '/conta')).toBe(true);
-    expect(items[0].route).toEqual(['/conta', 1]);
+    expect(items.every((i) => i.route[0] === '/inicio')).toBe(true);
+    expect(items[0].route).toEqual(['/inicio', 1]);
   });
 
   it('na divergência com saldo negativo, o sinal aparece', () => {

@@ -33,7 +33,7 @@ describe('casca do app', () => {
     fixture.detectChanges();
 
     expect(links('nav.nav a.nav-item')).toEqual([
-      'Conta',
+      'Início',
       'Mês',
       'Transações',
       'Recorrentes',

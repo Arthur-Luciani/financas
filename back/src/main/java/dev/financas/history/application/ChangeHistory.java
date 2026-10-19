@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import dev.financas.history.domain.AggregateKey;
 import dev.financas.history.domain.ChangeBatch;
@@ -21,6 +22,15 @@ public interface ChangeHistory {
 
 	/** Os lotes que mexeram no agregado, do mais novo para o mais velho (a linha do tempo). */
 	List<BatchSummary> touching(AggregateKey key);
+
+	/**
+	 * Os lotes da causa que mexeram em algum agregado do tipo, do mais novo para o mais velho (o ciclo do
+	 * Início procura neles a última sincronização com novidade).
+	 */
+	List<BatchSummary> withType(ChangeCause cause, String aggregateType, int limit);
+
+	/** Os lotes destas causas desde {@code from} (exclusive), com o antes e o depois, do mais velho para o mais novo. */
+	List<ChangeBatch> since(Instant from, Set<ChangeCause> causes);
 
 	/** Um lote com o antes e o depois de tudo o que ele mudou. */
 	Optional<ChangeBatch> find(long batchId);
