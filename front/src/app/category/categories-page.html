@@ -27,7 +27,7 @@
             <span class="name">{{ n.account.name }}</span>
             @if (n.account.system) {
               <app-tag>automática</app-tag>
-              <app-tip align="start" label="O que é uma categoria automática?">Eu classifico sozinho: salário, rendimento e estorno.</app-tip>
+              <app-tip align="start" label="O que é uma categoria automática?">Eu classifico sozinho: as entradas do banco vêm para cá.</app-tip>
             }
             <span class="actions">
               <button class="icon-btn" title="Subir" [disabled]="first || busy()" (click)="move(n.account, 'UP')">↑</button>

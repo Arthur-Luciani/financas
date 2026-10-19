@@ -286,20 +286,29 @@ describe('sidebar de correção', () => {
     const preview = (ids: number[], matchCount = ids.length) => ({ changes: ids.map((transactionId) => ({ transactionId })), matchCount });
 
     it('conta as já importadas que mudam além desta, com as manuais adotadas', () => {
-      expect(effectText(preview([1, 2]), 1, 0)).toBe('Muda também 1 já importada');
-      expect(effectText(preview([1, 2, 3]), 1, 1)).toBe('Muda também 3 já importadas');
-      expect(effectText(preview([2, 3]), 1, 0)).toBe('Muda também 2 já importadas');
+      expect(effectText(preview([1, 2]), 1, [])).toBe('Muda também 1 já importada');
+      expect(effectText(preview([1, 2, 3]), 1, [9])).toBe('Muda também 3 já importadas');
+    });
+
+    it('esta já está como a regra diz: as outras mudam, sem "também"', () => {
+      expect(effectText(preview([2, 3]), 1, [])).toBe('Muda 2 já importadas');
+      expect(effectText(preview([2]), 1, [])).toBe('Muda 1 já importada');
+    });
+
+    it('adotar a própria transação aberta não conta como outra', () => {
+      expect(effectText(preview([]), 1, [1])).toBe('Muda só esta');
+      expect(effectText(preview([1]), 1, [1])).toBe('Muda só esta');
     });
 
     it('só esta, ou nada', () => {
-      expect(effectText(preview([1]), 1, 0)).toBe('Muda só esta');
-      expect(effectText(preview([], 0), 1, 0)).toBe('Não muda nenhuma transação');
-      expect(effectText(preview([], 1), 1, 0)).toBe('Nada muda: a transação que ela pega já está assim');
-      expect(effectText(preview([], 4), 1, 0)).toBe('Nada muda: as 4 que ela pega já estão assim');
+      expect(effectText(preview([1]), 1, [])).toBe('Muda só esta');
+      expect(effectText(preview([], 0), 1, [])).toBe('Não muda nenhuma transação');
+      expect(effectText(preview([], 1), 1, [])).toBe('Nada muda: a transação que ela pega já está assim');
+      expect(effectText(preview([], 4), 1, [])).toBe('Nada muda: as 4 que ela pega já estão assim');
     });
 
     it('sem a prévia ainda, calculando', () => {
-      expect(effectText(null, 1, 0)).toBe('Calculando…');
+      expect(effectText(null, 1, [])).toBe('Calculando…');
     });
   });
 

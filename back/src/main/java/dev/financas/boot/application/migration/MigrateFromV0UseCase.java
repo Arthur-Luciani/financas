@@ -288,13 +288,13 @@ public class MigrateFromV0UseCase {
 		if (old.defaultCategoryId() != null && notSpending.contains(old.defaultCategoryId())) {
 			if (!old.self()) {
 				report.toCheck(old.label()
-						+ ": a categoria padrão era \"Não é gasto\", que não existe mais; ficou sem conta padrão");
+						+ ": a categoria padrão era \"Não é gasto\", que não existe mais; ficou sem categoria padrão");
 			}
 		}
 		else if (old.defaultCategoryId() != null && !old.self()) {
 			defaultAccountId = categories.get(old.defaultCategoryId());
 			if (defaultAccountId == null) {
-				report.toCheck(old.label() + ": a categoria padrão não foi migrada; ficou sem conta padrão");
+				report.toCheck(old.label() + ": a categoria padrão não foi migrada; ficou sem categoria padrão");
 			}
 		}
 		if (old.nickname() != null || defaultAccountId != null || old.self()) {

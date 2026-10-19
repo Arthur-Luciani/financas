@@ -23,8 +23,8 @@
           <div class="label">
             Comprometido todo mês
             <app-tip align="start" label="Como eu acho os recorrentes?">
-              O mesmo favorecido em pelo menos 2 meses, até 2 vezes por mês e com valor parecido. É uma visão à parte: não
-              soma de novo no total do mês.
+              O mesmo favorecido em pelo menos 2 meses, até 2 vezes por mês e com valor parecido; os prováveis apareceram em
+              2 meses e ganham certeza com o 3º. É uma visão à parte: não soma de novo no total do mês.
             </app-tip>
           </div>
           <app-money class="big" [value]="d.committed" currency size="big" />
@@ -59,10 +59,7 @@
               <span class="name">
                 {{ i.name }}
                 @if (!i.confident) {
-                  <app-tag tone="extra">provável</app-tag>
-                  <app-tip align="start" label="O que é provável?" (click)="$event.stopPropagation()">
-                    Apareceu em 2 meses. Com o 3º mês eu tenho certeza.
-                  </app-tip>
+                  <app-tag tone="extra" title="Apareceu em 2 meses. Com o 3º mês eu tenho certeza.">provável</app-tag>
                 }
               </span>
               <span class="cat">

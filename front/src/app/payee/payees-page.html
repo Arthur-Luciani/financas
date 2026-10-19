@@ -26,8 +26,7 @@
                 <app-tag>sou eu</app-tag>
               }
               @if (e.generic) {
-                <app-tag>nome genérico</app-tag>
-                <app-tip align="start" label="O que é um nome genérico?" (click)="$event.stopPropagation()">Não aprendo por este nome.</app-tip>
+                <app-tag title="Não aprendo por este nome">nome genérico</app-tag>
               }
               @if (e.ruleIds.length > 0) {
                 <app-tag>{{ e.ruleIds.length }} {{ e.ruleIds.length === 1 ? 'regra' : 'regras' }}</app-tag>
@@ -87,7 +86,10 @@
                     </optgroup>
                   </select>
                   @if (e.generic) {
-                    <span class="hint">Nome genérico: agrega compras diferentes, então não tem categoria padrão.</span>
+                    <span class="hint">
+                      Nome genérico: agrega compras diferentes, então não tem categoria padrão.
+                      <app-tip align="start" label="O que é um nome genérico?">Não aprendo por este nome.</app-tip>
+                    </span>
                   }
                 </label>
               </div>

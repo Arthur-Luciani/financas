@@ -67,6 +67,8 @@
   color: var(--ok);
 }
 
+.off .label .when,
+.off .label .then,
 .off .label,
 .off .pos {
   color: var(--ink-muted);

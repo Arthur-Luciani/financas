@@ -368,7 +368,7 @@ export class TransactionDrawer {
 
   /** A linha de efeito embaixo da regra: "Muda também N já importadas". */
   protected effectText(): string {
-    return rules.effectText(this.preview(), this.drawer.transactionId() ?? 0, this.adopt().size);
+    return rules.effectText(this.preview(), this.drawer.transactionId() ?? 0, this.adopt());
   }
 
   /** "Mercado → Lazer", "volta para a revisão", "nome: Futebol", "passa a ser fora da rotina" */

@@ -534,21 +534,25 @@ export function previewRequest(s: Subject, d: Draft): Correction | null {
 
 /**
  * A linha de efeito embaixo da regra (ADR-0027, item 5): o que muda além da transação aberta,
- * contando as manuais adotadas. "Muda também 3 já importadas", "Muda só esta", "Nada muda…".
+ * contando as manuais adotadas. "Muda também 3 já importadas" (esta muda também), "Muda 2 já
+ * importadas" (esta já está assim), "Muda só esta", "Nada muda…".
  */
 export function effectText(
   preview: { changes: readonly { transactionId: number }[]; matchCount: number } | null,
   transactionId: number,
-  adopted: number,
+  adopted: Iterable<number>,
 ): string {
   if (!preview) {
     return 'Calculando…';
   }
-  const others = preview.changes.filter((c) => c.transactionId !== transactionId).length + adopted;
+  const ids = new Set([...preview.changes.map((c) => c.transactionId), ...adopted]);
+  const self = ids.delete(transactionId);
+  const others = ids.size;
   if (others > 0) {
-    return others === 1 ? 'Muda também 1 já importada' : `Muda também ${others} já importadas`;
+    const imported = others === 1 ? '1 já importada' : `${others} já importadas`;
+    return self ? `Muda também ${imported}` : `Muda ${imported}`;
   }
-  if (preview.changes.length > 0) {
+  if (self) {
     return 'Muda só esta';
   }
   // a regra pega transações que já estão como ela diz

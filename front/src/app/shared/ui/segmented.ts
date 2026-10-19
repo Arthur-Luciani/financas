@@ -66,6 +66,10 @@ export interface SegmentOption<T extends string = string> {
     }
     :host(.seg-solid) button {
       flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      padding: 0 8px;
       border: 0;
       background: var(--field);
       font-size: 13.5px;
