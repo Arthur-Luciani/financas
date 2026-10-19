@@ -1,5 +1,7 @@
 package dev.financas.history.application;
 
+import java.util.Objects;
+
 import java.util.List;
 import java.util.Optional;
 
@@ -39,6 +41,15 @@ public interface TrackedAggregate<T> {
 	 */
 	default T withFactsOf(T state, T reference) {
 		return state;
+	}
+
+	/**
+	 * Os dois estados são o mesmo, para decidir se o desfazer tem conflito? O padrão é a igualdade; um
+	 * agregado cujo reconstruir a partir das revisões da fonte perde detalhes sem importância (como o id
+	 * de uma contrapartida recriada) os ignora aqui.
+	 */
+	default boolean sameState(T a, T b) {
+		return Objects.equals(a, b);
 	}
 
 	/** A fotografia do estado, em JSON. */
