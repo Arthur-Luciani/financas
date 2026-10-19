@@ -1,0 +1,40 @@
+<p class="lead">O mesmo Cofre, no celular, pelo Tailscale: de casa ou da rua, sem abrir portas no roteador.</p>
+
+@if (!loaded()) {
+  <app-skeleton kind="card" />
+} @else if (error(); as message) {
+  <div class="alert alert-warn">Não foi possível saber o endereço do celular: {{ message }}</div>
+} @else if (qr(); as code) {
+  <section class="card phone">
+    <svg
+      class="qr"
+      role="img"
+      [attr.aria-label]="'QR code de ' + url()"
+      [attr.viewBox]="'0 0 ' + code.size + ' ' + code.size"
+      shape-rendering="crispEdges"
+    >
+      <rect [attr.width]="code.size" [attr.height]="code.size" fill="#fff" />
+      <path [attr.d]="code.d" fill="#241c19" />
+    </svg>
+
+    <div class="how">
+      <ol>
+        <li>No celular, abra a câmera e aponte para o código (ou digite o endereço abaixo).</li>
+        <li>O celular precisa estar no Tailscale, com a mesma conta deste PC.</li>
+        <li>No Chrome, toque em <strong>⋮ → Instalar app</strong> para o Cofre ficar na tela inicial.</li>
+      </ol>
+      <div class="address-row">
+        <code class="address">{{ url() }}</code>
+        <button class="btn btn-small copy" (click)="copy()">Copiar</button>
+      </div>
+    </div>
+  </section>
+} @else {
+  <section class="card phone-off">
+    <p>Sem o Tailscale, o Cofre abre <strong>só neste PC</strong>, em <code>{{ here }}</code>.</p>
+    <p class="hint">
+      Para usar no celular, rode o instalador do Cofre de novo e conecte o Tailscale na tela dele: o endereço e o QR
+      aparecem aqui.
+    </p>
+  </section>
+}

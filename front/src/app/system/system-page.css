@@ -1,0 +1,25 @@
+.shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.shortcuts a {
+  text-decoration: none;
+}
+
+.system-section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 12px;
+  /* a âncora não cola no topo da janela */
+  scroll-margin-top: 24px;
+}
+
+.system-section h2 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 22px;
+  font-weight: 400;
+}

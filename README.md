@@ -44,8 +44,9 @@ financas/
 - **Telas**: Conta (patrimônio, saldo efetivado e com pendentes, conferência, curva e livro mês a mês
   com a cobertura), Mês (gasto por categoria, entradas, "Sobrou", dia a dia × com extraordinários),
   Transações, Tendências, Recorrentes, Revisão, a sidebar de correção (com "Como veio do banco" e o
-  histórico da transação), Categorias (despesas e receitas), Favorecidos, Regras, Conexões e
-  Atividade.
+  histórico da transação), os Cadastros (Categorias, Favorecidos, Regras) e o **Sistema** (`/sistema`,
+  pela engrenagem no pé da barra lateral: Conexão com o banco, Abrir no celular, Versão e Histórico; as
+  rotas antigas `/conexoes`, `/celular`, `/sobre` e `/atividade` levam à seção; ADR-0027).
 - **Histórico** (ADR-0016): toda decisão é um lote com o antes e o depois, e se desfaz (desfazer o
   desfazer é refazer). O que vem do banco fica registrado, mas não se desfaz.
 - **Esconder valores**: o olho ao lado do logo troca todo valor em reais por "••••".
@@ -87,9 +88,9 @@ erros no formato `{code, message}`.
 | `GET` · `POST` | `/api/recurring` · `/dismiss` `/restore` | Recorrentes · "Não é recorrente" |
 | `GET` | `/api/net-worth` · `/api/accounts/{id}/activity` | Patrimônio · a tela Conta |
 | `GET` | `/api/overview` | O "A fazer" e os meses com a cobertura |
-| `GET` · `POST` | `/api/history` · `/api/history/{id}/undo` | Atividade · desfazer (409 com os lotes a desfazer antes) |
+| `GET` · `POST` | `/api/history` · `/api/history/{id}/undo` | Histórico (Sistema) · desfazer (409 com os lotes a desfazer antes) |
 | `GET` | `/api/health` | `{status, version, db, memoryMb}` |
-| `GET` | `/api/sistema/acesso` | O endereço do Cofre no Tailscale (`tailnetUrl`, ou `null`), para a página `/celular` |
+| `GET` | `/api/sistema/acesso` | O endereço do Cofre no Tailscale (`tailnetUrl`, ou `null`), para a seção Abrir no celular do Sistema (`/sistema#celular`) |
 | `GET` | `/api/sistema/atualizacao` | Versão no ar, a nova (`available`) com as notas, como foi a consulta ao GitHub (`check`) e quando (`checkedAt`), e o estado de uma atualização pedida (`state`, `reason`, `last`) |
 | `POST` | `/api/sistema/atualizacao/verificar` | Sem corpo: consulta o GitHub sem esperar o cache de 6 h (no máximo uma vez por minuto) e devolve o mesmo do `GET` |
 | `POST` | `/api/sistema/atualizacao` | `{version}`: atualiza para a versão nova que o app mostrou (202; 409 sem a tarefa, com uma em andamento ou com outra versão) |
@@ -135,8 +136,8 @@ recentes, prefixo `cofre-`). Com o app ligado, copiar só o `cofre.db` não é b
 O app antigo (v0, PDF do Santander) saiu na v1.0.0, e o cadastro dele já foi migrado (ADR-0022). O
 código da migração ficou no jar: com o Cofre fechado, `java -jar financas.jar
 --spring.main.web-application-type=none --cofre.pluggy.sync.enabled=false
---cofre.migration.v0-db=<financas.db>` faz o backup do `cofre.db`, migra num lote só (desfazível na
-Atividade) e grava o relatório em `migracao-v0-<data>.txt`, ao lado do banco.
+--cofre.migration.v0-db=<financas.db>` faz o backup do `cofre.db`, migra num lote só (desfazível no
+Histórico, em Sistema) e grava o relatório em `migracao-v0-<data>.txt`, ao lado do banco.
 
 ### Front em modo dev
 

@@ -1,13 +1,19 @@
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { Router, Routes, UrlTree } from '@angular/router';
 
 import { CategoriesPage } from './category/categories-page';
 import { AccountPage } from './account/account-page';
-import { ActivityPage } from './history/activity-page';
 import { PayeesPage } from './payee/payees-page';
 import { RecurringPage } from './recurring/recurring-page';
 import { ReviewPage } from './review/review-page';
+import type { SystemSection } from './system/system-page';
 import { MonthPage } from './transaction/month-page';
 import { TransactionsPage } from './transaction/transactions-page';
+
+/** As telas que viraram seção do Sistema (ADR-0027, item 2) levam a ela: nenhum destino se perde. */
+function toSystem(section: SystemSection): () => UrlTree {
+  return () => inject(Router).createUrlTree(['/sistema'], { fragment: section });
+}
 
 export const routes: Routes = [
   // a página inicial é a Conta: quanto há, e dali para onde foi
@@ -26,14 +32,15 @@ export const routes: Routes = [
   { path: 'conta/:accountId', component: AccountPage, title: 'Conta' },
   { path: 'categorias', component: CategoriesPage, title: 'Categorias' },
   { path: 'favorecidos', component: PayeesPage, title: 'Favorecidos' },
-  // carregadas sob demanda: telas de ajuste, fora do caminho do dia a dia
+  // carregadas sob demanda: fora do caminho do dia a dia
   { path: 'regras', loadComponent: () => import('./rule/rules-page').then((m) => m.RulesPage), title: 'Regras' },
-  { path: 'conexoes', loadComponent: () => import('./connection/connections-page').then((m) => m.ConnectionsPage), title: 'Conexões' },
-  { path: 'atividade', component: ActivityPage, title: 'Atividade' },
-  // o QR do endereço do Tailscale (I2): aberta pela bandeja e pelos Ajustes
-  { path: 'celular', loadComponent: () => import('./system/phone-page').then((m) => m.PhonePage), title: 'Abrir no celular' },
-  // a versão e a atualização pelo app (I3)
-  { path: 'sobre', loadComponent: () => import('./system/about-page').then((m) => m.AboutPage), title: 'Sobre' },
+  // o Cofre como programa: conexão, celular, versão e histórico, numa página (ADR-0027)
+  { path: 'sistema', loadComponent: () => import('./system/system-page').then((m) => m.SystemPage), title: 'Sistema' },
+  { path: 'conexoes', redirectTo: toSystem('conexao') },
+  // a bandeja do Cofre instalado abre /celular (installer/tray/DomusTray.cs)
+  { path: 'celular', redirectTo: toSystem('celular') },
+  { path: 'sobre', redirectTo: toSystem('versao') },
+  { path: 'atividade', redirectTo: toSystem('historico') },
   // catálogo de componentes (referência, fora do menu)
   { path: 'componentes', loadComponent: () => import('./shared/ui/components-page').then((m) => m.ComponentsPage), title: 'Componentes' },
   { path: 'transacoes', component: TransactionsPage, title: 'Transações' },

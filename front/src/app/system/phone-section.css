@@ -1,4 +1,4 @@
-.page {
+:host {
   display: flex;
   flex-direction: column;
   gap: 18px;
@@ -69,4 +69,8 @@
 .hint {
   color: var(--ink-soft);
   font-size: var(--text-sm);
+}
+
+.lead {
+  margin: 0;
 }

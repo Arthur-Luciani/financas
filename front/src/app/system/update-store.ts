@@ -13,7 +13,7 @@ const UPDATED_KEY = 'cofre.atualizacao';
  * (o back guarda a resposta do GitHub por 6 h). Depois de pedir a atualização, ou ao abrir com uma
  * em andamento, consulta a cada 3 s: o Cofre fica fora do ar ~1 min; quando volta com outra
  * versão, a tela recarrega; quando a tarefa grava a falha, mostra o motivo. O "Verificar
- * atualizações" do Sobre pede uma consulta nova sem esperar as 6 h.
+ * atualizações" da seção Versão (Sistema) pede uma consulta nova sem esperar as 6 h.
  */
 @Injectable({ providedIn: 'root' })
 export class UpdateStore {

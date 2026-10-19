@@ -12,8 +12,9 @@ import dev.financas.boot.support.FlowTest;
 
 /**
  * O serviço recebe do motor de instalação o endereço do Cofre no tailnet
- * ({@code --cofre.acesso.tailnet-url}; ADR-0025, item 6), e a página {@code /celular} mostra o QR
- * dele. O Cofre não lê o {@code install.json}: não depende da pasta do instalador.
+ * ({@code --cofre.acesso.tailnet-url}; ADR-0025, item 6), e a seção Abrir no celular do Sistema
+ * ({@code /sistema#celular}) mostra o QR dele. O Cofre não lê o {@code install.json}: não depende
+ * da pasta do instalador.
  */
 @TestPropertySource(properties = "cofre.acesso.tailnet-url=https://pc.tailnet.ts.net:7320")
 class AccessWithTailnetFlowTest extends FlowTest {

@@ -10,7 +10,7 @@
     <app-empty-state title="Bem-vindo ao Cofre">
       Os lançamentos chegam pela conexão com o banco. Confira a conexão e sincronize: eu classifico o que der e mostro
       para onde foi o dinheiro.
-      <a emptyActions class="btn btn-accent" routerLink="/conexoes">Ver conexões</a>
+      <a emptyActions class="btn btn-accent" routerLink="/sistema" fragment="conexao">Ver conexões</a>
     </app-empty-state>
   } @else if (!month() || loading()) {
     <app-skeleton kind="month" [rows]="5" />
