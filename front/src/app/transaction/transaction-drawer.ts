@@ -169,6 +169,9 @@ export class TransactionDrawer {
   /** A transação segue uma regra com condição e não pode ficar sem nenhuma. */
   protected readonly keepsCondition = computed(() => !!this.subject()?.rule);
 
+  /** "Sempre para" um favorecido genérico, sem condição: só vale desta vez, e a tela avisa antes de salvar. */
+  protected readonly genericOnlyThis = computed(() => this.withDraft((s, d) => rules.savesOnlyThis(s, d), false));
+
   /** O cabeçalho da caixa da regra. */
   protected readonly ruleHeading = computed(() => {
     if (!this.hasCondition()) {

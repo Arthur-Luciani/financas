@@ -101,6 +101,11 @@ describe('o que o Cofre aprendeu, em frases', () => {
       document: null,
     };
 
+    it('sempre para um favorecido genérico: só desta vez, com o motivo', () => {
+      const plan = { kind: 'only' as const, correction: { scope: 'ONLY_THIS' as const, accountId: 7 }, note: null, generic: true };
+      expect(saveNotice(plan, 'PIX Marketplace', 'PIX MARKETPLACE', 'Mercado', 0)).toEqual({ text: 'Feito.', detail: GENERIC_ONLY_THIS });
+    });
+
     it('regra: o que aprendi e quantas mudei além desta', () => {
       const plan = { kind: 'rule' as const, correction: { scope: 'RULE' as const, accountId: 6, title: '', rule: byPayee }, note: null };
       expect(saveNotice(plan, 'Pessoa A', 'PIX PESSOA A', 'Hobbies › Futebol', 3)).toEqual({

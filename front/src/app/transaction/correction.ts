@@ -432,7 +432,7 @@ export function saveLabel(s: Subject, d: Draft): string {
   if (!isDirty(s, d)) {
     return 'Nada mudou';
   }
-  if (d.mode === 'only') {
+  if (d.mode === 'only' || savesOnlyThis(s, d)) {
     return 'Salvar';
   }
   const existing = hasCondition(conditionOf(s, d)) ? !!s.rule : s.transaction.source === 'RULE' && !s.rule;
@@ -447,6 +447,13 @@ export interface SavePlan {
   kind: 'only' | 'payee' | 'rule';
   correction: Correction;
   note: string | null;
+  /** "Sempre para" virou "só esta": o favorecido é genérico e não há condição que o complete */
+  generic?: boolean;
+}
+
+/** "Sempre para" um favorecido genérico, sem condição além dele, não tem o que lembrar: vale só desta vez. */
+export function savesOnlyThis(s: Subject, d: Draft): boolean {
+  return d.mode === 'rule' && s.resolution.genericPayee && hasCounterparty(s) && !fixedReason(s) && !hasCondition(conditionOf(s, d));
 }
 
 /**
@@ -458,26 +465,13 @@ export interface SavePlan {
  *   e extraordinário explícitos.
  */
 export function planSave(s: Subject, d: Draft): SavePlan {
-  const name = d.name.trim();
-  const t = s.transaction;
   if (d.mode === 'only' || !hasCounterparty(s)) {
-    const correction: Correction = { scope: 'ONLY_THIS' };
-    const current = counterAccountId(t);
-    // o extraordinário de quem segue o cadastro o back decide sozinho (vira escolha desta)
-    if (!fixedReason(s) && d.accountId !== null && (d.accountId !== current || t.source === 'RULE')) {
-      correction.accountId = d.accountId;
-    }
-    if (nameChanged(s, d) || s.resolution.nameSource === 'RULE') {
-      correction.title = name;
-    }
-    if (noteChanged(s, d)) {
-      correction.note = d.note.trim();
-    }
-    if (d.extraordinary !== t.extraordinary) {
-      correction.extraordinary = d.extraordinary;
-    }
-    return { kind: 'only', correction, note: null };
+    return onlyThis(s, d);
   }
+  if (savesOnlyThis(s, d)) {
+    return { ...onlyThis(s, d), generic: true };
+  }
+  const name = d.name.trim();
   const note = noteChanged(s, d) ? d.note.trim() : null;
   const condition = conditionOf(s, d);
   if (condition && hasCondition(condition)) {
@@ -495,6 +489,28 @@ export function planSave(s: Subject, d: Draft): SavePlan {
     correction.title = name;
   }
   return { kind: 'payee', correction, note };
+}
+
+/** A correção que vale só para a transação. */
+function onlyThis(s: Subject, d: Draft): SavePlan {
+  const name = d.name.trim();
+  const t = s.transaction;
+  const correction: Correction = { scope: 'ONLY_THIS' };
+  const current = counterAccountId(t);
+  // o extraordinário de quem segue o cadastro o back decide sozinho (vira escolha desta)
+  if (!fixedReason(s) && d.accountId !== null && (d.accountId !== current || t.source === 'RULE')) {
+    correction.accountId = d.accountId;
+  }
+  if (nameChanged(s, d) || s.resolution.nameSource === 'RULE') {
+    correction.title = name;
+  }
+  if (noteChanged(s, d)) {
+    correction.note = d.note.trim();
+  }
+  if (d.extraordinary !== t.extraordinary) {
+    correction.extraordinary = d.extraordinary;
+  }
+  return { kind: 'only', correction, note: null };
 }
 
 /**
