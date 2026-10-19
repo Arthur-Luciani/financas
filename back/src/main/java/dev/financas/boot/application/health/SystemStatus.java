@@ -14,6 +14,9 @@ public interface SystemStatus {
 	/** A pasta dos dados do Cofre que está rodando (a do banco), absoluta. */
 	String dataDir();
 
+	/** O perfil {@code demo} está ativo: dados fictícios (ADR-0024). */
+	boolean demo();
+
 	/** Memória da JVM em uso (heap e fora dela), em MB arredondados. */
 	long memoryMb();
 }

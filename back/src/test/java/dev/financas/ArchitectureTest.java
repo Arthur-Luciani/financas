@@ -1,5 +1,9 @@
 package dev.financas;
 
+import static com.tngtech.archunit.base.DescribedPredicate.describe;
+import static com.tngtech.archunit.core.domain.JavaCall.Predicates.target;
+import static com.tngtech.archunit.core.domain.properties.HasName.Predicates.nameMatching;
+import static com.tngtech.archunit.core.domain.properties.HasOwner.Predicates.With.owner;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
 import java.util.List;
@@ -58,6 +62,41 @@ class ArchitectureTest {
 	@ArchTest
 	static final ArchRule insightsReadLedgerAndClassification = contextMayOnlyUse("insights", "ledger",
 			"classification", "history");
+
+	/*
+	 * Os pontos que leem a máquina (propriedades da JVM e variáveis de ambiente) são poucos e ficam
+	 * enumerados aqui: um novo ponto precisa passar por esta lista, com o motivo (ADR-0024, item 2).
+	 */
+	@ArchTest
+	static final ArchRule onlyKnownClassesReadTheMachine = noClasses().that()
+		.doNotHaveFullyQualifiedName("dev.financas.boot.infra.config.CofreDataProperties")
+		.and()
+		.doNotHaveFullyQualifiedName("dev.financas.sources.infra.pluggy.PluggyProperties")
+		// lê só o native.encoding, para decodificar a saída do schtasks
+		.and()
+		.doNotHaveFullyQualifiedName("dev.financas.boot.infra.update.SchtasksUpdateLauncher")
+		.and()
+		.resideOutsideOfPackage("dev.financas.boot.infra.demo..")
+		.should()
+		.callMethodWhere(target(nameMatching("getProperty|getenv"))
+			.and(target(owner(describe("System", owner -> owner.isEquivalentTo(System.class))))))
+		.allowEmptyShould(true)
+		.because("quem lê o user.home e o ambiente fica enumerado: o isolamento da demonstração depende disso");
+
+	@ArchTest
+	static final ArchRule demoNeverTouchesRealDataOrPluggy = noClasses().that()
+		.resideInAPackage("..demo..")
+		.should()
+		.dependOnClassesThat()
+		.haveSimpleNameStartingWith("Pluggy")
+		.orShould()
+		.dependOnClassesThat()
+		.resideInAPackage("..migration..")
+		.orShould()
+		.dependOnClassesThat()
+		.haveFullyQualifiedName("dev.financas.boot.infra.config.DatabaseBackup")
+		.allowEmptyShould(true)
+		.because("a demonstração não tem caminho até o Pluggy, o app antigo nem o backup dos dados reais");
 
 	/** O contexto só pode depender dos contextos permitidos; {@code boot} monta tudo e ninguém depende dele. */
 	private static ArchRule contextMayOnlyUse(String context, String... allowed) {

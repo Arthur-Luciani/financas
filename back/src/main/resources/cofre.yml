@@ -7,6 +7,9 @@ cofre:
   # Fonte Pluggy (R4). Credenciais pelas variáveis de ambiente ou, sem elas, pelo arquivo
   # ~/.financas/pluggy.properties (clientId, clientSecret e itemId). Nunca no repositório.
   pluggy:
+    # Liga a fonte Pluggy (cliente, credenciais, agendador). O perfil `demo` põe false (ADR-0024): sem
+    # estes beans, nada lê as credenciais nem fala com o Pluggy.
+    enabled: true
     client-id: "${PLUGGY_CLIENT_ID:}"
     client-secret: "${PLUGGY_CLIENT_SECRET:}"
     sync:

@@ -8,6 +8,8 @@ import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.MigrationInfo;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.info.BuildProperties;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.stereotype.Component;
 
 import dev.financas.boot.application.health.SystemStatus;
@@ -27,10 +29,14 @@ class SpringSystemStatus implements SystemStatus {
 
 	private final CofreDataProperties data;
 
-	SpringSystemStatus(ObjectProvider<BuildProperties> build, Flyway flyway, CofreDataProperties data) {
+	private final Environment environment;
+
+	SpringSystemStatus(ObjectProvider<BuildProperties> build, Flyway flyway, CofreDataProperties data,
+			Environment environment) {
 		this.build = build;
 		this.flyway = flyway;
 		this.data = data;
+		this.environment = environment;
 	}
 
 	@Override
@@ -48,6 +54,11 @@ class SpringSystemStatus implements SystemStatus {
 	public Optional<String> schemaVersion() {
 		MigrationInfo current = flyway.info().current();
 		return Optional.ofNullable(current).map(info -> info.getVersion().getVersion());
+	}
+
+	@Override
+	public boolean demo() {
+		return environment.acceptsProfiles(Profiles.of("demo"));
 	}
 
 	@Override

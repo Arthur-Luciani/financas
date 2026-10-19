@@ -77,6 +77,8 @@ namespace Domus
         public string Tailnet;
         public string UpdateApi; // onde perguntar se há versão nova (null: o app não atualiza pelo app)
         public string UpdateScreen; // a tela do app que mostra a versão nova
+        // atalhos extras do manifesto (nome do item e o script .ps1 que roda como o usuário)
+        public readonly List<KeyValuePair<string, string>> Shortcuts = new List<KeyValuePair<string, string>>();
         public bool Found;
 
         public static AppInfo Read(string path)
@@ -99,6 +101,20 @@ namespace Domus
                     info.UpdateApi = Text(updateData, "api");
                     info.UpdateScreen = Text(updateData, "tela");
                 }
+                object shortcuts;
+                var shortcutList = data.TryGetValue("atalhos", out shortcuts) ? shortcuts as System.Collections.IEnumerable : null;
+                if (shortcutList != null)
+                {
+                    foreach (object item in shortcutList)
+                    {
+                        var shortcut = item as Dictionary<string, object>;
+                        if (shortcut == null) continue;
+                        var shortcutName = Text(shortcut, "nome");
+                        var shortcutScript = Text(shortcut, "script");
+                        if (shortcutName != null && shortcutScript != null)
+                            info.Shortcuts.Add(new KeyValuePair<string, string>(shortcutName, shortcutScript));
+                    }
+                }
                 info.Found = info.Service != null;
             }
             catch (IOException) { }
@@ -120,6 +136,18 @@ namespace Domus
         public static void Open(string url)
         {
             try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
+            catch (System.ComponentModel.Win32Exception) { }
+            catch (InvalidOperationException) { }
+        }
+
+        /// <summary>Roda um script .ps1 do manifesto (um atalho extra) como o usuário, numa janela própria.</summary>
+        public static void RunScript(string script)
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo("powershell.exe",
+                    "-NoProfile -ExecutionPolicy Bypass -File \"" + script + "\"") { UseShellExecute = true });
+            }
             catch (System.ComponentModel.Win32Exception) { }
             catch (InvalidOperationException) { }
         }
@@ -317,7 +345,14 @@ namespace Domus
             var quit = new MenuItem("Sair (o " + app.Name + " continua no ar)", delegate { Quit(); });
             // não atualiza daqui: abre o app no aviso, com as notas, e a confirmação é lá
             updateItem = new MenuItem("Atualizar", delegate { Shell.Open(app.UpdateScreen ?? app.Url); }) { Visible = false };
-            menu = new ContextMenu(new[] { header, new MenuItem("-"), open, phone, updateItem, new MenuItem("-"), startStop, quit });
+            var items = new List<MenuItem> { header, new MenuItem("-"), open, phone };
+            foreach (var shortcut in app.Shortcuts)
+            {
+                var script = shortcut.Value;
+                items.Add(new MenuItem(shortcut.Key, delegate { Shell.RunScript(script); }));
+            }
+            items.AddRange(new[] { updateItem, new MenuItem("-"), startStop, quit });
+            menu = new ContextMenu(items.ToArray());
             menu.Popup += delegate { Refresh(); };
 
             LoadIcons();

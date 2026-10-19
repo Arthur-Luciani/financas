@@ -74,6 +74,13 @@ Describe 'Manifesto' {
         $manifest.porta | Should -BeLessOrEqual 7399
     }
 
+    It 'o atalho extra do repositório aponta para um script que existe ao lado do manifesto' {
+        $manifest = Read-DomusManifest -Path $script:ManifestPath
+        foreach ($atalho in @($manifest.atalhosExtras)) {
+            Test-Path -LiteralPath (Join-Path (Split-Path $script:ManifestPath) $atalho.script) | Should -BeTrue -Because $atalho.script
+        }
+    }
+
     It 'aceita um manifesto completo' {
         { Assert-DomusManifest (New-TestManifest) } | Should -Not -Throw
     }
@@ -109,6 +116,21 @@ Describe 'Manifesto' {
 
     It 'o ícone é um .ico' {
         { Assert-DomusManifest (New-TestManifest @{ icone = 'app.png' }) } | Should -Throw '*icone*'
+    }
+
+    It 'portasExtras: dentro da faixa do Domus e sem repetir a porta do app nem a de ensaio' {
+        { Assert-DomusManifest (New-TestManifest @{ portasExtras = @(7331) }) } | Should -Not -Throw
+        { Assert-DomusManifest (New-TestManifest @{ portasExtras = @(8081) }) } | Should -Throw '*portasExtras*7300*'
+        { Assert-DomusManifest (New-TestManifest @{ portasExtras = @(7330) }) } | Should -Throw '*portasExtras*7330*'
+        { Assert-DomusManifest (New-TestManifest @{ portasExtras = @(7339) }) } | Should -Throw '*portasExtras*7339*'
+    }
+
+    It 'atalhosExtras: nome e um script .ps1 que fica ao lado do manifesto' {
+        $ok = [ordered]@{ nome = 'Demonstração'; script = 'demo.ps1' }
+        { Assert-DomusManifest (New-TestManifest @{ atalhosExtras = @($ok) }) } | Should -Not -Throw
+        { Assert-DomusManifest (New-TestManifest @{ atalhosExtras = @([ordered]@{ script = 'demo.ps1' }) }) } | Should -Throw '*atalhosExtras*nome*'
+        { Assert-DomusManifest (New-TestManifest @{ atalhosExtras = @([ordered]@{ nome = 'X'; script = 'demo.bat' }) }) } | Should -Throw '*atalhosExtras*.ps1*'
+        { Assert-DomusManifest (New-TestManifest @{ atalhosExtras = @([ordered]@{ nome = 'X'; script = '..\fora.ps1' }) }) } | Should -Throw '*atalhosExtras*.ps1*'
     }
 
     It 'aceita o marcador {tailnet} (o endereço do celular)' {
@@ -370,6 +392,21 @@ Describe 'Registro do app no Domus' {
 
         Unregister-DomusApp -Layout $layout
         Test-Path -LiteralPath $layout.Registration | Should -BeFalse
+    }
+
+    It 'sem atalhos extras, o registro não tem o campo; com eles, a bandeja recebe nome e script' {
+        $layout = New-TestLayout
+        Register-DomusApp -Layout $layout -Manifest (New-TestManifest) -Version '1.2.3'
+        (Get-Content -LiteralPath $layout.Registration -Raw | ConvertFrom-Json).atalhos | Should -BeNullOrEmpty
+
+        $manifest = New-TestManifest @{ atalhosExtras = @([ordered]@{ nome = 'Demonstração'; script = 'demo.ps1' }) }
+        Register-DomusApp -Layout $layout -Manifest $manifest -Version '1.2.3'
+        $json = Get-Content -LiteralPath $layout.Registration -Raw -Encoding UTF8
+        $json | Should -Match '"atalhos":\s*\['
+        $atalhos = (ConvertFrom-Json $json).atalhos
+        $atalhos.Count | Should -Be 1
+        $atalhos[0].nome | Should -Be 'Exemplo · Demonstração'
+        $atalhos[0].script | Should -Be (Join-Path $layout.Setup 'demo.ps1')
     }
 
     It 'não apaga o registro de outra instalação com o mesmo serviço' {
@@ -1161,6 +1198,16 @@ Describe 'New-DomusInnoDefines' {
         $text | Should -Match '(?m)^#define AppRepository ""$'
     }
 
+    It 'o atalho extra do Menu Iniciar: vazio sem atalhosExtras, o nome e o script com eles' {
+        (New-DomusInnoDefines -Manifest (New-TestManifest) -Version '1.2.3') -replace "`r", '' |
+            Should -Match '(?m)^#define AppShortcutName ""$'
+
+        $manifest = New-TestManifest @{ atalhosExtras = @([ordered]@{ nome = 'Demonstração'; script = 'demo.ps1' }) }
+        $text = (New-DomusInnoDefines -Manifest $manifest -Version '1.2.3') -replace "`r", ''
+        $text | Should -Match '(?m)^#define AppShortcutName "Exemplo · Demonstração"$'
+        $text | Should -Match '(?m)^#define AppShortcutScript "demo\.ps1"$'
+    }
+
     It 'o repositório das releases, quando o app atualiza pelo app' {
         $manifest = New-TestManifest @{ atualizacao = [ordered]@{ repositorio = 'dono/exemplo'; api = '/v'; tela = '/' } }
         (New-DomusInnoDefines -Manifest $manifest -Version '1.2.3') -replace "`r", '' |
@@ -1551,6 +1598,55 @@ Describe 'Install e Update registram as tarefas' {
 
         $order[0] | Should -Be 'tarefas'
         Should -Invoke -ModuleName DomusDeploy Register-DomusTasks -ParameterFilter { $Account -eq 'virtual' } -Times 1 -Exactly
+    }
+}
+
+Describe 'demo.ps1 (a demonstração)' {
+    BeforeAll {
+        . (Join-Path $PSScriptRoot '..\demo.ps1')
+    }
+
+    It 'o script é um PowerShell válido' {
+        $errors = $null
+        [void][System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot '..\demo.ps1'), [ref]$null, [ref]$errors)
+        $errors | Should -BeNullOrEmpty
+    }
+
+    It 'usa o runtime da versão no ar, lida do registro do Domus' {
+        $programa = Join-Path $TestDrive 'Programa'
+        $versao = Join-Path $programa 'versoes\v1.4.0'
+        New-Item -ItemType Directory -Force -Path (Join-Path $versao 'runtime\bin') | Out-Null
+        Set-Content -LiteralPath (Join-Path $versao 'runtime\bin\java.exe') -Value 'java'
+        Set-Content -LiteralPath (Join-Path $versao 'cofre.jar') -Value 'jar'
+        $registro = Join-Path $TestDrive 'cofre.json'
+        Set-Content -LiteralPath $registro -Value (@{ programa = $programa; versao = '1.4.0' } | ConvertTo-Json) -Encoding UTF8
+
+        $runtime = Resolve-DemoRuntime -Registro $registro
+
+        $runtime.Java | Should -Be (Join-Path $versao 'runtime\bin\java.exe')
+        $runtime.Jar | Should -Be (Join-Path $versao 'cofre.jar')
+    }
+
+    It 'sem o Cofre instalado nem -Jar, explica o que fazer' {
+        { Resolve-DemoRuntime -Registro (Join-Path $TestDrive 'nao-existe.json') } | Should -Throw '*não está instalado*'
+    }
+
+    It 'com -Jar usa o jar de desenvolvimento e recusa um jar que não existe' {
+        $jar = Join-Path $TestDrive 'financas.jar'
+        Set-Content -LiteralPath $jar -Value 'jar'
+        (Resolve-DemoRuntime -Jar $jar -Registro (Join-Path $TestDrive 'nao-existe.json')).Jar | Should -Be $jar
+        { Resolve-DemoRuntime -Jar (Join-Path $TestDrive 'sumiu.jar') -Registro 'x' } | Should -Throw '*não existe*'
+    }
+
+    It 'tira do ambiente o que levaria aos dados reais' {
+        $env:PLUGGY_CLIENT_ID = 'x'; $env:COFRE_DATA_DBPATH = 'y'; $env:PATH_FICA = 'z'
+        try {
+            Clear-DemoEnvironment
+            $env:PLUGGY_CLIENT_ID | Should -BeNullOrEmpty
+            $env:COFRE_DATA_DBPATH | Should -BeNullOrEmpty
+            $env:PATH_FICA | Should -Be 'z'
+        }
+        finally { Remove-Item Env:PATH_FICA -ErrorAction SilentlyContinue }
     }
 }
 

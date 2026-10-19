@@ -36,11 +36,14 @@ import dev.financas.boot.CofreApplication;
  * zero (ADR-0014; a soma zero é do domínio, e esta é a conferência de que nenhum caminho a furou).
  */
 @SpringBootTest(classes = CofreApplication.class, webEnvironment = WebEnvironment.RANDOM_PORT,
-		properties = { CofreApplication.CONFIG, FlowTest.NO_SYNC, FlowTest.NO_CREDENTIALS_FILE, FlowTest.NO_CLIENT_ID,
-				FlowTest.NO_CLIENT_SECRET, FlowTest.NO_PLUGGY, FlowTest.NO_DAILY_BACKUP, FlowTest.NO_UPDATE,
+		properties = { CofreApplication.CONFIG, FlowTest.PLUGGY_ENABLED, FlowTest.NO_SYNC, FlowTest.NO_CREDENTIALS_FILE,
+				FlowTest.NO_CLIENT_ID, FlowTest.NO_CLIENT_SECRET, FlowTest.NO_PLUGGY, FlowTest.NO_DAILY_BACKUP, FlowTest.NO_UPDATE,
 				FlowTest.NO_UPDATE_TOKEN, FlowTest.NO_UPDATE_TASK, FlowTest.NO_UPDATE_STATE, FlowTest.NO_GITHUB })
 @DirtiesContext(classMode = ClassMode.AFTER_CLASS)
 public abstract class FlowTest {
+
+	/** A fonte Pluggy existe (o padrão), mas nunca de verdade: veja abaixo. */
+	public static final String PLUGGY_ENABLED = "cofre.pluggy.enabled=true";
 
 	/*
 	 * Nenhum teste fala com o Pluggy de verdade nem lê as credenciais da máquina (o

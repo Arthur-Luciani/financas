@@ -49,6 +49,25 @@
   flex: none;
 }
 
+.lock-demo {
+  background: var(--warn-dot);
+}
+
+/* A demonstração (ADR-0024): faixa fixa no topo, sempre à vista. */
+.demo-banner {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  padding: 6px 16px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+  border-bottom: 1px solid var(--warn-line);
+}
+
 .lock-hole {
   width: 7px;
   height: 7px;

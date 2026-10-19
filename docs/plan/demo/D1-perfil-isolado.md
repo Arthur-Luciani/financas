@@ -1,7 +1,8 @@
 ---
 fase: D1
 issue: 30
-status: nao-iniciada
+pr: 121
+status: concluida
 depende: [I2]
 ---
 
@@ -123,16 +124,16 @@ Dados fictícios e semeadura (D2); rede local e celular (D3); botão "Recomeçar
 `server.address` do Cofre real (feito na I1 do plano de instalação).
 
 ## Checklist
-- [ ] `cofre-demo.yml` + `DemoEnvironment` (propriedades forçadas, recusas, limpeza)
-- [ ] guarda do caminho no `DataSourceConfig` no perfil `demo`
-- [ ] `cofre.pluggy.enabled` no `PluggyConfig` e no `SyncScheduler`
-- [ ] `DemoGateway` mínimo
-- [ ] `demo` no `/api/health`; faixa, título e cor no front
-- [ ] `deploy/demo.ps1` (limpa as variáveis, runtime instalado ou `-Jar`, InPrivate) + atalho no `app.json` + `proxy.demo.conf.json`
-- [ ] `DemoIsolationProcessTest`, `DemoProfileTest`, `DemoEnvironmentTest`, Vitest
-- [ ] regras novas no ArchUnit (conferidas no vermelho com uma classe plantada)
-- [ ] README, `docs/dominio.md`, status do plano no `docs/plan/README.md`, ADR-0024 aceito
-- [ ] handoff e tabela de status de `docs/plan/demo/README.md`
+- [x] `cofre-demo.yml` + `DemoEnvironment` (propriedades forçadas, recusas, limpeza)
+- [x] guarda do caminho no `DataSourceConfig` no perfil `demo`
+- [x] `cofre.pluggy.enabled` no `PluggyConfig` e no `SyncScheduler`
+- [x] `DemoGateway` mínimo
+- [x] `demo` no `/api/health`; faixa, título e cor no front
+- [x] `deploy/demo.ps1` (limpa as variáveis, runtime instalado ou `-Jar`, InPrivate) + atalho no `app.json` + `proxy.demo.conf.json`
+- [x] `DemoIsolationProcessTest`, `DemoProfileTest`, `DemoEnvironmentTest`, Vitest
+- [x] regras novas no ArchUnit (conferidas no vermelho com uma classe plantada)
+- [x] README, `docs/dominio.md`, status do plano no `docs/plan/README.md`, ADR-0024 aceito
+- [x] handoff e tabela de status de `docs/plan/demo/README.md`
 
 ## Critério de pronto
 - `mvn clean install` verde, com o `DemoIsolationProcessTest` provando que nada fora do diretório da
@@ -147,19 +148,59 @@ Dados fictícios e semeadura (D2); rede local e celular (D3); botão "Recomeçar
 ## Handoff
 
 **Feito**
-- 
+- Back: `DemoEnvironment` (`EnvironmentPostProcessor` no `spring.factories`, à frente de tudo), `DemoFolders`,
+  `DemoDatabaseGuard` (chamada pelo `DataSourceConfig` no perfil `demo`), `DemoGateway` mínimo,
+  `cofre-demo.yml` (7321, `127.0.0.1`, `cofre.demo.dir`), `cofre.pluggy.enabled` em `PluggyConfig` e
+  `SyncScheduler`, `SystemStatus.demo()` e `demo` no `GET /api/health`.
+- Front: `AppMode` (lê o health), faixa "Demonstração: dados fictícios", título da aba e cadeado em outra cor;
+  `proxy.demo.conf.json` e `npm run start:demo` (porta 4201).
+- Deploy: `deploy/demo.ps1`; `portasExtras` e `atalhosExtras` no manifesto e no motor (validação, `atalhos` no
+  registro, `AppShortcutName`/`AppShortcutScript` nos defines); atalho do Menu Iniciar no `domus.iss`; itens
+  extras na bandeja (`DomusTray.cs`); `app.json` do Cofre com a 7321 e o atalho "Demonstração".
+- Testes: `DemoEnvironmentTest` (11), `DemoDatabaseGuardTest` (4), `DemoProfileTest` (4),
+  `DemoIsolationProcessTest`, `demo` no `HealthFlowTest`, 2 regras no ArchUnit, 3 specs de front, 6 de Pester.
+- Docs: README, `docs/operacao.md` (seção Demonstração), `docs/dominio.md`, ADR-0024 aceito.
 
 **Critério de pronto, verificado**
-- 
+- `mvn clean install`: 888 testes, 0 falhas (inclui o `DemoIsolationProcessTest`). Mutação: sem as
+  propriedades forçadas, o teste de processo fica vermelho. As duas regras do ArchUnit ficaram vermelhas com
+  classes plantadas (removidas).
+- `npm test` 256 verdes; `Invoke-Pester deploy/tests` 152 verdes; `node tools/verificar.mjs` limpo; a bandeja
+  compila com o `csc`.
+- Manual: `deploy\demo.ps1 -Jar back\target\financas.jar` com o serviço `cofre` no ar: a demo respondeu na
+  7321 com `{"demo":true}`, criou só `%TEMP%\cofre-demo\cofre-demo-<instante>.db`, e nenhum arquivo de
+  `C:\ProgramData\Domus` nem de `~/.financas` mudou de data.
+- **Não verificado nesta máquina:** o atalho do instalador e o item da bandeja (precisam de um `.exe`
+  montado e instalado; o Inno não foi compilado aqui, só o CI o faz), a janela InPrivate do Edge e "fechar e
+  abrir de novo = banco novo" pelo atalho. Ensaiar com o `.exe` do artefato do CI.
 
 **Decisões**
-- 
+- Registro do post-processor em `spring.factories` (o plano dizia `.imports`; o Boot 4 e o repositório usam o
+  `spring.factories`).
+- Também forçados na demo: atualização pelo app e backup diário desligados; token e estado em pastas da demo.
+- Recusa também se uma pasta protegida estiver dentro da pasta da demo (o `user.home` inteiro, o `ProgramData`).
+- O instalador não confere a 7321 livre (uma demo aberta travaria a atualização); o `demo.ps1` confere ao abrir.
+  `portasExtras` só é validada (faixa, sem repetir as outras portas).
+- A regra de ArchUnit de leitura da máquina inclui o `SchtasksUpdateLauncher` (só `native.encoding`).
+- Detalhes no ADR-0024, "Ajustes da D1".
 
 **Pegadinhas**
-- 
+- O `DataSourceConfig.dataSource` ganhou o parâmetro `Environment`; testes que o chamam à mão passam um `MockEnvironment`.
+- Contexto de teste fora do `FlowTest` que use as Fontes precisa de `cofre.pluggy.enabled=true` (o padrão já é `true`).
+- Em ensaio paralelo do instalador, o atalho "Cofre · Demonstração" teria o mesmo nome do real e leria o
+  registro do Cofre real; sem tratamento por ora.
+- No `surefire`, o classpath do filho do teste vem de `surefire.test.class.path`.
 
 **Revisão (/code-review)**
-- 
+- 9 achados. Corrigidos: a lista `atalhos` de um item só virava objeto no registro e a bandeja não mostraria o
+  item (agora `, @(...)`, com teste que confere o JSON); o título da aba da demo era sobrescrito pela
+  `TitleStrategy` na primeira navegação (agora ela sabe do `AppMode`); `Wait-DemoHealth` só tratava
+  `WebException`; `-DemoDir` com barra final quebrava a linha de comando.
+- Descartados: duas demos na mesma `cofre.demo.dir` (a limpeza não apaga arquivo preso e a demo é de um uso só);
+  acúmulo de bancos com arquivo preso (a próxima subida limpa); perfil ativado por `spring.profiles.include`
+  tardio (a demo só é aberta por `--spring.profiles.active`, e a guarda do banco vale de qualquer jeito);
+  nome do atalho com `·` no Inno (o `.iss` tem BOM); `DemoGateway` com `configured()` verdadeiro (a D2 o enche;
+  na D1 a tela de Fontes não tem conexão).
 
 **Pendências descobertas**
-- 
+- Ensaio do atalho do Menu Iniciar e do item da bandeja da demo num instalador real → [#120](https://github.com/Arthur-Luciani/financas/issues/120)

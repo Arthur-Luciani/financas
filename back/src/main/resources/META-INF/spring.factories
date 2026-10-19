@@ -1,2 +1,5 @@
 # Ouvintes que precisam rodar antes de o contexto subir (não dá para registrá-los como @Component).
 org.springframework.context.ApplicationListener=dev.financas.boot.infra.runtime.TmpDirCleaner
+
+# O isolamento do perfil demo: precisa do ambiente já carregado, antes do contexto.
+org.springframework.boot.EnvironmentPostProcessor=dev.financas.boot.infra.demo.DemoEnvironment
