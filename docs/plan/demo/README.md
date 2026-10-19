@@ -1,6 +1,6 @@
 ---
 issue: 24
-status: nao-iniciada
+status: concluida
 ---
 
 # Plano: modo demonstração
@@ -28,20 +28,17 @@ com o JDK fixo e o `fix` à parte do `127.0.0.1` saíram do plano.
 |---|---|---|---|---|
 | D1 Perfil `demo` isolado | [D1-perfil-isolado.md](D1-perfil-isolado.md) | [#30](https://github.com/Arthur-Luciani/financas/issues/30) | I2 do plano de instalação | ✅ |
 | D2 Dados fictícios e sincronização | [D2-dados-ficticios.md](D2-dados-ficticios.md) | [#31](https://github.com/Arthur-Luciani/financas/issues/31) | D1 | ✅ |
-| D3 Celular na rede local (opcional) | [D3-rede-local.md](D3-rede-local.md) | [#32](https://github.com/Arthur-Luciani/financas/issues/32) | D2 | ⬜ |
 
 Legenda: ⬜ não iniciada · 🟡 em andamento · ✅ concluída · ⛔ bloqueada
 
 ```mermaid
 flowchart LR
     I2[I2 Instalador e bandeja] --> D1[D1 Perfil demo isolado] --> D2[D2 Dados fictícios e sincronização]
-    D2 --> D3[D3 Celular na rede local]
 ```
 
-Ao fim da D2 a demonstração está pronta para o uso principal (mostrar na própria máquina). A D3 é
-opcional. Como a demo é aberta e instalada muda no plano [demo-componente](../demo-componente/README.md)
-(épico #133, [ADR-0028](../../adr/0028-demonstracao-como-componente.md)); a D3 fica `esperando-uso` e vira uma opção
-daquela bandeja.
+Ao fim da D2 a demonstração está pronta para o uso principal (mostrar na própria máquina, tirar prints). A D3
+(celular na rede local, #32) e o plano de a demo virar um componente da bandeja e do instalador (épico #133, ADR-0028)
+foram descartados em 2026-10-19: não servem ao uso. Os arquivos estão no histórico do Git (commit `9cb6c09`).
 
 ---
 
