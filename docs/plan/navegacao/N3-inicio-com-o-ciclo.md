@@ -1,7 +1,7 @@
 ---
 fase: N3
 issue: 86
-status: nao-iniciada
+status: em-andamento
 depende: [N2]
 ---
 
@@ -61,15 +61,15 @@ Mudar como a sincronização ou o classificador funcionam; notificação fora do
 dias (só a última sincronização com novidade).
 
 ## Checklist
-- [ ] forma de ler o ciclo decidida e registrada
-- [ ] leitura do ciclo + testes de fluxo
-- [ ] `/inicio`, redirecionamentos de `/conta` e o item do menu
-- [ ] bloco do ciclo e o aprendido da semana
-- [ ] "Para onde foi" com o conteúdo da Conta
-- [ ] aviso com "Aprendi" ou "Só desta vez"
-- [ ] estado vazio do primeiro uso
-- [ ] `README.md` (API) e `docs/dominio.md` com a leitura nova
-- [ ] testes do front
+- [x] forma de ler o ciclo decidida e registrada
+- [x] leitura do ciclo + testes de fluxo
+- [x] `/inicio`, redirecionamentos de `/conta` e o item do menu
+- [x] bloco do ciclo e o aprendido da semana
+- [x] "Para onde foi" com o conteúdo da Conta
+- [x] aviso com "Aprendi" ou "Só desta vez"
+- [x] estado vazio do primeiro uso
+- [x] `README.md` (API) e `docs/dominio.md` com a leitura nova
+- [x] testes do front
 - [ ] capturas em 1280×800 e 412×915
 
 ## Critério de pronto

@@ -1,11 +1,21 @@
 <div class="page">
-  <app-page-header title="Conta">
-    <p pageLead class="lead">Quanto você tem, conta por conta, conferido com o banco.</p>
+  <app-page-header title="Início">
+    <p pageLead class="lead">O que aconteceu desde a última vez e quanto você tem.</p>
   </app-page-header>
 
   @if (netWorth() === null) {
     <app-skeleton kind="month" [rows]="3" />
   } @else if (selected(); as a) {
+    @if (cycle(); as c) {
+      @if (c.state !== 'NONE') {
+        <app-cycle-block [cycle]="c" [completeMonth]="completeMonth()" />
+      }
+    }
+
+    <div class="section-head where">
+      <span class="section-title">5 · Para onde foi</span>
+    </div>
+
     <div class="card worth">
       <div class="worth-main">
         <div class="label">Você tem hoje</div>
@@ -20,7 +30,7 @@
       @if (accounts().length > 1) {
         <nav class="account-tabs" aria-label="Contas">
           @for (x of accounts(); track x.accountId) {
-            <a class="account-tab" [class.active]="x.accountId === a.accountId" [routerLink]="['/conta', x.accountId]">
+            <a class="account-tab" [class.active]="x.accountId === a.accountId" [routerLink]="['/inicio', x.accountId]">
               <span class="tab-name">{{ x.name }}</span>
               <app-money [value]="x.balance" [signed]="x.balance < 0" currency />
             </a>
@@ -141,9 +151,14 @@
       </section>
     }
   } @else {
-    <app-empty-state title="Nenhuma conta ainda">
-      As contas chegam pela conexão com o banco (Pluggy). Confira a conexão e sincronize.
-      <a emptyActions class="btn btn-accent" routerLink="/sistema" fragment="conexao">Ver conexões</a>
+    <app-empty-state class="first-use" title="O Cofre trabalha para você">
+      <p>O Cofre lê o seu banco, classifica o que já sabe e pergunta o resto. Cada resposta ensina; com o tempo, ele pergunta menos.</p>
+      <ol class="story">
+        @for (chapter of story; track $index) {
+          <li><b>{{ chapter.title }}</b> {{ chapter.text }}</li>
+        }
+      </ol>
+      <a emptyActions class="btn btn-accent" routerLink="/sistema" fragment="conexao">Conectar o banco</a>
     </app-empty-state>
   }
 </div>

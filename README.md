@@ -41,8 +41,10 @@ financas/
   eu") e a **revisão** das pendentes, com atalhos (`1`–`9` `0` `-`, `L` lembrar, `E` extraordinário,
   `N` nova categoria, `Z` desfazer). Prévia do que uma regra muda e sugestões (regra pela correção
   repetida, nome parecido, junção).
-- **Telas**: Conta (patrimônio, saldo efetivado e com pendentes, conferência, curva e livro mês a mês
-  com a cobertura), Mês (gasto por categoria, entradas, "Sobrou", dia a dia × com extraordinários),
+- **Telas**: Início (`/inicio`; `/conta` leva a ele: o ciclo da última sincronização, com quantas
+  chegaram, quantas o Cofre classificou, quantas faltam e o que ele aprendeu na semana, e depois o
+  patrimônio, o saldo efetivado e com pendentes, a conferência, a curva e o livro mês a mês com a
+  cobertura; ADR-0027), Mês (gasto por categoria, entradas, "Sobrou", dia a dia × com extraordinários),
   Transações, Tendências, Recorrentes, Revisão, a sidebar de correção (com "Como veio do banco" e o
   histórico da transação), os Cadastros (Categorias, Favorecidos, Regras) e o **Sistema** (`/sistema`,
   pela engrenagem no pé da barra lateral: Conexão com o banco, Abrir no celular, Versão e Histórico; as
@@ -86,7 +88,8 @@ erros no formato `{code, message}`.
 | `GET` | `/api/month/{period}` | O Mês |
 | `GET` | `/api/trends` | Tendências |
 | `GET` · `POST` | `/api/recurring` · `/dismiss` `/restore` | Recorrentes · "Não é recorrente" |
-| `GET` | `/api/net-worth` · `/api/accounts/{id}/activity` | Patrimônio · a tela Conta |
+| `GET` | `/api/net-worth` · `/api/accounts/{id}/activity` | Patrimônio · o "Para onde foi" do Início |
+| `GET` | `/api/cycle` | O ciclo do Início: a última sincronização com novidade (chegaram, classifiquei, ficaram, faltam) e o que o Cofre aprendeu na semana |
 | `GET` | `/api/overview` | O "A fazer" e os meses com a cobertura |
 | `GET` · `POST` | `/api/history` · `/api/history/{id}/undo` | Histórico (Sistema) · desfazer (409 com os lotes a desfazer antes) |
 | `GET` | `/api/health` | `{status, version, db, memoryMb}` |

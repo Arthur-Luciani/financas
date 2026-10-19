@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.core.simple.JdbcClient.StatementSpec;
@@ -96,6 +97,35 @@ public class JdbcChangeHistory implements ChangeHistory {
 			.param("id", key.id())
 			.query((rs, i) -> summary(rs))
 			.list();
+	}
+
+	@Override
+	public List<BatchSummary> creating(ChangeCause cause, String aggregateType, int limit) {
+		return jdbc.sql(SUMMARY + """
+				 WHERE b.cause = :cause AND EXISTS (SELECT 1 FROM aggregate_change c
+				    WHERE c.batch_id = b.id AND c.aggregate_type = :type AND c.before IS NULL)
+				ORDER BY b.id DESC LIMIT :limit""")
+			.param("cause", cause.name())
+			.param("type", aggregateType)
+			.param("limit", limit)
+			.query((rs, i) -> summary(rs))
+			.list();
+	}
+
+	@Override
+	public List<ChangeBatch> since(Instant from, Set<ChangeCause> causes) {
+		if (causes.isEmpty()) {
+			return List.of();
+		}
+		return jdbc.sql(SUMMARY + " WHERE b.at > :from AND b.cause IN (:causes) ORDER BY b.id")
+			.param("from", INSTANT.format(from))
+			.param("causes", causes.stream().map(ChangeCause::name).toList())
+			.query((rs, i) -> summary(rs))
+			.list()
+			.stream()
+			.map(s -> new ChangeBatch(s.id(), s.at(), s.cause(), s.summary(), s.undoes(), s.undoneBy(),
+					changesOf(s.id())))
+			.toList();
 	}
 
 	@Override

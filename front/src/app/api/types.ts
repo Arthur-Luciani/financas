@@ -598,6 +598,46 @@ export interface Overview {
   divergences: { accountId: number; name: string; date: string; balance: number; computed: number; difference: number }[];
 }
 
+// --- o ciclo do Início (N3, ADR-0027) ---
+
+/** NONE: nada chegou ainda; PENDING: faltam para conferir; UP_TO_DATE: tudo classificado; NOTHING_NEW: e a última sincronização não trouxe nada. */
+export type CycleState = 'NONE' | 'PENDING' | 'UP_TO_DATE' | 'NOTHING_NEW';
+
+export type LearnedKind = 'RULE_NEW' | 'RULE_EDITED' | 'DEFAULT_CATEGORY' | 'JOINED';
+
+/** Uma coisa que o Cofre aprendeu na semana. */
+export interface Learned {
+  kind: LearnedKind;
+  at: string;
+  /** a regra de agora, em RULE_NEW e RULE_EDITED */
+  rule: Rule | null;
+  payeeId: number | null;
+  /** o favorecido da regra, o da categoria padrão ou o que ficou ao juntar */
+  payeeName: string | null;
+  /** a categoria da regra ou a categoria padrão */
+  accountId: number | null;
+  /** em JOINED, o nome que foi juntado */
+  joinedName: string | null;
+}
+
+/**
+ * A última sincronização com novidade (`GET /api/cycle`): chegaram = classifiquei sozinho + ficaram para você;
+ * `missing` são as que ficaram e ainda estão pendentes. Conta os lançamentos que o banco mandou.
+ */
+export interface Cycle {
+  state: CycleState;
+  batchId: number | null;
+  lastNewsAt: string | null;
+  lastSyncAt: string | null;
+  arrived: number;
+  classified: number;
+  leftForYou: number;
+  missing: number;
+  /** os mais recentes, no máximo 3 */
+  learned: Learned[];
+  learnedTotal: number;
+}
+
 // --- sistema (boot) ---
 
 /** Por onde o Cofre abre fora deste PC (`GET /api/sistema/acesso`; I2). */

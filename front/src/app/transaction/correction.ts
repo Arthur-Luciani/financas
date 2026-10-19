@@ -564,14 +564,18 @@ export function effectText(
     : `Nada muda: as ${preview.matchCount} que ela pega já estão assim`;
 }
 
-/**
- * A condição em prosa, para o aviso: "de R$ 55,00", "nome contém AURORA · de R$ 3.500,00 a
- * R$ 4.500,00", "com PIX ENVIADO · Pix · dia 1 a 10".
- */
-export function describeCondition(c: CorrectionRule): string {
+/** As condições de uma regra (a da sidebar ou uma gravada), sem o favorecido. */
+export type RuleConditions = Pick<
+  CorrectionRule,
+  'counterpartyOp' | 'counterpartyText' | 'descriptionOp' | 'descriptionText' | 'channels' | 'amountMin' | 'amountMax' | 'dayMin' | 'dayMax'
+>;
+
+/** A condição em prosa, uma parte por condição: "de R$ 55,00", "nome contém AURORA", "Pix", "dia 1 a 10". */
+export function conditionParts(c: RuleConditions): string[] {
   const parts: string[] = [];
   if (c.counterpartyOp) {
-    parts.push(`nome ${c.counterpartyOp === 'CONTAINS' ? 'contém' : 'começa com'} ${c.counterpartyText}`);
+    const op = c.counterpartyOp === 'IS' ? 'é' : c.counterpartyOp === 'CONTAINS' ? 'contém' : 'começa com';
+    parts.push(`nome ${op} ${c.counterpartyText}`);
   }
   if (c.amountMin !== null && c.amountMax !== null) {
     parts.push(c.amountMin === c.amountMax ? `de ${formatBrl(c.amountMin)}` : `de ${formatBrl(c.amountMin)} a ${formatBrl(c.amountMax)}`);
@@ -589,5 +593,13 @@ export function describeCondition(c: CorrectionRule): string {
   if (c.dayMin !== null && c.dayMax !== null) {
     parts.push(c.dayMin === c.dayMax ? `dia ${c.dayMin}` : `dia ${c.dayMin} a ${c.dayMax}`);
   }
-  return parts.join(' · ');
+  return parts;
+}
+
+/**
+ * A condição em prosa, numa linha: "de R$ 55,00", "nome contém AURORA · de R$ 3.500,00 a
+ * R$ 4.500,00", "com PIX ENVIADO · Pix · dia 1 a 10".
+ */
+export function describeCondition(c: RuleConditions): string {
+  return conditionParts(c).join(' · ');
 }

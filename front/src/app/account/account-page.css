@@ -250,3 +250,23 @@ section {
 .partial {
   color: var(--ink-soft);
 }
+
+.where {
+  margin-top: 8px;
+}
+
+/* o primeiro uso: a historia em cinco linhas */
+.first-use p {
+  margin: 0 auto;
+  max-width: 520px;
+}
+
+.story {
+  margin: 14px auto 0;
+  padding: 0 0 0 20px;
+  max-width: 440px;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
