@@ -1,13 +1,12 @@
 <p class="lead">
-  Tudo o que mudou, uma ação por vez: as suas, as que o app fez sozinho e o que chegou do banco. O histórico de cada
-  transação está na aba Histórico da sidebar (clique na transação). Dá para desfazer qualquer decisão que não tenha sido
-  mexida depois; o que veio do banco não se desfaz.
+  Tudo o que mudou, uma ação por vez: as suas, as que eu fiz sozinho e o que chegou do banco; o que veio do banco não se
+  desfaz.
 </p>
 
 @if (loading()) {
   <div class="card list"><app-skeleton [rows]="5" /></div>
 } @else if (batches().length === 0) {
-  <app-empty-state title="Nada registrado ainda">As ações aparecem aqui conforme você revisa, corrige e sincroniza.</app-empty-state>
+  <app-empty-state title="Nada registrado ainda">As ações aparecem aqui conforme você revisa, corrige e sincroniza; as de uma transação, também na sidebar dela.</app-empty-state>
 } @else {
   @for (g of days(); track g.day) {
     <section>

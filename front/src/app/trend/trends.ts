@@ -6,7 +6,7 @@ import { centsSum } from '../ledger/transactions';
  * (`Comparison`, R5); aqui só a escolha da visão, a ordem e os rótulos.
  */
 
-/** "Dia a dia | Com extraordinários", como no Mês. */
+/** "Dia a dia | Com fora da rotina", como no Mês. */
 export type SpendView = 'daily' | 'all';
 
 /** O gasto na visão escolhida; null no mês sem cobertura. */

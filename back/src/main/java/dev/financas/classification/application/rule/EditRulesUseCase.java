@@ -210,7 +210,7 @@ public class EditRulesUseCase {
 		}
 		if (classifier.onlyIdentifiesGeneric(rule.when())) {
 			throw new IllegalArgumentException(
-					"Favorecido genérico agrega compras diferentes: acrescente uma condição (valor, descrição…)");
+					"Favorecido com nome genérico agrega compras diferentes: acrescente uma condição (valor, descrição…)");
 		}
 	}
 }

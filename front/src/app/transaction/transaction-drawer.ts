@@ -137,10 +137,10 @@ export class TransactionDrawer {
   /** A transação segue uma regra ou o padrão do favorecido. */
   protected readonly followsRule = computed(() => this.with((s) => rules.followsRule(s), false));
 
-  /** "Só esta | Regra" ("Criar regra" quando a transação ainda não segue nenhuma). */
+  /** "Lembrar: Só esta | Sempre para Fulano" (ADR-0027, item 5). */
   protected readonly modeOptions = computed<SegmentOption<'only' | 'rule'>[]>(() => [
     { id: 'only', label: 'Só esta' },
-    { id: 'rule', label: this.followsRule() ? 'Regra' : 'Criar regra' },
+    { id: 'rule', label: `Sempre para ${this.payeeName()}` },
   ]);
 
   /** A condição da regra, já entendida; null fora do modo regra. */
@@ -356,23 +356,22 @@ export class TransactionDrawer {
     return AMOUNT_OPS.find((o) => o.op === op)?.label ?? '';
   }
 
+  /** O título da prévia: quantas mudam ao todo, contando esta. */
   protected countText(): string {
     const p = this.preview();
-    if (!p) {
-      return 'Calculando…';
-    }
-    const n = p.changes.length + this.adopt().size;
+    const n = p ? p.changes.length + this.adopt().size : 0;
     if (n === 0) {
-      // a regra pega transações que já estão como ela diz
-      if (p.matchCount === 0) {
-        return 'Não muda nenhuma transação';
-      }
-      return p.matchCount === 1 ? 'Nada muda: a transação que ela pega já está assim' : `Nada muda: as ${p.matchCount} que ela pega já estão assim`;
+      return this.effectText();
     }
     return n === 1 ? 'Muda 1 transação' : `Muda ${n} transações`;
   }
 
-  /** "Mercado → Lazer", "volta para a revisão", "nome: Futebol", "extraordinária" */
+  /** A linha de efeito embaixo da regra: "Muda também N já importadas". */
+  protected effectText(): string {
+    return rules.effectText(this.preview(), this.drawer.transactionId() ?? 0, this.adopt());
+  }
+
+  /** "Mercado → Lazer", "volta para a revisão", "nome: Futebol", "passa a ser fora da rotina" */
   protected previewChange(c: PreviewChange): string[] {
     const out: string[] = [];
     if (c.accountBefore !== c.accountAfter) {
@@ -383,7 +382,7 @@ export class TransactionDrawer {
       out.push(`nome: ${c.nameBefore} → ${c.nameAfter}`);
     }
     if (c.extraordinaryBefore !== c.extraordinaryAfter) {
-      out.push(c.extraordinaryAfter ? 'passa a ser extraordinária' : 'deixa de ser extraordinária');
+      out.push(c.extraordinaryAfter ? 'passa a ser fora da rotina' : 'deixa de ser fora da rotina');
     }
     return out;
   }

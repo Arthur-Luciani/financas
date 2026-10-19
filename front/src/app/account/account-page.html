@@ -8,7 +8,7 @@
   } @else if (selected(); as a) {
     <div class="card worth">
       <div class="worth-main">
-        <div class="label">Patrimônio hoje</div>
+        <div class="label">Você tem hoje</div>
         <app-money class="balance" [value]="netWorth()!.total" [signed]="netWorth()!.total < 0" currency size="big" />
         @if (netWorth()!.liabilities !== 0) {
           <div class="hint">
@@ -85,7 +85,7 @@
             <div class="section-title">Saldo dia a dia</div>
             <div class="legend">
               <span class="legend-item"><span class="dot in"></span>entrada</span>
-              <span class="legend-item"><span class="dot extra"></span>extraordinário</span>
+              <span class="legend-item"><span class="dot extra"></span>fora da rotina</span>
             </div>
           </div>
           <div class="card chart-card">
@@ -135,8 +135,8 @@
           }
         </div>
         <p class="hint ledger-hint">
-          Saldo inicial + entradas − saídas = saldo final. ✓ quando o mês inteiro está conferido com o banco, ½ quando só
-          uma parte. Entradas e saídas são tudo o que passou pela conta (inclusive transferências suas).
+          Saldo inicial + entradas − saídas = saldo final, com ✓ quando o mês inteiro está conferido com o banco e ½ quando
+          só uma parte.
         </p>
       </section>
     }

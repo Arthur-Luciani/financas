@@ -88,7 +88,7 @@ class RuleTest {
 		void needsAtLeastOne() {
 			assertThatThrownBy(() -> new Rule.Actions(" ", null, false))
 				.isInstanceOf(IllegalArgumentException.class)
-				.hasMessage("A regra precisa dar um nome, uma conta ou marcar extraordinário");
+				.hasMessage("A regra precisa dar um nome, uma categoria ou marcar fora da rotina");
 		}
 
 		@Test

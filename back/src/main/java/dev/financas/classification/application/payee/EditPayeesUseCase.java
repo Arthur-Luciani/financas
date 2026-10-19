@@ -111,7 +111,7 @@ public class EditPayeesUseCase {
 		Account account = accounts.findExisting(saved.defaultAccountId());
 		if (!account.isCategory() && factAccountIds(transactionsOf(saved)).contains(account.id())) {
 			throw new IllegalArgumentException("\"" + account.name() + "\" é a conta das transações de " + saved.label()
-					+ ": como conta padrão, seria uma transferência para ela mesma");
+					+ ": como categoria padrão, seria uma transferência para ela mesma");
 		}
 		return saved;
 	}

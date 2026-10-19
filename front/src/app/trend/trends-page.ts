@@ -55,7 +55,7 @@ export class TrendsPage {
   ];
   protected readonly spendViews: SegmentOption<SpendView>[] = [
     { id: 'daily', label: 'Dia a dia' },
-    { id: 'all', label: 'Com extraordinários' },
+    { id: 'all', label: 'Com fora da rotina' },
   ];
 
   private readonly api = inject(InsightsApi);

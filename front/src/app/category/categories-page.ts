@@ -10,6 +10,7 @@ import { CATEGORY_KEYS, accountTree } from '../ledger/accounts';
 import { PageHeader } from '../shared/ui/page-header';
 import { SegmentOption, Segmented } from '../shared/ui/segmented';
 import { Tag } from '../shared/ui/tag';
+import { Tip } from '../shared/ui/tip';
 
 type Kind = 'EXPENSE' | 'INCOME';
 
@@ -17,11 +18,11 @@ type Kind = 'EXPENSE' | 'INCOME';
  * Gerenciar categorias (contas de despesa e de receita, ADR-0014, item 2), em duas abas: criar (de
  * topo ou subcategoria), renomear, reordenar (a ordem das despesas de topo define os atalhos da
  * revisão) e arquivar/restaurar. Nada é apagado: categoria arquivada some das opções, mas o que já
- * está nela fica. Receitas e Rendimentos são do sistema: não se renomeiam nem têm subcategorias.
+ * está nela fica. Receitas e Rendimentos são automáticas: não se renomeiam nem têm subcategorias.
  */
 @Component({
   selector: 'app-categories-page',
-  imports: [PageHeader, Segmented, Tag],
+  imports: [PageHeader, Segmented, Tag, Tip],
   templateUrl: './categories-page.html',
   styleUrl: './categories-page.css',
 })

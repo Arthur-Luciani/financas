@@ -13,7 +13,7 @@
 <div class="page">
   <div>
     <h1>Revisar {{ monthLabel() }}</h1>
-    <p class="lead">Só o que eu não soube classificar sozinho. O progresso fica salvo se você sair.</p>
+    <p class="lead">Só o que eu não soube classificar sozinho; o progresso fica salvo se você sair.</p>
   </div>
 
   @for (j of joins(); track j.signature) {
@@ -83,7 +83,7 @@
               <app-tag tone="pending" size="large">Pendente no banco</app-tag>
             }
             @if (!item.remember && canRemember()) {
-              <app-tag tone="outline" size="large">Pessoa ou favorecido genérico</app-tag>
+              <app-tag tone="outline" size="large">Pessoa ou nome genérico</app-tag>
             }
           </div>
         </div>
@@ -207,7 +207,7 @@
           </button>
           <button class="toggle extra" [class.on]="extraordinary()" (click)="extraordinary.set(!extraordinary())">
             <span class="checkbox">{{ extraordinary() ? '✓' : '' }}</span>
-            Extraordinário
+            Fora da rotina
             <kbd>E</kbd>
           </button>
         </div>
@@ -221,11 +221,11 @@
             Vou lembrar só quando for {{ brl(amountOf(item.transaction)) }} para {{ item.payeeName ?? item.name }}{{ titleEdited() ? ', com este nome' : '' }};
             outros valores continuam vindo para a revisão.
           } @else if (!item.remember && canRemember()) {
-            Parece uma pessoa ou um favorecido genérico: classifico só este item. O nome vale só para ele.
+            Parece uma pessoa ou um nome genérico: classifico só este item. O nome vale só para ele.
           } @else {
             Só este item, sem lembrar. O nome vale só para ele.
           }
-          Extraordinário = gasto grande e pontual, fora do dia a dia.
+          Fora da rotina = gasto grande e pontual, que sai do dia a dia.
         </div>
       </div>
     </div>

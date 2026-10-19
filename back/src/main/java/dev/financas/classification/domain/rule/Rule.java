@@ -263,7 +263,7 @@ public record Rule(Long id, int priority, boolean enabled, Conditions when, Acti
 		public Actions {
 			title = title == null || title.isBlank() ? null : title.strip();
 			if (title == null && counterAccountId == null && !extraordinary) {
-				throw new IllegalArgumentException("A regra precisa dar um nome, uma conta ou marcar extraordinário");
+				throw new IllegalArgumentException("A regra precisa dar um nome, uma categoria ou marcar fora da rotina");
 			}
 			if (title != null && title.length() > Transaction.MAX_TITLE_LENGTH) {
 				throw new IllegalArgumentException("Nome com no máximo " + Transaction.MAX_TITLE_LENGTH + " caracteres");

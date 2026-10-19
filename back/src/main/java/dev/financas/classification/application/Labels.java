@@ -73,7 +73,7 @@ public final class Labels {
 			results.add(account(classifier, rule.then().counterAccountId()));
 		}
 		if (rule.then().extraordinary()) {
-			results.add("extraordinário");
+			results.add("fora da rotina");
 		}
 		return String.join(" · ", parts) + " → " + String.join(" · ", results);
 	}

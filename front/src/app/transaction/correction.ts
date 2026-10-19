@@ -359,7 +359,7 @@ export function ruleTitle(s: Subject, d: Draft): string | null {
 export function ruleProblem(s: Subject, d: Draft): string | null {
   if (d.mode !== 'rule') {
     if (s.transaction.pending && d.accountId === null && d.extraordinary && !s.transaction.extraordinary) {
-      return 'Escolha a categoria para marcar como extraordinária.';
+      return 'Escolha a categoria para marcar como fora da rotina.';
     }
     return null;
   }
@@ -368,7 +368,7 @@ export function ruleProblem(s: Subject, d: Draft): string | null {
     return error;
   }
   if (!hasCondition(conditionOf(s, d))) {
-    return d.extraordinary ? 'Para marcar extraordinário por regra, acrescente uma condição (valor, descrição…).' : null;
+    return d.extraordinary ? 'Para marcar fora da rotina sempre, acrescente uma condição (valor, descrição…).' : null;
   }
   if (ruleTitle(s, d) === null && d.accountId === null && !d.extraordinary) {
     return 'Escolha uma categoria ou dê um nome.';
@@ -530,6 +530,38 @@ export function previewRequest(s: Subject, d: Draft): Correction | null {
   }
   const plan = planSave(s, d);
   return plan.kind === 'only' ? null : plan.correction;
+}
+
+/**
+ * A linha de efeito embaixo da regra (ADR-0027, item 5): o que muda além da transação aberta,
+ * contando as manuais adotadas. "Muda também 3 já importadas" (esta muda também), "Muda 2 já
+ * importadas" (esta já está assim), "Muda só esta", "Nada muda…".
+ */
+export function effectText(
+  preview: { changes: readonly { transactionId: number }[]; matchCount: number } | null,
+  transactionId: number,
+  adopted: Iterable<number>,
+): string {
+  if (!preview) {
+    return 'Calculando…';
+  }
+  const ids = new Set([...preview.changes.map((c) => c.transactionId), ...adopted]);
+  const self = ids.delete(transactionId);
+  const others = ids.size;
+  if (others > 0) {
+    const imported = others === 1 ? '1 já importada' : `${others} já importadas`;
+    return self ? `Muda também ${imported}` : `Muda ${imported}`;
+  }
+  if (self) {
+    return 'Muda só esta';
+  }
+  // a regra pega transações que já estão como ela diz
+  if (preview.matchCount === 0) {
+    return 'Não muda nenhuma transação';
+  }
+  return preview.matchCount === 1
+    ? 'Nada muda: a transação que ela pega já está assim'
+    : `Nada muda: as ${preview.matchCount} que ela pega já estão assim`;
 }
 
 /**

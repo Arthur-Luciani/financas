@@ -15,6 +15,7 @@ import {
   ruleProblem,
   saveLabel,
   startDraft,
+  effectText,
 } from './correction';
 
 function resolution(over: Partial<Resolution> = {}): Resolution {
@@ -281,6 +282,36 @@ describe('sidebar de correção', () => {
     });
   });
 
+  describe('a linha de efeito embaixo da regra', () => {
+    const preview = (ids: number[], matchCount = ids.length) => ({ changes: ids.map((transactionId) => ({ transactionId })), matchCount });
+
+    it('conta as já importadas que mudam além desta, com as manuais adotadas', () => {
+      expect(effectText(preview([1, 2]), 1, [])).toBe('Muda também 1 já importada');
+      expect(effectText(preview([1, 2, 3]), 1, [9])).toBe('Muda também 3 já importadas');
+    });
+
+    it('esta já está como a regra diz: as outras mudam, sem "também"', () => {
+      expect(effectText(preview([2, 3]), 1, [])).toBe('Muda 2 já importadas');
+      expect(effectText(preview([2]), 1, [])).toBe('Muda 1 já importada');
+    });
+
+    it('adotar a própria transação aberta não conta como outra', () => {
+      expect(effectText(preview([]), 1, [1])).toBe('Muda só esta');
+      expect(effectText(preview([1]), 1, [1])).toBe('Muda só esta');
+    });
+
+    it('só esta, ou nada', () => {
+      expect(effectText(preview([1]), 1, [])).toBe('Muda só esta');
+      expect(effectText(preview([], 0), 1, [])).toBe('Não muda nenhuma transação');
+      expect(effectText(preview([], 1), 1, [])).toBe('Nada muda: a transação que ela pega já está assim');
+      expect(effectText(preview([], 4), 1, [])).toBe('Nada muda: as 4 que ela pega já estão assim');
+    });
+
+    it('sem a prévia ainda, calculando', () => {
+      expect(effectText(null, 1, [])).toBe('Calculando…');
+    });
+  });
+
   describe('sugestão de regra', () => {
     it('"nome começa com": a regra vira o trecho do nome, com nome e categoria', () => {
       const s = subject({
@@ -322,14 +353,16 @@ describe('sidebar de correção', () => {
       expect(conditionError(s, edit(s, { mode: 'rule', amountOp: 'between', amountA: '50', amountB: '' }))).toBe('Falta um dos valores.');
     });
 
-    it('extraordinário no padrão do favorecido (sem condição) não vale', () => {
+    it('fora da rotina no padrão do favorecido (sem condição) não vale', () => {
       const s = subject();
-      expect(ruleProblem(s, edit(s, { mode: 'rule', accountId: 7, extraordinary: true }))).toContain('extraordinário');
+      expect(ruleProblem(s, edit(s, { mode: 'rule', accountId: 7, extraordinary: true }))).toBe(
+        'Para marcar fora da rotina sempre, acrescente uma condição (valor, descrição…).',
+      );
     });
 
-    it('extraordinário na pendente precisa da categoria', () => {
+    it('fora da rotina na pendente precisa da categoria', () => {
       const s = subject();
-      expect(ruleProblem(s, edit(s, { extraordinary: true }))).toContain('Escolha a categoria');
+      expect(ruleProblem(s, edit(s, { extraordinary: true }))).toBe('Escolha a categoria para marcar como fora da rotina.');
       expect(ruleProblem(s, edit(s, { extraordinary: true, accountId: MERCADO.id }))).toBeNull();
     });
 
