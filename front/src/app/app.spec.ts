@@ -39,8 +39,7 @@ describe('casca do app', () => {
       'Recorrentes',
       'Tendências',
       'Categorias',
-      'Favorecidos',
-      'Regras',
+      'O que o Cofre aprendeu',
     ]);
     expect(links('nav.nav .nav-title')).toEqual(['Cadastros']);
     expect(el.textContent).not.toContain('Ajustes');

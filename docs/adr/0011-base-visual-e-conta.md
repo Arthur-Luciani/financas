@@ -1,6 +1,6 @@
 ---
 status: substituido-em-parte
-substituido-por: [20]
+substituido-por: [20, 27]
 ---
 
 # ADR-0011: Base visual do front, esconder valores, movimento e a tela Conta
@@ -9,6 +9,8 @@ substituido-por: [20]
 Aceito (2026-10-02). Os itens 1 a 3 continuam valendo; o item 4 (a Conta) e o "A fazer" da casca
 mudaram com o app novo (ADR-0020). Registra decisões tomadas em rodadas curtas, uma por commit
 (`574a265` a `d1139dd`), depois da sidebar nova (`docs/prototipos/3/`, revisão no ADR-0008).
+
+**Depois da navegação nova (2026-10-19):** A tela Conta do item 4 virou o Início (`/inicio`, com `/conta` levando a ele), que abre com o ciclo da última sincronização e depois mostra o que a Conta mostrava ([ADR-0027](0027-navegacao-historia-e-vocabulario.md), item 3).
 
 ## Contexto
 Depois de dez ADRs sobre o domínio, o front tinha crescido tela por tela: filtros, etiquetas,

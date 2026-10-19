@@ -18,7 +18,8 @@ import dev.financas.boot.support.FlowTest;
 class SpaFlowTest extends FlowTest {
 
 	@ParameterizedTest
-	@ValueSource(strings = { "/", "/inicio", "/conta", "/mes/2026-08", "/revisar/2026-08/12", "/sistema", "/celular" })
+	@ValueSource(strings = { "/", "/inicio", "/conta", "/mes/2026-08", "/revisar/2026-08/12", "/sistema", "/celular",
+			"/aprendido", "/aprendido/regras", "/favorecidos" })
 	void angularRoutesFallBackToTheIndexWithoutCache(String path) {
 		Page page = get(path);
 

@@ -9,6 +9,10 @@
   flex: 1;
 }
 
+.all-rules {
+  text-decoration: none;
+}
+
 .row {
   grid-template-columns: minmax(0, 1fr) minmax(0, 190px) 100px 110px;
   gap: 12px;
@@ -52,6 +56,12 @@
 
 .editor {
   padding: 4px 10px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.payee-editor {
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -111,7 +121,7 @@
 .rules {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .rules-head {
@@ -121,69 +131,20 @@
   flex-wrap: wrap;
 }
 
-.rule {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13.5px;
-  padding: 6px 10px;
-  background: var(--surface);
-  border: 1px solid var(--line);
+/* as regras do favorecido, numa caixa dentro da linha aberta */
+.rules-box {
+  border: 1px solid var(--line-control);
   border-radius: var(--radius);
+  background: var(--field);
 }
 
-.rule-cond {
-  color: var(--ink-body);
-}
-
-.rule-arrow {
-  color: var(--ink-faint);
-}
-
-.rule-result {
-  font-weight: 500;
-}
-
-.rule-actions {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: 2px;
+.rules-box.empty {
+  display: none;
 }
 
 .add-rule {
   align-self: flex-start;
-}
-
-.new-rule {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 10px 12px;
-  background: var(--surface);
-  border: 1px dashed var(--line-strong);
-  border-radius: var(--radius);
-  font-size: 13.5px;
-}
-
-.new-rule-line {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.new-rule .money {
-  width: 90px;
-  text-align: right;
-}
-
-.new-rule .rule-title {
-  width: 180px;
-}
-
-.hint.warn {
-  color: var(--warn-ink);
+  padding-left: 0;
 }
 
 @media (max-width: 760px) {
@@ -196,11 +157,14 @@
     display: none;
   }
 
+  /* o nome inteiro primeiro; as etiquetas descem para a linha de baixo */
+  .who {
+    flex-wrap: wrap;
+    row-gap: 4px;
+    white-space: normal;
+  }
+
   .fields {
     grid-template-columns: 1fr;
   }
-}
-
-.push {
-  margin-left: auto;
 }

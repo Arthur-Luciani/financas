@@ -93,6 +93,7 @@ describe('Início', () => {
     expect(chapters.map((c) => c.querySelector('.count')!.textContent!.trim())).toEqual(['9', '7', '2', '3']);
     expect(chapters[2].classList).toContain('pending');
     expect(chapters[2].querySelector('a')!.getAttribute('href')).toBe('/revisar');
+    expect(chapters[3].querySelector('a')!.getAttribute('href')).toBe('/aprendido');
     expect(el.querySelector('.learned li')!.textContent).toBe('Mercado Bom Preço vai sempre para Mercado.');
     expect(el.textContent).toContain('5 · Para onde foi');
     expect(el.textContent).toContain('Você tem hoje');

@@ -1,5 +1,6 @@
 ---
-status: aceito
+status: substituido-em-parte
+substituido-por: [27]
 ---
 
 # ADR-0012: Motor de regras — regra como entidade, prévia, tela Regras e sugestões
@@ -10,6 +11,8 @@ retoma o que a revisão da sidebar deixou de fora: regras globais, id estável, 
 Regras, "contém", extraordinário como ação.
 
 **Depois do corte (v1.0.0, 2026-10-12):** Continua valendo sobre o Livro: meio no lugar do tipo, conta de contrapartida no lugar da categoria e as condições novas de conta e documento (ADR-0014, ADR-0017). A tela Regras marca "sem uso" a regra ligada que nenhuma transação seguiu no mês atual nem nos dois anteriores, com um filtro, para achar a regra quebrada sem procurar (a "descrição é" migrada do PDF que não casa com a descrição do Pluggy, #41).
+
+**Depois da navegação nova (2026-10-19):** Substituído em parte pelo [ADR-0027](0027-navegacao-historia-e-vocabulario.md), item 4, só no item 6: a tela Regras entrou em O que o Cofre aprendeu (`/aprendido`), com as regras de cada favorecido abertas na linha dele, as sem favorecido em "Regras gerais" e a lista inteira, na ordem em que valem, em `/aprendido/regras` (`/regras` leva a ela). O motor, a ordem global, a prévia e as sugestões continuam.
 
 ## Contexto
 Em agosto/2026, **15 das 46 transações** (um terço) foram categorizadas à mão (`MANUAL`).

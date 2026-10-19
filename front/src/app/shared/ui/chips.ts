@@ -9,7 +9,7 @@ export interface ChipOption<T extends string = string> {
 
 /**
  * Filtro em botoes ("Todas · Gastos · Sem categoria"): um ligado por vez. Mesmo tamanho e
- * cor em Transacoes, Favorecidos e onde mais houver filtro.
+ * cor em Transacoes, O que o Cofre aprendeu e onde mais houver filtro.
  */
 @Component({
   selector: 'app-chips',

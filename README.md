@@ -46,9 +46,12 @@ financas/
   patrimônio, o saldo efetivado e com pendentes, a conferência, a curva e o livro mês a mês com a
   cobertura; ADR-0027), Mês (gasto por categoria, entradas, "Sobrou", dia a dia × com extraordinários),
   Transações, Tendências, Recorrentes, Revisão, a sidebar de correção (com "Como veio do banco" e o
-  histórico da transação), os Cadastros (Categorias, Favorecidos, Regras) e o **Sistema** (`/sistema`,
-  pela engrenagem no pé da barra lateral: Conexão com o banco, Abrir no celular, Versão e Histórico; as
-  rotas antigas `/conexoes`, `/celular`, `/sobre` e `/atividade` levam à seção; ADR-0027).
+  histórico da transação), os Cadastros (Categorias e **O que o Cofre aprendeu**, `/aprendido`: cada
+  favorecido com o nome, a categoria padrão, como aparece no banco e as regras dele; as sem favorecido
+  em "Regras gerais"; a lista inteira, na ordem em que valem, em `/aprendido/regras`; `/favorecidos` e
+  `/regras` levam a ela) e o **Sistema** (`/sistema`, pela engrenagem no pé da barra lateral: Conexão
+  com o banco, Abrir no celular, Versão e Histórico; as rotas antigas `/conexoes`, `/celular`, `/sobre`
+  e `/atividade` levam à seção; ADR-0027).
 - **Histórico** (ADR-0016): toda decisão é um lote com o antes e o depois, e se desfaz (desfazer o
   desfazer é refazer). O que vem do banco fica registrado, mas não se desfaz.
 - **Esconder valores**: o olho ao lado do logo troca todo valor em reais por "••••".

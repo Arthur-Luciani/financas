@@ -1,0 +1,317 @@
+import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { Observable, map, of, switchMap } from 'rxjs';
+
+import { AccountStore } from '../account/account-store';
+import { ClassificationApi, PayeeChange } from '../api/classification-api';
+import { apiMessage } from '../api/errors';
+import { Account, PayeeEntry, PayeeIdentifier, RuleEntry } from '../api/types';
+import { UndoService } from '../history/undo';
+import { OverviewStore } from '../overview/overview-store';
+import { PayeeOption, RuleSaved, payeeOptionsOf } from '../rule/rule-editor';
+import { RuleForm, emptyForm } from '../rule/rule-form';
+import { RuleList } from '../rule/rule-list';
+import { maskAmounts } from '../shared/format';
+import { ChipOption, Chips } from '../shared/ui/chips';
+import { EmptyState } from '../shared/ui/empty-state';
+import { Money } from '../shared/ui/money';
+import { PageHeader } from '../shared/ui/page-header';
+import { SearchField } from '../shared/ui/search-field';
+import { Skeleton } from '../shared/ui/skeleton';
+import { Tag } from '../shared/ui/tag';
+import { Tip } from '../shared/ui/tip';
+import { MAX_TITLE_LENGTH } from '../transaction/correction';
+import { LearnedFilter, PayeeTag, groupRules, matchesFilter, matchesQuery, payeeTags } from './learned';
+
+interface Draft {
+  nickname: string;
+  /** '' = sem categoria padrão */
+  accountId: string;
+  self: boolean;
+}
+
+/** O que a linha de um favorecido mostra, calculado uma vez por mudança nos dados. */
+interface PayeeRow {
+  rules: RuleEntry[];
+  tags: PayeeTag[];
+  /** os outros nomes com que aparece (quando o nome é apelido, ou há mais de um) */
+  originals: string;
+  /** a categoria padrão como a linha mostra, com o "sou eu" e o nome genérico, que não tem */
+  label: string;
+}
+
+/** A linha aberta: um favorecido (pelo id ou, sem cadastro, pelo nome) ou as regras gerais. */
+type OpenKey = string | null;
+
+const GENERAL = 'general';
+
+const IDENTIFIER_LABELS: Record<PayeeIdentifier['kind'], string> = {
+  DOCUMENT: 'Documento',
+  ACCOUNT: 'Conta',
+  NAME: 'Nome',
+};
+
+/**
+ * O que o Cofre aprendeu (ADR-0027, item 4): Favorecidos e Regras numa tela, por favorecido. Cada linha
+ * abre com o que o Cofre sabe dele: o nome, a categoria padrão, "sou eu", como aparece no banco (com
+ * juntar e separar) e as regras que dependem dele, na ordem em que valem, com o editor e a prévia. As
+ * regras sem favorecido ficam em "Regras gerais", no topo. A ordem global continua a do motor
+ * (ADR-0012): reordenar dentro de um favorecido troca a regra com a vizinha dele, e a ordem entre
+ * favorecidos diferentes fica em Todas as regras (`/aprendido/regras`). O caminho normal de ensinar
+ * continua sendo a transação; aqui é para conferir e consertar.
+ */
+@Component({
+  selector: 'app-learned-page',
+  imports: [RouterLink, PageHeader, SearchField, Chips, EmptyState, Tag, Tip, Money, Skeleton, RuleList],
+  templateUrl: './learned-page.html',
+  styleUrl: './learned-page.css',
+})
+export class LearnedPage {
+  private readonly api = inject(ClassificationApi);
+  private readonly undoService = inject(UndoService);
+  private readonly overview = inject(OverviewStore);
+  private readonly route = inject(ActivatedRoute);
+  protected readonly accounts = inject(AccountStore);
+
+  protected readonly entries = signal<PayeeEntry[]>([]);
+  protected readonly rules = signal<RuleEntry[]>([]);
+  protected readonly loading = signal(true);
+  protected readonly busy = signal(false);
+  protected readonly error = signal<string | null>(null);
+  protected readonly query = signal('');
+  protected readonly filter = signal<LearnedFilter>('all');
+  protected readonly openKey = signal<OpenKey>(null);
+  protected readonly draft = signal<Draft | null>(null);
+  /** a regra nova aberta (num favorecido ou nas gerais) */
+  protected readonly ruleDraft = signal<RuleForm | null>(null);
+  /** o favorecido pedido na URL (`?favorecido=`), aberto quando a lista chega */
+  private readonly wanted = signal<number | null>(null);
+
+  protected readonly generalKey = GENERAL;
+  protected readonly maxNickname = MAX_TITLE_LENGTH;
+  protected readonly identifierLabel = (i: PayeeIdentifier) => IDENTIFIER_LABELS[i.kind];
+  private readonly today = new Date();
+
+  protected readonly filters = computed<ChipOption<LearnedFilter>[]>(() => [
+    { id: 'all', label: 'Todos' },
+    { id: 'withRule', label: 'Com regra' },
+    { id: 'noDefault', label: 'Sem categoria padrão' },
+    { id: 'merge', label: 'Juntar?', count: this.entries().filter((e) => matchesFilter(e, 'merge')).length },
+  ]);
+
+  protected readonly order = computed(() => this.rules().map((r) => r.rule.id!));
+
+  protected readonly groups = computed(() =>
+    groupRules(
+      this.rules(),
+      this.entries().flatMap((e) => (e.id === null ? [] : [e.id])),
+    ),
+  );
+
+  protected readonly payeeOptions = computed<PayeeOption[]>(() => payeeOptionsOf(this.entries()));
+
+  private readonly views = computed(() => {
+    const byPayee = this.groups().byPayee;
+    return new Map<string, PayeeRow>(
+      this.entries().map((e) => {
+        const rules = e.id === null ? [] : (byPayee.get(e.id) ?? []);
+        return [this.keyOf(e), { rules, tags: payeeTags(e, rules, this.today), originals: this.originalsOf(e), label: this.accountLabel(e) }];
+      }),
+    );
+  });
+
+  protected readonly rows = computed(() =>
+    this.entries().filter((e) => matchesFilter(e, this.filter()) && matchesQuery(e, this.query(), this.categoryOf(e))),
+  );
+
+  /** As regras gerais aparecem com Todos e Com regra, e na busca quando alguma delas bate. */
+  protected readonly showGeneral = computed(() => {
+    const general = this.groups().general;
+    const f = this.filter();
+    if (general.length === 0 || (f !== 'all' && f !== 'withRule')) return false;
+    const q = this.query().trim().toLowerCase();
+    // com os valores escondidos, a busca não acha pelo valor
+    return !q || general.some((r) => maskAmounts(r.label).toLowerCase().includes(q));
+  });
+
+  constructor() {
+    this.accounts.ensureLoaded();
+    this.route.queryParamMap.subscribe((params) => {
+      const id = params.get('favorecido');
+      this.wanted.set(id === null ? null : Number(id));
+    });
+    // o favorecido da URL abre quando a lista chega, uma vez
+    effect(() => {
+      const id = this.wanted();
+      const e = this.entries().find((x) => x.id !== null && x.id === id);
+      if (!e) return;
+      untracked(() => {
+        this.wanted.set(null);
+        if (this.openKey() !== this.keyOf(e)) this.toggle(e);
+        setTimeout(() => document.getElementById(this.anchorOf(e))?.scrollIntoView?.({ block: 'start' }));
+      });
+    });
+    this.load();
+  }
+
+  protected keyOf(e: PayeeEntry): string {
+    return e.id === null ? 'name:' + e.name : 'id:' + e.id;
+  }
+
+  protected anchorOf(e: PayeeEntry): string {
+    return e.id === null ? '' : 'favorecido-' + e.id;
+  }
+
+  protected view(e: PayeeEntry): PayeeRow {
+    return this.views().get(this.keyOf(e))!;
+  }
+
+  private originalsOf(e: PayeeEntry): string {
+    return e.identifiers
+      .filter((i) => i.kind === 'NAME' && i.value !== e.name)
+      .map((i) => i.value)
+      .join(' · ');
+  }
+
+  private categoryOf(e: PayeeEntry): string {
+    return e.defaultAccountId === null ? '' : this.accounts.label(e.defaultAccountId);
+  }
+
+  private accountLabel(e: PayeeEntry): string {
+    const label = this.categoryOf(e);
+    if (e.self) return label ? `Sou eu · ${label}` : 'Sou eu';
+    if (e.generic) return 'cada transação decide';
+    return label || 'sem categoria padrão';
+  }
+
+  /** As suas contas que servem de categoria padrão: não a das próprias transações (salvo a já escolhida, para aparecer). */
+  protected ownOptions(e: PayeeEntry): Account[] {
+    return this.accounts.options().own.filter((a) => !e.factAccountIds.includes(a.id) || a.id === e.defaultAccountId);
+  }
+
+  protected toggle(e: PayeeEntry): void {
+    const key = this.keyOf(e);
+    if (this.openKey() === key) {
+      this.close();
+      return;
+    }
+    this.openKey.set(key);
+    this.error.set(null);
+    this.ruleDraft.set(null);
+    this.draft.set({
+      nickname: e.nickname ?? '',
+      accountId: e.defaultAccountId === null ? '' : String(e.defaultAccountId),
+      self: e.self,
+    });
+  }
+
+  protected toggleGeneral(): void {
+    if (this.openKey() === GENERAL) {
+      this.close();
+      return;
+    }
+    this.close();
+    this.openKey.set(GENERAL);
+  }
+
+  protected close(): void {
+    this.openKey.set(null);
+    this.draft.set(null);
+    this.ruleDraft.set(null);
+    this.error.set(null);
+  }
+
+  protected patch(change: Partial<Draft>): void {
+    const d = this.draft();
+    if (d) this.draft.set({ ...d, ...change });
+  }
+
+  protected changed(e: PayeeEntry, d: Draft): boolean {
+    return (
+      d.nickname.trim() !== (e.nickname ?? '') ||
+      d.accountId !== (e.defaultAccountId === null ? '' : String(e.defaultAccountId)) ||
+      d.self !== e.self
+    );
+  }
+
+  /** Uma regra nova, já com o favorecido na condição (ou, nas gerais, sem). */
+  protected newRule(e: PayeeEntry | null): void {
+    const form = emptyForm();
+    if (e?.id != null) {
+      form.payeeOp = 'payee';
+      form.payeeId = e.id;
+    }
+    this.ruleDraft.set(form);
+  }
+
+  protected save(e: PayeeEntry): void {
+    const d = this.draft();
+    if (!d || this.busy() || !this.changed(e, d)) return;
+    const changes = {
+      nickname: d.nickname.trim() || null,
+      defaultAccountId: d.accountId === '' ? null : Number(d.accountId),
+      self: d.self,
+    };
+    this.run(
+      this.idFor(e).pipe(switchMap((id) => this.api.updatePayee(id, changes))),
+      `Favorecido salvo: ${changes.nickname ?? e.name}`,
+    );
+  }
+
+  /** Junta nesta linha o outro favorecido (ou o nome sem cadastro). */
+  protected merge(e: PayeeEntry, other: { payeeId: number | null; name: string }): void {
+    const what = other.payeeId === null ? { name: other.name } : { otherId: other.payeeId };
+    this.run(this.idFor(e).pipe(switchMap((id) => this.api.mergePayee(id, what))), `Juntei ${other.name} em ${e.name}`);
+  }
+
+  protected separate(e: PayeeEntry, identifier: PayeeIdentifier): void {
+    if (e.id === null) return;
+    this.run(this.api.separatePayee(e.id, identifier), `Separei ${identifier.value} de ${e.name}`);
+  }
+
+  /** Uma regra mudou (pela lista do favorecido ou das gerais): o favorecido continua aberto. */
+  protected ruleSaved(saved: RuleSaved): void {
+    this.undoService.offer(saved.text, '', saved.batchId, () => this.load());
+    this.overview.refresh();
+    this.load();
+  }
+
+  /** O id do cadastro; um nome sem cadastro é cadastrado agora. */
+  private idFor(e: PayeeEntry): Observable<number> {
+    return e.id !== null ? of(e.id) : this.api.createPayee({ name: e.name }).pipe(map((r) => r.payee.id));
+  }
+
+  private run(action: Observable<PayeeChange>, text: string): void {
+    this.busy.set(true);
+    this.error.set(null);
+    action.subscribe({
+      next: (r) => {
+        this.undoService.offer(text, '', r.batchId, () => this.load());
+        this.busy.set(false);
+        this.close();
+        this.overview.refresh();
+        this.load();
+      },
+      error: (err) => {
+        this.busy.set(false);
+        this.error.set(apiMessage(err));
+        // o cadastro pode ter sido criado antes do passo que falhou: a lista traz o id novo
+        this.load();
+      },
+    });
+  }
+
+  private load(): void {
+    this.api.payees().subscribe((list) => {
+      // o nome aberto que acabou de ser cadastrado continua aberto (com o erro, se o passo seguinte falhou)
+      const open = this.openKey();
+      if (open?.startsWith('name:') && !list.some((e) => this.keyOf(e) === open)) {
+        const registered = list.find((e) => e.id !== null && 'name:' + e.name === open);
+        if (registered) this.openKey.set(this.keyOf(registered));
+      }
+      this.entries.set(list);
+      this.loading.set(false);
+    });
+    this.api.rules().subscribe((list) => this.rules.set(list));
+  }
+}

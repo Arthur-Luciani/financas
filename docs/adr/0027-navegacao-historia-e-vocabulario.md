@@ -1,12 +1,12 @@
 ---
-status: proposto
+status: aceito
 ---
 
 # ADR-0027: Navegação por tipos de tela, a história do Cofre e o vocabulário da interface
 
 ## Status
-Proposto (2026-10-19). Origem: #82; plano em [docs/plan/navegacao/](../plan/navegacao/README.md) (fases
-N1 a N4, épico #83). Não muda o domínio. Quando cada fase for aplicada, substitui em parte o
+Aceito (2026-10-19), com as fases N1 a N4 aplicadas. Origem: #82; plano em
+[docs/plan/navegacao/](../plan/navegacao/README.md) (épico #83). Não muda o domínio. Substitui em parte o
 [ADR-0004](0004-cofre-e-arquitetura-da-informacao.md) (a casca e o "A fazer" continuam; o menu e a página
 inicial mudam), o [ADR-0011](0011-base-visual-e-conta.md) (a tela Conta vira o Início) e o
 [ADR-0012](0012-motor-de-regras.md), item 6 (a tela Regras entra em O que o Cofre aprendeu). A barra de
@@ -82,8 +82,10 @@ o que chegou e a classificação que o fim do lote faz; ADR-0016, `ChangeCause.S
 ### 4. O que o Cofre aprendeu
 Favorecidos e Regras viram **uma tela** organizada por favorecido: nome, categoria padrão, como ele
 aparece no banco e as regras dele, na ordem em que valem. As regras sem favorecido ficam num grupo próprio
-no topo. O motor de regras não muda (ADR-0012); muda só onde a pessoa o vê. `/favorecidos` e `/regras`
-redirecionam para a tela nova.
+no topo. O motor de regras não muda (ADR-0012); muda só onde a pessoa o vê. A tela fica em `/aprendido`
+(`?favorecido=` abre um); a lista inteira, na ordem em que valem, fica em `/aprendido/regras`, onde se
+reordena entre favorecidos diferentes. `/favorecidos` e `/regras` redirecionam para a tela nova
+(`/regras?favorecido=` abre o favorecido).
 
 ### 5. O vocabulário da interface
 A interface não usa palavras que só fazem sentido para quem conhece o modelo:
