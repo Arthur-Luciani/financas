@@ -160,7 +160,9 @@ class MigrateFromV0FlowTest extends SourcesFlowTest {
 		JsonNode batch = list(api().get("/api/history").ok()).getFirst();
 		assertThat(batch.get("cause").asString()).isEqualTo("MIGRATION");
 		assertThat(batch.get("summary").asString()).isEqualTo("Migração do app antigo");
-		api().post(null, "/api/history/{id}/undo", batch.get("id").asLong()).ok();
+		List<JsonNode> accountsBefore = list(api().get("/api/accounts?includeArchived=true").ok());
+		List<JsonNode> rulesBefore = list(api().get("/api/rules").ok());
+		long undo = api().post(null, "/api/history/{id}/undo", batch.get("id").asLong()).ok().get("batchId").asLong();
 
 		List<JsonNode> after = list(api().get("/api/accounts?includeArchived=true").ok());
 		assertThat(expenseTopLevel(after)).containsExactly("Mercado");
@@ -169,6 +171,12 @@ class MigrateFromV0FlowTest extends SourcesFlowTest {
 			.containsExactly(padaria);
 		assertThat(list(api().get("/api/rules").ok())).isEmpty();
 		assertThat(counterSystem(checking, 6)).isEqualTo("SUSPENSE");
+
+		// refazer a migração restaura contas, favorecidos e regras, na ordem das dependências
+		long redo = api().post(null, "/api/history/{id}/undo", undo).ok().get("batchId").asLong();
+		assertThat(list(api().get("/api/accounts?includeArchived=true").ok())).hasSameSizeAs(accountsBefore);
+		assertThat(list(api().get("/api/rules").ok())).hasSameSizeAs(rulesBefore);
+		api().post(null, "/api/history/{id}/undo", redo).ok();
 
 		// desfeita, a migração pode rodar de novo
 		assertThat(migration.migrate(v0Db).report().rules()).isEqualTo(8);
