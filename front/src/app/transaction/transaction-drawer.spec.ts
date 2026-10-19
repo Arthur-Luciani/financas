@@ -5,6 +5,7 @@ import { provideRouter } from '@angular/router';
 
 import { ACCOUNTS, MERCADO, transaction } from '../api/testing';
 import { Preview, PreviewChange, Resolution, RuleSuggestion } from '../api/types';
+import { ToastStore } from '../shared/toast';
 import { TransactionDrawer, TransactionDrawerStore } from './transaction-drawer';
 
 const RESOLUTION: Resolution = {
@@ -167,6 +168,25 @@ describe('sidebar de correção (tela)', () => {
       aboveRuleId: null,
     });
     req.flush({ transaction: transaction(), resolution: RESOLUTION, batchId: 10 });
+  });
+
+  it('"Sempre para" sem condição dá nome ao favorecido', async () => {
+    button('Sempre para Pessoa Exemplo').click();
+    await render();
+    const name = el.querySelector<HTMLInputElement>('.name-input')!;
+    name.value = 'Futebol';
+    name.dispatchEvent(new Event('input'));
+    await render();
+
+    const then = [...el.querySelectorAll('.then')].map((t) => t.textContent?.replace(/\s+/g, ''));
+    expect(then[0]).toBe('Nome→Futebol');
+    expect(el.textContent).not.toContain('Apelido');
+    el.querySelector<HTMLButtonElement>('.actions .btn')!.click();
+
+    const req = http.expectOne((r) => r.method === 'POST' && r.url === '/api/transactions/1/correction');
+    expect(req.request.body).toEqual({ scope: 'PAYEE', title: 'Futebol', adopt: [], aboveRuleId: null });
+    req.flush({ transaction: transaction(), resolution: RESOLUTION, batchId: 10 });
+    expect(TestBed.inject(ToastStore).message()?.text).toBe('Nome salvo: Futebol');
   });
 
   it('a prévia lista o que muda e deixa a manual passar a seguir a regra', async () => {
