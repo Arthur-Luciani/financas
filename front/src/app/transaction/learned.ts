@@ -48,6 +48,16 @@ export function learnedSentence(item: Learned, accountLabel: (id: number) => str
 }
 
 /**
+ * O nome que as próximas ganham ao lembrar para o favorecido: o dado agora; ou, com o nome apagado (título
+ * vazio), o informado pelo banco, como o ENTÃO mostra. Sem nome dado antes (o do favorecido já é o informado),
+ * ou sem nome informado, não há o que tirar.
+ */
+function payeeTitle(forPayee: boolean, title: string | null | undefined, payee: string, reported: string | null): string | null {
+  const cleared = forPayee && title === '' && reported !== null && payee !== reported;
+  return cleared ? reported : title || null;
+}
+
+/**
  * O aviso depois de salvar na sidebar: o que aprendi, ou "só desta vez"; com o que mudou além desta.
  *
  * @param payee    o nome do favorecido antes de salvar (o do QUANDO)
@@ -64,10 +74,7 @@ export function saveNotice(
   if (plan.kind === 'only') {
     return { text: 'Feito.', detail: plan.generic ? GENERIC_ONLY_THIS : ONLY_THIS };
   }
-  // em "Sempre para", nome vazio tira o nome do favorecido: as próximas ficam com o informado, como o ENTÃO
-  // mostra; sem nome dado ao favorecido, não há o que tirar
-  const cleared = plan.kind === 'payee' && c.title === '' && payee !== reported;
-  const title = cleared ? reported : c.title || null;
+  const title = payeeTitle(plan.kind === 'payee', c.title, payee, reported);
   const result = lessonResult(account, title, plan.kind === 'rule' && !!c.extraordinary);
   if (!result) {
     // nem categoria, nem nome, nem fora da rotina: nada a aprender (só a anotação, por exemplo)
@@ -81,6 +88,7 @@ export function saveNotice(
  * O aviso depois de responder na Revisar.
  *
  * @param amount  o valor da transação, sem sinal (o "lembrar pelo valor")
+ * @param reported o nome informado pelo banco (as próximas ficam com ele quando o nome do favorecido sai)
  * @param generic o favorecido não se lembra (pessoa ou nome genérico)
  * @param others  as iguais que saíram da fila junto
  */
@@ -91,6 +99,7 @@ export function reviewNotice(r: {
   account: string;
   title: string | null;
   amount: number;
+  reported: string | null;
   generic: boolean;
   others: number;
 }): { title: string; detail: string } {
@@ -98,8 +107,9 @@ export function reviewNotice(r: {
     return { title: `${r.name} → ${r.account}.`, detail: r.generic ? GENERIC_ONLY_THIS : ONLY_THIS };
   }
   const conditions = r.scope === 'AMOUNT' ? [`de ${formatBrl(Math.abs(r.amount))}`] : [];
+  const title = payeeTitle(r.scope === 'PAYEE', r.title, r.payee, r.reported);
   return {
-    title: `Aprendi: ${lesson(r.payee, conditions, lessonResult(r.account, r.title || null, false))}.`,
+    title: `Aprendi: ${lesson(r.payee, conditions, lessonResult(r.account, title, false))}.`,
     detail: alsoChanged(r.others),
   };
 }

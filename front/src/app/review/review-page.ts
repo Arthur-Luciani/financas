@@ -493,6 +493,7 @@ export class ReviewPage {
       account: this.accounts.label(account.id) || account.name,
       title: title ?? null,
       amount: amountOf(item.transaction),
+      reported: facts(item.transaction)[0]?.counterparty?.name ?? null,
       generic: !item.remember && this.canRemember(),
       others: result.leftTheQueue.length,
     });
