@@ -34,7 +34,8 @@ class ConnectionController {
 	@GetMapping
 	List<ConnectionView> list() {
 		boolean configured = connections.credentialsConfigured();
-		return connections.list().stream().map(connection -> ConnectionView.of(connection, configured)).toList();
+		String file = connections.credentialsLocation();
+		return connections.list().stream().map(connection -> ConnectionView.of(connection, configured, file)).toList();
 	}
 
 	@PostMapping
@@ -43,16 +44,16 @@ class ConnectionController {
 			throw new IllegalArgumentException("Informe o id do item do Pluggy");
 		}
 		return new ConnectionCreated(ConnectionView.of(connections.create(body.itemId()),
-				connections.credentialsConfigured()));
+				connections.credentialsConfigured(), connections.credentialsLocation()));
 	}
 
 	/** "Sincronizar agora": lê as transações mesmo que o Pluggy não tenha atualizado. */
 	@PostMapping("/{id}/sync")
 	SyncView sync(@PathVariable long id) {
 		SyncResult result = sync.sync(id, true);
-		return new SyncView(ConnectionView.of(result.connection(), true), result.read(), result.created(),
-				result.revised(), result.removed(), result.anchors().stream().map(AnchorView::of).toList(),
-				result.removedFromJoined(), result.batchId());
+		return new SyncView(ConnectionView.of(result.connection(), true, connections.credentialsLocation()),
+				result.read(), result.created(), result.revised(), result.removed(),
+				result.anchors().stream().map(AnchorView::of).toList(), result.removedFromJoined(), result.batchId());
 	}
 
 	record NewConnection(String itemId) {

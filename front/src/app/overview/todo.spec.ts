@@ -16,6 +16,7 @@ function connection(over: Partial<Connection> = {}): Connection {
     lastSyncAt: '2026-10-10T12:00:00Z',
     sourceUpdatedAt: null,
     credentials: 'CONFIGURED',
+    credentialsFile: '/home/ana/.financas/pluggy.properties',
     accounts: [],
     ...over,
   };

@@ -386,6 +386,8 @@ export interface Connection {
   lastSyncAt: string | null;
   sourceUpdatedAt: string | null;
   credentials: 'CONFIGURED' | 'MISSING';
+  /** o arquivo das credenciais que o back lê (o mesmo que a sincronização cita quando falta) */
+  credentialsFile: string;
   accounts: {
     externalId: string;
     kind: 'CHECKING' | 'SAVINGS' | 'CREDIT_CARD' | 'OTHER';
