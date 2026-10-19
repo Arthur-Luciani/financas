@@ -46,7 +46,8 @@ class PayeeTest {
 		assertThat(Payee.createFor(AURORA).withNickname("  Aurora ").nickname()).isEqualTo("Aurora");
 		assertThat(Payee.createFor(AURORA).withNickname(" ").nickname()).isNull();
 		assertThatThrownBy(() -> Payee.createFor(AURORA).withNickname("x".repeat(61)))
-			.isInstanceOf(IllegalArgumentException.class);
+			.isInstanceOf(IllegalArgumentException.class)
+			.hasMessage("Nome com no máximo 60 caracteres");
 	}
 
 	@Test

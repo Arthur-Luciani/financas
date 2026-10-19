@@ -473,7 +473,7 @@ export class TransactionDrawer {
     }
     const shown = c.title === undefined ? (plan.kind === 'payee' ? payee : s.resolution.name) : c.title || payee;
     if (plan.kind === 'payee') {
-      return account === null ? `Apelido salvo: ${shown}` : `Sempre: ${shown} → ${account}`;
+      return account === null ? `Nome salvo: ${shown}` : `Sempre: ${shown} → ${account}`;
     }
     return account === null ? `Salvo: ${shown}` : `${shown} → ${account}`;
   }
