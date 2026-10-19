@@ -62,7 +62,7 @@ export function saveNotice(
 ): { text: string; detail: string } {
   const c = plan.correction;
   if (plan.kind === 'only') {
-    return { text: 'Feito.', detail: ONLY_THIS };
+    return { text: 'Feito.', detail: plan.generic ? GENERIC_ONLY_THIS : ONLY_THIS };
   }
   // em "Sempre para", nome vazio tira o nome do favorecido: as próximas ficam com o informado, como o ENTÃO
   // mostra; sem nome dado ao favorecido, não há o que tirar

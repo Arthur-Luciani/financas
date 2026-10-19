@@ -65,6 +65,16 @@ class RuleFlowTest extends ClassificationFlowTest {
 	}
 
 	@Test
+	void theResolutionSaysWhetherThePayeeIsGeneric() {
+		long checking = checking("Bradesco");
+		JsonNode generic = pix(checking, "-80.00", "2026-08-04", "PIX Marketplace");
+		JsonNode shop = pix(checking, "-30.00", "2026-08-05", "Padaria do Zé");
+
+		assertThat(resolution(generic.get("id").asLong()).get("genericPayee").asBoolean()).isTrue();
+		assertThat(resolution(shop.get("id").asLong()).get("genericPayee").asBoolean()).isFalse();
+	}
+
+	@Test
 	void editingADisabledRuleSendsItsTransactionsBackAndUndoRestoresIt() {
 		long checking = checking("Inter");
 		long transport = category("Transporte");
