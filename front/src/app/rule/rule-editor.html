@@ -1,0 +1,233 @@
+@if (form(); as f) {
+  <div class="editor" animate.enter="anim-expand">
+    @if (entry(); as current) {
+      @if (idle(current)) {
+        <div class="idle-note">
+          @if (month(current); as m) {
+            Nenhuma transação segue esta regra desde {{ m }}.
+          } @else {
+            Nenhuma transação segue esta regra.
+          }
+          Pode ser uma condição que não casa mais com o que o banco manda, ou uma regra acima que pega tudo antes.
+        </div>
+      }
+    }
+    <div class="block">
+      <span class="kw">QUANDO</span>
+      <div class="conds">
+        <div class="cond">
+          <span class="cond-name">Favorecido</span>
+          <select class="select small" [value]="f.payeeOp" (change)="patch({ payeeOp: $any($event.target).value })">
+            <option value="any" [selected]="f.payeeOp === 'any'">qualquer um</option>
+            <option value="payee" [selected]="f.payeeOp === 'payee'">é o cadastrado</option>
+            <option value="IS" [selected]="f.payeeOp === 'IS'">nome é</option>
+            <option value="CONTAINS" [selected]="f.payeeOp === 'CONTAINS'">nome contém</option>
+            <option value="STARTS_WITH" [selected]="f.payeeOp === 'STARTS_WITH'">nome começa com</option>
+          </select>
+          @if (f.payeeOp === 'payee') {
+            <select class="select small grow" (change)="patch({ payeeId: +$any($event.target).value || null })">
+              <option value="" [selected]="f.payeeId === null">escolha…</option>
+              @for (p of payees(); track p.id) {
+                <option [value]="p.id" [selected]="p.id === f.payeeId">{{ p.name }}{{ p.generic ? ' (nome genérico)' : '' }}</option>
+              }
+            </select>
+          } @else if (f.payeeOp !== 'any') {
+            <input class="input small grow" placeholder="ex.: AURORA" [value]="f.payeeText" (input)="patch({ payeeText: $any($event.target).value })" />
+          }
+        </div>
+
+        <div class="cond">
+          <span class="cond-name">Descrição</span>
+          <select class="select small" [value]="f.descriptionOp" (change)="patch({ descriptionOp: $any($event.target).value })">
+            <option value="none" [selected]="f.descriptionOp === 'none'">qualquer uma</option>
+            <option value="IS" [selected]="f.descriptionOp === 'IS'">é</option>
+            <option value="CONTAINS" [selected]="f.descriptionOp === 'CONTAINS'">contém</option>
+            <option value="STARTS_WITH" [selected]="f.descriptionOp === 'STARTS_WITH'">começa com</option>
+          </select>
+          @if (f.descriptionOp !== 'none') {
+            <input class="input small grow" placeholder="ex.: PIX ENVIADO" [value]="f.descriptionText" (input)="patch({ descriptionText: $any($event.target).value })" />
+          }
+        </div>
+
+        <div class="cond">
+          <span class="cond-name">Meio</span>
+          <div class="kinds">
+            @for (k of channels; track k.channel) {
+              <button class="kind" [class.on]="f.channels.includes(k.channel)" (click)="toggleChannel(k.channel)">{{ k.label }}</button>
+            }
+          </div>
+        </div>
+
+        <div class="cond">
+          <span class="cond-name">Conta</span>
+          <select class="select small" (change)="patch({ accountId: $any($event.target).value === '' ? null : +$any($event.target).value })">
+            <option value="" [selected]="f.accountId === null">qualquer uma</option>
+            @for (a of accounts.tracked(); track a.id) {
+              <option [value]="'' + a.id" [selected]="f.accountId === a.id">{{ a.name }}</option>
+            }
+          </select>
+        </div>
+
+        <div class="cond">
+          <span class="cond-name">Documento</span>
+          <input
+            class="input small grow"
+            inputmode="numeric"
+            placeholder="CPF ou CNPJ da contraparte (qualquer um, se vazio)"
+            [value]="f.document"
+            (input)="patch({ document: $any($event.target).value })"
+          />
+        </div>
+
+        <div class="cond">
+          <span class="cond-name">Sentido</span>
+          <select class="select small" [value]="f.direction" (change)="patch({ direction: $any($event.target).value })">
+            <option value="" [selected]="f.direction === ''">entrada ou saída</option>
+            <option value="OUT" [selected]="f.direction === 'OUT'">saída</option>
+            <option value="IN" [selected]="f.direction === 'IN'">entrada</option>
+          </select>
+        </div>
+
+        <div class="cond">
+          <span class="cond-name">Valor</span>
+          <select class="select small" [value]="f.amountOp" (change)="patch({ amountOp: $any($event.target).value })">
+            <option value="none" [selected]="f.amountOp === 'none'">qualquer um</option>
+            @for (o of amountOps; track o.op) {
+              <option [value]="o.op" [selected]="o.op === f.amountOp">{{ o.label }}</option>
+            }
+          </select>
+          @if (f.amountOp !== 'none') {
+            <input class="input small money" inputmode="decimal" aria-label="Valor" [value]="f.amountA" (input)="patch({ amountA: $any($event.target).value })" />
+            @if (f.amountOp === 'between') {
+              <span>e</span>
+              <input class="input small money" inputmode="decimal" aria-label="Valor máximo" [value]="f.amountB" (input)="patch({ amountB: $any($event.target).value })" />
+            }
+          }
+        </div>
+
+        <div class="cond">
+          <span class="cond-name">Dia do mês</span>
+          <label class="inline-check">
+            <input type="checkbox" [checked]="f.withDay" (change)="patch({ withDay: $any($event.target).checked })" />
+            @if (f.withDay) {
+              de
+              <input class="input small day" inputmode="numeric" aria-label="Primeiro dia" [value]="f.dayA" (input)="patch({ dayA: $any($event.target).value })" />
+              a
+              <input class="input small day" inputmode="numeric" aria-label="Último dia" [value]="f.dayB" (input)="patch({ dayB: $any($event.target).value })" />
+            } @else {
+              <span class="hint">qualquer dia</span>
+            }
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <div class="block">
+      <span class="kw">ENTÃO</span>
+      <div class="conds">
+        <div class="cond">
+          <span class="cond-name">Nome</span>
+          <input class="input small grow" [attr.maxlength]="maxTitle" placeholder="sem nome (fica o do favorecido)" [value]="f.title" (input)="patch({ title: $any($event.target).value })" />
+        </div>
+        <div class="cond">
+          <span class="cond-name">Categoria</span>
+          <app-category-picker
+            class="grow"
+            [value]="f.counterAccountId"
+            [direction]="f.direction === 'IN' ? 'IN' : 'OUT'"
+            (valueChange)="patch({ counterAccountId: $event })"
+          />
+          @if (f.counterAccountId !== null) {
+            <button class="link-btn muted" (click)="patch({ counterAccountId: null })">Tirar</button>
+          }
+        </div>
+        <div class="cond">
+          <span class="cond-name"></span>
+          <label class="inline-check">
+            <input type="checkbox" [checked]="f.extraordinary" (change)="patch({ extraordinary: $any($event.target).checked })" />
+            Marca como fora da rotina
+          </label>
+          <label class="inline-check">
+            <input type="checkbox" [checked]="f.enabled" (change)="patch({ enabled: $any($event.target).checked })" />
+            Ligada
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <div class="preview">
+      @if (formError(); as problem) {
+        <span class="warn">{{ problem }}</span>
+      } @else if (preview(); as p) {
+        <div class="pv-title">{{ countText(p) }}</div>
+        @if (p.matchCount === 0 && f.descriptionOp === 'IS') {
+          <div class="pv-note warn">
+            “Descrição é” exige a descrição inteira, e a do banco costuma trazer o nome junto (“PIX ENVIADO Fulano”).
+            Experimente “contém”.
+          </div>
+        }
+        @for (c of p.changes; track c.transactionId) {
+          <div class="pv-row">
+            <span class="pv-date">{{ dayMonth(c.date) }}</span>
+            <span class="pv-name">{{ c.nameAfter }}</span>
+            <span class="pv-change" [class.warn]="c.pendingAfter">{{ changeLines(c).join(' · ') }}</span>
+            <app-money [value]="c.amount" signed />
+          </div>
+        }
+        @if (p.takenFrom.length > 0) {
+          <div class="pv-note">
+            Tira de:
+            @for (r of p.takenFrom; track r.ruleId; let lastTaken = $last) {
+              <span>{{ mask(r.label) }} ({{ r.count }}){{ lastTaken ? '' : '; ' }}</span>
+            }
+          </div>
+        }
+        @if (p.shadowedBy.length > 0) {
+          <div class="pv-note warn">
+            Regras acima continuam pegando:
+            @for (r of p.shadowedBy; track r.ruleId; let lastShadow = $last) {
+              <span>{{ mask(r.label) }} ({{ r.count }}){{ lastShadow ? '' : '; ' }}</span>
+            }
+            — suba esta regra na lista para ela valer antes.
+          </div>
+        }
+        @if (p.manual.length > 0) {
+          <div class="pv-note">
+            {{ p.manual.length }} {{ p.manual.length === 1 ? 'transação escolhida' : 'transações escolhidas' }} à mão também
+            {{ p.manual.length === 1 ? 'casa' : 'casam' }} e não {{ p.manual.length === 1 ? 'muda' : 'mudam' }} (para mudar, use a
+            sidebar da transação).
+          </div>
+        }
+      } @else {
+        <span class="hint">Calculando…</span>
+      }
+    </div>
+
+    @if (error(); as err) {
+      <div class="alert alert-error">{{ err }}</div>
+    }
+
+    @if (deleting(); as d) {
+      <div class="alert alert-warn delete-confirm">
+        <span>
+          Excluir {{ d.changes.length === 0 ? 'não muda nenhuma transação' : d.changes.length === 1 ? 'muda 1 transação' : 'muda ' + d.changes.length + ' transações' }}
+          @if (d.changes.length > 0) {
+            ({{ d.changes.filter(isPending).length }} {{ d.changes.filter(isPending).length === 1 ? 'volta' : 'voltam' }} para a revisão)
+          }.
+        </span>
+        <button class="btn btn-small btn-accent" [disabled]="busy()" (click)="confirmDelete()">Excluir</button>
+        <button class="link-btn" (click)="deleting.set(null)">Manter</button>
+      </div>
+    }
+
+    <div class="actions">
+      <button class="btn btn-small" [disabled]="!!formError() || busy()" (click)="save()">
+        {{ entry() ? 'Salvar regra' : 'Criar regra' }}
+      </button>
+      <button class="link-btn" (click)="cancel.emit()">Cancelar</button>
+      @if (entry() && !deleting()) {
+        <button class="link-btn muted danger push" [disabled]="busy()" (click)="askDelete()">Excluir…</button>
+      }
+    </div>
+  </div>
+}

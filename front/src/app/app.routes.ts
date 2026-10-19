@@ -3,7 +3,6 @@ import { RedirectFunction, Router, Routes, UrlTree } from '@angular/router';
 
 import { CategoriesPage } from './category/categories-page';
 import { AccountPage } from './account/account-page';
-import { PayeesPage } from './payee/payees-page';
 import { RecurringPage } from './recurring/recurring-page';
 import { ReviewPage } from './review/review-page';
 import type { SystemSection } from './system/system-page';
@@ -15,6 +14,17 @@ const toHome: RedirectFunction = ({ params }) => {
   const accountId = params['accountId'] as string | undefined;
   return inject(Router).createUrlTree(accountId ? ['/inicio', accountId] : ['/inicio']);
 };
+
+/**
+ * Favorecidos e Regras viraram O que o Cofre aprendeu (ADR-0027, item 4): `/regras?favorecido=N` abre o
+ * favorecido; `/regras` sem ele, todas as regras na ordem em que valem.
+ */
+function toPayee(payee: string | undefined): UrlTree {
+  return inject(Router).createUrlTree(['/aprendido'], payee ? { queryParams: { favorecido: payee } } : {});
+}
+const toLearned: RedirectFunction = ({ queryParams }) => toPayee(queryParams['favorecido']);
+const toAllRules: RedirectFunction = ({ queryParams }) =>
+  queryParams['favorecido'] ? toPayee(queryParams['favorecido']) : inject(Router).createUrlTree(['/aprendido/regras']);
 
 /** As telas que viraram seção do Sistema (ADR-0027, item 2) levam a ela: nenhum destino se perde. */
 function toSystem(section: SystemSection): () => UrlTree {
@@ -39,9 +49,11 @@ export const routes: Routes = [
   { path: 'conta', pathMatch: 'full', redirectTo: toHome },
   { path: 'conta/:accountId', redirectTo: toHome },
   { path: 'categorias', component: CategoriesPage, title: 'Categorias' },
-  { path: 'favorecidos', component: PayeesPage, title: 'Favorecidos' },
   // carregadas sob demanda: fora do caminho do dia a dia
-  { path: 'regras', loadComponent: () => import('./rule/rules-page').then((m) => m.RulesPage), title: 'Regras' },
+  { path: 'aprendido', loadComponent: () => import('./learned/learned-page').then((m) => m.LearnedPage), title: 'O que o Cofre aprendeu' },
+  { path: 'aprendido/regras', loadComponent: () => import('./rule/rules-page').then((m) => m.RulesPage), title: 'Todas as regras' },
+  { path: 'favorecidos', redirectTo: toLearned },
+  { path: 'regras', redirectTo: toAllRules },
   // o Cofre como programa: conexão, celular, versão e histórico, numa página (ADR-0027)
   { path: 'sistema', loadComponent: () => import('./system/system-page').then((m) => m.SystemPage), title: 'Sistema' },
   { path: 'conexoes', redirectTo: toSystem('conexao') },

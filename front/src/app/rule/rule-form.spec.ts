@@ -1,5 +1,5 @@
 import { Rule } from '../api/types';
-import { RuleForm, emptyForm, formOf, ruleOf, ruleSentence } from './rule-form';
+import { RuleForm, emptyForm, formOf, moveInGroup, ruleOf, ruleSentence } from './rule-form';
 
 const AURORA: Rule = {
   id: 7,
@@ -109,5 +109,29 @@ describe('a regra lida como frase', () => {
   it('a regra sem efeito pede nome, categoria ou fora da rotina', () => {
     const form: RuleForm = { ...emptyForm(), payeeOp: 'CONTAINS', payeeText: 'AURORA' };
     expect(ruleOf(form, null)).toEqual({ error: 'A regra precisa dar um nome, uma categoria ou marcar fora da rotina.' });
+  });
+});
+
+describe('reordenar entre as regras de um favorecido', () => {
+  // ordem global com regras de outros no meio: 2 e 5 são do favorecido
+  const ORDER = [1, 2, 3, 4, 5, 6];
+  const GROUP = [2, 5];
+
+  it('subir põe a regra logo antes da anterior do grupo', () => {
+    expect(moveInGroup(ORDER, GROUP, 5, -1)).toEqual([1, 5, 2, 3, 4, 6]);
+  });
+
+  it('descer põe a regra logo depois da seguinte do grupo', () => {
+    expect(moveInGroup(ORDER, GROUP, 2, 1)).toEqual([1, 3, 4, 5, 2, 6]);
+  });
+
+  it('as outras regras ficam na mesma ordem entre si', () => {
+    const others = (ids: number[]) => ids.filter((id) => id !== 5);
+    expect(others(moveInGroup(ORDER, GROUP, 5, -1)!)).toEqual(others(ORDER));
+  });
+
+  it('a primeira do grupo não sobe e a última não desce', () => {
+    expect(moveInGroup(ORDER, GROUP, 2, -1)).toBeNull();
+    expect(moveInGroup(ORDER, GROUP, 5, 1)).toBeNull();
   });
 });

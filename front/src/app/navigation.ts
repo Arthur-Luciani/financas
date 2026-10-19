@@ -15,9 +15,8 @@ export const VIEWS: readonly NavItem[] = [
   { path: '/tendencias', label: 'Tendências' },
 ];
 
-/** Os Cadastros (ADR-0027, item 2): listas para conferir e consertar. Favorecidos e Regras viram uma tela na N4. */
+/** Os Cadastros (ADR-0027, item 2): listas para conferir e consertar. */
 export const CATALOGS: readonly NavItem[] = [
   { path: '/categorias', label: 'Categorias' },
-  { path: '/favorecidos', label: 'Favorecidos' },
-  { path: '/regras', label: 'Regras' },
+  { path: '/aprendido', label: 'O que o Cofre aprendeu' },
 ];

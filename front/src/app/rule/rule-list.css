@@ -1,0 +1,119 @@
+:host {
+  display: block;
+}
+
+.row {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 12px;
+  padding: 6px 10px;
+}
+
+.row.with-pos {
+  grid-template-columns: 28px minmax(0, 1fr) auto auto;
+}
+
+.pos {
+  color: var(--ink-faint);
+  font-size: var(--text-sm);
+  text-align: right;
+}
+
+/* a regra em prosa: o clique abre o editor */
+.what {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  padding: 2px 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.what:hover .label {
+  text-decoration: underline;
+}
+
+.label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.label .when,
+.label .then {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--accent);
+}
+
+.label .then {
+  margin-left: 4px;
+  color: var(--ok);
+}
+
+.off .label .when,
+.off .label .then,
+.off .label,
+.off .pos {
+  color: var(--ink-muted);
+}
+
+.count-tx {
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.last {
+  color: var(--ink-faint);
+}
+
+.row-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.row-actions .link-btn {
+  min-width: 64px;
+}
+
+.new-head {
+  padding: 10px 10px 0;
+  font-weight: 600;
+}
+
+@media (max-width: 640px) {
+  .row,
+  .row.with-pos {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .row.with-pos {
+    grid-template-columns: 24px minmax(0, 1fr);
+  }
+
+  .with-pos .count-tx,
+  .with-pos .row-actions {
+    grid-column: 2;
+  }
+
+  .row-actions {
+    justify-content: flex-start;
+  }
+
+  /* a frase inteira, sem cortar o ENTÃO */
+  .what {
+    flex-wrap: wrap;
+  }
+
+  .label {
+    white-space: normal;
+  }
+}

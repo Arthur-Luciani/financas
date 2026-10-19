@@ -1,0 +1,180 @@
+/* a regra sem uso aberta: o porquê provável */
+.idle-note {
+  font-size: var(--text-sm);
+  color: var(--warn-ink);
+}
+
+.editor {
+  /* alinhado ao texto da linha; quem usa o editor pode trocar */
+  padding: 8px 10px 16px var(--rule-editor-indent, 50px);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.block {
+  display: flex;
+  gap: 12px;
+}
+
+.kw {
+  flex: none;
+  width: 60px;
+  padding-top: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--accent);
+}
+
+.conds {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cond {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 32px;
+  font-size: 13.5px;
+}
+
+.cond-name {
+  flex: none;
+  width: 84px;
+  color: var(--ink-soft);
+}
+
+.grow {
+  flex: 1;
+  min-width: 180px;
+  max-width: 420px;
+}
+
+.money {
+  width: 96px;
+  text-align: right;
+}
+
+.day {
+  width: 48px;
+  text-align: right;
+}
+
+.inline-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.kind {
+  border: 1px solid var(--line-control);
+  background: transparent;
+  border-radius: var(--radius);
+  padding: 3px 9px;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.kind.on {
+  background: var(--accent-soft);
+  border-color: var(--accent-line-strong);
+  color: var(--ok);
+}
+
+.preview {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 13px;
+}
+
+.pv-title {
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.pv-row {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 180px) minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: baseline;
+  padding: 2px 0;
+}
+
+.pv-date {
+  color: var(--ink-muted);
+}
+
+.pv-name,
+.pv-change {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pv-change {
+  color: var(--ink-soft);
+}
+
+.pv-note {
+  margin-top: 6px;
+  color: var(--ink-soft);
+}
+
+.warn {
+  color: var(--warn-ink);
+}
+
+.delete-confirm {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.push {
+  margin-left: auto;
+}
+
+@media (max-width: 640px) {
+  .editor {
+    padding-left: 10px;
+  }
+
+  .block {
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .pv-row {
+    grid-template-columns: 48px minmax(0, 1fr) auto;
+  }
+
+  .pv-change {
+    grid-column: 2 / -1;
+  }
+}

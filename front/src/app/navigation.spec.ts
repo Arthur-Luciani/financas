@@ -7,8 +7,8 @@ describe('menu', () => {
     expect(VIEWS.map((n) => n.path)).toEqual(['/inicio', '/mes', '/transacoes', '/recorrentes', '/tendencias']);
   });
 
-  it('os Cadastros: Categorias, Favorecidos e Regras', () => {
-    expect(CATALOGS.map((n) => n.label)).toEqual(['Categorias', 'Favorecidos', 'Regras']);
-    expect(CATALOGS.map((n) => n.path)).toEqual(['/categorias', '/favorecidos', '/regras']);
+  it('os Cadastros: Categorias e O que o Cofre aprendeu', () => {
+    expect(CATALOGS.map((n) => n.label)).toEqual(['Categorias', 'O que o Cofre aprendeu']);
+    expect(CATALOGS.map((n) => n.path)).toEqual(['/categorias', '/aprendido']);
   });
 });

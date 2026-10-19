@@ -1,0 +1,52 @@
+@if (error()) {
+  <div class="alert alert-error">{{ error() }}</div>
+}
+
+@if (draft(); as d) {
+  <div class="list-item open">
+    <div class="new-head">Nova regra — entra no topo da lista</div>
+    <app-rule-editor [initial]="d" [payees]="payees()" (saved)="done($event)" (cancel)="draft.set(null)" />
+  </div>
+}
+
+@for (e of rules(); track e.rule.id; let first = $first; let last = $last) {
+  <div class="list-item" [class.open]="open() === e.rule.id" [class.off]="e.rule.enabled === false">
+    <div class="list-row row" [class.with-pos]="positions()">
+      @if (positions()) {
+        <span class="pos">{{ position(e) }}</span>
+      }
+      <button class="what" (click)="toggleOpen(e)">
+        @let sentence = ruleSentence(mask(e.label));
+        <span class="label"
+          ><span class="when">QUANDO</span> {{ sentence.when }}
+          @if (sentence.then) {
+            <span class="then">ENTÃO</span> {{ sentence.then }}
+          }
+        </span>
+        @if (e.rule.enabled === false) {
+          <app-tag>desligada</app-tag>
+        } @else if (idle(e)) {
+          <app-tag tone="warn" title="Nenhuma transação seguiu esta regra nos últimos {{ idleMonths }} meses">sem uso</app-tag>
+        }
+      </button>
+      <span class="count-tx">
+        {{ e.followCount }} {{ e.followCount === 1 ? 'transação' : 'transações' }}
+        @if (month(e); as m) {
+          <span class="last">· {{ m }}</span>
+        }
+      </span>
+      <span class="row-actions">
+        @if (reorderable()) {
+          <button class="icon-btn" title="Subir" [disabled]="first || !canReorder()" (click)="move(e, -1)">↑</button>
+          <button class="icon-btn" title="Descer" [disabled]="last || !canReorder()" (click)="move(e, 1)">↓</button>
+        }
+        <button class="link-btn" [disabled]="!canAct()" (click)="toggleEnabled(e)">
+          {{ e.rule.enabled === false ? 'Ligar' : 'Desligar' }}
+        </button>
+      </span>
+    </div>
+    @if (open() === e.rule.id && openForm(); as f) {
+      <app-rule-editor [entry]="e" [initial]="f" [payees]="payees()" (saved)="done($event)" (cancel)="closeOpen()" />
+    }
+  </div>
+}
