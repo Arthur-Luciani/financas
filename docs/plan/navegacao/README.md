@@ -24,7 +24,7 @@ o usuário cola na conversa o que for preciso, ou a sessão os lê pelos links.
 | Fase | Arquivo | Issue | Depende de | Status |
 |---|---|---|---|---|
 | N1 Navegação e Sistema | [N1-navegacao-e-sistema.md](N1-navegacao-e-sistema.md) | [#84](https://github.com/Arthur-Luciani/financas/issues/84) | — | ✅ |
-| N2 Vocabulário e leads | [N2-vocabulario-e-leads.md](N2-vocabulario-e-leads.md) | [#85](https://github.com/Arthur-Luciani/financas/issues/85) | N1 | ⬜ |
+| N2 Vocabulário e leads | [N2-vocabulario-e-leads.md](N2-vocabulario-e-leads.md) | [#85](https://github.com/Arthur-Luciani/financas/issues/85) | N1 | ✅ |
 | N3 Início com o ciclo | [N3-inicio-com-o-ciclo.md](N3-inicio-com-o-ciclo.md) | [#86](https://github.com/Arthur-Luciani/financas/issues/86) | N2 | ⬜ |
 | N4 O que o Cofre aprendeu | [N4-o-que-o-cofre-aprendeu.md](N4-o-que-o-cofre-aprendeu.md) | [#87](https://github.com/Arthur-Luciani/financas/issues/87) | N2 | ⬜ |
 
