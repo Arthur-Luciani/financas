@@ -34,6 +34,11 @@ public class ConnectionsUseCase {
 		return gateway.configured();
 	}
 
+	/** Onde o usuário põe a credencial: o mesmo arquivo que a sincronização cita quando ela falta. */
+	public String credentialsLocation() {
+		return gateway.credentialsLocation();
+	}
+
 	/** A conexão com o item; se já existe, a mesma (idempotente). */
 	@Transactional
 	public Connection create(String itemId) {

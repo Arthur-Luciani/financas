@@ -19,6 +19,7 @@ function connection(over: Partial<Connection> = {}): Connection {
     lastSyncAt: null,
     sourceUpdatedAt: null,
     credentials: 'MISSING',
+    credentialsFile: '/home/ana/.financas/pluggy.properties',
     accounts: [],
     ...over,
   };
@@ -41,9 +42,9 @@ function updateStatus(dataDir: string): UpdateStatus {
 
 /** A seção Conexão com o banco (Sistema): o aviso de "sem credencial" cita o arquivo de verdade. */
 describe('seção Conexão com o banco', () => {
-  function render(dataDir: string | null): HTMLElement {
+  function render(over: Partial<Connection>, dataDir: string | null = null): HTMLElement {
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
-    TestBed.inject(OverviewStore).connections.set([connection()]);
+    TestBed.inject(OverviewStore).connections.set([connection(over)]);
     if (dataDir !== null) {
       TestBed.inject(UpdateStore).status.set(updateStatus(dataDir));
     }
@@ -52,25 +53,21 @@ describe('seção Conexão com o banco', () => {
     return fixture.nativeElement;
   }
 
-  it('sem credencial, o aviso cita o pluggy.properties da pasta dos dados do Cofre instalado', () => {
-    const alert = render('C:\\ProgramData\\Domus\\Cofre\\dados').querySelector('.alert')!;
+  it('sem credencial, o aviso cita o arquivo que o back lê', () => {
+    const alert = render({ credentialsFile: 'C:\\ProgramData\\Domus\\Cofre\\dados\\pluggy.properties' }).querySelector('.alert')!;
 
     expect(alert.querySelector('.path')!.textContent).toBe('C:\\ProgramData\\Domus\\Cofre\\dados\\pluggy.properties');
     expect(alert.textContent).not.toContain('~/.financas');
   });
 
-  it('no desenvolvimento, a pasta é a do dev', () => {
-    const alert = render('/home/ana/.financas').querySelector('.alert')!;
+  it('o arquivo configurado fora da pasta dos dados vale mais que a pasta do banco', () => {
+    const alert = render({ credentialsFile: '/home/ana/.financas/pluggy.properties' }, '/srv/cofre/dados').querySelector('.alert')!;
 
     expect(alert.querySelector('.path')!.textContent).toBe('/home/ana/.financas/pluggy.properties');
+    expect(alert.textContent).not.toContain('/srv/cofre/dados');
   });
 
-  it('enquanto a pasta não chegou, manda procurar o arquivo na pasta dos dados, sem caminho fixo', () => {
-    const alert = render(null).querySelector('.alert')!;
-
-    expect(alert.querySelector('.path')).toBeNull();
-    expect(alert.textContent).toContain('pluggy.properties');
-    expect(alert.textContent).toContain('pasta dos dados');
-    expect(alert.textContent).not.toContain('~/.financas');
+  it('com a credencial configurada, sem aviso', () => {
+    expect(render({ credentials: 'CONFIGURED' }).querySelector('.alert')).toBeNull();
   });
 });
