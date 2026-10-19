@@ -991,18 +991,30 @@ Describe 'Limpeza do que o instalador deixa fora da pasta do programa' {
         (Get-ChildItem $programs -Filter *.lnk).Name | Should -Be @('Bloco de Notas.lnk', 'Exemplo (ensaio).lnk')
     }
 
+    It 'entende a linha de comando com o caminho sem aspas e com espaços' {
+        $runValue = 'C:\Program Files\Domus\Exemplo\Exemplo.exe --registro "x"'
+        InModuleScope DomusDeploy -Parameters @{ Value = $runValue } {
+            Get-DomusCommandPath $Value | Should -Be 'C:\Program Files\Domus\Exemplo\Exemplo.exe'
+            Get-DomusCommandPath '"C:\Program Files\X\unins000.exe"' | Should -Be 'C:\Program Files\X\unins000.exe'
+            Get-DomusCommandPath 'notepad.exe arquivo.txt' | Should -Be 'notepad.exe'
+        }
+    }
+
     It 'sem nada para limpar, não falha' {
         { Remove-DomusShellEntries -Layout $layout -RunKey "$base\SemRun" -UninstallKeys @("$base\SemUninstall") -ProgramsDir (Join-Path $TestDrive 'nao-existe') } |
             Should -Not -Throw
     }
 
     It 'Stop-DomusTray encerra só o processo que roda da pasta desta instalação' {
-        $processes = "@([pscustomobject]@{ Id = 11; Path = '$($layout.TrayExe)' }, [pscustomobject]@{ Id = 12; Path = 'C:\Outra\Programa\Exemplo.exe' })"
+        $trayExe = $layout.TrayExe.Replace("'", "''")
+        $processes = "@([pscustomobject]@{ Id = 11; Path = '$trayExe' }, [pscustomobject]@{ Id = 12; Path = 'C:\Outra\Programa\Exemplo.exe' })"
         Mock -ModuleName DomusDeploy Get-Process -MockWith ([scriptblock]::Create($processes))
         Mock -ModuleName DomusDeploy Stop-Process { }
+        Mock -ModuleName DomusDeploy Wait-Process { }
 
         Stop-DomusTray -Layout $layout
 
+        Should -Invoke -ModuleName DomusDeploy Wait-Process -Times 1 -Exactly -ParameterFilter { $Id -eq 11 }
         Should -Invoke -ModuleName DomusDeploy Stop-Process -Times 1 -Exactly -ParameterFilter { $Id -eq 11 }
     }
 }

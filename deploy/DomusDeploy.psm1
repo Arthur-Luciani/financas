@@ -1751,6 +1751,8 @@ function Get-DomusCommandPath([string]$CommandLine) {
         $end = $text.IndexOf('"', 1)
         if ($end -gt 0) { return $text.Substring(1, $end - 1) }
     }
+    # sem aspas, o caminho pode ter espaços (C:\Program Files\...): vai até a extensão do programa
+    if ($text -match '^(.+?\.(?:exe|cmd|bat|ps1))(?:\s|$)') { return $Matches[1] }
     return ($text -split '\s+', 2)[0]
 }
 
@@ -1759,7 +1761,11 @@ function Stop-DomusTray {
     param([Parameter(Mandatory)]$Layout)
     foreach ($process in @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and (Test-DomusSamePath $_.Path $Layout.TrayExe) })) {
         Write-DomusStep "Encerrando a bandeja (PID $($process.Id))"
-        try { Stop-Process -Id $process.Id -Force -ErrorAction Stop }
+        try {
+            Stop-Process -Id $process.Id -Force -ErrorAction Stop
+            # o exe e a pasta só se soltam quando o processo termina de fato
+            Wait-Process -Id $process.Id -Timeout 10 -ErrorAction SilentlyContinue
+        }
         catch { Write-Warning "Não foi possível encerrar a bandeja (PID $($process.Id)): $($_.Exception.Message)" }
     }
 }
@@ -1780,36 +1786,46 @@ function Remove-DomusShellEntries {
     )
     $root = $Layout.Root
 
-    if (Test-Path -Path $RunKey) {
-        foreach ($name in @((Get-Item -Path $RunKey).Property)) {
-            $value = (Get-ItemProperty -Path $RunKey -Name $name).$name
-            if (Test-DomusUnderPath (Get-DomusCommandPath $value) $root) {
-                Write-DomusStep "Tirando '$name' do login"
-                Remove-ItemProperty -Path $RunKey -Name $name
+    # cada item tem o seu try: um que falhe (chave negada, atalho ilegível) não pula os outros
+    if (Test-Path -LiteralPath $RunKey) {
+        $run = Get-Item -LiteralPath $RunKey
+        foreach ($name in @($run.Property)) {
+            try {
+                if (Test-DomusUnderPath (Get-DomusCommandPath $run.GetValue($name)) $root) {
+                    Write-DomusStep "Tirando '$name' do login"
+                    Remove-ItemProperty -LiteralPath $RunKey -Name $name -ErrorAction Stop
+                }
             }
+            catch { Write-Warning "Não foi possível tirar '$name' do login: $($_.Exception.Message)" }
         }
     }
 
     foreach ($key in $UninstallKeys) {
-        if (-not (Test-Path -Path $key)) { continue }
-        foreach ($entry in @(Get-ChildItem -Path $key | Where-Object { $_.PSChildName -like '*_is1' })) {
-            $uninstall = (Get-ItemProperty -LiteralPath $entry.PSPath).UninstallString
-            if (Test-DomusUnderPath (Get-DomusCommandPath $uninstall) $root) {
-                Write-DomusStep "Tirando '$($entry.PSChildName)' de Adicionar ou remover programas"
-                Remove-Item -LiteralPath $entry.PSPath -Recurse -Force
+        if (-not (Test-Path -LiteralPath $key)) { continue }
+        foreach ($entry in @(Get-ChildItem -LiteralPath $key | Where-Object { $_.PSChildName -like '*_is1' })) {
+            try {
+                if (Test-DomusUnderPath (Get-DomusCommandPath $entry.GetValue('UninstallString')) $root) {
+                    Write-DomusStep "Tirando '$($entry.PSChildName)' de Adicionar ou remover programas"
+                    Remove-Item -LiteralPath $entry.PSPath -Recurse -Force -ErrorAction Stop
+                }
             }
+            catch { Write-Warning "Não foi possível tirar '$($entry.PSChildName)' de Adicionar ou remover programas: $($_.Exception.Message)" }
         }
     }
 
     if (Test-Path -LiteralPath $ProgramsDir) {
         $shell = New-Object -ComObject WScript.Shell
-        foreach ($file in @(Get-ChildItem -LiteralPath $ProgramsDir -Filter '*.lnk' -File -Recurse -ErrorAction SilentlyContinue)) {
-            $link = $shell.CreateShortcut($file.FullName)
-            $arguments = "$($link.Arguments)"
-            if ((Test-DomusUnderPath $link.TargetPath $root) -or $arguments.IndexOf($root.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase) -ge 0) {
-                Write-DomusStep "Apagando o atalho $($file.Name)"
-                Remove-Item -LiteralPath $file.FullName -Force
+        # o Inno põe os atalhos direto em {autoprograms}; o do script extra roda de <pasta>\setup\
+        $setup = $root.TrimEnd('\') + '\setup\'
+        foreach ($file in @(Get-ChildItem -LiteralPath $ProgramsDir -Filter '*.lnk' -File -ErrorAction SilentlyContinue)) {
+            try {
+                $link = $shell.CreateShortcut($file.FullName)
+                if ((Test-DomusUnderPath $link.TargetPath $root) -or "$($link.Arguments)".IndexOf($setup, [StringComparison]::OrdinalIgnoreCase) -ge 0) {
+                    Write-DomusStep "Apagando o atalho $($file.Name)"
+                    Remove-Item -LiteralPath $file.FullName -Force -ErrorAction Stop
+                }
             }
+            catch { Write-Warning "Não foi possível tratar o atalho $($file.Name): $($_.Exception.Message)" }
         }
     }
 }
