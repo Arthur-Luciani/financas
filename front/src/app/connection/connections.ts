@@ -17,15 +17,6 @@ export function statusTone(status: ConnectionStatus): TagTone {
   }
 }
 
-/** O `pluggy.properties`, que fica ao lado do banco, na pasta dos dados; null sem a pasta. */
-export function pluggyPropertiesPath(dataDir: string | null | undefined): string | null {
-  if (!dataDir) {
-    return null;
-  }
-  const separator = dataDir.includes('\\') ? '\\' : '/';
-  return dataDir.endsWith(separator) ? `${dataDir}pluggy.properties` : `${dataDir}${separator}pluggy.properties`;
-}
-
 function count(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`;
 }

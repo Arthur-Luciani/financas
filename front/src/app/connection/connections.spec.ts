@@ -1,5 +1,5 @@
 import { SyncResult } from '../api/types';
-import { pluggyPropertiesPath, statusTone, syncSummary } from './connections';
+import { statusTone, syncSummary } from './connections';
 
 function result(over: Partial<SyncResult> = {}): SyncResult {
   return {
@@ -22,20 +22,6 @@ describe('estado da conexão', () => {
     expect(statusTone('OUTDATED')).toBe('warn');
     expect(statusTone('UPDATING')).toBe('accent');
     expect(statusTone('NEW')).toBe('neutral');
-  });
-});
-
-describe('caminho do pluggy.properties', () => {
-  it('fica na pasta dos dados, com a barra do sistema de quem roda', () => {
-    expect(pluggyPropertiesPath('C:\\ProgramData\\Domus\\Cofre\\dados')).toBe('C:\\ProgramData\\Domus\\Cofre\\dados\\pluggy.properties');
-    expect(pluggyPropertiesPath('/home/ana/.financas')).toBe('/home/ana/.financas/pluggy.properties');
-    expect(pluggyPropertiesPath('/home/ana/.financas/')).toBe('/home/ana/.financas/pluggy.properties');
-  });
-
-  it('sem a pasta, não inventa caminho', () => {
-    expect(pluggyPropertiesPath(null)).toBeNull();
-    expect(pluggyPropertiesPath(undefined)).toBeNull();
-    expect(pluggyPropertiesPath('')).toBeNull();
   });
 });
 
