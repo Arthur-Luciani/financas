@@ -242,7 +242,7 @@ subida; os das subidas anteriores e o `backups\` daquela pasta são apagados, ma
 - **O que ela tem:** sete meses de uma pessoa fictícia, semeados na subida pelos casos de uso de sempre (a
   fonte de demonstração, a sincronização e um lote "Dados da demonstração"); o roteiro do que mostrar está no
   `README.md`. A semeadura leva poucos segundos e vai para o log da janela ("Demonstração semeada em N ms").
-- **Rede local e celular:** não nesta fase (D3). A demo nunca passa pelo `tailscale serve`.
+- **Rede local e celular:** descartado (D3). A demo nunca passa pelo `tailscale serve`.
 
 ## Portas (faixa do Domus)
 

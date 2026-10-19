@@ -5,7 +5,7 @@ status: aceito
 # ADR-0024: Modo demonstração, isolado e com dados fictícios
 
 ## Status
-Aceito (proposto em 2026-10-12; aceito e aplicado a partir da D1 em 2026-10-19, ver os ajustes abaixo). O plano está em `docs/plan/demo/` (fases D1 a D3). Não muda nenhuma decisão
+Aceito (proposto em 2026-10-12; aceito e aplicado a partir da D1 em 2026-10-19, ver os ajustes abaixo). O plano está em `docs/plan/demo/` (fases D1 e D2; a D3 foi descartada, ver a nota abaixo). Não muda nenhuma decisão
 anterior; usa a fonte separada do domínio do ADR-0014 (item 8), a sincronização do ADR-0018 e o
 histórico do ADR-0016. Segue o padrão Domus do
 [ADR-0025](0025-servico-instalador-e-atualizacao.md) (o Cofre instalado, executado antes): a porta da
@@ -103,9 +103,9 @@ faixa, não há como distinguir de longe a demo do Cofre real.
 - O jeito recomendado é na própria máquina: presencialmente ou compartilhando **a janela** do
   navegador numa chamada. O atalho abre a demo numa janela InPrivate do Edge (sem o histórico, o
   preenchimento automático e as abas do Cofre real).
-- A rede local (o celular do amigo no mesmo Wi-Fi) fica para a D3. Ela dependia de o Cofre real
-  escutar só em `127.0.0.1`, o que a I1 do ADR-0025 já faz. Mesmo assim, a regra de firewall é só da
-  porta 7321, nunca do `java.exe` inteiro.
+- A rede local (o celular do amigo no mesmo Wi-Fi) era a D3, descartada (ver a nota abaixo). Se um dia
+  voltar: o Cofre real já escuta só em `127.0.0.1` (I1 do ADR-0025) e a regra de firewall seria só da porta
+  7321, nunca do `java.exe` inteiro.
 - A demo **nunca** é publicada pelo `tailscale serve`: o amigo não está no tailnet, e o tailnet é do
   Cofre real.
 - Hospedar publicamente fica de fora: exige empacotar e publicar, o host grátis dorme e muda de
@@ -168,10 +168,11 @@ O que a aplicação mudou ou acrescentou ao que está acima:
   `DEMO`. O lote também só se desfaz antes do primeiro "Sincronizar agora". Refazer o lote não funciona hoje (#131).
 
 ## Nota (2026-10-19)
-A forma de abrir e de instalar a demonstração (item 1: o atalho e o item da bandeja que rodam o `demo.ps1` numa
-janela) muda no [ADR-0028](0028-demonstracao-como-componente.md): a bandeja liga e desliga a demo e o instalador a
-trata como um componente opcional. O perfil, o isolamento e os dados fictícios deste ADR não mudam.
+A D3 (rede local e celular, #32) e a ideia de a demo virar um componente da bandeja e do instalador (proposta do
+ADR-0028, épico #133, nunca aplicada) foram descartadas: o uso é tirar prints e mostrar na própria máquina, e isso a D1
+e a D2 já entregam (o atalho, o item da bandeja e o `demo.ps1` ficam como estão). Os documentos dessas propostas
+saíram do repositório; estão no histórico do Git (commit `9cb6c09`).
 
 ## Referências
-- `docs/plan/demo/README.md` (estudo, opções e perguntas em aberto) e as fases D1 a D3.
+- `docs/plan/demo/README.md` (estudo, opções e perguntas em aberto) e as fases D1 e D2.
 - ADR-0009 (backup), ADR-0014, ADR-0016, ADR-0018, ADR-0021, ADR-0022, ADR-0023, ADR-0025.
