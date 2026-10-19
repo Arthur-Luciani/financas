@@ -4,7 +4,7 @@ import { UpdateStore } from './update-store';
 
 /**
  * A linha da atualização no pé da barra lateral (I3): "v1.3.0 disponível · Ver", "Atualizando…"
- * ou a falha. Sem versão nova, nada (o token ausente ou recusado só aparece no "Sobre").
+ * ou a falha. Sem versão nova, nada (o token ausente ou recusado só aparece na seção Versão do Sistema).
  */
 @Component({
   selector: 'app-update-notice',

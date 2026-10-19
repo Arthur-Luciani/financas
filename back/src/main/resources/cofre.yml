@@ -23,7 +23,7 @@ cofre:
   # serviço do Windows passa a sua; vazio, como no desenvolvimento, não limpa nada.
   runtime:
     tmp-dir: ""
-  # O endereço do Cofre no tailnet (https://<pc>.<tailnet>.ts.net:7320), que a página /celular mostra
+  # O endereço do Cofre no tailnet (https://<pc>.<tailnet>.ts.net:7320), que o Sistema mostra em QR
   # em QR. O motor de instalação passa ao serviço quando liga o `tailscale serve`; vazio, sem celular.
   acesso:
     tailnet-url: ""

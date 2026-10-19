@@ -59,7 +59,7 @@
             }
           }
           @if (connection(); as c) {
-            <a class="conn" routerLink="/conexoes">
+            <a class="conn" routerLink="/sistema" fragment="conexao">
               <app-tag [tone]="statusTone(c.status)">Pluggy · {{ c.statusLabel }}</app-tag>
               @if (c.lastSyncAt) {
                 <span class="hint">sincronizado {{ when(c.lastSyncAt) }}</span>
@@ -143,7 +143,7 @@
   } @else {
     <app-empty-state title="Nenhuma conta ainda">
       As contas chegam pela conexão com o banco (Pluggy). Confira a conexão e sincronize.
-      <a emptyActions class="btn btn-accent" routerLink="/conexoes">Ver conexões</a>
+      <a emptyActions class="btn btn-accent" routerLink="/sistema" fragment="conexao">Ver conexões</a>
     </app-empty-state>
   }
 </div>

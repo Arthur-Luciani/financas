@@ -5,13 +5,13 @@ import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 
 import { Access } from '../api/types';
-import { PhonePage } from './phone-page';
+import { PhoneSection } from './phone-section';
 
-/** A página "Abrir no celular" (I2): o QR do endereço do Tailscale, ou por que não há um. */
-describe('página Abrir no celular', () => {
+/** A seção "Abrir no celular" do Sistema (I2): o QR do endereço do Tailscale, ou por que não há um. */
+describe('seção Abrir no celular', () => {
   let http: HttpTestingController;
   let el: HTMLElement;
-  let fixture: ReturnType<typeof TestBed.createComponent<PhonePage>>;
+  let fixture: ReturnType<typeof TestBed.createComponent<PhoneSection>>;
 
   async function render(access: Access): Promise<void> {
     fixture.detectChanges();
@@ -23,7 +23,7 @@ describe('página Abrir no celular', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
     http = TestBed.inject(HttpTestingController);
-    fixture = TestBed.createComponent(PhonePage);
+    fixture = TestBed.createComponent(PhoneSection);
     el = fixture.nativeElement;
   });
 

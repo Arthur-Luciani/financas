@@ -1,3 +1,13 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.lead {
+  margin: 0;
+}
+
 .day {
   padding: 0 4px 8px;
   text-transform: capitalize;

@@ -1,0 +1,30 @@
+<div class="page system">
+  <app-page-header title="Sistema">
+    <p pageLead class="lead">O Cofre como programa: de onde vêm os dados, onde ele roda e o que mudou.</p>
+    <nav pageActions class="shortcuts" aria-label="Seções">
+      @for (s of sections; track s.id) {
+        <a class="link-btn" routerLink="/sistema" [fragment]="s.id">{{ s.shortcut }}</a>
+      }
+    </nav>
+  </app-page-header>
+
+  <section id="conexao" class="system-section">
+    <h2>{{ sections[0].title }}</h2>
+    <app-connections-section />
+  </section>
+
+  <section id="celular" class="system-section">
+    <h2>{{ sections[1].title }}</h2>
+    <app-phone-section />
+  </section>
+
+  <section id="versao" class="system-section">
+    <h2>{{ sections[2].title }}</h2>
+    <app-about-section />
+  </section>
+
+  <section id="historico" class="system-section">
+    <h2>{{ sections[3].title }}</h2>
+    <app-history-section />
+  </section>
+</div>

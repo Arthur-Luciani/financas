@@ -310,7 +310,7 @@ migrado uma vez pelo jar na linha de comando (`--cofre.migration.v0-db`, ADR-002
 conta padrão, "sou eu"), regras viram regras (tipo → meio, categoria → contrapartida) e os recorrentes
 ignorados vêm com os ids novos. Nenhuma decisão das transações do PDF migra: elas só ensinam ao
 favorecido o nome que o Pluggy usa, casando pelo valor e pela data (até 3 dias). Tudo entra num lote
-`MIGRATION`, que se desfaz na Atividade; o relatório fica em `~/.financas/migracao-v0-<data>.txt`.
+`MIGRATION`, que se desfaz no Histórico (Sistema); o relatório fica em `~/.financas/migracao-v0-<data>.txt`.
 
 ---
 

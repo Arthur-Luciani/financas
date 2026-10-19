@@ -8,7 +8,6 @@ import { Connection } from '../api/types';
 import { OverviewStore } from '../overview/overview-store';
 import { formatDateTime } from '../shared/format';
 import { EmptyState } from '../shared/ui/empty-state';
-import { PageHeader } from '../shared/ui/page-header';
 import { Tag } from '../shared/ui/tag';
 import { statusTone } from './connections';
 import { SyncService } from './sync';
@@ -21,17 +20,17 @@ const KIND_LABELS: Record<Connection['accounts'][number]['kind'], string> = {
 };
 
 /**
- * Tela Conexões (em Ajustes; ADR-0018): o estado de cada conexão com o Pluggy, a última
+ * A seção Conexão com o banco, no Sistema (ADR-0018, ADR-0027): o estado de cada conexão com o Pluggy, a última
  * sincronização, as contas do banco e para qual conta do Livro cada uma vai (ou se é ignorada),
  * "Sincronizar agora" e conectar um item novo pelo id. Sem credencial, diz onde configurar.
  */
 @Component({
-  selector: 'app-connections-page',
-  imports: [RouterLink, PageHeader, EmptyState, Tag],
-  templateUrl: './connections-page.html',
-  styleUrl: './connections-page.css',
+  selector: 'app-connections-section',
+  imports: [RouterLink, EmptyState, Tag],
+  templateUrl: './connections-section.html',
+  styleUrl: './connections-section.css',
 })
-export class ConnectionsPage {
+export class ConnectionsSection {
   private readonly api = inject(SourcesApi);
   protected readonly overview = inject(OverviewStore);
   protected readonly accounts = inject(AccountStore);

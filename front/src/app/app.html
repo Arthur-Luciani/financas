@@ -12,17 +12,13 @@
       </div>
 
       <nav class="nav">
-        @for (n of nav; track n.path) {
+        @for (n of views; track n.path) {
           <a class="nav-item" [routerLink]="n.path" routerLinkActive="active">{{ n.label }}</a>
         }
-        <div class="nav-title">Ajustes</div>
-        <a class="nav-item" routerLink="/categorias" routerLinkActive="active">Categorias</a>
-        <a class="nav-item" routerLink="/favorecidos" routerLinkActive="active">Favorecidos</a>
-        <a class="nav-item" routerLink="/regras" routerLinkActive="active">Regras</a>
-        <a class="nav-item" routerLink="/conexoes" routerLinkActive="active">Conexões</a>
-        <a class="nav-item" routerLink="/atividade" routerLinkActive="active">Atividade</a>
-        <a class="nav-item" routerLink="/celular" routerLinkActive="active">Abrir no celular</a>
-        <a class="nav-item" routerLink="/sobre" routerLinkActive="active">Sobre</a>
+        <div class="nav-title">Cadastros</div>
+        @for (n of catalogs; track n.path) {
+          <a class="nav-item" [routerLink]="n.path" routerLinkActive="active">{{ n.label }}</a>
+        }
       </nav>
 
       <div class="todo">
@@ -56,6 +52,13 @@
           }
         }
         <app-update-notice />
+        <a class="nav-item system" routerLink="/sistema" routerLinkActive="active" aria-label="Sistema">
+          <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+            <circle cx="10" cy="10" r="2.6" />
+            <path d="M10 2.5v2.2M10 15.3v2.2M2.5 10h2.2M15.3 10h2.2M4.7 4.7l1.6 1.6M13.7 13.7l1.6 1.6M4.7 15.3l1.6-1.6M13.7 6.3l1.6-1.6" />
+          </svg>
+          <span>Sistema</span>
+        </a>
       </div>
     </aside>
 

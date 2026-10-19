@@ -4,6 +4,7 @@ import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } fro
 import { filter } from 'rxjs';
 
 import { AccountStore } from './account/account-store';
+import { CATALOGS, VIEWS } from './navigation';
 import { SyncService } from './connection/sync';
 import { OverviewStore } from './overview/overview-store';
 import { TodoItem } from './overview/todo';
@@ -16,7 +17,8 @@ import { UpdateStore } from './system/update-store';
 import { TransactionDrawer } from './transaction/transaction-drawer';
 
 /**
- * Casca do app: barra lateral (navegação, "A fazer", sincronizar, versão nova) + conteúdo.
+ * Casca do app: barra lateral (as Visões e os Cadastros, o "A fazer", sincronizar, versão nova e a
+ * engrenagem do Sistema; ADR-0027, item 2) + conteúdo.
  * A revisão (`/revisar/...`) é imersiva: ocupa a tela toda, sem a barra lateral. `?atualizacao=1`
  * (o item da bandeja) abre o painel da atualização.
  */
@@ -43,13 +45,8 @@ export class App {
 
   protected readonly immersive = signal(false);
 
-  protected readonly nav = [
-    { path: '/conta', label: 'Conta' },
-    { path: '/mes', label: 'Mês' },
-    { path: '/tendencias', label: 'Tendências' },
-    { path: '/transacoes', label: 'Transações' },
-    { path: '/recorrentes', label: 'Recorrentes' },
-  ];
+  protected readonly views = VIEWS;
+  protected readonly catalogs = CATALOGS;
 
   protected readonly when = formatDateTime;
 
@@ -77,6 +74,6 @@ export class App {
       this.overview.allReviews.update((all) => !all);
       return;
     }
-    void this.router.navigate(task.route);
+    void this.router.navigate(task.route, { fragment: task.fragment });
   }
 }

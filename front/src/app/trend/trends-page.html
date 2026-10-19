@@ -8,7 +8,7 @@
   @if (noData()) {
     <app-empty-state title="Ainda sem meses para comparar">
       Os lançamentos chegam pela conexão com o banco. As tendências aparecem conforme os meses chegam.
-      <a emptyActions class="btn btn-accent" routerLink="/conexoes">Ver conexões</a>
+      <a emptyActions class="btn btn-accent" routerLink="/sistema" fragment="conexao">Ver conexões</a>
     </app-empty-state>
   } @else if (!data()) {
     <app-skeleton kind="month" [rows]="6" />
