@@ -11,6 +11,7 @@ import org.springframework.boot.info.BuildProperties;
 import org.springframework.stereotype.Component;
 
 import dev.financas.boot.application.health.SystemStatus;
+import dev.financas.boot.infra.config.CofreDataProperties;
 
 /**
  * Versão pelo {@code META-INF/build-info.properties} (goal {@code build-info} do Maven) e banco
@@ -24,9 +25,17 @@ class SpringSystemStatus implements SystemStatus {
 
 	private final Flyway flyway;
 
-	SpringSystemStatus(ObjectProvider<BuildProperties> build, Flyway flyway) {
+	private final CofreDataProperties data;
+
+	SpringSystemStatus(ObjectProvider<BuildProperties> build, Flyway flyway, CofreDataProperties data) {
 		this.build = build;
 		this.flyway = flyway;
+		this.data = data;
+	}
+
+	@Override
+	public String dataDir() {
+		return data.resolveDbPath().getParent().toString();
 	}
 
 	@Override

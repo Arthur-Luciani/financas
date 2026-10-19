@@ -68,16 +68,17 @@ class UpdateController {
 	 * @param last      o último resultado gravado pela tarefa
 	 * @param tokenFile onde fica o token do GitHub
 	 * @param checkedAt quando as releases foram consultadas; {@code null} se nunca (ou desligado)
+	 * @param dataDir   a pasta dos dados do Cofre que está rodando
 	 */
 	record UpdateView(String current, String available, List<NotesView> notes, Check check, State state,
-			String reason, ResultView last, String tokenFile, Instant checkedAt) {
+			String reason, ResultView last, String tokenFile, Instant checkedAt, String dataDir) {
 
 		static UpdateView of(UpdateStatus status) {
 			return new UpdateView(status.current(), status.offer().map(offer -> offer.version().toString()).orElse(null),
 					status.offer().map(Offer::notes).orElse(List.of()).stream().map(NotesView::of).toList(),
 					status.check(), status.progress().state(), status.progress().reason().orElse(null),
 					status.progress().last().map(ResultView::of).orElse(null), status.tokenLocation(),
-					status.checkedAt().orElse(null));
+					status.checkedAt().orElse(null), status.dataDir());
 		}
 	}
 

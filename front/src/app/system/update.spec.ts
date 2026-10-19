@@ -25,6 +25,7 @@ function status(over: Partial<UpdateStatus> = {}): UpdateStatus {
     last: null,
     tokenFile: 'C:\\ProgramData\\Domus\\Cofre\\dados\\atualizacao.properties',
     checkedAt: null,
+    dataDir: 'C:\\ProgramData\\Domus\\Cofre\\dados',
     ...over,
   };
 }
@@ -258,6 +259,11 @@ describe('seção Versão (o antigo Sobre)', () => {
     render(status({ check: 'DISABLED' }));
 
     expect(el.querySelector('.verify')).toBeNull();
+  });
+
+  it('mostra a pasta dos dados do Cofre que está rodando', () => {
+    render(status());
+    expect(el.querySelector('.data')!.textContent).toContain('C:\\ProgramData\\Domus\\Cofre\\dados');
   });
 
   it('mostra a versão no ar e que está na mais nova', () => {

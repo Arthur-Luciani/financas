@@ -65,7 +65,8 @@
   line-height: 1.5;
 }
 
-.path {
+.path,
+.dir {
   overflow-wrap: anywhere;
 }
 
