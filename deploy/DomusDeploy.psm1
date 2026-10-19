@@ -1733,6 +1733,87 @@ function Invoke-DomusRollback {
     return [pscustomobject]@{ From = $from; Version = $to }
 }
 
+function Test-DomusUnderPath([string]$Path, [string]$Root) {
+    <# O caminho está dentro da pasta (ou é ela)? Sem diferenciar maiúsculas; caminho inválido, não. #>
+    if (-not $Path -or -not $Root) { return $false }
+    try {
+        $full = [IO.Path]::GetFullPath($Path.Trim().Trim('"'))
+        $prefix = [IO.Path]::GetFullPath($Root).TrimEnd('\') + '\'
+    }
+    catch { return $false }
+    return $full.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)
+}
+
+function Get-DomusCommandPath([string]$CommandLine) {
+    <# O programa de uma linha de comando: o que vem entre aspas no começo ou a primeira palavra. #>
+    $text = "$CommandLine".Trim()
+    if ($text.StartsWith('"')) {
+        $end = $text.IndexOf('"', 1)
+        if ($end -gt 0) { return $text.Substring(1, $end - 1) }
+    }
+    return ($text -split '\s+', 2)[0]
+}
+
+function Stop-DomusTray {
+    <# Encerra a bandeja que roda da pasta desta instalação (só ela): aberta, ela trava a remoção da pasta. #>
+    param([Parameter(Mandatory)]$Layout)
+    foreach ($process in @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and (Test-DomusSamePath $_.Path $Layout.TrayExe) })) {
+        Write-DomusStep "Encerrando a bandeja (PID $($process.Id))"
+        try { Stop-Process -Id $process.Id -Force -ErrorAction Stop }
+        catch { Write-Warning "Não foi possível encerrar a bandeja (PID $($process.Id)): $($_.Exception.Message)" }
+    }
+}
+
+function Remove-DomusShellEntries {
+    <#
+      O que o Inno cria fora da pasta do programa e só o desinstalador dele apaga: a bandeja no login
+      (`Run`), a entrada de "Adicionar ou remover programas" (`Uninstall\...\_is1`) e os atalhos do Menu
+      Iniciar. Quando a desinstalação é pelo motor (setup.ps1), eles ficariam apontando para a pasta apagada.
+      Só o que leva à pasta DESTA instalação sai (o ensaio paralelo e o app real convivem).
+    #>
+    param(
+        [Parameter(Mandatory)]$Layout,
+        [string]$RunKey = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run',
+        [string[]]$UninstallKeys = @('HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall',
+            'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall'),
+        [string]$ProgramsDir = [Environment]::GetFolderPath('CommonPrograms')
+    )
+    $root = $Layout.Root
+
+    if (Test-Path -Path $RunKey) {
+        foreach ($name in @((Get-Item -Path $RunKey).Property)) {
+            $value = (Get-ItemProperty -Path $RunKey -Name $name).$name
+            if (Test-DomusUnderPath (Get-DomusCommandPath $value) $root) {
+                Write-DomusStep "Tirando '$name' do login"
+                Remove-ItemProperty -Path $RunKey -Name $name
+            }
+        }
+    }
+
+    foreach ($key in $UninstallKeys) {
+        if (-not (Test-Path -Path $key)) { continue }
+        foreach ($entry in @(Get-ChildItem -Path $key | Where-Object { $_.PSChildName -like '*_is1' })) {
+            $uninstall = (Get-ItemProperty -LiteralPath $entry.PSPath).UninstallString
+            if (Test-DomusUnderPath (Get-DomusCommandPath $uninstall) $root) {
+                Write-DomusStep "Tirando '$($entry.PSChildName)' de Adicionar ou remover programas"
+                Remove-Item -LiteralPath $entry.PSPath -Recurse -Force
+            }
+        }
+    }
+
+    if (Test-Path -LiteralPath $ProgramsDir) {
+        $shell = New-Object -ComObject WScript.Shell
+        foreach ($file in @(Get-ChildItem -LiteralPath $ProgramsDir -Filter '*.lnk' -File -Recurse -ErrorAction SilentlyContinue)) {
+            $link = $shell.CreateShortcut($file.FullName)
+            $arguments = "$($link.Arguments)"
+            if ((Test-DomusUnderPath $link.TargetPath $root) -or $arguments.IndexOf($root.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase) -ge 0) {
+                Write-DomusStep "Apagando o atalho $($file.Name)"
+                Remove-Item -LiteralPath $file.FullName -Force
+            }
+        }
+    }
+}
+
 function Uninstall-DomusApp {
     <#
       Remove o serviço, o `serve` que o instalador ligou, o registro e o programa; com -RemoveData,
@@ -1746,6 +1827,14 @@ function Uninstall-DomusApp {
     try { Disable-DomusTailscaleServe -Port $Layout.Port -Info $info }
     catch { Write-Warning "Não foi possível desligar o tailscale serve: $($_.Exception.Message)" }
     Unregister-DomusApp -Layout $Layout
+    if (-not $KeepRoot) {
+        # o desinstalador do Inno (-KeepRoot) apaga os próprios itens; pelo setup.ps1 ninguém apagaria
+        try {
+            Stop-DomusTray -Layout $Layout
+            Remove-DomusShellEntries -Layout $Layout
+        }
+        catch { Write-Warning "Não foi possível limpar os atalhos e as entradas do Windows: $($_.Exception.Message)" }
+    }
     if (-not $KeepRoot -and (Test-Path -LiteralPath $Layout.Root)) {
         Write-DomusStep "Apagando $($Layout.Root)"
         Remove-Item -LiteralPath $Layout.Root -Recurse -Force
