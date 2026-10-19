@@ -25,7 +25,7 @@ plano, e a M1 ficou só com o PWA.
 |---|---|---|---|---|
 | M1 PWA instalável | [M1-acesso-e-pwa.md](M1-acesso-e-pwa.md) | [#27](https://github.com/Arthur-Luciani/financas/issues/27) | I1 e I2 do plano de instalação | ⬜ |
 | ~~M2 Sempre no ar no PC~~ | substituída pelo [plano de instalação](../instalacao/README.md) (I1, I2) | — | — | — |
-| M3 Celular: casca e telas do dia a dia | [M3-celular-dia-a-dia.md](M3-celular-dia-a-dia.md) | [#28](https://github.com/Arthur-Luciani/financas/issues/28) | M1 | ⬜ |
+| M3 Celular: casca e telas do dia a dia | [M3-celular-dia-a-dia.md](M3-celular-dia-a-dia.md) | [#28](https://github.com/Arthur-Luciani/financas/issues/28) | M1, N1 ([navegação](../navegacao/README.md)) | ⬜ |
 | M4 Celular: Revisar, Tendências, Recorrentes e Ajustes | [M4-celular-demais-telas.md](M4-celular-demais-telas.md) | [#29](https://github.com/Arthur-Luciani/financas/issues/29) | M3 | ⬜ |
 
 Legenda: ⬜ não iniciada · 🟡 em andamento · ✅ concluída · ⛔ bloqueada
@@ -36,6 +36,7 @@ Legenda: ⬜ não iniciada · 🟡 em andamento · ✅ concluída · ⛔ bloquea
 flowchart LR
     I1[I1 Serviço] --> I2[I2 Instalador e bandeja] --> M1[M1 PWA]
     M1 --> M3[M3 Celular: dia a dia] --> M4[M4 Celular: demais telas]
+    N1[N1 Navegação] --> M3
 ```
 
 A M1 pode começar depois da I1 (o serviço, o bind e o filtro de `Host`), mas só se confere no celular
@@ -118,9 +119,9 @@ Cada uma com a opção recomendada, que o plano assume até o usuário dizer o c
    (`https://<pc>.<tailnet>.ts.net:7320`), ligada pelo instalador.
 2. **Como o Cofre fica no ar no PC.** *Resolvida pelo ADR-0025*: serviço do Windows com instalador e
    bandeja.
-3. **Desenho das telas do celular.** Não há tela de celular no protótipo "Cofre v3" do Claude Design.
-   **Recomendado: adaptar com os tokens e componentes que existem, sem desenho novo**, e mostrar as
-   capturas no PR. Alternativa: desenhar antes no Claude Design (mais uma sessão antes da M3).
+3. **Desenho das telas do celular.** *Resolvida pelo [ADR-0027](../../adr/0027-navegacao-historia-e-vocabulario.md)*:
+   o protótipo "Cofre — App" tem as telas do celular (Início, Mês, transação aberta e Mais), com os
+   tokens e componentes do "Cofre — Fundamentos".
 4. **"Modo app" (sem seleção ao segurar, sem zoom de pinça) quando instalado.** **Recomendado: igual ao
    Stemma**, com os campos de texto normais. Alternativa: deixar a seleção (para copiar um valor ou uma
    descrição).
@@ -133,9 +134,9 @@ Cada uma com a opção recomendada, que o plano assume até o usuário dizer o c
 7. **Backup diário.** *Resolvida pelo ADR-0025*: opcional na I1 do plano de instalação.
 8. **Fontes.** **Recomendado: servir pelo próprio app** (arquivos OFL em `front/public/fonts`), no lugar
    do Google Fonts. Alternativa: manter o Google Fonts e só cachear pelo service worker.
-9. **Navegação de baixo no celular.** **Recomendado: Conta · Mês · Transações · A fazer (com o número) ·
-   Mais**; Tendências e Recorrentes ficam em "Mais", junto com os Ajustes. Alternativa: Tendências no
-   lugar de Conta.
+9. **Navegação de baixo no celular.** *Resolvida pelo ADR-0027*: **Início · Mês (com o número do "A
+   fazer") · Transações · Mais**; o "A fazer", Recorrentes, Tendências, os Cadastros e o Sistema ficam em
+   "Mais". A M3 depende da N1 do [plano de navegação](../navegacao/README.md).
 10. **Celular.** O plano assume **Android com Chrome**, como no Stemma; para iPhone vão as metas e o
     ícone `apple-touch-icon`, sem conferência em aparelho.
 

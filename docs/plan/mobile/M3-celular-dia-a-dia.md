@@ -2,7 +2,7 @@
 fase: M3
 issue: 28
 status: nao-iniciada
-depende: [M1]
+depende: [M1, N1]
 ---
 
 # M3 — Celular: casca e telas do dia a dia
@@ -37,12 +37,14 @@ achar uma transação (Transações), corrigir uma classificação (sidebar de c
   ponto de quebra do CSS, para onde o comportamento muda (casca, sidebar, seletor), não só o estilo.
 - **Casca no celular** (`app.html`, `app.css`, `app.ts`):
   - barra do topo compacta: a fechadura, o título da tela, o olho de esconder valores;
-  - barra de navegação embaixo, fixa, com margem segura: **Conta · Mês · Transações · A fazer · Mais**
-    (pergunta em aberto 9); "A fazer" com o número de pendências (`overview.todo()`);
-  - rotas novas `/a-fazer` (a lista do "A fazer", "Sincronizar agora" e a última sincronização) e
-    `/mais` (Tendências, Recorrentes e os Ajustes: Categorias, Favorecidos, Regras, Conexões,
-    Atividade). Rotas, e não folhas soltas, para o "voltar" do Android funcionar; no desktop elas
-    redirecionam para `/conta` (o conteúdo já está na barra lateral);
+  - barra de navegação embaixo, fixa, com margem segura: **Início · Mês · Transações · Mais**
+    (pergunta em aberto 9, respondida pelo [ADR-0027](../../adr/0027-navegacao-historia-e-vocabulario.md)
+    e pelo protótipo "Cofre — App"); o Mês com o número de pendências (`overview.todo()`); antes da N3 o
+    Início é a Conta;
+  - rota nova `/mais`: o "A fazer", as Visões que não estão nas abas (Recorrentes, Tendências), os
+    Cadastros, o Sistema, "Sincronizar agora" e a última sincronização, na ordem da N1. Rota, e não
+    folha solta, para o "voltar" do Android funcionar; no desktop ela redireciona para a página inicial
+    (o conteúdo já está na barra lateral);
   - a barra lateral some abaixo de 760 px; a Revisão continua imersiva.
 - **Seletor de meses**: uma linha só que rola na horizontal, com o mês aberto visível ao entrar.
 - **Sidebar de correção** no celular:
@@ -64,7 +66,7 @@ achar uma transação (Transações), corrigir uma classificação (sidebar de c
 
 **Testes**
 - Vitest: `isMobile` com `matchMedia` falso (muda ao cruzar 760 px); itens da navegação de baixo e o
-  número do "A fazer" a partir do `todo`; `/a-fazer` e `/mais` redirecionam no desktop; a sidebar abre e
+  número do "A fazer" na aba do Mês a partir do `todo`; `/mais` redireciona no desktop; a sidebar abre e
   fecha pela URL (ou pelo histórico) e o "voltar" a fecha; ponto mais próximo do gráfico; a dica abre e
   fecha no toque. Os specs da sidebar (`transaction-drawer.spec.ts`) continuam verdes.
 - Conferência visual: Chrome headless (protocolo DevTools) em 360×800, 412×915 e 1280×800, antes e
@@ -78,7 +80,7 @@ desenho novo no Claude Design (pergunta em aberto 3).
 
 ## Checklist
 - [ ] `shared/viewport.ts` + spec
-- [ ] casca: barra do topo, navegação de baixo, `/a-fazer`, `/mais`
+- [ ] casca: barra do topo, navegação de baixo, `/mais`
 - [ ] seletor de meses em uma linha
 - [ ] sidebar de correção: tela cheia, rolagem, teclado, seletor de categoria, "voltar" do Android
 - [ ] gráfico de saldo no toque
@@ -89,12 +91,12 @@ desenho novo no Claude Design (pergunta em aberto 3).
 - [ ] testes do front
 
 ## Critério de pronto
-- No app instalado (Android), em Conta, Mês, Transações, A fazer, Mais e na sidebar: nada cortado e
+- No app instalado (Android), em Início (ou Conta), Mês, Transações, Mais e na sidebar: nada cortado e
   nenhuma rolagem horizontal da página.
 - Fluxo completo só no toque: abrir o Mês, trocar de mês, tocar numa categoria, abrir uma transação,
   trocar a categoria pela busca, escrever uma anotação com o teclado aberto, salvar, "Desfazer" no
   aviso; o "voltar" do Android fecha a sidebar.
-- "A fazer" mostra o mesmo que a barra lateral do desktop e leva aos mesmos lugares; "Sincronizar
+- O "A fazer" do Mais mostra o mesmo que a barra lateral do desktop e leva aos mesmos lugares; "Sincronizar
   agora" funciona do celular.
 - O desktop em 1280 px igual ao de antes (capturas).
 - `npm test`, `mvn clean install` e CI verdes.
