@@ -13,7 +13,7 @@
         @if (d.months.length === 1) {
           Hoje tenho só {{ monthName(d.months[0]) }}.
         }
-        <a emptyActions class="btn" routerLink="/conexoes">Ver conexões</a>
+        <a emptyActions class="btn" routerLink="/sistema" fragment="conexao">Ver conexões</a>
       </app-empty-state>
     } @else if (d.items.length === 0) {
       <app-empty-state title="Nada se repete">

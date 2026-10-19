@@ -1,0 +1,79 @@
+<p class="lead">
+  De onde os lançamentos chegam. O Cofre lê o banco pelo Pluggy ao subir, a cada hora (quando o Pluggy tem novidade) e
+  quando você pede. Nada é escrito no banco.
+</p>
+
+@for (c of overview.connections(); track c.id) {
+  <section class="card connection">
+    <div class="head">
+      <div class="title">
+        <strong>Pluggy</strong>
+        <app-tag [tone]="statusTone(c.status)">{{ c.statusLabel }}</app-tag>
+        @if (c.credentials === 'MISSING') {
+          <app-tag tone="warn">sem credencial</app-tag>
+        }
+      </div>
+      <button class="btn btn-small" [disabled]="syncService.running() || c.credentials === 'MISSING'" (click)="syncService.sync(c.id)">
+        {{ syncService.running() ? 'Sincronizando…' : 'Sincronizar agora' }}
+      </button>
+    </div>
+
+    @if (c.statusDetail) {
+      <div class="alert alert-warn">{{ c.statusDetail }}</div>
+    }
+    @if (c.credentials === 'MISSING') {
+      <div class="alert alert-warn">
+        Sem as credenciais do Pluggy o Cofre não lê o banco. Configure <code>PLUGGY_CLIENT_ID</code> e
+        <code>PLUGGY_CLIENT_SECRET</code>, ou o arquivo <code>~/.financas/pluggy.properties</code> com
+        <code>clientId</code> e <code>clientSecret</code>, e suba o Cofre de novo.
+      </div>
+    }
+
+    <dl class="facts">
+      <dt>Item</dt>
+      <dd class="mono">{{ c.itemId }}</dd>
+      <dt>Última sincronização</dt>
+      <dd>{{ c.lastSyncAt ? when(c.lastSyncAt) : 'nunca' }}</dd>
+      <dt>Atualizado pelo Pluggy</dt>
+      <dd>{{ c.sourceUpdatedAt ? when(c.sourceUpdatedAt) : '—' }}</dd>
+    </dl>
+
+    <div class="section-title">Contas no banco</div>
+    <div class="list">
+      @for (a of c.accounts; track a.externalId) {
+        <div class="list-row account">
+          <span>{{ a.name }} <span class="muted">· {{ kindLabel(a.kind) }}</span></span>
+          @if (a.accountId !== null) {
+            <a class="link-btn" [routerLink]="['/conta', a.accountId]">→ {{ accounts.label(a.accountId) || 'conta do Cofre' }}</a>
+          } @else {
+            <span class="muted">ignorada</span>
+          }
+        </div>
+      } @empty {
+        <div class="muted">Nenhuma conta lida ainda: sincronize.</div>
+      }
+    </div>
+    <p class="hint">Por enquanto o Cofre acompanha só a conta corrente; cartão e outras contas ficam ignorados.</p>
+  </section>
+} @empty {
+  <app-empty-state title="Nenhuma conexão">
+    Conecte o seu banco pelo Meu Pluggy e cole aqui o id do item (no painel do Pluggy, em Connected Items).
+  </app-empty-state>
+}
+
+<section class="card add">
+  <div class="section-title">Conectar um item do Pluggy</div>
+  <form class="add-form" (submit)="$event.preventDefault(); connect()">
+    <input
+      class="input grow"
+      aria-label="Id do item do Pluggy"
+      placeholder="id do item (Connected Items, no painel do Pluggy)"
+      [value]="itemId()"
+      (input)="itemId.set($any($event.target).value)"
+    />
+    <button class="btn btn-small" type="submit" [disabled]="busy() || !itemId().trim()">Conectar</button>
+  </form>
+  @if (error(); as err) {
+    <div class="alert alert-error">{{ err }}</div>
+  }
+</section>

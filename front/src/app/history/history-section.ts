@@ -4,25 +4,24 @@ import { HistoryApi } from '../api/history-api';
 import { Batch } from '../api/types';
 import { formatDateTime, maskAmounts } from '../shared/format';
 import { EmptyState } from '../shared/ui/empty-state';
-import { PageHeader } from '../shared/ui/page-header';
 import { Skeleton } from '../shared/ui/skeleton';
 import { Tag } from '../shared/ui/tag';
 import { canUndo, causeLabel, causeTone } from './history';
 import { UndoService } from './undo';
 
 /**
- * Tela Atividade (ADR-0016): o que o app, o banco e você mudaram, lote a lote, do mais novo para
+ * A seção Histórico do Sistema (ADR-0016; a antiga tela Atividade): o que o app, o banco e você mudaram, lote a lote, do mais novo para
  * o mais velho. Cada lote é uma ação (uma revisão, uma correção, juntar ou separar, uma
  * sincronização) com quantas coisas ela mudou. Dá para desfazer qualquer decisão que não tenha
  * sido mexida depois (desfazer um desfazer é refazer); o que veio do banco não se desfaz.
  */
 @Component({
-  selector: 'app-activity-page',
-  imports: [PageHeader, EmptyState, Tag, Skeleton],
-  templateUrl: './activity-page.html',
-  styleUrl: './activity-page.css',
+  selector: 'app-history-section',
+  imports: [EmptyState, Tag, Skeleton],
+  templateUrl: './history-section.html',
+  styleUrl: './history-section.css',
 })
-export class ActivityPage {
+export class HistorySection {
   private readonly api = inject(HistoryApi);
   private readonly undoService = inject(UndoService);
 

@@ -78,7 +78,7 @@ atualiza com um toque (ADR-0025, item 8):
 - **Aviso**: no pé da barra lateral, "v1.3.0 disponível · Ver"; na bandeja, o item **Atualizar para
   v1.3.0…** (abre o Cofre no aviso). Ele consulta as releases ao abrir e a cada 30 min, mas o GitHub só
   é perguntado a cada 6 h (uma falha, a cada 5 min): uma release recém-publicada pode levar até 6 h para
-  aparecer. Para não esperar, o botão **Verificar atualizações** do **Sobre** (Ajustes) pergunta na hora (no
+  aparecer. Para não esperar, o botão **Verificar atualizações** da seção **Versão** do **Sistema** pergunta na hora (no
   máximo uma vez por minuto) e diz quando foi a última consulta. Só conta a release que já tem o
   `Cofre-Setup-vX.Y.Z.exe` e o `.sha256` anexados (o job do instalador termina minutos depois dela, e
   enquanto ele não termina o GitHub é perguntado de novo a cada 5 min); rascunho e pré-release não contam.
@@ -118,7 +118,7 @@ só de leitura:
    O arquivo herda a ACL de `dados`: só o serviço e os administradores leem. O Cofre o relê a cada
    consulta (não precisa reiniciar).
 
-Sem token, nada quebra: o Cofre funciona igual, só não consulta. O aviso fica só em Ajustes → **Sobre**
+Sem token, nada quebra: o Cofre funciona igual, só não consulta. O aviso fica só em Sistema → **Versão**
 ("precisa de um token do GitHub"), nunca na barra lateral. Para atualizar sem token, rode o `.exe` da
 versão nova.
 
@@ -146,8 +146,8 @@ Tailscale. Ele volta no próximo login, ou pelo atalho **Cofre** do Menu Iniciar
 
 - **Clique**: abre o Cofre no navegador (`http://localhost:7320/`).
 - **Menu** (botão direito): o estado ("Cofre · no ar · v1.1.0", "parado", "iniciando…",
-  "atualizando…"), **Abrir o Cofre**, **Abrir no celular…** (a página `/celular`, com o QR do endereço do
-  Tailscale), **Atualizar para vX.Y.Z…** (só com versão nova; abre o Cofre no aviso, onde se confirma),
+  "atualizando…"), **Abrir o Cofre**, **Abrir no celular…** (abre `/celular`, que leva à seção Abrir no celular do Sistema,
+  com o QR do endereço do Tailscale), **Atualizar para vX.Y.Z…** (só com versão nova; abre o Cofre no aviso, onde se confirma),
   **Parar o Cofre** / **Iniciar o Cofre** e **Sair**.
 - O ícone fica cinza com o Cofre parado ou subindo. O estado é conferido a cada 5 s (o serviço pelo
   Windows, a versão pelo `/api/health`).
@@ -179,7 +179,7 @@ e reinicia se cair (10 s, 30 s, depois a cada 60 s).
 
 O instalador liga `tailscale serve --bg --https=7320 http://127.0.0.1:7320`: o mesmo número no PC e no
 tailnet. No celular (com o Tailscale ligado na mesma conta), abra `https://<pc>.<tailnet>.ts.net:7320`,
-ou leia o QR em **Abrir no celular…** (bandeja) ou em Ajustes → **Abrir no celular**. No Chrome,
+ou leia o QR em **Abrir no celular…** (bandeja) ou em Sistema → **Abrir no celular**. No Chrome,
 ⋮ → **Instalar app**.
 
 Com o celular ligado, o instalador também deixa o Tailscale conectado **sem login** (`tailscale set

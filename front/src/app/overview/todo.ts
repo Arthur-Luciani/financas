@@ -12,6 +12,8 @@ export interface TodoItem {
   /** só na revisão: quantas transações */
   count: number;
   route: (string | number)[];
+  /** a seção da página, quando o destino é uma (a conexão, no Sistema) */
+  fragment?: string;
 }
 
 /**
@@ -65,7 +67,8 @@ export function todoItems(overview: Overview, connections: Connection[], current
             : 'Conexão sem credencial',
       title: c.statusDetail ?? '',
       count: 0,
-      route: ['/conexoes'],
+      route: ['/sistema'],
+      fragment: 'conexao',
     }));
   return [...review, ...stale, ...divergences, ...problems];
 }

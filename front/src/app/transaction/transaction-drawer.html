@@ -157,7 +157,10 @@
               <app-skeleton kind="lines" [rows]="4" />
             }
           </div>
-          <div class="hist-foot">Para desfazer, use o aviso que aparece depois de salvar ou a tela <a routerLink="/atividade" (click)="close()">Atividade</a>.</div>
+          <div class="hist-foot">
+            Para desfazer, use o aviso que aparece depois de salvar ou o
+            <a routerLink="/sistema" fragment="historico" (click)="close()">Histórico, em Sistema</a>.
+          </div>
         }
         @default {
           @for (s of suggestions(); track s.signature) {

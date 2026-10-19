@@ -11,7 +11,7 @@ import dev.financas.boot.support.FlowTest;
 
 /**
  * Sem o Tailscale (o desenvolvimento, ou o serviço instalado sem o celular), o Cofre não tem
- * endereço fora deste PC: a página {@code /celular} explica que ele abre só aqui.
+ * endereço fora deste PC: a seção Abrir no celular do Sistema explica que ele abre só aqui.
  */
 class AccessFlowTest extends FlowTest {
 

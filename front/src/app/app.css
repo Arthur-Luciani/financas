@@ -208,6 +208,12 @@
   color: var(--ink-muted);
 }
 
+/* a engrenagem do Sistema: fora do menu, no pé da barra lateral */
+.nav-item.system {
+  justify-content: flex-start;
+  gap: 8px;
+}
+
 .content {
   flex: 1;
   min-width: 0;

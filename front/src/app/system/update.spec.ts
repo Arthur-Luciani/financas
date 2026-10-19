@@ -7,7 +7,7 @@ import { vi } from 'vitest';
 
 import { UpdateStatus } from '../api/types';
 import { ToastStore } from '../shared/toast';
-import { AboutPage } from './about-page';
+import { AboutSection } from './about-section';
 import { UpdateNotice } from './update-notice';
 import { UpdatePanel } from './update-panel';
 import { UpdateStore } from './update-store';
@@ -44,7 +44,7 @@ const NEW: Partial<UpdateStatus> = {
 })
 class Host {}
 
-/** Atualizar pelo app (I3): a linha na barra lateral, o painel e o "Sobre". */
+/** Atualizar pelo app (I3): a linha na barra lateral, o painel e a seção Versão do Sistema. */
 describe('atualizar pelo app', () => {
   let http: HttpTestingController;
   let store: UpdateStore;
@@ -86,7 +86,7 @@ describe('atualizar pelo app', () => {
     expect(el.querySelector('.notice')).toBeNull();
   });
 
-  it('sem token, também nada na barra lateral (só no Sobre)', () => {
+  it('sem token, também nada na barra lateral (só na seção Versão)', () => {
     store.refresh();
     answer(status({ check: 'NO_TOKEN' }));
 
@@ -204,13 +204,13 @@ describe('atualizar pelo app', () => {
   });
 });
 
-describe('página Sobre', () => {
+describe('seção Versão (o antigo Sobre)', () => {
   let http: HttpTestingController;
   let el: HTMLElement;
-  let fixture: ReturnType<typeof TestBed.createComponent<AboutPage>>;
+  let fixture: ReturnType<typeof TestBed.createComponent<AboutSection>>;
 
   function render(body: UpdateStatus): void {
-    fixture = TestBed.createComponent(AboutPage);
+    fixture = TestBed.createComponent(AboutSection);
     el = fixture.nativeElement;
     fixture.detectChanges();
     http.expectOne(URL).flush(body);

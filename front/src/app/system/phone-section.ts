@@ -4,7 +4,6 @@ import { encode } from 'uqr';
 import { apiMessage } from '../api/errors';
 import { SystemApi } from '../api/system-api';
 import { ToastStore } from '../shared/toast';
-import { PageHeader } from '../shared/ui/page-header';
 import { Skeleton } from '../shared/ui/skeleton';
 
 /** O QR como um caminho SVG: um quadrado de 1×1 por módulo escuro, numa grade do tamanho do código. */
@@ -20,17 +19,17 @@ function qrPath(text: string): { size: number; d: string } {
 }
 
 /**
- * "Abrir no celular" (I2): o QR do endereço do Cofre no Tailscale, para o celular abrir e instalar
- * como app. Aberta pela bandeja e pelos Ajustes; fora da navegação principal. O QR é gerado aqui,
+ * A seção "Abrir no celular" do Sistema (I2): o QR do endereço do Cofre no Tailscale, para o celular
+ * abrir e instalar como app. A bandeja abre `/celular`, que leva a ela. O QR é gerado aqui,
  * sem chamada externa, e o navegador cuida da escala em qualquer tela.
  */
 @Component({
-  selector: 'app-phone-page',
-  imports: [PageHeader, Skeleton],
-  templateUrl: './phone-page.html',
-  styleUrl: './phone-page.css',
+  selector: 'app-phone-section',
+  imports: [Skeleton],
+  templateUrl: './phone-section.html',
+  styleUrl: './phone-section.css',
 })
-export class PhonePage {
+export class PhoneSection {
   private readonly api = inject(SystemApi);
   private readonly toast = inject(ToastStore);
 

@@ -76,7 +76,7 @@ describe('A fazer', () => {
     expect(item.title).toBe('Em 08/10 o banco diz −R$ 100,00 e o Cofre calcula R$ 100,00 (diferença de −R$ 200,00).');
   });
 
-  it('conexão com erro, desatualizada ou sem credencial leva às Conexões', () => {
+  it('conexão com erro, desatualizada ou sem credencial leva à Conexão com o banco, no Sistema', () => {
     const items = todoItems(
       overview(),
       [
@@ -90,7 +90,8 @@ describe('A fazer', () => {
 
     expect(items.map((i) => i.label)).toEqual(['Conexão com erro de login', 'Conexão desatualizada', 'Conexão sem credencial']);
     expect(items[0].title).toBe('Senha inválida');
-    expect(items.every((i) => i.kind === 'connection' && i.route[0] === '/conexoes')).toBe(true);
+    expect(items.every((i) => i.kind === 'connection')).toBe(true);
+    expect(items.every((i) => i.route.join() === '/sistema' && i.fragment === 'conexao')).toBe(true);
   });
 
   it('em ordem: revisar, contas paradas, divergências, conexões', () => {
