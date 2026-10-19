@@ -225,7 +225,9 @@ subida; os das subidas anteriores e o `backups\` daquela pasta são apagados, ma
   guarda recusa um caminho fora dela, dentro de `~/.financas` ou de `C:\ProgramData\Domus`), o Pluggy e o
   agendador (desligados; as credenciais, vazias), a atualização pelo app e o backup diário (desligados) e a
   migração do app antigo (a demo recusa subir com ela configurada). O `demo.ps1` ainda tira `PLUGGY_*` e
-  `COFRE_*` do ambiente. O `DemoIsolationProcessTest` prova isso subindo o app num processo filho.
+  `COFRE_*` do ambiente e passa na linha de comando propriedades que qualquer versão entende (banco na pasta da
+  demo, sem sincronização, credenciais vazias): se o jar do registro for anterior ao perfil (o atalho do ensaio
+  paralelo lê o registro do Cofre real), ele sobe isolado e o script o recusa pelo health. O `DemoIsolationProcessTest` prova isso subindo o app num processo filho.
 - **Mostrar com segurança:** a demo mostra a faixa "Demonstração: dados fictícios" e o título "Cofre ·
   Demonstração". Compartilhe **a janela** da demo, não a tela inteira. Não compartilhe a janela do console
   do Cofre real (ela mostra o caminho do banco).
