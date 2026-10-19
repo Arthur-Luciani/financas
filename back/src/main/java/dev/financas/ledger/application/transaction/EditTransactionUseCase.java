@@ -42,7 +42,7 @@ public class EditTransactionUseCase {
 			}
 			if (extraordinary != null) {
 				tx = tx.withExtraordinary(extraordinary);
-				what.add(extraordinary ? "extraordinária" : "do dia a dia");
+				what.add(extraordinary ? "fora da rotina" : "do dia a dia");
 			}
 			recorder.describe("Editar: " + String.join(", ", what));
 			return transactions.save(tx);

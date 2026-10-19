@@ -46,7 +46,7 @@
         <div class="col-name" [class.last]="c.last">{{ c.label }}</div>
       }
 
-      <div class="row-head">{{ view() === 'daily' ? 'Gasto do dia a dia' : 'Gasto com extraordinários' }}</div>
+      <div class="row-head">{{ view() === 'daily' ? 'Gasto do dia a dia' : 'Gasto com o fora da rotina' }}</div>
       @for (c of columns(); track c.month.period) {
         <div class="cell strong" [class.last]="c.last">
           @if (c.hasData) {

@@ -1,7 +1,8 @@
 ---
 fase: N2
 issue: 85
-status: nao-iniciada
+status: concluida
+pr: 94
 depende: [N1]
 ---
 
@@ -54,18 +55,18 @@ Renomear identificadores, colunas ou campos da API (`extraordinary`, `counterAcc
 ADR-0027, item 5. O aviso "Aprendi: …" e o Início (N3). A tela O que o Cofre aprendeu (N4).
 
 ## Checklist
-- [ ] fora da rotina
-- [ ] categoria padrão
-- [ ] nome genérico, com a dica
-- [ ] automática, com a dica
-- [ ] Você tem hoje
-- [ ] sidebar: Lembrar, Sempre para, QUANDO/ENTÃO, linha de efeito
-- [ ] QUANDO/ENTÃO na tela Regras
-- [ ] leads de uma frase e as dicas que substituem os parágrafos
-- [ ] resumos de lote do back
-- [ ] catálogo `/componentes`
-- [ ] busca final sem as palavras antigas
-- [ ] testes do front e do back
+- [x] fora da rotina
+- [x] categoria padrão
+- [x] nome genérico, com a dica
+- [x] automática, com a dica
+- [x] Você tem hoje
+- [x] sidebar: Lembrar, Sempre para, QUANDO/ENTÃO, linha de efeito
+- [x] QUANDO/ENTÃO na tela Regras
+- [x] leads de uma frase e as dicas que substituem os parágrafos
+- [x] resumos de lote do back
+- [x] catálogo `/componentes`
+- [x] busca final sem as palavras antigas
+- [x] testes do front e do back
 
 ## Critério de pronto
 - Nenhuma das palavras antigas aparece na interface (busca no código e uma volta pelas telas).
@@ -76,16 +77,69 @@ ADR-0027, item 5. O aviso "Aprendi: …" e o Início (N3). A tela O que o Cofre 
 ## Handoff
 
 **Feito**
-- 
+- **Fora da rotina** no lugar de extraordinário: o total e o "Sobrou com o fora da rotina" do Mês, "Dia a dia | Com
+  fora da rotina" (Mês e Tendências), o "Gasto com o fora da rotina" das Tendências, a etiqueta (Mês, Transações), o
+  chip de Transações, a legenda do saldo da Conta, o botão da Revisar (o atalho continua `E`), o rodapé da sidebar
+  (com a dica `?` do protótipo), o editor de Regras e as linhas da prévia ("passa a ser fora da rotina").
+- **Categoria padrão** (Favorecidos), **nome genérico** (etiqueta com o `title` "Não aprendo por este nome" na lista e
+  a dica `?` no painel aberto; Revisar; a opção "(nome genérico)" de Regras), **automática** com a dica "Eu classifico
+  sozinho: as entradas do banco vêm para cá." (Categorias) e **Você tem hoje** (Conta).
+- **Sidebar:** o rótulo **Lembrar**, as opções **Só esta | Sempre para <favorecido>**, a regra em **QUANDO … ENTÃO …**
+  e a linha de efeito `effectText` (`correction.ts`): "Muda também N já importadas" quando esta muda, "Muda N já
+  importadas" quando esta já está assim, "Muda só esta" e os "Nada muda…". O título da prévia continua "Muda N
+  transações". O Segmented sólido corta um nome longo com reticências.
+- **Regras:** o editor com QUANDO/ENTÃO e cada linha da lista lida como frase (`ruleSentence` em `rule-form.ts`,
+  sobre o rótulo do back).
+- **Leads de uma frase:** Recorrentes ("O que se repete todo mês."), Categorias, Favorecidos, Regras, Revisar e as
+  seções Conexão e Histórico do Sistema; a Conta e o Sistema já tinham uma. O resto foi para dicas e hints de uma
+  frase: o critério dos recorrentes e o "não soma de novo" na dica de "Comprometido todo mês", os atalhos 1–9 e as
+  subcategorias em Categorias, "Para ensinar, abra uma transação dele" em Favorecidos, "Vale a primeira que bater" em
+  Regras, o mês a mês da Conta numa frase e o histórico por transação no estado vazio do Histórico.
+- **Back:** os resumos de lote ("Editar: … fora da rotina", "Regra criada: … → … · fora da rotina") e as recusas que
+  chegam à tela (`Payee`, `Rule`, `EditRulesUseCase`, `EditPayeesUseCase`, `CorrectTransactionUseCase` e o relatório
+  da migração) com o vocabulário novo. Domínio em TDD (`PayeeTest`, `RuleTest`) e fluxos (`ClassifyFlowTest`,
+  `CorrectionFlowTest` com um teste novo, `RuleFlowTest`, `PayeesFlowTest`, `MigrateFromV0FlowTest`).
+- **Tip:** o balão fechado sai do layout (`display: none`, com `@starting-style` para a animação), porque as dicas
+  novas perto da borda alargavam a página no celular.
+- Catálogo `/componentes` com as palavras novas (cor, etiquetas, Segmented, Toggle, lead de uma frase).
+- **Cofre — Fundamentos:** sai a nota do Tag de que o app ainda escrevia "extraordinário"; o Tip (balão fechado fora do
+  layout) e o Segmented sólido (reticências) copiados do código para o `bundle.css`, o README e o preview do Tip.
 
 **Critério de pronto, verificado**
-- 
+- Palavras antigas: `LC_ALL=C.UTF-8 grep -rnE "xtraordinári|xtraordinari[oa]s?\b" front/src/app` (sem specs e
+  comentários) não acha nada; `grep -rnE "[Cc]onta padrão|genéric|do sistema|Patrimônio|\bSE\b|Atividade"` só acha
+  "nome genérico"; no back, as strings com "extraordinári", "conta padrão", "Favorecido genérico", "do sistema" ou
+  "Patrimônio" só aparecem em comentários. Volta pelas telas no jar de dev (banco vazio com dados fictícios pela API),
+  em 1280×800 e 412×915: Conta, Mês, Transações, Recorrentes, Tendências, Categorias, Favorecidos, Regras, Revisar,
+  Sistema, `/componentes` e a sidebar nos dois modos. As capturas ficam fora do repositório.
+- Leads: um script lê todo `<p class="lead">` do front e conta as frases; nenhum tem mais de uma.
+- A sidebar diz "Lembrar: Só esta | Sempre para Pessoa A" e a regra lê "QUANDO Favorecido é Pessoa A, Valor é igual
+  a 55,00 ENTÃO Nome → …, Categoria → …": `transaction-drawer.spec.ts` e as capturas.
+- `npm test` (161), `mvn clean install` (822 no back) e CI verdes.
 
 **Decisões**
-- 
+- "Sempre para <favorecido>" vale também quando a regra tem condição (valor, descrição), como no protótipo; a linha de
+  efeito e o QUANDO dizem o alcance.
+- "Com fora da rotina" e "Sobrou com o fora da rotina": a troca literal do ADR; o atalho da Revisar continua `E`.
+- A lista de Regras escreve QUANDO/ENTÃO a partir do rótulo do back (`… → …`), sem mudar a API; a seta que o usuário
+  digitar numa condição quebraria a frase, caso que não vale o código.
+- Dicas `?` não ficam dentro de botões (linha de Favorecidos, nome de Recorrentes): ali a etiqueta leva o `title`, e a
+  dica vai para fora (painel aberto, título do cartão).
+- O relatório da migração do app antigo também mudou ("sem categoria padrão"): a frase misturava os dois termos.
+- "Você tem hoje" fica mesmo com o patrimônio negativo, como decidido no ADR-0027.
 
 **Pegadinhas**
-- 
+- `grep "[aá]"` sem locale UTF-8 não acha "extraordinário" (o `á` tem dois bytes): a primeira busca deixou passar o chip
+  de Transações, que a captura achou. Use `LC_ALL=C.UTF-8`.
+- O `visibility: hidden` do balão do Tip ainda conta para a largura rolável da página.
+- As visões só mostram meses com cobertura: no jar de dev, uma âncora de saldo (`POST /api/accounts/{id}/anchors`) faz
+  os meses aparecerem sem conexão.
+- `pkill -f financas.jar` no mesmo comando do Bash mata o próprio shell; use `pgrep -f '[j]ava …'`.
+- O `origin/main` local estava parado num commit antigo e o primeiro `/code-review` revisou o diff errado: `git fetch`
+  antes.
 
 **Pendências descobertas**
-- 
+- O vocabulário do Fundamentos também troca "apelido" por "nome", fora da lista da fase →
+  [#92](https://github.com/Arthur-Luciani/financas/issues/92)
+- Em 412 px, as ações das linhas de Categorias passam da borda e a página rola para o lado (já era assim) →
+  [#93](https://github.com/Arthur-Luciani/financas/issues/93)

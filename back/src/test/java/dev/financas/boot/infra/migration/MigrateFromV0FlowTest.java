@@ -76,14 +76,14 @@ class MigrateFromV0FlowTest extends SourcesFlowTest {
 			.contains("- Regra 5 (TARIFA): só dava a categoria \"Não é gasto\", que não existe mais, a uma saída")
 			.contains("- Categoria Transferências: é subcategoria de \"Não é gasto\", que não existe mais")
 			.contains("- Favorecido FULANO POUPANCA: a categoria padrão era \"Não é gasto\", que não existe mais; "
-					+ "ficou sem conta padrão")
+					+ "ficou sem categoria padrão")
 			// a regra que o Cofre recusa fica de fora sem derrubar o resto (nada de rollback do lote)
-			.contains("- Regra 10 (PIX MARKETPLACE): o Cofre recusa: Favorecido genérico agrega compras diferentes")
+			.contains("- Regra 10 (PIX MARKETPLACE): o Cofre recusa: Favorecido com nome genérico agrega compras diferentes")
 			.contains("- Recorrente ignorado payee:99: o favorecido ou a regra dele não foi migrado")
 			.contains("- Regra 4: a categoria \"Não é gasto\" virou \"Receitas\"")
 			.contains("- Regra 7 (Xyz): perdeu a categoria \"Não é gasto\" (só vale para entradas)")
 			.contains("- Favorecido EMPRESA EXEMPLO: a categoria padrão era \"Não é gasto\", que não existe mais; "
-					+ "ficou sem conta padrão")
+					+ "ficou sem categoria padrão")
 			.contains("Transações do PDF sem par no Pluggy (1, só informativo: os nomes delas não foram aprendidos)\n"
 					+ "- 25/09/2026  -149,37  SEC FAZENDA: nenhum lançamento com esse valor até 3 dias de distância");
 		try (var backups = Files.list(databaseFile().getParent().resolve("backups").resolve("migracao-v0"))) {

@@ -41,7 +41,7 @@ interface Done {
  *
  * Atalhos: 1..9, 0, - escolhem a categoria do grupo principal (despesas na saída, receitas na
  * entrada); se ela tiver subcategorias, abre o 2º passo (1..9 = subcategoria, 0 ou Enter = só a
- * categoria, Esc = voltar). N = nova categoria, E = extraordinário, L = lembrar (alterna: não / para
+ * categoria, Esc = voltar). N = nova categoria, E = fora da rotina, L = lembrar (alterna: não / para
  * o favorecido / quando for o mesmo valor), T = dar um nome, Z = desfazer, Esc (no 1º passo) =
  * voltar para o mês.
  */

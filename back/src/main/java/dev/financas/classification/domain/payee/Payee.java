@@ -44,7 +44,7 @@ public record Payee(Long id, SortedSet<PayeeIdentifier> identifiers, String nick
 		}
 		if (!self && defaultAccountId != null && isGeneric(identifiers)) {
 			throw new IllegalArgumentException(
-					"Favorecido genérico agrega compras diferentes: não dá para ter conta padrão");
+					"Favorecido com nome genérico agrega compras diferentes: não dá para ter categoria padrão");
 		}
 	}
 

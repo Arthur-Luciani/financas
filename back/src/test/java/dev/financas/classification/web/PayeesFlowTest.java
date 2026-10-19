@@ -85,7 +85,7 @@ class PayeesFlowTest extends ClassificationFlowTest {
 				teodoro);
 		assertThat(asDefault.status()).isEqualTo(400);
 		assertThat(asDefault.body().get("message").asString()).isEqualTo(
-				"\"Banco Azul\" é a conta das transações de Teodoro: como conta padrão, seria uma transferência para ela mesma");
+				"\"Banco Azul\" é a conta das transações de Teodoro: como categoria padrão, seria uma transferência para ela mesma");
 		assertThat(asSelf.status()).isEqualTo(400);
 		assertThat(pending(transaction(sent.get("id").asLong()))).isTrue();
 
@@ -110,7 +110,7 @@ class PayeesFlowTest extends ClassificationFlowTest {
 		var merged = api().post(Map.of("otherId", other), "/api/payees/{id}/merge", valquiria);
 		var named = api().post(Map.of("name", "VALQUIRIA S"), "/api/payees/{id}/merge", valquiria);
 
-		String refusal = "\"Poupança Verde\" é a conta das transações de Valquíria: como conta padrão, seria uma transferência para ela mesma";
+		String refusal = "\"Poupança Verde\" é a conta das transações de Valquíria: como categoria padrão, seria uma transferência para ela mesma";
 		assertThat(merged.status()).isEqualTo(400);
 		assertThat(merged.body().get("message").asString()).isEqualTo(refusal);
 		assertThat(named.status()).isEqualTo(400);
@@ -132,7 +132,7 @@ class PayeesFlowTest extends ClassificationFlowTest {
 
 		assertThat(refused.status()).isEqualTo(400);
 		assertThat(refused.body().get("message").asString()).isEqualTo(
-				"\"Poupança Roxa\" é a conta das transações de Wander: como conta padrão, seria uma transferência para ela mesma");
+				"\"Poupança Roxa\" é a conta das transações de Wander: como categoria padrão, seria uma transferência para ela mesma");
 		assertThat(pending(transaction(fromChecking.get("id").asLong()))).isTrue();
 		assertThat(payees().stream().filter(p -> p.get("name").asString().equals("Wanderley")).map(p -> p.get("id")))
 			.allMatch(JsonNode::isNull);

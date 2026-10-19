@@ -43,7 +43,7 @@ const FILTERS: ChipOption<Filter>[] = [
   { id: 'all', label: 'Todas' },
   { id: 'EXPENSE', label: 'Gastos' },
   { id: 'pending', label: 'Sem categoria' },
-  { id: 'extraordinary', label: 'Extraordinários' },
+  { id: 'extraordinary', label: 'Fora da rotina' },
   { id: 'INCOME', label: 'Receitas' },
   { id: 'REFUND', label: 'Reembolsos' },
   { id: 'TRANSFER', label: 'Transferências' },

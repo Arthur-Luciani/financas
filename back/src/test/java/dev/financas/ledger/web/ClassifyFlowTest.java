@@ -187,6 +187,9 @@ class ClassifyFlowTest extends LedgerFlowTest {
 		assertThat(tx.get("title").asString()).isEqualTo("Bateria");
 		assertThat(tx.get("note").asString()).isEqualTo("parcela única");
 		assertThat(tx.get("extraordinary").asBoolean()).isTrue();
+		assertThat(api().get("/api/history?limit=1").ok().get(0).get("summary").asString())
+			.as("o resumo do lote fala o vocabulário da tela (ADR-0027, item 5)")
+			.isEqualTo("Editar: nome Bateria, anotação, fora da rotina");
 
 		JsonNode cleared = api().patch(Map.of("note", ""), "/api/transactions/{id}", id).ok();
 		assertThat(cleared.get("transaction").get("note").isNull()).isTrue();

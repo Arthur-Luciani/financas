@@ -1,8 +1,6 @@
 <div class="page">
   <app-page-header title="Recorrentes">
-    <p pageLead class="lead">
-      O que se repete todo mês, detectado sozinho. É uma visão à parte: não soma de novo no total do mês.
-    </p>
+    <p pageLead class="lead">O que se repete todo mês.</p>
     <app-month-switcher pageActions base="/recorrentes" [current]="month()" />
   </app-page-header>
 
@@ -22,7 +20,13 @@
     } @else {
       <div class="summary card">
         <div class="summary-main">
-          <div class="label">Comprometido todo mês</div>
+          <div class="label">
+            Comprometido todo mês
+            <app-tip align="start" label="Como eu acho os recorrentes?">
+              O mesmo favorecido em pelo menos 2 meses, até 2 vezes por mês e com valor parecido; os prováveis apareceram em
+              2 meses e ganham certeza com o 3º. É uma visão à parte: não soma de novo no total do mês.
+            </app-tip>
+          </div>
           <app-money class="big" [value]="d.committed" currency size="big" />
           <div class="line">{{ d.items.length }} recorrente{{ d.items.length > 1 ? 's' : '' }}</div>
         </div>
@@ -55,7 +59,7 @@
               <span class="name">
                 {{ i.name }}
                 @if (!i.confident) {
-                  <app-tag tone="extra" title="Apareceu em 2 meses. Com o 3º mês fica mais certo.">provável</app-tag>
+                  <app-tag tone="extra" title="Apareceu em 2 meses. Com o 3º mês eu tenho certeza.">provável</app-tag>
                 }
               </span>
               <span class="cat">
@@ -85,12 +89,7 @@
       </div>
 
       <div class="hint">
-        @if (d.months.length < 3) {
-          Com {{ d.months.length }} meses de histórico, estes são <strong>prováveis</strong>: a certeza vem com o 3º mês.
-        }
-        Recorrente = mesmo favorecido em pelo menos 2 meses (e na maioria dos meses desde que apareceu), no máximo 2
-        vezes por mês, com valor parecido e, na cobrança do cartão, perto do mesmo dia (o que se paga por Pix, TED ou boleto
-        cai em qualquer dia). Clique num favorecido para ver ou corrigir a última transação.
+        Clique num recorrente para abrir a última transação dele.
       </div>
     }
 

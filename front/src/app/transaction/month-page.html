@@ -79,7 +79,7 @@
             }
             <div class="ledger">
               <div class="ledger-row">
-                <span>Extraordinários</span>
+                <span>Fora da rotina</span>
                 <app-money [value]="extraordinaryTotal()" currency />
               </div>
               <div class="ledger-row total">
@@ -106,7 +106,7 @@
                 <app-money [value]="leftDayToDay()" signed currency />
               </div>
               <div class="ledger-row total">
-                <span>Sobrou com extraordinários</span>
+                <span>Sobrou com o fora da rotina</span>
                 <app-money class="ledger-value" [value]="s.left" signed currency />
               </div>
             </div>
@@ -221,7 +221,7 @@
         <app-tag tone="pending" title="Ainda pendente no banco: o valor e a data podem mudar">pendente no banco</app-tag>
       }
       @if (line(l).extraordinary) {
-        <app-tag tone="extra">extraordinário</app-tag>
+        <app-tag tone="extra">fora da rotina</app-tag>
       }
     </span>
     <app-money class="tx-value" [value]="-line(l).amount" inflowSign tone="inflow" />

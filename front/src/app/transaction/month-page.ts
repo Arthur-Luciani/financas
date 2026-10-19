@@ -35,10 +35,10 @@ const UNCATEGORIZED = 'var(--chart-uncategorized)';
   styleUrl: './month-page.css',
 })
 export class MonthPage {
-  /** "Dia a dia | Com extraordinários" (visão das categorias) */
+  /** "Dia a dia | Com fora da rotina" (visão das categorias) */
   protected readonly spendViews: SegmentOption<'daily' | 'all'>[] = [
     { id: 'daily', label: 'Dia a dia' },
-    { id: 'all', label: 'Com extraordinários' },
+    { id: 'all', label: 'Com fora da rotina' },
   ];
 
   private readonly api = inject(InsightsApi);

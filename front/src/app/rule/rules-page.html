@@ -1,10 +1,6 @@
 <div class="page">
   <app-page-header title="Regras">
-    <p pageLead class="lead">
-      O que o app faz sozinho com as transações. Vale a ordem: o nome vem da primeira regra que dá nome, a categoria da
-      primeira que dá categoria. O jeito normal de criar é pela sidebar da transação; aqui é para ver tudo junto, reordenar
-      e consertar.
-    </p>
+    <p pageLead class="lead">O que eu faço sozinho com as transações.</p>
   </app-page-header>
 
   <div class="search">
@@ -37,7 +33,7 @@
     } @else if (rows().length === 0) {
       <app-empty-state size="small">
         @if (entries().length === 0) {
-          Nenhuma regra ainda. Crie pela sidebar de uma transação (“Regra”) ou aqui.
+          Nenhuma regra ainda. Para eu aprender, abra uma transação e escolha “Sempre para…”, ou crie aqui.
         } @else {
           Nada encontrado.
         }
@@ -48,7 +44,13 @@
           <div class="list-row row">
             <span class="pos">{{ position(e) }}</span>
             <button class="what" (click)="toggleOpen(e)">
-              <span class="label">{{ mask(e.label) }}</span>
+              @let sentence = ruleSentence(mask(e.label));
+              <span class="label"
+                ><span class="when">QUANDO</span> {{ sentence.when }}
+                @if (sentence.then) {
+                  <span class="then">ENTÃO</span> {{ sentence.then }}
+                }
+              </span>
               @if (e.rule.enabled === false) {
                 <app-tag>desligada</app-tag>
               } @else if (idle(e)) {
@@ -76,6 +78,7 @@
       }
     }
   </div>
+  <p class="hint">Vale a primeira que bater, de cima para baixo; para criar, abra uma transação.</p>
 </div>
 
 <ng-template #editor let-entry>
@@ -94,7 +97,7 @@
         }
       }
       <div class="block">
-        <span class="kw">SE</span>
+        <span class="kw">QUANDO</span>
         <div class="conds">
           <div class="cond">
             <span class="cond-name">Favorecido</span>
@@ -109,7 +112,7 @@
               <select class="select small grow" (change)="patch({ payeeId: +$any($event.target).value || null })">
                 <option value="" [selected]="f.payeeId === null">escolha…</option>
                 @for (p of payees(); track p.id) {
-                  <option [value]="p.id" [selected]="p.id === f.payeeId">{{ p.name }}{{ p.generic ? ' (genérico)' : '' }}</option>
+                  <option [value]="p.id" [selected]="p.id === f.payeeId">{{ p.name }}{{ p.generic ? ' (nome genérico)' : '' }}</option>
                 }
               </select>
             } @else if (f.payeeOp !== 'any') {
@@ -226,7 +229,7 @@
             <span class="cond-name"></span>
             <label class="inline-check">
               <input type="checkbox" [checked]="f.extraordinary" (change)="patch({ extraordinary: $any($event.target).checked })" />
-              Marca como extraordinário
+              Marca como fora da rotina
             </label>
             <label class="inline-check">
               <input type="checkbox" [checked]="f.enabled" (change)="patch({ enabled: $any($event.target).checked })" />

@@ -30,7 +30,7 @@ function change(id: number): PreviewChange {
     accountBefore: null,
     accountAfter: MERCADO.id,
     extraordinaryBefore: false,
-    extraordinaryAfter: false,
+    extraordinaryAfter: id === 2,
     pendingAfter: false,
   };
 }
@@ -108,7 +108,9 @@ describe('sidebar de correção (tela)', () => {
 
   it('abre em "Só esta", sem nada para salvar', () => {
     expect(el.querySelector('.name-input')).not.toBeNull();
+    expect(el.querySelector('.remember .label')?.textContent?.trim()).toBe('Lembrar');
     expect(button('Só esta').classList).toContain('on');
+    expect(button('Sempre para Pessoa Exemplo')).toBeTruthy();
     expect(button('Nada mudou').disabled).toBe(true);
   });
 
@@ -124,7 +126,7 @@ describe('sidebar de correção (tela)', () => {
   });
 
   it('cria uma regra de valor com nome e categoria', async () => {
-    button('Criar regra').click();
+    button('Sempre para Pessoa Exemplo').click();
     await render();
     button('+ Valor').click();
     await render();
@@ -134,7 +136,8 @@ describe('sidebar de correção (tela)', () => {
     name.dispatchEvent(new Event('input'));
     await pickMercado();
 
-    expect(el.querySelector('.rule-foot')?.textContent).toContain('Muda 2 transações');
+    expect([...el.querySelectorAll('.rule .kw')].map((k) => k.textContent?.trim())).toEqual(['QUANDO', 'ENTÃO']);
+    expect(el.querySelector('.rule-foot')?.textContent).toContain('Muda também 1 já importada');
     const save = el.querySelector<HTMLButtonElement>('.actions .btn')!;
     expect(save.textContent?.trim()).toBe('Criar regra');
     expect(save.disabled).toBe(false);
@@ -167,7 +170,7 @@ describe('sidebar de correção (tela)', () => {
   });
 
   it('a prévia lista o que muda e deixa a manual passar a seguir a regra', async () => {
-    button('Criar regra').click();
+    button('Sempre para Pessoa Exemplo').click();
     await render();
     button('+ Valor').click();
     await render();
@@ -177,6 +180,7 @@ describe('sidebar de correção (tela)', () => {
     button('Ver o que muda').click();
     await render();
     expect(el.querySelectorAll('.pv-row').length).toBe(2);
+    expect(el.querySelectorAll('.pv-row')[1].textContent).toContain('passa a ser fora da rotina');
     expect(el.querySelector('.pv-manual')?.textContent).toContain('Lazer');
 
     el.querySelector<HTMLInputElement>('.pv-manual input')!.click();
