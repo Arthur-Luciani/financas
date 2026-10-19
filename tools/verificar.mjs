@@ -23,7 +23,7 @@ export const RAIZ_DOCS = ['README.md', 'dominio.md', 'operacao.md', 'adr', 'plan
 // Os mesmos tipos do job pr-title do ci.yml (que confere o título no CI; aqui, só no hook).
 export const TIPOS_COMMIT = ['feat', 'fix', 'docs', 'refactor', 'test', 'chore', 'perf', 'build', 'ci'];
 const PREFIXOS_BRANCH = ['feat/', 'fix/', 'docs/', 'refactor/', 'test/', 'chore/', 'perf/', 'build/', 'ci/', 'claude/'];
-const PASTAS_IGNORADAS = new Set(['.git', 'node_modules', 'target', 'build', 'dist', '.angular', 'amostras']);
+const PASTAS_IGNORADAS = new Set(['.git', 'node_modules', 'target', 'build', 'dist', '.angular', 'amostras', 'worktrees']);
 const MIGRACOES = 'back/src/main/resources/db/cofre';
 const ARQUIVO_FASE = /^([A-Z]\d+)-.+\.md$/;
 const ARQUIVO_ADR = /^(\d{4})-.+\.md$/;
@@ -144,6 +144,21 @@ export function verificarRaizDocs(raiz) {
   return readdirSync(pasta).filter((n) => !RAIZ_DOCS.includes(n))
     .map((n) => achado('docs/raiz', `docs/${n}`, 1,
       `"${n}" solto na raiz de docs/; o lugar é uma das pastas (${RAIZ_DOCS.filter((r) => !r.includes('.')).join(', ')}) ou docs/README.md diz por quê`));
+}
+
+/** Marcadores de conflito de merge (`<<<<<<<` e `>>>>>>>` no começo da linha) esquecidos num .md, fora de blocos de código. */
+export function verificarConflitos(raiz) {
+  const achados = [];
+  for (const arquivo of arquivosMd(raiz)) {
+    let emCodigo = false;
+    lerTexto(join(raiz, arquivo)).split('\n').forEach((linha, i) => {
+      if (/^\s*(```|~~~)/.test(linha)) emCodigo = !emCodigo;
+      else if (!emCodigo && /^(<{7}|>{7})( |$)/.test(linha)) {
+        achados.push(achado('conflito', arquivo, i + 1, 'marcador de conflito de merge esquecido; resolva o conflito'));
+      }
+    });
+  }
+  return achados;
 }
 
 export function verificarLinks(raiz) {
@@ -567,6 +582,7 @@ function linkDeIssue(n) {
 export function verificarRepositorio(raiz) {
   return [
     ...verificarRaizDocs(raiz),
+    ...verificarConflitos(raiz),
     ...verificarAdrs(raiz),
     ...verificarPlanos(raiz),
     ...verificarLinks(raiz),
