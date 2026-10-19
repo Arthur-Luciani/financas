@@ -105,6 +105,43 @@ class AccountActivityTest {
 	}
 
 	@Test
+	void incomeAndOutflowOnTheSameDayAreNotNetted() {
+		AccountActivity activity = AccountActivity.of(corrente, List.of(opening("100.00", "2026-10-01"),
+				received("4094.53", "2026-10-06", salario), spent("296.08", "2026-10-06")), List.of(), TODAY, Map.of());
+
+		assertThat(activity.months()).extracting(MonthBook::income, MonthBook::outflow, MonthBook::closing)
+			.containsExactly(tuple(valor("4094.53"), valor("296.08"), valor("3898.45")));
+	}
+
+	@Test
+	void aReversalWithinTheMonthIsNeitherIncomeNorOutflow() {
+		Transaction estorno = umaPendente(corrente, "-23.98", date("2026-10-03"))
+			.join(umaPendente(corrente, "23.98", date("2026-10-07")), ClassificationSource.AUTO);
+
+		AccountActivity activity = AccountActivity.of(corrente,
+				List.of(opening("100.00", "2026-10-01"), spent("10.00", "2026-10-03"), estorno), List.of(), TODAY,
+				Map.of());
+
+		assertThat(activity.months()).extracting(MonthBook::income, MonthBook::outflow, MonthBook::closing)
+			.containsExactly(tuple(valor("0.00"), valor("10.00"), valor("90.00")));
+	}
+
+	@Test
+	void aReversalAcrossMonthsShowsEachSideInItsMonth() {
+		Transaction estorno = umaPendente(corrente, "-23.98", date("2026-08-31"))
+			.join(umaPendente(corrente, "23.98", date("2026-09-02")), ClassificationSource.AUTO);
+
+		AccountActivity activity = AccountActivity.of(corrente, List.of(opening("100.00", "2026-08-01"), estorno),
+				List.of(), TODAY, Map.of());
+
+		assertThat(activity.months())
+			.extracting(MonthBook::period, MonthBook::opening, MonthBook::income, MonthBook::outflow, MonthBook::closing)
+			.containsExactly(
+					tuple(YearMonth.of(2026, 8), valor("100.00"), valor("0.00"), valor("23.98"), valor("76.02")),
+					tuple(YearMonth.of(2026, 9), valor("76.02"), valor("23.98"), valor("0.00"), valor("100.00")));
+	}
+
+	@Test
 	void theCurveAndTheBookUseTheEntryDateNotTheOperationDate() {
 		Transaction bought = umaPendente(corrente, "-50.00", date("2026-08-31")).classify(mercado,
 				ClassificationSource.MANUAL);
