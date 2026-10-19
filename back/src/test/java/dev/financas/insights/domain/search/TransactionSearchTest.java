@@ -59,12 +59,18 @@ class TransactionSearchTest {
 
 	private final List<Transaction> all = List.of(bola, show, zaffari, salario, pendente, guardar);
 
-	private final Map<Long, SearchLabels> labels = Map.of(bola.id(), new SearchLabels("Futebol", "João Pereira"),
-			zaffari.id(), new SearchLabels("Zaffari", "Companhia Zaffari"), salario.id(),
-			new SearchLabels("Salário", "Empresa Ltda"));
+	private final Map<Long, SearchLabels> labels = Map.of(bola.id(), new SearchLabels("Futebol", "João Pereira", 7L),
+			zaffari.id(), new SearchLabels("Zaffari", "Companhia Zaffari", 8L), salario.id(),
+			new SearchLabels("Salário", "Empresa Ltda", null));
 
 	private TransactionSearch search(TransactionFilter filter) {
 		return TransactionSearch.of(all, filter, accounts, labels);
+	}
+
+	@Test
+	void thePayeeFilterKeepsOnlyTheTransactionsOfThatPayee() {
+		assertThat(search(new TransactionFilter(null, null, null, null, null, 7L)).transactions()).containsExactly(bola);
+		assertThat(search(new TransactionFilter(null, null, null, null, null, 99L)).transactions()).isEmpty();
 	}
 
 	@Test
@@ -89,34 +95,34 @@ class TransactionSearchTest {
 
 	@Test
 	void theCategoryIncludesItsSubcategories() {
-		assertThat(search(new TransactionFilter(null, lazer.id(), null, null, null)).transactions())
+		assertThat(search(new TransactionFilter(null, lazer.id(), null, null, null, null)).transactions())
 			.containsExactly(bola, show);
-		assertThat(search(new TransactionFilter(null, futebol.id(), null, null, null)).transactions())
+		assertThat(search(new TransactionFilter(null, futebol.id(), null, null, null, null)).transactions())
 			.containsExactly(bola);
 	}
 
 	@Test
 	void theNatureIsAnyOfTheParts() {
-		assertThat(search(new TransactionFilter(null, null, Nature.TRANSFER, null, null)).transactions())
+		assertThat(search(new TransactionFilter(null, null, Nature.TRANSFER, null, null, null)).transactions())
 			.containsExactly(guardar);
-		assertThat(search(new TransactionFilter(null, null, Nature.INCOME, null, null)).transactions())
+		assertThat(search(new TransactionFilter(null, null, Nature.INCOME, null, null, null)).transactions())
 			.containsExactly(salario);
-		assertThat(search(new TransactionFilter(null, null, Nature.PENDING, null, null)).transactions())
+		assertThat(search(new TransactionFilter(null, null, Nature.PENDING, null, null, null)).transactions())
 			.containsExactly(pendente);
 	}
 
 	@Test
 	void extraordinaryAndPendingFilter() {
-		assertThat(search(new TransactionFilter(null, null, null, true, null)).transactions()).containsExactly(show);
-		assertThat(search(new TransactionFilter(null, null, null, null, true)).transactions()).containsExactly(pendente);
-		assertThat(search(new TransactionFilter(null, null, null, false, false)).transactions())
+		assertThat(search(new TransactionFilter(null, null, null, true, null, null)).transactions()).containsExactly(show);
+		assertThat(search(new TransactionFilter(null, null, null, null, true, null)).transactions()).containsExactly(pendente);
+		assertThat(search(new TransactionFilter(null, null, null, false, false, null)).transactions())
 			.containsExactly(bola, zaffari, salario, guardar);
 	}
 
 	@Test
 	void theSpendingInViewCountsExpensesAndPendingOutflowsOnly() {
 		assertThat(search(TransactionFilter.NONE).spent()).isEqualTo(valor("292.40"));
-		assertThat(search(new TransactionFilter(null, lazer.id(), null, null, null)).spent())
+		assertThat(search(new TransactionFilter(null, lazer.id(), null, null, null, null)).spent())
 			.isEqualTo(valor("175.00"));
 	}
 }

@@ -156,6 +156,11 @@
                 <div class="actions">
                   <button class="btn btn-small" [disabled]="!changed(e, d) || busy()" (click)="save(e)">Salvar</button>
                   <button class="link-btn" (click)="close()">Cancelar</button>
+                  @if (e.id !== null && e.transactionCount > 0) {
+                    <a class="link-btn" routerLink="/transacoes" [queryParams]="{ favorecido: e.id }">
+                      Ver {{ e.transactionCount === 1 ? 'a transação' : 'as ' + e.transactionCount + ' transações' }} →
+                    </a>
+                  }
                 </div>
               </div>
 

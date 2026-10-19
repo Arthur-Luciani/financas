@@ -68,6 +68,9 @@ public record TransactionSearch(List<Transaction> transactions, BigDecimal spent
 			.noneMatch(counter -> inCategory(accounts.get(counter.account().id()), filter.categoryId()))) {
 			return false;
 		}
+		if (filter.payeeId() != null && (labels == null || !filter.payeeId().equals(labels.payeeId()))) {
+			return false;
+		}
 		return query == null || textOf(tx, labels).contains(query);
 	}
 

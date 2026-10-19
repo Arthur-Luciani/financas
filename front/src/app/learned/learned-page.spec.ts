@@ -180,6 +180,15 @@ describe('O que o Cofre aprendeu', () => {
     expect(item('Primor').textContent).toContain('Favorecido é Primor');
   });
 
+  it('o favorecido aberto liga às transações dele', async () => {
+    await open();
+    const aurora = toggle('Aurora');
+    const link = aurora.querySelector<HTMLAnchorElement>('a[href^="/transacoes"]')!;
+
+    expect(link.getAttribute('href')).toMatch(/^\/transacoes\?favorecido=\d+$/);
+    expect(link.textContent).toMatch(/Ver (a transação|as \d+ transações)/);
+  });
+
   it('o link leva a todas as regras, na ordem em que valem', async () => {
     await open();
     const link = el.querySelector<HTMLAnchorElement>('a[href="/aprendido/regras"]')!;

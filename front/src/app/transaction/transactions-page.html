@@ -1,6 +1,8 @@
 <div class="page">
   <app-page-header title="Transações">
-    <app-month-switcher pageActions base="/transacoes" [current]="month()" />
+    @if (payeeId() === null) {
+      <app-month-switcher pageActions base="/transacoes" [current]="month()" />
+    }
   </app-page-header>
 
   <div class="search">
@@ -25,6 +27,16 @@
       </optgroup>
     </select>
   </div>
+
+  @if (payeeId() !== null) {
+    <div class="payee-filter">
+      <span class="payee-chip">
+        Favorecido: <b>{{ payeeLabel() }}</b>
+        <button class="payee-clear" aria-label="Tirar o filtro de favorecido" (click)="clearPayee()">×</button>
+      </span>
+      <span class="muted">todas as datas</span>
+    </div>
+  }
 
   <div class="bar">
     <app-chips [options]="filters" [(value)]="filter" />
