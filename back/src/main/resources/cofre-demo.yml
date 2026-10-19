@@ -1,0 +1,19 @@
+# Perfil `demo` (--spring.profiles.active=demo; ADR-0024): o mesmo jar, com dados fictícios. O isolamento
+# de verdade (banco, Pluggy, credenciais) é forçado pelo DemoEnvironment, por cima de tudo; aqui ficam a
+# porta e a pasta da demonstração.
+server:
+  # A faixa do Cofre no Domus (ADR-0025): 7320 o instalado, 7321 a demonstração, 8081 o desenvolvimento.
+  port: 7321
+  address: 127.0.0.1
+
+cofre:
+  demo:
+    # Só os cofre-demo-*.db e o backups/ desta pasta são apagados a cada subida. Nunca ~/.financas nem
+    # C:\ProgramData\Domus (o DemoEnvironment recusa).
+    dir: "${java.io.tmpdir}/cofre-demo"
+    # Outras pastas de dados reais a proteger, separadas por vírgula (além das duas acima).
+    protected-dirs: ""
+
+spring:
+  application:
+    name: cofre-demo

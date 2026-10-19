@@ -11,6 +11,7 @@ import { TodoItem } from './overview/todo';
 import { formatDateTime } from './shared/format';
 import { PrivacyToggle } from './shared/privacy';
 import { ToastHost } from './shared/toast';
+import { AppMode } from './system/app-mode';
 import { UpdateNotice } from './system/update-notice';
 import { UpdatePanel } from './system/update-panel';
 import { UpdateStore } from './system/update-store';
@@ -42,6 +43,7 @@ export class App {
   protected readonly overview = inject(OverviewStore);
   protected readonly syncService = inject(SyncService);
   private readonly update = inject(UpdateStore);
+  protected readonly mode = inject(AppMode);
 
   protected readonly immersive = signal(false);
 
@@ -54,6 +56,7 @@ export class App {
     inject(AccountStore).ensureLoaded();
     this.overview.refresh();
     this.update.start();
+    this.mode.load();
     this.router.events
       .pipe(
         filter((e) => e instanceof NavigationEnd),

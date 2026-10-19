@@ -29,7 +29,8 @@ class DataSourceConfigTest {
 	void createsTheFolderAndOpensSqliteWithWalForeignKeysAndBusyTimeout() throws Exception {
 		Path db = dir.resolve("dados").resolve("cofre.db");
 
-		DataSource dataSource = new DataSourceConfig().dataSource(new CofreDataProperties(db.toString()));
+		DataSource dataSource = new DataSourceConfig().dataSource(new CofreDataProperties(db.toString()),
+				new org.springframework.mock.env.MockEnvironment());
 
 		try (Connection c = dataSource.getConnection()) {
 			assertThat(pragma(c, "journal_mode")).isEqualTo("wal");

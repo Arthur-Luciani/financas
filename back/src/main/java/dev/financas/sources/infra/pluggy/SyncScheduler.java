@@ -18,11 +18,13 @@ import dev.financas.sources.application.sync.SyncResult;
  * uma vez por dia; o item não aceita atualização pedida).
  *
  * Na primeira vez, cria a conexão com o item do arquivo de credenciais, se ainda não existe.
- * Desligada por {@code cofre.pluggy.sync.enabled=false} (os testes).
+ * Desligada por {@code cofre.pluggy.sync.enabled=false} (os testes) ou junto com a fonte, por
+ * {@code cofre.pluggy.enabled=false} (o perfil {@code demo}).
  */
 @Configuration
 @EnableScheduling
-@ConditionalOnProperty(prefix = "cofre.pluggy.sync", name = "enabled", havingValue = "true", matchIfMissing = true)
+@ConditionalOnProperty(name = { "cofre.pluggy.enabled", "cofre.pluggy.sync.enabled" }, havingValue = "true",
+		matchIfMissing = true)
 public class SyncScheduler {
 
 	private static final Logger log = LoggerFactory.getLogger(SyncScheduler.class);

@@ -7,6 +7,10 @@
   "servico": "cofre",
   "porta": 7320,
   "portaEnsaio": 7329,
+  "portasExtras": [7321],
+  "atalhosExtras": [
+    { "nome": "Demonstração", "script": "demo.ps1" }
+  ],
   "runtime": "java",
   "artefato": "cofre.jar",
   "health": "/api/health",

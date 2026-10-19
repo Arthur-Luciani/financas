@@ -1,3 +1,6 @@
+@if (mode.demo()) {
+  <div class="demo-banner" role="status">Demonstração: dados fictícios</div>
+}
 @if (immersive()) {
   <router-outlet />
 } @else {
@@ -5,7 +8,7 @@
     <aside class="sidebar">
       <div class="brand-row">
         <a class="brand" routerLink="/inicio" aria-label="Cofre">
-          <span class="lock"><span class="lock-hole"></span><span class="lock-stem"></span></span>
+          <span class="lock" [class.lock-demo]="mode.demo()"><span class="lock-hole"></span><span class="lock-stem"></span></span>
           <span class="brand-name">COFRE</span>
         </a>
         <app-privacy-toggle />

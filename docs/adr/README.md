@@ -37,7 +37,7 @@ ADR novo: o próximo número, o cabeçalho com o status, e esta tabela atualizad
 | [0021](0021-inicio-do-historico.md) | Início do histórico escolhido pelo usuário | Aceito |
 | [0022](0022-corte-e-migracao-do-app-antigo.md) | Corte para o Cofre e migração do cadastro do app antigo | Aceito |
 | [0023](0023-cofre-no-celular-pwa-pelo-tailscale.md) | O Cofre no celular: PWA pelo Tailscale, sem login | Proposto |
-| [0024](0024-modo-demonstracao.md) | Modo demonstração, isolado e com dados fictícios | Proposto |
+| [0024](0024-modo-demonstracao.md) | Modo demonstração, isolado e com dados fictícios | Aceito |
 | [0025](0025-servico-instalador-e-atualizacao.md) | O Cofre como serviço do Windows, com instalador, bandeja e atualização pelo app | Aceito |
 | [0026](0026-issues-como-origem-do-trabalho.md) | Issues como origem do trabalho, planos como detalhe | Aceito |
 | [0027](0027-navegacao-historia-e-vocabulario.md) | Navegação por tipos de tela, a história do Cofre e o vocabulário da interface | Aceito |

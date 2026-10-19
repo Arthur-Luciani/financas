@@ -208,6 +208,30 @@ instalação), apaga o registro em `ProgramData\Domus\apps`, os atalhos, a bande
 as credenciais, os backups e os logs); o padrão é manter. O Tailscale nunca é removido (outros apps
 usam).
 
+## Demonstração
+
+O perfil `demo` do mesmo jar (ADR-0024), para mostrar o Cofre sem os dados reais. Sobe na **7321**, só em
+`127.0.0.1`, com um banco descartável em `%TEMP%\cofre-demo` (um `cofre-demo-<instante>.db` novo a cada
+subida; os das subidas anteriores e o `backups\` daquela pasta são apagados, mais nada).
+
+- **Abrir:** o atalho **Cofre · Demonstração** do Menu Iniciar, ou o item de mesmo nome na bandeja. Ele
+  roda `C:\Program Files\Domus\Cofre\setup\demo.ps1` **como o usuário** (nunca como o serviço), com o
+  `java.exe` do runtime da versão no ar. O script confere que a 7321 está livre, sobe a demo, espera o
+  `/api/health` dizer `demo: true` e abre `msedge --inprivate http://localhost:7321/`. Fechar a janela do
+  script encerra a demonstração.
+- **No desenvolvimento:** `.\deploy\demo.ps1 -Jar back\target\financas.jar` (usa o `JAVA_HOME` ou o `java`
+  do PATH).
+- **O que fica isolado:** o banco (forçado para a pasta da demo por cima de variáveis e linha de comando; a
+  guarda recusa um caminho fora dela, dentro de `~/.financas` ou de `C:\ProgramData\Domus`), o Pluggy e o
+  agendador (desligados; as credenciais, vazias), a atualização pelo app e o backup diário (desligados) e a
+  migração do app antigo (a demo recusa subir com ela configurada). O `demo.ps1` ainda tira `PLUGGY_*` e
+  `COFRE_*` do ambiente. O `DemoIsolationProcessTest` prova isso subindo o app num processo filho.
+- **Mostrar com segurança:** a demo mostra a faixa "Demonstração: dados fictícios" e o título "Cofre ·
+  Demonstração". Compartilhe **a janela** da demo, não a tela inteira. Não compartilhe a janela do console
+  do Cofre real (ela mostra o caminho do banco).
+- **Porta ocupada:** o script diz quem usa a 7321 (nome e PID). Uma demo anterior ainda aberta é o caso comum.
+- **Rede local e celular:** não nesta fase (D3). A demo nunca passa pelo `tailscale serve`.
+
 ## Portas (faixa do Domus)
 
 O Windows não reserva porta para um app comum; a reserva é esta convenção (ADR-0025, item 11). Cada

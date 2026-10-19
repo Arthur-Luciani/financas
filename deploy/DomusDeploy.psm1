@@ -113,6 +113,22 @@ function Assert-DomusManifest {
     foreach ($name in 'origem', 'arquivos', 'guardarEm') {
         if ($null -eq (Get-DomusField $Manifest.primeiraInstalacao $name)) { throw "Manifesto: primeiraInstalacao sem '$name'." }
     }
+    foreach ($port in @(Get-DomusField $Manifest 'portasExtras')) {
+        if ($null -eq $port) { continue }
+        if ([int]$port -lt $script:PortMin -or [int]$port -gt $script:PortMax) {
+            throw "Manifesto: portasExtras $port fora da faixa do Domus ($($script:PortMin)–$($script:PortMax))."
+        }
+        if ([int]$port -eq [int]$Manifest.porta -or [int]$port -eq [int]$Manifest.portaEnsaio) {
+            throw "Manifesto: portasExtras $port repete a porta do app ou a de ensaio."
+        }
+    }
+    foreach ($shortcut in @(Get-DomusField $Manifest 'atalhosExtras')) {
+        if ($null -eq $shortcut) { continue }
+        if ([string]::IsNullOrWhiteSpace("$(Get-DomusField $shortcut 'nome')")) { throw "Manifesto: atalhosExtras sem 'nome'." }
+        if ("$(Get-DomusField $shortcut 'script')" -notmatch '^[\w.-]+\.ps1$') {
+            throw "Manifesto: atalhosExtras.script precisa ser o nome de um arquivo .ps1 (sem pasta), ao lado do manifesto."
+        }
+    }
     $update = Get-DomusField $Manifest 'atualizacao'
     if ($null -ne $update) {
         if ("$(Get-DomusField $update 'repositorio')" -notmatch '^[\w.-]+/[\w.-]+$') {
@@ -633,7 +649,22 @@ function Register-DomusApp {
             url          = "http://localhost:$($Layout.Port)/"
             tailnet      = $(if ($TailnetUrl) { $TailnetUrl } else { $null })
             atualizacao  = $(Get-DomusUpdateRegistration -Layout $Layout -Manifest $Manifest)
+            atalhos      = $(Get-DomusShortcutsRegistration -Layout $Layout -Manifest $Manifest)
             atualizadoEm = (Get-Date).ToString('o')
+        })
+}
+
+function Get-DomusShortcutsRegistration {
+    <# Para a bandeja: os atalhos extras do manifesto ("<App> · <nome>" e o script em setup\), ou $null se não há. #>
+    param([Parameter(Mandatory)]$Layout, [Parameter(Mandatory)]$Manifest)
+    $shortcuts = @(Get-DomusField $Manifest 'atalhosExtras' | Where-Object { $null -ne $_ })
+    if ($shortcuts.Count -eq 0) { return $null }
+    # a vírgula protege a lista de um item só de ser desenrolada (viraria um objeto no JSON)
+    return , @($shortcuts | ForEach-Object {
+            [pscustomobject][ordered]@{
+                nome   = "$($Manifest.nome) · $($_.nome)"
+                script = Join-DomusPath $Layout.Setup $_.script
+            }
         })
 }
 
@@ -1125,6 +1156,10 @@ function New-DomusInnoDefines {
         # vazio: o app não atualiza pelo app (sem a tela do token)
         AppRepository  = "$(Get-DomusField (Get-DomusField $Manifest 'atualizacao') 'repositorio')"
     }
+    # o atalho extra do Menu Iniciar (o primeiro de atalhosExtras); vazio: o app não tem
+    $shortcut = @(Get-DomusField $Manifest 'atalhosExtras' | Where-Object { $null -ne $_ }) | Select-Object -First 1
+    $defines.AppShortcutName = $(if ($shortcut) { "$($Manifest.nome) · $($shortcut.nome)" } else { '' })
+    $defines.AppShortcutScript = $(if ($shortcut) { "$($shortcut.script)" } else { '' })
     $lines = @('; Gerado pelo installer\build.ps1 a partir do deploy\app.json: não edite.')
     foreach ($key in $defines.Keys) { $lines += "#define $key $(ConvertTo-DomusInnoString "$($defines[$key])")" }
     return ($lines -join "`r`n") + "`r`n"

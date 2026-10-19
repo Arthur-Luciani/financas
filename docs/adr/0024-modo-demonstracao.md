@@ -1,11 +1,11 @@
 ---
-status: proposto
+status: aceito
 ---
 
 # ADR-0024: Modo demonstração, isolado e com dados fictícios
 
 ## Status
-Proposto (2026-10-12). O plano está em `docs/plan/demo/` (fases D1 a D3). Não muda nenhuma decisão
+Aceito (proposto em 2026-10-12; aceito e aplicado a partir da D1 em 2026-10-19, ver os ajustes abaixo). O plano está em `docs/plan/demo/` (fases D1 a D3). Não muda nenhuma decisão
 anterior; usa a fonte separada do domínio do ADR-0014 (item 8), a sincronização do ADR-0018 e o
 histórico do ADR-0016. Segue o padrão Domus do
 [ADR-0025](0025-servico-instalador-e-atualizacao.md) (o Cofre instalado, executado antes): a porta da
@@ -137,6 +137,26 @@ faixa, não há como distinguir de longe a demo do Cofre real.
   (são dados fictícios); o Cofre real continua só no `localhost`.
 - O PWA do celular (ADR-0023) e a demo moram em origens diferentes (7320 pelo tailnet × 7321 local): o service worker e o `localStorage` de um não enxergam os do outro. O service worker
   não pode guardar respostas de `/api`, e a demo não deve se oferecer para instalar como "Cofre".
+
+## Ajustes da D1 (2026-10-19)
+O que a aplicação mudou ou acrescentou ao que está acima:
+
+- O `DemoEnvironment` é registrado no `META-INF/spring.factories` (o Boot 4 lê o `EnvironmentPostProcessor`
+  de lá), roda por último (depois do `cofre-demo.yml`) e, além do banco e do Pluggy, também força desligadas a
+  atualização pelo app (com o token e a pasta de estado dentro da pasta da demo) e o backup diário.
+- A recusa vale também quando uma pasta protegida está **dentro** da pasta da demo (o `user.home` ou o
+  `ProgramData` inteiros como `cofre.demo.dir`), além de a pasta da demo estar dentro de uma protegida.
+- A guarda do `DataSourceConfig` (`DemoDatabaseGuard`) repete a conta com os caminhos já resolvidos
+  (links e `..`), como segunda camada.
+- O `demo.ps1` roda o Java **no próprio console** (fechar a janela encerra a demo) em vez de numa janela
+  minimizada à parte.
+- O motor do Domus aprendeu dois campos genéricos do manifesto, `portasExtras` (validadas na faixa do Domus)
+  e `atalhosExtras` (`nome` + `script`); o registro em `apps\<id>.json` ganhou `atalhos`, de onde a bandeja
+  monta os itens. O motor continua sem saber o que é uma demo. O instalador **não** confere se a 7321 está
+  livre: quem confere é o `demo.ps1`, na hora de abrir (uma demo aberta durante uma atualização não pode
+  travá-la).
+- A regra de arquitetura enumera quem lê `System.getProperty`/`getenv`: `CofreDataProperties`,
+  `PluggyProperties`, o pacote `boot.infra.demo` e o `SchtasksUpdateLauncher` (só o `native.encoding`).
 
 ## Referências
 - `docs/plan/demo/README.md` (estudo, opções e perguntas em aberto) e as fases D1 a D3.

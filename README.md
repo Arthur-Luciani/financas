@@ -153,6 +153,22 @@ npm install
 npm start          # http://localhost:4200, com proxy de /api para :8081
 ```
 
+### Demonstração
+
+Para mostrar o Cofre sem mostrar os seus dados (ADR-0024): o mesmo jar no perfil `demo`, na porta
+**7321**, com um banco descartável fora de `~/.financas` e de `C:\ProgramData\Domus`, sem o Pluggy e sem
+as credenciais. Com o Cofre instalado, abra o atalho **Cofre · Demonstração** do Menu Iniciar (ou o item
+da bandeja); no desenvolvimento:
+
+```powershell
+.\deploy\demo.ps1 -Jar back\target\financas.jar     # http://localhost:7321, em janela InPrivate do Edge
+cd front; npm run start:demo                         # o front em dev contra a demo (4201, proxy para a 7321)
+```
+
+Nesta fase a demonstração sobe vazia, com a faixa "Demonstração: dados fictícios"; os dados fictícios vêm na
+D2. Ao mostrar a alguém, compartilhe **a janela** da demo, não a tela (o Cofre real pode estar aberto ao
+lado).
+
 ## Testes
 
 - **Domínio** em TDD, sem Spring nem mocks; invariantes com **jqwik** (`@Property`): toda
