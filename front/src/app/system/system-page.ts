@@ -32,13 +32,25 @@ export type SystemSection = (typeof SYSTEM_SECTIONS)[number]['id'];
 export class SystemPage {
   protected readonly sections = SYSTEM_SECTIONS;
 
+  private readonly injector = inject(Injector);
+
   constructor() {
-    const injector = inject(Injector);
+    let previous: string | null = null;
     inject(ActivatedRoute)
       .fragment.pipe(takeUntilDestroyed())
       .subscribe((fragment) => {
-        if (!fragment) return;
-        afterNextRender(() => document.getElementById(fragment)?.scrollIntoView({ block: 'start' }), { injector });
+        if (fragment) {
+          afterNextRender(() => this.scrollTo(fragment), { injector: this.injector });
+        } else if (previous) {
+          // a engrenagem, de dentro de uma seção: volta ao começo da página
+          window.scrollTo({ top: 0 });
+        }
+        previous = fragment;
       });
+  }
+
+  /** Rola até a seção; o atalho chama também quando a URL já tem o fragmento (o roteador não navega de novo). */
+  protected scrollTo(section: string): void {
+    document.getElementById(section)?.scrollIntoView({ block: 'start' });
   }
 }

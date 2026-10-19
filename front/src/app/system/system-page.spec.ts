@@ -64,6 +64,28 @@ describe('página Sistema', () => {
     expect(scrolled.map((s) => s.id)).toEqual(['versao']);
   });
 
+  it('o atalho da seção em que já se está rola de novo até ela', async () => {
+    await harness.navigateByUrl('/sistema#conexao');
+    await harness.fixture.whenStable();
+    scrolled = [];
+
+    (harness.routeNativeElement!.querySelector('nav.shortcuts a[href="/sistema#conexao"]') as HTMLAnchorElement).click();
+    await harness.fixture.whenStable();
+
+    expect(scrolled.map((s) => s.id)).toEqual(['conexao']);
+  });
+
+  it('saindo de uma seção para /sistema, volta ao topo', async () => {
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+    await harness.navigateByUrl('/sistema#versao');
+    await harness.fixture.whenStable();
+
+    await harness.navigateByUrl('/sistema');
+    await harness.fixture.whenStable();
+
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0 });
+  });
+
   it('sem fragmento, fica no topo', async () => {
     await harness.navigateByUrl('/sistema');
     await harness.fixture.whenStable();

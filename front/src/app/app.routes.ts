@@ -6,7 +6,7 @@ import { AccountPage } from './account/account-page';
 import { PayeesPage } from './payee/payees-page';
 import { RecurringPage } from './recurring/recurring-page';
 import { ReviewPage } from './review/review-page';
-import { SystemSection } from './system/system-page';
+import type { SystemSection } from './system/system-page';
 import { MonthPage } from './transaction/month-page';
 import { TransactionsPage } from './transaction/transactions-page';
 
