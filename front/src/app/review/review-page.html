@@ -215,7 +215,7 @@
           @if (rememberMode() === 'payee') {
             Vou lembrar: nos próximos meses, {{ item.payeeName ?? item.name }} já vem classificado.
             @if (titleEdited()) {
-              O nome vira o apelido do favorecido.
+              O favorecido passa a ter este nome.
             }
           } @else if (rememberMode() === 'amount') {
             Vou lembrar só quando for {{ brl(amountOf(item.transaction)) }} para {{ item.payeeName ?? item.name }}{{ titleEdited() ? ', com este nome' : '' }};

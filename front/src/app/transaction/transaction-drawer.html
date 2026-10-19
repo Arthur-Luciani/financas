@@ -327,7 +327,7 @@
                       @if (hasCondition()) {
                         <div class="then">Nome <span class="arrow">→</span> <b>{{ ruleTitle() ?? payeeName() }}</b></div>
                       } @else {
-                        <div class="then">Apelido <span class="arrow">→</span> <b>{{ d.name.trim() || reportedName() }}</b></div>
+                        <div class="then">Nome <span class="arrow">→</span> <b>{{ d.name.trim() || reportedName() }}</b></div>
                       }
                       <div class="then">Categoria <span class="arrow">→</span> <b>{{ accounts.categoryLabel(d.accountId) }}</b></div>
                       @if (hasCondition() && d.extraordinary) {
