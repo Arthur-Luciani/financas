@@ -1,5 +1,31 @@
 # Changelog
 
+## [1.4.0](https://github.com/Arthur-Luciani/financas/compare/v1.3.0...v1.4.0) (2026-10-19)
+
+
+### Features
+
+* "apelido" vira "nome" na interface ([#101](https://github.com/Arthur-Luciani/financas/issues/101)) ([8ba56a1](https://github.com/Arthur-Luciani/financas/commit/8ba56a1d41b0dbb8b73489561c90f234ce3670ab)), closes [#92](https://github.com/Arthur-Luciani/financas/issues/92)
+* menu por tipos de tela e o Sistema numa página (N1) ([#90](https://github.com/Arthur-Luciani/financas/issues/90)) ([4b759c4](https://github.com/Arthur-Luciani/financas/commit/4b759c44b7e3c4b44051a60a3f71bf4db0c6a5c3))
+* o Início conta o ciclo da última sincronização (N3) ([#105](https://github.com/Arthur-Luciani/financas/issues/105)) ([342a2bd](https://github.com/Arthur-Luciani/financas/commit/342a2bd857afb553c52663c49e6102fda3323429)), closes [#86](https://github.com/Arthur-Luciani/financas/issues/86)
+* O que o Cofre aprendeu junta Favorecidos e Regras (N4) ([#107](https://github.com/Arthur-Luciani/financas/issues/107)) ([370321e](https://github.com/Arthur-Luciani/financas/commit/370321eeb0c8ba1bf926de7eac3f43de490ec0f7))
+* **sistema:** mostra a pasta dos dados e o caminho real do pluggy.properties ([#99](https://github.com/Arthur-Luciani/financas/issues/99)) ([8474a8d](https://github.com/Arthur-Luciani/financas/commit/8474a8d2eadb2047e3e31d077de3fa88909bd3bb)), closes [#89](https://github.com/Arthur-Luciani/financas/issues/89)
+* Transações filtradas por favorecido, com o link em O que o Cofre aprendeu ([#106](https://github.com/Arthur-Luciani/financas/issues/106)) ([#116](https://github.com/Arthur-Luciani/financas/issues/116)) ([5be0301](https://github.com/Arthur-Luciani/financas/commit/5be0301d3ae1caa80124dcd64b1fb198df3f83a5))
+* vocabulário da interface e leads de uma frase (N2) ([#94](https://github.com/Arthur-Luciani/financas/issues/94)) ([cc450d8](https://github.com/Arthur-Luciani/financas/commit/cc450d8801d470013ca6e07cc47e28e2c19514a8)), closes [#85](https://github.com/Arthur-Luciani/financas/issues/85)
+
+
+### Bug Fixes
+
+* as ações de Categorias não alargam a página no celular ([#109](https://github.com/Arthur-Luciani/financas/issues/109)) ([2baeb73](https://github.com/Arthur-Luciani/financas/commit/2baeb73580aced929ded7d51c9f6d255265d5a97)), closes [#93](https://github.com/Arthur-Luciani/financas/issues/93)
+* aviso sem credencial cita o arquivo do Pluggy que o back lê ([#103](https://github.com/Arthur-Luciani/financas/issues/103)) ([eca369d](https://github.com/Arthur-Luciani/financas/commit/eca369dacfdddaf9275b2ddaf97c18cfdc6ad78f)), closes [#98](https://github.com/Arthur-Luciani/financas/issues/98)
+* entrada e saída do mesmo dia não se anulam no livro da Conta ([#97](https://github.com/Arthur-Luciani/financas/issues/97)) ([58b9406](https://github.com/Arthur-Luciani/financas/commit/58b94069b875a3ffd40351759ec2c9f002821c83)), closes [#96](https://github.com/Arthur-Luciani/financas/issues/96)
+* o aviso da Revisar cita o nome informado quando o nome do favorecido sai ([#111](https://github.com/Arthur-Luciani/financas/issues/111)) ([#118](https://github.com/Arthur-Luciani/financas/issues/118)) ([e0cb6e5](https://github.com/Arthur-Luciani/financas/commit/e0cb6e5089a37bc9d3a1135c7ccf37a099f5f639))
+* o aviso de "Sempre para" com o nome apagado cita o nome informado ([#112](https://github.com/Arthur-Luciani/financas/issues/112)) ([f38af26](https://github.com/Arthur-Luciani/financas/commit/f38af264b72cd8a49b08d1cf001b844e29be0d02)), closes [#100](https://github.com/Arthur-Luciani/financas/issues/100)
+* o aviso sem credencial só pede reiniciar para as variáveis de ambiente ([#102](https://github.com/Arthur-Luciani/financas/issues/102)) ([#113](https://github.com/Arthur-Luciani/financas/issues/113)) ([924879e](https://github.com/Arthur-Luciani/financas/commit/924879e1ad37476080d506964333eb75e3921e45))
+* o balão da dica fica inteiro na tela e não alarga a página no celular ([#108](https://github.com/Arthur-Luciani/financas/issues/108)) ([#117](https://github.com/Arthur-Luciani/financas/issues/117)) ([a46d1c4](https://github.com/Arthur-Luciani/financas/commit/a46d1c46964f36f268a62a3c940d6cf09f99480e))
+* resolve os marcadores de conflito do dominio.md e o verificador passa a recusá-los ([#119](https://github.com/Arthur-Luciani/financas/issues/119)) ([746a7ea](https://github.com/Arthur-Luciani/financas/commit/746a7ea4633d4375b1e2eaeda6ba228cf031169c))
+* Sempre para num favorecido genérico avisa antes e salva só desta vez ([#104](https://github.com/Arthur-Luciani/financas/issues/104)) ([#114](https://github.com/Arthur-Luciani/financas/issues/114)) ([0e4587b](https://github.com/Arthur-Luciani/financas/commit/0e4587b94177a8d90ce7e228c38378bc7f9ffd7d))
+
 ## [1.3.0](https://github.com/Arthur-Luciani/financas/compare/v1.2.0...v1.3.0) (2026-10-16)
 
 
