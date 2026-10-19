@@ -41,3 +41,4 @@ ADR novo: o próximo número, o cabeçalho com o status, e esta tabela atualizad
 | [0025](0025-servico-instalador-e-atualizacao.md) | O Cofre como serviço do Windows, com instalador, bandeja e atualização pelo app | Aceito |
 | [0026](0026-issues-como-origem-do-trabalho.md) | Issues como origem do trabalho, planos como detalhe | Aceito |
 | [0027](0027-navegacao-historia-e-vocabulario.md) | Navegação por tipos de tela, a história do Cofre e o vocabulário da interface | Aceito |
+| [0028](0028-demonstracao-como-componente.md) | A demonstração como componente do app, ligada e desligada pela bandeja | Proposto |

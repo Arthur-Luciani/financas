@@ -15,6 +15,7 @@ sessões: [prompt-de-sessao.md](prompt-de-sessao.md).
 | O Cofre no celular: PWA pelo Tailscale (ADR-0023) | [#23](https://github.com/Arthur-Luciani/financas/issues/23) | [mobile/](mobile/README.md) | instalação (I1, I2) | ⬜ |
 | Modo demonstração (ADR-0024) | [#24](https://github.com/Arthur-Luciani/financas/issues/24) | [demo/](demo/README.md) | instalação (I2) | ⬜ |
 | Navegação por tipos de tela, a história do Cofre e o vocabulário (ADR-0027) | [#83](https://github.com/Arthur-Luciani/financas/issues/83) | [navegacao/](navegacao/README.md) | — | ✅ |
+| A demonstração como componente, ligada e desligada pela bandeja (ADR-0028) | [#133](https://github.com/Arthur-Luciani/financas/issues/133) | [demo-componente/](demo-componente/README.md) | demonstração (D2), instalação | ⬜ |
 
 Legenda: ⬜ não iniciado · 🟡 em andamento · ✅ concluído · ⛔ bloqueado
 
@@ -24,6 +25,7 @@ flowchart LR
     I --> M[Celular M1–M4]
     I --> D[Demonstração D1–D3]
     N[Navegação N1–N4] --> M
+    D --> B[Demo como componente B1–B3]
 ```
 
 O resto do backlog (bugs, melhorias, ideias) está só nas

@@ -39,7 +39,9 @@ flowchart LR
 ```
 
 Ao fim da D2 a demonstração está pronta para o uso principal (mostrar na própria máquina). A D3 é
-opcional.
+opcional. Como a demo é aberta e instalada muda no plano [demo-componente](../demo-componente/README.md)
+(épico #133, [ADR-0028](../../adr/0028-demonstracao-como-componente.md)); a D3 fica `esperando-uso` e vira uma opção
+daquela bandeja.
 
 ---
 
