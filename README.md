@@ -165,9 +165,30 @@ da bandeja); no desenvolvimento:
 cd front; npm run start:demo                         # o front em dev contra a demo (4201, proxy para a 7321)
 ```
 
-Nesta fase a demonstração sobe vazia, com a faixa "Demonstração: dados fictícios"; os dados fictícios vêm na
-D2. Ao mostrar a alguém, compartilhe **a janela** da demo, não a tela (o Cofre real pode estar aberto ao
-lado).
+A demo sobe já com sete meses de uma pessoa inventada (Marina, no "Banco Aurora"): seis meses fechados mais o
+corrente, com salário, aluguel, contas, assinaturas, mercado, restaurantes, transporte, uma compra estornada, um
+reembolso de amigo, extraordinários, regras, favorecidos e saídas em "A classificar" para a Revisão. Os nomes
+(pessoa, banco, lojas, empresas) são todos inventados e os CPF e CNPJ têm o dígito verificador errado de
+propósito. Tudo é calculado a partir de hoje (as datas acompanham o calendário) e passa pelo caminho de verdade:
+a fonte de demonstração entrega o JSON no formato do Pluggy, a sincronização concilia, o cadastro entra num lote
+"Dados da demonstração" e a classificação roda ao fim dele. Cada subida cria um banco novo; para recomeçar,
+feche e abra de novo.
+
+Um roteiro curto para mostrar (nesta ordem, porque o passo 8 só funciona antes do 7):
+
+1. **Mês**: o gasto por categoria, o que entrou e "Sobrou"; troque de mês para ver os seis fechados.
+2. **Revisão**: as saídas em "A classificar" do mês; classifique uma e marque "lembrar" para ver a regra nascer.
+3. **A sidebar e "Como veio do banco"**: abra uma transação para ver o JSON, o meio e a contraparte.
+4. **Regras** e **Favorecidos**: a prévia de uma regra antes de salvar.
+5. **Recorrentes**: o aluguel, as assinaturas e a academia.
+6. **Tendências**: a média dos seis meses fechados por categoria.
+7. **Atividade**: o lote "Dados da demonstração" e as edições. Desfazer o lote devolve tudo a "A classificar"
+   (não dá para refazer por enquanto, #131; recomece fechando e abrindo a demo).
+8. **Fontes → Sincronizar agora**: chegam as compras de hoje e os pendentes de ontem e de hoje voltam
+   efetivados, com a classificação que já tinham. Depois disso o lote da demonstração não se desfaz mais (as
+   categorias já têm lançamentos que a sincronização classificou), e sincronizar de novo não muda nada.
+
+Ao mostrar a alguém, compartilhe **a janela** da demo, não a tela (o Cofre real pode estar aberto ao lado).
 
 ## Testes
 

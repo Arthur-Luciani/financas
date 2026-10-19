@@ -1,6 +1,8 @@
 package dev.financas;
 
 import static com.tngtech.archunit.base.DescribedPredicate.describe;
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAPackage;
+import static com.tngtech.archunit.core.domain.properties.HasName.Predicates.name;
 import static com.tngtech.archunit.core.domain.JavaCall.Predicates.target;
 import static com.tngtech.archunit.core.domain.properties.HasName.Predicates.nameMatching;
 import static com.tngtech.archunit.core.domain.properties.HasOwner.Predicates.With.owner;
@@ -8,6 +10,7 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
 import java.util.List;
 
+import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
@@ -83,12 +86,15 @@ class ArchitectureTest {
 		.allowEmptyShould(true)
 		.because("quem lê o user.home e o ambiente fica enumerado: o isolamento da demonstração depende disso");
 
+	/*
+	 * O PluggyTranslator é a exceção: só traduz JSON, sem rede, credencial nem arquivo, e a fonte da demonstração o
+	 * usa para entregar a vida fictícia no formato do Pluggy (D2).
+	 */
 	@ArchTest
 	static final ArchRule demoNeverTouchesRealDataOrPluggy = noClasses().that()
 		.resideInAPackage("..demo..")
 		.should()
-		.dependOnClassesThat()
-		.haveSimpleNameStartingWith("Pluggy")
+		.dependOnClassesThat(resideInAPackage("..pluggy..").and(DescribedPredicate.not(name("dev.financas.sources.infra.pluggy.PluggyTranslator"))))
 		.orShould()
 		.dependOnClassesThat()
 		.resideInAPackage("..migration..")
@@ -97,6 +103,21 @@ class ArchitectureTest {
 		.haveFullyQualifiedName("dev.financas.boot.infra.config.DatabaseBackup")
 		.allowEmptyShould(true)
 		.because("a demonstração não tem caminho até o Pluggy, o app antigo nem o backup dos dados reais");
+
+	@ArchTest
+	static final ArchRule demoSeedsOnlyThroughUseCases = noClasses().that()
+		.resideInAPackage("..demo..")
+		.should()
+		.dependOnClassesThat()
+		.haveSimpleNameEndingWith("Repository")
+		.orShould()
+		.dependOnClassesThat()
+		.haveFullyQualifiedName("org.springframework.jdbc.core.simple.JdbcClient")
+		.orShould()
+		.dependOnClassesThat()
+		.haveFullyQualifiedName("org.springframework.jdbc.core.JdbcTemplate")
+		.allowEmptyShould(true)
+		.because("a demonstração passa pelos casos de uso de sempre (lotes, soma zero, histórico), nunca por SQL");
 
 	/** O contexto só pode depender dos contextos permitidos; {@code boot} monta tudo e ninguém depende dele. */
 	private static ArchRule contextMayOnlyUse(String context, String... allowed) {

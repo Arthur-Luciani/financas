@@ -27,7 +27,7 @@ com o JDK fixo e o `fix` à parte do `127.0.0.1` saíram do plano.
 | Fase | Arquivo | Issue | Depende de | Status |
 |---|---|---|---|---|
 | D1 Perfil `demo` isolado | [D1-perfil-isolado.md](D1-perfil-isolado.md) | [#30](https://github.com/Arthur-Luciani/financas/issues/30) | I2 do plano de instalação | ✅ |
-| D2 Dados fictícios e sincronização | [D2-dados-ficticios.md](D2-dados-ficticios.md) | [#31](https://github.com/Arthur-Luciani/financas/issues/31) | D1 | ⬜ |
+| D2 Dados fictícios e sincronização | [D2-dados-ficticios.md](D2-dados-ficticios.md) | [#31](https://github.com/Arthur-Luciani/financas/issues/31) | D1 | ✅ |
 | D3 Celular na rede local (opcional) | [D3-rede-local.md](D3-rede-local.md) | [#32](https://github.com/Arthur-Luciani/financas/issues/32) | D2 | ⬜ |
 
 Legenda: ⬜ não iniciada · 🟡 em andamento · ✅ concluída · ⛔ bloqueada

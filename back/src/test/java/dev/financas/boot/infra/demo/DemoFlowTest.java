@@ -1,0 +1,163 @@
+package dev.financas.boot.infra.demo;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Test;
+
+import tools.jackson.databind.JsonNode;
+
+import dev.financas.boot.domain.demo.DemoLife;
+import dev.financas.boot.domain.demo.DemoLife.Phase;
+
+/** O que a demonstração mostra depois de semeada, e o "Sincronizar agora" (ADR-0024, item 3). */
+class DemoFlowTest extends DemoFlowBase {
+
+	@Test
+	@Order(1)
+	void sevenMonthsWithSpendingIncomeAndWhatLeftOver() {
+		for (String period : CLOSED_MONTHS) {
+			JsonNode month = get("/api/month/{period}", period);
+			assertThat(month.get("coverage").asString()).as(period).isEqualTo("COVERED");
+			assertThat(money(month.get("spent").get("total"))).as(period).isPositive();
+			assertThat(money(month.get("income"))).as(period).isGreaterThan(new BigDecimal("8000"));
+			assertThat(money(month.get("left"))).as("Sobrou em " + period).isPositive();
+		}
+		JsonNode current = get("/api/month/{period}", "2026-10");
+		assertThat(money(current.get("spent").get("total"))).isPositive();
+		assertThat(current.get("pendingCount").asInt()).isBetween(10, 15);
+
+		JsonNode trends = get("/api/trends?months=6");
+		assertThat(list(trends.get("months"))).hasSize(6)
+			.allSatisfy(month -> assertThat(month.get("coverage").asString()).isEqualTo("COVERED"));
+		assertThat(list(trends.get("categories"))).isNotEmpty();
+	}
+
+	@Test
+	@Order(2)
+	void theReviewQueueHasTheCurrentAndThePreviousMonthAndNothingOlder() {
+		assertThat(queue("2026-10")).hasSizeBetween(10, 15);
+		assertThat(queue("2026-09")).hasSizeBetween(2, 4);
+		for (String period : CLOSED_MONTHS.subList(0, 5)) {
+			assertThat(queue(period)).as(period).isEmpty();
+		}
+		assertThat(queue("2026-10")).allSatisfy(item -> assertThat(item.get("name").asString()).isNotBlank());
+	}
+
+	@Test
+	@Order(3)
+	void recurringShowsTheRentTheSubscriptionsAndTheGym() {
+		JsonNode recurring = get("/api/recurring?period=2026-09");
+
+		assertThat(list(recurring.get("items")).stream().map(item -> item.get("name").asString()).toList())
+			.contains("Aluguel", "Mensalidade da academia", "Tela+ Streaming", "Ritmo Música Digital",
+					"Fibra Ligada Telecom");
+		assertThat(list(recurring.get("items")))
+			.allSatisfy(item -> assertThat(item.get("confident").asBoolean()).isTrue());
+		assertThat(money(recurring.get("committed"))).isGreaterThan(new BigDecimal("2000"));
+	}
+
+	@Test
+	@Order(4)
+	void theRefundIsPairedTheReimbursementOffsetsAndTheExtraordinaryOnesLeaveTheDayToDay() {
+		JsonNode september = get("/api/month/{period}", "2026-09");
+		assertThat(lines(september)).as("o Pix devolvido anula a compra: nenhuma das duas aparece")
+			.noneMatch(line -> line.get("name").asString().contains("Eletro"));
+
+		JsonNode august = get("/api/month/{period}", "2026-08");
+		assertThat(lines(august)).anySatisfy(line -> {
+			assertThat(line.get("note").asString()).isEqualTo("Metade do jantar");
+			assertThat(money(line.get("amount"))).as("o reembolso abate o jantar").isEqualByComparingTo("-86.00");
+		});
+
+		JsonNode june = get("/api/month/{period}", "2026-06");
+		assertThat(money(june.get("spent").get("total")).subtract(money(june.get("spent").get("dayToDay"))))
+			.as("a passagem fica fora do dia a dia")
+			.isEqualByComparingTo("1480.00");
+	}
+
+	@Test
+	@Order(5)
+	void theCheckingAccountMatchesItsAnchorAndTheOtherTwoAreIgnoredInTheMap() {
+		long checking = list(get("/api/accounts")).stream()
+			.filter(account -> account.get("name").asString().equals("Banco Aurora"))
+			.findFirst()
+			.orElseThrow()
+			.get("id")
+			.asLong();
+
+		JsonNode anchors = get("/api/accounts/{id}/anchors", checking);
+
+		assertThat(list(anchors.get("anchors"))).isNotEmpty()
+			.allSatisfy(anchor -> assertThat(anchor.get("matches").asBoolean()).isTrue());
+		assertThat(anchors.get("coverage")).hasSize(1);
+		assertThat(anchors.get("coverage").get(0).get("from").asString()).isEqualTo("2026-04-01");
+		JsonNode connection = get("/api/connections").get(0);
+		assertThat(list(connection.get("accounts")).stream().map(link -> link.get("accountId").isNull()).toList())
+			.containsExactlyInAnyOrder(false, true, true);
+	}
+
+	@Test
+	@Order(6)
+	void theCycleAndTheActivityTellWhatHappened() {
+		JsonNode cycle = get("/api/cycle");
+		assertThat(cycle.get("arrived").asInt()).isGreaterThan(250);
+		assertThat(cycle.get("missing").asInt()).isEqualTo(queue("2026-10").size() + queue("2026-09").size());
+
+		List<String> causes = list(get("/api/history")).stream().map(batch -> batch.get("cause").asString()).toList();
+		assertThat(causes).contains("SYNC", "DEMO", "TRANSACTION");
+		assertThat(batchOf("DEMO").get("summary").asString()).isEqualTo("Dados da demonstração");
+		assertThat(get("/api/rules")).hasSizeGreaterThanOrEqualTo(5);
+		assertThat(get("/api/payees")).hasSizeGreaterThan(20);
+	}
+
+	@Test
+	@Order(7)
+	void syncNowBringsTodaysAndSettlesThePendingOnesKeepingTheirClassification() {
+		JsonNode before = get("/api/month/{period}", "2026-10");
+		long yesterdaysPending = lines(before).stream()
+			.filter(line -> line.get("provisional").asBoolean() && line.get("date").asString().equals("2026-10-18"))
+			.findFirst()
+			.orElseThrow()
+			.get("transactionId")
+			.asLong();
+		assertThat(before.get("provisionalCount").asInt()).isEqualTo(3);
+		int queueBefore = queue("2026-10").size();
+
+		post("/api/connections/{id}/sync", get("/api/connections").get(0).get("id").asLong());
+
+		JsonNode after = get("/api/month/{period}", "2026-10");
+		assertThat(after.get("provisionalCount").asInt()).as("os pendentes foram efetivados").isZero();
+		BigDecimal arrivedToday = DemoLife.generate(DemoGateway.SEED, LocalDate.of(2026, 10, 19))
+			.facts()
+			.stream()
+			.filter(fact -> fact.phase() == Phase.NEW)
+			.map(fact -> fact.amount().negate())
+			.reduce(BigDecimal.ZERO, BigDecimal::add);
+		assertThat(arrivedToday).isGreaterThanOrEqualTo(new BigDecimal("50.00"));
+		assertThat(money(after.get("spent").get("total")).subtract(money(before.get("spent").get("total"))))
+			.as("chegaram as compras de hoje")
+			.isEqualByComparingTo(arrivedToday);
+		assertThat(lines(after)).as("o pendente de ontem continua a mesma transação, já efetivada").anySatisfy(line -> {
+			assertThat(line.get("transactionId").asLong()).isEqualTo(yesterdaysPending);
+			assertThat(line.get("provisional").asBoolean()).isFalse();
+		});
+		assertThat(queue("2026-10")).as("o que chegou hoje é de lojas já cadastradas").hasSize(queueBefore);
+	}
+
+	@Test
+	@Order(8)
+	void syncingAgainChangesNothing() {
+		JsonNode month = get("/api/month/{period}", "2026-10");
+		int batches = get("/api/history").size();
+
+		post("/api/connections/{id}/sync", get("/api/connections").get(0).get("id").asLong());
+
+		assertThat(get("/api/month/{period}", "2026-10")).isEqualTo(month);
+		assertThat(get("/api/history")).as("sem novidade, nenhum lote novo").hasSize(batches);
+	}
+}

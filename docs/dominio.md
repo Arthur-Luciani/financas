@@ -44,7 +44,7 @@ O código fica em `back/src/main/java/dev/financas/`, um pacote por contexto (AD
 | Fontes | `sources` | conexões, mapa de contas, registros de origem, conciliação, cliente do Pluggy |
 | Leituras | `insights` | Mês, Transações, Início (ciclo e conta), Tendências, Recorrentes, A fazer, cobertura |
 | Histórico | `history` | lotes, antes e depois, desfazer |
-| Aplicação | `boot` | `CofreApplication`, banco, backup, SPA, erros da API, filtro de `Host`, health e acesso pelo celular (o Cofre instalado, ADR-0025), migração do app antigo, perfil `demo` (a demonstração isolada, ADR-0024: `GET /api/health` traz `demo`) |
+| Aplicação | `boot` | `CofreApplication`, banco, backup, SPA, erros da API, filtro de `Host`, health e acesso pelo celular (o Cofre instalado, ADR-0025), migração do app antigo, perfil `demo` (a demonstração isolada, ADR-0024: `GET /api/health` traz `demo`; a fonte de demonstração `DemoGateway`, a vida fictícia `DemoLife` e a semeadura, que grava o cadastro no lote `DEMO`) |
 
 ```mermaid
 flowchart BT
@@ -217,7 +217,7 @@ contextos registram os seus tipos (`TrackedAggregate`: transação, conta, favor
 
 | Causa (`ChangeCause`) | Desfaz? |
 |---|---|
-| `TRANSACTION`, `ACCOUNTS`, `REVIEW`, `RULES`, `PAYEES`, `MIGRATION`, `UNDO` | sim |
+| `TRANSACTION`, `ACCOUNTS`, `REVIEW`, `RULES`, `PAYEES`, `MIGRATION`, `DEMO`, `UNDO` | sim |
 | `SYNC`, `ANCHOR` (fatos da fonte) | não |
 
 Desfazer confere o estado (cada agregado tem de estar como o lote deixou; senão, 409 com os lotes que

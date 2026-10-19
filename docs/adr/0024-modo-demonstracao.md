@@ -158,6 +158,15 @@ O que a aplicação mudou ou acrescentou ao que está acima:
 - A regra de arquitetura enumera quem lê `System.getProperty`/`getenv`: `CofreDataProperties`,
   `PluggyProperties`, o pacote `boot.infra.demo` e o `SchtasksUpdateLauncher` (só o `native.encoding`).
 
+## Ajustes da D2 (2026-10-19)
+- O `DemoGateway` implementa também a porta `DemoSource` (`boot.application.demo`), com a vida fictícia e o
+  `advance()`, que arma o segundo retrato; a semeadura (`SeedDemoUseCase`, `DemoCadastro`) fica em `application` e o
+  `DemoSeeder` (`ApplicationRunner` do perfil) em `infra`.
+- A regra de arquitetura que barrava tudo o que é do Pluggy na demo abre uma exceção: o `PluggyTranslator`, que só
+  traduz JSON e é o que o gateway usa. Uma segunda regra proíbe repositórios e SQL em `..demo..`.
+- As decisões à mão da semeadura não incluem uma revisão (`REVIEW`) numa categoria: ela impediria desfazer o lote
+  `DEMO`. O lote também só se desfaz antes do primeiro "Sincronizar agora". Refazer o lote não funciona hoje (#131).
+
 ## Referências
 - `docs/plan/demo/README.md` (estudo, opções e perguntas em aberto) e as fases D1 a D3.
 - ADR-0009 (backup), ADR-0014, ADR-0016, ADR-0018, ADR-0021, ADR-0022, ADR-0023, ADR-0025.

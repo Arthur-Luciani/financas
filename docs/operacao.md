@@ -239,6 +239,9 @@ subida; os das subidas anteriores e o `backups\` daquela pasta são apagados, ma
   do Cofre real (ela mostra o caminho do banco).
 - **Erro na janela:** se a demo não abrir, a janela fica esperando uma tecla e diz o motivo. O script usa o registro da própria instalação (`install.json` ao lado de `setup\`, por isso o atalho de um ensaio paralelo usa o jar do ensaio); "não é a demonstração" quer dizer que a versão instalada é anterior a esse modo: atualize o Cofre.
 - **Porta ocupada:** o script diz quem usa a 7321 (nome e PID). Uma demo anterior ainda aberta é o caso comum.
+- **O que ela tem:** sete meses de uma pessoa fictícia, semeados na subida pelos casos de uso de sempre (a
+  fonte de demonstração, a sincronização e um lote "Dados da demonstração"); o roteiro do que mostrar está no
+  `README.md`. A semeadura leva poucos segundos e vai para o log da janela ("Demonstração semeada em N ms").
 - **Rede local e celular:** não nesta fase (D3). A demo nunca passa pelo `tailscale serve`.
 
 ## Portas (faixa do Domus)
