@@ -1,7 +1,7 @@
 ---
 fase: D2
 issue: 31
-status: em-andamento
+status: concluida
 pr: 132
 depende: [D1]
 ---
@@ -105,7 +105,7 @@ prints novos para o README.
 
 ## Checklist
 - [x] `DemoLife` + `DemoCatalog` em TDD, com as propriedades jqwik
-- [ ] catálogo de nomes revisado pelo usuário (no PR)
+- [x] catálogo de nomes revisado pelo usuário (no PR)
 - [x] `DemoGateway` com os dois retratos
 - [x] `ChangeCause.DEMO`
 - [x] `SeedDemoUseCase` + `DemoSeeder`
@@ -145,7 +145,7 @@ prints novos para o README.
   "Sincronizar agora" funcionou com o relógio real e a segunda vez não mudou nada.
 - **Não verificado:** o atalho do Menu Iniciar e a janela InPrivate (precisam do `.exe` do CI, #120) e a leitura da
   demo pelo usuário.
-- **Falta (é do usuário, no PR):** revisar o catálogo de nomes (`DemoCatalog`) e olhar a demo: "não reconheci
+- **Revisado pelo usuário no PR:** o catálogo de nomes (`DemoCatalog`) e a demo, "não reconheci
   nada da minha vida".
 
 **Decisões**
