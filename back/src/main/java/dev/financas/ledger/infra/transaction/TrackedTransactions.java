@@ -101,6 +101,11 @@ public class TrackedTransactions implements TrackedAggregate<Transaction> {
 	}
 
 	@Override
+	public boolean sameState(Transaction a, Transaction b) {
+		return a == null || b == null ? a == b : a.equalsIgnoringCounterIds(b);
+	}
+
+	@Override
 	public String toSnapshot(Transaction state) {
 		return json.writeValueAsString(TransactionSnapshot.of(state));
 	}

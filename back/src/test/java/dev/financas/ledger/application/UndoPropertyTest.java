@@ -15,6 +15,7 @@ import java.util.stream.Collectors;
 import net.jqwik.api.Arbitraries;
 import net.jqwik.api.Arbitrary;
 import net.jqwik.api.Combinators;
+import net.jqwik.api.Example;
 import net.jqwik.api.ForAll;
 import net.jqwik.api.Property;
 import net.jqwik.api.Provide;
@@ -148,6 +149,41 @@ class UndoPropertyTest {
 				.isEqualTo(withoutCounterIds(revisedBy(after, facts)));
 		}
 		Statistics.label("desfeito depois da revisão").coverage(coverage -> coverage.check(true).count(c -> c > 0));
+	}
+
+	/**
+	 * A revisão da fonte que cancela a contrapartida de suspense (o fato volta ao valor que as partes
+	 * somam) apaga essa contrapartida; ao comparar com o que o lote deixou, ela volta sem o id. Isso não
+	 * é uma decisão mudada: desfazer a edição depois não pode dar conflito (achado com a semente
+	 * 8684679227194258630 do jqwik, #125).
+	 */
+	@Example
+	void undoingAfterTheSourceCancelsTheSuspenseCounterDoesNotConflict() {
+		Long account = tracked.get(0);
+		context.bean(RecordTransactionUseCase.class)
+			.execute(new RecordTransactionUseCase.Command(account, new BigDecimal("-500.00"), DAY, null, null, null,
+					"PIX", null, null));
+		Transaction recorded = all().stream()
+			.filter(tx -> tx.facts().size() == 1 && tx.counters().size() == 1
+					&& tx.facts().getFirst().amount().compareTo(new BigDecimal("-500.00")) == 0)
+			.reduce((first, last) -> last)
+			.orElseThrow();
+		context.bean(ClassifyTransactionUseCase.class)
+			.split(recorded.id(), List.of(new ClassifyTransactionUseCase.Part(categories.get(0), new BigDecimal("20.00")),
+					new ClassifyTransactionUseCase.Part(categories.get(1), new BigDecimal("480.00"))));
+		Entry fact = all().stream().filter(tx -> tx.id().equals(recorded.id())).findFirst().orElseThrow().facts().getFirst();
+		SourceFactsUseCase source = context.bean(SourceFactsUseCase.class);
+		source.revise(fact.id(), new SourceFactsUseCase.Fact(new BigDecimal("-391.30"), fact.postedOn(), fact.status(),
+				fact.channel(), fact.description(), fact.counterparty()));
+		Recorded<?> edit = context.bean(EditTransactionUseCase.class).execute(recorded.id(), "Nome novo", null, false);
+		source.revise(fact.id(), new SourceFactsUseCase.Fact(new BigDecimal("-500.00"), fact.postedOn(), fact.status(),
+				fact.channel(), fact.description(), fact.counterparty()));
+
+		context.bean(UndoBatchUseCase.class).execute(edit.batchId());
+
+		Transaction now = all().stream().filter(tx -> tx.id().equals(recorded.id())).findFirst().orElseThrow();
+		assertThat(now.title()).isNull();
+		assertThat(now.facts().getFirst().amount()).isEqualByComparingTo("-500.00");
 	}
 
 	@Provide

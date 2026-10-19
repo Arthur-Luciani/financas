@@ -312,6 +312,20 @@ public record Transaction(Long id, LocalDate date, List<Entry> entries, String t
 		return result;
 	}
 
+	/**
+	 * Igual a {@code other}, a não ser pelos ids das contrapartidas. A revisão da fonte que cancela a
+	 * contrapartida de suspense a apaga, e a revisão que a traz de volta a cria sem id (o Livro lhe dá outro
+	 * ao gravar): é o mesmo estado, e não uma decisão mudada.
+	 */
+	public boolean equalsIgnoringCounterIds(Transaction other) {
+		return other != null && withoutCounterIds().equals(other.withoutCounterIds());
+	}
+
+	private Transaction withoutCounterIds() {
+		return new Transaction(id, date, entries.stream().map(e -> e.isCounter() ? e.withId(null) : e).toList(), title,
+				note, extraordinary, source);
+	}
+
 	/** Sem as contrapartidas que um fato da mesma conta e do mesmo valor substitui. */
 	private static List<Entry> withFactsReplacingCounters(List<Entry> entries) {
 		List<Entry> result = new ArrayList<>(entries);

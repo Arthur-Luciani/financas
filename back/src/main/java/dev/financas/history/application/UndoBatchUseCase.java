@@ -99,8 +99,10 @@ public class UndoBatchUseCase {
 			.changes()
 			.stream()
 			.filter(change -> keys.contains(change.key()))
-			.allMatch(change -> change.before() != null && change.after() != null && Objects.equals(
-					tracked.get(change.key().type()).withFactsOf(change.after(), change.before()), change.before()));
+			.allMatch(change -> change.before() != null && change.after() != null
+					&& tracked.get(change.key().type())
+						.sameState(tracked.get(change.key().type()).withFactsOf(change.after(), change.before()),
+								change.before()));
 	}
 
 	private Object current(AggregateKey key) {
@@ -113,7 +115,8 @@ public class UndoBatchUseCase {
 		if (now == null || after == null) {
 			return Objects.equals(now, after);
 		}
-		return Objects.equals(tracked.get(key.type()).withFactsOf(now, after), after);
+		TrackedAggregate<Object> aggregate = tracked.get(key.type());
+		return aggregate.sameState(aggregate.withFactsOf(now, after), after);
 	}
 
 	private void restore(List<UndoStep> run) {

@@ -16,6 +16,7 @@ import static org.assertj.core.api.Assertions.tuple;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicLong;
 
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -573,6 +574,32 @@ class TransactionOperationsTest {
 				.containsExactly(valor("60.00"), valor("40.00"), valor("5.00"));
 			assertThat(back.counters()).extracting(Entry::amount).containsExactly(valor("60.00"), valor("40.00"));
 			assertThat(back.isPending()).isFalse();
+		}
+
+		@Test
+		void suspenseThatLeavesAndComesBackOnlyDiffersInTheCounterId() {
+			Transaction split = umaPendente(corrente, "-100.00").split(
+					List.of(new Allocation(mercado, valor("60.00")), new Allocation(limpeza, valor("40.00"))),
+					ClassificationSource.MANUAL);
+			long factId = split.facts().getFirst().id();
+			Transaction more = split.reviseFact(factId, umFato(corrente, "-110.00", DIA), A_CLASSIFICAR);
+			// como o Livro o devolve: a contrapartida criada pela revisão já tem id
+			AtomicLong counterIds = new AtomicLong(700);
+			Transaction stored = new Transaction(more.id(), more.date(),
+					more.entries()
+						.stream()
+						.map(e -> e.isCounter() && e.id() == null ? e.withId(counterIds.incrementAndGet()) : e)
+						.toList(),
+					more.title(), more.note(), more.extraordinary(), more.source());
+
+			Transaction recreated = stored.reviseFact(factId, umFato(corrente, "-100.00", DIA), A_CLASSIFICAR)
+				.reviseFact(factId, umFato(corrente, "-110.00", DIA), A_CLASSIFICAR);
+
+			assertThat(recreated).isNotEqualTo(stored);
+			assertThat(recreated.equalsIgnoringCounterIds(stored)).isTrue();
+			// o que é decisão continua contando
+			assertThat(recreated.withTitle("Outro").equalsIgnoringCounterIds(stored)).isFalse();
+			assertThat(split.equalsIgnoringCounterIds(stored)).isFalse();
 		}
 
 		@Test
