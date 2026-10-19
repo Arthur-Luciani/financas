@@ -60,6 +60,15 @@ describe('seção Conexão com o banco', () => {
     expect(alert.textContent).not.toContain('~/.financas');
   });
 
+  it('o arquivo vale sem reiniciar; só as variáveis de ambiente pedem subir o Cofre de novo', () => {
+    const text = render({ credentialsFile: '/x/pluggy.properties' }).querySelector('.alert')!.textContent!;
+
+    expect(text).toContain('na próxima sincronização');
+    expect(text.match(/suba o Cofre de novo/g)).toHaveLength(1);
+    expect(text).toContain('PLUGGY_CLIENT_SECRET (e suba o Cofre de novo)');
+    expect(text).toContain('ao recarregar a tela');
+  });
+
   it('o arquivo configurado fora da pasta dos dados vale mais que a pasta do banco', () => {
     const alert = render({ credentialsFile: '/home/ana/.financas/pluggy.properties' }, '/srv/cofre/dados').querySelector('.alert')!;
 
