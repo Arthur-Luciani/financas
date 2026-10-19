@@ -930,6 +930,122 @@ Describe 'Uninstall-DomusApp' {
     }
 }
 
+Describe 'Limpeza do que o instalador deixa fora da pasta do programa' {
+    BeforeEach {
+        $layout = New-TestLayout
+        $outraRaiz = Join-Path $TestDrive 'outra\Programa'
+        $base = "HKCU:\Software\DomusTestes\$([guid]::NewGuid().ToString('N'))"
+        $runKey = "$base\Run"
+        $uninstallKey = "$base\Uninstall"
+        New-Item -Path $runKey, $uninstallKey -Force | Out-Null
+        $programs = Join-Path $TestDrive 'Programas'
+        New-Item -ItemType Directory -Force -Path $programs | Out-Null
+    }
+
+    AfterEach {
+        Remove-Item -Path "HKCU:\Software\DomusTestes" -Recurse -Force -ErrorAction SilentlyContinue
+    }
+
+    BeforeAll {
+        function New-TestShortcut([string]$Path, [string]$Target, [string]$Arguments) {
+            $link = (New-Object -ComObject WScript.Shell).CreateShortcut($Path)
+            $link.TargetPath = $Target
+            $link.Arguments = $Arguments
+            $link.Save()
+        }
+    }
+
+    It 'tira do login só a bandeja desta instalação' {
+        Set-ItemProperty -Path $runKey -Name 'Exemplo' -Value "`"$($layout.TrayExe)`" --registro x"
+        Set-ItemProperty -Path $runKey -Name 'Exemplo (ensaio)' -Value "`"$outraRaiz\Exemplo.exe`" --registro y"
+
+        Remove-DomusShellEntries -Layout $layout -RunKey $runKey -UninstallKeys @($uninstallKey) -ProgramsDir $programs
+
+        $left = (Get-Item -Path $runKey).Property
+        $left | Should -Not -Contain 'Exemplo'
+        $left | Should -Contain 'Exemplo (ensaio)'
+    }
+
+    It 'tira de "Adicionar ou remover programas" só a entrada desta instalação' {
+        New-Item -Path "$uninstallKey\{GUID}_is1" -Force | Out-Null
+        Set-ItemProperty -Path "$uninstallKey\{GUID}_is1" -Name 'UninstallString' -Value "`"$($layout.Root)\unins000.exe`""
+        New-Item -Path "$uninstallKey\{GUID}-ensaio_is1" -Force | Out-Null
+        Set-ItemProperty -Path "$uninstallKey\{GUID}-ensaio_is1" -Name 'UninstallString' -Value "`"$outraRaiz\unins000.exe`""
+        New-Item -Path "$uninstallKey\OutroPrograma" -Force | Out-Null
+
+        Remove-DomusShellEntries -Layout $layout -RunKey $runKey -UninstallKeys @($uninstallKey) -ProgramsDir $programs
+
+        Test-Path "$uninstallKey\{GUID}_is1" | Should -BeFalse
+        Test-Path "$uninstallKey\{GUID}-ensaio_is1" | Should -BeTrue
+        Test-Path "$uninstallKey\OutroPrograma" | Should -BeTrue
+    }
+
+    It 'tira do Menu Iniciar os atalhos que levam a esta instalação, e só eles' {
+        New-TestShortcut (Join-Path $programs 'Exemplo.lnk') $layout.TrayExe '--registro "x" --open'
+        New-TestShortcut (Join-Path $programs 'Exemplo · Demo.lnk') 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe' "-NoProfile -File `"$($layout.Setup)\demo.ps1`""
+        New-TestShortcut (Join-Path $programs 'Exemplo (ensaio).lnk') "$outraRaiz\Exemplo.exe" '--registro "y" --open'
+        New-TestShortcut (Join-Path $programs 'Bloco de Notas.lnk') 'C:\Windows\notepad.exe' ''
+
+        Remove-DomusShellEntries -Layout $layout -RunKey $runKey -UninstallKeys @($uninstallKey) -ProgramsDir $programs
+
+        (Get-ChildItem $programs -Filter *.lnk).Name | Should -Be @('Bloco de Notas.lnk', 'Exemplo (ensaio).lnk')
+    }
+
+    It 'entende a linha de comando com o caminho sem aspas e com espaços' {
+        $runValue = 'C:\Program Files\Domus\Exemplo\Exemplo.exe --registro "x"'
+        InModuleScope DomusDeploy -Parameters @{ Value = $runValue } {
+            Get-DomusCommandPath $Value | Should -Be 'C:\Program Files\Domus\Exemplo\Exemplo.exe'
+            Get-DomusCommandPath '"C:\Program Files\X\unins000.exe"' | Should -Be 'C:\Program Files\X\unins000.exe'
+            Get-DomusCommandPath 'notepad.exe arquivo.txt' | Should -Be 'notepad.exe'
+        }
+    }
+
+    It 'sem nada para limpar, não falha' {
+        { Remove-DomusShellEntries -Layout $layout -RunKey "$base\SemRun" -UninstallKeys @("$base\SemUninstall") -ProgramsDir (Join-Path $TestDrive 'nao-existe') } |
+            Should -Not -Throw
+    }
+
+    It 'Stop-DomusTray encerra só o processo que roda da pasta desta instalação' {
+        $trayExe = $layout.TrayExe.Replace("'", "''")
+        $processes = "@([pscustomobject]@{ Id = 11; Path = '$trayExe' }, [pscustomobject]@{ Id = 12; Path = 'C:\Outra\Programa\Exemplo.exe' })"
+        Mock -ModuleName DomusDeploy Get-Process -MockWith ([scriptblock]::Create($processes))
+        Mock -ModuleName DomusDeploy Stop-Process { }
+        Mock -ModuleName DomusDeploy Wait-Process { }
+
+        Stop-DomusTray -Layout $layout
+
+        Should -Invoke -ModuleName DomusDeploy Wait-Process -Times 1 -Exactly -ParameterFilter { $Id -eq 11 }
+        Should -Invoke -ModuleName DomusDeploy Stop-Process -Times 1 -Exactly -ParameterFilter { $Id -eq 11 }
+    }
+}
+
+Describe 'Uninstall-DomusApp limpa o que o Inno deixa' {
+    BeforeEach {
+        $layout = New-TestLayout
+        New-Item -ItemType Directory -Force -Path $layout.Setup, $layout.Data | Out-Null
+        Set-DomusInstallInfo -Layout $layout -Values @{ versao = '1.0.0' }
+        Mock -ModuleName DomusDeploy Uninstall-DomusService { }
+        Mock -ModuleName DomusDeploy Disable-DomusTailscaleServe { }
+        Mock -ModuleName DomusDeploy Stop-DomusTray { }
+        Mock -ModuleName DomusDeploy Remove-DomusShellEntries { }
+    }
+
+    It 'encerra a bandeja e limpa atalhos, login e "Adicionar ou remover programas" antes de apagar a pasta' {
+        Uninstall-DomusApp -Layout $layout
+
+        Should -Invoke -ModuleName DomusDeploy Stop-DomusTray -Times 1 -Exactly
+        Should -Invoke -ModuleName DomusDeploy Remove-DomusShellEntries -Times 1 -Exactly
+        Test-Path -LiteralPath $layout.Root | Should -BeFalse
+    }
+
+    It '-KeepRoot (o desinstalador do Inno cuida dos próprios itens) não mexe nisso' {
+        Uninstall-DomusApp -Layout $layout -KeepRoot
+
+        Should -Invoke -ModuleName DomusDeploy Stop-DomusTray -Times 0 -Exactly
+        Should -Invoke -ModuleName DomusDeploy Remove-DomusShellEntries -Times 0 -Exactly
+    }
+}
+
 Describe 'Uninstall-DomusService' {
     BeforeEach {
         $layout = New-TestLayout

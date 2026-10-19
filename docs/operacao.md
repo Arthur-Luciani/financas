@@ -208,6 +208,12 @@ instalação), apaga o registro em `ProgramData\Domus\apps`, os atalhos, a bande
 as credenciais, os backups e os logs); o padrão é manter. O Tailscale nunca é removido (outros apps
 usam).
 
+Pelo script (`setup.ps1 -Mode Uninstall`, que o ensaio paralelo usa), o motor faz o mesmo que o
+desinstalador do Inno: encerra a bandeja que roda da pasta daquela instalação, tira o item do login e a
+entrada de "Adicionar ou remover programas" e apaga os atalhos do Menu Iniciar (o do app e o da
+demonstração) que levam a ela. Só o que aponta para a pasta da instalação sai; o Cofre real e um ensaio
+convivem.
+
 ## Demonstração
 
 O perfil `demo` do mesmo jar (ADR-0024), para mostrar o Cofre sem os dados reais. Sobe na **7321**, só em

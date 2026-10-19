@@ -1733,6 +1733,103 @@ function Invoke-DomusRollback {
     return [pscustomobject]@{ From = $from; Version = $to }
 }
 
+function Test-DomusUnderPath([string]$Path, [string]$Root) {
+    <# O caminho está dentro da pasta (ou é ela)? Sem diferenciar maiúsculas; caminho inválido, não. #>
+    if (-not $Path -or -not $Root) { return $false }
+    try {
+        $full = [IO.Path]::GetFullPath($Path.Trim().Trim('"'))
+        $prefix = [IO.Path]::GetFullPath($Root).TrimEnd('\') + '\'
+    }
+    catch { return $false }
+    return $full.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)
+}
+
+function Get-DomusCommandPath([string]$CommandLine) {
+    <# O programa de uma linha de comando: o que vem entre aspas no começo ou a primeira palavra. #>
+    $text = "$CommandLine".Trim()
+    if ($text.StartsWith('"')) {
+        $end = $text.IndexOf('"', 1)
+        if ($end -gt 0) { return $text.Substring(1, $end - 1) }
+    }
+    # sem aspas, o caminho pode ter espaços (C:\Program Files\...): vai até a extensão do programa
+    if ($text -match '^(.+?\.(?:exe|cmd|bat|ps1))(?:\s|$)') { return $Matches[1] }
+    return ($text -split '\s+', 2)[0]
+}
+
+function Stop-DomusTray {
+    <# Encerra a bandeja que roda da pasta desta instalação (só ela): aberta, ela trava a remoção da pasta. #>
+    param([Parameter(Mandatory)]$Layout)
+    foreach ($process in @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and (Test-DomusSamePath $_.Path $Layout.TrayExe) })) {
+        Write-DomusStep "Encerrando a bandeja (PID $($process.Id))"
+        try {
+            Stop-Process -Id $process.Id -Force -ErrorAction Stop
+            # o exe e a pasta só se soltam quando o processo termina de fato
+            Wait-Process -Id $process.Id -Timeout 10 -ErrorAction SilentlyContinue
+        }
+        catch { Write-Warning "Não foi possível encerrar a bandeja (PID $($process.Id)): $($_.Exception.Message)" }
+    }
+}
+
+function Remove-DomusShellEntries {
+    <#
+      O que o Inno cria fora da pasta do programa e só o desinstalador dele apaga: a bandeja no login
+      (`Run`), a entrada de "Adicionar ou remover programas" (`Uninstall\...\_is1`) e os atalhos do Menu
+      Iniciar. Quando a desinstalação é pelo motor (setup.ps1), eles ficariam apontando para a pasta apagada.
+      Só o que leva à pasta DESTA instalação sai (o ensaio paralelo e o app real convivem).
+    #>
+    param(
+        [Parameter(Mandatory)]$Layout,
+        [string]$RunKey = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run',
+        [string[]]$UninstallKeys = @('HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall',
+            'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall'),
+        [string]$ProgramsDir = [Environment]::GetFolderPath('CommonPrograms')
+    )
+    $root = $Layout.Root
+
+    # cada item tem o seu try: um que falhe (chave negada, atalho ilegível) não pula os outros
+    if (Test-Path -LiteralPath $RunKey) {
+        $run = Get-Item -LiteralPath $RunKey
+        foreach ($name in @($run.Property)) {
+            try {
+                if (Test-DomusUnderPath (Get-DomusCommandPath $run.GetValue($name)) $root) {
+                    Write-DomusStep "Tirando '$name' do login"
+                    Remove-ItemProperty -LiteralPath $RunKey -Name $name -ErrorAction Stop
+                }
+            }
+            catch { Write-Warning "Não foi possível tirar '$name' do login: $($_.Exception.Message)" }
+        }
+    }
+
+    foreach ($key in $UninstallKeys) {
+        if (-not (Test-Path -LiteralPath $key)) { continue }
+        foreach ($entry in @(Get-ChildItem -LiteralPath $key | Where-Object { $_.PSChildName -like '*_is1' })) {
+            try {
+                if (Test-DomusUnderPath (Get-DomusCommandPath $entry.GetValue('UninstallString')) $root) {
+                    Write-DomusStep "Tirando '$($entry.PSChildName)' de Adicionar ou remover programas"
+                    Remove-Item -LiteralPath $entry.PSPath -Recurse -Force -ErrorAction Stop
+                }
+            }
+            catch { Write-Warning "Não foi possível tirar '$($entry.PSChildName)' de Adicionar ou remover programas: $($_.Exception.Message)" }
+        }
+    }
+
+    if (Test-Path -LiteralPath $ProgramsDir) {
+        $shell = New-Object -ComObject WScript.Shell
+        # o Inno põe os atalhos direto em {autoprograms}; o do script extra roda de <pasta>\setup\
+        $setup = $root.TrimEnd('\') + '\setup\'
+        foreach ($file in @(Get-ChildItem -LiteralPath $ProgramsDir -Filter '*.lnk' -File -ErrorAction SilentlyContinue)) {
+            try {
+                $link = $shell.CreateShortcut($file.FullName)
+                if ((Test-DomusUnderPath $link.TargetPath $root) -or "$($link.Arguments)".IndexOf($setup, [StringComparison]::OrdinalIgnoreCase) -ge 0) {
+                    Write-DomusStep "Apagando o atalho $($file.Name)"
+                    Remove-Item -LiteralPath $file.FullName -Force -ErrorAction Stop
+                }
+            }
+            catch { Write-Warning "Não foi possível tratar o atalho $($file.Name): $($_.Exception.Message)" }
+        }
+    }
+}
+
 function Uninstall-DomusApp {
     <#
       Remove o serviço, o `serve` que o instalador ligou, o registro e o programa; com -RemoveData,
@@ -1746,6 +1843,14 @@ function Uninstall-DomusApp {
     try { Disable-DomusTailscaleServe -Port $Layout.Port -Info $info }
     catch { Write-Warning "Não foi possível desligar o tailscale serve: $($_.Exception.Message)" }
     Unregister-DomusApp -Layout $Layout
+    if (-not $KeepRoot) {
+        # o desinstalador do Inno (-KeepRoot) apaga os próprios itens; pelo setup.ps1 ninguém apagaria
+        try {
+            Stop-DomusTray -Layout $Layout
+            Remove-DomusShellEntries -Layout $Layout
+        }
+        catch { Write-Warning "Não foi possível limpar os atalhos e as entradas do Windows: $($_.Exception.Message)" }
+    }
     if (-not $KeepRoot -and (Test-Path -LiteralPath $Layout.Root)) {
         Write-DomusStep "Apagando $($Layout.Root)"
         Remove-Item -LiteralPath $Layout.Root -Recurse -Force
