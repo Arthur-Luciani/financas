@@ -59,6 +59,10 @@ brazilianportuguese.ReadyLabel2b=Confira o que vai ser feito e clique em Instala
 Source: "..\deploy\setup.ps1"; DestDir: "{app}\setup"; Flags: ignoreversion
 Source: "..\deploy\DomusDeploy.psm1"; DestDir: "{app}\setup"; Flags: ignoreversion
 Source: "..\deploy\app.json"; DestDir: "{app}\setup"; Flags: ignoreversion
+#if AppShortcutScript != ""
+; o script do atalho extra do manifesto (atalhosExtras), que roda como o usuário
+Source: "..\deploy\{#AppShortcutScript}"; DestDir: "{app}\setup"; Flags: ignoreversion
+#endif
 ; a bandeja (installer\tray, compilada com o nome e o ícone do app); na raiz, porque em setup\ já
 ; está o WinSW com o nome do serviço, e o Windows não distingue maiúsculas
 Source: "{#PayloadDir}\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
@@ -73,6 +77,10 @@ Source: "..\deploy\app.json"; Flags: dontcopy
 [Icons]
 ; Menu Iniciar: abre o navegador (e põe o ícone na bandeja, se não estiver)
 Name: "{autoprograms}\{code:GroupName}"; Filename: "{app}\{#AppExe}"; Parameters: "--registro ""{code:GetRegistration}"" --open"; Comment: "Abre o {#AppName} no navegador"
+#if AppShortcutScript != ""
+; o atalho extra do manifesto: roda o script como o usuário (nunca como o serviço)
+Name: "{autoprograms}\{#AppShortcutName}"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\setup\{#AppShortcutScript}"""; IconFilename: "{app}\{#AppExe}"; Comment: "{#AppShortcutName}"
+#endif
 
 [Registry]
 ; no login de qualquer usuário, só o ícone da bandeja

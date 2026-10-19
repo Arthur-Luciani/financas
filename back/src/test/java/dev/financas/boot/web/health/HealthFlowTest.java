@@ -54,6 +54,17 @@ class HealthFlowTest extends FlowTest {
 	}
 
 	@Test
+	void isNotADemoOutsideTheDemoProfile() {
+		Map<String, Object> health = client().get()
+			.uri("/api/health")
+			.retrieve()
+			.body(new ParameterizedTypeReference<>() {
+			});
+
+		assertThat(health).containsEntry("demo", false);
+	}
+
+	@Test
 	void usesItsOwnDatabaseAndMigrations() {
 		List<String> tables = jdbc.queryForList(
 				"SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name",

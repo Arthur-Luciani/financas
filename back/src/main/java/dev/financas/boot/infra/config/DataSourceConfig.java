@@ -10,6 +10,10 @@ import javax.sql.DataSource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
+
+import dev.financas.boot.infra.demo.DemoDatabaseGuard;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.sqlite.SQLiteConfig;
@@ -27,8 +31,11 @@ public class DataSourceConfig {
 	private static final Logger log = LoggerFactory.getLogger(DataSourceConfig.class);
 
 	@Bean
-	public DataSource dataSource(CofreDataProperties properties) {
+	public DataSource dataSource(CofreDataProperties properties, Environment environment) {
 		Path dbPath = properties.resolveDbPath();
+		if (environment.acceptsProfiles(Profiles.of("demo"))) {
+			DemoDatabaseGuard.check(dbPath, environment);
+		}
 		try {
 			Files.createDirectories(dbPath.getParent());
 		}

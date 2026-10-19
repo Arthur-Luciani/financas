@@ -44,7 +44,7 @@ O código fica em `back/src/main/java/dev/financas/`, um pacote por contexto (AD
 | Fontes | `sources` | conexões, mapa de contas, registros de origem, conciliação, cliente do Pluggy |
 | Leituras | `insights` | Mês, Transações, Início (ciclo e conta), Tendências, Recorrentes, A fazer, cobertura |
 | Histórico | `history` | lotes, antes e depois, desfazer |
-| Aplicação | `boot` | `CofreApplication`, banco, backup, SPA, erros da API, filtro de `Host`, health e acesso pelo celular (o Cofre instalado, ADR-0025), migração do app antigo |
+| Aplicação | `boot` | `CofreApplication`, banco, backup, SPA, erros da API, filtro de `Host`, health e acesso pelo celular (o Cofre instalado, ADR-0025), migração do app antigo, perfil `demo` (a demonstração isolada, ADR-0024: `GET /api/health` traz `demo`) |
 
 ```mermaid
 flowchart BT

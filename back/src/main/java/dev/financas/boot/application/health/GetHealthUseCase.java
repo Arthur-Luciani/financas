@@ -13,13 +13,14 @@ public class GetHealthUseCase {
 	}
 
 	public Health get() {
-		return new Health("ok", status.version(), status.schemaVersion().orElse(null), status.memoryMb());
+		return new Health("ok", status.version(), status.schemaVersion().orElse(null), status.memoryMb(), status.demo());
 	}
 
 	/**
 	 * @param db a última migração aplicada ao banco, {@code null} se nenhuma
 	 * @param memoryMb a memória da JVM em uso, em MB (o que um hub do Domus lê; ADR-0025, item 11)
+	 * @param demo {@code true} só no perfil de demonstração, com dados fictícios (ADR-0024); o front mostra a faixa
 	 */
-	public record Health(String status, String version, String db, long memoryMb) {
+	public record Health(String status, String version, String db, long memoryMb, boolean demo) {
 	}
 }

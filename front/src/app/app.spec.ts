@@ -62,4 +62,30 @@ describe('casca do app', () => {
     fixture.detectChanges();
     expect(gear.classList).toContain('active');
   });
+
+  it('a faixa "Demonstração" e o título só aparecem com demo: true', async () => {
+    document.title = 'Cofre';
+    const http = TestBed.inject(HttpTestingController);
+    await TestBed.inject(Router).navigateByUrl('/mes');
+    fixture.detectChanges();
+    http.match('/api/health').forEach((r) => r.flush({ status: 'ok', demo: true }));
+    fixture.detectChanges();
+
+    expect(el.querySelector('.demo-banner')?.textContent).toContain('Demonstração: dados fictícios');
+    expect(el.querySelector('.lock-demo')).not.toBeNull();
+    expect(document.title).toBe('Cofre · Demonstração');
+  });
+
+  it('no Cofre real não há faixa nem título diferente', async () => {
+    document.title = 'Cofre';
+    const http = TestBed.inject(HttpTestingController);
+    await TestBed.inject(Router).navigateByUrl('/mes');
+    fixture.detectChanges();
+    http.match('/api/health').forEach((r) => r.flush({ status: 'ok', demo: false }));
+    fixture.detectChanges();
+
+    expect(el.querySelector('.demo-banner')).toBeNull();
+    expect(el.querySelector('.lock-demo')).toBeNull();
+    expect(document.title).toBe('Cofre');
+  });
 });
