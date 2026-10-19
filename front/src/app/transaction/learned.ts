@@ -47,13 +47,27 @@ export function learnedSentence(item: Learned, accountLabel: (id: number) => str
   }
 }
 
-/** O aviso depois de salvar na sidebar: o que aprendi, ou "só desta vez"; com o que mudou além desta. */
-export function saveNotice(plan: SavePlan, payee: string, account: string | null, changed: number): { text: string; detail: string } {
+/**
+ * O aviso depois de salvar na sidebar: o que aprendi, ou "só desta vez"; com o que mudou além desta.
+ *
+ * @param payee    o nome do favorecido antes de salvar (o do QUANDO)
+ * @param reported o nome informado pelo banco
+ */
+export function saveNotice(
+  plan: SavePlan,
+  payee: string,
+  reported: string | null,
+  account: string | null,
+  changed: number,
+): { text: string; detail: string } {
   const c = plan.correction;
   if (plan.kind === 'only') {
     return { text: 'Feito.', detail: ONLY_THIS };
   }
-  const title = c.title || null;
+  // em "Sempre para", nome vazio tira o nome do favorecido: as próximas ficam com o informado, como o ENTÃO
+  // mostra; sem nome dado ao favorecido, não há o que tirar
+  const cleared = plan.kind === 'payee' && c.title === '' && payee !== reported;
+  const title = cleared ? reported : c.title || null;
   const result = lessonResult(account, title, plan.kind === 'rule' && !!c.extraordinary);
   if (!result) {
     // nem categoria, nem nome, nem fora da rotina: nada a aprender (só a anotação, por exemplo)

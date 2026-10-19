@@ -103,7 +103,7 @@ describe('o que o Cofre aprendeu, em frases', () => {
 
     it('regra: o que aprendi e quantas mudei além desta', () => {
       const plan = { kind: 'rule' as const, correction: { scope: 'RULE' as const, accountId: 6, title: '', rule: byPayee }, note: null };
-      expect(saveNotice(plan, 'Pessoa A', 'Hobbies › Futebol', 3)).toEqual({
+      expect(saveNotice(plan, 'Pessoa A', 'PIX PESSOA A', 'Hobbies › Futebol', 3)).toEqual({
         text: 'Aprendi: as próximas de Pessoa A de R$ 55,00 são Hobbies › Futebol.',
         detail: 'Mudei também 3 que já estavam aqui.',
       });
@@ -112,7 +112,7 @@ describe('o que o Cofre aprendeu, em frases', () => {
     it('regra por trecho do nome não fala do favorecido', () => {
       const rule = { ...byPayee, byPayee: false, counterpartyOp: 'CONTAINS' as const, counterpartyText: 'AURORA', amountMin: null, amountMax: null };
       const plan = { kind: 'rule' as const, correction: { scope: 'RULE' as const, accountId: 6, title: 'Aurora', rule }, note: null };
-      expect(saveNotice(plan, 'Aurora Ltda', 'Mercado', 0)).toEqual({
+      expect(saveNotice(plan, 'Aurora Ltda', 'AURORA LTDA', 'Mercado', 0)).toEqual({
         text: 'Aprendi: as próximas com nome contém AURORA são Mercado e se chamam Aurora.',
         detail: '',
       });
@@ -120,7 +120,7 @@ describe('o que o Cofre aprendeu, em frases', () => {
 
     it('categoria padrão do favorecido', () => {
       const plan = { kind: 'payee' as const, correction: { scope: 'PAYEE' as const, accountId: 7 }, note: null };
-      expect(saveNotice(plan, 'Mercado Bom Preço', 'Mercado', 1)).toEqual({
+      expect(saveNotice(plan, 'Mercado Bom Preço', 'MERCADO BOM PRECO', 'Mercado', 1)).toEqual({
         text: 'Aprendi: as próximas de Mercado Bom Preço são Mercado.',
         detail: 'Mudei também 1 que já estava aqui.',
       });
@@ -128,12 +128,31 @@ describe('o que o Cofre aprendeu, em frases', () => {
 
     it('sem categoria nem nome não aprendeu nada: só "Salvo."', () => {
       const plan = { kind: 'payee' as const, correction: { scope: 'PAYEE' as const }, note: 'racha de sábado' };
-      expect(saveNotice(plan, 'Pessoa A', null, 0)).toEqual({ text: 'Salvo.', detail: '' });
+      expect(saveNotice(plan, 'Pessoa A', 'PIX PESSOA A', null, 0)).toEqual({ text: 'Salvo.', detail: '' });
+    });
+
+    it('nome apagado em "Sempre para": as próximas ficam com o nome informado', () => {
+      const plan = { kind: 'payee' as const, correction: { scope: 'PAYEE' as const, title: '' }, note: null };
+      expect(saveNotice(plan, 'Padaria do Zé', 'PAG*JOSE', null, 2)).toEqual({
+        text: 'Aprendi: as próximas de Padaria do Zé se chamam PAG*JOSE.',
+        detail: 'Mudei também 2 que já estavam aqui.',
+      });
+      const withCategory = { ...plan, correction: { ...plan.correction, accountId: 7 } };
+      expect(saveNotice(withCategory, 'Padaria do Zé', 'PAG*JOSE', 'Mercado', 0).text).toBe(
+        'Aprendi: as próximas de Padaria do Zé são Mercado e se chamam PAG*JOSE.',
+      );
+    });
+
+    it('nome apagado em "Sempre para" de quem não tinha nome dado: nada a aprender sobre o nome', () => {
+      const plan = { kind: 'payee' as const, correction: { scope: 'PAYEE' as const, title: '' }, note: null };
+      expect(saveNotice(plan, 'PAG*JOSE', 'PAG*JOSE', null, 0)).toEqual({ text: 'Salvo.', detail: '' });
+      const withCategory = { ...plan, correction: { ...plan.correction, accountId: 7 } };
+      expect(saveNotice(withCategory, 'PAG*JOSE', 'PAG*JOSE', 'Mercado', 0).text).toBe('Aprendi: as próximas de PAG*JOSE são Mercado.');
     });
 
     it('só esta', () => {
       const plan = { kind: 'only' as const, correction: { scope: 'ONLY_THIS' as const, accountId: 7 }, note: null };
-      expect(saveNotice(plan, 'Pessoa A', 'Mercado', 0)).toEqual({ text: 'Feito.', detail: ONLY_THIS });
+      expect(saveNotice(plan, 'Pessoa A', 'PIX PESSOA A', 'Mercado', 0)).toEqual({ text: 'Feito.', detail: ONLY_THIS });
     });
   });
 
