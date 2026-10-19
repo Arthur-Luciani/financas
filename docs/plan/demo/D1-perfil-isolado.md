@@ -194,4 +194,4 @@ Dados fictícios e semeadura (D2); rede local e celular (D3); botão "Recomeçar
 - (preenchida depois da revisão)
 
 **Pendências descobertas**
-- Ensaio do atalho e da bandeja da demo num instalador real → feito no PR da D1 pelo usuário/CI antes do merge, ou vira issue se faltar (a decidir no merge).
+- Ensaio do atalho do Menu Iniciar e do item da bandeja da demo num instalador real → [#120](https://github.com/Arthur-Luciani/financas/issues/120)
