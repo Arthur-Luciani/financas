@@ -16,7 +16,7 @@ O Pluggy (Open Finance) entrega as **contas** e os **lançamentos** do banco. Ca
 **contrapartida** que diz para onde o dinheiro foi ou de onde veio (uma **categoria**, outra conta sua,
 o saldo inicial). A contrapartida nasce em "A classificar" e é decidida pelo app (automático, **regras**,
 **favorecidos**) ou pelo usuário na **revisão**. Em cima do livro vêm as leituras: o **Mês**, as
-**Transações**, a **Conta**, as **Tendências**, os **Recorrentes** e o **A fazer**. Toda decisão passa
+**Transações**, o **Início** (o ciclo e a conta), as **Tendências**, os **Recorrentes** e o **A fazer**. Toda decisão passa
 por um lote do **histórico**, que se desfaz.
 
 ```mermaid
@@ -24,7 +24,7 @@ flowchart LR
     PLUGGY[/"Pluggy<br/>contas, transações, saldo"/] --> SRC[Fontes<br/>conciliação, registros de origem]
     SRC -->|"fato + A classificar"| LEDGER[Livro<br/>contas, transações, lançamentos, âncoras]
     CLS[Classificação<br/>favorecidos, regras, revisão] -->|"troca a contrapartida"| LEDGER
-    LEDGER --> INS([Leituras<br/>Mês, Transações, Conta, Tendências, Recorrentes, A fazer])
+    LEDGER --> INS([Leituras<br/>Mês, Transações, Início, Tendências, Recorrentes, A fazer])
     CLS --> INS
     HIST[(Histórico<br/>lotes, antes/depois)] -.- LEDGER
     HIST -.- CLS
@@ -42,7 +42,7 @@ O código fica em `back/src/main/java/dev/financas/`, um pacote por contexto (AD
 | Livro | `ledger` | contas (inclusive categorias), transações, lançamentos, âncoras de saldo |
 | Classificação | `classification` | favorecidos, regras, `Classifier`, resolução, revisão, correção, sugestões |
 | Fontes | `sources` | conexões, mapa de contas, registros de origem, conciliação, cliente do Pluggy |
-| Leituras | `insights` | Mês, Transações, Conta, Tendências, Recorrentes, A fazer, cobertura |
+| Leituras | `insights` | Mês, Transações, Início (ciclo e conta), Tendências, Recorrentes, A fazer, cobertura |
 | Histórico | `history` | lotes, antes e depois, desfazer |
 | Aplicação | `boot` | `CofreApplication`, banco, backup, SPA, erros da API, filtro de `Host`, health e acesso pelo celular (o Cofre instalado, ADR-0025), migração do app antigo |
 
@@ -232,7 +232,12 @@ revisou depois não contam: o desfazer leva de volta as decisões e deixa os fat
 |---|---|
 | **Mês** (`MonthSummary`) | pela data da operação: gasto por categoria de topo (reembolso abate), entradas por categoria de receita, "Sem categoria" com as saídas pendentes, "Sobrou" = entradas − gasto; visão dia a dia (sem extraordinários) ou com eles |
 | **Transações** (`TransactionSearch`) | os filtros da tela (período, natureza, categoria, conta, texto) e o gasto entre meses |
+<<<<<<< HEAD
+| **Ciclo** (`Cycle`, `Learning`) | o topo do Início, lido do histórico, sem tabela própria: o último lote `SYNC` com lançamento de fato novo dá quantos **chegaram** (os fatos novos, sem o saldo de abertura), quantos o fim do lote deixou classificados (**classifiquei**) e pendentes (**ficaram**), e, entre estes, os pendentes agora (**faltam**); chegaram = classifiquei + ficaram. "Nada novo" quando a última leitura da fonte (`lastSyncAt` das conexões, pelo port `LastSync` que o `boot` implementa) é depois do lote. O **aprendido** são os lotes `REVIEW`, `RULES`, `PAYEES` e `TRANSACTION` dos últimos 7 dias, sem os desfeitos: regra criada ou editada, favorecido que ganhou categoria padrão, nomes juntados, só o que ainda vale |
+| **Conta** (`AccountActivity`, `NetWorth`) | o "Para onde foi" do Início: patrimônio das contas acompanhadas, saldo, curva e livro mês a mês pela data de cada lançamento, com a cobertura |
+=======
 | **Conta** (`AccountActivity`, `NetWorth`) | patrimônio das contas acompanhadas, saldo, curva e livro mês a mês pela data de cada lançamento (entradas e saídas por transação, nunca somadas no dia; o estorno dentro do mês não conta), com a cobertura |
+>>>>>>> origin/main
 | **Tendências** (`Trends`, `Comparison`) | os mesmos números do Mês por mês; média só dos meses cobertos; variação relevante (20% e R$ 50) |
 | **Recorrentes** (`RecurringDetector`) | o que gasta, agrupado pelo `groupKeyOf` (regra que dá nome, favorecido ou nome informado); ≥ 2 meses e ≥ 60% dos meses, até 2 por mês, o total ou um pagamento do mês perto da mediana, e perto do mesmo dia salvo o que se paga à mão (Pix, TED, boleto) |
 | **A fazer** (`Overview`) | meses a revisar, contas sem dados novos, saldos que não batem, conexões com erro |
@@ -325,5 +330,6 @@ favorecido o nome que o Pluggy usa, casando pelo valor e pela data (até 3 dias)
 | a sincronização | `sources/application/sync/`, `sources/domain/reconciliation/Reconciliation.java` |
 | o histórico e o desfazer | `history/application/ChangeRecorder.java`, `history/domain/ChangeBatch.java` |
 | o Mês | `insights/domain/month/MonthSummary.java` |
+| o ciclo do Início | `insights/domain/cycle/Cycle.java`, `insights/domain/cycle/Learning.java` |
 | os testes de fluxo | `back/src/test/java/dev/financas/boot/support/FlowTest.java` |
 | o plano e as decisões | `docs/plan/README.md`, `docs/adr/` |

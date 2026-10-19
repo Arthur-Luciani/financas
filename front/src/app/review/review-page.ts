@@ -17,6 +17,7 @@ import { Money } from '../shared/ui/money';
 import { Skeleton } from '../shared/ui/skeleton';
 import { Tag } from '../shared/ui/tag';
 import { MAX_TITLE_LENGTH, normalize } from '../transaction/correction';
+import { reviewNotice } from '../transaction/learned';
 import { TransactionDrawerStore } from '../transaction/transaction-drawer';
 import { joinQuestion, suggestionsIn } from './join';
 
@@ -342,7 +343,7 @@ export class ReviewPage {
         this.queue.update((q) => q.filter((i) => !done.has(i.transaction.id)));
         this.reviewedCount.update((n) => n + done.size);
         this.history.update((h) => [...h, { batchId: result.batchId, count: done.size }]);
-        this.feedback.set(this.describe(name, account, scope, result));
+        this.feedback.set(this.describe(item, name, title, account, scope, result));
         this.resetOptions();
         this.busy.set(false);
         this.overview.refresh();
@@ -483,15 +484,18 @@ export class ReviewPage {
   }
 
   /** @param name o nome com que o item ficou */
-  private describe(name: string, account: Account, scope: CorrectionScope, result: ReviewResult): Feedback {
-    const label = this.accounts.label(account.id) || account.name;
-    const others = result.leftTheQueue.length;
-    if (scope !== 'ONLY_THIS' || others > 0) {
-      return {
-        title: `Aprendi: ${name} → ${label}`,
-        detail: others > 0 ? `${others} ${others === 1 ? 'igual saiu' : 'iguais saíram'} da fila junto.` : 'Nos próximos meses já vem classificado.',
-      };
-    }
-    return { title: `${name} → ${label}`, detail: 'Só este item, sem regra.' };
+  /** O aviso depois de responder: o que o Cofre aprendeu, ou "só desta vez" e o porquê (ADR-0027, item 1). */
+  private describe(item: ReviewItem, name: string, title: string | undefined, account: Account, scope: CorrectionScope, result: ReviewResult): Feedback {
+    return reviewNotice({
+      scope,
+      payee: item.payeeName ?? item.name,
+      name,
+      account: this.accounts.label(account.id) || account.name,
+      title: title ?? null,
+      amount: amountOf(item.transaction),
+      generic: !item.remember && this.canRemember(),
+      others: result.leftTheQueue.length,
+    });
   }
+
 }

@@ -186,7 +186,7 @@ describe('sidebar de correção (tela)', () => {
     const req = http.expectOne((r) => r.method === 'POST' && r.url === '/api/transactions/1/correction');
     expect(req.request.body).toEqual({ scope: 'PAYEE', title: 'Futebol', adopt: [], aboveRuleId: null });
     req.flush({ transaction: transaction(), resolution: RESOLUTION, batchId: 10 });
-    expect(TestBed.inject(ToastStore).message()?.text).toBe('Nome salvo: Futebol');
+    expect(TestBed.inject(ToastStore).message()?.text).toBe('Aprendi: as próximas de Pessoa Exemplo se chamam Futebol.');
   });
 
   it('a prévia lista o que muda e deixa a manual passar a seguir a regra', async () => {

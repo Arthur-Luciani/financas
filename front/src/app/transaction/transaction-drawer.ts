@@ -22,6 +22,7 @@ import { Tip } from '../shared/ui/tip';
 import { CategoryPicker } from './category-picker';
 import * as rules from './correction';
 import { AMOUNT_OPS, AmountOp, DESCRIPTION_OPS, Draft, MAX_TITLE_LENGTH, PAYEE_OPS, SavePlan, Subject } from './correction';
+import { saveNotice } from './learned';
 import { formatPayload } from './source-record';
 
 /** Abre a sidebar de correção de qualquer tela (Mês, Transações, Revisão, Recorrentes). */
@@ -426,7 +427,10 @@ export class TransactionDrawer {
     const correction: Correction =
       plan.kind === 'only' ? plan.correction : { ...plan.correction, adopt: [...this.adopt()], aboveRuleId: this.above() };
     const id = s.transaction.id;
-    const changed = this.preview() ? this.preview()!.changes.length + this.adopt().size : 0;
+    // as outras que mudam junto, como a linha de efeito conta ("Mudei também 3 que já estavam aqui")
+    const others = new Set([...(this.preview()?.changes.map((c) => c.transactionId) ?? []), ...this.adopt()]);
+    others.delete(id);
+    const changed = this.preview() ? others.size : 0;
     this.saving.set(true);
     // a anotação fora de "Só esta" vai à parte, depois da correção; se só ela falhar, a correção já
     // está salva: o aviso diz e oferece o desfazer da correção
@@ -442,8 +446,9 @@ export class TransactionDrawer {
       .pipe(switchMap((r) => note$.pipe(map((noteError) => ({ r, noteError })))))
       .subscribe({
         next: ({ r, noteError }) => {
-          const detail = plan.kind === 'only' ? 'Só esta transação.' : this.changedText(changed);
-          this.done(this.toast(s, plan), noteError ? `${detail} A anotação não foi salva: ${noteError}`.trim() : detail, r.batchId);
+          const notice = this.notice(s, plan, changed);
+          const detail = noteError ? `${notice.detail} A anotação não foi salva: ${noteError}`.trim() : notice.detail;
+          this.done(notice.text, detail, r.batchId);
         },
         error: (e) => this.fail(e),
       });
@@ -462,24 +467,11 @@ export class TransactionDrawer {
     });
   }
 
-  /** O que o aviso diz depois de salvar. */
-  private toast(s: Subject, plan: SavePlan): string {
+  /** O que o aviso diz depois de salvar: o que o Cofre aprendeu, ou "só desta vez" (ADR-0027, item 1). */
+  private notice(s: Subject, plan: SavePlan, changed: number): { text: string; detail: string } {
     const c = plan.correction;
     const account = c.accountId === undefined || c.accountId === null ? null : this.accounts.label(c.accountId);
-    const payee = rules.payeeName(s);
-    if (plan.kind === 'rule') {
-      const what = [c.title || null, account].filter(Boolean).join(' · ');
-      return `Regra: ${payee} ${rules.describeCondition(c.rule!)} → ${what}`;
-    }
-    const shown = c.title === undefined ? (plan.kind === 'payee' ? payee : s.resolution.name) : c.title || payee;
-    if (plan.kind === 'payee') {
-      return account === null ? `Nome salvo: ${shown}` : `Sempre: ${shown} → ${account}`;
-    }
-    return account === null ? `Salvo: ${shown}` : `${shown} → ${account}`;
-  }
-
-  private changedText(changed: number): string {
-    return changed === 0 ? '' : changed === 1 ? '1 transação atualizada.' : `${changed} transações atualizadas.`;
+    return saveNotice(plan, rules.payeeName(s), account, changed);
   }
 
   /** Fecha a sidebar e avisa, com "Desfazer" para o lote da ação (ADR-0016). */

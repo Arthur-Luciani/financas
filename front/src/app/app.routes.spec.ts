@@ -8,8 +8,8 @@ import { Title } from '@angular/platform-browser';
 import { routes } from './app.routes';
 
 /**
- * Nenhum destino se perde (ADR-0027, item 2): as telas que saíram do menu levam à seção delas no
- * Sistema. A bandeja do Cofre instalado abre `/celular`.
+ * Nenhum destino se perde (ADR-0027, itens 2 e 3): as telas que saíram do menu levam à seção delas no
+ * Sistema, e a Conta, ao Início. A bandeja do Cofre instalado abre `/celular`.
  */
 describe('rotas', () => {
   let harness: RouterTestingHarness;
@@ -31,6 +31,18 @@ describe('rotas', () => {
 
     expect(TestBed.inject(Router).url).toBe(to);
     expect(harness.routeNativeElement!.querySelector('app-system-page, .system')).not.toBeNull();
+  });
+
+  it.each([
+    ['/', '/inicio'],
+    ['/conta', '/inicio'],
+    ['/conta/5', '/inicio/5'],
+    ['/nao-existe', '/inicio'],
+  ])('%s leva a %s', async (from, to) => {
+    await harness.navigateByUrl(from);
+
+    expect(TestBed.inject(Router).url).toBe(to);
+    expect(TestBed.inject(Title).getTitle()).toBe('Início');
   });
 
   it('/sistema abre a página Sistema', async () => {
