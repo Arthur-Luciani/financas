@@ -88,3 +88,34 @@
     opacity: 1;
   }
 }
+
+/* tela estreita: as acoes que nao cabem ao lado do nome descem para a linha de baixo, em vez de
+   alargar a pagina, e ficam sempre visiveis (escondidas, com mouse, a linha de baixo ficaria vazia);
+   nos formularios em linha, o campo ocupa a linha e os botoes descem juntos */
+@media (max-width: 760px) {
+  .line,
+  .actions,
+  .inline {
+    flex-wrap: wrap;
+  }
+
+  .line {
+    row-gap: 2px;
+  }
+
+  .actions {
+    justify-content: flex-end;
+    opacity: 1;
+  }
+
+  .name {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .inline .input {
+    flex-basis: 100%;
+    max-width: none;
+    min-width: 0;
+  }
+}
