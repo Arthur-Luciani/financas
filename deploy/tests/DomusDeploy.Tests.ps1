@@ -1638,6 +1638,28 @@ Describe 'demo.ps1 (a demonstração)' {
         { Resolve-DemoRuntime -Jar (Join-Path $TestDrive 'sumiu.jar') -Registro 'x' } | Should -Throw '*não existe*'
     }
 
+    It 'a linha de comando isola até um jar sem o perfil demo (anterior à D1)' {
+        $dir = Join-Path $TestDrive 'demo'
+        $args = Get-DemoArguments -Jar 'C:\x\cofre.jar' -Port 7321 -DemoDir $dir
+
+        $args | Should -Contain '--spring.profiles.active=demo'
+        $args | Should -Contain '--server.port=7321'
+        $args | Should -Contain "--cofre.data.db-path=$dir\sem-perfil-demo.db"
+        $args | Should -Contain '--cofre.pluggy.sync.enabled=false'
+        $args | Should -Contain '--cofre.pluggy.client-id='
+        $args | Should -Contain '--cofre.pluggy.client-secret='
+        $args | Should -Contain "--cofre.pluggy.credentials-file=$dir\sem-credenciais\pluggy.properties"
+        $args | Should -Contain '--cofre.pluggy.base-url=http://127.0.0.1:9'
+        $args | Should -Contain '--cofre.update.enabled=false'
+        $args | Should -Contain '--cofre.backup.daily.enabled=false'
+        $args | Should -Contain "--cofre.demo.dir=$dir"
+    }
+
+    It 'a pasta da demo sem -DemoDir é a do perfil (TEMP\cofre-demo) e a barra final não quebra o argumento' {
+        (Get-DemoArguments -Jar 'x.jar' -Port 7321 -DemoDir '') | Should -Contain "--cofre.demo.dir=$(Join-Path $env:TEMP 'cofre-demo')"
+        (Get-DemoArguments -Jar 'x.jar' -Port 7321 -DemoDir 'C:\temp\demo\') | Should -Contain '--cofre.demo.dir=C:\temp\demo'
+    }
+
     It 'tira do ambiente o que levaria aos dados reais' {
         $env:PLUGGY_CLIENT_ID = 'x'; $env:COFRE_DATA_DBPATH = 'y'; $env:PATH_FICA = 'z'
         try {

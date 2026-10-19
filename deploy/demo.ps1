@@ -92,6 +92,31 @@ function Wait-DemoHealth {
     throw "A demonstração não respondeu em $TimeoutSeconds s."
 }
 
+function Get-DemoArguments {
+    <#
+      Os argumentos do app. Além do perfil e da porta, leva propriedades que QUALQUER versão do Cofre entende
+      (banco na pasta da demo, sem sincronização, credenciais vazias, Pluggy num endereço fechado): se o jar for
+      anterior ao perfil demo (o registro do Domus aponta para a versão instalada), ele sobe isolado do mesmo
+      jeito e o health reprova depois, em vez de abrir os dados reais.
+    #>
+    param([Parameter(Mandatory)][string]$Jar, [Parameter(Mandatory)][int]$Port, [string]$DemoDir)
+    # sem a barra final: "\" antes da aspa de fechamento escaparia a aspa
+    $dir = $(if ($DemoDir) { $DemoDir.TrimEnd('\') } else { Join-Path $env:TEMP 'cofre-demo' })
+    return @(
+        '--spring.profiles.active=demo',
+        "--server.port=$Port",
+        "--cofre.demo.dir=$dir",
+        "--cofre.data.db-path=$dir\sem-perfil-demo.db",
+        '--cofre.pluggy.sync.enabled=false',
+        '--cofre.pluggy.client-id=',
+        '--cofre.pluggy.client-secret=',
+        "--cofre.pluggy.credentials-file=$dir\sem-credenciais\pluggy.properties",
+        '--cofre.pluggy.base-url=http://127.0.0.1:9',
+        '--cofre.update.enabled=false',
+        '--cofre.backup.daily.enabled=false'
+    )
+}
+
 function Start-Demo {
     $runtime = Resolve-DemoRuntime -Jar $Jar -Registro $Registro
     $owner = Get-DemoPortOwner -Port $Port
@@ -99,11 +124,10 @@ function Start-Demo {
         throw "A porta $Port já está em uso por '$($owner.Name)' (PID $($owner.Pid)). Feche a demonstração anterior ou aquele programa."
     }
     Clear-DemoEnvironment
+    $app = Get-DemoArguments -Jar $runtime.Jar -Port $Port -DemoDir $DemoDir |
+        ForEach-Object { if ($_ -match '\s') { "`"$_`"" } else { $_ } }
     $arguments = @('-Xmx192m', '-XX:+UseSerialGC', '-Duser.language=pt', '-Duser.country=BR',
-        '--enable-native-access=ALL-UNNAMED', '-jar', "`"$($runtime.Jar)`"",
-        '--spring.profiles.active=demo', "--server.port=$Port")
-    # sem a barra final: "\" antes da aspa de fechamento escaparia a aspa
-    if ($DemoDir) { $arguments += "--cofre.demo.dir=`"$($DemoDir.TrimEnd('\'))`"" }
+        '--enable-native-access=ALL-UNNAMED', '-jar', "`"$($runtime.Jar)`"") + $app
 
     Write-Host "Cofre · Demonstração: dados fictícios, só neste PC (http://localhost:$Port/)."
     Write-Host "Feche esta janela para encerrar a demonstração."
