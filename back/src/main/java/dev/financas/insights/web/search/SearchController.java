@@ -15,7 +15,10 @@ import dev.financas.insights.domain.search.TransactionFilter;
 import dev.financas.ledger.domain.transaction.Nature;
 import dev.financas.ledger.web.transaction.TransactionView;
 
-/** A tela Transações: o período pela data da operação, com busca e filtros. */
+/**
+ * A tela Transações: o período pela data da operação, com busca e filtros. Com {@code payeeId} o período é
+ * opcional: sem ele, vêm todas as transações do favorecido.
+ */
 @RestController
 class SearchController {
 
@@ -26,11 +29,12 @@ class SearchController {
 	}
 
 	@GetMapping("/api/transactions/search")
-	SearchResponse search(@RequestParam LocalDate from, @RequestParam LocalDate to,
+	SearchResponse search(@RequestParam(required = false) LocalDate from,
+			@RequestParam(required = false) LocalDate to,
 			@RequestParam(required = false) String q, @RequestParam(required = false) Long categoryId,
 			@RequestParam(required = false) Nature nature, @RequestParam(required = false) Boolean extraordinary,
-			@RequestParam(required = false) Boolean pending) {
-		Found found = search.search(from, to, new TransactionFilter(q, categoryId, nature, extraordinary, pending));
+			@RequestParam(required = false) Boolean pending, @RequestParam(required = false) Long payeeId) {
+		Found found = search.search(from, to, new TransactionFilter(q, categoryId, nature, extraordinary, pending, payeeId));
 		return new SearchResponse(found.search().spent(), found.search()
 			.transactions()
 			.stream()

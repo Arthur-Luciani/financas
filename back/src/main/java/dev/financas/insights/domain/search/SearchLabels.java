@@ -5,6 +5,7 @@ package dev.financas.insights.domain.search;
  *
  * @param name      o nome mostrado
  * @param payeeName o favorecido; nulo se não há
+ * @param payeeId   o id do favorecido cadastrado; nulo se não há
  */
-public record SearchLabels(String name, String payeeName) {
+public record SearchLabels(String name, String payeeName, Long payeeId) {
 }

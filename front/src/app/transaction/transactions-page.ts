@@ -1,4 +1,5 @@
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
+import { Router } from '@angular/router';
 
 import { AccountStore } from '../account/account-store';
 import { endOfMonth } from '../account/balance-chart';
@@ -71,9 +72,13 @@ export class TransactionsPage {
   protected readonly overview = inject(OverviewStore);
   protected readonly accounts = inject(AccountStore);
   protected readonly drawer = inject(TransactionDrawerStore);
+  private readonly router = inject(Router);
 
   /** Parâmetro de rota `:period`; sem ele, o último mês com dado. */
   readonly period = input<string>();
+
+  /** Parâmetro de consulta `?favorecido=<id>`: só as transações desse favorecido, de qualquer data. */
+  readonly favorecido = input<string>();
 
   protected readonly month = computed(() => this.period() ?? this.overview.lastMonth());
   protected readonly found = signal<SearchRow[]>([]);
@@ -86,15 +91,21 @@ export class TransactionsPage {
   protected readonly yieldsOpen = signal(false);
 
   protected readonly filters = FILTERS;
+  protected readonly payeeId = computed(() => {
+    const id = Number(this.favorecido());
+    return Number.isInteger(id) && id > 0 ? id : null;
+  });
+  /** O nome do favorecido filtrado, pelo que veio nas linhas (a última vez que veio). */
+  protected readonly payeeLabel = signal('favorecido');
   protected readonly noCoverage = computed(() => {
     const m = this.month();
-    return !!m && this.overview.coverage(m) === 'NONE' && this.found().length === 0;
+    return this.payeeId() === null && !!m && this.overview.coverage(m) === 'NONE' && this.found().length === 0;
   });
 
   /** Linhas da lista; sem busca nem filtro, os rendimentos viram uma linha só (que abre). */
   protected readonly rows = computed<Row[]>(() => {
     const list = this.found();
-    const collapse = !this.query().trim() && this.filter() === 'all' && !this.categoryFilter() && !this.yieldsOpen();
+    const collapse = this.payeeId() === null && !this.query().trim() && this.filter() === 'all' && !this.categoryFilter() && !this.yieldsOpen();
     const yields = list.filter((r) => channelOf(r.transaction) === 'YIELD');
     const rows: Row[] = [];
     let yieldsAdded = false;
@@ -154,14 +165,20 @@ export class TransactionsPage {
     effect((onCleanup) => {
       const month = this.month();
       this.overview.overview();
-      if (!month) {
+      const payeeId = this.payeeId();
+      if (!month && payeeId === null) {
         this.loading.set(!this.overview.loaded());
         return;
       }
-      const filter = this.searchFilter(month);
+      const filter = this.searchFilter(month, payeeId);
       const timer = setTimeout(() => {
         const sub = this.api.search(filter).subscribe((result) => {
           this.found.set(result.transactions);
+          // o nome fica mesmo quando uma busca ou categoria esvazia a lista
+          const name = result.transactions.find((r) => r.payeeName)?.payeeName;
+          if (name && payeeId !== null) {
+            this.payeeLabel.set(name);
+          }
           this.spent.set(result.spent);
           this.loading.set(false);
         });
@@ -171,12 +188,14 @@ export class TransactionsPage {
     });
   }
 
-  private searchFilter(month: string): SearchFilter {
+  private searchFilter(month: string | null | undefined, payeeId: number | null): SearchFilter {
     const f = this.filter();
     const category = this.categoryFilter();
     return {
-      from: `${month}-01`,
-      to: endOfMonth(month),
+      // com o favorecido, sem período: o link de O que o Cofre aprendeu conta todas as dele
+      from: payeeId === null && month ? `${month}-01` : undefined,
+      to: payeeId === null && month ? endOfMonth(month) : undefined,
+      payeeId: payeeId ?? undefined,
       q: this.query().trim() || undefined,
       categoryId: category ? Number(category) : undefined,
       nature: f === 'all' || f === 'pending' || f === 'extraordinary' ? undefined : f,
@@ -191,6 +210,11 @@ export class TransactionsPage {
     } else {
       this.yieldsOpen.set(true);
     }
+  }
+
+  /** Tira o filtro de favorecido e volta à lista do mês. */
+  protected clearPayee(): void {
+    void this.router.navigate(['/transacoes']);
   }
 
   protected onCategory(event: Event): void {

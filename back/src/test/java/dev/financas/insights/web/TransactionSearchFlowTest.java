@@ -3,6 +3,7 @@ package dev.financas.insights.web;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
@@ -54,6 +55,27 @@ class TransactionSearchFlowTest extends InsightsFlowTest {
 		assertThat(ids("&pending=true")).containsExactly(pendente);
 		assertThat(ids("&extraordinary=true")).containsExactly(bateria);
 		assertThat(ids("&extraordinary=false&pending=false&nature=EXPENSE")).containsExactly(bola, zaffari);
+	}
+
+	@Test
+	void aPayeeFilterBringsAllItsTransactionsOfAnyDateIncludingTheMergedNames() {
+		long santander = checking("Banco do Favorecido");
+		long mercado = category("Mercado do Favorecido");
+		long full = spend(santander, "20.00", "2026-03-02", "MERCADO BOM PRECO", mercado);
+		long cut = spend(santander, "30.00", "2026-09-03", "MERCADO BOM PREC", mercado);
+		long other = spend(santander, "40.00", "2026-09-04", "PADARIA DO ZE", mercado);
+		long payee = api().post(Map.of("transactionId", full), "/api/payees").ok().get("payee").get("id").asLong();
+		long cutPayee = api().post(Map.of("transactionId", cut), "/api/payees").ok().get("payee").get("id").asLong();
+		api().post(Map.of("otherId", cutPayee), "/api/payees/{id}/merge", payee).ok();
+
+		List<Long> found = list(api().get("/api/transactions/search?payeeId={id}", payee).ok().get("transactions"))
+			.stream()
+			.map(row -> row.get("transaction").get("id").asLong())
+			.toList();
+
+		assertThat(found).containsExactlyInAnyOrder(full, cut).doesNotContain(other);
+		assertThat(ids("&payeeId=" + payee)).containsExactly(cut);
+		assertThat(api().get("/api/transactions/search").status()).as("sem período nem favorecido").isEqualTo(400);
 	}
 
 	@Test
