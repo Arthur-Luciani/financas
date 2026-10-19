@@ -1,0 +1,29 @@
+package dev.financas.boot.infra.demo;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Test;
+
+/**
+ * Desfazer o lote da demonstração, na Atividade (ADR-0024, item 3). Fica numa classe à parte porque depois de
+ * "Sincronizar agora" o lote não se desfaz mais: as categorias já têm lançamentos que a sincronização classificou.
+ */
+class DemoUndoFlowTest extends DemoFlowBase {
+
+	@Test
+	@Order(1)
+	void undoingTheDemoBatchSendsTheClassifiedOnesBackToTheQueue() {
+		int before = queue("2026-10").size();
+		long demo = batchOf("DEMO").get("id").asLong();
+
+		post("/api/history/{id}/undo", demo);
+
+		assertThat(queue("2026-10")).as("sem o cadastro, tudo volta para \"A classificar\"")
+			.hasSizeGreaterThan(before + 20);
+		assertThat(get("/api/rules")).isEmpty();
+		assertThat(list(get("/api/month/{period}", "2026-09").get("spending")))
+			.as("sem categorias, o gasto fica todo sem categoria")
+			.hasSize(1);
+	}
+}

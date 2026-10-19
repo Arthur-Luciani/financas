@@ -147,6 +147,7 @@ export type ChangeCause =
   | 'ANCHOR'
   | 'SYNC'
   | 'MIGRATION'
+  | 'DEMO'
   | 'UNDO';
 
 export interface Batch {
