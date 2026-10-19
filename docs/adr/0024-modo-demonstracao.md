@@ -167,6 +167,11 @@ O que a aplicação mudou ou acrescentou ao que está acima:
 - As decisões à mão da semeadura não incluem uma revisão (`REVIEW`) numa categoria: ela impediria desfazer o lote
   `DEMO`. O lote também só se desfaz antes do primeiro "Sincronizar agora". Refazer o lote não funciona hoje (#131).
 
+## Nota (2026-10-19)
+A forma de abrir e de instalar a demonstração (item 1: o atalho e o item da bandeja que rodam o `demo.ps1` numa
+janela) muda no [ADR-0028](0028-demonstracao-como-componente.md): a bandeja liga e desliga a demo e o instalador a
+trata como um componente opcional. O perfil, o isolamento e os dados fictícios deste ADR não mudam.
+
 ## Referências
 - `docs/plan/demo/README.md` (estudo, opções e perguntas em aberto) e as fases D1 a D3.
 - ADR-0009 (backup), ADR-0014, ADR-0016, ADR-0018, ADR-0021, ADR-0022, ADR-0023, ADR-0025.
