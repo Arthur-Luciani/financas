@@ -6,6 +6,7 @@ import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.NavigableMap;
@@ -75,8 +76,12 @@ public record AccountActivity(long accountId, BigDecimal balance, BigDecimal bal
 		BigDecimal start = Money.ZERO;
 		LocalDate first = null;
 		NavigableMap<LocalDate, BigDecimal> movement = new TreeMap<>();
+		Map<YearMonth, BigDecimal> incomes = new HashMap<>();
+		Map<YearMonth, BigDecimal> outflows = new HashMap<>();
 		for (Transaction tx : transactions) {
 			boolean opening = isOpening(tx);
+			// o que a transação move na conta em cada mês: o estorno dentro do mês se anula
+			Map<YearMonth, BigDecimal> moved = new HashMap<>();
 			for (Entry entry : tx.entries()) {
 				if (entry.account().id() != id || entry.status() != EntryStatus.POSTED) {
 					continue;
@@ -88,8 +93,17 @@ public record AccountActivity(long accountId, BigDecimal balance, BigDecimal bal
 				}
 				else {
 					movement.merge(entry.postedOn(), amount, BigDecimal::add);
+					moved.merge(YearMonth.from(entry.postedOn()), amount, BigDecimal::add);
 				}
 			}
+			moved.forEach((month, amount) -> {
+				if (amount.signum() > 0) {
+					incomes.merge(month, amount, BigDecimal::add);
+				}
+				else if (amount.signum() < 0) {
+					outflows.merge(month, amount.negate(), BigDecimal::add);
+				}
+			});
 		}
 		if (first == null) {
 			return new AccountActivity(id, balance, withPending, lastAnchor, coverage, List.of(), List.of(), List.of());
@@ -108,18 +122,8 @@ public record AccountActivity(long accountId, BigDecimal balance, BigDecimal bal
 			if (!end.isAfter(today)) {
 				points.put(end, curve.at(end));
 			}
-			BigDecimal income = Money.ZERO;
-			BigDecimal outflow = Money.ZERO;
-			for (BigDecimal amount : movement.subMap(month.atDay(1), true, end, true).values()) {
-				if (amount.signum() > 0) {
-					income = income.add(amount);
-				}
-				else {
-					outflow = outflow.subtract(amount);
-				}
-			}
-			book.add(new MonthBook(month, curve.at(month.atDay(1).minusDays(1)), income, outflow, curve.at(end),
-					months.of(month)));
+			book.add(new MonthBook(month, curve.at(month.atDay(1).minusDays(1)), incomes.getOrDefault(month, Money.ZERO),
+					outflows.getOrDefault(month, Money.ZERO), curve.at(end), months.of(month)));
 		}
 		points.forEach((day, value) -> days.add(new Day(day, value)));
 		return new AccountActivity(id, balance, withPending, lastAnchor, coverage, days, book,
