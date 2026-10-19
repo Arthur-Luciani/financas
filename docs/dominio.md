@@ -232,8 +232,12 @@ revisou depois não contam: o desfazer leva de volta as decisões e deixa os fat
 |---|---|
 | **Mês** (`MonthSummary`) | pela data da operação: gasto por categoria de topo (reembolso abate), entradas por categoria de receita, "Sem categoria" com as saídas pendentes, "Sobrou" = entradas − gasto; visão dia a dia (sem extraordinários) ou com eles |
 | **Transações** (`TransactionSearch`) | os filtros da tela (período, natureza, categoria, conta, texto) e o gasto entre meses |
+<<<<<<< HEAD
 | **Ciclo** (`Cycle`, `Learning`) | o topo do Início, lido do histórico, sem tabela própria: o último lote `SYNC` com lançamento de fato novo dá quantos **chegaram** (os fatos novos, sem o saldo de abertura), quantos o fim do lote deixou classificados (**classifiquei**) e pendentes (**ficaram**), e, entre estes, os pendentes agora (**faltam**); chegaram = classifiquei + ficaram. "Nada novo" quando a última leitura da fonte (`lastSyncAt` das conexões, pelo port `LastSync` que o `boot` implementa) é depois do lote. O **aprendido** são os lotes `REVIEW`, `RULES`, `PAYEES` e `TRANSACTION` dos últimos 7 dias, sem os desfeitos: regra criada ou editada, favorecido que ganhou categoria padrão, nomes juntados, só o que ainda vale |
 | **Conta** (`AccountActivity`, `NetWorth`) | o "Para onde foi" do Início: patrimônio das contas acompanhadas, saldo, curva e livro mês a mês pela data de cada lançamento, com a cobertura |
+=======
+| **Conta** (`AccountActivity`, `NetWorth`) | patrimônio das contas acompanhadas, saldo, curva e livro mês a mês pela data de cada lançamento (entradas e saídas por transação, nunca somadas no dia; o estorno dentro do mês não conta), com a cobertura |
+>>>>>>> origin/main
 | **Tendências** (`Trends`, `Comparison`) | os mesmos números do Mês por mês; média só dos meses cobertos; variação relevante (20% e R$ 50) |
 | **Recorrentes** (`RecurringDetector`) | o que gasta, agrupado pelo `groupKeyOf` (regra que dá nome, favorecido ou nome informado); ≥ 2 meses e ≥ 60% dos meses, até 2 por mês, o total ou um pagamento do mês perto da mediana, e perto do mesmo dia salvo o que se paga à mão (Pix, TED, boleto) |
 | **A fazer** (`Overview`) | meses a revisar, contas sem dados novos, saldos que não batem, conexões com erro |

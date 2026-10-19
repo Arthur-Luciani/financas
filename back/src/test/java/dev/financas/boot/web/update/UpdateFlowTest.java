@@ -92,6 +92,7 @@ class UpdateFlowTest extends FlowTest {
 		assertThat(status.get("available").isNull()).isTrue();
 		assertThat(status.get("notes")).isEmpty();
 		assertThat(status.get("state").asString()).isEqualTo("IDLE");
+		assertThat(status.get("dataDir").asString()).isEqualTo(databaseFile().getParent().toString());
 	}
 
 	@Test

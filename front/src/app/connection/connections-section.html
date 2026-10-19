@@ -24,8 +24,13 @@
     @if (c.credentials === 'MISSING') {
       <div class="alert alert-warn">
         Sem as credenciais do Pluggy o Cofre não lê o banco. Configure <code>PLUGGY_CLIENT_ID</code> e
-        <code>PLUGGY_CLIENT_SECRET</code>, ou o arquivo <code>~/.financas/pluggy.properties</code> com
-        <code>clientId</code> e <code>clientSecret</code>, e suba o Cofre de novo.
+        <code>PLUGGY_CLIENT_SECRET</code>, ou o arquivo
+        @if (pluggyFile(); as file) {
+          <code class="path">{{ file }}</code>
+        } @else {
+          <code>pluggy.properties</code> na pasta dos dados do Cofre
+        }
+        com <code>clientId</code> e <code>clientSecret</code>, e suba o Cofre de novo.
       </div>
     }
 

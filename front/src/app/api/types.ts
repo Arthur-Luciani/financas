@@ -684,4 +684,6 @@ export interface UpdateStatus {
   tokenFile: string;
   /** quando as releases foram consultadas; null se nunca (ou desligado) */
   checkedAt: string | null;
+  /** a pasta dos dados do Cofre que está rodando (banco, token, credenciais do Pluggy) */
+  dataDir: string;
 }

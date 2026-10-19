@@ -6,6 +6,13 @@
       <span class="value version">v{{ status.current }}</span>
     </div>
 
+    @if (status.dataDir) {
+      <div class="row">
+        <span class="label">Dados em</span>
+        <span class="value data"><code class="dir">{{ status.dataDir }}</code></span>
+      </div>
+    }
+
     <div class="row">
       <span class="label">Atualizações</span>
       <div class="value check">

@@ -40,7 +40,7 @@ public record Payee(Long id, SortedSet<PayeeIdentifier> identifiers, String nick
 		}
 		nickname = nickname == null || nickname.isBlank() ? null : nickname.strip();
 		if (nickname != null && nickname.length() > MAX_NICKNAME_LENGTH) {
-			throw new IllegalArgumentException("Apelido com no máximo " + MAX_NICKNAME_LENGTH + " caracteres");
+			throw new IllegalArgumentException("Nome com no máximo " + MAX_NICKNAME_LENGTH + " caracteres");
 		}
 		if (!self && defaultAccountId != null && isGeneric(identifiers)) {
 			throw new IllegalArgumentException(
