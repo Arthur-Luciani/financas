@@ -232,7 +232,7 @@ revisou depois não contam: o desfazer leva de volta as decisões e deixa os fat
 |---|---|
 | **Mês** (`MonthSummary`) | pela data da operação: gasto por categoria de topo (reembolso abate), entradas por categoria de receita, "Sem categoria" com as saídas pendentes, "Sobrou" = entradas − gasto; visão dia a dia (sem extraordinários) ou com eles |
 | **Transações** (`TransactionSearch`) | os filtros da tela (período, natureza, categoria, conta, texto) e o gasto entre meses |
-| **Conta** (`AccountActivity`, `NetWorth`) | patrimônio das contas acompanhadas, saldo, curva e livro mês a mês pela data de cada lançamento, com a cobertura |
+| **Conta** (`AccountActivity`, `NetWorth`) | patrimônio das contas acompanhadas, saldo, curva e livro mês a mês pela data de cada lançamento (entradas e saídas por transação, nunca somadas no dia; o estorno dentro do mês não conta), com a cobertura |
 | **Tendências** (`Trends`, `Comparison`) | os mesmos números do Mês por mês; média só dos meses cobertos; variação relevante (20% e R$ 50) |
 | **Recorrentes** (`RecurringDetector`) | o que gasta, agrupado pelo `groupKeyOf` (regra que dá nome, favorecido ou nome informado); ≥ 2 meses e ≥ 60% dos meses, até 2 por mês, o total ou um pagamento do mês perto da mediana, e perto do mesmo dia salvo o que se paga à mão (Pix, TED, boleto) |
 | **A fazer** (`Overview`) | meses a revisar, contas sem dados novos, saldos que não batem, conexões com erro |
