@@ -1660,6 +1660,24 @@ Describe 'demo.ps1 (a demonstração)' {
         (Get-DemoArguments -Jar 'x.jar' -Port 7321 -DemoDir 'C:\temp\demo\') | Should -Contain '--cofre.demo.dir=C:\temp\demo'
     }
 
+    It 'o registro é o da instalação a que o script pertence (install.json ao lado de setup\), não o do Cofre real' {
+        $raiz = Join-Path $TestDrive 'ensaio\Programa'
+        New-Item -ItemType Directory -Force -Path (Join-Path $raiz 'setup') | Out-Null
+        $dados = Join-Path $TestDrive 'ensaio\Dados\Cofre'
+        Set-Content -LiteralPath (Join-Path $raiz 'install.json') -Encoding UTF8 -Value (@{ servico = 'cofre-ensaio'; dados = $dados } | ConvertTo-Json)
+
+        Get-DemoRegistry -ScriptDir (Join-Path $raiz 'setup') -ProgramData 'C:\PD' |
+            Should -Be (Join-Path $TestDrive 'ensaio\Dados\apps\cofre-ensaio.json')
+    }
+
+    It 'sem install.json (rodando do repositório), o registro é o do ProgramData' {
+        Get-DemoRegistry -ScriptDir (Join-Path $TestDrive 'solto') -ProgramData 'C:\PD' | Should -Be 'C:\PD\Domus\apps\cofre.json'
+    }
+
+    It 'jar sem o perfil demo: a mensagem diz que a versão instalada é anterior e o que fazer' {
+        (Get-DemoNotDemoMessage -Port 7321 -Health ([pscustomobject]@{ status = 'ok' })) | Should -Match 'anterior ao modo demonstração'
+    }
+
     It 'tira do ambiente o que levaria aos dados reais' {
         $env:PLUGGY_CLIENT_ID = 'x'; $env:COFRE_DATA_DBPATH = 'y'; $env:PATH_FICA = 'z'
         try {
