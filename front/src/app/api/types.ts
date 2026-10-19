@@ -473,14 +473,17 @@ export interface Month {
   incomes: MonthGroup[];
 }
 
+/** Sem `from` e `to`, só com `payeeId`: tudo do favorecido, de qualquer data. */
 export interface SearchFilter {
-  from: string;
-  to: string;
+  from?: string;
+  to?: string;
   q?: string;
   categoryId?: number;
   nature?: Nature;
   extraordinary?: boolean;
   pending?: boolean;
+  /** o favorecido cadastrado, com todos os nomes juntados nele */
+  payeeId?: number;
 }
 
 export interface SearchRow {

@@ -231,7 +231,7 @@ revisou depois não contam: o desfazer leva de volta as decisões e deixa os fat
 | Leitura | O que conta |
 |---|---|
 | **Mês** (`MonthSummary`) | pela data da operação: gasto por categoria de topo (reembolso abate), entradas por categoria de receita, "Sem categoria" com as saídas pendentes, "Sobrou" = entradas − gasto; visão dia a dia (sem extraordinários) ou com eles |
-| **Transações** (`TransactionSearch`) | os filtros da tela (período, natureza, categoria, conta, texto) e o gasto entre meses |
+| **Transações** (`TransactionSearch`) | os filtros da tela (período, natureza, categoria, conta, favorecido, texto) e o gasto entre meses |
 <<<<<<< HEAD
 | **Ciclo** (`Cycle`, `Learning`) | o topo do Início, lido do histórico, sem tabela própria: o último lote `SYNC` com lançamento de fato novo dá quantos **chegaram** (os fatos novos, sem o saldo de abertura), quantos o fim do lote deixou classificados (**classifiquei**) e pendentes (**ficaram**), e, entre estes, os pendentes agora (**faltam**); chegaram = classifiquei + ficaram. "Nada novo" quando a última leitura da fonte (`lastSyncAt` das conexões, pelo port `LastSync` que o `boot` implementa) é depois do lote. O **aprendido** são os lotes `REVIEW`, `RULES`, `PAYEES` e `TRANSACTION` dos últimos 7 dias, sem os desfeitos: regra criada ou editada, favorecido que ganhou categoria padrão, nomes juntados, só o que ainda vale |
 | **Conta** (`AccountActivity`, `NetWorth`) | o "Para onde foi" do Início: patrimônio das contas acompanhadas, saldo, curva e livro mês a mês pela data de cada lançamento, com a cobertura |

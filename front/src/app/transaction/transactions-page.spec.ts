@@ -1,0 +1,95 @@
+import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Router, provideRouter } from '@angular/router';
+
+import { account, transaction } from '../api/testing';
+import { Overview, SearchResult } from '../api/types';
+import { TransactionsPage } from './transactions-page';
+
+const OVERVIEW: Overview = {
+  months: [{ period: '2026-08', coverage: 'COVERED' }],
+  lastMonth: '2026-08',
+  toReview: [],
+  stale: [],
+  divergences: [],
+};
+
+const RESULT: SearchResult = {
+  spent: 50,
+  transactions: [
+    { transaction: transaction({ id: 1 }), name: 'Mercado', payeeName: 'Mercado Bom Preço' },
+    { transaction: transaction({ id: 2, date: '2026-03-02' }), name: 'Mercado', payeeName: 'Mercado Bom Preço' },
+  ],
+};
+
+/** A tela Transações com o favorecido na URL (`?favorecido=<id>`): todas as dele, com um chip para tirar. */
+describe('tela Transações por favorecido', () => {
+  let http: HttpTestingController;
+  let el: HTMLElement;
+  let fixture: ReturnType<typeof TestBed.createComponent<TransactionsPage>>;
+
+  function answer(): void {
+    for (const req of http.match(() => true)) {
+      const url = req.request.url;
+      if (url === '/api/overview') req.flush(OVERVIEW);
+      else if (url === '/api/accounts') req.flush([account({ id: 2, name: 'Mercado' })]);
+      else if (url === '/api/connections') req.flush([]);
+      else if (url === '/api/transactions/search') req.flush(RESULT);
+    }
+  }
+
+  async function render(): Promise<void> {
+    for (let i = 0; i < 4; i++) {
+      fixture.detectChanges();
+      answer();
+      await fixture.whenStable();
+    }
+    fixture.detectChanges();
+  }
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(TransactionsPage);
+    el = fixture.nativeElement;
+  });
+
+  it('com o favorecido, busca sem período e mostra o chip', async () => {
+    const urls: string[] = [];
+    const original = http.match.bind(http);
+    http.match = ((matcher: Parameters<typeof original>[0]) => {
+      const found = original(matcher);
+      found.forEach((r) => urls.push(r.request.urlWithParams));
+      return found;
+    }) as typeof http.match;
+    fixture.componentRef.setInput('favorecido', '7');
+    await render();
+
+    const search = urls.find((u) => u.startsWith('/api/transactions/search'))!;
+    expect(search).toContain('payeeId=7');
+    expect(search).not.toContain('from=');
+    expect(search).not.toContain('to=');
+    expect(el.querySelector('.payee-chip')?.textContent).toContain('Mercado Bom Preço');
+    expect(el.querySelectorAll('.row').length).toBe(2);
+    expect(el.querySelector('app-month-switcher')).toBeNull();
+  });
+
+  it('sem o favorecido, a lista é a do mês e não há chip', async () => {
+    fixture.componentRef.setInput('period', '2026-08');
+    await render();
+
+    expect(el.querySelector('.payee-chip')).toBeNull();
+    expect(el.querySelector('app-month-switcher')).not.toBeNull();
+  });
+
+  it('tirar o filtro volta à lista do mês', async () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    fixture.componentRef.setInput('favorecido', '7');
+    await render();
+
+    el.querySelector<HTMLButtonElement>('.payee-clear')!.click();
+
+    expect(navigate).toHaveBeenCalledWith(['/transacoes']);
+  });
+});

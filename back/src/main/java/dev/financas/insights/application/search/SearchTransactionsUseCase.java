@@ -42,18 +42,34 @@ public class SearchTransactionsUseCase {
 	public record Found(TransactionSearch search, Map<Long, SearchLabels> labels) {
 	}
 
+	/**
+	 * Sem período, só com o filtro de favorecido: tudo o que é dele, de qualquer data.
+	 */
 	public Found search(LocalDate from, LocalDate to, TransactionFilter filter) {
+		List<Transaction> txs;
+		if (from == null && to == null && filter.payeeId() != null) {
+			txs = transactions.findAll();
+		}
+		else {
+			txs = inPeriod(from, to);
+		}
+		Map<Long, SearchLabels> labels = new HashMap<>();
+		Map<Long, Resolution> resolutions = names.resolutions(txs);
+		resolutions.forEach((id, resolution) -> labels.put(id,
+				new SearchLabels(resolution.name(), resolution.payeeName(), resolution.payeeId())));
+		return new Found(TransactionSearch.of(txs, filter, accounts.findAll(), labels), labels);
+	}
+
+	private List<Transaction> inPeriod(LocalDate from, LocalDate to) {
+		if (from == null || to == null) {
+			throw new IllegalArgumentException("Informe o período");
+		}
 		if (to.isBefore(from)) {
 			throw new IllegalArgumentException("O período termina antes de começar");
 		}
 		if (ChronoUnit.DAYS.between(from, to) + 1 > MAX_DAYS) {
 			throw new IllegalArgumentException("O período vai até " + MAX_DAYS + " dias");
 		}
-		List<Transaction> txs = transactions.findByPeriod(from, to, null);
-		Map<Long, SearchLabels> labels = new HashMap<>();
-		Map<Long, Resolution> resolutions = names.resolutions(txs);
-		resolutions.forEach(
-				(id, resolution) -> labels.put(id, new SearchLabels(resolution.name(), resolution.payeeName())));
-		return new Found(TransactionSearch.of(txs, filter, accounts.findAll(), labels), labels);
+		return transactions.findByPeriod(from, to, null);
 	}
 }
