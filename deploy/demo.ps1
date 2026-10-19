@@ -18,9 +18,10 @@
 param(
     [string]$Jar,
     [int]$Port = 7321,
-    [string]$Registro = (Join-Path $(if ($env:ProgramData) { $env:ProgramData } else { 'C:\ProgramData' }) 'Domus\apps\cofre.json'),
+    [string]$Registro,
     [string]$DemoDir,
-    [switch]$SemNavegador
+    [switch]$SemNavegador,
+    [switch]$NaoEsperar
 )
 
 $ErrorActionPreference = 'Stop'
@@ -50,6 +51,31 @@ function Resolve-DemoRuntime {
         if (-not (Test-Path -LiteralPath $file)) { throw "A versão $($app.versao) instalada não tem $file." }
     }
     return [pscustomobject]@{ Java = $java; Jar = $jarPath }
+}
+
+function Get-DemoRegistry {
+    <#
+      O registro do Domus (apps\<servico>.json) da instalação a que este script pertence: o install.json fica
+      ao lado de setup\ e diz o serviço e a pasta de dados. Sem ele (rodando do repositório), o do Cofre real.
+    #>
+    param([Parameter(Mandatory)][string]$ScriptDir, [string]$ProgramData)
+    $install = Join-Path (Split-Path -Parent $ScriptDir) 'install.json'
+    if (Test-Path -LiteralPath $install) {
+        $info = Get-Content -LiteralPath $install -Raw -Encoding UTF8 | ConvertFrom-Json
+        if ($info.servico -and $info.dados) {
+            return Join-Path (Join-Path (Split-Path -Parent $info.dados) 'apps') "$($info.servico).json"
+        }
+    }
+    $base = $(if ($ProgramData) { $ProgramData } else { 'C:\ProgramData' })
+    return Join-Path $base 'Domus\apps\cofre.json'
+}
+
+function Get-DemoNotDemoMessage {
+    <# A porta respondeu, mas não é o modo demonstração: quase sempre é a versão instalada, anterior a ele. #>
+    param([Parameter(Mandatory)][int]$Port, $Health)
+    $version = $(if ($Health -and $Health.version) { " (versão $($Health.version))" } else { '' })
+    return "A porta $Port respondeu, mas não é a demonstração$version. A versão instalada do Cofre é anterior ao modo demonstração: " +
+        "atualize o Cofre (Cofre-Setup da versão mais nova) e abra de novo. Nada foi aberto nem alterado."
 }
 
 function Get-DemoPortOwner {
@@ -87,7 +113,7 @@ function Wait-DemoHealth {
         try { $health = Invoke-RestMethod -Uri "http://127.0.0.1:$Port/api/health" -TimeoutSec 3 }
         catch { Start-Sleep -Milliseconds 500; continue }   # ainda subindo
         if ($health.demo -eq $true) { return }
-        throw "A porta $Port respondeu, mas não é a demonstração (demo: $($health.demo)). Não vou abrir."
+        throw (Get-DemoNotDemoMessage -Port $Port -Health $health)
     }
     throw "A demonstração não respondeu em $TimeoutSeconds s."
 }
@@ -118,6 +144,7 @@ function Get-DemoArguments {
 }
 
 function Start-Demo {
+    if (-not $Registro) { $Registro = Get-DemoRegistry -ScriptDir $PSScriptRoot -ProgramData $env:ProgramData }
     $runtime = Resolve-DemoRuntime -Jar $Jar -Registro $Registro
     $owner = Get-DemoPortOwner -Port $Port
     if ($owner) {
@@ -151,4 +178,14 @@ function Start-Demo {
 }
 
 # Dot-sourced (pelo Pester), só define as funções.
-if ($MyInvocation.InvocationName -ne '.') { Start-Demo }
+if ($MyInvocation.InvocationName -ne '.') {
+    try { Start-Demo }
+    catch {
+        # o atalho abre uma janela própria: sem esta espera ela fecharia antes de dar para ler o motivo
+        Write-Host ''
+        Write-Host 'Não foi possível abrir a demonstração:' -ForegroundColor Red
+        Write-Host $_.Exception.Message
+        if (-not $NaoEsperar) { [void](Read-Host 'Pressione Enter para fechar') }
+        exit 1
+    }
+}

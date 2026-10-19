@@ -231,6 +231,7 @@ subida; os das subidas anteriores e o `backups\` daquela pasta são apagados, ma
 - **Mostrar com segurança:** a demo mostra a faixa "Demonstração: dados fictícios" e o título "Cofre ·
   Demonstração". Compartilhe **a janela** da demo, não a tela inteira. Não compartilhe a janela do console
   do Cofre real (ela mostra o caminho do banco).
+- **Erro na janela:** se a demo não abrir, a janela fica esperando uma tecla e diz o motivo. O script usa o registro da própria instalação (`install.json` ao lado de `setup\`, por isso o atalho de um ensaio paralelo usa o jar do ensaio); "não é a demonstração" quer dizer que a versão instalada é anterior a esse modo: atualize o Cofre.
 - **Porta ocupada:** o script diz quem usa a 7321 (nome e PID). Uma demo anterior ainda aberta é o caso comum.
 - **Rede local e celular:** não nesta fase (D3). A demo nunca passa pelo `tailscale serve`.
 
