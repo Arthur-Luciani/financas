@@ -162,13 +162,35 @@ describe('o que o Cofre aprendeu, em frases', () => {
   });
 
   describe('o aviso depois de responder na Revisar', () => {
-    const base = { payee: 'Pessoa A', name: 'Pessoa A', account: 'Hobbies › Futebol', title: null, amount: 55, generic: false, others: 0 };
+    const base = { payee: 'Pessoa A', name: 'Pessoa A', account: 'Hobbies › Futebol', title: null, amount: 55, reported: 'PIX PESSOA A', generic: false, others: 0 };
 
     it('lembrar para o favorecido', () => {
       expect(reviewNotice({ ...base, scope: 'PAYEE', others: 2 })).toEqual({
         title: 'Aprendi: as próximas de Pessoa A são Hobbies › Futebol.',
         detail: 'Mudei também 2 que já estavam aqui.',
       });
+    });
+
+    it('nome apagado ao lembrar para o favorecido: as próximas ficam com o nome informado', () => {
+      expect(reviewNotice({ ...base, payee: 'Padaria do Zé', scope: 'PAYEE', title: '', reported: 'PAG*JOSE' })).toEqual({
+        title: 'Aprendi: as próximas de Padaria do Zé são Hobbies › Futebol e se chamam PAG*JOSE.',
+        detail: '',
+      });
+    });
+
+    it('nome apagado de quem não tinha nome dado: nada muda no aviso', () => {
+      expect(reviewNotice({ ...base, payee: 'PAG*JOSE', scope: 'PAYEE', title: '', reported: 'PAG*JOSE' }).title).toBe(
+        'Aprendi: as próximas de PAG*JOSE são Hobbies › Futebol.',
+      );
+    });
+
+    it('nome apagado só conta para o favorecido, e sem nome informado não há o que citar', () => {
+      expect(reviewNotice({ ...base, scope: 'AMOUNT', title: '', reported: 'PAG*JOSE' }).title).toBe(
+        'Aprendi: as próximas de Pessoa A de R$ 55,00 são Hobbies › Futebol.',
+      );
+      expect(reviewNotice({ ...base, scope: 'PAYEE', title: '', reported: null }).title).toBe(
+        'Aprendi: as próximas de Pessoa A são Hobbies › Futebol.',
+      );
     });
 
     it('lembrar pelo valor, com o nome', () => {
