@@ -54,10 +54,12 @@ export function saveNotice(plan: SavePlan, payee: string, account: string | null
     return { text: 'Feito.', detail: ONLY_THIS };
   }
   const title = c.title || null;
-  const learned =
-    plan.kind === 'rule'
-      ? lesson(c.rule!.byPayee ? payee : null, conditionParts(c.rule!), lessonResult(account, title, !!c.extraordinary))
-      : lesson(payee, [], lessonResult(account, title, false));
+  const result = lessonResult(account, title, plan.kind === 'rule' && !!c.extraordinary);
+  if (!result) {
+    // nem categoria, nem nome, nem fora da rotina: nada a aprender (só a anotação, por exemplo)
+    return { text: 'Salvo.', detail: alsoChanged(changed) };
+  }
+  const learned = plan.kind === 'rule' ? lesson(c.rule!.byPayee ? payee : null, conditionParts(c.rule!), result) : lesson(payee, [], result);
   return { text: `Aprendi: ${learned}.`, detail: alsoChanged(changed) };
 }
 

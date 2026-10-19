@@ -126,6 +126,11 @@ describe('o que o Cofre aprendeu, em frases', () => {
       });
     });
 
+    it('sem categoria nem nome não aprendeu nada: só "Salvo."', () => {
+      const plan = { kind: 'payee' as const, correction: { scope: 'PAYEE' as const }, note: 'racha de sábado' };
+      expect(saveNotice(plan, 'Pessoa A', null, 0)).toEqual({ text: 'Salvo.', detail: '' });
+    });
+
     it('só esta', () => {
       const plan = { kind: 'only' as const, correction: { scope: 'ONLY_THIS' as const, accountId: 7 }, note: null };
       expect(saveNotice(plan, 'Pessoa A', 'Mercado', 0)).toEqual({ text: 'Feito.', detail: ONLY_THIS });

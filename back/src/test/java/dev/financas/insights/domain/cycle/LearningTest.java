@@ -218,4 +218,53 @@ class LearningTest {
 
 		assertThat(learned()).extracting(Learned::kind).containsExactly(Kind.RULE_EDITED);
 	}
+
+	@Test
+	void theRulesRepointedByAJoinAreNotEdits() {
+		Payee kept = payee(7, "POSTO CENTRAL", null);
+		Payee other = payee(8, "POSTO CENTRAL 2", null);
+		payees.add(kept.merge(other));
+		Rule before = new Rule(3L, 1, true, Rule.Conditions.builder().payee(8L).build(), new Rule.Actions(null, MERCADO, false));
+		Rule after = before.withConditions(before.when().withPayee(7L));
+		rules.add(after);
+		batch(ago(1), ChangeCause.PAYEES, payeeChange(kept, kept.merge(other)), payeeChange(other, null),
+				ruleChange(before, after));
+
+		assertThat(learned()).extracting(Learned::kind).containsExactly(Kind.JOINED);
+	}
+
+	@Test
+	void aRedoCountsAgain() {
+		Rule futebol = rule(1, "FUTEBOL", FUTEBOL);
+		rules.add(futebol);
+		batches.add(new ChangeBatch(10, ago(3), ChangeCause.RULES, "Regra", null, 11L, List.of(ruleChange(null, futebol))));
+		batches.add(new ChangeBatch(11, ago(2), ChangeCause.UNDO, "Desfazer: Regra", 10L, 12L, List.of(ruleChange(futebol, null))));
+		batches.add(new ChangeBatch(12, ago(1), ChangeCause.UNDO, "Refazer: Regra", 11L, null, List.of(ruleChange(null, futebol))));
+
+		assertThat(learned()).extracting(Learned::kind, Learned::at).containsExactly(tuple(Kind.RULE_NEW, ago(1)));
+	}
+
+	@Test
+	void anUndoThatBringsBackAnOldDefaultIsNotLearning() {
+		Payee before = payee(7, "MERCADO BOM PRECO", MERCADO);
+		Payee after = payee(7, "MERCADO BOM PRECO", FUTEBOL);
+		payees.add(before);
+		batches.add(new ChangeBatch(10, ago(3), ChangeCause.PAYEES, "Favorecido", null, 11L, List.of(payeeChange(before, after))));
+		batches.add(new ChangeBatch(11, ago(2), ChangeCause.UNDO, "Desfazer: Favorecido", 10L, null, List.of(payeeChange(after, before))));
+
+		assertThat(learned()).isEmpty();
+	}
+
+	@Test
+	void aNewRuleOnlyMovedLaterKeepsItsTime() {
+		Rule a = rule(1, "FUTEBOL", FUTEBOL);
+		Rule b = rule(2, "BOLA", FUTEBOL);
+		rules.add(a.withPriority(0));
+		rules.add(b);
+		batch(ago(5), ChangeCause.RULES, ruleChange(null, a));
+		batch(ago(3), ChangeCause.RULES, ruleChange(null, b));
+		batch(ago(1), ChangeCause.RULES, ruleChange(a, a.withPriority(0)));
+
+		assertThat(learned()).extracting(Learned::id, Learned::at).containsExactly(tuple(2L, ago(3)), tuple(1L, ago(5)));
+	}
 }

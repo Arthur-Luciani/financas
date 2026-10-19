@@ -31,9 +31,12 @@ public final class Learning {
 	/** A semana: os últimos 7 dias. */
 	public static final Duration WINDOW = Duration.ofDays(7);
 
-	/** As decisões da pessoa; a migração, a fonte e o desfazer não ensinam nada novo. */
-	public static final Set<ChangeCause> CAUSES = Set.of(ChangeCause.REVIEW, ChangeCause.RULES,
-			ChangeCause.PAYEES, ChangeCause.TRANSACTION);
+	/**
+	 * As decisões da pessoa e o desfazer (que só conta quando refaz uma delas); a migração e a fonte não
+	 * ensinam nada novo.
+	 */
+	public static final Set<ChangeCause> CAUSES = Set.of(ChangeCause.REVIEW, ChangeCause.RULES, ChangeCause.PAYEES,
+			ChangeCause.TRANSACTION, ChangeCause.UNDO);
 
 	private Learning() {
 	}
@@ -48,16 +51,23 @@ public final class Learning {
 	public static List<Learned> of(Collection<ChangeBatch> batches, Instant now, Collection<Rule> rules,
 			Collection<Payee> payees) {
 		Instant from = now.minus(WINDOW);
+		Map<Long, ChangeBatch> byId = batches.stream()
+			.collect(Collectors.toMap(ChangeBatch::id, Function.identity(), (a, b) -> a));
 		List<ChangeBatch> week = batches.stream()
-			.filter(batch -> CAUSES.contains(batch.cause()) && batch.undoneBy() == null
-					&& batch.at().isAfter(from))
+			.filter(batch -> CAUSES.contains(batch.cause()) && batch.undoneBy() == null && batch.at().isAfter(from)
+					&& (batch.cause() != ChangeCause.UNDO || isRedo(batch, byId)))
 			.sorted(Comparator.comparing(ChangeBatch::at).thenComparingLong(ChangeBatch::id))
 			.toList();
 		Map<String, Learned> learned = new LinkedHashMap<>();
 		for (ChangeBatch batch : week) {
+			Set<Long> joinedAway = batch.changes()
+				.stream()
+				.filter(change -> change.before() instanceof Payee && change.after() == null)
+				.map(change -> ((Payee) change.before()).id())
+				.collect(Collectors.toSet());
 			for (AggregateChange change : batch.changes()) {
 				if (change.after() instanceof Rule after) {
-					rule(learned, batch.at(), change.before() instanceof Rule before ? before : null, after);
+					rule(learned, batch.at(), change.before() instanceof Rule before ? before : null, after, joinedAway);
 				}
 				else if (change.after() instanceof Payee after) {
 					defaultCategory(learned, batch.at(), change.before() instanceof Payee before ? before : null,
@@ -85,20 +95,31 @@ public final class Learning {
 		return stillValid.reversed().stream().sorted(Comparator.comparing(Learned::at).reversed()).toList();
 	}
 
-	/** A regra nova, ou a que mudou o que diz (só mudar de lugar na lista não conta). */
-	private static void rule(Map<String, Learned> learned, Instant at, Rule before, Rule after) {
+	/**
+	 * A regra nova, ou a que mudou o que diz. Só mudar de lugar na lista não conta, nem trocar o favorecido
+	 * que foi juntado em outro no mesmo lote (juntar aponta as regras dele para o que fica).
+	 */
+	private static void rule(Map<String, Learned> learned, Instant at, Rule before, Rule after, Set<Long> joinedAway) {
 		String key = "rule:" + after.id();
-		Learned earlier = learned.remove(key);
-		if (before == null || (earlier != null && earlier.kind() == Kind.RULE_NEW)) {
+		if (before == null) {
+			learned.remove(key);
 			learned.put(key, new Learned(Kind.RULE_NEW, at, after.id(), null));
+			return;
 		}
-		else if (!before.when().equals(after.when()) || !before.then().equals(after.then())
-				|| !before.enabled() && after.enabled()) {
-			learned.put(key, new Learned(Kind.RULE_EDITED, at, after.id(), null));
+		Rule.Conditions when = joinedAway.contains(before.when().payeeId())
+				? before.when().withPayee(after.when().payeeId()) : before.when();
+		if (when.equals(after.when()) && before.then().equals(after.then()) && (before.enabled() || !after.enabled())) {
+			return;
 		}
-		else if (earlier != null) {
-			learned.put(key, earlier);
-		}
+		Learned earlier = learned.remove(key);
+		Kind kind = earlier != null && earlier.kind() == Kind.RULE_NEW ? Kind.RULE_NEW : Kind.RULE_EDITED;
+		learned.put(key, new Learned(kind, at, after.id(), null));
+	}
+
+	/** O desfazer de um desfazer: refaz a decisão, e o que ela ensinou volta a contar. */
+	private static boolean isRedo(ChangeBatch batch, Map<Long, ChangeBatch> byId) {
+		ChangeBatch undone = batch.undoes() == null ? null : byId.get(batch.undoes());
+		return undone != null && undone.cause() == ChangeCause.UNDO;
 	}
 
 	/** O favorecido que passou a ter categoria padrão, ou trocou a que tinha. */

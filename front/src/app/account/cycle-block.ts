@@ -26,7 +26,7 @@ export class CycleBlock {
   protected readonly view = computed(() => cycleView(this.cycle(), new Date(), this.completeMonth()));
 
   protected readonly learned = computed(() =>
-    this.cycle().learned.map((item) => learnedSentence(item, (id) => this.accounts.label(id) || 'Sem categoria')),
+    this.cycle().learned.map((item) => learnedSentence(item, (id) => this.accounts.categoryLabel(id))),
   );
 
   constructor() {

@@ -24,14 +24,14 @@ import dev.financas.ledger.application.transaction.TransactionRepository;
 
 /**
  * Caso de uso: o ciclo do Início (ADR-0027, itens 1 e 3), lido do histórico sem schema próprio. A última
- * novidade é o lote {@code SYNC} mais novo que criou transações; o aprendido vem dos lotes de decisão da
- * semana.
+ * novidade é o lote {@code SYNC} mais novo com lançamento de fato novo; o aprendido vem dos lotes de decisão
+ * da semana.
  */
 @Component
 public class GetCycleUseCase {
 
-	/** Quantos lotes de sincronização com transação criada olhar até achar um com novidade de verdade. */
-	private static final int SYNC_LOOKBACK = 20;
+	/** Quantos lotes de sincronização que mexeram em transações olhar até achar um com novidade. */
+	private static final int SYNC_LOOKBACK = 60;
 
 	private final ChangeHistory history;
 
@@ -72,7 +72,7 @@ public class GetCycleUseCase {
 	public View cycle() {
 		Instant now = clock.instant();
 		Instant synced = lastSync.at().orElse(null);
-		Cycle cycle = history.creating(ChangeCause.SYNC, LedgerAggregates.TRANSACTION, SYNC_LOOKBACK)
+		Cycle cycle = history.withType(ChangeCause.SYNC, LedgerAggregates.TRANSACTION, SYNC_LOOKBACK)
 			.stream()
 			.map(summary -> history.find(summary.id()).orElseThrow())
 			.filter(Cycle::hasNews)
