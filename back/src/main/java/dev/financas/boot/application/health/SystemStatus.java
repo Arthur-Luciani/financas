@@ -11,6 +11,9 @@ public interface SystemStatus {
 	/** Última migração aplicada ao banco ({@code "1"}), vazio se o banco não tem nenhuma. */
 	Optional<String> schemaVersion();
 
+	/** A pasta dos dados do Cofre que está rodando (a do banco), absoluta. */
+	String dataDir();
+
 	/** Memória da JVM em uso (heap e fora dela), em MB arredondados. */
 	long memoryMb();
 }

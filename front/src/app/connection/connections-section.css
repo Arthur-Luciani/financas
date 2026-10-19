@@ -74,3 +74,7 @@ code {
 .lead {
   margin: 0;
 }
+
+.path {
+  overflow-wrap: anywhere;
+}

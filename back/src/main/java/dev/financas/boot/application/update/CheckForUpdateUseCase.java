@@ -78,14 +78,14 @@ public class CheckForUpdateUseCase {
 		UpdateProgress progress = UpdateProgress.of(store.request(), store.result(), running.orElse(null), now);
 		if (!settings.enabled()) {
 			return new UpdateStatus(current, Optional.empty(), Check.DISABLED, Optional.empty(), progress,
-					catalog.tokenLocation());
+					catalog.tokenLocation(), system.dataDir());
 		}
 		ReleaseSelection selection = new ReleaseSelection(settings.installerPrefix());
 		Lookup lookup = lookup(now, selection, running, refresh);
 		Optional<Offer> offer = lookup.check() == Check.OK
 				? running.flatMap(version -> selection.choose(version, lookup.releases())) : Optional.empty();
 		return new UpdateStatus(current, offer, lookup.check(), Optional.of(lookup.at()), progress,
-				catalog.tokenLocation());
+				catalog.tokenLocation(), system.dataDir());
 	}
 
 	private synchronized Lookup lookup(Instant now, ReleaseSelection selection, Optional<AppVersion> running,

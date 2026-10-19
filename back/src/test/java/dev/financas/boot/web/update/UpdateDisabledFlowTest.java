@@ -26,6 +26,13 @@ class UpdateDisabledFlowTest extends FlowTest {
 	}
 
 	@Test
+	void saysWhereTheDataLives() {
+		JsonNode status = api().get("/api/sistema/atualizacao").ok();
+
+		assertThat(status.get("dataDir").asString()).isEqualTo(databaseFile().getParent().toString());
+	}
+
+	@Test
 	void refusesToUpdate() {
 		Response response = api().post(Map.of("version", "99.0.0"), "/api/sistema/atualizacao");
 
