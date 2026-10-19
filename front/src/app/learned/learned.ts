@@ -27,29 +27,15 @@ export function groupRules(rules: RuleEntry[], payeeIds: Iterable<number>): Rule
   return { general, byPayee };
 }
 
-/**
- * A ordem global com a regra trocada de lugar com a vizinha do grupo: subir a põe logo antes da
- * anterior, descer, logo depois da seguinte; as outras ficam na mesma ordem entre si. Null quando não
- * há vizinha para aquele lado.
- */
-export function moveInGroup(order: number[], group: number[], id: number, delta: -1 | 1): number[] | null {
-  const neighbor = group[group.indexOf(id) + delta];
-  if (neighbor === undefined || !group.includes(id)) return null;
-  const ids = order.filter((x) => x !== id);
-  const at = ids.indexOf(neighbor);
-  ids.splice(delta < 0 ? at : at + 1, 0, id);
-  return ids;
-}
-
 export type LearnedFilter = 'all' | 'withRule' | 'noDefault' | 'merge';
 
 export function matchesFilter(e: PayeeEntry, filter: LearnedFilter): boolean {
   switch (filter) {
     case 'withRule':
       return e.ruleIds.length > 0;
-    // o nome genérico não tem categoria padrão de propósito
+    // o nome genérico e o "sou eu" não têm categoria padrão de propósito
     case 'noDefault':
-      return e.defaultAccountId === null && !e.generic;
+      return e.defaultAccountId === null && !e.generic && !e.self;
     case 'merge':
       return e.mergeSuggestions.length > 0;
     default:

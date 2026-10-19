@@ -225,6 +225,39 @@ describe('O que o Cofre aprendeu', () => {
     http.expectOne((r) => r.method === 'PUT' && r.url === '/api/payees/20').flush({ payee: { id: 20 }, batchId: 11 });
   });
 
+  it('o nome sem cadastro que foi cadastrado mas não salvou continua aberto, com o erro', async () => {
+    await open();
+    const pix = toggle('PIX MARKETPLACE');
+    const name = pix.querySelector<HTMLInputElement>('.payee-editor input.input')!;
+    name.value = 'Marketplace';
+    name.dispatchEvent(new Event('input'));
+    harness.detectChanges();
+    click(button(pix, 'Salvar'));
+
+    http.expectOne((r) => r.method === 'POST' && r.url === '/api/payees').flush({ payee: { id: 20 }, batchId: 10 });
+    http
+      .expectOne((r) => r.method === 'PUT' && r.url === '/api/payees/20')
+      .flush({ code: 'INVALID', message: 'Não deu' }, { status: 400, statusText: 'Bad Request' });
+    // a lista volta com o nome já cadastrado
+    const registered = PAYEES.map((p) => (p.id === null ? { ...p, id: 20 } : p));
+    http.expectOne((r) => r.method === 'GET' && r.url === '/api/payees').flush(registered);
+    answer();
+    harness.detectChanges();
+
+    expect(item('PIX MARKETPLACE').classList).toContain('open');
+    expect(item('PIX MARKETPLACE').querySelector('.alert-error')!.textContent).toContain('Não deu');
+  });
+
+  it('com uma regra aberta no editor, ligar, desligar e "+ Nova regra" esperam (não descartam a edição)', async () => {
+    await open();
+    const aurora = toggle('Aurora');
+    click(aurora.querySelector<HTMLButtonElement>('app-rule-list .what')!);
+
+    const toggles = [...aurora.querySelectorAll<HTMLButtonElement>('app-rule-list .row-actions .link-btn')];
+    expect(toggles.every((b) => b.disabled)).toBe(true);
+    expect(button(aurora, '+ Nova regra para Aurora').disabled).toBe(true);
+  });
+
   it('junta a sugestão e separa um nome', async () => {
     await open();
     const primor = toggle('Primor');

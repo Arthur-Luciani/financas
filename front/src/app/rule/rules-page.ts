@@ -11,7 +11,7 @@ import { EmptyState } from '../shared/ui/empty-state';
 import { PageHeader } from '../shared/ui/page-header';
 import { SearchField } from '../shared/ui/search-field';
 import { Skeleton } from '../shared/ui/skeleton';
-import { PayeeOption, RuleSaved } from './rule-editor';
+import { PayeeOption, RuleSaved, payeeOptionsOf } from './rule-editor';
 import { RuleForm, emptyForm, isIdle } from './rule-form';
 import { RuleList } from './rule-list';
 
@@ -72,9 +72,7 @@ export class RulesPage {
 
   constructor() {
     this.accounts.ensureLoaded();
-    this.api.payees().subscribe((list) =>
-      this.payees.set(list.filter((p) => p.id !== null).map((p) => ({ id: p.id!, name: p.nickname ?? p.name, generic: p.generic }))),
-    );
+    this.api.payees().subscribe((list) => this.payees.set(payeeOptionsOf(list)));
     this.load();
   }
 

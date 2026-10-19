@@ -1,5 +1,5 @@
 import { PayeeEntry, Rule, RuleEntry } from '../api/types';
-import { groupRules, matchesFilter, matchesQuery, moveInGroup, payeeTags } from './learned';
+import { groupRules, matchesFilter, matchesQuery, payeeTags } from './learned';
 
 function rule(id: number, payeeId: number | null, over: Partial<RuleEntry> = {}): RuleEntry {
   const r: Rule = {
@@ -69,40 +69,17 @@ describe('as regras agrupadas por favorecido', () => {
   });
 });
 
-describe('reordenar entre as regras de um favorecido', () => {
-  // ordem global com regras de outros no meio: 2 e 5 são do favorecido
-  const ORDER = [1, 2, 3, 4, 5, 6];
-  const GROUP = [2, 5];
-
-  it('subir põe a regra logo antes da anterior do grupo', () => {
-    expect(moveInGroup(ORDER, GROUP, 5, -1)).toEqual([1, 5, 2, 3, 4, 6]);
-  });
-
-  it('descer põe a regra logo depois da seguinte do grupo', () => {
-    expect(moveInGroup(ORDER, GROUP, 2, 1)).toEqual([1, 3, 4, 5, 2, 6]);
-  });
-
-  it('as outras regras ficam na mesma ordem entre si', () => {
-    const others = (ids: number[]) => ids.filter((id) => id !== 5);
-    expect(others(moveInGroup(ORDER, GROUP, 5, -1)!)).toEqual(others(ORDER));
-  });
-
-  it('a primeira do grupo não sobe e a última não desce', () => {
-    expect(moveInGroup(ORDER, GROUP, 2, -1)).toBeNull();
-    expect(moveInGroup(ORDER, GROUP, 5, 1)).toBeNull();
-  });
-});
-
 describe('os filtros', () => {
   it('Com regra: só quem tem alguma regra', () => {
     expect(matchesFilter(payee({ name: 'Aurora', ruleIds: [3] }), 'withRule')).toBe(true);
     expect(matchesFilter(payee({ name: 'Aurora' }), 'withRule')).toBe(false);
   });
 
-  it('Sem categoria padrão: sem a padrão e sem o nome genérico, que não tem padrão', () => {
+  it('Sem categoria padrão: sem a padrão, fora o nome genérico e o "sou eu", que não têm padrão de propósito', () => {
     expect(matchesFilter(payee({ name: 'Aurora' }), 'noDefault')).toBe(true);
     expect(matchesFilter(payee({ name: 'Aurora', defaultAccountId: 10 }), 'noDefault')).toBe(false);
     expect(matchesFilter(payee({ name: 'PIX MARKETPLACE', generic: true }), 'noDefault')).toBe(false);
+    expect(matchesFilter(payee({ name: 'Eu', self: true }), 'noDefault')).toBe(false);
   });
 
   it('Juntar?: só quem tem sugestão de juntar', () => {

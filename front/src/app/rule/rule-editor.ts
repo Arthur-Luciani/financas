@@ -4,12 +4,12 @@ import { Observable } from 'rxjs';
 import { AccountStore } from '../account/account-store';
 import { ClassificationApi } from '../api/classification-api';
 import { apiMessage } from '../api/errors';
-import { Channel, Preview, PreviewChange, RuleEntry } from '../api/types';
+import { Channel, PayeeEntry, Preview, PreviewChange, RuleEntry } from '../api/types';
 import { formatDayMonth, maskAmounts } from '../shared/format';
 import { Money } from '../shared/ui/money';
 import { CategoryPicker } from '../transaction/category-picker';
 import { AMOUNT_OPS, MAX_TITLE_LENGTH } from '../transaction/correction';
-import { FORM_CHANNELS, IDLE_MONTHS, RuleForm, isIdle, ruleOf } from './rule-form';
+import { FORM_CHANNELS, RuleForm, isIdle, ruleOf } from './rule-form';
 
 /** Um favorecido cadastrado, para a condição "favorecido é". */
 export interface PayeeOption {
@@ -17,6 +17,11 @@ export interface PayeeOption {
   name: string;
   /** agrega compras diferentes: precisa de outra condição */
   generic: boolean;
+}
+
+/** Os favorecidos cadastrados, com o nome que a tela mostra, para a condição "é o cadastrado". */
+export function payeeOptionsOf(list: PayeeEntry[]): PayeeOption[] {
+  return list.filter((p) => p.id !== null).map((p) => ({ id: p.id!, name: p.nickname ?? p.name, generic: p.generic }));
 }
 
 /** O que foi gravado, para quem abriu o editor oferecer o desfazer e recarregar. */
@@ -72,7 +77,6 @@ export class RuleEditor {
   protected readonly isPending = (c: PreviewChange): boolean => c.pendingAfter;
   private readonly today = new Date();
   protected readonly idle = (e: RuleEntry): boolean => isIdle(e, this.today);
-  protected readonly idleMonths = IDLE_MONTHS;
 
   /** A regra do formulario, ou o que impede salvar. */
   protected readonly parsed = computed(() => ruleOf(this.form(), this.entry()?.rule.id ?? null));

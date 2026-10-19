@@ -8,10 +8,10 @@ import { apiMessage } from '../api/errors';
 import { Account, PayeeEntry, PayeeIdentifier, RuleEntry } from '../api/types';
 import { UndoService } from '../history/undo';
 import { OverviewStore } from '../overview/overview-store';
-import { PayeeOption, RuleSaved } from '../rule/rule-editor';
+import { PayeeOption, RuleSaved, payeeOptionsOf } from '../rule/rule-editor';
 import { RuleForm, emptyForm } from '../rule/rule-form';
 import { RuleList } from '../rule/rule-list';
-import { formatMoney } from '../shared/format';
+import { maskAmounts } from '../shared/format';
 import { ChipOption, Chips } from '../shared/ui/chips';
 import { EmptyState } from '../shared/ui/empty-state';
 import { Money } from '../shared/ui/money';
@@ -21,13 +21,23 @@ import { Skeleton } from '../shared/ui/skeleton';
 import { Tag } from '../shared/ui/tag';
 import { Tip } from '../shared/ui/tip';
 import { MAX_TITLE_LENGTH } from '../transaction/correction';
-import { LearnedFilter, groupRules, matchesFilter, matchesQuery, payeeTags } from './learned';
+import { LearnedFilter, PayeeTag, groupRules, matchesFilter, matchesQuery, payeeTags } from './learned';
 
 interface Draft {
   nickname: string;
   /** '' = sem categoria padrão */
   accountId: string;
   self: boolean;
+}
+
+/** O que a linha de um favorecido mostra, calculado uma vez por mudança nos dados. */
+interface PayeeRow {
+  rules: RuleEntry[];
+  tags: PayeeTag[];
+  /** os outros nomes com que aparece (quando o nome é apelido, ou há mais de um) */
+  originals: string;
+  /** a categoria padrão como a linha mostra, com o "sou eu" e o nome genérico, que não tem */
+  label: string;
 }
 
 /** A linha aberta: um favorecido (pelo id ou, sem cadastro, pelo nome) ou as regras gerais. */
@@ -78,7 +88,6 @@ export class LearnedPage {
   private readonly wanted = signal<number | null>(null);
 
   protected readonly generalKey = GENERAL;
-  protected readonly money = formatMoney;
   protected readonly maxNickname = MAX_TITLE_LENGTH;
   protected readonly identifierLabel = (i: PayeeIdentifier) => IDENTIFIER_LABELS[i.kind];
   private readonly today = new Date();
@@ -99,11 +108,17 @@ export class LearnedPage {
     ),
   );
 
-  protected readonly payeeOptions = computed<PayeeOption[]>(() =>
-    this.entries()
-      .filter((p) => p.id !== null)
-      .map((p) => ({ id: p.id!, name: p.nickname ?? p.name, generic: p.generic })),
-  );
+  protected readonly payeeOptions = computed<PayeeOption[]>(() => payeeOptionsOf(this.entries()));
+
+  private readonly views = computed(() => {
+    const byPayee = this.groups().byPayee;
+    return new Map<string, PayeeRow>(
+      this.entries().map((e) => {
+        const rules = e.id === null ? [] : (byPayee.get(e.id) ?? []);
+        return [this.keyOf(e), { rules, tags: payeeTags(e, rules, this.today), originals: this.originalsOf(e), label: this.accountLabel(e) }];
+      }),
+    );
+  });
 
   protected readonly rows = computed(() =>
     this.entries().filter((e) => matchesFilter(e, this.filter()) && matchesQuery(e, this.query(), this.categoryOf(e))),
@@ -115,7 +130,8 @@ export class LearnedPage {
     const f = this.filter();
     if (general.length === 0 || (f !== 'all' && f !== 'withRule')) return false;
     const q = this.query().trim().toLowerCase();
-    return !q || general.some((r) => r.label.toLowerCase().includes(q));
+    // com os valores escondidos, a busca não acha pelo valor
+    return !q || general.some((r) => maskAmounts(r.label).toLowerCase().includes(q));
   });
 
   constructor() {
@@ -146,28 +162,22 @@ export class LearnedPage {
     return e.id === null ? '' : 'favorecido-' + e.id;
   }
 
-  /** Os outros nomes com que aparece (quando o nome é apelido, ou há mais de um). */
-  protected originals(e: PayeeEntry): string {
+  protected view(e: PayeeEntry): PayeeRow {
+    return this.views().get(this.keyOf(e))!;
+  }
+
+  private originalsOf(e: PayeeEntry): string {
     return e.identifiers
       .filter((i) => i.kind === 'NAME' && i.value !== e.name)
       .map((i) => i.value)
       .join(' · ');
   }
 
-  protected rulesOf(e: PayeeEntry): RuleEntry[] {
-    return e.id === null ? [] : (this.groups().byPayee.get(e.id) ?? []);
-  }
-
-  protected tagsOf(e: PayeeEntry) {
-    return payeeTags(e, this.rulesOf(e), this.today);
-  }
-
   private categoryOf(e: PayeeEntry): string {
     return e.defaultAccountId === null ? '' : this.accounts.label(e.defaultAccountId);
   }
 
-  /** A categoria padrão como a linha mostra, com o "sou eu" e o nome genérico, que não tem. */
-  protected accountLabel(e: PayeeEntry): string {
+  private accountLabel(e: PayeeEntry): string {
     const label = this.categoryOf(e);
     if (e.self) return label ? `Sou eu · ${label}` : 'Sou eu';
     if (e.generic) return 'cada transação decide';
@@ -293,6 +303,12 @@ export class LearnedPage {
 
   private load(): void {
     this.api.payees().subscribe((list) => {
+      // o nome aberto que acabou de ser cadastrado continua aberto (com o erro, se o passo seguinte falhou)
+      const open = this.openKey();
+      if (open?.startsWith('name:') && !list.some((e) => this.keyOf(e) === open)) {
+        const registered = list.find((e) => e.id !== null && 'name:' + e.name === open);
+        if (registered) this.openKey.set(this.keyOf(registered));
+      }
       this.entries.set(list);
       this.loading.set(false);
     });

@@ -4,11 +4,10 @@ import { Observable } from 'rxjs';
 import { ClassificationApi } from '../api/classification-api';
 import { apiMessage } from '../api/errors';
 import { RuleEntry } from '../api/types';
-import { moveInGroup } from '../learned/learned';
 import { maskAmounts } from '../shared/format';
 import { Tag } from '../shared/ui/tag';
 import { RuleEditor, PayeeOption, RuleSaved, ruleMonth } from './rule-editor';
-import { IDLE_MONTHS, RuleForm, formOf, isIdle, ruleSentence } from './rule-form';
+import { IDLE_MONTHS, RuleForm, formOf, isIdle, moveInGroup, ruleSentence } from './rule-form';
 
 /**
  * Uma lista de regras em ordem (ADR-0012, item 6): cada uma lida como frase (QUANDO … ENTÃO …), com
@@ -54,9 +53,12 @@ export class RuleList {
   protected readonly idle = (e: RuleEntry): boolean => isIdle(e, this.today);
   protected readonly idleMonths = IDLE_MONTHS;
 
-  protected readonly canReorder = computed(
-    () => this.reorderable() && this.open() === null && this.draft() === null && !this.busy(),
-  );
+  /** uma regra aberta no editor, ou uma nova: o resto da lista espera, para não descartar a edição */
+  readonly editing = computed(() => this.open() !== null || this.draft() !== null);
+  protected readonly canAct = computed(() => !this.editing() && !this.busy());
+  protected readonly canReorder = computed(() => this.reorderable() && this.canAct());
+  /** a posição de cada regra na ordem global */
+  private readonly positionOf = computed(() => new Map(this.order().map((id, i) => [id, i + 1])));
 
   constructor() {
     // uma regra nova aberta fecha a que estava aberta
@@ -66,7 +68,7 @@ export class RuleList {
   }
 
   protected position(e: RuleEntry): number {
-    return this.order().indexOf(e.rule.id!) + 1;
+    return this.positionOf().get(e.rule.id!) ?? 0;
   }
 
   protected toggleOpen(e: RuleEntry): void {
@@ -93,7 +95,7 @@ export class RuleList {
 
   /** Liga ou desliga sem abrir o editor. */
   protected toggleEnabled(e: RuleEntry): void {
-    if (this.busy()) return;
+    if (!this.canAct()) return;
     const enabled = e.rule.enabled === false;
     this.run(this.api.updateRule(e.rule.id!, { ...e.rule, enabled }), enabled ? 'Regra ligada' : 'Regra desligada');
   }

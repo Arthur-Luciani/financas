@@ -138,6 +138,10 @@
   background: var(--field);
 }
 
+.rules-box.empty {
+  display: none;
+}
+
 .add-rule {
   align-self: flex-start;
   padding-left: 0;

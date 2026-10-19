@@ -34,6 +34,7 @@
                 </div>
                 <div class="rules-box">
                   <app-rule-list
+                    #generalRules
                     [rules]="general"
                     [order]="order()"
                     [payees]="payeeOptions()"
@@ -41,7 +42,7 @@
                     (saved)="ruleSaved($event)"
                   />
                 </div>
-                <button class="link-btn add-rule" [disabled]="ruleDraft() !== null" (click)="newRule(null)">+ Nova regra</button>
+                <button class="link-btn add-rule" [disabled]="generalRules.editing()" (click)="newRule(null)">+ Nova regra</button>
               </div>
             </div>
           }
@@ -53,14 +54,15 @@
           <button class="list-row row" (click)="toggle(e)">
             <span class="who">
               <span class="name">{{ e.name }}</span>
-              @if (originals(e); as orig) {
+              @let v = view(e);
+              @if (v.originals; as orig) {
                 <span class="orig-name">{{ orig }}</span>
               }
-              @for (t of tagsOf(e); track t.label) {
+              @for (t of v.tags; track t.label) {
                 <app-tag [tone]="t.tone" [attr.title]="t.title ?? null">{{ t.label }}</app-tag>
               }
             </span>
-            <span class="cat ellipsis">{{ accountLabel(e) }}</span>
+            <span class="cat ellipsis">{{ v.label }}</span>
             <span class="count-tx">{{ e.transactionCount }} {{ e.transactionCount === 1 ? 'transação' : 'transações' }}</span>
             <app-money class="cell-value" [value]="e.total" inflowSign tone="inflow" />
           </button>
@@ -162,22 +164,22 @@
                   <span class="section-title">Regras</span>
                   <span class="hint">Vale a primeira que bater; para ensinar, abra uma transação dele.</span>
                 </div>
-                @let own = rulesOf(e);
-                @if (own.length > 0 || ruleDraft() !== null) {
-                  <div class="rules-box">
-                    <app-rule-list
-                      [rules]="own"
-                      [order]="order()"
-                      [payees]="payeeOptions()"
-                      [(draft)]="ruleDraft"
-                      (saved)="ruleSaved($event)"
-                    />
-                  </div>
-                } @else {
+                @let own = view(e).rules;
+                <div class="rules-box" [class.empty]="own.length === 0 && ruleDraft() === null">
+                  <app-rule-list
+                    #payeeRules
+                    [rules]="own"
+                    [order]="order()"
+                    [payees]="payeeOptions()"
+                    [(draft)]="ruleDraft"
+                    (saved)="ruleSaved($event)"
+                  />
+                </div>
+                @if (own.length === 0 && ruleDraft() === null) {
                   <div class="hint">Nenhuma regra com este favorecido.</div>
                 }
                 @if (e.id !== null) {
-                  <button class="link-btn add-rule" [disabled]="ruleDraft() !== null" (click)="newRule(e)">
+                  <button class="link-btn add-rule" [disabled]="payeeRules.editing()" (click)="newRule(e)">
                     + Nova regra para {{ e.name }}
                   </button>
                 }

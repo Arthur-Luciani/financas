@@ -40,7 +40,7 @@
           <button class="icon-btn" title="Subir" [disabled]="first || !canReorder()" (click)="move(e, -1)">↑</button>
           <button class="icon-btn" title="Descer" [disabled]="last || !canReorder()" (click)="move(e, 1)">↓</button>
         }
-        <button class="link-btn" [disabled]="busy()" (click)="toggleEnabled(e)">
+        <button class="link-btn" [disabled]="!canAct()" (click)="toggleEnabled(e)">
           {{ e.rule.enabled === false ? 'Ligar' : 'Desligar' }}
         </button>
       </span>
