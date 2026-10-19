@@ -58,13 +58,14 @@ let nextId = 0;
       text-align: left;
       white-space: normal;
       box-shadow: var(--shadow-dark);
+      /* fechado, sai do layout: o balão escondido não alarga a página (perto da borda, no celular) */
+      display: none;
       opacity: 0;
-      visibility: hidden;
       transform: translateY(3px);
       transition:
         opacity var(--dur-fast) var(--ease),
         transform var(--dur-fast) var(--ease),
-        visibility var(--dur-fast);
+        display var(--dur-fast) allow-discrete;
       pointer-events: none;
       z-index: 6;
     }
@@ -76,9 +77,13 @@ let nextId = 0;
     }
     .mark:hover + .bubble,
     .mark:focus + .bubble {
+      display: block;
       opacity: 1;
-      visibility: visible;
       transform: none;
+      @starting-style {
+        opacity: 0;
+        transform: translateY(3px);
+      }
     }
   `,
 })
