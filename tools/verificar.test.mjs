@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, test } from 'node:test';
 import {
-  ancora, corrigirTabelas, issuesDoCorpo, lerCabecalho, lerGhPrCreate, verificarAdrs, verificarLinks, verificarMigracoes,
+  ancora, corrigirTabelas, issuesDoCorpo, lerCabecalho, lerGhPrCreate, verificarAdrs, verificarConflitos, verificarLinks, verificarMigracoes,
   verificarPlanos, verificarPr, verificarRaizDocs, verificarRepositorio,
 } from './verificar.mjs';
 
@@ -113,6 +113,20 @@ describe('raiz de docs/', () => {
   test('acusa arquivo solto', () => {
     const raiz = repo({ 'docs/README.md': '', 'docs/rascunho.md': '' });
     assert.deepEqual(regras(verificarRaizDocs(raiz)), ['docs/raiz']);
+  });
+});
+
+describe('marcadores de conflito', () => {
+  test('acusa os marcadores esquecidos, com a linha', () => {
+    const raiz = repo({ 'docs/dominio.md': 'a\n<<<<<<< HEAD\nb\n=======\nc\n>>>>>>> origin/main\n' });
+    const achados = verificarConflitos(raiz);
+    assert.deepEqual(regras(achados), ['conflito', 'conflito']);
+    assert.deepEqual(achados.map((a) => a.linha), [2, 6]);
+  });
+
+  test('ignora bloco de código, sublinhado de título e texto comum', () => {
+    const raiz = repo({ 'a.md': 'Título\n=======\n\n```\n<<<<<<< HEAD\n>>>>>>> x\n```\n\na <<<<<<< b\n' });
+    assert.deepEqual(verificarConflitos(raiz), []);
   });
 });
 
