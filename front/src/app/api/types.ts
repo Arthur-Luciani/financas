@@ -187,6 +187,8 @@ export interface Resolution {
   /** a regra que a transação segue (a da conta, senão a do nome, senão a do extraordinário) */
   followedRuleId: number | null;
   groupKey: string | null;
+  /** o favorecido tem nome genérico: o padrão dele não guarda categoria */
+  genericPayee: boolean;
 }
 
 export type CorrectionScope = 'ONLY_THIS' | 'PAYEE' | 'AMOUNT' | 'RULE';

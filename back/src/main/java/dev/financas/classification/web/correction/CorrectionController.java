@@ -38,15 +38,19 @@ class CorrectionController {
 		this.resolution = resolution;
 	}
 
-	/** @param followedRuleId a regra que a correção edita ("Regra" na sidebar) */
+	/**
+	 * @param followedRuleId a regra que a correção edita ("Regra" na sidebar)
+	 * @param genericPayee   o favorecido é genérico: o padrão dele não guarda categoria
+	 */
 	record ResolutionView(long transactionId, Long payeeId, String payeeName, String name, String nameSource,
-			Long nameRuleId, Long accountRuleId, Long extraordinaryRuleId, Long followedRuleId, String groupKey) {
+			Long nameRuleId, Long accountRuleId, Long extraordinaryRuleId, Long followedRuleId, String groupKey,
+			boolean genericPayee) {
 
 		static ResolutionView of(GetResolutionUseCase.View v) {
 			Resolution r = v.resolution();
 			return new ResolutionView(v.transaction().id(), r.payeeId(), r.payeeName(), r.name(),
 					r.nameSource().name(), r.nameRuleId(), r.accountRuleId(), r.extraordinaryRuleId(),
-					v.followedRuleId(), v.groupKey());
+					v.followedRuleId(), v.groupKey(), v.genericPayee());
 		}
 	}
 
