@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.5.0](https://github.com/Arthur-Luciani/financas/compare/v1.4.0...v1.5.0) (2026-10-19)
+
+
+### Features
+
+* dados fictícios e sincronização da demo (D2) ([#132](https://github.com/Arthur-Luciani/financas/issues/132)) ([fbbe373](https://github.com/Arthur-Luciani/financas/commit/fbbe373c460545a861df3c4d7864d25720fea651))
+* perfil de demonstração isolado (D1) ([#121](https://github.com/Arthur-Luciani/financas/issues/121)) ([1e0aa4d](https://github.com/Arthur-Luciani/financas/commit/1e0aa4dc75b6d406540c670bc9342bf469c6df07))
+
+
+### Bug Fixes
+
+* demo.ps1 isola também um jar anterior ao perfil demo ([#123](https://github.com/Arthur-Luciani/financas/issues/123)) ([#124](https://github.com/Arthur-Luciani/financas/issues/124)) ([7fecbad](https://github.com/Arthur-Luciani/financas/commit/7fecbada0af459c6fae648ccbf4e7f228283eaf8)), closes [#24](https://github.com/Arthur-Luciani/financas/issues/24)
+* demo.ps1 usa o registro da própria instalação e espera uma tecla no erro ([#126](https://github.com/Arthur-Luciani/financas/issues/126)) ([#127](https://github.com/Arthur-Luciani/financas/issues/127)) ([6ea1d23](https://github.com/Arthur-Luciani/financas/commit/6ea1d23451578b61ed0a79490638a2cbc1995e23))
+* desfazer não acusa conflito quando a fonte cancela e recria a contrapartida de suspense ([#128](https://github.com/Arthur-Luciani/financas/issues/128)) ([bdb61a5](https://github.com/Arthur-Luciani/financas/commit/bdb61a550a1ca6ea07fb1eefabc55cd576c0951d))
+* desinstalar pelo setup.ps1 encerra a bandeja e limpa os itens do Inno ([#130](https://github.com/Arthur-Luciani/financas/issues/130)) ([02cb4b1](https://github.com/Arthur-Luciani/financas/commit/02cb4b1826b760f4a2e004d106db50414ffa3a8d))
+* refazer um lote que criou contas, favorecidos e regras restaura na ordem das dependências ([#131](https://github.com/Arthur-Luciani/financas/issues/131)) ([#138](https://github.com/Arthur-Luciani/financas/issues/138)) ([9cb6c09](https://github.com/Arthur-Luciani/financas/commit/9cb6c09af630a741d09da82674f01ff43b9f2025))
+
 ## [1.4.0](https://github.com/Arthur-Luciani/financas/compare/v1.3.0...v1.4.0) (2026-10-19)
 
 
