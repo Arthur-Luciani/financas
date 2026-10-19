@@ -33,6 +33,16 @@ class ChangeBatchTest {
 	}
 
 	@Test
+	void undoingRecreatesTheDeletedInReverseOrderOfTheDeletion() {
+		ChangeBatch batch = batch(ChangeCause.UNDO, "Desfazer: Cadastro",
+				new AggregateChange(C, "c antes", null), new AggregateChange(B, "b antes", null),
+				new AggregateChange(D, "d antes", null));
+
+		assertThat(batch.undoSteps()).containsExactly(new UndoStep(D, "d antes"), new UndoStep(B, "b antes"),
+				new UndoStep(C, "c antes"));
+	}
+
+	@Test
 	void anUndoStepWithoutStateRemovesTheAggregate() {
 		assertThat(new UndoStep(A, null).removes()).isTrue();
 		assertThat(new UndoStep(A, "estado").removes()).isFalse();

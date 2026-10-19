@@ -15,9 +15,11 @@ class DemoUndoFlowTest extends DemoFlowBase {
 	@Order(1)
 	void undoingTheDemoBatchSendsTheClassifiedOnesBackToTheQueue() {
 		int before = queue("2026-10").size();
+		int rules = list(get("/api/rules")).size();
+		int accounts = list(get("/api/accounts")).size();
 		long demo = batchOf("DEMO").get("id").asLong();
 
-		post("/api/history/{id}/undo", demo);
+		long undo = post("/api/history/{id}/undo", demo).get("batchId").asLong();
 
 		assertThat(queue("2026-10")).as("sem o cadastro, tudo volta para \"A classificar\"")
 			.hasSizeGreaterThan(before + 20);
@@ -25,5 +27,12 @@ class DemoUndoFlowTest extends DemoFlowBase {
 		assertThat(list(get("/api/month/{period}", "2026-09").get("spending")))
 			.as("sem categorias, o gasto fica todo sem categoria")
 			.hasSize(1);
+
+		// refazer restaura contas, favorecidos e regras, na ordem das dependências
+		post("/api/history/{id}/undo", undo);
+
+		assertThat(list(get("/api/rules"))).hasSize(rules);
+		assertThat(list(get("/api/accounts"))).hasSize(accounts);
+		assertThat(queue("2026-10")).hasSize(before);
 	}
 }
