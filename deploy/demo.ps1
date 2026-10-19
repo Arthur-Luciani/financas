@@ -83,12 +83,11 @@ function Wait-DemoHealth {
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     while ((Get-Date) -lt $deadline) {
         if ($Process.HasExited) { throw "A demonstração encerrou na subida (código $($Process.ExitCode)). Veja as mensagens acima." }
-        try {
-            $health = Invoke-RestMethod -Uri "http://127.0.0.1:$Port/api/health" -TimeoutSec 3
-            if ($health.demo -eq $true) { return }
-            throw "A porta $Port respondeu, mas não é a demonstração (demo: $($health.demo)). Não vou abrir."
-        }
-        catch [System.Net.WebException] { Start-Sleep -Milliseconds 500 }
+        $health = $null
+        try { $health = Invoke-RestMethod -Uri "http://127.0.0.1:$Port/api/health" -TimeoutSec 3 }
+        catch { Start-Sleep -Milliseconds 500; continue }   # ainda subindo
+        if ($health.demo -eq $true) { return }
+        throw "A porta $Port respondeu, mas não é a demonstração (demo: $($health.demo)). Não vou abrir."
     }
     throw "A demonstração não respondeu em $TimeoutSeconds s."
 }
@@ -103,7 +102,8 @@ function Start-Demo {
     $arguments = @('-Xmx192m', '-XX:+UseSerialGC', '-Duser.language=pt', '-Duser.country=BR',
         '--enable-native-access=ALL-UNNAMED', '-jar', "`"$($runtime.Jar)`"",
         '--spring.profiles.active=demo', "--server.port=$Port")
-    if ($DemoDir) { $arguments += "--cofre.demo.dir=`"$DemoDir`"" }
+    # sem a barra final: "\" antes da aspa de fechamento escaparia a aspa
+    if ($DemoDir) { $arguments += "--cofre.demo.dir=`"$($DemoDir.TrimEnd('\'))`"" }
 
     Write-Host "Cofre · Demonstração: dados fictícios, só neste PC (http://localhost:$Port/)."
     Write-Host "Feche esta janela para encerrar a demonstração."

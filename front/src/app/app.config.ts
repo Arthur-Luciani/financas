@@ -7,15 +7,18 @@ import { RouterStateSnapshot, TitleStrategy, provideRouter, withComponentInputBi
 // withViewTransitions: a troca de tela cruza suave (o navegador anima; sem suporte, troca seco).
 
 import { routes } from './app.routes';
+import { AppMode } from './system/app-mode';
 
-/** Titulo da aba do navegador: "Transações · Cofre". */
+/** Titulo da aba do navegador: "Transações · Cofre" (na demonstração, "Transações · Cofre · Demonstração"). */
 @Injectable()
 class CofreTitleStrategy extends TitleStrategy {
   private readonly title = inject(Title);
+  private readonly mode = inject(AppMode);
 
   override updateTitle(snapshot: RouterStateSnapshot): void {
     const page = this.buildTitle(snapshot);
-    this.title.setTitle(page ? `${page} · Cofre` : 'Cofre');
+    const app = this.mode.demo() ? AppMode.DEMO_TITLE : 'Cofre';
+    this.title.setTitle(page ? `${page} · ${app}` : app);
   }
 }
 

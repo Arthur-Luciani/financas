@@ -401,7 +401,9 @@ Describe 'Registro do app no Domus' {
 
         $manifest = New-TestManifest @{ atalhosExtras = @([ordered]@{ nome = 'Demonstração'; script = 'demo.ps1' }) }
         Register-DomusApp -Layout $layout -Manifest $manifest -Version '1.2.3'
-        $atalhos = @((Get-Content -LiteralPath $layout.Registration -Raw -Encoding UTF8 | ConvertFrom-Json).atalhos)
+        $json = Get-Content -LiteralPath $layout.Registration -Raw -Encoding UTF8
+        $json | Should -Match '"atalhos":\s*\['
+        $atalhos = (ConvertFrom-Json $json).atalhos
         $atalhos.Count | Should -Be 1
         $atalhos[0].nome | Should -Be 'Exemplo · Demonstração'
         $atalhos[0].script | Should -Be (Join-Path $layout.Setup 'demo.ps1')

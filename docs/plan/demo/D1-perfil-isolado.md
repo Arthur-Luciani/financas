@@ -191,7 +191,15 @@ Dados fictícios e semeadura (D2); rede local e celular (D3); botão "Recomeçar
 - No `surefire`, o classpath do filho do teste vem de `surefire.test.class.path`.
 
 **Revisão (/code-review)**
-- (preenchida depois da revisão)
+- 9 achados. Corrigidos: a lista `atalhos` de um item só virava objeto no registro e a bandeja não mostraria o
+  item (agora `, @(...)`, com teste que confere o JSON); o título da aba da demo era sobrescrito pela
+  `TitleStrategy` na primeira navegação (agora ela sabe do `AppMode`); `Wait-DemoHealth` só tratava
+  `WebException`; `-DemoDir` com barra final quebrava a linha de comando.
+- Descartados: duas demos na mesma `cofre.demo.dir` (a limpeza não apaga arquivo preso e a demo é de um uso só);
+  acúmulo de bancos com arquivo preso (a próxima subida limpa); perfil ativado por `spring.profiles.include`
+  tardio (a demo só é aberta por `--spring.profiles.active`, e a guarda do banco vale de qualquer jeito);
+  nome do atalho com `·` no Inno (o `.iss` tem BOM); `DemoGateway` com `configured()` verdadeiro (a D2 o enche;
+  na D1 a tela de Fontes não tem conexão).
 
 **Pendências descobertas**
 - Ensaio do atalho do Menu Iniciar e do item da bandeja da demo num instalador real → [#120](https://github.com/Arthur-Luciani/financas/issues/120)

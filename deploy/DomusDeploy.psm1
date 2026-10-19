@@ -659,7 +659,8 @@ function Get-DomusShortcutsRegistration {
     param([Parameter(Mandatory)]$Layout, [Parameter(Mandatory)]$Manifest)
     $shortcuts = @(Get-DomusField $Manifest 'atalhosExtras' | Where-Object { $null -ne $_ })
     if ($shortcuts.Count -eq 0) { return $null }
-    return @($shortcuts | ForEach-Object {
+    # a vírgula protege a lista de um item só de ser desenrolada (viraria um objeto no JSON)
+    return , @($shortcuts | ForEach-Object {
             [pscustomobject][ordered]@{
                 nome   = "$($Manifest.nome) · $($_.nome)"
                 script = Join-DomusPath $Layout.Setup $_.script
