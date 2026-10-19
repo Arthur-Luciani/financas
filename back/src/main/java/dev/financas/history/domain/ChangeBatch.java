@@ -27,9 +27,11 @@ public record ChangeBatch(long id, Instant at, ChangeCause cause, String summary
 	}
 
 	/**
-	 * Os passos para voltar ao antes: primeiro recria os apagados (na ordem do lote), depois volta
-	 * os alterados, por fim apaga os criados (na ordem inversa, as filhas antes da mãe). Assim um
-	 * lançamento de fato volta para a transação recriada antes que a outra o largue.
+	 * Os passos para voltar ao antes: primeiro recria os apagados (na ordem inversa da exclusão, a
+	 * mãe antes das filhas: desfazer a criação de contas, favorecidos e regras apagou as regras
+	 * primeiro, e refazer volta pelas contas), depois volta os alterados, por fim apaga os criados
+	 * (na ordem inversa, as filhas antes da mãe). Assim um lançamento de fato volta para a transação
+	 * recriada antes que a outra o largue.
 	 *
 	 * @throws IllegalStateException se o lote já foi desfeito ou não se desfaz
 	 */
@@ -42,7 +44,7 @@ public record ChangeBatch(long id, Instant at, ChangeCause cause, String summary
 					"\"" + cause.label() + "\" vem de uma fonte e não se desfaz: é fato, não decisão");
 		}
 		List<UndoStep> steps = new ArrayList<>();
-		for (AggregateChange change : changes) {
+		for (AggregateChange change : changes.reversed()) {
 			if (change.isDeletion()) {
 				steps.add(new UndoStep(change.key(), change.before()));
 			}
