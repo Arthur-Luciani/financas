@@ -200,7 +200,16 @@ export function ruleOf(form: RuleForm, id: number | null): { rule: Rule } | { er
     return { error: 'Para qualquer favorecido, escolha outra condição além de entrada/saída (valor, descrição, meio, dia, conta ou documento).' };
   }
   if (rule.title === null && rule.counterAccountId === null && !rule.extraordinary) {
-    return { error: 'A regra precisa dar um nome, uma categoria ou marcar extraordinário.' };
+    return { error: 'A regra precisa dar um nome, uma categoria ou marcar fora da rotina.' };
   }
   return { rule };
+}
+
+/**
+ * O rótulo da regra que vem do back ("AURORA · saída → Futebol · Esporte") lido como frase:
+ * QUANDO o que ela pega, ENTÃO o que ela faz (ADR-0027, item 5).
+ */
+export function ruleSentence(label: string): { when: string; then: string } {
+  const arrow = label.indexOf(' → ');
+  return arrow < 0 ? { when: label, then: '' } : { when: label.slice(0, arrow), then: label.slice(arrow + 3) };
 }

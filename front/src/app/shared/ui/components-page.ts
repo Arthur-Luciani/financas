@@ -38,19 +38,19 @@ export class ComponentsPage {
     ['--brass', 'Latão'],
     ['--ok', 'Luminária'],
     ['--warn-bg', 'Atenção'],
-    ['--extra-bg', 'Extraordinário'],
+    ['--extra-bg', 'Fora da rotina'],
     ['--error-bg', 'Erro'],
     ['--note-bg', 'Anotação'],
   ];
 
   protected readonly tones: { tone: TagTone; label: string }[] = [
-    { tone: 'neutral', label: 'genérico' },
+    { tone: 'neutral', label: 'nome genérico' },
     { tone: 'category', label: 'Hobbies › Futebol' },
     { tone: 'accent', label: 'Revisão' },
     { tone: 'ok', label: 'Entrada' },
     { tone: 'warn', label: 'juntar?' },
     { tone: 'pending', label: 'Sem categoria' },
-    { tone: 'extra', label: 'extraordinário' },
+    { tone: 'extra', label: 'fora da rotina' },
     { tone: 'note', label: '📝 aula de bateria' },
     { tone: 'outline', label: 'Parece uma pessoa' },
   ];
@@ -65,13 +65,13 @@ export class ComponentsPage {
 
   protected readonly softOptions: SegmentOption[] = [
     { id: 'daily', label: 'Dia a dia' },
-    { id: 'all', label: 'Com extraordinários' },
+    { id: 'all', label: 'Com fora da rotina' },
   ];
   protected readonly soft = signal('daily');
 
   protected readonly solidOptions: SegmentOption[] = [
     { id: 'only', label: 'Só esta' },
-    { id: 'rule', label: 'Regra' },
+    { id: 'rule', label: 'Sempre para Pessoa A' },
   ];
   protected readonly solid = signal('only');
 

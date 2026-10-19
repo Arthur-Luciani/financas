@@ -196,7 +196,7 @@ public class CorrectTransactionUseCase {
 				if (command.extraordinary() != null && command.extraordinary() != next.extraordinary()) {
 					if (next.isPending() && command.extraordinary()) {
 						// a pendente vai ser classificada pelo cadastro, que decidiria o extraordinário
-						throw new IllegalArgumentException("Escolha a conta para marcar como extraordinária");
+						throw new IllegalArgumentException("Escolha a categoria para marcar como fora da rotina");
 					}
 					// o extraordinário de quem segue o cadastro é do cadastro: mudar à mão é decidir só esta
 					next = next.isPending() || !classifier.follows(next)
@@ -218,7 +218,7 @@ public class CorrectTransactionUseCase {
 			case PAYEE -> {
 				if (Boolean.TRUE.equals(command.extraordinary())) {
 					throw new IllegalArgumentException(
-							"O padrão do favorecido não marca extraordinário: use uma regra com condição ou \"Só esta\"");
+							"\"Sempre para\" o favorecido não marca fora da rotina: acrescente uma condição ou use \"Só esta\"");
 				}
 				Payee payee = editPayees.save(payeeDefault(tx, command, editPayees.ensureFor(tx)));
 				recorder.describe("Sempre para " + payee.label() + describeAccount(classifier, command.accountId()));

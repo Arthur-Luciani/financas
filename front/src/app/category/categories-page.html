@@ -1,15 +1,15 @@
 <div class="page">
   <app-page-header title="Categorias">
-    <p pageLead class="lead">
-      Para onde o dinheiro vai (despesas) e de onde vem (receitas). A ordem das despesas principais define os atalhos
-      da revisão. Subcategorias detalham uma categoria (Lazer › Futebol) sem duplicar o valor: cada transação fica em
-      um lugar só.
-    </p>
+    <p pageLead class="lead">Para onde o dinheiro vai e de onde vem.</p>
     <app-segmented pageActions [options]="kinds" [value]="kind()" (valueChange)="setKind($event)" />
   </app-page-header>
 
   @if (error(); as err) {
     <div class="alert alert-error">{{ err }}</div>
+  }
+
+  @if (kind() === 'EXPENSE') {
+    <p class="hint">A ordem das despesas define os atalhos 1–9 da revisão.</p>
   }
 
   <div class="card list">
@@ -26,7 +26,8 @@
           } @else {
             <span class="name">{{ n.account.name }}</span>
             @if (n.account.system) {
-              <app-tag title="Criada pelo Cofre: recebe as entradas automáticas">do sistema</app-tag>
+              <app-tag>automática</app-tag>
+              <app-tip align="start" label="O que é uma categoria automática?">Eu classifico sozinho: salário, rendimento e estorno.</app-tip>
             }
             <span class="actions">
               <button class="icon-btn" title="Subir" [disabled]="first || busy()" (click)="move(n.account, 'UP')">↑</button>
@@ -96,6 +97,7 @@
       }
     </div>
   </div>
+  <p class="hint">Uma subcategoria detalha a categoria (Lazer › Futebol) sem contar duas vezes: cada transação fica num lugar só.</p>
 
   @if (archived().length > 0) {
     <section>
@@ -115,10 +117,7 @@
           </div>
         }
       </div>
-      <p class="hint">
-        Arquivadas não aparecem na revisão nem na correção, e as regras delas ficam suspensas. O que já está nelas
-        continua lá.
-      </p>
+      <p class="hint">Arquivadas saem da revisão e da correção, e as regras delas ficam suspensas; o que já está nelas fica.</p>
     </section>
   }
 </div>

@@ -1,9 +1,6 @@
 <div class="page">
   <app-page-header title="Favorecidos">
-    <p pageLead class="lead">
-      Apelido, conta padrão e os nomes e documentos com que cada um aparece no banco. O jeito normal de ensinar é pela
-      sidebar da transação e pela revisão; aqui é para conferir, juntar nomes cortados pelo banco e consertar.
-    </p>
+    <p pageLead class="lead">Quem aparece no seu banco, com o nome e a categoria padrão de cada um.</p>
   </app-page-header>
 
   <div class="search">
@@ -29,7 +26,8 @@
                 <app-tag>sou eu</app-tag>
               }
               @if (e.generic) {
-                <app-tag>genérico</app-tag>
+                <app-tag>nome genérico</app-tag>
+                <app-tip align="start" label="O que é um nome genérico?" (click)="$event.stopPropagation()">Não aprendo por este nome.</app-tip>
               }
               @if (e.ruleIds.length > 0) {
                 <app-tag>{{ e.ruleIds.length }} {{ e.ruleIds.length === 1 ? 'regra' : 'regras' }}</app-tag>
@@ -58,14 +56,14 @@
                   />
                 </label>
                 <label class="field">
-                  <span class="section-title">Conta padrão</span>
+                  <span class="section-title">Categoria padrão</span>
                   <select
                     class="select"
                     [disabled]="e.generic"
                     [value]="d.accountId"
                     (change)="patch({ accountId: $any($event.target).value })"
                   >
-                    <option value="">Sem conta padrão</option>
+                    <option value="">Sem categoria padrão</option>
                     <optgroup label="Despesas">
                       @for (n of accounts.options().expenses; track n.account.id) {
                         <option [value]="'' + n.account.id" [selected]="d.accountId === '' + n.account.id">{{ n.account.name }}</option>
@@ -89,7 +87,7 @@
                     </optgroup>
                   </select>
                   @if (e.generic) {
-                    <span class="hint">Genérico: agrega compras diferentes, então não tem conta padrão.</span>
+                    <span class="hint">Nome genérico: agrega compras diferentes, então não tem categoria padrão.</span>
                   }
                 </label>
               </div>
@@ -157,4 +155,5 @@
       }
     }
   </div>
+  <p class="hint">Para ensinar, abra uma transação dele; aqui é para conferir, juntar nomes e consertar.</p>
 </div>

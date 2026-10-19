@@ -16,13 +16,14 @@ import { PageHeader } from '../shared/ui/page-header';
 import { SearchField } from '../shared/ui/search-field';
 import { Skeleton } from '../shared/ui/skeleton';
 import { Tag } from '../shared/ui/tag';
+import { Tip } from '../shared/ui/tip';
 import { MAX_TITLE_LENGTH } from '../transaction/correction';
 
 type Filter = 'all' | 'registered' | 'suggested';
 
 interface Draft {
   nickname: string;
-  /** '' = sem conta padrão */
+  /** '' = sem categoria padrão */
   accountId: string;
   self: boolean;
 }
@@ -42,7 +43,7 @@ const IDENTIFIER_LABELS: Record<PayeeIdentifier['kind'], string> = {
  */
 @Component({
   selector: 'app-payees-page',
-  imports: [RouterLink, PageHeader, SearchField, Chips, EmptyState, Tag, Money, Skeleton],
+  imports: [RouterLink, PageHeader, SearchField, Chips, EmptyState, Tag, Tip, Money, Skeleton],
   templateUrl: './payees-page.html',
   styleUrl: './payees-page.css',
 })

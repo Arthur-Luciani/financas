@@ -54,6 +54,19 @@
   white-space: nowrap;
 }
 
+.label .when,
+.label .then {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--accent);
+}
+
+.label .then {
+  margin-left: 4px;
+  color: var(--ok);
+}
+
 .off .label,
 .off .pos {
   color: var(--ink-muted);
@@ -104,7 +117,7 @@
 
 .kw {
   flex: none;
-  width: 44px;
+  width: 60px;
   padding-top: 6px;
   font-size: 11.5px;
   font-weight: 700;

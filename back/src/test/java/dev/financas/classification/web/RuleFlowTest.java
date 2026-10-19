@@ -61,7 +61,7 @@ class RuleFlowTest extends ClassificationFlowTest {
 
 		assertThat(refused.status()).isEqualTo(400);
 		assertThat(refused.body().get("message").asString())
-			.isEqualTo("Favorecido genérico agrega compras diferentes: acrescente uma condição (valor, descrição…)");
+			.isEqualTo("Favorecido com nome genérico agrega compras diferentes: acrescente uma condição (valor, descrição…)");
 	}
 
 	@Test

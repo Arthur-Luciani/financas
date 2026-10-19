@@ -78,7 +78,7 @@ class MigrateFromV0FlowTest extends SourcesFlowTest {
 			.contains("- Favorecido FULANO POUPANCA: a categoria padrão era \"Não é gasto\", que não existe mais; "
 					+ "ficou sem conta padrão")
 			// a regra que o Cofre recusa fica de fora sem derrubar o resto (nada de rollback do lote)
-			.contains("- Regra 10 (PIX MARKETPLACE): o Cofre recusa: Favorecido genérico agrega compras diferentes")
+			.contains("- Regra 10 (PIX MARKETPLACE): o Cofre recusa: Favorecido com nome genérico agrega compras diferentes")
 			.contains("- Recorrente ignorado payee:99: o favorecido ou a regra dele não foi migrado")
 			.contains("- Regra 4: a categoria \"Não é gasto\" virou \"Receitas\"")
 			.contains("- Regra 7 (Xyz): perdeu a categoria \"Não é gasto\" (só vale para entradas)")

@@ -76,7 +76,7 @@ class PayeeTest {
 	void genericPayeeCannotHaveADefaultAccount() {
 		assertThatThrownBy(() -> Payee.createFor(MARKETPLACE).withDefaultAccount(restaurantes))
 			.isInstanceOf(IllegalArgumentException.class)
-			.hasMessage("Favorecido genérico agrega compras diferentes: não dá para ter conta padrão");
+			.hasMessage("Favorecido com nome genérico agrega compras diferentes: não dá para ter categoria padrão");
 	}
 
 	@Test

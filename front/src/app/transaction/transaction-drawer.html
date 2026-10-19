@@ -90,7 +90,7 @@
                   }
                 </div>
               } @empty {
-                <div class="muted">Nenhuma transação muda de nome, categoria ou extraordinário.</div>
+                <div class="muted">Nenhuma transação muda de nome, categoria ou fora da rotina.</div>
               }
 
               @if (p.takenFrom.length > 0) {
@@ -211,8 +211,8 @@
             </div>
 
             @if (hasCounterparty() && !fixed()) {
-              <div class="field-row">
-                <span class="label">Regra</span>
+              <div class="field-row remember">
+                <span class="label">Lembrar</span>
                 <app-segmented
                   class="grow"
                   variant="solid"
@@ -234,7 +234,7 @@
                 <div class="rule" animate.enter="anim-expand">
                   <div class="rule-head">{{ ruleHeading() }}</div>
                   <div class="rule-part">
-                    <span class="kw">SE</span>
+                    <span class="kw">QUANDO</span>
                     <div class="conds">
                       <div class="cond">
                         <span class="cond-name">Favorecido</span>
@@ -331,7 +331,7 @@
                       }
                       <div class="then">Categoria <span class="arrow">→</span> <b>{{ accounts.categoryLabel(d.accountId) }}</b></div>
                       @if (hasCondition() && d.extraordinary) {
-                        <div class="then">Marca <span class="arrow">→</span> <b>extraordinário</b></div>
+                        <div class="then">Marca <span class="arrow">→</span> <b>fora da rotina</b></div>
                       }
                     </div>
                   </div>
@@ -339,7 +339,7 @@
                     @if (ruleProblem(); as problem) {
                       <span class="warn">{{ problem }}</span>
                     } @else {
-                      <span>{{ countText() }}</span>
+                      <span>{{ effectText() }}</span>
                       @if (attention()) {
                         <span class="warn"> · confira a prévia</span>
                       }
@@ -369,11 +369,11 @@
             <span class="extra">
               <button class="toggle extra extra-btn" [class.on]="d.extraordinary" (click)="patch({ extraordinary: !d.extraordinary })">
                 <span class="checkbox">{{ d.extraordinary ? '✓' : '' }}</span>
-                Extraordinário
+                Fora da rotina
               </button>
-              <app-tip class="extra-tip" label="O que é extraordinário?">
-                Gasto fora da rotina, como comprar um instrumento ou consertar o carro. Continua na categoria, mas fica
-                fora do gasto do <b>dia a dia</b> e dos recorrentes. Só entra no total <b>com extraordinários</b>.
+              <app-tip class="extra-tip" label="O que é fora da rotina?">
+                Um gasto fora da rotina, como comprar um instrumento ou consertar o carro. Continua na categoria, mas sai
+                do gasto do <b>dia a dia</b> e dos recorrentes.
               </app-tip>
             </span>
           }

@@ -1,11 +1,9 @@
 <div class="page">
   <app-page-header title="Componentes">
     <app-tag pageBadge tone="neutral" size="large">referência</app-tag>
-    <p pageLead class="lead">
-      As peças com que as telas do Cofre são montadas. Tokens em <code>src/styles/</code>, componentes em
-      <code>app/shared/ui/</code>. Tela nova usa o que está aqui; o que faltar, entra aqui primeiro.
-    </p>
+    <p pageLead class="lead">As peças com que as telas do Cofre são montadas; o que faltar, entra aqui primeiro.</p>
   </app-page-header>
+  <p class="hint">Tokens em <code>src/styles/</code>, componentes em <code>app/shared/ui/</code>.</p>
 
   <section>
     <div class="section-title">Cores</div>
@@ -39,7 +37,7 @@
         <app-privacy-toggle withLabel />
         <span class="hint">Esconder valores: todo valor passa por formatMoney/app-money e vira "••••".</span>
       </div>
-      <p class="lead">Texto de apoio (<code>.lead</code>) para explicar a tela em uma ou duas frases.</p>
+      <p class="lead">Texto de apoio (<code>.lead</code>) para explicar a tela em uma frase.</p>
       <p class="hint">Dica embaixo de um bloco (<code>.hint</code>).</p>
     </div>
   </section>
@@ -87,7 +85,7 @@
         <span class="tip-box">
           <button class="toggle extra" [class.on]="extraOn()" (click)="extraOn.set(!extraOn())">
             <span class="checkbox">{{ extraOn() ? '✓' : '' }}</span>
-            Extraordinário
+            Fora da rotina
           </button>
           <app-tip class="corner-tip">O balão sai colado acima da caixa, alinhado à direita.</app-tip>
         </span>

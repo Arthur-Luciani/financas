@@ -1,5 +1,5 @@
 import { Rule } from '../api/types';
-import { RuleForm, emptyForm, formOf, ruleOf } from './rule-form';
+import { RuleForm, emptyForm, formOf, ruleOf, ruleSentence } from './rule-form';
 
 const AURORA: Rule = {
   id: 7,
@@ -91,5 +91,23 @@ describe('formulário de regra', () => {
     expect(error(form({ document: 'abc', counterAccountId: 6 }))).toContain('documento');
     // só marcar extraordinário já é um resultado
     expect(error(form({ amountOp: 'min', amountA: '500', extraordinary: true }))).toBe('');
+  });
+});
+
+describe('a regra lida como frase', () => {
+  it('QUANDO o que ela pega, ENTÃO o que ela faz', () => {
+    expect(ruleSentence('AURORA · saída · R$ 55,00 → Futebol · Esporte')).toEqual({
+      when: 'AURORA · saída · R$ 55,00',
+      then: 'Futebol · Esporte',
+    });
+  });
+
+  it('sem a seta, tudo é o QUANDO', () => {
+    expect(ruleSentence('AURORA')).toEqual({ when: 'AURORA', then: '' });
+  });
+
+  it('a regra sem efeito pede nome, categoria ou fora da rotina', () => {
+    const form: RuleForm = { ...emptyForm(), payeeOp: 'CONTAINS', payeeText: 'AURORA' };
+    expect(ruleOf(form, null)).toEqual({ error: 'A regra precisa dar um nome, uma categoria ou marcar fora da rotina.' });
   });
 });

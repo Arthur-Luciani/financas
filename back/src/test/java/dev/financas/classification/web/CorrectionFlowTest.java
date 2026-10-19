@@ -68,7 +68,7 @@ class CorrectionFlowTest extends ClassificationFlowTest {
 
 		var refused = correct(pendingOne.get("id").asLong(), Map.of("extraordinary", true));
 		assertThat(refused.status()).isEqualTo(400);
-		assertThat(refused.body().get("message").asString()).isEqualTo("Escolha a conta para marcar como extraordinária");
+		assertThat(refused.body().get("message").asString()).isEqualTo("Escolha a categoria para marcar como fora da rotina");
 
 		pix(checking, "-22.57", "2026-08-06", "Loja X");
 		JsonNode reversal = record(checking, "22.57", "2026-08-07", "REVERSAL", "PIX DEVOLVIDO", Map.of("name", "Loja X"));
@@ -77,5 +77,23 @@ class CorrectionFlowTest extends ClassificationFlowTest {
 
 		assertThat(marked.get("transaction").get("extraordinary").asBoolean()).isTrue();
 		assertThat(marked.get("transaction").get("source").asString()).isEqualTo("AUTO");
+	}
+
+	@Test
+	void theRuleAndItsRefusalsSpeakTheScreenVocabulary() {
+		long checking = checking("Banco Lilás");
+		long music = category("Música");
+		JsonNode tx = pix(checking, "-9459.00", "2026-08-05", "Loja de Música");
+
+		var refused = correct(tx.get("id").asLong(),
+				Map.of("scope", "PAYEE", "accountId", music, "extraordinary", true));
+		assertThat(refused.status()).isEqualTo(400);
+		assertThat(refused.body().get("message").asString())
+			.isEqualTo("\"Sempre para\" o favorecido não marca fora da rotina: acrescente uma condição ou use \"Só esta\"");
+
+		createRule(Map.of("counterpartyOp", "IS", "counterpartyText", "Loja de Música", "counterAccountId", music,
+				"extraordinary", true)).ok();
+		assertThat(api().get("/api/history?limit=1").ok().get(0).get("summary").asString())
+			.isEqualTo("Regra criada: nome é LOJA DE MUSICA → Música · fora da rotina");
 	}
 }

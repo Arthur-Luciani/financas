@@ -19,7 +19,7 @@ import { Skeleton } from '../shared/ui/skeleton';
 import { Tag } from '../shared/ui/tag';
 import { CategoryPicker } from '../transaction/category-picker';
 import { AMOUNT_OPS, MAX_TITLE_LENGTH } from '../transaction/correction';
-import { FORM_CHANNELS, RuleForm, emptyForm, formOf, ruleOf } from './rule-form';
+import { FORM_CHANNELS, RuleForm, emptyForm, formOf, ruleOf, ruleSentence } from './rule-form';
 
 /** Um favorecido cadastrado, para a condição "favorecido é". */
 interface PayeeOption {
@@ -94,6 +94,7 @@ export class RulesPage {
   protected readonly maxTitle = MAX_TITLE_LENGTH;
   protected readonly dayMonth = formatDayMonth;
   protected readonly mask = maskAmounts;
+  protected readonly ruleSentence = ruleSentence;
   protected readonly isPending = (c: PreviewChange): boolean => c.pendingAfter;
   private readonly today = new Date();
   protected readonly idle = (e: RuleEntry): boolean => isIdle(e, this.today);
@@ -253,7 +254,7 @@ export class RulesPage {
     return n === 1 ? 'Muda 1 transação' : `Muda ${n} transações`;
   }
 
-  /** "Mercado → Lazer", "volta para a revisão", "nome: Futebol", "extraordinária" */
+  /** "Mercado → Lazer", "volta para a revisão", "nome: Futebol", "passa a ser fora da rotina" */
   protected changeLines(c: PreviewChange): string[] {
     const out: string[] = [];
     if (c.accountBefore !== c.accountAfter) {
@@ -264,7 +265,7 @@ export class RulesPage {
       out.push(`nome: ${c.nameBefore} → ${c.nameAfter}`);
     }
     if (c.extraordinaryBefore !== c.extraordinaryAfter) {
-      out.push(c.extraordinaryAfter ? 'passa a ser extraordinária' : 'deixa de ser extraordinária');
+      out.push(c.extraordinaryAfter ? 'passa a ser fora da rotina' : 'deixa de ser fora da rotina');
     }
     return out;
   }
