@@ -100,9 +100,7 @@ public class UndoBatchUseCase {
 			.stream()
 			.filter(change -> keys.contains(change.key()))
 			.allMatch(change -> change.before() != null && change.after() != null
-					&& tracked.get(change.key().type())
-						.sameState(tracked.get(change.key().type()).withFactsOf(change.after(), change.before()),
-								change.before()));
+					&& sameApartFromFacts(change.key().type(), change.after(), change.before()));
 	}
 
 	private Object current(AggregateKey key) {
@@ -115,8 +113,13 @@ public class UndoBatchUseCase {
 		if (now == null || after == null) {
 			return Objects.equals(now, after);
 		}
-		TrackedAggregate<Object> aggregate = tracked.get(key.type());
-		return aggregate.sameState(aggregate.withFactsOf(now, after), after);
+		return sameApartFromFacts(key.type(), now, after);
+	}
+
+	/** {@code state}, com os fatos de {@code reference}, é o mesmo estado que {@code reference}? */
+	private boolean sameApartFromFacts(String type, Object state, Object reference) {
+		TrackedAggregate<Object> aggregate = tracked.get(type);
+		return aggregate.sameState(aggregate.withFactsOf(state, reference), reference);
 	}
 
 	private void restore(List<UndoStep> run) {

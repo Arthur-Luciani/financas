@@ -318,12 +318,19 @@ public record Transaction(Long id, LocalDate date, List<Entry> entries, String t
 	 * ao gravar): é o mesmo estado, e não uma decisão mudada.
 	 */
 	public boolean equalsIgnoringCounterIds(Transaction other) {
-		return other != null && withoutCounterIds().equals(other.withoutCounterIds());
-	}
-
-	private Transaction withoutCounterIds() {
-		return new Transaction(id, date, entries.stream().map(e -> e.isCounter() ? e.withId(null) : e).toList(), title,
-				note, extraordinary, source);
+		if (other == null || !Objects.equals(id, other.id) || !Objects.equals(date, other.date)
+				|| !Objects.equals(title, other.title) || !Objects.equals(note, other.note)
+				|| extraordinary != other.extraordinary || source != other.source || !facts().equals(other.facts())) {
+			return false;
+		}
+		// as contrapartidas sem ordem (a recriada vai para o fim da lista) e sem id
+		List<Entry> remaining = new ArrayList<>(counters().stream().map(e -> e.withId(null)).toList());
+		for (Entry counter : other.counters()) {
+			if (!remaining.remove(counter.withId(null))) {
+				return false;
+			}
+		}
+		return remaining.isEmpty();
 	}
 
 	/** Sem as contrapartidas que um fato da mesma conta e do mesmo valor substitui. */

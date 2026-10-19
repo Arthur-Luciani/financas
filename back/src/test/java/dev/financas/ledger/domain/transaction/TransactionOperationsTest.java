@@ -597,6 +597,11 @@ class TransactionOperationsTest {
 
 			assertThat(recreated).isNotEqualTo(stored);
 			assertThat(recreated.equalsIgnoringCounterIds(stored)).isTrue();
+			// a ordem das contrapartidas não conta (a recriada vai para o fim)
+			List<Entry> reversed = new java.util.ArrayList<>(stored.entries());
+			java.util.Collections.reverse(reversed);
+			assertThat(new Transaction(stored.id(), stored.date(), reversed, stored.title(), stored.note(),
+					stored.extraordinary(), stored.source()).equalsIgnoringCounterIds(recreated)).isTrue();
 			// o que é decisão continua contando
 			assertThat(recreated.withTitle("Outro").equalsIgnoringCounterIds(stored)).isFalse();
 			assertThat(split.equalsIgnoringCounterIds(stored)).isFalse();

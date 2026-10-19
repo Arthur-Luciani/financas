@@ -179,11 +179,20 @@ class UndoPropertyTest {
 		source.revise(fact.id(), new SourceFactsUseCase.Fact(new BigDecimal("-500.00"), fact.postedOn(), fact.status(),
 				fact.channel(), fact.description(), fact.counterparty()));
 
-		context.bean(UndoBatchUseCase.class).execute(edit.batchId());
+		UndoBatchUseCase undo = context.bean(UndoBatchUseCase.class);
+		long undoBatch = undo.execute(edit.batchId());
 
-		Transaction now = all().stream().filter(tx -> tx.id().equals(recorded.id())).findFirst().orElseThrow();
-		assertThat(now.title()).isNull();
-		assertThat(now.facts().getFirst().amount()).isEqualByComparingTo("-500.00");
+		Transaction undone = all().stream().filter(tx -> tx.id().equals(recorded.id())).findFirst().orElseThrow();
+		assertThat(undone.title()).isNull();
+		assertThat(undone.facts().getFirst().amount()).isEqualByComparingTo("-500.00");
+		// a revisão cancelou a contrapartida de suspense: sobram as duas partes, que fecham com o fato
+		assertThat(undone.counters()).extracting(e -> e.amount().toPlainString()).containsExactlyInAnyOrder("20.00", "480.00");
+
+		undo.execute(undoBatch);
+
+		Transaction redone = all().stream().filter(tx -> tx.id().equals(recorded.id())).findFirst().orElseThrow();
+		assertThat(redone.title()).isEqualTo("Nome novo");
+		assertThat(redone.counters()).extracting(e -> e.amount().toPlainString()).containsExactlyInAnyOrder("20.00", "480.00");
 	}
 
 	@Provide

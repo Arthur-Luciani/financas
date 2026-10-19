@@ -1,5 +1,7 @@
 package dev.financas.history.application;
 
+import java.util.Objects;
+
 import java.util.List;
 import java.util.Optional;
 
@@ -47,7 +49,7 @@ public interface TrackedAggregate<T> {
 	 * de uma contrapartida recriada) os ignora aqui.
 	 */
 	default boolean sameState(T a, T b) {
-		return java.util.Objects.equals(a, b);
+		return Objects.equals(a, b);
 	}
 
 	/** A fotografia do estado, em JSON. */
