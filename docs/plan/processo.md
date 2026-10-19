@@ -78,7 +78,7 @@ Sem pendência: `- Nenhuma.`
 ligações, nunca o conteúdo. Node puro, sem dependências; os testes estão em `tools/verificar.test.mjs`.
 
 ```bash
-node tools/verificar.mjs                    # docs: cabeçalhos, seções, pendências, tabelas, ADRs, links, raiz de docs/
+node tools/verificar.mjs                    # docs: cabeçalhos, seções, pendências, tabelas, ADRs, links, raiz de docs/, marcadores de conflito
 node tools/verificar.mjs --corrigir         # acerta status e issue nas tabelas a partir dos cabeçalhos
 node tools/verificar.mjs --base origin/main # + migração Flyway publicada não editada
 node --test tools/*.test.mjs                # testes do verificador

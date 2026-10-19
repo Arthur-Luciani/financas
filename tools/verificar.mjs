@@ -146,6 +146,21 @@ export function verificarRaizDocs(raiz) {
       `"${n}" solto na raiz de docs/; o lugar é uma das pastas (${RAIZ_DOCS.filter((r) => !r.includes('.')).join(', ')}) ou docs/README.md diz por quê`));
 }
 
+/** Marcadores de conflito de merge (`<<<<<<<` e `>>>>>>>` no começo da linha) esquecidos num .md, fora de blocos de código. */
+export function verificarConflitos(raiz) {
+  const achados = [];
+  for (const arquivo of arquivosMd(raiz)) {
+    let emCodigo = false;
+    readFileSync(join(raiz, arquivo), 'utf8').split(/\r?\n/).forEach((linha, i) => {
+      if (/^\s*(```|~~~)/.test(linha)) emCodigo = !emCodigo;
+      else if (!emCodigo && /^(<{7}|>{7})( |$)/.test(linha)) {
+        achados.push(achado('conflito', arquivo, i + 1, 'marcador de conflito de merge esquecido; resolva o conflito'));
+      }
+    });
+  }
+  return achados;
+}
+
 export function verificarLinks(raiz) {
   const achados = [];
   const cacheAncoras = new Map();
@@ -567,6 +582,7 @@ function linkDeIssue(n) {
 export function verificarRepositorio(raiz) {
   return [
     ...verificarRaizDocs(raiz),
+    ...verificarConflitos(raiz),
     ...verificarAdrs(raiz),
     ...verificarPlanos(raiz),
     ...verificarLinks(raiz),
