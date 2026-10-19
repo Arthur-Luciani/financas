@@ -2,6 +2,7 @@
 fase: N2
 issue: 85
 status: concluida
+pr: 94
 depende: [N1]
 ---
 
