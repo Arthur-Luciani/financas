@@ -37,7 +37,7 @@ O app antigo (v0, PDF do Santander) saiu do repositório na R7. O banco dele
 | Como o Cofre funciona (domínio e tabelas) | `docs/dominio.md`, `README.md` |
 | O Cofre instalado: instalar, atualizar, bandeja, portas, pastas, logs, espaço, ensaio | `docs/operacao.md` |
 | Plano do Cofre instalado (I1 a I3) e o padrão Domus | `docs/plan/instalacao/`, `docs/adr/0025-servico-instalador-e-atualizacao.md` |
-| Protótipo visual | Claude Design, projeto "Financas", arquivo `Cofre v3`; briefs em `docs/prototipos/` |
+| Protótipo, diretrizes de tela e vocabulário | artifacts "Cofre — App" e "Cofre — Fundamentos" no Claude, `docs/adr/0027-navegacao-historia-e-vocabulario.md`; briefs das rodadas antigas em `docs/prototipos/` |
 
 ## Arquitetura
 
