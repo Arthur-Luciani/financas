@@ -23,7 +23,7 @@ export const RAIZ_DOCS = ['README.md', 'dominio.md', 'operacao.md', 'adr', 'plan
 // Os mesmos tipos do job pr-title do ci.yml (que confere o título no CI; aqui, só no hook).
 export const TIPOS_COMMIT = ['feat', 'fix', 'docs', 'refactor', 'test', 'chore', 'perf', 'build', 'ci'];
 const PREFIXOS_BRANCH = ['feat/', 'fix/', 'docs/', 'refactor/', 'test/', 'chore/', 'perf/', 'build/', 'ci/', 'claude/'];
-const PASTAS_IGNORADAS = new Set(['.git', 'node_modules', 'target', 'build', 'dist', '.angular', 'amostras']);
+const PASTAS_IGNORADAS = new Set(['.git', 'node_modules', 'target', 'build', 'dist', '.angular', 'amostras', 'worktrees']);
 const MIGRACOES = 'back/src/main/resources/db/cofre';
 const ARQUIVO_FASE = /^([A-Z]\d+)-.+\.md$/;
 const ARQUIVO_ADR = /^(\d{4})-.+\.md$/;
@@ -151,7 +151,7 @@ export function verificarConflitos(raiz) {
   const achados = [];
   for (const arquivo of arquivosMd(raiz)) {
     let emCodigo = false;
-    readFileSync(join(raiz, arquivo), 'utf8').split(/\r?\n/).forEach((linha, i) => {
+    lerTexto(join(raiz, arquivo)).split('\n').forEach((linha, i) => {
       if (/^\s*(```|~~~)/.test(linha)) emCodigo = !emCodigo;
       else if (!emCodigo && /^(<{7}|>{7})( |$)/.test(linha)) {
         achados.push(achado('conflito', arquivo, i + 1, 'marcador de conflito de merge esquecido; resolva o conflito'));
