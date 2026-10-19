@@ -471,7 +471,7 @@ export class TransactionDrawer {
   private notice(s: Subject, plan: SavePlan, changed: number): { text: string; detail: string } {
     const c = plan.correction;
     const account = c.accountId === undefined || c.accountId === null ? null : this.accounts.label(c.accountId);
-    return saveNotice(plan, rules.payeeName(s), account, changed);
+    return saveNotice(plan, rules.payeeName(s), rules.reportedName(s), account, changed);
   }
 
   /** Fecha a sidebar e avisa, com "Desfazer" para o lote da ação (ADR-0016). */

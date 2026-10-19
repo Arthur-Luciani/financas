@@ -56,6 +56,8 @@ describe('sidebar de correção (tela)', () => {
   let fixture: ReturnType<typeof TestBed.createComponent<TransactionDrawer>>;
   /** o que o back sugere para a transação aberta */
   let suggestions: RuleSuggestion[] = [];
+  /** como o back resolve a transação aberta */
+  let resolution: Resolution = RESOLUTION;
 
   /** Responde o que a sidebar pede (contas, transação, resolução, regras, histórico, prévia). */
   function answerReads(): void {
@@ -65,7 +67,7 @@ describe('sidebar de correção (tela)', () => {
       if (req.request.method !== 'GET') continue;
       if (url === '/api/accounts') req.flush(ACCOUNTS);
       else if (/^\/api\/transactions\/\d+$/.test(url)) req.flush(transaction({ id: Number(url.split('/').at(-1)) }));
-      else if (url.endsWith('/resolution')) req.flush(RESOLUTION);
+      else if (url.endsWith('/resolution')) req.flush(resolution);
       else if (url === '/api/rules') req.flush([]);
       else if (url === '/api/rules/suggestions') req.flush(suggestions);
       else if (url.endsWith('/history')) req.flush([]);
@@ -97,6 +99,7 @@ describe('sidebar de correção (tela)', () => {
 
   beforeEach(async () => {
     suggestions = [];
+    resolution = RESOLUTION;
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
     });
@@ -187,6 +190,29 @@ describe('sidebar de correção (tela)', () => {
     expect(req.request.body).toEqual({ scope: 'PAYEE', title: 'Futebol', adopt: [], aboveRuleId: null });
     req.flush({ transaction: transaction(), resolution: RESOLUTION, batchId: 10 });
     expect(TestBed.inject(ToastStore).message()?.text).toBe('Aprendi: as próximas de Pessoa Exemplo se chamam Futebol.');
+  });
+
+  it('"Sempre para" com o nome apagado tira o nome do favorecido e o aviso cita o informado', async () => {
+    resolution = { ...RESOLUTION, transactionId: 2, payeeId: 7, payeeName: 'Padaria do Zé', name: 'Padaria do Zé', nameSource: 'NICKNAME' };
+    TestBed.inject(TransactionDrawerStore).close();
+    await render();
+    TestBed.inject(TransactionDrawerStore).open(2);
+    await render();
+    button('Sempre para Padaria do Zé').click();
+    await render();
+    const name = el.querySelector<HTMLInputElement>('.name-input')!;
+    name.value = '';
+    name.dispatchEvent(new Event('input'));
+    await render();
+
+    const then = [...el.querySelectorAll('.then')].map((t) => t.textContent?.replace(/\s+/g, ''));
+    expect(then[0]).toBe('Nome→PessoaExemplo');
+    el.querySelector<HTMLButtonElement>('.actions .btn')!.click();
+
+    const req = http.expectOne((r) => r.method === 'POST' && r.url === '/api/transactions/2/correction');
+    expect(req.request.body).toEqual({ scope: 'PAYEE', title: '', adopt: [], aboveRuleId: null });
+    req.flush({ transaction: transaction(), resolution: RESOLUTION, batchId: 13 });
+    expect(TestBed.inject(ToastStore).message()?.text).toBe('Aprendi: as próximas de Padaria do Zé se chamam Pessoa Exemplo.');
   });
 
   it('a prévia lista o que muda e deixa a manual passar a seguir a regra', async () => {
