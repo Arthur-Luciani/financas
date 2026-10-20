@@ -177,13 +177,13 @@ describe('O que o Cofre aprendeu', () => {
   it('uma linha por favorecido, com as etiquetas, a categoria padrão e quantas transações', async () => {
     await open();
     const aurora = item('Aurora');
-    expect(aurora.textContent).toContain('AURORA VILANOVA');
+    expect(aurora.textContent).not.toContain('AURORA VILANOVA');
     expect(aurora.textContent).toContain('2 regras');
-    expect(aurora.textContent).toContain('sem uso');
+    expect(aurora.textContent).toContain('Sem uso');
     expect(aurora.textContent).toContain('Restaurantes');
     expect(aurora.textContent).toContain('12 transações');
-    expect(item('Primor').textContent).toContain('juntar?');
-    expect(item('PIX MARKETPLACE').textContent).toContain('nome genérico');
+    expect(item('Primor').textContent).toContain('Juntar?');
+    expect(item('PIX MARKETPLACE').textContent).toContain('Nome genérico');
   });
 
   it('as regras sem favorecido ficam em "Regras gerais", no topo', async () => {
@@ -206,7 +206,7 @@ describe('O que o Cofre aprendeu', () => {
       'QUANDO Favorecido é Aurora · valor é igual a 55,00 ENTÃO Restaurantes',
       'QUANDO Favorecido é Aurora · descrição contém JANTAR ENTÃO Restaurantes',
     ]);
-    expect(aurora.querySelector('app-rule-list')!.textContent).toContain('sem uso');
+    expect(aurora.querySelector('app-rule-list')!.textContent).toContain('Sem uso');
   });
 
   it('chegando com ?favorecido=, abre o favorecido', async () => {

@@ -112,20 +112,20 @@ describe('as etiquetas da linha', () => {
 
   it('sou eu, nome genérico, as regras e o juntar?', () => {
     const e = payee({ name: 'Eu', self: true, generic: true, mergeSuggestions: [{ payeeId: null, name: 'EU 2' }] });
-    expect(labels(e, [rule(1, 1)])).toEqual(['sou eu', 'nome genérico', '1 regra', 'juntar?']);
+    expect(labels(e, [rule(1, 1)])).toEqual(['Sou eu', 'Nome genérico', '1 regra', 'Juntar?']);
     expect(labels(payee({ name: 'Aurora' }), [rule(1, 1), rule(2, 1)])).toEqual(['2 regras']);
   });
 
   it('sem uso quando alguma regra ligada dele não é seguida há meses', () => {
     const idle = rule(2, 1, { lastMonth: '2026-06' });
-    expect(labels(payee({ name: 'Aurora' }), [rule(1, 1), idle])).toEqual(['2 regras', 'sem uso']);
+    expect(labels(payee({ name: 'Aurora' }), [rule(1, 1), idle])).toEqual(['2 regras', 'Sem uso']);
     const off = rule(3, 1, { lastMonth: null, rule: { ...idle.rule, enabled: false } });
     expect(labels(payee({ name: 'Aurora' }), [off])).toEqual(['1 regra']);
   });
 
   it('o nome genérico e o sem uso dizem o porquê no title', () => {
     const tags = payeeTags(payee({ name: 'PIX', generic: true }), [rule(1, 1, { lastMonth: null })], TODAY);
-    expect(tags.find((t) => t.label === 'nome genérico')!.title).toBe('Não aprendo por este nome');
-    expect(tags.find((t) => t.label === 'sem uso')!.tone).toBe('warn');
+    expect(tags.find((t) => t.label === 'Nome genérico')!.title).toBe('Não aprendo por este nome');
+    expect(tags.find((t) => t.label === 'Sem uso')!.tone).toBe('warn');
   });
 });
