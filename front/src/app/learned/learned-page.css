@@ -13,7 +13,8 @@
   text-decoration: none;
 }
 
-.row {
+.row,
+app-column-head {
   grid-template-columns: minmax(0, 1fr) minmax(0, 190px) 100px 110px;
   gap: 12px;
   padding: 7px 10px;
@@ -145,6 +146,10 @@
 @media (max-width: 760px) {
   .row {
     grid-template-columns: minmax(0, 1fr) 100px;
+  }
+
+  app-column-head {
+    display: none;
   }
 
   .cat,

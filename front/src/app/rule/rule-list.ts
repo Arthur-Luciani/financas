@@ -5,6 +5,7 @@ import { ClassificationApi } from '../api/classification-api';
 import { apiMessage } from '../api/errors';
 import { RuleEntry } from '../api/types';
 import { maskAmounts } from '../shared/format';
+import { Column, ColumnHead } from '../shared/ui/column-head';
 import { Tag } from '../shared/ui/tag';
 import { RuleEditor, PayeeOption, RuleSaved, ruleMonth } from './rule-editor';
 import { IDLE_MONTHS, RuleForm, formOf, isIdle, moveInGroup, ruleSentence } from './rule-form';
@@ -18,7 +19,7 @@ import { IDLE_MONTHS, RuleForm, formOf, isIdle, moveInGroup, ruleSentence } from
  */
 @Component({
   selector: 'app-rule-list',
-  imports: [Tag, RuleEditor],
+  imports: [ColumnHead, Tag, RuleEditor],
   templateUrl: './rule-list.html',
   styleUrl: './rule-list.css',
   // o editor alinha com o texto da regra, depois da posição quando ela aparece
@@ -57,6 +58,12 @@ export class RuleList {
 
   /** uma regra aberta no editor, ou uma nova: o resto da lista espera, para não descartar a edição */
   readonly editing = computed(() => this.open() !== null || this.draft() !== null);
+  protected readonly columns = computed<Column[]>(() => [
+    ...(this.positions() ? [{ label: '' }] : []),
+    { label: 'Regra' },
+    { label: 'Transações' },
+    { label: '' },
+  ]);
   protected readonly canAct = computed(() => !this.editing() && !this.busy());
   protected readonly canReorder = computed(() => this.reorderable() && this.canAct());
   /** a posição de cada regra na ordem global */

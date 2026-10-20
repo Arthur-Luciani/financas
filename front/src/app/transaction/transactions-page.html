@@ -58,6 +58,7 @@
       } @else if (rows().length === 0) {
         <app-empty-state size="small">Nada encontrado com esses filtros.</app-empty-state>
       } @else {
+        <app-column-head [columns]="columns" />
         @for (r of pageRows(); track r.key) {
           <button
             class="list-row row"
