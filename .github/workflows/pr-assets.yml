@@ -1,0 +1,24 @@
+name: Anexos do PR
+
+# Os prints e GIFs de um PR ficam na branch pr-assets, pasta <nº do PR> (docs/plan/processo.md, item 8).
+# Quando o PR é mergeado ou fechado, a pasta dele sai da branch.
+on:
+  pull_request:
+    types: [closed]
+
+permissions:
+  contents: write
+
+jobs:
+  limpar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Remover as imagens do PR
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          node tools/comprovar-pr.mjs limpar "${{ github.event.pull_request.number }}"

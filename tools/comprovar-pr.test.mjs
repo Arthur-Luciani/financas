@@ -1,0 +1,214 @@
+// Testes do comprovar-pr.mjs: node --test tools/*.test.mjs
+// Nada aqui chama o GitHub, o Git remoto, o Maven nem o Playwright de verdade: o que fala com eles é dublê.
+import assert from 'node:assert/strict';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterEach, describe, test } from 'node:test';
+import {
+  ambienteDaDemo, argumentosDaDemo, atrasos, checarAmbiente, comentario, esperarDemo, limpar, naBranchDeAnexos, nomeSeguro, principal,
+  publicar, reduzir, urlDaImagem,
+} from './comprovar-pr.mjs';
+
+const pastas = [];
+const pastaTemporaria = () => { const p = mkdtempSync(join(tmpdir(), 'comprovar-teste-')); pastas.push(p); return p; };
+afterEach(() => { while (pastas.length) rmSync(pastas.pop(), { recursive: true, force: true }); });
+
+/** Um `exec` de mentira: guarda cada chamada; `respostas` devolve a saída por comando e subcomando. */
+function dubleExec(respostas = {}) {
+  const chamadas = [];
+  const exec = (comando, args, opcoes = {}) => {
+    chamadas.push({ comando, args, cwd: opcoes.cwd });
+    const chave = `${comando} ${args[0]}`;
+    const resposta = respostas[chave];
+    if (resposta instanceof Error) throw resposta;
+    return resposta ?? (chave === 'git status' ? '?? 1/x.png\n' : '');
+  };
+  return { exec, chamadas, comandos: () => chamadas.map((c) => `${c.comando} ${c.args.join(' ')}`) };
+}
+
+describe('a demonstração', () => {
+  test('os argumentos isolam a demo e batem com o deploy/demo.ps1', () => {
+    const args = argumentosDaDemo({ porta: 7321, pasta: 'PASTA' });
+    const ps1 = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'deploy', 'demo.ps1'), 'utf8');
+    for (const arg of args) {
+      // o que depende da pasta ou da porta confere só pelo começo (`--chave=`)
+      const fixo = arg.includes('=') && /PASTA|7321/.test(arg) ? arg.slice(0, arg.indexOf('=') + 1) : arg;
+      assert.ok(ps1.includes(fixo), `${fixo} não está no demo.ps1: as duas listas divergiram`);
+    }
+    assert.ok(args.includes('--spring.profiles.active=demo'));
+    assert.ok(args.includes('--cofre.pluggy.sync.enabled=false'));
+    assert.ok(args.includes('--cofre.update.enabled=false'));
+    assert.ok(args.some((a) => a.startsWith('--cofre.data.db-path=') && a.includes('demo')));
+  });
+
+  test('o ambiente da demo perde as variáveis do Pluggy e do Cofre', () => {
+    const limpo = ambienteDaDemo({ PATH: '/bin', PLUGGY_CLIENT_ID: 'x', pluggy_client_secret: 'y', COFRE_DATA_DBPATH: '/real.db', JAVA_HOME: '/jdk' });
+    assert.deepEqual(limpo, { PATH: '/bin', JAVA_HOME: '/jdk' });
+  });
+
+  test('espera o health e devolve quando é a demonstração', async () => {
+    let tentativas = 0;
+    const resposta = await esperarDemo(1, { consultar: async () => (++tentativas < 3 ? null : { status: 'ok', demo: true }), limiteMs: 5000 });
+    assert.equal(resposta.demo, true);
+    assert.equal(tentativas, 3);
+  });
+
+  test('recusa uma porta que responde sem ser a demonstração', async () => {
+    await assert.rejects(esperarDemo(1, { consultar: async () => ({ status: 'ok', demo: false }), limiteMs: 5000 }), /não é a demonstração/);
+  });
+
+  test('desiste quando o processo terminou ou o tempo acabou', async () => {
+    await assert.rejects(esperarDemo(1, { consultar: async () => null, vivo: () => false }), /terminou antes/);
+    await assert.rejects(esperarDemo(1, { consultar: async () => null, limiteMs: 50 }), /não respondeu/);
+  });
+});
+
+describe('as imagens', () => {
+  test('nome seguro: sem acento, espaço nem símbolo', () => {
+    assert.equal(nomeSeguro('Lista de favorecidos'), 'lista-de-favorecidos');
+    assert.equal(nomeSeguro('Ação — Padronização (2)'), 'acao-padronizacao-2');
+    assert.equal(nomeSeguro('???'), 'imagem');
+  });
+
+  test('o atraso de cada quadro é o tempo até o próximo, e o último fica parado', () => {
+    assert.deepEqual(atrasos([1000, 1160, 1330, 1900], 800), [160, 170, 570, 800]);
+    assert.deepEqual(atrasos([1000, 1001], 500), [20, 500]);
+    assert.deepEqual(atrasos([1000], 500), [500]);
+  });
+
+  test('reduzir mantém a proporção e deixa quadros pequenos como estão', () => {
+    const quadro = (width, height) => ({ data: new Uint8Array(width * height * 4).fill(7), width, height });
+    const grande = reduzir(quadro(1440, 900), 960);
+    assert.deepEqual([grande.width, grande.height, grande.data.length], [960, 600, 960 * 600 * 4]);
+    // a média de uma área metade preta, metade branca é cinza (nada de pixel solto do vizinho mais próximo)
+    const listrado = { data: new Uint8Array(4 * 2 * 4), width: 4, height: 2 };
+    for (let i = 0; i < 8; i++) listrado.data.set(i % 2 ? [255, 255, 255, 255] : [0, 0, 0, 255], i * 4);
+    assert.deepEqual([...reduzir(listrado, 2).data.slice(0, 4)], [128, 128, 128, 255]);
+    assert.equal(grande.data[0], 7);
+    const pequeno = quadro(390, 844);
+    assert.deepEqual(reduzir(pequeno, 960), pequeno);
+  });
+
+  test('o comentário traz uma imagem por legenda, o link da pr-assets e o rodapé', () => {
+    const texto = comentario({
+      repositorio: 'dono/repo', pr: '162', rodape: 'rodapé',
+      legendas: [{ arquivo: 'lista.png', legenda: 'A lista' }, { arquivo: 'fluxo.gif', legenda: 'O fluxo' }],
+    });
+    assert.match(texto, /\*\*A lista\*\*/);
+    assert.ok(texto.includes(`![A lista](${urlDaImagem('dono/repo', '162', 'lista.png')})`));
+    assert.ok(texto.includes('https://github.com/dono/repo/blob/pr-assets/162/fluxo.gif?raw=true'));
+    assert.ok(texto.trimEnd().endsWith('rodapé'));
+  });
+});
+
+describe('a branch de anexos', () => {
+  test('com a branch no remoto: worktree sobre ela, commit e push, e limpa o worktree', () => {
+    const { exec, comandos } = dubleExec();
+    const mexeu = naBranchDeAnexos(() => 'chore: algo', { exec, raiz: pastaTemporaria() });
+    const lista = comandos();
+    assert.equal(mexeu, true);
+    assert.match(lista[0], /^git fetch origin pr-assets$/);
+    assert.match(lista[1], /^git worktree add -q -B pr-assets-tmp-\d+ .+ origin\/pr-assets$/);
+    assert.ok(lista.some((c) => c.startsWith('git commit -q -m chore: algo')));
+    assert.ok(lista.some((c) => /^git push -q origin pr-assets-tmp-\d+:pr-assets$/.test(c)));
+    assert.ok(lista.some((c) => c.startsWith('git worktree remove --force')));
+    assert.ok(lista.some((c) => c.startsWith('git branch -D pr-assets-tmp-')));
+  });
+
+  test('sem a branch no remoto: nasce órfã, sem herdar o histórico', () => {
+    const { exec, comandos } = dubleExec({ 'git fetch': new Error('couldn\'t find remote ref pr-assets') });
+    naBranchDeAnexos(() => 'chore: algo', { exec, raiz: pastaTemporaria() });
+    const lista = comandos();
+    assert.ok(lista.some((c) => /^git worktree add -q --detach /.test(c)));
+    assert.ok(lista.some((c) => /^git checkout -q --orphan pr-assets-tmp-\d+$/.test(c)));
+    assert.ok(lista.some((c) => c.startsWith('git rm -rq -f .')));
+    assert.ok(lista.some((c) => c.includes(':pr-assets')));
+  });
+
+  test('sem mudança não faz commit nem push, mas ainda limpa', () => {
+    const { exec, comandos } = dubleExec({ 'git status': '' });
+    assert.equal(naBranchDeAnexos(() => 'chore: nada', { exec, raiz: pastaTemporaria() }), false);
+    assert.ok(!comandos().some((c) => c.startsWith('git commit') || c.startsWith('git push')));
+    assert.ok(comandos().some((c) => c.startsWith('git worktree remove --force')));
+  });
+
+  test('limpa o worktree mesmo quando o push falha', () => {
+    const { exec, comandos } = dubleExec({ 'git push': new Error('sem permissão') });
+    assert.throws(() => naBranchDeAnexos(() => 'chore: algo', { exec, raiz: pastaTemporaria() }), /sem permissão/);
+    assert.ok(comandos().some((c) => c.startsWith('git worktree remove --force')));
+  });
+});
+
+describe('publicar e limpar', () => {
+  function saidaComImagens() {
+    const saida = pastaTemporaria();
+    writeFileSync(join(saida, 'lista.png'), 'png');
+    writeFileSync(join(saida, 'legendas.json'), JSON.stringify([{ arquivo: 'lista.png', legenda: 'A lista' }]));
+    return saida;
+  }
+
+  test('copia as imagens para a pasta do PR, comenta e devolve o link', () => {
+    const saida = saidaComImagens();
+    const copiado = [];
+    const { exec, comandos } = dubleExec({
+      'gh repo': 'dono/repo\n',
+      'gh pr': 'https://github.com/dono/repo/pull/162#issuecomment-1\n',
+    });
+    // o `mexer` roda com o worktree de verdade (uma pasta temporária): confere o que foi copiado
+    const execComCopia = (comando, args, opcoes) => {
+      if (comando === 'git' && args[0] === 'add' && opcoes.cwd) copiado.push(existsSync(join(opcoes.cwd, '162', 'lista.png')));
+      return exec(comando, args, opcoes);
+    };
+    const url = publicar('162', { saida, rodape: 'rodapé', exec: execComCopia, raiz: pastaTemporaria() });
+    assert.equal(url, 'https://github.com/dono/repo/pull/162#issuecomment-1');
+    assert.deepEqual(copiado, [true]);
+    const comando = comandos().find((c) => c.startsWith('gh pr comment'));
+    assert.match(comando, /^gh pr comment 162 --body-file .*comentario\.md$/);
+    assert.match(readFileSync(join(saida, 'comentario.md'), 'utf8'), /blob\/pr-assets\/162\/lista\.png\?raw=true/);
+  });
+
+  test('sem capturar antes, diz o que fazer', () => {
+    assert.throws(() => publicar('162', { saida: pastaTemporaria(), exec: dubleExec().exec }), /rode `capturar` antes/);
+  });
+
+  test('limpar sem a pasta do PR não faz commit; sem a branch, não falha', () => {
+    const { exec, comandos } = dubleExec();
+    assert.equal(limpar('162', { exec, raiz: pastaTemporaria() }), false);
+    assert.ok(!comandos().some((c) => c.startsWith('git commit')));
+    const semBranch = dubleExec({ 'git worktree': Object.assign(new Error('x'), { stderr: 'fatal: invalid reference: origin/pr-assets' }) });
+    assert.equal(limpar('162', { exec: semBranch.exec, raiz: pastaTemporaria() }), false);
+  });
+});
+
+describe('o ambiente e a linha de comando', () => {
+  const tenta = (respostas) => (comando, args) => respostas[comando] ?? respostas[`${comando} ${args[0]}`] ?? null;
+
+  test('diz o que falta e como corrigir', () => {
+    const itens = checarAmbiente({ tenta: tenta({}), existe: () => false, ambiente: {}, node: '22.1.0' });
+    const faltando = itens.filter((i) => !i.ok).map((i) => i.nome);
+    assert.ok(faltando.some((n) => n.startsWith('JDK 25')));
+    assert.ok(faltando.some((n) => n.startsWith('Maven')));
+    assert.ok(faltando.some((n) => n.startsWith('Dependências')));
+    assert.ok(itens.filter((i) => !i.ok).every((i) => i.correcao));
+    assert.ok(itens.find((i) => i.nome.startsWith('Node')).ok);
+  });
+
+  test('tudo certo quando o ambiente tem o que precisa', () => {
+    const java = process.platform === 'win32' ? 'java' : 'java';
+    const itens = checarAmbiente({
+      tenta: tenta({ [java]: 'openjdk version "25.0.2" 2026-01-20', 'mvn -v': 'Apache Maven 3.9.9\n', mvn: 'Apache Maven 3.9.9\n', 'mvn.cmd': 'Apache Maven 3.9.9\n',
+        git: 'git version 2.45\n', gh: 'ok' }),
+      existe: () => true, ambiente: {}, node: '22.1.0',
+    });
+    assert.deepEqual(itens.filter((i) => !i.ok), []);
+  });
+
+  test('comando desconhecido devolve 2; publicar e limpar exigem o número do PR', async () => {
+    assert.equal(await principal(['nada']), 2);
+    await assert.rejects(principal(['publicar']), /número do PR/);
+    await assert.rejects(principal(['limpar', 'abc']), /número do PR/);
+    await assert.rejects(principal(['capturar']), /Informe o roteiro/);
+  });
+});
