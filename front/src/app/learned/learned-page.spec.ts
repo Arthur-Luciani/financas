@@ -174,6 +174,22 @@ describe('O que o Cofre aprendeu', () => {
     expect(el.querySelector('.standardize')).toBeNull();
   });
 
+  it('se o Padronizar nomes falha, o aviso mostra o erro e mantém a lista', async () => {
+    proposals = [{ payeeId: 7, from: 'PADARIA DO ZE', to: 'Padaria do Ze' }];
+    await open();
+    const banner = el.querySelector<HTMLElement>('.standardize')!;
+    click(button(banner, 'Ver como ficaria'));
+
+    click(button(banner, 'Padronizar este nome'));
+    http
+      .expectOne((r) => r.method === 'POST' && r.url === '/api/payees/standardize')
+      .flush({ code: 'INVALID', message: 'Não deu' }, { status: 400, statusText: 'Bad Request' });
+    harness.detectChanges();
+
+    expect(banner.querySelector('.alert-error')!.textContent).toContain('Não deu');
+    expect(banner.querySelector('.standardize-list')).not.toBeNull();
+  });
+
   it('uma linha por favorecido, com as etiquetas, a categoria padrão e quantas transações', async () => {
     await open();
     const aurora = item('Aurora');
