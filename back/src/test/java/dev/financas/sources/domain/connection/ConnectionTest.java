@@ -35,6 +35,24 @@ class ConnectionTest {
 	}
 
 	@Test
+	void theSourceStopsWhenItWasNotUpdatedForMoreThan36Hours() {
+		Instant updated = Instant.parse("2026-08-03T09:00:00Z");
+		Connection lida = new Connection(1L, SourceKind.PLUGGY, "item-1", ConnectionStatus.OK, null, updated, updated,
+				List.of());
+
+		assertThat(lida.stoppedFor(updated.plus(Connection.STALE_AFTER))).isNull();
+		assertThat(lida.stoppedFor(updated.plus(Connection.STALE_AFTER).plusSeconds(1)))
+			.isEqualTo(Connection.STALE_AFTER.plusSeconds(1));
+		assertThat(lida.stoppedFor(updated.plusSeconds(3600))).isNull();
+		assertThat(Connection.STALE_AFTER).hasHours(36);
+	}
+
+	@Test
+	void aSourceNeverReadHasNoUpdateToCompareSoItIsNotStopped() {
+		assertThat(Connection.pluggy("item-1").stoppedFor(HOJE)).isNull();
+	}
+
+	@Test
 	void theItemIdIsRequired() {
 		assertThatThrownBy(() -> Connection.pluggy(" ")).isInstanceOf(IllegalArgumentException.class);
 	}

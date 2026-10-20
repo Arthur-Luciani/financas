@@ -20,6 +20,7 @@ function connection(over: Partial<Connection> = {}): Connection {
     sourceUpdatedAt: null,
     credentials: 'MISSING',
     credentialsFile: '/home/ana/.financas/pluggy.properties',
+    stoppedForHours: null,
     accounts: [],
     ...over,
   };
@@ -78,5 +79,24 @@ describe('seção Conexão com o banco', () => {
 
   it('com a credencial configurada, sem aviso', () => {
     expect(render({ credentials: 'CONFIGURED' }).querySelector('.alert')).toBeNull();
+  });
+
+  it('o link para o Meu Pluggy está sempre visível e abre em outra aba', () => {
+    const link = render({ credentials: 'CONFIGURED' }).querySelector<HTMLAnchorElement>('.meu-pluggy a')!;
+
+    expect(link.getAttribute('href')).toBe('https://meu.pluggy.ai');
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.getAttribute('rel')).toContain('noopener');
+  });
+
+  it('a fonte parada mostra há quanto tempo, o que fazer e o link; em dia, nada disso', () => {
+    const stopped = render({ credentials: 'CONFIGURED', stoppedForHours: 74 }).querySelector<HTMLElement>('.stopped')!;
+
+    expect(stopped.textContent).toContain('há 3 dias');
+    expect(stopped.textContent).toContain('clique em "Atualizar"');
+    expect(stopped.textContent).toContain('Sincronizar agora');
+    expect(stopped.querySelector('a')!.getAttribute('href')).toBe('https://meu.pluggy.ai');
+    TestBed.resetTestingModule();
+    expect(render({ credentials: 'CONFIGURED', stoppedForHours: null }).querySelector('.stopped')).toBeNull();
   });
 });

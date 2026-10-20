@@ -9,8 +9,12 @@ import { OverviewStore } from '../overview/overview-store';
 import { formatDateTime } from '../shared/format';
 import { EmptyState } from '../shared/ui/empty-state';
 import { Tag } from '../shared/ui/tag';
+import { formatStopped } from '../overview/todo';
 import { statusTone } from './connections';
 import { SyncService } from './sync';
+
+/** Onde a pessoa atualiza a conexão: o Cofre não consegue pedir (o item recusa o PATCH). */
+const MEU_PLUGGY_URL = 'https://meu.pluggy.ai';
 
 const KIND_LABELS: Record<Connection['accounts'][number]['kind'], string> = {
   CHECKING: 'conta corrente',
@@ -42,6 +46,8 @@ export class ConnectionsSection {
 
   protected readonly statusTone = statusTone;
   protected readonly when = formatDateTime;
+  protected readonly stopped = formatStopped;
+  protected readonly meuPluggyUrl = MEU_PLUGGY_URL;
   protected readonly kindLabel = (kind: Connection['accounts'][number]['kind']) => KIND_LABELS[kind];
 
   constructor() {

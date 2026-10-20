@@ -18,6 +18,14 @@
       </button>
     </div>
 
+    @if (c.stoppedForHours !== null) {
+      <div class="alert alert-warn stopped">
+        O Pluggy não atualiza este banco há {{ stopped(c.stoppedForHours) }}. O Cofre não consegue pedir a atualização:
+        abra o Meu Pluggy, entre na conexão do banco e clique em "Atualizar". Depois volte aqui e clique em
+        "Sincronizar agora"; o aviso some quando o Pluggy mostrar a atualização.
+        <a class="link-btn" [href]="meuPluggyUrl" target="_blank" rel="noopener">Abrir o Meu Pluggy ↗</a>
+      </div>
+    }
     @if (c.statusDetail) {
       <div class="alert alert-warn">{{ c.statusDetail }}</div>
     }
@@ -38,6 +46,11 @@
       <dt>Atualizado pelo Pluggy</dt>
       <dd>{{ c.sourceUpdatedAt ? when(c.sourceUpdatedAt) : '—' }}</dd>
     </dl>
+
+    <p class="hint meu-pluggy">
+      O Meu Pluggy atualiza o banco sozinho a cada 24 h; se ficar parado, abra a conexão lá e clique em "Atualizar".
+      <a class="link-btn" [href]="meuPluggyUrl" target="_blank" rel="noopener">Abrir o Meu Pluggy ↗</a>
+    </p>
 
     <div class="section-title">Contas no banco</div>
     <div class="list">

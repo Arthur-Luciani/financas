@@ -55,7 +55,7 @@ export function todoItems(overview: Overview, connections: Connection[], current
     route: ['/inicio', d.accountId],
   }));
   const problems: TodoItem[] = connections
-    .filter((c) => c.status === 'LOGIN_ERROR' || c.status === 'OUTDATED' || c.credentials === 'MISSING')
+    .filter(hasProblem)
     .map((c) => ({
       kind: 'connection',
       key: 'connection-' + c.id,
@@ -70,7 +70,32 @@ export function todoItems(overview: Overview, connections: Connection[], current
       route: ['/sistema'],
       fragment: 'conexao',
     }));
-  return [...review, ...stale, ...divergences, ...problems];
+  // a fonte parada sem outro problema na conexão (um erro de login já explica a falta de dados)
+  const problemIds = new Set(connections.filter(hasProblem).map((c) => c.id));
+  const stopped: TodoItem[] = connections
+    .filter((c) => c.stoppedForHours !== null && !problemIds.has(c.id))
+    .map((c) => ({
+      kind: 'connection',
+      key: 'stopped-' + c.id,
+      label: `Fonte sem atualizar há ${formatStopped(c.stoppedForHours!)}`,
+      title: 'O Pluggy não atualizou o banco. Abra o Meu Pluggy, clique em "Atualizar" na conexão e volte para sincronizar.',
+      count: 0,
+      route: ['/sistema'],
+      fragment: 'conexao',
+    }));
+  return [...review, ...stale, ...divergences, ...problems, ...stopped];
+}
+
+function hasProblem(c: Connection): boolean {
+  return c.status === 'LOGIN_ERROR' || c.status === 'OUTDATED' || c.credentials === 'MISSING';
+}
+
+/** "3 dias" a partir de 2 dias; antes disso, em horas ("40 horas"). */
+export function formatStopped(hours: number): string {
+  if (hours >= 48) {
+    return `${Math.floor(hours / 24)} dias`;
+  }
+  return `${hours} ${hours === 1 ? 'hora' : 'horas'}`;
 }
 
 /** Quantos meses a revisar o "A fazer" mostra fechado. */
