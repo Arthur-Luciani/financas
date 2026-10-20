@@ -10,8 +10,10 @@ import { formatPeriod, formatShortPeriod, shortMonthName } from './format';
 const ITEM = 84;
 const ITEM_COMPACT = 58;
 const GAP = 4;
+/** O recheio da tira, de cada lado. */
+const PADDING = 3;
 /** As duas setas e o calendário, com os espaços entre eles e o recheio da tira. */
-const CONTROLS = 3 * 34 + 4 * GAP + 6;
+const CONTROLS = 3 * 34 + 4 * GAP + 2 * PADDING;
 /** Meses visíveis no computador, conforme a largura; no celular, sempre o mínimo. */
 const MAX_VISIBLE = 6;
 const MIN_VISIBLE = 3;
@@ -169,7 +171,7 @@ const MONTHS_OF_YEAR = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '1
     .viewport {
       overflow: hidden;
       background: var(--track);
-      padding: 3px;
+      padding: ${PADDING}px;
       border-radius: var(--radius);
     }
     .track {
@@ -347,7 +349,8 @@ export class MonthSwitcher implements OnDestroy {
     return Math.max(0, Math.min(this.all().length - n, this.anchor() - before));
   });
   private readonly itemWidth = computed(() => (this.compact() ? ITEM_COMPACT : ITEM));
-  protected readonly viewportWidth = computed(() => this.visible() * this.itemWidth() + (this.visible() - 1) * GAP);
+  /** os meses visíveis mais o recheio da tira (o `box-sizing` do app é `border-box`) */
+  protected readonly viewportWidth = computed(() => this.visible() * this.itemWidth() + (this.visible() - 1) * GAP + 2 * PADDING);
   protected readonly shift = computed(() => this.start() * (this.itemWidth() + GAP));
 
   protected readonly items = computed(() => {
