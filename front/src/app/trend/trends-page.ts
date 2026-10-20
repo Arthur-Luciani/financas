@@ -9,7 +9,7 @@ import { centsSum } from '../ledger/transactions';
 import { OverviewStore } from '../overview/overview-store';
 import { capitalize, formatBrl, monthName } from '../shared/format';
 import { MonthSwitcher } from '../shared/month-switcher';
-import { EmptyState } from '../shared/ui/empty-state';
+import { NoBankData } from '../shared/ui/no-bank-data';
 import { Money } from '../shared/ui/money';
 import { PageHeader } from '../shared/ui/page-header';
 import { SegmentOption, Segmented } from '../shared/ui/segmented';
@@ -44,7 +44,7 @@ const TOP_PAYEES = 5;
  */
 @Component({
   selector: 'app-trends-page',
-  imports: [NgTemplateOutlet, RouterLink, MonthSwitcher, PageHeader, EmptyState, Money, Segmented, Skeleton, Tag],
+  imports: [NgTemplateOutlet, RouterLink, MonthSwitcher, PageHeader, NoBankData, Money, Segmented, Skeleton, Tag],
   templateUrl: './trends-page.html',
   styleUrl: './trends-page.css',
 })

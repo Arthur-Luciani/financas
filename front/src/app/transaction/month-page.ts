@@ -10,6 +10,7 @@ import { OverviewStore } from '../overview/overview-store';
 import { capitalize, formatBrl, formatDayMonth, formatMoney, formatPeriod, monthName } from '../shared/format';
 import { MonthSwitcher } from '../shared/month-switcher';
 import { EmptyState } from '../shared/ui/empty-state';
+import { NoBankData } from '../shared/ui/no-bank-data';
 import { Money } from '../shared/ui/money';
 import { PageHeader } from '../shared/ui/page-header';
 import { SegmentOption, Segmented } from '../shared/ui/segmented';
@@ -30,7 +31,7 @@ const UNCATEGORIZED = 'var(--chart-uncategorized)';
  */
 @Component({
   selector: 'app-month-page',
-  imports: [NgTemplateOutlet, RouterLink, MonthSwitcher, PageHeader, EmptyState, Money, Segmented, Tag, Skeleton],
+  imports: [NgTemplateOutlet, RouterLink, MonthSwitcher, PageHeader, EmptyState, NoBankData, Money, Segmented, Tag, Skeleton],
   templateUrl: './month-page.html',
   styleUrl: './month-page.css',
 })
