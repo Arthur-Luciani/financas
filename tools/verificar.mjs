@@ -1,31 +1,25 @@
 #!/usr/bin/env node
-// Verificador determinístico das docs e do processo (ADR-0026, issue #46).
+// Verificador determinístico das docs e do processo (ADR-0026, issue #46; enxugado no ADR-0028).
 // Confere estrutura e ligações, nunca o conteúdo. Sem dependências: só o Node (>= 20).
 //
 //   node tools/verificar.mjs                 # repositório (offline)
-//   node tools/verificar.mjs --corrigir      # ajusta status e issue nas tabelas a partir dos cabeçalhos
 //   node tools/verificar.mjs --base origin/main   # + migrações Flyway publicadas não editadas
 //   node tools/verificar.mjs --pr            # + o PR do evento do GitHub Actions (CI)
 //   node tools/verificar.mjs --hook          # hook PreToolUse do Claude Code (lê o JSON do stdin)
 //   --avisar                                 # relata, mas sai com 0 (só para rodar à mão)
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { dirname, join, normalize, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const STATUS_FASE = ['nao-iniciada', 'em-andamento', 'concluida', 'bloqueada'];
 export const STATUS_ADR = ['proposto', 'aceito', 'substituido-em-parte', 'substituido'];
-export const EMOJI_STATUS = { '⬜': 'nao-iniciada', '🟡': 'em-andamento', '✅': 'concluida', '⛔': 'bloqueada' };
-const STATUS_EMOJI = Object.fromEntries(Object.entries(EMOJI_STATUS).map(([e, s]) => [s, e]));
-export const SECOES_FASE = ['Objetivo', 'Escopo', 'Fora do escopo', 'Checklist', 'Critério de pronto', 'Handoff'];
 export const RAIZ_DOCS = ['README.md', 'dominio.md', 'operacao.md', 'adr', 'plan', 'estudos', 'prototipos'];
 // Os mesmos tipos do job pr-title do ci.yml (que confere o título no CI; aqui, só no hook).
 export const TIPOS_COMMIT = ['feat', 'fix', 'docs', 'refactor', 'test', 'chore', 'perf', 'build', 'ci'];
 const PREFIXOS_BRANCH = ['feat/', 'fix/', 'docs/', 'refactor/', 'test/', 'chore/', 'perf/', 'build/', 'ci/', 'claude/'];
 const PASTAS_IGNORADAS = new Set(['.git', 'node_modules', 'target', 'build', 'dist', '.angular', 'amostras', 'worktrees']);
 const MIGRACOES = 'back/src/main/resources/db/cofre';
-const ARQUIVO_FASE = /^([A-Z]\d+)-.+\.md$/;
 const ARQUIVO_ADR = /^(\d{4})-.+\.md$/;
 
 // ---------- utilidades ----------
@@ -53,21 +47,6 @@ export function lerCabecalho(texto) {
     dados[m[1]] = valor;
   }
   return { dados, linhas: texto.slice(0, fim + 5).split('\n').length - 1 };
-}
-
-/** Seções `## ` com o número da linha (1-based) e o corpo até a próxima `## `. */
-export function secoes(texto) {
-  const linhas = texto.split('\n');
-  const lista = [];
-  let foraDeCodigo = true;
-  linhas.forEach((l, i) => {
-    if (l.startsWith('```')) foraDeCodigo = !foraDeCodigo;
-    if (foraDeCodigo && l.startsWith('## ')) lista.push({ titulo: l.slice(3).trim(), linha: i + 1 });
-  });
-  return lista.map((s, i) => ({
-    ...s,
-    corpo: linhas.slice(s.linha, i + 1 < lista.length ? lista[i + 1].linha - 1 : linhas.length),
-  }));
 }
 
 /** Âncora no jeito do GitHub: minúsculas, sem pontuação, espaço vira hífen. */
@@ -124,13 +103,6 @@ function tabelas(texto) {
 const linhasDeTabelasCom = (texto, ...colunas) => tabelas(texto)
   .filter((tb) => colunas.every((c) => tb.colunas.includes(c)))
   .flatMap((tb) => tb.linhas.map((l) => ({ ...l, coluna: (nome) => tb.colunas.indexOf(nome) })));
-
-const numeroDeIssue = (celula) => celula.match(/#(\d+)/)?.[1];
-const EMOJI_NO_INICIO = new RegExp(`^(${Object.keys(EMOJI_STATUS).join('|')})\uFE0F?`, 'u');
-const emojiDoStatus = (celula) => celula.match(EMOJI_NO_INICIO)?.[1];
-/** Troca só o emoji do começo da célula; o texto livre depois dele fica. */
-const trocarEmoji = (celula, status) => STATUS_EMOJI[status] + celula.replace(EMOJI_NO_INICIO, '');
-const remontar = (celulas) => `| ${celulas.join(' | ')} |`;
 
 function decodificar(texto) {
   try { return decodeURIComponent(texto); } catch { return texto; }
@@ -240,160 +212,6 @@ export function verificarAdrs(raiz) {
     }
   }
   return achados;
-}
-
-/** Lê os planos (docs/plan/<pasta>/README.md) e as fases (docs/plan/<pasta>/X1-*.md). */
-export function lerPlanos(raiz) {
-  const pasta = join(raiz, 'docs/plan');
-  if (!existsSync(pasta)) return [];
-  return readdirSync(pasta).filter((n) => statSync(join(pasta, n)).isDirectory()).sort().map((nome) => {
-    const dir = join(pasta, nome);
-    const readme = join(dir, 'README.md');
-    const plano = { nome, arquivo: `docs/plan/${nome}/README.md`, existe: existsSync(readme), fases: [] };
-    if (plano.existe) { plano.texto = lerTexto(readme); plano.cabecalho = lerCabecalho(plano.texto); }
-    for (const f of readdirSync(dir).filter((n) => ARQUIVO_FASE.test(n)).sort()) {
-      const texto = lerTexto(join(dir, f));
-      plano.fases.push({ nome: f, id: f.match(ARQUIVO_FASE)[1], arquivo: `docs/plan/${nome}/${f}`, texto, cabecalho: lerCabecalho(texto) });
-    }
-    return plano;
-  });
-}
-
-/** Plano ou fase aberta precisa de issue; quando há `issue:`, é um número. */
-function verificarIssueDoCabecalho(regra, arquivo, dados, oQue) {
-  if (dados.issue !== undefined && typeof dados.issue !== 'number') {
-    return [achado(regra, arquivo, 2, `"issue:" precisa ser o número, sem "#" (em YAML, "# …" é comentário)`)];
-  }
-  if (dados.status !== 'concluida' && dados.issue === undefined) return [achado(regra, arquivo, 2, `${oQue} aberta sem "issue:"`)];
-  return [];
-}
-
-export function verificarPlanos(raiz, planos = lerPlanos(raiz)) {
-  const achados = [];
-  const ids = new Set(planos.flatMap((p) => p.fases.map((f) => f.id)));
-  for (const p of planos) {
-    if (!p.existe) { achados.push(achado('plano/cabecalho', p.arquivo, 1, 'o plano não tem README.md')); continue; }
-    const d = p.cabecalho?.dados;
-    if (!d) achados.push(achado('plano/cabecalho', p.arquivo, 1, 'sem cabeçalho YAML (issue, status)'));
-    else {
-      if (!STATUS_FASE.includes(d.status)) achados.push(achado('plano/cabecalho', p.arquivo, 2, `status "${d.status ?? ''}" fora da lista (${STATUS_FASE.join(', ')})`));
-      achados.push(...verificarIssueDoCabecalho('plano/cabecalho', p.arquivo, d, 'plano (o épico)'));
-    }
-    for (const f of p.fases) achados.push(...verificarFase(f, ids));
-    achados.push(...verificarTabelaDoPlano(p).achados);
-  }
-  achados.push(...verificarIndiceDosPlanos(raiz, planos).achados);
-  return achados;
-}
-
-export function verificarFase(f, ids = new Set([f.id])) {
-  const achados = [];
-  const d = f.cabecalho?.dados;
-  if (!d) achados.push(achado('fase/cabecalho', f.arquivo, 1, 'sem cabeçalho YAML (fase, issue, status)'));
-  else {
-    if (d.fase !== f.id) achados.push(achado('fase/cabecalho', f.arquivo, 2, `"fase: ${d.fase ?? ''}" não bate com o nome do arquivo (${f.id})`));
-    if (!STATUS_FASE.includes(d.status)) achados.push(achado('fase/cabecalho', f.arquivo, 2, `status "${d.status ?? ''}" fora da lista (${STATUS_FASE.join(', ')})`));
-    achados.push(...verificarIssueDoCabecalho('fase/cabecalho', f.arquivo, d, 'fase (a sub-issue)'));
-    for (const dep of Array.isArray(d.depende) ? d.depende : []) {
-      if (!ids.has(String(dep))) achados.push(achado('fase/cabecalho', f.arquivo, 2, `depende de "${dep}", que não é fase de nenhum plano`));
-    }
-  }
-  const lista = secoes(f.texto);
-  const titulos = lista.map((s) => s.titulo);
-  let ultima = -1;
-  for (const s of SECOES_FASE) {
-    const pos = titulos.indexOf(s);
-    if (pos < 0) achados.push(achado('fase/secoes', f.arquivo, 1, `falta a seção "## ${s}"`));
-    else if (pos < ultima) achados.push(achado('fase/secoes', f.arquivo, lista[pos].linha, `"## ${s}" fora de ordem (${SECOES_FASE.join(' → ')})`));
-    else ultima = pos;
-  }
-  const checklist = lista.find((s) => s.titulo === 'Checklist');
-  const handoff = lista.find((s) => s.titulo === 'Handoff');
-  if (d?.status === 'concluida') {
-    checklist?.corpo.forEach((l, i) => {
-      if (/^\s*- \[ \]/.test(l)) achados.push(achado('fase/concluida', f.arquivo, checklist.linha + 1 + i, 'fase concluída com item do checklist em aberto'));
-    });
-    const preenchido = handoff?.corpo.some((l) => /^\s*- \S/.test(l));
-    if (handoff && !preenchido) achados.push(achado('fase/concluida', f.arquivo, handoff.linha, 'fase concluída com o Handoff vazio'));
-  }
-  if (handoff) achados.push(...verificarPendencias(f.arquivo, handoff));
-  return achados;
-}
-
-/** Cada item de "Pendências descobertas" termina com o destino: → #N, → resolvida (…) ou → descartada (…). */
-export function verificarPendencias(arquivo, handoff) {
-  const achados = [];
-  const corpo = handoff.corpo;
-  const inicio = corpo.findIndex((l) => l.startsWith('**Pendências descobertas**'));
-  if (inicio < 0) return achados;
-  const itens = [];
-  for (let i = inicio + 1; i < corpo.length; i++) {
-    const l = corpo[i];
-    if (l.startsWith('**')) break;
-    if (/^-(\s|$)/.test(l)) itens.push({ linha: handoff.linha + 1 + i, texto: l.slice(1) });
-    else if (/^\s+\S/.test(l) && itens.length) itens.at(-1).texto += ` ${l.trim()}`;
-    else if (l.trim() !== '') break; // parágrafo depois da lista
-  }
-  for (const item of itens) {
-    const t = item.texto.trim();
-    if (t === '' || /^Nenhuma\.?$/.test(t)) continue;
-    if (!/→\s*(\[?#\d+|resolvida|descartada)/.test(t)) {
-      achados.push(achado('fase/pendencias', arquivo, item.linha, 'pendência sem destino: termine com "→ #N", "→ resolvida (onde)" ou "→ descartada (por quê)"'));
-    }
-  }
-  return achados;
-}
-
-/** Tabela de status do README do plano (colunas Arquivo e Status): status e issue batem com o cabeçalho de cada fase. */
-export function verificarTabelaDoPlano(p, corrigir = false) {
-  const achados = [];
-  if (!p.existe) return { achados, texto: p.texto };
-  const linhasTexto = p.texto.split('\n');
-  for (const linha of linhasDeTabelasCom(p.texto, 'Arquivo', 'Status')) {
-    const fase = p.fases.find((f) => linha.celulas[linha.coluna('Arquivo')]?.includes(`](${f.nome})`));
-    const d = fase?.cabecalho?.dados;
-    if (!d) continue;
-    const celulas = [...linha.celulas];
-    const posStatus = linha.coluna('Status');
-    const statusCelula = celulas[posStatus];
-    if (STATUS_EMOJI[d.status] && EMOJI_STATUS[emojiDoStatus(statusCelula)] !== d.status) {
-      if (corrigir) celulas[posStatus] = trocarEmoji(statusCelula, d.status);
-      else achados.push(achado('plano/tabela', p.arquivo, linha.linha, `${fase.id}: a tabela diz "${statusCelula}", o cabeçalho da fase diz "${d.status}"`));
-    }
-    const posIssue = linha.coluna('Issue');
-    if (posIssue >= 0 && typeof d.issue === 'number' && Number(numeroDeIssue(celulas[posIssue])) !== d.issue) {
-      if (corrigir) celulas[posIssue] = linkDeIssue(d.issue);
-      else achados.push(achado('plano/tabela', p.arquivo, linha.linha, `${fase.id}: a tabela aponta para "${celulas[posIssue]}", o cabeçalho da fase diz issue ${d.issue}`));
-    }
-    if (corrigir) linhasTexto[linha.linha - 1] = remontar(celulas);
-  }
-  return { achados, texto: linhasTexto.join('\n') };
-}
-
-/** docs/plan/README.md: todo plano listado, com o status do cabeçalho dele. */
-export function verificarIndiceDosPlanos(raiz, planos, corrigir = false) {
-  const arquivo = 'docs/plan/README.md';
-  const caminho = join(raiz, arquivo);
-  if (!existsSync(caminho)) return { achados: planos.length ? [achado('plano/indice', arquivo, 1, 'sem o índice dos planos')] : [], texto: null };
-  const achados = [];
-  const texto = lerTexto(caminho);
-  const linhasTexto = texto.split('\n');
-  const linhas = linhasDeTabelasCom(texto, 'Pasta', 'Status');
-  for (const p of planos.filter((x) => x.existe)) {
-    const linha = linhas.find((l) => [`](${p.nome}/README.md)`, `](${p.nome}/)`].some((s) => l.celulas[l.coluna('Pasta')]?.includes(s)));
-    if (!linha) { achados.push(achado('plano/indice', arquivo, 1, `o plano "${p.nome}" não está no índice`)); continue; }
-    const status = p.cabecalho?.dados.status;
-    const posStatus = linha.coluna('Status');
-    const celula = linha.celulas[posStatus];
-    if (STATUS_EMOJI[status] && EMOJI_STATUS[emojiDoStatus(celula)] !== status) {
-      if (corrigir) {
-        const celulas = [...linha.celulas];
-        celulas[posStatus] = trocarEmoji(celula, status);
-        linhasTexto[linha.linha - 1] = remontar(celulas);
-      } else achados.push(achado('plano/indice', arquivo, linha.linha, `${p.nome}: o índice diz "${celula}", o cabeçalho do plano diz "${status}"`));
-    }
-  }
-  return { achados, texto: linhasTexto.join('\n') };
 }
 
 /** Migração Flyway publicada não é editada: só arquivos novos em db/cofre em relação à base. */
@@ -574,32 +392,13 @@ function raizDoRepo() {
   return raizCache;
 }
 
-function linkDeIssue(n) {
-  const repo = process.env.GITHUB_REPOSITORY ?? 'Arthur-Luciani/financas';
-  return `[#${n}](https://github.com/${repo}/issues/${n})`;
-}
-
 export function verificarRepositorio(raiz) {
   return [
     ...verificarRaizDocs(raiz),
     ...verificarConflitos(raiz),
     ...verificarAdrs(raiz),
-    ...verificarPlanos(raiz),
     ...verificarLinks(raiz),
   ];
-}
-
-export function corrigirTabelas(raiz) {
-  const planos = lerPlanos(raiz);
-  const mudados = [];
-  for (const p of planos) {
-    const { texto } = verificarTabelaDoPlano(p, true);
-    if (p.existe && texto !== p.texto) { writeFileSync(join(raiz, p.arquivo), texto); mudados.push(p.arquivo); }
-  }
-  const indice = verificarIndiceDosPlanos(raiz, planos, true);
-  const caminho = join(raiz, 'docs/plan/README.md');
-  if (indice.texto !== null && indice.texto !== lerTexto(caminho)) { writeFileSync(caminho, indice.texto); mudados.push('docs/plan/README.md'); }
-  return mudados;
 }
 
 function formatar(achados, avisar) {
@@ -661,11 +460,6 @@ async function principal(argv) {
   const raiz = raizDoRepo();
 
   if (opcoes.has('--hook')) return executarHook(raiz, avisar);
-
-  if (opcoes.has('--corrigir')) {
-    const mudados = corrigirTabelas(raiz);
-    console.log(mudados.length ? `Tabelas ajustadas: ${mudados.join(', ')}` : 'Tabelas já batiam com os cabeçalhos.');
-  }
 
   const achados = verificarRepositorio(raiz);
   const base = valor('--base');

@@ -1,6 +1,6 @@
 name: Rótulos
 
-# Os rótulos das issues (ADR-0026) ficam em .github/rotulos.json: cor e descrição versionadas.
+# Os rótulos das issues (ADR-0026, ADR-0028) ficam em .github/rotulos.json: cor e descrição versionadas.
 # Cria ou atualiza; nunca apaga (um rótulo que sai do arquivo fica no GitHub até ser apagado à mão).
 on:
   push:

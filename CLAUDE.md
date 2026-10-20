@@ -22,14 +22,14 @@ O app antigo (v0, PDF do Santander) saiu do repositório na R7. O banco dele
 
 | O quê | Onde |
 |---|---|
-| O que falta fazer (bugs, melhorias, épicos, ideias) | as issues do GitHub (ADR-0026) |
+| O que falta fazer (bugs, melhorias, ideias, manutenção) | as issues do GitHub (ADR-0026, ADR-0028) |
 | Mapa das docs (o que é vivo, o que é registro) | `docs/README.md` |
-| Índice dos planos, com o épico de cada um | `docs/plan/README.md` |
-| Como o trabalho anda: issues, planos, fases, rótulos, cabeçalhos | `docs/plan/processo.md` |
-| Cada fase: escopo, checklist, critério de pronto, handoff | `docs/plan/<plano>/*.md` |
+| Índice dos planos, com a issue de cada um | `docs/plan/README.md` |
+| Como o trabalho anda: issues, rótulos, templates, trabalho grande, planos | `docs/plan/processo.md` |
+| Plano de um trabalho grande: escopo, critério de pronto, handoff por etapa | `docs/plan/<nome>.md` (os antigos, em pastas) |
 | Decisões de arquitetura (e o porquê), com o status de cada uma | `docs/adr/README.md` |
 | O modelo novo | `docs/adr/0014-livro-em-partida-dobrada.md` |
-| Estratégia de reescrita, testes e processo | `docs/adr/0015-reescrita-lado-a-lado-testes-e-processo.md`, `docs/adr/0026-issues-como-origem-do-trabalho.md` |
+| Estratégia de reescrita, testes e processo | `docs/adr/0015-reescrita-lado-a-lado-testes-e-processo.md`, `docs/adr/0026-issues-como-origem-do-trabalho.md`, `docs/adr/0028-processo-simples.md` |
 | A reescrita (R0 a R7), encerrada na v1.0.0 | `docs/plan/reescrita/` |
 | Estudo que levou ao modelo | `docs/estudos/redesign/` |
 | Lógica do app antigo que foi portada | `docs/plan/reescrita/referencia-v1.md` |
@@ -111,20 +111,24 @@ Dependências entre contextos: `ledger` não depende de ninguém; `classificatio
   as credenciais; as Fontes usam o `FakePluggy`. Contexto de teste novo fora do `FlowTest` repete as
   mesmas propriedades (veja o `UndoPropertyTest`).
 
-**Processo** (ADR-0015, item 5, e ADR-0026; detalhes em `docs/plan/processo.md`)
-- **Todo trabalho começa numa issue.** Tarefa pequena se resolve na própria issue, sem plano;
-  implementação grande vira épico (rótulo `plano`) com plano em `docs/plan/<nome>/` e uma sub-issue
-  por fase. O PR fecha a issue (`Closes #N`) ou a cita (`Refs #N`).
+**Processo** (ADR-0015, item 5, ADR-0026 e ADR-0028; detalhes em `docs/plan/processo.md`)
+- **Todo trabalho começa numa issue**, com **exatamente um** rótulo de tipo: `bug`, `melhoria`,
+  `ideia` ou `manutenção`. Sem rótulo de área, sem sub-issues. O PR fecha a issue (`Closes #N`) ou a
+  cita (`Refs #N`).
+- Issue é trabalho a fazer agora: conferir ou ensaiar é parte do "Pronto quando" de outra issue, e o
+  que só valeria "quando o uso mostrar" não vira issue.
+- Antes de implementar, ler a issue **com os comentários**; se houver algo "Em aberto", perguntar ao
+  usuário antes de planejar.
+- Trabalho grande: uma issue com as etapas num checklist, um PR por etapa (`Refs #N`, o último
+  `Closes #N`). Plano em arquivo (`docs/plan/<nome>.md`, com handoff por etapa no PR da etapa) só
+  quando precisa de várias sessões.
 - Uma branch por tarefa (`feat/`, `fix/`, `docs/`, `refactor/`, `test/`, `chore/`, `perf/`), PR com
   squash merge, título em Conventional Commits em português.
 - **CI verde antes do merge.** O repositório não tem proteção de branch: a regra é esta.
 - Antes de mudanças transversais, liste tudo o que será afetado e só depois implemente.
-- Ao terminar uma fase: checklist, critério de pronto verificado, **handoff**, cabeçalho YAML da fase
-  e tabela de status do plano, tudo **no PR da fase**. O que ficar para depois do merge vira na hora
-  um PR `docs:` à parte.
-- Item fora do escopo descoberto durante o trabalho → **issue nova na hora**, não implementar. No
-  handoff, cada "Pendência descoberta" termina com o destino (`→ #N`, `→ resolvida (onde)` ou
-  `→ descartada (por quê)`).
+- Item fora do escopo descoberto durante o trabalho → **issue nova na hora**, não implementar; no
+  handoff ou no PR, cada pendência termina com o destino (`→ #N`, `→ resolvida (onde)` ou
+  `→ descartada (por quê)`). O que ficar para depois do merge vira na hora um PR `docs:` à parte.
 - Antes do PR, `node tools/verificar.mjs` (o hook do `.claude/settings.json` também roda antes de
   `git push` e de abrir PR; o CI repete). Regra de estrutura nova entra nele, com teste.
 - Decisão de arquitetura nova ou mudada → ADR em `docs/adr/`.
@@ -139,7 +143,7 @@ mvn install -Dskip.installnodenpm -Dskip.npm       # só o back
 mvn test -Dtest='dev.financas.ledger.**'           # testes de um contexto
 cd ../front; npm test                              # testes do front (Vitest)
 cd ..; Invoke-Pester deploy/tests                  # motor (PowerShell 5.1; como administrador, com os de ACL)
-node tools/verificar.mjs                           # docs e processo (ADR-0026); --corrigir acerta as tabelas
+node tools/verificar.mjs                           # docs e processo (ADR-0026): ADRs, links, conflitos
 node --test tools/*.test.mjs                       # testes do verificador
 ```
 
