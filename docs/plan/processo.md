@@ -1,85 +1,114 @@
 # Processo
 
 Como o trabalho anda neste repositório. As decisões estão no
-[ADR-0015](../adr/0015-reescrita-lado-a-lado-testes-e-processo.md) (fases, testes, PR) e no
-[ADR-0026](../adr/0026-issues-como-origem-do-trabalho.md) (issues como origem); as regras de código e
-de testes, no `CLAUDE.md`.
+[ADR-0015](../adr/0015-reescrita-lado-a-lado-testes-e-processo.md) (testes, PR), no
+[ADR-0026](../adr/0026-issues-como-origem-do-trabalho.md) (issues como origem) e no
+[ADR-0028](../adr/0028-processo-simples.md) (rótulos, sem sub-issues); as regras de código e de testes,
+no `CLAUDE.md`.
 
 ## 1. Sempre uma issue
 
-| | Tarefa pequena (bug, ajuste, melhoria) | Implementação grande |
-|---|---|---|
-| Issue | uma issue com o problema e o critério de pronto | um **épico** (rótulo `plano`) com o problema e a ideia |
-| Plano | nenhum: a issue é o registro | PR `docs:` com `docs/plan/<nome>/` (README + uma fase por arquivo) e o ADR, se houver decisão |
-| Fases | — | uma **sub-issue** do épico por fase |
-| Branch e PR | `fix/33-conta-padrao`, PR com `Closes #33` | `feat/<plano>-<fase>`, PR com `Closes #<sub-issue>` |
-| Docs | só o que o código mudou (`dominio.md`, `operacao.md`, ADR) | o plano inteiro: checklist, critério de pronto, handoff |
+Todo trabalho começa numa issue; o PR a fecha (`Closes #N`) ou a cita (`Refs #N`, quando só avança
+parte dela). Antes de abrir, procure se já existe: `gh issue list --state all --search "<palavras>"`.
 
-- Na dúvida entre pequena e grande: se precisa de mais de uma sessão, de uma decisão de arquitetura
-  ou de mais de um PR, é grande.
-- Mais de uma coisa num PR só quando são da mesma issue. O PR que avança parte de uma issue usa
-  `Refs #N`.
-- Branch com o prefixo do tipo (`feat/`, `fix/`, `docs/`, `refactor/`, `test/`, `chore/`, `perf/`);
-  PR com squash merge e título em Conventional Commits, em português. CI verde antes do merge.
+Issue é **trabalho a fazer agora**:
+
+- Conferir ou ensaiar algo não é issue: é parte do "Pronto quando" da issue que muda o comportamento.
+- O que só valeria "quando o uso mostrar que falta" não vira issue. Se o uso mostrar, abre-se então.
+
+Branch com o prefixo do tipo e o número (`fix/33-conta-padrao`, `feat/80-aviso-da-fonte`); prefixos:
+`feat/`, `fix/`, `docs/`, `refactor/`, `test/`, `chore/`, `perf/`. PR com squash merge e título em
+Conventional Commits, em português. CI verde antes do merge. Mais de uma coisa num PR só quando são da
+mesma issue.
 
 ## 2. Rótulos
 
-- **Tipo:** `bug`, `melhoria`, `plano` (épico), `docs`, `chore`, `ideia`.
-- **Área:** `livro`, `classificação`, `fontes`, `leituras`, `front`, `instalação`.
-- `esperando-uso`: só vale fazer quando o uso mostrar que falta ou quando aparecer o caso real.
+Toda issue tem **exatamente um** rótulo, o do tipo:
 
-## 3. Cabeçalhos dos planos e das fases
+| Rótulo | Quando | Template |
+|---|---|---|
+| `bug` | algo que deveria funcionar e não funciona | [bug.yml](../../.github/ISSUE_TEMPLATE/bug.yml) |
+| `melhoria` | recurso novo ou mudança de comportamento, com proposta clara | [melhoria.yml](../../.github/ISSUE_TEMPLATE/melhoria.yml) |
+| `ideia` | vontade ainda sem forma: precisa de decisões antes de virar implementação | [ideia.yml](../../.github/ISSUE_TEMPLATE/ideia.yml) |
+| `manutenção` | interno, sem mudar o produto: CI, docs, dependências, processo | [manutencao.yml](../../.github/ISSUE_TEMPLATE/manutencao.yml) |
 
-O README de cada plano e cada arquivo de fase começam com um cabeçalho YAML. Ele repete o essencial da
-issue para quem lê o repositório sem o GitHub; se divergir da issue, vale a issue.
+Sem rótulo de área. "Não vou fazer" e "duplicada" são o motivo de fechamento do GitHub (*not
+planned*, *duplicate*). Os rótulos ficam em `.github/rotulos.json`; o workflow `Rótulos` os cria ou
+atualiza quando o arquivo muda na `main` (não apaga: rótulo que sai do arquivo se apaga à mão).
 
-```yaml
----
-fase: I3            # só nas fases
-issue: 26           # o épico (no README do plano) ou a sub-issue (na fase)
-status: nao-iniciada  # nao-iniciada | em-andamento | concluida | bloqueada
-pr: 21              # o PR da fase, quando houver
-depende: [I2]       # fases de que esta depende
----
+Uma `ideia` não se implementa direto: o resultado dela é uma decisão (às vezes um ADR) e issues
+`melhoria`, listadas no corpo da ideia antes de fechá-la.
+
+## 3. Escrever e ler uma issue
+
+**Título** em português, dizendo o problema ou o resultado ("Desfazer fica bloqueado depois que a
+fonte revisa um fato"). Sem prefixo de Conventional Commits: ele vai no título do PR. **Corpo** pelo
+template do tipo:
+
+- **Problema** (ou "O que acontece", no bug): o que dói hoje, do ponto de vista de quem usa. Sem dados
+  reais (nomes, valores).
+- **Proposta**: o comportamento e onde mexe (contextos, arquivos, ADRs). Não é o plano de implementação.
+- **Cuidados**: regras do `CLAUDE.md`, ADRs afetados, migração, celular.
+- **Em aberto**: decisões que são do usuário. Com item aqui, a issue **não está pronta para
+  implementar**.
+- **Pronto quando**: critério verificável, com os testes esperados e o que for preciso conferir à mão.
+
+Antes de implementar:
+
+1. `gh issue view <N> --comments`: o corpo **e** os comentários; um comentário pode mudar o corpo.
+2. **Em aberto** com item → perguntar ao usuário antes de planejar. A resposta vira comentário, e o
+   corpo é atualizado.
+3. A issue é uma foto de quando foi escrita: confira se os arquivos, funções e ADRs citados ainda
+   existem e se o problema ainda acontece.
+4. Decisão tomada durante a implementação que muda a issue → comentário nela (e ADR, se for de
+   arquitetura).
+
+## 4. Trabalho grande
+
+Uma issue só, com as **etapas num checklist** no corpo:
+
+```markdown
+## Etapas
+- [ ] Bandeja que liga e desliga a demonstração
+- [ ] Instalador com o componente
+- [ ] #M (dá para fazer à parte)
 ```
 
-Os planos e as fases de antes das issues (reescrita, I1) ficam sem `issue`; fase ou plano aberto
-sem `issue` o verificador acusa. Depois de mudar um cabeçalho, `node tools/verificar.mjs --corrigir`
-acerta o status e a issue nas tabelas. Os ADRs têm o próprio
-cabeçalho (`status`, `substituido-por`), descrito em [`docs/adr/README.md`](../adr/README.md).
+- Cada etapa é um PR com `Refs #N`; o último fecha a issue com `Closes #N`. Marque a etapa no corpo
+  ao mergear.
+- Uma parte vira issue própria só quando dá para fazê-la sozinha ou fora de ordem; ela entra no
+  checklist como `- [ ] #M`. Sem sub-issues.
+- Na dúvida se é grande: se precisa de mais de um PR ou de uma decisão de arquitetura, as etapas vão
+  no corpo; se precisa também de várias sessões com handoff entre elas, ganha um plano em arquivo.
 
-## 4. Fases
+**Plano em arquivo**, só quando a issue não basta: `docs/plan/<nome>.md`, um arquivo só, citando a
+issue no começo e com uma seção por etapa:
 
-Cada arquivo de fase tem: Objetivo, Antes de começar (se houver), Escopo, Fora do escopo, Checklist,
-Critério de pronto e Handoff. Toda fase termina com, **no PR da fase**:
+- Escopo e fora do escopo;
+- Critério de pronto;
+- **Handoff**, preenchido no PR da etapa: feito, pendente, decisões, pegadinhas, pendências descobertas.
 
-- checklist marcado e critério de pronto verificado;
-- **handoff** preenchido (feito, pendente, decisões, pegadinhas, pendências descobertas);
-- cabeçalho e tabela de status do plano atualizados;
-- ADR novo se alguma decisão de arquitetura mudou.
+Sem cabeçalho YAML e sem tabela de status: o status é o checklist da issue. O plano entra num PR
+`docs:` antes da primeira etapa, com o ADR se houver decisão de arquitetura, e aparece no índice
+[`README.md`](README.md). Etapa grande demais para uma sessão: parar num ponto estável, handoff
+parcial, continuar em sessão nova. O que ficar para depois do merge vira na hora um PR `docs:` à parte.
 
-O que ficar para depois do merge vira na hora um PR `docs:` à parte. Fase grande demais para uma
-sessão: parar num ponto estável, handoff parcial, continuar em sessão nova.
+Os planos de antes deste processo (reescrita, instalação, celular, demonstração, navegação) ficam como
+estão, com as pastas, as fases e os cabeçalhos, como registro.
 
 ## 5. Pendências descobertas
 
-Item fora do escopo descoberto no meio do trabalho não é implementado: **vira issue na hora**. No
-handoff, cada item de "Pendências descobertas" termina com o destino:
-
-- `→ #N` (com o link da issue) quando virou issue;
-- `→ resolvida (onde)` quando já foi feito;
-- `→ descartada (por quê)` quando não vale fazer.
-
-Sem pendência: `- Nenhuma.`
+Item fora do escopo descoberto no meio do trabalho não é implementado: **vira issue na hora** (se for
+trabalho a fazer agora; ver o item 1). No handoff ou no corpo do PR, cada pendência termina com o
+destino: `→ #N`, `→ resolvida (onde)` ou `→ descartada (por quê)`.
 
 ## 6. O verificador
 
-`tools/verificar.mjs` confere por máquina o que este arquivo pede (ADR-0026, item 7): estrutura e
+`tools/verificar.mjs` confere por máquina o que dá para conferir (ADR-0026, item 7): estrutura e
 ligações, nunca o conteúdo. Node puro, sem dependências; os testes estão em `tools/verificar.test.mjs`.
 
 ```bash
-node tools/verificar.mjs                    # docs: cabeçalhos, seções, pendências, tabelas, ADRs, links, raiz de docs/, marcadores de conflito
-node tools/verificar.mjs --corrigir         # acerta status e issue nas tabelas a partir dos cabeçalhos
+node tools/verificar.mjs                    # raiz de docs/, marcadores de conflito, ADRs (numeração, status, índice), links internos
 node tools/verificar.mjs --base origin/main # + migração Flyway publicada não editada
 node --test tools/*.test.mjs                # testes do verificador
 ```
@@ -93,12 +122,10 @@ node --test tools/*.test.mjs                # testes do verificador
   o que não dá para ler nela (`--body-file -`, `--fill`, título por variável) fica para o CI.
 - **Bloqueia** (#46): o CI reprova o PR e o hook nega o push ou o PR enquanto houver achado. O
   `--avisar` (relata, mas sai com 0) fica só para rodar à mão.
-- Os rótulos ficam em `.github/rotulos.json` (cor e descrição); o workflow `Rótulos` os cria ou
-  atualiza no GitHub quando o arquivo muda na `main`.
 
 Regra nova de estrutura entra no verificador, com teste, no mesmo PR que a cria aqui.
 
 ## 7. Sessões do Claude
 
-Toda sessão começa com o [prompt padrão](prompt-de-sessao.md), na variante da tarefa (fase de plano
-ou issue pequena): plano primeiro, implementação depois da aprovação, `/code-review` antes do PR.
+Toda sessão começa com o [prompt padrão](prompt-de-sessao.md): plano primeiro, implementação depois da
+aprovação, `/code-review` antes do PR.

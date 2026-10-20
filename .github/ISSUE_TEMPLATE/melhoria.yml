@@ -1,27 +1,44 @@
-name: Melhoria ou ajuste
-description: Uma mudança pequena, que cabe numa sessão e num PR, sem plano.
+name: Melhoria
+description: Recurso novo ou mudança de comportamento, com proposta clara.
 labels: ["melhoria"]
 body:
   - type: textarea
-    id: hoje
+    id: problema
     attributes:
-      label: Hoje
-      description: Como é hoje e por que incomoda. Sem dados reais.
+      label: Problema
+      description: O que falta ou incomoda hoje, do ponto de vista de quem usa. Sem dados reais.
     validations:
       required: true
   - type: textarea
     id: proposta
     attributes:
       label: Proposta
+      description: O comportamento esperado e onde mexe (contextos, arquivos, ADRs). Não é o plano de implementação.
+    validations:
+      required: true
+  - type: textarea
+    id: cuidados
+    attributes:
+      label: Cuidados
+      description: Regras do CLAUDE.md, ADRs afetados, migração, celular.
+  - type: textarea
+    id: em-aberto
+    attributes:
+      label: Em aberto
+      description: Decisões que são do usuário. Com item aqui, a issue não está pronta para implementar.
+      value: Nada.
+    validations:
+      required: true
   - type: textarea
     id: pronto
     attributes:
       label: Pronto quando
-      description: O que precisa estar verdade no fim, e como se confere (teste, tela).
+      description: Critério verificável, com os testes esperados e o que for preciso conferir à mão.
     validations:
       required: true
-  - type: input
-    id: origem
+  - type: textarea
+    id: etapas
     attributes:
-      label: Origem
-      placeholder: "uso, handoff da fase X, revisão do PR #N…"
+      label: Etapas
+      description: Só se precisar de mais de um PR. Um checklist; cada etapa é um PR com "Refs #N" e a última fecha a issue.
+      placeholder: "- [ ] …\n- [ ] …"

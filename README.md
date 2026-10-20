@@ -215,8 +215,9 @@ mvn test -Dskip.installnodenpm -Dskip.npm -Dtest='dev.financas.ledger.**'   # te
 
 ## Fluxo de trabalho
 
-1. Todo trabalho começa numa issue (ADR-0026, `docs/plan/processo.md`): tarefa pequena se resolve na
-   própria issue; implementação grande vira épico com plano em `docs/plan/`. Uma branch por tarefa,
+1. Todo trabalho começa numa issue, com um rótulo de tipo (`bug`, `melhoria`, `ideia`, `manutenção`;
+   ADR-0026, ADR-0028, `docs/plan/processo.md`); trabalho grande é uma issue com as etapas num
+   checklist, e um plano em `docs/plan/` só quando precisa de várias sessões. Uma branch por tarefa,
    com o prefixo do tipo: `feat/`, `fix/`, `docs/`, `refactor/`, `test/`, `chore/`, `perf/`; o PR
    fecha a issue (`Closes #N`).
 2. PR para a `main`, com título em Conventional Commits, em português. O CI

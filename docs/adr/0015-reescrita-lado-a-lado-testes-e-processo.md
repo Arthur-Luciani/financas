@@ -6,7 +6,7 @@ status: aceito
 
 ## Status
 Aceito (2026-10-09). Diz **como** implementar o ADR-0014. O plano das fases está em
-`docs/plan/reescrita/README.md`. O item 5 (processo) é completado pelo ADR-0026: todo trabalho começa numa issue.
+`docs/plan/reescrita/README.md`. O item 5 (processo) é completado pelo ADR-0026 (todo trabalho começa numa issue) e simplificado pelo ADR-0028.
 
 **Depois do corte (v1.0.0, 2026-10-12):** A reescrita terminou na R7: o jar sobe o `CofreApplication`, e o código antigo saiu (ADR-0022).
 

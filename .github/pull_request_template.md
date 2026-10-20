@@ -1,6 +1,6 @@
 Closes #
 
-<!-- Uma issue por PR. "Refs #N" se o PR só avança parte dela. -->
+<!-- Uma issue por PR. "Refs #N" se o PR só avança uma etapa dela. -->
 
 ## O que muda
 
@@ -13,6 +13,6 @@ Closes #
 
 ## Docs
 
-- [ ] Fase de plano: checklist, critério de pronto, handoff e status do plano atualizados
+- [ ] Etapa com plano em arquivo: handoff preenchido
 - [ ] Pendências descobertas viraram issues (ou não houve)
 - [ ] `docs/dominio.md` / `docs/operacao.md` / ADR, se o código mudou o que eles descrevem

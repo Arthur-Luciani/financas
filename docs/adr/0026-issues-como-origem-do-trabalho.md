@@ -1,12 +1,15 @@
 ---
-status: aceito
+status: substituido-em-parte
+substituido-por: [28]
 ---
 
 # ADR-0026: Issues como origem do trabalho, planos como detalhe
 
 ## Status
-Aceito (2026-10-15). Completa o ADR-0015, item 5 (processo): fases, handoff e PR por fase continuam;
-o que muda é de onde o trabalho nasce e onde fica o que ainda falta. Origem: #45.
+Aceito (2026-10-15); substituído em parte pelo [ADR-0028](0028-processo-simples.md) em 2026-10-20
+(itens 3, 4 e 6: sem sub-issues, sem cabeçalhos de status, só rótulos de tipo). Completa o ADR-0015,
+item 5 (processo): fases, handoff e PR por fase continuam; o que muda é de onde o trabalho nasce e onde
+fica o que ainda falta. Origem: #45.
 
 ## Contexto
 Depois da v1.0.0 o trabalho deixou de ser uma sequência única de fases. Há três planos novos

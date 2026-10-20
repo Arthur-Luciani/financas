@@ -1,1 +1,5 @@
 blank_issues_enabled: true
+contact_links:
+  - name: Como abrir e ler issues
+    url: https://github.com/Arthur-Luciani/financas/blob/main/docs/plan/processo.md
+    about: Os quatro tipos, as seções de cada um e quando não abrir issue.
