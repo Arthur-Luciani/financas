@@ -129,3 +129,44 @@ Regra nova de estrutura entra no verificador, com teste, no mesmo PR que a cria 
 
 Toda sessão começa com o [prompt padrão](prompt-de-sessao.md): plano primeiro, implementação depois da
 aprovação, `/code-review` antes do PR.
+
+## 8. Comprovar um PR com a demonstração
+
+PR que muda o que se vê (tela, texto, layout, fluxo) leva **prints, ou um GIF para um fluxo**, tirados da
+[demonstração](../operacao.md) do jar da branch e comentados no PR. O mesmo roteiro vale em Windows, Linux e
+sessão remota, porque o script é Node (`tools/comprovar-pr.mjs`, issue #164) e a captura é Playwright
+headless.
+
+```bash
+npm ci --prefix tools && npx --prefix tools playwright install chromium   # uma vez
+node tools/comprovar-pr.mjs checar                  # o que falta no ambiente
+node tools/comprovar-pr.mjs tudo <PR> roteiro.mjs   # monta o jar, sobe a demo, captura, publica, encerra
+```
+
+Ou por etapas: `subir` (monta o jar com `mvn package -DskipTests`, que inclui o front, e sobe a demo na
+7321; `--jar` ou `--sem-build` usam um jar pronto), `capturar <roteiro>`, `publicar <PR>` e `encerrar`.
+
+- **Roteiro**: um módulo ES com `export default async ({ page, base, foto, gif }) => {}`. `foto(nome, legenda)`
+  salva um PNG; `gif(nome, legenda)` devolve `{ quadro(), fim() }` (um quadro por chamada). Antes de cada
+  imagem o script espera a rede quieta e o esqueleto de carregamento sumir. Viewport de 1440×900;
+  `--celular` usa 390×844 (PR de celular). O roteiro **vive com o PR** (fora do repositório, ou colado no
+  comentário); `tools/fumaca-comprovar.mjs` é só a fumaça do CI.
+- **Legenda**: uma linha por imagem, dizendo o que ela prova. "Antes" só quando a comparação ajuda.
+- **Dados**: só os da demonstração, nunca os do Cofre real. O script recusa capturar de uma porta cujo
+  `/api/health` não diga `demo: true`, e a demo sobe com o mesmo isolamento do `deploy/demo.ps1` (o teste
+  confere que as listas de argumentos não divergem). Rede de fora é bloqueada na captura.
+- **Onde ficam as imagens**: na branch `pr-assets`, pasta `<nº do PR>/`, publicada por um worktree
+  temporário (a branch atual não é tocada); o comentário as referencia por
+  `https://github.com/<repo>/blob/pr-assets/<nº>/<arquivo>?raw=true`, que renderiza para quem tem acesso ao
+  repositório privado. A branch é só de anexos. Ao mergear ou fechar o PR, o workflow `Anexos do PR` apaga a
+  pasta dele (`limpar <PR>` faz o mesmo à mão).
+- **PR que não aparece na demo** (back puro, ou um caso que a demo não tem): diga isso no corpo do PR em vez
+  de ter print.
+- **Vídeo**: o GIF cobre fluxos curtos; fluxo longo se corta em GIFs curtos. MP4 inline só arrastando o arquivo
+  para a caixa de comentário do GitHub (a branch não toca vídeo em repositório privado): exceção manual.
+- **Ambiente remoto**: precisa de JDK 25, Maven, Node 20+, `gh` autenticado com escrita no repositório
+  (ou `GH_TOKEN`) e o Chromium do Playwright; `checar` lista o que falta e o comando que corrige.
+- **Alternativa no PC**: com o Chrome conectado (Claude in Chrome), dá para tirar os prints à mão; as etapas
+  `subir`, `publicar` e `encerrar` valem do mesmo jeito.
+- **Testes**: `node --test tools/*.test.mjs` (Git, GitHub e Maven são dublês) e o job `comprovar-pr` do CI, que
+  roda a fumaça em Linux quando o script ou a demonstração mudam.

@@ -46,6 +46,7 @@ jobs:
       pull-requests: read
     outputs:
       windows: ${{ steps.filter.outputs.windows }}
+      comprovar: ${{ steps.filter.outputs.comprovar }}
     steps:
       - uses: actions/checkout@v4
       - uses: dorny/paths-filter@v3
@@ -58,6 +59,12 @@ jobs:
               - 'back/**'
               - 'front/**'
               - '.github/workflows/**'
+            comprovar:
+              - 'tools/comprovar-pr*'
+              - 'tools/fumaca-comprovar.mjs'
+              - 'tools/package*.json'
+              - 'deploy/demo.ps1'
+              - 'back/src/main/java/dev/financas/boot/**/demo/**'
 
   # O motor de instalação (Pester no Windows PowerShell 5.1, o que vem no Windows), o pacote de uma
   # versão (runtime jlink, o jar subindo com ele, o orçamento de disco) e o instalador com a bandeja
@@ -115,6 +122,51 @@ jobs:
         with:
           name: instalador
           path: build/instalador/*-Setup-*.exe*
+          retention-days: 7
+
+  # O comprovar-pr.mjs em Linux (#164): sobe a demonstração com o jar do commit, captura um print e um
+  # GIF com o Playwright e encerra. Só quando ele, a demonstração ou o demo.ps1 mudaram. A publicação no
+  # GitHub é coberta pelos testes com dublê; aqui o que se prova é a portabilidade.
+  comprovar-pr:
+    needs: changes
+    if: needs.changes.outputs.comprovar == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: maven
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/cache@v4
+        with:
+          path: back/target/frontend-tools
+          key: front-${{ runner.os }}-${{ hashFiles('back/pom.xml', 'front/package-lock.json') }}
+          restore-keys: front-${{ runner.os }}-
+      - run: npm ci --prefix tools
+      - run: npx --prefix tools playwright install --with-deps chromium
+      - name: Montar o jar
+        working-directory: back
+        run: mvn -B package -DskipTests
+      - name: O que o ambiente tem
+        run: node tools/comprovar-pr.mjs checar
+      - name: Subir a demonstração e capturar
+        run: |
+          node tools/comprovar-pr.mjs subir --sem-build
+          node tools/comprovar-pr.mjs capturar tools/fumaca-comprovar.mjs --saida "$RUNNER_TEMP/prints"
+          test -s "$RUNNER_TEMP/prints/lista.png"
+          test -s "$RUNNER_TEMP/prints/fluxo.gif"
+      - name: Encerrar a demonstração
+        if: always()
+        run: node tools/comprovar-pr.mjs encerrar
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: prints-de-fumaca
+          path: ${{ runner.temp }}/prints
           retention-days: 7
 
   pr-title:

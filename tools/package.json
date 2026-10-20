@@ -1,0 +1,11 @@
+{
+  "name": "financas-tools",
+  "private": true,
+  "type": "module",
+  "description": "Ferramentas de desenvolvimento (não entram no jar nem no instalador). verificar.mjs não precisa de nada daqui; comprovar-pr.mjs precisa (npm ci --prefix tools).",
+  "devDependencies": {
+    "gifenc": "1.0.3",
+    "playwright": "1.58.0",
+    "pngjs": "7.0.0"
+  }
+}
