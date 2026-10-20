@@ -1,6 +1,7 @@
 package dev.financas.sources.web.connection;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -26,16 +27,22 @@ class ConnectionController {
 
 	private final SyncConnectionUseCase sync;
 
-	ConnectionController(ConnectionsUseCase connections, SyncConnectionUseCase sync) {
+	private final Clock clock;
+
+	ConnectionController(ConnectionsUseCase connections, SyncConnectionUseCase sync, Clock clock) {
 		this.connections = connections;
 		this.sync = sync;
+		this.clock = clock;
 	}
 
 	@GetMapping
 	List<ConnectionView> list() {
 		boolean configured = connections.credentialsConfigured();
 		String file = connections.credentialsLocation();
-		return connections.list().stream().map(connection -> ConnectionView.of(connection, configured, file)).toList();
+		return connections.list()
+			.stream()
+			.map(connection -> ConnectionView.of(connection, configured, file, clock.instant()))
+			.toList();
 	}
 
 	@PostMapping
@@ -44,14 +51,14 @@ class ConnectionController {
 			throw new IllegalArgumentException("Informe o id do item do Pluggy");
 		}
 		return new ConnectionCreated(ConnectionView.of(connections.create(body.itemId()),
-				connections.credentialsConfigured(), connections.credentialsLocation()));
+				connections.credentialsConfigured(), connections.credentialsLocation(), clock.instant()));
 	}
 
 	/** "Sincronizar agora": lê as transações mesmo que o Pluggy não tenha atualizado. */
 	@PostMapping("/{id}/sync")
 	SyncView sync(@PathVariable long id) {
 		SyncResult result = sync.sync(id, true);
-		return new SyncView(ConnectionView.of(result.connection(), true, connections.credentialsLocation()),
+		return new SyncView(ConnectionView.of(result.connection(), true, connections.credentialsLocation(), clock.instant()),
 				result.read(), result.created(), result.revised(), result.removed(),
 				result.anchors().stream().map(AnchorView::of).toList(), result.removedFromJoined(), result.batchId());
 	}

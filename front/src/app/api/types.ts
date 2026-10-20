@@ -407,6 +407,8 @@ export interface Connection {
   credentials: 'CONFIGURED' | 'MISSING';
   /** o arquivo das credenciais que o back lê (o mesmo que a sincronização cita quando falta) */
   credentialsFile: string;
+  /** há quantas horas o Pluggy não atualiza a fonte (passou de 36 h); null = em dia */
+  stoppedForHours: number | null;
   accounts: {
     externalId: string;
     kind: 'CHECKING' | 'SAVINGS' | 'CREDIT_CARD' | 'OTHER';

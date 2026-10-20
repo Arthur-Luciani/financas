@@ -30,7 +30,8 @@ financas/
 - **Sincronização com o Pluggy** (ADR-0018, ADR-0021): na subida, no "Sincronizar agora" e a cada
   hora com o app ligado. Pendentes e efetivados, revisões e remoções vindas do banco; a classificação
   feita no pendente sobrevive quando ele é efetivado. O saldo informado vira âncora e confere o saldo
-  calculado; a primeira âncora calcula o saldo de abertura. O início do histórico é configurável.
+  calculado; a primeira âncora calcula o saldo de abertura. O início do histórico é configurável. Se o
+  Pluggy ficar mais de 36 h sem atualizar, o "A fazer" e a seção Conexão avisam e levam ao Meu Pluggy.
 - **Livro em partida dobrada** (ADR-0014): cada transação tem o lançamento de fato na conta e a
   contrapartida (categoria de despesa ou de receita, outra conta sua, saldo inicial), e soma zero. A
   natureza (gasto, receita, reembolso, transferência, estorno, ajuste) sai das contas. Juntar

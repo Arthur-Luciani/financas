@@ -2,6 +2,7 @@ package dev.financas.sources.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
 
@@ -15,6 +16,7 @@ import tools.jackson.databind.node.ObjectNode;
 import dev.financas.boot.support.Api.Response;
 import dev.financas.sources.application.sync.SyncConnectionUseCase;
 import dev.financas.sources.application.sync.SyncResult;
+import dev.financas.sources.domain.connection.Connection;
 import dev.financas.sources.infra.pluggy.PluggyFixtures;
 
 /** As conexões: o estado que o Pluggy informa, os erros da fonte e a verificação periódica. */
@@ -116,6 +118,30 @@ class ConnectionsFlowTest extends SourcesFlowTest {
 		assertThat(updated.read()).isTrue();
 		assertThat(PLUGGY.requests()).anyMatch(request -> request.contains("/v2/transactions")
 				&& request.contains("dateFrom=2026-09-10"));
+	}
+
+	@Test
+	void theSourceIsStoppedOnlyWhenThePluggyDidNotUpdateForMoreThan36Hours() {
+		long connectionId = connect();
+		sync(connectionId);
+		Instant updatedAt = Instant.parse(connection(connectionId).get("sourceUpdatedAt").asString());
+
+		// lida há pouco: em dia
+		CLOCK.set(updatedAt.plus(Connection.STALE_AFTER));
+		assertThat(connection(connectionId).get("stoppedForHours").isNull()).isTrue();
+
+		// um minuto além das 36 h: parada, com o tempo
+		CLOCK.set(updatedAt.plus(Connection.STALE_AFTER).plusSeconds(60));
+		assertThat(connection(connectionId).get("stoppedForHours").asLong()).isEqualTo(36);
+
+		// três dias: o aviso diz quanto
+		CLOCK.set(updatedAt.plus(Duration.ofDays(3)));
+		assertThat(connection(connectionId).get("stoppedForHours").asLong()).isEqualTo(72);
+
+		// o Meu Pluggy atualizou e o Sincronizar agora leu: volta ao normal
+		PLUGGY.updatedAt(CLOCK.instant().minusSeconds(600));
+		sync(connectionId);
+		assertThat(connection(connectionId).get("stoppedForHours").isNull()).isTrue();
 	}
 
 	@Test
