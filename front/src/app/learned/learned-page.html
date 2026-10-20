@@ -9,11 +9,15 @@
     <app-chips [options]="filters()" [(value)]="filter" />
   </div>
 
+  @if (!loading()) {
+    <div class="total">{{ rows().length }} {{ rows().length === 1 ? 'favorecido' : 'favorecidos' }}</div>
+  }
+
   <div class="card list">
     @if (loading()) {
       <app-skeleton [rows]="8" />
     } @else {
-      @if (showGeneral()) {
+      @if (generalShown()) {
         @let general = groups().general;
         <div class="list-item" [class.open]="openKey() === generalKey">
           <button class="list-row row" (click)="toggleGeneral()">
@@ -49,7 +53,7 @@
         </div>
       }
 
-      @for (e of rows(); track keyOf(e)) {
+      @for (e of pageRows(); track keyOf(e)) {
         <div class="list-item" [class.open]="openKey() === keyOf(e)" [attr.id]="anchorOf(e) || null">
           <button class="list-row row" (click)="toggle(e)">
             <span class="who">
@@ -199,4 +203,7 @@
       }
     }
   </div>
+  @if (!loading()) {
+    <app-pagination [total]="rows().length" [page]="page()" (pageChange)="goTo($event)" />
+  }
 </div>

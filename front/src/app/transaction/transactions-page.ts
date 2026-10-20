@@ -9,10 +9,12 @@ import { amountOf, centsSum, channelLabel, channelOf, counterAccountId, mainNatu
 import { OverviewStore } from '../overview/overview-store';
 import { formatBrl, formatDayMonth, monthName } from '../shared/format';
 import { MonthSwitcher } from '../shared/month-switcher';
+import { clampPage, pageCount, pageSlice, resetPageOnChange, urlPage } from '../shared/pagination';
 import { ChipOption, Chips } from '../shared/ui/chips';
 import { EmptyState } from '../shared/ui/empty-state';
 import { Money } from '../shared/ui/money';
 import { PageHeader } from '../shared/ui/page-header';
+import { Pagination } from '../shared/ui/pagination';
 import { SearchField } from '../shared/ui/search-field';
 import { Skeleton } from '../shared/ui/skeleton';
 import { Tag, TagTone } from '../shared/ui/tag';
@@ -63,7 +65,7 @@ const SEARCH_DELAY_MS = 250;
  */
 @Component({
   selector: 'app-transactions-page',
-  imports: [MonthSwitcher, PageHeader, SearchField, Chips, EmptyState, Tag, Money, Skeleton],
+  imports: [MonthSwitcher, PageHeader, Pagination, SearchField, Chips, EmptyState, Tag, Money, Skeleton],
   templateUrl: './transactions-page.html',
   styleUrl: './transactions-page.css',
 })
@@ -155,11 +157,17 @@ export class TransactionsPage {
     return rows;
   });
 
+  private readonly url = urlPage();
+  /** A página aberta (`?pagina=`), limitada ao que existe. */
+  protected readonly page = computed(() => clampPage(this.url.page(), pageCount(this.rows().length)));
+  protected readonly pageRows = computed(() => pageSlice(this.rows(), this.page()));
+
   protected readonly brl = formatBrl;
   protected readonly monthName = monthName;
 
   constructor() {
     this.accounts.ensureLoaded();
+    resetPageOnChange(this.url, () => [this.month(), this.payeeId(), this.query(), this.filter(), this.categoryFilter()].join('|'));
     // busca quando o mês, a busca ou os filtros mudam, e quando a visão geral muda (correção na
     // sidebar, sincronização, desfazer)
     effect((onCleanup) => {
@@ -202,6 +210,11 @@ export class TransactionsPage {
       pending: f === 'pending' ? true : undefined,
       extraordinary: f === 'extraordinary' ? true : undefined,
     };
+  }
+
+  protected goTo(page: number): void {
+    this.url.go(page);
+    window.scrollTo?.({ top: 0 });
   }
 
   protected open(row: Row): void {

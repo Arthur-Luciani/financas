@@ -1,9 +1,11 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { HistoryApi } from '../api/history-api';
 import { Batch } from '../api/types';
 import { formatDateTime, maskAmounts } from '../shared/format';
+import { PAGE_SIZE, clampPage, pageCount, urlPage } from '../shared/pagination';
 import { EmptyState } from '../shared/ui/empty-state';
+import { Pagination } from '../shared/ui/pagination';
 import { Skeleton } from '../shared/ui/skeleton';
 import { Tag } from '../shared/ui/tag';
 import { canUndo, causeLabel, causeTone } from './history';
@@ -17,7 +19,7 @@ import { UndoService } from './undo';
  */
 @Component({
   selector: 'app-history-section',
-  imports: [EmptyState, Tag, Skeleton],
+  imports: [EmptyState, Tag, Skeleton, Pagination],
   templateUrl: './history-section.html',
   styleUrl: './history-section.css',
 })
@@ -27,6 +29,15 @@ export class HistorySection {
 
   protected readonly batches = signal<Batch[]>([]);
   protected readonly loading = signal(true);
+  protected readonly total = signal(0);
+  private readonly url = urlPage();
+  /** A página aberta (`?pagina=`), limitada ao que existe. */
+  protected readonly page = computed(() => clampPage(this.url.page(), pageCount(this.total())));
+  /**
+   * O lote mais novo quando a lista foi aberta: os lotes feitos depois (um desfazer) não empurram as
+   * páginas. Na primeira página, que começa no topo, o desfazer aparece e o limite se renova.
+   */
+  private anchor: number | null = null;
   /** Os lotes agrupados por dia ("sex., 02/10"), na ordem. */
   protected readonly days = computed(() => {
     const groups: { day: string; items: Batch[] }[] = [];
@@ -48,7 +59,16 @@ export class HistorySection {
   protected readonly mask = maskAmounts;
 
   constructor() {
-    this.load();
+    // carrega de novo a cada troca de página (também pelo voltar e avançar do navegador)
+    effect(() => {
+      const page = this.url.page();
+      untracked(() => this.load(page));
+    });
+  }
+
+  protected goTo(page: number): void {
+    this.url.go(page);
+    window.scrollTo?.({ top: 0 });
   }
 
   /** O botão: desfazer um desfazer é refazer. */
@@ -58,12 +78,21 @@ export class HistorySection {
 
   /** Desfaz o lote (ou refaz, se ele é um desfazer); conflito aparece no aviso. */
   protected undo(b: Batch): void {
-    this.undoService.undo(b.id, () => this.load());
+    this.undoService.undo(b.id, () => this.load(this.page()));
   }
 
-  private load(): void {
-    this.api.batches(200).subscribe((list) => {
-      this.batches.set(list);
+  /** Carrega a página pedida; se a URL passou do fim, vai para a última. */
+  private load(wanted: number): void {
+    const upTo = wanted === 1 ? null : this.anchor;
+    this.api.batches({ limit: PAGE_SIZE, offset: (wanted - 1) * PAGE_SIZE, upTo }).subscribe((result) => {
+      if (upTo === null) this.anchor = result.newest;
+      this.total.set(result.total);
+      const last = pageCount(result.total);
+      if (wanted > last) {
+        this.url.go(last);
+        return;
+      }
+      this.batches.set(result.batches);
       this.loading.set(false);
     });
   }

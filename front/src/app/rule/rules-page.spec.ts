@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 
 import { account } from '../api/testing';
 import { Preview, Rule, RuleEntry } from '../api/types';
@@ -49,6 +50,60 @@ const ENTRIES: RuleEntry[] = [
 const TODAY = new Date(2026, 9, 16);
 
 const PREVIEW: Preview = { draftId: 1, changes: [], takenFrom: [], shadowedBy: [], manual: [], matchCount: 3 };
+
+describe('regras em várias páginas', () => {
+  const MANY: RuleEntry[] = Array.from({ length: 120 }, (_, i) => ({
+    rule: rule(i + 1, `Regra ${i + 1}`),
+    label: `nome contém REGRA ${i + 1} · saída → Regra ${i + 1} · Restaurantes`,
+    followCount: 1,
+    lastMonth: '2026-10',
+  }));
+  let http: HttpTestingController;
+  let harness: RouterTestingHarness;
+
+  async function open(url: string): Promise<HTMLElement> {
+    await harness.navigateByUrl(url, RulesPage);
+    for (let i = 0; i < 3; i++) {
+      for (const req of http.match(() => true)) {
+        if (req.request.url === '/api/rules') req.flush(MANY);
+        else if (req.request.url === '/api/accounts') req.flush(ACCOUNTS);
+        else req.flush([]);
+      }
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+    }
+    return harness.routeNativeElement!;
+  }
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([{ path: 'aprendido/regras', component: RulesPage }])],
+    });
+    http = TestBed.inject(HttpTestingController);
+    harness = await RouterTestingHarness.create();
+  });
+
+  it('mostra 50 por página, com o total e a paginação', async () => {
+    const el = await open('/aprendido/regras');
+    expect(el.querySelectorAll('.list-item').length).toBe(50);
+    expect(el.querySelector('.total')!.textContent).toContain('120 regras');
+    expect(el.querySelector('app-pagination')!.textContent).toContain('3');
+  });
+
+  it('a página vem da URL', async () => {
+    const el = await open('/aprendido/regras?pagina=3');
+    expect(el.querySelectorAll('.list-item').length).toBe(20);
+    expect(el.textContent).toContain('REGRA 101');
+  });
+
+  it('subir e descer valem para o grupo inteiro: só a primeira e a última de todas ficam paradas', async () => {
+    const second = await open('/aprendido/regras?pagina=2');
+    expect(second.querySelector<HTMLButtonElement>('.icon-btn[title="Subir"]')!.disabled).toBe(false);
+    const first = await open('/aprendido/regras');
+    expect(first.querySelector<HTMLButtonElement>('.icon-btn[title="Subir"]')!.disabled).toBe(true);
+    expect(first.querySelectorAll<HTMLButtonElement>('.icon-btn[title="Descer"]')[49].disabled).toBe(false);
+  });
+});
 
 describe('regra sem uso', () => {
   const entry = (lastMonth: string | null, enabled = true): RuleEntry => ({

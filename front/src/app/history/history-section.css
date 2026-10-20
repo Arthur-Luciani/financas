@@ -57,3 +57,9 @@
     display: none;
   }
 }
+
+.total {
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+  margin: 0 0 -6px 2px;
+}

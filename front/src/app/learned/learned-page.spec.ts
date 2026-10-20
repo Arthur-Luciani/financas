@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 
 import { account } from '../api/testing';
@@ -86,12 +86,13 @@ describe('O que o Cofre aprendeu', () => {
   let http: HttpTestingController;
   let harness: RouterTestingHarness;
   let el: HTMLElement;
+  let payees = PAYEES;
 
   function answer(): void {
     for (const req of http.match(() => true)) {
       const url = req.request.url;
       if (req.request.method === 'GET' && url === '/api/rules') req.flush(RULES);
-      else if (req.request.method === 'GET' && url === '/api/payees') req.flush(PAYEES);
+      else if (req.request.method === 'GET' && url === '/api/payees') req.flush(payees);
       else if (req.request.method === 'GET' && url === '/api/accounts') req.flush(ACCOUNTS);
       else if (req.request.method === 'POST' && url === '/api/rules/preview') req.flush(PREVIEW);
     }
@@ -178,6 +179,49 @@ describe('O que o Cofre aprendeu', () => {
     await open('/aprendido?favorecido=8');
     expect(item('Primor').classList).toContain('open');
     expect(item('Primor').textContent).toContain('Favorecido é Primor');
+  });
+
+  describe('com mais de 50 favorecidos', () => {
+    beforeEach(() => {
+      payees = Array.from({ length: 120 }, (_, i) => payee({ id: 100 + i, name: `Loja ${String(i + 1).padStart(3, '0')}`, defaultAccountId: 2 }));
+    });
+    afterEach(() => {
+      payees = PAYEES;
+    });
+
+    it('mostra 50 por página, com o total e a paginação', async () => {
+      await open();
+      // 50 favorecidos e, só na primeira página, a linha das regras gerais
+      expect(items().length).toBe(51);
+      expect(el.querySelector('.total')!.textContent).toContain('120 favorecidos');
+      expect([...el.querySelectorAll('app-pagination button')].map((b) => b.textContent!.trim())).toEqual(['‹', '1', '2', '3', '›']);
+    });
+
+    it('a página vem da URL e a última tem o resto', async () => {
+      await open('/aprendido?pagina=3');
+      expect(items().length).toBe(20);
+      expect(items()[0].textContent).toContain('Loja 101');
+    });
+
+    it('chegando com ?favorecido= de quem está na segunda página, cai nela e o abre', async () => {
+      await open('/aprendido?favorecido=160');
+      harness.detectChanges();
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+      expect(items().length).toBe(50);
+      expect(item('Loja 061').classList).toContain('open');
+    });
+
+    it('buscar volta para a primeira página', async () => {
+      await open('/aprendido?pagina=2');
+      const input = el.querySelector<HTMLInputElement>('app-search-field input')!;
+      input.value = 'Loja 1';
+      input.dispatchEvent(new Event('input'));
+      harness.detectChanges();
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+      expect(TestBed.inject(Router).url).not.toContain('pagina');
+    });
   });
 
   it('o favorecido aberto liga às transações dele', async () => {

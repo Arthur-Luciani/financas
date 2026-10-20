@@ -9,7 +9,7 @@
   </div>
 }
 
-@for (e of rules(); track e.rule.id; let first = $first; let last = $last) {
+@for (e of rules(); track e.rule.id) {
   <div class="list-item" [class.open]="open() === e.rule.id" [class.off]="e.rule.enabled === false">
     <div class="list-row row" [class.with-pos]="positions()">
       @if (positions()) {
@@ -37,8 +37,8 @@
       </span>
       <span class="row-actions">
         @if (reorderable()) {
-          <button class="icon-btn" title="Subir" [disabled]="first || !canReorder()" (click)="move(e, -1)">↑</button>
-          <button class="icon-btn" title="Descer" [disabled]="last || !canReorder()" (click)="move(e, 1)">↓</button>
+          <button class="icon-btn" title="Subir" [disabled]="isFirst(e) || !canReorder()" (click)="move(e, -1)">↑</button>
+          <button class="icon-btn" title="Descer" [disabled]="isLast(e) || !canReorder()" (click)="move(e, 1)">↓</button>
         }
         <button class="link-btn" [disabled]="!canAct()" (click)="toggleEnabled(e)">
           {{ e.rule.enabled === false ? 'Ligar' : 'Desligar' }}
