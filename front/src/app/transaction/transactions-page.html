@@ -38,55 +38,61 @@
     </div>
   }
 
-  <div class="bar">
-    <app-chips [options]="filters" [(value)]="filter" />
-    @if (!noCoverage() && !loading()) {
-      <div class="muted">{{ found().length }} {{ found().length === 1 ? 'transação' : 'transações' }} · gastos {{ brl(spent()) }}</div>
-    }
-  </div>
+  @if (noData()) {
+    <app-no-bank-data>
+      Os lançamentos chegam pela conexão com o banco. Quando chegarem, eu listo cada transação aqui, com busca e filtros.
+    </app-no-bank-data>
+  } @else {
+    <div class="bar">
+      <app-chips [options]="filters" [(value)]="filter" />
+      @if (!noCoverage() && !loading()) {
+        <div class="muted">{{ found().length }} {{ found().length === 1 ? 'transação' : 'transações' }} · gastos {{ brl(spent()) }}</div>
+      }
+    </div>
 
-  <div class="card list">
-    @if (loading()) {
-      <app-skeleton [rows]="8" />
-    } @else if (noCoverage()) {
-      <app-empty-state size="small">Sem dados do banco em {{ monthName(month()!) }}.</app-empty-state>
-    } @else if (rows().length === 0) {
-      <app-empty-state size="small">Nada encontrado com esses filtros.</app-empty-state>
-    } @else {
-      @for (r of pageRows(); track r.key) {
-        <button
-          class="list-row row"
-          [class.pending]="r.pending"
-          [class.active]="r.transactionId !== null && drawer.transactionId() === r.transactionId"
-          (click)="open(r)"
-        >
-          <span class="cell-date">{{ r.date }}</span>
-          <span class="desc">
-            <span class="ellipsis">
-              @if (r.kind) {
-                <span class="kind">{{ r.kind }} · </span>
-              }{{ r.name }}
-              @if (r.original) {
-                <span class="orig-name">{{ r.original }}</span>
+    <div class="card list">
+      @if (loading()) {
+        <app-skeleton [rows]="8" />
+      } @else if (noCoverage()) {
+        <app-empty-state size="small">Sem dados do banco em {{ monthName(month()!) }}.</app-empty-state>
+      } @else if (rows().length === 0) {
+        <app-empty-state size="small">Nada encontrado com esses filtros.</app-empty-state>
+      } @else {
+        @for (r of pageRows(); track r.key) {
+          <button
+            class="list-row row"
+            [class.pending]="r.pending"
+            [class.active]="r.transactionId !== null && drawer.transactionId() === r.transactionId"
+            (click)="open(r)"
+          >
+            <span class="cell-date">{{ r.date }}</span>
+            <span class="desc">
+              <span class="ellipsis">
+                @if (r.kind) {
+                  <span class="kind">{{ r.kind }} · </span>
+                }{{ r.name }}
+                @if (r.original) {
+                  <span class="orig-name">{{ r.original }}</span>
+                }
+              </span>
+              @if (r.note) {
+                <app-tag tone="note" class="note">📝 {{ r.note }}</app-tag>
+              }
+              @if (r.provisional) {
+                <app-tag tone="pending" title="Ainda pendente no banco: o valor e a data podem mudar">pendente no banco</app-tag>
+              }
+              @if (r.extraordinary) {
+                <app-tag tone="extra">fora da rotina</app-tag>
               }
             </span>
-            @if (r.note) {
-              <app-tag tone="note" class="note">📝 {{ r.note }}</app-tag>
-            }
-            @if (r.provisional) {
-              <app-tag tone="pending" title="Ainda pendente no banco: o valor e a data podem mudar">pendente no banco</app-tag>
-            }
-            @if (r.extraordinary) {
-              <app-tag tone="extra">fora da rotina</app-tag>
-            }
-          </span>
-          <app-tag class="pill" [tone]="r.pillTone">{{ r.pill }}</app-tag>
-          <app-money class="cell-value" [value]="r.amount" inflowSign [tone]="r.muted ? 'muted' : 'inflow'" />
-        </button>
+            <app-tag class="pill" [tone]="r.pillTone">{{ r.pill }}</app-tag>
+            <app-money class="cell-value" [value]="r.amount" inflowSign [tone]="r.muted ? 'muted' : 'inflow'" />
+          </button>
+        }
       }
+    </div>
+    @if (!loading() && !noCoverage()) {
+      <app-pagination [total]="rows().length" [page]="page()" (pageChange)="goTo($event)" />
     }
-  </div>
-  @if (!loading() && !noCoverage()) {
-    <app-pagination [total]="rows().length" [page]="page()" (pageChange)="goTo($event)" />
   }
 </div>

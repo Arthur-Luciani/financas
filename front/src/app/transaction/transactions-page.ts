@@ -12,6 +12,7 @@ import { MonthSwitcher } from '../shared/month-switcher';
 import { clampPage, pageCount, pageSlice, resetPageOnChange, urlPage } from '../shared/pagination';
 import { ChipOption, Chips } from '../shared/ui/chips';
 import { EmptyState } from '../shared/ui/empty-state';
+import { NoBankData } from '../shared/ui/no-bank-data';
 import { Money } from '../shared/ui/money';
 import { PageHeader } from '../shared/ui/page-header';
 import { Pagination } from '../shared/ui/pagination';
@@ -65,7 +66,7 @@ const SEARCH_DELAY_MS = 250;
  */
 @Component({
   selector: 'app-transactions-page',
-  imports: [MonthSwitcher, PageHeader, Pagination, SearchField, Chips, EmptyState, Tag, Money, Skeleton],
+  imports: [MonthSwitcher, PageHeader, Pagination, SearchField, Chips, EmptyState, NoBankData, Tag, Money, Skeleton],
   templateUrl: './transactions-page.html',
   styleUrl: './transactions-page.css',
 })
@@ -99,6 +100,8 @@ export class TransactionsPage {
   });
   /** O nome do favorecido filtrado, pelo que veio nas linhas (a última vez que veio). */
   protected readonly payeeLabel = signal('favorecido');
+  /** Nada chegou do banco ainda (o estado vazio da conexão, igual ao das outras telas). */
+  protected readonly noData = computed(() => this.overview.loaded() && this.overview.lastMonth() === null && this.payeeId() === null);
   protected readonly noCoverage = computed(() => {
     const m = this.month();
     return this.payeeId() === null && !!m && this.overview.coverage(m) === 'NONE' && this.found().length === 0;

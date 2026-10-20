@@ -5,13 +5,16 @@
   </app-page-header>
 
   @if (data(); as d) {
-    @if (d.months.length < 2) {
+    @if (d.months.length === 0) {
+      <app-no-bank-data>
+        Os lançamentos chegam pela conexão com o banco. Quando chegarem, eu acho o que se repete todo mês: preciso de pelo
+        menos 2 meses.
+      </app-no-bank-data>
+    } @else if (d.months.length < 2) {
       <app-empty-state title="Ainda cedo para saber">
-        Preciso de pelo menos 2 meses com dados do banco para achar o que se repete.
-        @if (d.months.length === 1) {
-          Hoje tenho só {{ monthName(d.months[0]) }}.
-        }
-        <a emptyActions class="btn" routerLink="/sistema" fragment="conexao">Ver conexões</a>
+        Preciso de pelo menos 2 meses com dados do banco para achar o que se repete. Hoje tenho só
+        {{ monthName(d.months[0]) }}.
+        <a emptyActions class="btn btn-accent" routerLink="/sistema" fragment="conexao">Ver conexões</a>
       </app-empty-state>
     } @else if (d.items.length === 0) {
       <app-empty-state title="Nada se repete">

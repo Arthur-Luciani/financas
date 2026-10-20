@@ -13,6 +13,7 @@ import { ToastStore } from '../shared/toast';
 import { TransactionDrawerStore } from '../transaction/transaction-drawer';
 import { PageHeader } from '../shared/ui/page-header';
 import { EmptyState } from '../shared/ui/empty-state';
+import { NoBankData } from '../shared/ui/no-bank-data';
 import { Tag } from '../shared/ui/tag';
 import { Tip } from '../shared/ui/tip';
 import { Money } from '../shared/ui/money';
@@ -25,7 +26,7 @@ import { Skeleton } from '../shared/ui/skeleton';
  */
 @Component({
   selector: 'app-recurring-page',
-  imports: [RouterLink, MonthSwitcher, PageHeader, EmptyState, Tag, Tip, Money, Skeleton],
+  imports: [RouterLink, MonthSwitcher, PageHeader, EmptyState, NoBankData, Tag, Tip, Money, Skeleton],
   templateUrl: './recurring-page.html',
   styleUrl: './recurring-page.css',
 })
