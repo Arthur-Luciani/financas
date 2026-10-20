@@ -251,10 +251,6 @@ section {
   color: var(--ink-soft);
 }
 
-.where {
-  margin-top: 8px;
-}
-
 /* o primeiro uso: a historia em cinco linhas */
 .first-use p {
   margin: 0 auto;

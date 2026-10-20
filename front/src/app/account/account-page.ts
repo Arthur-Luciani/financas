@@ -2,7 +2,7 @@ import { Component, computed, effect, inject, input, signal } from '@angular/cor
 import { RouterLink } from '@angular/router';
 
 import { InsightsApi } from '../api/insights-api';
-import { AccountActivity, Cycle, NetWorth } from '../api/types';
+import { AccountActivity, NetWorth } from '../api/types';
 import { statusTone } from '../connection/connections';
 import { accountTypeLabel, inClassSign } from '../ledger/accounts';
 import { OverviewStore } from '../overview/overview-store';
@@ -13,7 +13,6 @@ import { PageHeader } from '../shared/ui/page-header';
 import { Skeleton } from '../shared/ui/skeleton';
 import { Tag } from '../shared/ui/tag';
 import { BalanceChart } from './balance-chart';
-import { CycleBlock } from './cycle-block';
 
 /** A história do Cofre em cinco capítulos (ADR-0027, item 1), contada uma vez, no primeiro uso. */
 export const STORY: readonly { title: string; text: string }[] = [
@@ -25,15 +24,14 @@ export const STORY: readonly { title: string; text: string }[] = [
 ];
 
 /**
- * O Início (ADR-0027, item 3; era a tela Conta, ADR-0011, item 4): abre com o ciclo da última
- * sincronização (capítulos 1 a 4) e depois "Para onde foi": o patrimônio (ativos − passivos) e, para a
- * conta escolhida, o saldo calculado pelos lançamentos (efetivado e com pendentes), a conferência com o
+ * O Início (ADR-0029; era a tela Conta, ADR-0011, item 4): só a conta. O patrimônio (ativos − passivos) e,
+ * para a conta escolhida, o saldo calculado pelos lançamentos (efetivado e com pendentes), a conferência com o
  * banco (a última âncora), o estado da conexão, a curva dia a dia e o livro mês a mês. Sem conta, conta a
  * história uma vez e leva à conexão com o banco.
  */
 @Component({
   selector: 'app-account-page',
-  imports: [RouterLink, PageHeader, EmptyState, Money, Skeleton, Tag, BalanceChart, CycleBlock],
+  imports: [RouterLink, PageHeader, EmptyState, Money, Skeleton, Tag, BalanceChart],
   templateUrl: './account-page.html',
   styleUrl: './account-page.css',
 })
@@ -46,13 +44,6 @@ export class AccountPage {
 
   protected readonly story = STORY;
   protected readonly netWorth = signal<NetWorth | null>(null);
-  protected readonly cycle = signal<Cycle | null>(null);
-
-  /** O último mês, quando não falta nada para revisar: "Agosto está completo." */
-  protected readonly completeMonth = computed(() => {
-    const o = this.overview.overview();
-    return o && o.toReview.length === 0 && o.lastMonth ? monthName(o.lastMonth) : null;
-  });
   protected readonly activity = signal<AccountActivity | null>(null);
 
   /** As contas do patrimônio, abertas primeiro. */
@@ -107,11 +98,7 @@ export class AccountPage {
     effect((onCleanup) => {
       this.overview.overview();
       const sub = this.api.netWorth().subscribe((n) => this.netWorth.set(n));
-      const cycle = this.api.cycle().subscribe((c) => this.cycle.set(c));
-      onCleanup(() => {
-        sub.unsubscribe();
-        cycle.unsubscribe();
-      });
+      onCleanup(() => sub.unsubscribe());
     });
     effect((onCleanup) => {
       const id = this.selected()?.accountId;
