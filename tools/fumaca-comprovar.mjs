@@ -5,8 +5,11 @@ export default async ({ page, base, foto, gif }) => {
   await page.getByRole('heading', { name: 'O que o Cofre aprendeu' }).waitFor();
   await foto('Lista', 'A lista de O que o Cofre aprendeu');
   const fluxo = gif('Fluxo', 'Abrir e fechar um favorecido');
-  await fluxo.quadro();
-  await page.locator('.list-row').nth(2).click();
-  await fluxo.quadro();
+  await fluxo.gravar(async () => {
+    await page.locator('.list-row').nth(2).click();
+    await page.waitForTimeout(900);
+    await page.locator('.list-row').nth(2).click();
+    await page.waitForTimeout(600);
+  });
   await fluxo.fim();
 };

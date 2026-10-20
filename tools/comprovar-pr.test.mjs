@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, test } from 'node:test';
 import {
-  ambienteDaDemo, argumentosDaDemo, checarAmbiente, comentario, esperarDemo, limpar, naBranchDeAnexos, nomeSeguro, principal,
+  ambienteDaDemo, argumentosDaDemo, atrasos, checarAmbiente, comentario, esperarDemo, limpar, naBranchDeAnexos, nomeSeguro, principal,
   publicar, reduzir, urlDaImagem,
 } from './comprovar-pr.mjs';
 
@@ -70,6 +70,12 @@ describe('as imagens', () => {
     assert.equal(nomeSeguro('Lista de favorecidos'), 'lista-de-favorecidos');
     assert.equal(nomeSeguro('Ação — Padronização (2)'), 'acao-padronizacao-2');
     assert.equal(nomeSeguro('???'), 'imagem');
+  });
+
+  test('o atraso de cada quadro é o tempo até o próximo, e o último fica parado', () => {
+    assert.deepEqual(atrasos([1000, 1160, 1330, 1900], 800), [160, 170, 570, 800]);
+    assert.deepEqual(atrasos([1000, 1001], 500), [20, 500]);
+    assert.deepEqual(atrasos([1000], 500), [500]);
   });
 
   test('reduzir mantém a proporção e deixa quadros pequenos como estão', () => {

@@ -147,7 +147,9 @@ Ou por etapas: `subir` (monta o jar com `mvn package -DskipTests`, que inclui o 
 7321; `--jar` ou `--sem-build` usam um jar pronto), `capturar <roteiro>`, `publicar <PR>` e `encerrar`.
 
 - **Roteiro**: um módulo ES com `export default async ({ page, base, foto, gif }) => {}`. `foto(nome, legenda)`
-  salva um PNG; `gif(nome, legenda)` devolve `{ quadro(), fim() }` (um quadro por chamada). Antes de cada
+  salva um PNG; `gif(nome, legenda)` devolve `{ quadro(), gravar(fn), fim() }`: `quadro()` tira um quadro (passo
+  a passo, 700 ms cada) e `gravar(async () => { ...ações... }, { fps: 6 })` filma as ações em FPS fixo (padrão 6, até
+  90 quadros), com o tempo real de cada quadro, para mostrar o movimento. Cerca de 70 KB por quadro. Antes de cada
   imagem o script espera a rede quieta e o esqueleto de carregamento sumir. Viewport de 1440×900;
   `--celular` usa 390×844 (PR de celular). O roteiro **vive com o PR** (fora do repositório, ou colado no
   comentário); `tools/fumaca-comprovar.mjs` é só a fumaça do CI.

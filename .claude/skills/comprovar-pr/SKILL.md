@@ -17,10 +17,11 @@ O procedimento completo está em `docs/plan/processo.md`, item 8 (issue #164). R
      await page.goto(`${base}/aprendido`);
      await foto('Lista', 'O que a imagem prova, numa linha');
      const fluxo = gif('Fluxo', 'Abrir e salvar um favorecido');
-     await fluxo.quadro();
-     await page.locator('.list-row').nth(2).click();
-     await fluxo.quadro();
-     await fluxo.fim();
+     await fluxo.gravar(async () => {          // filma em ~6 FPS enquanto a ação roda
+       await page.locator('.list-row').nth(2).click();
+       await page.waitForTimeout(900);
+     });
+     await fluxo.fim();                          // (quadro() tira um quadro avulso, para passos)
    };
    ```
 

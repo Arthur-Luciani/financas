@@ -11,7 +11,8 @@
 //   node tools/comprovar-pr.mjs tudo <PR> <roteiro.mjs>     # subir, capturar, publicar e encerrar
 //
 // Roteiro: um módulo ES cujo `export default async ({ page, base, foto, gif }) => {}` navega pela
-// demonstração; `foto(nome, legenda)` salva um PNG e `gif(nome, legenda)` devolve { quadro(), fim() }.
+// demonstração; `foto(nome, legenda)` salva um PNG e `gif(nome, legenda)` devolve { quadro(), gravar(fn), fim() }:
+// `quadro()` tira um quadro, `gravar(async () => { ...ações... }, { fps: 6 })` filma as ações em FPS fixo.
 // O roteiro de cada PR vive com o PR (o repositório não guarda roteiros). Dependências (Playwright,
 // GIF) ficam em tools/package.json: `npm ci --prefix tools`. Só a demonstração é fotografada: o
 // health tem de dizer `demo: true`, senão nada é capturado.
@@ -146,6 +147,11 @@ export function encerrar() {
 export const nomeSeguro = (nome) =>
   nome.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'imagem';
 
+/** O atraso de cada quadro: o tempo até o próximo (mínimo 20 ms); o último fica parado `finalMs`. */
+export function atrasos(tempos, finalMs = 800) {
+  return tempos.map((t, i) => (i < tempos.length - 1 ? Math.max(20, tempos[i + 1] - t) : finalMs));
+}
+
 /** Reduz um quadro RGBA à largura máxima pela média da área de cada pixel (texto nítido, sem serrilhado). */
 export function reduzir({ data, width, height }, larguraMaxima = LARGURA_MAXIMA_GIF) {
   if (width <= larguraMaxima) return { data, width, height };
@@ -226,17 +232,44 @@ export async function capturar(roteiro, { celular = false, saida = join(PASTA_TR
       legendas.push({ arquivo, legenda });
       return arquivo;
     };
-    const gif = (nome, legenda, { atrasoMs = 700 } = {}) => {
-      const codificador = GIFEncoder();
+    // Um GIF junta quadros: `quadro()` tira um (atraso fixo, para passos), `gravar(fn)` tira quadros em FPS
+    // fixo enquanto `fn` age na página (para ver o movimento) e dá a cada um o tempo real que durou.
+    const gif = (nome, legenda, { atrasoMs = 700, fps = 6 } = {}) => {
+      const quadros = []; // { png, atraso } (o atraso do último de uma gravação sai de `atrasos` no fim)
+      const tirar = (animations) => page.screenshot({ type: 'png', animations, caret: 'hide' });
       return {
         async quadro() {
           await assentar();
-          const png = PNG.sync.read(await page.screenshot({ type: 'png', animations: 'disabled', caret: 'hide' }));
-          const { data, width, height } = reduzir({ data: png.data, width: png.width, height: png.height });
-          const paleta = quantize(data, 256);
-          codificador.writeFrame(applyPalette(data, paleta), width, height, { palette: paleta, delay: atrasoMs });
+          quadros.push({ png: await tirar('disabled'), atraso: atrasoMs });
+        },
+        async gravar(fn, { fps: quadrosPorSegundo = fps, maximo = 90, finalMs = 800 } = {}) {
+          await assentar();
+          const intervalo = 1000 / quadrosPorSegundo;
+          let terminou = false;
+          const acao = fn().finally(() => { terminou = true; });
+          const tempos = [];
+          const fotos = [];
+          while (!terminou && fotos.length < maximo) {
+            const inicio = Date.now();
+            fotos.push(await tirar('allow'));
+            tempos.push(Date.now());
+            const resto = intervalo - (Date.now() - inicio);
+            if (resto > 0) await dormir(resto);
+          }
+          await acao;
+          await page.waitForTimeout(150);
+          fotos.push(await tirar('allow'));
+          tempos.push(Date.now());
+          atrasos(tempos, finalMs).forEach((atraso, i) => quadros.push({ png: fotos[i], atraso }));
         },
         async fim() {
+          const codificador = GIFEncoder();
+          for (const { png, atraso } of quadros) {
+            const lido = PNG.sync.read(png);
+            const { data, width, height } = reduzir({ data: lido.data, width: lido.width, height: lido.height });
+            const paleta = quantize(data, 256);
+            codificador.writeFrame(applyPalette(data, paleta), width, height, { palette: paleta, delay: atraso });
+          }
           codificador.finish();
           const arquivo = `${nomeSeguro(nome)}.gif`;
           writeFileSync(join(saida, arquivo), codificador.bytes());
