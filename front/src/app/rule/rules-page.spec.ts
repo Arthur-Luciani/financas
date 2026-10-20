@@ -177,7 +177,7 @@ describe('tela Regras', () => {
 
   it('marca e filtra as regras sem uso nos últimos meses', async () => {
     const rows = [...el.querySelectorAll('.list-item')];
-    expect(rows.map((r) => r.textContent!.includes('sem uso'))).toEqual([false, false, true]);
+    expect(rows.map((r) => r.textContent!.includes('Sem uso'))).toEqual([false, false, true]);
 
     const chip = [...el.querySelectorAll<HTMLButtonElement>('app-chips button')].find((b) => b.textContent!.includes('Sem uso'))!;
     expect(chip.textContent).toContain('1');
