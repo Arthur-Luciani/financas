@@ -33,8 +33,10 @@
   line-height: 1.5;
 }
 
+/* as colunas acompanham a largura da lista (a janela menos a barra lateral), não a da janela */
 .list {
   padding: 6px 18px;
+  container-type: inline-size;
 }
 
 .list-head,
@@ -168,17 +170,39 @@
     border-top: var(--ledger);
     padding-top: 16px;
   }
+}
 
-  .list-head {
+/* lista estreita (janela pela metade): duas linhas por recorrente, com o status e o
+   "Não é recorrente" embaixo; nada passa da largura da página (#146) */
+@container (max-width: 680px) {
+  .list-head,
+  .row {
+    grid-template-columns: minmax(0, 1fr) auto 96px;
+    gap: 6px 12px;
+  }
+
+  .list-head > :nth-child(n + 4) {
     display: none;
   }
 
-  .row {
-    grid-template-columns: minmax(0, 1fr) auto;
+  .row .status {
+    grid-column: 1;
   }
 
-  .dots,
-  .ignore {
+  .row .ignore {
+    grid-column: 2 / -1;
+  }
+}
+
+/* no celular, sem os pontinhos dos meses */
+@container (max-width: 440px) {
+  .list-head,
+  .row {
+    grid-template-columns: minmax(0, 1fr) 96px;
+  }
+
+  .months-head,
+  .dots {
     display: none;
   }
 }
