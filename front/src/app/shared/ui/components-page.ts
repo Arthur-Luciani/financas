@@ -1,6 +1,7 @@
 import { Component, signal } from '@angular/core';
 
 import { ChipOption, Chips } from './chips';
+import { Column, ColumnHead } from './column-head';
 import { EmptyState } from './empty-state';
 import { NoBankData } from './no-bank-data';
 import { Money } from './money';
@@ -19,7 +20,7 @@ import { Skeleton } from './skeleton';
  */
 @Component({
   selector: 'app-components-page',
-  imports: [PageHeader, Pagination, Chips, Segmented, Tag, Money, SearchField, Tip, EmptyState, NoBankData, PrivacyToggle, Skeleton],
+  imports: [ColumnHead, PageHeader, Pagination, Chips, Segmented, Tag, Money, SearchField, Tip, EmptyState, NoBankData, PrivacyToggle, Skeleton],
   templateUrl: './components-page.html',
   styleUrl: './components-page.css',
 })
@@ -44,6 +45,8 @@ export class ComponentsPage {
     ['--error-bg', 'Erro'],
     ['--note-bg', 'Anotação'],
   ];
+
+  protected readonly demoColumns: Column[] = [{ label: 'Data' }, { label: 'Descrição' }, { label: 'Categoria' }, { label: 'Valor', end: true }];
 
   protected readonly tones: { tone: TagTone; label: string }[] = [
     { tone: 'neutral', label: 'Nome genérico' },

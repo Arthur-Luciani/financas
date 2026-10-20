@@ -14,6 +14,7 @@ import { RuleList } from '../rule/rule-list';
 import { maskAmounts } from '../shared/format';
 import { clampPage, pageCount, pageSlice, resetPageOnChange, urlPage, PAGE_SIZE } from '../shared/pagination';
 import { ChipOption, Chips } from '../shared/ui/chips';
+import { Column, ColumnHead } from '../shared/ui/column-head';
 import { EmptyState } from '../shared/ui/empty-state';
 import { Money } from '../shared/ui/money';
 import { PageHeader } from '../shared/ui/page-header';
@@ -62,7 +63,7 @@ const IDENTIFIER_LABELS: Record<PayeeIdentifier['kind'], string> = {
  */
 @Component({
   selector: 'app-learned-page',
-  imports: [RouterLink, PageHeader, Pagination, SearchField, Chips, EmptyState, Tag, Tip, Money, Skeleton, RuleList],
+  imports: [RouterLink, ColumnHead, PageHeader, Pagination, SearchField, Chips, EmptyState, Tag, Tip, Money, Skeleton, RuleList],
   templateUrl: './learned-page.html',
   styleUrl: './learned-page.css',
 })
@@ -73,6 +74,12 @@ export class LearnedPage {
   private readonly route = inject(ActivatedRoute);
   protected readonly accounts = inject(AccountStore);
 
+  protected readonly columns: Column[] = [
+    { label: 'Favorecido' },
+    { label: 'Categoria padrão' },
+    { label: 'Transações', end: true },
+    { label: 'Total', end: true },
+  ];
   protected readonly entries = signal<PayeeEntry[]>([]);
   protected readonly rules = signal<RuleEntry[]>([]);
   protected readonly loading = signal(true);

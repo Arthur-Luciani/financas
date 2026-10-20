@@ -9,6 +9,10 @@
   </div>
 }
 
+@if (rules().length > 0) {
+  <app-column-head [class.with-pos]="positions()" [columns]="columns()" />
+}
+
 @for (e of rules(); track e.rule.id) {
   <div class="list-item" [class.open]="open() === e.rule.id" [class.off]="e.rule.enabled === false">
     <div class="list-row row" [class.with-pos]="positions()">

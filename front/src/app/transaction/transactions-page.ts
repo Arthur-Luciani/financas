@@ -11,6 +11,7 @@ import { formatBrl, formatDayMonth, monthName } from '../shared/format';
 import { MonthSwitcher } from '../shared/month-switcher';
 import { clampPage, pageCount, pageSlice, resetPageOnChange, urlPage } from '../shared/pagination';
 import { ChipOption, Chips } from '../shared/ui/chips';
+import { Column, ColumnHead } from '../shared/ui/column-head';
 import { EmptyState } from '../shared/ui/empty-state';
 import { NoBankData } from '../shared/ui/no-bank-data';
 import { Money } from '../shared/ui/money';
@@ -66,7 +67,7 @@ const SEARCH_DELAY_MS = 250;
  */
 @Component({
   selector: 'app-transactions-page',
-  imports: [MonthSwitcher, PageHeader, Pagination, SearchField, Chips, EmptyState, NoBankData, Tag, Money, Skeleton],
+  imports: [MonthSwitcher, ColumnHead, PageHeader, Pagination, SearchField, Chips, EmptyState, NoBankData, Tag, Money, Skeleton],
   templateUrl: './transactions-page.html',
   styleUrl: './transactions-page.css',
 })
@@ -75,6 +76,12 @@ export class TransactionsPage {
   protected readonly overview = inject(OverviewStore);
   protected readonly accounts = inject(AccountStore);
   protected readonly drawer = inject(TransactionDrawerStore);
+  protected readonly columns: Column[] = [
+    { label: 'Data' },
+    { label: 'Descrição' },
+    { label: 'Categoria' },
+    { label: 'Valor', end: true },
+  ];
   private readonly router = inject(Router);
 
   /** Parâmetro de rota `:period`; sem ele, o último mês com dado. */
