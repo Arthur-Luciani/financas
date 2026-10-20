@@ -2,14 +2,17 @@
   display: block;
 }
 
-.row {
-  grid-template-columns: minmax(0, 1fr) auto auto;
+/* colunas fixas nas duas pontas: o cabecalho e a linha sao grades separadas e `auto` nao alinharia */
+.row,
+app-column-head {
+  grid-template-columns: minmax(0, 1fr) 170px 150px;
   gap: 12px;
   padding: 6px 10px;
 }
 
-.row.with-pos {
-  grid-template-columns: 28px minmax(0, 1fr) auto auto;
+.row.with-pos,
+app-column-head.with-pos {
+  grid-template-columns: 28px minmax(0, 1fr) 170px 150px;
 }
 
 .pos {
@@ -90,6 +93,10 @@
 }
 
 @media (max-width: 640px) {
+  app-column-head {
+    display: none;
+  }
+
   .row,
   .row.with-pos {
     grid-template-columns: minmax(0, 1fr);
