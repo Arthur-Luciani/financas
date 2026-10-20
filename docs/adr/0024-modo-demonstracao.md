@@ -168,8 +168,8 @@ O que a aplicação mudou ou acrescentou ao que está acima:
   `DEMO`. O lote também só se desfaz antes do primeiro "Sincronizar agora". Refazer o lote não funciona hoje (#131).
 
 ## Nota (2026-10-19)
-A D3 (rede local e celular, #32) e a ideia de a demo virar um componente da bandeja e do instalador (proposta do
-ADR-0028, épico #133, nunca aplicada) foram descartadas: o uso é tirar prints e mostrar na própria máquina, e isso a D1
+A D3 (rede local e celular, #32) e a ideia de a demo virar um componente da bandeja e do instalador (proposta de um ADR
+no épico #133, nunca publicado) foram descartadas: o uso é tirar prints e mostrar na própria máquina, e isso a D1
 e a D2 já entregam (o atalho, o item da bandeja e o `demo.ps1` ficam como estão). Os documentos dessas propostas
 saíram do repositório; estão no histórico do Git (commit `9cb6c09`).
 

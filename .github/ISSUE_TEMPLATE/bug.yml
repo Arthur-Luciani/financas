@@ -1,18 +1,19 @@
 name: Bug
-description: Algo que não funciona como deveria.
+description: Algo que deveria funcionar e não funciona.
 labels: ["bug"]
 body:
   - type: textarea
     id: problema
     attributes:
       label: O que acontece
-      description: O que você fez, o que aconteceu e o que esperava. Sem dados reais (nomes, valores).
+      description: O que você fez, o que aconteceu e o que esperava, do ponto de vista de quem usa. Sem dados reais (nomes, valores).
     validations:
       required: true
   - type: textarea
     id: onde
     attributes:
-      label: Onde no código (se souber)
+      label: Onde
+      description: Desktop ou celular (navegador ou PWA), versão do Cofre e, se souber, onde no código. Hipótese de causa vai marcada como hipótese.
       placeholder: "`classification/infra/payee/TrackedPayees.java:62`"
   - type: textarea
     id: pronto
@@ -21,8 +22,3 @@ body:
       description: O comportamento certo e o teste que o prova.
     validations:
       required: true
-  - type: input
-    id: origem
-    attributes:
-      label: Origem
-      placeholder: "uso, handoff da fase X, revisão do PR #N…"

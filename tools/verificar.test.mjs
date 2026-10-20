@@ -1,14 +1,14 @@
 // Testes do verificador: node --test tools/
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, test } from 'node:test';
 import {
-  ancora, corrigirTabelas, issuesDoCorpo, lerCabecalho, lerGhPrCreate, verificarAdrs, verificarConflitos, verificarLinks, verificarMigracoes,
-  verificarPlanos, verificarPr, verificarRaizDocs, verificarRepositorio,
+  ancora, issuesDoCorpo, lerCabecalho, lerGhPrCreate, verificarAdrs, verificarConflitos, verificarLinks, verificarMigracoes,
+  verificarPr, verificarRaizDocs, verificarRepositorio,
 } from './verificar.mjs';
 
 const pastas = [];
@@ -26,64 +26,6 @@ function repo(arquivos) {
 }
 
 const regras = (achados) => achados.map((a) => a.regra);
-
-const fase = ({ id = 'X1', issue = 7, status = 'em-andamento', depende, checklist = '- [x] feito', pendencias = '- Nenhuma.', extra = '' } = {}) => `---
-fase: ${id}
-${issue === null ? '' : `issue: ${issue}\n`}status: ${status}
-${depende ? `depende: [${depende.join(', ')}]\n` : ''}---
-
-# ${id}
-
-## Objetivo
-O quê.
-
-## Escopo
-Tudo.
-
-## Fora do escopo
-Nada.
-
-## Checklist
-${checklist}
-
-## Critério de pronto
-Verde.
-${extra}
-## Handoff
-
-**Feito**
-- tudo
-
-**Pendências descobertas**
-${pendencias}
-`;
-
-const readmePlano = ({ issue = 9, status = 'em-andamento', tabelaStatus = '🟡', tabelaIssue = '[#7](x)' } = {}) => `---
-issue: ${issue}
-status: ${status}
----
-
-# Plano
-
-| Fase | Arquivo | Issue | Depende de | Status |
-|---|---|---|---|---|
-| X1 Fase | [X1-fase.md](X1-fase.md) | ${tabelaIssue} | — | ${tabelaStatus} |
-`;
-
-const indice = (status = '🟡') => `# Planos
-
-| Plano | Épico | Pasta | Status |
-|---|---|---|---|
-| Um plano | #9 | [p/](p/README.md) | ${status} em curso |
-`;
-
-function repoComPlano({ readme = readmePlano(), faseTexto = fase(), indiceTexto = indice() } = {}) {
-  return repo({
-    'docs/plan/README.md': indiceTexto,
-    'docs/plan/p/README.md': readme,
-    'docs/plan/p/X1-fase.md': faseTexto,
-  });
-}
 
 describe('cabeçalho YAML', () => {
   test('lê inteiros, textos e listas', () => {
@@ -200,100 +142,6 @@ describe('ADRs', () => {
       'docs/adr/README.md': indiceAdr(['| [0001](0001-a.md) | A | Aceito |', '| [0002](0002-b.md) | B | Substituído em parte por ADR-0009 |']),
     });
     assert.deepEqual(regras(verificarAdrs(raiz)), ['adr/substituido', 'adr/substituido']);
-  });
-});
-
-describe('planos e fases', () => {
-  test('plano em ordem passa', () => {
-    assert.deepEqual(verificarPlanos(repoComPlano()), []);
-  });
-
-  test('fase aberta sem issue, status inválido e dependência desconhecida', () => {
-    const raiz = repoComPlano({ faseTexto: fase({ issue: null, status: 'quase', depende: ['Z9'] }), readme: readmePlano({ tabelaStatus: '🟡' }) });
-    const achados = regras(verificarPlanos(raiz));
-    assert.equal(achados.filter((r) => r === 'fase/cabecalho').length, 3);
-  });
-
-  test('"issue:" vazio ou com "#" (comentário em YAML) não conta como issue', () => {
-    for (const valor of ['', '#30']) {
-      const raiz = repoComPlano({ faseTexto: fase().replace('issue: 7', `issue: ${valor}`) });
-      assert.deepEqual(regras(verificarPlanos(raiz)), ['fase/cabecalho'], `issue: ${valor}`);
-    }
-  });
-
-  test('fase concluída pode ficar sem issue (antes das issues)', () => {
-    const raiz = repoComPlano({ faseTexto: fase({ issue: null, status: 'concluida' }), readme: readmePlano({ tabelaStatus: '✅', tabelaIssue: '—' }) });
-    assert.deepEqual(verificarPlanos(raiz), []);
-  });
-
-  test('fase sem seção obrigatória', () => {
-    const raiz = repoComPlano({ faseTexto: fase().replace('## Fora do escopo\nNada.\n\n', '') });
-    assert.deepEqual(regras(verificarPlanos(raiz)), ['fase/secoes']);
-  });
-
-  test('fase concluída com checklist aberto', () => {
-    const raiz = repoComPlano({
-      faseTexto: fase({ status: 'concluida', checklist: '- [x] a\n- [ ] b' }),
-      readme: readmePlano({ tabelaStatus: '✅' }),
-    });
-    assert.deepEqual(regras(verificarPlanos(raiz)), ['fase/concluida']);
-  });
-
-  test('pendência sem destino é acusada; com destino, não', () => {
-    const pendencias = [
-      '- Isto virou issue. → [#33](https://x/33).',
-      '- Isto foi feito,',
-      '  em duas linhas. → resolvida (R6: tela).',
-      '- Isto não vale. → descartada (só se o hub vier).',
-      '- Isto ficou solto.',
-    ].join('\n');
-    const raiz = repoComPlano({ faseTexto: fase({ pendencias }) });
-    const achados = verificarPlanos(raiz);
-    assert.deepEqual(regras(achados), ['fase/pendencias']);
-    assert.match(readFileSync(join(raiz, achados[0].arquivo), 'utf8').split('\n')[achados[0].linha - 1], /ficou solto/);
-  });
-
-  test('lista de pendências com linha em branco entre os itens: todos são conferidos', () => {
-    const raiz = repoComPlano({ faseTexto: fase({ pendencias: '- A. → [#40](x)\n\n- B sem destino.\n\n- C. → resolvida (R6).' }) });
-    assert.deepEqual(regras(verificarPlanos(raiz)), ['fase/pendencias']);
-  });
-
-  test('pendência vazia ("-") de fase não iniciada não é acusada', () => {
-    const raiz = repoComPlano({ faseTexto: fase({ pendencias: '- ' }) });
-    assert.deepEqual(verificarPlanos(raiz), []);
-  });
-
-  test('tabela do plano diverge do cabeçalho da fase (status e issue)', () => {
-    const raiz = repoComPlano({ readme: readmePlano({ tabelaStatus: '⬜', tabelaIssue: '[#8](x)' }) });
-    assert.deepEqual(regras(verificarPlanos(raiz)), ['plano/tabela', 'plano/tabela']);
-  });
-
-  test('só a tabela com as colunas Arquivo e Status conta; a coluna Issue é achada pelo nome', () => {
-    const outra = '\n## Dependências\n\n| Fase | Arquivo | Depende de | Observação |\n|---|---|---|---|\n| X1 | [X1-fase.md](X1-fase.md) | — | qualquer texto |\n';
-    const semIssue = readmePlano().replace('| Fase | Arquivo | Issue | Depende de | Status |', '| Fase | Arquivo | Origem | Depende de | Status |') + outra;
-    const raiz = repoComPlano({ readme: semIssue });
-    assert.deepEqual(verificarPlanos(raiz), []);
-    assert.deepEqual(corrigirTabelas(raiz), []);
-  });
-
-  test('índice dos planos diverge do cabeçalho do plano, ou não lista o plano', () => {
-    assert.deepEqual(regras(verificarPlanos(repoComPlano({ indiceTexto: indice('✅') }))), ['plano/indice']);
-    assert.deepEqual(regras(verificarPlanos(repoComPlano({ indiceTexto: '# Planos\n' }))), ['plano/indice']);
-  });
-
-  test('--corrigir acerta status e issue nas tabelas, sem tocar no texto livre', () => {
-    const raiz = repoComPlano({ readme: readmePlano({ tabelaStatus: '⬜ falta o ensaio', tabelaIssue: '[#8](x)' }), indiceTexto: indice('✅') });
-    const mudados = corrigirTabelas(raiz);
-    assert.deepEqual(mudados.sort(), ['docs/plan/README.md', 'docs/plan/p/README.md']);
-    assert.deepEqual(verificarPlanos(raiz), []);
-    assert.match(readFileSync(join(raiz, 'docs/plan/p/README.md'), 'utf8'), /\| 🟡 falta o ensaio \|/);
-    assert.match(readFileSync(join(raiz, 'docs/plan/README.md'), 'utf8'), /\| 🟡 em curso \|/);
-  });
-
-  test('--corrigir tira também o seletor de variação do emoji antigo', () => {
-    const raiz = repoComPlano({ readme: readmePlano({ tabelaStatus: '⛔\uFE0F parada' }) });
-    corrigirTabelas(raiz);
-    assert.match(readFileSync(join(raiz, 'docs/plan/p/README.md'), 'utf8'), /\| 🟡 parada \|/);
   });
 });
 

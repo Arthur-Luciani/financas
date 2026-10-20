@@ -37,7 +37,7 @@ flowchart LR
 ```
 
 Ao fim da D2 a demonstração está pronta para o uso principal (mostrar na própria máquina, tirar prints). A D3
-(celular na rede local, #32) e o plano de a demo virar um componente da bandeja e do instalador (épico #133, ADR-0028)
+(celular na rede local, #32) e o plano de a demo virar um componente da bandeja e do instalador (épico #133, com um ADR proposto e nunca publicado)
 foram descartados em 2026-10-19: não servem ao uso. Os arquivos estão no histórico do Git (commit `9cb6c09`).
 
 ---

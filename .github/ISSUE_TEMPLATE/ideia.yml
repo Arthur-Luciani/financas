@@ -1,0 +1,27 @@
+name: Ideia
+description: Vontade ainda sem forma, que precisa de decisões antes de virar implementação.
+labels: ["ideia"]
+body:
+  - type: textarea
+    id: motivacao
+    attributes:
+      label: Motivação
+      description: O que se quer ganhar com isso.
+    validations:
+      required: true
+  - type: textarea
+    id: explorar
+    attributes:
+      label: O que explorar
+      description: Caminhos possíveis e limites conhecidos (APIs, custo, privacidade).
+  - type: textarea
+    id: em-aberto
+    attributes:
+      label: Em aberto
+      description: Perguntas que precisam de resposta antes de implementar.
+    validations:
+      required: true
+  - type: markdown
+    attributes:
+      value: |
+        Uma ideia não se implementa direto: termina numa decisão (às vezes um ADR) e em issues `melhoria`, listadas aqui antes de fechá-la. Ver `docs/plan/processo.md`.
