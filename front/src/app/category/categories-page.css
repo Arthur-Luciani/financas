@@ -1,5 +1,6 @@
+/* sem folga lateral: a linha destacada vai de ponta a ponta do cartao */
 .list {
-  padding: 8px 20px;
+  padding: 8px 0;
 }
 
 .item + .item {
@@ -11,12 +12,18 @@
   align-items: center;
   gap: 12px;
   min-height: 38px;
-  padding: 6px 0;
+  padding: 6px 20px;
   font-size: var(--text-md);
 }
 
+/* a linha sob o mouse ou com foco (teclado) forma um bloco com as acoes dela */
+.line:hover,
+.line:focus-within {
+  background: var(--hover);
+}
+
 .line.sub {
-  padding-left: 40px;
+  padding-left: 60px;
   min-height: 32px;
   color: var(--ink-soft);
 }
@@ -30,11 +37,15 @@
   text-align: center;
 }
 
+/* largura fixa para o nome: as acoes comecam todas na mesma coluna, perto dele */
 .name {
+  flex: 0 1 260px;
+  min-width: 0;
   font-weight: 500;
 }
 
 .sub .name {
+  flex-basis: 254px;
   font-weight: 400;
 }
 
@@ -42,9 +53,8 @@
   color: var(--ink-muted);
 }
 
-/* as acoes aparecem ao passar o mouse na linha (ou no foco, pelo teclado) */
+/* as acoes aparecem ao passar o mouse na linha (ou no foco, pelo teclado); sem mover nada */
 .actions {
-  margin-left: auto;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -55,6 +65,15 @@
 .line:hover .actions,
 .actions:focus-within {
   opacity: 1;
+}
+
+/* ↑ ↓ separados de Renomear, e o Arquivar (destrutivo) mais afastado ainda */
+.actions .icon-btn + .link-btn {
+  margin-left: 8px;
+}
+
+.actions .danger {
+  margin-left: 12px;
 }
 
 .inline {
@@ -146,13 +165,23 @@
   }
 
   .actions {
+    margin-left: auto;
     justify-content: flex-end;
     opacity: 1;
   }
 
   .name {
-    min-width: 0;
+    flex: 0 1 auto;
     overflow-wrap: anywhere;
+  }
+
+  .line,
+  .line.sub {
+    padding-right: 14px;
+  }
+
+  .line.sub {
+    padding-left: 36px;
   }
 
   .inline .input {
