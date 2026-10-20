@@ -56,6 +56,25 @@ describe('rotas', () => {
     expect(TestBed.inject(Title).getTitle()).toBe(title);
   });
 
+  it.each(['/mes', '/transacoes', '/recorrentes', '/tendencias'])(
+    'trocar de mês em %s reaproveita a tela, sem recriar nem voltar ao esqueleto (#144)',
+    async (base) => {
+      const first = await harness.navigateByUrl(base);
+      const second = await harness.navigateByUrl(base + '/2026-08');
+      const third = await harness.navigateByUrl(base + '/2026-09');
+
+      expect(TestBed.inject(Router).url).toBe(base + '/2026-09');
+      expect(second).toBe(first);
+      expect(third).toBe(first);
+    },
+  );
+
+  it('/mes/2026-08/outra-coisa não é o Mês', async () => {
+    await harness.navigateByUrl('/mes/2026-08/outra-coisa');
+
+    expect(TestBed.inject(Router).url).toBe('/inicio');
+  });
+
   it('/sistema abre a página Sistema', async () => {
     await harness.navigateByUrl('/sistema');
 
