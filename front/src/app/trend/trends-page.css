@@ -132,8 +132,10 @@
   padding: 0 4px 8px;
 }
 
+/* as colunas acompanham a largura da tabela (a janela menos a barra lateral), não a da janela */
 .table {
   padding: 8px 10px;
+  container-type: inline-size;
 }
 
 .table-head,
@@ -323,7 +325,27 @@ button.line:hover {
     font-size: 12px;
     column-gap: 6px;
   }
+}
 
+/* tabela estreita (janela pela metade): colunas mais justas, sem passar da largura da página (#146) */
+@container (max-width: 780px) {
+  .table-head,
+  .line {
+    grid-template-columns: minmax(140px, 1fr) minmax(0, 96px) 88px 88px 64px 12px;
+    gap: 10px;
+  }
+
+  .payee {
+    grid-template-columns: minmax(0, 1fr) 120px 100px;
+  }
+
+  .payee > :nth-child(2) {
+    display: none;
+  }
+}
+
+/* no celular, sem a média */
+@container (max-width: 500px) {
   .table-head,
   .line {
     grid-template-columns: minmax(0, 1fr) 64px 84px 56px 10px;
@@ -340,7 +362,6 @@ button.line:hover {
     grid-template-columns: minmax(0, 1fr) 90px;
   }
 
-  .payee > :nth-child(2),
   .payee > :nth-child(3) {
     display: none;
   }
