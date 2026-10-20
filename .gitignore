@@ -29,3 +29,6 @@ front/.angular/
 
 # Runtime jlink e pastas das versões (installer/)
 build/
+
+# Ferramentas (tools/)
+tools/node_modules/

@@ -34,6 +34,7 @@ O app antigo (v0, PDF do Santander) saiu do repositório na R7. O banco dele
 | Estudo que levou ao modelo | `docs/estudos/redesign/` |
 | Lógica do app antigo que foi portada | `docs/plan/reescrita/referencia-v1.md` |
 | Prompt padrão das sessões | `docs/plan/prompt-de-sessao.md` |
+| Comprovar PR visual com prints ou GIF da demonstração (qualquer ambiente) | `docs/plan/processo.md` item 8, `tools/comprovar-pr.mjs`, skill `.claude/skills/comprovar-pr/` |
 | Como o Cofre funciona (domínio e tabelas) | `docs/dominio.md`, `README.md` |
 | O Cofre instalado: instalar, atualizar, bandeja, portas, pastas, logs, espaço, ensaio | `docs/operacao.md` |
 | Plano do Cofre instalado (I1 a I3) e o padrão Domus | `docs/plan/instalacao/`, `docs/adr/0025-servico-instalador-e-atualizacao.md` |
@@ -144,7 +145,8 @@ mvn test -Dtest='dev.financas.ledger.**'           # testes de um contexto
 cd ../front; npm test                              # testes do front (Vitest)
 cd ..; Invoke-Pester deploy/tests                  # motor (PowerShell 5.1; como administrador, com os de ACL)
 node tools/verificar.mjs                           # docs e processo (ADR-0026): ADRs, links, conflitos
-node --test tools/*.test.mjs                       # testes do verificador
+node --test tools/*.test.mjs                       # testes do verificador e do comprovar-pr
+node tools/comprovar-pr.mjs checar                 # prints/GIF da demo no PR (npm ci --prefix tools antes)
 ```
 
 - JDK 25: o `java` do PATH desta máquina é o 23; o Maven usa o JDK certo via `JAVA_HOME`
