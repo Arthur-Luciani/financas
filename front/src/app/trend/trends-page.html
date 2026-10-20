@@ -1,7 +1,7 @@
 <div class="page">
   <app-page-header title="Tendências">
     @if (data(); as d) {
-      <app-month-switcher pageActions base="/tendencias" [current]="d.to" />
+      <app-month-switcher pageActions base="/tendencias" prefix="até" [current]="period() ?? d.to" />
     }
   </app-page-header>
 

@@ -10,10 +10,11 @@ import { MonthSwitcher } from './month-switcher';
 
 @Component({
   imports: [MonthSwitcher],
-  template: `<app-month-switcher base="/mes" [current]="current()" />`,
+  template: `<app-month-switcher base="/mes" [current]="current()" [prefix]="prefix()" />`,
 })
 class Host {
   readonly current = signal<string | null>('2026-10');
+  readonly prefix = signal('');
 }
 
 /** Os meses de nov/2025 a out/2026; fevereiro sem dados e outubro parcial. */
@@ -38,63 +39,228 @@ const MONTHS = [
 describe('seletor de meses', () => {
   let el: HTMLElement;
   let fixture: ReturnType<typeof TestBed.createComponent<Host>>;
+  let navigate: ReturnType<typeof vi.spyOn>;
 
   function render(months = MONTHS): void {
     TestBed.inject(OverviewStore).overview.set({ months, lastMonth: months.at(-1)!.period, toReview: [], stale: [], divergences: [] });
     fixture.detectChanges();
   }
 
+  function open(period: string): void {
+    fixture.componentInstance.current.set(period);
+    render();
+  }
+
+  /** os meses à vista na tira (os de fora da janela ficam escondidos e fora do Tab) */
+  function shown(): string[] {
+    return [...el.querySelectorAll<HTMLAnchorElement>('.track a:not([aria-hidden])')].map((a) => a.textContent!.trim());
+  }
+
+  function button(label: string): HTMLButtonElement {
+    return el.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
+  }
+
+  function press(key: string, target: Element = button('Mês anterior')): void {
+    target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    fixture.detectChanges();
+  }
+
+  function cells(): HTMLButtonElement[] {
+    return [...el.querySelectorAll<HTMLButtonElement>('.grid button')];
+  }
+
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
     fixture = TestBed.createComponent(Host);
     el = fixture.nativeElement;
+    navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
   });
 
-  it('os 6 últimos meses viram botões, e os anteriores ficam numa lista por ano, do mais novo ao mais antigo', () => {
-    render();
+  describe('a tira', () => {
+    it('no último mês, mostra os 6 até ele, com o aberto ligado', () => {
+      render();
 
-    expect([...el.querySelectorAll('a')].map((a) => a.textContent!.trim())).toEqual([
-      'Maio/2026',
-      'Junho/2026',
-      'Julho/2026',
-      'Agosto/2026',
-      'Setembro/2026',
-      'Outubro/2026',
-    ]);
-    const groups = [...el.querySelectorAll('optgroup')];
-    expect(groups.map((g) => g.label)).toEqual(['2026', '2025']);
-    expect([...groups[0].querySelectorAll('option')].map((o) => o.textContent!.trim())).toEqual([
-      'Abril',
-      'Março',
-      'Fevereiro · sem dados',
-      'Janeiro',
-    ]);
-    expect([...groups[1].querySelectorAll('option')].map((o) => o.value)).toEqual(['2025-12', '2025-11']);
+      expect(shown()).toEqual(['Mai/2026', 'Jun/2026', 'Jul/2026', 'Ago/2026', 'Set/2026', 'Out/2026']);
+      expect(el.querySelector('.track a.on')!.textContent!.trim()).toBe('Out/2026');
+      expect(el.querySelector('.track a.on')!.getAttribute('aria-current')).toBe('page');
+    });
+
+    it('no meio, mostra até 3 meses antes do aberto e 2 depois', () => {
+      open('2026-03');
+
+      expect(shown()).toEqual(['Dez/2025', 'Jan/2026', 'Fev/2026', 'Mar/2026', 'Abr/2026', 'Mai/2026']);
+    });
+
+    it('no primeiro mês, encosta na esquerda', () => {
+      open('2025-11');
+
+      expect(shown()).toEqual(['Nov/2025', 'Dez/2025', 'Jan/2026', 'Fev/2026', 'Mar/2026', 'Abr/2026']);
+    });
+
+    it('os meses fora da janela ficam fora do Tab', () => {
+      render();
+
+      const hidden = [...el.querySelectorAll('.track a[aria-hidden="true"]')];
+      expect(hidden.length).toBe(6);
+      expect(hidden.every((a) => a.getAttribute('tabindex') === '-1')).toBe(true);
+    });
+
+    it('cada mês leva à rota dele', () => {
+      render();
+
+      expect(el.querySelector('.track a.on')!.getAttribute('href')).toBe('/mes/2026-10');
+    });
+
+    it('os pontos de cobertura ficam nos meses: cheio sem dados, vazado parcial', () => {
+      open('2026-03');
+
+      const links = [...el.querySelectorAll('.track a')];
+      const fev = links.find((a) => a.textContent!.includes('Fev/2026'))!;
+      const out = links.find((a) => a.textContent!.includes('Out/2026'))!;
+      const jan = links.find((a) => a.textContent!.includes('Jan/2026'))!;
+      expect(fev.querySelector('.dot:not(.partial)')!.getAttribute('title')).toBe('Sem dados do banco');
+      expect(out.querySelector('.dot.partial')).not.toBeNull();
+      expect(jan.querySelector('.dot')).toBeNull();
+    });
+
+    it('com até 6 meses, todos à vista', () => {
+      render(MONTHS.slice(-4));
+
+      expect(shown()).toEqual(['Jul/2026', 'Ago/2026', 'Set/2026', 'Out/2026']);
+    });
+
+    it('com um mês só, não aparece', () => {
+      render(MONTHS.slice(-1));
+
+      expect(el.querySelector('.switcher')).toBeNull();
+    });
+
+    it('em Tendências, leva o "até" antes', () => {
+      fixture.componentInstance.prefix.set('até');
+      render();
+
+      expect(el.querySelector('.prefix')!.textContent!.trim()).toBe('até');
+    });
   });
 
-  it('escolher um mês anterior leva a ele', () => {
-    render();
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+  describe('as setas', () => {
+    it('andam um mês para trás e para a frente', () => {
+      open('2026-03');
 
-    const select = el.querySelector('select')!;
-    select.value = '2025-12';
-    select.dispatchEvent(new Event('change'));
+      button('Mês anterior').click();
+      expect(navigate).toHaveBeenLastCalledWith(['/mes', '2026-02']);
+      button('Próximo mês').click();
+      expect(navigate).toHaveBeenLastCalledWith(['/mes', '2026-04']);
+    });
 
-    expect(navigate).toHaveBeenCalledWith(['/mes', '2025-12']);
+    it('no último mês, a seguinte fica desabilitada', () => {
+      render();
+
+      expect(button('Próximo mês').disabled).toBe(true);
+      expect(button('Mês anterior').disabled).toBe(false);
+    });
+
+    it('no primeiro mês, a anterior fica desabilitada', () => {
+      open('2025-11');
+
+      expect(button('Mês anterior').disabled).toBe(true);
+      expect(button('Próximo mês').disabled).toBe(false);
+    });
   });
 
-  it('no mês anterior aberto, a lista mostra ele', () => {
-    fixture.componentInstance.current.set('2026-01');
-    render();
+  describe('o teclado', () => {
+    it('← e → andam um mês', () => {
+      open('2026-03');
 
-    expect(el.querySelector('select')!.value).toBe('2026-01');
-    expect(el.querySelector('a.on')).toBeNull();
+      press('ArrowLeft');
+      expect(navigate).toHaveBeenLastCalledWith(['/mes', '2026-02']);
+      press('ArrowRight');
+      expect(navigate).toHaveBeenLastCalledWith(['/mes', '2026-04']);
+    });
+
+    it('PageUp e PageDown andam um ano, presos às pontas', () => {
+      open('2026-03');
+
+      press('PageDown');
+      expect(navigate).toHaveBeenLastCalledWith(['/mes', '2026-10']);
+      press('PageUp');
+      expect(navigate).toHaveBeenLastCalledWith(['/mes', '2025-11']);
+    });
+
+    it('Home e End vão ao primeiro e ao último mês', () => {
+      open('2026-03');
+
+      press('Home');
+      expect(navigate).toHaveBeenLastCalledWith(['/mes', '2025-11']);
+      press('End');
+      expect(navigate).toHaveBeenLastCalledWith(['/mes', '2026-10']);
+    });
+
+    it('na ponta, não navega', () => {
+      render();
+
+      press('ArrowRight');
+      expect(navigate).not.toHaveBeenCalled();
+    });
   });
 
-  it('com até 6 meses, só os botões', () => {
-    render(MONTHS.slice(-4));
+  describe('a grade do ano', () => {
+    it('o calendário abre a grade no ano do mês aberto, com o aberto ligado e a cobertura', () => {
+      render();
 
-    expect(el.querySelectorAll('a').length).toBe(4);
-    expect(el.querySelector('select')).toBeNull();
+      button('Escolher mês').click();
+      fixture.detectChanges();
+
+      expect(button('Escolher mês').getAttribute('aria-expanded')).toBe('true');
+      expect(el.querySelector('.year-title')!.textContent!.trim()).toBe('2026');
+      expect(cells().map((c) => c.textContent!.trim())).toEqual(['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez']);
+      expect(cells().filter((c) => c.disabled).map((c) => c.textContent!.trim())).toEqual(['Nov', 'Dez']);
+      expect(cells()[1].getAttribute('aria-label')).toBe('Fevereiro/2026, sem dados');
+      expect(cells()[9].getAttribute('aria-label')).toBe('Outubro/2026, parcial');
+      expect(cells()[9].classList).toContain('on');
+      expect(button('Próximo ano').disabled).toBe(true);
+    });
+
+    it('troca de ano e chega a qualquer mês com dado', () => {
+      render();
+      button('Escolher mês').click();
+      fixture.detectChanges();
+
+      button('Ano anterior').click();
+      fixture.detectChanges();
+
+      expect(el.querySelector('.year-title')!.textContent!.trim()).toBe('2025');
+      expect(cells().filter((c) => !c.disabled).map((c) => c.textContent!.trim())).toEqual(['Nov', 'Dez']);
+      expect(button('Ano anterior').disabled).toBe(true);
+
+      cells()[11].click();
+      fixture.detectChanges();
+
+      expect(navigate).toHaveBeenLastCalledWith(['/mes', '2025-12']);
+      expect(el.querySelector('.grid-pop')).toBeNull();
+    });
+
+    it('"Último mês" volta ao presente', () => {
+      open('2025-12');
+      button('Escolher mês').click();
+      fixture.detectChanges();
+
+      const last = el.querySelector<HTMLButtonElement>('.foot .link-btn')!;
+      expect(last.textContent!.trim()).toBe('Último mês · Out/2026');
+      last.click();
+
+      expect(navigate).toHaveBeenLastCalledWith(['/mes', '2026-10']);
+    });
+
+    it('Esc fecha a grade', () => {
+      render();
+      button('Escolher mês').click();
+      fixture.detectChanges();
+
+      press('Escape', cells()[0]);
+
+      expect(el.querySelector('.grid-pop')).toBeNull();
+      expect(button('Escolher mês').getAttribute('aria-expanded')).toBe('false');
+    });
   });
 });

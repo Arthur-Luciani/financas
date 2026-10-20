@@ -1,145 +1,490 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { Component, ElementRef, OnDestroy, afterNextRender, computed, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
 import { CoverageLevel } from '../api/types';
 import { OverviewStore } from '../overview/overview-store';
-import { capitalize, formatPeriod, monthName } from './format';
+import { formatPeriod, formatShortPeriod, shortMonthName } from './format';
 
-/** Quantos meses viram botao; os anteriores ficam na lista. */
-const RECENT = 6;
+/** Largura de um mês na tira: "Ago/2026" no computador; "Ago" com o ano embaixo no celular. */
+const ITEM = 84;
+const ITEM_COMPACT = 58;
+const GAP = 4;
+/** As duas setas e o calendário, com os espaços entre eles e o recheio da tira. */
+const CONTROLS = 3 * 34 + 4 * GAP + 6;
+/** Meses visíveis no computador, conforme a largura; no celular, sempre o mínimo. */
+const MAX_VISIBLE = 6;
+const MIN_VISIBLE = 3;
+/** O mesmo corte do resto do app para o celular. */
+const PHONE = '(max-width: 760px)';
 
-/** Os meses de um ano na lista dos anteriores. */
-interface OlderYear {
-  year: string;
-  months: { period: string; coverage: CoverageLevel }[];
-}
+/** Passos do teclado, em meses. */
+const STEPS: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, PageUp: -12, PageDown: 12 };
+
+const MONTHS_OF_YEAR = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'];
 
 /**
  * Seletor dos meses com dados (sem cobertura, ponto cheio; parcial, ponto vazado), para as telas
- * por mes: os ultimos {@link RECENT} viram botoes, e os anteriores ficam numa lista por ano, para
- * chegar a qualquer mes. Cada mes leva a `<base>/<mes>` (ex.: /mes/2026-08, /transacoes/2026-08).
+ * por mês (#144): uma tira de meses com setas, que anda um mês por vez e desliza mantendo o mês
+ * aberto à vista (até 6 no computador, 3 no celular), e um calendário que abre a grade do ano para
+ * ir longe. Cada mês leva a `<base>/<mes>` (ex.: /mes/2026-08, /transacoes/2026-08). Com o foco no
+ * seletor, ← → andam um mês, PageUp e PageDown um ano, Home e End vão ao primeiro e ao último mês.
  */
 @Component({
   selector: 'app-month-switcher',
-  imports: [RouterLink],
+  imports: [NgTemplateOutlet, RouterLink],
+  host: { '[class.compact]': 'compact()' },
   template: `
     @if (all().length > 1) {
-      <nav class="months">
-        @for (m of months(); track m.period) {
-          <a [routerLink]="[base(), m.period]" [class.on]="m.period === current()">
-            @if (m.coverage === 'NONE') {
-              <span class="missing-dot" title="Sem dados do banco"></span>
-            } @else if (m.coverage === 'PARTIAL') {
-              <span class="missing-dot partial" title="Só parte do mês conferida com o banco"></span>
-            }
-            {{ label(m.period) }}
-          </a>
+      <div class="switcher" (keydown)="onKey($event)">
+        @if (prefix()) {
+          <span class="prefix">{{ prefix() }}</span>
         }
-        @if (older().length > 0) {
-          <select class="select small older" aria-label="Meses anteriores" (change)="go($any($event.target).value)">
-            <option value="" [selected]="olderCurrent() === ''">Anteriores…</option>
-            @for (g of older(); track g.year) {
-              <optgroup [label]="g.year">
-                @for (m of g.months; track m.period) {
-                  <option [value]="m.period" [selected]="m.period === olderCurrent()">{{ olderLabel(m) }}</option>
+        <button class="icon-btn arrow" aria-label="Mês anterior" title="Mês anterior" [disabled]="anchor() <= 0" (click)="go(anchor() - 1)">
+          ‹
+        </button>
+        <nav class="viewport" aria-label="Meses" [style.width.px]="viewportWidth()">
+          <div class="track" [style.transform]="'translateX(' + -shift() + 'px)'">
+            @for (m of items(); track m.period) {
+              <a
+                [routerLink]="[base(), m.period]"
+                [class.on]="m.on"
+                [attr.aria-current]="m.on ? 'page' : null"
+                [attr.tabindex]="m.shown ? null : -1"
+                [attr.aria-hidden]="m.shown ? null : 'true'"
+              >
+                <span class="name">
+                  <ng-container *ngTemplateOutlet="dot; context: { $implicit: m.coverage }" />
+                  {{ compact() ? m.short : m.label }}
+                </span>
+                @if (compact()) {
+                  <span class="year">{{ m.year }}</span>
                 }
-              </optgroup>
+              </a>
             }
-          </select>
+          </div>
+        </nav>
+        <button
+          class="icon-btn arrow"
+          aria-label="Próximo mês"
+          title="Próximo mês"
+          [disabled]="anchor() >= all().length - 1"
+          (click)="go(anchor() + 1)"
+        >
+          ›
+        </button>
+        <button
+          class="icon-btn arrow calendar"
+          aria-label="Escolher mês"
+          title="Escolher mês"
+          aria-haspopup="dialog"
+          [attr.aria-expanded]="gridOpen()"
+          (click)="toggleGrid()"
+        >
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4" /></svg>
+        </button>
+
+        @if (gridOpen()) {
+          <div class="catcher" (click)="closeGrid()"></div>
+          <div class="grid-pop" role="dialog" aria-label="Escolher mês" animate.enter="anim-drop-in" animate.leave="anim-drop-out">
+            <div class="year-row">
+              <button class="icon-btn arrow" aria-label="Ano anterior" title="Ano anterior" [disabled]="gridYear() <= firstYear()" (click)="gridYear.set(gridYear() - 1)">
+                ‹
+              </button>
+              <span class="year-title">{{ gridYear() }}</span>
+              <button class="icon-btn arrow" aria-label="Próximo ano" title="Próximo ano" [disabled]="gridYear() >= lastYear()" (click)="gridYear.set(gridYear() + 1)">
+                ›
+              </button>
+            </div>
+            <div class="grid">
+              @for (c of cells(); track c.period) {
+                <button [class.on]="c.on" [disabled]="c.index < 0" [attr.aria-current]="c.on ? 'page' : null" [attr.aria-label]="c.aria" (click)="pick(c.index)">
+                  <ng-container *ngTemplateOutlet="dot; context: { $implicit: c.coverage }" />
+                  {{ c.label }}
+                </button>
+              }
+            </div>
+            <div class="foot">
+              <span class="legend">
+                <span><span class="dot"></span>sem dados</span>
+                <span><span class="dot partial"></span>parcial</span>
+              </span>
+              <button class="link-btn" [disabled]="anchor() === all().length - 1" (click)="pick(all().length - 1)">Último mês · {{ lastLabel() }}</button>
+            </div>
+          </div>
         }
-      </nav>
+      </div>
     }
+
+    <ng-template #dot let-coverage>
+      @if (coverage === 'NONE') {
+        <span class="dot" title="Sem dados do banco"></span>
+      } @else if (coverage === 'PARTIAL') {
+        <span class="dot partial" title="Só parte do mês conferida com o banco"></span>
+      }
+    </ng-template>
   `,
   styles: `
-    .months {
+    :host {
       display: flex;
-      gap: 4px;
-      background: var(--track);
-      padding: 4px;
-      border-radius: var(--radius);
-      flex-wrap: wrap;
+      justify-content: flex-end;
+      flex: 1 1 auto;
+      min-width: 0;
     }
-    a {
+    :host(.compact) {
+      justify-content: center;
+    }
+    .switcher {
+      position: relative;
       display: flex;
       align-items: center;
-      gap: 7px;
+      gap: 4px;
+    }
+    .prefix {
+      font-size: 13px;
+      color: var(--ink-soft);
+      margin-right: 4px;
+    }
+    .arrow {
+      min-width: 34px;
+      min-height: 34px;
+      font-size: 18px;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    :host(.compact) .arrow {
+      min-width: 44px;
+      min-height: 44px;
+      font-size: 20px;
+    }
+    .calendar svg {
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.5;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .viewport {
+      overflow: hidden;
+      background: var(--track);
+      padding: 3px;
       border-radius: var(--radius);
-      padding: 8px 14px;
-      font-size: 14px;
+    }
+    .track {
+      display: flex;
+      gap: ${GAP}px;
+      transition: transform var(--dur-slow) var(--ease);
+    }
+    .track a,
+    .grid button {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      border: 0;
+      border-radius: var(--radius);
+      background: transparent;
+      font: inherit;
+      font-size: var(--text-sm);
       font-weight: 600;
       color: var(--ink-soft);
-      transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease);
       text-decoration: none;
+      white-space: nowrap;
+      cursor: pointer;
+      transition:
+        background-color var(--dur) var(--ease),
+        color var(--dur) var(--ease),
+        box-shadow var(--dur) var(--ease);
     }
-    a:hover {
+    .track a {
+      flex: 0 0 ${ITEM}px;
+      box-sizing: border-box;
+      flex-direction: column;
+      gap: 1px;
+      height: 30px;
+    }
+    :host(.compact) .track a {
+      flex-basis: ${ITEM_COMPACT}px;
+      height: 44px;
+    }
+    .track a:hover,
+    .grid button:hover:not(:disabled) {
       color: var(--ink);
     }
-    a.on {
+    .track a.on,
+    .grid button.on {
       background: var(--surface);
       color: var(--ink);
       box-shadow: 0 1px 3px rgba(36, 28, 25, 0.1);
     }
-    .missing-dot {
+    .name {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .year {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--ink-muted);
+    }
+    .dot {
       width: 6px;
       height: 6px;
+      box-sizing: border-box;
       border-radius: 50%;
       background: var(--warn-dot);
     }
-    .older {
-      align-self: center;
-      width: auto;
-      margin-left: 4px;
-    }
-    .missing-dot.partial {
+    .dot.partial {
       background: transparent;
       border: 1.5px solid var(--warn-dot);
     }
+    /* pega o clique fora da grade, sem escurecer a tela */
+    .catcher {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+    }
+    .grid-pop {
+      position: absolute;
+      top: calc(100% + 6px);
+      right: 0;
+      z-index: 21;
+      width: 320px;
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 12px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-pop);
+    }
+    :host(.compact) .grid-pop {
+      left: 0;
+      width: auto;
+    }
+    .year-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .year-title {
+      font-family: var(--font-serif);
+      font-size: 18px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 4px;
+      padding: 4px;
+      background: var(--track);
+      border-radius: var(--radius);
+    }
+    .grid button {
+      height: 34px;
+      padding: 0;
+    }
+    :host(.compact) .grid button {
+      height: 44px;
+    }
+    .grid button:disabled {
+      color: var(--ink-disabled);
+      cursor: default;
+    }
+    .foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      border-top: 1px solid var(--line);
+      padding-top: 10px;
+    }
+    .legend {
+      display: flex;
+      gap: 12px;
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+    .legend > span {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
   `,
 })
-export class MonthSwitcher {
+export class MonthSwitcher implements OnDestroy {
   private readonly overview = inject(OverviewStore);
   private readonly router = inject(Router);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   /** rota base ("/mes", "/transacoes") */
   readonly base = input.required<string>();
   /** mes selecionado ("2026-08") */
   readonly current = input<string | null>(null);
+  /** antes da tira (em Tendências, "até": o mês é o fim da janela) */
+  readonly prefix = input('');
 
   /** todos os meses (com e sem cobertura), em ordem */
   protected readonly all = computed(() => this.overview.overview()?.months ?? []);
 
-  /** os ultimos meses, em botoes */
-  protected readonly months = computed(() => this.all().slice(-RECENT));
+  /** o celular: 3 meses, com o ano embaixo */
+  protected readonly compact = signal(false);
+  /** quantos meses cabem na largura (no celular, sempre o mínimo) */
+  private readonly fits = signal(MAX_VISIBLE);
+  protected readonly visible = computed(() => Math.min(this.compact() ? MIN_VISIBLE : this.fits(), this.all().length));
 
-  /** os anteriores, do mais novo ao mais antigo, por ano */
-  protected readonly older = computed(() => {
-    const years: OlderYear[] = [];
-    for (const m of this.all().slice(0, -RECENT).reverse()) {
-      const year = m.period.slice(0, 4);
-      if (years.at(-1)?.year !== year) {
-        years.push({ year, months: [] });
-      }
-      years.at(-1)!.months.push(m);
-    }
-    return years;
+  /** o mês aberto na lista; fora dela, o último (a tira encosta na direita, sem mês ligado) */
+  private readonly index = computed(() => this.all().findIndex((m) => m.period === this.current()));
+  protected readonly anchor = computed(() => (this.index() < 0 ? this.all().length - 1 : this.index()));
+
+  /** o primeiro mês da janela: o aberto com até metade da janela antes dele, encostando nas pontas */
+  private readonly start = computed(() => {
+    const n = this.visible();
+    const before = Math.ceil((n - 1) / 2);
+    return Math.max(0, Math.min(this.all().length - n, this.anchor() - before));
   });
+  private readonly itemWidth = computed(() => (this.compact() ? ITEM_COMPACT : ITEM));
+  protected readonly viewportWidth = computed(() => this.visible() * this.itemWidth() + (this.visible() - 1) * GAP);
+  protected readonly shift = computed(() => this.start() * (this.itemWidth() + GAP));
 
-  /** o mes aberto, se for um dos anteriores; vazio se nao */
-  protected readonly olderCurrent = computed(() => {
+  protected readonly items = computed(() => {
+    const start = this.start();
+    const end = start + this.visible();
     const current = this.current();
-    return this.older().some((g) => g.months.some((m) => m.period === current)) ? current! : '';
+    return this.all().map((m, i) => ({
+      period: m.period,
+      coverage: m.coverage,
+      label: formatShortPeriod(m.period),
+      short: shortMonthName(m.period),
+      year: m.period.slice(0, 4),
+      on: m.period === current,
+      shown: i >= start && i < end,
+    }));
   });
 
-  protected readonly label = formatPeriod;
+  protected readonly gridOpen = signal(false);
+  protected readonly gridYear = signal(0);
+  protected readonly firstYear = computed(() => Number(this.all()[0]?.period.slice(0, 4)));
+  protected readonly lastYear = computed(() => Number(this.all().at(-1)?.period.slice(0, 4)));
+  protected readonly lastLabel = computed(() => {
+    const last = this.all().at(-1);
+    return last ? formatShortPeriod(last.period) : '';
+  });
 
-  protected olderLabel(m: { period: string; coverage: CoverageLevel }): string {
-    const name = capitalize(monthName(m.period));
-    return m.coverage === 'NONE' ? `${name} · sem dados` : m.coverage === 'PARTIAL' ? `${name} · parcial` : name;
+  /** os 12 meses do ano aberto na grade; os sem dado ficam desabilitados (índice -1) */
+  protected readonly cells = computed(() => {
+    const year = this.gridYear();
+    const all = this.all();
+    const current = this.current();
+    return MONTHS_OF_YEAR.map((mm) => {
+      const period = `${year}-${mm}`;
+      const index = all.findIndex((m) => m.period === period);
+      const coverage: CoverageLevel | null = index < 0 ? null : all[index].coverage;
+      const name = formatPeriod(period);
+      return {
+        period,
+        index,
+        coverage,
+        label: shortMonthName(period),
+        on: period === current,
+        aria: coverage === 'NONE' ? `${name}, sem dados` : coverage === 'PARTIAL' ? `${name}, parcial` : name,
+      };
+    });
+  });
+
+  private observer: ResizeObserver | null = null;
+  private phone: MediaQueryList | null = null;
+  private readonly onPhoneChange = (e: MediaQueryListEvent) => this.compact.set(e.matches);
+
+  constructor() {
+    afterNextRender(() => {
+      this.phone = typeof window.matchMedia === 'function' ? window.matchMedia(PHONE) : null;
+      this.compact.set(this.phone?.matches ?? false);
+      this.phone?.addEventListener('change', this.onPhoneChange);
+      if (typeof ResizeObserver !== 'undefined') {
+        this.observer = new ResizeObserver(([entry]) => this.measure(entry.contentRect.width));
+        this.observer.observe(this.host.nativeElement);
+      }
+    });
   }
 
-  protected go(period: string): void {
-    if (period) {
-      void this.router.navigate([this.base(), period]);
+  ngOnDestroy(): void {
+    this.observer?.disconnect();
+    this.phone?.removeEventListener('change', this.onPhoneChange);
+  }
+
+  /** Quantos meses cabem na largura do seletor, entre 3 e 6. */
+  private measure(width: number): void {
+    const fit = Math.floor((width - CONTROLS - this.prefixWidth() + GAP) / (ITEM + GAP));
+    this.fits.set(Math.max(MIN_VISIBLE, Math.min(MAX_VISIBLE, fit)));
+  }
+
+  private prefixWidth(): number {
+    return this.host.nativeElement.querySelector<HTMLElement>('.prefix')?.offsetWidth ?? 0;
+  }
+
+  /** Vai ao mês de índice `i` (preso às pontas). */
+  protected go(i: number, focusStrip = false): void {
+    const all = this.all();
+    const target = all[Math.max(0, Math.min(all.length - 1, i))];
+    if (!target || target.period === this.current()) {
+      return;
     }
+    if (this.gridOpen()) {
+      this.gridYear.set(Number(target.period.slice(0, 4)));
+    }
+    const host = this.host.nativeElement;
+    const hadFocus = host.contains(document.activeElement);
+    void this.router.navigate([this.base(), target.period]).then(() =>
+      setTimeout(() => {
+        // o foco acompanha o mês aberto quando estava na tira, ou quando a seta com o foco ficou
+        // desabilitada na ponta (botão desabilitado não recebe tecla, e o teclado pararia); sem
+        // rolar a tira, que desliza sozinha
+        const active = document.activeElement as HTMLButtonElement | null;
+        if (focusStrip || (hadFocus && (!active || !host.contains(active) || active.disabled))) {
+          host.querySelector<HTMLElement>('.track a.on')?.focus({ preventScroll: true });
+        }
+      }),
+    );
+  }
+
+  protected pick(i: number): void {
+    if (i < 0) {
+      return;
+    }
+    this.closeGrid();
+    this.go(i);
+  }
+
+  protected toggleGrid(): void {
+    if (this.gridOpen()) {
+      this.closeGrid();
+      return;
+    }
+    const period = this.all()[this.anchor()]?.period;
+    this.gridYear.set(Number(period?.slice(0, 4)));
+    this.gridOpen.set(true);
+  }
+
+  protected closeGrid(): void {
+    this.gridOpen.set(false);
+  }
+
+  protected onKey(e: KeyboardEvent): void {
+    if (e.key === 'Escape' && this.gridOpen()) {
+      e.preventDefault();
+      this.closeGrid();
+      this.host.nativeElement.querySelector<HTMLElement>('.calendar')?.focus();
+      return;
+    }
+    const target = e.key in STEPS ? this.anchor() + STEPS[e.key] : e.key === 'Home' ? 0 : e.key === 'End' ? this.all().length - 1 : null;
+    if (target === null) {
+      return;
+    }
+    e.preventDefault();
+    this.go(target, (e.target as HTMLElement).closest('.track') !== null);
   }
 }
