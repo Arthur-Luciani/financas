@@ -1,5 +1,6 @@
 package dev.financas.sources.domain.connection;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -32,6 +33,12 @@ public record Connection(Long id, SourceKind source, String externalId, Connecti
 		accounts = List.copyOf(accounts);
 	}
 
+	/**
+	 * Depois deste tempo sem o Pluggy atualizar, a fonte é dada como parada: o Meu Pluggy atualiza a cada
+	 * 24 h, mas só a pessoa consegue forçar (o item recusa o {@code PATCH}); a folga cobre um atraso.
+	 */
+	public static final Duration STALE_AFTER = Duration.ofHours(36);
+
 	/** Nova conexão com um item do Pluggy, ainda sem sincronizar. */
 	public static Connection pluggy(String itemId) {
 		return new Connection(null, SourceKind.PLUGGY, itemId, ConnectionStatus.NEW, null, null, null, List.of());
@@ -55,6 +62,18 @@ public record Connection(Long id, SourceKind source, String externalId, Connecti
 			return true;
 		}
 		return item.updatedAt() != null && (sourceUpdatedAt == null || item.updatedAt().isAfter(sourceUpdatedAt));
+	}
+
+	/**
+	 * Há quanto tempo o Pluggy não atualiza a fonte, se passou de {@link #STALE_AFTER}; nulo se está em
+	 * dia ou se o Cofre ainda não leu nenhuma atualização.
+	 */
+	public Duration stoppedFor(Instant now) {
+		if (sourceUpdatedAt == null) {
+			return null;
+		}
+		Duration since = Duration.between(sourceUpdatedAt, now);
+		return since.compareTo(STALE_AFTER) > 0 ? since : null;
 	}
 
 	/** Toma o estado que a fonte informa agora. */

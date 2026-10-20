@@ -17,6 +17,7 @@ function connection(over: Partial<Connection> = {}): Connection {
     sourceUpdatedAt: null,
     credentials: 'CONFIGURED',
     credentialsFile: '/home/ana/.financas/pluggy.properties',
+    stoppedForHours: null,
     accounts: [],
     ...over,
   };
@@ -93,6 +94,27 @@ describe('A fazer', () => {
     expect(items[0].title).toBe('Senha inválida');
     expect(items.every((i) => i.kind === 'connection')).toBe(true);
     expect(items.every((i) => i.route.join() === '/sistema' && i.fragment === 'conexao')).toBe(true);
+  });
+
+  it('a fonte parada há mais de 36 h vira um item, em dias a partir de 2; em dia, nada', () => {
+    const items = todoItems(
+      overview(),
+      [
+        connection({ id: 1, stoppedForHours: 40 }),
+        connection({ id: 2, stoppedForHours: 74 }),
+        connection({ id: 3, stoppedForHours: null }),
+        connection({ id: 4, stoppedForHours: 90, status: 'LOGIN_ERROR', statusLabel: 'erro de login' }),
+      ],
+      2026,
+    );
+
+    expect(items.map((i) => i.label)).toEqual([
+      'Conexão com erro de login',
+      'Fonte sem atualizar há 40 horas',
+      'Fonte sem atualizar há 3 dias',
+    ]);
+    expect(items.every((i) => i.route.join() === '/sistema' && i.fragment === 'conexao')).toBe(true);
+    expect(items[1].title).toContain('Meu Pluggy');
   });
 
   it('em ordem: revisar, contas paradas, divergências, conexões', () => {

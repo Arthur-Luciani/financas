@@ -200,7 +200,11 @@ fica guardado pela assinatura, fora do histórico.
   transação aponta para o lançamento de fato que gerou ou revisou.
 - **Sincronização** (ADR-0018): na subida, no "Sincronizar agora" e a cada hora (só quando o Pluggy tem
   novidade). Lê fora da transação de banco e aplica num lote `SYNC`, que não se desfaz. A primeira
-  leitura vai desde o início do histórico (`since`, ADR-0021) ou 12 meses; as outras, 30 dias.
+  leitura vai desde o início do histórico (`since`, ADR-0021) ou 12 meses; as outras, 30 dias. **Fonte
+  parada**: o Meu Pluggy atualiza o banco a cada 24 h, mas o Cofre não consegue forçar (o item recusa o
+  `PATCH`); `Connection.stoppedFor` dá há quanto tempo o Pluggy não atualiza quando passa de
+  `Connection.STALE_AFTER` (36 h), e a conexão leva isso em `stoppedForHours`. O "A fazer" e a seção
+  Conexão avisam, com o link para o Meu Pluggy (sempre visível na seção).
 - **Conciliação** (`Reconciliation`): para cada transação da fonte, novo, revisão, o mesmo ou removido.
   Casa pelo id, pelo `providerId` ou o pendente que sumiu com o efetivado mais parecido. A revisão muda
   o fato e mantém as decisões.
