@@ -10,7 +10,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import dev.financas.classification.application.Reclassifier;
 import dev.financas.classification.domain.classifier.Classifier;
-import dev.financas.classification.domain.payee.DisplayNames;
 import dev.financas.classification.domain.payee.Payee;
 import dev.financas.classification.domain.payee.PayeeIdentifier;
 import dev.financas.history.application.ChangeRecorder;
@@ -22,7 +21,7 @@ import dev.financas.ledger.domain.transaction.Transaction;
 
 /**
  * Padronizar nomes (#145): grava como apelido o nome que o banco manda todo em maiúsculas, escrito como
- * o Cofre mostra ({@link DisplayNames}), nos favorecidos que ainda não têm apelido. Quem já tem apelido
+ * o Cofre mostra ({@code DisplayNames}), nos favorecidos que ainda não têm apelido (e só quando o apelido cabe no limite). Quem já tem apelido
  * nunca é lido nem escrito. A prévia mostra o que vai mudar; o lote vai para o histórico e se desfaz.
  */
 @Component
@@ -89,8 +88,9 @@ public class StandardizePayeeNamesUseCase {
 				continue;
 			}
 			String from = reportedNameOf(payee, classifier, all);
-			if (DisplayNames.changes(from)) {
-				result.add(new Candidate(payee, from, DisplayNames.of(from)));
+			String to = EditPayeesUseCase.standardized(from);
+			if (to != null) {
+				result.add(new Candidate(payee, from, to));
 			}
 		}
 		return result;

@@ -87,6 +87,24 @@ class PayeesFlowTest extends ClassificationFlowTest {
 	}
 
 	@Test
+	void anUppercaseNameLongerThanTheNicknameLimitIsLeftOutInsteadOfFailingTheBatch() {
+		long checking = checking("Bradesco");
+		JsonNode longName = pix(checking, "-10.00", "2026-09-02",
+				"SHPP BRASIL INSTITUICAO DE PAGAMENTO E SERVICOS DE PAGAMENTOS LTDA");
+		JsonNode shortName = pix(checking, "-20.00", "2026-09-03", "PADARIA DO ZÉ LTDA");
+		long longId = createPayee(longName);
+		long shortId = createPayee(shortName);
+		clearNickname(longId);
+		clearNickname(shortId);
+
+		assertThat(list(api().get("/api/payees/standardize").ok())).singleElement()
+			.satisfies(p -> assertThat(p.get("payeeId").asLong()).isEqualTo(shortId));
+		assertThat(api().post(Map.of(), "/api/payees/standardize").ok().get("count").asInt()).isEqualTo(1);
+		assertThat(nickname(shortId)).isEqualTo("Padaria do Zé Ltda");
+		assertThat(nickname(longId)).isNull();
+	}
+
+	@Test
 	void aNewPayeeFromAnUppercaseNameStartsWithTheStandardizedNickname() {
 		long checking = checking("C6");
 		JsonNode tx = pix(checking, "-10.00", "2026-09-02", "LOJA DO JOAO");

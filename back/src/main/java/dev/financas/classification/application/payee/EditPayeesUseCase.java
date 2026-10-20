@@ -207,9 +207,16 @@ public class EditPayeesUseCase {
 		return payees.save(new Payee(null, new TreeSet<>(free), standardized(reported.name()), null, false));
 	}
 
-	/** O nome da fonte escrito como o Cofre mostra, se ele vem todo em maiúsculas; nulo se já está bom. */
-	private static String standardized(String reportedName) {
+	/**
+	 * O nome da fonte escrito como o Cofre mostra, se ele vem todo em maiúsculas; nulo se já está bom ou
+	 * se o apelido não caberia (passa de {@value Payee#MAX_NICKNAME_LENGTH} caracteres).
+	 */
+	static String standardized(String reportedName) {
 		String name = reportedName == null ? null : reportedName.strip();
-		return DisplayNames.changes(name) ? DisplayNames.of(name) : null;
+		if (!DisplayNames.changes(name)) {
+			return null;
+		}
+		String nickname = DisplayNames.of(name);
+		return nickname.length() > Payee.MAX_NICKNAME_LENGTH ? null : nickname;
 	}
 }
