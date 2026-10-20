@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.6.0](https://github.com/Arthur-Luciani/financas/compare/v1.5.0...v1.6.0) (2026-10-20)
+
+
+### Features
+
+* avisa quando o Pluggy para de atualizar a fonte e leva ao Meu Pluggy ([#80](https://github.com/Arthur-Luciani/financas/issues/80)) ([#155](https://github.com/Arthur-Luciani/financas/issues/155)) ([44a80fc](https://github.com/Arthur-Luciani/financas/commit/44a80fc8809a45a1ecefb1b9dc4337fcc946c031))
+* Início mostra só a conta, sem o ciclo da última sincronização ([#142](https://github.com/Arthur-Luciani/financas/issues/142)) ([#151](https://github.com/Arthur-Luciani/financas/issues/151)) ([9cf7094](https://github.com/Arthur-Luciani/financas/commit/9cf709486ad9bfac5ab3e77e21a592a6b2e35647))
+* nomes que o banco manda em maiúsculas passam a ser escritos direito, com apelido gravado e prévia ([#145](https://github.com/Arthur-Luciani/financas/issues/145)) ([#154](https://github.com/Arthur-Luciani/financas/issues/154)) ([c3818db](https://github.com/Arthur-Luciani/financas/commit/c3818db09326e151c1d49b20755b4d0b7adfbc88))
+* paginação de 50 em Transações, O que o Cofre aprendeu, Todas as regras e Histórico ([#143](https://github.com/Arthur-Luciani/financas/issues/143)) ([#150](https://github.com/Arthur-Luciani/financas/issues/150)) ([8a10ff8](https://github.com/Arthur-Luciani/financas/commit/8a10ff83e9d35e0f8ea8c5cb93a42763cef6f9b6))
+* seletor de meses com setas, andando pelos meses como numa paginação ([#147](https://github.com/Arthur-Luciani/financas/issues/147)) ([07c093d](https://github.com/Arthur-Luciani/financas/commit/07c093d1381fb425927467109e731ac41f78bc38))
+
+
+### Bug Fixes
+
+* Recorrentes e Tendências cabem na largura da página entre 760 e 1000px ([#146](https://github.com/Arthur-Luciani/financas/issues/146)) ([#149](https://github.com/Arthur-Luciani/financas/issues/149)) ([0d6719d](https://github.com/Arthur-Luciani/financas/commit/0d6719d25a560b7586ce8c5218afc9b423a282d6))
+* telas sem dados do banco usam o mesmo estado vazio, com o botão Conectar o banco ([#152](https://github.com/Arthur-Luciani/financas/issues/152)) ([#153](https://github.com/Arthur-Luciani/financas/issues/153)) ([1490f86](https://github.com/Arthur-Luciani/financas/commit/1490f868fddffe3f3657d418d5fab2bc4f618e3c))
+
 ## [1.5.0](https://github.com/Arthur-Luciani/financas/compare/v1.4.0...v1.5.0) (2026-10-19)
 
 
