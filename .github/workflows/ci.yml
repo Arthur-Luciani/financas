@@ -152,6 +152,8 @@ jobs:
         working-directory: back
         run: mvn -B package -DskipTests
       - name: O que o ambiente tem
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: node tools/comprovar-pr.mjs checar
       - name: Subir a demonstração e capturar
         run: |
