@@ -23,6 +23,21 @@ public class GetHistoryUseCase {
 		return history.recent(Math.max(1, Math.min(limit, MAX_LIMIT)));
 	}
 
+	/** Uma página do histórico, com o total de lotes (até {@code upTo}, se dado). */
+	public HistoryPage page(int offset, int limit, Long upTo) {
+		List<ChangeHistory.BatchSummary> newest = history.page(0, 1, upTo);
+		return new HistoryPage(history.count(upTo), newest.isEmpty() ? null : newest.getFirst().id(),
+				history.page(Math.max(0, offset), Math.max(1, Math.min(limit, MAX_LIMIT)), upTo));
+	}
+
+	/**
+	 * @param total   quantos lotes há (até {@code upTo}, se dado)
+	 * @param newest  o lote mais novo considerado, para quem pagina fixar o {@code upTo}; nulo sem lotes
+	 * @param batches só a página
+	 */
+	public record HistoryPage(int total, Long newest, List<ChangeHistory.BatchSummary> batches) {
+	}
+
 	/** Os lotes que mexeram no agregado, do mais novo para o mais velho. */
 	public List<ChangeHistory.BatchSummary> of(String type, long id) {
 		return history.touching(new AggregateKey(type, id));

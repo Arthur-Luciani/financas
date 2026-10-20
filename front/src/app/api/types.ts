@@ -163,6 +163,15 @@ export interface Batch {
   undoable: boolean;
 }
 
+/** Uma página do histórico (`GET /api/history`). */
+export interface BatchPage {
+  /** quantos lotes há (até o `upTo` pedido) */
+  total: number;
+  /** o lote mais novo considerado; nulo sem lotes */
+  newest: number | null;
+  batches: Batch[];
+}
+
 /** O erro da API: `{code, message}`; no conflito de desfazer, os lotes que ainda têm efeito. */
 export interface ApiError {
   code: 'INVALID' | 'NOT_FOUND' | 'CONFLICT' | 'UNDO_CONFLICT' | 'SOURCE' | 'INTERNAL' | 'HOST_NOT_ALLOWED';

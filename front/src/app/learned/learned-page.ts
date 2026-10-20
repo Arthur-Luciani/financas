@@ -12,10 +12,12 @@ import { PayeeOption, RuleSaved, payeeOptionsOf } from '../rule/rule-editor';
 import { RuleForm, emptyForm } from '../rule/rule-form';
 import { RuleList } from '../rule/rule-list';
 import { maskAmounts } from '../shared/format';
+import { clampPage, pageCount, pageSlice, resetPageOnChange, urlPage, PAGE_SIZE } from '../shared/pagination';
 import { ChipOption, Chips } from '../shared/ui/chips';
 import { EmptyState } from '../shared/ui/empty-state';
 import { Money } from '../shared/ui/money';
 import { PageHeader } from '../shared/ui/page-header';
+import { Pagination } from '../shared/ui/pagination';
 import { SearchField } from '../shared/ui/search-field';
 import { Skeleton } from '../shared/ui/skeleton';
 import { Tag } from '../shared/ui/tag';
@@ -62,7 +64,7 @@ const IDENTIFIER_LABELS: Record<PayeeIdentifier['kind'], string> = {
  */
 @Component({
   selector: 'app-learned-page',
-  imports: [RouterLink, PageHeader, SearchField, Chips, EmptyState, Tag, Tip, Money, Skeleton, RuleList],
+  imports: [RouterLink, PageHeader, Pagination, SearchField, Chips, EmptyState, Tag, Tip, Money, Skeleton, RuleList],
   templateUrl: './learned-page.html',
   styleUrl: './learned-page.css',
 })
@@ -124,6 +126,11 @@ export class LearnedPage {
     this.entries().filter((e) => matchesFilter(e, this.filter()) && matchesQuery(e, this.query(), this.categoryOf(e))),
   );
 
+  private readonly url = urlPage();
+  /** A página aberta (`?pagina=`), limitada ao que existe. */
+  protected readonly page = computed(() => clampPage(this.url.page(), pageCount(this.rows().length)));
+  protected readonly pageRows = computed(() => pageSlice(this.rows(), this.page()));
+
   /** As regras gerais aparecem com Todos e Com regra, e na busca quando alguma delas bate. */
   protected readonly showGeneral = computed(() => {
     const general = this.groups().general;
@@ -134,8 +141,12 @@ export class LearnedPage {
     return !q || general.some((r) => maskAmounts(r.label).toLowerCase().includes(q));
   });
 
+  /** As regras gerais ficam no topo, só na primeira página. */
+  protected readonly generalShown = computed(() => this.showGeneral() && this.page() === 1);
+
   constructor() {
     this.accounts.ensureLoaded();
+    resetPageOnChange(this.url, () => this.filter() + '|' + this.query());
     this.route.queryParamMap.subscribe((params) => {
       const id = params.get('favorecido');
       this.wanted.set(id === null ? null : Number(id));
@@ -147,11 +158,19 @@ export class LearnedPage {
       if (!e) return;
       untracked(() => {
         this.wanted.set(null);
+        // cai na página onde o favorecido está
+        const index = this.rows().indexOf(e);
+        if (index >= 0 && Math.floor(index / PAGE_SIZE) + 1 !== this.page()) this.url.go(Math.floor(index / PAGE_SIZE) + 1);
         if (this.openKey() !== this.keyOf(e)) this.toggle(e);
         setTimeout(() => document.getElementById(this.anchorOf(e))?.scrollIntoView?.({ block: 'start' }));
       });
     });
     this.load();
+  }
+
+  protected goTo(page: number): void {
+    this.url.go(page);
+    window.scrollTo?.({ top: 0 });
   }
 
   protected keyOf(e: PayeeEntry): string {

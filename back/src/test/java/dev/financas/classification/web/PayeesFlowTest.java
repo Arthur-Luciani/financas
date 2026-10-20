@@ -40,7 +40,7 @@ class PayeesFlowTest extends ClassificationFlowTest {
 		api().put(changes, "/api/payees/{id}", rosana).ok();
 		assertThat(counterAccount(transaction(full.get("id").asLong()))).isEqualTo(people);
 
-		undo(api().get("/api/history?limit=1").ok().get(0).get("id").asLong()).ok();
+		undo(api().get("/api/history?limit=1").ok().get("batches").get(0).get("id").asLong()).ok();
 		undo(merged.get("batchId").asLong()).ok();
 
 		assertThat(payees().stream().filter(p -> !p.get("id").isNull()).map(p -> p.get("id").asLong()))

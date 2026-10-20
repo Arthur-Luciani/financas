@@ -108,7 +108,7 @@ class DemoFlowTest extends DemoFlowBase {
 		assertThat(cycle.get("arrived").asInt()).isGreaterThan(250);
 		assertThat(cycle.get("missing").asInt()).isEqualTo(queue("2026-10").size() + queue("2026-09").size());
 
-		List<String> causes = list(get("/api/history")).stream().map(batch -> batch.get("cause").asString()).toList();
+		List<String> causes = list(get("/api/history").get("batches")).stream().map(batch -> batch.get("cause").asString()).toList();
 		assertThat(causes).contains("SYNC", "DEMO", "TRANSACTION");
 		assertThat(batchOf("DEMO").get("summary").asString()).isEqualTo("Dados da demonstração");
 		assertThat(get("/api/rules")).hasSizeGreaterThanOrEqualTo(5);
@@ -153,11 +153,26 @@ class DemoFlowTest extends DemoFlowBase {
 	@Order(8)
 	void syncingAgainChangesNothing() {
 		JsonNode month = get("/api/month/{period}", "2026-10");
-		int batches = get("/api/history").size();
+		int batches = get("/api/history").get("total").asInt();
 
 		post("/api/connections/{id}/sync", get("/api/connections").get(0).get("id").asLong());
 
 		assertThat(get("/api/month/{period}", "2026-10")).isEqualTo(month);
-		assertThat(get("/api/history")).as("sem novidade, nenhum lote novo").hasSize(batches);
+		assertThat(get("/api/history").get("total").asInt()).as("sem novidade, nenhum lote novo").isEqualTo(batches);
+	}
+
+	@Test
+	@Order(9)
+	void theHistoryIsPagedAndOldBatchesStayReachable() {
+		JsonNode first = get("/api/history?limit=2");
+		int total = first.get("total").asInt();
+		assertThat(total).isGreaterThan(2);
+		assertThat(first.get("batches")).hasSize(2);
+		long newest = first.get("batches").get(0).get("id").asLong();
+
+		JsonNode last = get("/api/history?limit=2&offset={offset}&upTo={upTo}", total - 1, newest);
+		assertThat(last.get("total").asInt()).isEqualTo(total);
+		assertThat(last.get("batches")).hasSize(1);
+		assertThat(last.get("batches").get(0).get("id").asLong()).isLessThan(newest);
 	}
 }

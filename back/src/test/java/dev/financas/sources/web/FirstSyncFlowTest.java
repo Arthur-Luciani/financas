@@ -80,7 +80,7 @@ class FirstSyncFlowTest extends SourcesFlowTest {
 
 		// a sincronização é fato: fica no histórico e não se desfaz
 		long batchId = result.get("batchId").asLong();
-		JsonNode batch = list(api().get("/api/history").ok()).stream()
+		JsonNode batch = list(api().get("/api/history").ok().get("batches")).stream()
 			.filter(b -> b.get("id").asLong() == batchId)
 			.findFirst()
 			.orElseThrow();

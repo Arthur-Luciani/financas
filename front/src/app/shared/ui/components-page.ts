@@ -4,6 +4,7 @@ import { ChipOption, Chips } from './chips';
 import { EmptyState } from './empty-state';
 import { Money } from './money';
 import { PageHeader } from './page-header';
+import { Pagination } from './pagination';
 import { SearchField } from './search-field';
 import { SegmentOption, Segmented } from './segmented';
 import { Tag, TagTone } from './tag';
@@ -17,7 +18,7 @@ import { Skeleton } from './skeleton';
  */
 @Component({
   selector: 'app-components-page',
-  imports: [PageHeader, Chips, Segmented, Tag, Money, SearchField, Tip, EmptyState, PrivacyToggle, Skeleton],
+  imports: [PageHeader, Pagination, Chips, Segmented, Tag, Money, SearchField, Tip, EmptyState, PrivacyToggle, Skeleton],
   templateUrl: './components-page.html',
   styleUrl: './components-page.css',
 })
@@ -74,6 +75,7 @@ export class ComponentsPage {
     { id: 'rule', label: 'Sempre para Pessoa A' },
   ];
   protected readonly solid = signal('only');
+  protected readonly pageDemo = signal(4);
 
   protected readonly query = signal('');
   protected readonly toggleOn = signal(true);

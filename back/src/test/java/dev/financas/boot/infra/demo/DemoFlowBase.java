@@ -79,7 +79,7 @@ abstract class DemoFlowBase {
 	}
 
 	JsonNode batchOf(String cause) {
-		return list(get("/api/history?limit=200")).stream()
+		return list(get("/api/history?limit=200").get("batches")).stream()
 			.filter(batch -> batch.get("cause").asString().equals(cause))
 			.findFirst()
 			.orElseThrow();

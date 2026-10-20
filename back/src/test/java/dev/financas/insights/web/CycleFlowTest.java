@@ -58,7 +58,7 @@ class CycleFlowTest extends SourcesFlowTest {
 		assertThat(arrived).as("as 11 transações das fixtures").isEqualTo(11).isEqualTo(classified + left);
 		assertThat(classified).as("os dois débitos, pela regra").isGreaterThanOrEqualTo(2);
 		assertThat(synced.get("missing").asInt()).isEqualTo(left).isEqualTo(reviewQueue().size());
-		JsonNode batch = list(api().get("/api/history").ok()).stream()
+		JsonNode batch = list(api().get("/api/history").ok().get("batches")).stream()
 			.filter(b -> b.get("id").asLong() == synced.get("batchId").asLong())
 			.findFirst()
 			.orElseThrow();

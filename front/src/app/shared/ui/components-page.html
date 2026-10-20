@@ -95,6 +95,13 @@
   </section>
 
   <section>
+    <div class="section-title">Paginação · app-pagination</div>
+    <div class="card">
+      <app-pagination [total]="450" [page]="pageDemo()" (pageChange)="pageDemo.set($event)" />
+    </div>
+  </section>
+
+  <section>
     <div class="section-title">Etiquetas · app-tag</div>
     <div class="card row-wrap">
       @for (t of tones; track t.tone) {
