@@ -28,7 +28,7 @@ export const PORTA_PADRAO = 7321;
 export const BRANCH_ANEXOS = 'pr-assets';
 export const VIEWPORT_PC = { width: 1440, height: 900 };
 export const VIEWPORT_CELULAR = { width: 390, height: 844 };
-const LARGURA_MAXIMA_GIF = 960;
+const LARGURA_MAXIMA_GIF = 1200;
 const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PASTA_TRABALHO = join(tmpdir(), 'comprovar-pr');
 const ESTADO = join(PASTA_TRABALHO, 'estado.json');
@@ -146,18 +146,29 @@ export function encerrar() {
 export const nomeSeguro = (nome) =>
   nome.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'imagem';
 
-/** Reduz um quadro RGBA à largura máxima (vizinho mais próximo: basta para um GIF de conferência). */
+/** Reduz um quadro RGBA à largura máxima pela média da área de cada pixel (texto nítido, sem serrilhado). */
 export function reduzir({ data, width, height }, larguraMaxima = LARGURA_MAXIMA_GIF) {
   if (width <= larguraMaxima) return { data, width, height };
   const w = larguraMaxima;
   const h = Math.round((height * w) / width);
   const saida = new Uint8Array(w * h * 4);
+  const passoX = width / w;
+  const passoY = height / h;
   for (let y = 0; y < h; y++) {
-    const origemY = Math.min(height - 1, Math.floor((y * height) / h));
+    const y0 = Math.floor(y * passoY);
+    const y1 = Math.max(y0 + 1, Math.min(height, Math.ceil((y + 1) * passoY)));
     for (let x = 0; x < w; x++) {
-      const origemX = Math.min(width - 1, Math.floor((x * width) / w));
-      const de = (origemY * width + origemX) * 4;
-      saida.set(data.subarray(de, de + 4), (y * w + x) * 4);
+      const x0 = Math.floor(x * passoX);
+      const x1 = Math.max(x0 + 1, Math.min(width, Math.ceil((x + 1) * passoX)));
+      let r = 0, g = 0, b = 0, n = 0;
+      for (let yy = y0; yy < y1; yy++) {
+        for (let xx = x0; xx < x1; xx++) {
+          const de = (yy * width + xx) * 4;
+          r += data[de]; g += data[de + 1]; b += data[de + 2]; n++;
+        }
+      }
+      const para = (y * w + x) * 4;
+      saida[para] = Math.round(r / n); saida[para + 1] = Math.round(g / n); saida[para + 2] = Math.round(b / n); saida[para + 3] = 255;
     }
   }
   return { data: saida, width: w, height: h };

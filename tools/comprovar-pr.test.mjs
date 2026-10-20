@@ -76,6 +76,10 @@ describe('as imagens', () => {
     const quadro = (width, height) => ({ data: new Uint8Array(width * height * 4).fill(7), width, height });
     const grande = reduzir(quadro(1440, 900), 960);
     assert.deepEqual([grande.width, grande.height, grande.data.length], [960, 600, 960 * 600 * 4]);
+    // a média de uma área metade preta, metade branca é cinza (nada de pixel solto do vizinho mais próximo)
+    const listrado = { data: new Uint8Array(4 * 2 * 4), width: 4, height: 2 };
+    for (let i = 0; i < 8; i++) listrado.data.set(i % 2 ? [255, 255, 255, 255] : [0, 0, 0, 255], i * 4);
+    assert.deepEqual([...reduzir(listrado, 2).data.slice(0, 4)], [128, 128, 128, 255]);
     assert.equal(grande.data[0], 7);
     const pequeno = quadro(390, 844);
     assert.deepEqual(reduzir(pequeno, 960), pequeno);
