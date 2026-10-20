@@ -26,7 +26,7 @@
         @if (e.rule.enabled === false) {
           <app-tag>desligada</app-tag>
         } @else if (idle(e)) {
-          <app-tag tone="warn" title="Nenhuma transação seguiu esta regra nos últimos {{ idleMonths }} meses">sem uso</app-tag>
+          <app-tag tone="warn" title="Nenhuma transação seguiu esta regra nos últimos {{ idleMonths }} meses">Sem uso</app-tag>
         }
       </button>
       <span class="count-tx">

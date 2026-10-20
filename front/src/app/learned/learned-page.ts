@@ -36,8 +36,6 @@ interface Draft {
 interface PayeeRow {
   rules: RuleEntry[];
   tags: PayeeTag[];
-  /** os outros nomes com que aparece (quando o nome é apelido, ou há mais de um) */
-  originals: string;
   /** a categoria padrão como a linha mostra, com o "sou eu" e o nome genérico, que não tem */
   label: string;
 }
@@ -122,7 +120,7 @@ export class LearnedPage {
     return new Map<string, PayeeRow>(
       this.entries().map((e) => {
         const rules = e.id === null ? [] : (byPayee.get(e.id) ?? []);
-        return [this.keyOf(e), { rules, tags: payeeTags(e, rules, this.today), originals: this.originalsOf(e), label: this.accountLabel(e) }];
+        return [this.keyOf(e), { rules, tags: payeeTags(e, rules, this.today), label: this.accountLabel(e) }];
       }),
     );
   });
@@ -190,13 +188,6 @@ export class LearnedPage {
     return this.views().get(this.keyOf(e))!;
   }
 
-  private originalsOf(e: PayeeEntry): string {
-    return e.identifiers
-      .filter((i) => i.kind === 'NAME' && i.value !== e.name)
-      .map((i) => i.value)
-      .join(' · ');
-  }
-
   private categoryOf(e: PayeeEntry): string {
     return e.defaultAccountId === null ? '' : this.accounts.label(e.defaultAccountId);
   }
@@ -204,8 +195,8 @@ export class LearnedPage {
   private accountLabel(e: PayeeEntry): string {
     const label = this.categoryOf(e);
     if (e.self) return label ? `Sou eu · ${label}` : 'Sou eu';
-    if (e.generic) return 'cada transação decide';
-    return label || 'sem categoria padrão';
+    if (e.generic) return 'Cada transação decide';
+    return label || 'Sem categoria padrão';
   }
 
   /** As suas contas que servem de categoria padrão: não a das próprias transações (salvo a já escolhida, para aparecer). */

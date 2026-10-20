@@ -53,7 +53,7 @@
               <span class="name">Regras gerais</span>
               <app-tag>{{ general.length }} {{ general.length === 1 ? 'regra' : 'regras' }}</app-tag>
             </span>
-            <span class="cat ellipsis">sem favorecido</span>
+            <span class="cat ellipsis">Sem favorecido</span>
             <span class="count-tx"></span>
             <span class="cell-value"></span>
           </button>
@@ -87,9 +87,6 @@
             <span class="who">
               <span class="name">{{ e.name }}</span>
               @let v = view(e);
-              @if (v.originals; as orig) {
-                <span class="orig-name">{{ orig }}</span>
-              }
               @for (t of v.tags; track t.label) {
                 <app-tag [tone]="t.tone" [attr.title]="t.title ?? null">{{ t.label }}</app-tag>
               }

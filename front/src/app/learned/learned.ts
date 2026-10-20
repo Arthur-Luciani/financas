@@ -63,12 +63,12 @@ export interface PayeeTag {
 /** As etiquetas da linha de um favorecido, com as regras dele. */
 export function payeeTags(e: PayeeEntry, rules: RuleEntry[], today: Date): PayeeTag[] {
   const tags: PayeeTag[] = [];
-  if (e.self) tags.push({ label: 'sou eu', tone: 'neutral' });
-  if (e.generic) tags.push({ label: 'nome genérico', tone: 'neutral', title: 'Não aprendo por este nome' });
+  if (e.self) tags.push({ label: 'Sou eu', tone: 'neutral' });
+  if (e.generic) tags.push({ label: 'Nome genérico', tone: 'neutral', title: 'Não aprendo por este nome' });
   if (rules.length > 0) tags.push({ label: rules.length === 1 ? '1 regra' : `${rules.length} regras`, tone: 'neutral' });
   if (rules.some((r) => isIdle(r, today))) {
-    tags.push({ label: 'sem uso', tone: 'warn', title: 'Alguma regra dele não foi seguida nos últimos meses' });
+    tags.push({ label: 'Sem uso', tone: 'warn', title: 'Alguma regra dele não foi seguida nos últimos meses' });
   }
-  if (e.mergeSuggestions.length > 0) tags.push({ label: 'juntar?', tone: 'warn' });
+  if (e.mergeSuggestions.length > 0) tags.push({ label: 'Juntar?', tone: 'warn' });
   return tags;
 }

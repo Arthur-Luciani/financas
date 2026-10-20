@@ -34,11 +34,6 @@
   text-overflow: ellipsis;
 }
 
-.who .orig-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 .cat {
   color: var(--ink-soft);
   font-size: var(--text-sm);

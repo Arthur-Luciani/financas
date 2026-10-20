@@ -46,11 +46,11 @@ export class ComponentsPage {
   ];
 
   protected readonly tones: { tone: TagTone; label: string }[] = [
-    { tone: 'neutral', label: 'nome genérico' },
+    { tone: 'neutral', label: 'Nome genérico' },
     { tone: 'category', label: 'Hobbies › Futebol' },
     { tone: 'accent', label: 'Revisão' },
     { tone: 'ok', label: 'Entrada' },
-    { tone: 'warn', label: 'juntar?' },
+    { tone: 'warn', label: 'Juntar?' },
     { tone: 'pending', label: 'Sem categoria' },
     { tone: 'extra', label: 'fora da rotina' },
     { tone: 'note', label: '📝 aula de bateria' },
