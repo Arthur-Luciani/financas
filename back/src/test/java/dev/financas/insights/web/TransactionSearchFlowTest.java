@@ -41,7 +41,7 @@ class TransactionSearchFlowTest extends InsightsFlowTest {
 		assertThat(ids("")).containsExactly(bola, bateria, zaffari, pendente, guardar);
 		assertThat(all.get("spent").decimalValue()).isEqualByComparingTo("2172.40");
 		JsonNode first = all.get("transactions").get(0);
-		assertThat(first.get("name").asString()).isEqualTo("CLUBE DO BAIRRO");
+		assertThat(first.get("name").asString()).isEqualTo("Clube do Bairro");
 		assertThat(first.get("transaction").get("entries")).hasSize(2);
 
 		assertThat(ids("&q=joao")).containsExactly(pendente);

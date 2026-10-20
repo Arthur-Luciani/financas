@@ -172,8 +172,10 @@ regras desligadas ficam guardadas. `RuleOrder` renumera; a nova entra no topo.
 estorno pareado (juntar, `AUTO`) → 1ª regra ligada que dá uma conta que serve (`RULE`) → saída para "sou
 eu" (`AUTO`) → conta padrão do favorecido (`RULE`) → entrada numa conta de ativo → Rendimentos ou
 Receitas (`AUTO`) → pendente. Nome e extraordinário seguem cascatas parecidas (manual, regra, apelido,
-informado). A `Resolution` (favorecido, nome, regras seguidas) é gravada por transação
-(`transaction_resolution`) para as telas só lerem.
+informado). O nome informado que vem todo em maiúsculas é escrito por `DisplayNames` ("Padaria do Ze", ADR-0030);
+o título, o nome de regra e o apelido ficam como foram escritos. A `Resolution` (favorecido, nome, regras
+seguidas) é gravada por transação (`transaction_resolution`) para as telas só lerem. "Padronizar nomes" grava
+como apelido, num lote, o nome escrito direito dos favorecidos sem apelido (`StandardizePayeeNamesUseCase`).
 
 **Quando roda**: ao fim de cada lote do histórico (`ClassifyOnBatchClose`). Se o lote mexeu no
 cadastro, reaplica tudo (`Reclassifier`: pendentes, `RULE` e `AUTO`; o que perde o motivo volta a

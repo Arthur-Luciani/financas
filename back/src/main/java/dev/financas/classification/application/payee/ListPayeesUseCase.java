@@ -14,6 +14,7 @@ import org.springframework.stereotype.Component;
 import dev.financas.classification.application.Reclassifier;
 import dev.financas.classification.domain.classifier.Classifier;
 import dev.financas.classification.domain.payee.CounterpartyNames;
+import dev.financas.classification.domain.payee.DisplayNames;
 import dev.financas.classification.domain.payee.Payee;
 import dev.financas.classification.domain.payee.PayeeIdentifier;
 import dev.financas.classification.domain.rule.Rule;
@@ -109,7 +110,7 @@ public class ListPayeesUseCase {
 			List<Long> factAccountIds = EditPayeesUseCase.factAccountIds(own);
 			Payee payee = draft.payee();
 			if (payee == null) {
-				entries.add(new Entry(null, reportedName(own, draft.key()), null, null, false,
+				entries.add(new Entry(null, DisplayNames.of(reportedName(own, draft.key())), null, null, false,
 						CounterpartyNames.isGeneric(draft.key()), List.of(PayeeIdentifier.name(draft.key())),
 						own.size(), total, last, suggestions, List.of(), factAccountIds));
 			}

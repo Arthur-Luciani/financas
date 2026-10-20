@@ -5,7 +5,7 @@ import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 
 import { account } from '../api/testing';
-import { PayeeEntry, Preview, Rule, RuleEntry } from '../api/types';
+import { PayeeEntry, Preview, Rule, RuleEntry, StandardizeProposal } from '../api/types';
 import { LearnedPage } from './learned-page';
 
 const ACCOUNTS = [account({ id: 2, name: 'Restaurantes' }), account({ id: 3, name: 'Mercado' })];
@@ -87,12 +87,14 @@ describe('O que o Cofre aprendeu', () => {
   let harness: RouterTestingHarness;
   let el: HTMLElement;
   let payees = PAYEES;
+  let proposals: StandardizeProposal[] = [];
 
   function answer(): void {
     for (const req of http.match(() => true)) {
       const url = req.request.url;
       if (req.request.method === 'GET' && url === '/api/rules') req.flush(RULES);
       else if (req.request.method === 'GET' && url === '/api/payees') req.flush(payees);
+      else if (req.request.method === 'GET' && url === '/api/payees/standardize') req.flush(proposals);
       else if (req.request.method === 'GET' && url === '/api/accounts') req.flush(ACCOUNTS);
       else if (req.request.method === 'POST' && url === '/api/rules/preview') req.flush(PREVIEW);
     }
@@ -138,7 +140,39 @@ describe('O que o Cofre aprendeu', () => {
     harness = await RouterTestingHarness.create();
   });
 
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    proposals = [];
+  });
+
+  it('sem nome em maiúsculas para padronizar, a faixa do Padronizar nomes não aparece', async () => {
+    await open();
+    expect(el.querySelector('.standardize')).toBeNull();
+  });
+
+  it('com nomes em maiúsculas, mostra a prévia e grava num lote só', async () => {
+    proposals = [
+      { payeeId: 7, from: 'PADARIA DO ZE', to: 'Padaria do Ze' },
+      { payeeId: 8, from: 'MERCADO BOM PRECO', to: 'Mercado Bom Preco' },
+    ];
+    await open();
+    const banner = el.querySelector<HTMLElement>('.standardize')!;
+    expect(banner.textContent).toContain('2 favorecidos estão com o nome em maiúsculas');
+    expect(banner.querySelector('.standardize-list')).toBeNull();
+
+    click(button(banner, 'Ver como ficaria'));
+    const rows = [...el.querySelectorAll('.standardize-list li')].map((li) => li.textContent!.replace(/\s+/g, ' ').trim());
+    expect(rows).toEqual(['PADARIA DO ZE→Padaria do Ze', 'MERCADO BOM PRECO→Mercado Bom Preco']);
+
+    click(button(banner, 'Padronizar estes 2 nomes'));
+    const post = http.expectOne((r) => r.method === 'POST' && r.url === '/api/payees/standardize');
+    post.flush({ count: 2, batchId: 9 });
+    proposals = [];
+    answer();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    expect(el.querySelector('.standardize')).toBeNull();
+  });
 
   it('uma linha por favorecido, com as etiquetas, a categoria padrão e quantas transações', async () => {
     await open();

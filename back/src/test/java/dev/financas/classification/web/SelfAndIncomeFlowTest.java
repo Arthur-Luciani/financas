@@ -52,6 +52,6 @@ class SelfAndIncomeFlowTest extends ClassificationFlowTest {
 		assertThat(income.get("source").asString()).isEqualTo("AUTO");
 		assertThat(natures(income)).containsExactly("INCOME");
 		assertThat(counterAccount(yield)).isEqualTo(systemAccount("YIELD"));
-		assertThat(resolution(yield.get("id").asLong()).get("name").asString()).isEqualTo("REMUNERACAO APLICACAO");
+		assertThat(resolution(yield.get("id").asLong()).get("name").asString()).isEqualTo("Remuneracao Aplicacao");
 	}
 }

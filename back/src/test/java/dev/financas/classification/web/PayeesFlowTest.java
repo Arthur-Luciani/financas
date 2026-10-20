@@ -51,6 +51,80 @@ class PayeesFlowTest extends ClassificationFlowTest {
 	}
 
 	@Test
+	void standardizingNamesFillsOnlyTheEmptyNicknamesInOneBatchThatUndoes() {
+		long checking = checking("Nubank");
+		JsonNode padaria = pix(checking, "-10.00", "2026-09-02", "PADARIA DO ZÉ LTDA");
+		JsonNode mercado = pix(checking, "-20.00", "2026-09-03", "MERCADO BOM PRECO");
+		JsonNode ifood = pix(checking, "-30.00", "2026-09-04", "iFood");
+		long padariaId = createPayee(padaria);
+		long mercadoId = createPayee(mercado);
+		long ifoodId = createPayee(ifood);
+		// o favorecido nasce com o apelido já escrito; o que ficou vazio (ou foi dado por você) tem de sobreviver
+		clearNickname(padariaId);
+		api().put(new HashMap<>(Map.of("nickname", "MERCADÃO DO BAIRRO")), "/api/payees/{id}", mercadoId).ok();
+		assertThat(nickname(ifoodId)).isNull();
+
+		JsonNode preview = api().get("/api/payees/standardize").ok();
+		assertThat(list(preview)).singleElement().satisfies(p -> {
+			assertThat(p.get("payeeId").asLong()).isEqualTo(padariaId);
+			assertThat(p.get("from").asString()).isEqualTo("PADARIA DO ZÉ LTDA");
+			assertThat(p.get("to").asString()).isEqualTo("Padaria do Zé Ltda");
+		});
+		assertThat(nickname(padariaId)).isNull();
+
+		JsonNode applied = api().post(Map.of(), "/api/payees/standardize").ok();
+		assertThat(applied.get("count").asInt()).isEqualTo(1);
+		assertThat(nickname(padariaId)).isEqualTo("Padaria do Zé Ltda");
+		assertThat(nickname(mercadoId)).isEqualTo("MERCADÃO DO BAIRRO");
+		assertThat(nickname(ifoodId)).isNull();
+		assertThat(resolution(padaria.get("id").asLong()).get("name").asString()).isEqualTo("Padaria do Zé Ltda");
+		assertThat(list(api().get("/api/payees/standardize").ok())).isEmpty();
+		assertThat(api().post(Map.of(), "/api/payees/standardize").ok().get("batchId").isNull()).isTrue();
+
+		undo(applied.get("batchId").asLong()).ok();
+		assertThat(nickname(padariaId)).isNull();
+		assertThat(nickname(mercadoId)).isEqualTo("MERCADÃO DO BAIRRO");
+	}
+
+	@Test
+	void aNewPayeeFromAnUppercaseNameStartsWithTheStandardizedNickname() {
+		long checking = checking("C6");
+		JsonNode tx = pix(checking, "-10.00", "2026-09-02", "LOJA DO JOAO");
+
+		long id = createPayee(tx);
+
+		assertThat(nickname(id)).isEqualTo("Loja do Joao");
+		assertThat(resolution(tx.get("id").asLong()).get("name").asString()).isEqualTo("Loja do Joao");
+	}
+
+	@Test
+	void anUppercaseNameWithoutPayeeIsShownStandardizedAndStillFoundInUppercase() {
+		long checking = checking("Inter");
+		JsonNode tx = pix(checking, "-10.00", "2026-09-02", "EMPORIO SEM CADASTRO");
+
+		assertThat(resolution(tx.get("id").asLong()).get("name").asString()).isEqualTo("Emporio Sem Cadastro");
+		assertThat(payees().stream().map(p -> p.get("name").asString())).contains("Emporio Sem Cadastro");
+	}
+
+	private long createPayee(JsonNode transaction) {
+		return api().post(Map.of("transactionId", transaction.get("id").asLong()), "/api/payees").ok().get("payee")
+			.get("id").asLong();
+	}
+
+	private void clearNickname(long payeeId) {
+		api().put(new HashMap<>(), "/api/payees/{id}", payeeId).ok();
+	}
+
+	private String nickname(long payeeId) {
+		JsonNode nickname = payees().stream()
+			.filter(p -> !p.get("id").isNull() && p.get("id").asLong() == payeeId)
+			.findFirst()
+			.orElseThrow()
+			.get("nickname");
+		return nickname.isNull() ? null : nickname.asString();
+	}
+
+	@Test
 	void separatingANameSendsItsTransactionsBackToReview() {
 		long checking = checking("Itaú");
 		long market = category("Mercadinho");
