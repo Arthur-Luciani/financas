@@ -1,11 +1,13 @@
 ---
-status: aceito
+status: substituido-em-parte
+substituido-por: [29]
 ---
 
 # ADR-0027: Navegação por tipos de tela, a história do Cofre e o vocabulário da interface
 
 ## Status
-Aceito (2026-10-19), com as fases N1 a N4 aplicadas. Origem: #82; plano em
+Aceito (2026-10-19), com as fases N1 a N4 aplicadas; substituído em parte pelo
+[ADR-0029](0029-inicio-so-com-a-conta.md) em 2026-10-20 (item 3: o Início deixa de abrir com o ciclo). Origem: #82; plano em
 [docs/plan/navegacao/](../plan/navegacao/README.md) (épico #83). Não muda o domínio. Substitui em parte o
 [ADR-0004](0004-cofre-e-arquitetura-da-informacao.md) (a casca e o "A fazer" continuam; o menu e a página
 inicial mudam), o [ADR-0011](0011-base-visual-e-conta.md) (a tela Conta vira o Início) e o

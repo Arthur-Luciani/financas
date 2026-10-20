@@ -103,11 +103,7 @@ class DemoFlowTest extends DemoFlowBase {
 
 	@Test
 	@Order(6)
-	void theCycleAndTheActivityTellWhatHappened() {
-		JsonNode cycle = get("/api/cycle");
-		assertThat(cycle.get("arrived").asInt()).isGreaterThan(250);
-		assertThat(cycle.get("missing").asInt()).isEqualTo(queue("2026-10").size() + queue("2026-09").size());
-
+	void theActivityTellsWhatHappened() {
 		List<String> causes = list(get("/api/history").get("batches")).stream().map(batch -> batch.get("cause").asString()).toList();
 		assertThat(causes).contains("SYNC", "DEMO", "TRANSACTION");
 		assertThat(batchOf("DEMO").get("summary").asString()).isEqualTo("Dados da demonstração");

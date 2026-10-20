@@ -1,21 +1,11 @@
 <div class="page">
   <app-page-header title="Início">
-    <p pageLead class="lead">O que aconteceu desde a última vez e quanto você tem.</p>
+    <p pageLead class="lead">Quanto você tem e como a conta anda.</p>
   </app-page-header>
 
   @if (netWorth() === null) {
     <app-skeleton kind="month" [rows]="3" />
   } @else if (selected(); as a) {
-    @if (cycle(); as c) {
-      @if (c.state !== 'NONE') {
-        <app-cycle-block [cycle]="c" [completeMonth]="completeMonth()" />
-      }
-    }
-
-    <div class="section-head where">
-      <span class="section-title">5 · Para onde foi</span>
-    </div>
-
     <div class="card worth">
       <div class="worth-main">
         <div class="label">Você tem hoje</div>
