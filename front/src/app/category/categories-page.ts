@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { AccountStore } from '../account/account-store';
@@ -40,6 +40,7 @@ export class CategoriesPage {
   protected readonly editing = signal<string | null>(null);
   protected readonly error = signal<string | null>(null);
   protected readonly busy = signal(false);
+  private readonly newTop = viewChild<ElementRef<HTMLInputElement>>('newTop');
 
   private readonly ofKind = computed(() => this.store.all().filter((a) => a.category && a.klass === this.kind()));
 
@@ -55,6 +56,8 @@ export class CategoriesPage {
 
   constructor() {
     this.store.ensureLoaded();
+    // o pop-up abre com o cursor no campo do nome
+    effect(() => this.newTop()?.nativeElement.focus());
   }
 
   protected setKind(kind: Kind): void {

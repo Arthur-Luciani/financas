@@ -1,10 +1,13 @@
 <div class="page">
   <app-page-header title="Categorias">
     <p pageLead class="lead">Para onde o dinheiro vai e de onde vem.</p>
-    <app-segmented pageActions [options]="kinds" [value]="kind()" (valueChange)="setKind($event)" />
+    <div pageActions class="header-actions">
+      <button class="btn btn-small" (click)="startEdit('new')">+ Nova categoria{{ kind() === 'INCOME' ? ' de receita' : '' }}</button>
+      <app-segmented [options]="kinds" [value]="kind()" (valueChange)="setKind($event)" />
+    </div>
   </app-page-header>
 
-  @if (error(); as err) {
+  @if (editing() !== 'new' && error(); as err) {
     <div class="alert alert-error">{{ err }}</div>
   }
 
@@ -78,24 +81,6 @@
       </div>
     }
 
-    <div class="item">
-      @if (editing() === 'new') {
-        <form class="line inline" (submit)="$event.preventDefault(); createTop(newTop.value)">
-          <input
-            class="input"
-            #newTop
-            maxlength="40"
-            [placeholder]="kind() === 'EXPENSE' ? 'Nome da nova categoria' : 'Nome da nova categoria de receita (Salário…)'"
-            (keydown.escape)="cancel()"
-            autofocus
-          />
-          <button class="btn btn-small" type="submit" [disabled]="busy()">Criar</button>
-          <button class="link-btn" type="button" (click)="cancel()">Cancelar</button>
-        </form>
-      } @else {
-        <button class="link-btn add" (click)="startEdit('new')">+ Nova categoria{{ kind() === 'INCOME' ? ' de receita' : '' }}</button>
-      }
-    </div>
   </div>
   <p class="hint">Uma subcategoria detalha a categoria (Lazer › Futebol) sem contar duas vezes: cada transação fica num lugar só.</p>
 
@@ -121,3 +106,36 @@
     </section>
   }
 </div>
+
+@if (editing() === 'new') {
+  <div class="veil dialog-wrap" animate.enter="anim-fade-in" animate.leave="anim-fade-out" (click)="cancel()">
+    <form
+      class="card dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="new-title"
+      animate.enter="anim-pop-in"
+      (click)="$event.stopPropagation()"
+      (keydown.escape)="cancel()"
+      (submit)="$event.preventDefault(); createTop(newTop.value)"
+    >
+      <h2 id="new-title">Nova categoria{{ kind() === 'INCOME' ? ' de receita' : '' }}</h2>
+      <label class="field">
+        <span class="section-title">Nome</span>
+        <input
+          class="input"
+          #newTop
+          maxlength="40"
+          [placeholder]="kind() === 'EXPENSE' ? 'Nome da nova categoria' : 'Nome da nova categoria de receita (Salário…)'"
+        />
+      </label>
+      @if (error(); as err) {
+        <div class="alert alert-error">{{ err }}</div>
+      }
+      <div class="dialog-actions">
+        <button class="link-btn muted" type="button" (click)="cancel()">Cancelar</button>
+        <button class="btn btn-accent" type="submit" [disabled]="busy()">Criar</button>
+      </div>
+    </form>
+  </div>
+}
