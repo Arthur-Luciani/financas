@@ -9,6 +9,7 @@ import {
   JoinSuggestion,
   Payee,
   PayeeEntry,
+  StandardizeProposal,
   PayeeIdentifierKind,
   Preview,
   Resolution,
@@ -49,6 +50,16 @@ export class ClassificationApi {
 
   payees(): Observable<PayeeEntry[]> {
     return this.http.get<PayeeEntry[]>('/api/payees');
+  }
+
+  /** A prévia do "Padronizar nomes": os apelidos que seriam gravados, sem gravar. */
+  standardizePreview(): Observable<StandardizeProposal[]> {
+    return this.http.get<StandardizeProposal[]>('/api/payees/standardize');
+  }
+
+  /** Grava os apelidos da prévia num lote só (batchId nulo se não havia nada). */
+  standardizeApply(): Observable<{ count: number; batchId: number | null }> {
+    return this.http.post<{ count: number; batchId: number | null }>('/api/payees/standardize', {});
   }
 
   /** Cadastra o favorecido de uma transação ou um nome (idempotente). */

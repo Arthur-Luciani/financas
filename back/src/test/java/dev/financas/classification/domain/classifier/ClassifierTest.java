@@ -288,11 +288,29 @@ class ClassifierTest {
 		}
 
 		@Test
+		void aReportedNameInUppercaseIsShownInTitleCaseAndAnyOtherNameStaysAsWritten() {
+			Classifier c = classifier(List.of(beltrano), List.of(futebol(1, 1)));
+
+			assertThat(c.resolve(out("120.00", "PADARIA DO ZE")))
+				.extracting(Resolution::name, Resolution::payeeName, Resolution::nameSource)
+				.containsExactly("Padaria do Ze", "Padaria do Ze", NameSource.REPORTED);
+			assertThat(c.resolve(out("120.00", "iFood")))
+				.extracting(Resolution::name, Resolution::payeeName)
+				.containsExactly("iFood", "iFood");
+			assertThat(c.resolve(out("120.00", "LOJA DO ZE").withTitle("MEU NOME EM CAIXA ALTA")).name())
+				.isEqualTo("MEU NOME EM CAIXA ALTA");
+			assertThat(c.resolve(out("55.00", "BELTRANO AUGUSTO")).name()).isEqualTo("Futebol");
+			assertThat(c.resolve(out("120.00", "BELTRANO AUGUSTO")))
+				.extracting(Resolution::name, Resolution::payeeName)
+				.containsExactly("Beltrano", "Beltrano");
+		}
+
+		@Test
 		void withoutACounterpartyTheDescriptionIsTheName() {
 			Transaction tarifa = pendente(fato(plano.corrente, "-12.00", DIA, Channel.FEE, "TARIFA MENSAL", null));
 			assertThat(classifier(List.of(), List.of()).resolve(tarifa))
 				.extracting(Resolution::name, Resolution::payeeName, Resolution::nameSource)
-				.containsExactly("TARIFA MENSAL", null, NameSource.REPORTED);
+				.containsExactly("Tarifa Mensal", null, NameSource.REPORTED);
 		}
 
 		@Test

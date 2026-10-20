@@ -356,6 +356,13 @@ export interface Payee {
   identifiers: PayeeIdentifier[];
 }
 
+/** Um apelido que o "Padronizar nomes" gravaria: o nome como o banco manda e como ficaria. */
+export interface StandardizeProposal {
+  payeeId: number;
+  from: string;
+  to: string;
+}
+
 export interface PayeeEntry {
   /** null = nome sem cadastro */
   id: number | null;

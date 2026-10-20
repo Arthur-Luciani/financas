@@ -9,6 +9,31 @@
     <app-chips [options]="filters()" [(value)]="filter" />
   </div>
 
+  @if (proposals().length > 0) {
+    <div class="card standardize">
+      <div class="standardize-head">
+        <span>
+          {{ proposals().length }} {{ proposals().length === 1 ? 'favorecido está' : 'favorecidos estão' }} com o nome em maiúsculas, como o
+          banco manda. Posso dar a cada um o nome escrito direito (um apelido); quem já tem apelido não muda.
+        </span>
+        <button class="btn btn-small" (click)="previewOpen.set(!previewOpen())">{{ previewOpen() ? 'Fechar' : 'Ver como ficaria' }}</button>
+      </div>
+      @if (previewOpen()) {
+        <ul class="standardize-list" animate.enter="anim-expand">
+          @for (p of proposals(); track p.payeeId) {
+            <li><span class="from">{{ p.from }}</span> <span aria-hidden="true">→</span> <b>{{ p.to }}</b></li>
+          }
+        </ul>
+        <div class="standardize-actions">
+          <button class="btn btn-accent btn-small" [disabled]="busy()" (click)="standardize()">
+            Padronizar {{ proposals().length === 1 ? 'este nome' : 'estes ' + proposals().length + ' nomes' }}
+          </button>
+          <span class="hint">Dá para desfazer logo depois, ou pelo Histórico.</span>
+        </div>
+      }
+    </div>
+  }
+
   @if (!loading()) {
     <div class="total">{{ rows().length }} {{ rows().length === 1 ? 'favorecido' : 'favorecidos' }}</div>
   }

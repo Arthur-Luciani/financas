@@ -5,7 +5,7 @@ import { Observable, map, of, switchMap } from 'rxjs';
 import { AccountStore } from '../account/account-store';
 import { ClassificationApi, PayeeChange } from '../api/classification-api';
 import { apiMessage } from '../api/errors';
-import { Account, PayeeEntry, PayeeIdentifier, RuleEntry } from '../api/types';
+import { Account, PayeeEntry, PayeeIdentifier, RuleEntry, StandardizeProposal } from '../api/types';
 import { UndoService } from '../history/undo';
 import { OverviewStore } from '../overview/overview-store';
 import { PayeeOption, RuleSaved, payeeOptionsOf } from '../rule/rule-editor';
@@ -78,6 +78,9 @@ export class LearnedPage {
   protected readonly entries = signal<PayeeEntry[]>([]);
   protected readonly rules = signal<RuleEntry[]>([]);
   protected readonly loading = signal(true);
+  /** os apelidos que o "Padronizar nomes" gravaria (a prévia) */
+  protected readonly proposals = signal<StandardizeProposal[]>([]);
+  protected readonly previewOpen = signal(false);
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly query = signal('');
@@ -288,6 +291,27 @@ export class LearnedPage {
     this.run(this.api.separatePayee(e.id, identifier), `Separei ${identifier.value} de ${e.name}`);
   }
 
+  /** Grava os apelidos da prévia num lote só; o aviso oferece desfazer. */
+  protected standardize(): void {
+    if (this.busy()) return;
+    this.busy.set(true);
+    this.error.set(null);
+    this.api.standardizeApply().subscribe({
+      next: (r) => {
+        const text = r.count === 1 ? 'Padronizei o nome de 1 favorecido' : `Padronizei o nome de ${r.count} favorecidos`;
+        this.undoService.offer(text, '', r.batchId, () => this.load());
+        this.busy.set(false);
+        this.previewOpen.set(false);
+        this.overview.refresh();
+        this.load();
+      },
+      error: (err) => {
+        this.busy.set(false);
+        this.error.set(apiMessage(err));
+      },
+    });
+  }
+
   /** Uma regra mudou (pela lista do favorecido ou das gerais): o favorecido continua aberto. */
   protected ruleSaved(saved: RuleSaved): void {
     this.undoService.offer(saved.text, '', saved.batchId, () => this.load());
@@ -332,5 +356,9 @@ export class LearnedPage {
       this.loading.set(false);
     });
     this.api.rules().subscribe((list) => this.rules.set(list));
+    this.api.standardizePreview().subscribe((list) => {
+      this.proposals.set(list);
+      if (list.length === 0) this.previewOpen.set(false);
+    });
   }
 }
