@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 import dev.financas.classification.application.ClassificationAggregates;
 import dev.financas.classification.application.payee.EditPayeesUseCase;
 import dev.financas.classification.application.payee.ListPayeesUseCase;
+import dev.financas.classification.application.payee.StandardizePayeeNamesUseCase;
 import dev.financas.classification.domain.payee.Payee;
 import dev.financas.classification.domain.payee.PayeeIdentifier;
 import dev.financas.history.application.GetHistoryUseCase;
@@ -32,10 +33,14 @@ class PayeeController {
 
 	private final GetHistoryUseCase history;
 
-	PayeeController(ListPayeesUseCase listPayees, EditPayeesUseCase editPayees, GetHistoryUseCase history) {
+	private final StandardizePayeeNamesUseCase standardize;
+
+	PayeeController(ListPayeesUseCase listPayees, EditPayeesUseCase editPayees, GetHistoryUseCase history,
+			StandardizePayeeNamesUseCase standardize) {
 		this.listPayees = listPayees;
 		this.editPayees = editPayees;
 		this.history = history;
+		this.standardize = standardize;
 	}
 
 	/** @param defaultAccountId em "sou eu", a conta sua das saídas (nula = "Contas próprias não acompanhadas") */
@@ -83,6 +88,22 @@ class PayeeController {
 					e.identifiers(), e.transactionCount(), e.total(), e.lastDate(), e.mergeSuggestions(), e.ruleIds(),
 					e.factAccountIds()))
 			.toList();
+	}
+
+	/** A prévia do "Padronizar nomes": o que seria gravado como apelido, sem gravar. */
+	@GetMapping("/standardize")
+	List<StandardizePayeeNamesUseCase.Proposal> standardizePreview() {
+		return standardize.preview();
+	}
+
+	record Standardized(int count, Long batchId) {
+	}
+
+	/** Grava os apelidos da prévia num lote só; sem nada a padronizar, {@code batchId} é nulo. */
+	@PostMapping("/standardize")
+	Standardized standardizeApply() {
+		Recorded<Integer> recorded = standardize.apply();
+		return new Standardized(recorded.value(), recorded.batchId());
 	}
 
 	@PostMapping

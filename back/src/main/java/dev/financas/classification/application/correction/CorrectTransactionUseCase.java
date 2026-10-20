@@ -20,6 +20,7 @@ import dev.financas.classification.application.rule.PreviewReport;
 import dev.financas.classification.application.rule.RuleRepository;
 import dev.financas.classification.domain.classifier.Classifier;
 import dev.financas.classification.domain.payee.CounterpartyNames;
+import dev.financas.classification.domain.payee.DisplayNames;
 import dev.financas.classification.domain.payee.Payee;
 import dev.financas.classification.domain.payee.PayeeIdentifier;
 import dev.financas.classification.domain.preview.RulePreview;
@@ -274,9 +275,15 @@ public class CorrectTransactionUseCase {
 		if (command.title() != null) {
 			String typed = command.title().strip();
 			ReportedCounterparty reported = counterparty(tx);
-			next = next.withNickname(reported != null && typed.equals(reported.name().strip()) ? null : typed);
+			next = next.withNickname(reported != null && isReportedName(typed, reported.name()) ? null : typed);
 		}
 		return next;
+	}
+
+	/** O nome digitado é o da fonte, como veio ou como o Cofre o mostra ("Mercado" para "MERCADO")? */
+	private static boolean isReportedName(String typed, String reported) {
+		String name = reported.strip();
+		return typed.equals(name) || typed.equals(DisplayNames.of(name));
 	}
 
 	/** O favorecido que a prévia simula quando ele ainda não existe. */
@@ -305,7 +312,7 @@ public class CorrectTransactionUseCase {
 		}
 		else {
 			String typed = command.title().strip();
-			title = typed.isEmpty() || (reported != null && typed.equals(reported.strip())) ? null : typed;
+			title = typed.isEmpty() || (reported != null && isReportedName(typed, reported)) ? null : typed;
 		}
 		Long account = command.accountId() != null ? command.accountId() : kept == null ? null : kept.counterAccountId();
 		boolean extraordinary = command.extraordinary() != null ? command.extraordinary()

@@ -8,6 +8,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import dev.financas.classification.domain.payee.CounterpartyNames;
+import dev.financas.classification.domain.payee.DisplayNames;
 import dev.financas.classification.domain.payee.Payee;
 import dev.financas.classification.domain.payee.Payees;
 import dev.financas.classification.domain.rule.Direction;
@@ -199,7 +200,7 @@ public final class Classifier {
 		Entry fact = tx.facts().getFirst();
 		ReportedCounterparty reported = fact.counterparty();
 		String reportedName = reported == null || reported.name() == null || reported.name().isBlank() ? null
-				: reported.name().strip();
+				: DisplayNames.of(reported.name().strip());
 		String nickname = payee.map(Payee::nickname).orElse(null);
 		String payeeName = nickname != null ? nickname : reportedName;
 
@@ -218,7 +219,7 @@ public final class Classifier {
 			source = NameSource.NICKNAME;
 		}
 		else {
-			name = reportedName != null ? reportedName : fact.description();
+			name = reportedName != null ? reportedName : DisplayNames.of(fact.description());
 			source = NameSource.REPORTED;
 		}
 		return new Resolution(payee.map(Payee::id).orElse(null), payeeName, name, source,

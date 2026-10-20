@@ -43,3 +43,4 @@ ADR novo: o próximo número, o cabeçalho com o status, e esta tabela atualizad
 | [0027](0027-navegacao-historia-e-vocabulario.md) | Navegação por tipos de tela, a história do Cofre e o vocabulário da interface | Substituído em parte por ADR-0029 |
 | [0028](0028-processo-simples.md) | Processo simples: um rótulo de tipo, sem sub-issues | Aceito |
 | [0029](0029-inicio-so-com-a-conta.md) | O Início mostra só a conta | Aceito |
+| [0030](0030-nomes-do-banco-em-caixa-normal.md) | Nomes que o banco manda em maiúsculas: escrita única, apelido gravado com prévia | Aceito |

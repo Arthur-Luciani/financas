@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import dev.financas.classification.application.rule.RuleRepository;
 import dev.financas.classification.domain.classifier.Classifier;
+import dev.financas.classification.domain.payee.DisplayNames;
 import dev.financas.classification.domain.payee.Payee;
 import dev.financas.classification.domain.payee.PayeeIdentifier;
 import dev.financas.classification.domain.payee.Payees;
@@ -69,7 +70,9 @@ public class EditPayeesUseCase {
 	public Recorded<Payee> createForName(String name) {
 		return recorder.recorded(ChangeCause.PAYEES, () -> {
 			PayeeIdentifier identifier = PayeeIdentifier.name(name);
-			Payee payee = payees.payees().owner(identifier).orElseGet(() -> payees.save(Payee.createFor(identifier)));
+			Payee payee = payees.payees()
+				.owner(identifier)
+				.orElseGet(() -> payees.save(Payee.createFor(identifier).withNickname(standardized(name))));
 			recorder.describe("Favorecido: " + payee.label());
 			return payee;
 		});
@@ -201,6 +204,12 @@ public class EditPayeesUseCase {
 		if (free.isEmpty()) {
 			throw new IllegalArgumentException("Esta transação não tem contraparte para virar favorecido");
 		}
-		return payees.save(new Payee(null, new TreeSet<>(free), null, null, false));
+		return payees.save(new Payee(null, new TreeSet<>(free), standardized(reported.name()), null, false));
+	}
+
+	/** O nome da fonte escrito como o Cofre mostra, se ele vem todo em maiúsculas; nulo se já está bom. */
+	private static String standardized(String reportedName) {
+		String name = reportedName == null ? null : reportedName.strip();
+		return DisplayNames.changes(name) ? DisplayNames.of(name) : null;
 	}
 }
