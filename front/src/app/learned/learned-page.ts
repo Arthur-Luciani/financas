@@ -83,6 +83,8 @@ export class LearnedPage {
   protected readonly previewOpen = signal(false);
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
+  /** a falha do "Padronizar", mostrada no próprio aviso (o `error` é do favorecido aberto) */
+  protected readonly standardizeError = signal<string | null>(null);
   protected readonly query = signal('');
   protected readonly filter = signal<LearnedFilter>('all');
   protected readonly openKey = signal<OpenKey>(null);
@@ -295,7 +297,7 @@ export class LearnedPage {
   protected standardize(): void {
     if (this.busy()) return;
     this.busy.set(true);
-    this.error.set(null);
+    this.standardizeError.set(null);
     this.api.standardizeApply().subscribe({
       next: (r) => {
         const text = r.count === 1 ? 'Padronizei o nome de 1 favorecido' : `Padronizei o nome de ${r.count} favorecidos`;
@@ -307,7 +309,7 @@ export class LearnedPage {
       },
       error: (err) => {
         this.busy.set(false);
-        this.error.set(apiMessage(err));
+        this.standardizeError.set(apiMessage(err));
       },
     });
   }

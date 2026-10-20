@@ -30,6 +30,9 @@
           </button>
           <span class="hint">Dá para desfazer logo depois, ou pelo Histórico.</span>
         </div>
+        @if (standardizeError(); as err) {
+          <div class="alert alert-error">{{ err }}</div>
+        }
       }
     </div>
   }
