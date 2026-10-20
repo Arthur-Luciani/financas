@@ -7,11 +7,10 @@
   </app-page-header>
 
   @if (noData()) {
-    <app-empty-state title="Bem-vindo ao Cofre">
-      Os lançamentos chegam pela conexão com o banco. Confira a conexão e sincronize: eu classifico o que der e mostro
-      para onde foi o dinheiro.
-      <a emptyActions class="btn btn-accent" routerLink="/sistema" fragment="conexao">Ver conexões</a>
-    </app-empty-state>
+    <app-no-bank-data>
+      Os lançamentos chegam pela conexão com o banco. Quando chegarem, eu classifico o que der e mostro para onde foi o
+      dinheiro de cada mês.
+    </app-no-bank-data>
   } @else if (!month() || loading()) {
     <app-skeleton kind="month" [rows]="5" />
   } @else {

@@ -6,10 +6,10 @@
   </app-page-header>
 
   @if (noData()) {
-    <app-empty-state title="Ainda sem meses para comparar">
-      Os lançamentos chegam pela conexão com o banco. As tendências aparecem conforme os meses chegam.
-      <a emptyActions class="btn btn-accent" routerLink="/sistema" fragment="conexao">Ver conexões</a>
-    </app-empty-state>
+    <app-no-bank-data>
+      Os lançamentos chegam pela conexão com o banco. Quando chegarem, eu comparo os meses e mostro se você está gastando
+      mais ou menos.
+    </app-no-bank-data>
   } @else if (!data()) {
     <app-skeleton kind="month" [rows]="6" />
   } @else {

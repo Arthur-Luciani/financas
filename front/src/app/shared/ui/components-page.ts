@@ -2,6 +2,7 @@ import { Component, signal } from '@angular/core';
 
 import { ChipOption, Chips } from './chips';
 import { EmptyState } from './empty-state';
+import { NoBankData } from './no-bank-data';
 import { Money } from './money';
 import { PageHeader } from './page-header';
 import { Pagination } from './pagination';
@@ -18,7 +19,7 @@ import { Skeleton } from './skeleton';
  */
 @Component({
   selector: 'app-components-page',
-  imports: [PageHeader, Pagination, Chips, Segmented, Tag, Money, SearchField, Tip, EmptyState, PrivacyToggle, Skeleton],
+  imports: [PageHeader, Pagination, Chips, Segmented, Tag, Money, SearchField, Tip, EmptyState, NoBankData, PrivacyToggle, Skeleton],
   templateUrl: './components-page.html',
   styleUrl: './components-page.css',
 })

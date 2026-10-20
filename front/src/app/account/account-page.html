@@ -141,14 +141,13 @@
       </section>
     }
   } @else {
-    <app-empty-state class="first-use" title="O Cofre trabalha para você">
+    <app-no-bank-data class="first-use" title="O Cofre trabalha para você">
       <p>O Cofre lê o seu banco, classifica o que já sabe e pergunta o resto. Cada resposta ensina; com o tempo, ele pergunta menos.</p>
       <ol class="story">
         @for (chapter of story; track $index) {
           <li><b>{{ chapter.title }}</b> {{ chapter.text }}</li>
         }
       </ol>
-      <a emptyActions class="btn btn-accent" routerLink="/sistema" fragment="conexao">Conectar o banco</a>
-    </app-empty-state>
+    </app-no-bank-data>
   }
 </div>

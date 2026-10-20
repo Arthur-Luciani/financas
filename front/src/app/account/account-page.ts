@@ -7,7 +7,7 @@ import { statusTone } from '../connection/connections';
 import { accountTypeLabel, inClassSign } from '../ledger/accounts';
 import { OverviewStore } from '../overview/overview-store';
 import { capitalize, formatDateTime, formatDayMonth, formatPeriod, monthName } from '../shared/format';
-import { EmptyState } from '../shared/ui/empty-state';
+import { NoBankData } from '../shared/ui/no-bank-data';
 import { Money } from '../shared/ui/money';
 import { PageHeader } from '../shared/ui/page-header';
 import { Skeleton } from '../shared/ui/skeleton';
@@ -31,7 +31,7 @@ export const STORY: readonly { title: string; text: string }[] = [
  */
 @Component({
   selector: 'app-account-page',
-  imports: [RouterLink, PageHeader, EmptyState, Money, Skeleton, Tag, BalanceChart],
+  imports: [RouterLink, PageHeader, NoBankData, Money, Skeleton, Tag, BalanceChart],
   templateUrl: './account-page.html',
   styleUrl: './account-page.css',
 })
