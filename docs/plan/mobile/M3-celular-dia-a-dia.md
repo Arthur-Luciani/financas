@@ -46,7 +46,7 @@ achar uma transação (Transações), corrigir uma classificação (sidebar de c
     folha solta, para o "voltar" do Android funcionar; no desktop ela redireciona para a página inicial
     (o conteúdo já está na barra lateral);
   - a barra lateral some abaixo de 760 px; a Revisão continua imersiva.
-- **Seletor de meses**: uma linha só que rola na horizontal, com o mês aberto visível ao entrar.
+- **Seletor de meses**: resolvido na [#144](https://github.com/Arthur-Luciani/financas/issues/144): uma tira com setas, que no celular mostra 3 meses (o aberto no meio) e nunca quebra linha, e um calendário com a grade do ano.
 - **Sidebar de correção** no celular:
   - tela cheia em `100dvh`, corpo que rola, ações fixas no pé com margem segura;
   - `interactive-widget=resizes-content` na `viewport` (o teclado encolhe a área, e o pé sobe junto);
@@ -81,7 +81,7 @@ desenho novo no Claude Design (pergunta em aberto 3).
 ## Checklist
 - [ ] `shared/viewport.ts` + spec
 - [ ] casca: barra do topo, navegação de baixo, `/mais`
-- [ ] seletor de meses em uma linha
+- [x] seletor de meses em uma linha (#144)
 - [ ] sidebar de correção: tela cheia, rolagem, teclado, seletor de categoria, "voltar" do Android
 - [ ] gráfico de saldo no toque
 - [ ] dica "?" no toque

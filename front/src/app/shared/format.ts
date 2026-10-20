@@ -53,6 +53,16 @@ export function formatPeriod(period: string): string {
   return capitalize(monthName(period)) + '/' + period.split('-')[0];
 }
 
+/** "2026-08" -> "Ago/2026" (a tira do seletor de meses). */
+export function formatShortPeriod(period: string): string {
+  return shortMonthName(period) + '/' + period.split('-')[0];
+}
+
+/** "2026-08" -> "Ago". */
+export function shortMonthName(period: string): string {
+  return capitalize(monthName(period)).slice(0, 3);
+}
+
 /** "2026-08" -> "agosto" (para frases: "Revisar agosto", "Setembro fechou"). */
 export function monthName(period: string): string {
   const [year, month] = period.split('-').map(Number);

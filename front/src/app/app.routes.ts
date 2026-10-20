@@ -1,5 +1,5 @@
 import { inject } from '@angular/core';
-import { RedirectFunction, Router, Routes, UrlTree } from '@angular/router';
+import { RedirectFunction, Router, Routes, UrlMatcher, UrlTree } from '@angular/router';
 
 import { CategoriesPage } from './category/categories-page';
 import { AccountPage } from './account/account-page';
@@ -31,15 +31,26 @@ function toSystem(section: SystemSection): () => UrlTree {
   return () => inject(Router).createUrlTree(['/sistema'], { fragment: section });
 }
 
+/**
+ * `/mes` e `/mes/2026-08` numa rota só, com o `:period` opcional: trocar de mês reaproveita a tela, que
+ * continua mostrando o mês anterior até o novo chegar, sem voltar ao esqueleto (#144).
+ */
+function withPeriod(path: string): UrlMatcher {
+  return (segments) => {
+    if (segments.length === 0 || segments.length > 2 || segments[0].path !== path) {
+      return null;
+    }
+    return { consumed: segments, posParams: segments.length === 2 ? { period: segments[1] } : undefined };
+  };
+}
+
 export const routes: Routes = [
   // a página inicial é o Início: o ciclo da última sincronização, e dali para onde foi
   { path: '', pathMatch: 'full', redirectTo: 'inicio' },
   // sem :period, o Mês abre no último mês com dado
-  { path: 'mes', component: MonthPage, title: 'Mês' },
-  { path: 'mes/:period', component: MonthPage, title: 'Mês' },
+  { matcher: withPeriod('mes'), component: MonthPage, title: 'Mês' },
   // sem :period, a janela termina no último mês fechado com dado (R5); carregada sob demanda
-  { path: 'tendencias', loadComponent: () => import('./trend/trends-page').then((m) => m.TrendsPage), title: 'Tendências' },
-  { path: 'tendencias/:period', loadComponent: () => import('./trend/trends-page').then((m) => m.TrendsPage), title: 'Tendências' },
+  { matcher: withPeriod('tendencias'), loadComponent: () => import('./trend/trends-page').then((m) => m.TrendsPage), title: 'Tendências' },
   // sem :period, a revisão vai para o primeiro mês pendente
   { path: 'revisar', component: ReviewPage, title: 'Revisar' },
   { path: 'revisar/:period', component: ReviewPage, title: 'Revisar' },
@@ -63,9 +74,7 @@ export const routes: Routes = [
   { path: 'atividade', redirectTo: toSystem('historico') },
   // catálogo de componentes (referência, fora do menu)
   { path: 'componentes', loadComponent: () => import('./shared/ui/components-page').then((m) => m.ComponentsPage), title: 'Componentes' },
-  { path: 'transacoes', component: TransactionsPage, title: 'Transações' },
-  { path: 'transacoes/:period', component: TransactionsPage, title: 'Transações' },
-  { path: 'recorrentes', component: RecurringPage, title: 'Recorrentes' },
-  { path: 'recorrentes/:period', component: RecurringPage, title: 'Recorrentes' },
+  { matcher: withPeriod('transacoes'), component: TransactionsPage, title: 'Transações' },
+  { matcher: withPeriod('recorrentes'), component: RecurringPage, title: 'Recorrentes' },
   { path: '**', redirectTo: 'inicio' },
 ];
