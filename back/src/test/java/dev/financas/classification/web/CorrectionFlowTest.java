@@ -93,7 +93,7 @@ class CorrectionFlowTest extends ClassificationFlowTest {
 
 		createRule(Map.of("counterpartyOp", "IS", "counterpartyText", "Loja de Música", "counterAccountId", music,
 				"extraordinary", true)).ok();
-		assertThat(api().get("/api/history?limit=1").ok().get(0).get("summary").asString())
+		assertThat(api().get("/api/history?limit=1").ok().get("batches").get(0).get("summary").asString())
 			.isEqualTo("Regra criada: nome é LOJA DE MUSICA → Música · fora da rotina");
 	}
 }

@@ -29,6 +29,8 @@ export class RuleList {
 
   /** as regras mostradas, na ordem em que valem */
   readonly rules = input.required<RuleEntry[]>();
+  /** o grupo inteiro em que subir e descer trocam de lugar, quando `rules` é só uma página dele */
+  readonly group = input<RuleEntry[] | null>(null);
   /** a ordem global (os ids de todas as regras) */
   readonly order = input.required<number[]>();
   readonly payees = input<PayeeOption[]>([]);
@@ -65,6 +67,16 @@ export class RuleList {
     effect(() => {
       if (this.draft() !== null) untracked(() => this.closeOpen());
     });
+  }
+
+  private readonly groupIds = computed(() => (this.group() ?? this.rules()).map((r) => r.rule.id!));
+
+  protected isFirst(e: RuleEntry): boolean {
+    return this.groupIds()[0] === e.rule.id;
+  }
+
+  protected isLast(e: RuleEntry): boolean {
+    return this.groupIds().at(-1) === e.rule.id;
   }
 
   protected position(e: RuleEntry): number {
@@ -104,7 +116,7 @@ export class RuleList {
     if (!this.canReorder()) return;
     const ids = moveInGroup(
       this.order(),
-      this.rules().map((r) => r.rule.id!),
+      this.groupIds(),
       e.rule.id!,
       delta,
     );

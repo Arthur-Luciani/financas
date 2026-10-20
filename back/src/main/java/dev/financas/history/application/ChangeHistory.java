@@ -20,6 +20,15 @@ public interface ChangeHistory {
 	/** Os lotes mais recentes, do mais novo para o mais velho. */
 	List<BatchSummary> recent(int limit);
 
+	/**
+	 * Uma página dos lotes, do mais novo para o mais velho, olhando só os lotes até {@code upTo} (inclusive; nulo =
+	 * todos): quem pagina fixa o {@code upTo} para os lotes novos não empurrarem as páginas.
+	 */
+	List<BatchSummary> page(int offset, int limit, Long upTo);
+
+	/** Quantos lotes há até {@code upTo} (inclusive; nulo = todos). */
+	int count(Long upTo);
+
 	/** Os lotes que mexeram no agregado, do mais novo para o mais velho (a linha do tempo). */
 	List<BatchSummary> touching(AggregateKey key);
 

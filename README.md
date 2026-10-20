@@ -94,7 +94,7 @@ erros no formato `{code, message}`.
 | `GET` | `/api/net-worth` · `/api/accounts/{id}/activity` | Patrimônio · o "Para onde foi" do Início |
 | `GET` | `/api/cycle` | O ciclo do Início: a última sincronização com novidade (chegaram, classifiquei, ficaram, faltam) e o que o Cofre aprendeu na semana |
 | `GET` | `/api/overview` | O "A fazer" e os meses com a cobertura |
-| `GET` · `POST` | `/api/history` · `/api/history/{id}/undo` | Histórico (Sistema) · desfazer (409 com os lotes a desfazer antes) |
+| `GET` · `POST` | `/api/history` · `/api/history/{id}/undo` | Histórico (Sistema; `limit`, `offset` e `upTo`, devolve `{total, newest, batches}`) · desfazer (409 com os lotes a desfazer antes) |
 | `GET` | `/api/health` | `{status, version, db, memoryMb}` |
 | `GET` | `/api/sistema/acesso` | O endereço do Cofre no Tailscale (`tailnetUrl`, ou `null`), para a seção Abrir no celular do Sistema (`/sistema#celular`) |
 | `GET` | `/api/sistema/atualizacao` | Versão no ar, a nova (`available`) com as notas, como foi a consulta ao GitHub (`check`) e quando (`checkedAt`), e o estado de uma atualização pedida (`state`, `reason`, `last`) |

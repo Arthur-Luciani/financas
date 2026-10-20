@@ -88,6 +88,24 @@ public class JdbcChangeHistory implements ChangeHistory {
 	}
 
 	@Override
+	public List<BatchSummary> page(int offset, int limit, Long upTo) {
+		return jdbc.sql(SUMMARY + " WHERE (:upTo IS NULL OR b.id <= :upTo) ORDER BY b.id DESC LIMIT :limit OFFSET :offset")
+			.param("upTo", upTo)
+			.param("limit", limit)
+			.param("offset", offset)
+			.query((rs, i) -> summary(rs))
+			.list();
+	}
+
+	@Override
+	public int count(Long upTo) {
+		return jdbc.sql("SELECT COUNT(*) FROM change_batch WHERE (:upTo IS NULL OR id <= :upTo)")
+			.param("upTo", upTo)
+			.query(Integer.class)
+			.single();
+	}
+
+	@Override
 	public List<BatchSummary> touching(AggregateKey key) {
 		return jdbc.sql(SUMMARY + """
 				 WHERE EXISTS (SELECT 1 FROM aggregate_change c

@@ -14,3 +14,9 @@
   padding-left: 0;
   text-decoration: none;
 }
+
+.total {
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+  margin: 0 0 8px 2px;
+}

@@ -8,6 +8,7 @@
 } @else if (batches().length === 0) {
   <app-empty-state title="Nada registrado ainda">As ações aparecem aqui conforme você revisa, corrige e sincroniza; as de uma transação, também na sidebar dela.</app-empty-state>
 } @else {
+  <div class="total">{{ total() }} {{ total() === 1 ? 'lote' : 'lotes' }}</div>
   @for (g of days(); track g.day) {
     <section>
       <div class="section-title day">{{ g.day }}</div>
@@ -30,4 +31,5 @@
       </div>
     </section>
   }
+  <app-pagination [total]="total()" [page]="page()" (pageChange)="goTo($event)" />
 }

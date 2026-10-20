@@ -93,3 +93,57 @@ describe('tela Transações por favorecido', () => {
     expect(navigate).toHaveBeenCalledWith(['/transacoes']);
   });
 });
+
+describe('tela Transações com mais de 50 linhas', () => {
+  const MANY: SearchResult = {
+    spent: 900,
+    transactions: Array.from({ length: 120 }, (_, i) => ({
+      transaction: transaction({ id: i + 1, date: '2026-08-15' }),
+      name: `Compra ${i + 1}`,
+      payeeName: null,
+    })),
+  };
+  let http: HttpTestingController;
+  let fixture: ReturnType<typeof TestBed.createComponent<TransactionsPage>>;
+  let el: HTMLElement;
+
+  async function render(): Promise<void> {
+    for (let i = 0; i < 4; i++) {
+      fixture.detectChanges();
+      for (const req of http.match(() => true)) {
+        const url = req.request.url;
+        if (url === '/api/overview') req.flush(OVERVIEW);
+        else if (url === '/api/accounts') req.flush([account({ id: 2, name: 'Mercado' })]);
+        else if (url === '/api/connections') req.flush([]);
+        else if (url === '/api/transactions/search') req.flush(MANY);
+      }
+      await fixture.whenStable();
+    }
+    fixture.detectChanges();
+  }
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(TransactionsPage);
+    el = fixture.nativeElement;
+    fixture.componentRef.setInput('period', '2026-08');
+  });
+
+  it('mostra 50 por vez, o total da lista inteira e a paginação', async () => {
+    await render();
+    expect(el.querySelectorAll('.row').length).toBe(50);
+    expect(el.querySelector('.bar .muted')!.textContent).toContain('120 transações');
+    expect([...el.querySelectorAll('app-pagination button')].map((b) => b.textContent!.trim())).toEqual(['‹', '1', '2', '3', '›']);
+  });
+
+  it('a página 3 tem o resto, e a página vai para a URL', async () => {
+    await render();
+    const router = TestBed.inject(Router);
+    [...el.querySelectorAll<HTMLButtonElement>('app-pagination button')].find((b) => b.textContent!.trim() === '3')!.click();
+    await render();
+    expect(router.url).toContain('pagina=3');
+    expect(el.querySelectorAll('.row').length).toBe(20);
+    expect(el.querySelector('.bar .muted')!.textContent).toContain('120 transações');
+  });
+});

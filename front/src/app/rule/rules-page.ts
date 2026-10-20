@@ -8,7 +8,9 @@ import { UndoService } from '../history/undo';
 import { OverviewStore } from '../overview/overview-store';
 import { ChipOption, Chips } from '../shared/ui/chips';
 import { EmptyState } from '../shared/ui/empty-state';
+import { clampPage, pageCount, pageSlice, resetPageOnChange, urlPage } from '../shared/pagination';
 import { PageHeader } from '../shared/ui/page-header';
+import { Pagination } from '../shared/ui/pagination';
 import { SearchField } from '../shared/ui/search-field';
 import { Skeleton } from '../shared/ui/skeleton';
 import { PayeeOption, RuleSaved, payeeOptionsOf } from './rule-editor';
@@ -26,7 +28,7 @@ type Filter = 'all' | 'on' | 'off' | 'idle';
  */
 @Component({
   selector: 'app-rules-page',
-  imports: [RouterLink, PageHeader, SearchField, Chips, EmptyState, Skeleton, RuleList],
+  imports: [RouterLink, PageHeader, Pagination, SearchField, Chips, EmptyState, Skeleton, RuleList],
   templateUrl: './rules-page.html',
   styleUrl: './rules-page.css',
 })
@@ -67,13 +69,24 @@ export class RulesPage {
     });
   });
 
+  private readonly url = urlPage();
+  /** A página aberta (`?pagina=`), limitada ao que existe. */
+  protected readonly page = computed(() => clampPage(this.url.page(), pageCount(this.rows().length)));
+  protected readonly pageRows = computed(() => pageSlice(this.rows(), this.page()));
+
   /** Reordenar so com a lista inteira na tela (filtro mudaria o sentido de "subir"). */
   protected readonly reorderable = computed(() => this.rows().length === this.entries().length);
 
   constructor() {
     this.accounts.ensureLoaded();
+    resetPageOnChange(this.url, () => this.filter() + '|' + this.query());
     this.api.payees().subscribe((list) => this.payees.set(payeeOptionsOf(list)));
     this.load();
+  }
+
+  protected goTo(page: number): void {
+    this.url.go(page);
+    window.scrollTo?.({ top: 0 });
   }
 
   protected openNew(): void {

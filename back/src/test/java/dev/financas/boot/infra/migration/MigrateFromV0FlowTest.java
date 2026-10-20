@@ -157,7 +157,7 @@ class MigrateFromV0FlowTest extends SourcesFlowTest {
 			.hasMessage("O app antigo já foi migrado. Para migrar de novo, desfaça a migração na Atividade.");
 
 		// a migração é um lote só, que se desfaz inteiro
-		JsonNode batch = list(api().get("/api/history").ok()).getFirst();
+		JsonNode batch = list(api().get("/api/history").ok().get("batches")).getFirst();
 		assertThat(batch.get("cause").asString()).isEqualTo("MIGRATION");
 		assertThat(batch.get("summary").asString()).isEqualTo("Migração do app antigo");
 		List<JsonNode> accountsBefore = list(api().get("/api/accounts?includeArchived=true").ok());

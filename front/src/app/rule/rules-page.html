@@ -10,12 +10,17 @@
     <button class="btn btn-small" [disabled]="draft() !== null" (click)="openNew()">+ Nova regra</button>
   </div>
 
+  @if (!loading()) {
+    <div class="total">{{ rows().length }} {{ rows().length === 1 ? 'regra' : 'regras' }}</div>
+  }
+
   <div class="card list">
     @if (loading()) {
       <app-skeleton [rows]="6" />
     } @else {
       <app-rule-list
-        [rules]="rows()"
+        [rules]="pageRows()"
+        [group]="rows()"
         [order]="order()"
         [payees]="payees()"
         [positions]="true"
@@ -34,5 +39,8 @@
       }
     }
   </div>
+  @if (!loading()) {
+    <app-pagination [total]="rows().length" [page]="page()" (pageChange)="goTo($event)" />
+  }
   <p class="hint">Para criar, abra uma transação; aqui é para ver a ordem inteira e consertar.</p>
 </div>

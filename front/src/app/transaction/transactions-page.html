@@ -41,7 +41,7 @@
   <div class="bar">
     <app-chips [options]="filters" [(value)]="filter" />
     @if (!noCoverage() && !loading()) {
-      <div class="muted">{{ found().length }} transações · gastos {{ brl(spent()) }}</div>
+      <div class="muted">{{ found().length }} {{ found().length === 1 ? 'transação' : 'transações' }} · gastos {{ brl(spent()) }}</div>
     }
   </div>
 
@@ -53,7 +53,7 @@
     } @else if (rows().length === 0) {
       <app-empty-state size="small">Nada encontrado com esses filtros.</app-empty-state>
     } @else {
-      @for (r of rows(); track r.key) {
+      @for (r of pageRows(); track r.key) {
         <button
           class="list-row row"
           [class.pending]="r.pending"
@@ -86,4 +86,7 @@
       }
     }
   </div>
+  @if (!loading() && !noCoverage()) {
+    <app-pagination [total]="rows().length" [page]="page()" (pageChange)="goTo($event)" />
+  }
 </div>

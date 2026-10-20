@@ -168,3 +168,9 @@
     grid-template-columns: 1fr;
   }
 }
+
+.total {
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+  margin: 0 0 8px 2px;
+}
