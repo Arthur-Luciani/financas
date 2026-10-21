@@ -118,7 +118,7 @@ jobs:
           $package = Get-ChildItem build -Directory | Where-Object Name -match '-v\d+\.\d+\.\d+$' | Select-Object -First 1
           ./installer/build.ps1 -PackageDir $package.FullName
       # o .exe do commit, para o ensaio no PC (uma semana basta)
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: instalador
           path: build/instalador/*-Setup-*.exe*
@@ -164,7 +164,7 @@ jobs:
       - name: Encerrar a demonstração
         if: always()
         run: node tools/comprovar-pr.mjs encerrar
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: prints-de-fumaca
