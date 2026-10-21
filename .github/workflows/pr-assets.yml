@@ -11,7 +11,12 @@ permissions:
 
 jobs:
   limpar:
+    # os PRs do Dependabot e do release-please nunca têm print: não há o que limpar
+    if: >-
+      ${{ github.event.pull_request.user.login != 'dependabot[bot]'
+      && !startsWith(github.event.pull_request.head.ref, 'release-please--') }}
     runs-on: ${{ fromJSON(vars.RUNNER_LINUX || '"ubuntu-latest"') }}
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

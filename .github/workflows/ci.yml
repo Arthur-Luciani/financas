@@ -15,10 +15,15 @@ concurrency:
 # Os runners vêm das variáveis do repositório RUNNER_LINUX e RUNNER_WINDOWS (JSON com os rótulos, como
 # ["self-hosted","linux"]): com elas, os jobs rodam no PC; sem elas, nos runners do GitHub (#209,
 # docs/operacao.md, "O CI no PC"). O mesmo vale para os outros workflows.
+#
+# O que roda quando (#211, docs/operacao.md, "O que o CI roda"): no PR, tudo; o PR do release-please
+# (só versão e changelog, código já testado) não roda nada; no push para a main, só build e docs.
 
 jobs:
   build:
+    if: ${{ !startsWith(github.head_ref, 'release-please--') }}
     runs-on: ${{ fromJSON(vars.RUNNER_LINUX || '"ubuntu-latest"') }}
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: back
@@ -41,10 +46,13 @@ jobs:
       # front (build + Vitest) e back (todos os testes), como o `mvn install` local
       - run: mvn -B install
 
-  # O job Windows custa o dobro dos minutos (repositório privado): só quando algo que vai para o
-  # pacote ou para o motor mudou.
+  # O job Windows custa o dobro dos minutos (repositório privado): só quando o motor, o instalador, o
+  # build do jar ou os workflows mudaram. O código de back/src e front/src, sozinho, fica com a fumaça do
+  # workflow Release. Só em PR: na main não há Windows nem comprovar-pr.
   changes:
+    if: ${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'release-please--') }}
     runs-on: ${{ fromJSON(vars.RUNNER_LINUX || '"ubuntu-latest"') }}
+    timeout-minutes: 10
     permissions:
       contents: read
       pull-requests: read
@@ -60,8 +68,7 @@ jobs:
             windows:
               - 'deploy/**'
               - 'installer/**'
-              - 'back/**'
-              - 'front/**'
+              - 'back/pom.xml'
               - '.github/workflows/**'
             comprovar:
               - 'tools/comprovar-pr*'
@@ -77,6 +84,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.windows == 'true'
     runs-on: ${{ fromJSON(vars.RUNNER_WINDOWS || '"windows-latest"') }}
+    timeout-minutes: 30
     defaults:
       run:
         shell: powershell
@@ -138,6 +146,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.comprovar == 'true'
     runs-on: ${{ fromJSON(vars.RUNNER_LINUX || '"ubuntu-latest"') }}
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -180,8 +189,9 @@ jobs:
           retention-days: 7
 
   pr-title:
-    if: github.event_name == 'pull_request'
+    if: ${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'release-please--') }}
     runs-on: ${{ fromJSON(vars.RUNNER_LINUX || '"ubuntu-latest"') }}
+    timeout-minutes: 10
     permissions:
       pull-requests: read
     steps:
@@ -203,7 +213,9 @@ jobs:
   # O verificador determinístico das docs e do processo (ADR-0026, #46): estrutura e ligações,
   # nunca o conteúdo. Reprova o PR, com uma anotação por achado.
   docs:
+    if: ${{ !startsWith(github.head_ref, 'release-please--') }}
     runs-on: ${{ fromJSON(vars.RUNNER_LINUX || '"ubuntu-latest"') }}
+    timeout-minutes: 10
     permissions:
       contents: read
       issues: read
