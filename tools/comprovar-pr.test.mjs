@@ -91,24 +91,30 @@ describe('as imagens', () => {
     assert.deepEqual(reduzir(pequeno, 960), pequeno);
   });
 
-  test('o comentário traz uma imagem por legenda, o link da pr-assets e o rodapé', () => {
+  test('o comentário traz uma imagem por legenda, o link pelo commit e o rodapé', () => {
     const texto = comentario({
-      repositorio: 'dono/repo', pr: '162', rodape: 'rodapé',
+      repositorio: 'dono/repo', commit: 'abc1234def', pr: '162', rodape: 'rodapé',
       legendas: [{ arquivo: 'lista.png', legenda: 'A lista' }, { arquivo: 'fluxo.gif', legenda: 'O fluxo' }],
     });
     assert.match(texto, /\*\*A lista\*\*/);
-    assert.ok(texto.includes(`![A lista](${urlDaImagem('dono/repo', '162', 'lista.png')})`));
-    assert.ok(texto.includes('https://github.com/dono/repo/blob/pr-assets/162/fluxo.gif?raw=true'));
+    assert.ok(texto.includes(`![A lista](${urlDaImagem('dono/repo', 'abc1234def', '162', 'lista.png')})`));
+    // pelo commit, não pela ponta da pr-assets: o link sobrevive à limpeza do merge
+    assert.ok(texto.includes('https://github.com/dono/repo/blob/abc1234def/162/fluxo.gif?raw=true'));
+    assert.ok(!texto.includes('blob/pr-assets/'));
+    assert.match(texto, /no commit `abc1234`/);
     assert.ok(texto.trimEnd().endsWith('rodapé'));
   });
 });
 
 describe('a branch de anexos', () => {
   test('com a branch no remoto: worktree sobre ela, commit e push, e limpa o worktree', () => {
-    const { exec, comandos } = dubleExec();
+    const { exec, comandos } = dubleExec({ 'git rev-parse': 'novo123\n' });
     const mexeu = naBranchDeAnexos(() => 'chore: algo', { exec, raiz: pastaTemporaria() });
     const lista = comandos();
-    assert.equal(mexeu, true);
+    assert.deepEqual(mexeu, { mudou: true, commit: 'novo123' });
+    // o commit é lido depois do commit e antes do push
+    assert.ok(lista.findIndex((c) => c.startsWith('git rev-parse')) > lista.findIndex((c) => c.startsWith('git commit')));
+    assert.ok(lista.findIndex((c) => c.startsWith('git rev-parse')) < lista.findIndex((c) => c.startsWith('git push')));
     assert.match(lista[0], /^git fetch origin pr-assets$/);
     assert.match(lista[1], /^git worktree add -q -B pr-assets-tmp-\d+ .+ origin\/pr-assets$/);
     assert.ok(lista.some((c) => c.startsWith('git commit -q -m chore: algo')));
@@ -127,9 +133,9 @@ describe('a branch de anexos', () => {
     assert.ok(lista.some((c) => c.includes(':pr-assets')));
   });
 
-  test('sem mudança não faz commit nem push, mas ainda limpa', () => {
-    const { exec, comandos } = dubleExec({ 'git status': '' });
-    assert.equal(naBranchDeAnexos(() => 'chore: nada', { exec, raiz: pastaTemporaria() }), false);
+  test('sem mudança não faz commit nem push, devolve a ponta de antes e ainda limpa', () => {
+    const { exec, comandos } = dubleExec({ 'git status': '', 'git rev-parse': 'ponta99\n' });
+    assert.deepEqual(naBranchDeAnexos(() => 'chore: nada', { exec, raiz: pastaTemporaria() }), { mudou: false, commit: 'ponta99' });
     assert.ok(!comandos().some((c) => c.startsWith('git commit') || c.startsWith('git push')));
     assert.ok(comandos().some((c) => c.startsWith('git worktree remove --force')));
   });
@@ -155,6 +161,7 @@ describe('publicar e limpar', () => {
     const { exec, comandos } = dubleExec({
       'gh repo': 'dono/repo\n',
       'gh pr': 'https://github.com/dono/repo/pull/162#issuecomment-1\n',
+      'git rev-parse': 'abc1234def\n',
     });
     // o `mexer` roda com o worktree de verdade (uma pasta temporária): confere o que foi copiado
     const execComCopia = (comando, args, opcoes) => {
@@ -166,7 +173,15 @@ describe('publicar e limpar', () => {
     assert.deepEqual(copiado, [true]);
     const comando = comandos().find((c) => c.startsWith('gh pr comment'));
     assert.match(comando, /^gh pr comment 162 --body-file .*comentario\.md$/);
-    assert.match(readFileSync(join(saida, 'comentario.md'), 'utf8'), /blob\/pr-assets\/162\/lista\.png\?raw=true/);
+    assert.match(readFileSync(join(saida, 'comentario.md'), 'utf8'), /blob\/abc1234def\/162\/lista\.png\?raw=true/);
+  });
+
+  test('republicar as mesmas imagens, sem commit novo, ainda linka pelo commit que já as tem', () => {
+    const saida = saidaComImagens();
+    const { exec, comandos } = dubleExec({ 'gh repo': 'dono/repo\n', 'git status': '', 'git rev-parse': 'ponta99\n' });
+    publicar('162', { saida, exec, raiz: pastaTemporaria() });
+    assert.ok(!comandos().some((c) => c.startsWith('git commit')));
+    assert.match(readFileSync(join(saida, 'comentario.md'), 'utf8'), /blob\/ponta99\/162\/lista\.png\?raw=true/);
   });
 
   test('sem capturar antes, diz o que fazer', () => {
