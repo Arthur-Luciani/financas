@@ -39,8 +39,10 @@ class ClassifierTest {
 			plano.pessoas.id(), false);
 
 	private Rule futebol(long id, int priority) {
-		return Rule.exactly(3L, pix(plano.corrente, "-55.00", "Beltrano Augusto").facts().getFirst(), "Futebol",
-				plano.esporte.id(), false).withId(id).withPriority(priority);
+		BigDecimal valor = new BigDecimal("55.00");
+		return new Rule(id, priority, true,
+				Rule.Conditions.builder().payee(3L).direction(Direction.OUT).amount(valor, valor).build(),
+				new Rule.Actions("Futebol", plano.esporte.id(), false));
 	}
 
 	private Classifier classifier(List<Payee> payees, List<Rule> rules) {

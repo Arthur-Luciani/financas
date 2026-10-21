@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
 import tools.jackson.databind.json.JsonMapper;
@@ -15,8 +16,8 @@ import dev.financas.classification.domain.rule.Rule;
 import dev.financas.classification.domain.rule.TextMatch;
 import dev.financas.classification.infra.payee.JdbcPayeeRepository;
 import dev.financas.history.application.TrackedAggregate;
+import dev.financas.ledger.application.account.AccountRepository;
 import dev.financas.ledger.domain.transaction.Channel;
-import dev.financas.ledger.infra.account.JdbcAccountRepository;
 
 /**
  * A regra no histórico (ADR-0012, item 8; ADR-0016), inclusive a posição. O desfazer recria com o
@@ -29,12 +30,12 @@ public class TrackedRules implements TrackedAggregate<Rule> {
 
 	private final JdbcPayeeRepository payees;
 
-	private final JdbcAccountRepository accounts;
+	private final AccountRepository accounts;
 
 	private final JsonMapper json;
 
-	public TrackedRules(JdbcRuleRepository rules, JdbcPayeeRepository payees, JdbcAccountRepository accounts,
-			JsonMapper json) {
+	public TrackedRules(JdbcRuleRepository rules, JdbcPayeeRepository payees,
+			@Qualifier("jdbcAccountRepository") AccountRepository accounts, JsonMapper json) {
 		this.rules = rules;
 		this.payees = payees;
 		this.accounts = accounts;

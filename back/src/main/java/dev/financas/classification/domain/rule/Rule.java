@@ -35,16 +35,6 @@ public record Rule(Long id, int priority, boolean enabled, Conditions when, Acti
 	}
 
 	/**
-	 * A regra de valor exato do favorecido, na direção do lançamento (o "lembrar quando for R$ 55").
-	 */
-	public static Rule exactly(long payeeId, Entry example, String title, Long counterAccountId,
-			boolean extraordinary) {
-		BigDecimal value = example.amount().abs();
-		return of(Conditions.builder().payee(payeeId).direction(Direction.of(example)).amount(value, value).build(),
-				new Actions(title, counterAccountId, extraordinary));
-	}
-
-	/**
 	 * A regra casa com o lançamento de fato?
 	 *
 	 * @param payeeId o favorecido resolvido para a contraparte do lançamento; nulo se não há

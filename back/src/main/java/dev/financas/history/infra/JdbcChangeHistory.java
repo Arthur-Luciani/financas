@@ -118,19 +118,6 @@ public class JdbcChangeHistory implements ChangeHistory {
 	}
 
 	@Override
-	public List<BatchSummary> withType(ChangeCause cause, String aggregateType, int limit) {
-		return jdbc.sql(SUMMARY + """
-				 WHERE b.cause = :cause AND EXISTS (SELECT 1 FROM aggregate_change c
-				    WHERE c.batch_id = b.id AND c.aggregate_type = :type)
-				ORDER BY b.id DESC LIMIT :limit""")
-			.param("cause", cause.name())
-			.param("type", aggregateType)
-			.param("limit", limit)
-			.query((rs, i) -> summary(rs))
-			.list();
-	}
-
-	@Override
 	public List<ChangeBatch> since(Instant from, Set<ChangeCause> causes) {
 		if (causes.isEmpty()) {
 			return List.of();

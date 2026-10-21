@@ -5,6 +5,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.TreeSet;
 
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
 import tools.jackson.databind.json.JsonMapper;
@@ -14,7 +15,7 @@ import dev.financas.classification.domain.payee.Payee;
 import dev.financas.classification.domain.payee.PayeeIdentifier;
 import dev.financas.classification.infra.rule.JdbcRuleRepository;
 import dev.financas.history.application.TrackedAggregate;
-import dev.financas.ledger.infra.account.JdbcAccountRepository;
+import dev.financas.ledger.application.account.AccountRepository;
 
 /**
  * O favorecido no histórico (ADR-0016). O desfazer recria com o mesmo id e os mesmos
@@ -27,12 +28,12 @@ public class TrackedPayees implements TrackedAggregate<Payee> {
 
 	private final JdbcRuleRepository rules;
 
-	private final JdbcAccountRepository accounts;
+	private final AccountRepository accounts;
 
 	private final JsonMapper json;
 
-	public TrackedPayees(JdbcPayeeRepository payees, JdbcRuleRepository rules, JdbcAccountRepository accounts,
-			JsonMapper json) {
+	public TrackedPayees(JdbcPayeeRepository payees, JdbcRuleRepository rules,
+			@Qualifier("jdbcAccountRepository") AccountRepository accounts, JsonMapper json) {
 		this.payees = payees;
 		this.rules = rules;
 		this.accounts = accounts;
