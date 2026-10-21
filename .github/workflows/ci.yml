@@ -98,6 +98,9 @@ jobs:
         run: |
           $PSVersionTable.PSVersion
           if (-not (Get-Module -ListAvailable Pester | Where-Object { $_.Version -ge [version]'5.5' })) {
+            # num runner próprio sem o NuGet, o Install-Module pergunta antes de baixá-lo, e sem console a pergunta quebra
+            [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+            Install-PackageProvider NuGet -MinimumVersion 2.8.5.201 -Scope CurrentUser -Force | Out-Null
             Install-Module Pester -MinimumVersion 5.5 -Scope CurrentUser -Force -SkipPublisherCheck
           }
           Import-Module Pester -MinimumVersion 5.5
