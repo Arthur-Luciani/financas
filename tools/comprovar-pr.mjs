@@ -289,14 +289,18 @@ export async function capturar(roteiro, { celular = false, saida = join(PASTA_TR
 
 // ---------- publicação ----------
 
-export const urlDaImagem = (repositorio, pr, arquivo) =>
-  `https://github.com/${repositorio}/blob/${BRANCH_ANEXOS}/${pr}/${arquivo}?raw=true`;
+/**
+ * O link pelo commit que publicou a imagem, não pelo nome da branch: o `Anexos do PR` tira a pasta da
+ * ponta da branch no merge, e o commit continua no histórico dela.
+ */
+export const urlDaImagem = (repositorio, commit, pr, arquivo) =>
+  `https://github.com/${repositorio}/blob/${commit}/${pr}/${arquivo}?raw=true`;
 
 /** O comentário do PR: uma imagem por legenda. */
-export function comentario({ repositorio, pr, legendas, rodape = '' }) {
+export function comentario({ repositorio, commit, pr, legendas, rodape = '' }) {
   const linhas = ['## Prints da demonstração (jar desta branch, perfil demo, dados fictícios)', ''];
-  for (const { arquivo, legenda } of legendas) linhas.push(`**${legenda}**`, '', `![${legenda}](${urlDaImagem(repositorio, pr, arquivo)})`, '');
-  linhas.push(`As imagens ficam na branch \`${BRANCH_ANEXOS}\` (só para anexos de PR, sem relação com a \`main\`).`);
+  for (const { arquivo, legenda } of legendas) linhas.push(`**${legenda}**`, '', `![${legenda}](${urlDaImagem(repositorio, commit, pr, arquivo)})`, '');
+  linhas.push(`As imagens ficam na branch \`${BRANCH_ANEXOS}\` (só para anexos de PR, sem relação com a \`main\`), no commit \`${commit.slice(0, 7)}\`.`);
   if (rodape) linhas.push('', rodape);
   return linhas.join('\n');
 }
@@ -312,7 +316,8 @@ const consultar = (comando, args) => {
 
 /**
  * Altera a branch de anexos por um worktree temporário (a branch atual não é tocada): `mexer(pasta)`
- * escreve na árvore e devolve a mensagem do commit (ou nulo se nada mudou).
+ * escreve na árvore e devolve a mensagem do commit (ou nulo se nada mudou). Devolve se mudou e o commit
+ * em que a árvore ficou (a ponta de antes, se nada mudou; nulo numa branch que ainda não nasceu).
  */
 export function naBranchDeAnexos(mexer, { exec = executar, raiz = RAIZ } = {}) {
   const git = (...args) => exec('git', args, { cwd: raiz });
@@ -327,13 +332,16 @@ export function naBranchDeAnexos(mexer, { exec = executar, raiz = RAIZ } = {}) {
       exec('git', ['checkout', '-q', '--orphan', local], { cwd: pasta });
       exec('git', ['rm', '-rq', '-f', '.'], { cwd: pasta });
     }
+    const ponta = () => exec('git', ['rev-parse', 'HEAD'], { cwd: pasta }).trim();
+    const semMudanca = () => ({ mudou: false, commit: remota ? ponta() : null });
     const mensagem = mexer(pasta);
-    if (!mensagem) return false;
+    if (!mensagem) return semMudanca();
     exec('git', ['add', '-A'], { cwd: pasta });
-    if (!exec('git', ['status', '--porcelain'], { cwd: pasta }).trim()) return false;
+    if (!exec('git', ['status', '--porcelain'], { cwd: pasta }).trim()) return semMudanca();
     exec('git', ['commit', '-q', '-m', mensagem], { cwd: pasta });
+    const commit = ponta();
     exec('git', ['push', '-q', 'origin', `${local}:${BRANCH_ANEXOS}`], { cwd: pasta });
-    return true;
+    return { mudou: true, commit };
   } finally {
     try { git('worktree', 'remove', '--force', pasta); } catch { rmSync(pasta, { recursive: true, force: true }); }
     try { git('branch', '-D', local); } catch { /* não chegou a existir */ }
@@ -345,14 +353,14 @@ export function publicar(pr, { saida = join(PASTA_TRABALHO, 'saida'), rodape = '
   if (!existsSync(arquivoLegendas)) throw falha(`Sem imagens em ${saida}: rode \`capturar\` antes.`);
   const legendas = JSON.parse(readFileSync(arquivoLegendas, 'utf8'));
   const repositorio = exec('gh', ['repo', 'view', '--json', 'nameWithOwner', '--jq', '.nameWithOwner'], { cwd: raiz }).trim();
-  naBranchDeAnexos((arvore) => {
+  const { commit } = naBranchDeAnexos((arvore) => {
     rmSync(join(arvore, String(pr)), { recursive: true, force: true });
     mkdirSync(join(arvore, String(pr)), { recursive: true });
     for (const { arquivo } of legendas) copyFileSync(join(saida, arquivo), join(arvore, String(pr), basename(arquivo)));
     return `chore: prints do PR #${pr}`;
   }, { exec, raiz });
   const corpo = join(saida, 'comentario.md');
-  writeFileSync(corpo, comentario({ repositorio, pr, legendas, rodape }));
+  writeFileSync(corpo, comentario({ repositorio, commit, pr, legendas, rodape }));
   const url = exec('gh', ['pr', 'comment', String(pr), '--body-file', corpo], { cwd: raiz }).trim();
   console.log(`Comentário publicado: ${url}`);
   return url;
@@ -361,11 +369,11 @@ export function publicar(pr, { saida = join(PASTA_TRABALHO, 'saida'), rodape = '
 export function limpar(pr, { exec = executar, raiz = RAIZ } = {}) {
   let mudou = false;
   try {
-    mudou = naBranchDeAnexos((arvore) => {
+    ({ mudou } = naBranchDeAnexos((arvore) => {
       if (!existsSync(join(arvore, String(pr)))) return null;
       rmSync(join(arvore, String(pr)), { recursive: true, force: true });
       return `chore: remove os prints do PR #${pr}`;
-    }, { exec, raiz });
+    }, { exec, raiz }));
   } catch (erro) {
     // sem a branch de anexos (nunca houve print): não há o que limpar
     if (!/pr-assets|couldn't find remote ref|invalid reference/i.test(String(erro.stderr ?? erro.message))) throw erro;

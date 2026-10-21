@@ -158,10 +158,11 @@ Ou por etapas: `subir` (monta o jar com `mvn package -DskipTests`, que inclui o 
   `/api/health` não diga `demo: true`, e a demo sobe com o mesmo isolamento do `deploy/demo.ps1` (o teste
   confere que as listas de argumentos não divergem). Rede de fora é bloqueada na captura.
 - **Onde ficam as imagens**: na branch `pr-assets`, pasta `<nº do PR>/`, publicada por um worktree
-  temporário (a branch atual não é tocada); o comentário as referencia por
-  `https://github.com/<repo>/blob/pr-assets/<nº>/<arquivo>?raw=true`, que renderiza para quem tem acesso ao
+  temporário (a branch atual não é tocada); o comentário as referencia pelo commit que as publicou,
+  `https://github.com/<repo>/blob/<commit>/<nº>/<arquivo>?raw=true`, que renderiza para quem tem acesso ao
   repositório privado. A branch é só de anexos. Ao mergear ou fechar o PR, o workflow `Anexos do PR` apaga a
-  pasta dele (`limpar <PR>` faz o mesmo à mão).
+  pasta dele da ponta da branch (`limpar <PR>` faz o mesmo à mão); o commit da publicação continua no
+  histórico, e o link do comentário, valendo (#179).
 - **PR que não aparece na demo** (back puro, ou um caso que a demo não tem): diga isso no corpo do PR em vez
   de ter print.
 - **Vídeo**: o GIF cobre fluxos curtos; fluxo longo se corta em GIFs curtos. MP4 inline só arrastando o arquivo
