@@ -230,9 +230,9 @@ export function verificarMigracoes(raiz, base) {
 
 // ---------- PR ----------
 
-/** O PR diz de onde veio, o título segue Conventional Commits e a branch tem o prefixo do tipo. */
+/** O PR diz de onde veio, o título segue Conventional Commits e a branch tem o prefixo do tipo. Os PRs do release-please e do Dependabot ficam isentos. */
 export function verificarPr({ titulo = '', corpo = '', branch = '' }, { conferirTitulo = true, conferirCorpo = true } = {}) {
-  if (branch.startsWith('release-please--')) return [];
+  if (branch.startsWith('release-please--') || branch.startsWith('dependabot/')) return [];
   const achados = [];
   const tipos = TIPOS_COMMIT.join('|');
   if (conferirTitulo && !new RegExp(`^(${tipos})(\\([^()]+\\))?!?: \\S`, 'u').test(titulo)) {
