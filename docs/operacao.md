@@ -462,7 +462,12 @@ nelas). O repositório nunca pode ficar público com runner próprio. A fumaça 
    New-LocalUser runner-ci -Password $senha -PasswordNeverExpires -AccountNeverExpires
    Set-ExecutionPolicy RemoteSigned -Scope LocalMachine
    git config --system core.longpaths true
+   Install-PackageProvider NuGet -MinimumVersion 2.8.5.201 -Force -Scope AllUsers
+   Install-Module Pester -RequiredVersion 5.9.1 -Scope AllUsers -Force -SkipPublisherCheck
    ```
+   O Pester vai para a máquina toda porque o job `windows` o instalaria sozinho, mas o runner não tem
+   terminal para aceitar o provedor NuGet e o passo falha. A versão é exata: `-MinimumVersion 5.5` traz o
+   Pester 6, para o qual a suíte não foi feita.
    O Git, o Maven e o `gh` precisam estar no PATH **da máquina** (não só no do seu usuário); o Java, o
    Node e o Inno Setup o próprio job baixa (o Inno, pelo `get-inno.ps1`, no perfil do `runner-ci`).
 2. No GitHub: Settings → Actions → Runners → **New self-hosted runner** → Windows, x64. A página traz os
