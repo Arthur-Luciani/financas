@@ -79,6 +79,7 @@ jobs:
               - 'back/src/main/java/dev/financas/boot/**/demo/**'
             nuvem:
               - 'tools/nuvem/**'
+              - '.github/workflows/ci.yml'
               - 'back/pom.xml'
               - 'front/package*.json'
               - 'tools/package*.json'
@@ -197,8 +198,8 @@ jobs:
 
   # O tools/nuvem/preparar.sh (#213) numa máquina limpa: instala o que o pom.xml pede e roda o que o
   # CLAUDE.md pede antes do PR. A máquina não é a do Claude Code na nuvem (sem o proxy, sem o Chromium
-  # pré-instalado), mas prova que o script funciona e segue o pom. Só quando ele, as versões que ele lê
-  # ou o hook que o chama mudaram.
+  # pré-instalado), mas prova que o script funciona e segue o pom. Só quando ele, as versões que ele lê,
+  # o hook que o chama ou este workflow mudaram.
   nuvem:
     needs: changes
     if: needs.changes.outputs.nuvem == 'true'

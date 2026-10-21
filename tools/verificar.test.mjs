@@ -265,7 +265,7 @@ describe('versões dos workflows', () => {
     const raiz = repo({
       'back/pom.xml': pom,
       '.github/workflows/ci.yml': 'steps:\n  - with:\n      java-version: 25\n      node-version: 22.23.4\n',
-      '.github/workflows/outro.yaml': 'steps:\n  - with:\n      node-version: "22.23.4"\n',
+      '.github/workflows/outro.yaml': 'steps:\n  - with:\n      node-version: "22.23.4"\n      java-version: ${{ matrix.java }}\n',
     });
     assert.deepEqual(verificarVersoesDosWorkflows(raiz), []);
   });

@@ -231,7 +231,8 @@ export function verificarVersoesDosWorkflows(raiz) {
     const arquivo = `.github/workflows/${nome}`;
     lerTexto(join(raiz, arquivo)).split('\n').forEach((linha, i) => {
       const m = linha.match(/^\s*(java-version|node-version):\s*['"]?([^'"#\s]+)/);
-      if (!m || !esperado[m[1]] || m[2] === esperado[m[1]]) return;
+      // uma expressão (${{ matrix.node }}) não é versão escrita à mão
+      if (!m || m[2].startsWith('$') || !esperado[m[1]] || m[2] === esperado[m[1]]) return;
       achados.push(achado('versoes', arquivo, i + 1,
         `${m[1]}: ${m[2]}, mas o back/pom.xml pede ${esperado[m[1]]}; use a versão do pom (${m[1] === 'java-version' ? 'java.version' : 'nodeVersion'})`));
     });

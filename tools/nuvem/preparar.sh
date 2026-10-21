@@ -12,29 +12,37 @@
 # $COFRE_FERRAMENTAS (padrão ~/.cache/cofre-ferramentas), nunca no sistema, e exporta o JAVA_HOME e o
 # PATH para a sessão ($CLAUDE_ENV_FILE) ou para os passos seguintes do GitHub Actions ($GITHUB_ENV).
 # Com PREPARAR_DEPENDENCIAS_DO_SISTEMA=1, o Playwright instala também as bibliotecas do Chromium (apt).
-set -euo pipefail
+set -Eeuo pipefail
 
 modo_hook=false
 [ "${1:-}" = "--hook" ] && modo_hook=true
 
 raiz="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 destino="${COFRE_FERRAMENTAS:-$HOME/.cache/cofre-ferramentas}"
-mkdir -p "$destino"
 log="$destino/preparar.log"
-: >"$log"
 
 passo() { echo "==> $*"; }
 
+# para o script: o JDK, o Node e o npm ci são a base de tudo o que vem depois
 falhar() {
+  trap - ERR
   echo "ERRO: $*"
   echo "Detalhes em $log; as últimas linhas:"
-  tail -n 12 "$log" | sed 's/^/    /'
+  tail -n 12 "$log" 2>/dev/null | sed 's/^/    /' || true
   if $modo_hook; then
     echo "O ambiente ficou incompleto: o que depende deste passo não roda nesta sessão. Diga isso ao usuário e no PR, em vez de supor que passou."
     exit 0
   fi
   exit 1
 }
+# qualquer outro erro (mv, sha256sum, disco cheio) também chega à saída, e no modo hook sai com 0
+trap 'falhar "erro inesperado na linha $LINENO de tools/nuvem/preparar.sh"' ERR
+
+# o que falta sem parar o script (o Chromium, a conferência): relatado no fim
+problemas=()
+
+mkdir -p "$destino"
+: >"$log"
 
 # roda um comando com a saída no log; se falhar, mostra o fim do log
 executar() { "$@" >>"$log" 2>&1 || falhar "falhou: $*"; }
@@ -122,18 +130,34 @@ passo "Chromium do Playwright"
 args_playwright=(chromium)
 [ "${PREPARAR_DEPENDENCIAS_DO_SISTEMA:-}" = 1 ] && args_playwright=(--with-deps chromium)
 # o PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD da nuvem vale para o postinstall; aqui o download é o objetivo
-executar env -u PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD npx --prefix "$raiz/tools" playwright install "${args_playwright[@]}"
+if ! env -u PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD npx --prefix "$raiz/tools" playwright install "${args_playwright[@]}" >>"$log" 2>&1; then
+  bloqueado="$(grep -o 'allows host "[^"]*"' "$log" | head -n 1 | cut -d'"' -f2 || true)"
+  problemas+=("Chromium do Playwright não instalou${bloqueado:+: a rede do ambiente bloqueia $bloqueado (docs/operacao.md, \"O Claude Code na nuvem\")}; o comprovar-pr não roda")
+fi
 
 # ---------- conferência: o instalado bate com o pom e o comprovar-pr não aponta falta ----------
 
 passo "Conferindo"
-[ "$(maior_do_java java)" = "$versao_java" ] || falhar "o java do PATH não é o $versao_java"
-[ "$(node -v)" = "$versao_node" ] || falhar "o node do PATH não é o $versao_node"
-[ "$(npm -v)" = "$versao_npm" ] || falhar "o npm do PATH não é o $versao_npm"
-command -v mvn >/dev/null || falhar "o Maven não está instalado (o script não instala o Maven)"
+[ "$(maior_do_java java)" = "$versao_java" ] || problemas+=("o java do PATH não é o $versao_java")
+[ "$(node -v)" = "$versao_node" ] || problemas+=("o node do PATH não é o $versao_node")
+[ "$(npm -v)" = "$versao_npm" ] || problemas+=("o npm do PATH não é o $versao_npm")
+command -v mvn >/dev/null || problemas+=("o Maven não está instalado (o script não instala o Maven)")
 saida_checar="$(cd "$raiz" && node tools/comprovar-pr.mjs checar 2>&1)" || {
   echo "$saida_checar" >>"$log"
-  falhar "o comprovar-pr checar aponta falta: $(echo "$saida_checar" | grep FALTA | tr '\n' ' ')"
+  while IFS= read -r linha; do problemas+=("comprovar-pr checar: ${linha#FALTA }"); done < <(echo "$saida_checar" | grep '^FALTA' || true)
 }
 
-echo "Pronto: Java $versao_java ($JAVA_HOME), Node $versao_node, npm $versao_npm, $(mvn -v 2>/dev/null | head -n 1 | sed 's/ (.*//'), Chromium do Playwright."
+maven="$(mvn -v 2>/dev/null | head -n 1 | sed 's/ (.*//' || true)"
+echo "Java $versao_java ($JAVA_HOME), Node $versao_node, npm $versao_npm, ${maven:-sem Maven}."
+if [ ${#problemas[@]} -eq 0 ]; then
+  echo "Pronto: tudo o que o CLAUDE.md pede antes do PR roda nesta máquina, inclusive o comprovar-pr."
+  exit 0
+fi
+echo "Falta:"
+printf '  - %s\n' "${problemas[@]}"
+echo "Detalhes em $log."
+if $modo_hook; then
+  echo "O que depende do que falta não roda nesta sessão. Diga isso ao usuário e no PR, em vez de supor que passou."
+  exit 0
+fi
+exit 1

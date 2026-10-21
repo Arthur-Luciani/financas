@@ -546,8 +546,10 @@ O script:
   contra o pom, o Maven, e o `node tools/comprovar-pr.mjs checar` sem falta.
 
 Instala em `~/.cache/cofre-ferramentas` (o log fica em `preparar.log` ali) e, quando já está tudo na
-versão certa, termina em segundos. A saída vai para o contexto da sessão: se algum passo falhar, a
-sessão sabe o que não roda e diz isso no PR, em vez de supor que passou. Rodar à mão:
+versão certa, termina em segundos. Roda ao iniciar e ao retomar a sessão. A saída vai para o contexto
+da sessão: se algum passo falhar, a sessão sabe o que não roda e diz isso no PR, em vez de supor que
+passou. Uma falha no JDK, no Node ou no `npm ci` para o script; a do Chromium não, só o `comprovar-pr`
+fica de fora e o resto é conferido. Rodar à mão:
 `bash tools/nuvem/preparar.sh` (sai com 1 se algo não bater).
 
 **Configurar o ambiente** (menu do ambiente no título da sessão → Editar):
