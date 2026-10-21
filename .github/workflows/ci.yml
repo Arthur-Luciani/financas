@@ -59,6 +59,7 @@ jobs:
     outputs:
       windows: ${{ steps.filter.outputs.windows }}
       comprovar: ${{ steps.filter.outputs.comprovar }}
+      nuvem: ${{ steps.filter.outputs.nuvem }}
     steps:
       - uses: actions/checkout@v7
       - uses: dorny/paths-filter@v4
@@ -76,6 +77,12 @@ jobs:
               - 'tools/package*.json'
               - 'deploy/demo.ps1'
               - 'back/src/main/java/dev/financas/boot/**/demo/**'
+            nuvem:
+              - 'tools/nuvem/**'
+              - 'back/pom.xml'
+              - 'front/package*.json'
+              - 'tools/package*.json'
+              - '.claude/settings.json'
 
   # O motor de instalação (Pester no Windows PowerShell 5.1, o que vem no Windows), o pacote de uma
   # versão (runtime jlink, o jar subindo com ele, o orçamento de disco) e o instalador com a bandeja
@@ -156,7 +163,7 @@ jobs:
           cache: maven
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 22.23.4
       - uses: actions/cache@v6
         with:
           path: back/target/frontend-tools
@@ -187,6 +194,33 @@ jobs:
           name: prints-de-fumaca
           path: ${{ runner.temp }}/prints
           retention-days: 7
+
+  # O tools/nuvem/preparar.sh (#213) numa máquina limpa: instala o que o pom.xml pede e roda o que o
+  # CLAUDE.md pede antes do PR. A máquina não é a do Claude Code na nuvem (sem o proxy, sem o Chromium
+  # pré-instalado), mas prova que o script funciona e segue o pom. Só quando ele, as versões que ele lê
+  # ou o hook que o chama mudaram.
+  nuvem:
+    needs: changes
+    if: needs.changes.outputs.nuvem == 'true'
+    runs-on: ${{ fromJSON(vars.RUNNER_LINUX || '"ubuntu-latest"') }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Preparar (JDK, Node, npm ci, Chromium) e conferir
+        env:
+          COFRE_FERRAMENTAS: ${{ runner.temp }}/ferramentas
+          # no runner do PC as dependências do sistema já estão instaladas (o apt pediria sudo)
+          PREPARAR_DEPENDENCIAS_DO_SISTEMA: ${{ runner.environment == 'github-hosted' && '1' || '' }}
+          GH_TOKEN: ${{ github.token }}
+        run: bash tools/nuvem/preparar.sh
+      - name: Back
+        working-directory: back
+        run: mvn -B install -Dskip.installnodenpm -Dskip.npm
+      - name: Front
+        working-directory: front
+        run: npm test
+      - run: node tools/verificar.mjs
+      - run: node --test tools/*.test.mjs
 
   pr-title:
     if: ${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'release-please--') }}
@@ -226,7 +260,7 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 22.23.4
       - name: Testes do verificador
         run: node --test tools/*.test.mjs
       - name: Verificar docs, processo e migrações
