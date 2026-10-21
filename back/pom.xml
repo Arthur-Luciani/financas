@@ -27,10 +27,19 @@
 		<frontend-maven-plugin.version>2.0.2</frontend-maven-plugin.version>
 		<jqwik.version>1.10.2</jqwik.version>
 		<archunit.version>1.5.1</archunit.version>
+		<errorprone.version>2.50.0</errorprone.version>
 		<frontend.dir>${project.basedir}/../front</frontend.dir>
 	</properties>
 
 	<dependencies>
+		<!-- So as anotacoes do Error Prone (@CheckReturnValue nos pacotes domain): sem codigo de execucao. -->
+		<dependency>
+			<groupId>com.google.errorprone</groupId>
+			<artifactId>error_prone_annotations</artifactId>
+			<version>${errorprone.version}</version>
+			<scope>provided</scope>
+		</dependency>
+
 		<!-- Web (API e a SPA do front) -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
@@ -83,6 +92,32 @@
 	<build>
 		<finalName>financas</finalName>
 		<plugins>
+			<!-- Analise estatica no javac: Error Prone com os checks padrao como erro, o
+			     BigDecimalEquals ligado e lint total com erro em aviso. O JDK 25 pede os add-exports e add-opens
+			     do .mvn/jvm.config. -->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-compiler-plugin</artifactId>
+				<configuration>
+					<release>${java.version}</release>
+					<showWarnings>true</showWarnings>
+					<compilerArgs>
+						<arg>-XDcompilePolicy=simple</arg>
+						<arg>--should-stop=ifError=FLOW</arg>
+						<arg>-Xplugin:ErrorProne -Xep:BigDecimalEquals:ERROR -Xep:CheckReturnValue:ERROR -XepDisableWarningsInGeneratedCode -XepDisableAllWarnings</arg>
+						<arg>-Xlint:all</arg>
+						<arg>-Werror</arg>
+					</compilerArgs>
+					<annotationProcessorPaths>
+						<path>
+							<groupId>com.google.errorprone</groupId>
+							<artifactId>error_prone_core</artifactId>
+							<version>${errorprone.version}</version>
+						</path>
+					</annotationProcessorPaths>
+				</configuration>
+			</plugin>
+
 			<!-- Uma classe de entrada só (CofreApplication): o jar repackaged clássico
 			     (`java -jar target/financas.jar`) basta. -->
 			<plugin>

@@ -1,5 +1,6 @@
 package dev.financas.classification.domain.rule;
 
+import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import java.math.BigDecimal;
 import java.util.EnumSet;
 import java.util.Objects;
@@ -197,48 +198,57 @@ public record Rule(Long id, int priority, boolean enabled, Conditions when, Acti
 
 			private String document;
 
+			@CanIgnoreReturnValue
 			public Builder payee(Long id) {
 				this.payeeId = id;
 				return this;
 			}
 
+			@CanIgnoreReturnValue
 			public Builder counterparty(TextMatch match) {
 				this.counterparty = match;
 				return this;
 			}
 
+			@CanIgnoreReturnValue
 			public Builder description(TextMatch match) {
 				this.description = match;
 				return this;
 			}
 
+			@CanIgnoreReturnValue
 			public Builder channels(Set<Channel> accepted) {
 				this.channels = accepted;
 				return this;
 			}
 
+			@CanIgnoreReturnValue
 			public Builder direction(Direction value) {
 				this.direction = value;
 				return this;
 			}
 
+			@CanIgnoreReturnValue
 			public Builder amount(BigDecimal min, BigDecimal max) {
 				this.amountMin = min;
 				this.amountMax = max;
 				return this;
 			}
 
+			@CanIgnoreReturnValue
 			public Builder days(Integer min, Integer max) {
 				this.dayMin = min;
 				this.dayMax = max;
 				return this;
 			}
 
+			@CanIgnoreReturnValue
 			public Builder account(Long id) {
 				this.accountId = id;
 				return this;
 			}
 
+			@CanIgnoreReturnValue
 			public Builder document(String value) {
 				this.document = value;
 				return this;

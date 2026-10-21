@@ -1,5 +1,6 @@
 package dev.financas.insights.domain.trend;
 
+import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import static dev.financas.ledger.domain.Contas.umaCategoria;
 import static dev.financas.ledger.domain.Contas.umaCategoriaDeReceita;
 import static dev.financas.ledger.domain.Contas.umaCorrente;
@@ -55,6 +56,7 @@ class TrendsTest {
 
 	private final Map<YearMonth, List<Transaction>> byMonth = new LinkedHashMap<>();
 
+	@CanIgnoreReturnValue
 	private Transaction spent(String amount, Account category, YearMonth month, Long payeeId, String payee) {
 		Transaction tx = umaPendente(corrente, valor(amount).negate().toPlainString(), month.atDay(5))
 			.classify(category, ClassificationSource.MANUAL);

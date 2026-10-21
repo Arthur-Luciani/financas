@@ -1,5 +1,6 @@
 package dev.financas.ledger.domain;
 
+import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import static dev.financas.ledger.domain.Transacoes.A_CLASSIFICAR;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -229,6 +230,7 @@ class LedgerPropertyTest {
 	 * fato (a fonte manda), juntar com um par que se anula e separar uma junção nunca falham; se
 	 * falharem, a exceção derruba a propriedade.
 	 */
+	@CanIgnoreReturnValue
 	private static Outcome apply(List<Transaction> pool, Op op, List<Long> created) {
 		if (pool.isEmpty() && !(op instanceof Create)) {
 			return Outcome.SKIPPED;

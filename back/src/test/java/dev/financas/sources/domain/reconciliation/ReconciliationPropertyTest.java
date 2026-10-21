@@ -1,5 +1,6 @@
 package dev.financas.sources.domain.reconciliation;
 
+import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
@@ -111,6 +112,7 @@ class ReconciliationPropertyTest {
 
 		int createdOrRevised;
 
+		@CanIgnoreReturnValue
 		ReconciliationPlan apply(List<SourceTransaction> snapshot) {
 			ReconciliationPlan plan = Reconciliation.reconcile(List.copyOf(facts.values()), snapshot, WINDOW);
 			for (Outcome outcome : plan.outcomes()) {

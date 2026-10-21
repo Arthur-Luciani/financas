@@ -78,7 +78,7 @@ class ClassificationPropertyTest {
 		Transaction tx = Fatos.pendente(Fatos.fato(account, BigDecimal.valueOf(t.cents(), 2).toPlainString(),
 				Fatos.DIA.withDayOfMonth(t.day()), t.channel(), "LANCAMENTO", name == null ? null : Fatos.nome(name)));
 		Account target = TARGETS.get(t.manualTarget());
-		return t.manual() && target.id() != account.id() ? tx.classify(target, ClassificationSource.MANUAL) : tx;
+		return t.manual() && !target.id().equals(account.id()) ? tx.classify(target, ClassificationSource.MANUAL) : tx;
 	}
 
 	@Provide

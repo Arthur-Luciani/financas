@@ -142,7 +142,6 @@ public abstract class SourcesFlowTest extends FlowTest {
 			.decimalValue();
 	}
 
-	/** As transações das fixtures sem as de número {@code ns}. */
 	/**
 	 * O Pluggy recria o pendente da fixture 11 efetivado, com outro id, no dia seguinte e com centavos
 	 * a mais, e o app sincroniza.
