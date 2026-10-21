@@ -17,6 +17,8 @@ export const STATUS_ADR = ['proposto', 'aceito', 'substituido-em-parte', 'substi
 export const RAIZ_DOCS = ['README.md', 'dominio.md', 'operacao.md', 'adr', 'plan', 'estudos', 'prototipos'];
 // Os mesmos tipos do job pr-title do ci.yml (que confere o título no CI; aqui, só no hook).
 export const TIPOS_COMMIT = ['feat', 'fix', 'docs', 'refactor', 'test', 'chore', 'perf', 'build', 'ci'];
+/** Branches de bots, isentas das regras de issue e prefixo do PR (nem sempre dá para pôr o corpo ou o nome). */
+const BRANCHES_ISENTAS = ['release-please--', 'dependabot/'];
 const PREFIXOS_BRANCH = ['feat/', 'fix/', 'docs/', 'refactor/', 'test/', 'chore/', 'perf/', 'build/', 'ci/', 'claude/'];
 const PASTAS_IGNORADAS = new Set(['.git', 'node_modules', 'target', 'build', 'dist', '.angular', 'amostras', 'worktrees']);
 const MIGRACOES = 'back/src/main/resources/db/cofre';
@@ -230,9 +232,9 @@ export function verificarMigracoes(raiz, base) {
 
 // ---------- PR ----------
 
-/** O PR diz de onde veio, o título segue Conventional Commits e a branch tem o prefixo do tipo. Os PRs do release-please e do Dependabot ficam isentos. */
+/** O PR diz de onde veio, o título segue Conventional Commits e a branch tem o prefixo do tipo. As branches de BRANCHES_ISENTAS (release-please, Dependabot) ficam fora. */
 export function verificarPr({ titulo = '', corpo = '', branch = '' }, { conferirTitulo = true, conferirCorpo = true } = {}) {
-  if (branch.startsWith('release-please--') || branch.startsWith('dependabot/')) return [];
+  if (BRANCHES_ISENTAS.some((p) => branch.startsWith(p))) return [];
   const achados = [];
   const tipos = TIPOS_COMMIT.join('|');
   if (conferirTitulo && !new RegExp(`^(${tipos})(\\([^()]+\\))?!?: \\S`, 'u').test(titulo)) {
