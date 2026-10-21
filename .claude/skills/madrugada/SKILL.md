@@ -17,32 +17,34 @@ por rodada, abrir PR pela metade, pôr dado real no repositório.
 ## 0. O ambiente
 
 O hook `SessionStart` prepara o JDK, o Node e o Chromium (`docs/operacao.md`, "O Claude Code na nuvem") e
-põe o resumo no começo da sessão. Leia esse resumo: o que ele diz que falta não roda nesta sessão. Se faltar
-o que a issue escolhida precisa (o JDK para o back, o Node para o front ou o `tools/`, o Chromium para um PR
-visual), trate como o passo 7.
+põe o resumo no começo da sessão (o `npm ci` do `front/` e do `tools/` também é dele). Leia esse resumo: o
+que ele diz que falta não roda nesta sessão. Se faltar o que a issue escolhida precisa (o JDK para o back, o
+Node para o front ou o `tools/`, o Chromium para um PR visual), o problema é do ambiente, não da issue: a
+rodada termina **sem mexer na issue** (sem comentário, sem tirar do milestone), com o motivo no resumo da
+sessão (passo 6).
 
-Para o GitHub, use o `gh` se ele responder (`gh api repos/{owner}/{repo} --jq .full_name`); senão, as
-ferramentas do GitHub da sessão (`mcp__github__*`). O hook do `.claude/settings.json` roda o verificador antes
-do `git push` e antes de abrir o PR pelos dois caminhos.
+Para o GitHub, use o **`gh api`** (REST), rodado na raiz do repositório (o `{owner}/{repo}` sai do remote).
+Na nuvem o `gh issue …` e o `gh pr …` não funcionam: usam o GraphQL, que as sessões não alcançam (403). Sem
+o `gh`, as ferramentas do GitHub da sessão (`mcp__github__*`) fazem o mesmo. Corpo de comentário, de issue ou
+de PR vai num arquivo no diretório de rascunho da sessão e entra com `-F body=@arquivo`.
 
 ## 1. Escolher a issue
 
 Liste as issues abertas do milestone, a mais antiga primeiro:
 
 ```bash
-gh issue list --milestone Madrugada --state open --limit 50 \
-  --json number,title,labels,createdAt --jq 'sort_by(.createdAt) | .[] | "\(.number) \(.title)"'
+m=$(gh api 'repos/{owner}/{repo}/milestones?state=open' --jq '.[] | select(.title=="Madrugada") | .number')
+gh api "repos/{owner}/{repo}/issues?milestone=$m&state=open&sort=created&direction=asc&per_page=100" \
+  --jq '.[] | select(.pull_request | not) | "\(.number) \(.title)"'
 ```
-
-(Sem o `gh`: `mcp__github__search_issues` com `repo:<owner>/<repo> is:issue is:open milestone:Madrugada`,
-ordenado por criação, crescente.)
 
 **Lista vazia → a rodada termina aqui**, sem abrir nada e sem comentar nada. Diga na sessão que o milestone
 estava vazio.
 
 ## 2. Conferir se a issue pode ser liberada
 
-Leia a issue **com os comentários** (`gh issue view <N> --comments`): um comentário pode mudar o corpo. Ela
+Leia a issue **com os comentários** (`gh api repos/{owner}/{repo}/issues/<N>` e `…/issues/<N>/comments`):
+um comentário pode mudar o corpo. Ela
 serve se **tudo** isto vale:
 
 - exatamente um rótulo, e ele é `bug`, `melhoria` ou `manutenção` (`ideia` termina numa decisão do usuário);
@@ -50,10 +52,16 @@ serve se **tudo** isto vale:
 - "Pronto quando" verificável por você nesta sessão (teste, comando, saída), sem depender de olhar algo no
   PC ou no Cofre instalado;
 - a mudança não toca `deploy/` nem `installer/` (a nuvem não tem Windows nem PowerShell);
-- a issue não depende de outra ainda aberta, e os arquivos, funções e ADRs que ela cita ainda existem.
+- a issue não depende de outra ainda aberta, e os arquivos, funções e ADRs que ela cita ainda existem;
+- nenhum PR aberto já cita a issue:
+  `gh api 'repos/{owner}/{repo}/pulls?state=open&per_page=100' --jq '.[] | select((.body // "") | test("(Closes|Refs) #<N>\\b")) | .number'`
+  sai vazio.
+
+Issue com PR aberto: comente na issue qual PR já a trata, tire-a do milestone e passe para a próxima.
 
 Se não servir: comente na issue o que falta (uma lista curta, cada item dizendo o que o usuário precisa
-decidir ou escrever), tire a issue do milestone (`gh issue edit <N> --remove-milestone`) e volte ao passo 1
+decidir ou escrever; `gh api repos/{owner}/{repo}/issues/<N>/comments -F body=@arquivo`), tire a issue do
+milestone (`gh api -X PATCH repos/{owner}/{repo}/issues/<N> -F milestone=null`) e volte ao passo 1
 com a próxima. Se nenhuma servir, a rodada termina sem PR.
 
 ## 3. Implementar
@@ -66,8 +74,9 @@ com a próxima. Se nenhuma servir, a rodada termina sem PR.
 3. Implemente pelas regras do `CLAUDE.md`: domínio em TDD, fluxos via HTTP com o `FlowTest`, migração nova em
    vez de editar, mensagens em português com acento, `docs/dominio.md` e `docs/operacao.md` se o que eles
    descrevem mudou. Decisão de arquitetura nova não se toma de madrugada: é o passo 7.
-4. Item fora do escopo descoberto no caminho → **issue nova**, com o template do tipo, exatamente um rótulo e
-   **sem milestone**. Não implemente. Anote no PR com o destino (`→ #M`).
+4. Item fora do escopo descoberto no caminho → **issue nova**, com as seções do template do tipo
+   (`.github/ISSUE_TEMPLATE/`), exatamente um rótulo e **sem milestone**
+   (`gh api repos/{owner}/{repo}/issues -f title=… -F body=@arquivo -f 'labels[]=<tipo>'`). Não implemente. Anote no PR com o destino (`→ #M`).
 
 ## 4. Verificar
 
@@ -75,7 +84,8 @@ Rode o que a mudança pede e veja passar; teste que falha não se contorna (nada
 `@Disabled`):
 
 - back: `cd back && mvn install -Dskip.installnodenpm -Dskip.npm`;
-- front: `cd front && npm test`;
+- front: `cd front && npm test` e, depois, o build completo `cd back && mvn install` (monta o front de
+  produção dentro do jar e roda todos os testes; o Vitest não pega erro do `ng build`);
 - `tools/`: `node --test tools/*.test.mjs`;
 - sempre: `node tools/verificar.mjs`.
 
@@ -84,17 +94,24 @@ novo; o que ficar sem corrigir vai no PR com o motivo.
 
 ## 5. Abrir o PR em rascunho
 
-1. Commit (mensagem em Conventional Commits, em português) e `git push -u origin <branch>`.
-2. PR **em rascunho** para a `main` (`gh pr create --draft --base main --title … --body-file …`, ou
-   `mcp__github__create_pull_request` com `draft: true`):
+1. Commit (mensagem em Conventional Commits, em português) e `git push -u origin <branch>`, só agora, com
+   tudo verificado.
+2. PR **em rascunho** para a `main`, pela `mcp__github__create_pull_request` com `draft: true` (o hook do
+   verificador confere o título, o corpo e a branch antes). Sem ela, rode `node tools/verificar.mjs` e use
+   `gh api repos/{owner}/{repo}/pulls -f title=… -f head=<branch> -f base=main -F body=@arquivo -F draft=true`:
    - título em Conventional Commits, em português, com o tipo da branch;
    - corpo pelo `.github/pull_request_template.md`, com `Closes #<N>` na primeira linha, as caixas de
      "Como foi verificado" marcadas só para o que rodou de verdade, e as pendências com o destino;
    - logo abaixo do `Closes`, a linha: `Rodada da madrugada (ADR-0031): PR aberto pelo agente agendado, sem
      revisão humana ainda.`
-3. PR visual (tela, texto, layout, fluxo): comprove com a skill `comprovar-pr` sobre o PR aberto. PR que não
-   aparece na demonstração diz isso no corpo.
-4. Tire a issue do milestone: `gh issue edit <N> --remove-milestone`.
+
+   Se o PR não abrir (o hook do verificador nega, a chamada falha) e você não conseguir corrigir: apague a
+   branch que acabou de enviar (`git push origin --delete <branch>`, só ela) e siga o passo 7.
+3. **Logo depois de o PR abrir**, tire a issue do milestone (`gh api -X PATCH … -F milestone=null`), antes
+   de qualquer outro passo: se a sessão parar daqui em diante, a próxima rodada não repete a issue.
+4. PR visual (tela, texto, layout, fluxo): comprove com a skill `comprovar-pr` sobre o PR aberto. PR que não
+   aparece na demonstração diz isso no corpo. Se a comprovação falhar, o PR fica em rascunho e você comenta
+   nele o que falhou e por quê; o usuário decide.
 
 A rodada termina aqui: não acompanhe o CI nem a revisão (ADR-0031, item 4). O aviso ao usuário é o e-mail do
 GitHub do PR aberto.
@@ -107,6 +124,6 @@ aberto e o que rodou.
 ## 7. Quando não dá para terminar
 
 Teste que não passa e cuja causa você não acha, "Pronto quando" que não se cumpre, decisão que é do usuário,
-ambiente sem o que a issue precisa, mudança que acabou tocando `deploy/` ou `installer/`: **não abra PR**.
+mudança que acabou tocando `deploy/` ou `installer/`: **não abra PR**.
 Comente na issue o que descobriu (o que tentou, onde parou, o que falta decidir ou corrigir) e tire a issue do
 milestone. Não envie a branch. A rodada termina sem pegar outra issue.

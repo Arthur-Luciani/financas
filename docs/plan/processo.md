@@ -138,14 +138,16 @@ comentário dizendo o que falta, fora do milestone.
 
 - **O passo a passo** é a skill [`madrugada`](../../.claude/skills/madrugada/SKILL.md): mudar o que o agente
   faz é um PR nela, não uma edição na rotina.
-- **A rotina** é uma tarefa agendada do Claude Code na nuvem, todo dia às 2h de Brasília (`0 5 * * *` UTC),
-  que abre uma sessão nova no ambiente preparado pela #213 ([O Claude Code na
-  nuvem](../operacao.md#o-claude-code-na-nuvem)). O prompt dela só manda seguir a skill e autoriza a branch
-  com o prefixo do tipo:
+- **A rotina** é uma tarefa agendada do Claude Code na nuvem, todo dia por volta das 2h de Brasília
+  (`CRON_TZ=America/Sao_Paulo 50 1 * * *`: 1h50, fora do minuto 0, em que os agendamentos atrasam), que abre
+  uma sessão nova no ambiente preparado pela #213 ([O Claude Code na nuvem](../operacao.md#o-claude-code-na-nuvem)).
+  O prompt dela só manda seguir a skill e autoriza o que a skill faz no GitHub:
 
   > Siga a skill `madrugada` (`.claude/skills/madrugada/SKILL.md`) do repositório arthur-luciani/financas.
-  > Você pode criar e enviar a branch com o prefixo do tipo e o número da issue que a skill pede, e abrir o
-  > PR em rascunho; nunca faça merge nem envie para a `main`.
+  > Você está autorizado a fazer o que ela pede no GitHub sem perguntar: criar e enviar a branch com o prefixo
+  > do tipo e o número da issue, abrir o PR em rascunho, comentar nas issues e no PR, tirar issues do
+  > milestone Madrugada, criar issues novas sem milestone e apagar a branch que você mesmo enviou se o PR não
+  > abrir. Nunca faça merge, nunca envie para a `main` e não reabra nada.
 
 - **Disparar à mão** (para testar uma mudança na skill depois do merge): pela lista de tarefas agendadas do
   Claude Code, "Executar agora", com uma issue pequena no milestone.
