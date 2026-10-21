@@ -151,6 +151,8 @@ node tools/comprovar-pr.mjs checar                 # prints/GIF da demo no PR (n
 
 - JDK 25: o `java` do PATH desta máquina é o 23; o Maven usa o JDK certo via `JAVA_HOME`
   (`C:\Users\Dell\.jdks\temurin-25.0.2`).
+- Node: o Maven baixa o dele (`nodeVersion` no `pom.xml`). Rodar o front direto (`npm start`, `npm test`
+  em `front/`) pede Node 22.22.3 ou mais novo, que é o mínimo do Angular 22.
 - O Cofre instalado: `http://localhost:7320` (serviço `cofre`, ícone na bandeja); instalar,
   atualizar, voltar versão, logs e ensaio paralelo em `docs/operacao.md`.
 - Back de dev: `java -jar back\target\financas.jar` (com o `java` do `JAVA_HOME`), porta 8081,
