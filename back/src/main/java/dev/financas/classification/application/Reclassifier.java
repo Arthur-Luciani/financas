@@ -130,17 +130,6 @@ public class Reclassifier {
 		}
 	}
 
-	/** Grava a resolução de quem ainda não tem (a subida, para as transações de antes da V4). */
-	public void fillMissingResolutions() {
-		Map<Long, Resolution> stored = resolutions.findAll();
-		Classifier classifier = classifier();
-		for (Transaction tx : transactions.findAll()) {
-			if (!stored.containsKey(tx.id())) {
-				resolutions.save(tx.id(), classifier.resolve(tx));
-			}
-		}
-	}
-
 	/** A resolução gravada de cada transação (lidas de uma vez); calculada na hora se ainda não há. */
 	public Map<Long, Resolution> resolutionsOf(Collection<Transaction> txs) {
 		Map<Long, Resolution> stored = resolutions.findAll();
