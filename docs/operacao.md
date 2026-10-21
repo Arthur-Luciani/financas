@@ -429,6 +429,86 @@ A lista de módulos do runtime está em `installer/runtime-modules.txt`. O ícon
 16 a 256 px) sai do `front/public/favicon.svg` pelo `installer/gen-icon.mjs` (instruções no próprio
 arquivo); rode de novo só se a marca mudar.
 
+## O CI no PC
+
+Os minutos do GitHub Actions num repositório privado são contados (o job Windows em dobro, e todo job
+curto vale ao menos 1 minuto); os de um runner próprio, não. Por isso o CI pode rodar no PC, em dois
+runners: um **Windows** nativo (o job `windows` do CI e o `installer` da release) e um **Linux** no WSL2
+(todos os `ubuntu-latest`). Quem escolhe são duas variáveis do repositório (#209):
+
+| Variável | Valor para o PC | Sem a variável |
+|---|---|---|
+| `RUNNER_LINUX` | `["self-hosted","Linux","X64"]` | `ubuntu-latest` |
+| `RUNNER_WINDOWS` | `["self-hosted","Windows","X64"]` | `windows-latest` |
+
+Ficam em Settings → Secrets and variables → Actions → **Variables**. Ligar é criar as duas; desligar
+(PC desligado ou de viagem) é apagá-las: um job à espera de um runner que não está no ar fica na fila
+por até 24 horas, então cancele-o e rode de novo depois de apagar. Dá para ligar só uma, por exemplo só
+a do Windows, que é a que mais gasta.
+
+**Cuidados.** Todo push de qualquer branch roda no PC, com os direitos do usuário do runner (os PRs das
+sessões do Claude e do Dependabot também). Por isso o runner Windows roda como um usuário **sem
+administrador**, que não lê `C:\ProgramData\Domus\Cofre\dados` (só o serviço e os administradores leem).
+O preço: os testes de ACL do Pester pulam sem elevação (rode-os à mão, como administrador, quando mexer
+nelas). O repositório nunca pode ficar público com runner próprio. A fumaça sobe na porta de ensaio
+(7329): não rode o CI com um ensaio paralelo no ar.
+
+### O runner Windows
+
+1. Como administrador: um usuário local só para ele e a política de scripts (o runner roda os passos
+   `powershell` como script; os scripts do repositório não têm assinatura):
+   ```powershell
+   $senha = Read-Host -AsSecureString 'Senha do runner-ci'
+   New-LocalUser runner-ci -Password $senha -PasswordNeverExpires -AccountNeverExpires
+   Set-ExecutionPolicy RemoteSigned -Scope LocalMachine
+   git config --system core.longpaths true
+   ```
+   O Git, o Maven e o `gh` precisam estar no PATH **da máquina** (não só no do seu usuário); o Java, o
+   Node e o Inno Setup o próprio job baixa (o Inno, pelo `get-inno.ps1`, no perfil do `runner-ci`).
+2. No GitHub: Settings → Actions → Runners → **New self-hosted runner** → Windows, x64. A página traz os
+   comandos de download com a versão e o SHA256 do dia; rode-os num PowerShell de administrador em
+   `C:\actions-runner`.
+3. Configure como serviço, com o usuário do passo 1 (o token é o da mesma página e vale uma hora):
+   ```powershell
+   cd C:\actions-runner
+   .\config.cmd --url https://github.com/Arthur-Luciani/financas --token <TOKEN> --name pc-windows `
+       --runasservice --windowslogonaccount "$env:COMPUTERNAME\runner-ci" --windowslogonpassword <SENHA>
+   ```
+   O serviço (`actions.runner.*`) sobe com o Windows, sem login. Os rótulos `self-hosted`, `Windows` e
+   `X64` vêm sozinhos.
+
+### O runner Linux (WSL2)
+
+1. Se ainda não tem: `wsl --install -d Ubuntu`. No Ubuntu, ligue o systemd (o serviço do runner precisa
+   dele) e reinicie o WSL (`wsl --shutdown` no Windows):
+   ```bash
+   printf '[boot]\nsystemd=true\n' | sudo tee /etc/wsl.conf
+   ```
+2. As ferramentas que os jobs usam e o runner do GitHub não traz (Java e Node o job baixa):
+   ```bash
+   sudo apt update && sudo apt install -y git maven jq curl unzip gh
+   npx -y playwright@latest install-deps chromium   # as bibliotecas do Chromium do comprovar-pr
+   ```
+3. No GitHub: **New self-hosted runner** → Linux, x64; rode os comandos de download em `~/actions-runner`
+   e configure como serviço:
+   ```bash
+   ./config.sh --url https://github.com/Arthur-Luciani/financas --token <TOKEN> --name pc-linux
+   sudo ./svc.sh install && sudo ./svc.sh start
+   ```
+   Um runner roda um job por vez; o CI tem até cinco jobs Linux por push, que entram em fila. Para
+   paralelizar, repita o passo 3 noutra pasta (`~/actions-runner-2`, `--name pc-linux-2`).
+4. O WSL desliga quando não há terminal aberto. Para ele subir com o Windows e ficar no ar, uma tarefa
+   agendada (PowerShell de administrador, com o seu usuário, que é o dono da distribuição):
+   ```powershell
+   $acao = New-ScheduledTaskAction -Execute 'wsl.exe' -Argument '-d Ubuntu --exec sleep infinity'
+   $tarefa = New-ScheduledTask -Action $acao -Trigger (New-ScheduledTaskTrigger -AtStartup) `
+       -Settings (New-ScheduledTaskSettingsSet -ExecutionTimeLimit 0 -AllowStartIfOnBatteries)
+   Register-ScheduledTask 'Runner do CI (WSL)' -InputObject $tarefa -User $env:USERNAME -Password (Read-Host 'Sua senha')
+   ```
+
+Para conferir: Settings → Actions → Runners mostra os dois como **Idle**. Crie as variáveis e abra (ou
+rode de novo) um PR: os jobs aparecem com o nome do runner (`pc-linux`, `pc-windows`) no log.
+
 ## Apêndice: os scripts
 
 | Script | O que faz |

@@ -36,7 +36,7 @@ O app antigo (v0, PDF do Santander) saiu do repositório na R7. O banco dele
 | Prompt padrão das sessões | `docs/plan/prompt-de-sessao.md` |
 | Comprovar PR visual com prints ou GIF da demonstração (qualquer ambiente) | `docs/plan/processo.md` item 8, `tools/comprovar-pr.mjs`, skill `.claude/skills/comprovar-pr/` |
 | Como o Cofre funciona (domínio e tabelas) | `docs/dominio.md`, `README.md` |
-| O Cofre instalado: instalar, atualizar, bandeja, portas, pastas, logs, espaço, ensaio | `docs/operacao.md` |
+| O Cofre instalado: instalar, atualizar, bandeja, portas, pastas, logs, espaço, ensaio; o CI no PC (runner local) | `docs/operacao.md` |
 | Plano do Cofre instalado (I1 a I3) e o padrão Domus | `docs/plan/instalacao/`, `docs/adr/0025-servico-instalador-e-atualizacao.md` |
 | Protótipo, diretrizes de tela e vocabulário | artifacts "Cofre — App" e "Cofre — Fundamentos" no Claude, `docs/adr/0027-navegacao-historia-e-vocabulario.md`; briefs das rodadas antigas em `docs/prototipos/` |
 
