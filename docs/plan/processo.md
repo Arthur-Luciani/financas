@@ -130,6 +130,12 @@ Regra nova de estrutura entra no verificador, com teste, no mesmo PR que a cria 
 Toda sessão começa com o [prompt padrão](prompt-de-sessao.md): plano primeiro, implementação depois da
 aprovação, `/code-review` antes do PR.
 
+**Madrugada** ([ADR-0031](../adr/0031-agente-da-madrugada.md)): a issue posta no milestone **Madrugada**
+é feita por um agente na nuvem, às 2h, uma por noite. Ele abre o PR em rascunho e tira a issue do
+milestone; o merge é do usuário. Só entra `bug`, `melhoria` ou `manutenção` sem nada "Em aberto", com
+"Pronto quando" claro e sem mexer em `deploy/` nem em `installer/`. O ambiente vem da #213; a skill e a
+rotina, da #214.
+
 ## 8. Comprovar um PR com a demonstração
 
 PR que muda o que se vê (tela, texto, layout, fluxo) leva **prints, ou um GIF para um fluxo**, tirados da
