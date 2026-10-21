@@ -436,9 +436,9 @@ Cada execução gasta minutos (ou fila, no runner do PC), então o CI só roda o
 
 | Quando | O que roda |
 |---|---|
-| PR comum | `build` (front + back, todos os testes), `docs`, `pr-title`; mais `windows` se mudou `deploy/`, `installer/`, `back/pom.xml` ou os workflows, e `comprovar-pr` se mudou o script, a demonstração ou o `demo.ps1` |
+| PR comum | `build` (front + back, todos os testes), `docs`, `pr-title`; mais `windows` se mudou `deploy/`, `installer/`, `back/pom.xml` ou os workflows, `comprovar-pr` se mudou o script, a demonstração ou o `demo.ps1`, e `nuvem` se mudou o `tools/nuvem/`, o `back/pom.xml`, um `package*.json` do front ou do `tools/` ou o `.claude/settings.json` |
 | PR do release-please (`release-please--*`) | nada: só muda versão e changelog, e o código já foi testado no PR dele |
-| Push para a `main` (merge) | `build` e `docs`; o `windows` e o `comprovar-pr` já passaram no PR |
+| Push para a `main` (merge) | `build` e `docs`; o `windows`, o `comprovar-pr` e o `nuvem` já passaram no PR |
 | Release (workflow `Release`) | a cada push na `main` o `release-please`; ao criar a release, `package` (jar com testes) e `installer` (runtime, pacote, fumaça e `.exe`) |
 | PR fechado (workflow `Anexos do PR`) | `limpar`, exceto nos PRs do Dependabot e do release-please |
 
@@ -529,6 +529,44 @@ nelas). O repositório nunca pode ficar público com runner próprio. A fumaça 
 Para conferir: Settings → Actions → Runners mostra os dois como **Idle**. Crie as variáveis e abra (ou
 rode de novo) um PR: os jobs aparecem com o nome do runner (`pc-linux`, `pc-windows`) no log.
 
+## O Claude Code na nuvem
+
+Uma sessão do Claude Code na nuvem (claude.ai/code) começa num contêiner Linux novo, com o JDK 21 e um
+Node antigo. Para ela rodar o que o `CLAUDE.md` pede antes do PR, o hook `SessionStart` do
+`.claude/settings.json` chama o `tools/nuvem/preparar.sh` (#213). O hook só age com
+`CLAUDE_CODE_REMOTE=true`, então não faz nada no Windows.
+
+O script:
+
+- baixa o **JDK** (Temurin) da versão `java.version` e o **Node** e o **npm** do `nodeVersion` e do
+  `npmVersion` do `back/pom.xml`. Ele não escreve versão nenhuma: subir o JDK ou o Node no pom basta;
+- roda o `npm ci` em `front/` e em `tools/` (só quando o lockfile mudou) e instala o **Chromium** que o
+  Playwright de `tools/package.json` pede;
+- exporta o `JAVA_HOME` e o `PATH` para a sessão e confere tudo: a versão do `java`, do `node` e do `npm`
+  contra o pom, o Maven, e o `node tools/comprovar-pr.mjs checar` sem falta.
+
+Instala em `~/.cache/cofre-ferramentas` (o log fica em `preparar.log` ali) e, quando já está tudo na
+versão certa, termina em segundos. Roda ao iniciar e ao retomar a sessão. A saída vai para o contexto
+da sessão: se algum passo falhar, a sessão sabe o que não roda e diz isso no PR, em vez de supor que
+passou. Uma falha no JDK, no Node ou no `npm ci` para o script; a do Chromium não, só o `comprovar-pr`
+fica de fora e o resto é conferido. Rodar à mão:
+`bash tools/nuvem/preparar.sh` (sai com 1 se algo não bater).
+
+**Configurar o ambiente** (menu do ambiente no título da sessão → Editar):
+
+- **Script de configuração**: vazio. O trabalho é do hook, versionado no repositório.
+- **Acesso à rede**: o nível padrão, com os gerenciadores de pacote, já deixa passar o JDK
+  (`api.adoptium.net` e o GitHub), o Node (`nodejs.org`), o Maven Central e o npm. Falta o Chromium:
+  adicione `cdn.playwright.dev` em **Domínios permitidos**, com a caixa dos gerenciadores de pacote
+  marcada. Os passos estão em
+  [Cloud environments](https://code.claude.com/docs/en/cloud-environments#network-access).
+- **Segredos e variáveis de ambiente**: nenhum. A nuvem não tem os dados reais nem as credenciais do
+  Pluggy, e os testes não chamam nada de fora.
+
+O job `nuvem` do CI roda o mesmo script numa máquina limpa e depois os testes, sempre que mudam o
+script, as versões que ele lê ou o hook (veja [O que o CI roda](#o-que-o-ci-roda)). Ele prova que o
+script funciona e segue o pom; a máquina do CI não é a da nuvem (sem o proxy e sem a lista de domínios).
+
 ## Apêndice: os scripts
 
 | Script | O que faz |
@@ -542,3 +580,4 @@ rode de novo) um PR: os jobs aparecem com o nome do runner (`pc-linux`, `pc-wind
 | `installer/build.ps1`, `get-inno.ps1`, `domus.iss` | O instalador: telas no Inno Setup, lógica no motor. |
 | `installer/tray/DomusTray.cs`, `Domus.manifest` | A bandeja (C# 5, PerMonitorV2). Lê só o registro do app, o health e o aviso de versão nova. |
 | `installer/gen-icon.mjs` | O `deploy/app.ico` a partir do favicon. |
+| `tools/nuvem/preparar.sh` | Prepara uma sessão do Claude Code na nuvem (e o job `nuvem` do CI): JDK, Node, npm e Chromium nas versões do pom e dos lockfiles. Veja [O Claude Code na nuvem](#o-claude-code-na-nuvem). |

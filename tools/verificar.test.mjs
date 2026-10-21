@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, test } from 'node:test';
 import {
   ancora, issuesDoCorpo, lerCabecalho, lerGhPrCreate, verificarAdrs, verificarConflitos, verificarLinks, verificarMigracoes,
-  verificarPr, verificarRaizDocs, verificarRepositorio,
+  verificarPr, verificarRaizDocs, verificarRepositorio, verificarVersoesDosWorkflows,
 } from './verificar.mjs';
 
 const pastas = [];
@@ -255,6 +255,34 @@ describe('migrações Flyway publicadas', () => {
     const raiz = repoGit();
     const [a] = verificarMigracoes(raiz, 'origin/nao-existe');
     assert.equal(a.aviso, true);
+  });
+});
+
+describe('versões dos workflows', () => {
+  const pom = '<project>\n  <properties>\n    <java.version>25</java.version>\n  </properties>\n  <nodeVersion>v22.23.4</nodeVersion>\n</project>\n';
+
+  test('as versões do pom passam', () => {
+    const raiz = repo({
+      'back/pom.xml': pom,
+      '.github/workflows/ci.yml': 'steps:\n  - with:\n      java-version: 25\n      node-version: 22.23.4\n',
+      '.github/workflows/outro.yaml': 'steps:\n  - with:\n      node-version: "22.23.4"\n      java-version: ${{ matrix.java }}\n',
+    });
+    assert.deepEqual(verificarVersoesDosWorkflows(raiz), []);
+  });
+
+  test('versão diferente da do pom é acusada, com a linha', () => {
+    const raiz = repo({
+      'back/pom.xml': pom,
+      '.github/workflows/ci.yml': 'steps:\n  - with:\n      java-version: 21\n      node-version: 22\n',
+    });
+    const achados = verificarVersoesDosWorkflows(raiz);
+    assert.deepEqual(achados.map((a) => [a.regra, a.linha]), [['versoes', 3], ['versoes', 4]]);
+    assert.match(achados[1].mensagem, /pede 22\.23\.4/);
+  });
+
+  test('sem pom ou sem workflows, nada a conferir', () => {
+    assert.deepEqual(verificarVersoesDosWorkflows(repo({ '.github/workflows/ci.yml': 'node-version: 18\n' })), []);
+    assert.deepEqual(verificarVersoesDosWorkflows(repo({ 'back/pom.xml': pom })), []);
   });
 });
 
