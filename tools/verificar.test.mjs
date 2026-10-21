@@ -174,6 +174,10 @@ describe('PR', () => {
     assert.deepEqual(verificarPr({ titulo: 'chore(main): release 1.1.0', corpo: '', branch: 'release-please--branches--main' }), []);
   });
 
+  test('o PR do Dependabot fica isento', () => {
+    assert.deepEqual(verificarPr({ titulo: 'chore(deps): Bump x from 1 to 2', corpo: '', branch: 'dependabot/npm_and_yarn/front/x-2' }), []);
+  });
+
   test('palavras de fechamento do GitHub e referência entre repositórios', () => {
     assert.deepEqual(issuesDoCorpo('Fixes #1, resolves #2\nCloses Arthur-Luciani/financas#3\nrefs #4'), [1, 2, 3, 4]);
   });
