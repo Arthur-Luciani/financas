@@ -44,3 +44,4 @@ ADR novo: o próximo número, o cabeçalho com o status, e esta tabela atualizad
 | [0028](0028-processo-simples.md) | Processo simples: um rótulo de tipo, sem sub-issues | Aceito |
 | [0029](0029-inicio-so-com-a-conta.md) | O Início mostra só a conta | Aceito |
 | [0030](0030-nomes-do-banco-em-caixa-normal.md) | Nomes que o banco manda em maiúsculas: escrita única, apelido gravado com prévia | Aceito |
+| [0031](0031-agente-da-madrugada.md) | O agente da madrugada: issues do milestone viram PR em rascunho | Proposto |
