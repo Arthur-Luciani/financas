@@ -429,6 +429,22 @@ A lista de módulos do runtime está em `installer/runtime-modules.txt`. O ícon
 16 a 256 px) sai do `front/public/favicon.svg` pelo `installer/gen-icon.mjs` (instruções no próprio
 arquivo); rode de novo só se a marca mudar.
 
+## O que o CI roda
+
+Cada execução gasta minutos (ou fila, no runner do PC), então o CI só roda o que pode pegar algo novo
+(#211). Os workflows estão em `.github/workflows/`.
+
+| Quando | O que roda |
+|---|---|
+| PR comum | `build` (front + back, todos os testes), `docs`, `pr-title`; mais `windows` se mudou `deploy/`, `installer/`, `back/pom.xml` ou os workflows, e `comprovar-pr` se mudou o script, a demonstração ou o `demo.ps1` |
+| PR do release-please (`release-please--*`) | nada: só muda versão e changelog, e o código já foi testado no PR dele |
+| Push para a `main` (merge) | `build` e `docs`; o `windows` e o `comprovar-pr` já passaram no PR |
+| Release (workflow `Release`) | a cada push na `main` o `release-please`; ao criar a release, `package` (jar com testes) e `installer` (runtime, pacote, fumaça e `.exe`) |
+| PR fechado (workflow `Anexos do PR`) | `limpar`, exceto nos PRs do Dependabot e do release-please |
+
+Uma mudança só em `back/src` ou `front/src` não roda o `windows`: o pacote, a fumaça e o instalador são
+refeitos na release. Todos os jobs têm `timeout-minutes`, para um job travado não segurar o runner.
+
 ## O CI no PC
 
 Os minutos do GitHub Actions num repositório privado são contados (o job Windows em dobro, e todo job
