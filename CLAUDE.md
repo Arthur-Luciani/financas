@@ -34,6 +34,7 @@ O app antigo (v0, PDF do Santander) saiu do repositório na R7. O banco dele
 | Estudo que levou ao modelo | `docs/estudos/redesign/` |
 | Lógica do app antigo que foi portada | `docs/plan/reescrita/referencia-v1.md` |
 | Prompt padrão das sessões | `docs/plan/prompt-de-sessao.md` |
+| O agente da madrugada: issue do milestone **Madrugada** vira PR em rascunho (ADR-0031) | `docs/plan/processo.md` item 7, skill `.claude/skills/madrugada/` |
 | Comprovar PR visual com prints ou GIF da demonstração (qualquer ambiente) | `docs/plan/processo.md` item 8, `tools/comprovar-pr.mjs`, skill `.claude/skills/comprovar-pr/` |
 | Como o Cofre funciona (domínio e tabelas) | `docs/dominio.md`, `README.md` |
 | O Cofre instalado: instalar, atualizar, bandeja, portas, pastas, logs, espaço, ensaio; o CI no PC (runner local) | `docs/operacao.md` |

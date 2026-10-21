@@ -36,9 +36,17 @@ desistir, o agente tira a issue do milestone.
 não. O agente confere de novo antes de começar; se a issue não servir, comenta o que falta e passa para a
 próxima.
 
-### 3. Uma rodada por noite, uma issue por rodada
-Uma tarefa agendada na nuvem, todo dia às 2h de Brasília. Milestone vazio, a sessão termina sem fazer nada.
-Uma issue por noite no começo; subir para duas fica para quando os PRs mostrarem qualidade.
+### 3. Três rodadas por noite, uma issue por rodada, em sequência
+Uma tarefa agendada na nuvem dispara três vezes por noite, com duas horas entre os disparos (por volta das 2h,
+4h e 6h de Brasília). Cada disparo é uma sessão nova que faz uma issue só: as rodadas ficam isoladas (a falha de
+uma não contamina a outra) e andam em sequência, cada uma pegando a mais antiga que sobrou. Milestone vazio, a
+sessão termina sem fazer nada.
+
+Para duas rodadas não pegarem a mesma issue (uma que demore mais que o intervalo, ou um disparo à mão no meio
+da noite), a rodada **reserva** a issue com um comentário marcado antes de começar, e as outras pulam issue
+reservada há menos de 6 horas. Uma rodada que caia no meio libera a issue sozinha quando a reserva vence.
+Rodadas em paralelo ficaram de fora: pediriam uma trava mais forte, e o CI no PC roda um job por vez de
+qualquer jeito.
 
 ### 4. O agente abre PR em rascunho e nunca faz merge
 O PR segue o mesmo processo de qualquer outro (branch com prefixo e número, `Closes #N`, título em
@@ -61,6 +69,8 @@ Abrir PR sem ter rodado os testes não é opção.
 ## Alternativas consideradas
 - **Rótulo `noturno`:** quebraria o "exatamente um rótulo" do ADR-0028 ou pediria uma exceção no
   verificador, para algo que o milestone já resolve.
+- **Uma sessão fazendo várias issues em sequência:** o contexto cresce e um erro no meio afeta as seguintes;
+  uma sessão por issue isola as rodadas.
 - **Comentário do usuário autorizando na issue:** difícil de listar e fácil de errar; o milestone se filtra
   numa chamada.
 - **Agente no PC, ou atribuir a issue a um agente pelo GitHub:** o PC teria que ficar ligado. A atribuição
