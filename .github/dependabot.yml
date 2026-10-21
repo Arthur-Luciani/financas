@@ -20,8 +20,17 @@ updates:
     commit-message:
       prefix: chore(deps)
     groups:
+      # Os @angular/* têm de subir juntos (um sozinho reprova no `npm install`), inclusive nas versões
+      # maiores. O grupo vem antes do front-menores: o que casa primeiro leva a dependência.
+      angular:
+        patterns: ["@angular/*"]
       front-menores:
         update-types: [minor, patch]
+    ignore:
+      # O Angular limita o TypeScript (o @angular/compiler-cli 22 pede >=6.0 <6.1); uma versão acima
+      # quebra o `npm install`. Tirar quando o compiler-cli passar a aceitar a 6.1 ou a 7 (#201).
+      - dependency-name: typescript
+        versions: [">=6.1.0"]
 
   - package-ecosystem: npm
     directory: /tools

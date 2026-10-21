@@ -120,7 +120,7 @@
 						</goals>
 						<phase>generate-resources</phase>
 						<configuration>
-							<nodeVersion>v22.14.0</nodeVersion>
+							<nodeVersion>v22.23.4</nodeVersion>
 							<npmVersion>11.2.0</npmVersion>
 						</configuration>
 					</execution>
