@@ -27,7 +27,7 @@ jobs:
           cache: maven
       # O Node e o npm vêm do frontend-maven-plugin (back/target/frontend-tools); o cache evita
       # baixá-los e reinstalar o node_modules a cada execução.
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: |
             back/target/frontend-tools
@@ -83,7 +83,7 @@ jobs:
           distribution: temurin
           java-version: 25
           cache: maven
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: |
             back/target/frontend-tools
@@ -141,7 +141,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: back/target/frontend-tools
           key: front-${{ runner.os }}-${{ hashFiles('back/pom.xml', 'front/package-lock.json') }}
