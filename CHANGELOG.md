@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.7.0](https://github.com/Arthur-Luciani/financas/compare/v1.6.0...v1.7.0) (2026-10-20)
+
+
+### Features
+
+* Categorias: linha destacada e ações perto do nome ([#160](https://github.com/Arthur-Luciani/financas/issues/160)) ([#168](https://github.com/Arthur-Luciani/financas/issues/168)) ([6105a9b](https://github.com/Arthur-Luciani/financas/commit/6105a9bc3160e9823be744f9fa7777337a3b01d5))
+* Categorias: o botão Nova categoria fica no cabeçalho e abre um pop-up ([#159](https://github.com/Arthur-Luciani/financas/issues/159)) ([#167](https://github.com/Arthur-Luciani/financas/issues/167)) ([898b7e9](https://github.com/Arthur-Luciani/financas/commit/898b7e922b093487b51a7b94e2c843d8e9ec7744))
+* listas em colunas ganham cabeçalho (O que o Cofre aprendeu, Transações, Todas as regras) ([#158](https://github.com/Arthur-Luciani/financas/issues/158)) ([#166](https://github.com/Arthur-Luciani/financas/issues/166)) ([f0bb23a](https://github.com/Arthur-Luciani/financas/commit/f0bb23ab20db18662df841c8f71ba5db760e54c5))
+* O que o Cofre aprendeu mostra só o nome na linha e escreve as etiquetas com inicial maiúscula ([#157](https://github.com/Arthur-Luciani/financas/issues/157)) ([#162](https://github.com/Arthur-Luciani/financas/issues/162)) ([85b51c1](https://github.com/Arthur-Luciani/financas/commit/85b51c1302bb5f6b3591ec0bec58e9eaf65686db))
+
+
+### Bug Fixes
+
+* Padronizar nomes deixa de fora o apelido que passa de 60 caracteres e mostra o erro no aviso ([#156](https://github.com/Arthur-Luciani/financas/issues/156)) ([#161](https://github.com/Arthur-Luciani/financas/issues/161)) ([43759a8](https://github.com/Arthur-Luciani/financas/commit/43759a8de60632073d0ce2a4f926c1ae2132f201))
+* soma o recheio à largura da tira de meses do seletor ([#170](https://github.com/Arthur-Luciani/financas/issues/170)) ([90f5ee8](https://github.com/Arthur-Luciani/financas/commit/90f5ee86d47d2ad91a374664cf9cb31028936b26))
+
 ## [1.6.0](https://github.com/Arthur-Luciani/financas/compare/v1.5.0...v1.6.0) (2026-10-20)
 
 
