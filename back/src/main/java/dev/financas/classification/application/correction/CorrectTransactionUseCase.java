@@ -317,15 +317,10 @@ public class CorrectTransactionUseCase {
 		Long account = command.accountId() != null ? command.accountId() : kept == null ? null : kept.counterAccountId();
 		boolean extraordinary = command.extraordinary() != null ? command.extraordinary()
 				: kept != null && kept.extraordinary();
-		Rule.Actions then = new Rule.Actions(title, account, extraordinary);
 		if (command.scope() == Scope.AMOUNT) {
-			BigDecimal value = fact.amount().abs();
-			return Rule.of(Rule.Conditions.builder()
-				.payee(payeeId)
-				.direction(Direction.of(fact))
-				.amount(value, value)
-				.build(), then);
+			return Rule.exactly(payeeId, fact, title, account, extraordinary);
 		}
+		Rule.Actions then = new Rule.Actions(title, account, extraordinary);
 		RuleDraft d = Objects.requireNonNull(command.rule(), "Informe as condições da regra");
 		Rule.Conditions when = Rule.Conditions.builder()
 			.payee(d.byPayee() ? payeeId : null)

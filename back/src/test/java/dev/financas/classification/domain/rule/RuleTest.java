@@ -31,13 +31,6 @@ class RuleTest {
 
 	private static final Long BELTRANO = 3L;
 
-	/** O "lembrar quando for R$ 55": o Beltrano, saindo, valor exato. */
-	private Rule futebol() {
-		BigDecimal valor = new BigDecimal("55.00");
-		return Rule.of(Rule.Conditions.builder().payee(BELTRANO).direction(Direction.OUT).amount(valor, valor).build(),
-				new Rule.Actions("Futebol", esporte.id(), false));
-	}
-
 	private Entry pix(String valor, String nome) {
 		return fato(corrente, valor, DIA, Channel.PIX, "PIX ENVIADO", nome(nome));
 	}
@@ -111,7 +104,7 @@ class RuleTest {
 
 		@Test
 		void footballIsExactlyFiftyFiveOutToBeltrano() {
-			Rule futebol = futebol();
+			Rule futebol = Rule.exactly(BELTRANO, pix("-55.00", "Beltrano"), "Futebol", esporte.id(), false);
 
 			assertThat(futebol.matches(pix("-55.00", "Beltrano"), BELTRANO)).isTrue();
 			assertThat(futebol.matches(pix("-120.00", "Beltrano"), BELTRANO)).isFalse();
@@ -205,7 +198,7 @@ class RuleTest {
 
 	@Test
 	void withIdPriorityAndEnabledKeepTheRest() {
-		Rule rule = futebol();
+		Rule rule = Rule.exactly(BELTRANO, pix("-55.00", "Beltrano"), "Futebol", esporte.id(), false);
 
 		Rule changed = rule.withId(7L).withPriority(3).withEnabled(false);
 

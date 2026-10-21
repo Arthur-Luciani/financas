@@ -30,6 +30,9 @@ class ArchitectureTest {
 
 	private static final String DOMAIN = "dev.financas.[ledger|classification|sources|insights|history|boot].domain..";
 
+	/** A exceção da demonstração ao Pluggy: só traduz JSON (veja demoNeverTouchesRealDataOrPluggy). */
+	private static final String PLUGGY_TRANSLATOR = "dev.financas.sources.infra.pluggy.PluggyTranslator";
+
 	private static final String APPLICATION = "dev.financas.[ledger|classification|sources|insights|history|boot].application..";
 
 	@ArchTest
@@ -78,7 +81,7 @@ class ArchitectureTest {
 		.should()
 		.notDependOnEachOther()
 		.ignoreDependency(resideInAPackage("dev.financas.boot.infra.demo.."),
-				name("dev.financas.sources.infra.pluggy.PluggyTranslator"))
+				name(PLUGGY_TRANSLATOR))
 		.allowEmptyShould(true)
 		.because("a infra de um contexto usa o outro pelos ports da application dele");
 
@@ -126,7 +129,7 @@ class ArchitectureTest {
 	static final ArchRule demoNeverTouchesRealDataOrPluggy = noClasses().that()
 		.resideInAPackage("..demo..")
 		.should()
-		.dependOnClassesThat(resideInAPackage("..pluggy..").and(DescribedPredicate.not(name("dev.financas.sources.infra.pluggy.PluggyTranslator"))))
+		.dependOnClassesThat(resideInAPackage("..pluggy..").and(DescribedPredicate.not(name(PLUGGY_TRANSLATOR))))
 		.orShould()
 		.dependOnClassesThat()
 		.resideInAPackage("..migration..")
