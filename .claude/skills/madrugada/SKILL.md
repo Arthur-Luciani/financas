@@ -6,7 +6,8 @@ description: A rodada do agente da madrugada (ADR-0031, #214). Pega a issue mais
 # A rodada da madrugada
 
 Uma rodada faz **uma** issue do milestone **Madrugada** e termina com um PR em rascunho, ou com um
-comentário na issue dizendo por que não deu. Ninguém está olhando: não pergunte nada ao usuário, decida
+comentário na issue dizendo por que não deu. A rotina dispara três rodadas por noite, cada uma numa sessão
+nova; a reserva (passo 2) impede que duas rodadas peguem a mesma issue. Ninguém está olhando: não pergunte nada ao usuário, decida
 pelas regras abaixo e, na dúvida, não faça e diga na issue. As regras são as do `CLAUDE.md` e do
 `docs/plan/processo.md`; esta skill só diz o que muda por não haver ninguém na frente. A decisão está no
 [ADR-0031](../../../docs/adr/0031-agente-da-madrugada.md).
@@ -53,6 +54,9 @@ serve se **tudo** isto vale:
   PC ou no Cofre instalado;
 - a mudança não toca `deploy/` nem `installer/` (a nuvem não tem Windows nem PowerShell);
 - a issue não depende de outra ainda aberta, e os arquivos, funções e ADRs que ela cita ainda existem;
+- nenhuma outra rodada a reservou nas últimas 6 horas (a próxima pode estar no meio do trabalho dela):
+  `gh api 'repos/{owner}/{repo}/issues/<N>/comments?per_page=100' --jq '[.[] | select(.body | contains("<!-- madrugada:reserva -->")) | select(now - (.created_at | fromdateiso8601) < 21600)] | length'`
+  dá `0`. Issue reservada: passe para a próxima **sem comentar e sem tirar do milestone**;
 - nenhum PR aberto já cita a issue:
   `gh api 'repos/{owner}/{repo}/pulls?state=open&per_page=100' --jq '.[] | select((.body // "") | test("(Closes|Refs) #<N>\\b")) | .number'`
   sai vazio.
@@ -63,6 +67,17 @@ Se não servir: comente na issue o que falta (uma lista curta, cada item dizendo
 decidir ou escrever; `gh api repos/{owner}/{repo}/issues/<N>/comments -F body=@arquivo`), tire a issue do
 milestone (`gh api -X PATCH repos/{owner}/{repo}/issues/<N> -F milestone=null`) e volte ao passo 1
 com a próxima. Se nenhuma servir, a rodada termina sem PR.
+
+**Reservar.** Com a issue liberada e o ambiente conferido (passo 0), antes de qualquer outra coisa, comente
+na issue:
+
+```markdown
+<!-- madrugada:reserva -->
+Rodada da madrugada em andamento nesta issue (ADR-0031). Se não houver PR nem outro comentário em 6 horas,
+a rodada parou no meio, e a issue volta a valer para as próximas.
+```
+
+A reserva vale 6 horas: uma rodada que caia sem terminar não prende a issue além da noite.
 
 ## 3. Implementar
 
