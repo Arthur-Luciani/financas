@@ -49,7 +49,6 @@ class ReconciliationTest {
 		ReconciliationPlan plan = Reconciliation.reconcile(List.of(noLivro), List.of(mercado), JANELA);
 
 		assertThat(plan.outcomes()).containsExactly(new Unchanged(noLivro.entryId(), mercado));
-		assertThat(plan.changesTheLedger()).isFalse();
 	}
 
 	@Test

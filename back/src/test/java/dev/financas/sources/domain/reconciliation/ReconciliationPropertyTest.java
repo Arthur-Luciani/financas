@@ -76,7 +76,7 @@ class ReconciliationPropertyTest {
 			once.apply(snapshot);
 			twice.apply(snapshot);
 			ReconciliationPlan again = twice.apply(snapshot);
-			assertThat(again.changesTheLedger()).as("o mesmo retrato outra vez").isFalse();
+			assertThat(again.outcomes()).as("o mesmo retrato outra vez").allMatch(Unchanged.class::isInstance);
 		}
 		assertThat(twice.facts).isEqualTo(once.facts);
 		Statistics.collect(once.createdOrRevised > 0 ? "mudou" : "nada");

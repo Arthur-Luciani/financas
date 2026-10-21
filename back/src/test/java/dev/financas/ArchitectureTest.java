@@ -7,6 +7,7 @@ import static com.tngtech.archunit.core.domain.JavaCall.Predicates.target;
 import static com.tngtech.archunit.core.domain.properties.HasName.Predicates.nameMatching;
 import static com.tngtech.archunit.core.domain.properties.HasOwner.Predicates.With.owner;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
 import java.util.List;
 
@@ -29,6 +30,9 @@ class ArchitectureTest {
 
 	private static final String DOMAIN = "dev.financas.[ledger|classification|sources|insights|history|boot].domain..";
 
+	/** A exceção da demonstração ao Pluggy: só traduz JSON (veja demoNeverTouchesRealDataOrPluggy). */
+	private static final String PLUGGY_TRANSLATOR = "dev.financas.sources.infra.pluggy.PluggyTranslator";
+
 	private static final String APPLICATION = "dev.financas.[ledger|classification|sources|insights|history|boot].application..";
 
 	@ArchTest
@@ -49,6 +53,37 @@ class ArchitectureTest {
 		.resideInAnyPackage("..infra..", "..web..")
 		.allowEmptyShould(true)
 		.because("application define os ports e a infra os implementa");
+
+	@ArchTest
+	static final ArchRule webDoesNotKnowInfra = noClasses().that()
+		.resideInAPackage("dev.financas.*.web..")
+		.should()
+		.dependOnClassesThat()
+		.resideInAPackage("..infra..")
+		.allowEmptyShould(true)
+		.because("web só valida a entrada, chama um caso de uso e serializa a saída (CLAUDE.md)");
+
+	@ArchTest
+	static final ArchRule webDoesNotUseRepositories = noClasses().that()
+		.resideInAPackage("dev.financas.*.web..")
+		.should()
+		.dependOnClassesThat()
+		.haveSimpleNameEndingWith("Repository")
+		.allowEmptyShould(true)
+		.because("web chama casos de uso, nunca o repositório (CLAUDE.md)");
+
+	/*
+	 * Entre contextos, a infra fala pelos ports da application do outro, nunca pela infra dele. O
+	 * PluggyTranslator é a exceção da demonstração, explicada em demoNeverTouchesRealDataOrPluggy.
+	 */
+	@ArchTest
+	static final ArchRule infraDoesNotUseAnotherContextsInfra = slices().matching("dev.financas.(*).infra..")
+		.should()
+		.notDependOnEachOther()
+		.ignoreDependency(resideInAPackage("dev.financas.boot.infra.demo.."),
+				name(PLUGGY_TRANSLATOR))
+		.allowEmptyShould(true)
+		.because("a infra de um contexto usa o outro pelos ports da application dele");
 
 	@ArchTest
 	static final ArchRule ledgerDependsOnlyOnHistory = contextMayOnlyUse("ledger", "history");
@@ -94,7 +129,7 @@ class ArchitectureTest {
 	static final ArchRule demoNeverTouchesRealDataOrPluggy = noClasses().that()
 		.resideInAPackage("..demo..")
 		.should()
-		.dependOnClassesThat(resideInAPackage("..pluggy..").and(DescribedPredicate.not(name("dev.financas.sources.infra.pluggy.PluggyTranslator"))))
+		.dependOnClassesThat(resideInAPackage("..pluggy..").and(DescribedPredicate.not(name(PLUGGY_TRANSLATOR))))
 		.orShould()
 		.dependOnClassesThat()
 		.resideInAPackage("..migration..")
