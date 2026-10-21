@@ -37,6 +37,7 @@ O app antigo (v0, PDF do Santander) saiu do repositório na R7. O banco dele
 | Comprovar PR visual com prints ou GIF da demonstração (qualquer ambiente) | `docs/plan/processo.md` item 8, `tools/comprovar-pr.mjs`, skill `.claude/skills/comprovar-pr/` |
 | Como o Cofre funciona (domínio e tabelas) | `docs/dominio.md`, `README.md` |
 | O Cofre instalado: instalar, atualizar, bandeja, portas, pastas, logs, espaço, ensaio; o CI no PC (runner local) | `docs/operacao.md` |
+| O Claude Code na nuvem: o hook que instala JDK, Node e Chromium, e como configurar o ambiente | `docs/operacao.md`, "O Claude Code na nuvem"; `tools/nuvem/preparar.sh` |
 | Plano do Cofre instalado (I1 a I3) e o padrão Domus | `docs/plan/instalacao/`, `docs/adr/0025-servico-instalador-e-atualizacao.md` |
 | Protótipo, diretrizes de tela e vocabulário | artifacts "Cofre — App" e "Cofre — Fundamentos" no Claude, `docs/adr/0027-navegacao-historia-e-vocabulario.md`; briefs das rodadas antigas em `docs/prototipos/` |
 
@@ -151,6 +152,9 @@ node tools/comprovar-pr.mjs checar                 # prints/GIF da demo no PR (n
 
 - JDK 25: o `java` do PATH desta máquina é o 23; o Maven usa o JDK certo via `JAVA_HOME`
   (`C:\Users\Dell\.jdks\temurin-25.0.2`).
+- Na nuvem (claude.ai/code), o hook `SessionStart` prepara o JDK, o Node e o Chromium das versões do
+  `pom.xml` (`docs/operacao.md`, "O Claude Code na nuvem"); se ele relatar falha, o que depende dela não
+  roda na sessão.
 - Node: o Maven baixa o dele (`nodeVersion` no `pom.xml`). Rodar o front direto (`npm start`, `npm test`
   em `front/`) pede Node 22.22.3 ou mais novo, que é o mínimo do Angular 22.
 - O Cofre instalado: `http://localhost:7320` (serviço `cofre`, ícone na bandeja); instalar,

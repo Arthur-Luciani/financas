@@ -216,6 +216,30 @@ export function verificarAdrs(raiz) {
   return achados;
 }
 
+/** Os workflows usam o JDK e o Node do back/pom.xml (`java.version` e `nodeVersion`), a fonte das versões (#216). */
+export function verificarVersoesDosWorkflows(raiz) {
+  const pom = join(raiz, 'back', 'pom.xml');
+  const pastaWorkflows = join(raiz, '.github', 'workflows');
+  if (!existsSync(pom) || !existsSync(pastaWorkflows)) return [];
+  const textoPom = lerTexto(pom);
+  const esperado = {
+    'java-version': /<java\.version>([^<]+)<\/java\.version>/.exec(textoPom)?.[1],
+    'node-version': /<nodeVersion>v?([^<]+)<\/nodeVersion>/.exec(textoPom)?.[1],
+  };
+  const achados = [];
+  for (const nome of readdirSync(pastaWorkflows).filter((n) => /\.ya?ml$/.test(n)).sort()) {
+    const arquivo = `.github/workflows/${nome}`;
+    lerTexto(join(raiz, arquivo)).split('\n').forEach((linha, i) => {
+      const m = linha.match(/^\s*(java-version|node-version):\s*['"]?([^'"#\s]+)/);
+      // uma expressão (${{ matrix.node }}) não é versão escrita à mão
+      if (!m || m[2].startsWith('$') || !esperado[m[1]] || m[2] === esperado[m[1]]) return;
+      achados.push(achado('versoes', arquivo, i + 1,
+        `${m[1]}: ${m[2]}, mas o back/pom.xml pede ${esperado[m[1]]}; use a versão do pom (${m[1] === 'java-version' ? 'java.version' : 'nodeVersion'})`));
+    });
+  }
+  return achados;
+}
+
 /** Migração Flyway publicada não é editada: só arquivos novos em db/cofre em relação à base. */
 export function verificarMigracoes(raiz, base) {
   let saida;
@@ -400,6 +424,7 @@ export function verificarRepositorio(raiz) {
     ...verificarConflitos(raiz),
     ...verificarAdrs(raiz),
     ...verificarLinks(raiz),
+    ...verificarVersoesDosWorkflows(raiz),
   ];
 }
 
