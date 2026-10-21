@@ -133,8 +133,22 @@ aprovação, `/code-review` antes do PR.
 **Madrugada** ([ADR-0031](../adr/0031-agente-da-madrugada.md)): a issue posta no milestone **Madrugada**
 é feita por um agente na nuvem, às 2h, uma por noite. Ele abre o PR em rascunho e tira a issue do
 milestone; o merge é do usuário. Só entra `bug`, `melhoria` ou `manutenção` sem nada "Em aberto", com
-"Pronto quando" claro e sem mexer em `deploy/` nem em `installer/`. O ambiente vem da #213; a skill e a
-rotina, da #214.
+"Pronto quando" claro e sem mexer em `deploy/` nem em `installer/`. Issue que não serve volta com um
+comentário dizendo o que falta, fora do milestone.
+
+- **O passo a passo** é a skill [`madrugada`](../../.claude/skills/madrugada/SKILL.md): mudar o que o agente
+  faz é um PR nela, não uma edição na rotina.
+- **A rotina** é uma tarefa agendada do Claude Code na nuvem, todo dia às 2h de Brasília (`0 5 * * *` UTC),
+  que abre uma sessão nova no ambiente preparado pela #213 ([O Claude Code na
+  nuvem](../operacao.md#o-claude-code-na-nuvem)). O prompt dela só manda seguir a skill e autoriza a branch
+  com o prefixo do tipo:
+
+  > Siga a skill `madrugada` (`.claude/skills/madrugada/SKILL.md`) do repositório arthur-luciani/financas.
+  > Você pode criar e enviar a branch com o prefixo do tipo e o número da issue que a skill pede, e abrir o
+  > PR em rascunho; nunca faça merge nem envie para a `main`.
+
+- **Disparar à mão** (para testar uma mudança na skill depois do merge): pela lista de tarefas agendadas do
+  Claude Code, "Executar agora", com uma issue pequena no milestone.
 
 ## 8. Comprovar um PR com a demonstração
 
