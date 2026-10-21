@@ -7,7 +7,7 @@ O que está aqui e o que é vivo. O que ainda falta fazer não fica nas docs: fi
 | Onde | O quê | Natureza |
 |---|---|---|
 | [dominio.md](dominio.md) | como o Cofre funciona: domínio, contas, tabelas | **vivo**: descreve o código de hoje; muda junto com ele |
-| [operacao.md](operacao.md) | o Cofre instalado: instalar, atualizar, bandeja, portas, pastas, logs, ensaio | **vivo** |
+| [operacao.md](operacao.md) | o Cofre instalado: instalar, atualizar, bandeja, portas, pastas, logs, ensaio; o CI no PC | **vivo** |
 | [adr/](adr/README.md) | decisões de arquitetura e o porquê, com o status atual de cada uma | registro; o status muda, o texto não se reescreve |
 | [plan/](plan/README.md) | o [processo](plan/processo.md), o [prompt das sessões](plan/prompt-de-sessao.md) e os planos dos trabalhos grandes | o processo é **vivo**; cada plano, vivo enquanto a issue está aberta e registro depois |
 | [plan/reescrita/](plan/reescrita/README.md) | a reescrita R0 a R7 e a [referência do app antigo](plan/reescrita/referencia-v1.md) | registro (encerrada na v1.0.0) |

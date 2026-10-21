@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   sincronizar:
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.RUNNER_LINUX || '"ubuntu-latest"') }}
     steps:
       - uses: actions/checkout@v7
       - env:
