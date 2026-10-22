@@ -104,19 +104,33 @@ Rode o que a mudança pede e veja passar; teste que falha não se contorna (nada
 - `tools/`: `node --test tools/*.test.mjs`;
 - sempre: `node tools/verificar.mjs`.
 
-Depois, o `/code-review` sobre o diff da branch. Corrija o que for defeito de verdade e rode os testes de
-novo; o que ficar sem corrigir vai no PR com o motivo.
+Depois, **o `/code-review`, sempre**. Antes, faça o commit local (sem enviar), para os arquivos novos
+entrarem no diff; então rode a skill `code-review` com `origin/main...HEAD`. Sem ele não há PR: se a skill
+não existir ou não rodar, o problema é do ambiente, e a rodada termina como no passo 0, sem mexer na issue.
+Corrija o que for defeito de verdade
+(bug, regra do `CLAUDE.md` quebrada, "Pronto quando" que deixa de valer) e rode os testes de novo; o que
+ficar sem corrigir vai no PR, achado por achado, com o motivo.
+
+Releia também o diff como o revisor: mensagens ao usuário em português com acento; comentários no estilo
+dos vizinhos (onde eles têm acento, o novo também); imports na ordem dos arquivos vizinhos; nada de anotação
+ou biblioteca nova no `domain` (é Java puro). As correções entram em commits novos na mesma branch.
 
 ## 5. Abrir o PR em rascunho
 
-1. Commit (mensagem em Conventional Commits, em português) e `git push -u origin <branch>`, só agora, com
-   tudo verificado.
+1. Commits com mensagem em Conventional Commits, em português, e `git push -u origin <branch>`, só agora,
+   com tudo verificado e revisado.
 2. PR **em rascunho** para a `main`, pela `mcp__github__create_pull_request` com `draft: true` (o hook do
-   verificador confere o título, o corpo e a branch antes). Sem ela, rode `node tools/verificar.mjs` e use
+   verificador confere o título, o corpo e a branch antes). Sem ela, rode `node tools/verificar.mjs`, confira
+   você mesmo que o corpo tem o `Closes #<N>` e o `## Handoff` (o hook não vê esse caminho) e use
    `gh api repos/{owner}/{repo}/pulls -f title=… -f head=<branch> -f base=main -F body=@arquivo -F draft=true`:
    - título em Conventional Commits, em português, com o tipo da branch;
-   - corpo pelo `.github/pull_request_template.md`, com `Closes #<N>` na primeira linha, as caixas de
-     "Como foi verificado" marcadas só para o que rodou de verdade, e as pendências com o destino;
+   - corpo pelo `.github/pull_request_template.md`, com `Closes #<N>` na primeira linha (o "Pronto quando"
+     inteiro de pé; se não ficou, não há PR: passo 7), as caixas de "Como foi verificado" marcadas só para o
+     que rodou de verdade, os achados do `/code-review` que ficaram e as pendências com o destino;
+   - uma seção **`## Handoff`**, sempre, porque ninguém acompanhou a rodada: feito, pendente (o que a
+     revisão precisa decidir ou corrigir), decisões que você tomou sozinho, pegadinhas e pendências
+     descobertas (`→ #M`). Na caixa do template sobre plano em arquivo, escreva que não há plano e que o
+     handoff está nessa seção, sem marcá-la;
    - logo abaixo do `Closes`, a linha: `Rodada da madrugada (ADR-0031): PR aberto pelo agente agendado, sem
      revisão humana ainda.`
 
