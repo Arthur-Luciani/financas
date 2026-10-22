@@ -119,7 +119,7 @@ class DemoIsolationProcessTest {
 	}
 
 	private static String waitForHealth(HttpClient http, int port, Process process, Path log) throws Exception {
-		Instant deadline = Instant.now().plus(Duration.ofSeconds(120));
+		Instant deadline = Instant.now().plus(Duration.ofMinutes(2));
 		while (Instant.now().isBefore(deadline)) {
 			if (!process.isAlive()) {
 				throw new AssertionError("O app da demonstração encerrou (" + process.exitValue() + "):\n"

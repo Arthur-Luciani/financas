@@ -45,7 +45,7 @@ public final class Api {
 		if (body != null) {
 			spec.contentType(MediaType.APPLICATION_JSON).body(body);
 		}
-		else if (method == HttpMethod.POST) {
+		else if (HttpMethod.POST.equals(method)) {
 			spec.contentType(MediaType.APPLICATION_JSON).body(Map.of());
 		}
 		return spec.exchange((request, response) -> new Response(response.getStatusCode().value(),

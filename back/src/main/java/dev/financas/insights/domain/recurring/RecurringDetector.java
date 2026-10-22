@@ -106,7 +106,7 @@ public final class RecurringDetector {
 			.allMatch(l -> near.test(l.stream().map(RecurringCandidate::amount).reduce(Money.ZERO, BigDecimal::add))
 					|| l.stream().map(RecurringCandidate::amount).anyMatch(near));
 		boolean byHand = occurrences.stream().allMatch(c -> c.channel() != null && PAID_BY_HAND.contains(c.channel()));
-		if (!stable || !byHand && !sameDayOfMonth(perMonth.values())) {
+		if (!stable || (!byHand && !sameDayOfMonth(perMonth.values()))) {
 			return Optional.empty();
 		}
 		List<RecurringCandidate> ordered = occurrences.stream()

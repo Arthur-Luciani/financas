@@ -73,8 +73,8 @@ class ReconciliationPropertyTest {
 		Ledger once = new Ledger();
 		Ledger twice = new Ledger();
 		for (List<SourceTransaction> snapshot : sequence) {
-			once.apply(snapshot);
-			twice.apply(snapshot);
+			once.receive(snapshot);
+			twice.receive(snapshot);
 			ReconciliationPlan again = twice.apply(snapshot);
 			assertThat(again.outcomes()).as("o mesmo retrato outra vez").allMatch(Unchanged.class::isInstance);
 		}
@@ -88,7 +88,7 @@ class ReconciliationPropertyTest {
 		Ledger ledger = new Ledger();
 		int count = 0;
 		for (List<SourceTransaction> snapshot : sequence) {
-			ledger.apply(snapshot);
+			ledger.receive(snapshot);
 			assertThat(ledger.facts.size()).as("um fato nunca some").isGreaterThanOrEqualTo(count);
 			count = ledger.facts.size();
 			for (SourceTransaction tx : snapshot) {
@@ -110,6 +110,11 @@ class ReconciliationPropertyTest {
 		private long nextId = 1;
 
 		int createdOrRevised;
+
+		/** Aplica o retrato quando o plano não importa ao teste. */
+		void receive(List<SourceTransaction> snapshot) {
+			var _ = apply(snapshot);
+		}
 
 		ReconciliationPlan apply(List<SourceTransaction> snapshot) {
 			ReconciliationPlan plan = Reconciliation.reconcile(List.copyOf(facts.values()), snapshot, WINDOW);

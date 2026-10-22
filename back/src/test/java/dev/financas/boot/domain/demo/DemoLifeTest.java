@@ -72,7 +72,7 @@ class DemoLifeTest {
 		List<Fact> returned = life.facts().stream().filter(fact -> fact.description().startsWith("PIX DEVOLVIDO")).toList();
 		assertThat(returned).hasSize(1);
 		Fact back = returned.getFirst();
-		assertThat(life.facts()).filteredOn(fact -> fact.amount().equals(back.amount().negate())
+		assertThat(life.facts()).filteredOn(fact -> fact.amount().compareTo(back.amount().negate()) == 0
 				&& fact.counterparty().equals(back.counterparty()) && !fact.date().isAfter(back.date()))
 			.hasSize(1);
 

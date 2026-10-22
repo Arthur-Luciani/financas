@@ -212,7 +212,10 @@ public record Transaction(Long id, LocalDate date, List<Entry> entries, String t
 	 */
 	public Transaction join(Transaction other, ClassificationSource newSource) {
 		Objects.requireNonNull(newSource, "source must not be null");
-		if (other == this || (id != null && id.equals(other.id))) {
+		// a mesma instância, antes de ter id, também é ela mesma
+		@SuppressWarnings("ReferenceEquality")
+		boolean itself = other == this;
+		if (itself || (id != null && id.equals(other.id))) {
 			throw new IllegalArgumentException("Uma transação não se junta com ela mesma");
 		}
 		List<Entry> kept = new ArrayList<>();
@@ -270,7 +273,7 @@ public record Transaction(Long id, LocalDate date, List<Entry> entries, String t
 		}
 		List<Entry> facts = new ArrayList<>();
 		for (Entry fact : facts()) {
-			facts.add(fact == old ? revised.withId(entryId) : fact);
+			facts.add(Objects.equals(fact.id(), entryId) ? revised.withId(entryId) : fact);
 		}
 		BigDecimal delta = revised.amount().subtract(old.amount());
 		List<Entry> counters = new ArrayList<>(counters());

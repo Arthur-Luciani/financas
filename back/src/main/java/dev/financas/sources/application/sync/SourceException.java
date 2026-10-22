@@ -6,6 +6,8 @@ package dev.financas.sources.application.sync;
  */
 public class SourceException extends RuntimeException {
 
+	private static final long serialVersionUID = 1L;
+
 	public SourceException(String message) {
 		super(message);
 	}

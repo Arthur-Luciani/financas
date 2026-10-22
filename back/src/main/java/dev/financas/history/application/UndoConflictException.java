@@ -8,6 +8,8 @@ import java.util.List;
  */
 public class UndoConflictException extends IllegalStateException {
 
+	private static final long serialVersionUID = 1L;
+
 	private final transient List<ChangeHistory.BatchSummary> later;
 
 	public UndoConflictException(List<ChangeHistory.BatchSummary> later) {

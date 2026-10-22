@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 import net.jqwik.api.Arbitraries;
@@ -39,6 +40,8 @@ class ClassificationPropertyTest {
 
 	private static final List<String> NAMES = List.of("Beltrano Augusto", "Primor Supermerca", "AuroraVilanova",
 			"Pix Marketplace", "Joaquim Alves", "Uber do Brasil");
+
+	private static final List<Channel> CHANNELS = List.of(Channel.values());
 
 	private static final List<Account> TRACKED = List.of(PLANO.corrente, PLANO.poupanca, PLANO.cartao);
 
@@ -78,7 +81,7 @@ class ClassificationPropertyTest {
 		Transaction tx = Fatos.pendente(Fatos.fato(account, BigDecimal.valueOf(t.cents(), 2).toPlainString(),
 				Fatos.DIA.withDayOfMonth(t.day()), t.channel(), "LANCAMENTO", name == null ? null : Fatos.nome(name)));
 		Account target = TARGETS.get(t.manualTarget());
-		return t.manual() && target.id() != account.id() ? tx.classify(target, ClassificationSource.MANUAL) : tx;
+		return t.manual() && !Objects.equals(target.id(), account.id()) ? tx.classify(target, ClassificationSource.MANUAL) : tx;
 	}
 
 	@Provide
@@ -106,7 +109,7 @@ class ClassificationPropertyTest {
 					case 1 -> when.counterparty(new TextMatch(TextMatch.Op.CONTAINS, NAMES.get(name).substring(0, 4)));
 					case 2 -> when.direction(name % 2 == 0 ? Direction.IN : Direction.OUT);
 					case 3 -> when.amount(Money.ZERO, BigDecimal.valueOf(cents, 2));
-					case 4 -> when.channels(Set.of(Channel.values()[name % Channel.values().length]));
+					case 4 -> when.channels(Set.of(CHANNELS.get(name % CHANNELS.size())));
 					default -> when.account(TRACKED.get(name % TRACKED.size()).id());
 				}
 				Long account = target < 0 ? null : TARGETS.get(target).id();

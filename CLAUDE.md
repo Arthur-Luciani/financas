@@ -153,6 +153,11 @@ node tools/comprovar-pr.mjs checar                 # prints/GIF da demo no PR (n
 
 - JDK 25: o `java` do PATH desta máquina é o 23; o Maven usa o JDK certo via `JAVA_HOME`
   (`C:\Users\Dell\.jdks\temurin-25.0.2`).
+- O Error Prone (#173) roda dentro do javac e, no JDK 25, pede os `--add-exports`/`--add-opens` do
+  `back/.mvn/jvm.config`, que o Maven acha pela pasta do `pom.xml` (rodando em `back/` ou com
+  `-f back/pom.xml`). Compilar pela IDE com o Error Prone pede os
+  mesmos flags na VM do compilador. Retorno ignorável de propósito (builders mutáveis do domínio) vai em
+  `back/errorprone/retorno-ignoravel.txt`, nunca em anotação no domínio.
 - Na nuvem (claude.ai/code), o hook `SessionStart` prepara o JDK, o Node e o Chromium das versões do
   `pom.xml` (`docs/operacao.md`, "O Claude Code na nuvem"); se ele relatar falha, o que depende dela não
   roda na sessão.
