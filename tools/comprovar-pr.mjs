@@ -92,6 +92,22 @@ export async function esperarDemo(porta, { limiteMs = 120_000, vivo = () => true
   throw falha(`A demonstração não respondeu em ${limiteMs / 1000}s.`);
 }
 
+/**
+ * O health responde antes de a semeadura da demonstração terminar: só depois dela o Início tem meses. Os meses vêm
+ * do sync e a fila de revisão, do cadastro que a semeadura grava depois dele (#233).
+ */
+export async function esperarSemeadura(base, { limiteMs = 60_000, consultar = (url) => fetch(url, { signal: AbortSignal.timeout(2000) }).then((r) => r.json()) } = {}) {
+  const fim = Date.now() + limiteMs;
+  while (Date.now() < fim) {
+    try {
+      const visao = await consultar(`${base}/api/overview`);
+      if (visao.months?.length > 0 && visao.toReview?.length > 0) return visao;
+    } catch { /* ainda subindo */ }
+    await dormir(500);
+  }
+  throw falha(`A demonstração não terminou de semear em ${limiteMs / 1000}s.`);
+}
+
 function lerEstado() {
   try { return JSON.parse(readFileSync(ESTADO, 'utf8')); } catch { return null; }
 }
@@ -122,6 +138,7 @@ export async function subir({ jar, semBuild = false, porta = PORTA_PADRAO, raiz 
   writeFileSync(ESTADO, JSON.stringify({ pid: processo.pid, porta, pasta }));
   try {
     await esperarDemo(porta, { vivo: () => !terminou });
+    await esperarSemeadura(`http://127.0.0.1:${porta}`);
   } catch (erro) {
     encerrar();
     throw erro;

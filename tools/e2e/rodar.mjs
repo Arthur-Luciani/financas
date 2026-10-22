@@ -4,7 +4,7 @@
 //   node tools/e2e/rodar.mjs [--jar caminho] [--sem-build] [--porta 7321] [--saida pasta] [arquivo.e2e.mjs…]
 //
 // Sobe a demo como o comprovar-pr.mjs (monta o jar com `mvn package -DskipTests`, a menos que haja --jar ou
-// --sem-build), espera a semeadura, roda `node --test` nos arquivos *.e2e.mjs um por vez e encerra a demo.
+// --sem-build; o `subir` espera a semeadura), roda `node --test` nos arquivos *.e2e.mjs um por vez e encerra a demo.
 // Pede `npm ci --prefix tools` e o Chromium do Playwright (`node tools/comprovar-pr.mjs checar`).
 
 import { spawnSync } from 'node:child_process';
@@ -30,23 +30,6 @@ export function lerArgumentos(argv) {
   return { opcoes, arquivos };
 }
 
-/**
- * O health responde antes da semeadura da demonstração terminar: só depois dela o Início tem meses. Sem esperar,
- * a primeira jornada vê uma demo vazia. Sai daqui quando o `subir` esperar por ela (#233).
- */
-export async function esperarSemeadura(base, { limiteMs = 60_000, consultar = (url) => fetch(url, { signal: AbortSignal.timeout(2000) }).then((r) => r.json()) } = {}) {
-  const fim = Date.now() + limiteMs;
-  while (Date.now() < fim) {
-    try {
-      const visao = await consultar(`${base}/api/overview`);
-      // os meses vêm do sync e a fila de revisão, do cadastro que a semeadura grava depois dele
-      if (visao.months?.length > 0 && visao.toReview?.length > 0) return visao;
-    } catch { /* ainda subindo */ }
-    await new Promise((ok) => setTimeout(ok, 500));
-  }
-  throw new Error(`A demonstração não terminou de semear em ${limiteMs / 1000}s.`);
-}
-
 async function principal(argv) {
   const { opcoes, arquivos } = lerArgumentos(argv);
   for (const nome of ['jar', 'porta', 'saida']) {
@@ -60,7 +43,6 @@ async function principal(argv) {
   const base = `http://127.0.0.1:${porta}`;
   try {
     await subir({ jar: opcoes.jar, semBuild: opcoes['sem-build'] === true, porta });
-    await esperarSemeadura(base);
     const resultado = spawnSync(process.execPath, ['--test', '--test-concurrency=1', ...alvos], {
       stdio: 'inherit',
       env: { ...process.env, E2E_BASE: base, ...(opcoes.saida ? { E2E_SAIDA: resolve(opcoes.saida) } : {}) },

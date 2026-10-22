@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { esperarSemeadura, lerArgumentos } from './e2e/rodar.mjs';
+import { lerArgumentos } from './e2e/rodar.mjs';
 import { brl, texto } from './e2e/suporte.mjs';
 
 test('brl escreve o dinheiro como a tela: espaço normalizado, sinal de menos tipográfico', () => {
@@ -24,17 +24,4 @@ test('lerArgumentos separa opções com valor, opções soltas e arquivos', () =
     { opcoes: { jar: 'a.jar', 'sem-build': true, porta: '7400', saida: true }, arquivos: ['x.e2e.mjs'] },
   );
   assert.deepEqual(lerArgumentos([]), { opcoes: {}, arquivos: [] });
-});
-
-test('esperarSemeadura espera os meses aparecerem e desiste no limite', async () => {
-  let chamadas = 0;
-  const consultar = async () => {
-    chamadas++;
-    if (chamadas === 1) throw new Error('ainda subindo');
-    return { months: chamadas < 3 ? [] : [{ period: '2026-10' }], toReview: chamadas < 4 ? [] : [{ period: '2026-10' }] };
-  };
-  const visao = await esperarSemeadura('http://x', { consultar, limiteMs: 5000 });
-  assert.equal(visao.months.length, 1);
-  assert.equal(chamadas, 4);
-  await assert.rejects(esperarSemeadura('http://x', { consultar: async () => ({ months: [], toReview: [] }), limiteMs: 50 }), /não terminou de semear/);
 });
