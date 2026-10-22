@@ -1,11 +1,12 @@
 ---
-status: proposto
+status: aceito
 ---
 
 # ADR-0031: O agente da madrugada: issues do milestone viram PR em rascunho
 
 ## Status
-Proposto (2026-10-21). Passa a aceito quando a rotina estiver rodando (#213 e #214). Complementa o
+Aceito (2026-10-22), com a rotina rodando (#213 e #214). Proposto em 2026-10-21 com três rodadas por noite;
+aceito com uma só (item 3). Complementa o
 [ADR-0026](0026-issues-como-origem-do-trabalho.md) e o [ADR-0028](0028-processo-simples.md) sem mudar as
 regras deles. Origem: #184.
 
@@ -36,14 +37,13 @@ desistir, o agente tira a issue do milestone.
 não. O agente confere de novo antes de começar; se a issue não servir, comenta o que falta e passa para a
 próxima.
 
-### 3. Três rodadas por noite, uma issue por rodada, em sequência
-Uma tarefa agendada na nuvem dispara três vezes por noite, com duas horas entre os disparos (por volta das 2h,
-4h e 6h de Brasília). Cada disparo é uma sessão nova que faz uma issue só: as rodadas ficam isoladas (a falha de
-uma não contamina a outra) e andam em sequência, cada uma pegando a mais antiga que sobrou. Milestone vazio, a
-sessão termina sem fazer nada.
+### 3. Uma rodada por noite, uma issue por rodada
+Uma tarefa agendada na nuvem dispara uma vez por noite, por volta das 2h de Brasília. Cada disparo é uma sessão
+nova que faz uma issue só, a mais antiga do milestone: as rodadas ficam isoladas (a falha de uma não contamina a
+outra). Milestone vazio, a sessão termina sem fazer nada. A proposta era disparar três vezes por noite, com duas
+horas entre os disparos; ficou uma até o uso pedir mais, e subir é só mudar o horário da rotina.
 
-Para duas rodadas não pegarem a mesma issue (uma que demore mais que o intervalo, ou um disparo à mão no meio
-da noite), a rodada **reserva** a issue com um comentário marcado antes de começar, e as outras pulam issue
+Para duas rodadas não pegarem a mesma issue (um disparo à mão no meio da noite, ou mais disparos no futuro), a rodada **reserva** a issue com um comentário marcado antes de começar, e as outras pulam issue
 reservada há menos de 6 horas. Uma rodada que caia no meio libera a issue sozinha quando a reserva vence.
 Rodadas em paralelo ficaram de fora: pediriam uma trava mais forte, e o CI no PC roda um job por vez de
 qualquer jeito.

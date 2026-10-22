@@ -131,15 +131,15 @@ Toda sessão começa com o [prompt padrão](prompt-de-sessao.md): plano primeiro
 aprovação, `/code-review` antes do PR.
 
 **Madrugada** ([ADR-0031](../adr/0031-agente-da-madrugada.md)): a issue posta no milestone **Madrugada**
-é feita por um agente na nuvem, em até três rodadas por noite, uma issue por rodada. Ele abre o PR em rascunho e tira a issue do
+é feita por um agente na nuvem, em uma rodada por noite, uma issue por rodada. Ele abre o PR em rascunho e tira a issue do
 milestone; o merge é do usuário. Só entra `bug`, `melhoria` ou `manutenção` sem nada "Em aberto", com
 "Pronto quando" claro e sem mexer em `deploy/` nem em `installer/`. Issue que não serve volta com um
 comentário dizendo o que falta, fora do milestone.
 
 - **O passo a passo** é a skill [`madrugada`](../../.claude/skills/madrugada/SKILL.md): mudar o que o agente
   faz é um PR nela, não uma edição na rotina.
-- **A rotina** é uma tarefa agendada do Claude Code na nuvem que dispara às 1h50, 3h50 e 5h50 de Brasília
-  (`CRON_TZ=America/Sao_Paulo 50 1,3,5 * * *`, fora do minuto 0, em que os agendamentos atrasam). Cada
+- **A rotina** é uma tarefa agendada do Claude Code na nuvem que dispara às 1h50 de Brasília
+  (`CRON_TZ=America/Sao_Paulo 50 1 * * *`, fora do minuto 0, em que os agendamentos atrasam). Cada
   disparo abre uma sessão nova no ambiente preparado pela #213 ([O Claude Code na
   nuvem](../operacao.md#o-claude-code-na-nuvem)) e faz uma issue; a reserva da skill impede que duas rodadas
   peguem a mesma.
