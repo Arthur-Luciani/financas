@@ -10,7 +10,16 @@ import { HistorySection } from './history-section';
 const TOTAL = 120;
 
 function batch(id: number): Batch {
-  return { id, at: '2026-10-09T12:00:00Z', cause: 'TRANSACTION', summary: `Lote ${id}`, changeCount: 1, undoes: null, undoneBy: null, undoable: true };
+  return {
+    id,
+    at: '2026-10-09T12:00:00Z',
+    cause: 'TRANSACTION',
+    summary: `Lote ${id}`,
+    changeCount: 1,
+    undoes: null,
+    undoneBy: null,
+    undoable: true,
+  };
 }
 
 /** Uma página do back: os lotes TOTAL..1, do mais novo para o mais velho, até `upTo`. */

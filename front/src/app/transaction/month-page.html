@@ -1,202 +1,183 @@
 <div class="page">
   <app-page-header [title]="title()">
     @if (overview.allClear() && summary()?.coverage === 'COVERED') {
-      <app-tag pageBadge tone="ok" size="large">Tudo em dia ✓</app-tag>
+    <app-tag pageBadge tone="ok" size="large">Tudo em dia ✓</app-tag>
     }
     <app-month-switcher pageActions base="/mes" [current]="month()" />
   </app-page-header>
 
   @if (noData()) {
-    <app-no-bank-data>
-      Os lançamentos chegam pela conexão com o banco. Quando chegarem, eu classifico o que der e mostro para onde foi o
-      dinheiro de cada mês.
-    </app-no-bank-data>
+  <app-no-bank-data>
+    Os lançamentos chegam pela conexão com o banco. Quando chegarem, eu classifico o que der e mostro para onde foi o dinheiro de cada mês.
+  </app-no-bank-data>
   } @else if (!month() || loading()) {
-    <app-skeleton kind="month" [rows]="5" />
-  } @else {
-    @if (pending(); as p) {
-      <div class="tasks">
-        <div class="task-card task-review">
-          <div class="task-count">{{ p.count }}</div>
-          <div class="task-text">
-            @if (p.count > 20) {
-              <div class="task-title">para revisar: {{ monthName(month()!) }} ainda está incompleto</div>
-              <div class="task-sub">
-                {{ brl(p.outflow) }} do gasto ainda não tem categoria. O retrato do mês muda bastante depois da revisão.
-              </div>
-            } @else {
-              <div class="task-title">para revisar em {{ monthName(month()!) }}</div>
-              <div class="task-sub">{{ brl(p.outflow) }} ainda sem categoria. Leva uns 2 minutos.</div>
-            }
-          </div>
-          <button class="btn btn-accent" (click)="review()">Revisar agora →</button>
+  <app-skeleton kind="month" [rows]="5" />
+  } @else { @if (pending(); as p) {
+  <div class="tasks">
+    <div class="task-card task-review">
+      <div class="task-count">{{ p.count }}</div>
+      <div class="task-text">
+        @if (p.count > 20) {
+        <div class="task-title">para revisar: {{ monthName(month()!) }} ainda está incompleto</div>
+        <div class="task-sub">{{ brl(p.outflow) }} do gasto ainda não tem categoria. O retrato do mês muda bastante depois da revisão.</div>
+        } @else {
+        <div class="task-title">para revisar em {{ monthName(month()!) }}</div>
+        <div class="task-sub">{{ brl(p.outflow) }} ainda sem categoria. Leva uns 2 minutos.</div>
+        }
+      </div>
+      <button class="btn btn-accent" (click)="review()">Revisar agora →</button>
+    </div>
+  </div>
+  } @if (summary(); as s) { @if (s.coverage === 'NONE' && isEmpty()) {
+  <app-empty-state [title]="'Sem dados de ' + monthName(month()!)">
+    O banco não mandou lançamentos conferidos de {{ monthName(month()!) }}. Sem eles não dá para ver para onde foi.
+  </app-empty-state>
+  } @else if (isEmpty()) {
+  <app-empty-state [title]="'Nada em ' + monthName(month()!)">Nenhum lançamento neste mês.</app-empty-state>
+  } @else { @if (s.coverage === 'PARTIAL') {
+  <div class="alert alert-warn coverage-note">
+    Só parte de {{ monthName(month()!) }} está conferida com o banco: os números do mês estão incompletos.
+  </div>
+  } @if (s.provisionalCount > 0) {
+  <p class="hint provisional-note">
+    {{ s.provisionalCount }} {{ s.provisionalCount === 1 ? 'lançamento ainda está pendente' : 'lançamentos ainda estão pendentes' }} no
+    banco: o valor e a data podem mudar.
+  </p>
+  }
+  <div class="totals">
+    <div class="card spend">
+      <div class="spend-top">
+        <div class="label">Gasto do dia a dia</div>
+        <div class="big">{{ brl(s.spent.dayToDay) }}</div>
+      </div>
+      @if (segments().length > 0) {
+      <div class="spend-bottom">
+        <div class="stack">
+          @for (sg of segments(); track sg.key) {
+          <div class="segment" [style.flex-grow]="sg.value" [style.background]="sg.color" [title]="sg.name + ' · ' + brl(sg.value)"></div>
+          }
+        </div>
+        <div class="legend">
+          @for (sg of segments().slice(0, 4); track sg.key) {
+          <span class="legend-item">
+            <span class="swatch" [style.background]="sg.swatch"></span>
+            {{ sg.name }} <strong>{{ sg.share }}%</strong>
+          </span>
+          }
         </div>
       </div>
-    }
-
-    @if (summary(); as s) {
-      @if (s.coverage === 'NONE' && isEmpty()) {
-        <app-empty-state [title]="'Sem dados de ' + monthName(month()!)">
-          O banco não mandou lançamentos conferidos de {{ monthName(month()!) }}. Sem eles não dá para ver para onde foi.
-        </app-empty-state>
-      } @else if (isEmpty()) {
-        <app-empty-state [title]="'Nada em ' + monthName(month()!)">Nenhum lançamento neste mês.</app-empty-state>
-      } @else {
-        @if (s.coverage === 'PARTIAL') {
-          <div class="alert alert-warn coverage-note">
-            Só parte de {{ monthName(month()!) }} está conferida com o banco: os números do mês estão incompletos.
-          </div>
-        }
-        @if (s.provisionalCount > 0) {
-          <p class="hint provisional-note">
-            {{ s.provisionalCount }} {{ s.provisionalCount === 1 ? 'lançamento ainda está pendente' : 'lançamentos ainda estão pendentes' }}
-            no banco: o valor e a data podem mudar.
-          </p>
-        }
-        <div class="totals">
-          <div class="card spend">
-            <div class="spend-top">
-              <div class="label">Gasto do dia a dia</div>
-              <div class="big">{{ brl(s.spent.dayToDay) }}</div>
-            </div>
-            @if (segments().length > 0) {
-              <div class="spend-bottom">
-                <div class="stack">
-                  @for (sg of segments(); track sg.key) {
-                    <div class="segment" [style.flex-grow]="sg.value" [style.background]="sg.color" [title]="sg.name + ' · ' + brl(sg.value)"></div>
-                  }
-                </div>
-                <div class="legend">
-                  @for (sg of segments().slice(0, 4); track sg.key) {
-                    <span class="legend-item">
-                      <span class="swatch" [style.background]="sg.swatch"></span>
-                      {{ sg.name }} <strong>{{ sg.share }}%</strong>
-                    </span>
-                  }
-                </div>
-              </div>
-            }
-            <div class="ledger">
-              <div class="ledger-row">
-                <span>Fora da rotina</span>
-                <app-money [value]="extraordinaryTotal()" currency />
-              </div>
-              <div class="ledger-row total">
-                <span>Total do mês</span>
-                <app-money class="ledger-value" [value]="s.spent.total" currency />
-              </div>
-            </div>
-          </div>
-
-          <div class="card income">
-            <div class="label">Entradas</div>
-            <div class="mid">{{ brl(s.income) }}</div>
-            <div class="income-rows">
-              @for (r of incomeRows(); track r.key) {
-                <div class="income-row">
-                  <span>{{ r.label }}</span>
-                  <app-money class="income-value" [value]="r.value" />
-                </div>
-              }
-            </div>
-            <div class="ledger">
-              <div class="ledger-row">
-                <span>Sobrou no dia a dia</span>
-                <app-money [value]="leftDayToDay()" signed currency />
-              </div>
-              <div class="ledger-row total">
-                <span>Sobrou com o fora da rotina</span>
-                <app-money class="ledger-value" [value]="s.left" signed currency />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        @if (highlights().length > 0) {
-          <section class="highlights">
-            <div class="section-head">
-              <div class="section-title">Fora do normal no dia a dia</div>
-              <a class="link-btn" [routerLink]="['/tendencias', month()]">Ver tendências →</a>
-            </div>
-            <div class="card highlight-list">
-              @for (h of highlights(); track h.accountId) {
-                <div class="highlight">
-                  <span class="highlight-name">{{ h.name }}</span>
-                  <app-money class="highlight-value" [value]="h.comparison.last ?? 0" currency />
-                  <span class="highlight-text" [class.up]="h.up" [class.down]="!h.up">{{ h.text }}</span>
-                </div>
-              }
-            </div>
-          </section>
-        }
-
-        <section class="categories">
-          <div class="section-head">
-            <div class="section-title">Por categoria</div>
-            @if (hasExtraordinary()) {
-              <app-segmented
-                [options]="spendViews"
-                [value]="withExtraordinary() ? 'all' : 'daily'"
-                (valueChange)="withExtraordinary.set($event === 'all')"
-              />
-            }
-          </div>
-
-          <div class="card bars">
-            @for (b of bars(); track b.group.accountId) {
-              <div class="bar-row" [class.open]="openGroup() === b.group.accountId">
-                <button class="bar-btn" (click)="toggleGroup(b.group.accountId)">
-                  <span class="bar-name" [class.uncategorized]="b.group.accountId === null">{{ b.name }}</span>
-                  <span class="track">
-                    <span class="fill" [style.width.%]="b.width" [style.background]="b.color"></span>
-                  </span>
-                  <span class="bar-value">{{ brl(b.value) }}</span>
-                  <span class="bar-share">{{ b.share }}%</span>
-                  <span class="chev">{{ openGroup() === b.group.accountId ? '▾' : '▸' }}</span>
-                </button>
-
-                @if (openGroup() === b.group.accountId) {
-                  <div class="detail" animate.enter="anim-expand">
-                    @if (b.group.accountId === null) {
-                      <div class="pending-note alert alert-warn">
-                        <span>{{ b.count }} transações aguardando revisão</span>
-                        <button (click)="review()">Revisar →</button>
-                      </div>
-                    }
-                    @if (b.showParts) {
-                      @for (p of b.parts; track p.key) {
-                        <button class="part-btn" (click)="togglePart(p.key)">
-                          <span class="part-name">{{ p.name }}</span>
-                          <span class="track thin"><span class="fill part" [style.width.%]="p.width" [style.background]="b.color"></span></span>
-                          <span class="part-value">{{ brl(p.value) }}</span>
-                          <span class="part-count">{{ p.lines.length }}</span>
-                          <span class="chev">{{ openPart() === p.key ? '▾' : '▸' }}</span>
-                        </button>
-                        @if (openPart() === p.key) {
-                          <div class="part-txs" animate.enter="anim-expand">
-                            @for (l of p.lines; track l.transactionId) {
-                              <ng-container [ngTemplateOutlet]="txRow" [ngTemplateOutletContext]="{ $implicit: l, nested: true }" />
-                            }
-                          </div>
-                        }
-                      }
-                    } @else {
-                      @for (p of b.parts; track p.key) {
-                        @for (l of p.lines; track l.transactionId) {
-                          <ng-container [ngTemplateOutlet]="txRow" [ngTemplateOutletContext]="{ $implicit: l, nested: false }" />
-                        }
-                      }
-                    }
-                  </div>
-                }
-              </div>
-            }
-          </div>
-          <div class="hint">Clique numa transação para corrigir a categoria. Transferências e estornos ficam fora do gasto.</div>
-        </section>
       }
-    }
+      <div class="ledger">
+        <div class="ledger-row">
+          <span>Fora da rotina</span>
+          <app-money [value]="extraordinaryTotal()" currency />
+        </div>
+        <div class="ledger-row total">
+          <span>Total do mês</span>
+          <app-money class="ledger-value" [value]="s.spent.total" currency />
+        </div>
+      </div>
+    </div>
+
+    <div class="card income">
+      <div class="label">Entradas</div>
+      <div class="mid">{{ brl(s.income) }}</div>
+      <div class="income-rows">
+        @for (r of incomeRows(); track r.key) {
+        <div class="income-row">
+          <span>{{ r.label }}</span>
+          <app-money class="income-value" [value]="r.value" />
+        </div>
+        }
+      </div>
+      <div class="ledger">
+        <div class="ledger-row">
+          <span>Sobrou no dia a dia</span>
+          <app-money [value]="leftDayToDay()" signed currency />
+        </div>
+        <div class="ledger-row total">
+          <span>Sobrou com o fora da rotina</span>
+          <app-money class="ledger-value" [value]="s.left" signed currency />
+        </div>
+      </div>
+    </div>
+  </div>
+
+  @if (highlights().length > 0) {
+  <section class="highlights">
+    <div class="section-head">
+      <div class="section-title">Fora do normal no dia a dia</div>
+      <a class="link-btn" [routerLink]="['/tendencias', month()]">Ver tendências →</a>
+    </div>
+    <div class="card highlight-list">
+      @for (h of highlights(); track h.accountId) {
+      <div class="highlight">
+        <span class="highlight-name">{{ h.name }}</span>
+        <app-money class="highlight-value" [value]="h.comparison.last ?? 0" currency />
+        <span class="highlight-text" [class.up]="h.up" [class.down]="!h.up">{{ h.text }}</span>
+      </div>
+      }
+    </div>
+  </section>
   }
+
+  <section class="categories">
+    <div class="section-head">
+      <div class="section-title">Por categoria</div>
+      @if (hasExtraordinary()) {
+      <app-segmented
+        [options]="spendViews"
+        [value]="withExtraordinary() ? 'all' : 'daily'"
+        (valueChange)="withExtraordinary.set($event === 'all')"
+      />
+      }
+    </div>
+
+    <div class="card bars">
+      @for (b of bars(); track b.group.accountId) {
+      <div class="bar-row" [class.open]="openGroup() === b.group.accountId">
+        <button class="bar-btn" (click)="toggleGroup(b.group.accountId)">
+          <span class="bar-name" [class.uncategorized]="b.group.accountId === null">{{ b.name }}</span>
+          <span class="track">
+            <span class="fill" [style.width.%]="b.width" [style.background]="b.color"></span>
+          </span>
+          <span class="bar-value">{{ brl(b.value) }}</span>
+          <span class="bar-share">{{ b.share }}%</span>
+          <span class="chev">{{ openGroup() === b.group.accountId ? '▾' : '▸' }}</span>
+        </button>
+
+        @if (openGroup() === b.group.accountId) {
+        <div class="detail" animate.enter="anim-expand">
+          @if (b.group.accountId === null) {
+          <div class="pending-note alert alert-warn">
+            <span>{{ b.count }} transações aguardando revisão</span>
+            <button (click)="review()">Revisar →</button>
+          </div>
+          } @if (b.showParts) { @for (p of b.parts; track p.key) {
+          <button class="part-btn" (click)="togglePart(p.key)">
+            <span class="part-name">{{ p.name }}</span>
+            <span class="track thin"><span class="fill part" [style.width.%]="p.width" [style.background]="b.color"></span></span>
+            <span class="part-value">{{ brl(p.value) }}</span>
+            <span class="part-count">{{ p.lines.length }}</span>
+            <span class="chev">{{ openPart() === p.key ? '▾' : '▸' }}</span>
+          </button>
+          @if (openPart() === p.key) {
+          <div class="part-txs" animate.enter="anim-expand">
+            @for (l of p.lines; track l.transactionId) {
+            <ng-container [ngTemplateOutlet]="txRow" [ngTemplateOutletContext]="{ $implicit: l, nested: true }" />
+            }
+          </div>
+          } } } @else { @for (p of b.parts; track p.key) { @for (l of p.lines; track l.transactionId) {
+          <ng-container [ngTemplateOutlet]="txRow" [ngTemplateOutletContext]="{ $implicit: l, nested: false }" />
+          } } }
+        </div>
+        }
+      </div>
+      }
+    </div>
+    <div class="hint">Clique numa transação para corrigir a categoria. Transferências e estornos ficam fora do gasto.</div>
+  </section>
+  } } }
 </div>
 
 <ng-template #txRow let-l let-nested="nested">
@@ -210,17 +191,15 @@
     <span class="tx-desc">
       <span class="tx-payee ellipsis">
         @if (channel(line(l)); as k) {
-          <span class="tx-kind">{{ k }} · </span>
+        <span class="tx-kind">{{ k }} · </span>
         }{{ line(l).name }}
       </span>
       @if (line(l).note) {
-        <app-tag tone="note" class="tx-note">📝 {{ line(l).note }}</app-tag>
-      }
-      @if (line(l).provisional) {
-        <app-tag tone="pending" title="Ainda pendente no banco: o valor e a data podem mudar">pendente no banco</app-tag>
-      }
-      @if (line(l).extraordinary) {
-        <app-tag tone="extra">fora da rotina</app-tag>
+      <app-tag tone="note" class="tx-note">📝 {{ line(l).note }}</app-tag>
+      } @if (line(l).provisional) {
+      <app-tag tone="pending" title="Ainda pendente no banco: o valor e a data podem mudar">pendente no banco</app-tag>
+      } @if (line(l).extraordinary) {
+      <app-tag tone="extra">fora da rotina</app-tag>
       }
     </span>
     <app-money class="tx-value" [value]="-line(l).amount" inflowSign tone="inflow" />

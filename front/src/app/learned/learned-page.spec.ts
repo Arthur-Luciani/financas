@@ -40,7 +40,12 @@ const RULES: RuleEntry[] = [
   { rule: rule(1, null), label: 'nome contém UBER · saída → Restaurantes', followCount: 2, lastMonth: '2026-10' },
   { rule: rule(2, 7), label: 'Favorecido é Aurora · valor é igual a 55,00 → Restaurantes', followCount: 3, lastMonth: '2026-10' },
   { rule: rule(3, 8), label: 'Favorecido é Primor → Mercado', followCount: 1, lastMonth: '2026-09' },
-  { rule: rule(4, null, { counterpartyText: 'IFOOD' }), label: 'nome contém IFOOD · saída → Restaurantes', followCount: 0, lastMonth: null },
+  {
+    rule: rule(4, null, { counterpartyText: 'IFOOD' }),
+    label: 'nome contém IFOOD · saída → Restaurantes',
+    followCount: 0,
+    lastMonth: null,
+  },
   { rule: rule(5, 7), label: 'Favorecido é Aurora · descrição contém JANTAR → Restaurantes', followCount: 0, lastMonth: '2026-05' },
 ];
 
@@ -233,7 +238,9 @@ describe('O que o Cofre aprendeu', () => {
 
   describe('com mais de 50 favorecidos', () => {
     beforeEach(() => {
-      payees = Array.from({ length: 120 }, (_, i) => payee({ id: 100 + i, name: `Loja ${String(i + 1).padStart(3, '0')}`, defaultAccountId: 2 }));
+      payees = Array.from({ length: 120 }, (_, i) =>
+        payee({ id: 100 + i, name: `Loja ${String(i + 1).padStart(3, '0')}`, defaultAccountId: 2 }),
+      );
     });
     afterEach(() => {
       payees = PAYEES;

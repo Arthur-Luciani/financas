@@ -197,7 +197,9 @@ export function ruleOf(form: RuleForm, id: number | null): { rule: Rule } | { er
     return { error: 'Escolha pelo menos uma condição.' };
   }
   if (form.payeeOp === 'any' && !separates) {
-    return { error: 'Para qualquer favorecido, escolha outra condição além de entrada/saída (valor, descrição, meio, dia, conta ou documento).' };
+    return {
+      error: 'Para qualquer favorecido, escolha outra condição além de entrada/saída (valor, descrição, meio, dia, conta ou documento).',
+    };
   }
   if (rule.title === null && rule.counterAccountId === null && !rule.extraordinary) {
     return { error: 'A regra precisa dar um nome, uma categoria ou marcar fora da rotina.' };

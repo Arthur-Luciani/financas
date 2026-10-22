@@ -80,7 +80,8 @@ export function saveNotice(
     // nem categoria, nem nome, nem fora da rotina: nada a aprender (só a anotação, por exemplo)
     return { text: 'Salvo.', detail: alsoChanged(changed) };
   }
-  const learned = plan.kind === 'rule' ? lesson(c.rule!.byPayee ? payee : null, conditionParts(c.rule!), result) : lesson(payee, [], result);
+  const learned =
+    plan.kind === 'rule' ? lesson(c.rule!.byPayee ? payee : null, conditionParts(c.rule!), result) : lesson(payee, [], result);
   return { text: `Aprendi: ${learned}.`, detail: alsoChanged(changed) };
 }
 

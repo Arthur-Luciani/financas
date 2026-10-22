@@ -90,17 +90,35 @@ const MONTHS_OF_YEAR = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '1
           <div class="catcher" role="presentation" (click)="closeGrid()"></div>
           <div class="grid-pop" role="dialog" aria-label="Escolher mês" animate.enter="anim-drop-in" animate.leave="anim-drop-out">
             <div class="year-row">
-              <button class="icon-btn arrow" aria-label="Ano anterior" title="Ano anterior" [disabled]="gridYear() <= firstYear()" (click)="gridYear.set(gridYear() - 1)">
+              <button
+                class="icon-btn arrow"
+                aria-label="Ano anterior"
+                title="Ano anterior"
+                [disabled]="gridYear() <= firstYear()"
+                (click)="gridYear.set(gridYear() - 1)"
+              >
                 ‹
               </button>
               <span class="year-title">{{ gridYear() }}</span>
-              <button class="icon-btn arrow" aria-label="Próximo ano" title="Próximo ano" [disabled]="gridYear() >= lastYear()" (click)="gridYear.set(gridYear() + 1)">
+              <button
+                class="icon-btn arrow"
+                aria-label="Próximo ano"
+                title="Próximo ano"
+                [disabled]="gridYear() >= lastYear()"
+                (click)="gridYear.set(gridYear() + 1)"
+              >
                 ›
               </button>
             </div>
             <div class="grid">
               @for (c of cells(); track c.period) {
-                <button [class.on]="c.on" [disabled]="c.index < 0" [attr.aria-current]="c.on ? 'page' : null" [attr.aria-label]="c.aria" (click)="pick(c.index)">
+                <button
+                  [class.on]="c.on"
+                  [disabled]="c.index < 0"
+                  [attr.aria-current]="c.on ? 'page' : null"
+                  [attr.aria-label]="c.aria"
+                  (click)="pick(c.index)"
+                >
                   <ng-container *ngTemplateOutlet="dot; context: { $implicit: c.coverage }" />
                   {{ c.label }}
                 </button>
@@ -111,7 +129,9 @@ const MONTHS_OF_YEAR = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '1
                 <span><span class="dot"></span>sem dados</span>
                 <span><span class="dot partial"></span>parcial</span>
               </span>
-              <button class="link-btn" [disabled]="anchor() === all().length - 1" (click)="pick(all().length - 1)">Último mês · {{ lastLabel() }}</button>
+              <button class="link-btn" [disabled]="anchor() === all().length - 1" (click)="pick(all().length - 1)">
+                Último mês · {{ lastLabel() }}
+              </button>
             </div>
           </div>
         }

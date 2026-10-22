@@ -121,12 +121,7 @@ export class RuleList {
 
   protected move(e: RuleEntry, delta: -1 | 1): void {
     if (!this.canReorder()) return;
-    const ids = moveInGroup(
-      this.order(),
-      this.groupIds(),
-      e.rule.id!,
-      delta,
-    );
+    const ids = moveInGroup(this.order(), this.groupIds(), e.rule.id!, delta);
     if (ids) this.run(this.api.orderRules(ids), delta < 0 ? 'Regra subiu' : 'Regra desceu');
   }
 

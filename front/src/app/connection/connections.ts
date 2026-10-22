@@ -37,7 +37,9 @@ export function syncSummary(r: SyncResult): { text: string; detail: string } {
   }
   if (r.removedFromJoined.length) {
     const n = r.removedFromJoined.length;
-    notes.push(`${count(n, 'lançamento removido', 'lançamentos removidos')} pelo banco ${n === 1 ? 'estava' : 'estavam'} numa junção: confira.`);
+    notes.push(
+      `${count(n, 'lançamento removido', 'lançamentos removidos')} pelo banco ${n === 1 ? 'estava' : 'estavam'} numa junção: confira.`,
+    );
   }
   return { text: 'Sincronizado', detail: notes.join(' ') };
 }

@@ -1,393 +1,382 @@
 @if (open()) {
-  <div class="veil backdrop" role="presentation" animate.enter="anim-fade-in" animate.leave="anim-fade-out" (click)="close()"></div>
-  <aside animate.enter="anim-slide-in" animate.leave="anim-slide-out" class="drawer" role="dialog" aria-label="Corrigir transação">
-    <div class="top">
-      <div class="meta-row">
-        <div class="meta">
-          @if (subject(); as s) {
-            {{ dayMonth(s.transaction.date) }}
-            @if (fact()?.channel) {
-              · {{ channelLabel(fact()!.channel) }}
-            }
-            · <b>{{ reportedName() ?? fact()?.description ?? '' }}</b>
-            @if (statusPending()) {
-              <span class="note"> · pendente no banco</span>
-            }
-          }
-        </div>
-        <button class="close" (click)="close()" aria-label="Fechar">×</button>
+<div class="veil backdrop" role="presentation" animate.enter="anim-fade-in" animate.leave="anim-fade-out" (click)="close()"></div>
+<aside animate.enter="anim-slide-in" animate.leave="anim-slide-out" class="drawer" role="dialog" aria-label="Corrigir transação">
+  <div class="top">
+    <div class="meta-row">
+      <div class="meta">
+        @if (subject(); as s) { {{ dayMonth(s.transaction.date) }} @if (fact()?.channel) { · {{ channelLabel(fact()!.channel) }} } ·
+        <b>{{ reportedName() ?? fact()?.description ?? '' }}</b>
+        @if (statusPending()) {
+        <span class="note"> · pendente no banco</span>
+        } }
       </div>
-      @if (draft(); as d) {
-        <div class="name-row">
-          <input
-            class="name-input"
-            aria-label="Nome da transação"
-            [attr.maxlength]="maxTitle"
-            [placeholder]="reportedName() ?? ''"
-            [value]="d.name"
-            (input)="patch({ name: $any($event.target).value })"
-            (keydown.enter)="save()"
-          />
-          <app-money class="value" [value]="fact()?.amount ?? 0" signed currency tone="inflow" size="value" />
-        </div>
-      } @else if (error(); as err) {
-        <div class="name-row muted">{{ err }}</div>
-      } @else {
-        <app-skeleton kind="lines" [rows]="1" />
-      }
-      <div class="tabs" role="tablist">
-        <button role="tab" [class.on]="tab() === 'main'" (click)="tab.set('main')">Transação</button>
-        <button role="tab" [class.on]="tab() === 'raw'" (click)="tab.set('raw')">Como veio do banco</button>
-        <button role="tab" [class.on]="tab() === 'hist'" (click)="tab.set('hist')">
-          Histórico
-          @if (entries(); as list) {
-            <span class="count">{{ list.length }}</span>
-          }
-        </button>
-      </div>
+      <button class="close" (click)="close()" aria-label="Fechar">×</button>
     </div>
-
-    <div class="body">
-      @switch (tab()) {
-        @case ('raw') {
-          <div class="raw" animate.enter="anim-fade-in">
-            @if (records(); as list) {
-              @for (f of list; track f.entry.id) {
-                <div class="raw-title">
-                  {{ accounts.label(f.entry.accountId) }} · {{ dayMonth(f.entry.postedOn) }} ·
-                  <app-money [value]="f.entry.amount" signed currency />
-                  @if (f.entry.status === 'PENDING') {
-                    · pendente
-                  } @else if (f.entry.status === 'REMOVED') {
-                    · removido pelo banco
-                  }
-                </div>
-                @for (r of f.records; track r.id) {
-                  <div class="raw-meta">Recebido do banco {{ when(r.receivedAt) }}</div>
-                  <pre>{{ payload(r) }}</pre>
-                } @empty {
-                  <div class="muted">Lançado à mão: não veio do banco.</div>
-                }
-              }
-            } @else {
-              <app-skeleton kind="lines" [rows]="4" />
-            }
-          </div>
-        }
-        @case ('preview') {
-          <div class="preview" animate.enter="anim-fade-in">
-            <button class="back-link" (click)="tab.set('main')">← Voltar para a regra</button>
-            @if (preview(); as p) {
-              <div class="pv-title">{{ countText() }}</div>
-              @for (c of p.changes; track c.transactionId) {
-                <div class="pv-row">
-                  <div class="pv-head">
-                    <span>{{ dayMonth(c.date) }} · {{ c.nameAfter }}</span>
-                    <app-money [value]="c.amount" signed />
-                  </div>
-                  @for (line of previewChange(c); track line) {
-                    <div class="pv-change" [class.warn]="c.pendingAfter">{{ line }}</div>
-                  }
-                </div>
-              } @empty {
-                <div class="muted">Nenhuma transação muda de nome, categoria ou fora da rotina.</div>
-              }
-
-              @if (p.takenFrom.length > 0) {
-                <div class="pv-section">Tira transações de outras regras</div>
-                @for (r of p.takenFrom; track r.ruleId) {
-                  <div class="pv-rule">
-                    <span class="pv-label">{{ mask(r.label) }}</span>
-                    <span class="pv-count">{{ r.count }}</span>
-                  </div>
-                }
-              }
-
-              @if (p.shadowedBy.length > 0) {
-                <div class="pv-section">Regras acima continuam pegando</div>
-                @for (r of p.shadowedBy; track r.ruleId) {
-                  <div class="pv-rule">
-                    <span class="pv-label">{{ mask(r.label) }}</span>
-                    <span class="pv-count">{{ r.count }}</span>
-                    <button class="link-btn" (click)="above.set(r.ruleId)">Pôr acima</button>
-                  </div>
-                }
-              }
-              @if (above() !== null) {
-                <div class="pv-note">
-                  Vai entrar acima da regra escolhida.
-                  <button class="link-btn" (click)="above.set(null)">Desfazer</button>
-                </div>
-              }
-
-              @if (p.manual.length > 0) {
-                <div class="pv-section">Escolhidas à mão que a regra casa</div>
-                <div class="pv-hint">Não mudam, a não ser que você marque para seguirem a regra.</div>
-                @for (m of p.manual; track m.transactionId) {
-                  <label class="pv-manual">
-                    <input type="checkbox" [checked]="adopt().has(m.transactionId)" (change)="toggleAdopt(m.transactionId)" />
-                    <span class="pv-label">{{ dayMonth(m.date) }} · {{ m.name }} · {{ accounts.categoryLabel(m.accountId) }}</span>
-                    <app-money [value]="m.amount" signed />
-                  </label>
-                }
-              }
-            } @else {
-              <app-skeleton kind="lines" [rows]="4" />
-            }
-          </div>
-        }
-        @case ('hist') {
-          <div class="history-list" animate.enter="anim-fade-in">
-            @if (entries(); as list) {
-              @for (b of list; track b.id) {
-                <div class="entry">
-                  <div class="entry-head">
-                    <span>{{ when(b.at) }}</span>
-                    <span class="entry-cause">{{ causeLabel(b) }}</span>
-                  </div>
-                  <div class="entry-summary">{{ mask(b.summary) }}</div>
-                  @if (b.undoneBy !== null) {
-                    <div class="entry-change">desfeito depois</div>
-                  }
-                </div>
-              } @empty {
-                <div class="muted">Nada registrado para esta transação ainda.</div>
-              }
-            } @else {
-              <app-skeleton kind="lines" [rows]="4" />
-            }
-          </div>
-          <div class="hist-foot">
-            Para desfazer, use o aviso que aparece depois de salvar ou o
-            <a routerLink="/sistema" fragment="historico" (click)="close()">Histórico, em Sistema</a>.
-          </div>
-        }
-        @default {
-          @for (s of suggestions(); track s.signature) {
-            <div class="suggestion" animate.enter="anim-fade-in">
-              <span class="suggestion-text">{{ mask(s.text) }}</span>
-              <span class="suggestion-actions">
-                <button class="link-btn" (click)="applySuggestion(s)">Criar regra</button>
-                <button class="link-btn muted" (click)="dismissSuggestion(s)">Não sugerir</button>
-              </span>
-            </div>
-          }
-          @if (draft(); as d) {
-            @if (fixed(); as reason) {
-              <div class="auto">{{ reason }}</div>
-              @if (joined()) {
-                <div class="legs">
-                  @for (f of allFacts(); track f.id) {
-                    <div class="leg">
-                      <span>{{ dayMonth(f.postedOn) }} · {{ accounts.label(f.accountId) }}</span>
-                      <app-money [value]="f.amount" signed currency tone="inflow" />
-                    </div>
-                  }
-                  <button class="link-btn" [disabled]="saving()" (click)="separate()">Separar</button>
-                </div>
-              }
-            } @else {
-              <div class="field-row">
-                <span class="label">Categoria</span>
-                <app-category-picker
-                  class="grow"
-                  [value]="d.accountId"
-                  [direction]="direction()"
-                  [exclude]="factAccounts()"
-                  (valueChange)="patch({ accountId: $event })"
-                />
-              </div>
-            }
-            <div class="field-row">
-              <span class="label">Anotação</span>
-              <input
-                class="note-input grow"
-                aria-label="Anotação"
-                maxlength="200"
-                placeholder="ex.: aula de bateria"
-                [value]="d.note"
-                (input)="patch({ note: $any($event.target).value })"
-              />
-            </div>
-
-            @if (hasCounterparty() && !fixed()) {
-              <div class="field-row remember">
-                <span class="label">Lembrar</span>
-                <app-segmented
-                  class="grow"
-                  variant="solid"
-                  [options]="modeOptions()"
-                  [value]="d.mode"
-                  (valueChange)="patch({ mode: $event })"
-                />
-              </div>
-
-              @if (d.mode === 'only') {
-                <div class="hint" animate.enter="anim-fade-in">
-                  @if (followsRule()) {
-                    Esta transação deixa de seguir a regra de {{ payeeName() }}; ela continua valendo para as outras.
-                  } @else {
-                    Vale só para esta transação; não mexe no cadastro de {{ payeeName() }}.
-                  }
-                </div>
-              } @else {
-                <div class="rule" animate.enter="anim-expand">
-                  <div class="rule-head">{{ ruleHeading() }}</div>
-                  @if (genericOnlyThis()) {
-                    <div class="hint" animate.enter="anim-fade-in">
-                      {{ payeeName() }} tem nome genérico: sem uma condição (valor, descrição…) o Cofre não
-                      lembra a categoria, e esta correção vale só para esta transação.
-                    </div>
-                  }
-                  <div class="rule-part">
-                    <span class="kw">QUANDO</span>
-                    <div class="conds">
-                      <div class="cond">
-                        <span class="cond-name">Favorecido</span>
-                        <select class="cond-select" [value]="d.payeeOp" (change)="setPayeeOp($any($event.target).value)" aria-label="Como comparar o favorecido">
-                          @for (o of payeeOps; track o.op) {
-                            <option [value]="o.op" [selected]="o.op === d.payeeOp">{{ o.label }}</option>
-                          }
-                        </select>
-                        @if (d.payeeOp === 'payee') {
-                          <b class="cond-fixed" [title]="reportedName() ?? ''">{{ payeeName() }}</b>
-                        } @else if (d.payeeOp !== 'any') {
-                          <input class="cond-text" aria-label="Trecho do nome do favorecido" [value]="d.payeeText" (input)="patch({ payeeText: $any($event.target).value })" />
-                        }
-                      </div>
-                      @if (d.amountOp !== 'none') {
-                        <div class="cond">
-                          <span class="cond-name">Valor</span>
-                          <select class="cond-select" [value]="d.amountOp" (change)="patch({ amountOp: $any($event.target).value })" aria-label="Como comparar o valor">
-                            @for (o of amountOps; track o.op) {
-                              <option [value]="o.op" [selected]="o.op === d.amountOp">{{ o.label }}</option>
-                            }
-                          </select>
-                          <input class="money" inputmode="decimal" aria-label="Valor" [value]="d.amountA" (input)="patch({ amountA: $any($event.target).value })" />
-                          @if (d.amountOp === 'between') {
-                            <span class="cond-op">e</span>
-                            <input class="money" inputmode="decimal" aria-label="Valor máximo" [value]="d.amountB" (input)="patch({ amountB: $any($event.target).value })" />
-                          }
-                          @if (canRemove()) {
-                            <button class="x" (click)="patch({ amountOp: 'none' })" aria-label="Tirar a condição de valor">×</button>
-                          }
-                        </div>
-                      }
-                      @if (d.descriptionOp !== 'none') {
-                        <div class="cond">
-                          <span class="cond-name">Descrição</span>
-                          <select class="cond-select" [value]="d.descriptionOp" (change)="patch({ descriptionOp: $any($event.target).value })" aria-label="Como comparar a descrição">
-                            @for (o of descriptionOps; track o.op) {
-                              <option [value]="o.op" [selected]="o.op === d.descriptionOp">{{ o.label }}</option>
-                            }
-                          </select>
-                          <input class="cond-text" aria-label="Descrição do banco" [value]="d.descriptionText" (input)="patch({ descriptionText: $any($event.target).value })" />
-                          @if (canRemove()) {
-                            <button class="x" (click)="patch({ descriptionOp: 'none' })" aria-label="Tirar a condição de descrição">×</button>
-                          }
-                        </div>
-                      }
-                      @if (d.withChannel) {
-                        <div class="cond">
-                          <span class="cond-name">Meio</span>
-                          <span class="cond-op">é</span>
-                          <b class="cond-fixed">{{ channelLabel(fact()?.channel ?? null) }}</b>
-                          @if (canRemove()) {
-                            <button class="x" (click)="patch({ withChannel: false })" aria-label="Tirar a condição de meio">×</button>
-                          }
-                        </div>
-                      }
-                      @if (d.withDay) {
-                        <div class="cond">
-                          <span class="cond-name">Dia</span>
-                          <span class="cond-op">de</span>
-                          <input class="day" inputmode="numeric" aria-label="Primeiro dia do mês" [value]="d.dayA" (input)="patch({ dayA: $any($event.target).value })" />
-                          <span class="cond-op">a</span>
-                          <input class="day" inputmode="numeric" aria-label="Último dia do mês" [value]="d.dayB" (input)="patch({ dayB: $any($event.target).value })" />
-                          @if (canRemove()) {
-                            <button class="x" (click)="patch({ withDay: false })" aria-label="Tirar a condição de dia">×</button>
-                          }
-                        </div>
-                      }
-                      @if (d.amountOp === 'none' || d.descriptionOp === 'none' || !d.withChannel || !d.withDay) {
-                        <div class="add">
-                          @if (d.amountOp === 'none') {
-                            <button (click)="addAmount()">+ Valor</button>
-                          }
-                          @if (d.descriptionOp === 'none') {
-                            <button (click)="patch({ descriptionOp: 'IS' })">+ Descrição</button>
-                          }
-                          @if (!d.withChannel && fact()?.channel) {
-                            <button (click)="patch({ withChannel: true })">+ Meio</button>
-                          }
-                          @if (!d.withDay) {
-                            <button (click)="patch({ withDay: true })">+ Dia</button>
-                          }
-                        </div>
-                      }
-                    </div>
-                  </div>
-                  <div class="rule-part">
-                    <span class="kw">ENTÃO</span>
-                    <div class="conds">
-                      @if (hasCondition()) {
-                        <div class="then">Nome <span class="arrow">→</span> <b>{{ ruleTitle() ?? payeeName() }}</b></div>
-                      } @else {
-                        <div class="then">Nome <span class="arrow">→</span> <b>{{ d.name.trim() || reportedName() }}</b></div>
-                      }
-                      <div class="then">Categoria <span class="arrow">→</span> <b>{{ accounts.categoryLabel(d.accountId) }}</b></div>
-                      @if (hasCondition() && d.extraordinary) {
-                        <div class="then">Marca <span class="arrow">→</span> <b>fora da rotina</b></div>
-                      }
-                    </div>
-                  </div>
-                  <div class="rule-foot">
-                    @if (ruleProblem(); as problem) {
-                      <span class="warn">{{ problem }}</span>
-                    } @else {
-                      <span>{{ effectText() }}</span>
-                      @if (attention()) {
-                        <span class="warn"> · confira a prévia</span>
-                      }
-                      @if (preview()) {
-                        <button class="link link-btn" (click)="tab.set('preview')">Ver o que muda ›</button>
-                      }
-                    }
-                  </div>
-                </div>
-              }
-            }
-          }
-        }
-      }
+    @if (draft(); as d) {
+    <div class="name-row">
+      <input
+        class="name-input"
+        aria-label="Nome da transação"
+        [attr.maxlength]="maxTitle"
+        [placeholder]="reportedName() ?? ''"
+        [value]="d.name"
+        (input)="patch({ name: $any($event.target).value })"
+        (keydown.enter)="save()"
+      />
+      <app-money class="value" [value]="fact()?.amount ?? 0" signed currency tone="inflow" size="value" />
     </div>
-
-    @if (error(); as err) {
-      <div class="error">{{ err }}</div>
+    } @else if (error(); as err) {
+    <div class="name-row muted">{{ err }}</div>
+    } @else {
+    <app-skeleton kind="lines" [rows]="1" />
     }
-
-    <div class="actions">
-      @if (tab() === 'main' || tab() === 'preview') {
-        <button class="btn" [class.idle]="!dirty()" [disabled]="!canSave()" (click)="save()">{{ saveLabel() }}</button>
-        <button class="btn btn-ghost" (click)="close()">{{ dirty() ? 'Cancelar' : 'Fechar' }}</button>
-        @if (!fixed()) {
-          @if (draft(); as d) {
-            <span class="extra">
-              <button class="toggle extra extra-btn" [class.on]="d.extraordinary" (click)="patch({ extraordinary: !d.extraordinary })">
-                <span class="checkbox">{{ d.extraordinary ? '✓' : '' }}</span>
-                Fora da rotina
-              </button>
-              <app-tip class="extra-tip" label="O que é fora da rotina?">
-                Um gasto fora da rotina, como comprar um instrumento ou consertar o carro. Continua na categoria, mas sai
-                do gasto do <b>dia a dia</b> e dos recorrentes.
-              </app-tip>
-            </span>
-          }
+    <div class="tabs" role="tablist">
+      <button role="tab" [class.on]="tab() === 'main'" (click)="tab.set('main')">Transação</button>
+      <button role="tab" [class.on]="tab() === 'raw'" (click)="tab.set('raw')">Como veio do banco</button>
+      <button role="tab" [class.on]="tab() === 'hist'" (click)="tab.set('hist')">
+        Histórico @if (entries(); as list) {
+        <span class="count">{{ list.length }}</span>
         }
-      } @else {
-        <button class="btn btn-ghost" (click)="tab.set('main')">← Transação</button>
-        <button class="btn btn-ghost" (click)="close()">Fechar</button>
+      </button>
+    </div>
+  </div>
+
+  <div class="body">
+    @switch (tab()) { @case ('raw') {
+    <div class="raw" animate.enter="anim-fade-in">
+      @if (records(); as list) { @for (f of list; track f.entry.id) {
+      <div class="raw-title">
+        {{ accounts.label(f.entry.accountId) }} · {{ dayMonth(f.entry.postedOn) }} ·
+        <app-money [value]="f.entry.amount" signed currency />
+        @if (f.entry.status === 'PENDING') { · pendente } @else if (f.entry.status === 'REMOVED') { · removido pelo banco }
+      </div>
+      @for (r of f.records; track r.id) {
+      <div class="raw-meta">Recebido do banco {{ when(r.receivedAt) }}</div>
+      <pre>{{ payload(r) }}</pre>
+      } @empty {
+      <div class="muted">Lançado à mão: não veio do banco.</div>
+      } } } @else {
+      <app-skeleton kind="lines" [rows]="4" />
       }
     </div>
-  </aside>
+    } @case ('preview') {
+    <div class="preview" animate.enter="anim-fade-in">
+      <button class="back-link" (click)="tab.set('main')">← Voltar para a regra</button>
+      @if (preview(); as p) {
+      <div class="pv-title">{{ countText() }}</div>
+      @for (c of p.changes; track c.transactionId) {
+      <div class="pv-row">
+        <div class="pv-head">
+          <span>{{ dayMonth(c.date) }} · {{ c.nameAfter }}</span>
+          <app-money [value]="c.amount" signed />
+        </div>
+        @for (line of previewChange(c); track line) {
+        <div class="pv-change" [class.warn]="c.pendingAfter">{{ line }}</div>
+        }
+      </div>
+      } @empty {
+      <div class="muted">Nenhuma transação muda de nome, categoria ou fora da rotina.</div>
+      } @if (p.takenFrom.length > 0) {
+      <div class="pv-section">Tira transações de outras regras</div>
+      @for (r of p.takenFrom; track r.ruleId) {
+      <div class="pv-rule">
+        <span class="pv-label">{{ mask(r.label) }}</span>
+        <span class="pv-count">{{ r.count }}</span>
+      </div>
+      } } @if (p.shadowedBy.length > 0) {
+      <div class="pv-section">Regras acima continuam pegando</div>
+      @for (r of p.shadowedBy; track r.ruleId) {
+      <div class="pv-rule">
+        <span class="pv-label">{{ mask(r.label) }}</span>
+        <span class="pv-count">{{ r.count }}</span>
+        <button class="link-btn" (click)="above.set(r.ruleId)">Pôr acima</button>
+      </div>
+      } } @if (above() !== null) {
+      <div class="pv-note">
+        Vai entrar acima da regra escolhida.
+        <button class="link-btn" (click)="above.set(null)">Desfazer</button>
+      </div>
+      } @if (p.manual.length > 0) {
+      <div class="pv-section">Escolhidas à mão que a regra casa</div>
+      <div class="pv-hint">Não mudam, a não ser que você marque para seguirem a regra.</div>
+      @for (m of p.manual; track m.transactionId) {
+      <label class="pv-manual">
+        <input type="checkbox" [checked]="adopt().has(m.transactionId)" (change)="toggleAdopt(m.transactionId)" />
+        <span class="pv-label">{{ dayMonth(m.date) }} · {{ m.name }} · {{ accounts.categoryLabel(m.accountId) }}</span>
+        <app-money [value]="m.amount" signed />
+      </label>
+      } } } @else {
+      <app-skeleton kind="lines" [rows]="4" />
+      }
+    </div>
+    } @case ('hist') {
+    <div class="history-list" animate.enter="anim-fade-in">
+      @if (entries(); as list) { @for (b of list; track b.id) {
+      <div class="entry">
+        <div class="entry-head">
+          <span>{{ when(b.at) }}</span>
+          <span class="entry-cause">{{ causeLabel(b) }}</span>
+        </div>
+        <div class="entry-summary">{{ mask(b.summary) }}</div>
+        @if (b.undoneBy !== null) {
+        <div class="entry-change">desfeito depois</div>
+        }
+      </div>
+      } @empty {
+      <div class="muted">Nada registrado para esta transação ainda.</div>
+      } } @else {
+      <app-skeleton kind="lines" [rows]="4" />
+      }
+    </div>
+    <div class="hist-foot">
+      Para desfazer, use o aviso que aparece depois de salvar ou o
+      <a routerLink="/sistema" fragment="historico" (click)="close()">Histórico, em Sistema</a>.
+    </div>
+    } @default { @for (s of suggestions(); track s.signature) {
+    <div class="suggestion" animate.enter="anim-fade-in">
+      <span class="suggestion-text">{{ mask(s.text) }}</span>
+      <span class="suggestion-actions">
+        <button class="link-btn" (click)="applySuggestion(s)">Criar regra</button>
+        <button class="link-btn muted" (click)="dismissSuggestion(s)">Não sugerir</button>
+      </span>
+    </div>
+    } @if (draft(); as d) { @if (fixed(); as reason) {
+    <div class="auto">{{ reason }}</div>
+    @if (joined()) {
+    <div class="legs">
+      @for (f of allFacts(); track f.id) {
+      <div class="leg">
+        <span>{{ dayMonth(f.postedOn) }} · {{ accounts.label(f.accountId) }}</span>
+        <app-money [value]="f.amount" signed currency tone="inflow" />
+      </div>
+      }
+      <button class="link-btn" [disabled]="saving()" (click)="separate()">Separar</button>
+    </div>
+    } } @else {
+    <div class="field-row">
+      <span class="label">Categoria</span>
+      <app-category-picker
+        class="grow"
+        [value]="d.accountId"
+        [direction]="direction()"
+        [exclude]="factAccounts()"
+        (valueChange)="patch({ accountId: $event })"
+      />
+    </div>
+    }
+    <div class="field-row">
+      <span class="label">Anotação</span>
+      <input
+        class="note-input grow"
+        aria-label="Anotação"
+        maxlength="200"
+        placeholder="ex.: aula de bateria"
+        [value]="d.note"
+        (input)="patch({ note: $any($event.target).value })"
+      />
+    </div>
+
+    @if (hasCounterparty() && !fixed()) {
+    <div class="field-row remember">
+      <span class="label">Lembrar</span>
+      <app-segmented class="grow" variant="solid" [options]="modeOptions()" [value]="d.mode" (valueChange)="patch({ mode: $event })" />
+    </div>
+
+    @if (d.mode === 'only') {
+    <div class="hint" animate.enter="anim-fade-in">
+      @if (followsRule()) { Esta transação deixa de seguir a regra de {{ payeeName() }}; ela continua valendo para as outras. } @else { Vale
+      só para esta transação; não mexe no cadastro de {{ payeeName() }}. }
+    </div>
+    } @else {
+    <div class="rule" animate.enter="anim-expand">
+      <div class="rule-head">{{ ruleHeading() }}</div>
+      @if (genericOnlyThis()) {
+      <div class="hint" animate.enter="anim-fade-in">
+        {{ payeeName() }} tem nome genérico: sem uma condição (valor, descrição…) o Cofre não lembra a categoria, e esta correção vale só
+        para esta transação.
+      </div>
+      }
+      <div class="rule-part">
+        <span class="kw">QUANDO</span>
+        <div class="conds">
+          <div class="cond">
+            <span class="cond-name">Favorecido</span>
+            <select
+              class="cond-select"
+              [value]="d.payeeOp"
+              (change)="setPayeeOp($any($event.target).value)"
+              aria-label="Como comparar o favorecido"
+            >
+              @for (o of payeeOps; track o.op) {
+              <option [value]="o.op" [selected]="o.op === d.payeeOp">{{ o.label }}</option>
+              }
+            </select>
+            @if (d.payeeOp === 'payee') {
+            <b class="cond-fixed" [title]="reportedName() ?? ''">{{ payeeName() }}</b>
+            } @else if (d.payeeOp !== 'any') {
+            <input
+              class="cond-text"
+              aria-label="Trecho do nome do favorecido"
+              [value]="d.payeeText"
+              (input)="patch({ payeeText: $any($event.target).value })"
+            />
+            }
+          </div>
+          @if (d.amountOp !== 'none') {
+          <div class="cond">
+            <span class="cond-name">Valor</span>
+            <select
+              class="cond-select"
+              [value]="d.amountOp"
+              (change)="patch({ amountOp: $any($event.target).value })"
+              aria-label="Como comparar o valor"
+            >
+              @for (o of amountOps; track o.op) {
+              <option [value]="o.op" [selected]="o.op === d.amountOp">{{ o.label }}</option>
+              }
+            </select>
+            <input
+              class="money"
+              inputmode="decimal"
+              aria-label="Valor"
+              [value]="d.amountA"
+              (input)="patch({ amountA: $any($event.target).value })"
+            />
+            @if (d.amountOp === 'between') {
+            <span class="cond-op">e</span>
+            <input
+              class="money"
+              inputmode="decimal"
+              aria-label="Valor máximo"
+              [value]="d.amountB"
+              (input)="patch({ amountB: $any($event.target).value })"
+            />
+            } @if (canRemove()) {
+            <button class="x" (click)="patch({ amountOp: 'none' })" aria-label="Tirar a condição de valor">×</button>
+            }
+          </div>
+          } @if (d.descriptionOp !== 'none') {
+          <div class="cond">
+            <span class="cond-name">Descrição</span>
+            <select
+              class="cond-select"
+              [value]="d.descriptionOp"
+              (change)="patch({ descriptionOp: $any($event.target).value })"
+              aria-label="Como comparar a descrição"
+            >
+              @for (o of descriptionOps; track o.op) {
+              <option [value]="o.op" [selected]="o.op === d.descriptionOp">{{ o.label }}</option>
+              }
+            </select>
+            <input
+              class="cond-text"
+              aria-label="Descrição do banco"
+              [value]="d.descriptionText"
+              (input)="patch({ descriptionText: $any($event.target).value })"
+            />
+            @if (canRemove()) {
+            <button class="x" (click)="patch({ descriptionOp: 'none' })" aria-label="Tirar a condição de descrição">×</button>
+            }
+          </div>
+          } @if (d.withChannel) {
+          <div class="cond">
+            <span class="cond-name">Meio</span>
+            <span class="cond-op">é</span>
+            <b class="cond-fixed">{{ channelLabel(fact()?.channel ?? null) }}</b>
+            @if (canRemove()) {
+            <button class="x" (click)="patch({ withChannel: false })" aria-label="Tirar a condição de meio">×</button>
+            }
+          </div>
+          } @if (d.withDay) {
+          <div class="cond">
+            <span class="cond-name">Dia</span>
+            <span class="cond-op">de</span>
+            <input
+              class="day"
+              inputmode="numeric"
+              aria-label="Primeiro dia do mês"
+              [value]="d.dayA"
+              (input)="patch({ dayA: $any($event.target).value })"
+            />
+            <span class="cond-op">a</span>
+            <input
+              class="day"
+              inputmode="numeric"
+              aria-label="Último dia do mês"
+              [value]="d.dayB"
+              (input)="patch({ dayB: $any($event.target).value })"
+            />
+            @if (canRemove()) {
+            <button class="x" (click)="patch({ withDay: false })" aria-label="Tirar a condição de dia">×</button>
+            }
+          </div>
+          } @if (d.amountOp === 'none' || d.descriptionOp === 'none' || !d.withChannel || !d.withDay) {
+          <div class="add">
+            @if (d.amountOp === 'none') {
+            <button (click)="addAmount()">+ Valor</button>
+            } @if (d.descriptionOp === 'none') {
+            <button (click)="patch({ descriptionOp: 'IS' })">+ Descrição</button>
+            } @if (!d.withChannel && fact()?.channel) {
+            <button (click)="patch({ withChannel: true })">+ Meio</button>
+            } @if (!d.withDay) {
+            <button (click)="patch({ withDay: true })">+ Dia</button>
+            }
+          </div>
+          }
+        </div>
+      </div>
+      <div class="rule-part">
+        <span class="kw">ENTÃO</span>
+        <div class="conds">
+          @if (hasCondition()) {
+          <div class="then">Nome <span class="arrow">→</span> <b>{{ ruleTitle() ?? payeeName() }}</b></div>
+          } @else {
+          <div class="then">Nome <span class="arrow">→</span> <b>{{ d.name.trim() || reportedName() }}</b></div>
+          }
+          <div class="then">Categoria <span class="arrow">→</span> <b>{{ accounts.categoryLabel(d.accountId) }}</b></div>
+          @if (hasCondition() && d.extraordinary) {
+          <div class="then">Marca <span class="arrow">→</span> <b>fora da rotina</b></div>
+          }
+        </div>
+      </div>
+      <div class="rule-foot">
+        @if (ruleProblem(); as problem) {
+        <span class="warn">{{ problem }}</span>
+        } @else {
+        <span>{{ effectText() }}</span>
+        @if (attention()) {
+        <span class="warn"> · confira a prévia</span>
+        } @if (preview()) {
+        <button class="link link-btn" (click)="tab.set('preview')">Ver o que muda ›</button>
+        } }
+      </div>
+    </div>
+    } } } } }
+  </div>
+
+  @if (error(); as err) {
+  <div class="error">{{ err }}</div>
+  }
+
+  <div class="actions">
+    @if (tab() === 'main' || tab() === 'preview') {
+    <button class="btn" [class.idle]="!dirty()" [disabled]="!canSave()" (click)="save()">{{ saveLabel() }}</button>
+    <button class="btn btn-ghost" (click)="close()">{{ dirty() ? 'Cancelar' : 'Fechar' }}</button>
+    @if (!fixed()) { @if (draft(); as d) {
+    <span class="extra">
+      <button class="toggle extra extra-btn" [class.on]="d.extraordinary" (click)="patch({ extraordinary: !d.extraordinary })">
+        <span class="checkbox">{{ d.extraordinary ? '✓' : '' }}</span>
+        Fora da rotina
+      </button>
+      <app-tip class="extra-tip" label="O que é fora da rotina?">
+        Um gasto fora da rotina, como comprar um instrumento ou consertar o carro. Continua na categoria, mas sai do gasto do
+        <b>dia a dia</b> e dos recorrentes.
+      </app-tip>
+    </span>
+    } } } @else {
+    <button class="btn btn-ghost" (click)="tab.set('main')">← Transação</button>
+    <button class="btn btn-ghost" (click)="close()">Fechar</button>
+    }
+  </div>
+</aside>
 }

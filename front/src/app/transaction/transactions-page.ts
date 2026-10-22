@@ -5,7 +5,17 @@ import { AccountStore } from '../account/account-store';
 import { endOfMonth } from '../account/balance-chart';
 import { InsightsApi } from '../api/insights-api';
 import { Nature, SearchFilter, SearchRow } from '../api/types';
-import { amountOf, centsSum, channelLabel, channelOf, counterAccountId, mainNature, natureLabel, natureTone, statusPending } from '../ledger/transactions';
+import {
+  amountOf,
+  centsSum,
+  channelLabel,
+  channelOf,
+  counterAccountId,
+  mainNature,
+  natureLabel,
+  natureTone,
+  statusPending,
+} from '../ledger/transactions';
 import { OverviewStore } from '../overview/overview-store';
 import { formatBrl, formatDayMonth, monthName } from '../shared/format';
 import { MonthSwitcher } from '../shared/month-switcher';
@@ -76,12 +86,7 @@ export class TransactionsPage {
   protected readonly overview = inject(OverviewStore);
   protected readonly accounts = inject(AccountStore);
   protected readonly drawer = inject(TransactionDrawerStore);
-  protected readonly columns: Column[] = [
-    { label: 'Data' },
-    { label: 'Descrição' },
-    { label: 'Categoria' },
-    { label: 'Valor', end: true },
-  ];
+  protected readonly columns: Column[] = [{ label: 'Data' }, { label: 'Descrição' }, { label: 'Categoria' }, { label: 'Valor', end: true }];
   private readonly router = inject(Router);
 
   /** Parâmetro de rota `:period`; sem ele, o último mês com dado. */
@@ -117,7 +122,8 @@ export class TransactionsPage {
   /** Linhas da lista; sem busca nem filtro, os rendimentos viram uma linha só (que abre). */
   protected readonly rows = computed<Row[]>(() => {
     const list = this.found();
-    const collapse = this.payeeId() === null && !this.query().trim() && this.filter() === 'all' && !this.categoryFilter() && !this.yieldsOpen();
+    const collapse =
+      this.payeeId() === null && !this.query().trim() && this.filter() === 'all' && !this.categoryFilter() && !this.yieldsOpen();
     const yields = list.filter((r) => channelOf(r.transaction) === 'YIELD');
     const rows: Row[] = [];
     let yieldsAdded = false;
@@ -189,19 +195,22 @@ export class TransactionsPage {
         return;
       }
       const filter = this.searchFilter(month, payeeId);
-      const timer = setTimeout(() => {
-        const sub = this.api.search(filter).subscribe((result) => {
-          this.found.set(result.transactions);
-          // o nome fica mesmo quando uma busca ou categoria esvazia a lista
-          const name = result.transactions.find((r) => r.payeeName)?.payeeName;
-          if (name && payeeId !== null) {
-            this.payeeLabel.set(name);
-          }
-          this.spent.set(result.spent);
-          this.loading.set(false);
-        });
-        onCleanup(() => sub.unsubscribe());
-      }, filter.q ? SEARCH_DELAY_MS : 0);
+      const timer = setTimeout(
+        () => {
+          const sub = this.api.search(filter).subscribe((result) => {
+            this.found.set(result.transactions);
+            // o nome fica mesmo quando uma busca ou categoria esvazia a lista
+            const name = result.transactions.find((r) => r.payeeName)?.payeeName;
+            if (name && payeeId !== null) {
+              this.payeeLabel.set(name);
+            }
+            this.spent.set(result.spent);
+            this.loading.set(false);
+          });
+          onCleanup(() => sub.unsubscribe());
+        },
+        filter.q ? SEARCH_DELAY_MS : 0,
+      );
       onCleanup(() => clearTimeout(timer));
     });
   }

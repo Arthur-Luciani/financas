@@ -213,8 +213,25 @@ describe('seletor de meses', () => {
 
       expect(button('Escolher mês').getAttribute('aria-expanded')).toBe('true');
       expect(el.querySelector('.year-title')!.textContent!.trim()).toBe('2026');
-      expect(cells().map((c) => c.textContent!.trim())).toEqual(['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez']);
-      expect(cells().filter((c) => c.disabled).map((c) => c.textContent!.trim())).toEqual(['Nov', 'Dez']);
+      expect(cells().map((c) => c.textContent!.trim())).toEqual([
+        'Jan',
+        'Fev',
+        'Mar',
+        'Abr',
+        'Mai',
+        'Jun',
+        'Jul',
+        'Ago',
+        'Set',
+        'Out',
+        'Nov',
+        'Dez',
+      ]);
+      expect(
+        cells()
+          .filter((c) => c.disabled)
+          .map((c) => c.textContent!.trim()),
+      ).toEqual(['Nov', 'Dez']);
       expect(cells()[1].getAttribute('aria-label')).toBe('Fevereiro/2026, sem dados');
       expect(cells()[9].getAttribute('aria-label')).toBe('Outubro/2026, parcial');
       expect(cells()[9].classList).toContain('on');
@@ -230,7 +247,11 @@ describe('seletor de meses', () => {
       fixture.detectChanges();
 
       expect(el.querySelector('.year-title')!.textContent!.trim()).toBe('2025');
-      expect(cells().filter((c) => !c.disabled).map((c) => c.textContent!.trim())).toEqual(['Nov', 'Dez']);
+      expect(
+        cells()
+          .filter((c) => !c.disabled)
+          .map((c) => c.textContent!.trim()),
+      ).toEqual(['Nov', 'Dez']);
       expect(button('Ano anterior').disabled).toBe(true);
 
       cells()[11].click();

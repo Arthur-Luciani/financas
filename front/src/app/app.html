@@ -1,76 +1,71 @@
 @if (mode.demo()) {
-  <div class="demo-banner" role="status">Demonstração: dados fictícios</div>
-}
-@if (immersive()) {
-  <router-outlet />
+<div class="demo-banner" role="status">Demonstração: dados fictícios</div>
+} @if (immersive()) {
+<router-outlet />
 } @else {
-  <div class="shell">
-    <aside class="sidebar">
-      <div class="brand-row">
-        <a class="brand" routerLink="/inicio" aria-label="Cofre">
-          <span class="lock" [class.lock-demo]="mode.demo()"><span class="lock-hole"></span><span class="lock-stem"></span></span>
-          <span class="brand-name">COFRE</span>
-        </a>
-        <app-privacy-toggle />
-      </div>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="brand-row">
+      <a class="brand" routerLink="/inicio" aria-label="Cofre">
+        <span class="lock" [class.lock-demo]="mode.demo()"><span class="lock-hole"></span><span class="lock-stem"></span></span>
+        <span class="brand-name">COFRE</span>
+      </a>
+      <app-privacy-toggle />
+    </div>
 
-      <nav class="nav">
-        @for (n of views; track n.path) {
-          <a class="nav-item" [routerLink]="n.path" routerLinkActive="active">{{ n.label }}</a>
-        }
-        <div class="nav-title">Cadastros</div>
-        @for (n of catalogs; track n.path) {
-          <a class="nav-item" [routerLink]="n.path" routerLinkActive="active">{{ n.label }}</a>
-        }
-      </nav>
+    <nav class="nav">
+      @for (n of views; track n.path) {
+      <a class="nav-item" [routerLink]="n.path" routerLinkActive="active">{{ n.label }}</a>
+      }
+      <div class="nav-title">Cadastros</div>
+      @for (n of catalogs; track n.path) {
+      <a class="nav-item" [routerLink]="n.path" routerLinkActive="active">{{ n.label }}</a>
+      }
+    </nav>
 
-      <div class="todo">
-        <div class="nav-title">A fazer</div>
-        @for (t of overview.todo(); track t.key) {
-          @if (t.kind === 'more') {
-            <button class="task-more" [title]="t.title" (click)="openTask(t)">{{ t.label }}</button>
-          } @else {
-            <button class="task" [class.task-review]="t.kind === 'review'" [title]="t.title" (click)="openTask(t)">
-              <span>{{ t.label }}</span>
-              @if (t.kind === 'review') {
-                <span class="badge">{{ t.count }}</span>
-              } @else {
-                <span class="dot"></span>
-              }
-            </button>
-          }
+    <div class="todo">
+      <div class="nav-title">A fazer</div>
+      @for (t of overview.todo(); track t.key) { @if (t.kind === 'more') {
+      <button class="task-more" [title]="t.title" (click)="openTask(t)">{{ t.label }}</button>
+      } @else {
+      <button class="task" [class.task-review]="t.kind === 'review'" [title]="t.title" (click)="openTask(t)">
+        <span>{{ t.label }}</span>
+        @if (t.kind === 'review') {
+        <span class="badge">{{ t.count }}</span>
+        } @else {
+        <span class="dot"></span>
         }
-        @if (overview.allClear()) {
-          <div class="clear">Nada pendente ✓</div>
-        }
-      </div>
+      </button>
+      } } @if (overview.allClear()) {
+      <div class="clear">Nada pendente ✓</div>
+      }
+    </div>
 
-      <div class="foot">
-        @if (overview.connections().length) {
-          <button class="btn btn-ghost sync-btn" [disabled]="syncService.running()" (click)="syncService.sync()">
-            {{ syncService.running() ? 'Sincronizando…' : 'Sincronizar agora' }}
-          </button>
-          @if (overview.lastSync(); as last) {
-            <div class="last-sync">Última sincronização {{ when(last) }}</div>
-          }
-        }
-        <app-update-notice />
-        <a class="nav-item system" routerLink="/sistema" routerLinkActive="active" aria-label="Sistema">
-          <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-            <circle cx="10" cy="10" r="2.6" />
-            <path d="M10 2.5v2.2M10 15.3v2.2M2.5 10h2.2M15.3 10h2.2M4.7 4.7l1.6 1.6M13.7 13.7l1.6 1.6M4.7 15.3l1.6-1.6M13.7 6.3l1.6-1.6" />
-          </svg>
-          <span>Sistema</span>
-        </a>
-      </div>
-    </aside>
+    <div class="foot">
+      @if (overview.connections().length) {
+      <button class="btn btn-ghost sync-btn" [disabled]="syncService.running()" (click)="syncService.sync()">
+        {{ syncService.running() ? 'Sincronizando…' : 'Sincronizar agora' }}
+      </button>
+      @if (overview.lastSync(); as last) {
+      <div class="last-sync">Última sincronização {{ when(last) }}</div>
+      } }
+      <app-update-notice />
+      <a class="nav-item system" routerLink="/sistema" routerLinkActive="active" aria-label="Sistema">
+        <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+          <circle cx="10" cy="10" r="2.6" />
+          <path d="M10 2.5v2.2M10 15.3v2.2M2.5 10h2.2M15.3 10h2.2M4.7 4.7l1.6 1.6M13.7 13.7l1.6 1.6M4.7 15.3l1.6-1.6M13.7 6.3l1.6-1.6" />
+        </svg>
+        <span>Sistema</span>
+      </a>
+    </div>
+  </aside>
 
-    <main class="content">
-      <div class="content-inner">
-        <router-outlet />
-      </div>
-    </main>
-  </div>
+  <main class="content">
+    <div class="content-inner">
+      <router-outlet />
+    </div>
+  </main>
+</div>
 }
 
 <app-transaction-drawer />

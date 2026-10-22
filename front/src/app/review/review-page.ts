@@ -108,9 +108,7 @@ export class ReviewPage {
     const exclude = item ? facts(item.transaction).map((e) => e.accountId) : [];
     return pickerGroups(this.accounts.options(), direction, exclude);
   });
-  protected readonly primary = computed(() =>
-    this.groups()[0].nodes.map((node, i) => ({ node, key: CATEGORY_KEYS[i] ?? null })),
-  );
+  protected readonly primary = computed(() => this.groups()[0].nodes.map((node, i) => ({ node, key: CATEGORY_KEYS[i] ?? null })));
 
   /** O nome informado pelo banco, normalizado (para achar as iguais na fila). */
   private keyOf(item: ReviewItem): string {
@@ -381,7 +379,13 @@ export class ReviewPage {
 
   protected onKey(event: KeyboardEvent): void {
     const target = event.target as HTMLElement | null;
-    if (event.ctrlKey || event.metaKey || event.altKey || target?.closest('input, textarea, select') || this.drawer.transactionId() !== null) {
+    if (
+      event.ctrlKey ||
+      event.metaKey ||
+      event.altKey ||
+      target?.closest('input, textarea, select') ||
+      this.drawer.transactionId() !== null
+    ) {
       return;
     }
     const key = event.key.toLowerCase();
@@ -485,7 +489,14 @@ export class ReviewPage {
 
   /** @param name o nome com que o item ficou */
   /** O aviso depois de responder: o que o Cofre aprendeu, ou "só desta vez" e o porquê (ADR-0027, item 1). */
-  private describe(item: ReviewItem, name: string, title: string | undefined, account: Account, scope: CorrectionScope, result: ReviewResult): Feedback {
+  private describe(
+    item: ReviewItem,
+    name: string,
+    title: string | undefined,
+    account: Account,
+    scope: CorrectionScope,
+    result: ReviewResult,
+  ): Feedback {
     return reviewNotice({
       scope,
       payee: item.payeeName ?? item.name,
@@ -498,5 +509,4 @@ export class ReviewPage {
       others: result.leftTheQueue.length,
     });
   }
-
 }

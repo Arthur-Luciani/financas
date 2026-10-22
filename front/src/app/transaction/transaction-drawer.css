@@ -95,7 +95,6 @@
   flex: none;
 }
 
-
 .tabs {
   display: flex;
   gap: 18px;
@@ -172,10 +171,6 @@
   flex: 1;
   min-width: 0;
 }
-
-
-
-
 
 .hint {
   margin-left: 86px;
@@ -629,12 +624,6 @@
   top: 3px;
   right: 3px;
 }
-
-
-
-
-
-
 
 /* telas baixas: aperta o espacamento em vez de rolar */
 @media (max-height: 700px) {

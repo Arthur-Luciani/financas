@@ -70,7 +70,9 @@ describe('A fazer', () => {
 
   it('na divergência com saldo negativo, o sinal aparece', () => {
     const [item] = todoItems(
-      overview({ divergences: [{ accountId: 1, name: 'Banco Santander', date: '2026-10-08', balance: -100, computed: 100, difference: -200 }] }),
+      overview({
+        divergences: [{ accountId: 1, name: 'Banco Santander', date: '2026-10-08', balance: -100, computed: 100, difference: -200 }],
+      }),
       [],
       2026,
     );

@@ -1,158 +1,154 @@
 <div class="page">
   <app-page-header title="Tendências">
     @if (data(); as d) {
-      <app-month-switcher pageActions base="/tendencias" prefix="até" [current]="period() ?? d.to" />
+    <app-month-switcher pageActions base="/tendencias" prefix="até" [current]="period() ?? d.to" />
     }
   </app-page-header>
 
   @if (noData()) {
-    <app-no-bank-data>
-      Os lançamentos chegam pela conexão com o banco. Quando chegarem, eu comparo os meses e mostro se você está gastando
-      mais ou menos.
-    </app-no-bank-data>
+  <app-no-bank-data>
+    Os lançamentos chegam pela conexão com o banco. Quando chegarem, eu comparo os meses e mostro se você está gastando mais ou menos.
+  </app-no-bank-data>
   } @else if (!data()) {
-    <app-skeleton kind="month" [rows]="6" />
+  <app-skeleton kind="month" [rows]="6" />
   } @else {
-    <div class="toolbar">
-      <app-segmented [options]="windows" [value]="size()" (valueChange)="size.set($event)" />
-      <app-segmented [options]="spendViews" [value]="view()" (valueChange)="view.set($event)" />
-    </div>
+  <div class="toolbar">
+    <app-segmented [options]="windows" [value]="size()" (valueChange)="size.set($event)" />
+    <app-segmented [options]="spendViews" [value]="view()" (valueChange)="view.set($event)" />
+  </div>
 
-    <div class="card months-scroll">
+  <div class="card months-scroll">
     <div class="months" [style.--cols]="columns().length">
       <div class="row-head"></div>
       @for (c of columns(); track c.month.period) {
-        <a class="col-bar" [routerLink]="['/mes', c.month.period]" [class.gap]="!c.hasData" [class.last]="c.last"
-          [title]="c.hasData ? 'Abrir ' + monthName(c.month.period) : monthName(c.month.period) + ': sem dados'">
-          @if (c.month.pendingCount > 0) {
-            <app-tag tone="pending" [title]="c.month.pendingCount + ' transações sem categoria: o mês está incompleto'">
-              {{ c.month.pendingCount }} sem categoria
-            </app-tag>
-          } @else if (c.month.inProgress) {
-            <app-tag tone="outline" title="O mês ainda não fechou: fica fora das médias">em andamento</app-tag>
-          } @else if (c.month.coverage === 'PARTIAL') {
-            <app-tag tone="outline" title="Só parte do mês está conferida com o banco: fica fora das médias">parcial</app-tag>
+      <a
+        class="col-bar"
+        [routerLink]="['/mes', c.month.period]"
+        [class.gap]="!c.hasData"
+        [class.last]="c.last"
+        [title]="c.hasData ? 'Abrir ' + monthName(c.month.period) : monthName(c.month.period) + ': sem dados'"
+      >
+        @if (c.month.pendingCount > 0) {
+        <app-tag tone="pending" [title]="c.month.pendingCount + ' transações sem categoria: o mês está incompleto'">
+          {{ c.month.pendingCount }} sem categoria
+        </app-tag>
+        } @else if (c.month.inProgress) {
+        <app-tag tone="outline" title="O mês ainda não fechou: fica fora das médias">em andamento</app-tag>
+        } @else if (c.month.coverage === 'PARTIAL') {
+        <app-tag tone="outline" title="Só parte do mês está conferida com o banco: fica fora das médias">parcial</app-tag>
+        }
+        <span class="col-area">
+          @if (c.hasData) {
+          <span class="col-fill" [style.height.%]="c.height"></span>
           }
-          <span class="col-area">
-            @if (c.hasData) {
-              <span class="col-fill" [style.height.%]="c.height"></span>
-            }
-          </span>
-        </a>
+        </span>
+      </a>
       }
 
       <div class="row-head"></div>
       @for (c of columns(); track c.month.period) {
-        <div class="col-name" [class.last]="c.last">{{ c.label }}</div>
+      <div class="col-name" [class.last]="c.last">{{ c.label }}</div>
       }
 
       <div class="row-head">{{ view() === 'daily' ? 'Gasto do dia a dia' : 'Gasto com o fora da rotina' }}</div>
       @for (c of columns(); track c.month.period) {
-        <div class="cell strong" [class.last]="c.last">
-          @if (c.hasData) {
-            <app-money [value]="c.spent" />
-          } @else {
-            <span class="no-statement">sem dados</span>
-          }
-        </div>
+      <div class="cell strong" [class.last]="c.last">
+        @if (c.hasData) {
+        <app-money [value]="c.spent" />
+        } @else {
+        <span class="no-statement">sem dados</span>
+        }
+      </div>
       }
 
       <div class="row-head">Entradas</div>
       @for (c of columns(); track c.month.period) {
-        <div class="cell" [class.last]="c.last">
-          @if (c.hasData) {
-            <app-money [value]="c.month.income" />
-          }
-        </div>
+      <div class="cell" [class.last]="c.last">
+        @if (c.hasData) {
+        <app-money [value]="c.month.income" />
+        }
+      </div>
       }
 
       <div class="row-head total">Sobrou</div>
       @for (c of columns(); track c.month.period) {
-        <div class="cell total" [class.last]="c.last">
-          @if (c.hasData) {
-            <app-money [value]="c.left" signed />
-          }
-        </div>
+      <div class="cell total" [class.last]="c.last">
+        @if (c.hasData) {
+        <app-money [value]="c.left" signed />
+        }
+      </div>
       }
     </div>
+  </div>
+
+  @if (coveredCount() < 2) {
+  <div class="alert alert-warn">A comparação começa no segundo mês coberto. Por enquanto, os valores de {{ monthName(data()!.to) }}.</div>
+  }
+
+  <section class="categories">
+    <div class="section-head">
+      <div class="section-title">Por categoria</div>
+      @if (baseText()) {
+      <div class="hint">{{ monthName(data()!.to) }} contra a {{ baseText() }}</div>
+      }
     </div>
 
-    @if (coveredCount() < 2) {
-      <div class="alert alert-warn">
-        A comparação começa no segundo mês coberto. Por enquanto, os valores de {{ monthName(data()!.to) }}.
-      </div>
-    }
-
-    <section class="categories">
-      <div class="section-head">
-        <div class="section-title">Por categoria</div>
-        @if (baseText()) {
-          <div class="hint">{{ monthName(data()!.to) }} contra a {{ baseText() }}</div>
-        }
+    <div class="card table">
+      <div class="table-head">
+        <span>Categoria</span>
+        <span></span>
+        <span class="num">{{ monthName(data()!.to) }}</span>
+        <span class="num avg">Média</span>
+        <span class="num">Variação</span>
+        <span></span>
       </div>
 
-      <div class="card table">
-        <div class="table-head">
-          <span>Categoria</span>
-          <span></span>
-          <span class="num">{{ monthName(data()!.to) }}</span>
-          <span class="num avg">Média</span>
-          <span class="num">Variação</span>
-          <span></span>
-        </div>
+      @for (r of rows(); track r.row.key) {
+      <div class="item" [class.open]="open() === r.category.accountId">
+        <button class="line" (click)="toggle(r.category.accountId)">
+          <span class="name" [class.uncategorized]="r.category.accountId === null">{{ r.row.name }}</span>
+          <ng-container *ngTemplateOutlet="spark; context: { $implicit: r.row }" />
+          <ng-container *ngTemplateOutlet="figures; context: { $implicit: r.row }" />
+          <span class="chev">{{ open() === r.category.accountId ? '▾' : '▸' }}</span>
+        </button>
 
-        @for (r of rows(); track r.row.key) {
-          <div class="item" [class.open]="open() === r.category.accountId">
-            <button class="line" (click)="toggle(r.category.accountId)">
-              <span class="name" [class.uncategorized]="r.category.accountId === null">{{ r.row.name }}</span>
-              <ng-container *ngTemplateOutlet="spark; context: { $implicit: r.row }" />
-              <ng-container *ngTemplateOutlet="figures; context: { $implicit: r.row }" />
-              <span class="chev">{{ open() === r.category.accountId ? '▾' : '▸' }}</span>
-            </button>
-
-            @if (open() === r.category.accountId) {
-              <div class="detail" animate.enter="anim-expand">
-                @for (p of parts(r.category); track p.key) {
-                  <div class="line part">
-                    <span class="name">{{ p.name }}</span>
-                    <ng-container *ngTemplateOutlet="spark; context: { $implicit: p }" />
-                    <ng-container *ngTemplateOutlet="figures; context: { $implicit: p }" />
-                    <span></span>
-                  </div>
-                }
-
-                @if (payees(r.category); as list) {
-                  @if (list.length > 0) {
-                    <div class="payees">
-                      <div class="payees-title">Quem mais pesa</div>
-                      @for (p of list; track p.payee.payeeId ?? p.payee.name) {
-                        <div class="payee">
-                          <span class="ellipsis">{{ p.payee.name }}</span>
-                          <span class="muted">{{ presence(p.payee.months) }}</span>
-                          <span class="num muted">
-                            <app-money [value]="p.perMonth" /> /mês
-                          </span>
-                          <app-money class="num" [value]="p.total" />
-                        </div>
-                      }
-                    </div>
-                  }
-                }
-              </div>
+        @if (open() === r.category.accountId) {
+        <div class="detail" animate.enter="anim-expand">
+          @for (p of parts(r.category); track p.key) {
+          <div class="line part">
+            <span class="name">{{ p.name }}</span>
+            <ng-container *ngTemplateOutlet="spark; context: { $implicit: p }" />
+            <ng-container *ngTemplateOutlet="figures; context: { $implicit: p }" />
+            <span></span>
+          </div>
+          } @if (payees(r.category); as list) { @if (list.length > 0) {
+          <div class="payees">
+            <div class="payees-title">Quem mais pesa</div>
+            @for (p of list; track p.payee.payeeId ?? p.payee.name) {
+            <div class="payee">
+              <span class="ellipsis">{{ p.payee.name }}</span>
+              <span class="muted">{{ presence(p.payee.months) }}</span>
+              <span class="num muted"> <app-money [value]="p.perMonth" /> /mês </span>
+              <app-money class="num" [value]="p.total" />
+            </div>
             }
           </div>
+          } }
+        </div>
         }
       </div>
-    </section>
+      }
+    </div>
+  </section>
   }
 </div>
 
 <ng-template #spark let-row>
   <span class="spark" [style.--cols]="row.sparks.length">
     @for (s of row.sparks; track s.period; let last = $last) {
-      <span class="spark-bar" [class.gap]="s.value === null" [class.last]="last" [title]="title(row.name, s)">
-        <span class="spark-fill" [style.height.%]="s.height"></span>
-      </span>
+    <span class="spark-bar" [class.gap]="s.value === null" [class.last]="last" [title]="title(row.name, s)">
+      <span class="spark-fill" [style.height.%]="s.height"></span>
+    </span>
     }
   </span>
 </ng-template>
@@ -160,17 +156,13 @@
 <ng-template #figures let-row>
   <span class="num last-value">
     @if (row.comparison.last !== null) {
-      <app-money [value]="row.comparison.last" />
-    } @else {
-      —
-    }
+    <app-money [value]="row.comparison.last" />
+    } @else { — }
   </span>
   <span class="num muted avg">
     @if (row.comparison.average !== null) {
-      <app-money [value]="row.comparison.average" />
-    } @else {
-      —
-    }
+    <app-money [value]="row.comparison.average" />
+    } @else { — }
   </span>
   <span class="num">
     <span class="change" [class]="changeClass(row.comparison)" [title]="row.comparison.diff === null ? '' : diffTitle(row.comparison)">
