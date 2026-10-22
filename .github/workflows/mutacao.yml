@@ -13,7 +13,7 @@ permissions:
 
 concurrency:
   group: mutacao
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   pit:
@@ -32,7 +32,7 @@ jobs:
       # sem o front: o PIT só precisa das classes e dos testes do back
       - run: mvn -B test-compile pitest:mutationCoverage -Dskip.installnodenpm -Dskip.npm
       - name: Resumo
-        if: always()
+        if: success()
         run: |
           {
             echo '## Teste de mutação (domínio)'
@@ -44,4 +44,5 @@ jobs:
         with:
           name: relatorio-pit
           path: back/target/pit-reports
+          if-no-files-found: ignore
           retention-days: 30
