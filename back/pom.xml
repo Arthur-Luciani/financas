@@ -164,6 +164,27 @@
 							<arguments>install</arguments>
 						</configuration>
 					</execution>
+					<!-- lint e formatação (#176): reprovam o build, no mvn install local e no CI; -Dskip.npm pula -->
+					<execution>
+						<id>npm-lint</id>
+						<goals>
+							<goal>npm</goal>
+						</goals>
+						<phase>generate-resources</phase>
+						<configuration>
+							<arguments>run lint</arguments>
+						</configuration>
+					</execution>
+					<execution>
+						<id>npm-format-check</id>
+						<goals>
+							<goal>npm</goal>
+						</goals>
+						<phase>generate-resources</phase>
+						<configuration>
+							<arguments>run format:check</arguments>
+						</configuration>
+					</execution>
 					<execution>
 						<id>npm-build</id>
 						<goals>

@@ -43,7 +43,7 @@ jobs:
             ~/.npm
           key: front-${{ runner.os }}-${{ hashFiles('back/pom.xml', 'front/package-lock.json') }}
           restore-keys: front-${{ runner.os }}-
-      # front (build + Vitest) e back (todos os testes), como o `mvn install` local
+      # front (lint, formatação, build + Vitest) e back (todos os testes), como o `mvn install` local
       - run: mvn -B install
       # o jar do commit, para o job e2e não montar de novo (#174); na main não há job e2e
       - uses: actions/upload-artifact@v7
@@ -268,7 +268,10 @@ jobs:
         run: mvn -B install -Dskip.installnodenpm -Dskip.npm
       - name: Front
         working-directory: front
-        run: npm test
+        run: |
+          npm run lint
+          npm run format:check
+          npm test
       - run: node tools/verificar.mjs
       - run: node --test tools/*.test.mjs
 
