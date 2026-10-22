@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, test } from 'node:test';
 import {
-  ambienteDaDemo, argumentosDaDemo, atrasos, checarAmbiente, comentario, esperarDemo, limpar, naBranchDeAnexos, nomeSeguro, principal,
+  ambienteDaDemo, argumentosDaDemo, atrasos, checarAmbiente, comentario, esperarDemo, esperarSemeadura, limpar, naBranchDeAnexos, nomeSeguro, principal,
   publicar, reduzir, urlDaImagem,
 } from './comprovar-pr.mjs';
 
@@ -62,6 +62,20 @@ describe('a demonstração', () => {
   test('desiste quando o processo terminou ou o tempo acabou', async () => {
     await assert.rejects(esperarDemo(1, { consultar: async () => null, vivo: () => false }), /terminou antes/);
     await assert.rejects(esperarDemo(1, { consultar: async () => null, limiteMs: 50 }), /não respondeu/);
+  });
+
+  test('espera a semeadura: os meses aparecerem e desiste no limite', async () => {
+    let chamadas = 0;
+    const consultar = async () => {
+      chamadas++;
+      if (chamadas === 1) throw new Error('ainda subindo');
+      return { months: chamadas < 3 ? [] : [{ period: '2026-10' }], toReview: chamadas < 4 ? [] : [{ period: '2026-10' }] };
+    };
+    const visao = await esperarSemeadura('http://x', { consultar, limiteMs: 5000 });
+    assert.equal(visao.months.length, 1);
+    assert.equal(chamadas, 4);
+    await assert.rejects(esperarSemeadura('http://x', { consultar: async () => ({ months: [], toReview: [] }), limiteMs: 50 }), /não terminou de semear/);
+    await assert.rejects(esperarSemeadura('http://x', { consultar: async () => { throw new Error('caiu'); }, vivo: () => false }), /terminou antes de semear/);
   });
 });
 
