@@ -59,6 +59,8 @@ public class ListPayeesUseCase {
 	public record MergeSuggestion(Long payeeId, String name) {
 	}
 
+	// Identidade de propósito: pular o próprio rascunho na comparação com os outros.
+	@SuppressWarnings("ReferenceEquality")
 	public List<Entry> execute() {
 		Classifier classifier = reclassifier.classifier();
 		Map<String, List<Transaction>> byIdentity = new LinkedHashMap<>();

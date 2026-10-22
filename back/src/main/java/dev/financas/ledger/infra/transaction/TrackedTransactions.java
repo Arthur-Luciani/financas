@@ -102,7 +102,7 @@ public class TrackedTransactions implements TrackedAggregate<Transaction> {
 
 	@Override
 	public boolean sameState(Transaction a, Transaction b) {
-		return a == null || b == null ? a == b : a.equalsIgnoringCounterIds(b);
+		return (a == null || b == null) ? (a == null && b == null) : a.equalsIgnoringCounterIds(b);
 	}
 
 	@Override

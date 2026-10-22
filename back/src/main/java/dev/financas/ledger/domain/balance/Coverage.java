@@ -34,6 +34,8 @@ public final class Coverage {
 	 *
 	 * @param start o primeiro dia com lançamento na conta (o da abertura); nulo se não há
 	 */
+	// Identidade de propósito: é a primeira conferência da lista ordenada, pelo objeto.
+	@SuppressWarnings("ReferenceEquality")
 	public static List<DateRange> of(List<BalanceCheck> checks, LocalDate start) {
 		if (checks.stream().map(check -> check.assertion().accountId()).distinct().count() > 1) {
 			throw new IllegalArgumentException("A cobertura é de uma conta só");

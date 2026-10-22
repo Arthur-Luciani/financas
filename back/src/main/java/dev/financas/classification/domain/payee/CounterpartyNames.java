@@ -66,7 +66,7 @@ public final class CounterpartyNames {
 		if (key == null) {
 			return false;
 		}
-		String[] words = key.split(" ");
+		String[] words = key.split(" ", -1);
 		if (words.length < 2 || words.length > 6 || key.contains(" S A") || key.endsWith(" SA")) {
 			return false;
 		}

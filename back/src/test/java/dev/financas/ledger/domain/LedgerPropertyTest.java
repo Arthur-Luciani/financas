@@ -1,6 +1,5 @@
 package dev.financas.ledger.domain;
 
-import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import static dev.financas.ledger.domain.Transacoes.A_CLASSIFICAR;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -154,7 +153,7 @@ class LedgerPropertyTest {
 	void balanceIsTheSumOfTheEntriesOfTheAccount(@ForAll("operations") List<Op> ops,
 			@ForAll("days") LocalDate date) {
 		List<Transaction> pool = new ArrayList<>();
-		ops.forEach(op -> apply(pool, op, new ArrayList<>()));
+		applyAll(pool, ops);
 
 		for (Account account : BY_ID.values()) {
 			for (BalanceMode mode : BalanceMode.values()) {
@@ -174,7 +173,7 @@ class LedgerPropertyTest {
 	@Property
 	void balancesOfAllAccountsSumToZero(@ForAll("postedOperations") List<Op> ops) {
 		List<Transaction> pool = new ArrayList<>();
-		ops.forEach(op -> apply(pool, op, new ArrayList<>()));
+		applyAll(pool, ops);
 
 		BigDecimal total = Stream.concat(BY_ID.values().stream(), Stream.of(A_CLASSIFICAR))
 			.map(account -> Balance.of(account.id(), pool, FAR, BalanceMode.POSTED))
@@ -225,12 +224,18 @@ class LedgerPropertyTest {
 		SKIPPED
 	}
 
+	/** Aplica as operações em ordem; se cada uma passou ou foi recusada não importa para os saldos. */
+	private static void applyAll(List<Transaction> pool, List<Op> ops) {
+		for (Op op : ops) {
+			var _ = apply(pool, op, new ArrayList<>());
+		}
+	}
+
 	/**
 	 * Aplica a operação ao conjunto. Só classificar e dividir podem ser recusados: criar, revisar
 	 * fato (a fonte manda), juntar com um par que se anula e separar uma junção nunca falham; se
 	 * falharem, a exceção derruba a propriedade.
 	 */
-	@CanIgnoreReturnValue
 	private static Outcome apply(List<Transaction> pool, Op op, List<Long> created) {
 		if (pool.isEmpty() && !(op instanceof Create)) {
 			return Outcome.SKIPPED;

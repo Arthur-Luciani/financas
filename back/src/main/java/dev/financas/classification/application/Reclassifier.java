@@ -60,6 +60,8 @@ public class Reclassifier {
 	 *
 	 * @return os ids das transações que mudaram
 	 */
+	// Identidade de propósito: o classificador devolve a mesma instância quando nada muda.
+	@SuppressWarnings("ReferenceEquality")
 	public Set<Long> reapply() {
 		Classifier classifier = classifier();
 		Set<Long> changed = new HashSet<>();
@@ -78,6 +80,8 @@ public class Reclassifier {
 	 *
 	 * @return os ids das transações que mudaram (as absorvidas não estão mais lá)
 	 */
+	// Identidade de propósito: o classificador devolve a mesma instância quando nada muda.
+	@SuppressWarnings("ReferenceEquality")
 	public Set<Long> classifyArrived(Collection<Long> arrivedIds) {
 		if (arrivedIds.isEmpty()) {
 			return Set.of();

@@ -32,14 +32,6 @@
 	</properties>
 
 	<dependencies>
-		<!-- So as anotacoes do Error Prone (@CheckReturnValue nos pacotes domain): sem codigo de execucao. -->
-		<dependency>
-			<groupId>com.google.errorprone</groupId>
-			<artifactId>error_prone_annotations</artifactId>
-			<version>${errorprone.version}</version>
-			<scope>provided</scope>
-		</dependency>
-
 		<!-- Web (API e a SPA do front) -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
@@ -92,9 +84,11 @@
 	<build>
 		<finalName>financas</finalName>
 		<plugins>
-			<!-- Analise estatica no javac: Error Prone com os checks padrao como erro, o
-			     BigDecimalEquals ligado e lint total com erro em aviso. O JDK 25 pede os add-exports e add-opens
-			     do .mvn/jvm.config. -->
+			<!-- Análise estática no javac (#173): o Error Prone com os avisos como erro (o -Werror vale para
+			     eles também), o BigDecimalEquals ligado e o lint inteiro. O CheckReturnValue vale nos pacotes
+			     domain, onde toda mudança devolve uma instância nova, pela opção Packages, sem anotação no
+			     domínio (Java puro). Fora: o MissingSummary (estilo da primeira frase do Javadoc, 57 avisos,
+			     #219). O JDK 25 pede os add-exports e add-opens do .mvn/jvm.config. -->
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-compiler-plugin</artifactId>
@@ -104,7 +98,7 @@
 					<compilerArgs>
 						<arg>-XDcompilePolicy=simple</arg>
 						<arg>--should-stop=ifError=FLOW</arg>
-						<arg>-Xplugin:ErrorProne -Xep:BigDecimalEquals:ERROR -Xep:CheckReturnValue:ERROR -XepDisableWarningsInGeneratedCode -XepDisableAllWarnings</arg>
+						<arg>-Xplugin:ErrorProne -XepDisableWarningsInGeneratedCode -Xep:BigDecimalEquals:ERROR -Xep:CheckReturnValue:ERROR -XepOpt:CheckReturnValue:Packages=dev.financas.ledger.domain,dev.financas.classification.domain,dev.financas.sources.domain,dev.financas.insights.domain,dev.financas.history.domain,dev.financas.boot.domain -XepOpt:CheckReturnValue:ApiExclusionList=${project.basedir}/errorprone/retorno-ignoravel.txt -Xep:MissingSummary:OFF</arg>
 						<arg>-Xlint:all</arg>
 						<arg>-Werror</arg>
 					</compilerArgs>

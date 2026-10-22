@@ -1,6 +1,5 @@
 package dev.financas.insights.domain.trend;
 
-import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import static dev.financas.ledger.domain.Contas.umaCategoria;
 import static dev.financas.ledger.domain.Contas.umaCategoriaDeReceita;
 import static dev.financas.ledger.domain.Contas.umaCorrente;
@@ -56,13 +55,24 @@ class TrendsTest {
 
 	private final Map<YearMonth, List<Transaction>> byMonth = new LinkedHashMap<>();
 
-	@CanIgnoreReturnValue
+	private void spend(String amount, Account category, YearMonth month, Long payeeId, String payee) {
+		record(expense(amount, category, month), month, payeeId, payee);
+	}
+
 	private Transaction spent(String amount, Account category, YearMonth month, Long payeeId, String payee) {
-		Transaction tx = umaPendente(corrente, valor(amount).negate().toPlainString(), month.atDay(5))
+		Transaction tx = expense(amount, category, month);
+		record(tx, month, payeeId, payee);
+		return tx;
+	}
+
+	private Transaction expense(String amount, Account category, YearMonth month) {
+		return umaPendente(corrente, valor(amount).negate().toPlainString(), month.atDay(5))
 			.classify(category, ClassificationSource.MANUAL);
+	}
+
+	private void record(Transaction tx, YearMonth month, Long payeeId, String payee) {
 		byMonth.computeIfAbsent(month, key -> new java.util.ArrayList<>()).add(tx);
 		payees.put(tx.id(), new PayeeKey(payeeId, payee));
-		return tx;
 	}
 
 	private Map<YearMonth, MonthSummary> summaries() {
@@ -93,9 +103,9 @@ class TrendsTest {
 
 	@Test
 	void eachMonthIsTheMonthSummaryAndAMonthWithoutCoverageIsNull() {
-		spent("100.00", mercado, YearMonth.of(2026, 6), 1L, "Zaffari");
-		spent("40.00", mercado, YearMonth.of(2026, 7), 1L, "Zaffari");
-		spent("120.00", mercado, YearMonth.of(2026, 8), 1L, "Zaffari");
+		spend("100.00", mercado, YearMonth.of(2026, 6), 1L, "Zaffari");
+		spend("40.00", mercado, YearMonth.of(2026, 7), 1L, "Zaffari");
+		spend("120.00", mercado, YearMonth.of(2026, 8), 1L, "Zaffari");
 		Map<YearMonth, MonthSummary> summaries = summaries();
 
 		Trends trends = trends(YearMonth.of(2026, 8), 3);
@@ -113,10 +123,10 @@ class TrendsTest {
 
 	@Test
 	void aCoveredMonthWithoutSpendingInTheCategoryIsZeroAndThePartialMonthStaysOutOfTheAverage() {
-		spent("10.00", mercado, YearMonth.of(2026, 5), 1L, "Zaffari");
-		spent("90.00", lazer, YearMonth.of(2026, 6), 2L, "Clube");
-		spent("100.00", mercado, YearMonth.of(2026, 8), 1L, "Zaffari");
-		spent("300.00", mercado, YearMonth.of(2026, 9), 1L, "Zaffari");
+		spend("10.00", mercado, YearMonth.of(2026, 5), 1L, "Zaffari");
+		spend("90.00", lazer, YearMonth.of(2026, 6), 2L, "Clube");
+		spend("100.00", mercado, YearMonth.of(2026, 8), 1L, "Zaffari");
+		spend("300.00", mercado, YearMonth.of(2026, 9), 1L, "Zaffari");
 
 		Trends trends = trends(YearMonth.of(2026, 9), 5);
 
@@ -131,10 +141,10 @@ class TrendsTest {
 
 	@Test
 	void subcategoriesAndPayeesOpenTheCategory() {
-		spent("55.00", futebol, YearMonth.of(2026, 8), 3L, "Clube");
-		spent("20.00", lazer, YearMonth.of(2026, 8), 4L, "Cinema");
-		spent("55.00", futebol, YearMonth.of(2026, 9), 3L, "Clube");
-		spent("10.00", lazer, YearMonth.of(2026, 9), null, "Pipoca");
+		spend("55.00", futebol, YearMonth.of(2026, 8), 3L, "Clube");
+		spend("20.00", lazer, YearMonth.of(2026, 8), 4L, "Cinema");
+		spend("55.00", futebol, YearMonth.of(2026, 9), 3L, "Clube");
+		spend("10.00", lazer, YearMonth.of(2026, 9), null, "Pipoca");
 
 		CategoryTrend lazerTrend = trends(YearMonth.of(2026, 9), 2).categories().getFirst();
 
@@ -148,9 +158,9 @@ class TrendsTest {
 
 	@Test
 	void thePayeeAverageIsOverTheCoveredMonthsOnly() {
-		spent("100.00", mercado, YearMonth.of(2026, 5), 1L, "Zaffari");
-		spent("100.00", mercado, YearMonth.of(2026, 6), 1L, "Zaffari");
-		spent("100.00", mercado, YearMonth.of(2026, 8), 1L, "Zaffari");
+		spend("100.00", mercado, YearMonth.of(2026, 5), 1L, "Zaffari");
+		spend("100.00", mercado, YearMonth.of(2026, 6), 1L, "Zaffari");
+		spend("100.00", mercado, YearMonth.of(2026, 8), 1L, "Zaffari");
 
 		PayeeTrend zaffari = trends(YearMonth.of(2026, 8), 4).categories().getFirst().payees().getFirst();
 
@@ -164,8 +174,8 @@ class TrendsTest {
 	void byDefaultTheWindowEndsAtTheLastClosedMonthAndTheCurrentMonthIsNeverRelevant() {
 		assertThat(Trends.window(null, 2, coverage)).as("outubro ainda está em andamento")
 			.containsExactly(YearMonth.of(2026, 8), YearMonth.of(2026, 9));
-		spent("100.00", mercado, YearMonth.of(2026, 9), 1L, "Zaffari");
-		spent("10.00", mercado, YearMonth.of(2026, 10), 1L, "Zaffari");
+		spend("100.00", mercado, YearMonth.of(2026, 9), 1L, "Zaffari");
+		spend("10.00", mercado, YearMonth.of(2026, 10), 1L, "Zaffari");
 
 		Trends trends = trends(YearMonth.of(2026, 10), 2);
 
@@ -178,7 +188,7 @@ class TrendsTest {
 	@Test
 	void atMostFivePayeesPerCategory() {
 		for (int i = 1; i <= 7; i++) {
-			spent(i + "0.00", mercado, YearMonth.of(2026, 9), (long) i, "Loja " + i);
+			spend(i + "0.00", mercado, YearMonth.of(2026, 9), (long) i, "Loja " + i);
 		}
 
 		assertThat(trends(YearMonth.of(2026, 9), 1).categories().getFirst().payees()).hasSize(5)
@@ -193,7 +203,7 @@ class TrendsTest {
 		byMonth.get(YearMonth.of(2026, 9))
 			.add(umaPendente(corrente, "4100.00", YearMonth.of(2026, 9).atDay(5)).classify(receitas,
 					ClassificationSource.AUTO));
-		spent("50.00", mercado, YearMonth.of(2026, 9), 1L, "Zaffari");
+		spend("50.00", mercado, YearMonth.of(2026, 9), 1L, "Zaffari");
 
 		Trends trends = trends(YearMonth.of(2026, 9), 1);
 
@@ -205,11 +215,11 @@ class TrendsTest {
 
 	@Test
 	void theExtraordinaryStaysOutOfTheDayToDayComparison() {
-		spent("100.00", lazer, YearMonth.of(2026, 8), 1L, "Clube");
+		spend("100.00", lazer, YearMonth.of(2026, 8), 1L, "Clube");
 		Transaction bateria = spent("9459.00", lazer, YearMonth.of(2026, 9), 9L, "Loja de música")
 			.withExtraordinary(true);
 		byMonth.get(YearMonth.of(2026, 9)).set(0, bateria);
-		spent("100.00", lazer, YearMonth.of(2026, 9), 1L, "Clube");
+		spend("100.00", lazer, YearMonth.of(2026, 9), 1L, "Clube");
 
 		CategoryTrend lazerTrend = trends(YearMonth.of(2026, 9), 2).categories().getFirst();
 

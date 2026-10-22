@@ -1,6 +1,5 @@
 package dev.financas.boot.domain.migration;
 
-import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -53,7 +52,6 @@ public record MigrationReport(int categories, int reusedCategories, int archived
 		private Builder() {
 		}
 
-		@CanIgnoreReturnValue
 		public Builder categories(int created, int reused, int archived) {
 			categories = created;
 			reusedCategories = reused;
@@ -61,44 +59,37 @@ public record MigrationReport(int categories, int reusedCategories, int archived
 			return this;
 		}
 
-		@CanIgnoreReturnValue
 		public Builder payees(int created, int reused) {
 			payees = created;
 			reusedPayees = reused;
 			return this;
 		}
 
-		@CanIgnoreReturnValue
 		public Builder learnedNames(int learned) {
 			learnedNames = learned;
 			return this;
 		}
 
-		@CanIgnoreReturnValue
 		public Builder rules(int migrated) {
 			rules = migrated;
 			return this;
 		}
 
-		@CanIgnoreReturnValue
 		public Builder ignoredRecurring(int migrated) {
 			ignoredRecurring = migrated;
 			return this;
 		}
 
-		@CanIgnoreReturnValue
 		public Builder leftOut(String line) {
 			leftOut.add(line);
 			return this;
 		}
 
-		@CanIgnoreReturnValue
 		public Builder toCheck(String line) {
 			toCheck.add(line);
 			return this;
 		}
 
-		@CanIgnoreReturnValue
 		public Builder unmatched(List<Unmatched> transactions) {
 			unmatched.addAll(transactions);
 			return this;

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.InetAddress;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 
@@ -42,7 +43,7 @@ class HostFilterFlowTest extends FlowTest {
 	}
 
 	private Raw get(String host, String path) throws IOException {
-		try (Socket socket = new Socket("127.0.0.1", port())) {
+		try (Socket socket = new Socket(InetAddress.getLoopbackAddress(), port())) {
 			OutputStream out = socket.getOutputStream();
 			out.write(("GET " + path + " HTTP/1.1\r\nHost: " + host + "\r\nConnection: close\r\n\r\n")
 				.getBytes(StandardCharsets.US_ASCII));

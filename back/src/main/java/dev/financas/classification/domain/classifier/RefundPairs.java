@@ -31,6 +31,8 @@ public final class RefundPairs {
 	 * @param arrived as transações em que procurar devoluções (as que acabaram de chegar)
 	 * @param all     todas, para achar a saída de cada uma
 	 */
+	// Identidade de propósito: o estorno não é candidato a original dele mesmo.
+	@SuppressWarnings("ReferenceEquality")
 	public static List<RefundPair> find(Collection<Transaction> arrived, Collection<Transaction> all,
 			Classifier classifier) {
 		List<RefundPair> pairs = new ArrayList<>();

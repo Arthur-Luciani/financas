@@ -38,7 +38,7 @@ public final class ReleaseNotes {
 		List<Section> sections = new ArrayList<>();
 		String title = "";
 		List<String> items = new ArrayList<>();
-		for (String raw : body.split("\\R")) {
+		for (String raw : body.lines().toList()) {
 			String line = raw.strip();
 			if (line.startsWith("### ")) {
 				close(sections, title, items);

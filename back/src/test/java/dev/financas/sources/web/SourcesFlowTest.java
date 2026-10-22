@@ -159,6 +159,7 @@ public abstract class SourcesFlowTest extends FlowTest {
 		return sync(connectionId);
 	}
 
+	/** As transações das fixtures sem as de número {@code ns}. */
 	protected static List<ObjectNode> fixturesWithout(int... ns) {
 		return PluggyFixtures.transactions().stream().filter(tx -> {
 			for (int n : ns) {

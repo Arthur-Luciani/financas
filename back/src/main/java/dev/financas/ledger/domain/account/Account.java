@@ -60,6 +60,8 @@ public record Account(Long id, String name, AccountClass klass, AccountType type
 	}
 
 	/** A conta de sistema, com o nome e a forma fixos. */
+	// A posição é a ordem de declaração em SystemAccount, de propósito.
+	@SuppressWarnings("EnumOrdinal")
 	public static Account system(SystemAccount code) {
 		return new Account(null, code.label(), code.klass(), code.type(), null, code.ordinal(), false, code, null, null,
 				null);

@@ -182,6 +182,8 @@ public class CorrectTransactionUseCase {
 		};
 	}
 
+	// Cada caso é um bloco longo que termina em return; como switch de expressão, todos virariam yield.
+	@SuppressWarnings("RefactorSwitch")
 	private Transaction apply(Command command) {
 		Transaction tx = transactions.findExisting(command.transactionId());
 		transactions.requireNotOpeningBalance(tx.id());

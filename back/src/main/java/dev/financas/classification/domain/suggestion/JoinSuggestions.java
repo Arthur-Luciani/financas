@@ -91,6 +91,8 @@ public final class JoinSuggestions {
 		return "JOIN:" + Math.min(x, y) + ":" + Math.max(x, y);
 	}
 
+	// Identidade de propósito: a e b são os dois lados do par; escolhe o outro objeto.
+	@SuppressWarnings("ReferenceEquality")
 	private static Optional<JoinSuggestion> pair(Transaction a, Transaction b, Classifier classifier) {
 		if (a.facts().getFirst().amount().add(b.facts().getFirst().amount()).signum() != 0) {
 			return Optional.empty();

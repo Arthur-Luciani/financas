@@ -31,7 +31,7 @@ public record RecurringCandidate(Long transactionId, LocalDate date, BigDecimal 
 	 * extraordinário, e sem favorecido genérico (PIX Marketplace), salvo uma regra que dê nome a ela.
 	 * Transferência, estorno, receita e reembolso não gastam e ficam de fora.
 	 *
-	 * @param groupKey    o {@code groupKeyOf} da classificação; nulo, a transação fica de fora
+	 * @param groupKey    a chave de grupo da classificação ({@code Classifier.groupKeyOf}); nulo, a transação fica de fora
 	 * @param generic     o favorecido (ou o nome informado) é genérico
 	 * @param namedByRule uma regra dá nome à transação
 	 */
