@@ -104,8 +104,14 @@ Rode o que a mudança pede e veja passar; teste que falha não se contorna (nada
 - `tools/`: `node --test tools/*.test.mjs`;
 - sempre: `node tools/verificar.mjs`.
 
-Depois, o `/code-review` sobre o diff da branch. Corrija o que for defeito de verdade e rode os testes de
-novo; o que ficar sem corrigir vai no PR com o motivo.
+Depois, **o `/code-review` sobre o diff da branch, sempre** (a skill `code-review`, com a branch contra a
+`main`). Sem ele não há PR: se não der para rodá-lo, é o passo 7. Corrija o que for defeito de verdade
+(bug, regra do `CLAUDE.md` quebrada, "Pronto quando" que deixa de valer) e rode os testes de novo; o que
+ficar sem corrigir vai no PR, achado por achado, com o motivo.
+
+Antes do commit, releia o diff como o revisor: comentários e mensagens em português com acento, como o
+código ao redor; imports na ordem dos arquivos vizinhos; nada de anotação ou biblioteca nova no `domain`
+(é Java puro).
 
 ## 5. Abrir o PR em rascunho
 
@@ -115,8 +121,12 @@ novo; o que ficar sem corrigir vai no PR com o motivo.
    verificador confere o título, o corpo e a branch antes). Sem ela, rode `node tools/verificar.mjs` e use
    `gh api repos/{owner}/{repo}/pulls -f title=… -f head=<branch> -f base=main -F body=@arquivo -F draft=true`:
    - título em Conventional Commits, em português, com o tipo da branch;
-   - corpo pelo `.github/pull_request_template.md`, com `Closes #<N>` na primeira linha, as caixas de
-     "Como foi verificado" marcadas só para o que rodou de verdade, e as pendências com o destino;
+   - corpo pelo `.github/pull_request_template.md`, com `Closes #<N>` na primeira linha (ou `Refs #<N>`, se o
+     "Pronto quando" não ficou inteiro de pé), as caixas de "Como foi verificado" marcadas só para o que rodou
+     de verdade, os achados do `/code-review` que ficaram e as pendências com o destino;
+   - uma seção **`## Handoff`**, sempre, porque ninguém acompanhou a rodada: feito, pendente (o que a
+     revisão precisa decidir ou corrigir), decisões que você tomou sozinho, pegadinhas e pendências
+     descobertas (`→ #M`). A caixa do handoff no template fica marcada, apontando para essa seção;
    - logo abaixo do `Closes`, a linha: `Rodada da madrugada (ADR-0031): PR aberto pelo agente agendado, sem
      revisão humana ainda.`
 

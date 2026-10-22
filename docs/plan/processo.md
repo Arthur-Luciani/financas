@@ -151,8 +151,13 @@ comentário dizendo o que falta, fora do milestone.
   > milestone Madrugada, reservar a issue com o comentário da skill, criar issues novas sem milestone e apagar a
   > branch que você mesmo enviou se o PR não abrir. Nunca faça merge, nunca envie para a `main` e não reabra nada.
 
+- **Criar a tarefa** pela tela de tarefas agendadas do claude.ai, com o repositório `arthur-luciani/financas`
+  anexado. Criada por uma sessão (a ferramenta de agendamento), ela nasce sem repositório e a rodada termina
+  sem conseguir clonar (#214).
 - **Disparar à mão** (para testar uma mudança na skill depois do merge): pela lista de tarefas agendadas do
   Claude Code, "Executar agora", com uma issue pequena no milestone.
+- **O PR da rodada** traz o resultado do `/code-review` e uma seção `## Handoff` (feito, pendente,
+  decisões que o agente tomou sozinho, pegadinhas), para a revisão começar por ali.
 
 ## 8. Comprovar um PR com a demonstração
 
