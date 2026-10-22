@@ -135,4 +135,16 @@ class ConnectionTest {
 		assertThatThrownBy(() -> Connection.pluggy("item-1").linked(CARTAO, 9L))
 			.isInstanceOf(IllegalArgumentException.class);
 	}
+
+	@Test
+	void withIdKeepsTheRestAndEveryStatusHasALabel() {
+		Connection nova = Connection.pluggy("item-1").withId(9L);
+
+		assertThat(nova.id()).isEqualTo(9L);
+		assertThat(nova.externalId()).isEqualTo("item-1");
+		assertThat(nova.status()).isEqualTo(ConnectionStatus.NEW);
+		for (ConnectionStatus status : ConnectionStatus.values()) {
+			assertThat(status.label()).isNotBlank();
+		}
+	}
 }

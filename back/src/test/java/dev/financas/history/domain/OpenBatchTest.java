@@ -102,4 +102,25 @@ class OpenBatchTest {
 
 		assertThat(batch.undoes()).isEqualTo(7L);
 	}
+
+	@Test
+	void theSecondAggregateOfTheBatchIsFoundToo() {
+		OpenBatch batch = OpenBatch.of(ChangeCause.TRANSACTION)
+			.record(TX_1, "pendente", "Mercado")
+			.record(TX_2, "pendente", "Lazer")
+			.record(TX_2, "Lazer", "Farmácia");
+
+		assertThat(batch.changes()).containsExactly(new AggregateChange(TX_1, "pendente", "Mercado"),
+				new AggregateChange(TX_2, "pendente", "Farmácia"));
+	}
+
+	@Test
+	void anAggregateKeyNeedsATypeAndTheCauseHasALabel() {
+		assertThatThrownBy(() -> new AggregateKey(" ", 1)).isInstanceOf(IllegalArgumentException.class);
+		assertThat(new AggregateKey("transaction", 1)).isEqualTo(TX_1);
+		for (ChangeCause cause : ChangeCause.values()) {
+			assertThat(cause.label()).isNotBlank();
+		}
+		assertThat(OpenBatch.of(ChangeCause.TRANSACTION).summary()).isEqualTo(ChangeCause.TRANSACTION.label());
+	}
 }

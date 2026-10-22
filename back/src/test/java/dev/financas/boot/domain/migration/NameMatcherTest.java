@@ -109,4 +109,40 @@ class NameMatcherTest {
 	private static Candidate candidate(long id, LocalDate day, String amount, String name) {
 		return new Candidate(id, day, new BigDecimal(amount), name);
 	}
+
+	@Test
+	void aCandidateIsUsedByOneOldTransactionOnly() {
+		Result result = NameMatcher.match(List.of(old(1, DAY, "-10.00", "A"), old(2, DAY, "-10.00", "A")),
+				List.of(candidate(10, DAY, "-10.00", "A")));
+
+		assertThat(result.matches()).containsOnlyKeys(1L);
+		assertThat(result.unmatched()).singleElement().satisfies(unmatched -> {
+			assertThat(unmatched.transaction().id()).isEqualTo(2L);
+			assertThat(unmatched.reason()).isEqualTo(Reason.NO_CANDIDATE);
+		});
+	}
+
+	@Test
+	void twoCandidatesAreTiedByTheCounterpartyOrLeftAmbiguous() {
+		Candidate mercado = candidate(10, DAY, "-10.00", "MERCADO BOM PRECO");
+		Candidate padaria = candidate(11, DAY, "-10.00", "PADARIA CENTRAL");
+
+		Result tied = NameMatcher.match(List.of(old(1, DAY, "-10.00", "MERCADO")), List.of(mercado, padaria));
+		Result ambiguous = NameMatcher.match(List.of(old(2, DAY, "-10.00", "FARMACIA")), List.of(mercado, padaria));
+
+		assertThat(tied.matches()).containsEntry(1L, mercado);
+		assertThat(ambiguous.matches()).isEmpty();
+		assertThat(ambiguous.unmatched()).singleElement()
+			.satisfies(unmatched -> assertThat(unmatched.reason()).isEqualTo(Reason.AMBIGUOUS));
+	}
+
+	@Test
+	void aSingleCandidateOfAnotherAmountDoesNotMatchEither() {
+		Result result = NameMatcher.match(List.of(old(1, DAY, "-10.00", "A")),
+				List.of(candidate(10, DAY, "-10.01", "A")));
+
+		assertThat(result.matches()).isEmpty();
+		assertThat(result.unmatched()).singleElement()
+			.satisfies(unmatched -> assertThat(unmatched.reason()).isEqualTo(Reason.NO_CANDIDATE));
+	}
 }
