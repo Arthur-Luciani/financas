@@ -75,6 +75,7 @@ describe('a demonstração', () => {
     assert.equal(visao.months.length, 1);
     assert.equal(chamadas, 4);
     await assert.rejects(esperarSemeadura('http://x', { consultar: async () => ({ months: [], toReview: [] }), limiteMs: 50 }), /não terminou de semear/);
+    await assert.rejects(esperarSemeadura('http://x', { consultar: async () => { throw new Error('caiu'); }, vivo: () => false }), /terminou antes de semear/);
   });
 });
 
