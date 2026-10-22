@@ -11,6 +11,7 @@ test('brl escreve o dinheiro como a tela: espaço normalizado, sinal de menos ti
   assert.equal(brl(0), 'R$ 0,00');
   assert.equal(brl(1814.35, { sinal: true }), '+R$ 1.814,35');
   assert.equal(brl(-3, { sinal: true }), '−R$ 3,00');
+  assert.equal(brl(-0.004), 'R$ 0,00', 'o sinal segue os centavos que a tela mostra');
 });
 
 test('texto junta quebras de linha e espaços sem quebra', () => {
@@ -30,10 +31,10 @@ test('esperarSemeadura espera os meses aparecerem e desiste no limite', async ()
   const consultar = async () => {
     chamadas++;
     if (chamadas === 1) throw new Error('ainda subindo');
-    return { months: chamadas < 3 ? [] : [{ period: '2026-10' }] };
+    return { months: chamadas < 3 ? [] : [{ period: '2026-10' }], toReview: chamadas < 4 ? [] : [{ period: '2026-10' }] };
   };
   const visao = await esperarSemeadura('http://x', { consultar, limiteMs: 5000 });
   assert.equal(visao.months.length, 1);
-  assert.equal(chamadas, 3);
-  await assert.rejects(esperarSemeadura('http://x', { consultar: async () => ({ months: [] }), limiteMs: 50 }), /não terminou de semear/);
+  assert.equal(chamadas, 4);
+  await assert.rejects(esperarSemeadura('http://x', { consultar: async () => ({ months: [], toReview: [] }), limiteMs: 50 }), /não terminou de semear/);
 });

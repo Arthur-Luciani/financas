@@ -9,7 +9,7 @@ import { join } from 'node:path';
 
 import { VIEWPORT_PC } from '../comprovar-pr.mjs';
 
-export const BASE = process.env.E2E_BASE ?? 'http://127.0.0.1:7321';
+export const BASE = new URL(process.env.E2E_BASE ?? 'http://127.0.0.1:7321').origin;
 const SAIDA = process.env.E2E_SAIDA;
 
 /** O texto como a tela o mostra: o Intl usa espaço sem quebra, o DOM o normaliza. */
@@ -17,10 +17,11 @@ export const texto = (valor) => String(valor).replace(/\s+/g, ' ').trim();
 
 /** Dinheiro como o Cofre mostra: `R$ 1.234,56`, `-R$ 70,54` com o sinal do sinal. */
 export function brl(valor, { sinal = false } = {}) {
+  const centavos = Math.round(valor * 100) / 100; // o sinal segue o que a tela mostra: -0,004 aparece como R$ 0,00
   const formato = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
-  const absoluto = texto(formato.format(Math.abs(valor)));
-  if (valor < 0) return `−${absoluto}`;
-  return sinal && valor > 0 ? `+${absoluto}` : absoluto;
+  const absoluto = texto(formato.format(Math.abs(centavos)));
+  if (centavos < 0) return `−${absoluto}`;
+  return sinal && centavos > 0 ? `+${absoluto}` : absoluto;
 }
 
 export async function api(caminho, { metodo = 'GET', corpo } = {}) {
@@ -34,9 +35,9 @@ export async function api(caminho, { metodo = 'GET', corpo } = {}) {
   return bruto ? JSON.parse(bruto) : null;
 }
 
-/** O último mês com dado, como o Início o conhece (o Mês abre nele). */
-export async function ultimoMes() {
-  return (await api('/overview')).lastMonth;
+/** O último mês fechado com dado: ele não muda de um dia para o outro, ao contrário do corrente. */
+export async function mesFechado() {
+  return (await api('/overview')).months.at(-2).period;
 }
 
 /**
@@ -55,7 +56,8 @@ export function jornadas() {
   return function jornada(nome, corpo) {
     test(nome, async () => {
       const contexto = await navegador.newContext({ viewport: VIEWPORT_PC, locale: 'pt-BR' });
-      await contexto.route((url) => url.origin !== BASE, (rota) => rota.abort());
+      // só a demonstração: nada de rede de fora (data: e blob: seguem, são da própria página)
+      await contexto.route((url) => /^https?:$/.test(url.protocol) && url.origin !== BASE, (rota) => rota.abort());
       const page = await contexto.newPage();
       try {
         await corpo({ page });

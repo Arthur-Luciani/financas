@@ -34,12 +34,13 @@ export function lerArgumentos(argv) {
  * O health responde antes da semeadura da demonstração terminar: só depois dela o Início tem meses. Sem esperar,
  * a primeira jornada vê uma demo vazia. Sai daqui quando o `subir` esperar por ela (#233).
  */
-export async function esperarSemeadura(base, { limiteMs = 60_000, consultar = (url) => fetch(url).then((r) => r.json()) } = {}) {
+export async function esperarSemeadura(base, { limiteMs = 60_000, consultar = (url) => fetch(url, { signal: AbortSignal.timeout(2000) }).then((r) => r.json()) } = {}) {
   const fim = Date.now() + limiteMs;
   while (Date.now() < fim) {
     try {
       const visao = await consultar(`${base}/api/overview`);
-      if (visao.months?.length > 0) return visao;
+      // os meses vêm do sync e a fila de revisão, do cadastro que a semeadura grava depois dele
+      if (visao.months?.length > 0 && visao.toReview?.length > 0) return visao;
     } catch { /* ainda subindo */ }
     await new Promise((ok) => setTimeout(ok, 500));
   }
@@ -48,17 +49,21 @@ export async function esperarSemeadura(base, { limiteMs = 60_000, consultar = (u
 
 async function principal(argv) {
   const { opcoes, arquivos } = lerArgumentos(argv);
+  for (const nome of ['jar', 'porta', 'saida']) {
+    if (nome in opcoes && opcoes[nome] === true) throw Object.assign(new Error(`A opção --${nome} pede um valor.`), { amigavel: true });
+  }
   const porta = opcoes.porta ? Number(opcoes.porta) : PORTA_PADRAO;
+  if (!Number.isInteger(porta) || porta < 1 || porta > 65_535) throw Object.assign(new Error(`Porta inválida: ${opcoes.porta}.`), { amigavel: true });
   const alvos = arquivos.length > 0
     ? arquivos.map((a) => resolve(a))
     : readdirSync(PASTA).filter((a) => a.endsWith('.e2e.mjs')).sort().map((a) => join(PASTA, a));
   const base = `http://127.0.0.1:${porta}`;
   try {
-    await subir({ jar: typeof opcoes.jar === 'string' ? opcoes.jar : undefined, semBuild: opcoes['sem-build'] === true, porta });
+    await subir({ jar: opcoes.jar, semBuild: opcoes['sem-build'] === true, porta });
     await esperarSemeadura(base);
     const resultado = spawnSync(process.execPath, ['--test', '--test-concurrency=1', ...alvos], {
       stdio: 'inherit',
-      env: { ...process.env, E2E_BASE: base, ...(typeof opcoes.saida === 'string' ? { E2E_SAIDA: resolve(opcoes.saida) } : {}) },
+      env: { ...process.env, E2E_BASE: base, ...(opcoes.saida ? { E2E_SAIDA: resolve(opcoes.saida) } : {}) },
     });
     return resultado.status ?? 1;
   } finally {

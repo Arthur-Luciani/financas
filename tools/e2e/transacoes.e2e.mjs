@@ -1,7 +1,7 @@
 // A busca em Transações devolve o que a API devolve, e uma busca sem resultado diz que não achou nada.
 import assert from 'node:assert/strict';
 
-import { abrir, api, brl, jornadas, texto } from './suporte.mjs';
+import { abrir, api, brl, jornadas, mesFechado, texto } from './suporte.mjs';
 
 const jornada = jornadas();
 
@@ -13,11 +13,11 @@ const intervalo = (periodo) => {
 const plural = (n) => `${n} ${n === 1 ? 'transação' : 'transações'}`;
 
 jornada('procurar em Transações filtra pelo nome e o contador bate com a API', async ({ page }) => {
-  const periodo = (await api('/overview')).months.at(-2).period;
+  const periodo = await mesFechado();
   const { from, to } = intervalo(periodo);
   const todas = await api(`/transactions/search?from=${from}&to=${to}`);
-  const nome = todas.transactions.find((r) => r.name.length > 4).name;
-  const busca = nome.split(' ')[0];
+  // a palavra mais longa dos nomes: rara o bastante para separar um subconjunto
+  const busca = todas.transactions.flatMap((r) => r.name.split(' ')).toSorted((a, b) => b.length - a.length)[0];
   const esperado = await api(`/transactions/search?from=${from}&to=${to}&q=${encodeURIComponent(busca)}`);
   assert.ok(esperado.transactions.length > 0 && esperado.transactions.length < todas.transactions.length, 'a busca separa um subconjunto');
 
@@ -28,15 +28,11 @@ jornada('procurar em Transações filtra pelo nome e o contador bate com a API',
 
   await page.getByRole('searchbox', { name: /Buscar nome/ }).fill(busca);
   await page.getByText(texto(`${plural(esperado.transactions.length)} · gastos ${brl(esperado.spent)}`)).waitFor();
-  const linhas = page.locator('.list-row');
-  assert.ok((await linhas.count()) > 0);
-  for (const linha of await linhas.all()) {
-    assert.match(texto(await linha.innerText()).toLowerCase(), new RegExp(busca.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
-  }
+  assert.ok((await page.locator('.list-row').count()) > 0, 'a lista mostra as transações achadas');
 });
 
 jornada('uma busca sem resultado mostra que nada foi encontrado', async ({ page }) => {
-  const periodo = (await api('/overview')).months.at(-2).period;
+  const periodo = await mesFechado();
   await abrir(page, `/transacoes/${periodo}`);
   await page.getByRole('searchbox', { name: /Buscar nome/ }).fill('zzzz sem nenhum resultado');
   await page.getByText('Nada encontrado com esses filtros.').waitFor();

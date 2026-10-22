@@ -24,9 +24,10 @@ const DESLIGADAS_POR_TELA = { Transações: ['select-name'] }; // #232
 
 for (const [nome, rota] of TELAS) {
   jornada(`${nome} não tem violação grave de acessibilidade`, async ({ page }) => {
-    const periodo = (await api('/overview')).toReview[0]?.period ?? (await api('/overview')).lastMonth;
-    await abrir(page, rota(periodo));
-    await page.waitForTimeout(600); // a animação de entrada muda o contraste medido
+    const visao = await api('/overview');
+    await abrir(page, rota(visao.toReview[0]?.period ?? visao.lastMonth));
+    // a animação de entrada muda o contraste medido: espera todas terminarem
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
     const resultado = await new AxeBuilder({ page }).disableRules([...DESLIGADAS_EM_TODAS, ...(DESLIGADAS_POR_TELA[nome] ?? [])]).analyze();
     const graves = resultado.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
     assert.deepEqual(

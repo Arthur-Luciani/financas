@@ -1,13 +1,12 @@
 // Os números do Mês na tela são os do /api/month, e o contrato do back chega inteiro à tela.
 import assert from 'node:assert/strict';
 
-import { abrir, api, brl, jornadas, texto } from './suporte.mjs';
+import { abrir, api, brl, jornadas, mesFechado, texto } from './suporte.mjs';
 
 const jornada = jornadas();
 
 jornada('o Mês mostra os totais que a API calcula', async ({ page }) => {
-  const meses = (await api('/overview')).months.map((m) => m.period);
-  const periodo = meses.at(-2); // o último mês fechado: não muda de um dia para o outro
+  const periodo = await mesFechado();
   const mes = await api(`/month/${periodo}`);
   assert.equal(mes.coverage, 'COVERED');
   // o contrato de front/src/app/api/types.ts (Month): se o back renomear um campo, a tela mostraria NaN sem acusar
@@ -30,10 +29,13 @@ jornada('o Mês mostra os totais que a API calcula', async ({ page }) => {
 });
 
 jornada('cada categoria do Mês traz o total da API e abre as transações', async ({ page }) => {
-  const periodo = (await api('/overview')).months.at(-2).period;
+  const periodo = await mesFechado();
   const mes = await api(`/month/${periodo}`);
   const contas = new Map((await api('/accounts')).map((c) => [c.id, c.name]));
-  const maior = mes.spending.filter((s) => s.accountId !== null).toSorted((a, b) => b.totals.dayToDay - a.totals.dayToDay)[0];
+  const maior = mes.spending
+    .filter((s) => s.accountId !== null && s.parts.some((p) => p.accountId !== null))
+    .toSorted((a, b) => b.totals.dayToDay - a.totals.dayToDay)[0];
+  assert.ok(maior && maior.totals.dayToDay > 0, 'o mês fechado tem uma categoria com gasto e subcategorias');
 
   await abrir(page, `/mes/${periodo}`);
   const linha = page.locator('button', { hasText: contas.get(maior.accountId) }).filter({ hasText: brl(maior.totals.dayToDay) }).first();
