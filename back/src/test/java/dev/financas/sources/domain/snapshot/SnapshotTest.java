@@ -12,6 +12,8 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import dev.financas.ledger.domain.balance.DateRange;
+import dev.financas.ledger.domain.transaction.EntryStatus;
+import dev.financas.ledger.domain.transaction.Channel;
 
 /** A âncora do retrato e a janela da sincronização. */
 class SnapshotTest {
@@ -115,5 +117,20 @@ class SnapshotTest {
 
 		assertThat(remocao.from()).as("a borda pode ter vindo em outro fuso").isEqualTo(HOJE.minusDays(29));
 		assertThat(remocao.to()).isEqualTo(LocalDate.MAX);
+	}
+
+	@Test
+	void blankOptionalTextBecomesNullAndTheRestIsStripped() {
+		SourceTransaction tx = new SourceTransaction("t1", "  ", "conta-1", new BigDecimal("-10.00"), HOJE,
+				EntryStatus.POSTED, Channel.PIX, "   ", null, "  ");
+		SourceTransaction stripped = new SourceTransaction("t1", " p1 ", "conta-1", new BigDecimal("-10.00"), HOJE,
+				EntryStatus.POSTED, Channel.PIX, " PIX ", null, " oi ");
+
+		assertThat(tx.providerId()).isNull();
+		assertThat(tx.description()).isNull();
+		assertThat(tx.suggestedNote()).isNull();
+		assertThat(stripped.providerId()).isEqualTo("p1");
+		assertThat(stripped.description()).isEqualTo("PIX");
+		assertThat(stripped.suggestedNote()).isEqualTo("oi");
 	}
 }

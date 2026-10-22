@@ -89,4 +89,25 @@ class ReleaseSelectionTest {
 
 		assertThat(choose("1.2.0", draft, pre, odd)).isEmpty();
 	}
+
+	@Test
+	void draftsAndPrereleasesDoNotLendNotes() {
+		Release draft = new Release("v1.3.0", true, false, "* rascunho\n", Set.of());
+		Release prerelease = new Release("v1.3.1", false, true, "* prévia\n", Set.of());
+
+		Offer offer = choose("1.2.0", draft, prerelease, release("v1.4.0")).orElseThrow();
+
+		assertThat(offer.notes()).extracting(VersionNotes::version).containsExactly(AppVersion.parse("1.4.0"));
+	}
+
+	@Test
+	void aReleaseIsPendingOnlyWhenItIsAboveTheCurrentOne() {
+		Release noInstaller = new Release("v1.2.0", false, false, "", Set.of("app.jar"));
+		Release newer = new Release("v1.3.0", false, false, "", Set.of("app.jar"));
+		AppVersion current = AppVersion.parse("1.2.0");
+
+		assertThat(SELECTION.pending(current, List.of(noInstaller))).isFalse();
+		assertThat(SELECTION.pending(current, List.of(newer))).isTrue();
+		assertThat(SELECTION.pending(current, List.of())).isFalse();
+	}
 }

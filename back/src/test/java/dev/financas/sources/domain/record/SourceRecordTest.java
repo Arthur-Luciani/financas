@@ -55,4 +55,16 @@ class SourceRecordTest {
 		assertThatThrownBy(() -> SourceRecord.received(1L, RecordKind.TRANSACTION, "t1", null, " ", AGORA))
 			.isInstanceOf(IllegalArgumentException.class);
 	}
+
+	@Test
+	void withIdKeepsTheRest() {
+		SourceRecord registro = SourceRecord.received(1L, RecordKind.TRANSACTION, "t1", "p1", PAYLOAD, AGORA)
+			.linkedTo(42L)
+			.withId(5L);
+
+		assertThat(registro.id()).isEqualTo(5L);
+		assertThat(registro.entryId()).isEqualTo(42L);
+		assertThat(registro.externalId()).isEqualTo("t1");
+		assertThat(registro.payload()).isEqualTo(PAYLOAD);
+	}
 }
