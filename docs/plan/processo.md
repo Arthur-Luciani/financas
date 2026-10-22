@@ -202,3 +202,26 @@ Ou por etapas: `subir` (monta o jar com `mvn package -DskipTests`, que inclui o 
   `subir`, `publicar` e `encerrar` valem do mesmo jeito.
 - **Testes**: `node --test tools/*.test.mjs` (Git, GitHub e Maven são dublês) e o job `comprovar-pr` do CI, que
   roda a fumaça em Linux quando o script ou a demonstração mudam.
+
+## 9. Jornadas ponta a ponta
+
+O que costura o front ao back (o contrato escrito à mão de `front/src/app/api/types.ts`, ADR-0020, e as telas sem
+spec) é conferido por jornadas do Playwright sobre a mesma demonstração do item 8 (issue #174). Cada jornada
+**compara a tela com a API**, nunca com valor fixo (a demonstração é datada em relação a hoje), e cada arquivo
+`tools/e2e/*.e2e.mjs` é um assunto: Revisar (classificar e desfazer), regra (criar e a prévia), Mês, Início,
+padronizar nomes, busca em Transações e acessibilidade (`@axe-core/playwright`, só *serious* e *critical*).
+
+```bash
+npm ci --prefix tools && npx --prefix tools playwright install chromium   # uma vez
+node tools/e2e/rodar.mjs                         # monta o jar, sobe a demo, roda tudo, encerra
+node tools/e2e/rodar.mjs --sem-build --saida /tmp/falhas tools/e2e/mes.e2e.mjs   # um arquivo, jar pronto, prints das falhas
+```
+
+- **Jornada nova**: um `*.e2e.mjs` com `jornadas()` de `tools/e2e/suporte.mjs` (`abrir`, `api`, `brl`, `texto`);
+  seletores por papel, rótulo ou as classes que a tela já tem. Quem muda estado desfaz no fim (a demo é uma só,
+  e os arquivos rodam um por vez, em ordem alfabética).
+- **No CI** o job `e2e` roda quando `back/`, `front/` ou `tools/e2e/` mudam, com o jar que o `build` montou;
+  reprova o PR se uma jornada quebra e guarda os prints da falha (`e2e-falhas`, 7 dias).
+- **Regra do axe que o Cofre não cumpre** só sai da jornada com uma issue citada em `acessibilidade.e2e.mjs`
+  (`DESLIGADAS_EM_TODAS`, `DESLIGADAS_POR_TELA`); ao corrigir, a linha sai.
+- **Testes dos helpers**: `node --test tools/*.test.mjs` (`tools/e2e.test.mjs`); as jornadas em si não entram aí.
