@@ -225,4 +225,19 @@ class RulePreviewTest {
 		assertThat(RulePreview.of(List.of(jogo), now, now.withRules(List.of(pessoas)), null, null,
 				UnaryOperator.identity()).changes()).isEmpty();
 	}
+
+	@Test
+	void theMatchingManualTransactionsAreListedFromTheMostRecent() {
+		Classifier now = now(List.of());
+		Transaction older = pix(plano.corrente, "-55.00", "Beltrano", plano.corrente.openedOn().plusDays(1))
+			.classify(plano.hobbies, ClassificationSource.MANUAL);
+		Transaction newer = pix(plano.corrente, "-55.00", "Beltrano", plano.corrente.openedOn().plusDays(9))
+			.classify(plano.hobbies, ClassificationSource.MANUAL);
+		Rule draft = draft(futebol, new Rule.Actions(null, plano.esporte.id(), false), 0);
+
+		RulePreview.Result preview = RulePreview.of(List.of(older, newer), now, now.withRules(List.of(draft)), draft,
+				null, UnaryOperator.identity());
+
+		assertThat(preview.manual()).containsExactly(newer, older);
+	}
 }
