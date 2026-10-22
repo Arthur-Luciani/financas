@@ -4,6 +4,7 @@ import static dev.financas.ledger.domain.Contas.saldoInicial;
 import static dev.financas.ledger.domain.Contas.umaCategoria;
 import static dev.financas.ledger.domain.Contas.umaCorrente;
 import static dev.financas.ledger.domain.Contas.umaCorrenteDesde;
+import static dev.financas.ledger.domain.Contas.umaPoupanca;
 import static dev.financas.ledger.domain.Transacoes.A_CLASSIFICAR;
 import static dev.financas.ledger.domain.Transacoes.umFato;
 import static dev.financas.ledger.domain.Transacoes.umaPendente;
@@ -265,6 +266,19 @@ class AnchorTest {
 		assertThat(replaced.entries()).extracting(Entry::id, Entry::amount, Entry::postedOn)
 			.containsExactly(tuple(71L, valor("1269.12"), LocalDate.of(2026, 7, 28)),
 					tuple(72L, valor("-1269.12"), LocalDate.of(2026, 7, 28)));
+	}
+
+	@Test
+	void theOpeningDateLooksOnlyAtTheEntriesOfThatAccountThatAreNotRemoved() {
+		List<Transaction> txs = new ArrayList<>(august);
+		// outra conta, antes: não puxa a data da abertura
+		txs.add(umaPendente(umaPoupanca(), "-5.00", LocalDate.of(2026, 7, 1)));
+		Transaction removed = umaPendente(umFato(corrente, "-7.00", LocalDate.of(2026, 7, 2), EntryStatus.REMOVED));
+		txs.add(removed);
+
+		Transaction tx = OpeningBalance.forAnchor(corrente, anchor(31, "2134.56"), txs, opening).orElseThrow();
+
+		assertThat(tx.date()).isEqualTo(day(1));
 	}
 
 	@Test

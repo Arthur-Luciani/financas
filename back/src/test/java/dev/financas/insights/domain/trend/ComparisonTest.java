@@ -83,4 +83,42 @@ class ComparisonTest {
 		assertThat(c.average()).isEqualTo(valor("80.00"));
 		assertThat(c.diff()).isNull();
 	}
+
+	@Test
+	void theRelevanceLimitsAreInclusive() {
+		assertThat(compare(List.of(C, C), "250.00", "300.00").relevant()).as("R$ 50 e 20%").isTrue();
+		assertThat(compare(List.of(C, C), "250.00", "299.99").relevant()).as("R$ 49,99").isFalse();
+		assertThat(compare(List.of(C, C), "100.00", "150.00").relevant()).as("R$ 50 e 50%").isTrue();
+		assertThat(compare(List.of(C, C), "100.00", "149.99").relevant()).as("R$ 49,99 e 50%").isFalse();
+		assertThat(compare(List.of(C, C), "1000.00", "1199.00").relevant()).as("19,9%").isFalse();
+		assertThat(compare(List.of(C, C), "1000.00", "1200.00").relevant()).as("20%").isTrue();
+	}
+
+	@Test
+	void anAverageOfZeroWithNothingInTheLastMonthIsNotNewNorDivided() {
+		Comparison c = compare(List.of(C, C), "0.00", "0.00");
+
+		assertThat(c.change()).isNull();
+		assertThat(c.isNew()).isFalse();
+		assertThat(c.relevant()).isFalse();
+		assertThat(c.diff()).isEqualTo(valor("0.00"));
+	}
+
+	@Test
+	void aWindowWithoutMonthsHasNothing() {
+		Comparison c = Comparison.of(List.of(), List.of());
+
+		assertThat(c.last()).isNull();
+		assertThat(c.average()).isNull();
+		assertThat(c.baseMonths()).isZero();
+		assertThat(c.relevant()).isFalse();
+	}
+
+	@Test
+	void aMonthInProgressIsNeverRelevant() {
+		Comparison c = Comparison.of(List.of(valor("100.00"), valor("500.00")), List.of(C, C), true);
+
+		assertThat(c.diff()).isEqualTo(valor("400.00"));
+		assertThat(c.relevant()).isFalse();
+	}
 }

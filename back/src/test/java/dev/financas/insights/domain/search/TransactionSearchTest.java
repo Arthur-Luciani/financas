@@ -125,4 +125,21 @@ class TransactionSearchTest {
 		assertThat(search(new TransactionFilter(null, lazer.id(), null, null, null, null)).spent())
 			.isEqualTo(valor("175.00"));
 	}
+
+	@Test
+	void theThousandsSeparatorOnlyAppearsAfterTheFirstDigits() {
+		Transaction cem = umaPendente(corrente, "-100.00", DAY).classify(mercado, ClassificationSource.MANUAL);
+		TransactionSearch found = TransactionSearch.of(List.of(cem), TransactionFilter.query("100,00"), accounts,
+				Map.of());
+
+		assertThat(found.transactions()).containsExactly(cem);
+		assertThat(TransactionSearch.of(List.of(cem), TransactionFilter.query(".100,00"), accounts, Map.of())
+			.transactions()).isEmpty();
+	}
+
+	@Test
+	void theNatureFilterLeavesOutTheTransactionsOfOtherNatures() {
+		assertThat(search(new TransactionFilter(null, null, Nature.EXPENSE, null, null, null)).transactions())
+			.containsExactly(bola, show, zaffari);
+	}
 }
