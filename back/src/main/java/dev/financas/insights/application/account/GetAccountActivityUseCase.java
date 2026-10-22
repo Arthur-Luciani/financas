@@ -49,7 +49,11 @@ public class GetAccountActivityUseCase {
 			BalanceCheck lastAnchor, List<DateRange> coverage) {
 	}
 
-	/** @param date o dia dos saldos */
+	/**
+	 * Os saldos de uma data, conta a conta, e o patrimônio.
+	 *
+	 * @param date o dia dos saldos
+	 */
 	public record NetWorthView(LocalDate date, NetWorth netWorth, List<AccountSummary> accounts) {
 	}
 

@@ -9,6 +9,10 @@ public interface UpdateLauncher {
 	/** Se esta instalação tem a tarefa (o desenvolvimento e o CI não têm). */
 	boolean available();
 
-	/** @throws IllegalStateException se a tarefa não pôde ser iniciada */
+	/**
+	 * Inicia a tarefa de atualização.
+	 *
+	 * @throws IllegalStateException se a tarefa não pôde ser iniciada
+	 */
 	void launch();
 }

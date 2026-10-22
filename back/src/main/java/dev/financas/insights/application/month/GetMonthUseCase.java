@@ -33,7 +33,11 @@ public class GetMonthUseCase {
 		this.coverage = coverage;
 	}
 
-	/** @param coverage quanto do mês tem lançamentos conferidos */
+	/**
+	 * O resumo do mês com a cobertura dele.
+	 *
+	 * @param coverage quanto do mês tem lançamentos conferidos
+	 */
 	public record MonthView(MonthSummary summary, CoverageLevel coverage) {
 	}
 

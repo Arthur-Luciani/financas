@@ -22,6 +22,8 @@ public class SourceRecordsUseCase {
 	}
 
 	/**
+	 * Lista os registros de origem de um lançamento.
+	 *
 	 * @return do mais antigo ao mais novo; vazio num lançamento que não veio de uma fonte
 	 * @throws NoSuchElementException se o lançamento não existe
 	 */

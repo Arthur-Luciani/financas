@@ -31,6 +31,8 @@ public class GetHistoryUseCase {
 	}
 
 	/**
+	 * Uma página do histórico de lotes.
+	 *
 	 * @param total   quantos lotes há (até {@code upTo}, se dado)
 	 * @param newest  o lote mais novo considerado, para quem pagina fixar o {@code upTo}; nulo sem lotes
 	 * @param batches só a página

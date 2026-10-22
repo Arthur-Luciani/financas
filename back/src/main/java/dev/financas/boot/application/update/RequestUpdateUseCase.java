@@ -47,6 +47,8 @@ public class RequestUpdateUseCase {
 	}
 
 	/**
+	 * Pede a atualização para a versão dada.
+	 *
 	 * @throws IllegalStateException sem a tarefa, com uma atualização em andamento, se a versão não é
 	 *                               a nova ou se a tarefa não começou
 	 */

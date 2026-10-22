@@ -17,6 +17,8 @@ public class GetHealthUseCase {
 	}
 
 	/**
+	 * O estado da instalação, como o health responde.
+	 *
 	 * @param db a última migração aplicada ao banco, {@code null} se nenhuma
 	 * @param memoryMb a memória da JVM em uso, em MB (o que um hub do Domus lê; ADR-0025, item 11)
 	 * @param demo {@code true} só no perfil de demonstração, com dados fictícios (ADR-0024); o front mostra a faixa

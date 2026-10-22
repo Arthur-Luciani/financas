@@ -21,7 +21,11 @@ public class GetTransactionsUseCase {
 		return transactions.findExisting(id);
 	}
 
-	/** @param accountId nula = todas as contas */
+	/**
+	 * Lista as transações de um período.
+	 *
+	 * @param accountId nula = todas as contas
+	 */
 	public List<Transaction> list(LocalDate from, LocalDate to, Long accountId) {
 		if (to.isBefore(from)) {
 			throw new IllegalArgumentException("O período termina antes de começar");

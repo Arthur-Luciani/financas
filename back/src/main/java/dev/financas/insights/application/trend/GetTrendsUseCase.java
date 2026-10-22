@@ -44,6 +44,8 @@ public class GetTrendsUseCase {
 	}
 
 	/**
+	 * Monta as tendências dos últimos meses até o mês dado.
+	 *
 	 * @param to     o último mês da janela; nulo para o último mês com dado
 	 * @param months quantos meses (de 1 a {@value Trends#MAX_MONTHS})
 	 */

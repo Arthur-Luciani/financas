@@ -41,6 +41,8 @@ public class RecordTransactionUseCase {
 	}
 
 	/**
+	 * O pedido de registro de uma transação.
+	 *
 	 * @param amount           no sinal do livro: na conta corrente, negativo é saída
 	 * @param date             a data da operação; nula = a do lançamento
 	 * @param status           nulo = efetivado
@@ -53,6 +55,8 @@ public class RecordTransactionUseCase {
 	}
 
 	/**
+	 * Registra a transação e fecha o lote.
+	 *
 	 * @return a transação como ficou depois do lote (quem fecha o lote pode tê-la classificado, ou
 	 *         juntado com outra; ela mantém o id)
 	 */
