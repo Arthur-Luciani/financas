@@ -37,6 +37,8 @@ public class SearchTransactionsUseCase {
 	}
 
 	/**
+	 * O resultado de uma busca de transações, com os rótulos de cada uma.
+	 *
 	 * @param labels o nome e o favorecido resolvidos de cada transação encontrada
 	 */
 	public record Found(TransactionSearch search, Map<Long, SearchLabels> labels) {

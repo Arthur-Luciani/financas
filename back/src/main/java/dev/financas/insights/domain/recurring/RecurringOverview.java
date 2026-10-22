@@ -43,6 +43,8 @@ public record RecurringOverview(YearMonth period, List<YearMonth> months, List<R
 	}
 
 	/**
+	 * Monta a visão das recorrentes numa janela de meses.
+	 *
 	 * @param dismissedKeys os grupos que o usuário disse que não são recorrentes
 	 */
 	public static RecurringOverview of(YearMonth reference, List<YearMonth> window,

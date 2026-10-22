@@ -53,6 +53,8 @@ public final class Reconciliation {
 	}
 
 	/**
+	 * Concilia o que a fonte entregou com os lançamentos já vinculados.
+	 *
 	 * @param known   os lançamentos da conta já vinculados a registros desta conexão
 	 * @param arrived o que a fonte entregou para a conta, na janela
 	 * @param window  o intervalo consultado: só o que está nele pode ter sumido

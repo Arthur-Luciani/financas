@@ -59,6 +59,8 @@ public class SyncConnectionUseCase {
 	}
 
 	/**
+	 * Sincroniza uma conexão com a fonte.
+	 *
 	 * @param force lê as transações mesmo sem novidade na fonte ("Sincronizar agora")
 	 * @throws IllegalStateException se não há credencial ou já há uma sincronização em andamento
 	 * @throws SourceException       se a fonte falhou

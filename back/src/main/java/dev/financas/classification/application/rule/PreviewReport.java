@@ -38,6 +38,8 @@ public record PreviewReport(Long draftId, List<Change> changes, List<RuleCount> 
 	}
 
 	/**
+	 * Compara o cadastro de agora com o simulado e monta o relatório da prévia.
+	 *
 	 * @param now   o cadastro de agora (os nomes das manuais)
 	 * @param after o cadastro simulado (a prosa das regras que escondem a nova)
 	 */

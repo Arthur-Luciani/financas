@@ -37,6 +37,8 @@ public final class DatabaseBackup {
 	}
 
 	/**
+	 * Grava uma cópia do banco antes de uma mudança.
+	 *
 	 * @param label o motivo, no nome do arquivo ("antes-V2")
 	 * @return o arquivo criado
 	 */

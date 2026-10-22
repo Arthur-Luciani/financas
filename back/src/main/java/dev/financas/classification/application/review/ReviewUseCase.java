@@ -60,7 +60,11 @@ public class ReviewUseCase {
 	public record Decision(Transaction transaction, List<Long> leftTheQueue) {
 	}
 
-	/** @param month o mês da fila (pela data da operação); nulo = todos */
+	/**
+	 * Lista a fila de revisão.
+	 *
+	 * @param month o mês da fila (pela data da operação); nulo = todos
+	 */
 	public List<Item> queue(YearMonth month) {
 		Classifier classifier = reclassifier.classifier();
 		List<Transaction> pending = transactions.findAll()

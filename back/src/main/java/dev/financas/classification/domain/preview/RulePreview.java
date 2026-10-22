@@ -53,6 +53,8 @@ public final class RulePreview {
 	}
 
 	/**
+	 * O resultado da prévia de uma regra: o que muda, de onde as transações saem e quais regras elas escondem.
+	 *
 	 * @param draftId    a regra simulada ({@link #DRAFT_ID} se nova); nulo ao excluir ou mexer só no
 	 *                   favorecido
 	 * @param takenFrom  em ordem de prioridade
@@ -65,6 +67,8 @@ public final class RulePreview {
 	}
 
 	/**
+	 * Simula a mudança de uma regra e compara o cadastro de agora com o de depois.
+	 *
 	 * @param now    o cadastro de agora
 	 * @param after  o cadastro depois da mudança (com a regra simulada, se há)
 	 * @param draft  a regra criada ou editada, já com id ({@link #DRAFT_ID} se nova) e prioridade; nula

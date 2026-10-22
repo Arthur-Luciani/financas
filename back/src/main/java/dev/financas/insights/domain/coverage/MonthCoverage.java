@@ -36,6 +36,8 @@ public final class MonthCoverage {
 	}
 
 	/**
+	 * Calcula a cobertura do mês a partir das faixas cobertas de cada conta.
+	 *
 	 * @param perAccount as faixas cobertas de cada conta acompanhada
 	 * @param today      o dia de hoje (do relógio)
 	 */

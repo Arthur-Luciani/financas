@@ -40,6 +40,8 @@ public record PluggyProperties(URI baseUrl, String clientId, String clientSecret
 	}
 
 	/**
+	 * A configuração do agendador de sincronização.
+	 *
 	 * @param enabled      liga a sincronização na subida e a verificação periódica
 	 * @param interval     de quanto em quanto tempo verificar se o Pluggy atualizou (padrão: 1 h)
 	 * @param initialDelay quanto esperar depois da subida (padrão: 10 s)

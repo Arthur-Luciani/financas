@@ -21,6 +21,8 @@ public class ListAccountsUseCase {
 	}
 
 	/**
+	 * Lista as contas do plano.
+	 *
 	 * @param klass           nula = todas as classes
 	 * @param includeArchived inclui as arquivadas
 	 */

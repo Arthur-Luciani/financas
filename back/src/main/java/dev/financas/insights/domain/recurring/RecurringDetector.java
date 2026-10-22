@@ -61,6 +61,8 @@ public final class RecurringDetector {
 	}
 
 	/**
+	 * Detecta os pagamentos recorrentes entre as saídas candidatas.
+	 *
 	 * @param candidates as saídas candidatas, de qualquer mês
 	 * @param months     os meses com dado considerados, em ordem (a janela)
 	 * @return os recorrentes, do maior valor típico para o menor

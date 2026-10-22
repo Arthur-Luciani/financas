@@ -28,6 +28,8 @@ public final class RefundPairs {
 	}
 
 	/**
+	 * Procura as devoluções entre as transações que chegaram.
+	 *
 	 * @param arrived as transações em que procurar devoluções (as que acabaram de chegar)
 	 * @param all     todas, para achar a saída de cada uma
 	 */

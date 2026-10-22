@@ -32,6 +32,8 @@ public record TransactionSearch(List<Transaction> transactions, BigDecimal spent
 	}
 
 	/**
+	 * Busca as transações que passam no filtro.
+	 *
 	 * @param accounts o plano de contas (para as subcategorias)
 	 * @param labels   o nome e o favorecido resolvidos de cada transação
 	 */

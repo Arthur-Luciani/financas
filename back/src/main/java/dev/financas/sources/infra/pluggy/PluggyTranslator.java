@@ -78,7 +78,11 @@ public class PluggyTranslator {
 				text(account, "name"), null, text(account, "number"), decimal(account.path("balance")));
 	}
 
-	/** @return nulo se a transação não vira lançamento (valor zero) */
+	/**
+	 * Traduz uma transação do Pluggy para a da fonte.
+	 *
+	 * @return nulo se a transação não vira lançamento (valor zero)
+	 */
 	public SourceTransaction transaction(JsonNode tx) {
 		BigDecimal amount = decimal(tx.path("amount"));
 		if (amount == null || amount.signum() == 0) {

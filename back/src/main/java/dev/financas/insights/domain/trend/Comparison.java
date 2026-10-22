@@ -32,6 +32,8 @@ public record Comparison(BigDecimal last, BigDecimal average, int baseMonths, Bi
 	private static final BigDecimal RELEVANT_SHARE = BigDecimal.valueOf(RELEVANT_PERCENT).movePointLeft(2);
 
 	/**
+	 * Compara os meses de uma janela.
+	 *
 	 * @param values   um por mês da janela, em ordem (nulo sem cobertura)
 	 * @param coverage a cobertura de cada mês, na mesma ordem
 	 */
@@ -39,7 +41,11 @@ public record Comparison(BigDecimal last, BigDecimal average, int baseMonths, Bi
 		return of(values, coverage, false);
 	}
 
-	/** @param lastInProgress o último mês é o de hoje, ainda em andamento */
+	/**
+	 * Compara os meses de uma janela, marcando se o último ainda está em andamento.
+	 *
+	 * @param lastInProgress o último mês é o de hoje, ainda em andamento
+	 */
 	public static Comparison of(List<BigDecimal> values, List<CoverageLevel> coverage, boolean lastInProgress) {
 		if (values.size() != coverage.size()) {
 			throw new IllegalArgumentException("Um valor e uma cobertura por mês");

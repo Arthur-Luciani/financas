@@ -31,6 +31,8 @@ public class CreateAccountUseCase {
 	}
 
 	/**
+	 * O pedido de criação de uma conta.
+	 *
 	 * @param type     o tipo; ignorado com {@code parentId} (a subconta tem o tipo da mãe)
 	 * @param klass    a classe da categoria (despesa ou receita); as demais têm a classe do tipo
 	 * @param parentId a mãe, para criar uma subconta; nulo = de topo

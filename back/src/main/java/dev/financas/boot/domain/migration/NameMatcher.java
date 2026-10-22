@@ -46,6 +46,8 @@ public final class NameMatcher {
 	}
 
 	/**
+	 * O resultado do casamento das transações do app antigo com as do Cofre.
+	 *
 	 * @param matches   o lançamento de cada transação antiga que casou, pelo id dela
 	 * @param unmatched as que ficaram sem par, na ordem das transações antigas
 	 */

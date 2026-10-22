@@ -34,6 +34,8 @@ public record DemoLife(LocalDate today, LocalDate historyStart, List<Account> ac
 	}
 
 	/**
+	 * A conta que a fonte da demonstração informa.
+	 *
 	 * @param opening na conta corrente, o saldo antes do primeiro fato; nas outras, o saldo que a fonte informa
 	 */
 	public record Account(String id, AccountKind kind, String name, String number, BigDecimal opening) {
@@ -61,6 +63,8 @@ public record DemoLife(LocalDate today, LocalDate historyStart, List<Account> ac
 	}
 
 	/**
+	 * O fato (lançamento) que a fonte da demonstração entrega.
+	 *
 	 * @param amount     no sinal do livro
 	 * @param note       a mensagem que veio com o Pix
 	 * @param toClassify de propósito sem favorecido nem regra: cai em "A classificar"
@@ -91,6 +95,8 @@ public record DemoLife(LocalDate today, LocalDate historyStart, List<Account> ac
 	}
 
 	/**
+	 * O favorecido que a demonstração cadastra.
+	 *
 	 * @param names    os nomes com que a fonte o informa
 	 * @param category a categoria padrão; nula em "sou eu" e quando só as regras decidem
 	 */
@@ -98,6 +104,8 @@ public record DemoLife(LocalDate today, LocalDate historyStart, List<Account> ac
 	}
 
 	/**
+	 * A regra que a demonstração cadastra.
+	 *
 	 * @param counterpartyName o nome da contraparte, "é"
 	 * @param income           a direção: entrada, saída, ou nula = qualquer
 	 * @param amountMin        o piso do valor absoluto, ou nulo

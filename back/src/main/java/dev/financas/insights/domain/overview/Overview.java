@@ -43,6 +43,8 @@ public record Overview(List<MonthStatus> months, YearMonth lastMonth, List<Pendi
 	}
 
 	/**
+	 * Monta a visão geral do que precisa de atenção.
+	 *
 	 * @param transactions as transações (só as pendentes contam)
 	 * @param accounts     as contas acompanhadas
 	 */

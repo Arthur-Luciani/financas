@@ -34,7 +34,11 @@ public record TransactionView(long id, LocalDate date, String title, String note
 				tx.entries().stream().map(EntryView::of).toList());
 	}
 
-	/** @param amount sempre positivo */
+	/**
+	 * A natureza de uma transação e o valor dela.
+	 *
+	 * @param amount sempre positivo
+	 */
 	public record NatureView(Nature nature, BigDecimal amount) {
 	}
 

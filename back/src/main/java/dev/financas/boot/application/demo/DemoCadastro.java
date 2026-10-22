@@ -53,7 +53,11 @@ public class DemoCadastro {
 		this.editRules = editRules;
 	}
 
-	/** @return o lote e o id de cada categoria pelo nome */
+	/**
+	 * Cria as categorias da demonstração e devolve o lote e o id de cada uma.
+	 *
+	 * @return o lote e o id de cada categoria pelo nome
+	 */
 	@Transactional
 	public Recorded<Map<String, Long>> register(Registry registry) {
 		return recorder.recorded(ChangeCause.DEMO, () -> {
