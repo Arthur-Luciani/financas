@@ -12,8 +12,8 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import dev.financas.ledger.domain.balance.DateRange;
-import dev.financas.ledger.domain.transaction.EntryStatus;
 import dev.financas.ledger.domain.transaction.Channel;
+import dev.financas.ledger.domain.transaction.EntryStatus;
 
 /** A âncora do retrato e a janela da sincronização. */
 class SnapshotTest {

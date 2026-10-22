@@ -101,13 +101,14 @@ class ReleaseSelectionTest {
 	}
 
 	@Test
-	void aReleaseIsPendingOnlyWhenItIsAboveTheCurrentOne() {
-		Release noInstaller = new Release("v1.2.0", false, false, "", Set.of("app.jar"));
-		Release newer = new Release("v1.3.0", false, false, "", Set.of("app.jar"));
+	void aReleaseIsPendingOnlyWhenItIsAboveTheCurrentOneAndStillHasNoInstaller() {
+		Release sameVersion = new Release("v1.2.0", false, false, "", Set.of("app.jar"));
+		Release newerWithoutInstaller = new Release("v1.3.0", false, false, "", Set.of("app.jar"));
 		AppVersion current = AppVersion.parse("1.2.0");
 
-		assertThat(SELECTION.pending(current, List.of(noInstaller))).isFalse();
-		assertThat(SELECTION.pending(current, List.of(newer))).isTrue();
+		assertThat(SELECTION.pending(current, List.of(sameVersion))).isFalse();
+		assertThat(SELECTION.pending(current, List.of(newerWithoutInstaller))).isTrue();
+		assertThat(SELECTION.pending(current, List.of(release("v1.3.0")))).as("já tem o instalador").isFalse();
 		assertThat(SELECTION.pending(current, List.of())).isFalse();
 	}
 }
