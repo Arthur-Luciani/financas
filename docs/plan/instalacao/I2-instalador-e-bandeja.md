@@ -267,7 +267,6 @@ atalho da demo (vem com a D1 do ADR-0024).
   `setup.ps1` da I1 só funcionava por `&` (os atalhos); o Inno chama por `-File`. Corrigido (o padrão do
   `-Manifest` é resolvido no corpo).
 - `[IO.File]::Exists` não lança em acesso negado (devolve `false`); o `Test-Path -ErrorAction Stop` lança.
-- O prettier do front não tem configuração: rodar reformata arquivos inteiros. Não rodar.
 - `Set-Content -Encoding UTF8` do 5.1 grava BOM (ruim num `.md`).
 - O `tailscale up` sem flags é recusado quando as preferências não são as padrão (no PC: `RouteAll`).
 - **O ensaio paralelo derrubou a instalação real** (antes do #50), por três bugs em cadeia: (1) o XML do

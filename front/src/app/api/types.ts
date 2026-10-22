@@ -10,16 +10,7 @@
 export type AccountClass = 'ASSET' | 'LIABILITY' | 'EXPENSE' | 'INCOME' | 'EQUITY';
 
 export type AccountType =
-  | 'CHECKING'
-  | 'SAVINGS'
-  | 'PAYMENT'
-  | 'INVESTMENT'
-  | 'CASH'
-  | 'OWN_UNTRACKED'
-  | 'CREDIT_CARD'
-  | 'LOAN'
-  | 'CATEGORY'
-  | 'SYSTEM';
+  'CHECKING' | 'SAVINGS' | 'PAYMENT' | 'INVESTMENT' | 'CASH' | 'OWN_UNTRACKED' | 'CREDIT_CARD' | 'LOAN' | 'CATEGORY' | 'SYSTEM';
 
 /** As contas de sistema: "A classificar", "Saldo inicial", "Contas próprias…", "Receitas", "Rendimentos". */
 export type SystemAccount = 'SUSPENSE' | 'OPENING_BALANCE' | 'OWN_UNTRACKED' | 'INCOME' | 'YIELD';
@@ -68,18 +59,7 @@ export interface Anchor {
 
 export type Nature = 'EXPENSE' | 'INCOME' | 'TRANSFER' | 'DEBT_PAYMENT' | 'REFUND' | 'REVERSAL' | 'ADJUSTMENT' | 'PENDING';
 
-export type Channel =
-  | 'PIX'
-  | 'TED'
-  | 'BOLETO'
-  | 'DEBIT'
-  | 'CREDIT'
-  | 'FEE'
-  | 'YIELD'
-  | 'WITHDRAWAL'
-  | 'DEPOSIT'
-  | 'REVERSAL'
-  | 'OTHER';
+export type Channel = 'PIX' | 'TED' | 'BOLETO' | 'DEBIT' | 'CREDIT' | 'FEE' | 'YIELD' | 'WITHDRAWAL' | 'DEPOSIT' | 'REVERSAL' | 'OTHER';
 
 export type EntryStatus = 'PENDING' | 'POSTED' | 'REMOVED';
 
@@ -138,17 +118,7 @@ export interface TransactionChange {
 
 // ---------------------------------------------------------------- Histórico
 
-export type ChangeCause =
-  | 'TRANSACTION'
-  | 'ACCOUNTS'
-  | 'REVIEW'
-  | 'RULES'
-  | 'PAYEES'
-  | 'ANCHOR'
-  | 'SYNC'
-  | 'MIGRATION'
-  | 'DEMO'
-  | 'UNDO';
+export type ChangeCause = 'TRANSACTION' | 'ACCOUNTS' | 'REVIEW' | 'RULES' | 'PAYEES' | 'ANCHOR' | 'SYNC' | 'MIGRATION' | 'DEMO' | 'UNDO';
 
 export interface Batch {
   id: number;

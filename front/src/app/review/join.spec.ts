@@ -19,7 +19,11 @@ describe('sugestão de junção', () => {
   });
 
   it('as do mês: alguma das duas transações no mês', () => {
-    const list = [suggestion('TRANSFER'), suggestion('REVERSAL', '2026-07-30', '2026-08-02'), suggestion('ARRIVED', '2026-06-01', '2026-06-02')];
+    const list = [
+      suggestion('TRANSFER'),
+      suggestion('REVERSAL', '2026-07-30', '2026-08-02'),
+      suggestion('ARRIVED', '2026-06-01', '2026-06-02'),
+    ];
 
     expect(suggestionsIn(list, '2026-08').map((s) => s.kind)).toEqual(['TRANSFER', 'REVERSAL']);
     expect(suggestionsIn(list, null)).toHaveLength(3);

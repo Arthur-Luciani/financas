@@ -54,22 +54,20 @@ export function todoItems(overview: Overview, connections: Connection[], current
     count: 0,
     route: ['/inicio', d.accountId],
   }));
-  const problems: TodoItem[] = connections
-    .filter(hasProblem)
-    .map((c) => ({
-      kind: 'connection',
-      key: 'connection-' + c.id,
-      label:
-        c.status === 'LOGIN_ERROR'
-          ? 'Conexão com erro de login'
-          : c.status === 'OUTDATED'
-            ? 'Conexão desatualizada'
-            : 'Conexão sem credencial',
-      title: c.statusDetail ?? '',
-      count: 0,
-      route: ['/sistema'],
-      fragment: 'conexao',
-    }));
+  const problems: TodoItem[] = connections.filter(hasProblem).map((c) => ({
+    kind: 'connection',
+    key: 'connection-' + c.id,
+    label:
+      c.status === 'LOGIN_ERROR'
+        ? 'Conexão com erro de login'
+        : c.status === 'OUTDATED'
+          ? 'Conexão desatualizada'
+          : 'Conexão sem credencial',
+    title: c.statusDetail ?? '',
+    count: 0,
+    route: ['/sistema'],
+    fragment: 'conexao',
+  }));
   // a fonte parada sem outro problema na conexão (um erro de login já explica a falta de dados)
   const problemIds = new Set(connections.filter(hasProblem).map((c) => c.id));
   const stopped: TodoItem[] = connections

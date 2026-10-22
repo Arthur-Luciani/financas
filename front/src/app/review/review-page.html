@@ -4,8 +4,8 @@
     <div class="spacer"></div>
     <app-privacy-toggle />
     @if (total() > 0) {
-      <div class="progress-text"><strong>{{ reviewedCount() }} de {{ total() }}</strong>&nbsp;<span>revisados</span></div>
-      <div class="bar"><div class="bar-fill" [style.width.%]="progress()"></div></div>
+    <div class="progress-text"><strong>{{ reviewedCount() }} de {{ total() }}</strong>&nbsp;<span>revisados</span></div>
+    <div class="bar"><div class="bar-fill" [style.width.%]="progress()"></div></div>
     }
   </div>
 </div>
@@ -17,252 +17,204 @@
   </div>
 
   @for (j of joins(); track j.signature) {
-    <div class="join card" animate.enter="anim-fade-in">
-      <div class="join-question">{{ joinQuestion(j.kind) }}</div>
-      @for (t of [j.first, j.second]; track t.id) {
-        <div class="join-leg">
-          <span>{{ dayMonth(t.date) }} · {{ accounts.label(t.entries[0].accountId) }} · {{ t.entries[0].counterparty?.name ?? t.entries[0].description }}</span>
-          <app-money [value]="amountOf(t)" inflowSign tone="inflow" currency />
-        </div>
-      }
-      <div class="join-actions">
-        <button class="btn btn-small" [disabled]="busy()" (click)="join(j)">Juntar</button>
-        <button class="link-btn muted" (click)="dismissJoin(j)">Não é a mesma coisa</button>
-      </div>
+  <div class="join card" animate.enter="anim-fade-in">
+    <div class="join-question">{{ joinQuestion(j.kind) }}</div>
+    @for (t of [j.first, j.second]; track t.id) {
+    <div class="join-leg">
+      <span
+        >{{ dayMonth(t.date) }} · {{ accounts.label(t.entries[0].accountId) }} · {{ t.entries[0].counterparty?.name ??
+        t.entries[0].description }}</span
+      >
+      <app-money [value]="amountOf(t)" inflowSign tone="inflow" currency />
     </div>
-  }
-
-  @if (feedback(); as fb) {
-    <div class="feedback" animate.enter="anim-drop-in">
-      <span class="check">✓</span>
-      <div class="feedback-text">
-        <strong>{{ fb.title }}</strong> <span class="feedback-detail">{{ fb.detail }}</span>
-      </div>
-      @if (canUndo()) {
-        <button class="link-btn" (click)="undo()">Desfazer <kbd>Z</kbd></button>
-      }
+    }
+    <div class="join-actions">
+      <button class="btn btn-small" [disabled]="busy()" (click)="join(j)">Juntar</button>
+      <button class="link-btn muted" (click)="dismissJoin(j)">Não é a mesma coisa</button>
     </div>
-  }
-
-  @if (loading()) {
-    <app-skeleton kind="card" />
-  } @else if (current(); as cur) {
-    @for (item of [cur]; track item.transaction.id) {
-    <div class="current" [class.busy]="busy()" animate.enter="anim-card-in">
-      <div class="current-head">
-        <div class="current-info">
-          <div class="muted">
-            {{ dayMonth(item.transaction.date) }}
-            @if (channel(item)) {
-              · {{ channel(item) }}
-            }
-            @if (shownName().trim() !== reported(item)) {
-              · {{ reported(item) }}
-            }
-          </div>
-          <input
-            #titleInput
-            class="current-payee name-input"
-            aria-label="Nome da transação"
-            title="Dê um nome a esta transação (T)"
-            [attr.maxlength]="maxTitle"
-            [placeholder]="reported(item)"
-            [value]="shownName()"
-            (input)="titleDraft.set($any($event.target).value)"
-            (keydown.enter)="titleInput.blur()"
-            (keydown.escape)="titleDraft.set(null); titleInput.blur()"
-          />
-          @if (item.transaction.note) {
-            <app-tag class="note" tone="note" size="large">📝 {{ item.transaction.note }}</app-tag>
-          }
-          <div class="tags">
-            @if (sameCount() > 0 && remember()) {
-              <app-tag tone="outline" size="large">+{{ sameCount() }} iguais na fila · saem juntas</app-tag>
-            }
-            @if (item.statusPending) {
-              <app-tag tone="pending" size="large">Pendente no banco</app-tag>
-            }
-            @if (!item.remember && canRemember()) {
-              <app-tag tone="outline" size="large">Pessoa ou nome genérico</app-tag>
-            }
-          </div>
+  </div>
+  } @if (feedback(); as fb) {
+  <div class="feedback" animate.enter="anim-drop-in">
+    <span class="check">✓</span>
+    <div class="feedback-text"><strong>{{ fb.title }}</strong> <span class="feedback-detail">{{ fb.detail }}</span></div>
+    @if (canUndo()) {
+    <button class="link-btn" (click)="undo()">Desfazer <kbd>Z</kbd></button>
+    }
+  </div>
+  } @if (loading()) {
+  <app-skeleton kind="card" />
+  } @else if (current(); as cur) { @for (item of [cur]; track item.transaction.id) {
+  <div class="current" [class.busy]="busy()" animate.enter="anim-card-in">
+    <div class="current-head">
+      <div class="current-info">
+        <div class="muted">
+          {{ dayMonth(item.transaction.date) }} @if (channel(item)) { · {{ channel(item) }} } @if (shownName().trim() !== reported(item)) {
+          · {{ reported(item) }} }
         </div>
-        <app-money class="current-value" [value]="amountOf(item.transaction)" currency inflowSign tone="inflow" />
-      </div>
-
-      @if (parent(); as p) {
-        <div class="step2-head">
-          <button class="link-btn back-step" (click)="parent.set(null)">← Categorias</button>
-          <span>›</span>
-          <strong>{{ p.account.name }}</strong>
-        </div>
-        <div class="chips">
-          @for (c of p.children; track c.id; let i = $index) {
-            <button class="chip" (click)="choose(c)" [disabled]="busy()">
-              <span>{{ c.name }}</span>
-              @if (i < 9) {
-                <kbd>{{ i + 1 }}</kbd>
-              }
-            </button>
-          }
-          <button class="chip" (click)="choose(p.account)" [disabled]="busy()">
-            <span>Só {{ p.account.name }}</span>
-            <kbd>0</kbd>
-          </button>
-          @if (!creating()) {
-            <button class="chip chip-new" (click)="openCreate()">
-              <span>+ Nova subcategoria</span>
-              <kbd>N</kbd>
-            </button>
-          }
-        </div>
-      } @else {
-        <div class="chips">
-          @for (p of primary(); track p.node.account.id) {
-            <button class="chip" (click)="pick(p.node)" [disabled]="busy()">
-              <span>
-                {{ p.node.account.name }}
-                @if (p.node.children.length > 0) {
-                  <span class="has-subs">›</span>
-                }
-              </span>
-              @if (p.key) {
-                <kbd>{{ p.key }}</kbd>
-              }
-            </button>
-          }
-          @if (!creating()) {
-            <button class="chip chip-new" (click)="openCreate()">
-              <span>+ Nova categoria</span>
-              <kbd>N</kbd>
-            </button>
-          }
-        </div>
-      }
-
-      @if (!parent()) {
-        @for (g of groups().slice(1); track g.title) {
-          @if (g.nodes.length > 0) {
-            <div class="other-group">
-              <span class="other-title">{{ g.title }}</span>
-              @for (n of g.nodes; track n.account.id) {
-                <button class="chip chip-small" (click)="pick(n)" [disabled]="busy()">
-                  {{ n.account.name }}
-                  @if (n.children.length > 0) {
-                    <span class="has-subs">›</span>
-                  }
-                </button>
-              }
-            </div>
-          }
+        <input
+          #titleInput
+          class="current-payee name-input"
+          aria-label="Nome da transação"
+          title="Dê um nome a esta transação (T)"
+          [attr.maxlength]="maxTitle"
+          [placeholder]="reported(item)"
+          [value]="shownName()"
+          (input)="titleDraft.set($any($event.target).value)"
+          (keydown.enter)="titleInput.blur()"
+          (keydown.escape)="titleDraft.set(null); titleInput.blur()"
+        />
+        @if (item.transaction.note) {
+        <app-tag class="note" tone="note" size="large">📝 {{ item.transaction.note }}</app-tag>
         }
-      }
-
-      @if (creating()) {
-        <form class="create" (submit)="$event.preventDefault(); submitCreate(newName.value)">
-          <input
-            #newName
-            class="input create-input"
-            maxlength="40"
-            [placeholder]="parent() ? 'Nova subcategoria de ' + parent()!.account.name : 'Nome da nova categoria'"
-          />
-          <button class="btn btn-small" type="submit" [disabled]="busy()">Criar e usar</button>
-          <button class="link-btn" type="button" (click)="cancelCreate()">Cancelar</button>
-          @if (createError(); as err) {
-            <span class="create-error">{{ err }}</span>
+        <div class="tags">
+          @if (sameCount() > 0 && remember()) {
+          <app-tag tone="outline" size="large">+{{ sameCount() }} iguais na fila · saem juntas</app-tag>
+          } @if (item.statusPending) {
+          <app-tag tone="pending" size="large">Pendente no banco</app-tag>
+          } @if (!item.remember && canRemember()) {
+          <app-tag tone="outline" size="large">Pessoa ou nome genérico</app-tag>
           }
-        </form>
-      }
-
-      @if (suggestion(); as sg) {
-        <div class="suggestion" animate.enter="anim-fade-in">
-          <span class="suggestion-text">{{ sg.text }}</span>
-          <button class="link-btn" (click)="openSuggestion()">Criar regra</button>
-          <button class="link-btn muted" (click)="dismissSuggestion()">Não sugerir</button>
-        </div>
-      }
-
-      <div class="options">
-        <div class="toggles">
-          @if (canRemember()) {
-            <button class="toggle" [class.on]="remember()" (click)="toggleRemember()" title="L alterna: não lembrar, para o favorecido, quando for este valor">
-              <span class="checkbox">{{ remember() ? '✓' : '' }}</span>
-              @switch (rememberMode()) {
-                @case ('payee') {
-                  Lembrar para {{ item.payeeName ?? item.name }}
-                }
-                @case ('amount') {
-                  Lembrar quando for {{ brl(amountOf(item.transaction)) }}
-                }
-                @default {
-                  Lembrar
-                }
-              }
-              <kbd>L</kbd>
-            </button>
-          }
-          <button class="toggle" (click)="focusTitle()">
-            ✎ Dar um nome
-            <kbd>T</kbd>
-          </button>
-          <button class="toggle extra" [class.on]="extraordinary()" (click)="extraordinary.set(!extraordinary())">
-            <span class="checkbox">{{ extraordinary() ? '✓' : '' }}</span>
-            Fora da rotina
-            <kbd>E</kbd>
-          </button>
-        </div>
-        <div class="hint">
-          @if (rememberMode() === 'payee') {
-            Vou lembrar: nos próximos meses, {{ item.payeeName ?? item.name }} já vem classificado.
-            @if (titleEdited()) {
-              O favorecido passa a ter este nome.
-            }
-          } @else if (rememberMode() === 'amount') {
-            Vou lembrar só quando for {{ brl(amountOf(item.transaction)) }} para {{ item.payeeName ?? item.name }}{{ titleEdited() ? ', com este nome' : '' }};
-            outros valores continuam vindo para a revisão.
-          } @else if (!item.remember && canRemember()) {
-            Parece uma pessoa ou um nome genérico: classifico só este item. O nome vale só para ele.
-          } @else {
-            Só este item, sem lembrar. O nome vale só para ele.
-          }
-          Fora da rotina = gasto grande e pontual, que sai do dia a dia.
         </div>
       </div>
+      <app-money class="current-value" [value]="amountOf(item.transaction)" currency inflowSign tone="inflow" />
     </div>
 
+    @if (parent(); as p) {
+    <div class="step2-head">
+      <button class="link-btn back-step" (click)="parent.set(null)">← Categorias</button>
+      <span>›</span>
+      <strong>{{ p.account.name }}</strong>
+    </div>
+    <div class="chips">
+      @for (c of p.children; track c.id; let i = $index) {
+      <button class="chip" (click)="choose(c)" [disabled]="busy()">
+        <span>{{ c.name }}</span>
+        @if (i < 9) {
+        <kbd>{{ i + 1 }}</kbd>
+        }
+      </button>
+      }
+      <button class="chip" (click)="choose(p.account)" [disabled]="busy()">
+        <span>Só {{ p.account.name }}</span>
+        <kbd>0</kbd>
+      </button>
+      @if (!creating()) {
+      <button class="chip chip-new" (click)="openCreate()">
+        <span>+ Nova subcategoria</span>
+        <kbd>N</kbd>
+      </button>
+      }
+    </div>
+    } @else {
+    <div class="chips">
+      @for (p of primary(); track p.node.account.id) {
+      <button class="chip" (click)="pick(p.node)" [disabled]="busy()">
+        <span>
+          {{ p.node.account.name }} @if (p.node.children.length > 0) {
+          <span class="has-subs">›</span>
+          }
+        </span>
+        @if (p.key) {
+        <kbd>{{ p.key }}</kbd>
+        }
+      </button>
+      } @if (!creating()) {
+      <button class="chip chip-new" (click)="openCreate()">
+        <span>+ Nova categoria</span>
+        <kbd>N</kbd>
+      </button>
+      }
+    </div>
+    } @if (!parent()) { @for (g of groups().slice(1); track g.title) { @if (g.nodes.length > 0) {
+    <div class="other-group">
+      <span class="other-title">{{ g.title }}</span>
+      @for (n of g.nodes; track n.account.id) {
+      <button class="chip chip-small" (click)="pick(n)" [disabled]="busy()">
+        {{ n.account.name }} @if (n.children.length > 0) {
+        <span class="has-subs">›</span>
+        }
+      </button>
+      }
+    </div>
+    } } } @if (creating()) {
+    <form class="create" (submit)="$event.preventDefault(); submitCreate(newName.value)">
+      <input
+        #newName
+        class="input create-input"
+        maxlength="40"
+        [placeholder]="parent() ? 'Nova subcategoria de ' + parent()!.account.name : 'Nome da nova categoria'"
+      />
+      <button class="btn btn-small" type="submit" [disabled]="busy()">Criar e usar</button>
+      <button class="link-btn" type="button" (click)="cancelCreate()">Cancelar</button>
+      @if (createError(); as err) {
+      <span class="create-error">{{ err }}</span>
+      }
+    </form>
+    } @if (suggestion(); as sg) {
+    <div class="suggestion" animate.enter="anim-fade-in">
+      <span class="suggestion-text">{{ sg.text }}</span>
+      <button class="link-btn" (click)="openSuggestion()">Criar regra</button>
+      <button class="link-btn muted" (click)="dismissSuggestion()">Não sugerir</button>
+    </div>
     }
 
-    @if (upcoming().length > 0) {
-      <div class="upcoming">
-        <div class="section-title upcoming-title">Na fila · {{ upcoming().length }}</div>
-        @for (u of upcoming(); track u.transaction.id) {
-          <div class="list-row row" [class.dim]="isSameAsCurrent(u)">
-            <span class="cell-date">{{ dayMonth(u.transaction.date) }}</span>
-            <span class="row-desc ellipsis">
-              @if (channel(u)) {
-                {{ channel(u) }} ·
-              }
-              {{ u.name }}
-              @if (u.name !== reported(u)) {
-                <span class="orig-name">{{ reported(u) }}</span>
-              }
-              @if (u.transaction.note) {
-                <app-tag class="row-note" tone="note">📝 {{ u.transaction.note }}</app-tag>
-              }
-            </span>
-            <app-money class="row-value" [value]="amountOf(u.transaction)" inflowSign tone="inflow" />
-          </div>
+    <div class="options">
+      <div class="toggles">
+        @if (canRemember()) {
+        <button
+          class="toggle"
+          [class.on]="remember()"
+          (click)="toggleRemember()"
+          title="L alterna: não lembrar, para o favorecido, quando for este valor"
+        >
+          <span class="checkbox">{{ remember() ? '✓' : '' }}</span>
+          @switch (rememberMode()) { @case ('payee') { Lembrar para {{ item.payeeName ?? item.name }} } @case ('amount') { Lembrar quando
+          for {{ brl(amountOf(item.transaction)) }} } @default { Lembrar } }
+          <kbd>L</kbd>
+        </button>
         }
+        <button class="toggle" (click)="focusTitle()">
+          ✎ Dar um nome
+          <kbd>T</kbd>
+        </button>
+        <button class="toggle extra" [class.on]="extraordinary()" (click)="extraordinary.set(!extraordinary())">
+          <span class="checkbox">{{ extraordinary() ? '✓' : '' }}</span>
+          Fora da rotina
+          <kbd>E</kbd>
+        </button>
       </div>
+      <div class="hint">
+        @if (rememberMode() === 'payee') { Vou lembrar: nos próximos meses, {{ item.payeeName ?? item.name }} já vem classificado. @if
+        (titleEdited()) { O favorecido passa a ter este nome. } } @else if (rememberMode() === 'amount') { Vou lembrar só quando for {{
+        brl(amountOf(item.transaction)) }} para {{ item.payeeName ?? item.name }}{{ titleEdited() ? ', com este nome' : '' }}; outros
+        valores continuam vindo para a revisão. } @else if (!item.remember && canRemember()) { Parece uma pessoa ou um nome genérico:
+        classifico só este item. O nome vale só para ele. } @else { Só este item, sem lembrar. O nome vale só para ele. } Fora da rotina =
+        gasto grande e pontual, que sai do dia a dia.
+      </div>
+    </div>
+  </div>
+
+  } @if (upcoming().length > 0) {
+  <div class="upcoming">
+    <div class="section-title upcoming-title">Na fila · {{ upcoming().length }}</div>
+    @for (u of upcoming(); track u.transaction.id) {
+    <div class="list-row row" [class.dim]="isSameAsCurrent(u)">
+      <span class="cell-date">{{ dayMonth(u.transaction.date) }}</span>
+      <span class="row-desc ellipsis">
+        @if (channel(u)) { {{ channel(u) }} · } {{ u.name }} @if (u.name !== reported(u)) {
+        <span class="orig-name">{{ reported(u) }}</span>
+        } @if (u.transaction.note) {
+        <app-tag class="row-note" tone="note">📝 {{ u.transaction.note }}</app-tag>
+        }
+      </span>
+      <app-money class="row-value" [value]="amountOf(u.transaction)" inflowSign tone="inflow" />
+    </div>
     }
-  } @else {
-    <app-empty-state title="Tudo revisado.">
-      @if (reviewedCount() > 0) {
-        {{ reviewedCount() }} transações classificadas.
-      } @else {
-        Nada pendente em {{ monthLabel() }}.
-      }
-      <button emptyActions class="btn btn-accent" (click)="back()">Ver {{ monthLabel() }} completo →</button>
-    </app-empty-state>
+  </div>
+  } } @else {
+  <app-empty-state title="Tudo revisado.">
+    @if (reviewedCount() > 0) { {{ reviewedCount() }} transações classificadas. } @else { Nada pendente em {{ monthLabel() }}. }
+    <button emptyActions class="btn btn-accent" (click)="back()">Ver {{ monthLabel() }} completo →</button>
+  </app-empty-state>
   }
 </div>

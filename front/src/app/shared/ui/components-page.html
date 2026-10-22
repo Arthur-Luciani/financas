@@ -9,11 +9,11 @@
     <div class="section-title">Cores</div>
     <div class="swatches">
       @for (c of colors; track c[0]) {
-        <div class="swatch">
-          <span class="chip-color" [style.background]="'var(' + c[0] + ')'"></span>
-          <span class="swatch-name">{{ c[1] }}</span>
-          <code>{{ c[0] }}</code>
-        </div>
+      <div class="swatch">
+        <span class="chip-color" [style.background]="'var(' + c[0] + ')'"></span>
+        <span class="swatch-name">{{ c[1] }}</span>
+        <code>{{ c[0] }}</code>
+      </div>
       }
     </div>
   </section>
@@ -70,7 +70,9 @@
       <div class="row-wrap">
         <input class="input" placeholder="Nome" />
         <input class="input small" placeholder="pequeno" />
-        <select class="select small"><option>Saída</option></select>
+        <select class="select small">
+          <option>Saída</option>
+        </select>
       </div>
       <app-chips [options]="chipOptions" [(value)]="chip" />
       <div class="row-wrap">
@@ -105,7 +107,7 @@
     <div class="section-title">Etiquetas · app-tag</div>
     <div class="card row-wrap">
       @for (t of tones; track t.tone) {
-        <app-tag [tone]="t.tone">{{ t.label }}</app-tag>
+      <app-tag [tone]="t.tone">{{ t.label }}</app-tag>
       }
       <app-tag tone="ok" size="large">Saldos conferidos ✓</app-tag>
     </div>

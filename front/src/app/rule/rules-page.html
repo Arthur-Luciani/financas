@@ -11,36 +11,32 @@
   </div>
 
   @if (!loading()) {
-    <div class="total">{{ rows().length }} {{ rows().length === 1 ? 'regra' : 'regras' }}</div>
+  <div class="total">{{ rows().length }} {{ rows().length === 1 ? 'regra' : 'regras' }}</div>
   }
 
   <div class="card list">
     @if (loading()) {
-      <app-skeleton [rows]="6" />
+    <app-skeleton [rows]="6" />
     } @else {
-      <app-rule-list
-        [rules]="pageRows()"
-        [group]="rows()"
-        [order]="order()"
-        [payees]="payees()"
-        [positions]="true"
-        [reorderable]="reorderable()"
-        [(draft)]="draft"
-        (saved)="finish($event)"
-      />
-      @if (rows().length === 0 && draft() === null) {
-        <app-empty-state size="small">
-          @if (entries().length === 0) {
-            Nenhuma regra ainda. Para eu aprender, abra uma transação e escolha “Sempre para…”, ou crie aqui.
-          } @else {
-            Nada encontrado.
-          }
-        </app-empty-state>
-      }
-    }
+    <app-rule-list
+      [rules]="pageRows()"
+      [group]="rows()"
+      [order]="order()"
+      [payees]="payees()"
+      [positions]="true"
+      [reorderable]="reorderable()"
+      [(draft)]="draft"
+      (saved)="finish($event)"
+    />
+    @if (rows().length === 0 && draft() === null) {
+    <app-empty-state size="small">
+      @if (entries().length === 0) { Nenhuma regra ainda. Para eu aprender, abra uma transação e escolha “Sempre para…”, ou crie aqui. }
+      @else { Nada encontrado. }
+    </app-empty-state>
+    } }
   </div>
   @if (!loading()) {
-    <app-pagination [total]="rows().length" [page]="page()" (pageChange)="goTo($event)" />
+  <app-pagination [total]="rows().length" [page]="page()" (pageChange)="goTo($event)" />
   }
   <p class="hint">Para criar, abra uma transação; aqui é para ver a ordem inteira e consertar.</p>
 </div>

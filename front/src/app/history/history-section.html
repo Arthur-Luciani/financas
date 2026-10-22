@@ -1,35 +1,36 @@
 <p class="lead">
-  Tudo o que mudou, uma ação por vez: as suas, as que eu fiz sozinho e o que chegou do banco; o que veio do banco não se
-  desfaz.
+  Tudo o que mudou, uma ação por vez: as suas, as que eu fiz sozinho e o que chegou do banco; o que veio do banco não se desfaz.
 </p>
 
 @if (loading()) {
-  <div class="card list"><app-skeleton [rows]="5" /></div>
+<div class="card list"><app-skeleton [rows]="5" /></div>
 } @else if (batches().length === 0) {
-  <app-empty-state title="Nada registrado ainda">As ações aparecem aqui conforme você revisa, corrige e sincroniza; as de uma transação, também na sidebar dela.</app-empty-state>
+<app-empty-state title="Nada registrado ainda"
+  >As ações aparecem aqui conforme você revisa, corrige e sincroniza; as de uma transação, também na sidebar dela.</app-empty-state
+>
 } @else {
-  <div class="total">{{ total() }} {{ total() === 1 ? 'lote' : 'lotes' }}</div>
-  @for (g of days(); track g.day) {
-    <section>
-      <div class="section-title day">{{ g.day }}</div>
-      <div class="card list">
-        @for (b of g.items; track b.id) {
-          <div class="list-row batch">
-            <span class="cell-date">{{ time(b.at) }}</span>
-            <app-tag class="cause" [tone]="causeTone(b)">{{ causeLabel(b) }}</app-tag>
-            <span class="ellipsis">{{ mask(b.summary) }}</span>
-            <span class="counts">{{ counts(b) }}</span>
-            @if (b.undoneBy !== null) {
-              <span class="undone">desfeito</span>
-            } @else if (canUndo(b)) {
-              <button class="btn btn-ghost btn-small undo" (click)="undo(b)">{{ undoLabel(b) }}</button>
-            } @else {
-              <span class="undone">do banco</span>
-            }
-          </div>
-        }
-      </div>
-    </section>
-  }
-  <app-pagination [total]="total()" [page]="page()" (pageChange)="goTo($event)" />
+<div class="total">{{ total() }} {{ total() === 1 ? 'lote' : 'lotes' }}</div>
+@for (g of days(); track g.day) {
+<section>
+  <div class="section-title day">{{ g.day }}</div>
+  <div class="card list">
+    @for (b of g.items; track b.id) {
+    <div class="list-row batch">
+      <span class="cell-date">{{ time(b.at) }}</span>
+      <app-tag class="cause" [tone]="causeTone(b)">{{ causeLabel(b) }}</app-tag>
+      <span class="ellipsis">{{ mask(b.summary) }}</span>
+      <span class="counts">{{ counts(b) }}</span>
+      @if (b.undoneBy !== null) {
+      <span class="undone">desfeito</span>
+      } @else if (canUndo(b)) {
+      <button class="btn btn-ghost btn-small undo" (click)="undo(b)">{{ undoLabel(b) }}</button>
+      } @else {
+      <span class="undone">do banco</span>
+      }
+    </div>
+    }
+  </div>
+</section>
+}
+<app-pagination [total]="total()" [page]="page()" (pageChange)="goTo($event)" />
 }

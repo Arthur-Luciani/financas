@@ -2,7 +2,17 @@ import { Batch } from '../api/types';
 import { causeLabel, causeTone, canUndo } from './history';
 
 function batch(over: Partial<Batch> = {}): Batch {
-  return { id: 1, at: '2026-10-10T12:00:00Z', cause: 'TRANSACTION', summary: '', changeCount: 1, undoes: null, undoneBy: null, undoable: true, ...over };
+  return {
+    id: 1,
+    at: '2026-10-10T12:00:00Z',
+    cause: 'TRANSACTION',
+    summary: '',
+    changeCount: 1,
+    undoes: null,
+    undoneBy: null,
+    undoable: true,
+    ...over,
+  };
 }
 
 describe('histórico', () => {

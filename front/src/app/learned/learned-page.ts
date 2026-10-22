@@ -274,10 +274,7 @@ export class LearnedPage {
       defaultAccountId: d.accountId === '' ? null : Number(d.accountId),
       self: d.self,
     };
-    this.run(
-      this.idFor(e).pipe(switchMap((id) => this.api.updatePayee(id, changes))),
-      `Favorecido salvo: ${changes.nickname ?? e.name}`,
-    );
+    this.run(this.idFor(e).pipe(switchMap((id) => this.api.updatePayee(id, changes))), `Favorecido salvo: ${changes.nickname ?? e.name}`);
   }
 
   /** Junta nesta linha o outro favorecido (ou o nome sem cadastro). */
