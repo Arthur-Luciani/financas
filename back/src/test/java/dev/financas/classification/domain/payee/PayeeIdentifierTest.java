@@ -59,4 +59,19 @@ class PayeeIdentifierTest {
 			.isEmpty();
 		assertThat(PayeeIdentifier.of(null)).isEmpty();
 	}
+
+	@Test
+	void ofListsTheDocumentThenTheAccountThenTheNameAndSkipsWhatIsMissing() {
+		ReportedCounterparty all = new ReportedCounterparty("Beltrano Augusto", "123.456.789-01", PersonType.INDIVIDUAL,
+				new CounterpartyAccount("033", "0001", "12345-6"));
+
+		assertThat(PayeeIdentifier.of(all)).extracting(PayeeIdentifier::kind)
+			.containsExactly(Kind.DOCUMENT, Kind.ACCOUNT, Kind.NAME);
+		assertThat(PayeeIdentifier.of(new ReportedCounterparty("Beltrano", null, null, null)))
+			.extracting(PayeeIdentifier::kind)
+			.containsExactly(Kind.NAME);
+		assertThat(PayeeIdentifier.of(new ReportedCounterparty("Beltrano", "--", null,
+				new CounterpartyAccount("33", "1", null)))).extracting(PayeeIdentifier::kind).containsExactly(Kind.NAME);
+		assertThat(PayeeIdentifier.of(null)).isEmpty();
+	}
 }

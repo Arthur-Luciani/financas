@@ -56,4 +56,28 @@ class CounterpartyNamesTest {
 		assertThat(CounterpartyNames.truncationOf("ROSANA APARECIDA DIAS LIMA", "ROSANA APARECIDA DIAS LIMA"))
 			.isFalse();
 	}
+
+	@Test
+	void aPersonHasBetweenTwoAndSixWordsOfLetters() {
+		assertThat(CounterpartyNames.looksLikePerson("ANA")).isFalse();
+		assertThat(CounterpartyNames.looksLikePerson("ANA SOUZA")).isTrue();
+		assertThat(CounterpartyNames.looksLikePerson("ANA MARIA DA SILVA DOS SANTOS")).isTrue();
+		assertThat(CounterpartyNames.looksLikePerson("ANA MARIA DA SILVA DOS SANTOS LIMA")).isFalse();
+		assertThat(CounterpartyNames.looksLikePerson("ANA SOUZA SA")).isFalse();
+	}
+
+	@Test
+	void aCompanyMarkerOnlyCountsAsAWholeWordOrAsAPrefixOfFiveLettersOrMore() {
+		assertThat(CounterpartyNames.looksLikePerson("ANA LTDA")).isFalse();
+		assertThat(CounterpartyNames.looksLikePerson("ANA SUPERMERCADO")).isFalse();
+		assertThat(CounterpartyNames.looksLikePerson("ANA SOUZAS")).isTrue();
+	}
+
+	@Test
+	void theTruncationLimitIsInclusive() {
+		String longer = "ABCDEFGHIJKLMNOPQRSTU";
+		assertThat(CounterpartyNames.truncationOf("ABCDEFGHIJKLMNOPQRST", longer)).isTrue();
+		assertThat(CounterpartyNames.truncationOf("ABCDEFGHIJKLMNOPQRS", longer)).isFalse();
+		assertThat(CounterpartyNames.truncationOf("ABCDEFGHIJKLMNOPQRSX", longer)).isFalse();
+	}
 }

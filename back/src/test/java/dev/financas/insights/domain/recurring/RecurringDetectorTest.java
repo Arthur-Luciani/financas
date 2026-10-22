@@ -202,4 +202,67 @@ class RecurringDetectorTest {
 		assertThat(RecurringDetector.detect(txs, JUN_TO_AUG)).extracting(RecurringPayment::groupKey)
 			.containsExactly("rule:3", "key:STREAMING X");
 	}
+
+	@Test
+	void presenceOfExactlySixtyPercentCountsAndBelowDoesNot() {
+		List<YearMonth> fiveMonths = List.of(YearMonth.of(2026, 4), YearMonth.of(2026, 5), YearMonth.of(2026, 6),
+				YearMonth.of(2026, 7), YearMonth.of(2026, 8));
+		List<RecurringCandidate> threeOfFive = List.of(tx("2026-04-05", "key:STREAMING X", "39.90"),
+				tx("2026-06-05", "key:STREAMING X", "39.90"), tx("2026-08-05", "key:STREAMING X", "39.90"));
+		List<RecurringCandidate> twoOfFive = List.of(tx("2026-04-05", "key:STREAMING X", "39.90"),
+				tx("2026-08-05", "key:STREAMING X", "39.90"));
+
+		assertThat(RecurringDetector.detect(threeOfFive, fiveMonths)).hasSize(1);
+		assertThat(RecurringDetector.detect(twoOfFive, fiveMonths)).isEmpty();
+	}
+
+	@Test
+	void theToleranceIsTwentyPercentAroundTheTypicalAmountInclusive() {
+		// típico 100 (mediana de 100, 100, 120): 120 está no limite de 20%
+		List<RecurringCandidate> atTheLimit = List.of(tx("2026-06-10", "key:A", "100.00"),
+				tx("2026-07-10", "key:A", "100.00"), tx("2026-08-10", "key:A", "120.00"));
+		List<RecurringCandidate> pastTheLimit = List.of(tx("2026-06-10", "key:B", "100.00"),
+				tx("2026-07-10", "key:B", "100.00"), tx("2026-08-10", "key:B", "120.01"));
+
+		assertThat(RecurringDetector.detect(atTheLimit, JUN_TO_AUG)).hasSize(1);
+		assertThat(RecurringDetector.detect(pastTheLimit, JUN_TO_AUG)).isEmpty();
+	}
+
+	@Test
+	void theDayMayDriftSevenDaysFromTheTypicalOneButNotEight() {
+		List<RecurringCandidate> sevenDays = List.of(tx("2026-06-10", "key:A", "50.00"),
+				tx("2026-07-10", "key:A", "50.00"), tx("2026-08-17", "key:A", "50.00"));
+		List<RecurringCandidate> eightDays = List.of(tx("2026-06-10", "key:B", "50.00"),
+				tx("2026-07-10", "key:B", "50.00"), tx("2026-08-18", "key:B", "50.00"));
+
+		assertThat(RecurringDetector.detect(sevenDays, JUN_TO_AUG)).hasSize(1);
+		assertThat(RecurringDetector.detect(eightDays, JUN_TO_AUG)).isEmpty();
+	}
+
+	@Test
+	void theTypicalAmountIsTheMedianAndTheAverageOfTheMiddleOnesWhenEven() {
+		List<RecurringCandidate> even = List.of(tx("2026-07-10", "key:A", "100.00"),
+				tx("2026-08-10", "key:A", "110.00"));
+		List<RecurringCandidate> odd = List.of(tx("2026-06-10", "key:B", "100.00"),
+				tx("2026-07-10", "key:B", "104.00"), tx("2026-08-10", "key:B", "110.00"));
+
+		assertThat(RecurringDetector.detect(even, List.of(YearMonth.of(2026, 7), YearMonth.of(2026, 8))))
+			.singleElement()
+			.satisfies(p -> assertThat(p.typicalAmount()).isEqualByComparingTo("105.00"));
+		assertThat(RecurringDetector.detect(odd, JUN_TO_AUG)).singleElement()
+			.satisfies(p -> assertThat(p.typicalAmount()).isEqualByComparingTo("104.00"));
+	}
+
+	@Test
+	void theLatestIsTheMostRecentOccurrenceEvenWhenGivenOutOfOrder() {
+		List<RecurringCandidate> txs = List.of(tx("2026-08-10", "key:A", "50.00"), tx("2026-06-10", "key:A", "50.00"),
+				tx("2026-07-10", "key:A", "50.00"));
+
+		assertThat(RecurringDetector.detect(txs, JUN_TO_AUG)).singleElement().satisfies(p -> {
+			assertThat(p.latest().date()).isEqualTo(LocalDate.parse("2026-08-10"));
+			assertThat(p.occurrences()).extracting(RecurringCandidate::date)
+				.containsExactly(LocalDate.parse("2026-06-10"), LocalDate.parse("2026-07-10"),
+						LocalDate.parse("2026-08-10"));
+		});
+	}
 }

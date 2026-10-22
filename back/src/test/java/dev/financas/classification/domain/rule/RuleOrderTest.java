@@ -17,6 +17,27 @@ class RuleOrderTest {
 	private final List<Rule> rules = List.of(rule(1, 1), rule(2, 2), rule(3, 3));
 
 	@Test
+	void aRuleWithoutIdOnTopLeavesTheOthersInPlace() {
+		Rule unsaved = new Rule(null, 0, true, Rule.Conditions.builder().direction(Direction.IN).build(),
+				new Rule.Actions("Nova", null, false));
+
+		List<Rule> ordered = RuleOrder.onTop(rules, unsaved);
+
+		assertThat(ordered).extracting(Rule::id).containsExactly(null, 1L, 2L, 3L);
+		assertThat(RuleOrder.changed(rules, ordered)).hasSize(4);
+	}
+
+	@Test
+	void anExistingRuleOnTopReplacesItself() {
+		assertThat(RuleOrder.onTop(rules, rule(3, 9))).extracting(Rule::id).containsExactly(3L, 1L, 2L);
+	}
+
+	@Test
+	void changedIgnoresTheRulesWhosePriorityStayed() {
+		assertThat(RuleOrder.changed(rules, rules)).isEmpty();
+	}
+
+	@Test
 	void sortsByPriorityThenId() {
 		assertThat(RuleOrder.sorted(List.of(rule(3, 2), rule(2, 1), rule(1, 2)))).extracting(Rule::id)
 			.containsExactly(2L, 1L, 3L);
