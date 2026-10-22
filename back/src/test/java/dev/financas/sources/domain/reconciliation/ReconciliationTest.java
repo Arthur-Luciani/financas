@@ -247,4 +247,73 @@ class ReconciliationTest {
 		assertThat(plan.outcomes()).containsExactlyInAnyOrder(new Unchanged(noLivro.entryId(), antes),
 				new Created(repetida));
 	}
+
+	@Test
+	void theLimitsOfTheToleranceAndOfTheDaysAreInclusive() {
+		SourceTransaction pendente = pendente(umaDaFonte("t1", "-20.00", DIA));
+		LinkedFact noLivro = noLivro(CORRENTE, pendente);
+		SourceTransaction noLimite = comoOutra(pendente, "t2", "-21.00", DIA.plusDays(5));
+		SourceTransaction dosDoisLados = comoOutra(pendente, "t3", "-19.00", DIA.minusDays(5));
+
+		assertThat(Reconciliation.reconcile(List.of(noLivro), List.of(noLimite), JANELA).outcomes())
+			.containsExactly(new Revised(noLivro.entryId(), noLimite));
+		assertThat(Reconciliation.reconcile(List.of(noLivro), List.of(dosDoisLados), JANELA).outcomes())
+			.containsExactly(new Revised(noLivro.entryId(), dosDoisLados));
+	}
+
+	@Test
+	void theCounterpartyOnlyOnTheSideOfTheBookAlsoMatches() {
+		ReportedCounterparty padaria = new ReportedCounterparty("Padaria", null, null, null);
+		SourceTransaction pendente = comContraparte(pendente(umaDaFonte("t1", "-20.00", DIA)), padaria);
+		LinkedFact noLivro = noLivro(CORRENTE, pendente);
+		SourceTransaction efetivada = comoOutra(pendente, "t2", "-20.00", DIA);
+		SourceTransaction semContraparte = comContraparte(efetivada, null);
+
+		assertThat(Reconciliation.reconcile(List.of(noLivro), List.of(semContraparte), JANELA).outcomes())
+			.containsExactly(new Revised(noLivro.entryId(), semContraparte));
+	}
+
+	@Test
+	void documentsAreComparedByTheirDigitsAndWinOverTheNames() {
+		SourceTransaction pendente = comContraparte(pendente(umaDaFonte("t1", "-20.00", DIA)),
+				new ReportedCounterparty("Padaria", "12.345.678/0001-90", null, null));
+		LinkedFact noLivro = noLivro(CORRENTE, pendente);
+		SourceTransaction mesmoDocumento = comContraparte(comoOutra(pendente, "t2", "-20.00", DIA),
+				new ReportedCounterparty("Outro nome", "12345678000190", null, null));
+
+		assertThat(Reconciliation.reconcile(List.of(noLivro), List.of(mesmoDocumento), JANELA).outcomes())
+			.containsExactly(new Revised(noLivro.entryId(), mesmoDocumento));
+	}
+
+	@Test
+	void differentNamesWithoutDocumentsDoNotMatchButADocumentOnOneSideFallsBackToTheNames() {
+		SourceTransaction pendente = comContraparte(pendente(umaDaFonte("t1", "-20.00", DIA)),
+				new ReportedCounterparty("Padaria", null, null, null));
+		LinkedFact noLivro = noLivro(CORRENTE, pendente);
+		SourceTransaction outroNome = comContraparte(comoOutra(pendente, "t2", "-20.00", DIA),
+				new ReportedCounterparty("Açougue", null, null, null));
+		SourceTransaction mesmoNomeComDocumento = comContraparte(comoOutra(pendente, "t3", "-20.00", DIA),
+				new ReportedCounterparty("PADARIA", "12345678000190", null, null));
+		SourceTransaction soComDocumento = comContraparte(comoOutra(pendente, "t4", "-20.00", DIA),
+				new ReportedCounterparty(null, "12345678000190", null, null));
+
+		assertThat(Reconciliation.reconcile(List.of(noLivro), List.of(outroNome), JANELA).outcomes())
+			.containsExactlyInAnyOrder(new Created(outroNome), new Removed(noLivro.entryId(), false));
+		assertThat(Reconciliation.reconcile(List.of(noLivro), List.of(mesmoNomeComDocumento), JANELA).outcomes())
+			.containsExactly(new Revised(noLivro.entryId(), mesmoNomeComDocumento));
+		assertThat(Reconciliation.reconcile(List.of(noLivro), List.of(soComDocumento), JANELA).outcomes())
+			.containsExactly(new Revised(noLivro.entryId(), soComDocumento));
+	}
+
+	@Test
+	void onTheSameDistanceTheClosestAmountWins() {
+		SourceTransaction a = pendente(umaDaFonte("t1", "-20.00", DIA));
+		SourceTransaction b = pendente(umaDaFonte("t2", "-20.50", DIA));
+		LinkedFact noLivroA = noLivro(CORRENTE, a);
+		LinkedFact noLivroB = noLivro(CORRENTE, b);
+		SourceTransaction chegou = comoOutra(a, "t3", "-20.40", DIA);
+
+		assertThat(Reconciliation.reconcile(List.of(noLivroA, noLivroB), List.of(chegou), JANELA).outcomes())
+			.containsExactlyInAnyOrder(new Revised(noLivroB.entryId(), chegou), new Removed(noLivroA.entryId(), false));
+	}
 }
