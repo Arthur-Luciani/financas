@@ -6,6 +6,11 @@ Cole no início de **toda** sessão nova do Claude Code neste repositório, na v
 
 ---
 
+**Atalhos**: os dois prompts abaixo existem como comandos em `.claude/commands/`. `/curta <N>` roda a variante
+da issue e `/longa <N> <etapa> [plano]` roda a da etapa de trabalho grande. Mudou o prompt, mude o comando.
+
+---
+
 ## Issue (bug, melhoria, manutenção)
 
 ```
