@@ -41,6 +41,8 @@ class ClassificationPropertyTest {
 	private static final List<String> NAMES = List.of("Beltrano Augusto", "Primor Supermerca", "AuroraVilanova",
 			"Pix Marketplace", "Joaquim Alves", "Uber do Brasil");
 
+	private static final List<Channel> CHANNELS = List.of(Channel.values());
+
 	private static final List<Account> TRACKED = List.of(PLANO.corrente, PLANO.poupanca, PLANO.cartao);
 
 	/** Contas que uma regra ou um favorecido podem dar (inclusive uma conta sua e uma arquivável). */
@@ -107,7 +109,7 @@ class ClassificationPropertyTest {
 					case 1 -> when.counterparty(new TextMatch(TextMatch.Op.CONTAINS, NAMES.get(name).substring(0, 4)));
 					case 2 -> when.direction(name % 2 == 0 ? Direction.IN : Direction.OUT);
 					case 3 -> when.amount(Money.ZERO, BigDecimal.valueOf(cents, 2));
-					case 4 -> when.channels(Set.of(List.of(Channel.values()).get(name % Channel.values().length)));
+					case 4 -> when.channels(Set.of(CHANNELS.get(name % CHANNELS.size())));
 					default -> when.account(TRACKED.get(name % TRACKED.size()).id());
 				}
 				Long account = target < 0 ? null : TARGETS.get(target).id();

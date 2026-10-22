@@ -81,7 +81,7 @@ class RealCasesTest {
 	}
 
 	@Test
-	void rendimento() {
+	void investmentYield() {
 		Account rendimentos = umaCategoriaDeReceita("Rendimentos");
 
 		Transaction tx = umaPendente(corrente, "0.57").classify(rendimentos, ClassificationSource.AUTO);

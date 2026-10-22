@@ -59,8 +59,6 @@ public class ListPayeesUseCase {
 	public record MergeSuggestion(Long payeeId, String name) {
 	}
 
-	// Identidade de propósito: pular o próprio rascunho na comparação com os outros.
-	@SuppressWarnings("ReferenceEquality")
 	public List<Entry> execute() {
 		Classifier classifier = reclassifier.classifier();
 		Map<String, List<Transaction>> byIdentity = new LinkedHashMap<>();
@@ -97,7 +95,10 @@ public class ListPayeesUseCase {
 			List<Transaction> own = byIdentity.getOrDefault(draft.identity(), List.of());
 			List<MergeSuggestion> suggestions = new ArrayList<>();
 			for (Draft other : drafts) {
-				boolean looksSame = other != draft && draft.names()
+				// o próprio rascunho fica de fora da comparação
+				@SuppressWarnings("ReferenceEquality")
+				boolean itself = other == draft;
+				boolean looksSame = !itself && draft.names()
 					.stream()
 					.anyMatch(a -> other.names()
 						.stream()

@@ -55,24 +55,17 @@ class TrendsTest {
 
 	private final Map<YearMonth, List<Transaction>> byMonth = new LinkedHashMap<>();
 
-	private void spend(String amount, Account category, YearMonth month, Long payeeId, String payee) {
-		record(expense(amount, category, month), month, payeeId, payee);
-	}
-
 	private Transaction spent(String amount, Account category, YearMonth month, Long payeeId, String payee) {
-		Transaction tx = expense(amount, category, month);
-		record(tx, month, payeeId, payee);
+		Transaction tx = umaPendente(corrente, valor(amount).negate().toPlainString(), month.atDay(5))
+			.classify(category, ClassificationSource.MANUAL);
+		byMonth.computeIfAbsent(month, key -> new java.util.ArrayList<>()).add(tx);
+		payees.put(tx.id(), new PayeeKey(payeeId, payee));
 		return tx;
 	}
 
-	private Transaction expense(String amount, Account category, YearMonth month) {
-		return umaPendente(corrente, valor(amount).negate().toPlainString(), month.atDay(5))
-			.classify(category, ClassificationSource.MANUAL);
-	}
-
-	private void record(Transaction tx, YearMonth month, Long payeeId, String payee) {
-		byMonth.computeIfAbsent(month, key -> new java.util.ArrayList<>()).add(tx);
-		payees.put(tx.id(), new PayeeKey(payeeId, payee));
+	/** O gasto, quando o teste não precisa da transação. */
+	private void spend(String amount, Account category, YearMonth month, Long payeeId, String payee) {
+		var _ = spent(amount, category, month, payeeId, payee);
 	}
 
 	private Map<YearMonth, MonthSummary> summaries() {

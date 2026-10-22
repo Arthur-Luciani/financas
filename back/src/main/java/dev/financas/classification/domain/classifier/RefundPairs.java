@@ -31,8 +31,6 @@ public final class RefundPairs {
 	 * @param arrived as transações em que procurar devoluções (as que acabaram de chegar)
 	 * @param all     todas, para achar a saída de cada uma
 	 */
-	// Identidade de propósito: o estorno não é candidato a original dele mesmo.
-	@SuppressWarnings("ReferenceEquality")
 	public static List<RefundPair> find(Collection<Transaction> arrived, Collection<Transaction> all,
 			Classifier classifier) {
 		List<RefundPair> pairs = new ArrayList<>();
@@ -48,7 +46,7 @@ public final class RefundPairs {
 				continue;
 			}
 			all.stream()
-				.filter(candidate -> candidate != refund && !taken.contains(candidate.id())
+				.filter(candidate -> !same(candidate, refund) && !taken.contains(candidate.id())
 						&& isOriginal(candidate, back.get(), identity, classifier))
 				.max(MOST_RECENT)
 				.ifPresent(original -> {
@@ -69,4 +67,11 @@ public final class RefundPairs {
 				&& out.account().id() == back.account().id() && !out.postedOn().isAfter(back.postedOn())
 				&& identity.equals(classifier.identityOf(candidate));
 	}
+
+	/** O estorno não é candidato a original dele mesmo: a mesma instância, tenha ou não id. */
+	@SuppressWarnings("ReferenceEquality")
+	private static boolean same(Transaction a, Transaction b) {
+		return a == b;
+	}
+
 }

@@ -62,11 +62,13 @@ public final class CounterpartyNames {
 	 * Heurística: parece nome de pessoa (2 a 6 palavras só de letras, sem marcador de empresa nem
 	 * "S A"). Só vale quando a fonte não diz o tipo ({@link #isPerson}).
 	 */
+	// O split sem limite de propósito: o espaço no fim de uma chave não conta como palavra.
+	@SuppressWarnings("StringSplitter")
 	public static boolean looksLikePerson(String key) {
 		if (key == null) {
 			return false;
 		}
-		String[] words = key.split(" ", -1);
+		String[] words = key.split(" ");
 		if (words.length < 2 || words.length > 6 || key.contains(" S A") || key.endsWith(" SA")) {
 			return false;
 		}
