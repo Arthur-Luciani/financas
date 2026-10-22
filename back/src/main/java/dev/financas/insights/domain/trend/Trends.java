@@ -79,6 +79,8 @@ public record Trends(List<TrendMonth> months, List<CategoryTrend> categories) {
 	}
 
 	/**
+	 * Monta as tendências de uma janela de meses.
+	 *
 	 * @param summaries o resumo de cada mês com dado (o que falta é um mês sem transações)
 	 * @param payees    quem recebeu cada transação; sem ele, o nome da linha
 	 */

@@ -60,7 +60,11 @@ public class SeedDemoUseCase {
 		this.clock = clock;
 	}
 
-	/** @return se semeou; num banco que já tem conexão, não faz nada */
+	/**
+	 * Semeia a demonstração num banco ainda sem conexão.
+	 *
+	 * @return se semeou; num banco que já tem conexão, não faz nada
+	 */
 	public boolean seedIfEmpty() {
 		if (!connections.list().isEmpty()) {
 			return false;

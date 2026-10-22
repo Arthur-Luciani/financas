@@ -44,6 +44,8 @@ public final class JoinSuggestions {
 	}
 
 	/**
+	 * Uma sugestão de juntar duas transações.
+	 *
 	 * @param first  a que fica ao juntar ({@code first.join(second)}): a saída, ou a já classificada
 	 * @param second a que é absorvida
 	 */

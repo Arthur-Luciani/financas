@@ -56,7 +56,11 @@ public final class Classifier {
 		this.accounts = accounts;
 	}
 
-	/** @param accounts o plano de contas inteiro (inclusive as de sistema) */
+	/**
+	 * Monta o classificador com o cadastro dado.
+	 *
+	 * @param accounts o plano de contas inteiro (inclusive as de sistema)
+	 */
 	public static Classifier of(Payees payees, Collection<Rule> rules, Collection<Account> accounts) {
 		return new Classifier(payees, rules,
 				accounts.stream().collect(Collectors.toMap(Account::id, Function.identity())));

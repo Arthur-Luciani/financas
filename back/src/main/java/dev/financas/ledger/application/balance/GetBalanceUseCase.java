@@ -30,6 +30,8 @@ public class GetBalanceUseCase {
 	}
 
 	/**
+	 * O saldo de uma conta numa data.
+	 *
 	 * @param balance       no sinal do livro (a dívida do cartão é negativa)
 	 * @param normalBalance no sinal da classe, como as telas mostram (a dívida do cartão, positiva)
 	 */

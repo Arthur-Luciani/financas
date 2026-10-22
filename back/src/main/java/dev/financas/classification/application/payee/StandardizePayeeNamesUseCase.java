@@ -47,6 +47,8 @@ public class StandardizePayeeNamesUseCase {
 	}
 
 	/**
+	 * Uma proposta de padronização do nome de um favorecido.
+	 *
 	 * @param from o nome como o banco manda
 	 * @param to   o apelido que será gravado
 	 */

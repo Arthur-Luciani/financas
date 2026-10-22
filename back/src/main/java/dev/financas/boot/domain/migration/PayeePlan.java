@@ -26,6 +26,8 @@ public sealed interface PayeePlan permits PayeePlan.Create, PayeePlan.Reuse, Pay
 	}
 
 	/**
+	 * Planeja o que fazer com um favorecido do app antigo.
+	 *
 	 * @param owners o favorecido do Cofre de cada nome que já tem dono, pelo nome normalizado
 	 */
 	static PayeePlan of(V0Payee old, Map<String, Long> owners) {

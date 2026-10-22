@@ -25,7 +25,11 @@ public class GetAccessUseCase {
 		return new Access(url);
 	}
 
-	/** @param tailnetUrl o endereço do celular, {@code null} sem o Tailscale */
+	/**
+	 * O endereço de acesso pelo celular.
+	 *
+	 * @param tailnetUrl o endereço do celular, {@code null} sem o Tailscale
+	 */
 	public record Access(String tailnetUrl) {
 	}
 }

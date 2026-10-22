@@ -58,6 +58,8 @@ public record AccountActivity(long accountId, BigDecimal balance, BigDecimal bal
 	}
 
 	/**
+	 * Monta a atividade de uma conta.
+	 *
 	 * @param transactions as transações com lançamento na conta
 	 * @param checks       as âncoras da conta, conferidas
 	 * @param names        o nome mostrado de cada transação

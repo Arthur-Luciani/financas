@@ -17,7 +17,11 @@ import dev.financas.ledger.domain.account.AccountClass;
  */
 public record NetWorth(BigDecimal assets, BigDecimal liabilities, BigDecimal total) {
 
-	/** @param balances o saldo de cada conta, no sinal do livro */
+	/**
+	 * Calcula o patrimônio a partir dos saldos das contas.
+	 *
+	 * @param balances o saldo de cada conta, no sinal do livro
+	 */
 	public static NetWorth of(Map<Account, BigDecimal> balances) {
 		BigDecimal assets = Money.ZERO;
 		BigDecimal liabilities = Money.ZERO;

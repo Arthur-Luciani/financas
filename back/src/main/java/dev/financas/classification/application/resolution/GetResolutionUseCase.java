@@ -28,6 +28,8 @@ public class GetResolutionUseCase {
 	}
 
 	/**
+	 * A transação com o que a tela de resolução mostra dela.
+	 *
 	 * @param followedRuleId a regra que a transação segue na tela (a da conta, senão a do nome, senão a
 	 *                       do extraordinário); nula se nenhuma
 	 * @param groupKey       a identidade para agrupar o que se repete ({@code rule:7}, {@code payee:3},

@@ -105,6 +105,8 @@ public class CorrectTransactionUseCase {
 	}
 
 	/**
+	 * O pedido de correção de uma transação.
+	 *
 	 * @param accountId     a conta de contrapartida; nula = não mexe (em {@code ONLY_THIS})
 	 * @param title         o nome digitado; nulo = não mexe; vazio tira
 	 * @param note          a anotação; nula = não mexe; vazia tira (só em {@code ONLY_THIS})

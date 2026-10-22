@@ -23,6 +23,8 @@ public record SyncWindow(LocalDate from) {
 	}
 
 	/**
+	 * A janela da primeira sincronização.
+	 *
 	 * @param since o início do histórico escolhido pelo usuário; nulo = o que a fonte libera
 	 */
 	public static SyncWindow first(LocalDate today, LocalDate since) {
@@ -41,6 +43,8 @@ public record SyncWindow(LocalDate from) {
 	}
 
 	/**
+	 * A janela das sincronizações seguintes.
+	 *
 	 * @param oldestOpenPending a data do pendente mais antigo que ainda não foi efetivado nem removido (a
 	 *                          janela começa um dia antes dele, para ele poder sumir ou ser efetivado);
 	 *                          nula se não há

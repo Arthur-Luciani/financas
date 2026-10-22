@@ -15,6 +15,8 @@ public interface ConnectionRepository {
 	Optional<Connection> findById(long id);
 
 	/**
+	 * Busca a conexão, que precisa existir.
+	 *
 	 * @throws NoSuchElementException se não existe
 	 */
 	default Connection findExisting(long id) {

@@ -45,7 +45,11 @@ public class UndoBatchUseCase {
 		this.tracked = tracked;
 	}
 
-	/** @return o id do lote do desfazer; nulo se nada mudou */
+	/**
+	 * Desfaz um lote e devolve o lote do desfazer.
+	 *
+	 * @return o id do lote do desfazer; nulo se nada mudou
+	 */
 	@Transactional
 	public Long execute(long batchId) {
 		ChangeBatch batch = history.find(batchId)

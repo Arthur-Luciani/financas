@@ -23,6 +23,8 @@ public record UpdateProgress(State state, Optional<String> reason, Optional<Upda
 	}
 
 	/**
+	 * Combina o pedido, o resultado e a versão no ar no andamento da atualização.
+	 *
 	 * @param current a versão no ar ({@code null} se não se sabe, como no desenvolvimento): um pedido
 	 *                de versão igual ou abaixo dela está resolvido (a nova já subiu e a tarefa ainda vai
 	 *                gravar o resultado, ou ela foi instalada à mão depois de uma falha)

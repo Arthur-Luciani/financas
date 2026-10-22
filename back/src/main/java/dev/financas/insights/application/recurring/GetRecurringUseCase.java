@@ -55,7 +55,11 @@ public class GetRecurringUseCase {
 		this.dismissals = dismissals;
 	}
 
-	/** @param period o mês de referência; nulo para o último mês com dado (ou o corrente, sem nenhum) */
+	/**
+	 * Monta a visão das recorrentes de um mês de referência.
+	 *
+	 * @param period o mês de referência; nulo para o último mês com dado (ou o corrente, sem nenhum)
+	 */
 	public RecurringOverview overview(YearMonth period) {
 		MonthCoverage covered = coverage.months();
 		YearMonth reference = period != null ? period : covered.last().orElse(YearMonth.from(coverage.today()));

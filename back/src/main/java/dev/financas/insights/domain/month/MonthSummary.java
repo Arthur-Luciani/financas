@@ -51,6 +51,8 @@ public record MonthSummary(YearMonth period, Totals spent, BigDecimal income, Bi
 	}
 
 	/**
+	 * Resume um mês.
+	 *
 	 * @param transactions as do mês (as de outros meses são ignoradas)
 	 * @param accounts     o plano de contas, inclusive as arquivadas
 	 * @param names        o nome mostrado de cada transação (a resolução gravada); sem ele, o nome
