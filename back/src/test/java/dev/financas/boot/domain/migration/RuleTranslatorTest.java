@@ -111,4 +111,11 @@ class RuleTranslatorTest {
 		return new V0Rule(5, 0, true, payeeId, counterpartyOp, counterpartyText, null, null, Set.of(), direction, null,
 				null, null, null, title, categoryId, false);
 	}
+
+	@Test
+	void aRuleOfACategoryThatWasNotMigratedIsLeftOut() {
+		V0Rule old = rule(null, "CONTAINS", "XYZ", Direction.OUT, "Xyz", 99L);
+
+		assertThat(RuleTranslator.translate(old, targets)).isEqualTo(new Skipped("a categoria dela não foi migrada"));
+	}
 }

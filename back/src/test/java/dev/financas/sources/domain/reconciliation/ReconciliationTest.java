@@ -316,4 +316,12 @@ class ReconciliationTest {
 		assertThat(Reconciliation.reconcile(List.of(noLivroA, noLivroB), List.of(chegou), JANELA).outcomes())
 			.containsExactlyInAnyOrder(new Revised(noLivroB.entryId(), chegou), new Removed(noLivroA.entryId(), false));
 	}
+
+	@Test
+	void onlyTheRemovedOnesOfJoinedTransactionsAreWarned() {
+		ReconciliationPlan plan = new ReconciliationPlan(List.of(new Removed(1L, true), new Removed(2L, false),
+				new Removed(3L, true)));
+
+		assertThat(plan.removedFromJoined()).containsExactly(1L, 3L);
+	}
 }
