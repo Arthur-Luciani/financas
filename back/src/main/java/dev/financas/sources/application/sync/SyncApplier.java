@@ -136,9 +136,9 @@ public class SyncApplier {
 				tally.removedFromJoined, null);
 	}
 
-	/** Conta nova no mapa: a acompanhada ganha uma conta no Livro; as outras ficam ignoradas. */
 	/**
-	 * Liga as contas novas da fonte ao Livro. Com o início do histórico escolhido, a conta criada é
+	 * Liga as contas novas da fonte ao Livro: a acompanhada ganha uma conta no Livro; as outras ficam
+	 * ignoradas. Com o início do histórico escolhido, a conta criada é
 	 * acompanhada desde o começo da janela lida (o saldo de abertura fica nesse dia).
 	 */
 	private Connection mapAccounts(Connection connection, List<Fetched<SourceAccount>> sourceAccounts,

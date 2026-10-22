@@ -35,9 +35,12 @@ public class ChangeRecorder {
 	/** Pelo provedor: quem fecha o lote usa repositórios que dependem deste registrador. */
 	private final ObjectProvider<BatchClosing> closings;
 
+	// Por instância, não static: cada contexto do Spring (os testes sobem vários na mesma JVM) tem o seu.
+	@SuppressWarnings("ThreadLocalUsage")
 	private final ThreadLocal<OpenBatch> current = new ThreadLocal<>();
 
 	/** O lote gravado pela última ação desta thread (para a resposta oferecer "Desfazer"). */
+	@SuppressWarnings("ThreadLocalUsage")
 	private final ThreadLocal<Long> lastBatchId = new ThreadLocal<>();
 
 	public ChangeRecorder(ChangeHistory history, Clock clock, ObjectProvider<BatchClosing> closings) {

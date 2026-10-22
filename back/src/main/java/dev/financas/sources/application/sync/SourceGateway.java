@@ -12,7 +12,7 @@ import dev.financas.sources.domain.snapshot.SourceTransaction;
  * Port da fonte (o Pluggy): lê o que ela tem, já traduzido para o vocabulário do Livro, junto com o
  * dado bruto. Nunca escreve nada na fonte.
  *
- * @throws SourceException em todos os métodos, se a fonte não responde ou recusa
+ * <p>Todos os métodos lançam {@link SourceException} se a fonte não responde ou recusa.
  */
 public interface SourceGateway {
 

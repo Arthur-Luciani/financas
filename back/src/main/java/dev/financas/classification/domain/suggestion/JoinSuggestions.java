@@ -95,8 +95,9 @@ public final class JoinSuggestions {
 		if (a.facts().getFirst().amount().add(b.facts().getFirst().amount()).signum() != 0) {
 			return Optional.empty();
 		}
-		for (Transaction classified : List.of(a, b)) {
-			Transaction arrived = classified == a ? b : a;
+		for (List<Transaction> sides : List.of(List.of(a, b), List.of(b, a))) {
+			Transaction classified = sides.getFirst();
+			Transaction arrived = sides.getLast();
 			if (isTheOtherSide(classified, arrived) && classifier.follows(arrived)
 					&& distance(classified, arrived) <= TRANSFER_DAYS) {
 				return Optional.of(suggestion(classified, arrived, Kind.ARRIVED));
@@ -106,8 +107,9 @@ public final class JoinSuggestions {
 			return Optional.empty();
 		}
 		Entry fa = a.facts().getFirst();
-		Transaction out = fa.amount().signum() < 0 ? a : b;
-		Transaction in = out == a ? b : a;
+		boolean aGoesOut = fa.amount().signum() < 0;
+		Transaction out = aGoesOut ? a : b;
+		Transaction in = aGoesOut ? b : a;
 		long days = ChronoUnit.DAYS.between(out.facts().getFirst().postedOn(), in.facts().getFirst().postedOn());
 		if (fa.account().id() != b.facts().getFirst().account().id()) {
 			return Math.abs(days) <= TRANSFER_DAYS ? Optional.of(suggestion(out, in, Kind.TRANSFER)) : Optional.empty();

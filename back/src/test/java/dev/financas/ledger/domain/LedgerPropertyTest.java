@@ -153,7 +153,7 @@ class LedgerPropertyTest {
 	void balanceIsTheSumOfTheEntriesOfTheAccount(@ForAll("operations") List<Op> ops,
 			@ForAll("days") LocalDate date) {
 		List<Transaction> pool = new ArrayList<>();
-		ops.forEach(op -> apply(pool, op, new ArrayList<>()));
+		applyAll(pool, ops);
 
 		for (Account account : BY_ID.values()) {
 			for (BalanceMode mode : BalanceMode.values()) {
@@ -173,7 +173,7 @@ class LedgerPropertyTest {
 	@Property
 	void balancesOfAllAccountsSumToZero(@ForAll("postedOperations") List<Op> ops) {
 		List<Transaction> pool = new ArrayList<>();
-		ops.forEach(op -> apply(pool, op, new ArrayList<>()));
+		applyAll(pool, ops);
 
 		BigDecimal total = Stream.concat(BY_ID.values().stream(), Stream.of(A_CLASSIFICAR))
 			.map(account -> Balance.of(account.id(), pool, FAR, BalanceMode.POSTED))
@@ -222,6 +222,13 @@ class LedgerPropertyTest {
 		REFUSED,
 		/** Não havia sobre o que operar (conjunto vazio, nada para juntar ou separar). */
 		SKIPPED
+	}
+
+	/** Aplica as operações em ordem; se cada uma passou ou foi recusada não importa para os saldos. */
+	private static void applyAll(List<Transaction> pool, List<Op> ops) {
+		for (Op op : ops) {
+			var _ = apply(pool, op, new ArrayList<>());
+		}
 	}
 
 	/**

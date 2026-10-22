@@ -2,6 +2,7 @@ package dev.financas.sources.infra.pluggy;
 
 import java.io.IOException;
 import java.io.OutputStream;
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.net.URLDecoder;
@@ -57,7 +58,7 @@ public final class FakePluggy implements AutoCloseable {
 
 	public FakePluggy() {
 		try {
-			server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+			server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
 		}
 		catch (IOException e) {
 			throw new IllegalStateException(e);
@@ -179,7 +180,8 @@ public final class FakePluggy implements AutoCloseable {
 			return;
 		}
 		auths++;
-		String key = "chave-" + (++keys);
+		keys++;
+		String key = "chave-" + keys;
 		validKeys.add(key);
 		respond(exchange, 200, "{\"apiKey\":\"" + key + "\"}");
 	}
@@ -232,7 +234,7 @@ public final class FakePluggy implements AutoCloseable {
 	private static Map<String, String> params(String query) {
 		Map<String, String> params = new HashMap<>();
 		if (query != null) {
-			for (String pair : query.split("&")) {
+			for (String pair : query.split("&", -1)) {
 				int eq = pair.indexOf('=');
 				if (eq > 0) {
 					params.put(pair.substring(0, eq), URLDecoder.decode(pair.substring(eq + 1), StandardCharsets.UTF_8));

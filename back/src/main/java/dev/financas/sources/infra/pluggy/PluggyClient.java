@@ -114,7 +114,7 @@ public class PluggyClient {
 	 */
 	static String cursorOf(String next) {
 		String query = next.startsWith("?") ? next.substring(1) : next;
-		for (String pair : query.split("&")) {
+		for (String pair : query.split("&", -1)) {
 			if (pair.startsWith("after=")) {
 				return decode(pair.substring("after=".length()));
 			}

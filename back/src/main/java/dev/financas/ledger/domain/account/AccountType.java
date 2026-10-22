@@ -24,6 +24,8 @@ public enum AccountType {
 
 	private final String label;
 
+	// Só lido aqui dentro: o conjunto nunca sai do enum, então não há como mudá-lo.
+	@SuppressWarnings("ImmutableEnumChecker")
 	private final Set<AccountClass> classes;
 
 	AccountType(String label, AccountClass first, AccountClass... others) {

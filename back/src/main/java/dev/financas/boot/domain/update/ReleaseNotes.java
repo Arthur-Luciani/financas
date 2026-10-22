@@ -19,6 +19,8 @@ public final class ReleaseNotes {
 	private static final Pattern REFERENCE = Pattern
 		.compile("\\s*\\(\\[(#\\d+|[0-9a-f]{7,40})\\]\\([^)]*\\)\\)");
 
+	private static final Pattern LINE_BREAK = Pattern.compile("\\R");
+
 	private static final Pattern LINK = Pattern.compile("\\[([^\\]]*)\\]\\([^)]*\\)");
 
 	private ReleaseNotes() {
@@ -38,7 +40,7 @@ public final class ReleaseNotes {
 		List<Section> sections = new ArrayList<>();
 		String title = "";
 		List<String> items = new ArrayList<>();
-		for (String raw : body.split("\\R")) {
+		for (String raw : LINE_BREAK.splitAsStream(body).toList()) {
 			String line = raw.strip();
 			if (line.startsWith("### ")) {
 				close(sections, title, items);

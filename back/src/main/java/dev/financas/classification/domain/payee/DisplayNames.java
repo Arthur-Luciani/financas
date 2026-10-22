@@ -31,7 +31,7 @@ public final class DisplayNames {
 			return name;
 		}
 		StringBuilder out = new StringBuilder();
-		for (String word : name.strip().split("\\s+")) {
+		for (String word : name.strip().split("\\s+", -1)) {
 			if (!out.isEmpty()) {
 				out.append(' ');
 			}

@@ -20,7 +20,7 @@ final class DemoFolders {
 			dirs.add(absolute(Paths.get(programData).resolve("Domus")));
 		}
 		if (extra != null) {
-			for (String item : extra.split(",")) {
+			for (String item : extra.split(",", -1)) {
 				if (!item.isBlank()) {
 					dirs.add(absolute(Paths.get(item.strip())));
 				}

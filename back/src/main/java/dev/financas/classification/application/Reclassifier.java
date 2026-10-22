@@ -65,7 +65,10 @@ public class Reclassifier {
 		Set<Long> changed = new HashSet<>();
 		for (Transaction tx : transactions.findAll()) {
 			Transaction next = classifier.apply(tx);
-			if (next != tx) {
+			// o classificador devolve a mesma instância quando nada muda
+			@SuppressWarnings("ReferenceEquality")
+			boolean moved = next != tx;
+			if (moved) {
 				changed.add(transactions.save(next).id());
 			}
 		}
@@ -99,7 +102,10 @@ public class Reclassifier {
 				continue;
 			}
 			Transaction next = classifier.apply(tx);
-			if (next != tx) {
+			// o classificador devolve a mesma instância quando nada muda
+			@SuppressWarnings("ReferenceEquality")
+			boolean moved = next != tx;
+			if (moved) {
 				changed.add(transactions.save(next).id());
 			}
 		}

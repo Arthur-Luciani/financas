@@ -1,5 +1,6 @@
 package dev.financas.boot.support;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
@@ -56,7 +57,7 @@ public final class PropertyContext implements AutoCloseable {
 	}
 
 	@Override
-	public void close() throws Exception {
+	public void close() throws IOException {
 		context.close();
 		try (var files = Files.walk(dir)) {
 			files.sorted(Comparator.reverseOrder()).forEach(path -> path.toFile().delete());
