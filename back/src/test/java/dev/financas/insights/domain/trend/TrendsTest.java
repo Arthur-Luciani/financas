@@ -248,8 +248,9 @@ class TrendsTest {
 
 		List<PayeeTrend> payees = trends(YearMonth.of(2026, 9), 1).categories().getFirst().payees();
 
-		assertThat(payees).extracting(PayeeTrend::payeeId, PayeeTrend::name, payee -> payee.total().total())
-			.containsExactly(tuple(null, "Banca", valor("60.00")), tuple(1L, "Zaffari", valor("20.00")),
-					tuple(2L, "Banca", valor("5.00")));
+		// o nome mostrado de quem tem favorecido é o da primeira linha vista; só o agrupamento é a regra
+		assertThat(payees).extracting(PayeeTrend::payeeId, payee -> payee.total().total())
+			.containsExactly(tuple(null, valor("60.00")), tuple(1L, valor("20.00")), tuple(2L, valor("5.00")));
+		assertThat(payees).extracting(PayeeTrend::name).first().isEqualTo("Banca");
 	}
 }

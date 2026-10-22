@@ -88,6 +88,8 @@ class ComparisonTest {
 	void theRelevanceLimitsAreInclusive() {
 		assertThat(compare(List.of(C, C), "250.00", "300.00").relevant()).as("R$ 50 e 20%").isTrue();
 		assertThat(compare(List.of(C, C), "250.00", "299.99").relevant()).as("R$ 49,99").isFalse();
+		assertThat(compare(List.of(C, C), "100.00", "150.00").relevant()).as("R$ 50 e 50%").isTrue();
+		assertThat(compare(List.of(C, C), "100.00", "149.99").relevant()).as("R$ 49,99 e 50%").isFalse();
 		assertThat(compare(List.of(C, C), "1000.00", "1199.00").relevant()).as("19,9%").isFalse();
 		assertThat(compare(List.of(C, C), "1000.00", "1200.00").relevant()).as("20%").isTrue();
 	}

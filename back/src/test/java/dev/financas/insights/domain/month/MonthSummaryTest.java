@@ -289,7 +289,7 @@ class MonthSummaryTest {
 	}
 
 	@Test
-	void theNameFallsBackToTheCounterpartyAndThePartsComeFromTheBiggestTotal() {
+	void theNameFallsBackToTheCounterpartyBeforeTheDescription() {
 		Transaction withCounterparty = new Transaction(77L, day(4),
 				List.of(Entry.fact(corrente, valor("-10.00"), day(4), EntryStatus.POSTED, Channel.PIX, "PIX ENVIADO",
 						new dev.financas.ledger.domain.transaction.ReportedCounterparty("Padaria", null, null, null)),
@@ -297,7 +297,10 @@ class MonthSummaryTest {
 				null, null, false, ClassificationSource.MANUAL);
 
 		assertThat(MonthSummary.nameOf(withCounterparty, Map.of())).isEqualTo("Padaria");
+	}
 
+	@Test
+	void thePartsOfACategoryComeFromTheBiggestTotal() {
 		MonthSummary summary = summary(spent("10.00", futebol, 3), spent("100.00", lazer, 4));
 		assertThat(summary.spending().getFirst().parts()).extracting(Part::accountId).containsExactly(null, futebol.id());
 	}
