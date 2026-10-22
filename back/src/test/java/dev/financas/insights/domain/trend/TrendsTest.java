@@ -221,4 +221,35 @@ class TrendsTest {
 		assertThat(lazerTrend.total().last()).isEqualTo(valor("9559.00"));
 		assertThat(lazerTrend.total().relevant()).isTrue();
 	}
+
+	@Test
+	void categoriesAndPartsAreOrderedByTheirTotalOverTheWindow() {
+		// em agosto mercado e futebol lideram; no total da janela, lazer e a parte geral passam à frente
+		spend("100.00", mercado, YearMonth.of(2026, 8), 1L, "Zaffari");
+		spend("5.00", lazer, YearMonth.of(2026, 8), 2L, "Cinema");
+		spend("100.00", futebol, YearMonth.of(2026, 8), 3L, "Clube");
+		spend("10.00", mercado, YearMonth.of(2026, 9), 1L, "Zaffari");
+		spend("10.00", futebol, YearMonth.of(2026, 9), 3L, "Clube");
+		spend("300.00", lazer, YearMonth.of(2026, 9), 2L, "Cinema");
+
+		List<CategoryTrend> categories = trends(YearMonth.of(2026, 9), 2).categories();
+
+		assertThat(categories).extracting(CategoryTrend::accountId).containsExactly(lazer.id(), mercado.id());
+		assertThat(categories.getFirst().parts()).extracting(PartTrend::accountId).containsExactly(null, futebol.id());
+	}
+
+	@Test
+	void thePayeeIsTheKeyWhenThereIsOneAndTheNameOtherwise() {
+		spend("10.00", mercado, YearMonth.of(2026, 9), 1L, "Zaffari");
+		spend("10.00", mercado, YearMonth.of(2026, 9), 1L, "Zaffari Centro");
+		spend("30.00", mercado, YearMonth.of(2026, 9), null, "Banca");
+		spend("30.00", mercado, YearMonth.of(2026, 9), null, "Banca");
+		spend("5.00", mercado, YearMonth.of(2026, 9), 2L, "Banca");
+
+		List<PayeeTrend> payees = trends(YearMonth.of(2026, 9), 1).categories().getFirst().payees();
+
+		assertThat(payees).extracting(PayeeTrend::payeeId, PayeeTrend::name, payee -> payee.total().total())
+			.containsExactly(tuple(null, "Banca", valor("60.00")), tuple(1L, "Zaffari", valor("20.00")),
+					tuple(2L, "Banca", valor("5.00")));
+	}
 }

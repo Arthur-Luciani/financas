@@ -255,4 +255,50 @@ class MonthSummaryTest {
 		assertThat(summary.left()).isEqualTo(valor("0.00"));
 		assertThat(summary.spending()).isEmpty();
 	}
+
+	@Test
+	void transactionsOfOtherMonthsAreIgnored() {
+		Transaction july = umaPendente(corrente, "-10.00", LocalDate.of(2026, 7, 31)).classify(mercado,
+				ClassificationSource.MANUAL);
+
+		MonthSummary summary = summary(july, spent("20.00", mercado, 1));
+
+		assertThat(summary.spent().total()).isEqualTo(valor("20.00"));
+		assertThat(summary.spending().getFirst().parts().getFirst().lines()).hasSize(1);
+	}
+
+	@Test
+	void theNameIsTheResolvedOneThenTheTitleThenTheCounterpartyThenTheDescription() {
+		Transaction plain = spent("10.00", mercado, 3);
+		Transaction titled = plain.withTitle("Compras");
+
+		assertThat(MonthSummary.nameOf(plain, Map.of(plain.id(), "Resolvido"))).isEqualTo("Resolvido");
+		assertThat(MonthSummary.nameOf(titled, Map.of())).isEqualTo("Compras");
+		assertThat(MonthSummary.nameOf(plain, Map.of())).isEqualTo(plain.facts().getFirst().description());
+		assertThat(MonthSummary.nameOf(plain, Map.of(plain.id() + 1, "Outro"))).isEqualTo(
+				plain.facts().getFirst().description());
+	}
+
+	@Test
+	void theLinesOfAPartComeInDateOrder() {
+		MonthSummary summary = summary(spent("10.00", mercado, 20), spent("10.00", mercado, 2),
+				spent("10.00", mercado, 11));
+
+		assertThat(summary.spending().getFirst().parts().getFirst().lines()).extracting(MonthLine::date)
+			.containsExactly(day(2), day(11), day(20));
+	}
+
+	@Test
+	void theNameFallsBackToTheCounterpartyAndThePartsComeFromTheBiggestTotal() {
+		Transaction withCounterparty = new Transaction(77L, day(4),
+				List.of(Entry.fact(corrente, valor("-10.00"), day(4), EntryStatus.POSTED, Channel.PIX, "PIX ENVIADO",
+						new dev.financas.ledger.domain.transaction.ReportedCounterparty("Padaria", null, null, null)),
+						Entry.counter(mercado.ref(), valor("10.00"), day(4), EntryStatus.POSTED)),
+				null, null, false, ClassificationSource.MANUAL);
+
+		assertThat(MonthSummary.nameOf(withCounterparty, Map.of())).isEqualTo("Padaria");
+
+		MonthSummary summary = summary(spent("10.00", futebol, 3), spent("100.00", lazer, 4));
+		assertThat(summary.spending().getFirst().parts()).extracting(Part::accountId).containsExactly(null, futebol.id());
+	}
 }

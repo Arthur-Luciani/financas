@@ -241,4 +241,14 @@ class AccountActivityTest {
 		assertThat(activity.highlights()).extracting(Highlight::date)
 			.containsExactly(date("2026-08-05"), date("2026-09-05"), date("2026-10-05"));
 	}
+
+	@Test
+	void theLastAnchorIsTheOneWithTheLatestDate() {
+		BalanceCheck early = check("2026-09-30", "3700.57", txs);
+		BalanceCheck late = check("2026-10-09", "4700.57", txs);
+
+		assertThat(activity(List.of(late, early)).lastAnchor()).isSameAs(late);
+		assertThat(activity(List.of(early, late)).lastAnchor()).isSameAs(late);
+		assertThat(activity(List.of()).lastAnchor()).isNull();
+	}
 }
