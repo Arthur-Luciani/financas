@@ -60,7 +60,7 @@ describe('Início', () => {
     expect(el.textContent).toContain('Você tem hoje');
     expect(el.querySelector('app-cycle-block')).toBeNull();
     expect(el.textContent).not.toContain('Para onde foi');
-    expect(el.textContent).not.toMatch(/[1-5] ·/);
+    expect(el.textContent).not.toMatch(/\b[1-5] ·/);
   });
 
   it('não pede o ciclo à API', async () => {

@@ -1,5 +1,5 @@
 @if (store.panelOpen()) {
-  <div class="veil backdrop" animate.enter="anim-fade-in" animate.leave="anim-fade-out" (click)="store.close()"></div>
+  <div class="veil backdrop" role="presentation" animate.enter="anim-fade-in" animate.leave="anim-fade-out" (click)="store.close()"></div>
   <aside animate.enter="anim-slide-in" animate.leave="anim-slide-out" class="panel" role="dialog" aria-label="Atualização do Cofre">
     <div class="top">
       <h2>Atualização</h2>

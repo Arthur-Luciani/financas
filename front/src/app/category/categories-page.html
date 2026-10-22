@@ -108,7 +108,7 @@
 </div>
 
 @if (editing() === 'new') {
-  <div class="veil dialog-wrap" animate.enter="anim-fade-in" animate.leave="anim-fade-out" (click)="cancel()">
+  <div class="veil dialog-wrap" role="presentation" animate.enter="anim-fade-in" animate.leave="anim-fade-out" (click)="cancel()">
     <form
       class="card dialog"
       role="dialog"

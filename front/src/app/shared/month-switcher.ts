@@ -38,7 +38,7 @@ const MONTHS_OF_YEAR = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '1
   host: { '[class.compact]': 'compact()' },
   template: `
     @if (all().length > 1) {
-      <div class="switcher" (keydown)="onKey($event)">
+      <div class="switcher" role="presentation" (keydown)="onKey($event)">
         @if (prefix()) {
           <span class="prefix">{{ prefix() }}</span>
         }
@@ -87,7 +87,7 @@ const MONTHS_OF_YEAR = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '1
         </button>
 
         @if (gridOpen()) {
-          <div class="catcher" (click)="closeGrid()"></div>
+          <div class="catcher" role="presentation" (click)="closeGrid()"></div>
           <div class="grid-pop" role="dialog" aria-label="Escolher mês" animate.enter="anim-drop-in" animate.leave="anim-drop-out">
             <div class="year-row">
               <button class="icon-btn arrow" aria-label="Ano anterior" title="Ano anterior" [disabled]="gridYear() <= firstYear()" (click)="gridYear.set(gridYear() - 1)">
