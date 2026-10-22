@@ -440,6 +440,7 @@ Cada execução gasta minutos (ou fila, no runner do PC), então o CI só roda o
 | PR do release-please (`release-please--*`) | nada: só muda versão e changelog, e o código já foi testado no PR dele |
 | Push para a `main` (merge) | `build` e `docs`; o `windows`, o `comprovar-pr` e o `nuvem` já passaram no PR |
 | Release (workflow `Release`) | a cada push na `main` o `release-please`; ao criar a release, `package` (jar com testes) e `installer` (runtime, pacote, fumaça e `.exe`) |
+| Segunda-feira e à mão (workflow `Mutação`) | o PIT nos pacotes `domain` (#175), com o relatório HTML no artefato `relatorio-pit`; não bloqueia PR nem tem meta de pontuação |
 | PR fechado (workflow `Anexos do PR`) | `limpar`, exceto nos PRs do Dependabot e do release-please |
 
 Uma mudança só em `back/src` ou `front/src` não roda o `windows`: o pacote, a fumaça e o instalador são

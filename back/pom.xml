@@ -28,6 +28,8 @@
 		<jqwik.version>1.10.2</jqwik.version>
 		<archunit.version>1.5.1</archunit.version>
 		<errorprone.version>2.50.0</errorprone.version>
+		<pitest.version>1.30.1</pitest.version>
+		<pitest-junit5.version>1.2.3</pitest-junit5.version>
 		<frontend.dir>${project.basedir}/../front</frontend.dir>
 	</properties>
 
@@ -186,6 +188,37 @@
 						</configuration>
 					</execution>
 				</executions>
+			</plugin>
+
+			<!-- Teste de mutação (#175): mede quanto os testes do domínio seguram as regras. Fora do ciclo
+			     de build: roda só por `mvn test-compile pitest:mutationCoverage` (CLAUDE.md, Comandos) e pelo
+			     workflow Mutação, que guarda o relatório HTML. Restrito aos pacotes domain (Java puro, sem
+			     Spring), com os testes que ficam neles. Sem meta de pontuação e sem bloquear PR. -->
+			<plugin>
+				<groupId>org.pitest</groupId>
+				<artifactId>pitest-maven</artifactId>
+				<version>${pitest.version}</version>
+				<dependencies>
+					<dependency>
+						<groupId>org.pitest</groupId>
+						<artifactId>pitest-junit5-plugin</artifactId>
+						<version>${pitest-junit5.version}</version>
+					</dependency>
+				</dependencies>
+				<configuration>
+					<targetClasses>
+						<param>dev.financas.*.domain.*</param>
+					</targetClasses>
+					<targetTests>
+						<param>dev.financas.*.domain.*</param>
+					</targetTests>
+					<outputFormats>
+						<format>HTML</format>
+						<format>XML</format>
+					</outputFormats>
+					<timestampedReports>false</timestampedReports>
+					<threads>4</threads>
+				</configuration>
 			</plugin>
 		</plugins>
 	</build>
