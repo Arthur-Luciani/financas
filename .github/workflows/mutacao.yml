@@ -1,0 +1,48 @@
+name: Mutação
+
+# Teste de mutação do domínio com o PIT (#175): mede quanto os testes dos pacotes domain seguram as
+# regras. Manual e semanal; não bloqueia PR nem tem meta de pontuação. O relatório HTML fica como artefato.
+on:
+  workflow_dispatch:
+  schedule:
+    # segundas, 5h17 UTC, fora do minuto 0 (em que os agendamentos atrasam)
+    - cron: '17 5 * * 1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutacao
+  cancel-in-progress: false
+
+jobs:
+  pit:
+    runs-on: ${{ fromJSON(vars.RUNNER_LINUX || '"ubuntu-latest"') }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: back
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: maven
+      # sem o front: o PIT só precisa das classes e dos testes do back
+      - run: mvn -B test-compile pitest:mutationCoverage -Dskip.installnodenpm -Dskip.npm
+      - name: Resumo
+        if: success()
+        run: |
+          {
+            echo '## Teste de mutação (domínio)'
+            echo
+            echo 'Relatório HTML no artefato `relatorio-pit`.'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: relatorio-pit
+          path: back/target/pit-reports
+          if-no-files-found: ignore
+          retention-days: 30

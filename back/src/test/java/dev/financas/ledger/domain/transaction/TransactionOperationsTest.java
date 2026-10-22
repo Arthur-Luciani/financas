@@ -383,6 +383,15 @@ class TransactionOperationsTest {
 		}
 
 		@Test
+		void onlyTheSuspenseAccountReceivesWhatIsReleased() {
+			Transaction manual = umGasto(corrente, "55.00", mercado);
+			Transaction pending = umaPendente(corrente, "-10.00");
+
+			assertThatThrownBy(() -> manual.release(mercado)).isInstanceOf(IllegalArgumentException.class);
+			assertThatThrownBy(() -> pending.release(mercado)).isInstanceOf(IllegalArgumentException.class);
+		}
+
+		@Test
 		void factsThatCancelOutAreNotReleased() {
 			Transaction reversal = umaPendente(corrente, "-22.57").join(umaPendente(corrente, "22.57"),
 					ClassificationSource.MANUAL);
