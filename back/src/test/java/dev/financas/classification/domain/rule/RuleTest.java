@@ -70,6 +70,46 @@ class RuleTest {
 		}
 
 		@Test
+		void theLimitsThemselvesAreAccepted() {
+			assertThat(Rule.Conditions.builder().amount(BigDecimal.ZERO, BigDecimal.ZERO).build().amountMin())
+				.isEqualByComparingTo("0");
+			assertThat(Rule.Conditions.builder().amount(BigDecimal.TEN, BigDecimal.TEN).build().amountMax())
+				.isEqualByComparingTo("10");
+			assertThat(Rule.Conditions.builder().days(1, 1).build().dayMax()).isEqualTo(1);
+			assertThat(Rule.Conditions.builder().days(31, 31).build().dayMin()).isEqualTo(31);
+			assertThat(Rule.Conditions.builder().days(null, 31).build().dayMax()).isEqualTo(31);
+			assertThat(Rule.Conditions.builder().days(1, null).build().dayMin()).isEqualTo(1);
+		}
+
+		@Test
+		void aDayOutsideOneToThirtyOneIsRefusedInEitherEnd() {
+			assertThatThrownBy(() -> Rule.Conditions.builder().days(32, null).build())
+				.isInstanceOf(IllegalArgumentException.class);
+			assertThatThrownBy(() -> Rule.Conditions.builder().days(null, 32).build())
+				.isInstanceOf(IllegalArgumentException.class);
+			assertThatThrownBy(() -> Rule.Conditions.builder().days(null, 0).build())
+				.isInstanceOf(IllegalArgumentException.class);
+			assertThatThrownBy(() -> Rule.Conditions.builder().days(1, 0).build())
+				.isInstanceOf(IllegalArgumentException.class);
+			assertThatThrownBy(() -> Rule.Conditions.builder().amount(null, new BigDecimal("-0.01")).build())
+				.isInstanceOf(IllegalArgumentException.class);
+		}
+
+		@Test
+		void changingOneConditionKeepsTheOthers() {
+			Rule.Conditions base = Rule.Conditions.builder().payee(BELTRANO).direction(Direction.OUT).build();
+
+			Rule.Conditions withPayee = base.withPayee(4L);
+			Rule.Conditions withName = base.withCounterparty(new TextMatch(Op.IS, "Beltrano"));
+
+			assertThat(withPayee.payeeId()).isEqualTo(4L);
+			assertThat(withPayee.direction()).isEqualTo(Direction.OUT);
+			assertThat(withName.payeeId()).isEqualTo(BELTRANO);
+			assertThat(withName.counterparty()).isEqualTo(new TextMatch(Op.IS, "Beltrano"));
+			assertThat(withName.direction()).isEqualTo(Direction.OUT);
+		}
+
+		@Test
 		void sameAmountWithAnotherScaleIsTheSameCondition() {
 			assertThat(Rule.Conditions.builder().amount(new BigDecimal("55"), new BigDecimal("55")).build())
 				.isEqualTo(Rule.Conditions.builder().amount(new BigDecimal("55.00"), new BigDecimal("55.0")).build());
@@ -89,6 +129,11 @@ class RuleTest {
 			assertThatThrownBy(() -> new Rule.Actions(" ", null, false))
 				.isInstanceOf(IllegalArgumentException.class)
 				.hasMessage("A regra precisa dar um nome, uma categoria ou marcar fora da rotina");
+		}
+
+		@Test
+		void aTitleOfExactlyTheLimitIsAccepted() {
+			assertThat(new Rule.Actions("x".repeat(60), null, false).title()).hasSize(60);
 		}
 
 		@Test
@@ -112,6 +157,48 @@ class RuleTest {
 			assertThat(futebol.matches(pix("55.00", "Beltrano"), BELTRANO)).isFalse();
 			assertThat(futebol.matches(pix("-55.00", "Outro"), 4L)).isFalse();
 			assertThat(futebol.matches(pix("-55.00", "Outro"), null)).isFalse();
+		}
+
+		@Test
+		void amountAndDayBoundariesAreInclusive() {
+			Rule rule = rule(Rule.Conditions.builder()
+				.amount(new BigDecimal("50"), new BigDecimal("60"))
+				.days(5, 15));
+			java.util.function.BiFunction<String, Integer, Boolean> matches = (valor, dia) -> rule
+				.matches(fato(corrente, valor, DIA.withDayOfMonth(dia), Channel.PIX, "PIX", null), null);
+
+			assertThat(matches.apply("-50.00", 5)).isTrue();
+			assertThat(matches.apply("-60.00", 15)).isTrue();
+			assertThat(matches.apply("-49.99", 10)).isFalse();
+			assertThat(matches.apply("-60.01", 10)).isFalse();
+			assertThat(matches.apply("-55.00", 4)).isFalse();
+			assertThat(matches.apply("-55.00", 16)).isFalse();
+		}
+
+		@Test
+		void aConditionHoldsOnlyForTheFactsOfThatAccountAndChannelsListed() {
+			Rule byAccount = rule(Rule.Conditions.builder().account(corrente.id()));
+			Rule byChannel = rule(Rule.Conditions.builder().channels(Set.of(Channel.PIX, Channel.TED)));
+			Entry onSavings = fato(poupanca, "-1.00", DIA, Channel.PIX, "PIX", null);
+
+			assertThat(byAccount.matches(pix("-1.00", "X"), null)).isTrue();
+			assertThat(byAccount.matches(onSavings, null)).isFalse();
+			assertThat(byChannel.matches(onSavings, null)).isTrue();
+			assertThat(byChannel.matches(fato(corrente, "-1.00", DIA, Channel.FEE, "TARIFA", null), null)).isFalse();
+		}
+
+		@Test
+		void aDescriptionThatDoesNotMatchRefusesTheFact() {
+			Rule rule = rule(Rule.Conditions.builder().description(new TextMatch(Op.IS, "PIX ENVIADO")));
+
+			assertThat(rule.matches(pix("-1.00", "X"), null)).isTrue();
+			assertThat(rule.matches(fato(corrente, "-1.00", DIA, Channel.PIX, "OUTRA COISA", null), null)).isFalse();
+		}
+
+		@Test
+		void theDirectionFollowsTheSignOfTheSmallestAmount() {
+			assertThat(Direction.of(fato(corrente, "0.01", DIA, Channel.PIX, "PIX", null))).isEqualTo(Direction.IN);
+			assertThat(Direction.of(fato(corrente, "-0.01", DIA, Channel.PIX, "PIX", null))).isEqualTo(Direction.OUT);
 		}
 
 		@Test
@@ -206,6 +293,21 @@ class RuleTest {
 		assertThat(changed.priority()).isEqualTo(3);
 		assertThat(changed.enabled()).isFalse();
 		assertThat(changed.when()).isEqualTo(rule.when());
+		assertThat(changed.then()).isEqualTo(rule.then());
+	}
+
+	@Test
+	void withConditionsKeepsTheRestAndSwapsTheCondition() {
+		Rule rule = Rule.exactly(BELTRANO, pix("-55.00", "Beltrano"), "Futebol", esporte.id(), false)
+			.withId(7L)
+			.withPriority(3);
+		Rule.Conditions other = Rule.Conditions.builder().payee(4L).build();
+
+		Rule changed = rule.withConditions(other);
+
+		assertThat(changed.when()).isEqualTo(other);
+		assertThat(changed.id()).isEqualTo(7L);
+		assertThat(changed.priority()).isEqualTo(3);
 		assertThat(changed.then()).isEqualTo(rule.then());
 	}
 }

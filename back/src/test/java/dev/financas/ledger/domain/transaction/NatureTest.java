@@ -147,4 +147,16 @@ class NatureTest {
 		assertThat(revised.natures()).containsExactly(part(Nature.EXPENSE, "60.00"), part(Nature.EXPENSE, "40.00"),
 				part(Nature.PENDING, "10.00"));
 	}
+
+	@Test
+	void liabilityToLiabilityIsATransferAndNotADebtPayment() {
+		Account cartaoA = umCartao();
+		Account cartaoB = umCartao();
+		Transaction classified = umaPendente(cartaoA, "-120.00").classify(cartaoB, ClassificationSource.MANUAL);
+		assertThat(classified.natures()).containsExactly(part(Nature.TRANSFER, "120.00"));
+
+		Transaction joined = umaPendente(cartaoA, "-50.00").join(umaPendente(cartaoB, "50.00"),
+				ClassificationSource.MANUAL);
+		assertThat(joined.natures()).containsExactly(part(Nature.TRANSFER, "50.00"));
+	}
 }

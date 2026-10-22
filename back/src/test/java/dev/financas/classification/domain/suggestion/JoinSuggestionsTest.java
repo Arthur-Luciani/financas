@@ -115,4 +115,60 @@ class JoinSuggestionsTest {
 
 		assertThat(JoinSuggestions.find(List.of(manual, in), classifier, Set.of())).isEmpty();
 	}
+
+	@Test
+	void theDayLimitsAreInclusive() {
+		Transaction out = pix(plano.corrente, "-500.00", "Joaquim", DIA);
+		assertThat(JoinSuggestions.find(List.of(out, pix(plano.poupanca, "500.00", "Joaquim", DIA.plusDays(5))),
+				classifier, Set.of())).hasSize(1);
+		assertThat(JoinSuggestions.find(List.of(out, pix(plano.poupanca, "500.00", "Joaquim", DIA.plusDays(6))),
+				classifier, Set.of())).isEmpty();
+		// a entrada pode vir antes da saída, dentro do limite
+		assertThat(JoinSuggestions.find(List.of(out, pix(plano.poupanca, "500.00", "Joaquim", DIA.minusDays(5))),
+				classifier, Set.of())).hasSize(1);
+		assertThat(JoinSuggestions.find(List.of(out, pix(plano.poupanca, "500.00", "Joaquim", DIA.minusDays(6))),
+				classifier, Set.of())).isEmpty();
+
+		Transaction sent = pix(plano.corrente, "-500.00", "Joaquim", DIA).classify(plano.poupanca,
+				ClassificationSource.AUTO);
+		assertThat(JoinSuggestions.find(List.of(sent, pix(plano.poupanca, "500.00", "Joaquim", DIA.plusDays(5))),
+				classifier, Set.of())).singleElement().satisfies(s -> assertThat(s.kind()).isEqualTo(Kind.ARRIVED));
+		assertThat(JoinSuggestions.find(List.of(sent, pix(plano.poupanca, "500.00", "Joaquim", DIA.plusDays(6))),
+				classifier, Set.of())).isEmpty();
+	}
+
+	@Test
+	void aRefundOnTheSameDayOrExactlyThirtyDaysLaterCountsButNotAfter() {
+		Transaction out = pix(plano.corrente, "-22.57", "Loja", DIA);
+
+		assertThat(JoinSuggestions.find(List.of(out, pix(plano.corrente, "22.57", "Loja", DIA)), classifier,
+				Set.of())).singleElement().satisfies(s -> assertThat(s.kind()).isEqualTo(Kind.REVERSAL));
+		assertThat(JoinSuggestions.find(List.of(out, pix(plano.corrente, "22.57", "Loja", DIA.plusDays(30))),
+				classifier, Set.of())).hasSize(1);
+		assertThat(JoinSuggestions.find(List.of(out, pix(plano.corrente, "22.57", "Loja", DIA.plusDays(31))),
+				classifier, Set.of())).isEmpty();
+	}
+
+	@Test
+	void aTiedPairKeepsTheOnesFoundFirstAndTheSignatureUsesTheFactIds() {
+		Transaction out = pix(plano.corrente, "-500.00", "Joaquim", DIA);
+		Transaction in = pix(plano.poupanca, "500.00", "Joaquim", DIA);
+
+		JoinSuggestion found = JoinSuggestions.find(List.of(out, in), classifier, Set.of()).getFirst();
+
+		assertThat(found.signature()).isEqualTo(
+				"JOIN:" + out.facts().getFirst().id() + ":" + in.facts().getFirst().id());
+		assertThat(found.first()).isEqualTo(out);
+	}
+
+	@Test
+	void aCounterInAnotherAccountIsNotTheArrivedSideSoItFallsBackToATransfer() {
+		// a contrapartida está em outra conta que não a do fato que chegou
+		Transaction sentToHobbies = pix(plano.corrente, "-500.00", "Joaquim", DIA).classify(plano.hobbies,
+				ClassificationSource.AUTO);
+		Transaction arrived = pix(plano.poupanca, "500.00", "Joaquim", DIA);
+
+		assertThat(JoinSuggestions.find(List.of(sentToHobbies, arrived), classifier, Set.of())).singleElement()
+			.satisfies(s -> assertThat(s.kind()).isEqualTo(Kind.TRANSFER));
+	}
 }

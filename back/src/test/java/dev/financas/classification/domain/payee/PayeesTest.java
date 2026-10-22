@@ -69,4 +69,15 @@ class PayeesTest {
 		assertThat(payees.with(renamed).byId(3L)).contains(renamed);
 		assertThat(payees.without(3L).all()).containsExactly(byDocument, byAccount);
 	}
+
+	@Test
+	void withReplacesThePayeeOfTheSameIdAndAddsOneWithoutId() {
+		Payee renamed = byName.withNickname("Outro nome");
+		Payee brandNew = Payee.createFor(PayeeIdentifier.name("NOVO LUGAR"));
+
+		assertThat(payees.with(renamed).all()).containsExactlyInAnyOrder(byDocument, byAccount, renamed);
+		assertThat(payees.with(brandNew).all()).containsExactlyInAnyOrder(byDocument, byAccount, byName, brandNew);
+		assertThat(payees.with(brandNew).with(Payee.createFor(PayeeIdentifier.name("OUTRO LUGAR"))).all())
+			.hasSize(5);
+	}
 }

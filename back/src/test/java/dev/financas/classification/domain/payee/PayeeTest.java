@@ -164,4 +164,57 @@ class PayeeTest {
 		assertThat(payee.withNickname("Aurora").label()).isEqualTo("Aurora");
 		assertThat(new Payee(1L, Set.of(PayeeIdentifier.document("123")), null, null, false).label()).isEqualTo("123");
 	}
+
+	@Test
+	void aNicknameOfExactlyTheLimitIsAccepted() {
+		assertThat(Payee.createFor(AURORA).withNickname("x".repeat(60)).nickname()).hasSize(60);
+	}
+
+	@Test
+	void markingSelfKeepsTheIdAndNicknameAndChecksTheAccount() {
+		Payee payee = new Payee(7L, Set.of(AURORA), "Aurora", null, false);
+
+		Payee self = payee.markSelf(poupanca);
+
+		assertThat(self.id()).isEqualTo(7L);
+		assertThat(self.nickname()).isEqualTo("Aurora");
+		assertThat(self.self()).isTrue();
+		assertThat(self.defaultAccountId()).isEqualTo(poupanca.id());
+		assertThatThrownBy(() -> payee.markSelf(restaurantes)).isInstanceOf(IllegalArgumentException.class);
+		assertThatThrownBy(() -> payee.markSelf(aClassificar())).isInstanceOf(IllegalArgumentException.class);
+	}
+
+	@Test
+	void withIdKeepsTheRest() {
+		Payee payee = new Payee(null, Set.of(AURORA), "Aurora", restaurantes.id(), false).withId(5L);
+
+		assertThat(payee.id()).isEqualTo(5L);
+		assertThat(payee.identifiers()).containsExactly(AURORA);
+		assertThat(payee.nickname()).isEqualTo("Aurora");
+		assertThat(payee.defaultAccountId()).isEqualTo(restaurantes.id());
+	}
+
+	@Test
+	void mergeFillsTheAccountFromTheOtherOnlyWhenThisHasNone() {
+		Payee noAccount = new Payee(1L, Set.of(AURORA), null, null, false);
+		Payee other = new Payee(2L, Set.of(PayeeIdentifier.name("AURORAVILANOVA")), null, restaurantes.id(), false);
+
+		assertThat(noAccount.merge(other).defaultAccountId()).isEqualTo(restaurantes.id());
+		assertThat(other.merge(noAccount).defaultAccountId()).isEqualTo(restaurantes.id());
+	}
+
+	@Test
+	void mergingASelfIntoAPlainPayeeMakesItSelfWithTheOthersAccount() {
+		Payee plain = new Payee(1L, Set.of(AURORA), null, restaurantes.id(), false);
+		Payee self = new Payee(2L, Set.of(PayeeIdentifier.name("JOAQUIM")), null, poupanca.id(), true);
+
+		Payee merged = plain.merge(self);
+
+		assertThat(merged.self()).isTrue();
+		assertThat(merged.defaultAccountId()).isEqualTo(poupanca.id());
+		// o "sou eu" absorvendo um comum mantém a própria conta
+		Payee reverse = self.merge(plain);
+		assertThat(reverse.self()).isTrue();
+		assertThat(reverse.defaultAccountId()).isEqualTo(poupanca.id());
+	}
 }

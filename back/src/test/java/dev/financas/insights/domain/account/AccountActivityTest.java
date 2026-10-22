@@ -228,4 +228,17 @@ class AccountActivityTest {
 		assertThat(activity.months()).isEmpty();
 		assertThat(activity.lastAnchor()).isNull();
 	}
+
+	@Test
+	void highlightsComeInDateOrderWhateverTheOrderOfTheTransactions() {
+		Transaction late = spent("100.00", "2026-10-05").withExtraordinary(true);
+		Transaction early = spent("200.00", "2026-08-05").withExtraordinary(true);
+		Transaction middle = spent("300.00", "2026-09-05").withExtraordinary(true);
+
+		AccountActivity activity = AccountActivity.of(corrente, List.of(late, early, middle), List.of(), TODAY,
+				Map.of());
+
+		assertThat(activity.highlights()).extracting(Highlight::date)
+			.containsExactly(date("2026-08-05"), date("2026-09-05"), date("2026-10-05"));
+	}
 }

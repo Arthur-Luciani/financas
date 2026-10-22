@@ -19,6 +19,13 @@ class TextMatchTest {
 	}
 
 	@Test
+	void ofBuildsTheConditionOnlyWithBothTheOperatorAndTheText() {
+		assertThat(TextMatch.of(Op.IS, "Uber")).isEqualTo(new TextMatch(Op.IS, "Uber"));
+		assertThat(TextMatch.of(Op.IS, null)).isNull();
+		assertThat(TextMatch.of(Op.CONTAINS, "")).isNull();
+	}
+
+	@Test
 	void partialMatchNeedsThreeLetters() {
 		assertThatThrownBy(() -> new TextMatch(Op.CONTAINS, "ba"))
 			.isInstanceOf(IllegalArgumentException.class)
