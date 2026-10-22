@@ -145,4 +145,84 @@ class RulePreviewTest {
 		assertThat(preview.changes()).extracting(Change::transaction).containsExactly(all.get(1), all.get(0));
 		assertThat(preview.draftId()).isEqualTo(RulePreview.DRAFT_ID);
 	}
+
+	private RulePreview.Result shadowing(List<Rule> others, Rule draft) {
+		Classifier now = now(List.of());
+		Transaction jogo = pix(plano.corrente, "-55.00", "Beltrano");
+		List<Rule> all = new ArrayList<>(others);
+		all.add(draft);
+		return RulePreview.of(List.of(jogo), now, now.withRules(all), draft, null, UnaryOperator.identity());
+	}
+
+	@Test
+	void aDraftThatOnlyNamesIsShadowedByANamingRuleAboveButNotByAnAccountOnlyRule() {
+		Rule naming = new Rule(1L, 1, true, Rule.Conditions.builder().payee(3L).build(),
+				new Rule.Actions("Racha", null, false));
+		Rule accountOnly = new Rule(2L, 1, true, Rule.Conditions.builder().payee(3L).build(),
+				new Rule.Actions(null, plano.pessoas.id(), false));
+		Rule draft = draft(futebol, new Rule.Actions("Futebol", null, false), 5);
+
+		assertThat(shadowing(List.of(naming), draft).shadowedBy()).containsExactly(new RuleCount(1L, 1));
+		assertThat(shadowing(List.of(accountOnly), draft).shadowedBy()).isEmpty();
+	}
+
+	@Test
+	void aDraftThatGivesAnAccountIsNotShadowedByARuleThatOnlyNames() {
+		Rule naming = new Rule(1L, 1, true, Rule.Conditions.builder().payee(3L).build(),
+				new Rule.Actions("Racha", null, false));
+		Rule draft = draft(futebol, new Rule.Actions(null, plano.esporte.id(), false), 5);
+
+		assertThat(shadowing(List.of(naming), draft).shadowedBy()).isEmpty();
+	}
+
+	@Test
+	void whenTheDraftWinsTheAccountTheNameIsStillChecked() {
+		Rule naming = new Rule(1L, 1, true, Rule.Conditions.builder().payee(3L).build(),
+				new Rule.Actions("Racha", null, false));
+		Rule draft = draft(futebol, new Rule.Actions("Futebol", plano.esporte.id(), false), 5);
+
+		assertThat(shadowing(List.of(naming), draft).shadowedBy()).containsExactly(new RuleCount(1L, 1));
+	}
+
+	@Test
+	void onlyTheRulesAboveShadowTheDraft() {
+		Rule below = new Rule(1L, 9, true, Rule.Conditions.builder().payee(3L).build(),
+				new Rule.Actions(null, plano.pessoas.id(), false));
+		Rule samePriority = new Rule(2L, 5, true, Rule.Conditions.builder().payee(3L).build(),
+				new Rule.Actions(null, plano.pessoas.id(), false));
+		Rule draft = draft(futebol, new Rule.Actions(null, plano.esporte.id(), false), 5);
+
+		assertThat(shadowing(List.of(below), draft).shadowedBy()).isEmpty();
+		// empate de prioridade: o rascunho (id negativo) fica na frente
+		assertThat(shadowing(List.of(samePriority), draft).shadowedBy()).isEmpty();
+	}
+
+	@Test
+	void anEditedDraftIsShadowedOnATiedPriorityOnlyByTheLowerId() {
+		Rule lower = new Rule(1L, 5, true, Rule.Conditions.builder().payee(3L).build(),
+				new Rule.Actions(null, plano.pessoas.id(), false));
+		Rule higher = new Rule(9L, 5, true, Rule.Conditions.builder().payee(3L).build(),
+				new Rule.Actions(null, plano.pessoas.id(), false));
+		Rule edited = new Rule(4L, 5, true, futebol, new Rule.Actions(null, plano.esporte.id(), false));
+
+		assertThat(shadowing(List.of(lower), edited).shadowedBy()).containsExactly(new RuleCount(1L, 1));
+		assertThat(shadowing(List.of(higher), edited).shadowedBy()).isEmpty();
+	}
+
+	@Test
+	void changesAreListedByTheNameTheAccountAndTheExtraordinaryMarkSeparately() {
+		Classifier now = now(List.of(pessoas));
+		Transaction jogo = now.apply(pix(plano.corrente, "-55.00", "Beltrano"));
+		Rule onlyName = draft(futebol, new Rule.Actions("Futebol", null, false), 0);
+		Rule onlyExtra = draft(futebol, new Rule.Actions(null, null, true), 0);
+
+		assertThat(RulePreview.of(List.of(jogo), now, now.withRules(List.of(onlyName, pessoas)), onlyName, null,
+				UnaryOperator.identity()).changes()).singleElement()
+			.satisfies(change -> assertThat(change.nameAfter()).isEqualTo("Futebol"));
+		assertThat(RulePreview.of(List.of(jogo), now, now.withRules(List.of(onlyExtra, pessoas)), onlyExtra, null,
+				UnaryOperator.identity()).changes()).singleElement()
+			.satisfies(change -> assertThat(change.extraordinaryAfter()).isTrue());
+		assertThat(RulePreview.of(List.of(jogo), now, now.withRules(List.of(pessoas)), null, null,
+				UnaryOperator.identity()).changes()).isEmpty();
+	}
 }
