@@ -617,6 +617,30 @@ class TransactionOperationsTest {
 		}
 
 		@Test
+		void everyFieldAndEveryCounterCountsInTheComparison() {
+			Transaction base = umaPendente(corrente, "-50.00").classify(mercado, ClassificationSource.MANUAL);
+			Transaction same = new Transaction(base.id(), base.date(), base.entries(), base.title(), base.note(),
+					base.extraordinary(), base.source());
+
+			assertThat(base.equalsIgnoringCounterIds(same)).isTrue();
+			assertThat(base.equalsIgnoringCounterIds(null)).isFalse();
+			assertThat(base.equalsIgnoringCounterIds(base.withNote("outra"))).isFalse();
+			assertThat(base.equalsIgnoringCounterIds(base.withExtraordinary(true))).isFalse();
+			assertThat(base.equalsIgnoringCounterIds(base.withId(base.id() + 1))).isFalse();
+			assertThat(base.equalsIgnoringCounterIds(new Transaction(base.id(), base.date().plusDays(1),
+					base.entries(), base.title(), base.note(), base.extraordinary(), base.source()))).isFalse();
+			assertThat(base.equalsIgnoringCounterIds(new Transaction(base.id(), base.date(), base.entries(),
+					base.title(), base.note(), base.extraordinary(), ClassificationSource.RULE))).isFalse();
+			// a mesma contrapartida em outra categoria
+			Transaction other = umaPendente(corrente, "-50.00").classify(umaCategoria("Lazer"),
+					ClassificationSource.MANUAL);
+			Transaction sameFactOtherCounter = new Transaction(base.id(), base.date(),
+					List.of(base.facts().getFirst(), other.counters().getFirst()), base.title(), base.note(),
+					base.extraordinary(), base.source());
+			assertThat(base.equalsIgnoringCounterIds(sameFactOtherCounter)).isFalse();
+		}
+
+		@Test
 		void singleCounterThatReachesZeroLeaves() {
 			Entry purchase = umFato(corrente, "-50.00", DIA);
 			Entry refund = umFato(corrente, "20.00", DIA.plusDays(2));
