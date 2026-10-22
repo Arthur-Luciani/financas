@@ -6,8 +6,8 @@ description: A rodada do agente da madrugada (ADR-0031, #214). Pega a issue mais
 # A rodada da madrugada
 
 Uma rodada faz **uma** issue do milestone **Madrugada** e termina com um PR em rascunho, ou com um
-comentário na issue dizendo por que não deu. A rotina dispara três rodadas por noite, cada uma numa sessão
-nova; a reserva (passo 2) impede que duas rodadas peguem a mesma issue. Ninguém está olhando: não pergunte nada ao usuário, decida
+comentário na issue dizendo por que não deu. A rotina dispara uma rodada por noite, numa sessão nova, e
+pode haver outra disparada à mão; a reserva (passo 2) impede que duas rodadas peguem a mesma issue. Ninguém está olhando: não pergunte nada ao usuário, decida
 pelas regras abaixo e, na dúvida, não faça e diga na issue. As regras são as do `CLAUDE.md` e do
 `docs/plan/processo.md`; esta skill só diz o que muda por não haver ninguém na frente. A decisão está no
 [ADR-0031](../../../docs/adr/0031-agente-da-madrugada.md).
