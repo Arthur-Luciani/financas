@@ -332,6 +332,37 @@ class ClassifierTest {
 			assertThat(c.resolve(manual).accountRuleId()).isEqualTo(1L);
 			assertThat(c.followedRule(manual).map(Rule::id)).contains(1L);
 		}
+
+		@Test
+		void theFollowedRuleIsTheAccountOneThenTheNameOneThenTheExtraordinaryOne() {
+			Rule extra = new Rule(1L, 1, true, Rule.Conditions.builder().payee(3L).build(),
+					new Rule.Actions(null, null, true));
+			Rule naming = new Rule(2L, 2, true, Rule.Conditions.builder().payee(3L).build(),
+					new Rule.Actions("Futebol", null, false));
+			Rule account = new Rule(3L, 3, true, Rule.Conditions.builder().payee(3L).build(),
+					new Rule.Actions(null, plano.hobbies.id(), false));
+			Transaction tx = out("55.00", "Beltrano Augusto");
+
+			assertThat(classifier(List.of(beltrano), List.of(extra, naming, account)).followedRule(tx)
+				.map(Rule::id)).contains(3L);
+			assertThat(classifier(List.of(beltrano), List.of(extra, naming)).followedRule(tx).map(Rule::id))
+				.contains(2L);
+			assertThat(classifier(List.of(beltrano), List.of(extra)).followedRule(tx).map(Rule::id)).contains(1L);
+			assertThat(classifier(List.of(beltrano), List.of()).followedRule(tx)).isEmpty();
+		}
+
+		@Test
+		void aRuleWithoutAnAccountIsNotTheOneFollowedWhenAnotherNamesTheTransaction() {
+			Rule extra = new Rule(1L, 1, true, Rule.Conditions.builder().payee(3L).build(),
+					new Rule.Actions(null, null, true));
+			Rule naming = new Rule(2L, 2, true, Rule.Conditions.builder().payee(3L).build(),
+					new Rule.Actions("Futebol", null, false));
+			Transaction tx = out("55.00", "Beltrano Augusto");
+
+			// só a regra que nomeia entra no segundo critério; a extraordinária fica para o terceiro
+			assertThat(classifier(List.of(beltrano), List.of(extra, naming)).followedRule(tx).map(Rule::id))
+				.contains(2L);
+		}
 	}
 
 	@Nested
@@ -398,6 +429,31 @@ class ClassifierTest {
 
 			assertThat(c.apply(opening)).isSameAs(opening);
 		}
+	}
+
+	@Test
+	void theClassifierSwapsTheRulesAndThePayeesKeepingTheRest() {
+		Rule rule = futebol(1, 1);
+		Classifier c = classifier(List.of(beltrano), List.of(rule));
+		Rule other = futebol(2, 2);
+		Payees noPayees = new Payees(List.of());
+
+		assertThat(c.rules()).containsExactly(rule);
+		assertThat(c.payees().all()).containsExactly(beltrano);
+		assertThat(c.rule(1L)).contains(rule);
+		assertThat(c.rule(2L)).isEmpty();
+		assertThat(c.rule(null)).isEmpty();
+
+		Classifier withOther = c.withRules(List.of(other));
+		assertThat(withOther.rules()).containsExactly(other);
+		assertThat(withOther.payees().all()).containsExactly(beltrano);
+		assertThat(withOther.account(plano.esporte.id())).contains(plano.esporte);
+
+		Classifier withoutPayees = c.withPayees(noPayees);
+		assertThat(withoutPayees.payees().all()).isEmpty();
+		assertThat(withoutPayees.rules()).containsExactly(rule);
+		assertThat(c.system(dev.financas.ledger.domain.account.SystemAccount.SUSPENSE).id())
+			.isEqualTo(plano.aClassificar.id());
 	}
 
 	@Test
