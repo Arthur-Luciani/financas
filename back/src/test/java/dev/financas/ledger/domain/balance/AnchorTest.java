@@ -268,6 +268,18 @@ class AnchorTest {
 	}
 
 	@Test
+	void onlyAnOpeningTakesThePlaceOfAnOpening() {
+		Transaction opening = OpeningBalance.forAnchor(corrente, anchor(31, "2134.56"), august, this.opening)
+			.orElseThrow();
+		Transaction notOpening = august.getFirst();
+
+		assertThatThrownBy(() -> OpeningBalance.inPlaceOf(notOpening, opening))
+			.isInstanceOf(IllegalArgumentException.class);
+		assertThatThrownBy(() -> OpeningBalance.inPlaceOf(opening, notOpening))
+			.isInstanceOf(IllegalArgumentException.class);
+	}
+
+	@Test
 	void anOpeningIsRecognizedByItsShapeAndNotByTheAccountAlone() {
 		Transaction auto = OpeningBalance.forAnchor(corrente, anchor(31, "2134.56"), august, opening).orElseThrow();
 		Transaction byTheUser = umaPendente(corrente, "-300.00", day(12)).classify(opening, ClassificationSource.MANUAL);

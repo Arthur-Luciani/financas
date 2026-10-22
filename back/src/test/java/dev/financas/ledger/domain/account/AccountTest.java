@@ -245,4 +245,13 @@ class AccountTest {
 		assertThat(AccountClass.EXPENSE.toNormal(new BigDecimal("87.40"))).isEqualByComparingTo("87.40");
 		assertThat(AccountClass.EQUITY.toNormal(new BigDecimal("-1234.56"))).isEqualByComparingTo("1234.56");
 	}
+
+	@Test
+	void normalSignFollowsTheClass() {
+		assertThat(AccountClass.ASSET.normalSign()).isEqualTo(1);
+		assertThat(AccountClass.EXPENSE.normalSign()).isEqualTo(1);
+		assertThat(AccountClass.LIABILITY.normalSign()).isEqualTo(-1);
+		assertThat(AccountClass.INCOME.normalSign()).isEqualTo(-1);
+		assertThat(AccountClass.EQUITY.normalSign()).isEqualTo(-1);
+	}
 }
