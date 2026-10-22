@@ -45,6 +45,13 @@ jobs:
           restore-keys: front-${{ runner.os }}-
       # front (build + Vitest) e back (todos os testes), como o `mvn install` local
       - run: mvn -B install
+      # o jar do commit, para o job e2e não montar de novo (#174); na main não há job e2e
+      - uses: actions/upload-artifact@v7
+        if: ${{ github.event_name == 'pull_request' }}
+        with:
+          name: jar
+          path: back/target/financas.jar
+          retention-days: 1
 
   # O job Windows custa o dobro dos minutos (repositório privado): só quando o motor, o instalador, o
   # build do jar ou os workflows mudaram. O código de back/src e front/src, sozinho, fica com a fumaça do
@@ -59,6 +66,7 @@ jobs:
     outputs:
       windows: ${{ steps.filter.outputs.windows }}
       comprovar: ${{ steps.filter.outputs.comprovar }}
+      e2e: ${{ steps.filter.outputs.e2e }}
       nuvem: ${{ steps.filter.outputs.nuvem }}
     steps:
       - uses: actions/checkout@v7
@@ -77,6 +85,13 @@ jobs:
               - 'tools/package*.json'
               - 'deploy/demo.ps1'
               - 'back/src/main/java/dev/financas/boot/**/demo/**'
+            e2e:
+              - 'back/**'
+              - 'front/**'
+              - 'tools/e2e/**'
+              - 'tools/comprovar-pr.mjs'
+              - 'tools/package*.json'
+              - '.github/workflows/ci.yml'
             nuvem:
               - 'tools/nuvem/**'
               - '.github/workflows/ci.yml'
@@ -194,6 +209,40 @@ jobs:
         with:
           name: prints-de-fumaca
           path: ${{ runner.temp }}/prints
+          retention-days: 7
+
+  # As jornadas ponta a ponta (#174): o jar que o `build` montou sobe como a demonstração e o Playwright confere a
+  # tela contra a API (docs/operacao.md, "O que o CI roda"). Reprova quando uma jornada quebra; em falha, os
+  # prints ficam como artefato. Só quando o back, o front ou as próprias jornadas mudaram.
+  e2e:
+    needs: [build, changes]
+    if: needs.changes.outputs.e2e == 'true'
+    runs-on: ${{ fromJSON(vars.RUNNER_LINUX || '"ubuntu-latest"') }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22.23.4
+      - run: npm ci --prefix tools
+      # no runner do PC as dependências do sistema já estão instaladas (o --with-deps chamaria o apt com sudo)
+      - run: npx --prefix tools playwright install ${{ runner.environment == 'github-hosted' && '--with-deps' || '' }} chromium
+      - uses: actions/download-artifact@v8
+        with:
+          name: jar
+          path: ${{ runner.temp }}/jar
+      - name: Rodar as jornadas
+        run: node tools/e2e/rodar.mjs --jar "$RUNNER_TEMP/jar/financas.jar" --saida "$RUNNER_TEMP/e2e-falhas"
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: e2e-falhas
+          path: ${{ runner.temp }}/e2e-falhas
+          if-no-files-found: ignore
           retention-days: 7
 
   # O tools/nuvem/preparar.sh (#213) numa máquina limpa: instala o que o pom.xml pede e roda o que o

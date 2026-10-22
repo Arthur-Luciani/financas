@@ -36,6 +36,7 @@ O app antigo (v0, PDF do Santander) saiu do repositório na R7. O banco dele
 | Prompt padrão das sessões | `docs/plan/prompt-de-sessao.md` |
 | O agente da madrugada: issue do milestone **Madrugada** vira PR em rascunho (ADR-0031) | `docs/plan/processo.md` item 7, skill `.claude/skills/madrugada/` |
 | Comprovar PR visual com prints ou GIF da demonstração (qualquer ambiente) | `docs/plan/processo.md` item 8, `tools/comprovar-pr.mjs`, skill `.claude/skills/comprovar-pr/` |
+| Jornadas ponta a ponta (Playwright e axe sobre a demonstração, tela contra API) | `docs/plan/processo.md` item 9, `tools/e2e/` |
 | Como o Cofre funciona (domínio e tabelas) | `docs/dominio.md`, `README.md` |
 | O Cofre instalado: instalar, atualizar, bandeja, portas, pastas, logs, espaço, ensaio; o CI no PC (runner local) | `docs/operacao.md` |
 | O Claude Code na nuvem: o hook que instala JDK, Node e Chromium, e como configurar o ambiente | `docs/operacao.md`, "O Claude Code na nuvem"; `tools/nuvem/preparar.sh` |
@@ -148,8 +149,9 @@ mvn test-compile pitest:mutationCoverage -Dskip.installnodenpm -Dskip.npm   # te
 cd ../front; npm test                              # testes do front (Vitest)
 cd ..; Invoke-Pester deploy/tests                  # motor (PowerShell 5.1; como administrador, com os de ACL)
 node tools/verificar.mjs                           # docs e processo (ADR-0026): ADRs, links, conflitos
-node --test tools/*.test.mjs                       # testes do verificador e do comprovar-pr
+node --test tools/*.test.mjs                       # testes do verificador, do comprovar-pr e dos helpers das jornadas
 node tools/comprovar-pr.mjs checar                 # prints/GIF da demo no PR (npm ci --prefix tools antes)
+node tools/e2e/rodar.mjs                           # jornadas ponta a ponta (Playwright + axe) sobre a demo; --sem-build ou --jar usam um jar pronto
 ```
 
 - JDK 25: o `java` do PATH desta máquina é o 23; o Maven usa o JDK certo via `JAVA_HOME`
