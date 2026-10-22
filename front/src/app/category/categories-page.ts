@@ -84,7 +84,10 @@ export class CategoriesPage {
   }
 
   protected createSub(parent: Account, name: string): void {
-    this.run(this.store.create({ name: name.trim(), type: 'CATEGORY', parentId: parent.id }), `Subcategoria criada: ${parent.name} › ${name.trim()}`);
+    this.run(
+      this.store.create({ name: name.trim(), type: 'CATEGORY', parentId: parent.id }),
+      `Subcategoria criada: ${parent.name} › ${name.trim()}`,
+    );
   }
 
   protected rename(a: Account, name: string): void {

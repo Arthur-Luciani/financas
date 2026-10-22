@@ -147,6 +147,7 @@ mvn install -Dskip.installnodenpm -Dskip.npm       # só o back
 mvn test -Dtest='dev.financas.ledger.**'           # testes de um contexto
 mvn test-compile pitest:mutationCoverage -Dskip.installnodenpm -Dskip.npm   # teste de mutação do domínio (PIT, ~5 min); relatório em back/target/pit-reports/index.html
 cd ../front; npm test                              # testes do front (Vitest)
+npm run lint; npm run format:check                 # ESLint e Prettier do front (o mvn install também roda); npm run format reformata
 cd ..; Invoke-Pester deploy/tests                  # motor (PowerShell 5.1; como administrador, com os de ACL)
 node tools/verificar.mjs                           # docs e processo (ADR-0026): ADRs, links, conflitos
 node --test tools/*.test.mjs                       # testes do verificador, do comprovar-pr e dos helpers das jornadas

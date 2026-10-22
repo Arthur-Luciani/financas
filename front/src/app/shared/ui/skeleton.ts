@@ -96,12 +96,24 @@ import { Component, computed, input } from '@angular/core';
     .big {
       height: 44px;
     }
-    .w-30 { width: 30%; }
-    .w-50 { width: 50%; }
-    .w-60 { width: 60%; }
-    .w-70 { width: 70%; }
-    .w-80 { width: 80%; }
-    .w-90 { width: 90%; }
+    .w-30 {
+      width: 30%;
+    }
+    .w-50 {
+      width: 50%;
+    }
+    .w-60 {
+      width: 60%;
+    }
+    .w-70 {
+      width: 70%;
+    }
+    .w-80 {
+      width: 80%;
+    }
+    .w-90 {
+      width: 90%;
+    }
     .w-date {
       width: 40px;
       flex: none;

@@ -3,28 +3,23 @@
     <p pageLead class="lead">O Cofre como programa: de onde vêm os dados, onde ele roda e o que mudou.</p>
     <nav pageActions class="shortcuts" aria-label="Seções">
       @for (s of sections; track s.id) {
-        <a class="link-btn" routerLink="/sistema" [fragment]="s.id" (click)="scrollTo(s.id)">{{ s.shortcut }}</a>
+      <a class="link-btn" routerLink="/sistema" [fragment]="s.id" (click)="scrollTo(s.id)">{{ s.shortcut }}</a>
       }
     </nav>
   </app-page-header>
 
   @for (s of sections; track s.id) {
-    <section class="system-section" [id]="s.id">
-      <h2>{{ s.title }}</h2>
-      @switch (s.id) {
-        @case ('conexao') {
-          <app-connections-section />
-        }
-        @case ('celular') {
-          <app-phone-section />
-        }
-        @case ('versao') {
-          <app-about-section />
-        }
-        @case ('historico') {
-          <app-history-section />
-        }
-      }
-    </section>
+  <section class="system-section" [id]="s.id">
+    <h2>{{ s.title }}</h2>
+    @switch (s.id) { @case ('conexao') {
+    <app-connections-section />
+    } @case ('celular') {
+    <app-phone-section />
+    } @case ('versao') {
+    <app-about-section />
+    } @case ('historico') {
+    <app-history-section />
+    } }
+  </section>
   }
 </div>

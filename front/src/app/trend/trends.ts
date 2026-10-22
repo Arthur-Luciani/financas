@@ -58,8 +58,7 @@ export function sortedCategories(trends: Trends, view: SpendView): CategoryTrend
   return trends.categories
     .filter((c) => windowTotal(c.values, view) > 0)
     .sort(
-      (a, b) =>
-        Number(a.accountId === null) - Number(b.accountId === null) || windowTotal(b.values, view) - windowTotal(a.values, view),
+      (a, b) => Number(a.accountId === null) - Number(b.accountId === null) || windowTotal(b.values, view) - windowTotal(a.values, view),
     );
 }
 

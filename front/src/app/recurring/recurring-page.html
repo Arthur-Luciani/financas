@@ -4,116 +4,102 @@
     <app-month-switcher pageActions base="/recorrentes" [current]="month()" />
   </app-page-header>
 
-  @if (data(); as d) {
-    @if (d.months.length === 0) {
-      <app-no-bank-data>
-        Os lançamentos chegam pela conexão com o banco. Quando chegarem, eu acho o que se repete todo mês: preciso de pelo
-        menos 2 meses.
-      </app-no-bank-data>
-    } @else if (d.months.length < 2) {
-      <app-empty-state title="Ainda cedo para saber">
-        Preciso de pelo menos 2 meses com dados do banco para achar o que se repete. Hoje tenho só
-        {{ monthName(d.months[0]) }}.
-        <a emptyActions class="btn btn-accent" routerLink="/sistema" fragment="conexao">Ver conexões</a>
-      </app-empty-state>
-    } @else if (d.items.length === 0) {
-      <app-empty-state title="Nada se repete">
-        Nos {{ d.months.length }} meses com dados, nenhum gasto apareceu todo mês com valor parecido.
-      </app-empty-state>
-    } @else {
-      <div class="summary card">
-        <div class="summary-main">
-          <div class="label">
-            Comprometido todo mês
-            <app-tip align="start" label="Como eu acho os recorrentes?">
-              O mesmo favorecido em pelo menos 2 meses, até 2 vezes por mês e com valor parecido; os prováveis apareceram em
-              2 meses e ganham certeza com o 3º. É uma visão à parte: não soma de novo no total do mês.
-            </app-tip>
-          </div>
-          <app-money class="big" [value]="d.committed" currency size="big" />
-          <div class="line">{{ d.items.length }} recorrente{{ d.items.length > 1 ? 's' : '' }}</div>
-        </div>
-        @if (d.dailySpent > 0) {
-          <div class="summary-side">
-            <div class="label">Em {{ monthName(d.period) }}</div>
-            <div class="mid">{{ share() }}%</div>
-            <div class="line">
-              do gasto do dia a dia ({{ brl(paidInMonth()) }} de {{ brl(d.dailySpent) }}) foram recorrentes
-            </div>
-          </div>
-        }
-      </div>
-
-      <div class="card list">
-        <div class="list-head">
-          <span>Favorecido</span>
-          <span class="months-head">
-            @for (m of d.months; track m) {
-              <span [title]="monthName(m)">{{ initial(m) }}</span>
-            }
-          </span>
-          <span class="right">Típico</span>
-          <span>Em {{ monthName(d.period) }}</span>
-          <span></span>
-        </div>
-        @for (i of d.items; track i.groupKey) {
-          <div class="list-row row">
-            <button class="who" (click)="openLatest(i)">
-              <span class="name">
-                {{ i.name }}
-                @if (!i.confident) {
-                  <app-tag tone="extra" title="Apareceu em 2 meses. Com o 3º mês eu tenho certeza.">provável</app-tag>
-                }
-              </span>
-              <span class="cat">
-                {{ accounts.categoryLabel(i.categoryId) }} ·
-                {{ i.occurrences.length }} {{ i.occurrences.length === 1 ? 'vez' : 'vezes' }}
-                @if (latestName(i); as last) {
-                  · a última como {{ last }}
-                }
-              </span>
-            </button>
-            <span class="dots">
-              @for (m of d.months; track m) {
-                <span class="dot" [class.on]="present(i, m)" [title]="monthName(m)"></span>
-              }
-            </span>
-            <app-money class="cell-value" [value]="i.typicalAmount" currency />
-            <span class="status">
-              @if (i.paidOn) {
-                <span class="paid">pago em {{ dayMonth(i.paidOn) }} · {{ brl(i.paidAmount!) }}</span>
-              } @else {
-                <app-tag tone="warn">não apareceu</app-tag>
-              }
-            </span>
-            <button class="link-btn muted danger ignore" (click)="ignore(i)">Não é recorrente</button>
-          </div>
-        }
-      </div>
-
-      <div class="hint">
-        Clique num recorrente para abrir a última transação dele.
-      </div>
-    }
-
-    @if (d.dismissed.length > 0) {
-      <section class="ignored">
-        <button class="link-btn muted ignored-toggle" (click)="showIgnored.set(!showIgnored())">
-          {{ showIgnored() ? '▾' : '▸' }} Ignorados ({{ d.dismissed.length }})
-        </button>
-        @if (showIgnored()) {
-          <div class="card list" animate.enter="anim-expand">
-            @for (i of d.dismissed; track i.groupKey) {
-              <div class="list-row ignored-row">
-                <span>{{ i.name }} · {{ brl(i.typicalAmount) }}</span>
-                <button class="link-btn" (click)="restore(i)">Restaurar</button>
-              </div>
-            }
-          </div>
-        }
-      </section>
-    }
+  @if (data(); as d) { @if (d.months.length === 0) {
+  <app-no-bank-data>
+    Os lançamentos chegam pela conexão com o banco. Quando chegarem, eu acho o que se repete todo mês: preciso de pelo menos 2 meses.
+  </app-no-bank-data>
+  } @else if (d.months.length < 2) {
+  <app-empty-state title="Ainda cedo para saber">
+    Preciso de pelo menos 2 meses com dados do banco para achar o que se repete. Hoje tenho só {{ monthName(d.months[0]) }}.
+    <a emptyActions class="btn btn-accent" routerLink="/sistema" fragment="conexao">Ver conexões</a>
+  </app-empty-state>
+  } @else if (d.items.length === 0) {
+  <app-empty-state title="Nada se repete">
+    Nos {{ d.months.length }} meses com dados, nenhum gasto apareceu todo mês com valor parecido.
+  </app-empty-state>
   } @else {
-    <div class="card list"><app-skeleton [rows]="5" /></div>
+  <div class="summary card">
+    <div class="summary-main">
+      <div class="label">
+        Comprometido todo mês
+        <app-tip align="start" label="Como eu acho os recorrentes?">
+          O mesmo favorecido em pelo menos 2 meses, até 2 vezes por mês e com valor parecido; os prováveis apareceram em 2 meses e ganham
+          certeza com o 3º. É uma visão à parte: não soma de novo no total do mês.
+        </app-tip>
+      </div>
+      <app-money class="big" [value]="d.committed" currency size="big" />
+      <div class="line">{{ d.items.length }} recorrente{{ d.items.length > 1 ? 's' : '' }}</div>
+    </div>
+    @if (d.dailySpent > 0) {
+    <div class="summary-side">
+      <div class="label">Em {{ monthName(d.period) }}</div>
+      <div class="mid">{{ share() }}%</div>
+      <div class="line">do gasto do dia a dia ({{ brl(paidInMonth()) }} de {{ brl(d.dailySpent) }}) foram recorrentes</div>
+    </div>
+    }
+  </div>
+
+  <div class="card list">
+    <div class="list-head">
+      <span>Favorecido</span>
+      <span class="months-head">
+        @for (m of d.months; track m) {
+        <span [title]="monthName(m)">{{ initial(m) }}</span>
+        }
+      </span>
+      <span class="right">Típico</span>
+      <span>Em {{ monthName(d.period) }}</span>
+      <span></span>
+    </div>
+    @for (i of d.items; track i.groupKey) {
+    <div class="list-row row">
+      <button class="who" (click)="openLatest(i)">
+        <span class="name">
+          {{ i.name }} @if (!i.confident) {
+          <app-tag tone="extra" title="Apareceu em 2 meses. Com o 3º mês eu tenho certeza.">provável</app-tag>
+          }
+        </span>
+        <span class="cat">
+          {{ accounts.categoryLabel(i.categoryId) }} · {{ i.occurrences.length }} {{ i.occurrences.length === 1 ? 'vez' : 'vezes' }} @if
+          (latestName(i); as last) { · a última como {{ last }} }
+        </span>
+      </button>
+      <span class="dots">
+        @for (m of d.months; track m) {
+        <span class="dot" [class.on]="present(i, m)" [title]="monthName(m)"></span>
+        }
+      </span>
+      <app-money class="cell-value" [value]="i.typicalAmount" currency />
+      <span class="status">
+        @if (i.paidOn) {
+        <span class="paid">pago em {{ dayMonth(i.paidOn) }} · {{ brl(i.paidAmount!) }}</span>
+        } @else {
+        <app-tag tone="warn">não apareceu</app-tag>
+        }
+      </span>
+      <button class="link-btn muted danger ignore" (click)="ignore(i)">Não é recorrente</button>
+    </div>
+    }
+  </div>
+
+  <div class="hint">Clique num recorrente para abrir a última transação dele.</div>
+  } @if (d.dismissed.length > 0) {
+  <section class="ignored">
+    <button class="link-btn muted ignored-toggle" (click)="showIgnored.set(!showIgnored())">
+      {{ showIgnored() ? '▾' : '▸' }} Ignorados ({{ d.dismissed.length }})
+    </button>
+    @if (showIgnored()) {
+    <div class="card list" animate.enter="anim-expand">
+      @for (i of d.dismissed; track i.groupKey) {
+      <div class="list-row ignored-row">
+        <span>{{ i.name }} · {{ brl(i.typicalAmount) }}</span>
+        <button class="link-btn" (click)="restore(i)">Restaurar</button>
+      </div>
+      }
+    </div>
+    }
+  </section>
+  } } @else {
+  <div class="card list"><app-skeleton [rows]="5" /></div>
   }
 </div>

@@ -23,9 +23,30 @@ export function account(over: Partial<Account> & { id: number; name: string }): 
 }
 
 export const CORRENTE = account({ id: 1, name: 'Banco Santander', klass: 'ASSET', type: 'CHECKING', category: false });
-export const A_CLASSIFICAR = account({ id: 2, name: 'A classificar', klass: 'EQUITY', type: 'SYSTEM', category: false, system: 'SUSPENSE' });
-export const SALDO_INICIAL = account({ id: 3, name: 'Saldo inicial', klass: 'EQUITY', type: 'SYSTEM', category: false, system: 'OPENING_BALANCE' });
-export const PROPRIAS = account({ id: 4, name: 'Contas próprias não acompanhadas', klass: 'ASSET', type: 'OWN_UNTRACKED', category: false, system: 'OWN_UNTRACKED' });
+export const A_CLASSIFICAR = account({
+  id: 2,
+  name: 'A classificar',
+  klass: 'EQUITY',
+  type: 'SYSTEM',
+  category: false,
+  system: 'SUSPENSE',
+});
+export const SALDO_INICIAL = account({
+  id: 3,
+  name: 'Saldo inicial',
+  klass: 'EQUITY',
+  type: 'SYSTEM',
+  category: false,
+  system: 'OPENING_BALANCE',
+});
+export const PROPRIAS = account({
+  id: 4,
+  name: 'Contas próprias não acompanhadas',
+  klass: 'ASSET',
+  type: 'OWN_UNTRACKED',
+  category: false,
+  system: 'OWN_UNTRACKED',
+});
 export const RECEITAS = account({ id: 5, name: 'Receitas', klass: 'INCOME', system: 'INCOME' });
 export const RENDIMENTOS = account({ id: 6, name: 'Rendimentos', klass: 'INCOME', system: 'YIELD' });
 export const MERCADO = account({ id: 10, name: 'Mercado', position: 1 });
@@ -33,7 +54,18 @@ export const LAZER = account({ id: 11, name: 'Lazer', position: 2 });
 export const FUTEBOL = account({ id: 12, name: 'Futebol', parentId: 11, position: 1 });
 export const CINEMA = account({ id: 13, name: 'Cinema', parentId: 11, position: 2 });
 
-export const ACCOUNTS: Account[] = [CORRENTE, A_CLASSIFICAR, SALDO_INICIAL, PROPRIAS, RECEITAS, RENDIMENTOS, MERCADO, LAZER, FUTEBOL, CINEMA];
+export const ACCOUNTS: Account[] = [
+  CORRENTE,
+  A_CLASSIFICAR,
+  SALDO_INICIAL,
+  PROPRIAS,
+  RECEITAS,
+  RENDIMENTOS,
+  MERCADO,
+  LAZER,
+  FUTEBOL,
+  CINEMA,
+];
 
 export function entry(over: Partial<Entry> & { id: number; accountId: number; amount: number }): Entry {
   return {
@@ -59,7 +91,14 @@ export function fact(over: Partial<Entry> = {}): Entry {
     role: 'FACT',
     channel: 'PIX',
     description: 'PIX ENVIADO',
-    counterparty: { name: 'Pessoa Exemplo', document: '***.123.456-**', personType: 'INDIVIDUAL', bank: null, branch: null, accountNumber: null },
+    counterparty: {
+      name: 'Pessoa Exemplo',
+      document: '***.123.456-**',
+      personType: 'INDIVIDUAL',
+      bank: null,
+      branch: null,
+      accountNumber: null,
+    },
     ...over,
   });
 }

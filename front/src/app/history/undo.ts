@@ -43,9 +43,7 @@ export class UndoService {
       },
       error: (e) => {
         const conflicts = apiError(e)?.conflicts ?? [];
-        const detail = conflicts.length
-          ? 'Desfaça antes: ' + conflicts.map((b) => b.summary).join('; ') + '.'
-          : apiMessage(e);
+        const detail = conflicts.length ? 'Desfaça antes: ' + conflicts.map((b) => b.summary).join('; ') + '.' : apiMessage(e);
         this.toast.show('Não deu para desfazer', detail);
       },
     });

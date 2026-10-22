@@ -31,7 +31,14 @@ interface Point {
 @Component({
   selector: 'app-balance-chart',
   template: `
-    <svg [attr.width]="width()" [attr.height]="height" (mousemove)="hover($event)" (mouseleave)="active.set(null)" role="img" [attr.aria-label]="label()">
+    <svg
+      [attr.width]="width()"
+      [attr.height]="height"
+      (mousemove)="hover($event)"
+      (mouseleave)="active.set(null)"
+      role="img"
+      [attr.aria-label]="label()"
+    >
       <defs>
         <linearGradient id="balance-area" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stop-color="var(--accent)" stop-opacity="0.16" />
@@ -235,7 +242,14 @@ export class BalanceChart implements OnDestroy {
     const days = this.days();
     const months = this.months();
     const w = this.width();
-    const empty = { points: [] as Point[], segments: [] as { line: string; area: string }[], gaps: [] as { x: number; w: number }[], yTicks: [] as { y: number; label: string }[], monthTicks: [] as { x: number; label: string }[], marks: [] as { key: string; x: number; y: number; extraordinary: boolean }[] };
+    const empty = {
+      points: [] as Point[],
+      segments: [] as { line: string; area: string }[],
+      gaps: [] as { x: number; w: number }[],
+      yTicks: [] as { y: number; label: string }[],
+      monthTicks: [] as { x: number; label: string }[],
+      marks: [] as { key: string; x: number; y: number; extraordinary: boolean }[],
+    };
     if (days.length === 0 || months.length === 0) {
       return empty;
     }

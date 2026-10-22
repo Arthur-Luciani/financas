@@ -59,6 +59,8 @@ export class RuleEditor {
   readonly initial = input.required<RuleForm>();
   readonly payees = input<PayeeOption[]>([]);
   readonly saved = output<RuleSaved>();
+  // o nome espelha o evento do <dialog>, mas a saída é do componente (quem usa liga em (cancel))
+  // eslint-disable-next-line @angular-eslint/no-output-native
   readonly cancel = output<void>();
 
   protected readonly form = linkedSignal(() => this.initial());

@@ -25,16 +25,7 @@ import { TransactionDrawer } from './transaction/transaction-drawer';
  */
 @Component({
   selector: 'app-root',
-  imports: [
-    RouterLink,
-    RouterLinkActive,
-    RouterOutlet,
-    TransactionDrawer,
-    ToastHost,
-    PrivacyToggle,
-    UpdateNotice,
-    UpdatePanel,
-  ],
+  imports: [RouterLink, RouterLinkActive, RouterOutlet, TransactionDrawer, ToastHost, PrivacyToggle, UpdateNotice, UpdatePanel],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })

@@ -67,7 +67,9 @@ export class CategoryPicker {
 
   /** As de topo do grupo principal, com os atalhos (a sidebar e a revisão usam). */
   readonly shortcuts = computed(() =>
-    this.groups()[0].nodes.slice(0, CATEGORY_KEYS.length).map((node, i) => ({ key: CATEGORY_KEYS[i], node })),
+    this.groups()[0]
+      .nodes.slice(0, CATEGORY_KEYS.length)
+      .map((node, i) => ({ key: CATEGORY_KEYS[i], node })),
   );
 
   protected readonly selected = computed(() => this.accounts.get(this.value()));
@@ -108,12 +110,22 @@ export class CategoryPicker {
           const c = n.account;
           if (normalize(c.name) === q) exact = true;
           if (normalize(c.name).includes(q)) {
-            rows.push(row({ key: `c${c.id}`, label: c.name, hint: n.children.length ? 'geral' : '', selected: value === c.id, run: () => this.pick(c.id) }));
+            rows.push(
+              row({
+                key: `c${c.id}`,
+                label: c.name,
+                hint: n.children.length ? 'geral' : '',
+                selected: value === c.id,
+                run: () => this.pick(c.id),
+              }),
+            );
           }
           for (const s of n.children) {
             if (normalize(s.name) === q) exact = true;
             if (normalize(s.name).includes(q)) {
-              rows.push(row({ key: `s${s.id}`, label: s.name, prefix: `${c.name} › `, selected: value === s.id, run: () => this.pick(s.id) }));
+              rows.push(
+                row({ key: `s${s.id}`, label: s.name, prefix: `${c.name} › `, selected: value === s.id, run: () => this.pick(s.id) }),
+              );
             }
           }
         }
@@ -122,7 +134,15 @@ export class CategoryPicker {
       if (!exact) {
         const name = this.query().trim();
         const what = this.newClass() === 'INCOME' ? 'categoria de receita' : 'categoria';
-        rows.push(row({ key: 'new-cat', label: `Criar ${what} “${name}”`, create: true, separator: rows.length > 0, run: () => this.create('cat', name) }));
+        rows.push(
+          row({
+            key: 'new-cat',
+            label: `Criar ${what} “${name}”`,
+            create: true,
+            separator: rows.length > 0,
+            run: () => this.create('cat', name),
+          }),
+        );
         const parent = this.subParent();
         if (parent) {
           rows.push(row({ key: 'new-sub', label: `Criar “${name}” em ${parent.name}`, create: true, run: () => this.create('sub', name) }));
@@ -157,7 +177,16 @@ export class CategoryPicker {
           }),
         );
         if (isOpen) {
-          rows.push(row({ key: `g${c.id}`, label: 'Geral', hint: 'sem subcategoria', sub: true, selected: value === c.id, run: () => this.pick(c.id) }));
+          rows.push(
+            row({
+              key: `g${c.id}`,
+              label: 'Geral',
+              hint: 'sem subcategoria',
+              sub: true,
+              selected: value === c.id,
+              run: () => this.pick(c.id),
+            }),
+          );
           for (const s of n.children) {
             rows.push(row({ key: `s${s.id}`, label: s.name, sub: true, selected: value === s.id, run: () => this.pick(s.id) }));
           }
@@ -225,7 +254,9 @@ export class CategoryPicker {
   protected onSearchKey(e: KeyboardEvent): void {
     if (e.key === 'Enter') {
       e.preventDefault();
-      this.rows().find((r) => !r.heading)?.run();
+      this.rows()
+        .find((r) => !r.heading)
+        ?.run();
     } else if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
@@ -266,4 +297,3 @@ export class CategoryPicker {
     });
   }
 }
-

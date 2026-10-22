@@ -1,5 +1,15 @@
 import { CorrectionRule, Learned, Rule } from '../api/types';
-import { GENERIC_ONLY_THIS, ONLY_THIS, alsoChanged, learnedSentence, lesson, lessonResult, reviewNotice, ruleLesson, saveNotice } from './learned';
+import {
+  GENERIC_ONLY_THIS,
+  ONLY_THIS,
+  alsoChanged,
+  learnedSentence,
+  lesson,
+  lessonResult,
+  reviewNotice,
+  ruleLesson,
+  saveNotice,
+} from './learned';
 
 const LABELS: Record<number, string> = { 6: 'Hobbies › Futebol', 7: 'Mercado' };
 const label = (id: number) => LABELS[id] ?? `conta ${id}`;
@@ -30,7 +40,16 @@ function rule(over: Partial<Rule> = {}): Rule {
 }
 
 function learned(over: Partial<Learned>): Learned {
-  return { kind: 'RULE_NEW', at: '2026-10-10T12:00:00Z', rule: null, payeeId: null, payeeName: null, accountId: null, joinedName: null, ...over };
+  return {
+    kind: 'RULE_NEW',
+    at: '2026-10-10T12:00:00Z',
+    rule: null,
+    payeeId: null,
+    payeeName: null,
+    accountId: null,
+    joinedName: null,
+    ...over,
+  };
 }
 
 describe('o que o Cofre aprendeu, em frases', () => {
@@ -54,12 +73,16 @@ describe('o que o Cofre aprendeu, em frases', () => {
 
   it('a regra que veio do back, com as condições dela', () => {
     expect(ruleLesson(rule(), 'Pessoa A', label)).toBe('as próximas de Pessoa A de R$ 55,00 são Hobbies › Futebol');
-    expect(ruleLesson(rule({ payeeId: null, descriptionOp: 'CONTAINS', descriptionText: 'FUTEBOL', amountMin: null, amountMax: null, channels: ['PIX'] }), null, label)).toBe(
-      'as próximas com descrição contém FUTEBOL, Pix são Hobbies › Futebol',
-    );
-    expect(ruleLesson(rule({ payeeId: null, counterpartyOp: 'IS', counterpartyText: 'POSTO', amountMin: null, amountMax: null }), null, label)).toBe(
-      'as próximas com nome é POSTO são Hobbies › Futebol',
-    );
+    expect(
+      ruleLesson(
+        rule({ payeeId: null, descriptionOp: 'CONTAINS', descriptionText: 'FUTEBOL', amountMin: null, amountMax: null, channels: ['PIX'] }),
+        null,
+        label,
+      ),
+    ).toBe('as próximas com descrição contém FUTEBOL, Pix são Hobbies › Futebol');
+    expect(
+      ruleLesson(rule({ payeeId: null, counterpartyOp: 'IS', counterpartyText: 'POSTO', amountMin: null, amountMax: null }), null, label),
+    ).toBe('as próximas com nome é POSTO são Hobbies › Futebol');
   });
 
   it('cada tipo de aprendido numa frase', () => {
@@ -115,7 +138,14 @@ describe('o que o Cofre aprendeu, em frases', () => {
     });
 
     it('regra por trecho do nome não fala do favorecido', () => {
-      const rule = { ...byPayee, byPayee: false, counterpartyOp: 'CONTAINS' as const, counterpartyText: 'AURORA', amountMin: null, amountMax: null };
+      const rule = {
+        ...byPayee,
+        byPayee: false,
+        counterpartyOp: 'CONTAINS' as const,
+        counterpartyText: 'AURORA',
+        amountMin: null,
+        amountMax: null,
+      };
       const plan = { kind: 'rule' as const, correction: { scope: 'RULE' as const, accountId: 6, title: 'Aurora', rule }, note: null };
       expect(saveNotice(plan, 'Aurora Ltda', 'AURORA LTDA', 'Mercado', 0)).toEqual({
         text: 'Aprendi: as próximas com nome contém AURORA são Mercado e se chamam Aurora.',
@@ -162,7 +192,16 @@ describe('o que o Cofre aprendeu, em frases', () => {
   });
 
   describe('o aviso depois de responder na Revisar', () => {
-    const base = { payee: 'Pessoa A', name: 'Pessoa A', account: 'Hobbies › Futebol', title: null, amount: 55, reported: 'PIX PESSOA A', generic: false, others: 0 };
+    const base = {
+      payee: 'Pessoa A',
+      name: 'Pessoa A',
+      account: 'Hobbies › Futebol',
+      title: null,
+      amount: 55,
+      reported: 'PIX PESSOA A',
+      generic: false,
+      others: 0,
+    };
 
     it('lembrar para o favorecido', () => {
       expect(reviewNotice({ ...base, scope: 'PAYEE', others: 2 })).toEqual({

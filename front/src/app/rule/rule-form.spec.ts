@@ -60,15 +60,17 @@ describe('formulário de regra', () => {
       }),
       null,
     );
-    expect('rule' in r && [r.rule.payeeId, r.rule.descriptionText, r.rule.dayMin, r.rule.dayMax, r.rule.channels, r.rule.accountId, r.rule.document]).toEqual([
-      3,
-      'PIX ENVIADO',
-      1,
-      10,
-      ['PIX'],
-      1,
-      '12345678000190',
-    ]);
+    expect(
+      'rule' in r && [
+        r.rule.payeeId,
+        r.rule.descriptionText,
+        r.rule.dayMin,
+        r.rule.dayMax,
+        r.rule.channels,
+        r.rule.accountId,
+        r.rule.document,
+      ],
+    ).toEqual([3, 'PIX ENVIADO', 1, 10, ['PIX'], 1, '12345678000190']);
   });
 
   it('o documento sozinho já separa (qualquer favorecido com aquele CPF/CNPJ)', () => {

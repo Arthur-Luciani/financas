@@ -333,7 +333,11 @@ describe('sidebar de correção', () => {
     it('"nome começa com": a regra vira o trecho do nome, com nome e categoria', () => {
       const s = subject({
         entries: [
-          fact({ amount: -50, channel: 'DEBIT', counterparty: { name: 'PADARIA MAIO CENTRO', document: null, personType: null, bank: null, branch: null, accountNumber: null } }),
+          fact({
+            amount: -50,
+            channel: 'DEBIT',
+            counterparty: { name: 'PADARIA MAIO CENTRO', document: null, personType: null, bank: null, branch: null, accountNumber: null },
+          }),
           counter(),
         ],
       });

@@ -10,226 +10,210 @@
   </div>
 
   @if (proposals().length > 0) {
-    <div class="card standardize">
-      <div class="standardize-head">
-        <span>
-          {{ proposals().length }} {{ proposals().length === 1 ? 'favorecido está' : 'favorecidos estão' }} com o nome em maiúsculas, como o
-          banco manda. Posso dar a cada um o nome escrito direito (um apelido); quem já tem apelido não muda.
-        </span>
-        <button class="btn btn-small" (click)="previewOpen.set(!previewOpen())">{{ previewOpen() ? 'Fechar' : 'Ver como ficaria' }}</button>
-      </div>
-      @if (previewOpen()) {
-        <ul class="standardize-list" animate.enter="anim-expand">
-          @for (p of proposals(); track p.payeeId) {
-            <li><span class="from">{{ p.from }}</span> <span aria-hidden="true">→</span> <b>{{ p.to }}</b></li>
-          }
-        </ul>
-        <div class="standardize-actions">
-          <button class="btn btn-accent btn-small" [disabled]="busy()" (click)="standardize()">
-            Padronizar {{ proposals().length === 1 ? 'este nome' : 'estes ' + proposals().length + ' nomes' }}
-          </button>
-          <span class="hint">Dá para desfazer logo depois, ou pelo Histórico.</span>
-        </div>
-        @if (standardizeError(); as err) {
-          <div class="alert alert-error">{{ err }}</div>
-        }
-      }
+  <div class="card standardize">
+    <div class="standardize-head">
+      <span>
+        {{ proposals().length }} {{ proposals().length === 1 ? 'favorecido está' : 'favorecidos estão' }} com o nome em maiúsculas, como o
+        banco manda. Posso dar a cada um o nome escrito direito (um apelido); quem já tem apelido não muda.
+      </span>
+      <button class="btn btn-small" (click)="previewOpen.set(!previewOpen())">{{ previewOpen() ? 'Fechar' : 'Ver como ficaria' }}</button>
     </div>
-  }
-
-  @if (!loading()) {
-    <div class="total">{{ rows().length }} {{ rows().length === 1 ? 'favorecido' : 'favorecidos' }}</div>
+    @if (previewOpen()) {
+    <ul class="standardize-list" animate.enter="anim-expand">
+      @for (p of proposals(); track p.payeeId) {
+      <li><span class="from">{{ p.from }}</span> <span aria-hidden="true">→</span> <b>{{ p.to }}</b></li>
+      }
+    </ul>
+    <div class="standardize-actions">
+      <button class="btn btn-accent btn-small" [disabled]="busy()" (click)="standardize()">
+        Padronizar {{ proposals().length === 1 ? 'este nome' : 'estes ' + proposals().length + ' nomes' }}
+      </button>
+      <span class="hint">Dá para desfazer logo depois, ou pelo Histórico.</span>
+    </div>
+    @if (standardizeError(); as err) {
+    <div class="alert alert-error">{{ err }}</div>
+    } }
+  </div>
+  } @if (!loading()) {
+  <div class="total">{{ rows().length }} {{ rows().length === 1 ? 'favorecido' : 'favorecidos' }}</div>
   }
 
   <div class="card list">
     @if (loading()) {
-      <app-skeleton [rows]="8" />
+    <app-skeleton [rows]="8" />
     } @else {
-      <app-column-head [columns]="columns" />
-      @if (generalShown()) {
-        @let general = groups().general;
-        <div class="list-item" [class.open]="openKey() === generalKey">
-          <button class="list-row row" (click)="toggleGeneral()">
-            <span class="who">
-              <span class="name">Regras gerais</span>
-              <app-tag>{{ general.length }} {{ general.length === 1 ? 'regra' : 'regras' }}</app-tag>
-            </span>
-            <span class="cat ellipsis">Sem favorecido</span>
-            <span class="count-tx"></span>
-            <span class="cell-value"></span>
-          </button>
-          @if (openKey() === generalKey) {
-            <div class="editor" animate.enter="anim-expand">
-              <div class="rules">
-                <div class="rules-head">
-                  <span class="section-title">Regras</span>
-                  <span class="hint">Valem para qualquer favorecido: um nome que contém, uma descrição, um valor.</span>
-                </div>
-                <div class="rules-box">
-                  <app-rule-list
-                    #generalRules
-                    [rules]="general"
-                    [order]="order()"
-                    [payees]="payeeOptions()"
-                    [(draft)]="ruleDraft"
-                    (saved)="ruleSaved($event)"
-                  />
-                </div>
-                <button class="link-btn add-rule" [disabled]="generalRules.editing()" (click)="newRule(null)">+ Nova regra</button>
-              </div>
-            </div>
-          }
+    <app-column-head [columns]="columns" />
+    @if (generalShown()) { @let general = groups().general;
+    <div class="list-item" [class.open]="openKey() === generalKey">
+      <button class="list-row row" (click)="toggleGeneral()">
+        <span class="who">
+          <span class="name">Regras gerais</span>
+          <app-tag>{{ general.length }} {{ general.length === 1 ? 'regra' : 'regras' }}</app-tag>
+        </span>
+        <span class="cat ellipsis">Sem favorecido</span>
+        <span class="count-tx"></span>
+        <span class="cell-value"></span>
+      </button>
+      @if (openKey() === generalKey) {
+      <div class="editor" animate.enter="anim-expand">
+        <div class="rules">
+          <div class="rules-head">
+            <span class="section-title">Regras</span>
+            <span class="hint">Valem para qualquer favorecido: um nome que contém, uma descrição, um valor.</span>
+          </div>
+          <div class="rules-box">
+            <app-rule-list
+              #generalRules
+              [rules]="general"
+              [order]="order()"
+              [payees]="payeeOptions()"
+              [(draft)]="ruleDraft"
+              (saved)="ruleSaved($event)"
+            />
+          </div>
+          <button class="link-btn add-rule" [disabled]="generalRules.editing()" (click)="newRule(null)">+ Nova regra</button>
         </div>
+      </div>
       }
+    </div>
+    } @for (e of pageRows(); track keyOf(e)) {
+    <div class="list-item" [class.open]="openKey() === keyOf(e)" [attr.id]="anchorOf(e) || null">
+      <button class="list-row row" (click)="toggle(e)">
+        <span class="who">
+          <span class="name">{{ e.name }}</span>
+          @let v = view(e); @for (t of v.tags; track t.label) {
+          <app-tag [tone]="t.tone" [attr.title]="t.title ?? null">{{ t.label }}</app-tag>
+          }
+        </span>
+        <span class="cat ellipsis">{{ v.label }}</span>
+        <span class="count-tx">{{ e.transactionCount }} {{ e.transactionCount === 1 ? 'transação' : 'transações' }}</span>
+        <app-money class="cell-value" [value]="e.total" inflowSign tone="inflow" />
+      </button>
 
-      @for (e of pageRows(); track keyOf(e)) {
-        <div class="list-item" [class.open]="openKey() === keyOf(e)" [attr.id]="anchorOf(e) || null">
-          <button class="list-row row" (click)="toggle(e)">
-            <span class="who">
-              <span class="name">{{ e.name }}</span>
-              @let v = view(e);
-              @for (t of v.tags; track t.label) {
-                <app-tag [tone]="t.tone" [attr.title]="t.title ?? null">{{ t.label }}</app-tag>
+      @if (openKey() === keyOf(e) && draft(); as d) {
+      <div class="editor" animate.enter="anim-expand">
+        <div class="payee-editor">
+          <div class="fields">
+            <label class="field">
+              <span class="section-title">Nome</span>
+              <input
+                class="input"
+                [attr.maxlength]="maxNickname"
+                [placeholder]="e.name"
+                [value]="d.nickname"
+                (input)="patch({ nickname: $any($event.target).value })"
+                (keydown.enter)="save(e)"
+              />
+            </label>
+            <label class="field">
+              <span class="section-title">Categoria padrão</span>
+              <select
+                class="select"
+                [disabled]="e.generic"
+                [value]="d.accountId"
+                (change)="patch({ accountId: $any($event.target).value })"
+              >
+                <option value="">Sem categoria padrão</option>
+                <optgroup label="Despesas">
+                  @for (n of accounts.options().expenses; track n.account.id) {
+                  <option [value]="'' + n.account.id" [selected]="d.accountId === '' + n.account.id">{{ n.account.name }}</option>
+                  @for (c of n.children; track c.id) {
+                  <option [value]="'' + c.id" [selected]="d.accountId === '' + c.id">{{ n.account.name }} › {{ c.name }}</option>
+                  } }
+                </optgroup>
+                <optgroup label="Receitas">
+                  @for (n of accounts.options().incomes; track n.account.id) {
+                  <option [value]="'' + n.account.id" [selected]="d.accountId === '' + n.account.id">{{ n.account.name }}</option>
+                  @for (c of n.children; track c.id) {
+                  <option [value]="'' + c.id" [selected]="d.accountId === '' + c.id">{{ n.account.name }} › {{ c.name }}</option>
+                  } }
+                </optgroup>
+                <optgroup label="Suas contas (transferência)">
+                  @for (a of ownOptions(e); track a.id) {
+                  <option [value]="'' + a.id" [selected]="d.accountId === '' + a.id">{{ a.name }}</option>
+                  }
+                </optgroup>
+              </select>
+              @if (e.generic) {
+              <span class="hint">
+                Nome genérico: agrega compras diferentes, então não tem categoria padrão.
+                <app-tip align="start" label="O que é um nome genérico?">Não aprendo por este nome.</app-tip>
+              </span>
               }
+            </label>
+          </div>
+
+          <label class="self">
+            <input type="checkbox" [checked]="d.self" (change)="patch({ self: $any($event.target).checked })" />
+            <span>
+              <strong>Sou eu</strong>
+              <span class="hint">É você: o que sai para ele é transferência para uma conta sua, fora do gasto.</span>
             </span>
-            <span class="cat ellipsis">{{ v.label }}</span>
-            <span class="count-tx">{{ e.transactionCount }} {{ e.transactionCount === 1 ? 'transação' : 'transações' }}</span>
-            <app-money class="cell-value" [value]="e.total" inflowSign tone="inflow" />
-          </button>
+          </label>
 
-          @if (openKey() === keyOf(e) && draft(); as d) {
-            <div class="editor" animate.enter="anim-expand">
-              <div class="payee-editor">
-                <div class="fields">
-                  <label class="field">
-                    <span class="section-title">Nome</span>
-                    <input
-                      class="input"
-                      [attr.maxlength]="maxNickname"
-                      [placeholder]="e.name"
-                      [value]="d.nickname"
-                      (input)="patch({ nickname: $any($event.target).value })"
-                      (keydown.enter)="save(e)"
-                    />
-                  </label>
-                  <label class="field">
-                    <span class="section-title">Categoria padrão</span>
-                    <select
-                      class="select"
-                      [disabled]="e.generic"
-                      [value]="d.accountId"
-                      (change)="patch({ accountId: $any($event.target).value })"
-                    >
-                      <option value="">Sem categoria padrão</option>
-                      <optgroup label="Despesas">
-                        @for (n of accounts.options().expenses; track n.account.id) {
-                          <option [value]="'' + n.account.id" [selected]="d.accountId === '' + n.account.id">{{ n.account.name }}</option>
-                          @for (c of n.children; track c.id) {
-                            <option [value]="'' + c.id" [selected]="d.accountId === '' + c.id">{{ n.account.name }} › {{ c.name }}</option>
-                          }
-                        }
-                      </optgroup>
-                      <optgroup label="Receitas">
-                        @for (n of accounts.options().incomes; track n.account.id) {
-                          <option [value]="'' + n.account.id" [selected]="d.accountId === '' + n.account.id">{{ n.account.name }}</option>
-                          @for (c of n.children; track c.id) {
-                            <option [value]="'' + c.id" [selected]="d.accountId === '' + c.id">{{ n.account.name }} › {{ c.name }}</option>
-                          }
-                        }
-                      </optgroup>
-                      <optgroup label="Suas contas (transferência)">
-                        @for (a of ownOptions(e); track a.id) {
-                          <option [value]="'' + a.id" [selected]="d.accountId === '' + a.id">{{ a.name }}</option>
-                        }
-                      </optgroup>
-                    </select>
-                    @if (e.generic) {
-                      <span class="hint">
-                        Nome genérico: agrega compras diferentes, então não tem categoria padrão.
-                        <app-tip align="start" label="O que é um nome genérico?">Não aprendo por este nome.</app-tip>
-                      </span>
-                    }
-                  </label>
-                </div>
-
-                <label class="self">
-                  <input type="checkbox" [checked]="d.self" (change)="patch({ self: $any($event.target).checked })" />
-                  <span>
-                    <strong>Sou eu</strong>
-                    <span class="hint">É você: o que sai para ele é transferência para uma conta sua, fora do gasto.</span>
-                  </span>
-                </label>
-
-                <div class="aliases">
-                  <div class="section-title">Como aparece no banco</div>
-                  @for (i of e.identifiers; track i.kind + i.value) {
-                    <div class="alias">
-                      <span class="hint">{{ identifierLabel(i) }}</span>
-                      <span>{{ i.value }}</span>
-                      @if (e.id !== null && e.identifiers.length > 1) {
-                        <button class="link-btn" [disabled]="busy()" (click)="separate(e, i)">Separar</button>
-                      }
-                    </div>
-                  }
-                  @for (s of e.mergeSuggestions; track s.payeeId ?? s.name) {
-                    <div class="alias alert alert-warn">
-                      <span>Parece o mesmo que <strong>{{ s.name }}</strong> (nome cortado pelo banco).</span>
-                      <button class="link-btn" [disabled]="busy()" (click)="merge(e, s)">Juntar</button>
-                    </div>
-                  }
-                </div>
-
-                @if (error(); as err) {
-                  <div class="alert alert-error">{{ err }}</div>
-                }
-
-                <div class="actions">
-                  <button class="btn btn-small" [disabled]="!changed(e, d) || busy()" (click)="save(e)">Salvar</button>
-                  <button class="link-btn" (click)="close()">Cancelar</button>
-                  @if (e.id !== null && e.transactionCount > 0) {
-                    <a class="link-btn" routerLink="/transacoes" [queryParams]="{ favorecido: e.id }">
-                      Ver {{ e.transactionCount === 1 ? 'a transação' : 'as ' + e.transactionCount + ' transações' }} →
-                    </a>
-                  }
-                </div>
-              </div>
-
-              <div class="rules">
-                <div class="rules-head">
-                  <span class="section-title">Regras</span>
-                  <span class="hint">Vale a primeira que bater; para ensinar, abra uma transação dele.</span>
-                </div>
-                @let own = view(e).rules;
-                <div class="rules-box" [class.empty]="own.length === 0 && ruleDraft() === null">
-                  <app-rule-list
-                    #payeeRules
-                    [rules]="own"
-                    [order]="order()"
-                    [payees]="payeeOptions()"
-                    [(draft)]="ruleDraft"
-                    (saved)="ruleSaved($event)"
-                  />
-                </div>
-                @if (own.length === 0 && ruleDraft() === null) {
-                  <div class="hint">Nenhuma regra com este favorecido.</div>
-                }
-                @if (e.id !== null) {
-                  <button class="link-btn add-rule" [disabled]="payeeRules.editing()" (click)="newRule(e)">
-                    + Nova regra para {{ e.name }}
-                  </button>
-                }
-              </div>
+          <div class="aliases">
+            <div class="section-title">Como aparece no banco</div>
+            @for (i of e.identifiers; track i.kind + i.value) {
+            <div class="alias">
+              <span class="hint">{{ identifierLabel(i) }}</span>
+              <span>{{ i.value }}</span>
+              @if (e.id !== null && e.identifiers.length > 1) {
+              <button class="link-btn" [disabled]="busy()" (click)="separate(e, i)">Separar</button>
+              }
             </div>
+            } @for (s of e.mergeSuggestions; track s.payeeId ?? s.name) {
+            <div class="alias alert alert-warn">
+              <span>Parece o mesmo que <strong>{{ s.name }}</strong> (nome cortado pelo banco).</span>
+              <button class="link-btn" [disabled]="busy()" (click)="merge(e, s)">Juntar</button>
+            </div>
+            }
+          </div>
+
+          @if (error(); as err) {
+          <div class="alert alert-error">{{ err }}</div>
+          }
+
+          <div class="actions">
+            <button class="btn btn-small" [disabled]="!changed(e, d) || busy()" (click)="save(e)">Salvar</button>
+            <button class="link-btn" (click)="close()">Cancelar</button>
+            @if (e.id !== null && e.transactionCount > 0) {
+            <a class="link-btn" routerLink="/transacoes" [queryParams]="{ favorecido: e.id }">
+              Ver {{ e.transactionCount === 1 ? 'a transação' : 'as ' + e.transactionCount + ' transações' }} →
+            </a>
+            }
+          </div>
+        </div>
+
+        <div class="rules">
+          <div class="rules-head">
+            <span class="section-title">Regras</span>
+            <span class="hint">Vale a primeira que bater; para ensinar, abra uma transação dele.</span>
+          </div>
+          @let own = view(e).rules;
+          <div class="rules-box" [class.empty]="own.length === 0 && ruleDraft() === null">
+            <app-rule-list
+              #payeeRules
+              [rules]="own"
+              [order]="order()"
+              [payees]="payeeOptions()"
+              [(draft)]="ruleDraft"
+              (saved)="ruleSaved($event)"
+            />
+          </div>
+          @if (own.length === 0 && ruleDraft() === null) {
+          <div class="hint">Nenhuma regra com este favorecido.</div>
+          } @if (e.id !== null) {
+          <button class="link-btn add-rule" [disabled]="payeeRules.editing()" (click)="newRule(e)">+ Nova regra para {{ e.name }}</button>
           }
         </div>
-      } @empty {
-        @if (!showGeneral()) {
-          <app-empty-state size="small">Nada encontrado.</app-empty-state>
-        }
+      </div>
       }
-    }
+    </div>
+    } @empty { @if (!showGeneral()) {
+    <app-empty-state size="small">Nada encontrado.</app-empty-state>
+    } } }
   </div>
   @if (!loading()) {
-    <app-pagination [total]="rows().length" [page]="page()" (pageChange)="goTo($event)" />
+  <app-pagination [total]="rows().length" [page]="page()" (pageChange)="goTo($event)" />
   }
 </div>
