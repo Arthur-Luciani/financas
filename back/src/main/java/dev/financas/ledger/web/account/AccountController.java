@@ -3,6 +3,7 @@ package dev.financas.ledger.web.account;
 import java.time.LocalDate;
 import java.util.List;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -103,7 +104,7 @@ class AccountController {
 	}
 
 	/** @param batchId o lote do histórico; nulo se nada mudou */
-	record AccountChange(AccountView account, Long batchId) {
+	record AccountChange(AccountView account, @Nullable Long batchId) {
 
 		static AccountChange of(Recorded<Account> recorded) {
 			return new AccountChange(AccountView.of(recorded.value()), recorded.batchId());

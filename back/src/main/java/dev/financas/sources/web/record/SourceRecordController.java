@@ -3,6 +3,7 @@ package dev.financas.sources.web.record;
 import java.time.Instant;
 import java.util.List;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
@@ -38,7 +39,7 @@ class SourceRecordController {
 	}
 
 	/** @param payload o JSON como a fonte mandou */
-	record SourceRecordView(long id, long connectionId, RecordKind kind, String externalId, String providerId,
+	record SourceRecordView(long id, long connectionId, RecordKind kind, String externalId, @Nullable String providerId,
 			Instant receivedAt, JsonNode payload) {
 	}
 }

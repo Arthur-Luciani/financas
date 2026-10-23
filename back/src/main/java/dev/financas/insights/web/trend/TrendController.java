@@ -3,6 +3,7 @@ package dev.financas.insights.web.trend;
 import java.time.YearMonth;
 import java.util.List;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -32,7 +33,7 @@ class TrendController {
 	}
 
 	/** @param to o último mês da janela; nulo se nenhum mês tem dado */
-	record TrendsResponse(YearMonth to, List<TrendMonth> months, List<CategoryTrend> categories) {
+	record TrendsResponse(@Nullable YearMonth to, List<TrendMonth> months, List<CategoryTrend> categories) {
 
 		static TrendsResponse of(Trends trends) {
 			return new TrendsResponse(trends.months().isEmpty() ? null : trends.months().getLast().period(),

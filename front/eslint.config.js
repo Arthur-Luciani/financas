@@ -5,6 +5,8 @@ const tseslint = require('typescript-eslint');
 const angular = require('angular-eslint');
 
 module.exports = defineConfig([
+  // gerado do OpenAPI do back (ADR-0032): não se edita nem se lintra
+  { ignores: ['src/app/api/schema.d.ts'] },
   {
     files: ['**/*.ts'],
     extends: [

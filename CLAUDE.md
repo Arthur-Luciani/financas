@@ -55,7 +55,8 @@ back/src/main/java/dev/financas/
   boot/            CofreApplication, configuração, banco, backup, SPA, health, acesso, migração do app antigo
     cada contexto: domain/ application/ infra/ web/, com sub-pacotes por agregado
 back/src/main/resources/db/cofre/   migrações Flyway (V1…)
-front/src/app/                      Angular 21; contrato da API em api/ (ADR-0020)
+front/src/app/                      Angular 21; contrato da API em api/ (gerado do contrato/openapi.json, ADR-0032)
+contrato/openapi.json               o contrato da API, gerado do back (teste OpenApiContratoTest)
 deploy/                             motor de instalação do Domus (DomusDeploy.psm1, setup.ps1, Pester)
                                     e o manifesto do app (app.json, app.ico): o único lugar que cita o Cofre
 installer/                          runtime jlink, pacote da versão, instalador (domus.iss) e bandeja (tray/)
@@ -87,6 +88,9 @@ Dependências entre contextos: `ledger` não depende de ninguém; `classificatio
 - `web` só valida entrada, chama um caso de uso e serializa a saída.
 - `application` define os ports (repositórios, relógio, cliente externo); `infra` implementa.
 - Datas: `LocalDate` para datas de negócio, `Instant` para registro; o `Clock` é injetado.
+- Componente de record que a API devolve ou recebe e que pode ser nulo leva `@org.jspecify.annotations.Nullable`
+  (ADR-0032): é dele que o contrato e os tipos do front tiram a nulidade. Mudou uma view → `contrato/openapi.json`
+  e `schema.d.ts` regenerados no mesmo PR (veja Comandos).
 - Mudança de schema = migração Flyway nova em `db/cofre`. Migração publicada não é editada.
 - Constantes de domínio (classes de conta, contas de sistema, meios) definidas uma vez.
 - Mensagens ao usuário em português do Brasil, com acentuação correta. Código, identificadores e
@@ -146,7 +150,9 @@ mvn clean install                                  # front + back, todos os test
 mvn install -Dskip.installnodenpm -Dskip.npm       # só o back
 mvn test -Dtest='dev.financas.ledger.**'           # testes de um contexto
 mvn test-compile pitest:mutationCoverage -Dskip.installnodenpm -Dskip.npm   # teste de mutação do domínio (PIT, ~5 min); relatório em back/target/pit-reports/index.html
-cd ../front; npm test                              # testes do front (Vitest)
+mvn test -Dtest=OpenApiContratoTest -Dcontrato.atualizar=true   # (em back/) reescreve contrato/openapi.json quando uma view da API mudou (ADR-0032)
+cd ../front; npm run api:gerar                     # gera src/app/api/schema.d.ts do contrato/openapi.json; os dois vão no PR
+npm test                                           # testes do front (Vitest)
 npm run lint; npm run format:check                 # ESLint e Prettier do front (o mvn install também roda); npm run format reformata
 cd ..; Invoke-Pester deploy/tests                  # motor (PowerShell 5.1; como administrador, com os de ACL)
 node tools/verificar.mjs                           # docs e processo (ADR-0026): ADRs, links, conflitos

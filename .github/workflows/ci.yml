@@ -45,6 +45,16 @@ jobs:
           restore-keys: front-${{ runner.os }}-
       # front (lint, formatação, build + Vitest) e back (todos os testes), como o `mvn install` local
       - run: mvn -B install
+      # o contrato (ADR-0032): o mvn install já reprovou o contrato/openapi.json desatualizado (OpenApiContratoTest);
+      # aqui os tipos do front, gerados dele, têm de ser os versionados
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22.23.4
+      - name: Tipos do front gerados do contrato
+        working-directory: front
+        run: |
+          npm run api:gerar
+          git diff --exit-code -- ../contrato src/app/api/schema.d.ts || { echo "::error::Rode 'mvn test -Dtest=OpenApiContratoTest -Dcontrato.atualizar=true' (em back/) e 'npm run api:gerar' (em front/) e envie o diff"; exit 1; }
       # o jar do commit, para o job e2e não montar de novo (#174); na main não há job e2e
       - uses: actions/upload-artifact@v7
         if: ${{ github.event_name == 'pull_request' }}

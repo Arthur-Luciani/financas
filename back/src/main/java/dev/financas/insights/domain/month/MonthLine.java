@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 import dev.financas.ledger.domain.transaction.Channel;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Uma transação dentro de uma parte do Mês (uma transação dividida aparece em cada parte).
@@ -16,5 +17,5 @@ import dev.financas.ledger.domain.transaction.Channel;
  * @param channel     o meio do lançamento de fato (Pix, débito…); nulo se não há
  */
 public record MonthLine(Long transactionId, LocalDate date, String name, BigDecimal amount, boolean extraordinary,
-		boolean provisional, String note, Channel channel) {
+		boolean provisional, @Nullable String note, @Nullable Channel channel) {
 }

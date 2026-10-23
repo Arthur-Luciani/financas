@@ -157,7 +157,7 @@ export class TransactionsPage {
         key: String(t.id),
         date: formatDayMonth(t.date),
         kind: channelLabel(channelOf(t)),
-        name: r.name,
+        name: r.name ?? '',
         original: r.payeeName && r.payeeName !== r.name ? r.payeeName : null,
         extraordinary: t.extraordinary,
         provisional: statusPending(t),

@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -162,13 +163,13 @@ class TransactionController {
 	}
 
 	/** @param batchId o lote do histórico; nulo se nada mudou */
-	record TransactionChange(TransactionView transaction, Long batchId) {
+	record TransactionChange(TransactionView transaction, @Nullable Long batchId) {
 
 		static TransactionChange of(Recorded<Transaction> recorded) {
 			return new TransactionChange(TransactionView.of(recorded.value()), recorded.batchId());
 		}
 	}
 
-	record SeparateResponse(List<TransactionView> transactions, Long batchId) {
+	record SeparateResponse(List<TransactionView> transactions, @Nullable Long batchId) {
 	}
 }

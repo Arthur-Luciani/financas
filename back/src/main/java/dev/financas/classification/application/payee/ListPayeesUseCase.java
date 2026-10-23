@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 import dev.financas.classification.application.Reclassifier;
@@ -56,7 +57,7 @@ public class ListPayeesUseCase {
 	}
 
 	/** Juntar com outro: o favorecido ({@code payeeId}) ou o nome sem cadastro ({@code name}). */
-	public record MergeSuggestion(Long payeeId, String name) {
+	public record MergeSuggestion(@Nullable Long payeeId, String name) {
 	}
 
 	public List<Entry> execute() {
