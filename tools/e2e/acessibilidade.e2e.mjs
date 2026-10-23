@@ -16,6 +16,7 @@ const TELAS = [
   ['Tendências', (periodo) => `/tendencias/${periodo}`],
   ['Recorrentes', () => '/recorrentes'],
   ['Categorias', () => '/categorias'],
+  ['A lista de regras', () => '/aprendido/regras'],
 ];
 
 // O que o Cofre não cumpre hoje e tem issue própria fica desligado aqui, com a issue; ao corrigir, a linha sai.
@@ -80,10 +81,5 @@ jornada('Tendências com mês sem dados não tem violação grave de acessibilid
   });
   await abrir(page, '/tendencias');
   await page.locator('.no-statement').first().waitFor();
-  await semViolacaoGrave(page);
-});
-
-jornada('Todas as regras não tem violação grave de acessibilidade', async ({ page }) => {
-  await abrir(page, '/aprendido/regras');
   await semViolacaoGrave(page);
 });
