@@ -21,17 +21,33 @@ const TELAS = [
 // O que o Cofre não cumpre hoje e tem issue própria fica desligado aqui, com a issue; ao corrigir, a linha sai.
 const DESLIGADAS_EM_TODAS = [];
 
+// a animação de entrada muda o contraste medido: espera todas terminarem
+async function semViolacaoGrave(page) {
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
+  const resultado = await new AxeBuilder({ page }).disableRules(DESLIGADAS_EM_TODAS).analyze();
+  const graves = resultado.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+  assert.deepEqual(
+    graves.map((v) => `${v.id} (${v.impact}): ${v.help} → ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(' | ')}`),
+    [],
+  );
+}
+
 for (const [nome, rota] of TELAS) {
   jornada(`${nome} não tem violação grave de acessibilidade`, async ({ page }) => {
     const visao = await api('/overview');
     await abrir(page, rota(visao.toReview[0]?.period ?? visao.lastMonth));
-    // a animação de entrada muda o contraste medido: espera todas terminarem
-    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
-    const resultado = await new AxeBuilder({ page }).disableRules(DESLIGADAS_EM_TODAS).analyze();
-    const graves = resultado.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
-    assert.deepEqual(
-      graves.map((v) => `${v.id} (${v.impact}): ${v.help} → ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(' | ')}`),
-      [],
-    );
+    await semViolacaoGrave(page);
   });
 }
+
+jornada('O editor de regra não tem violação grave de acessibilidade', async ({ page }) => {
+  const favorecido = (await api('/payees')).find((p) => p.name === 'Mercado Girassol');
+  await abrir(page, '/aprendido');
+  await page.locator('.list-row', { hasText: favorecido.name }).first().click();
+  await page.getByRole('button', { name: /Nova regra/ }).first().click();
+  const editor = page.locator('.editor').last();
+  // "é o cadastrado" mostra também o select do favorecido; o valor mostra o campo da quantia
+  await editor.locator('.cond', { hasText: 'Favorecido' }).locator('select').first().selectOption('payee');
+  await editor.locator('.cond', { hasText: 'Valor' }).locator('select').first().selectOption('between');
+  await semViolacaoGrave(page);
+});
