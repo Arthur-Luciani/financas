@@ -173,26 +173,28 @@ describe('publicar e limpar', () => {
     const saida = saidaComImagens();
     const copiado = [];
     const { exec, comandos } = dubleExec({
-      'gh repo': 'dono/repo\n',
-      'gh pr': 'https://github.com/dono/repo/pull/162#issuecomment-1\n',
+      'gh api': 'dono/repo\n',
       'git rev-parse': 'abc1234def\n',
     });
     // o `mexer` roda com o worktree de verdade (uma pasta temporária): confere o que foi copiado
     const execComCopia = (comando, args, opcoes) => {
       if (comando === 'git' && args[0] === 'add' && opcoes.cwd) copiado.push(existsSync(join(opcoes.cwd, '162', 'lista.png')));
-      return exec(comando, args, opcoes);
+      const saida = exec(comando, args, opcoes);
+      return comando === 'gh' && args[1].endsWith('/comments') ? 'https://github.com/dono/repo/pull/162#issuecomment-1\n' : saida;
     };
     const url = publicar('162', { saida, rodape: 'rodapé', exec: execComCopia, raiz: pastaTemporaria() });
     assert.equal(url, 'https://github.com/dono/repo/pull/162#issuecomment-1');
     assert.deepEqual(copiado, [true]);
-    const comando = comandos().find((c) => c.startsWith('gh pr comment'));
-    assert.match(comando, /^gh pr comment 162 --body-file .*comentario\.md$/);
+    const gh = comandos().filter((c) => c.startsWith('gh '));
+    assert.equal(gh[0], 'gh api repos/{owner}/{repo} --jq .full_name');
+    assert.match(gh[1], /^gh api repos\/\{owner\}\/\{repo\}\/issues\/162\/comments -F body=@.*comentario\.md --jq \.html_url$/);
+    assert.ok(gh.every((c) => !/^gh (repo|pr) /.test(c)), 'sem GraphQL');
     assert.match(readFileSync(join(saida, 'comentario.md'), 'utf8'), /blob\/abc1234def\/162\/lista\.png\?raw=true/);
   });
 
   test('republicar as mesmas imagens, sem commit novo, ainda linka pelo commit que já as tem', () => {
     const saida = saidaComImagens();
-    const { exec, comandos } = dubleExec({ 'gh repo': 'dono/repo\n', 'git status': '', 'git rev-parse': 'ponta99\n' });
+    const { exec, comandos } = dubleExec({ 'gh api': 'dono/repo\n', 'git status': '', 'git rev-parse': 'ponta99\n' });
     publicar('162', { saida, exec, raiz: pastaTemporaria() });
     assert.ok(!comandos().some((c) => c.startsWith('git commit')));
     assert.match(readFileSync(join(saida, 'comentario.md'), 'utf8'), /blob\/ponta99\/162\/lista\.png\?raw=true/);
