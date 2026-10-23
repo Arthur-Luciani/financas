@@ -48,16 +48,15 @@ import dev.financas.ledger.domain.transaction.Transaction;
  * <ul>
  * <li>{@link Scope#ONLY_THIS}: a conta (como {@code MANUAL}), o nome, a anotação e o extraordinário
  * valem só para esta.</li>
- * <li>{@link Scope#PAYEE} ("lembrar para Fulano"): a conta vira a conta padrão do favorecido
- * (cadastrado agora, se preciso) e o nome digitado vira o apelido; o extraordinário vale só para esta,
- * que fica como escolha manual na conta padrão.</li>
- * <li>{@link Scope#AMOUNT} ("lembrar quando for R$ X"): uma regra de valor exato para o favorecido, no
- * topo, com a conta, o nome e o extraordinário.</li>
+ * <li>{@link Scope#PAYEE} ("Sempre para Fulano"): a conta vira a conta padrão do favorecido
+ * (cadastrado agora, se preciso); na sidebar, o nome digitado vira o apelido; na revisão, é o nome desta
+ * transação (ADR-0033, item 2). O extraordinário vale só para esta, que fica como escolha manual na
+ * conta padrão.</li>
  * <li>{@link Scope#RULE}: a regra da sidebar, com as condições dadas; edita no lugar a regra que a
  * transação já segue, senão cria uma no topo.</li>
  * </ul>
  *
- * Nos três últimos, a transação (e as manuais em {@code adopt}) passa a seguir o cadastro, e o
+ * Nos dois últimos, a transação (e as manuais em {@code adopt}) passa a seguir o cadastro, e o
  * cadastro é reaplicado ao fim do lote: as pendentes que ele passa a alcançar saem da fila juntas.
  */
 @Component
@@ -90,7 +89,7 @@ public class CorrectTransactionUseCase {
 	}
 
 	public enum Scope {
-		ONLY_THIS, PAYEE, AMOUNT, RULE
+		ONLY_THIS, PAYEE, RULE
 	}
 
 	/**
@@ -125,20 +124,30 @@ public class CorrectTransactionUseCase {
 		}
 	}
 
-	/** A correção num lote da causa do escopo: transação, favorecidos ou regras. */
+	/** A correção da sidebar num lote da causa do escopo: transação, favorecidos ou regras. */
 	@Transactional
 	public Recorded<Transaction> correct(Command command) {
 		return correct(command, switch (command.scope()) {
 			case ONLY_THIS -> ChangeCause.TRANSACTION;
 			case PAYEE -> ChangeCause.PAYEES;
-			case AMOUNT, RULE -> ChangeCause.RULES;
-		});
+			case RULE -> ChangeCause.RULES;
+		}, false);
 	}
 
-	/** A correção num lote da causa dada (a revisão usa a sua). */
+	/**
+	 * A decisão da revisão, num lote de revisão: só esta ou sempre para o favorecido; o nome digitado é
+	 * sempre desta transação (ADR-0033, item 2).
+	 */
 	@Transactional
-	public Recorded<Transaction> correct(Command command, ChangeCause cause) {
-		Recorded<Transaction> recorded = recorder.recorded(cause, () -> apply(command));
+	public Recorded<Transaction> review(Command command) {
+		if (command.scope() == Scope.RULE) {
+			throw new IllegalArgumentException("A revisão decide só esta ou sempre para o favorecido");
+		}
+		return correct(command, ChangeCause.REVIEW, true);
+	}
+
+	private Recorded<Transaction> correct(Command command, ChangeCause cause, boolean review) {
+		Recorded<Transaction> recorded = recorder.recorded(cause, () -> apply(command, review));
 		return new Recorded<>(transactions.findExisting(command.transactionId()), recorded.batchId());
 	}
 
@@ -150,14 +159,15 @@ public class CorrectTransactionUseCase {
 		return switch (command.scope()) {
 			case ONLY_THIS -> throw new IllegalArgumentException("A prévia é de uma mudança no cadastro");
 			case PAYEE -> {
-				Payee changed = payeeDefault(tx, command, now.payees().resolve(counterparty(tx)).orElseGet(() -> draftPayee(tx, now)));
+				Payee changed = payeeDefault(tx, command, now.payees().resolve(counterparty(tx)).orElseGet(() -> draftPayee(tx, now)),
+						command.title() != null);
 				Classifier after = now.withPayees(now.payees().with(changed));
 				yield PreviewReport.of(RulePreview.of(transactions.findAll(), now, after, null, tx.id(),
 						following(command.title() != null, suspense)), now, after);
 			}
-			case AMOUNT, RULE -> {
+			case RULE -> {
 				Optional<Payee> payee = now.payees().resolve(counterparty(tx));
-				Optional<Rule> followed = command.scope() == Scope.RULE ? now.followedRule(tx) : Optional.empty();
+				Optional<Rule> followed = now.followedRule(tx);
 				Rule asked = ruleFrom(tx, command, payee.map(Payee::id).orElse(null),
 						followed.map(Rule::then).orElse(null));
 				// favorecido ainda sem cadastro: o nome informado faz o papel dele
@@ -187,7 +197,7 @@ public class CorrectTransactionUseCase {
 
 	// Cada caso é um bloco longo que termina em return; como switch de expressão, todos virariam yield.
 	@SuppressWarnings("RefactorSwitch")
-	private Transaction apply(Command command) {
+	private Transaction apply(Command command, boolean review) {
 		Transaction tx = transactions.findExisting(command.transactionId());
 		transactions.requireNotOpeningBalance(tx.id());
 		Classifier classifier = reclassifier.classifier();
@@ -211,9 +221,7 @@ public class CorrectTransactionUseCase {
 								.withExtraordinary(command.extraordinary());
 				}
 				if (command.title() != null) {
-					String withoutTitle = classifier.resolve(tx.withTitle(null)).name();
-					String typed = command.title().strip();
-					next = next.withTitle(typed.equals(withoutTitle) ? null : typed);
+					next = titled(next, command.title(), classifier);
 				}
 				if (command.note() != null) {
 					next = next.withNote(command.note());
@@ -223,12 +231,17 @@ public class CorrectTransactionUseCase {
 			}
 			case PAYEE -> {
 				boolean outOfRoutine = Boolean.TRUE.equals(command.extraordinary());
-				Payee changed = payeeDefault(tx, command, editPayees.ensureFor(tx));
+				// na revisão, o nome é desta transação: o favorecido só lembra a categoria
+				boolean nickname = !review && command.title() != null;
+				Payee changed = payeeDefault(tx, command, editPayees.ensureFor(tx), nickname);
 				if (outOfRoutine && changed.defaultAccountId() == null) {
 					throw new IllegalArgumentException("Escolha a categoria para marcar como fora da rotina");
 				}
 				Payee payee = editPayees.save(changed);
-				Transaction next = following(command.title() != null, suspense).apply(tx);
+				Transaction next = following(nickname, suspense).apply(tx);
+				if (review && command.title() != null) {
+					next = titled(next, command.title(), reclassifier.classifier());
+				}
 				if (outOfRoutine) {
 					// o favorecido lembra a categoria; o fora da rotina é só desta, que vira escolha manual
 					next = next.classify(accounts.findExisting(payee.defaultAccountId()), ClassificationSource.MANUAL)
@@ -238,8 +251,8 @@ public class CorrectTransactionUseCase {
 						+ (outOfRoutine ? " · esta fora da rotina" : ""));
 				return transactions.save(next);
 			}
-			case AMOUNT, RULE -> {
-				Optional<Rule> followed = command.scope() == Scope.RULE ? classifier.followedRule(tx) : Optional.empty();
+			case RULE -> {
+				Optional<Rule> followed = classifier.followedRule(tx);
 				Long payeeId = needsPayee(command) ? editPayees.ensureFor(tx).id() : null;
 				Rule rule = ruleFrom(tx, command, payeeId, followed.map(Rule::then).orElse(null));
 				classifier = reclassifier.classifier();
@@ -279,13 +292,23 @@ public class CorrectTransactionUseCase {
 		return tx -> (dropsTitle ? tx.withTitle(null) : tx).release(suspense);
 	}
 
-	/** O favorecido com a conta padrão e o apelido da correção (nome igual ao informado tira o apelido). */
-	private Payee payeeDefault(Transaction tx, Command command, Payee payee) {
+	/** O nome digitado como título desta transação; igual ao nome que ela teria sem título, tira o título. */
+	private static Transaction titled(Transaction tx, String title, Classifier classifier) {
+		String withoutTitle = classifier.resolve(tx.withTitle(null)).name();
+		String typed = title.strip();
+		return tx.withTitle(typed.equals(withoutTitle) ? null : typed);
+	}
+
+	/**
+	 * O favorecido com a conta padrão da correção e, com {@code nickname}, o apelido (nome igual ao
+	 * informado tira o apelido).
+	 */
+	private Payee payeeDefault(Transaction tx, Command command, Payee payee, boolean nickname) {
 		Payee next = payee;
 		if (command.accountId() != null) {
 			next = next.withDefaultAccount(accounts.findExisting(command.accountId()));
 		}
-		if (command.title() != null) {
+		if (nickname) {
 			String typed = command.title().strip();
 			ReportedCounterparty reported = counterparty(tx);
 			next = next.withNickname(reported != null && isReportedName(typed, reported.name()) ? null : typed);
@@ -330,9 +353,6 @@ public class CorrectTransactionUseCase {
 		Long account = command.accountId() != null ? command.accountId() : kept == null ? null : kept.counterAccountId();
 		boolean extraordinary = command.extraordinary() != null ? command.extraordinary()
 				: kept != null && kept.extraordinary();
-		if (command.scope() == Scope.AMOUNT) {
-			return Rule.exactly(payeeId, fact, title, account, extraordinary);
-		}
 		Rule.Actions then = new Rule.Actions(title, account, extraordinary);
 		RuleDraft d = Objects.requireNonNull(command.rule(), "Informe as condições da regra");
 		Rule.Conditions when = Rule.Conditions.builder()
@@ -350,7 +370,7 @@ public class CorrectTransactionUseCase {
 	}
 
 	private static boolean needsPayee(Command command) {
-		return command.scope() == Scope.AMOUNT || (command.rule() != null && command.rule().byPayee());
+		return command.rule() != null && command.rule().byPayee();
 	}
 
 	private static void requireMatches(Transaction tx, Rule rule, Long payeeId) {

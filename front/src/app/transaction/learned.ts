@@ -1,5 +1,4 @@
-import { CorrectionScope, Learned, Rule } from '../api/types';
-import { formatBrl } from '../shared/format';
+import { Learned, Rule } from '../api/types';
 import { SavePlan, conditionParts } from './correction';
 
 /**
@@ -9,9 +8,6 @@ import { SavePlan, conditionParts } from './correction';
 
 /** Uma correção que vale só para a transação. */
 export const ONLY_THIS = 'Só desta vez: na próxima eu pergunto de novo.';
-
-/** Só para a transação porque o nome não ensina nada (uma pessoa). */
-export const PERSON_ONLY_THIS = 'Só desta vez: como é uma pessoa, na próxima eu pergunto de novo.';
 
 /** O que acontece com as próximas: "são Mercado", "se chamam Futebol", "ficam fora da rotina". */
 export function lessonResult(account: string | null, title: string | null, extraordinary: boolean): string {
@@ -86,34 +82,31 @@ export function saveNotice(
 }
 
 /**
- * O aviso depois de responder na Revisar.
+ * O aviso depois de responder na Revisar (ADR-0033, item 2): esta com o nome e a categoria; com "Sempre
+ * para", o favorecido daqui para frente e as pendentes que saíram junto.
  *
- * @param amount  o valor da transação, sem sinal (o "lembrar pelo valor")
- * @param reported o nome informado pelo banco (as próximas ficam com ele quando o nome do favorecido sai)
- * @param person  o favorecido não se lembra (uma pessoa)
- * @param extraordinary marcada fora da rotina: a regra de valor a lembra; ao lembrar para o favorecido, vale só para esta
- * @param others  as iguais que saíram da fila junto
+ * @param name     o nome com que esta ficou (o digitado é só desta)
+ * @param extraordinary marcada fora da rotina, que vale só para esta
+ * @param others   as iguais que saíram da fila junto
  */
 export function reviewNotice(r: {
-  scope: CorrectionScope;
+  scope: 'ONLY_THIS' | 'PAYEE';
   payee: string;
   name: string;
   account: string;
-  title: string | null;
-  amount: number;
-  reported: string | null;
-  person: boolean;
   extraordinary: boolean;
   others: number;
 }): { title: string; detail: string } {
+  const title = `${r.name} → ${r.account}.`;
   if (r.scope === 'ONLY_THIS') {
-    return { title: `${r.name} → ${r.account}.`, detail: r.person ? PERSON_ONLY_THIS : ONLY_THIS };
+    return { title, detail: ['Só esta.', r.extraordinary && 'Fora da rotina.'].filter((part) => !!part).join(' ') };
   }
-  const conditions = r.scope === 'AMOUNT' ? [`de ${formatBrl(Math.abs(r.amount))}`] : [];
-  const title = payeeTitle(r.scope === 'PAYEE', r.title, r.payee, r.reported);
+  const others = r.others > 0 && `Levou junto ${r.others} ${r.others === 1 ? 'pendente' : 'pendentes'}.`;
   return {
-    title: `Aprendi: ${lesson(r.payee, conditions, lessonResult(r.account, title, r.scope === 'AMOUNT' && r.extraordinary))}.`,
-    detail: [r.scope === 'PAYEE' && r.extraordinary && 'Fora da rotina só esta.', alsoChanged(r.others)].filter((part) => !!part).join(' '),
+    title,
+    detail: [`Daqui para frente, ${r.payee} também.`, r.extraordinary && 'Fora da rotina só esta.', others]
+      .filter((part) => !!part)
+      .join(' '),
   };
 }
 

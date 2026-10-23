@@ -57,8 +57,10 @@ class CorrectionController {
 	/**
 	 * Uma pendente na fila da revisão.
 	 *
+	 * @param name          o nome desta transação
+	 * @param payeeName     o favorecido do "Sempre para" (cadastrado ou como o banco o informa); nulo sem contraparte
 	 * @param statusPending ainda não efetivada na fonte
-	 * @param remember      o padrão do "lembrar"
+	 * @param remember      o "Lembrar a categoria" começa em "Sempre para"
 	 */
 	record ReviewItem(TransactionView transaction, String name, @Nullable String payeeName, boolean statusPending,
 			boolean remember) {
@@ -92,7 +94,7 @@ class CorrectionController {
 		return review.queue(month)
 			.stream()
 			.map(item -> new ReviewItem(TransactionView.of(item.transaction()), item.resolution().name(),
-					item.resolution().payeeName(), item.statusPending(), item.remember()))
+					item.payee(), item.statusPending(), item.remember()))
 			.toList();
 	}
 

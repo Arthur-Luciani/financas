@@ -6,13 +6,14 @@ import { ClassificationApi } from '../api/classification-api';
 import { apiMessage } from '../api/errors';
 import { HistoryApi } from '../api/history-api';
 import { LedgerApi } from '../api/ledger-api';
-import { CorrectionScope, JoinSuggestion, ReviewItem, ReviewResult, RuleSuggestion } from '../api/types';
+import { JoinSuggestion, ReviewItem, ReviewResult, RuleSuggestion } from '../api/types';
 import { amountOf, channelLabel, channelOf, facts } from '../ledger/transactions';
 import { OverviewStore } from '../overview/overview-store';
-import { formatBrl, formatDayMonth, formatMoney, monthName } from '../shared/format';
+import { formatDayMonth, monthName } from '../shared/format';
 import { PrivacyToggle } from '../shared/privacy';
 import { EmptyState } from '../shared/ui/empty-state';
 import { Money } from '../shared/ui/money';
+import { SegmentOption, Segmented } from '../shared/ui/segmented';
 import { Skeleton } from '../shared/ui/skeleton';
 import { Tag } from '../shared/ui/tag';
 import { CategoryPicker } from '../transaction/category-picker';
@@ -21,8 +22,8 @@ import { reviewNotice } from '../transaction/learned';
 import { TransactionDrawerStore } from '../transaction/transaction-drawer';
 import { joinQuestion, suggestionsIn } from './join';
 
-/** Lembrar o item: não; para o favorecido; quando for o mesmo valor. */
-type RememberMode = 'off' | 'payee' | 'amount';
+/** Lembrar a categoria (ADR-0033, item 2): só esta; sempre para o favorecido. */
+type RememberMode = 'only' | 'payee';
 
 interface Feedback {
   title: string;
@@ -43,12 +44,15 @@ interface Done {
  * A categoria se escolhe num passo só (#262): o seletor fica aberto no cartão, com a busca pelo
  * caminho ("farm" → Saúde › Farmácia), as setas e o ↵, e cria categoria ou subcategoria ali mesmo.
  *
- * Atalhos: / = buscar, E = fora da rotina, L = lembrar (alterna: não / para o favorecido / quando for
- * o mesmo valor), T = dar um nome, Z = desfazer, Esc = voltar para o mês.
+ * O nome digitado é desta transação; "Lembrar a categoria" começa em "Sempre para" o favorecido e grava só
+ * a categoria padrão dele (ADR-0033, item 2). Regra com condição (valor, descrição) é na sidebar.
+ *
+ * Atalhos: / = buscar, E = fora da rotina, L = lembrar (alterna: só esta / sempre para), T = dar um nome,
+ * R = definir uma regra (a sidebar), Z = desfazer, Esc = voltar para o mês.
  */
 @Component({
   selector: 'app-review-page',
-  imports: [CategoryPicker, EmptyState, Money, Tag, PrivacyToggle, Skeleton],
+  imports: [CategoryPicker, EmptyState, Money, Segmented, Tag, PrivacyToggle, Skeleton],
   templateUrl: './review-page.html',
   styleUrl: './review-page.css',
   host: { '(document:keydown)': 'onKey($event)' },
@@ -86,7 +90,7 @@ export class ReviewPage {
 
   protected readonly extraordinary = signal(false);
   /** `null` = usar o padrão do item atual (`remember`). */
-  private readonly rememberOverride = signal<RememberMode | null>(null);
+  protected readonly rememberOverride = signal<RememberMode | null>(null);
   private readonly picker = viewChild(CategoryPicker);
   private readonly titleInput = viewChild<ElementRef<HTMLInputElement>>('titleInput');
   /** O que o usuário digitou no nome do item atual; `null` = não mexeu. */
@@ -112,20 +116,21 @@ export class ReviewPage {
     return normalize(facts(item.transaction)[0]?.counterparty?.name);
   }
 
-  /** Como dá para lembrar o item: para o favorecido (conta padrão) e quando for o mesmo valor. */
-  private readonly rememberModes = computed<RememberMode[]>(() => {
+  /** Dá para lembrar a categoria do item: ele tem um favorecido (o back diz em `remember`). */
+  protected readonly canRemember = computed(() => {
     const item = this.current();
-    return item && this.keyOf(item) ? ['off', 'payee', 'amount'] : ['off'];
+    return !!item && item.remember && !!this.keyOf(item);
   });
-  protected readonly canRemember = computed(() => this.rememberModes().length > 1);
-  protected readonly rememberMode = computed<RememberMode>(() => {
-    const override = this.rememberOverride();
-    if (override !== null && this.rememberModes().includes(override)) {
-      return override;
-    }
-    return this.current()?.remember && this.rememberModes().includes('payee') ? 'payee' : 'off';
+  /** Começa em "Sempre para" sempre que dá para lembrar (#262). */
+  protected readonly rememberMode = computed<RememberMode>(() => (this.canRemember() ? (this.rememberOverride() ?? 'payee') : 'only'));
+  protected readonly remember = computed(() => this.rememberMode() === 'payee');
+  protected readonly rememberOptions = computed<SegmentOption<RememberMode>[]>(() => {
+    const item = this.current();
+    return [
+      { id: 'only', label: 'Só esta' },
+      { id: 'payee', label: `Sempre para ${item ? this.payeeOf(item) : ''}` },
+    ];
   });
-  protected readonly remember = computed(() => this.rememberMode() !== 'off');
   /** O nome do item foi editado? */
   protected readonly titleEdited = computed(() => {
     const draft = this.titleDraft();
@@ -138,8 +143,6 @@ export class ReviewPage {
   protected readonly canUndo = computed(() => this.history().some((d) => d.batchId !== null));
 
   protected readonly maxTitle = MAX_TITLE_LENGTH;
-  protected readonly brl = formatBrl;
-  protected readonly money = formatMoney;
   protected readonly dayMonth = formatDayMonth;
   protected readonly amountOf = amountOf;
   protected readonly joinQuestion = joinQuestion;
@@ -190,6 +193,11 @@ export class ReviewPage {
 
   protected channel(item: ReviewItem): string {
     return channelLabel(channelOf(item.transaction));
+  }
+
+  /** O favorecido do item (o back o diz, cadastrado ou não); sem contraparte, o nome. */
+  protected payeeOf(item: ReviewItem): string {
+    return item.payeeName ?? item.name;
   }
 
   protected reported(item: ReviewItem): string {
@@ -248,26 +256,29 @@ export class ReviewPage {
   }
 
   /**
-   * O item sai junto com o atual? Mesmo nome informado e, no "quando for", mesmo valor.
-   * Aproximado (a tela só vê o nome do banco), o back decide de verdade.
+   * O item sai junto com o atual? Mesmo nome informado, com "Sempre para". Aproximado (a tela só vê o
+   * nome do banco), o back decide de verdade.
    */
   protected isSameAsCurrent(item: ReviewItem, ignoreMode = false): boolean {
     const current = this.current();
-    const mode = this.rememberMode();
-    if (!current || (!ignoreMode && mode === 'off') || !this.keyOf(item)) {
+    if (!current || (!ignoreMode && !this.remember()) || !this.keyOf(item)) {
       return false;
     }
-    if (this.keyOf(item) !== this.keyOf(current)) {
-      return false;
-    }
-    return mode !== 'amount' || amountOf(item.transaction) === amountOf(current.transaction);
+    return this.keyOf(item) === this.keyOf(current);
   }
 
-  /** L: não lembrar -> lembrar para o favorecido -> lembrar quando for o mesmo valor. */
+  /** L: só esta <-> sempre para o favorecido. */
   protected toggleRemember(): void {
-    const modes = this.rememberModes();
-    if (modes.length > 1) {
-      this.rememberOverride.set(modes[(modes.indexOf(this.rememberMode()) + 1) % modes.length]);
+    if (this.canRemember()) {
+      this.rememberOverride.set(this.remember() ? 'only' : 'payee');
+    }
+  }
+
+  /** R: a sidebar desta transação, já em "Regra", para uma regra com valor ou descrição. */
+  protected defineRule(): void {
+    const item = this.current();
+    if (item) {
+      this.drawer.open(item.transaction.id, null, true);
     }
   }
 
@@ -286,10 +297,9 @@ export class ReviewPage {
     if (!item || this.busy()) {
       return;
     }
-    const mode = this.rememberMode();
-    const scope: CorrectionScope = mode === 'payee' ? 'PAYEE' : mode === 'amount' ? 'AMOUNT' : 'ONLY_THIS';
+    const scope = this.remember() ? 'PAYEE' : 'ONLY_THIS';
     const title = this.titleEdited() ? (this.titleDraft() ?? '').trim() : undefined;
-    const name = title === undefined ? item.name : title || (item.payeeName ?? item.name);
+    const name = title === undefined ? item.name : title || this.payeeOf(item);
     const extraordinary = this.extraordinary();
     this.busy.set(true);
     this.api.classify(item.transaction.id, { scope, accountId, extraordinary, title }).subscribe({
@@ -298,7 +308,7 @@ export class ReviewPage {
         this.queue.update((q) => q.filter((i) => !done.has(i.transaction.id)));
         this.reviewedCount.update((n) => n + done.size);
         this.history.update((h) => [...h, { batchId: result.batchId, count: done.size }]);
-        this.feedback.set(this.describe(item, name, title, accountId, scope, extraordinary, result));
+        this.feedback.set(this.describe(item, name, accountId, scope, extraordinary, result));
         this.resetOptions();
         this.busy.set(false);
         this.overview.refresh();
@@ -362,6 +372,9 @@ export class ReviewPage {
     } else if (key === 't') {
       event.preventDefault();
       this.focusTitle();
+    } else if (key === 'r') {
+      event.preventDefault();
+      this.defineRule();
     } else if (key === 'z') {
       event.preventDefault();
       this.undo();
@@ -413,26 +426,25 @@ export class ReviewPage {
     this.titleDraft.set(null);
   }
 
-  /** @param name o nome com que o item ficou */
-  /** O aviso depois de responder: o que o Cofre aprendeu, ou "só desta vez" e o porquê (ADR-0027, item 1). */
+  /**
+   * O aviso depois de responder: esta com o nome e a categoria e, com "Sempre para", o que muda daqui
+   * para frente (ADR-0027, item 1; ADR-0033, item 2).
+   *
+   * @param name o nome com que o item ficou
+   */
   private describe(
     item: ReviewItem,
     name: string,
-    title: string | undefined,
     accountId: number,
-    scope: CorrectionScope,
+    scope: 'ONLY_THIS' | 'PAYEE',
     extraordinary: boolean,
     result: ReviewResult,
   ): Feedback {
     return reviewNotice({
       scope,
-      payee: item.payeeName ?? item.name,
+      payee: this.payeeOf(item),
       name,
       account: this.accounts.label(accountId),
-      title: title ?? null,
-      amount: amountOf(item.transaction),
-      reported: facts(item.transaction)[0]?.counterparty?.name ?? null,
-      person: !item.remember && this.canRemember(),
       extraordinary,
       others: result.leftTheQueue.length,
     });

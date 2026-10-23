@@ -31,17 +31,21 @@ export class TransactionDrawerStore {
   readonly transactionId = signal<number | null>(null);
   /** a sugestão de regra com que a sidebar abre já preenchida (vinda da revisão) */
   readonly suggestion = signal<RuleSuggestion | null>(null);
+  /** a sidebar abre já em "Regra" ("Definir uma regra…" da revisão) */
+  readonly asRule = signal(false);
   /** conta os salvamentos, para quem abriu a sidebar recarregar (a revisão) */
   readonly saved = signal(0);
 
-  open(transactionId: number, suggestion: RuleSuggestion | null = null): void {
+  open(transactionId: number, suggestion: RuleSuggestion | null = null, asRule = false): void {
     this.suggestion.set(suggestion);
+    this.asRule.set(asRule);
     this.transactionId.set(transactionId);
   }
 
   close(): void {
     this.transactionId.set(null);
     this.suggestion.set(null);
+    this.asRule.set(false);
   }
 }
 
@@ -201,6 +205,7 @@ export class TransactionDrawer {
         return;
       }
       const given = untracked(() => this.drawer.suggestion());
+      const asRule = untracked(() => this.drawer.asRule());
       // tudo o que a transação aberta pede fica aqui: trocar de transação cancela o que ainda não voltou
       const subs = new Subscription();
       const load = forkJoin({
@@ -210,7 +215,7 @@ export class TransactionDrawer {
       }).subscribe({
         next: ({ transaction, resolution, rules: list }) => {
           const rule = list.find((r) => r.rule.id === resolution.followedRuleId)?.rule ?? null;
-          const s: Subject = { transaction, resolution, rule };
+          const s: Subject = { transaction, resolution, rule, asRule };
           this.subject.set(s);
           this.draft.set(rules.startDraft(s));
           if (given) {

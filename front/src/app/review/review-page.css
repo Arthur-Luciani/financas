@@ -192,6 +192,23 @@ h1 {
   display: flex;
   gap: 10px;
   flex-wrap: wrap;
+  align-items: center;
+}
+
+.payee-line strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.remember {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 460px;
+}
+
+.define-rule {
+  margin-left: auto;
 }
 
 .toggle kbd {

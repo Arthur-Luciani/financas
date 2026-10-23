@@ -986,7 +986,7 @@ export interface components {
             otherId: number | null;
         };
         "dev.financas.classification.web.correction.CorrectionRequest": {
-            scope?: ("ONLY_THIS" | "PAYEE" | "AMOUNT" | "RULE") | null;
+            scope?: ("ONLY_THIS" | "PAYEE" | "RULE") | null;
             accountId?: number | null;
             title?: string | null;
             note?: string | null;

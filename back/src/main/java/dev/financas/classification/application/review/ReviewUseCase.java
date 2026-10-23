@@ -13,8 +13,8 @@ import dev.financas.classification.application.Reclassifier;
 import dev.financas.classification.application.correction.CorrectTransactionUseCase;
 import dev.financas.classification.domain.classifier.Resolution;
 import dev.financas.classification.domain.payee.CounterpartyNames;
+import dev.financas.classification.domain.payee.DisplayNames;
 import dev.financas.history.application.Recorded;
-import dev.financas.history.domain.ChangeCause;
 import dev.financas.ledger.application.transaction.TransactionRepository;
 import dev.financas.ledger.domain.transaction.EntryStatus;
 import dev.financas.ledger.domain.transaction.ReportedCounterparty;
@@ -22,8 +22,8 @@ import dev.financas.ledger.domain.transaction.Transaction;
 
 /**
  * A revisão (ADR-0002): a fila das transações pendentes de classificação, da mais antiga para a mais
- * nova, mês a mês; e a decisão sobre uma delas, com "lembrar" (para o favorecido ou pelo valor), num
- * lote de revisão.
+ * nova, mês a mês; e a decisão sobre uma delas, só esta ou "Sempre para" o favorecido, num lote de
+ * revisão.
  */
 @Component
 public class ReviewUseCase {
@@ -45,9 +45,13 @@ public class ReviewUseCase {
 	 * Uma pendente na fila.
 	 *
 	 * @param statusPending algum lançamento ainda não efetivado na fonte (ADR-0014, item 10)
-	 * @param remember      o padrão do "lembrar": estabelecimento sim; pessoa, não
+	 * @param remember      o "Lembrar a categoria" começa em "Sempre para" (ADR-0033, item 2): dá para
+	 *                      lembrar, porque a transação tem um fato só, com contraparte
+	 * @param payee         o favorecido do "Sempre para": o cadastrado ou, sem cadastro, o nome informado como
+	 *                      o Cofre o mostra; nulo sem contraparte
 	 */
-	public record Item(Transaction transaction, Resolution resolution, boolean statusPending, boolean remember) {
+	public record Item(Transaction transaction, Resolution resolution, boolean statusPending, boolean remember,
+			String payee) {
 	}
 
 	/**
@@ -70,17 +74,20 @@ public class ReviewUseCase {
 			.filter(tx -> month == null || YearMonth.from(tx.date()).equals(month))
 			.toList();
 		Map<Long, Resolution> resolutions = reclassifier.resolutionsOf(pending);
-		return pending.stream()
-			.map(tx -> new Item(tx, resolutions.get(tx.id()),
-					tx.facts().stream().anyMatch(fact -> fact.status() == EntryStatus.PENDING),
-					remembersByDefault(tx)))
-			.toList();
+		return pending.stream().map(tx -> {
+			Resolution resolution = resolutions.get(tx.id());
+			boolean remember = remembersByDefault(tx);
+			String payee = resolution.payeeName() != null || !remember ? resolution.payeeName()
+					: DisplayNames.of(tx.facts().getFirst().counterparty().name().strip());
+			return new Item(tx, resolution, tx.facts().stream().anyMatch(fact -> fact.status() == EntryStatus.PENDING),
+					remember, payee);
+		}).toList();
 	}
 
 	@Transactional
 	public Recorded<Decision> decide(CorrectTransactionUseCase.Command command) {
 		Set<Long> pendingBefore = pendingIds();
-		Recorded<Transaction> recorded = correct.correct(command, ChangeCause.REVIEW);
+		Recorded<Transaction> recorded = correct.review(command);
 		Set<Long> pendingAfter = pendingIds();
 		List<Long> left = pendingBefore.stream()
 			.filter(id -> id != command.transactionId() && !pendingAfter.contains(id))
@@ -99,9 +106,6 @@ public class ReviewUseCase {
 
 	private static boolean remembersByDefault(Transaction tx) {
 		ReportedCounterparty reported = tx.facts().getFirst().counterparty();
-		if (tx.facts().size() != 1 || reported == null || CounterpartyNames.key(reported.name()) == null) {
-			return false;
-		}
-		return !CounterpartyNames.isPerson(reported.personType(), reported.name());
+		return tx.facts().size() == 1 && reported != null && CounterpartyNames.key(reported.name()) != null;
 	}
 }
