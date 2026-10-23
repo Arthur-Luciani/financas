@@ -16,6 +16,7 @@ const TELAS = [
   ['Tendências', (periodo) => `/tendencias/${periodo}`],
   ['Recorrentes', () => '/recorrentes'],
   ['Categorias', () => '/categorias'],
+  ['A lista de regras', () => '/aprendido/regras'],
 ];
 
 // O que o Cofre não cumpre hoje e tem issue própria fica desligado aqui, com a issue; ao corrigir, a linha sai.
@@ -49,5 +50,36 @@ jornada('O editor de regra não tem violação grave de acessibilidade', async (
   // "é o cadastrado" mostra também o select do favorecido; o valor mostra o campo da quantia
   await editor.locator('.cond', { hasText: 'Favorecido' }).locator('select').first().selectOption('payee');
   await editor.locator('.cond', { hasText: 'Valor' }).locator('select').first().selectOption('between');
+  await semViolacaoGrave(page);
+});
+
+// Estados que a demonstração não exibe por conta própria (lote desfeito, mês sem dados):
+// a resposta da API é alterada na ida, sem mudar o estado do Cofre, para o axe medir o contraste do texto discreto (#240).
+async function alterarResposta(page, padrao, alterar) {
+  await page.route(padrao, async (rota) => {
+    const resposta = await rota.fetch();
+    const corpo = await resposta.json();
+    alterar(corpo);
+    await rota.fulfill({ response: resposta, json: corpo });
+  });
+}
+
+jornada('O histórico com lote desfeito e lote do banco não tem violação grave de acessibilidade', async ({ page }) => {
+  await alterarResposta(page, /\/api\/history(\?|$)/, (pagina) => {
+    pagina.batches[0].undoneBy = pagina.batches[0].id + 1;
+    pagina.batches[1].undoneBy = null;
+    pagina.batches[1].undoable = false;
+  });
+  await abrir(page, '/atividade');
+  await page.locator('.undone').first().waitFor();
+  await semViolacaoGrave(page);
+});
+
+jornada('Tendências com mês sem dados não tem violação grave de acessibilidade', async ({ page }) => {
+  await alterarResposta(page, /\/api\/trends(\?|$)/, (tendencias) => {
+    tendencias.months[0].coverage = 'NONE';
+  });
+  await abrir(page, '/tendencias');
+  await page.locator('.no-statement').first().waitFor();
   await semViolacaoGrave(page);
 });
