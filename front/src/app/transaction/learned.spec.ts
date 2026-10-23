@@ -241,6 +241,13 @@ describe('o que o Cofre aprendeu, em frases', () => {
       );
     });
 
+    it('lembrar pelo valor com fora da rotina: a regra lembra, e o aviso diz', () => {
+      expect(reviewNotice({ ...base, scope: 'AMOUNT', extraordinary: true })).toEqual({
+        title: 'Aprendi: as próximas de Pessoa A de R$ 55,00 são Hobbies › Futebol e ficam fora da rotina.',
+        detail: '',
+      });
+    });
+
     it('lembrar pelo valor, com o nome', () => {
       expect(reviewNotice({ ...base, scope: 'AMOUNT', title: 'Futebol' })).toEqual({
         title: 'Aprendi: as próximas de Pessoa A de R$ 55,00 são Hobbies › Futebol e se chamam Futebol.',

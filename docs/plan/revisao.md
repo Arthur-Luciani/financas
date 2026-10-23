@@ -146,8 +146,9 @@ Issue [#261](https://github.com/Arthur-Luciani/financas/issues/261) (`bug`).
   recusa é a do `ONLY_THIS` ("Escolha a categoria para marcar como fora da rotina").
 - **Pegadinha:** a etapa 4 muda o Lembrar para "Só esta / Sempre para"; o fora da rotina com "Sempre
   para" continua só desta (manual), e o aviso precisa continuar dizendo isso.
-- **Pendências:** o aviso de "lembrar pelo valor" não diz "ficam fora da rotina" → #264; o aviso da
-  revisão cola o detalhe no título, sem espaço (de antes, visto nos prints do PR) → #266.
+- **Pendências:** o aviso de "lembrar pelo valor" não dizia "ficam fora da rotina" → resolvida aqui
+  (#264, `reviewNotice`); o aviso da revisão colava o detalhe no título, sem espaço → resolvida aqui (#266,
+  `review-page.css`).
 
 ## 2. A escolha num passo só
 
