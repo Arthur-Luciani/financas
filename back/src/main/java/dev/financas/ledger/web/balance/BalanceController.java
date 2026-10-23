@@ -57,7 +57,7 @@ class BalanceController {
 		return AnchorsView.of(recorded.value(), recorded.batchId());
 	}
 
-	record AnchorRequest(LocalDate date, BigDecimal balance) {
+	record AnchorRequest(@Nullable LocalDate date, @Nullable BigDecimal balance) {
 	}
 
 	/**

@@ -68,17 +68,17 @@ class PayeeController {
 	}
 
 	/** Cadastrar a contraparte de uma transação ({@code transactionId}) ou um nome ({@code name}). */
-	record CreateRequest(Long transactionId, String name) {
+	record CreateRequest(@Nullable Long transactionId, @Nullable String name) {
 	}
 
 	record UpdateRequest(String nickname, Long defaultAccountId, Boolean self) {
 	}
 
 	/** Juntar outro favorecido ({@code otherId}) ou um nome sem cadastro ({@code name}). */
-	record MergeRequest(Long otherId, String name) {
+	record MergeRequest(@Nullable Long otherId, @Nullable String name) {
 	}
 
-	record SeparateRequest(PayeeIdentifier.Kind kind, String value) {
+	record SeparateRequest(PayeeIdentifier.@Nullable Kind kind, @Nullable String value) {
 	}
 
 	@GetMapping

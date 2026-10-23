@@ -90,17 +90,17 @@ class AccountController {
 		return AccountChange.of(closeAccount.execute(id, request.on()));
 	}
 
-	record CreateRequest(String name, AccountType type, AccountClass klass, Long parentId, String institution,
+	record CreateRequest(@Nullable String name, AccountType type, AccountClass klass, Long parentId, String institution,
 			String identification, LocalDate openedOn) {
 	}
 
 	record UpdateRequest(String name, Boolean archived) {
 	}
 
-	record MoveRequest(ChartOfAccounts.Direction direction) {
+	record MoveRequest(ChartOfAccounts.@Nullable Direction direction) {
 	}
 
-	record CloseRequest(LocalDate on) {
+	record CloseRequest(@Nullable LocalDate on) {
 	}
 
 	/** @param batchId o lote do histórico; nulo se nada mudou */
