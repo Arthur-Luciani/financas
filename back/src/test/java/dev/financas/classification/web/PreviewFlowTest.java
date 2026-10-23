@@ -100,6 +100,22 @@ class PreviewFlowTest extends ClassificationFlowTest {
 	}
 
 	@Test
+	void thePreviewAsksForTheRuleWhenItIsMissingAndTreatsAMissingDeleteAsFalse() {
+		var refused = api().post(Map.of("delete", true), "/api/rules/preview");
+		assertThat(refused.status()).isEqualTo(400);
+		assertThat(refused.body().get("message").asString()).isEqualTo("Informe a regra");
+
+		var noId = api().post(Map.of("rule", Map.of("direction", "OUT"), "delete", true), "/api/rules/preview");
+		assertThat(noId.status()).isEqualTo(400);
+		assertThat(noId.body().get("message").asString()).isEqualTo("Informe a regra a excluir");
+
+		long coffee = category("Cafeteria da prévia");
+		var created = api().post(Map.of("rule", Map.of("counterpartyOp", "IS", "counterpartyText", "Nada",
+				"counterAccountId", coffee)), "/api/rules/preview");
+		assertThat(created.status()).isEqualTo(200);
+	}
+
+	@Test
 	void deletingARuleShowsWhatGoesBackToReview() {
 		long checking = checking("Itaú");
 		long transport = category("Transporte");

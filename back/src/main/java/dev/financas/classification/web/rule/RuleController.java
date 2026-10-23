@@ -65,7 +65,7 @@ class RuleController {
 	}
 
 	/** @param delete a prévia da exclusão da regra {@code rule.id} */
-	record PreviewRequest(RuleRequest rule, Boolean delete) {
+	record PreviewRequest(@Nullable RuleRequest rule, @Nullable Boolean delete) {
 	}
 
 	record DismissRequest(String signature) {
