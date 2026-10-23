@@ -2,6 +2,7 @@ package dev.financas.classification.web.suggestion;
 
 import java.util.List;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -31,7 +32,7 @@ class JoinSuggestionController {
 			TransactionView second) {
 	}
 
-	record DismissRequest(String signature) {
+	record DismissRequest(@Nullable String signature) {
 	}
 
 	@GetMapping

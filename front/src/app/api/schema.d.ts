@@ -872,7 +872,7 @@ export interface components {
             extraordinary: boolean;
         };
         "dev.financas.classification.web.rule.RuleController.OrderRequest": {
-            ids: number[];
+            ids: number[] | null;
         };
         "dev.financas.classification.web.rule.RuleController.BatchOnly": {
             batchId: number | null;
@@ -1114,7 +1114,7 @@ export interface components {
             dataDir: string;
         };
         "dev.financas.classification.web.rule.RuleController.DismissRequest": {
-            signature: string;
+            signature: string | null;
         };
         "dev.financas.classification.web.rule.RuleController.PreviewRequest": {
             rule: components["schemas"]["dev.financas.classification.web.rule.RuleRequest"] | null;
@@ -1130,19 +1130,16 @@ export interface components {
             groupKey: string;
         };
         "dev.financas.classification.web.payee.PayeeController.CreateRequest": {
-            /** Format: int64 */
-            transactionId: number;
-            name: string;
+            transactionId: number | null;
+            name: string | null;
         };
         "dev.financas.classification.web.payee.PayeeController.SeparateRequest": {
-            /** @enum {string} */
-            kind: "DOCUMENT" | "ACCOUNT" | "NAME";
-            value: string;
+            kind: ("DOCUMENT" | "ACCOUNT" | "NAME") | null;
+            value: string | null;
         };
         "dev.financas.classification.web.payee.PayeeController.MergeRequest": {
-            /** Format: int64 */
-            otherId: number;
-            name: string;
+            otherId: number | null;
+            name: string | null;
         };
         "dev.financas.classification.web.payee.PayeeController.Standardized": {
             /** Format: int32 */
@@ -1150,7 +1147,7 @@ export interface components {
             batchId: number | null;
         };
         "dev.financas.classification.web.suggestion.JoinSuggestionController.DismissRequest": {
-            signature: string;
+            signature: string | null;
         };
         "dev.financas.history.web.HistoryController.UndoResponse": {
             batchId: number | null;
@@ -1209,7 +1206,7 @@ export interface components {
             batchId: number | null;
         };
         "dev.financas.ledger.web.account.AccountController.CreateRequest": {
-            name: string;
+            name: string | null;
             /** @enum {string} */
             type: "CHECKING" | "SAVINGS" | "PAYMENT" | "INVESTMENT" | "CASH" | "OWN_UNTRACKED" | "CREDIT_CARD" | "LOAN" | "CATEGORY" | "SYSTEM";
             /** @enum {string} */
@@ -1245,17 +1242,14 @@ export interface components {
             identification: string | null;
         };
         "dev.financas.ledger.web.account.AccountController.MoveRequest": {
-            /** @enum {string} */
-            direction: "UP" | "DOWN";
+            direction: ("UP" | "DOWN") | null;
         };
         "dev.financas.ledger.web.account.AccountController.CloseRequest": {
-            /** Format: date */
-            on: string;
+            on: string | null;
         };
         "dev.financas.ledger.web.balance.BalanceController.AnchorRequest": {
-            /** Format: date */
-            date: string;
-            balance: number;
+            date: string | null;
+            balance: number | null;
         };
         "dev.financas.ledger.domain.balance.DateRange": {
             /** Format: date */

@@ -2131,11 +2131,15 @@
         "type" : "object",
         "properties" : {
           "ids" : {
-            "type" : "array",
-            "items" : {
-              "type" : "integer",
-              "format" : "int64"
-            }
+            "oneOf" : [ {
+              "type" : "array",
+              "items" : {
+                "type" : "integer",
+                "format" : "int64"
+              }
+            }, {
+              "type" : "null"
+            } ]
           }
         },
         "required" : [ "ids" ]
@@ -3081,7 +3085,11 @@
         "type" : "object",
         "properties" : {
           "signature" : {
-            "type" : "string"
+            "oneOf" : [ {
+              "type" : "string"
+            }, {
+              "type" : "null"
+            } ]
           }
         },
         "required" : [ "signature" ]
@@ -3146,11 +3154,19 @@
         "type" : "object",
         "properties" : {
           "transactionId" : {
-            "type" : "integer",
-            "format" : "int64"
+            "oneOf" : [ {
+              "type" : "integer",
+              "format" : "int64"
+            }, {
+              "type" : "null"
+            } ]
           },
           "name" : {
-            "type" : "string"
+            "oneOf" : [ {
+              "type" : "string"
+            }, {
+              "type" : "null"
+            } ]
           }
         },
         "required" : [ "name", "transactionId" ]
@@ -3159,11 +3175,19 @@
         "type" : "object",
         "properties" : {
           "kind" : {
-            "type" : "string",
-            "enum" : [ "DOCUMENT", "ACCOUNT", "NAME" ]
+            "oneOf" : [ {
+              "type" : "string",
+              "enum" : [ "DOCUMENT", "ACCOUNT", "NAME" ]
+            }, {
+              "type" : "null"
+            } ]
           },
           "value" : {
-            "type" : "string"
+            "oneOf" : [ {
+              "type" : "string"
+            }, {
+              "type" : "null"
+            } ]
           }
         },
         "required" : [ "kind", "value" ]
@@ -3172,11 +3196,19 @@
         "type" : "object",
         "properties" : {
           "otherId" : {
-            "type" : "integer",
-            "format" : "int64"
+            "oneOf" : [ {
+              "type" : "integer",
+              "format" : "int64"
+            }, {
+              "type" : "null"
+            } ]
           },
           "name" : {
-            "type" : "string"
+            "oneOf" : [ {
+              "type" : "string"
+            }, {
+              "type" : "null"
+            } ]
           }
         },
         "required" : [ "name", "otherId" ]
@@ -3203,7 +3235,11 @@
         "type" : "object",
         "properties" : {
           "signature" : {
-            "type" : "string"
+            "oneOf" : [ {
+              "type" : "string"
+            }, {
+              "type" : "null"
+            } ]
           }
         },
         "required" : [ "signature" ]
@@ -3406,7 +3442,11 @@
         "type" : "object",
         "properties" : {
           "name" : {
-            "type" : "string"
+            "oneOf" : [ {
+              "type" : "string"
+            }, {
+              "type" : "null"
+            } ]
           },
           "type" : {
             "type" : "string",
@@ -3531,8 +3571,12 @@
         "type" : "object",
         "properties" : {
           "direction" : {
-            "type" : "string",
-            "enum" : [ "UP", "DOWN" ]
+            "oneOf" : [ {
+              "type" : "string",
+              "enum" : [ "UP", "DOWN" ]
+            }, {
+              "type" : "null"
+            } ]
           }
         },
         "required" : [ "direction" ]
@@ -3541,8 +3585,12 @@
         "type" : "object",
         "properties" : {
           "on" : {
-            "type" : "string",
-            "format" : "date"
+            "oneOf" : [ {
+              "type" : "string",
+              "format" : "date"
+            }, {
+              "type" : "null"
+            } ]
           }
         },
         "required" : [ "on" ]
@@ -3551,11 +3599,19 @@
         "type" : "object",
         "properties" : {
           "date" : {
-            "type" : "string",
-            "format" : "date"
+            "oneOf" : [ {
+              "type" : "string",
+              "format" : "date"
+            }, {
+              "type" : "null"
+            } ]
           },
           "balance" : {
-            "type" : "number"
+            "oneOf" : [ {
+              "type" : "number"
+            }, {
+              "type" : "null"
+            } ]
           }
         },
         "required" : [ "balance", "date" ]
