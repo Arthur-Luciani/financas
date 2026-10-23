@@ -46,3 +46,4 @@ ADR novo: o próximo número, o cabeçalho com o status, e esta tabela atualizad
 | [0030](0030-nomes-do-banco-em-caixa-normal.md) | Nomes que o banco manda em maiúsculas: escrita única, apelido gravado com prévia | Aceito |
 | [0031](0031-agente-da-madrugada.md) | O agente da madrugada: issues do milestone viram PR em rascunho | Aceito |
 | [0032](0032-contrato-gerado-do-openapi.md) | O contrato da API nasce do back: OpenAPI gerado e tipos do front gerados dele | Aceito |
+| [0033](0033-classificacao-previsivel.md) | Classificação previsível: o Lembrar só lembra a categoria, e o já classificado não muda sozinho | Proposto |

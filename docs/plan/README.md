@@ -15,9 +15,11 @@ sessões: [prompt-de-sessao.md](prompt-de-sessao.md).
 | O Cofre no celular: PWA pelo Tailscale (ADR-0023) | [#23](https://github.com/Arthur-Luciani/financas/issues/23) | [mobile/](mobile/README.md) |
 | Modo demonstração (ADR-0024) | [#24](https://github.com/Arthur-Luciani/financas/issues/24) | [demo/](demo/README.md) |
 | Navegação por tipos de tela, a história do Cofre e o vocabulário (ADR-0027) | [#83](https://github.com/Arthur-Luciani/financas/issues/83) | [navegacao/](navegacao/README.md) |
+| Revisão e classificação previsível (ADR-0033) | [#262](https://github.com/Arthur-Luciani/financas/issues/262) | [revisao.md](revisao.md) |
 
-Os planos acima são do processo anterior (uma pasta por plano, uma fase por arquivo, com cabeçalhos
-YAML) e ficam como registro; todos estão encerrados.
+Os planos em pastas são do processo anterior (uma pasta por plano, uma fase por arquivo, com cabeçalhos
+YAML) e ficam como registro; todos estão encerrados. Os de arquivo único seguem o
+[processo](processo.md) atual: o estado é o checklist da issue.
 
 ```mermaid
 flowchart LR
