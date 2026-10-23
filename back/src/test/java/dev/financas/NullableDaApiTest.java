@@ -136,13 +136,15 @@ class NullableDaApiTest {
 		scanner.findCandidateComponents("dev.financas").forEach(candidate -> {
 			if (candidate instanceof AnnotatedBeanDefinition bean) {
 				Class<?> controller = load(bean.getMetadata().getClassName());
-				for (Method method : controller.getMethods()) {
-					if (!isEndpoint(method)) {
-						continue;
-					}
-					collect(method.getGenericReturnType(), found);
-					for (Type parameter : method.getGenericParameterTypes()) {
-						collect(parameter, found);
+				for (Class<?> c = controller; c != null && c != Object.class; c = c.getSuperclass()) {
+					for (Method method : c.getDeclaredMethods()) {
+						if (!isEndpoint(method)) {
+							continue;
+						}
+						collect(method.getGenericReturnType(), found);
+						for (Type parameter : method.getGenericParameterTypes()) {
+							collect(parameter, found);
+						}
 					}
 				}
 			}
