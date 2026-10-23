@@ -57,7 +57,7 @@ class UpdateController {
 		return UpdateView.of(request.request(AppVersion.parse(input.version())));
 	}
 
-	record UpdateInput(String version) {
+	record UpdateInput(@Nullable String version) {
 	}
 
 	/**

@@ -2162,14 +2162,26 @@
         "type" : "object",
         "properties" : {
           "nickname" : {
-            "type" : "string"
+            "oneOf" : [ {
+              "type" : "string"
+            }, {
+              "type" : "null"
+            } ]
           },
           "defaultAccountId" : {
-            "type" : "integer",
-            "format" : "int64"
+            "oneOf" : [ {
+              "type" : "integer",
+              "format" : "int64"
+            }, {
+              "type" : "null"
+            } ]
           },
           "self" : {
-            "type" : "boolean"
+            "oneOf" : [ {
+              "type" : "boolean"
+            }, {
+              "type" : "null"
+            } ]
           }
         },
         "required" : [ "defaultAccountId", "nickname", "self" ]
@@ -2248,23 +2260,47 @@
         "type" : "object",
         "properties" : {
           "name" : {
-            "type" : "string"
+            "oneOf" : [ {
+              "type" : "string"
+            }, {
+              "type" : "null"
+            } ]
           },
           "document" : {
-            "type" : "string"
+            "oneOf" : [ {
+              "type" : "string"
+            }, {
+              "type" : "null"
+            } ]
           },
           "personType" : {
-            "type" : "string",
-            "enum" : [ "INDIVIDUAL", "COMPANY" ]
+            "oneOf" : [ {
+              "type" : "string",
+              "enum" : [ "INDIVIDUAL", "COMPANY" ]
+            }, {
+              "type" : "null"
+            } ]
           },
           "bank" : {
-            "type" : "string"
+            "oneOf" : [ {
+              "type" : "string"
+            }, {
+              "type" : "null"
+            } ]
           },
           "branch" : {
-            "type" : "string"
+            "oneOf" : [ {
+              "type" : "string"
+            }, {
+              "type" : "null"
+            } ]
           },
           "number" : {
-            "type" : "string"
+            "oneOf" : [ {
+              "type" : "string"
+            }, {
+              "type" : "null"
+            } ]
           }
         },
         "required" : [ "bank", "branch", "document", "name", "number", "personType" ]
@@ -2273,37 +2309,73 @@
         "type" : "object",
         "properties" : {
           "accountId" : {
-            "type" : "integer",
-            "format" : "int64"
+            "oneOf" : [ {
+              "type" : "integer",
+              "format" : "int64"
+            }, {
+              "type" : "null"
+            } ]
           },
           "amount" : {
-            "type" : "number"
+            "oneOf" : [ {
+              "type" : "number"
+            }, {
+              "type" : "null"
+            } ]
           },
           "postedOn" : {
-            "type" : "string",
-            "format" : "date"
+            "oneOf" : [ {
+              "type" : "string",
+              "format" : "date"
+            }, {
+              "type" : "null"
+            } ]
           },
           "date" : {
-            "type" : "string",
-            "format" : "date"
+            "oneOf" : [ {
+              "type" : "string",
+              "format" : "date"
+            }, {
+              "type" : "null"
+            } ]
           },
           "status" : {
-            "type" : "string",
-            "enum" : [ "PENDING", "POSTED", "REMOVED" ]
+            "oneOf" : [ {
+              "type" : "string",
+              "enum" : [ "PENDING", "POSTED", "REMOVED" ]
+            }, {
+              "type" : "null"
+            } ]
           },
           "channel" : {
-            "type" : "string",
-            "enum" : [ "PIX", "TED", "BOLETO", "DEBIT", "CREDIT", "FEE", "YIELD", "WITHDRAWAL", "DEPOSIT", "REVERSAL", "OTHER" ]
+            "oneOf" : [ {
+              "type" : "string",
+              "enum" : [ "PIX", "TED", "BOLETO", "DEBIT", "CREDIT", "FEE", "YIELD", "WITHDRAWAL", "DEPOSIT", "REVERSAL", "OTHER" ]
+            }, {
+              "type" : "null"
+            } ]
           },
           "description" : {
-            "type" : "string"
+            "oneOf" : [ {
+              "type" : "string"
+            }, {
+              "type" : "null"
+            } ]
           },
           "counterparty" : {
-            "$ref" : "#/components/schemas/dev.financas.ledger.web.transaction.TransactionController.CounterpartyRequest"
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/dev.financas.ledger.web.transaction.TransactionController.CounterpartyRequest"
+            }, {
+              "type" : "null"
+            } ]
           },
           "counterAccountId" : {
-            "type" : "integer",
-            "format" : "int64"
+            "oneOf" : [ {
+              "type" : "integer",
+              "format" : "int64"
+            }, {
+              "type" : "null"
+            } ]
           }
         },
         "required" : [ "accountId", "amount", "channel", "counterAccountId", "counterparty", "date", "description", "postedOn", "status" ]
@@ -2516,7 +2588,11 @@
             "format" : "int64"
           },
           "amount" : {
-            "type" : "number"
+            "oneOf" : [ {
+              "type" : "number"
+            }, {
+              "type" : "null"
+            } ]
           }
         },
         "required" : [ "accountId", "amount" ]
@@ -2525,10 +2601,14 @@
         "type" : "object",
         "properties" : {
           "parts" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/dev.financas.ledger.application.transaction.ClassifyTransactionUseCase.Part"
-            }
+            "oneOf" : [ {
+              "type" : "array",
+              "items" : {
+                "$ref" : "#/components/schemas/dev.financas.ledger.application.transaction.ClassifyTransactionUseCase.Part"
+              }
+            }, {
+              "type" : "null"
+            } ]
           }
         },
         "required" : [ "parts" ]
@@ -2557,8 +2637,12 @@
         "type" : "object",
         "properties" : {
           "otherId" : {
-            "type" : "integer",
-            "format" : "int64"
+            "oneOf" : [ {
+              "type" : "integer",
+              "format" : "int64"
+            }, {
+              "type" : "null"
+            } ]
           }
         },
         "required" : [ "otherId" ]
@@ -2636,7 +2720,11 @@
         "type" : "object",
         "properties" : {
           "byPayee" : {
-            "type" : "boolean"
+            "oneOf" : [ {
+              "type" : "boolean"
+            }, {
+              "type" : "null"
+            } ]
           },
           "counterpartyOp" : {
             "oneOf" : [ {
@@ -2711,7 +2799,11 @@
             } ]
           },
           "sameAccount" : {
-            "type" : "boolean"
+            "oneOf" : [ {
+              "type" : "boolean"
+            }, {
+              "type" : "null"
+            } ]
           },
           "document" : {
             "oneOf" : [ {
@@ -2955,8 +3047,12 @@
         "type" : "object",
         "properties" : {
           "accountId" : {
-            "type" : "integer",
-            "format" : "int64"
+            "oneOf" : [ {
+              "type" : "integer",
+              "format" : "int64"
+            }, {
+              "type" : "null"
+            } ]
           }
         },
         "required" : [ "accountId" ]
@@ -2965,7 +3061,11 @@
         "type" : "object",
         "properties" : {
           "version" : {
-            "type" : "string"
+            "oneOf" : [ {
+              "type" : "string"
+            }, {
+              "type" : "null"
+            } ]
           }
         },
         "required" : [ "version" ]
@@ -3145,7 +3245,11 @@
         "type" : "object",
         "properties" : {
           "groupKey" : {
-            "type" : "string"
+            "oneOf" : [ {
+              "type" : "string"
+            }, {
+              "type" : "null"
+            } ]
           }
         },
         "required" : [ "groupKey" ]
@@ -3262,7 +3366,11 @@
         "type" : "object",
         "properties" : {
           "itemId" : {
-            "type" : "string"
+            "oneOf" : [ {
+              "type" : "string"
+            }, {
+              "type" : "null"
+            } ]
           }
         },
         "required" : [ "itemId" ]
@@ -3449,26 +3557,50 @@
             } ]
           },
           "type" : {
-            "type" : "string",
-            "enum" : [ "CHECKING", "SAVINGS", "PAYMENT", "INVESTMENT", "CASH", "OWN_UNTRACKED", "CREDIT_CARD", "LOAN", "CATEGORY", "SYSTEM" ]
+            "oneOf" : [ {
+              "type" : "string",
+              "enum" : [ "CHECKING", "SAVINGS", "PAYMENT", "INVESTMENT", "CASH", "OWN_UNTRACKED", "CREDIT_CARD", "LOAN", "CATEGORY", "SYSTEM" ]
+            }, {
+              "type" : "null"
+            } ]
           },
           "klass" : {
-            "type" : "string",
-            "enum" : [ "ASSET", "LIABILITY", "EXPENSE", "INCOME", "EQUITY" ]
+            "oneOf" : [ {
+              "type" : "string",
+              "enum" : [ "ASSET", "LIABILITY", "EXPENSE", "INCOME", "EQUITY" ]
+            }, {
+              "type" : "null"
+            } ]
           },
           "parentId" : {
-            "type" : "integer",
-            "format" : "int64"
+            "oneOf" : [ {
+              "type" : "integer",
+              "format" : "int64"
+            }, {
+              "type" : "null"
+            } ]
           },
           "institution" : {
-            "type" : "string"
+            "oneOf" : [ {
+              "type" : "string"
+            }, {
+              "type" : "null"
+            } ]
           },
           "identification" : {
-            "type" : "string"
+            "oneOf" : [ {
+              "type" : "string"
+            }, {
+              "type" : "null"
+            } ]
           },
           "openedOn" : {
-            "type" : "string",
-            "format" : "date"
+            "oneOf" : [ {
+              "type" : "string",
+              "format" : "date"
+            }, {
+              "type" : "null"
+            } ]
           }
         },
         "required" : [ "identification", "institution", "klass", "name", "openedOn", "parentId", "type" ]
@@ -3682,13 +3814,25 @@
         "type" : "object",
         "properties" : {
           "title" : {
-            "type" : "string"
+            "oneOf" : [ {
+              "type" : "string"
+            }, {
+              "type" : "null"
+            } ]
           },
           "note" : {
-            "type" : "string"
+            "oneOf" : [ {
+              "type" : "string"
+            }, {
+              "type" : "null"
+            } ]
           },
           "extraordinary" : {
-            "type" : "boolean"
+            "oneOf" : [ {
+              "type" : "boolean"
+            }, {
+              "type" : "null"
+            } ]
           }
         },
         "required" : [ "extraordinary", "note", "title" ]
@@ -3697,10 +3841,18 @@
         "type" : "object",
         "properties" : {
           "name" : {
-            "type" : "string"
+            "oneOf" : [ {
+              "type" : "string"
+            }, {
+              "type" : "null"
+            } ]
           },
           "archived" : {
-            "type" : "boolean"
+            "oneOf" : [ {
+              "type" : "boolean"
+            }, {
+              "type" : "null"
+            } ]
           }
         },
         "required" : [ "archived", "name" ]

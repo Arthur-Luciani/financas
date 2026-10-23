@@ -64,7 +64,7 @@ class ConnectionController {
 				result.anchors().stream().map(AnchorView::of).toList(), result.removedFromJoined(), result.batchId());
 	}
 
-	record NewConnection(String itemId) {
+	record NewConnection(@Nullable String itemId) {
 	}
 
 	record ConnectionCreated(ConnectionView connection) {
