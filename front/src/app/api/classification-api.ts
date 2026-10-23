@@ -16,6 +16,7 @@ import {
   ReviewItem,
   ReviewResult,
   Rule,
+  RuleDraft,
   RuleEntry,
   RuleSuggestion,
 } from './types';
@@ -89,12 +90,12 @@ export class ClassificationApi {
   }
 
   /** Nova regra, no topo. */
-  createRule(rule: Rule): Observable<RuleChange> {
+  createRule(rule: RuleDraft): Observable<RuleChange> {
     return this.http.post<RuleChange>('/api/rules', rule);
   }
 
   /** Edita no lugar (inclusive ligar e desligar). */
-  updateRule(id: number, rule: Rule): Observable<RuleChange> {
+  updateRule(id: number, rule: RuleDraft): Observable<RuleChange> {
     return this.http.put<RuleChange>(`/api/rules/${id}`, rule);
   }
 
@@ -108,7 +109,7 @@ export class ClassificationApi {
   }
 
   /** A prévia de criar (sem id), editar (com id) ou apagar uma regra. */
-  previewRule(rule: Rule, remove = false): Observable<Preview> {
+  previewRule(rule: RuleDraft, remove = false): Observable<Preview> {
     return this.http.post<Preview>('/api/rules/preview', { rule, delete: remove });
   }
 

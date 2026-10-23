@@ -76,7 +76,7 @@ export class RuleList {
     });
   }
 
-  private readonly groupIds = computed(() => (this.group() ?? this.rules()).map((r) => r.rule.id!));
+  private readonly groupIds = computed(() => (this.group() ?? this.rules()).map((r) => r.rule.id));
 
   protected isFirst(e: RuleEntry): boolean {
     return this.groupIds()[0] === e.rule.id;
@@ -87,7 +87,7 @@ export class RuleList {
   }
 
   protected position(e: RuleEntry): number {
-    return this.positionOf().get(e.rule.id!) ?? 0;
+    return this.positionOf().get(e.rule.id) ?? 0;
   }
 
   protected toggleOpen(e: RuleEntry): void {
@@ -96,7 +96,7 @@ export class RuleList {
       return;
     }
     this.draft.set(null);
-    this.open.set(e.rule.id!);
+    this.open.set(e.rule.id);
     this.openForm.set(formOf(e.rule));
     this.error.set(null);
   }
@@ -116,12 +116,12 @@ export class RuleList {
   protected toggleEnabled(e: RuleEntry): void {
     if (!this.canAct()) return;
     const enabled = e.rule.enabled === false;
-    this.run(this.api.updateRule(e.rule.id!, { ...e.rule, enabled }), enabled ? 'Regra ligada' : 'Regra desligada');
+    this.run(this.api.updateRule(e.rule.id, { ...e.rule, enabled }), enabled ? 'Regra ligada' : 'Regra desligada');
   }
 
   protected move(e: RuleEntry, delta: -1 | 1): void {
     if (!this.canReorder()) return;
-    const ids = moveInGroup(this.order(), this.groupIds(), e.rule.id!, delta);
+    const ids = moveInGroup(this.order(), this.groupIds(), e.rule.id, delta);
     if (ids) this.run(this.api.orderRules(ids), delta < 0 ? 'Regra subiu' : 'Regra desceu');
   }
 

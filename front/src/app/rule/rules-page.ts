@@ -54,7 +54,7 @@ export class RulesPage {
     { id: 'idle', label: 'Sem uso', count: this.entries().filter(this.idle).length },
   ]);
 
-  protected readonly order = computed(() => this.entries().map((e) => e.rule.id!));
+  protected readonly order = computed(() => this.entries().map((e) => e.rule.id));
 
   protected readonly rows = computed(() => {
     const q = this.query().trim().toLowerCase();
