@@ -1117,8 +1117,8 @@ export interface components {
             signature: string;
         };
         "dev.financas.classification.web.rule.RuleController.PreviewRequest": {
-            rule: components["schemas"]["dev.financas.classification.web.rule.RuleRequest"];
-            delete: boolean;
+            rule: components["schemas"]["dev.financas.classification.web.rule.RuleRequest"] | null;
+            delete: boolean | null;
         };
         "dev.financas.classification.web.correction.CorrectionController.ReviewResponse": {
             transaction: components["schemas"]["dev.financas.ledger.web.transaction.TransactionView"];
