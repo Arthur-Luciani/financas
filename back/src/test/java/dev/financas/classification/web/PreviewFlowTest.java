@@ -113,6 +113,7 @@ class PreviewFlowTest extends ClassificationFlowTest {
 		var created = api().post(Map.of("rule", Map.of("counterpartyOp", "IS", "counterpartyText", "Nada",
 				"counterAccountId", coffee)), "/api/rules/preview");
 		assertThat(created.status()).isEqualTo(200);
+		assertThat(created.body().get("matchCount").asInt()).isZero();
 	}
 
 	@Test
