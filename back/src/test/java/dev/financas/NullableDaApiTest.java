@@ -65,11 +65,16 @@ import com.sun.source.util.Trees;
  * <p>
  * "Record da API" é todo record que um {@code @RestController} devolve ou recebe, descendo pelos
  * componentes. A varredura lê o {@code src/main/java} com a API de árvores do javac e olha cada
- * {@code new R(...)}: argumento que é o literal {@code null}, um {@code ?:} com ramo {@code null}
- * um {@code .orElse(null)} ou uma variável local que recebeu um desses só passa se o componente correspondente for {@code @Nullable}. Não
- * pega o que vem de parâmetro, campo ou chamada: é a conferência barata dos padrões que o
- * code-review da #235 achou à mão, sem NullAway (452 erros no projeto inteiro, 82 só nos pacotes
- * {@code web} e {@code insights.domain}) nem dependência nova.
+ * {@code new R(...)}: o argumento que é o literal {@code null}, um {@code ?:} com algum ramo
+ * {@code null}, um {@code .orElse(null)} ou uma variável local que, em algum ponto do arquivo,
+ * recebeu um desses só passa se o componente correspondente for {@code @Nullable}.
+ *
+ * <p>
+ * Limites: a variável é tratada sem fluxo de controle (conservador: {@code x = null; if (x == null)
+ * x = d;} conta como nula); não pega o que vem de parâmetro, campo ou chamada, nem subtipos de um
+ * tipo selado devolvido. É a conferência barata dos padrões que o code-review da #235 achou à mão,
+ * sem NullAway (452 erros no projeto inteiro, 82 só nos pacotes {@code web} e
+ * {@code insights.domain}) nem dependência nova.
  */
 class NullableDaApiTest {
 
@@ -131,7 +136,7 @@ class NullableDaApiTest {
 		scanner.findCandidateComponents("dev.financas").forEach(candidate -> {
 			if (candidate instanceof AnnotatedBeanDefinition bean) {
 				Class<?> controller = load(bean.getMetadata().getClassName());
-				for (Method method : controller.getDeclaredMethods()) {
+				for (Method method : controller.getMethods()) {
 					if (!isEndpoint(method)) {
 						continue;
 					}
