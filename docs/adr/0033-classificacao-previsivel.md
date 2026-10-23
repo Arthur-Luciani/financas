@@ -1,0 +1,81 @@
+---
+status: proposto
+---
+
+# ADR-0033: Classificação previsível: o Lembrar só lembra a categoria, e o já classificado não muda sozinho
+
+## Status
+Proposto (2026-10-23). Decidido na conversa que levou às issues #257, #259 e #262; aplica-se pelas
+etapas do plano [Revisão e classificação previsível](../plan/revisao.md). Cada etapa que aplicar um item
+atualiza o status dos ADRs que ele muda: o [ADR-0002](0002-categorizacao-e-regras.md) e o
+[ADR-0008](0008-favorecidos-e-nomes.md) (favorecido genérico e o nome digitado que vira apelido, itens 1
+e 2), o [ADR-0012](0012-motor-de-regras.md) e o [ADR-0017](0017-classificacao-no-livro.md) (a
+reaplicação, item 3). Quando todos estiverem aplicados, este passa a aceito.
+
+## Contexto
+A revisão e a sidebar decidem a categoria de uma transação e, com "Lembrar" ou "Sempre para", ensinam o
+Cofre. Hoje uma palavra só aciona mecanismos de alcance muito diferente, e a tela não diz quanto cada um
+muda:
+
+- "Lembrar para o favorecido" grava a categoria padrão **e** transforma o nome digitado no apelido do
+  favorecido, apagando o nome da transação. Duas compras diferentes na mesma farmácia passam a ter o mesmo
+  nome, o último que se digitou.
+- "Lembrar quando for R$ X" cria uma regra no topo da lista global, onde pode esconder outra.
+- Toda mudança no cadastro reaplica tudo, no histórico inteiro: o que veio de regra ou de categoria padrão
+  muda junto, em qualquer mês. Um mês já revisado muda por uma decisão tomada depois.
+- O "favorecido genérico" (uma lista fixa de intermediários de pagamento) recusa a categoria padrão, e é
+  justamente por esses intermediários que passam compras online e ingressos.
+- A transação não guarda que passou pela revisão: "entrou sozinha por regra" e "saiu da revisão junto com
+  outra" ficam iguais, e não dá para mostrar o que já foi revisado nem mudar uma decisão da revisão.
+
+## Decisão
+1. **Sem favorecido genérico.** O conceito sai do domínio, da aplicação, do front e do vocabulário:
+   qualquer favorecido pode ter categoria padrão, e uma regra pode usar só o nome dele. Quem quiser separar
+   as compras de um intermediário usa uma regra com condição (descrição, valor). As outras heurísticas do
+   código são mapeadas e revistas à parte (#258).
+2. **O Lembrar só lembra a categoria.** Na revisão, "Lembrar a categoria: Só esta | Sempre para …" grava
+   só a categoria padrão do favorecido. O nome digitado é sempre o **nome desta transação** (o título), com
+   o Lembrar ligado ou não; o apelido do favorecido muda em O que o Cofre aprendeu. Fora da rotina também
+   vale só para esta transação. "Quando for R$ X" sai da revisão: regra com condição se cria na sidebar
+   ("Definir uma regra…"). O Lembrar começa em "Sempre para" para qualquer favorecido.
+3. **Mudar o cadastro não reclassifica o que já está classificado.** Criar, editar, desligar ou apagar uma
+   regra ou uma categoria padrão alcança:
+   - as **pendentes**, de qualquer data (inclusive as que chegam atrasadas da fonte), que vão direto;
+   - as **já classificadas só a pedido**: a prévia lista as que mudariam, com "Aplicar também a estas N" e
+     a opção de desmarcar uma a uma (o "adotar" que hoje vale para as manuais passa a valer para elas).
+
+   A transação continua dizendo qual regra a classificou, mas a mudança da regra não a puxa junto. Apagar
+   ou desligar uma regra deixa as transações onde estão (hoje voltam para a fila). Quem decide o alcance é o
+   estado da transação (pendente ou não), não uma data; a regra e o favorecido passam a guardar quando foram
+   criados e mudados, só para mostrar e conferir.
+4. **Marca de revisão.** Cada transação que sai da fila guarda o lote da revisão que a tirou, o mesmo em
+   todas as que saíram juntas numa decisão. A marca é rastreada pelo histórico; onde ela mora (um campo da
+   transação no Livro ou uma tabela da Classificação) se decide na etapa que a cria. Com ela, a revisão mostra o mês inteiro ("A revisar" e "Revisadas") e diz
+   como cada revisada ficou: manual é "só esta", categoria padrão é "sempre para …", mesmo lote de outra é
+   "saiu junto com a de …". O desfazer apaga a marca junto com a fotografia da transação (ADR-0016).
+5. **Mudar uma decisão da revisão na própria revisão.** Um pedido próprio recebe a revisada, a categoria
+   nova e o Lembrar, e aplica num lote novo: esta transação; as do mesmo lote de revisão, quando continua
+   "Sempre para"; a categoria padrão do favorecido (troca ou deixa de existir). As outras já classificadas
+   não mudam (item 3). A tela mostra o efeito antes de salvar a partir de uma prévia do back.
+6. **O efeito aparece antes da decisão.** A revisão diz, antes do clique, o que a escolha alcança: esta, as
+   pendentes do favorecido de qualquer mês (com onde estão), as próximas e "Nada já classificado muda". Os
+   números vêm do back e batem com o que a decisão faz.
+
+## Alternativas consideradas
+- **Manter o nome digitado como apelido, com uma caixa "usar este nome em todas":** mais um controle na
+  tela, para um caso raro (dar o mesmo nome a todas de um favorecido), que a regra com nome já cobre.
+- **Uma data "vale a partir de" na regra:** deixaria de fora a pendente antiga que chega atrasada da fonte,
+  justamente o caso que a regra deveria pegar. O estado da transação separa melhor o que pode mudar.
+- **Deduzir quem passou pela revisão pelo histórico de lotes:** sem migração, mas caro e frágil com o
+  desfazer; a marca é uma linha e se desfaz com o lote.
+- **Unificar categoria padrão e regra num motor só, por especificidade:** resolve os vazamentos entre os
+  dois mecanismos, mas é uma migração grande. Com o Lembrar gravando só a categoria padrão e as regras só
+  na sidebar, os dois ficam separados na tela, e a unificação pode esperar.
+
+## Consequências
+- A revisão vira um mecanismo simples de classificação; regra com condição fica num lugar só, a sidebar.
+- O passado só muda por pedido explícito, com a lista na frente. Em troca, uma regra corrigida não conserta
+  sozinha o que ela classificou errado: é preciso marcar "aplicar também".
+- Os invariantes de desfazer e idempotência (jqwik) mudam de enunciado com o item 3.
+- Migrações novas: a marca de revisão na transação e as datas da regra e do favorecido.
+- O vocabulário do Cofre — Fundamentos perde "Nome genérico" e ganha "Lembrar a categoria".
