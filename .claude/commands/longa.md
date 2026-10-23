@@ -12,4 +12,4 @@ Vamos trabalhar no Cofre. Argumentos: `$ARGUMENTS` (primeiro o número da issue,
 6. Se houver plano em arquivo, preencha o Handoff da etapa (feito, pendente, decisões, pegadinhas, pendências descobertas com o destino) no mesmo PR; crie ADR se alguma decisão de arquitetura mudou.
 7. Abra o PR (título em Conventional Commits, em português; corpo com "Refs #<issue>", ou "Closes #<issue>" na última etapa), acompanhe o CI até ficar verde e só então me diga que pode mergear. Depois do merge, marque a etapa no corpo da issue.
 
-Regras: siga o CLAUDE.md à risca; não expanda o escopo além da etapa sem me perguntar (o que aparecer vira issue); se travar numa decisão que é minha, pergunte; se a sessão ficar longa demais, pare num ponto estável, faça o Handoff e me diga para abrir uma sessão nova.
+Regras: siga o CLAUDE.md à risca; não expanda o escopo além da etapa sem me perguntar (correção pequena achada no caminho entra no PR; o resto vira issue); se travar numa decisão que é minha, pergunte; se a sessão ficar longa demais, pare num ponto estável, faça o Handoff e me diga para abrir uma sessão nova.
