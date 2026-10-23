@@ -93,6 +93,7 @@ Dependências entre contextos: `ledger` não depende de ninguém; `classificatio
   e `schema.d.ts` regenerados no mesmo PR (veja Comandos).
   O `NullableDaApiTest` reprova o build se um record que um controller devolve ou recebe recebe `null` (literal, `?:`, `.orElse(null)` ou variável local que recebeu um deles num `new`) num componente sem `@Nullable`;
   não pega o `null` que chega por parâmetro, campo ou chamada, então a revisão continua olhando as views novas.
+  Record de entrada (`@RequestBody`): todo componente não primitivo leva `@Nullable`, porque a desserialização entrega `null` no campo que falta; quem recusa o obrigatório é o controller ou o caso de uso (o mesmo teste confere).
 - Mudança de schema = migração Flyway nova em `db/cofre`. Migração publicada não é editada.
 - Constantes de domínio (classes de conta, contas de sistema, meios) definidas uma vez.
 - Mensagens ao usuário em português do Brasil, com acentuação correta. Código, identificadores e

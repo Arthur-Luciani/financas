@@ -135,13 +135,14 @@ class TransactionController {
 	 * @param amount no sinal do livro: na conta corrente, negativo é saída
 	 * @param date   a data da operação; ausente = a do lançamento
 	 */
-	record RecordRequest(Long accountId, BigDecimal amount, LocalDate postedOn, LocalDate date, EntryStatus status,
-			Channel channel, String description, CounterpartyRequest counterparty, Long counterAccountId) {
+	record RecordRequest(@Nullable Long accountId, @Nullable BigDecimal amount, @Nullable LocalDate postedOn,
+			@Nullable LocalDate date, @Nullable EntryStatus status, @Nullable Channel channel,
+			@Nullable String description, @Nullable CounterpartyRequest counterparty, @Nullable Long counterAccountId) {
 	}
 
 	/** Quem está do outro lado; qualquer campo pode faltar. */
-	record CounterpartyRequest(String name, String document, PersonType personType, String bank, String branch,
-			String number) {
+	record CounterpartyRequest(@Nullable String name, @Nullable String document, @Nullable PersonType personType,
+			@Nullable String bank, @Nullable String branch, @Nullable String number) {
 
 		ReportedCounterparty toDomain() {
 			CounterpartyAccount account = bank == null && branch == null && number == null ? null
@@ -150,16 +151,16 @@ class TransactionController {
 		}
 	}
 
-	record ClassifyRequest(Long accountId) {
+	record ClassifyRequest(@Nullable Long accountId) {
 	}
 
-	record SplitRequest(List<ClassifyTransactionUseCase.Part> parts) {
+	record SplitRequest(@Nullable List<ClassifyTransactionUseCase.Part> parts) {
 	}
 
-	record JoinRequest(Long otherId) {
+	record JoinRequest(@Nullable Long otherId) {
 	}
 
-	record EditRequest(String title, String note, Boolean extraordinary) {
+	record EditRequest(@Nullable String title, @Nullable String note, @Nullable Boolean extraordinary) {
 	}
 
 	/** @param batchId o lote do histórico; nulo se nada mudou */

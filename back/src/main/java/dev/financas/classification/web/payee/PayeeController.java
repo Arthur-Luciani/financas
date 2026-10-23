@@ -71,7 +71,7 @@ class PayeeController {
 	record CreateRequest(@Nullable Long transactionId, @Nullable String name) {
 	}
 
-	record UpdateRequest(String nickname, Long defaultAccountId, Boolean self) {
+	record UpdateRequest(@Nullable String nickname, @Nullable Long defaultAccountId, @Nullable Boolean self) {
 	}
 
 	/** Juntar outro favorecido ({@code otherId}) ou um nome sem cadastro ({@code name}). */
