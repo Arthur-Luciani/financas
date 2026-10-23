@@ -167,7 +167,26 @@ Issue [#262](https://github.com/Arthur-Luciani/financas/issues/262), item 2 da p
 
 ### Handoff
 
-_A preencher no PR da etapa._
+- **Feito:** a revisão usa o `category-picker` aberto no cartão (`inline`): a busca acha pelo caminho
+  inteiro ("farm" e "sau farm" → Saúde › Farmácia; `transaction/category-search.ts`, puro, com teste), as setas
+  marcam a linha e o `↵` a escolhe; vazia, a lista mostra as categorias na ordem de Categorias, com as
+  subcategorias do grupo principal já abertas (um clique escolhe). Saíram a grade, o 2º passo, os atalhos
+  `1`–`9` e o `N` da revisão; `/` põe o foco na busca, e `E`, `L`, `T`, `Z` e `Esc` continuam fora dela.
+  Criar pela busca: "Criar categoria “X”" e, quando o texto começa por uma mãe ("Lazer Natação", "Lazer ›
+  Natação"), "Criar “Natação” em Lazer" vem antes dele. A dica de Categorias fala só da sidebar. Testes:
+  `category-search.spec.ts` e `review-page.spec.ts` (novo); jornada `revisar.e2e.mjs` pela busca.
+- **Decisões:** sem recentes na busca vazia (decidido na sessão: a árvore na ordem de Categorias basta). A
+  busca não fica sempre focada, senão as letras dos atalhos virariam texto; o fluxo rápido é `/ farm ↵`. A
+  sidebar ganhou junto a busca pelo caminho, as setas e o criar na mãe digitada (o mesmo componente); os
+  atalhos dela continuam. O `AccountStore.create` põe a conta criada na lista na hora, para quem cria já
+  escolher com ela (antes esperava a recarga).
+- **Pegadinhas:** o seletor recebe `disabled` (a revisão gravando): sem ele, criar durante uma gravação
+  criava a categoria e a escolha se perdia no `busy`. No `inline`, a linha marcada só aparece com o foco
+  no seletor. A etapa 10 põe o palpite (`↵`, `1`, `2`) acima da busca: o `↵` da busca continua valendo só
+  com o foco nela.
+- **Pendências:** o teste de Categorias respondia a criação sem a conta → resolvida aqui
+  (`categories-page.spec.ts`); a corrida entre recargas do `AccountStore` (uma recarga antiga pode
+  sobrescrever a lista) → descartada (já existia, e a inserção imediata só melhora o caso).
 
 ## 3. Sem favorecido genérico
 

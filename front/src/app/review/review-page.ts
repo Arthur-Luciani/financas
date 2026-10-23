@@ -6,8 +6,7 @@ import { ClassificationApi } from '../api/classification-api';
 import { apiMessage } from '../api/errors';
 import { HistoryApi } from '../api/history-api';
 import { LedgerApi } from '../api/ledger-api';
-import { Account, CorrectionScope, JoinSuggestion, ReviewItem, ReviewResult, RuleSuggestion } from '../api/types';
-import { AccountNode, CATEGORY_KEYS, pickerGroups } from '../ledger/accounts';
+import { CorrectionScope, JoinSuggestion, ReviewItem, ReviewResult, RuleSuggestion } from '../api/types';
 import { amountOf, channelLabel, channelOf, facts } from '../ledger/transactions';
 import { OverviewStore } from '../overview/overview-store';
 import { formatBrl, formatDayMonth, formatMoney, monthName } from '../shared/format';
@@ -16,6 +15,7 @@ import { EmptyState } from '../shared/ui/empty-state';
 import { Money } from '../shared/ui/money';
 import { Skeleton } from '../shared/ui/skeleton';
 import { Tag } from '../shared/ui/tag';
+import { CategoryPicker } from '../transaction/category-picker';
 import { MAX_TITLE_LENGTH, normalize } from '../transaction/correction';
 import { reviewNotice } from '../transaction/learned';
 import { TransactionDrawerStore } from '../transaction/transaction-drawer';
@@ -40,15 +40,15 @@ interface Done {
  * A revisão de um mês ("Revisar agosto"), em tela cheia, sobre a fila do Livro (as pendentes em "A
  * classificar", R3). Um item por vez; em cima, as sugestões de junção do mês.
  *
- * Atalhos: 1..9, 0, - escolhem a categoria do grupo principal (despesas na saída, receitas na
- * entrada); se ela tiver subcategorias, abre o 2º passo (1..9 = subcategoria, 0 ou Enter = só a
- * categoria, Esc = voltar). N = nova categoria, E = fora da rotina, L = lembrar (alterna: não / para
- * o favorecido / quando for o mesmo valor), T = dar um nome, Z = desfazer, Esc (no 1º passo) =
- * voltar para o mês.
+ * A categoria se escolhe num passo só (#262): o seletor fica aberto no cartão, com a busca pelo
+ * caminho ("farm" → Saúde › Farmácia), as setas e o ↵, e cria categoria ou subcategoria ali mesmo.
+ *
+ * Atalhos: / = buscar, E = fora da rotina, L = lembrar (alterna: não / para o favorecido / quando for
+ * o mesmo valor), T = dar um nome, Z = desfazer, Esc = voltar para o mês.
  */
 @Component({
   selector: 'app-review-page',
-  imports: [EmptyState, Money, Tag, PrivacyToggle, Skeleton],
+  imports: [CategoryPicker, EmptyState, Money, Tag, PrivacyToggle, Skeleton],
   templateUrl: './review-page.html',
   styleUrl: './review-page.css',
   host: { '(document:keydown)': 'onKey($event)' },
@@ -87,12 +87,7 @@ export class ReviewPage {
   protected readonly extraordinary = signal(false);
   /** `null` = usar o padrão do item atual (`remember`). */
   private readonly rememberOverride = signal<RememberMode | null>(null);
-  /** 2º passo: categoria escolhida que tem subcategorias. */
-  protected readonly parent = signal<AccountNode | null>(null);
-  /** Formulário de nova categoria (no 2º passo, cria subcategoria de `parent`). */
-  protected readonly creating = signal(false);
-  protected readonly createError = signal<string | null>(null);
-  private readonly newNameInput = viewChild<ElementRef<HTMLInputElement>>('newName');
+  private readonly picker = viewChild(CategoryPicker);
   private readonly titleInput = viewChild<ElementRef<HTMLInputElement>>('titleInput');
   /** O que o usuário digitou no nome do item atual; `null` = não mexeu. */
   protected readonly titleDraft = signal<string | null>(null);
@@ -101,14 +96,16 @@ export class ReviewPage {
 
   protected readonly upcoming = computed(() => this.queue().slice(1));
 
-  /** Na saída, as despesas com os atalhos; na entrada, as receitas. Depois o resto. */
-  protected readonly groups = computed(() => {
+  /** Na saída, as despesas primeiro; na entrada, as receitas (o seletor ordena os grupos). */
+  protected readonly direction = computed<'IN' | 'OUT'>(() => {
     const item = this.current();
-    const direction = item && amountOf(item.transaction) > 0 ? 'IN' : 'OUT';
-    const exclude = item ? facts(item.transaction).map((e) => e.accountId) : [];
-    return pickerGroups(this.accounts.options(), direction, exclude);
+    return item && amountOf(item.transaction) > 0 ? 'IN' : 'OUT';
   });
-  protected readonly primary = computed(() => this.groups()[0].nodes.map((node, i) => ({ node, key: CATEGORY_KEYS[i] ?? null })));
+  /** As contas da própria transação, que não são contrapartida. */
+  protected readonly own = computed(() => {
+    const item = this.current();
+    return item ? facts(item.transaction).map((e) => e.accountId) : [];
+  });
 
   /** O nome informado pelo banco, normalizado (para achar as iguais na fila). */
   private keyOf(item: ReviewItem): string {
@@ -274,58 +271,17 @@ export class ReviewPage {
     }
   }
 
-  /** 1º passo: categoria de topo. Com subcategorias, abre o 2º passo. */
-  protected pick(node: AccountNode): void {
-    if (node.children.length > 0) {
-      this.parent.set(node);
-      this.creating.set(false);
-    } else {
-      this.choose(node.account);
-    }
-  }
-
   protected focusTitle(): void {
     const field = this.titleInput()?.nativeElement;
     field?.focus();
     field?.select();
   }
 
-  protected openCreate(): void {
-    this.creating.set(true);
-    this.createError.set(null);
-    setTimeout(() => this.newNameInput()?.nativeElement.focus());
-  }
-
-  protected cancelCreate(): void {
-    this.creating.set(false);
-    this.createError.set(null);
-  }
-
-  /** Cria a categoria (ou subcategoria, no 2º passo) e já classifica o item com ela. */
-  protected submitCreate(name: string): void {
-    const trimmed = name.trim();
-    if (!trimmed || this.busy()) {
-      return;
-    }
-    const parent = this.parent()?.account;
-    const request = parent
-      ? { name: trimmed, type: 'CATEGORY' as const, parentId: parent.id }
-      : { name: trimmed, type: 'CATEGORY' as const, klass: this.groups()[0].klass ?? 'EXPENSE' };
-    this.busy.set(true);
-    this.accounts.create(request).subscribe({
-      next: (r) => {
-        this.creating.set(false);
-        this.busy.set(false);
-        this.choose(r.account);
-      },
-      error: (e) => {
-        this.createError.set(apiMessage(e));
-        this.busy.set(false);
-      },
-    });
-  }
-
-  protected choose(account: Account): void {
+  /**
+   * A escolha no seletor (achada, clicada ou criada ali): grava. Escolher grava, sem confirmar; o
+   * Z desfaz.
+   */
+  protected choose(accountId: number): void {
     const item = this.current();
     if (!item || this.busy()) {
       return;
@@ -336,13 +292,13 @@ export class ReviewPage {
     const name = title === undefined ? item.name : title || (item.payeeName ?? item.name);
     const extraordinary = this.extraordinary();
     this.busy.set(true);
-    this.api.classify(item.transaction.id, { scope, accountId: account.id, extraordinary, title }).subscribe({
+    this.api.classify(item.transaction.id, { scope, accountId, extraordinary, title }).subscribe({
       next: (result) => {
         const done = new Set([item.transaction.id, ...result.leftTheQueue]);
         this.queue.update((q) => q.filter((i) => !done.has(i.transaction.id)));
         this.reviewedCount.update((n) => n + done.size);
         this.history.update((h) => [...h, { batchId: result.batchId, count: done.size }]);
-        this.feedback.set(this.describe(item, name, title, account, scope, extraordinary, result));
+        this.feedback.set(this.describe(item, name, title, accountId, scope, extraordinary, result));
         this.resetOptions();
         this.busy.set(false);
         this.overview.refresh();
@@ -390,42 +346,13 @@ export class ReviewPage {
       return;
     }
     const key = event.key.toLowerCase();
-    const parent = this.parent();
 
     if (key === 'escape') {
       event.preventDefault();
-      if (this.creating()) {
-        this.cancelCreate();
-      } else if (parent) {
-        this.parent.set(null);
-      } else {
-        this.back();
-      }
-      return;
-    }
-
-    if (parent) {
-      const index = Number(key) - 1;
-      if (key === 'enter' || key === '0') {
-        event.preventDefault();
-        this.choose(parent.account);
-      } else if (/^[1-9]$/.test(key) && parent.children[index]) {
-        event.preventDefault();
-        this.choose(parent.children[index]);
-      } else if (key === 'n') {
-        event.preventDefault();
-        this.openCreate();
-      }
-      return;
-    }
-
-    const hit = this.primary().find((p) => p.key === key);
-    if (hit) {
+      this.back();
+    } else if (key === '/') {
       event.preventDefault();
-      this.pick(hit.node);
-    } else if (key === 'n') {
-      event.preventDefault();
-      this.openCreate();
+      this.picker()?.focus();
     } else if (key === 'e') {
       event.preventDefault();
       this.extraordinary.update((v) => !v);
@@ -483,8 +410,6 @@ export class ReviewPage {
   private resetOptions(): void {
     this.extraordinary.set(false);
     this.rememberOverride.set(null);
-    this.parent.set(null);
-    this.creating.set(false);
     this.titleDraft.set(null);
   }
 
@@ -494,7 +419,7 @@ export class ReviewPage {
     item: ReviewItem,
     name: string,
     title: string | undefined,
-    account: Account,
+    accountId: number,
     scope: CorrectionScope,
     extraordinary: boolean,
     result: ReviewResult,
@@ -503,7 +428,7 @@ export class ReviewPage {
       scope,
       payee: item.payeeName ?? item.name,
       name,
-      account: this.accounts.label(account.id) || account.name,
+      account: this.accounts.label(accountId),
       title: title ?? null,
       amount: amountOf(item.transaction),
       reported: facts(item.transaction)[0]?.counterparty?.name ?? null,

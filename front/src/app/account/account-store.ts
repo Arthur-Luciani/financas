@@ -51,8 +51,14 @@ export class AccountStore {
     return this.label(id) || 'Sem categoria';
   }
 
+  /** A criada entra na lista na hora (quem cria já escolhe com ela), antes da recarga. */
   create(account: NewAccount): Observable<AccountChange> {
-    return this.api.createAccount(account).pipe(tap(() => this.reload().subscribe()));
+    return this.api.createAccount(account).pipe(
+      tap((r) => {
+        this.all.update((list) => (list.some((a) => a.id === r.account.id) ? list : [...list, r.account]));
+        this.reload().subscribe();
+      }),
+    );
   }
 
   update(id: number, change: { name?: string; archived?: boolean }): Observable<AccountChange> {

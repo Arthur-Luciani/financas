@@ -16,12 +16,19 @@ jornada('classificar uma transação em Revisar e desfazer', async ({ page }) =>
   await progresso.waitFor();
   assert.equal(texto(await progresso.innerText()), `0 de ${fila.length} revisados`);
 
-  // a primeira categoria; se ela tem subcategorias, o passo dois oferece "Só <categoria>"
-  await page.locator('.current .chips .chip').first().click();
-  await page.locator('.feedback, .step2-head').first().waitFor();
-  if (await page.locator('.step2-head').count() > 0) {
-    await page.locator('.current .chips .chip', { hasText: /^\s*Só / }).click();
-  }
+  // um gesto: busca a subcategoria pelo caminho ("mãe filha") e ↵
+  const contas = await api('/accounts');
+  const aberta = (c) => c && !c.archived && c.closedOn === null;
+  const filha = contas.find((c) => c.klass === 'EXPENSE' && c.parentId !== null && aberta(c) && aberta(contas.find((m) => m.id === c.parentId)));
+  assert.ok(filha, 'a demonstração tem uma subcategoria de despesa');
+  const mae = contas.find((c) => c.id === filha.parentId);
+  const busca = page.locator('.current app-category-picker .search input');
+  await page.keyboard.press('/');
+  assert.ok(await busca.evaluate((el) => el === document.activeElement), '/ põe o foco na busca');
+  await busca.fill(`${mae.name.slice(0, 3)} ${filha.name}`);
+  const marcada = page.locator('.current .row.active');
+  assert.ok(texto(await marcada.innerText()).includes(`${mae.name} › ${filha.name}`), 'o ↵ vai na subcategoria achada');
+  await busca.press('Enter');
 
   await page.locator('.feedback').waitFor();
   await page.getByText(`1 de ${fila.length} revisados`).waitFor();
