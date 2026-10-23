@@ -98,9 +98,17 @@ estão, com as pastas, as fases e os cabeçalhos, como registro.
 
 ## 5. Pendências descobertas
 
-Item fora do escopo descoberto no meio do trabalho não é implementado: **vira issue na hora** (se for
-trabalho a fazer agora; ver o item 1). No handoff ou no corpo do PR, cada pendência termina com o
-destino: `→ #N`, `→ resolvida (onde)` ou `→ descartada (por quê)`.
+O que aparece fora do escopo no meio do trabalho
+([ADR-0034](../adr/0034-correcao-pequena-no-proprio-pr.md)):
+
+- **Correção pequena entra no próprio PR**: a que cabe nele (poucas linhas, no que o PR já mexe ou ao
+  lado), não pede decisão do usuário e não adianta trabalho de outra etapa planejada. Leva teste ou print
+  como o resto do PR.
+- **O resto vira issue na hora** e não é implementado: o que é grande, pede decisão, mexe em outra área
+  ou é de outra etapa (se for trabalho a fazer agora; ver o item 1). Na dúvida se é pequeno, é issue.
+
+No handoff ou no corpo do PR, cada pendência termina com o destino: `→ resolvida aqui`, `→ #N`,
+`→ resolvida (onde)` ou `→ descartada (por quê)`.
 
 ## 6. O verificador
 

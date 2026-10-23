@@ -1,13 +1,15 @@
 ---
 status: substituido-em-parte
-substituido-por: [28]
+substituido-por: [28, 34]
 ---
 
 # ADR-0026: Issues como origem do trabalho, planos como detalhe
 
 ## Status
 Aceito (2026-10-15); substituído em parte pelo [ADR-0028](0028-processo-simples.md) em 2026-10-20
-(itens 3, 4 e 6: sem sub-issues, sem cabeçalhos de status, só rótulos de tipo). Completa o ADR-0015,
+(itens 3, 4 e 6: sem sub-issues, sem cabeçalhos de status, só rótulos de tipo) e pelo
+[ADR-0034](0034-correcao-pequena-no-proprio-pr.md) em 2026-10-23 (item 5: a correção pequena achada no
+caminho entra no próprio PR). Completa o ADR-0015,
 item 5 (processo): fases, handoff e PR por fase continuam; o que muda é de onde o trabalho nasce e onde
 fica o que ainda falta. Origem: #45.
 

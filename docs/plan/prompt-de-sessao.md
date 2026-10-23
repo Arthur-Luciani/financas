@@ -16,7 +16,7 @@ da issue e `/longa <N> <etapa> [plano]` roda a da etapa de trabalho grande. Mudo
 ```
 Vamos trabalhar no Cofre, na issue #<N>. Leia o CLAUDE.md, docs/plan/processo.md e a issue com os comentários (gh issue view <N> --comments).
 Se a issue tiver algo "Em aberto", me pergunte antes de planejar. Confira se o que ela cita ainda existe.
-Plan mode primeiro. Depois: branch com o prefixo do tipo e o número (ex.: fix/<N>-descricao), teste que reproduz o problema ou descreve o comportamento novo (TDD no domínio), implementação, `mvn install`, /code-review e PR com "Closes #<N>". Docs só no que o código mudou. O que aparecer fora do escopo vira issue nova, não entra no PR.
+Plan mode primeiro. Depois: branch com o prefixo do tipo e o número (ex.: fix/<N>-descricao), teste que reproduz o problema ou descreve o comportamento novo (TDD no domínio), implementação, `mvn install`, /code-review e PR com "Closes #<N>". Docs só no que o código mudou. Correção pequena achada no caminho entra no PR; o resto fora do escopo vira issue nova (processo, item 5).
 ```
 
 ## Etapa de um trabalho grande
@@ -32,7 +32,7 @@ Vamos trabalhar no Cofre, na issue #<N>, etapa "<ETAPA>" (plano em <PLANO>, se h
 6. Se houver plano em arquivo, preencha o Handoff da etapa (feito, pendente, decisões, pegadinhas, pendências descobertas com o destino) no mesmo PR; crie ADR se alguma decisão de arquitetura mudou.
 7. Abra o PR (título em Conventional Commits, em português; corpo com "Refs #<N>", ou "Closes #<N>" na última etapa), acompanhe o CI até ficar verde e só então me diga que pode mergear. Depois do merge, marque a etapa no corpo da issue.
 
-Regras: siga o CLAUDE.md à risca; não expanda o escopo além da etapa sem me perguntar (o que aparecer vira issue); se travar numa decisão que é minha, pergunte; se a sessão ficar longa demais, pare num ponto estável, faça o Handoff e me diga para abrir uma sessão nova.
+Regras: siga o CLAUDE.md à risca; não expanda o escopo além da etapa sem me perguntar (correção pequena achada no caminho entra no PR; o resto vira issue); se travar numa decisão que é minha, pergunte; se a sessão ficar longa demais, pare num ponto estável, faça o Handoff e me diga para abrir uma sessão nova.
 ```
 
 ## Variações
