@@ -65,7 +65,7 @@
       @for (c of columns(); track c.month.period) {
       <div class="cell" [class.last]="c.last">
         @if (c.hasData) {
-        <app-money [value]="c.month.income" />
+        <app-money [value]="c.income" />
         }
       </div>
       }
