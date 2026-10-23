@@ -19,7 +19,7 @@ const TELAS = [
 ];
 
 // O que o Cofre não cumpre hoje e tem issue própria fica desligado aqui, com a issue; ao corrigir, a linha sai.
-const DESLIGADAS_EM_TODAS = ['color-contrast']; // #231
+const DESLIGADAS_EM_TODAS = [];
 
 for (const [nome, rota] of TELAS) {
   jornada(`${nome} não tem violação grave de acessibilidade`, async ({ page }) => {
