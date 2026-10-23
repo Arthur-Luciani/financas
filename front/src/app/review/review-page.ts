@@ -334,14 +334,15 @@ export class ReviewPage {
     const scope: CorrectionScope = mode === 'payee' ? 'PAYEE' : mode === 'amount' ? 'AMOUNT' : 'ONLY_THIS';
     const title = this.titleEdited() ? (this.titleDraft() ?? '').trim() : undefined;
     const name = title === undefined ? item.name : title || (item.payeeName ?? item.name);
+    const extraordinary = this.extraordinary();
     this.busy.set(true);
-    this.api.classify(item.transaction.id, { scope, accountId: account.id, extraordinary: this.extraordinary(), title }).subscribe({
+    this.api.classify(item.transaction.id, { scope, accountId: account.id, extraordinary, title }).subscribe({
       next: (result) => {
         const done = new Set([item.transaction.id, ...result.leftTheQueue]);
         this.queue.update((q) => q.filter((i) => !done.has(i.transaction.id)));
         this.reviewedCount.update((n) => n + done.size);
         this.history.update((h) => [...h, { batchId: result.batchId, count: done.size }]);
-        this.feedback.set(this.describe(item, name, title, account, scope, result));
+        this.feedback.set(this.describe(item, name, title, account, scope, extraordinary, result));
         this.resetOptions();
         this.busy.set(false);
         this.overview.refresh();
@@ -495,6 +496,7 @@ export class ReviewPage {
     title: string | undefined,
     account: Account,
     scope: CorrectionScope,
+    extraordinary: boolean,
     result: ReviewResult,
   ): Feedback {
     return reviewNotice({
@@ -506,6 +508,7 @@ export class ReviewPage {
       amount: amountOf(item.transaction),
       reported: facts(item.transaction)[0]?.counterparty?.name ?? null,
       generic: !item.remember && this.canRemember(),
+      extraordinary,
       others: result.leftTheQueue.length,
     });
   }
