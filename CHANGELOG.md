@@ -1,5 +1,27 @@
 # Changelog
 
+## [1.8.0](https://github.com/Arthur-Luciani/financas/compare/v1.7.0...v1.8.0) (2026-10-23)
+
+
+### Features
+
+* prepara o Claude Code na nuvem com o JDK e o Node do pom.xml ([#217](https://github.com/Arthur-Luciani/financas/issues/217)) ([b2883da](https://github.com/Arthur-Luciani/financas/commit/b2883da85f5f1fc1a1112626232be390a082bd04)), closes [#213](https://github.com/Arthur-Luciani/financas/issues/213) [#216](https://github.com/Arthur-Luciani/financas/issues/216)
+* skill da rodada da madrugada e a rotina no processo ([#218](https://github.com/Arthur-Luciani/financas/issues/218)) ([93be5c9](https://github.com/Arthur-Luciani/financas/commit/93be5c9d99d3fbb0785482b8112366d8e93c5b56)), closes [#214](https://github.com/Arthur-Luciani/financas/issues/214)
+
+
+### Bug Fixes
+
+* a rodada da madrugada não abre PR sem /code-review e sempre traz o handoff ([#221](https://github.com/Arthur-Luciani/financas/issues/221)) ([4cd1cfd](https://github.com/Arthur-Luciani/financas/commit/4cd1cfd47e3d6c69a11eee4dd12df6ebc1a1dd8d)), closes [#214](https://github.com/Arthur-Luciani/financas/issues/214)
+* **front:** contraste dos textos secundários nas telas da jornada de acessibilidade ([#241](https://github.com/Arthur-Luciani/financas/issues/241)) ([6272896](https://github.com/Arthur-Luciani/financas/commit/6272896d11f32390e6a1703a2e7cf213632be86d)), closes [#231](https://github.com/Arthur-Luciani/financas/issues/231)
+* **front:** dá nome acessível ao filtro de categoria de Transações ([#239](https://github.com/Arthur-Luciani/financas/issues/239)) ([c128f76](https://github.com/Arthur-Luciani/financas/commit/c128f76e8aca2e9d82b8af73eb9425d0dbbf18c4)), closes [#232](https://github.com/Arthur-Luciani/financas/issues/232)
+* **front:** dá nome acessível aos selects do editor de regra ([#238](https://github.com/Arthur-Luciani/financas/issues/238)) ([#243](https://github.com/Arthur-Luciani/financas/issues/243)) ([75998b6](https://github.com/Arthur-Luciani/financas/commit/75998b6d470fdcd18aca57f60ae651a8adc031df))
+* **front:** texto discreto com contraste mínimo de 4,5:1 ([#244](https://github.com/Arthur-Luciani/financas/issues/244)) ([892b5c9](https://github.com/Arthur-Luciani/financas/commit/892b5c911282392c8415c0ee76f812f6ac766b45))
+* o -Dskip.npm pula também o Vitest ([#182](https://github.com/Arthur-Luciani/financas/issues/182)) ([4c6d372](https://github.com/Arthur-Luciani/financas/commit/4c6d372ba579ebf8970b7cbec6fcdf86bbd9a00e)), closes [#177](https://github.com/Arthur-Luciani/financas/issues/177)
+* os prints do PR linkam pelo commit e não somem no merge ([#180](https://github.com/Arthur-Luciani/financas/issues/180)) ([d307980](https://github.com/Arthur-Luciani/financas/commit/d307980f8821832e73bd9fcf719de290dcf95f34)), closes [#179](https://github.com/Arthur-Luciani/financas/issues/179)
+* **processo:** isenta os PRs do Dependabot das regras de issue e branch ([#198](https://github.com/Arthur-Luciani/financas/issues/198)) ([121327e](https://github.com/Arthur-Luciani/financas/commit/121327e48cad9f153aa01cdf1ac53cc87369dfe3)), closes [#197](https://github.com/Arthur-Luciani/financas/issues/197)
+* **tools:** comprovar-pr publica por REST, sem GraphQL ([#248](https://github.com/Arthur-Luciani/financas/issues/248)) ([aba5c57](https://github.com/Arthur-Luciani/financas/commit/aba5c576d9ef148ca9bdd4ed53948fa430ddabe7)), closes [#242](https://github.com/Arthur-Luciani/financas/issues/242)
+* **tools:** subir só devolve com a demonstração semeada ([#237](https://github.com/Arthur-Luciani/financas/issues/237)) ([6f28bef](https://github.com/Arthur-Luciani/financas/commit/6f28beff34790ff0c68e5aab9c99f848b5d8f89c))
+
 ## [1.7.0](https://github.com/Arthur-Luciani/financas/compare/v1.6.0...v1.7.0) (2026-10-20)
 
 
