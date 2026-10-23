@@ -153,7 +153,7 @@ export class RuleEditor {
     const p = this.parsed();
     const current = this.entry();
     if (!('rule' in p) || this.busy()) return;
-    const request = current === null ? this.api.createRule(p.rule) : this.api.updateRule(current.rule.id!, p.rule);
+    const request = current === null ? this.api.createRule(p.rule) : this.api.updateRule(current.rule.id, p.rule);
     this.run(request, current === null ? 'Regra criada' : 'Regra salva');
   }
 
@@ -165,7 +165,7 @@ export class RuleEditor {
 
   protected confirmDelete(): void {
     const current = this.entry();
-    if (current) this.run(this.api.deleteRule(current.rule.id!), 'Regra excluída');
+    if (current) this.run(this.api.deleteRule(current.rule.id), 'Regra excluída');
   }
 
   private run(action: Observable<{ batchId: number | null }>, text: string): void {

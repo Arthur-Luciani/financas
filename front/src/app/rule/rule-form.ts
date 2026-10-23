@@ -1,4 +1,4 @@
-import { Channel, Rule, RuleEntry, TextOp } from '../api/types';
+import { Channel, Rule, RuleDraft, RuleEntry, TextOp } from '../api/types';
 import { CHANNEL_LABELS } from '../ledger/transactions';
 import { formatMoneyRaw, parseMoney } from '../shared/format';
 import { AmountOp, MIN_PARTIAL_LENGTH, normalize } from '../transaction/correction';
@@ -109,7 +109,7 @@ function parseDay(text: string): number {
 }
 
 /** A regra do formulário, ou o que impede salvá-la. */
-export function ruleOf(form: RuleForm, id: number | null): { rule: Rule } | { error: string } {
+export function ruleOf(form: RuleForm, id: number | null): { rule: RuleDraft } | { error: string } {
   const a = form.amountOp === 'none' ? null : parseMoney(form.amountA);
   const b = form.amountOp === 'between' ? parseMoney(form.amountB) : null;
   if (Number.isNaN(a) || Number.isNaN(b)) {
@@ -163,9 +163,8 @@ export function ruleOf(form: RuleForm, id: number | null): { rule: Rule } | { er
     return { error: 'O documento é o CPF ou o CNPJ, só com números.' };
   }
 
-  const rule: Rule = {
+  const rule: RuleDraft = {
     id,
-    priority: null,
     enabled: form.enabled,
     payeeId: form.payeeOp === 'payee' ? form.payeeId : null,
     counterpartyOp: textual ? (form.payeeOp as TextOp) : null,

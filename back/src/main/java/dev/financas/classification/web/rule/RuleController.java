@@ -65,7 +65,7 @@ class RuleController {
 	}
 
 	/** @param delete a prévia da exclusão da regra {@code rule.id} */
-	record PreviewRequest(RuleView rule, Boolean delete) {
+	record PreviewRequest(RuleRequest rule, Boolean delete) {
 	}
 
 	record DismissRequest(String signature) {
@@ -85,12 +85,12 @@ class RuleController {
 	}
 
 	@PostMapping
-	RuleChange create(@RequestBody RuleView request) {
+	RuleChange create(@RequestBody RuleRequest request) {
 		return RuleChange.of(editRules.create(request.toDomain()));
 	}
 
 	@PutMapping("/{id}")
-	RuleChange update(@PathVariable long id, @RequestBody RuleView request) {
+	RuleChange update(@PathVariable long id, @RequestBody RuleRequest request) {
 		return RuleChange.of(editRules.update(id, request.toDomain()));
 	}
 

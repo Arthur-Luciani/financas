@@ -51,6 +51,21 @@ class RuleFlowTest extends ClassificationFlowTest {
 	}
 
 	@Test
+	void aSavedRuleAlwaysComesBackWithItsIdPriorityAndSwitches() {
+		long hobbies = category("Lazer");
+
+		JsonNode created = createRule(Map.of("id", 999, "priority", 42, "counterpartyOp", "CONTAINS",
+				"counterpartyText", "futebol", "counterAccountId", hobbies)).ok().get("rule");
+
+		// id e priority de entrada são ignorados; enabled e extraordinary ausentes valem ligada e rotina
+		assertThat(created.get("id").asLong()).isNotEqualTo(999);
+		assertThat(created.get("priority").isInt()).isTrue();
+		assertThat(created.get("priority").asInt()).isNotEqualTo(42);
+		assertThat(created.get("enabled").asBoolean()).isTrue();
+		assertThat(created.get("extraordinary").asBoolean()).isFalse();
+	}
+
+	@Test
 	void aRuleOnlyForAGenericPayeeIsRefused() {
 		long checking = checking("Itaú");
 		long hobbies = category("Hobbies");
