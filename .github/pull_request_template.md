@@ -14,5 +14,5 @@ Closes #
 ## Docs
 
 - [ ] Etapa com plano em arquivo: handoff preenchido
-- [ ] Pendências descobertas viraram issues (ou não houve)
+- [ ] Pendências descobertas: as pequenas resolvidas aqui, o resto virou issue (ou não houve)
 - [ ] `docs/dominio.md` / `docs/operacao.md` / ADR, se o código mudou o que eles descrevem

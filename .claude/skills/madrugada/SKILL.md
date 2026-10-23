@@ -89,7 +89,9 @@ A reserva vale 6 horas: uma rodada que caia sem terminar não prende a issue al�
 3. Implemente pelas regras do `CLAUDE.md`: domínio em TDD, fluxos via HTTP com o `FlowTest`, migração nova em
    vez de editar, mensagens em português com acento, `docs/dominio.md` e `docs/operacao.md` se o que eles
    descrevem mudou. Decisão de arquitetura nova não se toma de madrugada: é o passo 7.
-4. Item fora do escopo descoberto no caminho → **issue nova**, com as seções do template do tipo
+4. Correção pequena achada no caminho (cabe no PR, não pede decisão, não adianta outra etapa, fora de
+   `deploy/` e `installer/`) entra no PR, anotada com `→ resolvida aqui` (ADR-0034). O resto fora do
+   escopo → **issue nova**, com as seções do template do tipo
    (`.github/ISSUE_TEMPLATE/`), exatamente um rótulo e **sem milestone**
    (`gh api repos/{owner}/{repo}/issues -f title=… -F body=@arquivo -f 'labels[]=<tipo>'`). Não implemente. Anote no PR com o destino (`→ #M`).
 
@@ -129,7 +131,7 @@ ou biblioteca nova no `domain` (é Java puro). As correções entram em commits 
      que rodou de verdade, os achados do `/code-review` que ficaram e as pendências com o destino;
    - uma seção **`## Handoff`**, sempre, porque ninguém acompanhou a rodada: feito, pendente (o que a
      revisão precisa decidir ou corrigir), decisões que você tomou sozinho, pegadinhas e pendências
-     descobertas (`→ #M`). Na caixa do template sobre plano em arquivo, escreva que não há plano e que o
+     descobertas (`→ resolvida aqui` ou `→ #M`). Na caixa do template sobre plano em arquivo, escreva que não há plano e que o
      handoff está nessa seção, sem marcá-la;
    - logo abaixo do `Closes`, a linha: `Rodada da madrugada (ADR-0031): PR aberto pelo agente agendado, sem
      revisão humana ainda.`

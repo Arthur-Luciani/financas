@@ -39,7 +39,7 @@ ADR novo: o próximo número, o cabeçalho com o status, e esta tabela atualizad
 | [0023](0023-cofre-no-celular-pwa-pelo-tailscale.md) | O Cofre no celular: PWA pelo Tailscale, sem login | Proposto |
 | [0024](0024-modo-demonstracao.md) | Modo demonstração, isolado e com dados fictícios | Aceito |
 | [0025](0025-servico-instalador-e-atualizacao.md) | O Cofre como serviço do Windows, com instalador, bandeja e atualização pelo app | Aceito |
-| [0026](0026-issues-como-origem-do-trabalho.md) | Issues como origem do trabalho, planos como detalhe | Substituído em parte por ADR-0028 |
+| [0026](0026-issues-como-origem-do-trabalho.md) | Issues como origem do trabalho, planos como detalhe | Substituído em parte por ADR-0028, ADR-0034 |
 | [0027](0027-navegacao-historia-e-vocabulario.md) | Navegação por tipos de tela, a história do Cofre e o vocabulário da interface | Substituído em parte por ADR-0029 |
 | [0028](0028-processo-simples.md) | Processo simples: um rótulo de tipo, sem sub-issues | Aceito |
 | [0029](0029-inicio-so-com-a-conta.md) | O Início mostra só a conta | Aceito |
@@ -47,3 +47,4 @@ ADR novo: o próximo número, o cabeçalho com o status, e esta tabela atualizad
 | [0031](0031-agente-da-madrugada.md) | O agente da madrugada: issues do milestone viram PR em rascunho | Aceito |
 | [0032](0032-contrato-gerado-do-openapi.md) | O contrato da API nasce do back: OpenAPI gerado e tipos do front gerados dele | Aceito |
 | [0033](0033-classificacao-previsivel.md) | Classificação previsível: o Lembrar só lembra a categoria, e o já classificado não muda sozinho | Proposto |
+| [0034](0034-correcao-pequena-no-proprio-pr.md) | Correção pequena achada no caminho entra no próprio PR | Aceito |

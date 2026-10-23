@@ -122,7 +122,7 @@ Dependências entre contextos: `ledger` não depende de ninguém; `classificatio
   as credenciais; as Fontes usam o `FakePluggy`. Contexto de teste novo fora do `FlowTest` repete as
   mesmas propriedades (veja o `UndoPropertyTest`).
 
-**Processo** (ADR-0015, item 5, ADR-0026 e ADR-0028; detalhes em `docs/plan/processo.md`)
+**Processo** (ADR-0015, item 5, ADR-0026, ADR-0028 e ADR-0034; detalhes em `docs/plan/processo.md`)
 - **Todo trabalho começa numa issue**, com **exatamente um** rótulo de tipo: `bug`, `melhoria`,
   `ideia` ou `manutenção`. Sem rótulo de área, sem sub-issues. O PR fecha a issue (`Closes #N`) ou a
   cita (`Refs #N`).
@@ -137,9 +137,11 @@ Dependências entre contextos: `ledger` não depende de ninguém; `classificatio
   squash merge, título em Conventional Commits em português.
 - **CI verde antes do merge.** O repositório não tem proteção de branch: a regra é esta.
 - Antes de mudanças transversais, liste tudo o que será afetado e só depois implemente.
-- Item fora do escopo descoberto durante o trabalho → **issue nova na hora**, não implementar; no
-  handoff ou no PR, cada pendência termina com o destino (`→ #N`, `→ resolvida (onde)` ou
-  `→ descartada (por quê)`). O que ficar para depois do merge vira na hora um PR `docs:` à parte.
+- Correção pequena achada no caminho (cabe no PR, não pede decisão, não adianta outra etapa) **entra no
+  próprio PR** (ADR-0034); o resto fora do escopo → **issue nova na hora**, não implementar. Na dúvida, é
+  issue. No handoff ou no PR, cada pendência termina com o destino (`→ resolvida aqui`, `→ #N`,
+  `→ resolvida (onde)` ou `→ descartada (por quê)`). O que ficar para depois do merge vira na hora um PR
+  `docs:` à parte.
 - Antes do PR, `node tools/verificar.mjs` (o hook do `.claude/settings.json` também roda antes de
   `git push` e de abrir PR; o CI repete). Regra de estrutura nova entra nele, com teste.
 - Decisão de arquitetura nova ou mudada → ADR em `docs/adr/`.
