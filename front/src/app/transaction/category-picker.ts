@@ -1,9 +1,11 @@
-import { Component, ElementRef, computed, inject, input, output, signal, viewChild } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { Component, ElementRef, booleanAttribute, computed, inject, input, output, signal, viewChild } from '@angular/core';
 
 import { AccountStore } from '../account/account-store';
 import { apiMessage } from '../api/errors';
 import { CATEGORY_KEYS, PickerGroup, pickerGroups } from '../ledger/accounts';
 import { normalize } from './correction';
+import { searchCategories } from './category-search';
 
 /** Uma linha da lista suspensa. */
 interface Row {
@@ -24,18 +26,25 @@ interface Row {
   /** título de grupo ("Receitas", "Suas contas"): não se escolhe */
   heading: boolean;
   separator: boolean;
+  /** a linha que as setas marcam e o ↵ escolhe */
+  active: boolean;
   run: () => void;
 }
 
 /**
- * Seletor da contrapartida na sidebar e na revisão (protótipo-3, v2): um campo de uma linha
- * ("Hobbies › Futebol") que abre uma lista com busca. Na saída, as despesas vêm primeiro (com os
- * atalhos 1–9, 0, -); na entrada, as receitas; depois as suas contas (transferência). As
- * subcategorias ficam recuadas embaixo da mãe (com "Geral" explícito), e dá para criar categoria
- * ou subcategoria ali mesmo. A lista rola por dentro e cobre o corpo da sidebar.
+ * Seletor da contrapartida (protótipo-3, v2). Na sidebar, um campo de uma linha ("Hobbies › Futebol")
+ * que abre uma lista com busca, com os atalhos 1–9, 0, - nas de topo do grupo principal; a lista rola
+ * por dentro e cobre o corpo da sidebar. Na revisão (`inline`), a busca e a lista ficam abertas no
+ * cartão, sem atalhos, com as subcategorias do grupo principal já abertas.
+ *
+ * Na saída, as despesas vêm primeiro; na entrada, as receitas; depois as suas contas
+ * (transferência). As subcategorias ficam recuadas embaixo da mãe (com "Geral" explícito). A busca
+ * acha pelo caminho inteiro ("sau farm" → Saúde › Farmácia), as setas andam pela lista e o ↵
+ * escolhe; dá para criar categoria ou subcategoria ali mesmo ("Lazer Natação" → criar em Lazer).
  */
 @Component({
   selector: 'app-category-picker',
+  imports: [NgTemplateOutlet],
   templateUrl: './category-picker.html',
   styleUrl: './category-picker.css',
 })
@@ -48,16 +57,24 @@ export class CategoryPicker {
   readonly direction = input<'IN' | 'OUT'>('OUT');
   /** As contas da própria transação, que não são contrapartida. */
   readonly exclude = input<number[]>([]);
+  /** Aberto no lugar (a revisão): sem o campo, sem atalhos, com as subcategorias do grupo principal abertas. */
+  readonly inline = input(false, { transform: booleanAttribute });
+  /** Ocupado (a revisão gravando): não escolhe nem cria. */
+  readonly disabled = input(false);
   readonly valueChange = output<number>();
 
   protected readonly isOpen = signal(false);
   protected readonly query = signal('');
-  /** mães abertas na lista */
+  /** mães que o usuário abriu ou fechou (no `inline`, as do grupo principal começam abertas) */
   private readonly expanded = signal<Set<number>>(new Set());
+  /** a posição da linha ativa entre as escolhíveis */
+  private readonly active = signal(0);
   /** criando: categoria nova, subcategoria nova (na mãe atual) ou nada */
   protected readonly creating = signal<'cat' | 'sub' | null>(null);
   protected readonly newName = signal('');
   protected readonly error = signal<string | null>(null);
+  /** uma criação em andamento: o segundo ↵ ou clique não cria de novo */
+  private saving = false;
 
   private readonly search = viewChild<ElementRef<HTMLInputElement>>('search');
   private readonly newInput = viewChild<ElementRef<HTMLInputElement>>('newInput');
@@ -65,11 +82,13 @@ export class CategoryPicker {
 
   protected readonly groups = computed(() => pickerGroups(this.accounts.options(), this.direction(), this.exclude()));
 
-  /** As de topo do grupo principal, com os atalhos (a sidebar e a revisão usam). */
+  /** As de topo do grupo principal, com os atalhos (só a sidebar). */
   readonly shortcuts = computed(() =>
-    this.groups()[0]
-      .nodes.slice(0, CATEGORY_KEYS.length)
-      .map((node, i) => ({ key: CATEGORY_KEYS[i], node })),
+    this.inline()
+      ? []
+      : this.groups()[0]
+          .nodes.slice(0, CATEGORY_KEYS.length)
+          .map((node, i) => ({ key: CATEGORY_KEYS[i], node })),
   );
 
   protected readonly selected = computed(() => this.accounts.get(this.value()));
@@ -99,59 +118,60 @@ export class CategoryPicker {
       create: false,
       heading: false,
       separator: false,
+      active: false,
       ...r,
     });
     const keyOf = new Map(this.shortcuts().map((s) => [s.node.account.id, s.key]));
 
     if (q) {
-      let exact = false;
-      for (const g of this.groups()) {
-        for (const n of g.nodes) {
-          const c = n.account;
-          if (normalize(c.name) === q) exact = true;
-          if (normalize(c.name).includes(q)) {
-            rows.push(
-              row({
-                key: `c${c.id}`,
-                label: c.name,
-                hint: n.children.length ? 'geral' : '',
-                selected: value === c.id,
-                run: () => this.pick(c.id),
-              }),
-            );
-          }
-          for (const s of n.children) {
-            if (normalize(s.name) === q) exact = true;
-            if (normalize(s.name).includes(q)) {
-              rows.push(
-                row({ key: `s${s.id}`, label: s.name, prefix: `${c.name} › `, selected: value === s.id, run: () => this.pick(s.id) }),
-              );
-            }
-          }
-        }
+      const name = this.query().trim();
+      const found = searchCategories(this.groups(), name);
+      for (const h of found.hits) {
+        rows.push(
+          row({
+            key: `${h.parent ? 's' : 'c'}${h.account.id}`,
+            label: h.account.name,
+            prefix: h.parent ? `${h.parent.name} › ` : '',
+            selected: value === h.account.id,
+            run: () => this.pick(h.account.id),
+          }),
+        );
       }
-      if (rows.length) rows[0].hint = '↵';
-      if (!exact) {
-        const name = this.query().trim();
+      if (!found.exact) {
+        // "Lazer Natação": criar na mãe digitada vem antes de criar uma categoria com o texto todo
+        const under = found.under;
+        if (under) {
+          rows.push(
+            row({
+              key: 'new-under',
+              label: `Criar “${under.name}” em ${under.parent.name}`,
+              create: true,
+              separator: rows.length > 0,
+              run: () => this.create(under.name, under.parent.id),
+            }),
+          );
+        }
         const what = this.newClass() === 'INCOME' ? 'categoria de receita' : 'categoria';
         rows.push(
           row({
             key: 'new-cat',
             label: `Criar ${what} “${name}”`,
             create: true,
-            separator: rows.length > 0,
-            run: () => this.create('cat', name),
+            separator: rows.length > 0 && !under,
+            run: () => this.create(name),
           }),
         );
         const parent = this.subParent();
-        if (parent) {
-          rows.push(row({ key: 'new-sub', label: `Criar “${name}” em ${parent.name}`, create: true, run: () => this.create('sub', name) }));
+        if (parent && parent.id !== under?.parent.id) {
+          rows.push(
+            row({ key: 'new-sub', label: `Criar “${name}” em ${parent.name}`, create: true, run: () => this.create(name, parent.id) }),
+          );
         }
       }
-      return rows;
+      return this.markActive(rows);
     }
 
-    const open = this.expanded();
+    const toggled = this.expanded();
     this.groups().forEach((g: PickerGroup, i) => {
       if (g.nodes.length === 0) {
         return;
@@ -162,7 +182,8 @@ export class CategoryPicker {
       for (const n of g.nodes) {
         const c = n.account;
         const hasSubs = n.children.length > 0;
-        const isOpen = hasSubs && open.has(c.id);
+        // no inline, as do grupo principal começam abertas e o clique as fecha
+        const isOpen = hasSubs && toggled.has(c.id) !== (this.inline() && i === 0);
         const inThis = value === c.id || n.children.some((s) => s.id === value);
         const sub = n.children.find((s) => s.id === value);
         rows.push(
@@ -193,8 +214,16 @@ export class CategoryPicker {
         }
       }
     });
-    return rows;
+    return this.markActive(rows);
   });
+
+  /** Marca a linha ativa: a n-ésima escolhível (títulos de grupo não contam), presa ao fim da lista. */
+  private markActive(rows: Row[]): Row[] {
+    const choosable = rows.filter((r) => !r.heading);
+    const target = choosable[Math.min(this.active(), choosable.length - 1)];
+    if (target) target.active = true;
+    return rows;
+  }
 
   /** Abre a lista (opcionalmente já com uma mãe aberta) e põe o foco na busca. */
   open(topId?: number): void {
@@ -202,7 +231,7 @@ export class CategoryPicker {
     if (top !== undefined) {
       this.expanded.update((s) => new Set(s).add(top));
     }
-    this.query.set('');
+    this.setQuery('');
     this.creating.set(null);
     this.error.set(null);
     this.isOpen.set(true);
@@ -211,6 +240,11 @@ export class CategoryPicker {
       const sel = this.list()?.nativeElement.querySelector<HTMLElement>('[data-selected="true"]');
       sel?.scrollIntoView({ block: 'center' });
     });
+  }
+
+  /** Põe o foco na busca (no `inline`; a revisão usa no `/`). */
+  focus(): void {
+    this.search()?.nativeElement.focus();
   }
 
   close(): void {
@@ -238,6 +272,7 @@ export class CategoryPicker {
   }
 
   protected toggle(id: number): void {
+    this.active.set(0);
     this.expanded.update((s) => {
       const next = new Set(s);
       if (next.has(id)) next.delete(id);
@@ -247,20 +282,32 @@ export class CategoryPicker {
   }
 
   protected pick(id: number): void {
+    if (this.disabled()) return;
     this.valueChange.emit(id);
     this.close();
+  }
+
+  protected setQuery(text: string): void {
+    this.query.set(text);
+    this.active.set(0);
   }
 
   protected onSearchKey(e: KeyboardEvent): void {
     if (e.key === 'Enter') {
       e.preventDefault();
       this.rows()
-        .find((r) => !r.heading)
+        .find((r) => r.active)
         ?.run();
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const last = this.rows().filter((r) => !r.heading).length - 1;
+      this.active.update((i) => Math.max(0, Math.min(last, Math.min(i, last) + (e.key === 'ArrowDown' ? 1 : -1))));
+      setTimeout(() => this.list()?.nativeElement.querySelector<HTMLElement>('[data-active="true"]')?.scrollIntoView({ block: 'nearest' }));
     } else if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
-      if (this.query()) this.query.set('');
+      if (this.query()) this.setQuery('');
+      else if (this.inline()) this.search()?.nativeElement.blur();
       else this.close();
     }
   }
@@ -274,7 +321,7 @@ export class CategoryPicker {
   protected onNewKey(e: KeyboardEvent): void {
     if (e.key === 'Enter') {
       e.preventDefault();
-      this.create(this.creating() ?? 'cat', this.newName());
+      this.createFromFoot();
     } else if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
@@ -282,18 +329,31 @@ export class CategoryPicker {
     }
   }
 
-  /** Cria e já escolhe ("Natação" em Hobbies vira Hobbies › Natação). */
-  protected create(kind: 'cat' | 'sub', name: string): void {
+  /** O "Criar" do rodapé: categoria nova ou subcategoria na mãe atual. */
+  protected createFromFoot(): void {
+    const parent = this.creating() === 'sub' ? this.subParent() : undefined;
+    if (this.creating() === 'sub' && !parent) return;
+    this.create(this.newName(), parent?.id);
+  }
+
+  /** Cria e já escolhe ("Natação" em Hobbies vira Hobbies › Natação); sem mãe, categoria de topo. */
+  protected create(name: string, parentId?: number): void {
     const trimmed = name.trim();
-    if (!trimmed) return;
-    const parent = kind === 'sub' ? this.subParent() : undefined;
-    if (kind === 'sub' && !parent) return;
-    const request = parent
-      ? { name: trimmed, type: 'CATEGORY' as const, parentId: parent.id }
-      : { name: trimmed, type: 'CATEGORY' as const, klass: this.newClass() };
+    if (!trimmed || this.saving || this.disabled()) return;
+    const request =
+      parentId !== undefined
+        ? { name: trimmed, type: 'CATEGORY' as const, parentId }
+        : { name: trimmed, type: 'CATEGORY' as const, klass: this.newClass() };
+    this.saving = true;
     this.accounts.create(request).subscribe({
-      next: (r) => this.pick(r.account.id),
-      error: (e) => this.error.set(apiMessage(e)),
+      next: (r) => {
+        this.saving = false;
+        this.pick(r.account.id);
+      },
+      error: (e) => {
+        this.saving = false;
+        this.error.set(apiMessage(e));
+      },
     });
   }
 }

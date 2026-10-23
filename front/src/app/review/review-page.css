@@ -180,82 +180,6 @@ h1 {
   display: none;
 }
 
-.step2-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 14px;
-  color: var(--ink-soft);
-  margin-bottom: -10px;
-}
-
-.step2-head strong {
-  color: var(--ink);
-}
-
-.back-step {
-  padding-left: 0;
-  font-size: 14px;
-}
-
-.chips {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.chip {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-height: 48px;
-  padding: 10px 12px;
-  border: 1px solid var(--line-control);
-  border-radius: var(--radius);
-  background: var(--surface-sunk);
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--ink);
-  cursor: pointer;
-  text-align: left;
-}
-
-.chip:hover:not(:disabled) {
-  background: var(--accent-soft);
-  border-color: var(--accent-line-strong);
-}
-
-.has-subs {
-  color: var(--ink-faint);
-  margin-left: 2px;
-}
-
-.chip-new {
-  background: transparent;
-  border-style: dashed;
-  color: var(--ink-soft);
-}
-
-.create {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  margin-top: -8px;
-}
-
-.create-input {
-  flex: 1;
-  min-width: 200px;
-}
-
-.create-error {
-  width: 100%;
-  font-size: 13px;
-  color: var(--error-ink);
-}
-
 .options {
   display: flex;
   flex-direction: column;
@@ -310,10 +234,6 @@ h1 {
 }
 
 @media (max-width: 760px) {
-  .chips {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   .bar {
     display: none;
   }
@@ -374,23 +294,4 @@ h1 {
   display: flex;
   align-items: center;
   gap: 12px;
-}
-
-/* receitas, despesas e contas suas, fora do grupo principal */
-.other-group {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-
-.other-title {
-  font-size: var(--text-xs);
-  color: var(--ink-muted);
-  margin-right: 4px;
-}
-
-.chip-small {
-  padding: 4px 10px;
-  font-size: var(--text-sm);
 }

@@ -1,3 +1,8 @@
+@if (inline()) {
+<div class="embedded">
+  <ng-container [ngTemplateOutlet]="body" />
+</div>
+} @else {
 <button class="field" [class.active]="isOpen()" (click)="isOpen() ? close() : open()" aria-haspopup="listbox">
   <span class="field-value">
     @if (selected(); as c) { @if (!c.category) {
@@ -15,15 +20,24 @@
 @if (isOpen()) {
 <div class="veil" role="presentation" animate.enter="anim-fade-in" animate.leave="anim-fade-out" (click)="close()"></div>
 <div class="pop" role="listbox" animate.enter="anim-drop-in" animate.leave="anim-drop-out">
+  <ng-container [ngTemplateOutlet]="body" />
+</div>
+} }
+
+<ng-template #body>
   <div class="search">
     <input
       #search
-      placeholder="Buscar ou criar"
+      [placeholder]="inline() ? 'Buscar ou criar categoria' : 'Buscar ou criar'"
+      aria-label="Buscar ou criar categoria"
       [value]="query()"
-      (input)="query.set($any($event.target).value)"
+      (input)="setQuery($any($event.target).value)"
       (keydown)="onSearchKey($event)"
     />
-    <span class="hint">↵ escolhe</span>
+    <span class="hint">↑↓ ↵ escolhe</span>
+    @if (inline()) {
+    <kbd>/</kbd>
+    }
   </div>
   <div class="list" #list>
     @for (r of rows(); track r.key) {
@@ -34,8 +48,10 @@
       [class.create]="r.create"
       [class.heading]="r.heading"
       [class.separator]="r.separator"
+      [class.active]="r.active"
       [attr.data-selected]="r.selected"
-      [disabled]="r.heading"
+      [attr.data-active]="r.active"
+      [disabled]="r.heading || disabled()"
       (click)="r.run()"
     >
       <span class="chev">{{ r.chevron }}</span>
@@ -60,12 +76,11 @@
       (input)="newName.set($any($event.target).value)"
       (keydown)="onNewKey($event)"
     />
-    <button class="create-btn" (click)="create(kind, newName())">Criar</button>
+    <button class="create-btn" (click)="createFromFoot()">Criar</button>
     } @else {
     <button class="link" (click)="startCreate('cat')">+ Nova categoria{{ direction() === 'IN' ? ' de receita' : '' }}</button>
     @if (subParent(); as parent) {
     <button class="link" (click)="startCreate('sub')">+ Subcategoria em {{ parent.name }}</button>
     } }
   </div>
-</div>
-}
+</ng-template>
