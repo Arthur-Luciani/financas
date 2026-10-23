@@ -111,7 +111,7 @@ export class LearnedPage {
     { id: 'merge', label: 'Juntar?', count: this.entries().filter((e) => matchesFilter(e, 'merge')).length },
   ]);
 
-  protected readonly order = computed(() => this.rules().map((r) => r.rule.id!));
+  protected readonly order = computed(() => this.rules().map((r) => r.rule.id));
 
   protected readonly groups = computed(() =>
     groupRules(

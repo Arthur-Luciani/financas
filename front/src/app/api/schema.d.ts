@@ -824,9 +824,8 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        "dev.financas.classification.web.rule.RuleView": {
+        "dev.financas.classification.web.rule.RuleRequest": {
             id: number | null;
-            priority: number | null;
             enabled: boolean | null;
             payeeId: number | null;
             counterpartyOp: ("IS" | "CONTAINS" | "STARTS_WITH") | null;
@@ -848,6 +847,29 @@ export interface components {
         "dev.financas.classification.web.rule.RuleController.RuleChange": {
             rule: components["schemas"]["dev.financas.classification.web.rule.RuleView"];
             batchId: number | null;
+        };
+        "dev.financas.classification.web.rule.RuleView": {
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            priority: number;
+            enabled: boolean;
+            payeeId: number | null;
+            counterpartyOp: ("IS" | "CONTAINS" | "STARTS_WITH") | null;
+            counterpartyText: string | null;
+            descriptionOp: ("IS" | "CONTAINS" | "STARTS_WITH") | null;
+            descriptionText: string | null;
+            channels: ("PIX" | "TED" | "BOLETO" | "DEBIT" | "CREDIT" | "FEE" | "YIELD" | "WITHDRAWAL" | "DEPOSIT" | "REVERSAL" | "OTHER")[] | null;
+            direction: ("IN" | "OUT") | null;
+            amountMin: number | null;
+            amountMax: number | null;
+            dayMin: number | null;
+            dayMax: number | null;
+            accountId: number | null;
+            document: string | null;
+            title: string | null;
+            counterAccountId: number | null;
+            extraordinary: boolean;
         };
         "dev.financas.classification.web.rule.RuleController.OrderRequest": {
             ids: number[];
@@ -1095,7 +1117,7 @@ export interface components {
             signature: string;
         };
         "dev.financas.classification.web.rule.RuleController.PreviewRequest": {
-            rule: components["schemas"]["dev.financas.classification.web.rule.RuleView"];
+            rule: components["schemas"]["dev.financas.classification.web.rule.RuleRequest"];
             delete: boolean;
         };
         "dev.financas.classification.web.correction.CorrectionController.ReviewResponse": {
@@ -1618,7 +1640,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["dev.financas.classification.web.rule.RuleView"];
+                "application/json": components["schemas"]["dev.financas.classification.web.rule.RuleRequest"];
             };
         };
         responses: {
@@ -1998,7 +2020,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["dev.financas.classification.web.rule.RuleView"];
+                "application/json": components["schemas"]["dev.financas.classification.web.rule.RuleRequest"];
             };
         };
         responses: {

@@ -22,7 +22,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/dev.financas.classification.web.rule.RuleView"
+                "$ref" : "#/components/schemas/dev.financas.classification.web.rule.RuleRequest"
               }
             }
           },
@@ -505,7 +505,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/dev.financas.classification.web.rule.RuleView"
+                "$ref" : "#/components/schemas/dev.financas.classification.web.rule.RuleRequest"
               }
             }
           },
@@ -1826,21 +1826,13 @@
   },
   "components" : {
     "schemas" : {
-      "dev.financas.classification.web.rule.RuleView" : {
+      "dev.financas.classification.web.rule.RuleRequest" : {
         "type" : "object",
         "properties" : {
           "id" : {
             "oneOf" : [ {
               "type" : "integer",
               "format" : "int64"
-            }, {
-              "type" : "null"
-            } ]
-          },
-          "priority" : {
-            "oneOf" : [ {
-              "type" : "integer",
-              "format" : "int32"
             }, {
               "type" : "null"
             } ]
@@ -1978,7 +1970,7 @@
             } ]
           }
         },
-        "required" : [ "accountId", "amountMax", "amountMin", "channels", "counterAccountId", "counterpartyOp", "counterpartyText", "dayMax", "dayMin", "descriptionOp", "descriptionText", "direction", "document", "enabled", "extraordinary", "id", "payeeId", "priority", "title" ]
+        "required" : [ "accountId", "amountMax", "amountMin", "channels", "counterAccountId", "counterpartyOp", "counterpartyText", "dayMax", "dayMin", "descriptionOp", "descriptionText", "direction", "document", "enabled", "extraordinary", "id", "payeeId", "title" ]
       },
       "dev.financas.classification.web.rule.RuleController.RuleChange" : {
         "type" : "object",
@@ -1996,6 +1988,144 @@
           }
         },
         "required" : [ "batchId", "rule" ]
+      },
+      "dev.financas.classification.web.rule.RuleView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "priority" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "enabled" : {
+            "type" : "boolean"
+          },
+          "payeeId" : {
+            "oneOf" : [ {
+              "type" : "integer",
+              "format" : "int64"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "counterpartyOp" : {
+            "oneOf" : [ {
+              "type" : "string",
+              "enum" : [ "IS", "CONTAINS", "STARTS_WITH" ]
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "counterpartyText" : {
+            "oneOf" : [ {
+              "type" : "string"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "descriptionOp" : {
+            "oneOf" : [ {
+              "type" : "string",
+              "enum" : [ "IS", "CONTAINS", "STARTS_WITH" ]
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "descriptionText" : {
+            "oneOf" : [ {
+              "type" : "string"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "channels" : {
+            "oneOf" : [ {
+              "type" : "array",
+              "items" : {
+                "type" : "string",
+                "enum" : [ "PIX", "TED", "BOLETO", "DEBIT", "CREDIT", "FEE", "YIELD", "WITHDRAWAL", "DEPOSIT", "REVERSAL", "OTHER" ]
+              },
+              "uniqueItems" : true
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "direction" : {
+            "oneOf" : [ {
+              "type" : "string",
+              "enum" : [ "IN", "OUT" ]
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "amountMin" : {
+            "oneOf" : [ {
+              "type" : "number"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "amountMax" : {
+            "oneOf" : [ {
+              "type" : "number"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "dayMin" : {
+            "oneOf" : [ {
+              "type" : "integer",
+              "format" : "int32"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "dayMax" : {
+            "oneOf" : [ {
+              "type" : "integer",
+              "format" : "int32"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "accountId" : {
+            "oneOf" : [ {
+              "type" : "integer",
+              "format" : "int64"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "document" : {
+            "oneOf" : [ {
+              "type" : "string"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "title" : {
+            "oneOf" : [ {
+              "type" : "string"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "counterAccountId" : {
+            "oneOf" : [ {
+              "type" : "integer",
+              "format" : "int64"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "extraordinary" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "accountId", "amountMax", "amountMin", "channels", "counterAccountId", "counterpartyOp", "counterpartyText", "dayMax", "dayMin", "descriptionOp", "descriptionText", "direction", "document", "enabled", "extraordinary", "id", "payeeId", "priority", "title" ]
       },
       "dev.financas.classification.web.rule.RuleController.OrderRequest" : {
         "type" : "object",
@@ -2960,7 +3090,7 @@
         "type" : "object",
         "properties" : {
           "rule" : {
-            "$ref" : "#/components/schemas/dev.financas.classification.web.rule.RuleView"
+            "$ref" : "#/components/schemas/dev.financas.classification.web.rule.RuleRequest"
           },
           "delete" : {
             "type" : "boolean"

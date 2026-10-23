@@ -40,7 +40,8 @@ describe('formulário de regra', () => {
       '12345678000190',
     ]);
     const back = ruleOf(f, 7);
-    expect('rule' in back && back.rule).toEqual({ ...AURORA, priority: null });
+    const expected = Object.fromEntries(Object.entries(AURORA).filter(([k]) => k !== 'priority'));
+    expect('rule' in back && back.rule).toStrictEqual(expected);
   });
 
   it('normaliza os textos e lê dia, meio, conta, documento e favorecido cadastrado', () => {

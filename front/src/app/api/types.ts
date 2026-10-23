@@ -117,6 +117,9 @@ export type Direction = NonNullable<Rule['direction']>;
 /** Uma regra (ADR-0012). `accountId` é a conta do fato (condição); `counterAccountId`, a contrapartida (ação). */
 export type Rule = S['dev.financas.classification.web.rule.RuleView'];
 
+/** O corpo de criar, editar e pré-visualizar uma regra: sem `priority`, e com `id` só na prévia de edição. */
+export type RuleDraft = S['dev.financas.classification.web.rule.RuleRequest'];
+
 export type RuleEntry = S['dev.financas.classification.web.rule.RuleController.RuleEntry'];
 
 export type RuleSuggestion = S['dev.financas.classification.web.rule.RuleController.SuggestionView'];
