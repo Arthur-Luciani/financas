@@ -15,17 +15,17 @@ ADR novo: o próximo número, o cabeçalho com o status, e esta tabela atualizad
 | ADR | Decisão | Status |
 |---|---|---|
 | [0001](0001-arquitetura-e-fonte-de-dados.md) | Arquitetura, fonte de dados e organização por agregado | Substituído por ADR-0014, ADR-0015 |
-| [0002](0002-categorizacao-e-regras.md) | Categorização automática, regras aprendidas e revisão | Substituído em parte por ADR-0014, ADR-0017 |
+| [0002](0002-categorizacao-e-regras.md) | Categorização automática, regras aprendidas e revisão | Substituído em parte por ADR-0014, ADR-0017, ADR-0033 |
 | [0003](0003-subcategorias.md) | Subcategorias, gerenciamento de categorias e "mensalidade" como recorrência | Aceito |
 | [0004](0004-cofre-e-arquitetura-da-informacao.md) | "Cofre" e a arquitetura da informação de app de gastos | Substituído em parte por ADR-0027 |
 | [0005](0005-formato-pelo-conteudo.md) | Identificar o extrato pelo conteúdo e o banco na conta | Substituído por ADR-0014 |
 | [0006](0006-anotacoes-rapidas.md) | Anotações rápidas associadas pelo valor | Substituído por ADR-0020 |
 | [0007](0007-recorrentes.md) | Recorrentes detectados sozinhos | Aceito |
-| [0008](0008-favorecidos-e-nomes.md) | Favorecidos, regras com condição e o nome da transação | Substituído em parte por ADR-0014, ADR-0017 |
+| [0008](0008-favorecidos-e-nomes.md) | Favorecidos, regras com condição e o nome da transação | Substituído em parte por ADR-0014, ADR-0017, ADR-0033 |
 | [0009](0009-sinal-backup-e-migracoes.md) | Valor com sinal, backup antes de migrar e migrações em duas fases | Substituído em parte por ADR-0014 |
 | [0010](0010-fatos-e-decisoes.md) | Separar fatos de decisões — extrato guardado e histórico de decisões | Substituído em parte por ADR-0014, ADR-0016 |
 | [0011](0011-base-visual-e-conta.md) | Base visual do front, esconder valores, movimento e a tela Conta | Substituído em parte por ADR-0020, ADR-0027 |
-| [0012](0012-motor-de-regras.md) | Motor de regras — regra como entidade, prévia, tela Regras e sugestões | Substituído em parte por ADR-0027 |
+| [0012](0012-motor-de-regras.md) | Motor de regras — regra como entidade, prévia, tela Regras e sugestões | Substituído em parte por ADR-0027, ADR-0033 |
 | [0013](0013-tendencias.md) | Tendências — o gasto entre meses | Substituído em parte por ADR-0019 |
 | [0014](0014-livro-em-partida-dobrada.md) | Livro em partida dobrada, fontes separadas do domínio | Aceito |
 | [0015](0015-reescrita-lado-a-lado-testes-e-processo.md) | Reescrita lado a lado, estratégia de testes e processo de trabalho | Aceito |

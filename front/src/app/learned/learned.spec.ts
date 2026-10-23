@@ -32,7 +32,6 @@ function payee(over: Partial<PayeeEntry> & { name: string }): PayeeEntry {
     nickname: null,
     defaultAccountId: null,
     self: false,
-    generic: false,
     identifiers: [{ kind: 'NAME', value: over.name.toUpperCase() }],
     transactionCount: 1,
     total: -10,
@@ -75,10 +74,9 @@ describe('os filtros', () => {
     expect(matchesFilter(payee({ name: 'Aurora' }), 'withRule')).toBe(false);
   });
 
-  it('Sem categoria padrão: sem a padrão, fora o nome genérico e o "sou eu", que não têm padrão de propósito', () => {
+  it('Sem categoria padrão: sem a padrão, fora o "sou eu", que não tem padrão de propósito', () => {
     expect(matchesFilter(payee({ name: 'Aurora' }), 'noDefault')).toBe(true);
     expect(matchesFilter(payee({ name: 'Aurora', defaultAccountId: 10 }), 'noDefault')).toBe(false);
-    expect(matchesFilter(payee({ name: 'PIX MARKETPLACE', generic: true }), 'noDefault')).toBe(false);
     expect(matchesFilter(payee({ name: 'Eu', self: true }), 'noDefault')).toBe(false);
   });
 
@@ -110,9 +108,9 @@ describe('a busca', () => {
 describe('as etiquetas da linha', () => {
   const labels = (e: PayeeEntry, rules: RuleEntry[] = []) => payeeTags(e, rules, TODAY).map((t) => t.label);
 
-  it('sou eu, nome genérico, as regras e o juntar?', () => {
-    const e = payee({ name: 'Eu', self: true, generic: true, mergeSuggestions: [{ payeeId: null, name: 'EU 2' }] });
-    expect(labels(e, [rule(1, 1)])).toEqual(['Sou eu', 'Nome genérico', '1 regra', 'Juntar?']);
+  it('sou eu, as regras e o juntar?', () => {
+    const e = payee({ name: 'Eu', self: true, mergeSuggestions: [{ payeeId: null, name: 'EU 2' }] });
+    expect(labels(e, [rule(1, 1)])).toEqual(['Sou eu', '1 regra', 'Juntar?']);
     expect(labels(payee({ name: 'Aurora' }), [rule(1, 1), rule(2, 1)])).toEqual(['2 regras']);
   });
 
@@ -123,9 +121,8 @@ describe('as etiquetas da linha', () => {
     expect(labels(payee({ name: 'Aurora' }), [off])).toEqual(['1 regra']);
   });
 
-  it('o nome genérico e o sem uso dizem o porquê no title', () => {
-    const tags = payeeTags(payee({ name: 'PIX', generic: true }), [rule(1, 1, { lastMonth: null })], TODAY);
-    expect(tags.find((t) => t.label === 'Nome genérico')!.title).toBe('Não aprendo por este nome');
+  it('o sem uso avisa', () => {
+    const tags = payeeTags(payee({ name: 'PIX' }), [rule(1, 1, { lastMonth: null })], TODAY);
     expect(tags.find((t) => t.label === 'Sem uso')!.tone).toBe('warn');
   });
 });

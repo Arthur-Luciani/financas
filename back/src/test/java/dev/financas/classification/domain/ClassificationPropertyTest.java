@@ -96,7 +96,7 @@ class ClassificationPropertyTest {
 					return p.markSelf(target >= 0 && TARGETS.get(target).klass() == PLANO.poupanca.klass()
 							? TARGETS.get(target) : null);
 				}
-				return target < 0 || p.isGeneric() ? p : p.withDefaultAccount(TARGETS.get(target));
+				return target < 0 ? p : p.withDefaultAccount(TARGETS.get(target));
 			});
 		Arbitrary<Rule> rule = Combinators
 			.combine(Arbitraries.integers().between(0, 5), Arbitraries.integers().between(0, NAMES.size() - 1),

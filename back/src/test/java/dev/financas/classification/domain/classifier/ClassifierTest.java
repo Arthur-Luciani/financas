@@ -467,16 +467,16 @@ class ClassifierTest {
 	}
 
 	@Test
-	void aRuleThatOnlyIdentifiesAGenericPayeeIsCaught() {
-		Payee marketplace = new Payee(9L, Set.of(PayeeIdentifier.name("PIX MARKETPLACE")), null, null, false);
-		Classifier c = classifier(List.of(marketplace), List.of());
+	void aPaymentIntermediaryHasItsDefaultAndARuleOnlyByItsName() {
+		Payee marketplace = new Payee(9L, Set.of(PayeeIdentifier.name("PIX MARKETPLACE")), null,
+				plano.hobbies.id(), false);
+		Rule byName = new Rule(1L, 1, true,
+				Rule.Conditions.builder().counterparty(new TextMatch(Op.IS, "Pix Marketplace")).build(),
+				new Rule.Actions(null, plano.restaurantes.id(), false));
 
-		assertThat(c.onlyIdentifiesGeneric(Rule.Conditions.builder().payee(9L).direction(Direction.OUT).build()))
-			.isTrue();
-		assertThat(c.onlyIdentifiesGeneric(
-				Rule.Conditions.builder().counterparty(new TextMatch(Op.IS, "Pix Marketplace")).build())).isTrue();
-		assertThat(c.onlyIdentifiesGeneric(
-				Rule.Conditions.builder().payee(9L).amount(BigDecimal.TEN, BigDecimal.TEN).build())).isFalse();
-		assertThat(c.onlyIdentifiesGeneric(Rule.Conditions.builder().payee(3L).build())).isFalse();
+		assertThat(classifier(List.of(marketplace), List.of()).decide(out("30.00", "PIX Marketplace"))
+			.map(Decision::account)).contains(plano.hobbies);
+		assertThat(classifier(List.of(), List.of(byName)).decide(out("30.00", "PIX Marketplace"))
+			.map(Decision::account)).contains(plano.restaurantes);
 	}
 }

@@ -66,27 +66,16 @@ class RuleFlowTest extends ClassificationFlowTest {
 	}
 
 	@Test
-	void aRuleOnlyForAGenericPayeeIsRefused() {
+	void aRuleOnlyForAPaymentIntermediaryIsAccepted() {
 		long checking = checking("Itaú");
 		long hobbies = category("Hobbies");
 		JsonNode tx = pix(checking, "-80.00", "2026-08-04", "PIX Marketplace");
 
-		var refused = correct(tx.get("id").asLong(), Map.of("scope", "RULE", "accountId", hobbies, "rule",
-				Map.of("byPayee", true)));
+		correct(tx.get("id").asLong(), Map.of("scope", "RULE", "accountId", hobbies, "rule", Map.of("byPayee", true)))
+			.ok();
 
-		assertThat(refused.status()).isEqualTo(400);
-		assertThat(refused.body().get("message").asString())
-			.isEqualTo("Favorecido com nome genérico agrega compras diferentes: acrescente uma condição (valor, descrição…)");
-	}
-
-	@Test
-	void theResolutionSaysWhetherThePayeeIsGeneric() {
-		long checking = checking("Bradesco");
-		JsonNode generic = pix(checking, "-80.00", "2026-08-04", "PIX Marketplace");
-		JsonNode shop = pix(checking, "-30.00", "2026-08-05", "Padaria do Zé");
-
-		assertThat(resolution(generic.get("id").asLong()).get("genericPayee").asBoolean()).isTrue();
-		assertThat(resolution(shop.get("id").asLong()).get("genericPayee").asBoolean()).isFalse();
+		JsonNode next = pix(checking, "-35.00", "2026-08-12", "PIX Marketplace");
+		assertThat(counterAccount(next)).isEqualTo(hobbies);
 	}
 
 	@Test

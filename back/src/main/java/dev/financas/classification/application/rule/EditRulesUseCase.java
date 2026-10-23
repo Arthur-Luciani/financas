@@ -185,8 +185,8 @@ public class EditRulesUseCase {
 	}
 
 	/**
-	 * As validações da regra que dependem do cadastro: as contas e o favorecido existem, a conta dada
-	 * é uma classificação e não está arquivada, e a regra não só identifica um favorecido genérico.
+	 * As validações da regra que dependem do cadastro: as contas e o favorecido existem, e a conta dada
+	 * é uma classificação e não está arquivada.
 	 */
 	public static void check(Rule rule, Classifier classifier) {
 		Long counter = rule.then().counterAccountId();
@@ -207,10 +207,6 @@ public class EditRulesUseCase {
 		Long payeeId = rule.when().payeeId();
 		if (payeeId != null && classifier.payees().byId(payeeId).isEmpty()) {
 			throw new IllegalArgumentException("O favorecido " + payeeId + " não existe");
-		}
-		if (classifier.onlyIdentifiesGeneric(rule.when())) {
-			throw new IllegalArgumentException(
-					"Favorecido com nome genérico agrega compras diferentes: acrescente uma condição (valor, descrição…)");
 		}
 	}
 }

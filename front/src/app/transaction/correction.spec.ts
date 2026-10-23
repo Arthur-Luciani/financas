@@ -30,7 +30,6 @@ function resolution(over: Partial<Resolution> = {}): Resolution {
     extraordinaryRuleId: null,
     followedRuleId: null,
     groupKey: 'payee:PESSOA EXEMPLO',
-    genericPayee: false,
     ...over,
   };
 }
@@ -155,22 +154,6 @@ describe('sidebar de correção', () => {
       const plan = planSave(s, edit(s, { mode: 'only' }));
       expect(plan.correction).toEqual({ scope: 'ONLY_THIS', accountId: FUTEBOL_CATEGORY.id, title: 'Futebol' });
       expect(saveLabel(s, edit(s, { mode: 'only' }))).toBe('Salvar');
-    });
-
-    it('"Sempre para" um favorecido genérico, sem condição: vira só esta, marcada como genérica', () => {
-      const s = subject({}, { genericPayee: true });
-      const d = edit(s, { mode: 'rule', accountId: MERCADO.id });
-      const plan = planSave(s, d);
-      expect(plan).toEqual({ kind: 'only', correction: { scope: 'ONLY_THIS', accountId: MERCADO.id }, note: null, generic: true });
-      expect(saveLabel(s, d)).toBe('Salvar');
-      expect(previewRequest(s, d)).toBeNull();
-    });
-
-    it('"Sempre para" um favorecido genérico, com condição de valor: cria a regra', () => {
-      const s = subject({}, { genericPayee: true });
-      const plan = planSave(s, edit(s, { mode: 'rule', accountId: MERCADO.id, amountOp: 'eq', amountA: '60,00' }));
-      expect(plan.kind).toBe('rule');
-      expect(plan.generic).toBeUndefined();
     });
 
     it('"Só esta" leva a anotação e o extraordinário que mudaram', () => {

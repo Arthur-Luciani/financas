@@ -432,7 +432,7 @@ export class ReviewPage {
       title: title ?? null,
       amount: amountOf(item.transaction),
       reported: facts(item.transaction)[0]?.counterparty?.name ?? null,
-      generic: !item.remember && this.canRemember(),
+      person: !item.remember && this.canRemember(),
       extraordinary,
       others: result.leftTheQueue.length,
     });

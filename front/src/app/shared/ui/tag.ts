@@ -2,7 +2,7 @@ import { Component, input } from '@angular/core';
 
 /**
  * Etiqueta curta. Os tons dizem o que ela e, igual em toda tela:
- * - `neutral`: informacao ("genérico", "sou eu", "2 regras", tipo da acao)
+ * - `neutral`: informacao ("sou eu", "2 regras", tipo da acao)
  * - `category`: a categoria de uma transacao
  * - `accent`: acao do usuario, conferido ("Revisão", "Tudo em dia ✓")
  * - `ok`: deu certo, entrada ("Saldos conferidos ✓", "Entrada")

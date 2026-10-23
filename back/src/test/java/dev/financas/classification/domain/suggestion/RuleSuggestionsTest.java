@@ -149,7 +149,7 @@ class RuleSuggestionsTest {
 	}
 
 	@Test
-	void genericSelfAndAppClassifiedDoNotSuggest() {
+	void selfAndAppClassifiedDoNotSuggest() {
 		Payee eu = new Payee(1L, Set.of(PayeeIdentifier.name("JOAQUIM")), null, null, true);
 		Transaction self1 = manual("-10.00", "Joaquim", plano.poupanca);
 		Transaction self2 = manual("-20.00", "Joaquim", plano.poupanca);
@@ -157,14 +157,18 @@ class RuleSuggestionsTest {
 		assertThat(RuleSuggestions.forTransaction(self3, List.of(self1, self2, self3), classifier(eu), Set.of()))
 			.isEmpty();
 
-		Transaction m1 = manual("-10.00", "Pix Marketplace", plano.hobbies);
-		Transaction m2 = manual("-20.00", "Pix Marketplace", plano.hobbies);
-		Transaction m3 = pix(plano.corrente, "-30.00", "Pix Marketplace");
-		assertThat(RuleSuggestions.forTransaction(m3, List.of(m1, m2, m3), classifier(), Set.of())).isEmpty();
-
 		Transaction byRule = pix(plano.corrente, "-30.00", "Primor").classify(plano.restaurantes,
 				ClassificationSource.RULE);
 		assertThat(RuleSuggestions.forTransaction(byRule, List.of(byRule), classifier(), Set.of())).isEmpty();
+	}
+
+	@Test
+	void aPaymentIntermediarySuggestsLikeAnyPayee() {
+		Transaction m1 = manual("-10.00", "Pix Marketplace", plano.hobbies);
+		Transaction m2 = manual("-20.00", "Pix Marketplace", plano.hobbies);
+		Transaction m3 = pix(plano.corrente, "-30.00", "Pix Marketplace");
+
+		assertThat(RuleSuggestions.forTransaction(m3, List.of(m1, m2, m3), classifier(), Set.of())).isNotEmpty();
 	}
 
 	@Test

@@ -72,7 +72,7 @@
           } @if (item.statusPending) {
           <app-tag tone="pending" size="large">Pendente no banco</app-tag>
           } @if (!item.remember && canRemember()) {
-          <app-tag tone="outline" size="large">Pessoa ou nome genérico</app-tag>
+          <app-tag tone="outline" size="large">Parece uma pessoa</app-tag>
           }
         </div>
       </div>
@@ -125,9 +125,9 @@
         @if (rememberMode() === 'payee') { Vou lembrar: nos próximos meses, {{ item.payeeName ?? item.name }} já vem classificado. @if
         (titleEdited()) { O favorecido passa a ter este nome. } } @else if (rememberMode() === 'amount') { Vou lembrar só quando for {{
         brl(amountOf(item.transaction)) }} para {{ item.payeeName ?? item.name }}{{ titleEdited() ? ', com este nome' : '' }}; outros
-        valores continuam vindo para a revisão. } @else if (!item.remember && canRemember()) { Parece uma pessoa ou um nome genérico:
-        classifico só este item. O nome vale só para ele. } @else { Só este item, sem lembrar. O nome vale só para ele. } Fora da rotina =
-        gasto grande e pontual, que sai do dia a dia.
+        valores continuam vindo para a revisão. } @else if (!item.remember && canRemember()) { Parece uma pessoa: classifico só este item. O
+        nome vale só para ele. } @else { Só este item, sem lembrar. O nome vale só para ele. } Fora da rotina = gasto grande e pontual, que
+        sai do dia a dia.
       </div>
     </div>
   </div>
