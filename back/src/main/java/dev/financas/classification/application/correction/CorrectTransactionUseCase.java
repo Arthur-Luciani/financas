@@ -49,7 +49,8 @@ import dev.financas.ledger.domain.transaction.Transaction;
  * <li>{@link Scope#ONLY_THIS}: a conta (como {@code MANUAL}), o nome, a anotação e o extraordinário
  * valem só para esta.</li>
  * <li>{@link Scope#PAYEE} ("lembrar para Fulano"): a conta vira a conta padrão do favorecido
- * (cadastrado agora, se preciso) e o nome digitado vira o apelido.</li>
+ * (cadastrado agora, se preciso) e o nome digitado vira o apelido; o extraordinário vale só para esta,
+ * que fica como escolha manual na conta padrão.</li>
  * <li>{@link Scope#AMOUNT} ("lembrar quando for R$ X"): uma regra de valor exato para o favorecido, no
  * topo, com a conta, o nome e o extraordinário.</li>
  * <li>{@link Scope#RULE}: a regra da sidebar, com as condições dadas; edita no lugar a regra que a
@@ -221,13 +222,21 @@ public class CorrectTransactionUseCase {
 				return transactions.save(next);
 			}
 			case PAYEE -> {
-				if (Boolean.TRUE.equals(command.extraordinary())) {
-					throw new IllegalArgumentException(
-							"\"Sempre para\" o favorecido não marca fora da rotina: acrescente uma condição ou use \"Só esta\"");
+				boolean outOfRoutine = Boolean.TRUE.equals(command.extraordinary());
+				Payee changed = payeeDefault(tx, command, editPayees.ensureFor(tx));
+				if (outOfRoutine && changed.defaultAccountId() == null) {
+					throw new IllegalArgumentException("Escolha a categoria para marcar como fora da rotina");
 				}
-				Payee payee = editPayees.save(payeeDefault(tx, command, editPayees.ensureFor(tx)));
-				recorder.describe("Sempre para " + payee.label() + describeAccount(classifier, command.accountId()));
-				return transactions.save(following(command.title() != null, suspense).apply(tx));
+				Payee payee = editPayees.save(changed);
+				Transaction next = following(command.title() != null, suspense).apply(tx);
+				if (outOfRoutine) {
+					// o favorecido lembra a categoria; o fora da rotina é só desta, que vira escolha manual
+					next = next.classify(accounts.findExisting(payee.defaultAccountId()), ClassificationSource.MANUAL)
+						.withExtraordinary(true);
+				}
+				recorder.describe("Sempre para " + payee.label() + describeAccount(classifier, command.accountId())
+						+ (outOfRoutine ? " · esta fora da rotina" : ""));
+				return transactions.save(next);
 			}
 			case AMOUNT, RULE -> {
 				Optional<Rule> followed = command.scope() == Scope.RULE ? classifier.followedRule(tx) : Optional.empty();

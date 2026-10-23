@@ -136,7 +136,19 @@ Issue [#261](https://github.com/Arthur-Luciani/financas/issues/261) (`bug`).
 
 ### Handoff
 
-_A preencher no PR da etapa._
+- **Feito:** `CorrectTransactionUseCase`, caso `PAYEE`, aceita `extraordinary: true`: grava a conta padrão
+  do favorecido e marca esta como `MANUAL` na conta padrão, fora da rotina; as pendentes iguais saem da
+  fila pelo favorecido, sem a marca. O resumo do lote termina em "· esta fora da rotina". O aviso da
+  revisão (`reviewNotice`) ganhou `extraordinary` e diz "Fora da rotina só esta." no `PAYEE`. Teste de
+  fluxo em `ReviewFlowTest`; a recusa saiu do `CorrectionFlowTest`.
+- **Decisões:** a sidebar não manda `PAYEE` com `extraordinary` (o "Sempre para" sem condição recusa o
+  fora da rotina na própria tela), então a mudança só alcança a revisão. Sem conta pedida nem padrão, a
+  recusa é a do `ONLY_THIS` ("Escolha a categoria para marcar como fora da rotina").
+- **Pegadinha:** a etapa 4 muda o Lembrar para "Só esta / Sempre para"; o fora da rotina com "Sempre
+  para" continua só desta (manual), e o aviso precisa continuar dizendo isso.
+- **Pendências:** o aviso de "lembrar pelo valor" não dizia "ficam fora da rotina" → resolvida aqui
+  (#264, `reviewNotice`); o aviso da revisão colava o detalhe no título, sem espaço → resolvida aqui (#266,
+  `review-page.css`).
 
 ## 2. A escolha num passo só
 
