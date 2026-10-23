@@ -91,6 +91,8 @@ Dependências entre contextos: `ledger` não depende de ninguém; `classificatio
 - Componente de record que a API devolve ou recebe e que pode ser nulo leva `@org.jspecify.annotations.Nullable`
   (ADR-0032): é dele que o contrato e os tipos do front tiram a nulidade. Mudou uma view → `contrato/openapi.json`
   e `schema.d.ts` regenerados no mesmo PR (veja Comandos).
+  O `NullableDaApiTest` reprova o build se um record que um controller devolve ou recebe recebe `null` (literal, `?:`, `.orElse(null)` ou variável local que recebeu um deles num `new`) num componente sem `@Nullable`;
+  não pega o `null` que chega por parâmetro, campo ou chamada, então a revisão continua olhando as views novas.
 - Mudança de schema = migração Flyway nova em `db/cofre`. Migração publicada não é editada.
 - Constantes de domínio (classes de conta, contas de sistema, meios) definidas uma vez.
 - Mensagens ao usuário em português do Brasil, com acentuação correta. Código, identificadores e
