@@ -3090,10 +3090,18 @@
         "type" : "object",
         "properties" : {
           "rule" : {
-            "$ref" : "#/components/schemas/dev.financas.classification.web.rule.RuleRequest"
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/dev.financas.classification.web.rule.RuleRequest"
+            }, {
+              "type" : "null"
+            } ]
           },
           "delete" : {
-            "type" : "boolean"
+            "oneOf" : [ {
+              "type" : "boolean"
+            }, {
+              "type" : "null"
+            } ]
           }
         },
         "required" : [ "delete", "rule" ]
