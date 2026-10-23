@@ -48,8 +48,9 @@ muda:
    ou desligar uma regra deixa as transações onde estão (hoje voltam para a fila). Quem decide o alcance é o
    estado da transação (pendente ou não), não uma data; a regra e o favorecido passam a guardar quando foram
    criados e mudados, só para mostrar e conferir.
-4. **Marca de revisão.** A transação guarda o lote da revisão que a tirou da fila, o mesmo em todas as que
-   saíram juntas numa decisão. Com ela, a revisão mostra o mês inteiro ("A revisar" e "Revisadas") e diz
+4. **Marca de revisão.** Cada transação que sai da fila guarda o lote da revisão que a tirou, o mesmo em
+   todas as que saíram juntas numa decisão. A marca é rastreada pelo histórico; onde ela mora (um campo da
+   transação no Livro ou uma tabela da Classificação) se decide na etapa que a cria. Com ela, a revisão mostra o mês inteiro ("A revisar" e "Revisadas") e diz
    como cada revisada ficou: manual é "só esta", categoria padrão é "sempre para …", mesmo lote de outra é
    "saiu junto com a de …". O desfazer apaga a marca junto com a fotografia da transação (ADR-0016).
 5. **Mudar uma decisão da revisão na própria revisão.** Um pedido próprio recebe a revisada, a categoria
@@ -66,7 +67,7 @@ muda:
 - **Uma data "vale a partir de" na regra:** deixaria de fora a pendente antiga que chega atrasada da fonte,
   justamente o caso que a regra deveria pegar. O estado da transação separa melhor o que pode mudar.
 - **Deduzir quem passou pela revisão pelo histórico de lotes:** sem migração, mas caro e frágil com o
-  desfazer; a marca na transação é uma linha e se desfaz sozinha.
+  desfazer; a marca é uma linha e se desfaz com o lote.
 - **Unificar categoria padrão e regra num motor só, por especificidade:** resolve os vazamentos entre os
   dois mecanismos, mas é uma migração grande. Com o Lembrar gravando só a categoria padrão e as regras só
   na sidebar, os dois ficam separados na tela, e a unificação pode esperar.
