@@ -200,6 +200,7 @@ describe('o que o Cofre aprendeu, em frases', () => {
       amount: 55,
       reported: 'PIX PESSOA A',
       generic: false,
+      extraordinary: false,
       others: 0,
     };
 
@@ -208,6 +209,14 @@ describe('o que o Cofre aprendeu, em frases', () => {
         title: 'Aprendi: as próximas de Pessoa A são Hobbies › Futebol.',
         detail: 'Mudei também 2 que já estavam aqui.',
       });
+    });
+
+    it('lembrar para o favorecido com fora da rotina: o fora da rotina é só desta', () => {
+      expect(reviewNotice({ ...base, scope: 'PAYEE', extraordinary: true, others: 2 })).toEqual({
+        title: 'Aprendi: as próximas de Pessoa A são Hobbies › Futebol.',
+        detail: 'Fora da rotina só esta. Mudei também 2 que já estavam aqui.',
+      });
+      expect(reviewNotice({ ...base, scope: 'PAYEE', extraordinary: true }).detail).toBe('Fora da rotina só esta.');
     });
 
     it('nome apagado ao lembrar para o favorecido: as próximas ficam com o nome informado', () => {

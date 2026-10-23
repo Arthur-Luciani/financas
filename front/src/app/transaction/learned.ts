@@ -91,6 +91,7 @@ export function saveNotice(
  * @param amount  o valor da transação, sem sinal (o "lembrar pelo valor")
  * @param reported o nome informado pelo banco (as próximas ficam com ele quando o nome do favorecido sai)
  * @param generic o favorecido não se lembra (pessoa ou nome genérico)
+ * @param extraordinary marcada fora da rotina; ao lembrar para o favorecido, vale só para esta
  * @param others  as iguais que saíram da fila junto
  */
 export function reviewNotice(r: {
@@ -102,6 +103,7 @@ export function reviewNotice(r: {
   amount: number;
   reported: string | null;
   generic: boolean;
+  extraordinary: boolean;
   others: number;
 }): { title: string; detail: string } {
   if (r.scope === 'ONLY_THIS') {
@@ -111,7 +113,7 @@ export function reviewNotice(r: {
   const title = payeeTitle(r.scope === 'PAYEE', r.title, r.payee, r.reported);
   return {
     title: `Aprendi: ${lesson(r.payee, conditions, lessonResult(r.account, title, false))}.`,
-    detail: alsoChanged(r.others),
+    detail: [r.scope === 'PAYEE' && r.extraordinary && 'Fora da rotina só esta.', alsoChanged(r.others)].filter((part) => !!part).join(' '),
   };
 }
 

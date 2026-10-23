@@ -2,6 +2,7 @@ package dev.financas.classification.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
@@ -44,6 +45,41 @@ class ReviewFlowTest extends ClassificationFlowTest {
 		assertThat(pending(transaction(first.get("id").asLong()))).isTrue();
 		assertThat(payees()).noneMatch(p -> !p.get("id").isNull());
 		assertThat(resolution(first.get("id").asLong()).get("name").asString()).isEqualTo("Primor Supermerca");
+	}
+
+	@Test
+	void outOfRoutineWhileRememberingForThePayeeMarksOnlyThisOne() {
+		long checking = checking("Bradesco");
+		long gifts = category("Presentes");
+		JsonNode first = pix(checking, "-350.00", "2026-07-03", "Loja de Brinquedos");
+		JsonNode second = pix(checking, "-40.00", "2026-07-10", "Loja de Brinquedos");
+		JsonNode third = pix(checking, "-25.00", "2026-07-20", "Loja de Brinquedos");
+
+		JsonNode decision = review(first.get("id").asLong(),
+				Map.of("scope", "PAYEE", "accountId", gifts, "extraordinary", true)).ok();
+
+		JsonNode tx = decision.get("transaction");
+		assertThat(counterAccount(tx)).isEqualTo(gifts);
+		assertThat(tx.get("source").asString()).isEqualTo("MANUAL");
+		assertThat(tx.get("extraordinary").asBoolean()).isTrue();
+		assertThat(decision.get("leftTheQueue")).extracting(JsonNode::asLong)
+			.containsExactly(second.get("id").asLong(), third.get("id").asLong());
+		assertThat(List.of(transaction(second.get("id").asLong()), transaction(third.get("id").asLong())))
+			.allSatisfy(other -> {
+				assertThat(counterAccount(other)).isEqualTo(gifts);
+				assertThat(other.get("source").asString()).isEqualTo("RULE");
+				assertThat(other.get("extraordinary").asBoolean()).isFalse();
+			});
+		assertThat(payees()).filteredOn(p -> p.get("defaultAccountId").asLong() == gifts).hasSize(1);
+		assertThat(api().get("/api/history?limit=1").ok().get("batches").get(0).get("summary").asString())
+			.endsWith("· esta fora da rotina");
+
+		undo(decision.get("batchId").asLong()).ok();
+
+		assertThat(List.of(first, second, third))
+			.allSatisfy(t -> assertThat(pending(transaction(t.get("id").asLong()))).isTrue());
+		assertThat(transaction(first.get("id").asLong()).get("extraordinary").asBoolean()).isFalse();
+		assertThat(payees()).noneMatch(p -> p.get("defaultAccountId").asLong() == gifts);
 	}
 
 	@Test
