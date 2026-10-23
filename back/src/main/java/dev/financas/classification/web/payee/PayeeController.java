@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -44,7 +45,7 @@ class PayeeController {
 	}
 
 	/** @param defaultAccountId em "sou eu", a conta sua das saídas (nula = "Contas próprias não acompanhadas") */
-	record PayeeView(long id, String name, String nickname, Long defaultAccountId, boolean self, boolean generic,
+	record PayeeView(long id, String name, @Nullable String nickname, @Nullable Long defaultAccountId, boolean self, boolean generic,
 			List<PayeeIdentifier> identifiers) {
 
 		static PayeeView of(Payee p) {
@@ -54,12 +55,12 @@ class PayeeController {
 	}
 
 	/** @param id nulo = nome visto ainda sem cadastro */
-	record PayeeEntry(Long id, String name, String nickname, Long defaultAccountId, boolean self, boolean generic,
-			List<PayeeIdentifier> identifiers, int transactionCount, BigDecimal total, LocalDate lastDate,
+	record PayeeEntry(@Nullable Long id, String name, @Nullable String nickname, @Nullable Long defaultAccountId, boolean self, boolean generic,
+			List<PayeeIdentifier> identifiers, int transactionCount, BigDecimal total, @Nullable LocalDate lastDate,
 			List<ListPayeesUseCase.MergeSuggestion> mergeSuggestions, List<Long> ruleIds, List<Long> factAccountIds) {
 	}
 
-	record PayeeChange(PayeeView payee, Long batchId) {
+	record PayeeChange(PayeeView payee, @Nullable Long batchId) {
 
 		static PayeeChange of(Recorded<Payee> recorded) {
 			return new PayeeChange(PayeeView.of(recorded.value()), recorded.batchId());
@@ -96,7 +97,7 @@ class PayeeController {
 		return standardize.preview();
 	}
 
-	record Standardized(int count, Long batchId) {
+	record Standardized(int count, @Nullable Long batchId) {
 	}
 
 	/** Grava os apelidos da prévia num lote só; sem nada a padronizar, {@code batchId} é nulo. */

@@ -8,6 +8,7 @@ import dev.financas.classification.application.Labels;
 import dev.financas.classification.domain.classifier.Classifier;
 import dev.financas.classification.domain.preview.RulePreview;
 import dev.financas.ledger.domain.transaction.Transaction;
+import org.jspecify.annotations.Nullable;
 
 /**
  * A prévia de uma mudança no cadastro (ADR-0012, item 5) pronta para a tela: as regras em prosa e as
@@ -16,7 +17,7 @@ import dev.financas.ledger.domain.transaction.Transaction;
  * @param draftId    a regra simulada ({@code -1} se nova); nulo ao excluir ou mexer só no favorecido
  * @param matchCount quantas transações a regra casa (mudem ou não)
  */
-public record PreviewReport(Long draftId, List<Change> changes, List<RuleCount> takenFrom,
+public record PreviewReport(@Nullable Long draftId, List<Change> changes, List<RuleCount> takenFrom,
 		List<RuleCount> shadowedBy, List<Manual> manual, int matchCount) {
 
 	/**
@@ -26,7 +27,7 @@ public record PreviewReport(Long draftId, List<Change> changes, List<RuleCount> 
 	 * @param pendingAfter volta para a revisão
 	 */
 	public record Change(long transactionId, LocalDate date, BigDecimal amount, String nameBefore, String nameAfter,
-			Long accountBefore, Long accountAfter, boolean extraordinaryBefore, boolean extraordinaryAfter,
+			@Nullable Long accountBefore, @Nullable Long accountAfter, boolean extraordinaryBefore, boolean extraordinaryAfter,
 			boolean pendingAfter) {
 	}
 
@@ -34,7 +35,7 @@ public record PreviewReport(Long draftId, List<Change> changes, List<RuleCount> 
 	}
 
 	/** Uma manual que a regra casa (pode passar a segui-la). */
-	public record Manual(long transactionId, LocalDate date, BigDecimal amount, String name, Long accountId) {
+	public record Manual(long transactionId, LocalDate date, BigDecimal amount, String name, @Nullable Long accountId) {
 	}
 
 	/**

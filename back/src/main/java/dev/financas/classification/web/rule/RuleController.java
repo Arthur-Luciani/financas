@@ -3,6 +3,7 @@ package dev.financas.classification.web.rule;
 import java.time.YearMonth;
 import java.util.List;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -47,17 +48,17 @@ class RuleController {
 	 * @param followCount quantas transações seguem a regra
 	 * @param lastMonth   o último mês em que alguma a seguiu
 	 */
-	record RuleEntry(RuleView rule, String label, int followCount, YearMonth lastMonth) {
+	record RuleEntry(RuleView rule, String label, int followCount, @Nullable YearMonth lastMonth) {
 	}
 
-	record RuleChange(RuleView rule, Long batchId) {
+	record RuleChange(RuleView rule, @Nullable Long batchId) {
 
 		static RuleChange of(Recorded<Rule> recorded) {
 			return new RuleChange(RuleView.of(recorded.value()), recorded.batchId());
 		}
 	}
 
-	record BatchOnly(Long batchId) {
+	record BatchOnly(@Nullable Long batchId) {
 	}
 
 	record OrderRequest(List<Long> ids) {

@@ -33,7 +33,7 @@ ADR novo: o próximo número, o cabeçalho com o status, e esta tabela atualizad
 | [0017](0017-classificacao-no-livro.md) | A classificação no Livro | Aceito |
 | [0018](0018-fontes-pluggy-sob-demanda.md) | Fontes: o Pluggy sob demanda, conciliação por janela | Substituído em parte por ADR-0021 |
 | [0019](0019-leituras-sobre-o-livro.md) | Leituras sobre o Livro: cobertura, médias e o que fica de fora | Aceito |
-| [0020](0020-front-no-app-novo.md) | O front passa a ser do app novo | Aceito |
+| [0020](0020-front-no-app-novo.md) | O front passa a ser do app novo | Substituído em parte por ADR-0032 |
 | [0021](0021-inicio-do-historico.md) | Início do histórico escolhido pelo usuário | Aceito |
 | [0022](0022-corte-e-migracao-do-app-antigo.md) | Corte para o Cofre e migração do cadastro do app antigo | Aceito |
 | [0023](0023-cofre-no-celular-pwa-pelo-tailscale.md) | O Cofre no celular: PWA pelo Tailscale, sem login | Proposto |
@@ -45,3 +45,4 @@ ADR novo: o próximo número, o cabeçalho com o status, e esta tabela atualizad
 | [0029](0029-inicio-so-com-a-conta.md) | O Início mostra só a conta | Aceito |
 | [0030](0030-nomes-do-banco-em-caixa-normal.md) | Nomes que o banco manda em maiúsculas: escrita única, apelido gravado com prévia | Aceito |
 | [0031](0031-agente-da-madrugada.md) | O agente da madrugada: issues do milestone viram PR em rascunho | Aceito |
+| [0032](0032-contrato-gerado-do-openapi.md) | O contrato da API nasce do back: OpenAPI gerado e tipos do front gerados dele | Aceito |

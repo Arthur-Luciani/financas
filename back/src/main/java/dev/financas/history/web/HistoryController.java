@@ -2,6 +2,7 @@ package dev.financas.history.web;
 
 import java.util.List;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -43,10 +44,10 @@ class HistoryController {
 	 * @param newest o lote mais novo considerado: passá-lo como {@code upTo} nas páginas seguintes fixa o conjunto
 	 * @param batches a página, do mais novo para o mais velho
 	 */
-	record HistoryResponse(int total, Long newest, List<BatchView> batches) {
+	record HistoryResponse(int total, @Nullable Long newest, List<BatchView> batches) {
 	}
 
 	/** @param batchId o lote do desfazer (desfazê-lo é refazer); nulo se nada mudou */
-	record UndoResponse(Long batchId) {
+	record UndoResponse(@Nullable Long batchId) {
 	}
 }

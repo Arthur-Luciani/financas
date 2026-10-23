@@ -3,6 +3,7 @@ package dev.financas.boot.web.update;
 import java.time.Instant;
 import java.util.List;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -70,8 +71,8 @@ class UpdateController {
 	 * @param checkedAt quando as releases foram consultadas; {@code null} se nunca (ou desligado)
 	 * @param dataDir   a pasta dos dados do Cofre que está rodando
 	 */
-	record UpdateView(String current, String available, List<NotesView> notes, Check check, State state,
-			String reason, ResultView last, String tokenFile, Instant checkedAt, String dataDir) {
+	record UpdateView(String current, @Nullable String available, List<NotesView> notes, Check check, State state,
+			@Nullable String reason, @Nullable ResultView last, String tokenFile, @Nullable Instant checkedAt, String dataDir) {
 
 		static UpdateView of(UpdateStatus status) {
 			return new UpdateView(status.current(), status.offer().map(offer -> offer.version().toString()).orElse(null),
@@ -89,7 +90,7 @@ class UpdateController {
 		}
 	}
 
-	record ResultView(boolean succeeded, String version, String reason, Instant finishedAt) {
+	record ResultView(boolean succeeded, String version, @Nullable String reason, Instant finishedAt) {
 
 		static ResultView of(UpdateResult result) {
 			return new ResultView(result.succeeded(), result.version().toString(), result.reason().orElse(null),

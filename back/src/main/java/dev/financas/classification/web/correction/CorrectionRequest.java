@@ -8,6 +8,7 @@ import dev.financas.classification.application.correction.CorrectTransactionUseC
 import dev.financas.classification.application.correction.CorrectTransactionUseCase.Scope;
 import dev.financas.classification.domain.rule.TextMatch;
 import dev.financas.ledger.domain.transaction.Channel;
+import org.jspecify.annotations.Nullable;
 
 /**
  * A correção de uma transação como a API recebe (a sidebar, a revisão e a sugestão aceita).
@@ -17,8 +18,8 @@ import dev.financas.ledger.domain.transaction.Channel;
  * @param title     o nome; ausente = não mexe; vazio tira
  * @param rule      as condições, em {@code RULE}
  */
-public record CorrectionRequest(Scope scope, Long accountId, String title, String note, Boolean extraordinary,
-		RuleRequest rule, Set<Long> adopt, Long aboveRuleId) {
+public record CorrectionRequest(@Nullable Scope scope, @Nullable Long accountId, @Nullable String title, @Nullable String note, @Nullable Boolean extraordinary,
+		@Nullable RuleRequest rule, @Nullable Set<Long> adopt, @Nullable Long aboveRuleId) {
 
 	/**
 	 * As condições da regra; a direção é sempre a da transação.
@@ -26,9 +27,9 @@ public record CorrectionRequest(Scope scope, Long accountId, String title, Strin
 	 * @param byPayee     a condição é "o favorecido desta transação"
 	 * @param sameAccount só na conta desta transação
 	 */
-	public record RuleRequest(Boolean byPayee, TextMatch.Op counterpartyOp, String counterpartyText,
-			TextMatch.Op descriptionOp, String descriptionText, Set<Channel> channels, BigDecimal amountMin,
-			BigDecimal amountMax, Integer dayMin, Integer dayMax, Boolean sameAccount, String document) {
+	public record RuleRequest(Boolean byPayee, TextMatch.@Nullable Op counterpartyOp, @Nullable String counterpartyText,
+			TextMatch.@Nullable Op descriptionOp, @Nullable String descriptionText, @Nullable Set<Channel> channels, @Nullable BigDecimal amountMin,
+			@Nullable BigDecimal amountMax, @Nullable Integer dayMin, @Nullable Integer dayMax, Boolean sameAccount, @Nullable String document) {
 	}
 
 	public Command toCommand(long transactionId) {

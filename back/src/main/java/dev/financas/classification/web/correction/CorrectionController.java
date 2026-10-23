@@ -3,6 +3,7 @@ package dev.financas.classification.web.correction;
 import java.time.YearMonth;
 import java.util.List;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -42,8 +43,8 @@ class CorrectionController {
 	 * @param followedRuleId a regra que a correção edita ("Regra" na sidebar)
 	 * @param genericPayee   o favorecido é genérico: o padrão dele não guarda categoria
 	 */
-	record ResolutionView(long transactionId, Long payeeId, String payeeName, String name, String nameSource,
-			Long nameRuleId, Long accountRuleId, Long extraordinaryRuleId, Long followedRuleId, String groupKey,
+	record ResolutionView(long transactionId, @Nullable Long payeeId, @Nullable String payeeName, String name, String nameSource,
+			@Nullable Long nameRuleId, @Nullable Long accountRuleId, @Nullable Long extraordinaryRuleId, @Nullable Long followedRuleId, @Nullable String groupKey,
 			boolean genericPayee) {
 
 		static ResolutionView of(GetResolutionUseCase.View v) {
@@ -54,7 +55,7 @@ class CorrectionController {
 		}
 	}
 
-	record CorrectionResponse(TransactionView transaction, ResolutionView resolution, Long batchId) {
+	record CorrectionResponse(TransactionView transaction, ResolutionView resolution, @Nullable Long batchId) {
 	}
 
 	/**
@@ -63,13 +64,13 @@ class CorrectionController {
 	 * @param statusPending ainda não efetivada na fonte
 	 * @param remember      o padrão do "lembrar"
 	 */
-	record ReviewItem(TransactionView transaction, String name, String payeeName, boolean statusPending,
+	record ReviewItem(TransactionView transaction, String name, @Nullable String payeeName, boolean statusPending,
 			boolean remember) {
 	}
 
 	/** @param leftTheQueue as outras pendentes que saíram da fila junto */
 	record ReviewResponse(TransactionView transaction, ResolutionView resolution, List<Long> leftTheQueue,
-			Long batchId) {
+			@Nullable Long batchId) {
 	}
 
 	@GetMapping("/api/transactions/{id}/resolution")

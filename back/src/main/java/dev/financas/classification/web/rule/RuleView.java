@@ -7,6 +7,7 @@ import dev.financas.classification.domain.rule.Direction;
 import dev.financas.classification.domain.rule.Rule;
 import dev.financas.classification.domain.rule.TextMatch;
 import dev.financas.ledger.domain.transaction.Channel;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Uma regra como a API mostra e recebe: plana, com as condições de texto em operador e texto. Na
@@ -16,10 +17,10 @@ import dev.financas.ledger.domain.transaction.Channel;
  * @param accountId        a conta do lançamento de fato (condição)
  * @param counterAccountId a conta de contrapartida que a regra dá (ação)
  */
-public record RuleView(Long id, Integer priority, Boolean enabled, Long payeeId, TextMatch.Op counterpartyOp,
-		String counterpartyText, TextMatch.Op descriptionOp, String descriptionText, Set<Channel> channels,
-		Direction direction, BigDecimal amountMin, BigDecimal amountMax, Integer dayMin, Integer dayMax,
-		Long accountId, String document, String title, Long counterAccountId, Boolean extraordinary) {
+public record RuleView(@Nullable Long id, @Nullable Integer priority, @Nullable Boolean enabled, @Nullable Long payeeId, TextMatch.@Nullable Op counterpartyOp,
+		@Nullable String counterpartyText, TextMatch.@Nullable Op descriptionOp, @Nullable String descriptionText, @Nullable Set<Channel> channels,
+		@Nullable Direction direction, @Nullable BigDecimal amountMin, @Nullable BigDecimal amountMax, @Nullable Integer dayMin, @Nullable Integer dayMax,
+		@Nullable Long accountId, @Nullable String document, @Nullable String title, @Nullable Long counterAccountId, @Nullable Boolean extraordinary) {
 
 	public static RuleView of(Rule r) {
 		Rule.Conditions w = r.when();

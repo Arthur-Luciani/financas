@@ -17,6 +17,7 @@ import dev.financas.ledger.domain.transaction.Nature;
 import dev.financas.ledger.domain.transaction.PersonType;
 import dev.financas.ledger.domain.transaction.ReportedCounterparty;
 import dev.financas.ledger.domain.transaction.Transaction;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Uma transação na API. Valores no sinal do livro; a conta de cada lançamento vem com a classe, o
@@ -25,8 +26,8 @@ import dev.financas.ledger.domain.transaction.Transaction;
  * @param pending tem lançamento em "A classificar"
  * @param natures as partes da transação e a natureza de cada uma, derivadas das contas
  */
-public record TransactionView(long id, LocalDate date, String title, String note, boolean extraordinary,
-		ClassificationSource source, boolean pending, List<NatureView> natures, List<EntryView> entries) {
+public record TransactionView(long id, LocalDate date, @Nullable String title, @Nullable String note, boolean extraordinary,
+		@Nullable ClassificationSource source, boolean pending, List<NatureView> natures, List<EntryView> entries) {
 
 	public static TransactionView of(Transaction tx) {
 		return new TransactionView(tx.id(), tx.date(), tx.title(), tx.note(), tx.extraordinary(), tx.source(),
@@ -44,8 +45,8 @@ public record TransactionView(long id, LocalDate date, String title, String note
 
 	/** Um lançamento; meio, descrição e contraparte só no de fato. */
 	public record EntryView(long id, long accountId, AccountClass accountClass, AccountType accountType,
-			SystemAccount accountSystem, BigDecimal amount, LocalDate postedOn, EntryStatus status, EntryRole role,
-			Channel channel, String description, CounterpartyView counterparty) {
+			@Nullable SystemAccount accountSystem, BigDecimal amount, LocalDate postedOn, EntryStatus status, EntryRole role,
+			@Nullable Channel channel, @Nullable String description, @Nullable CounterpartyView counterparty) {
 
 		static EntryView of(Entry e) {
 			return new EntryView(e.id(), e.account().id(), e.account().klass(), e.account().type(),
@@ -55,8 +56,8 @@ public record TransactionView(long id, LocalDate date, String title, String note
 	}
 
 	/** A contraparte como a fonte informou. */
-	public record CounterpartyView(String name, String document, PersonType personType, String bank, String branch,
-			String accountNumber) {
+	public record CounterpartyView(@Nullable String name, @Nullable String document, @Nullable PersonType personType, @Nullable String bank, @Nullable String branch,
+			@Nullable String accountNumber) {
 
 		static CounterpartyView of(ReportedCounterparty cp) {
 			CounterpartyAccount account = cp.account();
