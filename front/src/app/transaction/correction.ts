@@ -432,7 +432,7 @@ export function saveLabel(s: Subject, d: Draft): string {
   if (!isDirty(s, d)) {
     return 'Nada mudou';
   }
-  if (d.mode === 'only' || savesOnlyThis(s, d)) {
+  if (d.mode === 'only') {
     return 'Salvar';
   }
   const existing = hasCondition(conditionOf(s, d)) ? !!s.rule : s.transaction.source === 'RULE' && !s.rule;
@@ -447,13 +447,6 @@ export interface SavePlan {
   kind: 'only' | 'payee' | 'rule';
   correction: Correction;
   note: string | null;
-  /** "Sempre para" virou "só esta": o favorecido é genérico e não há condição que o complete */
-  generic?: boolean;
-}
-
-/** "Sempre para" um favorecido genérico, sem condição além dele, não tem o que lembrar: vale só desta vez. */
-export function savesOnlyThis(s: Subject, d: Draft): boolean {
-  return d.mode === 'rule' && s.resolution.genericPayee && hasCounterparty(s) && !fixedReason(s) && !hasCondition(conditionOf(s, d));
 }
 
 /**
@@ -467,9 +460,6 @@ export function savesOnlyThis(s: Subject, d: Draft): boolean {
 export function planSave(s: Subject, d: Draft): SavePlan {
   if (d.mode === 'only' || !hasCounterparty(s)) {
     return onlyThis(s, d);
-  }
-  if (savesOnlyThis(s, d)) {
-    return { ...onlyThis(s, d), generic: true };
   }
   const name = d.name.trim();
   const note = noteChanged(s, d) ? d.note.trim() : null;

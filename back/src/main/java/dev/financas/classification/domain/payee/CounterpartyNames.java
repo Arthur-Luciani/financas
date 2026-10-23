@@ -3,23 +3,19 @@ package dev.financas.classification.domain.payee;
 import java.text.Normalizer;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
 import java.util.regex.Pattern;
 
 import dev.financas.ledger.domain.transaction.PersonType;
 
 /**
- * O nome da contraparte: a chave normalizada com que regras e favorecidos comparam nomes, os
- * intermediários de pagamento (genéricos) e a heurística de pessoa × empresa (ADR-0002, ADR-0008).
+ * O nome da contraparte: a chave normalizada com que regras e favorecidos comparam nomes e a
+ * heurística de pessoa × empresa (ADR-0002, ADR-0008).
  */
 public final class CounterpartyNames {
 
 	private static final Pattern DIACRITICS = Pattern.compile("\\p{M}+");
 
 	private static final Pattern NOT_ALNUM = Pattern.compile("[^A-Z0-9]+");
-
-	/** Intermediários que agregam compras diferentes: nunca dá para aprender uma conta. */
-	private static final Set<String> GENERIC = Set.of("PIX MARKETPLACE", "MERCADO PAGO", "PAGSEGURO", "PICPAY");
 
 	/**
 	 * Palavras que indicam empresa. Nomes de Pix vêm cortados pelo banco ("REK PARKING EMPREENDIMENT"),
@@ -52,10 +48,6 @@ public final class CounterpartyNames {
 		String noAccents = DIACRITICS.matcher(Normalizer.normalize(name, Normalizer.Form.NFD)).replaceAll("");
 		String key = NOT_ALNUM.matcher(noAccents.toUpperCase(Locale.ROOT)).replaceAll(" ").strip();
 		return key.isEmpty() ? null : key;
-	}
-
-	public static boolean isGeneric(String key) {
-		return key != null && GENERIC.contains(key);
 	}
 
 	/**

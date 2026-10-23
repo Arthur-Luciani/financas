@@ -1,6 +1,5 @@
 package dev.financas.classification.domain.payee;
 
-import java.util.Collection;
 import java.util.Collections;
 import java.util.Objects;
 import java.util.Set;
@@ -20,7 +19,6 @@ import dev.financas.ledger.domain.transaction.Transaction;
  * <li>A conta padrão é normalmente uma categoria, mas pode ser uma conta sua.</li>
  * <li>"Sou eu": a saída para ele é transferência para a conta dele (sem conta, "Contas próprias não
  * acompanhadas"), que tem de ser uma conta sua.</li>
- * <li>Genérico (intermediário de pagamento): não tem conta padrão, salvo "sou eu".</li>
  * </ul>
  *
  * @param id               nulo enquanto não gravado
@@ -41,10 +39,6 @@ public record Payee(Long id, SortedSet<PayeeIdentifier> identifiers, String nick
 		nickname = nickname == null || nickname.isBlank() ? null : nickname.strip();
 		if (nickname != null && nickname.length() > MAX_NICKNAME_LENGTH) {
 			throw new IllegalArgumentException("Nome com no máximo " + MAX_NICKNAME_LENGTH + " caracteres");
-		}
-		if (!self && defaultAccountId != null && isGeneric(identifiers)) {
-			throw new IllegalArgumentException(
-					"Favorecido com nome genérico agrega compras diferentes: não dá para ter categoria padrão");
 		}
 	}
 
@@ -70,7 +64,7 @@ public record Payee(Long id, SortedSet<PayeeIdentifier> identifiers, String nick
 	/**
 	 * A conta padrão; nula tira. Uma categoria ou uma conta sua (em "sou eu", só conta sua).
 	 *
-	 * @throws IllegalArgumentException se não é uma classificação, ou se o favorecido é genérico
+	 * @throws IllegalArgumentException se não é uma classificação
 	 * @throws IllegalStateException    se a conta está arquivada
 	 */
 	public Payee withDefaultAccount(Account account) {
@@ -97,11 +91,11 @@ public record Payee(Long id, SortedSet<PayeeIdentifier> identifiers, String nick
 		return new Payee(id, identifiers, nickname, null, false);
 	}
 
-	/** Acrescenta um identificador. Se ele é genérico, a conta padrão sai (salvo em "sou eu"). */
+	/** Acrescenta um identificador. */
 	public Payee withIdentifier(PayeeIdentifier identifier) {
 		SortedSet<PayeeIdentifier> all = new TreeSet<>(identifiers);
 		all.add(Objects.requireNonNull(identifier, "identifier must not be null"));
-		return checked(all, nickname, defaultAccountId, self);
+		return new Payee(id, all, nickname, defaultAccountId, self);
 	}
 
 	/** Separa um identificador, que volta a não ter favorecido. */
@@ -133,12 +127,7 @@ public record Payee(Long id, SortedSet<PayeeIdentifier> identifiers, String nick
 		else {
 			account = defaultAccountId != null || other.self != mergedSelf ? defaultAccountId : other.defaultAccountId;
 		}
-		return checked(all, nickname != null ? nickname : other.nickname, account, mergedSelf);
-	}
-
-	/** Algum nome é de intermediário de pagamento (PIX Marketplace)? */
-	public boolean isGeneric() {
-		return isGeneric(identifiers);
+		return new Payee(id, all, nickname != null ? nickname : other.nickname, account, mergedSelf);
 	}
 
 	/** O nome do favorecido na tela: o apelido, senão o primeiro nome, senão o primeiro identificador. */
@@ -151,17 +140,6 @@ public record Payee(Long id, SortedSet<PayeeIdentifier> identifiers, String nick
 			.findFirst()
 			.orElse(identifiers.first())
 			.value();
-	}
-
-	private Payee checked(Collection<PayeeIdentifier> all, String newNickname, Long account, boolean newSelf) {
-		Long kept = !newSelf && isGeneric(all) ? null : account;
-		return new Payee(id, new TreeSet<>(all), newNickname, kept, newSelf);
-	}
-
-	private static boolean isGeneric(Collection<PayeeIdentifier> identifiers) {
-		return identifiers.stream()
-			.anyMatch(identifier -> identifier.kind() == PayeeIdentifier.Kind.NAME
-					&& CounterpartyNames.isGeneric(identifier.value()));
 	}
 
 	private static void requireClassification(Account account) {

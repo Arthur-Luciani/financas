@@ -15,13 +15,11 @@ import { FORM_CHANNELS, RuleForm, isIdle, ruleOf } from './rule-form';
 export interface PayeeOption {
   id: number;
   name: string;
-  /** agrega compras diferentes: precisa de outra condição */
-  generic: boolean;
 }
 
 /** Os favorecidos cadastrados, com o nome que a tela mostra, para a condição "é o cadastrado". */
 export function payeeOptionsOf(list: PayeeEntry[]): PayeeOption[] {
-  return list.filter((p) => p.id !== null).map((p) => ({ id: p.id!, name: p.nickname ?? p.name, generic: p.generic }));
+  return list.filter((p) => p.id !== null).map((p) => ({ id: p.id!, name: p.nickname ?? p.name }));
 }
 
 /** O que foi gravado, para quem abriu o editor oferecer o desfazer e recarregar. */

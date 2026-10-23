@@ -84,7 +84,7 @@ export class TransactionDrawer {
   protected readonly draft = signal<Draft | null>(null);
   /** o que salvar a regra mudaria, com a condição atual (null enquanto carrega) */
   protected readonly preview = signal<Preview | null>(null);
-  /** o back recusou a regra na prévia (genérico sozinho, por exemplo) */
+  /** o back recusou a regra na prévia (conta arquivada, por exemplo) */
   protected readonly previewError = signal<string | null>(null);
   /** manuais que a regra casa e o usuário quer que passem a segui-la */
   protected readonly adopt = signal<ReadonlySet<number>>(new Set());
@@ -168,9 +168,6 @@ export class TransactionDrawer {
 
   /** A transação segue uma regra com condição e não pode ficar sem nenhuma. */
   protected readonly keepsCondition = computed(() => !!this.subject()?.rule);
-
-  /** "Sempre para" um favorecido genérico, sem condição: só vale desta vez, e a tela avisa antes de salvar. */
-  protected readonly genericOnlyThis = computed(() => this.withDraft((s, d) => rules.savesOnlyThis(s, d), false));
 
   /** O cabeçalho da caixa da regra. */
   protected readonly ruleHeading = computed(() => {

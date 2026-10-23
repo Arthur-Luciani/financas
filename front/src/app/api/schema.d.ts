@@ -898,7 +898,6 @@ export interface components {
             nickname: string | null;
             defaultAccountId: number | null;
             self: boolean;
-            generic: boolean;
             identifiers: components["schemas"]["dev.financas.classification.domain.payee.PayeeIdentifier"][];
         };
         "dev.financas.ledger.web.transaction.TransactionController.CounterpartyRequest": {
@@ -1027,7 +1026,6 @@ export interface components {
             extraordinaryRuleId: number | null;
             followedRuleId: number | null;
             groupKey: string | null;
-            genericPayee: boolean;
         };
         "dev.financas.classification.application.rule.PreviewReport": {
             draftId: number | null;
@@ -1406,7 +1404,6 @@ export interface components {
             nickname: string | null;
             defaultAccountId: number | null;
             self: boolean;
-            generic: boolean;
             identifiers: components["schemas"]["dev.financas.classification.domain.payee.PayeeIdentifier"][];
             /** Format: int32 */
             transactionCount: number;

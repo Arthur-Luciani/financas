@@ -51,7 +51,7 @@ public class ListPayeesUseCase {
 	 * @param ruleIds          as regras que têm este favorecido como condição, em ordem
 	 * @param factAccountIds   as contas onde estão as transações dele, que não servem de conta padrão
 	 */
-	public record Entry(Long id, String name, String nickname, Long defaultAccountId, boolean self, boolean generic,
+	public record Entry(Long id, String name, String nickname, Long defaultAccountId, boolean self,
 			List<PayeeIdentifier> identifiers, int transactionCount, BigDecimal total, LocalDate lastDate,
 			List<MergeSuggestion> mergeSuggestions, List<Long> ruleIds, List<Long> factAccountIds) {
 	}
@@ -115,7 +115,7 @@ public class ListPayeesUseCase {
 			Payee payee = draft.payee();
 			if (payee == null) {
 				entries.add(new Entry(null, DisplayNames.of(reportedName(own, draft.key())), null, null, false,
-						CounterpartyNames.isGeneric(draft.key()), List.of(PayeeIdentifier.name(draft.key())),
+						List.of(PayeeIdentifier.name(draft.key())),
 						own.size(), total, last, suggestions, List.of(), factAccountIds));
 			}
 			else {
@@ -125,7 +125,7 @@ public class ListPayeesUseCase {
 					.map(Rule::id)
 					.toList();
 				entries.add(new Entry(payee.id(), payee.label(), payee.nickname(), payee.defaultAccountId(),
-						payee.self(), payee.isGeneric(), List.copyOf(payee.identifiers()), own.size(), total, last,
+						payee.self(), List.copyOf(payee.identifiers()), own.size(), total, last,
 						suggestions, ruleIds, factAccountIds));
 			}
 		}

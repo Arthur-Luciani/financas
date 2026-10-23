@@ -31,7 +31,7 @@
         >
           <option value="" [selected]="f.payeeId === null">escolha…</option>
           @for (p of payees(); track p.id) {
-          <option [value]="p.id" [selected]="p.id === f.payeeId">{{ p.name }}{{ p.generic ? ' (nome genérico)' : '' }}</option>
+          <option [value]="p.id" [selected]="p.id === f.payeeId">{{ p.name }}</option>
           }
         </select>
         } @else if (f.payeeOp !== 'any') {

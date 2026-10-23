@@ -14,7 +14,6 @@ import dev.financas.classification.domain.payee.Payees;
 import dev.financas.classification.domain.rule.Direction;
 import dev.financas.classification.domain.rule.Rule;
 import dev.financas.classification.domain.rule.RuleOrder;
-import dev.financas.classification.domain.rule.TextMatch;
 import dev.financas.ledger.domain.account.Account;
 import dev.financas.ledger.domain.account.AccountClass;
 import dev.financas.ledger.domain.account.SystemAccount;
@@ -271,20 +270,6 @@ public final class Classifier {
 		ReportedCounterparty reported = tx.facts().getFirst().counterparty();
 		String key = reported == null ? null : CounterpartyNames.key(reported.name());
 		return key == null ? null : "key:" + key;
-	}
-
-	/**
-	 * As condições só identificam um favorecido genérico (PIX Marketplace)? É o papel de uma conta
-	 * padrão, que genérico não pode ter (ADR-0002): a regra precisa de outra condição.
-	 */
-	public boolean onlyIdentifiesGeneric(Rule.Conditions when) {
-		if (!when.onlyIdentifiesPayee()) {
-			return false;
-		}
-		boolean genericPayee = payees.byId(when.payeeId()).map(Payee::isGeneric).orElse(false);
-		boolean genericName = when.counterparty() != null && when.counterparty().op() == TextMatch.Op.IS
-				&& CounterpartyNames.isGeneric(when.counterparty().text());
-		return genericPayee || genericName;
 	}
 
 	/**

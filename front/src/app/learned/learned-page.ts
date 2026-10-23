@@ -22,7 +22,6 @@ import { Pagination } from '../shared/ui/pagination';
 import { SearchField } from '../shared/ui/search-field';
 import { Skeleton } from '../shared/ui/skeleton';
 import { Tag } from '../shared/ui/tag';
-import { Tip } from '../shared/ui/tip';
 import { MAX_TITLE_LENGTH } from '../transaction/correction';
 import { LearnedFilter, PayeeTag, groupRules, matchesFilter, matchesQuery, payeeTags } from './learned';
 
@@ -37,7 +36,7 @@ interface Draft {
 interface PayeeRow {
   rules: RuleEntry[];
   tags: PayeeTag[];
-  /** a categoria padrão como a linha mostra, com o "sou eu" e o nome genérico, que não tem */
+  /** a categoria padrão como a linha mostra, com o "sou eu" */
   label: string;
 }
 
@@ -63,7 +62,7 @@ const IDENTIFIER_LABELS: Record<PayeeIdentifier['kind'], string> = {
  */
 @Component({
   selector: 'app-learned-page',
-  imports: [RouterLink, ColumnHead, PageHeader, Pagination, SearchField, Chips, EmptyState, Tag, Tip, Money, Skeleton, RuleList],
+  imports: [RouterLink, ColumnHead, PageHeader, Pagination, SearchField, Chips, EmptyState, Tag, Money, Skeleton, RuleList],
   templateUrl: './learned-page.html',
   styleUrl: './learned-page.css',
 })
@@ -202,7 +201,6 @@ export class LearnedPage {
   private accountLabel(e: PayeeEntry): string {
     const label = this.categoryOf(e);
     if (e.self) return label ? `Sou eu · ${label}` : 'Sou eu';
-    if (e.generic) return 'Cada transação decide';
     return label || 'Sem categoria padrão';
   }
 

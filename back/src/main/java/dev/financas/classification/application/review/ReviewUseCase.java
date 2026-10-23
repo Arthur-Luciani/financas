@@ -11,10 +11,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import dev.financas.classification.application.Reclassifier;
 import dev.financas.classification.application.correction.CorrectTransactionUseCase;
-import dev.financas.classification.domain.classifier.Classifier;
 import dev.financas.classification.domain.classifier.Resolution;
 import dev.financas.classification.domain.payee.CounterpartyNames;
-import dev.financas.classification.domain.payee.Payee;
 import dev.financas.history.application.Recorded;
 import dev.financas.history.domain.ChangeCause;
 import dev.financas.ledger.application.transaction.TransactionRepository;
@@ -47,7 +45,7 @@ public class ReviewUseCase {
 	 * Uma pendente na fila.
 	 *
 	 * @param statusPending algum lançamento ainda não efetivado na fonte (ADR-0014, item 10)
-	 * @param remember      o padrão do "lembrar": estabelecimento sim; pessoa e genérico, não
+	 * @param remember      o padrão do "lembrar": estabelecimento sim; pessoa, não
 	 */
 	public record Item(Transaction transaction, Resolution resolution, boolean statusPending, boolean remember) {
 	}
@@ -66,7 +64,6 @@ public class ReviewUseCase {
 	 * @param month o mês da fila (pela data da operação); nulo = todos
 	 */
 	public List<Item> queue(YearMonth month) {
-		Classifier classifier = reclassifier.classifier();
 		List<Transaction> pending = transactions.findAll()
 			.stream()
 			.filter(Transaction::isPending)
@@ -76,7 +73,7 @@ public class ReviewUseCase {
 		return pending.stream()
 			.map(tx -> new Item(tx, resolutions.get(tx.id()),
 					tx.facts().stream().anyMatch(fact -> fact.status() == EntryStatus.PENDING),
-					remembersByDefault(tx, classifier)))
+					remembersByDefault(tx)))
 			.toList();
 	}
 
@@ -100,13 +97,11 @@ public class ReviewUseCase {
 			.collect(Collectors.toSet());
 	}
 
-	private static boolean remembersByDefault(Transaction tx, Classifier classifier) {
+	private static boolean remembersByDefault(Transaction tx) {
 		ReportedCounterparty reported = tx.facts().getFirst().counterparty();
 		if (tx.facts().size() != 1 || reported == null || CounterpartyNames.key(reported.name()) == null) {
 			return false;
 		}
-		boolean generic = classifier.payeeOf(tx).map(Payee::isGeneric).orElse(false)
-				|| CounterpartyNames.isGeneric(CounterpartyNames.key(reported.name()));
-		return !generic && !CounterpartyNames.isPerson(reported.personType(), reported.name());
+		return !CounterpartyNames.isPerson(reported.personType(), reported.name());
 	}
 }

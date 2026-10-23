@@ -2244,9 +2244,6 @@
           "self" : {
             "type" : "boolean"
           },
-          "generic" : {
-            "type" : "boolean"
-          },
           "identifiers" : {
             "type" : "array",
             "items" : {
@@ -2254,7 +2251,7 @@
             }
           }
         },
-        "required" : [ "defaultAccountId", "generic", "id", "identifiers", "name", "nickname", "self" ]
+        "required" : [ "defaultAccountId", "id", "identifiers", "name", "nickname", "self" ]
       },
       "dev.financas.ledger.web.transaction.TransactionController.CounterpartyRequest" : {
         "type" : "object",
@@ -2901,12 +2898,9 @@
             }, {
               "type" : "null"
             } ]
-          },
-          "genericPayee" : {
-            "type" : "boolean"
           }
         },
-        "required" : [ "accountRuleId", "extraordinaryRuleId", "followedRuleId", "genericPayee", "groupKey", "name", "nameRuleId", "nameSource", "payeeId", "payeeName", "transactionId" ]
+        "required" : [ "accountRuleId", "extraordinaryRuleId", "followedRuleId", "groupKey", "name", "nameRuleId", "nameSource", "payeeId", "payeeName", "transactionId" ]
       },
       "dev.financas.classification.application.rule.PreviewReport" : {
         "type" : "object",
@@ -4415,9 +4409,6 @@
           "self" : {
             "type" : "boolean"
           },
-          "generic" : {
-            "type" : "boolean"
-          },
           "identifiers" : {
             "type" : "array",
             "items" : {
@@ -4460,7 +4451,7 @@
             }
           }
         },
-        "required" : [ "defaultAccountId", "factAccountIds", "generic", "id", "identifiers", "lastDate", "mergeSuggestions", "name", "nickname", "ruleIds", "self", "total", "transactionCount" ]
+        "required" : [ "defaultAccountId", "factAccountIds", "id", "identifiers", "lastDate", "mergeSuggestions", "name", "nickname", "ruleIds", "self", "total", "transactionCount" ]
       },
       "dev.financas.classification.application.payee.StandardizePayeeNamesUseCase.Proposal" : {
         "type" : "object",

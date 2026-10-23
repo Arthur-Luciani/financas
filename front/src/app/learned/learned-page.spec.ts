@@ -55,7 +55,6 @@ function payee(over: Partial<PayeeEntry> & { name: string }): PayeeEntry {
     nickname: null,
     defaultAccountId: null,
     self: false,
-    generic: false,
     identifiers: [{ kind: 'NAME', value: over.name.toUpperCase() }],
     transactionCount: 2,
     total: -50,
@@ -80,7 +79,7 @@ const PAYEES: PayeeEntry[] = [
     transactionCount: 12,
   }),
   payee({ id: 8, name: 'Primor', ruleIds: [3], mergeSuggestions: [{ payeeId: null, name: 'PRIMOR LTDA' }] }),
-  payee({ name: 'PIX MARKETPLACE', generic: true }),
+  payee({ name: 'PIX MARKETPLACE' }),
 ];
 
 const PREVIEW: Preview = { draftId: 1, changes: [], takenFrom: [], shadowedBy: [], manual: [], matchCount: 1 };
@@ -204,7 +203,7 @@ describe('O que o Cofre aprendeu', () => {
     expect(aurora.textContent).toContain('Restaurantes');
     expect(aurora.textContent).toContain('12 transações');
     expect(item('Primor').textContent).toContain('Juntar?');
-    expect(item('PIX MARKETPLACE').textContent).toContain('Nome genérico');
+    expect(item('PIX MARKETPLACE').textContent).toContain('Sem categoria padrão');
   });
 
   it('as regras sem favorecido ficam em "Regras gerais", no topo', async () => {
@@ -296,11 +295,11 @@ describe('O que o Cofre aprendeu', () => {
     expect(link.textContent).toContain('Todas as regras');
   });
 
-  it('os filtros: Sem categoria padrão deixa de fora quem tem e o nome genérico', async () => {
+  it('os filtros: Sem categoria padrão deixa de fora quem tem', async () => {
     await open();
     click(button(el.querySelector('app-chips')!, 'Sem categoria padrão'));
     const names = items().map((i) => i.querySelector('.row .name')!.textContent);
-    expect(names).toEqual(['Primor']);
+    expect(names).toEqual(['Primor', 'PIX MARKETPLACE']);
   });
 
   it('salva o nome, a categoria padrão e o "sou eu"', async () => {
