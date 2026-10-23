@@ -366,11 +366,12 @@ export function naBranchDeAnexos(mexer, { exec = executar, raiz = RAIZ } = {}) {
   }
 }
 
+// REST (`gh api`), nunca `gh repo view` nem `gh pr comment`: usam GraphQL, que as sessões da nuvem não alcançam (403).
 export function publicar(pr, { saida = join(PASTA_TRABALHO, 'saida'), rodape = '', exec = executar, raiz = RAIZ } = {}) {
   const arquivoLegendas = join(saida, 'legendas.json');
   if (!existsSync(arquivoLegendas)) throw falha(`Sem imagens em ${saida}: rode \`capturar\` antes.`);
   const legendas = JSON.parse(readFileSync(arquivoLegendas, 'utf8'));
-  const repositorio = exec('gh', ['repo', 'view', '--json', 'nameWithOwner', '--jq', '.nameWithOwner'], { cwd: raiz }).trim();
+  const repositorio = exec('gh', ['api', 'repos/{owner}/{repo}', '--jq', '.full_name'], { cwd: raiz }).trim();
   const { commit } = naBranchDeAnexos((arvore) => {
     rmSync(join(arvore, String(pr)), { recursive: true, force: true });
     mkdirSync(join(arvore, String(pr)), { recursive: true });
@@ -379,7 +380,7 @@ export function publicar(pr, { saida = join(PASTA_TRABALHO, 'saida'), rodape = '
   }, { exec, raiz });
   const corpo = join(saida, 'comentario.md');
   writeFileSync(corpo, comentario({ repositorio, commit, pr, legendas, rodape }));
-  const url = exec('gh', ['pr', 'comment', String(pr), '--body-file', corpo], { cwd: raiz }).trim();
+  const url = exec('gh', ['api', `repos/{owner}/{repo}/issues/${pr}/comments`, '-F', `body=@${corpo}`, '--jq', '.html_url'], { cwd: raiz }).trim();
   console.log(`Comentário publicado: ${url}`);
   return url;
 }
