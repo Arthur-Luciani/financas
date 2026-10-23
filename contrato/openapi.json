@@ -3684,13 +3684,25 @@
             "type" : "boolean"
           },
           "spent" : {
-            "$ref" : "#/components/schemas/dev.financas.insights.domain.month.Totals"
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/dev.financas.insights.domain.month.Totals"
+            }, {
+              "type" : "null"
+            } ]
           },
           "income" : {
-            "type" : "number"
+            "oneOf" : [ {
+              "type" : "number"
+            }, {
+              "type" : "null"
+            } ]
           },
           "left" : {
-            "type" : "number"
+            "oneOf" : [ {
+              "type" : "number"
+            }, {
+              "type" : "null"
+            } ]
           },
           "pendingCount" : {
             "type" : "integer",

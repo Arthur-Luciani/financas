@@ -1304,9 +1304,9 @@ export interface components {
             /** @enum {string} */
             coverage: "COVERED" | "PARTIAL" | "NONE";
             inProgress: boolean;
-            spent: components["schemas"]["dev.financas.insights.domain.month.Totals"];
-            income: number;
-            left: number;
+            spent: components["schemas"]["dev.financas.insights.domain.month.Totals"] | null;
+            income: number | null;
+            left: number | null;
             /** Format: int32 */
             pendingCount: number;
             /** Format: int32 */
