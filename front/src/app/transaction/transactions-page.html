@@ -7,7 +7,7 @@
 
   <div class="search">
     <app-search-field class="query" placeholder="Buscar nome, descrição, anotação ou valor" [(value)]="query" />
-    <select class="select category-filter" [value]="categoryFilter()" (change)="onCategory($event)">
+    <select class="select category-filter" aria-label="Filtrar por categoria" [value]="categoryFilter()" (change)="onCategory($event)">
       <option value="">Todas as categorias</option>
       <optgroup label="Despesas">
         @for (n of accounts.options().expenses; track n.account.id) {
