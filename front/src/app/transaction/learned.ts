@@ -10,8 +10,8 @@ import { SavePlan, conditionParts } from './correction';
 /** Uma correção que vale só para a transação. */
 export const ONLY_THIS = 'Só desta vez: na próxima eu pergunto de novo.';
 
-/** Só para a transação porque o nome não ensina nada (pessoa ou nome genérico). */
-export const GENERIC_ONLY_THIS = 'Só desta vez: como é uma pessoa ou um nome genérico, na próxima eu pergunto de novo.';
+/** Só para a transação porque o nome não ensina nada (uma pessoa). */
+export const PERSON_ONLY_THIS = 'Só desta vez: como é uma pessoa, na próxima eu pergunto de novo.';
 
 /** O que acontece com as próximas: "são Mercado", "se chamam Futebol", "ficam fora da rotina". */
 export function lessonResult(account: string | null, title: string | null, extraordinary: boolean): string {
@@ -72,7 +72,7 @@ export function saveNotice(
 ): { text: string; detail: string } {
   const c = plan.correction;
   if (plan.kind === 'only') {
-    return { text: 'Feito.', detail: plan.generic ? GENERIC_ONLY_THIS : ONLY_THIS };
+    return { text: 'Feito.', detail: ONLY_THIS };
   }
   const title = payeeTitle(plan.kind === 'payee', c.title, payee, reported);
   const result = lessonResult(account, title, plan.kind === 'rule' && !!c.extraordinary);
@@ -90,7 +90,7 @@ export function saveNotice(
  *
  * @param amount  o valor da transação, sem sinal (o "lembrar pelo valor")
  * @param reported o nome informado pelo banco (as próximas ficam com ele quando o nome do favorecido sai)
- * @param generic o favorecido não se lembra (pessoa ou nome genérico)
+ * @param person  o favorecido não se lembra (uma pessoa)
  * @param extraordinary marcada fora da rotina: a regra de valor a lembra; ao lembrar para o favorecido, vale só para esta
  * @param others  as iguais que saíram da fila junto
  */
@@ -102,12 +102,12 @@ export function reviewNotice(r: {
   title: string | null;
   amount: number;
   reported: string | null;
-  generic: boolean;
+  person: boolean;
   extraordinary: boolean;
   others: number;
 }): { title: string; detail: string } {
   if (r.scope === 'ONLY_THIS') {
-    return { title: `${r.name} → ${r.account}.`, detail: r.generic ? GENERIC_ONLY_THIS : ONLY_THIS };
+    return { title: `${r.name} → ${r.account}.`, detail: r.person ? PERSON_ONLY_THIS : ONLY_THIS };
   }
   const conditions = r.scope === 'AMOUNT' ? [`de ${formatBrl(Math.abs(r.amount))}`] : [];
   const title = payeeTitle(r.scope === 'PAYEE', r.title, r.payee, r.reported);

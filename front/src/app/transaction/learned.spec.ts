@@ -1,6 +1,6 @@
 import { CorrectionRule, Learned, Rule } from '../api/types';
 import {
-  GENERIC_ONLY_THIS,
+  PERSON_ONLY_THIS,
   ONLY_THIS,
   alsoChanged,
   learnedSentence,
@@ -103,9 +103,9 @@ describe('o que o Cofre aprendeu, em frases', () => {
     expect(alsoChanged(3)).toBe('Mudei também 3 que já estavam aqui.');
   });
 
-  it('só desta vez, e o porquê do nome genérico', () => {
+  it('só desta vez, e o porquê da pessoa', () => {
     expect(ONLY_THIS).toBe('Só desta vez: na próxima eu pergunto de novo.');
-    expect(GENERIC_ONLY_THIS).toBe('Só desta vez: como é uma pessoa ou um nome genérico, na próxima eu pergunto de novo.');
+    expect(PERSON_ONLY_THIS).toBe('Só desta vez: como é uma pessoa, na próxima eu pergunto de novo.');
   });
 
   describe('o aviso depois de salvar na sidebar', () => {
@@ -123,11 +123,6 @@ describe('o que o Cofre aprendeu, em frases', () => {
       sameAccount: false,
       document: null,
     };
-
-    it('sempre para um favorecido genérico: só desta vez, com o motivo', () => {
-      const plan = { kind: 'only' as const, correction: { scope: 'ONLY_THIS' as const, accountId: 7 }, note: null, generic: true };
-      expect(saveNotice(plan, 'PIX Marketplace', 'PIX MARKETPLACE', 'Mercado', 0)).toEqual({ text: 'Feito.', detail: GENERIC_ONLY_THIS });
-    });
 
     it('regra: o que aprendi e quantas mudei além desta', () => {
       const plan = { kind: 'rule' as const, correction: { scope: 'RULE' as const, accountId: 6, title: '', rule: byPayee }, note: null };
@@ -199,7 +194,7 @@ describe('o que o Cofre aprendeu, em frases', () => {
       title: null,
       amount: 55,
       reported: 'PIX PESSOA A',
-      generic: false,
+      person: false,
       extraordinary: false,
       others: 0,
     };
@@ -255,11 +250,11 @@ describe('o que o Cofre aprendeu, em frases', () => {
       });
     });
 
-    it('só esta, e o porquê do nome genérico', () => {
+    it('só esta, e o porquê da pessoa', () => {
       expect(reviewNotice({ ...base, scope: 'ONLY_THIS' })).toEqual({ title: 'Pessoa A → Hobbies › Futebol.', detail: ONLY_THIS });
-      expect(reviewNotice({ ...base, scope: 'ONLY_THIS', name: 'PIX MARKETPLACE', account: 'Compras', generic: true })).toEqual({
-        title: 'PIX MARKETPLACE → Compras.',
-        detail: GENERIC_ONLY_THIS,
+      expect(reviewNotice({ ...base, scope: 'ONLY_THIS', person: true })).toEqual({
+        title: 'Pessoa A → Hobbies › Futebol.',
+        detail: PERSON_ONLY_THIS,
       });
     });
   });

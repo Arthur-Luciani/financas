@@ -272,18 +272,6 @@ class RuleTest {
 	}
 
 	@Test
-	void onlyThePayeeSeparatesWhenThereIsNoDescriptionAmountNorDay() {
-		assertThat(Rule.Conditions.builder().payee(BELTRANO).direction(Direction.OUT).channels(Set.of(Channel.PIX))
-			.build()
-			.onlyIdentifiesPayee()).isTrue();
-		assertThat(Rule.Conditions.builder().payee(BELTRANO).amount(BigDecimal.TEN, BigDecimal.TEN).build()
-			.onlyIdentifiesPayee()).isFalse();
-		assertThat(Rule.Conditions.builder().payee(BELTRANO).days(1, 5).build().onlyIdentifiesPayee()).isFalse();
-		assertThat(Rule.Conditions.builder().payee(BELTRANO).description(new TextMatch(Op.CONTAINS, "LUZ")).build()
-			.onlyIdentifiesPayee()).isFalse();
-	}
-
-	@Test
 	void withIdPriorityAndEnabledKeepTheRest() {
 		Rule rule = Rule.exactly(BELTRANO, pix("-55.00", "Beltrano"), "Futebol", esporte.id(), false);
 

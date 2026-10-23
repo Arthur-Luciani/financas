@@ -5,14 +5,11 @@ import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 import org.springframework.stereotype.Component;
 
 import dev.financas.classification.application.Reclassifier;
 import dev.financas.classification.domain.classifier.Classifier;
-import dev.financas.classification.domain.payee.CounterpartyNames;
-import dev.financas.classification.domain.payee.Payee;
 import dev.financas.insights.application.Names;
 import dev.financas.insights.application.coverage.CoverageReader;
 import dev.financas.insights.domain.coverage.MonthCoverage;
@@ -22,7 +19,6 @@ import dev.financas.insights.domain.recurring.RecurringOverview;
 import dev.financas.ledger.application.account.AccountRepository;
 import dev.financas.ledger.application.transaction.TransactionRepository;
 import dev.financas.ledger.domain.Money;
-import dev.financas.ledger.domain.transaction.ReportedCounterparty;
 import dev.financas.ledger.domain.transaction.Transaction;
 
 /**
@@ -73,9 +69,7 @@ public class GetRecurringUseCase {
 		Classifier classifier = reclassifier.classifier();
 		List<RecurringCandidate> candidates = new ArrayList<>();
 		for (Transaction tx : txs) {
-			boolean namedByRule = classifier.matching(tx).stream().anyMatch(rule -> rule.then().title() != null);
-			RecurringCandidate.of(tx, classifier.groupKeyOf(tx), isGeneric(tx, classifier), namedByRule,
-					MonthSummary.nameOf(tx, nameOf))
+			RecurringCandidate.of(tx, classifier.groupKeyOf(tx), MonthSummary.nameOf(tx, nameOf))
 				.ifPresent(candidates::add);
 		}
 		List<Transaction> inReference = txs.stream().filter(tx -> YearMonth.from(tx.date()).equals(reference)).toList();
@@ -98,15 +92,5 @@ public class GetRecurringUseCase {
 			throw new IllegalArgumentException("Informe o grupo");
 		}
 		return groupKey.strip();
-	}
-
-	/** O favorecido (ou, sem cadastro, o nome informado) é genérico, como o PIX Marketplace. */
-	private static boolean isGeneric(Transaction tx, Classifier classifier) {
-		Optional<Payee> payee = classifier.payeeOf(tx);
-		if (payee.isPresent()) {
-			return payee.get().isGeneric();
-		}
-		ReportedCounterparty reported = tx.facts().getFirst().counterparty();
-		return reported != null && CounterpartyNames.isGeneric(CounterpartyNames.key(reported.name()));
 	}
 }

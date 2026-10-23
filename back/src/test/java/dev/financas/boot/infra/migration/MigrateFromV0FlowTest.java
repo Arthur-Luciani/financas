@@ -68,7 +68,7 @@ class MigrateFromV0FlowTest extends SourcesFlowTest {
 				Migrado
 				- Categorias: 15 criadas, 1 reaproveitada, 3 arquivadas
 				- Favorecidos: 7 criados, 1 reaproveitado, com 5 nomes do Pluggy aprendidos
-				- Regras: 8
+				- Regras: 9
 				- Recorrentes ignorados: 4
 				""")
 			.contains("- Favorecido Padaria: já existia no Cofre como Padaria Pao Dourado; o cadastro de lá ficou como "
@@ -77,8 +77,6 @@ class MigrateFromV0FlowTest extends SourcesFlowTest {
 			.contains("- Categoria Transferências: é subcategoria de \"Não é gasto\", que não existe mais")
 			.contains("- Favorecido FULANO POUPANCA: a categoria padrão era \"Não é gasto\", que não existe mais; "
 					+ "ficou sem categoria padrão")
-			// a regra que o Cofre recusa fica de fora sem derrubar o resto (nada de rollback do lote)
-			.contains("- Regra 10 (PIX MARKETPLACE): o Cofre recusa: Favorecido com nome genérico agrega compras diferentes")
 			.contains("- Recorrente ignorado payee:99: o favorecido ou a regra dele não foi migrado")
 			.contains("- Regra 4: a categoria \"Não é gasto\" virou \"Receitas\"")
 			.contains("- Regra 7 (Xyz): perdeu a categoria \"Não é gasto\" (só vale para entradas)")
@@ -122,7 +120,8 @@ class MigrateFromV0FlowTest extends SourcesFlowTest {
 		// regras: na ordem de antes, com os meios no lugar dos tipos
 		List<JsonNode> rules = list(api().get("/api/rules").ok()).stream().map(entry -> entry.get("rule")).toList();
 		assertThat(rules).extracting(rule -> rule.path("title").asString(rule.path("counterpartyText").asString("")))
-			.containsExactly("FAZENDA", "Lanche da tarde", "Pix do começo do mês", "", "Uber", "Xyz", "", "LOJA VELHA");
+			.containsExactly("FAZENDA", "Lanche da tarde", "Pix do começo do mês", "", "Uber", "Xyz", "", "LOJA VELHA",
+					"PIX MARKETPLACE");
 		assertThat(list(rules.get(0).get("channels"))).extracting(JsonNode::asString).containsExactly("BOLETO");
 		assertThat(rules.get(0).get("direction").asString()).isEqualTo("OUT");
 		assertThat(list(rules.get(2).get("channels"))).extracting(JsonNode::asString).containsExactly("PIX");
@@ -179,7 +178,7 @@ class MigrateFromV0FlowTest extends SourcesFlowTest {
 		api().post(null, "/api/history/{id}/undo", redo).ok();
 
 		// desfeita, a migração pode rodar de novo
-		assertThat(migration.migrate(v0Db).report().rules()).isEqualTo(8);
+		assertThat(migration.migrate(v0Db).report().rules()).isEqualTo(9);
 	}
 
 	private long syncedConnection() {

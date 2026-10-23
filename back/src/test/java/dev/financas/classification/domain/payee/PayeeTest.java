@@ -74,10 +74,9 @@ class PayeeTest {
 	}
 
 	@Test
-	void genericPayeeCannotHaveADefaultAccount() {
-		assertThatThrownBy(() -> Payee.createFor(MARKETPLACE).withDefaultAccount(restaurantes))
-			.isInstanceOf(IllegalArgumentException.class)
-			.hasMessage("Favorecido com nome genérico agrega compras diferentes: não dá para ter categoria padrão");
+	void aPaymentIntermediaryCanHaveADefaultAccount() {
+		assertThat(Payee.createFor(MARKETPLACE).withDefaultAccount(restaurantes).defaultAccountId())
+			.isEqualTo(restaurantes.id());
 	}
 
 	@Test
@@ -113,11 +112,6 @@ class PayeeTest {
 	}
 
 	@Test
-	void genericCanBeSelf() {
-		assertThat(Payee.createFor(MARKETPLACE).markSelf(null).self()).isTrue();
-	}
-
-	@Test
 	void mergeKeepsItsOwnSettingsAndFillsTheRest() {
 		Payee aurora = new Payee(1L, Set.of(AURORA), null, restaurantes.id(), false);
 		Payee other = new Payee(2L, Set.of(PayeeIdentifier.name("AURORAVILANOVA"), PayeeIdentifier.document("123")),
@@ -132,17 +126,11 @@ class PayeeTest {
 	}
 
 	@Test
-	void absorbingAGenericNameDropsTheDefaultAccount() {
+	void absorbingAnIntermediaryNameKeepsTheDefaultAccount() {
 		Payee aurora = Payee.createFor(AURORA).withDefaultAccount(restaurantes);
 
-		assertThat(aurora.withIdentifier(MARKETPLACE).defaultAccountId()).isNull();
-		assertThat(aurora.merge(Payee.createFor(MARKETPLACE)).defaultAccountId()).isNull();
-	}
-
-	@Test
-	void selfKeepsItsAccountEvenIfGeneric() {
-		Payee me = Payee.createFor(AURORA).markSelf(poupanca);
-		assertThat(me.withIdentifier(MARKETPLACE).defaultAccountId()).isEqualTo(poupanca.id());
+		assertThat(aurora.withIdentifier(MARKETPLACE).defaultAccountId()).isEqualTo(restaurantes.id());
+		assertThat(aurora.merge(Payee.createFor(MARKETPLACE)).defaultAccountId()).isEqualTo(restaurantes.id());
 	}
 
 	@Test

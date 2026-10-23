@@ -36,7 +36,7 @@ import dev.financas.ledger.domain.transaction.Transaction;
  * Aurora). Vira "nome começa com": loja começa pela marca e a cidade vem no fim.</li>
  * </ul>
  *
- * Genérico e "sou eu" não geram sugestão, nem nome de pessoa parecido; as dispensadas somem.
+ * "Sou eu" não gera sugestão, nem nome de pessoa parecido; as dispensadas somem.
  */
 public final class RuleSuggestions {
 
@@ -90,11 +90,11 @@ public final class RuleSuggestions {
 		}
 		ReportedCounterparty reported = fact.get().counterparty();
 		String key = reported == null ? null : CounterpartyNames.key(reported.name());
-		if (key == null || CounterpartyNames.isGeneric(key)) {
+		if (key == null) {
 			return List.of();
 		}
 		Optional<Payee> payee = classifier.payeeOf(tx);
-		if (payee.map(p -> p.self() || p.isGeneric()).orElse(false)) {
+		if (payee.map(Payee::self).orElse(false)) {
 			return List.of();
 		}
 		Optional<Suggestion> found = repeated(tx, fact.get(), key, all, classifier, payee)
@@ -156,7 +156,7 @@ public final class RuleSuggestions {
 		Optional<Match> best = classifier.payees()
 			.all()
 			.stream()
-			.filter(p -> p.defaultAccountId() != null && !p.isGeneric() && !p.self() && !p.identifiers().contains(own))
+			.filter(p -> p.defaultAccountId() != null && !p.self() && !p.identifiers().contains(own))
 			.flatMap(p -> p.identifiers()
 				.stream()
 				.filter(identifier -> identifier.kind() == PayeeIdentifier.Kind.NAME

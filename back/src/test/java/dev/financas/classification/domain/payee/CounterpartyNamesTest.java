@@ -33,12 +33,6 @@ class CounterpartyNamesTest {
 		assertThat(CounterpartyNames.looksLikePerson(CounterpartyNames.key(name))).isFalse();
 	}
 
-	@Test
-	void marketplaceIsGeneric() {
-		assertThat(CounterpartyNames.isGeneric(CounterpartyNames.key("PIX Marketplace"))).isTrue();
-		assertThat(CounterpartyNames.isGeneric(CounterpartyNames.key("UBER DO BRASIL TECNOLOGIA"))).isFalse();
-		assertThat(CounterpartyNames.isGeneric(null)).isFalse();
-	}
 
 	@Test
 	void thePersonTypeFromTheSourceComesFirstAndTheHeuristicIsThePlanB() {

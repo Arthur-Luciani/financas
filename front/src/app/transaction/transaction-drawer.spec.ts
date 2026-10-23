@@ -19,7 +19,6 @@ const RESOLUTION: Resolution = {
   extraordinaryRuleId: null,
   followedRuleId: null,
   groupKey: null,
-  genericPayee: false,
 };
 
 function change(id: number): PreviewChange {
@@ -214,28 +213,6 @@ describe('sidebar de correção (tela)', () => {
     expect(req.request.body).toEqual({ scope: 'PAYEE', title: '', adopt: [], aboveRuleId: null });
     req.flush({ transaction: transaction(), resolution: RESOLUTION, batchId: 13 });
     expect(TestBed.inject(ToastStore).message()?.text).toBe('Aprendi: as próximas de Padaria do Zé se chamam Pessoa Exemplo.');
-  });
-
-  it('"Sempre para" um favorecido genérico, sem condição: avisa antes e salva só esta, com o aviso de "só desta vez"', async () => {
-    resolution = { ...RESOLUTION, transactionId: 3, genericPayee: true };
-    TestBed.inject(TransactionDrawerStore).close();
-    await render();
-    TestBed.inject(TransactionDrawerStore).open(3);
-    await render();
-    button('Sempre para Pessoa Exemplo').click();
-    await render();
-    expect(el.querySelector('.rule .hint')?.textContent).toContain('só para esta transação');
-    await pickMercado();
-    const save = el.querySelector<HTMLButtonElement>('.actions .btn')!;
-    expect(save.textContent?.trim()).toBe('Salvar');
-    save.click();
-
-    const req = http.expectOne((r) => r.method === 'POST' && r.url === '/api/transactions/3/correction');
-    expect(req.request.body).toEqual({ scope: 'ONLY_THIS', accountId: MERCADO.id });
-    req.flush({ transaction: transaction(), resolution: RESOLUTION, batchId: 14 });
-    const message = TestBed.inject(ToastStore).message();
-    expect(message?.text).toBe('Feito.');
-    expect(message?.detail).toBe('Só desta vez: como é uma pessoa ou um nome genérico, na próxima eu pergunto de novo.');
   });
 
   it('a prévia lista o que muda e deixa a manual passar a seguir a regra', async () => {

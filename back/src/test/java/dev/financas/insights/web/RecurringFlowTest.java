@@ -20,10 +20,8 @@ class RecurringFlowTest extends InsightsFlowTest {
 	void detectsWhatRepeatsAndLetsTheUserDismissAndRestoreIt() {
 		long santander = checking("Santander");
 		long lazer = category("Lazer");
-		long mercado = category("Mercado");
 		for (String month : List.of("07", "08", "09")) {
 			spend(santander, "55.00", "2026-" + month + "-10", "CLUBE DO BAIRRO", lazer);
-			spend(santander, "30.00", "2026-" + month + "-12", "PIX MARKETPLACE", mercado);
 		}
 		record(santander, "-1500.00", "2026-08-05", "IMOBILIARIA", null);
 		long aluguel = record(santander, "-1500.00", "2026-09-05", "IMOBILIARIA", null);
@@ -34,7 +32,7 @@ class RecurringFlowTest extends InsightsFlowTest {
 		JsonNode recurring = api().get("/api/recurring?period=2026-09").ok();
 
 		assertThat(recurring.get("months")).hasSize(3);
-		assertThat(keys(recurring.get("items"))).as("o genérico e o extraordinário ficam de fora")
+		assertThat(keys(recurring.get("items"))).as("o extraordinário fica de fora")
 			.containsExactly("key:IMOBILIARIA", "key:CLUBE DO BAIRRO");
 		JsonNode clube = recurring.get("items").get(1);
 		assertThat(clube.get("typicalAmount").decimalValue()).isEqualByComparingTo("55.00");
@@ -47,7 +45,7 @@ class RecurringFlowTest extends InsightsFlowTest {
 		assertThat(imobiliaria.get("latestTransactionId").asLong()).isEqualTo(aluguel);
 		assertThat(imobiliaria.get("categoryId").isNull()).as("pendente: sem categoria").isTrue();
 		assertThat(recurring.get("committed").decimalValue()).isEqualByComparingTo("1555.00");
-		assertThat(recurring.get("dailySpent").decimalValue()).isEqualByComparingTo("1585.00");
+		assertThat(recurring.get("dailySpent").decimalValue()).isEqualByComparingTo("1555.00");
 
 		api().post(Map.of("groupKey", "key:IMOBILIARIA"), "/api/recurring/dismiss").ok();
 		api().post(Map.of("groupKey", "key:IMOBILIARIA"), "/api/recurring/dismiss").ok();

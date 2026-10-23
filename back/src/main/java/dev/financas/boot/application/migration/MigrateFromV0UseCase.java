@@ -304,7 +304,7 @@ public class MigrateFromV0UseCase {
 
 	/**
 	 * Para cada transação antiga de um favorecido migrado que casa com um lançamento de fato, o nome que
-	 * a fonte dá passa a ser também do favorecido (se ainda não é de ninguém nem é genérico).
+	 * a fonte dá passa a ser também do favorecido (se ainda não é de ninguém).
 	 */
 	private void learnNames(V0Data data, Map<String, Account> tracked, Map<Long, Long> payeeIds,
 			MigrationReport.Builder report) {
@@ -329,8 +329,7 @@ public class MigrateFromV0UseCase {
 					continue;
 				}
 				String key = CounterpartyNames.key(candidate.counterpartyName());
-				if (key == null || CounterpartyNames.isGeneric(key)) {
-					// genérico (o PIX Marketplace) juntaria lojas diferentes num favorecido só
+				if (key == null) {
 					continue;
 				}
 				PayeeIdentifier name = PayeeIdentifier.name(key);

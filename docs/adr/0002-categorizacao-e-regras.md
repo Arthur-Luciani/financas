@@ -1,6 +1,6 @@
 ---
 status: substituido-em-parte
-substituido-por: [14, 17]
+substituido-por: [14, 17, 33]
 ---
 
 # ADR-0002: Categorização automática, regras aprendidas e revisão
@@ -9,6 +9,8 @@ substituido-por: [14, 17]
 Aceito (2026-09-29).
 
 **Depois do corte (v1.0.0, 2026-10-12):** Substituído em parte pelo ADR-0014: a categoria é uma conta de despesa ou de receita e o "Não é gasto" saiu (virou natureza). A cascata de classificação está no ADR-0017; `AUTO`, `RULE` e `MANUAL` continuam.
+
+**Sem favorecido genérico (2026-10-23):** Substituído em parte pelo [ADR-0033](0033-classificacao-previsivel.md), item 1: o favorecido genérico (PIX Marketplace) deixou de existir (#257). O padrão do "Lembrar" só olha a heurística de pessoa, e qualquer favorecido pode ter categoria padrão.
 
 ## Contexto
 Categorizar à mão foi um dos motivos de o usuário abandonar as planilhas. O app precisa

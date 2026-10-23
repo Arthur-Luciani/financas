@@ -154,14 +154,6 @@ public record Rule(Long id, int priority, boolean enabled, Conditions when, Acti
 					|| (reported != null && document.equals(PayeeIdentifier.normalizedDocument(reported.document())));
 		}
 
-		/**
-		 * Só o favorecido separa as transações que a regra pega? Direção, meio, conta e documento não
-		 * separam compras (todo PIX Marketplace é Pix enviado); valor, descrição e dia separam.
-		 */
-		public boolean onlyIdentifiesPayee() {
-			return description == null && amountMin == null && amountMax == null && dayMin == null && dayMax == null;
-		}
-
 		public Conditions withPayee(Long newPayeeId) {
 			return new Conditions(newPayeeId, counterparty, description, channels, direction, amountMin, amountMax,
 					dayMin, dayMax, accountId, document);

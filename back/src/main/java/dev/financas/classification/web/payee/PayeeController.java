@@ -45,17 +45,17 @@ class PayeeController {
 	}
 
 	/** @param defaultAccountId em "sou eu", a conta sua das saídas (nula = "Contas próprias não acompanhadas") */
-	record PayeeView(long id, String name, @Nullable String nickname, @Nullable Long defaultAccountId, boolean self, boolean generic,
+	record PayeeView(long id, String name, @Nullable String nickname, @Nullable Long defaultAccountId, boolean self,
 			List<PayeeIdentifier> identifiers) {
 
 		static PayeeView of(Payee p) {
-			return new PayeeView(p.id(), p.label(), p.nickname(), p.defaultAccountId(), p.self(), p.isGeneric(),
+			return new PayeeView(p.id(), p.label(), p.nickname(), p.defaultAccountId(), p.self(),
 					List.copyOf(p.identifiers()));
 		}
 	}
 
 	/** @param id nulo = nome visto ainda sem cadastro */
-	record PayeeEntry(@Nullable Long id, String name, @Nullable String nickname, @Nullable Long defaultAccountId, boolean self, boolean generic,
+	record PayeeEntry(@Nullable Long id, String name, @Nullable String nickname, @Nullable Long defaultAccountId, boolean self,
 			List<PayeeIdentifier> identifiers, int transactionCount, BigDecimal total, @Nullable LocalDate lastDate,
 			List<ListPayeesUseCase.MergeSuggestion> mergeSuggestions, List<Long> ruleIds, List<Long> factAccountIds) {
 	}
@@ -85,7 +85,7 @@ class PayeeController {
 	List<PayeeEntry> list() {
 		return listPayees.execute()
 			.stream()
-			.map(e -> new PayeeEntry(e.id(), e.name(), e.nickname(), e.defaultAccountId(), e.self(), e.generic(),
+			.map(e -> new PayeeEntry(e.id(), e.name(), e.nickname(), e.defaultAccountId(), e.self(),
 					e.identifiers(), e.transactionCount(), e.total(), e.lastDate(), e.mergeSuggestions(), e.ruleIds(),
 					e.factAccountIds()))
 			.toList();

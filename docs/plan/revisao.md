@@ -199,7 +199,30 @@ Issue [#257](https://github.com/Arthur-Luciani/financas/issues/257). ADR-0033, i
 
 ### Handoff
 
-_A preencher no PR da etapa._
+- **Feito:** saíram `Payee.isGeneric` e a recusa da conta padrão (absorver um nome de intermediário não
+  derruba mais a conta), `CounterpartyNames.GENERIC`/`isGeneric`, `Classifier.onlyIdentifiesGeneric` e
+  `Rule.Conditions.onlyIdentifiesPayee` (só ele usava), a recusa em `EditRulesUseCase.check`, os filtros de
+  `RuleSuggestions` (o de "sou eu" fica), o parâmetro `generic`/`namedByRule` de `RecurringCandidate.of`, o
+  genérico de `ReviewUseCase.remembersByDefault` (só a pessoa decide), `genericPayee` da resolução e `generic`
+  de `PayeeView`/`PayeeEntry` (contrato e `schema.d.ts` regenerados). Front: a etiqueta "Nome genérico", o
+  select desabilitado e "Cada transação decide" em O que o Cofre aprendeu, o " (nome genérico)" do editor de
+  regra e o `savesOnlyThis` da sidebar; o aviso "só desta vez" da revisão fala só da pessoa
+  (`PERSON_ONLY_THIS`). Testes: `PayeeTest`, `ClassifierTest`, `RuleSuggestionsTest`,
+  `RecurringCandidateTest` (o intermediário como qualquer favorecido), `RuleFlowTest` (regra só pelo nome
+  aceita), `ReviewFlowTest` (Lembrar grava a padrão e leva as pendentes). ADR-0002, ADR-0008 e ADR-0012 →
+  substituídos em parte pelo ADR-0033.
+- **Decisões:** sem migração: o genérico era derivado dos identificadores, nada gravado. O ADR-0012 entrou junto
+  (o item "regra só por favorecido genérico é recusada"); a etapa 5 só acrescenta a reaplicação à nota dele.
+  A migração do app antigo passa a aprender também os nomes dos intermediários e a migrar a regra só por
+  "PIX MARKETPLACE" (a fixture tinha uma: "Regras: 9").
+- **Pegadinhas:** os recorrentes passam a mostrar um intermediário que se repete (antes saía da lista); o demo
+  não usa nenhum dos quatro nomes, então não muda. O `RecurringFlowTest` perdeu o "PIX MARKETPLACE" do cenário.
+- **Pendências:** o caminho "o Cofre recusa" da migração do app antigo ficou sem caso na fixture →
+  descartada (a migração já rodou na máquina; a guarda continua no código). Sem o genérico, a migração
+  do app antigo daria o nome "PIX MARKETPLACE" ao primeiro favorecido do PDF que casasse com ele (os outros
+  viram nota) → descartada (o cadastro já foi migrado, ADR-0022; só valeria numa migração nova, depois de
+  desfazer a de antes). Os textos e comentários que ainda falavam do genérico (revisão, sidebar, `Payee`,
+  `docs/dominio.md`, a vitrine de componentes) → resolvida aqui.
 
 ## 4. O nome é da transação e o Lembrar só lembra a categoria
 

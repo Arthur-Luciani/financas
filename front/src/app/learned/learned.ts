@@ -33,9 +33,9 @@ export function matchesFilter(e: PayeeEntry, filter: LearnedFilter): boolean {
   switch (filter) {
     case 'withRule':
       return e.ruleIds.length > 0;
-    // o nome genérico e o "sou eu" não têm categoria padrão de propósito
+    // o "sou eu" não tem categoria padrão de propósito
     case 'noDefault':
-      return e.defaultAccountId === null && !e.generic && !e.self;
+      return e.defaultAccountId === null && !e.self;
     case 'merge':
       return e.mergeSuggestions.length > 0;
     default:
@@ -64,7 +64,6 @@ export interface PayeeTag {
 export function payeeTags(e: PayeeEntry, rules: RuleEntry[], today: Date): PayeeTag[] {
   const tags: PayeeTag[] = [];
   if (e.self) tags.push({ label: 'Sou eu', tone: 'neutral' });
-  if (e.generic) tags.push({ label: 'Nome genérico', tone: 'neutral', title: 'Não aprendo por este nome' });
   if (rules.length > 0) tags.push({ label: rules.length === 1 ? '1 regra' : `${rules.length} regras`, tone: 'neutral' });
   if (rules.some((r) => isIdle(r, today))) {
     tags.push({ label: 'Sem uso', tone: 'warn', title: 'Alguma regra dele não foi seguida nos últimos meses' });

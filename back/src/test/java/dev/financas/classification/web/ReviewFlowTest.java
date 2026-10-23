@@ -48,6 +48,24 @@ class ReviewFlowTest extends ClassificationFlowTest {
 	}
 
 	@Test
+	void aPaymentIntermediaryIsRememberedLikeAnyPayee() {
+		long checking = checking("Inter");
+		long shopping = category("Compras");
+		JsonNode first = pix(checking, "-80.00", "2026-06-04", "PIX Marketplace");
+		JsonNode second = pix(checking, "-35.00", "2026-06-12", "PIX MARKETPLACE");
+		assertThat(queue("2026-06")).hasSize(2).allSatisfy(item -> assertThat(item.get("remember").asBoolean()).isTrue());
+
+		JsonNode decision = review(first.get("id").asLong(), Map.of("scope", "PAYEE", "accountId", shopping)).ok();
+
+		assertThat(decision.get("leftTheQueue")).extracting(JsonNode::asLong).containsExactly(second.get("id").asLong());
+		assertThat(counterAccount(transaction(second.get("id").asLong()))).isEqualTo(shopping);
+		assertThat(payees()).filteredOn(p -> !p.get("id").isNull())
+			.singleElement()
+			.satisfies(p -> assertThat(p.get("defaultAccountId").asLong()).isEqualTo(shopping));
+		assertThat(counterAccount(pix(checking, "-20.00", "2026-06-20", "PIX Marketplace"))).isEqualTo(shopping);
+	}
+
+	@Test
 	void outOfRoutineWhileRememberingForThePayeeMarksOnlyThisOne() {
 		long checking = checking("Bradesco");
 		long gifts = category("Presentes");

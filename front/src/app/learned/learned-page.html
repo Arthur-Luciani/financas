@@ -107,12 +107,7 @@
             </label>
             <label class="field">
               <span class="section-title">Categoria padrão</span>
-              <select
-                class="select"
-                [disabled]="e.generic"
-                [value]="d.accountId"
-                (change)="patch({ accountId: $any($event.target).value })"
-              >
+              <select class="select" [value]="d.accountId" (change)="patch({ accountId: $any($event.target).value })">
                 <option value="">Sem categoria padrão</option>
                 <optgroup label="Despesas">
                   @for (n of accounts.options().expenses; track n.account.id) {
@@ -134,12 +129,6 @@
                   }
                 </optgroup>
               </select>
-              @if (e.generic) {
-              <span class="hint">
-                Nome genérico: agrega compras diferentes, então não tem categoria padrão.
-                <app-tip align="start" label="O que é um nome genérico?">Não aprendo por este nome.</app-tip>
-              </span>
-              }
             </label>
           </div>
 

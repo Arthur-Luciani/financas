@@ -1,6 +1,6 @@
 ---
 status: substituido-em-parte
-substituido-por: [14, 17]
+substituido-por: [14, 17, 33]
 ---
 
 # ADR-0008: Favorecidos, regras com condição e o nome da transação
@@ -10,6 +10,8 @@ Aceito (2026-09-29). As três entregas estão feitas. Evolui o ADR-0002 (a regra
 e muda o agrupamento do ADR-0007.
 
 **Depois do corte (v1.0.0, 2026-10-12):** Evoluído pelo ADR-0014 (item 7) e pelo ADR-0017 (item 8): o favorecido tem identificadores (documento, conta, nomes) e conta padrão no lugar da categoria padrão; "sou eu" vira transferência.
+
+**Sem favorecido genérico (2026-10-23):** Substituído em parte pelo [ADR-0033](0033-classificacao-previsivel.md), item 1: o favorecido genérico (PIX Marketplace) deixou de existir e pode ter categoria padrão como qualquer outro (#257).
 
 ## Contexto
 Hoje o nome que aparece em toda tela é o favorecido cru do extrato:

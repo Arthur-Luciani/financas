@@ -160,8 +160,7 @@ só com dígitos, conta `banco|agência|número`, nomes normalizados por `Counte
 de no máximo um favorecido; apelido; **conta padrão** (uma categoria ou uma conta sua, mas não a conta
 onde estão as transações dele, que viraria transferência para ela mesma); e "sou eu" (a
 saída vira transferência para a conta dele ou para "Contas próprias não acompanhadas"). A resolução
-procura por documento, depois conta, depois nome. Nomes genéricos (`PIX MARKETPLACE`…) não identificam
-ninguém sozinhos.
+procura por documento, depois conta, depois nome.
 
 **Regra** (`domain.rule`): condições sobre o lançamento de fato, todas precisam casar (favorecido,
 contraparte e descrição com `IS`/`CONTAINS`/`STARTS_WITH`, meios, direção, valor, dia do mês, conta,
