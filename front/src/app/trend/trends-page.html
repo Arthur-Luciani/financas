@@ -82,14 +82,14 @@
   </div>
 
   @if (coveredCount() < 2) {
-  <div class="alert alert-warn">A comparação começa no segundo mês coberto. Por enquanto, os valores de {{ monthName(data()!.to) }}.</div>
+  <div class="alert alert-warn">A comparação começa no segundo mês coberto. Por enquanto, os valores de {{ toName() }}.</div>
   }
 
   <section class="categories">
     <div class="section-head">
       <div class="section-title">Por categoria</div>
       @if (baseText()) {
-      <div class="hint">{{ monthName(data()!.to) }} contra a {{ baseText() }}</div>
+      <div class="hint">{{ toName() }} contra a {{ baseText() }}</div>
       }
     </div>
 
@@ -97,7 +97,7 @@
       <div class="table-head">
         <span>Categoria</span>
         <span></span>
-        <span class="num">{{ monthName(data()!.to) }}</span>
+        <span class="num">{{ toName() }}</span>
         <span class="num avg">Média</span>
         <span class="num">Variação</span>
         <span></span>

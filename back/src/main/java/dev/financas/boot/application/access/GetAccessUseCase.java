@@ -1,5 +1,6 @@
 package dev.financas.boot.application.access;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 /**
@@ -30,6 +31,6 @@ public class GetAccessUseCase {
 	 *
 	 * @param tailnetUrl o endereço do celular, {@code null} sem o Tailscale
 	 */
-	public record Access(String tailnetUrl) {
+	public record Access(@Nullable String tailnetUrl) {
 	}
 }

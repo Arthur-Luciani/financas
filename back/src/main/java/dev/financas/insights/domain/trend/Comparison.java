@@ -6,6 +6,7 @@ import java.util.List;
 
 import dev.financas.insights.domain.coverage.CoverageLevel;
 import dev.financas.ledger.domain.Money;
+import org.jspecify.annotations.Nullable;
 
 /**
  * O último mês da janela contra a média dos anteriores (porte do {@code compare} do v0, ADR-0013,
@@ -22,7 +23,7 @@ import dev.financas.ledger.domain.Money;
  *                   {@value #RELEVANT_PERCENT}% e R$ {@value #RELEVANT_AMOUNT}; nunca no mês em
  *                   andamento (meio mês contra meses inteiros não é queda)
  */
-public record Comparison(BigDecimal last, BigDecimal average, int baseMonths, BigDecimal diff, BigDecimal change,
+public record Comparison(@Nullable BigDecimal last, @Nullable BigDecimal average, int baseMonths, @Nullable BigDecimal diff, @Nullable BigDecimal change,
 		boolean isNew, boolean relevant) {
 
 	static final int RELEVANT_PERCENT = 20;

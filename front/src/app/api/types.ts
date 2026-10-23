@@ -1,39 +1,30 @@
+import type { components } from './schema';
+
 /**
- * O contrato da API do Cofre (handoffs da R2 à R5), num lugar só. Valores em reais chegam
- * como número JSON com duas casas, **no sinal do livro** (ativo e despesa crescem no positivo;
- * passivo, receita e patrimônio, no negativo), salvo onde o comentário diz outra coisa. Datas
- * "yyyy-MM-dd", meses "yyyy-MM", instantes ISO-8601.
+ * O contrato da API do Cofre (ADR-0032): os tipos vêm do `schema.d.ts`, que o `openapi-typescript` gera do
+ * `contrato/openapi.json`, que por sua vez o back gera dos controllers e records de `web/`. Este arquivo só
+ * dá nome curto a eles (e aos enums) para o resto do front; o que mudar na API muda aqui sozinho. Não se
+ * escreve campo à mão. Valores em reais chegam como número JSON com duas casas, **no sinal do livro** (ativo e
+ * despesa crescem no positivo; passivo, receita e patrimônio, no negativo), salvo onde o comentário diz outra
+ * coisa. Datas "yyyy-MM-dd", meses "yyyy-MM", instantes ISO-8601.
+ *
+ * Ficam escritos à mão só os tipos que o esquema não tem: o erro da API, o filtro (parâmetros de consulta), o
+ * corpo de criar conta, o enum que o back manda como texto e o que o front monta (`Learned`).
  */
+type S = components['schemas'];
 
 // ---------------------------------------------------------------- Livro: contas
 
-export type AccountClass = 'ASSET' | 'LIABILITY' | 'EXPENSE' | 'INCOME' | 'EQUITY';
+export type AccountClass = NonNullable<Account['klass']>;
 
-export type AccountType =
-  'CHECKING' | 'SAVINGS' | 'PAYMENT' | 'INVESTMENT' | 'CASH' | 'OWN_UNTRACKED' | 'CREDIT_CARD' | 'LOAN' | 'CATEGORY' | 'SYSTEM';
+export type AccountType = NonNullable<Account['type']>;
 
 /** As contas de sistema: "A classificar", "Saldo inicial", "Contas próprias…", "Receitas", "Rendimentos". */
-export type SystemAccount = 'SUSPENSE' | 'OPENING_BALANCE' | 'OWN_UNTRACKED' | 'INCOME' | 'YIELD';
+export type SystemAccount = NonNullable<Account['system']>;
 
-export interface Account {
-  id: number;
-  name: string;
-  klass: AccountClass;
-  type: AccountType;
-  /** conta de despesa ou de receita: na tela, "categoria" */
-  category: boolean;
-  /** null = de topo */
-  parentId: number | null;
-  /** ordem entre as irmãs */
-  position: number;
-  archived: boolean;
-  system: SystemAccount | null;
-  openedOn: string | null;
-  closedOn: string | null;
-  institution: string | null;
-  identification: string | null;
-}
+export type Account = S['dev.financas.ledger.web.account.AccountView'];
 
+/** Só no front: o corpo de `POST /api/accounts` (o record do back tem todos os campos obrigatórios no esquema). */
 export interface NewAccount {
   name: string;
   type: AccountType;
@@ -41,108 +32,45 @@ export interface NewAccount {
   parentId?: number | null;
 }
 
-export interface DateRange {
-  from: string;
-  to: string;
-}
+export type DateRange = S['dev.financas.ledger.domain.balance.DateRange'];
 
 /** Uma âncora conferida: o saldo que a fonte disse e o que o Livro calcula, no sinal do livro. */
-export interface Anchor {
-  date: string;
-  balance: number;
-  computed: number;
-  difference: number;
-  matches: boolean;
-}
+export type Anchor = S['dev.financas.ledger.web.balance.BalanceController.AnchorView'];
 
 // ---------------------------------------------------------------- Livro: transações
 
-export type Nature = 'EXPENSE' | 'INCOME' | 'TRANSFER' | 'DEBT_PAYMENT' | 'REFUND' | 'REVERSAL' | 'ADJUSTMENT' | 'PENDING';
+export type Nature = NonNullable<S['dev.financas.ledger.web.transaction.TransactionView.NatureView']['nature']>;
 
-export type Channel = 'PIX' | 'TED' | 'BOLETO' | 'DEBIT' | 'CREDIT' | 'FEE' | 'YIELD' | 'WITHDRAWAL' | 'DEPOSIT' | 'REVERSAL' | 'OTHER';
+export type Channel = NonNullable<Entry['channel']>;
 
-export type EntryStatus = 'PENDING' | 'POSTED' | 'REMOVED';
+export type EntryStatus = NonNullable<Entry['status']>;
 
 /** Fato (numa conta acompanhada, vindo da fonte) ou contrapartida (decisão). */
-export type EntryRole = 'FACT' | 'COUNTER';
+export type EntryRole = NonNullable<Entry['role']>;
 
-export type ClassificationSource = 'AUTO' | 'RULE' | 'MANUAL';
+export type ClassificationSource = NonNullable<Transaction['source']>;
 
-export type PersonType = 'INDIVIDUAL' | 'COMPANY';
+export type PersonType = NonNullable<Counterparty['personType']>;
 
 /** A contraparte como a fonte informou. */
-export interface Counterparty {
-  name: string | null;
-  document: string | null;
-  personType: PersonType | null;
-  bank: string | null;
-  branch: string | null;
-  accountNumber: string | null;
-}
+export type Counterparty = S['dev.financas.ledger.web.transaction.TransactionView.CounterpartyView'];
 
-export interface Entry {
-  id: number;
-  accountId: number;
-  accountClass: AccountClass;
-  accountType: AccountType;
-  accountSystem: SystemAccount | null;
-  amount: number;
-  /** a data na conta */
-  postedOn: string;
-  status: EntryStatus;
-  role: EntryRole;
-  channel: Channel | null;
-  description: string | null;
-  counterparty: Counterparty | null;
-}
+export type Entry = S['dev.financas.ledger.web.transaction.TransactionView.EntryView'];
 
-export interface Transaction {
-  id: number;
-  /** a data da operação (a do Mês) */
-  date: string;
-  title: string | null;
-  note: string | null;
-  extraordinary: boolean;
-  source: ClassificationSource | null;
-  /** tem contrapartida em "A classificar" */
-  pending: boolean;
-  natures: { nature: Nature; amount: number }[];
-  /** os de fato primeiro */
-  entries: Entry[];
-}
+export type Transaction = S['dev.financas.ledger.web.transaction.TransactionView'];
 
-export interface TransactionChange {
-  transaction: Transaction;
-  batchId: number | null;
-}
+export type TransactionChange = S['dev.financas.ledger.web.transaction.TransactionController.TransactionChange'];
 
 // ---------------------------------------------------------------- Histórico
 
-export type ChangeCause = 'TRANSACTION' | 'ACCOUNTS' | 'REVIEW' | 'RULES' | 'PAYEES' | 'ANCHOR' | 'SYNC' | 'MIGRATION' | 'DEMO' | 'UNDO';
+export type ChangeCause = NonNullable<Batch['cause']>;
 
-export interface Batch {
-  id: number;
-  at: string;
-  cause: ChangeCause;
-  summary: string;
-  changeCount: number;
-  /** o lote que este desfaz */
-  undoes: number | null;
-  /** o lote que desfez este */
-  undoneBy: number | null;
-  undoable: boolean;
-}
+export type Batch = S['dev.financas.history.web.BatchView'];
 
 /** Uma página do histórico (`GET /api/history`). */
-export interface BatchPage {
-  /** quantos lotes há (até o `upTo` pedido) */
-  total: number;
-  /** o lote mais novo considerado; nulo sem lotes */
-  newest: number | null;
-  batches: Batch[];
-}
+export type BatchPage = S['dev.financas.history.web.HistoryController.HistoryResponse'];
 
-/** O erro da API: `{code, message}`; no conflito de desfazer, os lotes que ainda têm efeito. */
+/** Só no front: o erro da API: `{code, message}`; no conflito de desfazer, os lotes que ainda têm efeito. */
 export interface ApiError {
   code: 'INVALID' | 'NOT_FOUND' | 'CONFLICT' | 'UNDO_CONFLICT' | 'SOURCE' | 'INTERNAL' | 'HOST_NOT_ALLOWED';
   message: string;
@@ -151,318 +79,89 @@ export interface ApiError {
 
 // ---------------------------------------------------------------- Classificação
 
-export type TextOp = 'IS' | 'CONTAINS' | 'STARTS_WITH';
+export type TextOp = NonNullable<CorrectionRule['counterpartyOp']>;
 
+/** Só no front: o back manda o `nameSource` da resolução como texto. */
 export type NameSource = 'MANUAL' | 'RULE' | 'NICKNAME' | 'REPORTED';
 
-export interface Resolution {
-  transactionId: number;
-  payeeId: number | null;
-  payeeName: string | null;
-  name: string;
-  nameSource: NameSource;
-  nameRuleId: number | null;
-  accountRuleId: number | null;
-  extraordinaryRuleId: number | null;
-  /** a regra que a transação segue (a da conta, senão a do nome, senão a do extraordinário) */
-  followedRuleId: number | null;
-  groupKey: string | null;
-  /** o favorecido tem nome genérico: o padrão dele não guarda categoria */
-  genericPayee: boolean;
-}
+export type Resolution = S['dev.financas.classification.web.correction.CorrectionController.ResolutionView'];
 
-export type CorrectionScope = 'ONLY_THIS' | 'PAYEE' | 'AMOUNT' | 'RULE';
+export type CorrectionScope = NonNullable<Correction['scope']>;
 
 /** As condições da regra da sidebar; a direção é sempre a da transação. Valores sem sinal. */
-export interface CorrectionRule {
-  byPayee: boolean;
-  counterpartyOp: TextOp | null;
-  counterpartyText: string | null;
-  descriptionOp: TextOp | null;
-  descriptionText: string | null;
-  channels: Channel[] | null;
-  amountMin: number | null;
-  amountMax: number | null;
-  dayMin: number | null;
-  dayMax: number | null;
-  sameAccount: boolean;
-  document: string | null;
-}
+export type CorrectionRule = S['dev.financas.classification.web.correction.CorrectionRequest.RuleRequest'];
 
 /**
  * A correção (sidebar, revisão, sugestão aceita). Campo ausente não muda; título vazio tira;
  * título igual ao nome informado tira o apelido ou o nome.
  */
-export interface Correction {
-  scope?: CorrectionScope;
-  accountId?: number | null;
-  title?: string | null;
-  note?: string | null;
-  extraordinary?: boolean | null;
-  rule?: CorrectionRule | null;
-  adopt?: number[];
-  aboveRuleId?: number | null;
-}
+export type Correction = S['dev.financas.classification.web.correction.CorrectionRequest'];
 
-export interface CorrectionResult {
-  transaction: Transaction;
-  resolution: Resolution;
-  batchId: number | null;
-}
+export type CorrectionResult = S['dev.financas.classification.web.correction.CorrectionController.CorrectionResponse'];
 
-export interface PreviewChange {
-  transactionId: number;
-  date: string;
-  /** a soma dos fatos, no sinal do livro */
-  amount: number;
-  nameBefore: string;
-  nameAfter: string;
-  accountBefore: number | null;
-  accountAfter: number | null;
-  extraordinaryBefore: boolean;
-  extraordinaryAfter: boolean;
-  /** volta para a revisão */
-  pendingAfter: boolean;
-}
+export type PreviewChange = S['dev.financas.classification.application.rule.PreviewReport.Change'];
 
-export interface PreviewRuleCount {
-  ruleId: number;
-  label: string;
-  count: number;
-}
+export type PreviewRuleCount = S['dev.financas.classification.application.rule.PreviewReport.RuleCount'];
 
-export interface PreviewManual {
-  transactionId: number;
-  date: string;
-  amount: number;
-  name: string;
-  accountId: number | null;
-}
+export type PreviewManual = S['dev.financas.classification.application.rule.PreviewReport.Manual'];
 
 /** A prévia de uma mudança no cadastro (ADR-0012, item 5). */
-export interface Preview {
-  /** a regra simulada (-1 = nova); null ao mexer só no favorecido */
-  draftId: number | null;
-  changes: PreviewChange[];
-  takenFrom: PreviewRuleCount[];
-  shadowedBy: PreviewRuleCount[];
-  manual: PreviewManual[];
-  matchCount: number;
-}
+export type Preview = S['dev.financas.classification.application.rule.PreviewReport'];
 
-export interface ReviewItem {
-  transaction: Transaction;
-  name: string;
-  payeeName: string | null;
-  /** algum fato ainda pendente na fonte */
-  statusPending: boolean;
-  /** "lembrar" já marcado (favorecido não genérico) */
-  remember: boolean;
-}
+export type ReviewItem = S['dev.financas.classification.web.correction.CorrectionController.ReviewItem'];
 
-export interface ReviewResult {
-  transaction: Transaction;
-  resolution: Resolution;
-  /** as que saíram da fila junto (as iguais) */
-  leftTheQueue: number[];
-  batchId: number | null;
-}
+export type ReviewResult = S['dev.financas.classification.web.correction.CorrectionController.ReviewResponse'];
 
-export type Direction = 'IN' | 'OUT';
+export type Direction = NonNullable<Rule['direction']>;
 
 /** Uma regra (ADR-0012). `accountId` é a conta do fato (condição); `counterAccountId`, a contrapartida (ação). */
-export interface Rule {
-  id: number | null;
-  priority: number | null;
-  enabled: boolean | null;
-  payeeId: number | null;
-  counterpartyOp: TextOp | null;
-  counterpartyText: string | null;
-  descriptionOp: TextOp | null;
-  descriptionText: string | null;
-  channels: Channel[] | null;
-  direction: Direction | null;
-  amountMin: number | null;
-  amountMax: number | null;
-  dayMin: number | null;
-  dayMax: number | null;
-  accountId: number | null;
-  document: string | null;
-  title: string | null;
-  counterAccountId: number | null;
-  extraordinary: boolean | null;
-}
+export type Rule = S['dev.financas.classification.web.rule.RuleView'];
 
-export interface RuleEntry {
-  rule: Rule;
-  /** a regra em prosa */
-  label: string;
-  followCount: number;
-  lastMonth: string | null;
-}
+export type RuleEntry = S['dev.financas.classification.web.rule.RuleController.RuleEntry'];
 
-export interface RuleSuggestion {
-  signature: string;
-  kind: 'REPEATED' | 'SIMILAR';
-  text: string;
-  command: Correction;
-  reach: number;
-}
+export type RuleSuggestion = S['dev.financas.classification.web.rule.RuleController.SuggestionView'];
 
-export type PayeeIdentifierKind = 'DOCUMENT' | 'ACCOUNT' | 'NAME';
+export type PayeeIdentifierKind = NonNullable<PayeeIdentifier['kind']>;
 
-export interface PayeeIdentifier {
-  kind: PayeeIdentifierKind;
-  value: string;
-}
+export type PayeeIdentifier = S['dev.financas.classification.domain.payee.PayeeIdentifier'];
 
-export interface Payee {
-  id: number;
-  name: string;
-  nickname: string | null;
-  defaultAccountId: number | null;
-  self: boolean;
-  generic: boolean;
-  identifiers: PayeeIdentifier[];
-}
+export type Payee = S['dev.financas.classification.web.payee.PayeeController.PayeeView'];
 
 /** Um apelido que o "Padronizar nomes" gravaria: o nome como o banco manda e como ficaria. */
-export interface StandardizeProposal {
-  payeeId: number;
-  from: string;
-  to: string;
-}
+export type StandardizeProposal = S['dev.financas.classification.application.payee.StandardizePayeeNamesUseCase.Proposal'];
 
-export interface PayeeEntry {
-  /** null = nome sem cadastro */
-  id: number | null;
-  name: string;
-  nickname: string | null;
-  defaultAccountId: number | null;
-  self: boolean;
-  generic: boolean;
-  identifiers: PayeeIdentifier[];
-  transactionCount: number;
-  /** a soma dos fatos, no sinal do livro */
-  total: number;
-  lastDate: string | null;
-  mergeSuggestions: { payeeId: number | null; name: string }[];
-  ruleIds: number[];
-  /** as contas onde estão as transações dele, que não servem de conta padrão */
-  factAccountIds: number[];
-}
+export type PayeeEntry = S['dev.financas.classification.web.payee.PayeeController.PayeeEntry'];
 
-export type JoinKind = 'TRANSFER' | 'ARRIVED' | 'REVERSAL';
+export type JoinKind = NonNullable<JoinSuggestion['kind']>;
 
-export interface JoinSuggestion {
-  signature: string;
-  kind: JoinKind;
-  first: Transaction;
-  second: Transaction;
-}
+export type JoinSuggestion = S['dev.financas.classification.web.suggestion.JoinSuggestionController.JoinSuggestionView'];
 
 // ---------------------------------------------------------------- Fontes
 
-export type ConnectionStatus = 'NEW' | 'OK' | 'UPDATING' | 'LOGIN_ERROR' | 'OUTDATED';
+export type ConnectionStatus = NonNullable<Connection['status']>;
 
-export interface Connection {
-  id: number;
-  source: 'PLUGGY';
-  itemId: string;
-  status: ConnectionStatus;
-  statusLabel: string;
-  statusDetail: string | null;
-  lastSyncAt: string | null;
-  sourceUpdatedAt: string | null;
-  credentials: 'CONFIGURED' | 'MISSING';
-  /** o arquivo das credenciais que o back lê (o mesmo que a sincronização cita quando falta) */
-  credentialsFile: string;
-  /** há quantas horas o Pluggy não atualiza a fonte (passou de 36 h); null = em dia */
-  stoppedForHours: number | null;
-  accounts: {
-    externalId: string;
-    kind: 'CHECKING' | 'SAVINGS' | 'CREDIT_CARD' | 'OTHER';
-    name: string;
-    /** null = ignorada */
-    accountId: number | null;
-  }[];
-}
+export type Connection = S['dev.financas.sources.web.connection.ConnectionView'];
 
-export interface SyncResult {
-  connection: Connection;
-  /** leu as transações (o Pluggy tinha novidade ou foi pedido) */
-  read: boolean;
-  created: number;
-  revised: number;
-  removed: number;
-  anchors: (Anchor & { accountId: number })[];
-  /** lançamentos removidos pela fonte que estavam numa junção */
-  removedFromJoined: number[];
-  batchId: number | null;
-}
+export type SyncResult = S['dev.financas.sources.web.connection.ConnectionController.SyncView'];
 
-export interface SourceRecord {
-  id: number;
-  connectionId: number;
-  kind: 'ACCOUNT' | 'TRANSACTION';
-  externalId: string;
-  providerId: string | null;
-  receivedAt: string;
-  /** o JSON da fonte, como chegou (já lido) */
-  payload: unknown;
-}
+export type SourceRecord = S['dev.financas.sources.web.record.SourceRecordController.SourceRecordView'];
 
 // ---------------------------------------------------------------- Leituras
 
-export type CoverageLevel = 'COVERED' | 'PARTIAL' | 'NONE';
+export type CoverageLevel = NonNullable<Month['coverage']>;
 
 /** Com e sem os extraordinários. Gasto e entradas positivos. */
-export interface Totals {
-  total: number;
-  dayToDay: number;
-}
+export type Totals = S['dev.financas.insights.domain.month.Totals'];
 
-export interface MonthLine {
-  transactionId: number;
-  date: string;
-  name: string;
-  /** no gasto, o reembolso vem negativo */
-  amount: number;
-  extraordinary: boolean;
-  /** algum fato ainda pendente na fonte */
-  provisional: boolean;
-  note: string | null;
-  /** o meio do lançamento de fato; null se lançado sem */
-  channel: Channel | null;
-}
+export type MonthLine = S['dev.financas.insights.domain.month.MonthLine'];
 
-export interface MonthPart {
-  /** null = "geral" (na própria categoria de topo) */
-  accountId: number | null;
-  totals: Totals;
-  lines: MonthLine[];
-}
+export type MonthPart = S['dev.financas.insights.domain.month.Part'];
 
-export interface MonthGroup {
-  /** null = "Sem categoria", sempre por último */
-  accountId: number | null;
-  totals: Totals;
-  parts: MonthPart[];
-}
+export type MonthGroup = S['dev.financas.insights.domain.month.CategoryGroup'];
 
-export interface Month {
-  period: string;
-  coverage: CoverageLevel;
-  spent: Totals;
-  income: number;
-  left: number;
-  pendingCount: number;
-  provisionalCount: number;
-  spending: MonthGroup[];
-  incomes: MonthGroup[];
-}
+export type Month = S['dev.financas.insights.web.month.MonthController.MonthResponse'];
 
-/** Sem `from` e `to`, só com `payeeId`: tudo do favorecido, de qualquer data. */
+/** Só no front: os parâmetros de consulta. Sem `from` e `to`, só com `payeeId`: tudo do favorecido, de qualquer data. */
 export interface SearchFilter {
   from?: string;
   to?: string;
@@ -475,130 +174,38 @@ export interface SearchFilter {
   payeeId?: number;
 }
 
-export interface SearchRow {
-  transaction: Transaction;
-  name: string;
-  payeeName: string | null;
-}
+export type SearchRow = S['dev.financas.insights.web.search.SearchController.Row'];
 
-export interface SearchResult {
-  spent: number;
-  transactions: SearchRow[];
-}
+export type SearchResult = S['dev.financas.insights.web.search.SearchController.SearchResponse'];
 
-export interface NetWorthAccount {
-  accountId: number;
-  name: string;
-  klass: AccountClass;
-  type: AccountType;
-  closedOn: string | null;
-  /** no sinal da classe */
-  balance: number;
-  balanceWithPending: number;
-  lastAnchor: Anchor | null;
-  coverage: DateRange[];
-}
+export type NetWorthAccount = S['dev.financas.insights.web.account.AccountActivityController.AccountResponse'];
 
-export interface NetWorth {
-  date: string;
-  assets: number;
-  liabilities: number;
-  total: number;
-  accounts: NetWorthAccount[];
-}
+export type NetWorth = S['dev.financas.insights.web.account.AccountActivityController.NetWorthResponse'];
 
-export interface AccountActivity {
-  accountId: number;
-  /** no sinal da classe */
-  balance: number;
-  balanceWithPending: number;
-  lastAnchor: Anchor | null;
-  coverage: DateRange[];
-  days: { date: string; balance: number }[];
-  months: { period: string; opening: number; income: number; outflow: number; closing: number; coverage: CoverageLevel }[];
-  highlights: { transactionId: number; date: string; name: string; amount: number; extraordinary: boolean }[];
-}
+export type AccountActivity = S['dev.financas.insights.web.account.AccountActivityController.ActivityResponse'];
 
 /** Média e variação prontas (ADR-0013, mudado na R5): o front só formata. */
-export interface Comparison {
-  last: number | null;
-  average: number | null;
-  baseMonths: number;
-  diff: number | null;
-  /** fração (0,25 = 25%) */
-  change: number | null;
-  isNew: boolean;
-  relevant: boolean;
-}
+export type Comparison = S['dev.financas.insights.domain.trend.Comparison'];
 
-export interface TrendMonth {
-  period: string;
-  coverage: CoverageLevel;
-  inProgress: boolean;
-  spent: Totals;
-  income: number;
-  left: number;
-  pendingCount: number;
-  provisionalCount: number;
-}
+export type TrendMonth = S['dev.financas.insights.domain.trend.TrendMonth'];
 
-export interface PartTrend {
-  accountId: number | null;
-  /** um por mês da janela; null sem cobertura */
-  values: (Totals | null)[];
-  total: Comparison;
-  dayToDay: Comparison;
-}
+export type PartTrend = S['dev.financas.insights.domain.trend.PartTrend'];
 
-export interface CategoryTrend extends PartTrend {
-  parts: PartTrend[];
-  payees: { payeeId: number | null; name: string; total: Totals; average: Totals; months: number }[];
-}
+export type CategoryTrend = S['dev.financas.insights.domain.trend.CategoryTrend'];
 
-export interface Trends {
-  to: string;
-  months: TrendMonth[];
-  categories: CategoryTrend[];
-}
+export type Trends = S['dev.financas.insights.web.trend.TrendController.TrendsResponse'];
 
-export interface RecurringItem {
-  groupKey: string;
-  name: string;
-  /** a categoria da ocorrência mais recente; null se pendente */
-  categoryId: number | null;
-  latestTransactionId: number | null;
-  typicalAmount: number;
-  months: string[];
-  /** "provável" quando falso */
-  confident: boolean;
-  paidAmount: number | null;
-  paidOn: string | null;
-  occurrences: { transactionId: number; date: string; amount: number; name: string }[];
-}
+export type RecurringItem = S['dev.financas.insights.web.recurring.RecurringController.Item'];
 
-export interface Recurring {
-  period: string;
-  months: string[];
-  items: RecurringItem[];
-  dismissed: RecurringItem[];
-  committed: number;
-  dailySpent: number;
-}
+export type Recurring = S['dev.financas.insights.web.recurring.RecurringController.RecurringResponse'];
 
-export interface Overview {
-  months: { period: string; coverage: CoverageLevel }[];
-  lastMonth: string | null;
-  toReview: { period: string; count: number; outflow: number }[];
-  /** `since` null = conta com lançamentos nunca conferida */
-  stale: { accountId: number; name: string; since: string | null }[];
-  divergences: { accountId: number; name: string; date: string; balance: number; computed: number; difference: number }[];
-}
+export type Overview = S['dev.financas.insights.domain.overview.Overview'];
 
 // --- o que o Cofre aprendeu (ADR-0027) ---
 
 export type LearnedKind = 'RULE_NEW' | 'RULE_EDITED' | 'DEFAULT_CATEGORY' | 'JOINED';
 
-/** Uma coisa que o Cofre aprendeu na semana. */
+/** Só no front: uma coisa que o Cofre aprendeu na semana, montada das leituras da API. */
 export interface Learned {
   kind: LearnedKind;
   at: string;
@@ -616,49 +223,18 @@ export interface Learned {
 // --- sistema (boot) ---
 
 /** Por onde o Cofre abre fora deste PC (`GET /api/sistema/acesso`; I2). */
-export interface Access {
-  /** o endereço do `tailscale serve` (`https://<pc>.<tailnet>.ts.net:7320`); null sem o Tailscale */
-  tailnetUrl: string | null;
-}
+export type Access = S['dev.financas.boot.application.access.GetAccessUseCase.Access'];
 
 // ---------------------------------------------------------------- Sistema: atualizar pelo app (I3)
 
 /** Como foi a consulta às releases. */
-export type UpdateCheck = 'OK' | 'UNAVAILABLE' | 'NO_TOKEN' | 'TOKEN_REJECTED' | 'DISABLED';
+export type UpdateCheck = NonNullable<UpdateStatus['check']>;
 
 /** Em que pé está uma atualização pedida. */
-export type UpdateState = 'IDLE' | 'RUNNING' | 'FAILED';
+export type UpdateState = NonNullable<UpdateStatus['state']>;
 
-export interface UpdateNotes {
-  version: string;
-  /** seções em português ("Novidades", "Correções"); título vazio para os itens sem seção */
-  sections: { title: string; items: string[] }[];
-}
+export type UpdateNotes = S['dev.financas.boot.web.update.UpdateController.NotesView'];
 
-export interface UpdateResult {
-  succeeded: boolean;
-  version: string;
-  reason: string | null;
-  finishedAt: string;
-}
+export type UpdateResult = S['dev.financas.boot.web.update.UpdateController.ResultView'];
 
-export interface UpdateStatus {
-  /** a versão no ar */
-  current: string;
-  /** a versão nova; null sem versão nova ou sem consulta */
-  available: string | null;
-  /** as notas das versões acima da atual até a nova, da mais nova para a mais velha */
-  notes: UpdateNotes[];
-  check: UpdateCheck;
-  state: UpdateState;
-  /** por que a atualização falhou (FAILED) */
-  reason: string | null;
-  /** o último resultado gravado pela tarefa */
-  last: UpdateResult | null;
-  /** onde fica o token do GitHub */
-  tokenFile: string;
-  /** quando as releases foram consultadas; null se nunca (ou desligado) */
-  checkedAt: string | null;
-  /** a pasta dos dados do Cofre que está rodando (banco, token, credenciais do Pluggy) */
-  dataDir: string;
-}
+export type UpdateStatus = S['dev.financas.boot.web.update.UpdateController.UpdateView'];

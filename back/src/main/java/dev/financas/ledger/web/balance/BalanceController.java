@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -62,7 +63,7 @@ class BalanceController {
 	/**
 	 * @param batchId o lote do histórico ao gravar; nulo na leitura ou se a abertura não mudou
 	 */
-	record AnchorsView(List<AnchorView> anchors, List<DateRange> coverage, Long batchId) {
+	record AnchorsView(List<AnchorView> anchors, List<DateRange> coverage, @Nullable Long batchId) {
 
 		static AnchorsView of(AnchorsUseCase.Anchors anchors, Long batchId) {
 			return new AnchorsView(anchors.checks().stream().map(AnchorView::of).toList(), anchors.coverage(),

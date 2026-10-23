@@ -7,6 +7,7 @@ import dev.financas.ledger.domain.account.AccountClass;
 import dev.financas.ledger.domain.account.AccountType;
 import dev.financas.ledger.domain.account.BankDetails;
 import dev.financas.ledger.domain.account.SystemAccount;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Uma conta na API.
@@ -14,9 +15,9 @@ import dev.financas.ledger.domain.account.SystemAccount;
  * @param category conta de despesa ou de receita: na interface, "categoria"
  * @param system   o código da conta de sistema; nulo nas demais
  */
-public record AccountView(long id, String name, AccountClass klass, AccountType type, boolean category, Long parentId,
-		int position, boolean archived, SystemAccount system, LocalDate openedOn, LocalDate closedOn,
-		String institution, String identification) {
+public record AccountView(long id, String name, AccountClass klass, AccountType type, boolean category, @Nullable Long parentId,
+		int position, boolean archived, @Nullable SystemAccount system, @Nullable LocalDate openedOn, @Nullable LocalDate closedOn,
+		@Nullable String institution, @Nullable String identification) {
 
 	public static AccountView of(Account a) {
 		BankDetails bank = a.details() instanceof BankDetails details ? details : null;

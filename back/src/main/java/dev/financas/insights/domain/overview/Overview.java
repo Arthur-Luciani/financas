@@ -16,6 +16,7 @@ import dev.financas.ledger.domain.balance.BalanceCheck;
 import dev.financas.ledger.domain.transaction.Entry;
 import dev.financas.ledger.domain.transaction.EntryStatus;
 import dev.financas.ledger.domain.transaction.Transaction;
+import org.jspecify.annotations.Nullable;
 
 /**
  * O "A fazer", que a casca do app mostra o tempo todo (porte do {@code GetOverviewUseCase} do v0): os
@@ -29,7 +30,7 @@ import dev.financas.ledger.domain.transaction.Transaction;
  *                    nunca conferidas)
  * @param divergences as contas abertas cuja última âncora não bate
  */
-public record Overview(List<MonthStatus> months, YearMonth lastMonth, List<PendingMonth> toReview,
+public record Overview(List<MonthStatus> months, @Nullable YearMonth lastMonth, List<PendingMonth> toReview,
 		List<StaleAccount> stale, List<Divergence> divergences) {
 
 	/** Mais dias que isso sem âncora nova é conta parada: a folga da cobertura. */

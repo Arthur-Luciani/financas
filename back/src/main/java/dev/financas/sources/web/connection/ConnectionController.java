@@ -5,6 +5,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -74,7 +75,7 @@ class ConnectionController {
 	 *                          "some" entre as contas
 	 */
 	record SyncView(ConnectionView connection, boolean read, int created, int revised, int removed,
-			List<AnchorView> anchors, List<Long> removedFromJoined, Long batchId) {
+			List<AnchorView> anchors, List<Long> removedFromJoined, @Nullable Long batchId) {
 	}
 
 	/** A âncora gravada, conferida; valores no sinal do livro. */

@@ -1,5 +1,6 @@
 ---
-status: aceito
+status: substituido-em-parte
+substituido-por: [32]
 ---
 
 # ADR-0020: O front passa a ser do app novo
@@ -7,6 +8,8 @@ status: aceito
 ## Status
 Aceito (2026-10-10). Implementado na R6. Muda o ADR-0011 (item 4, a tela Conta; e o "A fazer" da
 casca) e completa o ADR-0015 (item 1, o front é adaptado na R6).
+
+**Depois do contrato gerado (2026-10-23):** O item 3 mudou: o `types.ts` deixou de ser escrito à mão e passou a dar nomes aos tipos que o front gera do OpenAPI do back ([ADR-0032](0032-contrato-gerado-do-openapi.md)). Os clientes por contexto continuam sendo o único lugar com `HttpClient`.
 
 **Depois do corte (v1.0.0, 2026-10-12):** O item 1 valeu até a R7: o jar sobe o Cofre na 8081 e o `subir-cofre-dev.bat` saiu (ADR-0022).
 

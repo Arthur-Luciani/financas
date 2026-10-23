@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -78,8 +79,8 @@ class RecurringController {
 	 * @param paidAmount    quanto saiu no mês de referência; nulo se não apareceu
 	 * @param occurrences   as ocorrências, por data
 	 */
-	record Item(String groupKey, String name, Long categoryId, Long latestTransactionId, BigDecimal typicalAmount,
-			List<YearMonth> months, boolean confident, BigDecimal paidAmount, LocalDate paidOn,
+	record Item(String groupKey, String name, @Nullable Long categoryId, @Nullable Long latestTransactionId, BigDecimal typicalAmount,
+			List<YearMonth> months, boolean confident, @Nullable BigDecimal paidAmount, @Nullable LocalDate paidOn,
 			List<Occurrence> occurrences) {
 
 		static Item of(RecurringItem item) {

@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -52,8 +53,8 @@ class AccountActivityController {
 		}
 	}
 
-	record AccountResponse(long accountId, String name, AccountClass klass, AccountType type, LocalDate closedOn,
-			BigDecimal balance, BigDecimal balanceWithPending, AnchorView lastAnchor, List<DateRange> coverage) {
+	record AccountResponse(long accountId, String name, AccountClass klass, AccountType type, @Nullable LocalDate closedOn,
+			BigDecimal balance, BigDecimal balanceWithPending, @Nullable AnchorView lastAnchor, List<DateRange> coverage) {
 
 		static AccountResponse of(AccountSummary summary) {
 			return new AccountResponse(summary.account().id(), summary.account().name(), summary.account().klass(),
@@ -62,7 +63,7 @@ class AccountActivityController {
 		}
 	}
 
-	record ActivityResponse(long accountId, BigDecimal balance, BigDecimal balanceWithPending, AnchorView lastAnchor,
+	record ActivityResponse(long accountId, BigDecimal balance, BigDecimal balanceWithPending, @Nullable AnchorView lastAnchor,
 			List<DateRange> coverage, List<Day> days, List<MonthBook> months, List<Highlight> highlights) {
 
 		static ActivityResponse of(AccountActivity activity) {

@@ -120,6 +120,12 @@ export class TrendsPage {
   protected readonly brl = formatBrl;
   protected readonly monthName = monthName;
 
+  /** O último mês dos dados por extenso; vazio quando ainda não há mês nenhum (o back manda `to` nulo). */
+  protected readonly toName = computed(() => {
+    const to = this.data()?.to;
+    return to ? monthName(to) : '';
+  });
+
   constructor() {
     this.accounts.ensureLoaded();
     effect((onCleanup) => {
