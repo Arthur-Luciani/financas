@@ -61,14 +61,14 @@ class RuleController {
 	record BatchOnly(@Nullable Long batchId) {
 	}
 
-	record OrderRequest(List<Long> ids) {
+	record OrderRequest(@Nullable List<Long> ids) {
 	}
 
 	/** @param delete a prévia da exclusão da regra {@code rule.id} */
 	record PreviewRequest(@Nullable RuleRequest rule, @Nullable Boolean delete) {
 	}
 
-	record DismissRequest(String signature) {
+	record DismissRequest(@Nullable String signature) {
 	}
 
 	/** Uma sugestão; aceitar é mandar {@code command} para a correção da transação. */
