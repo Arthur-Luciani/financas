@@ -27,9 +27,9 @@ public record CorrectionRequest(@Nullable Scope scope, @Nullable Long accountId,
 	 * @param byPayee     a condição é "o favorecido desta transação"
 	 * @param sameAccount só na conta desta transação
 	 */
-	public record RuleRequest(Boolean byPayee, TextMatch.@Nullable Op counterpartyOp, @Nullable String counterpartyText,
+	public record RuleRequest(@Nullable Boolean byPayee, TextMatch.@Nullable Op counterpartyOp, @Nullable String counterpartyText,
 			TextMatch.@Nullable Op descriptionOp, @Nullable String descriptionText, @Nullable Set<Channel> channels, @Nullable BigDecimal amountMin,
-			@Nullable BigDecimal amountMax, @Nullable Integer dayMin, @Nullable Integer dayMax, Boolean sameAccount, @Nullable String document) {
+			@Nullable BigDecimal amountMax, @Nullable Integer dayMin, @Nullable Integer dayMax, @Nullable Boolean sameAccount, @Nullable String document) {
 	}
 
 	public Command toCommand(long transactionId) {

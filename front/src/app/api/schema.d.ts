@@ -878,10 +878,9 @@ export interface components {
             batchId: number | null;
         };
         "dev.financas.classification.web.payee.PayeeController.UpdateRequest": {
-            nickname: string;
-            /** Format: int64 */
-            defaultAccountId: number;
-            self: boolean;
+            nickname: string | null;
+            defaultAccountId: number | null;
+            self: boolean | null;
         };
         "dev.financas.classification.domain.payee.PayeeIdentifier": {
             /** @enum {string} */
@@ -903,30 +902,23 @@ export interface components {
             identifiers: components["schemas"]["dev.financas.classification.domain.payee.PayeeIdentifier"][];
         };
         "dev.financas.ledger.web.transaction.TransactionController.CounterpartyRequest": {
-            name: string;
-            document: string;
-            /** @enum {string} */
-            personType: "INDIVIDUAL" | "COMPANY";
-            bank: string;
-            branch: string;
-            number: string;
+            name: string | null;
+            document: string | null;
+            personType: ("INDIVIDUAL" | "COMPANY") | null;
+            bank: string | null;
+            branch: string | null;
+            number: string | null;
         };
         "dev.financas.ledger.web.transaction.TransactionController.RecordRequest": {
-            /** Format: int64 */
-            accountId: number;
-            amount: number;
-            /** Format: date */
-            postedOn: string;
-            /** Format: date */
-            date: string;
-            /** @enum {string} */
-            status: "PENDING" | "POSTED" | "REMOVED";
-            /** @enum {string} */
-            channel: "PIX" | "TED" | "BOLETO" | "DEBIT" | "CREDIT" | "FEE" | "YIELD" | "WITHDRAWAL" | "DEPOSIT" | "REVERSAL" | "OTHER";
-            description: string;
-            counterparty: components["schemas"]["dev.financas.ledger.web.transaction.TransactionController.CounterpartyRequest"];
-            /** Format: int64 */
-            counterAccountId: number;
+            accountId: number | null;
+            amount: number | null;
+            postedOn: string | null;
+            date: string | null;
+            status: ("PENDING" | "POSTED" | "REMOVED") | null;
+            channel: ("PIX" | "TED" | "BOLETO" | "DEBIT" | "CREDIT" | "FEE" | "YIELD" | "WITHDRAWAL" | "DEPOSIT" | "REVERSAL" | "OTHER") | null;
+            description: string | null;
+            counterparty: components["schemas"]["dev.financas.ledger.web.transaction.TransactionController.CounterpartyRequest"] | null;
+            counterAccountId: number | null;
         };
         "dev.financas.ledger.web.transaction.TransactionController.TransactionChange": {
             transaction: components["schemas"]["dev.financas.ledger.web.transaction.TransactionView"];
@@ -982,18 +974,17 @@ export interface components {
         "dev.financas.ledger.application.transaction.ClassifyTransactionUseCase.Part": {
             /** Format: int64 */
             accountId: number;
-            amount: number;
+            amount: number | null;
         };
         "dev.financas.ledger.web.transaction.TransactionController.SplitRequest": {
-            parts: components["schemas"]["dev.financas.ledger.application.transaction.ClassifyTransactionUseCase.Part"][];
+            parts: components["schemas"]["dev.financas.ledger.application.transaction.ClassifyTransactionUseCase.Part"][] | null;
         };
         "dev.financas.ledger.web.transaction.TransactionController.SeparateResponse": {
             transactions: components["schemas"]["dev.financas.ledger.web.transaction.TransactionView"][];
             batchId: number | null;
         };
         "dev.financas.ledger.web.transaction.TransactionController.JoinRequest": {
-            /** Format: int64 */
-            otherId: number;
+            otherId: number | null;
         };
         "dev.financas.classification.web.correction.CorrectionRequest": {
             scope?: ("ONLY_THIS" | "PAYEE" | "AMOUNT" | "RULE") | null;
@@ -1006,7 +997,7 @@ export interface components {
             aboveRuleId?: number | null;
         };
         "dev.financas.classification.web.correction.CorrectionRequest.RuleRequest": {
-            byPayee: boolean;
+            byPayee: boolean | null;
             counterpartyOp: ("IS" | "CONTAINS" | "STARTS_WITH") | null;
             counterpartyText: string | null;
             descriptionOp: ("IS" | "CONTAINS" | "STARTS_WITH") | null;
@@ -1016,7 +1007,7 @@ export interface components {
             amountMax: number | null;
             dayMin: number | null;
             dayMax: number | null;
-            sameAccount: boolean;
+            sameAccount: boolean | null;
             document: string | null;
         };
         "dev.financas.classification.web.correction.CorrectionController.CorrectionResponse": {
@@ -1078,11 +1069,10 @@ export interface components {
             count: number;
         };
         "dev.financas.ledger.web.transaction.TransactionController.ClassifyRequest": {
-            /** Format: int64 */
-            accountId: number;
+            accountId: number | null;
         };
         "dev.financas.boot.web.update.UpdateController.UpdateInput": {
-            version: string;
+            version: string | null;
         };
         "dev.financas.boot.domain.update.ReleaseNotes.Section": {
             title: string;
@@ -1127,7 +1117,7 @@ export interface components {
             batchId: number | null;
         };
         "dev.financas.insights.web.recurring.RecurringController.GroupRequest": {
-            groupKey: string;
+            groupKey: string | null;
         };
         "dev.financas.classification.web.payee.PayeeController.CreateRequest": {
             transactionId: number | null;
@@ -1153,7 +1143,7 @@ export interface components {
             batchId: number | null;
         };
         "dev.financas.sources.web.connection.ConnectionController.NewConnection": {
-            itemId: string;
+            itemId: string | null;
         };
         "dev.financas.sources.web.connection.ConnectionController.ConnectionCreated": {
             connection: components["schemas"]["dev.financas.sources.web.connection.ConnectionView"];
@@ -1207,16 +1197,12 @@ export interface components {
         };
         "dev.financas.ledger.web.account.AccountController.CreateRequest": {
             name: string | null;
-            /** @enum {string} */
-            type: "CHECKING" | "SAVINGS" | "PAYMENT" | "INVESTMENT" | "CASH" | "OWN_UNTRACKED" | "CREDIT_CARD" | "LOAN" | "CATEGORY" | "SYSTEM";
-            /** @enum {string} */
-            klass: "ASSET" | "LIABILITY" | "EXPENSE" | "INCOME" | "EQUITY";
-            /** Format: int64 */
-            parentId: number;
-            institution: string;
-            identification: string;
-            /** Format: date */
-            openedOn: string;
+            type: ("CHECKING" | "SAVINGS" | "PAYMENT" | "INVESTMENT" | "CASH" | "OWN_UNTRACKED" | "CREDIT_CARD" | "LOAN" | "CATEGORY" | "SYSTEM") | null;
+            klass: ("ASSET" | "LIABILITY" | "EXPENSE" | "INCOME" | "EQUITY") | null;
+            parentId: number | null;
+            institution: string | null;
+            identification: string | null;
+            openedOn: string | null;
         };
         "dev.financas.ledger.web.account.AccountController.AccountChange": {
             account: components["schemas"]["dev.financas.ledger.web.account.AccountView"];
@@ -1271,13 +1257,13 @@ export interface components {
             batchId: number | null;
         };
         "dev.financas.ledger.web.transaction.TransactionController.EditRequest": {
-            title: string;
-            note: string;
-            extraordinary: boolean;
+            title: string | null;
+            note: string | null;
+            extraordinary: boolean | null;
         };
         "dev.financas.ledger.web.account.AccountController.UpdateRequest": {
-            name: string;
-            archived: boolean;
+            name: string | null;
+            archived: boolean | null;
         };
         "dev.financas.insights.domain.month.Totals": {
             total: number;

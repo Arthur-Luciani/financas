@@ -50,7 +50,7 @@ class RecurringController {
 		recurring.restore(request.groupKey());
 	}
 
-	record GroupRequest(String groupKey) {
+	record GroupRequest(@Nullable String groupKey) {
 	}
 
 	/**

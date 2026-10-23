@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.stream.Collectors;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,7 +38,7 @@ public class ClassifyTransactionUseCase {
 	}
 
 	/** Uma parte da divisão, com o valor no sinal do livro (num gasto, positivo). */
-	public record Part(long accountId, BigDecimal amount) {
+	public record Part(long accountId, @Nullable BigDecimal amount) {
 	}
 
 	@Transactional

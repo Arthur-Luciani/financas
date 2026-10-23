@@ -36,6 +36,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.AnnotatedBeanDefinition;
 import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider;
 import org.springframework.core.type.filter.AnnotationTypeFilter;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.sun.source.tree.AssignmentTree;
@@ -126,6 +127,47 @@ class NullableDaApiTest {
 				""")), name -> false);
 
 		assertThat(violations).isEmpty();
+	}
+
+	/**
+	 * Corpo de entrada: a desserialização entrega {@code null} em todo campo que falta no JSON, então
+	 * todo componente não primitivo dos records recebidos em {@code @RequestBody} leva {@code @Nullable};
+	 * o que é obrigatório quem recusa é o controller ou o caso de uso (#254).
+	 */
+	@Test
+	void recordsDeEntradaTemTodoComponenteNullable() {
+		Set<Class<?>> inputs = inputRecords();
+		assertThat(inputs).as("records de entrada encontrados a partir dos controllers").isNotEmpty();
+
+		List<String> missing = inputs.stream()
+			.flatMap(c -> Stream.of(c.getRecordComponents())
+				.filter(rc -> !rc.getType().isPrimitive())
+				.filter(rc -> Stream.of(rc.getAnnotatedType().getAnnotations())
+					.noneMatch(a -> a.annotationType().getName().equals(NULLABLE)))
+				.map(rc -> c.getName() + "." + rc.getName()))
+			.sorted()
+			.toList();
+
+		assertThat(missing).as("componente de record de entrada sem @Nullable").isEmpty();
+	}
+
+	/** Os records recebidos em {@code @RequestBody}, com os que aparecem dentro deles. */
+	private static Set<Class<?>> inputRecords() {
+		ClassPathScanningCandidateComponentProvider scanner = new ClassPathScanningCandidateComponentProvider(false);
+		scanner.addIncludeFilter(new AnnotationTypeFilter(RestController.class));
+		Set<String> names = new HashSet<>();
+		scanner.findCandidateComponents("dev.financas").forEach(candidate -> {
+			if (candidate instanceof AnnotatedBeanDefinition bean) {
+				for (Method method : load(bean.getMetadata().getClassName()).getDeclaredMethods()) {
+					for (var parameter : method.getParameters()) {
+						if (parameter.isAnnotationPresent(RequestBody.class)) {
+							collect(parameter.getParameterizedType(), names);
+						}
+					}
+				}
+			}
+		});
+		return names.stream().map(NullableDaApiTest::load).collect(java.util.stream.Collectors.toSet());
 	}
 
 	/** Os records que os controllers devolvem ou recebem, com os que aparecem dentro deles. */

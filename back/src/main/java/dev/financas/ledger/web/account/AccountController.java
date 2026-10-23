@@ -90,11 +90,12 @@ class AccountController {
 		return AccountChange.of(closeAccount.execute(id, request.on()));
 	}
 
-	record CreateRequest(@Nullable String name, AccountType type, AccountClass klass, Long parentId, String institution,
-			String identification, LocalDate openedOn) {
+	record CreateRequest(@Nullable String name, @Nullable AccountType type, @Nullable AccountClass klass,
+			@Nullable Long parentId, @Nullable String institution, @Nullable String identification,
+			@Nullable LocalDate openedOn) {
 	}
 
-	record UpdateRequest(String name, Boolean archived) {
+	record UpdateRequest(@Nullable String name, @Nullable Boolean archived) {
 	}
 
 	record MoveRequest(ChartOfAccounts.@Nullable Direction direction) {
