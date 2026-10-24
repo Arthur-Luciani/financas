@@ -33,6 +33,13 @@ aponta para si mesma e as que saíram junto, para ela; é o que as agrupa. Ela g
 como). A transação que volta para a fila perde a marca. A marca não tem chave estrangeira: juntar apaga uma
 transação por fora da Classificação, e o desfazer da junção a recria com o mesmo id.
 
+Item 5 aplicado em 2026-10-24 (#262, etapa 9): "o mesmo lote de revisão" é o grupo da marca (a mesma
+escolhida). Com "Sempre para", vão junto as do grupo que seguem o cadastro e são do favorecido (o "aplicar
+também" da correção), e as pendentes que a conta padrão nova alcança; com "Só esta", o favorecido perde a conta
+padrão (menos o "sou eu", cuja conta não é uma categoria padrão) e as do grupo ficam onde estão, com a marca que
+tinham. A revisada mudada passa a ser a escolhida, e as que foram junto apontam para ela. O fora da rotina dela
+fica (o cartão não o mostra); o nome e o resto se corrigem na sidebar.
+
 ## Contexto
 A revisão e a sidebar decidem a categoria de uma transação e, com "Lembrar" ou "Sempre para", ensinam o
 Cofre. Hoje uma palavra só aciona mecanismos de alcance muito diferente, e a tela não diz quanto cada um
