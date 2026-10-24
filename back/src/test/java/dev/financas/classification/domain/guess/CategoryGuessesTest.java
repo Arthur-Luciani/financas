@@ -1,0 +1,201 @@
+package dev.financas.classification.domain.guess;
+
+import static dev.financas.classification.domain.Fatos.DIA;
+import static dev.financas.classification.domain.Fatos.fato;
+import static dev.financas.classification.domain.Fatos.pendente;
+import static dev.financas.classification.domain.Fatos.pessoa;
+import static dev.financas.classification.domain.Fatos.pix;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+
+import org.junit.jupiter.api.Test;
+
+import dev.financas.classification.domain.Plano;
+import dev.financas.classification.domain.classifier.Classifier;
+import dev.financas.classification.domain.guess.CategoryGuesses.Basis;
+import dev.financas.classification.domain.guess.CategoryGuesses.Guess;
+import dev.financas.classification.domain.payee.Payee;
+import dev.financas.classification.domain.payee.PayeeIdentifier;
+import dev.financas.classification.domain.payee.Payees;
+import dev.financas.ledger.domain.account.Account;
+import dev.financas.ledger.domain.transaction.Allocation;
+import dev.financas.ledger.domain.transaction.Channel;
+import dev.financas.ledger.domain.transaction.ClassificationSource;
+import dev.financas.ledger.domain.transaction.Transaction;
+
+class CategoryGuessesTest {
+
+	private final Plano plano = new Plano();
+
+	private Classifier classifier(Payee... payees) {
+		return Classifier.of(new Payees(List.of(payees)), List.of(), plano.contas());
+	}
+
+	private Transaction manual(String valor, String nome, Account conta) {
+		return pix(plano.corrente, valor, nome).classify(conta, ClassificationSource.MANUAL);
+	}
+
+	private Transaction manual(String valor, String nome, Account conta, int dia) {
+		return pix(plano.corrente, valor, nome, DIA.withDayOfMonth(dia)).classify(conta, ClassificationSource.MANUAL);
+	}
+
+	private static List<Guess> guesses(Transaction tx, Classifier classifier, Transaction... others) {
+		List<Transaction> all = new ArrayList<>(List.of(others));
+		all.add(tx);
+		return CategoryGuesses.of(classifier, all).forTransaction(tx);
+	}
+
+	@Test
+	void withoutHistoryNorSimilarNamesThereIsNoGuess() {
+		Transaction pending = pix(plano.corrente, "-30.00", "Padaria Sol");
+
+		assertThat(guesses(pending, classifier(), manual("-10.00", "Posto Avenida", plano.transporte))).isEmpty();
+	}
+
+	@Test
+	void thePayeeHistoryComesFirstMostUsedFirstWithHowManyOfHowMany() {
+		Transaction pending = pix(plano.corrente, "-30.00", "Padaria Sol");
+
+		List<Guess> found = guesses(pending, classifier(), manual("-10.00", "PADARIA SOL", plano.restaurantes),
+				manual("-11.00", "Padaria Sol", plano.hobbies), manual("-12.00", "Padaria  Sol", plano.restaurantes));
+
+		assertThat(found).containsExactly(new Guess(plano.restaurantes.id(), Basis.PAYEE, 2, 3, List.of()),
+				new Guess(plano.hobbies.id(), Basis.PAYEE, 1, 3, List.of()));
+	}
+
+	@Test
+	void aTieGoesToTheMostRecent() {
+		Transaction pending = pix(plano.corrente, "-30.00", "Padaria Sol");
+
+		List<Guess> found = guesses(pending, classifier(), manual("-10.00", "Padaria Sol", plano.restaurantes, 3),
+				manual("-11.00", "Padaria Sol", plano.hobbies, 4));
+
+		assertThat(found).extracting(Guess::accountId).containsExactly(plano.hobbies.id(), plano.restaurantes.id());
+	}
+
+	@Test
+	void aRegisteredPayeeGroupsItsOtherNames() {
+		Payee sol = new Payee(1L, Set.of(PayeeIdentifier.name("PADARIA SOL"), PayeeIdentifier.name("PAD SOL CENTRO")),
+				"Padaria Sol", null, false);
+		Transaction pending = pix(plano.corrente, "-30.00", "Padaria Sol");
+
+		List<Guess> found = guesses(pending, classifier(sol), manual("-10.00", "PAD SOL CENTRO", plano.restaurantes));
+
+		assertThat(found).containsExactly(new Guess(plano.restaurantes.id(), Basis.PAYEE, 1, 1, List.of()));
+	}
+
+	@Test
+	void onlyTheSameDirectionCounts() {
+		Transaction pending = pix(plano.corrente, "-30.00", "Padaria Sol");
+
+		assertThat(guesses(pending, classifier(), manual("30.00", "Padaria Sol", plano.receitas))).isEmpty();
+	}
+
+	@Test
+	void pendingAndSplitTransactionsDoNotCount() {
+		Transaction pending = pix(plano.corrente, "-30.00", "Padaria Sol");
+		Transaction otherPending = pix(plano.corrente, "-20.00", "Padaria Sol");
+		Transaction split = pix(plano.corrente, "-40.00", "Padaria Sol")
+			.split(List.of(new Allocation(plano.restaurantes, new BigDecimal("20.00")),
+					new Allocation(plano.hobbies, new BigDecimal("20.00"))), ClassificationSource.MANUAL);
+
+		assertThat(guesses(pending, classifier(), otherPending, split)).isEmpty();
+	}
+
+	@Test
+	void anArchivedAccountIsNotAGuess() {
+		Account velha = plano.hobbies.archive();
+		Classifier classifier = Classifier.of(Payees.none(), List.of(),
+				plano.contas().stream().map(conta -> conta.id().equals(velha.id()) ? velha : conta).toList());
+		Transaction pending = pix(plano.corrente, "-30.00", "Padaria Sol");
+
+		List<Guess> found = guesses(pending, classifier, manual("-10.00", "Padaria Sol", plano.hobbies),
+				manual("-11.00", "Padaria Sol", plano.restaurantes));
+
+		assertThat(found).extracting(Guess::accountId).containsExactly(plano.restaurantes.id());
+	}
+
+	@Test
+	void similarNamesVoteWithTheirMostUsedAccountAndCountPayees() {
+		Transaction pending = pix(plano.corrente, "-30.00", "Farmacia Sao Joao");
+
+		List<Guess> found = guesses(pending, classifier(), manual("-10.00", "FARMACIA POPULAR", plano.esporte),
+				manual("-11.00", "FARMACIA POPULAR", plano.esporte), manual("-12.00", "FARMACIA POPULAR", plano.hobbies),
+				manual("-13.00", "FARMACIA DO BAIRRO", plano.esporte), manual("-14.00", "FARM CENTRAL", plano.hobbies),
+				manual("-15.00", "Farmaciamix", plano.transporte));
+
+		assertThat(found).containsExactly(
+				new Guess(plano.esporte.id(), Basis.SIMILAR, 2, 3, List.of("Farmacia do Bairro", "Farmacia Popular")),
+				new Guess(plano.transporte.id(), Basis.SIMILAR, 1, 3, List.of("Farmaciamix")));
+	}
+
+	@Test
+	void thePayeeComesBeforeSimilarNamesWithoutRepeatingAnAccountAndAtMostThree() {
+		Transaction pending = pix(plano.corrente, "-30.00", "Farmacia Sao Joao");
+
+		List<Guess> found = guesses(pending, classifier(), manual("-10.00", "Farmacia Sao Joao", plano.esporte, 6),
+				manual("-11.00", "Farmacia Sao Joao", plano.hobbies, 4), manual("-12.00", "FARMACIA POPULAR", plano.esporte),
+				manual("-13.00", "FARMACIA DO BAIRRO", plano.transporte),
+				manual("-14.00", "FARMACIA CENTRAL", plano.restaurantes),
+				manual("-15.00", "FARMACIA CENTRAL", plano.restaurantes));
+
+		assertThat(found).extracting(Guess::accountId, Guess::basis)
+			.containsExactly(tuple(plano.esporte.id(), Basis.PAYEE), tuple(plano.hobbies.id(), Basis.PAYEE),
+					tuple(plano.restaurantes.id(), Basis.SIMILAR));
+	}
+
+	@Test
+	void aPersonHasNoSimilarNamesAndSelfDoesNotVote() {
+		Transaction toPerson = pendente(
+				fato(plano.corrente, "-50.00", DIA, Channel.PIX, "PIX ENVIADO", pessoa("Beltrano Augusto")));
+		Transaction other = pendente(
+				fato(plano.corrente, "-50.00", DIA, Channel.PIX, "PIX ENVIADO", pessoa("Beltrano Souza")))
+			.classify(plano.pessoas, ClassificationSource.MANUAL);
+		assertThat(guesses(toPerson, classifier(), other)).isEmpty();
+
+		Payee eu = new Payee(1L, Set.of(PayeeIdentifier.name("JOAQUIM SILVA LTDA")), null, null, true);
+		Transaction pending = pix(plano.corrente, "-30.00", "Joaquim Silveira Ltda");
+		assertThat(guesses(pending, classifier(eu), manual("-10.00", "Joaquim Silva Ltda", plano.poupanca)))
+			.isEmpty();
+	}
+
+	@Test
+	void aPayeeIsAPersonIfAnyOfItsTransactionsSaysSoWhateverTheOrder() {
+		Payee beltrano = new Payee(1L, Set.of(PayeeIdentifier.name("BELTRANO SERVICOS")), null, null, false);
+		Transaction pending = pix(plano.corrente, "-30.00", "Beltrano Servicos Gerais");
+		Transaction company = manual("-10.00", "BELTRANO SERVICOS", plano.esporte);
+		Transaction person = pendente(
+				fato(plano.corrente, "-12.00", DIA, Channel.PIX, "PIX ENVIADO", pessoa("Beltrano Servicos")))
+			.classify(plano.esporte, ClassificationSource.MANUAL);
+
+		assertThat(guesses(pending, classifier(beltrano), company, person)).isEmpty();
+		assertThat(guesses(pending, classifier(beltrano), person, company)).isEmpty();
+	}
+
+	@Test
+	void aPersonStillGetsItsOwnHistory() {
+		Transaction toPerson = pendente(
+				fato(plano.corrente, "-50.00", DIA, Channel.PIX, "PIX ENVIADO", pessoa("Beltrano Augusto")));
+		Transaction before = pendente(
+				fato(plano.corrente, "-55.00", DIA, Channel.PIX, "PIX ENVIADO", pessoa("Beltrano Augusto")))
+			.classify(plano.pessoas, ClassificationSource.MANUAL);
+
+		assertThat(guesses(toPerson, classifier(), before))
+			.containsExactly(new Guess(plano.pessoas.id(), Basis.PAYEE, 1, 1, List.of()));
+	}
+
+	@Test
+	void appClassifiedTransactionsAlsoCount() {
+		Transaction pending = pix(plano.corrente, "-30.00", "Padaria Sol");
+		Transaction byDefault = pix(plano.corrente, "-10.00", "Padaria Sol").classify(plano.restaurantes,
+				ClassificationSource.AUTO);
+
+		assertThat(guesses(pending, classifier(), byDefault)).extracting(Guess::accountId)
+			.containsExactly(plano.restaurantes.id());
+	}
+}

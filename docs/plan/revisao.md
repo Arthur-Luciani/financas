@@ -549,4 +549,32 @@ palpite). Última etapa da #262 (`Closes #262`).
 
 ### Handoff
 
-_A preencher no PR da etapa._
+- **Feito:** `CategoryGuesses` (`classification.domain.guess`, Java puro, TDD) dá até 3 palpites para uma
+  pendente: para onde foram as já classificadas do favorecido (`PAYEE`, a conta mais usada primeiro; no empate, a
+  da mais recente) e, depois, a conta mais usada de cada favorecido de nome parecido (`SIMILAR`, começo comum de 5
+  letras, sem pessoa nem "sou eu"), na mesma direção, sem repetir conta e só com contas que ainda servem
+  (`Classifier.canCounter`, o `usable` exposto). O índice se monta uma vez por leitura da fila. O `ReviewItem` ganhou
+  `guesses` (`Guess {accountId, basis, count, total, examples}`: o motivo em números; a tela escreve a frase em
+  `review/guess.ts`). Na tela, "Para onde foi?" tem o palpite em destaque (`↵`) com o motivo, duas alternativas
+  (`1`, `2`, com o motivo no `title`) e a busca embaixo; sem base, "Ainda não tenho palpite para X". O "Ao
+  escolher" fala do palpite até haver outra apontada, e o `↵` fora da busca grava a que ele diz. O `commonStart`
+  passou para o `CounterpartyNames`. Testes: `CategoryGuessesTest`, `ReviewFlowTest` (o item com e sem palpite),
+  `guess.spec.ts`, `review-page.spec.ts`; jornadas `revisar.e2e.mjs` (o palpite vem da decisão anterior do
+  favorecido e o `↵` o grava) e `acessibilidade.e2e.mjs` (o cartão com palpite). Contrato e `schema.d.ts`
+  regenerados; `docs/dominio.md`, README, ADR-0033 (aceito, com o índice) e Cofre — Fundamentos
+  (Comportamentos › Revisar) atualizados.
+- **Decisões (na sessão):** o motivo vai em números e a frase é do front, como o "Ao escolher". Contam as já
+  classificadas de qualquer origem (à mão, conta padrão, regra), porque dizem para onde o dinheiro foi. Uma pessoa
+  tem palpite pelo próprio histórico, mas não por nome parecido (como nas sugestões). Para o favorecido, basta
+  uma transação dizer que é pessoa. As alternativas não mostram o motivo na tela, só no `title`, como no desenho.
+- **Pegadinhas:** a demonstração começa sem histórico para as pendentes (o palpite aparece depois da primeira
+  decisão de um favorecido), então as jornadas e os prints decidem uma "Só esta" antes; as duas pendentes do
+  mesmo favorecido podem estar em meses diferentes (`doMesmoFavorecido`, no suporte). No seletor `inline`, a
+  marcada só vira alvo com o foco na busca: o palpite tem um alvo próprio (`guessTarget`), para o mouse que passa
+  por ele não apagar a marcada.
+- **Pendências:** do `/code-review`: o `↵` gravava o palpite enquanto o "Ao escolher" falava de outra, segurar
+  `↵` decidia as próximas, sair do palpite apagava a marcada no seletor, o "é pessoa" dependia da ordem das
+  transações, o ranking de cada favorecido era refeito a cada pendente, o índice se montava com a fila vazia e as
+  jornadas não olhavam a direção → resolvidas aqui. O `basis` como texto e não enum na view → descartada (as views
+  da revisão expõem o como em texto, `how`). A categoria que o banco manda como base do palpite → descartada
+  (fora do escopo; seria trabalho em `sources`, numa issue própria se o uso pedir).

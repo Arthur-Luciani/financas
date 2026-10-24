@@ -2,10 +2,11 @@
 // digitado fica na transação e o "Sempre para" não mexe no apelido do favorecido (ADR-0033, item 2); o
 // "Ao escolher" diz antes do clique as pendentes que saem junto, e são elas que saem (item 6); a
 // escolhida e as que saíram vão para "Revisadas" com o como, e o desfazer as devolve (item 4); mudar uma
-// revisada no cartão dela grava o que o "Ao salvar" dizia, e o desfazer volta (item 5).
+// revisada no cartão dela grava o que o "Ao salvar" dizia, e o desfazer volta (item 5); o palpite vem de
+// para onde foram as do favorecido, com o motivo, e o ↵ o escolhe (#262).
 import assert from 'node:assert/strict';
 
-import { abrir, api, jornadas, texto } from './suporte.mjs';
+import { abrir, api, doMesmoFavorecido, jornadas, texto } from './suporte.mjs';
 
 const jornada = jornadas();
 
@@ -145,4 +146,45 @@ jornada('mudar uma revisada na própria revisão e desfazer', async ({ page }) =
   await page.locator('.feedback').waitFor({ state: 'detached' });
   assert.equal(categoria(await api(`/transactions/${alvo}`)), de.id, 'o desfazer volta a decisão de antes');
   await api(`/history/${decisao.batchId}/undo`, { metodo: 'POST' });
+});
+
+jornada('escolher pelo palpite, que vem de para onde foram as do favorecido', async ({ page }) => {
+  const [base, alvo] = doMesmoFavorecido((await api('/review')).pending);
+  assert.ok(alvo, 'a demonstração tem duas saídas pendentes do mesmo favorecido');
+  const periodo = alvo.transaction.date.slice(0, 7);
+  const contas = await api('/accounts');
+  const aberta = (c) => c && !c.archived && c.closedOn === null;
+  const filha = contas.find((c) => c.klass === 'EXPENSE' && c.parentId !== null && aberta(c) && aberta(contas.find((m) => m.id === c.parentId)));
+  const caminho = `${contas.find((c) => c.id === filha.parentId).name} › ${filha.name}`;
+  // a base: uma do favorecido "Só esta" numa subcategoria
+  const antes = await api(`/review/${base.transaction.id}`, { metodo: 'POST', corpo: { scope: 'ONLY_THIS', accountId: filha.id } });
+  try {
+    await abrir(page, `/revisar/${periodo}`);
+    const bloco = page.locator('.month-block', { has: page.getByRole('heading', { name: /^A revisar/ }) });
+    await bloco.locator('.row', { hasText: alvo.name }).first().click();
+    const palpite = page.locator('.current .guess');
+    await palpite.waitFor();
+    assert.equal(texto(await palpite.innerText()), `${caminho} ↵`, 'o palpite é a subcategoria da outra');
+    assert.equal(
+      texto(await page.locator('.current .guess-why').innerText()),
+      `A última de ${alvo.payeeName} foi para ${caminho}.`,
+      'o motivo diz de onde veio',
+    );
+    assert.ok(texto(await page.locator('.current .effect-head b').innerText()).includes(filha.name), 'o "Ao escolher" fala do palpite');
+
+    // ↵ fora da busca escolhe o palpite: um gesto
+    await page.evaluate(() => document.activeElement?.blur());
+    const resposta = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith(`/api/review/${alvo.transaction.id}`));
+    await page.keyboard.press('Enter');
+    const escolha = JSON.parse((await resposta).request().postData());
+    assert.equal(escolha.accountId, filha.id, 'o ↵ grava o palpite');
+    await page.locator('.feedback').waitFor();
+    assert.equal(categoria(await api(`/transactions/${alvo.transaction.id}`)), filha.id);
+
+    await page.locator('.feedback').getByRole('button', { name: /Desfazer/ }).click();
+    await page.locator('.feedback').waitFor({ state: 'detached' });
+    assert.ok((await api(`/transactions/${alvo.transaction.id}`)).pending, 'o desfazer devolve à fila');
+  } finally {
+    await api(`/history/${antes.batchId}/undo`, { metodo: 'POST' });
+  }
 });

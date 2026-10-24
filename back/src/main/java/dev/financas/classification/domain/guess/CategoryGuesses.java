@@ -1,0 +1,228 @@
+package dev.financas.classification.domain.guess;
+
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+import dev.financas.classification.domain.classifier.Classifier;
+import dev.financas.classification.domain.payee.CounterpartyNames;
+import dev.financas.classification.domain.payee.DisplayNames;
+import dev.financas.classification.domain.payee.Payee;
+import dev.financas.classification.domain.payee.PayeeIdentifier;
+import dev.financas.classification.domain.rule.Direction;
+import dev.financas.ledger.domain.transaction.Entry;
+import dev.financas.ledger.domain.transaction.ReportedCounterparty;
+import dev.financas.ledger.domain.transaction.Transaction;
+
+/**
+ * O palpite da revisão (#262): até {@value #MAX} categorias para uma pendente, cada uma com o motivo, só com
+ * o que o Cofre já tem. Contam as já classificadas com um fato só e uma contrapartida, na mesma direção
+ * (saída ou entrada):
+ *
+ * <ul>
+ * <li><b>O favorecido</b> ({@link Basis#PAYEE}): para onde foram as dele, a conta mais usada primeiro (no
+ * empate, a da mais recente).</li>
+ * <li><b>Nome parecido</b> ({@link Basis#SIMILAR}): os outros favorecidos cujo nome começa igual, com pelo
+ * menos {@value #MIN_SIMILAR} letras em comum, cada um votando na conta mais usada dele. Pessoa não tem nome
+ * parecido, e o "sou eu" não vota.</li>
+ * </ul>
+ *
+ * Primeiro as do favorecido, depois as de nome parecido, sem repetir conta e só com contas que ainda servem
+ * de contrapartida; nenhuma sem base. Monta-se uma vez para a fila inteira ({@link #of}).
+ */
+public final class CategoryGuesses {
+
+	/** Quantos palpites, no máximo: o destaque e duas alternativas. */
+	public static final int MAX = 3;
+
+	/** O começo comum precisa ter pelo menos isto para "nome parecido" (o mesmo das sugestões de regra). */
+	public static final int MIN_SIMILAR = 5;
+
+	/** Quantos nomes de exemplo o "nome parecido" leva. */
+	public static final int MAX_EXAMPLES = 2;
+
+	public enum Basis {
+		PAYEE, SIMILAR
+	}
+
+	/**
+	 * Um palpite.
+	 *
+	 * @param count    {@link Basis#PAYEE}: quantas do favorecido foram para a conta; {@link Basis#SIMILAR}: quantos
+	 *                 favorecidos de nome parecido estão nela
+	 * @param total    {@link Basis#PAYEE}: quantas do favorecido já foram classificadas; {@link Basis#SIMILAR}:
+	 *                 quantos favorecidos de nome parecido há
+	 * @param examples {@link Basis#SIMILAR}: os nomes de até {@value #MAX_EXAMPLES} dos parecidos que estão na
+	 *                 conta, em ordem alfabética; vazio em {@link Basis#PAYEE}
+	 */
+	public record Guess(long accountId, Basis basis, int count, int total, List<String> examples) {
+
+		public Guess {
+			examples = List.copyOf(examples);
+		}
+	}
+
+	/** Quem está do outro lado numa direção: as contas para onde foram as dele. */
+	private static final class Group {
+
+		final Set<String> keys = new LinkedHashSet<>();
+
+		String name;
+
+		boolean person;
+
+		boolean self;
+
+		final Map<Long, Integer> counts = new HashMap<>();
+
+		final Map<Long, LocalDate> latest = new HashMap<>();
+
+		int size;
+
+		private List<Long> ranked;
+
+		void add(long accountId, LocalDate date, boolean personHere) {
+			counts.merge(accountId, 1, Integer::sum);
+			latest.merge(accountId, date, (a, b) -> a.isAfter(b) ? a : b);
+			// basta uma dizer que é pessoa: não depende da ordem das transações
+			person |= personHere;
+			size++;
+		}
+
+		/** As contas, a mais usada primeiro; no empate, a da mais recente, depois a de menor id. */
+		List<Long> ranked() {
+			if (ranked == null) {
+				ranked = rank();
+			}
+			return ranked;
+		}
+
+		private List<Long> rank() {
+			return counts.keySet()
+				.stream()
+				.sorted(Comparator.<Long>comparingInt(counts::get)
+					.reversed()
+					.thenComparing(latest::get, Comparator.reverseOrder())
+					.thenComparing(Comparator.naturalOrder()))
+				.toList();
+		}
+	}
+
+	private record Identity(String who, Direction direction) {
+	}
+
+	private final Classifier classifier;
+
+	private final Map<Identity, Group> groups;
+
+	private CategoryGuesses(Classifier classifier, Map<Identity, Group> groups) {
+		this.classifier = classifier;
+		this.groups = groups;
+	}
+
+	/** O índice das já classificadas, de uma varredura só. */
+	public static CategoryGuesses of(Classifier classifier, Collection<Transaction> transactions) {
+		Map<Identity, Group> groups = new LinkedHashMap<>();
+		for (Transaction tx : transactions) {
+			Optional<Entry> fact = Classifier.theFact(tx);
+			if (tx.isPending() || tx.counters().size() != 1 || fact.isEmpty()) {
+				continue;
+			}
+			String who = classifier.identityOf(tx);
+			if (who == null) {
+				continue;
+			}
+			Group group = groups.computeIfAbsent(new Identity(who, Direction.of(fact.get())),
+					identity -> describe(new Group(), classifier, tx, fact.get().counterparty()));
+			ReportedCounterparty reported = fact.get().counterparty();
+			group.add(tx.counters().getFirst().account().id(), tx.date(),
+					CounterpartyNames.isPerson(reported.personType(), reported.name()));
+		}
+		return new CategoryGuesses(classifier, groups);
+	}
+
+	private static Group describe(Group group, Classifier classifier, Transaction tx, ReportedCounterparty reported) {
+		Optional<Payee> payee = classifier.payeeOf(tx);
+		if (payee.isPresent()) {
+			payee.get()
+				.identifiers()
+				.stream()
+				.filter(identifier -> identifier.kind() == PayeeIdentifier.Kind.NAME)
+				.forEach(identifier -> group.keys.add(identifier.value()));
+			group.name = DisplayNames.of(payee.get().label());
+			group.self = payee.get().self();
+		}
+		else {
+			group.keys.add(CounterpartyNames.key(reported.name()));
+			group.name = DisplayNames.of(reported.name().strip());
+		}
+		return group;
+	}
+
+	/** Os palpites para a transação; nenhum sem base (ou se ela não tem um fato só). */
+	public List<Guess> forTransaction(Transaction tx) {
+		Optional<Entry> fact = Classifier.theFact(tx);
+		String who = fact.isEmpty() ? null : classifier.identityOf(tx);
+		if (who == null) {
+			return List.of();
+		}
+		Direction direction = Direction.of(fact.get());
+		List<Guess> found = new ArrayList<>();
+		Group own = groups.get(new Identity(who, direction));
+		if (own != null) {
+			own.ranked()
+				.forEach(account -> found.add(new Guess(account, Basis.PAYEE, own.counts.get(account), own.size, List.of())));
+		}
+		found.addAll(similar(tx, fact.get(), who, direction));
+		Set<Long> seen = new LinkedHashSet<>();
+		return found.stream()
+			.filter(guess -> classifier.canCounter(guess.accountId(), tx) && seen.add(guess.accountId()))
+			.limit(MAX)
+			.toList();
+	}
+
+	private List<Guess> similar(Transaction tx, Entry fact, String who, Direction direction) {
+		ReportedCounterparty reported = fact.counterparty();
+		String key = reported == null ? null : CounterpartyNames.key(reported.name());
+		if (key == null || key.length() < MIN_SIMILAR || CounterpartyNames.isPerson(reported.personType(), reported.name())) {
+			return List.of();
+		}
+		record Vote(long accountId, Group group) {
+		}
+		List<Vote> votes = groups.entrySet()
+			.stream()
+			.filter(entry -> entry.getKey().direction() == direction && !entry.getKey().who().equals(who))
+			.map(Map.Entry::getValue)
+			.filter(group -> !group.self && !group.person && group.keys.stream()
+				.anyMatch(other -> CounterpartyNames.commonStart(key, other).length() >= MIN_SIMILAR))
+			.map(group -> new Vote(group.ranked().stream()
+				.filter(account -> classifier.canCounter(account, tx))
+				.findFirst()
+				.orElse(-1L), group))
+			.filter(vote -> vote.accountId() >= 0)
+			.toList();
+		Map<Long, List<Group>> byAccount = votes.stream()
+			.collect(Collectors.groupingBy(Vote::accountId, LinkedHashMap::new,
+					Collectors.mapping(Vote::group, Collectors.toList())));
+		int total = votes.size();
+		return byAccount.entrySet()
+			.stream()
+			.sorted(Comparator.<Map.Entry<Long, List<Group>>>comparingInt(entry -> entry.getValue().size())
+				.reversed()
+				.thenComparing(entry -> entry.getValue().stream().mapToInt(group -> group.counts.get(entry.getKey())).sum(),
+						Comparator.reverseOrder())
+				.thenComparing(Map.Entry::getKey))
+			.map(entry -> new Guess(entry.getKey(), Basis.SIMILAR, entry.getValue().size(), total,
+					entry.getValue().stream().map(group -> group.name).sorted(String.CASE_INSENSITIVE_ORDER).limit(MAX_EXAMPLES).toList()))
+			.toList();
+	}
+}

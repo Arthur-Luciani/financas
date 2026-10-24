@@ -109,6 +109,7 @@ export type PreviewManual = S['dev.financas.classification.application.rule.Prev
 export type Preview = S['dev.financas.classification.application.rule.PreviewReport'];
 
 export type ReviewItem = S['dev.financas.classification.web.correction.CorrectionController.ReviewItem'];
+export type ReviewGuess = S['dev.financas.classification.web.correction.CorrectionController.Guess'];
 
 export type ReviewedItem = S['dev.financas.classification.web.correction.CorrectionController.ReviewedItem'];
 export type ReviewMonth = S['dev.financas.classification.web.correction.CorrectionController.ReviewMonth'];

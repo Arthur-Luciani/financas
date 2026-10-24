@@ -77,6 +77,43 @@
       <app-money class="current-value" [value]="amountOf(item.transaction)" currency inflowSign tone="inflow" />
     </div>
 
+    <div class="guesses">
+      <span class="section-title">Para onde foi?</span>
+      @if (guesses()[0]; as g) {
+      <button
+        class="guess"
+        [disabled]="busy()"
+        (click)="choose(g.accountId)"
+        (mouseenter)="guessTarget.set(g.accountId)"
+        (mouseleave)="guessTarget.set(null)"
+        (focus)="guessTarget.set(g.accountId)"
+        (blur)="guessTarget.set(null)"
+      >
+        <span>{{ accounts.label(g.accountId) }}</span><kbd>↵</kbd>
+      </button>
+      <p class="hint guess-why">{{ reasonOf(g) }}</p>
+      @if (guesses().length > 1) {
+      <div class="guess-alts">
+        @for (a of guesses().slice(1); track a.accountId; let i = $index) {
+        <button
+          class="guess-alt"
+          [disabled]="busy()"
+          [title]="reasonOf(a)"
+          (click)="choose(a.accountId)"
+          (mouseenter)="guessTarget.set(a.accountId)"
+          (mouseleave)="guessTarget.set(null)"
+          (focus)="guessTarget.set(a.accountId)"
+          (blur)="guessTarget.set(null)"
+        >
+          <span class="ellipsis">{{ accounts.label(a.accountId) }}</span><kbd>{{ i + 1 }}</kbd>
+        </button>
+        }
+      </div>
+      } } @else {
+      <p class="hint">Ainda não tenho palpite para {{ payeeOf(item) }}. Digite ou escolha na lista.</p>
+      }
+    </div>
+
     <app-category-picker
       class="picker"
       inline
