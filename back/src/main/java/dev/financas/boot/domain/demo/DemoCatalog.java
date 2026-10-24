@@ -88,6 +88,13 @@ public final class DemoCatalog {
 			"Floricultura Jardim Azul", "Pet Shop Cauda Feliz", "Sorveteria Gelato Mio", "Barbearia Navalha",
 			"Papelaria Ponto Final");
 
+	/**
+	 * Lojas que ninguém cadastrou, mas cujo nome começa igual ao de um favorecido cadastrado (mercado, padaria,
+	 * farmácia, posto): a Revisão tem palpite "de nome parecido" para elas já na carga inicial.
+	 */
+	static final List<String> SIMILAR_STORES = List.of("Mercado Lua Nova", "Padaria Pão Quente",
+			"Farmácia Bom Preço", "Posto Horizonte");
+
 	/** Pessoas do Pix que ninguém cadastrou. */
 	static final List<String> NEW_PEOPLE = List.of("Rafael Lemos Barbosa", "Beatriz Quintana Silva",
 			"Otávio Brandão Neto", "Priscila Moura Campos", "Gustavo Reis Almeida");
