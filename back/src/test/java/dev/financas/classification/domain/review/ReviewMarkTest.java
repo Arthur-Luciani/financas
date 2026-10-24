@@ -3,6 +3,8 @@ package dev.financas.classification.domain.review;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 
 class ReviewMarkTest {
@@ -43,5 +45,38 @@ class ReviewMarkTest {
 	void theIdsArePositive() {
 		assertThatThrownBy(() -> new ReviewMark(0, 7, true)).isInstanceOf(IllegalArgumentException.class);
 		assertThatThrownBy(() -> new ReviewMark(7, -1, true)).isInstanceOf(IllegalArgumentException.class);
+	}
+
+	@Test
+	void theOnesDecidedWithTheSameChosenOneAreTheSameDecision() {
+		ReviewMark chosen = ReviewMark.chosen(7, true);
+
+		assertThat(chosen.sameDecision(chosen.along(9))).isTrue();
+		assertThat(chosen.along(9).sameDecision(chosen.along(11))).isTrue();
+		assertThat(chosen.sameDecision(ReviewMark.chosen(9, true))).isFalse();
+	}
+
+	@Test
+	void editingToAlwaysMakesThisTheChosenOneAndTheOnesThatWentPointToIt() {
+		List<ReviewMark> marks = ReviewMark.edited(9, true, List.of(7L, 11L));
+
+		assertThat(marks).containsExactly(new ReviewMark(9, 9, true), new ReviewMark(7, 9, true),
+				new ReviewMark(11, 9, true));
+	}
+
+	@Test
+	void editingToOnlyThisMakesThisTheChosenOneAlone() {
+		assertThat(ReviewMark.edited(9, false, List.of())).containsExactly(new ReviewMark(9, 9, false));
+	}
+
+	@Test
+	void editingToOnlyThisTakesNoOneAlong() {
+		assertThatThrownBy(() -> ReviewMark.edited(9, false, List.of(7L))).isInstanceOf(IllegalArgumentException.class);
+	}
+
+	@Test
+	void theEditedOneDoesNotGoAlongWithItself() {
+		assertThat(ReviewMark.edited(9, true, List.of(9L, 7L))).containsExactly(new ReviewMark(9, 9, true),
+				new ReviewMark(7, 9, true));
 	}
 }

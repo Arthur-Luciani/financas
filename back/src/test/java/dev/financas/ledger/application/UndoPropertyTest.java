@@ -285,6 +285,7 @@ class UndoPropertyTest {
 						: context.bean(EditRulesUseCase.class).delete(pick(rules(), c.a()).id());
 				case PAYEE -> payeeDefault(c, state);
 				case REVIEW -> review(c, state);
+				case REVIEW_EDIT -> reviewEdit(c, state);
 				case MIRROR -> mirror(c, state);
 				case CLASSIFY -> state.isEmpty() ? null
 						: context.bean(ClassifyTransactionUseCase.class)
@@ -351,6 +352,16 @@ class UndoPropertyTest {
 							pick(categories, c.b()), null, null, null, null, null, null));
 	}
 
+	/** Muda uma revisada na própria revisão, só esta ou sempre para (ADR-0033, item 5). */
+	private static Recorded<?> reviewEdit(Command c, List<Transaction> state) {
+		Set<Long> marked = marks().stream().map(ReviewMark::transactionId).collect(Collectors.toSet());
+		List<Transaction> reviewed = state.stream().filter(tx -> marked.contains(tx.id()) && !tx.isPending()).toList();
+		return reviewed.isEmpty() ? null
+				: context.bean(ReviewUseCase.class)
+					.edit(new ReviewUseCase.EditCommand(pick(reviewed, c.a()).id(), pick(categories, c.b()),
+							c.cents() % 2 == 0));
+	}
+
 	private static List<ReviewMark> marks() {
 		return context.bean(ReviewMarkRepository.class).findAll();
 	}
@@ -413,7 +424,7 @@ class UndoPropertyTest {
 	}
 
 	enum Kind {
-		RECORD, MIRROR, CLASSIFY, SPLIT, JOIN, SEPARATE, EDIT, RULE, RULE_EDIT, RULE_DELETE, PAYEE, REVIEW
+		RECORD, MIRROR, CLASSIFY, SPLIT, JOIN, SEPARATE, EDIT, RULE, RULE_EDIT, RULE_DELETE, PAYEE, REVIEW, REVIEW_EDIT
 	}
 
 	/** Uma revisão da fonte: qual fato, o novo valor em centavos, quantos dias depois e o status. */

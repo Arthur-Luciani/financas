@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -13,12 +14,15 @@ import java.util.stream.Stream;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import dev.financas.classification.application.Labels;
 import dev.financas.classification.application.Reclassifier;
 import dev.financas.classification.application.correction.CorrectTransactionUseCase;
+import dev.financas.classification.application.payee.EditPayeesUseCase;
 import dev.financas.classification.domain.classifier.Classifier;
 import dev.financas.classification.domain.classifier.Resolution;
 import dev.financas.classification.domain.payee.CounterpartyNames;
 import dev.financas.classification.domain.payee.DisplayNames;
+import dev.financas.classification.domain.payee.Payee;
 import dev.financas.classification.domain.payee.PayeeIdentifier;
 import dev.financas.classification.domain.review.ReviewMark;
 import dev.financas.history.application.ChangeRecorder;
@@ -33,7 +37,7 @@ import dev.financas.ledger.domain.transaction.Transaction;
  * A revisão (ADR-0002): a fila das transações pendentes de classificação, da mais antiga para a mais
  * nova, mês a mês; as revisadas do mês, pela marca de revisão (ADR-0033, item 4); e a decisão sobre uma
  * delas, só esta ou "Sempre para" o favorecido, num lote de revisão que marca a escolhida e as que saem
- * junto.
+ * junto; e a mudança de uma revisada na própria revisão (ADR-0033, item 5).
  */
 @Component
 public class ReviewUseCase {
@@ -46,14 +50,18 @@ public class ReviewUseCase {
 
 	private final ReviewMarkRepository marks;
 
+	private final EditPayeesUseCase editPayees;
+
 	private final ChangeRecorder recorder;
 
 	public ReviewUseCase(TransactionRepository transactions, Reclassifier reclassifier,
-			CorrectTransactionUseCase correct, ReviewMarkRepository marks, ChangeRecorder recorder) {
+			CorrectTransactionUseCase correct, ReviewMarkRepository marks, EditPayeesUseCase editPayees,
+			ChangeRecorder recorder) {
 		this.transactions = transactions;
 		this.reclassifier = reclassifier;
 		this.correct = correct;
 		this.marks = marks;
+		this.editPayees = editPayees;
 		this.recorder = recorder;
 	}
 
@@ -75,13 +83,15 @@ public class ReviewUseCase {
 	/**
 	 * Uma revisada: saiu da fila por uma decisão da revisão e não voltou a ela.
 	 *
+	 * @param remember   dá para lembrar a categoria (um fato só, com contraparte), na mudança dela
+	 * @param payee      o favorecido, como no {@link Item}
 	 * @param how        como ficou
 	 * @param chosen     a escolhida com que ela saiu junto; nula se ela é a escolhida ou se a escolhida não
 	 *                   existe mais (foi juntada a outra)
 	 * @param chosenName o nome da escolhida; nulo com ela
 	 */
-	public record Reviewed(Transaction transaction, Resolution resolution, ReviewMark.How how, Transaction chosen,
-			String chosenName) {
+	public record Reviewed(Transaction transaction, Resolution resolution, boolean remember, String payee,
+			ReviewMark.How how, Transaction chosen, String chosenName) {
 	}
 
 	/**
@@ -90,6 +100,38 @@ public class ReviewUseCase {
 	 * @param leftTheQueue as outras pendentes que saíram da fila junto (o cadastro passou a alcançá-las)
 	 */
 	public record Decision(Transaction transaction, List<Long> leftTheQueue) {
+	}
+
+	/**
+	 * A mudança de uma revisada (ADR-0033, item 5).
+	 *
+	 * @param accountId a categoria nova
+	 * @param remember  "Sempre para" o favorecido; senão, só esta
+	 */
+	public record EditCommand(long transactionId, long accountId, boolean remember) {
+	}
+
+	/**
+	 * O que a mudança de uma revisada faz, sem gravar: os mesmos critérios da mudança.
+	 *
+	 * @param along         as do mesmo lote de revisão que vão junto (só com "Sempre para")
+	 * @param staying       as do mesmo lote de revisão que ficam onde estão
+	 * @param pending       as pendentes que saem da fila junto
+	 * @param payee         o favorecido; nulo sem contraparte
+	 * @param defaultBefore a categoria padrão do favorecido hoje; nula se não tem
+	 * @param defaultAfter  a categoria padrão depois; nula se deixa de ter (ou continua sem)
+	 */
+	public record EditPreview(List<Transaction> along, List<Transaction> staying, List<Transaction> pending,
+			String payee, Long defaultBefore, Long defaultAfter) {
+	}
+
+	/**
+	 * A mudança de uma revisada, feita.
+	 *
+	 * @param along        as do mesmo lote de revisão que foram junto
+	 * @param leftTheQueue as pendentes que saíram da fila junto
+	 */
+	public record Edit(Transaction transaction, List<Long> along, List<Long> leftTheQueue) {
 	}
 
 	/** O mês na revisão: a fila e as revisadas, de uma leitura só do Livro. */
@@ -127,8 +169,7 @@ public class ReviewUseCase {
 		return pending.stream().map(tx -> {
 			Resolution resolution = resolutions.get(tx.id());
 			boolean remember = remembersByDefault(tx);
-			String payee = resolution.payeeName() != null || !remember ? resolution.payeeName()
-					: DisplayNames.of(tx.facts().getFirst().counterparty().name().strip());
+			String payee = payeeName(tx, resolution, remember);
 			List<Transaction> alike = !remember ? List.of()
 					: classifier.payees()
 						.resolveOrDraft(tx.facts().getFirst().counterparty())
@@ -172,7 +213,9 @@ public class ReviewUseCase {
 		return reviewed.stream().map(tx -> {
 			ReviewMark mark = marked.get(tx.id());
 			Transaction with = mark.isChosen() ? null : all.get(mark.decidedWith());
-			return new Reviewed(tx, resolutions.get(tx.id()), mark.how(), with,
+			Resolution resolution = resolutions.get(tx.id());
+			boolean remember = remembersByDefault(tx);
+			return new Reviewed(tx, resolution, remember, payeeName(tx, resolution, remember), mark.how(), with,
 					with == null ? null : resolutions.get(with.id()).name());
 		}).toList();
 	}
@@ -207,12 +250,123 @@ public class ReviewUseCase {
 		return new Recorded<>(new Decision(transactions.findExisting(id), recorded.value()), recorded.batchId());
 	}
 
+	/** O que a mudança de uma revisada faria (ADR-0033, item 5), sem gravar nada. */
+	public EditPreview previewEdit(EditCommand command) {
+		EditPlan plan = plan(command, transactions.findAll());
+		return new EditPreview(plan.along(), plan.staying(), plan.pending(), plan.payeeName(), plan.defaultBefore(),
+				plan.defaultAfter());
+	}
+
+	/**
+	 * Muda uma revisada na própria revisão (ADR-0033, item 5), num lote de revisão novo. Com "Sempre para",
+	 * a categoria padrão do favorecido passa a ser a nova, e esta, as do mesmo lote de revisão que seguem o
+	 * cadastro e as pendentes que ele alcança vão para ela; com "Só esta", só esta muda, e o favorecido perde
+	 * a categoria padrão que a decisão tinha dado. As outras já classificadas não mudam (item 3). Esta passa a
+	 * ser a escolhida, e as que foram junto apontam para ela; o fora da rotina dela fica.
+	 *
+	 * @throws IllegalArgumentException se ela não é uma revisada, ou "Sempre para" sem contraparte
+	 */
+	@Transactional
+	public Recorded<Edit> edit(EditCommand command) {
+		long id = command.transactionId();
+		Recorded<Edit> recorded = recorder.recorded(ChangeCause.REVIEW, () -> {
+			EditPlan plan = plan(command, transactions.findAll());
+			Set<Long> pendingBefore = pendingIds();
+			List<Long> along = plan.along().stream().map(Transaction::id).toList();
+			Boolean extraordinary = plan.transaction().extraordinary() ? Boolean.TRUE : null;
+			CorrectTransactionUseCase.Scope scope = command.remember() ? CorrectTransactionUseCase.Scope.PAYEE
+					: CorrectTransactionUseCase.Scope.ONLY_THIS;
+			correct.review(new CorrectTransactionUseCase.Command(id, scope, command.accountId(), null, null,
+					extraordinary, null, Set.copyOf(along), null));
+			if (command.remember()) {
+				reclassifier.reapply();
+			}
+			else if (plan.dropsDefault()) {
+				editPayees.save(plan.payee().orElseThrow().withDefaultAccount(null));
+			}
+			Set<Long> pendingAfter = pendingIds();
+			List<Long> left = pendingBefore.stream()
+				.filter(other -> other != id && !pendingAfter.contains(other))
+				.sorted()
+				.toList();
+			List<Long> moved = Stream.concat(along.stream(), left.stream()).toList();
+			ReviewMark.edited(id, command.remember(), moved).forEach(marks::save);
+			Classifier now = reclassifier.classifier();
+			recorder.describe("Revisão alterada: " + now.resolve(plan.transaction()).name() + " → "
+					+ Labels.account(now, command.accountId())
+					+ (command.remember() ? " · sempre para " + plan.payeeName() : " · só esta"));
+			return new Edit(plan.transaction(), along, left);
+		});
+		return new Recorded<>(new Edit(transactions.findExisting(id), recorded.value().along(),
+				recorded.value().leftTheQueue()), recorded.batchId());
+	}
+
+	/**
+	 * A mudança de uma revisada, calculada sobre o cadastro de agora: a prévia e a mudança usam a mesma.
+	 *
+	 * @param payee        o favorecido (cadastrado ou o rascunho); vazio sem contraparte
+	 * @param dropsDefault com "Só esta", o favorecido perde a categoria padrão que a decisão tinha dado
+	 */
+	private record EditPlan(Transaction transaction, Optional<Payee> payee, String payeeName, List<Transaction> along,
+			List<Transaction> staying, List<Transaction> pending, Long defaultBefore, Long defaultAfter,
+			boolean dropsDefault) {
+	}
+
+	private EditPlan plan(EditCommand command, List<Transaction> all) {
+		long id = command.transactionId();
+		Transaction tx = transactions.findExisting(id);
+		ReviewMark mark = marks.findByTransaction(id)
+			.filter(found -> !tx.isPending())
+			.orElseThrow(() -> new IllegalArgumentException("Esta transação não foi revisada"));
+		Classifier now = reclassifier.classifier();
+		boolean rememberable = remembersByDefault(tx);
+		Optional<Payee> payee = rememberable ? now.payees().resolveOrDraft(tx.facts().getFirst().counterparty())
+				: Optional.empty();
+		if (command.remember() && payee.isEmpty()) {
+			throw new IllegalArgumentException("Esta transação não tem contraparte para lembrar a categoria");
+		}
+		String payeeName = payeeName(tx, reclassifier.resolutionOf(tx), rememberable);
+		Map<Long, Transaction> byId = all.stream().collect(Collectors.toMap(Transaction::id, found -> found));
+		List<Transaction> group = marks.findAll()
+			.stream()
+			.filter(other -> other.sameDecision(mark) && other.transactionId() != id)
+			.map(other -> byId.get(other.transactionId()))
+			.filter(other -> other != null && !other.isPending())
+			.sorted(Comparator.comparing(Transaction::id))
+			.toList();
+		Long before = payee.filter(p -> p.id() != null).map(Payee::defaultAccountId).orElse(null);
+		if (command.remember()) {
+			Payee to = payee.orElseThrow();
+			// as que o "aplicar também" da correção leva: seguem o cadastro e são deste favorecido
+			List<Transaction> along = group.stream()
+				.filter(other -> now.follows(other)
+						&& now.payeeOf(other).map(Payee::identifiers).equals(Optional.of(to.identifiers())))
+				.toList();
+			List<Transaction> staying = group.stream().filter(other -> !along.contains(other)).toList();
+			List<Transaction> pending = now.reachedByDefault(to, all)
+				.stream()
+				.filter(other -> other.id() != id)
+				.sorted(Comparator.comparing(Transaction::id))
+				.toList();
+			return new EditPlan(tx, payee, payeeName, along, staying, pending, before, command.accountId(), false);
+		}
+		// "sou eu" não fica sem conta: a dele não é uma categoria padrão que a revisão tira
+		boolean drops = mark.remembered() && before != null && !payee.orElseThrow().self();
+		return new EditPlan(tx, payee, payeeName, List.of(), group, List.of(), before, drops ? null : before, drops);
+	}
+
 	private Set<Long> pendingIds() {
 		return transactions.findAll()
 			.stream()
 			.filter(Transaction::isPending)
 			.map(Transaction::id)
 			.collect(Collectors.toSet());
+	}
+
+	/** O favorecido do "Sempre para": o cadastrado ou, sem cadastro, o nome informado como o Cofre o mostra. */
+	private static String payeeName(Transaction tx, Resolution resolution, boolean remember) {
+		return resolution.payeeName() != null || !remember ? resolution.payeeName()
+				: DisplayNames.of(tx.facts().getFirst().counterparty().name().strip());
 	}
 
 	private static boolean remembersByDefault(Transaction tx) {

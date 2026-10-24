@@ -77,13 +77,14 @@ class CorrectionController {
 	 * Uma revisada do mês (ADR-0033, item 4).
 	 *
 	 * @param name      o nome desta transação
-	 * @param payeeName o favorecido; nulo sem cadastro
+	 * @param payeeName o favorecido do "Sempre para" (cadastrado ou como o banco o informa); nulo sem contraparte
+	 * @param remember  dá para lembrar a categoria, ao mudá-la
 	 * @param how       como ficou: {@code ONLY_THIS} (só esta), {@code PAYEE} (sempre para o favorecido) ou
 	 *                  {@code ALONG} (saiu junto com a escolhida)
 	 * @param along     a escolhida com que ela saiu junto; nula se ela é a escolhida ou não existe mais
 	 */
-	record ReviewedItem(TransactionView transaction, String name, @Nullable String payeeName, String how,
-			@Nullable Chosen along) {
+	record ReviewedItem(TransactionView transaction, String name, @Nullable String payeeName, boolean remember,
+			String how, @Nullable Chosen along) {
 	}
 
 	/** A transação que a revisão escolheu, para "saiu junto com a de …". */
@@ -102,6 +103,28 @@ class CorrectionController {
 	/** @param leftTheQueue as outras pendentes que saíram da fila junto */
 	record ReviewResponse(TransactionView transaction, ResolutionView resolution, List<Long> leftTheQueue,
 			@Nullable Long batchId) {
+	}
+
+	/**
+	 * O que mudar uma revisada faz (ADR-0033, item 5), antes de salvar.
+	 *
+	 * @param along         as do mesmo lote de revisão que vão junto
+	 * @param staying       as do mesmo lote de revisão que ficam onde estão
+	 * @param pending       as pendentes que saem da fila junto
+	 * @param payeeName     o favorecido; nulo sem contraparte
+	 * @param defaultBefore a categoria padrão do favorecido hoje
+	 * @param defaultAfter  a categoria padrão depois de salvar; nula = não tem
+	 */
+	record ReviewEditPreview(List<Alike> along, List<Alike> staying, List<Alike> pending, @Nullable String payeeName,
+			@Nullable Long defaultBefore, @Nullable Long defaultAfter) {
+	}
+
+	/**
+	 * @param along        as do mesmo lote de revisão que foram junto
+	 * @param leftTheQueue as pendentes que saíram da fila junto
+	 */
+	record ReviewEditResponse(TransactionView transaction, ResolutionView resolution, List<Long> along,
+			List<Long> leftTheQueue, @Nullable Long batchId) {
 	}
 
 	@GetMapping("/api/transactions/{id}/resolution")
@@ -129,12 +152,12 @@ class CorrectionController {
 			.stream()
 			.map(item -> new ReviewItem(TransactionView.of(item.transaction()), item.resolution().name(),
 					item.payee(), item.statusPending(), item.remember(),
-					item.alike().stream().map(tx -> new Alike(tx.id(), tx.date())).toList()))
+					alike(item.alike())))
 			.toList();
 		List<ReviewedItem> reviewed = found.reviewed()
 			.stream()
 			.map(item -> new ReviewedItem(TransactionView.of(item.transaction()), item.resolution().name(),
-					item.resolution().payeeName(), item.how().name(),
+					item.payee(), item.remember(), item.how().name(),
 					item.chosen() == null ? null
 							: new Chosen(item.chosen().id(), item.chosenName(), item.chosen().date())))
 			.toList();
@@ -149,5 +172,34 @@ class CorrectionController {
 		Recorded<ReviewUseCase.Decision> recorded = review.decide(request.toCommand(id));
 		return new ReviewResponse(TransactionView.of(recorded.value().transaction()),
 				ResolutionView.of(resolution.of(id)), recorded.value().leftTheQueue(), recorded.batchId());
+	}
+
+	@PostMapping("/api/review/{id}/edit/preview")
+	ReviewEditPreview previewEdit(@PathVariable long id, @RequestBody ReviewEditRequest request) {
+		ReviewUseCase.EditPreview preview = review.previewEdit(editCommand(id, request));
+		return new ReviewEditPreview(alike(preview.along()), alike(preview.staying()), alike(preview.pending()),
+				preview.payee(), preview.defaultBefore(), preview.defaultAfter());
+	}
+
+	@PostMapping("/api/review/{id}/edit")
+	ReviewEditResponse edit(@PathVariable long id, @RequestBody ReviewEditRequest request) {
+		Recorded<ReviewUseCase.Edit> recorded = review.edit(editCommand(id, request));
+		return new ReviewEditResponse(TransactionView.of(recorded.value().transaction()),
+				ResolutionView.of(resolution.of(id)), recorded.value().along(), recorded.value().leftTheQueue(),
+				recorded.batchId());
+	}
+
+	private static ReviewUseCase.EditCommand editCommand(long id, ReviewEditRequest request) {
+		if (request.accountId() == null) {
+			throw new IllegalArgumentException("Informe a categoria");
+		}
+		if (request.remember() == null) {
+			throw new IllegalArgumentException("Informe se é só esta ou sempre para o favorecido");
+		}
+		return new ReviewUseCase.EditCommand(id, request.accountId(), request.remember());
+	}
+
+	private static List<Alike> alike(List<Transaction> txs) {
+		return txs.stream().map(tx -> new Alike(tx.id(), tx.date())).toList();
 	}
 }
