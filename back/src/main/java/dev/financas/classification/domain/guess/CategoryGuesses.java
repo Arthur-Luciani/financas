@@ -88,14 +88,25 @@ public final class CategoryGuesses {
 
 		int size;
 
-		void add(long accountId, LocalDate date) {
+		private List<Long> ranked;
+
+		void add(long accountId, LocalDate date, boolean personHere) {
 			counts.merge(accountId, 1, Integer::sum);
 			latest.merge(accountId, date, (a, b) -> a.isAfter(b) ? a : b);
+			// basta uma dizer que é pessoa: não depende da ordem das transações
+			person |= personHere;
 			size++;
 		}
 
 		/** As contas, a mais usada primeiro; no empate, a da mais recente, depois a de menor id. */
 		List<Long> ranked() {
+			if (ranked == null) {
+				ranked = rank();
+			}
+			return ranked;
+		}
+
+		private List<Long> rank() {
 			return counts.keySet()
 				.stream()
 				.sorted(Comparator.<Long>comparingInt(counts::get)
@@ -132,7 +143,9 @@ public final class CategoryGuesses {
 			}
 			Group group = groups.computeIfAbsent(new Identity(who, Direction.of(fact.get())),
 					identity -> describe(new Group(), classifier, tx, fact.get().counterparty()));
-			group.add(tx.counters().getFirst().account().id(), tx.date());
+			ReportedCounterparty reported = fact.get().counterparty();
+			group.add(tx.counters().getFirst().account().id(), tx.date(),
+					CounterpartyNames.isPerson(reported.personType(), reported.name()));
 		}
 		return new CategoryGuesses(classifier, groups);
 	}
@@ -152,7 +165,6 @@ public final class CategoryGuesses {
 			group.keys.add(CounterpartyNames.key(reported.name()));
 			group.name = DisplayNames.of(reported.name().strip());
 		}
-		group.person = CounterpartyNames.isPerson(reported.personType(), reported.name());
 		return group;
 	}
 

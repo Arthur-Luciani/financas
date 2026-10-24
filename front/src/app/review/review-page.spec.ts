@@ -156,6 +156,36 @@ describe('revisão (tela)', () => {
     expect(classified().request.body.accountId).toBe(FUTEBOL.id);
   });
 
+  it('↵ grava o que o "Ao escolher" diz: a alternativa sob o mouse', async () => {
+    await withGuesses();
+    el.querySelector('.guess-alt')!.dispatchEvent(new MouseEvent('mouseenter'));
+    await render();
+    key('Enter');
+
+    expect(classified().request.body.accountId).toBe(CINEMA.id);
+  });
+
+  it('segurar ↵ ou 1 não decide (a repetição da tecla não conta)', async () => {
+    await withGuesses();
+    el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true }));
+    el.dispatchEvent(new KeyboardEvent('keydown', { key: '1', repeat: true, bubbles: true }));
+    await render();
+
+    http.expectNone((r) => r.method === 'POST');
+  });
+
+  it('passar o mouse pelo palpite não apaga a categoria marcada na busca', async () => {
+    await withGuesses();
+    search().focus();
+    await type('cine');
+    expect(text(el.querySelector('.effect-head b'))).toBe('Ao escolher Lazer › Cinema:');
+    el.querySelector('.guess')!.dispatchEvent(new MouseEvent('mouseenter'));
+    el.querySelector('.guess')!.dispatchEvent(new MouseEvent('mouseleave'));
+    await render();
+
+    expect(text(el.querySelector('.effect-head b'))).toBe('Ao escolher Lazer › Cinema:');
+  });
+
   it('1 e 2 escolhem as alternativas', async () => {
     await withGuesses();
     key('2');

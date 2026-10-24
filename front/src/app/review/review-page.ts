@@ -176,8 +176,10 @@ export class ReviewPage {
   protected readonly target = signal<number | null>(null);
   /** O palpite e as alternativas da atual (#262): o primeiro com ↵, os outros com 1 e 2. */
   protected readonly guesses = computed(() => this.current()?.guesses ?? []);
-  /** A conta de que o "Ao escolher" fala: a sob o mouse ou marcada; sem nenhuma, o palpite. */
-  private readonly aimed = computed(() => this.target() ?? this.guesses()[0]?.accountId ?? null);
+  /** O palpite sob o mouse ou com o foco; não apaga a marcada no seletor ao sair dele. */
+  protected readonly guessTarget = signal<number | null>(null);
+  /** A conta de que o "Ao escolher" fala (e que o ↵ fora da busca grava): o palpite apontado, a sob o mouse ou marcada no seletor; sem nenhuma, o palpite. */
+  private readonly aimed = computed(() => this.guessTarget() ?? this.target() ?? this.guesses()[0]?.accountId ?? null);
   /** As pendentes que saem junto com a atual (o back as diz: `alike`), só com "Sempre para". */
   private readonly goingAlong = computed(() => new Set(this.remember() ? (this.current()?.alike ?? []).map((a) => a.id) : []));
   /** As pendentes iguais de outros meses, por mês. */
@@ -620,9 +622,12 @@ export class ReviewPage {
       event.preventDefault();
       this.saveEdit();
     } else if (key === 'enter' && this.guesses().length > 0 && !target?.closest('button, a')) {
+      // segurar a tecla não decide a próxima sem olhar
       event.preventDefault();
-      this.choose(this.guesses()[0].accountId);
-    } else if ((key === '1' || key === '2') && this.guesses().length > Number(key)) {
+      if (!event.repeat) {
+        this.choose(this.aimed() ?? this.guesses()[0].accountId);
+      }
+    } else if ((key === '1' || key === '2') && this.guesses().length > Number(key) && !event.repeat) {
       event.preventDefault();
       this.choose(this.guesses()[Number(key)].accountId);
     } else if (key === 'e') {
@@ -685,6 +690,7 @@ export class ReviewPage {
 
   private resetOptions(): void {
     this.target.set(null);
+    this.guessTarget.set(null);
     this.extraordinary.set(false);
     this.rememberOverride.set(null);
     this.titleDraft.set(null);

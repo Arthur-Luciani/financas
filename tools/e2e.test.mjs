@@ -26,11 +26,17 @@ test('lerArgumentos separa opções com valor, opções soltas e arquivos', () =
   assert.deepEqual(lerArgumentos([]), { opcoes: {}, arquivos: [] });
 });
 
-test('doMesmoFavorecido acha duas pendentes do mesmo favorecido que dá para lembrar', () => {
-  const a = { payeeName: 'Padaria', remember: true };
-  const b = { payeeName: 'Posto', remember: true };
-  const c = { payeeName: 'Padaria', remember: true };
+test('doMesmoFavorecido acha duas saídas pendentes do mesmo favorecido que dá para lembrar', () => {
+  const pendente = (payeeName, amount, remember = true) => ({
+    payeeName,
+    remember,
+    transaction: { entries: [{ role: 'FACT', amount }] },
+  });
+  const a = pendente('Padaria', -10);
+  const b = pendente('Posto', -20);
+  const c = pendente('Padaria', -30);
   assert.deepEqual(doMesmoFavorecido([a, b, c]), [a, c]);
   assert.deepEqual(doMesmoFavorecido([a, b]), []);
-  assert.deepEqual(doMesmoFavorecido([a, { payeeName: 'Padaria', remember: false }]), []);
+  assert.deepEqual(doMesmoFavorecido([a, pendente('Padaria', -5, false)]), []);
+  assert.deepEqual(doMesmoFavorecido([a, pendente('Padaria', 15)]), [], 'uma entrada não dá base a uma saída');
 });

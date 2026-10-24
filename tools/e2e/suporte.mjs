@@ -15,11 +15,18 @@ const SAIDA = process.env.E2E_SAIDA;
 /** O texto como a tela o mostra: o Intl usa espaço sem quebra, o DOM o normaliza. */
 export const texto = (valor) => String(valor).replace(/\s+/g, ' ').trim();
 
-/** Duas pendentes do mesmo favorecido, de qualquer mês: a primeira dá a base do palpite da outra. */
+/** O sentido do dinheiro na pendente: o palpite só conta as da mesma direção. */
+const sai = (item) => item.transaction.entries.some((e) => e.role === 'FACT' && e.amount < 0);
+
+/**
+ * Duas saídas pendentes do mesmo favorecido, de qualquer mês: a primeira, numa categoria de despesa, dá a base do
+ * palpite da outra (o palpite só conta as da mesma direção).
+ */
 export function doMesmoFavorecido(fila) {
-  for (const item of fila) {
-    const outra = fila.find((i) => i !== item && i.remember && i.payeeName === item.payeeName);
-    if (item.remember && outra) return [item, outra];
+  const saidas = fila.filter((i) => i.remember && sai(i));
+  for (const item of saidas) {
+    const outra = saidas.find((i) => i !== item && i.payeeName === item.payeeName);
+    if (outra) return [item, outra];
   }
   return [];
 }

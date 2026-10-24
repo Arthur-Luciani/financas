@@ -165,6 +165,19 @@ class CategoryGuessesTest {
 	}
 
 	@Test
+	void aPayeeIsAPersonIfAnyOfItsTransactionsSaysSoWhateverTheOrder() {
+		Payee beltrano = new Payee(1L, Set.of(PayeeIdentifier.name("BELTRANO SERVICOS")), null, null, false);
+		Transaction pending = pix(plano.corrente, "-30.00", "Beltrano Servicos Gerais");
+		Transaction company = manual("-10.00", "BELTRANO SERVICOS", plano.esporte);
+		Transaction person = pendente(
+				fato(plano.corrente, "-12.00", DIA, Channel.PIX, "PIX ENVIADO", pessoa("Beltrano Servicos")))
+			.classify(plano.esporte, ClassificationSource.MANUAL);
+
+		assertThat(guesses(pending, classifier(beltrano), company, person)).isEmpty();
+		assertThat(guesses(pending, classifier(beltrano), person, company)).isEmpty();
+	}
+
+	@Test
 	void aPersonStillGetsItsOwnHistory() {
 		Transaction toPerson = pendente(
 				fato(plano.corrente, "-50.00", DIA, Channel.PIX, "PIX ENVIADO", pessoa("Beltrano Augusto")));

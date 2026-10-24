@@ -39,7 +39,7 @@ financas/
 - **Classificação** (ADR-0017): automático (rendimento e entradas, estorno pareado pela fonte),
   **regras** (favorecido, nome, descrição, meio, direção, valor, dia, conta, documento → nome,
   categoria, extraordinário), **favorecidos** (nomes, documento, conta, apelido, conta padrão, "sou
-  eu") e a **revisão** do mês em dois blocos ("A revisar" e "Revisadas", com o como de cada uma, que se muda ali mesmo), com o efeito da escolha antes do clique ("Ao escolher"), a busca de categoria e atalhos (`/` buscar, `L` lembrar a
+  eu") e a **revisão** do mês em dois blocos ("A revisar" e "Revisadas", com o como de cada uma, que se muda ali mesmo), com o palpite do Cofre e o motivo (`↵`, alternativas `1` e `2`), o efeito da escolha antes do clique ("Ao escolher"), a busca de categoria e atalhos (`/` buscar, `L` lembrar a
   categoria, `E` fora da rotina, `T` nome, `R` regra, `Z` desfazer). Prévia do que uma regra muda e sugestões (regra pela correção
   repetida, nome parecido, junção).
 - **Telas**: Início (`/inicio`; `/conta` leva a ele: só a conta, com o
@@ -177,7 +177,7 @@ feche e abra de novo.
 Um roteiro curto para mostrar (nesta ordem, porque o passo 8 só funciona antes do 7):
 
 1. **Mês**: o gasto por categoria, o que entrou e "Sobrou"; troque de mês para ver os seis fechados.
-2. **Revisão**: as saídas em "A classificar" do mês; o "Ao escolher" diz quantas iguais saem junto (deste e de outros meses); classifique uma com "Sempre para" e veja-as passarem para "Revisadas", com o como; clique numa revisada, troque a categoria e veja o "Ao salvar" antes de salvar.
+2. **Revisão**: as saídas em "A classificar" do mês; classifique uma "Só esta" e veja, na outra do mesmo favorecido, o palpite com o motivo; o "Ao escolher" diz quantas iguais saem junto (deste e de outros meses); classifique uma com "Sempre para" e veja-as passarem para "Revisadas", com o como; clique numa revisada, troque a categoria e veja o "Ao salvar" antes de salvar.
 3. **A sidebar e "Como veio do banco"**: abra uma transação para ver o JSON, o meio e a contraparte.
 4. **Regras** e **Favorecidos**: a prévia de uma regra antes de salvar.
 5. **Recorrentes**: o aluguel, as assinaturas e a academia.

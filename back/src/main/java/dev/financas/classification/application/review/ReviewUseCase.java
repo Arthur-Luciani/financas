@@ -166,7 +166,7 @@ public class ReviewUseCase {
 			.toList();
 		Map<Long, Resolution> resolutions = reclassifier.resolutionsOf(pending);
 		Classifier classifier = reclassifier.classifier();
-		CategoryGuesses guesses = CategoryGuesses.of(classifier, all);
+		CategoryGuesses guesses = CategoryGuesses.of(classifier, pending.isEmpty() ? List.of() : all);
 		// as iguais de um favorecido são as mesmas para todas as dele: uma varredura por favorecido
 		Map<Set<PayeeIdentifier>, List<Transaction>> reached = new HashMap<>();
 		return pending.stream().map(tx -> {

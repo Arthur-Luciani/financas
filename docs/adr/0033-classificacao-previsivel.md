@@ -1,11 +1,11 @@
 ---
-status: proposto
+status: aceito
 ---
 
 # ADR-0033: Classificação previsível: o Lembrar só lembra a categoria, e o já classificado não muda sozinho
 
 ## Status
-Proposto (2026-10-23). Decidido na conversa que levou às issues #257, #259 e #262; aplica-se pelas
+Aceito (2026-10-24), com todos os itens aplicados; proposto em 2026-10-23. Decidido na conversa que levou às issues #257, #259 e #262; aplica-se pelas
 etapas do plano [Revisão e classificação previsível](../plan/revisao.md). Cada etapa que aplicar um item
 atualiza o status dos ADRs que ele muda: o [ADR-0002](0002-categorizacao-e-regras.md) e o
 [ADR-0008](0008-favorecidos-e-nomes.md) (favorecido genérico e o nome digitado que vira apelido, itens 1
@@ -41,6 +41,10 @@ esta". Com "Só esta", o favorecido perde a conta padrão se ela ainda é a dest
 outra decisão fica; o "sou eu" também, porque a conta dele não é uma categoria padrão), e as do grupo ficam
 onde estão, com a marca que tinham. O fora da rotina da revisada fica (o cartão não o mostra); o nome e o resto
 se corrigem na sidebar.
+
+A última etapa do plano (#262, etapa 10) pôs o palpite na revisão: até 3 categorias com o motivo, só com o
+que o Cofre já tem (para onde foram as do favorecido; favorecidos de nome parecido), calculadas na leitura da
+fila. Com ela, este ADR passou a aceito.
 
 ## Contexto
 A revisão e a sidebar decidem a categoria de uma transação e, com "Lembrar" ou "Sempre para", ensinam o

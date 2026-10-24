@@ -78,11 +78,12 @@ jornada('O cartão de mudar uma revisada não tem violação grave de acessibili
 
 jornada('O cartão com palpite não tem violação grave de acessibilidade', async ({ page }) => {
   const [base, alvo] = doMesmoFavorecido((await api('/review')).pending);
+  assert.ok(alvo, 'a demonstração tem duas saídas pendentes do mesmo favorecido');
   const periodo = alvo.transaction.date.slice(0, 7);
-  const categorias = (await api('/accounts')).filter((c) => c.klass === 'EXPENSE' && !c.archived && c.closedOn === null);
+  const categoria = (await api('/accounts')).find((c) => c.klass === 'EXPENSE' && !c.archived && c.closedOn === null);
   const decisao = await api(`/review/${base.transaction.id}`, {
     metodo: 'POST',
-    corpo: { scope: 'ONLY_THIS', accountId: categorias[0].id },
+    corpo: { scope: 'ONLY_THIS', accountId: categoria.id },
   });
   try {
     await abrir(page, `/revisar/${periodo}`);

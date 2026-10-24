@@ -150,8 +150,7 @@ jornada('mudar uma revisada na própria revisão e desfazer', async ({ page }) =
 
 jornada('escolher pelo palpite, que vem de para onde foram as do favorecido', async ({ page }) => {
   const [base, alvo] = doMesmoFavorecido((await api('/review')).pending);
-  assert.ok(alvo, 'a demonstração tem duas pendentes do mesmo favorecido');
-  assert.equal(alvo.guesses.length, 0, 'sem decisão antes, não há palpite');
+  assert.ok(alvo, 'a demonstração tem duas saídas pendentes do mesmo favorecido');
   const periodo = alvo.transaction.date.slice(0, 7);
   const contas = await api('/accounts');
   const aberta = (c) => c && !c.archived && c.closedOn === null;

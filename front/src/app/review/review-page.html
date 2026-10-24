@@ -84,10 +84,10 @@
         class="guess"
         [disabled]="busy()"
         (click)="choose(g.accountId)"
-        (mouseenter)="target.set(g.accountId)"
-        (mouseleave)="target.set(null)"
-        (focus)="target.set(g.accountId)"
-        (blur)="target.set(null)"
+        (mouseenter)="guessTarget.set(g.accountId)"
+        (mouseleave)="guessTarget.set(null)"
+        (focus)="guessTarget.set(g.accountId)"
+        (blur)="guessTarget.set(null)"
       >
         <span>{{ accounts.label(g.accountId) }}</span><kbd>↵</kbd>
       </button>
@@ -100,10 +100,10 @@
           [disabled]="busy()"
           [title]="reasonOf(a)"
           (click)="choose(a.accountId)"
-          (mouseenter)="target.set(a.accountId)"
-          (mouseleave)="target.set(null)"
-          (focus)="target.set(a.accountId)"
-          (blur)="target.set(null)"
+          (mouseenter)="guessTarget.set(a.accountId)"
+          (mouseleave)="guessTarget.set(null)"
+          (focus)="guessTarget.set(a.accountId)"
+          (blur)="guessTarget.set(null)"
         >
           <span class="ellipsis">{{ accounts.label(a.accountId) }}</span><kbd>{{ i + 1 }}</kbd>
         </button>
