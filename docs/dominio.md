@@ -198,7 +198,14 @@ fila com ela, no mesmo lote (com "Sempre para", o cadastro novo é reaplicado al
 cada uma aponta para a escolhida e guarda se foi "Sempre para", e o desfazer a apaga junto com o lote. A
 transação que volta para a fila perde a marca (`ForgetReviewOnBatchClose`). A fila do mês traz as pendentes e
 as revisadas, cada revisada com o como: a escolhida é "só esta" ou "sempre para", as outras "saíram junto com a
-de …". O que se classifica fora da revisão (sidebar, regra, junção) não ganha marca. A sidebar corrige com escopo "só esta", pelo favorecido (conta padrão e apelido) ou por uma regra (cria
+de …". O que se classifica fora da revisão (sidebar, regra, junção) não ganha marca. Uma revisada se muda na
+própria revisão (`ReviewUseCase.edit`, item 5), num lote de revisão novo, com prévia (`previewEdit`, os mesmos
+critérios): com "Sempre para", a conta padrão do favorecido passa a ser a nova, e esta, as do mesmo lote de
+revisão (a mesma escolhida) que seguem o cadastro e que a conta padrão decide (`Classifier.reachesDefault`; a
+que uma regra pega fica) e as pendentes que ela alcança vão para ela; esta passa a ser a escolhida, e o lote
+inteiro aponta para ela (`ReviewMark.edited`). A que uma regra pega só muda com "Só esta". Com "Só esta", só
+esta muda (`MANUAL`), e o favorecido perde a conta padrão se ela ainda é a desta (menos o "sou eu"); as do
+lote guardam a marca que tinham. As outras já classificadas não mudam, e o fora da rotina desta fica. A sidebar corrige com escopo "só esta", pelo favorecido (conta padrão e apelido) ou por uma regra (cria
 ou edita), com prévia (`RulePreview`: o que muda (as pendentes e esta), as já classificadas que mudariam
 só com "aplicar também", o que sai, o que fica escondido por outra regra, as manuais que casariam); o
 "aplicar também" (`adopt`) leva junto as já classificadas escolhidas. **Sugestões** (`domain.suggestion`): regras pela correção repetida ou

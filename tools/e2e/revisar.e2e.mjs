@@ -1,7 +1,8 @@
 // Classificar uma transação na Revisão e desfazer: a fila, o progresso e o livro andam e voltam; o nome
 // digitado fica na transação e o "Sempre para" não mexe no apelido do favorecido (ADR-0033, item 2); o
 // "Ao escolher" diz antes do clique as pendentes que saem junto, e são elas que saem (item 6); a
-// escolhida e as que saíram vão para "Revisadas" com o como, e o desfazer as devolve (item 4).
+// escolhida e as que saíram vão para "Revisadas" com o como, e o desfazer as devolve (item 4); mudar uma
+// revisada no cartão dela grava o que o "Ao salvar" dizia, e o desfazer volta (item 5).
 import assert from 'node:assert/strict';
 
 import { abrir, api, jornadas, texto } from './suporte.mjs';
@@ -90,4 +91,58 @@ jornada('classificar uma transação em Revisar e desfazer', async ({ page }) =>
   const desfeito = await api(`/review?month=${periodo}`);
   assert.deepEqual(desfeito.pending.map((i) => i.transaction.id), fila.map((i) => i.transaction.id), 'a fila voltou como era');
   assert.deepEqual(desfeito.reviewed.map((r) => r.transaction.id), revisadas, 'o desfazer tirou de "Revisadas"');
+});
+
+/** A conta da contrapartida única da transação. */
+const categoria = (tx) => tx.entries.filter((e) => e.role === 'COUNTER').map((e) => e.accountId)[0];
+
+jornada('mudar uma revisada na própria revisão e desfazer', async ({ page }) => {
+  const periodo = (await api('/overview')).toReview[0].period;
+  const fila = (await api(`/review?month=${periodo}`)).pending;
+  const contas = await api('/accounts');
+  const aberta = (c) => c && !c.archived && c.closedOn === null;
+  const folhas = contas.filter(
+    (c) => c.klass === 'EXPENSE' && c.parentId !== null && aberta(c) && aberta(contas.find((m) => m.id === c.parentId)),
+  );
+  assert.ok(folhas.length >= 2, 'a demonstração tem duas subcategorias de despesa');
+  const [de, para] = folhas;
+  const mae = contas.find((c) => c.id === para.parentId);
+  // a decisão a mudar: "Sempre para", pela API
+  const item = fila.find((i) => i.remember) ?? fila[0];
+  const alvo = item.transaction.id;
+  const decisao = await api(`/review/${alvo}`, { metodo: 'POST', corpo: { scope: item.remember ? 'PAYEE' : 'ONLY_THIS', accountId: de.id } });
+
+  await abrir(page, `/revisar/${periodo}`);
+  const bloco = page.locator('.month-block', { has: page.getByRole('heading', { name: /^Revisadas/ }) });
+  await bloco.locator('.row').first().waitFor();
+  const linha = (await api(`/review?month=${periodo}`)).reviewed.find((r) => r.transaction.id === alvo);
+  await bloco.locator('.row', { hasText: linha.name }).first().click();
+  const cartao = page.locator('.reviewed-card');
+  await cartao.waitFor();
+  assert.ok(await cartao.getByRole('button', { name: /Salvar alteração/ }).isDisabled(), 'sem mudança, não há o que salvar');
+
+  const previa = page.waitForResponse((r) => r.url().endsWith(`/api/review/${alvo}/edit/preview`));
+  const busca = cartao.locator('app-category-picker .search input');
+  await busca.fill(`${mae.name.slice(0, 3)} ${para.name}`);
+  await busca.press('Enter');
+  const oQueMuda = await (await previa).json();
+  const linhas = cartao.locator('.effect-lines li');
+  await linhas.first().waitFor();
+  assert.ok(texto(await linhas.first().innerText()).includes(`Esta: ${contas.find((c) => c.id === de.parentId).name} › ${de.name}`), 'o "Ao salvar" diz de onde sai esta');
+
+  const salvou = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith(`/api/review/${alvo}/edit`));
+  await cartao.getByRole('button', { name: /Salvar alteração/ }).click();
+  const mudanca = await (await salvou).json();
+  assert.deepEqual(mudanca.along, oQueMuda.along.map((a) => a.id), 'foram junto as que a prévia dizia');
+  assert.deepEqual(mudanca.leftTheQueue, oQueMuda.pending.map((a) => a.id), 'saíram da fila as que a prévia dizia');
+  await page.locator('.feedback', { hasText: 'Alterado' }).waitFor();
+  assert.equal(categoria(await api(`/transactions/${alvo}`)), para.id, 'esta foi para a nova');
+  for (const id of mudanca.along) {
+    assert.equal(categoria(await api(`/transactions/${id}`)), para.id, 'as que saíram junto também');
+  }
+
+  await page.locator('.feedback').getByRole('button', { name: /Desfazer/ }).click();
+  await page.locator('.feedback').waitFor({ state: 'detached' });
+  assert.equal(categoria(await api(`/transactions/${alvo}`)), de.id, 'o desfazer volta a decisão de antes');
+  await api(`/history/${decisao.batchId}/undo`, { metodo: 'POST' });
 });

@@ -139,8 +139,8 @@
     </div>
   </div>
 
-  } } @else if (shownReviewed(); as rv) {
-  <div class="current reviewed-card" animate.enter="anim-card-in">
+  } } @else if (shownReviewed(); as rv) { @for (item of [rv]; track item.transaction.id) {
+  <div class="current reviewed-card" [class.busy]="busy()" animate.enter="anim-card-in">
     <div class="current-head">
       <div class="current-info">
         <div class="muted">{{ dayMonth(rv.transaction.date) }} @if (channel(rv)) { · {{ channel(rv) }} }</div>
@@ -152,14 +152,63 @@
       <app-money class="current-value" [value]="amountOf(rv.transaction)" currency inflowSign tone="inflow" />
     </div>
     <p class="reviewed-how">Revisada: → <strong>{{ categoryOf(rv) }}</strong> · {{ howText(rv) }}</p>
-    <div class="reviewed-actions">
-      <button class="btn btn-small" (click)="openReviewed(rv)">Corrigir na transação…</button>
-      @if (queue().length > 0) {
-      <button class="link-btn" (click)="next()">Ir para a próxima pendente <kbd>Esc</kbd></button>
+
+    <div class="edit-to">
+      <span class="section-title">Para onde foi?</span>
+      <strong>{{ editTo() === null ? categoryOf(rv) : accounts.label(editTo()) }}</strong>
+      <span class="muted">{{ editToNote() }}</span>
+    </div>
+    <app-category-picker
+      class="picker"
+      inline
+      [value]="editTo()"
+      [direction]="direction()"
+      [exclude]="own()"
+      [disabled]="busy()"
+      (valueChange)="editAccount.set($event)"
+    />
+
+    <div class="options">
+      @if (canRememberReviewed()) {
+      <div class="remember">
+        <span class="section-title" id="edit-remember-label">Lembrar a categoria <kbd>L</kbd></span>
+        <app-segmented
+          variant="solid"
+          aria-labelledby="edit-remember-label"
+          [options]="editRememberOptions()"
+          [value]="editRememberMode()"
+          (valueChange)="editRememberOverride.set($event)"
+        />
+      </div>
       }
+      <div class="effect" role="status" [class.payee]="editChanged()">
+        <div class="effect-head">
+          <b>{{ editTitle() }}</b>@if (editChanged()) {<span>desfaz com <kbd>Z</kbd></span
+          >}
+        </div>
+        @if (editEffects().length > 0) {
+        <ul class="effect-lines">
+          @for (e of editEffects(); track e.text) {
+          <li [class.done]="e.done">
+            <span class="effect-mark" aria-hidden="true">{{ e.done ? '✓' : '·' }}</span><span>{{ e.text }}</span
+            ><span class="effect-side">{{ e.side }}</span>
+          </li>
+          }
+        </ul>
+        }
+      </div>
+      <div class="reviewed-actions">
+        <button class="btn btn-small save-edit" [class.btn-accent]="editChanged()" [disabled]="!canSave()" (click)="saveEdit()">
+          Salvar alteração <kbd>↵</kbd>
+        </button>
+        <button class="link-btn" (click)="openReviewed(rv)">Corrigir na transação…</button>
+        @if (queue().length > 0) {
+        <button class="link-btn muted" (click)="next()">Voltar às pendentes <kbd>Esc</kbd></button>
+        }
+      </div>
     </div>
   </div>
-  } @else {
+  } } @else {
   <app-empty-state title="Tudo revisado.">
     @if (reviewedCount() > 0) { {{ reviewedCount() }} transações revisadas. } @else { Nada pendente em {{ monthLabel() }}. }
     <button emptyActions class="btn btn-accent" (click)="back()">Ver {{ monthLabel() }} completo →</button>

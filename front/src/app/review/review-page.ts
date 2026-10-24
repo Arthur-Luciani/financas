@@ -6,7 +6,7 @@ import { ClassificationApi } from '../api/classification-api';
 import { apiMessage } from '../api/errors';
 import { HistoryApi } from '../api/history-api';
 import { LedgerApi } from '../api/ledger-api';
-import { JoinSuggestion, ReviewItem, ReviewResult, ReviewedItem, RuleSuggestion, Transaction } from '../api/types';
+import { JoinSuggestion, ReviewEditPreview, ReviewItem, ReviewResult, ReviewedItem, RuleSuggestion, Transaction } from '../api/types';
 import { amountOf, channelLabel, channelOf, counterAccountId, facts } from '../ledger/transactions';
 import { OverviewStore } from '../overview/overview-store';
 import { formatDayMonth, monthName } from '../shared/format';
@@ -20,6 +20,7 @@ import { CategoryPicker } from '../transaction/category-picker';
 import { MAX_TITLE_LENGTH, normalize } from '../transaction/correction';
 import { reviewNotice } from '../transaction/learned';
 import { TransactionDrawerStore } from '../transaction/transaction-drawer';
+import { editChanged, editLines, editNotice, editTitle } from './edit';
 import { effectLines, effectTitle, elsewhere, elsewhereText } from './effect';
 import { joinQuestion, suggestionsIn } from './join';
 import { howText, nextPending } from './month-list';
@@ -48,6 +49,10 @@ interface Done {
  * A categoria se escolhe num passo só (#262): o seletor fica aberto no cartão, com a busca pelo
  * caminho ("farm" → Saúde › Farmácia), as setas e o ↵, e cria categoria ou subcategoria ali mesmo.
  *
+ * Clicar numa revisada abre o mesmo cartão para mudar a decisão (ADR-0033, item 5): a categoria atual, a
+ * busca e o Lembrar como estava; "Ao salvar" diz o que muda (a prévia do back) e "Salvar alteração" (↵)
+ * grava num lote novo.
+ *
  * O nome digitado é desta transação; "Lembrar a categoria" começa em "Sempre para" o favorecido e grava só
  * a categoria padrão dele (ADR-0033, item 2). Regra com condição (valor, descrição) é na sidebar.
  *
@@ -75,7 +80,7 @@ export class ReviewPage {
 
   /** A transação aberta (pendente ou revisada); `null` = a primeira pendente. */
   protected readonly selectedId = signal<number | null>(null);
-  /** A revisada aberta: o cartão só a mostra (mudar é a etapa 9). */
+  /** A revisada aberta: o cartão dela muda a decisão (ADR-0033, item 5). */
   protected readonly shownReviewed = computed(() => {
     const id = this.selectedId();
     return id === null ? null : (this.reviewed().find((r) => r.transaction.id === id) ?? null);
@@ -118,15 +123,17 @@ export class ReviewPage {
   /** O que o campo de nome mostra: o digitado ou o nome atual do item. */
   protected readonly shownName = computed(() => this.titleDraft() ?? this.current()?.name ?? '');
 
+  /** A transação aberta no cartão: a pendente da vez ou a revisada. */
+  private readonly open = computed(() => this.current()?.transaction ?? this.shownReviewed()?.transaction ?? null);
   /** Na saída, as despesas primeiro; na entrada, as receitas (o seletor ordena os grupos). */
   protected readonly direction = computed<'IN' | 'OUT'>(() => {
-    const item = this.current();
-    return item && amountOf(item.transaction) > 0 ? 'IN' : 'OUT';
+    const tx = this.open();
+    return tx && amountOf(tx) > 0 ? 'IN' : 'OUT';
   });
   /** As contas da própria transação, que não são contrapartida. */
   protected readonly own = computed(() => {
-    const item = this.current();
-    return item ? facts(item.transaction).map((e) => e.accountId) : [];
+    const tx = this.open();
+    return tx ? facts(tx).map((e) => e.accountId) : [];
   });
 
   /** O nome informado pelo banco, normalizado. */
@@ -185,6 +192,79 @@ export class ReviewPage {
     const text = this.remember() ? elsewhereText(this.alikeElsewhere()) : '';
     return text ? `Saem junto também ${text}, fora deste mês.` : '';
   });
+  /** A categoria escolhida para a revisada aberta; `null` = a que ela tem. */
+  protected readonly editAccount = signal<number | null>(null);
+  /** O Lembrar da revisada; `null` = como estava. */
+  protected readonly editRememberOverride = signal<RememberMode | null>(null);
+  /** A revisada aberta, pelo id: recarregar a lista não pede a prévia de novo. */
+  private readonly reviewedId = computed(() => this.shownReviewed()?.transaction.id ?? null);
+  /** A categoria que a revisada tem hoje; `null` se dividida. */
+  private readonly reviewedAccount = computed(() => {
+    const rv = this.shownReviewed();
+    return rv ? counterAccountId(rv.transaction) : null;
+  });
+  /** A decisão da revisada era "Sempre para" (a que saiu junto também). */
+  private readonly wasRemembered = computed(() => {
+    const rv = this.shownReviewed();
+    return !!rv && rv.remember && rv.how !== 'ONLY_THIS';
+  });
+  protected readonly canRememberReviewed = computed(() => !!this.shownReviewed()?.remember);
+  protected readonly editRememberMode = computed<RememberMode>(() =>
+    this.canRememberReviewed() ? (this.editRememberOverride() ?? (this.wasRemembered() ? 'payee' : 'only')) : 'only',
+  );
+  protected readonly editRememberOptions = computed<SegmentOption<RememberMode>[]>(() => {
+    const rv = this.shownReviewed();
+    return [
+      { id: 'only', label: 'Só esta' },
+      { id: 'payee', label: `Sempre para ${rv ? (rv.payeeName ?? rv.name) : ''}` },
+    ];
+  });
+  /** A categoria para onde a revisada vai ao salvar. */
+  protected readonly editTo = computed(() => this.editAccount() ?? this.reviewedAccount());
+  protected readonly editChanged = computed(
+    () =>
+      !!this.shownReviewed() &&
+      editChanged({
+        before: String(this.reviewedAccount()),
+        after: String(this.editTo()),
+        wasRemembered: this.wasRemembered(),
+        remember: this.editRememberMode() === 'payee',
+      }),
+  );
+  /** O que salvar faz, pela prévia do back; `null` enquanto ela não volta. */
+  protected readonly editPreview = signal<ReviewEditPreview | null>(null);
+  protected readonly editTitle = computed(() => editTitle(this.editChanged()));
+  protected readonly editEffects = computed(() => {
+    const rv = this.shownReviewed();
+    const p = this.editPreview();
+    const to = this.editTo();
+    if (!rv || !p || !this.editChanged() || to === null) {
+      return [];
+    }
+    const label = (id: number | null | undefined) => (id === null || id === undefined ? null : this.accounts.label(id));
+    return editLines({
+      before: this.categoryOf(rv),
+      after: this.accounts.label(to),
+      payee: rv.payeeName ?? rv.name,
+      canRemember: rv.remember,
+      wasRemembered: this.wasRemembered(),
+      remember: this.editRememberMode() === 'payee',
+      preview: {
+        along: p.along.map((a) => a.date),
+        staying: p.staying.map((a) => a.date),
+        pending: p.pending.map((a) => a.date),
+        defaultBefore: label(p.defaultBefore),
+        defaultAfter: label(p.defaultAfter),
+      },
+    });
+  });
+  /** "era Mercado" quando a categoria mudou; "atual" antes. */
+  protected readonly editToNote = computed(() => {
+    const rv = this.shownReviewed();
+    return rv && this.editTo() !== this.reviewedAccount() ? `era ${this.categoryOf(rv)}` : 'atual';
+  });
+  protected readonly canSave = computed(() => this.editChanged() && this.editTo() !== null && !!this.editPreview() && !this.busy());
+
   protected readonly total = computed(() => this.reviewedCount() + this.queue().length);
   protected readonly progress = computed(() => (this.total() === 0 ? 100 : Math.round((this.reviewedCount() / this.total()) * 100)));
   protected readonly canUndo = computed(() => this.history().some((d) => d.batchId !== null));
@@ -216,6 +296,22 @@ export class ReviewPage {
           untracked(() => this.load(month, false));
         }
       }
+    });
+    // a prévia do "Ao salvar" acompanha a categoria e o Lembrar da revisada aberta
+    effect((onCleanup) => {
+      const id = this.reviewedId();
+      const accountId = this.editTo();
+      const remember = this.editRememberMode() === 'payee';
+      const changed = this.editChanged();
+      this.editPreview.set(null);
+      if (id === null || !changed || accountId === null) {
+        return;
+      }
+      const sub = this.api.previewReviewEdit(id, { accountId, remember }).subscribe({
+        next: (p) => this.editPreview.set(p),
+        error: (e) => this.feedback.set({ title: 'Não deu para ver o que muda', detail: apiMessage(e) }),
+      });
+      onCleanup(() => sub.unsubscribe());
     });
     if (!this.overview.loaded()) {
       this.overview.refresh();
@@ -325,7 +421,7 @@ export class ReviewPage {
     return id === null ? 'Dividida' : this.accounts.label(id);
   }
 
-  /** Corrigir uma revisada é na sidebar dela, por enquanto (#262, etapa 9). */
+  /** O resto (nome, anotação, regra, dividir) se corrige na sidebar da revisada. */
   protected openReviewed(item: ReviewedItem): void {
     this.drawer.open(item.transaction.id);
   }
@@ -335,9 +431,13 @@ export class ReviewPage {
     return this.goingAlong().has(item.transaction.id);
   }
 
-  /** L: só esta <-> sempre para o favorecido. */
+  /** L: só esta <-> sempre para o favorecido (na revisada aberta, o Lembrar dela). */
   protected toggleRemember(): void {
-    if (this.canRemember()) {
+    if (this.shownReviewed()) {
+      if (this.canRememberReviewed()) {
+        this.editRememberOverride.set(this.editRememberMode() === 'payee' ? 'only' : 'payee');
+      }
+    } else if (this.canRemember()) {
       this.rememberOverride.set(this.remember() ? 'only' : 'payee');
     }
   }
@@ -398,6 +498,56 @@ export class ReviewPage {
     });
   }
 
+  /**
+   * Salvar alteração (↵): muda a revisada aberta num lote novo (ADR-0033, item 5) e segue para a próxima
+   * pendente; o Z desfaz.
+   */
+  protected saveEdit(): void {
+    const rv = this.shownReviewed();
+    const accountId = this.editTo();
+    if (!rv || accountId === null || !this.canSave()) {
+      return;
+    }
+    const remember = this.editRememberMode() === 'payee';
+    const notice = {
+      name: rv.name,
+      before: this.categoryOf(rv),
+      after: this.accounts.label(accountId),
+      payee: rv.payeeName ?? rv.name,
+      remember,
+      droppedDefault: !remember && this.editPreview()?.defaultBefore != null && this.editPreview()?.defaultAfter == null,
+    };
+    this.busy.set(true);
+    this.api.editReview(rv.transaction.id, { accountId, remember }).subscribe({
+      next: (result) => {
+        this.history.update((h) => [...h, { batchId: result.batchId, transactionId: rv.transaction.id }]);
+        this.feedback.set({
+          title: 'Alterado',
+          detail: editNotice({ ...notice, along: result.along.length, left: result.leftTheQueue.length }),
+        });
+        this.resetOptions();
+        const left = new Set(result.leftTheQueue);
+        this.selectedId.set(
+          nextPending(
+            this.queue().filter((i) => !left.has(i.transaction.id)),
+            rv.transaction,
+          ) ?? rv.transaction.id,
+        );
+        this.overview.refresh();
+        const month = this.month();
+        if (month) {
+          this.load(month, false);
+        } else {
+          this.busy.set(false);
+        }
+      },
+      error: (e) => {
+        this.busy.set(false);
+        this.feedback.set({ title: 'Não deu para salvar', detail: apiMessage(e) });
+      },
+    });
+  }
+
   /** Z: desfaz a última decisão pelo histórico (ADR-0016) e devolve os itens à fila. */
   protected undo(): void {
     const last = this.history().at(-1);
@@ -445,6 +595,9 @@ export class ReviewPage {
     } else if (key === '/') {
       event.preventDefault();
       this.picker()?.focus();
+    } else if (key === 'enter' && this.shownReviewed() && !target?.closest('button, a')) {
+      event.preventDefault();
+      this.saveEdit();
     } else if (key === 'e') {
       event.preventDefault();
       this.extraordinary.update((v) => !v);
@@ -508,6 +661,8 @@ export class ReviewPage {
     this.extraordinary.set(false);
     this.rememberOverride.set(null);
     this.titleDraft.set(null);
+    this.editAccount.set(null);
+    this.editRememberOverride.set(null);
   }
 
   /**
