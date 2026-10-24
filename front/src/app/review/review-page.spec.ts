@@ -404,6 +404,19 @@ describe('revisão (tela)', () => {
     expect(block('A revisar')[0].getAttribute('aria-current')).toBe('true');
   });
 
+  it('↵ num botão do cartão aciona o botão, não salva', async () => {
+    await openReviewed();
+    row('Cinema').click();
+    await render();
+    editPreview().flush({ along: [], staying: [], pending: [], payeeName: 'Primor', defaultBefore: MERCADO.id, defaultAfter: CINEMA.id });
+    await render();
+    const fix = [...el.querySelectorAll<HTMLButtonElement>('.reviewed-card button')].find((b) => b.textContent?.includes('Corrigir'))!;
+
+    key('Enter', fix);
+
+    http.expectNone((r) => r.url === '/api/review/30/edit');
+  });
+
   it('L troca o Lembrar da revisada para "Só esta" e a prévia acompanha', async () => {
     await openReviewed();
     key('l');

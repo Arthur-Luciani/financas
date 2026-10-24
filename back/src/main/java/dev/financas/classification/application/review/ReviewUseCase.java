@@ -270,8 +270,12 @@ public class ReviewUseCase {
 	public Recorded<Edit> edit(EditCommand command) {
 		long id = command.transactionId();
 		Recorded<Edit> recorded = recorder.recorded(ChangeCause.REVIEW, () -> {
-			EditPlan plan = plan(command, transactions.findAll());
-			Set<Long> pendingBefore = pendingIds();
+			List<Transaction> all = transactions.findAll();
+			EditPlan plan = plan(command, all);
+			Set<Long> pendingBefore = all.stream()
+				.filter(Transaction::isPending)
+				.map(Transaction::id)
+				.collect(Collectors.toSet());
 			List<Long> along = plan.along().stream().map(Transaction::id).toList();
 			Boolean extraordinary = plan.transaction().extraordinary() ? Boolean.TRUE : null;
 			CorrectTransactionUseCase.Scope scope = command.remember() ? CorrectTransactionUseCase.Scope.PAYEE
@@ -289,8 +293,13 @@ public class ReviewUseCase {
 				.filter(other -> other != id && !pendingAfter.contains(other))
 				.sorted()
 				.toList();
-			List<Long> moved = Stream.concat(along.stream(), left.stream()).toList();
-			ReviewMark.edited(id, command.remember(), moved).forEach(marks::save);
+			// com "Sempre para", a decisão continua uma só: as do lote que ficaram também apontam para esta
+			List<Long> regrouped = command.remember()
+					? Stream.of(along, plan.staying().stream().map(Transaction::id).toList(), left)
+						.flatMap(List::stream)
+						.toList()
+					: List.of();
+			ReviewMark.edited(id, command.remember(), regrouped).forEach(marks::save);
 			Classifier now = reclassifier.classifier();
 			recorder.describe("Revisão alterada: " + now.resolve(plan.transaction()).name() + " → "
 					+ Labels.account(now, command.accountId())
@@ -305,7 +314,8 @@ public class ReviewUseCase {
 	 * A mudança de uma revisada, calculada sobre o cadastro de agora: a prévia e a mudança usam a mesma.
 	 *
 	 * @param payee        o favorecido (cadastrado ou o rascunho); vazio sem contraparte
-	 * @param dropsDefault com "Só esta", o favorecido perde a categoria padrão que a decisão tinha dado
+	 * @param dropsDefault com "Só esta", o favorecido perde a categoria padrão que a decisão tinha dado (a que
+	 *                     ele ainda tem é a desta transação; outra veio de uma decisão depois, e fica)
 	 */
 	private record EditPlan(Transaction transaction, Optional<Payee> payee, String payeeName, List<Transaction> along,
 			List<Transaction> staying, List<Transaction> pending, Long defaultBefore, Long defaultAfter,
@@ -337,10 +347,14 @@ public class ReviewUseCase {
 		Long before = payee.filter(p -> p.id() != null).map(Payee::defaultAccountId).orElse(null);
 		if (command.remember()) {
 			Payee to = payee.orElseThrow();
-			// as que o "aplicar também" da correção leva: seguem o cadastro e são deste favorecido
+			if (!now.reachesDefault(to, tx)) {
+				throw new IllegalArgumentException(
+						"Uma regra classifica esta transação: escolha \"Só esta\" ou mude a regra na sidebar");
+			}
+			// as que o "aplicar também" da correção leva (seguem o cadastro e são deste favorecido) e que a
+			// categoria padrão decide: as que uma regra pega ficam onde estão
 			List<Transaction> along = group.stream()
-				.filter(other -> now.follows(other)
-						&& now.payeeOf(other).map(Payee::identifiers).equals(Optional.of(to.identifiers())))
+				.filter(other -> now.follows(other) && now.reachesDefault(to, other))
 				.toList();
 			List<Transaction> staying = group.stream().filter(other -> !along.contains(other)).toList();
 			List<Transaction> pending = now.reachedByDefault(to, all)
@@ -351,7 +365,8 @@ public class ReviewUseCase {
 			return new EditPlan(tx, payee, payeeName, along, staying, pending, before, command.accountId(), false);
 		}
 		// "sou eu" não fica sem conta: a dele não é uma categoria padrão que a revisão tira
-		boolean drops = mark.remembered() && before != null && !payee.orElseThrow().self();
+		Long current = tx.counters().size() == 1 ? tx.counters().getFirst().account().id() : null;
+		boolean drops = mark.remembered() && before != null && before.equals(current) && !payee.orElseThrow().self();
 		return new EditPlan(tx, payee, payeeName, List.of(), group, List.of(), before, drops ? null : before, drops);
 	}
 

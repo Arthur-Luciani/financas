@@ -194,12 +194,24 @@ public final class Classifier {
 	 * fato, ou encerrada antes da data dela).
 	 */
 	public List<Transaction> reachedByDefault(Payee payee, Collection<Transaction> transactions) {
-		// cadastrado, ele já está aqui; o rascunho entra numa cópia
-		Classifier with = payee.id() != null && payees.byId(payee.id()).isPresent() ? this : withPayees(payees.with(payee));
-		return transactions.stream().filter(Transaction::isPending).filter(tx -> with.reachesDefault(tx, payee)).toList();
+		Classifier with = withDraft(payee);
+		return transactions.stream().filter(Transaction::isPending).filter(tx -> with.reachesDefaultHere(tx, payee)).toList();
 	}
 
-	private boolean reachesDefault(Transaction tx, Payee payee) {
+	/**
+	 * A categoria padrão do favorecido decidiria esta transação, pendente ou já classificada (a mudança de uma
+	 * revisada, ADR-0033, item 5)? É do favorecido, tem um fato só e nenhuma regra lhe dá uma conta utilizável.
+	 */
+	public boolean reachesDefault(Payee payee, Transaction tx) {
+		return withDraft(payee).reachesDefaultHere(tx, payee);
+	}
+
+	/** Cadastrado, o favorecido já está aqui; o rascunho entra numa cópia. */
+	private Classifier withDraft(Payee payee) {
+		return payee.id() != null && payees.byId(payee.id()).isPresent() ? this : withPayees(payees.with(payee));
+	}
+
+	private boolean reachesDefaultHere(Transaction tx, Payee payee) {
 		Optional<Entry> single = theFact(tx);
 		if (single.isEmpty() || !payeeOf(tx).map(Payee::identifiers).equals(Optional.of(payee.identifiers()))) {
 			return false;

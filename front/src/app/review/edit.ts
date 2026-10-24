@@ -51,13 +51,12 @@ export function editLines(i: EditInput): EffectLine[] {
   const lines = [moved ? on(`Esta: ${i.before} → ${i.after}`) : off(`Esta continua em ${i.before}`)];
   if (i.canRemember && i.remember) {
     if (along.length > 0) {
+      // com "Sempre para" e nada mudado não há o que salvar: aqui, ou a categoria ou o Lembrar mudou
       const one = along.length === 1;
       lines.push(
-        moved || !i.wasRemembered
-          ? on(
-              `${one ? 'A que saiu junto' : `As ${along.length} que saíram junto`} (${dates(along)}) ${one ? 'também vai' : 'também vão'} para ${i.after}`,
-            )
-          : off(`${one ? 'A que saiu junto continua' : 'As que saíram junto continuam'} em ${i.before}`),
+        on(
+          `${one ? 'A que saiu junto' : `As ${along.length} que saíram junto`} (${dates(along)}) ${one ? 'também vai' : 'também vão'} para ${i.after}`,
+        ),
       );
     }
     if (staying.length > 0) {

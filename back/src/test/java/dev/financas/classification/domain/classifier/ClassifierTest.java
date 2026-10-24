@@ -545,6 +545,25 @@ class ClassifierTest {
 		}
 
 		@Test
+		void aClassifiedOneOfThePayeeIsReachedWhenAskedAboutIt() {
+			Transaction classificada = classifier(List.of(beltrano), List.of()).apply(out("10.00", "Beltrano Augusto"));
+			Classifier c = classifier(List.of(semPadrao), List.of());
+
+			assertThat(c.reachesDefault(semPadrao, classificada)).isTrue();
+			assertThat(c.reachesDefault(semPadrao, out("10.00", "Fulano de Tal"))).isFalse();
+		}
+
+		@Test
+		void aRuleThatGivesTheAccountKeepsTheDefaultAway() {
+			Rule conta = new Rule(1L, 1, true, Rule.Conditions.builder().payee(3L).build(),
+					new Rule.Actions(null, plano.restaurantes.id(), false));
+			Classifier c = classifier(List.of(semPadrao), List.of(conta));
+			Transaction classificada = c.apply(out("10.00", "Beltrano Augusto"));
+
+			assertThat(c.reachesDefault(semPadrao, classificada)).isFalse();
+		}
+
+		@Test
 		void aPayeeNotYetRegisteredReachesThePendingWithItsNames() {
 			Payee rascunho = new Payee(null, Set.of(PayeeIdentifier.name("ZAMP S A")), null, null, false);
 			Transaction uma = out("10.00", "Zamp S.A.");

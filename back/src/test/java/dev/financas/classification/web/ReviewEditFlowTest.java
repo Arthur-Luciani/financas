@@ -151,6 +151,84 @@ class ReviewEditFlowTest extends ClassificationFlowTest {
 	}
 
 	@Test
+	void theOnesARuleClassifiesStayWhereTheyAreAndARuledOneChangesOnlyAsOnlyThis() {
+		long checking = checking("Banrisul");
+		long fruits = category("Frutas");
+		long cleaning = category("Limpeza");
+		long medicine = category("Remédios");
+		long first = id(pix(checking, "-50.00", "2026-01-03", "Quitanda Boa"));
+		long second = id(pix(checking, "-40.10", "2026-01-10", "Quitanda Boa"));
+		review(first, Map.of("scope", "PAYEE", "accountId", fruits)).ok();
+		// a regra nova não mexe na já classificada, mas pegaria a segunda se o cadastro a reaplicasse
+		createRule(Map.of("counterpartyOp", "IS", "counterpartyText", "Quitanda Boa", "amountMin", "40.10",
+				"amountMax", "40.10", "counterAccountId", medicine)).ok();
+		assertThat(counterAccount(transaction(second))).isEqualTo(fruits);
+
+		JsonNode preview = previewEdit(first, cleaning, true);
+		assertThat(ids(preview.get("along"))).isEmpty();
+		assertThat(ids(preview.get("staying"))).containsExactly(second);
+		JsonNode edited = edit(first, cleaning, true).ok();
+
+		assertThat(edited.get("along")).isEmpty();
+		assertThat(counterAccount(transaction(first))).isEqualTo(cleaning);
+		assertThat(counterAccount(transaction(second))).isEqualTo(fruits);
+		assertThat(reviewed("2026-01").get(1).get("along").get("id").asLong()).isEqualTo(first);
+
+		// a que uma regra pega não vai pela categoria padrão: só "Só esta" a muda
+		createRule(Map.of("counterpartyOp", "IS", "counterpartyText", "Quitanda Boa", "amountMin", "50.00",
+				"amountMax", "50.00", "counterAccountId", medicine)).ok();
+		assertThat(edit(first, fruits, true).status()).isEqualTo(400);
+		edit(first, fruits, false).ok();
+		assertThat(counterAccount(transaction(first))).isEqualTo(fruits);
+	}
+
+	@Test
+	void changingOneThatLeftAlongKeepsTheWholeDecisionTogether() {
+		long checking = checking("Original");
+		long bakery = category("Confeitaria");
+		long party = category("Festa");
+		long other = category("Diversos");
+		long chosen = id(pix(checking, "-30.00", "2025-12-03", "Doce Lar"));
+		long along = id(pix(checking, "-20.00", "2025-12-10", "Doce Lar"));
+		long manual = id(pix(checking, "-10.00", "2025-12-20", "Doce Lar"));
+		review(chosen, Map.of("scope", "PAYEE", "accountId", bakery)).ok();
+		correct(manual, Map.of("scope", "ONLY_THIS", "accountId", other)).ok();
+
+		JsonNode preview = previewEdit(along, party, true);
+		assertThat(ids(preview.get("along"))).containsExactly(chosen);
+		assertThat(ids(preview.get("staying"))).containsExactly(manual);
+		edit(along, party, true).ok();
+
+		List<JsonNode> december = reviewed("2025-12");
+		assertThat(december).extracting(item -> item.get("how").asString()).containsExactly("ALONG", "PAYEE", "ALONG");
+		assertThat(december.get(0).get("along").get("id").asLong()).isEqualTo(along);
+		assertThat(december.get(2).get("along").get("id").asLong()).isEqualTo(along);
+		assertThat(counterAccount(transaction(manual))).isEqualTo(other);
+		// o grupo continua um só: mudar a manual de novo acha as outras duas
+		assertThat(ids(previewEdit(manual, party, true).get("along"))).containsExactly(chosen, along);
+	}
+
+	@Test
+	void onlyThisKeepsADefaultThatAnotherDecisionGaveLater() {
+		long checking = checking("Sicredi");
+		long market = category("Empório");
+		long home = category("Casa e Mesa");
+		long fun = category("Passeios");
+		long first = id(pix(checking, "-50.00", "2025-11-03", "Armazém Sul"));
+		review(first, Map.of("scope", "PAYEE", "accountId", market)).ok();
+		long later = id(pix(checking, "-25.00", "2025-11-20", "Armazém Sul"));
+		correct(later, Map.of("scope", "PAYEE", "accountId", home)).ok();
+
+		JsonNode preview = previewEdit(first, fun, false);
+		assertThat(preview.get("defaultBefore").asLong()).isEqualTo(home);
+		assertThat(preview.get("defaultAfter").asLong()).isEqualTo(home);
+		edit(first, fun, false).ok();
+
+		assertThat(defaultOf(first)).isEqualTo(home);
+		assertThat(counterAccount(transaction(first))).isEqualTo(fun);
+	}
+
+	@Test
 	void onlyAReviewedOneIsChangedHere() {
 		long checking = checking("BB");
 		long market = category("Bancas");

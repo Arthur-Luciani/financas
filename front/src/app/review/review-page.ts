@@ -196,6 +196,8 @@ export class ReviewPage {
   protected readonly editAccount = signal<number | null>(null);
   /** O Lembrar da revisada; `null` = como estava. */
   protected readonly editRememberOverride = signal<RememberMode | null>(null);
+  /** A revisada aberta, pelo id: recarregar a lista não pede a prévia de novo. */
+  private readonly reviewedId = computed(() => this.shownReviewed()?.transaction.id ?? null);
   /** A categoria que a revisada tem hoje; `null` se dividida. */
   private readonly reviewedAccount = computed(() => {
     const rv = this.shownReviewed();
@@ -297,15 +299,15 @@ export class ReviewPage {
     });
     // a prévia do "Ao salvar" acompanha a categoria e o Lembrar da revisada aberta
     effect((onCleanup) => {
-      const rv = this.shownReviewed();
+      const id = this.reviewedId();
       const accountId = this.editTo();
       const remember = this.editRememberMode() === 'payee';
       const changed = this.editChanged();
       this.editPreview.set(null);
-      if (!rv || !changed || accountId === null) {
+      if (id === null || !changed || accountId === null) {
         return;
       }
-      const sub = this.api.previewReviewEdit(rv.transaction.id, { accountId, remember }).subscribe({
+      const sub = this.api.previewReviewEdit(id, { accountId, remember }).subscribe({
         next: (p) => this.editPreview.set(p),
         error: (e) => this.feedback.set({ title: 'Não deu para ver o que muda', detail: apiMessage(e) }),
       });
@@ -593,7 +595,7 @@ export class ReviewPage {
     } else if (key === '/') {
       event.preventDefault();
       this.picker()?.focus();
-    } else if (key === 'enter' && this.shownReviewed()) {
+    } else if (key === 'enter' && this.shownReviewed() && !target?.closest('button, a')) {
       event.preventDefault();
       this.saveEdit();
     } else if (key === 'e') {

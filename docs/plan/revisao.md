@@ -499,9 +499,11 @@ Issue [#262](https://github.com/Arthur-Luciani/financas/issues/262), item 9 da p
   com `along` e `leftTheQueue`). `ReviewUseCase.edit` abre um lote `REVIEW` novo; a prévia (`previewEdit`) e a
   mudança saem do mesmo `EditPlan`. "O mesmo lote de revisão" é o grupo da marca (`ReviewMark.sameDecision`, a
   mesma escolhida). Com "Sempre para": a correção em `PAYEE` com o grupo no `adopt` (vão as que seguem o
-  cadastro e são do favorecido), o cadastro reaplicado nas pendentes, e `ReviewMark.edited` faz desta a
-  escolhida, com as que foram e as pendentes que saíram apontando para ela. Com "Só esta": `ONLY_THIS` e, se a
-  decisão era "Sempre para", o favorecido perde a conta padrão; as do grupo ficam com a marca que tinham. O
+  cadastro e que a conta padrão decide, `Classifier.reachesDefault`, agora público para qualquer transação),
+  o cadastro reaplicado nas pendentes, e `ReviewMark.edited` faz desta a escolhida, com o grupo inteiro (as que
+  foram e as que ficaram) e as pendentes que saíram apontando para ela; a revisada que uma regra pega só muda
+  com "Só esta". Com "Só esta": `ONLY_THIS` e, se a decisão era "Sempre para" e a conta padrão do favorecido
+  ainda é a desta, ele a perde; as do grupo ficam com a marca que tinham. O
   fora da rotina desta é mantido. `ReviewedItem` ganhou `remember`, e o `payeeName` dele passou a ser o do
   `ReviewItem` (cadastrado ou como o banco informa). Na tela, o cartão da revisada tem "Para onde foi?" (a
   atual ou a nova, com "era …"), o seletor `inline` (escolher não grava), o Lembrar como estava (`L`), o
@@ -525,7 +527,12 @@ Issue [#262](https://github.com/Arthur-Luciani/financas/issues/262), item 9 da p
   testes de fluxo é por classe: categorias e favorecidos com nomes únicos por teste.
 - **Pendências:** o bundle inicial passava do aviso de 550 kB com o cartão novo (553,8 kB; a `main` estava
   em 544,7 kB) → resolvida aqui (a Revisar passou a ser carregada sob demanda, como Tendências e Regras:
-  517,5 kB).
+  517,5 kB). Do `/code-review`: o `↵` do cartão salvava em vez de acionar o botão com foco, as do grupo que uma
+  regra pega entravam como "vão junto" sem ir, mudar uma "saiu junto" partia o grupo (as que ficavam apontavam
+  para a escolhida antiga), "Só esta" tirava uma conta padrão dada depois por outra decisão, a mudança lia o
+  Livro mais vezes que o preciso, a prévia era pedida de novo a cada recarga da lista e um ramo morto no
+  `edit.ts` → resolvidas aqui. As marcas do grupo pelo `findAll` em vez de uma consulta pela escolhida →
+  descartada (a tabela tem uma linha por revisada; um usuário).
 
 ## 10. Palpite
 
