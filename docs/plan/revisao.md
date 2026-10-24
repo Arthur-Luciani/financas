@@ -342,7 +342,30 @@ Issue [#259](https://github.com/Arthur-Luciani/financas/issues/259), 2ª etapa d
 
 ### Handoff
 
-_A preencher no PR da etapa._
+- **Feito:** a aba de prévia da sidebar tem, depois das pendentes, "Já classificadas que mudariam", com uma
+  caixa por transação (o que mudaria embaixo do nome) e "Aplicar também a estas N" / "Desmarcar todas"; as
+  marcadas vão no `adopt` junto com as manuais, e o `adopt` só guarda as que a prévia nova ainda traz
+  (`p.manual` e `p.classified`). A linha de efeito (`effectText`) diz "· N já classificadas ficam como estão"
+  e o "Nada muda: as N que ela pega já estão assim" deixa de contá-las; "· confira a prévia" vale também para
+  elas. A transação `RULE` que ficou numa categoria que o cadastro não dá mais (`staleDefault`) mostra, no
+  padrão do favorecido, "Esta ficou em X, de antes de uma mudança no cadastro; hoje o padrão de Fulano é Y"
+  (o rascunho continua na dela); a resolução ganhou `payeeDefaultAccountId`. Regras: o editor conta à parte
+  "N já classificadas mudariam e ficam como estão (para aplicar também, use a sidebar da transação)", corrige
+  o "Nada muda" e a confirmação de excluir diz "as N que ela classificou ficam onde estão" (saiu o "voltam
+  para a revisão"). Datas: a lista de regras mostra a mais recente ("mudou em 05/10/26", senão "desde …"), o
+  editor e o favorecido aberto em O que o Cofre aprendeu mostram as duas (`stampText`, `stampShort`,
+  `formatDate`); `PayeeEntry` ganhou `createdAt`/`updatedAt`. Contrato e `schema.d.ts` regenerados. Testes:
+  `ClassifiedStaysFlowTest` (a resolução diz o padrão de hoje), `CadastroDatesFlowTest` (as datas na lista
+  de favorecidos), `correction.spec.ts`, `transaction-drawer.spec.ts`, `rules-page.spec.ts`,
+  `rule-form.spec.ts`, `learned-page.spec.ts`; jornada `regra.e2e.mjs` (a sidebar lista as já classificadas
+  da API, só a marcada muda junto, o desfazer devolve tudo).
+- **Decisões (na sessão):** Regras só mostra as já classificadas que mudariam, sem "aplicar também" lá (fica
+  para o componente de regras). A `RULE` na padrão antiga ganha um aviso, sem trocar o rascunho. Na lista de
+  regras cabe só uma data (a mais recente); a mudança no mesmo dia da criação não conta.
+- **Pegadinhas:** `matchCount` conta as já classificadas que mudariam; o "já estão assim" é
+  `matchCount − classified`. Na exclusão, `changes` só traz o nome que a regra dava (as já classificadas
+  ficam com a conta, e o nome é derivado), e `classified` são as que ela classificou.
+- **Pendências:** o `README.md` ainda citava o escopo "valor" da correção (saiu na etapa 4) → resolvida aqui.
 
 ## 7. "Ao escolher": o efeito antes do clique
 

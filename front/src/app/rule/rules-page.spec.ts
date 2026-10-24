@@ -5,7 +5,7 @@ import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 
 import { account } from '../api/testing';
-import { Preview, Rule, RuleEntry } from '../api/types';
+import { Preview, PreviewChange, Rule, RuleEntry } from '../api/types';
 import { isIdle } from './rule-form';
 import { RulesPage } from './rules-page';
 
@@ -38,7 +38,12 @@ function rule(id: number, title: string, enabled = true): Rule {
 }
 
 const ENTRIES: RuleEntry[] = [
-  { rule: rule(1, 'Aurora'), label: 'nome contém AURORA · saída → Aurora · Restaurantes', followCount: 3, lastMonth: '2026-08' },
+  {
+    rule: { ...rule(1, 'Aurora'), createdAt: '2026-10-01T15:00:00Z', updatedAt: '2026-10-05T15:00:00Z' },
+    label: 'nome contém AURORA · saída → Aurora · Restaurantes',
+    followCount: 3,
+    lastMonth: '2026-08',
+  },
   { rule: rule(2, 'Primor', false), label: 'nome contém PRIMOR · saída → Primor · Restaurantes', followCount: 0, lastMonth: null },
   {
     rule: { ...rule(3, 'Aula Bateria'), counterpartyOp: null, counterpartyText: null, descriptionOp: 'IS', descriptionText: 'PIX ENVIADO' },
@@ -50,6 +55,22 @@ const ENTRIES: RuleEntry[] = [
 
 /** O dia dos testes da tela: a janela de uso vai de agosto a outubro. */
 const TODAY = new Date(2026, 9, 16);
+
+/** Uma já classificada que a regra mudaria (de outra conta para Restaurantes). */
+function classified(id: number): PreviewChange {
+  return {
+    transactionId: id,
+    date: '2026-08-05',
+    amount: -60,
+    nameBefore: 'Aurora',
+    nameAfter: 'Aurora',
+    accountBefore: 9,
+    accountAfter: 2,
+    extraordinaryBefore: false,
+    extraordinaryAfter: false,
+    pendingAfter: false,
+  };
+}
 
 const PREVIEW: Preview = { draftId: 1, changes: [], classified: [], takenFrom: [], shadowedBy: [], manual: [], matchCount: 3 };
 
@@ -138,13 +159,16 @@ describe('tela Regras', () => {
   let el: HTMLElement;
   let fixture: ReturnType<typeof TestBed.createComponent<RulesPage>>;
 
+  /** o que a prévia devolve */
+  let preview: Preview = PREVIEW;
+
   function answer(): void {
     for (const req of http.match(() => true)) {
       const url = req.request.url;
       if (req.request.method === 'GET' && url === '/api/rules') req.flush(ENTRIES);
       else if (req.request.method === 'GET' && url === '/api/payees') req.flush([]);
       else if (req.request.method === 'GET' && url === '/api/accounts') req.flush(ACCOUNTS);
-      else if (req.request.method === 'POST' && url === '/api/rules/preview') req.flush(PREVIEW);
+      else if (req.request.method === 'POST' && url === '/api/rules/preview') req.flush(preview);
     }
   }
 
@@ -156,6 +180,7 @@ describe('tela Regras', () => {
   }
 
   beforeEach(async () => {
+    preview = PREVIEW;
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(TODAY);
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
@@ -226,5 +251,41 @@ describe('tela Regras', () => {
     expect(req.request.body.title).toBe('Aurora Vilanova');
     expect(req.request.body.counterpartyText).toBe('AURORA');
     req.flush({ rule: rule(1, 'Aurora Vilanova'), batchId: 6 });
+  });
+
+  it('diz desde quando cada regra vale: a mudança mais recente na lista, as duas datas no editor', async () => {
+    const rows = [...el.querySelectorAll('.list-item')];
+    expect(rows[0].querySelector('.stamp')?.textContent?.trim()).toBe('mudou em 05/10/26');
+    expect(rows[1].querySelector('.stamp')).toBeNull();
+
+    el.querySelector<HTMLButtonElement>('.what')!.click();
+    await render();
+    expect(el.querySelector('.editor .stamp-full')?.textContent?.trim()).toBe('Desde 01/10/26 · mudou em 05/10/26.');
+  });
+
+  it('a prévia conta à parte as já classificadas que mudariam e ficam (ADR-0033, item 3)', async () => {
+    preview = { ...PREVIEW, classified: [classified(5), classified(6)] };
+    el.querySelector<HTMLButtonElement>('.what')!.click();
+    await render();
+    await new Promise((r) => setTimeout(r, 300));
+    answer();
+    fixture.detectChanges();
+
+    const text = el.querySelector('.preview')?.textContent?.replace(/\s+/g, ' ');
+    expect(text).toContain('Nada muda: a transação que ela pega já está assim');
+    expect(text).toContain('2 já classificadas mudariam e ficam como estão (para aplicar também, use a sidebar da transação).');
+  });
+
+  it('excluir diz que as que ela classificou ficam onde estão', async () => {
+    el.querySelector<HTMLButtonElement>('.what')!.click();
+    await render();
+    [...el.querySelectorAll<HTMLButtonElement>('.editor button')].find((b) => b.textContent?.includes('Excluir…'))!.click();
+    const req = http.expectOne((r) => r.method === 'POST' && r.url === '/api/rules/preview' && r.body.delete === true);
+    req.flush({ ...PREVIEW, classified: [classified(5), classified(6), classified(7)] });
+    fixture.detectChanges();
+
+    const text = el.querySelector('.delete-confirm')?.textContent?.replace(/\s+/g, ' ');
+    expect(text).toContain('Excluir não muda nenhuma transação: as 3 que ela classificou ficam onde estão.');
+    expect(text).not.toContain('revisão');
   });
 });

@@ -144,6 +144,20 @@ export function followsRule(s: Subject): boolean {
 }
 
 /**
+ * A transação seguiu o cadastro e ficou numa categoria que ele não dá mais (a padrão do favorecido ou a
+ * regra mudou depois; ADR-0033, item 3): a conta dela e a padrão de hoje (null sem padrão). Null se ela
+ * está como o cadastro de hoje diz, ou se segue uma regra.
+ */
+export function staleDefault(s: Subject): { account: number; today: number | null } | null {
+  const account = counterAccountId(s.transaction);
+  const today = s.resolution.payeeDefaultAccountId;
+  if (s.transaction.source !== 'RULE' || s.rule || s.resolution.followedRuleId !== null || account === null || account === today) {
+    return null;
+  }
+  return { account, today };
+}
+
+/**
  * O modo com que a sidebar abre: regra se pedida ou se a transação já segue o cadastro (ou tem
  * apelido); "Só esta" se a conta foi escolhida à mão para ela.
  */
@@ -547,34 +561,37 @@ export function previewRequest(s: Subject, d: Draft): Correction | null {
 
 /**
  * A linha de efeito embaixo da regra (ADR-0027, item 5): o que muda além da transação aberta,
- * contando as manuais adotadas. "Muda também 3 já importadas" (esta muda também), "Muda 2 já
- * importadas" (esta já está assim), "Muda só esta", "Nada muda…".
+ * contando as adotadas (manuais e já classificadas). "Muda também 3 já importadas" (esta muda também),
+ * "Muda 2 já importadas" (esta já está assim), "Muda só esta", "Nada muda…"; as já classificadas que
+ * mudariam e não foram marcadas ficam (ADR-0033, item 3): "· 2 já classificadas ficam como estão".
  */
 export function effectText(
-  preview: { changes: readonly { transactionId: number }[]; matchCount: number } | null,
+  preview: { changes: readonly { transactionId: number }[]; classified: readonly { transactionId: number }[]; matchCount: number } | null,
   transactionId: number,
   adopted: Iterable<number>,
 ): string {
   if (!preview) {
     return 'Calculando…';
   }
-  const ids = new Set([...preview.changes.map((c) => c.transactionId), ...adopted]);
+  const chosen = new Set(adopted);
+  const ids = new Set([...preview.changes.map((c) => c.transactionId), ...chosen]);
   const self = ids.delete(transactionId);
   const others = ids.size;
+  const stay = preview.classified.filter((c) => !chosen.has(c.transactionId)).length;
+  const stays = stay === 0 ? '' : stay === 1 ? ' · 1 já classificada fica como está' : ` · ${stay} já classificadas ficam como estão`;
   if (others > 0) {
     const imported = others === 1 ? '1 já importada' : `${others} já importadas`;
-    return self ? `Muda também ${imported}` : `Muda ${imported}`;
+    return (self ? `Muda também ${imported}` : `Muda ${imported}`) + stays;
   }
   if (self) {
-    return 'Muda só esta';
+    return 'Muda só esta' + stays;
   }
-  // a regra pega transações que já estão como ela diz
-  if (preview.matchCount === 0) {
-    return 'Não muda nenhuma transação';
+  // a regra pega transações que já estão como ela diz (as já classificadas que mudariam não estão)
+  const same = preview.matchCount - preview.classified.length;
+  if (same <= 0) {
+    return stay > 0 ? 'Nada muda agora' + stays : 'Não muda nenhuma transação';
   }
-  return preview.matchCount === 1
-    ? 'Nada muda: a transação que ela pega já está assim'
-    : `Nada muda: as ${preview.matchCount} que ela pega já estão assim`;
+  return (same === 1 ? 'Nada muda: a transação que ela pega já está assim' : `Nada muda: as ${same} que ela pega já estão assim`) + stays;
 }
 
 /** As condições de uma regra (a da sidebar ou uma gravada), sem o favorecido. */

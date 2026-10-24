@@ -8,11 +8,11 @@ import { maskAmounts } from '../shared/format';
 import { Column, ColumnHead } from '../shared/ui/column-head';
 import { Tag } from '../shared/ui/tag';
 import { RuleEditor, PayeeOption, RuleSaved, ruleMonth } from './rule-editor';
-import { IDLE_MONTHS, RuleForm, formOf, isIdle, moveInGroup, ruleSentence } from './rule-form';
+import { IDLE_MONTHS, RuleForm, formOf, isIdle, moveInGroup, ruleSentence, stampShort } from './rule-form';
 
 /**
  * Uma lista de regras em ordem (ADR-0012, item 6): cada uma lida como frase (QUANDO … ENTÃO …), com
- * quantas transações a seguem e o último mês, "sem uso" na ligada que ninguém segue, subir e descer,
+ * quantas transações a seguem, o último mês e desde quando vale, "sem uso" na ligada que ninguém segue, subir e descer,
  * ligar e desligar, e o editor embaixo da linha aberta. Pode ser a lista inteira (Todas as regras) ou um
  * pedaço dela (as de um favorecido, as gerais): subir e descer trocam a regra de lugar com a vizinha da
  * lista, e a ordem global que vai para a API muda só nisso.
@@ -52,6 +52,8 @@ export class RuleList {
   protected readonly mask = maskAmounts;
   protected readonly ruleSentence = ruleSentence;
   protected readonly month = ruleMonth;
+  /** desde quando vale: "mudou em 05/10/26", senão "desde 01/10/26" (ADR-0033, item 3) */
+  protected readonly stamp = (e: RuleEntry): string => stampShort(e.rule);
   private readonly today = new Date();
   protected readonly idle = (e: RuleEntry): boolean => isIdle(e, this.today);
   protected readonly idleMonths = IDLE_MONTHS;

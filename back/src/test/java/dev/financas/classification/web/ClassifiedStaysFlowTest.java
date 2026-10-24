@@ -116,6 +116,25 @@ class ClassifiedStaysFlowTest extends ClassificationFlowTest {
 	}
 
 	@Test
+	void theResolutionTellsTheDefaultOfTodayToTheOneThatStayedInTheOldOne() {
+		long checking = checking("Original");
+		long people = category("Família");
+		long sport = category("Academia");
+		JsonNode first = pixToPerson(checking, "-55.00", "2026-08-04", "Ciclano Prado");
+		long payee = api().post(Map.of("transactionId", first.get("id").asLong()), "/api/payees").ok().get("payee")
+			.get("id").asLong();
+		api().put(new HashMap<>(Map.of("defaultAccountId", people)), "/api/payees/{id}", payee).ok();
+		JsonNode stayed = pixToPerson(checking, "-60.00", "2026-08-11", "Ciclano Prado");
+
+		api().put(new HashMap<>(Map.of("defaultAccountId", sport)), "/api/payees/{id}", payee).ok();
+
+		assertThat(counterAccount(transaction(stayed.get("id").asLong()))).isEqualTo(people);
+		assertThat(resolution(stayed.get("id").asLong()).get("payeeDefaultAccountId").asLong()).isEqualTo(sport);
+		JsonNode unknown = pix(checking, "-9.00", "2026-08-12", "Banca da Esquina");
+		assertThat(resolution(unknown.get("id").asLong()).get("payeeDefaultAccountId").isNull()).isTrue();
+	}
+
+	@Test
 	void applyingAlsoWithoutChangingTheRuleClassifiesWhatWasAskedAndKeepsThisOne() {
 		long checking = checking("Banco Azul");
 		long market = category("Mercadinho");

@@ -85,6 +85,13 @@ export function formatSignedBrl(value: number): string {
   return (value < 0 ? '−' : '') + formatBrl(value);
 }
 
+const dayMonthYear = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' });
+
+/** O dia de um instante, no fuso do navegador: "23/10/26". */
+export function formatDate(iso: string): string {
+  return dayMonthYear.format(new Date(iso));
+}
+
 const dayMonthTime = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
 /** Há quanto tempo: "agora há pouco", "há 3 min", "há 2 h"; depois de um dia, "em 10/10 às 09:34". */

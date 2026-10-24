@@ -1,6 +1,7 @@
 package dev.financas.classification.application.payee;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -50,10 +51,13 @@ public class ListPayeesUseCase {
 	 * @param mergeSuggestions outros com um nome que parece este cortado
 	 * @param ruleIds          as regras que têm este favorecido como condição, em ordem
 	 * @param factAccountIds   as contas onde estão as transações dele, que não servem de conta padrão
+	 * @param createdAt        quando foi cadastrado; nulo no nome sem cadastro ou cadastrado antes das datas
+	 * @param updatedAt        quando o que ele decide mudou pela última vez; nulo se nunca, depois das datas
 	 */
 	public record Entry(Long id, String name, String nickname, Long defaultAccountId, boolean self,
 			List<PayeeIdentifier> identifiers, int transactionCount, BigDecimal total, LocalDate lastDate,
-			List<MergeSuggestion> mergeSuggestions, List<Long> ruleIds, List<Long> factAccountIds) {
+			List<MergeSuggestion> mergeSuggestions, List<Long> ruleIds, List<Long> factAccountIds, Instant createdAt,
+			Instant updatedAt) {
 	}
 
 	/** Juntar com outro: o favorecido ({@code payeeId}) ou o nome sem cadastro ({@code name}). */
@@ -116,7 +120,7 @@ public class ListPayeesUseCase {
 			if (payee == null) {
 				entries.add(new Entry(null, DisplayNames.of(reportedName(own, draft.key())), null, null, false,
 						List.of(PayeeIdentifier.name(draft.key())),
-						own.size(), total, last, suggestions, List.of(), factAccountIds));
+						own.size(), total, last, suggestions, List.of(), factAccountIds, null, null));
 			}
 			else {
 				List<Long> ruleIds = classifier.rules()
@@ -126,7 +130,8 @@ public class ListPayeesUseCase {
 					.toList();
 				entries.add(new Entry(payee.id(), payee.label(), payee.nickname(), payee.defaultAccountId(),
 						payee.self(), List.copyOf(payee.identifiers()), own.size(), total, last,
-						suggestions, ruleIds, factAccountIds));
+						suggestions, ruleIds, factAccountIds, payee.stamp() == null ? null : payee.stamp().createdAt(),
+						payee.stamp() == null ? null : payee.stamp().updatedAt()));
 			}
 		}
 		entries.sort(Comparator.comparingInt(Entry::transactionCount).reversed().thenComparing(Entry::name));

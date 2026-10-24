@@ -9,7 +9,7 @@ import { Account, PayeeEntry, PayeeIdentifier, RuleEntry, StandardizeProposal } 
 import { UndoService } from '../history/undo';
 import { OverviewStore } from '../overview/overview-store';
 import { PayeeOption, RuleSaved, payeeOptionsOf } from '../rule/rule-editor';
-import { RuleForm, emptyForm } from '../rule/rule-form';
+import { RuleForm, emptyForm, stampText } from '../rule/rule-form';
 import { RuleList } from '../rule/rule-list';
 import { maskAmounts } from '../shared/format';
 import { clampPage, pageCount, pageSlice, resetPageOnChange, urlPage, PAGE_SIZE } from '../shared/pagination';
@@ -101,6 +101,11 @@ export class LearnedPage {
   protected readonly generalKey = GENERAL;
   protected readonly maxNickname = MAX_TITLE_LENGTH;
   protected readonly identifierLabel = (i: PayeeIdentifier) => IDENTIFIER_LABELS[i.kind];
+  /** desde quando o cadastro vale: "Cadastro desde 01/10/26 · mudou em 05/10/26." (ADR-0033, item 3) */
+  protected readonly stamp = (e: PayeeEntry): string => {
+    const text = stampText(e);
+    return text && `Cadastro ${text}.`;
+  };
   private readonly today = new Date();
 
   protected readonly filters = computed<ChipOption<LearnedFilter>[]>(() => [

@@ -74,7 +74,7 @@ erros no formato `{code, message}`.
 | `GET` | `/api/transactions/{id}/history` | A linha do tempo da transação |
 | `GET` | `/api/transactions/search` | A busca da tela Transações |
 | `GET` | `/api/transactions/{id}/resolution` | Favorecido, nome e regras que valem para ela |
-| `POST` | `/api/transactions/{id}/correction` · `/preview` | A correção da sidebar (escopo só esta, favorecido, valor, regra) e a prévia |
+| `POST` | `/api/transactions/{id}/correction` · `/preview` | A correção da sidebar (escopo só esta, favorecido, regra; "aplicar também" em `adopt`) e a prévia, com as já classificadas à parte |
 | `GET` · `POST` | `/api/review` · `/api/review/{id}` | A fila de revisão · classificar na revisão |
 | `GET` `POST` | `/api/payees` | Favorecidos (com movimento e sugestões de juntar) · cadastra |
 | `PUT` | `/api/payees/{id}` | Apelido, conta padrão, "sou eu" |

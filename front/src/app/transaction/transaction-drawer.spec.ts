@@ -3,8 +3,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 
-import { ACCOUNTS, MERCADO, transaction } from '../api/testing';
-import { Preview, PreviewChange, Resolution, RuleSuggestion } from '../api/types';
+import { ACCOUNTS, LAZER, MERCADO, counter, fact, transaction } from '../api/testing';
+import { Preview, PreviewChange, Resolution, RuleSuggestion, Transaction } from '../api/types';
 import { ToastStore } from '../shared/toast';
 import { TransactionDrawer, TransactionDrawerStore } from './transaction-drawer';
 
@@ -19,6 +19,7 @@ const RESOLUTION: Resolution = {
   extraordinaryRuleId: null,
   followedRuleId: null,
   groupKey: null,
+  payeeDefaultAccountId: null,
 };
 
 function change(id: number): PreviewChange {
@@ -59,15 +60,19 @@ describe('sidebar de correção (tela)', () => {
   let suggestions: RuleSuggestion[] = [];
   /** como o back resolve a transação aberta */
   let resolution: Resolution = RESOLUTION;
+  /** o que a prévia devolve */
+  let preview: Preview = PREVIEW;
+  /** o que muda na transação aberta */
+  let opened: Partial<Transaction> = {};
 
   /** Responde o que a sidebar pede (contas, transação, resolução, regras, histórico, prévia). */
   function answerReads(): void {
     for (const req of http.match(() => true)) {
       const url = req.request.url;
-      if (req.request.method === 'POST' && url.endsWith('/correction/preview')) req.flush(PREVIEW);
+      if (req.request.method === 'POST' && url.endsWith('/correction/preview')) req.flush(preview);
       if (req.request.method !== 'GET') continue;
       if (url === '/api/accounts') req.flush(ACCOUNTS);
-      else if (/^\/api\/transactions\/\d+$/.test(url)) req.flush(transaction({ id: Number(url.split('/').at(-1)) }));
+      else if (/^\/api\/transactions\/\d+$/.test(url)) req.flush(transaction({ id: Number(url.split('/').at(-1)), ...opened }));
       else if (url.endsWith('/resolution')) req.flush(resolution);
       else if (url === '/api/rules') req.flush([]);
       else if (url === '/api/rules/suggestions') req.flush(suggestions);
@@ -101,6 +106,8 @@ describe('sidebar de correção (tela)', () => {
   beforeEach(async () => {
     suggestions = [];
     resolution = RESOLUTION;
+    preview = PREVIEW;
+    opened = {};
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
     });
@@ -251,6 +258,96 @@ describe('sidebar de correção (tela)', () => {
     const req = http.expectOne((r) => r.method === 'POST' && r.url === '/api/transactions/1/correction');
     expect(req.request.body.adopt).toEqual([9]);
     req.flush({ transaction: transaction(), resolution: RESOLUTION, batchId: 11 });
+  });
+
+  it('a prévia lista à parte as já classificadas que mudariam, e só as marcadas mudam (ADR-0033, item 3)', async () => {
+    const classified = (id: number): PreviewChange => ({ ...change(id), nameAfter: 'Pessoa Exemplo', accountBefore: LAZER.id });
+    preview = { ...PREVIEW, manual: [], classified: [classified(5), classified(6)], matchCount: 4 };
+    button('Sempre para Pessoa Exemplo').click();
+    await render();
+    button('+ Valor').click();
+    await render();
+    await pickMercado();
+
+    expect(el.querySelector('.rule-foot')?.textContent).toContain('Muda também 1 já importada · 2 já classificadas ficam como estão');
+    expect(el.querySelector('.rule-foot')?.textContent).toContain('confira a prévia');
+    button('Ver o que muda').click();
+    await render();
+    const rows = () => [...el.querySelectorAll<HTMLLabelElement>('.pv-classified')];
+    expect(rows().length).toBe(2);
+    expect(rows()[0].textContent).toContain('Lazer → Mercado');
+    expect(rows().every((r) => !r.querySelector('input')!.checked)).toBe(true);
+    expect(el.querySelector('.pv-title')?.textContent).toContain('Muda 2 transações');
+
+    button('Aplicar também a estas 2').click();
+    await render();
+    expect(rows().every((r) => r.querySelector('input')!.checked)).toBe(true);
+    expect(el.querySelector('.pv-title')?.textContent).toContain('Muda 4 transações');
+    expect(button('Desmarcar todas')).toBeTruthy();
+
+    rows()[0].querySelector('input')!.click();
+    await render();
+    expect(el.querySelector('.pv-title')?.textContent).toContain('Muda 3 transações');
+
+    el.querySelector<HTMLButtonElement>('.actions .btn')!.click();
+    const req = http.expectOne((r) => r.method === 'POST' && r.url === '/api/transactions/1/correction');
+    expect(req.request.body.adopt).toEqual([6]);
+    req.flush({ transaction: transaction(), resolution: RESOLUTION, batchId: 14 });
+  });
+
+  it('a já classificada marcada sai da escolha quando a nova prévia não a traz mais', async () => {
+    const classified = (id: number): PreviewChange => ({ ...change(id), accountBefore: LAZER.id });
+    preview = { ...PREVIEW, manual: [], classified: [classified(5), classified(6)] };
+    button('Sempre para Pessoa Exemplo').click();
+    await render();
+    button('+ Valor').click();
+    await render();
+    await pickMercado();
+    button('Ver o que muda').click();
+    await render();
+    button('Aplicar também a estas 2').click();
+    await render();
+
+    preview = { ...PREVIEW, manual: [], classified: [classified(6)] };
+    button('← Voltar para a regra').click();
+    await render();
+    const name = el.querySelector<HTMLInputElement>('.name-input')!;
+    name.value = 'Futebol';
+    name.dispatchEvent(new Event('input'));
+    await render();
+
+    el.querySelector<HTMLButtonElement>('.actions .btn')!.click();
+    const req = http.expectOne((r) => r.method === 'POST' && r.url === '/api/transactions/1/correction');
+    expect(req.request.body.adopt).toEqual([6]);
+    req.flush({ transaction: transaction(), resolution: RESOLUTION, batchId: 15 });
+  });
+
+  it('a que ficou na categoria padrão de antes diz o padrão de hoje', async () => {
+    resolution = { ...RESOLUTION, transactionId: 3, payeeId: 7, payeeDefaultAccountId: MERCADO.id };
+    opened = { source: 'RULE', pending: false, entries: [fact(), counter(LAZER.id)] };
+    TestBed.inject(TransactionDrawerStore).close();
+    await render();
+    TestBed.inject(TransactionDrawerStore).open(3);
+    await render();
+
+    expect(button('Sempre para Pessoa Exemplo').classList).toContain('on');
+    const stale = el.querySelector('.stale')?.textContent?.replace(/\s+/g, ' ');
+    expect(stale).toContain('Esta ficou em Lazer');
+    expect(stale).toContain('hoje o padrão de Pessoa Exemplo é Mercado');
+    // o rascunho continua na dela
+    expect([...el.querySelectorAll('.then')][1].textContent?.replace(/\s+/g, '')).toBe('Categoria→Lazer');
+  });
+
+  it('a que segue a categoria padrão de hoje não tem aviso', async () => {
+    resolution = { ...RESOLUTION, transactionId: 3, payeeId: 7, payeeDefaultAccountId: LAZER.id };
+    opened = { source: 'RULE', pending: false, entries: [fact(), counter(LAZER.id)] };
+    TestBed.inject(TransactionDrawerStore).close();
+    await render();
+    TestBed.inject(TransactionDrawerStore).open(3);
+    await render();
+
+    expect(button('Sempre para Pessoa Exemplo').classList).toContain('on');
+    expect(el.querySelector('.stale')).toBeNull();
   });
 
   it('aceitar a sugestão preenche a regra e adota as manuais', async () => {
