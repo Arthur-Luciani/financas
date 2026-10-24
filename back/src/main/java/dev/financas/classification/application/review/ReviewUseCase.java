@@ -1,6 +1,7 @@
 package dev.financas.classification.application.review;
 
 import java.time.YearMonth;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -11,9 +12,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import dev.financas.classification.application.Reclassifier;
 import dev.financas.classification.application.correction.CorrectTransactionUseCase;
+import dev.financas.classification.domain.classifier.Classifier;
 import dev.financas.classification.domain.classifier.Resolution;
 import dev.financas.classification.domain.payee.CounterpartyNames;
 import dev.financas.classification.domain.payee.DisplayNames;
+import dev.financas.classification.domain.payee.PayeeIdentifier;
 import dev.financas.history.application.Recorded;
 import dev.financas.ledger.application.transaction.TransactionRepository;
 import dev.financas.ledger.domain.transaction.EntryStatus;
@@ -49,9 +52,11 @@ public class ReviewUseCase {
 	 *                      lembrar, porque a transação tem um fato só, com contraparte
 	 * @param payee         o favorecido do "Sempre para": o cadastrado ou, sem cadastro, o nome informado como
 	 *                      o Cofre o mostra; nulo sem contraparte
+	 * @param alike         as outras pendentes, de qualquer mês, que o "Sempre para" leva junto, pelo critério da
+	 *                      decisão (ADR-0033, item 6); vazio quando não dá para lembrar
 	 */
 	public record Item(Transaction transaction, Resolution resolution, boolean statusPending, boolean remember,
-			String payee) {
+			String payee, List<Transaction> alike) {
 	}
 
 	/**
@@ -68,19 +73,30 @@ public class ReviewUseCase {
 	 * @param month o mês da fila (pela data da operação); nulo = todos
 	 */
 	public List<Item> queue(YearMonth month) {
-		List<Transaction> pending = transactions.findAll()
-			.stream()
-			.filter(Transaction::isPending)
+		List<Transaction> allPending = transactions.findAll().stream().filter(Transaction::isPending).toList();
+		List<Transaction> pending = allPending.stream()
 			.filter(tx -> month == null || YearMonth.from(tx.date()).equals(month))
 			.toList();
 		Map<Long, Resolution> resolutions = reclassifier.resolutionsOf(pending);
+		Classifier classifier = reclassifier.classifier();
+		// as iguais de um favorecido são as mesmas para todas as dele: uma varredura por favorecido
+		Map<Set<PayeeIdentifier>, List<Transaction>> reached = new HashMap<>();
 		return pending.stream().map(tx -> {
 			Resolution resolution = resolutions.get(tx.id());
 			boolean remember = remembersByDefault(tx);
 			String payee = resolution.payeeName() != null || !remember ? resolution.payeeName()
 					: DisplayNames.of(tx.facts().getFirst().counterparty().name().strip());
+			List<Transaction> alike = !remember ? List.of()
+					: classifier.payees()
+						.resolveOrDraft(tx.facts().getFirst().counterparty())
+						.map(draft -> reached.computeIfAbsent(draft.identifiers(),
+								identifiers -> classifier.reachedByDefault(draft, allPending)))
+						.orElse(List.of())
+						.stream()
+						.filter(other -> !other.id().equals(tx.id()))
+						.toList();
 			return new Item(tx, resolution, tx.facts().stream().anyMatch(fact -> fact.status() == EntryStatus.PENDING),
-					remember, payee);
+					remember, payee, alike);
 		}).toList();
 	}
 

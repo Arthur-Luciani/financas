@@ -6,7 +6,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.TreeSet;
 import java.util.function.UnaryOperator;
 
 import org.springframework.stereotype.Component;
@@ -22,7 +21,6 @@ import dev.financas.classification.domain.classifier.Classifier;
 import dev.financas.classification.domain.payee.CounterpartyNames;
 import dev.financas.classification.domain.payee.DisplayNames;
 import dev.financas.classification.domain.payee.Payee;
-import dev.financas.classification.domain.payee.PayeeIdentifier;
 import dev.financas.classification.domain.preview.RulePreview;
 import dev.financas.classification.domain.rule.Direction;
 import dev.financas.classification.domain.rule.Rule;
@@ -162,7 +160,8 @@ public class CorrectTransactionUseCase {
 		return switch (command.scope()) {
 			case ONLY_THIS -> throw new IllegalArgumentException("A prévia é de uma mudança no cadastro");
 			case PAYEE -> {
-				Payee changed = payeeDefault(tx, command, now.payees().resolve(counterparty(tx)).orElseGet(() -> draftPayee(tx, now)),
+				Payee changed = payeeDefault(tx, command, now.payees().resolveOrDraft(counterparty(tx))
+					.orElseThrow(() -> new IllegalArgumentException("Esta transação não tem contraparte para virar favorecido")),
 						command.title() != null);
 				Classifier after = now.withPayees(now.payees().with(changed));
 				yield PreviewReport.of(RulePreview.of(transactions.findAll(), now, after, null, tx.id(),
@@ -343,18 +342,6 @@ public class CorrectTransactionUseCase {
 	private static boolean isReportedName(String typed, String reported) {
 		String name = reported.strip();
 		return typed.equals(name) || typed.equals(DisplayNames.of(name));
-	}
-
-	/** O favorecido que a prévia simula quando ele ainda não existe. */
-	private static Payee draftPayee(Transaction tx, Classifier classifier) {
-		List<PayeeIdentifier> free = PayeeIdentifier.of(counterparty(tx))
-			.stream()
-			.filter(identifier -> classifier.payees().owner(identifier).isEmpty())
-			.toList();
-		if (free.isEmpty()) {
-			throw new IllegalArgumentException("Esta transação não tem contraparte para virar favorecido");
-		}
-		return new Payee(null, new TreeSet<>(free), null, null, false);
 	}
 
 	/**

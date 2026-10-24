@@ -1,5 +1,6 @@
 package dev.financas.classification.web.correction;
 
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
 
@@ -62,9 +63,14 @@ class CorrectionController {
 	 * @param payeeName     o favorecido do "Sempre para" (cadastrado ou como o banco o informa); nulo sem contraparte
 	 * @param statusPending ainda não efetivada na fonte
 	 * @param remember      o "Lembrar a categoria" começa em "Sempre para"
+	 * @param alike         as outras pendentes, de qualquer mês, que o "Sempre para" leva junto
 	 */
 	record ReviewItem(TransactionView transaction, String name, @Nullable String payeeName, boolean statusPending,
-			boolean remember) {
+			boolean remember, List<Alike> alike) {
+	}
+
+	/** Uma pendente que sai junto: a tela marca as do mês aberto e diz os meses das outras. */
+	record Alike(long id, LocalDate date) {
 	}
 
 	/** @param leftTheQueue as outras pendentes que saíram da fila junto */
@@ -95,7 +101,8 @@ class CorrectionController {
 		return review.queue(month)
 			.stream()
 			.map(item -> new ReviewItem(TransactionView.of(item.transaction()), item.resolution().name(),
-					item.payee(), item.statusPending(), item.remember()))
+					item.payee(), item.statusPending(), item.remember(),
+					item.alike().stream().map(tx -> new Alike(tx.id(), tx.date())).toList()))
 			.toList();
 	}
 

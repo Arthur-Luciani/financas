@@ -8,8 +8,16 @@ import { Account, ReviewItem } from '../api/types';
 import { TransactionDrawerStore } from '../transaction/transaction-drawer';
 import { ReviewPage } from './review-page';
 
+/** A 1 leva junto a 2 (na fila do mês) e uma de julho. */
 function item(id: number): ReviewItem {
-  return { transaction: transaction({ id }), name: 'Pessoa Exemplo', payeeName: null, statusPending: false, remember: true };
+  const alike =
+    id === 1
+      ? [
+          { id: 2, date: '2026-08-20' },
+          { id: 9, date: '2026-07-03' },
+        ]
+      : [{ id: 1, date: '2026-08-10' }];
+  return { transaction: transaction({ id }), name: 'Pessoa Exemplo', payeeName: null, statusPending: false, remember: true, alike };
 }
 
 /**
@@ -202,5 +210,72 @@ describe('revisão (tela)', () => {
     const drawer = TestBed.inject(TransactionDrawerStore);
     expect(drawer.transactionId()).toBe(1);
     expect(drawer.asRule()).toBe(true);
+  });
+
+  /** As linhas do "Ao escolher": a marca, o texto e o lado. */
+  function effect(): string[] {
+    return [...el.querySelectorAll('.effect li')].map((li) =>
+      [...li.querySelectorAll('span')]
+        .map((span) => span.textContent?.trim())
+        .filter(Boolean)
+        .join(' | '),
+    );
+  }
+
+  it('"Ao escolher" diz, antes do clique, as pendentes que saem junto, daqui e de outros meses', () => {
+    expect(el.querySelector('.effect-head b')?.textContent).toBe('Ao escolher a categoria:');
+    expect(effect()).toEqual([
+      '✓ | Esta transação vai para a categoria escolhida | 1',
+      '✓ | Pendentes de Pessoa Exemplo também (1 aqui na fila, 1 em julho) | 2',
+      '✓ | As próximas de Pessoa Exemplo vêm na categoria escolhida | daqui para frente',
+      '· | Nada já classificado muda.',
+    ]);
+  });
+
+  it('o quadro acompanha a categoria sob o mouse', async () => {
+    row('Cinema').dispatchEvent(new MouseEvent('mouseenter'));
+    await render();
+    const label = el.querySelector('.effect-head b')?.textContent ?? '';
+
+    expect(label).toMatch(/^Ao escolher .*Cinema:$/);
+    expect(effect()[0]).toMatch(/Esta transação vai para .*Cinema \| 1$/);
+
+    el.querySelector('.current .list')!.dispatchEvent(new MouseEvent('mouseleave'));
+    await render();
+    expect(el.querySelector('.effect-head b')?.textContent).toBe('Ao escolher a categoria:');
+  });
+
+  it('a lista marca a que sai junto e diz as de outros meses embaixo', () => {
+    const rows = [...el.querySelectorAll('.upcoming .row')];
+    expect(rows[0].textContent).toContain('sai junto');
+    expect(el.querySelector('.upcoming .elsewhere')?.textContent?.trim()).toBe('Saem junto também 1 de julho, fora deste mês.');
+  });
+
+  it('com "Só esta", nada sai junto e as iguais continuam na fila', async () => {
+    key('l');
+    await render();
+
+    expect(el.querySelector('.upcoming')?.textContent).not.toContain('sai junto');
+    expect(el.querySelector('.upcoming .elsewhere')).toBeNull();
+    expect(effect()).toContain('· | Na próxima de Pessoa Exemplo, eu pergunto de novo.');
+    expect(effect()).toContain('· | As outras pendentes de Pessoa Exemplo continuam na fila.');
+  });
+
+  it('o clique que tira o foco da busca não apaga o alvo sob o mouse', async () => {
+    search().focus();
+    row('Cinema').dispatchEvent(new MouseEvent('mouseenter'));
+    search().blur();
+    await render();
+
+    expect(el.querySelector('.effect-head b')?.textContent).toMatch(/Cinema:$/);
+  });
+
+  it('depois de decidir, a fila volta do back (as iguais das outras mudaram)', async () => {
+    key('l');
+    await render();
+    row('Mercado').click();
+    classified().flush({ transaction: transaction(), resolution: null, leftTheQueue: [], batchId: 3 });
+
+    expect(http.match((r) => r.method === 'GET' && r.url === '/api/review').length).toBe(1);
   });
 });
