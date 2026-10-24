@@ -439,7 +439,45 @@ Issue [#262](https://github.com/Arthur-Luciani/financas/issues/262), item 8 da p
 
 ### Handoff
 
-_A preencher no PR da etapa._
+- **Feito:** a marca mora numa tabela da Classificação (`review_mark`, `V8__marca_de_revisao.sql`), um
+  agregado rastreado (`ReviewMark` no domínio, `RecordingReviewMarkRepository`, `TrackedReviewMarks`,
+  `ClassificationAggregates.REVIEW_MARK`). `ReviewUseCase.decide` abre o lote `REVIEW` por fora, chama a
+  correção, reaplica o cadastro nas pendentes ali dentro quando é "Sempre para" (o fim do lote não muda mais
+  nada) e marca a escolhida (`chosen`, com `remembered`) e as que saíram (`along`); a escolhida que continua
+  pendente não ganha marca. `ForgetReviewOnBatchClose` apaga a marca da transação que volta para a fila.
+  `GET /api/review?month=` devolve `ReviewMonth { pending, reviewed }` (`ReviewUseCase.month`, uma leitura só
+  do Livro); a revisada traz `how` (`ONLY_THIS`, `PAYEE`, `ALONG`) e `along` (a escolhida: id, nome, data).
+  Na tela: "A revisar · N" e "Revisadas · N" embaixo do cartão, cada linha um botão (a aberta com
+  `aria-current`); escolher leva à próxima pendente depois da atual, dando a volta, e "Pular" faz o mesmo
+  (`review/month-list.ts`: `nextPending`, `howText`); a revisada aberta mostra "Revisada: → Categoria · como"
+  com "Corrigir na transação…" (a sidebar) e "Ir para a próxima pendente" (`Esc`); o progresso sai das
+  revisadas do back (fica salvo ao sair); o `Z` reabre a escolhida quando a fila volta. Testes:
+  `ReviewMarkTest`; `ReviewMarkFlowTest` (o como de cada uma, a de outro mês no mês dela, o desfazer devolve à
+  fila, fora da revisão não marca, "Sempre para" com fora da rotina, a que volta à fila perde a marca e a
+  nova decisão marca as que saem agora); `UndoPropertyTest` com a decisão da revisão e as marcas comparadas;
+  `HealthFlowTest` (V8); `month-list.spec.ts`, `review-page.spec.ts`; jornada `revisar.e2e.mjs` (as revisadas
+  da API com o como, a linha na tela, o desfazer as tira). Contrato e `schema.d.ts` regenerados;
+  `docs/dominio.md`, README, ADR-0033 (Status e item 4) e Cofre — Fundamentos (Comportamentos › Revisar)
+  atualizados.
+- **Decisões:** (b), a tabela da Classificação. A chave do grupo é a **transação escolhida**, não o id do
+  lote: o lote só ganha id depois de gravado, e a marca tem de entrar nele para o desfazer levá-la. A marca
+  guarda se foi "Sempre para" (o fora da rotina deixa a escolhida `MANUAL`, então a origem não dizia o como).
+  Sem chave estrangeira: juntar apaga a segunda transação por fora da Classificação, e o desfazer da junção a
+  recria com o mesmo id (`AUTOINCREMENT`), com a marca de volta (achado pelo `UndoPropertyTest`). O progresso
+  conta as revisadas e as pendentes do mês: o que sai por junção ou por regra da sidebar sai da conta, em vez
+  de contar como revisado (antes era um contador da sessão). A revisada aberta só mostra a decisão: mudar é a
+  etapa 9.
+- **Pegadinhas:** o `decide` reaplica o cadastro dentro do lote só no "Sempre para"; no "Só esta" nada mais sai,
+  e reaplicar ali poderia levar uma pendente sem relação. Depois de decidir, a lista espera a fila voltar do
+  back (filtrar na hora fazia o progresso recuar até a recarga). A revisada sem a escolhida (juntada a outra)
+  vem com `along` nulo e diz "saiu junto com outra".
+- **Pendências:** do `/code-review`: decidir de novo uma que já tinha a marca não marcava as que saíam, a
+  marca não saía quando a transação voltava à fila, a escolhida que continuava pendente ganhava marca, o
+  "Sempre para" com fora da rotina aparecia como "só esta", o `along` nulo virava "sempre para", o mês lia o
+  Livro duas vezes, o progresso recuava até a recarga, o `Z` mostrava por um instante o cartão da revisada e
+  a jornada contava as de outros meses → resolvidas aqui. O que sai da fila pelo "Definir uma regra…" da
+  própria revisão não entra em "Revisadas" → descartada (a marca é da decisão da revisão, ADR-0033, item 4; a
+  regra é da sidebar).
 
 ## 9. Mudar uma revisada na própria revisão
 

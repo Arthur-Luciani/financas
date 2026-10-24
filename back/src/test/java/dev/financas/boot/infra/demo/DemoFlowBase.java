@@ -86,7 +86,7 @@ abstract class DemoFlowBase {
 	}
 
 	List<JsonNode> queue(String period) {
-		return list(get("/api/review?month={month}", period));
+		return list(get("/api/review?month={month}", period).get("pending"));
 	}
 
 	static List<JsonNode> lines(JsonNode month) {

@@ -6,8 +6,8 @@ import { ClassificationApi } from '../api/classification-api';
 import { apiMessage } from '../api/errors';
 import { HistoryApi } from '../api/history-api';
 import { LedgerApi } from '../api/ledger-api';
-import { JoinSuggestion, ReviewItem, ReviewResult, RuleSuggestion } from '../api/types';
-import { amountOf, channelLabel, channelOf, facts } from '../ledger/transactions';
+import { JoinSuggestion, ReviewItem, ReviewResult, ReviewedItem, RuleSuggestion, Transaction } from '../api/types';
+import { amountOf, channelLabel, channelOf, counterAccountId, facts } from '../ledger/transactions';
 import { OverviewStore } from '../overview/overview-store';
 import { formatDayMonth, monthName } from '../shared/format';
 import { PrivacyToggle } from '../shared/privacy';
@@ -22,6 +22,7 @@ import { reviewNotice } from '../transaction/learned';
 import { TransactionDrawerStore } from '../transaction/transaction-drawer';
 import { effectLines, effectTitle, elsewhere, elsewhereText } from './effect';
 import { joinQuestion, suggestionsIn } from './join';
+import { howText, nextPending } from './month-list';
 
 /** Lembrar a categoria (ADR-0033, item 2): só esta; sempre para o favorecido. */
 type RememberMode = 'only' | 'payee';
@@ -34,13 +35,15 @@ interface Feedback {
 /** Uma decisão feita nesta revisão, para o "Desfazer" (Z). */
 interface Done {
   batchId: number | null;
-  /** quantas saíram da fila com ela (a escolhida e as iguais) */
-  count: number;
+  /** a escolhida, que volta a ser a da vez ao desfazer; `null` numa junção */
+  transactionId: number | null;
 }
 
 /**
  * A revisão de um mês ("Revisar agosto"), em tela cheia, sobre a fila do Livro (as pendentes em "A
- * classificar", R3). Um item por vez; em cima, as sugestões de junção do mês.
+ * classificar", R3). Um item por vez; em cima, as sugestões de junção do mês; embaixo, o mês em dois
+ * blocos, "A revisar" e "Revisadas" (#262, item 8): clicar em qualquer uma leva a ela, e escolher (ou
+ * "Pular") leva à próxima pendente depois da atual.
  *
  * A categoria se escolhe num passo só (#262): o seletor fica aberto no cartão, com a busca pelo
  * caminho ("farm" → Saúde › Farmácia), as setas e o ↵, e cria categoria ou subcategoria ali mesmo.
@@ -70,7 +73,21 @@ export class ReviewPage {
   /** Parâmetro de rota `:period`; sem ele, o primeiro mês com pendentes. */
   readonly period = input<string>();
 
-  protected readonly current = computed(() => this.queue()[0] ?? null);
+  /** A transação aberta (pendente ou revisada); `null` = a primeira pendente. */
+  protected readonly selectedId = signal<number | null>(null);
+  /** A revisada aberta: o cartão só a mostra (mudar é a etapa 9). */
+  protected readonly shownReviewed = computed(() => {
+    const id = this.selectedId();
+    return id === null ? null : (this.reviewed().find((r) => r.transaction.id === id) ?? null);
+  });
+  /** A pendente da vez: a escolhida na lista ou, sem escolha, a primeira. */
+  protected readonly current = computed(() => {
+    if (this.shownReviewed()) {
+      return null;
+    }
+    const id = this.selectedId();
+    return this.queue().find((i) => i.transaction.id === id) ?? this.queue()[0] ?? null;
+  });
   protected readonly month = computed(() => this.period() ?? null);
   protected readonly monthLabel = computed(() => {
     const m = this.month();
@@ -78,12 +95,14 @@ export class ReviewPage {
   });
 
   protected readonly queue = signal<ReviewItem[]>([]);
+  /** As revisadas do mês, pela marca de revisão (o back as diz). */
+  protected readonly reviewed = signal<ReviewedItem[]>([]);
   protected readonly joins = signal<JoinSuggestion[]>([]);
   /** sugestão de regra para o item da vez (ADR-0012, item 7); null se nenhuma */
   protected readonly suggestion = signal<RuleSuggestion | null>(null);
   protected readonly loading = signal(true);
   protected readonly busy = signal(false);
-  protected readonly reviewedCount = signal(0);
+  protected readonly reviewedCount = computed(() => this.reviewed().length);
   protected readonly feedback = signal<Feedback | null>(null);
   private readonly history = signal<Done[]>([]);
   /** a última carga da fila: resposta de uma carga mais velha é descartada */
@@ -98,8 +117,6 @@ export class ReviewPage {
   protected readonly titleDraft = signal<string | null>(null);
   /** O que o campo de nome mostra: o digitado ou o nome atual do item. */
   protected readonly shownName = computed(() => this.titleDraft() ?? this.current()?.name ?? '');
-
-  protected readonly upcoming = computed(() => this.queue().slice(1));
 
   /** Na saída, as despesas primeiro; na entrada, as receitas (o seletor ordena os grupos). */
   protected readonly direction = computed<'IN' | 'OUT'>(() => {
@@ -173,6 +190,7 @@ export class ReviewPage {
   protected readonly canUndo = computed(() => this.history().some((d) => d.batchId !== null));
 
   protected readonly maxTitle = MAX_TITLE_LENGTH;
+  protected readonly howText = howText;
   protected readonly dayMonth = formatDayMonth;
   protected readonly amountOf = amountOf;
   protected readonly joinQuestion = joinQuestion;
@@ -195,8 +213,7 @@ export class ReviewPage {
       if (this.drawer.saved() > savedAtStart) {
         const month = untracked(() => this.month());
         if (month) {
-          // o que a regra tirou da fila conta como revisado
-          untracked(() => this.load(month, false, true));
+          untracked(() => this.load(month, false));
         }
       }
     });
@@ -221,7 +238,7 @@ export class ReviewPage {
     });
   }
 
-  protected channel(item: ReviewItem): string {
+  protected channel(item: { transaction: Transaction }): string {
     return channelLabel(channelOf(item.transaction));
   }
 
@@ -259,11 +276,9 @@ export class ReviewPage {
       return;
     }
     this.busy.set(true);
-    const leaving = this.queue().filter((i) => i.transaction.id === s.first.id || i.transaction.id === s.second.id).length;
     this.ledger.join(s.first.id, s.second.id).subscribe({
       next: (r) => {
-        this.reviewedCount.update((n) => n + leaving);
-        this.history.update((h) => [...h, { batchId: r.batchId, count: leaving }]);
+        this.history.update((h) => [...h, { batchId: r.batchId, transactionId: null }]);
         this.feedback.set({ title: 'Juntadas', detail: 'Ficam fora do gasto. Para separar, abra a transação.' });
         this.overview.refresh();
         this.load(month, false);
@@ -283,6 +298,36 @@ export class ReviewPage {
   protected back(): void {
     const m = this.month();
     void this.router.navigate(m ? ['/mes', m] : ['/mes']);
+  }
+
+  /** Abre uma transação da lista do mês (pendente ou revisada). */
+  protected select(id: number): void {
+    if (this.busy() || id === this.selectedId()) {
+      return;
+    }
+    this.resetOptions();
+    this.selectedId.set(id);
+  }
+
+  /** Pular, ou sair de uma revisada: a próxima pendente depois da aberta, sem decidir. */
+  protected next(): void {
+    const open = this.current()?.transaction ?? this.shownReviewed()?.transaction ?? null;
+    const others = this.queue().filter((i) => i.transaction.id !== open?.id);
+    const id = nextPending(others, open);
+    if (id !== null) {
+      this.select(id);
+    }
+  }
+
+  /** A categoria de uma revisada; a dividida não tem uma só. */
+  protected categoryOf(item: ReviewedItem): string {
+    const id = counterAccountId(item.transaction);
+    return id === null ? 'Dividida' : this.accounts.label(id);
+  }
+
+  /** Corrigir uma revisada é na sidebar dela, por enquanto (#262, etapa 9). */
+  protected openReviewed(item: ReviewedItem): void {
+    this.drawer.open(item.transaction.id);
   }
 
   /** O item sai junto com o atual ("Sempre para"): o back diz quais. */
@@ -327,12 +372,17 @@ export class ReviewPage {
     this.busy.set(true);
     this.api.classify(item.transaction.id, { scope, accountId, extraordinary, title }).subscribe({
       next: (result) => {
+        // a lista e o progresso esperam a fila voltar do back (senão o progresso recuaria até lá)
         const done = new Set([item.transaction.id, ...result.leftTheQueue]);
-        this.queue.update((q) => q.filter((i) => !done.has(i.transaction.id)));
-        this.reviewedCount.update((n) => n + done.size);
-        this.history.update((h) => [...h, { batchId: result.batchId, count: done.size }]);
+        this.history.update((h) => [...h, { batchId: result.batchId, transactionId: item.transaction.id }]);
         this.feedback.set(this.describe(item, name, accountId, scope, extraordinary, result));
         this.resetOptions();
+        this.selectedId.set(
+          nextPending(
+            this.queue().filter((i) => !done.has(i.transaction.id)),
+            item.transaction,
+          ),
+        );
         this.busy.set(false);
         this.overview.refresh();
         // as iguais (`alike`) das outras mudaram: a fila volta do back, sem zerar o progresso
@@ -359,11 +409,11 @@ export class ReviewPage {
     this.historyApi.undo(last.batchId).subscribe({
       next: () => {
         this.history.update((h) => h.slice(0, -1));
-        this.reviewedCount.update((n) => Math.max(0, n - last.count));
         this.feedback.set(null);
         this.resetOptions();
         this.overview.refresh();
-        this.load(month, false);
+        // a escolhida volta a ser a da vez quando a fila voltar (antes, ela ainda está em "Revisadas")
+        this.load(month, false, last.transactionId);
       },
       error: (e) => {
         this.busy.set(false);
@@ -387,7 +437,11 @@ export class ReviewPage {
 
     if (key === 'escape') {
       event.preventDefault();
-      this.back();
+      if (this.shownReviewed() && this.queue().length > 0) {
+        this.next();
+      } else {
+        this.back();
+      }
     } else if (key === '/') {
       event.preventDefault();
       this.picker()?.focus();
@@ -410,29 +464,30 @@ export class ReviewPage {
   }
 
   /**
-   * @param fresh     true ao entrar no mês (zera o progresso); false ao recarregar depois de desfazer
-   * @param countLeft as que saíram da fila desde a carga anterior contam como revisadas
+   * O progresso ("2 de 7 revisados") sai das revisadas do back, então fica salvo ao sair.
+   *
+   * @param fresh  true ao entrar no mês (zera o desfazer e a escolha); false ao recarregar depois de decidir
+   * @param select a transação a abrir quando a fila voltar
    */
-  private load(month: string, fresh = true, countLeft = false): void {
+  private load(month: string, fresh = true, select: number | null = null): void {
     if (fresh) {
       this.loading.set(true);
-      this.reviewedCount.set(0);
       this.history.set([]);
       this.feedback.set(null);
+      this.selectedId.set(null);
       this.resetOptions();
     }
     const seq = ++this.loadSeq;
-    const before = this.queue().map((i) => i.transaction.id);
     this.api.review(month).subscribe({
-      next: (items) => {
+      next: (m) => {
         if (seq !== this.loadSeq) {
           return;
         }
-        if (countLeft) {
-          const now = new Set(items.map((i) => i.transaction.id));
-          this.reviewedCount.update((n) => n + before.filter((id) => !now.has(id)).length);
+        this.queue.set(m.pending);
+        this.reviewed.set(m.reviewed);
+        if (select !== null) {
+          this.selectedId.set(select);
         }
-        this.queue.set(items);
         this.loading.set(false);
         this.busy.set(false);
       },

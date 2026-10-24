@@ -25,8 +25,11 @@ import net.jqwik.api.lifecycle.BeforeContainer;
 
 import dev.financas.boot.support.PropertyContext;
 import dev.financas.classification.application.correction.CorrectTransactionUseCase;
+import dev.financas.classification.application.review.ReviewMarkRepository;
+import dev.financas.classification.application.review.ReviewUseCase;
 import dev.financas.classification.application.rule.EditRulesUseCase;
 import dev.financas.classification.application.rule.RuleRepository;
+import dev.financas.classification.domain.review.ReviewMark;
 import dev.financas.classification.domain.rule.Direction;
 import dev.financas.classification.domain.rule.Rule;
 import dev.financas.history.application.Recorded;
@@ -91,20 +94,25 @@ class UndoPropertyTest {
 			@ForAll("commands") List<Command> commands) {
 		for (Command command : commands) {
 			List<Transaction> before = all();
+			List<ReviewMark> marksBefore = marks();
 			Optional<Long> batch = run(command, before);
 			Statistics.label("comandos aceitos").collect(command.kind(), batch.isPresent());
 			if (batch.isEmpty()) {
 				assertThat(all()).isEqualTo(before);
+				assertThat(marks()).isEqualTo(marksBefore);
 				continue;
 			}
 			List<Transaction> after = all();
+			List<ReviewMark> marksAfter = marks();
 			UndoBatchUseCase undo = context.bean(UndoBatchUseCase.class);
 
 			long undoBatch = undo.execute(batch.get());
 			assertThat(all()).as("desfazer %s", command).isEqualTo(before);
+			assertThat(marks()).as("desfazer %s (marcas de revisão)", command).isEqualTo(marksBefore);
 
 			undo.execute(undoBatch);
 			assertThat(all()).as("refazer %s", command).isEqualTo(after);
+			assertThat(marks()).as("refazer %s (marcas de revisão)", command).isEqualTo(marksAfter);
 		}
 		Statistics.label("comandos aceitos").coverage(coverage -> {
 			for (Kind kind : Kind.values()) {
@@ -276,6 +284,7 @@ class UndoPropertyTest {
 				case RULE_DELETE -> rules().isEmpty() ? null
 						: context.bean(EditRulesUseCase.class).delete(pick(rules(), c.a()).id());
 				case PAYEE -> payeeDefault(c, state);
+				case REVIEW -> review(c, state);
 				case MIRROR -> mirror(c, state);
 				case CLASSIFY -> state.isEmpty() ? null
 						: context.bean(ClassifyTransactionUseCase.class)
@@ -326,6 +335,24 @@ class UndoPropertyTest {
 					.correct(new CorrectTransactionUseCase.Command(pick(named, c.a()).id(),
 							CorrectTransactionUseCase.Scope.PAYEE, pick(categories, c.b()), null, null, null, null,
 							null, null));
+	}
+
+	/**
+	 * Decide uma pendente na revisão, só esta ou sempre para o favorecido: marca a escolhida e as que saem
+	 * junto (ADR-0033, item 4).
+	 */
+	private static Recorded<?> review(Command c, List<Transaction> state) {
+		List<Transaction> pending = state.stream().filter(Transaction::isPending).toList();
+		return pending.isEmpty() ? null
+				: context.bean(ReviewUseCase.class)
+					.decide(new CorrectTransactionUseCase.Command(pick(pending, c.a()).id(),
+							c.b() % 2 == 0 ? CorrectTransactionUseCase.Scope.PAYEE
+									: CorrectTransactionUseCase.Scope.ONLY_THIS,
+							pick(categories, c.b()), null, null, null, null, null, null));
+	}
+
+	private static List<ReviewMark> marks() {
+		return context.bean(ReviewMarkRepository.class).findAll();
 	}
 
 	/** Separa uma das transações juntadas (escolher qualquer uma quase nunca acertaria uma juntada). */
@@ -386,7 +413,7 @@ class UndoPropertyTest {
 	}
 
 	enum Kind {
-		RECORD, MIRROR, CLASSIFY, SPLIT, JOIN, SEPARATE, EDIT, RULE, RULE_EDIT, RULE_DELETE, PAYEE
+		RECORD, MIRROR, CLASSIFY, SPLIT, JOIN, SEPARATE, EDIT, RULE, RULE_EDIT, RULE_DELETE, PAYEE, REVIEW
 	}
 
 	/** Uma revisão da fonte: qual fato, o novo valor em centavos, quantos dias depois e o status. */

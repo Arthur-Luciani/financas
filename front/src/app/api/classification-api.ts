@@ -13,7 +13,7 @@ import {
   PayeeIdentifierKind,
   Preview,
   Resolution,
-  ReviewItem,
+  ReviewMonth,
   ReviewResult,
   Rule,
   RuleDraft,
@@ -39,9 +39,9 @@ export class ClassificationApi {
     return this.http.post<Preview>(`/api/transactions/${transactionId}/correction/preview`, correction);
   }
 
-  /** A fila da revisão; sem mês, todas. */
-  review(month?: string): Observable<ReviewItem[]> {
-    return this.http.get<ReviewItem[]>('/api/review', month ? { params: { month } } : {});
+  /** O mês na revisão: as pendentes (a fila) e as revisadas; sem mês, todos. */
+  review(month?: string): Observable<ReviewMonth> {
+    return this.http.get<ReviewMonth>('/api/review', month ? { params: { month } } : {});
   }
 
   /** Classifica na revisão (a correção leva a conta). */
