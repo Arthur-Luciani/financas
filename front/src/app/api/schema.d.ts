@@ -1371,6 +1371,13 @@ export interface components {
             /** Format: date */
             date: string;
         };
+        "dev.financas.classification.web.correction.CorrectionController.Chosen": {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            /** Format: date */
+            date: string;
+        };
         "dev.financas.classification.web.correction.CorrectionController.ReviewItem": {
             transaction: components["schemas"]["dev.financas.ledger.web.transaction.TransactionView"];
             name: string;
@@ -1378,6 +1385,17 @@ export interface components {
             statusPending: boolean;
             remember: boolean;
             alike: components["schemas"]["dev.financas.classification.web.correction.CorrectionController.Alike"][];
+        };
+        "dev.financas.classification.web.correction.CorrectionController.ReviewMonth": {
+            pending: components["schemas"]["dev.financas.classification.web.correction.CorrectionController.ReviewItem"][];
+            reviewed: components["schemas"]["dev.financas.classification.web.correction.CorrectionController.ReviewedItem"][];
+        };
+        "dev.financas.classification.web.correction.CorrectionController.ReviewedItem": {
+            transaction: components["schemas"]["dev.financas.ledger.web.transaction.TransactionView"];
+            name: string;
+            payeeName: string | null;
+            how: string;
+            along: components["schemas"]["dev.financas.classification.web.correction.CorrectionController.Chosen"] | null;
         };
         "dev.financas.insights.web.recurring.RecurringController.Item": {
             groupKey: string;
@@ -2787,7 +2805,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["dev.financas.classification.web.correction.CorrectionController.ReviewItem"][];
+                    "*/*": components["schemas"]["dev.financas.classification.web.correction.CorrectionController.ReviewMonth"];
                 };
             };
         };

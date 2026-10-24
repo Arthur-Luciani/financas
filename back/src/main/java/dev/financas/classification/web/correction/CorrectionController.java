@@ -73,6 +73,32 @@ class CorrectionController {
 	record Alike(long id, LocalDate date) {
 	}
 
+	/**
+	 * Uma revisada do mês (ADR-0033, item 4).
+	 *
+	 * @param name      o nome desta transação
+	 * @param payeeName o favorecido; nulo sem cadastro
+	 * @param how       como ficou: {@code ONLY_THIS} (só esta), {@code PAYEE} (sempre para o favorecido) ou
+	 *                  {@code ALONG} (saiu junto com a escolhida)
+	 * @param along     a escolhida com que ela saiu junto; nula se ela é a escolhida ou não existe mais
+	 */
+	record ReviewedItem(TransactionView transaction, String name, @Nullable String payeeName, String how,
+			@Nullable Chosen along) {
+	}
+
+	/** A transação que a revisão escolheu, para "saiu junto com a de …". */
+	record Chosen(long id, String name, LocalDate date) {
+	}
+
+	/**
+	 * O mês na revisão.
+	 *
+	 * @param pending  a fila: as pendentes, da mais antiga para a mais nova
+	 * @param reviewed as revisadas, da mais antiga para a mais nova
+	 */
+	record ReviewMonth(List<ReviewItem> pending, List<ReviewedItem> reviewed) {
+	}
+
 	/** @param leftTheQueue as outras pendentes que saíram da fila junto */
 	record ReviewResponse(TransactionView transaction, ResolutionView resolution, List<Long> leftTheQueue,
 			@Nullable Long batchId) {
@@ -97,13 +123,22 @@ class CorrectionController {
 
 	/** @param month {@code yyyy-MM}; ausente = todos os meses */
 	@GetMapping("/api/review")
-	List<ReviewItem> queue(@RequestParam(required = false) YearMonth month) {
-		return review.queue(month)
+	ReviewMonth queue(@RequestParam(required = false) YearMonth month) {
+		ReviewUseCase.Month found = review.month(month);
+		List<ReviewItem> pending = found.pending()
 			.stream()
 			.map(item -> new ReviewItem(TransactionView.of(item.transaction()), item.resolution().name(),
 					item.payee(), item.statusPending(), item.remember(),
 					item.alike().stream().map(tx -> new Alike(tx.id(), tx.date())).toList()))
 			.toList();
+		List<ReviewedItem> reviewed = found.reviewed()
+			.stream()
+			.map(item -> new ReviewedItem(TransactionView.of(item.transaction()), item.resolution().name(),
+					item.resolution().payeeName(), item.how().name(),
+					item.chosen() == null ? null
+							: new Chosen(item.chosen().id(), item.chosenName(), item.chosen().date())))
+			.toList();
+		return new ReviewMonth(pending, reviewed);
 	}
 
 	@PostMapping("/api/review/{id}")

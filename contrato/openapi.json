@@ -1500,10 +1500,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "type" : "array",
-                  "items" : {
-                    "$ref" : "#/components/schemas/dev.financas.classification.web.correction.CorrectionController.ReviewItem"
-                  }
+                  "$ref" : "#/components/schemas/dev.financas.classification.web.correction.CorrectionController.ReviewMonth"
                 }
               }
             }
@@ -4281,6 +4278,23 @@
         },
         "required" : [ "date", "id" ]
       },
+      "dev.financas.classification.web.correction.CorrectionController.Chosen" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "date" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        },
+        "required" : [ "date", "id", "name" ]
+      },
       "dev.financas.classification.web.correction.CorrectionController.ReviewItem" : {
         "type" : "object",
         "properties" : {
@@ -4311,6 +4325,53 @@
           }
         },
         "required" : [ "alike", "name", "payeeName", "remember", "statusPending", "transaction" ]
+      },
+      "dev.financas.classification.web.correction.CorrectionController.ReviewMonth" : {
+        "type" : "object",
+        "properties" : {
+          "pending" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/dev.financas.classification.web.correction.CorrectionController.ReviewItem"
+            }
+          },
+          "reviewed" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/dev.financas.classification.web.correction.CorrectionController.ReviewedItem"
+            }
+          }
+        },
+        "required" : [ "pending", "reviewed" ]
+      },
+      "dev.financas.classification.web.correction.CorrectionController.ReviewedItem" : {
+        "type" : "object",
+        "properties" : {
+          "transaction" : {
+            "$ref" : "#/components/schemas/dev.financas.ledger.web.transaction.TransactionView"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "payeeName" : {
+            "oneOf" : [ {
+              "type" : "string"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "how" : {
+            "type" : "string"
+          },
+          "along" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/dev.financas.classification.web.correction.CorrectionController.Chosen"
+            }, {
+              "type" : "null"
+            } ]
+          }
+        },
+        "required" : [ "along", "how", "name", "payeeName", "transaction" ]
       },
       "dev.financas.insights.web.recurring.RecurringController.Item" : {
         "type" : "object",

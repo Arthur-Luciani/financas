@@ -110,6 +110,8 @@ export type Preview = S['dev.financas.classification.application.rule.PreviewRep
 
 export type ReviewItem = S['dev.financas.classification.web.correction.CorrectionController.ReviewItem'];
 
+export type ReviewedItem = S['dev.financas.classification.web.correction.CorrectionController.ReviewedItem'];
+export type ReviewMonth = S['dev.financas.classification.web.correction.CorrectionController.ReviewMonth'];
 export type ReviewResult = S['dev.financas.classification.web.correction.CorrectionController.ReviewResponse'];
 
 export type Direction = NonNullable<Rule['direction']>;
