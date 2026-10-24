@@ -74,7 +74,12 @@ abstract class ClassificationFlowTest extends FlowTest {
 	}
 
 	protected List<JsonNode> queue(String month) {
-		return list(api().get("/api/review?month={month}", month).ok());
+		return list(api().get("/api/review?month={month}", month).ok().get("pending"));
+	}
+
+	/** As revisadas do mês (ADR-0033, item 4). */
+	protected List<JsonNode> reviewed(String month) {
+		return list(api().get("/api/review?month={month}", month).ok().get("reviewed"));
 	}
 
 	protected Response correct(long id, Map<String, Object> correction) {

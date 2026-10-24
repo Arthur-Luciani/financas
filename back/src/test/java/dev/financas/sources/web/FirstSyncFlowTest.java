@@ -68,7 +68,7 @@ class FirstSyncFlowTest extends SourcesFlowTest {
 		assertThat(transactionOf(accountId, 3).get("pending").asBoolean()).isTrue();
 		assertThat(factOf(accountId, 11).get("status").asString()).isEqualTo("PENDING");
 		assertThat(factOf(accountId, 6).get("counterparty").get("document").asString()).isEqualTo("22333444000105");
-		assertThat(list(api().get("/api/review").ok())).isNotEmpty();
+		assertThat(list(api().get("/api/review").ok().get("pending"))).isNotEmpty();
 
 		// como veio do banco
 		long factId = factOf(accountId, 6).get("id").asLong();

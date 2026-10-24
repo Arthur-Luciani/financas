@@ -7,6 +7,8 @@ public final class ClassificationAggregates {
 
 	public static final String RULE = "rule";
 
+	public static final String REVIEW_MARK = "review_mark";
+
 	private ClassificationAggregates() {
 	}
 }

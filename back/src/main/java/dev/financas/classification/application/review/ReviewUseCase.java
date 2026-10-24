@@ -1,11 +1,14 @@
 package dev.financas.classification.application.review;
 
 import java.time.YearMonth;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,7 +20,10 @@ import dev.financas.classification.domain.classifier.Resolution;
 import dev.financas.classification.domain.payee.CounterpartyNames;
 import dev.financas.classification.domain.payee.DisplayNames;
 import dev.financas.classification.domain.payee.PayeeIdentifier;
+import dev.financas.classification.domain.review.ReviewMark;
+import dev.financas.history.application.ChangeRecorder;
 import dev.financas.history.application.Recorded;
+import dev.financas.history.domain.ChangeCause;
 import dev.financas.ledger.application.transaction.TransactionRepository;
 import dev.financas.ledger.domain.transaction.EntryStatus;
 import dev.financas.ledger.domain.transaction.ReportedCounterparty;
@@ -25,8 +31,9 @@ import dev.financas.ledger.domain.transaction.Transaction;
 
 /**
  * A revisão (ADR-0002): a fila das transações pendentes de classificação, da mais antiga para a mais
- * nova, mês a mês; e a decisão sobre uma delas, só esta ou "Sempre para" o favorecido, num lote de
- * revisão.
+ * nova, mês a mês; as revisadas do mês, pela marca de revisão (ADR-0033, item 4); e a decisão sobre uma
+ * delas, só esta ou "Sempre para" o favorecido, num lote de revisão que marca a escolhida e as que saem
+ * junto ({@link MarkReviewedOnBatchClose}).
  */
 @Component
 public class ReviewUseCase {
@@ -37,11 +44,17 @@ public class ReviewUseCase {
 
 	private final CorrectTransactionUseCase correct;
 
+	private final ReviewMarkRepository marks;
+
+	private final ChangeRecorder recorder;
+
 	public ReviewUseCase(TransactionRepository transactions, Reclassifier reclassifier,
-			CorrectTransactionUseCase correct) {
+			CorrectTransactionUseCase correct, ReviewMarkRepository marks, ChangeRecorder recorder) {
 		this.transactions = transactions;
 		this.reclassifier = reclassifier;
 		this.correct = correct;
+		this.marks = marks;
+		this.recorder = recorder;
 	}
 
 	/**
@@ -57,6 +70,17 @@ public class ReviewUseCase {
 	 */
 	public record Item(Transaction transaction, Resolution resolution, boolean statusPending, boolean remember,
 			String payee, List<Transaction> alike) {
+	}
+
+	/**
+	 * Uma revisada: saiu da fila por uma decisão da revisão e não voltou a ela.
+	 *
+	 * @param how        como ficou, pelo estado de hoje
+	 * @param chosen     a escolhida com que ela saiu junto; nula se ela é a escolhida
+	 * @param chosenName o nome da escolhida; nulo se ela é a escolhida
+	 */
+	public record Reviewed(Transaction transaction, Resolution resolution, ReviewMark.How how, Transaction chosen,
+			String chosenName) {
 	}
 
 	/**
@@ -100,16 +124,59 @@ public class ReviewUseCase {
 		}).toList();
 	}
 
+	/**
+	 * As revisadas do mês, da mais antiga para a mais nova: as que têm a marca e não estão pendentes (a que
+	 * voltou para a fila fica só nela).
+	 *
+	 * @param month o mês (pela data da operação); nulo = todos
+	 */
+	public List<Reviewed> reviewed(YearMonth month) {
+		Map<Long, Transaction> all = transactions.findAll()
+			.stream()
+			.collect(Collectors.toMap(Transaction::id, tx -> tx));
+		List<Transaction> done = all.values()
+			.stream()
+			.filter(tx -> !tx.isPending() && (month == null || YearMonth.from(tx.date()).equals(month)))
+			.toList();
+		Map<Long, ReviewMark> marked = marks.findByTransactions(done.stream().map(Transaction::id).toList())
+			.stream()
+			.collect(Collectors.toMap(ReviewMark::transactionId, mark -> mark));
+		List<Transaction> reviewed = done.stream()
+			.filter(tx -> marked.containsKey(tx.id()))
+			.sorted(Comparator.comparing(Transaction::date).thenComparing(Transaction::id))
+			.toList();
+		List<Transaction> chosen = reviewed.stream()
+			.map(tx -> marked.get(tx.id()))
+			.filter(mark -> !mark.isChosen())
+			.map(mark -> all.get(mark.decidedWith()))
+			.filter(Objects::nonNull)
+			.distinct()
+			.toList();
+		Map<Long, Resolution> resolutions = reclassifier
+			.resolutionsOf(Stream.concat(reviewed.stream(), chosen.stream()).distinct().toList());
+		return reviewed.stream().map(tx -> {
+			ReviewMark mark = marked.get(tx.id());
+			Transaction with = mark.isChosen() ? null : all.get(mark.decidedWith());
+			return new Reviewed(tx, resolutions.get(tx.id()), mark.how(tx.source()), with,
+					with == null ? null : resolutions.get(with.id()).name());
+		}).toList();
+	}
+
 	@Transactional
 	public Recorded<Decision> decide(CorrectTransactionUseCase.Command command) {
 		Set<Long> pendingBefore = pendingIds();
-		Recorded<Transaction> recorded = correct.review(command);
+		Recorded<Transaction> recorded = recorder.recorded(ChangeCause.REVIEW, () -> {
+			Transaction decided = correct.review(command).value();
+			marks.save(ReviewMark.chosen(decided.id()));
+			return decided;
+		});
 		Set<Long> pendingAfter = pendingIds();
 		List<Long> left = pendingBefore.stream()
 			.filter(id -> id != command.transactionId() && !pendingAfter.contains(id))
 			.sorted()
 			.toList();
-		return new Recorded<>(new Decision(recorded.value(), left), recorded.batchId());
+		return new Recorded<>(new Decision(transactions.findExisting(command.transactionId()), left),
+				recorded.batchId());
 	}
 
 	private Set<Long> pendingIds() {
