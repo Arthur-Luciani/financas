@@ -34,7 +34,7 @@ export class ClassificationApi {
     return this.http.post<CorrectionResult>(`/api/transactions/${transactionId}/correction`, correction);
   }
 
-  /** O que a correção faria no cadastro (escopo `PAYEE`, `AMOUNT` ou `RULE`), sem gravar. */
+  /** O que a correção faria no cadastro (escopo `PAYEE` ou `RULE`), sem gravar. */
   previewCorrection(transactionId: number, correction: Correction): Observable<Preview> {
     return this.http.post<Preview>(`/api/transactions/${transactionId}/correction/preview`, correction);
   }

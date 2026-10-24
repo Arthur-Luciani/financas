@@ -242,7 +242,30 @@ item 2.
 
 ### Handoff
 
-_A preencher no PR da etapa._
+- **Feito:** a revisão chama `CorrectTransactionUseCase.review` (lote `REVIEW`, só `ONLY_THIS` e `PAYEE`;
+  `RULE` é recusado): no `PAYEE`, o favorecido ganha só a conta padrão, a transação segue o cadastro sem
+  perder o título e o nome digitado vira o título dela (igual ao nome sem título → sem título, como no
+  `ONLY_THIS`). A sidebar (`correct`) segue gravando o apelido. `ReviewUseCase.remembersByDefault` sem a
+  heurística de pessoa: `remember` = dá para lembrar (um fato, com contraparte). O escopo `AMOUNT` saiu do
+  back, do contrato e do front. Na tela: "Nome desta transação" com "Favorecido **X**" embaixo; "Lembrar a
+  categoria `L`" em Segmented "Só esta | Sempre para X", começando em Sempre para; "Fora da rotina, só esta";
+  "Dar um nome, só esta"; "Definir uma regra… `R`" abre a sidebar já em "Sempre para" (o modo `rule`, com as
+  condições; `asRule` no `TransactionDrawerStore` e no `Subject`, sem contar como mudança). O aviso: "Nome → Categoria. Daqui para frente, X também. Levou junto N
+  pendentes." / "Só esta.". Testes: `ReviewFlowTest` (o apelido não muda, com e sem apelido; o título fica;
+  nome igual ao do favorecido; pessoa começa em Sempre para; `RULE` recusado), `RuleFlowTest` (a regra de
+  valor pela sidebar), `review-page.spec.ts`, `learned.spec.ts`, `transaction-drawer.spec.ts`; jornada
+  `revisar.e2e.mjs` com o nome digitado e o apelido conferido. ADR-0008 (item 5) e ADR-0033 (Status),
+  `docs/dominio.md` e o Cofre — Fundamentos (Vocabulário e Comportamentos › Revisar) atualizados.
+- **Decisões:** o `AMOUNT` saiu de vez (só a revisão o mandava; as sugestões de valor já usam `RULE`). O
+  `ReviewItem.remember` ficou, com o sentido novo, sem mudar o contrato. O favorecido mostrado vem do back
+  (`ReviewItem.payeeName`): o cadastrado ou, sem cadastro, o nome informado como o Cofre o mostra. O aviso segue o texto da prancheta.
+- **Pegadinhas:** as pendentes que saem junto ficam com o nome delas (sem apelido, o nome como veio), não com
+  o digitado. "+N iguais na fila · saem juntas" continua até a etapa 7 trocar pelo "Ao escolher". Com o
+  Lembrar sempre em Sempre para, a primeira decisão da jornada pode levar outras: ela conta pelo `leftTheQueue`.
+- **Pendências:** a prévia do `PAYEE` (`preview`) simula o apelido, como a sidebar faz → descartada (só a
+  sidebar pede prévia; o efeito da revisão é da etapa 7). O `README.md` ainda citava os atalhos `1`–`9` e o
+  `N` da revisão (etapa 2) → resolvida aqui. `Rule.exactly` ficou só para os testes de domínio (`RuleTest`, `ClassifierTest`) → descartada (é uma
+  fábrica de domínio coerente; tirar mexeria nos testes sem ganho).
 
 ## 5. O cadastro não reclassifica o já classificado: o modelo
 

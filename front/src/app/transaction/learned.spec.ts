@@ -1,15 +1,5 @@
 import { CorrectionRule, Learned, Rule } from '../api/types';
-import {
-  PERSON_ONLY_THIS,
-  ONLY_THIS,
-  alsoChanged,
-  learnedSentence,
-  lesson,
-  lessonResult,
-  reviewNotice,
-  ruleLesson,
-  saveNotice,
-} from './learned';
+import { ONLY_THIS, alsoChanged, learnedSentence, lesson, lessonResult, reviewNotice, ruleLesson, saveNotice } from './learned';
 
 const LABELS: Record<number, string> = { 6: 'Hobbies › Futebol', 7: 'Mercado' };
 const label = (id: number) => LABELS[id] ?? `conta ${id}`;
@@ -103,9 +93,8 @@ describe('o que o Cofre aprendeu, em frases', () => {
     expect(alsoChanged(3)).toBe('Mudei também 3 que já estavam aqui.');
   });
 
-  it('só desta vez, e o porquê da pessoa', () => {
+  it('só desta vez', () => {
     expect(ONLY_THIS).toBe('Só desta vez: na próxima eu pergunto de novo.');
-    expect(PERSON_ONLY_THIS).toBe('Só desta vez: como é uma pessoa, na próxima eu pergunto de novo.');
   });
 
   describe('o aviso depois de salvar na sidebar', () => {
@@ -186,76 +175,35 @@ describe('o que o Cofre aprendeu, em frases', () => {
     });
   });
 
-  describe('o aviso depois de responder na Revisar', () => {
-    const base = {
-      payee: 'Pessoa A',
-      name: 'Pessoa A',
-      account: 'Hobbies › Futebol',
-      title: null,
-      amount: 55,
-      reported: 'PIX PESSOA A',
-      person: false,
-      extraordinary: false,
-      others: 0,
-    };
+  describe('o aviso depois de responder na Revisar (ADR-0033, item 2)', () => {
+    const base = { payee: 'Pessoa A', name: 'Pessoa A', account: 'Hobbies › Futebol', extraordinary: false, others: 0 };
 
-    it('lembrar para o favorecido', () => {
-      expect(reviewNotice({ ...base, scope: 'PAYEE', others: 2 })).toEqual({
-        title: 'Aprendi: as próximas de Pessoa A são Hobbies › Futebol.',
-        detail: 'Mudei também 2 que já estavam aqui.',
-      });
-    });
-
-    it('lembrar para o favorecido com fora da rotina: o fora da rotina é só desta', () => {
-      expect(reviewNotice({ ...base, scope: 'PAYEE', extraordinary: true, others: 2 })).toEqual({
-        title: 'Aprendi: as próximas de Pessoa A são Hobbies › Futebol.',
-        detail: 'Fora da rotina só esta. Mudei também 2 que já estavam aqui.',
-      });
-      expect(reviewNotice({ ...base, scope: 'PAYEE', extraordinary: true }).detail).toBe('Fora da rotina só esta.');
-    });
-
-    it('nome apagado ao lembrar para o favorecido: as próximas ficam com o nome informado', () => {
-      expect(reviewNotice({ ...base, payee: 'Padaria do Zé', scope: 'PAYEE', title: '', reported: 'PAG*JOSE' })).toEqual({
-        title: 'Aprendi: as próximas de Padaria do Zé são Hobbies › Futebol e se chamam PAG*JOSE.',
-        detail: '',
-      });
-    });
-
-    it('nome apagado de quem não tinha nome dado: nada muda no aviso', () => {
-      expect(reviewNotice({ ...base, payee: 'PAG*JOSE', scope: 'PAYEE', title: '', reported: 'PAG*JOSE' }).title).toBe(
-        'Aprendi: as próximas de PAG*JOSE são Hobbies › Futebol.',
-      );
-    });
-
-    it('nome apagado só conta para o favorecido, e sem nome informado não há o que citar', () => {
-      expect(reviewNotice({ ...base, scope: 'AMOUNT', title: '', reported: 'PAG*JOSE' }).title).toBe(
-        'Aprendi: as próximas de Pessoa A de R$ 55,00 são Hobbies › Futebol.',
-      );
-      expect(reviewNotice({ ...base, scope: 'PAYEE', title: '', reported: null }).title).toBe(
-        'Aprendi: as próximas de Pessoa A são Hobbies › Futebol.',
-      );
-    });
-
-    it('lembrar pelo valor com fora da rotina: a regra lembra, e o aviso diz', () => {
-      expect(reviewNotice({ ...base, scope: 'AMOUNT', extraordinary: true })).toEqual({
-        title: 'Aprendi: as próximas de Pessoa A de R$ 55,00 são Hobbies › Futebol e ficam fora da rotina.',
-        detail: '',
-      });
-    });
-
-    it('lembrar pelo valor, com o nome', () => {
-      expect(reviewNotice({ ...base, scope: 'AMOUNT', title: 'Futebol' })).toEqual({
-        title: 'Aprendi: as próximas de Pessoa A de R$ 55,00 são Hobbies › Futebol e se chamam Futebol.',
-        detail: '',
-      });
-    });
-
-    it('só esta, e o porquê da pessoa', () => {
-      expect(reviewNotice({ ...base, scope: 'ONLY_THIS' })).toEqual({ title: 'Pessoa A → Hobbies › Futebol.', detail: ONLY_THIS });
-      expect(reviewNotice({ ...base, scope: 'ONLY_THIS', person: true })).toEqual({
+    it('sempre para o favorecido: o que mudou nesta e daqui para frente', () => {
+      expect(reviewNotice({ ...base, scope: 'PAYEE' })).toEqual({
         title: 'Pessoa A → Hobbies › Futebol.',
-        detail: PERSON_ONLY_THIS,
+        detail: 'Daqui para frente, Pessoa A também.',
       });
+    });
+
+    it('o nome digitado é desta transação, e as que saíram junto aparecem', () => {
+      expect(reviewNotice({ ...base, scope: 'PAYEE', name: 'Futebol de quinta', others: 2 })).toEqual({
+        title: 'Futebol de quinta → Hobbies › Futebol.',
+        detail: 'Daqui para frente, Pessoa A também. Levou junto 2 pendentes.',
+      });
+      expect(reviewNotice({ ...base, scope: 'PAYEE', others: 1 }).detail).toBe(
+        'Daqui para frente, Pessoa A também. Levou junto 1 pendente.',
+      );
+    });
+
+    it('sempre para o favorecido com fora da rotina: o fora da rotina é só desta', () => {
+      expect(reviewNotice({ ...base, scope: 'PAYEE', extraordinary: true, others: 2 }).detail).toBe(
+        'Daqui para frente, Pessoa A também. Fora da rotina só esta. Levou junto 2 pendentes.',
+      );
+    });
+
+    it('só esta', () => {
+      expect(reviewNotice({ ...base, scope: 'ONLY_THIS' })).toEqual({ title: 'Pessoa A → Hobbies › Futebol.', detail: 'Só esta.' });
+      expect(reviewNotice({ ...base, scope: 'ONLY_THIS', extraordinary: true }).detail).toBe('Só esta. Fora da rotina.');
     });
   });
 });

@@ -341,7 +341,12 @@ describe('sidebar de correção', () => {
 
     it('valor do favorecido vira "é igual a"; só o favorecido vira o padrão dele', () => {
       const s = subject();
-      const person = draftFromSuggestion(s, startDraft(s), { scope: 'AMOUNT', accountId: 6, title: 'Futebol' });
+      const person = draftFromSuggestion(s, startDraft(s), {
+        scope: 'RULE',
+        accountId: 6,
+        title: 'Futebol',
+        rule: { ...ONLY_PAYEE, amountMin: 60, amountMax: 60 },
+      });
       expect([person.payeeOp, person.amountOp, person.amountA]).toEqual(['payee', 'eq', '60,00']);
       const store = draftFromSuggestion(s, startDraft(s), { scope: 'PAYEE', accountId: 7 });
       expect(planSave(s, store).kind).toBe('payee');

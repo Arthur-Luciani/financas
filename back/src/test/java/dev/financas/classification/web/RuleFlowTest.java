@@ -21,12 +21,11 @@ class RuleFlowTest extends ClassificationFlowTest {
 		JsonNode first = pixToPerson(checking, "-55.00", "2026-08-04", "Beltrano Augusto");
 		JsonNode second = pixToPerson(checking, "-55.00", "2026-08-11", "Beltrano Augusto");
 		JsonNode barbecue = pixToPerson(checking, "-120.00", "2026-08-15", "Beltrano Augusto");
-		assertThat(queue("2026-08")).allSatisfy(item -> assertThat(item.get("remember").asBoolean()).isFalse());
 
-		JsonNode decision = review(first.get("id").asLong(),
-				Map.of("scope", "AMOUNT", "accountId", sport, "title", "Futebol")).ok();
+		correct(first.get("id").asLong(), Map.of("scope", "RULE", "accountId", sport, "title", "Futebol", "rule",
+				Map.of("byPayee", true, "amountMin", "55.00", "amountMax", "55.00")))
+			.ok();
 
-		assertThat(decision.get("leftTheQueue")).extracting(JsonNode::asLong).containsExactly(second.get("id").asLong());
 		JsonNode secondNow = transaction(second.get("id").asLong());
 		assertThat(counterAccount(secondNow)).isEqualTo(sport);
 		assertThat(secondNow.get("source").asString()).isEqualTo("RULE");

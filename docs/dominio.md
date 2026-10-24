@@ -182,8 +182,10 @@ pendente; `MANUAL` nunca); fora do desfazer, classifica as pendentes com fato no
 resolução das tocadas.
 
 **Revisão e correção** (`application.review`, `application.correction`): a fila de pendentes por mês;
-corrigir com escopo "só esta" (`MANUAL`), pelo favorecido (conta padrão, apelido), pelo valor ou por uma
-regra (cria ou edita), com prévia (`RulePreview`: o que muda, o que sai, o que fica escondido por outra
+a revisão decide "só esta" (`MANUAL`) ou "Sempre para" o favorecido, que grava só a conta padrão dele (as
+pendentes iguais saem da fila juntas), e o nome digitado é sempre o título desta transação (ADR-0033, item
+2). A sidebar corrige com escopo "só esta", pelo favorecido (conta padrão e apelido) ou por uma regra (cria
+ou edita), com prévia (`RulePreview`: o que muda, o que sai, o que fica escondido por outra
 regra, as manuais que casariam). **Sugestões** (`domain.suggestion`): regras pela correção repetida ou
 pelo nome parecido, e junções (valores opostos, datas próximas, contraparte que é você). "Não sugerir"
 fica guardado pela assinatura, fora do histórico.
@@ -261,8 +263,8 @@ sequenceDiagram
     S->>L: corrente −87,40 / A classificar +87,40 (lote SYNC)
     L->>C: fim do lote: classificar a pendente
     C->>L: regra ou favorecido → Mercado (RULE), ou fica pendente
-    U->>C: revisão: Mercado, lembrar para o favorecido
-    C->>L: contrapartida em Mercado (MANUAL) + conta padrão do favorecido
+    U->>C: revisão: Mercado, Sempre para o favorecido
+    C->>L: contrapartida em Mercado (RULE) + conta padrão do favorecido
     C->>H: lote REVIEW (antes/depois)
     U->>H: Desfazer
     H->>L: volta à fotografia de antes (lote UNDO)

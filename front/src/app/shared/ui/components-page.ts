@@ -76,7 +76,7 @@ export class ComponentsPage {
     { tone: 'pending', label: 'Sem categoria' },
     { tone: 'extra', label: 'fora da rotina' },
     { tone: 'note', label: '📝 aula de bateria' },
-    { tone: 'outline', label: 'Parece uma pessoa' },
+    { tone: 'outline', label: '+2 iguais na fila · saem juntas' },
   ];
 
   protected readonly chipOptions: ChipOption[] = [

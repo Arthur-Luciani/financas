@@ -10,13 +10,14 @@ import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Revisar com "lembrar" (ADR-0002): as pendentes do mesmo favorecido saem da fila juntas; desfazer
- * volta tudo, inclusive o cadastro.
+ * Revisar com "Lembrar a categoria" (ADR-0002; ADR-0033, item 2): "Sempre para" grava só a categoria
+ * padrão do favorecido e as pendentes dele saem da fila juntas; o nome digitado é desta transação;
+ * desfazer volta tudo, inclusive o cadastro.
  */
 class ReviewFlowTest extends ClassificationFlowTest {
 
 	@Test
-	void rememberingForThePayeeTakesTheOthersAlongAndUndoBringsEverythingBack() {
+	void rememberingKeepsTheTypedNameOnThisOneTakesTheOthersAlongAndUndoBringsEverythingBack() {
 		long checking = checking("Santander");
 		long market = category("Mercado");
 		JsonNode first = pix(checking, "-87.40", "2026-08-03", "Primor Supermerca");
@@ -27,24 +28,111 @@ class ReviewFlowTest extends ClassificationFlowTest {
 			.allSatisfy(item -> assertThat(item.get("remember").asBoolean()).isTrue());
 
 		JsonNode decision = review(first.get("id").asLong(),
-				Map.of("scope", "PAYEE", "accountId", market, "title", "Primor")).ok();
+				Map.of("scope", "PAYEE", "accountId", market, "title", "Compra do mês")).ok();
 
 		assertThat(counterAccount(decision.get("transaction"))).isEqualTo(market);
 		assertThat(decision.get("transaction").get("source").asString()).isEqualTo("RULE");
-		assertThat(decision.get("resolution").get("name").asString()).isEqualTo("Primor");
+		// o nome digitado é desta transação; o favorecido só ganha a categoria (ADR-0033, item 2)
+		assertThat(decision.get("transaction").get("title").asString()).isEqualTo("Compra do mês");
+		assertThat(decision.get("resolution").get("name").asString()).isEqualTo("Compra do mês");
+		assertThat(payees()).filteredOn(p -> p.get("defaultAccountId").asLong() == market)
+			.singleElement()
+			.satisfies(p -> assertThat(p.get("nickname").isNull()).isTrue());
 		assertThat(decision.get("leftTheQueue")).extracting(JsonNode::asLong)
 			.containsExactly(second.get("id").asLong(), third.get("id").asLong());
 		assertThat(queue("2026-08")).singleElement()
 			.satisfies(item -> assertThat(item.get("transaction").get("id").asLong()).isEqualTo(other.get("id").asLong()));
-		assertThat(resolution(third.get("id").asLong()).get("name").asString()).isEqualTo("Primor");
+		// as que saíram junto ficam com o nome delas, não com o digitado
+		assertThat(resolution(third.get("id").asLong()).get("name").asString()).isEqualTo("Primor  Supermerca");
+		assertThat(api().get("/api/history?limit=1").ok().get("batches").get(0).get("summary").asString())
+			.startsWith("Sempre para ")
+			.endsWith(" → Mercado");
 		long batch = decision.get("batchId").asLong();
 
 		undo(batch).ok();
 
 		assertThat(queue("2026-08")).hasSize(4);
 		assertThat(pending(transaction(first.get("id").asLong()))).isTrue();
-		assertThat(payees()).noneMatch(p -> !p.get("id").isNull());
+		assertThat(transaction(first.get("id").asLong()).get("title").isNull()).isTrue();
+		assertThat(payees()).noneMatch(p -> p.get("defaultAccountId").asLong() == market);
 		assertThat(resolution(first.get("id").asLong()).get("name").asString()).isEqualTo("Primor Supermerca");
+	}
+
+	@Test
+	void rememberingLeavesThePayeeNicknameAlone() {
+		long checking = checking("Caixa");
+		long bakery = category("Padaria");
+		JsonNode named = pix(checking, "-9.00", "2026-05-02", "PAG*JOSE");
+		JsonNode bread = pix(checking, "-12.50", "2026-05-09", "PAG*JOSE");
+		// o apelido vem da sidebar, sem categoria: as duas continuam pendentes
+		correct(named.get("id").asLong(), Map.of("scope", "PAYEE", "title", "Padaria do Zé")).ok();
+		assertThat(queue("2026-05")).hasSize(2);
+
+		JsonNode decision = review(bread.get("id").asLong(),
+				Map.of("scope", "PAYEE", "accountId", bakery, "title", "Pão de queijo")).ok();
+
+		assertThat(decision.get("transaction").get("title").asString()).isEqualTo("Pão de queijo");
+		assertThat(decision.get("leftTheQueue")).extracting(JsonNode::asLong).containsExactly(named.get("id").asLong());
+		assertThat(resolution(named.get("id").asLong()).get("name").asString()).isEqualTo("Padaria do Zé");
+		assertThat(payees()).filteredOn(p -> p.get("defaultAccountId").asLong() == bakery)
+			.singleElement()
+			.satisfies(p -> assertThat(p.get("nickname").asString()).isEqualTo("Padaria do Zé"));
+	}
+
+	@Test
+	void rememberingWithoutATypedNameKeepsTheTitleAndTheSameNameAsThePayeeHasNone() {
+		long checking = checking("Original");
+		long pharmacy = category("Farmácia");
+		JsonNode titled = pix(checking, "-30.00", "2026-04-02", "Drogaria Bela");
+		JsonNode plain = pix(checking, "-15.00", "2026-04-05", "Drogaria Bela");
+		api().patch(Map.of("title", "Remédio da gripe"), "/api/transactions/{id}", titled.get("id").asLong()).ok();
+
+		JsonNode decision = review(titled.get("id").asLong(), Map.of("scope", "PAYEE", "accountId", pharmacy)).ok();
+
+		assertThat(decision.get("transaction").get("title").asString()).isEqualTo("Remédio da gripe");
+		assertThat(decision.get("leftTheQueue")).extracting(JsonNode::asLong).containsExactly(plain.get("id").asLong());
+
+		JsonNode glasses = pix(checking, "-220.00", "2026-04-20", "OTICA LUX");
+		JsonNode same = review(glasses.get("id").asLong(),
+				Map.of("scope", "PAYEE", "accountId", pharmacy, "title", resolution(glasses.get("id").asLong()).get("name").asString())).ok();
+
+		assertThat(same.get("transaction").get("title").isNull()).isTrue();
+	}
+
+	@Test
+	void theQueueNamesThePayeeEvenWithoutRegistrationOrWithATitle() {
+		long checking = checking("Next");
+		JsonNode titled = pix(checking, "-19.90", "2026-01-05", "BANCA DO CENTRO");
+		api().patch(Map.of("title", "Revista"), "/api/transactions/{id}", titled.get("id").asLong()).ok();
+
+		assertThat(queue("2026-01")).singleElement().satisfies(item -> {
+			assertThat(item.get("name").asString()).isEqualTo("Revista");
+			assertThat(item.get("payeeName").asString()).isEqualTo("Banca do Centro");
+		});
+	}
+
+	@Test
+	void aPersonAlsoStartsRememberingTheCategory() {
+		long checking = checking("PicPay");
+		pixToPerson(checking, "-50.00", "2026-02-04", "Fulana de Tal");
+
+		assertThat(queue("2026-02")).singleElement()
+			.satisfies(item -> assertThat(item.get("remember").asBoolean()).isTrue());
+	}
+
+	@Test
+	void theReviewDecidesOnlyThisOrAlwaysForThePayee() {
+		long checking = checking("C6");
+		long sport = category("Esporte");
+		JsonNode tx = pix(checking, "-55.00", "2026-03-10", "Quadra Central");
+
+		var refused = review(tx.get("id").asLong(),
+				Map.of("scope", "RULE", "accountId", sport, "rule", Map.of("byPayee", true)));
+
+		assertThat(refused.status()).isEqualTo(400);
+		assertThat(refused.body().get("message").asString())
+			.isEqualTo("A revisão decide só esta ou sempre para o favorecido");
+		assertThat(pending(transaction(tx.get("id").asLong()))).isTrue();
 	}
 
 	@Test
@@ -59,9 +147,7 @@ class ReviewFlowTest extends ClassificationFlowTest {
 
 		assertThat(decision.get("leftTheQueue")).extracting(JsonNode::asLong).containsExactly(second.get("id").asLong());
 		assertThat(counterAccount(transaction(second.get("id").asLong()))).isEqualTo(shopping);
-		assertThat(payees()).filteredOn(p -> !p.get("id").isNull())
-			.singleElement()
-			.satisfies(p -> assertThat(p.get("defaultAccountId").asLong()).isEqualTo(shopping));
+		assertThat(payees()).filteredOn(p -> p.get("defaultAccountId").asLong() == shopping).hasSize(1);
 		assertThat(counterAccount(pix(checking, "-20.00", "2026-06-20", "PIX Marketplace"))).isEqualTo(shopping);
 	}
 
