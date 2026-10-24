@@ -342,6 +342,11 @@ public final class Classifier {
 		return key == null ? null : "key:" + key;
 	}
 
+	/** A conta serve de contrapartida para a transação de um fato só (veja {@link #usable}). */
+	public boolean canCounter(Long accountId, Transaction tx) {
+		return theFact(tx).flatMap(fact -> usable(accountId, tx, fact)).isPresent();
+	}
+
 	/**
 	 * A conta serve de contrapartida para a transação: existe, não está encerrada antes da data, não é
 	 * "A classificar" nem a conta do próprio fato, e não está arquivada — salvo se a transação já está

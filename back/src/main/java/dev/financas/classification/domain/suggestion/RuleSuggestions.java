@@ -161,7 +161,7 @@ public final class RuleSuggestions {
 				.stream()
 				.filter(identifier -> identifier.kind() == PayeeIdentifier.Kind.NAME
 						&& !CounterpartyNames.looksLikePerson(identifier.value()))
-				.map(identifier -> new Match(p, commonStart(key, identifier.value()))))
+				.map(identifier -> new Match(p, CounterpartyNames.commonStart(key, identifier.value()))))
 			.filter(match -> match.text().length() >= MIN_SIMILAR)
 			.max(Comparator.comparingInt(match -> match.text().length()));
 		if (best.isEmpty()) {
@@ -186,15 +186,6 @@ public final class RuleSuggestions {
 		return Optional.of(new Suggestion("SIMILAR:" + key + ":" + text + ":" + account, Kind.SIMILAR,
 				new Proposal(false, TextMatch.Op.STARTS_WITH, text, null, null, similar.nickname(), account), adopt, 0,
 				similar.id(), fact.counterparty().name().strip()));
-	}
-
-	/** O começo comum de dois nomes normalizados, sem espaço sobrando ("AURORA"). */
-	static String commonStart(String a, String b) {
-		int n = 0;
-		while (n < a.length() && n < b.length() && a.charAt(n) == b.charAt(n)) {
-			n++;
-		}
-		return a.substring(0, n).strip();
 	}
 
 	private static boolean sameCounterparty(Transaction other, String key, Optional<Payee> payee,

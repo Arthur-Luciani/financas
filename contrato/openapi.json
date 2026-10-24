@@ -4471,6 +4471,33 @@
         },
         "required" : [ "date", "id", "name" ]
       },
+      "dev.financas.classification.web.correction.CorrectionController.Guess" : {
+        "type" : "object",
+        "properties" : {
+          "accountId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "basis" : {
+            "type" : "string"
+          },
+          "count" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "examples" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        },
+        "required" : [ "accountId", "basis", "count", "examples", "total" ]
+      },
       "dev.financas.classification.web.correction.CorrectionController.ReviewItem" : {
         "type" : "object",
         "properties" : {
@@ -4498,9 +4525,15 @@
             "items" : {
               "$ref" : "#/components/schemas/dev.financas.classification.web.correction.CorrectionController.Alike"
             }
+          },
+          "guesses" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/dev.financas.classification.web.correction.CorrectionController.Guess"
+            }
           }
         },
-        "required" : [ "alike", "name", "payeeName", "remember", "statusPending", "transaction" ]
+        "required" : [ "alike", "guesses", "name", "payeeName", "remember", "statusPending", "transaction" ]
       },
       "dev.financas.classification.web.correction.CorrectionController.ReviewMonth" : {
         "type" : "object",

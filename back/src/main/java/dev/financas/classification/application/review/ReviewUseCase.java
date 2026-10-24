@@ -20,6 +20,7 @@ import dev.financas.classification.application.correction.CorrectTransactionUseC
 import dev.financas.classification.application.payee.EditPayeesUseCase;
 import dev.financas.classification.domain.classifier.Classifier;
 import dev.financas.classification.domain.classifier.Resolution;
+import dev.financas.classification.domain.guess.CategoryGuesses;
 import dev.financas.classification.domain.payee.CounterpartyNames;
 import dev.financas.classification.domain.payee.DisplayNames;
 import dev.financas.classification.domain.payee.Payee;
@@ -75,9 +76,10 @@ public class ReviewUseCase {
 	 *                      o Cofre o mostra; nulo sem contraparte
 	 * @param alike         as outras pendentes, de qualquer mês, que o "Sempre para" leva junto, pelo critério da
 	 *                      decisão (ADR-0033, item 6); vazio quando não dá para lembrar
+	 * @param guesses       o palpite e as alternativas, com o motivo; vazio sem base
 	 */
 	public record Item(Transaction transaction, Resolution resolution, boolean statusPending, boolean remember,
-			String payee, List<Transaction> alike) {
+			String payee, List<Transaction> alike, List<CategoryGuesses.Guess> guesses) {
 	}
 
 	/**
@@ -164,6 +166,7 @@ public class ReviewUseCase {
 			.toList();
 		Map<Long, Resolution> resolutions = reclassifier.resolutionsOf(pending);
 		Classifier classifier = reclassifier.classifier();
+		CategoryGuesses guesses = CategoryGuesses.of(classifier, all);
 		// as iguais de um favorecido são as mesmas para todas as dele: uma varredura por favorecido
 		Map<Set<PayeeIdentifier>, List<Transaction>> reached = new HashMap<>();
 		return pending.stream().map(tx -> {
@@ -180,7 +183,7 @@ public class ReviewUseCase {
 						.filter(other -> !other.id().equals(tx.id()))
 						.toList();
 			return new Item(tx, resolution, tx.facts().stream().anyMatch(fact -> fact.status() == EntryStatus.PENDING),
-					remember, payee, alike);
+					remember, payee, alike, guesses.forTransaction(tx));
 		}).toList();
 	}
 

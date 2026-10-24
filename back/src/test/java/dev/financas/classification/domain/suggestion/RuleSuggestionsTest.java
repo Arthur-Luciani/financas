@@ -172,15 +172,6 @@ class RuleSuggestionsTest {
 	}
 
 	@Test
-	void theCommonStartStopsAtTheShorterNameAndDropsTheTrailingSpace() {
-		assertThat(RuleSuggestions.commonStart("AURORA", "AURORA")).isEqualTo("AURORA");
-		assertThat(RuleSuggestions.commonStart("AURORA", "AURORAVILA")).isEqualTo("AURORA");
-		assertThat(RuleSuggestions.commonStart("AURORAVILA", "AURORA")).isEqualTo("AURORA");
-		assertThat(RuleSuggestions.commonStart("AURORA VILA", "AURORA LAGO")).isEqualTo("AURORA");
-		assertThat(RuleSuggestions.commonStart("ABC", "XYZ")).isEmpty();
-	}
-
-	@Test
 	void aKnownPayeeWithAnotherDefaultStillGetsTheRepeatedSuggestionAndOnlyItsOwnTransactionsCount() {
 		Payee primor = new Payee(1L, Set.of(PayeeIdentifier.name("PRIMOR")), null, plano.hobbies.id(), false);
 		Payee outro = new Payee(2L, Set.of(PayeeIdentifier.name("OUTRO LUGAR")), null, null, false);

@@ -1429,6 +1429,16 @@ export interface components {
             /** Format: date */
             date: string;
         };
+        "dev.financas.classification.web.correction.CorrectionController.Guess": {
+            /** Format: int64 */
+            accountId: number;
+            basis: string;
+            /** Format: int32 */
+            count: number;
+            /** Format: int32 */
+            total: number;
+            examples: string[];
+        };
         "dev.financas.classification.web.correction.CorrectionController.ReviewItem": {
             transaction: components["schemas"]["dev.financas.ledger.web.transaction.TransactionView"];
             name: string;
@@ -1436,6 +1446,7 @@ export interface components {
             statusPending: boolean;
             remember: boolean;
             alike: components["schemas"]["dev.financas.classification.web.correction.CorrectionController.Alike"][];
+            guesses: components["schemas"]["dev.financas.classification.web.correction.CorrectionController.Guess"][];
         };
         "dev.financas.classification.web.correction.CorrectionController.ReviewMonth": {
             pending: components["schemas"]["dev.financas.classification.web.correction.CorrectionController.ReviewItem"][];
