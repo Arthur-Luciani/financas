@@ -561,7 +561,8 @@ palpite). Última etapa da #262 (`Closes #262`).
   passou para o `CounterpartyNames`. Testes: `CategoryGuessesTest`, `ReviewFlowTest` (o item com e sem palpite),
   `guess.spec.ts`, `review-page.spec.ts`; jornadas `revisar.e2e.mjs` (o palpite vem da decisão anterior do
   favorecido e o `↵` o grava) e `acessibilidade.e2e.mjs` (o cartão com palpite). Contrato e `schema.d.ts`
-  regenerados; `docs/dominio.md`, README e ADR-0033 (aceito, com o índice) atualizados.
+  regenerados; `docs/dominio.md`, README, ADR-0033 (aceito, com o índice) e Cofre — Fundamentos
+  (Comportamentos › Revisar) atualizados.
 - **Decisões (na sessão):** o motivo vai em números e a frase é do front, como o "Ao escolher". Contam as já
   classificadas de qualquer origem (à mão, conta padrão, regra), porque dizem para onde o dinheiro foi. Uma pessoa
   tem palpite pelo próprio histórico, mas não por nome parecido (como nas sugestões). Para o favorecido, basta
