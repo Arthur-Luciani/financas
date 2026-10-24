@@ -41,13 +41,14 @@ class CorrectionController {
 
 	/** @param followedRuleId a regra que a correção edita ("Regra" na sidebar) */
 	record ResolutionView(long transactionId, @Nullable Long payeeId, @Nullable String payeeName, String name, String nameSource,
-			@Nullable Long nameRuleId, @Nullable Long accountRuleId, @Nullable Long extraordinaryRuleId, @Nullable Long followedRuleId, @Nullable String groupKey) {
+			@Nullable Long nameRuleId, @Nullable Long accountRuleId, @Nullable Long extraordinaryRuleId, @Nullable Long followedRuleId, @Nullable String groupKey,
+			@Nullable Long payeeDefaultAccountId) {
 
 		static ResolutionView of(GetResolutionUseCase.View v) {
 			Resolution r = v.resolution();
 			return new ResolutionView(v.transaction().id(), r.payeeId(), r.payeeName(), r.name(),
 					r.nameSource().name(), r.nameRuleId(), r.accountRuleId(), r.extraordinaryRuleId(),
-					v.followedRuleId(), v.groupKey());
+					v.followedRuleId(), v.groupKey(), v.payeeDefaultAccountId());
 		}
 	}
 

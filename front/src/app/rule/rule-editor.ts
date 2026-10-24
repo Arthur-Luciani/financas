@@ -5,11 +5,11 @@ import { AccountStore } from '../account/account-store';
 import { ClassificationApi } from '../api/classification-api';
 import { apiMessage } from '../api/errors';
 import { Channel, PayeeEntry, Preview, PreviewChange, RuleEntry } from '../api/types';
-import { formatDayMonth, maskAmounts } from '../shared/format';
+import { capitalize, formatDayMonth, maskAmounts } from '../shared/format';
 import { Money } from '../shared/ui/money';
 import { CategoryPicker } from '../transaction/category-picker';
 import { AMOUNT_OPS, MAX_TITLE_LENGTH } from '../transaction/correction';
-import { FORM_CHANNELS, RuleForm, isIdle, ruleOf } from './rule-form';
+import { FORM_CHANNELS, RuleForm, isIdle, ruleOf, stampText } from './rule-form';
 
 /** Um favorecido cadastrado, para a condição "favorecido é". */
 export interface PayeeOption {
@@ -39,8 +39,8 @@ export function ruleMonth(e: RuleEntry): string {
 
 /**
  * O editor de uma regra (ADR-0012, item 6), em QUANDO … ENTÃO …: qualquer condição, a prévia do que
- * muda enquanto se digita, excluir com a prévia do que volta para a revisão e, na regra sem uso, o
- * porquê provável. Grava sozinho e avisa quem o abriu com {@link saved}.
+ * muda enquanto se digita (as já classificadas que mudariam ficam, ADR-0033, item 3), excluir com a
+ * prévia, desde quando ela vale e, na regra sem uso, o porquê provável. Grava sozinho e avisa quem o abriu com {@link saved}.
  */
 @Component({
   selector: 'app-rule-editor',
@@ -74,7 +74,11 @@ export class RuleEditor {
   protected readonly dayMonth = formatDayMonth;
   protected readonly mask = maskAmounts;
   protected readonly month = ruleMonth;
-  protected readonly isPending = (c: PreviewChange): boolean => c.pendingAfter;
+  /** "Desde 01/10/26 · mudou em 05/10/26."; vazio de antes das datas */
+  protected readonly stamp = (e: RuleEntry): string => {
+    const text = stampText(e.rule);
+    return text && `${capitalize(text)}.`;
+  };
   private readonly today = new Date();
   protected readonly idle = (e: RuleEntry): boolean => isIdle(e, this.today);
 
@@ -121,6 +125,10 @@ export class RuleEditor {
   protected countText(p: Preview): string {
     const n = p.changes.length;
     if (n === 0) {
+      // as já classificadas que mudariam ficam (a nota as conta à parte): "já estão assim" não vale
+      if (p.classified.length > 0) {
+        return 'Nada muda agora';
+      }
       if (p.matchCount === 0) {
         return 'Não pega nenhuma transação hoje';
       }
@@ -129,6 +137,15 @@ export class RuleEditor {
         : `Nada muda: as ${p.matchCount} que ela pega já estão assim`;
     }
     return n === 1 ? 'Muda 1 transação' : `Muda ${n} transações`;
+  }
+
+  /** A confirmação de excluir: o que muda (o nome que ela dava) e as já classificadas, que ficam. */
+  protected deleteText(p: Preview): string {
+    const n = p.changes.length;
+    const changes = n === 0 ? 'não muda nenhuma transação' : n === 1 ? 'muda 1 transação' : `muda ${n} transações`;
+    const k = p.classified.length;
+    const stay = k === 1 ? 'a já classificada que mudaria fica onde está' : `as ${k} já classificadas que mudariam ficam onde estão`;
+    return k === 0 ? `Excluir ${changes}.` : `Excluir ${changes}${n === 0 ? ':' : ';'} ${stay}.`;
   }
 
   /** "Mercado → Lazer", "volta para a revisão", "nome: Futebol", "passa a ser fora da rotina" */

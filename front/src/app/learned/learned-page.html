@@ -132,6 +132,9 @@
             </label>
           </div>
 
+          @if (stamp(e); as st) {
+          <div class="payee-stamp hint">{{ st }}</div>
+          }
           <label class="self">
             <input type="checkbox" [checked]="d.self" (change)="patch({ self: $any($event.target).checked })" />
             <span>

@@ -63,7 +63,8 @@ class PayeeController {
 	/** @param id nulo = nome visto ainda sem cadastro */
 	record PayeeEntry(@Nullable Long id, String name, @Nullable String nickname, @Nullable Long defaultAccountId, boolean self,
 			List<PayeeIdentifier> identifiers, int transactionCount, BigDecimal total, @Nullable LocalDate lastDate,
-			List<ListPayeesUseCase.MergeSuggestion> mergeSuggestions, List<Long> ruleIds, List<Long> factAccountIds) {
+			List<ListPayeesUseCase.MergeSuggestion> mergeSuggestions, List<Long> ruleIds, List<Long> factAccountIds,
+			@Nullable Instant createdAt, @Nullable Instant updatedAt) {
 	}
 
 	record PayeeChange(PayeeView payee, @Nullable Long batchId) {
@@ -93,7 +94,7 @@ class PayeeController {
 			.stream()
 			.map(e -> new PayeeEntry(e.id(), e.name(), e.nickname(), e.defaultAccountId(), e.self(),
 					e.identifiers(), e.transactionCount(), e.total(), e.lastDate(), e.mergeSuggestions(), e.ruleIds(),
-					e.factAccountIds()))
+					e.factAccountIds(), e.createdAt(), e.updatedAt()))
 			.toList();
 	}
 

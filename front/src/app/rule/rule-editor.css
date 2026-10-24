@@ -4,6 +4,11 @@
   color: var(--warn-ink);
 }
 
+.stamp-full {
+  font-size: var(--text-sm);
+  color: var(--ink-faint);
+}
+
 .editor {
   /* alinhado ao texto da linha; quem usa o editor pode trocar */
   padding: 8px 10px 16px var(--rule-editor-indent, 50px);

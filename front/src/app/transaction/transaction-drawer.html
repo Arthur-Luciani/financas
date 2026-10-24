@@ -76,7 +76,26 @@
       </div>
       } @empty {
       <div class="muted">Nenhuma transação muda de nome, categoria ou fora da rotina.</div>
-      } @if (p.takenFrom.length > 0) {
+      } @if (p.classified.length > 0) {
+      <div class="pv-section pv-section-row">
+        <span>Já classificadas que mudariam</span>
+        <button class="link-btn" (click)="toggleAllClassified()">
+          {{ allClassifiedAdopted() ? 'Desmarcar todas' : 'Aplicar também a ' + (p.classified.length === 1 ? 'esta' : 'estas ' +
+          p.classified.length) }}
+        </button>
+      </div>
+      <div class="pv-hint">Ficam como estão, a não ser que você marque para mudarem junto.</div>
+      @for (c of p.classified; track c.transactionId) {
+      <label class="pv-manual pv-classified">
+        <input type="checkbox" [checked]="adopt().has(c.transactionId)" (change)="toggleAdopt(c.transactionId)" />
+        <span class="pv-label">
+          {{ dayMonth(c.date) }} · {{ c.nameAfter }} @for (line of previewChange(c); track line) {
+          <span class="pv-change">{{ line }}</span>
+          }
+        </span>
+        <app-money [value]="c.amount" signed />
+      </label>
+      } } @if (p.takenFrom.length > 0) {
       <div class="pv-section">Tira transações de outras regras</div>
       @for (r of p.takenFrom; track r.ruleId) {
       <div class="pv-rule">
@@ -190,6 +209,13 @@
     } @else {
     <div class="rule" animate.enter="anim-expand">
       <div class="rule-head">{{ ruleHeading() }}</div>
+      @if (stale(); as st) {
+      <div class="stale">
+        Esta ficou em <b>{{ accounts.categoryLabel(st.account) }}</b>, de antes de uma mudança no cadastro; @if (st.today !== null) { hoje o
+        padrão de {{ payeeName() }} é <b>{{ accounts.categoryLabel(st.today) }}</b>. } @else { hoje {{ payeeName() }} não tem categoria
+        padrão. }
+      </div>
+      }
       <div class="rule-part">
         <span class="kw">QUANDO</span>
         <div class="conds">

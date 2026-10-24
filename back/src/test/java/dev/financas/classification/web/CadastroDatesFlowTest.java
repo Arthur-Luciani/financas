@@ -81,6 +81,25 @@ class CadastroDatesFlowTest extends ClassificationFlowTest {
 		assertThat(changed.get("updatedAt").asString()).isEqualTo(NOW.plus(Duration.ofHours(3)).toString());
 	}
 
+	@Test
+	void theListOfPayeesTellsWhenEachOneWasCreatedAndChanged() {
+		long checking = checking("Santander");
+		long people = category("Amigos");
+		JsonNode tx = pixToPerson(checking, "-55.00", "2026-08-04", "Fulana Sobral");
+		pix(checking, "-9.00", "2026-08-05", "Banca da Esquina");
+		long id = api().post(Map.of("transactionId", tx.get("id").asLong()), "/api/payees").ok().get("payee")
+			.get("id").asLong();
+		CLOCK.advance(Duration.ofDays(1));
+		api().put(new HashMap<>(Map.of("defaultAccountId", people)), "/api/payees/{id}", id).ok();
+
+		JsonNode listed = payees().stream().filter(p -> p.get("id").asLong() == id).findFirst().orElseThrow();
+		assertThat(listed.get("createdAt").asString()).isEqualTo(NOW.toString());
+		assertThat(listed.get("updatedAt").asString()).isEqualTo(NOW.plus(Duration.ofDays(1)).toString());
+		JsonNode seen = payees().stream().filter(p -> p.get("id").isNull()).findFirst().orElseThrow();
+		assertThat(seen.get("createdAt").isNull()).isTrue();
+		assertThat(seen.get("updatedAt").isNull()).isTrue();
+	}
+
 	private JsonNode rule(long id) {
 		return rules().stream().map(r -> r.get("rule")).filter(r -> r.get("id").asLong() == id).findFirst()
 			.orElseThrow();

@@ -1,6 +1,6 @@
 import { Channel, Rule, RuleDraft, RuleEntry, TextOp } from '../api/types';
 import { CHANNEL_LABELS } from '../ledger/transactions';
-import { formatMoneyRaw, parseMoney } from '../shared/format';
+import { formatDate, formatMoneyRaw, parseMoney } from '../shared/format';
 import { AmountOp, MIN_PARTIAL_LENGTH, normalize } from '../transaction/correction';
 
 /**
@@ -242,4 +242,29 @@ export function moveInGroup(order: number[], group: number[], id: number, delta:
   const at = ids.indexOf(neighbor);
   ids.splice(delta < 0 ? at : at + 1, 0, id);
   return ids;
+}
+
+/** Quando a regra ou o favorecido foi criado e mudado (nulos: de antes das datas, ou nunca mudou). */
+export interface Stamped {
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
+/** As duas datas do dia; a mudança no mesmo dia da criação não conta. */
+function stampDays(s: Stamped): { created: string | null; changed: string | null } {
+  const created = s.createdAt === null ? null : formatDate(s.createdAt);
+  const changed = s.updatedAt === null ? null : formatDate(s.updatedAt);
+  return { created, changed: changed === created ? null : changed };
+}
+
+/** "desde 23/10/26 · mudou em 24/10/26"; "" sem datas. */
+export function stampText(s: Stamped): string {
+  const { created, changed } = stampDays(s);
+  return [created && `desde ${created}`, changed && `mudou em ${changed}`].filter(Boolean).join(' · ');
+}
+
+/** O mais recente, para caber numa linha: "mudou em 24/10/26", senão "desde 23/10/26"; "" sem datas. */
+export function stampShort(s: Stamped): string {
+  const { created, changed } = stampDays(s);
+  return changed ? `mudou em ${changed}` : created ? `desde ${created}` : '';
 }

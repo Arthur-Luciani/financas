@@ -30,6 +30,7 @@ function resolution(over: Partial<Resolution> = {}): Resolution {
     extraordinaryRuleId: null,
     followedRuleId: null,
     groupKey: 'payee:PESSOA EXEMPLO',
+    payeeDefaultAccountId: null,
     ...over,
   };
 }
@@ -285,7 +286,11 @@ describe('sidebar de correção', () => {
   });
 
   describe('a linha de efeito embaixo da regra', () => {
-    const preview = (ids: number[], matchCount = ids.length) => ({ changes: ids.map((transactionId) => ({ transactionId })), matchCount });
+    const preview = (ids: number[], matchCount = ids.length, classified: number[] = []) => ({
+      changes: ids.map((transactionId) => ({ transactionId })),
+      classified: classified.map((transactionId) => ({ transactionId })),
+      matchCount,
+    });
 
     it('conta as já importadas que mudam além desta, com as manuais adotadas', () => {
       expect(effectText(preview([1, 2]), 1, [])).toBe('Muda também 1 já importada');
@@ -307,6 +312,17 @@ describe('sidebar de correção', () => {
       expect(effectText(preview([], 0), 1, [])).toBe('Não muda nenhuma transação');
       expect(effectText(preview([], 1), 1, [])).toBe('Nada muda: a transação que ela pega já está assim');
       expect(effectText(preview([], 4), 1, [])).toBe('Nada muda: as 4 que ela pega já estão assim');
+    });
+
+    it('as já classificadas que mudariam ficam, a não ser as marcadas (ADR-0033, item 3)', () => {
+      expect(effectText(preview([1], 3, [5, 6]), 1, [])).toBe('Muda só esta · 2 já classificadas ficam como estão');
+      expect(effectText(preview([1, 2], 4, [5, 6]), 1, [5])).toBe('Muda também 2 já importadas · 1 já classificada fica como está');
+      expect(effectText(preview([1], 3, [5, 6]), 1, [5, 6])).toBe('Muda também 2 já importadas');
+    });
+
+    it('com já classificadas que mudariam, não diz que as que ela pega "já estão assim"', () => {
+      expect(effectText(preview([], 2, [5, 6]), 1, [])).toBe('Nada muda agora · 2 já classificadas ficam como estão');
+      expect(effectText(preview([], 1, [5, 6]), 1, [])).toBe('Nada muda agora · 2 já classificadas ficam como estão');
     });
 
     it('sem a prévia ainda, calculando', () => {

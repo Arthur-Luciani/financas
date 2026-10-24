@@ -5,6 +5,8 @@
     @if (month(current); as m) { Nenhuma transação segue esta regra desde {{ m }}. } @else { Nenhuma transação segue esta regra. } Pode ser
     uma condição que não casa mais com o que o banco manda, ou uma regra acima que pega tudo antes.
   </div>
+  } @if (stamp(current); as st) {
+  <div class="stamp-full">{{ st }}</div>
   } }
   <div class="block">
     <span class="kw">QUANDO</span>
@@ -243,6 +245,11 @@
       <span>{{ mask(r.label) }} ({{ r.count }}){{ lastShadow ? '' : '; ' }}</span>
       } — suba esta regra na lista para ela valer antes.
     </div>
+    } @if (p.classified.length > 0) {
+    <div class="pv-note">
+      {{ p.classified.length === 1 ? '1 já classificada mudaria e fica como está' : p.classified.length + ' já classificadas mudariam e
+      ficam como estão' }} (para aplicar também, use a sidebar da transação).
+    </div>
     } @if (p.manual.length > 0) {
     <div class="pv-note">
       {{ p.manual.length }} {{ p.manual.length === 1 ? 'transação escolhida' : 'transações escolhidas' }} à mão também {{ p.manual.length
@@ -257,11 +264,7 @@
   <div class="alert alert-error">{{ err }}</div>
   } @if (deleting(); as d) {
   <div class="alert alert-warn delete-confirm">
-    <span>
-      Excluir {{ d.changes.length === 0 ? 'não muda nenhuma transação' : d.changes.length === 1 ? 'muda 1 transação' : 'muda ' +
-      d.changes.length + ' transações' }} @if (d.changes.length > 0) { ({{ d.changes.filter(isPending).length }} {{
-      d.changes.filter(isPending).length === 1 ? 'volta' : 'voltam' }} para a revisão) }.
-    </span>
+    <span>{{ deleteText(d) }}</span>
     <button class="btn btn-small btn-accent" [disabled]="busy()" (click)="confirmDelete()">Excluir</button>
     <button class="link-btn" (click)="deleting.set(null)">Manter</button>
   </div>

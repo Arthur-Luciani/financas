@@ -41,6 +41,8 @@ function payee(over: Partial<PayeeEntry> & { name: string }): PayeeEntry {
     mergeSuggestions: [],
     ruleIds: [],
     factAccountIds: [],
+    createdAt: null,
+    updatedAt: null,
     ...over,
   };
 }
