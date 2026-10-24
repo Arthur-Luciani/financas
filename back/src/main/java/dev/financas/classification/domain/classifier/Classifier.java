@@ -143,11 +143,9 @@ public final class Classifier {
 		Entry fact = single.get();
 		List<Rule> matching = matching(tx);
 		boolean extraordinary = matching.stream().anyMatch(rule -> rule.then().extraordinary());
-		for (Rule rule : matching) {
-			Optional<Account> account = usable(rule.then().counterAccountId(), tx, fact);
-			if (account.isPresent()) {
-				return Optional.of(new Decision(account.get(), ClassificationSource.RULE, extraordinary, rule.id()));
-			}
+		Optional<Decision> byRule = byRule(tx, fact, matching, extraordinary);
+		if (byRule.isPresent()) {
+			return byRule;
 		}
 		Payee payee = payeeOf(tx).orElse(null);
 		Direction direction = Direction.of(fact);
@@ -172,6 +170,45 @@ public final class Classifier {
 			return Optional.of(new Decision(income, ClassificationSource.AUTO, extraordinary, null));
 		}
 		return Optional.empty();
+	}
+
+	/** A 1ª regra que casa e dá uma conta utilizável. */
+	private Optional<Decision> byRule(Transaction tx, Entry fact, List<Rule> matching, boolean extraordinary) {
+		for (Rule rule : matching) {
+			Optional<Account> account = usable(rule.then().counterAccountId(), tx, fact);
+			if (account.isPresent()) {
+				return Optional.of(new Decision(account.get(), ClassificationSource.RULE, extraordinary, rule.id()));
+			}
+		}
+		return Optional.empty();
+	}
+
+	/**
+	 * As pendentes que a categoria padrão do favorecido alcança, com ele no cadastro como está em
+	 * {@code payee} (cadastrado ou ainda um rascunho, sem id): as que chegam ao padrão dele no {@link #decide}
+	 * (um fato só, do favorecido, sem regra que dê uma conta utilizável; "sou eu", só as saídas). É o que o
+	 * "Sempre para" da revisão leva junto (ADR-0033, item 6).
+	 *
+	 * <p>
+	 * Não depende de qual é a conta padrão, salvo quando ela não serviria para a pendente (a conta do próprio
+	 * fato, ou encerrada antes da data dela).
+	 */
+	public List<Transaction> reachedByDefault(Payee payee, Collection<Transaction> transactions) {
+		// cadastrado, ele já está aqui; o rascunho entra numa cópia
+		Classifier with = payee.id() != null && payees.byId(payee.id()).isPresent() ? this : withPayees(payees.with(payee));
+		return transactions.stream().filter(Transaction::isPending).filter(tx -> with.reachesDefault(tx, payee)).toList();
+	}
+
+	private boolean reachesDefault(Transaction tx, Payee payee) {
+		Optional<Entry> single = theFact(tx);
+		if (single.isEmpty() || !payeeOf(tx).map(Payee::identifiers).equals(Optional.of(payee.identifiers()))) {
+			return false;
+		}
+		Entry fact = single.get();
+		if (byRule(tx, fact, matching(tx), false).isPresent()) {
+			return false;
+		}
+		return !payee.self() || Direction.of(fact) == Direction.OUT;
 	}
 
 	/**

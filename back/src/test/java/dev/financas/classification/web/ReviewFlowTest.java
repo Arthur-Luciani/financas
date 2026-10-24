@@ -112,6 +112,43 @@ class ReviewFlowTest extends ClassificationFlowTest {
 	}
 
 	@Test
+	void theItemSaysWhichPendingOfAnyMonthLeaveWithItAndTheDecisionTakesExactlyThose() {
+		long checking = checking("Banco Pan");
+		long gym = category("Musculação");
+		JsonNode august = pix(checking, "-99.90", "2026-08-05", "Zamp Academia");
+		JsonNode sameMonth = pix(checking, "-99.90", "2026-08-25", "ZAMP ACADEMIA");
+		JsonNode july = pix(checking, "-99.90", "2026-07-05", "Zamp Academia");
+		JsonNode september = pix(checking, "-99.90", "2026-09-05", "Zamp Academia");
+		JsonNode alreadyDecided = pix(checking, "-15.00", "2026-06-05", "Zamp Academia");
+		correct(alreadyDecided.get("id").asLong(), Map.of("scope", "ONLY_THIS", "accountId", category("Lanche"))).ok();
+		JsonNode fee = record(checking, "-2.50", "2026-08-07", "FEE", "TARIFA", null);
+		List<Long> expected = List.of(july.get("id").asLong(), sameMonth.get("id").asLong(),
+				september.get("id").asLong());
+
+		List<JsonNode> queue = queue("2026-08");
+		JsonNode item = queue.stream()
+			.filter(i -> i.get("transaction").get("id").asLong() == august.get("id").asLong())
+			.findFirst()
+			.orElseThrow();
+		assertThat(item.get("alike")).extracting(a -> a.get("id").asLong())
+			.containsExactlyInAnyOrderElementsOf(expected);
+		assertThat(item.get("alike")).extracting(a -> a.get("date").asString())
+			.contains("2026-07-05", "2026-09-05", "2026-08-25");
+		// sem contraparte não há favorecido para lembrar: nada sai junto
+		assertThat(queue).filteredOn(i -> i.get("transaction").get("id").asLong() == fee.get("id").asLong())
+			.singleElement()
+			.satisfies(i -> assertThat(i.get("alike")).isEmpty());
+
+		JsonNode decision = review(august.get("id").asLong(), Map.of("scope", "PAYEE", "accountId", gym)).ok();
+
+		assertThat(decision.get("leftTheQueue")).extracting(JsonNode::asLong).containsExactlyElementsOf(expected.stream()
+			.sorted()
+			.toList());
+		assertThat(pending(transaction(alreadyDecided.get("id").asLong()))).isFalse();
+		assertThat(counterAccount(transaction(alreadyDecided.get("id").asLong()))).isNotEqualTo(gym);
+	}
+
+	@Test
 	void aPersonAlsoStartsRememberingTheCategory() {
 		long checking = checking("PicPay");
 		pixToPerson(checking, "-50.00", "2026-02-04", "Fulana de Tal");

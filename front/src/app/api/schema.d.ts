@@ -1365,12 +1365,19 @@ export interface components {
             /** Format: int32 */
             reach: number;
         };
+        "dev.financas.classification.web.correction.CorrectionController.Alike": {
+            /** Format: int64 */
+            id: number;
+            /** Format: date */
+            date: string;
+        };
         "dev.financas.classification.web.correction.CorrectionController.ReviewItem": {
             transaction: components["schemas"]["dev.financas.ledger.web.transaction.TransactionView"];
             name: string;
             payeeName: string | null;
             statusPending: boolean;
             remember: boolean;
+            alike: components["schemas"]["dev.financas.classification.web.correction.CorrectionController.Alike"][];
         };
         "dev.financas.insights.web.recurring.RecurringController.Item": {
             groupKey: string;

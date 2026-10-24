@@ -28,6 +28,8 @@ interface Row {
   separator: boolean;
   /** a linha que as setas marcam e o ↵ escolhe */
   active: boolean;
+  /** a conta que a linha escolhe; nula se ela abre, cria ou é título */
+  accountId: number | null;
   run: () => void;
 }
 
@@ -62,6 +64,11 @@ export class CategoryPicker {
   /** Ocupado (a revisão gravando): não escolhe nem cria. */
   readonly disabled = input(false);
   readonly valueChange = output<number>();
+  /**
+   * A conta que a escolha daria agora: a da linha sob o mouse ou a marcada pelas setas e pela busca (com o
+   * foco nela); nula fora da lista. A revisão mostra o efeito por ela ("Ao escolher …").
+   */
+  readonly targetChange = output<number | null>();
 
   protected readonly isOpen = signal(false);
   protected readonly query = signal('');
@@ -73,6 +80,8 @@ export class CategoryPicker {
   protected readonly creating = signal<'cat' | 'sub' | null>(null);
   protected readonly newName = signal('');
   protected readonly error = signal<string | null>(null);
+  /** a linha sob o mouse (o alvo do `targetChange`) */
+  private pointed: Row | null = null;
   /** uma criação em andamento: o segundo ↵ ou clique não cria de novo */
   private saving = false;
 
@@ -119,6 +128,7 @@ export class CategoryPicker {
       heading: false,
       separator: false,
       active: false,
+      accountId: null,
       ...r,
     });
     const keyOf = new Map(this.shortcuts().map((s) => [s.node.account.id, s.key]));
@@ -133,6 +143,7 @@ export class CategoryPicker {
             label: h.account.name,
             prefix: h.parent ? `${h.parent.name} › ` : '',
             selected: value === h.account.id,
+            accountId: h.account.id,
             run: () => this.pick(h.account.id),
           }),
         );
@@ -194,6 +205,7 @@ export class CategoryPicker {
             chevron: hasSubs ? (isOpen ? '▾' : '▸') : '',
             hint: hasSubs && !isOpen ? (sub ? `› ${sub.name}` : `${n.children.length} sub`) : '',
             selected: inThis && !isOpen,
+            accountId: hasSubs ? null : c.id,
             run: () => (hasSubs ? this.toggle(c.id) : this.pick(c.id)),
           }),
         );
@@ -205,11 +217,14 @@ export class CategoryPicker {
               hint: 'sem subcategoria',
               sub: true,
               selected: value === c.id,
+              accountId: c.id,
               run: () => this.pick(c.id),
             }),
           );
           for (const s of n.children) {
-            rows.push(row({ key: `s${s.id}`, label: s.name, sub: true, selected: value === s.id, run: () => this.pick(s.id) }));
+            rows.push(
+              row({ key: `s${s.id}`, label: s.name, sub: true, selected: value === s.id, accountId: s.id, run: () => this.pick(s.id) }),
+            );
           }
         }
       }
@@ -290,6 +305,28 @@ export class CategoryPicker {
   protected setQuery(text: string): void {
     this.query.set(text);
     this.active.set(0);
+    // a lista muda embaixo do mouse: a linha que ele apontava sai
+    this.pointed = null;
+    this.emitActive();
+  }
+
+  /** A linha sob o mouse vira o alvo; fora da lista, volta a marcada (com o foco na busca) ou nada. */
+  protected hover(row: Row | null): void {
+    this.pointed = row;
+    this.emitActive();
+  }
+
+  /**
+   * O alvo: a linha sob o mouse; senão a marcada, se a busca tem o foco; senão nenhum. O mousedown que
+   * começa um clique tira o foco da busca, mas a linha sob o mouse continua o alvo.
+   */
+  protected emitActive(): void {
+    if (this.pointed) {
+      this.targetChange.emit(this.pointed.accountId);
+      return;
+    }
+    const focused = this.search()?.nativeElement === document.activeElement;
+    this.targetChange.emit(focused ? (this.rows().find((r) => r.active)?.accountId ?? null) : null);
   }
 
   protected onSearchKey(e: KeyboardEvent): void {
@@ -302,6 +339,7 @@ export class CategoryPicker {
       e.preventDefault();
       const last = this.rows().filter((r) => !r.heading).length - 1;
       this.active.update((i) => Math.max(0, Math.min(last, Math.min(i, last) + (e.key === 'ArrowDown' ? 1 : -1))));
+      this.emitActive();
       setTimeout(() => this.list()?.nativeElement.querySelector<HTMLElement>('[data-active="true"]')?.scrollIntoView({ block: 'nearest' }));
     } else if (e.key === 'Escape') {
       e.preventDefault();

@@ -33,13 +33,15 @@
       [value]="query()"
       (input)="setQuery($any($event.target).value)"
       (keydown)="onSearchKey($event)"
+      (focus)="emitActive()"
+      (blur)="emitActive()"
     />
     <span class="hint">↑↓ ↵ escolhe</span>
     @if (inline()) {
     <kbd>/</kbd>
     }
   </div>
-  <div class="list" #list>
+  <div class="list" #list (mouseleave)="hover(null)">
     @for (r of rows(); track r.key) {
     <button
       class="row"
@@ -53,6 +55,7 @@
       [attr.data-active]="r.active"
       [disabled]="r.heading || disabled()"
       (click)="r.run()"
+      (mouseenter)="hover(r)"
     >
       <span class="chev">{{ r.chevron }}</span>
       <span class="label"><span class="prefix">{{ r.prefix }}</span>{{ r.label }}</span>

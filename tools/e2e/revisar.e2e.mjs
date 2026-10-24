@@ -1,5 +1,6 @@
 // Classificar uma transação na Revisão e desfazer: a fila, o progresso e o livro andam e voltam; o nome
-// digitado fica na transação e o "Sempre para" não mexe no apelido do favorecido (ADR-0033, item 2).
+// digitado fica na transação e o "Sempre para" não mexe no apelido do favorecido (ADR-0033, item 2); o
+// "Ao escolher" diz antes do clique as pendentes que saem junto, e são elas que saem (item 6).
 import assert from 'node:assert/strict';
 
 import { abrir, api, jornadas, texto } from './suporte.mjs';
@@ -39,10 +40,18 @@ jornada('classificar uma transação em Revisar e desfazer', async ({ page }) =>
   await busca.fill(`${mae.name.slice(0, 3)} ${filha.name}`);
   const marcada = page.locator('.current .row.active');
   assert.ok(texto(await marcada.innerText()).includes(`${mae.name} › ${filha.name}`), 'o ↵ vai na subcategoria achada');
+  const efeito = page.locator('.current .effect');
+  assert.ok(texto(await efeito.locator('.effect-head b').innerText()).includes(filha.name), 'o "Ao escolher" acompanha a marcada');
+  const iguais = fila[0].alike.map((a) => a.id).sort((a, b) => a - b);
+  if (iguais.length > 0) {
+    const pendentes = efeito.locator('li', { hasText: 'também (' });
+    assert.equal(texto(await pendentes.locator('.effect-side').innerText()), String(iguais.length), 'o efeito conta as que saem junto');
+  }
   const resposta = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith(`/api/review/${alvo}`));
   await busca.press('Enter');
   const decisao = await (await resposta).json();
   const sairam = 1 + decisao.leftTheQueue.length;
+  assert.deepEqual([...decisao.leftTheQueue].sort((a, b) => a - b), iguais, 'saíram junto as que o "Ao escolher" dizia');
 
   await page.locator('.feedback').waitFor();
   await page.getByText(`${sairam} de ${fila.length} revisados`).waitFor();

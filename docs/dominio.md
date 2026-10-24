@@ -191,7 +191,8 @@ dado por regra é derivado e acompanha a regra. Regra e favorecido guardam quand
 **Revisão e correção** (`application.review`, `application.correction`): a fila de pendentes por mês;
 a revisão decide "só esta" (`MANUAL`) ou "Sempre para" o favorecido, que grava só a conta padrão dele (as
 pendentes iguais saem da fila juntas), e o nome digitado é sempre o título desta transação (ADR-0033, item
-2). A sidebar corrige com escopo "só esta", pelo favorecido (conta padrão e apelido) ou por uma regra (cria
+2). Cada item da fila já traz as pendentes, de qualquer mês, que o "Sempre para" levaria junto
+(`Classifier.reachedByDefault`, o mesmo caminho da decisão), para a tela dizer o efeito antes do clique (item 6). A sidebar corrige com escopo "só esta", pelo favorecido (conta padrão e apelido) ou por uma regra (cria
 ou edita), com prévia (`RulePreview`: o que muda (as pendentes e esta), as já classificadas que mudariam
 só com "aplicar também", o que sai, o que fica escondido por outra regra, as manuais que casariam); o
 "aplicar também" (`adopt`) leva junto as já classificadas escolhidas. **Sugestões** (`domain.suggestion`): regras pela correção repetida ou
