@@ -37,6 +37,17 @@ class PayeesTest {
 	}
 
 	@Test
+	void theRegisteredOneOrADraftWithTheFreeIdentifiers() {
+		assertThat(payees.resolveOrDraft(new ReportedCounterparty("Beltrano Augusto", null, null, null)))
+			.contains(byName);
+		assertThat(payees.resolveOrDraft(new ReportedCounterparty("Zamp S.A.", "11.222.333/0001-81", null, null)))
+			.contains(new Payee(null, Set.of(PayeeIdentifier.document("11222333000181"), PayeeIdentifier.name("ZAMP S A")),
+					null, null, false));
+		assertThat(payees.resolveOrDraft(new ReportedCounterparty(" ", null, null, null))).isEmpty();
+		assertThat(payees.resolveOrDraft(null)).isEmpty();
+	}
+
+	@Test
 	void anIdentifierBelongsToOnePayeeOnly() {
 		Payee other = new Payee(4L, Set.of(DOC), null, null, false);
 

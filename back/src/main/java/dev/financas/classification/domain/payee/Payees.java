@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.TreeSet;
 
 import dev.financas.ledger.domain.transaction.ReportedCounterparty;
 
@@ -50,6 +51,22 @@ public final class Payees {
 			}
 		}
 		return Optional.empty();
+	}
+
+	/**
+	 * O favorecido da contraparte ou, sem cadastro, o rascunho dele (sem id) com os identificadores dela, como o
+	 * cadastro o criaria; vazio se ela não tem identificador.
+	 */
+	public Optional<Payee> resolveOrDraft(ReportedCounterparty reported) {
+		Optional<Payee> existing = resolve(reported);
+		if (existing.isPresent()) {
+			return existing;
+		}
+		List<PayeeIdentifier> free = PayeeIdentifier.of(reported)
+			.stream()
+			.filter(identifier -> !byIdentifier.containsKey(identifier))
+			.toList();
+		return free.isEmpty() ? Optional.empty() : Optional.of(new Payee(null, new TreeSet<>(free), null, null, false));
 	}
 
 	/** O favorecido que tem o identificador. */

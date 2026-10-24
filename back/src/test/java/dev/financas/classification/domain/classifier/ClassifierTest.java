@@ -9,6 +9,7 @@ import static dev.financas.classification.domain.Fatos.pix;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -515,5 +516,75 @@ class ClassifierTest {
 			.map(Decision::account)).contains(plano.hobbies);
 		assertThat(classifier(List.of(), List.of(byName)).decide(out("30.00", "PIX Marketplace"))
 			.map(Decision::account)).contains(plano.restaurantes);
+	}
+
+	/** O que o "Sempre para" da revisão leva junto (ADR-0033, item 6). */
+	@Nested
+	class ReachedByDefault {
+
+		private final Payee semPadrao = new Payee(3L, Set.of(PayeeIdentifier.name("BELTRANO AUGUSTO")), null, null,
+				false);
+
+		@Test
+		void thePendingOfThePayeeFromAnyMonthAndNotTheOthers() {
+			Transaction agosto = out("10.00", "Beltrano Augusto");
+			Transaction julho = pix(plano.corrente, "-20.00", "Beltrano Augusto", LocalDate.of(2026, 7, 10));
+			Transaction outro = out("30.00", "Fulano de Tal");
+			Classifier c = classifier(List.of(semPadrao), List.of());
+
+			assertThat(c.reachedByDefault(semPadrao, List.of(agosto, julho, outro))).containsExactly(agosto, julho);
+		}
+
+		@Test
+		void aClassifiedOneStays() {
+			Transaction classificada = classifier(List.of(beltrano), List.of()).apply(out("10.00", "Beltrano Augusto"));
+			Classifier c = classifier(List.of(semPadrao), List.of());
+
+			assertThat(classificada.isPending()).isFalse();
+			assertThat(c.reachedByDefault(semPadrao, List.of(classificada))).isEmpty();
+		}
+
+		@Test
+		void aPayeeNotYetRegisteredReachesThePendingWithItsNames() {
+			Payee rascunho = new Payee(null, Set.of(PayeeIdentifier.name("ZAMP S A")), null, null, false);
+			Transaction uma = out("10.00", "Zamp S.A.");
+			Transaction outra = out("12.00", "ZAMP S A");
+			Classifier c = classifier(List.of(), List.of());
+
+			assertThat(c.reachedByDefault(rascunho, List.of(uma, outra, out("5.00", "Fulano")))).containsExactly(uma,
+					outra);
+		}
+
+		@Test
+		void aRuleWithAnArchivedAccountLetsTheDefaultReachIt() {
+			Rule arquivada = new Rule(1L, 1, true, Rule.Conditions.builder().payee(3L).build(),
+					new Rule.Actions(null, plano.restaurantes.id(), false));
+			List<Account> contas = new ArrayList<>(plano.contas());
+			contas.replaceAll(conta -> conta.equals(plano.restaurantes) ? conta.archive() : conta);
+			Classifier c = Classifier.of(new Payees(List.of(semPadrao)), List.of(arquivada), contas);
+			Transaction pendente = out("10.00", "Beltrano Augusto");
+
+			assertThat(c.reachedByDefault(semPadrao, List.of(pendente))).containsExactly(pendente);
+		}
+
+		@Test
+		void aRuleThatOnlyNamesDoesNotKeepTheDefaultAway() {
+			Rule soNome = new Rule(1L, 1, true, Rule.Conditions.builder().payee(3L).build(),
+					new Rule.Actions("Futebol", null, false));
+			Classifier c = classifier(List.of(semPadrao), List.of(soNome));
+			Transaction pendente = out("10.00", "Beltrano Augusto");
+
+			assertThat(c.reachedByDefault(semPadrao, List.of(pendente))).containsExactly(pendente);
+		}
+
+		@Test
+		void selfReachesOnlyTheOutflows() {
+			Payee eu = new Payee(5L, Set.of(PayeeIdentifier.name("JOAQUIM ALVES")), null, null, true);
+			Transaction entrada = in("500.00", "Joaquim Alves");
+			Transaction saida = out("500.00", "Joaquim Alves");
+			Classifier c = classifier(List.of(eu), List.of());
+
+			assertThat(c.reachedByDefault(eu, List.of(entrada, saida))).containsExactly(saida);
+		}
 	}
 }
