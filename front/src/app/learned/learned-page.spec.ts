@@ -64,6 +64,8 @@ function payee(over: Partial<PayeeEntry> & { name: string }): PayeeEntry {
     mergeSuggestions: [],
     ruleIds: [],
     factAccountIds: [],
+    createdAt: null,
+    updatedAt: null,
     ...over,
   };
 }
@@ -79,6 +81,8 @@ const PAYEES: PayeeEntry[] = [
     defaultAccountId: 2,
     ruleIds: [2, 5],
     transactionCount: 12,
+    createdAt: '2026-10-01T15:00:00Z',
+    updatedAt: '2026-10-05T15:00:00Z',
   }),
   payee({ id: 8, name: 'Primor', ruleIds: [3], mergeSuggestions: [{ payeeId: null, name: 'PRIMOR LTDA' }] }),
   payee({ name: 'PIX MARKETPLACE' }),
@@ -229,6 +233,14 @@ describe('O que o Cofre aprendeu', () => {
       'QUANDO Favorecido é Aurora · descrição contém JANTAR ENTÃO Restaurantes',
     ]);
     expect(aurora.querySelector('app-rule-list')!.textContent).toContain('Sem uso');
+  });
+
+  it('o favorecido aberto diz desde quando o cadastro vale; o nome sem cadastro, não (ADR-0033, item 3)', async () => {
+    await open();
+    const aurora = toggle('Aurora');
+    expect(aurora.querySelector('.payee-stamp')?.textContent?.trim()).toBe('Cadastro desde 01/10/26 · mudou em 05/10/26.');
+    const pix = toggle('PIX MARKETPLACE');
+    expect(pix.querySelector('.payee-stamp')).toBeNull();
   });
 
   it('chegando com ?favorecido=, abre o favorecido', async () => {

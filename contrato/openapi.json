@@ -2930,9 +2930,17 @@
             }, {
               "type" : "null"
             } ]
+          },
+          "payeeDefaultAccountId" : {
+            "oneOf" : [ {
+              "type" : "integer",
+              "format" : "int64"
+            }, {
+              "type" : "null"
+            } ]
           }
         },
-        "required" : [ "accountRuleId", "extraordinaryRuleId", "followedRuleId", "groupKey", "name", "nameRuleId", "nameSource", "payeeId", "payeeName", "transactionId" ]
+        "required" : [ "accountRuleId", "extraordinaryRuleId", "followedRuleId", "groupKey", "name", "nameRuleId", "nameSource", "payeeDefaultAccountId", "payeeId", "payeeName", "transactionId" ]
       },
       "dev.financas.classification.application.rule.PreviewReport" : {
         "type" : "object",
@@ -4487,9 +4495,25 @@
               "type" : "integer",
               "format" : "int64"
             }
+          },
+          "createdAt" : {
+            "oneOf" : [ {
+              "type" : "string",
+              "format" : "date-time"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "updatedAt" : {
+            "oneOf" : [ {
+              "type" : "string",
+              "format" : "date-time"
+            }, {
+              "type" : "null"
+            } ]
           }
         },
-        "required" : [ "defaultAccountId", "factAccountIds", "id", "identifiers", "lastDate", "mergeSuggestions", "name", "nickname", "ruleIds", "self", "total", "transactionCount" ]
+        "required" : [ "createdAt", "defaultAccountId", "factAccountIds", "id", "identifiers", "lastDate", "mergeSuggestions", "name", "nickname", "ruleIds", "self", "total", "transactionCount", "updatedAt" ]
       },
       "dev.financas.classification.application.payee.StandardizePayeeNamesUseCase.Proposal" : {
         "type" : "object",

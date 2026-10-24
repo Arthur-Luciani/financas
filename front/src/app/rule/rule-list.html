@@ -27,6 +27,8 @@
     <span class="count-tx">
       {{ e.followCount }} {{ e.followCount === 1 ? 'transação' : 'transações' }} @if (month(e); as m) {
       <span class="last">· {{ m }}</span>
+      } @if (stamp(e); as st) {
+      <span class="stamp">{{ st }}</span>
       }
     </span>
     <span class="row-actions">

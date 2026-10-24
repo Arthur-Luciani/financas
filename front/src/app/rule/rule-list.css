@@ -76,6 +76,13 @@ app-column-head.with-pos {
   color: var(--ink-faint);
 }
 
+/* desde quando vale, embaixo da contagem */
+.stamp {
+  display: block;
+  font-size: var(--text-xs);
+  color: var(--ink-faint);
+}
+
 .row-actions {
   display: flex;
   align-items: center;

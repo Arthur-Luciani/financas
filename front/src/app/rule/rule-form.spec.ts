@@ -1,5 +1,5 @@
 import { Rule } from '../api/types';
-import { RuleForm, emptyForm, formOf, moveInGroup, ruleOf, ruleSentence } from './rule-form';
+import { RuleForm, emptyForm, formOf, moveInGroup, ruleOf, ruleSentence, stampShort, stampText } from './rule-form';
 
 const AURORA: Rule = {
   id: 7,
@@ -140,5 +140,27 @@ describe('reordenar entre as regras de um favorecido', () => {
   it('a primeira do grupo não sobe e a última não desce', () => {
     expect(moveInGroup(ORDER, GROUP, 2, -1)).toBeNull();
     expect(moveInGroup(ORDER, GROUP, 5, 1)).toBeNull();
+  });
+});
+
+describe('desde quando vale (ADR-0033, item 3)', () => {
+  const created = '2026-10-23T15:00:00Z';
+  const changed = '2026-10-24T15:00:00Z';
+
+  it('criada e mudada depois: as duas datas; na lista, só a da mudança', () => {
+    expect(stampText({ createdAt: created, updatedAt: changed })).toBe('desde 23/10/26 · mudou em 24/10/26');
+    expect(stampShort({ createdAt: created, updatedAt: changed })).toBe('mudou em 24/10/26');
+  });
+
+  it('nunca mudou depois de criada (mesmo dia): só desde quando', () => {
+    expect(stampText({ createdAt: created, updatedAt: '2026-10-23T18:00:00Z' })).toBe('desde 23/10/26');
+    expect(stampShort({ createdAt: created, updatedAt: created })).toBe('desde 23/10/26');
+  });
+
+  it('de antes das datas: só a mudança, ou nada', () => {
+    expect(stampText({ createdAt: null, updatedAt: changed })).toBe('mudou em 24/10/26');
+    expect(stampShort({ createdAt: null, updatedAt: changed })).toBe('mudou em 24/10/26');
+    expect(stampText({ createdAt: null, updatedAt: null })).toBe('');
+    expect(stampShort({ createdAt: null, updatedAt: null })).toBe('');
   });
 });

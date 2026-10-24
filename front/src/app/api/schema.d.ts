@@ -1030,6 +1030,7 @@ export interface components {
             extraordinaryRuleId: number | null;
             followedRuleId: number | null;
             groupKey: string | null;
+            payeeDefaultAccountId: number | null;
         };
         "dev.financas.classification.application.rule.PreviewReport": {
             draftId: number | null;
@@ -1417,6 +1418,8 @@ export interface components {
             mergeSuggestions: components["schemas"]["dev.financas.classification.application.payee.ListPayeesUseCase.MergeSuggestion"][];
             ruleIds: number[];
             factAccountIds: number[];
+            createdAt: string | null;
+            updatedAt: string | null;
         };
         "dev.financas.classification.application.payee.StandardizePayeeNamesUseCase.Proposal": {
             /** Format: int64 */

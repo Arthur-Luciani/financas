@@ -90,7 +90,7 @@ export class TransactionDrawer {
   protected readonly preview = signal<Preview | null>(null);
   /** o back recusou a regra na prévia (conta arquivada, por exemplo) */
   protected readonly previewError = signal<string | null>(null);
-  /** manuais que a regra casa e o usuário quer que passem a segui-la */
+  /** "aplicar também": manuais e já classificadas que a regra casa e o usuário quer que passem a segui-la */
   protected readonly adopt = signal<ReadonlySet<number>>(new Set());
   /** "pôr acima de": a regra logo abaixo da qual a nova entra; null = no topo / onde estava */
   protected readonly above = signal<number | null>(null);
@@ -164,11 +164,20 @@ export class TransactionDrawer {
   );
   /** O que pedir à prévia; null em "Só esta" ou com a regra inválida. */
   protected readonly previewRequest = computed(() => this.withDraft((s, d) => rules.previewRequest(s, d), null));
-  /** Algo na prévia pede atenção: tira de outra regra, é escondida, ou casa com manuais. */
+  /** Algo na prévia pede atenção: tira de outra regra, é escondida, casa com manuais ou mudaria já classificadas. */
   protected readonly attention = computed(() => {
     const p = this.preview();
-    return !!p && (p.takenFrom.length > 0 || p.shadowedBy.length > 0 || p.manual.length > 0);
+    return !!p && (p.takenFrom.length > 0 || p.shadowedBy.length > 0 || p.manual.length > 0 || p.classified.length > 0);
   });
+  /** Todas as já classificadas da prévia estão marcadas para mudar junto. */
+  protected readonly allClassifiedAdopted = computed(() => {
+    const p = this.preview();
+    const ids = this.adopt();
+    return !!p && p.classified.length > 0 && p.classified.every((c) => ids.has(c.transactionId));
+  });
+
+  /** Ficou numa categoria que o cadastro não dá mais (só no padrão do favorecido, sem condição). */
+  protected readonly stale = computed(() => (this.hasCondition() ? null : this.with((s) => rules.staleDefault(s), null)));
 
   /** A transação segue uma regra com condição e não pode ficar sem nenhuma. */
   protected readonly keepsCondition = computed(() => !!this.subject()?.rule);
@@ -249,8 +258,8 @@ export class TransactionDrawer {
       const sub = this.classification.previewCorrection(id, { ...request, aboveRuleId: above }).subscribe({
         next: (p) => {
           this.preview.set(p);
-          // só ficam adotadas as manuais que a regra ainda casa
-          const still = new Set(p.manual.map((m) => m.transactionId));
+          // só ficam adotadas as manuais e as já classificadas que a regra ainda casa
+          const still = new Set([...p.manual.map((m) => m.transactionId), ...p.classified.map((c) => c.transactionId)]);
           this.adopt.update((ids) => new Set([...ids].filter((x) => still.has(x))));
         },
         error: (e) => this.previewError.set(apiMessage(e)),
@@ -372,7 +381,7 @@ export class TransactionDrawer {
     return n === 1 ? 'Muda 1 transação' : `Muda ${n} transações`;
   }
 
-  /** A linha de efeito embaixo da regra: "Muda também N já importadas". */
+  /** A linha de efeito embaixo da regra: "Muda também N já importadas · 2 já classificadas ficam como estão". */
   protected effectText(): string {
     return rules.effectText(this.preview(), this.drawer.transactionId() ?? 0, this.adopt());
   }
@@ -418,6 +427,21 @@ export class TransactionDrawer {
       } else {
         next.add(id);
       }
+      return next;
+    });
+  }
+
+  /** "Aplicar também a estas N": marca todas as já classificadas da prévia, ou desmarca todas. */
+  protected toggleAllClassified(): void {
+    const p = this.preview();
+    if (!p) {
+      return;
+    }
+    const ids = p.classified.map((c) => c.transactionId);
+    const all = this.allClassifiedAdopted();
+    this.adopt.update((current) => {
+      const next = new Set(current);
+      ids.forEach((id) => (all ? next.delete(id) : next.add(id)));
       return next;
     });
   }
