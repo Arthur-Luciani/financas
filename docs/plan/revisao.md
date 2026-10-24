@@ -459,6 +459,9 @@ Issue [#262](https://github.com/Arthur-Luciani/financas/issues/262), item 8 da p
   da API com o como, a linha na tela, o desfazer as tira). Contrato e `schema.d.ts` regenerados;
   `docs/dominio.md`, README, ADR-0033 (Status e item 4) e Cofre — Fundamentos (Comportamentos › Revisar)
   atualizados.
+- **Depois (#280):** a lista do mês fica **ao lado** do cartão, como na prancheta (embaixo dele só em tela
+  estreita); a busca virou um campo com a lista suspensa, o aviso virou um toast embaixo, o `S` pula, e
+  saíram o "Dar um nome" (o `T` põe o foco no título) e o "Corrigir na transação…" da revisada.
 - **Decisões:** (b), a tabela da Classificação. A chave do grupo é a **transação escolhida**, não o id do
   lote: o lote só ganha id depois de gravado, e a marca tem de entrar nele para o desfazer levá-la. A marca
   guarda se foi "Sempre para" (o fora da rotina deixa a escolhida `MANUAL`, então a origem não dizia o como).
