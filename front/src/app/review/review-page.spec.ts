@@ -74,12 +74,23 @@ describe('revisão (tela)', () => {
   }
 
   async function type(text: string): Promise<void> {
+    search().focus();
     search().value = text;
     search().dispatchEvent(new Event('input'));
     await render();
   }
 
+  /** A lista suspensa da busca (só aberta com o foco ou com texto). */
+  function listbox(): HTMLElement | null {
+    return el.querySelector<HTMLElement>('.current app-category-picker .drop');
+  }
+
+  /** Uma linha da busca; abre a lista (o foco na busca) quando ela está fechada. */
   function row(text: string): HTMLButtonElement {
+    if (!listbox()) {
+      search().focus();
+      fixture.detectChanges();
+    }
     const found = [...el.querySelectorAll<HTMLButtonElement>('.current .row')].find((r) => r.textContent?.includes(text));
     if (!found) throw new Error(`linha "${text}" não encontrada`);
     return found;
@@ -137,9 +148,11 @@ describe('revisão (tela)', () => {
     await withGuesses();
 
     expect(text(el.querySelector('.guess'))).toBe('Lazer › Futebol↵');
-    expect(text(el.querySelector('.guess-why'))).toBe('2 das 3 de Pessoa Exemplo foram para Lazer › Futebol.');
+    expect(text(el.querySelector('.guess-why'))).toBe('2 das 3 de Pessoa Exemplo foram Lazer › Futebol.');
     expect([...el.querySelectorAll('.guess-alt')].map(text)).toEqual(['Lazer › Cinema1', 'Mercado2']);
-    expect(el.querySelector('.guess-alt:last-child')?.getAttribute('title')).toBe('Primor, de nome parecido, está em Mercado.');
+    expect(el.querySelector('.guess-alt:last-child')?.getAttribute('title')).toBe(
+      'Outro favorecido de nome parecido (Primor) está em Mercado.',
+    );
   });
 
   it('um clique no palpite grava a subcategoria: um gesto', async () => {
@@ -215,10 +228,46 @@ describe('revisão (tela)', () => {
     expect(text(el.querySelector('.effect-head b'))).toBe('Ao escolher Lazer › Futebol:');
   });
 
-  it('o cartão traz a busca aberta, sem a grade e sem os atalhos 1–9', () => {
-    expect(search()).not.toBeNull();
+  it('a busca é um campo: a lista só abre ao focar ou ao digitar, sem a grade e sem os atalhos 1–9', async () => {
+    expect(search().placeholder).toBe('Para onde foi? Digite: acad, saú, farm…');
+    expect(listbox()).toBeNull();
     expect(el.querySelector('.chips')).toBeNull();
-    expect(el.querySelector('.current .row .kbd')?.textContent?.trim()).toBe('');
+
+    search().focus();
+    await render();
+    expect(text(listbox()!.querySelector('.list-title'))).toBe('Categorias');
+    expect([...listbox()!.querySelectorAll('.row .kbd')].map(text).filter(Boolean)).toEqual(['↵']);
+    expect(search().getAttribute('aria-expanded')).toBe('true');
+    expect(search().getAttribute('aria-activedescendant')).toBe(listbox()!.querySelector('[aria-selected="true"]')?.id);
+    expect(listbox()!.querySelector('[role="listbox"] [role="option"][aria-selected="true"]')?.classList).toContain('active');
+
+    search().blur();
+    await render();
+    expect(listbox()).toBeNull();
+
+    await type('cine');
+    expect(listbox()).not.toBeNull();
+  });
+
+  it('com palpite, a busca é para "Outra categoria"', async () => {
+    await withGuesses();
+
+    expect(search().placeholder).toBe('Outra categoria… digite qualquer letra');
+  });
+
+  it('o mousedown numa linha não tira o foco da busca (o clique escolhe a linha)', async () => {
+    search().focus();
+    await render();
+    const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+    row('Cinema').dispatchEvent(down);
+
+    expect(down.defaultPrevented).toBe(true);
+  });
+
+  it('quando nada é achado, a lista diz e oferece criar', async () => {
+    await type('Pets');
+
+    expect(text(listbox()!.querySelector('.list-title'))).toBe('Nada encontrado');
   });
 
   it('digitar e ↵ escolhe a subcategoria achada pelo caminho: um gesto', async () => {
@@ -333,6 +382,13 @@ describe('revisão (tela)', () => {
     expect(el.querySelector('.payee-line')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Favorecido Pessoa Exemplo');
   });
 
+  it('o nome se dá no título: T põe o foco nele, sem o botão "Dar um nome"', () => {
+    expect(el.textContent).not.toContain('Dar um nome');
+    key('t');
+
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Nome desta transação');
+  });
+
   it('R abre a sidebar desta transação para definir uma regra', () => {
     key('r');
 
@@ -370,6 +426,7 @@ describe('revisão (tela)', () => {
     expect(effect()[0]).toMatch(/Esta transação vai para .*Cinema \| 1$/);
 
     el.querySelector('.current .list')!.dispatchEvent(new MouseEvent('mouseleave'));
+    search().blur();
     await render();
     expect(el.querySelector('.effect-head b')?.textContent).toBe('Ao escolher a categoria:');
   });
@@ -391,13 +448,15 @@ describe('revisão (tela)', () => {
     expect(effect()).toContain('· | As outras pendentes de Pessoa Exemplo continuam na fila.');
   });
 
-  it('o clique que tira o foco da busca não apaga o alvo sob o mouse', async () => {
+  it('fechar a lista tira o alvo dela: o "Ao escolher" volta à categoria escolhida', async () => {
     search().focus();
     row('Cinema').dispatchEvent(new MouseEvent('mouseenter'));
+    await render();
+    expect(el.querySelector('.effect-head b')?.textContent).toMatch(/Cinema:$/);
     search().blur();
     await render();
 
-    expect(el.querySelector('.effect-head b')?.textContent).toMatch(/Cinema:$/);
+    expect(el.querySelector('.effect-head b')?.textContent).toBe('Ao escolher a categoria:');
   });
 
   it('depois de decidir, a fila volta do back (as iguais das outras mudaram)', async () => {
@@ -422,7 +481,9 @@ describe('revisão (tela)', () => {
   it('o mês vem em dois blocos, "A revisar" e "Revisadas", com o como de cada revisada', () => {
     expect([...el.querySelectorAll('.month-block h2')].map(text)).toEqual(['A revisar · 2', 'Revisadas · 1']);
     expect(block('A revisar')[0].getAttribute('aria-current')).toBe('true');
-    expect(text(block('Revisadas')[0])).toContain('Compra do mês → Mercado · sempre para Primor');
+    expect(text(block('Revisadas')[0])).toContain('Compra do mês');
+    expect(text(block('Revisadas')[0].querySelector('.reviewed-to'))).toBe('Mercado · sempre para Primor');
+    expect(text(el.querySelector('.reviewed-hint'))).toBe('Clique numa revisada para mudar a decisão aqui mesmo.');
     expect(text(el.querySelector('.progress-text'))).toBe('1 de 3 revisados');
   });
 
@@ -452,11 +513,45 @@ describe('revisão (tela)', () => {
   });
 
   it('"Pular" leva à próxima sem decidir', async () => {
+    expect(text(el.querySelector('.skip'))).toBe('Pular S');
     el.querySelector<HTMLButtonElement>('.skip')!.click();
     await render();
 
     expect(block('A revisar')[1].getAttribute('aria-current')).toBe('true');
     http.expectNone((r) => r.method === 'POST');
+  });
+
+  it('S pula para a próxima', async () => {
+    key('s');
+    await render();
+
+    expect(block('A revisar')[1].getAttribute('aria-current')).toBe('true');
+    http.expectNone((r) => r.method === 'POST');
+  });
+
+  it('o aviso depois de decidir é o toast, com o Desfazer', async () => {
+    key('l');
+    await render();
+    row('Mercado').click();
+    classified().flush({ transaction: transaction(), resolution: null, leftTheQueue: [], batchId: 3 });
+    await render();
+    const toast = el.querySelector('.feedback')!;
+
+    expect(toast.parentElement?.getAttribute('role')).toBe('status');
+    [...toast.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.includes('Desfazer'))!.click();
+    expect(http.expectOne((r) => r.url === '/api/history/3/undo')).toBeTruthy();
+  });
+
+  it('sem pendentes, "Tudo revisado" no lugar do cartão, com a lista ao lado', async () => {
+    month = { pending: [], reviewed: [REVIEWED] };
+    fixture = TestBed.createComponent(ReviewPage);
+    fixture.componentRef.setInput('period', '2026-08');
+    el = fixture.nativeElement;
+    await render();
+
+    expect(text(el.querySelector('.main app-empty-state .title'))).toBe('Tudo revisado.');
+    expect(text(el.querySelector('aside .month-block .none'))).toBe('Nada a revisar ✓');
+    expect(block('Revisadas').length).toBe(1);
   });
 
   /** A prévia do "Ao salvar" pedida para a revisada 30. */
@@ -476,9 +571,12 @@ describe('revisão (tela)', () => {
   it('clicar numa revisada abre o cartão com a categoria atual e o Lembrar como estava, sem nada a salvar', async () => {
     await openReviewed();
 
-    expect(text(el.querySelector('.reviewed-how'))).toBe('Revisada: → Mercado · sempre para Primor');
-    expect([...el.querySelectorAll('.edit-to > *')].map(text)).toEqual(['Para onde foi?', 'Mercado', 'atual']);
-    expect(el.querySelector('.reviewed-card app-category-picker')).not.toBeNull();
+    expect(text(el.querySelector('.reviewed-how app-tag'))).toBe('Revisada');
+    expect(text(el.querySelector('.reviewed-how .decision'))).toBe('→ Mercado · sempre para Primor');
+    expect([...el.querySelectorAll('.edit-to-box > *')].map(text)).toEqual(['Mercado', 'atual']);
+    expect(search().placeholder).toBe('Trocar a categoria… digite qualquer letra');
+    expect(text(el.querySelector('.reviewed-card .edit-hint'))).toBe('Mudar uma revisada pede Salvar: aqui não há próxima para seguir.');
+    expect(el.querySelector('.reviewed-card')?.textContent).not.toContain('Corrigir na transação');
     expect(text(el.querySelector('.reviewed-card app-segmented button[aria-pressed="true"]'))).toContain('Sempre para Primor');
     expect(text(el.querySelector('.reviewed-card .effect-head'))).toBe('Mude a categoria ou o Lembrar para ver o que muda.');
     expect(saveButton().disabled).toBe(true);
@@ -490,7 +588,7 @@ describe('revisão (tela)', () => {
     row('Cinema').click();
     await render();
 
-    expect([...el.querySelectorAll('.edit-to > *')].map(text)).toEqual(['Para onde foi?', 'Lazer › Cinema', 'era Mercado']);
+    expect([...el.querySelectorAll('.edit-to-box > *')].map(text)).toEqual(['Lazer › Cinema', 'era Mercado']);
     const preview = editPreview();
     expect(preview.request.body).toEqual({ accountId: CINEMA.id, remember: true });
     http.expectNone((r) => r.url === '/api/review/30' || r.url === '/api/review/30/edit');
@@ -527,9 +625,9 @@ describe('revisão (tela)', () => {
     await render();
     editPreview().flush({ along: [], staying: [], pending: [], payeeName: 'Primor', defaultBefore: MERCADO.id, defaultAfter: CINEMA.id });
     await render();
-    const fix = [...el.querySelectorAll<HTMLButtonElement>('.reviewed-card button')].find((b) => b.textContent?.includes('Corrigir'))!;
+    const back = [...el.querySelectorAll<HTMLButtonElement>('.reviewed-card button')].find((b) => b.textContent?.includes('Voltar'))!;
 
-    key('Enter', fix);
+    key('Enter', back);
 
     http.expectNone((r) => r.url === '/api/review/30/edit');
   });
@@ -542,12 +640,8 @@ describe('revisão (tela)', () => {
     expect(editPreview().request.body).toEqual({ accountId: MERCADO.id, remember: false });
   });
 
-  it('a sidebar da revisada fica para o resto, e Esc volta às pendentes', async () => {
+  it('Esc volta às pendentes', async () => {
     await openReviewed();
-    [...el.querySelectorAll<HTMLButtonElement>('.reviewed-card button')].find((b) => b.textContent?.includes('Corrigir'))!.click();
-    expect(TestBed.inject(TransactionDrawerStore).transactionId()).toBe(30);
-
-    TestBed.inject(TransactionDrawerStore).close();
     key('Escape');
     await render();
     expect(el.querySelector('.reviewed-card')).toBeNull();

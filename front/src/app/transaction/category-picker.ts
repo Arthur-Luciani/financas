@@ -36,14 +36,18 @@ interface Row {
 /**
  * Seletor da contrapartida (protótipo-3, v2). Na sidebar, um campo de uma linha ("Hobbies › Futebol")
  * que abre uma lista com busca, com os atalhos 1–9, 0, - nas de topo do grupo principal; a lista rola
- * por dentro e cobre o corpo da sidebar. Na revisão (`inline`), a busca e a lista ficam abertas no
- * cartão, sem atalhos, com as subcategorias do grupo principal já abertas.
+ * por dentro e cobre o corpo da sidebar. Na revisão (`inline`), a busca é um campo no cartão e a lista
+ * fica suspensa embaixo dele, aberta só com o foco na busca (ou ao digitar), sem atalhos, com o ↵ na
+ * linha marcada e as subcategorias do grupo principal já abertas (#280).
  *
  * Na saída, as despesas vêm primeiro; na entrada, as receitas; depois as suas contas
  * (transferência). As subcategorias ficam recuadas embaixo da mãe (com "Geral" explícito). A busca
  * acha pelo caminho inteiro ("sau farm" → Saúde › Farmácia), as setas andam pela lista e o ↵
  * escolhe; dá para criar categoria ou subcategoria ali mesmo ("Lazer Natação" → criar em Lazer).
  */
+/** contador das listas, para o id de cada uma */
+let lists = 0;
+
 @Component({
   selector: 'app-category-picker',
   imports: [NgTemplateOutlet],
@@ -59,8 +63,10 @@ export class CategoryPicker {
   readonly direction = input<'IN' | 'OUT'>('OUT');
   /** As contas da própria transação, que não são contrapartida. */
   readonly exclude = input<number[]>([]);
-  /** Aberto no lugar (a revisão): sem o campo, sem atalhos, com as subcategorias do grupo principal abertas. */
+  /** No lugar (a revisão): a busca no cartão e a lista suspensa, sem atalhos, com as subcategorias do grupo principal abertas. */
   readonly inline = input(false, { transform: booleanAttribute });
+  /** O texto da busca no `inline` ("Outra categoria… digite qualquer letra"). */
+  readonly placeholder = input('Buscar ou criar categoria');
   /** Ocupado (a revisão gravando): não escolhe nem cria. */
   readonly disabled = input(false);
   readonly valueChange = output<number>();
@@ -88,6 +94,12 @@ export class CategoryPicker {
   private readonly search = viewChild<ElementRef<HTMLInputElement>>('search');
   private readonly newInput = viewChild<ElementRef<HTMLInputElement>>('newInput');
   private readonly list = viewChild<ElementRef<HTMLElement>>('list');
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  /** No `inline`: o foco está no seletor (na busca ou no rodapé de criar), e a lista suspensa aparece. */
+  protected readonly focused = signal(false);
+  /** o id da lista, para o `aria-controls` da busca */
+  protected readonly listId = `category-list-${++lists}`;
 
   protected readonly groups = computed(() => pickerGroups(this.accounts.options(), this.direction(), this.exclude()));
 
@@ -232,13 +244,19 @@ export class CategoryPicker {
     return this.markActive(rows);
   });
 
-  /** Marca a linha ativa: a n-ésima escolhível (títulos de grupo não contam), presa ao fim da lista. */
+  /** Marca a linha ativa: a n-ésima escolhível (títulos de grupo não contam), presa ao fim da lista; no `inline`, com o ↵. */
   private markActive(rows: Row[]): Row[] {
     const choosable = rows.filter((r) => !r.heading);
     const target = choosable[Math.min(this.active(), choosable.length - 1)];
-    if (target) target.active = true;
+    if (target) {
+      target.active = true;
+      if (this.inline()) target.kbd = '↵';
+    }
     return rows;
   }
+
+  /** O título da lista suspensa: "Nada encontrado" quando a busca só oferece criar. */
+  protected readonly listTitle = computed(() => (this.rows().some((r) => !r.create && !r.heading) ? 'Categorias' : 'Nada encontrado'));
 
   /** Abre a lista (opcionalmente já com uma mãe aberta) e põe o foco na busca. */
   open(topId?: number): void {
@@ -300,6 +318,46 @@ export class CategoryPicker {
     if (this.disabled()) return;
     this.valueChange.emit(id);
     this.close();
+    if (this.inline()) {
+      // escolhida, a lista suspensa fecha e a busca volta vazia
+      this.setQuery('');
+      this.search()?.nativeElement.blur();
+      this.focused.set(false);
+      this.hover(null);
+    }
+  }
+
+  protected focusIn(): void {
+    if (!this.focused()) {
+      // o erro de uma criação que falhou não fica no lugar dos links de criar
+      this.error.set(null);
+    }
+    this.focused.set(true);
+  }
+
+  /** O id da linha no `inline`, para o `aria-activedescendant` da busca. */
+  protected rowId(r: Row): string {
+    return `${this.listId}-${r.key}`;
+  }
+
+  /** A linha marcada, que o leitor de tela anuncia enquanto o foco fica na busca. */
+  protected readonly activeRowId = computed(() => {
+    const r = this.rows().find((x) => x.active);
+    return this.inline() && this.focused() && r ? this.rowId(r) : null;
+  });
+
+  /** O foco saiu do seletor (não só da busca para o rodapé): a lista fecha e o alvo dela sai. */
+  protected focusOut(e: FocusEvent): void {
+    const next = e.relatedTarget as Node | null;
+    if (next && this.host.nativeElement.contains(next)) return;
+    this.focused.set(false);
+    this.creating.set(null);
+    this.hover(null);
+  }
+
+  /** O mousedown na lista suspensa não tira o foco da busca: o clique escolhe a linha com a lista aberta. */
+  protected keepFocus(e: MouseEvent): void {
+    if (!(e.target instanceof HTMLInputElement)) e.preventDefault();
   }
 
   protected setQuery(text: string): void {

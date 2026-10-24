@@ -18,7 +18,7 @@ import {
 } from '../api/types';
 import { amountOf, channelLabel, channelOf, counterAccountId, facts } from '../ledger/transactions';
 import { OverviewStore } from '../overview/overview-store';
-import { formatDayMonth, monthName } from '../shared/format';
+import { capitalize, formatDayMonth, monthName } from '../shared/format';
 import { PrivacyToggle } from '../shared/privacy';
 import { EmptyState } from '../shared/ui/empty-state';
 import { Money } from '../shared/ui/money';
@@ -52,13 +52,14 @@ interface Done {
 
 /**
  * A revisão de um mês ("Revisar agosto"), em tela cheia, sobre a fila do Livro (as pendentes em "A
- * classificar", R3). Um item por vez; em cima, as sugestões de junção do mês; embaixo, o mês em dois
- * blocos, "A revisar" e "Revisadas" (#262, item 8): clicar em qualquer uma leva a ela, e escolher (ou
- * "Pular") leva à próxima pendente depois da atual.
+ * classificar", R3), como no desenho aprovado (#280). Um item por vez no cartão, com as sugestões de junção
+ * do mês em cima; ao lado, o mês em dois blocos, "A revisar" e "Revisadas" (#262, item 8): clicar em
+ * qualquer uma leva a ela, e escolher (ou "Pular") leva à próxima pendente depois da atual. Em tela
+ * estreita, a lista desce para baixo do cartão. O aviso depois de decidir é um toast embaixo, com o Desfazer.
  *
  * A categoria se escolhe num passo só (#262): o palpite do Cofre (↵), com o motivo, e duas alternativas
- * (1, 2), quando há base; embaixo, o seletor aberto no cartão, com a busca pelo caminho ("farm" → Saúde ›
- * Farmácia), as setas e o ↵, e cria categoria ou subcategoria ali mesmo.
+ * (1, 2), quando há base; embaixo, a busca, com a lista suspensa ao focar ou digitar, que acha pelo caminho
+ * ("farm" → Saúde › Farmácia), anda pelas setas, escolhe com o ↵ e cria categoria ou subcategoria ali mesmo.
  *
  * Clicar numa revisada abre o mesmo cartão para mudar a decisão (ADR-0033, item 5): a categoria atual, a
  * busca e o Lembrar como estava; "Ao salvar" diz o que muda (a prévia do back) e "Salvar alteração" (↵)
@@ -67,8 +68,8 @@ interface Done {
  * O nome digitado é desta transação; "Lembrar a categoria" começa em "Sempre para" o favorecido e grava só
  * a categoria padrão dele (ADR-0033, item 2). Regra com condição (valor, descrição) é na sidebar.
  *
- * Atalhos: ↵ = o palpite, 1 e 2 = as alternativas, / = buscar, E = fora da rotina, L = lembrar (alterna: só esta / sempre para), T = dar um nome,
- * R = definir uma regra (a sidebar), Z = desfazer, Esc = voltar para o mês.
+ * Atalhos: ↵ = o palpite, 1 e 2 = as alternativas, / = buscar, E = fora da rotina, L = lembrar (alterna: só esta / sempre para),
+ * T = o nome (o foco no título), R = definir uma regra (a sidebar), S = pular, Z = desfazer, Esc = voltar para o mês.
  */
 @Component({
   selector: 'app-review-page',
@@ -109,6 +110,8 @@ export class ReviewPage {
     const m = this.month();
     return m ? monthName(m) : '';
   });
+  /** "← Agosto" na barra do topo. */
+  protected readonly backLabel = computed(() => capitalize(this.monthLabel()) || 'Mês');
 
   protected readonly queue = signal<ReviewItem[]>([]);
   /** As revisadas do mês, pela marca de revisão (o back as diz). */
@@ -289,6 +292,7 @@ export class ReviewPage {
   protected readonly maxTitle = MAX_TITLE_LENGTH;
   protected readonly howText = howText;
   protected readonly dayMonth = formatDayMonth;
+  protected readonly capitalize = capitalize;
   protected readonly amountOf = amountOf;
   protected readonly joinQuestion = joinQuestion;
 
@@ -442,11 +446,6 @@ export class ReviewPage {
   protected categoryOf(item: ReviewedItem): string {
     const id = counterAccountId(item.transaction);
     return id === null ? 'Dividida' : this.accounts.label(id);
-  }
-
-  /** O resto (nome, anotação, regra, dividir) se corrige na sidebar da revisada. */
-  protected openReviewed(item: ReviewedItem): void {
-    this.drawer.open(item.transaction.id);
   }
 
   /** O item sai junto com o atual ("Sempre para"): o back diz quais. */
@@ -642,6 +641,9 @@ export class ReviewPage {
     } else if (key === 'r') {
       event.preventDefault();
       this.defineRule();
+    } else if (key === 's' && this.current() && this.queue().length > 1) {
+      event.preventDefault();
+      this.next();
     } else if (key === 'z') {
       event.preventDefault();
       this.undo();

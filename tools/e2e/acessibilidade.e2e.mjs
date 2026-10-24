@@ -71,6 +71,12 @@ jornada('O cartão de mudar uma revisada não tem violação grave de acessibili
     await cartao.locator('app-category-picker .search input').press('Enter');
     await cartao.locator('.effect-lines li').first().waitFor();
     await semViolacaoGrave(page);
+    // o toast depois de salvar, com o Desfazer (#280)
+    await cartao.getByRole('button', { name: /Salvar alteração/ }).click();
+    await page.locator('.feedback', { hasText: 'Alterado' }).waitFor();
+    await semViolacaoGrave(page);
+    await page.locator('.feedback').getByRole('button', { name: /Desfazer/ }).click();
+    await page.locator('.feedback').waitFor({ state: 'detached' });
   } finally {
     await api(`/history/${decisao.batchId}/undo`, { metodo: 'POST' });
   }
@@ -90,6 +96,10 @@ jornada('O cartão com palpite não tem violação grave de acessibilidade', asy
     const bloco = page.locator('.month-block', { has: page.getByRole('heading', { name: /^A revisar/ }) });
     await bloco.locator('.row', { hasText: alvo.name }).first().click();
     await page.locator('.current .guess').waitFor();
+    await semViolacaoGrave(page);
+    // a busca com a lista suspensa aberta (#280)
+    await page.keyboard.press('/');
+    await page.locator('.current app-category-picker .drop').waitFor();
     await semViolacaoGrave(page);
   } finally {
     await api(`/history/${decisao.batchId}/undo`, { metodo: 'POST' });

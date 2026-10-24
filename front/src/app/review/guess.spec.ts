@@ -14,21 +14,21 @@ describe('o motivo do palpite (#262)', () => {
   });
 
   it('pelo favorecido: todas, a única ou parte delas', () => {
-    expect(guessReason(payee(3, 3), 'Padaria Sol', 'Mercado')).toBe('As 3 de Padaria Sol foram para Mercado.');
-    expect(guessReason(payee(1, 1), 'Padaria Sol', 'Mercado')).toBe('A última de Padaria Sol foi para Mercado.');
-    expect(guessReason(payee(4, 5), 'Pessoa B', 'Pessoas')).toBe('4 das 5 de Pessoa B foram para Pessoas.');
-    expect(guessReason(payee(1, 5), 'Pessoa B', 'Mercado')).toBe('1 das 5 de Pessoa B foi para Mercado.');
+    expect(guessReason(payee(3, 3), 'Padaria Sol', 'Mercado')).toBe('As 3 últimas de Padaria Sol foram Mercado.');
+    expect(guessReason(payee(1, 1), 'Padaria Sol', 'Mercado')).toBe('A última de Padaria Sol foi Mercado.');
+    expect(guessReason(payee(4, 5), 'Pessoa B', 'Pessoas')).toBe('4 das 5 de Pessoa B foram Pessoas.');
+    expect(guessReason(payee(1, 5), 'Pessoa B', 'Mercado')).toBe('1 das 5 de Pessoa B foi Mercado.');
   });
 
   it('por nome parecido: um, dois ou mais favorecidos', () => {
     expect(guessReason(similar(1, ['Drogaria Sol']), 'Farmácia São João', 'Saúde › Farmácia')).toBe(
-      'Drogaria Sol, de nome parecido, está em Saúde › Farmácia.',
+      'Outro favorecido de nome parecido (Drogaria Sol) está em Saúde › Farmácia.',
     );
     expect(guessReason(similar(2, ['Farmácia A', 'Farmácia B']), 'X', 'Saúde')).toBe(
-      'Farmácia A e Farmácia B, de nome parecido, estão em Saúde.',
+      'Outros 2 favorecidos de nome parecido (Farmácia A e Farmácia B) estão em Saúde.',
     );
     expect(guessReason(similar(4, ['Farmácia A', 'Farmácia B']), 'X', 'Saúde')).toBe(
-      'Farmácia A, Farmácia B e mais 2, de nome parecido, estão em Saúde.',
+      'Outros 4 favorecidos de nome parecido (Farmácia A, Farmácia B e mais 2) estão em Saúde.',
     );
   });
 });

@@ -39,8 +39,8 @@ financas/
 - **Classificação** (ADR-0017): automático (rendimento e entradas, estorno pareado pela fonte),
   **regras** (favorecido, nome, descrição, meio, direção, valor, dia, conta, documento → nome,
   categoria, extraordinário), **favorecidos** (nomes, documento, conta, apelido, conta padrão, "sou
-  eu") e a **revisão** do mês em dois blocos ("A revisar" e "Revisadas", com o como de cada uma, que se muda ali mesmo), com o palpite do Cofre e o motivo (`↵`, alternativas `1` e `2`), o efeito da escolha antes do clique ("Ao escolher"), a busca de categoria e atalhos (`/` buscar, `L` lembrar a
-  categoria, `E` fora da rotina, `T` nome, `R` regra, `Z` desfazer). Prévia do que uma regra muda e sugestões (regra pela correção
+  eu") e a **revisão** do mês, com a lista ao lado do cartão em dois blocos ("A revisar" e "Revisadas", com o como de cada uma, que se muda ali mesmo), com o palpite do Cofre e o motivo (`↵`, alternativas `1` e `2`), o efeito da escolha antes do clique ("Ao escolher"), a busca de categoria e atalhos (`/` buscar, `L` lembrar a
+  categoria, `E` fora da rotina, `T` nome, `R` regra, `S` pular, `Z` desfazer). Prévia do que uma regra muda e sugestões (regra pela correção
   repetida, nome parecido, junção).
 - **Telas**: Início (`/inicio`; `/conta` leva a ele: só a conta, com o
   patrimônio, o saldo efetivado e com pendentes, a conferência, a curva e o livro mês a mês com a
