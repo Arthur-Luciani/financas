@@ -6,7 +6,16 @@ import { ClassificationApi } from '../api/classification-api';
 import { apiMessage } from '../api/errors';
 import { HistoryApi } from '../api/history-api';
 import { LedgerApi } from '../api/ledger-api';
-import { JoinSuggestion, ReviewEditPreview, ReviewItem, ReviewResult, ReviewedItem, RuleSuggestion, Transaction } from '../api/types';
+import {
+  JoinSuggestion,
+  ReviewEditPreview,
+  ReviewGuess,
+  ReviewItem,
+  ReviewResult,
+  ReviewedItem,
+  RuleSuggestion,
+  Transaction,
+} from '../api/types';
 import { amountOf, channelLabel, channelOf, counterAccountId, facts } from '../ledger/transactions';
 import { OverviewStore } from '../overview/overview-store';
 import { formatDayMonth, monthName } from '../shared/format';
@@ -22,6 +31,7 @@ import { reviewNotice } from '../transaction/learned';
 import { TransactionDrawerStore } from '../transaction/transaction-drawer';
 import { editChanged, editLines, editNotice, editTitle } from './edit';
 import { effectLines, effectTitle, elsewhere, elsewhereText } from './effect';
+import { guessReason } from './guess';
 import { joinQuestion, suggestionsIn } from './join';
 import { howText, nextPending } from './month-list';
 
@@ -46,8 +56,9 @@ interface Done {
  * blocos, "A revisar" e "Revisadas" (#262, item 8): clicar em qualquer uma leva a ela, e escolher (ou
  * "Pular") leva à próxima pendente depois da atual.
  *
- * A categoria se escolhe num passo só (#262): o seletor fica aberto no cartão, com a busca pelo
- * caminho ("farm" → Saúde › Farmácia), as setas e o ↵, e cria categoria ou subcategoria ali mesmo.
+ * A categoria se escolhe num passo só (#262): o palpite do Cofre (↵), com o motivo, e duas alternativas
+ * (1, 2), quando há base; embaixo, o seletor aberto no cartão, com a busca pelo caminho ("farm" → Saúde ›
+ * Farmácia), as setas e o ↵, e cria categoria ou subcategoria ali mesmo.
  *
  * Clicar numa revisada abre o mesmo cartão para mudar a decisão (ADR-0033, item 5): a categoria atual, a
  * busca e o Lembrar como estava; "Ao salvar" diz o que muda (a prévia do back) e "Salvar alteração" (↵)
@@ -56,7 +67,7 @@ interface Done {
  * O nome digitado é desta transação; "Lembrar a categoria" começa em "Sempre para" o favorecido e grava só
  * a categoria padrão dele (ADR-0033, item 2). Regra com condição (valor, descrição) é na sidebar.
  *
- * Atalhos: / = buscar, E = fora da rotina, L = lembrar (alterna: só esta / sempre para), T = dar um nome,
+ * Atalhos: ↵ = o palpite, 1 e 2 = as alternativas, / = buscar, E = fora da rotina, L = lembrar (alterna: só esta / sempre para), T = dar um nome,
  * R = definir uma regra (a sidebar), Z = desfazer, Esc = voltar para o mês.
  */
 @Component({
@@ -163,6 +174,10 @@ export class ReviewPage {
   });
   /** A conta sob o mouse ou marcada no seletor: o "Ao escolher" fala dela. */
   protected readonly target = signal<number | null>(null);
+  /** O palpite e as alternativas da atual (#262): o primeiro com ↵, os outros com 1 e 2. */
+  protected readonly guesses = computed(() => this.current()?.guesses ?? []);
+  /** A conta de que o "Ao escolher" fala: a sob o mouse ou marcada; sem nenhuma, o palpite. */
+  private readonly aimed = computed(() => this.target() ?? this.guesses()[0]?.accountId ?? null);
   /** As pendentes que saem junto com a atual (o back as diz: `alike`), só com "Sempre para". */
   private readonly goingAlong = computed(() => new Set(this.remember() ? (this.current()?.alike ?? []).map((a) => a.id) : []));
   /** As pendentes iguais de outros meses, por mês. */
@@ -172,12 +187,12 @@ export class ReviewPage {
       this.month(),
     ),
   );
-  protected readonly effectTitle = computed(() => effectTitle(this.target() === null ? null : this.accounts.label(this.target())));
+  protected readonly effectTitle = computed(() => effectTitle(this.aimed() === null ? null : this.accounts.label(this.aimed())));
   protected readonly effects = computed(() => {
     const item = this.current();
     const month = this.month();
     return effectLines({
-      target: this.target() === null ? null : this.accounts.label(this.target()),
+      target: this.aimed() === null ? null : this.accounts.label(this.aimed()),
       payee: item ? this.payeeOf(item) : '',
       canRemember: this.canRemember(),
       remember: this.remember(),
@@ -336,6 +351,12 @@ export class ReviewPage {
 
   protected channel(item: { transaction: Transaction }): string {
     return channelLabel(channelOf(item.transaction));
+  }
+
+  /** O motivo de um palpite da atual, em uma frase. */
+  protected reasonOf(guess: ReviewGuess): string {
+    const item = this.current();
+    return item ? guessReason(guess, this.payeeOf(item), this.accounts.label(guess.accountId)) : '';
   }
 
   /** O favorecido do item (o back o diz, cadastrado ou não); sem contraparte, o nome. */
@@ -598,6 +619,12 @@ export class ReviewPage {
     } else if (key === 'enter' && this.shownReviewed() && !target?.closest('button, a')) {
       event.preventDefault();
       this.saveEdit();
+    } else if (key === 'enter' && this.guesses().length > 0 && !target?.closest('button, a')) {
+      event.preventDefault();
+      this.choose(this.guesses()[0].accountId);
+    } else if ((key === '1' || key === '2') && this.guesses().length > Number(key)) {
+      event.preventDefault();
+      this.choose(this.guesses()[Number(key)].accountId);
     } else if (key === 'e') {
       event.preventDefault();
       this.extraordinary.update((v) => !v);
