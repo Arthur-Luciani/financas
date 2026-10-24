@@ -250,9 +250,12 @@
           (click)="select(u.transaction.id)"
         >
           <span class="cell-date">{{ dayMonth(u.transaction.date) }}</span>
-          <span class="row-desc ellipsis"
-            >{{ u.name }}@if (goesAlong(u)) {<app-tag class="row-tag" tone="outline">sai junto</app-tag>}</span
-          >
+          <span class="row-desc pending-desc">
+            <span class="ellipsis">{{ u.name }}</span>
+            @if (goesAlong(u)) {
+            <app-tag class="row-tag" tone="outline">sai junto</app-tag>
+            }
+          </span>
           <app-money class="row-value" [value]="amountOf(u.transaction)" inflowSign tone="inflow" />
         </button>
         } @empty {

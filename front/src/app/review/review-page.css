@@ -282,6 +282,12 @@
   min-width: 0;
 }
 
+/* o nome encolhe e o "sai junto" fica inteiro */
+.pending-desc {
+  display: flex;
+  align-items: baseline;
+}
+
 .reviewed .row-desc {
   display: flex;
   flex-direction: column;
