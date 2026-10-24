@@ -33,7 +33,7 @@ import dev.financas.ledger.domain.transaction.Transaction;
  * A revisão (ADR-0002): a fila das transações pendentes de classificação, da mais antiga para a mais
  * nova, mês a mês; as revisadas do mês, pela marca de revisão (ADR-0033, item 4); e a decisão sobre uma
  * delas, só esta ou "Sempre para" o favorecido, num lote de revisão que marca a escolhida e as que saem
- * junto ({@link MarkReviewedOnBatchClose}).
+ * junto.
  */
 @Component
 public class ReviewUseCase {
@@ -75,9 +75,10 @@ public class ReviewUseCase {
 	/**
 	 * Uma revisada: saiu da fila por uma decisão da revisão e não voltou a ela.
 	 *
-	 * @param how        como ficou, pelo estado de hoje
-	 * @param chosen     a escolhida com que ela saiu junto; nula se ela é a escolhida
-	 * @param chosenName o nome da escolhida; nulo se ela é a escolhida
+	 * @param how        como ficou
+	 * @param chosen     a escolhida com que ela saiu junto; nula se ela é a escolhida ou se a escolhida não
+	 *                   existe mais (foi juntada a outra)
+	 * @param chosenName o nome da escolhida; nulo com ela
 	 */
 	public record Reviewed(Transaction transaction, Resolution resolution, ReviewMark.How how, Transaction chosen,
 			String chosenName) {
@@ -91,13 +92,31 @@ public class ReviewUseCase {
 	public record Decision(Transaction transaction, List<Long> leftTheQueue) {
 	}
 
+	/** O mês na revisão: a fila e as revisadas, de uma leitura só do Livro. */
+	public record Month(List<Item> pending, List<Reviewed> reviewed) {
+	}
+
+	/**
+	 * O mês na revisão.
+	 *
+	 * @param month o mês (pela data da operação); nulo = todos
+	 */
+	public Month month(YearMonth month) {
+		List<Transaction> all = transactions.findAll();
+		return new Month(queue(month, all), reviewed(month, all));
+	}
+
 	/**
 	 * Lista a fila de revisão.
 	 *
 	 * @param month o mês da fila (pela data da operação); nulo = todos
 	 */
 	public List<Item> queue(YearMonth month) {
-		List<Transaction> allPending = transactions.findAll().stream().filter(Transaction::isPending).toList();
+		return queue(month, transactions.findAll());
+	}
+
+	private List<Item> queue(YearMonth month, List<Transaction> all) {
+		List<Transaction> allPending = all.stream().filter(Transaction::isPending).toList();
 		List<Transaction> pending = allPending.stream()
 			.filter(tx -> month == null || YearMonth.from(tx.date()).equals(month))
 			.toList();
@@ -125,16 +144,12 @@ public class ReviewUseCase {
 	}
 
 	/**
-	 * As revisadas do mês, da mais antiga para a mais nova: as que têm a marca e não estão pendentes (a que
-	 * voltou para a fila fica só nela).
-	 *
-	 * @param month o mês (pela data da operação); nulo = todos
+	 * As revisadas do mês, da mais antiga para a mais nova: as que têm a marca (a que volta para a fila a
+	 * perde, {@link ForgetReviewOnBatchClose}).
 	 */
-	public List<Reviewed> reviewed(YearMonth month) {
-		Map<Long, Transaction> all = transactions.findAll()
-			.stream()
-			.collect(Collectors.toMap(Transaction::id, tx -> tx));
-		List<Transaction> done = all.values()
+	private List<Reviewed> reviewed(YearMonth month, List<Transaction> ledger) {
+		Map<Long, Transaction> all = ledger.stream().collect(Collectors.toMap(Transaction::id, tx -> tx));
+		List<Transaction> done = ledger
 			.stream()
 			.filter(tx -> !tx.isPending() && (month == null || YearMonth.from(tx.date()).equals(month)))
 			.toList();
@@ -157,26 +172,39 @@ public class ReviewUseCase {
 		return reviewed.stream().map(tx -> {
 			ReviewMark mark = marked.get(tx.id());
 			Transaction with = mark.isChosen() ? null : all.get(mark.decidedWith());
-			return new Reviewed(tx, resolutions.get(tx.id()), mark.how(tx.source()), with,
+			return new Reviewed(tx, resolutions.get(tx.id()), mark.how(), with,
 					with == null ? null : resolutions.get(with.id()).name());
 		}).toList();
 	}
 
+	/**
+	 * Decide uma pendente e marca a escolhida e as que saíram junto (ADR-0033, item 4), no mesmo lote: com
+	 * "Sempre para", o cadastro novo já é reaplicado nas pendentes aqui dentro (o fim do lote, que faria o
+	 * mesmo, não muda mais nada), para as que saem serem conhecidas antes de o lote fechar.
+	 */
 	@Transactional
 	public Recorded<Decision> decide(CorrectTransactionUseCase.Command command) {
+		long id = command.transactionId();
+		boolean always = command.scope() == CorrectTransactionUseCase.Scope.PAYEE;
 		Set<Long> pendingBefore = pendingIds();
-		Recorded<Transaction> recorded = recorder.recorded(ChangeCause.REVIEW, () -> {
-			Transaction decided = correct.review(command).value();
-			marks.save(ReviewMark.chosen(decided.id()));
-			return decided;
+		Recorded<List<Long>> recorded = recorder.recorded(ChangeCause.REVIEW, () -> {
+			correct.review(command);
+			if (always) {
+				reclassifier.reapply();
+			}
+			Set<Long> pendingAfter = pendingIds();
+			List<Long> left = pendingBefore.stream()
+				.filter(other -> other != id && !pendingAfter.contains(other))
+				.sorted()
+				.toList();
+			if (!pendingAfter.contains(id)) {
+				ReviewMark chosen = ReviewMark.chosen(id, always);
+				marks.save(chosen);
+				left.forEach(other -> marks.save(chosen.along(other)));
+			}
+			return left;
 		});
-		Set<Long> pendingAfter = pendingIds();
-		List<Long> left = pendingBefore.stream()
-			.filter(id -> id != command.transactionId() && !pendingAfter.contains(id))
-			.sorted()
-			.toList();
-		return new Recorded<>(new Decision(transactions.findExisting(command.transactionId()), left),
-				recorded.batchId());
+		return new Recorded<>(new Decision(transactions.findExisting(id), recorded.value()), recorded.batchId());
 	}
 
 	private Set<Long> pendingIds() {

@@ -193,12 +193,12 @@ a revisão decide "só esta" (`MANUAL`) ou "Sempre para" o favorecido, que grava
 pendentes iguais saem da fila juntas), e o nome digitado é sempre o título desta transação (ADR-0033, item
 2). Cada item da fila já traz as pendentes, de qualquer mês, que o "Sempre para" levaria junto
 (`Classifier.reachedByDefault`, o mesmo caminho da decisão), para a tela dizer o efeito antes do clique (item 6).
-A decisão grava a **marca de revisão** (`domain.review.ReviewMark`, item 4) na escolhida e, ao fim do lote, nas
-que saíram da fila com ela (`MarkReviewedOnBatchClose`): cada uma aponta para a escolhida, e o desfazer a apaga
-junto com o lote. A fila do mês traz as pendentes e as revisadas (as com marca que não voltaram a ficar
-pendentes), cada revisada com o como, lido do estado de hoje: a escolhida `MANUAL` é "só esta", a escolhida pelo
-cadastro é "sempre para", as outras "saíram junto com a de …". O que se classifica fora da revisão (sidebar,
-regra, junção) não ganha marca. A sidebar corrige com escopo "só esta", pelo favorecido (conta padrão e apelido) ou por uma regra (cria
+A decisão grava a **marca de revisão** (`domain.review.ReviewMark`, item 4) na escolhida e nas que saíram da
+fila com ela, no mesmo lote (com "Sempre para", o cadastro novo é reaplicado ali dentro para elas já saírem):
+cada uma aponta para a escolhida e guarda se foi "Sempre para", e o desfazer a apaga junto com o lote. A
+transação que volta para a fila perde a marca (`ForgetReviewOnBatchClose`). A fila do mês traz as pendentes e
+as revisadas, cada revisada com o como: a escolhida é "só esta" ou "sempre para", as outras "saíram junto com a
+de …". O que se classifica fora da revisão (sidebar, regra, junção) não ganha marca. A sidebar corrige com escopo "só esta", pelo favorecido (conta padrão e apelido) ou por uma regra (cria
 ou edita), com prévia (`RulePreview`: o que muda (as pendentes e esta), as já classificadas que mudariam
 só com "aplicar também", o que sai, o que fica escondido por outra regra, as manuais que casariam); o
 "aplicar também" (`adopt`) leva junto as já classificadas escolhidas. **Sugestões** (`domain.suggestion`): regras pela correção repetida ou
@@ -307,7 +307,7 @@ automático antes de migrar um banco com dados). Dinheiro em `TEXT` decimal com 
 | V5 Fontes | `source_connection`, `source_account`, `source_record` (só de inclusão) |
 | V6 Leituras | `recurring_dismissed` |
 | V7 Datas do cadastro | `created_at` e `updated_at` em `rule` e `payee` (nulos nos de antes) |
-| V8 Marca de revisão | `review_mark` (a transação e a escolhida com que saiu da fila; sem chave estrangeira, para a marca da transação juntada voltar com o desfazer da junção) |
+| V8 Marca de revisão | `review_mark` (a transação, a escolhida com que saiu da fila e se foi "Sempre para"; sem chave estrangeira, para a marca da transação juntada voltar com o desfazer da junção) |
 
 ```mermaid
 erDiagram

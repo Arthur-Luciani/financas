@@ -5,47 +5,43 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.Test;
 
-import dev.financas.ledger.domain.transaction.ClassificationSource;
-
 class ReviewMarkTest {
 
 	@Test
 	void theChosenOneDecidedWithItself() {
-		ReviewMark chosen = ReviewMark.chosen(7);
+		ReviewMark chosen = ReviewMark.chosen(7, true);
 
-		assertThat(chosen).isEqualTo(new ReviewMark(7, 7));
+		assertThat(chosen).isEqualTo(new ReviewMark(7, 7, true));
 		assertThat(chosen.isChosen()).isTrue();
 	}
 
 	@Test
 	void theOnesThatLeftAlongPointToTheChosenOne() {
-		ReviewMark along = ReviewMark.chosen(7).along(9);
+		ReviewMark along = ReviewMark.chosen(7, true).along(9);
 
-		assertThat(along).isEqualTo(new ReviewMark(9, 7));
+		assertThat(along).isEqualTo(new ReviewMark(9, 7, true));
 		assertThat(along.isChosen()).isFalse();
 	}
 
 	@Test
-	void theChosenOneDecidedByHandIsOnlyThis() {
-		assertThat(ReviewMark.chosen(7).how(ClassificationSource.MANUAL)).isEqualTo(ReviewMark.How.ONLY_THIS);
+	void theChosenOneIsOnlyThisOrAlwaysForThePayeeAsDecided() {
+		assertThat(ReviewMark.chosen(7, false).how()).isEqualTo(ReviewMark.How.ONLY_THIS);
+		assertThat(ReviewMark.chosen(7, true).how()).isEqualTo(ReviewMark.How.PAYEE);
 	}
 
 	@Test
-	void theChosenOneThatFollowsTheCadastroIsAlwaysForThePayee() {
-		assertThat(ReviewMark.chosen(7).how(ClassificationSource.AUTO)).isEqualTo(ReviewMark.How.PAYEE);
-		assertThat(ReviewMark.chosen(7).how(ClassificationSource.RULE)).isEqualTo(ReviewMark.How.PAYEE);
+	void theOnesThatLeftAlongSayIt() {
+		assertThat(ReviewMark.chosen(7, true).along(9).how()).isEqualTo(ReviewMark.How.ALONG);
 	}
 
 	@Test
-	void theOnesThatLeftAlongSayItWhateverClassifiedThem() {
-		for (ClassificationSource source : ClassificationSource.values()) {
-			assertThat(ReviewMark.chosen(7).along(9).how(source)).isEqualTo(ReviewMark.How.ALONG);
-		}
+	void onlyThisTakesNoOneAlong() {
+		assertThatThrownBy(() -> ReviewMark.chosen(7, false).along(9)).isInstanceOf(IllegalArgumentException.class);
 	}
 
 	@Test
 	void theIdsArePositive() {
-		assertThatThrownBy(() -> new ReviewMark(0, 7)).isInstanceOf(IllegalArgumentException.class);
-		assertThatThrownBy(() -> new ReviewMark(7, -1)).isInstanceOf(IllegalArgumentException.class);
+		assertThatThrownBy(() -> new ReviewMark(0, 7, true)).isInstanceOf(IllegalArgumentException.class);
+		assertThatThrownBy(() -> new ReviewMark(7, -1, true)).isInstanceOf(IllegalArgumentException.class);
 	}
 }

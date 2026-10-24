@@ -76,6 +76,46 @@ class ReviewMarkFlowTest extends ClassificationFlowTest {
 		assertThat(reviewed("2026-06")).isEmpty();
 	}
 
+	@Test
+	void alwaysForThePayeeOutOfRoutineIsStillAlwaysAndTheOthersLeaveAlong() {
+		long checking = checking("Itaú");
+		long gifts = category("Presentes");
+		long chosen = id(pix(checking, "-80.00", "2026-05-03", "Loja Encanto"));
+		long other = id(pix(checking, "-20.00", "2026-05-20", "Loja Encanto"));
+
+		review(chosen, Map.of("scope", "PAYEE", "accountId", gifts, "extraordinary", true)).ok();
+
+		List<JsonNode> may = reviewed("2026-05");
+		assertThat(may).extracting(item -> item.get("how").asString()).containsExactly("PAYEE", "ALONG");
+		assertThat(may.get(1).get("along").get("id").asLong()).isEqualTo(chosen);
+		assertThat(id(may.get(1).get("transaction"))).isEqualTo(other);
+	}
+
+	@Test
+	void theOneThatComesBackToTheQueueLosesTheMarkAndDecidingAgainMarksTheOnesThatLeaveNow() {
+		long checking = checking("Nubank");
+		long pets = category("Pets");
+		long first = id(pix(checking, "-50.00", "2026-03-03", "Aurora"));
+		long second = id(pix(checking, "-20.00", "2026-03-04", "AuroraVilanova"));
+		long aurora = api().post(Map.of("transactionId", first), "/api/payees").ok().get("payee").get("id").asLong();
+		api().post(Map.of("name", "AuroraVilanova"), "/api/payees/{id}/merge", aurora).ok();
+		review(second, Map.of("scope", "PAYEE", "accountId", pets)).ok();
+		assertThat(reviewed("2026-03")).extracting(item -> id(item.get("transaction"))).containsExactly(first, second);
+
+		// separar o nome devolve a dela à fila: ela perde a marca
+		api().post(Map.of("kind", "NAME", "value", "AURORAVILANOVA"), "/api/payees/{id}/separate", aurora).ok();
+		assertThat(queue("2026-03")).extracting(item -> id(item.get("transaction"))).containsExactly(second);
+		assertThat(reviewed("2026-03")).extracting(item -> id(item.get("transaction"))).containsExactly(first);
+
+		long third = id(pix(checking, "-30.00", "2026-03-10", "AuroraVilanova"));
+		JsonNode again = review(second, Map.of("scope", "PAYEE", "accountId", pets)).ok();
+
+		assertThat(again.get("leftTheQueue")).extracting(JsonNode::asLong).containsExactly(third);
+		List<JsonNode> march = reviewed("2026-03");
+		assertThat(march).extracting(item -> id(item.get("transaction"))).containsExactly(first, second, third);
+		assertThat(march.get(2).get("along").get("id").asLong()).isEqualTo(second);
+	}
+
 	private static long id(JsonNode transaction) {
 		return transaction.get("id").asLong();
 	}

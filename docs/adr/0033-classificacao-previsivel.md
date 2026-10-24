@@ -28,8 +28,10 @@ só restaura as fotografias. O ADR-0012 e o ADR-0017 passaram a substituídos em
 Item 4 aplicado em 2026-10-24 (#262, etapa 8): a marca mora numa tabela da Classificação (`review_mark`), um
 agregado rastreado próprio, e não na transação do Livro. Ela guarda a transação **escolhida** na decisão, e não o
 id do lote: o lote só ganha id depois de gravado, e a marca entra nele para o desfazer levá-la. A escolhida
-aponta para si mesma e as que saíram junto, para ela; é o que as agrupa. A marca não tem chave estrangeira:
-juntar apaga uma transação por fora da Classificação, e o desfazer da junção a recria com o mesmo id.
+aponta para si mesma e as que saíram junto, para ela; é o que as agrupa. Ela guarda também se a decisão foi
+"Sempre para" (o fora da rotina deixa a escolhida manual mesmo assim, então a origem não basta para dizer o
+como). A transação que volta para a fila perde a marca. A marca não tem chave estrangeira: juntar apaga uma
+transação por fora da Classificação, e o desfazer da junção a recria com o mesmo id.
 
 ## Contexto
 A revisão e a sidebar decidem a categoria de uma transação e, com "Lembrar" ou "Sempre para", ensinam o

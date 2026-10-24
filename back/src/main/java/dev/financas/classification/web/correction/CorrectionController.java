@@ -80,7 +80,7 @@ class CorrectionController {
 	 * @param payeeName o favorecido; nulo sem cadastro
 	 * @param how       como ficou: {@code ONLY_THIS} (só esta), {@code PAYEE} (sempre para o favorecido) ou
 	 *                  {@code ALONG} (saiu junto com a escolhida)
-	 * @param along     a escolhida com que ela saiu junto; nula se ela é a escolhida
+	 * @param along     a escolhida com que ela saiu junto; nula se ela é a escolhida ou não existe mais
 	 */
 	record ReviewedItem(TransactionView transaction, String name, @Nullable String payeeName, String how,
 			@Nullable Chosen along) {
@@ -124,13 +124,14 @@ class CorrectionController {
 	/** @param month {@code yyyy-MM}; ausente = todos os meses */
 	@GetMapping("/api/review")
 	ReviewMonth queue(@RequestParam(required = false) YearMonth month) {
-		List<ReviewItem> pending = review.queue(month)
+		ReviewUseCase.Month found = review.month(month);
+		List<ReviewItem> pending = found.pending()
 			.stream()
 			.map(item -> new ReviewItem(TransactionView.of(item.transaction()), item.resolution().name(),
 					item.payee(), item.statusPending(), item.remember(),
 					item.alike().stream().map(tx -> new Alike(tx.id(), tx.date())).toList()))
 			.toList();
-		List<ReviewedItem> reviewed = review.reviewed(month)
+		List<ReviewedItem> reviewed = found.reviewed()
 			.stream()
 			.map(item -> new ReviewedItem(TransactionView.of(item.transaction()), item.resolution().name(),
 					item.resolution().payeeName(), item.how().name(),

@@ -41,6 +41,10 @@ describe('a lista do mês na revisão', () => {
     expect(howText(reviewed('ALONG', { id: 1, name: 'Mercado do mês', date: '2026-08-03' }))).toBe('saiu junto com a de Mercado do mês');
   });
 
+  it('sem a escolhida (juntada a outra), diz só que saiu junto', () => {
+    expect(howText(reviewed('ALONG'))).toBe('saiu junto com outra');
+  });
+
   it('a escolhida de outro mês leva a data', () => {
     expect(howText(reviewed('ALONG', { id: 1, name: 'Mercado do mês', date: '2026-09-03' }))).toBe(
       'saiu junto com a de Mercado do mês, de 03/09',

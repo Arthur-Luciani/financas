@@ -49,10 +49,12 @@ public class JdbcReviewMarkRepository implements ReviewMarkRepository {
 	@Override
 	public void save(ReviewMark mark) {
 		jdbc.sql("""
-				INSERT INTO review_mark (transaction_id, decided_with) VALUES (:id, :decidedWith)
-				ON CONFLICT (transaction_id) DO UPDATE SET decided_with = excluded.decided_with""")
+				INSERT INTO review_mark (transaction_id, decided_with, remembered) VALUES (:id, :decidedWith, :remembered)
+				ON CONFLICT (transaction_id) DO UPDATE
+				SET decided_with = excluded.decided_with, remembered = excluded.remembered""")
 			.param("id", mark.transactionId())
 			.param("decidedWith", mark.decidedWith())
+			.param("remembered", mark.remembered() ? 1 : 0)
 			.update();
 	}
 
@@ -62,6 +64,6 @@ public class JdbcReviewMarkRepository implements ReviewMarkRepository {
 	}
 
 	private static ReviewMark map(ResultSet rs) throws SQLException {
-		return new ReviewMark(rs.getLong("transaction_id"), rs.getLong("decided_with"));
+		return new ReviewMark(rs.getLong("transaction_id"), rs.getLong("decided_with"), rs.getInt("remembered") == 1);
 	}
 }

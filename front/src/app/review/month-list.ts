@@ -24,8 +24,12 @@ export function howText(item: ReviewedItem): string {
   if (item.how === 'ONLY_THIS') {
     return 'só esta';
   }
-  if (item.how === 'PAYEE' || !item.along) {
+  if (item.how === 'PAYEE') {
     return `sempre para ${item.payeeName ?? item.name}`;
+  }
+  if (!item.along) {
+    // a escolhida não existe mais (foi juntada a outra)
+    return 'saiu junto com outra';
   }
   const otherMonth = item.along.date.slice(0, 7) !== item.transaction.date.slice(0, 7);
   return `saiu junto com a de ${item.along.name}${otherMonth ? `, de ${formatDayMonth(item.along.date)}` : ''}`;

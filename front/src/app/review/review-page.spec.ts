@@ -356,4 +356,26 @@ describe('revisão (tela)', () => {
     expect(el.querySelector('.reviewed-card')).toBeNull();
     expect(block('A revisar')[0].getAttribute('aria-current')).toBe('true');
   });
+
+  it('o Z devolve a escolhida à fila e a abre de novo quando a fila volta', async () => {
+    key('l');
+    await render();
+    row('Mercado').click();
+    classified().flush({ transaction: transaction(), resolution: null, leftTheQueue: [], batchId: 3 });
+    const one: ReviewedItem = { ...REVIEWED, transaction: transaction({ id: 1, pending: false }), how: 'ONLY_THIS' };
+    month = { pending: [item(2)], reviewed: [REVIEWED, one] };
+    await render();
+    expect(block('A revisar')[0].getAttribute('aria-current')).toBe('true');
+
+    key('z');
+    http.expectOne((r) => r.url === '/api/history/3/undo').flush({ batchId: 4 });
+    // até a fila voltar, a 1 continua em "Revisadas": o cartão não vira o da revisada
+    expect(el.querySelector('.reviewed-card')).toBeNull();
+    month = { pending: [item(1), item(2)], reviewed: [REVIEWED] };
+    await render();
+
+    expect(block('A revisar')[0].getAttribute('aria-current')).toBe('true');
+    expect(text(block('A revisar')[0])).toContain('Pessoa Exemplo');
+    expect(el.querySelector('.reviewed-card')).toBeNull();
+  });
 });

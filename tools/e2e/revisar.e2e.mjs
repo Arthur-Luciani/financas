@@ -54,7 +54,9 @@ jornada('classificar uma transação em Revisar e desfazer', async ({ page }) =>
   const resposta = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith(`/api/review/${alvo}`));
   await busca.press('Enter');
   const decisao = await (await resposta).json();
-  const sairam = 1 + decisao.leftTheQueue.length;
+  // as de outros meses saem da fila deles: aqui contam a escolhida e as deste mês
+  const doMes = new Set(fila.map((i) => i.transaction.id));
+  const sairam = 1 + decisao.leftTheQueue.filter((id) => doMes.has(id)).length;
   assert.deepEqual([...decisao.leftTheQueue].sort((a, b) => a - b), iguais, 'saíram junto as que o "Ao escolher" dizia');
 
   await page.locator('.feedback').waitFor();

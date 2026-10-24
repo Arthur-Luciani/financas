@@ -372,12 +372,17 @@ export class ReviewPage {
     this.busy.set(true);
     this.api.classify(item.transaction.id, { scope, accountId, extraordinary, title }).subscribe({
       next: (result) => {
+        // a lista e o progresso esperam a fila voltar do back (senão o progresso recuaria até lá)
         const done = new Set([item.transaction.id, ...result.leftTheQueue]);
-        this.queue.update((q) => q.filter((i) => !done.has(i.transaction.id)));
         this.history.update((h) => [...h, { batchId: result.batchId, transactionId: item.transaction.id }]);
         this.feedback.set(this.describe(item, name, accountId, scope, extraordinary, result));
         this.resetOptions();
-        this.selectedId.set(nextPending(this.queue(), item.transaction));
+        this.selectedId.set(
+          nextPending(
+            this.queue().filter((i) => !done.has(i.transaction.id)),
+            item.transaction,
+          ),
+        );
         this.busy.set(false);
         this.overview.refresh();
         // as iguais (`alike`) das outras mudaram: a fila volta do back, sem zerar o progresso
@@ -406,11 +411,9 @@ export class ReviewPage {
         this.history.update((h) => h.slice(0, -1));
         this.feedback.set(null);
         this.resetOptions();
-        if (last.transactionId !== null) {
-          this.selectedId.set(last.transactionId);
-        }
         this.overview.refresh();
-        this.load(month, false);
+        // a escolhida volta a ser a da vez quando a fila voltar (antes, ela ainda está em "Revisadas")
+        this.load(month, false, last.transactionId);
       },
       error: (e) => {
         this.busy.set(false);
@@ -463,9 +466,10 @@ export class ReviewPage {
   /**
    * O progresso ("2 de 7 revisados") sai das revisadas do back, então fica salvo ao sair.
    *
-   * @param fresh true ao entrar no mês (zera o desfazer e a escolha); false ao recarregar depois de decidir
+   * @param fresh  true ao entrar no mês (zera o desfazer e a escolha); false ao recarregar depois de decidir
+   * @param select a transação a abrir quando a fila voltar
    */
-  private load(month: string, fresh = true): void {
+  private load(month: string, fresh = true, select: number | null = null): void {
     if (fresh) {
       this.loading.set(true);
       this.history.set([]);
@@ -481,6 +485,9 @@ export class ReviewPage {
         }
         this.queue.set(m.pending);
         this.reviewed.set(m.reviewed);
+        if (select !== null) {
+          this.selectedId.set(select);
+        }
         this.loading.set(false);
         this.busy.set(false);
       },
