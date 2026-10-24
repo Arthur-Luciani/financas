@@ -97,8 +97,7 @@ export class CategoryPicker {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   /** No `inline`: o foco está no seletor (na busca ou no rodapé de criar), e a lista suspensa aparece. */
-  private readonly focused = signal(false);
-  protected readonly listOpen = computed(() => this.focused());
+  protected readonly focused = signal(false);
   /** o id da lista, para o `aria-controls` da busca */
   protected readonly listId = `category-list-${++lists}`;
 
@@ -329,8 +328,23 @@ export class CategoryPicker {
   }
 
   protected focusIn(): void {
+    if (!this.focused()) {
+      // o erro de uma criação que falhou não fica no lugar dos links de criar
+      this.error.set(null);
+    }
     this.focused.set(true);
   }
+
+  /** O id da linha no `inline`, para o `aria-activedescendant` da busca. */
+  protected rowId(r: Row): string {
+    return `${this.listId}-${r.key}`;
+  }
+
+  /** A linha marcada, que o leitor de tela anuncia enquanto o foco fica na busca. */
+  protected readonly activeRowId = computed(() => {
+    const r = this.rows().find((x) => x.active);
+    return this.inline() && this.focused() && r ? this.rowId(r) : null;
+  });
 
   /** O foco saiu do seletor (não só da busca para o rodapé): a lista fecha e o alvo dela sai. */
   protected focusOut(e: FocusEvent): void {
@@ -348,8 +362,6 @@ export class CategoryPicker {
 
   protected setQuery(text: string): void {
     this.query.set(text);
-    // digitar abre a lista suspensa
-    if (this.inline() && text) this.focused.set(true);
     this.active.set(0);
     // a lista muda embaixo do mouse: a linha que ele apontava sai
     this.pointed = null;

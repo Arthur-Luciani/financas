@@ -74,6 +74,7 @@ describe('revisão (tela)', () => {
   }
 
   async function type(text: string): Promise<void> {
+    search().focus();
     search().value = text;
     search().dispatchEvent(new Event('input'));
     await render();
@@ -237,6 +238,7 @@ describe('revisão (tela)', () => {
     expect(text(listbox()!.querySelector('.list-title'))).toBe('Categorias');
     expect([...listbox()!.querySelectorAll('.row .kbd')].map(text).filter(Boolean)).toEqual(['↵']);
     expect(search().getAttribute('aria-expanded')).toBe('true');
+    expect(search().getAttribute('aria-activedescendant')).toBe(listbox()!.querySelector('[aria-selected="true"]')?.id);
     expect(listbox()!.querySelector('[role="listbox"] [role="option"][aria-selected="true"]')?.classList).toContain('active');
 
     search().blur();

@@ -29,6 +29,9 @@
 }
 
 .top-title {
+  margin: 0;
+  font-family: inherit;
+  font-size: var(--text-lg);
   font-weight: 600;
 }
 
@@ -307,7 +310,8 @@
   position: fixed;
   left: 50%;
   bottom: 20px;
-  z-index: 7;
+  /* embaixo da lista suspensa da busca, que é o que a pessoa está usando */
+  z-index: 4;
   transform: translateX(-50%);
   width: calc(100% - 48px);
   max-width: 760px;

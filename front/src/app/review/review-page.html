@@ -1,7 +1,7 @@
 <div class="topbar">
   <div class="topbar-inner">
     <button class="back link-btn muted" (click)="back()">← {{ backLabel() }} <kbd>Esc</kbd></button>
-    <span class="top-title">Revisar {{ monthLabel() }}</span>
+    <h1 class="top-title">Revisar {{ monthLabel() }}</h1>
     <div class="spacer"></div>
     <app-privacy-toggle />
     @if (total() > 0) {

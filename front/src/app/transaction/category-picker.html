@@ -31,8 +31,9 @@
       [placeholder]="inline() ? placeholder() : 'Buscar ou criar'"
       aria-label="Buscar ou criar categoria"
       [attr.role]="inline() ? 'combobox' : null"
-      [attr.aria-expanded]="inline() ? listOpen() : null"
+      [attr.aria-expanded]="inline() ? focused() : null"
       [attr.aria-controls]="inline() ? listId : null"
+      [attr.aria-activedescendant]="activeRowId()"
       [attr.aria-autocomplete]="inline() ? 'list' : null"
       [value]="query()"
       (input)="setQuery($any($event.target).value)"
@@ -46,7 +47,7 @@
   </div>
   @if (!inline()) {
   <ng-container [ngTemplateOutlet]="listAndFoot" />
-  } @else if (listOpen()) {
+  } @else if (focused()) {
   <div class="drop" (mousedown)="keepFocus($event)">
     <div class="list-title section-title">{{ listTitle() }}</div>
     <ng-container [ngTemplateOutlet]="listAndFoot" />
@@ -74,6 +75,7 @@
       [class.active]="r.active"
       [attr.data-selected]="r.selected"
       [attr.data-active]="r.active"
+      [attr.id]="inline() ? rowId(r) : null"
       [attr.role]="inline() ? (r.heading ? 'presentation' : 'option') : null"
       [attr.aria-selected]="inline() && !r.heading ? r.active : null"
       [attr.tabindex]="inline() ? -1 : null"
