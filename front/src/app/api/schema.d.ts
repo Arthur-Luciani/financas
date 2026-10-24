@@ -260,6 +260,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/review/{id}/edit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["edit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/review/{id}/edit/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["previewEdit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/recurring/restore": {
         parameters: {
             query?: never;
@@ -497,7 +529,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch: operations["edit"];
+        patch: operations["edit_1"];
         trace?: never;
     };
     "/api/accounts/{id}": {
@@ -1120,6 +1152,31 @@ export interface components {
             leftTheQueue: number[];
             batchId: number | null;
         };
+        "dev.financas.classification.web.correction.ReviewEditRequest": {
+            accountId: number | null;
+            remember: boolean | null;
+        };
+        "dev.financas.classification.web.correction.CorrectionController.ReviewEditResponse": {
+            transaction: components["schemas"]["dev.financas.ledger.web.transaction.TransactionView"];
+            resolution: components["schemas"]["dev.financas.classification.web.correction.CorrectionController.ResolutionView"];
+            along: number[];
+            leftTheQueue: number[];
+            batchId: number | null;
+        };
+        "dev.financas.classification.web.correction.CorrectionController.Alike": {
+            /** Format: int64 */
+            id: number;
+            /** Format: date */
+            date: string;
+        };
+        "dev.financas.classification.web.correction.CorrectionController.ReviewEditPreview": {
+            along: components["schemas"]["dev.financas.classification.web.correction.CorrectionController.Alike"][];
+            staying: components["schemas"]["dev.financas.classification.web.correction.CorrectionController.Alike"][];
+            pending: components["schemas"]["dev.financas.classification.web.correction.CorrectionController.Alike"][];
+            payeeName: string | null;
+            defaultBefore: number | null;
+            defaultAfter: number | null;
+        };
         "dev.financas.insights.web.recurring.RecurringController.GroupRequest": {
             groupKey: string | null;
         };
@@ -1365,12 +1422,6 @@ export interface components {
             /** Format: int32 */
             reach: number;
         };
-        "dev.financas.classification.web.correction.CorrectionController.Alike": {
-            /** Format: int64 */
-            id: number;
-            /** Format: date */
-            date: string;
-        };
         "dev.financas.classification.web.correction.CorrectionController.Chosen": {
             /** Format: int64 */
             id: number;
@@ -1394,6 +1445,7 @@ export interface components {
             transaction: components["schemas"]["dev.financas.ledger.web.transaction.TransactionView"];
             name: string;
             payeeName: string | null;
+            remember: boolean;
             how: string;
             along: components["schemas"]["dev.financas.classification.web.correction.CorrectionController.Chosen"] | null;
         };
@@ -2117,6 +2169,58 @@ export interface operations {
             };
         };
     };
+    edit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["dev.financas.classification.web.correction.ReviewEditRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["dev.financas.classification.web.correction.CorrectionController.ReviewEditResponse"];
+                };
+            };
+        };
+    };
+    previewEdit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["dev.financas.classification.web.correction.ReviewEditRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["dev.financas.classification.web.correction.CorrectionController.ReviewEditPreview"];
+                };
+            };
+        };
+    };
     restore: {
         parameters: {
             query?: never;
@@ -2576,7 +2680,7 @@ export interface operations {
             };
         };
     };
-    edit: {
+    edit_1: {
         parameters: {
             query?: never;
             header?: never;

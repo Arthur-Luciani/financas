@@ -13,6 +13,9 @@ import {
   PayeeIdentifierKind,
   Preview,
   Resolution,
+  ReviewEdit,
+  ReviewEditPreview,
+  ReviewEditResult,
   ReviewMonth,
   ReviewResult,
   Rule,
@@ -47,6 +50,16 @@ export class ClassificationApi {
   /** Classifica na revisão (a correção leva a conta). */
   classify(transactionId: number, correction: Correction): Observable<ReviewResult> {
     return this.http.post<ReviewResult>(`/api/review/${transactionId}`, correction);
+  }
+
+  /** O que mudar uma revisada faria (ADR-0033, item 5), sem gravar. */
+  previewReviewEdit(transactionId: number, edit: ReviewEdit): Observable<ReviewEditPreview> {
+    return this.http.post<ReviewEditPreview>(`/api/review/${transactionId}/edit/preview`, edit);
+  }
+
+  /** Muda uma revisada na própria revisão, num lote novo. */
+  editReview(transactionId: number, edit: ReviewEdit): Observable<ReviewEditResult> {
+    return this.http.post<ReviewEditResult>(`/api/review/${transactionId}/edit`, edit);
   }
 
   payees(): Observable<PayeeEntry[]> {

@@ -494,7 +494,45 @@ Issue [#262](https://github.com/Arthur-Luciani/financas/issues/262), item 9 da p
 
 ### Handoff
 
-_A preencher no PR da etapa._
+- **Feito:** `POST /api/review/{id}/edit` e `/edit/preview` (`ReviewEditRequest {accountId, remember}`;
+  `ReviewEditPreview {along, staying, pending, payeeName, defaultBefore, defaultAfter}`; `ReviewEditResponse`
+  com `along` e `leftTheQueue`). `ReviewUseCase.edit` abre um lote `REVIEW` novo; a prévia (`previewEdit`) e a
+  mudança saem do mesmo `EditPlan`. "O mesmo lote de revisão" é o grupo da marca (`ReviewMark.sameDecision`, a
+  mesma escolhida). Com "Sempre para": a correção em `PAYEE` com o grupo no `adopt` (vão as que seguem o
+  cadastro e que a conta padrão decide, `Classifier.reachesDefault`, agora público para qualquer transação),
+  o cadastro reaplicado nas pendentes, e `ReviewMark.edited` faz desta a escolhida, com o grupo inteiro (as que
+  foram e as que ficaram) e as pendentes que saíram apontando para ela; a revisada que uma regra pega só muda
+  com "Só esta". Com "Só esta": `ONLY_THIS` e, se a decisão era "Sempre para" e a conta padrão do favorecido
+  ainda é a desta, ele a perde; as do grupo ficam com a marca que tinham. O
+  fora da rotina desta é mantido. `ReviewedItem` ganhou `remember`, e o `payeeName` dele passou a ser o do
+  `ReviewItem` (cadastrado ou como o banco informa). Na tela, o cartão da revisada tem "Para onde foi?" (a
+  atual ou a nova, com "era …"), o seletor `inline` (escolher não grava), o Lembrar como estava (`L`), o
+  quadro "Ao salvar:" pela prévia (`review/edit.ts`: `editLines`, `editNotice`) e "Salvar alteração" (`↵`),
+  que segue para a próxima pendente; "Corrigir na transação…" continua, e `Esc` volta às pendentes. Testes:
+  `ReviewMarkTest`, `ReviewEditFlowTest` (os fluxos do "Pronto quando", a prévia igual à resposta, a "saiu
+  junto" vira a escolhida, o fora da rotina fica, a recusa da pendente e da não revisada, o desfazer),
+  `UndoPropertyTest` com a mudança entre os passos, `edit.spec.ts`, `review-page.spec.ts`; jornadas
+  `revisar.e2e.mjs` (a mudança faz o que a prévia dizia e o desfazer volta) e `acessibilidade.e2e.mjs` (o
+  cartão de mudar sem violação grave). Contrato e `schema.d.ts` regenerados; `docs/dominio.md`, README,
+  ADR-0033 (Status, item 5) e Cofre — Fundamentos (Comportamentos › Revisar) atualizados.
+- **Decisões (na sessão):** o cartão de mudar tem só a categoria e o Lembrar, como no desenho (o nome e o
+  resto ficam na sidebar), e mantém o fora da rotina desta. A revisada mudada vira a escolhida (também a que
+  "saiu junto"): o como dela passa a ser o da mudança. Com "Só esta", as do grupo continuam "saiu junto com a
+  de …" (é verdade sobre como saíram) e, se a revisada volta a "Sempre para", o grupo vai junto de novo. O
+  "sou eu" não perde a conta com "Só esta" (ela não é uma categoria padrão). O grupo sai do `findAll` das
+  marcas, sem um método novo no repositório (poucas linhas, um usuário).
+- **Pegadinhas:** a prévia e a mudança têm de usar o mesmo critério das que vão junto (o do `adopt` em
+  `PAYEE`: seguem o cadastro e são do favorecido); a manual do grupo (o "Sempre para" com fora da rotina)
+  fica e aparece em `staying`. As do grupo voltam ordenadas pelo id, como o `leftTheQueue`. O banco-modelo dos
+  testes de fluxo é por classe: categorias e favorecidos com nomes únicos por teste.
+- **Pendências:** o bundle inicial passava do aviso de 550 kB com o cartão novo (553,8 kB; a `main` estava
+  em 544,7 kB) → resolvida aqui (a Revisar passou a ser carregada sob demanda, como Tendências e Regras:
+  517,5 kB). Do `/code-review`: o `↵` do cartão salvava em vez de acionar o botão com foco, as do grupo que uma
+  regra pega entravam como "vão junto" sem ir, mudar uma "saiu junto" partia o grupo (as que ficavam apontavam
+  para a escolhida antiga), "Só esta" tirava uma conta padrão dada depois por outra decisão, a mudança lia o
+  Livro mais vezes que o preciso, a prévia era pedida de novo a cada recarga da lista e um ramo morto no
+  `edit.ts` → resolvidas aqui. As marcas do grupo pelo `findAll` em vez de uma consulta pela escolhida →
+  descartada (a tabela tem uma linha por revisada; um usuário).
 
 ## 10. Palpite
 

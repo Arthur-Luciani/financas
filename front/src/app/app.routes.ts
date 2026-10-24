@@ -4,7 +4,6 @@ import { RedirectFunction, Router, Routes, UrlMatcher, UrlTree } from '@angular/
 import { CategoriesPage } from './category/categories-page';
 import { AccountPage } from './account/account-page';
 import { RecurringPage } from './recurring/recurring-page';
-import { ReviewPage } from './review/review-page';
 import type { SystemSection } from './system/system-page';
 import { MonthPage } from './transaction/month-page';
 import { TransactionsPage } from './transaction/transactions-page';
@@ -52,8 +51,8 @@ export const routes: Routes = [
   // sem :period, a janela termina no último mês fechado com dado (R5); carregada sob demanda
   { matcher: withPeriod('tendencias'), loadComponent: () => import('./trend/trends-page').then((m) => m.TrendsPage), title: 'Tendências' },
   // sem :period, a revisão vai para o primeiro mês pendente
-  { path: 'revisar', component: ReviewPage, title: 'Revisar' },
-  { path: 'revisar/:period', component: ReviewPage, title: 'Revisar' },
+  { path: 'revisar', loadComponent: () => import('./review/review-page').then((m) => m.ReviewPage), title: 'Revisar' },
+  { path: 'revisar/:period', loadComponent: () => import('./review/review-page').then((m) => m.ReviewPage), title: 'Revisar' },
   // sem :accountId, a primeira conta acompanhada
   { path: 'inicio', component: AccountPage, title: 'Início' },
   { path: 'inicio/:accountId', component: AccountPage, title: 'Início' },
