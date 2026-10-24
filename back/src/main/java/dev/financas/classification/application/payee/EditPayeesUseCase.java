@@ -3,8 +3,6 @@ package dev.financas.classification.application.payee;
 import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
-import java.util.TreeSet;
 
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -191,20 +189,11 @@ public class EditPayeesUseCase {
 	 * @throws IllegalArgumentException se a transação não tem contraparte
 	 */
 	public Payee ensureFor(Transaction tx) {
-		Payees all = payees.payees();
 		ReportedCounterparty reported = tx.facts().getFirst().counterparty();
-		Optional<Payee> existing = all.resolve(reported);
-		if (existing.isPresent()) {
-			return existing.get();
-		}
-		List<PayeeIdentifier> free = PayeeIdentifier.of(reported)
-			.stream()
-			.filter(identifier -> all.owner(identifier).isEmpty())
-			.toList();
-		if (free.isEmpty()) {
-			throw new IllegalArgumentException("Esta transação não tem contraparte para virar favorecido");
-		}
-		return payees.save(new Payee(null, new TreeSet<>(free), standardized(reported.name()), null, false));
+		Payee payee = payees.payees()
+			.resolveOrDraft(reported)
+			.orElseThrow(() -> new IllegalArgumentException("Esta transação não tem contraparte para virar favorecido"));
+		return payee.id() != null ? payee : payees.save(payee.withNickname(standardized(reported.name())));
 	}
 
 	/**

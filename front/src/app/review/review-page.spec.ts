@@ -260,4 +260,22 @@ describe('revisão (tela)', () => {
     expect(effect()).toContain('· | Na próxima de Pessoa Exemplo, eu pergunto de novo.');
     expect(effect()).toContain('· | As outras pendentes de Pessoa Exemplo continuam na fila.');
   });
+
+  it('o clique que tira o foco da busca não apaga o alvo sob o mouse', async () => {
+    search().focus();
+    row('Cinema').dispatchEvent(new MouseEvent('mouseenter'));
+    search().blur();
+    await render();
+
+    expect(el.querySelector('.effect-head b')?.textContent).toMatch(/Cinema:$/);
+  });
+
+  it('depois de decidir, a fila volta do back (as iguais das outras mudaram)', async () => {
+    key('l');
+    await render();
+    row('Mercado').click();
+    classified().flush({ transaction: transaction(), resolution: null, leftTheQueue: [], batchId: 3 });
+
+    expect(http.match((r) => r.method === 'GET' && r.url === '/api/review').length).toBe(1);
+  });
 });

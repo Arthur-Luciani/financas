@@ -80,6 +80,8 @@ export class CategoryPicker {
   protected readonly creating = signal<'cat' | 'sub' | null>(null);
   protected readonly newName = signal('');
   protected readonly error = signal<string | null>(null);
+  /** a linha sob o mouse (o alvo do `targetChange`) */
+  private pointed: Row | null = null;
   /** uma criação em andamento: o segundo ↵ ou clique não cria de novo */
   private saving = false;
 
@@ -303,17 +305,26 @@ export class CategoryPicker {
   protected setQuery(text: string): void {
     this.query.set(text);
     this.active.set(0);
+    // a lista muda embaixo do mouse: a linha que ele apontava sai
+    this.pointed = null;
     this.emitActive();
   }
 
   /** A linha sob o mouse vira o alvo; fora da lista, volta a marcada (com o foco na busca) ou nada. */
   protected hover(row: Row | null): void {
-    if (row) this.targetChange.emit(row.accountId);
-    else this.emitActive();
+    this.pointed = row;
+    this.emitActive();
   }
 
-  /** O alvo é a linha marcada, se a busca tem o foco; senão nenhum. */
+  /**
+   * O alvo: a linha sob o mouse; senão a marcada, se a busca tem o foco; senão nenhum. O mousedown que
+   * começa um clique tira o foco da busca, mas a linha sob o mouse continua o alvo.
+   */
   protected emitActive(): void {
+    if (this.pointed) {
+      this.targetChange.emit(this.pointed.accountId);
+      return;
+    }
     const focused = this.search()?.nativeElement === document.activeElement;
     this.targetChange.emit(focused ? (this.rows().find((r) => r.active)?.accountId ?? null) : null);
   }

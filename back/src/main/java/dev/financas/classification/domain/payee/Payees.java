@@ -62,11 +62,10 @@ public final class Payees {
 		if (existing.isPresent()) {
 			return existing;
 		}
-		List<PayeeIdentifier> free = PayeeIdentifier.of(reported)
-			.stream()
-			.filter(identifier -> !byIdentifier.containsKey(identifier))
-			.toList();
-		return free.isEmpty() ? Optional.empty() : Optional.of(new Payee(null, new TreeSet<>(free), null, null, false));
+		// nenhum identificador dela tem dono: o rascunho fica com todos
+		List<PayeeIdentifier> identifiers = PayeeIdentifier.of(reported);
+		return identifiers.isEmpty() ? Optional.empty()
+				: Optional.of(new Payee(null, new TreeSet<>(identifiers), null, null, false));
 	}
 
 	/** O favorecido que tem o identificador. */

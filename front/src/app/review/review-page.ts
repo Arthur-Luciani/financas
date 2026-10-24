@@ -335,6 +335,11 @@ export class ReviewPage {
         this.resetOptions();
         this.busy.set(false);
         this.overview.refresh();
+        // as iguais (`alike`) das outras mudaram: a fila volta do back, sem zerar o progresso
+        const month = this.month();
+        if (month) {
+          this.load(month, false);
+        }
       },
       error: (e) => {
         this.busy.set(false);

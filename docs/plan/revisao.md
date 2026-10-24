@@ -412,6 +412,12 @@ Issue [#262](https://github.com/Arthur-Luciani/financas/issues/262), item 5 da p
   decisão deixa. O seletor exclui as contas da transação atual e as arquivadas, então o caso é raro. O
   `targetChange` só fala da linha marcada com o foco na busca (no `inline`, sem o foco a marcada nem aparece).
 - **Pendências:** o "vêm em a categoria escolhida" do desenho → resolvida aqui ("vêm na categoria escolhida").
+  Do `/code-review`: o `alike` das outras ficava velho depois de uma decisão (a tela só tirava as que saíram)
+  → resolvida aqui (a fila volta do back depois de decidir); o mousedown num item tirava o foco da busca e
+  apagava o alvo → resolvida aqui (o seletor lembra a linha sob o mouse); o `ensureFor` repetia o rascunho do
+  favorecido e o `resolveOrDraft` tinha um filtro sem efeito → resolvidas aqui (o `ensureFor` usa o
+  `resolveOrDraft`); um classificador novo por favorecido na fila → resolvida aqui (só para o rascunho). A
+  conta escolhida que não serviria para a outra pendente → descartada (a pegadinha acima; caso raro).
 
 ## 8. Marca de revisão e a lista do mês em dois blocos
 

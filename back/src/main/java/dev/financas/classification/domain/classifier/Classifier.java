@@ -194,7 +194,8 @@ public final class Classifier {
 	 * fato, ou encerrada antes da data dela).
 	 */
 	public List<Transaction> reachedByDefault(Payee payee, Collection<Transaction> transactions) {
-		Classifier with = withPayees(payees.with(payee));
+		// cadastrado, ele já está aqui; o rascunho entra numa cópia
+		Classifier with = payee.id() != null && payees.byId(payee.id()).isPresent() ? this : withPayees(payees.with(payee));
 		return transactions.stream().filter(Transaction::isPending).filter(tx -> with.reachesDefault(tx, payee)).toList();
 	}
 
