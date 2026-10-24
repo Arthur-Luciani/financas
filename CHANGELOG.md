@@ -1,5 +1,26 @@
 # Changelog
 
+## [1.9.0](https://github.com/Arthur-Luciani/financas/compare/v1.8.0...v1.9.0) (2026-10-24)
+
+
+### Features
+
+* **classificação:** a prévia separa as já classificadas e Regras mostram desde quando valem ([#274](https://github.com/Arthur-Luciani/financas/issues/274)) ([3d34c15](https://github.com/Arthur-Luciani/financas/commit/3d34c15fa97851e17d797c7405d130d03108e731))
+* **classificação:** o cadastro não reclassifica o já classificado ([#273](https://github.com/Arthur-Luciani/financas/issues/273)) ([96b99d2](https://github.com/Arthur-Luciani/financas/commit/96b99d29a8ead7e841e2869dfe13489a8b7864ed)), closes [#259](https://github.com/Arthur-Luciani/financas/issues/259) [#262](https://github.com/Arthur-Luciani/financas/issues/262)
+* **classificação:** sem favorecido genérico ([#271](https://github.com/Arthur-Luciani/financas/issues/271)) ([d776601](https://github.com/Arthur-Luciani/financas/commit/d776601460db278bb32f1da7e09dbbcdecfbc5bd)), closes [#257](https://github.com/Arthur-Luciani/financas/issues/257) [#262](https://github.com/Arthur-Luciani/financas/issues/262)
+* **revisão:** "Ao escolher" mostra o efeito antes do clique ([#276](https://github.com/Arthur-Luciani/financas/issues/276)) ([d86f914](https://github.com/Arthur-Luciani/financas/commit/d86f91481555773f8d723a60209d1ce21d6aa3d8))
+* **revisão:** a tela Revisar como o desenho aprovado ([#281](https://github.com/Arthur-Luciani/financas/issues/281)) ([4cdc251](https://github.com/Arthur-Luciani/financas/commit/4cdc251ee93736f5babbca481eec8c5db92f7148))
+* **revisão:** escolha da categoria num passo só, pela busca ([#270](https://github.com/Arthur-Luciani/financas/issues/270)) ([fae5a06](https://github.com/Arthur-Luciani/financas/commit/fae5a06e81cc44597b9f61820b1458a78c98501c)), closes [#262](https://github.com/Arthur-Luciani/financas/issues/262)
+* **revisão:** marca de revisão e a lista do mês em dois blocos ([#277](https://github.com/Arthur-Luciani/financas/issues/277)) ([b96012b](https://github.com/Arthur-Luciani/financas/commit/b96012bba0e9e1db84a106e7f24f6adbcf34f230))
+* **revisão:** mudar uma revisada na própria revisão ([#278](https://github.com/Arthur-Luciani/financas/issues/278)) ([4f97cd8](https://github.com/Arthur-Luciani/financas/commit/4f97cd8914de3310d29cd96cb3a06e91d2bac21c))
+* **revisão:** o nome é desta transação e o Lembrar só lembra a categoria ([#272](https://github.com/Arthur-Luciani/financas/issues/272)) ([ad250ac](https://github.com/Arthur-Luciani/financas/commit/ad250ac1104c11ac4c73b50b0c1933c4ebb3a9a3)), closes [#262](https://github.com/Arthur-Luciani/financas/issues/262)
+* **revisão:** palpite na revisão ([#279](https://github.com/Arthur-Luciani/financas/issues/279)) ([964ccc3](https://github.com/Arthur-Luciani/financas/commit/964ccc352b49b4b11eefd0cc42cbb88c813cf2b8))
+
+
+### Bug Fixes
+
+* **revisão:** fora da rotina com "Lembrar" grava o favorecido e marca só esta ([#265](https://github.com/Arthur-Luciani/financas/issues/265)) ([841a349](https://github.com/Arthur-Luciani/financas/commit/841a34928abc8001c5d7a1cda2c6a41c07e2ba59))
+
 ## [1.8.0](https://github.com/Arthur-Luciani/financas/compare/v1.7.0...v1.8.0) (2026-10-23)
 
 
