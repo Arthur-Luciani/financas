@@ -125,22 +125,26 @@ export class RuleEditor {
   protected countText(p: Preview): string {
     const n = p.changes.length;
     if (n === 0) {
-      // as já classificadas que mudariam não estão "assim": ficam, e a nota as conta à parte
-      const same = p.matchCount - p.classified.length;
-      if (same <= 0) {
-        return p.classified.length > 0 ? 'Nada muda agora' : 'Não pega nenhuma transação hoje';
+      // as já classificadas que mudariam ficam (a nota as conta à parte): "já estão assim" não vale
+      if (p.classified.length > 0) {
+        return 'Nada muda agora';
       }
-      return same === 1 ? 'Nada muda: a transação que ela pega já está assim' : `Nada muda: as ${same} que ela pega já estão assim`;
+      if (p.matchCount === 0) {
+        return 'Não pega nenhuma transação hoje';
+      }
+      return p.matchCount === 1
+        ? 'Nada muda: a transação que ela pega já está assim'
+        : `Nada muda: as ${p.matchCount} que ela pega já estão assim`;
     }
     return n === 1 ? 'Muda 1 transação' : `Muda ${n} transações`;
   }
 
-  /** A confirmação de excluir: o que muda (o nome que ela dava) e as que ela classificou, que ficam. */
+  /** A confirmação de excluir: o que muda (o nome que ela dava) e as já classificadas, que ficam. */
   protected deleteText(p: Preview): string {
     const n = p.changes.length;
     const changes = n === 0 ? 'não muda nenhuma transação' : n === 1 ? 'muda 1 transação' : `muda ${n} transações`;
     const k = p.classified.length;
-    const stay = k === 1 ? 'a que ela classificou fica onde está' : `as ${k} que ela classificou ficam onde estão`;
+    const stay = k === 1 ? 'a já classificada que mudaria fica onde está' : `as ${k} já classificadas que mudariam ficam onde estão`;
     return k === 0 ? `Excluir ${changes}.` : `Excluir ${changes}${n === 0 ? ':' : ';'} ${stay}.`;
   }
 

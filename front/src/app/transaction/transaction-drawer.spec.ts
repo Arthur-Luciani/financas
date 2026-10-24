@@ -338,6 +338,18 @@ describe('sidebar de correção (tela)', () => {
     expect([...el.querySelectorAll('.then')][1].textContent?.replace(/\s+/g, '')).toBe('Categoria→Lazer');
   });
 
+  it('sem favorecido cadastrado, não há padrão para comparar: sem aviso', async () => {
+    resolution = { ...RESOLUTION, transactionId: 3 };
+    opened = { source: 'RULE', pending: false, entries: [fact(), counter(LAZER.id)] };
+    TestBed.inject(TransactionDrawerStore).close();
+    await render();
+    TestBed.inject(TransactionDrawerStore).open(3);
+    await render();
+
+    expect(button('Sempre para Pessoa Exemplo').classList).toContain('on');
+    expect(el.querySelector('.stale')).toBeNull();
+  });
+
   it('a que segue a categoria padrão de hoje não tem aviso', async () => {
     resolution = { ...RESOLUTION, transactionId: 3, payeeId: 7, payeeDefaultAccountId: LAZER.id };
     opened = { source: 'RULE', pending: false, entries: [fact(), counter(LAZER.id)] };

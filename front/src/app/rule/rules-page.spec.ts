@@ -272,11 +272,11 @@ describe('tela Regras', () => {
     fixture.detectChanges();
 
     const text = el.querySelector('.preview')?.textContent?.replace(/\s+/g, ' ');
-    expect(text).toContain('Nada muda: a transação que ela pega já está assim');
+    expect(text).toContain('Nada muda agora');
     expect(text).toContain('2 já classificadas mudariam e ficam como estão (para aplicar também, use a sidebar da transação).');
   });
 
-  it('excluir diz que as que ela classificou ficam onde estão', async () => {
+  it('excluir diz que as já classificadas ficam onde estão', async () => {
     el.querySelector<HTMLButtonElement>('.what')!.click();
     await render();
     [...el.querySelectorAll<HTMLButtonElement>('.editor button')].find((b) => b.textContent?.includes('Excluir…'))!.click();
@@ -285,7 +285,7 @@ describe('tela Regras', () => {
     fixture.detectChanges();
 
     const text = el.querySelector('.delete-confirm')?.textContent?.replace(/\s+/g, ' ');
-    expect(text).toContain('Excluir não muda nenhuma transação: as 3 que ela classificou ficam onde estão.');
+    expect(text).toContain('Excluir não muda nenhuma transação: as 3 já classificadas que mudariam ficam onde estão.');
     expect(text).not.toContain('revisão');
   });
 });

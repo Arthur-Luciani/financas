@@ -320,11 +320,9 @@ describe('sidebar de correção', () => {
       expect(effectText(preview([1], 3, [5, 6]), 1, [5, 6])).toBe('Muda também 2 já importadas');
     });
 
-    it('"já estão assim" não conta as já classificadas que mudariam', () => {
+    it('com já classificadas que mudariam, não diz que as que ela pega "já estão assim"', () => {
       expect(effectText(preview([], 2, [5, 6]), 1, [])).toBe('Nada muda agora · 2 já classificadas ficam como estão');
-      expect(effectText(preview([], 5, [5, 6]), 1, [])).toBe(
-        'Nada muda: as 3 que ela pega já estão assim · 2 já classificadas ficam como estão',
-      );
+      expect(effectText(preview([], 1, [5, 6]), 1, [])).toBe('Nada muda agora · 2 já classificadas ficam como estão');
     });
 
     it('sem a prévia ainda, calculando', () => {

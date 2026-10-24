@@ -145,13 +145,20 @@ export function followsRule(s: Subject): boolean {
 
 /**
  * A transação seguiu o cadastro e ficou numa categoria que ele não dá mais (a padrão do favorecido ou a
- * regra mudou depois; ADR-0033, item 3): a conta dela e a padrão de hoje (null sem padrão). Null se ela
- * está como o cadastro de hoje diz, ou se segue uma regra.
+ * regra mudou depois; ADR-0033, item 3): a conta dela e a padrão de hoje do favorecido (null sem padrão).
+ * Null se ela está na padrão de hoje, se segue uma regra ou se não tem favorecido cadastrado.
  */
 export function staleDefault(s: Subject): { account: number; today: number | null } | null {
   const account = counterAccountId(s.transaction);
   const today = s.resolution.payeeDefaultAccountId;
-  if (s.transaction.source !== 'RULE' || s.rule || s.resolution.followedRuleId !== null || account === null || account === today) {
+  if (
+    s.transaction.source !== 'RULE' ||
+    s.rule ||
+    s.resolution.followedRuleId !== null ||
+    s.resolution.payeeId === null ||
+    account === null ||
+    account === today
+  ) {
     return null;
   }
   return { account, today };
@@ -586,12 +593,16 @@ export function effectText(
   if (self) {
     return 'Muda só esta' + stays;
   }
-  // a regra pega transações que já estão como ela diz (as já classificadas que mudariam não estão)
-  const same = preview.matchCount - preview.classified.length;
-  if (same <= 0) {
-    return stay > 0 ? 'Nada muda agora' + stays : 'Não muda nenhuma transação';
+  // com já classificadas que mudariam, "as que ela pega já estão assim" não vale (nem toda a prévia casa a regra)
+  if (stay > 0) {
+    return 'Nada muda agora' + stays;
   }
-  return (same === 1 ? 'Nada muda: a transação que ela pega já está assim' : `Nada muda: as ${same} que ela pega já estão assim`) + stays;
+  if (preview.matchCount === 0) {
+    return 'Não muda nenhuma transação';
+  }
+  return preview.matchCount === 1
+    ? 'Nada muda: a transação que ela pega já está assim'
+    : `Nada muda: as ${preview.matchCount} que ela pega já estão assim`;
 }
 
 /** As condições de uma regra (a da sidebar ou uma gravada), sem o favorecido. */

@@ -250,15 +250,21 @@ export interface Stamped {
   updatedAt: string | null;
 }
 
-/** "desde 23/10/26 · mudou em 24/10/26"; a mudança no mesmo dia da criação não conta; "" sem datas. */
-export function stampText(s: Stamped): string {
+/** As duas datas do dia; a mudança no mesmo dia da criação não conta. */
+function stampDays(s: Stamped): { created: string | null; changed: string | null } {
   const created = s.createdAt === null ? null : formatDate(s.createdAt);
   const changed = s.updatedAt === null ? null : formatDate(s.updatedAt);
-  const parts = [created && `desde ${created}`, changed && changed !== created && `mudou em ${changed}`];
-  return parts.filter(Boolean).join(' · ');
+  return { created, changed: changed === created ? null : changed };
+}
+
+/** "desde 23/10/26 · mudou em 24/10/26"; "" sem datas. */
+export function stampText(s: Stamped): string {
+  const { created, changed } = stampDays(s);
+  return [created && `desde ${created}`, changed && `mudou em ${changed}`].filter(Boolean).join(' · ');
 }
 
 /** O mais recente, para caber numa linha: "mudou em 24/10/26", senão "desde 23/10/26"; "" sem datas. */
 export function stampShort(s: Stamped): string {
-  return stampText(s).split(' · ').at(-1) ?? '';
+  const { created, changed } = stampDays(s);
+  return changed ? `mudou em ${changed}` : created ? `desde ${created}` : '';
 }
