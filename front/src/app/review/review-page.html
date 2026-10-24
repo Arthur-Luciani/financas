@@ -69,9 +69,7 @@
         <app-tag class="note" tone="note" size="large">📝 {{ item.transaction.note }}</app-tag>
         }
         <div class="tags">
-          @if (sameCount() > 0 && remember()) {
-          <app-tag tone="outline" size="large">+{{ sameCount() }} iguais na fila · saem juntas</app-tag>
-          } @if (item.statusPending) {
+          @if (item.statusPending) {
           <app-tag tone="pending" size="large">Pendente no banco</app-tag>
           }
         </div>
@@ -86,6 +84,7 @@
       [exclude]="own()"
       [disabled]="busy()"
       (valueChange)="choose($event)"
+      (targetChange)="target.set($event)"
     />
 
     @if (suggestion(); as sg) {
@@ -109,6 +108,19 @@
         />
       </div>
       }
+      <div class="effect" role="status" [class.payee]="remember()">
+        <div class="effect-head">
+          <b>{{ effectTitle() }}</b><span>desfaz com <kbd>Z</kbd></span>
+        </div>
+        <ul class="effect-lines">
+          @for (e of effects(); track e.text) {
+          <li [class.done]="e.done">
+            <span class="effect-mark" aria-hidden="true">{{ e.done ? '✓' : '·' }}</span><span>{{ e.text }}</span
+            ><span class="effect-side">{{ e.side }}</span>
+          </li>
+          }
+        </ul>
+      </div>
       <div class="toggles">
         <button class="toggle extra" [class.on]="extraordinary()" (click)="extraordinary.set(!extraordinary())">
           <span class="checkbox">{{ extraordinary() ? '✓' : '' }}</span>
@@ -121,11 +133,6 @@
         </button>
         <button class="link-btn define-rule" (click)="defineRule()">Definir uma regra… <kbd>R</kbd></button>
       </div>
-      <div class="hint">
-        @if (remember()) { Sempre para: nos próximos meses, {{ payeeOf(item) }} já vem nesta categoria, e as pendentes iguais saem junto. }
-        @else { Só esta: na próxima eu pergunto de novo. } O nome e o fora da rotina valem só para esta; para um valor ou uma descrição,
-        defina uma regra.
-      </div>
     </div>
   </div>
 
@@ -133,17 +140,21 @@
   <div class="upcoming">
     <div class="section-title upcoming-title">Na fila · {{ upcoming().length }}</div>
     @for (u of upcoming(); track u.transaction.id) {
-    <div class="list-row row" [class.dim]="isSameAsCurrent(u)">
+    <div class="list-row row">
       <span class="cell-date">{{ dayMonth(u.transaction.date) }}</span>
       <span class="row-desc ellipsis">
         @if (channel(u)) { {{ channel(u) }} · } {{ u.name }} @if (u.name !== reported(u)) {
         <span class="orig-name">{{ reported(u) }}</span>
         } @if (u.transaction.note) {
         <app-tag class="row-note" tone="note">📝 {{ u.transaction.note }}</app-tag>
+        } @if (goesAlong(u)) {
+        <app-tag class="row-note" tone="outline">sai junto</app-tag>
         }
       </span>
       <app-money class="row-value" [value]="amountOf(u.transaction)" inflowSign tone="inflow" />
     </div>
+    } @if (elsewhereNote()) {
+    <div class="hint elsewhere">{{ elsewhereNote() }}</div>
     }
   </div>
   } } @else {

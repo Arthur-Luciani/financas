@@ -20,6 +20,7 @@ import { CategoryPicker } from '../transaction/category-picker';
 import { MAX_TITLE_LENGTH, normalize } from '../transaction/correction';
 import { reviewNotice } from '../transaction/learned';
 import { TransactionDrawerStore } from '../transaction/transaction-drawer';
+import { effectLines, effectTitle, elsewhere, elsewhereText } from './effect';
 import { joinQuestion, suggestionsIn } from './join';
 
 /** Lembrar a categoria (ADR-0033, item 2): só esta; sempre para o favorecido. */
@@ -111,7 +112,7 @@ export class ReviewPage {
     return item ? facts(item.transaction).map((e) => e.accountId) : [];
   });
 
-  /** O nome informado pelo banco, normalizado (para achar as iguais na fila). */
+  /** O nome informado pelo banco, normalizado. */
   private keyOf(item: ReviewItem): string {
     return normalize(facts(item.transaction)[0]?.counterparty?.name);
   }
@@ -136,8 +137,37 @@ export class ReviewPage {
     const draft = this.titleDraft();
     return draft !== null && draft.trim() !== (this.current()?.name ?? '');
   });
-  /** Outras pendentes que o "lembrar" alcança (saem juntas). */
-  protected readonly sameCount = computed(() => this.upcoming().filter((i) => this.isSameAsCurrent(i, true)).length);
+  /** A conta sob o mouse ou marcada no seletor: o "Ao escolher" fala dela. */
+  protected readonly target = signal<number | null>(null);
+  /** As pendentes que saem junto com a atual (o back as diz: `alike`), só com "Sempre para". */
+  private readonly goingAlong = computed(() => new Set(this.remember() ? (this.current()?.alike ?? []).map((a) => a.id) : []));
+  /** As pendentes iguais de outros meses, por mês. */
+  private readonly alikeElsewhere = computed(() =>
+    elsewhere(
+      (this.current()?.alike ?? []).map((a) => a.date),
+      this.month(),
+    ),
+  );
+  protected readonly effectTitle = computed(() => effectTitle(this.target() === null ? null : this.accounts.label(this.target())));
+  protected readonly effects = computed(() => {
+    const item = this.current();
+    const month = this.month();
+    return effectLines({
+      target: this.target() === null ? null : this.accounts.label(this.target()),
+      payee: item ? this.payeeOf(item) : '',
+      canRemember: this.canRemember(),
+      remember: this.remember(),
+      here: (item?.alike ?? []).filter((a) => month !== null && a.date.startsWith(month)).length,
+      elsewhere: this.alikeElsewhere(),
+      name: this.titleEdited() ? (this.titleDraft() ?? '').trim() || null : null,
+      extraordinary: this.extraordinary(),
+    });
+  });
+  /** "Saem junto também 1 de julho, fora deste mês." */
+  protected readonly elsewhereNote = computed(() => {
+    const text = this.remember() ? elsewhereText(this.alikeElsewhere()) : '';
+    return text ? `Saem junto também ${text}, fora deste mês.` : '';
+  });
   protected readonly total = computed(() => this.reviewedCount() + this.queue().length);
   protected readonly progress = computed(() => (this.total() === 0 ? 100 : Math.round((this.reviewedCount() / this.total()) * 100)));
   protected readonly canUndo = computed(() => this.history().some((d) => d.batchId !== null));
@@ -255,16 +285,9 @@ export class ReviewPage {
     void this.router.navigate(m ? ['/mes', m] : ['/mes']);
   }
 
-  /**
-   * O item sai junto com o atual? Mesmo nome informado, com "Sempre para". Aproximado (a tela só vê o
-   * nome do banco), o back decide de verdade.
-   */
-  protected isSameAsCurrent(item: ReviewItem, ignoreMode = false): boolean {
-    const current = this.current();
-    if (!current || (!ignoreMode && !this.remember()) || !this.keyOf(item)) {
-      return false;
-    }
-    return this.keyOf(item) === this.keyOf(current);
+  /** O item sai junto com o atual ("Sempre para"): o back diz quais. */
+  protected goesAlong(item: ReviewItem): boolean {
+    return this.goingAlong().has(item.transaction.id);
   }
 
   /** L: só esta <-> sempre para o favorecido. */
@@ -421,6 +444,7 @@ export class ReviewPage {
   }
 
   private resetOptions(): void {
+    this.target.set(null);
     this.extraordinary.set(false);
     this.rememberOverride.set(null);
     this.titleDraft.set(null);

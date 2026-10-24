@@ -387,7 +387,31 @@ Issue [#262](https://github.com/Arthur-Luciani/financas/issues/262), item 5 da p
 
 ### Handoff
 
-_A preencher no PR da etapa._
+- **Feito:** `ReviewItem` ganha `alike` (`{id, date}`): as outras pendentes, de qualquer mês, que o
+  "Sempre para" leva junto. Sai do mesmo caminho da decisão: `Classifier.reachedByDefault` (as pendentes do
+  favorecido que chegam ao padrão dele no `decide`: um fato só, sem regra que dê conta utilizável, "sou eu" só
+  na saída; `decide` passou a usar o mesmo `byRule`), com o favorecido cadastrado ou o rascunho
+  (`Payees.resolveOrDraft`, que a prévia da correção também usa no lugar do `draftPayee`). O `ReviewUseCase`
+  varre as pendentes de todos os meses uma vez por favorecido. Na tela: o quadro "Ao escolher X:" (`role="status"`)
+  com as linhas do desenho (esta; as pendentes daqui e de outros meses; as próximas; "Nada já classificado
+  muda"; em Só esta, "eu pergunto de novo"; o nome e o fora da rotina "só para esta"), a lógica em
+  `review/effect.ts` (puro). O alvo é a categoria sob o mouse ou a marcada pelas setas e pela busca (com o foco
+  nela): o `category-picker` ganhou o `output` `targetChange` (a sidebar não o usa). A lista "Na fila" marca
+  "sai junto" e diz embaixo as de outros meses. Saíram a etiqueta "+N iguais na fila", o `isSameAsCurrent`
+  (que adivinhava pelo nome do banco) e a dica de rodapé. Testes: `ClassifierTest` (`ReachedByDefault`),
+  `PayeesTest`, `ReviewFlowTest` (o `alike` do item, com pendentes em julho e setembro, é exatamente o
+  `leftTheQueue` da decisão; a já classificada fica; sem contraparte, vazio), `effect.spec.ts`,
+  `review-page.spec.ts`; jornada `revisar.e2e.mjs` (o quadro acompanha a marcada, conta as que saem e são elas
+  que saem). Contrato e `schema.d.ts` regenerados; `docs/dominio.md`, README e Cofre — Fundamentos
+  (Comportamentos › Revisar) atualizados.
+- **Decisões:** o `alike` não depende da categoria: o back o calcula uma vez, e a tela só troca o nome da
+  categoria nas linhas. Sem alvo, o quadro diz "a categoria escolhida". "Pular" (o desenho) fica para a etapa 8,
+  com a navegação livre.
+- **Pegadinhas:** a exceção ao "não depende da categoria" é a conta que não serviria para a outra pendente (a
+  conta do próprio fato dela, ou uma encerrada antes da data dela, o `usable`): aí o quadro conta uma que a
+  decisão deixa. O seletor exclui as contas da transação atual e as arquivadas, então o caso é raro. O
+  `targetChange` só fala da linha marcada com o foco na busca (no `inline`, sem o foco a marcada nem aparece).
+- **Pendências:** o "vêm em a categoria escolhida" do desenho → resolvida aqui ("vêm na categoria escolhida").
 
 ## 8. Marca de revisão e a lista do mês em dois blocos
 
