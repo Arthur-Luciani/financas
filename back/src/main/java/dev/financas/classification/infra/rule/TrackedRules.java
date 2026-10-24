@@ -1,6 +1,7 @@
 package dev.financas.classification.infra.rule;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -11,6 +12,7 @@ import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
 import dev.financas.classification.application.ClassificationAggregates;
+import dev.financas.classification.domain.Stamp;
 import dev.financas.classification.domain.rule.Direction;
 import dev.financas.classification.domain.rule.Rule;
 import dev.financas.classification.domain.rule.TextMatch;
@@ -80,11 +82,12 @@ public class TrackedRules implements TrackedAggregate<Rule> {
 		return json.readValue(snapshot, RuleSnapshot.class).toDomain();
 	}
 
-	/** A regra como fica no histórico, plana. */
+	/** A regra como fica no histórico, plana; as fotografias de antes das datas vêm sem elas. */
 	record RuleSnapshot(Long id, int priority, boolean enabled, Long payeeId, TextMatch.Op counterpartyOp,
 			String counterpartyText, TextMatch.Op descriptionOp, String descriptionText, Set<Channel> channels,
 			Direction direction, BigDecimal amountMin, BigDecimal amountMax, Integer dayMin, Integer dayMax,
-			Long accountId, String document, String title, Long counterAccountId, boolean extraordinary) {
+			Long accountId, String document, String title, Long counterAccountId, boolean extraordinary,
+			Instant createdAt, Instant updatedAt) {
 
 		static RuleSnapshot of(Rule r) {
 			Rule.Conditions w = r.when();
@@ -93,7 +96,8 @@ public class TrackedRules implements TrackedAggregate<Rule> {
 			return new RuleSnapshot(r.id(), r.priority(), r.enabled(), w.payeeId(), c == null ? null : c.op(),
 					c == null ? null : c.text(), d == null ? null : d.op(), d == null ? null : d.text(), w.channels(),
 					w.direction(), w.amountMin(), w.amountMax(), w.dayMin(), w.dayMax(), w.accountId(), w.document(),
-					r.then().title(), r.then().counterAccountId(), r.then().extraordinary());
+					r.then().title(), r.then().counterAccountId(), r.then().extraordinary(),
+					r.stamp() == null ? null : r.stamp().createdAt(), r.stamp() == null ? null : r.stamp().updatedAt());
 		}
 
 		Rule toDomain() {
@@ -101,7 +105,8 @@ public class TrackedRules implements TrackedAggregate<Rule> {
 					new Rule.Conditions(payeeId, TextMatch.of(counterpartyOp, counterpartyText),
 							TextMatch.of(descriptionOp, descriptionText), channels, direction, amountMin, amountMax,
 							dayMin, dayMax, accountId, document),
-					new Rule.Actions(title, counterAccountId, extraordinary));
+					new Rule.Actions(title, counterAccountId, extraordinary),
+					updatedAt == null ? null : new Stamp(createdAt, updatedAt));
 		}
 	}
 }

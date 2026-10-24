@@ -1,6 +1,7 @@
 package dev.financas.classification.web.payee;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -44,13 +45,18 @@ class PayeeController {
 		this.standardize = standardize;
 	}
 
-	/** @param defaultAccountId em "sou eu", a conta sua das saídas (nula = "Contas próprias não acompanhadas") */
+	/**
+	 * @param defaultAccountId em "sou eu", a conta sua das saídas (nula = "Contas próprias não acompanhadas")
+	 * @param createdAt quando foi cadastrado; nulo se antes das datas (ADR-0033, item 3)
+	 * @param updatedAt quando o que ele decide mudou pela última vez; nulo se nunca, depois das datas
+	 */
 	record PayeeView(long id, String name, @Nullable String nickname, @Nullable Long defaultAccountId, boolean self,
-			List<PayeeIdentifier> identifiers) {
+			List<PayeeIdentifier> identifiers, @Nullable Instant createdAt, @Nullable Instant updatedAt) {
 
 		static PayeeView of(Payee p) {
 			return new PayeeView(p.id(), p.label(), p.nickname(), p.defaultAccountId(), p.self(),
-					List.copyOf(p.identifiers()));
+					List.copyOf(p.identifiers()), p.stamp() == null ? null : p.stamp().createdAt(),
+					p.stamp() == null ? null : p.stamp().updatedAt());
 		}
 	}
 

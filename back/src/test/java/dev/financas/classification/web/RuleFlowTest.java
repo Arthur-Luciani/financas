@@ -78,7 +78,7 @@ class RuleFlowTest extends ClassificationFlowTest {
 	}
 
 	@Test
-	void editingADisabledRuleSendsItsTransactionsBackAndUndoRestoresIt() {
+	void switchingARuleOffKeepsItsTransactionsAndUndoSwitchesItBackOn() {
 		long checking = checking("Inter");
 		long transport = category("Transporte");
 		long ruleId = createRule(Map.of("counterpartyOp", "CONTAINS", "counterpartyText", "uber", "counterAccountId",
@@ -90,7 +90,8 @@ class RuleFlowTest extends ClassificationFlowTest {
 				"counterAccountId", transport, "enabled", false);
 		long batch = api().put(disabled, "/api/rules/{id}", ruleId).ok().get("batchId").asLong();
 
-		assertThat(pending(transaction(ride.get("id").asLong()))).isTrue();
+		assertThat(counterAccount(transaction(ride.get("id").asLong()))).isEqualTo(transport);
+		assertThat(pending(pix(checking, "-20.00", "2026-08-07", "Uber do Brasil Tecnologia"))).isTrue();
 		undo(batch).ok();
 		assertThat(counterAccount(transaction(ride.get("id").asLong()))).isEqualTo(transport);
 		assertThat(rule(ruleId).get("rule").get("enabled").asBoolean()).isTrue();

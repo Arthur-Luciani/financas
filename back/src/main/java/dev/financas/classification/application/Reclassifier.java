@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.UnaryOperator;
 
 import org.springframework.stereotype.Component;
 
@@ -17,9 +18,12 @@ import dev.financas.classification.domain.classifier.Classifier;
 import dev.financas.classification.domain.classifier.RefundPair;
 import dev.financas.classification.domain.classifier.RefundPairs;
 import dev.financas.classification.domain.classifier.Resolution;
+import dev.financas.classification.domain.payee.Payee;
+import dev.financas.classification.domain.payee.Payees;
 import dev.financas.ledger.application.account.AccountRepository;
 import dev.financas.ledger.application.transaction.TransactionRepository;
 import dev.financas.ledger.domain.account.SystemAccount;
+import dev.financas.ledger.domain.transaction.ReportedCounterparty;
 import dev.financas.ledger.domain.transaction.Transaction;
 
 /**
@@ -55,16 +59,53 @@ public class Reclassifier {
 	}
 
 	/**
-	 * Reaplica o cadastro em todas as transações que o seguem (pendentes, {@code RULE} e
-	 * {@code AUTO}); a que perde o motivo volta a pendente.
+	 * Reaplica o cadastro depois de uma mudança nele (ADR-0033, item 3): só as pendentes seguem; as já
+	 * classificadas ficam, mesmo as que vieram do cadastro.
 	 *
 	 * @return os ids das transações que mudaram
 	 */
 	public Set<Long> reapply() {
 		Classifier classifier = classifier();
+		return save(transactions.findAll(), classifier::reapply);
+	}
+
+	/**
+	 * Reaplica o cadastro em todas as transações que o seguem (pendentes, {@code RULE} e {@code AUTO}); a
+	 * que perde o motivo volta a pendente. Só para o cadastro que nasce inteiro depois das transações (a
+	 * demonstração, a migração do app antigo).
+	 *
+	 * @return os ids das transações que mudaram
+	 */
+	public Set<Long> reapplyAll() {
+		Classifier classifier = classifier();
+		return save(transactions.findAll(), classifier::apply);
+	}
+
+	/**
+	 * Reaplica o cadastro, inclusive nas já classificadas, nas transações cuja contraparte mudou de
+	 * identidade em relação a {@code before}, o cadastro de favorecidos de antes do lote: o favorecido que
+	 * virou ou deixou de ser "sou eu", o nome separado ou juntado ({@link Payee#sameIdentity}).
+	 *
+	 * @return os ids das transações que mudaram
+	 */
+	public Set<Long> reapplyTo(Payees before) {
+		Classifier classifier = classifier();
+		List<Transaction> theirs = transactions.findAll().stream().filter(tx -> {
+			ReportedCounterparty reported = tx.facts().getFirst().counterparty();
+			return !Payee.sameIdentity(before.resolve(reported), classifier.payees().resolve(reported));
+		}).toList();
+		return save(theirs, classifier::apply);
+	}
+
+	/** Os favorecidos de agora. */
+	public Payees payees() {
+		return payees.payees();
+	}
+
+	private Set<Long> save(List<Transaction> txs, UnaryOperator<Transaction> classify) {
 		Set<Long> changed = new HashSet<>();
-		for (Transaction tx : transactions.findAll()) {
-			Transaction next = classifier.apply(tx);
+		for (Transaction tx : txs) {
+			Transaction next = classify.apply(tx);
 			// o classificador devolve a mesma instância quando nada muda
 			@SuppressWarnings("ReferenceEquality")
 			boolean moved = next != tx;
@@ -97,18 +138,7 @@ public class Reclassifier {
 			joined.add(pair.refund().id());
 			joined.add(pair.original().id());
 		}
-		for (Transaction tx : arrived) {
-			if (joined.contains(tx.id())) {
-				continue;
-			}
-			Transaction next = classifier.apply(tx);
-			// o classificador devolve a mesma instância quando nada muda
-			@SuppressWarnings("ReferenceEquality")
-			boolean moved = next != tx;
-			if (moved) {
-				changed.add(transactions.save(next).id());
-			}
-		}
+		changed.addAll(save(arrived.stream().filter(tx -> !joined.contains(tx.id())).toList(), classifier::apply));
 		return changed;
 	}
 

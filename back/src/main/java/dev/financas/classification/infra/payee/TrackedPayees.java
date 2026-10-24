@@ -1,5 +1,6 @@
 package dev.financas.classification.infra.payee;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -11,6 +12,7 @@ import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
 import dev.financas.classification.application.ClassificationAggregates;
+import dev.financas.classification.domain.Stamp;
 import dev.financas.classification.domain.payee.Payee;
 import dev.financas.classification.domain.payee.PayeeIdentifier;
 import dev.financas.classification.infra.rule.JdbcRuleRepository;
@@ -79,19 +81,21 @@ public class TrackedPayees implements TrackedAggregate<Payee> {
 		return json.readValue(snapshot, PayeeSnapshot.class).toDomain();
 	}
 
-	/** O favorecido como fica no histórico. */
+	/** O favorecido como fica no histórico; as fotografias de antes das datas vêm sem elas. */
 	record PayeeSnapshot(Long id, String nickname, Long defaultAccountId, boolean self,
-			List<IdentifierSnapshot> identifiers) {
+			List<IdentifierSnapshot> identifiers, Instant createdAt, Instant updatedAt) {
 
 		static PayeeSnapshot of(Payee p) {
+			Stamp stamp = p.stamp();
 			return new PayeeSnapshot(p.id(), p.nickname(), p.defaultAccountId(), p.self(),
-					p.identifiers().stream().map(i -> new IdentifierSnapshot(i.kind(), i.value())).toList());
+					p.identifiers().stream().map(i -> new IdentifierSnapshot(i.kind(), i.value())).toList(),
+					stamp == null ? null : stamp.createdAt(), stamp == null ? null : stamp.updatedAt());
 		}
 
 		Payee toDomain() {
 			return new Payee(id, new TreeSet<>(
 					identifiers.stream().map(i -> new PayeeIdentifier(i.kind(), i.value())).toList()), nickname,
-					defaultAccountId, self);
+					defaultAccountId, self, updatedAt == null ? null : new Stamp(createdAt, updatedAt));
 		}
 	}
 

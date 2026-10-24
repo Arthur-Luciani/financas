@@ -56,8 +56,9 @@ import dev.financas.ledger.domain.transaction.Transaction;
  * transação já segue, senão cria uma no topo.</li>
  * </ul>
  *
- * Nos dois últimos, a transação (e as manuais em {@code adopt}) passa a seguir o cadastro, e o
- * cadastro é reaplicado ao fim do lote: as pendentes que ele passa a alcançar saem da fila juntas.
+ * Nos dois últimos, a transação passa a seguir o cadastro, e o cadastro é reaplicado ao fim do lote: as
+ * pendentes que ele passa a alcançar saem da fila juntas. As já classificadas ficam (ADR-0033, item 3),
+ * salvo as pedidas em {@code adopt} ("aplicar também"), que passam a seguir o cadastro junto.
  */
 @Component
 public class CorrectTransactionUseCase {
@@ -112,7 +113,9 @@ public class CorrectTransactionUseCase {
 	 * @param note          a anotação; nula = não mexe; vazia tira (só em {@code ONLY_THIS})
 	 * @param extraordinary nulo = não mexe
 	 * @param rule          as condições, em {@code RULE}
-	 * @param adopt         as manuais que passam a seguir a regra (a prévia as lista)
+	 * @param adopt         "aplicar também": as já classificadas que passam a seguir a mudança (a prévia as
+	 *                      lista); em {@code RULE}, as que a regra casa, manuais ou não; em {@code PAYEE},
+	 *                      as do favorecido classificadas pelo app
 	 * @param aboveRuleId   põe a regra logo acima desta (a prévia diz quem a esconde)
 	 */
 	public record Command(long transactionId, Scope scope, Long accountId, String title, String note,
@@ -238,9 +241,11 @@ public class CorrectTransactionUseCase {
 					throw new IllegalArgumentException("Escolha a categoria para marcar como fora da rotina");
 				}
 				Payee payee = editPayees.save(changed);
-				Transaction next = following(nickname, suspense).apply(tx);
+				Classifier withPayee = reclassifier.classifier();
+				UnaryOperator<Transaction> follow = followed(nickname, suspense, withPayee);
+				Transaction next = follow.apply(tx);
 				if (review && command.title() != null) {
-					next = titled(next, command.title(), reclassifier.classifier());
+					next = titled(next, command.title(), withPayee);
 				}
 				if (outOfRoutine) {
 					// o favorecido lembra a categoria; o fora da rotina é só desta, que vira escolha manual
@@ -249,7 +254,15 @@ public class CorrectTransactionUseCase {
 				}
 				recorder.describe("Sempre para " + payee.label() + describeAccount(classifier, command.accountId())
 						+ (outOfRoutine ? " · esta fora da rotina" : ""));
-				return transactions.save(next);
+				Transaction result = transactions.save(next);
+				for (long id : command.adopt()) {
+					Transaction classified = transactions.findExisting(id);
+					if (id != tx.id() && withPayee.follows(classified) && !classified.isPending()
+							&& withPayee.payeeOf(classified).map(Payee::id).equals(Optional.of(payee.id()))) {
+						transactions.save(follow.apply(classified));
+					}
+				}
+				return result;
 			}
 			case RULE -> {
 				Optional<Rule> followed = classifier.followedRule(tx);
@@ -270,15 +283,16 @@ public class CorrectTransactionUseCase {
 				}
 				recorder.describe((followed.isPresent() ? "Regra editada: " : "Regra: ")
 						+ Labels.rule(saved, reclassifier.classifier()));
-				UnaryOperator<Transaction> follow = following(saved.then().title() != null, suspense);
-				Transaction result = transactions.save(follow.apply(tx));
 				Classifier withRule = reclassifier.classifier();
+				UnaryOperator<Transaction> follow = followed(saved.then().title() != null, suspense, withRule);
+				Transaction result = transactions.save(follow.apply(tx));
 				for (long id : command.adopt()) {
-					Transaction manual = transactions.findExisting(id);
-					Optional<Entry> fact = Classifier.theFact(manual);
-					if (id != tx.id() && manual.source() == ClassificationSource.MANUAL && fact.isPresent()
-							&& saved.matches(fact.get(), withRule.payeeOf(manual).map(Payee::id).orElse(null))) {
-						transactions.save(follow.apply(manual));
+					Transaction classified = transactions.findExisting(id);
+					Optional<Entry> fact = Classifier.theFact(classified);
+					boolean adoptable = classified.source() == ClassificationSource.MANUAL || withRule.follows(classified);
+					if (id != tx.id() && !classified.isPending() && adoptable && fact.isPresent()
+							&& saved.matches(fact.get(), withRule.payeeOf(classified).map(Payee::id).orElse(null))) {
+						transactions.save(follow.apply(classified));
 					}
 				}
 				return result;
@@ -290,6 +304,15 @@ public class CorrectTransactionUseCase {
 	/** A transação passando a seguir o cadastro: devolvida ao app e, se o cadastro dá nome, sem o próprio. */
 	private static UnaryOperator<Transaction> following(boolean dropsTitle, Account suspense) {
 		return tx -> (dropsTitle ? tx.withTitle(null) : tx).release(suspense);
+	}
+
+	/**
+	 * A transação devolvida ao app ({@link #following}) e já classificada pelo cadastro mudado: não espera
+	 * a reaplicação do fim do lote, que nem roda quando o cadastro ficou igual (só o "aplicar também").
+	 */
+	private static UnaryOperator<Transaction> followed(boolean dropsTitle, Account suspense, Classifier cadastro) {
+		UnaryOperator<Transaction> release = following(dropsTitle, suspense);
+		return tx -> cadastro.apply(release.apply(tx));
 	}
 
 	/** O nome digitado como título desta transação; igual ao nome que ela teria sem título, tira o título. */

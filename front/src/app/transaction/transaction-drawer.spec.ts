@@ -40,6 +40,7 @@ function change(id: number): PreviewChange {
 const PREVIEW: Preview = {
   draftId: -1,
   changes: [change(1), change(2)],
+  classified: [],
   takenFrom: [],
   shadowedBy: [],
   manual: [{ transactionId: 9, date: '2026-07-05', amount: -60, name: 'Pessoa Exemplo', accountId: 11 }],

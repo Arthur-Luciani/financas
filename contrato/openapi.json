@@ -2123,9 +2123,25 @@
           },
           "extraordinary" : {
             "type" : "boolean"
+          },
+          "createdAt" : {
+            "oneOf" : [ {
+              "type" : "string",
+              "format" : "date-time"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "updatedAt" : {
+            "oneOf" : [ {
+              "type" : "string",
+              "format" : "date-time"
+            }, {
+              "type" : "null"
+            } ]
           }
         },
-        "required" : [ "accountId", "amountMax", "amountMin", "channels", "counterAccountId", "counterpartyOp", "counterpartyText", "dayMax", "dayMin", "descriptionOp", "descriptionText", "direction", "document", "enabled", "extraordinary", "id", "payeeId", "priority", "title" ]
+        "required" : [ "accountId", "amountMax", "amountMin", "channels", "counterAccountId", "counterpartyOp", "counterpartyText", "createdAt", "dayMax", "dayMin", "descriptionOp", "descriptionText", "direction", "document", "enabled", "extraordinary", "id", "payeeId", "priority", "title", "updatedAt" ]
       },
       "dev.financas.classification.web.rule.RuleController.OrderRequest" : {
         "type" : "object",
@@ -2249,9 +2265,25 @@
             "items" : {
               "$ref" : "#/components/schemas/dev.financas.classification.domain.payee.PayeeIdentifier"
             }
+          },
+          "createdAt" : {
+            "oneOf" : [ {
+              "type" : "string",
+              "format" : "date-time"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "updatedAt" : {
+            "oneOf" : [ {
+              "type" : "string",
+              "format" : "date-time"
+            }, {
+              "type" : "null"
+            } ]
           }
         },
-        "required" : [ "defaultAccountId", "id", "identifiers", "name", "nickname", "self" ]
+        "required" : [ "createdAt", "defaultAccountId", "id", "identifiers", "name", "nickname", "self", "updatedAt" ]
       },
       "dev.financas.ledger.web.transaction.TransactionController.CounterpartyRequest" : {
         "type" : "object",
@@ -2919,6 +2951,12 @@
               "$ref" : "#/components/schemas/dev.financas.classification.application.rule.PreviewReport.Change"
             }
           },
+          "classified" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/dev.financas.classification.application.rule.PreviewReport.Change"
+            }
+          },
           "takenFrom" : {
             "type" : "array",
             "items" : {
@@ -2942,7 +2980,7 @@
             "format" : "int32"
           }
         },
-        "required" : [ "changes", "draftId", "manual", "matchCount", "shadowedBy", "takenFrom" ]
+        "required" : [ "changes", "classified", "draftId", "manual", "matchCount", "shadowedBy", "takenFrom" ]
       },
       "dev.financas.classification.application.rule.PreviewReport.Change" : {
         "type" : "object",

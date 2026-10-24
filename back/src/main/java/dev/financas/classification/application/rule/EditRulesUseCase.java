@@ -108,7 +108,8 @@ public class EditRulesUseCase {
 			Classifier classifier = reclassifier.classifier();
 			check(rule, classifier);
 			Rule saved = rules.save(rule.withId(id).withPriority(current.priority()));
-			boolean onlySwitched = current.withEnabled(saved.enabled()).equals(saved) && current.enabled() != saved.enabled();
+			boolean onlySwitched = current.withEnabled(saved.enabled()).decidesTheSameAs(saved)
+					&& current.enabled() != saved.enabled();
 			recorder.describe((onlySwitched ? saved.enabled() ? "Regra ligada: " : "Regra desligada: " : "Regra editada: ")
 					+ Labels.rule(saved, classifier));
 			return saved;

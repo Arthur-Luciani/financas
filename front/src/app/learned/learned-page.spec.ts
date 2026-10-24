@@ -31,6 +31,8 @@ function rule(id: number, payeeId: number | null, over: Partial<Rule> = {}): Rul
     title: null,
     counterAccountId: 2,
     extraordinary: false,
+    createdAt: null,
+    updatedAt: null,
     ...over,
   };
 }
@@ -82,7 +84,7 @@ const PAYEES: PayeeEntry[] = [
   payee({ name: 'PIX MARKETPLACE' }),
 ];
 
-const PREVIEW: Preview = { draftId: 1, changes: [], takenFrom: [], shadowedBy: [], manual: [], matchCount: 1 };
+const PREVIEW: Preview = { draftId: 1, changes: [], classified: [], takenFrom: [], shadowedBy: [], manual: [], matchCount: 1 };
 
 const TODAY = new Date(2026, 9, 16);
 

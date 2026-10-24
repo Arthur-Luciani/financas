@@ -14,6 +14,7 @@ import dev.financas.boot.domain.demo.DemoLife.Flow;
 import dev.financas.boot.domain.demo.DemoLife.PayeeSpec;
 import dev.financas.boot.domain.demo.DemoLife.Registry;
 import dev.financas.boot.domain.demo.DemoLife.RuleSpec;
+import dev.financas.classification.application.Reclassifier;
 import dev.financas.classification.application.payee.EditPayeesUseCase;
 import dev.financas.classification.application.rule.EditRulesUseCase;
 import dev.financas.classification.domain.payee.Payee;
@@ -30,8 +31,9 @@ import dev.financas.ledger.domain.account.AccountType;
 
 /**
  * Grava o cadastro da demonstração (categorias, favorecidos e regras) num lote só, {@link ChangeCause#DEMO},
- * pelos casos de uso de sempre: o histórico guarda o antes e o depois, o fim do lote reclassifica tudo e o
- * lote se desfaz inteiro (ADR-0024, item 3).
+ * pelos casos de uso de sempre: o histórico guarda o antes e o depois e o lote se desfaz inteiro (ADR-0024,
+ * item 3). O cadastro chega depois das transações sincronizadas, então alcança também as já classificadas
+ * (as entradas, que o automático já pôs em Receitas).
  */
 @Component
 @Profile(SeedDemoUseCase.PROFILE)
@@ -45,12 +47,15 @@ public class DemoCadastro {
 
 	private final EditRulesUseCase editRules;
 
+	private final Reclassifier reclassifier;
+
 	public DemoCadastro(ChangeRecorder recorder, CreateAccountUseCase createAccount, EditPayeesUseCase editPayees,
-			EditRulesUseCase editRules) {
+			EditRulesUseCase editRules, Reclassifier reclassifier) {
 		this.recorder = recorder;
 		this.createAccount = createAccount;
 		this.editPayees = editPayees;
 		this.editRules = editRules;
+		this.reclassifier = reclassifier;
 	}
 
 	/**
@@ -64,6 +69,7 @@ public class DemoCadastro {
 			Map<String, Long> categories = categories(registry);
 			registry.payees().forEach(spec -> payee(spec, categories));
 			registry.rules().forEach(spec -> rule(spec, categories));
+			reclassifier.reapplyAll();
 			recorder.describe(ChangeCause.DEMO.label());
 			return categories;
 		});

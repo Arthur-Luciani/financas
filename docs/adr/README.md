@@ -30,7 +30,7 @@ ADR novo: o próximo número, o cabeçalho com o status, e esta tabela atualizad
 | [0014](0014-livro-em-partida-dobrada.md) | Livro em partida dobrada, fontes separadas do domínio | Aceito |
 | [0015](0015-reescrita-lado-a-lado-testes-e-processo.md) | Reescrita lado a lado, estratégia de testes e processo de trabalho | Aceito |
 | [0016](0016-historico-generico-por-fotografia.md) | Histórico genérico por fotografia | Aceito |
-| [0017](0017-classificacao-no-livro.md) | A classificação no Livro | Aceito |
+| [0017](0017-classificacao-no-livro.md) | A classificação no Livro | Substituído em parte por ADR-0033 |
 | [0018](0018-fontes-pluggy-sob-demanda.md) | Fontes: o Pluggy sob demanda, conciliação por janela | Substituído em parte por ADR-0021 |
 | [0019](0019-leituras-sobre-o-livro.md) | Leituras sobre o Livro: cobertura, médias e o que fica de fora | Aceito |
 | [0020](0020-front-no-app-novo.md) | O front passa a ser do app novo | Substituído em parte por ADR-0032 |

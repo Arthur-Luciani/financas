@@ -177,16 +177,24 @@ seguidas) é gravada por transação (`transaction_resolution`) para as telas s�
 como apelido, num lote, o nome escrito direito dos favorecidos sem apelido (`StandardizePayeeNamesUseCase`).
 
 **Quando roda**: ao fim de cada lote do histórico (`ClassifyOnBatchClose`). Se o lote mexeu no
-cadastro, reaplica tudo (`Reclassifier`: pendentes, `RULE` e `AUTO`; o que perde o motivo volta a
-pendente; `MANUAL` nunca); fora do desfazer, classifica as pendentes com fato novo; sempre refaz a
-resolução das tocadas.
+cadastro, reaplica só nas pendentes (`Reclassifier.reapply`, ADR-0033, item 3): as já classificadas, mesmo
+as `RULE` e `AUTO`, ficam, e apagar ou desligar uma regra deixa as transações onde estão. A exceção é o
+favorecido que muda de identidade (vira ou deixa de ser "sou eu", perde um nome ao separar, ganha um ao
+juntar): as transações cuja contraparte passou a ser outro favorecido seguem o cadastro de novo, inclusive
+as já classificadas (`Payee.identityChange`, `Payee.sameIdentity`). Também classifica as pendentes com fato novo e sempre refaz a resolução das
+tocadas. O desfazer não reaplica nada: só restaura as fotografias. A demonstração e a migração do app
+antigo, cujo cadastro nasce inteiro depois das transações, reaplicam em tudo (`reapplyAll`). A transação
+classificada pelo app segue (na `Resolution`) a 1ª regra que casa e dá a conta em que ela está; o nome
+dado por regra é derivado e acompanha a regra. Regra e favorecido guardam quando foram criados e mudados
+(`Stamp`, carimbado pelo repositório que anota no histórico; reordenar não conta), só para mostrar.
 
 **Revisão e correção** (`application.review`, `application.correction`): a fila de pendentes por mês;
 a revisão decide "só esta" (`MANUAL`) ou "Sempre para" o favorecido, que grava só a conta padrão dele (as
 pendentes iguais saem da fila juntas), e o nome digitado é sempre o título desta transação (ADR-0033, item
 2). A sidebar corrige com escopo "só esta", pelo favorecido (conta padrão e apelido) ou por uma regra (cria
-ou edita), com prévia (`RulePreview`: o que muda, o que sai, o que fica escondido por outra
-regra, as manuais que casariam). **Sugestões** (`domain.suggestion`): regras pela correção repetida ou
+ou edita), com prévia (`RulePreview`: o que muda (as pendentes e esta), as já classificadas que mudariam
+só com "aplicar também", o que sai, o que fica escondido por outra regra, as manuais que casariam); o
+"aplicar também" (`adopt`) leva junto as já classificadas escolhidas. **Sugestões** (`domain.suggestion`): regras pela correção repetida ou
 pelo nome parecido, e junções (valores opostos, datas próximas, contraparte que é você). "Não sugerir"
 fica guardado pela assinatura, fora do histórico.
 
@@ -264,7 +272,9 @@ sequenceDiagram
     L->>C: fim do lote: classificar a pendente
     C->>L: regra ou favorecido → Mercado (RULE), ou fica pendente
     U->>C: revisão: Mercado, Sempre para o favorecido
-    C->>L: contrapartida em Mercado (RULE) + conta padrão do favorecido
+    C->>L: contrapartida em Mercado (RULE) + conta padrão do favorecido; as pendentes dele vão junto
+    U->>C: depois: a regra muda de conta
+    C->>L: só as pendentes mudam; a de Mercado fica (salvo "aplicar também")
     C->>H: lote REVIEW (antes/depois)
     U->>H: Desfazer
     H->>L: volta à fotografia de antes (lote UNDO)
@@ -288,6 +298,7 @@ automático antes de migrar um banco com dados). Dinheiro em `TEXT` decimal com 
 | V4 Classificação | Receitas e Rendimentos; `payee`, `payee_identifier`, `rule`, `transaction_resolution`, `rule_suggestion_dismissed`, `join_suggestion_dismissed` |
 | V5 Fontes | `source_connection`, `source_account`, `source_record` (só de inclusão) |
 | V6 Leituras | `recurring_dismissed` |
+| V7 Datas do cadastro | `created_at` e `updated_at` em `rule` e `payee` (nulos nos de antes) |
 
 ```mermaid
 erDiagram

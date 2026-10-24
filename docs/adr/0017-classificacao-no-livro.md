@@ -1,5 +1,6 @@
 ---
-status: aceito
+status: substituido-em-parte
+substituido-por: [33]
 ---
 
 # ADR-0017: A classificação no Livro
@@ -7,6 +8,14 @@ status: aceito
 ## Status
 Aceito (2026-10-09). Implementado na R3. Detalha o ADR-0014 (itens 4 a 7 e 12) e o ADR-0012
 (motor de regras) para o Livro em partida dobrada, e usa o histórico do ADR-0016.
+
+**O já classificado não muda sozinho (2026-10-24):** Substituído em parte pelo
+[ADR-0033](0033-classificacao-previsivel.md), item 3, só no item 1: a mudança no cadastro reaplica só nas
+pendentes (as `RULE` e `AUTO` ficam, salvo o "aplicar também" da correção); o favorecido que muda de
+identidade ("sou eu", nome separado ou juntado) leva o cadastro às transações dos nomes dele; e o desfazer
+não reaplica nada, só restaura as fotografias (a regra que ele apaga deixa onde está o que ela classificou
+depois). A demonstração e a migração do app antigo, cujo cadastro nasce inteiro depois das transações,
+reaplicam em tudo (#259).
 
 ## Contexto
 Na R3 o motor do v0 (favorecidos, regras, `Classifier`, reaplicação, revisão, prévia, sugestões)

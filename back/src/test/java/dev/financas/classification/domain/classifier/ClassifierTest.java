@@ -267,6 +267,33 @@ class ClassifierTest {
 	}
 
 	@Nested
+	class FollowedRule {
+
+		@Test
+		void aClassifiedTransactionFollowsTheFirstRuleThatGivesTheAccountItIsIn() {
+			Transaction jogo = classifier(List.of(beltrano), List.of(futebol(1, 1))).apply(out("55.00", "Beltrano Augusto"));
+			Rule toHobbies = new Rule(1L, 1, true, futebol(1, 1).when(), new Rule.Actions("Futebol", plano.hobbies.id(), false));
+			Rule toSport = new Rule(2L, 2, true, Rule.Conditions.builder().payee(3L).build(),
+					new Rule.Actions(null, plano.esporte.id(), false));
+
+			assertThat(classifier(List.of(beltrano), List.of(futebol(1, 1))).resolve(jogo).accountRuleId()).isEqualTo(1L);
+			// a regra mudou de conta depois: a transação ficou e não a segue mais
+			assertThat(classifier(List.of(beltrano), List.of(toHobbies)).resolve(jogo).accountRuleId()).isNull();
+			assertThat(classifier(List.of(beltrano), List.of(toHobbies, toSport)).resolve(jogo).accountRuleId())
+				.isEqualTo(2L);
+		}
+
+		@Test
+		void aPendingOrManualTransactionShowsTheFirstRuleThatGivesAnAccount() {
+			Classifier c = classifier(List.of(beltrano), List.of(futebol(1, 1)));
+
+			assertThat(c.resolve(out("55.00", "Beltrano Augusto")).accountRuleId()).isEqualTo(1L);
+			assertThat(c.resolve(out("55.00", "Beltrano Augusto").classify(plano.hobbies, ClassificationSource.MANUAL))
+				.accountRuleId()).isEqualTo(1L);
+		}
+	}
+
+	@Nested
 	class Name {
 
 		@Test
@@ -405,6 +432,16 @@ class ClassifierTest {
 			assertThat(transfer.source()).isEqualTo(ClassificationSource.AUTO);
 
 			assertThat(classifier(List.of(eu.unmarkSelf()), List.of()).apply(transfer).isPending()).isTrue();
+		}
+
+		@Test
+		void aChangeInTheCadastroReachesOnlyThePending() {
+			Transaction followed = c.apply(out("55.00", "Beltrano Augusto"));
+			Transaction pending = out("55.00", "Beltrano Augusto");
+			Classifier without = classifier(List.of(), List.of());
+
+			assertThat(without.reapply(followed)).isSameAs(followed);
+			assertThat(c.reapply(pending).source()).isEqualTo(ClassificationSource.RULE);
 		}
 
 		@Test

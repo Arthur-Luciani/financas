@@ -19,6 +19,7 @@ import dev.financas.classification.application.rule.RuleRepository;
 import dev.financas.classification.domain.rule.Direction;
 import dev.financas.classification.domain.rule.Rule;
 import dev.financas.classification.domain.rule.TextMatch;
+import dev.financas.classification.infra.StampColumns;
 import dev.financas.ledger.domain.transaction.Channel;
 
 /** As regras com {@link JdbcClient}, uma linha por regra; os meios como {@code "PIX,TED"}. */
@@ -28,7 +29,7 @@ public class JdbcRuleRepository implements RuleRepository {
 	private static final String COLUMNS = """
 			priority, enabled, payee_id, counterparty_op, counterparty_text, description_op, description_text,
 			channels, direction, amount_min, amount_max, day_min, day_max, account_id, document, title,
-			counter_account_id, extraordinary""";
+			counter_account_id, extraordinary, created_at, updated_at""";
 
 	private final JdbcClient jdbc;
 
@@ -55,7 +56,8 @@ public class JdbcRuleRepository implements RuleRepository {
 					    description_op = :descriptionOp, description_text = :descriptionText, channels = :channels,
 					    direction = :direction, amount_min = :amountMin, amount_max = :amountMax, day_min = :dayMin,
 					    day_max = :dayMax, account_id = :accountId, document = :document, title = :title,
-					    counter_account_id = :counterAccountId, extraordinary = :extraordinary
+					    counter_account_id = :counterAccountId, extraordinary = :extraordinary,
+					    created_at = :createdAt, updated_at = :updatedAt
 					WHERE id = :id"""), rule).update();
 			return findById(rule.id()).orElseThrow();
 		}
@@ -63,7 +65,7 @@ public class JdbcRuleRepository implements RuleRepository {
 		params(jdbc.sql("INSERT INTO rule (id, " + COLUMNS + """
 				) VALUES (:id, :priority, :enabled, :payeeId, :counterpartyOp, :counterpartyText, :descriptionOp,
 				    :descriptionText, :channels, :direction, :amountMin, :amountMax, :dayMin, :dayMax, :accountId,
-				    :document, :title, :counterAccountId, :extraordinary)"""), rule).update(key);
+				    :document, :title, :counterAccountId, :extraordinary, :createdAt, :updatedAt)"""), rule).update(key);
 		return findById(rule.id() != null ? rule.id() : key.getKey().longValue()).orElseThrow();
 	}
 
@@ -97,7 +99,9 @@ public class JdbcRuleRepository implements RuleRepository {
 			.param("document", when.document())
 			.param("title", rule.then().title())
 			.param("counterAccountId", rule.then().counterAccountId())
-			.param("extraordinary", rule.then().extraordinary() ? 1 : 0);
+			.param("extraordinary", rule.then().extraordinary() ? 1 : 0)
+			.param("createdAt", StampColumns.createdAt(rule.stamp()))
+			.param("updatedAt", StampColumns.updatedAt(rule.stamp()));
 	}
 
 	private static Rule map(ResultSet rs) throws SQLException {
@@ -113,7 +117,8 @@ public class JdbcRuleRepository implements RuleRepository {
 				longOrNull(rs, "account_id"), rs.getString("document"));
 		return new Rule(rs.getLong("id"), rs.getInt("priority"), rs.getInt("enabled") == 1, when,
 				new Rule.Actions(rs.getString("title"), longOrNull(rs, "counter_account_id"),
-						rs.getInt("extraordinary") == 1));
+						rs.getInt("extraordinary") == 1),
+				StampColumns.read(rs));
 	}
 
 	private static TextMatch textMatch(String op, String text) {
