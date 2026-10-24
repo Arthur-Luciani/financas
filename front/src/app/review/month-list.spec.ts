@@ -7,7 +7,7 @@ function pending(id: number, date: string) {
 }
 
 function reviewed(how: string, along: ReviewedItem['along'] = null, date = '2026-08-10'): ReviewedItem {
-  return { transaction: transaction({ id: 50, date }), name: 'Compra', payeeName: 'Primor', how, along };
+  return { transaction: transaction({ id: 50, date }), name: 'Compra', payeeName: 'Primor', remember: true, how, along };
 }
 
 describe('a lista do mês na revisão', () => {

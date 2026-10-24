@@ -25,6 +25,7 @@ const REVIEWED: ReviewedItem = {
   transaction: transaction({ id: 30, date: '2026-08-02', pending: false, source: 'RULE', entries: [fact(), counter(MERCADO.id)] }),
   name: 'Compra do mês',
   payeeName: 'Primor',
+  remember: true,
   how: 'PAYEE',
   along: null,
 };
@@ -341,12 +342,78 @@ describe('revisão (tela)', () => {
     http.expectNone((r) => r.method === 'POST');
   });
 
-  it('clicar numa revisada mostra a decisão, com a sidebar para corrigir e Esc para a próxima pendente', async () => {
+  /** A prévia do "Ao salvar" pedida para a revisada 30. */
+  function editPreview(): TestRequest {
+    return http.expectOne((r) => r.method === 'POST' && r.url === '/api/review/30/edit/preview');
+  }
+
+  function saveButton(): HTMLButtonElement {
+    return el.querySelector<HTMLButtonElement>('.reviewed-card .save-edit')!;
+  }
+
+  async function openReviewed(): Promise<void> {
     block('Revisadas')[0].click();
     await render();
+  }
 
-    expect(el.querySelector('app-category-picker')).toBeNull();
+  it('clicar numa revisada abre o cartão com a categoria atual e o Lembrar como estava, sem nada a salvar', async () => {
+    await openReviewed();
+
     expect(text(el.querySelector('.reviewed-how'))).toBe('Revisada: → Mercado · sempre para Primor');
+    expect([...el.querySelectorAll('.edit-to > *')].map(text)).toEqual(['Para onde foi?', 'Mercado', 'atual']);
+    expect(el.querySelector('.reviewed-card app-category-picker')).not.toBeNull();
+    expect(text(el.querySelector('.reviewed-card app-segmented button[aria-pressed="true"]'))).toContain('Sempre para Primor');
+    expect(text(el.querySelector('.reviewed-card .effect-head'))).toBe('Mude a categoria ou o Lembrar para ver o que muda.');
+    expect(saveButton().disabled).toBe(true);
+    http.expectNone((r) => r.method === 'POST');
+  });
+
+  it('escolher outra categoria na revisada não grava: o "Ao salvar" vem da prévia, e Salvar grava', async () => {
+    await openReviewed();
+    row('Cinema').click();
+    await render();
+
+    expect([...el.querySelectorAll('.edit-to > *')].map(text)).toEqual(['Para onde foi?', 'Lazer › Cinema', 'era Mercado']);
+    const preview = editPreview();
+    expect(preview.request.body).toEqual({ accountId: CINEMA.id, remember: true });
+    http.expectNone((r) => r.url === '/api/review/30' || r.url === '/api/review/30/edit');
+    preview.flush({
+      along: [{ id: 31, date: '2026-08-09' }],
+      staying: [],
+      pending: [],
+      payeeName: 'Primor',
+      defaultBefore: MERCADO.id,
+      defaultAfter: CINEMA.id,
+    });
+    await render();
+    expect([...el.querySelectorAll('.reviewed-card .effect-lines li')].map(text)).toEqual([
+      '✓Esta: Mercado → Lazer › Cinema',
+      '✓A que saiu junto (09/08) também vai para Lazer › Cinema',
+      '✓Categoria padrão de Primor: Mercado → Lazer › Cinema; as próximas vêm em Lazer › Cinema',
+      '·Nada mais já classificado muda.',
+    ]);
+
+    key('Enter');
+    const saved = http.expectOne((r) => r.method === 'POST' && r.url === '/api/review/30/edit');
+    expect(saved.request.body).toEqual({ accountId: CINEMA.id, remember: true });
+    saved.flush({ transaction: REVIEWED.transaction, resolution: null, along: [31], leftTheQueue: [], batchId: 8 });
+    await render();
+    expect(text(el.querySelector('.feedback-detail'))).toBe(
+      'Compra do mês: Mercado → Lazer › Cinema. Categoria padrão de Primor: Lazer › Cinema. Mudei também 1 que saiu junto.',
+    );
+    expect(block('A revisar')[0].getAttribute('aria-current')).toBe('true');
+  });
+
+  it('L troca o Lembrar da revisada para "Só esta" e a prévia acompanha', async () => {
+    await openReviewed();
+    key('l');
+    await render();
+
+    expect(editPreview().request.body).toEqual({ accountId: MERCADO.id, remember: false });
+  });
+
+  it('a sidebar da revisada fica para o resto, e Esc volta às pendentes', async () => {
+    await openReviewed();
     [...el.querySelectorAll<HTMLButtonElement>('.reviewed-card button')].find((b) => b.textContent?.includes('Corrigir'))!.click();
     expect(TestBed.inject(TransactionDrawerStore).transactionId()).toBe(30);
 
