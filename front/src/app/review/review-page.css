@@ -219,12 +219,13 @@ h1 {
   border-bottom-width: 1px;
 }
 
-.upcoming {
+.month-block {
   display: flex;
   flex-direction: column;
 }
 
-.upcoming-title {
+.block-title {
+  margin: 0;
   padding: 0 4px 8px;
 }
 
@@ -234,8 +235,31 @@ h1 {
   padding: 12px 4px;
 }
 
-.upcoming-title + .row {
+.block-title + .row {
   border-top: 1px solid var(--line);
+}
+
+.list-row.active {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.reviewed-to {
+  margin-left: 6px;
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+}
+
+/* a revisada aberta: só mostra a decisão (mudar é a etapa 9 da #262) */
+.reviewed-how {
+  margin: 14px 0 0;
+  color: var(--ink-soft);
+}
+
+.reviewed-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 14px;
 }
 
 .row-note {

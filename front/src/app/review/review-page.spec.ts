@@ -3,8 +3,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 
-import { ACCOUNTS, CINEMA, FUTEBOL, LAZER, MERCADO, account, transaction } from '../api/testing';
-import { Account, ReviewItem } from '../api/types';
+import { ACCOUNTS, CINEMA, FUTEBOL, LAZER, MERCADO, account, counter, fact, transaction } from '../api/testing';
+import { Account, ReviewItem, ReviewMonth, ReviewedItem } from '../api/types';
 import { TransactionDrawerStore } from '../transaction/transaction-drawer';
 import { ReviewPage } from './review-page';
 
@@ -20,6 +20,15 @@ function item(id: number): ReviewItem {
   return { transaction: transaction({ id }), name: 'Pessoa Exemplo', payeeName: null, statusPending: false, remember: true, alike };
 }
 
+/** Uma revisada do mês: Mercado, sempre para Primor. */
+const REVIEWED: ReviewedItem = {
+  transaction: transaction({ id: 30, date: '2026-08-02', pending: false, source: 'RULE', entries: [fact(), counter(MERCADO.id)] }),
+  name: 'Compra do mês',
+  payeeName: 'Primor',
+  how: 'PAYEE',
+  along: null,
+};
+
 /**
  * A revisão montada (componente, template e o seletor dentro do cartão), com o HTTP simulado:
  * escolher a categoria é um gesto só, pela busca ou pela lista.
@@ -29,13 +38,14 @@ describe('revisão (tela)', () => {
   let el: HTMLElement;
   let fixture: ReturnType<typeof TestBed.createComponent<ReviewPage>>;
   let accounts: Account[];
+  let month: ReviewMonth;
 
   /** Responde as leituras da tela (contas, fila, sugestões, visão geral). */
   function answerReads(): void {
     for (const req of http.match((r) => r.method === 'GET')) {
       const url = req.request.url;
       if (url === '/api/accounts') req.flush(accounts);
-      else if (url === '/api/review') req.flush([item(1), item(2)]);
+      else if (url === '/api/review') req.flush(month);
       else if (url === '/api/overview') req.flush({ toReview: [] });
       else req.flush([]);
     }
@@ -76,6 +86,7 @@ describe('revisão (tela)', () => {
 
   beforeEach(async () => {
     accounts = ACCOUNTS;
+    month = { pending: [item(1), item(2)], reviewed: [REVIEWED] };
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
     });
@@ -246,17 +257,18 @@ describe('revisão (tela)', () => {
   });
 
   it('a lista marca a que sai junto e diz as de outros meses embaixo', () => {
-    const rows = [...el.querySelectorAll('.upcoming .row')];
-    expect(rows[0].textContent).toContain('sai junto');
-    expect(el.querySelector('.upcoming .elsewhere')?.textContent?.trim()).toBe('Saem junto também 1 de julho, fora deste mês.');
+    const rows = [...el.querySelectorAll('.month-block')[0].querySelectorAll('.row')];
+    expect(rows[0].textContent).not.toContain('sai junto');
+    expect(rows[1].textContent).toContain('sai junto');
+    expect(el.querySelector('.month-block .elsewhere')?.textContent?.trim()).toBe('Saem junto também 1 de julho, fora deste mês.');
   });
 
   it('com "Só esta", nada sai junto e as iguais continuam na fila', async () => {
     key('l');
     await render();
 
-    expect(el.querySelector('.upcoming')?.textContent).not.toContain('sai junto');
-    expect(el.querySelector('.upcoming .elsewhere')).toBeNull();
+    expect(el.querySelector('.month-block')?.textContent).not.toContain('sai junto');
+    expect(el.querySelector('.month-block .elsewhere')).toBeNull();
     expect(effect()).toContain('· | Na próxima de Pessoa Exemplo, eu pergunto de novo.');
     expect(effect()).toContain('· | As outras pendentes de Pessoa Exemplo continuam na fila.');
   });
@@ -277,5 +289,71 @@ describe('revisão (tela)', () => {
     classified().flush({ transaction: transaction(), resolution: null, leftTheQueue: [], batchId: 3 });
 
     expect(http.match((r) => r.method === 'GET' && r.url === '/api/review').length).toBe(1);
+  });
+
+  /** As linhas de um bloco da lista do mês ("A revisar" ou "Revisadas"). */
+  function block(title: string): HTMLButtonElement[] {
+    const section = [...el.querySelectorAll('.month-block')].find((b) => b.querySelector('h2')?.textContent?.startsWith(title));
+    return section ? [...section.querySelectorAll<HTMLButtonElement>('.row')] : [];
+  }
+
+  function text(node: Element | null): string {
+    return node?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+  }
+
+  it('o mês vem em dois blocos, "A revisar" e "Revisadas", com o como de cada revisada', () => {
+    expect([...el.querySelectorAll('.month-block h2')].map(text)).toEqual(['A revisar · 2', 'Revisadas · 1']);
+    expect(block('A revisar')[0].getAttribute('aria-current')).toBe('true');
+    expect(text(block('Revisadas')[0])).toContain('Compra do mês → Mercado · sempre para Primor');
+    expect(text(el.querySelector('.progress-text'))).toBe('1 de 3 revisados');
+  });
+
+  it('clicar numa pendente da lista leva a ela', async () => {
+    block('A revisar')[1].click();
+    await render();
+    row('Mercado').click();
+
+    expect(http.expectOne((r) => r.method === 'POST' && r.url === '/api/review/2')).toBeTruthy();
+  });
+
+  it('escolher leva à próxima pendente depois da atual, dando a volta', async () => {
+    block('A revisar')[1].click();
+    await render();
+    key('l');
+    await render();
+    row('Mercado').click();
+    http
+      .expectOne((r) => r.url === '/api/review/2')
+      .flush({ transaction: transaction({ id: 2 }), resolution: null, leftTheQueue: [], batchId: 3 });
+    month = { pending: [item(1)], reviewed: [REVIEWED] };
+    await render();
+
+    expect(text(block('A revisar')[0])).toContain('Pessoa Exemplo');
+    row('Mercado').click();
+    expect(classified()).toBeTruthy();
+  });
+
+  it('"Pular" leva à próxima sem decidir', async () => {
+    el.querySelector<HTMLButtonElement>('.skip')!.click();
+    await render();
+
+    expect(block('A revisar')[1].getAttribute('aria-current')).toBe('true');
+    http.expectNone((r) => r.method === 'POST');
+  });
+
+  it('clicar numa revisada mostra a decisão, com a sidebar para corrigir e Esc para a próxima pendente', async () => {
+    block('Revisadas')[0].click();
+    await render();
+
+    expect(el.querySelector('app-category-picker')).toBeNull();
+    expect(text(el.querySelector('.reviewed-how'))).toBe('Revisada: → Mercado · sempre para Primor');
+    [...el.querySelectorAll<HTMLButtonElement>('.reviewed-card button')].find((b) => b.textContent?.includes('Corrigir'))!.click();
+    expect(TestBed.inject(TransactionDrawerStore).transactionId()).toBe(30);
+
+    TestBed.inject(TransactionDrawerStore).close();
+    key('Escape');
+    await render();
+    expect(el.querySelector('.reviewed-card')).toBeNull();
+    expect(block('A revisar')[0].getAttribute('aria-current')).toBe('true');
   });
 });

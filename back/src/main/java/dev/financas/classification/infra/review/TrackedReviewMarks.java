@@ -3,7 +3,6 @@ package dev.financas.classification.infra.review;
 import java.util.List;
 import java.util.Optional;
 
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
 import tools.jackson.databind.json.JsonMapper;
@@ -11,22 +10,20 @@ import tools.jackson.databind.json.JsonMapper;
 import dev.financas.classification.application.ClassificationAggregates;
 import dev.financas.classification.domain.review.ReviewMark;
 import dev.financas.history.application.TrackedAggregate;
-import dev.financas.ledger.application.transaction.TransactionRepository;
 
-/** A marca de revisão no histórico (ADR-0016), pela transação marcada, que tem de existir. */
+/**
+ * A marca de revisão no histórico (ADR-0016), pela transação marcada. A marca não exige a transação
+ * (V8): a de uma transação juntada fica parada até o desfazer recriá-la.
+ */
 @Component
 public class TrackedReviewMarks implements TrackedAggregate<ReviewMark> {
 
 	private final JdbcReviewMarkRepository marks;
 
-	private final TransactionRepository transactions;
-
 	private final JsonMapper json;
 
-	public TrackedReviewMarks(JdbcReviewMarkRepository marks,
-			@Qualifier("jdbcTransactionRepository") TransactionRepository transactions, JsonMapper json) {
+	public TrackedReviewMarks(JdbcReviewMarkRepository marks, JsonMapper json) {
 		this.marks = marks;
-		this.transactions = transactions;
 		this.json = json;
 	}
 
@@ -43,13 +40,7 @@ public class TrackedReviewMarks implements TrackedAggregate<ReviewMark> {
 	@Override
 	public void restore(List<ReviewMark> states, List<Long> removedIds) {
 		removedIds.forEach(marks::delete);
-		for (ReviewMark state : states) {
-			if (transactions.findById(state.transactionId()).isEmpty()) {
-				throw new IllegalStateException(
-						"A transação " + state.transactionId() + " não existe mais: refaça antes o lote que a criou");
-			}
-			marks.save(state);
-		}
+		states.forEach(marks::save);
 	}
 
 	@Override

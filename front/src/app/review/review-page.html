@@ -132,15 +132,48 @@
           <kbd>T</kbd>
         </button>
         <button class="link-btn define-rule" (click)="defineRule()">Definir uma regra… <kbd>R</kbd></button>
+        @if (queue().length > 1) {
+        <button class="link-btn muted skip" (click)="next()">Pular</button>
+        }
       </div>
     </div>
   </div>
 
-  } @if (upcoming().length > 0) {
-  <div class="upcoming">
-    <div class="section-title upcoming-title">Na fila · {{ upcoming().length }}</div>
-    @for (u of upcoming(); track u.transaction.id) {
-    <div class="list-row row">
+  } } @else if (shownReviewed(); as rv) {
+  <div class="current reviewed-card" animate.enter="anim-card-in">
+    <div class="current-head">
+      <div class="current-info">
+        <div class="muted">{{ dayMonth(rv.transaction.date) }} @if (channel(rv)) { · {{ channel(rv) }} }</div>
+        <div class="current-payee">{{ rv.name }}</div>
+        @if (rv.payeeName && rv.payeeName !== rv.name) {
+        <div class="payee-line muted">Favorecido <strong>{{ rv.payeeName }}</strong></div>
+        }
+      </div>
+      <app-money class="current-value" [value]="amountOf(rv.transaction)" currency inflowSign tone="inflow" />
+    </div>
+    <p class="reviewed-how">Revisada: → <strong>{{ categoryOf(rv) }}</strong> · {{ howText(rv) }}</p>
+    <div class="reviewed-actions">
+      <button class="btn btn-small" (click)="openReviewed(rv)">Corrigir na transação…</button>
+      @if (queue().length > 0) {
+      <button class="link-btn" (click)="next()">Ir para a próxima pendente <kbd>Esc</kbd></button>
+      }
+    </div>
+  </div>
+  } @else {
+  <app-empty-state title="Tudo revisado.">
+    @if (reviewedCount() > 0) { {{ reviewedCount() }} transações revisadas. } @else { Nada pendente em {{ monthLabel() }}. }
+    <button emptyActions class="btn btn-accent" (click)="back()">Ver {{ monthLabel() }} completo →</button>
+  </app-empty-state>
+  } @if (!loading()) { @if (queue().length > 0) {
+  <section class="month-block" aria-labelledby="to-review-title">
+    <h2 class="section-title block-title" id="to-review-title">A revisar · {{ queue().length }}</h2>
+    @for (u of queue(); track u.transaction.id) {
+    <button
+      class="list-row row"
+      [class.active]="u.transaction.id === current()?.transaction?.id"
+      [attr.aria-current]="u.transaction.id === current()?.transaction?.id ? 'true' : null"
+      (click)="select(u.transaction.id)"
+    >
       <span class="cell-date">{{ dayMonth(u.transaction.date) }}</span>
       <span class="row-desc ellipsis">
         @if (channel(u)) { {{ channel(u) }} · } {{ u.name }} @if (u.name !== reported(u)) {
@@ -152,15 +185,26 @@
         }
       </span>
       <app-money class="row-value" [value]="amountOf(u.transaction)" inflowSign tone="inflow" />
-    </div>
+    </button>
     } @if (elsewhereNote()) {
     <div class="hint elsewhere">{{ elsewhereNote() }}</div>
     }
-  </div>
-  } } @else {
-  <app-empty-state title="Tudo revisado.">
-    @if (reviewedCount() > 0) { {{ reviewedCount() }} transações classificadas. } @else { Nada pendente em {{ monthLabel() }}. }
-    <button emptyActions class="btn btn-accent" (click)="back()">Ver {{ monthLabel() }} completo →</button>
-  </app-empty-state>
-  }
+  </section>
+  } @if (reviewed().length > 0) {
+  <section class="month-block" aria-labelledby="reviewed-title">
+    <h2 class="section-title block-title" id="reviewed-title">Revisadas · {{ reviewed().length }}</h2>
+    @for (r of reviewed(); track r.transaction.id) {
+    <button
+      class="list-row row reviewed"
+      [class.active]="r.transaction.id === shownReviewed()?.transaction?.id"
+      [attr.aria-current]="r.transaction.id === shownReviewed()?.transaction?.id ? 'true' : null"
+      (click)="select(r.transaction.id)"
+    >
+      <span class="cell-date">{{ dayMonth(r.transaction.date) }}</span>
+      <span class="row-desc ellipsis"> {{ r.name }} <span class="reviewed-to">→ {{ categoryOf(r) }} · {{ howText(r) }}</span> </span>
+      <app-money class="row-value" [value]="amountOf(r.transaction)" inflowSign tone="inflow" />
+    </button>
+    }
+  </section>
+  } }
 </div>
