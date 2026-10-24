@@ -53,6 +53,29 @@ jornada('O editor de regra não tem violação grave de acessibilidade', async (
   await semViolacaoGrave(page);
 });
 
+jornada('O cartão de mudar uma revisada não tem violação grave de acessibilidade', async ({ page }) => {
+  const periodo = (await api('/overview')).toReview[0].period;
+  const item = (await api(`/review?month=${periodo}`)).pending[0];
+  const categorias = (await api('/accounts')).filter((c) => c.klass === 'EXPENSE' && !c.archived && c.closedOn === null);
+  const decisao = await api(`/review/${item.transaction.id}`, {
+    metodo: 'POST',
+    corpo: { scope: 'ONLY_THIS', accountId: categorias[0].id },
+  });
+  try {
+    await abrir(page, `/revisar/${periodo}`);
+    const bloco = page.locator('.month-block', { has: page.getByRole('heading', { name: /^Revisadas/ }) });
+    await bloco.locator('.row', { hasText: item.name }).first().click();
+    const cartao = page.locator('.reviewed-card');
+    // outra categoria e "Sempre para", para o "Ao salvar" aparecer
+    await cartao.locator('app-category-picker .search input').fill(categorias[1].name);
+    await cartao.locator('app-category-picker .search input').press('Enter');
+    await cartao.locator('.effect-lines li').first().waitFor();
+    await semViolacaoGrave(page);
+  } finally {
+    await api(`/history/${decisao.batchId}/undo`, { metodo: 'POST' });
+  }
+});
+
 // Estados que a demonstração não exibe por conta própria (lote desfeito, mês sem dados):
 // a resposta da API é alterada na ida, sem mudar o estado do Cofre, para o axe medir o contraste do texto discreto (#240).
 async function alterarResposta(page, padrao, alterar) {
