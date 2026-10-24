@@ -41,7 +41,10 @@ jornada('classificar uma transação em Revisar e desfazer', async ({ page }) =>
   assert.ok(filha, 'a demonstração tem uma subcategoria de despesa');
   const mae = contas.find((c) => c.id === filha.parentId);
   const busca = page.locator('.current app-category-picker .search input');
+  const suspensa = page.locator('.current app-category-picker .drop');
+  assert.equal(await suspensa.count(), 0, 'a lista da busca fica fechada sem o foco');
   await page.keyboard.press('/');
+  await suspensa.waitFor();
   assert.ok(await busca.evaluate((el) => el === document.activeElement), '/ põe o foco na busca');
   await busca.fill(`${mae.name.slice(0, 3)} ${filha.name}`);
   const marcada = page.locator('.current .row.active');
@@ -167,7 +170,7 @@ jornada('escolher pelo palpite, que vem de para onde foram as do favorecido', as
     assert.equal(texto(await palpite.innerText()), `${caminho} ↵`, 'o palpite é a subcategoria da outra');
     assert.equal(
       texto(await page.locator('.current .guess-why').innerText()),
-      `A última de ${alvo.payeeName} foi para ${caminho}.`,
+      `A última de ${alvo.payeeName} foi ${caminho}.`,
       'o motivo diz de onde veio',
     );
     assert.ok(texto(await page.locator('.current .effect-head b').innerText()).includes(filha.name), 'o "Ao escolher" fala do palpite');

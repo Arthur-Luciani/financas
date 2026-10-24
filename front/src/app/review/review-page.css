@@ -4,35 +4,32 @@
   background: var(--bg);
 }
 
+/* a barra do topo (#280): "← Mês Esc", "Revisar mês" e o progresso */
 .topbar {
   position: sticky;
   top: 0;
-  z-index: 2;
-  background: rgba(246, 242, 234, 0.94);
-  backdrop-filter: blur(6px);
+  z-index: 6;
+  background: var(--surface);
   border-bottom: 1px solid var(--line);
 }
 
 .topbar-inner {
-  max-width: 900px;
+  max-width: 1180px;
   margin: 0 auto;
-  padding: 14px 24px;
+  padding: 10px 24px;
   display: flex;
   align-items: center;
-  gap: 20px;
+  flex-wrap: wrap;
+  gap: 16px;
+  box-sizing: border-box;
 }
 
 .back {
-  border: 0;
-  background: transparent;
-  font-size: 14px;
+  padding-left: 0;
+}
+
+.top-title {
   font-weight: 600;
-  color: var(--ink);
-  cursor: pointer;
-  padding: 6px 0;
-  display: flex;
-  align-items: center;
-  gap: 8px;
 }
 
 .spacer {
@@ -40,93 +37,70 @@
 }
 
 .progress-text {
-  font-size: 14px;
+  font-size: var(--text-sm);
   white-space: nowrap;
 }
 
 .progress-text span {
-  color: var(--ink-soft);
+  color: var(--ink-muted);
 }
 
 .bar {
-  width: 160px;
+  width: 140px;
   height: 6px;
   border-radius: 3px;
-  background: var(--line);
+  background: var(--track);
   overflow: hidden;
 }
 
 .bar-fill {
   height: 100%;
-  border-radius: 3px;
   background: var(--accent);
   transition: width 0.3s;
 }
 
+@media (max-width: 760px) {
+  .bar {
+    display: none;
+  }
+}
+
+/* duas colunas ate 1180px: o cartao e, ao lado, a lista do mes; em tela estreita, a lista desce */
 .page {
-  max-width: 900px;
+  max-width: 1180px;
   margin: 0 auto;
-  padding: 36px 24px 96px;
+  padding: 20px 24px 96px;
+  box-sizing: border-box;
   display: flex;
-  flex-direction: column;
-  gap: 22px;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 24px;
 }
 
-h1 {
-  font-size: 30px;
-}
-
-.lead {
-  margin-top: 6px;
-}
-
-.feedback {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  background: var(--accent-soft);
-  border-radius: var(--radius);
-  padding: 12px 16px;
-}
-
-.check {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: var(--accent);
-  color: #fff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 12px;
-  flex: none;
-}
-
-.feedback-text {
-  flex: 1;
+.main {
+  flex: 999 1 640px;
   min-width: 0;
-  font-size: 14px;
-  line-height: 1.4;
-}
-
-.feedback-text strong {
-  font-weight: 600;
-}
-
-.feedback-detail {
-  margin-left: 0.3em;
-  color: var(--ink-body);
-}
-
-.current {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-card);
-  padding: 28px 30px;
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: 16px;
+}
+
+.side {
+  flex: 1 1 280px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* o cartao da vez (pendente ou revisada) */
+.current {
+  box-shadow: var(--shadow-card);
+  padding: 22px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
 .current.busy {
@@ -136,14 +110,14 @@ h1 {
 .current-head {
   display: flex;
   justify-content: space-between;
-  gap: 20px;
+  gap: 16px;
   align-items: flex-start;
 }
 
 .current-info {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 4px;
   min-width: 0;
   flex: 1;
 }
@@ -161,54 +135,48 @@ h1 {
 
 .current-value {
   font-family: var(--serif);
-  font-size: 44px;
+  font-size: 36px;
   line-height: 1;
+  white-space: nowrap;
 }
 
-.note {
-  align-self: flex-start;
-  font-size: var(--text-lg);
-}
-
-.tags {
+.payee-tags {
   display: flex;
-  gap: 8px;
   flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 
-.tags:empty {
-  display: none;
+.payee-line {
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
 }
 
-.options {
+.payee-line strong {
+  color: var(--ink-soft);
+  font-weight: 600;
+}
+
+/* o Lembrar numa linha, com o fio em cima */
+.remember {
   display: flex;
-  flex-direction: column;
-  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
   border-top: 1px solid var(--line);
-  padding-top: 18px;
+  padding-top: 14px;
+}
+
+.remember app-segmented {
+  flex: 0 1 440px;
+  min-width: 0;
 }
 
 .toggles {
   display: flex;
-  gap: 10px;
+  gap: 16px;
   flex-wrap: wrap;
   align-items: center;
-}
-
-.payee-line strong {
-  color: var(--ink);
-  font-weight: 600;
-}
-
-.remember {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  max-width: 460px;
-}
-
-.define-rule {
-  margin-left: auto;
 }
 
 .toggle kbd {
@@ -219,63 +187,173 @@ h1 {
   border-bottom-width: 1px;
 }
 
-.month-block {
-  display: flex;
-  flex-direction: column;
-}
-
-.block-title {
-  margin: 0;
-  padding: 0 4px 8px;
-}
-
-.row {
-  grid-template-columns: 56px minmax(0, 1fr) auto;
-  gap: 16px;
-  padding: 12px 4px;
-}
-
-.block-title + .row {
-  border-top: 1px solid var(--line);
-}
-
-.list-row.active {
-  box-shadow: inset 3px 0 0 var(--accent);
-}
-
-.reviewed-to {
-  margin-left: 6px;
-  font-size: var(--text-sm);
-  color: var(--ink-muted);
-}
-
-/* a revisada aberta: a decisão e o cartão para mudá-la (ADR-0033, item 5) */
+/* a revisada aberta: a decisao e o cartao para muda-la (ADR-0033, item 5) */
 .reviewed-how {
-  margin: 14px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  font-size: var(--text-md);
+}
+
+.decision {
   color: var(--ink-soft);
 }
 
 .edit-to {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
+  flex-direction: column;
   gap: 8px;
-  margin-top: 14px;
+}
+
+.edit-to-box {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 10px 14px;
+  box-sizing: border-box;
+  border: 1px solid var(--accent-line-strong);
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  font-size: 16px;
+}
+
+.edit-to-box strong {
+  font-weight: 600;
+}
+
+.edit-note {
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
 }
 
 .reviewed-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 16px;
+  gap: 12px;
 }
 
-.row-note {
+.edit-hint {
+  flex: 1 1 240px;
+}
+
+/* a lista do mes, ao lado: linhas compactas de 13px; a aberta, pela borda a esquerda */
+.month-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.block-title {
+  margin: 0;
+}
+
+.side .list {
+  padding: 4px 6px;
+}
+
+.row {
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 8px;
+  padding: 7px 8px;
+  border-top: 0;
+  border-bottom: 1px solid var(--line);
+  border-left: 2px solid transparent;
+  font-size: 13px;
+}
+
+.row:last-child {
+  border-bottom: 0;
+}
+
+.list-row.active {
+  border-left-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.row-desc {
+  min-width: 0;
+}
+
+.reviewed .row-desc {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.reviewed-to {
+  font-size: var(--text-xs);
+  color: var(--ink-soft);
+}
+
+.row-tag {
   margin-left: 6px;
 }
 
 .row-value {
-  font-weight: 500;
+  font-size: 13px;
+}
+
+.none {
+  padding: 8px;
+}
+
+/* o aviso depois de decidir: o toast embaixo, centralizado, com o Desfazer */
+.toast-area {
+  position: fixed;
+  left: 50%;
+  bottom: 20px;
+  z-index: 7;
+  transform: translateX(-50%);
+  width: calc(100% - 48px);
+  max-width: 760px;
+  pointer-events: none;
+}
+
+.feedback {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: var(--ink);
+  color: var(--on-dark);
+  box-shadow: var(--shadow-dark);
+  font-size: var(--text-md);
+  pointer-events: auto;
+}
+
+.check {
+  flex: none;
+}
+
+.feedback-text {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.4;
+}
+
+.feedback-text strong {
+  font-weight: 600;
+}
+
+.feedback-detail {
+  margin-left: 0.3em;
+  color: var(--on-dark-muted);
+}
+
+.feedback .link-btn {
+  color: var(--on-dark-accent);
+}
+
+.feedback kbd {
+  color: var(--on-dark-muted);
+  border-color: currentColor;
+  background: transparent;
 }
 
 .effect {
@@ -345,26 +423,11 @@ h1 {
   padding: 8px 4px 0;
 }
 
-@media (max-width: 760px) {
-  .bar {
-    display: none;
-  }
-}
-
-.toggle kbd {
-  background: transparent;
-  color: currentColor;
-  opacity: 0.7;
-  border-color: currentColor;
-  border-bottom-width: 1px;
-}
-
 /* sugestao de regra para o item da vez (ADR-0012) */
 .suggestion {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-top: 14px;
   padding: 8px 12px;
   border: 1px solid var(--line);
   border-left: 3px solid var(--ok);
@@ -378,7 +441,7 @@ h1 {
   min-width: 0;
 }
 
-/* sugestoes de juncao */
+/* sugestoes de juncao, em cima do cartao */
 .join {
   display: flex;
   flex-direction: column;
@@ -408,8 +471,7 @@ h1 {
 .guesses {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  margin-top: 18px;
+  gap: 8px;
 }
 
 .guess,
@@ -460,7 +522,7 @@ h1 {
 }
 
 .guesses .hint {
-  margin: 0;
+  margin: -2px 0 0;
 }
 
 @media (max-width: 560px) {

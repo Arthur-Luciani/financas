@@ -1,6 +1,7 @@
 <div class="topbar">
   <div class="topbar-inner">
-    <button class="back" (click)="back()">← Voltar para {{ monthLabel() || 'o mês' }} <kbd>Esc</kbd></button>
+    <button class="back link-btn muted" (click)="back()">← {{ backLabel() }} <kbd>Esc</kbd></button>
+    <span class="top-title">Revisar {{ monthLabel() }}</span>
     <div class="spacer"></div>
     <app-privacy-toggle />
     @if (total() > 0) {
@@ -11,129 +12,113 @@
 </div>
 
 <div class="page">
-  <div>
-    <h1>Revisar {{ monthLabel() }}</h1>
-    <p class="lead">Só o que eu não soube classificar sozinho; o progresso fica salvo se você sair.</p>
-  </div>
-
-  @for (j of joins(); track j.signature) {
-  <div class="join card" animate.enter="anim-fade-in">
-    <div class="join-question">{{ joinQuestion(j.kind) }}</div>
-    @for (t of [j.first, j.second]; track t.id) {
-    <div class="join-leg">
-      <span
-        >{{ dayMonth(t.date) }} · {{ accounts.label(t.entries[0].accountId) }} · {{ t.entries[0].counterparty?.name ??
-        t.entries[0].description }}</span
-      >
-      <app-money [value]="amountOf(t)" inflowSign tone="inflow" currency />
-    </div>
-    }
-    <div class="join-actions">
-      <button class="btn btn-small" [disabled]="busy()" (click)="join(j)">Juntar</button>
-      <button class="link-btn muted" (click)="dismissJoin(j)">Não é a mesma coisa</button>
-    </div>
-  </div>
-  } @if (feedback(); as fb) {
-  <div class="feedback" animate.enter="anim-drop-in">
-    <span class="check">✓</span>
-    <div class="feedback-text"><strong>{{ fb.title }}</strong> <span class="feedback-detail">{{ fb.detail }}</span></div>
-    @if (canUndo()) {
-    <button class="link-btn" (click)="undo()">Desfazer <kbd>Z</kbd></button>
-    }
-  </div>
-  } @if (loading()) {
-  <app-skeleton kind="card" />
-  } @else if (current(); as cur) { @for (item of [cur]; track item.transaction.id) {
-  <div class="current" [class.busy]="busy()" animate.enter="anim-card-in">
-    <div class="current-head">
-      <div class="current-info">
-        <div class="muted">
-          {{ dayMonth(item.transaction.date) }} @if (channel(item)) { · {{ channel(item) }} } @if (shownName().trim() !== reported(item)) {
-          · {{ reported(item) }} }
-        </div>
-        <input
-          #titleInput
-          class="current-payee name-input"
-          aria-label="Nome desta transação"
-          title="Nome desta transação (T)"
-          [attr.maxlength]="maxTitle"
-          [placeholder]="payeeOf(item)"
-          [value]="shownName()"
-          (input)="titleDraft.set($any($event.target).value)"
-          (keydown.enter)="titleInput.blur()"
-          (keydown.escape)="titleDraft.set(null); titleInput.blur()"
-        />
-        @if (canRemember()) {
-        <div class="payee-line muted">Favorecido <strong>{{ payeeOf(item) }}</strong></div>
-        } @if (item.transaction.note) {
-        <app-tag class="note" tone="note" size="large">📝 {{ item.transaction.note }}</app-tag>
-        }
-        <div class="tags">
-          @if (item.statusPending) {
-          <app-tag tone="pending" size="large">Pendente no banco</app-tag>
-          }
-        </div>
+  <div class="main">
+    @for (j of joins(); track j.signature) {
+    <div class="join card" animate.enter="anim-fade-in">
+      <div class="join-question">{{ joinQuestion(j.kind) }}</div>
+      @for (t of [j.first, j.second]; track t.id) {
+      <div class="join-leg">
+        <span
+          >{{ dayMonth(t.date) }} · {{ accounts.label(t.entries[0].accountId) }} · {{ t.entries[0].counterparty?.name ??
+          t.entries[0].description }}</span
+        >
+        <app-money [value]="amountOf(t)" inflowSign tone="inflow" currency />
       </div>
-      <app-money class="current-value" [value]="amountOf(item.transaction)" currency inflowSign tone="inflow" />
+      }
+      <div class="join-actions">
+        <button class="btn btn-small" [disabled]="busy()" (click)="join(j)">Juntar</button>
+        <button class="link-btn muted" (click)="dismissJoin(j)">Não é a mesma coisa</button>
+      </div>
     </div>
+    } @if (loading()) {
+    <app-skeleton kind="card" />
+    } @else if (current(); as cur) { @for (item of [cur]; track item.transaction.id) {
+    <div class="current card" [class.busy]="busy()" animate.enter="anim-card-in">
+      <div class="current-head">
+        <div class="current-info">
+          <div class="muted">
+            {{ dayMonth(item.transaction.date) }} @if (channel(item)) { · {{ channel(item) }} } @if (shownName().trim() !== reported(item))
+            { · {{ reported(item) }} }
+          </div>
+          <input
+            #titleInput
+            class="current-payee name-input"
+            aria-label="Nome desta transação"
+            title="Nome desta transação (T)"
+            [attr.maxlength]="maxTitle"
+            [placeholder]="payeeOf(item)"
+            [value]="shownName()"
+            (input)="titleDraft.set($any($event.target).value)"
+            (keydown.enter)="titleInput.blur()"
+            (keydown.escape)="titleDraft.set(null); titleInput.blur()"
+          />
+          <div class="payee-tags">
+            @if (canRemember()) {
+            <span class="payee-line">Favorecido <strong>{{ payeeOf(item) }}</strong></span>
+            } @if (item.transaction.note) {
+            <app-tag class="note" tone="note">📝 {{ item.transaction.note }}</app-tag>
+            } @if (item.statusPending) {
+            <app-tag tone="pending">Pendente no banco</app-tag>
+            }
+          </div>
+        </div>
+        <app-money class="current-value" [value]="amountOf(item.transaction)" currency inflowSign tone="inflow" />
+      </div>
 
-    <div class="guesses">
-      <span class="section-title">Para onde foi?</span>
-      @if (guesses()[0]; as g) {
-      <button
-        class="guess"
-        [disabled]="busy()"
-        (click)="choose(g.accountId)"
-        (mouseenter)="guessTarget.set(g.accountId)"
-        (mouseleave)="guessTarget.set(null)"
-        (focus)="guessTarget.set(g.accountId)"
-        (blur)="guessTarget.set(null)"
-      >
-        <span>{{ accounts.label(g.accountId) }}</span><kbd>↵</kbd>
-      </button>
-      <p class="hint guess-why">{{ reasonOf(g) }}</p>
-      @if (guesses().length > 1) {
-      <div class="guess-alts">
-        @for (a of guesses().slice(1); track a.accountId; let i = $index) {
+      <div class="guesses">
+        <span class="section-title">Para onde foi?</span>
+        @if (guesses()[0]; as g) {
         <button
-          class="guess-alt"
+          class="guess"
           [disabled]="busy()"
-          [title]="reasonOf(a)"
-          (click)="choose(a.accountId)"
-          (mouseenter)="guessTarget.set(a.accountId)"
+          (click)="choose(g.accountId)"
+          (mouseenter)="guessTarget.set(g.accountId)"
           (mouseleave)="guessTarget.set(null)"
-          (focus)="guessTarget.set(a.accountId)"
+          (focus)="guessTarget.set(g.accountId)"
           (blur)="guessTarget.set(null)"
         >
-          <span class="ellipsis">{{ accounts.label(a.accountId) }}</span><kbd>{{ i + 1 }}</kbd>
+          <span>{{ accounts.label(g.accountId) }}</span><kbd>↵</kbd>
         </button>
+        <p class="hint guess-why">{{ reasonOf(g) }}</p>
+        @if (guesses().length > 1) {
+        <div class="guess-alts">
+          @for (a of guesses().slice(1); track a.accountId; let i = $index) {
+          <button
+            class="guess-alt"
+            [disabled]="busy()"
+            [title]="reasonOf(a)"
+            (click)="choose(a.accountId)"
+            (mouseenter)="guessTarget.set(a.accountId)"
+            (mouseleave)="guessTarget.set(null)"
+            (focus)="guessTarget.set(a.accountId)"
+            (blur)="guessTarget.set(null)"
+          >
+            <span class="ellipsis">{{ accounts.label(a.accountId) }}</span><kbd>{{ i + 1 }}</kbd>
+          </button>
+          }
+        </div>
+        } } @else {
+        <p class="hint">Ainda não tenho palpite para {{ payeeOf(item) }}. Digite ou escolha na lista.</p>
         }
+        <app-category-picker
+          class="picker"
+          inline
+          [placeholder]="guesses().length > 0 ? 'Outra categoria… digite qualquer letra' : 'Para onde foi? Digite: acad, saú, farm…'"
+          [direction]="direction()"
+          [exclude]="own()"
+          [disabled]="busy()"
+          (valueChange)="choose($event)"
+          (targetChange)="target.set($event)"
+        />
       </div>
-      } } @else {
-      <p class="hint">Ainda não tenho palpite para {{ payeeOf(item) }}. Digite ou escolha na lista.</p>
-      }
-    </div>
 
-    <app-category-picker
-      class="picker"
-      inline
-      [direction]="direction()"
-      [exclude]="own()"
-      [disabled]="busy()"
-      (valueChange)="choose($event)"
-      (targetChange)="target.set($event)"
-    />
-
-    @if (suggestion(); as sg) {
-    <div class="suggestion" animate.enter="anim-fade-in">
-      <span class="suggestion-text">{{ sg.text }}</span>
-      <button class="link-btn" (click)="openSuggestion()">Criar regra</button>
-      <button class="link-btn muted" (click)="dismissSuggestion()">Não sugerir</button>
-    </div>
-    }
-
-    <div class="options">
-      @if (canRemember()) {
+      @if (suggestion(); as sg) {
+      <div class="suggestion" animate.enter="anim-fade-in">
+        <span class="suggestion-text">{{ sg.text }}</span>
+        <button class="link-btn" (click)="openSuggestion()">Criar regra</button>
+        <button class="link-btn muted" (click)="dismissSuggestion()">Não sugerir</button>
+      </div>
+      } @if (canRemember()) {
       <div class="remember">
         <span class="section-title" id="remember-label">Lembrar a categoria <kbd>L</kbd></span>
         <app-segmented
@@ -164,48 +149,48 @@
           Fora da rotina, só esta
           <kbd>E</kbd>
         </button>
-        <button class="toggle" (click)="focusTitle()">
-          ✎ Dar um nome, só esta
-          <kbd>T</kbd>
-        </button>
         <button class="link-btn define-rule" (click)="defineRule()">Definir uma regra… <kbd>R</kbd></button>
+        <span class="spacer"></span>
         @if (queue().length > 1) {
-        <button class="link-btn muted skip" (click)="next()">Pular</button>
+        <button class="link-btn muted skip" (click)="next()">Pular <kbd>S</kbd></button>
         }
       </div>
     </div>
-  </div>
 
-  } } @else if (shownReviewed(); as rv) { @for (item of [rv]; track item.transaction.id) {
-  <div class="current reviewed-card" [class.busy]="busy()" animate.enter="anim-card-in">
-    <div class="current-head">
-      <div class="current-info">
-        <div class="muted">{{ dayMonth(rv.transaction.date) }} @if (channel(rv)) { · {{ channel(rv) }} }</div>
-        <div class="current-payee">{{ rv.name }}</div>
-        @if (rv.payeeName && rv.payeeName !== rv.name) {
-        <div class="payee-line muted">Favorecido <strong>{{ rv.payeeName }}</strong></div>
-        }
+    } } @else if (shownReviewed(); as rv) { @for (item of [rv]; track item.transaction.id) {
+    <div class="current card reviewed-card" [class.busy]="busy()" animate.enter="anim-card-in">
+      <div class="current-head">
+        <div class="current-info">
+          <div class="muted">{{ dayMonth(rv.transaction.date) }} @if (channel(rv)) { · {{ channel(rv) }} }</div>
+          <div class="current-payee">{{ rv.name }}</div>
+          @if (rv.payeeName && rv.payeeName !== rv.name) {
+          <div class="payee-line">Favorecido <strong>{{ rv.payeeName }}</strong></div>
+          }
+        </div>
+        <app-money class="current-value" [value]="amountOf(rv.transaction)" currency inflowSign tone="inflow" />
       </div>
-      <app-money class="current-value" [value]="amountOf(rv.transaction)" currency inflowSign tone="inflow" />
-    </div>
-    <p class="reviewed-how">Revisada: → <strong>{{ categoryOf(rv) }}</strong> · {{ howText(rv) }}</p>
+      <div class="reviewed-how">
+        <app-tag tone="outline">Revisada</app-tag><span class="decision">→ {{ categoryOf(rv) }} · {{ howText(rv) }}</span>
+      </div>
 
-    <div class="edit-to">
-      <span class="section-title">Para onde foi?</span>
-      <strong>{{ editTo() === null ? categoryOf(rv) : accounts.label(editTo()) }}</strong>
-      <span class="muted">{{ editToNote() }}</span>
-    </div>
-    <app-category-picker
-      class="picker"
-      inline
-      [value]="editTo()"
-      [direction]="direction()"
-      [exclude]="own()"
-      [disabled]="busy()"
-      (valueChange)="editAccount.set($event)"
-    />
+      <div class="edit-to">
+        <span class="section-title">Para onde foi?</span>
+        <div class="edit-to-box">
+          <strong>{{ editTo() === null ? categoryOf(rv) : accounts.label(editTo()) }}</strong
+          ><span class="edit-note">{{ editToNote() }}</span>
+        </div>
+        <app-category-picker
+          class="picker"
+          inline
+          placeholder="Trocar a categoria… digite qualquer letra"
+          [value]="editTo()"
+          [direction]="direction()"
+          [exclude]="own()"
+          [disabled]="busy()"
+          (valueChange)="editAccount.set($event)"
+        />
+      </div>
 
-    <div class="options">
       @if (canRememberReviewed()) {
       <div class="remember">
         <span class="section-title" id="edit-remember-label">Lembrar a categoria <kbd>L</kbd></span>
@@ -235,62 +220,84 @@
         }
       </div>
       <div class="reviewed-actions">
+        <span class="hint edit-hint">Mudar uma revisada pede Salvar: aqui não há próxima para seguir.</span>
+        @if (queue().length > 0) {
+        <button class="btn btn-ghost btn-small" (click)="next()">Voltar às pendentes <kbd>Esc</kbd></button>
+        }
         <button class="btn btn-small save-edit" [class.btn-accent]="editChanged()" [disabled]="!canSave()" (click)="saveEdit()">
           Salvar alteração <kbd>↵</kbd>
         </button>
-        <button class="link-btn" (click)="openReviewed(rv)">Corrigir na transação…</button>
-        @if (queue().length > 0) {
-        <button class="link-btn muted" (click)="next()">Voltar às pendentes <kbd>Esc</kbd></button>
-        }
       </div>
     </div>
+    } } @else {
+    <app-empty-state title="Tudo revisado.">
+      @if (reviewedCount() > 0) { {{ capitalize(monthLabel()) }} está completo. } @else { Nada pendente em {{ monthLabel() }}. }
+      <button emptyActions class="btn btn-accent" (click)="back()">Ver {{ monthLabel() }}</button>
+    </app-empty-state>
+    }
   </div>
-  } } @else {
-  <app-empty-state title="Tudo revisado.">
-    @if (reviewedCount() > 0) { {{ reviewedCount() }} transações revisadas. } @else { Nada pendente em {{ monthLabel() }}. }
-    <button emptyActions class="btn btn-accent" (click)="back()">Ver {{ monthLabel() }} completo →</button>
-  </app-empty-state>
-  } @if (!loading()) { @if (queue().length > 0) {
-  <section class="month-block" aria-labelledby="to-review-title">
-    <h2 class="section-title block-title" id="to-review-title">A revisar · {{ queue().length }}</h2>
-    @for (u of queue(); track u.transaction.id) {
-    <button
-      class="list-row row"
-      [class.active]="u.transaction.id === current()?.transaction?.id"
-      [attr.aria-current]="u.transaction.id === current()?.transaction?.id ? 'true' : null"
-      (click)="select(u.transaction.id)"
-    >
-      <span class="cell-date">{{ dayMonth(u.transaction.date) }}</span>
-      <span class="row-desc ellipsis">
-        @if (channel(u)) { {{ channel(u) }} · } {{ u.name }} @if (u.name !== reported(u)) {
-        <span class="orig-name">{{ reported(u) }}</span>
-        } @if (u.transaction.note) {
-        <app-tag class="row-note" tone="note">📝 {{ u.transaction.note }}</app-tag>
-        } @if (goesAlong(u)) {
-        <app-tag class="row-note" tone="outline">sai junto</app-tag>
+
+  @if (!loading()) {
+  <aside class="side" aria-label="O mês">
+    <section class="month-block" aria-labelledby="to-review-title">
+      <h2 class="section-title block-title" id="to-review-title">A revisar · {{ queue().length }}</h2>
+      <div class="card list">
+        @for (u of queue(); track u.transaction.id) {
+        <button
+          class="list-row row"
+          [class.active]="u.transaction.id === current()?.transaction?.id"
+          [attr.aria-current]="u.transaction.id === current()?.transaction?.id ? 'true' : null"
+          (click)="select(u.transaction.id)"
+        >
+          <span class="cell-date">{{ dayMonth(u.transaction.date) }}</span>
+          <span class="row-desc ellipsis"
+            >{{ u.name }}@if (goesAlong(u)) {<app-tag class="row-tag" tone="outline">sai junto</app-tag>}</span
+          >
+          <app-money class="row-value" [value]="amountOf(u.transaction)" inflowSign tone="inflow" />
+        </button>
+        } @empty {
+        <div class="hint none">Nada a revisar ✓</div>
         }
-      </span>
-      <app-money class="row-value" [value]="amountOf(u.transaction)" inflowSign tone="inflow" />
-    </button>
-    } @if (elsewhereNote()) {
-    <div class="hint elsewhere">{{ elsewhereNote() }}</div>
+      </div>
+      @if (elsewhereNote()) {
+      <div class="hint elsewhere">{{ elsewhereNote() }}</div>
+      }
+    </section>
+    @if (reviewed().length > 0) {
+    <section class="month-block" aria-labelledby="reviewed-title">
+      <h2 class="section-title block-title" id="reviewed-title">Revisadas · {{ reviewed().length }}</h2>
+      <div class="card list">
+        @for (r of reviewed(); track r.transaction.id) {
+        <button
+          class="list-row row reviewed"
+          [class.active]="r.transaction.id === shownReviewed()?.transaction?.id"
+          [attr.aria-current]="r.transaction.id === shownReviewed()?.transaction?.id ? 'true' : null"
+          (click)="select(r.transaction.id)"
+        >
+          <span class="cell-date">{{ dayMonth(r.transaction.date) }}</span>
+          <span class="row-desc">
+            <span class="ellipsis">{{ r.name }}</span>
+            <span class="reviewed-to ellipsis">{{ categoryOf(r) }} · {{ howText(r) }}</span>
+          </span>
+          <app-money class="row-value" [value]="amountOf(r.transaction)" inflowSign tone="inflow" />
+        </button>
+        }
+      </div>
+      <div class="hint reviewed-hint">Clique numa revisada para mudar a decisão aqui mesmo.</div>
+    </section>
     }
-  </section>
-  } @if (reviewed().length > 0) {
-  <section class="month-block" aria-labelledby="reviewed-title">
-    <h2 class="section-title block-title" id="reviewed-title">Revisadas · {{ reviewed().length }}</h2>
-    @for (r of reviewed(); track r.transaction.id) {
-    <button
-      class="list-row row reviewed"
-      [class.active]="r.transaction.id === shownReviewed()?.transaction?.id"
-      [attr.aria-current]="r.transaction.id === shownReviewed()?.transaction?.id ? 'true' : null"
-      (click)="select(r.transaction.id)"
-    >
-      <span class="cell-date">{{ dayMonth(r.transaction.date) }}</span>
-      <span class="row-desc ellipsis"> {{ r.name }} <span class="reviewed-to">→ {{ categoryOf(r) }} · {{ howText(r) }}</span> </span>
-      <app-money class="row-value" [value]="amountOf(r.transaction)" inflowSign tone="inflow" />
-    </button>
+  </aside>
+  }
+</div>
+
+<div class="toast-area" role="status">
+  @if (feedback(); as fb) {
+  <div class="feedback" animate.enter="anim-drop-in">
+    <span class="check" aria-hidden="true">✓</span>
+    <div class="feedback-text"><strong>{{ fb.title }}</strong><span class="feedback-detail">{{ fb.detail }}</span></div>
+    @if (canUndo()) {
+    <button class="link-btn" (click)="undo()">Desfazer <kbd>Z</kbd></button>
     }
-  </section>
-  } }
+  </div>
+  }
 </div>

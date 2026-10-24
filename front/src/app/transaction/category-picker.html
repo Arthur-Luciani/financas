@@ -1,5 +1,5 @@
 @if (inline()) {
-<div class="embedded">
+<div class="embedded" (focusin)="focusIn()" (focusout)="focusOut($event)">
   <ng-container [ngTemplateOutlet]="body" />
 </div>
 } @else {
@@ -28,20 +28,41 @@
   <div class="search">
     <input
       #search
-      [placeholder]="inline() ? 'Buscar ou criar categoria' : 'Buscar ou criar'"
+      [placeholder]="inline() ? placeholder() : 'Buscar ou criar'"
       aria-label="Buscar ou criar categoria"
+      [attr.role]="inline() ? 'combobox' : null"
+      [attr.aria-expanded]="inline() ? listOpen() : null"
+      [attr.aria-controls]="inline() ? listId : null"
+      [attr.aria-autocomplete]="inline() ? 'list' : null"
       [value]="query()"
       (input)="setQuery($any($event.target).value)"
       (keydown)="onSearchKey($event)"
       (focus)="emitActive()"
       (blur)="emitActive()"
     />
+    @if (!inline()) {
     <span class="hint">↑↓ ↵ escolhe</span>
-    @if (inline()) {
-    <kbd>/</kbd>
     }
   </div>
-  <div class="list" #list (mouseleave)="hover(null)">
+  @if (!inline()) {
+  <ng-container [ngTemplateOutlet]="listAndFoot" />
+  } @else if (listOpen()) {
+  <div class="drop" (mousedown)="keepFocus($event)">
+    <div class="list-title section-title">{{ listTitle() }}</div>
+    <ng-container [ngTemplateOutlet]="listAndFoot" />
+  </div>
+  }
+</ng-template>
+
+<ng-template #listAndFoot>
+  <div
+    class="list"
+    #list
+    [attr.id]="inline() ? listId : null"
+    [attr.role]="inline() ? 'listbox' : null"
+    [attr.aria-label]="inline() ? 'Categorias' : null"
+    (mouseleave)="hover(null)"
+  >
     @for (r of rows(); track r.key) {
     <button
       class="row"
@@ -53,6 +74,9 @@
       [class.active]="r.active"
       [attr.data-selected]="r.selected"
       [attr.data-active]="r.active"
+      [attr.role]="inline() ? (r.heading ? 'presentation' : 'option') : null"
+      [attr.aria-selected]="inline() && !r.heading ? r.active : null"
+      [attr.tabindex]="inline() ? -1 : null"
       [disabled]="r.heading || disabled()"
       (click)="r.run()"
       (mouseenter)="hover(r)"

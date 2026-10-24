@@ -86,29 +86,52 @@ kbd {
   box-shadow: var(--shadow-pop);
 }
 
-/* aberto no lugar (a revisão): a lista rola por dentro, com altura fixa */
+/* no lugar (a revisão): a busca é um campo, e a lista fica suspensa embaixo dele com o foco (#280) */
 .embedded {
-  display: flex;
-  flex-direction: column;
+  position: relative;
+}
+
+.embedded .search {
+  height: 40px;
   border: 1px solid var(--line-input);
   border-radius: var(--radius);
   background: var(--field);
 }
 
-.embedded .list {
-  max-height: 320px;
-}
-
-.embedded .search {
-  height: 42px;
-}
-
 .embedded .search:focus-within {
-  box-shadow: inset 0 -2px 0 var(--ink);
+  border-color: var(--ink);
 }
 
 .embedded .search input {
   font-size: 15px;
+}
+
+.drop {
+  position: absolute;
+  z-index: 5;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  background: var(--surface);
+  border: 1px solid var(--line-control);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-pop);
+}
+
+.list-title {
+  padding: 6px 10px 2px;
+}
+
+.drop .list {
+  max-height: 300px;
+  padding: 0;
+}
+
+.drop .foot {
+  margin: 4px -4px -4px;
 }
 
 .search {
@@ -164,9 +187,9 @@ kbd {
   background: var(--surface-sunk);
 }
 
-/* a linha do ↵: na revisão, só com o foco no seletor */
+/* a linha do ↵ */
 .pop .row.active,
-.embedded:focus-within .row.active {
+.drop .row.active {
   box-shadow: inset 3px 0 0 var(--ink);
   background: var(--surface-sunk);
 }
