@@ -192,7 +192,11 @@ dado por regra é derivado e acompanha a regra. Regra e favorecido guardam quand
 a revisão decide "só esta" (`MANUAL`) ou "Sempre para" o favorecido, que grava só a conta padrão dele (as
 pendentes iguais saem da fila juntas), e o nome digitado é sempre o título desta transação (ADR-0033, item
 2). Cada item da fila já traz as pendentes, de qualquer mês, que o "Sempre para" levaria junto
-(`Classifier.reachedByDefault`, o mesmo caminho da decisão), para a tela dizer o efeito antes do clique (item 6).
+(`Classifier.reachedByDefault`, o mesmo caminho da decisão), para a tela dizer o efeito antes do clique (item 6), e até 3 **palpites** com o motivo
+(`domain.guess.CategoryGuesses`, #262): para onde foram as já classificadas do favorecido, a conta mais usada
+primeiro, e depois a conta mais usada de cada favorecido de nome parecido (começo comum de 5 letras, sem
+pessoa nem "sou eu"), na mesma direção (saída ou entrada) e só com contas que ainda servem de contrapartida;
+nenhum sem base.
 A decisão grava a **marca de revisão** (`domain.review.ReviewMark`, item 4) na escolhida e nas que saíram da
 fila com ela, no mesmo lote (com "Sempre para", o cadastro novo é reaplicado ali dentro para elas já saírem):
 cada uma aponta para a escolhida e guarda se foi "Sempre para", e o desfazer a apaga junto com o lote. A

@@ -17,7 +17,15 @@ function item(id: number): ReviewItem {
           { id: 9, date: '2026-07-03' },
         ]
       : [{ id: 1, date: '2026-08-10' }];
-  return { transaction: transaction({ id }), name: 'Pessoa Exemplo', payeeName: null, statusPending: false, remember: true, alike };
+  return {
+    transaction: transaction({ id }),
+    name: 'Pessoa Exemplo',
+    payeeName: null,
+    statusPending: false,
+    remember: true,
+    alike,
+    guesses: [],
+  };
 }
 
 /** Uma revisada do mês: Mercado, sempre para Primor. */
@@ -96,6 +104,115 @@ describe('revisão (tela)', () => {
     fixture.componentRef.setInput('period', '2026-08');
     el = fixture.nativeElement;
     await render();
+  });
+
+  /** A 1 com palpite: Lazer › Futebol (2 das 3 do favorecido), Lazer › Cinema e Mercado (nome parecido). */
+  async function withGuesses(): Promise<void> {
+    month = {
+      pending: [
+        {
+          ...item(1),
+          guesses: [
+            { accountId: FUTEBOL.id, basis: 'PAYEE', count: 2, total: 3, examples: [] },
+            { accountId: CINEMA.id, basis: 'PAYEE', count: 1, total: 3, examples: [] },
+            { accountId: MERCADO.id, basis: 'SIMILAR', count: 1, total: 1, examples: ['Primor'] },
+          ],
+        },
+        item(2),
+      ],
+      reviewed: [],
+    };
+    fixture = TestBed.createComponent(ReviewPage);
+    fixture.componentRef.setInput('period', '2026-08');
+    el = fixture.nativeElement;
+    await render();
+  }
+
+  it('sem base, não há palpite: a busca é a escolha', () => {
+    expect(el.querySelector('.guess')).toBeNull();
+    expect(text(el.querySelector('.guesses .hint'))).toBe('Ainda não tenho palpite para Pessoa Exemplo. Digite ou escolha na lista.');
+  });
+
+  it('o palpite em destaque, com o motivo, e as duas alternativas com 1 e 2', async () => {
+    await withGuesses();
+
+    expect(text(el.querySelector('.guess'))).toBe('Lazer › Futebol↵');
+    expect(text(el.querySelector('.guess-why'))).toBe('2 das 3 de Pessoa Exemplo foram para Lazer › Futebol.');
+    expect([...el.querySelectorAll('.guess-alt')].map(text)).toEqual(['Lazer › Cinema1', 'Mercado2']);
+    expect(el.querySelector('.guess-alt:last-child')?.getAttribute('title')).toBe('Primor, de nome parecido, está em Mercado.');
+  });
+
+  it('um clique no palpite grava a subcategoria: um gesto', async () => {
+    await withGuesses();
+    el.querySelector<HTMLButtonElement>('.guess')!.click();
+
+    expect(classified().request.body).toMatchObject({ accountId: FUTEBOL.id, scope: 'PAYEE' });
+  });
+
+  it('↵ fora da busca escolhe o palpite', async () => {
+    await withGuesses();
+    key('Enter');
+
+    expect(classified().request.body.accountId).toBe(FUTEBOL.id);
+  });
+
+  it('↵ grava o que o "Ao escolher" diz: a alternativa sob o mouse', async () => {
+    await withGuesses();
+    el.querySelector('.guess-alt')!.dispatchEvent(new MouseEvent('mouseenter'));
+    await render();
+    key('Enter');
+
+    expect(classified().request.body.accountId).toBe(CINEMA.id);
+  });
+
+  it('segurar ↵ ou 1 não decide (a repetição da tecla não conta)', async () => {
+    await withGuesses();
+    el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true }));
+    el.dispatchEvent(new KeyboardEvent('keydown', { key: '1', repeat: true, bubbles: true }));
+    await render();
+
+    http.expectNone((r) => r.method === 'POST');
+  });
+
+  it('passar o mouse pelo palpite não apaga a categoria marcada na busca', async () => {
+    await withGuesses();
+    search().focus();
+    await type('cine');
+    expect(text(el.querySelector('.effect-head b'))).toBe('Ao escolher Lazer › Cinema:');
+    el.querySelector('.guess')!.dispatchEvent(new MouseEvent('mouseenter'));
+    el.querySelector('.guess')!.dispatchEvent(new MouseEvent('mouseleave'));
+    await render();
+
+    expect(text(el.querySelector('.effect-head b'))).toBe('Ao escolher Lazer › Cinema:');
+  });
+
+  it('1 e 2 escolhem as alternativas', async () => {
+    await withGuesses();
+    key('2');
+
+    expect(classified().request.body.accountId).toBe(MERCADO.id);
+  });
+
+  it('dentro da busca, ↵ escolhe o que a busca achou, não o palpite', async () => {
+    await withGuesses();
+    await type('cine');
+    key('1', search());
+    key('Enter', search());
+
+    expect(classified().request.body.accountId).toBe(CINEMA.id);
+  });
+
+  it('"Ao escolher" fala do palpite e acompanha a alternativa sob o mouse', async () => {
+    await withGuesses();
+    expect(text(el.querySelector('.effect-head b'))).toBe('Ao escolher Lazer › Futebol:');
+
+    el.querySelector('.guess-alt')!.dispatchEvent(new MouseEvent('mouseenter'));
+    await render();
+    expect(text(el.querySelector('.effect-head b'))).toBe('Ao escolher Lazer › Cinema:');
+
+    el.querySelector('.guess-alt')!.dispatchEvent(new MouseEvent('mouseleave'));
+    await render();
+    expect(text(el.querySelector('.effect-head b'))).toBe('Ao escolher Lazer › Futebol:');
   });
 
   it('o cartão traz a busca aberta, sem a grade e sem os atalhos 1–9', () => {

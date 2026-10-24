@@ -64,9 +64,24 @@ class CorrectionController {
 	 * @param statusPending ainda não efetivada na fonte
 	 * @param remember      o "Lembrar a categoria" começa em "Sempre para"
 	 * @param alike         as outras pendentes, de qualquer mês, que o "Sempre para" leva junto
+	 * @param guesses       o palpite e até duas alternativas, nessa ordem; vazio sem base
 	 */
 	record ReviewItem(TransactionView transaction, String name, @Nullable String payeeName, boolean statusPending,
-			boolean remember, List<Alike> alike) {
+			boolean remember, List<Alike> alike, List<Guess> guesses) {
+	}
+
+	/**
+	 * Um palpite da revisão, com o motivo em números (a tela escreve a frase).
+	 *
+	 * @param basis    {@code PAYEE} (para onde foram as do favorecido) ou {@code SIMILAR} (favorecidos de nome
+	 *                 parecido)
+	 * @param count    {@code PAYEE}: quantas do favorecido foram para a conta; {@code SIMILAR}: quantos parecidos
+	 *                 estão nela
+	 * @param total    {@code PAYEE}: quantas do favorecido já foram classificadas; {@code SIMILAR}: quantos
+	 *                 parecidos há
+	 * @param examples {@code SIMILAR}: até dois nomes dos parecidos que estão na conta
+	 */
+	record Guess(long accountId, String basis, int count, int total, List<String> examples) {
 	}
 
 	/** Uma pendente que sai junto: a tela marca as do mês aberto e diz os meses das outras. */
@@ -151,8 +166,12 @@ class CorrectionController {
 		List<ReviewItem> pending = found.pending()
 			.stream()
 			.map(item -> new ReviewItem(TransactionView.of(item.transaction()), item.resolution().name(),
-					item.payee(), item.statusPending(), item.remember(),
-					alike(item.alike())))
+					item.payee(), item.statusPending(), item.remember(), alike(item.alike()),
+					item.guesses()
+						.stream()
+						.map(guess -> new Guess(guess.accountId(), guess.basis().name(), guess.count(), guess.total(),
+								guess.examples()))
+						.toList()))
 			.toList();
 		List<ReviewedItem> reviewed = found.reviewed()
 			.stream()

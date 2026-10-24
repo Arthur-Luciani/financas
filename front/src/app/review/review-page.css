@@ -403,3 +403,68 @@ h1 {
   align-items: center;
   gap: 12px;
 }
+
+/* o palpite (#262): o destaque com ↵ e o motivo, as alternativas com 1 e 2, a busca embaixo */
+.guesses {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 18px;
+}
+
+.guess,
+.guess-alt {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  border: 1px solid var(--line-control);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.guess {
+  min-height: 52px;
+  padding: 12px 14px;
+  font-size: 16px;
+  font-weight: 600;
+  border-color: var(--accent-line-strong);
+  background: var(--accent-soft);
+}
+
+.guess-alts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.guess-alt {
+  min-height: 40px;
+  padding: 8px 12px;
+}
+
+.guess:hover,
+.guess-alt:hover {
+  border-color: var(--accent-line-strong);
+}
+
+.guess:disabled,
+.guess-alt:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.guesses .hint {
+  margin: 0;
+}
+
+@media (max-width: 560px) {
+  .guess-alts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

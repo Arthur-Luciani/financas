@@ -15,6 +15,22 @@ const SAIDA = process.env.E2E_SAIDA;
 /** O texto como a tela o mostra: o Intl usa espaço sem quebra, o DOM o normaliza. */
 export const texto = (valor) => String(valor).replace(/\s+/g, ' ').trim();
 
+/** O sentido do dinheiro na pendente: o palpite só conta as da mesma direção. */
+const sai = (item) => item.transaction.entries.some((e) => e.role === 'FACT' && e.amount < 0);
+
+/**
+ * Duas saídas pendentes do mesmo favorecido, de qualquer mês: a primeira, numa categoria de despesa, dá a base do
+ * palpite da outra (o palpite só conta as da mesma direção).
+ */
+export function doMesmoFavorecido(fila) {
+  const saidas = fila.filter((i) => i.remember && sai(i));
+  for (const item of saidas) {
+    const outra = saidas.find((i) => i !== item && i.payeeName === item.payeeName);
+    if (outra) return [item, outra];
+  }
+  return [];
+}
+
 /** Dinheiro como o Cofre mostra: `R$ 1.234,56`, `-R$ 70,54` com o sinal do sinal. */
 export function brl(valor, { sinal = false } = {}) {
   const centavos = Math.round(valor * 100) / 100; // o sinal segue o que a tela mostra: -0,004 aparece como R$ 0,00

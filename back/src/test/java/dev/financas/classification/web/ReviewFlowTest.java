@@ -149,6 +149,36 @@ class ReviewFlowTest extends ClassificationFlowTest {
 	}
 
 	@Test
+	void theItemGuessesFromWhereThePayeeWentAndHasNoGuessWithoutBase() {
+		long checking = checking("Banco Lume");
+		long market = category("Mercearia");
+		long snack = category("Lanchinho");
+		for (String[] before : new String[][] { { "2026-03-02", "Mercearia" }, { "2026-03-09", "Lanchinho" },
+				{ "2026-03-16", "Mercearia" } }) {
+			long id = pix(checking, "-12.00", before[0], "Empório Lume").get("id").asLong();
+			correct(id, Map.of("scope", "ONLY_THIS", "accountId", before[1].equals("Mercearia") ? market : snack)).ok();
+		}
+		JsonNode guessed = pix(checking, "-14.00", "2026-04-02", "EMPORIO LUME");
+		JsonNode unknown = pix(checking, "-80.00", "2026-04-03", "Oficina Quilombo");
+
+		List<JsonNode> queue = queue("2026-04");
+
+		assertThat(queue).filteredOn(i -> i.get("transaction").get("id").asLong() == guessed.get("id").asLong())
+			.singleElement()
+			.satisfies(item -> {
+				assertThat(item.get("guesses")).extracting(g -> g.get("accountId").asLong())
+					.containsExactly(market, snack);
+				JsonNode first = item.get("guesses").get(0);
+				assertThat(first.get("basis").asString()).isEqualTo("PAYEE");
+				assertThat(first.get("count").asInt()).isEqualTo(2);
+				assertThat(first.get("total").asInt()).isEqualTo(3);
+			});
+		assertThat(queue).filteredOn(i -> i.get("transaction").get("id").asLong() == unknown.get("id").asLong())
+			.singleElement()
+			.satisfies(item -> assertThat(item.get("guesses")).isEmpty());
+	}
+
+	@Test
 	void aPersonAlsoStartsRememberingTheCategory() {
 		long checking = checking("PicPay");
 		pixToPerson(checking, "-50.00", "2026-02-04", "Fulana de Tal");

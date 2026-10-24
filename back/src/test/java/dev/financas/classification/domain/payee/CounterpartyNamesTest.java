@@ -74,4 +74,13 @@ class CounterpartyNamesTest {
 		assertThat(CounterpartyNames.truncationOf("ABCDEFGHIJKLMNOPQRS", longer)).isFalse();
 		assertThat(CounterpartyNames.truncationOf("ABCDEFGHIJKLMNOPQRSX", longer)).isFalse();
 	}
+
+	@Test
+	void theCommonStartStopsAtTheShorterNameAndDropsTheTrailingSpace() {
+		assertThat(CounterpartyNames.commonStart("AURORA", "AURORA")).isEqualTo("AURORA");
+		assertThat(CounterpartyNames.commonStart("AURORA", "AURORAVILA")).isEqualTo("AURORA");
+		assertThat(CounterpartyNames.commonStart("AURORAVILA", "AURORA")).isEqualTo("AURORA");
+		assertThat(CounterpartyNames.commonStart("AURORA VILA", "AURORA LAGO")).isEqualTo("AURORA");
+		assertThat(CounterpartyNames.commonStart("ABC", "XYZ")).isEmpty();
+	}
 }

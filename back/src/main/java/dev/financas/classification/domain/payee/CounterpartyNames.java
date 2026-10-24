@@ -89,4 +89,13 @@ public final class CounterpartyNames {
 	public static boolean truncationOf(String shorter, String longer) {
 		return shorter.length() >= MIN_TRUNCATION && shorter.length() < longer.length() && longer.startsWith(shorter);
 	}
+
+	/** O começo comum de dois nomes normalizados, sem espaço sobrando ("AURORA"). */
+	public static String commonStart(String a, String b) {
+		int n = 0;
+		while (n < a.length() && n < b.length() && a.charAt(n) == b.charAt(n)) {
+			n++;
+		}
+		return a.substring(0, n).strip();
+	}
 }

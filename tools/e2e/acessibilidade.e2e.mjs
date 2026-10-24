@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import AxeBuilder from '@axe-core/playwright';
 
-import { abrir, api, jornadas } from './suporte.mjs';
+import { abrir, api, doMesmoFavorecido, jornadas } from './suporte.mjs';
 
 const jornada = jornadas();
 
@@ -70,6 +70,26 @@ jornada('O cartão de mudar uma revisada não tem violação grave de acessibili
     await cartao.locator('app-category-picker .search input').fill(categorias[1].name);
     await cartao.locator('app-category-picker .search input').press('Enter');
     await cartao.locator('.effect-lines li').first().waitFor();
+    await semViolacaoGrave(page);
+  } finally {
+    await api(`/history/${decisao.batchId}/undo`, { metodo: 'POST' });
+  }
+});
+
+jornada('O cartão com palpite não tem violação grave de acessibilidade', async ({ page }) => {
+  const [base, alvo] = doMesmoFavorecido((await api('/review')).pending);
+  assert.ok(alvo, 'a demonstração tem duas saídas pendentes do mesmo favorecido');
+  const periodo = alvo.transaction.date.slice(0, 7);
+  const categoria = (await api('/accounts')).find((c) => c.klass === 'EXPENSE' && !c.archived && c.closedOn === null);
+  const decisao = await api(`/review/${base.transaction.id}`, {
+    metodo: 'POST',
+    corpo: { scope: 'ONLY_THIS', accountId: categoria.id },
+  });
+  try {
+    await abrir(page, `/revisar/${periodo}`);
+    const bloco = page.locator('.month-block', { has: page.getByRole('heading', { name: /^A revisar/ }) });
+    await bloco.locator('.row', { hasText: alvo.name }).first().click();
+    await page.locator('.current .guess').waitFor();
     await semViolacaoGrave(page);
   } finally {
     await api(`/history/${decisao.batchId}/undo`, { metodo: 'POST' });
