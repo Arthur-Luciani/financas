@@ -39,7 +39,7 @@ financas/
 - **Classificação** (ADR-0017): automático (rendimento e entradas, estorno pareado pela fonte),
   **regras** (favorecido, nome, descrição, meio, direção, valor, dia, conta, documento → nome,
   categoria, extraordinário), **favorecidos** (nomes, documento, conta, apelido, conta padrão, "sou
-  eu") e a **revisão** das pendentes, com o efeito da escolha antes do clique ("Ao escolher"), a busca de categoria e atalhos (`/` buscar, `L` lembrar a
+  eu") e a **revisão** do mês em dois blocos ("A revisar" e "Revisadas", com o como de cada uma), com o efeito da escolha antes do clique ("Ao escolher"), a busca de categoria e atalhos (`/` buscar, `L` lembrar a
   categoria, `E` fora da rotina, `T` nome, `R` regra, `Z` desfazer). Prévia do que uma regra muda e sugestões (regra pela correção
   repetida, nome parecido, junção).
 - **Telas**: Início (`/inicio`; `/conta` leva a ele: só a conta, com o
@@ -75,7 +75,7 @@ erros no formato `{code, message}`.
 | `GET` | `/api/transactions/search` | A busca da tela Transações |
 | `GET` | `/api/transactions/{id}/resolution` | Favorecido, nome e regras que valem para ela |
 | `POST` | `/api/transactions/{id}/correction` · `/preview` | A correção da sidebar (escopo só esta, favorecido, regra; "aplicar também" em `adopt`) e a prévia, com as já classificadas à parte |
-| `GET` · `POST` | `/api/review` · `/api/review/{id}` | A fila de revisão · classificar na revisão |
+| `GET` · `POST` | `/api/review` · `/api/review/{id}` | O mês na revisão (pendentes e revisadas) · classificar na revisão |
 | `GET` `POST` | `/api/payees` | Favorecidos (com movimento e sugestões de juntar) · cadastra |
 | `PUT` | `/api/payees/{id}` | Apelido, conta padrão, "sou eu" |
 | `POST` | `/api/payees/{id}/merge` · `/separate` | Junta · separa um identificador |
@@ -176,7 +176,7 @@ feche e abra de novo.
 Um roteiro curto para mostrar (nesta ordem, porque o passo 8 só funciona antes do 7):
 
 1. **Mês**: o gasto por categoria, o que entrou e "Sobrou"; troque de mês para ver os seis fechados.
-2. **Revisão**: as saídas em "A classificar" do mês; o "Ao escolher" diz quantas iguais saem junto (deste e de outros meses); classifique uma com "Sempre para" e veja-as saírem da fila.
+2. **Revisão**: as saídas em "A classificar" do mês; o "Ao escolher" diz quantas iguais saem junto (deste e de outros meses); classifique uma com "Sempre para" e veja-as passarem para "Revisadas", com o como.
 3. **A sidebar e "Como veio do banco"**: abra uma transação para ver o JSON, o meio e a contraparte.
 4. **Regras** e **Favorecidos**: a prévia de uma regra antes de salvar.
 5. **Recorrentes**: o aluguel, as assinaturas e a academia.

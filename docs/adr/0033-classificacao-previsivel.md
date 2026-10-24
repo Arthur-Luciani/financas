@@ -25,6 +25,12 @@ separado ou juntado) leva o cadastro às transações que passaram a ser de outr
 dado por regra continua derivado (só a conta e o fora da rotina, gravados na transação, ficam); o desfazer
 só restaura as fotografias. O ADR-0012 e o ADR-0017 passaram a substituídos em parte.
 
+Item 4 aplicado em 2026-10-24 (#262, etapa 8): a marca mora numa tabela da Classificação (`review_mark`), um
+agregado rastreado próprio, e não na transação do Livro. Ela guarda a transação **escolhida** na decisão, e não o
+id do lote: o lote só ganha id depois de gravado, e a marca entra nele para o desfazer levá-la. A escolhida
+aponta para si mesma e as que saíram junto, para ela; é o que as agrupa. A marca não tem chave estrangeira:
+juntar apaga uma transação por fora da Classificação, e o desfazer da junção a recria com o mesmo id.
+
 ## Contexto
 A revisão e a sidebar decidem a categoria de uma transação e, com "Lembrar" ou "Sempre para", ensinam o
 Cofre. Hoje uma palavra só aciona mecanismos de alcance muito diferente, e a tela não diz quanto cada um
@@ -61,9 +67,9 @@ muda:
    ou desligar uma regra deixa as transações onde estão (hoje voltam para a fila). Quem decide o alcance é o
    estado da transação (pendente ou não), não uma data; a regra e o favorecido passam a guardar quando foram
    criados e mudados, só para mostrar e conferir.
-4. **Marca de revisão.** Cada transação que sai da fila guarda o lote da revisão que a tirou, o mesmo em
-   todas as que saíram juntas numa decisão. A marca é rastreada pelo histórico; onde ela mora (um campo da
-   transação no Livro ou uma tabela da Classificação) se decide na etapa que a cria. Com ela, a revisão mostra o mês inteiro ("A revisar" e "Revisadas") e diz
+4. **Marca de revisão.** Cada transação que sai da fila guarda a decisão da revisão que a tirou (a
+   transação escolhida nela), a mesma em todas as que saíram juntas. A marca é rastreada pelo histórico e
+   mora numa tabela da Classificação (decidido na etapa 8, ver o Status). Com ela, a revisão mostra o mês inteiro ("A revisar" e "Revisadas") e diz
    como cada revisada ficou: manual é "só esta", categoria padrão é "sempre para …", mesmo lote de outra é
    "saiu junto com a de …". O desfazer apaga a marca junto com a fotografia da transação (ADR-0016).
 5. **Mudar uma decisão da revisão na própria revisão.** Um pedido próprio recebe a revisada, a categoria

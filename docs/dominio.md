@@ -192,7 +192,13 @@ dado por regra é derivado e acompanha a regra. Regra e favorecido guardam quand
 a revisão decide "só esta" (`MANUAL`) ou "Sempre para" o favorecido, que grava só a conta padrão dele (as
 pendentes iguais saem da fila juntas), e o nome digitado é sempre o título desta transação (ADR-0033, item
 2). Cada item da fila já traz as pendentes, de qualquer mês, que o "Sempre para" levaria junto
-(`Classifier.reachedByDefault`, o mesmo caminho da decisão), para a tela dizer o efeito antes do clique (item 6). A sidebar corrige com escopo "só esta", pelo favorecido (conta padrão e apelido) ou por uma regra (cria
+(`Classifier.reachedByDefault`, o mesmo caminho da decisão), para a tela dizer o efeito antes do clique (item 6).
+A decisão grava a **marca de revisão** (`domain.review.ReviewMark`, item 4) na escolhida e, ao fim do lote, nas
+que saíram da fila com ela (`MarkReviewedOnBatchClose`): cada uma aponta para a escolhida, e o desfazer a apaga
+junto com o lote. A fila do mês traz as pendentes e as revisadas (as com marca que não voltaram a ficar
+pendentes), cada revisada com o como, lido do estado de hoje: a escolhida `MANUAL` é "só esta", a escolhida pelo
+cadastro é "sempre para", as outras "saíram junto com a de …". O que se classifica fora da revisão (sidebar,
+regra, junção) não ganha marca. A sidebar corrige com escopo "só esta", pelo favorecido (conta padrão e apelido) ou por uma regra (cria
 ou edita), com prévia (`RulePreview`: o que muda (as pendentes e esta), as já classificadas que mudariam
 só com "aplicar também", o que sai, o que fica escondido por outra regra, as manuais que casariam); o
 "aplicar também" (`adopt`) leva junto as já classificadas escolhidas. **Sugestões** (`domain.suggestion`): regras pela correção repetida ou
@@ -274,6 +280,7 @@ sequenceDiagram
     C->>L: regra ou favorecido → Mercado (RULE), ou fica pendente
     U->>C: revisão: Mercado, Sempre para o favorecido
     C->>L: contrapartida em Mercado (RULE) + conta padrão do favorecido; as pendentes dele vão junto
+    C->>C: marca de revisão nela e nas que saíram junto (vão para "Revisadas")
     U->>C: depois: a regra muda de conta
     C->>L: só as pendentes mudam; a de Mercado fica (salvo "aplicar também")
     C->>H: lote REVIEW (antes/depois)
@@ -300,6 +307,7 @@ automático antes de migrar um banco com dados). Dinheiro em `TEXT` decimal com 
 | V5 Fontes | `source_connection`, `source_account`, `source_record` (só de inclusão) |
 | V6 Leituras | `recurring_dismissed` |
 | V7 Datas do cadastro | `created_at` e `updated_at` em `rule` e `payee` (nulos nos de antes) |
+| V8 Marca de revisão | `review_mark` (a transação e a escolhida com que saiu da fila; sem chave estrangeira, para a marca da transação juntada voltar com o desfazer da junção) |
 
 ```mermaid
 erDiagram
@@ -308,6 +316,7 @@ erDiagram
     account ||--o{ entry : "account_id"
     account ||--o{ balance_assertion : "account_id"
     ledger_transaction ||--o| transaction_resolution : "transaction_id"
+    ledger_transaction ||--o| review_mark : "transaction_id"
     payee ||--o{ payee_identifier : "payee_id"
     payee ||--o{ rule : "payee_id"
     account ||--o{ rule : "counter_account_id"
