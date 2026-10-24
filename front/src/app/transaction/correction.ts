@@ -14,6 +14,8 @@ export interface Subject {
   transaction: Transaction;
   resolution: Resolution;
   rule: Rule | null;
+  /** abrir já em "Sempre para" ("Definir uma regra…" da revisão), se a transação aceita regra */
+  asRule?: boolean;
 }
 
 /** A condição de valor da regra: nenhuma, igual, entre, até ou a partir de. */
@@ -142,11 +144,17 @@ export function followsRule(s: Subject): boolean {
 }
 
 /**
- * O modo com que a sidebar abre: regra se a transação já segue o cadastro (ou tem apelido); "Só
- * esta" se a conta foi escolhida à mão para ela.
+ * O modo com que a sidebar abre: regra se pedida ou se a transação já segue o cadastro (ou tem
+ * apelido); "Só esta" se a conta foi escolhida à mão para ela.
  */
 export function initialMode(s: Subject): 'only' | 'rule' {
-  if (!hasCounterparty(s) || fixedReason(s) || s.transaction.source === 'MANUAL') {
+  if (!hasCounterparty(s) || fixedReason(s)) {
+    return 'only';
+  }
+  if (s.asRule) {
+    return 'rule';
+  }
+  if (s.transaction.source === 'MANUAL') {
     return 'only';
   }
   return followsRule(s) || s.resolution.nameSource === 'NICKNAME' ? 'rule' : 'only';
@@ -510,8 +518,7 @@ function onlyThis(s: Subject, d: Draft): SavePlan {
 export function draftFromSuggestion(s: Subject, d: Draft, command: Correction): Draft {
   const r = command.rule;
   const partial = !!r && !r.byPayee && (r.counterpartyOp === 'CONTAINS' || r.counterpartyOp === 'STARTS_WITH');
-  const value = Math.abs(fact(s)?.amount ?? 0);
-  const [min, max] = command.scope === 'AMOUNT' ? [value, value] : [r?.amountMin ?? null, r?.amountMax ?? null];
+  const [min, max] = [r?.amountMin ?? null, r?.amountMax ?? null];
   const exact = min !== null && min === max;
   return {
     ...d,

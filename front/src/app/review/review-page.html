@@ -54,16 +54,18 @@
         <input
           #titleInput
           class="current-payee name-input"
-          aria-label="Nome da transação"
-          title="Dê um nome a esta transação (T)"
+          aria-label="Nome desta transação"
+          title="Nome desta transação (T)"
           [attr.maxlength]="maxTitle"
-          [placeholder]="reported(item)"
+          [placeholder]="payeeOf(item)"
           [value]="shownName()"
           (input)="titleDraft.set($any($event.target).value)"
           (keydown.enter)="titleInput.blur()"
           (keydown.escape)="titleDraft.set(null); titleInput.blur()"
         />
-        @if (item.transaction.note) {
+        @if (canRemember()) {
+        <div class="payee-line muted">Favorecido <strong>{{ payeeOf(item) }}</strong></div>
+        } @if (item.transaction.note) {
         <app-tag class="note" tone="note" size="large">📝 {{ item.transaction.note }}</app-tag>
         }
         <div class="tags">
@@ -71,8 +73,6 @@
           <app-tag tone="outline" size="large">+{{ sameCount() }} iguais na fila · saem juntas</app-tag>
           } @if (item.statusPending) {
           <app-tag tone="pending" size="large">Pendente no banco</app-tag>
-          } @if (!item.remember && canRemember()) {
-          <app-tag tone="outline" size="large">Parece uma pessoa</app-tag>
           }
         </div>
       </div>
@@ -97,37 +97,34 @@
     }
 
     <div class="options">
+      @if (canRemember()) {
+      <div class="remember">
+        <span class="section-title" id="remember-label">Lembrar a categoria <kbd>L</kbd></span>
+        <app-segmented
+          variant="solid"
+          aria-labelledby="remember-label"
+          [options]="rememberOptions()"
+          [value]="rememberMode()"
+          (valueChange)="rememberOverride.set($event)"
+        />
+      </div>
+      }
       <div class="toggles">
-        @if (canRemember()) {
-        <button
-          class="toggle"
-          [class.on]="remember()"
-          (click)="toggleRemember()"
-          title="L alterna: não lembrar, para o favorecido, quando for este valor"
-        >
-          <span class="checkbox">{{ remember() ? '✓' : '' }}</span>
-          @switch (rememberMode()) { @case ('payee') { Lembrar para {{ item.payeeName ?? item.name }} } @case ('amount') { Lembrar quando
-          for {{ brl(amountOf(item.transaction)) }} } @default { Lembrar } }
-          <kbd>L</kbd>
-        </button>
-        }
-        <button class="toggle" (click)="focusTitle()">
-          ✎ Dar um nome
-          <kbd>T</kbd>
-        </button>
         <button class="toggle extra" [class.on]="extraordinary()" (click)="extraordinary.set(!extraordinary())">
           <span class="checkbox">{{ extraordinary() ? '✓' : '' }}</span>
-          Fora da rotina
+          Fora da rotina, só esta
           <kbd>E</kbd>
         </button>
+        <button class="toggle" (click)="focusTitle()">
+          ✎ Dar um nome, só esta
+          <kbd>T</kbd>
+        </button>
+        <button class="link-btn define-rule" (click)="defineRule()">Definir uma regra… <kbd>R</kbd></button>
       </div>
       <div class="hint">
-        @if (rememberMode() === 'payee') { Vou lembrar: nos próximos meses, {{ item.payeeName ?? item.name }} já vem classificado. @if
-        (titleEdited()) { O favorecido passa a ter este nome. } } @else if (rememberMode() === 'amount') { Vou lembrar só quando for {{
-        brl(amountOf(item.transaction)) }} para {{ item.payeeName ?? item.name }}{{ titleEdited() ? ', com este nome' : '' }}; outros
-        valores continuam vindo para a revisão. } @else if (!item.remember && canRemember()) { Parece uma pessoa: classifico só este item. O
-        nome vale só para ele. } @else { Só este item, sem lembrar. O nome vale só para ele. } Fora da rotina = gasto grande e pontual, que
-        sai do dia a dia.
+        @if (remember()) { Sempre para: nos próximos meses, {{ payeeOf(item) }} já vem nesta categoria, e as pendentes iguais saem junto. }
+        @else { Só esta: na próxima eu pergunto de novo. } O nome e o fora da rotina valem só para esta; para um valor ou uma descrição,
+        defina uma regra.
       </div>
     </div>
   </div>

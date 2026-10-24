@@ -13,7 +13,7 @@ import org.jspecify.annotations.Nullable;
 /**
  * A correção de uma transação como a API recebe (a sidebar, a revisão e a sugestão aceita).
  *
- * @param scope     {@code ONLY_THIS} (padrão), {@code PAYEE}, {@code AMOUNT} ou {@code RULE}
+ * @param scope     {@code ONLY_THIS} (padrão), {@code PAYEE} ou {@code RULE}
  * @param accountId a conta de contrapartida; ausente = não mexe
  * @param title     o nome; ausente = não mexe; vazio tira
  * @param rule      as condições, em {@code RULE}

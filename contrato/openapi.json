@@ -2650,7 +2650,7 @@
           "scope" : {
             "oneOf" : [ {
               "type" : "string",
-              "enum" : [ "ONLY_THIS", "PAYEE", "AMOUNT", "RULE" ]
+              "enum" : [ "ONLY_THIS", "PAYEE", "RULE" ]
             }, {
               "type" : "null"
             } ]

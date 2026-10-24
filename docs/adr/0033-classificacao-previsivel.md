@@ -15,6 +15,9 @@ reaplicação, item 3). Quando todos estiverem aplicados, este passa a aceito.
 Item 1 aplicado em 2026-10-23 (#257): o ADR-0002, o ADR-0008 e o ADR-0012 (a regra só pelo favorecido
 genérico) passaram a substituídos em parte.
 
+Item 2 aplicado em 2026-10-23 (#262, etapa 4): na revisão, o nome digitado é desta transação e "Sempre para"
+grava só a categoria padrão; o escopo pelo valor saiu da API. O ADR-0008 (item 5) cita este.
+
 ## Contexto
 A revisão e a sidebar decidem a categoria de uma transação e, com "Lembrar" ou "Sempre para", ensinam o
 Cofre. Hoje uma palavra só aciona mecanismos de alcance muito diferente, e a tela não diz quanto cada um

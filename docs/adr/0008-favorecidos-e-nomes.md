@@ -13,6 +13,8 @@ e muda o agrupamento do ADR-0007.
 
 **Sem favorecido genérico (2026-10-23):** Substituído em parte pelo [ADR-0033](0033-classificacao-previsivel.md), item 1: o favorecido genérico (PIX Marketplace) deixou de existir e pode ter categoria padrão como qualquer outro (#257).
 
+**O nome é da transação na revisão (2026-10-23):** Substituído em parte pelo [ADR-0033](0033-classificacao-previsivel.md), item 2: na revisão, "Sempre para" grava só a categoria padrão, o nome digitado é desta transação, o escopo pelo valor saiu e o Lembrar começa em "Sempre para" para qualquer favorecido (item 5; #262). A sidebar segue como no item 5.
+
 ## Contexto
 Hoje o nome que aparece em toda tela é o favorecido cru do extrato:
 `JOAQUIM PEDRO ALVES BARRO` no lugar de "Salário", `Beltrano Augusto Pereira` no lugar de
@@ -126,6 +128,10 @@ Consequência: `RULE` passa a significar "a categoria veio do cadastro do favore
 não mais "da regra da chave X".
 
 ### 5. As regras nascem do uso, não de formulário
+> Na revisão, substituído pelo [ADR-0033](0033-classificacao-previsivel.md), item 2: "Lembrar a categoria:
+> Só esta | Sempre para …", que grava só a categoria padrão; o nome é desta transação; sem "Sempre que for
+> R$ X" (regra com condição é na sidebar). O resto vale para a gaveta.
+
 Na **gaveta de correção** e na **revisão**:
 
 - campo **Nome** (na revisão, atalho `T`), com o nome exibido atual como placeholder;

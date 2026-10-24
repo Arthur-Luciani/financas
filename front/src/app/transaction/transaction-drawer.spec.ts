@@ -118,6 +118,19 @@ describe('sidebar de correção (tela)', () => {
     expect(button('Nada mudou').disabled).toBe(true);
   });
 
+  it('"Definir uma regra…" da revisão abre já em "Sempre para", pronta para a condição', async () => {
+    const store = TestBed.inject(TransactionDrawerStore);
+    store.close();
+    await render();
+    store.open(2, null, true);
+    await render();
+
+    expect(button('Sempre para Pessoa Exemplo').classList).toContain('on');
+    expect(button('+ Valor')).toBeTruthy();
+    // abrir em "Sempre para" não é uma mudança: nada a salvar até escolher
+    expect(button('Nada mudou').disabled).toBe(true);
+  });
+
   it('"Só esta" com categoria: a correção só desta', async () => {
     await pickMercado();
     const save = el.querySelector<HTMLButtonElement>('.actions .btn')!;
@@ -245,7 +258,26 @@ describe('sidebar de correção (tela)', () => {
         signature: 'REPEATED:PESSOA EXEMPLO:10:60',
         kind: 'REPEATED',
         text: 'Você pôs 2 de R$ 60 para Pessoa Exemplo em Mercado à mão. Criar a regra?',
-        command: { scope: 'AMOUNT', accountId: MERCADO.id, title: 'Futebol', adopt: [9] },
+        command: {
+          scope: 'RULE',
+          accountId: MERCADO.id,
+          title: 'Futebol',
+          rule: {
+            byPayee: true,
+            counterpartyOp: null,
+            counterpartyText: null,
+            descriptionOp: null,
+            descriptionText: null,
+            channels: null,
+            amountMin: 60,
+            amountMax: 60,
+            dayMin: null,
+            dayMax: null,
+            sameAccount: false,
+            document: null,
+          },
+          adopt: [9],
+        },
         reach: 1,
       },
     ];

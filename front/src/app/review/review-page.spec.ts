@@ -5,6 +5,7 @@ import { provideRouter } from '@angular/router';
 
 import { ACCOUNTS, CINEMA, FUTEBOL, LAZER, MERCADO, account, transaction } from '../api/testing';
 import { Account, ReviewItem } from '../api/types';
+import { TransactionDrawerStore } from '../transaction/transaction-drawer';
 import { ReviewPage } from './review-page';
 
 function item(id: number): ReviewItem {
@@ -157,12 +158,49 @@ describe('revisão (tela)', () => {
     pending.flush({ transaction: transaction(), resolution: null, leftTheQueue: [], batchId: 3 });
   });
 
-  it('E e L continuam valendo fora da busca e vão na correção', async () => {
+  it('E e L continuam valendo fora da busca e vão na correção: L troca para "Só esta"', async () => {
     key('e');
     key('l');
     await render();
     row('Mercado').click();
 
-    expect(classified().request.body).toEqual({ scope: 'AMOUNT', accountId: MERCADO.id, extraordinary: true, title: undefined });
+    expect(classified().request.body).toEqual({ scope: 'ONLY_THIS', accountId: MERCADO.id, extraordinary: true, title: undefined });
+  });
+
+  it('o Lembrar começa em "Sempre para" o favorecido, mesmo para uma pessoa', () => {
+    const on = el.querySelector('.remember button.on');
+    expect(on?.textContent?.trim()).toBe('Sempre para Pessoa Exemplo');
+    expect(el.textContent).not.toContain('Parece uma pessoa');
+    expect(el.textContent).not.toContain('Lembrar quando for');
+  });
+
+  it('"Só esta" no Lembrar classifica só esta', async () => {
+    [...el.querySelectorAll<HTMLButtonElement>('.remember button')].find((b) => b.textContent?.trim() === 'Só esta')!.click();
+    await render();
+    row('Mercado').click();
+
+    expect(classified().request.body.scope).toBe('ONLY_THIS');
+  });
+
+  it('o nome digitado vai como nome desta transação, com o Lembrar em "Sempre para"', async () => {
+    const name = el.querySelector<HTMLInputElement>('input[aria-label="Nome desta transação"]')!;
+    name.value = 'Pão de queijo';
+    name.dispatchEvent(new Event('input'));
+    await render();
+    row('Mercado').click();
+
+    expect(classified().request.body).toEqual({ scope: 'PAYEE', accountId: MERCADO.id, extraordinary: false, title: 'Pão de queijo' });
+  });
+
+  it('o favorecido aparece embaixo do nome', () => {
+    expect(el.querySelector('.payee-line')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Favorecido Pessoa Exemplo');
+  });
+
+  it('R abre a sidebar desta transação para definir uma regra', () => {
+    key('r');
+
+    const drawer = TestBed.inject(TransactionDrawerStore);
+    expect(drawer.transactionId()).toBe(1);
+    expect(drawer.asRule()).toBe(true);
   });
 });

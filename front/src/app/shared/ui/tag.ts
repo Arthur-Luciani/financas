@@ -10,7 +10,7 @@ import { Component, input } from '@angular/core';
  * - `pending`: sem categoria
  * - `extra`: extraordinario, provavel
  * - `note`: anotacao do usuario (📝 ...)
- * - `outline`: so contorno ("Parece uma pessoa")
+ * - `outline`: so contorno ("+2 iguais na fila · saem juntas")
  */
 export type TagTone = 'neutral' | 'category' | 'accent' | 'ok' | 'warn' | 'pending' | 'extra' | 'note' | 'outline';
 
