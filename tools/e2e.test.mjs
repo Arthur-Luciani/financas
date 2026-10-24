@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { lerArgumentos } from './e2e/rodar.mjs';
-import { brl, texto } from './e2e/suporte.mjs';
+import { brl, doMesmoFavorecido, texto } from './e2e/suporte.mjs';
 
 test('brl escreve o dinheiro como a tela: espaço normalizado, sinal de menos tipográfico', () => {
   assert.equal(brl(1234.5), 'R$ 1.234,50');
@@ -24,4 +24,13 @@ test('lerArgumentos separa opções com valor, opções soltas e arquivos', () =
     { opcoes: { jar: 'a.jar', 'sem-build': true, porta: '7400', saida: true }, arquivos: ['x.e2e.mjs'] },
   );
   assert.deepEqual(lerArgumentos([]), { opcoes: {}, arquivos: [] });
+});
+
+test('doMesmoFavorecido acha duas pendentes do mesmo favorecido que dá para lembrar', () => {
+  const a = { payeeName: 'Padaria', remember: true };
+  const b = { payeeName: 'Posto', remember: true };
+  const c = { payeeName: 'Padaria', remember: true };
+  assert.deepEqual(doMesmoFavorecido([a, b, c]), [a, c]);
+  assert.deepEqual(doMesmoFavorecido([a, b]), []);
+  assert.deepEqual(doMesmoFavorecido([a, { payeeName: 'Padaria', remember: false }]), []);
 });

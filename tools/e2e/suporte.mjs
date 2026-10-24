@@ -15,6 +15,15 @@ const SAIDA = process.env.E2E_SAIDA;
 /** O texto como a tela o mostra: o Intl usa espaço sem quebra, o DOM o normaliza. */
 export const texto = (valor) => String(valor).replace(/\s+/g, ' ').trim();
 
+/** Duas pendentes do mesmo favorecido, de qualquer mês: a primeira dá a base do palpite da outra. */
+export function doMesmoFavorecido(fila) {
+  for (const item of fila) {
+    const outra = fila.find((i) => i !== item && i.remember && i.payeeName === item.payeeName);
+    if (item.remember && outra) return [item, outra];
+  }
+  return [];
+}
+
 /** Dinheiro como o Cofre mostra: `R$ 1.234,56`, `-R$ 70,54` com o sinal do sinal. */
 export function brl(valor, { sinal = false } = {}) {
   const centavos = Math.round(valor * 100) / 100; // o sinal segue o que a tela mostra: -0,004 aparece como R$ 0,00
