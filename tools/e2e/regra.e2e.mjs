@@ -69,10 +69,12 @@ jornada('a sidebar lista à parte as já classificadas, e só a marcada muda jun
   const antes = new Map(await Promise.all(ids.map(async (id) => [id, contrapartida(await api(`/transactions/${id}`))])));
 
   await abrir(page, `/transacoes?favorecido=${favorecido.id}`);
+  // a transação aberta é a que a sidebar pede ao back
+  const pedida = page.waitForRequest((r) => /\/api\/transactions\/\d+\/resolution$/.test(r.url()));
   await page.locator('.list-row').first().click();
+  const aberta = Number(new URL((await pedida).url()).pathname.split('/').at(-2));
   const sidebar = page.getByRole('dialog', { name: 'Corrigir transação' });
   await sidebar.getByRole('button', { name: `Sempre para ${favorecido.nickname ?? favorecido.name}` }).waitFor();
-  const aberta = ids[0];
 
   await sidebar.locator('app-category-picker .field').click();
   await sidebar.getByLabel('Buscar ou criar categoria').fill(nova.name);
@@ -88,8 +90,10 @@ jornada('a sidebar lista à parte as já classificadas, e só a marcada muda jun
   await classificadas.first().locator('input').check();
   const marcada = previa.classified[0].transactionId;
 
+  const correcao = page.waitForResponse((r) => r.url().endsWith(`/api/transactions/${aberta}/correction`) && r.request().method() === 'POST');
+  await sidebar.locator('.actions .btn').first().click();
+  const { batchId } = await (await correcao).json();
   try {
-    await sidebar.locator('.actions .btn').first().click();
     await sidebar.waitFor({ state: 'detached' });
     const mudam = new Set([aberta, marcada, ...previa.changes.map((c) => c.transactionId)]);
     for (const id of ids) {
@@ -97,9 +101,8 @@ jornada('a sidebar lista à parte as já classificadas, e só a marcada muda jun
       assert.equal(agora, mudam.has(id) ? nova.id : antes.get(id), `a transação ${id} ${mudam.has(id) ? 'mudou' : 'ficou'}`);
     }
   } finally {
-    // desfaz pelo aviso: a demonstração volta como estava
-    await page.locator('.feedback').getByRole('button', { name: /Desfazer/ }).click();
-    await page.locator('.feedback').getByRole('button', { name: /Desfazer/ }).waitFor({ state: 'detached' });
+    // a demonstração é uma só: desfaz o lote, mesmo se uma asserção falhou
+    await api(`/history/${batchId}/undo`, { metodo: 'POST' });
   }
   for (const id of ids) assert.equal(contrapartida(await api(`/transactions/${id}`)), antes.get(id), 'o desfazer devolveu tudo');
 });
