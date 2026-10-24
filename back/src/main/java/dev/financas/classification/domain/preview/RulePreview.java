@@ -20,10 +20,14 @@ import dev.financas.ledger.domain.transaction.Transaction;
 
 /**
  * A prévia de uma mudança no cadastro (ADR-0012, item 5): compara o que o cadastro dá a cada
- * transação agora e depois da mudança, sem gravar nada.
+ * transação agora e depois da mudança, sem gravar nada. A mudança alcança as pendentes e a origem; as
+ * já classificadas ficam, salvo a pedido (ADR-0033, item 3).
  *
  * <ul>
- * <li><b>muda:</b> as transações cujo nome, conta ou extraordinário mudam;</li>
+ * <li><b>muda:</b> as transações cujo nome, conta ou extraordinário mudam: as pendentes, a origem e, só
+ * no nome (que é derivado), as já classificadas;</li>
+ * <li><b>já classificadas:</b> as {@code RULE} e {@code AUTO} cuja conta ou extraordinário mudariam se a
+ * mudança fosse aplicada também a elas;</li>
  * <li><b>tirada de:</b> quantas transações deixam de seguir cada regra existente;</li>
  * <li><b>escondida por:</b> regras acima da simulada que continuam com o campo que ela daria
  * (conta, senão nome) nas transações que ela casa;</li>
@@ -57,13 +61,14 @@ public final class RulePreview {
 	 *
 	 * @param draftId    a regra simulada ({@link #DRAFT_ID} se nova); nulo ao excluir ou mexer só no
 	 *                   favorecido
-	 * @param takenFrom  em ordem de prioridade
 	 * @param shadowedBy em ordem de prioridade
+	 * @param classified as já classificadas que mudariam com "aplicar também", da mais recente
+	 * @param takenFrom  em ordem de prioridade; conta também as já classificadas que mudariam
 	 * @param manual     as manuais que a regra casa, da mais recente
 	 * @param matchCount quantas transações a regra casa (mudem ou não); 0 sem regra
 	 */
-	public record Result(Long draftId, List<Change> changes, List<RuleCount> takenFrom, List<RuleCount> shadowedBy,
-			List<Transaction> manual, int matchCount) {
+	public record Result(Long draftId, List<Change> changes, List<Change> classified, List<RuleCount> takenFrom,
+			List<RuleCount> shadowedBy, List<Transaction> manual, int matchCount) {
 	}
 
 	/**
@@ -81,20 +86,31 @@ public final class RulePreview {
 			UnaryOperator<Transaction> forced) {
 		Long draftId = draft == null ? null : draft.id();
 		List<Change> changes = new ArrayList<>();
+		List<Change> classified = new ArrayList<>();
 		Map<Long, Integer> taken = new LinkedHashMap<>();
 		Map<Long, Integer> shadowed = new LinkedHashMap<>();
 		List<Transaction> manual = new ArrayList<>();
 		int matchCount = 0;
 		for (Transaction tx : all) {
 			boolean isOrigin = origin != null && origin.equals(tx.id());
+			// tudo aplicado, inclusive às já classificadas (o que "aplicar também" faria)
 			Transaction simulated = after.apply(isOrigin ? forced.apply(tx) : tx);
+			boolean reached = isOrigin || tx.isPending();
 
 			String nameBefore = now.resolve(tx).name();
-			String nameAfter = after.resolve(simulated).name();
-			if (!Objects.equals(nameBefore, nameAfter) || !Objects.equals(accountOf(tx), accountOf(simulated))
-					|| tx.extraordinary() != simulated.extraordinary()) {
-				changes.add(new Change(tx, nameBefore, nameAfter, accountOf(tx), accountOf(simulated),
-						tx.extraordinary(), simulated.extraordinary(), simulated.isPending()));
+			Change full = changeOf(tx, nameBefore, after, simulated);
+			Change change = reached ? full : changeOf(tx, nameBefore, after, tx);
+			if (change != null) {
+				changes.add(change);
+			}
+			// a já classificada entra se a mudança a mexeria: não basta o cadastro de agora já dar outra coisa
+			boolean asked = !reached && full != null && (!Objects.equals(full.accountBefore(), full.accountAfter())
+					|| full.extraordinaryBefore() != full.extraordinaryAfter() || full.pendingAfter())
+					&& !sameClassification(now.apply(tx), simulated);
+			if (asked) {
+				classified.add(full);
+			}
+			if (reached ? full != null : asked) {
 				Optional<Rule> lost = now.followedRule(tx);
 				Optional<Long> won = after.followedRule(simulated).map(Rule::id);
 				if (now.follows(tx) && lost.isPresent() && !lost.get().id().equals(draftId)
@@ -118,8 +134,26 @@ public final class RulePreview {
 			.thenComparing(Transaction::id, Comparator.nullsLast(Comparator.naturalOrder()))
 			.reversed();
 		changes.sort(Comparator.comparing(Change::transaction, recentFirst));
+		classified.sort(Comparator.comparing(Change::transaction, recentFirst));
 		manual.sort(recentFirst);
-		return new Result(draftId, changes, counts(now, taken), counts(after, shadowed), manual, matchCount);
+		return new Result(draftId, changes, classified, counts(now, taken), counts(after, shadowed), manual,
+				matchCount);
+	}
+
+	/** A mudança de {@code tx} para {@code next} (o nome pelo cadastro de depois); nula se nada muda. */
+	private static Change changeOf(Transaction tx, String nameBefore, Classifier after, Transaction next) {
+		String nameAfter = after.resolve(next).name();
+		if (Objects.equals(nameBefore, nameAfter) && Objects.equals(accountOf(tx), accountOf(next))
+				&& tx.extraordinary() == next.extraordinary()) {
+			return null;
+		}
+		return new Change(tx, nameBefore, nameAfter, accountOf(tx), accountOf(next), tx.extraordinary(),
+				next.extraordinary(), next.isPending());
+	}
+
+	private static boolean sameClassification(Transaction a, Transaction b) {
+		return Objects.equals(accountOf(a), accountOf(b)) && a.extraordinary() == b.extraordinary()
+				&& a.isPending() == b.isPending();
 	}
 
 	/** A conta de contrapartida da transação; nula se pendente ou com várias. */

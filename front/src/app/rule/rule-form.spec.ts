@@ -21,6 +21,8 @@ const AURORA: Rule = {
   title: 'Aurora',
   counterAccountId: 2,
   extraordinary: false,
+  createdAt: null,
+  updatedAt: null,
 };
 
 function form(change: Partial<RuleForm>): RuleForm {
@@ -40,7 +42,9 @@ describe('formulário de regra', () => {
       '12345678000190',
     ]);
     const back = ruleOf(f, 7);
-    const expected = Object.fromEntries(Object.entries(AURORA).filter(([k]) => k !== 'priority'));
+    // o lugar e as datas não são do formulário: quem grava decide
+    const notFromTheForm = ['priority', 'createdAt', 'updatedAt'];
+    const expected = Object.fromEntries(Object.entries(AURORA).filter(([k]) => !notFromTheForm.includes(k)));
     expect('rule' in back && back.rule).toStrictEqual(expected);
   });
 

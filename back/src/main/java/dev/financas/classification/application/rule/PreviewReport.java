@@ -15,10 +15,13 @@ import org.jspecify.annotations.Nullable;
  * transações com data, valor e nome.
  *
  * @param draftId    a regra simulada ({@code -1} se nova); nulo ao excluir ou mexer só no favorecido
+ * @param changes    o que muda: as pendentes, a transação da correção e o nome das já classificadas
+ * @param classified as já classificadas que mudariam só com "aplicar também" ({@code adopt}; ADR-0033,
+ *                   item 3)
  * @param matchCount quantas transações a regra casa (mudem ou não)
  */
-public record PreviewReport(@Nullable Long draftId, List<Change> changes, List<RuleCount> takenFrom,
-		List<RuleCount> shadowedBy, List<Manual> manual, int matchCount) {
+public record PreviewReport(@Nullable Long draftId, List<Change> changes, List<Change> classified,
+		List<RuleCount> takenFrom, List<RuleCount> shadowedBy, List<Manual> manual, int matchCount) {
 
 	/**
 	 * Uma transação que muda.
@@ -45,15 +48,17 @@ public record PreviewReport(@Nullable Long draftId, List<Change> changes, List<R
 	 * @param after o cadastro simulado (a prosa das regras que escondem a nova)
 	 */
 	public static PreviewReport of(RulePreview.Result result, Classifier now, Classifier after) {
-		return new PreviewReport(result.draftId(),
-				result.changes()
-					.stream()
-					.map(c -> new Change(c.transaction().id(), c.transaction().date(), c.transaction().factsTotal(),
-							c.nameBefore(), c.nameAfter(), c.accountBefore(), c.accountAfter(), c.extraordinaryBefore(),
-							c.extraordinaryAfter(), c.pendingAfter()))
-					.toList(),
+		return new PreviewReport(result.draftId(), changes(result.changes()), changes(result.classified()),
 				counts(result.takenFrom(), now), counts(result.shadowedBy(), after),
 				result.manual().stream().map(tx -> manual(tx, now)).toList(), result.matchCount());
+	}
+
+	private static List<Change> changes(List<RulePreview.Change> changes) {
+		return changes.stream()
+			.map(c -> new Change(c.transaction().id(), c.transaction().date(), c.transaction().factsTotal(),
+					c.nameBefore(), c.nameAfter(), c.accountBefore(), c.accountAfter(), c.extraordinaryBefore(),
+					c.extraordinaryAfter(), c.pendingAfter()))
+			.toList();
 	}
 
 	private static Manual manual(Transaction tx, Classifier now) {

@@ -10,8 +10,8 @@ import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 
 /**
- * A correção e o cadastro no tempo: arquivar mantém o histórico, desfazer uma regra leva junto o que
- * ela classificou depois, editar a regra pela sidebar não apaga o que não veio, e o extraordinário.
+ * A correção e o cadastro no tempo: arquivar mantém o histórico, desfazer uma regra deixa onde está o
+ * que ela classificou depois (ADR-0033, item 3), editar a regra pela sidebar não apaga o que não veio, e o extraordinário.
  */
 class CorrectionFlowTest extends ClassificationFlowTest {
 
@@ -31,17 +31,20 @@ class CorrectionFlowTest extends ClassificationFlowTest {
 	}
 
 	@Test
-	void undoingARuleTakesAlongWhatItClassifiedLater() {
+	void undoingARuleRestoresWhatItsBatchChangedAndLeavesWhatItClassifiedLater() {
 		long checking = checking("Itaú");
 		long market = category("Mercado");
+		JsonNode before = pix(checking, "-15.00", "2026-08-02", "Feira Livre");
 		long batch = createRule(Map.of("counterpartyOp", "IS", "counterpartyText", "Feira Livre", "counterAccountId",
 				market)).ok().get("batchId").asLong();
+		assertThat(counterAccount(transaction(before.get("id").asLong()))).isEqualTo(market);
 		JsonNode later = pix(checking, "-25.00", "2026-08-03", "Feira Livre");
 		assertThat(counterAccount(later)).isEqualTo(market);
 
 		undo(batch).ok();
 
-		assertThat(pending(transaction(later.get("id").asLong()))).isTrue();
+		assertThat(pending(transaction(before.get("id").asLong()))).isTrue();
+		assertThat(counterAccount(transaction(later.get("id").asLong()))).isEqualTo(market);
 		assertThat(resolution(later.get("id").asLong()).get("accountRuleId").isNull()).isTrue();
 	}
 

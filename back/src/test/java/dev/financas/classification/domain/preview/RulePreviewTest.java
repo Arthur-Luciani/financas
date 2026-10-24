@@ -49,19 +49,18 @@ class RulePreviewTest {
 		.build();
 
 	@Test
-	void aNewRuleOnTopTakesTransactionsFromTheRuleBelow() {
+	void aNewRuleOnTopListsApartTheClassifiedOnesItWouldTakeFromTheRuleBelow() {
 		Classifier now = now(List.of(pessoas));
 		Transaction jogo = now.apply(pix(plano.corrente, "-55.00", "Beltrano"));
 		Transaction churrasco = now.apply(pix(plano.corrente, "-120.00", "Beltrano"));
-		Rule draft = draft(futebol, new Rule.Actions("Futebol", plano.esporte.id(), false), 0);
+		Rule draft = draft(futebol, new Rule.Actions(null, plano.esporte.id(), false), 0);
 
 		RulePreview.Result preview = RulePreview.of(List.of(jogo, churrasco), now, now.withRules(List.of(draft, pessoas)),
 				draft, null, UnaryOperator.identity());
 
-		assertThat(preview.changes()).singleElement().satisfies(change -> {
+		assertThat(preview.changes()).isEmpty();
+		assertThat(preview.classified()).singleElement().satisfies(change -> {
 			assertThat(change.transaction()).isEqualTo(jogo);
-			assertThat(change.nameBefore()).isEqualTo("Beltrano");
-			assertThat(change.nameAfter()).isEqualTo("Futebol");
 			assertThat(change.accountBefore()).isEqualTo(plano.pessoas.id());
 			assertThat(change.accountAfter()).isEqualTo(plano.esporte.id());
 			assertThat(change.pendingAfter()).isFalse();
@@ -81,6 +80,7 @@ class RulePreviewTest {
 				null, UnaryOperator.identity());
 
 		assertThat(preview.changes()).isEmpty();
+		assertThat(preview.classified()).isEmpty();
 		assertThat(preview.shadowedBy()).containsExactly(new RuleCount(1L, 1));
 		assertThat(preview.matchCount()).isEqualTo(1);
 	}
@@ -114,7 +114,43 @@ class RulePreviewTest {
 	}
 
 	@Test
-	void deletingARuleSendsItsTransactionsBackToPending() {
+	void aPendingTransactionChangesAndAClassifiedOneOnlyIfAsked() {
+		Classifier now = now(List.of());
+		Transaction pendente = pix(plano.corrente, "-55.00", "Beltrano");
+		Transaction classificada = pix(plano.corrente, "-55.00", "Beltrano").classify(plano.pessoas,
+				ClassificationSource.RULE);
+		Rule draft = draft(futebol, new Rule.Actions(null, plano.esporte.id(), false), 0);
+
+		RulePreview.Result preview = RulePreview.of(List.of(pendente, classificada), now, now.withRules(List.of(draft)),
+				draft, null, UnaryOperator.identity());
+
+		assertThat(preview.changes()).singleElement().satisfies(change -> {
+			assertThat(change.transaction()).isEqualTo(pendente);
+			assertThat(change.accountAfter()).isEqualTo(plano.esporte.id());
+		});
+		assertThat(preview.classified()).singleElement()
+			.satisfies(change -> assertThat(change.transaction()).isEqualTo(classificada));
+		assertThat(preview.matchCount()).isEqualTo(2);
+	}
+
+	@Test
+	void aClassifiedOneThatTheCadastroAlreadyDisagreesWithIsListedOnlyIfTheChangeMovesIt() {
+		// classificada antes de a regra mudar de conta: o cadastro de agora já daria Esporte
+		Transaction antiga = pix(plano.corrente, "-120.00", "Beltrano").classify(plano.hobbies, ClassificationSource.RULE);
+		Classifier now = now(List.of(pessoas));
+		Rule draft = draft(Rule.Conditions.builder().counterparty(new TextMatch(Op.IS, "LOJA")).build(),
+				new Rule.Actions(null, plano.esporte.id(), false), 0);
+
+		RulePreview.Result preview = RulePreview.of(List.of(antiga), now, now.withRules(List.of(draft, pessoas)), draft,
+				null, UnaryOperator.identity());
+
+		assertThat(preview.changes()).isEmpty();
+		assertThat(preview.classified()).isEmpty();
+		assertThat(preview.takenFrom()).isEmpty();
+	}
+
+	@Test
+	void deletingARuleLeavesItsTransactionsWhereTheyAre() {
 		Classifier now = now(List.of(pessoas));
 		Transaction jogo = now.apply(pix(plano.corrente, "-55.00", "Beltrano"));
 		Transaction outro = now.apply(pix(plano.corrente, "-10.00", "Loja"));
@@ -122,7 +158,9 @@ class RulePreviewTest {
 		RulePreview.Result preview = RulePreview.of(List.of(jogo, outro), now, now.withRules(List.of()), null, null,
 				UnaryOperator.identity());
 
-		assertThat(preview.changes()).singleElement().satisfies(change -> {
+		assertThat(preview.changes()).isEmpty();
+		// com "aplicar também", voltaria para a revisão
+		assertThat(preview.classified()).singleElement().satisfies(change -> {
 			assertThat(change.pendingAfter()).isTrue();
 			assertThat(change.accountAfter()).isNull();
 		});
@@ -219,8 +257,9 @@ class RulePreviewTest {
 		assertThat(RulePreview.of(List.of(jogo), now, now.withRules(List.of(onlyName, pessoas)), onlyName, null,
 				UnaryOperator.identity()).changes()).singleElement()
 			.satisfies(change -> assertThat(change.nameAfter()).isEqualTo("Futebol"));
+		// o nome é derivado e muda sozinho; o extraordinário é gravado na transação e muda só a pedido
 		assertThat(RulePreview.of(List.of(jogo), now, now.withRules(List.of(onlyExtra, pessoas)), onlyExtra, null,
-				UnaryOperator.identity()).changes()).singleElement()
+				UnaryOperator.identity()).classified()).singleElement()
 			.satisfies(change -> assertThat(change.extraordinaryAfter()).isTrue());
 		assertThat(RulePreview.of(List.of(jogo), now, now.withRules(List.of(pessoas)), null, null,
 				UnaryOperator.identity()).changes()).isEmpty();

@@ -870,6 +870,8 @@ export interface components {
             title: string | null;
             counterAccountId: number | null;
             extraordinary: boolean;
+            createdAt: string | null;
+            updatedAt: string | null;
         };
         "dev.financas.classification.web.rule.RuleController.OrderRequest": {
             ids: number[] | null;
@@ -899,6 +901,8 @@ export interface components {
             defaultAccountId: number | null;
             self: boolean;
             identifiers: components["schemas"]["dev.financas.classification.domain.payee.PayeeIdentifier"][];
+            createdAt: string | null;
+            updatedAt: string | null;
         };
         "dev.financas.ledger.web.transaction.TransactionController.CounterpartyRequest": {
             name: string | null;
@@ -1030,6 +1034,7 @@ export interface components {
         "dev.financas.classification.application.rule.PreviewReport": {
             draftId: number | null;
             changes: components["schemas"]["dev.financas.classification.application.rule.PreviewReport.Change"][];
+            classified: components["schemas"]["dev.financas.classification.application.rule.PreviewReport.Change"][];
             takenFrom: components["schemas"]["dev.financas.classification.application.rule.PreviewReport.RuleCount"][];
             shadowedBy: components["schemas"]["dev.financas.classification.application.rule.PreviewReport.RuleCount"][];
             manual: components["schemas"]["dev.financas.classification.application.rule.PreviewReport.Manual"][];

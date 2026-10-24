@@ -5,6 +5,7 @@ import java.util.EnumSet;
 import java.util.Objects;
 import java.util.Set;
 
+import dev.financas.classification.domain.Stamp;
 import dev.financas.classification.domain.payee.PayeeIdentifier;
 import dev.financas.ledger.domain.Money;
 import dev.financas.ledger.domain.transaction.Channel;
@@ -21,12 +22,18 @@ import dev.financas.ledger.domain.transaction.Transaction;
  * @param id       nulo antes de gravar
  * @param priority menor = vale antes
  * @param enabled  desligada não casa com nada
+ * @param stamp    quando foi criada e mudada; nulo antes de gravar e nas de antes das datas
  */
-public record Rule(Long id, int priority, boolean enabled, Conditions when, Actions then) {
+public record Rule(Long id, int priority, boolean enabled, Conditions when, Actions then, Stamp stamp) {
 
 	public Rule {
 		Objects.requireNonNull(when, "when must not be null");
 		Objects.requireNonNull(then, "then must not be null");
+	}
+
+	/** Sem carimbo. */
+	public Rule(Long id, int priority, boolean enabled, Conditions when, Actions then) {
+		this(id, priority, enabled, when, then, null);
 	}
 
 	/** Uma regra nova (sem id e sem lugar na lista), ligada. */
@@ -54,19 +61,31 @@ public record Rule(Long id, int priority, boolean enabled, Conditions when, Acti
 	}
 
 	public Rule withId(Long newId) {
-		return new Rule(newId, priority, enabled, when, then);
+		return new Rule(newId, priority, enabled, when, then, stamp);
 	}
 
 	public Rule withPriority(int newPriority) {
-		return new Rule(id, newPriority, enabled, when, then);
+		return new Rule(id, newPriority, enabled, when, then, stamp);
 	}
 
 	public Rule withEnabled(boolean newEnabled) {
-		return new Rule(id, priority, newEnabled, when, then);
+		return new Rule(id, priority, newEnabled, when, then, stamp);
 	}
 
 	public Rule withConditions(Conditions newWhen) {
-		return new Rule(id, priority, enabled, newWhen, then);
+		return new Rule(id, priority, enabled, newWhen, then, stamp);
+	}
+
+	public Rule withStamp(Stamp newStamp) {
+		return new Rule(id, priority, enabled, when, then, newStamp);
+	}
+
+	/**
+	 * Decide o mesmo que {@code other}: as mesmas condições, ações e interruptor. O id, o lugar na lista e
+	 * o carimbo não contam.
+	 */
+	public boolean decidesTheSameAs(Rule other) {
+		return enabled == other.enabled && when.equals(other.when) && then.equals(other.then);
 	}
 
 	/**

@@ -22,6 +22,8 @@ function rule(id: number, payeeId: number | null, over: Partial<RuleEntry> = {})
     title: null,
     counterAccountId: 10,
     extraordinary: false,
+    createdAt: null,
+    updatedAt: null,
   };
   return { rule: r, label: `regra ${id}`, followCount: 1, lastMonth: '2026-10', ...over };
 }

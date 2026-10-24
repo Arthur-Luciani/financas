@@ -134,6 +134,8 @@ public class MigrateFromV0UseCase {
 			Map<Long, Long> ruleIds = rules(data, categories, payeeIds, report);
 			archive(data.categories(), categories);
 			ignoredRecurring(data.ignoredRecurring(), payeeIds, ruleIds, report);
+			// o cadastro chega inteiro depois das transações do Pluggy: alcança também as já classificadas
+			reclassifier.reapplyAll();
 			recorder.describe(ChangeCause.MIGRATION.label());
 			return null;
 		});

@@ -1,5 +1,6 @@
 package dev.financas.classification.application.rule;
 
+import java.time.Clock;
 import java.util.List;
 import java.util.Optional;
 
@@ -8,13 +9,15 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Component;
 
 import dev.financas.classification.application.ClassificationAggregates;
+import dev.financas.classification.domain.Stamp;
 import dev.financas.classification.domain.rule.Rule;
 import dev.financas.history.application.ChangeRecorder;
 import dev.financas.history.domain.AggregateKey;
 
 /**
  * O repositório de regras que os casos de uso recebem: grava pelo de verdade e anota no histórico o
- * antes e o depois (ADR-0016), relidos do banco. O desfazer restaura também a posição.
+ * antes e o depois (ADR-0016), relidos do banco. O desfazer restaura também a posição. Carimba a regra
+ * (ADR-0033, item 3): criada agora, ou mudada agora se o que ela decide mudou (a posição não conta).
  */
 @Primary
 @Component
@@ -24,15 +27,19 @@ public class RecordingRuleRepository implements RuleRepository {
 
 	private final ChangeRecorder recorder;
 
-	public RecordingRuleRepository(@Qualifier("jdbcRuleRepository") RuleRepository delegate, ChangeRecorder recorder) {
+	private final Clock clock;
+
+	public RecordingRuleRepository(@Qualifier("jdbcRuleRepository") RuleRepository delegate, ChangeRecorder recorder,
+			Clock clock) {
 		this.delegate = delegate;
 		this.recorder = recorder;
+		this.clock = clock;
 	}
 
 	@Override
 	public Rule save(Rule rule) {
 		Rule before = rule.id() == null ? null : delegate.findById(rule.id()).orElse(null);
-		Rule saved = delegate.save(rule);
+		Rule saved = delegate.save(stamped(rule, before));
 		recorder.changed(key(saved.id()), before, saved);
 		return saved;
 	}
@@ -52,6 +59,13 @@ public class RecordingRuleRepository implements RuleRepository {
 	@Override
 	public Optional<Rule> findById(long id) {
 		return delegate.findById(id);
+	}
+
+	private Rule stamped(Rule rule, Rule before) {
+		if (before == null) {
+			return rule.withStamp(Stamp.createdAt(clock.instant()));
+		}
+		return rule.withStamp(before.decidesTheSameAs(rule) ? before.stamp() : Stamp.changed(before.stamp(), clock.instant()));
 	}
 
 	private static AggregateKey key(long id) {

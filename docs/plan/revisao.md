@@ -287,7 +287,48 @@ Issue [#259](https://github.com/Arthur-Luciani/financas/issues/259), 1ª etapa d
 
 ### Handoff
 
-_A preencher no PR da etapa._
+- **Feito:** `ClassifyOnBatchClose` reaplica só nas pendentes (`Classifier.reapply`, que devolve a
+  classificada como está; `Reclassifier.reapply`); o lote `UNDO` não reaplica nada, só refaz a resolução. O
+  favorecido que muda de identidade (`Payee.identityChange`: "sou eu" que vira, nome que sai ao separar ou
+  entra ao juntar) leva o cadastro às transações cuja contraparte passou a ser outro favorecido ou outro
+  "sou eu" (`Payee.sameIdentity`, comparando com os favorecidos de antes do lote), inclusive as já
+  classificadas (`Reclassifier.reapplyTo`). A demonstração (`DemoCadastro`) e a migração do app antigo chamam
+  `Reclassifier.reapplyAll()` no próprio lote. "Aplicar também" é o `adopt` da correção: em `RULE`, as
+  manuais e as `RULE`/`AUTO` que a regra casa; em `PAYEE` (sidebar), as do favorecido classificadas pelo
+  app; elas (e a transação da correção) são soltas e classificadas na hora pelo cadastro já mudado, sem
+  esperar o fim do lote, que nem reaplica quando o cadastro ficou igual (só o "aplicar também"). A prévia (`RulePreview`,
+  `PreviewReport`) ganhou `classified`: as já classificadas cuja conta, extraordinário ou pendência mudaria
+  por causa desta mudança (não as que o cadastro de agora já classificaria diferente); `changes` ficou com
+  as pendentes, a origem e o nome das já classificadas. `Resolution.accountRuleId` de uma `RULE`/`AUTO` é a
+  1ª regra que casa e dá a conta em que ela está, e a correção edita essa (`Classifier.followedRule`). Datas: `Stamp` (criada, mudada) em `Rule` e `Payee`,
+  carimbado pelos `Recording*Repository` com o `Clock` (reordenar não conta), nas fotografias do histórico,
+  migração `V7__datas_do_cadastro.sql` e `createdAt`/`updatedAt` em `RuleView` e `PayeeView`. Contrato e
+  `schema.d.ts` regenerados. Testes: `ClassifierTest`, `RulePreviewTest`, `PayeeTest`, `RuleTest`,
+  `StampTest`; `ClassificationPropertyTest` (reaplicar alcança só as pendentes, é idempotente);
+  `UndoPropertyTest` com criar, editar e excluir regra e categoria padrão pela correção;
+  `ClassifiedStaysFlowTest` (os fluxos da #259) e `CadastroDatesFlowTest`; `CorrectionFlowTest`,
+  `RuleFlowTest` e `PreviewFlowTest` com o enunciado novo. ADR-0012 e ADR-0017 substituídos em parte;
+  ADR-0033 com o item 3 aplicado no modelo.
+- **Decisões (na sessão):** "sou eu" e separar ou juntar um nome alcançam as já classificadas daqueles nomes
+  (são fatos sobre quem é o favorecido, não escolha de categoria). O nome dado por regra continua derivado
+  (só a conta e o fora da rotina ficam). O desfazer só restaura, então a regra que ele apaga deixa onde está
+  o que ela classificou depois. As datas ficam dentro dos agregados, para o desfazer voltar a elas; as de
+  antes ficam nulas (`createdAt` nulo e `updatedAt` na primeira mudança).
+- **Pegadinhas:** a prévia tem de comparar a já classificada com o cadastro de agora, não só com ela mesma:
+  depois de uma mudança, várias ficam "atrasadas" em relação ao cadastro, e sem isso toda prévia as
+  listaria. O `adopt` em `PAYEE` só vale na sidebar (`correct`); a revisão não manda. Os `Rule`/`Payee`
+  com carimbo não são mais `equals` depois de gravados: comparar o que decidem é `decidesTheSameAs`.
+- **Pendências:** a sidebar e Regras ainda mostram só `changes` (o texto "Nada muda: as N que ela pega já
+  estão assim" conta as já classificadas que ficam) → etapa 6. "Aplicar também" na tela de Regras (criar
+  ou editar sem a correção) → etapa 6 decide. A sidebar mostra "categoria padrão" numa `RULE` que ficou
+  na padrão antiga → etapa 6 (tela). As datas na lista de O que o Cofre aprendeu (`PayeeEntry`) → etapa 6,
+  junto com mostrá-las. Do `/code-review`: o "aplicar também" sem mudar a regra deixava as escolhidas
+  pendentes, juntar um nome não alcançava as já classificadas dele, o alcance da identidade pegava
+  transações de outro favorecido pelo nome e a regra que a correção edita não era a da conta → resolvidas
+  aqui. O desfazer de uma exclusão não classifica a pendente que chegou depois e que a regra restaurada
+  pegaria → descartada (decisão da sessão: o desfazer só restaura; a próxima mudança no cadastro a pega).
+  Várias varreduras de todas as transações num mesmo fechamento de lote → descartada (um usuário, poucas
+  mil transações).
 
 ## 6. O cadastro não reclassifica o já classificado: a prévia na sidebar
 

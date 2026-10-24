@@ -25,6 +25,8 @@ function rule(over: Partial<Rule> = {}): Rule {
     title: null,
     counterAccountId: 6,
     extraordinary: false,
+    createdAt: null,
+    updatedAt: null,
     ...over,
   };
 }

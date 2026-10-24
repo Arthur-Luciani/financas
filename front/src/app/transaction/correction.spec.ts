@@ -59,6 +59,8 @@ const FUTEBOL_RULE: Rule = {
   title: 'Futebol',
   counterAccountId: FUTEBOL_CATEGORY.id,
   extraordinary: false,
+  createdAt: null,
+  updatedAt: null,
 };
 
 /** A condição sem nada além do favorecido; o teste muda o que precisa. */
