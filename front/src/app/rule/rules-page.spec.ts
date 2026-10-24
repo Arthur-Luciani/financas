@@ -32,6 +32,8 @@ function rule(id: number, title: string, enabled = true): Rule {
     title,
     counterAccountId: 2,
     extraordinary: false,
+    createdAt: null,
+    updatedAt: null,
   };
 }
 
@@ -49,7 +51,7 @@ const ENTRIES: RuleEntry[] = [
 /** O dia dos testes da tela: a janela de uso vai de agosto a outubro. */
 const TODAY = new Date(2026, 9, 16);
 
-const PREVIEW: Preview = { draftId: 1, changes: [], takenFrom: [], shadowedBy: [], manual: [], matchCount: 3 };
+const PREVIEW: Preview = { draftId: 1, changes: [], classified: [], takenFrom: [], shadowedBy: [], manual: [], matchCount: 3 };
 
 describe('regras em várias páginas', () => {
   const MANY: RuleEntry[] = Array.from({ length: 120 }, (_, i) => ({

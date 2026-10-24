@@ -1,0 +1,98 @@
+package dev.financas.classification.web;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
+
+import tools.jackson.databind.JsonNode;
+
+import dev.financas.boot.support.MutableClock;
+
+/**
+ * A regra e o favorecido guardam quando foram criados e mudados (ADR-0033, item 3): só o que eles decidem
+ * conta como mudança (reordenar não), e o desfazer volta às datas de antes.
+ */
+@Import(CadastroDatesFlowTest.FixedClock.class)
+class CadastroDatesFlowTest extends ClassificationFlowTest {
+
+	private static final Instant NOW = Instant.parse("2026-10-23T15:00:00Z");
+
+	private static final MutableClock CLOCK = new MutableClock(NOW, ZoneId.of("America/Sao_Paulo"));
+
+	@AfterEach
+	void resetClock() {
+		CLOCK.set(NOW);
+	}
+
+	@Test
+	void aRuleIsStampedWhenCreatedAndWhenWhatItDecidesChanges() {
+		long market = category("Mercado");
+		long greens = category("Hortifruti");
+		Map<String, Object> asCreated = Map.of("counterpartyOp", "IS", "counterpartyText", "Feira", "counterAccountId",
+				market);
+		JsonNode created = createRule(asCreated).ok().get("rule");
+		long id = created.get("id").asLong();
+		long other = createRule(Map.of("counterpartyOp", "IS", "counterpartyText", "Sacolão", "counterAccountId",
+				greens)).ok().get("rule").get("id").asLong();
+		assertThat(created.get("createdAt").asString()).isEqualTo(NOW.toString());
+		assertThat(created.get("updatedAt").asString()).isEqualTo(NOW.toString());
+
+		CLOCK.advance(Duration.ofDays(1));
+		api().put(Map.of("ids", List.of(id, other)), "/api/rules/order").ok();
+		assertThat(rule(id).get("updatedAt").asString()).isEqualTo(NOW.toString());
+
+		CLOCK.advance(Duration.ofDays(1));
+		long batch = api().put(Map.of("counterpartyOp", "IS", "counterpartyText", "Feira", "counterAccountId", greens),
+				"/api/rules/{id}", id).ok().get("batchId").asLong();
+		JsonNode edited = rule(id);
+		assertThat(edited.get("createdAt").asString()).isEqualTo(NOW.toString());
+		assertThat(edited.get("updatedAt").asString()).isEqualTo(NOW.plus(Duration.ofDays(2)).toString());
+
+		undo(batch).ok();
+		assertThat(rule(id).get("updatedAt").asString()).isEqualTo(NOW.toString());
+	}
+
+	@Test
+	void aPayeeIsStampedWhenCreatedAndWhenItsDefaultChanges() {
+		long checking = checking("Itaú");
+		long people = category("Pessoas");
+		JsonNode tx = pixToPerson(checking, "-55.00", "2026-08-04", "Beltrano Augusto");
+		JsonNode created = api().post(Map.of("transactionId", tx.get("id").asLong()), "/api/payees").ok().get("payee");
+		assertThat(created.get("createdAt").asString()).isEqualTo(NOW.toString());
+
+		CLOCK.advance(Duration.ofHours(3));
+		JsonNode changed = api().put(new HashMap<>(Map.of("defaultAccountId", people)), "/api/payees/{id}",
+				created.get("id").asLong()).ok().get("payee");
+
+		assertThat(changed.get("createdAt").asString()).isEqualTo(NOW.toString());
+		assertThat(changed.get("updatedAt").asString()).isEqualTo(NOW.plus(Duration.ofHours(3)).toString());
+	}
+
+	private JsonNode rule(long id) {
+		return rules().stream().map(r -> r.get("rule")).filter(r -> r.get("id").asLong() == id).findFirst()
+			.orElseThrow();
+	}
+
+	@TestConfiguration
+	static class FixedClock {
+
+		@Bean
+		@Primary
+		Clock fixedClock() {
+			return CLOCK;
+		}
+	}
+}

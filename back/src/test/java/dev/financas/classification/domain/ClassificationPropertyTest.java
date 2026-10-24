@@ -129,11 +129,33 @@ class ClassificationPropertyTest {
 	}
 
 	@Property(tries = 300)
-	void reapplyingIsIdempotent(@ForAll("transactions") List<Transaction> all, @ForAll("cadastros") Cadastro cadastro) {
+	void applyingIsIdempotent(@ForAll("transactions") List<Transaction> all, @ForAll("cadastros") Cadastro cadastro) {
 		Classifier classifier = cadastro.classifier();
 		for (Transaction tx : all) {
 			Transaction once = classifier.apply(tx);
 			assertThat(classifier.apply(once)).isSameAs(once);
+		}
+	}
+
+	/**
+	 * A mudança no cadastro (ADR-0033, item 3): reaplicar é idempotente, a pendente recebe o que o cadastro
+	 * dá e a já classificada nunca muda, nem quando o cadastro mudou depois dela.
+	 */
+	@Property(tries = 300)
+	void reapplyingReachesOnlyThePendingAndIsIdempotent(@ForAll("transactions") List<Transaction> all,
+			@ForAll("cadastros") Cadastro before, @ForAll("cadastros") Cadastro now) {
+		Classifier first = before.classifier();
+		Classifier second = now.classifier();
+		for (Transaction tx : all) {
+			Transaction classifiedBefore = first.reapply(tx);
+			Transaction once = second.reapply(classifiedBefore);
+			assertThat(second.reapply(once)).isSameAs(once);
+			if (classifiedBefore.isPending()) {
+				assertThat(once).isEqualTo(second.apply(classifiedBefore));
+			}
+			else {
+				assertThat(once).isSameAs(classifiedBefore);
+			}
 		}
 	}
 
@@ -148,8 +170,9 @@ class ClassificationPropertyTest {
 		}
 	}
 
+	/** Aplicar inteiro ("aplicar também", a identidade do favorecido, o cadastro que nasce) não tem memória. */
 	@Property(tries = 300)
-	void theResultDependsOnlyOnTheCurrentCadastro(@ForAll("transactions") List<Transaction> all,
+	void applyingDependsOnlyOnTheCurrentCadastro(@ForAll("transactions") List<Transaction> all,
 			@ForAll("cadastros") Cadastro before, @ForAll("cadastros") Cadastro now) {
 		Classifier first = before.classifier();
 		Classifier second = now.classifier();

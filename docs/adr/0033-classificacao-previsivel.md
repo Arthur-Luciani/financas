@@ -18,6 +18,13 @@ genérico) passaram a substituídos em parte.
 Item 2 aplicado em 2026-10-23 (#262, etapa 4): na revisão, o nome digitado é desta transação e "Sempre para"
 grava só a categoria padrão; o escopo pelo valor saiu da API. O ADR-0008 (item 5) cita este.
 
+Item 3 aplicado no modelo em 2026-10-24 (#259, etapa 5; a tela é a etapa 6): o fechamento do lote reaplica
+só nas pendentes, o "aplicar também" é o `adopt` da correção, a prévia lista à parte as já classificadas, e
+regra e favorecido guardam as datas. Decidido na etapa: o favorecido que muda de identidade ("sou eu", nome
+separado ou juntado) leva o cadastro às transações que passaram a ser de outro favorecido, inclusive as já classificadas; o nome
+dado por regra continua derivado (só a conta e o fora da rotina, gravados na transação, ficam); o desfazer
+só restaura as fotografias. O ADR-0012 e o ADR-0017 passaram a substituídos em parte.
+
 ## Contexto
 A revisão e a sidebar decidem a categoria de uma transação e, com "Lembrar" ou "Sempre para", ensinam o
 Cofre. Hoje uma palavra só aciona mecanismos de alcance muito diferente, e a tela não diz quanto cada um

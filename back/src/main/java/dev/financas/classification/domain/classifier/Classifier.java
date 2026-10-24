@@ -195,6 +195,15 @@ public final class Classifier {
 		return tx.classify(d.account(), d.source()).withExtraordinary(d.extraordinary());
 	}
 
+	/**
+	 * O que uma mudança no cadastro faz com a transação (ADR-0033, item 3): a pendente segue o cadastro
+	 * ({@link #apply}); a já classificada fica como está, mesmo a que veio dele. A mesma instância se nada
+	 * muda.
+	 */
+	public Transaction reapply(Transaction tx) {
+		return tx.isPending() ? apply(tx) : tx;
+	}
+
 	/** Tudo o que o cadastro resolve para a transação, para gravar junto dela. */
 	public Resolution resolve(Transaction tx) {
 		List<Rule> matching = matching(tx);
@@ -226,21 +235,33 @@ public final class Classifier {
 			source = NameSource.REPORTED;
 		}
 		return new Resolution(payee.map(Payee::id).orElse(null), payeeName, name, source,
-				naming.map(Rule::id).orElse(null),
-				matching.stream().filter(rule -> rule.then().counterAccountId() != null).findFirst().map(Rule::id)
-					.orElse(null),
+				naming.map(Rule::id).orElse(null), accountRule(tx, matching).map(Rule::id).orElse(null),
 				matching.stream().filter(rule -> rule.then().extraordinary()).findFirst().map(Rule::id).orElse(null));
 	}
 
 	/**
-	 * A regra que a transação "segue" na tela (a correção edita essa): a da conta; senão a do nome;
-	 * senão a que marca extraordinário.
+	 * A regra da conta: a 1ª que casa e dá uma conta. A já classificada pelo app segue só a que dá a conta
+	 * em que ela está: a regra mudada depois não a puxa (ADR-0033, item 3), e ela deixa de segui-la.
+	 */
+	private static Optional<Rule> accountRule(Transaction tx, List<Rule> matching) {
+		boolean classifiedByTheApp = !tx.isPending() && tx.source() != null
+				&& tx.source() != ClassificationSource.MANUAL;
+		if (classifiedByTheApp && tx.counters().size() == 1) {
+			long account = tx.counters().getFirst().account().id();
+			return matching.stream()
+				.filter(rule -> rule.then().counterAccountId() != null && rule.then().counterAccountId() == account)
+				.findFirst();
+		}
+		return matching.stream().filter(rule -> rule.then().counterAccountId() != null).findFirst();
+	}
+
+	/**
+	 * A regra que a transação "segue" na tela (a correção edita essa): a da conta (na já classificada pelo
+	 * app, a que dá a conta em que ela está); senão a do nome; senão a que marca extraordinário.
 	 */
 	public Optional<Rule> followedRule(Transaction tx) {
 		List<Rule> matching = matching(tx);
-		return matching.stream()
-			.filter(rule -> rule.then().counterAccountId() != null)
-			.findFirst()
+		return accountRule(tx, matching)
 			.or(() -> matching.stream().filter(rule -> rule.then().title() != null).findFirst())
 			.or(() -> matching.stream().filter(rule -> rule.then().extraordinary()).findFirst());
 	}

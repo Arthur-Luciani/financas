@@ -7,10 +7,13 @@ import static dev.financas.ledger.domain.Contas.umaPoupanca;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.time.Instant;
+import java.util.Optional;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
+import dev.financas.classification.domain.Stamp;
 import dev.financas.ledger.domain.account.Account;
 
 class PayeeTest {
@@ -32,6 +35,46 @@ class PayeeTest {
 		assertThat(payee.nickname()).isNull();
 		assertThat(payee.defaultAccountId()).isNull();
 		assertThat(payee.self()).isFalse();
+	}
+
+	@Test
+	void theIdentityChangesWhenSelfFlipsOrANameLeaves() {
+		PayeeIdentifier vilanova = PayeeIdentifier.name("AURORAVILANOVA");
+		Payee aurora = new Payee(1L, Set.of(AURORA, vilanova), null, restaurantes.id(), false);
+
+		assertThat(Payee.identityChange(aurora, aurora.withNickname("Aurora"))).isEmpty();
+		assertThat(Payee.identityChange(aurora, aurora.withDefaultAccount(null))).isEmpty();
+		assertThat(Payee.identityChange(aurora, aurora.withoutIdentifier(vilanova))).containsExactly(vilanova);
+		assertThat(Payee.identityChange(aurora, aurora.withIdentifier(MARKETPLACE))).containsExactly(MARKETPLACE);
+		assertThat(Payee.identityChange(aurora, aurora.markSelf(null))).containsExactlyInAnyOrder(AURORA, vilanova);
+		assertThat(Payee.identityChange(aurora, null)).containsExactlyInAnyOrder(AURORA, vilanova);
+		assertThat(Payee.identityChange(null, aurora)).isEmpty();
+		assertThat(Payee.identityChange(null, aurora.markSelf(null))).containsExactlyInAnyOrder(AURORA, vilanova);
+	}
+
+	@Test
+	void theStampGoesAlongAndDoesNotCountAsWhatThePayeeDecides() {
+		Stamp stamp = Stamp.createdAt(Instant.parse("2026-10-01T12:00:00Z"));
+		Payee aurora = new Payee(1L, Set.of(AURORA), null, null, false).withStamp(stamp);
+
+		assertThat(aurora.withNickname("Aurora").withDefaultAccount(restaurantes).withId(2L).stamp()).isEqualTo(stamp);
+		assertThat(aurora.withIdentifier(MARKETPLACE).markSelf(null).unmarkSelf().stamp()).isEqualTo(stamp);
+		assertThat(aurora.withId(2L).decidesTheSameAs(aurora.withStamp(null))).isTrue();
+		assertThat(aurora.decidesTheSameAs(aurora.withNickname("Aurora"))).isFalse();
+		assertThat(aurora.decidesTheSameAs(aurora.withDefaultAccount(restaurantes))).isFalse();
+		assertThat(aurora.decidesTheSameAs(aurora.withIdentifier(MARKETPLACE))).isFalse();
+		assertThat(Payee.createFor(AURORA).stamp()).isNull();
+	}
+
+	@Test
+	void theSameIdentityIsTheSamePayeeWithTheSameSelf() {
+		Payee aurora = new Payee(1L, Set.of(AURORA), null, null, false);
+
+		assertThat(Payee.sameIdentity(Optional.of(aurora), Optional.of(aurora.withNickname("Aurora")))).isTrue();
+		assertThat(Payee.sameIdentity(Optional.empty(), Optional.empty())).isTrue();
+		assertThat(Payee.sameIdentity(Optional.of(aurora), Optional.of(aurora.markSelf(null)))).isFalse();
+		assertThat(Payee.sameIdentity(Optional.of(aurora), Optional.of(aurora.withId(2L)))).isFalse();
+		assertThat(Payee.sameIdentity(Optional.of(aurora), Optional.empty())).isFalse();
 	}
 
 	@Test

@@ -13,8 +13,10 @@ import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Repository;
 
 import dev.financas.classification.application.payee.PayeeRepository;
+import dev.financas.classification.domain.Stamp;
 import dev.financas.classification.domain.payee.Payee;
 import dev.financas.classification.domain.payee.PayeeIdentifier;
+import dev.financas.classification.infra.StampColumns;
 
 /** Os favorecidos com {@link JdbcClient}; os identificadores numa tabela própria, trocados a cada gravação. */
 @Repository
@@ -41,21 +43,30 @@ public class JdbcPayeeRepository implements PayeeRepository {
 		long id;
 		if (payee.id() != null && exists(payee.id())) {
 			id = payee.id();
-			jdbc.sql("UPDATE payee SET nickname = :nickname, default_account_id = :account, self = :self WHERE id = :id")
+			jdbc.sql("""
+					UPDATE payee SET nickname = :nickname, default_account_id = :account, self = :self,
+					    created_at = :createdAt, updated_at = :updatedAt
+					WHERE id = :id""")
 				.param("id", id)
 				.param("nickname", payee.nickname())
 				.param("account", payee.defaultAccountId())
 				.param("self", payee.self() ? 1 : 0)
+				.param("createdAt", StampColumns.createdAt(payee.stamp()))
+				.param("updatedAt", StampColumns.updatedAt(payee.stamp()))
 				.update();
 			jdbc.sql("DELETE FROM payee_identifier WHERE payee_id = :id").param("id", id).update();
 		}
 		else {
 			KeyHolder key = new GeneratedKeyHolder();
-			jdbc.sql("INSERT INTO payee (id, nickname, default_account_id, self) VALUES (:id, :nickname, :account, :self)")
+			jdbc.sql("""
+					INSERT INTO payee (id, nickname, default_account_id, self, created_at, updated_at)
+					VALUES (:id, :nickname, :account, :self, :createdAt, :updatedAt)""")
 				.param("id", payee.id())
 				.param("nickname", payee.nickname())
 				.param("account", payee.defaultAccountId())
 				.param("self", payee.self() ? 1 : 0)
+				.param("createdAt", StampColumns.createdAt(payee.stamp()))
+				.param("updatedAt", StampColumns.updatedAt(payee.stamp()))
 				.update(key);
 			id = payee.id() != null ? payee.id() : key.getKey().longValue();
 		}
@@ -94,7 +105,7 @@ public class JdbcPayeeRepository implements PayeeRepository {
 	}
 
 	private List<Payee> load(String where, Long id) {
-		record Header(String nickname, Long defaultAccountId, boolean self) {
+		record Header(String nickname, Long defaultAccountId, boolean self, Stamp stamp) {
 		}
 		Map<Long, Header> headers = new LinkedHashMap<>();
 		var headerQuery = jdbc.sql("SELECT p.* FROM payee p WHERE " + where + " ORDER BY p.id");
@@ -102,7 +113,7 @@ public class JdbcPayeeRepository implements PayeeRepository {
 			long account = rs.getLong("default_account_id");
 			Long defaultAccountId = rs.wasNull() ? null : account;
 			return headers.put(rs.getLong("id"),
-					new Header(rs.getString("nickname"), defaultAccountId, rs.getInt("self") == 1));
+					new Header(rs.getString("nickname"), defaultAccountId, rs.getInt("self") == 1, StampColumns.read(rs)));
 		}).list();
 		if (headers.isEmpty()) {
 			return List.of();
@@ -117,7 +128,7 @@ public class JdbcPayeeRepository implements PayeeRepository {
 		List<Payee> result = new ArrayList<>();
 		headers.forEach((payeeId, h) -> result.add(new Payee(payeeId,
 				new TreeSet<>(identifiers.getOrDefault(payeeId, List.of())), h.nickname(), h.defaultAccountId(),
-				h.self())));
+				h.self(), h.stamp())));
 		return result;
 	}
 }

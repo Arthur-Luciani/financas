@@ -24,6 +24,11 @@ import net.jqwik.api.lifecycle.AfterContainer;
 import net.jqwik.api.lifecycle.BeforeContainer;
 
 import dev.financas.boot.support.PropertyContext;
+import dev.financas.classification.application.correction.CorrectTransactionUseCase;
+import dev.financas.classification.application.rule.EditRulesUseCase;
+import dev.financas.classification.application.rule.RuleRepository;
+import dev.financas.classification.domain.rule.Direction;
+import dev.financas.classification.domain.rule.Rule;
 import dev.financas.history.application.Recorded;
 import dev.financas.history.application.UndoBatchUseCase;
 import dev.financas.ledger.application.account.AccountRepository;
@@ -40,14 +45,17 @@ import dev.financas.ledger.domain.account.AccountType;
 import dev.financas.ledger.domain.account.SystemAccount;
 import dev.financas.ledger.domain.transaction.Entry;
 import dev.financas.ledger.domain.transaction.EntryStatus;
+import dev.financas.ledger.domain.transaction.ReportedCounterparty;
 import dev.financas.ledger.domain.transaction.Transaction;
 
 /**
  * Desfazer volta ao estado anterior (ADR-0015, item 3), pela aplicação: para sequências aleatórias
- * de lançar, classificar, dividir, juntar, separar e editar, depois de cada lote, desfazê-lo deixa
+ * de lançar, classificar, dividir, juntar, separar, editar e mexer no cadastro (criar, editar e excluir
+ * regra, categoria padrão pela correção), depois de cada lote, desfazê-lo deixa
  * as transações exatamente como antes (inclusive os ids dos lançamentos) e desfazer o desfazer as
  * deixa como depois. Toda transação lida do banco passa pelo construtor, que recusa o que não soma
- * zero.
+ * zero. O desfazer só restaura a fotografia, sem reaplicar o cadastro (ADR-0033, item 3): por isso volta
+ * exatamente ao antes também quando o lote mexeu no cadastro.
  *
  * Um contexto e um banco para a classe toda (cada tentativa acrescenta ao que as anteriores
  * gravaram); os comandos chamam os casos de uso direto, sem HTTP, para caber muitas tentativas.
@@ -260,7 +268,14 @@ class UndoPropertyTest {
 			Recorded<?> recorded = switch (c.kind()) {
 				case RECORD -> context.bean(RecordTransactionUseCase.class)
 					.execute(new RecordTransactionUseCase.Command(pick(tracked, c.a()), c.amount(),
-							DAY.plusDays(c.b() % 20), null, null, null, "PIX", null, null));
+							DAY.plusDays(c.b() % 20), null, null, null, "PIX", counterparty(c.b()), null));
+				case RULE -> context.bean(EditRulesUseCase.class).create(rule(c));
+				case RULE_EDIT -> rules().isEmpty() ? null
+						: context.bean(EditRulesUseCase.class)
+							.update(pick(rules(), c.a()).id(), rule(c));
+				case RULE_DELETE -> rules().isEmpty() ? null
+						: context.bean(EditRulesUseCase.class).delete(pick(rules(), c.a()).id());
+				case PAYEE -> payeeDefault(c, state);
 				case MIRROR -> mirror(c, state);
 				case CLASSIFY -> state.isEmpty() ? null
 						: context.bean(ClassifyTransactionUseCase.class)
@@ -278,6 +293,39 @@ class UndoPropertyTest {
 		catch (IllegalArgumentException | IllegalStateException refused) {
 			return Optional.empty();
 		}
+	}
+
+	private static final List<String> NAMES = List.of("ANA PAULA", "BEATRIZ LIMA", "CAIO PRADO");
+
+	/** A contraparte do lançamento: um de três nomes, ou nenhuma. */
+	private static ReportedCounterparty counterparty(int b) {
+		return b % 4 == 0 ? null : new ReportedCounterparty(NAMES.get(b % NAMES.size()), null, null, null);
+	}
+
+	/** Uma regra pela conta e pelo valor, na direção do valor, que dá uma das categorias. */
+	private static Rule rule(Command c) {
+		BigDecimal limit = c.amount().abs();
+		return Rule.of(Rule.Conditions.builder()
+			.account(pick(tracked, c.a()))
+			.direction(c.cents() < 0 ? Direction.OUT : Direction.IN)
+			.amount(BigDecimal.ZERO, limit)
+			.build(), new Rule.Actions(null, pick(categories, c.b()), false));
+	}
+
+	private static List<Rule> rules() {
+		return context.bean(RuleRepository.class).findAll();
+	}
+
+	/** "Sempre para" o favorecido de uma transação com contraparte: a categoria padrão. */
+	private static Recorded<?> payeeDefault(Command c, List<Transaction> state) {
+		List<Transaction> named = state.stream()
+			.filter(tx -> tx.facts().size() == 1 && tx.facts().getFirst().counterparty() != null)
+			.toList();
+		return named.isEmpty() ? null
+				: context.bean(CorrectTransactionUseCase.class)
+					.correct(new CorrectTransactionUseCase.Command(pick(named, c.a()).id(),
+							CorrectTransactionUseCase.Scope.PAYEE, pick(categories, c.b()), null, null, null, null,
+							null, null));
 	}
 
 	/** Separa uma das transações juntadas (escolher qualquer uma quase nunca acertaria uma juntada). */
@@ -338,7 +386,7 @@ class UndoPropertyTest {
 	}
 
 	enum Kind {
-		RECORD, MIRROR, CLASSIFY, SPLIT, JOIN, SEPARATE, EDIT
+		RECORD, MIRROR, CLASSIFY, SPLIT, JOIN, SEPARATE, EDIT, RULE, RULE_EDIT, RULE_DELETE, PAYEE
 	}
 
 	/** Uma revisão da fonte: qual fato, o novo valor em centavos, quantos dias depois e o status. */

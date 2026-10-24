@@ -117,7 +117,7 @@ class PreviewFlowTest extends ClassificationFlowTest {
 	}
 
 	@Test
-	void deletingARuleShowsWhatGoesBackToReview() {
+	void deletingARuleListsApartWhatWouldGoBackToReviewAndLeavesItWhereItIs() {
 		long checking = checking("Itaú");
 		long transport = category("Transporte");
 		long rule = createRule(Map.of("counterpartyOp", "STARTS_WITH", "counterpartyText", "UBER", "counterAccountId",
@@ -127,7 +127,8 @@ class PreviewFlowTest extends ClassificationFlowTest {
 		JsonNode preview = api().post(Map.of("rule", Map.of("id", rule, "direction", "OUT"), "delete", true),
 				"/api/rules/preview").ok();
 
-		assertThat(list(preview.get("changes"))).singleElement().satisfies(change -> {
+		assertThat(list(preview.get("changes"))).isEmpty();
+		assertThat(list(preview.get("classified"))).singleElement().satisfies(change -> {
 			assertThat(change.get("transactionId").asLong()).isEqualTo(ride.get("id").asLong());
 			assertThat(change.get("pendingAfter").asBoolean()).isTrue();
 		});
@@ -135,7 +136,7 @@ class PreviewFlowTest extends ClassificationFlowTest {
 			.satisfies(r -> assertThat(r.get("ruleId").asLong()).isEqualTo(rule));
 
 		long batch = api().delete("/api/rules/{id}", rule).ok().get("batchId").asLong();
-		assertThat(pending(transaction(ride.get("id").asLong()))).isTrue();
+		assertThat(counterAccount(transaction(ride.get("id").asLong()))).isEqualTo(transport);
 		undo(batch).ok();
 		assertThat(counterAccount(transaction(ride.get("id").asLong()))).isEqualTo(transport);
 	}

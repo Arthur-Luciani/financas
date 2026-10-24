@@ -11,11 +11,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.Set;
 
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
+import dev.financas.classification.domain.Stamp;
 import dev.financas.classification.domain.rule.TextMatch.Op;
 import dev.financas.ledger.domain.account.Account;
 import dev.financas.ledger.domain.transaction.Channel;
@@ -282,6 +284,20 @@ class RuleTest {
 		assertThat(changed.enabled()).isFalse();
 		assertThat(changed.when()).isEqualTo(rule.when());
 		assertThat(changed.then()).isEqualTo(rule.then());
+	}
+
+	@Test
+	void theStampGoesAlongAndDoesNotCountAsWhatTheRuleDecides() {
+		Stamp stamp = new Stamp(Instant.parse("2026-10-01T12:00:00Z"), Instant.parse("2026-10-20T12:00:00Z"));
+		Rule rule = Rule.exactly(BELTRANO, pix("-55.00", "Beltrano"), "Futebol", esporte.id(), false).withStamp(stamp);
+
+		Rule moved = rule.withId(7L).withPriority(3);
+		assertThat(moved.stamp()).isEqualTo(stamp);
+		assertThat(moved.withConditions(rule.when()).withEnabled(true).stamp()).isEqualTo(stamp);
+		assertThat(moved.decidesTheSameAs(rule.withStamp(null))).isTrue();
+		assertThat(rule.decidesTheSameAs(rule.withEnabled(false))).isFalse();
+		assertThat(rule.decidesTheSameAs(rule.withConditions(Rule.Conditions.builder().payee(4L).build()))).isFalse();
+		assertThat(Rule.of(rule.when(), rule.then()).stamp()).isNull();
 	}
 
 	@Test
