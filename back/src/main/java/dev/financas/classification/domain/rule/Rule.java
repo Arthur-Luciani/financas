@@ -77,6 +77,10 @@ public record Rule(Long id, int priority, boolean enabled, Conditions when, Acti
 		return new Rule(id, priority, enabled, newWhen, then, stamp);
 	}
 
+	public Rule withActions(Actions newThen) {
+		return new Rule(id, priority, enabled, when, newThen, stamp);
+	}
+
 	public Rule withStamp(Stamp newStamp) {
 		return new Rule(id, priority, enabled, when, then, newStamp);
 	}

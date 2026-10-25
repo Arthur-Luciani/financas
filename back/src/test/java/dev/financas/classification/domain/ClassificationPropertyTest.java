@@ -18,7 +18,6 @@ import net.jqwik.api.Provide;
 import dev.financas.classification.domain.classifier.Classifier;
 import dev.financas.classification.domain.payee.Payee;
 import dev.financas.classification.domain.payee.PayeeIdentifier;
-import dev.financas.classification.domain.payee.Payees;
 import dev.financas.classification.domain.rule.Direction;
 import dev.financas.classification.domain.rule.Rule;
 import dev.financas.classification.domain.rule.TextMatch;
@@ -59,7 +58,7 @@ class ClassificationPropertyTest {
 			if (archiveRestaurants) {
 				accounts.replaceAll(a -> a.equals(PLANO.restaurantes) ? a.archive() : a);
 			}
-			return Classifier.of(new Payees(payees), rules, accounts);
+			return CadastroComRegras.classifier(PLANO, payees, rules, accounts);
 		}
 	}
 

@@ -81,22 +81,6 @@ public class Reclassifier {
 		return save(transactions.findAll(), classifier::apply);
 	}
 
-	/**
-	 * Reaplica o cadastro, inclusive nas já classificadas, nas transações cuja contraparte mudou de
-	 * identidade em relação a {@code before}, o cadastro de favorecidos de antes do lote: o favorecido que
-	 * virou ou deixou de ser "sou eu", o nome separado ou juntado ({@link Payee#sameIdentity}).
-	 *
-	 * @return os ids das transações que mudaram
-	 */
-	public Set<Long> reapplyTo(Payees before) {
-		Classifier classifier = classifier();
-		List<Transaction> theirs = transactions.findAll().stream().filter(tx -> {
-			ReportedCounterparty reported = tx.facts().getFirst().counterparty();
-			return !Payee.sameIdentity(before.resolve(reported), classifier.payees().resolve(reported));
-		}).toList();
-		return save(theirs, classifier::apply);
-	}
-
 	/** Os favorecidos de agora. */
 	public Payees payees() {
 		return payees.payees();
