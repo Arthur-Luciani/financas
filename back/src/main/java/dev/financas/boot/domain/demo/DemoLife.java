@@ -268,8 +268,10 @@ public record DemoLife(LocalDate today, LocalDate historyStart, List<Account> ac
 			int lastDay = isCurrent ? Math.max(1, today.getDayOfMonth() - 1) : month.lengthOfMonth();
 			for (int i = 0; i < count; i++) {
 				LocalDate date = day(month, 1 + random.nextInt(lastDay));
-				if (random.nextInt(10) < 7) {
-					String store = DemoCatalog.NEW_STORES.get(random.nextInt(DemoCatalog.NEW_STORES.size()));
+				boolean similar = isCurrent && i < DemoCatalog.SIMILAR_STORES.size();
+				if (similar || random.nextInt(10) < 7) {
+					String store = similar ? DemoCatalog.SIMILAR_STORES.get(i)
+							: DemoCatalog.NEW_STORES.get(random.nextInt(DemoCatalog.NEW_STORES.size()));
 					add(date, BigDecimal.valueOf(-between(2500, 21000), 2), Operation.DEBIT,
 							debitDescription(date, store), DemoCatalog.company(store), null, null, true);
 				}
