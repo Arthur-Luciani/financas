@@ -49,6 +49,13 @@ class DemoFlowTest extends DemoFlowBase {
 	}
 
 	@Test
+	@Order(2)
+	void someOfTheQueueComesWithAGuess() {
+		assertThat(queue("2026-10").stream().filter(item -> !item.get("guesses").isEmpty()).count())
+			.isGreaterThanOrEqualTo(1);
+	}
+
+	@Test
 	@Order(3)
 	void recurringShowsTheRentTheSubscriptionsAndTheGym() {
 		JsonNode recurring = get("/api/recurring?period=2026-09");
