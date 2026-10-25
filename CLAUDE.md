@@ -146,6 +146,8 @@ Dependências entre contextos: `ledger` não depende de ninguém; `classificatio
 - Antes do PR, `node tools/verificar.mjs` (o hook do `.claude/settings.json` também roda antes de
   `git push` e de abrir PR; o CI repete). Regra de estrutura nova entra nele, com teste.
 - Decisão de arquitetura nova ou mudada → ADR em `docs/adr/`.
+- **Heurística nova** (código que adivinha em vez de usar um dado explícito) → ADR e uma linha em `docs/heuristicas.md`;
+  a classe leva `Heurística: … (docs/heuristicas.md)` no Javadoc (ADR-0035; o verificador confere).
 - `docs/dominio.md` descreve o que existe; só muda quando o código muda.
 
 ## Comandos

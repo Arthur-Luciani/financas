@@ -6,24 +6,30 @@ heurística tem a decisão tomada: **manter** (documentada aqui), **trocar** por
 **tirar**. O que a pessoa vê vem sempre junto, porque uma regra escondida muda o comportamento sem
 ela saber.
 
-Este arquivo descreve o código de hoje: muda junto com ele. Heurística nova entra aqui, na mesma PR
-que a cria.
+Este arquivo descreve o código de hoje: muda junto com ele. Heurística nova só com ADR
+([ADR-0035](adr/0035-heuristica-nova-so-com-adr.md)): entra aqui, na mesma PR que a cria, e a classe
+que decide avisa no Javadoc (`Heurística: … (docs/heuristicas.md)`). O `tools/verificar.mjs` reprova
+a classe que se diz heurística e não está neste mapa.
 
 ## Mapa
 
 | Heurística | Onde | O que decide | O que a pessoa vê | Dado explícito que a substitui | Decisão |
 |---|---|---|---|---|---|
-| "Parece pessoa" (2 a 6 palavras só de letras, sem `COMPANY_MARKERS` nem "S A") | `CounterpartyNames.looksLikePerson` e `isPerson` | Só quando a fonte não diz o tipo (CPF ou CNPJ). Pessoa: a sugestão de correção repetida exige o mesmo valor e vira regra de valor; o "nome parecido" ignora nomes de pessoa. | Quais sugestões de regra aparecem na revisão. | `PersonType` da fonte (já tem prioridade); para o resto, nada. | **Tirar** a lista. Sem tipo, tratar como desconhecido e ficar no comportamento conservador (pessoa: só sugere com o mesmo valor). Fica numa issue própria. |
-| Sugestão por correção repetida | `RuleSuggestions.repeated`, `MIN_REPEATED = 2` | 2 ou mais classificações à mão iguais, da mesma contraparte na mesma conta, sugerem a conta padrão do favorecido. | Um cartão de sugestão que a pessoa aceita ou dispensa. | — | **Manter.** É sugestão: nada muda sem a pessoa, e dispensar fica lembrado. |
-| Sugestão por nome parecido | `RuleSuggestions.similar`, `MIN_SIMILAR = 5` | O nome começa igual ao de um favorecido com conta padrão (5 letras em comum ou mais) e vira "nome começa com". | Idem. | — | **Manter**, pelo mesmo motivo. |
+| ~~"Parece pessoa"~~ (nome de 2 a 6 palavras sem marcador de empresa) | `CounterpartyNames` (`looksLikePerson` e `COMPANY_MARKERS` saíram) | Adivinhava o tipo quando a fonte não dizia. | — | `PersonType` da fonte. | **Tirada** ([#287](https://github.com/Arthur-Luciani/financas/issues/287)). `CounterpartyNames.isPerson` usa só o tipo da fonte; sem tipo, a contraparte conta como pessoa (conservador): a correção repetida só sugere com o mesmo valor, e o nome parecido não vale. O favorecido cadastrado é "pessoa" se alguma transação dele vem de pessoa. |
+| Sugestão por correção repetida | `RuleSuggestions`, `repeated`, `MIN_REPEATED = 2` | 2 ou mais classificações à mão iguais, da mesma contraparte na mesma conta, sugerem a conta padrão do favorecido. | Um cartão de sugestão que a pessoa aceita ou dispensa. | — | **Manter.** É sugestão: nada muda sem a pessoa, e dispensar fica lembrado. |
+| Sugestão por nome parecido | `RuleSuggestions`, `similar`, `MIN_SIMILAR = 5` | O nome começa igual ao de um favorecido com conta padrão (5 letras em comum ou mais) e vira "nome começa com". | Idem. | — | **Manter**, pelo mesmo motivo. |
 | Sugestão de junção | `JoinSuggestions`, `TRANSFER_DAYS = 5`, `REVERSAL_DAYS = 30` | Saída e entrada de mesmo valor: transferência entre contas suas (até 5 dias) ou estorno na mesma conta e com a mesma identidade (até 30 dias). | Sugestão de juntar; cada transação entra em uma só. | — | **Manter.** A pessoa confirma e "não é a mesma coisa" fica lembrado. |
 | Estorno pareado | `RefundPairs` | Junta sozinho a devolução marcada pela fonte (`Channel.REVERSAL`) com a saída de mesmo valor, conta e identidade, a mais recente até a data da devolução. | A transação já aparece juntada. | A marca de devolução da fonte (já é usada). | **Manter.** É o único que age sem confirmação, mas só com a marca explícita da fonte. |
-| Entrada automática | `Classifier.decide` (entrada numa conta ativo que não é devolução) | Vira Rendimentos se o meio é `YIELD`, senão Receitas, com origem `AUTO`. | A entrada já chega classificada, marcada como automática. | O meio (`YIELD`) vem da fonte; "toda entrada é receita" é suposição. | **A decidir**: manter ou deixar pendente. Fica numa issue própria. |
+| Entrada automática | `Classifier.decide` (entrada numa conta ativo que não é devolução) | Vira Rendimentos se o meio é `YIELD`, senão Receitas, com origem `AUTO`. | A entrada já chega classificada, marcada como automática. | O meio (`YIELD`) vem da fonte; "toda entrada é receita" é suposição. | **A decidir**: manter ou deixar pendente ([#288](https://github.com/Arthur-Luciani/financas/issues/288)). |
+| Palpite de categoria da revisão | `CategoryGuesses`, `MIN_SIMILAR = 5` | Até 3 categorias para uma pendente: as mais usadas pelo mesmo favorecido e, por nome parecido (começo igual com 5 letras ou mais), as dos outros favorecidos. Pessoa e "sou eu" não votam. | Os palpites com o motivo ("de 4 do favorecido", "nomes parecidos: …"). | — | **Manter.** Só aponta; a pessoa escolhe, e cada palpite mostra o motivo. |
+| Favorecidos que parecem o mesmo | `CounterpartyNames.truncationOf`, `MIN_TRUNCATION = 20`; usado em `ListPayeesUseCase` | O nome que é começo de outro, com 20 letras ou mais, "provavelmente é o mesmo" (o Pix corta o nome em 25). | Sugestão de juntar favorecidos. | — | **Manter.** É sugestão que a pessoa confirma. |
 | Recorrentes | `RecurringDetector` e `RecurringCandidate` | Um grupo é recorrente se aparece em 2 ou mais meses e em 60% dos meses desde a primeira vez, com até 2 lançamentos por mês, valor dentro de ±20% da mediana e a primeira ocorrência a até 7 dias do dia típico (a cobrança por Pix, TED ou boleto não exige o dia). "Provável" com 2 meses, certo a partir de 3. O grupo é a regra que dá nome, o favorecido ou o nome informado. | A lista de recorrentes, com a marca de provável. | — | **Manter.** É leitura: não altera nada, e os limites estão no código com nome. |
 | Nome em maiúsculas vira caixa de título | `DisplayNames` | Só a escrita: primeira letra maiúscula, conectivos minúsculos, siglas sem vogal e sufixos societários preservados. Um nome que já tem minúscula fica como veio. | Como o nome aparece. A chave de comparação não muda. | — | **Manter.** Decidida no [ADR-0030](adr/0030-nomes-do-banco-em-caixa-normal.md). |
 
 ## Notas
 
+- O mapa começou com sete itens da issue; o palpite da revisão e os favorecidos parecidos foram achados
+  na leitura do código.
 - A issue cita o "Lembrar" da revisão (`ReviewUseCase.remembersByDefault`) como usuário de
   `looksLikePerson`. Hoje ele não usa mais: só exige um lançamento de fato e um nome utilizável.
 - Constantes de limite (`MIN_REPEATED`, `TRANSFER_DAYS`, `TOLERANCE_PERCENT` etc.) são parte da

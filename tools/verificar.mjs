@@ -216,6 +216,29 @@ export function verificarAdrs(raiz) {
   return achados;
 }
 
+/** Quem decide por heurística avisa no Javadoc ("Heurística: … (docs/heuristicas.md)") e entra no mapa (ADR-0035). */
+export function verificarHeuristicas(raiz) {
+  const mapa = join(raiz, 'docs/heuristicas.md');
+  const fonte = join(raiz, 'back/src/main/java');
+  if (!existsSync(fonte)) return [];
+  const texto = existsSync(mapa) ? lerTexto(mapa) : '';
+  const achados = [];
+  const varrer = (pasta) => {
+    for (const nome of readdirSync(pasta)) {
+      const caminho = join(pasta, nome);
+      if (statSync(caminho).isDirectory()) varrer(caminho);
+      else if (nome.endsWith('.java') && /Heurística:[^*]*\(docs\/heuristicas\.md\)/.test(lerTexto(caminho))) {
+        const classe = nome.slice(0, -5);
+        if (!new RegExp(`\\b${classe}\\b`).test(texto)) {
+          achados.push(achado('heuristicas', posix(relative(raiz, caminho)), 1, `${classe} se diz heurística, mas docs/heuristicas.md não a cita`));
+        }
+      }
+    }
+  };
+  varrer(fonte);
+  return achados;
+}
+
 /** Os workflows usam o JDK e o Node do back/pom.xml (`java.version` e `nodeVersion`), a fonte das versões (#216). */
 export function verificarVersoesDosWorkflows(raiz) {
   const pom = join(raiz, 'back', 'pom.xml');
@@ -424,6 +447,7 @@ export function verificarRepositorio(raiz) {
     ...verificarConflitos(raiz),
     ...verificarAdrs(raiz),
     ...verificarLinks(raiz),
+    ...verificarHeuristicas(raiz),
     ...verificarVersoesDosWorkflows(raiz),
   ];
 }
