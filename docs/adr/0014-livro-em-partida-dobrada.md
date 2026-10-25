@@ -1,11 +1,12 @@
 ---
-status: aceito
+status: substituido-em-parte
+substituido-por: [36]
 ---
 
 # ADR-0014: Livro em partida dobrada, fontes separadas do domínio
 
 ## Status
-Aceito (2026-10-09). Decide as questões em aberto de `docs/estudos/redesign/04-conceitos-e-tradeoffs.md`.
+Aceito (2026-10-09). **Substituído em parte pelo [ADR-0036](0036-regras-por-especificidade.md) (2026-10-25), no item 7:** a conta padrão e o "sou eu" deixam de ser do favorecido e viram regras. O resto vale. Decide as questões em aberto de `docs/estudos/redesign/04-conceitos-e-tradeoffs.md`.
 A refatoração ainda não foi planejada: o caminho de migração é assunto do próximo ADR.
 
 ## Contexto

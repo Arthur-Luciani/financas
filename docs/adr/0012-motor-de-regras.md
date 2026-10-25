@@ -1,6 +1,6 @@
 ---
 status: substituido-em-parte
-substituido-por: [27, 33]
+substituido-por: [27, 33, 36]
 ---
 
 # ADR-0012: Motor de regras — regra como entidade, prévia, tela Regras e sugestões
@@ -17,6 +17,8 @@ Regras, "contém", extraordinário como ação.
 **Sem favorecido genérico (2026-10-23):** Substituído em parte pelo [ADR-0033](0033-classificacao-previsivel.md), item 1: a regra cuja única condição é um favorecido antes genérico (PIX Marketplace) passou a valer (#257), e as sugestões deixaram de filtrar esses nomes.
 
 **O já classificado não muda sozinho (2026-10-24):** Substituído em parte pelo [ADR-0033](0033-classificacao-previsivel.md), item 3, no item 4 ("a regra sempre se reaplica a pendentes e `RULE`") e na reaplicação: criar, editar, desligar ou apagar uma regra alcança só as pendentes; as já classificadas mudam só com "aplicar também" (o `adopt`, que passou a valer também para as `RULE` e `AUTO`), e a prévia as lista à parte (`classified`). A transação classificada segue a regra que dá a conta em que ela está; a regra mudada depois não a puxa (#259).
+
+**Regras por especificidade (2026-10-25):** Substituído em parte pelo [ADR-0036](0036-regras-por-especificidade.md): a ordem passa a ser por especificidade (contagem de condições), com a `priority` só desempatando (item 3), e a categoria padrão e o "sou eu" saem da cascata de categoria do item 2 e viram regras.
 
 ## Contexto
 Em agosto/2026, **15 das 46 transações** (um terço) foram categorizadas à mão (`MANUAL`).
