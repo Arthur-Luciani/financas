@@ -165,12 +165,12 @@ jobs:
         run: |
           $package = Get-ChildItem build -Directory | Where-Object Name -match '-v\d+\.\d+\.\d+$' | Select-Object -First 1
           ./installer/build.ps1 -PackageDir $package.FullName
-      # o .exe do commit, para o ensaio no PC (uma semana basta)
+      # o .exe do commit, para o ensaio no PC (dois dias bastam)
       - uses: actions/upload-artifact@v7
         with:
           name: instalador
           path: build/instalador/*-Setup-*.exe*
-          retention-days: 7
+          retention-days: 2
 
   # O comprovar-pr.mjs em Linux (#164): sobe a demonstração com o jar do commit, captura um print e um
   # GIF com o Playwright e encerra. Só quando ele, a demonstração ou o demo.ps1 mudaram. A publicação no
