@@ -329,7 +329,7 @@ class RuleSuggestionsTest {
 	}
 
 	@Test
-	void aSimilarSuggestionIsDismissedBySignatureAndAPersonLikeIdentifierOrADocumentDoesNotMatch() {
+	void aSimilarSuggestionIsDismissedBySignatureAndAPayeeOfAPersonOrADocumentDoesNotMatch() {
 		Payee aurora = new Payee(1L, Set.of(PayeeIdentifier.name("AURORA")), "Aurora", plano.restaurantes.id(), false);
 		Transaction pending = pix(plano.corrente, "-35.00", "AuroraVilanova");
 		assertThat(RuleSuggestions.forTransaction(pending, List.of(pending), classifier(aurora),
@@ -337,7 +337,10 @@ class RuleSuggestionsTest {
 
 		Payee person = new Payee(2L, Set.of(PayeeIdentifier.name("AURORA VILANOVA")), null, plano.hobbies.id(),
 				false);
-		assertThat(RuleSuggestions.forTransaction(pending, List.of(pending), classifier(person), Set.of())).isEmpty();
+		Transaction past = pixDePessoa("-20.00", "AURORA VILANOVA").classify(plano.hobbies,
+				ClassificationSource.MANUAL);
+		assertThat(RuleSuggestions.forTransaction(pending, List.of(pending, past), classifier(person), Set.of()))
+			.isEmpty();
 
 		Payee byDocument = new Payee(3L, Set.of(PayeeIdentifier.document("12345678000199")), null,
 				plano.hobbies.id(), false);

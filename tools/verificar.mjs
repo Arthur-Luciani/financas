@@ -14,7 +14,7 @@ import { dirname, join, normalize, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const STATUS_ADR = ['proposto', 'aceito', 'substituido-em-parte', 'substituido'];
-export const RAIZ_DOCS = ['README.md', 'dominio.md', 'operacao.md', 'adr', 'plan', 'estudos', 'prototipos'];
+export const RAIZ_DOCS = ['README.md', 'dominio.md', 'heuristicas.md', 'operacao.md', 'adr', 'plan', 'estudos', 'prototipos'];
 // Os mesmos tipos do job pr-title do ci.yml (que confere o título no CI; aqui, só no hook).
 export const TIPOS_COMMIT = ['feat', 'fix', 'docs', 'refactor', 'test', 'chore', 'perf', 'build', 'ci'];
 /** Branches de bots, isentas das regras de issue e prefixo do PR (nem sempre dá para pôr o corpo ou o nome). */
@@ -213,6 +213,29 @@ export function verificarAdrs(raiz) {
       achados.push(achado('adr/indice', 'docs/adr/README.md', linha.linha, `o índice diz "${celula}" para o ADR ${a.nome.slice(0, 4)}, mas o cabeçalho diz "${a.status}"`));
     }
   }
+  return achados;
+}
+
+/** Quem decide por heurística avisa no Javadoc ("Heurística: … (docs/heuristicas.md)") e entra no mapa (ADR-0035). */
+export function verificarHeuristicas(raiz) {
+  const mapa = join(raiz, 'docs/heuristicas.md');
+  const fonte = join(raiz, 'back/src/main/java');
+  if (!existsSync(fonte)) return [];
+  const texto = existsSync(mapa) ? lerTexto(mapa) : '';
+  const achados = [];
+  const varrer = (pasta) => {
+    for (const nome of readdirSync(pasta)) {
+      const caminho = join(pasta, nome);
+      if (statSync(caminho).isDirectory()) varrer(caminho);
+      else if (nome.endsWith('.java') && /Heurística:[^*]*\(docs\/heuristicas\.md\)/.test(lerTexto(caminho))) {
+        const classe = nome.slice(0, -5);
+        if (!new RegExp(`\\b${classe}\\b`).test(texto)) {
+          achados.push(achado('heuristicas', posix(relative(raiz, caminho)), 1, `${classe} se diz heurística, mas docs/heuristicas.md não a cita`));
+        }
+      }
+    }
+  };
+  varrer(fonte);
   return achados;
 }
 
@@ -424,6 +447,7 @@ export function verificarRepositorio(raiz) {
     ...verificarConflitos(raiz),
     ...verificarAdrs(raiz),
     ...verificarLinks(raiz),
+    ...verificarHeuristicas(raiz),
     ...verificarVersoesDosWorkflows(raiz),
   ];
 }

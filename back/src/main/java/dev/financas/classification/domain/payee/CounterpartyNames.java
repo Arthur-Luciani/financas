@@ -1,31 +1,22 @@
 package dev.financas.classification.domain.payee;
 
 import java.text.Normalizer;
-import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
 import dev.financas.ledger.domain.transaction.PersonType;
 
 /**
- * O nome da contraparte: a chave normalizada com que regras e favorecidos comparam nomes e a
- * heurística de pessoa × empresa (ADR-0002, ADR-0008).
+ * O nome da contraparte: a chave normalizada com que regras e favorecidos comparam nomes (ADR-0002, ADR-0008).
+ *
+ * <p>
+ * Heurística: O nome cortado pelo banco (`truncationOf`) “provavelmente é o mesmo” (docs/heuristicas.md).
  */
 public final class CounterpartyNames {
 
 	private static final Pattern DIACRITICS = Pattern.compile("\\p{M}+");
 
 	private static final Pattern NOT_ALNUM = Pattern.compile("[^A-Z0-9]+");
-
-	/**
-	 * Palavras que indicam empresa. Nomes de Pix vêm cortados pelo banco ("PARK CENTRO EMPREENDIMENT"),
-	 * então alguns marcadores são prefixos.
-	 */
-	private static final List<String> COMPANY_MARKERS = List.of("LTDA", "EIRELI", "EPP", "ME", "MEI", "CIA", "COM",
-			"BRASIL", "TECNOLOGIA", "EMPREEND", "PARTICIPA", "COMERCI", "SERVICO", "PAGAMENTO", "INSTITUICAO", "BANCO",
-			"RESTAURANTE", "SUPERMERC", "MERCADO", "POSTO", "PARKING", "ESTACIONAMENTO", "SHOPPING", "LOJA",
-			"FARMACIA", "DROGARIA", "BAR", "LANCHONETE", "PADARIA", "ACADEMIA", "ESCOLA", "CLINICA", "HOSPITAL",
-			"MARKETPLACE", "DIGITAL", "INTERNET", "TELECOM", "ENERGIA", "SANEAMENTO", "SEGUROS", "ASSOCIACAO");
 
 	/**
 	 * O Pix via Open Finance corta o nome em 25 caracteres: um nome que é começo de outro, com pelo
@@ -51,38 +42,11 @@ public final class CounterpartyNames {
 	}
 
 	/**
-	 * Heurística: parece nome de pessoa (2 a 6 palavras só de letras, sem marcador de empresa nem
-	 * "S A"). Só vale quando a fonte não diz o tipo ({@link #isPerson}).
+	 * A contraparte é uma pessoa? Só o tipo que a fonte informa decide; sem ele ela é desconhecida e conta como
+	 * pessoa, o lado conservador (a sugestão de regra pede o mesmo valor, e o nome parecido não vale).
 	 */
-	// O split sem limite de propósito: o espaço no fim de uma chave não conta como palavra.
-	@SuppressWarnings("StringSplitter")
-	public static boolean looksLikePerson(String key) {
-		if (key == null) {
-			return false;
-		}
-		String[] words = key.split(" ");
-		if (words.length < 2 || words.length > 6 || key.contains(" S A") || key.endsWith(" SA")) {
-			return false;
-		}
-		for (String word : words) {
-			if (!word.chars().allMatch(Character::isLetter)) {
-				return false;
-			}
-			for (String marker : COMPANY_MARKERS) {
-				if (word.equals(marker) || (marker.length() >= 5 && word.startsWith(marker))) {
-					return false;
-				}
-			}
-		}
-		return true;
-	}
-
-	/** A contraparte é uma pessoa? O tipo informado pela fonte vence; sem ele, a heurística. */
-	public static boolean isPerson(PersonType reported, String name) {
-		if (reported != null) {
-			return reported == PersonType.INDIVIDUAL;
-		}
-		return looksLikePerson(key(name));
+	public static boolean isPerson(PersonType reported) {
+		return reported != PersonType.COMPANY;
 	}
 
 	/** {@code shorter} parece {@code longer} cortado pelo banco (chaves normalizadas). */

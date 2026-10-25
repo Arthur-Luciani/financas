@@ -40,6 +40,9 @@ import dev.financas.ledger.domain.transaction.Transaction;
  * <p>
  * O cadastro só olha transações com um lançamento de fato (as juntadas são decisão de juntar), e só
  * mexe nas que o seguem ({@link #follows}). Um retrato imutável, montado uma vez por operação.
+ *
+ * <p>
+ * Heurística: a entrada automática em Receitas ou Rendimentos (docs/heuristicas.md).
  */
 public final class Classifier {
 

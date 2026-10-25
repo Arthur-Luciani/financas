@@ -17,6 +17,9 @@ import dev.financas.ledger.domain.transaction.Transaction;
  * ({@link Channel#REVERSAL}) junta com a saída que ela anula — mesma conta, mesmo valor, mesma
  * contraparte, a mais recente até a data da devolução e ainda sem par. A saída não pode ter sido
  * classificada à mão (aí o usuário decide, pela sugestão de junção).
+ *
+ * <p>
+ * Heurística: o estorno pareado sozinho (docs/heuristicas.md).
  */
 public final class RefundPairs {
 

@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, test } from 'node:test';
 import {
-  ancora, issuesDoCorpo, lerCabecalho, lerGhPrCreate, verificarAdrs, verificarConflitos, verificarLinks, verificarMigracoes,
+  ancora, issuesDoCorpo, lerCabecalho, lerGhPrCreate, verificarAdrs, verificarConflitos, verificarHeuristicas, verificarLinks, verificarMigracoes,
   verificarPr, verificarRaizDocs, verificarRepositorio, verificarVersoesDosWorkflows,
 } from './verificar.mjs';
 
@@ -43,6 +43,21 @@ describe('âncoras no jeito do GitHub', () => {
     assert.equal(ancora('Relação com os outros planos'), 'relação-com-os-outros-planos');
     assert.equal(ancora('1. Sempre uma issue'), '1-sempre-uma-issue');
     assert.equal(ancora('O `Cofre` (v1): fim'), 'o-cofre-v1-fim');
+  });
+});
+
+describe('heurísticas', () => {
+  const classe = '/** Faz isso.\n *\n * <p>\n * Heurística: adivinha (docs/heuristicas.md).\n */\npublic final class Adivinha {}\n';
+  const caminho = 'back/src/main/java/dev/Adivinha.java';
+
+  test('a classe que se diz heurística precisa estar no mapa', () => {
+    assert.deepEqual(regras(verificarHeuristicas(repo({ [caminho]: classe, 'docs/heuristicas.md': '| `Outra` |' }))), ['heuristicas']);
+    assert.deepEqual(verificarHeuristicas(repo({ [caminho]: classe, 'docs/heuristicas.md': '| `Adivinha.pega` |' })), []);
+  });
+
+  test('sem o mapa, o aviso aponta a classe; classe sem a marca não conta', () => {
+    assert.deepEqual(regras(verificarHeuristicas(repo({ [caminho]: classe }))), ['heuristicas']);
+    assert.deepEqual(verificarHeuristicas(repo({ [caminho]: 'public final class Adivinha {}\n' })), []);
   });
 });
 
