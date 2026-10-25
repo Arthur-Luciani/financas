@@ -14,7 +14,7 @@ import { dirname, join, normalize, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const STATUS_ADR = ['proposto', 'aceito', 'substituido-em-parte', 'substituido'];
-export const RAIZ_DOCS = ['README.md', 'dominio.md', 'operacao.md', 'adr', 'plan', 'estudos', 'prototipos'];
+export const RAIZ_DOCS = ['README.md', 'dominio.md', 'heuristicas.md', 'operacao.md', 'adr', 'plan', 'estudos', 'prototipos'];
 // Os mesmos tipos do job pr-title do ci.yml (que confere o título no CI; aqui, só no hook).
 export const TIPOS_COMMIT = ['feat', 'fix', 'docs', 'refactor', 'test', 'chore', 'perf', 'build', 'ci'];
 /** Branches de bots, isentas das regras de issue e prefixo do PR (nem sempre dá para pôr o corpo ou o nome). */

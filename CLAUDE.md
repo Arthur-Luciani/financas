@@ -38,6 +38,7 @@ O app antigo (v0, PDF do Santander) saiu do repositório na R7. O banco dele
 | Comprovar PR visual com prints ou GIF da demonstração (qualquer ambiente) | `docs/plan/processo.md` item 8, `tools/comprovar-pr.mjs`, skill `.claude/skills/comprovar-pr/` |
 | Jornadas ponta a ponta (Playwright e axe sobre a demonstração, tela contra API) | `docs/plan/processo.md` item 9, `tools/e2e/` |
 | Como o Cofre funciona (domínio e tabelas) | `docs/dominio.md`, `README.md` |
+| Onde o código decide por adivinhação (heurísticas), o que a pessoa vê e a decisão de cada uma | `docs/heuristicas.md` |
 | O Cofre instalado: instalar, atualizar, bandeja, portas, pastas, logs, espaço, ensaio; o CI no PC (runner local) | `docs/operacao.md` |
 | O Claude Code na nuvem: o hook que instala JDK, Node e Chromium, e como configurar o ambiente | `docs/operacao.md`, "O Claude Code na nuvem"; `tools/nuvem/preparar.sh` |
 | Plano do Cofre instalado (I1 a I3) e o padrão Domus | `docs/plan/instalacao/`, `docs/adr/0025-servico-instalador-e-atualizacao.md` |
