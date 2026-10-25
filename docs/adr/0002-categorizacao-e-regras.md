@@ -12,6 +12,8 @@ Aceito (2026-09-29).
 
 **Sem favorecido genérico (2026-10-23):** Substituído em parte pelo [ADR-0033](0033-classificacao-previsivel.md), item 1: o favorecido genérico (PIX Marketplace) deixou de existir (#257). O padrão do "Lembrar" só olha a heurística de pessoa, e qualquer favorecido pode ter categoria padrão.
 
+**Sem a heurística de pessoa (2026-10-25):** o `looksLikePerson` saiu (#287): o tipo vem só da fonte, e sem ele a contraparte conta como pessoa. Veja `docs/heuristicas.md`.
+
 ## Contexto
 Categorizar à mão foi um dos motivos de o usuário abandonar as planilhas. O app precisa
 aprender com as decisões do usuário, mas sem aprender errado nos casos em que o mesmo

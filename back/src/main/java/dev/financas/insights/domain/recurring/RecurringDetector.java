@@ -39,6 +39,9 @@ import dev.financas.ledger.domain.transaction.Channel;
  * </ul>
  * Com só {@value #MIN_MONTHS} meses o resultado é "provável": a certeza vem a partir de
  * {@value #CONFIDENT_MONTHS}.
+ *
+ * <p>
+ * Heurística: o que conta como recorrente (docs/heuristicas.md).
  */
 public final class RecurringDetector {
 

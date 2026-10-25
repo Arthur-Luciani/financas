@@ -38,6 +38,9 @@ import dev.financas.ledger.domain.transaction.Transaction;
  *
  * Primeiro as do favorecido, depois as de nome parecido, sem repetir conta e só com contas que ainda servem
  * de contrapartida; nenhuma sem base. Monta-se uma vez para a fila inteira ({@link #of}).
+ *
+ * <p>
+ * Heurística: o palpite de categoria da revisão (docs/heuristicas.md).
  */
 public final class CategoryGuesses {
 
@@ -145,7 +148,7 @@ public final class CategoryGuesses {
 					identity -> describe(new Group(), classifier, tx, fact.get().counterparty()));
 			ReportedCounterparty reported = fact.get().counterparty();
 			group.add(tx.counters().getFirst().account().id(), tx.date(),
-					CounterpartyNames.isPerson(reported.personType(), reported.name()));
+					CounterpartyNames.isPerson(reported.personType()));
 		}
 		return new CategoryGuesses(classifier, groups);
 	}
@@ -193,7 +196,7 @@ public final class CategoryGuesses {
 	private List<Guess> similar(Transaction tx, Entry fact, String who, Direction direction) {
 		ReportedCounterparty reported = fact.counterparty();
 		String key = reported == null ? null : CounterpartyNames.key(reported.name());
-		if (key == null || key.length() < MIN_SIMILAR || CounterpartyNames.isPerson(reported.personType(), reported.name())) {
+		if (key == null || key.length() < MIN_SIMILAR || CounterpartyNames.isPerson(reported.personType())) {
 			return List.of();
 		}
 		record Vote(long accountId, Group group) {

@@ -9,6 +9,9 @@ import java.util.Set;
  * palavra), siglas curtas sem vogal e sufixos societários como são. Um nome que já tem alguma
  * minúscula ("iFood") fica como veio. Só a escrita muda: a chave de comparação é a
  * {@link CounterpartyNames#key}, que não depende da caixa.
+ *
+ * <p>
+ * Heurística: nome em maiúsculas vira caixa de título (docs/heuristicas.md).
  */
 public final class DisplayNames {
 

@@ -32,6 +32,9 @@ import dev.financas.ledger.domain.transaction.Transaction;
  *
  * Cada transação entra em uma sugestão só, a de datas mais próximas. "Não é a mesma coisa" fica
  * lembrado pela assinatura (os ids dos lançamentos de fato, que não mudam).
+ *
+ * <p>
+ * Heurística: o par de mesmo valor e datas próximas (docs/heuristicas.md).
  */
 public final class JoinSuggestions {
 
