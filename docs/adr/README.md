@@ -25,9 +25,9 @@ ADR novo: o próximo número, o cabeçalho com o status, e esta tabela atualizad
 | [0009](0009-sinal-backup-e-migracoes.md) | Valor com sinal, backup antes de migrar e migrações em duas fases | Substituído em parte por ADR-0014 |
 | [0010](0010-fatos-e-decisoes.md) | Separar fatos de decisões — extrato guardado e histórico de decisões | Substituído em parte por ADR-0014, ADR-0016 |
 | [0011](0011-base-visual-e-conta.md) | Base visual do front, esconder valores, movimento e a tela Conta | Substituído em parte por ADR-0020, ADR-0027 |
-| [0012](0012-motor-de-regras.md) | Motor de regras — regra como entidade, prévia, tela Regras e sugestões | Substituído em parte por ADR-0027, ADR-0033 |
+| [0012](0012-motor-de-regras.md) | Motor de regras — regra como entidade, prévia, tela Regras e sugestões | Substituído em parte por ADR-0027, ADR-0033, ADR-0036 |
 | [0013](0013-tendencias.md) | Tendências — o gasto entre meses | Substituído em parte por ADR-0019 |
-| [0014](0014-livro-em-partida-dobrada.md) | Livro em partida dobrada, fontes separadas do domínio | Aceito |
+| [0014](0014-livro-em-partida-dobrada.md) | Livro em partida dobrada, fontes separadas do domínio | Substituído em parte por ADR-0036 |
 | [0015](0015-reescrita-lado-a-lado-testes-e-processo.md) | Reescrita lado a lado, estratégia de testes e processo de trabalho | Aceito |
 | [0016](0016-historico-generico-por-fotografia.md) | Histórico genérico por fotografia | Aceito |
 | [0017](0017-classificacao-no-livro.md) | A classificação no Livro | Substituído em parte por ADR-0033 |
@@ -46,6 +46,7 @@ ADR novo: o próximo número, o cabeçalho com o status, e esta tabela atualizad
 | [0030](0030-nomes-do-banco-em-caixa-normal.md) | Nomes que o banco manda em maiúsculas: escrita única, apelido gravado com prévia | Aceito |
 | [0031](0031-agente-da-madrugada.md) | O agente da madrugada: issues do milestone viram PR em rascunho | Aceito |
 | [0032](0032-contrato-gerado-do-openapi.md) | O contrato da API nasce do back: OpenAPI gerado e tipos do front gerados dele | Aceito |
-| [0033](0033-classificacao-previsivel.md) | Classificação previsível: o Lembrar só lembra a categoria, e o já classificado não muda sozinho | Aceito |
+| [0033](0033-classificacao-previsivel.md) | Classificação previsível: o Lembrar só lembra a categoria, e o já classificado não muda sozinho | Substituído em parte por ADR-0036 |
 | [0034](0034-correcao-pequena-no-proprio-pr.md) | Correção pequena achada no caminho entra no próprio PR | Aceito |
 | [0035](0035-heuristica-nova-so-com-adr.md) | Heurística nova só com ADR: mapa em `docs/heuristicas.md`, ligação cobrada pelo verificador | Aceito |
+| [0036](0036-regras-por-especificidade.md) | Regras por especificidade: a categoria padrão do favorecido e o "sou eu" viram regras | Aceito |
