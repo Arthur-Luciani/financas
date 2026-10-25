@@ -3,6 +3,7 @@ package dev.financas.classification.web;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
@@ -143,7 +144,7 @@ class PayeesFlowTest extends ClassificationFlowTest {
 	}
 
 	@Test
-	void separatingANameSendsItsTransactionsBackToReview() {
+	void separatingANameLeavesTheClassifiedWhereTheyAreAndTheNextOnesGoToReview() {
 		long checking = checking("Itaú");
 		long market = category("Mercadinho");
 		JsonNode a = pix(checking, "-10.00", "2026-09-02", "Aurora");
@@ -156,8 +157,10 @@ class PayeesFlowTest extends ClassificationFlowTest {
 
 		api().post(Map.of("kind", "NAME", "value", "AURORAVILANOVA"), "/api/payees/{id}/separate", aurora).ok();
 
-		assertThat(pending(transaction(b.get("id").asLong()))).isTrue();
+		// o que já foi classificado fica (ADR-0036: sem exceção da identidade); a próxima do nome separado é pendente
+		assertThat(counterAccount(transaction(b.get("id").asLong()))).isEqualTo(market);
 		assertThat(counterAccount(transaction(a.get("id").asLong()))).isEqualTo(market);
+		assertThat(pending(pix(checking, "-30.00", "2026-09-04", "AuroraVilanova"))).isTrue();
 	}
 
 	@Test
@@ -228,5 +231,51 @@ class PayeesFlowTest extends ClassificationFlowTest {
 		assertThat(pending(transaction(fromChecking.get("id").asLong()))).isTrue();
 		assertThat(payees().stream().filter(p -> p.get("name").asString().equals("Wanderley")).map(p -> p.get("id")))
 			.allMatch(JsonNode::isNull);
+	}
+
+	@Test
+	void theDefaultAndSelfOfAPayeeAreRulesThatFollowTheEditsAndTheUndo() {
+		long checking = checking("Banco Rosa");
+		long market = category("Feira Livre");
+		long bakery = category("Padaria Rosa");
+		long savings = savings("Reserva Rosa");
+		long payee = createPayee(pix(checking, "-10.00", "2026-09-02", "Hortifruti Rosa"));
+
+		api().put(new HashMap<>(Map.of("defaultAccountId", market)), "/api/payees/{id}", payee).ok();
+		assertThat(payeeRules(payee)).singleElement().satisfies(rule -> {
+			assertThat(rule.get("counterAccountId").asLong()).isEqualTo(market);
+			assertThat(rule.get("direction").isNull()).isTrue();
+		});
+		long ruleId = payeeRules(payee).getFirst().get("id").asLong();
+
+		api().put(new HashMap<>(Map.of("defaultAccountId", bakery)), "/api/payees/{id}", payee).ok();
+		assertThat(payeeRules(payee)).singleElement().satisfies(rule -> {
+			assertThat(rule.get("id").asLong()).isEqualTo(ruleId);
+			assertThat(rule.get("counterAccountId").asLong()).isEqualTo(bakery);
+		});
+
+		Map<String, Object> self = new HashMap<>();
+		self.put("self", true);
+		self.put("defaultAccountId", savings);
+		long batch = api().put(self, "/api/payees/{id}", payee).ok().get("batchId").asLong();
+		assertThat(payeeRules(payee)).extracting(rule -> rule.get("direction").asString())
+			.containsExactlyInAnyOrder("OUT", "IN");
+		assertThat(payeeRules(payee)).allSatisfy(rule -> assertThat(rule.get("counterAccountId").asLong()).isEqualTo(savings));
+
+		undo(batch).ok();
+		assertThat(payeeRules(payee)).singleElement().satisfies(rule -> {
+			assertThat(rule.get("id").asLong()).isEqualTo(ruleId);
+			assertThat(rule.get("counterAccountId").asLong()).isEqualTo(bakery);
+		});
+
+		api().put(new HashMap<>(), "/api/payees/{id}", payee).ok();
+		assertThat(payeeRules(payee)).isEmpty();
+	}
+
+	private List<JsonNode> payeeRules(long payee) {
+		return rules().stream()
+			.map(entry -> entry.get("rule"))
+			.filter(rule -> !rule.get("payeeId").isNull() && rule.get("payeeId").asLong() == payee)
+			.toList();
 	}
 }

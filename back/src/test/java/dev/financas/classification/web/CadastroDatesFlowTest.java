@@ -6,6 +6,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -51,7 +52,15 @@ class CadastroDatesFlowTest extends ClassificationFlowTest {
 		assertThat(created.get("updatedAt").asString()).isEqualTo(NOW.toString());
 
 		CLOCK.advance(Duration.ofDays(1));
-		api().put(Map.of("ids", List.of(id, other)), "/api/rules/order").ok();
+		// o favorecido de outro teste da classe já deixou a regra dele (ADR-0036): a nova ordem leva todas
+		List<Long> order = new ArrayList<>(List.of(id, other));
+		rules().forEach(r -> {
+			long each = r.get("rule").get("id").asLong();
+			if (!order.contains(each)) {
+				order.add(each);
+			}
+		});
+		api().put(Map.of("ids", order), "/api/rules/order").ok();
 		assertThat(rule(id).get("updatedAt").asString()).isEqualTo(NOW.toString());
 
 		CLOCK.advance(Duration.ofDays(1));
