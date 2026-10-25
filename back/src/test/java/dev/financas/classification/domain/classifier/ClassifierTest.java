@@ -74,6 +74,38 @@ class ClassifierTest {
 		}
 
 		@Test
+		void theRuleWithMoreConditionsWinsEvenWhenItIsLowerInTheManualOrder() {
+			Rule loose = new Rule(1L, 1, true, Rule.Conditions.builder().payee(3L).build(),
+					new Rule.Actions(null, plano.pessoas.id(), false));
+			Rule specific = new Rule(2L, 2, true,
+					Rule.Conditions.builder().payee(3L).direction(Direction.OUT).build(),
+					new Rule.Actions(null, plano.hobbies.id(), false));
+			Classifier c = classifier(List.of(beltrano), List.of(loose, specific));
+
+			assertThat(c.rules()).extracting(Rule::id).containsExactly(2L, 1L);
+			assertThat(c.decide(out("30.00", "Beltrano Augusto")))
+				.contains(new Decision(plano.hobbies, ClassificationSource.RULE, false, 2L));
+			// a entrada não casa com a específica: cai na solta
+			assertThat(c.decide(in("30.00", "Beltrano Augusto")))
+				.contains(new Decision(plano.pessoas, ClassificationSource.RULE, false, 1L));
+		}
+
+		@Test
+		void withTheSameNumberOfConditionsTheManualOrderBreaksTheTie() {
+			Rule first = new Rule(1L, 1, true, Rule.Conditions.builder().payee(3L).direction(Direction.OUT).build(),
+					new Rule.Actions(null, plano.pessoas.id(), false));
+			Rule second = new Rule(2L, 2, true,
+					Rule.Conditions.builder().payee(3L).description(new TextMatch(Op.CONTAINS, "PIX")).build(),
+					new Rule.Actions(null, plano.hobbies.id(), false));
+
+			assertThat(classifier(List.of(beltrano), List.of(second, first)).decide(out("30.00", "Beltrano Augusto")))
+				.contains(new Decision(plano.pessoas, ClassificationSource.RULE, false, 1L));
+			assertThat(classifier(List.of(beltrano), List.of(first.withPriority(3), second))
+				.decide(out("30.00", "Beltrano Augusto")))
+				.contains(new Decision(plano.hobbies, ClassificationSource.RULE, false, 2L));
+		}
+
+		@Test
 		void eachFieldComesFromTheFirstRuleThatDefinesIt() {
 			Rule nameOnly = new Rule(1L, 1, true, Rule.Conditions.builder().payee(3L).direction(Direction.OUT)
 				.amount(new BigDecimal("50"), new BigDecimal("60")).build(), new Rule.Actions("Futebol", null, false));

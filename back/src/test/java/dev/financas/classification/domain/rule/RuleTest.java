@@ -45,6 +45,34 @@ class RuleTest {
 	class Conditions {
 
 		@Test
+		void specificityIsTheNumberOfConditionsFilledIn() {
+			assertThat(Rule.Conditions.builder().payee(BELTRANO).build().specificity()).isEqualTo(1);
+			assertThat(Rule.Conditions.builder().payee(BELTRANO).direction(Direction.OUT).build().specificity())
+				.isEqualTo(2);
+			assertThat(Rule.Conditions.builder()
+				.payee(BELTRANO)
+				.counterparty(new TextMatch(Op.CONTAINS, "BELTRANO"))
+				.description(new TextMatch(Op.CONTAINS, "PIX"))
+				.channels(Set.of(Channel.PIX, Channel.TED))
+				.direction(Direction.OUT)
+				.amount(new BigDecimal("10"), new BigDecimal("20"))
+				.days(1, 5)
+				.account(corrente.id())
+				.document("12345678901")
+				.build()
+				.specificity()).isEqualTo(9);
+		}
+
+		@Test
+		void aRangeCountsAsOneConditionEvenWithBothEnds() {
+			assertThat(Rule.Conditions.builder().amount(new BigDecimal("10"), null).build().specificity()).isEqualTo(1);
+			assertThat(Rule.Conditions.builder().amount(new BigDecimal("10"), new BigDecimal("10")).build().specificity())
+				.isEqualTo(1);
+			assertThat(Rule.Conditions.builder().days(3, null).build().specificity()).isEqualTo(1);
+			assertThat(Rule.Conditions.builder().days(3, 9).build().specificity()).isEqualTo(1);
+		}
+
+		@Test
 		void needsAtLeastOne() {
 			assertThatThrownBy(() -> Rule.Conditions.none())
 				.isInstanceOf(IllegalArgumentException.class)

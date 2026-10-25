@@ -48,9 +48,10 @@ class PreviewFlowTest extends ClassificationFlowTest {
 			assertThat(change.get("accountAfter").asLong()).isEqualTo(isGame ? sport : hobbies);
 		});
 
-		// a regra geral de novo, abaixo de uma de valor que ela esconde
-		long general = createRule(Map.of("counterpartyOp", "CONTAINS", "counterpartyText", "BELTRANO",
-				"counterAccountId", people)).ok().get("rule").get("id").asLong();
+		// a regra geral de novo, abaixo de uma de valor que ela esconde (as duas com duas condições: com mais
+		// condições a de valor passaria na frente, ADR-0036)
+		long general = createRule(Map.of("counterpartyOp", "CONTAINS", "counterpartyText", "BELTRANO", "direction",
+				"OUT", "counterAccountId", people)).ok().get("rule").get("id").asLong();
 		Map<String, Object> footballRule = Map.of("counterpartyOp", "IS", "counterpartyText", "Beltrano Augusto",
 				"amountMin", "55", "amountMax", "55", "title", "Futebol", "counterAccountId", sport);
 		long football = createRule(footballRule).ok().get("rule").get("id").asLong();
@@ -62,7 +63,7 @@ class PreviewFlowTest extends ClassificationFlowTest {
 
 		assertThat(list(shadowed.get("shadowedBy"))).singleElement().satisfies(r -> {
 			assertThat(r.get("ruleId").asLong()).isEqualTo(general);
-			assertThat(r.get("label").asString()).isEqualTo("nome contém BELTRANO → Pessoas");
+			assertThat(r.get("label").asString()).isEqualTo("nome contém BELTRANO · saída → Pessoas");
 		});
 
 		// salvar pela sidebar: o jogo segue a geral, que é editada no lugar; a manual é adotada
@@ -82,11 +83,12 @@ class PreviewFlowTest extends ClassificationFlowTest {
 		long checking = checking("Inter");
 		long bakery = category("Padaria");
 		long other = category("Outros");
-		// a regra nova entra no topo: criadas nesta ordem, "top" fica acima de "below"
-		long below = createRule(Map.of("counterpartyOp", "IS", "counterpartyText", "Coisa", "counterAccountId", other))
-			.ok().get("rule").get("id").asLong();
-		long top = createRule(Map.of("counterpartyOp", "IS", "counterpartyText", "Nada", "counterAccountId", other)).ok()
-			.get("rule").get("id").asLong();
+		// a regra nova entra no topo: criadas nesta ordem, "top" fica acima de "below"; as três com duas condições
+		// (a da sidebar leva a direção da transação), porque "pôr acima" só vale dentro da mesma especificidade
+		long below = createRule(Map.of("counterpartyOp", "IS", "counterpartyText", "Coisa", "direction", "OUT",
+				"counterAccountId", other)).ok().get("rule").get("id").asLong();
+		long top = createRule(Map.of("counterpartyOp", "IS", "counterpartyText", "Nada", "direction", "OUT",
+				"counterAccountId", other)).ok().get("rule").get("id").asLong();
 		JsonNode bread = pix(checking, "-9.00", "2026-08-08", "Padaria Pão Quente");
 
 		JsonNode saved = correct(bread.get("id").asLong(), Map.of("scope", "RULE", "accountId", bakery, "aboveRuleId",

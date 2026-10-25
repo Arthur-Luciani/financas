@@ -84,4 +84,69 @@ class RuleOrderTest {
 
 		assertThat(RuleOrder.changed(rules, ordered)).extracting(Rule::id).containsExactly(3L, 2L);
 	}
+
+	private static Rule withConditions(long id, int priority, int conditions) {
+		Rule.Conditions.Builder builder = Rule.Conditions.builder().payee(1L);
+		if (conditions > 1) {
+			builder.direction(Direction.OUT);
+		}
+		if (conditions > 2) {
+			builder.account(7L);
+		}
+		return new Rule(id, priority, true, builder.build(), new Rule.Actions("R" + id, null, false));
+	}
+
+	@Test
+	void theRuleWithMoreConditionsGoesFirstEvenWithAWorsePriority() {
+		List<Rule> mixed = List.of(withConditions(1, 1, 1), withConditions(2, 2, 3), withConditions(3, 3, 2));
+
+		assertThat(RuleOrder.sorted(mixed)).extracting(Rule::id).containsExactly(2L, 3L, 1L);
+	}
+
+	@Test
+	void theSameSpecificityIsTiedByPriorityThenId() {
+		List<Rule> tied = List.of(withConditions(3, 2, 2), withConditions(2, 1, 2), withConditions(1, 2, 2));
+
+		assertThat(RuleOrder.sorted(tied)).extracting(Rule::id).containsExactly(2L, 1L, 3L);
+	}
+
+	@Test
+	void precedesFollowsTheSameOrderAsSorted() {
+		Rule specific = withConditions(2, 9, 2);
+		Rule loose = withConditions(1, 1, 1);
+
+		assertThat(RuleOrder.precedes(specific, loose)).isTrue();
+		assertThat(RuleOrder.precedes(loose, specific)).isFalse();
+		assertThat(RuleOrder.precedes(withConditions(1, 1, 2), withConditions(2, 1, 2))).isTrue();
+		assertThat(RuleOrder.precedes(loose, loose)).isFalse();
+	}
+
+	@Test
+	void aNewRuleOnTopOnlyWinsWithinItsSpecificity() {
+		List<Rule> existing = List.of(withConditions(1, 1, 2), withConditions(2, 2, 1));
+		Rule created = new Rule(null, 0, true, Rule.Conditions.builder().payee(5L).build(),
+				new Rule.Actions("Nova", null, false));
+
+		List<Rule> ordered = RuleOrder.onTop(existing, created);
+
+		// a manual: a nova no topo; a efetiva: a de duas condições segue na frente da nova, de uma
+		assertThat(ordered).extracting(Rule::id).containsExactly(null, 1L, 2L);
+		assertThat(RuleOrder.sorted(withIds(ordered))).extracting(Rule::id).containsExactly(1L, 9L, 2L);
+	}
+
+	private static List<Rule> withIds(List<Rule> rules) {
+		return rules.stream().map(rule -> rule.id() == null ? rule.withId(9L) : rule).toList();
+	}
+
+	@Test
+	void manualMovesKeepTheManualOrderAcrossSpecificities() {
+		List<Rule> mixed = List.of(withConditions(1, 1, 1), withConditions(2, 2, 3), withConditions(3, 3, 2));
+
+		List<Rule> ordered = RuleOrder.above(mixed, mixed.get(2), 1L);
+
+		// a lista manual (prioridade) é 3, 1, 2; a efetiva continua pela especificidade
+		assertThat(ordered).extracting(Rule::id).containsExactly(3L, 1L, 2L);
+		assertThat(ordered).extracting(Rule::priority).containsExactly(1, 2, 3);
+		assertThat(RuleOrder.sorted(ordered)).extracting(Rule::id).containsExactly(2L, 3L, 1L);
+	}
 }

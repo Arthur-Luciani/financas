@@ -25,7 +25,7 @@ import dev.financas.ledger.domain.transaction.Transaction;
 
 /**
  * Resolve o que o cadastro dá a uma transação (ADR-0012, item 2, com o ADR-0014): as regras em
- * ordem de prioridade, o padrão dos favorecidos e o automático. Cada campo é resolvido
+ * ordem efetiva (especificidade, depois prioridade, ADR-0036), o padrão dos favorecidos e o automático. Cada campo é resolvido
  * separadamente, pelo primeiro que o define.
  *
  * <p>
@@ -82,7 +82,7 @@ public final class Classifier {
 		return payees;
 	}
 
-	/** Todas as regras, em ordem de prioridade (inclusive as desligadas). */
+	/** Todas as regras, em ordem efetiva ({@link RuleOrder#sorted}), inclusive as desligadas. */
 	public List<Rule> rules() {
 		return rules;
 	}
