@@ -423,7 +423,7 @@ Inno Setup sempre na versão fixada, a 6.7.3, de uma pasta própria (`%LOCALAPPD
 na primeira vez, o `get-inno.ps1` baixa a 6.7.3, confere o SHA256 e a instala lá só para o usuário. Outro Inno
 da máquina (o runner do CI traz o dele) não é usado nem mexido. No CI, o job Windows faz o
 mesmo em todo PR que mexe em `deploy/`, `installer/`, `back/` ou `front/` e guarda o `.exe` como
-artefato por 7 dias; a release (`release.yml`, job `installer`) anexa o `.exe` e o `.sha256`.
+artefato por 2 dias; a release (`release.yml`, job `installer`) anexa o `.exe` e o `.sha256`.
 
 A lista de módulos do runtime está em `installer/runtime-modules.txt`. O ícone (`deploy/app.ico`, de
 16 a 256 px) sai do `front/public/favicon.svg` pelo `installer/gen-icon.mjs` (instruções no próprio
