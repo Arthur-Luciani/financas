@@ -64,6 +64,12 @@ class RuleTest {
 		}
 
 		@Test
+		void specificityKnowsEveryConditionField() {
+			// 11 campos = 9 condições (valor e dia contam um cada); campo novo pede mexer em specificity()
+			assertThat(Rule.Conditions.class.getRecordComponents()).hasSize(11);
+		}
+
+		@Test
 		void aRangeCountsAsOneConditionEvenWithBothEnds() {
 			assertThat(Rule.Conditions.builder().amount(new BigDecimal("10"), null).build().specificity()).isEqualTo(1);
 			assertThat(Rule.Conditions.builder().amount(new BigDecimal("10"), new BigDecimal("10")).build().specificity())
