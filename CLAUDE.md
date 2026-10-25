@@ -184,6 +184,6 @@ node tools/e2e/rodar.mjs                           # jornadas ponta a ponta (Pla
   `~/.financas`, sem mexer no instalado. O front em dev (`npm start`) faz proxy de `/api` para a 8081.
 - Montar o instalador: `installer\build-runtime.ps1`, `installer\package.ps1` e
   `installer\build.ps1 -PackageDir build\cofre-vX.Y.Z` (`build\instalador\Cofre-Setup-vX.Y.Z.exe`).
-  O CI do PR guarda o `.exe` como artefato por 7 dias; a release o anexa.
+  O CI do PR guarda o `.exe` como artefato por 2 dias; a release o anexa.
 - Teste de fluxo: estenda `dev.financas.boot.support.FlowTest` (banco-modelo copiado
   por classe, cliente HTTP em `client()`).
