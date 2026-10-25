@@ -38,10 +38,10 @@ abstract class ClassificationFlowTest extends FlowTest {
 		return api().post(body, "/api/accounts").ok().get("account").get("id").asLong();
 	}
 
-	/** Lança à mão um Pix com contraparte; devolve a transação como ficou depois do lote. */
+	/** Lança à mão um Pix para uma empresa (a fonte diz o tipo); devolve a transação como ficou depois do lote. */
 	protected JsonNode pix(long accountId, String amount, String date, String name) {
 		return record(accountId, amount, date, "PIX", amount.startsWith("-") ? "PIX ENVIADO" : "PIX RECEBIDO",
-				Map.of("name", name));
+				Map.of("name", name, "personType", "COMPANY"));
 	}
 
 	/** Um Pix para uma pessoa (a fonte diz o tipo). */

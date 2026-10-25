@@ -31,6 +31,10 @@ public final class Fatos {
 		return new ReportedCounterparty(nome, null, null, null);
 	}
 
+	public static ReportedCounterparty empresa(String nome) {
+		return new ReportedCounterparty(nome, null, PersonType.COMPANY, null);
+	}
+
 	public static ReportedCounterparty pessoa(String nome) {
 		return new ReportedCounterparty(nome, null, PersonType.INDIVIDUAL, null);
 	}
@@ -45,10 +49,10 @@ public final class Fatos {
 			.withId(IDS.incrementAndGet());
 	}
 
-	/** Pix pendente de classificação, para {@code nome}, no dia. */
+	/** Pix pendente de classificação, para a empresa {@code nome}, no dia. */
 	public static Transaction pix(Account conta, String valor, String nome, LocalDate dia) {
 		return pendente(fato(conta, valor, dia, Channel.PIX, valor.startsWith("-") ? "PIX ENVIADO" : "PIX RECEBIDO",
-				nome(nome)));
+				empresa(nome)));
 	}
 
 	public static Transaction pix(Account conta, String valor, String nome) {

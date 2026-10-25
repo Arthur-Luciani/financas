@@ -37,6 +37,9 @@ import dev.financas.ledger.domain.transaction.Transaction;
  * </ul>
  *
  * "Sou eu" não gera sugestão, nem nome de pessoa parecido; as dispensadas somem.
+ *
+ * <p>
+ * Heurística: os critérios de correção repetida e de nome parecido (docs/heuristicas.md).
  */
 public final class RuleSuggestions {
 
@@ -107,7 +110,7 @@ public final class RuleSuggestions {
 
 	private static Optional<Suggestion> repeated(Transaction tx, Entry fact, String key, Collection<Transaction> all,
 			Classifier classifier, Optional<Payee> payee) {
-		boolean person = CounterpartyNames.isPerson(fact.counterparty().personType(), fact.counterparty().name());
+		boolean person = CounterpartyNames.isPerson(fact.counterparty().personType());
 		List<Transaction> manual = all.stream()
 			.filter(other -> other.source() == ClassificationSource.MANUAL && accountOf(other) != null)
 			.filter(other -> Classifier.theFact(other).isPresent() && sameCounterparty(other, key, payee, classifier))
@@ -147,20 +150,20 @@ public final class RuleSuggestions {
 			Classifier classifier) {
 		// nome de pessoa começar igual (BELTRANO ...) não diz nada
 		if (key.length() < MIN_SIMILAR
-				|| CounterpartyNames.isPerson(fact.counterparty().personType(), fact.counterparty().name())) {
+				|| CounterpartyNames.isPerson(fact.counterparty().personType())) {
 			return Optional.empty();
 		}
 		record Match(Payee payee, String text) {
 		}
 		PayeeIdentifier own = PayeeIdentifier.name(key);
+		Set<Long> people = peopleAmong(all, classifier);
 		Optional<Match> best = classifier.payees()
 			.all()
 			.stream()
-			.filter(p -> p.defaultAccountId() != null && !p.self() && !p.identifiers().contains(own))
+			.filter(p -> p.defaultAccountId() != null && !p.self() && !people.contains(p.id()) && !p.identifiers().contains(own))
 			.flatMap(p -> p.identifiers()
 				.stream()
-				.filter(identifier -> identifier.kind() == PayeeIdentifier.Kind.NAME
-						&& !CounterpartyNames.looksLikePerson(identifier.value()))
+				.filter(identifier -> identifier.kind() == PayeeIdentifier.Kind.NAME)
 				.map(identifier -> new Match(p, CounterpartyNames.commonStart(key, identifier.value()))))
 			.filter(match -> match.text().length() >= MIN_SIMILAR)
 			.max(Comparator.comparingInt(match -> match.text().length()));
@@ -186,6 +189,16 @@ public final class RuleSuggestions {
 		return Optional.of(new Suggestion("SIMILAR:" + key + ":" + text + ":" + account, Kind.SIMILAR,
 				new Proposal(false, TextMatch.Op.STARTS_WITH, text, null, null, similar.nickname(), account), adopt, 0,
 				similar.id(), fact.counterparty().name().strip()));
+	}
+
+	/** Os favorecidos com alguma transação cuja contraparte é pessoa (a fonte disse, ou não disse nada). */
+	private static Set<Long> peopleAmong(Collection<Transaction> all, Classifier classifier) {
+		return all.stream()
+			.filter(other -> Classifier.theFact(other).map(f -> f.counterparty() != null
+					&& CounterpartyNames.isPerson(f.counterparty().personType())).orElse(false))
+			.flatMap(other -> classifier.payeeOf(other).stream())
+			.map(Payee::id)
+			.collect(Collectors.toSet());
 	}
 
 	private static boolean sameCounterparty(Transaction other, String key, Optional<Payee> payee,
