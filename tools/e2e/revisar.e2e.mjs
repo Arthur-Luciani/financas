@@ -80,7 +80,7 @@ jornada('classificar uma transação em Revisar e desfazer', async ({ page }) =>
     }
   }
   const bloco = page.locator('.month-block', { has: page.getByRole('heading', { name: /^Revisadas/ }) });
-  const linha = bloco.locator('.row', { hasText: 'Compra da jornada' });
+  const linha = bloco.locator('.row', { has: page.locator('.row-desc > span:first-child', { hasText: /^Compra da jornada$/ }) });
   assert.ok(texto(await linha.innerText()).includes('sempre para'), 'a lista mostra a revisada com o como');
   assert.equal((await api(`/transactions/${alvo}`)).title, 'Compra da jornada', 'o nome digitado é desta transação');
   for (const p of await api('/payees')) {
