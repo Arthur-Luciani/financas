@@ -15,12 +15,13 @@ import dev.financas.ledger.domain.transaction.Transaction;
 
 /**
  * Uma regra (ADR-0012, com o ADR-0014): condições sobre o lançamento de fato, que precisam casar
- * todas, e o que ela dá à transação. A ordem entre as regras é a {@code priority} (menor vale
- * antes); cada campo (nome, conta de contrapartida, extraordinário) vem da primeira regra que casa
+ * todas, e o que ela dá à transação. Vale antes a regra com mais condições
+ * ({@link Conditions#specificity}); a {@code priority} (menor vale antes) desempata (ADR-0036,
+ * {@link RuleOrder}); cada campo (nome, conta de contrapartida, extraordinário) vem da primeira regra que casa
  * e o define (o {@code Classifier}).
  *
  * @param id       nulo antes de gravar
- * @param priority menor = vale antes
+ * @param priority a ordem manual: menor = vale antes, entre as de mesma especificidade
  * @param enabled  desligada não casa com nada
  * @param stamp    quando foi criada e mudada; nulo antes de gravar e nas de antes das datas
  */
@@ -128,6 +129,22 @@ public record Rule(Long id, int priority, boolean enabled, Conditions when, Acti
 			if (dayMin != null && dayMax != null && dayMin > dayMax) {
 				throw new IllegalArgumentException("O primeiro dia é maior que o segundo");
 			}
+		}
+
+		/**
+		 * Quantas condições a regra tem (ADR-0036, item 1): contagem simples, sem pesos. O valor (mínimo e máximo),
+		 * o dia do mês (primeiro e último) e os meios contam um cada.
+		 */
+		public int specificity() {
+			int count = 0;
+			for (boolean filled : new boolean[] { payeeId != null, counterparty != null, description != null,
+					!channels.isEmpty(), direction != null, amountMin != null || amountMax != null,
+					dayMin != null || dayMax != null, accountId != null, document != null }) {
+				if (filled) {
+					count++;
+				}
+			}
+			return count;
 		}
 
 		/** Nenhuma condição: recusada (só para os testes descreverem a recusa). */

@@ -61,9 +61,9 @@ public final class RulePreview {
 	 *
 	 * @param draftId    a regra simulada ({@link #DRAFT_ID} se nova); nulo ao excluir ou mexer só no
 	 *                   favorecido
-	 * @param shadowedBy em ordem de prioridade
+	 * @param shadowedBy em ordem efetiva
 	 * @param classified as já classificadas que mudariam com "aplicar também", da mais recente
-	 * @param takenFrom  em ordem de prioridade; conta também as já classificadas que mudariam
+	 * @param takenFrom  em ordem efetiva; conta também as já classificadas que mudariam
 	 * @param manual     as manuais que a regra casa, da mais recente
 	 * @param matchCount quantas transações a regra casa (mudem ou não); 0 sem regra
 	 */
@@ -171,8 +171,7 @@ public final class RulePreview {
 		if ((winner.isEmpty() || winner.get().id().equals(draft.id())) && draft.then().title() != null) {
 			winner = matching.stream().filter(rule -> rule.then().title() != null).findFirst();
 		}
-		return winner.filter(rule -> !rule.id().equals(draft.id()) && (rule.priority() < draft.priority()
-				|| (rule.priority() == draft.priority() && rule.id() < draft.id())));
+		return winner.filter(rule -> !rule.id().equals(draft.id()) && RuleOrder.precedes(rule, draft));
 	}
 
 	private static List<RuleCount> counts(Classifier classifier, Map<Long, Integer> byRule) {
