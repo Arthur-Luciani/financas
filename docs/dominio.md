@@ -164,8 +164,11 @@ procura por documento, depois conta, depois nome.
 
 **Regra** (`domain.rule`): condições sobre o lançamento de fato, todas precisam casar (favorecido,
 contraparte e descrição com `IS`/`CONTAINS`/`STARTS_WITH`, meios, direção, valor, dia do mês, conta,
-documento) e ações (nome, conta de contrapartida, extraordinário). A menor prioridade vale antes;
-regras desligadas ficam guardadas. `RuleOrder` renumera; a nova entra no topo.
+documento) e ações (nome, conta de contrapartida, extraordinário). Vale antes a regra com **mais
+condições** (a especificidade é a contagem simples dos campos preenchidos; valor, dia do mês e meios contam um
+cada, ADR-0036); a prioridade (menor vale antes) desempata entre as de mesma especificidade; regras desligadas
+ficam guardadas. `RuleOrder` renumera a ordem manual; a nova entra no topo dela, e por isso vale primeiro só
+dentro da sua especificidade.
 
 **Classifier** (`domain.classifier`), a cascata da contrapartida (ADR-0017, item 4): `MANUAL` fica →
 estorno pareado (juntar, `AUTO`) → 1ª regra ligada que dá uma conta que serve (`RULE`) → saída para "sou

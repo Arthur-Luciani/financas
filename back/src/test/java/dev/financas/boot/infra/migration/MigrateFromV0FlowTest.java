@@ -117,19 +117,20 @@ class MigrateFromV0FlowTest extends SourcesFlowTest {
 		assertThat(padariaNow.get("nickname").asString()).isEqualTo("Padaria Pao Dourado");
 		assertThat(names(padariaNow)).containsExactlyInAnyOrder("PADARIA PAO DOURADO", "PADARIA PAO DOURADO LTDA");
 
-		// regras: na ordem de antes, com os meios no lugar dos tipos
+		// regras: na ordem efetiva (mais condições primeiro, a de antes desempata, ADR-0036), com os meios no
+		// lugar dos tipos
 		List<JsonNode> rules = list(api().get("/api/rules").ok()).stream().map(entry -> entry.get("rule")).toList();
 		assertThat(rules).extracting(rule -> rule.path("title").asString(rule.path("counterpartyText").asString("")))
-			.containsExactly("FAZENDA", "Lanche da tarde", "Pix do começo do mês", "", "Uber", "Xyz", "", "LOJA VELHA",
+			.containsExactly("FAZENDA", "Lanche da tarde", "Pix do começo do mês", "", "Xyz", "", "Uber", "LOJA VELHA",
 					"PIX MARKETPLACE");
 		assertThat(list(rules.get(0).get("channels"))).extracting(JsonNode::asString).containsExactly("BOLETO");
 		assertThat(rules.get(0).get("direction").asString()).isEqualTo("OUT");
 		assertThat(list(rules.get(2).get("channels"))).extracting(JsonNode::asString).containsExactly("PIX");
 		assertThat(rules.get(2).get("direction").isNull()).isTrue();
 		assertThat(rules.get(3).get("counterAccountId").asLong()).isEqualTo(systemAccount(accounts, "INCOME"));
-		assertThat(rules.get(4).get("enabled").asBoolean()).isFalse();
-		assertThat(rules.get(5).get("counterAccountId").isNull()).isTrue();
-		assertThat(rules.get(6).get("payeeId").asLong()).isEqualTo(padaria);
+		assertThat(rules.get(4).get("counterAccountId").isNull()).isTrue();
+		assertThat(rules.get(5).get("payeeId").asLong()).isEqualTo(padaria);
+		assertThat(rules.get(6).get("enabled").asBoolean()).isFalse();
 		assertThat(rules.get(7).get("counterAccountId").asLong()).isEqualTo(account(accounts, "Coisas antigas").get("id").asLong());
 
 		// recorrentes ignorados com os ids novos

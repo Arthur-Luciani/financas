@@ -72,11 +72,12 @@ class RulePreviewTest {
 
 	@Test
 	void aRuleAboveThatKeepsTheTransactionsShadowsTheDraft() {
-		Classifier now = now(List.of(pessoas));
+		Rule pessoasDoJogo = new Rule(1L, 1, true, futebol, new Rule.Actions(null, plano.pessoas.id(), false));
+		Classifier now = now(List.of(pessoasDoJogo));
 		Transaction jogo = now.apply(pix(plano.corrente, "-55.00", "Beltrano"));
 		Rule draft = draft(futebol, new Rule.Actions(null, plano.esporte.id(), false), 2);
 
-		RulePreview.Result preview = RulePreview.of(List.of(jogo), now, now.withRules(List.of(pessoas, draft)), draft,
+		RulePreview.Result preview = RulePreview.of(List.of(jogo), now, now.withRules(List.of(pessoasDoJogo, draft)), draft,
 				null, UnaryOperator.identity());
 
 		assertThat(preview.changes()).isEmpty();
@@ -194,9 +195,9 @@ class RulePreviewTest {
 
 	@Test
 	void aDraftThatOnlyNamesIsShadowedByANamingRuleAboveButNotByAnAccountOnlyRule() {
-		Rule naming = new Rule(1L, 1, true, Rule.Conditions.builder().payee(3L).build(),
+		Rule naming = new Rule(1L, 1, true, futebol,
 				new Rule.Actions("Racha", null, false));
-		Rule accountOnly = new Rule(2L, 1, true, Rule.Conditions.builder().payee(3L).build(),
+		Rule accountOnly = new Rule(2L, 1, true, futebol,
 				new Rule.Actions(null, plano.pessoas.id(), false));
 		Rule draft = draft(futebol, new Rule.Actions("Futebol", null, false), 5);
 
@@ -215,7 +216,7 @@ class RulePreviewTest {
 
 	@Test
 	void whenTheDraftWinsTheAccountTheNameIsStillChecked() {
-		Rule naming = new Rule(1L, 1, true, Rule.Conditions.builder().payee(3L).build(),
+		Rule naming = new Rule(1L, 1, true, futebol,
 				new Rule.Actions("Racha", null, false));
 		Rule draft = draft(futebol, new Rule.Actions("Futebol", plano.esporte.id(), false), 5);
 
@@ -236,10 +237,32 @@ class RulePreviewTest {
 	}
 
 	@Test
-	void anEditedDraftIsShadowedOnATiedPriorityOnlyByTheLowerId() {
-		Rule lower = new Rule(1L, 5, true, Rule.Conditions.builder().payee(3L).build(),
+	void aRuleWithMoreConditionsShadowsTheDraftEvenWithAWorsePriority() {
+		Rule moreSpecific = new Rule(1L, 9, true,
+				Rule.Conditions.builder().payee(3L).direction(Direction.OUT)
+					.amount(new java.math.BigDecimal("55"), new java.math.BigDecimal("55"))
+					.days(1, 31)
+					.build(),
 				new Rule.Actions(null, plano.pessoas.id(), false));
-		Rule higher = new Rule(9L, 5, true, Rule.Conditions.builder().payee(3L).build(),
+		Rule draft = draft(futebol, new Rule.Actions(null, plano.esporte.id(), false), 1);
+
+		assertThat(shadowing(List.of(moreSpecific), draft).shadowedBy()).containsExactly(new RuleCount(1L, 1));
+	}
+
+	@Test
+	void aRuleWithFewerConditionsNeverShadowsTheDraftEvenWithABetterPriority() {
+		Rule looser = new Rule(1L, 1, true, Rule.Conditions.builder().payee(3L).build(),
+				new Rule.Actions(null, plano.pessoas.id(), false));
+		Rule draft = draft(futebol, new Rule.Actions(null, plano.esporte.id(), false), 9);
+
+		assertThat(shadowing(List.of(looser), draft).shadowedBy()).isEmpty();
+	}
+
+	@Test
+	void anEditedDraftIsShadowedOnATiedPriorityOnlyByTheLowerId() {
+		Rule lower = new Rule(1L, 5, true, futebol,
+				new Rule.Actions(null, plano.pessoas.id(), false));
+		Rule higher = new Rule(9L, 5, true, futebol,
 				new Rule.Actions(null, plano.pessoas.id(), false));
 		Rule edited = new Rule(4L, 5, true, futebol, new Rule.Actions(null, plano.esporte.id(), false));
 
