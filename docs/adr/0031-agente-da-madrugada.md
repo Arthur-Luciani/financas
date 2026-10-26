@@ -1,12 +1,14 @@
 ---
-status: aceito
+status: substituido
+substituido-por: [37]
 ---
 
 # ADR-0031: O agente da madrugada: issues do milestone viram PR em rascunho
 
 ## Status
 Aceito (2026-10-22), com a rotina rodando (#213 e #214). Proposto em 2026-10-21 com três rodadas por noite;
-aceito com uma só (item 3). Complementa o
+aceito com uma só (item 3). Substituído pelo [ADR-0037](0037-fluxo-autonomo.md) em 2026-10-26 (o
+Piloto: etapas encadeadas numa branch de entrega, com o vigia no lugar da rotina noturna; #299). Complementa o
 [ADR-0026](0026-issues-como-origem-do-trabalho.md) e o [ADR-0028](0028-processo-simples.md) sem mudar as
 regras deles. Origem: #184.
 

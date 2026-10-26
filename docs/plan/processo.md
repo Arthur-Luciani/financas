@@ -3,8 +3,9 @@
 Como o trabalho anda neste repositório. As decisões estão no
 [ADR-0015](../adr/0015-reescrita-lado-a-lado-testes-e-processo.md) (testes, PR), no
 [ADR-0026](../adr/0026-issues-como-origem-do-trabalho.md) (issues como origem) e no
-[ADR-0028](../adr/0028-processo-simples.md) (rótulos, sem sub-issues); as regras de código e de testes,
-no `CLAUDE.md`.
+[ADR-0028](../adr/0028-processo-simples.md) (rótulos, sem sub-issues) e no
+[ADR-0037](../adr/0037-fluxo-autonomo.md) (o Piloto: contrato por etapa, branch de entrega); as regras de
+código e de testes, no `CLAUDE.md`.
 
 ## 1. Sempre uma issue
 
@@ -17,7 +18,8 @@ Issue é **trabalho a fazer agora**:
 - O que só valeria "quando o uso mostrar que falta" não vira issue. Se o uso mostrar, abre-se então.
 
 Branch com o prefixo do tipo e o número (`fix/33-conta-padrao`, `feat/80-aviso-da-fonte`); prefixos:
-`feat/`, `fix/`, `docs/`, `refactor/`, `test/`, `chore/`, `perf/`. PR com squash merge e título em
+`feat/`, `fix/`, `docs/`, `refactor/`, `test/`, `chore/`, `perf/`. A branch de entrega de um trabalho grande
+no Piloto é `entrega/<N>-<nome>` (item 4), sem tipo. PR com squash merge e título em
 Conventional Commits, em português. CI verde antes do merge. Mais de uma coisa num PR só quando são da
 mesma issue.
 
@@ -96,6 +98,67 @@ parcial, continuar em sessão nova. O que ficar para depois do merge vira na hor
 Os planos de antes deste processo (reescrita, instalação, celular, demonstração, navegação) ficam como
 estão, com as pastas, as fases e os cabeçalhos, como registro.
 
+### Contrato da etapa
+
+No Piloto (item 7, [ADR-0037](../adr/0037-fluxo-autonomo.md)) a seção de cada etapa do plano é um
+**contrato**: tudo o que a sessão precisa para fazer a etapa sem perguntar nada. Escrevê-lo é o
+**preparar**, uma sessão interativa com o usuário, e o plano entra na `main` num PR `docs:` antes da
+primeira etapa. O formato:
+
+```markdown
+## 3. <nome da etapa>
+
+**Revisar:** não — <por quê, opcional>
+
+### Objetivo
+O que muda para quem usa (ou para o processo), numa frase ou duas.
+
+### Onde mexe
+Arquivos, classes e telas, conferidos no código do dia do preparar; o que não mexe, quando confunde.
+
+### Comportamentos
+O que os testes afirmam: os do domínio (TDD), os fluxos via HTTP, as specs e as jornadas.
+
+### Decidido
+As escolhas que a sessão poderia fazer de outro jeito, cada uma com o porquê.
+
+### Parar se
+As situações em que a sessão para e pergunta em vez de decidir (item 7, "Parar").
+
+### Desenho
+Só em etapa de tela: a prancheta, o viewport e os estados a comparar.
+
+### Pronto quando
+Critério verificável, com os comandos e o que conferir.
+
+### Handoff
+Vazio até o PR da etapa: feito, pendente, decisões, pegadinhas, pendências descobertas com o destino.
+```
+
+- **Onde está cada coisa**: o plano começa com a linha `Issue: [#N](…)`, que é como o `piloto.yml` acha o
+  plano da issue; a seção `## k.` é o k-ésimo item do checklist "Etapas" da issue (etapa já feita antes do
+  plano não precisa de seção, mas o número segue o checklist).
+- **Obrigatórios**: `**Revisar:** sim` ou `não` (a primeira linha da seção), `### Parar se` e
+  `### Pronto quando`. Um plano com algum `**Revisar:**` é plano de contrato, e o verificador (item 6)
+  cobra os três em toda etapa dele; os planos sem o campo ficam como estão.
+- **`Revisar: sim`** quando o usuário quer ver antes de entrar na entrega: migração de dados, mudança de
+  comportamento que ele precisa sentir, decisão que o contrato só pôde fechar pela metade. Com `não`, o PR
+  entra sozinho pelos portões (item 7).
+- **O teste do contrato**: um agente faria a etapa sem perguntar nada. Se falta decisão, é do preparar.
+- **Issue de uma etapa só** no Piloto não ganha plano: o contrato é o corpo da issue (item 3), com
+  "Pronto quando" e nada "Em aberto".
+
+### Entrega
+
+Um trabalho grande no Piloto anda numa branch **`entrega/<N>-<nome>`**, criada da `main` pela primeira
+etapa:
+
+- Cada etapa é um PR com o prefixo do tipo (`feat/`, `fix/`…), **base na entrega** e `Refs #N`.
+- O merge da etapa na entrega é do `piloto.yml`, pelos portões (item 7); o `[x]` da etapa também.
+- Depois da última etapa, o PR final **`entrega/<N>-<nome>` → `main`** leva `Closes #N`, o resumo dos
+  Handoffs e o link de cada etapa, com squash. O merge na `main` é sempre do usuário.
+- A entrega recebe a `main` por merge (nunca rebase); conflito mecânico a sessão resolve, de lógica é parada.
+
 ## 5. Pendências descobertas
 
 O que aparece fora do escopo no meio do trabalho
@@ -135,37 +198,52 @@ Regra nova de estrutura entra no verificador, com teste, no mesmo PR que a cria 
 
 ## 7. Sessões do Claude
 
-Toda sessão começa com o [prompt padrão](prompt-de-sessao.md): plano primeiro, implementação depois da
-aprovação, `/code-review` antes do PR.
+**À mão**: a sessão começa com o [prompt padrão](prompt-de-sessao.md) (`/curta <N>`, `/longa <N> <etapa>
+[plano]`): plano primeiro, implementação depois da aprovação, `/code-review` antes do PR.
 
-**Madrugada** ([ADR-0031](../adr/0031-agente-da-madrugada.md)): a issue posta no milestone **Madrugada**
-é feita por um agente na nuvem, em uma rodada por noite, uma issue por rodada. Ele abre o PR em rascunho e tira a issue do
-milestone; o merge é do usuário. Só entra `bug`, `melhoria` ou `manutenção` sem nada "Em aberto", com
-"Pronto quando" claro e sem mexer em `deploy/` nem em `installer/`. Issue que não serve volta com um
-comentário dizendo o que falta, fora do milestone.
+**O Piloto** ([ADR-0037](../adr/0037-fluxo-autonomo.md)): a issue posta no milestone **Piloto** anda
+sozinha, uma etapa por sessão nova na nuvem, pelo contrato do plano (item 4). O usuário entra em três
+momentos: o **preparar** (o contrato), o **destravar** (quando a sessão para) e a **revisão da entrega**
+(o PR final para a `main`).
 
-- **O passo a passo** é a skill [`madrugada`](../../.claude/skills/madrugada/SKILL.md): mudar o que o agente
-  faz é um PR nela, não uma edição na rotina.
-- **A rotina** é uma tarefa agendada do Claude Code na nuvem que dispara às 1h50 de Brasília
-  (`CRON_TZ=America/Sao_Paulo 50 1 * * *`, fora do minuto 0, em que os agendamentos atrasam). Cada
-  disparo abre uma sessão nova no ambiente preparado pela #213 ([O Claude Code na
-  nuvem](../operacao.md#o-claude-code-na-nuvem)) e faz uma issue; a reserva da skill impede que duas rodadas
-  peguem a mesma.
-  O prompt dela só manda seguir a skill e autoriza o que a skill faz no GitHub:
+- **A orquestração** é o workflow `piloto.yml`, sem LLM: no merge de uma etapa na entrega, marca o `[x]` e
+  dispara a próxima sessão pelo gatilho de API da tarefa agendada "etapa"; na última, abre o PR final. O
+  **vigia** dispara a issue do Piloto em que nada anda (sem reserva válida e sem PR: o plano recém-mergeado,
+  a issue pequena recém-posta, a destravada ou a sessão que caiu) e o PR de etapa vermelho e parado; roda de
+  hora em hora, no merge de um plano e quando uma issue entra no milestone.
+- **A sessão** segue a skill `etapa`: reserva a issue, pega a primeira etapa sem `[x]`, faz o merge da `main`
+  na entrega, implementa em TDD, roda `mvn install` e o `/code-review`, chama os subagentes e abre o PR com o
+  Handoff, inscrita nele até o CI ficar verde.
+- **Os subagentes** (`.claude/agents/`) dão o parecer sem o viés de quem implementou: o `conferir-contrato`
+  (sempre) compara o diff com o contrato e comenta no PR com o marcador
+  `<!-- conferir-contrato: aprovado sha=<sha> -->` (ou `reprovado`); o `conferir-desenho` (etapa de tela)
+  compara os prints com a prancheta.
+- **Os portões** do merge automático na entrega: CI verde no SHA atual, parecer `aprovado` para esse SHA,
+  diferenças do desenho com destino e `Revisar: não`. Com `Revisar: sim`, o PR espera o merge do usuário, e o
+  fluxo segue dali.
+- **Parar**: num "Parar se" do contrato, ou numa decisão que ele não cobre, a sessão comenta na issue
+  (pergunta, opções, recomendação), tira a issue do milestone e encerra sem PR. **Destravar**: responder e
+  devolver a issue ao milestone; o vigia a dispara (ou, à mão, "Run workflow" no `piloto.yml`).
+- **Issue pequena** (uma etapa) passa pelo mesmo fluxo, sem plano e sem entrega: o PR vai direto para a
+  `main`, e o merge é do usuário.
 
-  > Siga a skill `madrugada` (`.claude/skills/madrugada/SKILL.md`) do repositório arthur-luciani/financas.
-  > Você está autorizado a fazer o que ela pede no GitHub sem perguntar: criar e enviar a branch com o prefixo
-  > do tipo e o número da issue, abrir o PR em rascunho, comentar nas issues e no PR, tirar issues do
-  > milestone Madrugada, reservar a issue com o comentário da skill, criar issues novas sem milestone e apagar a
-  > branch que você mesmo enviou se o PR não abrir. Nunca faça merge, nunca envie para a `main` e não reabra nada.
+**Em implantação** ([#299](https://github.com/Arthur-Luciani/financas/issues/299),
+[plano](fluxo-autonomo.md)): o formato do contrato e este texto já valem; o verificador, o `piloto.yml`, os
+subagentes e as skills `preparar` e `etapa` chegam nas etapas seguintes, e até lá as etapas andam à mão
+(`/longa`). Até a etapa que tira a skill `madrugada`, a rotina abaixo continua como está.
 
-- **Criar a tarefa** pela tela de tarefas agendadas do claude.ai, com o repositório `arthur-luciani/financas`
-  anexado. Criada por uma sessão (a ferramenta de agendamento), ela nasce sem repositório e a rodada termina
-  sem conseguir clonar (#214).
-- **Disparar à mão** (para testar uma mudança na skill depois do merge): pela lista de tarefas agendadas do
-  Claude Code, "Executar agora", com uma issue pequena no milestone.
-- **O PR da rodada** traz o resultado do `/code-review` e uma seção `## Handoff` (feito, pendente,
-  decisões que o agente tomou sozinho, pegadinhas), para a revisão começar por ali.
+**Madrugada** ([ADR-0031](../adr/0031-agente-da-madrugada.md), substituído pelo ADR-0037; sai na #299): a
+issue posta no milestone **Madrugada** é feita por um agente na nuvem, em uma rodada por noite, uma issue
+por rodada, com PR em rascunho e merge do usuário. O passo a passo é a skill
+[`madrugada`](../../.claude/skills/madrugada/SKILL.md); a rotina é uma tarefa agendada do Claude Code na
+nuvem (`CRON_TZ=America/Sao_Paulo 50 1 * * *`), criada pela tela de tarefas agendadas do claude.ai com o
+repositório anexado (#214). O prompt dela só manda seguir a skill e autoriza o que a skill faz no GitHub:
+
+> Siga a skill `madrugada` (`.claude/skills/madrugada/SKILL.md`) do repositório arthur-luciani/financas.
+> Você está autorizado a fazer o que ela pede no GitHub sem perguntar: criar e enviar a branch com o prefixo
+> do tipo e o número da issue, abrir o PR em rascunho, comentar nas issues e no PR, tirar issues do
+> milestone Madrugada, reservar a issue com o comentário da skill, criar issues novas sem milestone e apagar a
+> branch que você mesmo enviou se o PR não abrir. Nunca faça merge, nunca envie para a `main` e não reabra nada.
 
 ## 8. Comprovar um PR com a demonstração
 

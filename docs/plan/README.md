@@ -16,6 +16,7 @@ sessões: [prompt-de-sessao.md](prompt-de-sessao.md).
 | Modo demonstração (ADR-0024) | [#24](https://github.com/Arthur-Luciani/financas/issues/24) | [demo/](demo/README.md) |
 | Navegação por tipos de tela, a história do Cofre e o vocabulário (ADR-0027) | [#83](https://github.com/Arthur-Luciani/financas/issues/83) | [navegacao/](navegacao/README.md) |
 | Revisão e classificação previsível (ADR-0033) | [#262](https://github.com/Arthur-Luciani/financas/issues/262) | [revisao.md](revisao.md) |
+| Fluxo autônomo: o Piloto, contrato por etapa e branch de entrega (ADR-0037) | [#299](https://github.com/Arthur-Luciani/financas/issues/299) | [fluxo-autonomo.md](fluxo-autonomo.md) |
 
 Os planos em pastas são do processo anterior (uma pasta por plano, uma fase por arquivo, com cabeçalhos
 YAML) e ficam como registro; todos estão encerrados. Os de arquivo único seguem o
