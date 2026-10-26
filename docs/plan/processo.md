@@ -241,8 +241,8 @@ momentos: o **preparar** (o contrato), o **destravar** (quando a sessão para) e
 **Em implantação** ([#299](https://github.com/Arthur-Luciani/financas/issues/299),
 [plano](fluxo-autonomo.md)): o formato do contrato, o verificador (item 6), este texto e o `piloto.yml` (a
 orquestração, em [`docs/operacao.md`](../operacao.md#o-piloto); falta a configuração fora do repositório, etapa 6)
-já valem; os subagentes e as skills `preparar` e `etapa` chegam nas etapas seguintes, e até lá as etapas andam à
-mão (`/longa`). Até a etapa que tira a skill `madrugada`, a rotina abaixo continua como está.
+e o subagente `conferir-contrato` (`.claude/agents/`) já valem; o `conferir-desenho` e as skills `preparar` e
+`etapa` chegam nas etapas seguintes, e até lá as etapas andam à mão (`/longa`). Até a etapa que tira a skill `madrugada`, a rotina abaixo continua como está.
 
 **Madrugada** ([ADR-0031](../adr/0031-agente-da-madrugada.md), substituído pelo ADR-0037; sai na #299): a
 issue posta no milestone **Madrugada** é feita por um agente na nuvem, em uma rodada por noite, uma issue
