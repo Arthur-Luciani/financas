@@ -37,7 +37,9 @@ marcador (sem marcador o portão não libera nada).
 1. Leia a seção `## k.` inteira do plano (`git show <sha>:<plano>`): Objetivo, Onde mexe, Comportamentos,
    Decidido, Parar se, Desenho (se houver), Pronto quando, Handoff.
 2. Leia os **Handoffs das etapas anteriores** (decisões e pegadinhas que a etapa k herda) e o `CLAUDE.md`.
-3. Leia o diff: `git diff <base>...<sha>` (e `--stat` primeiro). Para ver um arquivo inteiro, `git show
+3. Leia o diff: `git diff <base>...<sha>` (e `--stat` primeiro). A base é nome de branch: se a local não
+   existir ou estiver atrás, use `origin/<base>` (`git rev-parse --verify` diz qual existe); confirme que o SHA
+   existe (`git cat-file -t <sha>`). Sem base ou SHA resolvíveis, devolva o que falta, sem marcador. Para ver um arquivo inteiro, `git show
    <sha>:<arquivo>`.
 4. Confira, **procurando o que está errado** (postura adversarial: o que o diff faz e o contrato não pede, e o
    que o contrato pede e o diff não faz):
@@ -88,8 +90,10 @@ Base `<base>`, commit `<sha curto>`.
 ```
 
 - A **última linha** é o marcador, e só ele: `aprovado` quando **nenhuma** linha da tabela é `desvio` e as duas
-  listas são "nada"; `reprovado` em qualquer outro caso. Item `não verificável` não reprova sozinho, mas é dito.
-- O `sha=` é o SHA completo que você recebeu, sem abreviar nem trocar.
+  listas são "nada"; `reprovado` em qualquer outro caso. Item `não verificável` não reprova sozinho, mas é dito
+  — exceto um Comportamento sem teste no diff, que é `desvio` (não é "não verificável": o teste não existe).
+- O marcador fica solto na última linha, **fora de bloco de código**, e o `sha=` é o SHA completo que você
+  recebeu, sem abreviar nem trocar.
 - Cada desvio diz o que o contrato manda, o que o diff faz e **onde**, para a sessão corrigir sem adivinhar. Se o
   desvio é do **contrato** (ele pede o impossível ou se contradiz), diga isso: não é para a sessão contornar, é
   parada.

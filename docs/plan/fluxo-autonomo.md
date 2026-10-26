@@ -454,8 +454,17 @@ texto do arquivo do agente (ver Pegadinhas), com a etapa 2 e a base `69f2748`:
   `etapa` chama o agente) e no ensaio (etapa 7); se não aparecer, é "Parar se" daquela etapa.
 - O `tools: Bash` não restringe subcomandos: a limitação a `git diff/log/show` é de instrução (ADR-0037, item 9).
 
-**Pendências descobertas.**
-- Nenhuma fora do escopo.
+**Pendências descobertas.** O `/code-review` (medium) trouxe seis achados:
+- Base como nome de branch que pode não existir local → resolvida aqui (o prompt manda usar `origin/<base>` e
+  conferir o SHA).
+- Comportamento sem teste caía em `não verificável` e aprovava; marcador fora de bloco de código e SHA completo →
+  resolvida aqui (Comportamento sem teste é `desvio`; marcador solto e com SHA completo).
+- A nota do `processo.md` dizia que o agente "já vale" → resolvida aqui (diz que a confirmação é na etapa 5).
+- `Bash` liberado inteiro e prompt injection no diff → descartada (limite conhecido da plataforma, ADR-0037 item 9:
+  garantia de instrução, com a revisão final do usuário como segunda verificação).
+- Pareceres de um `general-purpose`, não do agente carregado → descartada (o arquivo só carrega na sessão
+  seguinte; a confirmação está nas Pegadinhas e vai à etapa 5).
+- Frontmatter YAML → descartada (lido pelo PyYAML: `name`, `description`, `tools`, `model`).
 
 ## 5. As skills preparar e etapa
 
