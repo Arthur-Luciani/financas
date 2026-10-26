@@ -243,7 +243,8 @@ formato do contrato, o verificador (item 6), este texto, o `piloto.yml` (a orque
 [`docs/operacao.md`](../operacao.md#o-piloto)), o subagente `conferir-contrato` (`.claude/agents/`) e as skills
 `preparar` e `etapa` (`.claude/skills/`) já existem; a skill `madrugada` saiu. Falta a configuração fora do
 repositório (etapa 6: milestone, tarefa agendada "etapa", segredos, apagar a rotina da madrugada), o ensaio na #293
-(etapa 7) e o `conferir-desenho` (etapa 8). Até lá as etapas andam à mão (`/longa`).
+(etapa 7) e o `conferir-desenho` (etapa 8). Até lá as etapas andam à mão (`/longa`). A tarefa agendada da madrugada continua criada até a etapa 6, mas sem a
+skill que ela invoca: **pause-a** (ou apague-a) no claude.ai assim que este texto chegar à `main`.
 
 ## 8. Comprovar um PR com a demonstração
 

@@ -51,8 +51,9 @@ que o `conferir-contrato` compara o diff com o texto: "Onde mexe" e "Comportamen
    `node --test tools/*.test.mjs`.
 2. Branch `docs/<N>-<nome>`, PR `docs:` com **`Refs #<N>`** (nunca `Closes`; a issue fecha no PR final da entrega),
    título em Conventional Commits em português e o corpo pelo `.github/pull_request_template.md`.
-3. Ponha a issue no milestone **Piloto** ao abrir o PR: o vigia não dispara issue grande sem o plano na `main`, então
-   o **merge do plano** (que é do usuário) é o que começa a primeira etapa.
+3. Ponha a issue no milestone **Piloto** ao abrir o PR: o vigia (`vigia` em `tools/piloto.mjs`) não dispara issue
+   grande sem o plano na `main`, e a skill `etapa` também encerra sem o plano em `origin/main`; então o **merge do
+   plano** (que é do usuário) é o que começa a primeira etapa.
 4. Diga ao usuário o que acontece depois do merge: a sessão da etapa 1 abre sozinha, em até uma hora ou no evento do
    merge, e ele só volta quando a sessão parar ou no PR final.
 

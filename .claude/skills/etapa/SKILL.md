@@ -34,8 +34,14 @@ dispararia (`docs/operacao.md`, "O Piloto"): a mais antiga, com etapa sem `[x]`,
 
 ```bash
 m=$(gh api 'repos/{owner}/{repo}/milestones?state=open' --jq '.[] | select(.title=="Piloto") | .number')
+# sem número no disparo: as abertas do Piloto, a mais antiga primeiro
+gh api "repos/{owner}/{repo}/issues?milestone=$m&state=open&sort=created&direction=asc&per_page=100" \
+  --jq '.[] | select(.pull_request | not) | "\(.number) \(.title)"'
+# a issue escolhida
 gh api "repos/{owner}/{repo}/issues/<N>" --jq '{milestone: .milestone.title, state, body}'
 ```
+
+Sem número, percorra a lista até a primeira com etapa pendente que passe na trava (passo 2).
 
 **Issue fora do milestone Piloto, ou fechada → encerre sem fazer nada** (sem comentário). Leia a issue **com os
 comentários** (`…/issues/<N>/comments?per_page=100`): um comentário pode mudar o corpo, e a resposta de um destravar
@@ -47,16 +53,19 @@ A **etapa da vez, k**, é o primeiro item sem `[x]` do checklist `## Etapas` do 
 
 Antes de qualquer outra coisa:
 
-1. **PR de etapa aberto na entrega que não é o da etapa k** (base `entrega/<N>-…`, corpo com `Refs #<N>` e
-   `<!-- piloto:etapa <j> -->` com j ≠ k) → encerre. Quem anda é aquele PR.
-   `gh api 'repos/{owner}/{repo}/pulls?state=open&per_page=100' --jq '.[] | select((.body // "") | test("Refs #<N>\\b")) | "\(.number) \(.base.ref) \(.head.ref)"'`
-2. **PR da etapa k aberto** (corpo com `<!-- piloto:etapa <k> -->`) → **continue nele** (passo 7, "Continuar um PR"),
-   sem olhar a reserva: é o caso do CI vermelho, do parecer reprovado e do conflito.
-3. **Sem PR**, e reserva válida da etapa k → encerre. A reserva é um comentário com
-   `<!-- piloto:reserva etapa=<k> -->` de menos de 6 horas, sem `<!-- piloto:parada etapa=… -->` depois dele.
-   Reserva de **outra** etapa não conta (senão cada passagem de etapa travaria por 6 horas).
-   `gh api 'repos/{owner}/{repo}/issues/<N>/comments?per_page=100' --jq '[.[] | select(.body | test("piloto:reserva etapa=<k> ")) | select(now - (.created_at | fromdateiso8601) < 21600)] | length'`
-   dá `0` quando não há reserva (confira à mão a `piloto:parada` posterior).
+1. **PR em andamento na entrega que não é o da etapa k** → encerre. É todo PR aberto com base ou head
+   `entrega/<N>-…` cujo `<!-- piloto:etapa <j> -->` não é o k (o PR final `entrega/<N>-… → main` e um PR de
+   entrega sem marcador também contam: a entrega está sendo fechada ou há algo estranho, e não é para você decidir).
+   `gh api 'repos/{owner}/{repo}/pulls?state=open&per_page=100' --jq '.[] | select(.base.ref|startswith("entrega/<N>-")) , select(.head.ref|startswith("entrega/<N>-")) | "\(.number) \(.base.ref) \(.head.ref)"'`
+2. **PR da etapa k aberto** (corpo com `<!-- piloto:etapa <k> -->`; na issue de uma etapa, o PR aberto para a `main` com
+   `Closes #<N>`) → **continue nele** (passo 7, "Continuar um PR"), sem olhar a reserva: é o caso do CI vermelho, do
+   parecer reprovado e do conflito. Se ele já está pronto (CI verde no SHA atual, parecer `aprovado` para esse SHA,
+   nenhum comentário de revisão sem resposta), **encerre sem fazer nada**: ele espera o portão ou o merge do usuário.
+3. **Sem PR**, e reserva válida da etapa k → encerre. A reserva vale se existe um comentário
+   `<!-- piloto:reserva etapa=<k> -->` de menos de 6 horas **e** nenhum `<!-- piloto:parada etapa=… -->` mais novo
+   que ele (a parada seguida de um destravar anula a reserva). Reserva de **outra** etapa não conta (senão cada
+   passagem de etapa travaria por 6 horas).
+   `gh api 'repos/{owner}/{repo}/issues/<N>/comments?per_page=100' --jq '([.[] | select(.body | test("piloto:reserva etapa=<k>\\s")) | .created_at | fromdateiso8601] | max) as $r | ([.[] | select(.body | test("piloto:parada etapa=")) | .created_at | fromdateiso8601] | max) as $p | if $r != null and (now - $r) < 21600 and ($p == null or $p < $r) then "reservada" else "livre" end'`
 4. Senão, **reserve** com o ambiente já conferido (passo 0):
 
    ```markdown
@@ -75,7 +84,8 @@ Antes de qualquer outra coisa:
   issue (passo 9).
 - O que o contrato manda ler (ADRs, arquivos) e o código que ele cita em "Onde mexe". Confira se isso ainda existe.
 
-O contrato tem `**Revisar:**`, `### Parar se` e `### Pronto quando`. Se faltar algum, ou o contrato se contradiz ou
+O contrato tem `**Revisar:**`, `### Parar se` e `### Pronto quando`. Issue com mais de um item no checklist e **sem plano na `origin/main`** (o PR do plano ainda não foi mergeado):
+encerre sem fazer nada e sem comentar; o merge do plano é o que começa a primeira etapa. Se faltar algum campo, ou o contrato se contradiz ou
 pede o impossível, é parada (passo 8), não improviso.
 
 ## 4. A entrega e a branch da etapa
@@ -118,8 +128,9 @@ Com tudo commitado e enviado a branch da etapa (`git push -u origin <branch>`; o
 
 1. Chame o subagente **`conferir-contrato`** (`.claude/agents/conferir-contrato.md`) passando o caminho do plano, o
    número k, a base (`entrega/<N>-<nome>`) e o **SHA completo** do `HEAD` (`git rev-parse HEAD`).
-2. Se o contrato tem `### Desenho`, chame também o `conferir-desenho` (quando existir, etapa 8 da #299) com a
-   prancheta, o viewport, os estados e os prints do `comprovar-pr`.
+2. Se o contrato tem `### Desenho`, chame também o `conferir-desenho` (`.claude/agents/conferir-desenho.md`) com a
+   prancheta, o viewport, os estados e os prints do `comprovar-pr`. Enquanto esse agente não existir (etapa 8 da
+   #299), etapa com `### Desenho` é **parada** (passo 8): não há quem confira o desenho.
 3. **Poste o texto do parecer no PR, sem editar** (passo 7); a última linha é o marcador que o `piloto.yml` lê.
 4. `reprovado` → corrija o código, rode de novo os testes, commit, push e chame o subagente de novo: o parecer vale
    para o SHA, e um push depois dele o invalida. Se o desvio é **do contrato** (pede o impossível ou se contradiz),
@@ -154,7 +165,8 @@ Num "Parar se" do contrato, ou numa decisão que ele não cobre (arquitetura, co
 cuja causa você não acha, "Pronto quando" que não se cumpre, mudança que acabou tocando `deploy/` ou `installer/`):
 
 1. **Envie a branch da etapa como está** (`git push -u origin <branch>`, sem PR): o contêiner some e o trabalho com
-   ele. Se nada foi feito, não há o que enviar.
+   ele. Se nada foi feito, não há o que enviar. Se o hook do verificador negar o push, corrija o achado de estrutura
+   (costuma ser barato); se não der, diga no comentário que a branch **não** foi enviada e o que ficou só local.
 2. Comente na issue:
 
    ```markdown
@@ -177,7 +189,9 @@ Sem plano em arquivo e sem entrega: o contrato é o corpo da issue ("Pronto quan
 em aberto, é parada). A branch sai da `main` (`fix/<N>-…`, `feat/<N>-…`, `chore/<N>-…`) e o PR vai para a `main` com
 **`Closes #<N>`**, sem `<!-- piloto:etapa -->` e sem esperar portão: o merge é do usuário. O parecer do
 `conferir-contrato` não se aplica (não há plano); o `/code-review` sim, com `origin/main...HEAD`. O Handoff vai numa
-seção `## Handoff` no corpo do PR. Tire a issue do milestone ao abrir o PR, para o vigia não a disparar de novo.
+seção `## Handoff` no corpo do PR. Mantenha a issue no milestone: o vigia só enxerga PR com `<!-- piloto:etapa -->`, então não retoma esse PR se a
+sessão cair ou o CI ficar vermelho; o usuário a dispara de novo (a trava do passo 2.2 continua no PR aberto). Fora
+disso a reserva de 6 horas impede um disparo duplicado. Acompanhe o PR até o CI ficar verde, como no passo 7.
 
 ## 10. Resumo na sessão
 
