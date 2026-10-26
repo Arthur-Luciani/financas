@@ -541,6 +541,55 @@ Skill `preparar` (sessão interativa do usuário):
 
 ### Handoff
 
+**Feito.** `.claude/skills/etapa/SKILL.md` (passos 0 a 10: ambiente, issue, trava, leitura mínima, entrega, implementar,
+conferir, PR de etapa, parar, issue de uma etapa, resumo) e `.claude/skills/preparar/SKILL.md` (ler, resolver o "Em
+aberto", escrever o plano pelo teste do contrato, verificar e abrir o PR, issue de uma etapa). `.claude/skills/madrugada/`
+removida. `processo.md`, item 7: sai o parágrafo da madrugada e o prompt da rotina; a nota "Em implantação" fica com o
+que falta. `CLAUDE.md`: a linha do Piloto perde a menção à madrugada. `prompt-de-sessao.md` e `.claude/commands/longa.md`:
+uma linha dizendo que no Piloto a sessão é a skill `etapa`. Sem back, front, `deploy/` nem `installer/`: não há
+`mvn install`. `node tools/verificar.mjs` e `node --test tools/*.test.mjs` (148) verdes.
+
+**Leitura de ponta a ponta (Pronto quando).** A `etapa` contra a máquina de estados da #299: disparo (`Issue #N` do
+`routine-fire-payload`) → issue no Piloto (passo 1) → trava com PR de outra etapa, PR da própria etapa e reserva (2) →
+leitura só do contrato k e dos Handoffs (3) → `entrega/` da `main` com merge da `main` (4) → TDD, testes e `/code-review` (5)
+→ `conferir-contrato` e parecer postado sem editar (6) → PR com base na entrega, `Refs`, `piloto:etapa k` e inscrição (7)
+→ parada com a branch enviada, `piloto:parada` e a issue fora do milestone (8) → issue pequena (9). Os marcadores batem
+com as regexes de `tools/piloto.mjs` (`MARCADOR_ETAPA`, `MARCADOR_RESERVA`, `MARCADOR_PARADA`, `MARCADOR_PARECER`). Passo
+faltando: nenhum.
+
+**Decisões.**
+- A trava olha **todo** PR aberto com base ou head `entrega/<N>-…`, não só os de etapa com marcador: o PR final aberto
+  ou um PR de entrega sem marcador também travam (veio do `/code-review`).
+- PR da etapa k já pronto (CI verde no SHA, parecer `aprovado`, nada pendente) → a sessão que o acha **encerra sem fazer
+  nada**; senão o vigia a abriria de hora em hora num PR `Revisar: sim` esperando o usuário.
+- A reserva é conferida por um `jq` que compara a reserva mais nova com a parada mais nova, para o destravar anular a
+  reserva da etapa (sem isso a etapa ficaria travada até 6 horas depois de o usuário responder).
+- Issue de uma etapa **fica no milestone** depois do PR: o vigia só vê PR com `piloto:etapa`, então não a retoma, mas tirar
+  do milestone impediria o usuário de redisparar (o passo 1 encerra fora do Piloto). A sessão fica inscrita no PR; se cair,
+  o usuário redispara e a trava continua no PR aberto.
+- Issue grande sem plano em `origin/main` → a `etapa` encerra sem comentar (o merge do plano é que começa); etapa com
+  `### Desenho` → **parada** enquanto o `conferir-desenho` não existir (etapa 8).
+- Parada com o push negado pelo hook do verificador: corrigir o achado ou dizer no comentário que a branch não foi enviada.
+
+**Pegadinhas.**
+- As duas skills apareceram na lista de skills **desta própria sessão** logo depois de criadas, e o `conferir-contrato` está
+  na lista de agentes: fecha a dúvida da etapa 4 sobre aparecer. O que continua por provar é a tarefa agendada invocar
+  subagente e o `tools:`/`model:` do frontmatter serem respeitados → ensaio (etapa 7); se não invocar, é "Parar se" da etapa 5.
+- A tarefa agendada da madrugada (`CRON_TZ=America/Sao_Paulo 50 1 * * *`, prompt "Siga a skill `madrugada` …") continua
+  criada e agora aponta para uma skill que não existe → pausar ou apagar no claude.ai logo após o merge (etapa 6, item 4;
+  o `processo.md` diz isso na nota).
+- O milestone Madrugada continua aberto até a etapa 9.
+
+**Pendências descobertas.** O `/code-review` (medium) trouxe dez achados:
+- Rotina da madrugada sem skill até a etapa 6 → resolvida aqui (aviso no `processo.md`) e etapa 6.
+- Issue pequena fora do milestone impedia continuar o PR; PR pronto com `Revisar: sim` reabria a sessão a cada hora; reserva
+  que ignorava a parada; comando do passo 1 sem listar as issues; trava só olhando o marcador; `conferir-desenho`
+  inexistente; plano ainda fora da `main`; push negado na parada → resolvida aqui (cada um nas decisões acima).
+- `CLAUDE.md` dando a madrugada como já fora → descartada (a linha só deixa de citar um fluxo que não tem mais skill; o
+  aviso sobre a rotina está no `processo.md` e aqui).
+- O `piloto.mjs` não retoma PR de issue pequena (só vê `piloto:etapa`) → descartada (o contrato manda o PR da issue pequena
+  direto para a `main`, sem portão; o usuário redispara).
+
 ## 6. Configuração fora do repositório
 
 **Revisar:** sim — é do usuário.
