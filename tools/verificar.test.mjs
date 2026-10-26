@@ -1,14 +1,14 @@
 // Testes do verificador: node --test tools/
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, test } from 'node:test';
 import {
-  ancora, issuesDoCorpo, lerCabecalho, lerGhPrCreate, verificarAdrs, verificarConflitos, verificarHeuristicas, verificarLinks, verificarMigracoes,
-  verificarPr, verificarRaizDocs, verificarRepositorio, verificarVersoesDosWorkflows,
+  ancora, issuesDoCorpo, lerCabecalho, lerContratos, lerGhPrCreate, verificarAdrs, verificarConflitos, verificarContratos, verificarHeuristicas,
+  verificarLinks, verificarMigracoes, verificarPr, verificarRaizDocs, verificarRepositorio, verificarVersoesDosWorkflows,
 } from './verificar.mjs';
 
 const pastas = [];
@@ -198,6 +198,57 @@ describe('PR', () => {
   });
 });
 
+describe('PR da entrega (Piloto)', () => {
+  const etapa = { titulo: 'feat(regras): etapa 4', corpo: 'Refs #293\n\nHandoff.', branch: 'feat/293-sempre-para', base: 'entrega/293-regras' };
+  const final = { titulo: 'feat(regras): regras por especificidade', corpo: 'Closes #293\n\nResumo.', branch: 'entrega/293-regras', base: 'main' };
+
+  test('a branch entrega/<N>-<nome> tem prefixo válido', () => {
+    assert.deepEqual(verificarPr({ ...final, base: undefined }), []);
+  });
+
+  test('PR de etapa (base entrega/*) cita a issue com Refs; Closes é achado', () => {
+    assert.deepEqual(verificarPr(etapa), []);
+    for (const palavra of ['Closes', 'Fixes', 'Resolves']) {
+      const achados = verificarPr({ ...etapa, corpo: `${palavra} #293` });
+      assert.deepEqual(regras(achados), ['pr/issue']);
+      assert.match(achados[0].mensagem, /Refs/);
+    }
+  });
+
+  test('PR final (head entrega/<N>-…) leva Closes #N, com o mesmo N da branch', () => {
+    assert.deepEqual(verificarPr(final), []);
+    assert.deepEqual(regras(verificarPr({ ...final, corpo: 'Refs #293' })), ['pr/issue']);
+    assert.deepEqual(regras(verificarPr({ ...final, corpo: 'Closes #294' })), ['pr/issue']);
+  });
+
+  test('sem base informada (hook do gh pr create sem --base) as duas regras não se aplicam', () => {
+    assert.deepEqual(verificarPr({ ...etapa, base: undefined, corpo: 'Closes #293' }), []);
+    assert.deepEqual(verificarPr({ ...final, base: undefined, corpo: 'Refs #293' }), []);
+    assert.deepEqual(verificarPr({ ...final, base: '', corpo: 'Refs #293' }), []);
+  });
+
+  test('corpo que não dá para ler fica para o CI', () => {
+    assert.deepEqual(verificarPr({ ...final, corpo: '' }, { conferirCorpo: false }), []);
+    assert.deepEqual(verificarPr({ ...etapa, corpo: 'Closes #293' }, { conferirCorpo: false }), []);
+  });
+
+  test('base comum com Closes continua valendo (o PR da issue pequena vai para a main)', () => {
+    assert.deepEqual(verificarPr({ titulo: 'fix: x', corpo: 'Closes #5', branch: 'fix/5-x', base: 'main' }), []);
+  });
+
+  test('o hook nega Closes no PR de etapa e passa o Refs', () => {
+    const script = fileURLToPath(new URL('./verificar.mjs', import.meta.url));
+    const bash = (command) => JSON.stringify({ tool_name: 'Bash', tool_input: { command } });
+    const rodar = (entrada, ...args) => execFileSync(process.execPath, [script, ...args], { input: entrada, encoding: 'utf8' });
+    const negado = JSON.parse(rodar(bash(`gh pr create --title "feat: x" --head feat/293-x --base entrega/293-regras --body "Closes #293"`), '--hook'));
+    assert.equal(negado.hookSpecificOutput.permissionDecision, 'deny');
+    assert.match(negado.hookSpecificOutput.permissionDecisionReason, /pr\/issue/);
+    assert.equal(rodar(bash(`gh pr create --title "feat: x" --head feat/293-x --base entrega/293-regras --body "Refs #293"`), '--hook'), '');
+    const mcp = JSON.stringify({ tool_name: 'mcp__github__create_pull_request', tool_input: { title: 'feat: x', body: 'Closes #293', head: 'feat/293-x', base: 'entrega/293-regras' } });
+    assert.match(rodar(mcp, '--hook'), /pr\/issue/);
+  });
+});
+
 describe('gh pr create na linha do Bash', () => {
   const corpo = 'Closes #37\n\n## O que muda\nO "ver todos" (com parênteses) e `crases`; $HOME fica literal.\n';
   const heredoc = `"$(cat <<'EOF'\n${corpo}EOF\n)"`;
@@ -209,30 +260,160 @@ describe('gh pr create na linha do Bash', () => {
 
   test('título e corpo entre aspas', () => {
     assert.deepEqual(lerGhPrCreate(`gh pr create --title "fix: conta" --body 'Closes #3'`),
-      { titulo: 'fix: conta', corpo: 'Closes #3', branch: null });
+      { titulo: 'fix: conta', corpo: 'Closes #3', branch: null, base: null });
   });
 
   test('o jeito das sessões: depois de cd e git push, título com aspas escapadas e corpo num heredoc', () => {
     const comando = `cd /c/git/financas && git push -q -u origin feat/x 2>&1 | grep -v "^remote:"; ` +
       `gh pr create --title "feat: \\"A fazer\\" mostra só 3" --body ${heredoc}`;
-    assert.deepEqual(lerGhPrCreate(comando), { titulo: 'feat: "A fazer" mostra só 3', corpo, branch: null });
+    assert.deepEqual(lerGhPrCreate(comando), { titulo: 'feat: "A fazer" mostra só 3', corpo, branch: null, base: null });
   });
 
   test('--title=, -t, -H e -b', () => {
     assert.deepEqual(lerGhPrCreate(`gh pr create --title='chore: x' -H chore/x -b "Refs #9"`),
-      { titulo: 'chore: x', corpo: 'Refs #9', branch: 'chore/x' });
+      { titulo: 'chore: x', corpo: 'Refs #9', branch: 'chore/x', base: null });
     assert.deepEqual(lerGhPrCreate(`gh pr create -t "docs: y" -b x`).titulo, 'docs: y');
   });
 
   test('corpo de --body-file - (heredoc da própria linha) e --fill ficam sem conferir', () => {
     assert.deepEqual(lerGhPrCreate(`gh pr create --title "fix: z" --body-file - <<'EOF'\nsem issue\nEOF`),
-      { titulo: 'fix: z', corpo: null, branch: null });
-    assert.deepEqual(lerGhPrCreate('gh pr create --fill'), { titulo: null, corpo: null, branch: null });
+      { titulo: 'fix: z', corpo: null, branch: null, base: null });
+    assert.deepEqual(lerGhPrCreate('gh pr create --fill'), { titulo: null, corpo: null, branch: null, base: null });
+  });
+
+  test('--base, --base= e -B dizem para onde vai o PR', () => {
+    assert.equal(lerGhPrCreate('gh pr create --title "feat: x" --base entrega/293-regras').base, 'entrega/293-regras');
+    assert.equal(lerGhPrCreate('gh pr create --base=main --title "fix: y"').base, 'main');
+    assert.equal(lerGhPrCreate('gh pr create -B main -t "fix: y"').base, 'main');
+    assert.equal(lerGhPrCreate('gh pr create --base "$BASE" -t "fix: y"').base, null);
   });
 
   test('--body-file com arquivo é lido; variável no título deixa o título sem conferir', () => {
     const lido = lerGhPrCreate('gh pr create --title "$TITULO" --body-file pr.md', { lerArquivo: (c) => (c === 'pr.md' ? 'Closes #5' : null) });
-    assert.deepEqual(lido, { titulo: null, corpo: 'Closes #5', branch: null });
+    assert.deepEqual(lido, { titulo: null, corpo: 'Closes #5', branch: null, base: null });
+  });
+});
+
+describe('planos de contrato', () => {
+  const secao = (k, { revisar = '**Revisar:** sim — motivo', parar = '—', pronto = 'Testes verdes.', extra = '' } = {}) => [
+    `## ${k}. Etapa ${k}`, '', revisar, '', '### Objetivo', 'Algo.', '',
+    ...(parar === null ? [] : ['### Parar se', parar, '']),
+    ...(pronto === null ? [] : ['### Pronto quando', pronto, '']),
+    extra, '### Handoff', '',
+  ].join('\n');
+  const plano = (...secoes) => `# Plano\n\nIssue: [#299](https://github.com/x/y/issues/299). Resto.\n\n## Como usar\n\nTexto.\n\n${secoes.join('\n')}`;
+  const verificar = (arquivos) => verificarContratos(repo(arquivos));
+
+  describe('lerContratos', () => {
+    test('lê issue, etapas, revisar, parar se, pronto quando e desenho', () => {
+      const lido = lerContratos(plano(secao(1), secao(2, { revisar: '**Revisar:** não', extra: '### Desenho\nPrancheta.\n\n' })));
+      assert.equal(lido.ehContrato, true);
+      assert.equal(lido.issue, 299);
+      assert.equal(lido.linhaIssue, 3);
+      assert.deepEqual(lido.etapas.map((e) => [e.numero, e.revisar, e.parar.presente, e.pronto.presente, e.desenho]),
+        [[1, 'sim', true, true, false], [2, 'não', true, true, true]]);
+      assert.equal(lido.etapas[0].parar.texto, '—');
+      assert.equal(lido.etapas[0].pronto.texto, 'Testes verdes.');
+      assert.equal(lido.etapas[0].linha, 9);
+    });
+
+    test('bloco de código não conta: nem como Revisar, nem como seção', () => {
+      const modelo = '# Processo\n\n```markdown\n## 3. Etapa\n\n**Revisar:** não\n\n### Parar se\n```\n';
+      const lido = lerContratos(modelo);
+      assert.equal(lido.ehContrato, false);
+      assert.deepEqual(lido.etapas, []);
+    });
+
+    test('seção termina no próximo ## de qualquer tipo; título sem número não é etapa', () => {
+      const lido = lerContratos(plano(secao(1)) + '\n## Vocabulário fixo\n\n### Parar se\nnão é da etapa 1\n');
+      assert.equal(lido.etapas.length, 1);
+      assert.equal(lido.etapas[0].parar.texto, '—');
+    });
+
+    test('revisar com outro valor ou fora do lugar fica null', () => {
+      const lido = lerContratos(plano(secao(1, { revisar: '**Revisar:** talvez' }), '## 2. Sem\n\nTexto antes.\n\n**Revisar:** sim\n'));
+      assert.deepEqual(lido.etapas.map((e) => e.revisar), [null, null]);
+    });
+
+    test('o plano deste repositório é lido por inteiro: issue, etapas em sequência e o campo Revisar em todas', () => {
+      const raiz = join(dirname(fileURLToPath(import.meta.url)), '..');
+      const lido = lerContratos(readFileSync(join(raiz, 'docs/plan/fluxo-autonomo.md'), 'utf8').replace(/\r\n/g, '\n'));
+      assert.equal(lido.issue, 299);
+      assert.ok(lido.etapas.length > 0);
+      assert.deepEqual(lido.etapas.map((e) => e.numero), lido.etapas.map((_, i) => i + 1));
+      assert.ok(lido.etapas.every((e) => e.revisar !== null && e.parar.presente && e.pronto.presente));
+    });
+  });
+
+  describe('verificarContratos', () => {
+    test('plano de contrato em ordem passa', () => {
+      assert.deepEqual(verificar({ 'docs/plan/exemplo.md': plano(secao(1), secao(2, { revisar: '**Revisar:** não' })) }), []);
+    });
+
+    test('plano sem **Revisar:** (os antigos) e o processo.md com o modelo em bloco de código não geram achado', () => {
+      assert.deepEqual(verificar({
+        'docs/plan/revisao.md': '# Revisão\n\n## 1. Primeira\n\nTexto.\n\n## 1. Repetida\n',
+        'docs/plan/processo.md': '# Processo\n\n```markdown\n## 3. Etapa\n\n**Revisar:** não — por quê\n```\n\n**Revisar:** sim\n',
+        'docs/plan/README.md': '**Revisar:** sim\n',
+        'docs/plan/prompt-de-sessao.md': '**Revisar:** sim\n',
+      }), []);
+    });
+
+    test('só a raiz de docs/plan/ é lida, não as pastas antigas', () => {
+      assert.deepEqual(verificar({ 'docs/plan/antigo/fase.md': '# Fase\n\n**Revisar:** sim\n\n## 1. Sem nada\n' }), []);
+    });
+
+    test('plano sem Issue: [#N]( antes da primeira ## é acusado', () => {
+      const semIssue = plano(secao(1)).replace('Issue: [#299](https://github.com/x/y/issues/299). Resto.', 'Texto sem a linha.');
+      const achados = verificar({ 'docs/plan/exemplo.md': semIssue });
+      assert.deepEqual(regras(achados), ['plano/contrato']);
+      assert.match(achados[0].mensagem, /Issue:/);
+      assert.equal(achados[0].arquivo, 'docs/plan/exemplo.md');
+    });
+
+    test('a linha Issue: precisa ser a primeira não vazia depois do título', () => {
+      const depois = plano(secao(1)).replace('Issue: [#299]', 'Antes.\n\nIssue: [#299]');
+      assert.deepEqual(regras(verificar({ 'docs/plan/exemplo.md': depois })), ['plano/contrato']);
+    });
+
+    test('seção sem Revisar na primeira linha é acusada, com a linha da seção', () => {
+      const achados = verificar({ 'docs/plan/exemplo.md': plano(secao(1, { revisar: '**Revisar:** talvez' }), secao(2, { revisar: 'Sem o campo.' })) });
+      assert.deepEqual(regras(achados), ['plano/contrato', 'plano/contrato']);
+      assert.deepEqual(achados.map((a) => a.linha), [9, 25]);
+      assert.match(achados[0].mensagem, /Revisar/);
+    });
+
+    test('seção sem "Parar se" ou sem "Pronto quando", ou com algum vazio, é acusada', () => {
+      const achados = verificar({
+        'docs/plan/exemplo.md': plano(secao(1, { parar: null }), secao(2, { pronto: null }), secao(3, { parar: '' }), secao(4, { pronto: '' })),
+      });
+      assert.deepEqual(regras(achados), Array(4).fill('plano/contrato'));
+      assert.match(achados[0].mensagem, /Parar se/);
+      assert.match(achados[1].mensagem, /Pronto quando/);
+      assert.match(achados[2].mensagem, /Parar se/);
+      assert.match(achados[3].mensagem, /Pronto quando/);
+    });
+
+    test('plano que usa **Revisar:** mas não tem nenhuma seção "## k." reconhecida é acusado', () => {
+      const achados = verificar({ 'docs/plan/exemplo.md': '# Plano\n\nIssue: [#299](x).\n\n## Etapa 1\n\n**Revisar:** sim\n' });
+      assert.deepEqual(regras(achados), ['plano/contrato']);
+      assert.match(achados[0].mensagem, /## k\./);
+    });
+
+    test('o — sozinho conta como texto', () => {
+      assert.deepEqual(verificar({ 'docs/plan/exemplo.md': plano(secao(1, { parar: '—' })) }), []);
+    });
+
+    test('números de seção repetidos ou fora de ordem são acusados', () => {
+      const achados = verificar({ 'docs/plan/exemplo.md': plano(secao(1), secao(1), secao(3), secao(2)) });
+      assert.deepEqual(regras(achados), ['plano/contrato', 'plano/contrato']);
+      assert.deepEqual(achados.map((a) => a.linha), [25, 57]);
+    });
+
+    test('entra no verificarRepositorio', () => {
+      const raiz = repo({ 'docs/plan/exemplo.md': plano(secao(1, { parar: null })) });
+      assert.deepEqual(regras(verificarRepositorio(raiz)), ['plano/contrato']);
+    });
   });
 });
 

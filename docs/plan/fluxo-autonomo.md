@@ -187,6 +187,47 @@ os campos do contrato em todo plano de contrato.
 
 ### Handoff
 
+**Feito.** `tools/verificar.mjs`: `entrega/` em `PREFIXOS_BRANCH`; `verificarPr` ganha `base` e a função
+`verificarEntrega` (base `entrega/*` com `Closes`/`Fixes`/`Resolves` é `pr/issue`; head `entrega/<N>-…` para outra
+base sem `Closes #N` do mesmo N também); `lerGhPrCreate` lê `--base`/`-B` e o hook e o `--pr` passam a base;
+`citacoesDoCorpo` (palavra, número, se fecha) por baixo do `issuesDoCorpo`, que não mudou; `lerContratos` e
+`verificarContratos` (regra `plano/contrato`) em `verificarRepositorio`. `tools/verificar.test.mjs`: um teste por
+bullet de "Comportamentos", mais o hook negando `Closes` num PR de etapa e o plano deste repositório lido por
+`lerContratos`. `processo.md`: item 6 (as duas regras novas) e a nota "Em implantação" do item 7.
+`node --test tools/*.test.mjs` (92) e `node tools/verificar.mjs` (com e sem `--base origin/main`) verdes. Sem
+back, front, `deploy/` nem `installer/`: não há `mvn install` nesta etapa.
+
+**Decisões.**
+- `lerContratos` devolve `{ ehContrato, issue, linhaIssue, etapas }`, não só a lista: o `piloto.mjs` (etapa 3)
+  precisa do `issue` para `planoDaIssue`. Cada etapa traz `numero`, `linha`, `titulo`, `revisar` (`'sim'`,
+  `'não'` ou `null`), `parar` e `pronto` (`{ presente, texto }`) e `desenho` (boolean).
+- As regras de `Refs`/`Closes` só valem com base conhecida e corpo legível, e só quando o corpo cita alguma
+  issue (sem citação quem acusa é o `pr/issue` que já existia, para não duplicar o achado).
+- Plano que usa `**Revisar:**` mas não tem nenhuma seção `## k.` é achado: sem isso um `## Etapa 1` passaria
+  calado. Veio do `/code-review`.
+- O teste do plano real (`fluxo-autonomo.md`) confere issue, sequência e presença dos campos, não "9 etapas, todas
+  `sim`": o plano muda com o trabalho. Também do `/code-review`.
+
+**Pegadinhas.**
+- `lerGhPrCreate` agora devolve `base`: quem comparar o objeto inteiro (os testes antigos faziam) precisa dele.
+- A seção de uma etapa termina em qualquer `##`, numerado ou não: um `## Referências` no fim do plano não vira
+  parte da última etapa, e um `### Parar se` sob um `##` sem número não é de etapa nenhuma.
+- Na branch `claude/…` desta sessão a regra do PR final não se aplica (o prefixo é outro): vale só para
+  `entrega/<N>-…`.
+
+**Pendências descobertas** (do `/code-review`, cada uma com destino).
+- `Closes #M` de uma issue pequena resolvida no caminho, num PR de etapa, é achado: o contrato manda que seja
+  assim (o `Closes` no meio da entrega engana quem lê) → descartada (contrato da etapa, "Decidido"); a issue
+  pequena entra no corpo como `Refs`.
+- A regra não compara o `N` do `Refs #N` com o da entrega → descartada (o contrato não pede; o verificador é
+  offline e a base `entrega/<N>-…` só diz o N pela convenção de nome).
+- `gh pr create` em `entrega/<N>-…` sem `--base` passa no hook e só o CI acusa → descartada (o contrato manda
+  não aplicar as regras sem base; o CI sempre tem a base).
+- `Issue:` aceita em qualquer ponto da primeira linha, não só no começo → descartada (o contrato diz "contém"; o
+  `piloto.mjs` da etapa 3 usa a mesma `lerContratos`, então os dois leem igual).
+- A detecção de bloco de código existe em três funções do verificador, com regex ligeiramente diferentes →
+  descartada (unificar mexe em regras que funcionam e não é desta etapa; se divergir na prática, abre-se a issue).
+
 ## 3. O workflow do Piloto
 
 **Revisar:** sim — etapa desta issue, à mão.

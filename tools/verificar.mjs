@@ -19,7 +19,7 @@ export const RAIZ_DOCS = ['README.md', 'dominio.md', 'heuristicas.md', 'operacao
 export const TIPOS_COMMIT = ['feat', 'fix', 'docs', 'refactor', 'test', 'chore', 'perf', 'build', 'ci'];
 /** Branches de bots, isentas das regras de issue e prefixo do PR (nem sempre dá para pôr o corpo ou o nome). */
 const BRANCHES_ISENTAS = ['release-please--', 'dependabot/'];
-const PREFIXOS_BRANCH = ['feat/', 'fix/', 'docs/', 'refactor/', 'test/', 'chore/', 'perf/', 'build/', 'ci/', 'claude/'];
+const PREFIXOS_BRANCH = ['feat/', 'fix/', 'docs/', 'refactor/', 'test/', 'chore/', 'perf/', 'build/', 'ci/', 'claude/', 'entrega/'];
 const PASTAS_IGNORADAS = new Set(['.git', 'node_modules', 'target', 'build', 'dist', '.angular', 'amostras', 'worktrees']);
 const MIGRACOES = 'back/src/main/resources/db/cofre';
 const ARQUIVO_ADR = /^(\d{4})-.+\.md$/;
@@ -280,7 +280,7 @@ export function verificarMigracoes(raiz, base) {
 // ---------- PR ----------
 
 /** O PR diz de onde veio, o título segue Conventional Commits e a branch tem o prefixo do tipo. As branches de BRANCHES_ISENTAS (release-please, Dependabot) ficam fora. */
-export function verificarPr({ titulo = '', corpo = '', branch = '' }, { conferirTitulo = true, conferirCorpo = true } = {}) {
+export function verificarPr({ titulo = '', corpo = '', branch = '', base = '' }, { conferirTitulo = true, conferirCorpo = true } = {}) {
   if (BRANCHES_ISENTAS.some((p) => branch.startsWith(p))) return [];
   const achados = [];
   const tipos = TIPOS_COMMIT.join('|');
@@ -293,20 +293,41 @@ export function verificarPr({ titulo = '', corpo = '', branch = '' }, { conferir
   if (branch && !PREFIXOS_BRANCH.some((p) => branch.startsWith(p))) {
     achados.push(achado('pr/branch', 'PR', 0, `branch "${branch}" sem o prefixo do tipo (${PREFIXOS_BRANCH.join(', ')})`));
   }
+  if (conferirCorpo && base) achados.push(...verificarEntrega({ corpo, branch, base }));
   return achados;
+}
+
+/**
+ * Quem fecha a issue de um trabalho grande é o PR final da entrega (ADR-0037): o PR de etapa (base `entrega/*`)
+ * só a cita com `Refs`, e o PR de `entrega/<N>-…` para outra base leva `Closes #N`. Sem issue citada, quem acusa é o `pr/issue` de verificarPr.
+ */
+function verificarEntrega({ corpo, branch, base }) {
+  const citacoes = citacoesDoCorpo(corpo);
+  if (!citacoes.length) return [];
+  if (base.startsWith('entrega/')) {
+    const fechando = citacoes.filter((c) => c.fecha);
+    return fechando.length
+      ? [achado('pr/issue', 'PR', 0, `PR de etapa (base ${base}) cita a issue com "Refs #N", não "${fechando[0].palavra} #${fechando[0].numero}": quem fecha a issue é o PR final da entrega`)]
+      : [];
+  }
+  const numero = /^entrega\/(\d+)-/.exec(branch)?.[1];
+  if (numero && !citacoes.some((c) => c.fecha && c.numero === Number(numero))) {
+    return [achado('pr/issue', 'PR', 0, `PR final da entrega (${branch}) precisa de "Closes #${numero}" no corpo`)];
+  }
+  return [];
 }
 
 /**
  * O PR de um `gh pr create` na linha do Bash: título, corpo e branch, quando dá para saber pela
  * própria linha. null se a linha não abre PR; cada campo, null se não dá para saber (sem `--head`, a
- * branch é a atual; `--fill`, título por variável, `--body-file -`). O corpo num heredoc dentro de
+ * branch é a atual; sem `--base`, a padrão; `--fill`, título por variável, `--body-file -`). O corpo num heredoc dentro de
  * `"$(cat <<'EOF' … EOF)"` é lido; o de `--body-file arquivo`, pelo `lerArquivo`.
  */
 export function lerGhPrCreate(comando, { lerArquivo = () => null } = {}) {
   const inicio = comando.search(/(?:^|[\s;&|(])gh\s+pr\s+create\b/);
   if (inicio < 0) return null;
   const palavras = palavrasDoShell(comando.slice(inicio).replace(/^[\s;&|(]/, ''));
-  let titulo, corpo, branch;
+  let titulo, corpo, branch, base;
   for (let k = 3; k < palavras.length; k++) {
     const palavra = palavras[k];
     if (palavra === null) continue;
@@ -319,8 +340,9 @@ export function lerGhPrCreate(comando, { lerArquivo = () => null } = {}) {
       const arquivo = valor();
       corpo = arquivo === null || arquivo === '-' ? null : lerArquivo(arquivo);
     } else if (opcao === '--head' || opcao === '-H') branch = valor();
+    else if (opcao === '--base' || opcao === '-B') base = valor();
   }
-  return { titulo: titulo ?? null, corpo: corpo ?? null, branch: branch ?? null };
+  return { titulo: titulo ?? null, corpo: corpo ?? null, branch: branch ?? null, base: base ?? null };
 }
 
 /**
@@ -408,9 +430,15 @@ function branchAtual(pasta) {
   }
 }
 
-export function issuesDoCorpo(corpo) {
+/** As issues que o corpo cita, com a palavra usada e se ela fecha a issue (`Closes`, `Fixes`, `Resolves`) ou só cita (`Refs`). */
+export function citacoesDoCorpo(corpo) {
   const semComentarios = corpo.replace(/<!--[\s\S]*?-->/g, '');
-  return [...semComentarios.matchAll(/\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|refs?)\s*:?\s+(?:[\w.-]+\/[\w.-]+)?#(\d+)/gi)].map((m) => Number(m[1]));
+  return [...semComentarios.matchAll(/\b(close[sd]?|fix(?:e[sd])?|resolve[sd]?|refs?)\s*:?\s+(?:[\w.-]+\/[\w.-]+)?#(\d+)/gi)]
+    .map((m) => ({ palavra: m[1], numero: Number(m[2]), fecha: !/^refs?$/i.test(m[1]) }));
+}
+
+export function issuesDoCorpo(corpo) {
+  return citacoesDoCorpo(corpo).map((c) => c.numero);
 }
 
 async function verificarIssuesNoGitHub(numeros) {
@@ -433,6 +461,96 @@ async function verificarIssuesNoGitHub(numeros) {
   return achados;
 }
 
+// ---------- planos de contrato ----------
+
+/** O que não é plano na raiz de docs/plan/ (o processo traz o modelo do contrato; os outros são índice e prompt). */
+const NAO_SAO_PLANOS = new Set(['processo.md', 'README.md', 'prompt-de-sessao.md']);
+const REVISAR = /^\*\*Revisar:\*\*\s*(sim|não)(?![\p{L}\p{N}])/u;
+
+/**
+ * Lê um plano no formato do contrato (processo.md, item 4): a issue da linha `Issue: [#N](…)` e as etapas
+ * (`## <k>. …`), cada uma com `**Revisar:**` na primeira linha e as seções `### Parar se`, `### Pronto quando` e
+ * `### Desenho`. Linhas de bloco de código não contam. `ehContrato` diz se o plano usa o campo `**Revisar:**` em
+ * algum lugar; `revisar` é 'sim', 'não' ou null (ausente ou fora do formato); em `parar` e `pronto`, `presente` diz
+ * se a seção existe e `texto` o que ela tem (vazio se só linhas em branco). Usado pelo verificador e pelo `tools/piloto.mjs`.
+ */
+export function lerContratos(texto) {
+  let emCodigo = false;
+  const linhas = texto.split('\n').map((l) => {
+    if (/^\s*(```|~~~)/.test(l)) { emCodigo = !emCodigo; return null; }
+    return emCodigo ? null : l;
+  });
+  const ehContrato = linhas.some((l) => l?.startsWith('**Revisar:**'));
+
+  let issue = null, linhaIssue = null;
+  const titulo = linhas.findIndex((l) => l?.startsWith('# '));
+  for (let i = titulo + 1; i < linhas.length && !/^##(?!#)\s/.test(linhas[i] ?? ''); i++) {
+    if (linhas[i]?.trim()) {
+      linhaIssue = i + 1;
+      issue = Number(/Issue: \[#(\d+)\]\(/.exec(linhas[i])?.[1]) || null;
+      break;
+    }
+  }
+
+  const etapas = [];
+  let atual = null, secao = null, vistaPrimeira = false;
+  linhas.forEach((l, i) => {
+    if (l === null) return;
+    const nova = /^##(?!#)\s+(\d+)\.\s+(.*)$/.exec(l);
+    if (nova || /^##(?!#)\s/.test(l)) {
+      atual = nova && { numero: Number(nova[1]), linha: i + 1, titulo: nova[2].trim(), revisar: null,
+        parar: { presente: false, texto: '' }, pronto: { presente: false, texto: '' }, desenho: false };
+      if (atual) etapas.push(atual);
+      secao = null; vistaPrimeira = false;
+      return;
+    }
+    if (!atual) return;
+    if (!vistaPrimeira && l.trim()) {
+      vistaPrimeira = true;
+      atual.revisar = REVISAR.exec(l)?.[1] ?? null;
+    }
+    const cabecalho = /^###(?!#)\s+(.*?)\s*$/.exec(l);
+    if (cabecalho) {
+      const nome = cabecalho[1];
+      secao = null;
+      if (nome === 'Parar se' && !atual.parar.presente) { atual.parar.presente = true; secao = atual.parar; }
+      else if (nome === 'Pronto quando' && !atual.pronto.presente) { atual.pronto.presente = true; secao = atual.pronto; }
+      else if (nome === 'Desenho') atual.desenho = true;
+    } else if (secao && l.trim()) {
+      secao.texto = secao.texto ? `${secao.texto}\n${l.trim()}` : l.trim();
+    }
+  });
+  return { ehContrato, issue, linhaIssue, etapas };
+}
+
+/** Todo plano de contrato (o que usa `**Revisar:**`) na raiz de docs/plan/ tem a issue, e cada etapa o seu contrato completo. */
+export function verificarContratos(raiz) {
+  const pasta = join(raiz, 'docs/plan');
+  if (!existsSync(pasta)) return [];
+  const achados = [];
+  for (const nome of readdirSync(pasta).filter((n) => n.endsWith('.md') && !NAO_SAO_PLANOS.has(n)).sort()) {
+    if (!statSync(join(pasta, nome)).isFile()) continue;
+    const arquivo = `docs/plan/${nome}`;
+    const plano = lerContratos(lerTexto(join(pasta, nome)));
+    if (!plano.ehContrato) continue;
+    const falta = (linha, mensagem) => achados.push(achado('plano/contrato', arquivo, linha, mensagem));
+    if (plano.issue === null) falta(plano.linhaIssue ?? 1, 'a primeira linha depois do título precisa ser "Issue: [#N](…)", que é como o Piloto acha o plano da issue');
+    if (!plano.etapas.length) falta(1, 'usa "**Revisar:**", mas não tem nenhuma seção "## k. título" (k = número da etapa no checklist da issue)');
+    let anterior = 0;
+    for (const e of plano.etapas) {
+      const nomeEtapa = `etapa ${e.numero} ("${e.titulo}")`;
+      if (e.numero <= anterior) falta(e.linha, `${nomeEtapa}: número repetido ou fora de ordem (a anterior é a ${anterior}); a seção ## k. é o k-ésimo item do checklist da issue`);
+      else anterior = e.numero;
+      if (e.revisar === null) falta(e.linha, `${nomeEtapa}: a primeira linha da seção precisa ser "**Revisar:** sim" ou "**Revisar:** não" (com ou sem " — motivo")`);
+      for (const [campo, rotulo] of [[e.parar, 'Parar se'], [e.pronto, 'Pronto quando']]) {
+        if (!campo.presente) falta(e.linha, `${nomeEtapa}: falta a seção "### ${rotulo}"`);
+        else if (!campo.texto) falta(e.linha, `${nomeEtapa}: a seção "### ${rotulo}" está vazia (use "—" se não há nada a dizer)`);
+      }
+    }
+  }
+  return achados;
+}
+
 // ---------- execução ----------
 
 let raizCache;
@@ -449,6 +567,7 @@ export function verificarRepositorio(raiz) {
     ...verificarLinks(raiz),
     ...verificarHeuristicas(raiz),
     ...verificarVersoesDosWorkflows(raiz),
+    ...verificarContratos(raiz),
   ];
 }
 
@@ -485,12 +604,12 @@ async function executarHook(raiz, avisar) {
   if (ferramenta === 'Bash' && !ghPr && !/\bgit\s+push\b/.test(comando)) return 0;
   const achados = verificarRepositorio(raiz);
   if (/create_pull_request/.test(ferramenta)) {
-    achados.push(...verificarPr({ titulo: input.title, corpo: input.body, branch: input.head }));
+    achados.push(...verificarPr({ titulo: input.title, corpo: input.body, branch: input.head, base: input.base }));
   }
   if (ghPr) {
     // o que não dá para ler na linha (corpo de --body-file -, título por variável) fica para o CI
     achados.push(...verificarPr(
-      { titulo: ghPr.titulo ?? '', corpo: ghPr.corpo ?? '', branch: ghPr.branch ?? branchAtual(pasta) ?? '' },
+      { titulo: ghPr.titulo ?? '', corpo: ghPr.corpo ?? '', branch: ghPr.branch ?? branchAtual(pasta) ?? '', base: ghPr.base ?? '' },
       { conferirTitulo: ghPr.titulo !== null, conferirCorpo: ghPr.corpo !== null },
     ));
   }
@@ -520,7 +639,7 @@ async function principal(argv) {
     const evento = process.env.GITHUB_EVENT_PATH && JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
     const pr = evento?.pull_request;
     if (pr) {
-      const doPr = verificarPr({ titulo: pr.title, corpo: pr.body ?? '', branch: pr.head?.ref ?? '' }, { conferirTitulo: false });
+      const doPr = verificarPr({ titulo: pr.title, corpo: pr.body ?? '', branch: pr.head?.ref ?? '', base: pr.base?.ref ?? '' }, { conferirTitulo: false });
       achados.push(...doPr);
       if (!pr.head?.ref?.startsWith('release-please--')) achados.push(...(await verificarIssuesNoGitHub(issuesDoCorpo(pr.body ?? ''))));
     }

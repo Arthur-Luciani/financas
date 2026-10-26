@@ -179,7 +179,7 @@ No handoff ou no corpo do PR, cada pendência termina com o destino: `→ resolv
 ligações, nunca o conteúdo. Node puro, sem dependências; os testes estão em `tools/verificar.test.mjs`.
 
 ```bash
-node tools/verificar.mjs                    # raiz de docs/, marcadores de conflito, ADRs (numeração, status, índice), links internos
+node tools/verificar.mjs                    # raiz de docs/, marcadores de conflito, ADRs (numeração, status, índice), links internos, planos de contrato
 node tools/verificar.mjs --base origin/main # + migração Flyway publicada não editada
 node --test tools/*.test.mjs                # testes do verificador
 ```
@@ -187,6 +187,16 @@ node --test tools/*.test.mjs                # testes do verificador
 - **No CI** (job `docs`): os testes, o repositório, as migrações e o PR (`Closes #N` ou `Refs #N` com
   a issue existente, título em Conventional Commits, prefixo da branch; o PR do release-please fica
   isento).
+- **A entrega** (item 4): a branch `entrega/<N>-<nome>` tem prefixo válido; o PR com base `entrega/*` cita a
+  issue com `Refs #N` (`Closes`, `Fixes` ou `Resolves` ali é achado, `pr/issue`, porque quem fecha é o PR final);
+  o PR com head `entrega/<N>-…` para outra base leva `Closes #N`, com o mesmo `N` da branch. Sem base conhecida
+  (o hook do `gh pr create` sem `--base`) essas duas regras ficam para o CI.
+- **O contrato** (`plano/contrato`): todo plano na raiz de `docs/plan/` que usa `**Revisar:**` (fora de bloco de
+  código; `processo.md`, `README.md` e `prompt-de-sessao.md` não são planos) tem `Issue: [#N](…)` como primeira
+  linha depois do título e, em cada seção `## k.`, números crescentes, `**Revisar:** sim|não` na primeira linha
+  e `### Parar se` e `### Pronto quando` com texto (o `—` sozinho conta). Offline: não pergunta ao GitHub se a
+  issue está no Piloto. Os planos sem `**Revisar:**` (os antigos e o `revisao.md`) ficam como estão. A leitura
+  é a função `lerContratos`, que o `tools/piloto.mjs` reaproveita.
 - **No Claude Code** (`.claude/settings.json`): um hook roda o verificador antes de `git push` e antes
   de abrir um PR (pela ferramenta do GitHub ou pelo `gh pr create` no Bash), e o que ele achar chega ao
   Claude como contexto. No `gh pr create`, o título, o corpo e a branch saem da própria linha de comando;
@@ -229,7 +239,7 @@ momentos: o **preparar** (o contrato), o **destravar** (quando a sessão para) e
   `main`, e o merge é do usuário.
 
 **Em implantação** ([#299](https://github.com/Arthur-Luciani/financas/issues/299),
-[plano](fluxo-autonomo.md)): o formato do contrato e este texto já valem; o verificador, o `piloto.yml`, os
+[plano](fluxo-autonomo.md)): o formato do contrato, o verificador (item 6) e este texto já valem; o `piloto.yml`, os
 subagentes e as skills `preparar` e `etapa` chegam nas etapas seguintes, e até lá as etapas andam à mão
 (`/longa`). Até a etapa que tira a skill `madrugada`, a rotina abaixo continua como está.
 
