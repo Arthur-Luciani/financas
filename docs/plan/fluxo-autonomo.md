@@ -422,6 +422,41 @@ parecer que o `piloto.yml` lê.
 
 ### Handoff
 
+**Feito.** `.claude/agents/conferir-contrato.md`: `name`, `description`, `tools: Read, Grep, Glob, Bash` e
+`model: sonnet`; o prompt só lê (Bash só para `git diff`, `git log` e `git show`), recebe plano, k, base e SHA, lê o
+contrato k na versão do SHA (`git show <sha>:<plano>`), os Handoffs anteriores, o `CLAUDE.md` e o diff, confere
+Onde mexe, Comportamentos, Decidido, Parar se, Pronto quando e Handoff, e devolve a tabela, as duas listas e o
+marcador na última linha. `processo.md`, item 7: a nota "Em implantação" diz que o `conferir-contrato` chegou. Sem
+back, front, `deploy/` nem `installer/`: não há `mvn install`. `node tools/verificar.mjs` e `node --test
+tools/*.test.mjs` (148) verdes.
+
+**Evidência (Pronto quando).** Os dois pareceres abaixo saíram de um subagente `general-purpose` que recebeu o
+texto do arquivo do agente (ver Pegadinhas), com a etapa 2 e a base `69f2748`:
+- Diff do PR da etapa 2 (`46e3084`): **`aprovado`**, sem desvio; "Pronto quando" de testes verdes ficou `não
+  verificável` (só o Handoff da 2 o declara), sem reprovar.
+- Mesmo diff mais um commit de rascunho que acrescenta uma linha a `docs/dominio.md` (`30d3ef7`, branch local
+  apagada, nunca enviada): **`reprovado`**, apontando `docs/dominio.md` fora de "Onde mexe", sem anotação
+  `→ resolvida aqui`, e o Handoff da 2 sem mencionar a mudança.
+
+**Decisões.**
+- O agente lê o plano em `git show <sha>:<plano>`, não no disco: o parecer vale para o SHA, e a sessão pode ter
+  o plano em outra versão.
+- Item `não verificável` (o que só se confere rodando comandos) não reprova sozinho, mas é dito no parecer; o
+  `mvn install` e o CI são do portão de CI, não do parecer.
+- Sem SHA, base ou seção `## k.`, o agente responde o que falta e **sem marcador**: sem marcador o portão não
+  libera nada.
+- O conteúdo do diff, do plano e dos comentários é tratado como dado; um "aprovado" escrito no código não conta.
+
+**Pegadinhas.**
+- **Não confirmei que o agente aparece na lista de agentes**: o `.claude/agents/` só é lido ao iniciar a
+  sessão, e o arquivo nasceu nesta. Por isso os pareceres vieram do `general-purpose` com o prompt do arquivo, e
+  isso não prova que o `tools:` e o `model:` do frontmatter são respeitados. → conferir na etapa 5 (a skill
+  `etapa` chama o agente) e no ensaio (etapa 7); se não aparecer, é "Parar se" daquela etapa.
+- O `tools: Bash` não restringe subcomandos: a limitação a `git diff/log/show` é de instrução (ADR-0037, item 9).
+
+**Pendências descobertas.**
+- Nenhuma fora do escopo.
+
 ## 5. As skills preparar e etapa
 
 **Revisar:** sim — etapa desta issue, à mão.
