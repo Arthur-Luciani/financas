@@ -157,7 +157,7 @@ class ClassifiedStaysFlowTest extends ClassificationFlowTest {
 	}
 
 	@Test
-	void joiningANameToAPayeeTakesAlongTheClassifiedOnesOfThatName() {
+	void joiningANameToAPayeeLeavesTheClassifiedOnesOfThatNameAndTheNextOnesFollowIt() {
 		long checking = checking("Caixa");
 		long bakery = category("Padaria");
 		JsonNode first = pix(checking, "-8.00", "2026-08-02", "Padaria Sol");
@@ -169,6 +169,8 @@ class ClassifiedStaysFlowTest extends ClassificationFlowTest {
 
 		api().post(Map.of("name", "Padaria Sol Filial"), "/api/payees/{id}/merge", payee).ok();
 
-		assertThat(counterAccount(transaction(other.get("id").asLong()))).isEqualTo(bakery);
+		// o que já foi classificado fica (ADR-0036: sem exceção da identidade); a próxima do nome juntado segue o padrão
+		assertThat(counterAccount(transaction(other.get("id").asLong()))).isEqualTo(systemAccount("INCOME"));
+		assertThat(counterAccount(pix(checking, "-4.00", "2026-08-09", "Padaria Sol Filial"))).isEqualTo(bakery);
 	}
 }

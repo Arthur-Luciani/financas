@@ -60,7 +60,7 @@ class ReviewEditFlowTest extends ClassificationFlowTest {
 	}
 
 	@Test
-	void switchingToOnlyThisDropsTheDefaultAndLeavesTheOnesThatLeftAlongWhereTheyAre() {
+	void switchingToOnlyThisKeepsTheDefaultAndLeavesTheOnesThatLeftAlongWhereTheyAre() {
 		long checking = checking("Inter");
 		long market = category("Feira");
 		long home = category("Lar");
@@ -72,20 +72,21 @@ class ReviewEditFlowTest extends ClassificationFlowTest {
 		assertThat(ids(preview.get("along"))).isEmpty();
 		assertThat(ids(preview.get("staying"))).containsExactly(second);
 		assertThat(preview.get("defaultBefore").asLong()).isEqualTo(market);
-		assertThat(preview.get("defaultAfter").isNull()).isTrue();
+		// "Só esta" não mexe na regra do favorecido (ADR-0036, item 5)
+		assertThat(preview.get("defaultAfter").asLong()).isEqualTo(market);
 
 		JsonNode edited = edit(first, home, false).ok();
 
 		assertThat(edited.get("along")).isEmpty();
 		assertThat(counterAccount(transaction(first))).isEqualTo(home);
 		assertThat(counterAccount(transaction(second))).isEqualTo(market);
-		assertThat(defaultOf(first)).isNull();
+		assertThat(defaultOf(first)).isEqualTo(market);
 		List<JsonNode> june = reviewed("2026-06");
 		assertThat(june).extracting(item -> item.get("how").asString()).containsExactly("ONLY_THIS", "ALONG");
 		assertThat(june.get(1).get("along").get("id").asLong()).isEqualTo(first);
-		// sem categoria padrão, a próxima volta para a revisão
+		// a regra do favorecido continua: a próxima segue a categoria padrão
 		long next = id(pix(checking, "-9.90", "2026-06-20", "Sacolão Verde"));
-		assertThat(pending(transaction(next))).isTrue();
+		assertThat(counterAccount(transaction(next))).isEqualTo(market);
 	}
 
 	@Test

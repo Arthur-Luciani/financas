@@ -12,6 +12,7 @@ import dev.financas.classification.domain.payee.DisplayNames;
 import dev.financas.classification.domain.payee.Payee;
 import dev.financas.classification.domain.payee.Payees;
 import dev.financas.classification.domain.rule.Direction;
+import dev.financas.classification.domain.rule.PayeeRules;
 import dev.financas.classification.domain.rule.Rule;
 import dev.financas.classification.domain.rule.RuleOrder;
 import dev.financas.ledger.domain.account.Account;
@@ -25,15 +26,14 @@ import dev.financas.ledger.domain.transaction.Transaction;
 
 /**
  * Resolve o que o cadastro dá a uma transação (ADR-0012, item 2, com o ADR-0014): as regras em
- * ordem efetiva (especificidade, depois prioridade, ADR-0036), o padrão dos favorecidos e o automático. Cada campo é resolvido
+ * ordem efetiva (especificidade, depois prioridade, ADR-0036), inclusive as do favorecido (a categoria
+ * padrão e o "sou eu" são regras, {@link PayeeRules}), e o automático. Cada campo é resolvido
  * separadamente, pelo primeiro que o define.
  *
  * <p>
  * <b>Conta de contrapartida</b> ({@link #decide}): {@code MANUAL} fica; 1ª regra que casa e dá uma
- * conta que serve ({@code RULE}); saída para "sou eu" → a conta dele ou "Contas próprias não
- * acompanhadas" ({@code AUTO}); a conta padrão do favorecido ({@code RULE}); entrada numa conta sua
- * que não vem de "sou eu" nem é devolução → Rendimentos (meio rendimento) ou Receitas
- * ({@code AUTO}); senão, pendente. O estorno pareado (juntar) é do {@link RefundPairs}.
+ * conta que serve ({@code RULE}); entrada numa conta sua que nenhuma regra decidiu nem é devolução →
+ * Rendimentos (meio rendimento) ou Receitas ({@code AUTO}); senão, pendente. O estorno pareado (juntar) é do {@link RefundPairs}.
  * <p>
  * <b>Nome</b> ({@link #resolve}): o manual, a 1ª regra que dá nome, o apelido, o informado.
  * <b>Extraordinário</b>: a 1ª regra que casa e marca.
@@ -150,23 +150,7 @@ public final class Classifier {
 		if (byRule.isPresent()) {
 			return byRule;
 		}
-		Payee payee = payeeOf(tx).orElse(null);
 		Direction direction = Direction.of(fact);
-		if (payee != null && payee.self()) {
-			if (direction == Direction.OUT) {
-				Account own = payee.defaultAccountId() == null ? system(SystemAccount.OWN_UNTRACKED)
-						: usable(payee.defaultAccountId(), tx, fact).orElse(null);
-				return Optional.ofNullable(own)
-					.map(account -> new Decision(account, ClassificationSource.AUTO, extraordinary, null));
-			}
-			return Optional.empty();
-		}
-		if (payee != null) {
-			Optional<Account> fallback = usable(payee.defaultAccountId(), tx, fact);
-			if (fallback.isPresent()) {
-				return Optional.of(new Decision(fallback.get(), ClassificationSource.RULE, extraordinary, null));
-			}
-		}
 		if (direction == Direction.IN && fact.account().klass() == AccountClass.ASSET
 				&& fact.channel() != Channel.REVERSAL) {
 			Account income = system(fact.channel() == Channel.YIELD ? SystemAccount.YIELD : SystemAccount.INCOME);
@@ -189,7 +173,8 @@ public final class Classifier {
 	/**
 	 * As pendentes que a categoria padrão do favorecido alcança, com ele no cadastro como está em
 	 * {@code payee} (cadastrado ou ainda um rascunho, sem id): as que chegam ao padrão dele no {@link #decide}
-	 * (um fato só, do favorecido, sem regra que dê uma conta utilizável; "sou eu", só as saídas). É o que o
+	 * (um fato só, do favorecido, sem outra regra que dê uma conta utilizável: a do próprio favorecido é o que a
+	 * decisão muda, {@link PayeeRules}). É o que o
 	 * "Sempre para" da revisão leva junto (ADR-0033, item 6).
 	 *
 	 * <p>
@@ -203,7 +188,7 @@ public final class Classifier {
 
 	/**
 	 * A categoria padrão do favorecido decidiria esta transação, pendente ou já classificada (a mudança de uma
-	 * revisada, ADR-0033, item 5)? É do favorecido, tem um fato só e nenhuma regra lhe dá uma conta utilizável.
+	 * revisada, ADR-0033, item 5)? É do favorecido, tem um fato só e nenhuma outra regra lhe dá uma conta utilizável.
 	 */
 	public boolean reachesDefault(Payee payee, Transaction tx) {
 		return withDraft(payee).reachesDefaultHere(tx, payee);
@@ -219,11 +204,12 @@ public final class Classifier {
 		if (single.isEmpty() || !payeeOf(tx).map(Payee::identifiers).equals(Optional.of(payee.identifiers()))) {
 			return false;
 		}
-		Entry fact = single.get();
-		if (byRule(tx, fact, matching(tx), false).isPresent()) {
-			return false;
-		}
-		return !payee.self() || Direction.of(fact) == Direction.OUT;
+		Long own = payeeOf(tx).map(Payee::id).orElse(null);
+		// a regra do próprio favorecido (a categoria padrão ou o "sou eu") é o que a decisão muda
+		List<Rule> others = matching(tx).stream()
+			.filter(rule -> own == null || PayeeRules.kindOf(rule, own).isEmpty())
+			.toList();
+		return byRule(tx, single.get(), others, false).isEmpty();
 	}
 
 	/**

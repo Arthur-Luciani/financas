@@ -34,7 +34,7 @@ class HealthFlowTest extends FlowTest {
 			.body(new ParameterizedTypeReference<>() {
 			});
 
-		assertThat(health).containsEntry("status", "ok").containsEntry("db", "8");
+		assertThat(health).containsEntry("status", "ok").containsEntry("db", "9");
 		// do build do Maven; rodando da IDE sem o build-info, "dev"
 		BuildProperties properties = build.getIfAvailable();
 		assertThat(health).containsEntry("version", properties == null ? "dev" : properties.getVersion());
@@ -78,7 +78,7 @@ class HealthFlowTest extends FlowTest {
 				"transaction_resolution");
 		assertThat(migrations).containsExactly("V1__baseline.sql", "V2__livro.sql", "V3__historico.sql",
 				"V4__classificacao.sql", "V5__fontes.sql", "V6__leituras.sql", "V7__datas_do_cadastro.sql",
-				"V8__marca_de_revisao.sql");
+				"V8__marca_de_revisao.sql", "V9__padrao_e_sou_eu_viram_regras.sql");
 		String file = jdbc.queryForObject("PRAGMA database_list", (rs, i) -> rs.getString("file"));
 		assertThat(file).isEqualTo(databaseFile().toString());
 	}

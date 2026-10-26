@@ -30,15 +30,20 @@ class SelfAndIncomeFlowTest extends ClassificationFlowTest {
 		long ownUntracked = systemAccount("OWN_UNTRACKED");
 		JsonNode reclassified = transaction(before.get("id").asLong());
 		assertThat(counterAccount(reclassified)).isEqualTo(ownUntracked);
-		assertThat(reclassified.get("source").asString()).isEqualTo("AUTO");
+		assertThat(reclassified.get("source").asString()).isEqualTo("RULE");
 		assertThat(natures(reclassified)).containsExactly("TRANSFER");
 
 		JsonNode next = pix(checking, "-300.00", "2026-08-09", "JOAQUIM PEDRO ALVES BARRO");
 		assertThat(natures(next)).containsExactly("TRANSFER");
-		assertThat(pending(pix(checking, "4100.00", "2026-08-05", "Joaquim Pedro Alves Barro"))).isTrue();
+		// a entrada dele é a transferência da segunda regra (ADR-0036, item 3), não mais uma pendente
+		JsonNode inflow = pix(checking, "4100.00", "2026-08-05", "Joaquim Pedro Alves Barro");
+		assertThat(counterAccount(inflow)).isEqualTo(ownUntracked);
+		assertThat(natures(inflow)).containsExactly("TRANSFER");
 
+		// deixar de ser "sou eu" tira as regras; o que já foi classificado fica (ADR-0036, sem exceção da identidade)
 		api().put(new HashMap<>(Map.of("self", false)), "/api/payees/{id}", me).ok();
-		assertThat(pending(transaction(next.get("id").asLong()))).isTrue();
+		assertThat(counterAccount(transaction(next.get("id").asLong()))).isEqualTo(ownUntracked);
+		assertThat(pending(pix(checking, "-80.00", "2026-08-12", "Joaquim Pedro Alves Barro"))).isTrue();
 	}
 
 	@Test

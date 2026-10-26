@@ -147,42 +147,6 @@ public record Payee(Long id, SortedSet<PayeeIdentifier> identifiers, String nick
 		return new Payee(id, all, nickname != null ? nickname : other.nickname, account, mergedSelf, stamp);
 	}
 
-	/**
-	 * Os identificadores cujas transações podem mudar de dono ou de natureza entre {@code before} e
-	 * {@code after} (nulos = não existia, deixou de existir): todos, se "sou eu" muda; os que saem (separar,
-	 * o absorvido de uma junção) e os que entram num favorecido que já existia (juntar). Cadastrar não muda
-	 * a identidade de ninguém, nem o apelido e a conta padrão. Vazio se nada.
-	 */
-	public static Set<PayeeIdentifier> identityChange(Payee before, Payee after) {
-		boolean selfBefore = before != null && before.self;
-		boolean selfAfter = after != null && after.self;
-		if (selfBefore != selfAfter) {
-			Set<PayeeIdentifier> all = new TreeSet<>();
-			Objects.requireNonNullElse(before, after).identifiers.forEach(all::add);
-			if (after != null) {
-				all.addAll(after.identifiers);
-			}
-			return Collections.unmodifiableSet(all);
-		}
-		if (before == null) {
-			return Set.of();
-		}
-		Set<PayeeIdentifier> moved = new TreeSet<>(before.identifiers);
-		if (after != null) {
-			moved.removeAll(after.identifiers);
-			after.identifiers.stream().filter(identifier -> !before.identifiers.contains(identifier)).forEach(moved::add);
-		}
-		return Collections.unmodifiableSet(moved);
-	}
-
-	/** O mesmo favorecido, com o mesmo "sou eu" (ou nenhum dos dois): quem está do outro lado não mudou. */
-	public static boolean sameIdentity(Optional<Payee> a, Optional<Payee> b) {
-		if (a.isEmpty() || b.isEmpty()) {
-			return a.isEmpty() && b.isEmpty();
-		}
-		return Objects.equals(a.get().id, b.get().id) && a.get().self == b.get().self;
-	}
-
 	/** O nome do favorecido na tela: o apelido, senão o primeiro nome, senão o primeiro identificador. */
 	public String label() {
 		if (nickname != null) {

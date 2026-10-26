@@ -19,6 +19,7 @@ import dev.financas.classification.domain.payee.DisplayNames;
 import dev.financas.classification.domain.payee.Payee;
 import dev.financas.classification.domain.payee.PayeeIdentifier;
 import dev.financas.classification.domain.rule.Direction;
+import dev.financas.classification.domain.rule.PayeeRules;
 import dev.financas.ledger.domain.transaction.Entry;
 import dev.financas.ledger.domain.transaction.ReportedCounterparty;
 import dev.financas.ledger.domain.transaction.Transaction;
@@ -162,7 +163,7 @@ public final class CategoryGuesses {
 				.filter(identifier -> identifier.kind() == PayeeIdentifier.Kind.NAME)
 				.forEach(identifier -> group.keys.add(identifier.value()));
 			group.name = DisplayNames.of(payee.get().label());
-			group.self = payee.get().self();
+			group.self = PayeeRules.isSelf(classifier.rules(), payee.get().id());
 		}
 		else {
 			group.keys.add(CounterpartyNames.key(reported.name()));

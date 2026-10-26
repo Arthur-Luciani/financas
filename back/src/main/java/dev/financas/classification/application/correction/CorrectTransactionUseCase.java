@@ -23,6 +23,7 @@ import dev.financas.classification.domain.payee.DisplayNames;
 import dev.financas.classification.domain.payee.Payee;
 import dev.financas.classification.domain.preview.RulePreview;
 import dev.financas.classification.domain.rule.Direction;
+import dev.financas.classification.domain.rule.PayeeRules;
 import dev.financas.classification.domain.rule.Rule;
 import dev.financas.classification.domain.rule.RuleOrder;
 import dev.financas.classification.domain.rule.TextMatch;
@@ -60,6 +61,9 @@ import dev.financas.ledger.domain.transaction.Transaction;
  */
 @Component
 public class CorrectTransactionUseCase {
+
+	/** O id de mentira do favorecido ainda sem cadastro na prévia. */
+	private static final long PREVIEW_PAYEE_ID = Long.MAX_VALUE;
 
 	private final TransactionRepository transactions;
 
@@ -163,7 +167,7 @@ public class CorrectTransactionUseCase {
 				Payee changed = payeeDefault(tx, command, now.payees().resolveOrDraft(counterparty(tx))
 					.orElseThrow(() -> new IllegalArgumentException("Esta transação não tem contraparte para virar favorecido")),
 						command.title() != null);
-				Classifier after = now.withPayees(now.payees().with(changed));
+				Classifier after = withPayee(now, changed);
 				yield PreviewReport.of(RulePreview.of(transactions.findAll(), now, after, null, tx.id(),
 						following(command.title() != null, suspense)), now, after);
 			}
@@ -195,6 +199,28 @@ public class CorrectTransactionUseCase {
 						following(rule.then().title() != null, suspense)), now, with);
 			}
 		};
+	}
+
+	/**
+	 * O cadastro depois de mudar o favorecido: ele e as regras que a categoria padrão ou o "sou eu" dele pedem
+	 * (ADR-0036); o rascunho, sem id, ganha um de mentira, e a regra nova também ({@link RulePreview#DRAFT_ID}).
+	 */
+	private static Classifier withPayee(Classifier now, Payee changed) {
+		Payee before = changed.id() == null ? null : now.payees().byId(changed.id()).orElse(null);
+		Payee asked = changed.id() == null ? changed.withId(PREVIEW_PAYEE_ID) : changed;
+		PayeeRules.Plan plan = PayeeRules.sync(before, asked, now.rules(), now.system(SystemAccount.OWN_UNTRACKED).id());
+		List<Rule> rules = new ArrayList<>(now.rules());
+		rules.removeIf(rule -> plan.delete().contains(rule.id()));
+		long draft = RulePreview.DRAFT_ID;
+		for (Rule rule : plan.save()) {
+			if (rule.id() == null) {
+				rules.add(rule.withId(draft--));
+			}
+			else {
+				rules.replaceAll(other -> rule.id().equals(other.id()) ? rule : other);
+			}
+		}
+		return now.withPayees(now.payees().with(asked)).withRules(rules);
 	}
 
 	// Cada caso é um bloco longo que termina em return; como switch de expressão, todos virariam yield.

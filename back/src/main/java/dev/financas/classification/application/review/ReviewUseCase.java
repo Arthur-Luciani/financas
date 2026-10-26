@@ -17,7 +17,6 @@ import org.springframework.transaction.annotation.Transactional;
 import dev.financas.classification.application.Labels;
 import dev.financas.classification.application.Reclassifier;
 import dev.financas.classification.application.correction.CorrectTransactionUseCase;
-import dev.financas.classification.application.payee.EditPayeesUseCase;
 import dev.financas.classification.domain.classifier.Classifier;
 import dev.financas.classification.domain.classifier.Resolution;
 import dev.financas.classification.domain.guess.CategoryGuesses;
@@ -51,18 +50,15 @@ public class ReviewUseCase {
 
 	private final ReviewMarkRepository marks;
 
-	private final EditPayeesUseCase editPayees;
-
 	private final ChangeRecorder recorder;
 
 	public ReviewUseCase(TransactionRepository transactions, Reclassifier reclassifier,
-			CorrectTransactionUseCase correct, ReviewMarkRepository marks, EditPayeesUseCase editPayees,
+			CorrectTransactionUseCase correct, ReviewMarkRepository marks,
 			ChangeRecorder recorder) {
 		this.transactions = transactions;
 		this.reclassifier = reclassifier;
 		this.correct = correct;
 		this.marks = marks;
-		this.editPayees = editPayees;
 		this.recorder = recorder;
 	}
 
@@ -288,9 +284,6 @@ public class ReviewUseCase {
 			if (command.remember()) {
 				reclassifier.reapply();
 			}
-			else if (plan.dropsDefault()) {
-				editPayees.save(plan.payee().orElseThrow().withDefaultAccount(null));
-			}
 			Set<Long> pendingAfter = pendingIds();
 			List<Long> left = pendingBefore.stream()
 				.filter(other -> other != id && !pendingAfter.contains(other))
@@ -316,13 +309,10 @@ public class ReviewUseCase {
 	/**
 	 * A mudança de uma revisada, calculada sobre o cadastro de agora: a prévia e a mudança usam a mesma.
 	 *
-	 * @param payee        o favorecido (cadastrado ou o rascunho); vazio sem contraparte
-	 * @param dropsDefault com "Só esta", o favorecido perde a categoria padrão que a decisão tinha dado (a que
-	 *                     ele ainda tem é a desta transação; outra veio de uma decisão depois, e fica)
+	 * @param payee o favorecido (cadastrado ou o rascunho); vazio sem contraparte
 	 */
 	private record EditPlan(Transaction transaction, Optional<Payee> payee, String payeeName, List<Transaction> along,
-			List<Transaction> staying, List<Transaction> pending, Long defaultBefore, Long defaultAfter,
-			boolean dropsDefault) {
+			List<Transaction> staying, List<Transaction> pending, Long defaultBefore, Long defaultAfter) {
 	}
 
 	private EditPlan plan(EditCommand command, List<Transaction> all) {
@@ -365,12 +355,10 @@ public class ReviewUseCase {
 				.filter(other -> other.id() != id)
 				.sorted(Comparator.comparing(Transaction::id))
 				.toList();
-			return new EditPlan(tx, payee, payeeName, along, staying, pending, before, command.accountId(), false);
+			return new EditPlan(tx, payee, payeeName, along, staying, pending, before, command.accountId());
 		}
-		// "sou eu" não fica sem conta: a dele não é uma categoria padrão que a revisão tira
-		Long current = tx.counters().size() == 1 ? tx.counters().getFirst().account().id() : null;
-		boolean drops = mark.remembered() && before != null && before.equals(current) && !payee.orElseThrow().self();
-		return new EditPlan(tx, payee, payeeName, List.of(), group, List.of(), before, drops ? null : before, drops);
+		// "Só esta" não mexe na regra do favorecido (ADR-0036, item 5): a transação vira manual e a regra fica
+		return new EditPlan(tx, payee, payeeName, List.of(), group, List.of(), before, before);
 	}
 
 	private Set<Long> pendingIds() {

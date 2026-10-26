@@ -13,6 +13,7 @@ import dev.financas.classification.domain.payee.DisplayNames;
 import dev.financas.classification.domain.payee.Payee;
 import dev.financas.classification.domain.payee.PayeeIdentifier;
 import dev.financas.classification.domain.payee.Payees;
+import dev.financas.classification.domain.rule.PayeeRules;
 import dev.financas.classification.domain.rule.Rule;
 import dev.financas.history.application.ChangeRecorder;
 import dev.financas.history.application.Recorded;
@@ -20,6 +21,7 @@ import dev.financas.history.domain.ChangeCause;
 import dev.financas.ledger.application.account.AccountRepository;
 import dev.financas.ledger.application.transaction.TransactionRepository;
 import dev.financas.ledger.domain.account.Account;
+import dev.financas.ledger.domain.account.SystemAccount;
 import dev.financas.ledger.domain.transaction.ReportedCounterparty;
 import dev.financas.ledger.domain.transaction.Transaction;
 
@@ -105,7 +107,9 @@ public class EditPayeesUseCase {
 	 * @throws IllegalArgumentException se a conta padrão é a conta das transações dele
 	 */
 	public Payee save(Payee payee) {
+		Payee before = payee.id() == null ? null : payees.findById(payee.id()).orElse(null);
 		Payee saved = payees.save(payee);
+		syncRules(before, saved);
 		if (saved.defaultAccountId() == null) {
 			return saved;
 		}
@@ -115,6 +119,17 @@ public class EditPayeesUseCase {
 					+ ": como categoria padrão, seria uma transferência para ela mesma");
 		}
 		return saved;
+	}
+
+	/**
+	 * A categoria padrão e o "sou eu" do favorecido são regras (ADR-0036): quando um deles muda, a regra muda
+	 * junto, no mesmo lote.
+	 */
+	private void syncRules(Payee before, Payee after) {
+		long ownUntracked = accounts.findSystem(SystemAccount.OWN_UNTRACKED).id();
+		PayeeRules.Plan plan = PayeeRules.sync(before, after, rules.findAll(), ownUntracked);
+		plan.delete().forEach(rules::delete);
+		plan.save().forEach(rules::save);
 	}
 
 	/**
@@ -151,7 +166,14 @@ public class EditPayeesUseCase {
 			Payee other = payees.findExisting(otherId);
 			recorder.describe("Juntar " + other.label() + " em " + payee.label());
 			for (Rule rule : rules.findAll()) {
-				if (Objects.equals(rule.when().payeeId(), otherId)) {
+				if (!Objects.equals(rule.when().payeeId(), otherId)) {
+					continue;
+				}
+				// a categoria padrão e o "sou eu" do absorvido já entram no favorecido que fica (merge) e viram a regra dele
+				if (PayeeRules.kindOf(rule, otherId).isPresent()) {
+					rules.delete(rule.id());
+				}
+				else {
 					rules.save(rule.withConditions(rule.when().withPayee(id)));
 				}
 			}
