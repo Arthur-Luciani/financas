@@ -115,6 +115,13 @@ e a madrugada encolhida até sair). `CLAUDE.md`: a linha da tabela e o bullet do
   e o merge do plano começa a primeira etapa. O vigia deixa de precisar olhar a parada: ela tira a issue do
   milestone. O disparo à mão fica para testar.
 
+- **A revisão (`/code-review`) mudou o desenho em quatro pontos**, todos já no texto: a reserva vale só para a
+  etapa que nomeia (senão travaria cada passagem de etapa por 6 horas); o vigia passa todo PR aberto pelo
+  portão (cobre o evento perdido na fila do grupo único de `concurrency`) e retoma o PR parado com parecer
+  reprovado, não só o vermelho; a parada envia a branch como está (o contêiner some); o `piloto.yml` roda o
+  `tools/piloto.mjs` da `main` (o evento da entrega rodaria o da entrega). O ADR ganhou a tabela do que
+  garante cada coisa (item 9).
+
 **Pegadinhas.**
 - O `/longa` e o `prompt-de-sessao.md` não mudaram: continuam sendo o caminho à mão, e as etapas desta issue
   andam por eles.
@@ -149,15 +156,17 @@ os campos do contrato em todo plano de contrato.
   (`pr/issue`), porque quem fecha a issue é o PR final.
 - PR com head `entrega/<N>-…` (o PR final): o corpo tem `Closes #N`, com o mesmo `N` da branch.
 - PR sem base informada (o hook do `gh pr create` sem `--base`): as duas regras acima não se aplicam.
-- Plano de contrato = `docs/plan/*.md` (só a raiz de `docs/plan/`, não as pastas antigas) com ao menos uma
-  linha `**Revisar:**`. Nele:
+- Plano de contrato = `docs/plan/*.md` (só a raiz de `docs/plan/`, não as pastas antigas, e fora o
+  `processo.md`, `README.md` e `prompt-de-sessao.md`) com ao menos uma linha que começa com `**Revisar:**`
+  fora de bloco de código. Linhas dentro de blocos de código não contam em nenhuma das regras abaixo. Nele:
   - a primeira linha não vazia depois do título e antes da primeira `##` contém `Issue: [#N](`;
   - cada seção `## <k>. …` tem, como primeira linha não vazia, `**Revisar:** sim` ou `**Revisar:** não`
     (com ou sem ` — motivo`);
   - cada seção tem `### Parar se` e `### Pronto quando`, os dois com texto (o `—` sozinho conta como texto:
     "nada a parar" é uma decisão);
   - os números das seções são crescentes e sem repetição.
-- Plano sem `**Revisar:**` (o `revisao.md` e os antigos) não gera achado.
+- Plano sem `**Revisar:**` (o `revisao.md` e os antigos) não gera achado; o `processo.md`, com o modelo do
+  contrato num bloco de código, também não.
 - Este plano (`fluxo-autonomo.md`) passa sem achado.
 
 ### Decidido
@@ -212,12 +221,17 @@ Funções puras, cada uma com testes:
 - `depoisDoMerge({ issue, plano })` → `{ marcar: k, proxima: 'disparar' | 'pr-final' }`: depois do `[x]`, se
   ainda há etapa, disparar; se não, abrir o PR final.
 - `vigia({ issues, prs, comentarios, agora, arquivosDaMain })` → lista de `{ issue, motivo }` a disparar:
-  - issue aberta no Piloto, sem PR aberto que a cite e sem reserva com menos de 6 horas → disparar (a
-    parada tira a issue do Piloto, então estar no milestone já quer dizer destravada);
+  - issue aberta no Piloto, sem PR aberto que a cite e sem reserva válida da etapa da vez → disparar. A
+    reserva vale 6 horas, só para a etapa que ela nomeia (`etapa=<k>`), e deixa de valer com uma
+    `piloto:parada` depois dela; a parada tira a issue do Piloto, então estar no milestone já quer dizer
+    destravada;
   - issue de mais de uma etapa cujo plano não está na `main` → não dispara;
-  - PR de etapa aberto com CI vermelho no SHA atual e sem commit nem comentário há mais de 2 horas → disparar
-    (a sessão continua o PR);
-  - PR de etapa com `Revisar: sim` esperando o usuário → não dispara.
+  - todo PR de etapa aberto passa pelo `portao`: o que passa é mergeado ali mesmo (cobre o evento de portão
+    que se perdeu na fila);
+  - PR de etapa aberto, sem commit nem comentário há mais de 2 horas, que não passa no portão por motivo da
+    sessão (CI vermelho, parecer `reprovado` ou sem parecer para o SHA atual, conflito com a entrega) →
+    disparar (a sessão continua o PR). CI ainda rodando não conta;
+  - PR de etapa com `Revisar: sim` e tudo o mais verde, esperando o usuário → não dispara.
 - `textoDoDisparo(n)`: o texto do gatilho, `Issue #<n>` (a skill lê o número dele).
 
 No workflow:
@@ -231,7 +245,7 @@ No workflow:
   disparo da próxima ou o PR final.
 - O PR final `entrega/<N>-<nome>` → `main` abre com `PILOTO_GH_TOKEN`, título `<tipo>: <título da issue>
   (#N)` no tipo da maioria das etapas, corpo com `Closes #N`, o link de cada PR de etapa e o Handoff de cada
-  uma (copiado do plano).
+  uma, copiado do plano como está na entrega (o registro; o corpo do PR de etapa não é lido).
 - O disparo: `POST` para `PILOTO_GATILHO_URL` com `Authorization: Bearer PILOTO_GATILHO_TOKEN` e o texto do
   disparo, no formato que a documentação das tarefas agendadas do Claude Code pede (conferir na hora).
 - `permissions`: `contents: write`, `pull-requests: write`, `issues: write`, `actions: read`, `checks: read`.
@@ -245,6 +259,10 @@ No workflow:
 - **`concurrency: piloto`**, um grupo só, sem cancelar o que roda: é um usuário e poucos eventos. Um evento
   na fila pode ser trocado por um mais novo; o vigia cobre o que se perder.
 - **A lógica em `tools/piloto.mjs`, não no YAML**: o YAML não se testa; as funções puras sim.
+- **O job roda o `tools/piloto.mjs` da `main`** (`actions/checkout` com `ref: main`), em qualquer evento: no
+  `pull_request` com base na entrega, o GitHub roda o workflow da entrega, que pode estar atrás de uma
+  correção feita na `main` no meio da entrega. O YAML continua o da base; mudar o YAML no meio de uma entrega
+  pede o merge da `main` nela.
 - Etapa da vez pelo checklist, não pelo plano: o checklist é o estado oficial (ADR-0026).
 
 ### Parar se
@@ -296,7 +314,7 @@ parecer que o `piloto.yml` lê.
 ### Decidido
 - Só leitura, e quem posta é a sessão: o subagente não precisa de ferramenta do GitHub, e o parecer fica
   num lugar que o workflow lê. A garantia de que a sessão não altera o parecer é de instrução (ADR-0037,
-  tabela de garantias), e a revisão final do usuário é a segunda verificação.
+  item 9), e a revisão final do usuário é a segunda verificação.
 - Sonnet: a tarefa é comparar, não criar.
 
 ### Parar se
@@ -332,9 +350,11 @@ Skill `etapa` (ninguém está olhando; não pergunta nada ao usuário na sessão
    `gh api` REST ou pelas ferramentas `mcp__github__*` (o GraphQL não passa na nuvem).
 1. **A issue**: o número do texto do disparo (`Issue #N`); sem número, a primeira issue do Piloto que o vigia
    dispararia. Issue fora do Piloto → encerra sem fazer nada.
-2. **Trava**: reserva com menos de 6 horas → encerra; PR de etapa aberto na entrega que não é da etapa da vez
-   → encerra; PR da etapa da vez aberto → continua nele (CI vermelho, parecer reprovado, conflito). Senão,
-   comenta a reserva `<!-- piloto:reserva etapa=<k> -->`.
+2. **Trava** (k é a etapa da vez): PR de etapa aberto na entrega que não é o da etapa k → encerra; PR da
+   etapa k aberto → continua nele (CI vermelho, parecer reprovado, conflito), sem olhar a reserva; sem PR,
+   reserva válida da etapa k (menos de 6 horas e sem `piloto:parada` depois) → encerra. Reserva de outra
+   etapa não conta. Senão, comenta a reserva `<!-- piloto:reserva etapa=<k> -->` e, se a branch da etapa k
+   já existe (de uma parada), continua dela.
 3. **Lê só** o contrato k, os Handoffs anteriores, a issue com os comentários e o `CLAUDE.md`, e o que o
    contrato manda ler.
 4. **Entrega**: cria `entrega/<N>-<nome>` da `main` se não existe; faz o merge da `main` nela (merge, nunca
@@ -346,8 +366,9 @@ Skill `etapa` (ninguém está olhando; não pergunta nada ao usuário na sessão
    contrato → parada.
 7. **PR** com base na entrega, `Refs #N`, `<!-- piloto:etapa <k> -->`, o corpo pelo template e o Handoff;
    inscrita no PR até o CI ficar verde; a cada push, um parecer novo.
-8. **Parada**: comenta na issue com `<!-- piloto:parada etapa=<k> -->` (pergunta, opções, recomendação, o que
-   já está feito e onde), tira a issue do Piloto e encerra sem PR; não envia branch pela metade.
+8. **Parada**: envia a branch da etapa como está (sem PR; o contêiner some, e o trabalho com ele), comenta
+   na issue com `<!-- piloto:parada etapa=<k> -->` (pergunta, opções, recomendação, o que já está feito e o
+   nome da branch), tira a issue do Piloto e encerra sem PR.
 9. **Issue de uma etapa**: o contrato é o corpo da issue; sem entrega, PR para a `main` com `Closes #N`,
    sem esperar portão (o merge é do usuário).
 - **Nunca**: merge de PR, push na `main`, reabrir issue ou PR, mexer em `deploy/` ou `installer/`, decidir
@@ -367,8 +388,8 @@ Skill `preparar` (sessão interativa do usuário):
 - O que a madrugada tinha e serve (passo 0 do ambiente, a reserva de 6 horas, o `gh api` REST, o
   `/code-review` sempre, o Handoff no PR) é copiado para a `etapa`, não reescrito.
 - A `etapa` não lê o plano inteiro: só o contrato k e os Handoffs. O resto do contexto é o código.
-- O Handoff vai no plano (no PR da etapa) e no corpo do PR: o plano é o registro, o PR é onde o
-  `piloto.yml` o copia para o PR final.
+- O Handoff vai no plano, no PR da etapa: é o registro e é de onde o `piloto.yml` o copia para o PR final.
+  O corpo do PR da etapa traz um resumo e aponta para ele.
 
 ### Parar se
 - A sessão da tarefa agendada não conseguir invocar subagentes de `.claude/agents/`.
@@ -464,7 +485,8 @@ Provar o fluxo inteiro numa issue real: preparar → entrega → etapas encadead
 - A #293 fechada pelo PR final, com as duas etapas pela entrega, sem sessão aberta à mão entre elas.
 - O Handoff desta etapa lista cada evento (disparo, sessão, PR, parecer, merge, `[x]`) com o link, e o que
   precisou de correção.
-- Os dois "a validar" do ADR-0037 com a resposta.
+- Os dois pontos "Ficam por provar" do ADR-0037, já validados nas etapas 3 e 6, conferidos no uso real: o
+  link para a validação e o que o ensaio mostrou (sem testar de novo).
 
 ### Handoff
 

@@ -222,7 +222,8 @@ momentos: o **preparar** (o contrato), o **destravar** (quando a sessão para) e
   diferenças do desenho com destino e `Revisar: não`. Com `Revisar: sim`, o PR espera o merge do usuário, e o
   fluxo segue dali.
 - **Parar**: num "Parar se" do contrato, ou numa decisão que ele não cobre, a sessão comenta na issue
-  (pergunta, opções, recomendação), tira a issue do milestone e encerra sem PR. **Destravar**: responder e
+  (pergunta, opções, recomendação e a branch com o que já fez, enviada sem PR), tira a issue do milestone e
+  encerra. **Destravar**: responder e
   devolver a issue ao milestone; o vigia a dispara (ou, à mão, "Run workflow" no `piloto.yml`).
 - **Issue pequena** (uma etapa) passa pelo mesmo fluxo, sem plano e sem entrega: o PR vai direto para a
   `main`, e o merge é do usuário.

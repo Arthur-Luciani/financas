@@ -82,13 +82,15 @@ dispara nada. Para destravar, o usuário responde e devolve a issue ao milestone
 sessão (item 7), e o disparo à mão no workflow fica para testar.
 
 ### 7. Uma etapa por vez, e o vigia cobre as quedas
-- O `piloto.yml` só dispara a etapa seguinte depois do merge da anterior, com `concurrency` por issue.
-- A sessão reserva a issue com um comentário marcado (herdado do ADR-0031, item 3) e recusa começar se há
-  reserva com menos de 6 horas ou um PR de etapa aberto na entrega; se o PR aberto é o da própria etapa,
-  continua nele.
+- O `piloto.yml` só dispara a etapa seguinte depois do merge da anterior, num grupo de `concurrency` só; um
+  evento que se perca na fila é coberto pelo vigia, que também passa os PRs abertos pelo portão.
+- A sessão reserva a etapa com um comentário marcado (herdado do ADR-0031, item 3) e recusa começar se há
+  reserva da mesma etapa com menos de 6 horas, ou um PR aberto na entrega de outra etapa; se o PR aberto é o
+  da própria etapa, continua nele.
 - A etapa da vez é a primeira sem `[x]` no checklist; quem marca o `[x]` é o workflow, no merge.
 - O **vigia** do `piloto.yml` (sem LLM) dispara a issue do Piloto em que nada anda (sem reserva válida e sem
-  PR) e o PR de etapa vermelho e parado sem sessão. Roda de hora em hora, no merge de um plano na `main` e
+  PR) e o PR de etapa parado que não passa no portão por motivo da sessão (CI vermelho, parecer reprovado,
+  conflito). Roda de hora em hora, no merge de um plano na `main` e
   quando uma issue entra no milestone: é ele que começa a primeira etapa, a issue pequena e a destravada, e
   que retoma a sessão que caiu.
 
@@ -97,6 +99,18 @@ Este ADR substitui o ADR-0031: a tarefa agendada das 1h50 e a skill `madrugada` 
 a rotina noturna cobria nas falhas. O que o ADR-0031 dizia e continua valendo vem para cá: o passo a passo é
 uma skill versionada (mudar o agente é um PR), o ambiente da nuvem roda os mesmos testes (#213), nada toca
 `deploy/` nem `installer/` sem o PC, e a reserva de 6 horas.
+
+### 9. O que garante cada coisa
+| Garantia | Mecanismo | Nível |
+|---|---|---|
+| Contexto limpo por etapa | cada disparo do gatilho de API abre uma sessão nova; o contexto é só o escrito | plataforma |
+| Uma etapa por vez | o `piloto.yml` só dispara depois do merge da anterior; a sessão recusa com PR de outra etapa aberto ou reserva válida | mecânica, em dupla camada |
+| Na ordem do checklist | a sessão pega a primeira etapa sem `[x]`; quem marca o `[x]` é o workflow, no merge | mecânica |
+| Nada entra na entrega sem os portões | o merge só com os portões do item 5, avaliados pelo workflow | mecânica |
+| Nada entra na `main` sem o usuário | o workflow só faz merge com base `entrega/*` | mecânica |
+| O agente segue o contrato | a skill `etapa` | instrução, com duas verificações independentes: o `conferir-contrato` e a revisão final |
+| O parecer é o do subagente | a sessão posta o texto dele sem editar | instrução; a revisão final é a segunda verificação |
+| Contrato completo antes de começar | o verificador exige "Revisar", "Parar se" e "Pronto quando" em cada etapa | mecânica (CI do PR do plano) |
 
 ## Alternativas consideradas
 - **Uma sessão orquestradora com um subagente por etapa:** ela teria de viver a entrega inteira (horas ou dias
