@@ -34,7 +34,7 @@ O app antigo (v0, PDF do Santander) saiu do repositório na R7. O banco dele
 | Estudo que levou ao modelo | `docs/estudos/redesign/` |
 | Lógica do app antigo que foi portada | `docs/plan/reescrita/referencia-v1.md` |
 | Prompt padrão das sessões | `docs/plan/prompt-de-sessao.md` |
-| O agente da madrugada: issue do milestone **Madrugada** vira PR em rascunho (ADR-0031) | `docs/plan/processo.md` item 7, skill `.claude/skills/madrugada/` |
+| O Piloto: trabalho grande anda sozinho, uma etapa por sessão, pelo contrato do plano (ADR-0037; em implantação na #299, até lá a madrugada do ADR-0031) | `docs/plan/processo.md` itens 4 e 7, `docs/plan/fluxo-autonomo.md` |
 | Comprovar PR visual com prints ou GIF da demonstração (qualquer ambiente) | `docs/plan/processo.md` item 8, `tools/comprovar-pr.mjs`, skill `.claude/skills/comprovar-pr/` |
 | Jornadas ponta a ponta (Playwright e axe sobre a demonstração, tela contra API) | `docs/plan/processo.md` item 9, `tools/e2e/` |
 | Como o Cofre funciona (domínio e tabelas) | `docs/dominio.md`, `README.md` |
@@ -123,7 +123,7 @@ Dependências entre contextos: `ledger` não depende de ninguém; `classificatio
   as credenciais; as Fontes usam o `FakePluggy`. Contexto de teste novo fora do `FlowTest` repete as
   mesmas propriedades (veja o `UndoPropertyTest`).
 
-**Processo** (ADR-0015, item 5, ADR-0026, ADR-0028 e ADR-0034; detalhes em `docs/plan/processo.md`)
+**Processo** (ADR-0015, item 5, ADR-0026, ADR-0028, ADR-0034 e ADR-0037; detalhes em `docs/plan/processo.md`)
 - **Todo trabalho começa numa issue**, com **exatamente um** rótulo de tipo: `bug`, `melhoria`,
   `ideia` ou `manutenção`. Sem rótulo de área, sem sub-issues. O PR fecha a issue (`Closes #N`) ou a
   cita (`Refs #N`).
@@ -134,7 +134,12 @@ Dependências entre contextos: `ledger` não depende de ninguém; `classificatio
 - Trabalho grande: uma issue com as etapas num checklist, um PR por etapa (`Refs #N`, o último
   `Closes #N`). Plano em arquivo (`docs/plan/<nome>.md`, com handoff por etapa no PR da etapa) só
   quando precisa de várias sessões.
-- Uma branch por tarefa (`feat/`, `fix/`, `docs/`, `refactor/`, `test/`, `chore/`, `perf/`), PR com
+- No **Piloto** (ADR-0037), cada etapa do plano é um contrato (`Revisar`, `Parar se`, `Pronto quando`;
+  formato no `processo.md`, item 4): a sessão segue o contrato e, no que ele não cobre, para e pergunta na
+  issue. As etapas entram por PR na branch `entrega/<N>-<nome>` (merge automático pelos portões, salvo
+  `Revisar: sim`); a `main` só recebe o PR final, e o merge nela é sempre do usuário.
+- Uma branch por tarefa (`feat/`, `fix/`, `docs/`, `refactor/`, `test/`, `chore/`, `perf/`; a de entrega,
+  `entrega/`), PR com
   squash merge, título em Conventional Commits em português.
 - **CI verde antes do merge.** O repositório não tem proteção de branch: a regra é esta.
 - Antes de mudanças transversais, liste tudo o que será afetado e só depois implemente.
