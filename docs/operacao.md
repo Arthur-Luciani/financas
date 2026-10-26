@@ -442,6 +442,7 @@ Cada execução gasta minutos (ou fila, no runner do PC), então o CI só roda o
 | Release (workflow `Release`) | a cada push na `main` o `release-please`; ao criar a release, `package` (jar com testes) e `installer` (runtime, pacote, fumaça e `.exe`) |
 | Segunda-feira e à mão (workflow `Mutação`) | o PIT nos pacotes `domain` (#175), com o relatório HTML no artefato `relatorio-pit`; não bloqueia PR nem tem meta de pontuação |
 | PR fechado (workflow `Anexos do PR`) | `limpar`, exceto nos PRs do Dependabot e do release-please |
+| Portão, comentário de parecer, merge numa entrega, plano na `main`, issue no milestone Piloto e de hora em hora (workflow `Piloto`) | o `tools/piloto.mjs`, no runner do GitHub (veja [O Piloto](#o-piloto)) |
 
 Uma mudança só em `back/src` ou `front/src` não roda o `windows`: o pacote, a fumaça e o instalador são
 refeitos na release. Todos os jobs têm `timeout-minutes`, para um job travado não segurar o runner.
@@ -568,6 +569,55 @@ O job `nuvem` do CI roda o mesmo script numa máquina limpa e depois os testes, 
 script, as versões que ele lê ou o hook (veja [O que o CI roda](#o-que-o-ci-roda)). Ele prova que o
 script funciona e segue o pom; a máquina do CI não é a da nuvem (sem o proxy e sem a lista de domínios).
 
+## O Piloto
+
+O workflow `Piloto` (`.github/workflows/piloto.yml`, ADR-0037, [#299](https://github.com/Arthur-Luciani/financas/issues/299))
+é a orquestração do trabalho grande que anda sozinho: decide **quando** uma etapa entra na entrega e **qual** roda
+em seguida, sem LLM. O YAML só chama `node tools/piloto.mjs`; a lógica está nesse arquivo, em funções puras testadas
+em `tools/piloto.test.mjs`. Roda no `ubuntu-latest` do GitHub, nunca no runner do PC (a orquestração não pode depender
+do PC ligado), e sempre com o `tools/piloto.mjs` da `main`. O fluxo e os marcadores estão no
+[`processo.md`](plan/processo.md), item 7, e no [plano](plan/fluxo-autonomo.md).
+
+| Evento | O que faz |
+|---|---|
+| `workflow_run` do CI, ou um comentário com `<!-- conferir-… -->` num PR | **Portão**: se o PR é da etapa da vez, com base `entrega/*`, CI verde no SHA atual, parecer `aprovado` para esse SHA, desenho com destino (etapa de tela) e `Revisar: não`, faz o squash na entrega, marca o `[x]` e dispara a próxima sessão (ou abre o PR final, se era a última). Tudo no mesmo job, porque o que o `GITHUB_TOKEN` faz não dispara outros workflows |
+| `pull_request` fechado e mergeado, base `entrega/**` | O merge do usuário numa etapa `Revisar: sim`: marca o `[x]` e dispara a próxima ou abre o PR final |
+| `schedule` (de hora em hora, no minuto 17), `push` na `main` em `docs/plan/**`, issue posta no milestone **Piloto** | **Vigia**: dispara a issue do Piloto em que nada anda (sem PR e sem reserva válida de 6 horas), retoma o PR de etapa parado há mais de 2 horas por motivo da sessão (CI vermelho, parecer reprovado ou ausente, conflito) e passa todo PR de etapa aberto pelo portão (cobre um evento perdido na fila). Issue grande cujo plano não está na `main` não dispara |
+| `workflow_dispatch` | Com o número de uma issue aberta, dispara a sessão dela direto (para testar o gatilho); sem número, roda o vigia |
+
+**Segredos do repositório** (Settings → Secrets and variables → Actions → Secrets; a criação é a etapa 6 da #299):
+
+| Segredo | O que é |
+|---|---|
+| `PILOTO_GATILHO_URL` | a **Fire URL** do gatilho de API da tarefa agendada "etapa" (`https://api.anthropic.com/v1/claude_code/routines/<id>/fire`) |
+| `PILOTO_GATILHO_TOKEN` | o token desse gatilho (aparece uma vez, ao gerar) |
+| `PILOTO_GH_TOKEN` | token do GitHub (fine-grained, só este repositório, `pull-requests: write` e `contents: read`) para abrir o PR final: aberto pelo `GITHUB_TOKEN`, ele não rodaria o CI |
+
+Sem os segredos o workflow **não falha**: marca o `[x]` e deixa um `::warning::` no log dizendo que o disparo ou o
+PR final foi pulado.
+
+**O disparo.** `POST` na Fire URL com `Authorization: Bearer`, `anthropic-beta: experimental-cc-routine-2026-04-01`,
+`anthropic-version: 2023-06-01` e o corpo `{"text": "Issue #<N>"}`. O texto chega à sessão embrulhado num bloco
+`<routine-fire-payload>`, como dado não confiável: o prompt da tarefa "etapa" precisa mandar ler o número da issue
+dali, senão a sessão o trata como contexto inerte (o prompt está na etapa 6 do plano). O endpoint é um recurso em
+pesquisa e o cabeçalho `anthropic-beta` tem data; se mudar, ajuste em `tools/piloto.mjs` (`disparar`).
+
+**Quem pode liberar.** Só vale como parecer o comentário de `OWNER`, `MEMBER` ou `COLLABORATOR` do repositório, e o
+`sha=` do marcador tem de ser o do `head` do PR (ao menos 7 caracteres): um push depois do parecer o invalida. A
+sessão comenta com a conta do usuário, então passa. Se um evento se perder na fila (o GitHub guarda um só pendente por
+grupo `concurrency`), o vigia o refaz: PR que passa no portão é mergeado, e etapa já mergeada na entrega sem `[x]` é
+marcada e segue.
+
+**Disparar à mão.** Actions → Piloto → Run workflow, com o número da issue. A resposta do gatilho (a URL da sessão)
+aparece no log.
+
+**Ler o log.** Cada passo diz o que decidiu: `PR #N: sem merge (motivo)` mostra o primeiro portão que falhou;
+`Vigia: #N: …` o motivo de um disparo. Um PR que "não anda" costuma ter o motivo ali. O erro de uma chamada ao GitHub ou
+ao gatilho reprova o job (`::error::`), e o vigia tenta de novo na hora seguinte.
+
+**Parar e destravar.** A sessão que para tira a issue do milestone; devolvê-la ao milestone já dispara o vigia
+(o evento `milestoned`).
+
 ## Apêndice: os scripts
 
 | Script | O que faz |
@@ -581,4 +631,5 @@ script funciona e segue o pom; a máquina do CI não é a da nuvem (sem o proxy 
 | `installer/build.ps1`, `get-inno.ps1`, `domus.iss` | O instalador: telas no Inno Setup, lógica no motor. |
 | `installer/tray/DomusTray.cs`, `Domus.manifest` | A bandeja (C# 5, PerMonitorV2). Lê só o registro do app, o health e o aviso de versão nova. |
 | `installer/gen-icon.mjs` | O `deploy/app.ico` a partir do favicon. |
+| `tools/piloto.mjs` | A orquestração do Piloto: portão, `[x]`, disparo, PR final e vigia, chamado pelo workflow `Piloto`. Veja [O Piloto](#o-piloto). |
 | `tools/nuvem/preparar.sh` | Prepara uma sessão do Claude Code na nuvem (e o job `nuvem` do CI): JDK, Node, npm e Chromium nas versões do pom e dos lockfiles. Veja [O Claude Code na nuvem](#o-claude-code-na-nuvem). |

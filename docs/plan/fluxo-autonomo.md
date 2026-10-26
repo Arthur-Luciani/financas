@@ -326,6 +326,58 @@ No workflow:
 
 ### Handoff
 
+**Feito.** `tools/piloto.mjs`: as decisões em funções puras (`etapaDaVez`, `marcarEtapa`, `planoDaIssue`, `portao`,
+`depoisDoMerge`, `vigia`, `textoDoDisparo`, mais `tipoDaMaioria`, `handoffsDoPlano`, `corpoDoPrFinal`, `nomeDaEntrega`
+e `deConfianca`) e `executar`, que lê o GitHub (REST, `fetch` injetado), chama as funções e escreve: squash na
+entrega, `[x]`, disparo, PR final e vigia. `.github/workflows/piloto.yml`: os sete eventos do contrato, `ubuntu-latest`,
+`concurrency: piloto` sem cancelar, checkout da `main`. `tools/piloto.test.mjs`: um teste por bullet de
+"Comportamentos" e os fluxos do `executar` com um GitHub de mentira. `docs/operacao.md`: seção "O Piloto" e a linha
+na tabela do CI; `processo.md`, item 7. `node --test tools/*.test.mjs` (148) e `node tools/verificar.mjs` verdes; o
+YAML foi lido pelo PyYAML (não há `actionlint` aqui nem no CI). Sem back, front, `deploy/` nem `installer/`: não há
+`mvn install`.
+
+**Decisões.**
+- Assinaturas que mudaram do contrato, para as funções ficarem puras: `portao` recebe também `etapaDaVez` e devolve
+  `daSessao` (quem resolve é a sessão: CI vermelho, parecer, conflito), que o vigia usa para retomar o PR parado;
+  `depoisDoMerge` recebe o `corpo` da issue; `vigia` recebe os PRs já avaliados (`portao` e `ultimaAtividade`) e
+  devolve `{ mergear, disparar }`.
+- **Só vale parecer de `OWNER`, `MEMBER` ou `COLLABORATOR`** (`deConfianca`): sem isso qualquer comentário com o
+  marcador liberava o merge. A sessão comenta como o usuário, então passa.
+- O SHA do parecer tem de ter 7 a 40 caracteres hexadecimais e ser prefixo do `head`.
+- A última etapa abre o PR final **antes** do `[x]`: se o PR falhar, o `[x]` não deixa a entrega órfã (sem etapa
+  pendente o vigia não olha a issue). As outras marcam o `[x]` e depois disparam; se o disparo falhar, o vigia
+  dispara de novo.
+- O vigia cobre o evento perdido na fila do `concurrency` (o GitHub guarda só um pendente por grupo): etapa da vez já
+  mergeada na entrega e sem `[x]` é tratada como o evento `closed` trataria. Veio do `/code-review`.
+- Cada item da rodada (PR, issue) falha sozinho; o erro vira `::error::` e o job falha no fim com todos eles.
+- O vigia lê o PR de novo (`GET /pulls/N`), porque a listagem não traz o `mergeable_state` (o conflito nunca seria visto).
+- O PR de etapa é associado à primeira `Refs #N` do corpo; o CI é o run `CI` do evento `pull_request` do SHA.
+- Sem os segredos (a etapa 6 os cria), o `[x]` é marcado e o disparo e o PR final são pulados com `::warning::`.
+
+**Pegadinhas.**
+- O texto do disparo chega à sessão dentro de um bloco `<routine-fire-payload>`, como dado não confiável: o prompt da
+  tarefa "etapa" precisa mandar ler o número dali (ajustado no contrato da etapa 6, abaixo).
+- O endpoint do gatilho é recurso em pesquisa, com o cabeçalho `anthropic-beta: experimental-cc-routine-2026-04-01`;
+  mudou, ajusta-se em `disparar`.
+- `mergeable_state` pode vir `unknown` na primeira leitura; nesse caso o conflito só aparece quando o `PUT /merge`
+  falhar (o erro é isolado e o vigia tenta na hora seguinte).
+- O `concurrency` substitui o evento pendente por um mais novo; o que se perder, o vigia (hora a hora) cobre.
+
+**Validação de verdade (Pronto quando).** **Não feita nesta sessão**: exige o workflow na `main`, uma issue e uma
+entrega de teste e os segredos, e criar issue, branch e PR de teste no GitHub não estava autorizado. Passam para o
+"Pronto quando" da etapa 6, com as três conferências: (1) um squash feito pelo `GITHUB_TOKEN` não dispara outro
+workflow; (2) o `workflow_dispatch` com uma issue chama o gatilho e a sessão abre; (3) o PR final aberto com o
+`PILOTO_GH_TOKEN` roda o CI. → etapa 6 desta issue.
+
+**Pendências descobertas.**
+- Prompt da tarefa "etapa" sem citar o `routine-fire-payload` → resolvida aqui (etapa 6 ajustada).
+- `actionlint` não existe no CI → descartada (o contrato diz "se o CI o tiver"; o verificador de versões dos
+  workflows passa).
+- O `PATCH` da issue reescreve o corpo lido milissegundos antes; uma edição nesse intervalo se perde → descartada
+  (janela desprezível, e o corpo só muda aqui e pelo usuário).
+- O `/code-review` (medium) trouxe nove achados; os nove entraram (autoria do parecer, `mergeable_state`, erro isolado,
+  PR final antes do `[x]`, merge perdido, filtro do CI, paralelismo, `Refs`, SHA).
+
 ## 4. O conferir-contrato
 
 **Revisar:** sim — etapa desta issue, à mão.
@@ -465,7 +517,7 @@ O usuário, com uma sessão ajudando e conferindo:
    com o gatilho de API ligado, o mesmo ambiente da madrugada e só os conectores que a skill usa (o GitHub).
    Prompt:
    > Siga a skill `etapa` (`.claude/skills/etapa/SKILL.md`) do repositório arthur-luciani/financas, para a
-   > issue do texto deste disparo. Você está autorizado a fazer o que ela pede no GitHub sem perguntar: criar
+   > issue indicada no bloco `routine-fire-payload` deste disparo (o texto é `Issue #N`). Você está autorizado a fazer o que ela pede no GitHub sem perguntar: criar
    > e enviar a branch `entrega/<N>-<nome>` e a branch da etapa, fazer o merge da `main` na entrega, abrir o
    > PR da etapa, comentar em issues e PRs, reservar a issue, tirar a issue do milestone Piloto ao parar e
    > criar issues novas sem milestone. Nunca faça merge de PR, nunca envie para a `main` e não reabra nada.
