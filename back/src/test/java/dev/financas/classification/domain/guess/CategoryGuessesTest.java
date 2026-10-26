@@ -15,6 +15,7 @@ import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
+import dev.financas.classification.domain.CadastroComRegras;
 import dev.financas.classification.domain.Plano;
 import dev.financas.classification.domain.classifier.Classifier;
 import dev.financas.classification.domain.guess.CategoryGuesses.Basis;
@@ -33,7 +34,7 @@ class CategoryGuessesTest {
 	private final Plano plano = new Plano();
 
 	private Classifier classifier(Payee... payees) {
-		return Classifier.of(new Payees(List.of(payees)), List.of(), plano.contas());
+		return CadastroComRegras.classifier(plano, List.of(payees), List.of());
 	}
 
 	private Transaction manual(String valor, String nome, Account conta) {

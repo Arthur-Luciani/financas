@@ -118,11 +118,12 @@ class MigrateFromV0FlowTest extends SourcesFlowTest {
 		assertThat(names(padariaNow)).containsExactlyInAnyOrder("PADARIA PAO DOURADO", "PADARIA PAO DOURADO LTDA");
 
 		// regras: na ordem efetiva (mais condições primeiro, a de antes desempata, ADR-0036), com os meios no
-		// lugar dos tipos
+		// lugar dos tipos; a categoria padrão e o "sou eu" dos favorecidos também são regras (as duas do
+		// "sou eu" entre as de 2 condições, as quatro categorias padrão no fim, com 1)
 		List<JsonNode> rules = list(api().get("/api/rules").ok()).stream().map(entry -> entry.get("rule")).toList();
 		assertThat(rules).extracting(rule -> rule.path("title").asString(rule.path("counterpartyText").asString("")))
-			.containsExactly("FAZENDA", "Lanche da tarde", "Pix do começo do mês", "", "Xyz", "", "Uber", "LOJA VELHA",
-					"PIX MARKETPLACE");
+			.containsExactly("FAZENDA", "Lanche da tarde", "Pix do começo do mês", "", "Xyz", "", "", "", "Uber",
+					"LOJA VELHA", "PIX MARKETPLACE", "", "", "", "");
 		assertThat(list(rules.get(0).get("channels"))).extracting(JsonNode::asString).containsExactly("BOLETO");
 		assertThat(rules.get(0).get("direction").asString()).isEqualTo("OUT");
 		assertThat(list(rules.get(2).get("channels"))).extracting(JsonNode::asString).containsExactly("PIX");
@@ -130,8 +131,16 @@ class MigrateFromV0FlowTest extends SourcesFlowTest {
 		assertThat(rules.get(3).get("counterAccountId").asLong()).isEqualTo(systemAccount(accounts, "INCOME"));
 		assertThat(rules.get(4).get("counterAccountId").isNull()).isTrue();
 		assertThat(rules.get(5).get("payeeId").asLong()).isEqualTo(padaria);
-		assertThat(rules.get(6).get("enabled").asBoolean()).isFalse();
-		assertThat(rules.get(7).get("counterAccountId").asLong()).isEqualTo(account(accounts, "Coisas antigas").get("id").asLong());
+		assertThat(rules.subList(6, 8)).extracting(rule -> rule.get("payeeId").asLong())
+			.containsOnly(self.get("id").asLong());
+		assertThat(rules.subList(6, 8)).extracting(rule -> rule.get("direction").asString()).containsExactly("OUT", "IN");
+		assertThat(rules.subList(11, 15)).allSatisfy(rule -> {
+			assertThat(rule.get("direction").isNull()).isTrue();
+			assertThat(rule.get("payeeId").isNull()).isFalse();
+			assertThat(rule.get("counterAccountId").isNull()).isFalse();
+		});
+		assertThat(rules.get(8).get("enabled").asBoolean()).isFalse();
+		assertThat(rules.get(9).get("counterAccountId").asLong()).isEqualTo(account(accounts, "Coisas antigas").get("id").asLong());
 
 		// recorrentes ignorados com os ids novos
 		long transp = payeeNamed(payees, "TRANSP EXEMPLO").get("id").asLong();
