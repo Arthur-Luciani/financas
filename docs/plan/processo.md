@@ -238,25 +238,13 @@ momentos: o **preparar** (o contrato), o **destravar** (quando a sessão para) e
 - **Issue pequena** (uma etapa) passa pelo mesmo fluxo, sem plano e sem entrega: o PR vai direto para a
   `main`, e o merge é do usuário.
 
-**Em implantação** ([#299](https://github.com/Arthur-Luciani/financas/issues/299),
-[plano](fluxo-autonomo.md)): o formato do contrato, o verificador (item 6), este texto e o `piloto.yml` (a
-orquestração, em [`docs/operacao.md`](../operacao.md#o-piloto); falta a configuração fora do repositório, etapa 6)
-e o subagente `conferir-contrato` (`.claude/agents/`, a confirmar na etapa 5, quando a skill o chamar) já
-existem; o `conferir-desenho` e as skills `preparar` e
-`etapa` chegam nas etapas seguintes, e até lá as etapas andam à mão (`/longa`). Até a etapa que tira a skill `madrugada`, a rotina abaixo continua como está.
-
-**Madrugada** ([ADR-0031](../adr/0031-agente-da-madrugada.md), substituído pelo ADR-0037; sai na #299): a
-issue posta no milestone **Madrugada** é feita por um agente na nuvem, em uma rodada por noite, uma issue
-por rodada, com PR em rascunho e merge do usuário. O passo a passo é a skill
-[`madrugada`](../../.claude/skills/madrugada/SKILL.md); a rotina é uma tarefa agendada do Claude Code na
-nuvem (`CRON_TZ=America/Sao_Paulo 50 1 * * *`), criada pela tela de tarefas agendadas do claude.ai com o
-repositório anexado (#214). O prompt dela só manda seguir a skill e autoriza o que a skill faz no GitHub:
-
-> Siga a skill `madrugada` (`.claude/skills/madrugada/SKILL.md`) do repositório arthur-luciani/financas.
-> Você está autorizado a fazer o que ela pede no GitHub sem perguntar: criar e enviar a branch com o prefixo
-> do tipo e o número da issue, abrir o PR em rascunho, comentar nas issues e no PR, tirar issues do
-> milestone Madrugada, reservar a issue com o comentário da skill, criar issues novas sem milestone e apagar a
-> branch que você mesmo enviou se o PR não abrir. Nunca faça merge, nunca envie para a `main` e não reabra nada.
+**Em implantação** ([#299](https://github.com/Arthur-Luciani/financas/issues/299), [plano](fluxo-autonomo.md)): o
+formato do contrato, o verificador (item 6), este texto, o `piloto.yml` (a orquestração, em
+[`docs/operacao.md`](../operacao.md#o-piloto)), o subagente `conferir-contrato` (`.claude/agents/`) e as skills
+`preparar` e `etapa` (`.claude/skills/`) já existem; a skill `madrugada` saiu. Falta a configuração fora do
+repositório (etapa 6: milestone, tarefa agendada "etapa", segredos, apagar a rotina da madrugada), o ensaio na #293
+(etapa 7) e o `conferir-desenho` (etapa 8). Até lá as etapas andam à mão (`/longa`). A tarefa agendada da madrugada continua criada até a etapa 6, mas sem a
+skill que ela invoca: **pause-a** (ou apague-a) no claude.ai assim que este texto chegar à `main`.
 
 ## 8. Comprovar um PR com a demonstração
 

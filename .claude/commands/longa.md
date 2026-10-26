@@ -2,6 +2,8 @@
 description: Etapa de um trabalho grande. Uso: /longa <número da issue> <etapa> [plano em arquivo]
 argument-hint: <issue> <etapa> [docs/plan/<nome>.md]
 ---
+(Conduz uma etapa à mão. No Piloto, a sessão da etapa é a skill `etapa`.)
+
 Vamos trabalhar no Cofre. Argumentos: `$ARGUMENTS` (primeiro o número da issue, depois o nome da etapa e, se houver, o arquivo do plano em docs/plan/). Se faltar a etapa, me pergunte.
 
 1. Leia o CLAUDE.md, docs/plan/processo.md, a issue com os comentários e, se houver, o plano, inclusive o Handoff das etapas anteriores e os ADRs citados.

@@ -9,6 +9,8 @@ Cole no início de **toda** sessão nova do Claude Code neste repositório, na v
 **Atalhos**: os dois prompts abaixo existem como comandos em `.claude/commands/`. `/curta <N>` roda a variante
 da issue e `/longa <N> <etapa> [plano]` roda a da etapa de trabalho grande. Mudou o prompt, mude o comando.
 
+No Piloto (ADR-0037) a sessão da etapa é a skill `etapa`, disparada pelo `piloto.yml`; o `/longa` serve para conduzir uma etapa à mão.
+
 ---
 
 ## Issue (bug, melhoria, manutenção)
