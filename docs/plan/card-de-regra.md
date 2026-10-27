@@ -197,6 +197,18 @@ Jornada: `tools/e2e/regra.e2e.mjs` verde.
 
 ### Handoff
 
+**Etapa 3 feita (PR de etapa, `Refs #295`).**
+
+- **Feito:** `rule-form.ts` é o modelo único: recebeu de `correction.ts` `AmountOp`, `PayeeOp`, `DescriptionOp`, `AMOUNT_OPS`, `PAYEE_OPS`, `DESCRIPTION_OPS`, `MIN_PARTIAL_LENGTH`, `MAX_TITLE_LENGTH`, `normalize`, `RuleConditions`, `conditionParts` e `describeCondition` (as telas que só usavam `normalize`/`MAX_TITLE_LENGTH` passaram a importar de lá). `payeeOp: 'this'` entrou no `RuleForm`; `ruleOf` devolve `{ rule, payeeOfTransaction }`. Novos: `CONDITION_KINDS`, `isUsed`, `withCondition`, `withoutCondition` e `ruleDescription` (a frase). O `app-rule-editor` ganhou `mode` (`standalone`/`embedded`), `preview` (função de prévia do hospedeiro, com `payeeOfTransaction` e `aboveRuleId`), `touch`, `autofocus`, as saídas `draftChange` e `submit`, a frase no topo, só as condições em uso com "+ Condição ▾" e o ×, "Pôr acima" e a escolha das já classificadas/manuais no modo embutido, Esc e Ctrl+Enter. Regras e Aprendeu seguem no modo autônomo sem mudar de contêiner.
+- **Decisões:** a condição que está na tela fica depois de esvaziada pela edição (só o × a tira); sem isso a linha sumia no meio da digitação. O Esc com o menu aberto só fecha o menu. O ENTÃO continua no card nos dois modos (o diálogo da etapa 4 decide se o esconde). `conditionParts` passou a dizer "descrição começa com" (dizia "contém").
+- **Pegadinhas:** a entrada se chama `preview` (sem alias, o lint recusa), então o sinal da prévia virou `result`. Os testes de `correction.spec.ts` que dependem da transação (`conditionError`, `planSave`) ficaram lá: não cabem no modelo sem transação e saem com a etapa 5; no `rule-form.spec.ts` entraram os de `payeeOp: 'this'`, condições em uso e frase, e o `rule-editor.spec.ts` é novo. A jornada de acessibilidade do editor passou a acrescentar o Valor pelo "+ Condição".
+- **Pendências:**
+  - `Draft`/`PAYEE_OPS` da sidebar continuam na `correction.ts` até a etapa 5 → #295 etapa 5.
+  - `normalize` e `MAX_TITLE_LENGTH` em `rule/` acoplam telas de outras áreas ao formulário de regra; um `shared/text.ts` seria mais limpo, mas o contrato manda `rule-form.ts` → descartada (o contrato fixa o lugar).
+  - Prévia ao vivo do "Pôr acima" some por um instante (a prévia recalcula) → descartada (igual ao da sidebar de hoje).
+- **Achados do `/code-review`:** corrigidos aqui a linha que sumia ao esvaziar a condição, "começa com" dito como "contém", Ctrl+Enter com regra inválida/exclusão pendente, estado preso quando `initial` muda, a poda do `adopt` que reemitia, o Esc/foco do menu e o `computed` de "todas adotadas".
+- **Verificado:** `npm test` (433), `lint`, `format:check`, `mvn install` (back), `node tools/e2e/rodar.mjs` (27 jornadas) e `node tools/verificar.mjs` verdes. Prints no PR.
+
 ## 4. Diálogo de regra e a revisão
 
 **Revisar:** não — o usuário revisa a entrega inteira no PR final, pelos prints de cada etapa (decidido no preparar).

@@ -77,7 +77,11 @@ export function conditionParts(c: RuleConditions): string[] {
     parts.push(`até ${formatBrl(c.amountMax)}`);
   }
   if (c.descriptionOp) {
-    parts.push(c.descriptionOp === 'IS' ? `com ${c.descriptionText}` : `descrição contém ${c.descriptionText}`);
+    parts.push(
+      c.descriptionOp === 'IS'
+        ? `com ${c.descriptionText}`
+        : `descrição ${c.descriptionOp === 'STARTS_WITH' ? 'começa com' : 'contém'} ${c.descriptionText}`,
+    );
   }
   if (c.channels && c.channels.length > 0) {
     parts.push(c.channels.map((k) => CHANNEL_LABELS[k]).join('/'));

@@ -106,9 +106,9 @@ export class RuleEditor {
   protected readonly form = linkedSignal(() => this.initial());
   protected readonly result = signal<Preview | null>(null);
   /** condições acrescentadas pelo menu que ainda estão no valor padrão (e por isso não contam como em uso) */
-  private readonly added = signal<ConditionKind[]>([]);
-  protected readonly adopt = signal<ReadonlySet<number>>(new Set());
-  protected readonly above = signal<number | null>(null);
+  private readonly added = linkedSignal<ConditionKind[]>(() => (this.initial(), []));
+  protected readonly adopt = linkedSignal<ReadonlySet<number>>(() => (this.initial(), new Set<number>()));
+  protected readonly above = linkedSignal<number | null>(() => (this.initial(), null));
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   /** a exclusão pedida e a prévia dela, esperando confirmar */
   protected readonly deleting = signal<Preview | null>(null);
@@ -196,7 +196,10 @@ export class RuleEditor {
             this.result.set(result);
             // só ficam adotadas as que a regra ainda casa
             const still = new Set([...result.manual.map((m) => m.transactionId), ...result.classified.map((c) => c.transactionId)]);
-            this.adopt.update((ids) => new Set([...ids].filter((x) => still.has(x))));
+            this.adopt.update((ids) => {
+              const kept = [...ids].filter((x) => still.has(x));
+              return kept.length === ids.size ? ids : new Set(kept);
+            });
           },
           error: (e) => this.error.set(apiMessage(e)),
         });
@@ -209,6 +212,9 @@ export class RuleEditor {
   }
 
   protected patch(change: Partial<RuleForm>): void {
+    // a condição que está na tela fica, mesmo que a edição a esvazie (só o × a tira)
+    const visible = this.shown().map((c) => c.kind);
+    this.added.update((list) => [...list, ...visible.filter((k) => !list.includes(k))]);
     this.form.set({ ...this.form(), ...change });
     this.deleting.set(null);
   }
@@ -221,7 +227,8 @@ export class RuleEditor {
 
   protected removeCondition(kind: ConditionKind): void {
     this.added.update((list) => list.filter((k) => k !== kind));
-    this.patch(withoutCondition(this.form(), kind));
+    this.form.set(withoutCondition(this.form(), kind));
+    this.deleting.set(null);
   }
 
   protected toggleAdopt(id: number): void {
@@ -232,9 +239,14 @@ export class RuleEditor {
     });
   }
 
+  protected readonly allClassifiedAdopted = computed(() => {
+    const ids = this.result()?.classified.map((c) => c.transactionId) ?? [];
+    return ids.length > 0 && ids.every((id) => this.adopt().has(id));
+  });
+
   protected toggleAllClassified(): void {
     const ids = this.result()?.classified.map((c) => c.transactionId) ?? [];
-    const all = ids.length > 0 && ids.every((id) => this.adopt().has(id));
+    const all = this.allClassifiedAdopted();
     this.adopt.update((current) => {
       const next = new Set(current);
       ids.forEach((id) => (all ? next.delete(id) : next.add(id)));
@@ -242,18 +254,22 @@ export class RuleEditor {
     });
   }
 
-  protected allClassifiedAdopted(): boolean {
-    const ids = this.result()?.classified.map((c) => c.transactionId) ?? [];
-    return ids.length > 0 && ids.every((id) => this.adopt().has(id));
+  /** O foco saiu do menu "+ Condição": fecha. */
+  protected onMenuFocusOut(event: FocusEvent): void {
+    const to = event.relatedTarget as Node | null;
+    if (!to || !(event.currentTarget as HTMLElement).contains(to)) this.menuOpen.set(false);
   }
 
   /** Esc fecha; Ctrl+Enter (⌘+Enter no Mac) salva. */
   protected onKeydown(event: KeyboardEvent): void {
     if (event.key === 'Escape') {
       event.stopPropagation();
-      this.cancel.emit();
+      // com o menu aberto, o Esc só o fecha
+      if (this.menuOpen()) this.menuOpen.set(false);
+      else this.cancel.emit();
     } else if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
       event.preventDefault();
+      if (this.formError() || this.busy() || this.deleting()) return;
       if (this.mode() === 'embedded') this.submit.emit();
       else this.save();
     }

@@ -2,6 +2,7 @@ import { Rule } from '../api/types';
 import {
   CONDITION_KINDS,
   RuleForm,
+  conditionParts,
   emptyForm,
   formOf,
   isUsed,
@@ -224,5 +225,13 @@ describe('a frase do que a regra faz', () => {
 
   it('sem ação, nada', () => {
     expect(ruleDescription({ ...AURORA, title: null, counterAccountId: null, extraordinary: false }, false, names)).toBe('');
+  });
+});
+
+describe('a condição em prosa', () => {
+  it('descrição "começa com" não vira "contém"', () => {
+    const r = ruleOf(form({ descriptionOp: 'STARTS_WITH', descriptionText: 'pix', payeeOp: 'IS', payeeText: 'abc', title: 'X' }), null);
+    if (!('rule' in r)) throw new Error(r.error);
+    expect(conditionParts(r.rule)).toContain('descrição começa com PIX');
   });
 });

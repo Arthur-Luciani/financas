@@ -84,6 +84,24 @@ describe('app-rule-editor', () => {
     expect(text(el)).not.toContain('R$ 55,00');
   });
 
+  it('a condição esvaziada pela edição continua na tela; só o × a tira', () => {
+    const el = create(form({ document: '123' }));
+    const doc = el.querySelector<HTMLInputElement>('input[placeholder^="CPF"]')!;
+    doc.value = '';
+    doc.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(names(el)).toContain('Documento');
+    el.querySelector<HTMLButtonElement>('button[aria-label="Tirar a condição documento"]')!.click();
+    fixture.detectChanges();
+    expect(names(el)).not.toContain('Documento');
+  });
+
+  it('Ctrl+Enter não salva com a regra inválida nem com a exclusão esperando', () => {
+    const el = create(form({ payeeText: 'Au' }));
+    el.querySelector('.editor')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }));
+    http.expectNone('/api/rules');
+  });
+
   it('no modo autônomo grava pelo /api/rules e emite saved com o lote', () => {
     const el = create(form());
     const saved: unknown[] = [];
