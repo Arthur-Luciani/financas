@@ -105,31 +105,6 @@
                 (keydown.enter)="save(e)"
               />
             </label>
-            <label class="field">
-              <span class="section-title">Sempre para</span>
-              <select class="select" [value]="d.accountId" (change)="patch({ accountId: $any($event.target).value })">
-                <option value="">Sem "Sempre para"</option>
-                <optgroup label="Despesas">
-                  @for (n of accounts.options().expenses; track n.account.id) {
-                  <option [value]="'' + n.account.id" [selected]="d.accountId === '' + n.account.id">{{ n.account.name }}</option>
-                  @for (c of n.children; track c.id) {
-                  <option [value]="'' + c.id" [selected]="d.accountId === '' + c.id">{{ n.account.name }} › {{ c.name }}</option>
-                  } }
-                </optgroup>
-                <optgroup label="Receitas">
-                  @for (n of accounts.options().incomes; track n.account.id) {
-                  <option [value]="'' + n.account.id" [selected]="d.accountId === '' + n.account.id">{{ n.account.name }}</option>
-                  @for (c of n.children; track c.id) {
-                  <option [value]="'' + c.id" [selected]="d.accountId === '' + c.id">{{ n.account.name }} › {{ c.name }}</option>
-                  } }
-                </optgroup>
-                <optgroup label="Suas contas (transferência)">
-                  @for (a of ownOptions(e); track a.id) {
-                  <option [value]="'' + a.id" [selected]="d.accountId === '' + a.id">{{ a.name }}</option>
-                  }
-                </optgroup>
-              </select>
-            </label>
           </div>
 
           @if (stamp(e); as st) {

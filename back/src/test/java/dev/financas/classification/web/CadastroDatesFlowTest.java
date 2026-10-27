@@ -77,13 +77,12 @@ class CadastroDatesFlowTest extends ClassificationFlowTest {
 	@Test
 	void aPayeeIsStampedWhenCreatedAndWhenItsDefaultChanges() {
 		long checking = checking("Itaú");
-		long people = category("Pessoas");
 		JsonNode tx = pixToPerson(checking, "-55.00", "2026-08-04", "Beltrano Augusto");
 		JsonNode created = api().post(Map.of("transactionId", tx.get("id").asLong()), "/api/payees").ok().get("payee");
 		assertThat(created.get("createdAt").asString()).isEqualTo(NOW.toString());
 
 		CLOCK.advance(Duration.ofHours(3));
-		JsonNode changed = api().put(new HashMap<>(Map.of("defaultAccountId", people)), "/api/payees/{id}",
+		JsonNode changed = api().put(new HashMap<>(Map.of("nickname", "Beltrano")), "/api/payees/{id}",
 				created.get("id").asLong()).ok().get("payee");
 
 		assertThat(changed.get("createdAt").asString()).isEqualTo(NOW.toString());
@@ -99,7 +98,7 @@ class CadastroDatesFlowTest extends ClassificationFlowTest {
 		long id = api().post(Map.of("transactionId", tx.get("id").asLong()), "/api/payees").ok().get("payee")
 			.get("id").asLong();
 		CLOCK.advance(Duration.ofDays(1));
-		api().put(new HashMap<>(Map.of("defaultAccountId", people)), "/api/payees/{id}", id).ok();
+		payeeRule(id, people);
 
 		JsonNode listed = payees().stream().filter(p -> p.get("id").asLong() == id).findFirst().orElseThrow();
 		assertThat(listed.get("createdAt").asString()).isEqualTo(NOW.toString());

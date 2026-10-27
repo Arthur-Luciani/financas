@@ -40,16 +40,19 @@ class CorrectionController {
 		this.resolution = resolution;
 	}
 
-	/** @param followedRuleId a regra que a correção edita ("Regra" na sidebar) */
+	/**
+	 * @param followedRuleId a regra que a correção edita ("Regra" na sidebar)
+	 * @param ruleAccountId  a conta que as regras dão à transação hoje; nula se nenhuma
+	 */
 	record ResolutionView(long transactionId, @Nullable Long payeeId, @Nullable String payeeName, String name, String nameSource,
 			@Nullable Long nameRuleId, @Nullable Long accountRuleId, @Nullable Long extraordinaryRuleId, @Nullable Long followedRuleId, @Nullable String groupKey,
-			@Nullable Long payeeDefaultAccountId) {
+			@Nullable Long ruleAccountId) {
 
 		static ResolutionView of(GetResolutionUseCase.View v) {
 			Resolution r = v.resolution();
 			return new ResolutionView(v.transaction().id(), r.payeeId(), r.payeeName(), r.name(),
 					r.nameSource().name(), r.nameRuleId(), r.accountRuleId(), r.extraordinaryRuleId(),
-					v.followedRuleId(), v.groupKey(), v.payeeDefaultAccountId());
+					v.followedRuleId(), v.groupKey(), v.ruleAccountId());
 		}
 	}
 
@@ -127,11 +130,11 @@ class CorrectionController {
 	 * @param staying       as do mesmo lote de revisão que ficam onde estão
 	 * @param pending       as pendentes que saem da fila junto
 	 * @param payeeName     o favorecido; nulo sem contraparte
-	 * @param defaultBefore a conta mostrada do favorecido hoje (a das regras dele)
-	 * @param defaultAfter  a conta depois de salvar; nula = não tem
+	 * @param ruleBefore    a conta que a regra do favorecido que decide a transação dá hoje; nula sem regra
+	 * @param ruleAfter     a conta que ela dá depois de salvar; nula = não tem
 	 */
 	record ReviewEditPreview(List<Alike> along, List<Alike> staying, List<Alike> pending, @Nullable String payeeName,
-			@Nullable Long defaultBefore, @Nullable Long defaultAfter) {
+			@Nullable Long ruleBefore, @Nullable Long ruleAfter) {
 	}
 
 	/**
@@ -197,7 +200,7 @@ class CorrectionController {
 	ReviewEditPreview previewEdit(@PathVariable long id, @RequestBody ReviewEditRequest request) {
 		ReviewUseCase.EditPreview preview = review.previewEdit(editCommand(id, request));
 		return new ReviewEditPreview(alike(preview.along()), alike(preview.staying()), alike(preview.pending()),
-				preview.payee(), preview.defaultBefore(), preview.defaultAfter());
+				preview.payee(), preview.ruleBefore(), preview.ruleAfter());
 	}
 
 	@PostMapping("/api/review/{id}/edit")

@@ -35,8 +35,8 @@ class ReviewEditFlowTest extends ClassificationFlowTest {
 		assertThat(ids(preview.get("staying"))).isEmpty();
 		assertThat(ids(preview.get("pending"))).isEmpty();
 		assertThat(preview.get("payeeName").asString()).isEqualTo("Primor Supermerca");
-		assertThat(preview.get("defaultBefore").asLong()).isEqualTo(market);
-		assertThat(preview.get("defaultAfter").asLong()).isEqualTo(home);
+		assertThat(preview.get("ruleBefore").asLong()).isEqualTo(market);
+		assertThat(preview.get("ruleAfter").asLong()).isEqualTo(home);
 
 		JsonNode edited = edit(first, home, true).ok();
 
@@ -71,9 +71,9 @@ class ReviewEditFlowTest extends ClassificationFlowTest {
 		JsonNode preview = previewEdit(first, home, false);
 		assertThat(ids(preview.get("along"))).isEmpty();
 		assertThat(ids(preview.get("staying"))).containsExactly(second);
-		assertThat(preview.get("defaultBefore").asLong()).isEqualTo(market);
+		assertThat(preview.get("ruleBefore").asLong()).isEqualTo(market);
 		// "Só esta" não mexe na regra do favorecido (ADR-0036, item 5)
-		assertThat(preview.get("defaultAfter").asLong()).isEqualTo(market);
+		assertThat(preview.get("ruleAfter").asLong()).isEqualTo(market);
 
 		JsonNode edited = edit(first, home, false).ok();
 
@@ -101,8 +101,8 @@ class ReviewEditFlowTest extends ClassificationFlowTest {
 		JsonNode preview = previewEdit(first, home, true);
 		assertThat(ids(preview.get("along"))).isEmpty();
 		assertThat(ids(preview.get("pending"))).containsExactly(second);
-		assertThat(preview.get("defaultBefore").isNull()).isTrue();
-		assertThat(preview.get("defaultAfter").asLong()).isEqualTo(home);
+		assertThat(preview.get("ruleBefore").isNull()).isTrue();
+		assertThat(preview.get("ruleAfter").asLong()).isEqualTo(home);
 
 		JsonNode edited = edit(first, home, true).ok();
 
@@ -221,8 +221,8 @@ class ReviewEditFlowTest extends ClassificationFlowTest {
 		correct(later, Map.of("scope", "PAYEE", "accountId", home)).ok();
 
 		JsonNode preview = previewEdit(first, fun, false);
-		assertThat(preview.get("defaultBefore").asLong()).isEqualTo(home);
-		assertThat(preview.get("defaultAfter").asLong()).isEqualTo(home);
+		assertThat(preview.get("ruleBefore").asLong()).isEqualTo(home);
+		assertThat(preview.get("ruleAfter").asLong()).isEqualTo(home);
 		edit(first, fun, false).ok();
 
 		assertThat(defaultOf(first)).isEqualTo(home);
@@ -252,11 +252,15 @@ class ReviewEditFlowTest extends ClassificationFlowTest {
 		return api().post(Map.of("accountId", accountId, "remember", remember), "/api/review/{id}/edit", id);
 	}
 
-	/** A categoria padrão do favorecido desta transação. */
+	/** A conta da regra do favorecido desta transação; nula sem regra. */
 	private Long defaultOf(long transactionId) {
 		long payeeId = resolution(transactionId).get("payeeId").asLong();
-		JsonNode found = payees().stream().filter(p -> p.get("id").asLong() == payeeId).findFirst().orElseThrow();
-		return found.get("defaultAccountId").isNull() ? null : found.get("defaultAccountId").asLong();
+		return rules().stream()
+			.map(entry -> entry.get("rule"))
+			.filter(rule -> rule.path("payeeId").asLong(-1) == payeeId && !rule.path("counterAccountId").isNull())
+			.map(rule -> rule.get("counterAccountId").asLong())
+			.findFirst()
+			.orElse(null);
 	}
 
 	private static List<Long> ids(JsonNode alike) {

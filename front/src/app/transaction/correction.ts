@@ -138,19 +138,19 @@ export function fixedReason(s: Subject): string | null {
   return null;
 }
 
-/** A transação segue o cadastro (uma regra ou o padrão do favorecido). */
+/** A transação segue o cadastro (uma regra). */
 export function followsRule(s: Subject): boolean {
   return s.resolution.followedRuleId !== null || s.transaction.source === 'RULE' || s.resolution.nameSource === 'RULE';
 }
 
 /**
- * A transação seguiu o cadastro e ficou numa categoria que ele não dá mais (a padrão do favorecido ou a
- * regra mudou depois; ADR-0033, item 3): a conta dela e a padrão de hoje do favorecido (null sem padrão).
- * Null se ela está na padrão de hoje, se segue uma regra ou se não tem favorecido cadastrado.
+ * A transação seguiu o cadastro e ficou numa categoria que ele não dá mais (a regra mudou depois;
+ * ADR-0033, item 3): a conta dela e a que as regras dão hoje (null se nenhuma dá).
+ * Null se ela está na conta de hoje, se segue uma regra ou se não tem favorecido cadastrado.
  */
-export function staleDefault(s: Subject): { account: number; today: number | null } | null {
+export function staleRule(s: Subject): { account: number; today: number | null } | null {
   const account = counterAccountId(s.transaction);
-  const today = s.resolution.payeeDefaultAccountId;
+  const today = s.resolution.ruleAccountId;
   if (
     s.transaction.source !== 'RULE' ||
     s.rule ||
@@ -288,8 +288,8 @@ export function conditionOf(s: Subject, d: Draft): CorrectionRule | null {
 }
 
 /**
- * A condição vai além de "é o favorecido"? Sem nada além dele, a regra é o padrão do favorecido
- * (apelido e conta padrão); com algo, é uma regra.
+ * A condição vai além de "é o favorecido"? Sem nada além dele, a regra vale para todas as transações
+ * dele (e ensina o apelido); com algo, é uma regra com condição.
  */
 export function hasCondition(c: CorrectionRule | null): boolean {
   return (
@@ -482,7 +482,7 @@ export interface SavePlan {
  * Qual correção salvar manda:
  * - "Só esta": o nome (se mudou, ou se vinha de regra) e a conta (se mudou, ou se vinha do
  *   cadastro) viram escolha manual desta transação, com a anotação e o extraordinário;
- * - "Regra" sem condição além do favorecido: apelido e conta padrão do favorecido (`PAYEE`);
+ * - "Regra" sem condição além do favorecido: apelido e a regra do favorecido, sem condição extra (`PAYEE`);
  * - "Regra" com condição: cria a regra, ou edita a que a transação segue (`RULE`), com nome, conta
  *   e extraordinário explícitos.
  */

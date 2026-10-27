@@ -5,7 +5,7 @@ import { Observable, map, of, switchMap } from 'rxjs';
 import { AccountStore } from '../account/account-store';
 import { ClassificationApi, PayeeChange } from '../api/classification-api';
 import { apiMessage } from '../api/errors';
-import { Account, PayeeEntry, PayeeIdentifier, RuleEntry, StandardizeProposal } from '../api/types';
+import { PayeeEntry, PayeeIdentifier, RuleEntry, StandardizeProposal } from '../api/types';
 import { UndoService } from '../history/undo';
 import { OverviewStore } from '../overview/overview-store';
 import { PayeeOption, RuleSaved, payeeOptionsOf } from '../rule/rule-editor';
@@ -23,19 +23,17 @@ import { SearchField } from '../shared/ui/search-field';
 import { Skeleton } from '../shared/ui/skeleton';
 import { Tag } from '../shared/ui/tag';
 import { MAX_TITLE_LENGTH } from '../transaction/correction';
-import { LearnedFilter, PayeeTag, groupRules, matchesFilter, matchesQuery, payeeTags } from './learned';
+import { LearnedFilter, PayeeTag, destinationIds, groupRules, matchesFilter, matchesQuery, payeeTags } from './learned';
 
 interface Draft {
   nickname: string;
-  /** '' = sem "Sempre para" */
-  accountId: string;
 }
 
 /** O que a linha de um favorecido mostra, calculado uma vez por mudança nos dados. */
 interface PayeeRow {
   rules: RuleEntry[];
   tags: PayeeTag[];
-  /** o "Sempre para" como a linha mostra */
+  /** para onde as regras dele levam, como a linha mostra */
   label: string;
 }
 
@@ -52,7 +50,7 @@ const IDENTIFIER_LABELS: Record<PayeeIdentifier['kind'], string> = {
 
 /**
  * O que o Cofre aprendeu (ADR-0027, item 4): Favorecidos e Regras numa tela, por favorecido. Cada linha
- * abre com o que o Cofre sabe dele: o nome, o "Sempre para" (a regra dele), como aparece no banco (com
+ * abre com o que o Cofre sabe dele: o nome, como aparece no banco (com
  * juntar e separar) e as regras que dependem dele, na ordem em que valem, com o editor e a prévia. As
  * regras sem favorecido ficam em "Regras gerais", no topo. A ordem global continua a do motor
  * (ADR-0012): reordenar dentro de um favorecido troca a regra com a vizinha dele, e a ordem entre
@@ -74,7 +72,7 @@ export class LearnedPage {
 
   protected readonly columns: Column[] = [
     { label: 'Favorecido' },
-    { label: 'Sempre para' },
+    { label: 'Vai para' },
     { label: 'Transações', end: true },
     { label: 'Total', end: true },
   ];
@@ -110,7 +108,7 @@ export class LearnedPage {
   protected readonly filters = computed<ChipOption<LearnedFilter>[]>(() => [
     { id: 'all', label: 'Todos' },
     { id: 'withRule', label: 'Com regra' },
-    { id: 'noDefault', label: 'Sem "Sempre para"' },
+    { id: 'noRule', label: 'Sem regra' },
     { id: 'merge', label: 'Juntar?', count: this.entries().filter((e) => matchesFilter(e, 'merge')).length },
   ]);
 
@@ -130,13 +128,13 @@ export class LearnedPage {
     return new Map<string, PayeeRow>(
       this.entries().map((e) => {
         const rules = e.id === null ? [] : (byPayee.get(e.id) ?? []);
-        return [this.keyOf(e), { rules, tags: payeeTags(e, rules, this.today), label: this.accountLabel(e) }];
+        return [this.keyOf(e), { rules, tags: payeeTags(e, rules, this.today), label: this.destinationLabel(rules) }];
       }),
     );
   });
 
   protected readonly rows = computed(() =>
-    this.entries().filter((e) => matchesFilter(e, this.filter()) && matchesQuery(e, this.query(), this.categoryOf(e))),
+    this.entries().filter((e) => matchesFilter(e, this.filter()) && matchesQuery(e, this.query(), this.destinations(this.view(e).rules))),
   );
 
   private readonly url = urlPage();
@@ -198,17 +196,17 @@ export class LearnedPage {
     return this.views().get(this.keyOf(e))!;
   }
 
-  private categoryOf(e: PayeeEntry): string {
-    return e.defaultAccountId === null ? '' : this.accounts.label(e.defaultAccountId);
+  /** Os nomes das contas para onde as regras dele levam, para a busca. */
+  private destinations(rules: RuleEntry[]): string {
+    return destinationIds(rules)
+      .map((id) => this.accounts.label(id))
+      .join(' ');
   }
 
-  private accountLabel(e: PayeeEntry): string {
-    return this.categoryOf(e) || 'Sem "Sempre para"';
-  }
-
-  /** As suas contas que servem de "Sempre para": não a das próprias transações (salvo a já escolhida, para aparecer). */
-  protected ownOptions(e: PayeeEntry): Account[] {
-    return this.accounts.options().own.filter((a) => !e.factAccountIds.includes(a.id) || a.id === e.defaultAccountId);
+  private destinationLabel(rules: RuleEntry[]): string {
+    if (rules.length === 0) return 'Sem regra';
+    const ids = destinationIds(rules);
+    return ids.length === 0 ? '' : ids.length === 1 ? this.accounts.label(ids[0]) : 'Várias contas';
   }
 
   protected toggle(e: PayeeEntry): void {
@@ -220,10 +218,7 @@ export class LearnedPage {
     this.openKey.set(key);
     this.error.set(null);
     this.ruleDraft.set(null);
-    this.draft.set({
-      nickname: e.nickname ?? '',
-      accountId: e.defaultAccountId === null ? '' : String(e.defaultAccountId),
-    });
+    this.draft.set({ nickname: e.nickname ?? '' });
   }
 
   protected toggleGeneral(): void {
@@ -248,7 +243,7 @@ export class LearnedPage {
   }
 
   protected changed(e: PayeeEntry, d: Draft): boolean {
-    return d.nickname.trim() !== (e.nickname ?? '') || d.accountId !== (e.defaultAccountId === null ? '' : String(e.defaultAccountId));
+    return d.nickname.trim() !== (e.nickname ?? '');
   }
 
   /** Uma regra nova, já com o favorecido na condição (ou, nas gerais, sem). */
@@ -264,10 +259,7 @@ export class LearnedPage {
   protected save(e: PayeeEntry): void {
     const d = this.draft();
     if (!d || this.busy() || !this.changed(e, d)) return;
-    const changes = {
-      nickname: d.nickname.trim() || null,
-      defaultAccountId: d.accountId === '' ? null : Number(d.accountId),
-    };
+    const changes = { nickname: d.nickname.trim() || null };
     this.run(this.idFor(e).pipe(switchMap((id) => this.api.updatePayee(id, changes))), `Favorecido salvo: ${changes.nickname ?? e.name}`);
   }
 

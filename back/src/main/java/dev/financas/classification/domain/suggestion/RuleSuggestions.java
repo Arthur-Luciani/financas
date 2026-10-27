@@ -147,10 +147,13 @@ public final class RuleSuggestions {
 				same.size(), payeeId, name));
 	}
 
-	/** A categoria do favorecido: a conta que as regras dele dão (a mostrada), se for categoria. */
+	/** A categoria que as regras do favorecido dão: a da primeira delas, em ordem efetiva, que leva a uma categoria. */
 	private static Optional<Long> categoryOf(Classifier classifier, long payeeId) {
-		return PayeeRules.shownAccount(classifier.rules(), payeeId)
-			.filter(id -> classifier.account(id).map(Account::isCategory).orElse(false));
+		return PayeeRules.of(classifier.rules(), payeeId)
+			.stream()
+			.map(rule -> rule.then().counterAccountId())
+			.filter(id -> id != null && classifier.account(id).map(Account::isCategory).orElse(false))
+			.findFirst();
 	}
 
 	private static Optional<Suggestion> similar(Transaction tx, Entry fact, String key, Collection<Transaction> all,

@@ -2,8 +2,8 @@ import { formatDayMonth } from '../shared/format';
 import { EffectLine } from './effect';
 
 /**
- * "Ao salvar": o efeito de mudar uma revisada (ADR-0033, item 5), em linhas. As transações e a categoria
- * padrão vêm da prévia do back (`/api/review/{id}/edit/preview`), com os mesmos critérios da mudança.
+ * "Ao salvar": o efeito de mudar uma revisada (ADR-0033, item 5), em linhas. As transações e a conta da
+ * regra do favorecido vêm da prévia do back (`/api/review/{id}/edit/preview`), com os mesmos critérios da mudança.
  */
 
 /** A prévia do back, com as datas (`yyyy-MM-dd`) e as categorias já em texto. */
@@ -14,8 +14,8 @@ export interface EditPreviewText {
   staying: string[];
   /** as pendentes que saem da fila junto */
   pending: string[];
-  defaultBefore: string | null;
-  defaultAfter: string | null;
+  ruleBefore: string | null;
+  ruleAfter: string | null;
 }
 
 export interface EditInput {
@@ -46,7 +46,7 @@ export function editLines(i: EditInput): EffectLine[] {
   const on = (text: string): EffectLine => ({ done: true, text, side: '' });
   const off = (text: string): EffectLine => ({ done: false, text, side: '' });
   const dates = (list: string[]) => list.map(formatDayMonth).join(', ');
-  const { along, staying, pending, defaultBefore } = i.preview;
+  const { along, staying, pending, ruleBefore } = i.preview;
   const moved = i.after !== i.before;
   const lines = [moved ? on(`Esta: ${i.before} → ${i.after}`) : off(`Esta continua em ${i.before}`)];
   if (i.canRemember && i.remember) {
@@ -65,18 +65,18 @@ export function editLines(i: EditInput): EffectLine[] {
     if (pending.length > 0) {
       lines.push(on(`${pending.length} ${pending.length === 1 ? 'pendente' : 'pendentes'} de ${i.payee} também (${dates(pending)})`));
     }
-    if (defaultBefore === null) {
+    if (ruleBefore === null) {
       lines.push(on(`As próximas de ${i.payee} vêm em ${i.after}`));
-    } else if (defaultBefore !== i.after) {
-      lines.push(on(`Categoria padrão de ${i.payee}: ${defaultBefore} → ${i.after}; as próximas vêm em ${i.after}`));
+    } else if (ruleBefore !== i.after) {
+      lines.push(on(`Regra de ${i.payee}: ${ruleBefore} → ${i.after}; as próximas vêm em ${i.after}`));
     } else {
-      lines.push(off(`A categoria padrão de ${i.payee} continua ${i.after}`));
+      lines.push(off(`A regra de ${i.payee} continua levando para ${i.after}`));
     }
   } else if (i.canRemember) {
-    if (defaultBefore !== null && i.preview.defaultAfter === null) {
-      lines.push(on(`${i.payee} deixa de ter categoria padrão: as próximas voltam para a revisão`));
-    } else if (defaultBefore !== null) {
-      lines.push(off(`A categoria padrão de ${i.payee} continua ${defaultBefore}`));
+    if (ruleBefore !== null && i.preview.ruleAfter === null) {
+      lines.push(on(`${i.payee} deixa de ter regra: as próximas voltam para a revisão`));
+    } else if (ruleBefore !== null) {
+      lines.push(off(`A regra de ${i.payee} continua levando para ${ruleBefore}`));
     } else {
       lines.push(off(`Na próxima de ${i.payee}, eu pergunto de novo.`));
     }
@@ -98,23 +98,23 @@ export interface EditNoticeInput {
   along: number;
   /** quantas pendentes saíram da fila junto */
   left: number;
-  /** o favorecido perdeu a categoria padrão */
-  droppedDefault: boolean;
+  /** o favorecido ficou sem regra */
+  droppedRule: boolean;
 }
 
-/** O aviso depois de salvar: "Compra do mês: Mercado → Casa. Categoria padrão de Primor: Casa." */
+/** O aviso depois de salvar: "Compra do mês: Mercado → Casa. Regra de Primor: Casa." */
 export function editNotice(i: EditNoticeInput): string {
   let text = `${i.name}: ${i.after === i.before ? i.after : `${i.before} → ${i.after}`}.`;
   if (i.remember) {
-    text += ` Categoria padrão de ${i.payee}: ${i.after}.`;
+    text += ` Regra de ${i.payee}: ${i.after}.`;
     if (i.along > 0) {
       text += ` Mudei também ${i.along} que ${i.along === 1 ? 'saiu' : 'saíram'} junto.`;
     }
     if (i.left > 0) {
       text += ` Levou junto ${i.left} ${i.left === 1 ? 'pendente' : 'pendentes'}.`;
     }
-  } else if (i.droppedDefault) {
-    text += ` ${i.payee} não tem mais categoria padrão.`;
+  } else if (i.droppedRule) {
+    text += ` ${i.payee} não tem mais regra.`;
   }
   return text;
 }

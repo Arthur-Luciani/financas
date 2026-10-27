@@ -98,6 +98,32 @@ abstract class ClassificationFlowTest extends FlowTest {
 		return list(api().get("/api/rules").ok());
 	}
 
+	/**
+	 * A conta do favorecido é a regra dele (ADR-0036): troca as regras só do favorecido por uma, sem direção, que
+	 * dá a conta; nula só as tira.
+	 */
+	protected void payeeRule(long payeeId, Long accountId) {
+		for (JsonNode entry : rules()) {
+			JsonNode rule = entry.get("rule");
+			if (rule.path("payeeId").asLong(-1) == payeeId && rule.path("title").isNull()) {
+				api().delete("/api/rules/{id}", rule.get("id").asLong()).ok();
+			}
+		}
+		if (accountId != null) {
+			createRule(Map.of("payeeId", payeeId, "counterAccountId", accountId)).ok();
+		}
+	}
+
+	/** Os favorecidos que têm uma regra para a conta. */
+	protected List<JsonNode> payeesWithRuleTo(long accountId) {
+		List<Long> ids = rules().stream()
+			.map(entry -> entry.get("rule"))
+			.filter(rule -> rule.path("counterAccountId").asLong(-1) == accountId && !rule.path("payeeId").isNull())
+			.map(rule -> rule.get("payeeId").asLong())
+			.toList();
+		return payees().stream().filter(p -> !p.get("id").isNull() && ids.contains(p.get("id").asLong())).toList();
+	}
+
 	protected List<JsonNode> payees() {
 		return list(api().get("/api/payees").ok());
 	}

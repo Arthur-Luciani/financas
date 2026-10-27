@@ -3,6 +3,7 @@ package dev.financas.boot.application.demo;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 import org.springframework.context.annotation.Profile;
@@ -105,7 +106,9 @@ public class DemoCadastro {
 		Payee payee = editPayees.save(new Payee(null, identifiers, spec.nickname()));
 		Long account = spec.ownUntracked() ? Long.valueOf(editPayees.ownUntrackedId())
 				: spec.category() == null ? null : categories.get(spec.category());
-		editPayees.route(payee, account);
+		if (account != null) {
+			editPayees.alwaysTo(payee, Optional.empty(), account);
+		}
 	}
 
 	private void rule(RuleSpec spec, Map<String, Long> categories) {

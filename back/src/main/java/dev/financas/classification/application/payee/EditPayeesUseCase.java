@@ -82,23 +82,13 @@ public class EditPayeesUseCase {
 		});
 	}
 
-	/**
-	 * O padrão do favorecido: o apelido e a conta mostrada dele.
-	 *
-	 * @param defaultAccountId a conta para onde vão as transações dele (a regra do favorecido sem direção); nula
-	 *                         tira a regra
-	 */
-	public record Changes(String nickname, Long defaultAccountId) {
-	}
-
+	/** O apelido do favorecido (a conta dele é a das regras, ADR-0036). */
 	@Transactional
-	public Recorded<Payee> update(long id, Changes changes) {
+	public Recorded<Payee> update(long id, String nickname) {
 		return recorder.recorded(ChangeCause.PAYEES, () -> {
-			Payee next = payees.findExisting(id).withNickname(changes.nickname());
+			Payee next = payees.findExisting(id).withNickname(nickname);
 			recorder.describe("Favorecido: " + next.label());
-			Payee saved = payees.save(next);
-			route(saved, changes.defaultAccountId());
-			return saved;
+			return payees.save(next);
 		});
 	}
 
@@ -128,52 +118,6 @@ public class EditPayeesUseCase {
 	public static Instant later(Payee payee, Instant ruleChange) {
 		Instant own = payee.stamp() == null ? null : payee.stamp().updatedAt();
 		return own == null || (ruleChange != null && ruleChange.isAfter(own)) ? ruleChange : own;
-	}
-
-	/** A conta mostrada do favorecido (a das regras dele); nula se não tem. */
-	public Long shownAccount(Payee payee) {
-		return PayeeRules.shownAccount(rules.findAll(), payee.id()).orElse(null);
-	}
-
-	/**
-	 * Faz da conta a conta mostrada do favorecido ({@link PayeeRules#shownAccount}): cria, edita ou apaga a
-	 * regra dele sem direção. Sem regra sem direção, as regras de direção do favorecido se trocam pela nova. Nada muda se a conta já é a mostrada. Num lote.
-	 *
-	 * @param accountId nula tira a regra
-	 */
-	public void route(Payee payee, Long accountId) {
-		List<Rule> all = rules.findAll();
-		Optional<Long> shown = PayeeRules.shownAccount(all, payee.id());
-		if (Optional.ofNullable(accountId).equals(shown)) {
-			return;
-		}
-		List<Rule> mine = PayeeRules.of(all, payee.id());
-		Optional<Rule> any = mine.stream().filter(rule -> rule.when().direction() == null).findFirst();
-		if (accountId == null) {
-			shownRules(mine, any).forEach(rule -> rules.delete(rule.id()));
-			return;
-		}
-		requireServes(payee, accounts.findExisting(accountId));
-		if (any.isPresent()) {
-			rules.save(any.get().withActions(new Rule.Actions(null, accountId, false)));
-			return;
-		}
-		// a nova, sem direção, vale pelas duas: as regras de direção, que a venceriam, saem (mesmo as de contas
-		// diferentes, que nenhuma conta mostrada resume)
-		mine.forEach(rule -> rules.delete(rule.id()));
-		rules.save(PayeeRules.rule(payee.id(), null, accountId).withPriority(nextPriority(all)));
-	}
-
-	/** As regras de onde vem a conta mostrada: a sem direção ou, sem ela, as duas de direção. */
-	private static List<Rule> shownRules(List<Rule> mine, Optional<Rule> any) {
-		if (any.isPresent()) {
-			return List.of(any.get());
-		}
-		Optional<Rule> out = mine.stream().filter(rule -> rule.when().direction() == Direction.OUT).findFirst();
-		Optional<Rule> in = mine.stream().filter(rule -> rule.when().direction() == Direction.IN).findFirst();
-		boolean same = out.isPresent() && in.isPresent()
-				&& out.get().then().counterAccountId().equals(in.get().then().counterAccountId());
-		return same ? List.of(out.get(), in.get()) : List.of();
 	}
 
 	/**
@@ -212,7 +156,7 @@ public class EditPayeesUseCase {
 		}
 		if (!account.isCategory() && factAccountIds(transactionsOf(payee)).contains(account.id())) {
 			throw new IllegalArgumentException("\"" + account.name() + "\" é a conta das transações de " + payee.label()
-					+ ": como categoria padrão, seria uma transferência para ela mesma");
+					+ ": uma regra do favorecido para ela seria uma transferência para ela mesma");
 		}
 	}
 
@@ -226,7 +170,7 @@ public class EditPayeesUseCase {
 			Account account = accounts.findExisting(rule.then().counterAccountId());
 			if (!account.isCategory() && facts.contains(account.id())) {
 				throw new IllegalArgumentException("\"" + account.name() + "\" é a conta das transações de " + payee.label()
-						+ ": como categoria padrão, seria uma transferência para ela mesma");
+						+ ": uma regra do favorecido para ela seria uma transferência para ela mesma");
 			}
 		}
 	}

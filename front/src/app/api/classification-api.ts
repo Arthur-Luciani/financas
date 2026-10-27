@@ -81,8 +81,8 @@ export class ClassificationApi {
     return this.http.post<PayeeChange>('/api/payees', from);
   }
 
-  /** Troca o padrão inteiro: apelido e a conta (a regra do favorecido sem direção). */
-  updatePayee(id: number, change: { nickname: string | null; defaultAccountId: number | null }): Observable<PayeeChange> {
+  /** Troca o apelido; a conta do favorecido é a regra dele (ADR-0036). */
+  updatePayee(id: number, change: { nickname: string | null }): Observable<PayeeChange> {
     return this.http.put<PayeeChange>(`/api/payees/${id}`, change);
   }
 

@@ -101,7 +101,7 @@ class SempreParaRegraFlowTest extends ClassificationFlowTest {
 		JsonNode fromChecking = pix(checking, "-60.00", "2026-09-08", "Wanderley");
 		pix(savings, "-70.00", "2026-09-09", "Wanderley");
 		Map<String, Object> sempre = Map.of("scope", "PAYEE", "accountId", savings);
-		String refusal = "como categoria padrão, seria uma transferência para ela mesma";
+		String refusal = "uma regra do favorecido para ela seria uma transferência para ela mesma";
 
 		var preview = api().post(sempre, "/api/transactions/{id}/correction/preview", fromChecking.get("id").asLong());
 		var decision = review(fromChecking.get("id").asLong(), sempre);

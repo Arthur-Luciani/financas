@@ -27,14 +27,20 @@ export function groupRules(rules: RuleEntry[], payeeIds: Iterable<number>): Rule
   return { general, byPayee };
 }
 
-export type LearnedFilter = 'all' | 'withRule' | 'noDefault' | 'merge';
+/** As contas para onde as regras dele levam, sem repetir, na ordem em que valem. */
+export function destinationIds(rules: RuleEntry[]): number[] {
+  const ids = rules.flatMap((r) => (r.rule.counterAccountId === null ? [] : [r.rule.counterAccountId]));
+  return [...new Set(ids)];
+}
+
+export type LearnedFilter = 'all' | 'withRule' | 'noRule' | 'merge';
 
 export function matchesFilter(e: PayeeEntry, filter: LearnedFilter): boolean {
   switch (filter) {
     case 'withRule':
       return e.ruleIds.length > 0;
-    case 'noDefault':
-      return e.defaultAccountId === null;
+    case 'noRule':
+      return e.ruleIds.length === 0;
     case 'merge':
       return e.mergeSuggestions.length > 0;
     default:
@@ -42,7 +48,7 @@ export function matchesFilter(e: PayeeEntry, filter: LearnedFilter): boolean {
   }
 }
 
-/** Pelo nome, pelos nomes e documentos com que aparece no banco e pelo "Sempre para". */
+/** Pelo nome, pelos nomes e documentos com que aparece no banco e pelas contas das regras dele. */
 export function matchesQuery(e: PayeeEntry, query: string, categoryLabel: string): boolean {
   const q = query.trim().toLowerCase();
   if (!q) return true;

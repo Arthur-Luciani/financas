@@ -913,7 +913,6 @@ export interface components {
         };
         "dev.financas.classification.web.payee.PayeeController.UpdateRequest": {
             nickname: string | null;
-            defaultAccountId: number | null;
         };
         "dev.financas.classification.domain.payee.PayeeIdentifier": {
             /** @enum {string} */
@@ -929,7 +928,6 @@ export interface components {
             id: number;
             name: string;
             nickname: string | null;
-            defaultAccountId: number | null;
             identifiers: components["schemas"]["dev.financas.classification.domain.payee.PayeeIdentifier"][];
             createdAt: string | null;
             updatedAt: string | null;
@@ -1060,7 +1058,7 @@ export interface components {
             extraordinaryRuleId: number | null;
             followedRuleId: number | null;
             groupKey: string | null;
-            payeeDefaultAccountId: number | null;
+            ruleAccountId: number | null;
         };
         "dev.financas.classification.application.rule.PreviewReport": {
             draftId: number | null;
@@ -1172,8 +1170,8 @@ export interface components {
             staying: components["schemas"]["dev.financas.classification.web.correction.CorrectionController.Alike"][];
             pending: components["schemas"]["dev.financas.classification.web.correction.CorrectionController.Alike"][];
             payeeName: string | null;
-            defaultBefore: number | null;
-            defaultAfter: number | null;
+            ruleBefore: number | null;
+            ruleAfter: number | null;
         };
         "dev.financas.insights.web.recurring.RecurringController.GroupRequest": {
             groupKey: string | null;
@@ -1494,7 +1492,6 @@ export interface components {
             id: number | null;
             name: string;
             nickname: string | null;
-            defaultAccountId: number | null;
             identifiers: components["schemas"]["dev.financas.classification.domain.payee.PayeeIdentifier"][];
             /** Format: int32 */
             transactionCount: number;

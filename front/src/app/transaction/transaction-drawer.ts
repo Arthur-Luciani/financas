@@ -59,7 +59,7 @@ interface FactRecords {
  * Sidebar de correção (protótipo-3, v2 enxuta), sobre o Livro (ADR-0014). Abas Transação, Como
  * veio do banco e Histórico. Na Transação: nome, categoria (a contrapartida: despesa, receita ou
  * conta sua), anotação e a regra: "Só esta" ou "Regra". Sem condição além de "favorecido é X", a
- * regra é o padrão do favorecido (apelido e conta padrão); com outra condição (nome contém, valor,
+ * regra vale para todas as transações do favorecido (e ensina o apelido); com outra condição (nome contém, valor,
  * descrição, meio, dia) vira uma regra (ADR-0012) — se a transação já segue uma, edita a mesma. A
  * transação juntada (transferência, estorno) e o saldo de abertura só aceitam nome e anotação; a
  * juntada se separa daqui. Montada uma vez na casca do app.
@@ -139,7 +139,7 @@ export class TransactionDrawer {
   protected readonly reportedName = computed(() => this.with((s) => rules.reportedName(s), null));
   protected readonly payeeName = computed(() => this.with((s) => rules.payeeName(s), ''));
 
-  /** A transação segue uma regra ou o padrão do favorecido. */
+  /** A transação segue uma regra. */
   protected readonly followsRule = computed(() => this.with((s) => rules.followsRule(s), false));
 
   /** "Lembrar: Só esta | Sempre para Fulano" (ADR-0027, item 5). */
@@ -176,8 +176,8 @@ export class TransactionDrawer {
     return !!p && p.classified.length > 0 && p.classified.every((c) => ids.has(c.transactionId));
   });
 
-  /** Ficou numa categoria que o cadastro não dá mais (só no padrão do favorecido, sem condição). */
-  protected readonly stale = computed(() => (this.hasCondition() ? null : this.with((s) => rules.staleDefault(s), null)));
+  /** Ficou numa categoria que o cadastro não dá mais (só na regra do favorecido sem outra condição). */
+  protected readonly stale = computed(() => (this.hasCondition() ? null : this.with((s) => rules.staleRule(s), null)));
 
   /** A transação segue uma regra com condição e não pode ficar sem nenhuma. */
   protected readonly keepsCondition = computed(() => !!this.subject()?.rule);
@@ -185,7 +185,7 @@ export class TransactionDrawer {
   /** O cabeçalho da caixa da regra. */
   protected readonly ruleHeading = computed(() => {
     if (!this.hasCondition()) {
-      return 'Padrão do favorecido — vale para todas as transações dele';
+      return 'Regra do favorecido — vale para todas as transações dele';
     }
     return this.subject()?.rule ? 'A regra que esta transação segue' : 'Nova regra — vale para esta e para as próximas';
   });

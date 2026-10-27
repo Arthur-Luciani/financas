@@ -6,7 +6,6 @@ import dev.financas.classification.application.Reclassifier;
 import dev.financas.classification.domain.classifier.Classifier;
 import dev.financas.classification.domain.classifier.Resolution;
 import dev.financas.classification.domain.payee.Payee;
-import dev.financas.classification.domain.rule.PayeeRules;
 import dev.financas.classification.domain.rule.Rule;
 import dev.financas.ledger.application.transaction.TransactionRepository;
 import dev.financas.ledger.domain.transaction.Transaction;
@@ -31,19 +30,20 @@ public class GetResolutionUseCase {
 	 *                       do extraordinário); nula se nenhuma
 	 * @param groupKey       a identidade para agrupar o que se repete ({@code rule:7}, {@code payee:3},
 	 *                       {@code key:…})
-	 * @param payeeDefaultAccountId a conta mostrada de agora do favorecido (a das regras dele) (a transação pode ter ficado
-	 *                       numa de antes; ADR-0033, item 3); nula sem favorecido ou sem padrão
+	 * @param ruleAccountId  a conta que as regras dão a ela hoje (a transação pode ter ficado numa de antes;
+	 *                       ADR-0033, item 3); nula se nenhuma regra lhe dá conta
 	 */
 	public record View(Transaction transaction, Resolution resolution, Long followedRuleId, String groupKey,
-			Long payeeDefaultAccountId) {
+			Long ruleAccountId) {
 	}
 
 	public View of(long transactionId) {
 		Transaction tx = transactions.findExisting(transactionId);
 		Classifier classifier = reclassifier.classifier();
 		return new View(tx, reclassifier.resolutionOf(tx), classifier.followedRule(tx).map(Rule::id).orElse(null),
-				classifier.groupKeyOf(tx), classifier.payeeOf(tx)
-					.flatMap(payee -> PayeeRules.shownAccount(classifier.rules(), payee.id()))
+				classifier.groupKeyOf(tx), classifier.decide(tx)
+					.filter(decision -> decision.ruleId() != null)
+					.map(decision -> decision.account().id())
 					.orElse(null));
 	}
 }
