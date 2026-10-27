@@ -247,8 +247,9 @@ formato do contrato, o verificador (item 6), este texto, o `piloto.yml` (a orque
 [`docs/operacao.md`](../operacao.md#o-piloto)), o subagente `conferir-contrato` (`.claude/agents/`) e as skills
 `preparar` e `etapa` (`.claude/skills/`) já existem; a skill `madrugada` saiu. A configuração fora do repositório
 (milestone **Piloto**, tarefa agendada "etapa" com o gatilho de API e os três segredos) está feita e o gatilho foi
-provado (o disparo e o PR final com o CI; o squash do `GITHUB_TOKEN` sem efeito em cascata só se vê no ensaio). Falta o
-ensaio na #293 (etapa 7) e o `conferir-desenho` (etapa 8). Até lá as etapas andam à mão (`/longa`).
+provado (o disparo e o PR final com o CI), e o ensaio na #293 (etapa 7) andou o fluxo do preparar ao PR final, com o squash do
+`GITHUB_TOKEN` sem efeito em cascata provado; o vigia segue como a cobertura do que a sessão deixar (Handoff da etapa 7 do plano). Falta o `conferir-desenho` (etapa 8): até ele
+existir, etapa de tela para no `### Desenho` e anda à mão (`/longa`).
 A tarefa agendada da madrugada está desativada, não apagada, e aponta para uma skill que não existe mais: apague-a no
 claude.ai quando quiser.
 

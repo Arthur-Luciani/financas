@@ -574,7 +574,7 @@ faltando: nenhum.
 **Pegadinhas.**
 - As duas skills apareceram na lista de skills **desta própria sessão** logo depois de criadas, e o `conferir-contrato` está
   na lista de agentes: fecha a dúvida da etapa 4 sobre aparecer. O que continua por provar é a tarefa agendada invocar
-  subagente e o `tools:`/`model:` do frontmatter serem respeitados → ensaio (etapa 7); se não invocar, é "Parar se" da etapa 5.
+  subagente e o `tools:`/`model:` do frontmatter serem respeitados → ensaio (etapa 7); se não invocar, é "Parar se" da etapa 5. → invocação resolvida na etapa 7 (o `conferir-contrato` rodou em duas etapas); `tools:`/`model:` → descartada (Handoff da 7).
 - A tarefa agendada da madrugada (`CRON_TZ=America/Sao_Paulo 50 1 * * *`, prompt "Siga a skill `madrugada` …") continua
   criada e agora aponta para uma skill que não existe → pausar ou apagar no claude.ai logo após o merge (etapa 6, item 4;
   o `processo.md` diz isso na nota).
@@ -652,7 +652,7 @@ A rotina da madrugada foi **desativada**, não apagada. `processo.md` (item 4 e 
 - (1) **Squash do `GITHUB_TOKEN` não dispara outro workflow: não validado.** O squash do `piloto.yml` só acontece quando o
   portão passa, e o portão lê o contrato do plano **na `main`**: simular exigiria um plano de teste na `main`, o que não
   se faz. É comportamento documentado do GitHub. → etapa 7 (o ensaio): na etapa 5 da #293, que entra sozinha, conferir
-  nos runs que o squash do `GITHUB_TOKEN` não gerou `CI` nem `Piloto` por si.
+  nos runs que o squash do `GITHUB_TOKEN` não gerou `CI` nem `Piloto` por si. → resolvida na etapa 7 (validada, abaixo).
 
 **Decisões.**
 - A madrugada fica **desativada**, não apagada (escolha do usuário). → descartada (apagar é do usuário; a nota do
@@ -719,6 +719,59 @@ Provar o fluxo inteiro numa issue real: preparar → entrega → etapas encadead
   link para a validação e o que o ensaio mostrou (sem testar de novo).
 
 ### Handoff
+
+**Feito.** O ensaio rodou em 2026-10-27, na #293, antes desta sessão; ela só o registra e ajusta os docs (`processo.md`
+item 7, ADR-0037 "Consequências", este Handoff). Sem código: não há `mvn install`. `node tools/verificar.mjs` e `node
+--test tools/*.test.mjs` verdes.
+
+**Eventos** (do preparar ao PR final, com os runs `Piloto` e `CI` do Actions):
+- **Preparar** (à mão, o previsto): plano e complemento do ADR-0036 no [#313](https://github.com/Arthur-Luciani/financas/pull/313),
+  decisões num comentário da #293.
+- **Disparo da etapa 4:** o merge do plano na `main` rodou o `Piloto` por `push` ([run 32](https://github.com/Arthur-Luciani/financas/actions/runs/40524368588)); a sessão reservou a #293
+  (`piloto:reserva etapa=4`, 14:49) sem ninguém abrir nada.
+- **Etapa 4** ([#315](https://github.com/Arthur-Luciani/financas/pull/315), `Revisar: sim`): base
+  `entrega/293-regras-por-especificidade` (criada pela sessão), CI verde ([run 475](https://github.com/Arthur-Luciani/financas/actions/runs/40534793625)). O `conferir-contrato` **reprovou** a
+  primeira passagem (`b244823`: faltavam o jqwik de idempotência/desfazer e o fluxo do lote antigo), a sessão corrigiu e o
+  parecer seguinte foi `aprovado` para `ca22b44`. O `piloto.yml` **não** mergeou (`Revisar: sim`); o usuário mergeou às 16:16.
+- **Merge da 4 → `[x]` e disparo da etapa 5:** [run `Piloto` 42](https://github.com/Arthur-Luciani/financas/actions/runs/40539219277) (`pull_request closed`); reserva `etapa=5` às 16:18.
+- **Etapa 5** ([#316](https://github.com/Arthur-Luciani/financas/pull/316), `Revisar: não`): parecer `aprovado` para
+  `140f9fe`, CI verde ([run 477](https://github.com/Arthur-Luciani/financas/actions/runs/40539968804)). O portão ([run `Piloto` 45](https://github.com/Arthur-Luciani/financas/actions/runs/40540682528), `workflow_run` do CI) mergeou sozinho às 16:25:09 e abriu o
+  PR final ([#317](https://github.com/Arthur-Luciani/financas/pull/317), `Closes #293`) às 16:25:12.
+- **PR final:** o CI rodou ([run 478](https://github.com/Arthur-Luciani/financas/actions/runs/40540732104), verde) e o usuário mergeou às 16:45; a #293 fechou, com o `[x]` das duas etapas
+  marcados pelo workflow.
+
+**Os dois pontos "Ficam por provar" do ADR-0037** (conferidos no uso real, sem testar de novo):
+- **(1) Squash do `GITHUB_TOKEN` sem efeito em cascata: provado.** Depois do squash da #316 não há run `Piloto`
+  (`pull_request closed`) nem `CI` para a entrega; o único `CI` seguinte é o do PR final #317, aberto com o
+  `PILOTO_GH_TOKEN`. Pelo mesmo motivo o merge, o `[x]` e o PR final aconteceram no mesmo job (run 45, acima).
+- **(2) Sessão continua inscrita no PR depois do turno: não observado.** Os PRs #315 e #316 não tiveram CI vermelho nem
+  comentário depois do turno da sessão, então o vigia nunca foi preciso. Fica como está até acontecer.
+
+**Decisões.**
+- Os "Parar se" da etapa não dispararam: o `conferir-contrato` reprovou um desvio real (na 4) em vez de aprovar o que não
+  devia, e nenhuma sessão precisou ser aberta à mão para o fluxo andar (o preparar e o merge do `Revisar: sim` são os
+  dois momentos previstos).
+- O `conferir-contrato` rodou como subagente em duas etapas reais, com o marcador que o portão leu: fecha a dúvida das
+  etapas 4 e 5 sobre o agente aparecer e ser invocado pela sessão da tarefa agendada. O que o `tools:` e o `model:` do
+  frontmatter restringem de fato continua sem prova direta (só os pareceres, que são coerentes com o contrato) → descartada, ver as pendências.
+
+**Pegadinhas.**
+- A sessão da etapa 5 mergeou a `main` na entrega e resolveu um conflito de teste (`UndoPropertyTest`, que a #314
+  mudou na `main` no meio da entrega): o desenho "a entrega recebe a `main` por merge" funcionou; o `mvn install` da 5
+  ficou para o CI (a etapa era só de docs).
+- O `entrega/…` do ensaio da #305 (`entrega/305-teste`) não está mais no remoto → resolvida (apagada).
+
+**Pendências descobertas.**
+- A #314 (teste que dependia da semente do jqwik, #311) foi uma sessão à mão, paralela ao ensaio, e não faz parte do
+  fluxo → descartada (não é "sessão à mão para o fluxo andar").
+- Validações das etapas 3 e 6 (o disparo e o PR final com o `PILOTO_GH_TOKEN`), que o ensaio confirmou no uso real: Handoff da
+  etapa 6, acima, e [#309](https://github.com/Arthur-Luciani/financas/pull/309) → resolvida (etapa 6).
+- O `Piloto` aparece em `skipped` nos eventos de comentário sem marcador e nos `workflow_run` de pushes na `main`, e a
+  única falha do dia foi o teste proposital do #308 (run 26) → descartada (comportamento esperado).
+- A branch `ccr-…` da sessão não passa no `pr/branch` do verificador (já anotado no Handoff da 6) → [#318](https://github.com/Arthur-Luciani/financas/issues/318).
+- Ponto (2) do ADR-0037 (sessão inscrita no PR depois do turno) e o efeito de `tools:`/`model:` do `conferir-contrato`, sem prova direta →
+  descartada (só se veriam quando o uso mostrar, e o CLAUDE.md não manda abrir issue para isso; o vigia cobre o primeiro, e a
+  garantia do segundo é de instrução, ADR-0037 item 9).
 
 ## 8. O conferir-desenho
 
