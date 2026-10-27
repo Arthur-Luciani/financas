@@ -1,0 +1,1 @@
+Arquivo descartável da etapa 6 da #299 (teste do Piloto). Apagar com a branch.
