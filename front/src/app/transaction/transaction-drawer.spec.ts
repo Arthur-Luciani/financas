@@ -201,6 +201,17 @@ describe('sidebar de correção (tela)', () => {
       el.remove();
     });
 
+    it('a regra só do favorecido diz "Todas de X"', async () => {
+      rules = [{ rule: { ...FUTEBOL_RULE, amountMin: null, amountMax: null, direction: null } }];
+      resolution = { ...RESOLUTION, transactionId: 2, followedRuleId: 3, payeeId: 4, name: 'Futebol', nameSource: 'RULE' };
+      opened = { source: 'RULE', pending: false, entries: [fact(), counter(MERCADO.id)] };
+      TestBed.inject(TransactionDrawerStore).close();
+      await render();
+      TestBed.inject(TransactionDrawerStore).open(2);
+      await render();
+      expect(row().textContent).toContain('Todas de Pessoa Exemplo');
+    });
+
     it('o Esc que o diálogo já tratou não fecha o painel', async () => {
       const esc = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
       esc.preventDefault();
