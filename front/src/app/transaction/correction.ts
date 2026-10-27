@@ -287,8 +287,8 @@ export function conditionOf(s: Subject, d: Draft): Condition | null {
     amountMax,
     dayMin: d.withDay ? parseDay(d.dayA) : null,
     dayMax: d.withDay ? parseDay(d.dayB) : null,
-    direction: fact(s).amount < 0 ? 'OUT' : 'IN',
-    accountId: d.accountOnly ? fact(s).accountId : null,
+    direction: (fact(s)?.amount ?? 0) < 0 ? 'OUT' : 'IN',
+    accountId: d.accountOnly ? (fact(s)?.accountId ?? null) : null,
     document: d.document,
   };
 }
@@ -450,10 +450,15 @@ export function conditionOfRule(r: Rule): Condition {
   };
 }
 
-/** Igual, sem o sentido: ele é o da transação, e a regra seguida pode valer para os dois. */
+/**
+ * Igual, sem o sentido (o da transação pode diferir do da regra seguida, que vale para os dois) e com a
+ * conta só como "restrita ou não" (a da regra seguida pode ser outra que a da transação aberta).
+ */
 function sameCondition(a: Condition, b: Condition): boolean {
-  const keys = (Object.keys(a) as (keyof Condition)[]).filter((k) => k !== 'direction');
-  return keys.every((k) => JSON.stringify(a[k] ?? null) === JSON.stringify(b[k] ?? null));
+  const keys = (Object.keys(a) as (keyof Condition)[]).filter((k) => k !== 'direction' && k !== 'accountId');
+  return (
+    (a.accountId === null) === (b.accountId === null) && keys.every((k) => JSON.stringify(a[k] ?? null) === JSON.stringify(b[k] ?? null))
+  );
 }
 
 /** Algo mudou desde que abriu? Sem mudança, o botão diz "Nada mudou". */

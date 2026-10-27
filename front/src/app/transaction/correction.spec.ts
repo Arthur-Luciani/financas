@@ -221,6 +221,11 @@ describe('sidebar de correção', () => {
       expect(isDirty(s, startDraft(s))).toBe(false);
     });
 
+    it('a regra seguida restrita a outra conta que a da transação aberta não conta como mudança', () => {
+      const s = futebol({ ...FUTEBOL_RULE, accountId: CORRENTE.id + 100 });
+      expect(isDirty(s, startDraft(s))).toBe(false);
+    });
+
     it('descrição "é" ou "contém" vai na condição, normalizada', () => {
       const s = subject();
       const plan = planSave(s, edit(s, { mode: 'rule', descriptionOp: 'IS', accountId: 6 }));

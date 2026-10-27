@@ -13,9 +13,9 @@ import dev.financas.classification.application.correction.CorrectTransactionUseC
 import dev.financas.classification.application.correction.CorrectTransactionUseCase.RuleDraft;
 import dev.financas.classification.application.correction.CorrectTransactionUseCase.Scope;
 import dev.financas.classification.domain.classifier.Classifier;
+import dev.financas.classification.domain.rule.Direction;
 import dev.financas.classification.domain.suggestion.JoinSuggestions;
 import dev.financas.classification.domain.suggestion.RuleSuggestions;
-import dev.financas.classification.domain.rule.Direction;
 import dev.financas.classification.domain.suggestion.RuleSuggestions.Proposal;
 import dev.financas.ledger.application.transaction.TransactionRepository;
 import dev.financas.ledger.domain.transaction.Transaction;

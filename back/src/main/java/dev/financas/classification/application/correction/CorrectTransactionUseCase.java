@@ -383,7 +383,8 @@ public class CorrectTransactionUseCase {
 	}
 
 	/**
-	 * A regra pedida; {@code ensuredId} é o favorecido desta transação, para {@code payeeOfTransaction}. Na edição da regra seguida ({@code kept}), o que a correção não traz (nulo) fica
+	 * A regra pedida; {@code ensuredId} é o favorecido desta transação (nulo se ainda sem cadastro), usado com
+	 * {@code payeeOfTransaction}. Na edição da regra seguida ({@code kept}), o que a correção não traz (nulo) fica
 	 * como estava nela.
 	 */
 	private Rule ruleFrom(Transaction tx, Command command, Long ensuredId, Rule.Actions kept) {
