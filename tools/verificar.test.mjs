@@ -168,6 +168,10 @@ describe('PR', () => {
     assert.deepEqual(verificarPr({ ...ok, corpo: 'Refs #46', branch: 'claude/sessao' }), []);
   });
 
+  test('branch da nuvem (ccr-…) segue reprovando: a sessão cria a do tipo (#318)', () => {
+    assert.deepEqual(regras(verificarPr({ ...ok, branch: 'ccr-5abfd7ba-opc1sw' })), ['pr/branch']);
+  });
+
   test('acusa título, issue e branch', () => {
     assert.deepEqual(regras(verificarPr({ titulo: 'Arruma coisa', corpo: 'Sem issue', branch: 'minha-branch' })),
       ['pr/titulo', 'pr/issue', 'pr/branch']);
