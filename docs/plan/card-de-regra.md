@@ -385,5 +385,5 @@ teclado e o celular, a partir do Cofre — App e do que as etapas 3 a 5 fizeram.
 - **Feito:** o Fundamentos (https://claude.ai/artifact/EEiGTdQvBY7BVtUiPzq3x6, versão 33) ganhou os componentes **RuleCard** (condições em uso, "+ Condição", frase, prévia, modos, teclado, toque) e **RuleDialog** (quando usar, conteúdo, teclado, celular em tela cheia), cada um com README e preview; em *Comportamentos* entrou a seção "Regra: o card e o diálogo" (com o princípio painel/diálogo/página), a sidebar da transação trocou o "Lembrar" pela linha **Regra**, e a revisão passou a dizer que "Criar regra" e `R` abrem o diálogo. Cita o ADR-0038.
 - **Decisões:** o "Lembrar" da *revisão* (categoria padrão, Só esta / Sempre para) continua no texto: a etapa só tirou o da sidebar. O Cofre — App não mudou nas etapas 3 a 5.
 - **Pegadinhas:** o preview dos componentes usa só tokens e CSS inline (o bundle do sistema não tem as classes do card).
-- **Pendências:** os previews são aproximações estáticas do card, não o componente real → descartada (o sistema documenta, o código é a fonte); o link do Fundamentos vai no PR final.
-- **Verificado:** `node tools/verificar.mjs` (ver PR).
+- **Pendências:** os previews são aproximações estáticas do card, não o componente real → descartada (o sistema documenta, o código é a fonte); o link do Fundamentos vai no PR final → resolvida (PR final, que traz o link, como manda o contrato).
+- **Verificado:** `node tools/verificar.mjs` verde ("nada a apontar"); o artifact foi lido antes de publicar e usa o vocabulário do ADR-0027.
