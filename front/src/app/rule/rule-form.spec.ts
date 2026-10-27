@@ -1,5 +1,19 @@
 import { Rule } from '../api/types';
-import { RuleForm, emptyForm, formOf, moveInGroup, ruleOf, ruleSentence, stampShort, stampText } from './rule-form';
+import {
+  CONDITION_KINDS,
+  RuleForm,
+  emptyForm,
+  formOf,
+  isUsed,
+  moveInGroup,
+  ruleDescription,
+  ruleOf,
+  ruleSentence,
+  stampShort,
+  stampText,
+  withCondition,
+  withoutCondition,
+} from './rule-form';
 
 const AURORA: Rule = {
   id: 7,
@@ -162,5 +176,53 @@ describe('desde quando vale (ADR-0033, item 3)', () => {
     expect(stampShort({ createdAt: null, updatedAt: changed })).toBe('mudou em 24/10/26');
     expect(stampText({ createdAt: null, updatedAt: null })).toBe('');
     expect(stampShort({ createdAt: null, updatedAt: null })).toBe('');
+  });
+});
+
+describe('o favorecido "é o desta transação"', () => {
+  it('vai à parte no pedido e conta como condição de favorecido', () => {
+    const r = ruleOf(form({ payeeOp: 'this', title: 'Futebol' }), null);
+    if (!('rule' in r)) throw new Error(r.error);
+    expect(r.payeeOfTransaction).toBe(true);
+    expect(r.rule.payeeId).toBeNull();
+    expect(r.rule.counterpartyOp).toBeNull();
+    expect(ruleOf(form({ payeeOp: 'payee', payeeId: 4, title: 'Futebol' }), null)).toMatchObject({ payeeOfTransaction: false });
+  });
+});
+
+describe('as condições em uso', () => {
+  it('só as que a regra tem; tirar devolve o padrão e acrescentar põe o valor padrão', () => {
+    const f = form({ payeeOp: 'IS', payeeText: 'X', amountOp: 'between', amountA: '1', amountB: '2', withDay: true, document: '123' });
+    expect(CONDITION_KINDS.filter((c) => isUsed(f, c.kind)).map((c) => c.kind)).toEqual([
+      'payee',
+      'document',
+      'direction',
+      'amount',
+      'day',
+    ]);
+    expect(isUsed(withoutCondition(f, 'amount'), 'amount')).toBe(false);
+    expect(withoutCondition(f, 'amount').amountA).toBe('');
+    expect(withoutCondition(f, 'day')).toMatchObject({ withDay: false, dayA: '1', dayB: '31' });
+    expect(withCondition(emptyForm(), 'amount').amountOp).toBe('eq');
+    expect(withCondition(emptyForm(), 'description').descriptionOp).toBe('CONTAINS');
+  });
+});
+
+describe('a frase do que a regra faz', () => {
+  const names = { payee: () => 'Pessoa A', account: () => 'Corrente', category: () => 'Hobbies › Futebol' };
+
+  it('diz o quando e o então', () => {
+    const r = ruleOf(
+      form({ payeeOp: 'payee', payeeId: 1, channels: ['PIX'], amountOp: 'eq', amountA: '55', title: 'Futebol', counterAccountId: 9 }),
+      null,
+    );
+    if (!('rule' in r)) throw new Error(r.error);
+    expect(ruleDescription(r.rule, false, names)).toBe(
+      'Quando favorecido é Pessoa A, de R$ 55,00, Pix e saída → nome Futebol e categoria Hobbies › Futebol.',
+    );
+  });
+
+  it('sem ação, nada', () => {
+    expect(ruleDescription({ ...AURORA, title: null, counterAccountId: null, extraordinary: false }, false, names)).toBe('');
   });
 });

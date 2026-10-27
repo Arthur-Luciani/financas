@@ -1,17 +1,16 @@
 import { CORRENTE, FUTEBOL as FUTEBOL_CATEGORY, MERCADO, RECEITAS, SALDO_INICIAL, counter, fact, transaction } from '../api/testing';
 import { Resolution, Rule, Transaction } from '../api/types';
+import { describeCondition, normalize } from '../rule/rule-form';
 import {
   Condition,
   ruleOfCondition,
   Draft,
   Subject,
   conditionError,
-  describeCondition,
   draftFromSuggestion,
   fixedReason,
   initialMode,
   isDirty,
-  normalize,
   planSave,
   previewRequest,
   ruleProblem,

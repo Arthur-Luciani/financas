@@ -49,6 +49,8 @@ jornada('O editor de regra não tem violação grave de acessibilidade', async (
   const editor = page.locator('.editor').last();
   // "é o cadastrado" mostra também o select do favorecido; o valor mostra o campo da quantia
   await editor.locator('.cond', { hasText: 'Favorecido' }).locator('select').first().selectOption('payee');
+  await editor.getByRole('button', { name: /\+ Condição/ }).click();
+  await editor.getByRole('menuitem', { name: 'Valor' }).click();
   await editor.locator('.cond', { hasText: 'Valor' }).locator('select').first().selectOption('between');
   await semViolacaoGrave(page);
 });

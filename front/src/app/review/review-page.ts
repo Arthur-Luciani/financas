@@ -26,7 +26,7 @@ import { SegmentOption, Segmented } from '../shared/ui/segmented';
 import { Skeleton } from '../shared/ui/skeleton';
 import { Tag } from '../shared/ui/tag';
 import { CategoryPicker } from '../transaction/category-picker';
-import { MAX_TITLE_LENGTH, normalize } from '../transaction/correction';
+import { MAX_TITLE_LENGTH, normalize } from '../rule/rule-form';
 import { reviewNotice } from '../transaction/learned';
 import { TransactionDrawerStore } from '../transaction/transaction-drawer';
 import { editChanged, editLines, editNotice, editTitle } from './edit';

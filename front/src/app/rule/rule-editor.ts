@@ -1,15 +1,27 @@
-import { Component, computed, effect, inject, input, linkedSignal, output, signal } from '@angular/core';
+import { Component, ElementRef, afterNextRender, computed, effect, inject, input, linkedSignal, output, signal } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { AccountStore } from '../account/account-store';
 import { ClassificationApi } from '../api/classification-api';
 import { apiMessage } from '../api/errors';
-import { Channel, PayeeEntry, Preview, PreviewChange, RuleEntry } from '../api/types';
+import { Channel, PayeeEntry, Preview, PreviewChange, RuleDraft, RuleEntry } from '../api/types';
 import { capitalize, formatDayMonth, maskAmounts } from '../shared/format';
 import { Money } from '../shared/ui/money';
 import { CategoryPicker } from '../transaction/category-picker';
-import { AMOUNT_OPS, MAX_TITLE_LENGTH } from '../transaction/correction';
-import { FORM_CHANNELS, RuleForm, isIdle, ruleOf, stampText } from './rule-form';
+import { AMOUNT_OPS, MAX_TITLE_LENGTH } from './rule-form';
+import {
+  CONDITION_KINDS,
+  ConditionKind,
+  FORM_CHANNELS,
+  RuleForm,
+  isIdle,
+  isUsed,
+  ruleDescription,
+  ruleOf,
+  stampText,
+  withCondition,
+  withoutCondition,
+} from './rule-form';
 
 /** Um favorecido cadastrado, para a condição "favorecido é". */
 export interface PayeeOption {
@@ -21,6 +33,22 @@ export interface PayeeOption {
 export function payeeOptionsOf(list: PayeeEntry[]): PayeeOption[] {
   return list.filter((p) => p.id !== null).map((p) => ({ id: p.id!, name: p.nickname ?? p.name }));
 }
+
+/** Como o card grava: sozinho (autônomo) ou devolvendo o rascunho a quem o hospeda (embutido). */
+export type RuleEditorMode = 'standalone' | 'embedded';
+
+/** O rascunho que o modo embutido devolve a cada mudança válida. */
+export interface RuleDraftChange {
+  rule: RuleDraft;
+  payeeOfTransaction: boolean;
+  /** as já classificadas e as escolhidas à mão que a pessoa marcou para seguirem a regra */
+  adopt: number[];
+  /** a regra logo abaixo da qual esta entra ("Pôr acima"); null = onde estava / no topo */
+  aboveRuleId: number | null;
+}
+
+/** A prévia de quem hospeda (a da correção da transação, por exemplo); sem ela, o `/api/rules/preview`. */
+export type RulePreviewFn = (rule: RuleDraft, options: { payeeOfTransaction: boolean; aboveRuleId: number | null }) => Observable<Preview>;
 
 /** O que foi gravado, para quem abriu o editor oferecer o desfazer e recarregar. */
 export interface RuleSaved {
@@ -40,7 +68,10 @@ export function ruleMonth(e: RuleEntry): string {
 /**
  * O editor de uma regra (ADR-0012, item 6), em QUANDO … ENTÃO …: qualquer condição, a prévia do que
  * muda enquanto se digita (as já classificadas que mudariam ficam, ADR-0033, item 3), excluir com a
- * prévia, desde quando ela vale e, na regra sem uso, o porquê provável. Grava sozinho e avisa quem o abriu com {@link saved}.
+ * prévia, desde quando ela vale e, na regra sem uso, o porquê provável. É o card de regra único
+ * (ADR-0038): só mostra as condições em uso, com "+ Condição", e diz numa frase o que a regra faz.
+ * No modo autônomo grava sozinho e avisa quem o abriu com {@link saved}; no embutido devolve o
+ * rascunho em {@link draftChange} e quem o hospeda grava.
  */
 @Component({
   selector: 'app-rule-editor',
@@ -56,13 +87,29 @@ export class RuleEditor {
   readonly entry = input<RuleEntry | null>(null);
   readonly initial = input.required<RuleForm>();
   readonly payees = input<PayeeOption[]>([]);
+  readonly mode = input<RuleEditorMode>('standalone');
+  readonly preview = input<RulePreviewFn | null>(null);
+  /** alvos de 44px (celular) */
+  readonly touch = input(false);
+  /** leva o foco à primeira condição ao abrir */
+  readonly autofocus = input(false);
   readonly saved = output<RuleSaved>();
+  /** modo embutido: o rascunho válido, ou null enquanto inválido */
+  readonly draftChange = output<RuleDraftChange | null>();
+  /** modo embutido: Ctrl+Enter */
+  // eslint-disable-next-line @angular-eslint/no-output-native
+  readonly submit = output<void>();
   // o nome espelha o evento do <dialog>, mas a saída é do componente (quem usa liga em (cancel))
   // eslint-disable-next-line @angular-eslint/no-output-native
   readonly cancel = output<void>();
 
   protected readonly form = linkedSignal(() => this.initial());
-  protected readonly preview = signal<Preview | null>(null);
+  protected readonly result = signal<Preview | null>(null);
+  /** condições acrescentadas pelo menu que ainda estão no valor padrão (e por isso não contam como em uso) */
+  private readonly added = signal<ConditionKind[]>([]);
+  protected readonly adopt = signal<ReadonlySet<number>>(new Set());
+  protected readonly above = signal<number | null>(null);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   /** a exclusão pedida e a prévia dela, esperando confirmar */
   protected readonly deleting = signal<Preview | null>(null);
   protected readonly busy = signal(false);
@@ -89,19 +136,68 @@ export class RuleEditor {
     return 'error' in p ? p.error : null;
   });
 
+  /** as condições que o card mostra, na ordem fixa: as em uso e as acrescentadas pelo menu */
+  protected readonly shown = computed(() => {
+    const f = this.form();
+    const added = this.added();
+    return CONDITION_KINDS.filter((c) => isUsed(f, c.kind) || added.includes(c.kind));
+  });
+  /** as que faltam, para o menu "+ Condição" */
+  protected readonly missing = computed(() => {
+    const shown = this.shown().map((c) => c.kind);
+    return CONDITION_KINDS.filter((c) => !shown.includes(c.kind));
+  });
+  protected readonly menuOpen = signal(false);
+  /** "é o desta transação" só aparece quando a regra nasceu dele */
+  protected readonly offersThis = computed(() => this.initial().payeeOp === 'this');
+  protected readonly sentence = computed(() => {
+    const p = this.parsed();
+    if (!('rule' in p)) return '';
+    return ruleDescription(p.rule, p.payeeOfTransaction, {
+      payee: (id) => this.payees().find((x) => x.id === id)?.name ?? 'o cadastrado',
+      account: (id) => this.accounts.tracked().find((a) => a.id === id)?.name ?? '',
+      category: (id) => this.accounts.categoryLabel(id),
+    });
+  });
+
   constructor() {
     this.accounts.ensureLoaded();
+    afterNextRender(() => {
+      if (this.autofocus()) {
+        this.host.nativeElement.querySelector<HTMLElement>('.conds select, .conds input, .conds button')?.focus();
+      }
+    });
+    // o rascunho válido, para quem hospeda o card (modo embutido)
+    effect(() => {
+      if (this.mode() !== 'embedded') return;
+      const p = this.parsed();
+      this.draftChange.emit(
+        'rule' in p
+          ? { rule: p.rule, payeeOfTransaction: p.payeeOfTransaction, adopt: [...this.adopt()], aboveRuleId: this.above() }
+          : null,
+      );
+    });
     // a previa acompanha o formulario (com uma pausa curta enquanto digita)
     effect((onCleanup) => {
       const p = this.parsed();
-      this.preview.set(null);
+      this.above();
+      this.result.set(null);
       if (!('rule' in p)) {
         return;
       }
       let sub: { unsubscribe(): void } | null = null;
       const timer = setTimeout(() => {
-        sub = this.api.previewRule(p.rule).subscribe({
-          next: (result) => this.preview.set(result),
+        const custom = this.preview();
+        const request = custom
+          ? custom(p.rule, { payeeOfTransaction: p.payeeOfTransaction, aboveRuleId: this.above() })
+          : this.api.previewRule(p.rule);
+        sub = request.subscribe({
+          next: (result) => {
+            this.result.set(result);
+            // só ficam adotadas as que a regra ainda casa
+            const still = new Set([...result.manual.map((m) => m.transactionId), ...result.classified.map((c) => c.transactionId)]);
+            this.adopt.update((ids) => new Set([...ids].filter((x) => still.has(x))));
+          },
           error: (e) => this.error.set(apiMessage(e)),
         });
       }, 250);
@@ -115,6 +211,52 @@ export class RuleEditor {
   protected patch(change: Partial<RuleForm>): void {
     this.form.set({ ...this.form(), ...change });
     this.deleting.set(null);
+  }
+
+  protected addCondition(kind: ConditionKind): void {
+    this.added.update((list) => [...list, kind]);
+    this.patch(withCondition(this.form(), kind));
+    this.menuOpen.set(false);
+  }
+
+  protected removeCondition(kind: ConditionKind): void {
+    this.added.update((list) => list.filter((k) => k !== kind));
+    this.patch(withoutCondition(this.form(), kind));
+  }
+
+  protected toggleAdopt(id: number): void {
+    this.adopt.update((ids) => {
+      const next = new Set(ids);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  }
+
+  protected toggleAllClassified(): void {
+    const ids = this.result()?.classified.map((c) => c.transactionId) ?? [];
+    const all = ids.length > 0 && ids.every((id) => this.adopt().has(id));
+    this.adopt.update((current) => {
+      const next = new Set(current);
+      ids.forEach((id) => (all ? next.delete(id) : next.add(id)));
+      return next;
+    });
+  }
+
+  protected allClassifiedAdopted(): boolean {
+    const ids = this.result()?.classified.map((c) => c.transactionId) ?? [];
+    return ids.length > 0 && ids.every((id) => this.adopt().has(id));
+  }
+
+  /** Esc fecha; Ctrl+Enter (⌘+Enter no Mac) salva. */
+  protected onKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Escape') {
+      event.stopPropagation();
+      this.cancel.emit();
+    } else if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+      event.preventDefault();
+      if (this.mode() === 'embedded') this.submit.emit();
+      else this.save();
+    }
   }
 
   protected toggleChannel(channel: Channel): void {

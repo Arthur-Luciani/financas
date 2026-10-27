@@ -21,7 +21,8 @@ import { Skeleton } from '../shared/ui/skeleton';
 import { Tip } from '../shared/ui/tip';
 import { CategoryPicker } from './category-picker';
 import * as rules from './correction';
-import { AMOUNT_OPS, AmountOp, DESCRIPTION_OPS, Draft, MAX_TITLE_LENGTH, PAYEE_OPS, SavePlan, Subject } from './correction';
+import { AMOUNT_OPS, AmountOp, DESCRIPTION_OPS, MAX_TITLE_LENGTH, PAYEE_OPS, normalize } from '../rule/rule-form';
+import { Draft, SavePlan, Subject } from './correction';
 import { saveNotice } from './learned';
 import { formatPayload } from './source-record';
 
@@ -181,7 +182,7 @@ export class TransactionDrawer {
   /** Por que não se classifica aqui (juntada, abertura); null se se classifica. */
   protected readonly fixed = computed(() => this.with((s) => rules.fixedReason(s), null));
   protected readonly joined = computed(() => this.allFacts().length > 1);
-  protected readonly hasCounterparty = computed(() => this.with((s) => rules.normalize(rules.reportedName(s)) !== '', false));
+  protected readonly hasCounterparty = computed(() => this.with((s) => normalize(rules.reportedName(s)) !== '', false));
   protected readonly reportedName = computed(() => this.with((s) => rules.reportedName(s), null));
   protected readonly payeeName = computed(() => this.with((s) => rules.payeeName(s), ''));
 
@@ -287,7 +288,7 @@ export class TransactionDrawer {
           this.draft.set(rules.startDraft(s));
           if (given) {
             this.applySuggestion(given);
-          } else if (rules.normalize(rules.reportedName(s)) && !rules.fixedReason(s) && transaction.source !== 'RULE') {
+          } else if (normalize(rules.reportedName(s)) && !rules.fixedReason(s) && transaction.source !== 'RULE') {
             subs.add(this.classification.ruleSuggestions(id).subscribe((found) => this.suggestions.set(found)));
           }
           subs.add(this.loadRecords(s));

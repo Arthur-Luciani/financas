@@ -1,6 +1,7 @@
 import { Correction, CorrectionRule, Entry, Resolution, Rule, TextOp, Transaction } from '../api/types';
-import { CHANNEL_LABELS, counterAccountId, facts, isJoined, isOpening } from '../ledger/transactions';
+import { counterAccountId, facts, isJoined, isOpening } from '../ledger/transactions';
 import { formatBrl, formatMoneyRaw, parseMoney } from '../shared/format';
+import { AmountOp, DescriptionOp, MIN_PARTIAL_LENGTH, PayeeOp, normalize } from '../rule/rule-form';
 
 /**
  * As regras da sidebar de correção, sem Angular: o rascunho inicial, a condição digitada, o que
@@ -17,18 +18,6 @@ export interface Subject {
   /** abrir já em "Sempre para" ("Definir uma regra…" da revisão), se a transação aceita regra */
   asRule?: boolean;
 }
-
-/** A condição de valor da regra: nenhuma, igual, entre, até ou a partir de. */
-export type AmountOp = 'none' | 'eq' | 'between' | 'max' | 'min';
-
-/**
- * A condição de favorecido: "é" o favorecido desta transação (todos os nomes e documentos dele),
- * o nome informado "contém"/"começa com" um texto, ou qualquer favorecido.
- */
-export type PayeeOp = 'payee' | 'CONTAINS' | 'STARTS_WITH' | 'any';
-
-/** A condição de descrição: nenhuma, "é" ou "contém". */
-export type DescriptionOp = 'none' | 'IS' | 'CONTAINS';
 
 export interface Draft {
   /** o que está no campo Nome (começa com o nome atual) */
@@ -63,41 +52,6 @@ export interface Draft {
 
 /** A condição da sidebar: a regra da correção e se o favorecido é "o desta transação" (vai à parte no pedido). */
 export type Condition = CorrectionRule & { payeeOfTransaction: boolean };
-
-export const AMOUNT_OPS: { op: AmountOp; label: string }[] = [
-  { op: 'eq', label: 'é igual a' },
-  { op: 'between', label: 'entre' },
-  { op: 'max', label: 'até' },
-  { op: 'min', label: 'a partir de' },
-];
-
-export const PAYEE_OPS: { op: PayeeOp; label: string }[] = [
-  { op: 'payee', label: 'é' },
-  { op: 'CONTAINS', label: 'contém' },
-  { op: 'STARTS_WITH', label: 'começa com' },
-  { op: 'any', label: 'qualquer um' },
-];
-
-export const DESCRIPTION_OPS: { op: DescriptionOp; label: string }[] = [
-  { op: 'IS', label: 'é' },
-  { op: 'CONTAINS', label: 'contém' },
-];
-
-/** "contém" com menos letras pegaria quase tudo (o mesmo limite do back). */
-export const MIN_PARTIAL_LENGTH = 3;
-
-/** Tamanho máximo do nome (igual ao back). */
-export const MAX_TITLE_LENGTH = 60;
-
-/** A forma com que as regras comparam texto: maiúsculas, sem acento, sem pontuação. */
-export function normalize(text: string | null | undefined): string {
-  return (text ?? '')
-    .normalize('NFD')
-    .replace(/\p{M}+/gu, '')
-    .toUpperCase()
-    .replace(/[^A-Z0-9]+/g, ' ')
-    .trim();
-}
 
 function textMatches(op: TextOp, text: string, value: string | null): boolean {
   const key = normalize(value);
@@ -633,44 +587,4 @@ export function effectText(
   return preview.matchCount === 1
     ? 'Nada muda: a transação que ela pega já está assim'
     : `Nada muda: as ${preview.matchCount} que ela pega já estão assim`;
-}
-
-/** As condições de uma regra (a da sidebar ou uma gravada), sem o favorecido. */
-export type RuleConditions = Pick<
-  CorrectionRule,
-  'counterpartyOp' | 'counterpartyText' | 'descriptionOp' | 'descriptionText' | 'channels' | 'amountMin' | 'amountMax' | 'dayMin' | 'dayMax'
->;
-
-/** A condição em prosa, uma parte por condição: "de R$ 55,00", "nome contém AURORA", "Pix", "dia 1 a 10". */
-export function conditionParts(c: RuleConditions): string[] {
-  const parts: string[] = [];
-  if (c.counterpartyOp) {
-    const op = c.counterpartyOp === 'IS' ? 'é' : c.counterpartyOp === 'CONTAINS' ? 'contém' : 'começa com';
-    parts.push(`nome ${op} ${c.counterpartyText}`);
-  }
-  if (c.amountMin !== null && c.amountMax !== null) {
-    parts.push(c.amountMin === c.amountMax ? `de ${formatBrl(c.amountMin)}` : `de ${formatBrl(c.amountMin)} a ${formatBrl(c.amountMax)}`);
-  } else if (c.amountMin !== null) {
-    parts.push(`a partir de ${formatBrl(c.amountMin)}`);
-  } else if (c.amountMax !== null) {
-    parts.push(`até ${formatBrl(c.amountMax)}`);
-  }
-  if (c.descriptionOp) {
-    parts.push(c.descriptionOp === 'IS' ? `com ${c.descriptionText}` : `descrição contém ${c.descriptionText}`);
-  }
-  if (c.channels && c.channels.length > 0) {
-    parts.push(c.channels.map((k) => CHANNEL_LABELS[k]).join('/'));
-  }
-  if (c.dayMin !== null && c.dayMax !== null) {
-    parts.push(c.dayMin === c.dayMax ? `dia ${c.dayMin}` : `dia ${c.dayMin} a ${c.dayMax}`);
-  }
-  return parts;
-}
-
-/**
- * A condição em prosa, numa linha: "de R$ 55,00", "nome contém AURORA · de R$ 3.500,00 a
- * R$ 4.500,00", "com PIX ENVIADO · Pix · dia 1 a 10".
- */
-export function describeCondition(c: RuleConditions): string {
-  return conditionParts(c).join(' · ');
 }
