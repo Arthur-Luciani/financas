@@ -244,14 +244,14 @@ momentos: o **preparar** (o contrato), o **destravar** (quando a sessão para) e
 - **Issue pequena** (uma etapa) passa pelo mesmo fluxo, sem plano e sem entrega: o PR vai direto para a
   `main`, e o merge é do usuário.
 
-**Em implantação** ([#299](https://github.com/Arthur-Luciani/financas/issues/299), [plano](fluxo-autonomo.md)): o
-formato do contrato, o verificador (item 6), este texto, o `piloto.yml` (a orquestração, em
+**Estado** ([#299](https://github.com/Arthur-Luciani/financas/issues/299), [plano](fluxo-autonomo.md)): o formato do
+contrato, o verificador (item 6), este texto, o `piloto.yml` (a orquestração, em
 [`docs/operacao.md`](../operacao.md#o-piloto)), o subagente `conferir-contrato` (`.claude/agents/`) e as skills
-`preparar` e `etapa` (`.claude/skills/`) já existem; a skill `madrugada` saiu. A configuração fora do repositório
-(milestone **Piloto**, tarefa agendada "etapa" com o gatilho de API e os três segredos) está feita e o gatilho foi
-provado (o disparo e o PR final com o CI), e o ensaio na #293 (etapa 7) andou o fluxo do preparar ao PR final, com o squash do
-`GITHUB_TOKEN` sem efeito em cascata provado; o vigia segue como a cobertura do que a sessão deixar (Handoff da etapa 7 do plano). Falta o `conferir-desenho` (etapa 8): até ele
-existir, etapa de tela para no `### Desenho` e anda à mão (`/longa`).
+`preparar` e `etapa` (`.claude/skills/`) existem; a skill `madrugada` saiu e o milestone Madrugada foi fechado. A
+configuração fora do repositório (milestone **Piloto**, tarefa agendada "etapa" com o gatilho de API e os três segredos)
+está feita, e o ensaio na #293 andou o fluxo do preparar ao PR final (Handoff da etapa 7 do plano). O backlog foi revisto:
+issue grande sem plano espera o `preparar`, e ideia não entra no Piloto. Falta o `conferir-desenho` (etapa 8, na #295):
+até ele existir, etapa de tela para no `### Desenho` e anda à mão (`/longa`).
 A tarefa agendada da madrugada está desativada, não apagada, e aponta para uma skill que não existe mais: apague-a no
 claude.ai quando quiser.
 
