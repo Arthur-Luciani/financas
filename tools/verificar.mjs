@@ -291,7 +291,7 @@ export function verificarPr({ titulo = '', corpo = '', branch = '', base = '' },
     achados.push(achado('pr/issue', 'PR', 0, 'o corpo do PR não diz de que issue veio: "Closes #N" (ou "Refs #N" se só avança parte dela)'));
   }
   if (branch && !PREFIXOS_BRANCH.some((p) => branch.startsWith(p))) {
-    achados.push(achado('pr/branch', 'PR', 0, `branch "${branch}" sem o prefixo do tipo (${PREFIXOS_BRANCH.join(', ')})`));
+    achados.push(achado('pr/branch', 'PR', 0, `branch "${branch}" sem o prefixo do tipo (${PREFIXOS_BRANCH.join(', ')}); na nuvem, crie a branch do tipo a partir da ccr- e suba essa`));
   }
   if (conferirCorpo && base) achados.push(...verificarEntrega({ corpo, branch, base }));
   return achados;
