@@ -126,19 +126,6 @@ describe('sidebar de correção (tela)', () => {
     expect(button('Nada mudou').disabled).toBe(true);
   });
 
-  it('"Definir uma regra…" da revisão abre já em "Sempre para", pronta para a condição', async () => {
-    const store = TestBed.inject(TransactionDrawerStore);
-    store.close();
-    await render();
-    store.open(2, [], null, true);
-    await render();
-
-    expect(button('Sempre para Pessoa Exemplo').classList).toContain('on');
-    expect(button('+ Valor')).toBeTruthy();
-    // abrir em "Sempre para" não é uma mudança: nada a salvar até escolher
-    expect(button('Nada mudou').disabled).toBe(true);
-  });
-
   it('"Só esta" com categoria: a correção só desta', async () => {
     await pickMercado();
     const save = el.querySelector<HTMLButtonElement>('.actions .btn')!;

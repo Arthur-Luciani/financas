@@ -297,10 +297,12 @@
           <input type="checkbox" [checked]="f.extraordinary" (change)="patch({ extraordinary: $any($event.target).checked })" />
           Marca como fora da rotina
         </label>
+        @if (mode() === 'standalone') {
         <label class="inline-check">
           <input type="checkbox" [checked]="f.enabled" (change)="patch({ enabled: $any($event.target).checked })" />
           Ligada
         </label>
+        }
       </div>
     </div>
   </div>
@@ -389,18 +391,16 @@
     <button class="btn btn-small btn-accent" [disabled]="busy()" (click)="confirmDelete()">Excluir</button>
     <button class="link-btn" (click)="deleting.set(null)">Manter</button>
   </div>
-  }
-
+  } @if (mode() === 'standalone') {
   <div class="actions">
-    @if (mode() === 'standalone') {
     <button class="btn btn-small" [disabled]="!!formError() || busy()" (click)="save()">
       {{ entry() ? 'Salvar regra' : 'Criar regra' }}
     </button>
-    }
     <button class="link-btn" (click)="cancel.emit()">Cancelar</button>
-    @if (mode() === 'standalone' && entry() && !deleting()) {
+    @if (entry() && !deleting()) {
     <button class="link-btn muted danger push" [disabled]="busy()" (click)="askDelete()">Excluir…</button>
     }
   </div>
+  }
 </div>
 }

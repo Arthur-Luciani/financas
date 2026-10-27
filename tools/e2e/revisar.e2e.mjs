@@ -191,3 +191,46 @@ jornada('escolher pelo palpite, que vem de para onde foram as do favorecido', as
     await api(`/history/${antes.batchId}/undo`, { metodo: 'POST' });
   }
 });
+
+jornada('definir uma regra com R na revisão: o diálogo grava uma correção só e o desfazer volta', async ({ page }) => {
+  const periodo = (await api('/overview')).toReview[0].period;
+  const fila = (await api(`/review?month=${periodo}`)).pending;
+
+  await abrir(page, `/revisar/${periodo}`);
+  await page.locator('.current').waitFor();
+  await page.keyboard.press('r');
+  const dialogo = page.getByRole('dialog');
+  await dialogo.waitFor();
+  assert.ok(texto(await dialogo.locator('.origin').innerText()).length > 0, 'o diálogo mostra a transação de origem');
+  assert.ok((await dialogo.locator('.bank').count()) > 0, 'e o que veio do banco');
+  assert.ok(
+    await dialogo.evaluate((el) => el.contains(document.activeElement) && document.activeElement !== el),
+    'o foco vai à primeira condição',
+  );
+
+  // com o diálogo aberto, os atalhos da fila não respondem
+  await page.keyboard.press('s');
+  assert.equal((await api(`/review?month=${periodo}`)).pending.length, fila.length);
+
+  // a categoria pelo card, e a regra grava numa correção só
+  await dialogo.locator('app-category-picker .field').click();
+  // a prévia com a categoria prova que o card já devolveu o rascunho novo antes do Ctrl+Enter
+  const previa = page.waitForResponse(
+    (r) => /\/api\/transactions\/\d+\/correction\/preview$/.test(r.url()) && JSON.parse(r.request().postData()).accountId,
+  );
+  await page.locator('.pop .row', { hasText: 'Fatura do cartão' }).click();
+  await previa;
+  await page.waitForFunction(() => ![...document.querySelectorAll('[role="dialog"] button')].find((b) => /Criar regra/.test(b.textContent))?.disabled);
+  const resposta = page.waitForResponse((r) => r.request().method() === 'POST' && /\/api\/transactions\/\d+\/correction$/.test(r.url()));
+  await page.keyboard.press('Control+Enter');
+  const enviada = await resposta;
+  const alvo = Number(enviada.url().match(/transactions\/(\d+)\//)[1]);
+  const corpo = JSON.parse(enviada.request().postData());
+  assert.equal(corpo.scope, 'RULE');
+
+  assert.ok(corpo.accountId, 'a categoria escolhida no card vai na correção');
+  await dialogo.waitFor({ state: 'detached' });
+  await page.locator('.toast').getByRole('button', { name: /Desfazer/ }).click();
+  await page.waitForResponse((r) => r.url().includes('/undo'));
+  assert.ok((await api(`/transactions/${alvo}`)).pending, 'o desfazer devolve à fila');
+});

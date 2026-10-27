@@ -270,6 +270,17 @@ sidebar da transação.
 
 ### Handoff
 
+**Etapa 4 feita (PR de etapa, `Refs #295`).**
+
+- **Feito:** `rule/rule-dialog.ts` (`app-rule-dialog`, `RuleDialogStore`, `seedOf`, `correctionOf`): o card no modo embutido dentro de um diálogo modal (véu, até 600px, Tab preso, Esc fecha e devolve o foco, Ctrl+Enter salva), com a transação de origem, "Do banco" (descrição e conta do fato), a prévia pelo `previewCorrection` da transação e Salvar com `correct` de escopo `RULE` (a regra só com as condições; nome, categoria e fora da rotina à parte; `payeeOfTransaction`, `adopt`, `aboveRuleId`). No celular (≤760px) ocupa a tela, com ‹, Salvar e Cancelar fixos embaixo e o card com `touch`. A revisão abre o diálogo em "Criar regra" (semente da sugestão) e em R / "Definir uma regra…" (semente da transação: favorecido, valor e meio dela, no sentido dela, e a categoria do primeiro palpite); com ele aberto, os atalhos da fila não respondem; salvar recarrega a fila e o aviso oferece o desfazer. Saíram `suggestion`/`asRule` do `TransactionDrawerStore` e do `Subject`. No card embutido, saíram o rodapé (Cancelar) e o "Ligada" (o diálogo tem os botões, e a correção não leva `enabled`).
+- **Decisões:** a semente da transação parte do favorecido cadastrado (`payee`) ou do "desta transação" (`this`); sem nome de contraparte, `any`. O sentido vem da transação (o seletor de categoria precisa dele). Se a transação já segue uma regra, o diálogo abre nela (a correção a edita), com o título "Regra que esta transação segue". A sugestão de favorecido (`PAYEE`) vira regra `RULE` com o favorecido e a categoria dela: não grava outra coisa que o `PAYEE` gravaria (o "Parar se" não disparou). O desfazer é o do `UndoService` (o aviso), o mesmo que a sidebar usava; o Z da revisão também o desfaz (o lote entra no histórico dela), e o aviso oferece o mesmo desfazer.
+- **Pegadinhas:** o `onKey` da revisão consulta o `RuleDialogStore`, não mais o da sidebar. O Ctrl+Enter do card só trata o que é dele (`preventDefault`); o diálogo ignora o evento já tratado, para não salvar duas vezes.
+- **Pendências:**
+  - a sidebar ainda tem o "Sempre para" e o bloco de regra, e as sugestões dela aplicam no rascunho → #295 etapa 5.
+  - o diálogo não foca o botão de origem se ele saiu da tela (a sugestão some ao salvar) → descartada (o foco cai no corpo, como na sidebar de hoje).
+- **Achados do `/code-review`:** corrigidos aqui o fechar durante a gravação (a resposta fecharia o diálogo de outra transação), o listener do `matchMedia` sem remover e o cabeçalho de origem sem nome. Ficaram: o Z e o "Desfazer" do aviso apontam para o mesmo lote, e o segundo mostra a mensagem do back de lote já desfeito → descartada (sem perda de dado; o Z da revisão é pedido pelo contrato e o aviso é o desfazer de toda tela); o card não tenta de novo se uma leitura falha → descartada (fechar e abrir de novo basta; igual à sidebar); o valor exato como semente do R → descartada (é o contrato e o ADR-0038, e a pessoa vê e muda a condição antes de salvar); as sugestões da sidebar com caminho próprio → #295 etapa 5.
+- **Verificado:** `npm test` (449), `lint`, `format:check`, `node tools/e2e/rodar.mjs` (28 jornadas, a nova de R incluída) e `node tools/verificar.mjs` verdes; o back não mudou nesta etapa.
+
 ## 5. A sidebar da transação sem "Sempre para"
 
 **Revisar:** não — o usuário revisa a entrega inteira no PR final, pelos prints de cada etapa (decidido no preparar).
