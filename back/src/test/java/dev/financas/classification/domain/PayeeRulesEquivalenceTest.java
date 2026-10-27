@@ -21,6 +21,7 @@ import dev.financas.classification.domain.payee.Payee;
 import dev.financas.classification.domain.payee.PayeeIdentifier;
 import dev.financas.classification.domain.payee.Payees;
 import dev.financas.classification.domain.rule.Direction;
+import dev.financas.classification.domain.rule.PayeeRules;
 import dev.financas.classification.domain.rule.Rule;
 import dev.financas.classification.domain.rule.TextMatch;
 import dev.financas.ledger.domain.account.Account;
@@ -33,8 +34,9 @@ import dev.financas.ledger.domain.transaction.Transaction;
 
 /**
  * Mesmo resultado antes e depois de a categoria padrão e o "sou eu" virarem regras (ADR-0036, item 10): a
- * conta e o fora da rotina que o {@link Classifier} dá são os do classificador de antes (reescrito aqui como
- * referência), com a ordem antiga das regras. Fora disso só as diferenças deliberadas, listadas na própria
+ * conta e o fora da rotina que o {@link Classifier} dá com as regras que a migração cria são os do classificador
+ * de antes (o favorecido de antes e o classificador, reescritos aqui como referência: o {@code Payee} não
+ * guarda mais nada disso), com a ordem antiga das regras. Fora disso só as diferenças deliberadas, listadas na própria
  * propriedade:
  *
  * <ul>
@@ -60,12 +62,20 @@ class PayeeRulesEquivalenceTest {
 	record Tx(int account, long cents, Channel channel, int name) {
 	}
 
-	record Setup(List<Payee> payees, List<Rule> rules) {
+	/** O favorecido do modelo de antes: a categoria padrão (ou a conta do "sou eu") e a marca "sou eu". */
+	record Old(Payee payee, Long defaultAccountId, boolean self) {
+	}
+
+	record Setup(List<Old> olds, List<Rule> rules) {
+
+		List<Payee> payees() {
+			return olds.stream().map(Old::payee).toList();
+		}
 	}
 
 	@Provide
 	Arbitrary<Setup> setups() {
-		Arbitrary<List<Payee>> payees = Arbitraries.integers()
+		Arbitrary<List<Old>> payees = Arbitraries.integers()
 			.between(0, 4)
 			.list()
 			.ofSize(3)
@@ -88,18 +98,21 @@ class PayeeRulesEquivalenceTest {
 	}
 
 	/** 0 nada, 1 categoria padrão, 2 "sou eu" sem conta, 3 "sou eu" com conta, 4 conta sua como padrão. */
-	private static List<Payee> payeesOf(List<Integer> kinds, List<Integer> targets) {
-		List<Payee> payees = new ArrayList<>();
+	private static List<Old> payeesOf(List<Integer> kinds, List<Integer> targets) {
+		List<Old> payees = new ArrayList<>();
 		for (int i = 0; i < 3; i++) {
 			Payee base = new Payee(i + 1L, Set.of(PayeeIdentifier.name(NAMES.get(i).toUpperCase(java.util.Locale.ROOT))),
-					null, null, false);
+					null);
 			Account target = targets.get(i) < 0 ? null : TARGETS.get(targets.get(i));
-			Payee payee = switch (kinds.get(i)) {
-				case 1 -> target == null || target.klass() == AccountClass.ASSET ? base : base.withDefaultAccount(target);
-				case 2 -> base.markSelf(null);
-				case 3 -> target != null && target.klass() == AccountClass.ASSET ? base.markSelf(target) : base.markSelf(null);
-				case 4 -> target != null && target.klass() == AccountClass.ASSET ? base.withDefaultAccount(target) : base;
-				default -> base;
+			Old payee = switch (kinds.get(i)) {
+				case 1 -> target == null || target.klass() == AccountClass.ASSET ? new Old(base, null, false)
+						: new Old(base, target.id(), false);
+				case 2 -> new Old(base, null, true);
+				case 3 -> target != null && target.klass() == AccountClass.ASSET ? new Old(base, target.id(), true)
+						: new Old(base, null, true);
+				case 4 -> target != null && target.klass() == AccountClass.ASSET ? new Old(base, target.id(), false)
+						: new Old(base, null, false);
+				default -> new Old(base, null, false);
 			};
 			payees.add(payee);
 		}
@@ -138,7 +151,7 @@ class PayeeRulesEquivalenceTest {
 	}
 
 	/** O classificador de antes: a categoria padrão e o "sou eu" lidos do favorecido, a ordem pela prioridade. */
-	private static Optional<Decision> before(Classifier userRules, Transaction tx, Payee payee) {
+	private static Optional<Decision> before(Classifier userRules, Transaction tx, Old payee) {
 		Entry fact = Classifier.theFact(tx).orElseThrow();
 		List<Rule> matching = userRules.matching(tx)
 			.stream()
@@ -178,14 +191,38 @@ class PayeeRulesEquivalenceTest {
 		return Optional.empty();
 	}
 
+	/** As regras que a migração V9 (e, antes da etapa 4, o {@code sync}) dava ao favorecido: abaixo das que vieram. */
+	private static List<Rule> wanted(Setup setup) {
+		List<Rule> all = new ArrayList<>(setup.rules());
+		for (Old old : setup.olds()) {
+			long id = old.payee().id();
+			List<Rule> created = new ArrayList<>();
+			if (old.self()) {
+				long own = old.defaultAccountId() == null ? PLANO.proprias.id() : old.defaultAccountId();
+				created.add(PayeeRules.rule(id, Direction.OUT, own));
+				created.add(PayeeRules.rule(id, Direction.IN, own));
+			}
+			else if (old.defaultAccountId() != null) {
+				created.add(PayeeRules.rule(id, null, old.defaultAccountId()));
+			}
+			for (Rule rule : created) {
+				int priority = all.stream().mapToInt(Rule::priority).max().orElse(0) + 1;
+				all.add(rule.withId(CadastroComRegras.PRIMEIRO_ID + all.size()).withPriority(priority));
+			}
+		}
+		return all;
+	}
+
 	@Property
 	void theRulesDecideWhatTheDefaultAndSelfDecidedBefore(@ForAll("setups") Setup setup,
 			@ForAll("transactions") List<Tx> txs) {
 		Classifier userRules = Classifier.of(new Payees(setup.payees()), setup.rules(), PLANO.contas());
-		Classifier now = CadastroComRegras.classifier(PLANO, setup.payees(), setup.rules());
+		Classifier now = CadastroComRegras.classifier(PLANO, setup.payees(), wanted(setup));
 		for (Tx spec : txs) {
 			Transaction tx = build(spec);
-			Payee payee = userRules.payeeOf(tx).orElse(null);
+			Old payee = userRules.payeeOf(tx)
+				.flatMap(found -> setup.olds().stream().filter(old -> old.payee().id().equals(found.id())).findFirst())
+				.orElse(null);
 			Optional<Decision> old = before(userRules, tx, payee);
 			Optional<Decision> decided = now.decide(tx);
 			boolean selfInflow = payee != null && payee.self() && Direction.of(Classifier.theFact(tx).orElseThrow()) == Direction.IN;

@@ -46,22 +46,22 @@ class PayeeController {
 	}
 
 	/**
-	 * @param defaultAccountId em "sou eu", a conta sua das saídas (nula = "Contas próprias não acompanhadas")
+	 * @param defaultAccountId a conta mostrada: a da regra dele sem direção ou, sem ela, a das duas de direção
+	 *                         quando é a mesma (ADR-0036); nula se não tem
 	 * @param createdAt quando foi cadastrado; nulo se antes das datas (ADR-0033, item 3)
 	 * @param updatedAt quando o que ele decide mudou pela última vez; nulo se nunca, depois das datas
 	 */
-	record PayeeView(long id, String name, @Nullable String nickname, @Nullable Long defaultAccountId, boolean self,
+	record PayeeView(long id, String name, @Nullable String nickname, @Nullable Long defaultAccountId,
 			List<PayeeIdentifier> identifiers, @Nullable Instant createdAt, @Nullable Instant updatedAt) {
 
-		static PayeeView of(Payee p) {
-			return new PayeeView(p.id(), p.label(), p.nickname(), p.defaultAccountId(), p.self(),
-					List.copyOf(p.identifiers()), p.stamp() == null ? null : p.stamp().createdAt(),
-					p.stamp() == null ? null : p.stamp().updatedAt());
+		static PayeeView of(Payee p, @Nullable Long defaultAccountId, @Nullable Instant updatedAt) {
+			return new PayeeView(p.id(), p.label(), p.nickname(), defaultAccountId, List.copyOf(p.identifiers()),
+					p.stamp() == null ? null : p.stamp().createdAt(), updatedAt);
 		}
 	}
 
 	/** @param id nulo = nome visto ainda sem cadastro */
-	record PayeeEntry(@Nullable Long id, String name, @Nullable String nickname, @Nullable Long defaultAccountId, boolean self,
+	record PayeeEntry(@Nullable Long id, String name, @Nullable String nickname, @Nullable Long defaultAccountId,
 			List<PayeeIdentifier> identifiers, int transactionCount, BigDecimal total, @Nullable LocalDate lastDate,
 			List<ListPayeesUseCase.MergeSuggestion> mergeSuggestions, List<Long> ruleIds, List<Long> factAccountIds,
 			@Nullable Instant createdAt, @Nullable Instant updatedAt) {
@@ -69,8 +69,8 @@ class PayeeController {
 
 	record PayeeChange(PayeeView payee, @Nullable Long batchId) {
 
-		static PayeeChange of(Recorded<Payee> recorded) {
-			return new PayeeChange(PayeeView.of(recorded.value()), recorded.batchId());
+		static PayeeChange of(Recorded<Payee> recorded, @Nullable Long defaultAccountId, @Nullable Instant updatedAt) {
+			return new PayeeChange(PayeeView.of(recorded.value(), defaultAccountId, updatedAt), recorded.batchId());
 		}
 	}
 
@@ -78,7 +78,7 @@ class PayeeController {
 	record CreateRequest(@Nullable Long transactionId, @Nullable String name) {
 	}
 
-	record UpdateRequest(@Nullable String nickname, @Nullable Long defaultAccountId, @Nullable Boolean self) {
+	record UpdateRequest(@Nullable String nickname, @Nullable Long defaultAccountId) {
 	}
 
 	/** Juntar outro favorecido ({@code otherId}) ou um nome sem cadastro ({@code name}). */
@@ -88,11 +88,16 @@ class PayeeController {
 	record SeparateRequest(PayeeIdentifier.@Nullable Kind kind, @Nullable String value) {
 	}
 
+	private PayeeChange changed(Recorded<Payee> recorded) {
+		return PayeeChange.of(recorded, editPayees.shownAccount(recorded.value()),
+				editPayees.updatedAt(recorded.value()));
+	}
+
 	@GetMapping
 	List<PayeeEntry> list() {
 		return listPayees.execute()
 			.stream()
-			.map(e -> new PayeeEntry(e.id(), e.name(), e.nickname(), e.defaultAccountId(), e.self(),
+			.map(e -> new PayeeEntry(e.id(), e.name(), e.nickname(), e.defaultAccountId(),
 					e.identifiers(), e.transactionCount(), e.total(), e.lastDate(), e.mergeSuggestions(), e.ruleIds(),
 					e.factAccountIds(), e.createdAt(), e.updatedAt()))
 			.toList();
@@ -117,29 +122,28 @@ class PayeeController {
 	@PostMapping
 	PayeeChange create(@RequestBody CreateRequest request) {
 		if (request.transactionId() != null) {
-			return PayeeChange.of(editPayees.createFor(request.transactionId()));
+			return changed(editPayees.createFor(request.transactionId()));
 		}
 		if (request.name() == null) {
 			throw new IllegalArgumentException("Informe a transação ou o nome");
 		}
-		return PayeeChange.of(editPayees.createForName(request.name()));
+		return changed(editPayees.createForName(request.name()));
 	}
 
 	@PutMapping("/{id}")
 	PayeeChange update(@PathVariable long id, @RequestBody UpdateRequest request) {
-		return PayeeChange.of(editPayees.update(id, new EditPayeesUseCase.Changes(request.nickname(),
-				request.defaultAccountId(), Boolean.TRUE.equals(request.self()))));
+		return changed(editPayees.update(id, new EditPayeesUseCase.Changes(request.nickname(), request.defaultAccountId())));
 	}
 
 	@PostMapping("/{id}/merge")
 	PayeeChange merge(@PathVariable long id, @RequestBody MergeRequest request) {
 		if (request.otherId() != null) {
-			return PayeeChange.of(editPayees.merge(id, request.otherId()));
+			return changed(editPayees.merge(id, request.otherId()));
 		}
 		if (request.name() == null) {
 			throw new IllegalArgumentException("Informe o favorecido ou o nome a juntar");
 		}
-		return PayeeChange.of(editPayees.addName(id, request.name()));
+		return changed(editPayees.addName(id, request.name()));
 	}
 
 	@PostMapping("/{id}/separate")
@@ -147,7 +151,7 @@ class PayeeController {
 		if (request.kind() == null || request.value() == null) {
 			throw new IllegalArgumentException("Informe o identificador a separar");
 		}
-		return PayeeChange.of(editPayees.separate(id, new PayeeIdentifier(request.kind(), request.value())));
+		return changed(editPayees.separate(id, new PayeeIdentifier(request.kind(), request.value())));
 	}
 
 	@GetMapping("/{id}/history")

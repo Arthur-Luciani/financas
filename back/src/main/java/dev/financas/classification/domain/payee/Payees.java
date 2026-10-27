@@ -65,7 +65,7 @@ public final class Payees {
 		// nenhum identificador dela tem dono: o rascunho fica com todos
 		List<PayeeIdentifier> identifiers = PayeeIdentifier.of(reported);
 		return identifiers.isEmpty() ? Optional.empty()
-				: Optional.of(new Payee(null, new TreeSet<>(identifiers), null, null, false));
+				: Optional.of(new Payee(null, new TreeSet<>(identifiers), null, null));
 	}
 
 	/** O favorecido que tem o identificador. */

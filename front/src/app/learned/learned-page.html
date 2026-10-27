@@ -106,9 +106,9 @@
               />
             </label>
             <label class="field">
-              <span class="section-title">Categoria padrão</span>
+              <span class="section-title">Sempre para</span>
               <select class="select" [value]="d.accountId" (change)="patch({ accountId: $any($event.target).value })">
-                <option value="">Sem categoria padrão</option>
+                <option value="">Sem "Sempre para"</option>
                 <optgroup label="Despesas">
                   @for (n of accounts.options().expenses; track n.account.id) {
                   <option [value]="'' + n.account.id" [selected]="d.accountId === '' + n.account.id">{{ n.account.name }}</option>
@@ -135,14 +135,6 @@
           @if (stamp(e); as st) {
           <div class="payee-stamp hint">{{ st }}</div>
           }
-          <label class="self">
-            <input type="checkbox" [checked]="d.self" (change)="patch({ self: $any($event.target).checked })" />
-            <span>
-              <strong>Sou eu</strong>
-              <span class="hint">É você: o que sai para ele é transferência para uma conta sua, fora do gasto.</span>
-            </span>
-          </label>
-
           <div class="aliases">
             <div class="section-title">Como aparece no banco</div>
             @for (i of e.identifiers; track i.kind + i.value) {

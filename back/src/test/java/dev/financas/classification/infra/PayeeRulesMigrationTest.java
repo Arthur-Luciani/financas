@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Path;
 import java.sql.SQLException;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -16,16 +15,15 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.sqlite.SQLiteConfig;
 import org.sqlite.SQLiteDataSource;
 
-import dev.financas.classification.domain.payee.Payee;
+import dev.financas.classification.domain.rule.Direction;
 import dev.financas.classification.domain.rule.PayeeRules;
-import dev.financas.classification.domain.rule.PayeeRules.Kind;
 import dev.financas.classification.domain.rule.Rule;
 import dev.financas.classification.infra.payee.JdbcPayeeRepository;
 import dev.financas.classification.infra.rule.JdbcRuleRepository;
 
 /**
  * A V9 (ADR-0036, itens 2, 3 e 7): a categoria padrão e o "sou eu" dos favorecidos de um banco já usado viram
- * as mesmas regras que o {@link PayeeRules} pede, abaixo das que existiam e com as datas do favorecido.
+ * as regras que o {@link PayeeRules} reconhece como do favorecido, abaixo das que existiam e com as datas do favorecido.
  */
 class PayeeRulesMigrationTest {
 
@@ -99,11 +97,12 @@ class PayeeRulesMigrationTest {
 		List<Rule> created = all.stream().filter(rule -> rule.priority() > 7).toList();
 		assertThat(created).extracting(Rule::priority).containsExactly(8, 9, 10, 11, 12);
 
-		List<Rule> expected = new ArrayList<>();
-		for (Payee payee : payees.findAll()) {
-			PayeeRules.wanted(payee, proprias)
-				.forEach((kind, accountId) -> expected.add(PayeeRules.rule(payee.id(), kind, accountId)));
-		}
+		// o que a V9 pede, escrito aqui porque o Payee não guarda mais a conta padrão nem o "sou eu"
+		List<Rule> expected = List.of(PayeeRules.rule(comPadrao, null, mercado),
+				PayeeRules.rule(souEu, Direction.OUT, proprias), PayeeRules.rule(souEu, Direction.IN, proprias),
+				PayeeRules.rule(souEuComConta, Direction.OUT, poupanca),
+				PayeeRules.rule(souEuComConta, Direction.IN, poupanca));
+		assertThat(payees.findAll()).hasSize(5);
 		assertThat(created).hasSameSizeAs(expected);
 		for (Rule rule : expected) {
 			assertThat(created).anySatisfy(found -> assertThat(found.decidesTheSameAs(rule)).isTrue());
@@ -111,8 +110,9 @@ class PayeeRulesMigrationTest {
 		assertThat(created).extracting(rule -> rule.when().payeeId())
 			.containsExactly(comPadrao, souEu, souEu, souEuComConta, souEuComConta);
 		assertThat(created).noneMatch(rule -> rule.when().payeeId().equals(semNada));
-		assertThat(created).extracting(rule -> PayeeRules.kindOf(rule, rule.when().payeeId()).orElseThrow())
-			.containsExactly(Kind.DEFAULT, Kind.SELF_OUT, Kind.SELF_IN, Kind.SELF_OUT, Kind.SELF_IN);
+		assertThat(created).allSatisfy(rule -> assertThat(PayeeRules.isOf(rule, rule.when().payeeId())).isTrue());
+		assertThat(created).extracting(rule -> rule.when().direction())
+			.containsExactly(null, Direction.OUT, Direction.IN, Direction.OUT, Direction.IN);
 		assertThat(created).extracting(rule -> rule.then().counterAccountId())
 			.containsExactly(mercado, proprias, proprias, poupanca, poupanca);
 	}

@@ -2,34 +2,22 @@ package dev.financas.classification.domain.payee;
 
 import java.util.Collections;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
 import java.util.SortedSet;
 import java.util.TreeSet;
 
 import dev.financas.classification.domain.Stamp;
-import dev.financas.ledger.domain.account.Account;
-import dev.financas.ledger.domain.account.AccountClass;
 import dev.financas.ledger.domain.transaction.Transaction;
 
 /**
  * Um favorecido (ADR-0008, ADR-0014, item 7): os identificadores com que ele aparece nas fontes
- * (documento, conta, nomes), um apelido, a conta padrão e a marca "sou eu" — o padrão. As exceções
- * são regras, que têm o favorecido como condição. Nasce quando o usuário configura algo.
+ * (documento, conta, nomes) e um apelido. A conta para onde ele vai não é dele: é uma regra que tem o
+ * favorecido como condição (ADR-0036, {@code PayeeRules}). Nasce quando o usuário configura algo.
  *
- * <ul>
- * <li>A conta padrão é normalmente uma categoria, mas pode ser uma conta sua.</li>
- * <li>"Sou eu": a saída para ele é transferência para a conta dele (sem conta, "Contas próprias não
- * acompanhadas"), que tem de ser uma conta sua.</li>
- * </ul>
- *
- * @param id               nulo enquanto não gravado
- * @param defaultAccountId a conta padrão; em "sou eu", a conta sua para onde vão as saídas (nula =
- *                         "Contas próprias não acompanhadas")
- * @param stamp            quando foi criado e mudado; nulo antes de gravar e nos de antes das datas
+ * @param id    nulo enquanto não gravado
+ * @param stamp quando foi criado e mudado; nulo antes de gravar e nos de antes das datas
  */
-public record Payee(Long id, SortedSet<PayeeIdentifier> identifiers, String nickname, Long defaultAccountId,
-		boolean self, Stamp stamp) {
+public record Payee(Long id, SortedSet<PayeeIdentifier> identifiers, String nickname, Stamp stamp) {
 
 	/** O mesmo tamanho do nome da transação. */
 	public static final int MAX_NICKNAME_LENGTH = Transaction.MAX_TITLE_LENGTH;
@@ -46,73 +34,38 @@ public record Payee(Long id, SortedSet<PayeeIdentifier> identifiers, String nick
 	}
 
 	/** Sem carimbo. */
-	public Payee(Long id, Set<PayeeIdentifier> identifiers, String nickname, Long defaultAccountId, boolean self) {
-		this(id, new TreeSet<>(identifiers), nickname, defaultAccountId, self, null);
+	public Payee(Long id, Set<PayeeIdentifier> identifiers, String nickname) {
+		this(id, new TreeSet<>(identifiers), nickname, null);
 	}
 
 	/** Um favorecido novo, só com o identificador. */
 	public static Payee createFor(PayeeIdentifier identifier) {
-		return new Payee(null, Set.of(Objects.requireNonNull(identifier, "identifier must not be null")), null, null,
-				false);
+		return new Payee(null, Set.of(Objects.requireNonNull(identifier, "identifier must not be null")), null);
 	}
 
 	public Payee withId(Long newId) {
-		return new Payee(newId, identifiers, nickname, defaultAccountId, self, stamp);
+		return new Payee(newId, identifiers, nickname, stamp);
 	}
 
 	public Payee withStamp(Stamp newStamp) {
-		return new Payee(id, identifiers, nickname, defaultAccountId, self, newStamp);
+		return new Payee(id, identifiers, nickname, newStamp);
 	}
 
-	/**
-	 * Decide o mesmo que {@code other}: os mesmos identificadores, apelido, conta padrão e "sou eu". O id e
-	 * o carimbo não contam.
-	 */
+	/** Decide o mesmo que {@code other}: os mesmos identificadores e apelido. O id e o carimbo não contam. */
 	public boolean decidesTheSameAs(Payee other) {
-		return identifiers.equals(other.identifiers) && Objects.equals(nickname, other.nickname)
-				&& Objects.equals(defaultAccountId, other.defaultAccountId) && self == other.self;
+		return identifiers.equals(other.identifiers) && Objects.equals(nickname, other.nickname);
 	}
 
 	/** Apelido; vazio tira (a tela volta a mostrar o nome informado). */
 	public Payee withNickname(String newNickname) {
-		return new Payee(id, identifiers, newNickname, defaultAccountId, self, stamp);
-	}
-
-	/**
-	 * A conta padrão; nula tira. Uma categoria ou uma conta sua (em "sou eu", só conta sua).
-	 *
-	 * @throws IllegalArgumentException se não é uma classificação
-	 * @throws IllegalStateException    se a conta está arquivada
-	 */
-	public Payee withDefaultAccount(Account account) {
-		if (account != null) {
-			requireClassification(account);
-			if (self) {
-				requireOwn(account);
-			}
-		}
-		return new Payee(id, identifiers, nickname, account == null ? null : account.id(), self, stamp);
-	}
-
-	/** Marca "sou eu", com a conta sua para onde vão as saídas (nula = "Contas próprias não acompanhadas"). */
-	public Payee markSelf(Account ownAccount) {
-		if (ownAccount != null) {
-			requireClassification(ownAccount);
-			requireOwn(ownAccount);
-		}
-		return new Payee(id, identifiers, nickname, ownAccount == null ? null : ownAccount.id(), true, stamp);
-	}
-
-	/** Deixa de ser "sou eu"; a conta de "sou eu" sai junto. */
-	public Payee unmarkSelf() {
-		return new Payee(id, identifiers, nickname, null, false, stamp);
+		return new Payee(id, identifiers, newNickname, stamp);
 	}
 
 	/** Acrescenta um identificador. */
 	public Payee withIdentifier(PayeeIdentifier identifier) {
 		SortedSet<PayeeIdentifier> all = new TreeSet<>(identifiers);
 		all.add(Objects.requireNonNull(identifier, "identifier must not be null"));
-		return new Payee(id, all, nickname, defaultAccountId, self, stamp);
+		return new Payee(id, all, nickname, stamp);
 	}
 
 	/** Separa um identificador, que volta a não ter favorecido. */
@@ -125,26 +78,14 @@ public record Payee(Long id, SortedSet<PayeeIdentifier> identifiers, String nick
 		}
 		SortedSet<PayeeIdentifier> rest = new TreeSet<>(identifiers);
 		rest.remove(identifier);
-		return new Payee(id, rest, nickname, defaultAccountId, self, stamp);
+		return new Payee(id, rest, nickname, stamp);
 	}
 
-	/**
-	 * Junta outro favorecido neste: os identificadores somam; apelido, conta padrão e "sou eu" deste
-	 * prevalecem, e o outro só completa o que falta.
-	 */
+	/** Junta outro favorecido neste: os identificadores somam; o apelido deste prevalece, e o outro só completa. */
 	public Payee merge(Payee other) {
 		SortedSet<PayeeIdentifier> all = new TreeSet<>(identifiers);
 		all.addAll(other.identifiers);
-		boolean mergedSelf = self || other.self;
-		Long account;
-		if (self != mergedSelf) {
-			// este vira "sou eu" pelo outro: a conta é a de "sou eu" do outro
-			account = other.defaultAccountId;
-		}
-		else {
-			account = defaultAccountId != null || other.self != mergedSelf ? defaultAccountId : other.defaultAccountId;
-		}
-		return new Payee(id, all, nickname != null ? nickname : other.nickname, account, mergedSelf, stamp);
+		return new Payee(id, all, nickname != null ? nickname : other.nickname, stamp);
 	}
 
 	/** O nome do favorecido na tela: o apelido, senão o primeiro nome, senão o primeiro identificador. */
@@ -157,20 +98,5 @@ public record Payee(Long id, SortedSet<PayeeIdentifier> identifiers, String nick
 			.findFirst()
 			.orElse(identifiers.first())
 			.value();
-	}
-
-	private static void requireClassification(Account account) {
-		if (account.klass() == AccountClass.EQUITY) {
-			throw new IllegalArgumentException("\"" + account.name() + "\" não é uma classificação");
-		}
-		if (account.archived()) {
-			throw new IllegalStateException("\"" + account.name() + "\" está arquivada");
-		}
-	}
-
-	private static void requireOwn(Account account) {
-		if (account.klass() != AccountClass.ASSET) {
-			throw new IllegalArgumentException("A conta de \"sou eu\" tem de ser uma conta sua");
-		}
 	}
 }

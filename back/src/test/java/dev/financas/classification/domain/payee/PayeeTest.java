@@ -1,26 +1,16 @@
 package dev.financas.classification.domain.payee;
 
-import static dev.financas.ledger.domain.Contas.aClassificar;
-import static dev.financas.ledger.domain.Contas.propriasNaoAcompanhadas;
-import static dev.financas.ledger.domain.Contas.umaCategoria;
-import static dev.financas.ledger.domain.Contas.umaPoupanca;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Instant;
-import java.util.Optional;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
 import dev.financas.classification.domain.Stamp;
-import dev.financas.ledger.domain.account.Account;
 
 class PayeeTest {
-
-	private final Account restaurantes = umaCategoria("Restaurantes");
-
-	private final Account poupanca = umaPoupanca();
 
 	private static final PayeeIdentifier AURORA = PayeeIdentifier.name("AURORA");
 
@@ -33,27 +23,24 @@ class PayeeTest {
 		assertThat(payee.id()).isNull();
 		assertThat(payee.identifiers()).containsExactly(AURORA);
 		assertThat(payee.nickname()).isNull();
-		assertThat(payee.defaultAccountId()).isNull();
-		assertThat(payee.self()).isFalse();
 	}
 
 	@Test
 	void theStampGoesAlongAndDoesNotCountAsWhatThePayeeDecides() {
 		Stamp stamp = Stamp.createdAt(Instant.parse("2026-10-01T12:00:00Z"));
-		Payee aurora = new Payee(1L, Set.of(AURORA), null, null, false).withStamp(stamp);
+		Payee aurora = new Payee(1L, Set.of(AURORA), null).withStamp(stamp);
 
-		assertThat(aurora.withNickname("Aurora").withDefaultAccount(restaurantes).withId(2L).stamp()).isEqualTo(stamp);
-		assertThat(aurora.withIdentifier(MARKETPLACE).markSelf(null).unmarkSelf().stamp()).isEqualTo(stamp);
+		assertThat(aurora.withNickname("Aurora").withId(2L).stamp()).isEqualTo(stamp);
+		assertThat(aurora.withIdentifier(MARKETPLACE).stamp()).isEqualTo(stamp);
 		assertThat(aurora.withId(2L).decidesTheSameAs(aurora.withStamp(null))).isTrue();
 		assertThat(aurora.decidesTheSameAs(aurora.withNickname("Aurora"))).isFalse();
-		assertThat(aurora.decidesTheSameAs(aurora.withDefaultAccount(restaurantes))).isFalse();
 		assertThat(aurora.decidesTheSameAs(aurora.withIdentifier(MARKETPLACE))).isFalse();
 		assertThat(Payee.createFor(AURORA).stamp()).isNull();
 	}
 
 	@Test
 	void needsAnIdentifier() {
-		assertThatThrownBy(() -> new Payee(1L, Set.of(), null, null, false))
+		assertThatThrownBy(() -> new Payee(1L, Set.of(), null))
 			.isInstanceOf(IllegalArgumentException.class)
 			.hasMessage("Favorecido precisa de pelo menos um identificador");
 	}
@@ -68,86 +55,18 @@ class PayeeTest {
 	}
 
 	@Test
-	void theDefaultAccountIsACategoryOrAnAccountOfYours() {
-		assertThat(Payee.createFor(AURORA).withDefaultAccount(restaurantes).defaultAccountId())
-			.isEqualTo(restaurantes.id());
-		assertThat(Payee.createFor(AURORA).withDefaultAccount(poupanca).defaultAccountId()).isEqualTo(poupanca.id());
-		assertThat(Payee.createFor(AURORA).withDefaultAccount(restaurantes).withDefaultAccount(null).defaultAccountId())
-			.isNull();
-	}
-
-	@Test
-	void suspenseIsNotADefault() {
-		assertThatThrownBy(() -> Payee.createFor(AURORA).withDefaultAccount(aClassificar()))
-			.isInstanceOf(IllegalArgumentException.class)
-			.hasMessage("\"A classificar\" não é uma classificação");
-	}
-
-	@Test
-	void archivedAccountIsNotADefault() {
-		assertThatThrownBy(() -> Payee.createFor(AURORA).withDefaultAccount(restaurantes.archive()))
-			.isInstanceOf(IllegalStateException.class)
-			.hasMessage("\"Restaurantes\" está arquivada");
-	}
-
-	@Test
-	void aPaymentIntermediaryCanHaveADefaultAccount() {
-		assertThat(Payee.createFor(MARKETPLACE).withDefaultAccount(restaurantes).defaultAccountId())
-			.isEqualTo(restaurantes.id());
-	}
-
-	@Test
-	void selfWithoutAnAccountGoesToOwnUntrackedAccounts() {
-		Payee me = Payee.createFor(AURORA).withDefaultAccount(restaurantes).markSelf(null);
-
-		assertThat(me.self()).isTrue();
-		assertThat(me.defaultAccountId()).isNull();
-	}
-
-	@Test
-	void selfWithAnAccountOfYours() {
-		assertThat(Payee.createFor(AURORA).markSelf(poupanca).defaultAccountId()).isEqualTo(poupanca.id());
-		assertThat(Payee.createFor(AURORA).markSelf(propriasNaoAcompanhadas()).self()).isTrue();
-	}
-
-	@Test
-	void selfAccountMustBeAnAccountOfYours() {
-		assertThatThrownBy(() -> Payee.createFor(AURORA).markSelf(restaurantes))
-			.isInstanceOf(IllegalArgumentException.class)
-			.hasMessage("A conta de \"sou eu\" tem de ser uma conta sua");
-		assertThatThrownBy(() -> Payee.createFor(AURORA).markSelf(null).withDefaultAccount(restaurantes))
-			.isInstanceOf(IllegalArgumentException.class)
-			.hasMessage("A conta de \"sou eu\" tem de ser uma conta sua");
-	}
-
-	@Test
-	void unmarkingSelfDropsItsAccount() {
-		Payee payee = Payee.createFor(AURORA).markSelf(poupanca).unmarkSelf();
-
-		assertThat(payee.self()).isFalse();
-		assertThat(payee.defaultAccountId()).isNull();
-	}
-
-	@Test
-	void mergeKeepsItsOwnSettingsAndFillsTheRest() {
-		Payee aurora = new Payee(1L, Set.of(AURORA), null, restaurantes.id(), false);
+	void mergeJoinsTheIdentifiersKeepsItsOwnNicknameAndFillsTheRest() {
+		Payee aurora = new Payee(1L, Set.of(AURORA), null);
 		Payee other = new Payee(2L, Set.of(PayeeIdentifier.name("AURORAVILANOVA"), PayeeIdentifier.document("123")),
-				"Aurora", 99L, false);
+				"Aurora");
 
 		Payee merged = aurora.merge(other);
 
 		assertThat(merged.id()).isEqualTo(1L);
 		assertThat(merged.identifiers()).hasSize(3);
 		assertThat(merged.nickname()).isEqualTo("Aurora");
-		assertThat(merged.defaultAccountId()).isEqualTo(restaurantes.id());
-	}
-
-	@Test
-	void absorbingAnIntermediaryNameKeepsTheDefaultAccount() {
-		Payee aurora = Payee.createFor(AURORA).withDefaultAccount(restaurantes);
-
-		assertThat(aurora.withIdentifier(MARKETPLACE).defaultAccountId()).isEqualTo(restaurantes.id());
-		assertThat(aurora.merge(Payee.createFor(MARKETPLACE)).defaultAccountId()).isEqualTo(restaurantes.id());
+		assertThat(other.withNickname("Vila").merge(aurora).nickname()).isEqualTo("Vila");
+		assertThat(other.merge(aurora.withNickname("Outro")).nickname()).isEqualTo("Aurora");
 	}
 
 	@Test
@@ -163,11 +82,11 @@ class PayeeTest {
 
 	@Test
 	void theNameShownIsTheNicknameOrTheFirstName() {
-		Payee payee = new Payee(1L, Set.of(PayeeIdentifier.document("123"), AURORA), null, null, false);
+		Payee payee = new Payee(1L, Set.of(PayeeIdentifier.document("123"), AURORA), null);
 
 		assertThat(payee.label()).isEqualTo("AURORA");
 		assertThat(payee.withNickname("Aurora").label()).isEqualTo("Aurora");
-		assertThat(new Payee(1L, Set.of(PayeeIdentifier.document("123")), null, null, false).label()).isEqualTo("123");
+		assertThat(new Payee(1L, Set.of(PayeeIdentifier.document("123")), null).label()).isEqualTo("123");
 	}
 
 	@Test
@@ -176,50 +95,11 @@ class PayeeTest {
 	}
 
 	@Test
-	void markingSelfKeepsTheIdAndNicknameAndChecksTheAccount() {
-		Payee payee = new Payee(7L, Set.of(AURORA), "Aurora", null, false);
-
-		Payee self = payee.markSelf(poupanca);
-
-		assertThat(self.id()).isEqualTo(7L);
-		assertThat(self.nickname()).isEqualTo("Aurora");
-		assertThat(self.self()).isTrue();
-		assertThat(self.defaultAccountId()).isEqualTo(poupanca.id());
-		assertThatThrownBy(() -> payee.markSelf(restaurantes)).isInstanceOf(IllegalArgumentException.class);
-		assertThatThrownBy(() -> payee.markSelf(aClassificar())).isInstanceOf(IllegalArgumentException.class);
-	}
-
-	@Test
 	void withIdKeepsTheRest() {
-		Payee payee = new Payee(null, Set.of(AURORA), "Aurora", restaurantes.id(), false).withId(5L);
+		Payee payee = new Payee(null, Set.of(AURORA), "Aurora").withId(5L);
 
 		assertThat(payee.id()).isEqualTo(5L);
 		assertThat(payee.identifiers()).containsExactly(AURORA);
 		assertThat(payee.nickname()).isEqualTo("Aurora");
-		assertThat(payee.defaultAccountId()).isEqualTo(restaurantes.id());
-	}
-
-	@Test
-	void mergeFillsTheAccountFromTheOtherOnlyWhenThisHasNone() {
-		Payee noAccount = new Payee(1L, Set.of(AURORA), null, null, false);
-		Payee other = new Payee(2L, Set.of(PayeeIdentifier.name("AURORAVILANOVA")), null, restaurantes.id(), false);
-
-		assertThat(noAccount.merge(other).defaultAccountId()).isEqualTo(restaurantes.id());
-		assertThat(other.merge(noAccount).defaultAccountId()).isEqualTo(restaurantes.id());
-	}
-
-	@Test
-	void mergingASelfIntoAPlainPayeeMakesItSelfWithTheOthersAccount() {
-		Payee plain = new Payee(1L, Set.of(AURORA), null, restaurantes.id(), false);
-		Payee self = new Payee(2L, Set.of(PayeeIdentifier.name("JOAQUIM")), null, poupanca.id(), true);
-
-		Payee merged = plain.merge(self);
-
-		assertThat(merged.self()).isTrue();
-		assertThat(merged.defaultAccountId()).isEqualTo(poupanca.id());
-		// o "sou eu" absorvendo um comum mantém a própria conta
-		Payee reverse = self.merge(plain);
-		assertThat(reverse.self()).isTrue();
-		assertThat(reverse.defaultAccountId()).isEqualTo(poupanca.id());
 	}
 }

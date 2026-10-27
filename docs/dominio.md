@@ -123,7 +123,7 @@ tipo da mãe), posição entre as irmãs, arquivar a mãe arquiva as filhas.
 |---|---|---|
 | A classificar (`SUSPENSE`) | patrimônio | a contrapartida de quem ainda não foi classificado |
 | Saldo inicial (`OPENING_BALANCE`) | patrimônio | o saldo de abertura de cada conta acompanhada |
-| Contas próprias não acompanhadas (`OWN_UNTRACKED`) | ativo | o destino do "sou eu" sem conta própria |
+| Contas próprias não acompanhadas (`OWN_UNTRACKED`) | ativo | o destino de uma regra de favorecido para uma conta sua que não é acompanhada (hoje a migração do app antigo e a demonstração) |
 | Receitas (`INCOME`) | receita | entradas sem regra (`AUTO`) |
 | Rendimentos (`YIELD`) | receita | rendimento da conta (`AUTO`) |
 
@@ -157,22 +157,26 @@ mudada no lugar e no mesmo lote: desfazê-lo desfaz também a troca. `BalanceChe
 
 **Favorecido** (`domain.payee`): o padrão de quem está do outro lado. Tem **identificadores** (documento
 só com dígitos, conta `banco|agência|número`, nomes normalizados por `CounterpartyNames.key`), cada um
-de no máximo um favorecido; apelido; **conta padrão** (uma categoria ou uma conta sua, mas não a conta
-onde estão as transações dele, que viraria transferência para ela mesma); e "sou eu" (a
-saída vira transferência para a conta dele ou para "Contas próprias não acompanhadas"). A resolução
-procura por documento, depois conta, depois nome.
+de no máximo um favorecido; e apelido. Não guarda conta nem marca: a conta de um favorecido é uma **regra do
+favorecido** (abaixo), a única fonte (ADR-0036; as colunas `payee.default_account_id` e `payee.self` ficam
+paradas, sem leitura nem escrita, até a #294). A resolução procura por documento, depois conta, depois nome.
 
 **Regra** (`domain.rule`): condições sobre o lançamento de fato, todas precisam casar (favorecido,
 contraparte e descrição com `IS`/`CONTAINS`/`STARTS_WITH`, meios, direção, valor, dia do mês, conta,
-documento) e ações (nome, conta de contrapartida, extraordinário). Vale antes a regra com **mais
+documento) e ações (nome, conta de contrapartida, extraordinário). A **regra do favorecido**
+(`PayeeRules`) é a que tem como condição só o favorecido (com ou sem direção) e como ação só uma conta: é o
+"Sempre para" da revisão e da sidebar e o campo da tela "O que o Cofre aprendeu". A conta é uma categoria ou
+uma conta sua, mas não a conta onde estão as transações dele; uma conta sua (ativo ou passivo) já é uma
+transferência, pela classe da conta, e a classificação não reconhece um "sou eu". A conta mostrada do favorecido é a
+da regra sem direção ou, sem ela, a das regras de saída e de entrada quando apontam para a mesma. Vale antes a regra com **mais
 condições** (a especificidade é a contagem simples dos campos preenchidos; valor, dia do mês e meios contam um
 cada, ADR-0036); a prioridade (menor vale antes) desempata entre as de mesma especificidade; regras desligadas
 ficam guardadas. `RuleOrder` renumera a ordem manual; a nova entra no topo dela, e por isso vale primeiro só
-dentro da sua especificidade.
+dentro da sua especificidade (a regra do favorecido criada por "Sempre para" entra abaixo das existentes).
 
 **Classifier** (`domain.classifier`), a cascata da contrapartida (ADR-0017, item 4): `MANUAL` fica →
-estorno pareado (juntar, `AUTO`) → 1ª regra ligada que dá uma conta que serve (`RULE`) → saída para "sou
-eu" (`AUTO`) → conta padrão do favorecido (`RULE`) → entrada numa conta de ativo → Rendimentos ou
+estorno pareado (juntar, `AUTO`) → 1ª regra ligada, por especificidade e depois prioridade, que dá uma conta
+que serve (`RULE`; inclui a regra do favorecido) → entrada numa conta de ativo → Rendimentos ou
 Receitas (`AUTO`) → pendente. Nome e extraordinário seguem cascatas parecidas (manual, regra, apelido,
 informado). O nome informado que vem todo em maiúsculas é escrito por `DisplayNames` ("Padaria do Ze", ADR-0030);
 o título, o nome de regra e o apelido ficam como foram escritos. A `Resolution` (favorecido, nome, regras
@@ -181,10 +185,7 @@ como apelido, num lote, o nome escrito direito dos favorecidos sem apelido (`Sta
 
 **Quando roda**: ao fim de cada lote do histórico (`ClassifyOnBatchClose`). Se o lote mexeu no
 cadastro, reaplica só nas pendentes (`Reclassifier.reapply`, ADR-0033, item 3): as já classificadas, mesmo
-as `RULE` e `AUTO`, ficam, e apagar ou desligar uma regra deixa as transações onde estão. A exceção é o
-favorecido que muda de identidade (vira ou deixa de ser "sou eu", perde um nome ao separar, ganha um ao
-juntar): as transações cuja contraparte passou a ser outro favorecido seguem o cadastro de novo, inclusive
-as já classificadas (`Payee.identityChange`, `Payee.sameIdentity`). Também classifica as pendentes com fato novo e sempre refaz a resolução das
+as `RULE` e `AUTO`, ficam, e apagar ou desligar uma regra deixa as transações onde estão. Também classifica as pendentes com fato novo e sempre refaz a resolução das
 tocadas. O desfazer não reaplica nada: só restaura as fotografias. A demonstração e a migração do app
 antigo, cujo cadastro nasce inteiro depois das transações, reaplicam em tudo (`reapplyAll`). A transação
 classificada pelo app segue (na `Resolution`) a 1ª regra que casa e dá a conta em que ela está; o nome
@@ -192,13 +193,13 @@ dado por regra é derivado e acompanha a regra. Regra e favorecido guardam quand
 (`Stamp`, carimbado pelo repositório que anota no histórico; reordenar não conta), só para mostrar.
 
 **Revisão e correção** (`application.review`, `application.correction`): a fila de pendentes por mês;
-a revisão decide "só esta" (`MANUAL`) ou "Sempre para" o favorecido, que grava só a conta padrão dele (as
+a revisão decide "só esta" (`MANUAL`) ou "Sempre para" o favorecido, que grava a regra do favorecido (cria, ou edita a que decide a transação; as
 pendentes iguais saem da fila juntas), e o nome digitado é sempre o título desta transação (ADR-0033, item
 2). Cada item da fila já traz as pendentes, de qualquer mês, que o "Sempre para" levaria junto
-(`Classifier.reachedByDefault`, o mesmo caminho da decisão), para a tela dizer o efeito antes do clique (item 6), e até 3 **palpites** com o motivo
+(`RulePreview`, o mesmo caminho da prévia de regra), para a tela dizer o efeito antes do clique (item 6), e até 3 **palpites** com o motivo
 (`domain.guess.CategoryGuesses`, #262): para onde foram as já classificadas do favorecido, a conta mais usada
 primeiro, e depois a conta mais usada de cada favorecido de nome parecido (começo comum de 5 letras, sem
-pessoa nem "sou eu"), na mesma direção (saída ou entrada) e só com contas que ainda servem de contrapartida;
+pessoa, e sem regra para conta sua), na mesma direção (saída ou entrada) e só com contas que ainda servem de contrapartida;
 nenhum sem base.
 A decisão grava a **marca de revisão** (`domain.review.ReviewMark`, item 4) na escolhida e nas que saíram da
 fila com ela, no mesmo lote (com "Sempre para", o cadastro novo é reaplicado ali dentro para elas já saírem):
@@ -207,12 +208,12 @@ transação que volta para a fila perde a marca (`ForgetReviewOnBatchClose`). A 
 as revisadas, cada revisada com o como: a escolhida é "só esta" ou "sempre para", as outras "saíram junto com a
 de …". O que se classifica fora da revisão (sidebar, regra, junção) não ganha marca. Uma revisada se muda na
 própria revisão (`ReviewUseCase.edit`, item 5), num lote de revisão novo, com prévia (`previewEdit`, os mesmos
-critérios): com "Sempre para", a conta padrão do favorecido passa a ser a nova, e esta, as do mesmo lote de
-revisão (a mesma escolhida) que seguem o cadastro e que a conta padrão decide (`Classifier.reachesDefault`; a
-que uma regra pega fica) e as pendentes que ela alcança vão para ela; esta passa a ser a escolhida, e o lote
+critérios): com "Sempre para", a regra do favorecido passa a apontar para a nova, e esta, as do mesmo lote de
+revisão (a mesma escolhida) que seguem o cadastro e que essa regra decide (`Classifier.reaches`; a
+que outra regra pega fica) e as pendentes que ela alcança vão para ela; esta passa a ser a escolhida, e o lote
 inteiro aponta para ela (`ReviewMark.edited`). A que uma regra pega só muda com "Só esta". Com "Só esta", só
-esta muda (`MANUAL`), e o favorecido perde a conta padrão se ela ainda é a desta (menos o "sou eu"); as do
-lote guardam a marca que tinham. As outras já classificadas não mudam, e o fora da rotina desta fica. A sidebar corrige com escopo "só esta", pelo favorecido (conta padrão e apelido) ou por uma regra (cria
+esta muda (`MANUAL`), e a regra do favorecido não muda; as do
+lote guardam a marca que tinham. As outras já classificadas não mudam, e o fora da rotina desta fica. A sidebar corrige com escopo "só esta", pelo favorecido (a regra dele e o apelido) ou por uma regra (cria
 ou edita), com prévia (`RulePreview`: o que muda (as pendentes e esta), as já classificadas que mudariam
 só com "aplicar também", o que sai, o que fica escondido por outra regra, as manuais que casariam); o
 "aplicar também" (`adopt`) leva junto as já classificadas escolhidas. **Sugestões** (`domain.suggestion`): regras pela correção repetida ou
@@ -293,7 +294,7 @@ sequenceDiagram
     L->>C: fim do lote: classificar a pendente
     C->>L: regra ou favorecido → Mercado (RULE), ou fica pendente
     U->>C: revisão: Mercado, Sempre para o favorecido
-    C->>L: contrapartida em Mercado (RULE) + conta padrão do favorecido; as pendentes dele vão junto
+    C->>L: contrapartida em Mercado (RULE) + regra do favorecido; as pendentes dele vão junto
     C->>C: marca de revisão nela e nas que saíram junto (vão para "Revisadas")
     U->>C: depois: a regra muda de conta
     C->>L: só as pendentes mudam; a de Mercado fica (salvo "aplicar também")
@@ -322,6 +323,7 @@ automático antes de migrar um banco com dados). Dinheiro em `TEXT` decimal com 
 | V6 Leituras | `recurring_dismissed` |
 | V7 Datas do cadastro | `created_at` e `updated_at` em `rule` e `payee` (nulos nos de antes) |
 | V8 Marca de revisão | `review_mark` (a transação, a escolhida com que saiu da fila e se foi "Sempre para"; sem chave estrangeira, para a marca da transação juntada voltar com o desfazer da junção) |
+| V9 Padrão e "sou eu" viram regras | cria as regras do favorecido a partir de `payee.default_account_id` e `payee.self` (as colunas ficam paradas até a #294) |
 
 ```mermaid
 erDiagram
@@ -348,8 +350,8 @@ A soma zero é regra do domínio, não do banco: os testes de fluxo varrem o ban
 
 O app antigo (v0, PDF do Santander, `~/.financas/financas.db`) saiu na v1.0.0. O cadastro dele é
 migrado uma vez pelo jar na linha de comando (`--cofre.migration.v0-db`, ADR-0022): categorias viram contas de despesa
-(árvore, ordem, arquivadas; "Não é gasto" não migra), favorecidos viram favorecidos (nomes, apelido,
-conta padrão, "sou eu"), regras viram regras (tipo → meio, categoria → contrapartida) e os recorrentes
+(árvore, ordem, arquivadas; "Não é gasto" não migra), favorecidos viram favorecidos (nomes, apelido;
+o "sou eu" vira a regra do favorecido para "Contas próprias não acompanhadas"), regras viram regras (tipo → meio, categoria → contrapartida) e os recorrentes
 ignorados vêm com os ids novos. Nenhuma decisão das transações do PDF migra: elas só ensinam ao
 favorecido o nome que o Pluggy usa, casando pelo valor e pela data (até 3 dias). Tudo entra num lote
 `MIGRATION`, que se desfaz no Histórico (Sistema); o relatório fica em `~/.financas/migracao-v0-<data>.txt`.

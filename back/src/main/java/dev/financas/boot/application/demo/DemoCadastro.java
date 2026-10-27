@@ -102,8 +102,10 @@ public class DemoCadastro {
 		if (spec.document() != null) {
 			identifiers.add(PayeeIdentifier.document(spec.document()));
 		}
-		Long defaultAccountId = spec.category() == null ? null : categories.get(spec.category());
-		editPayees.save(new Payee(null, identifiers, spec.nickname(), defaultAccountId, spec.self()));
+		Payee payee = editPayees.save(new Payee(null, identifiers, spec.nickname()));
+		Long account = spec.ownUntracked() ? Long.valueOf(editPayees.ownUntrackedId())
+				: spec.category() == null ? null : categories.get(spec.category());
+		editPayees.route(payee, account);
 	}
 
 	private void rule(RuleSpec spec, Map<String, Long> categories) {
