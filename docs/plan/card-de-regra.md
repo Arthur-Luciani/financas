@@ -335,6 +335,17 @@ regra… R" ou "Criar regra…", que abre o diálogo de regra por cima da sideba
 
 ### Handoff
 
+**Etapa 5 feita (PR de etapa, `Refs #295`).**
+
+- **Feito:** a sidebar (`transaction-drawer`) decide só a transação: saíram o segmentado "Lembrar", o bloco QUANDO … ENTÃO …, a vista "Ver o que muda" e o que só eles usavam (`adopt`, `above`, prévia, `mode`). No lugar entrou a linha **Regra**: a frase da regra seguida (`describeCondition`), "Segue o cadastro de X" quando não há regra com condição, ou "Nenhuma regra decide esta transação", com "Editar a regra…" / "Criar regra…" (e a tecla **R** fora de um campo) que abrem o `RuleDialogStore` por cima do painel; as sugestões da sidebar ("Criar regra") abrem o diálogo com a sugestão. O diálogo fechado ou salvo devolve o foco ao painel; salvar recarrega a transação e conta em `drawer.saved` (as listas recarregam). Com alteração não salva, abrir a regra pergunta "Salvar e abrir a regra / Descartar / Continuar editando". Com o diálogo aberto, o Esc, as setas e os atalhos do painel não respondem (são do diálogo). `correction.ts` ficou com a decisão da transação (`Draft` = nome, anotação, categoria, fora da rotina; `planSave` só monta `ONLY_THIS`); `SavePlan` foi para o `learned.ts`, onde o aviso o usa. A anotação agora vai na própria correção.
+- **Decisões:** a dica "deixa de seguir a regra de X" aparece quando a transação seguia uma regra e há alteração; o aviso de categoria de antes de uma mudança no cadastro (`stale`) ficou sob a linha da regra. Os textos "para aplicar também, use a sidebar da transação" do card autônomo passaram a "edite a regra pela transação".
+- **Pegadinhas:** o diálogo ficava sob a sidebar (o `--z-panel` vale mais que o `--z-dialog`): token `--z-dialog-over-panel` em `tokens.css` e `rule-dialog.css` → resolvida aqui; a regra só do favorecido (sem outra condição) aparece como "Todas de X" na linha Regra, não como texto vazio → resolvida aqui. O E2E `regra` (sidebar com as já classificadas) passou a abrir o diálogo pela linha "Regra"; o Ctrl+Enter logo depois de marcar uma já classificada corre contra o efeito do card (o rascunho sai num efeito), então a jornada espera dois quadros antes.
+- **Pendências:**
+  - o Esc com o menu de categorias do diálogo aberto e o foco ao fechar já eram da etapa 4 → descartada (nada mudou aqui).
+  - o `PAYEE` continua no back e na revisão ("Sempre para" da fila), só a sidebar deixou de usá-lo → descartada (o contrato manda a sidebar, não o endpoint).
+- **Achados do `/code-review`:** corrigidos aqui o Esc que o diálogo já tratou fechando também o painel, o "Salvar e abrir a regra" deixando a troca de transação armada, a dica "deixa de seguir a regra" aparecendo só com anotação e o R repetido com a pergunta aberta. Ficaram: o recarregar após o diálogo refaz o esqueleto do painel → descartada (o painel é pequeno e o estado volta do back); `planSave` mandar o título de quem tem nome vindo de regra → descartada (é o "Só esta" de antes, movido sem mudar); o aviso `stale` dentro de `ruleable` → descartada (sem contraparte não há favorecido cadastrado, igual a antes); a espera de dois quadros no E2E → descartada (o efeito do card roda no quadro seguinte; sem estado observável para esperar).
+- **Verificado:** `npm test` (429), `lint`, `format:check`, `mvn install` (back, sem mudança), `node tools/e2e/rodar.mjs` (28 jornadas) e `node tools/verificar.mjs` verdes.
+
 ## 6. Artifact "Cofre — Fundamentos"
 
 **Revisar:** não — o Cofre — App já foi atualizado no preparar; o Fundamentos registra as peças, e o PR final traz o

@@ -273,7 +273,7 @@ describe('tela Regras', () => {
 
     const text = el.querySelector('.preview')?.textContent?.replace(/\s+/g, ' ');
     expect(text).toContain('Nada muda agora');
-    expect(text).toContain('2 já classificadas mudariam e ficam como estão (para aplicar também, use a sidebar da transação).');
+    expect(text).toContain('2 já classificadas mudariam e ficam como estão (para aplicar também, edite a regra pela transação).');
   });
 
   it('excluir diz que as já classificadas ficam onde estão', async () => {
