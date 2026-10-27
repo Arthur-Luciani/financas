@@ -246,7 +246,7 @@
 }
 
 /* o painel da transação não cobre a lista: o conteúdo encolhe (no celular ele ocupa a tela) */
-@media (min-width: 761px) {
+@media (min-width: 1100px) {
   body.painel-aberto .content {
     padding-right: calc(56px + 440px);
   }

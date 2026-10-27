@@ -37,20 +37,24 @@ export class TransactionDrawerStore {
   readonly asRule = signal(false);
   /** conta os salvamentos, para quem abriu o painel recarregar (a revisão) */
   readonly saved = signal(0);
-  /** o painel tem alteração não salva (quem sabe é o painel) */
-  readonly dirty = signal(false);
+  /** o painel tem alteração não salva? (quem responde é o painel aberto) */
+  hasUnsaved: () => boolean = () => false;
   /** a troca de transação que espera o usuário salvar ou descartar a alteração */
-  readonly switchTo = signal<{ id: number; ids: readonly number[] } | null>(null);
+  readonly switchTo = signal<{ id: number; ids: readonly number[]; suggestion: RuleSuggestion | null; asRule: boolean } | null>(null);
   /** de onde o painel foi aberto, para devolver o foco ao fechar */
   private origin: HTMLElement | null = null;
 
   open(transactionId: number, ids: readonly number[] = [], suggestion: RuleSuggestion | null = null, asRule = false): void {
     const current = this.transactionId();
-    if (current !== null && current !== transactionId && this.dirty()) {
-      this.switchTo.set({ id: transactionId, ids });
+    if (current !== null && current !== transactionId && this.hasUnsaved()) {
+      this.switchTo.set({ id: transactionId, ids, suggestion, asRule });
       return;
     }
-    if (current === null && typeof document !== 'undefined') {
+    this.go(transactionId, ids, suggestion, asRule);
+  }
+
+  private go(transactionId: number, ids: readonly number[], suggestion: RuleSuggestion | null, asRule: boolean): void {
+    if (this.transactionId() === null && typeof document !== 'undefined') {
       this.origin = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     }
     this.switchTo.set(null);
@@ -64,8 +68,7 @@ export class TransactionDrawerStore {
   confirmSwitch(): void {
     const next = this.switchTo();
     if (next) {
-      this.dirty.set(false);
-      this.open(next.id, next.ids);
+      this.go(next.id, next.ids, next.suggestion, next.asRule);
     }
   }
 
@@ -74,7 +77,6 @@ export class TransactionDrawerStore {
     this.ids.set([]);
     this.suggestion.set(null);
     this.asRule.set(false);
-    this.dirty.set(false);
     this.switchTo.set(null);
     const origin = this.origin;
     this.origin = null;
@@ -260,7 +262,7 @@ export class TransactionDrawer {
       onCleanup(() => document.body.classList.remove('painel-aberto'));
       untracked(() => queueMicrotask(() => this.panel()?.nativeElement.focus()));
     });
-    effect(() => this.drawer.dirty.set(this.unsaved()));
+    this.drawer.hasUnsaved = () => this.unsaved();
     // cada transação aberta carrega a transação, a resolução e a regra seguida, e começa um
     // rascunho novo; o histórico e os registros de origem vêm junto (o número da aba)
     effect((onCleanup) => {
@@ -373,7 +375,9 @@ export class TransactionDrawer {
     const target = e.target as HTMLElement | null;
     const typing = !!target && (target.tagName === 'INPUT' || target.tagName === 'SELECT' || target.tagName === 'TEXTAREA');
     const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
-    if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !typing && plain && !picker?.opened() && this.position()) {
+    // ↑ e ↓ só valem com o foco no painel ou solto na página: nos outros controles da lista, seguem com eles
+    const free = !(target instanceof HTMLElement) || target === document.body || !!this.panel()?.nativeElement.contains(target);
+    if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !typing && plain && free && !picker?.opened() && this.position()) {
       e.preventDefault();
       this.step(e.key === 'ArrowUp' ? -1 : 1);
       return;
