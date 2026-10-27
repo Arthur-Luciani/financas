@@ -57,9 +57,12 @@ export interface Draft {
   dayA: string;
   dayB: string;
   /** condições da regra seguida que a sidebar não mostra: ficam ao editar */
-  sameAccount: boolean;
+  accountOnly: boolean;
   document: string | null;
 }
+
+/** A condição da sidebar: a regra da correção e se o favorecido é "o desta transação" (vai à parte no pedido). */
+export type Condition = CorrectionRule & { payeeOfTransaction: boolean };
 
 export const AMOUNT_OPS: { op: AmountOp; label: string }[] = [
   { op: 'eq', label: 'é igual a' },
@@ -212,7 +215,7 @@ function initialCondition(s: Subject): ConditionFields {
     withDay: false,
     dayA: day,
     dayB: day,
-    sameAccount: false,
+    accountOnly: false,
     document: null,
   };
   if (!r) {
@@ -236,7 +239,7 @@ function initialCondition(s: Subject): ConditionFields {
     withDay: r.dayMin !== null || r.dayMax !== null,
     dayA: r.dayMin === null ? '1' : String(r.dayMin),
     dayB: r.dayMax === null ? '31' : String(r.dayMax),
-    sameAccount: r.accountId !== null,
+    accountOnly: r.accountId !== null,
     document: r.document,
   };
 }
@@ -260,7 +263,7 @@ function parseDay(text: string): number {
 }
 
 /** A condição da regra, já entendida (NaN onde o número não foi entendido); null fora do modo regra. */
-export function conditionOf(s: Subject, d: Draft): CorrectionRule | null {
+export function conditionOf(s: Subject, d: Draft): Condition | null {
   if (d.mode !== 'rule') {
     return null;
   }
@@ -272,7 +275,9 @@ export function conditionOf(s: Subject, d: Draft): CorrectionRule | null {
   const followed = s.rule?.channels;
   const channel = fact(s)?.channel ?? null;
   return {
-    byPayee: d.payeeOp === 'payee',
+    ...NO_ACTIONS,
+    payeeOfTransaction: d.payeeOp === 'payee',
+    payeeId: null,
     counterpartyOp: partial ? (d.payeeOp as TextOp) : null,
     counterpartyText: partial ? normalize(d.payeeText) : null,
     descriptionOp: d.descriptionOp === 'none' ? null : d.descriptionOp,
@@ -282,26 +287,36 @@ export function conditionOf(s: Subject, d: Draft): CorrectionRule | null {
     amountMax,
     dayMin: d.withDay ? parseDay(d.dayA) : null,
     dayMax: d.withDay ? parseDay(d.dayB) : null,
-    sameAccount: d.sameAccount,
+    direction: fact(s).amount < 0 ? 'OUT' : 'IN',
+    accountId: d.accountOnly ? fact(s).accountId : null,
     document: d.document,
   };
+}
+
+/** Os campos de ação de `/api/rules`: a correção os traz fora da regra, e o back recusa a regra que os preenche. */
+const NO_ACTIONS = { id: null, enabled: null, title: null, counterAccountId: null, extraordinary: null } as const;
+
+/** O que o pedido leva: a regra sem o campo só da sidebar, e o campo à parte. */
+export function ruleOfCondition(c: Condition): Pick<Correction, 'rule' | 'payeeOfTransaction'> {
+  const { payeeOfTransaction, ...rule } = c;
+  return { rule, payeeOfTransaction };
 }
 
 /**
  * A condição vai além de "é o favorecido"? Sem nada além dele, a regra vale para todas as transações
  * dele (e ensina o apelido); com algo, é uma regra com condição.
  */
-export function hasCondition(c: CorrectionRule | null): boolean {
+export function hasCondition(c: Condition | null): boolean {
   return (
     !!c &&
-    (!c.byPayee ||
+    (!c.payeeOfTransaction ||
       c.descriptionOp !== null ||
       (c.channels !== null && c.channels.length > 0) ||
       c.amountMin !== null ||
       c.amountMax !== null ||
       c.dayMin !== null ||
       c.dayMax !== null ||
-      c.sameAccount ||
+      c.accountId !== null ||
       c.document !== null)
   );
 }
@@ -414,10 +429,12 @@ function noteChanged(s: Subject, d: Draft): boolean {
 }
 
 /** A condição da regra seguida, no formato da sidebar (para saber se mudou). */
-export function conditionOfRule(r: Rule): CorrectionRule {
+export function conditionOfRule(r: Rule): Condition {
   const partial = r.payeeId === null && (r.counterpartyOp === 'CONTAINS' || r.counterpartyOp === 'STARTS_WITH');
   return {
-    byPayee: r.payeeId !== null || r.counterpartyOp === 'IS',
+    ...NO_ACTIONS,
+    payeeOfTransaction: r.payeeId !== null || r.counterpartyOp === 'IS',
+    payeeId: null,
     counterpartyOp: partial ? r.counterpartyOp : null,
     counterpartyText: partial ? r.counterpartyText : null,
     descriptionOp: r.descriptionOp,
@@ -427,13 +444,15 @@ export function conditionOfRule(r: Rule): CorrectionRule {
     amountMax: r.amountMax,
     dayMin: r.dayMin,
     dayMax: r.dayMax,
-    sameAccount: r.accountId !== null,
+    direction: r.direction,
+    accountId: r.accountId,
     document: r.document,
   };
 }
 
-function sameCondition(a: CorrectionRule, b: CorrectionRule): boolean {
-  const keys = Object.keys(a) as (keyof CorrectionRule)[];
+/** Igual, sem o sentido: ele é o da transação, e a regra seguida pode valer para os dois. */
+function sameCondition(a: Condition, b: Condition): boolean {
+  const keys = (Object.keys(a) as (keyof Condition)[]).filter((k) => k !== 'direction');
   return keys.every((k) => JSON.stringify(a[k] ?? null) === JSON.stringify(b[k] ?? null));
 }
 
@@ -496,7 +515,13 @@ export function planSave(s: Subject, d: Draft): SavePlan {
   if (condition && hasCondition(condition)) {
     return {
       kind: 'rule',
-      correction: { scope: 'RULE', rule: condition, accountId: d.accountId, title: ruleTitle(s, d) ?? '', extraordinary: d.extraordinary },
+      correction: {
+        scope: 'RULE',
+        ...ruleOfCondition(condition),
+        accountId: d.accountId,
+        title: ruleTitle(s, d) ?? '',
+        extraordinary: d.extraordinary,
+      },
       note,
     };
   }
@@ -538,7 +563,7 @@ function onlyThis(s: Subject, d: Draft): SavePlan {
  */
 export function draftFromSuggestion(s: Subject, d: Draft, command: Correction): Draft {
   const r = command.rule;
-  const partial = !!r && !r.byPayee && (r.counterpartyOp === 'CONTAINS' || r.counterpartyOp === 'STARTS_WITH');
+  const partial = !!r && !command.payeeOfTransaction && (r.counterpartyOp === 'CONTAINS' || r.counterpartyOp === 'STARTS_WITH');
   const [min, max] = [r?.amountMin ?? null, r?.amountMax ?? null];
   const exact = min !== null && min === max;
   return {

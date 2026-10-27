@@ -2,6 +2,7 @@ package dev.financas.classification.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
@@ -22,8 +23,8 @@ class RuleFlowTest extends ClassificationFlowTest {
 		JsonNode second = pixToPerson(checking, "-55.00", "2026-08-11", "Beltrano Augusto");
 		JsonNode barbecue = pixToPerson(checking, "-120.00", "2026-08-15", "Beltrano Augusto");
 
-		correct(first.get("id").asLong(), Map.of("scope", "RULE", "accountId", sport, "title", "Futebol", "rule",
-				Map.of("byPayee", true, "amountMin", "55.00", "amountMax", "55.00")))
+		correct(first.get("id").asLong(), Map.of("scope", "RULE", "accountId", sport, "title", "Futebol",
+				"payeeOfTransaction", true, "rule", Map.of("direction", "OUT", "amountMin", "55.00", "amountMax", "55.00")))
 			.ok();
 
 		JsonNode secondNow = transaction(second.get("id").asLong());
@@ -65,12 +66,61 @@ class RuleFlowTest extends ClassificationFlowTest {
 	}
 
 	@Test
+	void aCorrectionRuleWithoutDirectionCoversInAndOut() {
+		long checking = checking("Nubank");
+		long hobbies = category("Compras");
+		JsonNode tx = pix(checking, "-80.00", "2026-08-04", "PIX Marketplace");
+
+		correct(tx.get("id").asLong(), Map.of("scope", "RULE", "accountId", hobbies, "payeeOfTransaction", true,
+				"rule", Map.of("amountMin", "10")))
+			.ok();
+
+		assertThat(rules().stream().filter(r -> r.get("rule").get("counterAccountId").asLong() == hobbies))
+			.singleElement()
+			.satisfies(r -> assertThat(r.get("rule").get("direction").isNull()).isTrue());
+	}
+
+	@Test
+	void aCorrectionRuleThatDoesNotCoverTheTransactionIsRefused() {
+		long checking = checking("Neon");
+		long hobbies = category("Mercado");
+		JsonNode tx = pix(checking, "-80.00", "2026-08-04", "PIX Marketplace");
+
+		var refused = correct(tx.get("id").asLong(), Map.of("scope", "RULE", "accountId", hobbies, "payeeOfTransaction",
+				true, "rule", Map.of("direction", "IN")));
+
+		assertThat(refused.status()).isEqualTo(400);
+		assertThat(refused.body().get("message").asString()).isEqualTo("A condição da regra não inclui esta transação");
+	}
+
+	@Test
+	void theRuleOfACorrectionBringsOnlyConditions() {
+		long checking = checking("Bradesco");
+		long hobbies = category("Viagem");
+		JsonNode tx = pix(checking, "-80.00", "2026-08-04", "PIX Marketplace");
+		long id = tx.get("id").asLong();
+
+		for (Map<String, Object> action : List.of(Map.<String, Object>of("counterAccountId", hobbies),
+				Map.<String, Object>of("title", "Outro"), Map.<String, Object>of("extraordinary", true),
+				Map.<String, Object>of("enabled", true), Map.<String, Object>of("id", 7))) {
+			var refused = correct(id, Map.of("scope", "RULE", "accountId", hobbies, "rule", action));
+			assertThat(refused.status()).isEqualTo(400);
+			assertThat(refused.body().get("message").asString()).startsWith("A regra da correção só traz as condições");
+		}
+		var both = correct(id, Map.of("scope", "RULE", "accountId", hobbies, "payeeOfTransaction", true, "rule",
+				Map.of("payeeId", 1)));
+		assertThat(both.status()).isEqualTo(400);
+		assertThat(both.body().get("message").asString()).startsWith("Escolha o favorecido");
+	}
+
+	@Test
 	void aRuleOnlyForAPaymentIntermediaryIsAccepted() {
 		long checking = checking("Itaú");
 		long hobbies = category("Hobbies");
 		JsonNode tx = pix(checking, "-80.00", "2026-08-04", "PIX Marketplace");
 
-		correct(tx.get("id").asLong(), Map.of("scope", "RULE", "accountId", hobbies, "rule", Map.of("byPayee", true)))
+		correct(tx.get("id").asLong(), Map.of("scope", "RULE", "accountId", hobbies, "payeeOfTransaction", true,
+				"rule", Map.of("direction", "OUT")))
 			.ok();
 
 		JsonNode next = pix(checking, "-35.00", "2026-08-12", "PIX Marketplace");

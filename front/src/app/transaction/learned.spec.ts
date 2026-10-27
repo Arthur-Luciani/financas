@@ -1,4 +1,5 @@
-import { CorrectionRule, Learned, Rule } from '../api/types';
+import { Learned, Rule } from '../api/types';
+import { Condition, ruleOfCondition } from './correction';
 import { ONLY_THIS, alsoChanged, learnedSentence, lesson, lessonResult, reviewNotice, ruleLesson, saveNotice } from './learned';
 
 const LABELS: Record<number, string> = { 6: 'Hobbies › Futebol', 7: 'Mercado' };
@@ -100,8 +101,14 @@ describe('o que o Cofre aprendeu, em frases', () => {
   });
 
   describe('o aviso depois de salvar na sidebar', () => {
-    const byPayee: CorrectionRule = {
-      byPayee: true,
+    const byPayee: Condition = {
+      id: null,
+      enabled: null,
+      title: null,
+      counterAccountId: null,
+      extraordinary: null,
+      payeeId: null,
+      payeeOfTransaction: true,
       counterpartyOp: null,
       counterpartyText: null,
       descriptionOp: null,
@@ -111,12 +118,17 @@ describe('o que o Cofre aprendeu, em frases', () => {
       amountMax: 55,
       dayMin: null,
       dayMax: null,
-      sameAccount: false,
+      direction: 'OUT',
+      accountId: null,
       document: null,
     };
 
     it('regra: o que aprendi e quantas mudei além desta', () => {
-      const plan = { kind: 'rule' as const, correction: { scope: 'RULE' as const, accountId: 6, title: '', rule: byPayee }, note: null };
+      const plan = {
+        kind: 'rule' as const,
+        correction: { scope: 'RULE' as const, accountId: 6, title: '', ...ruleOfCondition(byPayee) },
+        note: null,
+      };
       expect(saveNotice(plan, 'Pessoa A', 'PIX PESSOA A', 'Hobbies › Futebol', 3)).toEqual({
         text: 'Aprendi: as próximas de Pessoa A de R$ 55,00 são Hobbies › Futebol.',
         detail: 'Mudei também 3 que já estavam aqui.',
@@ -126,13 +138,17 @@ describe('o que o Cofre aprendeu, em frases', () => {
     it('regra por trecho do nome não fala do favorecido', () => {
       const rule = {
         ...byPayee,
-        byPayee: false,
+        payeeOfTransaction: false,
         counterpartyOp: 'CONTAINS' as const,
         counterpartyText: 'AURORA',
         amountMin: null,
         amountMax: null,
       };
-      const plan = { kind: 'rule' as const, correction: { scope: 'RULE' as const, accountId: 6, title: 'Aurora', rule }, note: null };
+      const plan = {
+        kind: 'rule' as const,
+        correction: { scope: 'RULE' as const, accountId: 6, title: 'Aurora', ...ruleOfCondition(rule) },
+        note: null,
+      };
       expect(saveNotice(plan, 'Aurora Ltda', 'AURORA LTDA', 'Mercado', 0)).toEqual({
         text: 'Aprendi: as próximas com nome contém AURORA são Mercado e se chamam Aurora.',
         detail: '',

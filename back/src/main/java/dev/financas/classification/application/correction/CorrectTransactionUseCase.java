@@ -97,15 +97,18 @@ public class CorrectTransactionUseCase {
 	}
 
 	/**
-	 * As condições da regra da sidebar; a direção é sempre a da transação.
+	 * As condições da regra, as mesmas de {@code /api/rules} (ADR-0038, item 1).
 	 *
-	 * @param byPayee          a condição de favorecido é "o favorecido desta transação"
-	 * @param counterpartyOp   sem {@code byPayee}: como comparar o nome; nulo = qualquer
-	 * @param sameAccount      só na conta desta transação
+	 * @param payeeId            o favorecido cadastrado; nulo = qualquer
+	 * @param payeeOfTransaction a condição de favorecido é "o favorecido desta transação" (cadastrado agora, se
+	 *                           preciso); não vem junto com {@code payeeId}
+	 * @param direction          nula = vale para entrada e saída
+	 * @param accountId          a conta do lançamento de fato; nula = qualquer
 	 */
-	public record RuleDraft(boolean byPayee, TextMatch.Op counterpartyOp, String counterpartyText,
-			TextMatch.Op descriptionOp, String descriptionText, Set<Channel> channels, BigDecimal amountMin,
-			BigDecimal amountMax, Integer dayMin, Integer dayMax, boolean sameAccount, String document) {
+	public record RuleDraft(Long payeeId, boolean payeeOfTransaction, TextMatch.Op counterpartyOp,
+			String counterpartyText, TextMatch.Op descriptionOp, String descriptionText, Set<Channel> channels,
+			Direction direction, BigDecimal amountMin, BigDecimal amountMax, Integer dayMin, Integer dayMax,
+			Long accountId, String document) {
 	}
 
 	/**
@@ -194,14 +197,15 @@ public class CorrectTransactionUseCase {
 			case RULE -> {
 				Optional<Payee> payee = now.payees().resolve(counterparty(tx));
 				Optional<Rule> followed = now.followedRule(tx);
-				Rule asked = ruleFrom(tx, command, payee.map(Payee::id).orElse(null),
+				Long txPayeeId = payee.map(Payee::id).orElse(null);
+				Rule asked = ruleFrom(tx, command, command.rule().payeeOfTransaction() ? txPayeeId : null,
 						followed.map(Rule::then).orElse(null));
 				// favorecido ainda sem cadastro: o nome informado faz o papel dele
 				Rule rule = needsPayee(command) && payee.isEmpty()
 						? asked.withConditions(asked.when().withPayee(null)
 							.withCounterparty(new TextMatch(TextMatch.Op.IS, counterparty(tx).name())))
 						: asked;
-				requireMatches(tx, rule, payee.map(Payee::id).orElse(null));
+				requireMatches(tx, rule, txPayeeId);
 				EditRulesUseCase.check(rule, now);
 				Rule draft = followed.map(old -> rule.withId(old.id()).withPriority(old.priority()))
 					.orElseGet(() -> rule.withId(RulePreview.DRAFT_ID).withPriority(EditRulesUseCase.topPriority(now)));
@@ -304,9 +308,11 @@ public class CorrectTransactionUseCase {
 			}
 			case RULE -> {
 				Optional<Rule> followed = classifier.followedRule(tx);
-				Long payeeId = needsPayee(command) ? editPayees.ensureFor(tx).id() : null;
-				Rule rule = ruleFrom(tx, command, payeeId, followed.map(Rule::then).orElse(null));
+				Long ensuredId = needsPayee(command) ? editPayees.ensureFor(tx).id() : null;
+				Rule rule = ruleFrom(tx, command, ensuredId, followed.map(Rule::then).orElse(null));
 				classifier = reclassifier.classifier();
+				Long payeeId = ensuredId != null ? ensuredId
+						: classifier.payeeOf(tx).map(Payee::id).orElse(null);
 				requireMatches(tx, rule, payeeId);
 				EditRulesUseCase.check(rule, classifier);
 				Rule saved = followed.isPresent()
@@ -377,10 +383,10 @@ public class CorrectTransactionUseCase {
 	}
 
 	/**
-	 * A regra pedida. Na edição da regra seguida ({@code kept}), o que a correção não traz (nulo) fica
+	 * A regra pedida; {@code ensuredId} é o favorecido desta transação, para {@code payeeOfTransaction}. Na edição da regra seguida ({@code kept}), o que a correção não traz (nulo) fica
 	 * como estava nela.
 	 */
-	private Rule ruleFrom(Transaction tx, Command command, Long payeeId, Rule.Actions kept) {
+	private Rule ruleFrom(Transaction tx, Command command, Long ensuredId, Rule.Actions kept) {
 		Entry fact = Classifier.theFact(tx)
 			.orElseThrow(() -> new IllegalArgumentException("Uma transação juntada não recebe regra"));
 		String reported = fact.counterparty() == null ? null : fact.counterparty().name();
@@ -398,14 +404,14 @@ public class CorrectTransactionUseCase {
 		Rule.Actions then = new Rule.Actions(title, account, extraordinary);
 		RuleDraft d = Objects.requireNonNull(command.rule(), "Informe as condições da regra");
 		Rule.Conditions when = Rule.Conditions.builder()
-			.payee(d.byPayee() ? payeeId : null)
-			.counterparty(d.byPayee() ? null : TextMatch.of(d.counterpartyOp(), d.counterpartyText()))
+			.payee(d.payeeOfTransaction() ? ensuredId : d.payeeId())
+			.counterparty(TextMatch.of(d.counterpartyOp(), d.counterpartyText()))
 			.description(TextMatch.of(d.descriptionOp(), d.descriptionText()))
 			.channels(d.channels())
-			.direction(Direction.of(fact))
+			.direction(d.direction())
 			.amount(d.amountMin(), d.amountMax())
 			.days(d.dayMin(), d.dayMax())
-			.account(d.sameAccount() ? fact.account().id() : null)
+			.account(d.accountId())
 			.document(d.document())
 			.build();
 		return Rule.of(when, then);
@@ -418,7 +424,7 @@ public class CorrectTransactionUseCase {
 	}
 
 	private static boolean needsPayee(Command command) {
-		return command.rule() != null && command.rule().byPayee();
+		return command.rule() != null && command.rule().payeeOfTransaction();
 	}
 
 	private static void requireMatches(Transaction tx, Rule rule, Long payeeId) {
