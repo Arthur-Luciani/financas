@@ -74,6 +74,12 @@ Toda tela é de um tipo, e o tipo diz onde ela fica e como se comporta.
 
 A Revisar continua imersiva (ADR-0004, item 4). O "A fazer" continua na barra lateral.
 
+A **sidebar da transação é um painel, não um diálogo** (#327): sem véu, a lista ao lado continua clicável (clicar
+noutra linha troca a transação aberta, e a aberta fica marcada), e ↑ e ↓ (fora de campo de texto) trocam para a
+anterior e a próxima na ordem da lista de onde ela foi aberta, com "n de m". O conteúdo da página encolhe para ela
+não cobrir a lista, no computador; no celular ela segue ocupando a tela. Com alteração não salva, trocar pergunta
+"Salvar e ir" ou "Descartar". Nos diálogos de verdade (a regra, ADR-0038), o diálogo abre por cima do painel.
+
 ### 3. O Início
 A tela Conta vira o **Início** (`/inicio`; `/conta` redireciona). Ela abre com o ciclo da última
 sincronização (capítulos 1 a 4: quantas chegaram, quantas o Cofre classificou, quantas faltam e o que

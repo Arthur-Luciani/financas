@@ -6,6 +6,7 @@ import { provideRouter } from '@angular/router';
 import { account } from '../api/testing';
 import { Month, MonthLine, Overview } from '../api/types';
 import { MonthPage } from './month-page';
+import { TransactionDrawerStore } from './transaction-drawer';
 
 const FEIRA = account({ id: 2, name: 'Feira' });
 
@@ -92,5 +93,21 @@ describe('tela Mês', () => {
     expect(rows[0].querySelector('.tx-note')!.textContent).toContain('churrasco');
     expect(rows[1].querySelector('.tx-payee')!.textContent!.trim()).toBe('Feirinha');
     expect(rows[1].querySelector('.tx-note')).toBeNull();
+  });
+
+  it('abrir passa os ids na ordem da tela e marca a linha aberta', async () => {
+    el.querySelector<HTMLButtonElement>('.bar-btn')!.click();
+    await render();
+    const store = TestBed.inject(TransactionDrawerStore);
+
+    el.querySelectorAll<HTMLButtonElement>('.tx')[1].click();
+    await render();
+
+    expect(store.transactionId()).toBe(11);
+    expect(store.ids()).toEqual([10, 11]);
+    const rows = el.querySelectorAll('.tx');
+    expect(rows[0].classList).not.toContain('active');
+    expect(rows[1].classList).toContain('active');
+    store.close();
   });
 });

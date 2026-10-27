@@ -380,7 +380,7 @@ export class ReviewPage {
     const item = this.current();
     const s = this.suggestion();
     if (item && s) {
-      this.drawer.open(item.transaction.id, s);
+      this.drawer.open(item.transaction.id, [], s);
     }
   }
 
@@ -468,7 +468,7 @@ export class ReviewPage {
   protected defineRule(): void {
     const item = this.current();
     if (item) {
-      this.drawer.open(item.transaction.id, null, true);
+      this.drawer.open(item.transaction.id, [], null, true);
     }
   }
 

@@ -164,11 +164,11 @@
           @if (openPart() === p.key) {
           <div class="part-txs" animate.enter="anim-expand">
             @for (l of p.lines; track l.transactionId) {
-            <ng-container [ngTemplateOutlet]="txRow" [ngTemplateOutletContext]="{ $implicit: l, nested: true }" />
+            <ng-container [ngTemplateOutlet]="txRow" [ngTemplateOutletContext]="{ $implicit: l, nested: true, ids: p.ids }" />
             }
           </div>
           } } } @else { @for (p of b.parts; track p.key) { @for (l of p.lines; track l.transactionId) {
-          <ng-container [ngTemplateOutlet]="txRow" [ngTemplateOutletContext]="{ $implicit: l, nested: false }" />
+          <ng-container [ngTemplateOutlet]="txRow" [ngTemplateOutletContext]="{ $implicit: l, nested: false, ids: b.ids }" />
           } } }
         </div>
         }
@@ -180,12 +180,12 @@
   } } }
 </div>
 
-<ng-template #txRow let-l let-nested="nested">
+<ng-template #txRow let-l let-nested="nested" let-ids="ids">
   <button
     class="tx"
     [class.nested]="nested"
     [class.active]="drawer.transactionId() === line(l).transactionId"
-    (click)="drawer.open(line(l).transactionId)"
+    (click)="drawer.open(line(l).transactionId, ids)"
   >
     <span class="tx-date">{{ dayMonth(line(l).date) }}</span>
     <span class="tx-desc">
