@@ -242,6 +242,7 @@ describe('diálogo de regra (tela)', () => {
 
     expect(store.request()).toBeNull();
     expect(store.saved()).toBe(1);
+    expect(store.lastSaved).toEqual({ transactionId: 1, batchId: 8 });
     expect(TestBed.inject(ToastStore).message()?.action?.label).toBe('Desfazer');
   });
 

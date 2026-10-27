@@ -31,6 +31,8 @@ export class RuleDialogStore {
   readonly request = signal<RuleDialogRequest | null>(null);
   /** conta as gravações, para quem abriu o diálogo recarregar (a revisão) */
   readonly saved = signal(0);
+  /** a última gravação: a transação de origem e o lote, para o Z da revisão desfazer */
+  lastSaved: { transactionId: number; batchId: number | null } | null = null;
   /** de onde o diálogo foi aberto, para devolver o foco ao fechar */
   private origin: HTMLElement | null = null;
 
@@ -280,6 +282,7 @@ export class RuleDialog {
         const account = correction.accountId == null ? null : this.accounts.label(correction.accountId);
         const notice = saveNotice({ kind: 'rule', correction, note: null }, payeeName(o), reportedName(o), account, others.size);
         this.undoService.offer(notice.text, notice.detail, r.batchId);
+        this.store.lastSaved = { transactionId: id, batchId: r.batchId };
         this.store.saved.update((n) => n + 1);
         this.saving.set(false);
         this.store.close();

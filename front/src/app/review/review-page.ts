@@ -312,6 +312,11 @@ export class ReviewPage {
     const savedAtStart = this.ruleDialog.saved();
     effect(() => {
       if (this.ruleDialog.saved() > savedAtStart) {
+        // o Z desfaz o lote do diálogo, como o de qualquer decisão da fila
+        const last = untracked(() => this.ruleDialog.lastSaved);
+        if (last?.batchId != null) {
+          untracked(() => this.history.update((h) => [...h, { batchId: last.batchId, transactionId: last.transactionId }]));
+        }
         const month = untracked(() => this.month());
         if (month) {
           untracked(() => this.load(month, false));

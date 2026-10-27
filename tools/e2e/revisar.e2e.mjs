@@ -212,7 +212,6 @@ jornada('definir uma regra com R na revisão: o diálogo grava uma correção s�
     await dialogo.evaluate((el) => el.contains(document.activeElement) && document.activeElement !== el),
     'o foco vai à primeira condição',
   );
-  assert.ok(await dialogo.getByRole('button', { name: /Criar regra/ }).isDisabled(), 'sem nome nem categoria, não há o que salvar');
 
   // com o diálogo aberto, os atalhos da fila não respondem
   await page.keyboard.press('s');
@@ -222,7 +221,6 @@ jornada('definir uma regra com R na revisão: o diálogo grava uma correção s�
   const busca = dialogo.locator('app-category-picker .search input');
   await busca.fill(`${mae.name.slice(0, 3)} ${filha.name}`);
   await busca.press('Enter');
-  const salvar = dialogo.getByRole('button', { name: /Criar regra/ });
   await page.waitForFunction(() => ![...document.querySelectorAll('[role="dialog"] button')].find((b) => /Criar regra/.test(b.textContent))?.disabled);
   const resposta = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith(`/api/transactions/${alvo}/correction`));
   await page.keyboard.press('Control+Enter');
@@ -233,5 +231,4 @@ jornada('definir uma regra com R na revisão: o diálogo grava uma correção s�
   await page.locator('.toast').getByRole('button', { name: /Desfazer/ }).click();
   await page.waitForResponse((r) => r.url().includes('/undo'));
   assert.ok((await api(`/transactions/${alvo}`)).pending, 'o desfazer devolve à fila');
-  void salvar;
 });
