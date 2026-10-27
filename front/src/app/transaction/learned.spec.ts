@@ -1,6 +1,13 @@
-import { Learned, Rule } from '../api/types';
-import { Condition, ruleOfCondition } from './correction';
+import { CorrectionRule, Learned, Rule } from '../api/types';
 import { ONLY_THIS, alsoChanged, learnedSentence, lesson, lessonResult, reviewNotice, ruleLesson, saveNotice } from './learned';
+
+/** A regra do diálogo de regra, com o favorecido da transação (que vai à parte no pedido). */
+type Condition = CorrectionRule & { payeeOfTransaction: boolean };
+
+function ruleOfCondition(c: Condition): { rule: CorrectionRule; payeeOfTransaction: boolean } {
+  const { payeeOfTransaction, ...rule } = c;
+  return { rule, payeeOfTransaction };
+}
 
 const LABELS: Record<number, string> = { 6: 'Hobbies › Futebol', 7: 'Mercado' };
 const label = (id: number) => LABELS[id] ?? `conta ${id}`;

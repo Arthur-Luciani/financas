@@ -4,7 +4,8 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideRouter } from '@angular/router';
 
 import { ACCOUNTS, LAZER, MERCADO, counter, fact, transaction } from '../api/testing';
-import { Preview, PreviewChange, Resolution, RuleSuggestion, Transaction } from '../api/types';
+import { Resolution, Rule, RuleEntry, RuleSuggestion, Transaction } from '../api/types';
+import { RuleDialogStore } from '../rule/rule-dialog';
 import { ToastStore } from '../shared/toast';
 import { TransactionDrawer, TransactionDrawerStore } from './transaction-drawer';
 
@@ -22,35 +23,33 @@ const RESOLUTION: Resolution = {
   ruleAccountId: null,
 };
 
-function change(id: number): PreviewChange {
-  return {
-    transactionId: id,
-    date: '2026-08-05',
-    amount: -60,
-    nameBefore: 'Pessoa Exemplo',
-    nameAfter: 'Futebol',
-    accountBefore: null,
-    accountAfter: MERCADO.id,
-    extraordinaryBefore: false,
-    extraordinaryAfter: id === 2,
-    pendingAfter: false,
-  };
-}
-
-/** A prévia: muda esta e a de setembro; casa com uma manual de julho. */
-const PREVIEW: Preview = {
-  draftId: -1,
-  changes: [change(1), change(2)],
-  classified: [],
-  takenFrom: [],
-  shadowedBy: [],
-  manual: [{ transactionId: 9, date: '2026-07-05', amount: -60, name: 'Pessoa Exemplo', accountId: 11 }],
-  matchCount: 3,
+const FUTEBOL_RULE: Rule = {
+  id: 3,
+  priority: 1,
+  enabled: true,
+  payeeId: 4,
+  counterpartyOp: null,
+  counterpartyText: null,
+  descriptionOp: null,
+  descriptionText: null,
+  channels: null,
+  direction: 'OUT',
+  amountMin: 60,
+  amountMax: 60,
+  dayMin: null,
+  dayMax: null,
+  accountId: null,
+  document: null,
+  title: 'Futebol',
+  counterAccountId: MERCADO.id,
+  extraordinary: false,
+  createdAt: null,
+  updatedAt: null,
 };
 
 /**
- * A sidebar montada (componente e template), com o HTTP simulado: abre uma transação, cria uma
- * regra pela tela e confere a correção que sai.
+ * A sidebar montada (componente e template), com o HTTP simulado: abre uma transação, corrige-a pela tela
+ * e confere a correção que sai e a linha da regra, que abre o diálogo (ADR-0038).
  */
 describe('sidebar de correção (tela)', () => {
   let http: HttpTestingController;
@@ -60,21 +59,20 @@ describe('sidebar de correção (tela)', () => {
   let suggestions: RuleSuggestion[] = [];
   /** como o back resolve a transação aberta */
   let resolution: Resolution = RESOLUTION;
-  /** o que a prévia devolve */
-  let preview: Preview = PREVIEW;
+  /** as regras que o back devolve */
+  let rules: Pick<RuleEntry, 'rule'>[] = [];
   /** o que muda na transação aberta */
   let opened: Partial<Transaction> = {};
 
-  /** Responde o que a sidebar pede (contas, transação, resolução, regras, histórico, prévia). */
+  /** Responde o que a sidebar pede (contas, transação, resolução, regras, histórico). */
   function answerReads(): void {
     for (const req of http.match(() => true)) {
       const url = req.request.url;
-      if (req.request.method === 'POST' && url.endsWith('/correction/preview')) req.flush(preview);
       if (req.request.method !== 'GET') continue;
       if (url === '/api/accounts') req.flush(ACCOUNTS);
       else if (/^\/api\/transactions\/\d+$/.test(url)) req.flush(transaction({ id: Number(url.split('/').at(-1)), ...opened }));
       else if (url.endsWith('/resolution')) req.flush(resolution);
-      else if (url === '/api/rules') req.flush([]);
+      else if (url === '/api/rules') req.flush(rules);
       else if (url === '/api/rules/suggestions') req.flush(suggestions);
       else if (url.endsWith('/history')) req.flush([]);
       else if (url.endsWith('/source-records')) req.flush([]);
@@ -106,7 +104,7 @@ describe('sidebar de correção (tela)', () => {
   beforeEach(async () => {
     suggestions = [];
     resolution = RESOLUTION;
-    preview = PREVIEW;
+    rules = [];
     opened = {};
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
@@ -118,15 +116,15 @@ describe('sidebar de correção (tela)', () => {
     await render();
   });
 
-  it('abre em "Só esta", sem nada para salvar', () => {
+  it('abre sem nada para salvar, com a linha da regra no lugar do "Lembrar"', () => {
     expect(el.querySelector('.name-input')).not.toBeNull();
-    expect(el.querySelector('.remember .label')?.textContent?.trim()).toBe('Lembrar');
-    expect(button('Só esta').classList).toContain('on');
-    expect(button('Sempre para Pessoa Exemplo')).toBeTruthy();
+    expect(el.querySelector('.remember')).toBeNull();
+    expect(el.textContent).not.toContain('Sempre para');
+    expect(el.querySelector('.rule')).toBeNull();
     expect(button('Nada mudou').disabled).toBe(true);
   });
 
-  it('"Só esta" com categoria: a correção só desta', async () => {
+  it('salvar vale só para esta: a correção só desta', async () => {
     await pickMercado();
     const save = el.querySelector<HTMLButtonElement>('.actions .btn')!;
     expect(save.textContent?.trim()).toBe('Salvar');
@@ -135,185 +133,155 @@ describe('sidebar de correção (tela)', () => {
     const req = http.expectOne((r) => r.method === 'POST' && r.url === '/api/transactions/1/correction');
     expect(req.request.body).toEqual({ scope: 'ONLY_THIS', accountId: MERCADO.id });
     req.flush({ transaction: transaction(), resolution: RESOLUTION, batchId: 10 });
+    expect(TestBed.inject(ToastStore).message()?.text).toBe('Feito.');
   });
 
-  it('cria uma regra de valor com nome e categoria', async () => {
-    button('Sempre para Pessoa Exemplo').click();
-    await render();
-    button('+ Valor').click();
-    await render();
-
+  it('nome, anotação e fora da rotina vão na mesma correção', async () => {
     const name = el.querySelector<HTMLInputElement>('.name-input')!;
     name.value = 'Futebol';
     name.dispatchEvent(new Event('input'));
-    await pickMercado();
-
-    expect([...el.querySelectorAll('.rule .kw')].map((k) => k.textContent?.trim())).toEqual(['QUANDO', 'ENTÃO']);
-    expect(el.querySelector('.rule-foot')?.textContent).toContain('Muda também 1 já importada');
-    const save = el.querySelector<HTMLButtonElement>('.actions .btn')!;
-    expect(save.textContent?.trim()).toBe('Criar regra');
-    expect(save.disabled).toBe(false);
-    save.click();
-
-    const req = http.expectOne((r) => r.method === 'POST' && r.url === '/api/transactions/1/correction');
-    expect(req.request.body).toEqual({
-      scope: 'RULE',
-      payeeOfTransaction: true,
-      rule: {
-        id: null,
-        enabled: null,
-        title: null,
-        counterAccountId: null,
-        extraordinary: null,
-        payeeId: null,
-        counterpartyOp: null,
-        counterpartyText: null,
-        descriptionOp: null,
-        descriptionText: null,
-        channels: null,
-        amountMin: 60,
-        amountMax: 60,
-        dayMin: null,
-        dayMax: null,
-        direction: 'OUT',
-        accountId: null,
-        document: null,
-      },
-      accountId: MERCADO.id,
-      title: 'Futebol',
-      extraordinary: false,
-      adopt: [],
-      aboveRuleId: null,
-    });
-    req.flush({ transaction: transaction(), resolution: RESOLUTION, batchId: 10 });
-  });
-
-  it('"Sempre para" sem condição dá nome ao favorecido', async () => {
-    button('Sempre para Pessoa Exemplo').click();
+    const note = el.querySelector<HTMLInputElement>('.note-input')!;
+    note.value = 'aula';
+    note.dispatchEvent(new Event('input'));
     await render();
-    const name = el.querySelector<HTMLInputElement>('.name-input')!;
-    name.value = 'Futebol';
-    name.dispatchEvent(new Event('input'));
-    await render();
-
-    const then = [...el.querySelectorAll('.then')].map((t) => t.textContent?.replace(/\s+/g, ''));
-    expect(then[0]).toBe('Nome→Futebol');
-    expect(el.textContent).not.toContain('Apelido');
     el.querySelector<HTMLButtonElement>('.actions .btn')!.click();
 
     const req = http.expectOne((r) => r.method === 'POST' && r.url === '/api/transactions/1/correction');
-    expect(req.request.body).toEqual({ scope: 'PAYEE', title: 'Futebol', adopt: [], aboveRuleId: null });
-    req.flush({ transaction: transaction(), resolution: RESOLUTION, batchId: 10 });
-    expect(TestBed.inject(ToastStore).message()?.text).toBe('Aprendi: as próximas de Pessoa Exemplo se chamam Futebol.');
+    expect(req.request.body).toEqual({ scope: 'ONLY_THIS', title: 'Futebol', note: 'aula' });
+    req.flush({ transaction: transaction(), resolution: RESOLUTION, batchId: 11 });
   });
 
-  it('"Sempre para" com o nome apagado tira o nome do favorecido e o aviso cita o informado', async () => {
-    resolution = { ...RESOLUTION, transactionId: 2, payeeId: 7, payeeName: 'Padaria do Zé', name: 'Padaria do Zé', nameSource: 'NICKNAME' };
+  describe('a linha "Regra"', () => {
+    const dialog = () => TestBed.inject(RuleDialogStore);
+    const row = () => el.querySelector('.rule-row')!;
+
+    it('sem regra: diz que nenhuma decide e oferece "Criar regra…"', () => {
+      expect(row().querySelector('.label')?.textContent?.trim()).toBe('Regra');
+      expect(row().textContent).toContain('Nenhuma regra decide esta transação');
+      expect(button('Criar regra…')).toBeTruthy();
+    });
+
+    it('"Criar regra…" abre o diálogo por cima, sem fechar o painel', async () => {
+      button('Criar regra…').click();
+      await render();
+      expect(dialog().request()?.transactionId).toBe(1);
+      expect(dialog().request()?.suggestion).toBeNull();
+      expect(TestBed.inject(TransactionDrawerStore).transactionId()).toBe(1);
+    });
+
+    it('R abre o diálogo; com o foco num campo, não', async () => {
+      el.querySelector<HTMLInputElement>('.name-input')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'r', bubbles: true }));
+      await render();
+      expect(dialog().request()).toBeNull();
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'r', bubbles: true }));
+      await render();
+      expect(dialog().request()?.transactionId).toBe(1);
+    });
+
+    it('com o diálogo aberto, Esc e as setas são dele: o painel não fecha nem troca', async () => {
+      const drawer = TestBed.inject(TransactionDrawerStore);
+      drawer.open(1, [1, 2]);
+      await render();
+      dialog().open(1);
+      await render();
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+      await render();
+      expect(drawer.transactionId()).toBe(1);
+    });
+
+    it('a regra seguida aparece em frase, com "Editar a regra…"', async () => {
+      rules = [{ rule: FUTEBOL_RULE }];
+      resolution = { ...RESOLUTION, transactionId: 2, followedRuleId: 3, payeeId: 4, name: 'Futebol', nameSource: 'RULE' };
+      opened = { source: 'RULE', pending: false, entries: [fact(), counter(MERCADO.id)] };
+      TestBed.inject(TransactionDrawerStore).close();
+      await render();
+      TestBed.inject(TransactionDrawerStore).open(2);
+      await render();
+
+      expect(row().textContent).toContain('R$ 60,00');
+      expect(button('Editar a regra…')).toBeTruthy();
+      button('Editar a regra…').click();
+      await render();
+      expect(dialog().request()?.transactionId).toBe(2);
+    });
+
+    it('depois de salvar a regra no diálogo, o painel recarrega a transação e avisa as listas', async () => {
+      const drawer = TestBed.inject(TransactionDrawerStore);
+      const before = drawer.saved();
+      dialog().open(1);
+      await render();
+      dialog().saved.update((n) => n + 1);
+      dialog().close();
+      await render();
+      expect(drawer.saved()).toBe(before + 1);
+      expect(drawer.transactionId()).toBe(1);
+      expect(el.querySelector('.name-input')).not.toBeNull();
+    });
+
+    it('com alteração não salva, pergunta antes: continuar editando fica, descartar abre', async () => {
+      const name = el.querySelector<HTMLInputElement>('.name-input')!;
+      name.value = 'Outro nome';
+      name.dispatchEvent(new Event('input'));
+      await render();
+
+      button('Criar regra…').click();
+      await render();
+      expect(dialog().request()).toBeNull();
+      expect(el.querySelector('.switch-note')?.textContent).toContain('alterações não salvas');
+
+      button('Continuar editando').click();
+      await render();
+      expect(el.querySelector('.switch-note')).toBeNull();
+      expect(el.querySelector<HTMLInputElement>('.name-input')!.value).toBe('Outro nome');
+
+      button('Criar regra…').click();
+      await render();
+      button('Descartar').click();
+      await render();
+      expect(dialog().request()?.transactionId).toBe(1);
+      expect(el.querySelector<HTMLInputElement>('.name-input')!.value).toBe('Pessoa Exemplo');
+    });
+
+    it('"Salvar e abrir a regra" salva a transação e abre o diálogo', async () => {
+      await pickMercado();
+      button('Criar regra…').click();
+      await render();
+      button('Salvar e abrir a regra').click();
+      http
+        .expectOne((r) => r.method === 'POST' && r.url === '/api/transactions/1/correction')
+        .flush({ transaction: transaction(), resolution: RESOLUTION, batchId: 30 });
+      await render();
+      expect(dialog().request()?.transactionId).toBe(1);
+      expect(TestBed.inject(TransactionDrawerStore).transactionId()).toBe(1);
+    });
+
+    it('sem contraparte ou juntada, não há linha de regra', async () => {
+      opened = { entries: [fact({ counterparty: null }), counter()] };
+      TestBed.inject(TransactionDrawerStore).close();
+      await render();
+      TestBed.inject(TransactionDrawerStore).open(2);
+      await render();
+      expect(el.querySelector('.rule-row')).toBeNull();
+    });
+  });
+
+  it('salvar numa que seguia uma regra avisa que ela deixa de segui-la', async () => {
+    rules = [{ rule: FUTEBOL_RULE }];
+    resolution = { ...RESOLUTION, transactionId: 2, followedRuleId: 3, payeeId: 4, name: 'Futebol', nameSource: 'RULE' };
+    opened = { source: 'RULE', pending: false, entries: [fact(), counter(MERCADO.id)] };
     TestBed.inject(TransactionDrawerStore).close();
     await render();
     TestBed.inject(TransactionDrawerStore).open(2);
     await render();
-    button('Sempre para Padaria do Zé').click();
-    await render();
-    const name = el.querySelector<HTMLInputElement>('.name-input')!;
-    name.value = '';
-    name.dispatchEvent(new Event('input'));
-    await render();
+    expect(el.querySelector('.hint')).toBeNull();
 
-    const then = [...el.querySelectorAll('.then')].map((t) => t.textContent?.replace(/\s+/g, ''));
-    expect(then[0]).toBe('Nome→PessoaExemplo');
-    el.querySelector<HTMLButtonElement>('.actions .btn')!.click();
-
-    const req = http.expectOne((r) => r.method === 'POST' && r.url === '/api/transactions/2/correction');
-    expect(req.request.body).toEqual({ scope: 'PAYEE', title: '', adopt: [], aboveRuleId: null });
-    req.flush({ transaction: transaction(), resolution: RESOLUTION, batchId: 13 });
-    expect(TestBed.inject(ToastStore).message()?.text).toBe('Aprendi: as próximas de Padaria do Zé se chamam Pessoa Exemplo.');
-  });
-
-  it('a prévia lista o que muda e deixa a manual passar a seguir a regra', async () => {
-    button('Sempre para Pessoa Exemplo').click();
+    const note = el.querySelector<HTMLInputElement>('.note-input')!;
+    note.value = 'aula';
+    note.dispatchEvent(new Event('input'));
     await render();
-    button('+ Valor').click();
-    await render();
-    await pickMercado();
-
-    expect(el.querySelector('.rule-foot')?.textContent).toContain('confira a prévia');
-    button('Ver o que muda').click();
-    await render();
-    expect(el.querySelectorAll('.pv-row').length).toBe(2);
-    expect(el.querySelectorAll('.pv-row')[1].textContent).toContain('passa a ser fora da rotina');
-    expect(el.querySelector('.pv-manual')?.textContent).toContain('Lazer');
-
-    el.querySelector<HTMLInputElement>('.pv-manual input')!.click();
-    await render();
-    expect(el.querySelector('.pv-title')?.textContent).toContain('Muda 3 transações');
-
-    el.querySelector<HTMLButtonElement>('.actions .btn')!.click();
-    const req = http.expectOne((r) => r.method === 'POST' && r.url === '/api/transactions/1/correction');
-    expect(req.request.body.adopt).toEqual([9]);
-    req.flush({ transaction: transaction(), resolution: RESOLUTION, batchId: 11 });
-  });
-
-  it('a prévia lista à parte as já classificadas que mudariam, e só as marcadas mudam (ADR-0033, item 3)', async () => {
-    const classified = (id: number): PreviewChange => ({ ...change(id), nameAfter: 'Pessoa Exemplo', accountBefore: LAZER.id });
-    preview = { ...PREVIEW, manual: [], classified: [classified(5), classified(6)], matchCount: 4 };
-    button('Sempre para Pessoa Exemplo').click();
-    await render();
-    button('+ Valor').click();
-    await render();
-    await pickMercado();
-
-    expect(el.querySelector('.rule-foot')?.textContent).toContain('Muda também 1 já importada · 2 já classificadas ficam como estão');
-    expect(el.querySelector('.rule-foot')?.textContent).toContain('confira a prévia');
-    button('Ver o que muda').click();
-    await render();
-    const rows = () => [...el.querySelectorAll<HTMLLabelElement>('.pv-classified')];
-    expect(rows().length).toBe(2);
-    expect(rows()[0].textContent).toContain('Lazer → Mercado');
-    expect(rows().every((r) => !r.querySelector('input')!.checked)).toBe(true);
-    expect(el.querySelector('.pv-title')?.textContent).toContain('Muda 2 transações');
-
-    button('Aplicar também a estas 2').click();
-    await render();
-    expect(rows().every((r) => r.querySelector('input')!.checked)).toBe(true);
-    expect(el.querySelector('.pv-title')?.textContent).toContain('Muda 4 transações');
-    expect(button('Desmarcar todas')).toBeTruthy();
-
-    rows()[0].querySelector('input')!.click();
-    await render();
-    expect(el.querySelector('.pv-title')?.textContent).toContain('Muda 3 transações');
-
-    el.querySelector<HTMLButtonElement>('.actions .btn')!.click();
-    const req = http.expectOne((r) => r.method === 'POST' && r.url === '/api/transactions/1/correction');
-    expect(req.request.body.adopt).toEqual([6]);
-    req.flush({ transaction: transaction(), resolution: RESOLUTION, batchId: 14 });
-  });
-
-  it('a já classificada marcada sai da escolha quando a nova prévia não a traz mais', async () => {
-    const classified = (id: number): PreviewChange => ({ ...change(id), accountBefore: LAZER.id });
-    preview = { ...PREVIEW, manual: [], classified: [classified(5), classified(6)] };
-    button('Sempre para Pessoa Exemplo').click();
-    await render();
-    button('+ Valor').click();
-    await render();
-    await pickMercado();
-    button('Ver o que muda').click();
-    await render();
-    button('Aplicar também a estas 2').click();
-    await render();
-
-    preview = { ...PREVIEW, manual: [], classified: [classified(6)] };
-    button('← Voltar para a regra').click();
-    await render();
-    const name = el.querySelector<HTMLInputElement>('.name-input')!;
-    name.value = 'Futebol';
-    name.dispatchEvent(new Event('input'));
-    await render();
-
-    el.querySelector<HTMLButtonElement>('.actions .btn')!.click();
-    const req = http.expectOne((r) => r.method === 'POST' && r.url === '/api/transactions/1/correction');
-    expect(req.request.body.adopt).toEqual([6]);
-    req.flush({ transaction: transaction(), resolution: RESOLUTION, batchId: 15 });
+    expect(el.querySelector('.hint')?.textContent).toContain('deixa de seguir a regra de');
   });
 
   it('a que ficou na categoria de antes de uma regra diz a que a regra dá hoje', async () => {
@@ -324,12 +292,9 @@ describe('sidebar de correção (tela)', () => {
     TestBed.inject(TransactionDrawerStore).open(3);
     await render();
 
-    expect(button('Sempre para Pessoa Exemplo').classList).toContain('on');
     const stale = el.querySelector('.stale')?.textContent?.replace(/\s+/g, ' ');
     expect(stale).toContain('Esta ficou em Lazer');
     expect(stale).toContain('hoje a regra de Pessoa Exemplo leva para Mercado');
-    // o rascunho continua na dela
-    expect([...el.querySelectorAll('.then')][1].textContent?.replace(/\s+/g, '')).toBe('Categoria→Lazer');
   });
 
   it('sem favorecido cadastrado, não há regra para comparar: sem aviso', async () => {
@@ -340,7 +305,6 @@ describe('sidebar de correção (tela)', () => {
     TestBed.inject(TransactionDrawerStore).open(3);
     await render();
 
-    expect(button('Sempre para Pessoa Exemplo').classList).toContain('on');
     expect(el.querySelector('.stale')).toBeNull();
   });
 
@@ -352,62 +316,32 @@ describe('sidebar de correção (tela)', () => {
     TestBed.inject(TransactionDrawerStore).open(3);
     await render();
 
-    expect(button('Sempre para Pessoa Exemplo').classList).toContain('on');
     expect(el.querySelector('.stale')).toBeNull();
   });
 
-  it('aceitar a sugestão preenche a regra e adota as manuais', async () => {
-    suggestions = [
-      {
-        signature: 'REPEATED:PESSOA EXEMPLO:10:60',
-        kind: 'REPEATED',
-        text: 'Você pôs 2 de R$ 60 para Pessoa Exemplo em Mercado à mão. Criar a regra?',
-        command: {
-          scope: 'RULE',
-          accountId: MERCADO.id,
-          title: 'Futebol',
-          payeeOfTransaction: true,
-          rule: {
-            id: null,
-            enabled: null,
-            title: null,
-            counterAccountId: null,
-            extraordinary: null,
-            payeeId: null,
-            counterpartyOp: null,
-            counterpartyText: null,
-            descriptionOp: null,
-            descriptionText: null,
-            channels: null,
-            amountMin: 60,
-            amountMax: 60,
-            dayMin: null,
-            dayMax: null,
-            direction: 'OUT',
-            accountId: null,
-            document: null,
-          },
-          adopt: [9],
-        },
-        reach: 1,
-      },
-    ];
+  it('a sugestão "Criar regra" abre o diálogo com ela, sem tocar no rascunho', async () => {
+    const suggestion = {
+      signature: 'REPEATED:PESSOA EXEMPLO:10:60',
+      kind: 'REPEATED',
+      text: 'Você pôs 2 de R$ 60 para Pessoa Exemplo em Mercado à mão. Criar a regra?',
+      command: { scope: 'RULE', accountId: MERCADO.id, title: 'Futebol', payeeOfTransaction: true, adopt: [9] },
+      reach: 1,
+    } as RuleSuggestion;
+    suggestions = [suggestion];
     TestBed.inject(TransactionDrawerStore).close();
     await render();
     TestBed.inject(TransactionDrawerStore).open(2);
     await render();
     expect(el.querySelector('.suggestion')?.textContent).toContain('Criar a regra?');
 
-    button('Criar regra').click();
+    el.querySelector<HTMLButtonElement>('.suggestion .link-btn')!.click();
     await render();
-    expect(el.querySelector('.suggestion')).toBeNull();
-    expect(el.querySelector<HTMLInputElement>('.name-input')!.value).toBe('Futebol');
-
-    el.querySelector<HTMLButtonElement>('.actions .btn')!.click();
-    const req = http.expectOne((r) => r.method === 'POST' && r.url === '/api/transactions/2/correction');
-    expect([req.request.body.rule.amountMin, req.request.body.accountId, req.request.body.adopt]).toEqual([60, MERCADO.id, [9]]);
-    req.flush({ transaction: transaction(), resolution: RESOLUTION, batchId: 12 });
+    const dialog = TestBed.inject(RuleDialogStore);
+    expect(dialog.request()?.transactionId).toBe(2);
+    expect(dialog.request()?.suggestion).toEqual(suggestion);
+    expect(button('Nada mudou').disabled).toBe(true);
   });
+
   describe('painel', () => {
     const store = () => TestBed.inject(TransactionDrawerStore);
     const position = () => el.querySelector('.position')?.textContent?.trim();

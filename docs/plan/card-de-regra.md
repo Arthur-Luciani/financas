@@ -335,6 +335,17 @@ regra… R" ou "Criar regra…", que abre o diálogo de regra por cima da sideba
 
 ### Handoff
 
+**Etapa 5 feita (PR de etapa, `Refs #295`).**
+
+- **Feito:** a sidebar (`transaction-drawer`) decide só a transação: saíram o segmentado "Lembrar", o bloco QUANDO … ENTÃO …, a vista "Ver o que muda" e o que só eles usavam (`adopt`, `above`, prévia, `mode`). No lugar entrou a linha **Regra**: a frase da regra seguida (`describeCondition`), "Segue o cadastro de X" quando não há regra com condição, ou "Nenhuma regra decide esta transação", com "Editar a regra…" / "Criar regra…" (e a tecla **R** fora de um campo) que abrem o `RuleDialogStore` por cima do painel; as sugestões da sidebar ("Criar regra") abrem o diálogo com a sugestão. O diálogo fechado ou salvo devolve o foco ao painel; salvar recarrega a transação e conta em `drawer.saved` (as listas recarregam). Com alteração não salva, abrir a regra pergunta "Salvar e abrir a regra / Descartar / Continuar editando". Com o diálogo aberto, o Esc, as setas e os atalhos do painel não respondem (são do diálogo). `correction.ts` ficou com a decisão da transação (`Draft` = nome, anotação, categoria, fora da rotina; `planSave` só monta `ONLY_THIS`); `SavePlan` foi para o `learned.ts`, onde o aviso o usa. A anotação agora vai na própria correção.
+- **Decisões:** a dica "deixa de seguir a regra de X" aparece quando a transação seguia uma regra e há alteração; o aviso de categoria de antes de uma mudança no cadastro (`stale`) ficou sob a linha da regra. Os textos "para aplicar também, use a sidebar da transação" do card autônomo passaram a "edite a regra pela transação".
+- **Pegadinhas:** o E2E `regra` (sidebar com as já classificadas) passou a abrir o diálogo pela linha "Regra"; o Ctrl+Enter logo depois de marcar uma já classificada corre contra o efeito do card (o rascunho sai num efeito), então a jornada espera dois quadros antes.
+- **Pendências:**
+  - o Esc com o menu de categorias do diálogo aberto e o foco ao fechar já eram da etapa 4 → sem mudança.
+  - o `PAYEE` continua no back e na revisão ("Sempre para" da fila), só a sidebar deixou de usá-lo → descartada (o contrato manda a sidebar, não o endpoint).
+- **Achados do `/code-review`:** ver o PR.
+- **Verificado:** `npm test` (428), `lint`, `format:check`, `node tools/e2e/rodar.mjs` (28 jornadas) e `node tools/verificar.mjs` verdes; o back não mudou nesta etapa.
+
 ## 6. Artifact "Cofre — Fundamentos"
 
 **Revisar:** não — o Cofre — App já foi atualizado no preparar; o Fundamentos registra as peças, e o PR final traz o

@@ -362,7 +362,7 @@
     } } @else {
     <div class="pv-note">
       {{ p.classified.length === 1 ? '1 já classificada mudaria e fica como está' : p.classified.length + ' já classificadas mudariam e
-      ficam como estão' }} (para aplicar também, use a sidebar da transação).
+      ficam como estão' }} (para aplicar também, edite a regra pela transação).
     </div>
     } } @if (p.manual.length > 0) { @if (mode() === 'embedded') {
     <div class="pv-note">Escolhidas à mão que a regra casa: não mudam, a não ser que marque para seguirem a regra.</div>
@@ -376,7 +376,7 @@
     } } @else {
     <div class="pv-note">
       {{ p.manual.length }} {{ p.manual.length === 1 ? 'transação escolhida' : 'transações escolhidas' }} à mão também {{ p.manual.length
-      === 1 ? 'casa' : 'casam' }} e não {{ p.manual.length === 1 ? 'muda' : 'mudam' }} (para mudar, use a sidebar da transação).
+      === 1 ? 'casa' : 'casam' }} e não {{ p.manual.length === 1 ? 'muda' : 'mudam' }} (para mudar, edite a regra pela transação).
     </div>
     } } } @else {
     <span class="hint">Calculando…</span>

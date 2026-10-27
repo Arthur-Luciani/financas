@@ -1,5 +1,6 @@
 // Criar uma regra no editor: a prévia diz quantas transações mudam, e criar a grava; excluir a tira.
-// Pela sidebar, a prévia lista à parte as já classificadas que mudariam, e só as marcadas mudam junto.
+// Pela sidebar da transação, a linha "Regra" abre o diálogo de regra por cima dela; a prévia lista à parte as já
+// classificadas que mudariam, e só as marcadas mudam junto (ADR-0038).
 import assert from 'node:assert/strict';
 
 import { abrir, api, jornadas, mesFechado, texto } from './suporte.mjs';
@@ -44,7 +45,7 @@ jornada('criar uma regra, conferir a prévia, e excluir', async ({ page }) => {
   assert.equal((await api('/rules')).length, antes.length, 'a regra saiu');
 });
 
-jornada('a sidebar lista à parte as já classificadas, e só a marcada muda junto', async ({ page }) => {
+jornada('a linha Regra da sidebar abre o diálogo, que lista à parte as já classificadas, e só a marcada muda junto', async ({ page }) => {
   const contrapartida = (tx) => tx.entries.find((e) => e.role === 'COUNTER')?.accountId ?? null;
   // um favorecido com uma regra só dele (sem direção) e várias transações que a seguem
   const contas = await api('/accounts');
@@ -76,28 +77,39 @@ jornada('a sidebar lista à parte as já classificadas, e só a marcada muda jun
   await page.locator('.list-row').first().click();
   const aberta = Number(new URL((await pedida).url()).pathname.split('/').at(-2));
   const sidebar = page.locator('aside[aria-label="Corrigir transação"]');
-  await sidebar.getByRole('button', { name: `Sempre para ${favorecido.nickname ?? favorecido.name}` }).waitFor();
+  // a sidebar decide só a transação: não tem "Sempre para", e a regra é uma linha que abre o diálogo
+  await sidebar.getByRole('button', { name: /Editar a regra/ }).waitFor();
+  assert.equal(await sidebar.getByRole('button', { name: /Sempre para/ }).count(), 0, 'a sidebar não tem o "Sempre para"');
+  await sidebar.getByRole('button', { name: /Editar a regra/ }).click();
+  const dialogo = page.getByRole('dialog');
+  await dialogo.waitFor();
+  assert.ok(await sidebar.isVisible(), 'o diálogo abre por cima da sidebar, que continua aberta');
 
-  await sidebar.locator('app-category-picker .field').click();
-  await sidebar.getByLabel('Buscar ou criar categoria').fill(nova.name);
+  const previa = page.waitForResponse(
+    (r) => /\/api\/transactions\/\d+\/correction\/preview$/.test(r.url()) && JSON.parse(r.request().postData()).accountId === nova.id,
+  );
+  await dialogo.locator('app-category-picker .field').click();
+  await dialogo.getByLabel('Buscar ou criar categoria').fill(nova.name);
   await page.keyboard.press('Enter');
-  await sidebar.getByRole('button', { name: /Ver o que muda/ }).click();
+  const { classified, changes } = await (await previa).json();
 
   // a tela lista o que a API diz que ficaria
-  const previa = await api(`/transactions/${aberta}/correction/preview`, { metodo: 'POST', corpo: { scope: 'PAYEE', accountId: nova.id } });
-  assert.ok(previa.classified.length >= 1, 'há já classificadas que mudariam');
-  const classificadas = sidebar.locator('.pv-classified');
+  assert.ok(classified.length >= 1, 'há já classificadas que mudariam');
+  const classificadas = dialogo.locator('.pv-pick');
   await classificadas.first().waitFor();
-  assert.equal(await classificadas.count(), previa.classified.length, 'a seção tem as já classificadas da API');
+  assert.equal(await classificadas.count(), classified.length, 'a seção tem as já classificadas da API');
   await classificadas.first().locator('input').check();
-  const marcada = previa.classified[0].transactionId;
+  const marcada = classified[0].transactionId;
+  // o card devolve o rascunho num efeito: espera a marca chegar ao diálogo antes do Ctrl+Enter
+  await page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
 
   const correcao = page.waitForResponse((r) => r.url().endsWith(`/api/transactions/${aberta}/correction`) && r.request().method() === 'POST');
-  await sidebar.locator('.actions .btn').first().click();
+  await page.keyboard.press('Control+Enter');
   const { batchId } = await (await correcao).json();
   try {
-    await sidebar.waitFor({ state: 'detached' });
-    const mudam = new Set([aberta, marcada, ...previa.changes.map((c) => c.transactionId)]);
+    await dialogo.waitFor({ state: 'detached' });
+    assert.ok(await sidebar.isVisible(), 'salvar a regra deixa a sidebar aberta');
+    const mudam = new Set([aberta, marcada, ...changes.map((c) => c.transactionId)]);
     for (const id of ids) {
       const agora = contrapartida(await api(`/transactions/${id}`));
       assert.equal(agora, mudam.has(id) ? nova.id : antes.get(id), `a transação ${id} ${mudam.has(id) ? 'mudou' : 'ficou'}`);
