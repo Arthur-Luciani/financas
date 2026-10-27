@@ -11,6 +11,13 @@ ordem só por prioridade), o [ADR-0014](0014-livro-em-partida-dobrada.md) (item 
 eu" no favorecido) e o [ADR-0033](0033-classificacao-previsivel.md) (a exceção da identidade no item 3 e o
 "Só esta" no item 5). O ADR-0033 já citava esta unificação em "Alternativas consideradas".
 
+**Complemento (2026-10-27, preparação da etapa 4 da #293):** o "sou eu" deixa de ser um conceito. Nada no código
+o reconhece: uma regra do favorecido para uma conta sua já é uma transferência, pela classe da conta (ADR-0014).
+O "Sempre para" aceita categoria ou conta sua e edita a regra do favorecido que decide a transação (ou cria uma
+sem direção). A caixinha "Sou eu" e o campo `self` da API saem. Os filtros do item 3 passam a olhar a classe da
+conta da regra. As duas regras de direção que a migração criou ficam como estão. O contrato está em
+[`regras-por-especificidade.md`](../plan/regras-por-especificidade.md), etapa 4.
+
 ## Contexto
 O Cofre decide a conta de contrapartida de uma transação por três mecanismos que fazem o mesmo trabalho
 (QUANDO … ENTÃO conta), cada um com modelo, tela, alcance e exceções próprios:
