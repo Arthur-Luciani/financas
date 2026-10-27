@@ -6,7 +6,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.TreeSet;
 
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
 import tools.jackson.databind.json.JsonMapper;
@@ -17,7 +16,6 @@ import dev.financas.classification.domain.payee.Payee;
 import dev.financas.classification.domain.payee.PayeeIdentifier;
 import dev.financas.classification.infra.rule.JdbcRuleRepository;
 import dev.financas.history.application.TrackedAggregate;
-import dev.financas.ledger.application.account.AccountRepository;
 
 /**
  * O favorecido no histórico (ADR-0016). O desfazer recria com o mesmo id e os mesmos
@@ -30,15 +28,11 @@ public class TrackedPayees implements TrackedAggregate<Payee> {
 
 	private final JdbcRuleRepository rules;
 
-	private final AccountRepository accounts;
-
 	private final JsonMapper json;
 
-	public TrackedPayees(JdbcPayeeRepository payees, JdbcRuleRepository rules,
-			@Qualifier("jdbcAccountRepository") AccountRepository accounts, JsonMapper json) {
+	public TrackedPayees(JdbcPayeeRepository payees, JdbcRuleRepository rules, JsonMapper json) {
 		this.payees = payees;
 		this.rules = rules;
-		this.accounts = accounts;
 		this.json = json;
 	}
 
@@ -62,10 +56,6 @@ public class TrackedPayees implements TrackedAggregate<Payee> {
 			payees.delete(id);
 		}
 		for (Payee state : states) {
-			if (state.defaultAccountId() != null && accounts.findById(state.defaultAccountId()).isEmpty()) {
-				throw new IllegalStateException(
-						"A conta " + state.defaultAccountId() + " não existe mais: refaça antes o lote que a criou");
-			}
 			payees.releaseIdentifiersFor(state);
 			payees.save(state);
 		}
@@ -82,12 +72,12 @@ public class TrackedPayees implements TrackedAggregate<Payee> {
 	}
 
 	/** O favorecido como fica no histórico; as fotografias de antes das datas vêm sem elas. */
-	record PayeeSnapshot(Long id, String nickname, Long defaultAccountId, boolean self,
-			List<IdentifierSnapshot> identifiers, Instant createdAt, Instant updatedAt) {
+	record PayeeSnapshot(Long id, String nickname, List<IdentifierSnapshot> identifiers, Instant createdAt,
+			Instant updatedAt) {
 
 		static PayeeSnapshot of(Payee p) {
 			Stamp stamp = p.stamp();
-			return new PayeeSnapshot(p.id(), p.nickname(), p.defaultAccountId(), p.self(),
+			return new PayeeSnapshot(p.id(), p.nickname(),
 					p.identifiers().stream().map(i -> new IdentifierSnapshot(i.kind(), i.value())).toList(),
 					stamp == null ? null : stamp.createdAt(), stamp == null ? null : stamp.updatedAt());
 		}
@@ -95,7 +85,7 @@ public class TrackedPayees implements TrackedAggregate<Payee> {
 		Payee toDomain() {
 			return new Payee(id, new TreeSet<>(
 					identifiers.stream().map(i -> new PayeeIdentifier(i.kind(), i.value())).toList()), nickname,
-					defaultAccountId, self, updatedAt == null ? null : new Stamp(createdAt, updatedAt));
+					updatedAt == null ? null : new Stamp(createdAt, updatedAt));
 		}
 	}
 

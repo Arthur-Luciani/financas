@@ -33,7 +33,6 @@ function payee(over: Partial<PayeeEntry> & { name: string }): PayeeEntry {
     id: 1,
     nickname: null,
     defaultAccountId: null,
-    self: false,
     identifiers: [{ kind: 'NAME', value: over.name.toUpperCase() }],
     transactionCount: 1,
     total: -10,
@@ -78,10 +77,9 @@ describe('os filtros', () => {
     expect(matchesFilter(payee({ name: 'Aurora' }), 'withRule')).toBe(false);
   });
 
-  it('Sem categoria padrão: sem a padrão, fora o "sou eu", que não tem padrão de propósito', () => {
+  it('Sem "Sempre para": quem não tem conta fixa', () => {
     expect(matchesFilter(payee({ name: 'Aurora' }), 'noDefault')).toBe(true);
     expect(matchesFilter(payee({ name: 'Aurora', defaultAccountId: 10 }), 'noDefault')).toBe(false);
-    expect(matchesFilter(payee({ name: 'Eu', self: true }), 'noDefault')).toBe(false);
   });
 
   it('Juntar?: só quem tem sugestão de juntar', () => {
@@ -97,7 +95,7 @@ describe('os filtros', () => {
 describe('a busca', () => {
   const aurora = payee({ name: 'Aurora', identifiers: [{ kind: 'NAME', value: 'AURORA VILANOVA' }] });
 
-  it('acha pelo nome, pelo nome do banco e pela categoria padrão, sem diferença de maiúscula', () => {
+  it('acha pelo nome, pelo nome do banco e pelo "Sempre para", sem diferença de maiúscula', () => {
     expect(matchesQuery(aurora, 'auro', '')).toBe(true);
     expect(matchesQuery(aurora, 'vilanova', '')).toBe(true);
     expect(matchesQuery(aurora, 'restau', 'Restaurantes')).toBe(true);
@@ -112,9 +110,9 @@ describe('a busca', () => {
 describe('as etiquetas da linha', () => {
   const labels = (e: PayeeEntry, rules: RuleEntry[] = []) => payeeTags(e, rules, TODAY).map((t) => t.label);
 
-  it('sou eu, as regras e o juntar?', () => {
-    const e = payee({ name: 'Eu', self: true, mergeSuggestions: [{ payeeId: null, name: 'EU 2' }] });
-    expect(labels(e, [rule(1, 1)])).toEqual(['Sou eu', '1 regra', 'Juntar?']);
+  it('as regras e o juntar?', () => {
+    const e = payee({ name: 'Eu', mergeSuggestions: [{ payeeId: null, name: 'EU 2' }] });
+    expect(labels(e, [rule(1, 1)])).toEqual(['1 regra', 'Juntar?']);
     expect(labels(payee({ name: 'Aurora' }), [rule(1, 1), rule(2, 1)])).toEqual(['2 regras']);
   });
 

@@ -56,7 +56,6 @@ function payee(over: Partial<PayeeEntry> & { name: string }): PayeeEntry {
     id: null,
     nickname: null,
     defaultAccountId: null,
-    self: false,
     identifiers: [{ kind: 'NAME', value: over.name.toUpperCase() }],
     transactionCount: 2,
     total: -50,
@@ -200,7 +199,7 @@ describe('O que o Cofre aprendeu', () => {
     expect(banner.querySelector('.standardize-list')).not.toBeNull();
   });
 
-  it('uma linha por favorecido, com as etiquetas, a categoria padrão e quantas transações', async () => {
+  it('uma linha por favorecido, com as etiquetas, o "Sempre para" e quantas transações', async () => {
     await open();
     const aurora = item('Aurora');
     expect(aurora.textContent).not.toContain('AURORA VILANOVA');
@@ -209,7 +208,7 @@ describe('O que o Cofre aprendeu', () => {
     expect(aurora.textContent).toContain('Restaurantes');
     expect(aurora.textContent).toContain('12 transações');
     expect(item('Primor').textContent).toContain('Juntar?');
-    expect(item('PIX MARKETPLACE').textContent).toContain('Sem categoria padrão');
+    expect(item('PIX MARKETPLACE').textContent).toContain('Sem "Sempre para"');
   });
 
   it('as regras sem favorecido ficam em "Regras gerais", no topo', async () => {
@@ -309,27 +308,26 @@ describe('O que o Cofre aprendeu', () => {
     expect(link.textContent).toContain('Todas as regras');
   });
 
-  it('os filtros: Sem categoria padrão deixa de fora quem tem', async () => {
+  it('os filtros: Sem "Sempre para" deixa de fora quem tem', async () => {
     await open();
-    click(button(el.querySelector('app-chips')!, 'Sem categoria padrão'));
+    click(button(el.querySelector('app-chips')!, 'Sem "Sempre para"'));
     const names = items().map((i) => i.querySelector('.row .name')!.textContent);
     expect(names).toEqual(['Primor', 'PIX MARKETPLACE']);
   });
 
-  it('salva o nome, a categoria padrão e o "sou eu"', async () => {
+  it('salva o nome e o "Sempre para" (sem caixinha de "sou eu")', async () => {
     await open();
     const aurora = toggle('Aurora');
     const name = aurora.querySelector<HTMLInputElement>('.payee-editor input.input')!;
     name.value = 'Aurora Vilanova';
     name.dispatchEvent(new Event('input'));
-    const self = aurora.querySelector<HTMLInputElement>('.self input')!;
-    self.checked = true;
-    self.dispatchEvent(new Event('change'));
+    expect(aurora.querySelector('input[type=checkbox]')).toBeNull();
+    expect(aurora.textContent).not.toContain('Sou eu');
     harness.detectChanges();
     click(button(aurora, 'Salvar'));
 
     const req = http.expectOne((r) => r.method === 'PUT' && r.url === '/api/payees/7');
-    expect(req.request.body).toEqual({ nickname: 'Aurora Vilanova', defaultAccountId: 2, self: true });
+    expect(req.request.body).toEqual({ nickname: 'Aurora Vilanova', defaultAccountId: 2 });
     req.flush({ payee: { id: 7 }, batchId: 9 });
   });
 

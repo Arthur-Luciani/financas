@@ -19,7 +19,6 @@ import dev.financas.classification.domain.payee.DisplayNames;
 import dev.financas.classification.domain.payee.Payee;
 import dev.financas.classification.domain.payee.PayeeIdentifier;
 import dev.financas.classification.domain.rule.Direction;
-import dev.financas.classification.domain.rule.PayeeRules;
 import dev.financas.ledger.domain.transaction.Entry;
 import dev.financas.ledger.domain.transaction.ReportedCounterparty;
 import dev.financas.ledger.domain.transaction.Transaction;
@@ -34,7 +33,7 @@ import dev.financas.ledger.domain.transaction.Transaction;
  * empate, a da mais recente).</li>
  * <li><b>Nome parecido</b> ({@link Basis#SIMILAR}): os outros favorecidos cujo nome começa igual, com pelo
  * menos {@value #MIN_SIMILAR} letras em comum, cada um votando na conta mais usada dele. Pessoa não tem nome
- * parecido, e o "sou eu" não vota.</li>
+ * parecido, e o favorecido com regra para uma conta sua (transferência) não vota.</li>
  * </ul>
  *
  * Primeiro as do favorecido, depois as de nome parecido, sem repetir conta e só com contas que ainda servem
@@ -84,7 +83,7 @@ public final class CategoryGuesses {
 
 		boolean person;
 
-		boolean self;
+		boolean ownAccount;
 
 		final Map<Long, Integer> counts = new HashMap<>();
 
@@ -163,7 +162,7 @@ public final class CategoryGuesses {
 				.filter(identifier -> identifier.kind() == PayeeIdentifier.Kind.NAME)
 				.forEach(identifier -> group.keys.add(identifier.value()));
 			group.name = DisplayNames.of(payee.get().label());
-			group.self = PayeeRules.isSelf(classifier.rules(), payee.get().id());
+			group.ownAccount = classifier.hasRuleToOwnAccount(payee.get().id());
 		}
 		else {
 			group.keys.add(CounterpartyNames.key(reported.name()));
@@ -206,7 +205,7 @@ public final class CategoryGuesses {
 			.stream()
 			.filter(entry -> entry.getKey().direction() == direction && !entry.getKey().who().equals(who))
 			.map(Map.Entry::getValue)
-			.filter(group -> !group.self && !group.person && group.keys.stream()
+			.filter(group -> !group.ownAccount && !group.person && group.keys.stream()
 				.anyMatch(other -> CounterpartyNames.commonStart(key, other).length() >= MIN_SIMILAR))
 			.map(group -> new Vote(group.ranked().stream()
 				.filter(account -> classifier.canCounter(account, tx))

@@ -95,6 +95,7 @@ class UndoPropertyTest {
 		for (Command command : commands) {
 			List<Transaction> before = all();
 			List<ReviewMark> marksBefore = marks();
+			List<Rule> rulesBefore = rules();
 			Optional<Long> batch = run(command, before);
 			Statistics.label("comandos aceitos").collect(command.kind(), batch.isPresent());
 			if (batch.isEmpty()) {
@@ -104,14 +105,17 @@ class UndoPropertyTest {
 			}
 			List<Transaction> after = all();
 			List<ReviewMark> marksAfter = marks();
+			List<Rule> rulesAfter = rules();
 			UndoBatchUseCase undo = context.bean(UndoBatchUseCase.class);
 
 			long undoBatch = undo.execute(batch.get());
 			assertThat(all()).as("desfazer %s", command).isEqualTo(before);
+			assertThat(rules()).as("desfazer %s (regras)", command).isEqualTo(rulesBefore);
 			assertThat(marks()).as("desfazer %s (marcas de revisão)", command).isEqualTo(marksBefore);
 
 			undo.execute(undoBatch);
 			assertThat(all()).as("refazer %s", command).isEqualTo(after);
+			assertThat(rules()).as("refazer %s (regras)", command).isEqualTo(rulesAfter);
 			assertThat(marks()).as("refazer %s (marcas de revisão)", command).isEqualTo(marksAfter);
 		}
 		Statistics.label("comandos aceitos").coverage(coverage -> {
@@ -119,6 +123,28 @@ class UndoPropertyTest {
 				coverage.check(kind, true).count(count -> count > 0);
 			}
 		});
+	}
+
+	/** Repetir o mesmo "Sempre para" não muda nada: nem as transações, nem as regras (ADR-0036). */
+	@Property(tries = 40)
+	void repeatingTheSameAlwaysForChangesNothing(@ForAll("commands") List<Command> commands) {
+		for (Command command : commands) {
+			run(command, all());
+			if (command.kind() != Kind.PAYEE) {
+				continue;
+			}
+			List<Transaction> transactions = all();
+			List<String> shape = decisions(transactions);
+			List<Rule> rules = rules();
+			List<ReviewMark> marks = marks();
+
+			run(command, transactions);
+
+			// os ids dos lançamentos de contrapartida mudam quando a transação é regravada: conta o que ficou decidido
+			assertThat(decisions(all())).as("repetir %s", command).isEqualTo(shape);
+			assertThat(rules()).as("repetir %s (regras)", command).isEqualTo(rules);
+			assertThat(marks()).as("repetir %s (marcas)", command).isEqualTo(marks);
+		}
 	}
 
 	/**
@@ -406,6 +432,14 @@ class UndoPropertyTest {
 			.findFirst()
 			.map(other -> context.bean(JoinTransactionsUseCase.class).join(tx.id(), other.id()))
 			.orElse(null);
+	}
+
+	/** O que está decidido em cada transação: contrapartidas, origem, nome, anotação e extraordinário. */
+	private static List<String> decisions(List<Transaction> transactions) {
+		return transactions.stream()
+			.map(tx -> tx.id() + " " + tx.source() + " " + tx.title() + " " + tx.note() + " " + tx.extraordinary() + " "
+					+ tx.counters().stream().map(e -> e.account().id() + ":" + e.amount()).toList())
+			.toList();
 	}
 
 	private static List<Transaction> all() {

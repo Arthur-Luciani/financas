@@ -33,9 +33,8 @@ export function matchesFilter(e: PayeeEntry, filter: LearnedFilter): boolean {
   switch (filter) {
     case 'withRule':
       return e.ruleIds.length > 0;
-    // o "sou eu" não tem categoria padrão de propósito
     case 'noDefault':
-      return e.defaultAccountId === null && !e.self;
+      return e.defaultAccountId === null;
     case 'merge':
       return e.mergeSuggestions.length > 0;
     default:
@@ -43,7 +42,7 @@ export function matchesFilter(e: PayeeEntry, filter: LearnedFilter): boolean {
   }
 }
 
-/** Pelo nome, pelos nomes e documentos com que aparece no banco e pela categoria padrão. */
+/** Pelo nome, pelos nomes e documentos com que aparece no banco e pelo "Sempre para". */
 export function matchesQuery(e: PayeeEntry, query: string, categoryLabel: string): boolean {
   const q = query.trim().toLowerCase();
   if (!q) return true;
@@ -63,7 +62,6 @@ export interface PayeeTag {
 /** As etiquetas da linha de um favorecido, com as regras dele. */
 export function payeeTags(e: PayeeEntry, rules: RuleEntry[], today: Date): PayeeTag[] {
   const tags: PayeeTag[] = [];
-  if (e.self) tags.push({ label: 'Sou eu', tone: 'neutral' });
   if (rules.length > 0) tags.push({ label: rules.length === 1 ? '1 regra' : `${rules.length} regras`, tone: 'neutral' });
   if (rules.some((r) => isIdle(r, today))) {
     tags.push({ label: 'Sem uso', tone: 'warn', title: 'Alguma regra dele não foi seguida nos últimos meses' });

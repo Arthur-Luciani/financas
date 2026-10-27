@@ -93,8 +93,7 @@ class RefundPairsTest {
 
 	@Test
 	void theSamePayeeUnderAnotherNameIsTheSameCounterparty() {
-		Payee loja = new Payee(1L, Set.of(PayeeIdentifier.name("LOJA"), PayeeIdentifier.name("LOJA SA")), null, null,
-				false);
+		Payee loja = new Payee(1L, Set.of(PayeeIdentifier.name("LOJA"), PayeeIdentifier.name("LOJA SA")), null);
 		Classifier withPayee = Classifier.of(new Payees(List.of(loja)), List.of(), plano.contas());
 		Transaction original = enviado("22.57", "Loja SA", 5);
 		Transaction refund = devolvido(plano.corrente, "22.57", "Loja", 7);

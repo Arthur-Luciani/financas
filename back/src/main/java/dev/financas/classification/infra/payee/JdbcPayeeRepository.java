@@ -44,13 +44,10 @@ public class JdbcPayeeRepository implements PayeeRepository {
 		if (payee.id() != null && exists(payee.id())) {
 			id = payee.id();
 			jdbc.sql("""
-					UPDATE payee SET nickname = :nickname, default_account_id = :account, self = :self,
-					    created_at = :createdAt, updated_at = :updatedAt
+					UPDATE payee SET nickname = :nickname, created_at = :createdAt, updated_at = :updatedAt
 					WHERE id = :id""")
 				.param("id", id)
 				.param("nickname", payee.nickname())
-				.param("account", payee.defaultAccountId())
-				.param("self", payee.self() ? 1 : 0)
 				.param("createdAt", StampColumns.createdAt(payee.stamp()))
 				.param("updatedAt", StampColumns.updatedAt(payee.stamp()))
 				.update();
@@ -59,12 +56,10 @@ public class JdbcPayeeRepository implements PayeeRepository {
 		else {
 			KeyHolder key = new GeneratedKeyHolder();
 			jdbc.sql("""
-					INSERT INTO payee (id, nickname, default_account_id, self, created_at, updated_at)
-					VALUES (:id, :nickname, :account, :self, :createdAt, :updatedAt)""")
+					INSERT INTO payee (id, nickname, created_at, updated_at)
+					VALUES (:id, :nickname, :createdAt, :updatedAt)""")
 				.param("id", payee.id())
 				.param("nickname", payee.nickname())
-				.param("account", payee.defaultAccountId())
-				.param("self", payee.self() ? 1 : 0)
 				.param("createdAt", StampColumns.createdAt(payee.stamp()))
 				.param("updatedAt", StampColumns.updatedAt(payee.stamp()))
 				.update(key);
@@ -105,15 +100,12 @@ public class JdbcPayeeRepository implements PayeeRepository {
 	}
 
 	private List<Payee> load(String where, Long id) {
-		record Header(String nickname, Long defaultAccountId, boolean self, Stamp stamp) {
+		record Header(String nickname, Stamp stamp) {
 		}
 		Map<Long, Header> headers = new LinkedHashMap<>();
 		var headerQuery = jdbc.sql("SELECT p.* FROM payee p WHERE " + where + " ORDER BY p.id");
 		(id == null ? headerQuery : headerQuery.param("id", id)).query((rs, i) -> {
-			long account = rs.getLong("default_account_id");
-			Long defaultAccountId = rs.wasNull() ? null : account;
-			return headers.put(rs.getLong("id"),
-					new Header(rs.getString("nickname"), defaultAccountId, rs.getInt("self") == 1, StampColumns.read(rs)));
+			return headers.put(rs.getLong("id"), new Header(rs.getString("nickname"), StampColumns.read(rs)));
 		}).list();
 		if (headers.isEmpty()) {
 			return List.of();
@@ -127,8 +119,7 @@ public class JdbcPayeeRepository implements PayeeRepository {
 			.list();
 		List<Payee> result = new ArrayList<>();
 		headers.forEach((payeeId, h) -> result.add(new Payee(payeeId,
-				new TreeSet<>(identifiers.getOrDefault(payeeId, List.of())), h.nickname(), h.defaultAccountId(),
-				h.self(), h.stamp())));
+				new TreeSet<>(identifiers.getOrDefault(payeeId, List.of())), h.nickname(), h.stamp())));
 		return result;
 	}
 }

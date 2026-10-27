@@ -24,7 +24,7 @@ import dev.financas.ledger.domain.transaction.Transaction;
  * <li>{@link Kind#TRANSFER}: saída numa conta sua e entrada de mesmo valor em outra, pendentes ou
  * classificadas pelo app (a entrada que o automático pôs em Receitas), a até {@value #TRANSFER_DAYS}
  * dias;</li>
- * <li>{@link Kind#ARRIVED}: a transferência já classificada para uma conta sua (o "sou eu" com a
+ * <li>{@link Kind#ARRIVED}: a transferência já classificada para uma conta sua (a regra do favorecido para a
  * poupança) e o lado dessa conta que chegou depois;</li>
  * <li>{@link Kind#REVERSAL}: saída e entrada de mesmo valor e mesma contraparte na mesma conta, a
  * entrada até {@value #REVERSAL_DAYS} dias depois, sem a marca de devolução da fonte.</li>

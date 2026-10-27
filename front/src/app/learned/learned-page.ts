@@ -27,16 +27,15 @@ import { LearnedFilter, PayeeTag, groupRules, matchesFilter, matchesQuery, payee
 
 interface Draft {
   nickname: string;
-  /** '' = sem categoria padrão */
+  /** '' = sem "Sempre para" */
   accountId: string;
-  self: boolean;
 }
 
 /** O que a linha de um favorecido mostra, calculado uma vez por mudança nos dados. */
 interface PayeeRow {
   rules: RuleEntry[];
   tags: PayeeTag[];
-  /** a categoria padrão como a linha mostra, com o "sou eu" */
+  /** o "Sempre para" como a linha mostra */
   label: string;
 }
 
@@ -53,7 +52,7 @@ const IDENTIFIER_LABELS: Record<PayeeIdentifier['kind'], string> = {
 
 /**
  * O que o Cofre aprendeu (ADR-0027, item 4): Favorecidos e Regras numa tela, por favorecido. Cada linha
- * abre com o que o Cofre sabe dele: o nome, a categoria padrão, "sou eu", como aparece no banco (com
+ * abre com o que o Cofre sabe dele: o nome, o "Sempre para" (a regra dele), como aparece no banco (com
  * juntar e separar) e as regras que dependem dele, na ordem em que valem, com o editor e a prévia. As
  * regras sem favorecido ficam em "Regras gerais", no topo. A ordem global continua a do motor
  * (ADR-0012): reordenar dentro de um favorecido troca a regra com a vizinha dele, e a ordem entre
@@ -75,7 +74,7 @@ export class LearnedPage {
 
   protected readonly columns: Column[] = [
     { label: 'Favorecido' },
-    { label: 'Categoria padrão' },
+    { label: 'Sempre para' },
     { label: 'Transações', end: true },
     { label: 'Total', end: true },
   ];
@@ -111,7 +110,7 @@ export class LearnedPage {
   protected readonly filters = computed<ChipOption<LearnedFilter>[]>(() => [
     { id: 'all', label: 'Todos' },
     { id: 'withRule', label: 'Com regra' },
-    { id: 'noDefault', label: 'Sem categoria padrão' },
+    { id: 'noDefault', label: 'Sem "Sempre para"' },
     { id: 'merge', label: 'Juntar?', count: this.entries().filter((e) => matchesFilter(e, 'merge')).length },
   ]);
 
@@ -204,12 +203,10 @@ export class LearnedPage {
   }
 
   private accountLabel(e: PayeeEntry): string {
-    const label = this.categoryOf(e);
-    if (e.self) return label ? `Sou eu · ${label}` : 'Sou eu';
-    return label || 'Sem categoria padrão';
+    return this.categoryOf(e) || 'Sem "Sempre para"';
   }
 
-  /** As suas contas que servem de categoria padrão: não a das próprias transações (salvo a já escolhida, para aparecer). */
+  /** As suas contas que servem de "Sempre para": não a das próprias transações (salvo a já escolhida, para aparecer). */
   protected ownOptions(e: PayeeEntry): Account[] {
     return this.accounts.options().own.filter((a) => !e.factAccountIds.includes(a.id) || a.id === e.defaultAccountId);
   }
@@ -226,7 +223,6 @@ export class LearnedPage {
     this.draft.set({
       nickname: e.nickname ?? '',
       accountId: e.defaultAccountId === null ? '' : String(e.defaultAccountId),
-      self: e.self,
     });
   }
 
@@ -252,11 +248,7 @@ export class LearnedPage {
   }
 
   protected changed(e: PayeeEntry, d: Draft): boolean {
-    return (
-      d.nickname.trim() !== (e.nickname ?? '') ||
-      d.accountId !== (e.defaultAccountId === null ? '' : String(e.defaultAccountId)) ||
-      d.self !== e.self
-    );
+    return d.nickname.trim() !== (e.nickname ?? '') || d.accountId !== (e.defaultAccountId === null ? '' : String(e.defaultAccountId));
   }
 
   /** Uma regra nova, já com o favorecido na condição (ou, nas gerais, sem). */
@@ -275,7 +267,6 @@ export class LearnedPage {
     const changes = {
       nickname: d.nickname.trim() || null,
       defaultAccountId: d.accountId === '' ? null : Number(d.accountId),
-      self: d.self,
     };
     this.run(this.idFor(e).pipe(switchMap((id) => this.api.updatePayee(id, changes))), `Favorecido salvo: ${changes.nickname ?? e.name}`);
   }

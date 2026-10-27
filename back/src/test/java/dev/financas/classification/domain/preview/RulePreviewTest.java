@@ -28,7 +28,7 @@ class RulePreviewTest {
 
 	private final Plano plano = new Plano();
 
-	private final Payee beltrano = new Payee(3L, Set.of(PayeeIdentifier.name("BELTRANO")), "Beltrano", null, false);
+	private final Payee beltrano = new Payee(3L, Set.of(PayeeIdentifier.name("BELTRANO")), "Beltrano");
 
 	/** Tudo para Beltrano é Pessoas. */
 	private final Rule pessoas = new Rule(1L, 1, true, Rule.Conditions.builder().payee(3L).build(),

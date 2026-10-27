@@ -176,15 +176,12 @@ class PayeesFlowTest extends ClassificationFlowTest {
 
 		var asDefault = api().put(new HashMap<>(Map.of("nickname", "Teodoro", "defaultAccountId", checking)),
 				"/api/payees/{id}", teodoro);
-		var asSelf = api().put(new HashMap<>(Map.of("defaultAccountId", checking, "self", true)), "/api/payees/{id}",
-				teodoro);
 		assertThat(asDefault.status()).isEqualTo(400);
 		assertThat(asDefault.body().get("message").asString()).isEqualTo(
 				"\"Banco Azul\" é a conta das transações de Teodoro: como categoria padrão, seria uma transferência para ela mesma");
-		assertThat(asSelf.status()).isEqualTo(400);
 		assertThat(pending(transaction(sent.get("id").asLong()))).isTrue();
 
-		api().put(new HashMap<>(Map.of("defaultAccountId", savings, "self", true)), "/api/payees/{id}", teodoro).ok();
+		api().put(new HashMap<>(Map.of("defaultAccountId", savings)), "/api/payees/{id}", teodoro).ok();
 		assertThat(counterAccount(transaction(sent.get("id").asLong()))).isEqualTo(savings);
 	}
 
@@ -234,7 +231,7 @@ class PayeesFlowTest extends ClassificationFlowTest {
 	}
 
 	@Test
-	void theDefaultAndSelfOfAPayeeAreRulesThatFollowTheEditsAndTheUndo() {
+	void theAccountOfAPayeeIsARuleThatFollowsTheEditsAndTheUndo() {
 		long checking = checking("Banco Rosa");
 		long market = category("Feira Livre");
 		long bakery = category("Padaria Rosa");
@@ -254,13 +251,13 @@ class PayeesFlowTest extends ClassificationFlowTest {
 			assertThat(rule.get("counterAccountId").asLong()).isEqualTo(bakery);
 		});
 
-		Map<String, Object> self = new HashMap<>();
-		self.put("self", true);
-		self.put("defaultAccountId", savings);
-		long batch = api().put(self, "/api/payees/{id}", payee).ok().get("batchId").asLong();
-		assertThat(payeeRules(payee)).extracting(rule -> rule.get("direction").asString())
-			.containsExactlyInAnyOrder("OUT", "IN");
-		assertThat(payeeRules(payee)).allSatisfy(rule -> assertThat(rule.get("counterAccountId").asLong()).isEqualTo(savings));
+		// uma conta sua é uma regra como outra qualquer: a transferência vem da classe da conta
+		long batch = api().put(new HashMap<>(Map.of("defaultAccountId", savings)), "/api/payees/{id}", payee).ok()
+			.get("batchId").asLong();
+		assertThat(payeeRules(payee)).singleElement().satisfies(rule -> {
+			assertThat(rule.get("id").asLong()).isEqualTo(ruleId);
+			assertThat(rule.get("counterAccountId").asLong()).isEqualTo(savings);
+		});
 
 		undo(batch).ok();
 		assertThat(payeeRules(payee)).singleElement().satisfies(rule -> {
@@ -270,6 +267,50 @@ class PayeesFlowTest extends ClassificationFlowTest {
 
 		api().put(new HashMap<>(), "/api/payees/{id}", payee).ok();
 		assertThat(payeeRules(payee)).isEmpty();
+	}
+
+	@Test
+	void thePayeeWithTheTwoDirectionRulesShowsTheCommonAccountAndTheUpdateReplacesThemWithOneWithoutDirection() {
+		long checking = checking("Banco Lilás");
+		long savings = savings("Reserva Lilás");
+		long market = category("Feira Lilás");
+		long payee = createPayee(pix(checking, "-10.00", "2026-09-02", "Hortifruti Lilás"));
+		createRule(Map.of("payeeId", payee, "direction", "OUT", "counterAccountId", savings)).ok();
+		createRule(Map.of("payeeId", payee, "direction", "IN", "counterAccountId", savings)).ok();
+
+		JsonNode listed = payees().stream().filter(p -> p.get("id").asLong() == payee).findFirst().orElseThrow();
+		assertThat(listed.get("defaultAccountId").asLong()).isEqualTo(savings);
+		// a mesma conta de novo não muda nada
+		api().put(new HashMap<>(Map.of("defaultAccountId", savings)), "/api/payees/{id}", payee).ok();
+		assertThat(payeeRules(payee)).hasSize(2);
+
+		JsonNode changed = api().put(new HashMap<>(Map.of("defaultAccountId", market)), "/api/payees/{id}", payee).ok();
+
+		assertThat(changed.get("payee").get("defaultAccountId").asLong()).isEqualTo(market);
+		assertThat(payeeRules(payee)).singleElement().satisfies(rule -> {
+			assertThat(rule.get("direction").isNull()).isTrue();
+			assertThat(rule.get("counterAccountId").asLong()).isEqualTo(market);
+		});
+	}
+
+	@Test
+	void joiningDropsTheDirectionRuleOfTheAbsorbedPayeeThatTheOneKeptCoversAndMovesTheOthers() {
+		long checking = checking("Banco Cinza");
+		long market = category("Mercado Cinza");
+		long bakery = category("Padaria Cinza");
+		long gifts = category("Presentes Cinza");
+		long kept = createPayee(pix(checking, "-10.00", "2026-09-02", "Casa Cinza"));
+		long absorbed = createPayee(pix(checking, "-20.00", "2026-09-03", "Casa Cinza Loja"));
+		createRule(Map.of("payeeId", kept, "direction", "IN", "counterAccountId", market)).ok();
+		api().put(new HashMap<>(Map.of("defaultAccountId", bakery)), "/api/payees/{id}", absorbed).ok();
+		createRule(Map.of("payeeId", absorbed, "direction", "IN", "counterAccountId", gifts)).ok();
+
+		api().post(Map.of("otherId", absorbed), "/api/payees/{id}/merge", kept).ok();
+
+		// a de entrada do absorvido sai (a do que fica já cobre a entrada); a sem direção, que ele não cobre, passa
+		assertThat(payeeRules(kept)).extracting(rule -> rule.get("counterAccountId").asLong())
+			.containsExactlyInAnyOrder(market, bakery);
+		assertThat(payeeRules(absorbed)).isEmpty();
 	}
 
 	private List<JsonNode> payeeRules(long payee) {

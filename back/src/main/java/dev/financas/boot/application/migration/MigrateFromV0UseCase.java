@@ -283,24 +283,30 @@ public class MigrateFromV0UseCase {
 		return ids;
 	}
 
-	/** O padrão do favorecido criado: apelido, conta padrão e "sou eu". */
+	/**
+	 * O padrão do favorecido criado: apelido e a conta dele. O "sou eu" do app antigo vira a regra do favorecido
+	 * para "Contas próprias não acompanhadas".
+	 */
 	private void update(V0Payee old, long id, Map<Long, Long> categories, Set<Long> notSpending,
 			MigrationReport.Builder report) {
-		Long defaultAccountId = null;
+		Long account = null;
 		if (old.defaultCategoryId() != null && notSpending.contains(old.defaultCategoryId())) {
-			if (!old.self()) {
+			if (!old.toOwnAccounts()) {
 				report.toCheck(old.label()
 						+ ": a categoria padrão era \"Não é gasto\", que não existe mais; ficou sem categoria padrão");
 			}
 		}
-		else if (old.defaultCategoryId() != null && !old.self()) {
-			defaultAccountId = categories.get(old.defaultCategoryId());
-			if (defaultAccountId == null) {
+		else if (old.defaultCategoryId() != null && !old.toOwnAccounts()) {
+			account = categories.get(old.defaultCategoryId());
+			if (account == null) {
 				report.toCheck(old.label() + ": a categoria padrão não foi migrada; ficou sem categoria padrão");
 			}
 		}
-		if (old.nickname() != null || defaultAccountId != null || old.self()) {
-			editPayees.update(id, new EditPayeesUseCase.Changes(old.nickname(), defaultAccountId, old.self()));
+		if (old.toOwnAccounts()) {
+			account = editPayees.ownUntrackedId();
+		}
+		if (old.nickname() != null || account != null) {
+			editPayees.update(id, new EditPayeesUseCase.Changes(old.nickname(), account));
 		}
 	}
 
