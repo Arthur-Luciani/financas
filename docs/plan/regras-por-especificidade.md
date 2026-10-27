@@ -209,6 +209,22 @@ suas no select; o favorecido "Eu mesma (poupança)" da demonstração com a cont
 
 ### Handoff
 
+**Feito** (PR da etapa 4, `Refs #293`):
+
+- `Payee` sem `defaultAccountId` e `self`; `PayeeRules` virou o reconhecimento da regra do favorecido (`isOf`, `of`, `deciding`, `shownAccount`, `lastChange`). Saíram `Kind`, `wanted`, `sync`, `isSelf`, `Payee.identityChange`/`sameIdentity` (já saídos na etapa 3).
+- "Sempre para" (revisão e sidebar) é `EditPayeesUseCase.alwaysTo`: edita a regra do favorecido que decide a transação ou cria uma sem direção com `priority` = maior + 1. A prévia `PAYEE` monta o rascunho da regra e chama o mesmo `RulePreview.of` do escopo `RULE`; recusa a conta do próprio fato na prévia e na gravação (mesma mensagem).
+- O alcance passou a `Classifier.reachedBy`/`reaches` (a regra que o "Sempre para" edita, ou nenhuma = regra nova, que vale depois de todas; bloqueia só quem vale antes). A prévia de "acima de X" usa `RuleOrder.above`, como a gravação.
+- Tela de favorecidos: `PUT` com `defaultAccountId` cria, edita ou apaga a regra sem direção (as duas regras de direção da V9 com a mesma conta viram uma sem direção); a view devolve a conta mostrada e o `updatedAt` considera a regra. Juntar: a regra do favorecido do absorvido que a do que fica já cobre sai.
+- Front: sem a caixinha e a tag "Sou eu"; "Categoria padrão" virou "Sempre para" (categorias e contas suas); contrato e `schema.d.ts` regenerados.
+- `TrackedPayees`: a fotografia antiga (com `defaultAccountId`/`self`) ainda é lida (teste novo); sem a conferência de conta no restore.
+- Demonstração e migração do app antigo: o "sou eu" vira a regra do favorecido para "Contas próprias não acompanhadas" (`PayeeSpec.ownUntracked`, `V0Payee.toOwnAccounts`; `DemoCatalog.self()` virou `holder()` para o grep de aceite).
+
+**Diferenças deliberadas** (para o revisor): o desfazer de um lote anterior a esta etapa que só mudou a categoria padrão/"sou eu" no favorecido restaura o favorecido e não mexe mais na classificação (ADR-0033, item 3; ADR-0036, item 10); as regras de direção criadas pela V9 só se juntam quando a pessoa edita a conta na tela; a migração do app antigo grava uma regra sem direção para o "sou eu" (antes a V9 criava duas, de saída e de entrada); com a regra sem direção, a entrada dele é transferência como antes.
+
+**Pendências:** nenhuma aberta. As colunas `payee.default_account_id` e `payee.self` continuam no banco, sem leitura nem escrita → #294. O jqwik ganhou a propriedade "repetir o mesmo Sempre para não muda nada" e o desfazer/refazer do `UndoPropertyTest` passou a comparar também as regras (→ resolvida aqui). O desfazer de lote de antes da etapa tem fluxo próprio (`OldPayeeBatchUndoFlowTest`) → resolvida aqui.
+
+**Pegadinhas:** no ambiente da nuvem exportar `LC_ALL=C.UTF-8 LANG=C.UTF-8` antes do `mvn` (o javac quebra com acentos); as jornadas precisam do jar com o front (`mvn install -DskipTests` completo, não `-Dskip.npm`).
+
 ## 5. Docs
 
 **Revisar:** não — só docs, a partir do que a etapa 4 deixou; o usuário revisa no PR final.
@@ -254,3 +270,7 @@ falar de categoria padrão nem de "sou eu" como mecanismos.
   menções explicadas (as colunas paradas até a #294, o histórico).
 
 ### Handoff
+
+**Feito** (PR da etapa 5, `Refs #293`): `docs/dominio.md` (cascata por especificidade, a regra do favorecido e a conta mostrada, transferência pela classe da conta, fim da exceção de identidade, "Sempre para" como regra, migração do app antigo), `docs/heuristicas.md` (palpites e sugestões pela classe da conta) e `README.md` (favorecido sem conta própria, `PUT` dos favorecidos). Os status dos ADR-0012, 0014 e 0033 já diziam "Substituído em parte por ADR-0036" no `docs/adr/README.md`; nada a corrigir.
+
+**Pendências:** nenhuma. As colunas `payee.default_account_id` e `payee.self` seguem citadas como paradas → #294.

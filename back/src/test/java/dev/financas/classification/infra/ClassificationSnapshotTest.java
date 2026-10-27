@@ -25,18 +25,29 @@ import dev.financas.ledger.domain.transaction.CounterpartyAccount;
  */
 class ClassificationSnapshotTest {
 
-	private final TrackedPayees payees = new TrackedPayees(null, null, null, TestDatabase.JSON);
+	private final TrackedPayees payees = new TrackedPayees(null, null, TestDatabase.JSON);
 
 	private final TrackedRules rules = new TrackedRules(null, null, null, TestDatabase.JSON);
 
 	@Test
 	void aPayeeWithEverythingComesBackEqual() {
 		Payee payee = new Payee(3L, Set.of(PayeeIdentifier.name("Beltrano Augusto"), PayeeIdentifier.document("123"),
-				PayeeIdentifier.account(new CounterpartyAccount("260", "1", "99"))), "Beltrano", 7L, true);
-		Payee minimal = new Payee(4L, Set.of(PayeeIdentifier.name("Primor")), null, null, false);
+				PayeeIdentifier.account(new CounterpartyAccount("260", "1", "99"))), "Beltrano");
+		Payee minimal = new Payee(4L, Set.of(PayeeIdentifier.name("Primor")), null);
 
 		assertThat(payees.fromSnapshot(payees.toSnapshot(payee))).isEqualTo(payee);
 		assertThat(payees.fromSnapshot(payees.toSnapshot(minimal))).isEqualTo(minimal);
+	}
+
+	@Test
+	void anOldSnapshotWithTheDefaultAccountAndSelfIsStillRead() {
+		String old = """
+				{"id":3,"nickname":"Beltrano","defaultAccountId":7,"self":true,
+				 "identifiers":[{"kind":"NAME","value":"BELTRANO AUGUSTO"}],
+				 "createdAt":null,"updatedAt":null}""";
+
+		assertThat(payees.fromSnapshot(old))
+			.isEqualTo(new Payee(3L, Set.of(PayeeIdentifier.name("BELTRANO AUGUSTO")), "Beltrano"));
 	}
 
 	@Test

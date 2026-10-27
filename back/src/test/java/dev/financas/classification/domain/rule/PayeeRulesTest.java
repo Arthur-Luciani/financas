@@ -1,236 +1,164 @@
 package dev.financas.classification.domain.rule;
 
+import static dev.financas.classification.domain.Fatos.fato;
+import static dev.financas.classification.domain.Fatos.nome;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
 import dev.financas.classification.domain.Plano;
-import dev.financas.classification.domain.payee.Payee;
-import dev.financas.classification.domain.payee.PayeeIdentifier;
-import dev.financas.classification.domain.rule.PayeeRules.Kind;
+import dev.financas.ledger.domain.transaction.Channel;
+import dev.financas.ledger.domain.transaction.Entry;
 
 class PayeeRulesTest {
 
+	private static final LocalDate DIA = LocalDate.of(2026, 3, 10);
+
 	private final Plano plano = new Plano();
-
-	private final long proprias = plano.proprias.id();
-
-	private final Payee semNada = new Payee(3L, Set.of(PayeeIdentifier.name("BELTRANO AUGUSTO")), null, null, false);
-
-	private Payee comPadrao(long account) {
-		return new Payee(3L, Set.of(PayeeIdentifier.name("BELTRANO AUGUSTO")), null, account, false);
-	}
-
-	private Payee souEu(Long account) {
-		return new Payee(3L, Set.of(PayeeIdentifier.name("BELTRANO AUGUSTO")), null, account, true);
-	}
 
 	private static Rule saved(long id, int priority, Rule rule) {
 		return rule.withId(id).withPriority(priority);
 	}
 
-	@Test
-	void aPayeeWithoutDefaultNorSelfWantsNoRule() {
-		assertThat(PayeeRules.wanted(semNada, proprias)).isEmpty();
+	private Entry saida() {
+		return fato(plano.corrente, "-40.00", DIA, Channel.PIX, "PIX ENVIADO", nome("BELTRANO AUGUSTO"));
+	}
+
+	private Entry entrada() {
+		return fato(plano.corrente, "40.00", DIA, Channel.PIX, "PIX RECEBIDO", nome("BELTRANO AUGUSTO"));
 	}
 
 	@Test
-	void theDefaultIsOneRuleWithJustThePayee() {
+	void theRuleWithoutDirectionIsOneConditionAndOneAccount() {
 		long esporte = plano.esporte.id();
 
-		assertThat(PayeeRules.wanted(comPadrao(esporte), proprias)).isEqualTo(Map.of(Kind.DEFAULT, esporte));
+		Rule rule = PayeeRules.rule(3L, null, esporte);
 
-		Rule rule = PayeeRules.rule(3L, Kind.DEFAULT, esporte);
 		assertThat(rule.when()).isEqualTo(Rule.Conditions.builder().payee(3L).build());
 		assertThat(rule.then()).isEqualTo(new Rule.Actions(null, esporte, false));
 		assertThat(rule.when().specificity()).isEqualTo(1);
 	}
 
 	@Test
-	void selfIsTwoRulesOneForEachDirection() {
+	void theRuleWithDirectionHasTwoConditions() {
 		long poupanca = plano.poupanca.id();
 
-		assertThat(PayeeRules.wanted(souEu(poupanca), proprias))
-			.isEqualTo(Map.of(Kind.SELF_OUT, poupanca, Kind.SELF_IN, poupanca));
-		assertThat(PayeeRules.rule(3L, Kind.SELF_OUT, poupanca).when())
+		assertThat(PayeeRules.rule(3L, Direction.OUT, poupanca).when())
 			.isEqualTo(Rule.Conditions.builder().payee(3L).direction(Direction.OUT).build());
-		assertThat(PayeeRules.rule(3L, Kind.SELF_IN, poupanca).when())
+		assertThat(PayeeRules.rule(3L, Direction.IN, poupanca).when())
 			.isEqualTo(Rule.Conditions.builder().payee(3L).direction(Direction.IN).build());
 	}
 
 	@Test
-	void selfWithoutAnAccountGoesToOwnUntrackedAccounts() {
-		assertThat(PayeeRules.wanted(souEu(null), proprias))
-			.isEqualTo(Map.of(Kind.SELF_OUT, proprias, Kind.SELF_IN, proprias));
-	}
-
-	@Test
-	void selfReplacesTheDefault() {
-		assertThat(PayeeRules.wanted(souEu(plano.poupanca.id()), proprias)).doesNotContainKey(Kind.DEFAULT);
-	}
-
-	@Test
-	void theKindIsRecognizedByTheShapeOfTheRule() {
+	void aRuleIsRecognizedAsThePayeesByItsShape() {
 		long esporte = plano.esporte.id();
 
-		assertThat(PayeeRules.kindOf(PayeeRules.rule(3L, Kind.DEFAULT, esporte), 3L)).contains(Kind.DEFAULT);
-		assertThat(PayeeRules.kindOf(PayeeRules.rule(3L, Kind.SELF_IN, esporte), 3L)).contains(Kind.SELF_IN);
-		assertThat(PayeeRules.kindOf(PayeeRules.rule(3L, Kind.SELF_OUT, esporte), 3L)).contains(Kind.SELF_OUT);
-		assertThat(PayeeRules.kindOf(PayeeRules.rule(4L, Kind.DEFAULT, esporte), 3L)).isEmpty();
+		assertThat(PayeeRules.isOf(PayeeRules.rule(3L, null, esporte), 3L)).isTrue();
+		assertThat(PayeeRules.isOf(PayeeRules.rule(3L, Direction.IN, esporte), 3L)).isTrue();
+		assertThat(PayeeRules.isOf(PayeeRules.rule(3L, Direction.OUT, esporte), 3L)).isTrue();
+		assertThat(PayeeRules.isOf(PayeeRules.rule(4L, null, esporte), 3L)).isFalse();
 	}
 
 	@Test
-	void aRuleWithMoreThanThePayeeIsNotThePayeesRule() {
+	void aRuleWithMoreThanThePayeeAndTheDirectionIsNotThePayeesRule() {
 		long esporte = plano.esporte.id();
 		Rule withName = Rule.of(Rule.Conditions.builder().payee(3L).build(), new Rule.Actions("Futebol", esporte, false));
 		Rule extraordinary = Rule.of(Rule.Conditions.builder().payee(3L).build(),
 				new Rule.Actions(null, esporte, true));
-		Rule withValue = Rule.of(Rule.Conditions.builder().payee(3L).amount(java.math.BigDecimal.TEN, null).build(),
+		Rule withValue = Rule.of(Rule.Conditions.builder().payee(3L).amount(BigDecimal.TEN, null).build(),
+				new Rule.Actions(null, esporte, false));
+		Rule withDirectionAndValue = Rule.of(
+				Rule.Conditions.builder().payee(3L).direction(Direction.OUT).amount(BigDecimal.TEN, null).build(),
 				new Rule.Actions(null, esporte, false));
 		Rule noAccount = Rule.of(Rule.Conditions.builder().payee(3L).build(), new Rule.Actions("Futebol", null, false));
 
-		for (Rule rule : List.of(withName, extraordinary, withValue, noAccount)) {
-			assertThat(PayeeRules.kindOf(rule, 3L)).isEmpty();
+		for (Rule rule : List.of(withName, extraordinary, withValue, withDirectionAndValue, noAccount)) {
+			assertThat(PayeeRules.isOf(rule, 3L)).isFalse();
 		}
 	}
 
 	@Test
-	void givingTheFirstDefaultCreatesTheRuleBelowTheOthers() {
-		Rule other = saved(1, 7, Rule.of(Rule.Conditions.builder().direction(Direction.OUT).build(),
-				new Rule.Actions("Saída", null, false)));
+	void theRulesOfAPayeeAreTheOnesWithItsShapeInEffectiveOrder() {
+		Rule any = saved(1, 1, PayeeRules.rule(3L, null, plano.esporte.id()));
+		Rule out = saved(2, 2, PayeeRules.rule(3L, Direction.OUT, plano.poupanca.id()));
+		Rule other = saved(3, 3, PayeeRules.rule(4L, null, plano.esporte.id()));
+		Rule named = saved(4, 4,
+				Rule.of(Rule.Conditions.builder().payee(3L).build(), new Rule.Actions("X", null, false)));
 
-		PayeeRules.Plan plan = PayeeRules.sync(semNada, comPadrao(plano.esporte.id()), List.of(other), proprias);
-
-		assertThat(plan.delete()).isEmpty();
-		assertThat(plan.save()).hasSize(1);
-		Rule created = plan.save().getFirst();
-		assertThat(created.id()).isNull();
-		assertThat(created.priority()).isEqualTo(8);
-		assertThat(created.decidesTheSameAs(PayeeRules.rule(3L, Kind.DEFAULT, plano.esporte.id()))).isTrue();
+		assertThat(PayeeRules.of(List.of(any, out, other, named), 3L)).containsExactly(out, any);
+		assertThat(PayeeRules.of(List.of(any, out, other, named), 9L)).isEmpty();
 	}
 
 	@Test
-	void aNewPayeeIsCreatedFromNothing() {
-		PayeeRules.Plan plan = PayeeRules.sync(null, comPadrao(plano.esporte.id()), List.of(), proprias);
+	void theDirectionRuleDecidesOnlyItsDirection() {
+		Rule out = saved(1, 1, PayeeRules.rule(3L, Direction.OUT, plano.poupanca.id()));
 
-		assertThat(plan.save()).hasSize(1);
-		assertThat(plan.save().getFirst().priority()).isEqualTo(1);
+		assertThat(PayeeRules.deciding(List.of(out), 3L, saida())).contains(out);
+		assertThat(PayeeRules.deciding(List.of(out), 3L, entrada())).isEmpty();
 	}
 
 	@Test
-	void changingTheDefaultEditsTheRuleInPlace() {
-		Rule existing = saved(5, 2, PayeeRules.rule(3L, Kind.DEFAULT, plano.esporte.id()));
+	void theDirectionRuleDecidesBeforeTheOneWithoutDirectionEvenIfItIsLower() {
+		Rule any = saved(1, 1, PayeeRules.rule(3L, null, plano.esporte.id()));
+		Rule out = saved(2, 9, PayeeRules.rule(3L, Direction.OUT, plano.poupanca.id()));
 
-		PayeeRules.Plan plan = PayeeRules.sync(comPadrao(plano.esporte.id()), comPadrao(plano.hobbies.id()),
-				List.of(existing), proprias);
-
-		assertThat(plan.delete()).isEmpty();
-		assertThat(plan.save()).containsExactly(existing.withActions(new Rule.Actions(null, plano.hobbies.id(), false)));
-		assertThat(plan.save().getFirst().id()).isEqualTo(5L);
-		assertThat(plan.save().getFirst().priority()).isEqualTo(2);
+		assertThat(PayeeRules.deciding(List.of(any, out), 3L, saida())).contains(out);
+		assertThat(PayeeRules.deciding(List.of(any, out), 3L, entrada())).contains(any);
 	}
 
 	@Test
-	void takingTheDefaultOffDeletesTheRule() {
-		Rule existing = saved(5, 2, PayeeRules.rule(3L, Kind.DEFAULT, plano.esporte.id()));
+	void theFirstInEffectiveOrderDecidesAmongTheSameShape() {
+		Rule first = saved(1, 1, PayeeRules.rule(3L, null, plano.esporte.id()));
+		Rule second = saved(2, 2, PayeeRules.rule(3L, null, plano.hobbies.id()));
 
-		PayeeRules.Plan plan = PayeeRules.sync(comPadrao(plano.esporte.id()), semNada, List.of(existing), proprias);
-
-		assertThat(plan.save()).isEmpty();
-		assertThat(plan.delete()).containsExactly(5L);
+		assertThat(PayeeRules.deciding(List.of(second, first), 3L, saida())).contains(first);
 	}
 
 	@Test
-	void whatTheKindDidNotChangeIsLeftAlone() {
-		Rule existing = saved(5, 2, PayeeRules.rule(3L, Kind.DEFAULT, plano.esporte.id()));
-		Payee renamed = comPadrao(plano.esporte.id()).withNickname("Beltrano");
+	void theRuleOfAnotherPayeeOrAnotherShapeNeverDecides() {
+		Rule others = saved(1, 1, PayeeRules.rule(4L, null, plano.esporte.id()));
+		Rule named = saved(2, 2, Rule.of(Rule.Conditions.builder().payee(3L).build(),
+				new Rule.Actions("X", plano.esporte.id(), false)));
 
-		PayeeRules.Plan plan = PayeeRules.sync(comPadrao(plano.esporte.id()), renamed, List.of(existing), proprias);
-
-		assertThat(plan.save()).isEmpty();
-		assertThat(plan.delete()).isEmpty();
+		assertThat(PayeeRules.deciding(List.of(others, named), 3L, saida())).isEmpty();
 	}
 
 	@Test
-	void aRuleTheUserMadeIsNotTouchedWhenThePayeeNeverHadADefault() {
-		Rule byHand = saved(5, 2, PayeeRules.rule(3L, Kind.DEFAULT, plano.esporte.id()));
+	void theShownAccountIsTheOneOfTheRuleWithoutDirection() {
+		Rule any = saved(1, 1, PayeeRules.rule(3L, null, plano.esporte.id()));
+		Rule out = saved(2, 2, PayeeRules.rule(3L, Direction.OUT, plano.poupanca.id()));
 
-		PayeeRules.Plan plan = PayeeRules.sync(semNada, semNada.withNickname("Beltrano"), List.of(byHand), proprias);
-
-		assertThat(plan.save()).isEmpty();
-		assertThat(plan.delete()).isEmpty();
+		assertThat(PayeeRules.shownAccount(List.of(any), 3L)).contains(plano.esporte.id());
+		assertThat(PayeeRules.shownAccount(List.of(any, out), 3L)).contains(plano.esporte.id());
 	}
 
 	@Test
-	void becomingSelfSwapsTheDefaultForTheTwoSelfRules() {
-		Rule existing = saved(5, 2, PayeeRules.rule(3L, Kind.DEFAULT, plano.esporte.id()));
+	void theShownAccountIsTheCommonOneOfTheTwoDirectionsWhenTheyAgree() {
+		Rule out = saved(1, 1, PayeeRules.rule(3L, Direction.OUT, plano.poupanca.id()));
+		Rule in = saved(2, 2, PayeeRules.rule(3L, Direction.IN, plano.poupanca.id()));
 
-		PayeeRules.Plan plan = PayeeRules.sync(comPadrao(plano.esporte.id()), souEu(null), List.of(existing), proprias);
-
-		assertThat(plan.delete()).containsExactly(5L);
-		assertThat(plan.save()).extracting(rule -> PayeeRules.kindOf(rule, 3L).orElseThrow())
-			.containsExactlyInAnyOrder(Kind.SELF_OUT, Kind.SELF_IN);
-		assertThat(plan.save()).extracting(rule -> rule.then().counterAccountId()).containsOnly(proprias);
-		assertThat(plan.save()).extracting(Rule::priority).containsExactly(3, 4);
+		assertThat(PayeeRules.shownAccount(List.of(out, in), 3L)).contains(plano.poupanca.id());
 	}
 
 	@Test
-	void changingTheAccountOfSelfEditsBothRules() {
-		Rule out = saved(5, 2, PayeeRules.rule(3L, Kind.SELF_OUT, proprias));
-		Rule in = saved(6, 3, PayeeRules.rule(3L, Kind.SELF_IN, proprias));
+	void thereIsNoShownAccountWhenTheDirectionsDisagreeOrOnlyOneExists() {
+		Rule out = saved(1, 1, PayeeRules.rule(3L, Direction.OUT, plano.poupanca.id()));
+		Rule in = saved(2, 2, PayeeRules.rule(3L, Direction.IN, plano.corrente.id()));
 
-		PayeeRules.Plan plan = PayeeRules.sync(souEu(null), souEu(plano.poupanca.id()), List.of(out, in), proprias);
-
-		assertThat(plan.delete()).isEmpty();
-		assertThat(plan.save()).extracting(Rule::id).containsExactlyInAnyOrder(5L, 6L);
-		assertThat(plan.save()).extracting(rule -> rule.then().counterAccountId()).containsOnly(plano.poupanca.id());
+		assertThat(PayeeRules.shownAccount(List.of(out, in), 3L)).isEmpty();
+		assertThat(PayeeRules.shownAccount(List.of(out), 3L)).isEqualTo(Optional.empty());
+		assertThat(PayeeRules.shownAccount(List.of(), 3L)).isEmpty();
 	}
 
 	@Test
-	void ceasingToBeSelfDeletesTheTwoRules() {
-		Rule out = saved(5, 2, PayeeRules.rule(3L, Kind.SELF_OUT, proprias));
-		Rule in = saved(6, 3, PayeeRules.rule(3L, Kind.SELF_IN, proprias));
+	void thereIsNoShownAccountFromTheRuleOfAnotherPayee() {
+		Rule others = saved(1, 1, PayeeRules.rule(4L, null, plano.esporte.id()));
 
-		PayeeRules.Plan plan = PayeeRules.sync(souEu(null), semNada, List.of(out, in), proprias);
-
-		assertThat(plan.save()).isEmpty();
-		assertThat(plan.delete()).containsExactlyInAnyOrder(5L, 6L);
-	}
-
-	@Test
-	void theRuleOfAnotherPayeeIsNeverTouched() {
-		Rule others = saved(5, 2, PayeeRules.rule(4L, Kind.DEFAULT, plano.esporte.id()));
-
-		PayeeRules.Plan plan = PayeeRules.sync(comPadrao(plano.esporte.id()), semNada, List.of(others), proprias);
-
-		assertThat(plan.save()).isEmpty();
-		assertThat(plan.delete()).isEmpty();
-	}
-
-	@Test
-	void theRulesOfAPayeeAreTheOnesWithItsShape() {
-		Rule a = saved(1, 1, PayeeRules.rule(3L, Kind.DEFAULT, plano.esporte.id()));
-		Rule b = saved(2, 2, PayeeRules.rule(4L, Kind.DEFAULT, plano.esporte.id()));
-		Rule c = saved(3, 3, Rule.of(Rule.Conditions.builder().payee(3L).build(), new Rule.Actions("X", null, false)));
-
-		assertThat(PayeeRules.of(List.of(a, b, c), 3L)).containsExactly(a);
-		assertThat(PayeeRules.of(List.of(a, b, c), 9L)).isEmpty();
-		assertThat(Optional.of(PayeeRules.of(List.of(a), 3L).getFirst().id())).contains(1L);
-	}
-
-	@Test
-	void selfAndTheDefaultAreReadFromTheRules() {
-		Rule asDefault = saved(1, 1, PayeeRules.rule(3L, Kind.DEFAULT, plano.esporte.id()));
-		Rule asSelf = saved(2, 2, PayeeRules.rule(4L, Kind.SELF_IN, proprias));
-
-		assertThat(PayeeRules.defaultAccount(List.of(asDefault, asSelf), 3L)).contains(plano.esporte.id());
-		assertThat(PayeeRules.defaultAccount(List.of(asDefault, asSelf), 4L)).isEmpty();
-		assertThat(PayeeRules.isSelf(List.of(asDefault, asSelf), 4L)).isTrue();
-		assertThat(PayeeRules.isSelf(List.of(asDefault, asSelf), 3L)).isFalse();
+		assertThat(PayeeRules.shownAccount(List.of(others), 3L)).isEmpty();
 	}
 }

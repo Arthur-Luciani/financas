@@ -86,17 +86,15 @@ class ClassificationPropertyTest {
 	@Provide
 	Arbitrary<Cadastro> cadastros() {
 		Arbitrary<Payee> payee = Combinators
-			.combine(Arbitraries.integers().between(0, NAMES.size() - 1), Arbitraries.integers().between(-1, TARGETS.size() - 1),
-					Arbitraries.integers().between(0, 3))
-			.as((name, target, kind) -> {
-				Payee p = new Payee((long) name + 1, Set.of(PayeeIdentifier.name(NAMES.get(name))),
-						kind == 1 ? "Apelido " + name : null, null, false);
-				if (kind == 3) {
-					return p.markSelf(target >= 0 && TARGETS.get(target).klass() == PLANO.poupanca.klass()
-							? TARGETS.get(target) : null);
-				}
-				return target < 0 ? p : p.withDefaultAccount(TARGETS.get(target));
-			});
+			.combine(Arbitraries.integers().between(0, NAMES.size() - 1), Arbitraries.integers().between(0, 1))
+			.as((name, kind) -> new Payee((long) name + 1, Set.of(PayeeIdentifier.name(NAMES.get(name))),
+					kind == 1 ? "Apelido " + name : null));
+		// a conta do favorecido: a regra dele, sem direção ou numa só (inclusive para uma conta sua)
+		Arbitrary<Rule> padrao = Combinators
+			.combine(Arbitraries.integers().between(0, NAMES.size() - 1), Arbitraries.integers().between(0, 2),
+					Arbitraries.integers().between(0, TARGETS.size() - 1))
+			.as((name, direction, target) -> CadastroComRegras.padrao((long) name + 1,
+					direction == 0 ? null : direction == 1 ? Direction.OUT : Direction.IN, TARGETS.get(target).id()));
 		Arbitrary<Rule> rule = Combinators
 			.combine(Arbitraries.integers().between(0, 5), Arbitraries.integers().between(0, NAMES.size() - 1),
 					Arbitraries.integers().between(-1, TARGETS.size() - 1), Arbitraries.of(true, false),
@@ -117,12 +115,13 @@ class ClassificationPropertyTest {
 			});
 		return Combinators
 			.combine(payee.list().ofMaxSize(4).uniqueElements(Payee::id), rule.list().ofMaxSize(5),
-					Arbitraries.of(true, false))
-			.as((payees, rules, archive) -> {
+					padrao.list().ofMaxSize(4).uniqueElements(Rule::id), Arbitraries.of(true, false))
+			.as((payees, rules, padroes, archive) -> {
 				List<Rule> withIds = new ArrayList<>();
 				for (int i = 0; i < rules.size(); i++) {
 					withIds.add(rules.get(i).withId((long) i + 1).withPriority(i + 1));
 				}
+				withIds.addAll(padroes);
 				return new Cadastro(payees, withIds, archive);
 			});
 	}

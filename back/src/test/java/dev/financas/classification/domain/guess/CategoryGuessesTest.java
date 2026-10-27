@@ -1,5 +1,6 @@
 package dev.financas.classification.domain.guess;
 
+import static dev.financas.classification.domain.CadastroComRegras.padrao;
 import static dev.financas.classification.domain.Fatos.DIA;
 import static dev.financas.classification.domain.Fatos.fato;
 import static dev.financas.classification.domain.Fatos.pendente;
@@ -21,6 +22,7 @@ import dev.financas.classification.domain.classifier.Classifier;
 import dev.financas.classification.domain.guess.CategoryGuesses.Basis;
 import dev.financas.classification.domain.guess.CategoryGuesses.Guess;
 import dev.financas.classification.domain.payee.Payee;
+import dev.financas.classification.domain.rule.Rule;
 import dev.financas.classification.domain.payee.PayeeIdentifier;
 import dev.financas.classification.domain.payee.Payees;
 import dev.financas.ledger.domain.account.Account;
@@ -35,6 +37,10 @@ class CategoryGuessesTest {
 
 	private Classifier classifier(Payee... payees) {
 		return CadastroComRegras.classifier(plano, List.of(payees), List.of());
+	}
+
+	private Classifier classifier(List<Payee> payees, Rule... padroes) {
+		return CadastroComRegras.classifier(plano, payees, List.of(padroes));
 	}
 
 	private Transaction manual(String valor, String nome, Account conta) {
@@ -82,7 +88,7 @@ class CategoryGuessesTest {
 	@Test
 	void aRegisteredPayeeGroupsItsOtherNames() {
 		Payee sol = new Payee(1L, Set.of(PayeeIdentifier.name("PADARIA SOL"), PayeeIdentifier.name("PAD SOL CENTRO")),
-				"Padaria Sol", null, false);
+				"Padaria Sol");
 		Transaction pending = pix(plano.corrente, "-30.00", "Padaria Sol");
 
 		List<Guess> found = guesses(pending, classifier(sol), manual("-10.00", "PAD SOL CENTRO", plano.restaurantes));
@@ -151,7 +157,7 @@ class CategoryGuessesTest {
 	}
 
 	@Test
-	void aPersonHasNoSimilarNamesAndSelfDoesNotVote() {
+	void aPersonHasNoSimilarNamesAndAPayeeWithARuleToAnOwnAccountDoesNotVote() {
 		Transaction toPerson = pendente(
 				fato(plano.corrente, "-50.00", DIA, Channel.PIX, "PIX ENVIADO", pessoa("Beltrano Augusto")));
 		Transaction other = pendente(
@@ -159,15 +165,16 @@ class CategoryGuessesTest {
 			.classify(plano.pessoas, ClassificationSource.MANUAL);
 		assertThat(guesses(toPerson, classifier(), other)).isEmpty();
 
-		Payee eu = new Payee(1L, Set.of(PayeeIdentifier.name("JOAQUIM SILVA LTDA")), null, null, true);
+		Payee eu = new Payee(1L, Set.of(PayeeIdentifier.name("JOAQUIM SILVA LTDA")), null);
 		Transaction pending = pix(plano.corrente, "-30.00", "Joaquim Silveira Ltda");
-		assertThat(guesses(pending, classifier(eu), manual("-10.00", "Joaquim Silva Ltda", plano.poupanca)))
+		assertThat(guesses(pending, classifier(List.of(eu), padrao(1L, plano.proprias.id())),
+				manual("-10.00", "Joaquim Silva Ltda", plano.poupanca)))
 			.isEmpty();
 	}
 
 	@Test
 	void aPayeeIsAPersonIfAnyOfItsTransactionsSaysSoWhateverTheOrder() {
-		Payee beltrano = new Payee(1L, Set.of(PayeeIdentifier.name("BELTRANO SERVICOS")), null, null, false);
+		Payee beltrano = new Payee(1L, Set.of(PayeeIdentifier.name("BELTRANO SERVICOS")), null);
 		Transaction pending = pix(plano.corrente, "-30.00", "Beltrano Servicos Gerais");
 		Transaction company = manual("-10.00", "BELTRANO SERVICOS", plano.esporte);
 		Transaction person = pendente(

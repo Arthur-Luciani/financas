@@ -127,8 +127,8 @@ class CorrectionController {
 	 * @param staying       as do mesmo lote de revisão que ficam onde estão
 	 * @param pending       as pendentes que saem da fila junto
 	 * @param payeeName     o favorecido; nulo sem contraparte
-	 * @param defaultBefore a categoria padrão do favorecido hoje
-	 * @param defaultAfter  a categoria padrão depois de salvar; nula = não tem
+	 * @param defaultBefore a conta mostrada do favorecido hoje (a das regras dele)
+	 * @param defaultAfter  a conta depois de salvar; nula = não tem
 	 */
 	record ReviewEditPreview(List<Alike> along, List<Alike> staying, List<Alike> pending, @Nullable String payeeName,
 			@Nullable Long defaultBefore, @Nullable Long defaultAfter) {

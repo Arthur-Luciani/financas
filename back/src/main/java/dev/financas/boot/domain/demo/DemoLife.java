@@ -98,9 +98,10 @@ public record DemoLife(LocalDate today, LocalDate historyStart, List<Account> ac
 	 * O favorecido que a demonstração cadastra.
 	 *
 	 * @param names    os nomes com que a fonte o informa
-	 * @param category a categoria padrão; nula em "sou eu" e quando só as regras decidem
+	 * @param category a categoria do favorecido; nula quando só as regras decidem
+	 * @param ownUntracked o favorecido leva para "Contas próprias não acompanhadas" (uma conta sua fora do Cofre)
 	 */
-	public record PayeeSpec(String nickname, List<String> names, String document, String category, boolean self) {
+	public record PayeeSpec(String nickname, List<String> names, String document, String category, boolean ownUntracked) {
 	}
 
 	/**
@@ -215,7 +216,7 @@ public record DemoLife(LocalDate today, LocalDate historyStart, List<Account> ac
 			debit(day(month, 3), 3990, DemoCatalog.STREAMING);
 			debit(day(month, 20), 2190, DemoCatalog.MUSIC);
 			debit(day(month, 6), 12990, DemoCatalog.GYM);
-			out(day(month, 7), 80000, Operation.PIX, DemoCatalog.self(), null);
+			out(day(month, 7), 80000, Operation.PIX, DemoCatalog.holder(), null);
 
 			for (int trip : new int[] { 3, 10, 17, 24 }) {
 				debit(day(month, trip + random.nextInt(3)), between(9500, 26500), DemoCatalog.SUPERMARKET);

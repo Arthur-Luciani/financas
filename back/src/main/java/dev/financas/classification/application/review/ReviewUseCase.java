@@ -25,6 +25,8 @@ import dev.financas.classification.domain.payee.DisplayNames;
 import dev.financas.classification.domain.payee.Payee;
 import dev.financas.classification.domain.payee.PayeeIdentifier;
 import dev.financas.classification.domain.review.ReviewMark;
+import dev.financas.classification.domain.rule.PayeeRules;
+import dev.financas.classification.domain.rule.Rule;
 import dev.financas.history.application.ChangeRecorder;
 import dev.financas.history.application.Recorded;
 import dev.financas.history.domain.ChangeCause;
@@ -116,8 +118,9 @@ public class ReviewUseCase {
 	 * @param staying       as do mesmo lote de revisão que ficam onde estão
 	 * @param pending       as pendentes que saem da fila junto
 	 * @param payee         o favorecido; nulo sem contraparte
-	 * @param defaultBefore a categoria padrão do favorecido hoje; nula se não tem
-	 * @param defaultAfter  a categoria padrão depois; nula se deixa de ter (ou continua sem)
+	 * @param defaultBefore a conta mostrada do favorecido hoje (a da regra dele, {@link PayeeRules#shownAccount});
+	 *                      nula se não tem
+	 * @param defaultAfter  a conta pedida; nula se continua sem
 	 */
 	public record EditPreview(List<Transaction> along, List<Transaction> staying, List<Transaction> pending,
 			String payee, Long defaultBefore, Long defaultAfter) {
@@ -164,7 +167,9 @@ public class ReviewUseCase {
 		Classifier classifier = reclassifier.classifier();
 		CategoryGuesses guesses = CategoryGuesses.of(classifier, pending.isEmpty() ? List.of() : all);
 		// as iguais de um favorecido são as mesmas para todas as dele: uma varredura por favorecido
-		Map<Set<PayeeIdentifier>, List<Transaction>> reached = new HashMap<>();
+		record Reach(Set<PayeeIdentifier> identifiers, Long ruleId) {
+		}
+		Map<Reach, List<Transaction>> reached = new HashMap<>();
 		return pending.stream().map(tx -> {
 			Resolution resolution = resolutions.get(tx.id());
 			boolean remember = remembersByDefault(tx);
@@ -172,8 +177,11 @@ public class ReviewUseCase {
 			List<Transaction> alike = !remember ? List.of()
 					: classifier.payees()
 						.resolveOrDraft(tx.facts().getFirst().counterparty())
-						.map(draft -> reached.computeIfAbsent(draft.identifiers(),
-								identifiers -> classifier.reachedByDefault(draft, allPending)))
+						.map(draft -> {
+							Optional<Rule> own = decidingFor(classifier, draft, tx);
+							return reached.computeIfAbsent(new Reach(draft.identifiers(), own.map(Rule::id).orElse(null)),
+									key -> classifier.reachedBy(draft, own.orElse(null), allPending));
+						})
 						.orElse(List.of())
 						.stream()
 						.filter(other -> !other.id().equals(tx.id()))
@@ -258,9 +266,8 @@ public class ReviewUseCase {
 
 	/**
 	 * Muda uma revisada na própria revisão (ADR-0033, item 5), num lote de revisão novo. Com "Sempre para",
-	 * a categoria padrão do favorecido passa a ser a nova, e esta, as do mesmo lote de revisão que seguem o
-	 * cadastro e as pendentes que ele alcança vão para ela; com "Só esta", só esta muda, e o favorecido perde
-	 * a categoria padrão que a decisão tinha dado. As outras já classificadas não mudam (item 3). Esta passa a
+	 * a regra do favorecido que decide esta passa a dar a nova (ou nasce uma), e esta, as do mesmo lote de revisão que seguem o
+	 * cadastro e as pendentes que ele alcança vão para ela; com "Só esta", só esta muda, e a regra do favorecido fica como está (ADR-0036, item 5). As outras já classificadas não mudam (item 3). Esta passa a
 	 * ser a escolhida, e as que foram junto apontam para ela; o fora da rotina dela fica.
 	 *
 	 * @throws IllegalArgumentException se ela não é uma revisada, ou "Sempre para" sem contraparte
@@ -337,20 +344,24 @@ public class ReviewUseCase {
 			.filter(other -> other != null && !other.isPending())
 			.sorted(Comparator.comparing(Transaction::id))
 			.toList();
-		Long before = payee.filter(p -> p.id() != null).map(Payee::defaultAccountId).orElse(null);
+		Long before = payee.filter(p -> p.id() != null)
+			.flatMap(p -> PayeeRules.shownAccount(now.rules(), p.id()))
+			.orElse(null);
 		if (command.remember()) {
 			Payee to = payee.orElseThrow();
-			if (!now.reachesDefault(to, tx)) {
+			// o "Sempre para" edita a regra do favorecido que decide esta transação, ou cria uma sem direção
+			Rule own = decidingFor(now, to, tx).orElse(null);
+			if (!now.reaches(to, own, tx)) {
 				throw new IllegalArgumentException(
 						"Uma regra classifica esta transação: escolha \"Só esta\" ou mude a regra na sidebar");
 			}
-			// as que o "aplicar também" da correção leva (seguem o cadastro e são deste favorecido) e que a
-			// categoria padrão decide: as que uma regra pega ficam onde estão
+			// as que o "aplicar também" da correção leva (seguem o cadastro e são deste favorecido) e que essa
+			// regra decide: as que uma regra que vale antes pega ficam onde estão
 			List<Transaction> along = group.stream()
-				.filter(other -> now.follows(other) && now.reachesDefault(to, other))
+				.filter(other -> now.follows(other) && now.reaches(to, own, other))
 				.toList();
 			List<Transaction> staying = group.stream().filter(other -> !along.contains(other)).toList();
-			List<Transaction> pending = now.reachedByDefault(to, all)
+			List<Transaction> pending = now.reachedBy(to, own, all)
 				.stream()
 				.filter(other -> other.id() != id)
 				.sorted(Comparator.comparing(Transaction::id))
@@ -359,6 +370,12 @@ public class ReviewUseCase {
 		}
 		// "Só esta" não mexe na regra do favorecido (ADR-0036, item 5): a transação vira manual e a regra fica
 		return new EditPlan(tx, payee, payeeName, List.of(), group, List.of(), before, before);
+	}
+
+	/** A regra do favorecido que decide a transação; vazio sem ela (ou com o favorecido ainda sem cadastro). */
+	private static Optional<Rule> decidingFor(Classifier classifier, Payee payee, Transaction tx) {
+		return payee.id() == null ? Optional.empty()
+				: PayeeRules.deciding(classifier.rules(), payee.id(), tx.facts().getFirst());
 	}
 
 	private Set<Long> pendingIds() {

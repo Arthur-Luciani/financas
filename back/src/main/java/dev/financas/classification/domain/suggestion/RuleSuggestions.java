@@ -19,6 +19,7 @@ import dev.financas.classification.domain.rule.Direction;
 import dev.financas.classification.domain.rule.PayeeRules;
 import dev.financas.classification.domain.rule.Rule;
 import dev.financas.classification.domain.rule.TextMatch;
+import dev.financas.ledger.domain.account.Account;
 import dev.financas.ledger.domain.transaction.ClassificationSource;
 import dev.financas.ledger.domain.transaction.Entry;
 import dev.financas.ledger.domain.transaction.ReportedCounterparty;
@@ -98,7 +99,7 @@ public final class RuleSuggestions {
 			return List.of();
 		}
 		Optional<Payee> payee = classifier.payeeOf(tx);
-		if (payee.filter(p -> p.id() != null).map(p -> PayeeRules.isSelf(classifier.rules(), p.id())).orElse(false)) {
+		if (payee.filter(p -> p.id() != null).map(p -> classifier.hasRuleToOwnAccount(p.id())).orElse(false)) {
 			return List.of();
 		}
 		Optional<Suggestion> found = repeated(tx, fact.get(), key, all, classifier, payee)
@@ -146,6 +147,12 @@ public final class RuleSuggestions {
 				same.size(), payeeId, name));
 	}
 
+	/** A categoria do favorecido: a conta que as regras dele dão (a mostrada), se for categoria. */
+	private static Optional<Long> categoryOf(Classifier classifier, long payeeId) {
+		return PayeeRules.shownAccount(classifier.rules(), payeeId)
+			.filter(id -> classifier.account(id).map(Account::isCategory).orElse(false));
+	}
+
 	private static Optional<Suggestion> similar(Transaction tx, Entry fact, String key, Collection<Transaction> all,
 			Classifier classifier) {
 		// nome de pessoa começar igual (BELTRANO ...) não diz nada
@@ -160,7 +167,7 @@ public final class RuleSuggestions {
 		Optional<Match> best = classifier.payees()
 			.all()
 			.stream()
-			.filter(p -> PayeeRules.defaultAccount(classifier.rules(), p.id()).isPresent() && !people.contains(p.id())
+			.filter(p -> categoryOf(classifier, p.id()).isPresent() && !people.contains(p.id())
 					&& !p.identifiers().contains(own))
 			.flatMap(p -> p.identifiers()
 				.stream()
@@ -173,7 +180,7 @@ public final class RuleSuggestions {
 		}
 		Payee similar = best.get().payee();
 		String text = best.get().text();
-		long account = PayeeRules.defaultAccount(classifier.rules(), similar.id()).orElseThrow();
+		long account = categoryOf(classifier, similar.id()).orElseThrow();
 		if (tx.source() == ClassificationSource.MANUAL && !Objects.equals(accountOf(tx), account)) {
 			return Optional.empty();
 		}

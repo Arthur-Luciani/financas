@@ -10,7 +10,7 @@ public enum SystemAccount {
 	SUSPENSE("A classificar", AccountType.SYSTEM, AccountClass.EQUITY),
 	/** Contrapartida do saldo de abertura de uma conta (o {@code pad} do Beancount). */
 	OPENING_BALANCE("Saldo inicial", AccountType.SYSTEM, AccountClass.EQUITY),
-	/** Destino das transferências para contas suas sem conta específica ("sou eu"). */
+	/** Destino das transferências para contas suas sem conta específica (a regra do favorecido para uma conta sua). */
 	OWN_UNTRACKED("Contas próprias não acompanhadas", AccountType.OWN_UNTRACKED, AccountClass.ASSET),
 	/** Categoria de receita das entradas sem regra (o automático da classificação, ADR-0014, item 12). */
 	INCOME("Receitas", AccountType.CATEGORY, AccountClass.INCOME),

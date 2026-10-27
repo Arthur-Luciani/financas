@@ -914,7 +914,6 @@ export interface components {
         "dev.financas.classification.web.payee.PayeeController.UpdateRequest": {
             nickname: string | null;
             defaultAccountId: number | null;
-            self: boolean | null;
         };
         "dev.financas.classification.domain.payee.PayeeIdentifier": {
             /** @enum {string} */
@@ -931,7 +930,6 @@ export interface components {
             name: string;
             nickname: string | null;
             defaultAccountId: number | null;
-            self: boolean;
             identifiers: components["schemas"]["dev.financas.classification.domain.payee.PayeeIdentifier"][];
             createdAt: string | null;
             updatedAt: string | null;
@@ -1497,7 +1495,6 @@ export interface components {
             name: string;
             nickname: string | null;
             defaultAccountId: number | null;
-            self: boolean;
             identifiers: components["schemas"]["dev.financas.classification.domain.payee.PayeeIdentifier"][];
             /** Format: int32 */
             transactionCount: number;

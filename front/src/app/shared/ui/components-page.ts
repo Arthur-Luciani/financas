@@ -68,7 +68,7 @@ export class ComponentsPage {
   ];
 
   protected readonly tones: { tone: TagTone; label: string }[] = [
-    { tone: 'neutral', label: 'Sou eu' },
+    { tone: 'neutral', label: '2 regras' },
     { tone: 'category', label: 'Hobbies › Futebol' },
     { tone: 'accent', label: 'Revisão' },
     { tone: 'ok', label: 'Entrada' },

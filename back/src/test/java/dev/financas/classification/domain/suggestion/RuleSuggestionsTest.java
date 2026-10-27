@@ -1,5 +1,6 @@
 package dev.financas.classification.domain.suggestion;
 
+import static dev.financas.classification.domain.CadastroComRegras.padrao;
 import static dev.financas.classification.domain.Fatos.DIA;
 import static dev.financas.classification.domain.Fatos.fato;
 import static dev.financas.classification.domain.Fatos.pendente;
@@ -34,8 +35,13 @@ class RuleSuggestionsTest {
 
 	private final Plano plano = new Plano();
 
-	private Classifier classifier(Payee... payees) {
-		return CadastroComRegras.classifier(plano, List.of(payees), List.of());
+	/** Os favorecidos e, para cada um que tem conta, a regra dele (ADR-0036). */
+	private Classifier classifier(List<Payee> payees, Rule... padroes) {
+		return CadastroComRegras.classifier(plano, payees, List.of(padroes));
+	}
+
+	private Classifier classifier() {
+		return classifier(List.of());
 	}
 
 	private Classifier classifier(List<Rule> rules) {
@@ -98,23 +104,23 @@ class RuleSuggestionsTest {
 
 	@Test
 	void whenThePayeeAlreadyGivesThatAccountThereIsNothingToSuggest() {
-		Payee primor = new Payee(1L, Set.of(PayeeIdentifier.name("PRIMOR")), null, plano.restaurantes.id(), false);
+		Payee primor = new Payee(1L, Set.of(PayeeIdentifier.name("PRIMOR")), null);
 		Transaction one = manual("-40.00", "Primor", plano.restaurantes);
 		Transaction two = manual("-60.00", "Primor", plano.restaurantes);
 		Transaction three = manual("-70.00", "Primor", plano.restaurantes);
 
-		assertThat(RuleSuggestions.forTransaction(three, List.of(one, two, three), classifier(primor), Set.of()))
+		assertThat(RuleSuggestions.forTransaction(three, List.of(one, two, three), classifier(List.of(primor), padrao(1L, plano.restaurantes.id())), Set.of()))
 			.isEmpty();
 	}
 
 	@Test
 	void aSimilarNameStartingLikeAPayeeWithADefault() {
-		Payee aurora = new Payee(1L, Set.of(PayeeIdentifier.name("AURORA")), "Aurora", plano.restaurantes.id(), false);
+		Payee aurora = new Payee(1L, Set.of(PayeeIdentifier.name("AURORA")), "Aurora");
 		Transaction pending = pix(plano.corrente, "-35.00", "AuroraVilanova");
 		Transaction manualSame = manual("-20.00", "AuroraLagoa", plano.restaurantes);
 
 		List<Suggestion> suggestions = RuleSuggestions.forTransaction(pending, List.of(pending, manualSame),
-				classifier(aurora), Set.of());
+				classifier(List.of(aurora), padrao(1L, plano.restaurantes.id())), Set.of());
 
 		assertThat(suggestions).singleElement().satisfies(s -> {
 			assertThat(s.kind()).isEqualTo(Kind.SIMILAR);
@@ -128,14 +134,14 @@ class RuleSuggestionsTest {
 
 	@Test
 	void aShortCommonStartOrAPersonNameIsNotSimilar() {
-		Payee nor = new Payee(1L, Set.of(PayeeIdentifier.name("NORTE")), null, plano.restaurantes.id(), false);
-		Payee beltrano = new Payee(2L, Set.of(PayeeIdentifier.name("BELTRANO AUGUSTO")), null, plano.pessoas.id(),
-				false);
+		Payee nor = new Payee(1L, Set.of(PayeeIdentifier.name("NORTE")), null);
+		Payee beltrano = new Payee(2L, Set.of(PayeeIdentifier.name("BELTRANO AUGUSTO")), null);
 
 		assertThat(RuleSuggestions.forTransaction(pix(plano.corrente, "-1.00", "Nordeste"), List.of(),
-				classifier(nor, beltrano), Set.of())).isEmpty();
+				classifier(List.of(nor, beltrano), padrao(1L, plano.restaurantes.id()), padrao(2L, plano.pessoas.id())),
+				Set.of())).isEmpty();
 		Transaction otherBeltrano = pixDePessoa("-1.00", "Beltrano Augusto Souza");
-		assertThat(RuleSuggestions.forTransaction(otherBeltrano, List.of(otherBeltrano), classifier(nor, beltrano),
+		assertThat(RuleSuggestions.forTransaction(otherBeltrano, List.of(otherBeltrano), classifier(List.of(nor, beltrano), padrao(1L, plano.restaurantes.id()), padrao(2L, plano.pessoas.id())),
 				Set.of())).isEmpty();
 	}
 
@@ -151,11 +157,11 @@ class RuleSuggestionsTest {
 
 	@Test
 	void selfAndAppClassifiedDoNotSuggest() {
-		Payee eu = new Payee(1L, Set.of(PayeeIdentifier.name("JOAQUIM")), null, null, true);
+		Payee eu = new Payee(1L, Set.of(PayeeIdentifier.name("JOAQUIM")), null);
 		Transaction self1 = manual("-10.00", "Joaquim", plano.poupanca);
 		Transaction self2 = manual("-20.00", "Joaquim", plano.poupanca);
 		Transaction self3 = pix(plano.corrente, "-30.00", "Joaquim");
-		assertThat(RuleSuggestions.forTransaction(self3, List.of(self1, self2, self3), classifier(eu), Set.of()))
+		assertThat(RuleSuggestions.forTransaction(self3, List.of(self1, self2, self3), classifier(List.of(eu), padrao(1L, plano.proprias.id())), Set.of()))
 			.isEmpty();
 
 		Transaction byRule = pix(plano.corrente, "-30.00", "Primor").classify(plano.restaurantes,
@@ -174,8 +180,8 @@ class RuleSuggestionsTest {
 
 	@Test
 	void aKnownPayeeWithAnotherDefaultStillGetsTheRepeatedSuggestionAndOnlyItsOwnTransactionsCount() {
-		Payee primor = new Payee(1L, Set.of(PayeeIdentifier.name("PRIMOR")), null, plano.hobbies.id(), false);
-		Payee outro = new Payee(2L, Set.of(PayeeIdentifier.name("OUTRO LUGAR")), null, null, false);
+		Payee primor = new Payee(1L, Set.of(PayeeIdentifier.name("PRIMOR")), null);
+		Payee outro = new Payee(2L, Set.of(PayeeIdentifier.name("OUTRO LUGAR")), null);
 		Transaction one = manual("-40.00", "Primor", plano.restaurantes);
 		Transaction two = manual("-60.00", "Primor", plano.restaurantes);
 		// de outro favorecido, na mesma conta: não conta
@@ -183,7 +189,7 @@ class RuleSuggestionsTest {
 		Transaction pending = pix(plano.corrente, "-30.00", "Primor");
 
 		List<Suggestion> suggestions = RuleSuggestions.forTransaction(pending, List.of(one, two, other, pending),
-				classifier(primor, outro), Set.of());
+				classifier(List.of(primor, outro), padrao(1L, plano.hobbies.id())), Set.of());
 
 		assertThat(suggestions).singleElement().satisfies(s -> {
 			assertThat(s.kind()).isEqualTo(Kind.REPEATED);
@@ -217,21 +223,21 @@ class RuleSuggestionsTest {
 
 	@Test
 	void aManualChoiceThatDisagreesWithTheSimilarPayeeIsNotSuggested() {
-		Payee aurora = new Payee(1L, Set.of(PayeeIdentifier.name("AURORA")), "Aurora", plano.restaurantes.id(), false);
+		Payee aurora = new Payee(1L, Set.of(PayeeIdentifier.name("AURORA")), "Aurora");
 		Transaction elsewhere = manual("-35.00", "AuroraVilanova", plano.hobbies);
 
-		assertThat(RuleSuggestions.forTransaction(elsewhere, List.of(elsewhere), classifier(aurora), Set.of()))
+		assertThat(RuleSuggestions.forTransaction(elsewhere, List.of(elsewhere), classifier(List.of(aurora), padrao(1L, plano.restaurantes.id())), Set.of()))
 			.isEmpty();
 	}
 
 	@Test
 	void theSimilarPayeeWithTheLongestCommonStartWins() {
-		Payee aurora = new Payee(1L, Set.of(PayeeIdentifier.name("AURORA")), "Aurora", plano.restaurantes.id(), false);
-		Payee auroraVila = new Payee(2L, Set.of(PayeeIdentifier.name("AURORAVILA")), "Vila", plano.hobbies.id(),
-				false);
+		Payee aurora = new Payee(1L, Set.of(PayeeIdentifier.name("AURORA")), "Aurora");
+		Payee auroraVila = new Payee(2L, Set.of(PayeeIdentifier.name("AURORAVILA")), "Vila");
 		Transaction pending = pix(plano.corrente, "-35.00", "AuroraVilanova");
 
-		assertThat(RuleSuggestions.forTransaction(pending, List.of(pending), classifier(aurora, auroraVila), Set.of()))
+		assertThat(RuleSuggestions.forTransaction(pending, List.of(pending), classifier(List.of(aurora, auroraVila), padrao(1L, plano.restaurantes.id()),
+				padrao(2L, plano.hobbies.id())), Set.of()))
 			.singleElement()
 			.satisfies(s -> {
 				assertThat(s.payeeId()).isEqualTo(2L);
@@ -240,14 +246,15 @@ class RuleSuggestionsTest {
 	}
 
 	@Test
-	void aSimilarPayeeThatIsSelfWithoutDefaultOrAlreadyThisNameDoesNotMatch() {
-		Payee self = new Payee(2L, Set.of(PayeeIdentifier.name("AURORALAGOA")), null, plano.hobbies.id(), true);
-		Payee noDefault = new Payee(3L, Set.of(PayeeIdentifier.name("AURORAMAR")), null, null, false);
-		Payee same = new Payee(4L, Set.of(PayeeIdentifier.name("AURORAVILANOVA")), null, plano.hobbies.id(), false);
+	void aSimilarPayeeWithARuleToAnOwnAccountWithoutAccountOrAlreadyThisNameDoesNotMatch() {
+		Payee self = new Payee(2L, Set.of(PayeeIdentifier.name("AURORALAGOA")), null);
+		Payee noDefault = new Payee(3L, Set.of(PayeeIdentifier.name("AURORAMAR")), null);
+		Payee same = new Payee(4L, Set.of(PayeeIdentifier.name("AURORAVILANOVA")), null);
 		Transaction pending = pix(plano.corrente, "-35.00", "AuroraVilanova");
 
 		assertThat(RuleSuggestions.forTransaction(pending, List.of(pending),
-				classifier(self, noDefault, same), Set.of())).isEmpty();
+				classifier(List.of(self, noDefault, same), padrao(2L, plano.poupanca.id()), padrao(4L, plano.hobbies.id())),
+				Set.of())).isEmpty();
 	}
 
 	@Test
@@ -310,7 +317,7 @@ class RuleSuggestionsTest {
 
 	@Test
 	void aSimilarNameWithExactlyTheMinimumLengthAndOnlyTheManualOnesOfThatAccountAreAdopted() {
-		Payee aurora = new Payee(1L, Set.of(PayeeIdentifier.name("AURORA")), "Aurora", plano.restaurantes.id(), false);
+		Payee aurora = new Payee(1L, Set.of(PayeeIdentifier.name("AURORA")), "Aurora");
 		Transaction pending = pix(plano.corrente, "-35.00", "AuroraX");
 		Transaction adopted = manual("-20.00", "AuroraLagoa", plano.restaurantes);
 		Transaction otherAccount = manual("-20.00", "AuroraMar", plano.hobbies);
@@ -319,34 +326,33 @@ class RuleSuggestionsTest {
 				ClassificationSource.RULE);
 
 		assertThat(RuleSuggestions.forTransaction(pending,
-				List.of(pending, adopted, otherAccount, notMatching, byRule), classifier(aurora), Set.of()))
+				List.of(pending, adopted, otherAccount, notMatching, byRule),
+				classifier(List.of(aurora), padrao(1L, plano.restaurantes.id())), Set.of()))
 			.singleElement()
 			.satisfies(s -> assertThat(s.adopt()).containsExactly(adopted.id()));
 
-		Payee anselmo = new Payee(2L, Set.of(PayeeIdentifier.name("ANSELMO")), "Anselmo", plano.restaurantes.id(),
-				false);
+		Payee anselmo = new Payee(2L, Set.of(PayeeIdentifier.name("ANSELMO")), "Anselmo");
 		assertThat(RuleSuggestions.forTransaction(pix(plano.corrente, "-35.00", "Aurel"), List.of(),
-				classifier(anselmo), Set.of())).hasSize(1);
+				classifier(List.of(anselmo), padrao(2L, plano.restaurantes.id())), Set.of())).hasSize(1);
 	}
 
 	@Test
 	void aSimilarSuggestionIsDismissedBySignatureAndAPayeeOfAPersonOrADocumentDoesNotMatch() {
-		Payee aurora = new Payee(1L, Set.of(PayeeIdentifier.name("AURORA")), "Aurora", plano.restaurantes.id(), false);
+		Payee aurora = new Payee(1L, Set.of(PayeeIdentifier.name("AURORA")), "Aurora");
 		Transaction pending = pix(plano.corrente, "-35.00", "AuroraVilanova");
-		assertThat(RuleSuggestions.forTransaction(pending, List.of(pending), classifier(aurora),
+		assertThat(RuleSuggestions.forTransaction(pending, List.of(pending),
+				classifier(List.of(aurora), padrao(1L, plano.restaurantes.id())),
 				Set.of("SIMILAR:AURORAVILANOVA:AURORA:" + plano.restaurantes.id()))).isEmpty();
 
-		Payee person = new Payee(2L, Set.of(PayeeIdentifier.name("AURORA VILANOVA")), null, plano.hobbies.id(),
-				false);
+		Payee person = new Payee(2L, Set.of(PayeeIdentifier.name("AURORA VILANOVA")), null);
 		Transaction past = pixDePessoa("-20.00", "AURORA VILANOVA").classify(plano.hobbies,
 				ClassificationSource.MANUAL);
-		assertThat(RuleSuggestions.forTransaction(pending, List.of(pending, past), classifier(person), Set.of()))
+		assertThat(RuleSuggestions.forTransaction(pending, List.of(pending, past), classifier(List.of(person), padrao(2L, plano.hobbies.id())), Set.of()))
 			.isEmpty();
 
-		Payee byDocument = new Payee(3L, Set.of(PayeeIdentifier.document("12345678000199")), null,
-				plano.hobbies.id(), false);
+		Payee byDocument = new Payee(3L, Set.of(PayeeIdentifier.document("12345678000199")), null);
 		Transaction numbered = pix(plano.corrente, "-35.00", "12345678000 LOJA");
-		assertThat(RuleSuggestions.forTransaction(numbered, List.of(numbered), classifier(byDocument), Set.of()))
+		assertThat(RuleSuggestions.forTransaction(numbered, List.of(numbered), classifier(List.of(byDocument), padrao(3L, plano.hobbies.id())), Set.of()))
 			.isEmpty();
 	}
 }

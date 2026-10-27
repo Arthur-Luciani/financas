@@ -113,7 +113,7 @@ class DemoLifeTest {
 
 		assertThat(registry.categories()).anyMatch(category -> !category.children().isEmpty())
 			.anyMatch(category -> category.flow() == DemoLife.Flow.INCOME);
-		assertThat(registry.payees()).anyMatch(DemoLife.PayeeSpec::self);
+		assertThat(registry.payees()).anyMatch(DemoLife.PayeeSpec::ownUntracked);
 		assertThat(registry.rules()).hasSizeBetween(5, 12).anyMatch(DemoLife.RuleSpec::extraordinary);
 		List<String> categoryNames = registry.categories()
 			.stream()

@@ -17,12 +17,11 @@ class PayeesTest {
 
 	private static final CounterpartyAccount CONTA = new CounterpartyAccount("260", "1", "999");
 
-	private final Payee byDocument = new Payee(1L, Set.of(DOC), "Pelo documento", null, false);
+	private final Payee byDocument = new Payee(1L, Set.of(DOC), "Pelo documento");
 
-	private final Payee byAccount = new Payee(2L, Set.of(PayeeIdentifier.account(CONTA)), "Pela conta", null, false);
+	private final Payee byAccount = new Payee(2L, Set.of(PayeeIdentifier.account(CONTA)), "Pela conta");
 
-	private final Payee byName = new Payee(3L, Set.of(PayeeIdentifier.name("BELTRANO AUGUSTO")), "Pelo nome", null,
-			false);
+	private final Payee byName = new Payee(3L, Set.of(PayeeIdentifier.name("BELTRANO AUGUSTO")), "Pelo nome");
 
 	private final Payees payees = new Payees(List.of(byDocument, byAccount, byName));
 
@@ -42,14 +41,14 @@ class PayeesTest {
 			.contains(byName);
 		assertThat(payees.resolveOrDraft(new ReportedCounterparty("Zamp S.A.", "11.222.333/0001-81", null, null)))
 			.contains(new Payee(null, Set.of(PayeeIdentifier.document("11222333000181"), PayeeIdentifier.name("ZAMP S A")),
-					null, null, false));
+					null));
 		assertThat(payees.resolveOrDraft(new ReportedCounterparty(" ", null, null, null))).isEmpty();
 		assertThat(payees.resolveOrDraft(null)).isEmpty();
 	}
 
 	@Test
 	void anIdentifierBelongsToOnePayeeOnly() {
-		Payee other = new Payee(4L, Set.of(DOC), null, null, false);
+		Payee other = new Payee(4L, Set.of(DOC), null);
 
 		assertThatThrownBy(() -> new Payees(List.of(byDocument, other)))
 			.isInstanceOf(IllegalArgumentException.class)

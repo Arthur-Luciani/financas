@@ -3,6 +3,7 @@ package dev.financas.classification.domain.classifier;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -26,8 +27,8 @@ import dev.financas.ledger.domain.transaction.Transaction;
 
 /**
  * Resolve o que o cadastro dá a uma transação (ADR-0012, item 2, com o ADR-0014): as regras em
- * ordem efetiva (especificidade, depois prioridade, ADR-0036), inclusive as do favorecido (a categoria
- * padrão e o "sou eu" são regras, {@link PayeeRules}), e o automático. Cada campo é resolvido
+ * ordem efetiva (especificidade, depois prioridade, ADR-0036), inclusive as do favorecido (a conta dele é
+ * uma regra, {@code PayeeRules}), e o automático. Cada campo é resolvido
  * separadamente, pelo primeiro que o define.
  *
  * <p>
@@ -109,6 +110,16 @@ public final class Classifier {
 		return facts.size() == 1 ? Optional.of(facts.getFirst()) : Optional.empty();
 	}
 
+	/**
+	 * O favorecido tem uma regra para uma conta sua (ativo ou passivo)? Isso é transferência, e não categoria
+	 * (ADR-0014; ADR-0036): quem olha só categorias pula o favorecido.
+	 */
+	public boolean hasRuleToOwnAccount(long payeeId) {
+		return PayeeRules.of(rules, payeeId)
+			.stream()
+			.anyMatch(rule -> account(rule.then().counterAccountId()).map(account -> !account.isCategory()).orElse(false));
+	}
+
 	/** O favorecido da contraparte do (primeiro) lançamento de fato. */
 	public Optional<Payee> payeeOf(Transaction tx) {
 		return payees.resolve(tx.facts().getFirst().counterparty());
@@ -171,45 +182,38 @@ public final class Classifier {
 	}
 
 	/**
-	 * As pendentes que a categoria padrão do favorecido alcança, com ele no cadastro como está em
-	 * {@code payee} (cadastrado ou ainda um rascunho, sem id): as que chegam ao padrão dele no {@link #decide}
-	 * (um fato só, do favorecido, sem outra regra que dê uma conta utilizável: a do próprio favorecido é o que a
-	 * decisão muda, {@link PayeeRules}). É o que o
-	 * "Sempre para" da revisão leva junto (ADR-0033, item 6).
+	 * As pendentes que o "Sempre para" do favorecido alcança (ADR-0033, item 6; ADR-0036): as do favorecido
+	 * (cadastrado ou ainda um rascunho, sem id) que a regra {@code own} decidiria, e que nenhuma outra regra
+	 * que vale antes dela resolve. {@code own} é a regra do favorecido que o "Sempre para" edita; nula, o
+	 * "Sempre para" cria uma sem direção, que vale depois de todas.
 	 *
 	 * <p>
-	 * Não depende de qual é a conta padrão, salvo quando ela não serviria para a pendente (a conta do próprio
-	 * fato, ou encerrada antes da data dela).
+	 * Não depende de qual é a conta, salvo quando ela não serviria para a pendente (a conta do próprio fato, ou
+	 * encerrada antes da data dela).
 	 */
-	public List<Transaction> reachedByDefault(Payee payee, Collection<Transaction> transactions) {
-		Classifier with = withDraft(payee);
-		return transactions.stream().filter(Transaction::isPending).filter(tx -> with.reachesDefaultHere(tx, payee)).toList();
+	public List<Transaction> reachedBy(Payee payee, Rule own, Collection<Transaction> transactions) {
+		return transactions.stream().filter(Transaction::isPending).filter(tx -> reaches(payee, own, tx)).toList();
 	}
 
 	/**
-	 * A categoria padrão do favorecido decidiria esta transação, pendente ou já classificada (a mudança de uma
-	 * revisada, ADR-0033, item 5)? É do favorecido, tem um fato só e nenhuma outra regra lhe dá uma conta utilizável.
+	 * A regra do "Sempre para" decidiria esta transação, pendente ou já classificada (a mudança de uma
+	 * revisada, ADR-0033, item 5)? É do favorecido, tem um fato só e nenhuma regra que vale antes dela lhe dá
+	 * uma conta utilizável.
 	 */
-	public boolean reachesDefault(Payee payee, Transaction tx) {
-		return withDraft(payee).reachesDefaultHere(tx, payee);
-	}
-
-	/** Cadastrado, o favorecido já está aqui; o rascunho entra numa cópia. */
-	private Classifier withDraft(Payee payee) {
-		return payee.id() != null && payees.byId(payee.id()).isPresent() ? this : withPayees(payees.with(payee));
-	}
-
-	private boolean reachesDefaultHere(Transaction tx, Payee payee) {
+	public boolean reaches(Payee payee, Rule own, Transaction tx) {
 		Optional<Entry> single = theFact(tx);
-		if (single.isEmpty() || !payeeOf(tx).map(Payee::identifiers).equals(Optional.of(payee.identifiers()))) {
+		if (single.isEmpty() || !payees.resolveOrDraft(single.get().counterparty())
+			.map(Payee::identifiers)
+			.equals(Optional.of(payee.identifiers()))) {
 			return false;
 		}
-		Long own = payeeOf(tx).map(Payee::id).orElse(null);
-		// a regra do próprio favorecido (a categoria padrão ou o "sou eu") é o que a decisão muda
-		List<Rule> others = matching(tx).stream()
-			.filter(rule -> own == null || PayeeRules.kindOf(rule, own).isEmpty())
+		if (own != null && !own.matches(single.get(), payeeOf(tx).map(Payee::id).orElse(null))) {
+			return false;
+		}
+		List<Rule> before = matching(tx).stream()
+			.filter(rule -> own == null || (!Objects.equals(rule.id(), own.id()) && RuleOrder.precedes(rule, own)))
 			.toList();
-		return byRule(tx, single.get(), others, false).isEmpty();
+		return byRule(tx, single.get(), before, false).isEmpty();
 	}
 
 	/**
