@@ -420,14 +420,20 @@ describe('revisão (tela)', () => {
     expect(TestBed.inject(RuleDialogStore).request()).toEqual({ transactionId: 1, suggestion, accountId: MERCADO.id });
   });
 
-  it('salvar no diálogo recarrega a fila, e o Z desfaz o lote da regra', async () => {
+  it('salvar no diálogo recarrega a fila (a transação sai) e o Z desfaz o lote da regra', async () => {
+    const pendingRows = (): number => el.querySelectorAll('.month-block')[0].querySelectorAll('.row').length;
+    expect(pendingRows()).toBe(2);
     const dialog = TestBed.inject(RuleDialogStore);
     dialog.lastSaved = { transactionId: 1, batchId: 8 };
+    month = { pending: [item(2)], reviewed: [REVIEWED] };
     dialog.saved.update((n) => n + 1);
+    fixture.detectChanges();
+    const reload = http.match((r) => r.method === 'GET' && r.url === '/api/review');
+    expect(reload.length).toBe(1);
+    reload[0].flush(month);
     await render();
 
-    month = { pending: [item(2)], reviewed: [REVIEWED] };
-    await render();
+    expect(pendingRows()).toBe(1);
     key('z');
     await render();
 
