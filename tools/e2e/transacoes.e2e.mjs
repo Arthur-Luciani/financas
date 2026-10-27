@@ -38,3 +38,28 @@ jornada('uma busca sem resultado mostra que nada foi encontrado', async ({ page 
   await page.getByText('Nada encontrado com esses filtros.').waitFor();
   assert.equal(await page.locator('.list-row').count(), 0);
 });
+
+jornada('o painel da transação troca com ↓ e a linha marcada acompanha', async ({ page }) => {
+  const periodo = await mesFechado();
+  await abrir(page, `/transacoes/${periodo}`);
+  const linhas = page.locator('.list-row');
+  await linhas.first().waitFor();
+  assert.ok((await linhas.count()) >= 2, 'a lista tem ao menos duas transações');
+
+  await linhas.first().click();
+  const painel = page.locator('aside[aria-label="Corrigir transação"]');
+  await painel.waitFor();
+  assert.equal(await page.locator('.veil').count(), 0, 'sem véu sobre a lista');
+  assert.match(texto(await painel.locator('.position').innerText()), /^1 de \d+$/);
+  assert.ok((await linhas.first().getAttribute('class')).includes('active'), 'a linha aberta fica marcada');
+  const nome = texto(await painel.locator('.meta b').innerText());
+
+  await page.keyboard.press('ArrowDown');
+  await page.waitForFunction((anterior) => document.querySelector('aside .meta b')?.textContent?.trim() !== anterior, nome);
+  assert.match(texto(await painel.locator('.position').innerText()), /^2 de \d+$/);
+  assert.ok(!(await linhas.first().getAttribute('class')).includes('active'), 'a primeira deixa de estar marcada');
+  assert.ok((await linhas.nth(1).getAttribute('class')).includes('active'), 'a segunda fica marcada');
+
+  await page.keyboard.press('Escape');
+  await painel.waitFor({ state: 'detached' });
+});

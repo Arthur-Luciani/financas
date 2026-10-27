@@ -130,7 +130,7 @@ describe('sidebar de correção (tela)', () => {
     const store = TestBed.inject(TransactionDrawerStore);
     store.close();
     await render();
-    store.open(2, null, true);
+    store.open(2, [], null, true);
     await render();
 
     expect(button('Sempre para Pessoa Exemplo').classList).toContain('on');
@@ -420,5 +420,138 @@ describe('sidebar de correção (tela)', () => {
     const req = http.expectOne((r) => r.method === 'POST' && r.url === '/api/transactions/2/correction');
     expect([req.request.body.rule.amountMin, req.request.body.accountId, req.request.body.adopt]).toEqual([60, MERCADO.id, [9]]);
     req.flush({ transaction: transaction(), resolution: RESOLUTION, batchId: 12 });
+  });
+  describe('painel', () => {
+    const store = () => TestBed.inject(TransactionDrawerStore);
+    const position = () => el.querySelector('.position')?.textContent?.trim();
+    const key = (k: string) => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
+    const step = (label: string) => el.querySelector<HTMLButtonElement>(`.step[aria-label="${label}"]`)!;
+
+    async function openList(id: number, ids: number[]): Promise<void> {
+      store().close();
+      await render();
+      store().open(id, ids);
+      await render();
+    }
+
+    it('não tem véu e não é um diálogo modal', () => {
+      expect(el.querySelector('.veil, .backdrop')).toBeNull();
+      expect(el.querySelector('aside.drawer')?.getAttribute('role')).toBeNull();
+      expect(el.querySelector('aside.drawer')?.getAttribute('aria-label')).toBe('Corrigir transação');
+      expect(document.body.classList).toContain('painel-aberto');
+    });
+
+    it('↑ e ↓ trocam na ordem recebida e param nas pontas, com "n de m"', async () => {
+      await openList(2, [1, 2, 3]);
+      expect(position()).toBe('2 de 3');
+
+      key('ArrowDown');
+      await render();
+      expect(store().transactionId()).toBe(3);
+      expect(position()).toBe('3 de 3');
+      expect(step('Próxima transação').disabled).toBe(true);
+
+      key('ArrowDown');
+      await render();
+      expect(store().transactionId()).toBe(3);
+
+      key('ArrowUp');
+      key('ArrowUp');
+      await render();
+      expect(store().transactionId()).toBe(1);
+      expect(step('Transação anterior').disabled).toBe(true);
+      key('ArrowUp');
+      await render();
+      expect(store().transactionId()).toBe(1);
+    });
+
+    it('os botões ↑ ↓ do topo trocam também', async () => {
+      await openList(1, [1, 2]);
+      step('Próxima transação').click();
+      await render();
+      expect(store().transactionId()).toBe(2);
+      step('Transação anterior').click();
+      await render();
+      expect(store().transactionId()).toBe(1);
+    });
+
+    it('as setas dentro de um campo de texto não trocam', async () => {
+      await openList(1, [1, 2]);
+      el.querySelector<HTMLInputElement>('.name-input')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+      await render();
+      expect(store().transactionId()).toBe(1);
+    });
+
+    it('sem a lista, não há ↑ ↓ nem posição', async () => {
+      expect(position()).toBeUndefined();
+      expect(el.querySelector('.step')).toBeNull();
+      key('ArrowDown');
+      await render();
+      expect(store().transactionId()).toBe(1);
+    });
+
+    it('Esc fecha, devolve o foco à linha e tira o espaço aberto na página', async () => {
+      const row = document.createElement('button');
+      document.body.append(row);
+      row.focus();
+      store().close();
+      await render();
+      store().open(1, [1, 2]);
+      await render();
+
+      key('Escape');
+      await render();
+      expect(store().transactionId()).toBeNull();
+      expect(document.activeElement).toBe(row);
+      expect(document.body.classList).not.toContain('painel-aberto');
+      row.remove();
+    });
+
+    it('com alteração não salva, trocar pergunta antes; descartar vai, continuar editando fica', async () => {
+      await openList(1, [1, 2]);
+      const name = el.querySelector<HTMLInputElement>('.name-input')!;
+      name.value = 'Outro nome';
+      name.dispatchEvent(new Event('input'));
+      await render();
+
+      store().open(2, [1, 2]);
+      await render();
+      expect(store().transactionId()).toBe(1);
+      expect(el.querySelector('.switch-note')?.textContent).toContain('alterações não salvas');
+      expect(el.querySelector<HTMLInputElement>('.name-input')!.value).toBe('Outro nome');
+
+      button('Continuar editando').click();
+      await render();
+      expect(el.querySelector('.switch-note')).toBeNull();
+      expect(store().transactionId()).toBe(1);
+
+      store().open(2, [1, 2]);
+      await render();
+      button('Descartar').click();
+      await render();
+      expect(store().transactionId()).toBe(2);
+      expect(position()).toBe('2 de 2');
+    });
+
+    it('"Salvar e ir" salva e abre a que esperava', async () => {
+      await openList(1, [1, 2]);
+      const name = el.querySelector<HTMLInputElement>('.name-input')!;
+      name.value = 'Outro nome';
+      name.dispatchEvent(new Event('input'));
+      await render();
+      store().open(2, [1, 2]);
+      await render();
+
+      button('Salvar e ir').click();
+      http
+        .expectOne((r) => r.method === 'POST' && r.url === '/api/transactions/1/correction')
+        .flush({
+          transaction: transaction(),
+          resolution: RESOLUTION,
+          batchId: 20,
+        });
+      await render();
+      expect(store().transactionId()).toBe(2);
+    });
   });
 });
