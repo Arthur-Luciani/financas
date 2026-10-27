@@ -31,7 +31,7 @@ A partir do ensaio (etapa 7) o fluxo é o novo, na #293.
 | 5 | [As skills preparar e etapa](#5-as-skills-preparar-e-etapa) | 2, 3, 4 | sessão |
 | 6 | [Configuração fora do repositório](#6-configuração-fora-do-repositório) | 3, 5 | usuário, com uma sessão |
 | 7 | [Ensaio na #293](#7-ensaio-na-293) | 6 | o Piloto |
-| 8 | [O conferir-desenho](#8-o-conferir-desenho) | 7 | sessão, na #295 |
+| 8 | [O conferir-desenho](#8-o-conferir-desenho) | 7 | sessão, na próxima issue de tela |
 | 9 | [Backlog revisto](#9-backlog-revisto) | 7 | sessão |
 
 ```mermaid
@@ -45,7 +45,7 @@ flowchart LR
     E5 --> E6[6 · configuração]
     E3 --> E6
     E6 --> E7[7 · ensaio #293]
-    E7 --> E8[8 · conferir-desenho #295]
+    E7 --> E8[8 · conferir-desenho]
     E7 --> E9[9 · backlog]
 ```
 
@@ -788,7 +788,9 @@ prancheta.
   tem destino, `diferencas` quando não.
 - `tools/comprovar-pr.mjs` e a skill `comprovar-pr`: um jeito de obter a imagem da prancheta numa sessão
   autônoma.
-- Provado na primeira etapa de tela da #295, depois do preparar dela (que resolve o "Em aberto" da #295).
+- Provado na primeira etapa de tela da próxima issue de tela que tenha prancheta. A #295 seguiu sem ele: o desenho
+  do card de regra nasceu no preparar dela, sem prancheta, e as etapas de tela andam com prints no PR
+  ([ADR-0038](../adr/0038-card-de-regra.md)).
 
 ### Comportamentos
 - Com a prancheta e prints iguais, o parecer é `ok`; com uma diferença sem destino, `diferencas`.
@@ -803,7 +805,7 @@ prancheta.
   volta ao `comprovar-pr` manual com `Revisar: sim`, sem o `conferir-desenho` no portão.
 
 ### Pronto quando
-- O `conferir-desenho` comparando a prancheta na #295, com o parecer no PR da etapa; ou o motivo de não dar
+- O `conferir-desenho` comparando a prancheta numa etapa de tela, com o parecer no PR da etapa; ou o motivo de não dar
   registrado neste Handoff e no `processo.md`, item 7.
 
 ### Handoff
