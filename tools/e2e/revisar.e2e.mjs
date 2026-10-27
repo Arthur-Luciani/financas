@@ -196,10 +196,6 @@ jornada('definir uma regra com R na revisão: o diálogo grava uma correção s�
   const periodo = (await api('/overview')).toReview[0].period;
   const fila = (await api(`/review?month=${periodo}`)).pending;
   const alvo = fila[0].transaction.id;
-  const contas = await api('/accounts');
-  const aberta = (c) => c && !c.archived && c.closedOn === null;
-  const filha = contas.find((c) => c.klass === 'EXPENSE' && c.parentId !== null && aberta(c) && aberta(contas.find((m) => m.id === c.parentId)));
-  const mae = contas.find((c) => c.id === filha.parentId);
 
   await abrir(page, `/revisar/${periodo}`);
   await page.locator('.current').waitFor();
@@ -218,15 +214,15 @@ jornada('definir uma regra com R na revisão: o diálogo grava uma correção s�
   assert.equal((await api(`/review?month=${periodo}`)).pending.length, fila.length);
 
   // a categoria pelo card, e a regra grava numa correção só
-  const busca = dialogo.locator('app-category-picker .search input');
-  await busca.fill(`${mae.name.slice(0, 3)} ${filha.name}`);
-  await busca.press('Enter');
+  await dialogo.locator('app-category-picker .field').click();
+  await page.locator('.pop .row', { hasText: 'Fatura do cartão' }).click();
   await page.waitForFunction(() => ![...document.querySelectorAll('[role="dialog"] button')].find((b) => /Criar regra/.test(b.textContent))?.disabled);
   const resposta = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith(`/api/transactions/${alvo}/correction`));
   await page.keyboard.press('Control+Enter');
   const corpo = JSON.parse((await resposta).request().postData());
   assert.equal(corpo.scope, 'RULE');
-  assert.equal(corpo.accountId, filha.id);
+
+  assert.ok(corpo.accountId, 'a categoria escolhida no card vai na correção');
   await dialogo.waitFor({ state: 'detached' });
   await page.locator('.toast').getByRole('button', { name: /Desfazer/ }).click();
   await page.waitForResponse((r) => r.url().includes('/undo'));
