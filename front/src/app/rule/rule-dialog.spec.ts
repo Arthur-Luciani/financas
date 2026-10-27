@@ -287,6 +287,20 @@ describe('diálogo de regra (tela)', () => {
     expect(store.saved()).toBe(1);
   });
 
+  it('Esc e Ctrl+Enter valem também com o foco solto no documento', async () => {
+    store.open(1, { accountId: MERCADO.id });
+    await render(300);
+
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true, cancelable: true }));
+
+    http.expectOne((r) => r.method === 'POST' && r.url === '/api/transactions/1/correction').flush({ batchId: 8 });
+    await render();
+    store.open(1);
+    await render();
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    expect(store.request()).toBeNull();
+  });
+
   it('Ctrl+Enter não salva a regra incompleta', async () => {
     store.open(1);
     await render(300);

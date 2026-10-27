@@ -1,5 +1,5 @@
 @if (store.request()) {
-<div class="veil" role="presentation" animate.enter="anim-fade-in" animate.leave="anim-fade-out" (click)="cancel()">
+<div class="veil" role="presentation" animate.enter="anim-fade-in" animate.leave="anim-fade-out" (click)="onVeil($event)">
   <div
     #panel
     class="dialog"
@@ -9,8 +9,6 @@
     aria-labelledby="rule-dialog-title"
     tabindex="-1"
     animate.enter="anim-pop-in"
-    (click)="$event.stopPropagation()"
-    (keydown)="onKeydown($event)"
   >
     <header class="top">
       @if (phone()) {

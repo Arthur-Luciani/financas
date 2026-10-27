@@ -195,7 +195,6 @@ jornada('escolher pelo palpite, que vem de para onde foram as do favorecido', as
 jornada('definir uma regra com R na revisão: o diálogo grava uma correção só e o desfazer volta', async ({ page }) => {
   const periodo = (await api('/overview')).toReview[0].period;
   const fila = (await api(`/review?month=${periodo}`)).pending;
-  const alvo = fila[0].transaction.id;
 
   await abrir(page, `/revisar/${periodo}`);
   await page.locator('.current').waitFor();
@@ -215,11 +214,18 @@ jornada('definir uma regra com R na revisão: o diálogo grava uma correção s�
 
   // a categoria pelo card, e a regra grava numa correção só
   await dialogo.locator('app-category-picker .field').click();
+  // a prévia com a categoria prova que o card já devolveu o rascunho novo antes do Ctrl+Enter
+  const previa = page.waitForResponse(
+    (r) => /\/api\/transactions\/\d+\/correction\/preview$/.test(r.url()) && JSON.parse(r.request().postData()).accountId,
+  );
   await page.locator('.pop .row', { hasText: 'Fatura do cartão' }).click();
+  await previa;
   await page.waitForFunction(() => ![...document.querySelectorAll('[role="dialog"] button')].find((b) => /Criar regra/.test(b.textContent))?.disabled);
-  const resposta = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith(`/api/transactions/${alvo}/correction`));
+  const resposta = page.waitForResponse((r) => r.request().method() === 'POST' && /\/api\/transactions\/\d+\/correction$/.test(r.url()));
   await page.keyboard.press('Control+Enter');
-  const corpo = JSON.parse((await resposta).request().postData());
+  const enviada = await resposta;
+  const alvo = Number(enviada.url().match(/transactions\/(\d+)\//)[1]);
+  const corpo = JSON.parse(enviada.request().postData());
   assert.equal(corpo.scope, 'RULE');
 
   assert.ok(corpo.accountId, 'a categoria escolhida no card vai na correção');

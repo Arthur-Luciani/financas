@@ -159,6 +159,7 @@ export function correctionOf(change: Pick<RuleDraftChange, 'rule' | 'payeeOfTran
   imports: [RuleEditor, Money],
   templateUrl: './rule-dialog.html',
   styleUrl: './rule-dialog.css',
+  host: { '(document:keydown)': 'onKeydown($event)' },
 })
 export class RuleDialog {
   private readonly classification = inject(ClassificationApi);
@@ -259,6 +260,13 @@ export class RuleDialog {
     this.lastPreview = null;
   }
 
+  /** Só o clique no véu fecha, não o que começa no diálogo. */
+  protected onVeil(event: MouseEvent): void {
+    if (event.target === event.currentTarget) {
+      this.cancel();
+    }
+  }
+
   protected cancel(): void {
     // gravando, fechar deixaria a resposta fechar o diálogo de outra transação
     if (this.store.request() !== null && !this.saving()) {
@@ -300,7 +308,8 @@ export class RuleDialog {
 
   /** Esc fecha; Ctrl+Enter salva (quando o card não tratou antes); Tab fica dentro do diálogo. */
   protected onKeydown(event: KeyboardEvent): void {
-    if (event.defaultPrevented) {
+    // no documento, para o Esc e o Ctrl+Enter valerem também com o foco solto (depois de escolher a categoria)
+    if (this.store.request() === null || event.defaultPrevented) {
       return;
     }
     if (event.key === 'Escape') {
@@ -328,7 +337,10 @@ export class RuleDialog {
     const first = items[0];
     const last = items[items.length - 1];
     const active = document.activeElement;
-    if (event.shiftKey && (active === first || active === root)) {
+    if (!root.contains(active)) {
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+    } else if (event.shiftKey && (active === first || active === root)) {
       event.preventDefault();
       last.focus();
     } else if (!event.shiftKey && active === last) {
