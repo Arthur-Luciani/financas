@@ -30,7 +30,7 @@ function resolution(over: Partial<Resolution> = {}): Resolution {
     extraordinaryRuleId: null,
     followedRuleId: null,
     groupKey: 'payee:PESSOA EXEMPLO',
-    payeeDefaultAccountId: null,
+    ruleAccountId: null,
     ...over,
   };
 }

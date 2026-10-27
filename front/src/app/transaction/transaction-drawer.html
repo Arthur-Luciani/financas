@@ -211,9 +211,9 @@
       <div class="rule-head">{{ ruleHeading() }}</div>
       @if (stale(); as st) {
       <div class="stale">
-        Esta ficou em <b>{{ accounts.categoryLabel(st.account) }}</b>, de antes de uma mudança no cadastro; @if (st.today !== null) { hoje o
-        padrão de {{ payeeName() }} é <b>{{ accounts.categoryLabel(st.today) }}</b>. } @else { hoje {{ payeeName() }} não tem categoria
-        padrão. }
+        Esta ficou em <b>{{ accounts.categoryLabel(st.account) }}</b>, de antes de uma mudança no cadastro; @if (st.today !== null) { hoje a
+        regra de {{ payeeName() }} leva para <b>{{ accounts.categoryLabel(st.today) }}</b>. } @else { hoje nenhuma regra de {{ payeeName()
+        }} leva a uma categoria. }
       </div>
       }
       <div class="rule-part">

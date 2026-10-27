@@ -597,14 +597,14 @@ describe('revisão (tela)', () => {
       staying: [],
       pending: [],
       payeeName: 'Primor',
-      defaultBefore: MERCADO.id,
-      defaultAfter: CINEMA.id,
+      ruleBefore: MERCADO.id,
+      ruleAfter: CINEMA.id,
     });
     await render();
     expect([...el.querySelectorAll('.reviewed-card .effect-lines li')].map(text)).toEqual([
       '✓Esta: Mercado → Lazer › Cinema',
       '✓A que saiu junto (09/08) também vai para Lazer › Cinema',
-      '✓Categoria padrão de Primor: Mercado → Lazer › Cinema; as próximas vêm em Lazer › Cinema',
+      '✓Regra de Primor: Mercado → Lazer › Cinema; as próximas vêm em Lazer › Cinema',
       '·Nada mais já classificado muda.',
     ]);
 
@@ -614,7 +614,7 @@ describe('revisão (tela)', () => {
     saved.flush({ transaction: REVIEWED.transaction, resolution: null, along: [31], leftTheQueue: [], batchId: 8 });
     await render();
     expect(text(el.querySelector('.feedback-detail'))).toBe(
-      'Compra do mês: Mercado → Lazer › Cinema. Categoria padrão de Primor: Lazer › Cinema. Mudei também 1 que saiu junto.',
+      'Compra do mês: Mercado → Lazer › Cinema. Regra de Primor: Lazer › Cinema. Mudei também 1 que saiu junto.',
     );
     expect(block('A revisar')[0].getAttribute('aria-current')).toBe('true');
   });
@@ -623,7 +623,7 @@ describe('revisão (tela)', () => {
     await openReviewed();
     row('Cinema').click();
     await render();
-    editPreview().flush({ along: [], staying: [], pending: [], payeeName: 'Primor', defaultBefore: MERCADO.id, defaultAfter: CINEMA.id });
+    editPreview().flush({ along: [], staying: [], pending: [], payeeName: 'Primor', ruleBefore: MERCADO.id, ruleAfter: CINEMA.id });
     await render();
     const back = [...el.querySelectorAll<HTMLButtonElement>('.reviewed-card button')].find((b) => b.textContent?.includes('Voltar'))!;
 

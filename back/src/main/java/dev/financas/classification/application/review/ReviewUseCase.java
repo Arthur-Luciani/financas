@@ -118,12 +118,11 @@ public class ReviewUseCase {
 	 * @param staying       as do mesmo lote de revisão que ficam onde estão
 	 * @param pending       as pendentes que saem da fila junto
 	 * @param payee         o favorecido; nulo sem contraparte
-	 * @param defaultBefore a conta mostrada do favorecido hoje (a da regra dele, {@link PayeeRules#shownAccount});
-	 *                      nula se não tem
-	 * @param defaultAfter  a conta pedida; nula se continua sem
+	 * @param ruleBefore    a conta que a regra do favorecido que decide a transação dá hoje; nula sem regra
+	 * @param ruleAfter     a conta que essa regra daria depois; nula se continua sem
 	 */
 	public record EditPreview(List<Transaction> along, List<Transaction> staying, List<Transaction> pending,
-			String payee, Long defaultBefore, Long defaultAfter) {
+			String payee, Long ruleBefore, Long ruleAfter) {
 	}
 
 	/**
@@ -260,8 +259,8 @@ public class ReviewUseCase {
 	/** O que a mudança de uma revisada faria (ADR-0033, item 5), sem gravar nada. */
 	public EditPreview previewEdit(EditCommand command) {
 		EditPlan plan = plan(command, transactions.findAll());
-		return new EditPreview(plan.along(), plan.staying(), plan.pending(), plan.payeeName(), plan.defaultBefore(),
-				plan.defaultAfter());
+		return new EditPreview(plan.along(), plan.staying(), plan.pending(), plan.payeeName(), plan.ruleBefore(),
+				plan.ruleAfter());
 	}
 
 	/**
@@ -319,7 +318,7 @@ public class ReviewUseCase {
 	 * @param payee o favorecido (cadastrado ou o rascunho); vazio sem contraparte
 	 */
 	private record EditPlan(Transaction transaction, Optional<Payee> payee, String payeeName, List<Transaction> along,
-			List<Transaction> staying, List<Transaction> pending, Long defaultBefore, Long defaultAfter) {
+			List<Transaction> staying, List<Transaction> pending, Long ruleBefore, Long ruleAfter) {
 	}
 
 	private EditPlan plan(EditCommand command, List<Transaction> all) {
@@ -344,24 +343,22 @@ public class ReviewUseCase {
 			.filter(other -> other != null && !other.isPending())
 			.sorted(Comparator.comparing(Transaction::id))
 			.toList();
-		Long before = payee.filter(p -> p.id() != null)
-			.flatMap(p -> PayeeRules.shownAccount(now.rules(), p.id()))
-			.orElse(null);
+		Rule deciding = payee.flatMap(p -> decidingFor(now, p, tx)).orElse(null);
+		Long before = deciding == null ? null : deciding.then().counterAccountId();
 		if (command.remember()) {
 			Payee to = payee.orElseThrow();
 			// o "Sempre para" edita a regra do favorecido que decide esta transação, ou cria uma sem direção
-			Rule own = decidingFor(now, to, tx).orElse(null);
-			if (!now.reaches(to, own, tx)) {
+			if (!now.reaches(to, deciding, tx)) {
 				throw new IllegalArgumentException(
 						"Uma regra classifica esta transação: escolha \"Só esta\" ou mude a regra na sidebar");
 			}
 			// as que o "aplicar também" da correção leva (seguem o cadastro e são deste favorecido) e que essa
 			// regra decide: as que uma regra que vale antes pega ficam onde estão
 			List<Transaction> along = group.stream()
-				.filter(other -> now.follows(other) && now.reaches(to, own, other))
+				.filter(other -> now.follows(other) && now.reaches(to, deciding, other))
 				.toList();
 			List<Transaction> staying = group.stream().filter(other -> !along.contains(other)).toList();
-			List<Transaction> pending = now.reachedBy(to, own, all)
+			List<Transaction> pending = now.reachedBy(to, deciding, all)
 				.stream()
 				.filter(other -> other.id() != id)
 				.sorted(Comparator.comparing(Transaction::id))

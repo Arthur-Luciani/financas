@@ -93,7 +93,7 @@ class ClassifiedStaysFlowTest extends ClassificationFlowTest {
 		JsonNode first = pixToPerson(checking, "-55.00", "2026-08-04", "Beltrano Augusto");
 		long payee = api().post(Map.of("transactionId", first.get("id").asLong()), "/api/payees").ok().get("payee")
 			.get("id").asLong();
-		api().put(new HashMap<>(Map.of("defaultAccountId", people)), "/api/payees/{id}", payee).ok();
+		payeeRule(payee, people);
 		JsonNode second = pixToPerson(checking, "-60.00", "2026-08-11", "Beltrano Augusto");
 		JsonNode third = pixToPerson(checking, "-65.00", "2026-08-18", "Beltrano Augusto");
 		assertThat(counterAccount(transaction(first.get("id").asLong()))).isEqualTo(people);
@@ -123,15 +123,15 @@ class ClassifiedStaysFlowTest extends ClassificationFlowTest {
 		JsonNode first = pixToPerson(checking, "-55.00", "2026-08-04", "Ciclano Prado");
 		long payee = api().post(Map.of("transactionId", first.get("id").asLong()), "/api/payees").ok().get("payee")
 			.get("id").asLong();
-		api().put(new HashMap<>(Map.of("defaultAccountId", people)), "/api/payees/{id}", payee).ok();
+		payeeRule(payee, people);
 		JsonNode stayed = pixToPerson(checking, "-60.00", "2026-08-11", "Ciclano Prado");
 
-		api().put(new HashMap<>(Map.of("defaultAccountId", sport)), "/api/payees/{id}", payee).ok();
+		payeeRule(payee, sport);
 
 		assertThat(counterAccount(transaction(stayed.get("id").asLong()))).isEqualTo(people);
-		assertThat(resolution(stayed.get("id").asLong()).get("payeeDefaultAccountId").asLong()).isEqualTo(sport);
+		assertThat(resolution(stayed.get("id").asLong()).get("ruleAccountId").asLong()).isEqualTo(sport);
 		JsonNode unknown = pix(checking, "-9.00", "2026-08-12", "Banca da Esquina");
-		assertThat(resolution(unknown.get("id").asLong()).get("payeeDefaultAccountId").isNull()).isTrue();
+		assertThat(resolution(unknown.get("id").asLong()).get("ruleAccountId").isNull()).isTrue();
 	}
 
 	@Test
@@ -165,7 +165,7 @@ class ClassifiedStaysFlowTest extends ClassificationFlowTest {
 		assertThat(other.get("source").asString()).isEqualTo("AUTO");
 		long payee = api().post(Map.of("transactionId", first.get("id").asLong()), "/api/payees").ok().get("payee")
 			.get("id").asLong();
-		api().put(new HashMap<>(Map.of("defaultAccountId", bakery)), "/api/payees/{id}", payee).ok();
+		payeeRule(payee, bakery);
 
 		api().post(Map.of("name", "Padaria Sol Filial"), "/api/payees/{id}/merge", payee).ok();
 

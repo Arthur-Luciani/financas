@@ -103,15 +103,15 @@ class MigrateFromV0FlowTest extends SourcesFlowTest {
 		List<JsonNode> payees = list(api().get("/api/payees").ok()).stream().filter(p -> !p.get("id").isNull()).toList();
 		assertThat(payees).hasSize(8);
 		assertThat(names(payee(payees, "Mercado do bairro"))).containsExactly("MERCADO BOM PRECO");
-		assertThat(payee(payees, "Mercado do bairro").get("defaultAccountId").asLong()).isEqualTo(mercado);
+		assertThat(ruleAccountOf(payee(payees, "Mercado do bairro"))).isEqualTo(mercado);
 		assertThat(names(payeeNamed(payees, "LANCH EXEMPLO"))).containsExactlyInAnyOrder("LANCH EXEMPLO",
 				"LANCHONETE EX", "LANCHONETE EXEMPLO LTDA");
 		assertThat(names(payeeNamed(payees, "TRANSP EXEMPLO"))).contains("TRANSPORTE EXEMPLO TECNOLOGIA LTDA");
 		assertThat(names(payeeNamed(payees, "EMPRESA EXEMPLO"))).contains("EMPRESA EXEMPLO LTDA");
-		assertThat(payeeNamed(payees, "EMPRESA EXEMPLO").get("defaultAccountId").isNull()).isTrue();
+		assertThat(ruleAccountOf(payeeNamed(payees, "EMPRESA EXEMPLO"))).isNull();
 		JsonNode self = payeeNamed(payees, "JOAO S EXEMPLO");
 		// o "sou eu" do app antigo virou a regra do favorecido para "Contas próprias não acompanhadas"
-		assertThat(self.get("defaultAccountId").asLong()).isEqualTo(systemAccount(list(api().get("/api/accounts").ok()), "OWN_UNTRACKED"));
+		assertThat(ruleAccountOf(self)).isEqualTo(systemAccount(list(api().get("/api/accounts").ok()), "OWN_UNTRACKED"));
 		assertThat(names(self)).contains("JOAO DA SILVA EXEMPLO");
 		// o favorecido que o Cofre já tinha é reaproveitado: ganha o nome do Pluggy, o cadastro fica
 		JsonNode padariaNow = payees.stream().filter(p -> p.get("id").asLong() == padaria).findFirst().orElseThrow();
@@ -259,5 +259,18 @@ class MigrateFromV0FlowTest extends SourcesFlowTest {
 			.filter(identifier -> identifier.get("kind").asString().equals("NAME"))
 			.map(identifier -> identifier.get("value").asString())
 			.toList();
+	}
+
+	/** A conta da regra do favorecido sem direção (a categoria dele é uma regra, ADR-0036); nula sem ela. */
+	private Long ruleAccountOf(JsonNode payee) {
+		return list(api().get("/api/rules").ok()).stream()
+			.map(entry -> entry.get("rule"))
+			.filter(rule -> !rule.get("payeeId").isNull() && rule.get("payeeId").asLong() == payee.get("id").asLong()
+					&& rule.get("direction").isNull())
+			.map(rule -> rule.get("counterAccountId"))
+			.filter(account -> !account.isNull())
+			.map(JsonNode::asLong)
+			.findFirst()
+			.orElse(null);
 	}
 }

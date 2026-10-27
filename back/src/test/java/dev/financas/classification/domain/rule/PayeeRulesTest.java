@@ -127,38 +127,4 @@ class PayeeRulesTest {
 
 		assertThat(PayeeRules.deciding(List.of(others, named), 3L, saida())).isEmpty();
 	}
-
-	@Test
-	void theShownAccountIsTheOneOfTheRuleWithoutDirection() {
-		Rule any = saved(1, 1, PayeeRules.rule(3L, null, plano.esporte.id()));
-		Rule out = saved(2, 2, PayeeRules.rule(3L, Direction.OUT, plano.poupanca.id()));
-
-		assertThat(PayeeRules.shownAccount(List.of(any), 3L)).contains(plano.esporte.id());
-		assertThat(PayeeRules.shownAccount(List.of(any, out), 3L)).contains(plano.esporte.id());
-	}
-
-	@Test
-	void theShownAccountIsTheCommonOneOfTheTwoDirectionsWhenTheyAgree() {
-		Rule out = saved(1, 1, PayeeRules.rule(3L, Direction.OUT, plano.poupanca.id()));
-		Rule in = saved(2, 2, PayeeRules.rule(3L, Direction.IN, plano.poupanca.id()));
-
-		assertThat(PayeeRules.shownAccount(List.of(out, in), 3L)).contains(plano.poupanca.id());
-	}
-
-	@Test
-	void thereIsNoShownAccountWhenTheDirectionsDisagreeOrOnlyOneExists() {
-		Rule out = saved(1, 1, PayeeRules.rule(3L, Direction.OUT, plano.poupanca.id()));
-		Rule in = saved(2, 2, PayeeRules.rule(3L, Direction.IN, plano.corrente.id()));
-
-		assertThat(PayeeRules.shownAccount(List.of(out, in), 3L)).isEmpty();
-		assertThat(PayeeRules.shownAccount(List.of(out), 3L)).isEqualTo(Optional.empty());
-		assertThat(PayeeRules.shownAccount(List.of(), 3L)).isEmpty();
-	}
-
-	@Test
-	void thereIsNoShownAccountFromTheRuleOfAnotherPayee() {
-		Rule others = saved(1, 1, PayeeRules.rule(4L, null, plano.esporte.id()));
-
-		assertThat(PayeeRules.shownAccount(List.of(others), 3L)).isEmpty();
-	}
 }

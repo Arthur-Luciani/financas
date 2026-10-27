@@ -46,22 +46,20 @@ class PayeeController {
 	}
 
 	/**
-	 * @param defaultAccountId a conta mostrada: a da regra dele sem direção ou, sem ela, a das duas de direção
-	 *                         quando é a mesma (ADR-0036); nula se não tem
 	 * @param createdAt quando foi cadastrado; nulo se antes das datas (ADR-0033, item 3)
 	 * @param updatedAt quando o que ele decide mudou pela última vez; nulo se nunca, depois das datas
 	 */
-	record PayeeView(long id, String name, @Nullable String nickname, @Nullable Long defaultAccountId,
+	record PayeeView(long id, String name, @Nullable String nickname,
 			List<PayeeIdentifier> identifiers, @Nullable Instant createdAt, @Nullable Instant updatedAt) {
 
-		static PayeeView of(Payee p, @Nullable Long defaultAccountId, @Nullable Instant updatedAt) {
-			return new PayeeView(p.id(), p.label(), p.nickname(), defaultAccountId, List.copyOf(p.identifiers()),
+		static PayeeView of(Payee p, @Nullable Instant updatedAt) {
+			return new PayeeView(p.id(), p.label(), p.nickname(), List.copyOf(p.identifiers()),
 					p.stamp() == null ? null : p.stamp().createdAt(), updatedAt);
 		}
 	}
 
 	/** @param id nulo = nome visto ainda sem cadastro */
-	record PayeeEntry(@Nullable Long id, String name, @Nullable String nickname, @Nullable Long defaultAccountId,
+	record PayeeEntry(@Nullable Long id, String name, @Nullable String nickname,
 			List<PayeeIdentifier> identifiers, int transactionCount, BigDecimal total, @Nullable LocalDate lastDate,
 			List<ListPayeesUseCase.MergeSuggestion> mergeSuggestions, List<Long> ruleIds, List<Long> factAccountIds,
 			@Nullable Instant createdAt, @Nullable Instant updatedAt) {
@@ -69,8 +67,8 @@ class PayeeController {
 
 	record PayeeChange(PayeeView payee, @Nullable Long batchId) {
 
-		static PayeeChange of(Recorded<Payee> recorded, @Nullable Long defaultAccountId, @Nullable Instant updatedAt) {
-			return new PayeeChange(PayeeView.of(recorded.value(), defaultAccountId, updatedAt), recorded.batchId());
+		static PayeeChange of(Recorded<Payee> recorded, @Nullable Instant updatedAt) {
+			return new PayeeChange(PayeeView.of(recorded.value(), updatedAt), recorded.batchId());
 		}
 	}
 
@@ -78,7 +76,7 @@ class PayeeController {
 	record CreateRequest(@Nullable Long transactionId, @Nullable String name) {
 	}
 
-	record UpdateRequest(@Nullable String nickname, @Nullable Long defaultAccountId) {
+	record UpdateRequest(@Nullable String nickname) {
 	}
 
 	/** Juntar outro favorecido ({@code otherId}) ou um nome sem cadastro ({@code name}). */
@@ -89,16 +87,14 @@ class PayeeController {
 	}
 
 	private PayeeChange changed(Recorded<Payee> recorded) {
-		return PayeeChange.of(recorded, editPayees.shownAccount(recorded.value()),
-				editPayees.updatedAt(recorded.value()));
+		return PayeeChange.of(recorded, editPayees.updatedAt(recorded.value()));
 	}
 
 	@GetMapping
 	List<PayeeEntry> list() {
 		return listPayees.execute()
 			.stream()
-			.map(e -> new PayeeEntry(e.id(), e.name(), e.nickname(), e.defaultAccountId(),
-					e.identifiers(), e.transactionCount(), e.total(), e.lastDate(), e.mergeSuggestions(), e.ruleIds(),
+			.map(e -> new PayeeEntry(e.id(), e.name(), e.nickname(), e.identifiers(), e.transactionCount(), e.total(), e.lastDate(), e.mergeSuggestions(), e.ruleIds(),
 					e.factAccountIds(), e.createdAt(), e.updatedAt()))
 			.toList();
 	}
@@ -132,7 +128,7 @@ class PayeeController {
 
 	@PutMapping("/{id}")
 	PayeeChange update(@PathVariable long id, @RequestBody UpdateRequest request) {
-		return changed(editPayees.update(id, new EditPayeesUseCase.Changes(request.nickname(), request.defaultAccountId())));
+		return changed(editPayees.update(id, request.nickname()));
 	}
 
 	@PostMapping("/{id}/merge")

@@ -46,24 +46,26 @@ jornada('criar uma regra, conferir a prévia, e excluir', async ({ page }) => {
 
 jornada('a sidebar lista à parte as já classificadas, e só a marcada muda junto', async ({ page }) => {
   const contrapartida = (tx) => tx.entries.find((e) => e.role === 'COUNTER')?.accountId ?? null;
-  // um favorecido com categoria padrão e várias transações que a seguem
+  // um favorecido com uma regra só dele (sem direção) e várias transações que a seguem
   const contas = await api('/accounts');
-  const candidatos = (await api('/payees')).filter((p) => p.id !== null && p.defaultAccountId !== null && p.transactionCount >= 3);
+  const regras = (await api('/rules')).map((e) => e.rule);
+  const destinoDe = (p) => regras.find((r) => r.payeeId === p.id && r.direction === null && r.counterAccountId !== null)?.counterAccountId ?? null;
+  const candidatos = (await api('/payees')).filter((p) => p.id !== null && destinoDe(p) !== null && p.transactionCount >= 3);
   let favorecido = null;
   let linhas = [];
   for (const p of candidatos) {
     const achadas = (await api(`/transactions/search?payeeId=${p.id}`)).transactions;
     const detalhes = await Promise.all(achadas.map((r) => api(`/transactions/${r.transaction.id}`)));
-    if (detalhes.filter((t) => t.source === 'RULE' && contrapartida(t) === p.defaultAccountId).length >= 3) {
+    if (detalhes.filter((t) => t.source === 'RULE' && contrapartida(t) === destinoDe(p)).length >= 3) {
       favorecido = p;
       linhas = achadas;
       break;
     }
   }
-  assert.ok(favorecido, 'a demonstração tem um favorecido com padrão e transações que o seguem');
+  assert.ok(favorecido, 'a demonstração tem um favorecido com regra e transações que a seguem');
   const pais = new Set(contas.map((a) => a.parentId).filter((id) => id !== null));
   const nova = contas.find(
-    (a) => a.klass === 'EXPENSE' && a.category && !a.system && !a.archived && !pais.has(a.id) && a.id !== favorecido.defaultAccountId,
+    (a) => a.klass === 'EXPENSE' && a.category && !a.system && !a.archived && !pais.has(a.id) && a.id !== destinoDe(favorecido),
   );
   const ids = linhas.map((r) => r.transaction.id);
   const antes = new Map(await Promise.all(ids.map(async (id) => [id, contrapartida(await api(`/transactions/${id}`))])));

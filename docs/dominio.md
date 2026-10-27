@@ -158,17 +158,18 @@ mudada no lugar e no mesmo lote: desfazê-lo desfaz também a troca. `BalanceChe
 **Favorecido** (`domain.payee`): o padrão de quem está do outro lado. Tem **identificadores** (documento
 só com dígitos, conta `banco|agência|número`, nomes normalizados por `CounterpartyNames.key`), cada um
 de no máximo um favorecido; e apelido. Não guarda conta nem marca: a conta de um favorecido é uma **regra do
-favorecido** (abaixo), a única fonte (ADR-0036; as colunas `payee.default_account_id` e `payee.self` ficam
-paradas, sem leitura nem escrita, até a #294). A resolução procura por documento, depois conta, depois nome.
+favorecido** (abaixo), a única fonte (ADR-0036; a tabela `payee` não tem mais as colunas `default_account_id` e
+`self`, recriada na V10). A resolução procura por documento, depois conta, depois nome.
 
 **Regra** (`domain.rule`): condições sobre o lançamento de fato, todas precisam casar (favorecido,
 contraparte e descrição com `IS`/`CONTAINS`/`STARTS_WITH`, meios, direção, valor, dia do mês, conta,
 documento) e ações (nome, conta de contrapartida, extraordinário). A **regra do favorecido**
 (`PayeeRules`) é a que tem como condição só o favorecido (com ou sem direção) e como ação só uma conta: é o
-"Sempre para" da revisão e da sidebar e o campo da tela "O que o Cofre aprendeu". A conta é uma categoria ou
+"Sempre para" da revisão e da sidebar; a tela "O que o Cofre aprendeu" a lista com as outras regras dele. A conta é uma categoria ou
 uma conta sua, mas não a conta onde estão as transações dele; uma conta sua (ativo ou passivo) já é uma
-transferência, pela classe da conta, e a classificação não reconhece um "sou eu". A conta mostrada do favorecido é a
-da regra sem direção ou, sem ela, a das regras de saída e de entrada quando apontam para a mesma. Vale antes a regra com **mais
+transferência, pela classe da conta, e a classificação não reconhece um "sou eu". Não há "conta padrão" do
+favorecido: o que decide é a regra que casa com a transação, a mais específica ou a mais abrangente, e sem regra a
+transação fica pendente. Vale antes a regra com **mais
 condições** (a especificidade é a contagem simples dos campos preenchidos; valor, dia do mês e meios contam um
 cada, ADR-0036); a prioridade (menor vale antes) desempata entre as de mesma especificidade; regras desligadas
 ficam guardadas. `RuleOrder` renumera a ordem manual; a nova entra no topo dela, e por isso vale primeiro só
@@ -323,7 +324,8 @@ automático antes de migrar um banco com dados). Dinheiro em `TEXT` decimal com 
 | V6 Leituras | `recurring_dismissed` |
 | V7 Datas do cadastro | `created_at` e `updated_at` em `rule` e `payee` (nulos nos de antes) |
 | V8 Marca de revisão | `review_mark` (a transação, a escolhida com que saiu da fila e se foi "Sempre para"; sem chave estrangeira, para a marca da transação juntada voltar com o desfazer da junção) |
-| V9 Padrão e "sou eu" viram regras | cria as regras do favorecido a partir de `payee.default_account_id` e `payee.self` (as colunas ficam paradas até a #294) |
+| V9 Padrão e "sou eu" viram regras | cria as regras do favorecido a partir de `payee.default_account_id` e `payee.self` |
+| V10 Favorecido sem padrão e "sou eu" | recria `payee` sem `default_account_id` e `self` (fica `id`, `nickname`, datas), fora da transação do Flyway e com `foreign_keys` desligado só durante a troca, para a cascata não apagar `payee_identifier` |
 
 ```mermaid
 erDiagram

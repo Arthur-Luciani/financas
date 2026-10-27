@@ -25,7 +25,7 @@ class SelfAndIncomeFlowTest extends ClassificationFlowTest {
 
 		// "sou eu" não existe: a regra do favorecido para uma conta sua já é uma transferência
 		long ownUntracked = systemAccount("OWN_UNTRACKED");
-		api().put(new HashMap<>(Map.of("defaultAccountId", ownUntracked)), "/api/payees/{id}", me).ok();
+		payeeRule(me, ownUntracked);
 
 		JsonNode reclassified = transaction(before.get("id").asLong());
 		assertThat(counterAccount(reclassified)).isEqualTo(ownUntracked);
@@ -40,7 +40,7 @@ class SelfAndIncomeFlowTest extends ClassificationFlowTest {
 		assertThat(natures(inflow)).containsExactly("TRANSFER");
 
 		// tirar a regra do favorecido não mexe no que já foi classificado (ADR-0033, item 3)
-		api().put(new HashMap<>(), "/api/payees/{id}", me).ok();
+		payeeRule(me, null);
 		assertThat(counterAccount(transaction(next.get("id").asLong()))).isEqualTo(ownUntracked);
 		assertThat(pending(pix(checking, "-80.00", "2026-08-12", "Joaquim Pedro Alves Barro"))).isTrue();
 	}

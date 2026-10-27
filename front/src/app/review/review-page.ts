@@ -273,8 +273,8 @@ export class ReviewPage {
         along: p.along.map((a) => a.date),
         staying: p.staying.map((a) => a.date),
         pending: p.pending.map((a) => a.date),
-        defaultBefore: label(p.defaultBefore),
-        defaultAfter: label(p.defaultAfter),
+        ruleBefore: label(p.ruleBefore),
+        ruleAfter: label(p.ruleAfter),
       },
     });
   });
@@ -537,7 +537,7 @@ export class ReviewPage {
       after: this.accounts.label(accountId),
       payee: rv.payeeName ?? rv.name,
       remember,
-      droppedDefault: !remember && this.editPreview()?.defaultBefore != null && this.editPreview()?.defaultAfter == null,
+      droppedRule: !remember && this.editPreview()?.ruleBefore != null && this.editPreview()?.ruleAfter == null,
     };
     this.busy.set(true);
     this.api.editReview(rv.transaction.id, { accountId, remember }).subscribe({

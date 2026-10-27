@@ -1,5 +1,5 @@
 import { PayeeEntry, Rule, RuleEntry } from '../api/types';
-import { groupRules, matchesFilter, matchesQuery, payeeTags } from './learned';
+import { destinationIds, groupRules, matchesFilter, matchesQuery, payeeTags } from './learned';
 
 function rule(id: number, payeeId: number | null, over: Partial<RuleEntry> = {}): RuleEntry {
   const r: Rule = {
@@ -32,7 +32,6 @@ function payee(over: Partial<PayeeEntry> & { name: string }): PayeeEntry {
   return {
     id: 1,
     nickname: null,
-    defaultAccountId: null,
     identifiers: [{ kind: 'NAME', value: over.name.toUpperCase() }],
     transactionCount: 1,
     total: -10,
@@ -77,9 +76,9 @@ describe('os filtros', () => {
     expect(matchesFilter(payee({ name: 'Aurora' }), 'withRule')).toBe(false);
   });
 
-  it('Sem "Sempre para": quem não tem conta fixa', () => {
-    expect(matchesFilter(payee({ name: 'Aurora' }), 'noDefault')).toBe(true);
-    expect(matchesFilter(payee({ name: 'Aurora', defaultAccountId: 10 }), 'noDefault')).toBe(false);
+  it('Sem regra: quem não tem nenhuma', () => {
+    expect(matchesFilter(payee({ name: 'Aurora' }), 'noRule')).toBe(true);
+    expect(matchesFilter(payee({ name: 'Aurora', ruleIds: [3] }), 'noRule')).toBe(false);
   });
 
   it('Juntar?: só quem tem sugestão de juntar', () => {
@@ -95,7 +94,7 @@ describe('os filtros', () => {
 describe('a busca', () => {
   const aurora = payee({ name: 'Aurora', identifiers: [{ kind: 'NAME', value: 'AURORA VILANOVA' }] });
 
-  it('acha pelo nome, pelo nome do banco e pelo "Sempre para", sem diferença de maiúscula', () => {
+  it('acha pelo nome, pelo nome do banco e pelas contas das regras, sem diferença de maiúscula', () => {
     expect(matchesQuery(aurora, 'auro', '')).toBe(true);
     expect(matchesQuery(aurora, 'vilanova', '')).toBe(true);
     expect(matchesQuery(aurora, 'restau', 'Restaurantes')).toBe(true);
@@ -126,5 +125,21 @@ describe('as etiquetas da linha', () => {
   it('o sem uso avisa', () => {
     const tags = payeeTags(payee({ name: 'PIX' }), [rule(1, 1, { lastMonth: null })], TODAY);
     expect(tags.find((t) => t.label === 'Sem uso')!.tone).toBe('warn');
+  });
+});
+
+describe('para onde as regras levam', () => {
+  const to = (id: number, counterAccountId: number | null): RuleEntry => {
+    const e = rule(id, 1);
+    return { ...e, rule: { ...e.rule, counterAccountId } };
+  };
+
+  it('as contas das regras, sem repetir, na ordem em que valem', () => {
+    expect(destinationIds([to(1, 10), to(2, 11), to(3, 10)])).toEqual([10, 11]);
+  });
+
+  it('regra que só dá nome ou extraordinário não leva a conta nenhuma', () => {
+    expect(destinationIds([to(1, null)])).toEqual([]);
+    expect(destinationIds([])).toEqual([]);
   });
 });

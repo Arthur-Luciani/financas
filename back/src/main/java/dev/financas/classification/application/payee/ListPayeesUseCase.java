@@ -51,14 +51,11 @@ public class ListPayeesUseCase {
 	 * @param lastDate         a última transação; nula se nenhuma
 	 * @param mergeSuggestions outros com um nome que parece este cortado
 	 * @param ruleIds          as regras que têm este favorecido como condição, em ordem
-	 * @param defaultAccountId a conta mostrada: a da regra dele sem direção ou, sem ela, a das duas de direção
-	 *                         quando é a mesma ({@code PayeeRules.shownAccount}); nula se não tem
 	 * @param factAccountIds   as contas onde estão as transações dele, que não servem de destino
 	 * @param createdAt        quando foi cadastrado; nulo no nome sem cadastro ou cadastrado antes das datas
 	 * @param updatedAt        quando o que ele decide mudou pela última vez; nulo se nunca, depois das datas
 	 */
-	public record Entry(Long id, String name, String nickname, Long defaultAccountId,
-			List<PayeeIdentifier> identifiers, int transactionCount, BigDecimal total, LocalDate lastDate,
+	public record Entry(Long id, String name, String nickname, List<PayeeIdentifier> identifiers, int transactionCount, BigDecimal total, LocalDate lastDate,
 			List<MergeSuggestion> mergeSuggestions, List<Long> ruleIds, List<Long> factAccountIds, Instant createdAt,
 			Instant updatedAt) {
 	}
@@ -121,7 +118,7 @@ public class ListPayeesUseCase {
 			List<Long> factAccountIds = EditPayeesUseCase.factAccountIds(own);
 			Payee payee = draft.payee();
 			if (payee == null) {
-				entries.add(new Entry(null, DisplayNames.of(reportedName(own, draft.key())), null, null,
+				entries.add(new Entry(null, DisplayNames.of(reportedName(own, draft.key())), null,
 						List.of(PayeeIdentifier.name(draft.key())),
 						own.size(), total, last, suggestions, List.of(), factAccountIds, null, null));
 			}
@@ -132,7 +129,7 @@ public class ListPayeesUseCase {
 					.map(Rule::id)
 					.toList();
 				entries.add(new Entry(payee.id(), payee.label(), payee.nickname(),
-						PayeeRules.shownAccount(classifier.rules(), payee.id()).orElse(null), List.copyOf(payee.identifiers()), own.size(), total, last,
+						List.copyOf(payee.identifiers()), own.size(), total, last,
 						suggestions, ruleIds, factAccountIds, payee.stamp() == null ? null : payee.stamp().createdAt(),
 						EditPayeesUseCase.later(payee, PayeeRules.lastChange(classifier.rules(), payee.id()).orElse(null))));
 			}
