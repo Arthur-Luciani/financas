@@ -131,10 +131,13 @@ uma skill versionada (mudar o agente é um PR), o ambiente da nuvem roda os mesm
 - O desenho é conferido na etapa de tela, não no fim (`conferir-desenho`, na #295).
 - O processo ganha o milestone **Piloto**, o prefixo `entrega/` e o formato do contrato
   ([`processo.md`](../plan/processo.md), itens 1, 4 e 7); o milestone **Madrugada** é fechado.
-- Ficam por provar, no "Pronto quando" do `piloto.yml`: (1) um merge feito com o `GITHUB_TOKEN` não dispara
+- Estavam por provar, no "Pronto quando" do `piloto.yml` (o (1) está provado, o (2) segue em aberto): (1) um merge feito com o `GITHUB_TOKEN` não dispara
   outros workflows, por isso merge, `[x]` e disparo ficam no mesmo job; pela mesma regra, um PR aberto com o
   `GITHUB_TOKEN` não roda o CI, e o PR final precisa de outro token; (2) se a sessão da tarefa agendada
-  continua inscrita no PR depois do turno; se não, o vigia cobre o CI vermelho.
+  continua inscrita no PR depois do turno; se não, o vigia cobre o CI vermelho. O ensaio na #293 (etapa 7 do
+  [plano](../plan/fluxo-autonomo.md)) **provou o (1)**: o squash da etapa 5 pelo `GITHUB_TOKEN` não gerou `Piloto`
+  nem `CI`, e o PR final aberto com o `PILOTO_GH_TOKEN` rodou o CI. O **(2) não foi observado** (nenhum PR do ensaio
+  teve CI vermelho depois do turno); o vigia segue como a cobertura, e fica assim até acontecer.
 - Segredos e tarefa agendada se configuram fora do repositório, à mão, com os passos em
   [`docs/operacao.md`](../operacao.md).
 
