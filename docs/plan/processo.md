@@ -147,7 +147,9 @@ Vazio até o PR da etapa: feito, pendente, decisões, pegadinhas, pendências de
 - **O teste do contrato**: um agente faria a etapa sem perguntar nada. Se falta decisão, é do preparar.
 - **Issue de uma etapa só** no Piloto não ganha plano: o contrato é o corpo da issue (item 3), com
   "Pronto quando" e nada "Em aberto". Leva também um `## Etapas` com **um** item: é por ele que o vigia e a skill
-  `etapa` acham a etapa da vez, e sem ele a issue nunca é disparada.
+  `etapa` acham a etapa da vez (o vigia exige ao menos um item). Ele confere o contrato antes de disparar
+  (`contratoDaIssue`): a issue que não cumprir sai do milestone com um comentário do que falta
+  ([`operacao.md`](../operacao.md#o-piloto)).
 
 ### Entrega
 
@@ -221,7 +223,8 @@ momentos: o **preparar** (o contrato), o **destravar** (quando a sessão para) e
   dispara a próxima sessão pelo gatilho de API da tarefa agendada "etapa"; na última, abre o PR final. O
   **vigia** dispara a issue do Piloto em que nada anda (sem reserva válida e sem PR: o plano recém-mergeado,
   a issue pequena recém-posta, a destravada ou a sessão que caiu) e o PR de etapa vermelho e parado; roda de
-  hora em hora, no merge de um plano e quando uma issue entra no milestone.
+  hora em hora, no merge de um plano e quando uma issue entra no milestone. Antes de disparar confere o contrato da
+  issue (item 4); a que falhar sai do milestone com um aviso.
 - **A sessão** segue a skill `etapa`: reserva a issue, pega a primeira etapa sem `[x]`, faz o merge da `main`
   na entrega, implementa em TDD, roda `mvn install` e o `/code-review`, chama os subagentes e abre o PR com o
   Handoff, inscrita nele até o CI ficar verde.
