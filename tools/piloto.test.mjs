@@ -136,7 +136,7 @@ describe('textoDoDisparo e nomeDaEntrega', () => {
 
 const SHA = 'abc1234';
 const pr = (extra = {}) => ({
-  number: 7, state: 'open', base: { ref: 'entrega/299-fluxo' }, head: { sha: SHA, ref: 'chore/299-x' },
+  number: 7, state: 'open', base: { ref: 'entrega/299-fluxo' }, head: { sha: SHA, ref: 'chore/299-x', repo: { full_name: 'o/r' } },
   body: 'Refs #299\n\n<!-- piloto:etapa 3 -->', mergeable_state: 'clean', updated_at: '2026-10-27T10:00:00Z', ...extra,
 });
 const verde = { run: { status: 'completed', conclusion: 'success' }, checks: [{ name: 'build', status: 'completed', conclusion: 'success' }] };
@@ -430,6 +430,7 @@ function githubDeMentira(estado = {}) {
     if (url.startsWith('https://gatilho')) return resposta({ claude_code_session_url: 'https://claude.ai/code/s' });
     const alvo = metodo === 'PATCH' ? (dados.issues ?? [dados.issue]).find((i) => caminho === `/issues/${i.number}`) : null;
     if (alvo) { Object.assign(alvo, JSON.parse(init.body)); return resposta(alvo); }
+    if (metodo === 'DELETE' && caminho.startsWith('/git/refs/heads/')) return dados.falharDelete ? resposta({ message: 'Reference does not exist' }, 422) : { ok: true, status: 204, json: async () => { throw new Error('sem corpo'); }, text: async () => '' };
     if (metodo === 'PUT' && caminho === '/pulls/7/merge') return dados.falharMerge ? resposta({ message: 'conflito' }, 409) : resposta({ merged: true });
     if (metodo === 'POST' && caminho === '/pulls') return dados.falharPrFinal ? resposta({ message: 'erro' }, 500) : resposta({ number: 50, html_url: 'https://x/50' });
     if (caminho === '/issues/299') return resposta(dados.issue);
@@ -466,6 +467,36 @@ describe('executar', () => {
     const disparo = gh.escritas.find((e) => e.url.startsWith('https://gatilho'));
     assert.deepEqual(disparo.corpo, { text: 'Issue #299' });
     assert.equal(disparo.token, 'Bearer g');
+  });
+
+  test('depois do squash apaga a branch da etapa', async () => {
+    const gh = githubDeMentira();
+    await rodar(gh, 'workflow_run', eventoCi);
+    const apagou = gh.escritas.filter((e) => e.metodo === 'DELETE');
+    assert.deepEqual(apagou.map((e) => e.caminho), ['/git/refs/heads/chore/299-x']);
+    assert.ok(gh.escritas.findIndex((e) => e.metodo === 'DELETE') > gh.escritas.findIndex((e) => e.caminho === '/pulls/7/merge'));
+  });
+
+  test('branch de fork não é apagada', async () => {
+    const gh = githubDeMentira({ pr: pr({ body: 'Refs #299\n\n<!-- piloto:etapa 2 -->', head: { sha: SHA, ref: 'chore/299-x', repo: { full_name: 'fulano/r' } } }) });
+    await rodar(gh, 'workflow_run', eventoCi);
+    assert.ok(gh.escritas.some((e) => e.caminho === '/pulls/7/merge'));
+    assert.equal(gh.escritas.some((e) => e.metodo === 'DELETE'), false);
+  });
+
+  test('a entrega/* nunca é apagada', async () => {
+    const gh = githubDeMentira({ pr: pr({ body: 'Refs #299\n\n<!-- piloto:etapa 2 -->', head: { sha: SHA, ref: 'entrega/299-fluxo', repo: { full_name: 'o/r' } } }) });
+    await rodar(gh, 'workflow_run', eventoCi);
+    assert.equal(gh.escritas.some((e) => e.metodo === 'DELETE'), false);
+  });
+
+  test('falha ao apagar a branch não derruba o job: o [x] e o disparo seguem', async () => {
+    const gh = githubDeMentira({ falharDelete: true });
+    const logs = [];
+    await executar({ nome: 'workflow_run', evento: eventoCi, ambiente: AMBIENTE, fetch: gh.fetch, agora: new Date('2026-10-27T12:00:00Z'), log: (m) => logs.push(m) });
+    assert.match(gh.dados.issue.body, /- \[x\] b/);
+    assert.ok(gh.escritas.some((e) => e.url.startsWith('https://gatilho')));
+    assert.ok(logs.some((m) => m.startsWith('::warning::') && m.includes('chore/299-x')));
   });
 
   test('portão fechado: não faz merge nem marca nada', async () => {
