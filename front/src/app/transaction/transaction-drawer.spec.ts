@@ -191,6 +191,16 @@ describe('sidebar de correção (tela)', () => {
       expect(drawer.transactionId()).toBe(1);
     });
 
+    it('fechar o diálogo devolve o foco ao painel', async () => {
+      document.body.append(el);
+      button('Criar regra…').click();
+      await render();
+      dialog().close();
+      await render();
+      expect(document.activeElement).toBe(el.querySelector('aside.drawer'));
+      el.remove();
+    });
+
     it('o Esc que o diálogo já tratou não fecha o painel', async () => {
       const esc = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
       esc.preventDefault();
