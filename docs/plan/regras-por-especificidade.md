@@ -221,7 +221,7 @@ suas no select; o favorecido "Eu mesma (poupança)" da demonstração com a cont
 
 **Diferenças deliberadas** (para o revisor): o desfazer de um lote anterior a esta etapa que só mudou a categoria padrão/"sou eu" no favorecido restaura o favorecido e não mexe mais na classificação (ADR-0033, item 3; ADR-0036, item 10); as regras de direção criadas pela V9 só se juntam quando a pessoa edita a conta na tela; a migração do app antigo grava uma regra sem direção para o "sou eu" (antes a V9 criava duas, de saída e de entrada); com a regra sem direção, a entrada dele é transferência como antes.
 
-**Pendências:** nenhuma aberta. As colunas `payee.default_account_id` e `payee.self` continuam no banco, sem leitura nem escrita → #294. Teste jqwik próprio de "desfazer/idempotência do Sempre para" não foi escrito além do `UndoPropertyTest` existente (que já faz a correção PAYEE) e do fluxo `SempreParaRegraFlowTest` → descartada (coberto por eles).
+**Pendências:** nenhuma aberta. As colunas `payee.default_account_id` e `payee.self` continuam no banco, sem leitura nem escrita → #294. O jqwik ganhou a propriedade "repetir o mesmo Sempre para não muda nada" e o desfazer/refazer do `UndoPropertyTest` passou a comparar também as regras (→ resolvida aqui). O desfazer de lote de antes da etapa tem fluxo próprio (`OldPayeeBatchUndoFlowTest`) → resolvida aqui.
 
 **Pegadinhas:** no ambiente da nuvem exportar `LC_ALL=C.UTF-8 LANG=C.UTF-8` antes do `mvn` (o javac quebra com acentos); as jornadas precisam do jar com o front (`mvn install -DskipTests` completo, não `-Dskip.npm`).
 
