@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.10.0](https://github.com/Arthur-Luciani/financas/compare/v1.9.0...v1.10.0) (2026-10-27)
+
+
+### Features
+
+* **demonstração:** saídas em "A classificar" já com palpite ([#282](https://github.com/Arthur-Luciani/financas/issues/282)) ([#283](https://github.com/Arthur-Luciani/financas/issues/283)) ([b3ce414](https://github.com/Arthur-Luciani/financas/commit/b3ce414cbc70cef237c8074ec562dec555c075f1))
+* **regras:** categoria padrão e "sou eu" viram regras ([#293](https://github.com/Arthur-Luciani/financas/issues/293)) ([#298](https://github.com/Arthur-Luciani/financas/issues/298)) ([6270b90](https://github.com/Arthur-Luciani/financas/commit/6270b90c0eb32bf56225799b87976fff2fdcc8fe))
+* **regras:** ordem por especificidade com desempate manual ([#297](https://github.com/Arthur-Luciani/financas/issues/297)) ([04b1704](https://github.com/Arthur-Luciani/financas/commit/04b17044929271e472fb8bf69caaa35bcd32390d))
+
+
+### Bug Fixes
+
+* **piloto:** só dispara issue com contrato válido; a inválida sai do milestone ([#308](https://github.com/Arthur-Luciani/financas/issues/308)) ([#310](https://github.com/Arthur-Luciani/financas/issues/310)) ([096e7c6](https://github.com/Arthur-Luciani/financas/commit/096e7c6ea9d334f2931c20a091d40e30beb5d36d))
+
 ## [1.9.0](https://github.com/Arthur-Luciani/financas/compare/v1.8.0...v1.9.0) (2026-10-24)
 
 
