@@ -4,7 +4,7 @@ import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@a
 import { provideRouter } from '@angular/router';
 
 import { ACCOUNTS, CINEMA, FUTEBOL, LAZER, MERCADO, account, counter, fact, transaction } from '../api/testing';
-import { Account, ReviewItem, ReviewMonth, ReviewedItem } from '../api/types';
+import { Account, ReviewItem, ReviewMonth, ReviewedItem, RuleSuggestion } from '../api/types';
 import { RuleDialogStore } from '../rule/rule-dialog';
 import { ReviewPage } from './review-page';
 
@@ -48,6 +48,8 @@ describe('revisão (tela)', () => {
   let fixture: ReturnType<typeof TestBed.createComponent<ReviewPage>>;
   let accounts: Account[];
   let month: ReviewMonth;
+  /** o que o back sugere para a transação da vez */
+  let suggestions: RuleSuggestion[] = [];
 
   /** Responde as leituras da tela (contas, fila, sugestões, visão geral). */
   function answerReads(): void {
@@ -56,6 +58,7 @@ describe('revisão (tela)', () => {
       if (url === '/api/accounts') req.flush(accounts);
       else if (url === '/api/review') req.flush(month);
       else if (url === '/api/overview') req.flush({ toReview: [] });
+      else if (url === '/api/rules/suggestions') req.flush(suggestions);
       else req.flush([]);
     }
   }
@@ -106,6 +109,7 @@ describe('revisão (tela)', () => {
 
   beforeEach(async () => {
     accounts = ACCOUNTS;
+    suggestions = [];
     month = { pending: [item(1), item(2)], reviewed: [REVIEWED] };
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
@@ -394,6 +398,40 @@ describe('revisão (tela)', () => {
 
     const dialog = TestBed.inject(RuleDialogStore);
     expect(dialog.request()).toEqual({ transactionId: 1, suggestion: null, accountId: null });
+  });
+
+  it('"Criar regra" abre o diálogo com a sugestão e a categoria dela', async () => {
+    const suggestion = {
+      signature: 'sig',
+      kind: 'REPEATED',
+      text: 'Criar a regra?',
+      reach: 2,
+      command: { scope: 'RULE', accountId: MERCADO.id, title: 'Futebol', payeeOfTransaction: true, rule: { direction: 'OUT' } },
+    } as unknown as RuleSuggestion;
+    suggestions = [suggestion];
+    fixture.destroy();
+    fixture = TestBed.createComponent(ReviewPage);
+    fixture.componentRef.setInput('period', '2026-08');
+    el = fixture.nativeElement;
+    await render();
+
+    [...el.querySelectorAll<HTMLButtonElement>('.suggestion button')].find((b) => b.textContent?.includes('Criar regra'))!.click();
+
+    expect(TestBed.inject(RuleDialogStore).request()).toEqual({ transactionId: 1, suggestion, accountId: MERCADO.id });
+  });
+
+  it('salvar no diálogo recarrega a fila, e o Z desfaz o lote da regra', async () => {
+    const dialog = TestBed.inject(RuleDialogStore);
+    dialog.lastSaved = { transactionId: 1, batchId: 8 };
+    dialog.saved.update((n) => n + 1);
+    await render();
+
+    month = { pending: [item(2)], reviewed: [REVIEWED] };
+    await render();
+    key('z');
+    await render();
+
+    http.expectOne((r) => r.method === 'POST' && r.url === '/api/history/8/undo').flush({ batchId: 9 });
   });
 
   it('com o diálogo aberto, os atalhos da fila não respondem', () => {

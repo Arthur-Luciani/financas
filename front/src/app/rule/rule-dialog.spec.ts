@@ -206,6 +206,22 @@ describe('diálogo de regra (tela)', () => {
     await render();
   });
 
+  it('no celular o diálogo ocupa a tela, com o ‹ e o card em alvos de toque', async () => {
+    const query = Object.assign(new EventTarget(), { matches: true });
+    window.matchMedia = (() => query) as unknown as typeof window.matchMedia;
+    fixture.destroy();
+    fixture = TestBed.createComponent(RuleDialog);
+    el = fixture.nativeElement;
+    store.open(1);
+    await render();
+
+    expect(el.querySelector('.dialog')?.classList).toContain('phone');
+    expect(el.querySelector('.back')).not.toBeNull();
+    expect(el.querySelector('.close')).toBeNull();
+    expect(el.querySelector('app-rule-editor .editor')?.classList).toContain('touch');
+    delete (window as { matchMedia?: unknown }).matchMedia;
+  });
+
   it('fechado, não mostra nada', () => {
     expect(el.querySelector('.dialog')).toBeNull();
   });

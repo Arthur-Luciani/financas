@@ -279,7 +279,7 @@ sidebar da transação.
   - a sidebar ainda tem o "Sempre para" e o bloco de regra, e as sugestões dela aplicam no rascunho → #295 etapa 5.
   - o diálogo não foca o botão de origem se ele saiu da tela (a sugestão some ao salvar) → descartada (o foco cai no corpo, como na sidebar de hoje).
 - **Achados do `/code-review`:** corrigidos aqui o fechar durante a gravação (a resposta fecharia o diálogo de outra transação), o listener do `matchMedia` sem remover e o cabeçalho de origem sem nome. Ficaram: o Z e o "Desfazer" do aviso apontam para o mesmo lote, e o segundo mostra a mensagem do back de lote já desfeito → descartada (sem perda de dado; o Z da revisão é pedido pelo contrato e o aviso é o desfazer de toda tela); o card não tenta de novo se uma leitura falha → descartada (fechar e abrir de novo basta; igual à sidebar); o valor exato como semente do R → descartada (é o contrato e o ADR-0038, e a pessoa vê e muda a condição antes de salvar); as sugestões da sidebar com caminho próprio → #295 etapa 5.
-- **Verificado:** `npm test` (446), `lint`, `format:check`, `node tools/e2e/rodar.mjs` (28 jornadas, a nova de R incluída) e `node tools/verificar.mjs` verdes; o back não mudou nesta etapa.
+- **Verificado:** `npm test` (449), `lint`, `format:check`, `node tools/e2e/rodar.mjs` (28 jornadas, a nova de R incluída) e `node tools/verificar.mjs` verdes; o back não mudou nesta etapa.
 
 ## 5. A sidebar da transação sem "Sempre para"
 
