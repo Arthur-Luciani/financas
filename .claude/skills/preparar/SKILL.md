@@ -61,7 +61,8 @@ que o `conferir-contrato` compara o diff com o texto: "Onde mexe" e "Comportamen
 
 Sem plano e sem entrega: o contrato é o **corpo da issue**. Confira que ele tem o "Pronto quando" verificável (com os
 testes e comandos), nada "Em aberto" (nem nos comentários), exatamente um rótulo de tipo (`bug`, `melhoria` ou
-`manutenção`) e que não toca `deploy/` nem `installer/`. Falta algo → escreva com o usuário, no corpo. Depois ponha a
+`manutenção`), um `## Etapas` com **um** item sem `[x]` (sem ele o vigia e a skill `etapa` não acham a etapa da vez, e
+a issue nunca é disparada) e que não toca `deploy/` nem `installer/`. Falta algo → escreva com o usuário, no corpo. Depois ponha a
 issue no milestone **Piloto** (o evento `milestoned` dispara o vigia, e o PR dela vai direto para a `main`, com merge do
 usuário).
 
