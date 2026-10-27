@@ -219,6 +219,7 @@ describe('sidebar de correção (tela)', () => {
       await render();
 
       expect(row().textContent).toContain('R$ 60,00');
+      expect(row().textContent).not.toContain('Qualquer transação');
       expect(button('Editar a regra…')).toBeTruthy();
       button('Editar a regra…').click();
       await render();

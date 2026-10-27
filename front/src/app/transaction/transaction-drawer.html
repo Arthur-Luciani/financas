@@ -136,8 +136,8 @@
     <div class="field-row rule-row">
       <span class="label">Regra</span>
       <span class="rule-text grow">
-        @if (rule(); as r) { {{ ruleText(r) || 'Qualquer transação' }} } @else if (followsRule()) { Segue o cadastro de {{ payeeName() }} }
-        @else {
+        @if (rule(); as r) { {{ ruleText(r) || 'Todas de ' + payeeName() }} } @else if (followsRule()) { Segue o cadastro de {{ payeeName()
+        }} } @else {
         <span class="muted">Nenhuma regra decide esta transação</span>
         }
       </span>
