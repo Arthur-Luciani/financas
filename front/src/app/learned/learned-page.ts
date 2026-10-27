@@ -22,7 +22,7 @@ import { Pagination } from '../shared/ui/pagination';
 import { SearchField } from '../shared/ui/search-field';
 import { Skeleton } from '../shared/ui/skeleton';
 import { Tag } from '../shared/ui/tag';
-import { MAX_TITLE_LENGTH } from '../transaction/correction';
+import { MAX_TITLE_LENGTH } from '../rule/rule-form';
 import { LearnedFilter, PayeeTag, destinationIds, groupRules, matchesFilter, matchesQuery, payeeTags } from './learned';
 
 interface Draft {

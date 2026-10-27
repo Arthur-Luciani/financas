@@ -1,5 +1,5 @@
 @if (form(); as f) {
-<div class="editor" animate.enter="anim-expand">
+<div class="editor" [class.touch]="touch()" animate.enter="anim-expand" tabindex="-1" (keydown)="onKeydown($event)">
   @if (entry(); as current) { @if (idle(current)) {
   <div class="idle-note">
     @if (month(current); as m) { Nenhuma transação segue esta regra desde {{ m }}. } @else { Nenhuma transação segue esta regra. } Pode ser
@@ -7,10 +7,15 @@
   </div>
   } @if (stamp(current); as st) {
   <div class="stamp-full">{{ st }}</div>
-  } }
+  } } @if (sentence(); as s) {
+  <p class="sentence" aria-live="polite">{{ s }}</p>
+  } @else {
+  <p class="sentence hint">Diga quando a regra vale e o que ela faz.</p>
+  }
   <div class="block">
     <span class="kw">QUANDO</span>
     <div class="conds">
+      @for (c of shown(); track c.kind) { @switch (c.kind) { @case ('payee') {
       <div class="cond">
         <span class="cond-name">Favorecido</span>
         <select
@@ -20,6 +25,9 @@
           (change)="patch({ payeeOp: $any($event.target).value })"
         >
           <option value="any" [selected]="f.payeeOp === 'any'">qualquer um</option>
+          @if (offersThis()) {
+          <option value="this" [selected]="f.payeeOp === 'this'">é o desta transação</option>
+          }
           <option value="payee" [selected]="f.payeeOp === 'payee'">é o cadastrado</option>
           <option value="IS" [selected]="f.payeeOp === 'IS'">nome é</option>
           <option value="CONTAINS" [selected]="f.payeeOp === 'CONTAINS'">nome contém</option>
@@ -36,7 +44,7 @@
           <option [value]="p.id" [selected]="p.id === f.payeeId">{{ p.name }}</option>
           }
         </select>
-        } @else if (f.payeeOp !== 'any') {
+        } @else if (f.payeeOp !== 'any' && f.payeeOp !== 'this') {
         <input
           class="input small grow"
           placeholder="ex.: AURORA"
@@ -44,8 +52,16 @@
           (input)="patch({ payeeText: $any($event.target).value })"
         />
         }
+        <button
+          class="x-btn"
+          type="button"
+          [attr.aria-label]="'Tirar a condição ' + c.label.toLowerCase()"
+          (click)="removeCondition('payee')"
+        >
+          ×
+        </button>
       </div>
-
+      } @case ('description') {
       <div class="cond">
         <span class="cond-name">Descrição</span>
         <select
@@ -67,8 +83,16 @@
           (input)="patch({ descriptionText: $any($event.target).value })"
         />
         }
+        <button
+          class="x-btn"
+          type="button"
+          [attr.aria-label]="'Tirar a condição ' + c.label.toLowerCase()"
+          (click)="removeCondition('description')"
+        >
+          ×
+        </button>
       </div>
-
+      } @case ('channels') {
       <div class="cond">
         <span class="cond-name">Meio</span>
         <div class="kinds">
@@ -76,8 +100,16 @@
           <button class="kind" [class.on]="f.channels.includes(k.channel)" (click)="toggleChannel(k.channel)">{{ k.label }}</button>
           }
         </div>
+        <button
+          class="x-btn"
+          type="button"
+          [attr.aria-label]="'Tirar a condição ' + c.label.toLowerCase()"
+          (click)="removeCondition('channels')"
+        >
+          ×
+        </button>
       </div>
-
+      } @case ('account') {
       <div class="cond">
         <span class="cond-name">Conta</span>
         <select
@@ -90,8 +122,16 @@
           <option [value]="'' + a.id" [selected]="f.accountId === a.id">{{ a.name }}</option>
           }
         </select>
+        <button
+          class="x-btn"
+          type="button"
+          [attr.aria-label]="'Tirar a condição ' + c.label.toLowerCase()"
+          (click)="removeCondition('account')"
+        >
+          ×
+        </button>
       </div>
-
+      } @case ('document') {
       <div class="cond">
         <span class="cond-name">Documento</span>
         <input
@@ -101,8 +141,16 @@
           [value]="f.document"
           (input)="patch({ document: $any($event.target).value })"
         />
+        <button
+          class="x-btn"
+          type="button"
+          [attr.aria-label]="'Tirar a condição ' + c.label.toLowerCase()"
+          (click)="removeCondition('document')"
+        >
+          ×
+        </button>
       </div>
-
+      } @case ('direction') {
       <div class="cond">
         <span class="cond-name">Sentido</span>
         <select
@@ -115,8 +163,16 @@
           <option value="OUT" [selected]="f.direction === 'OUT'">saída</option>
           <option value="IN" [selected]="f.direction === 'IN'">entrada</option>
         </select>
+        <button
+          class="x-btn"
+          type="button"
+          [attr.aria-label]="'Tirar a condição ' + c.label.toLowerCase()"
+          (click)="removeCondition('direction')"
+        >
+          ×
+        </button>
       </div>
-
+      } @case ('amount') {
       <div class="cond">
         <span class="cond-name">Valor</span>
         <select
@@ -148,13 +204,20 @@
           (input)="patch({ amountB: $any($event.target).value })"
         />
         } }
+        <button
+          class="x-btn"
+          type="button"
+          [attr.aria-label]="'Tirar a condição ' + c.label.toLowerCase()"
+          (click)="removeCondition('amount')"
+        >
+          ×
+        </button>
       </div>
-
+      } @case ('day') {
       <div class="cond">
         <span class="cond-name">Dia do mês</span>
-        <label class="inline-check">
-          <input type="checkbox" [checked]="f.withDay" (change)="patch({ withDay: $any($event.target).checked })" />
-          @if (f.withDay) { de
+        <span class="inline-check">
+          de
           <input
             class="input small day"
             inputmode="numeric"
@@ -170,10 +233,35 @@
             [value]="f.dayB"
             (input)="patch({ dayB: $any($event.target).value })"
           />
-          } @else {
-          <span class="hint">qualquer dia</span>
+        </span>
+        <button
+          class="x-btn"
+          type="button"
+          [attr.aria-label]="'Tirar a condição ' + c.label.toLowerCase()"
+          (click)="removeCondition('day')"
+        >
+          ×
+        </button>
+      </div>
+      } } }
+      <div class="cond add-cond" (focusout)="onMenuFocusOut($event)">
+        <button
+          class="link-btn"
+          type="button"
+          [disabled]="missing().length === 0"
+          aria-haspopup="menu"
+          [attr.aria-expanded]="menuOpen()"
+          (click)="menuOpen.set(!menuOpen())"
+        >
+          + Condição ▾
+        </button>
+        @if (menuOpen()) {
+        <div class="menu" role="menu">
+          @for (c of missing(); track c.kind) {
+          <button class="menu-item" type="button" role="menuitem" (click)="addCondition(c.kind)">{{ c.label }}</button>
           }
-        </label>
+        </div>
+        }
       </div>
     </div>
   </div>
@@ -220,7 +308,7 @@
   <div class="preview">
     @if (formError(); as problem) {
     <span class="warn">{{ problem }}</span>
-    } @else if (preview(); as p) {
+    } @else if (result(); as p) {
     <div class="pv-title">{{ countText(p) }}</div>
     @if (p.matchCount === 0 && f.descriptionOp === 'IS') {
     <div class="pv-note warn">
@@ -242,20 +330,53 @@
     } @if (p.shadowedBy.length > 0) {
     <div class="pv-note warn">
       Regras acima continuam pegando: @for (r of p.shadowedBy; track r.ruleId; let lastShadow = $last) {
-      <span>{{ mask(r.label) }} ({{ r.count }}){{ lastShadow ? '' : '; ' }}</span>
-      } — suba esta regra na lista para ela valer antes.
+      <span
+        >{{ mask(r.label) }} ({{ r.count }})@if (mode() === 'embedded') {
+        <button class="link-btn" type="button" (click)="above.set(r.ruleId)">Pôr acima</button> }{{ lastShadow ? '' : '; ' }}</span
+      >
+      } @if (mode() === 'standalone') { — suba esta regra na lista para ela valer antes. }
     </div>
-    } @if (p.classified.length > 0) {
+    } @if (above() !== null) {
+    <div class="pv-note">
+      Vai entrar acima da regra escolhida. <button class="link-btn" type="button" (click)="above.set(null)">Desfazer</button>
+    </div>
+    } @if (p.classified.length > 0) { @if (mode() === 'embedded') {
+    <div class="pv-note">
+      <button class="link-btn" type="button" (click)="toggleAllClassified()">
+        {{ allClassifiedAdopted() ? 'Desmarcar todas' : 'Aplicar também a ' + (p.classified.length === 1 ? 'esta' : 'estas ' +
+        p.classified.length) }}
+      </button>
+      já classificada{{ p.classified.length === 1 ? '' : 's' }} que mudaria{{ p.classified.length === 1 ? '' : 'm' }} (ficam como estão, a
+      não ser que marque):
+    </div>
+    @for (c of p.classified; track c.transactionId) {
+    <label class="pv-row pv-pick">
+      <input type="checkbox" [checked]="adopt().has(c.transactionId)" (change)="toggleAdopt(c.transactionId)" />
+      <span class="pv-date">{{ dayMonth(c.date) }}</span>
+      <span class="pv-name">{{ c.nameAfter }}</span>
+      <span class="pv-change">{{ changeLines(c).join(' · ') }}</span>
+      <app-money [value]="c.amount" signed />
+    </label>
+    } } @else {
     <div class="pv-note">
       {{ p.classified.length === 1 ? '1 já classificada mudaria e fica como está' : p.classified.length + ' já classificadas mudariam e
       ficam como estão' }} (para aplicar também, use a sidebar da transação).
     </div>
-    } @if (p.manual.length > 0) {
+    } } @if (p.manual.length > 0) { @if (mode() === 'embedded') {
+    <div class="pv-note">Escolhidas à mão que a regra casa: não mudam, a não ser que marque para seguirem a regra.</div>
+    @for (m of p.manual; track m.transactionId) {
+    <label class="pv-row pv-pick">
+      <input type="checkbox" [checked]="adopt().has(m.transactionId)" (change)="toggleAdopt(m.transactionId)" />
+      <span class="pv-date">{{ dayMonth(m.date) }}</span>
+      <span class="pv-name">{{ m.name }} · {{ accounts.categoryLabel(m.accountId) }}</span>
+      <app-money [value]="m.amount" signed />
+    </label>
+    } } @else {
     <div class="pv-note">
       {{ p.manual.length }} {{ p.manual.length === 1 ? 'transação escolhida' : 'transações escolhidas' }} à mão também {{ p.manual.length
       === 1 ? 'casa' : 'casam' }} e não {{ p.manual.length === 1 ? 'muda' : 'mudam' }} (para mudar, use a sidebar da transação).
     </div>
-    } } @else {
+    } } } @else {
     <span class="hint">Calculando…</span>
     }
   </div>
@@ -271,11 +392,13 @@
   }
 
   <div class="actions">
+    @if (mode() === 'standalone') {
     <button class="btn btn-small" [disabled]="!!formError() || busy()" (click)="save()">
       {{ entry() ? 'Salvar regra' : 'Criar regra' }}
     </button>
+    }
     <button class="link-btn" (click)="cancel.emit()">Cancelar</button>
-    @if (entry() && !deleting()) {
+    @if (mode() === 'standalone' && entry() && !deleting()) {
     <button class="link-btn muted danger push" [disabled]="busy()" (click)="askDelete()">Excluir…</button>
     }
   </div>

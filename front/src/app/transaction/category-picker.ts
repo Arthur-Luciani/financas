@@ -4,7 +4,7 @@ import { Component, ElementRef, booleanAttribute, computed, inject, input, outpu
 import { AccountStore } from '../account/account-store';
 import { apiMessage } from '../api/errors';
 import { CATEGORY_KEYS, PickerGroup, pickerGroups } from '../ledger/accounts';
-import { normalize } from './correction';
+import { normalize } from '../rule/rule-form';
 import { searchCategories } from './category-search';
 
 /** Uma linha da lista suspensa. */
