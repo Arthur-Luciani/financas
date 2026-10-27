@@ -15,6 +15,7 @@ import { AppMode } from './system/app-mode';
 import { UpdateNotice } from './system/update-notice';
 import { UpdatePanel } from './system/update-panel';
 import { UpdateStore } from './system/update-store';
+import { RuleDialog } from './rule/rule-dialog';
 import { TransactionDrawer } from './transaction/transaction-drawer';
 
 /**
@@ -25,7 +26,7 @@ import { TransactionDrawer } from './transaction/transaction-drawer';
  */
 @Component({
   selector: 'app-root',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, TransactionDrawer, ToastHost, PrivacyToggle, UpdateNotice, UpdatePanel],
+  imports: [RouterLink, RouterLinkActive, RouterOutlet, TransactionDrawer, RuleDialog, ToastHost, PrivacyToggle, UpdateNotice, UpdatePanel],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })

@@ -32,36 +32,30 @@ export class TransactionDrawerStore {
   readonly transactionId = signal<number | null>(null);
   /** as transações da lista de onde o painel foi aberto, na ordem dela (para o ↑ e o ↓); vazio = sem navegação */
   readonly ids = signal<readonly number[]>([]);
-  /** a sugestão de regra com que o painel abre já preenchida (vinda da revisão) */
-  readonly suggestion = signal<RuleSuggestion | null>(null);
-  /** o painel abre já em "Regra" ("Definir uma regra…" da revisão) */
-  readonly asRule = signal(false);
   /** conta os salvamentos, para quem abriu o painel recarregar (a revisão) */
   readonly saved = signal(0);
   /** o painel tem alteração não salva? (quem responde é o painel aberto) */
   hasUnsaved: () => boolean = () => false;
   /** a troca de transação que espera o usuário salvar ou descartar a alteração */
-  readonly switchTo = signal<{ id: number; ids: readonly number[]; suggestion: RuleSuggestion | null; asRule: boolean } | null>(null);
+  readonly switchTo = signal<{ id: number; ids: readonly number[] } | null>(null);
   /** de onde o painel foi aberto, para devolver o foco ao fechar */
   private origin: HTMLElement | null = null;
 
-  open(transactionId: number, ids: readonly number[] = [], suggestion: RuleSuggestion | null = null, asRule = false): void {
+  open(transactionId: number, ids: readonly number[] = []): void {
     const current = this.transactionId();
     if (current !== null && current !== transactionId && this.hasUnsaved()) {
-      this.switchTo.set({ id: transactionId, ids, suggestion, asRule });
+      this.switchTo.set({ id: transactionId, ids });
       return;
     }
-    this.go(transactionId, ids, suggestion, asRule);
+    this.go(transactionId, ids);
   }
 
-  private go(transactionId: number, ids: readonly number[], suggestion: RuleSuggestion | null, asRule: boolean): void {
+  private go(transactionId: number, ids: readonly number[]): void {
     if (this.transactionId() === null && typeof document !== 'undefined') {
       this.origin = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     }
     this.switchTo.set(null);
     this.ids.set(ids);
-    this.suggestion.set(suggestion);
-    this.asRule.set(asRule);
     this.transactionId.set(transactionId);
   }
 
@@ -69,15 +63,13 @@ export class TransactionDrawerStore {
   confirmSwitch(): void {
     const next = this.switchTo();
     if (next) {
-      this.go(next.id, next.ids, next.suggestion, next.asRule);
+      this.go(next.id, next.ids);
     }
   }
 
   close(): void {
     this.transactionId.set(null);
     this.ids.set([]);
-    this.suggestion.set(null);
-    this.asRule.set(false);
     this.switchTo.set(null);
     const origin = this.origin;
     this.origin = null;
@@ -272,8 +264,6 @@ export class TransactionDrawer {
       if (id === null) {
         return;
       }
-      const given = untracked(() => this.drawer.suggestion());
-      const asRule = untracked(() => this.drawer.asRule());
       // tudo o que a transação aberta pede fica aqui: trocar de transação cancela o que ainda não voltou
       const subs = new Subscription();
       const load = forkJoin({
@@ -283,12 +273,10 @@ export class TransactionDrawer {
       }).subscribe({
         next: ({ transaction, resolution, rules: list }) => {
           const rule = list.find((r) => r.rule.id === resolution.followedRuleId)?.rule ?? null;
-          const s: Subject = { transaction, resolution, rule, asRule };
+          const s: Subject = { transaction, resolution, rule };
           this.subject.set(s);
           this.draft.set(rules.startDraft(s));
-          if (given) {
-            this.applySuggestion(given);
-          } else if (normalize(rules.reportedName(s)) && !rules.fixedReason(s) && transaction.source !== 'RULE') {
+          if (normalize(rules.reportedName(s)) && !rules.fixedReason(s) && transaction.source !== 'RULE') {
             subs.add(this.classification.ruleSuggestions(id).subscribe((found) => this.suggestions.set(found)));
           }
           subs.add(this.loadRecords(s));

@@ -191,3 +191,47 @@ jornada('escolher pelo palpite, que vem de para onde foram as do favorecido', as
     await api(`/history/${antes.batchId}/undo`, { metodo: 'POST' });
   }
 });
+
+jornada('definir uma regra com R na revisão: o diálogo grava uma correção só e o desfazer volta', async ({ page }) => {
+  const periodo = (await api('/overview')).toReview[0].period;
+  const fila = (await api(`/review?month=${periodo}`)).pending;
+  const alvo = fila[0].transaction.id;
+  const contas = await api('/accounts');
+  const aberta = (c) => c && !c.archived && c.closedOn === null;
+  const filha = contas.find((c) => c.klass === 'EXPENSE' && c.parentId !== null && aberta(c) && aberta(contas.find((m) => m.id === c.parentId)));
+  const mae = contas.find((c) => c.id === filha.parentId);
+
+  await abrir(page, `/revisar/${periodo}`);
+  await page.locator('.current').waitFor();
+  await page.keyboard.press('r');
+  const dialogo = page.getByRole('dialog');
+  await dialogo.waitFor();
+  assert.ok(texto(await dialogo.locator('.origin').innerText()).length > 0, 'o diálogo mostra a transação de origem');
+  assert.ok((await dialogo.locator('.bank').count()) > 0, 'e o que veio do banco');
+  assert.ok(
+    await dialogo.evaluate((el) => el.contains(document.activeElement) && document.activeElement !== el),
+    'o foco vai à primeira condição',
+  );
+  assert.ok(await dialogo.getByRole('button', { name: /Criar regra/ }).isDisabled(), 'sem nome nem categoria, não há o que salvar');
+
+  // com o diálogo aberto, os atalhos da fila não respondem
+  await page.keyboard.press('s');
+  assert.equal((await api(`/review?month=${periodo}`)).pending.length, fila.length);
+
+  // a categoria pelo card, e a regra grava numa correção só
+  const busca = dialogo.locator('app-category-picker .search input');
+  await busca.fill(`${mae.name.slice(0, 3)} ${filha.name}`);
+  await busca.press('Enter');
+  const salvar = dialogo.getByRole('button', { name: /Criar regra/ });
+  await page.waitForFunction(() => ![...document.querySelectorAll('[role="dialog"] button')].find((b) => /Criar regra/.test(b.textContent))?.disabled);
+  const resposta = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith(`/api/transactions/${alvo}/correction`));
+  await page.keyboard.press('Control+Enter');
+  const corpo = JSON.parse((await resposta).request().postData());
+  assert.equal(corpo.scope, 'RULE');
+  assert.equal(corpo.accountId, filha.id);
+  await dialogo.waitFor({ state: 'detached' });
+  await page.locator('.toast').getByRole('button', { name: /Desfazer/ }).click();
+  await page.waitForResponse((r) => r.url().includes('/undo'));
+  assert.ok((await api(`/transactions/${alvo}`)).pending, 'o desfazer devolve à fila');
+  void salvar;
+});

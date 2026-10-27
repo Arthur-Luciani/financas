@@ -5,7 +5,7 @@ import { provideRouter } from '@angular/router';
 
 import { ACCOUNTS, CINEMA, FUTEBOL, LAZER, MERCADO, account, counter, fact, transaction } from '../api/testing';
 import { Account, ReviewItem, ReviewMonth, ReviewedItem } from '../api/types';
-import { TransactionDrawerStore } from '../transaction/transaction-drawer';
+import { RuleDialogStore } from '../rule/rule-dialog';
 import { ReviewPage } from './review-page';
 
 /** A 1 leva junto a 2 (na fila do mês) e uma de julho. */
@@ -389,12 +389,19 @@ describe('revisão (tela)', () => {
     expect(document.activeElement?.getAttribute('aria-label')).toBe('Nome desta transação');
   });
 
-  it('R abre a sidebar desta transação para definir uma regra', () => {
+  it('R abre o diálogo de regra desta transação', () => {
     key('r');
 
-    const drawer = TestBed.inject(TransactionDrawerStore);
-    expect(drawer.transactionId()).toBe(1);
-    expect(drawer.asRule()).toBe(true);
+    const dialog = TestBed.inject(RuleDialogStore);
+    expect(dialog.request()).toEqual({ transactionId: 1, suggestion: null, accountId: null });
+  });
+
+  it('com o diálogo aberto, os atalhos da fila não respondem', () => {
+    key('r');
+    key('e');
+
+    expect(el.querySelector('.current .toggle.extra.on')).toBeNull();
+    expect(TestBed.inject(RuleDialogStore).request()).not.toBeNull();
   });
 
   /** As linhas do "Ao escolher": a marca, o texto e o lado. */

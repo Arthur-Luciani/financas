@@ -1,0 +1,297 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+
+import { ACCOUNTS, MERCADO, counter, fact, transaction } from '../api/testing';
+import { Preview, Resolution, Rule, RuleDraft, RuleSuggestion } from '../api/types';
+import { ToastStore } from '../shared/toast';
+import { RuleDialog, RuleDialogStore, correctionOf, seedOf } from './rule-dialog';
+
+const RESOLUTION: Resolution = {
+  transactionId: 1,
+  payeeId: null,
+  payeeName: 'Pessoa Exemplo',
+  name: 'Pessoa Exemplo',
+  nameSource: 'REPORTED',
+  nameRuleId: null,
+  accountRuleId: null,
+  extraordinaryRuleId: null,
+  followedRuleId: null,
+  groupKey: null,
+  ruleAccountId: null,
+};
+
+const PREVIEW: Preview = {
+  draftId: -1,
+  changes: [
+    {
+      transactionId: 1,
+      date: '2026-08-05',
+      amount: -60,
+      nameBefore: 'Pessoa Exemplo',
+      nameAfter: 'Futebol',
+      accountBefore: null,
+      accountAfter: MERCADO.id,
+      extraordinaryBefore: false,
+      extraordinaryAfter: false,
+      pendingAfter: false,
+    },
+    {
+      transactionId: 2,
+      date: '2026-08-12',
+      amount: -60,
+      nameBefore: 'Pessoa Exemplo',
+      nameAfter: 'Futebol',
+      accountBefore: null,
+      accountAfter: MERCADO.id,
+      extraordinaryBefore: false,
+      extraordinaryAfter: false,
+      pendingAfter: false,
+    },
+  ],
+  classified: [],
+  takenFrom: [],
+  shadowedBy: [],
+  manual: [],
+  matchCount: 2,
+};
+
+const ORIGIN = { transaction: transaction(), resolution: RESOLUTION, rule: null };
+
+describe('rule-dialog: a semente do card', () => {
+  it('parte da transação: favorecido, valor e meio dela, no sentido dela, e a categoria do palpite', () => {
+    const form = seedOf(ORIGIN, null, MERCADO.id);
+
+    expect(form).toMatchObject({
+      payeeOp: 'this',
+      amountOp: 'eq',
+      channels: ['PIX'],
+      direction: 'OUT',
+      counterAccountId: MERCADO.id,
+      title: '',
+    });
+    expect(form.amountA).toBe('60,00');
+  });
+
+  it('com o favorecido cadastrado, a condição é o cadastro', () => {
+    const form = seedOf({ ...ORIGIN, resolution: { ...RESOLUTION, payeeId: 7 } }, null, null);
+
+    expect(form).toMatchObject({ payeeOp: 'payee', payeeId: 7, counterAccountId: null });
+  });
+
+  it('sem nome de contraparte, não há favorecido a oferecer', () => {
+    const noName = transaction({ entries: [fact({ counterparty: null }), counter()] });
+
+    expect(seedOf({ ...ORIGIN, transaction: noName }, null, null).payeeOp).toBe('any');
+  });
+
+  it('a sugestão traz a regra, o nome e a categoria dela', () => {
+    const suggestion = {
+      signature: 's',
+      kind: 'REPEATED',
+      text: 'Criar a regra?',
+      reach: 2,
+      command: {
+        scope: 'RULE',
+        accountId: MERCADO.id,
+        title: 'Futebol',
+        payeeOfTransaction: true,
+        rule: { amountMin: 60, amountMax: 60, direction: 'OUT', channels: ['PIX'] },
+      },
+    } as unknown as RuleSuggestion;
+
+    expect(seedOf(ORIGIN, suggestion, null)).toMatchObject({
+      payeeOp: 'this',
+      amountOp: 'eq',
+      amountA: '60,00',
+      direction: 'OUT',
+      channels: ['PIX'],
+      title: 'Futebol',
+      counterAccountId: MERCADO.id,
+    });
+  });
+
+  it('a regra que a transação já segue é o que se edita', () => {
+    const followed = {
+      id: 4,
+      enabled: true,
+      payeeId: 7,
+      direction: 'OUT',
+      title: 'Antiga',
+      counterAccountId: MERCADO.id,
+      extraordinary: false,
+    } as Rule;
+    const form = seedOf({ ...ORIGIN, rule: followed }, null, null);
+
+    expect(form).toMatchObject({ payeeOp: 'payee', payeeId: 7, title: 'Antiga', counterAccountId: MERCADO.id });
+  });
+});
+
+describe('rule-dialog: a correção', () => {
+  it('manda só as condições na regra e o nome, a categoria e o fora da rotina à parte', () => {
+    const correction = correctionOf({
+      rule: {
+        id: 3,
+        enabled: true,
+        title: 'Futebol',
+        counterAccountId: MERCADO.id,
+        extraordinary: true,
+        payeeId: null,
+        direction: 'OUT',
+      } as RuleDraft,
+      payeeOfTransaction: true,
+      adopt: [9],
+      aboveRuleId: 5,
+    });
+
+    expect(correction).toEqual({
+      scope: 'RULE',
+      rule: { id: null, enabled: null, title: null, counterAccountId: null, extraordinary: null, payeeId: null, direction: 'OUT' },
+      payeeOfTransaction: true,
+      accountId: MERCADO.id,
+      title: 'Futebol',
+      extraordinary: true,
+      adopt: [9],
+      aboveRuleId: 5,
+    });
+  });
+});
+
+describe('diálogo de regra (tela)', () => {
+  let http: HttpTestingController;
+  let el: HTMLElement;
+  let fixture: ReturnType<typeof TestBed.createComponent<RuleDialog>>;
+  let store: RuleDialogStore;
+
+  function answerReads(): void {
+    for (const req of http.match(() => true)) {
+      const url = req.request.url;
+      if (req.request.method === 'POST' && url.endsWith('/correction/preview')) req.flush(PREVIEW);
+      if (req.request.method !== 'GET') continue;
+      if (url === '/api/accounts') req.flush(ACCOUNTS);
+      else if (/^\/api\/transactions\/\d+$/.test(url)) req.flush(transaction({ id: Number(url.split('/').at(-1)) }));
+      else if (url.endsWith('/resolution')) req.flush(RESOLUTION);
+      else if (url === '/api/rules' || url === '/api/payees') req.flush([]);
+    }
+  }
+
+  async function render(wait = 0): Promise<void> {
+    for (let i = 0; i < 3; i++) {
+      fixture.detectChanges();
+      answerReads();
+      await fixture.whenStable();
+    }
+    if (wait) {
+      await new Promise((resolve) => setTimeout(resolve, wait));
+      answerReads();
+      await fixture.whenStable();
+    }
+    fixture.detectChanges();
+  }
+
+  const button = (text: string): HTMLButtonElement =>
+    [...el.querySelectorAll('button')].find((b) => b.textContent?.trim().startsWith(text)) as HTMLButtonElement;
+  const press = (key: string, init: KeyboardEventInit = {}): void => {
+    (el.querySelector('.dialog') as HTMLElement).dispatchEvent(
+      new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init }),
+    );
+  };
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    http = TestBed.inject(HttpTestingController);
+    store = TestBed.inject(RuleDialogStore);
+    fixture = TestBed.createComponent(RuleDialog);
+    el = fixture.nativeElement;
+    await render();
+  });
+
+  it('fechado, não mostra nada', () => {
+    expect(el.querySelector('.dialog')).toBeNull();
+  });
+
+  it('abre com a transação de origem, o que veio do banco e o card embutido', async () => {
+    store.open(1);
+    await render();
+
+    expect(el.querySelector('.dialog')?.getAttribute('aria-modal')).toBe('true');
+    expect(el.querySelector('.origin')?.textContent).toContain('Pessoa Exemplo');
+    expect(el.querySelector('.bank')?.textContent).toContain('PIX ENVIADO');
+    expect(el.querySelector('app-rule-editor')).not.toBeNull();
+    // o card embutido não traz Salvar nem Cancelar: ficam no rodapé do diálogo
+    expect(el.querySelectorAll('app-rule-editor .actions').length).toBe(0);
+    expect(button('Criar regra').disabled).toBe(true);
+  });
+
+  it('com nome ou categoria, Salvar grava uma correção só, com escopo de regra, e avisa', async () => {
+    store.open(1, { accountId: MERCADO.id });
+    await render(300);
+
+    expect(button('Criar regra').disabled).toBe(false);
+    expect(el.querySelector('.pv-title')?.textContent).toContain('Muda 2 transações');
+    button('Criar regra').click();
+    const post = http.expectOne((r) => r.method === 'POST' && r.url === '/api/transactions/1/correction');
+    expect(post.request.body).toMatchObject({
+      scope: 'RULE',
+      accountId: MERCADO.id,
+      payeeOfTransaction: true,
+      rule: { id: null, payeeId: null, direction: 'OUT', amountMin: 60, amountMax: 60, channels: ['PIX'] },
+    });
+    post.flush({ batchId: 8 });
+    await render();
+
+    expect(store.request()).toBeNull();
+    expect(store.saved()).toBe(1);
+    expect(TestBed.inject(ToastStore).message()?.action?.label).toBe('Desfazer');
+  });
+
+  it('Esc fecha sem salvar e devolve o foco a quem abriu', async () => {
+    const origin = document.createElement('button');
+    document.body.appendChild(origin);
+    store.open(1, { origin });
+    await render();
+
+    press('Escape');
+    await render();
+
+    expect(store.request()).toBeNull();
+    expect(document.activeElement).toBe(origin);
+    origin.remove();
+  });
+
+  it('Ctrl+Enter salva quando a regra está pronta', async () => {
+    store.open(1, { accountId: MERCADO.id });
+    await render(300);
+
+    press('Enter', { ctrlKey: true });
+
+    http.expectOne((r) => r.method === 'POST' && r.url === '/api/transactions/1/correction').flush({ batchId: 8 });
+    await render();
+    expect(store.saved()).toBe(1);
+  });
+
+  it('Ctrl+Enter não salva a regra incompleta', async () => {
+    store.open(1);
+    await render(300);
+
+    press('Enter', { ctrlKey: true });
+
+    http.expectNone((r) => r.method === 'POST' && r.url === '/api/transactions/1/correction');
+    expect(store.request()).not.toBeNull();
+  });
+
+  it('o back recusar mantém o diálogo aberto com a mensagem', async () => {
+    store.open(1, { accountId: MERCADO.id });
+    await render(300);
+
+    button('Criar regra').click();
+    http
+      .expectOne((r) => r.method === 'POST' && r.url === '/api/transactions/1/correction')
+      .flush({ message: 'A categoria está arquivada.' }, { status: 400, statusText: 'Bad Request' });
+    await render();
+
+    expect(store.request()).not.toBeNull();
+    expect(el.querySelector('.alert-error')?.textContent).toContain('A categoria está arquivada.');
+    expect(button('Criar regra').disabled).toBe(false);
+  });
+});

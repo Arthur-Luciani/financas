@@ -15,8 +15,6 @@ export interface Subject {
   transaction: Transaction;
   resolution: Resolution;
   rule: Rule | null;
-  /** abrir já em "Sempre para" ("Definir uma regra…" da revisão), se a transação aceita regra */
-  asRule?: boolean;
 }
 
 export interface Draft {
@@ -122,15 +120,12 @@ export function staleRule(s: Subject): { account: number; today: number | null }
 }
 
 /**
- * O modo com que a sidebar abre: regra se pedida ou se a transação já segue o cadastro (ou tem
+ * O modo com que a sidebar abre: regra se a transação já segue o cadastro (ou tem
  * apelido); "Só esta" se a conta foi escolhida à mão para ela.
  */
 export function initialMode(s: Subject): 'only' | 'rule' {
   if (!hasCounterparty(s) || fixedReason(s)) {
     return 'only';
-  }
-  if (s.asRule) {
-    return 'rule';
   }
   if (s.transaction.source === 'MANUAL') {
     return 'only';
