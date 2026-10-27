@@ -19,8 +19,8 @@ referência visual, e o usuário compara os prints de cada PR com o canvas no PR
 sessão, vale o texto.
 
 **Fora do escopo:** a sidebar como painel não modal (#327, que vem antes da etapa 5); a #291 (favorecidos que pedem
-regra; usa o card depois); o `conferir-desenho`; mudar o que o `/api/rules` aceita; o contraste do `--ink-muted` no
-Fundamentos; `deploy/` e `installer/`.
+regra; usa o card depois); o `conferir-desenho`; mudar o que o `/api/rules` aceita; o contraste do `--ink-muted` (#328);
+`deploy/` e `installer/`.
 
 | # | Etapa | Revisar |
 |---|---|---|
