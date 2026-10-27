@@ -238,7 +238,10 @@ export class TransactionsPage {
 
   protected open(row: Row): void {
     if (row.transactionId !== null) {
-      this.drawer.open(row.transactionId);
+      this.drawer.open(
+        row.transactionId,
+        this.rows().flatMap((r) => (r.transactionId === null ? [] : [r.transactionId])),
+      );
     } else {
       this.yieldsOpen.set(true);
     }

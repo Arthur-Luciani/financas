@@ -1,6 +1,5 @@
 @if (open()) {
-<div class="veil backdrop" role="presentation" animate.enter="anim-fade-in" animate.leave="anim-fade-out" (click)="close()"></div>
-<aside animate.enter="anim-slide-in" animate.leave="anim-slide-out" class="drawer" role="dialog" aria-label="Corrigir transação">
+<aside #panel tabindex="-1" animate.enter="anim-slide-in" animate.leave="anim-slide-out" class="drawer" aria-label="Corrigir transação">
   <div class="top">
     <div class="meta-row">
       <div class="meta">
@@ -10,6 +9,13 @@
         <span class="note"> · pendente no banco</span>
         } }
       </div>
+      @if (position(); as at) {
+      <span class="position" aria-live="polite">{{ at.index + 1 }} de {{ at.total }}</span>
+      <button class="step" (click)="step(-1)" [disabled]="at.index === 0" aria-label="Transação anterior" title="Anterior (↑)">↑</button>
+      <button class="step" (click)="step(1)" [disabled]="at.index === at.total - 1" aria-label="Próxima transação" title="Próxima (↓)">
+        ↓
+      </button>
+      }
       <button class="close" (click)="close()" aria-label="Fechar">×</button>
     </div>
     @if (draft(); as d) {
@@ -379,7 +385,12 @@
   }
 
   <div class="actions">
-    @if (tab() === 'main' || tab() === 'preview') {
+    @if (drawer.switchTo()) {
+    <span class="switch-note" role="alert">Há alterações não salvas nesta transação.</span>
+    <button class="btn" [disabled]="!canSave()" (click)="save()">Salvar e ir</button>
+    <button class="btn btn-ghost" (click)="drawer.confirmSwitch()">Descartar</button>
+    <button class="btn btn-ghost" (click)="drawer.switchTo.set(null)">Continuar editando</button>
+    } @else if (tab() === 'main' || tab() === 'preview') {
     <button class="btn" [class.idle]="!dirty()" [disabled]="!canSave()" (click)="save()">{{ saveLabel() }}</button>
     <button class="btn btn-ghost" (click)="close()">{{ dirty() ? 'Cancelar' : 'Fechar' }}</button>
     @if (!fixed()) { @if (draft(); as d) {

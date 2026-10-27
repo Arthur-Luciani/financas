@@ -75,7 +75,7 @@ jornada('a sidebar lista à parte as já classificadas, e só a marcada muda jun
   const pedida = page.waitForRequest((r) => /\/api\/transactions\/\d+\/resolution$/.test(r.url()));
   await page.locator('.list-row').first().click();
   const aberta = Number(new URL((await pedida).url()).pathname.split('/').at(-2));
-  const sidebar = page.getByRole('dialog', { name: 'Corrigir transação' });
+  const sidebar = page.locator('aside[aria-label="Corrigir transação"]');
   await sidebar.getByRole('button', { name: `Sempre para ${favorecido.nickname ?? favorecido.name}` }).waitFor();
 
   await sidebar.locator('app-category-picker .field').click();

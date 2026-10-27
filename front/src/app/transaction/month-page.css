@@ -430,9 +430,14 @@
   border-top-style: dashed;
 }
 
-.tx:hover,
-.tx.active {
+.tx:hover {
   background: var(--bg);
+}
+
+/* a linha aberta no painel */
+.tx.active {
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 0 var(--accent);
 }
 
 .tx-date {
