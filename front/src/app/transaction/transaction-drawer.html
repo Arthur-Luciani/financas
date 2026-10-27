@@ -152,7 +152,7 @@
       regra de {{ payeeName() }} leva para <b>{{ accounts.categoryLabel(st.today) }}</b>. } @else { hoje nenhuma regra de {{ payeeName() }}
       leva a uma categoria. }
     </div>
-    } @if (dirty() && followsRule()) {
+    } @if (leavesRule()) {
     <div class="hint" animate.enter="anim-fade-in">
       Salvar vale só para esta transação: ela deixa de seguir a regra de {{ payeeName() }}, que continua valendo para as outras.
     </div>

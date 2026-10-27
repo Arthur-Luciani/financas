@@ -178,6 +178,13 @@ export class TransactionDrawer {
   /** A transação pode ter regra: tem contraparte e se classifica aqui. */
   protected readonly ruleable = computed(() => this.hasCounterparty() && !this.fixed());
 
+  /** Salvar tira a transação da regra que ela segue: muda o nome ou a categoria (a anotação não). */
+  protected readonly leavesRule = computed(() =>
+    this.withDraft((s, d) => {
+      const c = rules.planSave(s, d).correction;
+      return this.dirty() && rules.followsRule(s) && (c.title !== undefined || c.accountId !== undefined);
+    }, false),
+  );
   protected readonly problem = computed(() => this.withDraft((s, d) => rules.problem(s, d), null));
   protected readonly dirty = computed(() => this.withDraft((s, d) => rules.isDirty(s, d), false));
   protected readonly saveLabel = computed(() => this.withDraft((s, d) => rules.saveLabel(s, d), 'Nada mudou'));
@@ -299,8 +306,8 @@ export class TransactionDrawer {
 
   /** Esc fecha a lista de categorias antes do painel; ↑ e ↓ trocam de transação; `/` abre a lista; 1–9, 0, - escolhem; R abre a regra. */
   protected onKey(e: KeyboardEvent): void {
-    // com o diálogo de regra aberto, as teclas são dele
-    if (!this.open() || this.ruleDialog.request() !== null) {
+    // com o diálogo de regra aberto (ou o Esc que acabou de fechá-lo), as teclas são dele
+    if (!this.open() || this.ruleDialog.request() !== null || e.defaultPrevented) {
       return;
     }
     const picker = this.picker();
@@ -330,7 +337,7 @@ export class TransactionDrawer {
       picker.open();
       return;
     }
-    if ((e.key === 'r' || e.key === 'R') && !picker.opened() && this.ruleable() && !this.saving()) {
+    if ((e.key === 'r' || e.key === 'R') && !picker.opened() && this.ruleable() && !this.saving() && !this.askRule()) {
       e.preventDefault();
       this.openRule();
       return;
@@ -449,6 +456,7 @@ export class TransactionDrawer {
     const ask = this.askRule();
     if (ask) {
       // "Salvar e abrir a regra": o painel fica, recarregado, com o diálogo por cima
+      this.drawer.switchTo.set(null);
       this.reload.update((n) => n + 1);
       this.launchRuleAfterSave(ask.suggestion);
     } else if (this.drawer.switchTo()) {

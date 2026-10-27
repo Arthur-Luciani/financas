@@ -191,6 +191,14 @@ describe('sidebar de correção (tela)', () => {
       expect(drawer.transactionId()).toBe(1);
     });
 
+    it('o Esc que o diálogo já tratou não fecha o painel', async () => {
+      const esc = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+      esc.preventDefault();
+      document.dispatchEvent(esc);
+      await render();
+      expect(TestBed.inject(TransactionDrawerStore).transactionId()).toBe(1);
+    });
+
     it('a regra seguida aparece em frase, com "Editar a regra…"', async () => {
       rules = [{ rule: FUTEBOL_RULE }];
       resolution = { ...RESOLUTION, transactionId: 2, followedRuleId: 3, payeeId: 4, name: 'Futebol', nameSource: 'RULE' };

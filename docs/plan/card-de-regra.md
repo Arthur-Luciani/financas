@@ -343,8 +343,8 @@ regra… R" ou "Criar regra…", que abre o diálogo de regra por cima da sideba
 - **Pendências:**
   - o Esc com o menu de categorias do diálogo aberto e o foco ao fechar já eram da etapa 4 → sem mudança.
   - o `PAYEE` continua no back e na revisão ("Sempre para" da fila), só a sidebar deixou de usá-lo → descartada (o contrato manda a sidebar, não o endpoint).
-- **Achados do `/code-review`:** ver o PR.
-- **Verificado:** `npm test` (428), `lint`, `format:check`, `node tools/e2e/rodar.mjs` (28 jornadas) e `node tools/verificar.mjs` verdes; o back não mudou nesta etapa.
+- **Achados do `/code-review`:** corrigidos aqui o Esc que o diálogo já tratou fechando também o painel, o "Salvar e abrir a regra" deixando a troca de transação armada, a dica "deixa de seguir a regra" aparecendo só com anotação e o R repetido com a pergunta aberta. Ficaram: o recarregar após o diálogo refaz o esqueleto do painel → descartada (o painel é pequeno e o estado volta do back); `planSave` mandar o título de quem tem nome vindo de regra → descartada (é o "Só esta" de antes, movido sem mudar); o aviso `stale` dentro de `ruleable` → descartada (sem contraparte não há favorecido cadastrado, igual a antes); a espera de dois quadros no E2E → descartada (o efeito do card roda no quadro seguinte; sem estado observável para esperar).
+- **Verificado:** `npm test` (429), `lint`, `format:check`, `mvn install` (back, sem mudança), `node tools/e2e/rodar.mjs` (28 jornadas) e `node tools/verificar.mjs` verdes.
 
 ## 6. Artifact "Cofre — Fundamentos"
 
