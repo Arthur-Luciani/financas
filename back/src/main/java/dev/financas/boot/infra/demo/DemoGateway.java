@@ -188,7 +188,7 @@ public class DemoGateway implements SourceGateway, DemoSource {
 		}
 		else if (party != null) {
 			partyJson(payment.putObject(income ? "payer" : "receiver"), party);
-			partyJson(payment.putObject(income ? "receiver" : "payer"), DemoCatalog.self());
+			partyJson(payment.putObject(income ? "receiver" : "payer"), DemoCatalog.holder());
 		}
 		return node;
 	}

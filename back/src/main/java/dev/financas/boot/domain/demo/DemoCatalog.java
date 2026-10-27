@@ -160,7 +160,7 @@ public final class DemoCatalog {
 		return new Party(bankName(name), DemoDocuments.cpf(name), DocumentType.CPF);
 	}
 
-	public static Party self() {
+	public static Party holder() {
 		return person(PERSON);
 	}
 
@@ -186,7 +186,7 @@ public final class DemoCatalog {
 				payee(CINEMA, LEISURE), payee(GIFTS, GIFTS_CAT), payee(TRAVEL, TICKETS),
 				payee(APPLIANCES, HOME_ITEMS), payee(CARD_ISSUER, CARD_BILL), payee(EMPLOYER, null),
 				new PayeeSpec(FRIEND, List.of(bankName(FRIEND)), person(FRIEND).document(), RESTAURANTS, false),
-				new PayeeSpec("Eu mesma (poupança)", List.of(bankName(PERSON)), self().document(), null, true));
+				new PayeeSpec("Eu mesma (poupança)", List.of(bankName(PERSON)), holder().document(), null, true));
 		List<RuleSpec> rules = List.of(
 				new RuleSpec("Salário", EMPLOYER, true, null, null, SALARY_CAT, false),
 				new RuleSpec("Aluguel", LANDLORD, false, null, null, RENT, false),

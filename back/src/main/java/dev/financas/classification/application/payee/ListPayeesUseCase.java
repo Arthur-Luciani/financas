@@ -19,6 +19,7 @@ import dev.financas.classification.domain.payee.CounterpartyNames;
 import dev.financas.classification.domain.payee.DisplayNames;
 import dev.financas.classification.domain.payee.Payee;
 import dev.financas.classification.domain.payee.PayeeIdentifier;
+import dev.financas.classification.domain.rule.PayeeRules;
 import dev.financas.classification.domain.rule.Rule;
 import dev.financas.ledger.application.transaction.TransactionRepository;
 import dev.financas.ledger.domain.Money;
@@ -50,11 +51,13 @@ public class ListPayeesUseCase {
 	 * @param lastDate         a última transação; nula se nenhuma
 	 * @param mergeSuggestions outros com um nome que parece este cortado
 	 * @param ruleIds          as regras que têm este favorecido como condição, em ordem
-	 * @param factAccountIds   as contas onde estão as transações dele, que não servem de conta padrão
+	 * @param defaultAccountId a conta mostrada: a da regra dele sem direção ou, sem ela, a das duas de direção
+	 *                         quando é a mesma ({@code PayeeRules.shownAccount}); nula se não tem
+	 * @param factAccountIds   as contas onde estão as transações dele, que não servem de destino
 	 * @param createdAt        quando foi cadastrado; nulo no nome sem cadastro ou cadastrado antes das datas
 	 * @param updatedAt        quando o que ele decide mudou pela última vez; nulo se nunca, depois das datas
 	 */
-	public record Entry(Long id, String name, String nickname, Long defaultAccountId, boolean self,
+	public record Entry(Long id, String name, String nickname, Long defaultAccountId,
 			List<PayeeIdentifier> identifiers, int transactionCount, BigDecimal total, LocalDate lastDate,
 			List<MergeSuggestion> mergeSuggestions, List<Long> ruleIds, List<Long> factAccountIds, Instant createdAt,
 			Instant updatedAt) {
@@ -118,7 +121,7 @@ public class ListPayeesUseCase {
 			List<Long> factAccountIds = EditPayeesUseCase.factAccountIds(own);
 			Payee payee = draft.payee();
 			if (payee == null) {
-				entries.add(new Entry(null, DisplayNames.of(reportedName(own, draft.key())), null, null, false,
+				entries.add(new Entry(null, DisplayNames.of(reportedName(own, draft.key())), null, null,
 						List.of(PayeeIdentifier.name(draft.key())),
 						own.size(), total, last, suggestions, List.of(), factAccountIds, null, null));
 			}
@@ -128,10 +131,10 @@ public class ListPayeesUseCase {
 					.filter(rule -> Objects.equals(rule.when().payeeId(), payee.id()))
 					.map(Rule::id)
 					.toList();
-				entries.add(new Entry(payee.id(), payee.label(), payee.nickname(), payee.defaultAccountId(),
-						payee.self(), List.copyOf(payee.identifiers()), own.size(), total, last,
+				entries.add(new Entry(payee.id(), payee.label(), payee.nickname(),
+						PayeeRules.shownAccount(classifier.rules(), payee.id()).orElse(null), List.copyOf(payee.identifiers()), own.size(), total, last,
 						suggestions, ruleIds, factAccountIds, payee.stamp() == null ? null : payee.stamp().createdAt(),
-						payee.stamp() == null ? null : payee.stamp().updatedAt()));
+						EditPayeesUseCase.later(payee, PayeeRules.lastChange(classifier.rules(), payee.id()).orElse(null))));
 			}
 		}
 		entries.sort(Comparator.comparingInt(Entry::transactionCount).reversed().thenComparing(Entry::name));

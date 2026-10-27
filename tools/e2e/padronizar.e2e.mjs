@@ -8,7 +8,7 @@ const jornada = jornadas();
 /** Um favorecido como o banco o manda: só o nome, em maiúsculas, sem apelido (a demonstração só tem apelidados). */
 async function favorecidoEmMaiusculas(nome) {
   const { payee } = await api('/payees', { metodo: 'POST', corpo: { name: nome } });
-  await api(`/payees/${payee.id}`, { metodo: 'PUT', corpo: { nickname: null, defaultAccountId: null, self: false } });
+  await api(`/payees/${payee.id}`, { metodo: 'PUT', corpo: { nickname: null, defaultAccountId: null } });
   return payee.id;
 }
 

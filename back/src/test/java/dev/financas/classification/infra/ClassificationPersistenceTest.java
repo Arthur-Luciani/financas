@@ -79,7 +79,7 @@ class ClassificationPersistenceTest {
 		Payee payee = new Payee(null,
 				Set.of(PayeeIdentifier.name("Primor"), PayeeIdentifier.document("12.345.678/0001-90"),
 						PayeeIdentifier.account(new CounterpartyAccount("033", "1", "999"))),
-				"Primor", market.id(), false);
+				"Primor");
 
 		Payee saved = payees.save(payee);
 
@@ -94,11 +94,11 @@ class ClassificationPersistenceTest {
 		Payee saved = payees.save(Payee.createFor(PayeeIdentifier.name("AURORA"))
 			.withIdentifier(PayeeIdentifier.name("AURORAVILANOVA")));
 
-		Payee changed = payees.save(saved.withoutIdentifier(PayeeIdentifier.name("AURORA")).markSelf(null));
+		Payee changed = payees.save(saved.withoutIdentifier(PayeeIdentifier.name("AURORA")).withNickname("Aurora"));
 
 		assertThat(payees.findById(saved.id())).contains(changed);
 		assertThat(changed.identifiers()).containsExactly(PayeeIdentifier.name("AURORAVILANOVA"));
-		assertThat(changed.self()).isTrue();
+		assertThat(changed.nickname()).isEqualTo("Aurora");
 	}
 
 	@Test

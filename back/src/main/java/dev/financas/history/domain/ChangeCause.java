@@ -15,7 +15,7 @@ public enum ChangeCause {
 	REVIEW("Revisão", true),
 	/** O cadastro de regras e a correção que cria ou edita uma regra. */
 	RULES("Regras", true),
-	/** O cadastro de favorecidos (apelido, conta padrão, "sou eu", juntar e separar). */
+	/** O cadastro de favorecidos (apelido, a conta dele, juntar e separar). */
 	PAYEES("Favorecidos", true),
 	/** Uma âncora de saldo e o saldo de abertura que ela recalcula: fato, não decisão. */
 	ANCHOR("Âncora de saldo", false),
