@@ -164,6 +164,21 @@ class RuleFlowTest extends ClassificationFlowTest {
 	}
 
 	@Test
+	void aCorrectionRuleOnlyInThisAccountSavesThatAccountInTheRule() {
+		long checking = checking("Daycoval");
+		long hobbies = category("Música");
+		JsonNode tx = pix(checking, "-80.00", "2026-08-04", "PIX Estúdio Som");
+
+		correct(tx.get("id").asLong(), Map.of("scope", "RULE", "accountId", hobbies, "payeeOfTransaction", true,
+				"rule", Map.of("direction", "OUT", "accountId", checking)))
+			.ok();
+
+		assertThat(rules().stream().filter(r -> r.get("rule").get("counterAccountId").asLong() == hobbies))
+			.singleElement()
+			.satisfies(r -> assertThat(r.get("rule").get("accountId").asLong()).isEqualTo(checking));
+	}
+
+	@Test
 	void aRuleOnlyForAPaymentIntermediaryIsAccepted() {
 		long checking = checking("Itaú");
 		long hobbies = category("Hobbies");
