@@ -38,8 +38,8 @@ financas/
   transações (transferência entre contas suas, estorno) e dividir.
 - **Classificação** (ADR-0017): automático (rendimento e entradas, estorno pareado pela fonte),
   **regras** (favorecido, nome, descrição, meio, direção, valor, dia, conta, documento → nome,
-  categoria, extraordinário), **favorecidos** (nomes, documento, conta, apelido, conta padrão, "sou
-  eu") e a **revisão** do mês, com a lista ao lado do cartão em dois blocos ("A revisar" e "Revisadas", com o como de cada uma, que se muda ali mesmo), com o palpite do Cofre e o motivo (`↵`, alternativas `1` e `2`), o efeito da escolha antes do clique ("Ao escolher"), a busca de categoria e atalhos (`/` buscar, `L` lembrar a
+  categoria, extraordinário), **favorecidos** (nomes, documento, conta, apelido; a conta dele é uma regra)
+  e a **revisão** do mês, com a lista ao lado do cartão em dois blocos ("A revisar" e "Revisadas", com o como de cada uma, que se muda ali mesmo), com o palpite do Cofre e o motivo (`↵`, alternativas `1` e `2`), o efeito da escolha antes do clique ("Ao escolher"), a busca de categoria e atalhos (`/` buscar, `L` lembrar a
   categoria, `E` fora da rotina, `T` nome, `R` regra, `S` pular, `Z` desfazer). Prévia do que uma regra muda e sugestões (regra pela correção
   repetida, nome parecido, junção).
 - **Telas**: Início (`/inicio`; `/conta` leva a ele: só a conta, com o
@@ -47,7 +47,7 @@ financas/
   cobertura; ADR-0029), Mês (gasto por categoria, entradas, "Sobrou", dia a dia × com extraordinários),
   Transações, Tendências, Recorrentes, Revisão, a sidebar de correção (com "Como veio do banco" e o
   histórico da transação), os Cadastros (Categorias e **O que o Cofre aprendeu**, `/aprendido`: cada
-  favorecido com o nome, a categoria padrão, como aparece no banco e as regras dele; as sem favorecido
+  favorecido com o nome, a conta da regra dele, como aparece no banco e as regras dele; as sem favorecido
   em "Regras gerais"; a lista inteira, na ordem em que valem, em `/aprendido/regras`; `/favorecidos` e
   `/regras` levam a ela) e o **Sistema** (`/sistema`, pela engrenagem no pé da barra lateral: Conexão
   com o banco, Abrir no celular, Versão e Histórico; as rotas antigas `/conexoes`, `/celular`, `/sobre`
@@ -78,7 +78,7 @@ erros no formato `{code, message}`.
 | `GET` · `POST` | `/api/review` · `/api/review/{id}` | O mês na revisão (pendentes e revisadas) · classificar na revisão |
 | `POST` | `/api/review/{id}/edit` · `/api/review/{id}/edit/preview` | Mudar uma revisada na própria revisão · o que a mudança faz |
 | `GET` `POST` | `/api/payees` | Favorecidos (com movimento e sugestões de juntar) · cadastra |
-| `PUT` | `/api/payees/{id}` | Apelido, conta padrão, "sou eu" |
+| `PUT` | `/api/payees/{id}` | Apelido e a conta do favorecido (a regra dele) |
 | `POST` | `/api/payees/{id}/merge` · `/separate` | Junta · separa um identificador |
 | `GET` `POST` | `/api/rules` | Regras em ordem, em prosa, com quantas seguem · cria no topo |
 | `PUT` `DELETE` | `/api/rules/{id}` | Edita no lugar · exclui |
