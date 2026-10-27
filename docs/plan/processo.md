@@ -251,8 +251,9 @@ contrato, o verificador (item 6), este texto, o `piloto.yml` (a orquestração, 
 configuração fora do repositório (milestone **Piloto**, tarefa agendada "etapa" com o gatilho de API e os três segredos)
 está feita, e o ensaio na #293 andou o fluxo do preparar ao PR final (Handoff da etapa 7 do plano). O backlog foi revisto:
 issue grande sem plano espera o `preparar`, e ideia não entra no Piloto. Falta o `conferir-desenho` (etapa 8): até ele
-existir, etapa de tela com `### Desenho` para e anda à mão (`/longa`); a que não tem prancheta anda sem o `### Desenho`,
-com prints do `comprovar-pr` no PR (como a #295, [ADR-0038](../adr/0038-card-de-regra.md)).
+existir, etapa de tela com `### Desenho` para e anda à mão (`/longa`). Para andar no Piloto, a etapa de tela fica sem o
+`### Desenho`: o "Decidido" descreve o desenho e cita os artboards da prancheta, o PR leva prints do `comprovar-pr`, e o
+usuário compara com a prancheta no PR final (como a #295, [ADR-0038](../adr/0038-card-de-regra.md)).
 A tarefa agendada da madrugada está desativada, não apagada, e aponta para uma skill que não existe mais: apague-a no
 claude.ai quando quiser.
 

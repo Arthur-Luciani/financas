@@ -8,23 +8,28 @@ A regra tem dois desenhos e dois formatos: o `app-rule-editor` sobre o `RuleForm
 regra de `/api/rules`, e o bloco QUANDO … ENTÃO … da sidebar da transação sobre o `Draft` (`correction.ts`), que fala
 a regra relativa à transação da correção (`byPayee`, `sameAccount`, sentido fixo). Este plano deixa **um formato** (a
 correção passa a receber a regra de `/api/rules`) e **um componente** (o `app-rule-editor`, com os modos autônomo e
-embutido), usado em três contêineres: a linha da lista (Regras, O que o Cofre aprendeu), a sidebar da transação e
-uma sidebar só de regra na revisão. As etapas andam na branch `entrega/295-card-de-regra`, todas com `Revisar:
-não`: as de tela não têm `### Desenho` (não há prancheta do card novo nem `conferir-desenho`) e comprovam com prints
-e GIF da demonstração no PR da etapa, que o usuário vê no PR final.
+embutido), em dois contêineres: a linha da lista (Regras, O que o Cofre aprendeu) e o **diálogo de regra**, aberto
+pela revisão e pela sidebar da transação. A sidebar perde o "Sempre para" e passa a decidir só a transação. As etapas
+andam na branch `entrega/295-card-de-regra`, todas com `Revisar: não`.
 
-**Fora do escopo:** a #291 (favorecidos que pedem regra; usa o card depois); o `conferir-desenho` (etapa 8 da #299,
-espera outra issue de tela); mudar o que o `/api/rules` aceita; regra que vale para várias transações escolhidas à
-mão fora do `adopt` de hoje; `deploy/` e `installer/`.
+**O desenho** está no artifact [Cofre — App](https://claude.ai/artifact/A1odyeBjAopdfj54MLrqWz), seção "Card de
+regra (#295)", e cada etapa de tela cita no "Decidido" os artboards que segue. Como o `conferir-desenho` ainda não
+existe (etapa 8 da #299), as etapas não têm `### Desenho`: o texto do "Decidido" é o contrato, o artboard é a
+referência visual, e o usuário compara os prints de cada PR com o canvas no PR final. Sem acesso ao artifact na
+sessão, vale o texto.
+
+**Fora do escopo:** a sidebar como painel não modal (#327, que vem antes da etapa 5); a #291 (favorecidos que pedem
+regra; usa o card depois); o `conferir-desenho`; mudar o que o `/api/rules` aceita; o contraste do `--ink-muted` no
+Fundamentos; `deploy/` e `installer/`.
 
 | # | Etapa | Revisar |
 |---|---|---|
 | 1 | ADR (no PR deste plano) | feita |
 | 2 | [A correção recebe a regra de `/api/rules`](#2-a-correção-recebe-a-regra-de-apirules) | não |
-| 3 | [Componente único, os dois modos, em Regras e O que o Cofre aprendeu](#3-componente-único-os-dois-modos-em-regras-e-o-que-o-cofre-aprendeu) | não |
-| 4 | [A sidebar da transação embute o card](#4-a-sidebar-da-transação-embute-o-card) | não |
-| 5 | [Revisão: sidebar só de regra](#5-revisão-sidebar-só-de-regra) | não |
-| 6 | [Artifacts "Cofre — App" e "Cofre — Fundamentos"](#6-artifacts-cofre--app-e-cofre--fundamentos) | não |
+| 3 | [Componente único em Regras e O que o Cofre aprendeu](#3-componente-único-em-regras-e-o-que-o-cofre-aprendeu) | não |
+| 4 | [Diálogo de regra e a revisão](#4-diálogo-de-regra-e-a-revisão) | não |
+| 5 | [A sidebar da transação sem "Sempre para"](#5-a-sidebar-da-transação-sem-sempre-para) | não |
+| 6 | [Artifact "Cofre — Fundamentos"](#6-artifact-cofre--fundamentos) | não |
 
 ## 2. A correção recebe a regra de `/api/rules`
 
@@ -105,7 +110,7 @@ telas.
 
 ### Handoff
 
-## 3. Componente único, os dois modos, em Regras e O que o Cofre aprendeu
+## 3. Componente único em Regras e O que o Cofre aprendeu
 
 **Revisar:** não — o usuário revisa a entrega inteira no PR final, pelos prints de cada etapa (decidido no preparar).
 
@@ -121,8 +126,9 @@ e O que o Cofre aprendeu continuam com ele no modo autônomo, expandindo a linha
   ("é o desta transação", para o favorecido sem cadastro, só oferecido quando a semente o traz) e `ruleOf` devolve,
   nesse caso, `payeeId: null` e `payeeOfTransaction: true` ao lado da regra.
 - `front/src/app/transaction/correction.ts`: perde o que foi para o `rule-form.ts` e importa de lá (ainda é usado
-  pela sidebar até a etapa 4).
-- `front/src/app/rule/rule-editor.ts`, `.html`, `.css`: os modos e o resto abaixo.
+  pela sidebar até a etapa 5).
+- `front/src/app/rule/rule-editor.ts`, `.html`, `.css`: os modos, a frase, as condições em uso com "+ Condição ▾" e o
+  teclado (abaixo).
 - `front/src/app/rule/rule-list.*`, `front/src/app/rule/rules-page.*`, `front/src/app/learned/learned-page.*`: só o
   que a API do componente pedir (`mode` padrão autônomo).
 - Specs: `rule-form.spec.ts` recebe os testes de comportamento de regra de `correction.spec.ts` (validação, rótulos,
@@ -134,29 +140,35 @@ Specs (Vitest), em `rule-editor.spec.ts` e `rule-form.spec.ts`:
 
 - **Validação**: as mensagens de hoje de `ruleOf` e as de `conditionError` que não existiam nele (o maior conjunto
   das duas, sem perder nenhuma afirmação).
+- **Frase**: o topo do card diz em uma frase o que a regra faz ("Quando favorecido é Pessoa A, meio Pix e valor R$
+  55,00 → nome Futebol, Hobbies › Futebol.") e acompanha cada mudança; numa regra existente, desde quando vale (o
+  `stampText` de hoje) e que editar muda as outras que a seguem.
+- **Condições em uso**: aparecem só as condições que a regra tem (de qualquer uma das oito: favorecido, descrição,
+  meio, conta, documento, sentido, valor, dia), cada uma com × para tirar; "+ Condição ▾" abre um menu com as que
+  faltam, e escolher uma a acrescenta com o valor padrão. Uma regra que vem com conta, documento ou sentido mostra
+  essas condições.
 - **Prévia**: uma só, recalculada com pausa enquanto se digita; por padrão pelo `/api/rules/preview`; com a entrada
-  `preview` (uma função `(rule) => Observable<Preview>`), por ela.
-- **Frase**: o card mostra em uma frase o que a regra faz ("Quando favorecido é Aurora e valor até R$ 50,00, vai para
-  Mercado") e, numa regra existente, desde quando vale (o `stampText` de hoje).
-- **Condições**: toda condição que a regra tem aparece (favorecido, descrição, meio, conta, documento, sentido,
-  valor, dia), inclusive na semente vinda de uma regra.
+  `preview` (uma função `(rule) => Observable<Preview>`), por ela. As já classificadas que mudariam ficam e são
+  contadas à parte (ADR-0033).
 - **Modo autônomo** (`mode="standalone"`, padrão): Criar/Salvar/Excluir gravam pelo `/api/rules` e emitem `saved`
   com o `batchId`, como hoje.
 - **Modo embutido** (`mode="embedded"`): sem Salvar e sem Excluir; emite `draftChange` com
   `{ rule, payeeOfTransaction, adopt, aboveRuleId }` a cada mudança válida e `null` enquanto inválido; na prévia,
-  oferece "Pôr acima" nas regras que continuam pegando e a escolha das escolhidas à mão que passam a seguir (o que a
-  sidebar faz hoje). Com `then="host"`, o ENTÃO não aparece (é de quem hospeda).
-- **Teclado**: Esc emite `cancel`; Ctrl+Enter salva (autônomo) ou emite `submit` (embutido); com `autofocus`, o
-  foco vai à primeira condição ao abrir.
+  oferece "Pôr acima" nas regras que continuam pegando e a escolha das escolhidas à mão que passam a seguir.
+- **Toque**: com `touch`, os controles (seletores, campos, ×, meios, itens do menu) têm alvo de 44px.
+- **Teclado**: Esc emite `cancel`; Ctrl+Enter (⌘+Enter no Mac) salva (autônomo) ou emite `submit` (embutido); com
+  `autofocus`, o foco vai à primeira condição ao abrir.
 
 Jornada: `tools/e2e/regra.e2e.mjs` verde.
 
 ### Decidido
 - O componente continua `app-rule-editor` (`RuleEditor`), e o modelo continua `rule-form.ts`: menos troca de nome,
   e é o que Regras e Aprendeu já usam.
-- Rótulos das condições: os do `app-rule-editor` de hoje; o que só a sidebar tinha entra com o rótulo dela.
+- Só condições em uso, com "+ Condição ▾" (não as oito sempre à vista, nem uma fileira de "+ X"): escolhido pelo
+  usuário no canvas, depois da crítica de design.
 - O "Pôr acima" e o `adopt` só no modo embutido: o `/api/rules` não os aceita (fora do escopo mudá-lo).
 - Regras e Aprendeu não mudam de contêiner (a linha expandida).
+- Desenho: artboards "Peça · Card de regra" e "Regras · a linha expande o card" do Cofre — App.
 
 ### Parar se
 - Um teste de comportamento de `correction.spec.ts` ou `rule-form.spec.ts` não couber no modelo único sem mudar o que
@@ -168,155 +180,156 @@ Jornada: `tools/e2e/regra.e2e.mjs` verde.
 - `cd front && npm test`, `npm run lint`, `npm run format:check`.
 - `cd back && mvn install` e `node tools/e2e/rodar.mjs` verdes.
 - `node tools/verificar.mjs`.
-- Prints da demonstração no PR (skill `comprovar-pr`): Regras com uma regra aberta e uma nova, e o Aprendeu com uma
-  regra aberta, no desktop (1440×900) e no celular (`--celular`).
+- Prints da demonstração no PR (skill `comprovar-pr`): Regras com uma regra aberta e uma nova, o menu "+ Condição"
+  aberto, e o Aprendeu com uma regra aberta, no desktop (1440×900) e no celular (`--celular`).
 
 ### Handoff
 
-## 4. A sidebar da transação embute o card
+## 4. Diálogo de regra e a revisão
 
 **Revisar:** não — o usuário revisa a entrega inteira no PR final, pelos prints de cada etapa (decidido no preparar).
 
 ### Objetivo
-Na sidebar da transação (aberta de Transações, Mês e Recorrentes), o "Lembrar: Sempre para" passa a mostrar o card no
-modo embutido no lugar do bloco QUANDO … ENTÃO … de hoje. A sidebar continua gravando a regra junto com a decisão da
-transação, num lote só.
+Um **diálogo de regra** hospeda o card no modo embutido e grava a correção da transação de onde a regra parte, com
+escopo de regra. Na revisão, "Criar regra" (a sugestão) e "Definir uma regra… R" passam a abri-lo, no lugar da
+sidebar da transação.
 
 ### Onde mexe
-- `front/src/app/transaction/transaction-drawer.ts`, `.html`, `.css`: o bloco `.rule` (QUANDO/ENTÃO) e a vista
-  `tab === 'preview'` ("Ver o que muda ›") saem; entra `<app-rule-editor mode="embedded" then="host">`, com a
-  semente da transação (abaixo), a prévia pelo `previewCorrection` e o rascunho que ele emite indo para a correção.
-  As sugestões da sidebar ("Criar regra") semeiam o card.
-- `front/src/app/transaction/correction.ts`: sai o que é de regra (`Draft` fica só com a decisão da transação:
-  nome, anotação, categoria, fora da rotina, modo); a semente (`startDraft`, `draftFromSuggestion`, a regra seguida)
-  passa a produzir um `RuleForm`.
-- `front/src/app/transaction/transaction-drawer.css`: no celular (`max-width: 760px`), a sidebar em tela cheia com
-  Salvar e Cancelar fixos embaixo (ADR-0038, item 4).
-- Specs: `transaction-drawer.spec.ts` e `correction.spec.ts` (o que sobra), com as afirmações de comportamento de
-  hoje; as de regra já foram para o `rule-form.spec.ts`/`rule-editor.spec.ts` na etapa 3.
-- `tools/e2e/transacoes.e2e.mjs` e `tools/e2e/mes.e2e.mjs`, se um seletor mudar.
-
-### Comportamentos
-- Semente: a transação que segue uma regra abre o card com a regra seguida, **todas** as condições dela à vista
-  (conta, documento e sentido inclusive); sem regra, as condições de hoje (favorecido desta, o valor e o dia
-  oferecidos, a descrição do banco), com `payeeOp: 'this'` quando o favorecido não é cadastrado.
-- O ENTÃO do card é o da sidebar: mudar a categoria ou o nome na sidebar muda a prévia.
-- Salvar com "Sempre para" manda uma correção só, com a regra do card, o `adopt` e o "pôr acima" pedidos na prévia;
-  o desfazer volta tudo.
-- "Só esta" não mostra o card.
-- Esc fecha a sidebar (com o seletor de categoria fechado), como hoje.
-- Jornadas `transacoes` e `mes` verdes; spec do celular (tela cheia) por classe ou media query no CSS conferida no
-  print.
-
-### Decidido
-- O card fica no lugar do bloco de hoje, dentro da aba "Transação": sem aba "Regra" nova.
-- A prévia é a do card (pelo `previewCorrection`), e a vista separada "Ver o que muda" sai.
-- O ENTÃO é da sidebar (`then="host"`): a categoria e o nome da transação são os da regra, como hoje.
-- O `TransactionDrawerStore.open` não muda nesta etapa (a revisão ainda o usa com sugestão até a etapa 5).
-
-### Parar se
-- O fluxo de "Sempre para" com só o favorecido (escopo `PAYEE`, que cria ou edita a regra do favorecido) não couber
-  no card sem mudar o que ele grava.
-- A tela cheia no celular pedir mexer no layout do app fora da sidebar.
-- Uma afirmação de comportamento da sidebar de hoje só passar mudando o que ela afirma.
-
-### Pronto quando
-- `cd front && npm test`, `npm run lint`, `npm run format:check`; `cd back && mvn install`; `node tools/e2e/rodar.mjs`.
-- `grep -n "kw\">QUANDO" front/src/app/transaction/transaction-drawer.html` não acha nada (o bloco duplicado saiu).
-- `node tools/verificar.mjs`.
-- Prints no PR: a sidebar com "Sempre para" numa transação que segue uma regra com conta ou sentido (as condições
-  aparecem) e numa sem regra, no desktop e no celular; GIF curto de mudar uma condição e ver a prévia mudar.
-
-### Handoff
-
-## 5. Revisão: sidebar só de regra
-
-**Revisar:** não — o usuário revisa a entrega inteira no PR final, pelos prints de cada etapa (decidido no preparar).
-
-### Objetivo
-Na revisão, "Criar regra" (a sugestão) e "Definir uma regra… R" abrem uma sidebar só de regra, à direita, por cima
-da coluna "O mês", com o card no modo embutido e o ENTÃO no card. Salvar grava a correção da transação da vez com
-escopo de regra (ADR-0038, itens 2 a 4).
-
-### Onde mexe
-- `front/src/app/review/rule-sidebar.ts`, `.html`, `.css` (novo, `app-rule-sidebar`): a casca da sidebar (a mesma
-  largura e animação da sidebar da transação, tela cheia no celular), o card com `mode="embedded"`, a prévia pelo
-  `previewCorrection` da transação da vez, Salvar (`correct` com `scope: 'RULE'`, `accountId`/`title`/`extraordinary`
-  do ENTÃO do card, a regra, `payeeOfTransaction`, `adopt`, `aboveRuleId`) e Cancelar.
-- `front/src/app/review/review-page.ts`, `.html`: `openSuggestion` e `defineRule` abrem a sidebar de regra; o `onKey`
-  ignora os atalhos com ela aberta; depois de salvar, o mesmo caminho de hoje depois da sidebar (recarregar a fila e
-  oferecer o desfazer); o foco volta ao "Definir uma regra…" ao fechar.
-- `front/src/app/transaction/transaction-drawer.ts` (`TransactionDrawerStore.open`): saem os parâmetros
-  `suggestion` e `asRule`, que só a revisão usava, e o que os lia na sidebar.
-- Specs: `review-page.spec.ts` e `rule-sidebar.spec.ts` (novo); `transaction-drawer.spec.ts` sem os casos de
-  `asRule`/sugestão vinda da revisão (os de comportamento passam para o `rule-sidebar.spec.ts`).
+- `front/src/app/rule/rule-dialog.ts`, `.html`, `.css` (novo, `app-rule-dialog`): título, a linha da transação de
+  origem (data, meio, favorecido, valor), a linha "Do banco" (descrição do banco e conta, dos fatos da transação), o
+  card com `mode="embedded"` e `autofocus`, a prévia pelo `previewCorrection` da transação, Salvar (`correct` com
+  `scope: 'RULE'`, `accountId`/`title`/`extraordinary` do ENTÃO do card, a regra, `payeeOfTransaction`, `adopt`,
+  `aboveRuleId`) e Cancelar. Um serviço (`RuleDialogStore`, no molde do `TransactionDrawerStore`) abre e fecha o
+  diálogo com a transação e a semente, e conta as gravações (`saved`).
+- `front/src/app/app.html`: o `<app-rule-dialog />` ao lado do `<app-transaction-drawer />`.
+- `front/src/app/review/review-page.ts`, `.html`: `openSuggestion` e `defineRule` abrem o diálogo; o `onKey` ignora os
+  atalhos com ele aberto; depois de salvar, o mesmo caminho de hoje depois da sidebar (recarregar a fila e oferecer o
+  desfazer), agora pelo `saved` do diálogo; ao fechar, o foco volta ao botão que o abriu.
+- `front/src/app/transaction/transaction-drawer.ts` (`TransactionDrawerStore.open`): saem os parâmetros `suggestion`
+  e `asRule`, que só a revisão usava, e o que os lia na sidebar.
+- Specs: `rule-dialog.spec.ts` (novo) e `review-page.spec.ts`; `transaction-drawer.spec.ts` sem os casos de
+  `asRule`/sugestão vinda da revisão (os de comportamento passam para o `rule-dialog.spec.ts`).
 - `tools/e2e/revisar.e2e.mjs`: um passo novo que abre a regra com R, muda uma condição e salva.
 
 ### Comportamentos
-- "Criar regra" abre a sidebar de regra com a semente da sugestão (condições, categoria e nome dela); "Definir uma
-  regra… R" abre com a semente da transação da vez (a da sidebar da transação na etapa 4) e a categoria do primeiro
-  palpite, se houver.
-- A sidebar não mostra nome, anotação nem a categoria da transação fora do ENTÃO do card.
+- "Criar regra" abre o diálogo com a semente da sugestão (condições, categoria e nome dela); "Definir uma regra… R"
+  abre com a semente da transação da vez (favorecido desta, valor e meio dela; a categoria do primeiro palpite, se
+  houver).
+- O diálogo mostra a transação de origem e o que veio do banco (descrição e conta).
 - Salvar manda uma correção só; a transação da vez sai da fila se a regra a classifica; Z desfaz.
-- Teclado: R abre com o foco na primeira condição; com ela aberta, nenhum atalho da fila responde; Esc fecha sem
-  salvar e o foco volta ao "Definir uma regra…"; Ctrl+Enter salva.
-- Celular (390×844): a sidebar ocupa a tela, com Salvar e Cancelar fixos embaixo.
+- Teclado: R abre com o foco na primeira condição; com ele aberto, nenhum atalho da fila responde; o foco fica no
+  diálogo; Esc fecha sem salvar e o foco volta ao botão de origem; Ctrl+Enter salva.
+- Celular (390×844): o diálogo ocupa a tela, com Salvar e Cancelar fixos embaixo, o card com `touch` e o ‹ voltando
+  para a origem.
 - Jornadas `revisar` (com o passo novo) e `acessibilidade` verdes.
 
 ### Decidido
-- Sempre escopo `RULE` na sidebar de regra, também para a sugestão de favorecido (que hoje vem como `PAYEE`): a
-  semente é "favorecido desta → conta", e a correção de regra edita a regra seguida quando há uma.
-- Sidebar própria (`app-rule-sidebar`) e não a sidebar da transação num modo "só regra": a da transação carrega e
-  decide a transação, e esta só hospeda o card.
-- O "Criar regra" da sugestão deixa de abrir a sidebar da transação.
+- Diálogo (modal, centralizado, até 600px, com véu) e não sidebar: escolhido pelo usuário no canvas.
+- Sempre escopo `RULE`, também para a sugestão de favorecido (que hoje vem como `PAYEE`): a semente é "favorecido
+  desta → conta", e a correção de regra edita a regra seguida quando há uma.
+- O diálogo é um componente só, aberto de qualquer tela por serviço; a etapa 5 o reaproveita na sidebar.
+- Desenho: artboards "Peça · Diálogo de regra", "Revisar · Definir uma regra (R) e Criar regra" e "Celular · Diálogo
+  de regra (tela cheia)" do Cofre — App.
 
 ### Parar se
 - Gravar com escopo `RULE` a sugestão de favorecido gravar outra coisa que o `PAYEE` gravaria (por exemplo, uma regra
   a mais em vez de editar a do favorecido).
-- O desfazer da revisão não alcançar o lote da sidebar de regra sem mudar o back.
-- A sidebar de regra cobrir o card da vez em alguma largura de desktop (≥ 1024px).
+- O desfazer da revisão não alcançar o lote do diálogo sem mudar o back.
+- Os fatos da transação ("Do banco") não estarem no que o front já carrega para a revisão.
 
 ### Pronto quando
 - `cd front && npm test`, `npm run lint`, `npm run format:check`; `cd back && mvn install`; `node tools/e2e/rodar.mjs`.
 - `grep -rn "asRule" front/src/app` não acha nada.
 - `node tools/verificar.mjs`.
-- Prints no PR: a revisão com a sidebar de regra aberta pela sugestão e pelo R, no desktop e no celular; GIF do R →
-  mudar uma condição → Ctrl+Enter → a fila andar.
+- Prints no PR: a revisão com o diálogo aberto pela sugestão e pelo R, no desktop e no celular; GIF do R → "+ Condição"
+  → Ctrl+Enter → a fila andar.
 
 ### Handoff
 
-## 6. Artifacts "Cofre — App" e "Cofre — Fundamentos"
+## 5. A sidebar da transação sem "Sempre para"
 
-**Revisar:** não — os artifacts registram o que as etapas 3 a 5 fizeram; o PR final traz os links.
+**Revisar:** não — o usuário revisa a entrega inteira no PR final, pelos prints de cada etapa (decidido no preparar).
 
 ### Objetivo
-O protótipo e as diretrizes passam a mostrar o card de regra como ficou: os três contêineres, a sidebar de regra da
-revisão, o teclado e o celular.
+A sidebar da transação (Transações, Mês, Recorrentes) passa a decidir só a transação: saem o "Lembrar: Só esta |
+Sempre para" e o bloco QUANDO … ENTÃO …. No lugar, uma linha "Regra" diz qual regra a transação segue, com "Editar a
+regra… R" ou "Criar regra…", que abre o diálogo de regra por cima da sidebar.
 
 ### Onde mexe
-- Artifact "Cofre — App" (`https://claude.ai/artifact/A1odyeBjAopdfj54MLrqWz`): as telas Revisar (sidebar de regra),
-  a sidebar da transação ("Sempre para" com o card) e Regras, pelo que está na entrega (os prints das etapas 3 a 5
-  são a referência).
-- Artifact "Cofre — Fundamentos" (`https://claude.ai/artifact/EEiGTdQvBY7BVtUiPzq3x6`): o componente de regra (os
-  modos, onde abre, o teclado R/Esc/Ctrl+Enter, o celular).
-- `docs/adr/0027-navegacao-historia-e-vocabulario.md`: uma linha no item 6 (o protótipo como referência) apontando
-  para o ADR-0038, se o vocabulário mudou.
+- `front/src/app/transaction/transaction-drawer.ts`, `.html`, `.css`: saem o segmentado "Lembrar", o bloco `.rule`
+  (QUANDO/ENTÃO), a vista `tab === 'preview'` ("Ver o que muda ›") e o que só eles usavam; entra a linha "Regra" (a
+  frase da regra seguida, pelo `describeCondition` do `rule-form.ts`, ou "Nenhuma regra decide esta transação") com o
+  botão que abre o `RuleDialogStore`. As sugestões da sidebar ("Criar regra") também abrem o diálogo. R abre o
+  diálogo quando o foco não está num campo.
+- `front/src/app/transaction/correction.ts`: sai o que é de regra (`Draft` fica só com a decisão da transação: nome,
+  anotação, categoria, fora da rotina); `planSave` grava sempre "só esta"; a semente da regra seguida passa a produzir
+  um `RuleForm` para o diálogo. Se o arquivo ficar só com a decisão da transação, ele fica com esse nome.
+- Specs: `transaction-drawer.spec.ts` e `correction.spec.ts` (o que sobra), com as afirmações de comportamento de
+  hoje que continuam valendo; as de regra já foram para o `rule-form.spec.ts`/`rule-editor.spec.ts`/`rule-dialog.spec.ts`.
+- `tools/e2e/transacoes.e2e.mjs` e `tools/e2e/mes.e2e.mjs`, se um seletor mudar.
+
+### Comportamentos
+- Mudar categoria, nome ou anotação na sidebar e salvar vale só para esta transação; se ela seguia uma regra, deixa de
+  segui-la (o "Só esta" de hoje), e a dica diz isso.
+- A linha "Regra" mostra a frase da regra seguida; "Editar a regra…" abre o diálogo com ela (todas as condições, conta,
+  documento e sentido inclusive); sem regra, "Criar regra…" abre o diálogo com a semente da transação.
+- O diálogo abre por cima da sidebar, que continua aberta; fechar ou salvar volta o foco para a sidebar, que recarrega
+  a transação depois de salvar.
+- Com alteração não salva na sidebar, abrir o diálogo pede para salvar ou descartar antes.
+- Jornadas `transacoes` e `mes` verdes.
+
+### Decidido
+- Sem "Sempre para" na sidebar: a regra nasce da sugestão, do "Sempre para" da revisão, da tela de Regras e do
+  diálogo; na sidebar, ela inflava a tela (usuário).
+- O diálogo abre **por cima** da sidebar, que a #327 torna um painel não modal: um modal sobre um painel, não dois
+  modais empilhados.
+- Desenho: artboards "Transação aberta (painel, #295 e issue da sidebar)" e "Celular · Transação aberta" do Cofre —
+  App.
+
+### Parar se
+- A #327 não estiver na `main` (a sidebar ainda é modal: o diálogo por cima empilharia dois modais).
+- Algum fluxo de hoje só existir pelo "Sempre para" da sidebar (por exemplo, editar a regra do favorecido de uma
+  transação que não está na revisão) e não couber no diálogo.
+
+### Pronto quando
+- `cd front && npm test`, `npm run lint`, `npm run format:check`; `cd back && mvn install`; `node tools/e2e/rodar.mjs`.
+- `grep -n 'kw">QUANDO\|Sempre para' front/src/app/transaction/transaction-drawer.html` não acha nada.
+- `node tools/verificar.mjs`.
+- Prints no PR: a sidebar com a linha "Regra" numa transação que segue uma regra e numa sem regra, e o diálogo aberto
+  por cima dela, no desktop e no celular.
+
+### Handoff
+
+## 6. Artifact "Cofre — Fundamentos"
+
+**Revisar:** não — o Cofre — App já foi atualizado no preparar; o Fundamentos registra as peças, e o PR final traz o
+link.
+
+### Objetivo
+O Fundamentos (o design system) passa a ter o card de regra e o diálogo de regra como componentes, com os modos, o
+teclado e o celular, a partir do Cofre — App e do que as etapas 3 a 5 fizeram.
+
+### Onde mexe
+- Artifact "Cofre — Fundamentos" (`https://claude.ai/artifact/EEiGTdQvBY7BVtUiPzq3x6`): os componentes "Card de regra"
+  (modos, condições em uso com "+ Condição", frase, prévia, toque) e "Diálogo de regra" (quando usar: tarefa curta e
+  focada sobre uma tela ou painel; teclado; tela cheia no celular).
+- Artifact "Cofre — App": só se uma etapa tiver mudado algo do desenho (o Handoff diz o quê).
 - Este plano: o Handoff com o que mudou em cada artifact.
 
 ### Comportamentos
-- Cada artifact é lido (`Artifact`, `action: read`) antes de publicar, e publicado no mesmo URL (sem artifact novo).
-- O texto do Fundamentos usa o vocabulário do ADR-0027.
+- Cada artifact é lido (`Artifact`, `action: read`) antes de publicar, e publicado no mesmo URL.
+- O texto do Fundamentos usa o vocabulário do ADR-0027 e cita o ADR-0038.
 
 ### Decidido
-- O artifact segue o código, não o contrário: diferença entre o protótipo e o que ficou muda o protótipo.
+- O princípio dos painéis entra no Fundamentos: painel para olhar e corrigir itens de uma lista; diálogo para tarefa
+  curta que cria ou edita algo derivado; página para destino próprio.
 
 ### Parar se
 - A sessão não conseguir ler ou publicar os artifacts (sem a ferramenta, ou sem permissão): registrar no Handoff e
   parar; o usuário atualiza à mão.
-- O protótipo tiver telas que contradizem o ADR-0038 fora do que este plano mudou.
 
 ### Pronto quando
-- Os dois artifacts publicados nos mesmos URLs, com o card de regra; os links e um resumo do que mudou no Handoff.
+- O Fundamentos publicado no mesmo URL, com os dois componentes; o link e um resumo no Handoff.
 - `node tools/verificar.mjs`.
 
 ### Handoff

@@ -788,8 +788,8 @@ prancheta.
   tem destino, `diferencas` quando não.
 - `tools/comprovar-pr.mjs` e a skill `comprovar-pr`: um jeito de obter a imagem da prancheta numa sessão
   autônoma.
-- Provado na primeira etapa de tela da próxima issue de tela que tenha prancheta. A #295 seguiu sem ele: o desenho
-  do card de regra nasceu no preparar dela, sem prancheta, e as etapas de tela andam com prints no PR
+- Provado na primeira etapa de tela de uma issue posterior. A #295 seguiu sem ele: a prancheta do card de regra
+  nasceu no preparar dela, e as etapas de tela citam os artboards no "Decidido" e comprovam com prints no PR
   ([ADR-0038](../adr/0038-card-de-regra.md)).
 
 ### Comportamentos
