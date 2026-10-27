@@ -76,6 +76,11 @@ class UndoPropertyTest {
 	@BeforeContainer
 	static void start() throws Exception {
 		context = PropertyContext.start();
+		seed();
+	}
+
+	/** As contas acompanhadas e as categorias do contexto atual. */
+	private static void seed() {
 		CreateAccountUseCase create = context.bean(CreateAccountUseCase.class);
 		tracked = List.of(account(create, "Corrente", AccountType.CHECKING, null),
 				account(create, "Poupança", AccountType.SAVINGS, null));
@@ -93,36 +98,75 @@ class UndoPropertyTest {
 	void undoingABatchGoesBackToTheStateBeforeAndRedoingToTheStateAfter(
 			@ForAll("commands") List<Command> commands) {
 		for (Command command : commands) {
-			List<Transaction> before = all();
-			List<ReviewMark> marksBefore = marks();
-			List<Rule> rulesBefore = rules();
-			Optional<Long> batch = run(command, before);
-			Statistics.label("comandos aceitos").collect(command.kind(), batch.isPresent());
-			if (batch.isEmpty()) {
-				assertThat(all()).isEqualTo(before);
-				assertThat(marks()).isEqualTo(marksBefore);
-				continue;
-			}
-			List<Transaction> after = all();
-			List<ReviewMark> marksAfter = marks();
-			List<Rule> rulesAfter = rules();
-			UndoBatchUseCase undo = context.bean(UndoBatchUseCase.class);
-
-			long undoBatch = undo.execute(batch.get());
-			assertThat(all()).as("desfazer %s", command).isEqualTo(before);
-			assertThat(rules()).as("desfazer %s (regras)", command).isEqualTo(rulesBefore);
-			assertThat(marks()).as("desfazer %s (marcas de revisão)", command).isEqualTo(marksBefore);
-
-			undo.execute(undoBatch);
-			assertThat(all()).as("refazer %s", command).isEqualTo(after);
-			assertThat(rules()).as("refazer %s (regras)", command).isEqualTo(rulesAfter);
-			assertThat(marks()).as("refazer %s (marcas de revisão)", command).isEqualTo(marksAfter);
+			Statistics.label("comandos aceitos").collect(command.kind(), undoAndRedo(command));
 		}
-		Statistics.label("comandos aceitos").coverage(coverage -> {
-			for (Kind kind : Kind.values()) {
-				coverage.check(kind, true).count(count -> count > 0);
+	}
+
+	/**
+	 * Todo tipo de comando é aceito e desfeito, num roteiro de um comando de cada tipo sobre um contexto
+	 * limpo. Os comandos aleatórios da propriedade só são aceitos quando o estado ajuda (uma pendente para
+	 * decidir, um par que se anula para juntar), então exigir que a semente sorteie cada tipo aceito
+	 * reprovava de vez em quando (#311); aqui a cobertura não depende da semente.
+	 */
+	@Example
+	void everyKindOfCommandIsAcceptedAndUndone() throws Exception {
+		PropertyContext outer = context;
+		List<Long> outerTracked = tracked;
+		List<Long> outerCategories = categories;
+		context = PropertyContext.start();
+		try {
+			seed();
+			List<Command> script = List.of(new Command(Kind.RECORD, 0, 0, -10_000),
+					new Command(Kind.MIRROR, 0, 0, 1), new Command(Kind.JOIN, 0, 0, 1),
+					new Command(Kind.SEPARATE, 0, 0, 1), new Command(Kind.REVIEW, 0, 1, 1),
+					new Command(Kind.REVIEW_EDIT, 0, 0, -1), new Command(Kind.CLASSIFY, 1, 1, 1),
+					new Command(Kind.SPLIT, 0, 1, 1), new Command(Kind.EDIT, 0, 2, 1),
+					new Command(Kind.RULE, 0, 0, -5_000), new Command(Kind.RULE_EDIT, 0, 1, -5_000),
+					new Command(Kind.RULE_DELETE, 0, 0, 1), new Command(Kind.RECORD, 0, 1, -20_000),
+					new Command(Kind.PAYEE, 0, 0, 1));
+			assertThat(script).extracting(Command::kind).containsAll(List.of(Kind.values()));
+			for (Command command : script) {
+				assertThat(undoAndRedo(command)).as("comando aceito: %s", command).isTrue();
 			}
-		});
+		}
+		finally {
+			PropertyContext scripted = context;
+			context = outer;
+			tracked = outerTracked;
+			categories = outerCategories;
+			scripted.close();
+		}
+	}
+
+	/**
+	 * Roda o comando e confere o desfazer e o refazer do lote dele; devolve se o comando foi aceito (um
+	 * recusado ou sem efeito deixa transações e marcas como estavam).
+	 */
+	private static boolean undoAndRedo(Command command) {
+		List<Transaction> before = all();
+		List<ReviewMark> marksBefore = marks();
+		List<Rule> rulesBefore = rules();
+		Optional<Long> batch = run(command, before);
+		if (batch.isEmpty()) {
+			assertThat(all()).isEqualTo(before);
+			assertThat(marks()).isEqualTo(marksBefore);
+			return false;
+		}
+		List<Transaction> after = all();
+		List<ReviewMark> marksAfter = marks();
+		List<Rule> rulesAfter = rules();
+		UndoBatchUseCase undo = context.bean(UndoBatchUseCase.class);
+
+		long undoBatch = undo.execute(batch.get());
+		assertThat(all()).as("desfazer %s", command).isEqualTo(before);
+		assertThat(rules()).as("desfazer %s (regras)", command).isEqualTo(rulesBefore);
+		assertThat(marks()).as("desfazer %s (marcas de revisão)", command).isEqualTo(marksBefore);
+
+		undo.execute(undoBatch);
+		assertThat(all()).as("refazer %s", command).isEqualTo(after);
+		assertThat(rules()).as("refazer %s (regras)", command).isEqualTo(rulesAfter);
+		assertThat(marks()).as("refazer %s (marcas de revisão)", command).isEqualTo(marksAfter);
+		return true;
 	}
 
 	/** Repetir o mesmo "Sempre para" não muda nada: nem as transações, nem as regras (ADR-0036). */
