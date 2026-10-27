@@ -582,7 +582,7 @@ do PC ligado), e sempre com o `tools/piloto.mjs` da `main`. O fluxo e os marcado
 |---|---|
 | `workflow_run` do CI, ou um comentário com `<!-- conferir-… -->` num PR | **Portão**: se o PR é da etapa da vez, com base `entrega/*`, CI verde no SHA atual, parecer `aprovado` para esse SHA, desenho com destino (etapa de tela) e `Revisar: não`, faz o squash na entrega, marca o `[x]` e dispara a próxima sessão (ou abre o PR final, se era a última). Tudo no mesmo job, porque o que o `GITHUB_TOKEN` faz não dispara outros workflows |
 | `pull_request` fechado e mergeado, base `entrega/**` | O merge do usuário numa etapa `Revisar: sim`: marca o `[x]` e dispara a próxima ou abre o PR final |
-| `schedule` (de hora em hora, no minuto 17), `push` na `main` em `docs/plan/**`, issue posta no milestone **Piloto** | **Vigia**: dispara a issue do Piloto em que nada anda (sem PR e sem reserva válida de 6 horas), retoma o PR de etapa parado há mais de 2 horas por motivo da sessão (CI vermelho, parecer reprovado ou ausente, conflito) e passa todo PR de etapa aberto pelo portão (cobre um evento perdido na fila). Issue grande cujo plano não está na `main` não dispara |
+| `schedule` (de hora em hora, no minuto 17), `push` na `main` em `docs/plan/**`, issue posta no milestone **Piloto** | **Vigia**: dispara a issue do Piloto em que nada anda (sem PR e sem reserva válida de 6 horas), retoma o PR de etapa parado há mais de 2 horas por motivo da sessão (CI vermelho, parecer reprovado ou ausente, conflito) e passa todo PR de etapa aberto pelo portão (cobre um evento perdido na fila). Issue grande cujo plano não está na `main` não dispara; issue com o contrato incompleto sai do milestone com um aviso (veja "O contrato da issue") |
 | `workflow_dispatch` | Com o número de uma issue aberta, dispara a sessão dela direto (para testar o gatilho); sem número, roda o vigia |
 
 **Segredos do repositório** (Settings → Secrets and variables → Actions → Secrets; criados na etapa 6 da #299):
@@ -610,8 +610,19 @@ marcada e segue.
 
 **Disparar à mão.** Actions → Piloto → Run workflow, com o número da issue. A resposta do gatilho (a URL da sessão)
 aparece no log (`Disparada a sessão da #N: https://claude.ai/code/…`); a sessão reserva a issue cerca de um minuto
-depois. O vigia e a skill `etapa` só acham a etapa da vez no checklist `## Etapas` (ao menos um item sem `[x]`): numa
-issue sem ele o disparo à mão abre a sessão, mas ela encerra sem reservar nada (#308).
+depois. O disparo à mão não valida o contrato da issue (é para testar o gatilho): numa issue sem `## Etapas` a sessão
+abre, mas encerra sem reservar nada.
+
+**O contrato da issue.** Antes de disparar, o vigia confere cada issue do milestone (`contratoDaIssue` em
+`tools/piloto.mjs`): `## Etapas` com ao menos um item (com tudo em `[x]` a issue é uma entrega esperando o PR final),
+`## Pronto quando` com texto (placeholder de formulário e comentário HTML não contam), `## Em aberto` vazio ou começando
+por "Nada", "Nenhum(a)" ou "Sem pendências", e exatamente um rótulo de tipo entre `bug`, `melhoria` e `manutenção` (a
+`ideia` não entra no Piloto). A que falhar não é disparada: ganha um comentário (`<!-- piloto:invalida -->`) com o que
+falta, sai do milestone (nessa ordem: se a saída falhar, o aviso não se perde) e o job fica vermelho com um `::error::`
+apontando a issue. Corrigir o corpo e devolvê-la ao milestone dispara o vigia de novo. A issue sem checklist é recusada
+na hora; as demais só são conferidas quando vão ser disparadas (sem PR e sem reserva válida), para que editar o corpo
+de uma issue já em andamento não a tire do caminho. O que a máquina não confere continua por instrução: comentário que
+reabre o "Em aberto", "Em aberto" com texto livre que começa por "Nada", e não tocar `deploy/` nem `installer/`.
 
 **Ler o log.** Cada passo diz o que decidiu: `PR #N: sem merge (motivo)` mostra o primeiro portão que falhou;
 `Vigia: #N: …` o motivo de um disparo. Um PR que "não anda" costuma ter o motivo ali. O erro de uma chamada ao GitHub ou

@@ -48,6 +48,8 @@ comentários** (`…/issues/<N>/comments?per_page=100`): um comentário pode mud
 está ali.
 
 A **etapa da vez, k**, é o primeiro item sem `[x]` do checklist `## Etapas` do corpo (de 1). Sem etapa pendente, encerre.
+O vigia já recusa a issue sem contrato válido (`docs/operacao.md`, "O contrato da issue"), mas o disparo à mão não passa
+por ele: numa issue sem `## Etapas`, comente o que falta e encerre (quem tira do milestone é o vigia).
 
 ## 2. A trava
 

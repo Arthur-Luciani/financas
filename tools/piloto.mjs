@@ -53,6 +53,37 @@ export function marcarEtapa(corpo, k) {
   return linhas.join('\n');
 }
 
+// ---------- o contrato da issue ----------
+
+const TIPOS_DA_ISSUE = ['bug', 'melhoria', 'manutenção', 'ideia'];
+
+/** O texto da seção `## nome` do corpo (até o próximo `##`); null se a seção não existe. */
+function secaoDoCorpo(corpo, nome) {
+  const linhas = corpo.split('\n');
+  const inicio = linhas.findIndex((l) => new RegExp(`^##\\s+${nome}\\s*$`).test(l));
+  if (inicio < 0) return null;
+  const fim = linhas.findIndex((l, i) => i > inicio && /^##(?!#)\s/.test(l));
+  return linhas.slice(inicio + 1, fim < 0 ? undefined : fim).join('\n');
+}
+
+/**
+ * O que o vigia exige de uma issue do milestone antes de disparar (processo.md, item 3): só o que se confere por
+ * máquina. `rotulos` são os nomes dos rótulos. Devolve as faltas, uma por problema, para o comentário na issue.
+ * Qualquer estado de item conta no checklist: com tudo em [x] a issue é uma entrega esperando o PR final.
+ */
+export function contratoDaIssue({ corpo, rotulos }) {
+  const faltas = [];
+  if (!itensDasEtapas(corpo ?? '').itens.length) faltas.push('`## Etapas` com ao menos um item do checklist (`- [ ] …`)');
+  const pronto = (secaoDoCorpo(corpo ?? '', 'Pronto quando') ?? '').replace(/<!--[\s\S]*?-->|_No response_/g, '').trim();
+  if (!pronto) faltas.push('`## Pronto quando` com o critério verificável');
+  const emAberto = secaoDoCorpo(corpo ?? '', 'Em aberto')?.trim();
+  if (emAberto && !/^(nada|nenhum[a]?|sem pend[eê]ncias?|[—–-]+$)/i.test(emAberto)) faltas.push('`## Em aberto` sem decisão pendente (vazio ou "Nada")');
+  const tipos = (rotulos ?? []).filter((r) => TIPOS_DA_ISSUE.includes(r));
+  if (tipos.includes('ideia')) faltas.push('a `ideia` não entra no Piloto: ela termina numa decisão, não numa implementação');
+  else if (tipos.length !== 1) faltas.push('exatamente um rótulo de tipo (`bug`, `melhoria` ou `manutenção`)');
+  return { valido: faltas.length === 0, faltas };
+}
+
 // ---------- o plano ----------
 
 /** O plano de contrato (raiz de docs/plan/) cuja linha `Issue:` cita #n; null sem plano (issue de uma etapa). */
@@ -158,7 +189,7 @@ export function vigia({ issues, prs, agora, arquivosDaMain }) {
       continue;
     }
     if (reservaValida(issue.comentarios ?? [], k, agora)) continue;
-    disparar.push({ issue: issue.numero, motivo: `nada anda na etapa ${k} (sem PR e sem reserva válida)` });
+    disparar.push({ issue: issue.numero, motivo: `nada anda na etapa ${k} (sem PR e sem reserva válida)`, semPr: true });
   }
   return { mergear, disparar };
 }
@@ -385,6 +416,27 @@ async function recuperarMerges(ctx, issues) {
   return tratadas;
 }
 
+/**
+ * Issue do milestone sem contrato válido: sai do milestone (é o que impede repetir o aviso a cada hora; voltar a ele
+ * dispara o vigia de novo), recebe o comentário com o que falta, e o job falha apontando a issue.
+ */
+async function recusar(ctx, numero, faltas) {
+  const corpo = [
+    '<!-- piloto:invalida -->',
+    `Esta issue entrou no milestone **${MILESTONE}**, mas o contrato dela não está completo: o Piloto não a disparou e a tirou do milestone (ADR-0037, \`docs/operacao.md\`, "O Piloto"). Falta:`,
+    '',
+    ...faltas.map((f) => `- ${f}`),
+    '',
+    'Corrija o corpo (formato em `docs/plan/processo.md`, item 3) e devolva a issue ao milestone: isso dispara o vigia de novo.',
+  ].join('\n');
+  // O aviso primeiro: se a saída do milestone falhar, a próxima rodada tenta de novo; o contrário perderia a explicação.
+  await ctx.gh.post(`/issues/${numero}/comments`, { body: corpo });
+  await ctx.gh.patch(`/issues/${numero}`, { milestone: null });
+  const erro = `a issue saiu do milestone ${MILESTONE} por contrato inválido: falta ${faltas.join('; ')}`;
+  ctx.erros.push(`#${numero}: ${erro}`);
+  ctx.log(`::error::#${numero}: ${erro}`);
+}
+
 async function rodarVigia(ctx, issueManual) {
   if (issueManual) {
     const issue = await ctx.gh.get(`/issues/${issueManual}`);
@@ -395,16 +447,24 @@ async function rodarVigia(ctx, issueManual) {
   const marco = (await ctx.gh.get('/milestones?state=open')).find((m) => m.title === MILESTONE);
   if (!marco) { ctx.log(`Sem milestone ${MILESTONE} aberto.`); return; }
   const abertas = (await ctx.gh.lista(`/issues?milestone=${marco.number}&state=open`)).filter((i) => !i.pull_request);
-  const todas = await Promise.all(abertas.map(async (i) => ({
-    numero: i.number, corpo: i.body ?? '', comentarios: await ctx.gh.lista(`/issues/${i.number}/comments`),
+  const lidas = await Promise.all(abertas.map(async (i) => ({
+    numero: i.number, corpo: i.body ?? '', rotulos: (i.labels ?? []).map((l) => l.name ?? l),
+    comentarios: await ctx.gh.lista(`/issues/${i.number}/comments`),
   })));
+  // Sem checklist não há etapa nem PR de entrega em andamento: o contrato é conferido já. As demais só são conferidas
+  // quando estão para ser disparadas (abaixo): editar o corpo de uma issue com PR ou reserva não a tira do caminho.
+  const semChecklist = lidas.filter((i) => !itensDasEtapas(i.corpo).itens.length);
+  for (const i of semChecklist) await isolar(ctx, `#${i.numero}`, () => recusar(ctx, i.numero, contratoDaIssue(i).faltas));
+  const todas = lidas.filter((i) => !semChecklist.includes(i));
   const recuperadas = await recuperarMerges(ctx, todas);
   const issues = todas.filter((i) => !recuperadas.has(i.numero));
   const comMarcador = (await ctx.gh.lista('/pulls?state=open')).filter((p) => etapaDoPr(p.body));
   const prs = await Promise.all(comMarcador.map((p) => avaliarPr(ctx, p.number)));
   const { mergear, disparar: aDisparar } = vigia({ issues, prs, agora: ctx.agora, arquivosDaMain: await ctx.planos() });
   for (const numero of mergear) await isolar(ctx, `PR #${numero}`, () => mergearSePassar(ctx, prs.find((p) => p.numero === numero)));
-  for (const { issue, motivo } of aDisparar) {
+  for (const { issue, motivo, semPr } of aDisparar) {
+    const contrato = semPr ? contratoDaIssue(todas.find((i) => i.numero === issue)) : { valido: true };
+    if (!contrato.valido) { await isolar(ctx, `#${issue}`, () => recusar(ctx, issue, contrato.faltas)); continue; }
     ctx.log(`Vigia: #${issue}: ${motivo}.`);
     await isolar(ctx, `#${issue}`, () => disparar(ctx, issue));
   }

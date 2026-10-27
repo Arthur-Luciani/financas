@@ -2,9 +2,28 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import {
-  corpoDoPrFinal, depoisDoMerge, etapaDaVez, executar, handoffsDoPlano, marcarEtapa, nomeDaEntrega, planoDaIssue, portao,
-  textoDoDisparo, tipoDaMaioria, vigia, deConfianca,
+  contratoDaIssue, corpoDoPrFinal, depoisDoMerge, etapaDaVez, executar, handoffsDoPlano, marcarEtapa, nomeDaEntrega, planoDaIssue,
+  portao, textoDoDisparo, tipoDaMaioria, vigia, deConfianca,
 } from './piloto.mjs';
+
+/** O contrato mínimo de uma issue do Piloto (processo.md, item 3): o que o vigia exige antes de disparar. */
+const VALIDO = `## Problema
+
+algo que dói
+
+## Em aberto
+
+Nada.
+
+## Pronto quando
+
+- o teste afirma o comportamento
+
+## Etapas
+
+- [ ] uma
+`;
+const TIPO = ['manutenção'];
 
 const CORPO = `## Problema
 
@@ -224,6 +243,68 @@ describe('depoisDoMerge', () => {
   });
 });
 
+describe('contratoDaIssue', () => {
+  const confere = (corpo, rotulos = TIPO) => contratoDaIssue({ corpo, rotulos });
+  const semSecao = (nome) => VALIDO.replace(new RegExp(`## ${nome}\\n[\\s\\S]*?(?=\\n## |$)`), '');
+
+  test('o contrato completo é válido', () => {
+    assert.deepEqual(confere(VALIDO), { valido: true, faltas: [] });
+  });
+
+  test('issue com todas as etapas em [x] continua válida: é uma entrega esperando o PR final', () => {
+    assert.equal(confere(VALIDO.replace('- [ ] uma', '- [x] uma')).valido, true);
+  });
+
+  test('sem "## Etapas" ou com o checklist vazio, falta o checklist', () => {
+    assert.match(confere(semSecao('Etapas')).faltas.join('\n'), /Etapas/);
+    assert.match(confere(VALIDO.replace('- [ ] uma\n', '')).faltas.join('\n'), /Etapas/);
+  });
+
+  test('sem "## Pronto quando", ou com a seção vazia, falta o critério de pronto', () => {
+    assert.match(confere(semSecao('Pronto quando')).faltas.join('\n'), /Pronto quando/);
+    assert.match(confere(VALIDO.replace('- o teste afirma o comportamento\n', '\n')).faltas.join('\n'), /Pronto quando/);
+  });
+
+  test('"Em aberto" com item pendente reprova; vazio, ausente e "Nada" passam', () => {
+    assert.match(confere(VALIDO.replace('Nada.', '- Qual das duas?')).faltas.join('\n'), /Em aberto/);
+    assert.equal(confere(VALIDO.replace('Nada.', 'nada, decidido em 2026-10-27')).valido, true);
+    assert.equal(confere(VALIDO.replace('Nada.', '')).valido, true);
+    assert.equal(confere(semSecao('Em aberto')).valido, true);
+  });
+
+  test('exatamente um rótulo de tipo; outros rótulos não contam', () => {
+    assert.match(confere(VALIDO, []).faltas.join('\n'), /rótulo de tipo/);
+    assert.match(confere(VALIDO, ['bug', 'melhoria']).faltas.join('\n'), /rótulo de tipo/);
+    assert.match(confere(VALIDO.replace('## Etapas', '## etapas')).faltas.join('\n'), /Etapas/);
+    assert.equal(confere(VALIDO, ['bug']).valido, true);
+    assert.equal(confere(VALIDO, ['melhoria', 'autorelease: pending']).valido, true);
+  });
+
+  test('"ideia" não entra no Piloto, sozinha ou com outro tipo', () => {
+    const r = confere(VALIDO, ['ideia']);
+    assert.equal(r.valido, false);
+    assert.match(r.faltas.join('\n'), /ideia/);
+    assert.match(confere(VALIDO, ['ideia', 'melhoria']).faltas.join('\n'), /ideia/);
+  });
+
+  test('"Pronto quando" só com o placeholder do formulário ou um comentário HTML não conta', () => {
+    assert.match(confere(VALIDO.replace('- o teste afirma o comportamento', '_No response_')).faltas.join('\n'), /Pronto quando/);
+    assert.match(confere(VALIDO.replace('- o teste afirma o comportamento', '<!-- descreva -->')).faltas.join('\n'), /Pronto quando/);
+  });
+
+  test('"Em aberto" aceita as formas de dizer que não há nada', () => {
+    for (const texto of ['Nenhuma.', 'Nada. Decidido em 2026-10-27.', 'Sem pendências.', '—']) {
+      assert.equal(confere(VALIDO.replace('Nada.', texto)).valido, true, texto);
+    }
+  });
+
+  test('as faltas se acumulam, uma por problema', () => {
+    const r = confere('texto solto', []);
+    assert.equal(r.valido, false);
+    assert.equal(r.faltas.length, 3);
+  });
+});
+
 describe('vigia', () => {
   const agora = new Date('2026-10-27T12:00:00Z');
   const horas = (h) => new Date(agora.getTime() - h * 3600_000).toISOString();
@@ -240,6 +321,10 @@ describe('vigia', () => {
     assert.equal(r.disparar.length, 1);
     assert.equal(r.disparar[0].issue, 299);
     assert.ok(r.disparar[0].motivo);
+  });
+
+  test('só o disparo de "nada anda" leva semPr: é nele que o contrato da issue é conferido', () => {
+    assert.equal(roda().disparar[0].semPr, true);
   });
 
   test('reserva da etapa da vez com menos de 6 horas segura o disparo', () => {
@@ -330,7 +415,7 @@ describe('PR final', () => {
 function githubDeMentira(estado = {}) {
   const escritas = [];
   const dados = {
-    issue: { number: 299, title: 'Trabalho grande anda sozinho', state: 'open', body: '## Etapas\n\n- [x] a\n- [ ] b\n- [ ] c\n', milestone: { title: 'Piloto' } },
+    issue: { number: 299, title: 'Trabalho grande anda sozinho', state: 'open', body: VALIDO.replace('- [ ] uma\n', '- [x] a\n- [ ] b\n- [ ] c\n'), labels: [{ name: 'manutenção' }], milestone: { title: 'Piloto' } },
     comentarios: [aprovado()],
     pr: pr({ body: 'Refs #299\n\n<!-- piloto:etapa 2 -->' }),
     ci: verde,
@@ -343,12 +428,14 @@ function githubDeMentira(estado = {}) {
     const caminho = new URL(url).pathname.replace('/repos/o/r', '');
     if (metodo !== 'GET') escritas.push({ metodo, caminho, corpo: init.body ? JSON.parse(init.body) : null, token: init.headers?.Authorization, url });
     if (url.startsWith('https://gatilho')) return resposta({ claude_code_session_url: 'https://claude.ai/code/s' });
-    if (metodo === 'PATCH' && caminho === '/issues/299') { dados.issue = { ...dados.issue, ...JSON.parse(init.body) }; return resposta(dados.issue); }
+    const alvo = metodo === 'PATCH' ? (dados.issues ?? [dados.issue]).find((i) => caminho === `/issues/${i.number}`) : null;
+    if (alvo) { Object.assign(alvo, JSON.parse(init.body)); return resposta(alvo); }
     if (metodo === 'PUT' && caminho === '/pulls/7/merge') return dados.falharMerge ? resposta({ message: 'conflito' }, 409) : resposta({ merged: true });
     if (metodo === 'POST' && caminho === '/pulls') return dados.falharPrFinal ? resposta({ message: 'erro' }, 500) : resposta({ number: 50, html_url: 'https://x/50' });
     if (caminho === '/issues/299') return resposta(dados.issue);
     const outra = /^\/issues\/(\d+)$/.exec(caminho);
     if (outra && (dados.issues ?? []).some((i) => i.number === Number(outra[1]))) return resposta(dados.issues.find((i) => i.number === Number(outra[1])));
+    if (metodo === 'POST' && dados.falharAviso && /^\/issues\/\d+\/comments$/.test(caminho)) return resposta({ message: 'erro' }, 500);
     if (/^\/issues\/\d+\/comments$/.test(caminho)) return resposta(dados.comentarios);
     if (caminho === '/pulls/7') return resposta(dados.pr);
     if (caminho === '/pulls') return resposta(new URL(url).searchParams.get('state') === 'closed' ? (dados.fechados ?? []) : (dados.abertos ?? []));
@@ -462,7 +549,7 @@ describe('executar', () => {
   });
 
   test('um item que falha no vigia não impede os outros nem esconde o erro', async () => {
-    const outra = { number: 12, title: 'pequena', state: 'open', body: '## Etapas\n\n- [ ] uma\n', milestone: { title: 'Piloto' } };
+    const outra = { number: 12, title: 'pequena', state: 'open', body: VALIDO, labels: [{ name: 'bug' }], milestone: { title: 'Piloto' } };
     const gh = githubDeMentira({ falharMerge: true, abertos: [pr({ body: 'Refs #299\n<!-- piloto:etapa 2 -->' })] });
     gh.dados.issues = [gh.dados.issue, outra];
     await assert.rejects(rodar(gh, 'schedule', {}), /PR #7/);
@@ -476,6 +563,61 @@ describe('executar', () => {
     const disparos = gh.escritas.filter((e) => e.url.startsWith('https://gatilho'));
     assert.equal(disparos.length, 1);
     assert.equal(disparos[0].corpo.text, 'Issue #299');
+  });
+
+  test('issue sem contrato válido: não dispara, sai do milestone, ganha o aviso e o job falha apontando a issue', async () => {
+    const gh = githubDeMentira();
+    Object.assign(gh.dados.issue, { body: '## Etapas\n\n- [ ] uma\n' });
+    await assert.rejects(rodar(gh, 'schedule', {}), /#299.*Pronto quando/s);
+    assert.equal(gh.escritas.filter((e) => e.url.startsWith('https://gatilho')).length, 0);
+    const [avisar, tirar] = gh.escritas;
+    assert.deepEqual([tirar.metodo, tirar.caminho, tirar.corpo], ['PATCH', '/issues/299', { milestone: null }]);
+    assert.deepEqual([avisar.metodo, avisar.caminho], ['POST', '/issues/299/comments']);
+    assert.match(avisar.corpo.body, /<!-- piloto:invalida -->/);
+    assert.match(avisar.corpo.body, /Pronto quando/);
+    assert.equal(gh.dados.issue.milestone, null);
+  });
+
+  test('se o aviso falha, a issue continua no milestone para a próxima rodada tentar de novo', async () => {
+    const gh = githubDeMentira({ falharAviso: true });
+    Object.assign(gh.dados.issue, { body: '## Etapas\n\n- [ ] uma\n' });
+    await assert.rejects(rodar(gh, 'schedule', {}), /#299/);
+    assert.equal(gh.dados.issue.milestone.title, 'Piloto');
+  });
+
+  test('issue já em andamento (reserva válida) não é tirada do milestone se o corpo for editado', async () => {
+    const gh = githubDeMentira({ comentarios: [{ body: '<!-- piloto:reserva etapa=2 -->', created_at: '2026-10-27T11:30:00Z' }] });
+    Object.assign(gh.dados.issue, { body: gh.dados.issue.body.replace('Nada.', '- Qual das duas?'), labels: [] });
+    await rodar(gh, 'schedule', {});
+    assert.deepEqual(gh.escritas, []);
+    assert.equal(gh.dados.issue.milestone.title, 'Piloto');
+  });
+
+  test('"ideia" no milestone é recusada do mesmo jeito', async () => {
+    const gh = githubDeMentira();
+    gh.dados.issue.labels = [{ name: 'ideia' }];
+    await assert.rejects(rodar(gh, 'issues', { milestone: { title: 'Piloto' } }), /#299.*ideia/s);
+    assert.equal(gh.escritas.filter((e) => e.url.startsWith('https://gatilho')).length, 0);
+    assert.equal(gh.dados.issue.milestone, null);
+  });
+
+  test('a issue inválida não impede o disparo da válida', async () => {
+    const invalida = { number: 13, title: 'sem checklist', state: 'open', body: 'só texto', labels: [], milestone: { title: 'Piloto' } };
+    const valida = { number: 12, title: 'pequena', state: 'open', body: VALIDO, labels: [{ name: 'bug' }], milestone: { title: 'Piloto' } };
+    const gh = githubDeMentira();
+    gh.dados.issues = [invalida, valida];
+    await assert.rejects(rodar(gh, 'schedule', {}), /#13/);
+    assert.deepEqual(gh.escritas.filter((e) => e.url.startsWith('https://gatilho')).map((d) => d.corpo.text), ['Issue #12']);
+    assert.equal(invalida.milestone, null);
+    assert.equal(valida.milestone.title, 'Piloto');
+  });
+
+  test('workflow_dispatch com issue não valida o contrato: é o disparo de teste', async () => {
+    const gh = githubDeMentira();
+    Object.assign(gh.dados.issue, { body: 'só texto', labels: [] });
+    await rodar(gh, 'workflow_dispatch', { inputs: { issue: '299' } });
+    assert.equal(gh.escritas.filter((e) => e.url.startsWith('https://gatilho')).length, 1);
+    assert.equal(gh.dados.issue.milestone.title, 'Piloto');
   });
 
   test('workflow_dispatch com issue dispara essa issue direto', async () => {
