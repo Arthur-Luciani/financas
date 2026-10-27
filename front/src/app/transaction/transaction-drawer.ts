@@ -1,4 +1,4 @@
-import { Component, Injectable, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { Component, ElementRef, Injectable, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Subscription, catchError, forkJoin, map, of, switchMap } from 'rxjs';
 
@@ -25,27 +25,62 @@ import { AMOUNT_OPS, AmountOp, DESCRIPTION_OPS, Draft, MAX_TITLE_LENGTH, PAYEE_O
 import { saveNotice } from './learned';
 import { formatPayload } from './source-record';
 
-/** Abre a sidebar de correção de qualquer tela (Mês, Transações, Revisão, Recorrentes). */
+/** Abre o painel de correção de qualquer tela (Mês, Transações, Revisão, Recorrentes). */
 @Injectable({ providedIn: 'root' })
 export class TransactionDrawerStore {
   readonly transactionId = signal<number | null>(null);
-  /** a sugestão de regra com que a sidebar abre já preenchida (vinda da revisão) */
+  /** as transações da lista de onde o painel foi aberto, na ordem dela (para o ↑ e o ↓); vazio = sem navegação */
+  readonly ids = signal<readonly number[]>([]);
+  /** a sugestão de regra com que o painel abre já preenchida (vinda da revisão) */
   readonly suggestion = signal<RuleSuggestion | null>(null);
-  /** a sidebar abre já em "Regra" ("Definir uma regra…" da revisão) */
+  /** o painel abre já em "Regra" ("Definir uma regra…" da revisão) */
   readonly asRule = signal(false);
-  /** conta os salvamentos, para quem abriu a sidebar recarregar (a revisão) */
+  /** conta os salvamentos, para quem abriu o painel recarregar (a revisão) */
   readonly saved = signal(0);
+  /** o painel tem alteração não salva (quem sabe é o painel) */
+  readonly dirty = signal(false);
+  /** a troca de transação que espera o usuário salvar ou descartar a alteração */
+  readonly switchTo = signal<{ id: number; ids: readonly number[] } | null>(null);
+  /** de onde o painel foi aberto, para devolver o foco ao fechar */
+  private origin: HTMLElement | null = null;
 
-  open(transactionId: number, suggestion: RuleSuggestion | null = null, asRule = false): void {
+  open(transactionId: number, ids: readonly number[] = [], suggestion: RuleSuggestion | null = null, asRule = false): void {
+    const current = this.transactionId();
+    if (current !== null && current !== transactionId && this.dirty()) {
+      this.switchTo.set({ id: transactionId, ids });
+      return;
+    }
+    if (current === null && typeof document !== 'undefined') {
+      this.origin = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    }
+    this.switchTo.set(null);
+    this.ids.set(ids);
     this.suggestion.set(suggestion);
     this.asRule.set(asRule);
     this.transactionId.set(transactionId);
   }
 
+  /** Vai para a transação que esperava (depois de salvar ou de descartar). */
+  confirmSwitch(): void {
+    const next = this.switchTo();
+    if (next) {
+      this.dirty.set(false);
+      this.open(next.id, next.ids);
+    }
+  }
+
   close(): void {
     this.transactionId.set(null);
+    this.ids.set([]);
     this.suggestion.set(null);
     this.asRule.set(false);
+    this.dirty.set(false);
+    this.switchTo.set(null);
+    const origin = this.origin;
+    this.origin = null;
+    if (origin?.isConnected) {
+      origin.focus();
+    }
   }
 }
 
@@ -56,13 +91,14 @@ interface FactRecords {
 }
 
 /**
- * Sidebar de correção (protótipo-3, v2 enxuta), sobre o Livro (ADR-0014). Abas Transação, Como
+ * Painel de correção (protótipo-3, v2 enxuta; não modal: a lista ao lado continua clicável e o ↑ e o
+ * ↓ trocam de transação, ADR-0027), sobre o Livro (ADR-0014). Abas Transação, Como
  * veio do banco e Histórico. Na Transação: nome, categoria (a contrapartida: despesa, receita ou
  * conta sua), anotação e a regra: "Só esta" ou "Regra". Sem condição além de "favorecido é X", a
  * regra vale para todas as transações do favorecido (e ensina o apelido); com outra condição (nome contém, valor,
  * descrição, meio, dia) vira uma regra (ADR-0012) — se a transação já segue uma, edita a mesma. A
  * transação juntada (transferência, estorno) e o saldo de abertura só aceitam nome e anotação; a
- * juntada se separa daqui. Montada uma vez na casca do app.
+ * juntada se separa daqui. Montado uma vez na casca do app.
  */
 @Component({
   selector: 'app-transaction-drawer',
@@ -82,6 +118,7 @@ export class TransactionDrawer {
   protected readonly accounts = inject(AccountStore);
 
   private readonly picker = viewChild(CategoryPicker);
+  private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
 
   /** A transação aberta, a resolução e a regra seguida (null enquanto carrega). */
   protected readonly subject = signal<Subject | null>(null);
@@ -105,6 +142,13 @@ export class TransactionDrawer {
   protected readonly records = signal<FactRecords[] | null>(null);
 
   protected readonly open = computed(() => this.drawer.transactionId() !== null);
+  /** "2 de 5": a posição na lista de onde o painel foi aberto; null sem lista */
+  protected readonly position = computed(() => {
+    const ids = this.drawer.ids();
+    const id = this.drawer.transactionId();
+    const index = id === null ? -1 : ids.indexOf(id);
+    return index < 0 ? null : { index, total: ids.length };
+  });
   protected readonly amountOps = AMOUNT_OPS;
   protected readonly payeeOps = PAYEE_OPS;
   protected readonly descriptionOps = DESCRIPTION_OPS;
@@ -162,6 +206,8 @@ export class TransactionDrawer {
   protected readonly canSave = computed(
     () => (this.dirty() || this.adopt().size > 0 || this.above() !== null) && !this.ruleProblem() && !this.saving(),
   );
+  /** Há o que perder ao trocar de transação. */
+  private readonly unsaved = computed(() => this.dirty() || this.adopt().size > 0 || this.above() !== null);
   /** O que pedir à prévia; null em "Só esta" ou com a regra inválida. */
   protected readonly previewRequest = computed(() => this.withDraft((s, d) => rules.previewRequest(s, d), null));
   /** Algo na prévia pede atenção: tira de outra regra, é escondida, casa com manuais ou mudaria já classificadas. */
@@ -205,6 +251,16 @@ export class TransactionDrawer {
 
   constructor() {
     this.accounts.ensureLoaded();
+    // a lista ao lado encolhe para o painel não cobri-la, e o foco vai para ele ao abrir
+    effect((onCleanup) => {
+      if (!this.open()) {
+        return;
+      }
+      document.body.classList.add('painel-aberto');
+      onCleanup(() => document.body.classList.remove('painel-aberto'));
+      untracked(() => queueMicrotask(() => this.panel()?.nativeElement.focus()));
+    });
+    effect(() => this.drawer.dirty.set(this.unsaved()));
     // cada transação aberta carrega a transação, a resolução e a regra seguida, e começa um
     // rascunho novo; o histórico e os registros de origem vêm junto (o número da aba)
     effect((onCleanup) => {
@@ -300,7 +356,7 @@ export class TransactionDrawer {
     return formatPayload(r.payload, valuesHidden());
   }
 
-  /** Esc fecha a lista de categorias antes da sidebar; `/` abre a lista; 1–9, 0, - escolhem. */
+  /** Esc fecha a lista de categorias antes do painel; ↑ e ↓ trocam de transação; `/` abre a lista; 1–9, 0, - escolhem. */
   protected onKey(e: KeyboardEvent): void {
     if (!this.open()) {
       return;
@@ -316,6 +372,12 @@ export class TransactionDrawer {
     }
     const target = e.target as HTMLElement | null;
     const typing = !!target && (target.tagName === 'INPUT' || target.tagName === 'SELECT' || target.tagName === 'TEXTAREA');
+    const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
+    if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !typing && plain && !picker?.opened() && this.position()) {
+      e.preventDefault();
+      this.step(e.key === 'ArrowUp' ? -1 : 1);
+      return;
+    }
     if (typing || e.ctrlKey || e.metaKey || e.altKey || this.tab() !== 'main' || this.fixed() || !picker) {
       return;
     }
@@ -326,6 +388,15 @@ export class TransactionDrawer {
     }
     if (!picker.opened() && picker.shortcut(e.key)) {
       e.preventDefault();
+    }
+  }
+
+  /** Troca para a anterior (-1) ou a próxima (1) da lista; nas pontas não faz nada. */
+  protected step(delta: -1 | 1): void {
+    const at = this.position();
+    const next = at ? this.drawer.ids()[at.index + delta] : undefined;
+    if (next !== undefined) {
+      this.drawer.open(next, this.drawer.ids());
     }
   }
 
@@ -446,6 +517,7 @@ export class TransactionDrawer {
     });
   }
 
+  /** Salva; com uma troca esperando ("Salvar e ir"), salvo abre a transação que esperava. */
   protected save(): void {
     const s = this.subject();
     const d = this.draft();
@@ -503,12 +575,16 @@ export class TransactionDrawer {
     return saveNotice(plan, rules.payeeName(s), rules.reportedName(s), account, changed);
   }
 
-  /** Fecha a sidebar e avisa, com "Desfazer" para o lote da ação (ADR-0016). */
+  /** Fecha o painel (ou vai para a transação que esperava) e avisa, com "Desfazer" para o lote da ação (ADR-0016). */
   private done(text: string, detail: string, batchId: number | null): void {
     this.undoService.offer(text, detail, batchId);
     this.drawer.saved.update((n) => n + 1);
     this.saving.set(false);
-    this.close();
+    if (this.drawer.switchTo()) {
+      this.drawer.confirmSwitch();
+    } else {
+      this.close();
+    }
     this.overview.refresh();
   }
 

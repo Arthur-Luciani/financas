@@ -245,6 +245,13 @@
   margin: 0 auto;
 }
 
+/* o painel da transação não cobre a lista: o conteúdo encolhe (no celular ele ocupa a tela) */
+@media (min-width: 761px) {
+  body.painel-aberto .content {
+    padding-right: calc(56px + 440px);
+  }
+}
+
 @media (max-width: 760px) {
   .shell {
     flex-direction: column;

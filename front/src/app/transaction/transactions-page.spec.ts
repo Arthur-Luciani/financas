@@ -5,6 +5,7 @@ import { Router, provideRouter } from '@angular/router';
 
 import { account, transaction } from '../api/testing';
 import { Overview, SearchResult } from '../api/types';
+import { TransactionDrawerStore } from './transaction-drawer';
 import { TransactionsPage } from './transactions-page';
 
 const OVERVIEW: Overview = {
@@ -81,6 +82,27 @@ describe('tela Transações por favorecido', () => {
 
     expect(el.querySelector('.payee-chip')).toBeNull();
     expect(el.querySelector('app-month-switcher')).not.toBeNull();
+  });
+
+  it('abrir passa os ids na ordem da tela e marca a linha aberta', async () => {
+    fixture.componentRef.setInput('favorecido', '7');
+    await render();
+    const store = TestBed.inject(TransactionDrawerStore);
+
+    el.querySelectorAll<HTMLButtonElement>('.row')[1].click();
+    await render();
+
+    expect(store.transactionId()).toBe(2);
+    expect(store.ids()).toEqual([1, 2]);
+    const rows = el.querySelectorAll('.row');
+    expect(rows[0].classList).not.toContain('active');
+    expect(rows[1].classList).toContain('active');
+
+    store.open(1, [1, 2]);
+    await render();
+    expect(el.querySelectorAll('.row')[0].classList).toContain('active');
+    expect(el.querySelectorAll('.row')[1].classList).not.toContain('active');
+    store.close();
   });
 
   it('tirar o filtro volta à lista do mês', async () => {

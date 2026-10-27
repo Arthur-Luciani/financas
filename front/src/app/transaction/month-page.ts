@@ -170,7 +170,8 @@ export class MonthPage {
           lines: all ? p.lines : p.lines.filter((l) => !l.extraordinary),
         }))
         .filter((p) => p.lines.length > 0)
-        .sort((a, b) => b.value - a.value);
+        .sort((a, b) => b.value - a.value)
+        .map((p) => ({ ...p, ids: p.lines.map((l) => l.transactionId) }));
       const partMax = parts.length ? Math.max(...parts.map((p) => p.value)) : 1;
       return {
         ...r,
@@ -179,6 +180,8 @@ export class MonthPage {
         share: base > 0 ? Math.round((r.value / base) * 100) : 0,
         parts: parts.map((p) => ({ ...p, width: partMax > 0 ? Math.max(0, (p.value / partMax) * 100) : 0 })),
         count: parts.reduce((n, p) => n + p.lines.length, 0),
+        /** as transações do grupo na ordem da tela, para o ↑ e o ↓ do painel */
+        ids: parts.flatMap((p) => p.ids),
         /** só mostra o nível de subcategoria quando há alguma subcategoria usada */
         showParts: parts.some((p) => p.accountId !== null),
       };
