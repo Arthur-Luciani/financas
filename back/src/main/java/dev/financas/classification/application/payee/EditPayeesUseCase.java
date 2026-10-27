@@ -137,8 +137,7 @@ public class EditPayeesUseCase {
 
 	/**
 	 * Faz da conta a conta mostrada do favorecido ({@link PayeeRules#shownAccount}): cria, edita ou apaga a
-	 * regra dele sem direção. Quando a conta mostrada vem das duas regras de direção, elas se trocam pela sem
-	 * direção. Nada muda se a conta já é a mostrada. Num lote.
+	 * regra dele sem direção. Sem regra sem direção, as regras de direção do favorecido se trocam pela nova. Nada muda se a conta já é a mostrada. Num lote.
 	 *
 	 * @param accountId nula tira a regra
 	 */
@@ -159,8 +158,9 @@ public class EditPayeesUseCase {
 			rules.save(any.get().withActions(new Rule.Actions(null, accountId, false)));
 			return;
 		}
-		// a conta mostrada vinha das duas regras de direção: a nova, sem direção, vale pelas duas
-		shownRules(mine, any).forEach(rule -> rules.delete(rule.id()));
+		// a nova, sem direção, vale pelas duas: as regras de direção, que a venceriam, saem (mesmo as de contas
+		// diferentes, que nenhuma conta mostrada resume)
+		mine.forEach(rule -> rules.delete(rule.id()));
 		rules.save(PayeeRules.rule(payee.id(), null, accountId).withPriority(nextPriority(all)));
 	}
 

@@ -168,16 +168,16 @@ public class CorrectTransactionUseCase {
 				Payee payee = now.payees()
 					.resolveOrDraft(counterparty(tx))
 					.orElseThrow(() -> new IllegalArgumentException("Esta transação não tem contraparte para virar favorecido"));
-				Entry fact = Classifier.theFact(tx)
-					.orElseThrow(() -> new IllegalArgumentException("Uma transação juntada não recebe regra"));
+				Optional<Entry> fact = Classifier.theFact(tx);
 				Payee asked = nicknamed(tx, command, payee, command.title() != null);
 				asked = asked.id() == null ? asked.withId(PREVIEW_PAYEE_ID) : asked;
 				List<Rule> rulesAfter = new ArrayList<>(now.rules());
 				Rule draft = null;
 				if (command.accountId() != null) {
+					requireSingleFact(fact);
 					editPayees.requireServes(payee, accounts.findExisting(command.accountId()));
 					Optional<Rule> deciding = payee.id() == null ? Optional.empty()
-							: PayeeRules.deciding(now.rules(), payee.id(), fact);
+							: PayeeRules.deciding(now.rules(), payee.id(), fact.get());
 					draft = deciding
 						.map(rule -> rule.withActions(new Rule.Actions(null, command.accountId(), false)))
 						.orElseGet(() -> PayeeRules.rule(payee.id() == null ? PREVIEW_PAYEE_ID : payee.id(), null, command.accountId())
@@ -265,17 +265,18 @@ public class CorrectTransactionUseCase {
 				boolean outOfRoutine = Boolean.TRUE.equals(command.extraordinary());
 				// na revisão, o nome é desta transação: o favorecido só lembra a categoria
 				boolean nickname = !review && command.title() != null;
-				Entry fact = Classifier.theFact(tx)
-					.orElseThrow(() -> new IllegalArgumentException("Uma transação juntada não recebe regra"));
+				Optional<Entry> fact = Classifier.theFact(tx);
 				Payee ensured = editPayees.ensureFor(tx);
 				Payee payee = nickname ? editPayees.save(nicknamed(tx, command, ensured, true)) : ensured;
-				Optional<Rule> deciding = PayeeRules.deciding(classifier.rules(), payee.id(), fact);
+				List<Rule> current = classifier.rules();
+				Optional<Rule> deciding = fact.flatMap(single -> PayeeRules.deciding(current, payee.id(), single));
 				Long account = command.accountId() != null ? command.accountId()
 						: deciding.map(rule -> rule.then().counterAccountId()).orElse(null);
 				if (outOfRoutine && account == null) {
 					throw new IllegalArgumentException("Escolha a categoria para marcar como fora da rotina");
 				}
 				if (command.accountId() != null) {
+					requireSingleFact(fact);
 					editPayees.alwaysTo(payee, deciding, command.accountId());
 				}
 				Classifier withPayee = reclassifier.classifier();
@@ -408,6 +409,12 @@ public class CorrectTransactionUseCase {
 			.document(d.document())
 			.build();
 		return Rule.of(when, then);
+	}
+
+	private static void requireSingleFact(Optional<Entry> fact) {
+		if (fact.isEmpty()) {
+			throw new IllegalArgumentException("Uma transação juntada não recebe regra");
+		}
 	}
 
 	private static boolean needsPayee(Command command) {
