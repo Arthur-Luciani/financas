@@ -20,6 +20,7 @@ import dev.financas.classification.domain.classifier.Classifier;
 import dev.financas.classification.domain.payee.Payee;
 import dev.financas.classification.domain.payee.PayeeIdentifier;
 import dev.financas.classification.domain.payee.Payees;
+import dev.financas.classification.domain.rule.Direction;
 import dev.financas.classification.domain.rule.Rule;
 import dev.financas.classification.domain.rule.TextMatch;
 import dev.financas.classification.domain.rule.TextMatch.Op;
@@ -130,6 +131,22 @@ class RuleSuggestionsTest {
 			assertThat(s.signature()).isEqualTo("SIMILAR:AURORAVILANOVA:AURORA:" + plano.restaurantes.id());
 			assertThat(s.payeeId()).isEqualTo(1L);
 		});
+	}
+
+	@Test
+	void aSimilarSuggestionLooksOnlyAtTheRulesOfThePayeeThatReachTheDirectionOfTheTransaction() {
+		Payee aurora = new Payee(1L, Set.of(PayeeIdentifier.name("AURORA")), "Aurora");
+		Transaction outflow = pix(plano.corrente, "-35.00", "AuroraVilanova");
+		Rule onlyIn = Rule.of(Rule.Conditions.builder().payee(1L).direction(Direction.IN).build(),
+				new Rule.Actions(null, plano.restaurantes.id(), false));
+		Rule onlyOut = Rule.of(Rule.Conditions.builder().payee(1L).direction(Direction.OUT).build(),
+				new Rule.Actions(null, plano.restaurantes.id(), false));
+
+		assertThat(RuleSuggestions.forTransaction(outflow, List.of(outflow),
+				classifier(List.of(aurora), onlyIn), Set.of())).isEmpty();
+		assertThat(RuleSuggestions.forTransaction(outflow, List.of(outflow),
+				classifier(List.of(aurora), onlyOut), Set.of())).singleElement()
+			.satisfies(s -> assertThat(s.kind()).isEqualTo(Kind.SIMILAR));
 	}
 
 	@Test

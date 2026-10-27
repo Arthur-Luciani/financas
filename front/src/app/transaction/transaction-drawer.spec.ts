@@ -19,7 +19,7 @@ const RESOLUTION: Resolution = {
   extraordinaryRuleId: null,
   followedRuleId: null,
   groupKey: null,
-  payeeDefaultAccountId: null,
+  ruleAccountId: null,
 };
 
 function change(id: number): PreviewChange {
@@ -322,8 +322,8 @@ describe('sidebar de correção (tela)', () => {
     req.flush({ transaction: transaction(), resolution: RESOLUTION, batchId: 15 });
   });
 
-  it('a que ficou na categoria padrão de antes diz o padrão de hoje', async () => {
-    resolution = { ...RESOLUTION, transactionId: 3, payeeId: 7, payeeDefaultAccountId: MERCADO.id };
+  it('a que ficou na categoria de antes de uma regra diz a que a regra dá hoje', async () => {
+    resolution = { ...RESOLUTION, transactionId: 3, payeeId: 7, ruleAccountId: MERCADO.id };
     opened = { source: 'RULE', pending: false, entries: [fact(), counter(LAZER.id)] };
     TestBed.inject(TransactionDrawerStore).close();
     await render();
@@ -333,12 +333,12 @@ describe('sidebar de correção (tela)', () => {
     expect(button('Sempre para Pessoa Exemplo').classList).toContain('on');
     const stale = el.querySelector('.stale')?.textContent?.replace(/\s+/g, ' ');
     expect(stale).toContain('Esta ficou em Lazer');
-    expect(stale).toContain('hoje o padrão de Pessoa Exemplo é Mercado');
+    expect(stale).toContain('hoje a regra de Pessoa Exemplo leva para Mercado');
     // o rascunho continua na dela
     expect([...el.querySelectorAll('.then')][1].textContent?.replace(/\s+/g, '')).toBe('Categoria→Lazer');
   });
 
-  it('sem favorecido cadastrado, não há padrão para comparar: sem aviso', async () => {
+  it('sem favorecido cadastrado, não há regra para comparar: sem aviso', async () => {
     resolution = { ...RESOLUTION, transactionId: 3 };
     opened = { source: 'RULE', pending: false, entries: [fact(), counter(LAZER.id)] };
     TestBed.inject(TransactionDrawerStore).close();
@@ -350,8 +350,8 @@ describe('sidebar de correção (tela)', () => {
     expect(el.querySelector('.stale')).toBeNull();
   });
 
-  it('a que segue a categoria padrão de hoje não tem aviso', async () => {
-    resolution = { ...RESOLUTION, transactionId: 3, payeeId: 7, payeeDefaultAccountId: LAZER.id };
+  it('a que está na conta que a regra dá hoje não tem aviso', async () => {
+    resolution = { ...RESOLUTION, transactionId: 3, payeeId: 7, ruleAccountId: LAZER.id };
     opened = { source: 'RULE', pending: false, entries: [fact(), counter(LAZER.id)] };
     TestBed.inject(TransactionDrawerStore).close();
     await render();

@@ -284,7 +284,7 @@ public class MigrateFromV0UseCase {
 	}
 
 	/**
-	 * O padrão do favorecido criado: apelido e a conta dele. O "sou eu" do app antigo vira a regra do favorecido
+	 * O apelido do favorecido criado e a regra da conta dele. O "sou eu" do app antigo vira a regra do favorecido
 	 * para "Contas próprias não acompanhadas".
 	 */
 	private void update(V0Payee old, long id, Map<Long, Long> categories, Set<Long> notSpending,
@@ -305,8 +305,11 @@ public class MigrateFromV0UseCase {
 		if (old.toOwnAccounts()) {
 			account = editPayees.ownUntrackedId();
 		}
-		if (old.nickname() != null || account != null) {
-			editPayees.update(id, new EditPayeesUseCase.Changes(old.nickname(), account));
+		if (old.nickname() != null) {
+			editPayees.update(id, old.nickname());
+		}
+		if (account != null) {
+			editPayees.alwaysTo(payees.findExisting(id), Optional.empty(), account);
 		}
 	}
 

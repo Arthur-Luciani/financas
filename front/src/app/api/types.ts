@@ -223,9 +223,9 @@ export interface Learned {
   /** a regra de agora, em RULE_NEW e RULE_EDITED */
   rule: Rule | null;
   payeeId: number | null;
-  /** o favorecido da regra, o da categoria padrão ou o que ficou ao juntar */
+  /** o favorecido da regra ou o que ficou ao juntar */
   payeeName: string | null;
-  /** a categoria da regra ou a categoria padrão */
+  /** a categoria da regra */
   accountId: number | null;
   /** em JOINED, o nome que foi juntado */
   joinedName: string | null;

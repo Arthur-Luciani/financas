@@ -35,7 +35,7 @@ class ReviewFlowTest extends ClassificationFlowTest {
 		// o nome digitado é desta transação; o favorecido só ganha a categoria (ADR-0033, item 2)
 		assertThat(decision.get("transaction").get("title").asString()).isEqualTo("Compra do mês");
 		assertThat(decision.get("resolution").get("name").asString()).isEqualTo("Compra do mês");
-		assertThat(payees()).filteredOn(p -> p.get("defaultAccountId").asLong() == market)
+		assertThat(payeesWithRuleTo(market))
 			.singleElement()
 			.satisfies(p -> assertThat(p.get("nickname").isNull()).isTrue());
 		assertThat(decision.get("leftTheQueue")).extracting(JsonNode::asLong)
@@ -54,7 +54,7 @@ class ReviewFlowTest extends ClassificationFlowTest {
 		assertThat(queue("2026-08")).hasSize(4);
 		assertThat(pending(transaction(first.get("id").asLong()))).isTrue();
 		assertThat(transaction(first.get("id").asLong()).get("title").isNull()).isTrue();
-		assertThat(payees()).noneMatch(p -> p.get("defaultAccountId").asLong() == market);
+		assertThat(payeesWithRuleTo(market)).isEmpty();
 		assertThat(resolution(first.get("id").asLong()).get("name").asString()).isEqualTo("Primor Supermerca");
 	}
 
@@ -74,7 +74,7 @@ class ReviewFlowTest extends ClassificationFlowTest {
 		assertThat(decision.get("transaction").get("title").asString()).isEqualTo("Pão de queijo");
 		assertThat(decision.get("leftTheQueue")).extracting(JsonNode::asLong).containsExactly(named.get("id").asLong());
 		assertThat(resolution(named.get("id").asLong()).get("name").asString()).isEqualTo("Padaria do Zé");
-		assertThat(payees()).filteredOn(p -> p.get("defaultAccountId").asLong() == bakery)
+		assertThat(payeesWithRuleTo(bakery))
 			.singleElement()
 			.satisfies(p -> assertThat(p.get("nickname").asString()).isEqualTo("Padaria do Zé"));
 	}
@@ -214,7 +214,7 @@ class ReviewFlowTest extends ClassificationFlowTest {
 
 		assertThat(decision.get("leftTheQueue")).extracting(JsonNode::asLong).containsExactly(second.get("id").asLong());
 		assertThat(counterAccount(transaction(second.get("id").asLong()))).isEqualTo(shopping);
-		assertThat(payees()).filteredOn(p -> p.get("defaultAccountId").asLong() == shopping).hasSize(1);
+		assertThat(payeesWithRuleTo(shopping)).hasSize(1);
 		assertThat(counterAccount(pix(checking, "-20.00", "2026-06-20", "PIX Marketplace"))).isEqualTo(shopping);
 	}
 
@@ -241,7 +241,7 @@ class ReviewFlowTest extends ClassificationFlowTest {
 				assertThat(other.get("source").asString()).isEqualTo("RULE");
 				assertThat(other.get("extraordinary").asBoolean()).isFalse();
 			});
-		assertThat(payees()).filteredOn(p -> p.get("defaultAccountId").asLong() == gifts).hasSize(1);
+		assertThat(payeesWithRuleTo(gifts)).hasSize(1);
 		assertThat(api().get("/api/history?limit=1").ok().get("batches").get(0).get("summary").asString())
 			.endsWith("· esta fora da rotina");
 
@@ -250,7 +250,7 @@ class ReviewFlowTest extends ClassificationFlowTest {
 		assertThat(List.of(first, second, third))
 			.allSatisfy(t -> assertThat(pending(transaction(t.get("id").asLong()))).isTrue());
 		assertThat(transaction(first.get("id").asLong()).get("extraordinary").asBoolean()).isFalse();
-		assertThat(payees()).noneMatch(p -> p.get("defaultAccountId").asLong() == gifts);
+		assertThat(payeesWithRuleTo(gifts)).isEmpty();
 	}
 
 	@Test

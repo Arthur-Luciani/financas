@@ -55,7 +55,6 @@ function payee(over: Partial<PayeeEntry> & { name: string }): PayeeEntry {
   return {
     id: null,
     nickname: null,
-    defaultAccountId: null,
     identifiers: [{ kind: 'NAME', value: over.name.toUpperCase() }],
     transactionCount: 2,
     total: -50,
@@ -77,7 +76,6 @@ const PAYEES: PayeeEntry[] = [
       { kind: 'NAME', value: 'AURORA' },
       { kind: 'NAME', value: 'AURORA VILANOVA' },
     ],
-    defaultAccountId: 2,
     ruleIds: [2, 5],
     transactionCount: 12,
     createdAt: '2026-10-01T15:00:00Z',
@@ -199,7 +197,7 @@ describe('O que o Cofre aprendeu', () => {
     expect(banner.querySelector('.standardize-list')).not.toBeNull();
   });
 
-  it('uma linha por favorecido, com as etiquetas, o "Sempre para" e quantas transações', async () => {
+  it('uma linha por favorecido, com as etiquetas, para onde as regras levam e quantas transações', async () => {
     await open();
     const aurora = item('Aurora');
     expect(aurora.textContent).not.toContain('AURORA VILANOVA');
@@ -208,7 +206,7 @@ describe('O que o Cofre aprendeu', () => {
     expect(aurora.textContent).toContain('Restaurantes');
     expect(aurora.textContent).toContain('12 transações');
     expect(item('Primor').textContent).toContain('Juntar?');
-    expect(item('PIX MARKETPLACE').textContent).toContain('Sem "Sempre para"');
+    expect(item('PIX MARKETPLACE').textContent).toContain('Sem regra');
   });
 
   it('as regras sem favorecido ficam em "Regras gerais", no topo', async () => {
@@ -250,9 +248,7 @@ describe('O que o Cofre aprendeu', () => {
 
   describe('com mais de 50 favorecidos', () => {
     beforeEach(() => {
-      payees = Array.from({ length: 120 }, (_, i) =>
-        payee({ id: 100 + i, name: `Loja ${String(i + 1).padStart(3, '0')}`, defaultAccountId: 2 }),
-      );
+      payees = Array.from({ length: 120 }, (_, i) => payee({ id: 100 + i, name: `Loja ${String(i + 1).padStart(3, '0')}` }));
     });
     afterEach(() => {
       payees = PAYEES;
@@ -308,14 +304,14 @@ describe('O que o Cofre aprendeu', () => {
     expect(link.textContent).toContain('Todas as regras');
   });
 
-  it('os filtros: Sem "Sempre para" deixa de fora quem tem', async () => {
+  it('os filtros: Sem regra deixa de fora quem tem', async () => {
     await open();
-    click(button(el.querySelector('app-chips')!, 'Sem "Sempre para"'));
+    click(button(el.querySelector('app-chips')!, 'Sem regra'));
     const names = items().map((i) => i.querySelector('.row .name')!.textContent);
-    expect(names).toEqual(['Primor', 'PIX MARKETPLACE']);
+    expect(names).toEqual(['PIX MARKETPLACE']);
   });
 
-  it('salva o nome e o "Sempre para" (sem caixinha de "sou eu")', async () => {
+  it('salva só o nome (sem conta própria no favorecido nem caixinha de "sou eu")', async () => {
     await open();
     const aurora = toggle('Aurora');
     const name = aurora.querySelector<HTMLInputElement>('.payee-editor input.input')!;
@@ -327,7 +323,7 @@ describe('O que o Cofre aprendeu', () => {
     click(button(aurora, 'Salvar'));
 
     const req = http.expectOne((r) => r.method === 'PUT' && r.url === '/api/payees/7');
-    expect(req.request.body).toEqual({ nickname: 'Aurora Vilanova', defaultAccountId: 2 });
+    expect(req.request.body).toEqual({ nickname: 'Aurora Vilanova' });
     req.flush({ payee: { id: 7 }, batchId: 9 });
   });
 
