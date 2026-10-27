@@ -270,3 +270,7 @@ falar de categoria padrão nem de "sou eu" como mecanismos.
   menções explicadas (as colunas paradas até a #294, o histórico).
 
 ### Handoff
+
+**Feito** (PR da etapa 5, `Refs #293`): `docs/dominio.md` (cascata por especificidade, a regra do favorecido e a conta mostrada, transferência pela classe da conta, fim da exceção de identidade, "Sempre para" como regra, migração do app antigo), `docs/heuristicas.md` (palpites e sugestões pela classe da conta) e `README.md` (favorecido sem conta própria, `PUT` dos favorecidos). Os status dos ADR-0012, 0014 e 0033 já diziam "Substituído em parte por ADR-0036" no `docs/adr/README.md`; nada a corrigir.
+
+**Pendências:** nenhuma. As colunas `payee.default_account_id` e `payee.self` seguem citadas como paradas → #294.
