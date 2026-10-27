@@ -30,7 +30,7 @@ import dev.financas.ledger.domain.transaction.ReportedCounterparty;
 import dev.financas.ledger.domain.transaction.Transaction;
 
 /**
- * Casos de uso da tela Favorecidos (ADR-0008): cadastrar, editar o padrão (apelido e a conta, que é a regra
+ * Casos de uso da tela Favorecidos (ADR-0008): cadastrar, editar o apelido (a conta do favorecido é a regra
  * do favorecido, ADR-0036), juntar e separar identificadores. O cadastro é reaplicado ao fim do lote
  * ({@code ClassifyOnBatchClose}).
  */
@@ -177,7 +177,7 @@ public class EditPayeesUseCase {
 
 	/**
 	 * As contas onde estão os fatos das transações do favorecido (as de um fato só, que são as que a
-	 * conta padrão classifica): nenhuma delas serve de conta padrão.
+	 * conta de um favorecido classifica): nenhuma delas serve de destino dele.
 	 */
 	static List<Long> factAccountIds(Collection<Transaction> ofThePayee) {
 		return ofThePayee.stream()

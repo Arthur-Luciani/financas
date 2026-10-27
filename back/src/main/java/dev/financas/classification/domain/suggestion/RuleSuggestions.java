@@ -147,10 +147,14 @@ public final class RuleSuggestions {
 				same.size(), payeeId, name));
 	}
 
-	/** A categoria que as regras do favorecido dão: a da primeira delas, em ordem efetiva, que leva a uma categoria. */
-	private static Optional<Long> categoryOf(Classifier classifier, long payeeId) {
+	/**
+	 * A categoria que as regras do favorecido dão a uma transação no sentido {@code direction}: a da primeira
+	 * delas, em ordem efetiva, que vale nesse sentido e leva a uma categoria.
+	 */
+	private static Optional<Long> categoryOf(Classifier classifier, long payeeId, Direction direction) {
 		return PayeeRules.of(classifier.rules(), payeeId)
 			.stream()
+			.filter(rule -> rule.when().direction() == null || rule.when().direction() == direction)
 			.map(rule -> rule.then().counterAccountId())
 			.filter(id -> id != null && classifier.account(id).map(Account::isCategory).orElse(false))
 			.findFirst();
@@ -170,7 +174,7 @@ public final class RuleSuggestions {
 		Optional<Match> best = classifier.payees()
 			.all()
 			.stream()
-			.filter(p -> categoryOf(classifier, p.id()).isPresent() && !people.contains(p.id())
+			.filter(p -> categoryOf(classifier, p.id(), Direction.of(fact)).isPresent() && !people.contains(p.id())
 					&& !p.identifiers().contains(own))
 			.flatMap(p -> p.identifiers()
 				.stream()
@@ -183,7 +187,7 @@ public final class RuleSuggestions {
 		}
 		Payee similar = best.get().payee();
 		String text = best.get().text();
-		long account = categoryOf(classifier, similar.id()).orElseThrow();
+		long account = categoryOf(classifier, similar.id(), Direction.of(fact)).orElseThrow();
 		if (tx.source() == ClassificationSource.MANUAL && !Objects.equals(accountOf(tx), account)) {
 			return Optional.empty();
 		}

@@ -7,6 +7,8 @@
 -- PRAGMA foreign_keys é ignorado dentro de transação, por isso o script roda fora da transação do Flyway
 -- (V10__favorecido_sem_padrao_e_sou_eu.sql.conf), desliga as chaves, faz a troca numa transação própria
 -- (SAVEPOINT/RELEASE, porque o Flyway lê BEGIN como início de bloco) e religa. O teste confere o foreign_key_check.
+-- Se um passo falhar, o Flyway aborta a migração e o Cofre não sobe (as chaves não ficam desligadas num app em
+-- uso); o backup de antes de migrar (BackupBeforeMigrate) guarda o banco de antes.
 PRAGMA foreign_keys = OFF;
 
 SAVEPOINT recriar_payee;
