@@ -46,6 +46,10 @@ class RuleFlowTest extends ClassificationFlowTest {
 		assertThat(rule.get("lastMonth").asString()).isEqualTo("2026-09");
 	}
 
+	private long registeredPayees() {
+		return payees().stream().filter(p -> !p.get("id").isNull()).count();
+	}
+
 	private JsonNode rule(long id) {
 		return rules().stream().filter(r -> r.get("rule").get("id").asLong() == id).findFirst().orElseThrow();
 	}
@@ -111,6 +115,52 @@ class RuleFlowTest extends ClassificationFlowTest {
 				Map.of("payeeId", 1)));
 		assertThat(both.status()).isEqualTo(400);
 		assertThat(both.body().get("message").asString()).startsWith("Escolha o favorecido");
+	}
+
+	@Test
+	void payeeOfTransactionRegistersThePayeeInTheSameBatchAndOneUndoRevertsBoth() {
+		long checking = checking("Sofisa");
+		long hobbies = category("Cursos");
+		JsonNode tx = pix(checking, "-80.00", "2026-08-04", "PIX Escola Nova");
+		long payeesBefore = registeredPayees();
+
+		JsonNode saved = correct(tx.get("id").asLong(), Map.of("scope", "RULE", "accountId", hobbies,
+				"payeeOfTransaction", true, "rule", Map.of("direction", "OUT"))).ok();
+
+		assertThat(registeredPayees()).isEqualTo(payeesBefore + 1);
+		long payee = payees().stream().filter(p -> !p.get("id").isNull()).mapToLong(p -> p.get("id").asLong()).max()
+			.orElseThrow();
+		assertThat(rules().stream().filter(r -> r.get("rule").get("counterAccountId").asLong() == hobbies))
+			.singleElement()
+			.satisfies(r -> assertThat(r.get("rule").get("payeeId").asLong()).isEqualTo(payee));
+
+		undo(saved.get("batchId").asLong()).ok();
+
+		assertThat(registeredPayees()).isEqualTo(payeesBefore);
+		assertThat(rules().stream().filter(r -> r.get("rule").get("counterAccountId").asLong() == hobbies)).isEmpty();
+	}
+
+	@Test
+	void aCorrectionRuleOfAnotherAccountOrPayeeIsRefusedOnPreviewAndOnSave() {
+		long checking = checking("Safra");
+		long other = checking("Pan");
+		long hobbies = category("Livros");
+		JsonNode tx = pix(checking, "-80.00", "2026-08-04", "PIX Livraria Alfa");
+		JsonNode stranger = pix(checking, "-30.00", "2026-08-05", "PIX Padaria Beta");
+		long strangerPayee = api().post(Map.of("transactionId", stranger.get("id").asLong()), "/api/payees").ok()
+			.get("payee").get("id").asLong();
+		long id = tx.get("id").asLong();
+
+		for (Map<String, Object> rule : List.of(Map.<String, Object>of("accountId", other),
+				Map.<String, Object>of("payeeId", strangerPayee))) {
+			Map<String, Object> asked = Map.of("scope", "RULE", "accountId", hobbies, "rule", rule);
+			var onSave = correct(id, asked);
+			assertThat(onSave.status()).isEqualTo(400);
+			assertThat(onSave.body().get("message").asString()).isEqualTo("A condição da regra não inclui esta transação");
+			var onPreview = api().post(asked, "/api/transactions/{id}/correction/preview", id);
+			assertThat(onPreview.status()).isEqualTo(400);
+			assertThat(onPreview.body().get("message").asString()).isEqualTo("A condição da regra não inclui esta transação");
+		}
 	}
 
 	@Test
