@@ -77,7 +77,7 @@ export function saveNotice(
     return { text: 'Salvo.', detail: alsoChanged(changed) };
   }
   const learned =
-    plan.kind === 'rule' ? lesson(c.rule!.byPayee ? payee : null, conditionParts(c.rule!), result) : lesson(payee, [], result);
+    plan.kind === 'rule' ? lesson(c.payeeOfTransaction ? payee : null, conditionParts(c.rule!), result) : lesson(payee, [], result);
   return { text: `Aprendi: ${learned}.`, detail: alsoChanged(changed) };
 }
 

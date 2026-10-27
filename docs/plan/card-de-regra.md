@@ -110,6 +110,18 @@ telas.
 
 ### Handoff
 
+**Etapa 2 feita (PR de etapa, `Refs #295`).**
+
+- **Feito:** `CorrectionRequest.rule` é o `web.rule.RuleRequest`; `payeeOfTransaction` entrou no record de fora; `toCommand` recusa `id`, `enabled`, `title`, `counterAccountId`, `extraordinary` e `payeeOfTransaction` junto com `payeeId` (400 em português). `RuleDraft` tem as condições de `/api/rules` (`payeeId`, `direction`, `accountId`) e `payeeOfTransaction`; o sentido deixou de ser forçado. A sugestão manda o sentido da transação. Contrato e `schema.d.ts` regenerados; `CorrectionRule` é o `RuleRequest`.
+- **Front:** `correction.ts` ganhou `Condition` (a regra mais `payeeOfTransaction`) e `ruleOfCondition` (separa o campo para o pedido); o `Draft` e a tela não mudaram. O `Draft.sameAccount` virou `accountOnly`, para o `grep` do "Pronto quando" não achar o nome antigo.
+- **Decisões:** na comparação "mudou desde que abriu?", o sentido fica de fora (`sameCondition`): o da transação pode diferir do da regra seguida, que vale para os dois, e isso não é mudança da pessoa. `extraordinary` na regra é recusado se vier preenchido (o `null` passa).
+- **Pegadinhas:** os testes de fluxo com `"byPayee"` no corpo passavam em silêncio (o Jackson ignora o campo desconhecido), então foram reescritos com `payeeOfTransaction` e `direction`; os demais mandam a regra sem sentido, que agora é aceita e vale para entrada e saída. Testes novos no `RuleFlowTest`: regra sem sentido, regra que não casa (sentido, outra conta, outro favorecido; na prévia e na gravação), campos de ação e `payeeId` junto com `payeeOfTransaction`, e `payeeOfTransaction` cadastrando o favorecido no mesmo lote (um desfazer volta os dois). O `review-page.spec.ts` não monta corpo de regra, então não mudou. O `command` de uma sugestão de regra no formato novo (e aceitá-lo) é afirmado no `SuggestionFlowTest`, e o "só nesta conta" (`accountId` na regra) no `RuleFlowTest`.
+- **Pendências:**
+  - o `grep "byPayee|sameAccount"` do "Pronto quando" ainda acha `RuleSuggestions.Proposal.byPayee` (previsto no contrato) e o `byPayee` do agrupamento de `learned.ts`/`learned-page.ts` (outro assunto: regras por favorecido) → descartada (nomes internos que não são da API).
+  - cinco arquivos vazios (`back/Chromium`, `Conferindo`, `Dependências`, `JDK`, `Node`), commitados por engano no #289, quebravam o `javac` em ambiente sem UTF-8 → resolvida aqui (removidos).
+- **Achados do `/code-review`:** corrigidos aqui o `fact(s)` indefinido em `conditionOf`, a conta de `sameCondition` (comparada como "restrita ou não", com teste), o import e o Javadoc. Ficaram, sem mudança: o sentido da transação que estreita uma regra seguida que valia para os dois (era assim, forçado pelo back) → descartada (comportamento de hoje); texto do nome junto com `payeeOfTransaction` e `accountId` sem conferir a conta → descartada (a regra de `/api/rules` aceita o mesmo; só o front manda esse pedido); `extraordinary: false` recusado → descartada (o contrato manda recusar o campo preenchido; o front manda `null`); `accountOnly` não zerado em `draftFromSuggestion` → descartada (já era assim).
+- **Verificado:** `mvn install` (1146 testes), `npm test`, `lint`, `format:check`, `node tools/e2e/rodar.mjs` (26 jornadas) e `node tools/verificar.mjs` verdes.
+
 ## 3. Componente único em Regras e O que o Cofre aprendeu
 
 **Revisar:** não — o usuário revisa a entrega inteira no PR final, pelos prints de cada etapa (decidido no preparar).

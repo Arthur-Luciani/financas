@@ -13,6 +13,7 @@ import dev.financas.classification.application.correction.CorrectTransactionUseC
 import dev.financas.classification.application.correction.CorrectTransactionUseCase.RuleDraft;
 import dev.financas.classification.application.correction.CorrectTransactionUseCase.Scope;
 import dev.financas.classification.domain.classifier.Classifier;
+import dev.financas.classification.domain.rule.Direction;
 import dev.financas.classification.domain.suggestion.JoinSuggestions;
 import dev.financas.classification.domain.suggestion.RuleSuggestions;
 import dev.financas.classification.domain.suggestion.RuleSuggestions.Proposal;
@@ -88,8 +89,10 @@ public class SuggestionsUseCase {
 		if (p.isPayeeDefault()) {
 			return new Command(tx.id(), Scope.PAYEE, p.accountId(), p.title(), null, null, null, null, null);
 		}
-		RuleDraft draft = new RuleDraft(p.byPayee(), p.counterpartyOp(), p.counterpartyText(), null, null, null,
-				p.amountMin(), p.amountMax(), null, null, false, null);
+		// a sugestão vale para o sentido da transação (a correção de regra não o força mais)
+		Direction direction = Classifier.theFact(tx).map(Direction::of).orElse(null);
+		RuleDraft draft = new RuleDraft(null, p.byPayee(), p.counterpartyOp(), p.counterpartyText(), null, null, null,
+				direction, p.amountMin(), p.amountMax(), null, null, null, null);
 		return new Command(tx.id(), Scope.RULE, p.accountId(), p.title(), null, null, draft, Set.copyOf(adopt), null);
 	}
 

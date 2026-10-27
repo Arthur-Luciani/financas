@@ -1,6 +1,8 @@
 import { CORRENTE, FUTEBOL as FUTEBOL_CATEGORY, MERCADO, RECEITAS, SALDO_INICIAL, counter, fact, transaction } from '../api/testing';
-import { CorrectionRule, Resolution, Rule, Transaction } from '../api/types';
+import { Resolution, Rule, Transaction } from '../api/types';
 import {
+  Condition,
+  ruleOfCondition,
   Draft,
   Subject,
   conditionError,
@@ -65,8 +67,14 @@ const FUTEBOL_RULE: Rule = {
 };
 
 /** A condição sem nada além do favorecido; o teste muda o que precisa. */
-const ONLY_PAYEE: CorrectionRule = {
-  byPayee: true,
+const ONLY_PAYEE: Condition = {
+  id: null,
+  enabled: null,
+  title: null,
+  counterAccountId: null,
+  extraordinary: null,
+  payeeId: null,
+  payeeOfTransaction: true,
   counterpartyOp: null,
   counterpartyText: null,
   descriptionOp: null,
@@ -76,7 +84,8 @@ const ONLY_PAYEE: CorrectionRule = {
   amountMax: null,
   dayMin: null,
   dayMax: null,
-  sameAccount: false,
+  direction: 'OUT',
+  accountId: null,
   document: null,
 };
 
@@ -179,7 +188,7 @@ describe('sidebar de correção', () => {
       expect(plan.kind).toBe('rule');
       expect(plan.correction).toEqual({
         scope: 'RULE',
-        rule: { ...ONLY_PAYEE, amountMin: 55, amountMax: 65 },
+        ...ruleOfCondition({ ...ONLY_PAYEE, amountMin: 55, amountMax: 65 }),
         accountId: 6,
         title: 'Futebol',
         extraordinary: false,
@@ -208,7 +217,12 @@ describe('sidebar de correção', () => {
     it('as condições da regra que a sidebar não mostra (conta, documento) continuam nela', () => {
       const s = futebol({ ...FUTEBOL_RULE, accountId: CORRENTE.id, document: '12345678000190' });
       const plan = planSave(s, edit(s, { amountOp: 'between', amountA: '55', amountB: '65' }));
-      expect(plan.correction.rule).toMatchObject({ sameAccount: true, document: '12345678000190' });
+      expect(plan.correction.rule).toMatchObject({ accountId: CORRENTE.id, document: '12345678000190' });
+      expect(isDirty(s, startDraft(s))).toBe(false);
+    });
+
+    it('a regra seguida restrita a outra conta que a da transação aberta não conta como mudança', () => {
+      const s = futebol({ ...FUTEBOL_RULE, accountId: CORRENTE.id + 100 });
       expect(isDirty(s, startDraft(s))).toBe(false);
     });
 
@@ -236,7 +250,10 @@ describe('sidebar de correção', () => {
       expect(ruleProblem(s, d)).toBeNull();
       const plan = planSave(s, d);
       const rule = plan.correction.rule!;
-      expect(rule).toEqual({ ...ONLY_PAYEE, byPayee: false, counterpartyOp: 'CONTAINS', counterpartyText: 'AURORA' });
+      expect(plan.correction.payeeOfTransaction).toBe(false);
+      expect(rule).toEqual(
+        ruleOfCondition({ ...ONLY_PAYEE, payeeOfTransaction: false, counterpartyOp: 'CONTAINS', counterpartyText: 'AURORA' }).rule,
+      );
       expect(plan.correction.title).toBe('');
       expect(describeCondition(rule)).toBe('nome contém AURORA');
     });
@@ -346,7 +363,7 @@ describe('sidebar de correção', () => {
         scope: 'RULE',
         accountId: 6,
         title: 'Padaria',
-        rule: { ...ONLY_PAYEE, byPayee: false, counterpartyOp: 'STARTS_WITH', counterpartyText: 'PADARIA MAIO' },
+        ...ruleOfCondition({ ...ONLY_PAYEE, payeeOfTransaction: false, counterpartyOp: 'STARTS_WITH', counterpartyText: 'PADARIA MAIO' }),
       });
       expect([d.mode, d.payeeOp, d.payeeText, d.name, d.accountId]).toEqual(['rule', 'STARTS_WITH', 'PADARIA MAIO', 'Padaria', 6]);
       const plan = planSave(s, d);

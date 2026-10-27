@@ -1023,23 +1023,10 @@ export interface components {
             title?: string | null;
             note?: string | null;
             extraordinary?: boolean | null;
-            rule?: components["schemas"]["dev.financas.classification.web.correction.CorrectionRequest.RuleRequest"] | null;
+            rule?: components["schemas"]["dev.financas.classification.web.rule.RuleRequest"] | null;
+            payeeOfTransaction?: boolean | null;
             adopt?: number[] | null;
             aboveRuleId?: number | null;
-        };
-        "dev.financas.classification.web.correction.CorrectionRequest.RuleRequest": {
-            byPayee: boolean | null;
-            counterpartyOp: ("IS" | "CONTAINS" | "STARTS_WITH") | null;
-            counterpartyText: string | null;
-            descriptionOp: ("IS" | "CONTAINS" | "STARTS_WITH") | null;
-            descriptionText: string | null;
-            channels: ("PIX" | "TED" | "BOLETO" | "DEBIT" | "CREDIT" | "FEE" | "YIELD" | "WITHDRAWAL" | "DEPOSIT" | "REVERSAL" | "OTHER")[] | null;
-            amountMin: number | null;
-            amountMax: number | null;
-            dayMin: number | null;
-            dayMax: number | null;
-            sameAccount: boolean | null;
-            document: string | null;
         };
         "dev.financas.classification.web.correction.CorrectionController.CorrectionResponse": {
             transaction: components["schemas"]["dev.financas.ledger.web.transaction.TransactionView"];

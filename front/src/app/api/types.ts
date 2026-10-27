@@ -88,8 +88,8 @@ export type Resolution = S['dev.financas.classification.web.correction.Correctio
 
 export type CorrectionScope = NonNullable<Correction['scope']>;
 
-/** As condições da regra da sidebar; a direção é sempre a da transação. Valores sem sinal. */
-export type CorrectionRule = S['dev.financas.classification.web.correction.CorrectionRequest.RuleRequest'];
+/** A regra da correção: o mesmo formato de `/api/rules` (ADR-0038), só com as condições. Valores sem sinal. */
+export type CorrectionRule = S['dev.financas.classification.web.rule.RuleRequest'];
 
 /**
  * A correção (sidebar, revisão, sugestão aceita). Campo ausente não muda; título vazio tira;

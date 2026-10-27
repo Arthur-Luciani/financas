@@ -8,7 +8,7 @@ import { apiMessage } from '../api/errors';
 import { HistoryApi } from '../api/history-api';
 import { LedgerApi } from '../api/ledger-api';
 import { SourcesApi } from '../api/sources-api';
-import { Batch, Correction, CorrectionRule, Entry, Preview, PreviewChange, RuleSuggestion, SourceRecord } from '../api/types';
+import { Batch, Correction, Entry, Preview, PreviewChange, RuleSuggestion, SourceRecord } from '../api/types';
 import { causeLabel } from '../history/history';
 import { UndoService } from '../history/undo';
 import { channelLabel, facts, statusPending } from '../ledger/transactions';
@@ -149,7 +149,7 @@ export class TransactionDrawer {
   ]);
 
   /** A condição da regra, já entendida; null fora do modo regra. */
-  protected readonly condition = computed<CorrectionRule | null>(() => this.withDraft((s, d) => rules.conditionOf(s, d), null));
+  protected readonly condition = computed<rules.Condition | null>(() => this.withDraft((s, d) => rules.conditionOf(s, d), null));
   protected readonly hasCondition = computed(() => rules.hasCondition(this.condition()));
   protected readonly ruleTitle = computed(() => this.withDraft((s, d) => rules.ruleTitle(s, d), null));
   protected readonly ruleProblem = computed(() => this.withDraft((s, d) => rules.ruleProblem(s, d), null) ?? this.previewError());
