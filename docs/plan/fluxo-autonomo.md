@@ -633,6 +633,50 @@ O usuário, com uma sessão ajudando e conferindo:
 
 ### Handoff
 
+**Feito.** O usuário criou o milestone **Piloto** (número 2), a tarefa agendada "etapa" (gatilho de API, sem horário) e os
+três segredos (`PILOTO_GATILHO_URL`, `PILOTO_GATILHO_TOKEN`, `PILOTO_GH_TOKEN`); a sessão conferiu a tarefa pela lista
+e validou os três pontos que a etapa 3 deixou, numa issue e numa entrega de teste (#305, #306, #307, todos fechados).
+A rotina da madrugada foi **desativada**, não apagada. `processo.md` (item 4 e a nota "Em implantação" do item 7),
+`docs/operacao.md` ("O Piloto") e a skill `preparar` (§5) ajustados. Sem back, front, `deploy/` nem `installer/`: não há
+`mvn install`.
+
+**Validação de verdade (Pronto quando).**
+- (2) **Disparo: passou.** O `workflow_dispatch` com a #305
+  ([run](https://github.com/Arthur-Luciani/financas/actions/runs/40432252106)) chamou o gatilho (`Disparada a sessão da
+  #305: https://claude.ai/code/cse_015EoPZubMtpHmN3NoqUUGzK`), a sessão abriu e comentou `<!-- piloto:reserva etapa=1 -->`
+  cerca de um minuto depois, sem branch nem PR (como o corpo da issue mandava).
+- (3) **PR final com o `PILOTO_GH_TOKEN` roda o CI: passou.** O merge do PR de etapa #306 em `entrega/305-teste` (feito
+  pelo usuário, o caminho do `Revisar: sim`) chamou o `aposMerge`, que abriu o PR final #307 (`Closes #305`) e marcou o `[x]`
+  na #305; o CI (`pull_request`) nasceu para o #307 ([run](https://github.com/Arthur-Luciani/financas/actions/runs/40432594312),
+  cancelado em seguida para não gastar minutos).
+- (1) **Squash do `GITHUB_TOKEN` não dispara outro workflow: não validado.** O squash do `piloto.yml` só acontece quando o
+  portão passa, e o portão lê o contrato do plano **na `main`**: simular exigiria um plano de teste na `main`, o que não
+  se faz. É comportamento documentado do GitHub. → etapa 7 (o ensaio): na etapa 5 da #293, que entra sozinha, conferir
+  nos runs que o squash do `GITHUB_TOKEN` não gerou `CI` nem `Piloto` por si.
+
+**Decisões.**
+- A madrugada fica **desativada**, não apagada (escolha do usuário). → descartada (apagar é do usuário; a nota do
+  `processo.md` diz isso).
+- Issue pequena precisa de um `## Etapas` com **um** item: sem ele a `etapaDaVez` é `null` e o vigia a pula (`if (!k)
+  continue`), e a skill `etapa` encerra ("sem etapa pendente"). Descoberto porque o vigia não disparou a #305 ao entrar no
+  milestone. Resolvido nos docs (o `preparar` §5 e o `processo.md`, item 4), não no código; a alternativa (tratar corpo sem
+  checklist como etapa 1 em `etapaDaVez`) e o aviso do vigia ficam na #308. → resolvida aqui (docs) e → #308 (código).
+
+**Pegadinhas.**
+- A tarefa "etapa" lista só o conector Claude-Docs (como a da madrugada) e o modelo vazio (padrão da conta); a sessão
+  comentou na issue normalmente, então o acesso ao GitHub funciona.
+- O merge feito pela API do GitHub apaga a branch da etapa sozinho; a `entrega/` de teste não saiu (o proxy do git da
+  sessão recusou o `push --delete`). → `entrega/305-teste` para o usuário apagar no GitHub.
+- A sessão do disparo seguiu o corpo da #305 (reservar, comentar, tirar do milestone, encerrar), o que mostra que a
+  `etapa` obedece o contrato da issue; a #305 saiu do milestone sozinha.
+
+**Pendências descobertas.**
+- Rotina da madrugada ainda na lista → descartada (o usuário prefere mantê-la desativada).
+- Validação (1) do `GITHUB_TOKEN` → etapa 7.
+- A branch do Claude desta sessão (`ccr-…`) não tem prefixo aceito pelo `pr/branch` do verificador → pergunta ao usuário
+  ao abrir o PR (renomear a branch ou aceitar `ccr-`); destino no corpo do PR.
+- Issue pequena sem `## Etapas` nunca é disparada → #308.
+
 ## 7. Ensaio na #293
 
 **Revisar:** sim — é o ensaio; o usuário acompanha.
