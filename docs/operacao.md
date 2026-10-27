@@ -585,7 +585,7 @@ do PC ligado), e sempre com o `tools/piloto.mjs` da `main`. O fluxo e os marcado
 | `schedule` (de hora em hora, no minuto 17), `push` na `main` em `docs/plan/**`, issue posta no milestone **Piloto** | **Vigia**: dispara a issue do Piloto em que nada anda (sem PR e sem reserva válida de 6 horas), retoma o PR de etapa parado há mais de 2 horas por motivo da sessão (CI vermelho, parecer reprovado ou ausente, conflito) e passa todo PR de etapa aberto pelo portão (cobre um evento perdido na fila). Issue grande cujo plano não está na `main` não dispara |
 | `workflow_dispatch` | Com o número de uma issue aberta, dispara a sessão dela direto (para testar o gatilho); sem número, roda o vigia |
 
-**Segredos do repositório** (Settings → Secrets and variables → Actions → Secrets; a criação é a etapa 6 da #299):
+**Segredos do repositório** (Settings → Secrets and variables → Actions → Secrets; criados na etapa 6 da #299):
 
 | Segredo | O que é |
 |---|---|
@@ -609,7 +609,9 @@ grupo `concurrency`), o vigia o refaz: PR que passa no portão é mergeado, e et
 marcada e segue.
 
 **Disparar à mão.** Actions → Piloto → Run workflow, com o número da issue. A resposta do gatilho (a URL da sessão)
-aparece no log.
+aparece no log (`Disparada a sessão da #N: https://claude.ai/code/…`); a sessão reserva a issue cerca de um minuto
+depois. O vigia e a skill `etapa` só acham a etapa da vez no checklist `## Etapas` (ao menos um item sem `[x]`): numa
+issue sem ele o disparo à mão abre a sessão, mas ela encerra sem reservar nada (#308).
 
 **Ler o log.** Cada passo diz o que decidiu: `PR #N: sem merge (motivo)` mostra o primeiro portão que falhou;
 `Vigia: #N: …` o motivo de um disparo. Um PR que "não anda" costuma ter o motivo ali. O erro de uma chamada ao GitHub ou

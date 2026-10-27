@@ -146,7 +146,8 @@ Vazio até o PR da etapa: feito, pendente, decisões, pegadinhas, pendências de
   entra sozinho pelos portões (item 7).
 - **O teste do contrato**: um agente faria a etapa sem perguntar nada. Se falta decisão, é do preparar.
 - **Issue de uma etapa só** no Piloto não ganha plano: o contrato é o corpo da issue (item 3), com
-  "Pronto quando" e nada "Em aberto".
+  "Pronto quando" e nada "Em aberto". Leva também um `## Etapas` com **um** item: é por ele que o vigia e a skill
+  `etapa` acham a etapa da vez, e sem ele a issue nunca é disparada.
 
 ### Entrega
 
@@ -241,10 +242,12 @@ momentos: o **preparar** (o contrato), o **destravar** (quando a sessão para) e
 **Em implantação** ([#299](https://github.com/Arthur-Luciani/financas/issues/299), [plano](fluxo-autonomo.md)): o
 formato do contrato, o verificador (item 6), este texto, o `piloto.yml` (a orquestração, em
 [`docs/operacao.md`](../operacao.md#o-piloto)), o subagente `conferir-contrato` (`.claude/agents/`) e as skills
-`preparar` e `etapa` (`.claude/skills/`) já existem; a skill `madrugada` saiu. Falta a configuração fora do
-repositório (etapa 6: milestone, tarefa agendada "etapa", segredos, apagar a rotina da madrugada), o ensaio na #293
-(etapa 7) e o `conferir-desenho` (etapa 8). Até lá as etapas andam à mão (`/longa`). A tarefa agendada da madrugada continua criada até a etapa 6, mas sem a
-skill que ela invoca: **pause-a** (ou apague-a) no claude.ai assim que este texto chegar à `main`.
+`preparar` e `etapa` (`.claude/skills/`) já existem; a skill `madrugada` saiu. A configuração fora do repositório
+(milestone **Piloto**, tarefa agendada "etapa" com o gatilho de API e os três segredos) está feita e o gatilho foi
+provado (o disparo e o PR final com o CI; o squash do `GITHUB_TOKEN` sem efeito em cascata só se vê no ensaio). Falta o
+ensaio na #293 (etapa 7) e o `conferir-desenho` (etapa 8). Até lá as etapas andam à mão (`/longa`).
+A tarefa agendada da madrugada está desativada, não apagada, e aponta para uma skill que não existe mais: apague-a no
+claude.ai quando quiser.
 
 ## 8. Comprovar um PR com a demonstração
 
