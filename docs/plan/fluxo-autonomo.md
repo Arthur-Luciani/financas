@@ -810,7 +810,7 @@ prancheta.
 
 ## 9. Backlog revisto
 
-**Revisar:** sim — fecha a #299.
+**Revisar:** sim — fecha a #299, salvo a etapa 8 ainda aberta (ver o Handoff).
 
 ### Objetivo
 Deixar o backlog no modelo novo: cada issue aberta está no Piloto ou diz o que falta para entrar; a
@@ -822,7 +822,7 @@ madrugada some de vez.
   aberto", ou "é do PC: `deploy/`/`installer/`").
 - O milestone Madrugada: esvaziado e fechado.
 - `docs/plan/processo.md`, item 7: sai a nota "Em implantação"; este Handoff; o PR é `docs:` com
-  `Closes #299`.
+  `Closes #299` (com a etapa 8 aberta, `Refs #299`).
 
 ### Comportamentos
 - Nenhuma issue aberta sem um destino: no Piloto ou com o comentário.
@@ -840,3 +840,33 @@ madrugada some de vez.
 - O milestone Madrugada fechado; `node tools/verificar.mjs` verde.
 
 ### Handoff
+
+**Feito.** A etapa andou antes da 8, que o usuário pulou (sem comprovação de tela ainda). Sem código: não há `mvn install`.
+Cada issue aberta ganhou o destino abaixo, em comentário na própria issue; o milestone Madrugada (0 issues, aberto) foi
+fechado; `processo.md`, item 7, e a linha do Piloto no `CLAUDE.md` deixam de dizer "em implantação".
+
+| # | Tipo | Destino |
+|---|---|---|
+| [#299](https://github.com/Arthur-Luciani/financas/issues/299) | manutenção | segue aberta: falta a etapa 8 (`conferir-desenho`, na #295) |
+| [#292](https://github.com/Arthur-Luciani/financas/issues/292) | ideia | **fechada** como duplicada da #295: as decisões viraram #293 (feita), #294 e #291, e as perguntas de tela estão na #295 |
+| [#294](https://github.com/Arthur-Luciani/financas/issues/294) | manutenção | falta o preparar (grande, sem plano); desbloqueada, e a etapa de API ficou menor: a #293 já tirou `self` da API e do modelo, sobraram as colunas no banco e `defaultAccountId` |
+| [#295](https://github.com/Arthur-Luciani/financas/issues/295) | melhoria | falta o preparar, **depois das cinco decisões "Em aberto"** (onde o card abre, aba Regra, atalho R, celular) |
+| [#291](https://github.com/Arthur-Luciani/financas/issues/291) | melhoria | falta o preparar; a etapa do back já está liberada, a do front espera a #295 |
+| [#284](https://github.com/Arthur-Luciani/financas/issues/284), [#110](https://github.com/Arthur-Luciani/financas/issues/110), [#95](https://github.com/Arthur-Luciani/financas/issues/95), [#68](https://github.com/Arthur-Luciani/financas/issues/68) | ideia | fica como ideia (não vai ao Piloto); cada comentário lista o que falta decidir |
+
+**Decisões.**
+- O PR é `Refs #299`, não `Closes`: a etapa 8 segue aberta e a #299 só fecha com ela (escolha do usuário).
+- Nenhuma issue do backlog entra no Piloto agora: as três grandes não têm plano e as quatro ideias terminam numa decisão
+  do usuário. O primeiro candidato é a #294 (ou a etapa do back da #291), com o `preparar`.
+- O "Parar se" da etapa não disparou: eram poucas issues e as decisões viraram comentário.
+
+**Pegadinhas.**
+- A #292 já listava as quatro issues e dizia fechar quando elas estivessem feitas; foi tratada como duplicada porque a
+  condição de fechamento passou à #295.
+- O corpo da #294 ainda cita o `self` na API, que a #293 (etapa 4) já tirou.
+- Conferido no código (2026-10-27) que a #294 não é duplicada: `V4` ainda tem as colunas e ~14 arquivos as leem.
+
+**Pendências descobertas.**
+- Etapa 8 (`conferir-desenho` e a captura da prancheta no `comprovar-pr`) → segue na #299, a ser provada na #295.
+- A tarefa agendada da madrugada, desativada e não apagada no claude.ai → descartada (é do usuário, já avisado no
+  `processo.md`, item 7).
