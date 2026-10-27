@@ -99,6 +99,7 @@ O nome da entrega é `entrega/<N>-<nome>`, `<nome>` = o arquivo do plano sem `.m
    envie.
 2. A branch da etapa sai da entrega, com o prefixo do tipo e o número (`feat/`, `fix/`, `docs/`, `refactor/`,
    `test/`, `chore/`, `perf/`): `feat/<N>-<resumo-da-etapa>`. Resumo curto, em minúsculas, com hífens.
+   A `ccr-…` que a plataforma designa para a sessão não passa no verificador (#318): crie a da etapa a partir dela e suba essa.
 
 ## 5. Implementar
 

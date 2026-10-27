@@ -20,7 +20,9 @@ Issue é **trabalho a fazer agora**:
 Branch com o prefixo do tipo e o número (`fix/33-conta-padrao`, `feat/80-aviso-da-fonte`); prefixos:
 `feat/`, `fix/`, `docs/`, `refactor/`, `test/`, `chore/`, `perf/`. A branch de entrega de um trabalho grande
 no Piloto é `entrega/<N>-<nome>` (item 4), sem tipo. PR com squash merge e título em
-Conventional Commits, em português. CI verde antes do merge. Mais de uma coisa num PR só quando são da
+Conventional Commits, em português. CI verde antes do merge. A sessão da nuvem recebe uma branch `ccr-…`, que o
+verificador não aceita (de propósito, #318): ela cria a branch do tipo (`fix/<N>-…`) a partir da `ccr-…` e é essa que
+sobe e abre o PR. Mais de uma coisa num PR só quando são da
 mesma issue.
 
 ## 2. Rótulos
