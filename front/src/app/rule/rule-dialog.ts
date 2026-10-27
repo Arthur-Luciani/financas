@@ -1,4 +1,4 @@
-import { Component, ElementRef, Injectable, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Injectable, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { Observable, Subscription, forkJoin, tap } from 'rxjs';
 
 import { AccountStore } from '../account/account-store';
@@ -189,7 +189,7 @@ export class RuleDialog {
   });
   protected readonly reported = computed(() => {
     const o = this.origin();
-    return o ? (reportedName(o) ?? this.fact()?.description ?? '') : '';
+    return o ? (reportedName(o) ?? this.fact()?.description ?? 'sem nome') : '';
   });
   /** a regra que a transação já segue: salvar a edita */
   protected readonly editing = computed(() => this.origin()?.rule ?? null);
@@ -212,7 +212,9 @@ export class RuleDialog {
     if (typeof window.matchMedia === 'function') {
       const query = window.matchMedia('(max-width: 760px)');
       this.phone.set(query.matches);
-      query.addEventListener('change', (e) => this.phone.set(e.matches));
+      const onChange = (e: MediaQueryListEvent): void => this.phone.set(e.matches);
+      query.addEventListener('change', onChange);
+      inject(DestroyRef).onDestroy(() => query.removeEventListener('change', onChange));
     }
     effect((onCleanup) => {
       const request = this.store.request();
@@ -258,7 +260,8 @@ export class RuleDialog {
   }
 
   protected cancel(): void {
-    if (this.store.request() !== null) {
+    // gravando, fechar deixaria a resposta fechar o diálogo de outra transação
+    if (this.store.request() !== null && !this.saving()) {
       this.store.close();
     }
   }
