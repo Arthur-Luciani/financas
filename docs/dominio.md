@@ -123,7 +123,7 @@ tipo da mãe), posição entre as irmãs, arquivar a mãe arquiva as filhas.
 |---|---|---|
 | A classificar (`SUSPENSE`) | patrimônio | a contrapartida de quem ainda não foi classificado |
 | Saldo inicial (`OPENING_BALANCE`) | patrimônio | o saldo de abertura de cada conta acompanhada |
-| Contas próprias não acompanhadas (`OWN_UNTRACKED`) | ativo | o destino de uma regra de favorecido para uma conta sua que não é acompanhada (a migração do app antigo e a demonstração usam) |
+| Contas próprias não acompanhadas (`OWN_UNTRACKED`) | ativo | o destino de uma regra de favorecido para uma conta sua que não é acompanhada (hoje a migração do app antigo e a demonstração) |
 | Receitas (`INCOME`) | receita | entradas sem regra (`AUTO`) |
 | Rendimentos (`YIELD`) | receita | rendimento da conta (`AUTO`) |
 
@@ -167,7 +167,7 @@ documento) e ações (nome, conta de contrapartida, extraordinário). A **regra 
 (`PayeeRules`) é a que tem como condição só o favorecido (com ou sem direção) e como ação só uma conta: é o
 "Sempre para" da revisão e da sidebar e o campo da tela "O que o Cofre aprendeu". A conta é uma categoria ou
 uma conta sua, mas não a conta onde estão as transações dele; uma conta sua (ativo ou passivo) já é uma
-transferência, pela classe da conta, e nada no código reconhece um "sou eu". A conta mostrada do favorecido é a
+transferência, pela classe da conta, e a classificação não reconhece um "sou eu". A conta mostrada do favorecido é a
 da regra sem direção ou, sem ela, a das regras de saída e de entrada quando apontam para a mesma. Vale antes a regra com **mais
 condições** (a especificidade é a contagem simples dos campos preenchidos; valor, dia do mês e meios contam um
 cada, ADR-0036); a prioridade (menor vale antes) desempata entre as de mesma especificidade; regras desligadas
@@ -323,6 +323,7 @@ automático antes de migrar um banco com dados). Dinheiro em `TEXT` decimal com 
 | V6 Leituras | `recurring_dismissed` |
 | V7 Datas do cadastro | `created_at` e `updated_at` em `rule` e `payee` (nulos nos de antes) |
 | V8 Marca de revisão | `review_mark` (a transação, a escolhida com que saiu da fila e se foi "Sempre para"; sem chave estrangeira, para a marca da transação juntada voltar com o desfazer da junção) |
+| V9 Padrão e "sou eu" viram regras | cria as regras do favorecido a partir de `payee.default_account_id` e `payee.self` (as colunas ficam paradas até a #294) |
 
 ```mermaid
 erDiagram
