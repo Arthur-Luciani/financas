@@ -266,6 +266,7 @@ function clienteGitHub({ fetch, token, repo }) {
       body: corpo ? JSON.stringify(corpo) : undefined,
     });
     if (!r.ok) throw new Error(`${metodo} ${caminho}: ${r.status} ${await r.text()}`);
+    if (r.status === 204) return null;
     return cru ? r.text() : r.json();
   }
   /** Todas as páginas de uma lista (até 10 de 100). */
@@ -278,7 +279,7 @@ function clienteGitHub({ fetch, token, repo }) {
     }
     return todos;
   }
-  return { get: (c) => pedir('GET', c), lista, cru: (c) => pedir('GET', c, null, { cru: true }), patch: (c, b) => pedir('PATCH', c, b), put: (c, b) => pedir('PUT', c, b), post: (c, b) => pedir('POST', c, b) };
+  return { get: (c) => pedir('GET', c), lista, cru: (c) => pedir('GET', c, null, { cru: true }), patch: (c, b) => pedir('PATCH', c, b), put: (c, b) => pedir('PUT', c, b), post: (c, b) => pedir('POST', c, b), del: (c) => pedir('DELETE', c) };
 }
 
 /** Os planos de docs/plan/ da main (e de uma ref, se pedida), como [{ caminho, texto }]. */
@@ -382,10 +383,30 @@ async function aposMerge(ctx, pr) {
   if (depois.proxima === 'disparar') await disparar(ctx, n);
 }
 
+/**
+ * O `PUT /merge` não apaga a head branch. Só a do próprio repositório (a de fork não é nossa) e nunca a `entrega/*`
+ * (é a base do PR final). O merge e o [x] seguem mesmo se apagar falhar, então aqui falha vira aviso.
+ */
+async function apagarBranchDaEtapa(ctx, pr) {
+  const ref = pr.head?.ref;
+  if (!ref) return;
+  if (ref.startsWith('entrega/') || pr.head.repo?.full_name?.toLowerCase() !== ctx.repo.toLowerCase()) {
+    ctx.log(`PR #${pr.number}: branch ${ref} fica (entrega/* ou de fork).`);
+    return;
+  }
+  try {
+    await ctx.gh.del(`/git/refs/heads/${ref.split('/').map(encodeURIComponent).join('/')}`);
+    ctx.log(`PR #${pr.number}: branch ${ref} apagada.`);
+  } catch (erro) {
+    ctx.log(`::warning::PR #${pr.number}: não apaguei a branch ${ref}: ${erro.message}`);
+  }
+}
+
 async function mergearSePassar(ctx, avaliado) {
   if (!avaliado.portao.merge) { ctx.log(`PR #${avaliado.numero}: sem merge (${avaliado.portao.motivo}).`); return; }
   await ctx.gh.put(`/pulls/${avaliado.numero}/merge`, { merge_method: 'squash', sha: avaliado.pr.head.sha });
   ctx.log(`PR #${avaliado.numero}: squash na ${avaliado.pr.base.ref}.`);
+  await apagarBranchDaEtapa(ctx, avaliado.pr);
   await aposMerge(ctx, avaliado.pr);
 }
 
