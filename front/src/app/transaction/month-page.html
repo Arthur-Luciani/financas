@@ -136,7 +136,12 @@
     <div class="card bars">
       @for (b of bars(); track b.group.accountId) {
       <div class="bar-row" [class.open]="openGroup() === b.group.accountId">
-        <button class="bar-btn" (click)="toggleGroup(b.group.accountId)">
+        <button
+          class="bar-btn"
+          [attr.aria-expanded]="openGroup() === b.group.accountId"
+          (click)="toggleGroup(b.group.accountId)"
+          (keydown)="onTreeKey($event)"
+        >
           <span class="bar-name" [class.uncategorized]="b.group.accountId === null">{{ b.name }}</span>
           <span class="track">
             <span class="fill" [style.width.%]="b.width" [style.background]="b.color"></span>
@@ -154,7 +159,7 @@
             <button (click)="review()">Revisar →</button>
           </div>
           } @if (b.showParts) { @for (p of b.parts; track p.key) {
-          <button class="part-btn" (click)="togglePart(p.key)">
+          <button class="part-btn" [attr.aria-expanded]="openPart() === p.key" (click)="togglePart(p.key)" (keydown)="onTreeKey($event)">
             <span class="part-name">{{ p.name }}</span>
             <span class="track thin"><span class="fill part" [style.width.%]="p.width" [style.background]="b.color"></span></span>
             <span class="part-value">{{ brl(p.value) }}</span>
@@ -185,7 +190,8 @@
     class="tx"
     [class.nested]="nested"
     [class.active]="drawer.transactionId() === line(l).transactionId"
-    (click)="drawer.open(line(l).transactionId, ids)"
+    (click)="drawer.open(line(l).transactionId, ids, false, false)"
+    (keydown)="onTreeKey($event)"
   >
     <span class="tx-date">{{ dayMonth(line(l).date) }}</span>
     <span class="tx-desc">

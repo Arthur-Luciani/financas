@@ -42,14 +42,17 @@ export class TransactionDrawerStore {
   hasUnsaved: () => boolean = () => false;
   /** a troca de transação que espera o usuário salvar ou descartar a alteração */
   readonly switchTo = signal<{ id: number; ids: readonly number[] } | null>(null);
+  /** ao abrir, o foco vai para o painel? (a lista que navega com as setas, como o Mês, fica com ele) */
+  focusPanel = true;
   /** de onde o painel foi aberto, para devolver o foco ao fechar */
   private origin: HTMLElement | null = null;
 
   /** a troca pendente ou em curso veio de ↑/↓? */
   private revealNext = false;
 
-  open(transactionId: number, ids: readonly number[] = [], byKey = false): void {
+  open(transactionId: number, ids: readonly number[] = [], byKey = false, focusPanel = true): void {
     this.revealNext = byKey;
+    this.focusPanel = focusPanel;
     const current = this.transactionId();
     if (current !== null && current !== transactionId && this.hasUnsaved()) {
       this.switchTo.set({ id: transactionId, ids });
@@ -256,7 +259,7 @@ export class TransactionDrawer {
       }
       document.body.classList.add('painel-aberto');
       onCleanup(() => document.body.classList.remove('painel-aberto'));
-      untracked(() => queueMicrotask(() => this.panel()?.nativeElement.focus()));
+      untracked(() => this.drawer.focusPanel && queueMicrotask(() => this.panel()?.nativeElement.focus()));
     });
     this.drawer.hasUnsaved = () => this.dirty();
     // cada transação aberta carrega a transação, a resolução e a regra seguida, e começa um
