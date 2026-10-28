@@ -14,7 +14,7 @@
       @if (phone()) {
       <button class="back" type="button" aria-label="Voltar" (click)="cancel()">‹</button>
       }
-      <h2 id="rule-dialog-title">{{ editing() ? 'Regra que esta transação segue' : 'Nova regra' }}</h2>
+      <h2 id="rule-dialog-title">{{ !editing() ? 'Definir uma regra' : named() ? 'Regra de ' + reported() : 'Regra desta transação' }}</h2>
       @if (!phone()) {
       <button class="close" type="button" aria-label="Fechar" (click)="cancel()">×</button>
       }
