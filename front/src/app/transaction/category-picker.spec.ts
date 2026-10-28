@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 
 import { AccountStore } from '../account/account-store';
-import { ACCOUNTS } from '../api/testing';
+import { ACCOUNTS, MERCADO } from '../api/testing';
 import { CategoryPicker } from './category-picker';
 
 /** Setas ← e → no seletor: abrem e fecham as mães sem sair da busca (#344). */
@@ -103,5 +103,116 @@ describe('category-picker: ← e →', () => {
     await render();
     expect(await press('ArrowRight')).toBe(false);
     expect(await press('ArrowLeft')).toBe(false);
+  });
+});
+
+/** O modo `compact` do card de regra: lista ancorada, sem atalhos, grupos recolhidos (#345). */
+describe('category-picker: compact', () => {
+  let el: HTMLElement;
+  let fixture: ReturnType<typeof TestBed.createComponent<CategoryPicker>>;
+
+  async function render(): Promise<void> {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  function labels(): string[] {
+    return [...el.querySelectorAll('.row')].map((r) => r.querySelector('.label')!.textContent!.trim());
+  }
+
+  async function setup(compact: boolean): Promise<void> {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    fixture = TestBed.createComponent(CategoryPicker);
+    el = fixture.nativeElement;
+    document.body.appendChild(el);
+    fixture.componentRef.setInput('compact', compact);
+    const http = TestBed.inject(HttpTestingController);
+    TestBed.inject(AccountStore).ensureLoaded();
+    for (let i = 0; i < 3; i++) {
+      fixture.detectChanges();
+      for (const req of http.match((r) => r.url === '/api/accounts')) req.flush(ACCOUNTS);
+      await fixture.whenStable();
+    }
+  }
+
+  it('sem o compacto, o campo tem o /, a lista é a do painel e os atalhos valem', async () => {
+    await setup(false);
+    el.querySelector<HTMLElement>('.field')!.click();
+    await render();
+    expect(el.querySelector('.field kbd')).not.toBeNull();
+    expect(el.querySelector('.pop.compact')).toBeNull();
+    expect(el.querySelector('.veil.clear')).toBeNull();
+    expect(fixture.componentInstance.shortcuts().length).toBeGreaterThan(0);
+    expect(labels()).toContain('Receitas');
+  });
+
+  it('abre ancorada, sem o /, sem atalhos e sem véu', async () => {
+    await setup(true);
+    el.querySelector<HTMLElement>('.field')!.click();
+    await render();
+    expect(el.querySelector('.field kbd')).toBeNull();
+    expect(el.querySelector('.pop.compact')).not.toBeNull();
+    expect(el.querySelector('.veil.clear')).not.toBeNull();
+    expect(fixture.componentInstance.shortcuts()).toEqual([]);
+    await new Promise((r) => setTimeout(r));
+    expect(document.activeElement).toBe(el.querySelector('.search input'));
+  });
+
+  it('recolhe os grupos fora do principal, com a contagem, e abre ao clicar', async () => {
+    await setup(true);
+    fixture.componentInstance.open();
+    await render();
+    expect(labels()).toContain('Mercado');
+    expect(labels()).not.toContain('Rendimentos');
+    const group = [...el.querySelectorAll<HTMLElement>('.row.group')].find((r) => r.textContent!.includes('Receitas'))!;
+    expect(group.textContent).toContain('▸');
+    expect(group.querySelector('.row-hint')!.textContent!.trim()).toMatch(/^\d+$/);
+    group.click();
+    await render();
+    expect(labels()).toContain('Rendimentos');
+  });
+
+  it('a busca acha nos grupos recolhidos', async () => {
+    await setup(true);
+    fixture.componentInstance.open();
+    await render();
+    const input = el.querySelector<HTMLInputElement>('.search input')!;
+    input.value = 'rendim';
+    input.dispatchEvent(new Event('input'));
+    await render();
+    expect(labels()).toContain('Rendimentos');
+  });
+
+  it('Esc fecha só a lista, sem subir ao diálogo, e o foco volta ao campo', async () => {
+    await setup(true);
+    fixture.componentInstance.open();
+    await render();
+    const ev = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    el.querySelector('.search input')!.dispatchEvent(ev);
+    await render();
+    await new Promise((r) => setTimeout(r));
+    expect(el.querySelector('.pop')).toBeNull();
+    expect(document.activeElement).toBe(el.querySelector('.field'));
+  });
+
+  it('escolher emite o valor e fecha', async () => {
+    await setup(true);
+    const emitted: number[] = [];
+    fixture.componentInstance.valueChange.subscribe((v) => emitted.push(v));
+    fixture.componentInstance.open();
+    await render();
+    [...el.querySelectorAll<HTMLElement>('.row')].find((r) => r.textContent!.includes('Mercado'))!.click();
+    await render();
+    expect(emitted).toEqual([MERCADO.id]);
+    expect(el.querySelector('.pop')).toBeNull();
+  });
+
+  it('com touch, a lista ganha a classe de 44px', async () => {
+    await setup(true);
+    fixture.componentRef.setInput('touch', true);
+    fixture.componentInstance.open();
+    await render();
+    expect(el.querySelector('.pop.compact.touch')).not.toBeNull();
   });
 });

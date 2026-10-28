@@ -332,3 +332,48 @@ kbd {
   color: var(--error-ink);
   padding: 5px 6px;
 }
+
+/* no card de regra (#345): a lista fica ancorada ao campo, do tamanho dele, e rola por dentro */
+:host(.compact) {
+  position: relative;
+}
+
+.veil.clear {
+  position: fixed;
+  background: transparent;
+}
+
+.pop.compact {
+  left: 0;
+  right: auto;
+  top: calc(100% + 4px);
+  bottom: auto;
+  width: max(100%, 320px);
+  max-width: calc(100vw - 32px);
+}
+
+.pop.compact.touch {
+  width: 100%;
+}
+
+.pop.compact .list {
+  flex: none;
+  max-height: 280px;
+}
+
+.pop.compact .kbd {
+  display: none;
+}
+
+.pop.compact.touch .row {
+  min-height: 44px;
+}
+
+.row.group {
+  padding-top: 10px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+  font-weight: 600;
+}

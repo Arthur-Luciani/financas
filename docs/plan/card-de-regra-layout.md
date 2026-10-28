@@ -101,6 +101,17 @@ Jornada: `tools/e2e/regra.e2e.mjs` continua verde (escolher categoria no diálog
 
 ### Handoff
 
+- **Feito:** `category-picker` ganhou `compact` e `touch`: no compacto a lista abre ancorada ao host (`.pop.compact`,
+  `max(100%, 320px)`, rolagem de 280px por dentro, véu transparente só para o clique fora), sem o `/`, sem atalhos, com
+  Receitas e Suas contas recolhidas (linha `.row.group` com ▸/▾ e a contagem; o grupo com a escolha já nasce aberto) e o
+  foco de volta ao campo ao escolher ou no Esc. O `rule-editor` usa `compact` e `[touch]`. Specs novas no
+  `category-picker.spec.ts` (o arquivo já existia, com as das setas) e a de que o modo de hoje não mudou.
+- **Pendente:** os prints (1440×900 e 390×844) do diálogo com a categoria aberta saem no PR final, com os das etapas 2 e 3.
+- **Decisões:** o grupo que contém a categoria escolhida abre sozinho (senão a escolha ficaria escondida) → resolvida aqui.
+- **Pegadinhas:** o `.pop` do modo de hoje não mudou (as regras novas são todas `.pop.compact`); o ↑↓ também anda pelas
+  linhas de grupo, e o ↵ nelas abre/fecha.
+- **Pendências descobertas:** nenhuma.
+
 ## 2. Favorecido com busca e os mais usados
 
 **Revisar:** não — o usuário escolheu deixar as três etapas entrarem pelos portões e ver tudo no PR final.

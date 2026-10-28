@@ -25,6 +25,8 @@ interface Row {
   /** o id da mãe, se a linha é uma subcategoria ("Geral" inclusive) dela */
   childOf: number | null;
   selected: boolean;
+  /** título de grupo recolhível do modo compacto: abre e fecha o grupo */
+  group: boolean;
   /** linha de "criar ..." */
   create: boolean;
   /** título de grupo ("Receitas", "Suas contas"): não se escolhe */
@@ -54,6 +56,7 @@ let lists = 0;
 
 @Component({
   selector: 'app-category-picker',
+  host: { '[class.compact]': 'compact()' },
   imports: [NgTemplateOutlet],
   templateUrl: './category-picker.html',
   styleUrl: './category-picker.css',
@@ -69,6 +72,13 @@ export class CategoryPicker {
   readonly exclude = input<number[]>([]);
   /** No lugar (a revisão): a busca no cartão e a lista suspensa, sem atalhos, com as subcategorias do grupo principal abertas. */
   readonly inline = input(false, { transform: booleanAttribute });
+  /**
+   * No card de regra: a lista abre ancorada ao campo, do tamanho dele, com rolagem por dentro, sem atalhos e com
+   * os grupos fora do principal recolhidos (#345).
+   */
+  readonly compact = input(false, { transform: booleanAttribute });
+  /** No celular: linhas de 44px e a lista na largura do campo. */
+  readonly touch = input(false, { transform: booleanAttribute });
   /** O texto da busca no `inline` ("Outra categoria… digite qualquer letra"). */
   readonly placeholder = input('Buscar ou criar categoria');
   /** Ocupado (a revisão gravando): não escolhe nem cria. */
@@ -84,6 +94,8 @@ export class CategoryPicker {
   protected readonly query = signal('');
   /** mães que o usuário abriu ou fechou (no `inline`, as do grupo principal começam abertas) */
   private readonly expanded = signal<Set<number>>(new Set());
+  /** grupos (por posição) que o usuário abriu ou fechou no modo compacto */
+  private readonly toggledGroups = signal<Set<number>>(new Set());
   /** a posição da linha ativa entre as escolhíveis */
   private readonly active = signal(0);
   /** criando: categoria nova, subcategoria nova (na mãe atual) ou nada */
@@ -98,6 +110,7 @@ export class CategoryPicker {
   private readonly search = viewChild<ElementRef<HTMLInputElement>>('search');
   private readonly newInput = viewChild<ElementRef<HTMLInputElement>>('newInput');
   private readonly list = viewChild<ElementRef<HTMLElement>>('list');
+  private readonly field = viewChild<ElementRef<HTMLElement>>('field');
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   /** No `inline`: o foco está no seletor (na busca ou no rodapé de criar), e a lista suspensa aparece. */
@@ -109,7 +122,7 @@ export class CategoryPicker {
 
   /** As de topo do grupo principal, com os atalhos (só a sidebar). */
   readonly shortcuts = computed(() =>
-    this.inline()
+    this.inline() || this.compact()
       ? []
       : this.groups()[0]
           .nodes.slice(0, CATEGORY_KEYS.length)
@@ -143,6 +156,7 @@ export class CategoryPicker {
       childOf: null,
       selected: false,
       create: false,
+      group: false,
       heading: false,
       separator: false,
       active: false,
@@ -205,8 +219,24 @@ export class CategoryPicker {
       if (g.nodes.length === 0) {
         return;
       }
-      if (i > 0) {
+      const folded = this.compact() && i > 0 && !this.groupOpen(i, g);
+      if (this.compact() && i > 0) {
+        rows.push(
+          row({
+            key: `h${i}`,
+            label: g.title,
+            group: true,
+            separator: true,
+            chevron: folded ? '▸' : '▾',
+            hint: String(g.nodes.length),
+            run: () => this.toggleGroup(i),
+          }),
+        );
+      } else if (i > 0) {
         rows.push(row({ key: `h${i}`, label: g.title, heading: true, separator: true, run: () => undefined }));
+      }
+      if (folded) {
+        return;
       }
       for (const n of g.nodes) {
         const c = n.account;
@@ -260,6 +290,22 @@ export class CategoryPicker {
     return this.markActive(rows);
   });
 
+  /** No compacto, um grupo fora do principal está aberto se o usuário o abriu (ou fechou o que tinha a escolha). */
+  private groupOpen(i: number, g: PickerGroup): boolean {
+    const hasValue = g.nodes.some((n) => n.account.id === this.value() || n.children.some((s) => s.id === this.value()));
+    return this.toggledGroups().has(i) !== hasValue;
+  }
+
+  private toggleGroup(i: number): void {
+    this.active.set(0);
+    this.toggledGroups.update((s) => {
+      const next = new Set(s);
+      if (next.has(i)) next.delete(i);
+      else next.add(i);
+      return next;
+    });
+  }
+
   /** Marca a linha ativa: a n-ésima escolhível (títulos de grupo não contam), presa ao fim da lista; no `inline`, com o ↵. */
   private markActive(rows: Row[]): Row[] {
     const choosable = rows.filter((r) => !r.heading);
@@ -281,6 +327,7 @@ export class CategoryPicker {
       this.expanded.update((s) => new Set(s).add(top));
     }
     this.setQuery('');
+    this.toggledGroups.set(new Set());
     this.creating.set(null);
     this.error.set(null);
     this.isOpen.set(true);
@@ -338,6 +385,7 @@ export class CategoryPicker {
     if (this.disabled()) return;
     this.valueChange.emit(id);
     this.close();
+    this.refocusField();
     if (this.inline()) {
       // escolhida, a lista suspensa fecha e a busca volta vazia
       this.setQuery('');
@@ -426,8 +474,16 @@ export class CategoryPicker {
       e.stopPropagation();
       if (this.query()) this.setQuery('');
       else if (this.inline()) this.search()?.nativeElement.blur();
-      else this.close();
+      else {
+        this.close();
+        this.refocusField();
+      }
     }
+  }
+
+  /** No compacto o foco volta ao campo (o diálogo continua aberto por baixo). */
+  private refocusField(): void {
+    if (this.compact()) setTimeout(() => this.field()?.nativeElement.focus());
   }
 
   /**
