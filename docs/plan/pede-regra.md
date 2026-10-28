@@ -216,11 +216,15 @@ prints da primeira rodada só tinham O que o Cofre aprendeu. A demonstração ga
 cadastro: 3 idas à mão em 3 categorias ("Lanches", "Café", "Doces") e a 4ª, de 18,50 como a de "Doces", na fila. A
 revisão mostra o cartão "pede regra" e R abre o diálogo com favorecido desta, saída, valor 18,50 → Doces. Jornada nova
 em `tools/e2e/revisar.e2e.mjs`; `DemoFlowTest` confere a sugestão `NEEDS_RULE` e a proposta.
+Em O que o Cofre aprendeu, o aviso da linha aberta ganhou "Criar regra", que abre o editor da página com a mesma
+proposta (o usuário pediu ao ver os prints): o `ruleHint` de `GET /api/payees` carrega `direction`, `amountMin`,
+`amountMax`, `accountId` e `title`, calculados por `RuleSuggestions.proposalFor` com a transação aberta mais recente
+do favorecido (ou, sem aberta, a mais recente da janela); contrato e `schema.d.ts` regenerados, ADR-0039 item 4.
 
 **Pegadinhas:** reclassificar à mão o que o lote `DEMO` classificou faz o desfazer do lote recusar (`UNDO_CONFLICT`);
 o `DemoUndoFlowTest` desfaz antes as 3 correções da padaria. A demonstração não pode usar repositório (ArchUnit): a
 busca dessas idas passa por `SearchTransactionsUseCase`. Se duas das escolhas à mão vão para a mesma categoria, a
 correção repetida (`REPEATED`) passa na frente do "pede regra" no cartão (ADR-0039, ordem do item 3): por isso as 3 da
-cafeteria vão para 3 categorias (a ordem pode esconder o sinal justo no caso mais comum) → a mapear com o usuário, junto das outras melhorias do Piloto.
+cafeteria vão para 3 categorias (a ordem pode esconder o sinal justo no caso mais comum) → #368.
 
-**Pendências:** os prints no PR (desktop e celular) → resolvida aqui; nenhuma outra.
+**Pendências:** os prints no PR (desktop e celular) → resolvida aqui; a correção repetida esconde o "pede regra" no cartão → #368; o texto do cartão usa o nome do banco em maiúsculas → #369.
