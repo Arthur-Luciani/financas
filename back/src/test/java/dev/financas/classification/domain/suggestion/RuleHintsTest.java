@@ -182,4 +182,32 @@ class RuleHintsTest {
 
 		assertThat(found).containsOnlyKeys(NAME);
 	}
+
+	@Test
+	void repeatedAmountNeedsThreeInsideTheWindow() {
+		Transaction other = manual("-12.00", plano.restaurantes, 4);
+		Transaction a = manual("-55.00", plano.restaurantes, 1);
+		Transaction b = manual("-55.00", plano.restaurantes, 2);
+
+		assertThat(hint(a, b, other)).isEmpty();
+		assertThat(hint(a, b, manual("-55.00", plano.restaurantes, RuleHints.WINDOW_DAYS + 1), other)).isEmpty();
+		assertThat(hint(a, b, manual("-55.00", plano.restaurantes, RuleHints.WINDOW_DAYS), other)).isPresent();
+	}
+
+	@Test
+	void overriddenNeedsThreeInsideTheWindow() {
+		Payee ze = new Payee(1L, Set.of(PayeeIdentifier.name("LOJA DO ZE")), null);
+		Classifier classifier = classifier(List.of(ze), padrao(1L, plano.restaurantes.id()));
+		Transaction a = manual("-10.00", plano.transporte, 1);
+		Transaction b = manual("-20.00", plano.transporte, 2);
+
+		assertThat(RuleHints.forIdentity("payee:1", List.of(a, b), classifier, TODAY, Set.of())).isEmpty();
+		assertThat(RuleHints.forIdentity("payee:1",
+				List.of(a, b, manual("-30.00", plano.transporte, RuleHints.WINDOW_DAYS + 1)), classifier, TODAY,
+				Set.of()))
+			.isEmpty();
+		assertThat(RuleHints.forIdentity("payee:1",
+				List.of(a, b, manual("-30.00", plano.transporte, RuleHints.WINDOW_DAYS)), classifier, TODAY, Set.of()))
+			.isPresent();
+	}
 }

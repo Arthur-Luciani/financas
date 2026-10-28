@@ -183,6 +183,25 @@ class SuggestionFlowTest extends ClassificationFlowTest {
 	}
 
 	@Test
+	void aProposalWithoutAnAccountIsAcceptedOnceTheCategoryIsChosen() {
+		long checking = checking("Needs Rule Bank 5");
+		manualInThreeCategories(checking, "Armazem Pede Regra");
+		long chosen = category("Armazem Escolhida");
+		JsonNode open = pix(checking, "-50.00", today().toString(), "Armazem Pede Regra");
+		java.util.Map<String, Object> command = new java.util.HashMap<>();
+		JsonNode proposed = list(api().get("/api/rules/suggestions?transactionId={id}", open.get("id").asLong()).ok())
+			.getFirst()
+			.get("command");
+		proposed.properties().forEach(e -> command.put(e.getKey(), e.getValue()));
+		command.put("accountId", chosen);
+
+		JsonNode accepted = api().post(command, "/api/transactions/{id}/correction", open.get("id").asLong()).ok();
+
+		assertThat(counterAccount(accepted.get("transaction"))).isEqualTo(chosen);
+		assertThat(pix(checking, "-50.00", today().toString(), "Armazem Pede Regra")).isNotNull();
+	}
+
+	@Test
 	void dismissingNeedsRuleRemovesItFromTheReviewAndFromThePayeesList() {
 		long checking = checking("Needs Rule Bank 3");
 		manualInThreeCategories(checking, "Feira Pede Regra");

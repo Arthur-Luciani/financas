@@ -136,7 +136,7 @@ em `RuleSuggestions` com a proposta do ADR-0039, item 3, o `Clock` no `Suggestio
   sinal; o primeiro sinal que vale e não está coberto é o motivo, e se a assinatura dele foi dispensada o favorecido
   some (não reaparece por outro sinal).
 - O motivo em texto sai de `SuggestionsUseCase.reason`, usado também pela lista de favorecidos.
-- Os testes de fluxo da lista de favorecidos ficaram no `SuggestionFlowTest`, junto com os da revisão.
+- Os testes de fluxo da lista de favorecidos estão no `PayeesFlowTest` e também no `SuggestionFlowTest`, junto com os da revisão; o aceite da proposta sem conta (categoria escolhida na hora) também tem fluxo.
 
 **Pegadinhas para a etapa 2:** a sugestão `NEEDS_RULE` pode vir com `command.accountId` nulo (e `reach` 0); o
 `command.rule` traz sempre `amountMin`/`amountMax`. A assinatura de "Não sugerir" na lista é `ruleHint.signature`.
