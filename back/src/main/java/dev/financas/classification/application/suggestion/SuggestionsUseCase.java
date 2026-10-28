@@ -116,12 +116,9 @@ public class SuggestionsUseCase {
 	}
 
 	private static String text(RuleSuggestions.Suggestion s, Classifier classifier) {
-		if (s.kind() == RuleSuggestions.Kind.NEEDS_RULE) {
-			return s.name() + ": " + reason(s.hint()) + ". Definir uma regra?";
-		}
 		String account = Labels.account(classifier, s.proposal().accountId());
 		return switch (s.kind()) {
-			case NEEDS_RULE -> throw new IllegalStateException("tratado acima");
+			case NEEDS_RULE -> s.name() + ": " + reason(s.hint()) + ". Definir uma regra?";
 			case REPEATED -> s.proposal().isPayeeDefault()
 					? "Você pôs " + s.sameCount() + " de " + s.name() + " em " + account + " à mão. Sempre que for "
 							+ s.name() + ", " + account + "?"

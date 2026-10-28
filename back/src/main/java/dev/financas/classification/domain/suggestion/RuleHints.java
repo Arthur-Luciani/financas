@@ -128,8 +128,11 @@ public final class RuleHints {
 					.collect(Collectors.groupingBy(RuleHints::value));
 				for (Map.Entry<BigDecimal, List<Transaction>> group : byValue.entrySet()) {
 					boolean otherValue = own.stream().anyMatch(tx -> value(tx).compareTo(group.getKey()) != 0);
-					if (group.getValue().size() >= MIN_MANUAL && otherValue
-							&& group.getValue().size() > counted.size()) {
+					// no empate, o maior valor (a ordem do mapa não decide)
+					boolean larger = group.getValue().size() > counted.size()
+							|| (group.getValue().size() == counted.size() && amount != null
+									&& group.getKey().compareTo(amount) > 0);
+					if (group.getValue().size() >= MIN_MANUAL && otherValue && larger) {
 						counted = group.getValue();
 						amount = group.getKey();
 					}

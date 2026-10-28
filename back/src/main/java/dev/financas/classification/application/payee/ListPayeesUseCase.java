@@ -84,7 +84,8 @@ public class ListPayeesUseCase {
 	public List<Entry> execute() {
 		Classifier classifier = reclassifier.classifier();
 		Map<String, List<Transaction>> byIdentity = new LinkedHashMap<>();
-		for (Transaction tx : transactions.findAll()) {
+		List<Transaction> all = transactions.findAll();
+		for (Transaction tx : all) {
 			String identity = classifier.identityOf(tx);
 			if (identity != null) {
 				byIdentity.computeIfAbsent(identity, k -> new ArrayList<>()).add(tx);
@@ -112,7 +113,7 @@ public class ListPayeesUseCase {
 			.filter(identity -> identity.startsWith("key:"))
 			.forEach(identity -> drafts.add(new Draft(null, identity.substring(4))));
 
-		Map<String, RuleHints.Hint> hints = RuleHints.all(transactions.findAll(), classifier, LocalDate.now(clock),
+		Map<String, RuleHints.Hint> hints = RuleHints.all(all, classifier, LocalDate.now(clock),
 				dismissals.findAll(DismissalRepository.Kind.RULE));
 		List<Entry> entries = new ArrayList<>();
 		for (Draft draft : drafts) {
