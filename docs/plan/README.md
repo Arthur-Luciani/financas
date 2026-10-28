@@ -19,6 +19,7 @@ sessões: [prompt-de-sessao.md](prompt-de-sessao.md).
 | Fluxo autônomo: o Piloto, contrato por etapa e branch de entrega (ADR-0037) | [#299](https://github.com/Arthur-Luciani/financas/issues/299) | [fluxo-autonomo.md](fluxo-autonomo.md) |
 | Regras por especificidade: a categoria padrão e o "sou eu" viram regras (ADR-0036) | [#293](https://github.com/Arthur-Luciani/financas/issues/293) | [regras-por-especificidade.md](regras-por-especificidade.md) |
 | Um card de regra só, em todas as telas (ADR-0038) | [#295](https://github.com/Arthur-Luciani/financas/issues/295) | [card-de-regra.md](card-de-regra.md) |
+| Card de regra: layout em seções, favorecido com busca e categoria compacta | [#345](https://github.com/Arthur-Luciani/financas/issues/345) | [card-de-regra-layout.md](card-de-regra-layout.md) |
 
 Os planos em pastas são do processo anterior (uma pasta por plano, uma fase por arquivo, com cabeçalhos
 YAML) e ficam como registro; todos estão encerrados. Os de arquivo único seguem o
