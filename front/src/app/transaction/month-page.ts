@@ -222,7 +222,7 @@ export class MonthPage {
       const tick = this.drawer.reveal();
       if (tick !== seen) {
         seen = tick;
-        afterNextRender(() => revealActive(this.host.nativeElement, '.tx'), { injector: this.injector });
+        afterNextRender(() => revealActive(this.host.nativeElement, '.tx', this.drawer.revealDirection), { injector: this.injector });
       }
     });
     // recarrega o resumo quando o mês muda e sempre que a visão geral muda (revisão, correção,
@@ -263,6 +263,42 @@ export class MonthPage {
   protected review(): void {
     const m = this.month();
     void this.router.navigate(m ? ['/revisar', m] : ['/revisar']);
+  }
+
+  /**
+   * ↑/↓ andam pelas linhas visíveis da lista "Por categoria" (categoria, subcategoria, transação); → expande
+   * e ← fecha, e numa linha que não está aberta ← leva ao pai. O foco fica sempre na lista: ao chegar numa
+   * transação, o painel passa para ela; numa categoria, o painel fica como estava.
+   */
+  protected onTreeKey(e: KeyboardEvent): void {
+    const row = (e.target as HTMLElement | null)?.closest<HTMLElement>('.bar-btn, .part-btn, .tx');
+    if (!row || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) {
+      return;
+    }
+    const rows = [...(row.closest('.bars') ?? row).querySelectorAll<HTMLElement>('.bar-btn, .part-btn, .tx')];
+    const at = rows.indexOf(row);
+    const expanded = row.getAttribute('aria-expanded');
+    let target: HTMLElement | undefined;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      target = rows[at + (e.key === 'ArrowDown' ? 1 : -1)];
+    } else if (e.key === 'ArrowRight' && expanded === 'false') {
+      row.click();
+    } else if (e.key === 'ArrowLeft') {
+      if (expanded === 'true') {
+        row.click();
+      } else {
+        const bar = row.closest('.bar-row')?.querySelector<HTMLElement>('.bar-btn');
+        const part = row.closest('.part-txs')?.previousElementSibling;
+        target = part instanceof HTMLElement ? part : bar === row ? undefined : (bar ?? undefined);
+      }
+    } else {
+      return;
+    }
+    e.preventDefault();
+    target?.focus();
+    if (target?.classList.contains('tx')) {
+      target.click();
+    }
   }
 
   protected toggleGroup(accountId: number | null): void {
