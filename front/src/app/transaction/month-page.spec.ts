@@ -135,7 +135,7 @@ describe('tela Mês', () => {
     await render();
     expect(scroll.calls.length).toBe(1);
     expect(scroll.calls[0].text).toContain('Feirinha');
-    expect(scroll.calls[0].options).toEqual({ block: 'nearest' });
+    expect(scroll.calls[0].options).toEqual({ block: 'nearest', behavior: 'smooth' });
     scroll.restore();
     store.close();
   });

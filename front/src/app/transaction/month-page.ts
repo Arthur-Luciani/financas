@@ -222,7 +222,7 @@ export class MonthPage {
       const tick = this.drawer.reveal();
       if (tick !== seen) {
         seen = tick;
-        afterNextRender(() => revealActive(this.host.nativeElement, '.tx'), { injector: this.injector });
+        afterNextRender(() => revealActive(this.host.nativeElement, '.tx', this.drawer.revealDirection), { injector: this.injector });
       }
     });
     // recarrega o resumo quando o mês muda e sempre que a visão geral muda (revisão, correção,
