@@ -110,6 +110,7 @@ Jornada: `tools/e2e/regra.e2e.mjs` continua verde (escolher categoria no diálog
 - **Verificado:** `npm test` (446+), `lint`, `format:check`, `tools/e2e/rodar.mjs` (29 jornadas) e `verificar.mjs` verdes; as specs de
   `rule-editor`/`rule-dialog` e a `regra.e2e.mjs` passam sem edição.
 - **Decisões:** o grupo que contém a categoria escolhida abre sozinho (senão a escolha ficaria escondida) → resolvida aqui.
+- A dica da busca no compacto passa a "↑↓ ↵" (sem as setas ← →, que ali só valem nas mães) → resolvida aqui.
 - **Pegadinhas:** o `.pop` do modo de hoje não mudou (as regras novas são todas `.pop.compact`); o ↑↓ também anda pelas
   linhas de grupo, e o ↵ nelas abre/fecha.
 - **Pendências descobertas:** nenhuma.

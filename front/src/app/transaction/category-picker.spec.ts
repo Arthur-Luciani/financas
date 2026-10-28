@@ -231,13 +231,23 @@ describe('category-picker: compact', () => {
     key('Enter');
     await render();
     expect(labels()).not.toContain('Rendimentos');
-    key('ArrowUp');
-    await render();
+  });
+
+  it('↵ numa categoria emite o valor e fecha', async () => {
+    await setup(true);
     const emitted: number[] = [];
     fixture.componentInstance.valueChange.subscribe((v) => emitted.push(v));
+    fixture.componentInstance.open();
+    await render();
+    const active = () => el.querySelector('.row.active .label')!.textContent!.trim();
+    for (let i = 0; i < 30 && active() !== 'Mercado'; i++) {
+      key('ArrowDown');
+      await render();
+    }
     key('Enter');
     await render();
-    expect(emitted.length + labels().length).toBeGreaterThan(0);
+    expect(emitted).toEqual([MERCADO.id]);
+    expect(el.querySelector('.pop')).toBeNull();
   });
 
   it('Esc não sobe ao diálogo', async () => {
