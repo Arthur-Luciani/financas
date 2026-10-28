@@ -205,17 +205,15 @@ Não mexe: o back fora da demonstração, o contrato, o cartão de sugestão (o 
 
 ### Handoff
 
-**Feito (parcial, a sessão parou):** `payeeTags` com a etiqueta "Pede regra?" (motivo no `title`); aviso com o
-motivo e "Não sugerir" na linha aberta de O que o Cofre aprendeu (`dismissHint`, a lista recarrega); R na revisão
-abre o diálogo com a proposta do cartão (conta nula quando não há); a sidebar da transação filtra `NEEDS_RULE`.
-`npm test`, lint e format verdes. O `seedOf` e o diálogo já abriam certo sem conta: nada mudou neles.
+**Feito:** `payeeTags` com a etiqueta "Pede regra?" (motivo no `title`); aviso com o motivo e "Não sugerir" na linha
+aberta de O que o Cofre aprendeu (`dismissHint`, a lista recarrega); R na revisão abre o diálogo com a proposta do
+cartão (conta nula quando não há); a sidebar da transação filtra `NEEDS_RULE`. O `seedOf` e o diálogo já abriam certo
+sem conta: nada mudou neles. A demonstração (carga evolutiva, liberada pelo usuário na issue): o `SeedDemoUseCase`
+cria as categorias "Lanches" e "Café" fora do lote `DEMO` e troca à mão 3 idas à padaria (últimas 60 dias) para elas,
+então a Padaria Trigo Bom pede regra (sinal de categorias diferentes); `DemoFlowTest` confere o `ruleHint`.
 
-**Falta:** a demonstração não tem favorecido que pede regra (verificado: nenhum `ruleHint` em `/api/payees`), então
-não há como fazer os prints. Montar um mexe em mais do que os dados de uma tela (ver "Parar se" da etapa): ver a
-pergunta na issue. Prints, `tools/e2e` e o PR da etapa ficam para depois dessa decisão.
+**Pegadinhas:** reclassificar à mão o que o lote `DEMO` classificou faz o desfazer do lote recusar (`UNDO_CONFLICT`);
+o `DemoUndoFlowTest` desfaz antes as 3 correções da padaria. A demonstração não pode usar repositório (ArchUnit): a
+busca dessas idas passa por `SearchTransactionsUseCase`.
 
-**Pegadinhas:** classificar à mão em categoria criada pelo lote `DEMO` quebra o `DemoUndoFlowTest` ("Lazer já tem
-lançamentos"); classificar pendentes muda a fila (`DemoFlowTest` espera 2 a 4 em setembro) e uma pendente nova muda
-`provisionalCount` (3).
-
-**Pendências:** a demonstração → pergunta na issue #291.
+**Pendências:** os prints no PR (desktop e celular) → resolvida aqui; nenhuma outra.

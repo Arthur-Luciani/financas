@@ -119,6 +119,17 @@ class DemoFlowTest extends DemoFlowBase {
 	}
 
 	@Test
+	@Order(6)
+	void theBakeryAsksForARuleBecauseThreeVisitsWereMovedByHand() {
+		JsonNode bakery = list(get("/api/payees")).stream()
+			.filter(payee -> payee.get("name").asString().contains("Trigo Bom"))
+			.findFirst()
+			.orElseThrow();
+
+		assertThat(bakery.get("ruleHint").isNull()).isFalse();
+	}
+
+	@Test
 	@Order(7)
 	void syncNowBringsTodaysAndSettlesThePendingOnesKeepingTheirClassification() {
 		JsonNode before = get("/api/month/{period}", "2026-10");
