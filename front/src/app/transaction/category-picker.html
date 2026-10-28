@@ -3,7 +3,7 @@
   <ng-container [ngTemplateOutlet]="body" />
 </div>
 } @else {
-<button class="field" [class.active]="isOpen()" (click)="isOpen() ? close() : open()" aria-haspopup="listbox">
+<button #field class="field" [class.active]="isOpen()" (click)="isOpen() ? close() : open()" aria-haspopup="listbox">
   <span class="field-value">
     @if (selected(); as c) { @if (!c.category) {
     <b>{{ c.name }}</b><span class="sep"> · </span><span class="sub">transferência</span>
@@ -13,13 +13,29 @@
     <span class="empty">Sem categoria</span>
     }
   </span>
+  @if (!compact()) {
   <kbd>/</kbd>
+  }
   <span class="caret">▾</span>
 </button>
 
 @if (isOpen()) {
-<div class="veil" role="presentation" animate.enter="anim-fade-in" animate.leave="anim-fade-out" (click)="close()"></div>
-<div class="pop" role="listbox" animate.enter="anim-drop-in" animate.leave="anim-drop-out">
+<div
+  class="veil"
+  [class.clear]="compact()"
+  role="presentation"
+  animate.enter="anim-fade-in"
+  animate.leave="anim-fade-out"
+  (click)="close()"
+></div>
+<div
+  class="pop"
+  [class.compact]="compact()"
+  [class.touch]="touch()"
+  role="listbox"
+  animate.enter="anim-drop-in"
+  animate.leave="anim-drop-out"
+>
   <ng-container [ngTemplateOutlet]="body" />
 </div>
 } }
@@ -42,7 +58,7 @@
       (blur)="emitActive()"
     />
     @if (!inline()) {
-    <span class="hint">↑↓ ←→ ↵ escolhe</span>
+    <span class="hint">{{ compact() ? '↑↓ ↵' : '↑↓ ←→ ↵ escolhe' }}</span>
     }
   </div>
   @if (!inline()) {
@@ -71,6 +87,8 @@
       [class.selected]="r.selected"
       [class.create]="r.create"
       [class.heading]="r.heading"
+      [class.group]="r.group"
+      [attr.aria-expanded]="r.group ? r.chevron === '▾' : null"
       [class.separator]="r.separator"
       [class.active]="r.active"
       [attr.data-selected]="r.selected"

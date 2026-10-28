@@ -283,6 +283,8 @@
         <span class="cond-name">Categoria</span>
         <app-category-picker
           class="grow"
+          compact
+          [touch]="touch()"
           [value]="f.counterAccountId"
           [direction]="f.direction === 'IN' ? 'IN' : 'OUT'"
           (valueChange)="patch({ counterAccountId: $event })"
