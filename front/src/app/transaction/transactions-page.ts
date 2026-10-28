@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, input, signal } from '@angular/core';
+import { Component, ElementRef, Injector, afterNextRender, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { Router } from '@angular/router';
 
 import { AccountStore } from '../account/account-store';
@@ -19,7 +19,7 @@ import {
 import { OverviewStore } from '../overview/overview-store';
 import { formatBrl, formatDayMonth, monthName } from '../shared/format';
 import { MonthSwitcher } from '../shared/month-switcher';
-import { clampPage, pageCount, pageSlice, resetPageOnChange, urlPage } from '../shared/pagination';
+import { PAGE_SIZE, clampPage, pageCount, pageSlice, resetPageOnChange, urlPage } from '../shared/pagination';
 import { ChipOption, Chips } from '../shared/ui/chips';
 import { Column, ColumnHead } from '../shared/ui/column-head';
 import { EmptyState } from '../shared/ui/empty-state';
@@ -30,7 +30,7 @@ import { Pagination } from '../shared/ui/pagination';
 import { SearchField } from '../shared/ui/search-field';
 import { Skeleton } from '../shared/ui/skeleton';
 import { Tag, TagTone } from '../shared/ui/tag';
-import { TransactionDrawerStore } from './transaction-drawer';
+import { TransactionDrawerStore, revealActive } from './transaction-drawer';
 
 type Filter = 'all' | 'pending' | 'extraordinary' | Exclude<Nature, 'PENDING'>;
 
@@ -86,6 +86,8 @@ export class TransactionsPage {
   protected readonly overview = inject(OverviewStore);
   protected readonly accounts = inject(AccountStore);
   protected readonly drawer = inject(TransactionDrawerStore);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   protected readonly columns: Column[] = [{ label: 'Data' }, { label: 'Descrição' }, { label: 'Categoria' }, { label: 'Valor', end: true }];
   private readonly router = inject(Router);
 
@@ -181,8 +183,36 @@ export class TransactionsPage {
   protected readonly brl = formatBrl;
   protected readonly monthName = monthName;
 
+  /** uma troca com ↑/↓ espera a página certa renderizar para rolar até a linha */
+  private revealPending = false;
+  private revealSeen = 0;
+
   constructor() {
     this.accounts.ensureLoaded();
+    // ↑/↓ no painel: a lista segue a transação aberta, mudando de página se ela cruzou o fim e rolando o
+    // mínimo para a linha ficar à vista
+    effect(() => {
+      const tick = this.drawer.reveal();
+      const page = this.page();
+      untracked(() => {
+        if (tick !== this.revealSeen) {
+          this.revealSeen = tick;
+          this.revealPending = true;
+        }
+        if (!this.revealPending) {
+          return;
+        }
+        const id = this.drawer.transactionId();
+        const index = this.rows().findIndex((r) => r.transactionId === id);
+        const target = index < 0 ? page : Math.floor(index / PAGE_SIZE) + 1;
+        if (target !== page) {
+          this.url.go(target);
+          return;
+        }
+        this.revealPending = false;
+        afterNextRender(() => revealActive(this.host.nativeElement), { injector: this.injector });
+      });
+    });
     resetPageOnChange(this.url, () => [this.month(), this.payeeId(), this.query(), this.filter(), this.categoryFilter()].join('|'));
     // busca quando o mês, a busca ou os filtros mudam, e quando a visão geral muda (correção na
     // sidebar, sincronização, desfazer)

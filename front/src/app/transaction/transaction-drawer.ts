@@ -34,6 +34,8 @@ export class TransactionDrawerStore {
   readonly ids = signal<readonly number[]>([]);
   /** conta os salvamentos, para quem abriu o painel recarregar (a revisão) */
   readonly saved = signal(0);
+  /** conta as trocas feitas com ↑/↓ (não o clique nem o Esc): a lista ao lado rola para manter a linha aberta à vista */
+  readonly reveal = signal(0);
   /** o painel tem alteração não salva? (quem responde é o painel aberto) */
   hasUnsaved: () => boolean = () => false;
   /** a troca de transação que espera o usuário salvar ou descartar a alteração */
@@ -77,6 +79,11 @@ export class TransactionDrawerStore {
       origin.focus();
     }
   }
+}
+
+/** Rola `host` o mínimo para mostrar a linha aberta (`.active`); chamar depois que a lista renderizou. */
+export function revealActive(host: HTMLElement): void {
+  host.querySelector<HTMLElement>('.active')?.scrollIntoView?.({ block: 'nearest' });
 }
 
 /** Os registros de origem de um lançamento de fato, para a aba "Como veio do banco". */
@@ -353,6 +360,9 @@ export class TransactionDrawer {
     const next = at ? this.drawer.ids()[at.index + delta] : undefined;
     if (next !== undefined) {
       this.drawer.open(next, this.drawer.ids());
+      if (this.drawer.transactionId() === next) {
+        this.drawer.reveal.update((n) => n + 1);
+      }
     }
   }
 
