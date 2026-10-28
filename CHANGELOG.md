@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.11.0](https://github.com/Arthur-Luciani/financas/compare/v1.10.0...v1.11.0) (2026-10-28)
+
+
+### Features
+
+* **front:** sidebar da transação vira painel, com ↑/↓ e aviso de não salvo ([#329](https://github.com/Arthur-Luciani/financas/issues/329)) ([b6fa68e](https://github.com/Arthur-Luciani/financas/commit/b6fa68eb01d15294d63fa2b915febcce6662ea85))
+* Um card de regra só, o mesmo em todas as telas ([#295](https://github.com/Arthur-Luciani/financas/issues/295)) ([#336](https://github.com/Arthur-Luciani/financas/issues/336)) ([15154de](https://github.com/Arthur-Luciani/financas/commit/15154de1142fd876db34f2d328cd8ebbe4c74f4b))
+
 ## [1.10.0](https://github.com/Arthur-Luciani/financas/compare/v1.9.0...v1.10.0) (2026-10-27)
 
 
