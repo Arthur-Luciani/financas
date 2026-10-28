@@ -36,6 +36,8 @@ export class TransactionDrawerStore {
   readonly saved = signal(0);
   /** conta as trocas feitas com ↑/↓ (não o clique nem o Esc): a lista ao lado rola para manter a linha aberta à vista */
   readonly reveal = signal(0);
+  /** o sentido da última troca com ↑/↓ (1 = para baixo), para a lista deixar a folga do lado certo */
+  revealDirection: 1 | -1 = 1;
   /** o painel tem alteração não salva? (quem responde é o painel aberto) */
   hasUnsaved: () => boolean = () => false;
   /** a troca de transação que espera o usuário salvar ou descartar a alteração */
@@ -61,6 +63,10 @@ export class TransactionDrawerStore {
       this.origin = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     }
     this.switchTo.set(null);
+    if (this.revealNext) {
+      const from = this.ids().indexOf(this.transactionId() ?? -1);
+      this.revealDirection = ids.indexOf(transactionId) < from ? -1 : 1;
+    }
     this.ids.set(ids);
     this.transactionId.set(transactionId);
     if (this.revealNext) {
@@ -89,9 +95,26 @@ export class TransactionDrawerStore {
   }
 }
 
-/** Rola `host` o mínimo para mostrar a linha aberta (`row` + `.active`); chamar depois que a lista renderizou. */
-export function revealActive(host: HTMLElement, row: string): void {
-  host.querySelector<HTMLElement>(`${row}.active`)?.scrollIntoView?.({ block: 'nearest' });
+/** Quantas linhas depois (ou antes) da aberta ficam à vista ao andar com ↑/↓. */
+export const REVEAL_MARGIN = 2;
+
+/**
+ * Rola, com animação, o mínimo para mostrar a linha aberta (`row` + `.active`) e a folga de
+ * `REVEAL_MARGIN` linhas no sentido `direction`; passando da última linha, mostra o `end` (os controles
+ * de página). Chamar depois que a lista renderizou.
+ */
+export function revealActive(host: HTMLElement, row: string, direction: 1 | -1 = 1, end?: string): void {
+  const rows = [...host.querySelectorAll<HTMLElement>(row)];
+  const at = rows.findIndex((r) => r.classList.contains('active'));
+  if (at < 0) {
+    return;
+  }
+  const wanted = at + REVEAL_MARGIN * direction;
+  const target =
+    (wanted >= rows.length && end ? host.querySelector<HTMLElement>(end) : null) ?? rows[Math.min(Math.max(wanted, 0), rows.length - 1)];
+  const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const options: ScrollIntoViewOptions = { block: 'nearest', behavior: reduced ? 'auto' : 'smooth' };
+  target.scrollIntoView?.(options);
 }
 
 /** Os registros de origem de um lançamento de fato, para a aba "Como veio do banco". */

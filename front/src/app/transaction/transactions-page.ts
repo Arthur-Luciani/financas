@@ -19,7 +19,7 @@ import {
 import { OverviewStore } from '../overview/overview-store';
 import { formatBrl, formatDayMonth, monthName } from '../shared/format';
 import { MonthSwitcher } from '../shared/month-switcher';
-import { PAGE_SIZE, clampPage, pageCount, pageSlice, resetPageOnChange, urlPage } from '../shared/pagination';
+import { clampPage, pageCount, pageSlice, resetPageOnChange, urlPage } from '../shared/pagination';
 import { ChipOption, Chips } from '../shared/ui/chips';
 import { Column, ColumnHead } from '../shared/ui/column-head';
 import { EmptyState } from '../shared/ui/empty-state';
@@ -183,34 +183,21 @@ export class TransactionsPage {
   protected readonly brl = formatBrl;
   protected readonly monthName = monthName;
 
-  /** uma troca com ↑/↓ espera a página certa renderizar para rolar até a linha */
-  private revealPending = false;
   private revealSeen = this.drawer.reveal();
 
   constructor() {
     this.accounts.ensureLoaded();
-    // ↑/↓ no painel: a lista segue a transação aberta, mudando de página se ela cruzou o fim e rolando o
-    // mínimo para a linha ficar à vista
+    // ↑/↓ no painel: a lista segue a transação aberta, rolando com folga (a navegação fica na página; a
+    // paginação é do clique); passando da última linha, mostra os controles de página
     effect(() => {
       const tick = this.drawer.reveal();
-      const page = this.page();
       untracked(() => {
         if (tick !== this.revealSeen) {
           this.revealSeen = tick;
-          this.revealPending = true;
+          afterNextRender(() => revealActive(this.host.nativeElement, '.list-row', this.drawer.revealDirection, 'app-pagination'), {
+            injector: this.injector,
+          });
         }
-        if (!this.revealPending) {
-          return;
-        }
-        const id = this.drawer.transactionId();
-        const index = this.rows().findIndex((r) => r.transactionId === id);
-        const target = index < 0 ? page : Math.floor(index / PAGE_SIZE) + 1;
-        if (target !== page) {
-          this.url.go(target);
-          return;
-        }
-        this.revealPending = false;
-        afterNextRender(() => revealActive(this.host.nativeElement, '.list-row'), { injector: this.injector });
       });
     });
     resetPageOnChange(this.url, () => [this.month(), this.payeeId(), this.query(), this.filter(), this.categoryFilter()].join('|'));
@@ -270,7 +257,7 @@ export class TransactionsPage {
     if (row.transactionId !== null) {
       this.drawer.open(
         row.transactionId,
-        this.rows().flatMap((r) => (r.transactionId === null ? [] : [r.transactionId])),
+        this.pageRows().flatMap((r) => (r.transactionId === null ? [] : [r.transactionId])),
       );
     } else {
       this.yieldsOpen.set(true);
