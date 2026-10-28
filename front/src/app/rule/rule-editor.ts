@@ -8,6 +8,7 @@ import { Channel, PayeeEntry, Preview, PreviewChange, RuleDraft, RuleEntry } fro
 import { capitalize, formatDayMonth, maskAmounts } from '../shared/format';
 import { Money } from '../shared/ui/money';
 import { CategoryPicker } from '../transaction/category-picker';
+import { PayeePicker } from './payee-picker';
 import { AMOUNT_OPS, MAX_TITLE_LENGTH } from './rule-form';
 import {
   CONDITION_KINDS,
@@ -27,11 +28,17 @@ import {
 export interface PayeeOption {
   id: number;
   name: string;
+  /** quantas transações o favorecido tem (para os mais usados) */
+  count: number;
+  /** o outro nome, quando o mostrado é o apelido */
+  alias: string | null;
 }
 
 /** Os favorecidos cadastrados, com o nome que a tela mostra, para a condição "é o cadastrado". */
 export function payeeOptionsOf(list: PayeeEntry[]): PayeeOption[] {
-  return list.filter((p) => p.id !== null).map((p) => ({ id: p.id!, name: p.nickname ?? p.name }));
+  return list
+    .filter((p) => p.id !== null)
+    .map((p) => ({ id: p.id!, name: p.nickname ?? p.name, count: p.transactionCount, alias: p.nickname ? p.name : null }));
 }
 
 /** Como o card grava: sozinho (autônomo) ou devolvendo o rascunho a quem o hospeda (embutido). */
@@ -75,7 +82,7 @@ export function ruleMonth(e: RuleEntry): string {
  */
 @Component({
   selector: 'app-rule-editor',
-  imports: [Money, CategoryPicker],
+  imports: [Money, CategoryPicker, PayeePicker],
   templateUrl: './rule-editor.html',
   styleUrl: './rule-editor.css',
 })
