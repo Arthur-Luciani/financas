@@ -52,3 +52,4 @@ ADR novo: o próximo número, o cabeçalho com o status, e esta tabela atualizad
 | [0036](0036-regras-por-especificidade.md) | Regras por especificidade: a categoria padrão do favorecido e o "sou eu" viram regras | Aceito |
 | [0037](0037-fluxo-autonomo.md) | Trabalho grande anda sozinho: contrato por etapa, branch de entrega e merge automático das etapas | Aceito |
 | [0038](0038-card-de-regra.md) | Um card de regra só, na lista ou num diálogo, sobre um formato só de regra | Aceito |
+| [0039](0039-favorecidos-que-pedem-regra.md) | Favorecidos que pedem uma regra | Aceito |
