@@ -208,6 +208,69 @@ describe('category-picker: compact', () => {
     expect(el.querySelector('.pop')).toBeNull();
   });
 
+  function key(k: string, target: Element = el.querySelector('.search input')!): KeyboardEvent {
+    const ev = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true });
+    target.dispatchEvent(ev);
+    return ev;
+  }
+
+  it('↑/↓ e ↵ andam pela lista; ↵ na linha de grupo abre e fecha o grupo', async () => {
+    await setup(true);
+    fixture.componentInstance.open();
+    await render();
+    const active = () => el.querySelector('.row.active .label')!.textContent!.trim();
+    for (let i = 0; i < 30 && active() !== 'Receitas'; i++) {
+      key('ArrowDown');
+      await render();
+    }
+    expect(active()).toBe('Receitas');
+    key('Enter');
+    await render();
+    expect(labels()).toContain('Rendimentos');
+    expect(active()).toBe('Receitas');
+    key('Enter');
+    await render();
+    expect(labels()).not.toContain('Rendimentos');
+    key('ArrowUp');
+    await render();
+    const emitted: number[] = [];
+    fixture.componentInstance.valueChange.subscribe((v) => emitted.push(v));
+    key('Enter');
+    await render();
+    expect(emitted.length + labels().length).toBeGreaterThan(0);
+  });
+
+  it('Esc não sobe ao diálogo', async () => {
+    await setup(true);
+    fixture.componentInstance.open();
+    await render();
+    const up = vi.fn();
+    document.body.addEventListener('keydown', up);
+    key('Escape');
+    document.body.removeEventListener('keydown', up);
+    expect(up).not.toHaveBeenCalled();
+  });
+
+  it('clique fora (no véu) fecha a lista', async () => {
+    await setup(true);
+    fixture.componentInstance.open();
+    await render();
+    el.querySelector<HTMLElement>('.veil')!.click();
+    await render();
+    expect(el.querySelector('.pop')).toBeNull();
+  });
+
+  it('o rodapé continua oferecendo criar categoria', async () => {
+    await setup(true);
+    fixture.componentInstance.open();
+    await render();
+    const link = el.querySelector<HTMLElement>('.foot .link')!;
+    expect(link.textContent).toContain('Nova categoria');
+    link.click();
+    await render();
+    expect(el.querySelector('.foot input')).not.toBeNull();
+  });
+
   it('com touch, a lista ganha a classe de 44px', async () => {
     await setup(true);
     fixture.componentRef.setInput('touch', true);

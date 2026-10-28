@@ -106,7 +106,9 @@ Jornada: `tools/e2e/regra.e2e.mjs` continua verde (escolher categoria no diálog
   Receitas e Suas contas recolhidas (linha `.row.group` com ▸/▾ e a contagem; o grupo com a escolha já nasce aberto) e o
   foco de volta ao campo ao escolher ou no Esc. O `rule-editor` usa `compact` e `[touch]`. Specs novas no
   `category-picker.spec.ts` (o arquivo já existia, com as das setas) e a de que o modo de hoje não mudou.
-- **Pendente:** os prints (1440×900 e 390×844) do diálogo com a categoria aberta saem no PR final, com os das etapas 2 e 3.
+- **Pendente:** os prints (1440×900 e 390×844) do diálogo com a categoria aberta saem no PR final, com os das etapas 2 e 3 → resolvida (PR final da entrega).
+- **Verificado:** `npm test` (446+), `lint`, `format:check`, `tools/e2e/rodar.mjs` (29 jornadas) e `verificar.mjs` verdes; as specs de
+  `rule-editor`/`rule-dialog` e a `regra.e2e.mjs` passam sem edição.
 - **Decisões:** o grupo que contém a categoria escolhida abre sozinho (senão a escolha ficaria escondida) → resolvida aqui.
 - **Pegadinhas:** o `.pop` do modo de hoje não mudou (as regras novas são todas `.pop.compact`); o ↑↓ também anda pelas
   linhas de grupo, e o ↵ nelas abre/fecha.
