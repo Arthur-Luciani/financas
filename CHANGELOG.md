@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.12.0](https://github.com/Arthur-Luciani/financas/compare/v1.11.0...v1.12.0) (2026-10-28)
+
+
+### Features
+
+* Card de regra: layout vazio, lista de favorecido crua e lista de categorias grande demais ([#345](https://github.com/Arthur-Luciani/financas/issues/345)) ([#354](https://github.com/Arthur-Luciani/financas/issues/354)) ([dcb9269](https://github.com/Arthur-Luciani/financas/commit/dcb9269e19b23a13652a75d4bb89eeb23629e951))
+* **front:** → e ← abrem e fecham as categorias no seletor ([#347](https://github.com/Arthur-Luciani/financas/issues/347)) ([deb0e24](https://github.com/Arthur-Luciani/financas/commit/deb0e24e088faef2f7a989caeca3e30a3525b81b))
+
+
+### Bug Fixes
+
+* **front:** a lista acompanha a transação aberta ao trocar com ↑/↓ ([#348](https://github.com/Arthur-Luciani/financas/issues/348)) ([823e5c8](https://github.com/Arthur-Luciani/financas/commit/823e5c882383163345efd66efd3ab729f27826d1))
+
 ## [1.11.0](https://github.com/Arthur-Luciani/financas/compare/v1.10.0...v1.11.0) (2026-10-28)
 
 
