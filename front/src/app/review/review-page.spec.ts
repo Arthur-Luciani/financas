@@ -440,6 +440,29 @@ describe('revisão (tela)', () => {
     expect(TestBed.inject(RuleDialogStore).request()).toEqual({ transactionId: 1, suggestion, accountId: null });
   });
 
+  it('o cartão mostra o "pede regra" e "Criar regra" abre o diálogo com a proposta, sem conta', async () => {
+    const suggestion = {
+      signature: 'NEEDS_RULE:7:MIXED_CATEGORIES',
+      kind: 'NEEDS_RULE',
+      text: 'Feira: 3 à mão em 2 categorias diferentes nos últimos 90 dias. Definir uma regra?',
+      reach: 0,
+      command: { scope: 'RULE', payeeOfTransaction: true, rule: { amountMin: 60, amountMax: 60 } },
+    } as unknown as RuleSuggestion;
+    suggestions = [suggestion];
+    fixture.destroy();
+    fixture = TestBed.createComponent(ReviewPage);
+    fixture.componentRef.setInput('period', '2026-08');
+    el = fixture.nativeElement;
+    await render();
+
+    expect(el.querySelector('.suggestion')?.textContent).toContain('3 à mão em 2 categorias diferentes');
+    [...el.querySelectorAll<HTMLButtonElement>('.suggestion button')].find((b) => b.textContent?.includes('Criar regra'))!.click();
+
+    const request = TestBed.inject(RuleDialogStore).request();
+    expect(request).toEqual({ transactionId: 1, suggestion, accountId: null });
+    expect(request?.suggestion?.command.rule).toEqual({ amountMin: 60, amountMax: 60 });
+  });
+
   it('salvar no diálogo recarrega a fila (a transação sai) e o Z desfaz o lote da regra', async () => {
     const pendingRows = (): number => el.querySelectorAll('.month-block')[0].querySelectorAll('.row').length;
     expect(pendingRows()).toBe(2);
