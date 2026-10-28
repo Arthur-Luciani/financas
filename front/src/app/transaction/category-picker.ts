@@ -20,6 +20,10 @@ interface Row {
   /** recuo de subcategoria */
   sub: boolean;
   chevron: '' | '▸' | '▾';
+  /** o id da mãe, se a linha é uma mãe com subcategorias (aberta ou fechada) */
+  mother: number | null;
+  /** o id da mãe, se a linha é uma subcategoria ("Geral" inclusive) dela */
+  childOf: number | null;
   selected: boolean;
   /** linha de "criar ..." */
   create: boolean;
@@ -135,6 +139,8 @@ export class CategoryPicker {
       kbd: '',
       sub: false,
       chevron: '',
+      mother: null,
+      childOf: null,
       selected: false,
       create: false,
       heading: false,
@@ -215,6 +221,7 @@ export class CategoryPicker {
             label: c.name,
             kbd: keyOf.get(c.id) ?? '',
             chevron: hasSubs ? (isOpen ? '▾' : '▸') : '',
+            mother: hasSubs ? c.id : null,
             hint: hasSubs && !isOpen ? (sub ? `› ${sub.name}` : `${n.children.length} sub`) : '',
             selected: inThis && !isOpen,
             accountId: hasSubs ? null : c.id,
@@ -228,6 +235,7 @@ export class CategoryPicker {
               label: 'Geral',
               hint: 'sem subcategoria',
               sub: true,
+              childOf: c.id,
               selected: value === c.id,
               accountId: c.id,
               run: () => this.pick(c.id),
@@ -235,7 +243,15 @@ export class CategoryPicker {
           );
           for (const s of n.children) {
             rows.push(
-              row({ key: `s${s.id}`, label: s.name, sub: true, selected: value === s.id, accountId: s.id, run: () => this.pick(s.id) }),
+              row({
+                key: `s${s.id}`,
+                label: s.name,
+                sub: true,
+                childOf: c.id,
+                selected: value === s.id,
+                accountId: s.id,
+                run: () => this.pick(s.id),
+              }),
             );
           }
         }
@@ -399,6 +415,8 @@ export class CategoryPicker {
       this.active.update((i) => Math.max(0, Math.min(last, Math.min(i, last) + (e.key === 'ArrowDown' ? 1 : -1))));
       this.emitActive();
       setTimeout(() => this.list()?.nativeElement.querySelector<HTMLElement>('[data-active="true"]')?.scrollIntoView({ block: 'nearest' }));
+    } else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !this.query()) {
+      this.walkTree(e, e.key === 'ArrowRight');
     } else if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
@@ -406,6 +424,43 @@ export class CategoryPicker {
       else if (this.inline()) this.search()?.nativeElement.blur();
       else this.close();
     }
+  }
+
+  /**
+   * → abre a mãe marcada (já aberta, marca a primeira subcategoria); ← fecha a mãe aberta ou, numa
+   * subcategoria, volta a marcar a mãe e a fecha. Nas demais linhas a tecla segue o campo de texto.
+   */
+  private walkTree(e: KeyboardEvent, right: boolean): void {
+    const rows = this.rows();
+    const current = rows.find((r) => r.active);
+    const mother = current ? (current.mother ?? current.childOf) : null;
+    if (!current || mother === null) return;
+    const choosable = rows.filter((r) => !r.heading);
+    const motherRow = choosable.find((r) => r.mother === mother)!;
+    const isOpen = motherRow.chevron === '▾';
+    if (right) {
+      if (current.childOf !== null) return;
+      if (isOpen) this.active.update((i) => i + 1);
+      else this.toggleKeepingActive(mother);
+    } else {
+      if (!isOpen) return;
+      this.active.set(choosable.indexOf(motherRow));
+      this.toggleKeepingActive(mother);
+    }
+    e.preventDefault();
+    this.emitActive();
+    setTimeout(() => this.list()?.nativeElement.querySelector<HTMLElement>('[data-active="true"]')?.scrollIntoView({ block: 'nearest' }));
+  }
+
+  /** Abre ou fecha a mãe sem voltar a linha marcada ao topo. */
+  private toggleKeepingActive(id: number): void {
+    this.expanded.update((s) => {
+      const next = new Set(s);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+    this.pointed = null;
   }
 
   protected startCreate(kind: 'cat' | 'sub'): void {
