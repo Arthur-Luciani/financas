@@ -126,15 +126,35 @@ describe('app-payee-picker', () => {
     await create();
     await open();
     const outer = vi.fn();
-    el.parentElement?.addEventListener('keydown', outer);
+    document.body.appendChild(el);
+    document.body.addEventListener('keydown', outer);
     const ev = await press('Escape');
     expect(ev.defaultPrevented).toBe(true);
+    expect(outer).not.toHaveBeenCalled();
     expect(el.querySelector('.pop')).toBeNull();
     expect(picked).toEqual([]);
+    await new Promise((r) => setTimeout(r));
+    expect(document.activeElement).toBe(field());
     await open();
     el.querySelector<HTMLElement>('.veil')!.click();
     await render();
     expect(el.querySelector('.pop')).toBeNull();
+  });
+
+  it('a lista abre dentro do host, logo abaixo do campo; escolher devolve o foco ao botão', async () => {
+    await create();
+    await open();
+    expect(el.querySelector('.field + .veil + .pop')).not.toBeNull();
+    el.querySelector<HTMLElement>('.list .row')!.click();
+    await new Promise((r) => setTimeout(r));
+    expect(document.activeElement).toBe(field());
+  });
+
+  it('com touch, o host leva a classe das linhas de 44px', async () => {
+    await create(null, true);
+    expect(el.classList).toContain('touch');
+    await create(null, false);
+    expect(el.classList).not.toContain('touch');
   });
 
   it('clicar numa linha escolhe', async () => {

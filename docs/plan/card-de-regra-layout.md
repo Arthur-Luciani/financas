@@ -183,7 +183,7 @@ Jornadas: `regra.e2e.mjs` e `acessibilidade.e2e.mjs` verdes, axe sem achado novo
   (`max(100%, 280px)`, 300px de rolagem, 44px no `touch`) com busca por nome e apelido (`normalize`), "Mais usados"
   (até 5 de `count > 0`) e "Todos, de A a Z"; ↑/↓/↵/Esc (Esc com `stopPropagation`) e clique fora. `PayeeOption` ganhou
   `count` e `alias`; o `<select>` do favorecido saiu do `rule-editor`. O `<select>` do operador ficou.
-- **Verificado:** `npm test` (461), `lint` e `format:check` verdes; `payee-picker.spec.ts` e uma spec nova no
+- **Verificado:** `npm test` (463), `lint`, `format:check`, `tools/e2e/rodar.mjs` (29 jornadas, axe sem achado novo) e `verificar.mjs` verdes; `payee-picker.spec.ts` e uma spec nova no
   `rule-editor.spec.ts`. As jornadas `regra` e `acessibilidade` foram ajustadas para o campo novo.
 - **Pendente:** os prints do favorecido aberto, sem texto e com busca (1440×900 e 390×844) saem no PR final → resolvida (PR final da entrega).
 - **Decisões:** na busca, a dica à direita mostra o apelido (nome do banco) quando é ele que casou, senão a contagem → resolvida aqui.
