@@ -10,6 +10,7 @@
 }
 
 .editor {
+  container-type: inline-size;
   /* alinhado ao texto da linha; quem usa o editor pode trocar */
   padding: 8px 10px 16px var(--rule-editor-indent, 50px);
   display: flex;
@@ -254,10 +255,6 @@
     padding-left: 10px;
   }
 
-  .then-grid {
-    grid-template-columns: 1fr;
-  }
-
   .pv-row {
     grid-template-columns: 48px minmax(0, 1fr) auto;
   }
@@ -329,4 +326,10 @@
 }
 .touch .then-grid {
   grid-template-columns: 1fr;
+}
+
+@container (max-width: 480px) {
+  .then-grid {
+    grid-template-columns: 1fr;
+  }
 }
