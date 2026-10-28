@@ -267,7 +267,8 @@ export class MonthPage {
 
   /**
    * ↑/↓ andam pelas linhas visíveis da lista "Por categoria" (categoria, subcategoria, transação); → expande
-   * e ← fecha, e numa linha que não está aberta ← leva ao pai.
+   * e ← fecha, e numa linha que não está aberta ← leva ao pai. O foco fica sempre na lista: ao chegar numa
+   * transação, o painel passa para ela; numa categoria, o painel fica como estava.
    */
   protected onTreeKey(e: KeyboardEvent): void {
     const row = (e.target as HTMLElement | null)?.closest<HTMLElement>('.bar-btn, .part-btn, .tx');
@@ -295,6 +296,9 @@ export class MonthPage {
     }
     e.preventDefault();
     target?.focus();
+    if (target?.classList.contains('tx')) {
+      target.click();
+    }
   }
 
   protected toggleGroup(accountId: number | null): void {

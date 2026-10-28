@@ -190,7 +190,7 @@
     class="tx"
     [class.nested]="nested"
     [class.active]="drawer.transactionId() === line(l).transactionId"
-    (click)="drawer.open(line(l).transactionId, ids)"
+    (click)="drawer.open(line(l).transactionId, ids, false, false)"
     (keydown)="onTreeKey($event)"
   >
     <span class="tx-date">{{ dayMonth(line(l).date) }}</span>
