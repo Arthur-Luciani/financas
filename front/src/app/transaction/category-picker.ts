@@ -322,6 +322,10 @@ export class CategoryPicker {
 
   protected toggle(id: number): void {
     this.active.set(0);
+    this.flip(id);
+  }
+
+  private flip(id: number): void {
     this.expanded.update((s) => {
       const next = new Set(s);
       if (next.has(id)) next.delete(id);
@@ -427,7 +431,7 @@ export class CategoryPicker {
   }
 
   /**
-   * → abre a mãe marcada (já aberta, marca a primeira subcategoria); ← fecha a mãe aberta ou, numa
+   * → abre a mãe marcada (já aberta, marca a linha de dentro: "Geral", a primeira); ← fecha a mãe aberta ou, numa
    * subcategoria, volta a marcar a mãe e a fecha. Nas demais linhas a tecla segue o campo de texto.
    */
   private walkTree(e: KeyboardEvent, right: boolean): void {
@@ -441,26 +445,16 @@ export class CategoryPicker {
     if (right) {
       if (current.childOf !== null) return;
       if (isOpen) this.active.update((i) => i + 1);
-      else this.toggleKeepingActive(mother);
+      else this.flip(mother);
     } else {
       if (!isOpen) return;
       this.active.set(choosable.indexOf(motherRow));
-      this.toggleKeepingActive(mother);
+      this.flip(mother);
     }
     e.preventDefault();
+    this.pointed = null;
     this.emitActive();
     setTimeout(() => this.list()?.nativeElement.querySelector<HTMLElement>('[data-active="true"]')?.scrollIntoView({ block: 'nearest' }));
-  }
-
-  /** Abre ou fecha a mãe sem voltar a linha marcada ao topo. */
-  private toggleKeepingActive(id: number): void {
-    this.expanded.update((s) => {
-      const next = new Set(s);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-    this.pointed = null;
   }
 
   protected startCreate(kind: 'cat' | 'sub'): void {
