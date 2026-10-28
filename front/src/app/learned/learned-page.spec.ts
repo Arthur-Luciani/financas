@@ -178,6 +178,19 @@ describe('O que o Cofre aprendeu', () => {
     expect(item('Feira').textContent).not.toContain('Pede regra?');
   });
 
+  it('na linha aberta de quem pede regra, "Criar regra" abre o editor com o favorecido na condição', async () => {
+    payees = PAYEES;
+    await open();
+    const opened = toggle('Feira');
+
+    click(button(opened, 'Criar regra'));
+    answer();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
+    expect(item('Feira').querySelector('.editor')).not.toBeNull();
+  });
+
   it('sem nome em maiúsculas para padronizar, a faixa do Padronizar nomes não aparece', async () => {
     await open();
     expect(el.querySelector('.standardize')).toBeNull();

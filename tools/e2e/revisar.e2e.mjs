@@ -259,3 +259,19 @@ jornada('a cafeteria pede regra: o cartão mostra o motivo e R abre o diálogo c
   await page.keyboard.press('Escape');
   await dialogo.waitFor({ state: 'detached' });
 });
+
+// O mesmo favorecido em O que o Cofre aprendeu: a etiqueta, o motivo na linha aberta e "Criar regra" abrindo o editor
+// com ele na condição.
+jornada('a cafeteria em O que o Cofre aprendeu: a etiqueta "Pede regra?" e o botão Criar regra abre o editor', async ({ page }) => {
+  await abrir(page, '/aprendido');
+  const linha = page.locator('.list-row', { hasText: /cafeteria grao dourado/i }).first();
+  assert.match(texto(await linha.innerText()), /Pede regra\?/);
+  await linha.click();
+  const aviso = page.locator('.alert', { hasText: /3 à mão em 3 categorias diferentes/ });
+  await aviso.waitFor();
+  await aviso.getByRole('button', { name: 'Criar regra' }).click();
+  const editor = page.locator('.editor').last();
+  await editor.waitFor();
+  const nome = await editor.locator('.cond', { hasText: 'Favorecido' }).locator('input').first().inputValue();
+  assert.match(nome, /cafeteria grao dourado/i, 'o editor abre com o favorecido na condição');
+});
