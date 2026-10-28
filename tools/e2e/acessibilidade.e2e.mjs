@@ -47,8 +47,12 @@ jornada('O editor de regra não tem violação grave de acessibilidade', async (
   await page.locator('.list-row', { hasText: favorecido.name }).first().click();
   await page.getByRole('button', { name: /Nova regra/ }).first().click();
   const editor = page.locator('.editor').last();
-  // "é o cadastrado" mostra também o select do favorecido; o valor mostra o campo da quantia
+  // "é o cadastrado" mostra também o campo do favorecido; o valor mostra o campo da quantia
   await editor.locator('.cond', { hasText: 'Favorecido' }).locator('select').first().selectOption('payee');
+  await editor.getByRole('button', { name: 'Favorecido cadastrado' }).click();
+  await page.getByRole('combobox', { name: 'Buscar favorecido' }).waitFor();
+  await semViolacaoGrave(page);
+  await page.keyboard.press('Escape');
   await editor.getByRole('button', { name: /\+ Condição/ }).click();
   await editor.getByRole('menuitem', { name: 'Valor' }).click();
   await editor.locator('.cond', { hasText: 'Valor' }).locator('select').first().selectOption('between');

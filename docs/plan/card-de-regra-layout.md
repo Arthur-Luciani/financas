@@ -101,6 +101,20 @@ Jornada: `tools/e2e/regra.e2e.mjs` continua verde (escolher categoria no diálog
 
 ### Handoff
 
+- **Feito:** `category-picker` ganhou `compact` e `touch`: no compacto a lista abre ancorada ao host (`.pop.compact`,
+  `max(100%, 320px)`, rolagem de 280px por dentro, véu transparente só para o clique fora), sem o `/`, sem atalhos, com
+  Receitas e Suas contas recolhidas (linha `.row.group` com ▸/▾ e a contagem; o grupo com a escolha já nasce aberto) e o
+  foco de volta ao campo ao escolher ou no Esc. O `rule-editor` usa `compact` e `[touch]`. Specs novas no
+  `category-picker.spec.ts` (o arquivo já existia, com as das setas) e a de que o modo de hoje não mudou.
+- **Pendente:** os prints (1440×900 e 390×844) do diálogo com a categoria aberta saem no PR final, com os das etapas 2 e 3 → resolvida (PR final da entrega).
+- **Verificado:** `npm test` (446+), `lint`, `format:check`, `tools/e2e/rodar.mjs` (29 jornadas) e `verificar.mjs` verdes; as specs de
+  `rule-editor`/`rule-dialog` e a `regra.e2e.mjs` passam sem edição.
+- **Decisões:** o grupo que contém a categoria escolhida abre sozinho (senão a escolha ficaria escondida) → resolvida aqui.
+- A dica da busca no compacto passa a "↑↓ ↵" (sem as setas ← →, que ali só valem nas mães) → resolvida aqui.
+- **Pegadinhas:** o `.pop` do modo de hoje não mudou (as regras novas são todas `.pop.compact`); o ↑↓ também anda pelas
+  linhas de grupo, e o ↵ nelas abre/fecha.
+- **Pendências descobertas:** nenhuma.
+
 ## 2. Favorecido com busca e os mais usados
 
 **Revisar:** não — o usuário escolheu deixar as três etapas entrarem pelos portões e ver tudo no PR final.
@@ -164,6 +178,17 @@ Jornadas: `regra.e2e.mjs` e `acessibilidade.e2e.mjs` verdes, axe sem achado novo
 - Prints da demonstração em 1440×900 e 390×844 do diálogo de regra com o favorecido aberto, sem texto e com uma busca.
 
 ### Handoff
+
+- **Feito:** `app-payee-picker` (`rule/payee-picker.*`): botão com o nome em negrito ou "escolha…", lista ancorada
+  (`max(100%, 280px)`, 300px de rolagem, 44px no `touch`) com busca por nome e apelido (`normalize`), "Mais usados"
+  (até 5 de `count > 0`) e "Todos, de A a Z"; ↑/↓/↵/Esc (Esc com `stopPropagation`) e clique fora. `PayeeOption` ganhou
+  `count` e `alias`; o `<select>` do favorecido saiu do `rule-editor`. O `<select>` do operador ficou.
+- **Verificado:** `npm test` (463), `lint`, `format:check`, `tools/e2e/rodar.mjs` (29 jornadas, axe sem achado novo) e `verificar.mjs` verdes; `payee-picker.spec.ts` e uma spec nova no
+  `rule-editor.spec.ts`. As jornadas `regra` e `acessibilidade` foram ajustadas para o campo novo.
+- **Pendente:** os prints do favorecido aberto, sem texto e com busca (1440×900 e 390×844) saem no PR final → resolvida (PR final da entrega).
+- **Decisões:** na busca, a dica à direita mostra o apelido (nome do banco) quando é ele que casou, senão a contagem → resolvida aqui.
+- **Pegadinhas:** o `mousedown` das linhas é `preventDefault` para a busca não perder o foco antes do clique.
+- **Pendências descobertas:** nenhuma.
 
 ## 3. O card em seções, o título e os meios
 
@@ -251,3 +276,21 @@ Jornadas: `regra.e2e.mjs` e `acessibilidade.e2e.mjs` verdes; axe sem achado novo
   o diálogo com condições e a prévia, com o favorecido aberto e com a categoria aberta; e a linha expandida em Regras.
 
 ### Handoff
+
+- **Feito:** o `rule-editor` em duas seções (`<section aria-label="Quando">` e `"Então"`) com cabeçalho; cada condição
+  é um bloco com o rótulo acima e o × na linha do rótulo (só com valor); "+ Condição ▾" no cabeçalho do QUANDO; estado
+  vazio com "Comece por uma condição:" e os atalhos (+ Favorecido, Descrição, Meio, Valor, Mais…); a prévia virou o
+  rodapé (`--surface-sunk`) do QUANDO; ENTÃO com Categoria e Nome lado a lado (uma coluna no `touch` e com o card abaixo de 480px, por container query)
+  e "Fora da rotina"/"Ligada" no estilo `.toggle`. Meios: `COMMON_CHANNELS` (Pix, Débito, Crédito, Boleto, TED, Tarifa)
+  à vista e "mais 5…"/"menos"; raro marcado aparece sempre; botões `.chip` com `aria-pressed`. Diálogo: "Definir uma
+  regra" / "Regra de <favorecido>" e a origem em bloco `--surface-sunk`.
+- **Verificado:** `npm test` (468), `lint`, `format:check`, `tools/e2e/rodar.mjs` (29 jornadas, axe sem achado novo) e `verificar.mjs` verdes. As specs de `rules-page`, `learned-page` e `rule-form` e as jornadas `regra`/`acessibilidade` não precisaram mudar (`.cond`, `.cond-name` e o texto "Nova regra" seguem).
+- **Pendente:** os prints (1440×900 e 390×844) do card vazio, com condições e prévia, favorecido e categoria abertos, e
+  a linha expandida em Regras saem no PR final com os das etapas 1 e 2 → resolvida (PR final da entrega).
+- **Decisões:** a condição esvaziada pela edição fica na tela sem ×, como o contrato manda (some ao reabrir o card);
+  antes só o × a tirava → resolvida aqui. O "+ Mais…" do estado vazio abre o menu do cabeçalho → resolvida aqui.
+- O ENTÃO vai a uma coluna com `touch` ou com o card abaixo de 480px (container query no `.editor`) → resolvida aqui.
+- Editando uma regra cujo favorecido não tem nome nem descrição, o título é "Regra desta transação" (senão sairia "Regra de sem nome"); o `rule-dialog.ts` ganhou o `named` por isso → resolvida aqui.
+- **Pegadinhas:** as classes `.cond`/`.cond-name`/`.conds` foram mantidas (specs e jornadas as usam); o foco inicial
+  pula o × (`button:not(.x-btn)`).
+- **Pendências descobertas:** nenhuma.

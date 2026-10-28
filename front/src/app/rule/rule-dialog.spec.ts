@@ -162,6 +162,8 @@ describe('diálogo de regra (tela)', () => {
   let el: HTMLElement;
   let fixture: ReturnType<typeof TestBed.createComponent<RuleDialog>>;
   let store: RuleDialogStore;
+  let rulesAnswer: unknown[] = [];
+  let resolutionAnswer: Resolution = RESOLUTION;
 
   function answerReads(): void {
     for (const req of http.match(() => true)) {
@@ -170,8 +172,9 @@ describe('diálogo de regra (tela)', () => {
       if (req.request.method !== 'GET') continue;
       if (url === '/api/accounts') req.flush(ACCOUNTS);
       else if (/^\/api\/transactions\/\d+$/.test(url)) req.flush(transaction({ id: Number(url.split('/').at(-1)) }));
-      else if (url.endsWith('/resolution')) req.flush(RESOLUTION);
-      else if (url === '/api/rules' || url === '/api/payees') req.flush([]);
+      else if (url.endsWith('/resolution')) req.flush(resolutionAnswer);
+      else if (url === '/api/rules') req.flush(rulesAnswer);
+      else if (url === '/api/payees') req.flush([]);
     }
   }
 
@@ -198,6 +201,8 @@ describe('diálogo de regra (tela)', () => {
   };
 
   beforeEach(async () => {
+    rulesAnswer = [];
+    resolutionAnswer = RESOLUTION;
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
     http = TestBed.inject(HttpTestingController);
     store = TestBed.inject(RuleDialogStore);
@@ -231,12 +236,23 @@ describe('diálogo de regra (tela)', () => {
     await render();
 
     expect(el.querySelector('.dialog')?.getAttribute('aria-modal')).toBe('true');
+    expect(el.querySelector('#rule-dialog-title')?.textContent).toBe('Definir uma regra');
     expect(el.querySelector('.origin')?.textContent).toContain('Pessoa Exemplo');
     expect(el.querySelector('.bank')?.textContent).toContain('PIX ENVIADO');
     expect(el.querySelector('app-rule-editor')).not.toBeNull();
     // o card embutido não traz Salvar nem Cancelar: ficam no rodapé do diálogo
     expect(el.querySelectorAll('app-rule-editor .actions').length).toBe(0);
     expect(button('Criar regra').disabled).toBe(true);
+  });
+
+  it('editando a regra que a transação segue, o título é "Regra de <nome>"', async () => {
+    resolutionAnswer = { ...RESOLUTION, followedRuleId: 4 };
+    rulesAnswer = [{ rule: { id: 4, enabled: true, payeeId: null, direction: 'OUT', channels: [] }, lastMonth: null }];
+    store.open(1);
+    await render();
+
+    expect(el.querySelector('#rule-dialog-title')?.textContent).toBe('Regra de Pessoa Exemplo');
+    expect(button('Salvar regra')).toBeTruthy();
   });
 
   it('com nome ou categoria, Salvar grava uma correção só, com escopo de regra, e avisa', async () => {

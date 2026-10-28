@@ -192,6 +192,11 @@ export class RuleDialog {
     const o = this.origin();
     return o ? (reportedName(o) ?? this.fact()?.description ?? 'sem nome') : '';
   });
+  /** a transação tem um nome para o título ("Regra de …") */
+  protected readonly named = computed(() => {
+    const o = this.origin();
+    return !!o && (reportedName(o) ?? this.fact()?.description) != null;
+  });
   /** a regra que a transação já segue: salvar a edita */
   protected readonly editing = computed(() => this.origin()?.rule ?? null);
   protected readonly canSave = computed(() => this.draft() !== null && !this.saving());
