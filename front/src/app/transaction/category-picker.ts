@@ -297,7 +297,6 @@ export class CategoryPicker {
   }
 
   private toggleGroup(i: number): void {
-    this.active.set(0);
     this.toggledGroups.update((s) => {
       const next = new Set(s);
       if (next.has(i)) next.delete(i);

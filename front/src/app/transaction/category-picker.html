@@ -88,6 +88,7 @@
       [class.create]="r.create"
       [class.heading]="r.heading"
       [class.group]="r.group"
+      [attr.aria-expanded]="r.group ? r.chevron === '▾' : null"
       [class.separator]="r.separator"
       [class.active]="r.active"
       [attr.data-selected]="r.selected"
