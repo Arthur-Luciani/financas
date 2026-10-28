@@ -91,6 +91,8 @@
   --veil-strong: rgba(29, 28, 25, 0.32);
   --z-dialog: 40;
   --z-panel: 45;
+  /* o diálogo de regra abre por cima da sidebar da transação (ADR-0038) */
+  --z-dialog-over-panel: 55;
   --z-toast: 60;
 
   /* movimento (a etapa de transicoes usa estes tempos) */

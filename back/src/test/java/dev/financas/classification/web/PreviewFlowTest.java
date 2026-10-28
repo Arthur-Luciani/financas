@@ -92,7 +92,7 @@ class PreviewFlowTest extends ClassificationFlowTest {
 		JsonNode bread = pix(checking, "-9.00", "2026-08-08", "Padaria Pão Quente");
 
 		JsonNode saved = correct(bread.get("id").asLong(), Map.of("scope", "RULE", "accountId", bakery, "aboveRuleId",
-				below, "rule", Map.of("counterpartyOp", "STARTS_WITH", "counterpartyText", "PADARIA"))).ok();
+				below, "rule", Map.of("counterpartyOp", "STARTS_WITH", "counterpartyText", "PADARIA", "direction", "OUT"))).ok();
 
 		long created = saved.get("resolution").get("accountRuleId").asLong();
 		List<Long> order = rules().stream().map(r -> r.get("rule").get("id").asLong()).toList();

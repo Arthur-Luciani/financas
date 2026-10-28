@@ -1,0 +1,66 @@
+@if (store.request()) {
+<div class="veil" role="presentation" animate.enter="anim-fade-in" animate.leave="anim-fade-out" (click)="onVeil($event)">
+  <div
+    #panel
+    class="dialog"
+    [class.phone]="phone()"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="rule-dialog-title"
+    tabindex="-1"
+    animate.enter="anim-pop-in"
+  >
+    <header class="top">
+      @if (phone()) {
+      <button class="back" type="button" aria-label="Voltar" (click)="cancel()">‹</button>
+      }
+      <h2 id="rule-dialog-title">{{ editing() ? 'Regra que esta transação segue' : 'Nova regra' }}</h2>
+      @if (!phone()) {
+      <button class="close" type="button" aria-label="Fechar" (click)="cancel()">×</button>
+      }
+    </header>
+
+    <div class="body">
+      @if (origin(); as o) {
+      <div class="origin">
+        <div class="origin-line">
+          <span class="origin-meta">
+            {{ dayMonth(o.transaction.date) }} @if (fact()?.channel) { · {{ channelLabel(fact()!.channel) }} } · <b>{{ reported() }}</b>
+          </span>
+          <app-money [value]="fact()?.amount ?? 0" signed />
+        </div>
+        @if (fact(); as f) {
+        <div class="bank">
+          <span class="bank-label">Do banco</span>
+          <span class="bank-text">{{ f.description ?? 'sem descrição' }} · {{ accounts.label(f.accountId) }}</span>
+        </div>
+        }
+      </div>
+      } @if (seed(); as s) {
+      <app-rule-editor
+        mode="embedded"
+        [initial]="s"
+        [payees]="payees()"
+        [preview]="preview"
+        [touch]="phone()"
+        [autofocus]="true"
+        (draftChange)="draft.set($event)"
+        (submit)="save()"
+        (cancel)="cancel()"
+      />
+      } @else if (!error()) {
+      <p class="hint">Carregando…</p>
+      } @if (error(); as err) {
+      <div class="alert alert-error">{{ err }}</div>
+      }
+    </div>
+
+    <footer class="actions">
+      <button class="link-btn muted" type="button" (click)="cancel()">Cancelar</button>
+      <button class="btn btn-accent" type="button" [disabled]="!canSave()" (click)="save()">
+        {{ editing() ? 'Salvar regra' : 'Criar regra' }}
+      </button>
+    </footer>
+  </div>
+</div>
+}
