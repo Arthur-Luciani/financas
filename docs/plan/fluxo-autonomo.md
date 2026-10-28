@@ -810,6 +810,40 @@ prancheta.
 
 ### Handoff
 
+**Feito.** Etapa de decisão, sem código: a sessão conferiu **à mão** se a captura e a comparação se sustentam, sobre a
+#295 (que andou sem o `conferir-desenho`), e **não criou o agente**. Escolha do usuário: "só conferir e decidir".
+`node tools/verificar.mjs` verde; sem `mvn install` (só docs).
+
+**A conferência** (2026-10-28, `main` em 15154de, com o card de regra):
+- **Obter a prancheta numa sessão autônoma: dá, sem login.** A ferramenta `Artifact` (`action: read`, com `paths`) salva os
+  artboards (`project/*.dc.html`), `ds/cofre/tokens.css`, `components/bundle.css` e `artifact-type/dc-runtime.js`; com o
+  runtime copiado para `project/support.js` e um `python3 -m http.server` na pasta, o Playwright renderiza o artboard em
+  PNG, com Google Fonts bloqueado (cai na fonte do sistema). Rodou para `CelularRegra`, `CelularTransacao`,
+  `RegraDialogo` e `Transacao`.
+- **As telas do app**: `comprovar-pr subir` + um roteiro de `capturar` (painel da transação e diálogo de regra, PC e celular).
+- **Diferenças reais** (uma issue só): título "Nova regra" × "Definir uma regra" e onze meios × seis → [#338](https://github.com/Arthur-Luciani/financas/issues/338).
+- **Ruído** (a maior parte do que apareceu): a prancheta tem dados e estado próprios (a semente já com categoria, a frase
+  do topo e a prévia "Muda 2 transações" preenchidas), a demonstração tem outros; o painel aparece sob a faixa "Demonstração"
+  e o botão como "Nada mudou" (estado sem alteração). Comparar de verdade pede um roteiro que ponha o app no mesmo estado
+  de cada artboard, e esse roteiro dá mais trabalho que olhar os dois prints lado a lado.
+
+**Decisão: não criar o `conferir-desenho` agora.** O que ele pegaria (um título e uma lista de chips) é o que o usuário já vê
+ao comparar os prints no PR final, como na #295 ([ADR-0038](../adr/0038-card-de-regra.md)); o custo (roteiro por estado, ruído
+de dados, um agente a manter) não se paga. A etapa de tela no Piloto segue como já andou na #295: sem `### Desenho`, com o
+"Decidido" citando os artboards e prints do `comprovar-pr` no PR. O `### Desenho` continua sendo **parada** (skill `etapa`, passo 6)
+e o portão do `piloto.mjs` continua lendo o marcador `conferir-desenho:`, que ninguém posta: nada muda no código. Se o uso
+mostrar que falta, abre-se a issue então, com a receita acima.
+
+**Pegadinhas.**
+- A linha "Regra" do painel só aparece para transação "regrável" (`ruleable()`): a de Rendimentos não tem.
+- O artifact do "Cofre — App" é do tipo Design e só se lê (`Artifact read`); nada foi publicado nele.
+
+**Pendências descobertas.**
+- Título e meios do diálogo de regra divergem da prancheta → [#338](https://github.com/Arthur-Luciani/financas/issues/338).
+- Painel da transação sob a faixa da demonstração (cabeçalho com ↑/↓ cortado no print de 1440×900) → descartada (a faixa só
+  existe na demonstração; não foi conferido no Cofre instalado).
+- `conferir-desenho` e captura da prancheta no `comprovar-pr` → descartada (decisão acima).
+
 ## 9. Backlog revisto
 
 **Revisar:** sim — fecha a #299, salvo a etapa 8 ainda aberta (ver o Handoff).
