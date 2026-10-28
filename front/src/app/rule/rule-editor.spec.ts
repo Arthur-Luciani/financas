@@ -132,6 +132,15 @@ describe('app-rule-editor', () => {
     expect(entao.querySelector('.toggle.extra')!.classList).toContain('on');
   });
 
+  it('sem nenhuma condição, o estado vazio diz que vale para qualquer transação e "+ Mais…" abre o menu', () => {
+    const el = create({ ...emptyForm(), direction: '' });
+    expect(text(el)).toContain('Vale para qualquer transação. Comece por uma condição:');
+    expect(el.querySelector('.menu')).toBeNull();
+    buttonWith(el, '+ Mais…').click();
+    fixture.detectChanges();
+    expect(el.querySelector('.menu')).not.toBeNull();
+  });
+
   it('os meios: seis à vista, os outros cinco atrás de "mais 5…", e um raro marcado aparece sempre', () => {
     const el = create(form({ channels: ['PIX'] }));
     const chips = () => [...el.querySelectorAll('.chip:not(.more)')].map((c) => c.textContent!.trim());

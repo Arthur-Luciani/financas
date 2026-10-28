@@ -242,7 +242,7 @@ export class RuleEditor {
   }
 
   protected patch(change: Partial<RuleForm>): void {
-    // a condição que está na tela fica, mesmo que a edição a esvazie (só o × a tira)
+    // a condição que está na tela fica, mesmo que a edição a esvazie (ela só some ao reabrir o card)
     const visible = this.shown().map((c) => c.kind);
     this.added.update((list) => [...list, ...visible.filter((k) => !list.includes(k))]);
     this.form.set({ ...this.form(), ...change });
