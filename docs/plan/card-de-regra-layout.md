@@ -276,3 +276,21 @@ Jornadas: `regra.e2e.mjs` e `acessibilidade.e2e.mjs` verdes; axe sem achado novo
   o diálogo com condições e a prévia, com o favorecido aberto e com a categoria aberta; e a linha expandida em Regras.
 
 ### Handoff
+
+- **Feito:** o `rule-editor` em duas seções (`<section aria-label="Quando">` e `"Então"`) com cabeçalho; cada condição
+  é um bloco com o rótulo acima e o × na linha do rótulo (só com valor); "+ Condição ▾" no cabeçalho do QUANDO; estado
+  vazio com "Comece por uma condição:" e os atalhos (+ Favorecido, Descrição, Meio, Valor, Mais…); a prévia virou o
+  rodapé (`--surface-sunk`) do QUANDO; ENTÃO com Categoria e Nome lado a lado (uma coluna no `touch` e com o card abaixo de 480px, por container query)
+  e "Fora da rotina"/"Ligada" no estilo `.toggle`. Meios: `COMMON_CHANNELS` (Pix, Débito, Crédito, Boleto, TED, Tarifa)
+  à vista e "mais 5…"/"menos"; raro marcado aparece sempre; botões `.chip` com `aria-pressed`. Diálogo: "Definir uma
+  regra" / "Regra de <favorecido>" e a origem em bloco `--surface-sunk`.
+- **Verificado:** `npm test` (468), `lint`, `format:check`, `tools/e2e/rodar.mjs` (29 jornadas, axe sem achado novo) e `verificar.mjs` verdes. As specs de `rules-page`, `learned-page` e `rule-form` e as jornadas `regra`/`acessibilidade` não precisaram mudar (`.cond`, `.cond-name` e o texto "Nova regra" seguem).
+- **Pendente:** os prints (1440×900 e 390×844) do card vazio, com condições e prévia, favorecido e categoria abertos, e
+  a linha expandida em Regras saem no PR final com os das etapas 1 e 2 → resolvida (PR final da entrega).
+- **Decisões:** a condição esvaziada pela edição fica na tela sem ×, como o contrato manda (some ao reabrir o card);
+  antes só o × a tirava → resolvida aqui. O "+ Mais…" do estado vazio abre o menu do cabeçalho → resolvida aqui.
+- O ENTÃO vai a uma coluna com `touch` ou com o card abaixo de 480px (container query no `.editor`) → resolvida aqui.
+- Editando uma regra cujo favorecido não tem nome nem descrição, o título é "Regra desta transação" (senão sairia "Regra de sem nome"); o `rule-dialog.ts` ganhou o `named` por isso → resolvida aqui.
+- **Pegadinhas:** as classes `.cond`/`.cond-name`/`.conds` foram mantidas (specs e jornadas as usam); o foco inicial
+  pula o × (`button:not(.x-btn)`).
+- **Pendências descobertas:** nenhuma.

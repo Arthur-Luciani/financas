@@ -84,16 +84,74 @@ describe('app-rule-editor', () => {
     expect(text(el)).not.toContain('R$ 55,00');
   });
 
-  it('a condição esvaziada pela edição continua na tela; só o × a tira', () => {
+  it('a condição esvaziada pela edição continua na tela, sem ×; ele só aparece com valor', () => {
     const el = create(form({ document: '123' }));
+    const remove = () => el.querySelector('button[aria-label="Tirar a condição documento"]');
+    expect(remove()).not.toBeNull();
     const doc = el.querySelector<HTMLInputElement>('input[placeholder^="CPF"]')!;
     doc.value = '';
     doc.dispatchEvent(new Event('input'));
     fixture.detectChanges();
     expect(names(el)).toContain('Documento');
-    el.querySelector<HTMLButtonElement>('button[aria-label="Tirar a condição documento"]')!.click();
+    expect(remove()).toBeNull();
+  });
+
+  it('o estado vazio oferece por onde começar e os atalhos acrescentam a condição', () => {
+    const el = create(emptyForm());
+    expect(text(el)).toContain('Comece por uma condição:');
+    expect(text(el)).not.toContain('Vale para qualquer transação.');
+    buttonWith(el, '+ Meio').click();
     fixture.detectChanges();
-    expect(names(el)).not.toContain('Documento');
+    expect(names(el)).toContain('Meio');
+    expect(text(el)).not.toContain('Comece por uma condição');
+  });
+
+  it('QUANDO e ENTÃO são seções com cabeçalho; a prévia é o rodapé do QUANDO e o ENTÃO traz categoria, nome e os dois marcadores', () => {
+    const el = create(form({ amountOp: 'eq', amountA: '55' }));
+    const quando = el.querySelector('section[aria-label="Quando"]')!;
+    const entao = el.querySelector<HTMLElement>('section[aria-label="Então"]')!;
+    expect(quando.querySelector('.section-title')!.textContent).toContain('Quando');
+    expect(entao.querySelector('.section-title')!.textContent).toContain('Então');
+    // o rótulo fica acima dos controles e o × na linha do rótulo
+    const cond = quando.querySelector('.cond')!;
+    expect(cond.firstElementChild!.classList).toContain('cond-head');
+    expect(cond.querySelector('.cond-head .x-btn')).not.toBeNull();
+    expect(quando.querySelector('.preview')).not.toBeNull();
+    expect(entao.querySelector('.preview')).toBeNull();
+    expect([...entao.querySelectorAll('.then-grid .cond-name')].map((n) => n.textContent!.trim())).toEqual(['Categoria', 'Nome']);
+    expect(text(entao)).toContain('Fora da rotina');
+    expect(text(entao)).toContain('Ligada');
+  });
+
+  it('embutido, o ENTÃO não traz "Ligada"; "Fora da rotina" liga o marcador', () => {
+    const el = create(form(), { mode: 'embedded' });
+    const entao = el.querySelector<HTMLElement>('section[aria-label="Então"]')!;
+    expect(text(entao)).not.toContain('Ligada');
+    entao.querySelector<HTMLInputElement>('.toggle.extra input')!.click();
+    fixture.detectChanges();
+    expect(entao.querySelector('.toggle.extra')!.classList).toContain('on');
+  });
+
+  it('sem nenhuma condição, o estado vazio diz que vale para qualquer transação e "+ Mais…" abre o menu', () => {
+    const el = create({ ...emptyForm(), direction: '' });
+    expect(text(el)).toContain('Vale para qualquer transação. Comece por uma condição:');
+    expect(el.querySelector('.menu')).toBeNull();
+    buttonWith(el, '+ Mais…').click();
+    fixture.detectChanges();
+    expect(el.querySelector('.menu')).not.toBeNull();
+  });
+
+  it('os meios: seis à vista, os outros cinco atrás de "mais 5…", e um raro marcado aparece sempre', () => {
+    const el = create(form({ channels: ['PIX'] }));
+    const chips = () => [...el.querySelectorAll('.chip:not(.more)')].map((c) => c.textContent!.trim());
+    expect(chips()).toEqual(['Pix', 'Débito', 'Crédito', 'Boleto', 'TED', 'Tarifa']);
+    expect(el.querySelector('.chip[aria-pressed="true"]')!.textContent).toContain('Pix');
+    buttonWith(el, 'mais 5…').click();
+    fixture.detectChanges();
+    expect(chips().length).toBe(11);
+    expect(buttonWith(el, 'menos')).toBeTruthy();
+    const raro = create(form({ channels: ['DEPOSIT'] }));
+    expect([...raro.querySelectorAll('.chip:not(.more)')].map((c) => c.textContent!.trim())).toContain('Depósito');
   });
 
   it('Ctrl+Enter não salva com a regra inválida nem com a exclusão esperando', () => {
