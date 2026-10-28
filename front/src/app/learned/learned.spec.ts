@@ -41,6 +41,7 @@ function payee(over: Partial<PayeeEntry> & { name: string }): PayeeEntry {
     factAccountIds: [],
     createdAt: null,
     updatedAt: null,
+    ruleHint: null,
     ...over,
   };
 }

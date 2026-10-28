@@ -1,6 +1,7 @@
 package dev.financas.classification.application.payee;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -9,11 +10,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 import dev.financas.classification.application.Reclassifier;
+import dev.financas.classification.application.suggestion.DismissalRepository;
+import dev.financas.classification.application.suggestion.SuggestionsUseCase;
 import dev.financas.classification.domain.classifier.Classifier;
 import dev.financas.classification.domain.payee.CounterpartyNames;
 import dev.financas.classification.domain.payee.DisplayNames;
@@ -21,6 +25,7 @@ import dev.financas.classification.domain.payee.Payee;
 import dev.financas.classification.domain.payee.PayeeIdentifier;
 import dev.financas.classification.domain.rule.PayeeRules;
 import dev.financas.classification.domain.rule.Rule;
+import dev.financas.classification.domain.suggestion.RuleHints;
 import dev.financas.ledger.application.transaction.TransactionRepository;
 import dev.financas.ledger.domain.Money;
 import dev.financas.ledger.domain.transaction.ReportedCounterparty;
@@ -37,9 +42,16 @@ public class ListPayeesUseCase {
 
 	private final Reclassifier reclassifier;
 
-	public ListPayeesUseCase(TransactionRepository transactions, Reclassifier reclassifier) {
+	private final DismissalRepository dismissals;
+
+	private final Clock clock;
+
+	public ListPayeesUseCase(TransactionRepository transactions, Reclassifier reclassifier,
+			DismissalRepository dismissals, Clock clock) {
 		this.transactions = transactions;
 		this.reclassifier = reclassifier;
+		this.dismissals = dismissals;
+		this.clock = clock;
 	}
 
 	/**
@@ -54,10 +66,15 @@ public class ListPayeesUseCase {
 	 * @param factAccountIds   as contas onde estão as transações dele, que não servem de destino
 	 * @param createdAt        quando foi cadastrado; nulo no nome sem cadastro ou cadastrado antes das datas
 	 * @param updatedAt        quando o que ele decide mudou pela última vez; nulo se nunca, depois das datas
+	 * @param ruleHint         por que ele pede uma regra (ADR-0039); nulo se não pede
 	 */
 	public record Entry(Long id, String name, String nickname, List<PayeeIdentifier> identifiers, int transactionCount, BigDecimal total, LocalDate lastDate,
 			List<MergeSuggestion> mergeSuggestions, List<Long> ruleIds, List<Long> factAccountIds, Instant createdAt,
-			Instant updatedAt) {
+			Instant updatedAt, RuleHint ruleHint) {
+	}
+
+	/** O motivo de pedir regra: o sinal, a frase inteira e a assinatura de "Não sugerir". */
+	public record RuleHint(RuleHints.Signal signal, String text, String signature) {
 	}
 
 	/** Juntar com outro: o favorecido ({@code payeeId}) ou o nome sem cadastro ({@code name}). */
@@ -67,7 +84,8 @@ public class ListPayeesUseCase {
 	public List<Entry> execute() {
 		Classifier classifier = reclassifier.classifier();
 		Map<String, List<Transaction>> byIdentity = new LinkedHashMap<>();
-		for (Transaction tx : transactions.findAll()) {
+		List<Transaction> all = transactions.findAll();
+		for (Transaction tx : all) {
 			String identity = classifier.identityOf(tx);
 			if (identity != null) {
 				byIdentity.computeIfAbsent(identity, k -> new ArrayList<>()).add(tx);
@@ -95,8 +113,13 @@ public class ListPayeesUseCase {
 			.filter(identity -> identity.startsWith("key:"))
 			.forEach(identity -> drafts.add(new Draft(null, identity.substring(4))));
 
+		Map<String, RuleHints.Hint> hints = RuleHints.all(all, classifier, LocalDate.now(clock),
+				dismissals.findAll(DismissalRepository.Kind.RULE));
 		List<Entry> entries = new ArrayList<>();
 		for (Draft draft : drafts) {
+			RuleHint ruleHint = Optional.ofNullable(hints.get(draft.identity()))
+				.map(h -> new RuleHint(h.signal(), SuggestionsUseCase.reason(h), h.signature()))
+				.orElse(null);
 			List<Transaction> own = byIdentity.getOrDefault(draft.identity(), List.of());
 			List<MergeSuggestion> suggestions = new ArrayList<>();
 			for (Draft other : drafts) {
@@ -120,7 +143,7 @@ public class ListPayeesUseCase {
 			if (payee == null) {
 				entries.add(new Entry(null, DisplayNames.of(reportedName(own, draft.key())), null,
 						List.of(PayeeIdentifier.name(draft.key())),
-						own.size(), total, last, suggestions, List.of(), factAccountIds, null, null));
+						own.size(), total, last, suggestions, List.of(), factAccountIds, null, null, ruleHint));
 			}
 			else {
 				List<Long> ruleIds = classifier.rules()
@@ -131,7 +154,7 @@ public class ListPayeesUseCase {
 				entries.add(new Entry(payee.id(), payee.label(), payee.nickname(),
 						List.copyOf(payee.identifiers()), own.size(), total, last,
 						suggestions, ruleIds, factAccountIds, payee.stamp() == null ? null : payee.stamp().createdAt(),
-						EditPayeesUseCase.later(payee, PayeeRules.lastChange(classifier.rules(), payee.id()).orElse(null))));
+						EditPayeesUseCase.later(payee, PayeeRules.lastChange(classifier.rules(), payee.id()).orElse(null)), ruleHint));
 			}
 		}
 		entries.sort(Comparator.comparingInt(Entry::transactionCount).reversed().thenComparing(Entry::name));

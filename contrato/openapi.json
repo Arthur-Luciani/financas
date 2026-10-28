@@ -4321,7 +4321,7 @@
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "REPEATED", "SIMILAR" ]
+            "enum" : [ "REPEATED", "SIMILAR", "NEEDS_RULE" ]
           },
           "text" : {
             "type" : "string"
@@ -4598,6 +4598,22 @@
         },
         "required" : [ "name", "payeeId" ]
       },
+      "dev.financas.classification.application.payee.ListPayeesUseCase.RuleHint" : {
+        "type" : "object",
+        "properties" : {
+          "signal" : {
+            "type" : "string",
+            "enum" : [ "MIXED_CATEGORIES", "REPEATED_AMOUNT", "OVERRIDDEN" ]
+          },
+          "text" : {
+            "type" : "string"
+          },
+          "signature" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "signal", "signature", "text" ]
+      },
       "dev.financas.classification.web.payee.PayeeController.PayeeEntry" : {
         "type" : "object",
         "properties" : {
@@ -4675,9 +4691,16 @@
             }, {
               "type" : "null"
             } ]
+          },
+          "ruleHint" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/dev.financas.classification.application.payee.ListPayeesUseCase.RuleHint"
+            }, {
+              "type" : "null"
+            } ]
           }
         },
-        "required" : [ "createdAt", "factAccountIds", "id", "identifiers", "lastDate", "mergeSuggestions", "name", "nickname", "ruleIds", "total", "transactionCount", "updatedAt" ]
+        "required" : [ "createdAt", "factAccountIds", "id", "identifiers", "lastDate", "mergeSuggestions", "name", "nickname", "ruleHint", "ruleIds", "total", "transactionCount", "updatedAt" ]
       },
       "dev.financas.classification.application.payee.StandardizePayeeNamesUseCase.Proposal" : {
         "type" : "object",
