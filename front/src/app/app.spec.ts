@@ -5,6 +5,7 @@ import { Router, provideRouter } from '@angular/router';
 import { Component } from '@angular/core';
 
 import { App } from './app';
+import { TransactionDrawerStore } from './transaction/transaction-drawer';
 
 @Component({ template: '' })
 class Blank {}
@@ -44,6 +45,21 @@ describe('casca do app', () => {
     expect(links('nav.nav .nav-title')).toEqual(['Cadastros']);
     expect(el.textContent).not.toContain('Ajustes');
     expect(el.querySelector('nav.nav a[href="/conexoes"], nav.nav a[href="/sobre"]')).toBeNull();
+  });
+
+  it('mudar de tela fecha o painel da transação; só a query (paginar) não fecha', async () => {
+    const router = TestBed.inject(Router);
+    const drawer = TestBed.inject(TransactionDrawerStore);
+    await router.navigateByUrl('/mes');
+    fixture.detectChanges();
+    drawer.open(7, [7, 8]);
+    expect(drawer.transactionId()).toBe(7);
+
+    await router.navigateByUrl('/mes?pagina=2');
+    expect(drawer.transactionId()).toBe(7);
+
+    await router.navigateByUrl('/categorias');
+    expect(drawer.transactionId()).toBeNull();
   });
 
   it('a engrenagem do Sistema fica no rodapé, fora do menu, e acende em qualquer seção', async () => {

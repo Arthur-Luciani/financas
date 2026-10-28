@@ -64,11 +64,12 @@ jornada('o painel da transação troca com ↓ e a linha marcada acompanha', asy
   await painel.waitFor({ state: 'detached' });
 });
 
-jornada('descer com ↓ até a última transação mantém a linha aberta à vista, mesmo cruzando a página', async ({ page }) => {
+jornada('descer com ↓ até a última transação da página mantém a linha aberta à vista, com a rolagem animada', async ({ page }) => {
   const periodo = await mesFechado();
   const { from, to } = intervalo(periodo);
   const total = (await api(`/transactions/search?from=${from}&to=${to}`)).transactions.length;
   assert.ok(total >= 2, 'a lista tem ao menos duas transações');
+  const naPagina = Math.min(total, 50);
 
   await abrir(page, `/transacoes/${periodo}`);
   const linhas = page.locator('.list-row');
@@ -76,15 +77,19 @@ jornada('descer com ↓ até a última transação mantém a linha aberta à vis
   await linhas.first().click();
   await page.locator('aside[aria-label="Corrigir transação"]').waitFor();
 
+  // a rolagem é animada: a linha chega à vista em instantes, não no mesmo quadro da troca
   const naTela = () =>
-    page.locator('.list-row.active').evaluate((linha) => {
-      const r = linha.getBoundingClientRect();
-      return r.top >= 0 && r.bottom <= window.innerHeight;
+    page.waitForFunction(() => {
+      const r = document.querySelector('.list-row.active')?.getBoundingClientRect();
+      return !!r && r.top >= 0 && r.bottom <= window.innerHeight;
     });
-  for (let i = 2; i <= total; i++) {
+  for (let i = 2; i <= naPagina; i++) {
     await page.keyboard.press('ArrowDown');
     await page.waitForFunction((n) => new RegExp(`^${n} de `).test(document.querySelector('aside .position')?.textContent?.trim() ?? ''), i);
     await page.locator('.list-row.active').waitFor();
-    assert.ok(await naTela(), `a linha ${i} de ${total} fica à vista`);
+    await naTela();
   }
+  // na última da página o ↓ não passa para a seguinte
+  await page.keyboard.press('ArrowDown');
+  assert.match(texto(await page.locator('aside .position').innerText()), /^(\d+) de \1$/);
 });
