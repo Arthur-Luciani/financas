@@ -258,7 +258,11 @@ export class TransactionDrawer {
           this.subject.set(s);
           this.draft.set(rules.startDraft(s));
           if (normalize(rules.reportedName(s)) && !rules.fixedReason(s) && transaction.source !== 'RULE') {
-            subs.add(this.classification.ruleSuggestions(id).subscribe((found) => this.suggestions.set(found)));
+            subs.add(
+              this.classification
+                .ruleSuggestions(id)
+                .subscribe((found) => this.suggestions.set(found.filter((x) => x.kind !== 'NEEDS_RULE'))),
+            );
           }
           subs.add(this.loadRecords(s));
         },

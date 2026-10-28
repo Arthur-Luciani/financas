@@ -69,6 +69,12 @@ function payee(over: Partial<PayeeEntry> & { name: string }): PayeeEntry {
   };
 }
 
+const HINT = {
+  signal: 'MIXED_CATEGORIES' as const,
+  text: '3 à mão em 2 categorias diferentes nos últimos 90 dias',
+  signature: 'NEEDS_RULE:9:MIXED_CATEGORIES',
+};
+
 const PAYEES: PayeeEntry[] = [
   payee({
     id: 7,
@@ -84,6 +90,7 @@ const PAYEES: PayeeEntry[] = [
   }),
   payee({ id: 8, name: 'Primor', ruleIds: [3], mergeSuggestions: [{ payeeId: null, name: 'PRIMOR LTDA' }] }),
   payee({ name: 'PIX MARKETPLACE' }),
+  payee({ id: 9, name: 'Feira', ruleIds: [3], ruleHint: HINT }),
 ];
 
 const PREVIEW: Preview = { draftId: 1, changes: [], classified: [], takenFrom: [], shadowedBy: [], manual: [], matchCount: 1 };
@@ -151,6 +158,24 @@ describe('O que o Cofre aprendeu', () => {
   afterEach(() => {
     vi.useRealTimers();
     proposals = [];
+  });
+
+  it('o favorecido que pede regra tem a etiqueta e, aberto, o motivo inteiro; "Não sugerir" manda a assinatura e a etiqueta some', async () => {
+    await open();
+    expect(item('Feira').textContent).toContain('Pede regra?');
+    const opened = toggle('Feira');
+    expect(opened.textContent).toContain(HINT.text);
+
+    payees = PAYEES.map((p) => (p.id === 9 ? { ...p, ruleHint: null } : p));
+    click(button(opened, 'Não sugerir'));
+    const dismiss = http.expectOne('/api/rules/suggestions/dismiss');
+    expect(dismiss.request.body).toEqual({ signature: HINT.signature });
+    dismiss.flush(null);
+    answer();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
+    expect(item('Feira').textContent).not.toContain('Pede regra?');
   });
 
   it('sem nome em maiúsculas para padronizar, a faixa do Padronizar nomes não aparece', async () => {

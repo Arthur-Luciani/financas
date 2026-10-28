@@ -269,6 +269,22 @@ export class LearnedPage {
     this.run(this.idFor(e).pipe(switchMap((id) => this.api.mergePayee(id, what))), `Juntei ${other.name} em ${e.name}`);
   }
 
+  /** "Não sugerir" do pede regra: a assinatura fica dispensada e a lista recarrega. */
+  protected dismissHint(signature: string): void {
+    if (this.busy()) return;
+    this.busy.set(true);
+    this.api.dismissRuleSuggestion(signature).subscribe({
+      next: () => {
+        this.busy.set(false);
+        this.load();
+      },
+      error: (err) => {
+        this.busy.set(false);
+        this.error.set(apiMessage(err));
+      },
+    });
+  }
+
   protected separate(e: PayeeEntry, identifier: PayeeIdentifier): void {
     if (e.id === null) return;
     this.run(this.api.separatePayee(e.id, identifier), `Separei ${identifier.value} de ${e.name}`);
