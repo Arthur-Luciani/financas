@@ -106,7 +106,7 @@ describe('app-payee-picker', () => {
     await create(2);
     await open();
     const marked = [...el.querySelectorAll('.list .row[aria-selected="true"]')];
-    expect(marked.length).toBe(2);
+    expect(marked.length).toBe(1);
     expect(marked[0].querySelector('.mark')!.textContent).toBe('✓');
   });
 

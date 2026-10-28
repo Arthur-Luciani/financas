@@ -23,7 +23,7 @@ jornada('criar uma regra, conferir a prévia, e excluir', async ({ page }) => {
     await condicaoFavorecido.locator('select').first().selectOption('payee');
     await condicaoFavorecido.getByRole('button', { name: 'Favorecido cadastrado' }).click();
     await page.getByRole('combobox', { name: 'Buscar favorecido' }).fill(favorecido.name);
-    await page.getByRole('option', { name: new RegExp(favorecido.name) }).first().click();
+    await page.getByRole('option', { name: favorecido.name }).first().click();
     await editor.getByPlaceholder('sem nome (fica o do favorecido)').fill('Compra de mercado');
 
     await editor.locator('.pv-title').filter({ hasText: /Muda / }).waitFor();

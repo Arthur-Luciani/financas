@@ -45,6 +45,7 @@ export class PayeePicker {
 
   private readonly search = viewChild<ElementRef<HTMLInputElement>>('search');
   private readonly field = viewChild<ElementRef<HTMLElement>>('field');
+  private readonly pop = viewChild<ElementRef<HTMLElement>>('pop');
   private readonly list = viewChild<ElementRef<HTMLElement>>('list');
 
   protected readonly selected = computed(() => this.options().find((p) => p.id === this.value()));
@@ -56,9 +57,10 @@ export class PayeePicker {
       key: `${section}${p.id}`,
       id: p.id,
       label: p.name,
-      hint: p.alias && q ? p.alias : countText(p.count),
+      hint: p.alias && q && !normalize(p.name).includes(q) ? p.alias : countText(p.count),
       heading: false,
-      selected: p.id === value,
+      // nos mais usados a escolha não repete: ela fica marcada só em "Todos"
+      selected: p.id === value && section !== 't',
       active: false,
     });
     const heading = (key: string, label: string): Row => ({
@@ -114,9 +116,24 @@ export class PayeePicker {
     this.isOpen.set(false);
   }
 
+  /** O foco saiu da busca para fora da lista (Tab): a lista fecha. */
+  protected leave(e: FocusEvent): void {
+    const next = e.relatedTarget as Node | null;
+    if (next && (next === this.field()?.nativeElement || this.pop()?.nativeElement.contains(next))) return;
+    this.close();
+  }
+
   protected setQuery(text: string): void {
     this.query.set(text);
     this.active.set(0);
+  }
+
+  /** O mouse marca a linha: o ↵ escolhe a que está sob ele. */
+  protected hover(r: Row): void {
+    const i = this.rows()
+      .filter((x) => !x.heading)
+      .findIndex((x) => x.key === r.key);
+    if (i >= 0) this.active.set(i);
   }
 
   protected pick(id: number | null): void {
@@ -132,6 +149,7 @@ export class PayeePicker {
 
   protected onKey(e: KeyboardEvent): void {
     if (e.key === 'Enter') {
+      if (e.isComposing) return;
       e.preventDefault();
       this.pick(this.rows().find((r) => r.active)?.id ?? null);
     } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
