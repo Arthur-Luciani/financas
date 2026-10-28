@@ -116,6 +116,18 @@ describe('as etiquetas da linha', () => {
     expect(labels(payee({ name: 'Aurora' }), [rule(1, 1), rule(2, 1)])).toEqual(['2 regras']);
   });
 
+  it('pede regra? quando o back aponta o favorecido, com o motivo no title; sem isso, nenhuma', () => {
+    const hint = {
+      signal: 'MIXED_CATEGORIES' as const,
+      text: '3 à mão em 2 categorias diferentes nos últimos 90 dias',
+      signature: 'NEEDS_RULE:7:MIXED_CATEGORIES',
+    };
+    const e = payee({ name: 'Aurora', ruleHint: hint });
+    expect(labels(e)).toEqual(['Pede regra?']);
+    expect(payeeTags(e, [], TODAY)[0].title).toBe(hint.text);
+    expect(labels(payee({ name: 'Aurora' }))).toEqual([]);
+  });
+
   it('sem uso quando alguma regra ligada dele não é seguida há meses', () => {
     const idle = rule(2, 1, { lastMonth: '2026-06' });
     expect(labels(payee({ name: 'Aurora' }), [rule(1, 1), idle])).toEqual(['2 regras', 'Sem uso']);

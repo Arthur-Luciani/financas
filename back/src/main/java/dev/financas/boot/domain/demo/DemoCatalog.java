@@ -39,7 +39,8 @@ public final class DemoCatalog {
 
 	static final String SUPERMARKET = "Mercado Girassol";
 
-	static final String BAKERY = "Padaria Trigo Bom";
+	/** A padaria que a demonstração reclassifica à mão (as 6 idas por mês dão o que o "pede regra" conta). */
+	public static final String BAKERY = "Padaria Trigo Bom";
 
 	static final String PHARMACY = "Farmácia Vida Plena";
 

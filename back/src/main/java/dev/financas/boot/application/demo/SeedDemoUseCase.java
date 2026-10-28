@@ -3,6 +3,7 @@ package dev.financas.boot.application.demo;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
 import java.util.Map;
@@ -13,8 +14,15 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 
 import dev.financas.boot.domain.demo.DemoLife;
+import dev.financas.boot.domain.demo.DemoCatalog;
+import dev.financas.classification.application.correction.CorrectTransactionUseCase;
 import dev.financas.classification.application.review.ReviewUseCase;
+import dev.financas.ledger.application.account.CreateAccountUseCase;
+import dev.financas.ledger.domain.account.AccountClass;
+import dev.financas.ledger.domain.account.AccountType;
 import dev.financas.ledger.application.transaction.EditTransactionUseCase;
+import dev.financas.insights.application.search.SearchTransactionsUseCase;
+import dev.financas.insights.domain.search.TransactionFilter;
 import dev.financas.ledger.domain.transaction.Transaction;
 import dev.financas.sources.application.connection.ConnectionsUseCase;
 import dev.financas.sources.application.sync.SyncConnectionUseCase;
@@ -44,18 +52,27 @@ public class SeedDemoUseCase {
 
 	private final EditTransactionUseCase edit;
 
+	private final CorrectTransactionUseCase correct;
+
+	private final CreateAccountUseCase createAccount;
+
+	private final SearchTransactionsUseCase search;
+
 	private final DemoSource source;
 
 	private final Clock clock;
 
 	public SeedDemoUseCase(ConnectionsUseCase connections, SyncConnectionUseCase sync, DemoCadastro cadastro,
-			ReviewUseCase review, EditTransactionUseCase edit, DemoSource source,
-			Clock clock) {
+			ReviewUseCase review, EditTransactionUseCase edit, CorrectTransactionUseCase correct,
+			CreateAccountUseCase createAccount, SearchTransactionsUseCase search, DemoSource source, Clock clock) {
 		this.connections = connections;
 		this.sync = sync;
 		this.cadastro = cadastro;
 		this.review = review;
 		this.edit = edit;
+		this.correct = correct;
+		this.createAccount = createAccount;
+		this.search = search;
 		this.source = source;
 		this.clock = clock;
 	}
@@ -96,5 +113,34 @@ public class SeedDemoUseCase {
 			edit.execute(queue.get(0).id(), null, "Dividido com a Bia", true);
 			edit.execute(queue.get(1).id(), "Compra do mês", null, null);
 		}
+		bakeryByHand(life);
+	}
+
+	/**
+	 * Três idas à padaria, nos últimos 90 dias, trocadas à mão para duas categorias que o lote {@code DEMO} não
+	 * criou (desfazer o lote confere que nenhuma categoria dele foi usada depois). É o que faz a padaria "pedir
+	 * regra" em O que o Cofre aprendeu e na revisão (ADR-0039).
+	 */
+	private void bakeryByHand(DemoLife life) {
+		long snacks = createAccount.execute(category("Lanches")).value().id();
+		long coffee = createAccount.execute(category("Café")).value().id();
+		LocalDate today = life.today();
+		List<Transaction> visits = search
+			.search(today.minusDays(60), today, TransactionFilter.query(DemoCatalog.BAKERY))
+			.search()
+			.transactions()
+			.stream()
+			.filter(tx -> !tx.isPending())
+			.toList();
+		long[] targets = { snacks, snacks, coffee };
+		for (int i = 0; i < targets.length && i < visits.size(); i++) {
+			correct.correct(new CorrectTransactionUseCase.Command(visits.get(i).id(),
+					CorrectTransactionUseCase.Scope.ONLY_THIS, targets[i], null, null, null, null, null, null));
+		}
+	}
+
+	private static CreateAccountUseCase.Command category(String name) {
+		return new CreateAccountUseCase.Command(name, AccountType.CATEGORY, AccountClass.EXPENSE, null, null, null,
+				null);
 	}
 }
