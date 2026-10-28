@@ -2763,7 +2763,14 @@
           },
           "rule" : {
             "oneOf" : [ {
-              "$ref" : "#/components/schemas/dev.financas.classification.web.correction.CorrectionRequest.RuleRequest"
+              "$ref" : "#/components/schemas/dev.financas.classification.web.rule.RuleRequest"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "payeeOfTransaction" : {
+            "oneOf" : [ {
+              "type" : "boolean"
             }, {
               "type" : "null"
             } ]
@@ -2789,105 +2796,6 @@
             } ]
           }
         }
-      },
-      "dev.financas.classification.web.correction.CorrectionRequest.RuleRequest" : {
-        "type" : "object",
-        "properties" : {
-          "byPayee" : {
-            "oneOf" : [ {
-              "type" : "boolean"
-            }, {
-              "type" : "null"
-            } ]
-          },
-          "counterpartyOp" : {
-            "oneOf" : [ {
-              "type" : "string",
-              "enum" : [ "IS", "CONTAINS", "STARTS_WITH" ]
-            }, {
-              "type" : "null"
-            } ]
-          },
-          "counterpartyText" : {
-            "oneOf" : [ {
-              "type" : "string"
-            }, {
-              "type" : "null"
-            } ]
-          },
-          "descriptionOp" : {
-            "oneOf" : [ {
-              "type" : "string",
-              "enum" : [ "IS", "CONTAINS", "STARTS_WITH" ]
-            }, {
-              "type" : "null"
-            } ]
-          },
-          "descriptionText" : {
-            "oneOf" : [ {
-              "type" : "string"
-            }, {
-              "type" : "null"
-            } ]
-          },
-          "channels" : {
-            "oneOf" : [ {
-              "type" : "array",
-              "items" : {
-                "type" : "string",
-                "enum" : [ "PIX", "TED", "BOLETO", "DEBIT", "CREDIT", "FEE", "YIELD", "WITHDRAWAL", "DEPOSIT", "REVERSAL", "OTHER" ]
-              },
-              "uniqueItems" : true
-            }, {
-              "type" : "null"
-            } ]
-          },
-          "amountMin" : {
-            "oneOf" : [ {
-              "type" : "number"
-            }, {
-              "type" : "null"
-            } ]
-          },
-          "amountMax" : {
-            "oneOf" : [ {
-              "type" : "number"
-            }, {
-              "type" : "null"
-            } ]
-          },
-          "dayMin" : {
-            "oneOf" : [ {
-              "type" : "integer",
-              "format" : "int32"
-            }, {
-              "type" : "null"
-            } ]
-          },
-          "dayMax" : {
-            "oneOf" : [ {
-              "type" : "integer",
-              "format" : "int32"
-            }, {
-              "type" : "null"
-            } ]
-          },
-          "sameAccount" : {
-            "oneOf" : [ {
-              "type" : "boolean"
-            }, {
-              "type" : "null"
-            } ]
-          },
-          "document" : {
-            "oneOf" : [ {
-              "type" : "string"
-            }, {
-              "type" : "null"
-            } ]
-          }
-        },
-        "required" : [ "amountMax", "amountMin", "byPayee", "channels", "counterpartyOp", "counterpartyText", "dayMax", "dayMin", "descriptionOp", "descriptionText", "document", "sameAccount" ]
       },
       "dev.financas.classification.web.correction.CorrectionController.CorrectionResponse" : {
         "type" : "object",

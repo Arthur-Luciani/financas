@@ -165,7 +165,7 @@ favorecido** (abaixo), a única fonte (ADR-0036; a tabela `payee` não tem mais 
 contraparte e descrição com `IS`/`CONTAINS`/`STARTS_WITH`, meios, direção, valor, dia do mês, conta,
 documento) e ações (nome, conta de contrapartida, extraordinário). A **regra do favorecido**
 (`PayeeRules`) é a que tem como condição só o favorecido (com ou sem direção) e como ação só uma conta: é o
-"Sempre para" da revisão e da sidebar; a tela "O que o Cofre aprendeu" a lista com as outras regras dele. A conta é uma categoria ou
+"Sempre para" da revisão e do diálogo de regra (a sidebar da transação só abre o diálogo; ADR-0038); a tela "O que o Cofre aprendeu" a lista com as outras regras dele. A conta é uma categoria ou
 uma conta sua, mas não a conta onde estão as transações dele; uma conta sua (ativo ou passivo) já é uma
 transferência, pela classe da conta, e a classificação não reconhece um "sou eu". Não há "conta padrão" do
 favorecido: o que decide é a regra que casa com a transação, a mais específica ou a mais abrangente, e sem regra a

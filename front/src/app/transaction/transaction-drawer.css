@@ -233,222 +233,6 @@
   color: var(--ink-body);
 }
 
-/* a regra: SE / ENTAO numa caixa */
-.rule {
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius);
-  background: var(--surface-sunk);
-  font-size: 13px;
-}
-
-.rule-head {
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--line);
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--ink-body);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.rule-part {
-  display: flex;
-  gap: 10px;
-  padding: 8px 12px 6px;
-}
-
-.rule-part + .rule-part {
-  padding-top: 2px;
-}
-
-.kw {
-  flex: none;
-  width: 52px;
-  padding-top: 5px;
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  color: var(--accent);
-}
-
-.conds {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.cond {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 28px;
-}
-
-.cond-name {
-  flex: none;
-  width: 62px;
-  color: var(--ink-soft);
-}
-
-.cond-op {
-  color: var(--ink-muted);
-}
-
-.cond-fixed {
-  min-width: 0;
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.cond-select {
-  height: 28px;
-  border: 1px solid var(--line-input);
-  border-radius: var(--radius);
-  background: var(--field);
-  font: inherit;
-  font-size: 12.5px;
-  color: var(--ink);
-  padding: 0 4px;
-}
-
-.money {
-  width: 64px;
-  height: 28px;
-  border: 1px solid var(--line-input);
-  border-radius: var(--radius);
-  background: var(--field);
-  padding: 0 7px;
-  font: inherit;
-  font-size: 13px;
-  color: var(--ink);
-  text-align: right;
-  outline: none;
-}
-
-/* trecho do nome do favorecido ou da descricao: ocupa o resto da linha */
-.cond-text {
-  flex: 1;
-  min-width: 0;
-  height: 28px;
-  border: 1px solid var(--line-input);
-  border-radius: var(--radius);
-  background: var(--field);
-  padding: 0 7px;
-  font: inherit;
-  font-size: 13px;
-  color: var(--ink);
-  outline: none;
-}
-
-.day {
-  width: 38px;
-  height: 28px;
-  border: 1px solid var(--line-input);
-  border-radius: var(--radius);
-  background: var(--field);
-  padding: 0 6px;
-  font: inherit;
-  font-size: 13px;
-  color: var(--ink);
-  text-align: right;
-  outline: none;
-}
-
-.money:focus,
-.cond-text:focus,
-.day:focus,
-.cond-select:focus {
-  border-color: var(--ink);
-}
-
-.x {
-  margin-left: auto;
-  border: 0;
-  background: transparent;
-  color: var(--ink-muted);
-  font-size: 17px;
-  line-height: 1;
-  cursor: pointer;
-  padding: 0 2px;
-}
-
-.x:hover {
-  color: var(--accent);
-}
-
-.add {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.add button {
-  border: 1px dashed var(--line-input);
-  background: transparent;
-  border-radius: var(--radius);
-  padding: 3px 9px;
-  font: inherit;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--ok);
-  cursor: pointer;
-}
-
-.add button:hover {
-  border-style: solid;
-}
-
-.then {
-  min-height: 22px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--ink-soft);
-  white-space: nowrap;
-  overflow: hidden;
-}
-
-.then b {
-  color: var(--ink);
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.arrow {
-  color: var(--ink-faint);
-}
-
-.rule-foot {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4px;
-  padding: 7px 12px;
-  border-top: 1px solid var(--line);
-  font-size: 12.5px;
-  color: var(--ink-soft);
-}
-
-.warn {
-  color: var(--warn-ink);
-}
-
-.link {
-  margin-left: auto;
-  color: var(--ok);
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.link:hover {
-  text-decoration: underline;
-}
-
 /* extrato original: as linhas como sairam do PDF */
 .raw {
   display: flex;
@@ -485,127 +269,12 @@
   color: var(--ink-soft);
 }
 
-/* previa da regra: so a lista rola */
-.preview {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.back-link {
-  align-self: flex-start;
-  border: 0;
-  background: transparent;
-  padding: 0 0 6px;
-  font: inherit;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--ok);
-  cursor: pointer;
-}
-
-.pv-title {
-  font-weight: 600;
-  margin-bottom: 2px;
-}
-
-.pv-row {
-  padding: 6px 10px;
-  border-left: 2px solid var(--accent-line);
-  background: var(--surface-sunk);
-}
-
-.pv-head {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 13px;
-}
-
-.pv-change {
-  font-size: 12.5px;
-  color: var(--ink-soft);
-}
-
-.pv-section {
-  margin-top: 10px;
-  font-size: 11.5px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--ink-muted);
-}
-
-/* o título da seção com a ação ao lado ("Aplicar também a estas N") */
-.pv-section-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.pv-section-row .link-btn {
-  font-size: 12.5px;
-  font-weight: 600;
-  letter-spacing: 0;
-  text-transform: none;
-}
-
-/* a já classificada: o que mudaria embaixo do nome */
-.pv-classified {
-  align-items: flex-start;
-}
-
-.pv-classified .pv-label {
-  white-space: normal;
-}
-
-.pv-classified .pv-change {
-  display: block;
-}
-
 .stale {
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--line);
+  margin-left: 86px;
   font-size: 12.5px;
   color: var(--ink-soft);
 }
 
-.pv-hint,
-.pv-note {
-  font-size: 12.5px;
-  color: var(--ink-soft);
-}
-
-.pv-rule,
-.pv-manual {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 0;
-  font-size: 13px;
-}
-
-.pv-manual {
-  cursor: pointer;
-}
-
-.pv-label {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.pv-count {
-  font-weight: 600;
-}
-
-/* historico: so a lista rola */
 .history-list {
   flex: 1;
   min-height: 0;
@@ -785,5 +454,26 @@
 .raw-meta {
   margin-top: 8px;
   font-size: var(--text-xs);
+  color: var(--ink-muted);
+}
+
+.rule-row .rule-text {
+  min-width: 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.rule-row .link-btn {
+  flex: none;
+  white-space: nowrap;
+}
+
+.key {
+  margin-left: 6px;
+  padding: 0 5px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font: inherit;
+  font-size: 11px;
   color: var(--ink-muted);
 }

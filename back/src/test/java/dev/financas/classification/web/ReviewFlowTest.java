@@ -194,7 +194,7 @@ class ReviewFlowTest extends ClassificationFlowTest {
 		JsonNode tx = pix(checking, "-55.00", "2026-03-10", "Quadra Central");
 
 		var refused = review(tx.get("id").asLong(),
-				Map.of("scope", "RULE", "accountId", sport, "rule", Map.of("byPayee", true)));
+				Map.of("scope", "RULE", "accountId", sport, "payeeOfTransaction", true, "rule", Map.of("direction", "OUT")));
 
 		assertThat(refused.status()).isEqualTo(400);
 		assertThat(refused.body().get("message").asString())

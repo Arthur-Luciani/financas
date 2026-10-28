@@ -1,10 +1,20 @@
-import { Learned, Rule } from '../api/types';
-import { SavePlan, conditionParts } from './correction';
+import { Correction, Learned, Rule } from '../api/types';
+import { conditionParts } from '../rule/rule-form';
 
 /**
  * O que o Cofre aprendeu, em frases (ADR-0027, capítulo 4): o "O que eu aprendi nesta semana" do Início e
  * o aviso depois de salvar dizem a mesma coisa do mesmo jeito.
  */
+
+/**
+ * O que salvar faz: a correção (um lote só) e, fora de "Só esta", a anotação que mudou (ela é só desta
+ * transação e vai à parte). A sidebar só monta `only`; o diálogo de regra (ADR-0038) monta `rule`.
+ */
+export interface SavePlan {
+  kind: 'only' | 'payee' | 'rule';
+  correction: Correction;
+  note: string | null;
+}
 
 /** Uma correção que vale só para a transação. */
 export const ONLY_THIS = 'Só desta vez: na próxima eu pergunto de novo.';
@@ -77,7 +87,7 @@ export function saveNotice(
     return { text: 'Salvo.', detail: alsoChanged(changed) };
   }
   const learned =
-    plan.kind === 'rule' ? lesson(c.rule!.byPayee ? payee : null, conditionParts(c.rule!), result) : lesson(payee, [], result);
+    plan.kind === 'rule' ? lesson(c.payeeOfTransaction ? payee : null, conditionParts(c.rule!), result) : lesson(payee, [], result);
   return { text: `Aprendi: ${learned}.`, detail: alsoChanged(changed) };
 }
 

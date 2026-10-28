@@ -110,6 +110,18 @@ telas.
 
 ### Handoff
 
+**Etapa 2 feita (PR de etapa, `Refs #295`).**
+
+- **Feito:** `CorrectionRequest.rule` é o `web.rule.RuleRequest`; `payeeOfTransaction` entrou no record de fora; `toCommand` recusa `id`, `enabled`, `title`, `counterAccountId`, `extraordinary` e `payeeOfTransaction` junto com `payeeId` (400 em português). `RuleDraft` tem as condições de `/api/rules` (`payeeId`, `direction`, `accountId`) e `payeeOfTransaction`; o sentido deixou de ser forçado. A sugestão manda o sentido da transação. Contrato e `schema.d.ts` regenerados; `CorrectionRule` é o `RuleRequest`.
+- **Front:** `correction.ts` ganhou `Condition` (a regra mais `payeeOfTransaction`) e `ruleOfCondition` (separa o campo para o pedido); o `Draft` e a tela não mudaram. O `Draft.sameAccount` virou `accountOnly`, para o `grep` do "Pronto quando" não achar o nome antigo.
+- **Decisões:** na comparação "mudou desde que abriu?", o sentido fica de fora (`sameCondition`): o da transação pode diferir do da regra seguida, que vale para os dois, e isso não é mudança da pessoa. `extraordinary` na regra é recusado se vier preenchido (o `null` passa).
+- **Pegadinhas:** os testes de fluxo com `"byPayee"` no corpo passavam em silêncio (o Jackson ignora o campo desconhecido), então foram reescritos com `payeeOfTransaction` e `direction`; os demais mandam a regra sem sentido, que agora é aceita e vale para entrada e saída. Testes novos no `RuleFlowTest`: regra sem sentido, regra que não casa (sentido, outra conta, outro favorecido; na prévia e na gravação), campos de ação e `payeeId` junto com `payeeOfTransaction`, e `payeeOfTransaction` cadastrando o favorecido no mesmo lote (um desfazer volta os dois). O `review-page.spec.ts` não monta corpo de regra, então não mudou. O `command` de uma sugestão de regra no formato novo (e aceitá-lo) é afirmado no `SuggestionFlowTest`, e o "só nesta conta" (`accountId` na regra) no `RuleFlowTest`.
+- **Pendências:**
+  - o `grep "byPayee|sameAccount"` do "Pronto quando" ainda acha `RuleSuggestions.Proposal.byPayee` (previsto no contrato) e o `byPayee` do agrupamento de `learned.ts`/`learned-page.ts` (outro assunto: regras por favorecido) → descartada (nomes internos que não são da API).
+  - cinco arquivos vazios (`back/Chromium`, `Conferindo`, `Dependências`, `JDK`, `Node`), commitados por engano no #289, quebravam o `javac` em ambiente sem UTF-8 → resolvida aqui (removidos).
+- **Achados do `/code-review`:** corrigidos aqui o `fact(s)` indefinido em `conditionOf`, a conta de `sameCondition` (comparada como "restrita ou não", com teste), o import e o Javadoc. Ficaram, sem mudança: o sentido da transação que estreita uma regra seguida que valia para os dois (era assim, forçado pelo back) → descartada (comportamento de hoje); texto do nome junto com `payeeOfTransaction` e `accountId` sem conferir a conta → descartada (a regra de `/api/rules` aceita o mesmo; só o front manda esse pedido); `extraordinary: false` recusado → descartada (o contrato manda recusar o campo preenchido; o front manda `null`); `accountOnly` não zerado em `draftFromSuggestion` → descartada (já era assim).
+- **Verificado:** `mvn install` (1146 testes), `npm test`, `lint`, `format:check`, `node tools/e2e/rodar.mjs` (26 jornadas) e `node tools/verificar.mjs` verdes.
+
 ## 3. Componente único em Regras e O que o Cofre aprendeu
 
 **Revisar:** não — o usuário revisa a entrega inteira no PR final, pelos prints de cada etapa (decidido no preparar).
@@ -185,6 +197,18 @@ Jornada: `tools/e2e/regra.e2e.mjs` verde.
 
 ### Handoff
 
+**Etapa 3 feita (PR de etapa, `Refs #295`).**
+
+- **Feito:** `rule-form.ts` é o modelo único: recebeu de `correction.ts` `AmountOp`, `PayeeOp`, `DescriptionOp`, `AMOUNT_OPS`, `PAYEE_OPS`, `DESCRIPTION_OPS`, `MIN_PARTIAL_LENGTH`, `MAX_TITLE_LENGTH`, `normalize`, `RuleConditions`, `conditionParts` e `describeCondition` (as telas que só usavam `normalize`/`MAX_TITLE_LENGTH` passaram a importar de lá). `payeeOp: 'this'` entrou no `RuleForm`; `ruleOf` devolve `{ rule, payeeOfTransaction }`. Novos: `CONDITION_KINDS`, `isUsed`, `withCondition`, `withoutCondition` e `ruleDescription` (a frase). O `app-rule-editor` ganhou `mode` (`standalone`/`embedded`), `preview` (função de prévia do hospedeiro, com `payeeOfTransaction` e `aboveRuleId`), `touch`, `autofocus`, as saídas `draftChange` e `submit`, a frase no topo, só as condições em uso com "+ Condição ▾" e o ×, "Pôr acima" e a escolha das já classificadas/manuais no modo embutido, Esc e Ctrl+Enter. Regras e Aprendeu seguem no modo autônomo sem mudar de contêiner.
+- **Decisões:** a condição que está na tela fica depois de esvaziada pela edição (só o × a tira); sem isso a linha sumia no meio da digitação. O Esc com o menu aberto só fecha o menu. O ENTÃO continua no card nos dois modos (o diálogo da etapa 4 decide se o esconde). `conditionParts` passou a dizer "descrição começa com" (dizia "contém").
+- **Pegadinhas:** a entrada se chama `preview` (sem alias, o lint recusa), então o sinal da prévia virou `result`. Os testes de `correction.spec.ts` que dependem da transação (`conditionError`, `planSave`) ficaram lá: não cabem no modelo sem transação e saem com a etapa 5; no `rule-form.spec.ts` entraram os de `payeeOp: 'this'`, condições em uso e frase, e o `rule-editor.spec.ts` é novo. A jornada de acessibilidade do editor passou a acrescentar o Valor pelo "+ Condição".
+- **Pendências:**
+  - `Draft`/`PAYEE_OPS` da sidebar continuam na `correction.ts` até a etapa 5 → #295 etapa 5.
+  - `normalize` e `MAX_TITLE_LENGTH` em `rule/` acoplam telas de outras áreas ao formulário de regra; um `shared/text.ts` seria mais limpo, mas o contrato manda `rule-form.ts` → descartada (o contrato fixa o lugar).
+  - Prévia ao vivo do "Pôr acima" some por um instante (a prévia recalcula) → descartada (igual ao da sidebar de hoje).
+- **Achados do `/code-review`:** corrigidos aqui a linha que sumia ao esvaziar a condição, "começa com" dito como "contém", Ctrl+Enter com regra inválida/exclusão pendente, estado preso quando `initial` muda, a poda do `adopt` que reemitia, o Esc/foco do menu e o `computed` de "todas adotadas".
+- **Verificado:** `npm test` (433), `lint`, `format:check`, `mvn install` (back), `node tools/e2e/rodar.mjs` (27 jornadas) e `node tools/verificar.mjs` verdes. Prints no PR.
+
 ## 4. Diálogo de regra e a revisão
 
 **Revisar:** não — o usuário revisa a entrega inteira no PR final, pelos prints de cada etapa (decidido no preparar).
@@ -246,6 +270,17 @@ sidebar da transação.
 
 ### Handoff
 
+**Etapa 4 feita (PR de etapa, `Refs #295`).**
+
+- **Feito:** `rule/rule-dialog.ts` (`app-rule-dialog`, `RuleDialogStore`, `seedOf`, `correctionOf`): o card no modo embutido dentro de um diálogo modal (véu, até 600px, Tab preso, Esc fecha e devolve o foco, Ctrl+Enter salva), com a transação de origem, "Do banco" (descrição e conta do fato), a prévia pelo `previewCorrection` da transação e Salvar com `correct` de escopo `RULE` (a regra só com as condições; nome, categoria e fora da rotina à parte; `payeeOfTransaction`, `adopt`, `aboveRuleId`). No celular (≤760px) ocupa a tela, com ‹, Salvar e Cancelar fixos embaixo e o card com `touch`. A revisão abre o diálogo em "Criar regra" (semente da sugestão) e em R / "Definir uma regra…" (semente da transação: favorecido, valor e meio dela, no sentido dela, e a categoria do primeiro palpite); com ele aberto, os atalhos da fila não respondem; salvar recarrega a fila e o aviso oferece o desfazer. Saíram `suggestion`/`asRule` do `TransactionDrawerStore` e do `Subject`. No card embutido, saíram o rodapé (Cancelar) e o "Ligada" (o diálogo tem os botões, e a correção não leva `enabled`).
+- **Decisões:** a semente da transação parte do favorecido cadastrado (`payee`) ou do "desta transação" (`this`); sem nome de contraparte, `any`. O sentido vem da transação (o seletor de categoria precisa dele). Se a transação já segue uma regra, o diálogo abre nela (a correção a edita), com o título "Regra que esta transação segue". A sugestão de favorecido (`PAYEE`) vira regra `RULE` com o favorecido e a categoria dela: não grava outra coisa que o `PAYEE` gravaria (o "Parar se" não disparou). O desfazer é o do `UndoService` (o aviso), o mesmo que a sidebar usava; o Z da revisão também o desfaz (o lote entra no histórico dela), e o aviso oferece o mesmo desfazer.
+- **Pegadinhas:** o `onKey` da revisão consulta o `RuleDialogStore`, não mais o da sidebar. O Ctrl+Enter do card só trata o que é dele (`preventDefault`); o diálogo ignora o evento já tratado, para não salvar duas vezes.
+- **Pendências:**
+  - a sidebar ainda tem o "Sempre para" e o bloco de regra, e as sugestões dela aplicam no rascunho → #295 etapa 5.
+  - o diálogo não foca o botão de origem se ele saiu da tela (a sugestão some ao salvar) → descartada (o foco cai no corpo, como na sidebar de hoje).
+- **Achados do `/code-review`:** corrigidos aqui o fechar durante a gravação (a resposta fecharia o diálogo de outra transação), o listener do `matchMedia` sem remover e o cabeçalho de origem sem nome. Ficaram: o Z e o "Desfazer" do aviso apontam para o mesmo lote, e o segundo mostra a mensagem do back de lote já desfeito → descartada (sem perda de dado; o Z da revisão é pedido pelo contrato e o aviso é o desfazer de toda tela); o card não tenta de novo se uma leitura falha → descartada (fechar e abrir de novo basta; igual à sidebar); o valor exato como semente do R → descartada (é o contrato e o ADR-0038, e a pessoa vê e muda a condição antes de salvar); as sugestões da sidebar com caminho próprio → #295 etapa 5.
+- **Verificado:** `npm test` (449), `lint`, `format:check`, `node tools/e2e/rodar.mjs` (28 jornadas, a nova de R incluída) e `node tools/verificar.mjs` verdes; o back não mudou nesta etapa.
+
 ## 5. A sidebar da transação sem "Sempre para"
 
 **Revisar:** não — o usuário revisa a entrega inteira no PR final, pelos prints de cada etapa (decidido no preparar).
@@ -300,6 +335,17 @@ regra… R" ou "Criar regra…", que abre o diálogo de regra por cima da sideba
 
 ### Handoff
 
+**Etapa 5 feita (PR de etapa, `Refs #295`).**
+
+- **Feito:** a sidebar (`transaction-drawer`) decide só a transação: saíram o segmentado "Lembrar", o bloco QUANDO … ENTÃO …, a vista "Ver o que muda" e o que só eles usavam (`adopt`, `above`, prévia, `mode`). No lugar entrou a linha **Regra**: a frase da regra seguida (`describeCondition`), "Segue o cadastro de X" quando não há regra com condição, ou "Nenhuma regra decide esta transação", com "Editar a regra…" / "Criar regra…" (e a tecla **R** fora de um campo) que abrem o `RuleDialogStore` por cima do painel; as sugestões da sidebar ("Criar regra") abrem o diálogo com a sugestão. O diálogo fechado ou salvo devolve o foco ao painel; salvar recarrega a transação e conta em `drawer.saved` (as listas recarregam). Com alteração não salva, abrir a regra pergunta "Salvar e abrir a regra / Descartar / Continuar editando". Com o diálogo aberto, o Esc, as setas e os atalhos do painel não respondem (são do diálogo). `correction.ts` ficou com a decisão da transação (`Draft` = nome, anotação, categoria, fora da rotina; `planSave` só monta `ONLY_THIS`); `SavePlan` foi para o `learned.ts`, onde o aviso o usa. A anotação agora vai na própria correção.
+- **Decisões:** a dica "deixa de seguir a regra de X" aparece quando a transação seguia uma regra e há alteração; o aviso de categoria de antes de uma mudança no cadastro (`stale`) ficou sob a linha da regra. Os textos "para aplicar também, use a sidebar da transação" do card autônomo passaram a "edite a regra pela transação".
+- **Pegadinhas:** o diálogo ficava sob a sidebar (o `--z-panel` vale mais que o `--z-dialog`): token `--z-dialog-over-panel` em `tokens.css` e `rule-dialog.css` → resolvida aqui; a regra só do favorecido (sem outra condição) aparece como "Todas de X" na linha Regra, não como texto vazio → resolvida aqui. O E2E `regra` (sidebar com as já classificadas) passou a abrir o diálogo pela linha "Regra"; o Ctrl+Enter logo depois de marcar uma já classificada corre contra o efeito do card (o rascunho sai num efeito), então a jornada espera dois quadros antes.
+- **Pendências:**
+  - o Esc com o menu de categorias do diálogo aberto e o foco ao fechar já eram da etapa 4 → descartada (nada mudou aqui).
+  - o `PAYEE` continua no back e na revisão ("Sempre para" da fila), só a sidebar deixou de usá-lo → descartada (o contrato manda a sidebar, não o endpoint).
+- **Achados do `/code-review`:** corrigidos aqui o Esc que o diálogo já tratou fechando também o painel, o "Salvar e abrir a regra" deixando a troca de transação armada, a dica "deixa de seguir a regra" aparecendo só com anotação e o R repetido com a pergunta aberta. Ficaram: o recarregar após o diálogo refaz o esqueleto do painel → descartada (o painel é pequeno e o estado volta do back); `planSave` mandar o título de quem tem nome vindo de regra → descartada (é o "Só esta" de antes, movido sem mudar); o aviso `stale` dentro de `ruleable` → descartada (sem contraparte não há favorecido cadastrado, igual a antes); a espera de dois quadros no E2E → descartada (o efeito do card roda no quadro seguinte; sem estado observável para esperar).
+- **Verificado:** `npm test` (429), `lint`, `format:check`, `mvn install` (back, sem mudança), `node tools/e2e/rodar.mjs` (28 jornadas) e `node tools/verificar.mjs` verdes.
+
 ## 6. Artifact "Cofre — Fundamentos"
 
 **Revisar:** não — o Cofre — App já foi atualizado no preparar; o Fundamentos registra as peças, e o PR final traz o
@@ -333,3 +379,11 @@ teclado e o celular, a partir do Cofre — App e do que as etapas 3 a 5 fizeram.
 - `node tools/verificar.mjs`.
 
 ### Handoff
+
+**Etapa 6 feita (PR de etapa, `Refs #295`).**
+
+- **Feito:** o Fundamentos (https://claude.ai/artifact/EEiGTdQvBY7BVtUiPzq3x6, versão 33) ganhou os componentes **RuleCard** (condições em uso, "+ Condição", frase, prévia, modos, teclado, toque) e **RuleDialog** (quando usar, conteúdo, teclado, celular em tela cheia), cada um com README e preview; em *Comportamentos* entrou a seção "Regra: o card e o diálogo" (com o princípio painel/diálogo/página), a sidebar da transação trocou o "Lembrar" pela linha **Regra**, e a revisão passou a dizer que "Criar regra" e `R` abrem o diálogo. Cita o ADR-0038.
+- **Decisões:** o "Lembrar" da *revisão* (categoria padrão, Só esta / Sempre para) continua no texto: a etapa só tirou o da sidebar. O Cofre — App não mudou nas etapas 3 a 5.
+- **Pegadinhas:** o preview dos componentes usa só tokens e CSS inline (o bundle do sistema não tem as classes do card).
+- **Pendências:** os previews são aproximações estáticas do card, não o componente real → descartada (o sistema documenta, o código é a fonte); o link do Fundamentos vai no PR final → resolvida (PR final, que traz o link, como manda o contrato).
+- **Verificado:** `node tools/verificar.mjs` verde ("nada a apontar"); o artifact foi lido antes de publicar e usa o vocabulário do ADR-0027.

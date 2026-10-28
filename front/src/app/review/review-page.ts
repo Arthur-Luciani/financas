@@ -26,9 +26,9 @@ import { SegmentOption, Segmented } from '../shared/ui/segmented';
 import { Skeleton } from '../shared/ui/skeleton';
 import { Tag } from '../shared/ui/tag';
 import { CategoryPicker } from '../transaction/category-picker';
-import { MAX_TITLE_LENGTH, normalize } from '../transaction/correction';
+import { MAX_TITLE_LENGTH, normalize } from '../rule/rule-form';
 import { reviewNotice } from '../transaction/learned';
-import { TransactionDrawerStore } from '../transaction/transaction-drawer';
+import { RuleDialogStore } from '../rule/rule-dialog';
 import { editChanged, editLines, editNotice, editTitle } from './edit';
 import { effectLines, effectTitle, elsewhere, elsewhereText } from './effect';
 import { guessReason } from './guess';
@@ -66,10 +66,10 @@ interface Done {
  * grava num lote novo.
  *
  * O nome digitado é desta transação; "Lembrar a categoria" começa em "Sempre para" o favorecido e grava só
- * a categoria padrão dele (ADR-0033, item 2). Regra com condição (valor, descrição) é na sidebar.
+ * a categoria padrão dele (ADR-0033, item 2). Regra com condição (valor, descrição) é no diálogo de regra.
  *
  * Atalhos: ↵ = o palpite, 1 e 2 = as alternativas, / = buscar, E = fora da rotina, L = lembrar (alterna: só esta / sempre para),
- * T = o nome (o foco no título), R = definir uma regra (a sidebar), S = pular, Z = desfazer, Esc = voltar para o mês.
+ * T = o nome (o foco no título), R = definir uma regra (o diálogo de regra), S = pular, Z = desfazer, Esc = voltar para o mês.
  */
 @Component({
   selector: 'app-review-page',
@@ -84,7 +84,7 @@ export class ReviewPage {
   private readonly historyApi = inject(HistoryApi);
   private readonly router = inject(Router);
   private readonly overview = inject(OverviewStore);
-  private readonly drawer = inject(TransactionDrawerStore);
+  private readonly ruleDialog = inject(RuleDialogStore);
   protected readonly accounts = inject(AccountStore);
 
   /** Parâmetro de rota `:period`; sem ele, o primeiro mês com pendentes. */
@@ -308,10 +308,15 @@ export class ReviewPage {
       const sub = this.api.ruleSuggestions(item.transaction.id).subscribe((list) => this.suggestion.set(list[0] ?? null));
       onCleanup(() => sub.unsubscribe());
     });
-    // a regra criada pela sidebar tira itens da fila: recarrega sem zerar o progresso
-    const savedAtStart = this.drawer.saved();
+    // a regra criada pelo diálogo tira itens da fila: recarrega sem zerar o progresso
+    const savedAtStart = this.ruleDialog.saved();
     effect(() => {
-      if (this.drawer.saved() > savedAtStart) {
+      if (this.ruleDialog.saved() > savedAtStart) {
+        // o Z desfaz o lote do diálogo, como o de qualquer decisão da fila
+        const last = untracked(() => this.ruleDialog.lastSaved);
+        if (last?.batchId != null) {
+          untracked(() => this.history.update((h) => [...h, { batchId: last.batchId, transactionId: last.transactionId }]));
+        }
         const month = untracked(() => this.month());
         if (month) {
           untracked(() => this.load(month, false));
@@ -375,12 +380,12 @@ export class ReviewPage {
     return f?.counterparty?.name ?? f?.description ?? '';
   }
 
-  /** Aceitar: abre a sidebar com a regra da sugestão preenchida e a prévia. */
+  /** Aceitar: abre o diálogo de regra com a da sugestão preenchida e a prévia. */
   protected openSuggestion(): void {
     const item = this.current();
     const s = this.suggestion();
     if (item && s) {
-      this.drawer.open(item.transaction.id, [], s);
+      this.ruleDialog.open(item.transaction.id, { suggestion: s, accountId: s.command.accountId ?? null });
     }
   }
 
@@ -464,11 +469,14 @@ export class ReviewPage {
     }
   }
 
-  /** R: a sidebar desta transação, já em "Regra", para uma regra com valor ou descrição. */
+  /** R: o diálogo de regra desta transação, com o favorecido, o valor e o meio dela; o foco volta ao botão. */
   protected defineRule(): void {
     const item = this.current();
     if (item) {
-      this.drawer.open(item.transaction.id, [], null, true);
+      this.ruleDialog.open(item.transaction.id, {
+        accountId: this.guesses()[0]?.accountId ?? null,
+        origin: document.querySelector<HTMLElement>('.define-rule'),
+      });
     }
   }
 
@@ -601,7 +609,7 @@ export class ReviewPage {
       event.metaKey ||
       event.altKey ||
       target?.closest('input, textarea, select') ||
-      this.drawer.transactionId() !== null
+      this.ruleDialog.request() !== null
     ) {
       return;
     }

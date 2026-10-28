@@ -48,6 +48,33 @@ class SuggestionFlowTest extends ClassificationFlowTest {
 	}
 
 	@Test
+	void aRepeatedValueToAPersonIsSuggestedAsARuleInTheCorrectionFormat() {
+		long checking = checking("Banrisul");
+		long sport = category("Futebol");
+		JsonNode one = pixToPerson(checking, "-55.00", "2026-08-02", "Gicarlos Silva");
+		JsonNode two = pixToPerson(checking, "-55.00", "2026-08-09", "Gicarlos Silva");
+		JsonNode three = pixToPerson(checking, "-55.00", "2026-08-16", "Gicarlos Silva");
+		correct(one.get("id").asLong(), Map.of("accountId", sport)).ok();
+		correct(two.get("id").asLong(), Map.of("accountId", sport)).ok();
+
+		JsonNode suggestion = list(api().get("/api/rules/suggestions?transactionId={id}", three.get("id").asLong()).ok())
+			.getFirst();
+		JsonNode command = suggestion.get("command");
+
+		assertThat(command.get("scope").asString()).isEqualTo("RULE");
+		assertThat(command.get("payeeOfTransaction").asBoolean()).isTrue();
+		assertThat(command.get("rule").get("direction").asString()).isEqualTo("OUT");
+		assertThat(command.get("rule").get("amountMin").decimalValue()).isEqualByComparingTo("55");
+		assertThat(command.has("byPayee")).isFalse();
+
+		api().post(command, "/api/transactions/{id}/correction", three.get("id").asLong()).ok();
+
+		JsonNode next = pixToPerson(checking, "-55.00", "2026-09-01", "Gicarlos Silva");
+		assertThat(counterAccount(next)).isEqualTo(sport);
+		assertThat(next.get("source").asString()).isEqualTo("RULE");
+	}
+
+	@Test
 	void aDismissedSuggestionDoesNotComeBack() {
 		long checking = checking("Itaú");
 		long bars = category("Bares");

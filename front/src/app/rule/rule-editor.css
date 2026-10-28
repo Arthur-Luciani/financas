@@ -183,3 +183,63 @@
     grid-column: 2 / -1;
   }
 }
+
+.sentence {
+  margin: 0 0 var(--space-3, 12px);
+  font-weight: 600;
+}
+.x-btn {
+  border: 0;
+  background: none;
+  color: var(--ink-muted);
+  cursor: pointer;
+  font-size: 1.1rem;
+  line-height: 1;
+  padding: 0 4px;
+}
+.add-cond {
+  position: relative;
+}
+.menu {
+  position: absolute;
+  z-index: 5;
+  top: 100%;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 180px;
+  background: var(--surface, #fff);
+  border: 1px solid var(--line, #ddd);
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 12%);
+  padding: 4px;
+}
+.menu-item {
+  border: 0;
+  background: none;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+}
+.menu-item:hover,
+.menu-item:focus-visible {
+  background: var(--hover, rgb(0 0 0 / 6%));
+}
+.pv-pick {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  cursor: pointer;
+}
+.touch .select,
+.touch .input,
+.touch .kind,
+.touch .x-btn,
+.touch .menu-item,
+.touch .link-btn {
+  min-height: 44px;
+  min-width: 44px;
+}
