@@ -418,7 +418,12 @@ export class CategoryPicker {
       const last = this.rows().filter((r) => !r.heading).length - 1;
       this.active.update((i) => Math.max(0, Math.min(last, Math.min(i, last) + (e.key === 'ArrowDown' ? 1 : -1))));
       this.showActive();
-    } else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !this.query() && this.walkTree(e.key === 'ArrowRight')) {
+    } else if (
+      (e.key === 'ArrowRight' || e.key === 'ArrowLeft') &&
+      !this.query() &&
+      !(e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) &&
+      this.walkTree(e.key === 'ArrowRight')
+    ) {
       e.preventDefault();
       this.showActive();
     } else if (e.key === 'Escape') {
@@ -452,7 +457,12 @@ export class CategoryPicker {
       return true;
     }
     if (row.under !== null) {
-      this.active.set(choosable.findIndex((r) => r.mother === row.under));
+      this.active.set(
+        Math.max(
+          0,
+          choosable.findIndex((r) => r.mother === row.under),
+        ),
+      );
       this.flip(row.under);
       return true;
     }

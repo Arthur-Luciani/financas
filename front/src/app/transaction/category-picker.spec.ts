@@ -36,8 +36,8 @@ describe('seletor de categoria: → e ← na lista', () => {
     await settle();
   }
 
-  function press(key: string): KeyboardEvent {
-    const e = new KeyboardEvent('keydown', { key, cancelable: true, bubbles: true });
+  function press(key: string, mods: KeyboardEventInit = {}): KeyboardEvent {
+    const e = new KeyboardEvent('keydown', { key, cancelable: true, bubbles: true, ...mods });
     el.querySelector('input')!.dispatchEvent(e);
     return e;
   }
@@ -107,6 +107,13 @@ describe('seletor de categoria: → e ← na lista', () => {
       expect(press('ArrowLeft').defaultPrevented).toBe(false);
       await goTo('Lazer');
       expect(press('ArrowLeft').defaultPrevented).toBe(false);
+    });
+
+    it('com Ctrl, Alt, Meta ou Shift, → e ← ficam para o navegador', async () => {
+      await goTo('Lazer');
+      expect(press('ArrowRight', { ctrlKey: true }).defaultPrevented).toBe(false);
+      expect(press('ArrowRight', { shiftKey: true }).defaultPrevented).toBe(false);
+      expect(labels()).not.toContain('Futebol');
     });
 
     it('com texto na busca, → e ← seguem o cursor', async () => {
