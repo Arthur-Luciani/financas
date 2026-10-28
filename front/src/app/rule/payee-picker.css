@@ -1,0 +1,177 @@
+:host {
+  display: block;
+  position: relative;
+  min-width: 0;
+}
+
+.field {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--line-input);
+  border-radius: var(--radius);
+  background: var(--field);
+  font: inherit;
+  font-size: 13px;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+:host(.touch) .field {
+  height: 44px;
+}
+
+.field.active,
+.field:focus-visible {
+  border-color: var(--ink);
+  outline: none;
+}
+
+.field-value {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.field-value b {
+  font-weight: 600;
+}
+
+.empty {
+  color: var(--ink-muted);
+}
+
+.caret {
+  flex: none;
+  color: var(--ink-soft);
+  font-size: 11px;
+}
+
+.veil {
+  position: fixed;
+  inset: 0;
+  background: transparent;
+  z-index: 4;
+}
+
+.pop {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 4px);
+  z-index: 5;
+  width: max(100%, 280px);
+  max-width: calc(100vw - 32px);
+  display: flex;
+  flex-direction: column;
+  background: var(--field);
+  border: 1px solid var(--line-input);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-pop);
+}
+
+:host(.touch) .pop {
+  width: 100%;
+}
+
+.search {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.hint {
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+
+.list {
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.heading {
+  padding: 10px 10px 2px;
+}
+
+.row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+:host(.touch) .row {
+  min-height: 44px;
+}
+
+.row:hover {
+  background: var(--surface-sunk);
+}
+
+.row.active {
+  box-shadow: inset 3px 0 0 var(--ink);
+  background: var(--surface-sunk);
+}
+
+.row.selected {
+  background: var(--accent-soft);
+  font-weight: 600;
+}
+
+.label {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.row-hint {
+  flex: none;
+  font-size: 12px;
+  color: var(--ink-muted);
+  font-weight: 400;
+}
+
+.mark {
+  flex: none;
+  width: 14px;
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.none {
+  padding: 12px 10px;
+  font-size: 13px;
+  color: var(--ink-muted);
+}

@@ -196,4 +196,21 @@ describe('app-rule-editor', () => {
     expect(el.querySelector('.editor')!.classList).toContain('touch');
     expect(document.activeElement).toBe(el.querySelector('.conds select'));
   });
+
+  it('o favorecido cadastrado se escolhe na lista com busca, e a frase acompanha', async () => {
+    const payees = [
+      { id: 7, name: 'Aurora', count: 3, alias: null },
+      { id: 8, name: 'Primor', count: 1, alias: null },
+    ];
+    const el = create(form({ payeeOp: 'payee', payeeText: '', title: 'Jantar' }), { payees });
+    expect(el.querySelector('select[aria-label="Favorecido cadastrado"]')).toBeNull();
+    el.querySelector<HTMLButtonElement>('app-payee-picker .field')!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    [...el.querySelectorAll<HTMLElement>('app-payee-picker .row')].find((r) => r.textContent!.includes('Primor'))!.click();
+    fixture.detectChanges();
+    expect(el.querySelector('app-payee-picker .field b')!.textContent).toBe('Primor');
+    expect(text(el)).toContain('Primor');
+  });
 });

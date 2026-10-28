@@ -34,16 +34,13 @@
           <option value="STARTS_WITH" [selected]="f.payeeOp === 'STARTS_WITH'">nome começa com</option>
         </select>
         @if (f.payeeOp === 'payee') {
-        <select
-          aria-label="Favorecido cadastrado"
-          class="select small grow"
-          (change)="patch({ payeeId: +$any($event.target).value || null })"
-        >
-          <option value="" [selected]="f.payeeId === null">escolha…</option>
-          @for (p of payees(); track p.id) {
-          <option [value]="p.id" [selected]="p.id === f.payeeId">{{ p.name }}</option>
-          }
-        </select>
+        <app-payee-picker
+          class="grow"
+          [options]="payees()"
+          [value]="f.payeeId"
+          [touch]="touch()"
+          (valueChange)="patch({ payeeId: $event })"
+        />
         } @else if (f.payeeOp !== 'any' && f.payeeOp !== 'this') {
         <input
           class="input small grow"

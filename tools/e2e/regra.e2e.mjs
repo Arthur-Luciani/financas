@@ -21,7 +21,9 @@ jornada('criar uma regra, conferir a prévia, e excluir', async ({ page }) => {
     // QUANDO o favorecido é o cadastrado, ENTÃO o nome vira "Compra de mercado"
     const condicaoFavorecido = editor.locator('.cond', { hasText: 'Favorecido' });
     await condicaoFavorecido.locator('select').first().selectOption('payee');
-    await condicaoFavorecido.locator('select').nth(1).selectOption({ label: favorecido.name });
+    await condicaoFavorecido.getByRole('button', { name: 'Favorecido cadastrado' }).click();
+    await page.getByRole('combobox', { name: 'Buscar favorecido' }).fill(favorecido.name);
+    await page.getByRole('option', { name: new RegExp(favorecido.name) }).first().click();
     await editor.getByPlaceholder('sem nome (fica o do favorecido)').fill('Compra de mercado');
 
     await editor.locator('.pv-title').filter({ hasText: /Muda / }).waitFor();

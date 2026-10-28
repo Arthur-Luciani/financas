@@ -1,0 +1,66 @@
+<button
+  #field
+  class="field"
+  type="button"
+  [class.active]="isOpen()"
+  aria-label="Favorecido cadastrado"
+  aria-haspopup="listbox"
+  [attr.aria-expanded]="isOpen()"
+  (click)="isOpen() ? close() : open()"
+>
+  <span class="field-value">
+    @if (selected(); as p) {
+    <b>{{ p.name }}</b>
+    } @else {
+    <span class="empty">escolha…</span>
+    }
+  </span>
+  <span class="caret">▾</span>
+</button>
+
+@if (isOpen()) {
+<div class="veil" role="presentation" (click)="close()"></div>
+<div class="pop">
+  <div class="search">
+    <input
+      #search
+      placeholder="Buscar favorecido"
+      aria-label="Buscar favorecido"
+      role="combobox"
+      aria-expanded="true"
+      [attr.aria-controls]="listId"
+      [attr.aria-activedescendant]="activeRowId()"
+      aria-autocomplete="list"
+      [value]="query()"
+      (input)="setQuery($any($event.target).value)"
+      (keydown)="onKey($event)"
+    />
+    <span class="hint">↑↓ ↵</span>
+  </div>
+  <div class="list" #list [attr.id]="listId" role="listbox" aria-label="Favorecidos">
+    @for (r of rows(); track r.key) { @if (r.heading) {
+    <div class="heading section-title" role="presentation">{{ r.label }}</div>
+    } @else {
+    <button
+      class="row"
+      type="button"
+      tabindex="-1"
+      role="option"
+      [attr.id]="rowId(r)"
+      [class.selected]="r.selected"
+      [class.active]="r.active"
+      [attr.aria-selected]="r.selected"
+      [attr.data-active]="r.active"
+      (mousedown)="$event.preventDefault()"
+      (click)="pick(r.id)"
+    >
+      <span class="label">{{ r.label }}</span>
+      <span class="row-hint">{{ r.hint }}</span>
+      <span class="mark">{{ r.selected ? '✓' : '' }}</span>
+    </button>
+    } } @empty {
+    <div class="none">Nenhum favorecido.</div>
+    }
+  </div>
+</div>
+}

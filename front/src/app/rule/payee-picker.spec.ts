@@ -1,0 +1,158 @@
+import { TestBed } from '@angular/core/testing';
+
+import { PayeePicker } from './payee-picker';
+import { PayeeOption } from './rule-editor';
+
+const OPTIONS: PayeeOption[] = [
+  { id: 1, name: 'Zé da Feira', count: 1, alias: null },
+  { id: 2, name: 'Aurora', count: 9, alias: 'AURORA LTDA' },
+  { id: 3, name: 'Mercado', count: 30, alias: null },
+  { id: 4, name: 'Padaria', count: 4, alias: null },
+  { id: 5, name: 'Ótica', count: 4, alias: null },
+  { id: 6, name: 'Banca', count: 2, alias: null },
+  { id: 7, name: 'Sem uso', count: 0, alias: null },
+];
+
+describe('app-payee-picker', () => {
+  let fixture: ReturnType<typeof TestBed.createComponent<PayeePicker>>;
+  let el: HTMLElement;
+  let picked: number[];
+
+  async function render(): Promise<void> {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  async function create(value: number | null = null, touch = false): Promise<void> {
+    TestBed.resetTestingModule();
+    fixture = TestBed.createComponent(PayeePicker);
+    fixture.componentRef.setInput('options', OPTIONS);
+    fixture.componentRef.setInput('value', value);
+    fixture.componentRef.setInput('touch', touch);
+    picked = [];
+    fixture.componentInstance.valueChange.subscribe((id) => picked.push(id));
+    el = fixture.nativeElement as HTMLElement;
+    await render();
+  }
+
+  const field = (): HTMLButtonElement => el.querySelector<HTMLButtonElement>('.field')!;
+  const search = (): HTMLInputElement => el.querySelector<HTMLInputElement>('.search input')!;
+  const labels = (): string[] => [...el.querySelectorAll('.list .row .label')].map((n) => n.textContent!.trim());
+  const headings = (): string[] => [...el.querySelectorAll('.list .heading')].map((n) => n.textContent!.trim());
+
+  async function open(): Promise<void> {
+    field().click();
+    await render();
+    await new Promise((r) => setTimeout(r));
+  }
+
+  async function press(key: string): Promise<KeyboardEvent> {
+    const ev = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+    search().dispatchEvent(ev);
+    await render();
+    return ev;
+  }
+
+  async function type(text: string): Promise<void> {
+    search().value = text;
+    search().dispatchEvent(new Event('input'));
+    await render();
+  }
+
+  it('fechado mostra "escolha…" ou o nome escolhido', async () => {
+    await create();
+    expect(field().textContent).toContain('escolha…');
+    expect(field().getAttribute('aria-haspopup')).toBe('listbox');
+    expect(field().getAttribute('aria-expanded')).toBe('false');
+    await create(3);
+    expect(field().querySelector('b')!.textContent).toBe('Mercado');
+  });
+
+  it('aberto, tem a busca com o foco, os cinco mais usados e todos de A a Z', async () => {
+    await create();
+    await open();
+    expect(field().getAttribute('aria-expanded')).toBe('true');
+    expect(document.activeElement).toBe(search());
+    expect(headings()).toEqual(['Mais usados', 'Todos, de A a Z']);
+    const all = labels();
+    expect(all.slice(0, 5)).toEqual(['Mercado', 'Aurora', 'Ótica', 'Padaria', 'Banca']);
+    expect(all.slice(5)).toEqual(['Aurora', 'Banca', 'Mercado', 'Ótica', 'Padaria', 'Sem uso', 'Zé da Feira']);
+    expect(el.querySelector('.list .row .row-hint')!.textContent).toBe('30 transações');
+  });
+
+  it('usa o singular com uma transação', async () => {
+    await create();
+    await open();
+    const zeh = [...el.querySelectorAll('.list .row')].find((r) => r.textContent!.includes('Zé da Feira'))!;
+    expect(zeh.querySelector('.row-hint')!.textContent).toBe('1 transação');
+  });
+
+  it('busca pelo nome e pelo apelido, sem acento e sem caixa, os mais usados primeiro', async () => {
+    await create();
+    await open();
+    await type('otica');
+    expect(labels()).toEqual(['Ótica']);
+    expect(headings()).toEqual([]);
+    await type('ltda');
+    expect(labels()).toEqual(['Aurora']);
+    await type('a');
+    expect(labels()[0]).toBe('Mercado');
+    await type('xyz');
+    expect(el.querySelector('.none')!.textContent).toContain('Nenhum favorecido.');
+  });
+
+  it('marca o escolhido', async () => {
+    await create(2);
+    await open();
+    const marked = [...el.querySelectorAll('.list .row[aria-selected="true"]')];
+    expect(marked.length).toBe(2);
+    expect(marked[0].querySelector('.mark')!.textContent).toBe('✓');
+  });
+
+  it('↑/↓ andam, ↵ escolhe e fecha', async () => {
+    await create();
+    await open();
+    await press('ArrowDown');
+    await press('ArrowDown');
+    await press('ArrowUp');
+    const ev = await press('Enter');
+    expect(ev.defaultPrevented).toBe(true);
+    expect(picked).toEqual([2]);
+    expect(el.querySelector('.pop')).toBeNull();
+  });
+
+  it('Esc fecha a lista sem deixar o evento subir, e o clique fora também fecha', async () => {
+    await create();
+    await open();
+    const outer = vi.fn();
+    el.parentElement?.addEventListener('keydown', outer);
+    const ev = await press('Escape');
+    expect(ev.defaultPrevented).toBe(true);
+    expect(el.querySelector('.pop')).toBeNull();
+    expect(picked).toEqual([]);
+    await open();
+    el.querySelector<HTMLElement>('.veil')!.click();
+    await render();
+    expect(el.querySelector('.pop')).toBeNull();
+  });
+
+  it('clicar numa linha escolhe', async () => {
+    await create();
+    await open();
+    [...el.querySelectorAll<HTMLElement>('.list .row')].find((r) => r.textContent!.includes('Banca'))!.click();
+    expect(picked).toEqual([6]);
+  });
+
+  it('sem nenhum favorecido com transação, não há "Mais usados"', async () => {
+    await create();
+    fixture.componentRef.setInput(
+      'options',
+      OPTIONS.map((o) => ({ ...o, count: 0 })),
+    );
+    await render();
+    await open();
+    expect(headings()).toEqual([]);
+    expect(labels().length).toBe(OPTIONS.length);
+  });
+});
