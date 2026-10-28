@@ -185,7 +185,7 @@ export class TransactionsPage {
 
   /** uma troca com ↑/↓ espera a página certa renderizar para rolar até a linha */
   private revealPending = false;
-  private revealSeen = 0;
+  private revealSeen = this.drawer.reveal();
 
   constructor() {
     this.accounts.ensureLoaded();
@@ -210,7 +210,7 @@ export class TransactionsPage {
           return;
         }
         this.revealPending = false;
-        afterNextRender(() => revealActive(this.host.nativeElement), { injector: this.injector });
+        afterNextRender(() => revealActive(this.host.nativeElement, '.list-row'), { injector: this.injector });
       });
     });
     resetPageOnChange(this.url, () => [this.month(), this.payeeId(), this.query(), this.filter(), this.categoryFilter()].join('|'));

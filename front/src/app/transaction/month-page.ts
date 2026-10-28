@@ -217,9 +217,12 @@ export class MonthPage {
   constructor() {
     this.accounts.ensureLoaded();
     // ↑/↓ no painel: a lista rola o mínimo para a transação aberta continuar à vista
+    let seen = this.drawer.reveal();
     effect(() => {
-      if (this.drawer.reveal() > 0) {
-        afterNextRender(() => revealActive(this.host.nativeElement), { injector: this.injector });
+      const tick = this.drawer.reveal();
+      if (tick !== seen) {
+        seen = tick;
+        afterNextRender(() => revealActive(this.host.nativeElement, '.tx'), { injector: this.injector });
       }
     });
     // recarrega o resumo quando o mês muda e sempre que a visão geral muda (revisão, correção,

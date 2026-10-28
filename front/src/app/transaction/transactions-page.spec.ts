@@ -184,8 +184,7 @@ describe('tela Transações com mais de 50 linhas', () => {
     await render();
     expect(rows).toEqual([]);
 
-    store.open(51, ids);
-    store.reveal.update((n) => n + 1);
+    store.open(51, ids, true);
     await render();
     await render();
 

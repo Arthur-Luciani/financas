@@ -131,8 +131,7 @@ describe('tela Mês', () => {
     await render();
     expect(scroll.calls).toEqual([]);
 
-    store.open(11, [10, 11]);
-    store.reveal.update((n) => n + 1);
+    store.open(11, [10, 11], true);
     await render();
     expect(scroll.calls.length).toBe(1);
     expect(scroll.calls[0].text).toContain('Feirinha');

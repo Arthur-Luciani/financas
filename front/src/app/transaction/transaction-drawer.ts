@@ -43,7 +43,11 @@ export class TransactionDrawerStore {
   /** de onde o painel foi aberto, para devolver o foco ao fechar */
   private origin: HTMLElement | null = null;
 
-  open(transactionId: number, ids: readonly number[] = []): void {
+  /** a troca pendente ou em curso veio de ↑/↓? */
+  private revealNext = false;
+
+  open(transactionId: number, ids: readonly number[] = [], byKey = false): void {
+    this.revealNext = byKey;
     const current = this.transactionId();
     if (current !== null && current !== transactionId && this.hasUnsaved()) {
       this.switchTo.set({ id: transactionId, ids });
@@ -59,6 +63,10 @@ export class TransactionDrawerStore {
     this.switchTo.set(null);
     this.ids.set(ids);
     this.transactionId.set(transactionId);
+    if (this.revealNext) {
+      this.revealNext = false;
+      this.reveal.update((n) => n + 1);
+    }
   }
 
   /** Vai para a transação que esperava (depois de salvar ou de descartar). */
@@ -81,9 +89,9 @@ export class TransactionDrawerStore {
   }
 }
 
-/** Rola `host` o mínimo para mostrar a linha aberta (`.active`); chamar depois que a lista renderizou. */
-export function revealActive(host: HTMLElement): void {
-  host.querySelector<HTMLElement>('.active')?.scrollIntoView?.({ block: 'nearest' });
+/** Rola `host` o mínimo para mostrar a linha aberta (`row` + `.active`); chamar depois que a lista renderizou. */
+export function revealActive(host: HTMLElement, row: string): void {
+  host.querySelector<HTMLElement>(`${row}.active`)?.scrollIntoView?.({ block: 'nearest' });
 }
 
 /** Os registros de origem de um lançamento de fato, para a aba "Como veio do banco". */
@@ -359,10 +367,7 @@ export class TransactionDrawer {
     const at = this.position();
     const next = at ? this.drawer.ids()[at.index + delta] : undefined;
     if (next !== undefined) {
-      this.drawer.open(next, this.drawer.ids());
-      if (this.drawer.transactionId() === next) {
-        this.drawer.reveal.update((n) => n + 1);
-      }
+      this.drawer.open(next, this.drawer.ids(), true);
     }
   }
 
