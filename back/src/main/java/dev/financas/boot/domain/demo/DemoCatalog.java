@@ -84,6 +84,13 @@ public final class DemoCatalog {
 
 	static final String FRIEND = "Caio Rezende Prado";
 
+	/**
+	 * A cafeteria que ninguém cadastrou e que a demonstração classifica à mão (3 visitas antigas) e deixa uma na
+	 * fila: é o caso de "pede regra" que a Revisão mostra com a regra proposta (ADR-0039). Fora do sorteio de
+	 * {@link #NEW_STORES}: as visitas dela são fixas.
+	 */
+	public static final String CAFETERIA = "Cafeteria Grão Dourado";
+
 	/** Lojas que ninguém cadastrou: caem em "A classificar". */
 	static final List<String> NEW_STORES = List.of("Brechó da Vila", "Livraria Papel e Prosa", "Feira Sol Nascente",
 			"Floricultura Jardim Azul", "Pet Shop Cauda Feliz", "Sorveteria Gelato Mio", "Barbearia Navalha",

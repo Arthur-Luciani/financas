@@ -29,7 +29,7 @@ class DemoFlowTest extends DemoFlowBase {
 		}
 		JsonNode current = get("/api/month/{period}", "2026-10");
 		assertThat(money(current.get("spent").get("total"))).isPositive();
-		assertThat(current.get("pendingCount").asInt()).isBetween(10, 15);
+		assertThat(current.get("pendingCount").asInt()).isBetween(10, 16);
 
 		JsonNode trends = get("/api/trends?months=6");
 		assertThat(list(trends.get("months"))).hasSize(6)
@@ -40,7 +40,7 @@ class DemoFlowTest extends DemoFlowBase {
 	@Test
 	@Order(2)
 	void theReviewQueueHasTheCurrentAndThePreviousMonthAndNothingOlder() {
-		assertThat(queue("2026-10")).hasSizeBetween(10, 15);
+		assertThat(queue("2026-10")).hasSizeBetween(10, 16);
 		assertThat(queue("2026-09")).hasSizeBetween(2, 4);
 		for (String period : CLOSED_MONTHS.subList(0, 5)) {
 			assertThat(queue(period)).as(period).isEmpty();
@@ -127,6 +127,25 @@ class DemoFlowTest extends DemoFlowBase {
 			.orElseThrow();
 
 		assertThat(bakery.get("ruleHint").isNull()).isFalse();
+	}
+
+	@Test
+	@Order(6)
+	void theReviewProposesARuleForTheCafeteriaVisitLeftInTheQueue() {
+		JsonNode visit = get("/api/review").get("pending")
+			.valueStream()
+			.filter(item -> item.get("transaction").toString().contains("GRAO DOURADO"))
+			.findFirst()
+			.orElseThrow();
+
+		JsonNode suggestion = list(get("/api/rules/suggestions?transactionId={id}",
+				visit.get("transaction").get("id").asLong()))
+			.getFirst();
+
+		assertThat(suggestion.get("kind").asString()).isEqualTo("NEEDS_RULE");
+		assertThat(suggestion.get("command").get("accountId").isNull()).as("a faixa de um grupo só dá a categoria").isFalse();
+		assertThat(suggestion.get("command").get("rule").get("amountMin").decimalValue()).isEqualByComparingTo("18.50");
+		assertThat(suggestion.get("command").get("rule").get("amountMax").decimalValue()).isEqualByComparingTo("18.50");
 	}
 
 	@Test

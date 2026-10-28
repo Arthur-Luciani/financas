@@ -211,9 +211,16 @@ cartão (conta nula quando não há); a sidebar da transação filtra `NEEDS_RUL
 sem conta: nada mudou neles. A demonstração (carga evolutiva, liberada pelo usuário na issue): o `SeedDemoUseCase`
 cria as categorias "Lanches" e "Café" fora do lote `DEMO` e troca à mão 3 idas à padaria (últimas 60 dias) para elas,
 então a Padaria Trigo Bom pede regra (sinal de categorias diferentes); `DemoFlowTest` confere o `ruleHint`.
+Como a padaria não tem visita na fila (o favorecido cadastrado classifica todas), a revisão não a mostrava, e os
+prints da primeira rodada só tinham O que o Cofre aprendeu. A demonstração ganhou a "Cafeteria Grão Dourado", sem
+cadastro: 3 idas à mão em 3 categorias ("Lanches", "Café", "Doces") e a 4ª, de 18,50 como a de "Doces", na fila. A
+revisão mostra o cartão "pede regra" e R abre o diálogo com favorecido desta, saída, valor 18,50 → Doces. Jornada nova
+em `tools/e2e/revisar.e2e.mjs`; `DemoFlowTest` confere a sugestão `NEEDS_RULE` e a proposta.
 
 **Pegadinhas:** reclassificar à mão o que o lote `DEMO` classificou faz o desfazer do lote recusar (`UNDO_CONFLICT`);
 o `DemoUndoFlowTest` desfaz antes as 3 correções da padaria. A demonstração não pode usar repositório (ArchUnit): a
-busca dessas idas passa por `SearchTransactionsUseCase`.
+busca dessas idas passa por `SearchTransactionsUseCase`. Se duas das escolhas à mão vão para a mesma categoria, a
+correção repetida (`REPEATED`) passa na frente do "pede regra" no cartão (ADR-0039, ordem do item 3): por isso as 3 da
+cafeteria vão para 3 categorias (a ordem pode esconder o sinal justo no caso mais comum) → a mapear com o usuário, junto das outras melhorias do Piloto.
 
 **Pendências:** os prints no PR (desktop e celular) → resolvida aqui; nenhuma outra.
