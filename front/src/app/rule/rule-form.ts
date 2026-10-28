@@ -139,8 +139,11 @@ export interface RuleForm {
 
 /** Os meios que fazem sentido numa regra, com o nome que a tela mostra. */
 export const FORM_CHANNELS: { channel: Channel; label: string }[] = (
-  ['PIX', 'DEBIT', 'CREDIT', 'TED', 'BOLETO', 'FEE', 'YIELD', 'WITHDRAWAL', 'DEPOSIT', 'REVERSAL', 'OTHER'] as Channel[]
+  ['PIX', 'DEBIT', 'CREDIT', 'BOLETO', 'TED', 'FEE', 'YIELD', 'WITHDRAWAL', 'DEPOSIT', 'REVERSAL', 'OTHER'] as Channel[]
 ).map((channel) => ({ channel, label: CHANNEL_LABELS[channel] }));
+
+/** Os seis meios comuns, sempre à vista no card; os outros ficam atrás do "mais…". */
+export const COMMON_CHANNELS: readonly Channel[] = FORM_CHANNELS.slice(0, 6).map((k) => k.channel);
 
 /** Uma regra nova: saída, qualquer favorecido, sem nada escolhido. */
 export function emptyForm(): RuleForm {

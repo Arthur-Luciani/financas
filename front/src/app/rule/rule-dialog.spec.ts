@@ -231,6 +231,7 @@ describe('diálogo de regra (tela)', () => {
     await render();
 
     expect(el.querySelector('.dialog')?.getAttribute('aria-modal')).toBe('true');
+    expect(el.querySelector('#rule-dialog-title')?.textContent).toBe('Definir uma regra');
     expect(el.querySelector('.origin')?.textContent).toContain('Pessoa Exemplo');
     expect(el.querySelector('.bank')?.textContent).toContain('PIX ENVIADO');
     expect(el.querySelector('app-rule-editor')).not.toBeNull();

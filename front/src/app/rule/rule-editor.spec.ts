@@ -84,16 +84,39 @@ describe('app-rule-editor', () => {
     expect(text(el)).not.toContain('R$ 55,00');
   });
 
-  it('a condição esvaziada pela edição continua na tela; só o × a tira', () => {
+  it('a condição esvaziada pela edição continua na tela, sem ×; ele só aparece com valor', () => {
     const el = create(form({ document: '123' }));
+    const remove = () => el.querySelector('button[aria-label="Tirar a condição documento"]');
+    expect(remove()).not.toBeNull();
     const doc = el.querySelector<HTMLInputElement>('input[placeholder^="CPF"]')!;
     doc.value = '';
     doc.dispatchEvent(new Event('input'));
     fixture.detectChanges();
     expect(names(el)).toContain('Documento');
-    el.querySelector<HTMLButtonElement>('button[aria-label="Tirar a condição documento"]')!.click();
+    expect(remove()).toBeNull();
+  });
+
+  it('o estado vazio oferece por onde começar e os atalhos acrescentam a condição', () => {
+    const el = create(emptyForm());
+    expect(text(el)).toContain('Comece por uma condição:');
+    expect(text(el)).not.toContain('Vale para qualquer transação.');
+    buttonWith(el, '+ Meio').click();
     fixture.detectChanges();
-    expect(names(el)).not.toContain('Documento');
+    expect(names(el)).toContain('Meio');
+    expect(text(el)).not.toContain('Comece por uma condição');
+  });
+
+  it('os meios: seis à vista, os outros cinco atrás de "mais 5…", e um raro marcado aparece sempre', () => {
+    const el = create(form({ channels: ['PIX'] }));
+    const chips = () => [...el.querySelectorAll('.chip:not(.more)')].map((c) => c.textContent!.trim());
+    expect(chips()).toEqual(['Pix', 'Débito', 'Crédito', 'Boleto', 'TED', 'Tarifa']);
+    expect(el.querySelector('.chip[aria-pressed="true"]')!.textContent).toContain('Pix');
+    buttonWith(el, 'mais 5…').click();
+    fixture.detectChanges();
+    expect(chips().length).toBe(11);
+    expect(buttonWith(el, 'menos')).toBeTruthy();
+    const raro = create(form({ channels: ['DEPOSIT'] }));
+    expect([...raro.querySelectorAll('.chip:not(.more)')].map((c) => c.textContent!.trim())).toContain('Depósito');
   });
 
   it('Ctrl+Enter não salva com a regra inválida nem com a exclusão esperando', () => {

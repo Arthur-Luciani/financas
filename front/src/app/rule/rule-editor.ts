@@ -11,6 +11,7 @@ import { CategoryPicker } from '../transaction/category-picker';
 import { PayeePicker } from './payee-picker';
 import { AMOUNT_OPS, MAX_TITLE_LENGTH } from './rule-form';
 import {
+  COMMON_CHANNELS,
   CONDITION_KINDS,
   ConditionKind,
   FORM_CHANNELS,
@@ -123,7 +124,10 @@ export class RuleEditor {
   protected readonly error = signal<string | null>(null);
 
   protected readonly amountOps = AMOUNT_OPS;
-  protected readonly channels = FORM_CHANNELS;
+  protected readonly rareChannels = FORM_CHANNELS.filter((k) => !COMMON_CHANNELS.includes(k.channel));
+  /** as condições do atalho do estado vazio */
+  protected readonly quick = CONDITION_KINDS.filter((c) => ['payee', 'description', 'channels', 'amount'].includes(c.kind));
+  protected readonly moreChannels = signal(false);
   protected readonly maxTitle = MAX_TITLE_LENGTH;
   protected readonly dayMonth = formatDayMonth;
   protected readonly mask = maskAmounts;
@@ -155,6 +159,14 @@ export class RuleEditor {
     return CONDITION_KINDS.filter((c) => !shown.includes(c.kind));
   });
   protected readonly menuOpen = signal(false);
+  /** nenhuma condição além do sentido em uso ou acrescentada: o card oferece por onde começar */
+  protected readonly empty = computed(() => this.shown().every((c) => c.kind === 'direction'));
+  /** os meios à vista: os comuns, e os raros quando abertos ou já marcados */
+  protected readonly visibleChannels = computed(() => {
+    const picked = this.form().channels;
+    const open = this.moreChannels();
+    return FORM_CHANNELS.filter((k) => COMMON_CHANNELS.includes(k.channel) || open || picked.includes(k.channel));
+  });
   /** "é o desta transação" só aparece quando a regra nasceu dele */
   protected readonly offersThis = computed(() => this.initial().payeeOp === 'this');
   protected readonly sentence = computed(() => {
@@ -171,7 +183,7 @@ export class RuleEditor {
     this.accounts.ensureLoaded();
     afterNextRender(() => {
       if (this.autofocus()) {
-        this.host.nativeElement.querySelector<HTMLElement>('.conds select, .conds input, .conds button')?.focus();
+        this.host.nativeElement.querySelector<HTMLElement>('.conds select, .conds input, .conds button:not(.x-btn)')?.focus();
       }
     });
     // o rascunho válido, para quem hospeda o card (modo embutido)
@@ -216,6 +228,11 @@ export class RuleEditor {
         sub?.unsubscribe();
       });
     });
+  }
+
+  /** a condição tem valor (só ela mostra o ×) */
+  protected used(kind: ConditionKind): boolean {
+    return isUsed(this.form(), kind);
   }
 
   protected patch(change: Partial<RuleForm>): void {
