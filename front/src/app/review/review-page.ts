@@ -65,8 +65,8 @@ interface Done {
  * busca e o Lembrar como estava; "Ao salvar" diz o que muda (a prévia do back) e "Salvar alteração" (↵)
  * grava num lote novo.
  *
- * O nome digitado é desta transação; "Lembrar a categoria" começa em "Sempre para" o favorecido e grava só
- * a categoria padrão dele (ADR-0033, item 2). Regra com condição (valor, descrição) é no diálogo de regra.
+ * O nome digitado é desta transação; "Lembrar a categoria" começa em "Sempre para" o favorecido, que cria ou
+ * edita a regra dele (ADR-0036). Regra com condição (valor, descrição) é no diálogo de regra.
  *
  * Atalhos: ↵ = o palpite, 1 e 2 = as alternativas, / = buscar, E = fora da rotina, L = lembrar (alterna: só esta / sempre para),
  * T = o nome (o foco no título), R = definir uma regra (o diálogo de regra), S = pular, Z = desfazer, Esc = voltar para o mês.

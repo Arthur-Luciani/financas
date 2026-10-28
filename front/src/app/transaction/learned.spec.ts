@@ -162,7 +162,7 @@ describe('o que o Cofre aprendeu, em frases', () => {
       });
     });
 
-    it('categoria padrão do favorecido', () => {
+    it('regra do favorecido', () => {
       const plan = { kind: 'payee' as const, correction: { scope: 'PAYEE' as const, accountId: 7 }, note: null };
       expect(saveNotice(plan, 'Mercado Bom Preço', 'MERCADO BOM PRECO', 'Mercado', 1)).toEqual({
         text: 'Aprendi: as próximas de Mercado Bom Preço são Mercado.',
