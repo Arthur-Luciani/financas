@@ -111,6 +111,76 @@ describe('tela Mês', () => {
     store.close();
   });
 
+  describe('as setas na lista por categoria', () => {
+    function press(target: Element, key: string): KeyboardEvent {
+      const e = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+      target.dispatchEvent(e);
+      return e;
+    }
+
+    it('→ expande, ← fecha e ↓ desce para as transações', async () => {
+      const bar = el.querySelector<HTMLButtonElement>('.bar-btn')!;
+      expect(bar.getAttribute('aria-expanded')).toBe('false');
+
+      expect(press(bar, 'ArrowRight').defaultPrevented).toBe(true);
+      await render();
+      expect(bar.getAttribute('aria-expanded')).toBe('true');
+      expect(el.querySelectorAll('.tx').length).toBe(2);
+
+      bar.focus();
+      press(bar, 'ArrowDown');
+      expect(document.activeElement).toBe(el.querySelectorAll('.tx')[0]);
+
+      press(el.querySelectorAll('.tx')[0], 'ArrowLeft');
+      expect(document.activeElement).toBe(bar);
+
+      press(bar, 'ArrowLeft');
+      await render();
+      expect(bar.getAttribute('aria-expanded')).toBe('false');
+      expect(el.querySelectorAll('.tx').length).toBe(0);
+    });
+
+    it('clicar numa transação deixa o foco na lista, e ↑/↓ trocam o painel como em qualquer linha', async () => {
+      const store = TestBed.inject(TransactionDrawerStore);
+      const bar = el.querySelector<HTMLButtonElement>('.bar-btn')!;
+      press(bar, 'ArrowRight');
+      await render();
+      const rows = el.querySelectorAll<HTMLElement>('.tx');
+      rows[0].focus();
+      rows[0].click();
+      await render();
+      await Promise.resolve();
+      expect(store.transactionId()).toBe(10);
+      expect(document.activeElement).toBe(rows[0]);
+
+      press(rows[0], 'ArrowDown');
+      await render();
+      expect(document.activeElement).toBe(rows[1]);
+      expect(store.transactionId()).toBe(11);
+
+      press(rows[1], 'ArrowLeft');
+      await render();
+      expect(document.activeElement).toBe(bar);
+      expect(store.transactionId()).toBe(11);
+      store.close();
+    });
+
+    it('↑ volta para a linha anterior e nas pontas não faz nada', async () => {
+      const bar = el.querySelector<HTMLButtonElement>('.bar-btn')!;
+      press(bar, 'ArrowRight');
+      await render();
+      const second = el.querySelectorAll<HTMLElement>('.tx')[1];
+      second.focus();
+
+      press(second, 'ArrowUp');
+      expect(document.activeElement).toBe(el.querySelectorAll('.tx')[0]);
+
+      bar.focus();
+      press(bar, 'ArrowUp');
+      expect(document.activeElement).toBe(bar);
+    });
+  });
+
   /** Registra em que linha (por texto) o `scrollIntoView` foi chamado. */
   function trackScroll(): { calls: { text: string; options: unknown }[]; restore: () => void } {
     const original = Element.prototype.scrollIntoView;
@@ -135,7 +205,7 @@ describe('tela Mês', () => {
     await render();
     expect(scroll.calls.length).toBe(1);
     expect(scroll.calls[0].text).toContain('Feirinha');
-    expect(scroll.calls[0].options).toEqual({ block: 'nearest' });
+    expect(scroll.calls[0].options).toEqual({ block: 'nearest', behavior: 'smooth' });
     scroll.restore();
     store.close();
   });
