@@ -327,7 +327,7 @@
         @for (q of quick; track q.kind) {
         <button class="quick-btn" type="button" (click)="addCondition(q.kind)">+ {{ q.label }}</button>
         }
-        <button class="quick-btn" type="button" (click)="menuOpen.set(true)">+ Mais…</button>
+        <button class="quick-btn" type="button" (click)="openMenu()">+ Mais…</button>
       </div>
       }
     </div>

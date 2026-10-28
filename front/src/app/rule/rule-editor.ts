@@ -230,6 +230,12 @@ export class RuleEditor {
     });
   }
 
+  /** abre o menu "+ Condição" e leva o foco ao botão dele */
+  protected openMenu(): void {
+    this.menuOpen.set(true);
+    this.host.nativeElement.querySelector<HTMLElement>('.add-cond button')?.focus();
+  }
+
   /** a condição tem valor (só ela mostra o ×) */
   protected used(kind: ConditionKind): boolean {
     return isUsed(this.form(), kind);
