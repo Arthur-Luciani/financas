@@ -34,6 +34,8 @@ export class TransactionDrawerStore {
   readonly ids = signal<readonly number[]>([]);
   /** conta os salvamentos, para quem abriu o painel recarregar (a revisão) */
   readonly saved = signal(0);
+  /** conta as trocas feitas com ↑/↓ (não o clique nem o Esc): a lista ao lado rola para manter a linha aberta à vista */
+  readonly reveal = signal(0);
   /** o painel tem alteração não salva? (quem responde é o painel aberto) */
   hasUnsaved: () => boolean = () => false;
   /** a troca de transação que espera o usuário salvar ou descartar a alteração */
@@ -41,7 +43,11 @@ export class TransactionDrawerStore {
   /** de onde o painel foi aberto, para devolver o foco ao fechar */
   private origin: HTMLElement | null = null;
 
-  open(transactionId: number, ids: readonly number[] = []): void {
+  /** a troca pendente ou em curso veio de ↑/↓? */
+  private revealNext = false;
+
+  open(transactionId: number, ids: readonly number[] = [], byKey = false): void {
+    this.revealNext = byKey;
     const current = this.transactionId();
     if (current !== null && current !== transactionId && this.hasUnsaved()) {
       this.switchTo.set({ id: transactionId, ids });
@@ -57,6 +63,10 @@ export class TransactionDrawerStore {
     this.switchTo.set(null);
     this.ids.set(ids);
     this.transactionId.set(transactionId);
+    if (this.revealNext) {
+      this.revealNext = false;
+      this.reveal.update((n) => n + 1);
+    }
   }
 
   /** Vai para a transação que esperava (depois de salvar ou de descartar). */
@@ -77,6 +87,11 @@ export class TransactionDrawerStore {
       origin.focus();
     }
   }
+}
+
+/** Rola `host` o mínimo para mostrar a linha aberta (`row` + `.active`); chamar depois que a lista renderizou. */
+export function revealActive(host: HTMLElement, row: string): void {
+  host.querySelector<HTMLElement>(`${row}.active`)?.scrollIntoView?.({ block: 'nearest' });
 }
 
 /** Os registros de origem de um lançamento de fato, para a aba "Como veio do banco". */
@@ -352,7 +367,7 @@ export class TransactionDrawer {
     const at = this.position();
     const next = at ? this.drawer.ids()[at.index + delta] : undefined;
     if (next !== undefined) {
-      this.drawer.open(next, this.drawer.ids());
+      this.drawer.open(next, this.drawer.ids(), true);
     }
   }
 

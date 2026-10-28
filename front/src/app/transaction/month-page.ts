@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, effect, inject, input, signal } from '@angular/core';
+import { Component, ElementRef, Injector, afterNextRender, computed, effect, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
 import { AccountStore } from '../account/account-store';
@@ -17,7 +17,7 @@ import { SegmentOption, Segmented } from '../shared/ui/segmented';
 import { Skeleton } from '../shared/ui/skeleton';
 import { Tag } from '../shared/ui/tag';
 import { highlightText, highlights, previousCovered } from '../trend/trends';
-import { TransactionDrawerStore } from './transaction-drawer';
+import { TransactionDrawerStore, revealActive } from './transaction-drawer';
 
 /** Tons das categorias na barra empilhada, do maior gasto para o menor. */
 const SHADES = [1, 2, 3, 4, 5, 6, 7].map((i) => `var(--chart-${i})`);
@@ -47,6 +47,8 @@ export class MonthPage {
   protected readonly overview = inject(OverviewStore);
   protected readonly accounts = inject(AccountStore);
   protected readonly drawer = inject(TransactionDrawerStore);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   /** Parâmetro de rota `:period` ("2026-08"); sem ele, o último mês com dado. */
   readonly period = input<string>();
@@ -214,6 +216,15 @@ export class MonthPage {
 
   constructor() {
     this.accounts.ensureLoaded();
+    // ↑/↓ no painel: a lista rola o mínimo para a transação aberta continuar à vista
+    let seen = this.drawer.reveal();
+    effect(() => {
+      const tick = this.drawer.reveal();
+      if (tick !== seen) {
+        seen = tick;
+        afterNextRender(() => revealActive(this.host.nativeElement, '.tx'), { injector: this.injector });
+      }
+    });
     // recarrega o resumo quando o mês muda e sempre que a visão geral muda (revisão, correção,
     // sincronização e desfazer chamam overview.refresh())
     effect((onCleanup) => {
