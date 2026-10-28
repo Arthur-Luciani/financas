@@ -110,4 +110,33 @@ describe('tela Mês', () => {
     expect(rows[1].classList).toContain('active');
     store.close();
   });
+
+  /** Registra em que linha (por texto) o `scrollIntoView` foi chamado. */
+  function trackScroll(): { calls: { text: string; options: unknown }[]; restore: () => void } {
+    const original = Element.prototype.scrollIntoView;
+    const calls: { text: string; options: unknown }[] = [];
+    Element.prototype.scrollIntoView = vi.fn(function (this: Element, options?: unknown) {
+      calls.push({ text: this.textContent ?? '', options });
+    });
+    return { calls, restore: () => (Element.prototype.scrollIntoView = original) };
+  }
+
+  it('trocar com ↑/↓ rola a lista para a linha aberta; o clique não rola', async () => {
+    el.querySelector<HTMLButtonElement>('.bar-btn')!.click();
+    await render();
+    const store = TestBed.inject(TransactionDrawerStore);
+    const scroll = trackScroll();
+
+    el.querySelectorAll<HTMLButtonElement>('.tx')[0].click();
+    await render();
+    expect(scroll.calls).toEqual([]);
+
+    store.open(11, [10, 11], true);
+    await render();
+    expect(scroll.calls.length).toBe(1);
+    expect(scroll.calls[0].text).toContain('Feirinha');
+    expect(scroll.calls[0].options).toEqual({ block: 'nearest' });
+    scroll.restore();
+    store.close();
+  });
 });

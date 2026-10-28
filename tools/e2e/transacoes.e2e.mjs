@@ -63,3 +63,28 @@ jornada('o painel da transação troca com ↓ e a linha marcada acompanha', asy
   await page.keyboard.press('Escape');
   await painel.waitFor({ state: 'detached' });
 });
+
+jornada('descer com ↓ até a última transação mantém a linha aberta à vista, mesmo cruzando a página', async ({ page }) => {
+  const periodo = await mesFechado();
+  const { from, to } = intervalo(periodo);
+  const total = (await api(`/transactions/search?from=${from}&to=${to}`)).transactions.length;
+  assert.ok(total >= 2, 'a lista tem ao menos duas transações');
+
+  await abrir(page, `/transacoes/${periodo}`);
+  const linhas = page.locator('.list-row');
+  await linhas.first().waitFor();
+  await linhas.first().click();
+  await page.locator('aside[aria-label="Corrigir transação"]').waitFor();
+
+  const naTela = () =>
+    page.locator('.list-row.active').evaluate((linha) => {
+      const r = linha.getBoundingClientRect();
+      return r.top >= 0 && r.bottom <= window.innerHeight;
+    });
+  for (let i = 2; i <= total; i++) {
+    await page.keyboard.press('ArrowDown');
+    await page.waitForFunction((n) => new RegExp(`^${n} de `).test(document.querySelector('aside .position')?.textContent?.trim() ?? ''), i);
+    await page.locator('.list-row.active').waitFor();
+    assert.ok(await naTela(), `a linha ${i} de ${total} fica à vista`);
+  }
+});

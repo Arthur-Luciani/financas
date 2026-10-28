@@ -168,4 +168,30 @@ describe('tela Transações com mais de 50 linhas', () => {
     expect(el.querySelectorAll('.row').length).toBe(20);
     expect(el.querySelector('.bar .muted')!.textContent).toContain('120 transações');
   });
+
+  it('trocar com ↑/↓ para a primeira linha da página seguinte muda de página e rola até ela', async () => {
+    await render();
+    const router = TestBed.inject(Router);
+    const store = TestBed.inject(TransactionDrawerStore);
+    const ids = MANY.transactions.map((t) => t.transaction.id);
+    const original = Element.prototype.scrollIntoView;
+    const rows: string[] = [];
+    Element.prototype.scrollIntoView = vi.fn(function (this: Element) {
+      rows.push(this.textContent ?? '');
+    });
+
+    el.querySelectorAll<HTMLButtonElement>('.row')[49].click();
+    await render();
+    expect(rows).toEqual([]);
+
+    store.open(51, ids, true);
+    await render();
+    await render();
+
+    expect(router.url).toContain('pagina=2');
+    expect(rows.length).toBe(1);
+    expect(rows[0]).toContain('Compra 51');
+    Element.prototype.scrollIntoView = original;
+    store.close();
+  });
 });
