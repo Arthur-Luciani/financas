@@ -1,5 +1,7 @@
 package dev.financas.classification.application.suggestion;
 
+import java.time.Clock;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
 
@@ -15,6 +17,7 @@ import dev.financas.classification.application.correction.CorrectTransactionUseC
 import dev.financas.classification.domain.classifier.Classifier;
 import dev.financas.classification.domain.rule.Direction;
 import dev.financas.classification.domain.suggestion.JoinSuggestions;
+import dev.financas.classification.domain.suggestion.RuleHints;
 import dev.financas.classification.domain.suggestion.RuleSuggestions;
 import dev.financas.classification.domain.suggestion.RuleSuggestions.Proposal;
 import dev.financas.ledger.application.transaction.TransactionRepository;
@@ -36,8 +39,11 @@ public class SuggestionsUseCase {
 
 	private final DismissalRepository dismissals;
 
+	private final Clock clock;
+
 	public SuggestionsUseCase(TransactionRepository transactions, Reclassifier reclassifier,
-			CorrectTransactionUseCase correct, DismissalRepository dismissals) {
+			CorrectTransactionUseCase correct, DismissalRepository dismissals, Clock clock) {
+		this.clock = clock;
 		this.transactions = transactions;
 		this.reclassifier = reclassifier;
 		this.correct = correct;
@@ -59,12 +65,14 @@ public class SuggestionsUseCase {
 		Transaction tx = transactions.findExisting(transactionId);
 		Classifier classifier = reclassifier.classifier();
 		return RuleSuggestions
-			.forTransaction(tx, transactions.findAll(), classifier, dismissals.findAll(DismissalRepository.Kind.RULE))
+			.forTransaction(tx, transactions.findAll(), classifier, dismissals.findAll(DismissalRepository.Kind.RULE),
+					LocalDate.now(clock))
 			.stream()
 			.map(s -> {
 				Command command = commandFor(tx, s.proposal(), s.adopt());
 				return new RuleSuggestion(s.signature(), s.kind(), text(s, classifier), command,
-						correct.preview(command).changes().size());
+						// a prévia da correção pede uma conta; sem ela (o "pede regra"), o diálogo mostra a prévia
+						command.accountId() == null ? 0 : correct.preview(command).changes().size());
 			})
 			.toList();
 	}
@@ -96,9 +104,24 @@ public class SuggestionsUseCase {
 		return new Command(tx.id(), Scope.RULE, p.accountId(), p.title(), null, null, draft, Set.copyOf(adopt), null);
 	}
 
+	/** O motivo de o favorecido pedir regra, por inteiro (ADR-0039, item 4). */
+	public static String reason(RuleHints.Hint hint) {
+		String days = " nos últimos " + RuleHints.WINDOW_DAYS + " dias";
+		return switch (hint.signal()) {
+			case MIXED_CATEGORIES -> hint.count() + " à mão em " + hint.categories() + " categorias diferentes" + days;
+			case REPEATED_AMOUNT -> hint.count() + " de " + Labels.money(hint.amount().setScale(2))
+					+ " à mão" + days + ", entre valores diferentes";
+			case OVERRIDDEN -> hint.count() + " trocadas à mão da categoria da regra" + days;
+		};
+	}
+
 	private static String text(RuleSuggestions.Suggestion s, Classifier classifier) {
+		if (s.kind() == RuleSuggestions.Kind.NEEDS_RULE) {
+			return s.name() + ": " + reason(s.hint()) + ". Definir uma regra?";
+		}
 		String account = Labels.account(classifier, s.proposal().accountId());
 		return switch (s.kind()) {
+			case NEEDS_RULE -> throw new IllegalStateException("tratado acima");
 			case REPEATED -> s.proposal().isPayeeDefault()
 					? "Você pôs " + s.sameCount() + " de " + s.name() + " em " + account + " à mão. Sempre que for "
 							+ s.name() + ", " + account + "?"
