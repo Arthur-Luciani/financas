@@ -58,7 +58,7 @@ A descrição do banco não entra na proposta: achar um trecho comum seria mais 
 - **Revisão**: no cartão de sugestão que já existe, que mostra uma sugestão por vez. As de hoje (correção repetida,
   depois nome parecido) vêm primeiro; "pede regra" aparece quando nenhuma vale. "Criar regra" e "Definir uma
   regra… R" abrem o diálogo com a proposta.
-- **O que o Cofre aprendeu**: a etiqueta curta "Pede regra?" (tom de aviso, o motivo no `title`) na linha do
+- **O que o Cofre aprendeu**: a etiqueta curta "Regra sugerida" (tom de aviso, o motivo no `title`; era "Pede regra?", trocada a pedido do usuário porque a pergunta duvidava de uma sugestão que o Cofre já fazia) na linha do
   favorecido, sem quebrar a linha no celular; na linha aberta, o motivo inteiro ("3 à mão em 2 categorias
   diferentes nos últimos 90 dias"), com "Criar regra" e "Não sugerir". "Criar regra" abre o editor da página com a
   mesma proposta (sentido, faixa de valor, categoria e nome); sem transação aberta na tela, ela é calculada com a

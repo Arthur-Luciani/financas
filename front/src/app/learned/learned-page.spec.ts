@@ -167,7 +167,7 @@ describe('O que o Cofre aprendeu', () => {
 
   it('o favorecido que pede regra tem a etiqueta e, aberto, o motivo inteiro; "Não sugerir" manda a assinatura e a etiqueta some', async () => {
     await open();
-    expect(item('Feira').textContent).toContain('Pede regra?');
+    expect(item('Feira').textContent).toContain('Regra sugerida');
     const opened = toggle('Feira');
     expect(opened.textContent).toContain(HINT.text);
 
@@ -180,7 +180,7 @@ describe('O que o Cofre aprendeu', () => {
     await harness.fixture.whenStable();
     harness.detectChanges();
 
-    expect(item('Feira').textContent).not.toContain('Pede regra?');
+    expect(item('Feira').textContent).not.toContain('Regra sugerida');
   });
 
   it('na linha aberta de quem pede regra, "Criar regra" abre o editor com a regra proposta (favorecido, valor e categoria)', async () => {

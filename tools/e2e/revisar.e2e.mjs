@@ -262,10 +262,10 @@ jornada('a cafeteria pede regra: o cartão mostra o motivo e R abre o diálogo c
 
 // O mesmo favorecido em O que o Cofre aprendeu: a etiqueta, o motivo na linha aberta e "Criar regra" abrindo o editor
 // com a mesma proposta da revisão (favorecido, valor e categoria).
-jornada('a cafeteria em O que o Cofre aprendeu: a etiqueta "Pede regra?" e o botão Criar regra abre o editor com a proposta', async ({ page }) => {
+jornada('a cafeteria em O que o Cofre aprendeu: a etiqueta "Regra sugerida" e o botão Criar regra abre o editor com a proposta', async ({ page }) => {
   await abrir(page, '/aprendido');
   const linha = page.locator('.list-row', { hasText: /cafeteria grao dourado/i }).first();
-  assert.match(texto(await linha.innerText()), /Pede regra\?/);
+  assert.match(texto(await linha.innerText()), /Regra sugerida/);
   await linha.click();
   const aviso = page.locator('.alert', { hasText: /3 à mão em 3 categorias diferentes/ });
   await aviso.waitFor();

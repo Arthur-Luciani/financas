@@ -128,7 +128,7 @@ describe('as etiquetas da linha', () => {
       signature: 'NEEDS_RULE:7:MIXED_CATEGORIES',
     };
     const e = payee({ name: 'Aurora', ruleHint: hint });
-    expect(labels(e)).toEqual(['Pede regra?']);
+    expect(labels(e)).toEqual(['Regra sugerida']);
     expect(payeeTags(e, [], TODAY)[0].title).toBe(hint.text);
     expect(labels(payee({ name: 'Aurora' }))).toEqual([]);
   });

@@ -148,14 +148,14 @@ em `RuleSuggestions` com a proposta do ADR-0039, item 3, o `Clock` no `Suggestio
 **Revisar:** não — o usuário vê a tela pelos prints no PR final; o PR da etapa leva os prints também.
 
 ### Objetivo
-Em O que o Cofre aprendeu, a linha do favorecido que pede regra mostra a etiqueta "Pede regra?", e a linha aberta,
+Em O que o Cofre aprendeu, a linha do favorecido que pede regra mostra a etiqueta "Regra sugerida", e a linha aberta,
 o motivo com "Não sugerir". Na revisão, o cartão de sugestão mostra o "pede regra", e "Criar regra" e
 "Definir uma regra… R" abrem o diálogo com a regra proposta.
 
 ### Onde mexe
 `front/src/app/`:
 
-- `learned/learned.ts` (`payeeTags`): a etiqueta `{ label: 'Pede regra?', tone: 'warn', title: <motivo> }` quando
+- `learned/learned.ts` (`payeeTags`): a etiqueta `{ label: 'Regra sugerida', tone: 'warn', title: <motivo> }` quando
   `e.ruleHint` não é nulo; `learned.spec.ts`.
 - `learned/learned-page.html` e `learned-page.ts`: na linha aberta, perto de "Como aparece no banco", um aviso com o
   motivo (`alert alert-warn`, como o de juntar) e "Não sugerir" (`api.dismissRuleSuggestion(signature)`, e a lista
@@ -174,7 +174,7 @@ o motivo com "Não sugerir". Na revisão, o cartão de sugestão mostra o "pede 
 Não mexe: o back fora da demonstração, o contrato, o cartão de sugestão (o texto vem do back), "A fazer".
 
 ### Comportamentos
-- `learned.spec.ts`: com `ruleHint`, a etiqueta "Pede regra?" com o motivo no `title`; sem, nenhuma.
+- `learned.spec.ts`: com `ruleHint`, a etiqueta "Regra sugerida" com o motivo no `title`; sem, nenhuma.
 - `learned-page.spec.ts`: a linha aberta mostra o motivo; "Não sugerir" manda a assinatura e a etiqueta some.
 - `review-page.spec.ts`: com uma sugestão `NEEDS_RULE`, o cartão mostra o texto; "Criar regra" e R abrem o diálogo
   com a proposta (favorecido desta, valor, conta quando há); sem sugestão, R abre como hoje.
@@ -205,7 +205,7 @@ Não mexe: o back fora da demonstração, o contrato, o cartão de sugestão (o 
 
 ### Handoff
 
-**Feito:** `payeeTags` com a etiqueta "Pede regra?" (motivo no `title`); aviso com o motivo e "Não sugerir" na linha
+**Feito:** `payeeTags` com a etiqueta "Regra sugerida" (motivo no `title`); aviso com o motivo e "Não sugerir" na linha
 aberta de O que o Cofre aprendeu (`dismissHint`, a lista recarrega); R na revisão abre o diálogo com a proposta do
 cartão (conta nula quando não há); a sidebar da transação filtra `NEEDS_RULE`. O `seedOf` e o diálogo já abriam certo
 sem conta: nada mudou neles. A demonstração (carga evolutiva, liberada pelo usuário na issue): o `SeedDemoUseCase`
