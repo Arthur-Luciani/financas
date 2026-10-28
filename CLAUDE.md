@@ -34,7 +34,7 @@ O app antigo (v0, PDF do Santander) saiu do repositório na R7. O banco dele
 | Estudo que levou ao modelo | `docs/estudos/redesign/` |
 | Lógica do app antigo que foi portada | `docs/plan/reescrita/referencia-v1.md` |
 | Prompt padrão das sessões | `docs/plan/prompt-de-sessao.md` |
-| O Piloto: trabalho grande anda sozinho, uma etapa por sessão, pelo contrato do plano (ADR-0037; falta só o `conferir-desenho`, na #299) | `docs/plan/processo.md` itens 4 e 7, `docs/plan/fluxo-autonomo.md` |
+| O Piloto: trabalho grande anda sozinho, uma etapa por sessão, pelo contrato do plano (ADR-0037; etapa de tela sem `### Desenho`, com prints do `comprovar-pr`: não há `conferir-desenho`, #299) | `docs/plan/processo.md` itens 4 e 7, `docs/plan/fluxo-autonomo.md` |
 | Comprovar PR visual com prints ou GIF da demonstração (qualquer ambiente) | `docs/plan/processo.md` item 8, `tools/comprovar-pr.mjs`, skill `.claude/skills/comprovar-pr/` |
 | Jornadas ponta a ponta (Playwright e axe sobre a demonstração, tela contra API) | `docs/plan/processo.md` item 9, `tools/e2e/` |
 | Como o Cofre funciona (domínio e tabelas) | `docs/dominio.md`, `README.md` |
