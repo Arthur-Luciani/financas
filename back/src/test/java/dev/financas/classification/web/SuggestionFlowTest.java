@@ -184,7 +184,7 @@ class SuggestionFlowTest extends ClassificationFlowTest {
 
 	@Test
 	void aProposalWithoutAnAccountIsAcceptedOnceTheCategoryIsChosen() {
-		long checking = checking("Needs Rule Bank 5");
+		long checking = checking("Needs Rule Bank 9");
 		manualInThreeCategories(checking, "Armazem Pede Regra");
 		long chosen = category("Armazem Escolhida");
 		JsonNode open = pix(checking, "-50.00", today().toString(), "Armazem Pede Regra");
@@ -229,6 +229,20 @@ class SuggestionFlowTest extends ClassificationFlowTest {
 		assertThat(hint.get("text").asString()).isEqualTo("3 à mão em 3 categorias diferentes nos últimos 90 dias");
 		assertThat(hint.get("signature").asString()).startsWith("NEEDS_RULE:key:MERCADINHO PEDE REGRA");
 		assertThat(payeeHint("Mercadinho Calmo")).isNull();
+	}
+
+	@Test
+	void thePayeesListCarriesTheProposalMadeFromTheNewestOpenTransaction() {
+		long checking = checking("Needs Rule Bank 5");
+		long[] accounts = manualInThreeCategories(checking, "Doceria Pede Regra");
+		pix(checking, "-100.00", today().toString(), "Doceria Pede Regra");
+
+		JsonNode hint = payeeHint("Doceria Pede Regra");
+
+		assertThat(hint.get("direction").asString()).isEqualTo("OUT");
+		assertThat(hint.get("accountId").asLong()).as("o valor cai na faixa de um grupo só").isEqualTo(accounts[1]);
+		assertThat(hint.get("amountMin").decimalValue()).isEqualByComparingTo("100");
+		assertThat(hint.get("amountMax").decimalValue()).isEqualByComparingTo("100");
 	}
 
 	/** O motivo de a lista de favorecidos apontar este nome; nulo se não aponta. */

@@ -9,6 +9,7 @@ import { PayeeEntry, PayeeIdentifier, RuleEntry, StandardizeProposal } from '../
 import { UndoService } from '../history/undo';
 import { OverviewStore } from '../overview/overview-store';
 import { PayeeOption, RuleSaved, payeeOptionsOf } from '../rule/rule-editor';
+import { formatMoneyRaw } from '../shared/format';
 import { RuleForm, emptyForm, stampText } from '../rule/rule-form';
 import { RuleList } from '../rule/rule-list';
 import { maskAmounts } from '../shared/format';
@@ -260,6 +261,23 @@ export class LearnedPage {
       form.payeeText = e.name;
     }
     this.ruleDraft.set(form);
+  }
+
+  /** "Criar regra" do pede regra: a regra nova já com a proposta (sentido, faixa de valor, categoria e nome). */
+  protected newRuleFromHint(e: PayeeEntry, hint: NonNullable<PayeeEntry['ruleHint']>): void {
+    this.newRule(e);
+    const form = this.ruleDraft();
+    if (!form) return;
+    const { amountMin: min, amountMax: max } = hint;
+    this.ruleDraft.set({
+      ...form,
+      direction: hint.direction ?? '',
+      ...(min != null && max != null
+        ? { amountOp: min === max ? 'eq' : 'between', amountA: formatMoneyRaw(min), amountB: formatMoneyRaw(max) }
+        : {}),
+      counterAccountId: hint.accountId ?? null,
+      title: hint.title ?? '',
+    });
   }
 
   protected save(e: PayeeEntry): void {

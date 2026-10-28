@@ -73,6 +73,11 @@ const HINT = {
   signal: 'MIXED_CATEGORIES' as const,
   text: '3 à mão em 2 categorias diferentes nos últimos 90 dias',
   signature: 'NEEDS_RULE:9:MIXED_CATEGORIES',
+  direction: 'OUT' as const,
+  amountMin: 18.5,
+  amountMax: 18.5,
+  accountId: 14,
+  title: null,
 };
 
 const PAYEES: PayeeEntry[] = [
@@ -178,7 +183,7 @@ describe('O que o Cofre aprendeu', () => {
     expect(item('Feira').textContent).not.toContain('Pede regra?');
   });
 
-  it('na linha aberta de quem pede regra, "Criar regra" abre o editor com o favorecido na condição', async () => {
+  it('na linha aberta de quem pede regra, "Criar regra" abre o editor com a regra proposta (favorecido, valor e categoria)', async () => {
     payees = PAYEES;
     await open();
     const opened = toggle('Feira');
@@ -188,7 +193,10 @@ describe('O que o Cofre aprendeu', () => {
     await harness.fixture.whenStable();
     harness.detectChanges();
 
-    expect(item('Feira').querySelector('.editor')).not.toBeNull();
+    const editor = item('Feira').querySelector('.editor')!;
+    expect(editor).not.toBeNull();
+    const values = [...editor.querySelectorAll<HTMLInputElement>('input')].map((i) => i.value);
+    expect(values).toContain('18,50');
   });
 
   it('sem nome em maiúsculas para padronizar, a faixa do Padronizar nomes não aparece', async () => {

@@ -60,7 +60,10 @@ A descrição do banco não entra na proposta: achar um trecho comum seria mais 
   regra… R" abrem o diálogo com a proposta.
 - **O que o Cofre aprendeu**: a etiqueta curta "Pede regra?" (tom de aviso, o motivo no `title`) na linha do
   favorecido, sem quebrar a linha no celular; na linha aberta, o motivo inteiro ("3 à mão em 2 categorias
-  diferentes nos últimos 90 dias"), com "Não sugerir".
+  diferentes nos últimos 90 dias"), com "Criar regra" e "Não sugerir". "Criar regra" abre o editor da página com a
+  mesma proposta (sentido, faixa de valor, categoria e nome); sem transação aberta na tela, ela é calculada com a
+  transação aberta mais recente do favorecido ou, sem aberta, a mais recente da janela (decidido com o usuário
+  depois de ver a primeira versão, que abria o editor só com o favorecido).
 - **Não** entra em "A fazer" nem na sidebar da transação.
 
 ## Alternativas consideradas
