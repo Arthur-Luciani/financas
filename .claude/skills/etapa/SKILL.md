@@ -132,8 +132,8 @@ Com tudo commitado e enviado a branch da etapa (`git push -u origin <branch>`; o
 1. Chame o subagente **`conferir-contrato`** (`.claude/agents/conferir-contrato.md`) passando o caminho do plano, o
    número k, a base (`entrega/<N>-<nome>`) e o **SHA completo** do `HEAD` (`git rev-parse HEAD`).
 2. Se o contrato tem `### Desenho`, chame também o `conferir-desenho` (`.claude/agents/conferir-desenho.md`) com a
-   prancheta, o viewport, os estados e os prints do `comprovar-pr`. Enquanto esse agente não existir (etapa 8 da
-   #299), etapa com `### Desenho` é **parada** (passo 8): não há quem confira o desenho.
+   prancheta, o viewport, os estados e os prints do `comprovar-pr`. Esse agente não existe (decidido na etapa 8 da
+   #299: a comparação automática não se paga), então etapa com `### Desenho` é **parada** (passo 8): não há quem confira o desenho.
 3. **Poste o texto do parecer no PR, sem editar** (passo 7); a última linha é o marcador que o `piloto.yml` lê.
 4. `reprovado` → corrija o código, rode de novo os testes, commit, push e chame o subagente de novo: o parecer vale
    para o SHA, e um push depois dele o invalida. Se o desvio é **do contrato** (pede o impossível ou se contradiz),
