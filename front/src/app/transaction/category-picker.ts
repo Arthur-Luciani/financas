@@ -28,6 +28,10 @@ interface Row {
   separator: boolean;
   /** a linha que as setas marcam e o ↵ escolhe */
   active: boolean;
+  /** o id da mãe, se a linha é uma mãe com subcategorias (→ e ← abrem e fecham) */
+  mother: number | null;
+  /** o id da mãe de quem a linha é filha ("Geral" inclusive) */
+  under: number | null;
   /** a conta que a linha escolhe; nula se ela abre, cria ou é título */
   accountId: number | null;
   run: () => void;
@@ -141,6 +145,8 @@ export class CategoryPicker {
       separator: false,
       active: false,
       accountId: null,
+      mother: null,
+      under: null,
       ...r,
     });
     const keyOf = new Map(this.shortcuts().map((s) => [s.node.account.id, s.key]));
@@ -218,6 +224,7 @@ export class CategoryPicker {
             hint: hasSubs && !isOpen ? (sub ? `› ${sub.name}` : `${n.children.length} sub`) : '',
             selected: inThis && !isOpen,
             accountId: hasSubs ? null : c.id,
+            mother: hasSubs ? c.id : null,
             run: () => (hasSubs ? this.toggle(c.id) : this.pick(c.id)),
           }),
         );
@@ -230,12 +237,21 @@ export class CategoryPicker {
               sub: true,
               selected: value === c.id,
               accountId: c.id,
+              under: c.id,
               run: () => this.pick(c.id),
             }),
           );
           for (const s of n.children) {
             rows.push(
-              row({ key: `s${s.id}`, label: s.name, sub: true, selected: value === s.id, accountId: s.id, run: () => this.pick(s.id) }),
+              row({
+                key: `s${s.id}`,
+                label: s.name,
+                sub: true,
+                selected: value === s.id,
+                accountId: s.id,
+                under: c.id,
+                run: () => this.pick(s.id),
+              }),
             );
           }
         }
@@ -306,6 +322,10 @@ export class CategoryPicker {
 
   protected toggle(id: number): void {
     this.active.set(0);
+    this.flip(id);
+  }
+
+  private flip(id: number): void {
     this.expanded.update((s) => {
       const next = new Set(s);
       if (next.has(id)) next.delete(id);
@@ -397,8 +417,10 @@ export class CategoryPicker {
       e.preventDefault();
       const last = this.rows().filter((r) => !r.heading).length - 1;
       this.active.update((i) => Math.max(0, Math.min(last, Math.min(i, last) + (e.key === 'ArrowDown' ? 1 : -1))));
-      this.emitActive();
-      setTimeout(() => this.list()?.nativeElement.querySelector<HTMLElement>('[data-active="true"]')?.scrollIntoView({ block: 'nearest' }));
+      this.showActive();
+    } else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !this.query() && this.walkTree(e.key === 'ArrowRight')) {
+      e.preventDefault();
+      this.showActive();
     } else if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
@@ -406,6 +428,39 @@ export class CategoryPicker {
       else if (this.inline()) this.search()?.nativeElement.blur();
       else this.close();
     }
+  }
+
+  /** Atualiza o alvo e leva a linha marcada para a tela. */
+  private showActive(): void {
+    this.emitActive();
+    setTimeout(() => this.list()?.nativeElement.querySelector<HTMLElement>('[data-active="true"]')?.scrollIntoView({ block: 'nearest' }));
+  }
+
+  /**
+   * → e ← na busca vazia: → abre a mãe marcada (já aberta, marca a primeira filha); ← fecha a mãe marcada ou, numa
+   * filha, volta a marcar a mãe e a fecha. Devolve se tomou a tecla; nas outras linhas ela segue o cursor do campo.
+   */
+  private walkTree(forward: boolean): boolean {
+    const choosable = this.rows().filter((r) => !r.heading);
+    const at = Math.min(this.active(), choosable.length - 1);
+    const row = choosable[at];
+    if (!row) return false;
+    if (forward) {
+      if (row.mother === null) return false;
+      if (row.chevron === '▸') this.flip(row.mother);
+      else this.active.set(at + 1);
+      return true;
+    }
+    if (row.under !== null) {
+      this.active.set(choosable.findIndex((r) => r.mother === row.under));
+      this.flip(row.under);
+      return true;
+    }
+    if (row.mother !== null && row.chevron === '▾') {
+      this.flip(row.mother);
+      return true;
+    }
+    return false;
   }
 
   protected startCreate(kind: 'cat' | 'sub'): void {
