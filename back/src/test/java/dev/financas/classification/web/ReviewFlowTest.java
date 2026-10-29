@@ -201,6 +201,20 @@ class ReviewFlowTest extends ClassificationFlowTest {
 	}
 
 	@Test
+	void theReviewRefusesARuleFromATransactionThatIsNotPending() {
+		long checking = checking("Safra");
+		long sport = category("Natação");
+		long tx = pix(checking, "-55.00", "2026-03-10", "Quadra Central").get("id").asLong();
+		review(tx, Map.of("scope", "ONLY_THIS", "accountId", sport)).ok();
+
+		var refused = review(tx, Map.of("scope", "RULE", "accountId", sport, "payeeOfTransaction", true,
+				"rule", Map.of("direction", "OUT")));
+
+		assertThat(refused.status()).isEqualTo(400);
+		assertThat(refused.body().get("message").asString()).isEqualTo("A regra da revisão parte de uma transação pendente");
+	}
+
+	@Test
 	void aPaymentIntermediaryIsRememberedLikeAnyPayee() {
 		long checking = checking("Inter");
 		long shopping = category("Compras");

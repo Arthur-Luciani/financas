@@ -235,6 +235,9 @@ public class ReviewUseCase {
 	public Recorded<Decision> decide(CorrectTransactionUseCase.Command command) {
 		long id = command.transactionId();
 		boolean byRule = command.scope() == CorrectTransactionUseCase.Scope.RULE;
+		if (byRule && !transactions.findExisting(id).isPending()) {
+			throw new IllegalArgumentException("A regra da revisão parte de uma transação pendente");
+		}
 		boolean always = byRule || command.scope() == CorrectTransactionUseCase.Scope.PAYEE;
 		Set<Long> pendingBefore = pendingIds();
 		Recorded<List<Long>> recorded = recorder.recorded(ChangeCause.REVIEW, () -> {
