@@ -144,14 +144,11 @@ public class CorrectTransactionUseCase {
 	}
 
 	/**
-	 * A decisão da revisão, num lote de revisão: só esta ou sempre para o favorecido; o nome digitado é
-	 * sempre desta transação (ADR-0033, item 2).
+	 * A decisão da revisão, num lote de revisão: só esta, sempre para o favorecido ou uma regra criada ali (o
+	 * diálogo de regra); o nome digitado é sempre desta transação (ADR-0033, item 2).
 	 */
 	@Transactional
 	public Recorded<Transaction> review(Command command) {
-		if (command.scope() == Scope.RULE) {
-			throw new IllegalArgumentException("A revisão decide só esta ou sempre para o favorecido");
-		}
 		return correct(command, ChangeCause.REVIEW, true);
 	}
 

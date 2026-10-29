@@ -278,6 +278,36 @@ describe('diálogo de regra (tela)', () => {
     expect(TestBed.inject(ToastStore).message()?.action?.label).toBe('Desfazer');
   });
 
+  it('aberto pela revisão, Salvar decide pela revisão (a transação e as que saem junto ficam revisadas)', async () => {
+    store.open(1, { accountId: MERCADO.id, review: true });
+    await render(300);
+
+    button('Criar regra').click();
+    const post = http.expectOne((r) => r.method === 'POST' && r.url === '/api/review/1');
+    expect(post.request.body).toMatchObject({ scope: 'RULE', accountId: MERCADO.id, payeeOfTransaction: true });
+    post.flush({ batchId: 8, leftTheQueue: [2] });
+    await render();
+
+    expect(store.request()).toBeNull();
+    expect(store.lastSaved).toEqual({ transactionId: 1, batchId: 8 });
+    expect(store.saved()).toBe(1);
+  });
+
+  it('aberto pela revisão, a regra que só dá nome (sem categoria) grava pela correção', async () => {
+    store.open(1, { review: true });
+    await render(300);
+    const name = el.querySelector<HTMLInputElement>('input[aria-label="Nome"]')!;
+    name.value = 'Mercado do mês';
+    name.dispatchEvent(new Event('input'));
+    await render(300);
+
+    button('Criar regra').click();
+
+    http.expectOne((r) => r.method === 'POST' && r.url === '/api/transactions/1/correction').flush({ batchId: 8 });
+    await render();
+    expect(store.saved()).toBe(1);
+  });
+
   it('Esc fecha sem salvar e devolve o foco a quem abriu', async () => {
     const origin = document.createElement('button');
     document.body.appendChild(origin);

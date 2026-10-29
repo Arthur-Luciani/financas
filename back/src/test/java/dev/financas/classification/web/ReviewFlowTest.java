@@ -188,17 +188,15 @@ class ReviewFlowTest extends ClassificationFlowTest {
 	}
 
 	@Test
-	void theReviewDecidesOnlyThisOrAlwaysForThePayee() {
+	void theReviewRefusesARuleThatDoesNotIncludeTheTransaction() {
 		long checking = checking("C6");
 		long sport = category("Esporte");
 		JsonNode tx = pix(checking, "-55.00", "2026-03-10", "Quadra Central");
 
 		var refused = review(tx.get("id").asLong(),
-				Map.of("scope", "RULE", "accountId", sport, "payeeOfTransaction", true, "rule", Map.of("direction", "OUT")));
+				Map.of("scope", "RULE", "accountId", sport, "payeeOfTransaction", true, "rule", Map.of("direction", "IN")));
 
 		assertThat(refused.status()).isEqualTo(400);
-		assertThat(refused.body().get("message").asString())
-			.isEqualTo("A revisão decide só esta ou sempre para o favorecido");
 		assertThat(pending(transaction(tx.get("id").asLong()))).isTrue();
 	}
 

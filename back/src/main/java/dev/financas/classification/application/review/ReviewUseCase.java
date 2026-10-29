@@ -38,7 +38,7 @@ import dev.financas.ledger.domain.transaction.Transaction;
 /**
  * A revisão (ADR-0002): a fila das transações pendentes de classificação, da mais antiga para a mais
  * nova, mês a mês; as revisadas do mês, pela marca de revisão (ADR-0033, item 4); e a decisão sobre uma
- * delas, só esta ou "Sempre para" o favorecido, num lote de revisão que marca a escolhida e as que saem
+ * delas, só esta, "Sempre para" o favorecido ou uma regra criada ali, num lote de revisão que marca a escolhida e as que saem
  * junto; e a mudança de uma revisada na própria revisão (ADR-0033, item 5).
  */
 @Component
@@ -234,7 +234,8 @@ public class ReviewUseCase {
 	@Transactional
 	public Recorded<Decision> decide(CorrectTransactionUseCase.Command command) {
 		long id = command.transactionId();
-		boolean always = command.scope() == CorrectTransactionUseCase.Scope.PAYEE;
+		boolean byRule = command.scope() == CorrectTransactionUseCase.Scope.RULE;
+		boolean always = byRule || command.scope() == CorrectTransactionUseCase.Scope.PAYEE;
 		Set<Long> pendingBefore = pendingIds();
 		Recorded<List<Long>> recorded = recorder.recorded(ChangeCause.REVIEW, () -> {
 			correct.review(command);
@@ -247,7 +248,7 @@ public class ReviewUseCase {
 				.sorted()
 				.toList();
 			if (!pendingAfter.contains(id)) {
-				ReviewMark chosen = ReviewMark.chosen(id, always);
+				ReviewMark chosen = byRule ? ReviewMark.chosenByRule(id) : ReviewMark.chosen(id, always);
 				marks.save(chosen);
 				left.forEach(other -> marks.save(chosen.along(other)));
 			}
