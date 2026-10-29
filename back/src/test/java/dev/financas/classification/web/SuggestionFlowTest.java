@@ -126,6 +126,56 @@ class SuggestionFlowTest extends ClassificationFlowTest {
 			.noneMatch(s -> s.get("second").get("id").asLong() == loneIn.get("id").asLong());
 	}
 
+	@Test
+	void theRepeatedSuggestionWritesTheNameTheWayTheScreenShowsIt() {
+		long checking = checking("Display Bank 1");
+		long market = category("Mercado Display");
+		JsonNode one = pix(checking, "-40.00", "2026-08-02", "CAFETERIA GRAO DOURADO");
+		JsonNode two = pix(checking, "-60.00", "2026-08-09", "CAFETERIA GRAO DOURADO");
+		JsonNode three = pix(checking, "-30.00", "2026-08-16", "CAFETERIA GRAO DOURADO");
+		correct(one.get("id").asLong(), Map.of("accountId", market)).ok();
+		correct(two.get("id").asLong(), Map.of("accountId", market)).ok();
+
+		JsonNode suggestion = list(api().get("/api/rules/suggestions?transactionId={id}", three.get("id").asLong()).ok())
+			.getFirst();
+
+		assertThat(suggestion.get("text").asString()).isEqualTo(
+				"Você pôs 2 de Cafeteria Grao Dourado em Mercado Display à mão. Sempre que for Cafeteria Grao Dourado, Mercado Display?");
+	}
+
+	@Test
+	void theRepeatedSuggestionUsesTheNicknameWhenThePayeeHasOne() {
+		long checking = checking("Display Bank 2");
+		long market = category("Mercado Apelido");
+		JsonNode one = pix(checking, "-40.00", "2026-08-02", "EMPORIO DO ZE LTDA");
+		JsonNode two = pix(checking, "-60.00", "2026-08-09", "EMPORIO DO ZE LTDA");
+		JsonNode three = pix(checking, "-30.00", "2026-08-16", "EMPORIO DO ZE LTDA");
+		long payee = api().post(Map.of("transactionId", one.get("id").asLong()), "/api/payees").ok().get("payee").get("id").asLong();
+		correct(one.get("id").asLong(), Map.of("accountId", market)).ok();
+		correct(two.get("id").asLong(), Map.of("accountId", market)).ok();
+		api().put(new java.util.HashMap<>(Map.of("nickname", "Zé do Empório")), "/api/payees/{id}", payee).ok();
+
+		JsonNode suggestion = list(api().get("/api/rules/suggestions?transactionId={id}", three.get("id").asLong()).ok())
+			.getFirst();
+
+		assertThat(suggestion.get("text").asString()).contains("Zé do Empório").doesNotContain("EMPORIO");
+	}
+
+	@Test
+	void theSimilarNameSuggestionWritesBothNamesTheWayTheScreenShowsThem() {
+		long checking = checking("Display Bank 3");
+		long food = category("Restaurante Display");
+		JsonNode known = pix(checking, "-40.00", "2026-08-02", "AURORA VILA NOVA");
+		correct(known.get("id").asLong(), Map.of("accountId", food, "scope", "PAYEE")).ok();
+		JsonNode similar = pix(checking, "-30.00", "2026-08-16", "AURORA VILA VELHA");
+
+		JsonNode suggestion = list(api().get("/api/rules/suggestions?transactionId={id}", similar.get("id").asLong()).ok())
+			.getFirst();
+
+		assertThat(suggestion.get("kind").asString()).isEqualTo("SIMILAR");
+		assertThat(suggestion.get("text").asString()).startsWith("Aurora Vila Velha parece Aurora Vila Nova. Tudo cujo nome começa com AURORA VILA ");
+	}
+
 	/** O dia do relógio do app (o do sistema, como o ClockConfig). */
 	private static java.time.LocalDate today() {
 		return java.time.LocalDate.now(java.time.ZoneId.systemDefault());
@@ -164,6 +214,18 @@ class SuggestionFlowTest extends ClassificationFlowTest {
 		JsonNode accepted = api().post(command, "/api/transactions/{id}/correction", open.get("id").asLong()).ok();
 
 		assertThat(counterAccount(accepted.get("transaction"))).isEqualTo(accounts[0]);
+	}
+
+	@Test
+	void theNeedsRuleSuggestionWritesTheNameTheWayTheScreenShowsIt() {
+		long checking = checking("Needs Rule Bank 10");
+		manualInThreeCategories(checking, "QUITANDA DO BAIRRO");
+		JsonNode open = pix(checking, "-10.00", today().toString(), "QUITANDA DO BAIRRO");
+
+		JsonNode suggestion = list(api().get("/api/rules/suggestions?transactionId={id}", open.get("id").asLong()).ok())
+			.getFirst();
+
+		assertThat(suggestion.get("text").asString()).startsWith("Quitanda do Bairro: 3 à mão em 3 categorias");
 	}
 
 	@Test

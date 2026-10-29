@@ -15,6 +15,8 @@ import dev.financas.classification.application.correction.CorrectTransactionUseC
 import dev.financas.classification.application.correction.CorrectTransactionUseCase.RuleDraft;
 import dev.financas.classification.application.correction.CorrectTransactionUseCase.Scope;
 import dev.financas.classification.domain.classifier.Classifier;
+import dev.financas.classification.domain.payee.DisplayNames;
+import dev.financas.classification.domain.payee.Payee;
 import dev.financas.classification.domain.rule.Direction;
 import dev.financas.classification.domain.suggestion.JoinSuggestions;
 import dev.financas.classification.domain.suggestion.RuleHints;
@@ -70,7 +72,7 @@ public class SuggestionsUseCase {
 			.stream()
 			.map(s -> {
 				Command command = commandFor(tx, s.proposal(), s.adopt());
-				return new RuleSuggestion(s.signature(), s.kind(), text(s, classifier), command,
+				return new RuleSuggestion(s.signature(), s.kind(), text(tx, s, classifier), command,
 						// a prévia da correção pede uma conta; sem ela (o "pede regra"), o diálogo mostra a prévia
 						command.accountId() == null ? 0 : correct.preview(command).changes().size());
 			})
@@ -115,16 +117,33 @@ public class SuggestionsUseCase {
 		};
 	}
 
-	private static String text(RuleSuggestions.Suggestion s, Classifier classifier) {
+	/**
+	 * O nome que a tela mostra para a contraparte: o apelido do favorecido ou, sem ele, o nome do banco em
+	 * caixa normal (ADR-0030), o mesmo do cabeçalho.
+	 */
+	private static String shownName(Transaction tx, RuleSuggestions.Suggestion s, Classifier classifier) {
+		return classifier.payeeOf(tx).map(Payee::nickname).orElseGet(() -> DisplayNames.of(s.name()));
+	}
+
+	/** O favorecido parecido como a tela o mostra: o apelido como foi digitado; sem ele, o nome do banco em caixa normal. */
+	private static String similarName(Classifier classifier, Long payeeId) {
+		return classifier.payees()
+			.byId(payeeId)
+			.map(p -> p.nickname() != null ? p.nickname() : DisplayNames.of(p.label()))
+			.orElseGet(() -> Labels.payee(classifier, payeeId));
+	}
+
+	private static String text(Transaction tx, RuleSuggestions.Suggestion s, Classifier classifier) {
 		String account = Labels.account(classifier, s.proposal().accountId());
+		String name = shownName(tx, s, classifier);
 		return switch (s.kind()) {
-			case NEEDS_RULE -> s.name() + ": " + reason(s.hint()) + ". Definir uma regra?";
+			case NEEDS_RULE -> name + ": " + reason(s.hint()) + ". Definir uma regra?";
 			case REPEATED -> s.proposal().isPayeeDefault()
-					? "Você pôs " + s.sameCount() + " de " + s.name() + " em " + account + " à mão. Sempre que for "
-							+ s.name() + ", " + account + "?"
+					? "Você pôs " + s.sameCount() + " de " + name + " em " + account + " à mão. Sempre que for "
+							+ name + ", " + account + "?"
 					: "Você pôs " + s.sameCount() + " de " + Labels.money(s.proposal().amountMin()) + " para "
-							+ s.name() + " em " + account + " à mão. Criar a regra?";
-			case SIMILAR -> s.name() + " parece " + Labels.payee(classifier, s.payeeId())
+							+ name + " em " + account + " à mão. Criar a regra?";
+			case SIMILAR -> name + " parece " + similarName(classifier, s.payeeId())
 					+ ". Tudo cujo nome começa com " + s.proposal().counterpartyText() + " em " + account + "?";
 		};
 	}
