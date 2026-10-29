@@ -220,7 +220,7 @@ só com "aplicar também", o que sai, o que fica escondido por outra regra, as m
 "aplicar também" (`adopt`) leva junto as já classificadas escolhidas. **Sugestões** (`domain.suggestion`): regras pela correção repetida ou
 pelo nome parecido, e, depois dessas, o favorecido que **pede regra** (`RuleHints`, ADR-0039: nos últimos 90 dias, 3 ou
 mais à mão e categorias diferentes, mesmo valor repetido ou trocas da categoria da regra; a regra vem proposta pelos
-grupos por conta, e o motivo também sai em `ruleHint` na lista de favorecidos), e junções (valores opostos, datas próximas, contraparte que é você). "Não sugerir"
+grupos por conta, e o motivo também sai em `ruleHint` na lista de favorecidos, com a mesma proposta, calculada com a transação aberta mais recente do favorecido ou, sem aberta, a mais recente da janela), e junções (valores opostos, datas próximas, contraparte que é você). "Não sugerir"
 fica guardado pela assinatura, fora do histórico.
 
 ---

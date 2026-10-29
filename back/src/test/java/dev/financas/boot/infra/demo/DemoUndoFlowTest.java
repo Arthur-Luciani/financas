@@ -18,9 +18,10 @@ class DemoUndoFlowTest extends DemoFlowBase {
 		int rules = list(get("/api/rules")).size();
 		int accounts = list(get("/api/accounts")).size();
 		long demo = batchOf("DEMO").get("id").asLong();
-		// as idas à padaria trocadas à mão mexem no que o lote classificou: desfazem-se antes, as mais novas primeiro
+		// as idas à padaria e à cafeteria trocadas à mão mexem no que o lote classificou: desfazem-se antes, as mais novas primeiro
 		list(get("/api/history?limit=200").get("batches")).stream()
-			.filter(batch -> batch.get("summary").asString().startsWith("Correção: Padaria"))
+			.filter(batch -> batch.get("summary").asString().startsWith("Correção: Padaria")
+					|| batch.get("summary").asString().startsWith("Correção: Cafeteria"))
 			.forEach(batch -> post("/api/history/{id}/undo", batch.get("id").asLong()));
 
 		long undo = post("/api/history/{id}/undo", demo).get("batchId").asLong();
@@ -37,6 +38,7 @@ class DemoUndoFlowTest extends DemoFlowBase {
 
 		assertThat(list(get("/api/rules"))).hasSize(rules);
 		assertThat(list(get("/api/accounts"))).hasSize(accounts);
-		assertThat(queue("2026-10")).hasSize(before);
+		// as 3 idas à cafeteria que a demonstração classificou à mão voltaram para a fila e não foram refeitas
+		assertThat(queue("2026-10")).hasSize(before + 3);
 	}
 }

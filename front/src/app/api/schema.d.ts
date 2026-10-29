@@ -1480,6 +1480,11 @@ export interface components {
             signal: "MIXED_CATEGORIES" | "REPEATED_AMOUNT" | "OVERRIDDEN";
             text: string;
             signature: string;
+            direction: ("IN" | "OUT") | null;
+            amountMin: number | null;
+            amountMax: number | null;
+            accountId: number | null;
+            title: string | null;
         };
         "dev.financas.classification.web.payee.PayeeController.PayeeEntry": {
             id: number | null;

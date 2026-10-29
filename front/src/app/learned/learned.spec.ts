@@ -120,10 +120,15 @@ describe('as etiquetas da linha', () => {
     const hint = {
       signal: 'MIXED_CATEGORIES' as const,
       text: '3 à mão em 2 categorias diferentes nos últimos 90 dias',
+      direction: null,
+      amountMin: null,
+      amountMax: null,
+      accountId: null,
+      title: null,
       signature: 'NEEDS_RULE:7:MIXED_CATEGORIES',
     };
     const e = payee({ name: 'Aurora', ruleHint: hint });
-    expect(labels(e)).toEqual(['Pede regra?']);
+    expect(labels(e)).toEqual(['Regra sugerida']);
     expect(payeeTags(e, [], TODAY)[0].title).toBe(hint.text);
     expect(labels(payee({ name: 'Aurora' }))).toEqual([]);
   });

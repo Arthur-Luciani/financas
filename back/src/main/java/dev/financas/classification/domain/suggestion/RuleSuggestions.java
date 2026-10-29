@@ -140,7 +140,19 @@ public final class RuleSuggestions {
 		if (hint.isEmpty()) {
 			return Optional.empty();
 		}
-		BigDecimal value = fact.amount().abs();
+		Proposal proposal = proposalFor(identity, fact.amount().abs(), all, classifier, today);
+		return Optional.of(new Suggestion(hint.get().signature(), Kind.NEEDS_RULE, proposal, List.of(),
+				hint.get().count(), payee.map(Payee::id).orElse(null), fact.counterparty().name().strip(),
+				hint.get()));
+	}
+
+	/**
+	 * A regra proposta para o favorecido {@code identity} a partir do valor {@code value} de uma transação dele
+	 * (ADR-0039, item 3): o valor na faixa de um grupo só dá faixa → a conta do grupo, com o nome mais usado; senão, o
+	 * próprio valor, sem conta nem nome.
+	 */
+	public static Proposal proposalFor(String identity, BigDecimal value, Collection<Transaction> all,
+			Classifier classifier, LocalDate today) {
 		Map<Long, List<Transaction>> groups = RuleHints.inWindow(all, today)
 			.filter(other -> identity.equals(classifier.identityOf(other)) && accountOf(other) != null)
 			.collect(Collectors.groupingBy(RuleSuggestions::accountOf));
@@ -151,18 +163,12 @@ public final class RuleSuggestions {
 				return value.compareTo(Collections.min(values)) >= 0 && value.compareTo(Collections.max(values)) <= 0;
 			})
 			.toList();
-		Proposal proposal;
 		if (holding.size() == 1) {
 			List<BigDecimal> values = holding.getFirst().getValue().stream().map(RuleHints::value).toList();
-			proposal = new Proposal(true, null, null, Money.of(Collections.min(values)), Money.of(Collections.max(values)),
+			return new Proposal(true, null, null, Money.of(Collections.min(values)), Money.of(Collections.max(values)),
 					mostFrequentTitle(holding.getFirst().getValue()), holding.getFirst().getKey());
 		}
-		else {
-			proposal = new Proposal(true, null, null, value, value, null, null);
-		}
-		return Optional.of(new Suggestion(hint.get().signature(), Kind.NEEDS_RULE, proposal, List.of(),
-				hint.get().count(), payee.map(Payee::id).orElse(null), fact.counterparty().name().strip(),
-				hint.get()));
+		return new Proposal(true, null, null, value, value, null, null);
 	}
 
 	private static Optional<Suggestion> repeated(Transaction tx, Entry fact, String key, Collection<Transaction> all,

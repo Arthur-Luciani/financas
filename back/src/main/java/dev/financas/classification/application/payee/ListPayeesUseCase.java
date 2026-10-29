@@ -25,7 +25,9 @@ import dev.financas.classification.domain.payee.Payee;
 import dev.financas.classification.domain.payee.PayeeIdentifier;
 import dev.financas.classification.domain.rule.PayeeRules;
 import dev.financas.classification.domain.rule.Rule;
+import dev.financas.classification.domain.rule.Direction;
 import dev.financas.classification.domain.suggestion.RuleHints;
+import dev.financas.classification.domain.suggestion.RuleSuggestions;
 import dev.financas.ledger.application.transaction.TransactionRepository;
 import dev.financas.ledger.domain.Money;
 import dev.financas.ledger.domain.transaction.ReportedCounterparty;
@@ -73,12 +75,40 @@ public class ListPayeesUseCase {
 			Instant updatedAt, RuleHint ruleHint) {
 	}
 
-	/** O motivo de pedir regra: o sinal, a frase inteira e a assinatura de "Não sugerir". */
-	public record RuleHint(RuleHints.Signal signal, String text, String signature) {
+	/**
+	 * O motivo de pedir regra: o sinal, a frase inteira, a assinatura de "Não sugerir" e a regra proposta (ADR-0039,
+	 * item 3), calculada com a transação aberta mais recente dele (ou, sem aberta, a mais recente da janela).
+	 *
+	 * @param direction o sentido da transação usada na proposta
+	 * @param amountMin a faixa de valor da regra proposta
+	 * @param accountId a categoria do grupo, se o valor cai na faixa de um só
+	 * @param title     o nome mais usado no grupo
+	 */
+	public record RuleHint(RuleHints.Signal signal, String text, String signature, @Nullable Direction direction,
+			@Nullable BigDecimal amountMin, @Nullable BigDecimal amountMax, @Nullable Long accountId,
+			@Nullable String title) {
 	}
 
 	/** Juntar com outro: o favorecido ({@code payeeId}) ou o nome sem cadastro ({@code name}). */
 	public record MergeSuggestion(@Nullable Long payeeId, String name) {
+	}
+
+	private RuleHint ruleHint(RuleHints.Hint hint, String identity, List<Transaction> own, List<Transaction> all,
+			Classifier classifier) {
+		Comparator<Transaction> latest = Comparator.comparing(Transaction::date).thenComparing(Transaction::id);
+		Optional<Transaction> sample = own.stream()
+			.filter(Transaction::isPending)
+			.max(latest)
+			.or(() -> own.stream().filter(tx -> Classifier.theFact(tx).isPresent()).max(latest));
+		if (sample.isEmpty()) {
+			return new RuleHint(hint.signal(), SuggestionsUseCase.reason(hint), hint.signature(), null, null, null, null,
+					null);
+		}
+		dev.financas.ledger.domain.transaction.Entry fact = Classifier.theFact(sample.get()).orElseThrow();
+		RuleSuggestions.Proposal proposal = RuleSuggestions.proposalFor(identity, fact.amount().abs(), all, classifier,
+				LocalDate.now(clock));
+		return new RuleHint(hint.signal(), SuggestionsUseCase.reason(hint), hint.signature(), Direction.of(fact),
+				proposal.amountMin(), proposal.amountMax(), proposal.accountId(), proposal.title());
 	}
 
 	public List<Entry> execute() {
@@ -117,10 +147,10 @@ public class ListPayeesUseCase {
 				dismissals.findAll(DismissalRepository.Kind.RULE));
 		List<Entry> entries = new ArrayList<>();
 		for (Draft draft : drafts) {
-			RuleHint ruleHint = Optional.ofNullable(hints.get(draft.identity()))
-				.map(h -> new RuleHint(h.signal(), SuggestionsUseCase.reason(h), h.signature()))
-				.orElse(null);
 			List<Transaction> own = byIdentity.getOrDefault(draft.identity(), List.of());
+			RuleHint ruleHint = Optional.ofNullable(hints.get(draft.identity()))
+				.map(h -> ruleHint(h, draft.identity(), own, all, classifier))
+				.orElse(null);
 			List<MergeSuggestion> suggestions = new ArrayList<>();
 			for (Draft other : drafts) {
 				// o próprio rascunho fica de fora da comparação

@@ -4610,9 +4610,46 @@
           },
           "signature" : {
             "type" : "string"
+          },
+          "direction" : {
+            "oneOf" : [ {
+              "type" : "string",
+              "enum" : [ "IN", "OUT" ]
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "amountMin" : {
+            "oneOf" : [ {
+              "type" : "number"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "amountMax" : {
+            "oneOf" : [ {
+              "type" : "number"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "accountId" : {
+            "oneOf" : [ {
+              "type" : "integer",
+              "format" : "int64"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "title" : {
+            "oneOf" : [ {
+              "type" : "string"
+            }, {
+              "type" : "null"
+            } ]
           }
         },
-        "required" : [ "signal", "signature", "text" ]
+        "required" : [ "accountId", "amountMax", "amountMin", "direction", "signal", "signature", "text", "title" ]
       },
       "dev.financas.classification.web.payee.PayeeController.PayeeEntry" : {
         "type" : "object",

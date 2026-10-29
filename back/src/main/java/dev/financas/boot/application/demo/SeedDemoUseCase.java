@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
@@ -113,7 +114,11 @@ public class SeedDemoUseCase {
 			edit.execute(queue.get(0).id(), null, "Dividido com a Bia", true);
 			edit.execute(queue.get(1).id(), "Compra do mês", null, null);
 		}
-		bakeryByHand(life);
+		long snacks = createAccount.execute(category("Lanches")).value().id();
+		long coffee = createAccount.execute(category("Café")).value().id();
+		long sweets = createAccount.execute(category("Doces")).value().id();
+		bakeryByHand(life, snacks, coffee);
+		cafeteriaByHand(life, snacks, coffee, sweets);
 	}
 
 	/**
@@ -121,9 +126,7 @@ public class SeedDemoUseCase {
 	 * criou (desfazer o lote confere que nenhuma categoria dele foi usada depois). É o que faz a padaria "pedir
 	 * regra" em O que o Cofre aprendeu e na revisão (ADR-0039).
 	 */
-	private void bakeryByHand(DemoLife life) {
-		long snacks = createAccount.execute(category("Lanches")).value().id();
-		long coffee = createAccount.execute(category("Café")).value().id();
+	private void bakeryByHand(DemoLife life, long snacks, long coffee) {
 		LocalDate today = life.today();
 		List<Transaction> visits = search
 			.search(today.minusDays(60), today, TransactionFilter.query(DemoCatalog.BAKERY))
@@ -134,6 +137,26 @@ public class SeedDemoUseCase {
 			.toList();
 		long[] targets = { snacks, snacks, coffee };
 		for (int i = 0; i < targets.length && i < visits.size(); i++) {
+			correct.correct(new CorrectTransactionUseCase.Command(visits.get(i).id(),
+					CorrectTransactionUseCase.Scope.ONLY_THIS, targets[i], null, null, null, null, null, null));
+		}
+	}
+
+	/**
+	 * As três idas mais antigas à cafeteria (a mais nova fica em "A classificar") trocadas à mão, cada uma para uma
+	 * categoria (duas na mesma fariam a "correção repetida" passar na frente): a Revisão mostra "pede regra" com a regra proposta para a que ficou na fila (ADR-0039, item 3).
+	 */
+	private void cafeteriaByHand(DemoLife life, long snacks, long coffee, long sweets) {
+		LocalDate today = life.today();
+		List<Transaction> visits = search
+			.search(today.minusDays(60), today, TransactionFilter.query(DemoCatalog.bankName(DemoCatalog.CAFETERIA)))
+			.search()
+			.transactions()
+			.stream()
+			.sorted(Comparator.comparing(Transaction::date))
+			.toList();
+		long[] targets = { snacks, coffee, sweets };
+		for (int i = 0; i < targets.length && i < visits.size() - 1; i++) {
 			correct.correct(new CorrectTransactionUseCase.Command(visits.get(i).id(),
 					CorrectTransactionUseCase.Scope.ONLY_THIS, targets[i], null, null, null, null, null, null));
 		}

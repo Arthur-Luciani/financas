@@ -9,6 +9,7 @@ import { PayeeEntry, PayeeIdentifier, RuleEntry, StandardizeProposal } from '../
 import { UndoService } from '../history/undo';
 import { OverviewStore } from '../overview/overview-store';
 import { PayeeOption, RuleSaved, payeeOptionsOf } from '../rule/rule-editor';
+import { formatMoneyRaw } from '../shared/format';
 import { RuleForm, emptyForm, stampText } from '../rule/rule-form';
 import { RuleList } from '../rule/rule-list';
 import { maskAmounts } from '../shared/format';
@@ -246,14 +247,37 @@ export class LearnedPage {
     return d.nickname.trim() !== (e.nickname ?? '');
   }
 
-  /** Uma regra nova, já com o favorecido na condição (ou, nas gerais, sem). */
+  /**
+   * Uma regra nova, já com o favorecido na condição (ou, nas gerais, sem). O nome sem cadastro entra como "nome
+   * informado é" ele, porque a regra não cria o favorecido.
+   */
   protected newRule(e: PayeeEntry | null): void {
     const form = emptyForm();
     if (e?.id != null) {
       form.payeeOp = 'payee';
       form.payeeId = e.id;
+    } else if (e) {
+      form.payeeOp = 'IS';
+      form.payeeText = e.name;
     }
     this.ruleDraft.set(form);
+  }
+
+  /** "Criar regra" do pede regra: a regra nova já com a proposta (sentido, faixa de valor, categoria e nome). */
+  protected newRuleFromHint(e: PayeeEntry, hint: NonNullable<PayeeEntry['ruleHint']>): void {
+    this.newRule(e);
+    const form = this.ruleDraft();
+    if (!form) return;
+    const { amountMin: min, amountMax: max } = hint;
+    this.ruleDraft.set({
+      ...form,
+      direction: hint.direction ?? '',
+      ...(min != null && max != null
+        ? { amountOp: min === max ? 'eq' : 'between', amountA: formatMoneyRaw(min), amountB: formatMoneyRaw(max) }
+        : {}),
+      counterAccountId: hint.accountId ?? null,
+      title: hint.title ?? '',
+    });
   }
 
   protected save(e: PayeeEntry): void {

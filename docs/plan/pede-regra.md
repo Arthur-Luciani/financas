@@ -148,14 +148,14 @@ em `RuleSuggestions` com a proposta do ADR-0039, item 3, o `Clock` no `Suggestio
 **Revisar:** não — o usuário vê a tela pelos prints no PR final; o PR da etapa leva os prints também.
 
 ### Objetivo
-Em O que o Cofre aprendeu, a linha do favorecido que pede regra mostra a etiqueta "Pede regra?", e a linha aberta,
+Em O que o Cofre aprendeu, a linha do favorecido que pede regra mostra a etiqueta "Regra sugerida", e a linha aberta,
 o motivo com "Não sugerir". Na revisão, o cartão de sugestão mostra o "pede regra", e "Criar regra" e
 "Definir uma regra… R" abrem o diálogo com a regra proposta.
 
 ### Onde mexe
 `front/src/app/`:
 
-- `learned/learned.ts` (`payeeTags`): a etiqueta `{ label: 'Pede regra?', tone: 'warn', title: <motivo> }` quando
+- `learned/learned.ts` (`payeeTags`): a etiqueta `{ label: 'Regra sugerida', tone: 'warn', title: <motivo> }` quando
   `e.ruleHint` não é nulo; `learned.spec.ts`.
 - `learned/learned-page.html` e `learned-page.ts`: na linha aberta, perto de "Como aparece no banco", um aviso com o
   motivo (`alert alert-warn`, como o de juntar) e "Não sugerir" (`api.dismissRuleSuggestion(signature)`, e a lista
@@ -174,7 +174,7 @@ o motivo com "Não sugerir". Na revisão, o cartão de sugestão mostra o "pede 
 Não mexe: o back fora da demonstração, o contrato, o cartão de sugestão (o texto vem do back), "A fazer".
 
 ### Comportamentos
-- `learned.spec.ts`: com `ruleHint`, a etiqueta "Pede regra?" com o motivo no `title`; sem, nenhuma.
+- `learned.spec.ts`: com `ruleHint`, a etiqueta "Regra sugerida" com o motivo no `title`; sem, nenhuma.
 - `learned-page.spec.ts`: a linha aberta mostra o motivo; "Não sugerir" manda a assinatura e a etiqueta some.
 - `review-page.spec.ts`: com uma sugestão `NEEDS_RULE`, o cartão mostra o texto; "Criar regra" e R abrem o diálogo
   com a proposta (favorecido desta, valor, conta quando há); sem sugestão, R abre como hoje.
@@ -205,15 +205,26 @@ Não mexe: o back fora da demonstração, o contrato, o cartão de sugestão (o 
 
 ### Handoff
 
-**Feito:** `payeeTags` com a etiqueta "Pede regra?" (motivo no `title`); aviso com o motivo e "Não sugerir" na linha
+**Feito:** `payeeTags` com a etiqueta "Regra sugerida" (motivo no `title`); aviso com o motivo e "Não sugerir" na linha
 aberta de O que o Cofre aprendeu (`dismissHint`, a lista recarrega); R na revisão abre o diálogo com a proposta do
 cartão (conta nula quando não há); a sidebar da transação filtra `NEEDS_RULE`. O `seedOf` e o diálogo já abriam certo
 sem conta: nada mudou neles. A demonstração (carga evolutiva, liberada pelo usuário na issue): o `SeedDemoUseCase`
 cria as categorias "Lanches" e "Café" fora do lote `DEMO` e troca à mão 3 idas à padaria (últimas 60 dias) para elas,
 então a Padaria Trigo Bom pede regra (sinal de categorias diferentes); `DemoFlowTest` confere o `ruleHint`.
+Como a padaria não tem visita na fila (o favorecido cadastrado classifica todas), a revisão não a mostrava, e os
+prints da primeira rodada só tinham O que o Cofre aprendeu. A demonstração ganhou a "Cafeteria Grão Dourado", sem
+cadastro: 3 idas à mão em 3 categorias ("Lanches", "Café", "Doces") e a 4ª, de 18,50 como a de "Doces", na fila. A
+revisão mostra o cartão "pede regra" e R abre o diálogo com favorecido desta, saída, valor 18,50 → Doces. Jornada nova
+em `tools/e2e/revisar.e2e.mjs`; `DemoFlowTest` confere a sugestão `NEEDS_RULE` e a proposta.
+Em O que o Cofre aprendeu, o aviso da linha aberta ganhou "Criar regra", que abre o editor da página com a mesma
+proposta (o usuário pediu ao ver os prints): o `ruleHint` de `GET /api/payees` carrega `direction`, `amountMin`,
+`amountMax`, `accountId` e `title`, calculados por `RuleSuggestions.proposalFor` com a transação aberta mais recente
+do favorecido (ou, sem aberta, a mais recente da janela); contrato e `schema.d.ts` regenerados, ADR-0039 item 4.
 
 **Pegadinhas:** reclassificar à mão o que o lote `DEMO` classificou faz o desfazer do lote recusar (`UNDO_CONFLICT`);
 o `DemoUndoFlowTest` desfaz antes as 3 correções da padaria. A demonstração não pode usar repositório (ArchUnit): a
-busca dessas idas passa por `SearchTransactionsUseCase`.
+busca dessas idas passa por `SearchTransactionsUseCase`. Se duas das escolhas à mão vão para a mesma categoria, a
+correção repetida (`REPEATED`) passa na frente do "pede regra" no cartão (ADR-0039, ordem do item 3): por isso as 3 da
+cafeteria vão para 3 categorias (a ordem pode esconder o sinal justo no caso mais comum) → #368.
 
-**Pendências:** os prints no PR (desktop e celular) → resolvida aqui; nenhuma outra.
+**Pendências:** os prints no PR (desktop e celular) → resolvida aqui; a correção repetida esconde o "pede regra" no cartão → #368; o texto do cartão usa o nome do banco em maiúsculas → #369.
