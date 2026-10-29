@@ -469,12 +469,17 @@ export class ReviewPage {
     }
   }
 
-  /** R: o diálogo de regra desta transação, com o favorecido, o valor e o meio dela; o foco volta ao botão. */
+  /**
+   * R: o diálogo de regra desta transação; abre com a proposta do cartão, quando há, e senão com o favorecido, o
+   * valor e o meio dela. O foco volta ao botão.
+   */
   protected defineRule(): void {
     const item = this.current();
     if (item) {
+      const s = this.suggestion();
       this.ruleDialog.open(item.transaction.id, {
-        accountId: this.guesses()[0]?.accountId ?? null,
+        suggestion: s,
+        accountId: s ? (s.command.accountId ?? null) : (this.guesses()[0]?.accountId ?? null),
         origin: document.querySelector<HTMLElement>('.define-rule'),
       });
     }

@@ -73,5 +73,6 @@ export function payeeTags(e: PayeeEntry, rules: RuleEntry[], today: Date): Payee
     tags.push({ label: 'Sem uso', tone: 'warn', title: 'Alguma regra dele não foi seguida nos últimos meses' });
   }
   if (e.mergeSuggestions.length > 0) tags.push({ label: 'Juntar?', tone: 'warn' });
+  if (e.ruleHint) tags.push({ label: 'Regra sugerida', tone: 'warn', title: e.ruleHint.text });
   return tags;
 }

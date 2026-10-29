@@ -234,3 +234,46 @@ jornada('definir uma regra com R na revisão: o diálogo grava uma correção s�
   await page.waitForResponse((r) => r.url().includes('/undo'));
   assert.ok((await api(`/transactions/${alvo}`)).pending, 'o desfazer devolve à fila');
 });
+
+// "Pede regra" (ADR-0039): a cafeteria da demonstração teve 3 idas trocadas à mão para 3 categorias, e a quarta está
+// na fila. O cartão diz o motivo e R abre o diálogo com a regra proposta (valor igual ao dela → a categoria do grupo).
+jornada('a cafeteria pede regra: o cartão mostra o motivo e R abre o diálogo com a regra proposta', async ({ page }) => {
+  const alvo = (await api('/review')).pending.find((i) => /GRAO DOURADO/.test(JSON.stringify(i.transaction)));
+  assert.ok(alvo, 'a demonstração deixa uma ida à cafeteria na fila');
+  const periodo = alvo.transaction.date.slice(0, 7);
+  const sugestao = (await api(`/rules/suggestions?transactionId=${alvo.transaction.id}`)).find((s) => s.kind === 'NEEDS_RULE');
+  assert.ok(sugestao, 'a API devolve a sugestão "pede regra"');
+
+  await abrir(page, `/revisar/${periodo}`);
+  await page.locator('.pending-desc', { hasText: /cafeteria/i }).first().click();
+  const cartao = page.locator('.suggestion');
+  await cartao.waitFor();
+  assert.match(texto(await cartao.locator('.suggestion-text').innerText()), /3 à mão em 3 categorias diferentes/);
+
+  await page.locator('.define-rule').click();
+  const dialogo = page.getByRole('dialog');
+  await dialogo.getByText(/de R\$ 18,50 e saída/).waitFor();
+  assert.match(texto(await dialogo.innerText()), /de R\$ 18,50 e saída/, 'o diálogo abre com o valor da proposta');
+  assert.equal(await dialogo.locator('.cond', { hasText: 'Valor' }).locator('input').inputValue(), '18,50');
+  assert.match(texto(await dialogo.locator('app-category-picker').innerText()), /Doces/, 'e com a categoria do grupo');
+  await page.keyboard.press('Escape');
+  await dialogo.waitFor({ state: 'detached' });
+});
+
+// O mesmo favorecido em O que o Cofre aprendeu: a etiqueta, o motivo na linha aberta e "Criar regra" abrindo o editor
+// com a mesma proposta da revisão (favorecido, valor e categoria).
+jornada('a cafeteria em O que o Cofre aprendeu: a etiqueta "Regra sugerida" e o botão Criar regra abre o editor com a proposta', async ({ page }) => {
+  await abrir(page, '/aprendido');
+  const linha = page.locator('.list-row', { hasText: /cafeteria grao dourado/i }).first();
+  assert.match(texto(await linha.innerText()), /Regra sugerida/);
+  await linha.click();
+  const aviso = page.locator('.alert', { hasText: /3 à mão em 3 categorias diferentes/ });
+  await aviso.waitFor();
+  await aviso.getByRole('button', { name: 'Criar regra' }).click();
+  const editor = page.locator('.editor').last();
+  await editor.waitFor();
+  const nome = await editor.locator('.cond', { hasText: 'Favorecido' }).locator('input').first().inputValue();
+  assert.match(nome, /cafeteria grao dourado/i, 'o editor abre com o favorecido na condição');
+  assert.equal(await editor.locator('.cond', { hasText: 'Valor' }).locator('input').first().inputValue(), '18,50', 'e com o valor da proposta');
+  assert.match(texto(await editor.locator('app-category-picker').innerText()), /Doces/, 'e com a categoria do grupo');
+});

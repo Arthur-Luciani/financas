@@ -58,11 +58,14 @@ class PayeeController {
 		}
 	}
 
-	/** @param id nulo = nome visto ainda sem cadastro */
+	/**
+	 * @param id       nulo = nome visto ainda sem cadastro
+	 * @param ruleHint por que ele pede uma regra (ADR-0039); nulo se não pede
+	 */
 	record PayeeEntry(@Nullable Long id, String name, @Nullable String nickname,
 			List<PayeeIdentifier> identifiers, int transactionCount, BigDecimal total, @Nullable LocalDate lastDate,
 			List<ListPayeesUseCase.MergeSuggestion> mergeSuggestions, List<Long> ruleIds, List<Long> factAccountIds,
-			@Nullable Instant createdAt, @Nullable Instant updatedAt) {
+			@Nullable Instant createdAt, @Nullable Instant updatedAt, ListPayeesUseCase.@Nullable RuleHint ruleHint) {
 	}
 
 	record PayeeChange(PayeeView payee, @Nullable Long batchId) {
@@ -95,7 +98,7 @@ class PayeeController {
 		return listPayees.execute()
 			.stream()
 			.map(e -> new PayeeEntry(e.id(), e.name(), e.nickname(), e.identifiers(), e.transactionCount(), e.total(), e.lastDate(), e.mergeSuggestions(), e.ruleIds(),
-					e.factAccountIds(), e.createdAt(), e.updatedAt()))
+					e.factAccountIds(), e.createdAt(), e.updatedAt(), e.ruleHint()))
 			.toList();
 	}
 

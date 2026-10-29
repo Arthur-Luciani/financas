@@ -125,6 +125,12 @@
               <span>Parece o mesmo que <strong>{{ s.name }}</strong> (nome cortado pelo banco).</span>
               <button class="link-btn" [disabled]="busy()" (click)="merge(e, s)">Juntar</button>
             </div>
+            } @if (e.ruleHint; as hint) {
+            <div class="alias alert alert-warn">
+              <span>{{ hint.text }}.</span>
+              <button class="link-btn create-rule" [disabled]="payeeRules.editing()" (click)="newRuleFromHint(e, hint)">Criar regra</button>
+              <button class="link-btn" [disabled]="busy()" (click)="dismissHint(hint.signature)">Não sugerir</button>
+            </div>
             }
           </div>
 

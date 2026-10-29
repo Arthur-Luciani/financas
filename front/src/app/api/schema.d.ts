@@ -1399,7 +1399,7 @@ export interface components {
         "dev.financas.classification.web.rule.RuleController.SuggestionView": {
             signature: string;
             /** @enum {string} */
-            kind: "REPEATED" | "SIMILAR";
+            kind: "REPEATED" | "SIMILAR" | "NEEDS_RULE";
             text: string;
             command: components["schemas"]["dev.financas.classification.web.correction.CorrectionRequest"];
             /** Format: int32 */
@@ -1475,6 +1475,17 @@ export interface components {
             payeeId: number | null;
             name: string;
         };
+        "dev.financas.classification.application.payee.ListPayeesUseCase.RuleHint": {
+            /** @enum {string} */
+            signal: "MIXED_CATEGORIES" | "REPEATED_AMOUNT" | "OVERRIDDEN";
+            text: string;
+            signature: string;
+            direction: ("IN" | "OUT") | null;
+            amountMin: number | null;
+            amountMax: number | null;
+            accountId: number | null;
+            title: string | null;
+        };
         "dev.financas.classification.web.payee.PayeeController.PayeeEntry": {
             id: number | null;
             name: string;
@@ -1489,6 +1500,7 @@ export interface components {
             factAccountIds: number[];
             createdAt: string | null;
             updatedAt: string | null;
+            ruleHint: components["schemas"]["dev.financas.classification.application.payee.ListPayeesUseCase.RuleHint"] | null;
         };
         "dev.financas.classification.application.payee.StandardizePayeeNamesUseCase.Proposal": {
             /** Format: int64 */

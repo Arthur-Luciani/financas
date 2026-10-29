@@ -127,6 +127,32 @@ class PayeesFlowTest extends ClassificationFlowTest {
 		assertThat(payees().stream().map(p -> p.get("name").asString())).contains("Emporio Sem Cadastro");
 	}
 
+	@Test
+	void theListCarriesTheRuleHintOnlyForThePayeeThatNeedsARule() {
+		long checking = checking("Pede Regra Bank");
+		String recent = java.time.LocalDate.now(java.time.ZoneId.systemDefault()).minusDays(3).toString();
+		for (String[] each : new String[][] { { "-10.00", "Cat A" }, { "-20.00", "Cat B" }, { "-30.00", "Cat C" } }) {
+			long category = category("Pede Regra " + each[1]);
+			correct(pix(checking, each[0], recent, "Sacolao Pede Regra").get("id").asLong(),
+					Map.of("accountId", category)).ok();
+		}
+		pix(checking, "-5.00", recent, "Sacolao Calmo");
+
+		assertThat(payees().stream()
+			.filter(p -> p.get("name").asString().equals("Sacolao Pede Regra"))
+			.findFirst()
+			.orElseThrow()
+			.get("ruleHint")
+			.get("text")
+			.asString()).isEqualTo("3 à mão em 3 categorias diferentes nos últimos 90 dias");
+		assertThat(payees().stream()
+			.filter(p -> p.get("name").asString().equals("Sacolao Calmo"))
+			.findFirst()
+			.orElseThrow()
+			.get("ruleHint")
+			.isNull()).isTrue();
+	}
+
 	private long createPayee(JsonNode transaction) {
 		return api().post(Map.of("transactionId", transaction.get("id").asLong()), "/api/payees").ok().get("payee")
 			.get("id").asLong();

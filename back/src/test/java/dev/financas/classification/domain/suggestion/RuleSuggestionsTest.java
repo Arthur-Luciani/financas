@@ -372,4 +372,80 @@ class RuleSuggestionsTest {
 		assertThat(RuleSuggestions.forTransaction(numbered, List.of(numbered), classifier(List.of(byDocument), padrao(3L, plano.hobbies.id())), Set.of()))
 			.isEmpty();
 	}
+
+	private static final java.time.LocalDate HOJE = DIA.plusDays(30);
+
+	private Transaction manualHa(String valor, Account conta, int dias, String titulo) {
+		return pix(plano.corrente, valor, "Loja do Ze", HOJE.minusDays(dias)).classify(conta,
+				ClassificationSource.MANUAL).withTitle(titulo);
+	}
+
+	private List<Transaction> historico() {
+		return List.of(manualHa("-10.00", plano.restaurantes, 1, "Lanche"), manualHa("-20.00", plano.restaurantes, 2, "Lanche"),
+				manualHa("-100.00", plano.transporte, 3, "Corrida"));
+	}
+
+	@Test
+	void aRepeatedChoiceComesBeforeNeedsRuleAndDismissingItBringsNeedsRule() {
+		Transaction pending = pix(plano.corrente, "-15.00", "Loja do Ze", HOJE);
+		List<Transaction> all = new java.util.ArrayList<>(historico());
+		all.add(pending);
+
+		List<Suggestion> first = RuleSuggestions.forTransaction(pending, all, classifier(), Set.of(), HOJE);
+		assertThat(first).singleElement().satisfies(s -> assertThat(s.kind()).isEqualTo(Kind.REPEATED));
+
+		List<Suggestion> second = RuleSuggestions.forTransaction(pending, all, classifier(),
+				Set.of(first.getFirst().signature()), HOJE);
+		assertThat(second).singleElement().satisfies(s -> assertThat(s.kind()).isEqualTo(Kind.NEEDS_RULE));
+	}
+
+	@Test
+	void needsRuleProposesTheRangeOfTheOnlyGroupTheValueFallsIn() {
+		Transaction pending = pix(plano.corrente, "-15.00", "Loja do Ze", HOJE);
+		List<Transaction> all = new java.util.ArrayList<>(historico());
+		all.add(pending);
+		Set<String> dismissed = Set.of("REPEATED:LOJA DO ZE:" + plano.restaurantes.id());
+
+		assertThat(RuleSuggestions.forTransaction(pending, all, classifier(), dismissed, HOJE)).singleElement()
+			.satisfies(s -> {
+				assertThat(s.kind()).isEqualTo(Kind.NEEDS_RULE);
+				assertThat(s.proposal()).isEqualTo(new Proposal(true, null, null, new BigDecimal("10.00"),
+						new BigDecimal("20.00"), "Lanche", plano.restaurantes.id()));
+				assertThat(s.signature()).isEqualTo("NEEDS_RULE:key:LOJA DO ZE:MIXED_CATEGORIES");
+				assertThat(s.hint().count()).isEqualTo(3);
+			});
+	}
+
+	@Test
+	void needsRuleProposesTheValueOfThisOneWhenItFallsInNoGroupOrInTwo() {
+		Set<String> dismissed = Set.of("REPEATED:LOJA DO ZE:" + plano.restaurantes.id());
+		Transaction outside = pix(plano.corrente, "-50.00", "Loja do Ze", HOJE);
+		List<Transaction> all = new java.util.ArrayList<>(historico());
+		all.add(outside);
+		Proposal equal = new Proposal(true, null, null, new BigDecimal("50.00"), new BigDecimal("50.00"), null, null);
+
+		assertThat(RuleSuggestions.forTransaction(outside, all, classifier(), dismissed, HOJE)).singleElement()
+			.satisfies(s -> assertThat(s.proposal()).isEqualTo(equal));
+
+		// 15 cai nas faixas de restaurantes (10 a 20) e de transporte (5 a 30)
+		List<Transaction> overlapping = new java.util.ArrayList<>(historico());
+		overlapping.add(manualHa("-5.00", plano.transporte, 4, "Corrida"));
+		overlapping.add(manualHa("-30.00", plano.transporte, 5, "Corrida"));
+		Transaction inBoth = pix(plano.corrente, "-15.00", "Loja do Ze", HOJE);
+		overlapping.add(inBoth);
+		Set<String> both = Set.of(dismissed.iterator().next(), "REPEATED:LOJA DO ZE:" + plano.transporte.id());
+		assertThat(RuleSuggestions.forTransaction(inBoth, overlapping, classifier(), both, HOJE))
+			.singleElement()
+			.satisfies(s -> assertThat(s.proposal().accountId()).isNull());
+	}
+
+	@Test
+	void withoutTodayThereIsNoNeedsRule() {
+		Transaction pending = pix(plano.corrente, "-50.00", "Loja do Ze", HOJE);
+		List<Transaction> all = new java.util.ArrayList<>(historico());
+		all.add(pending);
+		Set<String> dismissed = Set.of("REPEATED:LOJA DO ZE:" + plano.restaurantes.id());
+
+		assertThat(RuleSuggestions.forTransaction(pending, all, classifier(), dismissed)).isEmpty();
+	}
 }
