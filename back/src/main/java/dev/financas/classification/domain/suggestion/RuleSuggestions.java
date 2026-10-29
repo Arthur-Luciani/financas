@@ -1,7 +1,9 @@
 package dev.financas.classification.domain.suggestion;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -19,6 +21,7 @@ import dev.financas.classification.domain.rule.Direction;
 import dev.financas.classification.domain.rule.PayeeRules;
 import dev.financas.classification.domain.rule.Rule;
 import dev.financas.classification.domain.rule.TextMatch;
+import dev.financas.ledger.domain.Money;
 import dev.financas.ledger.domain.account.Account;
 import dev.financas.ledger.domain.transaction.ClassificationSource;
 import dev.financas.ledger.domain.transaction.Entry;
@@ -36,12 +39,15 @@ import dev.financas.ledger.domain.transaction.Transaction;
  * <li><b>Nome parecido</b> ({@link Kind#SIMILAR}): o nome começa igual ao de um favorecido que já
  * tem conta padrão, com pelo menos {@value #MIN_SIMILAR} letras em comum ({@code AuroraVilanova} e
  * Aurora). Vira "nome começa com": loja começa pela marca e a cidade vem no fim.</li>
+ * <li><b>Pede regra</b> ({@link Kind#NEEDS_RULE}): o favorecido tem escolhas à mão que divergem
+ * ({@link RuleHints}, ADR-0039); vem depois das outras duas, e a regra proposta nasce dos grupos que
+ * ele já tem, ou do valor desta transação.</li>
  * </ul>
  *
  * "Sou eu" não gera sugestão, nem nome de pessoa parecido; as dispensadas somem.
  *
  * <p>
- * Heurística: os critérios de correção repetida e de nome parecido (docs/heuristicas.md).
+ * Heurística: os critérios de correção repetida, de nome parecido e de pede regra (docs/heuristicas.md).
  */
 public final class RuleSuggestions {
 
@@ -52,7 +58,7 @@ public final class RuleSuggestions {
 	public static final int MIN_REPEATED = 2;
 
 	public enum Kind {
-		REPEATED, SIMILAR
+		REPEATED, SIMILAR, NEEDS_RULE
 	}
 
 	/**
@@ -79,16 +85,24 @@ public final class RuleSuggestions {
 	 * @param payeeId   o favorecido de que ela fala (o parecido, em "nome parecido"); nulo se ele ainda
 	 *                  não existe
 	 * @param name      o nome da contraparte desta transação
+	 * @param hint      o motivo, em "pede regra"; nulo nas outras
 	 */
 	public record Suggestion(String signature, Kind kind, Proposal proposal, List<Long> adopt, int sameCount,
-			Long payeeId, String name) {
+			Long payeeId, String name, RuleHints.Hint hint) {
 	}
 
 	private RuleSuggestions() {
 	}
 
+	/** As sugestões de correção repetida e de nome parecido, sem olhar o "pede regra". */
 	public static List<Suggestion> forTransaction(Transaction tx, Collection<Transaction> all, Classifier classifier,
 			Set<String> dismissed) {
+		return forTransaction(tx, all, classifier, dismissed, null);
+	}
+
+	/** Também o "pede regra" (ADR-0039), com a janela contada de {@code today}; sem {@code today}, não. */
+	public static List<Suggestion> forTransaction(Transaction tx, Collection<Transaction> all, Classifier classifier,
+			Set<String> dismissed, LocalDate today) {
 		Optional<Entry> fact = Classifier.theFact(tx);
 		if (fact.isEmpty() || (tx.source() != null && tx.source() != ClassificationSource.MANUAL)) {
 			return List.of();
@@ -107,7 +121,54 @@ public final class RuleSuggestions {
 		if (found.isEmpty()) {
 			found = similar(tx, fact.get(), key, all, classifier).filter(s -> !dismissed.contains(s.signature()));
 		}
+		if (found.isEmpty() && today != null) {
+			found = needsRule(tx, fact.get(), all, classifier, payee, today, dismissed);
+		}
 		return found.map(List::of).orElse(List.of());
+	}
+
+	/**
+	 * O favorecido pede regra (ADR-0039). A regra proposta: o valor desta transação na faixa de um grupo só (as
+	 * classificadas dele na janela, por conta) dá favorecido + faixa → a conta do grupo, com o nome mais usado nele;
+	 * senão, favorecido + o valor desta, com a conta e o nome vazios.
+	 */
+	private static Optional<Suggestion> needsRule(Transaction tx, Entry fact, Collection<Transaction> all,
+			Classifier classifier, Optional<Payee> payee, LocalDate today, Set<String> dismissed) {
+		String identity = classifier.identityOf(tx);
+		Optional<RuleHints.Hint> hint = identity == null ? Optional.empty()
+				: RuleHints.forIdentity(identity, all, classifier, today, dismissed);
+		if (hint.isEmpty()) {
+			return Optional.empty();
+		}
+		Proposal proposal = proposalFor(identity, fact.amount().abs(), all, classifier, today);
+		return Optional.of(new Suggestion(hint.get().signature(), Kind.NEEDS_RULE, proposal, List.of(),
+				hint.get().count(), payee.map(Payee::id).orElse(null), fact.counterparty().name().strip(),
+				hint.get()));
+	}
+
+	/**
+	 * A regra proposta para o favorecido {@code identity} a partir do valor {@code value} de uma transação dele
+	 * (ADR-0039, item 3): o valor na faixa de um grupo só dá faixa → a conta do grupo, com o nome mais usado; senão, o
+	 * próprio valor, sem conta nem nome.
+	 */
+	public static Proposal proposalFor(String identity, BigDecimal value, Collection<Transaction> all,
+			Classifier classifier, LocalDate today) {
+		Map<Long, List<Transaction>> groups = RuleHints.inWindow(all, today)
+			.filter(other -> identity.equals(classifier.identityOf(other)) && accountOf(other) != null)
+			.collect(Collectors.groupingBy(RuleSuggestions::accountOf));
+		List<Map.Entry<Long, List<Transaction>>> holding = groups.entrySet()
+			.stream()
+			.filter(group -> {
+				List<BigDecimal> values = group.getValue().stream().map(RuleHints::value).toList();
+				return value.compareTo(Collections.min(values)) >= 0 && value.compareTo(Collections.max(values)) <= 0;
+			})
+			.toList();
+		if (holding.size() == 1) {
+			List<BigDecimal> values = holding.getFirst().getValue().stream().map(RuleHints::value).toList();
+			return new Proposal(true, null, null, Money.of(Collections.min(values)), Money.of(Collections.max(values)),
+					mostFrequentTitle(holding.getFirst().getValue()), holding.getFirst().getKey());
+		}
+		return new Proposal(true, null, null, value, value, null, null);
 	}
 
 	private static Optional<Suggestion> repeated(Transaction tx, Entry fact, String key, Collection<Transaction> all,
@@ -138,20 +199,20 @@ public final class RuleSuggestions {
 		String name = fact.counterparty().name().strip();
 		if (!person) {
 			return Optional.of(new Suggestion("REPEATED:" + key + ":" + account, Kind.REPEATED,
-					new Proposal(true, null, null, null, null, null, account), List.of(), same.size(), payeeId, name));
+					new Proposal(true, null, null, null, null, null, account), List.of(), same.size(), payeeId, name, null));
 		}
 		BigDecimal value = fact.amount().abs();
 		List<Long> adopt = same.stream().map(Transaction::id).filter(id -> !Objects.equals(id, tx.id())).toList();
 		return Optional.of(new Suggestion("REPEATED:" + key + ":" + account + ":" + value.toPlainString(),
 				Kind.REPEATED, new Proposal(true, null, null, value, value, mostFrequentTitle(same), account), adopt,
-				same.size(), payeeId, name));
+				same.size(), payeeId, name, null));
 	}
 
 	/**
 	 * A categoria que as regras do favorecido dão a uma transação no sentido {@code direction}: a da primeira
 	 * delas, em ordem efetiva, que vale nesse sentido e leva a uma categoria.
 	 */
-	private static Optional<Long> categoryOf(Classifier classifier, long payeeId, Direction direction) {
+	static Optional<Long> categoryOf(Classifier classifier, long payeeId, Direction direction) {
 		return PayeeRules.of(classifier.rules(), payeeId)
 			.stream()
 			.filter(rule -> rule.when().direction() == null || rule.when().direction() == direction)
@@ -203,7 +264,7 @@ public final class RuleSuggestions {
 			.toList();
 		return Optional.of(new Suggestion("SIMILAR:" + key + ":" + text + ":" + account, Kind.SIMILAR,
 				new Proposal(false, TextMatch.Op.STARTS_WITH, text, null, null, similar.nickname(), account), adopt, 0,
-				similar.id(), fact.counterparty().name().strip()));
+				similar.id(), fact.counterparty().name().strip(), null));
 	}
 
 	/** Os favorecidos com alguma transação cuja contraparte é pessoa (a fonte disse, ou não disse nada). */
@@ -226,7 +287,7 @@ public final class RuleSuggestions {
 	}
 
 	/** A conta de contrapartida; nula se pendente ou dividida. */
-	private static Long accountOf(Transaction tx) {
+	static Long accountOf(Transaction tx) {
 		return tx.isPending() || tx.counters().size() != 1 ? null : tx.counters().getFirst().account().id();
 	}
 

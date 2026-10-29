@@ -125,4 +125,132 @@ class SuggestionFlowTest extends ClassificationFlowTest {
 		assertThat(list(api().get("/api/join-suggestions").ok()))
 			.noneMatch(s -> s.get("second").get("id").asLong() == loneIn.get("id").asLong());
 	}
+
+	/** O dia do relógio do app (o do sistema, como o ClockConfig). */
+	private static java.time.LocalDate today() {
+		return java.time.LocalDate.now(java.time.ZoneId.systemDefault());
+	}
+
+	/** Três à mão em três categorias para o mesmo nome (a correção repetida não vale), todas nos últimos dias. */
+	private long[] manualInThreeCategories(long checking, String name) {
+		String recent = today().minusDays(5).toString();
+		long a = category(name + " A");
+		long b = category(name + " B");
+		long c = category(name + " C");
+		correct(pix(checking, "-10.00", recent, name).get("id").asLong(), Map.of("accountId", a)).ok();
+		correct(pix(checking, "-100.00", recent, name).get("id").asLong(), Map.of("accountId", b)).ok();
+		correct(pix(checking, "-200.00", recent, name).get("id").asLong(), Map.of("accountId", c)).ok();
+		return new long[] { a, b, c };
+	}
+
+	@Test
+	void aPayeeThatNeedsARuleIsSuggestedWithTheProposalAndAcceptingItCreatesTheRule() {
+		long checking = checking("Needs Rule Bank");
+		long[] accounts = manualInThreeCategories(checking, "Quitanda Pede Regra");
+		JsonNode open = pix(checking, "-10.00", today().toString(), "Quitanda Pede Regra");
+
+		JsonNode suggestion = list(api().get("/api/rules/suggestions?transactionId={id}", open.get("id").asLong()).ok())
+			.getFirst();
+
+		assertThat(suggestion.get("kind").asString()).isEqualTo("NEEDS_RULE");
+		assertThat(suggestion.get("text").asString()).isEqualTo(
+				"Quitanda Pede Regra: 3 à mão em 3 categorias diferentes nos últimos 90 dias. Definir uma regra?");
+		JsonNode command = suggestion.get("command");
+		assertThat(command.get("scope").asString()).isEqualTo("RULE");
+		assertThat(command.get("accountId").asLong()).isEqualTo(accounts[0]);
+		assertThat(command.get("rule").get("amountMin").decimalValue()).isEqualByComparingTo("10");
+		assertThat(command.get("rule").get("amountMax").decimalValue()).isEqualByComparingTo("10");
+
+		JsonNode accepted = api().post(command, "/api/transactions/{id}/correction", open.get("id").asLong()).ok();
+
+		assertThat(counterAccount(accepted.get("transaction"))).isEqualTo(accounts[0]);
+	}
+
+	@Test
+	void aProposalWithoutAGroupComesWithTheValueAndNoAccount() {
+		long checking = checking("Needs Rule Bank 2");
+		manualInThreeCategories(checking, "Padaria Pede Regra");
+		JsonNode open = pix(checking, "-50.00", today().toString(), "Padaria Pede Regra");
+
+		JsonNode suggestion = list(api().get("/api/rules/suggestions?transactionId={id}", open.get("id").asLong()).ok())
+			.getFirst();
+		JsonNode command = suggestion.get("command");
+
+		assertThat(suggestion.get("reach").asInt()).isZero();
+		assertThat(command.get("accountId").isNull()).isTrue();
+		assertThat(command.get("rule").get("amountMin").decimalValue()).isEqualByComparingTo("50");
+		assertThat(command.get("rule").get("amountMax").decimalValue()).isEqualByComparingTo("50");
+	}
+
+	@Test
+	void aProposalWithoutAnAccountIsAcceptedOnceTheCategoryIsChosen() {
+		long checking = checking("Needs Rule Bank 9");
+		manualInThreeCategories(checking, "Armazem Pede Regra");
+		long chosen = category("Armazem Escolhida");
+		JsonNode open = pix(checking, "-50.00", today().toString(), "Armazem Pede Regra");
+		java.util.Map<String, Object> command = new java.util.HashMap<>();
+		JsonNode proposed = list(api().get("/api/rules/suggestions?transactionId={id}", open.get("id").asLong()).ok())
+			.getFirst()
+			.get("command");
+		proposed.properties().forEach(e -> command.put(e.getKey(), e.getValue()));
+		command.put("accountId", chosen);
+
+		JsonNode accepted = api().post(command, "/api/transactions/{id}/correction", open.get("id").asLong()).ok();
+
+		assertThat(counterAccount(accepted.get("transaction"))).isEqualTo(chosen);
+		assertThat(pix(checking, "-50.00", today().toString(), "Armazem Pede Regra")).isNotNull();
+	}
+
+	@Test
+	void dismissingNeedsRuleRemovesItFromTheReviewAndFromThePayeesList() {
+		long checking = checking("Needs Rule Bank 3");
+		manualInThreeCategories(checking, "Feira Pede Regra");
+		JsonNode open = pix(checking, "-50.00", today().toString(), "Feira Pede Regra");
+		JsonNode suggestion = list(api().get("/api/rules/suggestions?transactionId={id}", open.get("id").asLong()).ok())
+			.getFirst();
+		assertThat(payeeHint("Feira Pede Regra")).isNotNull();
+
+		api().post(Map.of("signature", suggestion.get("signature").asString()), "/api/rules/suggestions/dismiss").ok();
+
+		assertThat(list(api().get("/api/rules/suggestions?transactionId={id}", open.get("id").asLong()).ok()))
+			.isEmpty();
+		assertThat(payeeHint("Feira Pede Regra")).isNull();
+	}
+
+	@Test
+	void thePayeesListCarriesTheReasonOnlyForThePayeeThatNeedsARule() {
+		long checking = checking("Needs Rule Bank 4");
+		manualInThreeCategories(checking, "Mercadinho Pede Regra");
+		pix(checking, "-15.00", today().toString(), "Mercadinho Calmo");
+
+		JsonNode hint = payeeHint("Mercadinho Pede Regra");
+
+		assertThat(hint.get("signal").asString()).isEqualTo("MIXED_CATEGORIES");
+		assertThat(hint.get("text").asString()).isEqualTo("3 à mão em 3 categorias diferentes nos últimos 90 dias");
+		assertThat(hint.get("signature").asString()).startsWith("NEEDS_RULE:key:MERCADINHO PEDE REGRA");
+		assertThat(payeeHint("Mercadinho Calmo")).isNull();
+	}
+
+	@Test
+	void thePayeesListCarriesTheProposalMadeFromTheNewestOpenTransaction() {
+		long checking = checking("Needs Rule Bank 5");
+		long[] accounts = manualInThreeCategories(checking, "Doceria Pede Regra");
+		pix(checking, "-100.00", today().toString(), "Doceria Pede Regra");
+
+		JsonNode hint = payeeHint("Doceria Pede Regra");
+
+		assertThat(hint.get("direction").asString()).isEqualTo("OUT");
+		assertThat(hint.get("accountId").asLong()).as("o valor cai na faixa de um grupo só").isEqualTo(accounts[1]);
+		assertThat(hint.get("amountMin").decimalValue()).isEqualByComparingTo("100");
+		assertThat(hint.get("amountMax").decimalValue()).isEqualByComparingTo("100");
+	}
+
+	/** O motivo de a lista de favorecidos apontar este nome; nulo se não aponta. */
+	private JsonNode payeeHint(String name) {
+		JsonNode entry = list(api().get("/api/payees").ok()).stream()
+			.filter(p -> p.get("name").asString().equals(name))
+			.findFirst()
+			.orElseThrow();
+		return entry.get("ruleHint").isNull() ? null : entry.get("ruleHint");
+	}
 }

@@ -293,6 +293,19 @@ public record DemoLife(LocalDate today, LocalDate historyStart, List<Account> ac
 			pending(today, 7450, DemoCatalog.RESTAURANT_2);
 			fresh(1890, DemoCatalog.BAKERY);
 			fresh(3110, DemoCatalog.RIDES);
+			cafeteria();
+		}
+
+		/**
+		 * Quatro idas à cafeteria, sem cadastro: as três mais antigas a demonstração classifica à mão, cada uma numa
+		 * categoria ("Lanches", "Café", "Doces"), e a última, de 18,50 como a de "Doces", fica na fila: só essa
+		 * categoria tem o valor dela, então a Revisão propõe "esse valor vai para Doces".
+		 */
+		private void cafeteria() {
+			debit(today.minusDays(18), 1650, DemoCatalog.CAFETERIA);
+			debit(today.minusDays(12), 2100, DemoCatalog.CAFETERIA);
+			debit(today.minusDays(6), 1850, DemoCatalog.CAFETERIA);
+			debit(today.minusDays(2), 1850, DemoCatalog.CAFETERIA);
 		}
 
 		private void pending(LocalDate date, int cents, String store) {

@@ -372,6 +372,18 @@ describe('sidebar de correção (tela)', () => {
     expect(button('Nada mudou').disabled).toBe(true);
   });
 
+  it('a sugestão "pede regra" não aparece na sidebar', async () => {
+    suggestions = [
+      { signature: 'NEEDS_RULE:7:MIXED_CATEGORIES', kind: 'NEEDS_RULE', text: 'Feira: pede regra', reach: 0, command: { scope: 'RULE' } },
+    ] as unknown as RuleSuggestion[];
+    TestBed.inject(TransactionDrawerStore).close();
+    await render();
+    TestBed.inject(TransactionDrawerStore).open(2);
+    await render();
+
+    expect(el.querySelector('.suggestion')).toBeNull();
+  });
+
   describe('painel', () => {
     const store = () => TestBed.inject(TransactionDrawerStore);
     const position = () => el.querySelector('.position')?.textContent?.trim();

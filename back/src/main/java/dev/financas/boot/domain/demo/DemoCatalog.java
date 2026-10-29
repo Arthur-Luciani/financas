@@ -39,7 +39,8 @@ public final class DemoCatalog {
 
 	static final String SUPERMARKET = "Mercado Girassol";
 
-	static final String BAKERY = "Padaria Trigo Bom";
+	/** A padaria que a demonstração reclassifica à mão (as 6 idas por mês dão o que o "pede regra" conta). */
+	public static final String BAKERY = "Padaria Trigo Bom";
 
 	static final String PHARMACY = "Farmácia Vida Plena";
 
@@ -82,6 +83,13 @@ public final class DemoCatalog {
 	static final String APPLIANCES = "Eletro Fácil Utilidades";
 
 	static final String FRIEND = "Caio Rezende Prado";
+
+	/**
+	 * A cafeteria que ninguém cadastrou e que a demonstração classifica à mão (3 visitas antigas) e deixa uma na
+	 * fila: é o caso de "pede regra" que a Revisão mostra com a regra proposta (ADR-0039). Fora do sorteio de
+	 * {@link #NEW_STORES}: as visitas dela são fixas.
+	 */
+	public static final String CAFETERIA = "Cafeteria Grão Dourado";
 
 	/** Lojas que ninguém cadastrou: caem em "A classificar". */
 	static final List<String> NEW_STORES = List.of("Brechó da Vila", "Livraria Papel e Prosa", "Feira Sol Nascente",
