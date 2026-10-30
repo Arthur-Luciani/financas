@@ -15,6 +15,10 @@ entra em [`heuristicas.md`](../heuristicas.md). O contrato das etapas está em
 
 **Só com base (2026-10-30):** Substituído em parte pelo [ADR-0040](0040-sugestao-de-regra-so-com-base.md) nos itens 2, 3 e 4: a regra proposta nasce só de 3 ou mais escolhas à mão unânimes, sem a transação analisada (sem base, nem o cartão nem a etiqueta aparecem); a proposta sem categoria e o nome parecido saíram; dispensar um sinal deixa o próximo valer. Os sinais do item 1 continuam.
 
+**A regra nasce no diálogo (2026-10-30, #376):** no item 4, a revisão mostra uma sugestão por vez com "Criar regra"
+(R); o link sem sugestão passa a ser "Criar regra…" (R) e abre o diálogo a partir da transação, não com a proposta.
+Plano: [`regra-no-dialogo.md`](../plan/regra-no-dialogo.md).
+
 ## Contexto
 "Lembrar" grava só a categoria do favorecido. Os casos que precisam de condição (valor, descrição) pedem uma
 regra, mas o Cofre não aponta quais favorecidos estão nesse caso: a pessoa tem que perceber sozinha. As sugestões
@@ -59,8 +63,9 @@ A descrição do banco não entra na proposta: achar um trecho comum seria mais 
 
 ### 4. Onde aparece
 - **Revisão**: no cartão de sugestão que já existe, que mostra uma sugestão por vez. As de hoje (correção repetida,
-  depois nome parecido) vêm primeiro; "pede regra" aparece quando nenhuma vale. "Criar regra" e "Definir uma
-  regra… R" abrem o diálogo com a proposta.
+  depois nome parecido) vêm primeiro; "pede regra" aparece quando nenhuma vale. "Criar regra" (R) abre o diálogo
+  com a proposta (mudado na #376: era "Criar regra" e "Definir uma regra… R"; sem sugestão, o link "Criar regra…"
+  abre o diálogo a partir da transação).
 - **O que o Cofre aprendeu**: a etiqueta curta "Regra sugerida" (tom de aviso, o motivo no `title`; era "Pede regra?", trocada a pedido do usuário porque a pergunta duvidava de uma sugestão que o Cofre já fazia) na linha do
   favorecido, sem quebrar a linha no celular; na linha aberta, o motivo inteiro ("3 à mão em 2 categorias
   diferentes nos últimos 90 dias"), com "Criar regra" e "Não sugerir". "Criar regra" abre o editor da página com a

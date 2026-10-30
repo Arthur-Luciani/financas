@@ -47,6 +47,12 @@ A última etapa do plano (#262, etapa 10) pôs o palpite na revisão: até 3 cat
 que o Cofre já tem (para onde foram as do favorecido; favorecidos de nome parecido), calculadas na leitura da
 fila. Com ela, este ADR passou a aceito.
 
+**A regra nasce no diálogo (2026-10-30, #376):** decidido com o usuário na ideia #373 (modelo D) e no preparar da
+#376; aplica-se pelas etapas 3 a 5 do plano [A regra nasce no diálogo](../plan/regra-no-dialogo.md). Na revisão,
+escolher grava só esta, e a regra se cria no diálogo de regra ([ADR-0038](0038-card-de-regra.md)): o Lembrar sai da
+pendente e da revisada (itens 2 e 5), e o efeito de uma regra aparece só na prévia do diálogo (item 6). Os itens
+foram reescritos abaixo; o texto anterior está no histórico do Git.
+
 **Regras por especificidade (2026-10-25):** Substituído em parte pelo [ADR-0036](0036-regras-por-especificidade.md): a exceção da identidade no item 3 (o "sou eu" reescrever o passado sem pedir) acaba, porque ele vira uma regra como as outras, e no item 5 o "Só esta" deixa de tirar a conta padrão do favorecido (a regra fica como está). O resto vale.
 
 ## Contexto
@@ -70,11 +76,14 @@ muda:
    qualquer favorecido pode ter categoria padrão, e uma regra pode usar só o nome dele. Quem quiser separar
    as compras de um intermediário usa uma regra com condição (descrição, valor). As outras heurísticas do
    código são mapeadas e revistas à parte (#258).
-2. **O Lembrar só lembra a categoria.** Na revisão, "Lembrar a categoria: Só esta | Sempre para …" grava
-   só a categoria padrão do favorecido. O nome digitado é sempre o **nome desta transação** (o título), com
-   o Lembrar ligado ou não; o apelido do favorecido muda em O que o Cofre aprendeu. Fora da rotina também
-   vale só para esta transação. "Quando for R$ X" sai da revisão: regra com condição se cria na sidebar
-   ("Definir uma regra…"). O Lembrar começa em "Sempre para" para qualquer favorecido.
+2. **Na revisão, escolher grava só esta; a regra nasce no diálogo** (era "o Lembrar só lembra a categoria"; mudado
+   na #376). Escolher a categoria (o palpite, as alternativas, a busca) grava só esta transação; o aviso diz "Só
+   esta" e o Z desfaz. Sem "Lembrar a categoria" e sem "Sempre para". A regra se cria no diálogo de regra: pela
+   sugestão do Cofre ("Criar regra", R, uma por vez, com "Não sugerir"), que abre o diálogo já preenchido, ou, sem
+   sugestão, pelo link "Criar regra…" (R), que abre o diálogo a partir da transação com o favorecido e o sentido
+   dela (sem valor e sem meio). O diálogo se chama "Criar regra" (editar continua "Regra de …"). O nome digitado
+   é sempre o **nome desta transação** (o título); o apelido do favorecido muda em O que o Cofre aprendeu. Fora da
+   rotina também vale só para esta transação.
 3. **Mudar o cadastro não reclassifica o que já está classificado.** Criar, editar, desligar ou apagar uma
    regra ou uma categoria padrão alcança:
    - as **pendentes**, de qualquer data (inclusive as que chegam atrasadas da fonte), que vão direto;
@@ -92,13 +101,15 @@ muda:
    "saiu junto com a de …". O desfazer apaga a marca junto com a fotografia da transação (ADR-0016).
    A regra criada pelo diálogo de regra da revisão (#374) decide pela revisão como o "Sempre para": marca a
    escolhida e as que saem junto, e a escolhida é "por uma regra".
-5. **Mudar uma decisão da revisão na própria revisão.** Um pedido próprio recebe a revisada, a categoria
-   nova e o Lembrar, e aplica num lote novo: esta transação; as do mesmo lote de revisão, quando continua
-   "Sempre para"; a categoria padrão do favorecido (troca ou deixa de existir). As outras já classificadas
-   não mudam (item 3). A tela mostra o efeito antes de salvar a partir de uma prévia do back.
-6. **O efeito aparece antes da decisão.** A revisão diz, antes do clique, o que a escolha alcança: esta, as
-   pendentes do favorecido de qualquer mês (com onde estão), as próximas e "Nada já classificado muda". Os
-   números vêm do back e batem com o que a decisão faz.
+5. **Mudar uma decisão da revisão na própria revisão.** Um pedido próprio recebe a revisada e a categoria nova,
+   e aplica num lote novo só nesta transação, que passa a manual; as do mesmo lote de revisão ficam onde estão, e a
+   regra do favorecido fica como está (mudado na #376: sem o Lembrar, não há mais "Sempre para" na mudança). As
+   outras já classificadas não mudam (item 3). A tela mostra o efeito antes de salvar a partir de uma prévia do
+   back.
+6. **O efeito de uma regra aparece antes de criá-la, na prévia do diálogo** (era a caixa "Ao escolher" da
+   revisão; mudado na #376). A prévia do diálogo de regra diz as pendentes que saem da fila, de qualquer mês, e as
+   escolhidas à mão que a regra casa, com os números do back. Escolher a categoria na revisão só muda esta, e o
+   aviso diz isso.
 
 ## Alternativas consideradas
 - **Manter o nome digitado como apelido, com uma caixa "usar este nome em todas":** mais um controle na
@@ -117,4 +128,5 @@ muda:
   sozinha o que ela classificou errado: é preciso marcar "aplicar também".
 - Os invariantes de desfazer e idempotência (jqwik) mudam de enunciado com o item 3.
 - Migrações novas: a marca de revisão na transação e as datas da regra e do favorecido.
-- O vocabulário do Cofre — Fundamentos perde "Nome genérico" e ganha "Lembrar a categoria".
+- O vocabulário do Cofre — Fundamentos perde "Nome genérico" e ganha "Lembrar a categoria"; na #376, perde
+  "Lembrar a categoria" e "Definir uma regra" e fica com "Criar regra".
