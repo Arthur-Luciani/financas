@@ -250,7 +250,8 @@ jornada('a cafeteria pede regra: o cartão mostra o motivo e R abre o diálogo c
   await abrir(page, `/revisar/${periodo}`);
   await page.locator('.pending-desc', { hasText: /cafeteria/i }).first().click();
   const cartao = page.locator('.suggestion');
-  await cartao.waitFor();
+  // o card da transação aberta antes (a sugestão de outro favorecido) ainda está na tela até o clique valer: espera o texto da cafeteria
+  await cartao.locator('.suggestion-text', { hasText: /3 à mão em 3 categorias diferentes/ }).waitFor();
   assert.match(texto(await cartao.locator('.suggestion-text').innerText()), /3 à mão em 3 categorias diferentes/);
 
   await page.locator('.define-rule').click();
