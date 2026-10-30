@@ -233,7 +233,7 @@ jornada('a cafeteria pede regra: o cartão mostra o motivo e R abre o diálogo c
   assert.ok(sugestao, 'a API devolve a sugestão "pede regra"');
 
   await abrir(page, `/revisar/${periodo}`);
-  await page.locator('.month-block .row-desc', { hasText: /cafeteria/i }).first().click();
+  await page.locator('.month-block', { has: page.getByRole('heading', { name: /^A revisar/ }) }).locator('.row-desc', { hasText: /cafeteria/i }).first().click();
   const cartao = page.locator('.suggestion');
   // o card da transação aberta antes (a sugestão de outro favorecido) ainda está na tela até o clique valer: espera o texto da cafeteria
   await cartao.locator('.suggestion-text', { hasText: /5 à mão em 2 categorias diferentes/ }).waitFor();

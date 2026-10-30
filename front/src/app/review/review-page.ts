@@ -439,7 +439,7 @@ export class ReviewPage {
         // a lista e o progresso esperam a fila voltar do back (senão o progresso recuaria até lá)
         const done = new Set([item.transaction.id, ...result.leftTheQueue]);
         this.history.update((h) => [...h, { batchId: result.batchId, transactionId: item.transaction.id }]);
-        this.feedback.set(this.describe(item, name, accountId, extraordinary));
+        this.feedback.set(this.describe(name, accountId, extraordinary));
         this.resetOptions();
         this.selectedId.set(
           nextPending(
@@ -646,7 +646,7 @@ export class ReviewPage {
    *
    * @param name o nome com que o item ficou
    */
-  private describe(item: ReviewItem, name: string, accountId: number, extraordinary: boolean): Feedback {
+  private describe(name: string, accountId: number, extraordinary: boolean): Feedback {
     return reviewNotice({ name, account: this.accounts.label(accountId), extraordinary });
   }
 }
