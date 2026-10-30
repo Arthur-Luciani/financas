@@ -21,6 +21,7 @@ sessões: [prompt-de-sessao.md](prompt-de-sessao.md).
 | Um card de regra só, em todas as telas (ADR-0038) | [#295](https://github.com/Arthur-Luciani/financas/issues/295) | [card-de-regra.md](card-de-regra.md) |
 | Card de regra: layout em seções, favorecido com busca e categoria compacta | [#345](https://github.com/Arthur-Luciani/financas/issues/345) | [card-de-regra-layout.md](card-de-regra-layout.md) |
 | Favorecidos que pedem uma regra, na revisão e em O que o Cofre aprendeu (ADR-0039) | [#291](https://github.com/Arthur-Luciani/financas/issues/291) | [pede-regra.md](pede-regra.md) |
+| A regra nasce no diálogo: a revisão grava só esta, sem o Lembrar (ADR-0033) | [#376](https://github.com/Arthur-Luciani/financas/issues/376) | [regra-no-dialogo.md](regra-no-dialogo.md) |
 
 Os planos em pastas são do processo anterior (uma pasta por plano, uma fase por arquivo, com cabeçalhos
 YAML) e ficam como registro; todos estão encerrados. Os de arquivo único seguem o
