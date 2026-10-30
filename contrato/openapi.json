@@ -3244,16 +3244,9 @@
             }, {
               "type" : "null"
             } ]
-          },
-          "remember" : {
-            "oneOf" : [ {
-              "type" : "boolean"
-            }, {
-              "type" : "null"
-            } ]
           }
         },
-        "required" : [ "accountId", "remember" ]
+        "required" : [ "accountId" ]
       },
       "dev.financas.classification.web.correction.CorrectionController.ReviewEditResponse" : {
         "type" : "object",
@@ -3264,20 +3257,6 @@
           "resolution" : {
             "$ref" : "#/components/schemas/dev.financas.classification.web.correction.CorrectionController.ResolutionView"
           },
-          "along" : {
-            "type" : "array",
-            "items" : {
-              "type" : "integer",
-              "format" : "int64"
-            }
-          },
-          "leftTheQueue" : {
-            "type" : "array",
-            "items" : {
-              "type" : "integer",
-              "format" : "int64"
-            }
-          },
           "batchId" : {
             "oneOf" : [ {
               "type" : "integer",
@@ -3287,7 +3266,7 @@
             } ]
           }
         },
-        "required" : [ "along", "batchId", "leftTheQueue", "resolution", "transaction" ]
+        "required" : [ "batchId", "resolution", "transaction" ]
       },
       "dev.financas.classification.web.correction.CorrectionController.Alike" : {
         "type" : "object",
@@ -3306,19 +3285,7 @@
       "dev.financas.classification.web.correction.CorrectionController.ReviewEditPreview" : {
         "type" : "object",
         "properties" : {
-          "along" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/dev.financas.classification.web.correction.CorrectionController.Alike"
-            }
-          },
           "staying" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/dev.financas.classification.web.correction.CorrectionController.Alike"
-            }
-          },
-          "pending" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/dev.financas.classification.web.correction.CorrectionController.Alike"
@@ -3338,17 +3305,9 @@
             }, {
               "type" : "null"
             } ]
-          },
-          "ruleAfter" : {
-            "oneOf" : [ {
-              "type" : "integer",
-              "format" : "int64"
-            }, {
-              "type" : "null"
-            } ]
           }
         },
-        "required" : [ "along", "payeeName", "pending", "ruleAfter", "ruleBefore", "staying" ]
+        "required" : [ "payeeName", "ruleBefore", "staying" ]
       },
       "dev.financas.insights.web.recurring.RecurringController.GroupRequest" : {
         "type" : "object",
@@ -4438,9 +4397,6 @@
               "type" : "null"
             } ]
           },
-          "remember" : {
-            "type" : "boolean"
-          },
           "how" : {
             "type" : "string"
           },
@@ -4452,7 +4408,7 @@
             } ]
           }
         },
-        "required" : [ "along", "how", "name", "payeeName", "remember", "transaction" ]
+        "required" : [ "along", "how", "name", "payeeName", "transaction" ]
       },
       "dev.financas.insights.web.recurring.RecurringController.Item" : {
         "type" : "object",

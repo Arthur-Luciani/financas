@@ -18,12 +18,11 @@ function item(id: number): ReviewItem {
   };
 }
 
-/** Uma revisada do mês: Mercado, sempre para Primor. */
+/** Uma revisada do mês: Mercado, sempre para Primor (decisão antiga). */
 const REVIEWED: ReviewedItem = {
   transaction: transaction({ id: 30, date: '2026-08-02', pending: false, source: 'RULE', entries: [fact(), counter(MERCADO.id)] }),
   name: 'Compra do mês',
   payeeName: 'Primor',
-  remember: true,
   how: 'PAYEE',
   along: null,
 };
@@ -600,7 +599,7 @@ describe('revisão (tela)', () => {
     await render();
   }
 
-  it('clicar numa revisada abre o cartão com a categoria atual e o Lembrar como estava, sem nada a salvar', async () => {
+  it('clicar numa revisada abre o cartão com a categoria atual, sem Lembrar e sem nada a salvar', async () => {
     await openReviewed();
 
     expect(text(el.querySelector('.reviewed-how app-tag'))).toBe('Revisada');
@@ -609,8 +608,10 @@ describe('revisão (tela)', () => {
     expect(search().placeholder).toBe('Trocar a categoria… digite qualquer letra');
     expect(text(el.querySelector('.reviewed-card .edit-hint'))).toBe('Mudar uma revisada pede Salvar: aqui não há próxima para seguir.');
     expect(el.querySelector('.reviewed-card')?.textContent).not.toContain('Corrigir na transação');
-    expect(text(el.querySelector('.reviewed-card app-segmented button[aria-pressed="true"]'))).toContain('Sempre para Primor');
-    expect(text(el.querySelector('.reviewed-card .effect-head'))).toBe('Mude a categoria ou o Lembrar para ver o que muda.');
+    expect(el.querySelector('.reviewed-card .remember')).toBeNull();
+    expect(el.querySelector('.reviewed-card app-segmented')).toBeNull();
+    expect(el.querySelector('.reviewed-card')?.textContent).not.toContain('Lembrar');
+    expect(text(el.querySelector('.reviewed-card .effect-head'))).toBe('Mude a categoria para ver o que muda.');
     expect(saveButton().disabled).toBe(true);
     http.expectNone((r) => r.method === 'POST');
   });
@@ -622,32 +623,23 @@ describe('revisão (tela)', () => {
 
     expect([...el.querySelectorAll('.edit-to-box > *')].map(text)).toEqual(['Lazer › Cinema', 'era Mercado']);
     const preview = editPreview();
-    expect(preview.request.body).toEqual({ accountId: CINEMA.id, remember: true });
+    expect(preview.request.body).toEqual({ accountId: CINEMA.id });
     http.expectNone((r) => r.url === '/api/review/30' || r.url === '/api/review/30/edit');
-    preview.flush({
-      along: [{ id: 31, date: '2026-08-09' }],
-      staying: [],
-      pending: [],
-      payeeName: 'Primor',
-      ruleBefore: MERCADO.id,
-      ruleAfter: CINEMA.id,
-    });
+    preview.flush({ staying: [{ id: 31, date: '2026-08-09' }], payeeName: 'Primor', ruleBefore: MERCADO.id });
     await render();
     expect([...el.querySelectorAll('.reviewed-card .effect-lines li')].map(text)).toEqual([
       '✓Esta: Mercado → Lazer › Cinema',
-      '✓A que saiu junto (09/08) também vai para Lazer › Cinema',
-      '✓Regra de Primor: Mercado → Lazer › Cinema; as próximas vêm em Lazer › Cinema',
+      '·A regra de Primor continua levando para Mercado',
+      '·A que saiu junto (09/08) continua onde está',
       '·Nada mais já classificado muda.',
     ]);
 
     key('Enter');
     const saved = http.expectOne((r) => r.method === 'POST' && r.url === '/api/review/30/edit');
-    expect(saved.request.body).toEqual({ accountId: CINEMA.id, remember: true });
-    saved.flush({ transaction: REVIEWED.transaction, resolution: null, along: [31], leftTheQueue: [], batchId: 8 });
+    expect(saved.request.body).toEqual({ accountId: CINEMA.id });
+    saved.flush({ transaction: REVIEWED.transaction, resolution: null, batchId: 8 });
     await render();
-    expect(text(el.querySelector('.feedback-detail'))).toBe(
-      'Compra do mês: Mercado → Lazer › Cinema. Regra de Primor: Lazer › Cinema. Mudei também 1 que saiu junto.',
-    );
+    expect(text(el.querySelector('.feedback-detail'))).toBe('Compra do mês: Mercado → Lazer › Cinema. Só esta.');
     expect(block('A revisar')[0].getAttribute('aria-current')).toBe('true');
   });
 
@@ -655,7 +647,7 @@ describe('revisão (tela)', () => {
     await openReviewed();
     row('Cinema').click();
     await render();
-    editPreview().flush({ along: [], staying: [], pending: [], payeeName: 'Primor', ruleBefore: MERCADO.id, ruleAfter: CINEMA.id });
+    editPreview().flush({ staying: [], payeeName: 'Primor', ruleBefore: MERCADO.id });
     await render();
     const back = [...el.querySelectorAll<HTMLButtonElement>('.reviewed-card button')].find((b) => b.textContent?.includes('Voltar'))!;
 
@@ -664,12 +656,13 @@ describe('revisão (tela)', () => {
     http.expectNone((r) => r.url === '/api/review/30/edit');
   });
 
-  it('L troca o Lembrar da revisada para "Só esta" e a prévia acompanha', async () => {
+  it('o L não faz nada na revisada: não há Lembrar', async () => {
     await openReviewed();
     key('l');
     await render();
 
-    expect(editPreview().request.body).toEqual({ accountId: MERCADO.id, remember: false });
+    http.expectNone((r) => r.method === 'POST');
+    expect(saveButton().disabled).toBe(true);
   });
 
   it('Esc volta às pendentes', async () => {
@@ -681,8 +674,6 @@ describe('revisão (tela)', () => {
   });
 
   it('o Z devolve a escolhida à fila e a abre de novo quando a fila volta', async () => {
-    key('l');
-    await render();
     row('Mercado').click();
     classified().flush({ transaction: transaction(), resolution: null, leftTheQueue: [], batchId: 3 });
     const one: ReviewedItem = { ...REVIEWED, transaction: transaction({ id: 1, pending: false }), how: 'ONLY_THIS' };

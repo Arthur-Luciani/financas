@@ -422,14 +422,13 @@ class UndoPropertyTest {
 							pick(categories, c.b()), null, null, null, null, null, null));
 	}
 
-	/** Muda uma revisada na própria revisão, só esta ou sempre para (ADR-0033, item 5). */
+	/** Muda uma revisada na própria revisão, só esta (ADR-0033, item 5). */
 	private static Recorded<?> reviewEdit(Command c, List<Transaction> state) {
 		Set<Long> marked = marks().stream().map(ReviewMark::transactionId).collect(Collectors.toSet());
 		List<Transaction> reviewed = state.stream().filter(tx -> marked.contains(tx.id()) && !tx.isPending()).toList();
 		return reviewed.isEmpty() ? null
 				: context.bean(ReviewUseCase.class)
-					.edit(new ReviewUseCase.EditCommand(pick(reviewed, c.a()).id(), pick(categories, c.b()),
-							c.cents() % 2 == 0));
+					.edit(new ReviewUseCase.EditCommand(pick(reviewed, c.a()).id(), pick(categories, c.b())));
 	}
 
 	private static List<ReviewMark> marks() {

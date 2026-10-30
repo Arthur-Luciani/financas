@@ -318,3 +318,20 @@ Jornadas: a jornada da revisada e a de acessibilidade verdes.
 - `node tools/verificar.mjs` verde.
 
 ### Handoff
+
+**Feito.** A revisada sem o Lembrar: o cartão perde o bloco `.remember`, o L e o `Segmented`; `editChanged` compara só a
+categoria; o "Ao salvar" fica com as linhas de "só esta" e o aviso termina em "Só esta.". O back da edição perde o
+`remember` (`EditCommand`, `ReviewEditRequest`, `ReviewedItem`), o `along`, o `pending` e o `ruleAfter` da prévia e o
+`along` e o `leftTheQueue` da resposta; `plan` e `edit` só têm o caminho `ONLY_THIS` (`ReviewMark.edited(id, false,
+List.of())`). `Classifier.reachedBy` e `reaches` saíram com os casos do `ClassifierTest`; o record `Alike` fica (a
+prévia ainda o usa para as do lote que ficam). Contrato e `schema.d.ts` regenerados (sem `remember` em nenhum dos
+dois). `ReviewEditFlowTest` reescrito (só esta, a que saiu junto vira a escolhida, o fora da rotina fica, a que uma
+regra classifica vira manual, a regra do favorecido de outra decisão fica, só a revisada muda), specs do front
+(`edit.spec`, `review-page.spec`, `month-list.spec`), jornadas de `revisar` e `acessibilidade` e `docs/dominio.md`.
+
+**Pendente / pegadinhas.**
+- O `how` `PAYEE` das decisões antigas continua aparecendo como "sempre para …" na lista (a `ReviewMark` não mudou). →
+  descartada (fora do escopo, decidido no preparar)
+- O `Scope.PAYEE` da correção segue usado pela sugestão de correção repetida. → descartada (fora do escopo)
+- O L na revisada agora não faz nada (a tecla só vale na pendente, e lá também não: tirada na etapa 3). → resolvida aqui
+- Os prints do `comprovar-pr` ficam num comentário do PR da etapa. → resolvida (PR da etapa)

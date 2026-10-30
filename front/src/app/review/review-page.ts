@@ -13,7 +13,6 @@ import { capitalize, formatDayMonth, monthName } from '../shared/format';
 import { PrivacyToggle } from '../shared/privacy';
 import { EmptyState } from '../shared/ui/empty-state';
 import { Money } from '../shared/ui/money';
-import { SegmentOption, Segmented } from '../shared/ui/segmented';
 import { Skeleton } from '../shared/ui/skeleton';
 import { Tag } from '../shared/ui/tag';
 import { CategoryPicker } from '../transaction/category-picker';
@@ -24,9 +23,6 @@ import { editChanged, editLines, editNotice, editTitle } from './edit';
 import { guessReason } from './guess';
 import { joinQuestion, suggestionsIn } from './join';
 import { howText, nextPending } from './month-list';
-
-/** Lembrar a categoria (ADR-0033, item 2): só esta; sempre para o favorecido. */
-type RememberMode = 'only' | 'payee';
 
 interface Feedback {
   title: string;
@@ -51,8 +47,8 @@ interface Done {
  * (1, 2), quando há base; embaixo, a busca, com a lista suspensa ao focar ou digitar, que acha pelo caminho
  * ("farm" → Saúde › Farmácia), anda pelas setas, escolhe com o ↵ e cria categoria ou subcategoria ali mesmo.
  *
- * Clicar numa revisada abre o mesmo cartão para mudar a decisão (ADR-0033, item 5): a categoria atual, a
- * busca e o Lembrar como estava; "Ao salvar" diz o que muda (a prévia do back) e "Salvar alteração" (↵)
+ * Clicar numa revisada abre o mesmo cartão para mudar a decisão (ADR-0033, item 5): a categoria atual e a
+ * busca, sem Lembrar (muda só ela); "Ao salvar" diz o que muda (a prévia do back) e "Salvar alteração" (↵)
  * grava num lote novo.
  *
  * Escolher a categoria grava só esta (ADR-0033, item 2, mudado pela #376); a regra nasce no diálogo de regra
@@ -64,7 +60,7 @@ interface Done {
  */
 @Component({
   selector: 'app-review-page',
-  imports: [CategoryPicker, EmptyState, Money, Segmented, Tag, PrivacyToggle, Skeleton],
+  imports: [CategoryPicker, EmptyState, Money, Tag, PrivacyToggle, Skeleton],
   templateUrl: './review-page.html',
   styleUrl: './review-page.css',
   host: { '(document:keydown)': 'onKey($event)' },
@@ -159,30 +155,12 @@ export class ReviewPage {
   private readonly aimed = computed(() => this.guessTarget() ?? this.target() ?? this.guesses()[0]?.accountId ?? null);
   /** A categoria escolhida para a revisada aberta; `null` = a que ela tem. */
   protected readonly editAccount = signal<number | null>(null);
-  /** O Lembrar da revisada; `null` = como estava. */
-  protected readonly editRememberOverride = signal<RememberMode | null>(null);
   /** A revisada aberta, pelo id: recarregar a lista não pede a prévia de novo. */
   private readonly reviewedId = computed(() => this.shownReviewed()?.transaction.id ?? null);
   /** A categoria que a revisada tem hoje; `null` se dividida. */
   private readonly reviewedAccount = computed(() => {
     const rv = this.shownReviewed();
     return rv ? counterAccountId(rv.transaction) : null;
-  });
-  /** A decisão da revisada era "Sempre para" (a que saiu junto também). */
-  private readonly wasRemembered = computed(() => {
-    const rv = this.shownReviewed();
-    return !!rv && rv.remember && rv.how !== 'ONLY_THIS';
-  });
-  protected readonly canRememberReviewed = computed(() => !!this.shownReviewed()?.remember);
-  protected readonly editRememberMode = computed<RememberMode>(() =>
-    this.canRememberReviewed() ? (this.editRememberOverride() ?? (this.wasRemembered() ? 'payee' : 'only')) : 'only',
-  );
-  protected readonly editRememberOptions = computed<SegmentOption<RememberMode>[]>(() => {
-    const rv = this.shownReviewed();
-    return [
-      { id: 'only', label: 'Só esta' },
-      { id: 'payee', label: `Sempre para ${rv ? (rv.payeeName ?? rv.name) : ''}` },
-    ];
   });
   /** A categoria para onde a revisada vai ao salvar. */
   protected readonly editTo = computed(() => this.editAccount() ?? this.reviewedAccount());
@@ -192,8 +170,6 @@ export class ReviewPage {
       editChanged({
         before: String(this.reviewedAccount()),
         after: String(this.editTo()),
-        wasRemembered: this.wasRemembered(),
-        remember: this.editRememberMode() === 'payee',
       }),
   );
   /** O que salvar faz, pela prévia do back; `null` enquanto ela não volta. */
@@ -211,15 +187,10 @@ export class ReviewPage {
       before: this.categoryOf(rv),
       after: this.accounts.label(to),
       payee: rv.payeeName ?? rv.name,
-      canRemember: rv.remember,
-      wasRemembered: this.wasRemembered(),
-      remember: this.editRememberMode() === 'payee',
+      hasPayee: rv.payeeName !== null,
       preview: {
-        along: p.along.map((a) => a.date),
         staying: p.staying.map((a) => a.date),
-        pending: p.pending.map((a) => a.date),
         ruleBefore: label(p.ruleBefore),
-        ruleAfter: label(p.ruleAfter),
       },
     });
   });
@@ -268,17 +239,16 @@ export class ReviewPage {
         }
       }
     });
-    // a prévia do "Ao salvar" acompanha a categoria e o Lembrar da revisada aberta
+    // a prévia do "Ao salvar" acompanha a categoria da revisada aberta
     effect((onCleanup) => {
       const id = this.reviewedId();
       const accountId = this.editTo();
-      const remember = this.editRememberMode() === 'payee';
       const changed = this.editChanged();
       this.editPreview.set(null);
       if (id === null || !changed || accountId === null) {
         return;
       }
-      const sub = this.api.previewReviewEdit(id, { accountId, remember }).subscribe({
+      const sub = this.api.previewReviewEdit(id, { accountId }).subscribe({
         next: (p) => this.editPreview.set(p),
         error: (e) => this.feedback.set({ title: 'Não deu para ver o que muda', detail: apiMessage(e) }),
       });
@@ -389,15 +359,6 @@ export class ReviewPage {
     return id === null ? 'Dividida' : this.accounts.label(id);
   }
 
-  /** L: só esta <-> sempre para o favorecido, na revisada aberta (a pendente não tem Lembrar). */
-  protected toggleRemember(): void {
-    if (this.shownReviewed()) {
-      if (this.canRememberReviewed()) {
-        this.editRememberOverride.set(this.editRememberMode() === 'payee' ? 'only' : 'payee');
-      }
-    }
-  }
-
   /**
    * R, o botão da sugestão e o link: o diálogo de regra (ADR-0038). Com sugestão, abre com ela; sem, a partir da
    * transação, com a categoria do primeiro palpite. O foco volta ao controle que abriu.
@@ -472,31 +433,17 @@ export class ReviewPage {
     if (!rv || accountId === null || !this.canSave()) {
       return;
     }
-    const remember = this.editRememberMode() === 'payee';
-    const notice = {
-      name: rv.name,
-      before: this.categoryOf(rv),
-      after: this.accounts.label(accountId),
-      payee: rv.payeeName ?? rv.name,
-      remember,
-      droppedRule: !remember && this.editPreview()?.ruleBefore != null && this.editPreview()?.ruleAfter == null,
-    };
+    const notice = { name: rv.name, before: this.categoryOf(rv), after: this.accounts.label(accountId) };
     this.busy.set(true);
-    this.api.editReview(rv.transaction.id, { accountId, remember }).subscribe({
+    this.api.editReview(rv.transaction.id, { accountId }).subscribe({
       next: (result) => {
         this.history.update((h) => [...h, { batchId: result.batchId, transactionId: rv.transaction.id }]);
         this.feedback.set({
           title: 'Alterado',
-          detail: editNotice({ ...notice, along: result.along.length, left: result.leftTheQueue.length }),
+          detail: editNotice(notice),
         });
         this.resetOptions();
-        const left = new Set(result.leftTheQueue);
-        this.selectedId.set(
-          nextPending(
-            this.queue().filter((i) => !left.has(i.transaction.id)),
-            rv.transaction,
-          ) ?? rv.transaction.id,
-        );
+        this.selectedId.set(nextPending(this.queue(), rv.transaction) ?? rv.transaction.id);
         this.overview.refresh();
         const month = this.month();
         if (month) {
@@ -574,9 +521,6 @@ export class ReviewPage {
     } else if (key === 'e') {
       event.preventDefault();
       this.extraordinary.update((v) => !v);
-    } else if (key === 'l') {
-      event.preventDefault();
-      this.toggleRemember();
     } else if (key === 't') {
       event.preventDefault();
       this.focusTitle();
@@ -638,7 +582,6 @@ export class ReviewPage {
     this.extraordinary.set(false);
     this.titleDraft.set(null);
     this.editAccount.set(null);
-    this.editRememberOverride.set(null);
   }
 
   /**
