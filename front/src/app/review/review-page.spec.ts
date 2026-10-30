@@ -179,7 +179,7 @@ describe('revisão (tela)', () => {
     await render();
     key('Enter');
 
-    expect(classified().request.body.accountId).toBe(CINEMA.id);
+    expect(classified().request.body).toMatchObject({ accountId: CINEMA.id, scope: 'ONLY_THIS' });
   });
 
   it('segurar ↵ ou 1 não decide (a repetição da tecla não conta)', async () => {
@@ -206,7 +206,7 @@ describe('revisão (tela)', () => {
     await withGuesses();
     key('2');
 
-    expect(classified().request.body.accountId).toBe(MERCADO.id);
+    expect(classified().request.body).toMatchObject({ accountId: MERCADO.id, scope: 'ONLY_THIS' });
   });
 
   it('dentro da busca, ↵ escolhe o que a busca achou, não o palpite', async () => {
@@ -573,13 +573,12 @@ describe('revisão (tela)', () => {
   });
 
   it('o aviso depois de decidir é o toast, com o Desfazer', async () => {
-    key('l');
-    await render();
     row('Mercado').click();
     classified().flush({ transaction: transaction(), resolution: null, leftTheQueue: [], batchId: 3 });
     await render();
     const toast = el.querySelector('.feedback')!;
 
+    expect(text(toast.querySelector('.feedback-detail'))).toBe('Só esta.');
     expect(toast.parentElement?.getAttribute('role')).toBe('status');
     [...toast.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.includes('Desfazer'))!.click();
     expect(http.expectOne((r) => r.url === '/api/history/3/undo')).toBeTruthy();
