@@ -25,7 +25,7 @@ ADR novo: o próximo número, o cabeçalho com o status, e esta tabela atualizad
 | [0009](0009-sinal-backup-e-migracoes.md) | Valor com sinal, backup antes de migrar e migrações em duas fases | Substituído em parte por ADR-0014 |
 | [0010](0010-fatos-e-decisoes.md) | Separar fatos de decisões — extrato guardado e histórico de decisões | Substituído em parte por ADR-0014, ADR-0016 |
 | [0011](0011-base-visual-e-conta.md) | Base visual do front, esconder valores, movimento e a tela Conta | Substituído em parte por ADR-0020, ADR-0027 |
-| [0012](0012-motor-de-regras.md) | Motor de regras — regra como entidade, prévia, tela Regras e sugestões | Substituído em parte por ADR-0027, ADR-0033, ADR-0036 |
+| [0012](0012-motor-de-regras.md) | Motor de regras — regra como entidade, prévia, tela Regras e sugestões | Substituído em parte por ADR-0027, ADR-0033, ADR-0036, ADR-0040 |
 | [0013](0013-tendencias.md) | Tendências — o gasto entre meses | Substituído em parte por ADR-0019 |
 | [0014](0014-livro-em-partida-dobrada.md) | Livro em partida dobrada, fontes separadas do domínio | Substituído em parte por ADR-0036 |
 | [0015](0015-reescrita-lado-a-lado-testes-e-processo.md) | Reescrita lado a lado, estratégia de testes e processo de trabalho | Aceito |
@@ -52,4 +52,5 @@ ADR novo: o próximo número, o cabeçalho com o status, e esta tabela atualizad
 | [0036](0036-regras-por-especificidade.md) | Regras por especificidade: a categoria padrão do favorecido e o "sou eu" viram regras | Aceito |
 | [0037](0037-fluxo-autonomo.md) | Trabalho grande anda sozinho: contrato por etapa, branch de entrega e merge automático das etapas | Aceito |
 | [0038](0038-card-de-regra.md) | Um card de regra só, na lista ou num diálogo, sobre um formato só de regra | Aceito |
-| [0039](0039-favorecidos-que-pedem-regra.md) | Favorecidos que pedem uma regra | Aceito |
+| [0039](0039-favorecidos-que-pedem-regra.md) | Favorecidos que pedem uma regra | Substituído em parte por ADR-0040 |
+| [0040](0040-sugestao-de-regra-so-com-base.md) | Sugestão de regra só com base: 3 escolhas à mão unânimes, sem nome parecido | Aceito |

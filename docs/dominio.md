@@ -217,10 +217,11 @@ esta muda (`MANUAL`), e a regra do favorecido não muda; as do
 lote guardam a marca que tinham. As outras já classificadas não mudam, e o fora da rotina desta fica. A sidebar corrige com escopo "só esta", pelo favorecido (a regra dele e o apelido) ou por uma regra (cria
 ou edita), com prévia (`RulePreview`: o que muda (as pendentes e esta), as já classificadas que mudariam
 só com "aplicar também", o que sai, o que fica escondido por outra regra, as manuais que casariam); o
-"aplicar também" (`adopt`) leva junto as já classificadas escolhidas. **Sugestões** (`domain.suggestion`): regras pela correção repetida ou
-pelo nome parecido, e, depois dessas, o favorecido que **pede regra** (`RuleHints`, ADR-0039: nos últimos 90 dias, 3 ou
-mais à mão e categorias diferentes, mesmo valor repetido ou trocas da categoria da regra; a regra vem proposta pelos
-grupos por conta, e o motivo também sai em `ruleHint` na lista de favorecidos, com a mesma proposta, calculada com a transação aberta mais recente do favorecido ou, sem aberta, a mais recente da janela), e junções (valores opostos, datas próximas, contraparte que é você). "Não sugerir"
+"aplicar também" (`adopt`) leva junto as já classificadas escolhidas. **Sugestões** (`domain.suggestion`, ADR-0040): só com base, isto é, 3 ou mais
+escolhas à mão anteriores que a regra casaria, todas na mesma conta. Primeiro a correção repetida (a conta padrão do
+favorecido; para pessoa, uma regra de valor), depois o favorecido que **pede regra** (`RuleHints`, ADR-0039: nos últimos 90 dias, 3 ou
+mais à mão e categorias diferentes, mesmo valor repetido ou trocas da categoria da regra; a regra proposta é a faixa
+do único grupo de escolhas à mão em que o valor cai, sem a própria transação; sem base, nada; o motivo também sai em `ruleHint` na lista de favorecidos, com a mesma proposta, calculada com a transação aberta mais recente do favorecido ou, sem aberta, a mais recente da janela). A sugestão em forma de regra não sai para quem segue uma regra (aceitar a editaria), e junções (valores opostos, datas próximas, contraparte que é você). "Não sugerir"
 fica guardado pela assinatura, fora do histórico.
 
 ---
