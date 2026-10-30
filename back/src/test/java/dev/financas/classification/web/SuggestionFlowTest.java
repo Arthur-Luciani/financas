@@ -35,7 +35,7 @@ class SuggestionFlowTest extends ClassificationFlowTest {
 			assertThat(s.get("kind").asString()).isEqualTo("REPEATED");
 			assertThat(s.get("text").asString())
 				.isEqualTo("Você pôs 3 de Primor Supermerca em Mercado à mão. Sempre que for Primor Supermerca, Mercado?");
-			assertThat(s.get("reach").asInt()).isEqualTo(1);
+			assertThat(s.has("reach")).isFalse();
 			assertThat(s.get("command").get("scope").asString()).isEqualTo("PAYEE");
 		});
 

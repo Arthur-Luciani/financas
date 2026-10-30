@@ -1137,13 +1137,10 @@ export interface components {
         };
         "dev.financas.classification.web.correction.ReviewEditRequest": {
             accountId: number | null;
-            remember: boolean | null;
         };
         "dev.financas.classification.web.correction.CorrectionController.ReviewEditResponse": {
             transaction: components["schemas"]["dev.financas.ledger.web.transaction.TransactionView"];
             resolution: components["schemas"]["dev.financas.classification.web.correction.CorrectionController.ResolutionView"];
-            along: number[];
-            leftTheQueue: number[];
             batchId: number | null;
         };
         "dev.financas.classification.web.correction.CorrectionController.Alike": {
@@ -1153,12 +1150,9 @@ export interface components {
             date: string;
         };
         "dev.financas.classification.web.correction.CorrectionController.ReviewEditPreview": {
-            along: components["schemas"]["dev.financas.classification.web.correction.CorrectionController.Alike"][];
             staying: components["schemas"]["dev.financas.classification.web.correction.CorrectionController.Alike"][];
-            pending: components["schemas"]["dev.financas.classification.web.correction.CorrectionController.Alike"][];
             payeeName: string | null;
             ruleBefore: number | null;
-            ruleAfter: number | null;
         };
         "dev.financas.insights.web.recurring.RecurringController.GroupRequest": {
             groupKey: string | null;
@@ -1402,8 +1396,6 @@ export interface components {
             kind: "REPEATED" | "NEEDS_RULE";
             text: string;
             command: components["schemas"]["dev.financas.classification.web.correction.CorrectionRequest"];
-            /** Format: int32 */
-            reach: number;
         };
         "dev.financas.classification.web.correction.CorrectionController.Chosen": {
             /** Format: int64 */
@@ -1427,8 +1419,6 @@ export interface components {
             name: string;
             payeeName: string | null;
             statusPending: boolean;
-            remember: boolean;
-            alike: components["schemas"]["dev.financas.classification.web.correction.CorrectionController.Alike"][];
             guesses: components["schemas"]["dev.financas.classification.web.correction.CorrectionController.Guess"][];
         };
         "dev.financas.classification.web.correction.CorrectionController.ReviewMonth": {
@@ -1439,7 +1429,6 @@ export interface components {
             transaction: components["schemas"]["dev.financas.ledger.web.transaction.TransactionView"];
             name: string;
             payeeName: string | null;
-            remember: boolean;
             how: string;
             along: components["schemas"]["dev.financas.classification.web.correction.CorrectionController.Chosen"] | null;
         };

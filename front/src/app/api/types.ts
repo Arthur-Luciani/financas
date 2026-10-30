@@ -114,7 +114,7 @@ export type ReviewGuess = S['dev.financas.classification.web.correction.Correcti
 export type ReviewedItem = S['dev.financas.classification.web.correction.CorrectionController.ReviewedItem'];
 export type ReviewMonth = S['dev.financas.classification.web.correction.CorrectionController.ReviewMonth'];
 export type ReviewResult = S['dev.financas.classification.web.correction.CorrectionController.ReviewResponse'];
-/** A mudança de uma revisada (ADR-0033, item 5): a categoria nova e o Lembrar. */
+/** A mudança de uma revisada (ADR-0033, item 5): a categoria nova (só ela muda). */
 export type ReviewEdit = S['dev.financas.classification.web.correction.ReviewEditRequest'];
 /** O que a mudança de uma revisada faz, antes de salvar. */
 export type ReviewEditPreview = S['dev.financas.classification.web.correction.CorrectionController.ReviewEditPreview'];

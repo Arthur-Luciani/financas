@@ -182,41 +182,6 @@ public final class Classifier {
 	}
 
 	/**
-	 * As pendentes que o "Sempre para" do favorecido alcança (ADR-0033, item 6; ADR-0036): as do favorecido
-	 * (cadastrado ou ainda um rascunho, sem id) que a regra {@code own} decidiria, e que nenhuma outra regra
-	 * que vale antes dela resolve. {@code own} é a regra do favorecido que o "Sempre para" edita; nula, o
-	 * "Sempre para" cria uma sem direção, que vale depois de todas.
-	 *
-	 * <p>
-	 * Não depende de qual é a conta, salvo quando ela não serviria para a pendente (a conta do próprio fato, ou
-	 * encerrada antes da data dela).
-	 */
-	public List<Transaction> reachedBy(Payee payee, Rule own, Collection<Transaction> transactions) {
-		return transactions.stream().filter(Transaction::isPending).filter(tx -> reaches(payee, own, tx)).toList();
-	}
-
-	/**
-	 * A regra do "Sempre para" decidiria esta transação, pendente ou já classificada (a mudança de uma
-	 * revisada, ADR-0033, item 5)? É do favorecido, tem um fato só e nenhuma regra que vale antes dela lhe dá
-	 * uma conta utilizável.
-	 */
-	public boolean reaches(Payee payee, Rule own, Transaction tx) {
-		Optional<Entry> single = theFact(tx);
-		if (single.isEmpty() || !payees.resolveOrDraft(single.get().counterparty())
-			.map(Payee::identifiers)
-			.equals(Optional.of(payee.identifiers()))) {
-			return false;
-		}
-		if (own != null && !own.matches(single.get(), payeeOf(tx).map(Payee::id).orElse(null))) {
-			return false;
-		}
-		List<Rule> before = matching(tx).stream()
-			.filter(rule -> own == null || (!Objects.equals(rule.id(), own.id()) && RuleOrder.precedes(rule, own)))
-			.toList();
-		return byRule(tx, single.get(), before, false).isEmpty();
-	}
-
-	/**
 	 * A transação como o cadastro a deixa, se ela o segue ({@link #follows}): com a decisão, ou de
 	 * volta a pendente se a classificação do app perdeu o motivo. A mesma instância se nada muda.
 	 */

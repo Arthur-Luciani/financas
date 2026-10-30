@@ -59,18 +59,24 @@ const PREVIEW: Preview = {
 const ORIGIN = { transaction: transaction(), resolution: RESOLUTION, rule: null };
 
 describe('rule-dialog: a semente do card', () => {
-  it('parte da transação: favorecido, valor e meio dela, no sentido dela, e a categoria do palpite', () => {
+  it('parte da transação: favorecido e sentido dela, sem valor e sem meio, e a categoria pedida', () => {
     const form = seedOf(ORIGIN, null, MERCADO.id);
 
     expect(form).toMatchObject({
       payeeOp: 'this',
-      amountOp: 'eq',
-      channels: ['PIX'],
+      amountOp: 'none',
+      channels: [],
       direction: 'OUT',
       counterAccountId: MERCADO.id,
       title: '',
     });
-    expect(form.amountA).toBe('60,00');
+    expect(form.amountA).toBe('');
+  });
+
+  it('sem categoria pedida, usa a da transação', () => {
+    const tx = transaction({ entries: [fact(), counter(MERCADO.id)] });
+
+    expect(seedOf({ ...ORIGIN, transaction: tx }, null, null).counterAccountId).toBe(MERCADO.id);
   });
 
   it('com o favorecido cadastrado, a condição é o cadastro', () => {
@@ -90,7 +96,6 @@ describe('rule-dialog: a semente do card', () => {
       signature: 's',
       kind: 'REPEATED',
       text: 'Criar a regra?',
-      reach: 2,
       command: {
         scope: 'RULE',
         accountId: MERCADO.id,
@@ -116,7 +121,6 @@ describe('rule-dialog: a semente do card', () => {
       signature: 's',
       kind: 'PAYEE_DEFAULT',
       text: 'Sempre que for Pessoa Exemplo, Mercado?',
-      reach: 2,
       command: { scope: 'PAYEE', accountId: MERCADO.id, title: 'Futebol', rule: null },
     } as unknown as RuleSuggestion;
 
@@ -267,7 +271,7 @@ describe('diálogo de regra (tela)', () => {
     await render();
 
     expect(el.querySelector('.dialog')?.getAttribute('aria-modal')).toBe('true');
-    expect(el.querySelector('#rule-dialog-title')?.textContent).toBe('Definir uma regra');
+    expect(el.querySelector('#rule-dialog-title')?.textContent).toBe('Criar regra');
     expect(el.querySelector('.origin')?.textContent).toContain('Pessoa Exemplo');
     expect(el.querySelector('.bank')?.textContent).toContain('PIX ENVIADO');
     expect(el.querySelector('app-rule-editor')).not.toBeNull();
@@ -298,8 +302,9 @@ describe('diálogo de regra (tela)', () => {
       scope: 'RULE',
       accountId: MERCADO.id,
       payeeOfTransaction: true,
-      rule: { id: null, payeeId: null, direction: 'OUT', amountMin: 60, amountMax: 60, channels: ['PIX'] },
+      rule: { id: null, payeeId: null, direction: 'OUT', channels: null },
     });
+    expect(post.request.body.rule.amountMin ?? null).toBeNull();
     post.flush({ batchId: 8 });
     await render();
 
