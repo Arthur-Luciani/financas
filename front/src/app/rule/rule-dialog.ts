@@ -82,8 +82,9 @@ function directionOf(o: RuleOrigin): 'IN' | 'OUT' {
 }
 
 /**
- * O card com que o diálogo abre: a regra da sugestão, a regra que a transação já segue ou a semente da
- * própria transação (favorecido, valor e meio dela, no sentido dela; a categoria do primeiro palpite).
+ * O card com que o diálogo abre: a regra da sugestão, a regra que a transação já segue, a sugestão do
+ * favorecido (sem regra: o favorecido e o sentido da transação, sem valor nem meio) ou a semente da própria
+ * transação (favorecido, valor e meio dela, no sentido dela; a categoria do primeiro palpite).
  */
 export function seedOf(o: RuleOrigin, suggestion: RuleSuggestion | null, accountId: number | null): RuleForm {
   const base = emptyForm();
@@ -119,17 +120,29 @@ export function seedOf(o: RuleOrigin, suggestion: RuleSuggestion | null, account
   if (o.rule) {
     return formOf(o.rule);
   }
+  const payee = {
+    payeeOp: o.resolution.payeeId !== null ? ('payee' as const) : reportedName(o) !== null ? ('this' as const) : ('any' as const),
+    payeeId: o.resolution.payeeId,
+    direction: directionOf(o),
+  };
+  if (command) {
+    // a sugestão do favorecido (sem regra): a frase fala só dele, então sem o valor nem o meio da transação
+    return {
+      ...base,
+      ...payee,
+      title: command.title ?? '',
+      counterAccountId: command.accountId ?? accountId ?? counterAccountId(t),
+      extraordinary: !!command.extraordinary,
+    };
+  }
   const fact = factOf(o);
   const channel = fact?.channel ?? null;
-  const named = reportedName(o) !== null;
   const amount = fact?.amount ?? 0;
   const value = formatMoneyRaw(Math.abs(amount));
   return {
     ...base,
-    payeeOp: o.resolution.payeeId !== null ? 'payee' : named ? 'this' : 'any',
-    payeeId: o.resolution.payeeId,
+    ...payee,
     channels: channel ? [channel] : [],
-    direction: directionOf(o),
     amountOp: amount === 0 ? 'none' : 'eq',
     amountA: value,
     amountB: value,
