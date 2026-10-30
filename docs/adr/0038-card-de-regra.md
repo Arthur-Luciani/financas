@@ -12,6 +12,11 @@ das etapas está em [`card-de-regra.md`](../plan/card-de-regra.md); o desenho, n
 [Cofre — App](https://claude.ai/artifact/A1odyeBjAopdfj54MLrqWz), seção "Card de regra (#295)", escolhido pelo usuário
 entre alternativas e revisto por uma crítica de design.
 
+**A regra nasce no diálogo (2026-10-30, #376):** na revisão, "Definir uma regra… R" vira o link "Criar regra…" (R),
+que só aparece sem sugestão, e o título do diálogo sem regra seguida passa a "Criar regra"; a semente sem sugestão
+é o favorecido e o sentido da transação, sem valor e sem meio, também na sidebar
+([ADR-0033](0033-classificacao-previsivel.md), item 2).
+
 ## Contexto
 Criar e editar regra tem dois desenhos e dois modelos:
 
