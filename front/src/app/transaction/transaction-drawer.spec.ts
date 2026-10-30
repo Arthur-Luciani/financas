@@ -355,7 +355,6 @@ describe('sidebar de correção (tela)', () => {
       kind: 'REPEATED',
       text: 'Você pôs 2 de R$ 60 para Pessoa Exemplo em Mercado à mão. Criar a regra?',
       command: { scope: 'RULE', accountId: MERCADO.id, title: 'Futebol', payeeOfTransaction: true, adopt: [9] },
-      reach: 1,
     } as RuleSuggestion;
     suggestions = [suggestion];
     TestBed.inject(TransactionDrawerStore).close();
@@ -374,7 +373,7 @@ describe('sidebar de correção (tela)', () => {
 
   it('a sugestão "pede regra" não aparece na sidebar', async () => {
     suggestions = [
-      { signature: 'NEEDS_RULE:7:MIXED_CATEGORIES', kind: 'NEEDS_RULE', text: 'Feira: pede regra', reach: 0, command: { scope: 'RULE' } },
+      { signature: 'NEEDS_RULE:7:MIXED_CATEGORIES', kind: 'NEEDS_RULE', text: 'Feira: pede regra', command: { scope: 'RULE' } },
     ] as unknown as RuleSuggestion[];
     TestBed.inject(TransactionDrawerStore).close();
     await render();

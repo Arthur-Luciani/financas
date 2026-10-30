@@ -2,7 +2,6 @@ package dev.financas.classification.application.review;
 
 import java.time.YearMonth;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -23,7 +22,6 @@ import dev.financas.classification.domain.guess.CategoryGuesses;
 import dev.financas.classification.domain.payee.CounterpartyNames;
 import dev.financas.classification.domain.payee.DisplayNames;
 import dev.financas.classification.domain.payee.Payee;
-import dev.financas.classification.domain.payee.PayeeIdentifier;
 import dev.financas.classification.domain.review.ReviewMark;
 import dev.financas.classification.domain.rule.PayeeRules;
 import dev.financas.classification.domain.rule.Rule;
@@ -68,16 +66,12 @@ public class ReviewUseCase {
 	 * Uma pendente na fila.
 	 *
 	 * @param statusPending algum lançamento ainda não efetivado na fonte (ADR-0014, item 10)
-	 * @param remember      o "Lembrar a categoria" começa em "Sempre para" (ADR-0033, item 2): dá para
-	 *                      lembrar, porque a transação tem um fato só, com contraparte
-	 * @param payee         o favorecido do "Sempre para": o cadastrado ou, sem cadastro, o nome informado como
-	 *                      o Cofre o mostra; nulo sem contraparte
-	 * @param alike         as outras pendentes, de qualquer mês, que o "Sempre para" leva junto, pelo critério da
-	 *                      decisão (ADR-0033, item 6); vazio quando não dá para lembrar
+	 * @param payee         o favorecido: o cadastrado ou, sem cadastro, o nome informado como o Cofre o
+	 *                      mostra; nulo sem contraparte
 	 * @param guesses       o palpite e as alternativas, com o motivo; vazio sem base
 	 */
-	public record Item(Transaction transaction, Resolution resolution, boolean statusPending, boolean remember,
-			String payee, List<Transaction> alike, List<CategoryGuesses.Guess> guesses) {
+	public record Item(Transaction transaction, Resolution resolution, boolean statusPending,
+			String payee, List<CategoryGuesses.Guess> guesses) {
 	}
 
 	/**
@@ -158,35 +152,18 @@ public class ReviewUseCase {
 	}
 
 	private List<Item> queue(YearMonth month, List<Transaction> all) {
-		List<Transaction> allPending = all.stream().filter(Transaction::isPending).toList();
-		List<Transaction> pending = allPending.stream()
+		List<Transaction> pending = all.stream()
+			.filter(Transaction::isPending)
 			.filter(tx -> month == null || YearMonth.from(tx.date()).equals(month))
 			.toList();
 		Map<Long, Resolution> resolutions = reclassifier.resolutionsOf(pending);
 		Classifier classifier = reclassifier.classifier();
 		CategoryGuesses guesses = CategoryGuesses.of(classifier, pending.isEmpty() ? List.of() : all);
-		// as iguais de um favorecido são as mesmas para todas as dele: uma varredura por favorecido
-		record Reach(Set<PayeeIdentifier> identifiers, Long ruleId) {
-		}
-		Map<Reach, List<Transaction>> reached = new HashMap<>();
 		return pending.stream().map(tx -> {
 			Resolution resolution = resolutions.get(tx.id());
-			boolean remember = remembersByDefault(tx);
-			String payee = payeeName(tx, resolution, remember);
-			List<Transaction> alike = !remember ? List.of()
-					: classifier.payees()
-						.resolveOrDraft(tx.facts().getFirst().counterparty())
-						.map(draft -> {
-							Optional<Rule> own = decidingFor(classifier, draft, tx);
-							return reached.computeIfAbsent(new Reach(draft.identifiers(), own.map(Rule::id).orElse(null)),
-									key -> classifier.reachedBy(draft, own.orElse(null), allPending));
-						})
-						.orElse(List.of())
-						.stream()
-						.filter(other -> !other.id().equals(tx.id()))
-						.toList();
+			String payee = payeeName(tx, resolution, remembersByDefault(tx));
 			return new Item(tx, resolution, tx.facts().stream().anyMatch(fact -> fact.status() == EntryStatus.PENDING),
-					remember, payee, alike, guesses.forTransaction(tx));
+					payee, guesses.forTransaction(tx));
 		}).toList();
 	}
 

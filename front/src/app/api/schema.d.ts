@@ -1402,8 +1402,6 @@ export interface components {
             kind: "REPEATED" | "NEEDS_RULE";
             text: string;
             command: components["schemas"]["dev.financas.classification.web.correction.CorrectionRequest"];
-            /** Format: int32 */
-            reach: number;
         };
         "dev.financas.classification.web.correction.CorrectionController.Chosen": {
             /** Format: int64 */
@@ -1427,8 +1425,6 @@ export interface components {
             name: string;
             payeeName: string | null;
             statusPending: boolean;
-            remember: boolean;
-            alike: components["schemas"]["dev.financas.classification.web.correction.CorrectionController.Alike"][];
             guesses: components["schemas"]["dev.financas.classification.web.correction.CorrectionController.Guess"][];
         };
         "dev.financas.classification.web.correction.CorrectionController.ReviewMonth": {

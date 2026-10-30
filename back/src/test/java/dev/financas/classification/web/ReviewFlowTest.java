@@ -24,8 +24,7 @@ class ReviewFlowTest extends ClassificationFlowTest {
 		JsonNode second = pix(checking, "-40.10", "2026-08-10", "PRIMOR SUPERMERCA");
 		JsonNode third = pix(checking, "-12.00", "2026-08-20", "Primor  Supermerca");
 		JsonNode other = pix(checking, "-30.00", "2026-08-21", "Uber do Brasil");
-		assertThat(queue("2026-08")).hasSize(4)
-			.allSatisfy(item -> assertThat(item.get("remember").asBoolean()).isTrue());
+		assertThat(queue("2026-08")).hasSize(4);
 
 		JsonNode decision = review(first.get("id").asLong(),
 				Map.of("scope", "PAYEE", "accountId", market, "title", "Compra do mês")).ok();
@@ -121,24 +120,14 @@ class ReviewFlowTest extends ClassificationFlowTest {
 		JsonNode september = pix(checking, "-99.90", "2026-09-05", "Zamp Academia");
 		JsonNode alreadyDecided = pix(checking, "-15.00", "2026-06-05", "Zamp Academia");
 		correct(alreadyDecided.get("id").asLong(), Map.of("scope", "ONLY_THIS", "accountId", category("Lanche"))).ok();
-		JsonNode fee = record(checking, "-2.50", "2026-08-07", "FEE", "TARIFA", null);
+		record(checking, "-2.50", "2026-08-07", "FEE", "TARIFA", null);
 		List<Long> expected = List.of(july.get("id").asLong(), sameMonth.get("id").asLong(),
 				september.get("id").asLong());
 
-		List<JsonNode> queue = queue("2026-08");
-		JsonNode item = queue.stream()
-			.filter(i -> i.get("transaction").get("id").asLong() == august.get("id").asLong())
-			.findFirst()
-			.orElseThrow();
-		assertThat(item.get("alike")).extracting(a -> a.get("id").asLong())
-			.containsExactlyInAnyOrderElementsOf(expected);
-		assertThat(item.get("alike")).extracting(a -> a.get("date").asString())
-			.contains("2026-07-05", "2026-09-05", "2026-08-25");
-		// sem contraparte não há favorecido para lembrar: nada sai junto
-		assertThat(queue).filteredOn(i -> i.get("transaction").get("id").asLong() == fee.get("id").asLong())
-			.singleElement()
-			.satisfies(i -> assertThat(i.get("alike")).isEmpty());
-
+		assertThat(queue("2026-08")).allSatisfy(i -> {
+			assertThat(i.has("alike")).isFalse();
+			assertThat(i.has("remember")).isFalse();
+		});
 		JsonNode decision = review(august.get("id").asLong(), Map.of("scope", "PAYEE", "accountId", gym)).ok();
 
 		assertThat(decision.get("leftTheQueue")).extracting(JsonNode::asLong).containsExactlyElementsOf(expected.stream()
@@ -184,7 +173,7 @@ class ReviewFlowTest extends ClassificationFlowTest {
 		pixToPerson(checking, "-50.00", "2026-02-04", "Fulana de Tal");
 
 		assertThat(queue("2026-02")).singleElement()
-			.satisfies(item -> assertThat(item.get("remember").asBoolean()).isTrue());
+			.satisfies(item -> assertThat(item.get("payeeName").asString()).isEqualTo("Fulana de Tal"));
 	}
 
 	@Test
@@ -220,7 +209,7 @@ class ReviewFlowTest extends ClassificationFlowTest {
 		long shopping = category("Compras");
 		JsonNode first = pix(checking, "-80.00", "2026-06-04", "PIX Marketplace");
 		JsonNode second = pix(checking, "-35.00", "2026-06-12", "PIX MARKETPLACE");
-		assertThat(queue("2026-06")).hasSize(2).allSatisfy(item -> assertThat(item.get("remember").asBoolean()).isTrue());
+		assertThat(queue("2026-06")).hasSize(2);
 
 		JsonNode decision = review(first.get("id").asLong(), Map.of("scope", "PAYEE", "accountId", shopping)).ok();
 

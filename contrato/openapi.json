@@ -4328,13 +4328,9 @@
           },
           "command" : {
             "$ref" : "#/components/schemas/dev.financas.classification.web.correction.CorrectionRequest"
-          },
-          "reach" : {
-            "type" : "integer",
-            "format" : "int32"
           }
         },
-        "required" : [ "command", "kind", "reach", "signature", "text" ]
+        "required" : [ "command", "kind", "signature", "text" ]
       },
       "dev.financas.classification.web.correction.CorrectionController.Chosen" : {
         "type" : "object",
@@ -4399,15 +4395,6 @@
           "statusPending" : {
             "type" : "boolean"
           },
-          "remember" : {
-            "type" : "boolean"
-          },
-          "alike" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/dev.financas.classification.web.correction.CorrectionController.Alike"
-            }
-          },
           "guesses" : {
             "type" : "array",
             "items" : {
@@ -4415,7 +4402,7 @@
             }
           }
         },
-        "required" : [ "alike", "guesses", "name", "payeeName", "remember", "statusPending", "transaction" ]
+        "required" : [ "guesses", "name", "payeeName", "statusPending", "transaction" ]
       },
       "dev.financas.classification.web.correction.CorrectionController.ReviewMonth" : {
         "type" : "object",

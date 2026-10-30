@@ -37,18 +37,15 @@ public class SuggestionsUseCase {
 
 	private final Reclassifier reclassifier;
 
-	private final CorrectTransactionUseCase correct;
-
 	private final DismissalRepository dismissals;
 
 	private final Clock clock;
 
 	public SuggestionsUseCase(TransactionRepository transactions, Reclassifier reclassifier,
-			CorrectTransactionUseCase correct, DismissalRepository dismissals, Clock clock) {
+			DismissalRepository dismissals, Clock clock) {
 		this.clock = clock;
 		this.transactions = transactions;
 		this.reclassifier = reclassifier;
-		this.correct = correct;
 		this.dismissals = dismissals;
 	}
 
@@ -57,10 +54,8 @@ public class SuggestionsUseCase {
 	 *
 	 * @param text    a frase
 	 * @param command a correção que a aceita, já preenchida
-	 * @param reach   quantas transações mudam ao aceitar
 	 */
-	public record RuleSuggestion(String signature, RuleSuggestions.Kind kind, String text, Command command,
-			int reach) {
+	public record RuleSuggestion(String signature, RuleSuggestions.Kind kind, String text, Command command) {
 	}
 
 	public List<RuleSuggestion> forTransaction(long transactionId) {
@@ -72,8 +67,7 @@ public class SuggestionsUseCase {
 			.stream()
 			.map(s -> {
 				Command command = commandFor(tx, s.proposal(), s.adopt());
-				return new RuleSuggestion(s.signature(), s.kind(), text(tx, s, classifier), command,
-						correct.preview(command).changes().size());
+				return new RuleSuggestion(s.signature(), s.kind(), text(tx, s, classifier), command);
 			})
 			.toList();
 	}

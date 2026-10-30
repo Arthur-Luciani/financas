@@ -209,6 +209,20 @@ Fluxos via HTTP (`FlowTest`):
 
 ### Handoff
 
+**Feito.** `ReviewUseCase.Item` sem `remember` e `alike`, e a fila sem a varredura (`Reach`, `reached`, `reachedBy`);
+`ReviewItem` (API) acompanha. `RuleSuggestion` e `SuggestionView` sem `reach`, e o `SuggestionsUseCase` sem a
+dependência da correção (e sem a prévia por sugestão). Contrato e `schema.d.ts` regenerados. `ReviewFlowTest` e
+`SuggestionFlowTest` afirmam a ausência de `alike`, `remember` e `reach`; `tools/e2e` (`doMesmoFavorecido`, o preparo da
+jornada "mudar uma revisada…") usa `payeeName` e `ONLY_THIS`; a spec do front monta o `ReviewItem` sem os campos;
+`docs/dominio.md` descreve a fila de agora.
+
+**Pendente / pegadinhas.**
+- Os testes de `ReviewFlowTest` compartilham o banco da classe e dependem da ordem (a do JUnit sai do nome do método):
+  renomear o teste do "alike" fez o primeiro ver a tarifa dele. Mantive o nome antigo. → descartada (fora do escopo;
+  trocar o nome é arriscado até alguém isolar o banco por teste)
+- `reach` saiu também das fixtures de `transaction-drawer.spec.ts`. → resolvida aqui
+- `Alike`, `Classifier.reachedBy` e o `remember` da revisada ficam para a etapa 5. → #376 etapa 5
+
 ## 5. A revisada sem o Lembrar
 
 **Revisar:** sim — muda o que a pessoa vê ao mudar uma decisão, e a etapa tira do back o "Sempre para" da edição.

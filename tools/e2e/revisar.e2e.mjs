@@ -95,10 +95,10 @@ jornada('mudar uma revisada na própria revisão e desfazer', async ({ page }) =
   assert.ok(folhas.length >= 2, 'a demonstração tem duas subcategorias de despesa');
   const [de, para] = folhas;
   const mae = contas.find((c) => c.id === para.parentId);
-  // a decisão a mudar: "Sempre para", pela API
-  const item = fila.find((i) => i.remember) ?? fila[0];
+  // a decisão a mudar: "só esta", pela API
+  const item = fila.find((i) => i.payeeName) ?? fila[0];
   const alvo = item.transaction.id;
-  const decisao = await api(`/review/${alvo}`, { metodo: 'POST', corpo: { scope: item.remember ? 'PAYEE' : 'ONLY_THIS', accountId: de.id } });
+  const decisao = await api(`/review/${alvo}`, { metodo: 'POST', corpo: { scope: 'ONLY_THIS', accountId: de.id } });
 
   await abrir(page, `/revisar/${periodo}`);
   const bloco = page.locator('.month-block', { has: page.getByRole('heading', { name: /^Revisadas/ }) });
