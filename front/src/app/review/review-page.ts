@@ -24,8 +24,6 @@ import { guessReason } from './guess';
 import { joinQuestion, suggestionsIn } from './join';
 import { howText, nextPending } from './month-list';
 
-/** Lembrar a categoria (ADR-0033, item 2): só esta; sempre para o favorecido. */
-
 interface Feedback {
   title: string;
   detail: string;
@@ -49,8 +47,8 @@ interface Done {
  * (1, 2), quando há base; embaixo, a busca, com a lista suspensa ao focar ou digitar, que acha pelo caminho
  * ("farm" → Saúde › Farmácia), anda pelas setas, escolhe com o ↵ e cria categoria ou subcategoria ali mesmo.
  *
- * Clicar numa revisada abre o mesmo cartão para mudar a decisão (ADR-0033, item 5): a categoria atual, a
- * busca e o Lembrar como estava; "Ao salvar" diz o que muda (a prévia do back) e "Salvar alteração" (↵)
+ * Clicar numa revisada abre o mesmo cartão para mudar a decisão (ADR-0033, item 5): a categoria atual e a
+ * busca, sem Lembrar (muda só ela); "Ao salvar" diz o que muda (a prévia do back) e "Salvar alteração" (↵)
  * grava num lote novo.
  *
  * Escolher a categoria grava só esta (ADR-0033, item 2, mudado pela #376); a regra nasce no diálogo de regra

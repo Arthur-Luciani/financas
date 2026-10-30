@@ -94,7 +94,7 @@ class CorrectionController {
 	 *
 	 * @param name      o nome desta transação
 	 * @param payeeName o favorecido do "Sempre para" (cadastrado ou como o banco o informa); nulo sem contraparte
-		 * @param how       como ficou: {@code ONLY_THIS} (só esta), {@code PAYEE} (sempre para o favorecido),
+	 * @param how       como ficou: {@code ONLY_THIS} (só esta), {@code PAYEE} (sempre para o favorecido),
 	 *                  {@code RULE} (uma regra criada na revisão) ou {@code ALONG} (saiu junto com a escolhida)
 	 * @param along     a escolhida com que ela saiu junto; nula se ela é a escolhida ou não existe mais
 	 */

@@ -259,10 +259,8 @@ public class ReviewUseCase {
 
 	/**
 	 * A mudança de uma revisada, calculada sobre o cadastro de agora: a prévia e a mudança usam a mesma.
-	 *
-	 * @param payee o favorecido (cadastrado ou o rascunho); vazio sem contraparte
 	 */
-	private record EditPlan(Transaction transaction, Optional<Payee> payee, String payeeName,
+	private record EditPlan(Transaction transaction, String payeeName,
 			List<Transaction> staying, Long ruleBefore) {
 	}
 
@@ -288,7 +286,7 @@ public class ReviewUseCase {
 		Rule deciding = payee.flatMap(p -> decidingFor(now, p, tx)).orElse(null);
 		Long before = deciding == null ? null : deciding.then().counterAccountId();
 		// só esta não mexe na regra do favorecido (ADR-0036, item 5): a transação vira manual e a regra fica
-		return new EditPlan(tx, payee, payeeName, group, before);
+		return new EditPlan(tx, payeeName, group, before);
 	}
 
 	/** A regra do favorecido que decide a transação; vazio sem ela (ou com o favorecido ainda sem cadastro). */
