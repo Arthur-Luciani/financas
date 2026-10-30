@@ -131,11 +131,14 @@ class PayeesFlowTest extends ClassificationFlowTest {
 	void theListCarriesTheRuleHintOnlyForThePayeeThatNeedsARule() {
 		long checking = checking("Pede Regra Bank");
 		String recent = java.time.LocalDate.now(java.time.ZoneId.systemDefault()).minusDays(3).toString();
-		for (String[] each : new String[][] { { "-10.00", "Cat A" }, { "-20.00", "Cat B" }, { "-30.00", "Cat C" } }) {
-			long category = category("Pede Regra " + each[1]);
+		long a = category("Pede Regra Cat A");
+		long b = category("Pede Regra Cat B");
+		for (String[] each : new String[][] { { "-10.00", "A" }, { "-12.00", "A" }, { "-14.00", "A" }, { "-30.00", "B" } }) {
 			correct(pix(checking, each[0], recent, "Sacolao Pede Regra").get("id").asLong(),
-					Map.of("accountId", category)).ok();
+					Map.of("accountId", each[1].equals("A") ? a : b)).ok();
 		}
+		// a regra proposta nasce desta, e os 3 de 10 a 14 são a base dela (ADR-0040)
+		pix(checking, "-11.00", recent, "Sacolao Pede Regra");
 		pix(checking, "-5.00", recent, "Sacolao Calmo");
 
 		assertThat(payees().stream()
@@ -144,7 +147,7 @@ class PayeesFlowTest extends ClassificationFlowTest {
 			.orElseThrow()
 			.get("ruleHint")
 			.get("text")
-			.asString()).isEqualTo("3 à mão em 3 categorias diferentes nos últimos 90 dias");
+			.asString()).isEqualTo("4 à mão em 2 categorias diferentes nos últimos 90 dias");
 		assertThat(payees().stream()
 			.filter(p -> p.get("name").asString().equals("Sacolao Calmo"))
 			.findFirst()

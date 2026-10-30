@@ -68,7 +68,7 @@ public class ListPayeesUseCase {
 	 * @param factAccountIds   as contas onde estão as transações dele, que não servem de destino
 	 * @param createdAt        quando foi cadastrado; nulo no nome sem cadastro ou cadastrado antes das datas
 	 * @param updatedAt        quando o que ele decide mudou pela última vez; nulo se nunca, depois das datas
-	 * @param ruleHint         por que ele pede uma regra (ADR-0039); nulo se não pede
+	 * @param ruleHint         por que ele pede uma regra (ADR-0039); nulo se não pede ou se não há base para a regra
 	 */
 	public record Entry(Long id, String name, String nickname, List<PayeeIdentifier> identifiers, int transactionCount, BigDecimal total, LocalDate lastDate,
 			List<MergeSuggestion> mergeSuggestions, List<Long> ruleIds, List<Long> factAccountIds, Instant createdAt,
@@ -77,11 +77,13 @@ public class ListPayeesUseCase {
 
 	/**
 	 * O motivo de pedir regra: o sinal, a frase inteira, a assinatura de "Não sugerir" e a regra proposta (ADR-0039,
-	 * item 3), calculada com a transação aberta mais recente dele (ou, sem aberta, a mais recente da janela).
+	 * item 3; ADR-0040), calculada com a transação aberta mais recente dele (ou, sem aberta, a mais recente da
+	 * janela). Os campos da regra continuam anuláveis no contrato, mas hoje vêm sempre: sem regra com base, não há
+	 * motivo.
 	 *
 	 * @param direction o sentido da transação usada na proposta
 	 * @param amountMin a faixa de valor da regra proposta
-	 * @param accountId a categoria do grupo, se o valor cai na faixa de um só
+	 * @param accountId a categoria do grupo de escolhas à mão em que o valor cai
 	 * @param title     o nome mais usado no grupo
 	 */
 	public record RuleHint(RuleHints.Signal signal, String text, String signature, @Nullable Direction direction,
@@ -93,6 +95,10 @@ public class ListPayeesUseCase {
 	public record MergeSuggestion(@Nullable Long payeeId, String name) {
 	}
 
+	/**
+	 * O motivo e a regra proposta a partir da transação mais recente do favorecido (a pendente, se houver); sem base
+	 * para a regra (ADR-0040), o favorecido não pede regra.
+	 */
 	private RuleHint ruleHint(RuleHints.Hint hint, String identity, List<Transaction> own, List<Transaction> all,
 			Classifier classifier) {
 		Comparator<Transaction> latest = Comparator.comparing(Transaction::date).thenComparing(Transaction::id);
@@ -100,15 +106,11 @@ public class ListPayeesUseCase {
 			.filter(Transaction::isPending)
 			.max(latest)
 			.or(() -> own.stream().filter(tx -> Classifier.theFact(tx).isPresent()).max(latest));
-		if (sample.isEmpty()) {
-			return new RuleHint(hint.signal(), SuggestionsUseCase.reason(hint), hint.signature(), null, null, null, null,
-					null);
-		}
-		dev.financas.ledger.domain.transaction.Entry fact = Classifier.theFact(sample.get()).orElseThrow();
-		RuleSuggestions.Proposal proposal = RuleSuggestions.proposalFor(identity, fact.amount().abs(), all, classifier,
-				LocalDate.now(clock));
-		return new RuleHint(hint.signal(), SuggestionsUseCase.reason(hint), hint.signature(), Direction.of(fact),
-				proposal.amountMin(), proposal.amountMax(), proposal.accountId(), proposal.title());
+		return sample.flatMap(tx -> RuleSuggestions.proposalFor(identity, tx, all, classifier, LocalDate.now(clock))
+			.map(proposal -> new RuleHint(hint.signal(), SuggestionsUseCase.reason(hint), hint.signature(),
+					Direction.of(Classifier.theFact(tx).orElseThrow()), proposal.amountMin(), proposal.amountMax(),
+					proposal.accountId(), proposal.title())))
+			.orElse(null);
 	}
 
 	public List<Entry> execute() {

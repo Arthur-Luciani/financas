@@ -1,5 +1,6 @@
 package dev.financas.boot.application.demo;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -116,15 +117,14 @@ public class SeedDemoUseCase {
 		}
 		long snacks = createAccount.execute(category("Lanches")).value().id();
 		long coffee = createAccount.execute(category("Café")).value().id();
-		long sweets = createAccount.execute(category("Doces")).value().id();
 		bakeryByHand(life, snacks, coffee);
-		cafeteriaByHand(life, snacks, coffee, sweets);
+		cafeteriaByHand(life, snacks, coffee);
 	}
 
 	/**
 	 * Três idas à padaria, nos últimos 90 dias, trocadas à mão para duas categorias que o lote {@code DEMO} não
-	 * criou (desfazer o lote confere que nenhuma categoria dele foi usada depois). É o que faz a padaria "pedir
-	 * regra" em O que o Cofre aprendeu e na revisão (ADR-0039).
+	 * criou (desfazer o lote confere que nenhuma categoria dele foi usada depois). A padaria tem o sinal de "pedir
+	 * regra" (ADR-0039), mas 2 em Lanches e 1 em Café não são base para regra nenhuma: o Cofre não sugere (ADR-0040).
 	 */
 	private void bakeryByHand(DemoLife life, long snacks, long coffee) {
 		LocalDate today = life.today();
@@ -143,10 +143,11 @@ public class SeedDemoUseCase {
 	}
 
 	/**
-	 * As três idas mais antigas à cafeteria (a mais nova fica em "A classificar") trocadas à mão, cada uma para uma
-	 * categoria (duas na mesma fariam a "correção repetida" passar na frente): a Revisão mostra "pede regra" com a regra proposta para a que ficou na fila (ADR-0039, item 3).
+	 * As idas à cafeteria trocadas à mão, menos a mais nova (fica em "A classificar"): os lanches para "Lanches" e os
+	 * cafés para "Café". Duas categorias fazem a cafeteria "pedir regra", e os 3 cafés dão base à regra proposta para
+	 * o café que ficou na fila (ADR-0039, item 3; ADR-0040).
 	 */
-	private void cafeteriaByHand(DemoLife life, long snacks, long coffee, long sweets) {
+	private void cafeteriaByHand(DemoLife life, long snacks, long coffee) {
 		LocalDate today = life.today();
 		List<Transaction> visits = search
 			.search(today.minusDays(60), today, TransactionFilter.query(DemoCatalog.bankName(DemoCatalog.CAFETERIA)))
@@ -155,10 +156,10 @@ public class SeedDemoUseCase {
 			.stream()
 			.sorted(Comparator.comparing(Transaction::date))
 			.toList();
-		long[] targets = { snacks, coffee, sweets };
-		for (int i = 0; i < targets.length && i < visits.size() - 1; i++) {
-			correct.correct(new CorrectTransactionUseCase.Command(visits.get(i).id(),
-					CorrectTransactionUseCase.Scope.ONLY_THIS, targets[i], null, null, null, null, null, null));
+		for (Transaction visit : visits.subList(0, Math.max(0, visits.size() - 1))) {
+			boolean snack = visit.facts().getFirst().amount().abs().compareTo(BigDecimal.TEN) > 0;
+			correct.correct(new CorrectTransactionUseCase.Command(visit.id(), CorrectTransactionUseCase.Scope.ONLY_THIS,
+					snack ? snacks : coffee, null, null, null, null, null, null));
 		}
 	}
 

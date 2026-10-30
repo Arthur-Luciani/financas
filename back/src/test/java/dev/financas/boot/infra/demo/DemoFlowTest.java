@@ -120,13 +120,13 @@ class DemoFlowTest extends DemoFlowBase {
 
 	@Test
 	@Order(6)
-	void theBakeryAsksForARuleBecauseThreeVisitsWereMovedByHand() {
+	void theBakeryMovedByHandHasNoBaseForARuleSoItDoesNotAskForOne() {
 		JsonNode bakery = list(get("/api/payees")).stream()
 			.filter(payee -> payee.get("name").asString().contains("Trigo Bom"))
 			.findFirst()
 			.orElseThrow();
 
-		assertThat(bakery.get("ruleHint").isNull()).isFalse();
+		assertThat(bakery.get("ruleHint").isNull()).as("2 em Lanches e 1 em Café não são base").isTrue();
 	}
 
 	@Test
@@ -143,9 +143,9 @@ class DemoFlowTest extends DemoFlowBase {
 			.getFirst();
 
 		assertThat(suggestion.get("kind").asString()).isEqualTo("NEEDS_RULE");
-		assertThat(suggestion.get("command").get("accountId").isNull()).as("a faixa de um grupo só dá a categoria").isFalse();
-		assertThat(suggestion.get("command").get("rule").get("amountMin").decimalValue()).isEqualByComparingTo("18.50");
-		assertThat(suggestion.get("command").get("rule").get("amountMax").decimalValue()).isEqualByComparingTo("18.50");
+		assertThat(suggestion.get("command").get("accountId").isNull()).as("os 3 cafés dão a categoria").isFalse();
+		assertThat(suggestion.get("command").get("rule").get("amountMin").decimalValue()).isEqualByComparingTo("8.50");
+		assertThat(suggestion.get("command").get("rule").get("amountMax").decimalValue()).isEqualByComparingTo("9.00");
 	}
 
 	@Test
