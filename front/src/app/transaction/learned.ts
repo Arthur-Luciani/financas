@@ -92,31 +92,16 @@ export function saveNotice(
 }
 
 /**
- * O aviso depois de responder na Revisar (ADR-0033, item 2): esta com o nome e a categoria; com "Sempre
- * para", o favorecido daqui para frente e as pendentes que saíram junto.
+ * O aviso depois de responder na Revisar (ADR-0033, item 2): esta com o nome e a categoria, e "Só esta." (a regra
+ * nasce no diálogo de regra, que tem o aviso dele).
  *
  * @param name     o nome com que esta ficou (o digitado é só desta)
  * @param extraordinary marcada fora da rotina, que vale só para esta
- * @param others   as iguais que saíram da fila junto
  */
-export function reviewNotice(r: {
-  scope: 'ONLY_THIS' | 'PAYEE';
-  payee: string;
-  name: string;
-  account: string;
-  extraordinary: boolean;
-  others: number;
-}): { title: string; detail: string } {
-  const title = `${r.name} → ${r.account}.`;
-  if (r.scope === 'ONLY_THIS') {
-    return { title, detail: ['Só esta.', r.extraordinary && 'Fora da rotina.'].filter((part) => !!part).join(' ') };
-  }
-  const others = r.others > 0 && `Levou junto ${r.others} ${r.others === 1 ? 'pendente' : 'pendentes'}.`;
+export function reviewNotice(r: { name: string; account: string; extraordinary: boolean }): { title: string; detail: string } {
   return {
-    title,
-    detail: [`Daqui para frente, ${r.payee} também.`, r.extraordinary && 'Fora da rotina só esta.', others]
-      .filter((part) => !!part)
-      .join(' '),
+    title: `${r.name} → ${r.account}.`,
+    detail: ['Só esta.', r.extraordinary && 'Fora da rotina.'].filter((part) => !!part).join(' '),
   };
 }
 

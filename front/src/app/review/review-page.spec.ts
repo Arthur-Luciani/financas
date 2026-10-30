@@ -20,7 +20,7 @@ function item(id: number): ReviewItem {
   return {
     transaction: transaction({ id }),
     name: 'Pessoa Exemplo',
-    payeeName: null,
+    payeeName: 'Pessoa Exemplo',
     statusPending: false,
     remember: true,
     alike,
@@ -163,7 +163,7 @@ describe('revisão (tela)', () => {
     await withGuesses();
     el.querySelector<HTMLButtonElement>('.guess')!.click();
 
-    expect(classified().request.body).toMatchObject({ accountId: FUTEBOL.id, scope: 'PAYEE' });
+    expect(classified().request.body).toMatchObject({ accountId: FUTEBOL.id, scope: 'ONLY_THIS' });
   });
 
   it('↵ fora da busca escolhe o palpite', async () => {
@@ -173,13 +173,13 @@ describe('revisão (tela)', () => {
     expect(classified().request.body.accountId).toBe(FUTEBOL.id);
   });
 
-  it('↵ grava o que o "Ao escolher" diz: a alternativa sob o mouse', async () => {
+  it('↵ grava a alternativa sob o mouse', async () => {
     await withGuesses();
     el.querySelector('.guess-alt')!.dispatchEvent(new MouseEvent('mouseenter'));
     await render();
     key('Enter');
 
-    expect(classified().request.body.accountId).toBe(CINEMA.id);
+    expect(classified().request.body).toMatchObject({ accountId: CINEMA.id, scope: 'ONLY_THIS' });
   });
 
   it('segurar ↵ ou 1 não decide (a repetição da tecla não conta)', async () => {
@@ -191,23 +191,22 @@ describe('revisão (tela)', () => {
     http.expectNone((r) => r.method === 'POST');
   });
 
-  it('passar o mouse pelo palpite não apaga a categoria marcada na busca', async () => {
+  it('passar o mouse pelo palpite não apaga a categoria marcada na busca: o ↵ grava a marcada', async () => {
     await withGuesses();
-    search().focus();
     await type('cine');
-    expect(text(el.querySelector('.effect-head b'))).toBe('Ao escolher Lazer › Cinema:');
     el.querySelector('.guess')!.dispatchEvent(new MouseEvent('mouseenter'));
     el.querySelector('.guess')!.dispatchEvent(new MouseEvent('mouseleave'));
     await render();
+    el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
 
-    expect(text(el.querySelector('.effect-head b'))).toBe('Ao escolher Lazer › Cinema:');
+    expect(classified().request.body.accountId).toBe(CINEMA.id);
   });
 
   it('1 e 2 escolhem as alternativas', async () => {
     await withGuesses();
     key('2');
 
-    expect(classified().request.body.accountId).toBe(MERCADO.id);
+    expect(classified().request.body).toMatchObject({ accountId: MERCADO.id, scope: 'ONLY_THIS' });
   });
 
   it('dentro da busca, ↵ escolhe o que a busca achou, não o palpite', async () => {
@@ -219,17 +218,11 @@ describe('revisão (tela)', () => {
     expect(classified().request.body.accountId).toBe(CINEMA.id);
   });
 
-  it('"Ao escolher" fala do palpite e acompanha a alternativa sob o mouse', async () => {
-    await withGuesses();
-    expect(text(el.querySelector('.effect-head b'))).toBe('Ao escolher Lazer › Futebol:');
-
-    el.querySelector('.guess-alt')!.dispatchEvent(new MouseEvent('mouseenter'));
-    await render();
-    expect(text(el.querySelector('.effect-head b'))).toBe('Ao escolher Lazer › Cinema:');
-
-    el.querySelector('.guess-alt')!.dispatchEvent(new MouseEvent('mouseleave'));
-    await render();
-    expect(text(el.querySelector('.effect-head b'))).toBe('Ao escolher Lazer › Futebol:');
+  it('a pendente não tem Lembrar nem a caixa "Ao escolher"', () => {
+    expect(el.querySelector('.current .remember')).toBeNull();
+    expect(el.querySelector('.current .effect')).toBeNull();
+    expect(el.querySelector('.current')?.textContent).not.toContain('Lembrar a categoria');
+    expect(el.querySelector('.current')?.textContent).not.toContain('Ao escolher');
   });
 
   it('a busca é um campo: a lista só abre ao focar ou ao digitar, sem a grade e sem os atalhos 1–9', async () => {
@@ -279,7 +272,7 @@ describe('revisão (tela)', () => {
     expect(row('Futebol').textContent).toContain('Lazer › ');
     key('Enter', search());
 
-    expect(classified().request.body).toEqual({ scope: 'PAYEE', accountId: FUTEBOL.id, extraordinary: false, title: undefined });
+    expect(classified().request.body).toEqual({ scope: 'ONLY_THIS', accountId: FUTEBOL.id, extraordinary: false, title: undefined });
   });
 
   it('com a busca vazia, as subcategorias do grupo principal já estão abertas: um clique escolhe', () => {
@@ -348,7 +341,7 @@ describe('revisão (tela)', () => {
     pending.flush({ transaction: transaction(), resolution: null, leftTheQueue: [], batchId: 3 });
   });
 
-  it('E e L continuam valendo fora da busca e vão na correção: L troca para "Só esta"', async () => {
+  it('E vale fora da busca e vai na correção; o L na pendente não faz nada', async () => {
     key('e');
     key('l');
     await render();
@@ -357,33 +350,27 @@ describe('revisão (tela)', () => {
     expect(classified().request.body).toEqual({ scope: 'ONLY_THIS', accountId: MERCADO.id, extraordinary: true, title: undefined });
   });
 
-  it('o Lembrar começa em "Sempre para" o favorecido, mesmo para uma pessoa', () => {
-    const on = el.querySelector('.remember button.on');
-    expect(on?.textContent?.trim()).toBe('Sempre para Pessoa Exemplo');
-    expect(el.textContent).not.toContain('Parece uma pessoa');
-    expect(el.textContent).not.toContain('Lembrar quando for');
-  });
-
-  it('"Só esta" no Lembrar classifica só esta', async () => {
-    [...el.querySelectorAll<HTMLButtonElement>('.remember button')].find((b) => b.textContent?.trim() === 'Só esta')!.click();
-    await render();
-    row('Mercado').click();
-
-    expect(classified().request.body.scope).toBe('ONLY_THIS');
-  });
-
-  it('o nome digitado vai como nome desta transação, com o Lembrar em "Sempre para"', async () => {
+  it('o nome digitado vai como nome desta transação, só esta', async () => {
     const name = el.querySelector<HTMLInputElement>('input[aria-label="Nome desta transação"]')!;
     name.value = 'Pão de queijo';
     name.dispatchEvent(new Event('input'));
     await render();
     row('Mercado').click();
 
-    expect(classified().request.body).toEqual({ scope: 'PAYEE', accountId: MERCADO.id, extraordinary: false, title: 'Pão de queijo' });
+    expect(classified().request.body).toEqual({ scope: 'ONLY_THIS', accountId: MERCADO.id, extraordinary: false, title: 'Pão de queijo' });
   });
 
-  it('o favorecido aparece embaixo do nome', () => {
+  it('o favorecido aparece embaixo do nome quando o item tem favorecido, e some sem ele', async () => {
     expect(el.querySelector('.payee-line')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Favorecido Pessoa Exemplo');
+
+    month = { pending: [{ ...item(1), payeeName: null }, item(2)], reviewed: [] };
+    fixture.destroy();
+    fixture = TestBed.createComponent(ReviewPage);
+    fixture.componentRef.setInput('period', '2026-08');
+    el = fixture.nativeElement;
+    await render();
+
+    expect(el.querySelector('.current .payee-line')).toBeNull();
   });
 
   it('o nome se dá no título: T põe o foco nele, sem o botão "Dar um nome"', () => {
@@ -393,11 +380,24 @@ describe('revisão (tela)', () => {
     expect(document.activeElement?.getAttribute('aria-label')).toBe('Nome desta transação');
   });
 
-  it('R abre o diálogo de regra desta transação', () => {
-    key('r');
-
+  it('sem sugestão, o link "Criar regra…" e o R abrem o diálogo a partir da transação', () => {
+    const link = el.querySelector<HTMLButtonElement>('.toggles .create-rule')!;
+    expect(text(link)).toBe('Criar regra… R');
+    expect(el.querySelector('.suggestion')).toBeNull();
     const dialog = TestBed.inject(RuleDialogStore);
-    expect(dialog.request()).toEqual({ transactionId: 1, suggestion: null, accountId: null, review: true });
+
+    link.click();
+    expect(dialog.request()).toMatchObject({ transactionId: 1, suggestion: null, accountId: null, review: true });
+    dialog.close();
+    key('r');
+    expect(dialog.request()).toMatchObject({ transactionId: 1, suggestion: null, accountId: null, review: true });
+  });
+
+  it('sem sugestão, o link abre com a categoria do primeiro palpite', async () => {
+    await withGuesses();
+    el.querySelector<HTMLButtonElement>('.toggles .create-rule')!.click();
+
+    expect(TestBed.inject(RuleDialogStore).request()).toMatchObject({ suggestion: null, accountId: FUTEBOL.id, review: true });
   });
 
   it('"Criar regra" abre o diálogo com a sugestão e a categoria dela', async () => {
@@ -405,7 +405,6 @@ describe('revisão (tela)', () => {
       signature: 'sig',
       kind: 'REPEATED',
       text: 'Criar a regra?',
-      reach: 2,
       command: { scope: 'RULE', accountId: MERCADO.id, title: 'Futebol', payeeOfTransaction: true, rule: { direction: 'OUT' } },
     } as unknown as RuleSuggestion;
     suggestions = [suggestion];
@@ -420,12 +419,25 @@ describe('revisão (tela)', () => {
     expect(TestBed.inject(RuleDialogStore).request()).toEqual({ transactionId: 1, suggestion, accountId: MERCADO.id, review: true });
   });
 
+  it('com sugestão, o cartão mostra "Criar regra" com R e não mostra o link', async () => {
+    suggestions = [
+      { signature: 's', kind: 'REPEATED', text: 'Café?', command: { scope: 'RULE', accountId: MERCADO.id } } as unknown as RuleSuggestion,
+    ];
+    fixture.destroy();
+    fixture = TestBed.createComponent(ReviewPage);
+    fixture.componentRef.setInput('period', '2026-08');
+    el = fixture.nativeElement;
+    await render();
+
+    expect(text(el.querySelector('.suggestion .create-rule'))).toBe('Criar regra R');
+    expect(el.querySelector('.toggles .create-rule')).toBeNull();
+  });
+
   it('R abre o diálogo com a proposta do cartão, mesmo sem conta', async () => {
     const suggestion = {
       signature: 'NEEDS_RULE:7:MIXED_CATEGORIES',
       kind: 'NEEDS_RULE',
-      text: 'Feira: 3 à mão em 2 categorias diferentes nos últimos 90 dias. Definir uma regra?',
-      reach: 0,
+      text: 'Feira: 3 à mão em 2 categorias diferentes nos últimos 90 dias. Criar regra?',
       command: { scope: 'RULE', payeeOfTransaction: true, rule: { amountMin: 60, amountMax: 60 } },
     } as unknown as RuleSuggestion;
     suggestions = [suggestion];
@@ -444,8 +456,7 @@ describe('revisão (tela)', () => {
     const suggestion = {
       signature: 'NEEDS_RULE:7:MIXED_CATEGORIES',
       kind: 'NEEDS_RULE',
-      text: 'Feira: 3 à mão em 2 categorias diferentes nos últimos 90 dias. Definir uma regra?',
-      reach: 0,
+      text: 'Feira: 3 à mão em 2 categorias diferentes nos últimos 90 dias. Criar regra?',
       command: { scope: 'RULE', payeeOfTransaction: true, rule: { amountMin: 60, amountMax: 60 } },
     } as unknown as RuleSuggestion;
     suggestions = [suggestion];
@@ -493,71 +504,7 @@ describe('revisão (tela)', () => {
     expect(TestBed.inject(RuleDialogStore).request()).not.toBeNull();
   });
 
-  /** As linhas do "Ao escolher": a marca, o texto e o lado. */
-  function effect(): string[] {
-    return [...el.querySelectorAll('.effect li')].map((li) =>
-      [...li.querySelectorAll('span')]
-        .map((span) => span.textContent?.trim())
-        .filter(Boolean)
-        .join(' | '),
-    );
-  }
-
-  it('"Ao escolher" diz, antes do clique, as pendentes que saem junto, daqui e de outros meses', () => {
-    expect(el.querySelector('.effect-head b')?.textContent).toBe('Ao escolher a categoria:');
-    expect(effect()).toEqual([
-      '✓ | Esta transação vai para a categoria escolhida | 1',
-      '✓ | Pendentes de Pessoa Exemplo também (1 aqui na fila, 1 em julho) | 2',
-      '✓ | As próximas de Pessoa Exemplo vêm na categoria escolhida | daqui para frente',
-      '· | Nada já classificado muda.',
-    ]);
-  });
-
-  it('o quadro acompanha a categoria sob o mouse', async () => {
-    row('Cinema').dispatchEvent(new MouseEvent('mouseenter'));
-    await render();
-    const label = el.querySelector('.effect-head b')?.textContent ?? '';
-
-    expect(label).toMatch(/^Ao escolher .*Cinema:$/);
-    expect(effect()[0]).toMatch(/Esta transação vai para .*Cinema \| 1$/);
-
-    el.querySelector('.current .list')!.dispatchEvent(new MouseEvent('mouseleave'));
-    search().blur();
-    await render();
-    expect(el.querySelector('.effect-head b')?.textContent).toBe('Ao escolher a categoria:');
-  });
-
-  it('a lista marca a que sai junto e diz as de outros meses embaixo', () => {
-    const rows = [...el.querySelectorAll('.month-block')[0].querySelectorAll('.row')];
-    expect(rows[0].textContent).not.toContain('sai junto');
-    expect(rows[1].textContent).toContain('sai junto');
-    expect(el.querySelector('.month-block .elsewhere')?.textContent?.trim()).toBe('Saem junto também 1 de julho, fora deste mês.');
-  });
-
-  it('com "Só esta", nada sai junto e as iguais continuam na fila', async () => {
-    key('l');
-    await render();
-
-    expect(el.querySelector('.month-block')?.textContent).not.toContain('sai junto');
-    expect(el.querySelector('.month-block .elsewhere')).toBeNull();
-    expect(effect()).toContain('· | Na próxima de Pessoa Exemplo, eu pergunto de novo.');
-    expect(effect()).toContain('· | As outras pendentes de Pessoa Exemplo continuam na fila.');
-  });
-
-  it('fechar a lista tira o alvo dela: o "Ao escolher" volta à categoria escolhida', async () => {
-    search().focus();
-    row('Cinema').dispatchEvent(new MouseEvent('mouseenter'));
-    await render();
-    expect(el.querySelector('.effect-head b')?.textContent).toMatch(/Cinema:$/);
-    search().blur();
-    await render();
-
-    expect(el.querySelector('.effect-head b')?.textContent).toBe('Ao escolher a categoria:');
-  });
-
-  it('depois de decidir, a fila volta do back (as iguais das outras mudaram)', async () => {
-    key('l');
-    await render();
+  it('depois de decidir, a fila volta do back', async () => {
     row('Mercado').click();
     classified().flush({ transaction: transaction(), resolution: null, leftTheQueue: [], batchId: 3 });
 
@@ -626,13 +573,12 @@ describe('revisão (tela)', () => {
   });
 
   it('o aviso depois de decidir é o toast, com o Desfazer', async () => {
-    key('l');
-    await render();
     row('Mercado').click();
     classified().flush({ transaction: transaction(), resolution: null, leftTheQueue: [], batchId: 3 });
     await render();
     const toast = el.querySelector('.feedback')!;
 
+    expect(text(toast.querySelector('.feedback-detail'))).toBe('Só esta.');
     expect(toast.parentElement?.getAttribute('role')).toBe('status');
     [...toast.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.includes('Desfazer'))!.click();
     expect(http.expectOne((r) => r.url === '/api/history/3/undo')).toBeTruthy();

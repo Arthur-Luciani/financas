@@ -6,16 +6,7 @@ import { ClassificationApi } from '../api/classification-api';
 import { apiMessage } from '../api/errors';
 import { HistoryApi } from '../api/history-api';
 import { LedgerApi } from '../api/ledger-api';
-import {
-  JoinSuggestion,
-  ReviewEditPreview,
-  ReviewGuess,
-  ReviewItem,
-  ReviewResult,
-  ReviewedItem,
-  RuleSuggestion,
-  Transaction,
-} from '../api/types';
+import { JoinSuggestion, ReviewEditPreview, ReviewGuess, ReviewItem, ReviewedItem, RuleSuggestion, Transaction } from '../api/types';
 import { amountOf, channelLabel, channelOf, counterAccountId, facts } from '../ledger/transactions';
 import { OverviewStore } from '../overview/overview-store';
 import { capitalize, formatDayMonth, monthName } from '../shared/format';
@@ -30,7 +21,6 @@ import { MAX_TITLE_LENGTH, normalize } from '../rule/rule-form';
 import { reviewNotice } from '../transaction/learned';
 import { RuleDialogStore } from '../rule/rule-dialog';
 import { editChanged, editLines, editNotice, editTitle } from './edit';
-import { effectLines, effectTitle, elsewhere, elsewhereText } from './effect';
 import { guessReason } from './guess';
 import { joinQuestion, suggestionsIn } from './join';
 import { howText, nextPending } from './month-list';
@@ -65,11 +55,12 @@ interface Done {
  * busca e o Lembrar como estava; "Ao salvar" diz o que muda (a prévia do back) e "Salvar alteração" (↵)
  * grava num lote novo.
  *
- * O nome digitado é desta transação; "Lembrar a categoria" começa em "Sempre para" o favorecido, que cria ou
- * edita a regra dele (ADR-0036). Regra com condição (valor, descrição) é no diálogo de regra.
+ * Escolher a categoria grava só esta (ADR-0033, item 2, mudado pela #376); a regra nasce no diálogo de regra
+ * (ADR-0038), onde a pessoa confere a prévia e confirma: o cartão de sugestão (uma por vez) e, sem sugestão, o
+ * link "Criar regra…" abrem o diálogo. O nome digitado é desta transação.
  *
- * Atalhos: ↵ = o palpite, 1 e 2 = as alternativas, / = buscar, E = fora da rotina, L = lembrar (alterna: só esta / sempre para),
- * T = o nome (o foco no título), R = definir uma regra (o diálogo de regra), S = pular, Z = desfazer, Esc = voltar para o mês.
+ * Atalhos: ↵ = o palpite, 1 e 2 = as alternativas, / = buscar, E = fora da rotina,
+ * L = lembrar (só na revisada aberta: só esta / sempre para), T = o nome (o foco no título), R = criar regra (o diálogo), S = pular, Z = desfazer, Esc = voltar para o mês.
  */
 @Component({
   selector: 'app-review-page',
@@ -128,8 +119,6 @@ export class ReviewPage {
   private loadSeq = 0;
 
   protected readonly extraordinary = signal(false);
-  /** `null` = usar o padrão do item atual (`remember`). */
-  protected readonly rememberOverride = signal<RememberMode | null>(null);
   private readonly picker = viewChild(CategoryPicker);
   private readonly titleInput = viewChild<ElementRef<HTMLInputElement>>('titleInput');
   /** O que o usuário digitou no nome do item atual; `null` = não mexeu. */
@@ -155,63 +144,19 @@ export class ReviewPage {
     return normalize(facts(item.transaction)[0]?.counterparty?.name);
   }
 
-  /** Dá para lembrar a categoria do item: ele tem um favorecido (o back diz em `remember`). */
-  protected readonly canRemember = computed(() => {
-    const item = this.current();
-    return !!item && item.remember && !!this.keyOf(item);
-  });
-  /** Começa em "Sempre para" sempre que dá para lembrar (#262). */
-  protected readonly rememberMode = computed<RememberMode>(() => (this.canRemember() ? (this.rememberOverride() ?? 'payee') : 'only'));
-  protected readonly remember = computed(() => this.rememberMode() === 'payee');
-  protected readonly rememberOptions = computed<SegmentOption<RememberMode>[]>(() => {
-    const item = this.current();
-    return [
-      { id: 'only', label: 'Só esta' },
-      { id: 'payee', label: `Sempre para ${item ? this.payeeOf(item) : ''}` },
-    ];
-  });
   /** O nome do item foi editado? */
   protected readonly titleEdited = computed(() => {
     const draft = this.titleDraft();
     return draft !== null && draft.trim() !== (this.current()?.name ?? '');
   });
-  /** A conta sob o mouse ou marcada no seletor: o "Ao escolher" fala dela. */
+  /** A conta sob o mouse ou marcada no seletor: o ↵ fora da busca grava a apontada. */
   protected readonly target = signal<number | null>(null);
   /** O palpite e as alternativas da atual (#262): o primeiro com ↵, os outros com 1 e 2. */
   protected readonly guesses = computed(() => this.current()?.guesses ?? []);
   /** O palpite sob o mouse ou com o foco; não apaga a marcada no seletor ao sair dele. */
   protected readonly guessTarget = signal<number | null>(null);
-  /** A conta de que o "Ao escolher" fala (e que o ↵ fora da busca grava): o palpite apontado, a sob o mouse ou marcada no seletor; sem nenhuma, o palpite. */
+  /** A conta que o ↵ fora da busca grava: o palpite apontado, a sob o mouse ou marcada no seletor; sem nenhuma, o palpite. */
   private readonly aimed = computed(() => this.guessTarget() ?? this.target() ?? this.guesses()[0]?.accountId ?? null);
-  /** As pendentes que saem junto com a atual (o back as diz: `alike`), só com "Sempre para". */
-  private readonly goingAlong = computed(() => new Set(this.remember() ? (this.current()?.alike ?? []).map((a) => a.id) : []));
-  /** As pendentes iguais de outros meses, por mês. */
-  private readonly alikeElsewhere = computed(() =>
-    elsewhere(
-      (this.current()?.alike ?? []).map((a) => a.date),
-      this.month(),
-    ),
-  );
-  protected readonly effectTitle = computed(() => effectTitle(this.aimed() === null ? null : this.accounts.label(this.aimed())));
-  protected readonly effects = computed(() => {
-    const item = this.current();
-    const month = this.month();
-    return effectLines({
-      target: this.aimed() === null ? null : this.accounts.label(this.aimed()),
-      payee: item ? this.payeeOf(item) : '',
-      canRemember: this.canRemember(),
-      remember: this.remember(),
-      here: (item?.alike ?? []).filter((a) => month !== null && a.date.startsWith(month)).length,
-      elsewhere: this.alikeElsewhere(),
-      name: this.titleEdited() ? (this.titleDraft() ?? '').trim() || null : null,
-      extraordinary: this.extraordinary(),
-    });
-  });
-  /** "Saem junto também 1 de julho, fora deste mês." */
-  protected readonly elsewhereNote = computed(() => {
-    const text = this.remember() ? elsewhereText(this.alikeElsewhere()) : '';
-    return text ? `Saem junto também ${text}, fora deste mês.` : '';
-  });
   /** A categoria escolhida para a revisada aberta; `null` = a que ela tem. */
   protected readonly editAccount = signal<number | null>(null);
   /** O Lembrar da revisada; `null` = como estava. */
@@ -380,15 +325,6 @@ export class ReviewPage {
     return f?.counterparty?.name ?? f?.description ?? '';
   }
 
-  /** Aceitar: abre o diálogo de regra com a da sugestão preenchida e a prévia. */
-  protected openSuggestion(): void {
-    const item = this.current();
-    const s = this.suggestion();
-    if (item && s) {
-      this.ruleDialog.open(item.transaction.id, { suggestion: s, accountId: s.command.accountId ?? null, review: true });
-    }
-  }
-
   protected dismissSuggestion(): void {
     const s = this.suggestion();
     if (s) {
@@ -453,34 +389,27 @@ export class ReviewPage {
     return id === null ? 'Dividida' : this.accounts.label(id);
   }
 
-  /** O item sai junto com o atual ("Sempre para"): o back diz quais. */
-  protected goesAlong(item: ReviewItem): boolean {
-    return this.goingAlong().has(item.transaction.id);
-  }
-
-  /** L: só esta <-> sempre para o favorecido (na revisada aberta, o Lembrar dela). */
+  /** L: só esta <-> sempre para o favorecido, na revisada aberta (a pendente não tem Lembrar). */
   protected toggleRemember(): void {
     if (this.shownReviewed()) {
       if (this.canRememberReviewed()) {
         this.editRememberOverride.set(this.editRememberMode() === 'payee' ? 'only' : 'payee');
       }
-    } else if (this.canRemember()) {
-      this.rememberOverride.set(this.remember() ? 'only' : 'payee');
     }
   }
 
   /**
-   * R: o diálogo de regra desta transação; abre com a proposta do cartão, quando há, e senão com o favorecido, o
-   * valor e o meio dela. O foco volta ao botão.
+   * R, o botão da sugestão e o link: o diálogo de regra (ADR-0038). Com sugestão, abre com ela; sem, a partir da
+   * transação, com a categoria do primeiro palpite. O foco volta ao controle que abriu.
    */
-  protected defineRule(): void {
+  protected createRule(): void {
     const item = this.current();
     if (item) {
       const s = this.suggestion();
       this.ruleDialog.open(item.transaction.id, {
         suggestion: s,
         accountId: s ? (s.command.accountId ?? null) : (this.guesses()[0]?.accountId ?? null),
-        origin: document.querySelector<HTMLElement>('.define-rule'),
+        origin: document.querySelector<HTMLElement>('.create-rule'),
         review: true,
       });
     }
@@ -501,17 +430,16 @@ export class ReviewPage {
     if (!item || this.busy()) {
       return;
     }
-    const scope = this.remember() ? 'PAYEE' : 'ONLY_THIS';
     const title = this.titleEdited() ? (this.titleDraft() ?? '').trim() : undefined;
     const name = title === undefined ? item.name : title || this.payeeOf(item);
     const extraordinary = this.extraordinary();
     this.busy.set(true);
-    this.api.classify(item.transaction.id, { scope, accountId, extraordinary, title }).subscribe({
+    this.api.classify(item.transaction.id, { scope: 'ONLY_THIS', accountId, extraordinary, title }).subscribe({
       next: (result) => {
         // a lista e o progresso esperam a fila voltar do back (senão o progresso recuaria até lá)
         const done = new Set([item.transaction.id, ...result.leftTheQueue]);
         this.history.update((h) => [...h, { batchId: result.batchId, transactionId: item.transaction.id }]);
-        this.feedback.set(this.describe(item, name, accountId, scope, extraordinary, result));
+        this.feedback.set(this.describe(name, accountId, extraordinary));
         this.resetOptions();
         this.selectedId.set(
           nextPending(
@@ -521,7 +449,7 @@ export class ReviewPage {
         );
         this.busy.set(false);
         this.overview.refresh();
-        // as iguais (`alike`) das outras mudaram: a fila volta do back, sem zerar o progresso
+        // a fila volta do back, sem zerar o progresso
         const month = this.month();
         if (month) {
           this.load(month, false);
@@ -654,7 +582,7 @@ export class ReviewPage {
       this.focusTitle();
     } else if (key === 'r') {
       event.preventDefault();
-      this.defineRule();
+      this.createRule();
     } else if (key === 's' && this.current() && this.queue().length > 1) {
       event.preventDefault();
       this.next();
@@ -708,33 +636,17 @@ export class ReviewPage {
     this.target.set(null);
     this.guessTarget.set(null);
     this.extraordinary.set(false);
-    this.rememberOverride.set(null);
     this.titleDraft.set(null);
     this.editAccount.set(null);
     this.editRememberOverride.set(null);
   }
 
   /**
-   * O aviso depois de responder: esta com o nome e a categoria e, com "Sempre para", o que muda daqui
-   * para frente (ADR-0027, item 1; ADR-0033, item 2).
+   * O aviso depois de responder: esta com o nome e a categoria, "Só esta." (ADR-0027, item 1; ADR-0033, item 2).
    *
    * @param name o nome com que o item ficou
    */
-  private describe(
-    item: ReviewItem,
-    name: string,
-    accountId: number,
-    scope: 'ONLY_THIS' | 'PAYEE',
-    extraordinary: boolean,
-    result: ReviewResult,
-  ): Feedback {
-    return reviewNotice({
-      scope,
-      payee: this.payeeOf(item),
-      name,
-      account: this.accounts.label(accountId),
-      extraordinary,
-      others: result.leftTheQueue.length,
-    });
+  private describe(name: string, accountId: number, extraordinary: boolean): Feedback {
+    return reviewNotice({ name, account: this.accounts.label(accountId), extraordinary });
   }
 }

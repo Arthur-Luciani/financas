@@ -282,12 +282,6 @@
   min-width: 0;
 }
 
-/* o nome encolhe e o "sai junto" fica inteiro */
-.pending-desc {
-  display: flex;
-  align-items: baseline;
-}
-
 .reviewed .row-desc {
   display: flex;
   flex-direction: column;
@@ -297,10 +291,6 @@
 .reviewed-to {
   font-size: var(--text-xs);
   color: var(--ink-soft);
-}
-
-.row-tag {
-  margin-left: 6px;
 }
 
 .row-value {
@@ -427,10 +417,6 @@
   font-size: var(--text-xs);
   color: var(--ink-muted);
   white-space: nowrap;
-}
-
-.elsewhere {
-  padding: 8px 4px 0;
 }
 
 /* sugestao de regra para o item da vez (ADR-0012) */
