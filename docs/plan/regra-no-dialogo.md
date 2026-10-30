@@ -140,9 +140,9 @@ acompanham (a do R se chama "criar uma regra com R…").
 
 **Pendente / pegadinhas.**
 - O L continua valendo só na revisada aberta (etapa 5); o front ainda recebe `alike`, `remember` e `reach`, sem ler
-  os da pendente (etapa 4 os tira do back). → #376 etapa 4
+  os da pendente (etapa 4 os tira do back). → #376 etapa 4 (checklist da issue)
 - A jornada "mudar uma revisada…" e o `doMesmoFavorecido` ainda leem `remember` da fila. → #376 etapas 4 e 5
-- Os prints do `comprovar-pr` estão no PR da etapa.
+- Os prints do `comprovar-pr` ficam num comentário do PR da etapa. → resolvida (PR da etapa)
 
 ## 4. Limpar o back sem uso
 
