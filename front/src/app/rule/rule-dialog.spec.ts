@@ -111,6 +111,37 @@ describe('rule-dialog: a semente do card', () => {
     });
   });
 
+  describe('a sugestão do favorecido (sem regra)', () => {
+    const suggestion = {
+      signature: 's',
+      kind: 'PAYEE_DEFAULT',
+      text: 'Sempre que for Pessoa Exemplo, Mercado?',
+      reach: 2,
+      command: { scope: 'PAYEE', accountId: MERCADO.id, title: 'Futebol', rule: null },
+    } as unknown as RuleSuggestion;
+
+    it('abre com o favorecido, o sentido e a categoria da sugestão, sem valor nem meio', () => {
+      const form = seedOf(ORIGIN, suggestion, null);
+
+      expect(form).toMatchObject({
+        payeeOp: 'this',
+        direction: 'OUT',
+        amountOp: 'none',
+        amountA: '',
+        amountB: '',
+        channels: [],
+        title: 'Futebol',
+        counterAccountId: MERCADO.id,
+      });
+    });
+
+    it('com o favorecido cadastrado, a condição é o cadastro', () => {
+      const form = seedOf({ ...ORIGIN, resolution: { ...RESOLUTION, payeeId: 7 } }, suggestion, null);
+
+      expect(form).toMatchObject({ payeeOp: 'payee', payeeId: 7, amountOp: 'none', channels: [] });
+    });
+  });
+
   it('a regra que a transação já segue é o que se edita', () => {
     const followed = {
       id: 4,
