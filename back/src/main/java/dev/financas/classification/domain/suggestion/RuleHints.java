@@ -30,7 +30,7 @@ import dev.financas.ledger.domain.transaction.Transaction;
  * </ol>
  *
  * Não pede regra o "sou eu", nem o caso em que as regras de hoje já dão a conta que a pessoa escolheu a todas
- * as transações contadas; o motivo dispensado some.
+ * as transações contadas; o motivo dispensado deixa o próximo sinal valer.
  *
  * <p>
  * Heurística: os três sinais e os limiares de 3 transações e 90 dias (docs/heuristicas.md).
@@ -100,8 +100,9 @@ public final class RuleHints {
 		}
 		for (Signal signal : Signal.values()) {
 			Hint hint = counted(signal, identity, own, manual, classifier);
-			if (hint != null) {
-				return dismissed.contains(hint.signature()) ? Optional.empty() : Optional.of(hint);
+			// o motivo dispensado deixa o próximo valer
+			if (hint != null && !dismissed.contains(hint.signature())) {
+				return Optional.of(hint);
 			}
 		}
 		return Optional.empty();

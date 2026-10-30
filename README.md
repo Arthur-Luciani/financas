@@ -41,7 +41,7 @@ financas/
   categoria, extraordinário), **favorecidos** (nomes, documento, conta, apelido; a conta dele é uma regra)
   e a **revisão** do mês, com a lista ao lado do cartão em dois blocos ("A revisar" e "Revisadas", com o como de cada uma, que se muda ali mesmo), com o palpite do Cofre e o motivo (`↵`, alternativas `1` e `2`), o efeito da escolha antes do clique ("Ao escolher"), a busca de categoria e atalhos (`/` buscar, `L` lembrar a
   categoria, `E` fora da rotina, `T` nome, `R` regra, `S` pular, `Z` desfazer). Prévia do que uma regra muda e sugestões (regra pela correção
-  repetida, nome parecido, junção).
+  repetida ou pelo favorecido que pede regra, só com 3 escolhas à mão que concordam; junção).
 - **Telas**: Início (`/inicio`; `/conta` leva a ele: só a conta, com o
   patrimônio, o saldo efetivado e com pendentes, a conferência, a curva e o livro mês a mês com a
   cobertura; ADR-0029), Mês (gasto por categoria, entradas, "Sobrou", dia a dia × com extraordinários),

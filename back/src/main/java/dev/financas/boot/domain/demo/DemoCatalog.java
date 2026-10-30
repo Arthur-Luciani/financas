@@ -85,9 +85,9 @@ public final class DemoCatalog {
 	static final String FRIEND = "Caio Rezende Prado";
 
 	/**
-	 * A cafeteria que ninguém cadastrou e que a demonstração classifica à mão (3 visitas antigas) e deixa uma na
-	 * fila: é o caso de "pede regra" que a Revisão mostra com a regra proposta (ADR-0039). Fora do sorteio de
-	 * {@link #NEW_STORES}: as visitas dela são fixas.
+	 * A cafeteria que ninguém cadastrou e que a demonstração classifica à mão (5 visitas antigas, em duas categorias)
+	 * e deixa uma na fila: é o caso de "pede regra" que a Revisão mostra com a regra proposta (ADR-0039, ADR-0040).
+	 * Fora do sorteio de {@link #NEW_STORES}: as visitas dela são fixas.
 	 */
 	public static final String CAFETERIA = "Cafeteria Grão Dourado";
 

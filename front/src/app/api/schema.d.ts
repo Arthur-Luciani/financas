@@ -1399,7 +1399,7 @@ export interface components {
         "dev.financas.classification.web.rule.RuleController.SuggestionView": {
             signature: string;
             /** @enum {string} */
-            kind: "REPEATED" | "SIMILAR" | "NEEDS_RULE";
+            kind: "REPEATED" | "NEEDS_RULE";
             text: string;
             command: components["schemas"]["dev.financas.classification.web.correction.CorrectionRequest"];
             /** Format: int32 */

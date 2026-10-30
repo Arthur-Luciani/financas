@@ -147,6 +147,16 @@ class RuleHintsTest {
 	}
 
 	@Test
+	void dismissingTheFirstReasonLetsTheNextOneCount() {
+		Transaction[] all = { manual("-55.00", plano.restaurantes, 1), manual("-55.00", plano.restaurantes, 2),
+				manual("-55.00", plano.restaurantes, 3), manual("-12.00", plano.transporte, 4) };
+
+		assertThat(hint(all)).hasValueSatisfying(h -> assertThat(h.signal()).isEqualTo(Signal.MIXED_CATEGORIES));
+		assertThat(hint(classifier(List.of()), Set.of("NEEDS_RULE:" + NAME + ":MIXED_CATEGORIES"), all))
+			.hasValueSatisfying(h -> assertThat(h.signal()).isEqualTo(Signal.REPEATED_AMOUNT));
+	}
+
+	@Test
 	void whenTheRulesAlreadyGiveTheChosenAccountItDoesNotAppear() {
 		Payee ze = new Payee(1L, Set.of(PayeeIdentifier.name("LOJA DO ZE")), null);
 		Rule small = Rule.of(Rule.Conditions.builder().payee(1L).amount(new BigDecimal("0"), new BigDecimal("15"))

@@ -73,8 +73,7 @@ public class SuggestionsUseCase {
 			.map(s -> {
 				Command command = commandFor(tx, s.proposal(), s.adopt());
 				return new RuleSuggestion(s.signature(), s.kind(), text(tx, s, classifier), command,
-						// a prévia da correção pede uma conta; sem ela (o "pede regra"), o diálogo mostra a prévia
-						command.accountId() == null ? 0 : correct.preview(command).changes().size());
+						correct.preview(command).changes().size());
 			})
 			.toList();
 	}
@@ -101,8 +100,8 @@ public class SuggestionsUseCase {
 		}
 		// a sugestão vale para o sentido da transação (a correção de regra não o força mais)
 		Direction direction = Classifier.theFact(tx).map(Direction::of).orElse(null);
-		RuleDraft draft = new RuleDraft(null, p.byPayee(), p.counterpartyOp(), p.counterpartyText(), null, null, null,
-				direction, p.amountMin(), p.amountMax(), null, null, null, null);
+		RuleDraft draft = new RuleDraft(null, true, null, null, null, null, null, direction, p.amountMin(),
+				p.amountMax(), null, null, null, null);
 		return new Command(tx.id(), Scope.RULE, p.accountId(), p.title(), null, null, draft, Set.copyOf(adopt), null);
 	}
 
@@ -125,14 +124,6 @@ public class SuggestionsUseCase {
 		return classifier.payeeOf(tx).map(Payee::nickname).orElseGet(() -> DisplayNames.of(s.name()));
 	}
 
-	/** O favorecido parecido como a tela o mostra: o apelido como foi digitado; sem ele, o nome do banco em caixa normal. */
-	private static String similarName(Classifier classifier, Long payeeId) {
-		return classifier.payees()
-			.byId(payeeId)
-			.map(p -> p.nickname() != null ? p.nickname() : DisplayNames.of(p.label()))
-			.orElseGet(() -> Labels.payee(classifier, payeeId));
-	}
-
 	private static String text(Transaction tx, RuleSuggestions.Suggestion s, Classifier classifier) {
 		String account = Labels.account(classifier, s.proposal().accountId());
 		String name = shownName(tx, s, classifier);
@@ -143,8 +134,6 @@ public class SuggestionsUseCase {
 							+ name + ", " + account + "?"
 					: "Você pôs " + s.sameCount() + " de " + Labels.money(s.proposal().amountMin()) + " para "
 							+ name + " em " + account + " à mão. Criar a regra?";
-			case SIMILAR -> name + " parece " + similarName(classifier, s.payeeId())
-					+ ". Tudo cujo nome começa com " + s.proposal().counterpartyText() + " em " + account + "?";
 		};
 	}
 }

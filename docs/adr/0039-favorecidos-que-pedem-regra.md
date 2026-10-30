@@ -1,5 +1,6 @@
 ---
-status: aceito
+status: substituido-em-parte
+substituido-por: [40]
 ---
 
 # ADR-0039: Favorecidos que pedem uma regra
@@ -11,6 +12,8 @@ do preparar, decididas com o usuário. Estende as sugestões de regra do
 e o diálogo de regra do [ADR-0038](0038-card-de-regra.md). É heurística ([ADR-0035](0035-heuristica-nova-so-com-adr.md)):
 entra em [`heuristicas.md`](../heuristicas.md). O contrato das etapas está em
 [`pede-regra.md`](../plan/pede-regra.md).
+
+**Só com base (2026-10-30):** Substituído em parte pelo [ADR-0040](0040-sugestao-de-regra-so-com-base.md) nos itens 2, 3 e 4: a regra proposta nasce só de 3 ou mais escolhas à mão unânimes, sem a transação analisada (sem base, nem o cartão nem a etiqueta aparecem); a proposta sem categoria e o nome parecido saíram; dispensar um sinal deixa o próximo valer. Os sinais do item 1 continuam.
 
 ## Contexto
 "Lembrar" grava só a categoria do favorecido. Os casos que precisam de condição (valor, descrição) pedem uma

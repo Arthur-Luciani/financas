@@ -4321,7 +4321,7 @@
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "REPEATED", "SIMILAR", "NEEDS_RULE" ]
+            "enum" : [ "REPEATED", "NEEDS_RULE" ]
           },
           "text" : {
             "type" : "string"
