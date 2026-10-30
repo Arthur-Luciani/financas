@@ -19,13 +19,16 @@ function isAfter(t: Transaction, current: Transaction): boolean {
   return t.date > current.date || (t.date === current.date && t.id > current.id);
 }
 
-/** Como a revisada ficou (ADR-0033, item 4): "só esta", "sempre para …", "saiu junto com a de …". */
+/** Como a revisada ficou (ADR-0033, item 4): "só esta", "sempre para …", "por uma regra", "saiu junto com a de …". */
 export function howText(item: ReviewedItem): string {
   if (item.how === 'ONLY_THIS') {
     return 'só esta';
   }
   if (item.how === 'PAYEE') {
     return `sempre para ${item.payeeName ?? item.name}`;
+  }
+  if (item.how === 'RULE') {
+    return 'por uma regra';
   }
   if (!item.along) {
     // a escolhida não existe mais (foi juntada a outra)

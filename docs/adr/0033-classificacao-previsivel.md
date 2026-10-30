@@ -90,6 +90,8 @@ muda:
    mora numa tabela da Classificação (decidido na etapa 8, ver o Status). Com ela, a revisão mostra o mês inteiro ("A revisar" e "Revisadas") e diz
    como cada revisada ficou: manual é "só esta", categoria padrão é "sempre para …", mesmo lote de outra é
    "saiu junto com a de …". O desfazer apaga a marca junto com a fotografia da transação (ADR-0016).
+   A regra criada pelo diálogo de regra da revisão (#374) decide pela revisão como o "Sempre para": marca a
+   escolhida e as que saem junto, e a escolhida é "por uma regra".
 5. **Mudar uma decisão da revisão na própria revisão.** Um pedido próprio recebe a revisada, a categoria
    nova e o Lembrar, e aplica num lote novo: esta transação; as do mesmo lote de revisão, quando continua
    "Sempre para"; a categoria padrão do favorecido (troca ou deixa de existir). As outras já classificadas

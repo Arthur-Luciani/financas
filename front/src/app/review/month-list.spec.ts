@@ -37,6 +37,7 @@ describe('a lista do mês na revisão', () => {
   it('o como de cada revisada', () => {
     expect(howText(reviewed('ONLY_THIS'))).toBe('só esta');
     expect(howText(reviewed('PAYEE'))).toBe('sempre para Primor');
+    expect(howText(reviewed('RULE'))).toBe('por uma regra');
     expect(howText({ ...reviewed('PAYEE'), payeeName: null })).toBe('sempre para Compra');
     expect(howText(reviewed('ALONG', { id: 1, name: 'Mercado do mês', date: '2026-08-03' }))).toBe('saiu junto com a de Mercado do mês');
   });

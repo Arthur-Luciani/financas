@@ -385,7 +385,7 @@ export class ReviewPage {
     const item = this.current();
     const s = this.suggestion();
     if (item && s) {
-      this.ruleDialog.open(item.transaction.id, { suggestion: s, accountId: s.command.accountId ?? null });
+      this.ruleDialog.open(item.transaction.id, { suggestion: s, accountId: s.command.accountId ?? null, review: true });
     }
   }
 
@@ -481,6 +481,7 @@ export class ReviewPage {
         suggestion: s,
         accountId: s ? (s.command.accountId ?? null) : (this.guesses()[0]?.accountId ?? null),
         origin: document.querySelector<HTMLElement>('.define-rule'),
+        review: true,
       });
     }
   }

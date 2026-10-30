@@ -118,6 +118,33 @@ class ReviewMarkFlowTest extends ClassificationFlowTest {
 		assertThat(march.get(1).get("along").get("id").asLong()).isEqualTo(first);
 	}
 
+	@Test
+	void aRuleCreatedInTheReviewMarksTheChosenAndTheOnesThatLeaveAlongAndUndoTakesThemBack() {
+		long checking = checking("Bradesco");
+		long sport = category("Esporte");
+		long first = id(pix(checking, "-55.00", "2026-04-03", "Quadra Central"));
+		long second = id(pix(checking, "-45.00", "2026-04-10", "QUADRA CENTRAL"));
+		long third = id(pix(checking, "-35.00", "2026-04-17", "Quadra Central"));
+		long other = id(pix(checking, "-25.00", "2026-04-20", "Livraria Leitura"));
+
+		JsonNode decision = review(first, Map.of("scope", "RULE", "accountId", sport, "payeeOfTransaction", true,
+				"rule", Map.of("direction", "OUT"))).ok();
+
+		assertThat(decision.get("leftTheQueue")).extracting(JsonNode::asLong).containsExactly(second, third);
+		List<JsonNode> april = reviewed("2026-04");
+		assertThat(april).extracting(item -> id(item.get("transaction"))).containsExactly(first, second, third);
+		assertThat(april).extracting(item -> item.get("how").asString()).containsExactly("RULE", "ALONG", "ALONG");
+		assertThat(april.get(1).get("along").get("id").asLong()).isEqualTo(first);
+		assertThat(counterAccount(april.get(0).get("transaction"))).isEqualTo(sport);
+		assertThat(queue("2026-04")).extracting(item -> id(item.get("transaction"))).containsExactly(other);
+
+		undo(decision.get("batchId").asLong()).ok();
+
+		assertThat(reviewed("2026-04")).isEmpty();
+		assertThat(queue("2026-04")).extracting(item -> id(item.get("transaction")))
+			.containsExactlyInAnyOrder(first, second, third, other);
+	}
+
 	private static long id(JsonNode transaction) {
 		return transaction.get("id").asLong();
 	}

@@ -23,6 +23,8 @@ export interface RuleDialogRequest {
   suggestion: RuleSuggestion | null;
   /** a categoria do primeiro palpite, quando há */
   accountId: number | null;
+  /** aberto pela revisão: salvar decide pela revisão, que marca a transação e as que saem junto como revisadas */
+  review: boolean;
 }
 
 /** Abre o diálogo de regra de qualquer tela (a revisão, a sidebar da transação). */
@@ -39,12 +41,17 @@ export class RuleDialogStore {
   /** @param origin o controle que devolve o foco ao fechar; sem ele, o que tinha o foco */
   open(
     transactionId: number,
-    options: { suggestion?: RuleSuggestion | null; accountId?: number | null; origin?: HTMLElement | null } = {},
+    options: { suggestion?: RuleSuggestion | null; accountId?: number | null; origin?: HTMLElement | null; review?: boolean } = {},
   ): void {
     if (this.request() === null && typeof document !== 'undefined') {
       this.origin = options.origin ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
     }
-    this.request.set({ transactionId, suggestion: options.suggestion ?? null, accountId: options.accountId ?? null });
+    this.request.set({
+      transactionId,
+      suggestion: options.suggestion ?? null,
+      accountId: options.accountId ?? null,
+      review: options.review ?? false,
+    });
   }
 
   close(): void {
@@ -293,7 +300,12 @@ export class RuleDialog {
     others.delete(id);
     this.saving.set(true);
     this.error.set(null);
-    this.classification.correct(id, correction).subscribe({
+    // sem categoria a regra só dá nome: a transação segue pendente, e a revisão decide uma categoria
+    const saving =
+      this.store.request()?.review && correction.accountId != null
+        ? this.classification.classify(id, correction)
+        : this.classification.correct(id, correction);
+    saving.subscribe({
       next: (r) => {
         const account = correction.accountId == null ? null : this.accounts.label(correction.accountId);
         const notice = saveNotice({ kind: 'rule', correction, note: null }, payeeName(o), reportedName(o), account, others.size);
