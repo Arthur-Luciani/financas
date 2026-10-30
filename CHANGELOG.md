@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.13.0](https://github.com/Arthur-Luciani/financas/compare/v1.12.0...v1.13.0) (2026-10-30)
+
+
+### Features
+
+* Apontar os favorecidos que pedem uma regra, na revisão e em O que o Cofre aprendeu ([#291](https://github.com/Arthur-Luciani/financas/issues/291)) ([#364](https://github.com/Arthur-Luciani/financas/issues/364)) ([9940dce](https://github.com/Arthur-Luciani/financas/commit/9940dce4e265144f3902a333176d0b2b01aaaee0))
+* **front:** setas navegam pelas categorias na tela do Mês ([#360](https://github.com/Arthur-Luciani/financas/issues/360)) ([f10b92f](https://github.com/Arthur-Luciani/financas/commit/f10b92f07a384e4610f3be56d4d8410c9cf991ec))
+* sugestão de regra só com base de 3 escolhas à mão unânimes ([#380](https://github.com/Arthur-Luciani/financas/issues/380)) ([71ecaf9](https://github.com/Arthur-Luciani/financas/commit/71ecaf96c5bc2f9027a6823c5a3a4675910166da)), closes [#379](https://github.com/Arthur-Luciani/financas/issues/379)
+* texto das sugestões usa o nome de exibição do favorecido ([#371](https://github.com/Arthur-Luciani/financas/issues/371)) ([cc11521](https://github.com/Arthur-Luciani/financas/commit/cc115215b0848ad2bf8a98198c7fac0afc93a2e0)), closes [#369](https://github.com/Arthur-Luciani/financas/issues/369)
+
+
+### Bug Fixes
+
+* **front:** painel fecha ao mudar de tela; ↑/↓ na página, com animação e folga ([#358](https://github.com/Arthur-Luciani/financas/issues/358)) ([4bdc15d](https://github.com/Arthur-Luciani/financas/commit/4bdc15db79d5830f53b46d12f5d81550f8bba97a))
+* **regra:** a sugestão do favorecido abre o diálogo sem valor nem meio ([#378](https://github.com/Arthur-Luciani/financas/issues/378)) ([6cab68e](https://github.com/Arthur-Luciani/financas/commit/6cab68eb2c618f049b9920a8b15298ad55ad22a5))
+* **revisão:** regra criada pelo diálogo marca a transação como revisada ([#377](https://github.com/Arthur-Luciani/financas/issues/377)) ([eb5e165](https://github.com/Arthur-Luciani/financas/commit/eb5e1658346df088a8bfe7a1316ef4dc7c7235f4))
+
 ## [1.12.0](https://github.com/Arthur-Luciani/financas/compare/v1.11.0...v1.12.0) (2026-10-28)
 
 
