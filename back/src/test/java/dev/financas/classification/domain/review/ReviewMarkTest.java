@@ -79,4 +79,21 @@ class ReviewMarkTest {
 		assertThat(ReviewMark.edited(9, true, List.of(9L, 7L))).containsExactly(new ReviewMark(9, 9, true),
 				new ReviewMark(7, 9, true));
 	}
+
+	@Test
+	void theChosenOneByARuleSaysItAndTakesTheOthersAlong() {
+		ReviewMark chosen = ReviewMark.chosenByRule(7);
+
+		assertThat(chosen.isChosen()).isTrue();
+		assertThat(chosen.remembered()).isTrue();
+		assertThat(chosen.how()).isEqualTo(ReviewMark.How.RULE);
+		assertThat(chosen.along(9).how()).isEqualTo(ReviewMark.How.ALONG);
+		assertThat(chosen.along(9).byRule()).isTrue();
+		assertThat(chosen.sameDecision(chosen.along(9))).isTrue();
+	}
+
+	@Test
+	void aRuleIsAlwaysRemembered() {
+		assertThatThrownBy(() -> new ReviewMark(7, 7, false, true)).isInstanceOf(IllegalArgumentException.class);
+	}
 }

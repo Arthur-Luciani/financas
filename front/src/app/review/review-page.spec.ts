@@ -397,7 +397,7 @@ describe('revisão (tela)', () => {
     key('r');
 
     const dialog = TestBed.inject(RuleDialogStore);
-    expect(dialog.request()).toEqual({ transactionId: 1, suggestion: null, accountId: null });
+    expect(dialog.request()).toEqual({ transactionId: 1, suggestion: null, accountId: null, review: true });
   });
 
   it('"Criar regra" abre o diálogo com a sugestão e a categoria dela', async () => {
@@ -417,7 +417,7 @@ describe('revisão (tela)', () => {
 
     [...el.querySelectorAll<HTMLButtonElement>('.suggestion button')].find((b) => b.textContent?.includes('Criar regra'))!.click();
 
-    expect(TestBed.inject(RuleDialogStore).request()).toEqual({ transactionId: 1, suggestion, accountId: MERCADO.id });
+    expect(TestBed.inject(RuleDialogStore).request()).toEqual({ transactionId: 1, suggestion, accountId: MERCADO.id, review: true });
   });
 
   it('R abre o diálogo com a proposta do cartão, mesmo sem conta', async () => {
@@ -437,7 +437,7 @@ describe('revisão (tela)', () => {
 
     key('r');
 
-    expect(TestBed.inject(RuleDialogStore).request()).toEqual({ transactionId: 1, suggestion, accountId: null });
+    expect(TestBed.inject(RuleDialogStore).request()).toEqual({ transactionId: 1, suggestion, accountId: null, review: true });
   });
 
   it('o cartão mostra o "pede regra" e "Criar regra" abre o diálogo com a proposta, sem conta', async () => {
@@ -459,7 +459,7 @@ describe('revisão (tela)', () => {
     [...el.querySelectorAll<HTMLButtonElement>('.suggestion button')].find((b) => b.textContent?.includes('Criar regra'))!.click();
 
     const request = TestBed.inject(RuleDialogStore).request();
-    expect(request).toEqual({ transactionId: 1, suggestion, accountId: null });
+    expect(request).toEqual({ transactionId: 1, suggestion, accountId: null, review: true });
     expect(request?.suggestion?.command.rule).toEqual({ amountMin: 60, amountMax: 60 });
   });
 
@@ -477,6 +477,8 @@ describe('revisão (tela)', () => {
     await render();
 
     expect(pendingRows()).toBe(1);
+    // a regra do diálogo conta como revisada: o progresso não encolhe
+    expect(el.querySelector('.progress-text')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('1 de 2 revisados');
     key('z');
     await render();
 

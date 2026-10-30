@@ -11,10 +11,11 @@ import java.util.List;
  *
  * @param transactionId a transação revisada
  * @param decidedWith   a transação que a revisão escolheu (ela mesma, se foi a escolhida)
- * @param remembered    a decisão foi "Sempre para" o favorecido (guardado: o fora da rotina deixa a escolhida
- *                      manual mesmo assim)
+ * @param remembered    a decisão foi "Sempre para" o favorecido ou uma regra, ou seja, vale para outras
+ *                      (guardado: o fora da rotina deixa a escolhida manual mesmo assim)
+ * @param byRule        a decisão foi uma regra criada na revisão (implica {@code remembered})
  */
-public record ReviewMark(long transactionId, long decidedWith, boolean remembered) {
+public record ReviewMark(long transactionId, long decidedWith, boolean remembered, boolean byRule) {
 
 	/** Como a revisada ficou, para a lista do mês. */
 	public enum How {
@@ -22,6 +23,8 @@ public record ReviewMark(long transactionId, long decidedWith, boolean remembere
 		ONLY_THIS,
 		/** A escolhida, com "Sempre para" o favorecido. */
 		PAYEE,
+		/** A escolhida, com uma regra criada na revisão. */
+		RULE,
 		/** Saiu da fila junto com a escolhida. */
 		ALONG
 	}
@@ -33,6 +36,13 @@ public record ReviewMark(long transactionId, long decidedWith, boolean remembere
 		if (transactionId != decidedWith && !remembered) {
 			throw new IllegalArgumentException("Só o \"Sempre para\" leva outras transações junto");
 		}
+		if (byRule && !remembered) {
+			throw new IllegalArgumentException("Uma regra vale para outras transações");
+		}
+	}
+
+	public ReviewMark(long transactionId, long decidedWith, boolean remembered) {
+		this(transactionId, decidedWith, remembered, false);
 	}
 
 	/**
@@ -44,9 +54,14 @@ public record ReviewMark(long transactionId, long decidedWith, boolean remembere
 		return new ReviewMark(transactionId, transactionId, remembered);
 	}
 
+	/** A marca da transação que a revisão escolheu ao criar uma regra. */
+	public static ReviewMark chosenByRule(long transactionId) {
+		return new ReviewMark(transactionId, transactionId, true, true);
+	}
+
 	/** A marca de outra transação que saiu da fila junto com esta escolhida. */
 	public ReviewMark along(long otherId) {
-		return new ReviewMark(otherId, decidedWith, remembered);
+		return new ReviewMark(otherId, decidedWith, remembered, byRule);
 	}
 
 	/**
@@ -76,6 +91,9 @@ public record ReviewMark(long transactionId, long decidedWith, boolean remembere
 	public How how() {
 		if (!isChosen()) {
 			return How.ALONG;
+		}
+		if (byRule) {
+			return How.RULE;
 		}
 		return remembered ? How.PAYEE : How.ONLY_THIS;
 	}

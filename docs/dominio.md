@@ -204,7 +204,7 @@ pessoa, e sem regra para conta sua), na mesma direção (saída ou entrada) e s�
 nenhum sem base.
 A decisão grava a **marca de revisão** (`domain.review.ReviewMark`, item 4) na escolhida e nas que saíram da
 fila com ela, no mesmo lote (com "Sempre para", o cadastro novo é reaplicado ali dentro para elas já saírem):
-cada uma aponta para a escolhida e guarda se foi "Sempre para", e o desfazer a apaga junto com o lote. A
+cada uma aponta para a escolhida e guarda se foi "Sempre para" ou uma regra criada no diálogo da revisão (`POST /api/review/{id}` com escopo `RULE`; a lista diz "por uma regra"), e o desfazer a apaga junto com o lote. A
 transação que volta para a fila perde a marca (`ForgetReviewOnBatchClose`). A fila do mês traz as pendentes e
 as revisadas, cada revisada com o como: a escolhida é "só esta" ou "sempre para", as outras "saíram junto com a
 de …". O que se classifica fora da revisão (sidebar, regra, junção) não ganha marca. Uma revisada se muda na
@@ -328,6 +328,7 @@ automático antes de migrar um banco com dados). Dinheiro em `TEXT` decimal com 
 | V8 Marca de revisão | `review_mark` (a transação, a escolhida com que saiu da fila e se foi "Sempre para"; sem chave estrangeira, para a marca da transação juntada voltar com o desfazer da junção) |
 | V9 Padrão e "sou eu" viram regras | cria as regras do favorecido a partir de `payee.default_account_id` e `payee.self` |
 | V10 Favorecido sem padrão e "sou eu" | recria `payee` sem `default_account_id` e `self` (fica `id`, `nickname`, datas), fora da transação do Flyway e com `foreign_keys` desligado só durante a troca, para a cascata não apagar `payee_identifier` |
+| V11 Marca de revisão por regra | `review_mark.by_rule` (0 ou 1): a decisão foi uma regra criada na revisão (as de antes ficam em 0) |
 
 ```mermaid
 erDiagram
