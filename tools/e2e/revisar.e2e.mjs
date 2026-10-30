@@ -121,13 +121,11 @@ jornada('mudar uma revisada na própria revisão e desfazer', async ({ page }) =
   const salvou = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith(`/api/review/${alvo}/edit`));
   await cartao.getByRole('button', { name: /Salvar alteração/ }).click();
   const mudanca = await (await salvou).json();
-  assert.deepEqual(mudanca.along, oQueMuda.along.map((a) => a.id), 'foram junto as que a prévia dizia');
-  assert.deepEqual(mudanca.leftTheQueue, oQueMuda.pending.map((a) => a.id), 'saíram da fila as que a prévia dizia');
+  assert.equal(mudanca.along, undefined, 'a mudança é só desta');
+  assert.equal(oQueMuda.pending, undefined, 'a prévia não fala de pendentes');
   await page.locator('.feedback', { hasText: 'Alterado' }).waitFor();
   assert.equal(categoria(await api(`/transactions/${alvo}`)), para.id, 'esta foi para a nova');
-  for (const id of mudanca.along) {
-    assert.equal(categoria(await api(`/transactions/${id}`)), para.id, 'as que saíram junto também');
-  }
+  assert.equal(await cartao.locator('app-segmented').count(), 0, 'a revisada não tem Lembrar');
 
   await page.locator('.feedback').getByRole('button', { name: /Desfazer/ }).click();
   await page.locator('.feedback').waitFor({ state: 'detached' });

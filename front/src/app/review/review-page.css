@@ -160,21 +160,6 @@
   font-weight: 600;
 }
 
-/* o Lembrar numa linha, com o fio em cima */
-.remember {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  border-top: 1px solid var(--line);
-  padding-top: 14px;
-}
-
-.remember app-segmented {
-  flex: 0 1 440px;
-  min-width: 0;
-}
-
 .toggles {
   display: flex;
   gap: 16px;

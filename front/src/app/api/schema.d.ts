@@ -1137,13 +1137,10 @@ export interface components {
         };
         "dev.financas.classification.web.correction.ReviewEditRequest": {
             accountId: number | null;
-            remember: boolean | null;
         };
         "dev.financas.classification.web.correction.CorrectionController.ReviewEditResponse": {
             transaction: components["schemas"]["dev.financas.ledger.web.transaction.TransactionView"];
             resolution: components["schemas"]["dev.financas.classification.web.correction.CorrectionController.ResolutionView"];
-            along: number[];
-            leftTheQueue: number[];
             batchId: number | null;
         };
         "dev.financas.classification.web.correction.CorrectionController.Alike": {
@@ -1153,12 +1150,9 @@ export interface components {
             date: string;
         };
         "dev.financas.classification.web.correction.CorrectionController.ReviewEditPreview": {
-            along: components["schemas"]["dev.financas.classification.web.correction.CorrectionController.Alike"][];
             staying: components["schemas"]["dev.financas.classification.web.correction.CorrectionController.Alike"][];
-            pending: components["schemas"]["dev.financas.classification.web.correction.CorrectionController.Alike"][];
             payeeName: string | null;
             ruleBefore: number | null;
-            ruleAfter: number | null;
         };
         "dev.financas.insights.web.recurring.RecurringController.GroupRequest": {
             groupKey: string | null;
@@ -1435,7 +1429,6 @@ export interface components {
             transaction: components["schemas"]["dev.financas.ledger.web.transaction.TransactionView"];
             name: string;
             payeeName: string | null;
-            remember: boolean;
             how: string;
             along: components["schemas"]["dev.financas.classification.web.correction.CorrectionController.Chosen"] | null;
         };

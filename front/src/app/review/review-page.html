@@ -169,18 +169,6 @@
         />
       </div>
 
-      @if (canRememberReviewed()) {
-      <div class="remember">
-        <span class="section-title" id="edit-remember-label">Lembrar a categoria <kbd>L</kbd></span>
-        <app-segmented
-          variant="solid"
-          aria-labelledby="edit-remember-label"
-          [options]="editRememberOptions()"
-          [value]="editRememberMode()"
-          (valueChange)="editRememberOverride.set($event)"
-        />
-      </div>
-      }
       <div class="effect" role="status" [class.payee]="editChanged()">
         <div class="effect-head">
           <b>{{ editTitle() }}</b>@if (editChanged()) {<span>desfaz com <kbd>Z</kbd></span
