@@ -84,7 +84,8 @@ function directionOf(o: RuleOrigin): 'IN' | 'OUT' {
 /**
  * O card com que o diálogo abre: a regra da sugestão, a regra que a transação já segue, a sugestão do
  * favorecido (sem regra: o favorecido e o sentido da transação, sem valor nem meio) ou a semente da própria
- * transação (favorecido, valor e meio dela, no sentido dela; a categoria do primeiro palpite).
+ * transação, que é a mesma: o favorecido e o sentido dela, sem valor e sem meio (quem quiser restringir adiciona
+ * a condição), com a categoria pedida ou a dela.
  */
 export function seedOf(o: RuleOrigin, suggestion: RuleSuggestion | null, accountId: number | null): RuleForm {
   const base = emptyForm();
@@ -135,17 +136,9 @@ export function seedOf(o: RuleOrigin, suggestion: RuleSuggestion | null, account
       extraordinary: !!command.extraordinary,
     };
   }
-  const fact = factOf(o);
-  const channel = fact?.channel ?? null;
-  const amount = fact?.amount ?? 0;
-  const value = formatMoneyRaw(Math.abs(amount));
   return {
     ...base,
     ...payee,
-    channels: channel ? [channel] : [],
-    amountOp: amount === 0 ? 'none' : 'eq',
-    amountA: value,
-    amountB: value,
     counterAccountId: accountId ?? counterAccountId(t),
     extraordinary: t.extraordinary,
   };

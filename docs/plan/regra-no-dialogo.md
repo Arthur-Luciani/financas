@@ -131,6 +131,19 @@ diálogo "Criar regra", que decide pela revisão num lote só, marca a revisada 
 
 ### Handoff
 
+**Feito.** A pendente da revisão sem o Lembrar (L), sem a caixa "Ao escolher", sem "sai junto" e sem a nota
+"Saem junto também"; `choose` manda sempre `ONLY_THIS`. A linha "Favorecido" vem de `payeeName`. Um só método,
+`createRule` (R, botão da sugestão e link "Criar regra…", este só sem sugestão). O título do diálogo é "Criar regra".
+`seedOf` sem sugestão e sem regra: favorecido + sentido, sem valor e sem meio. `reviewNotice` sem o ramo "Sempre
+para". `effect.ts` e a spec saíram; `EffectLine` foi para o `edit.ts`. Specs e a jornada de `revisar.e2e.mjs`
+acompanham (a do R se chama "criar uma regra com R…").
+
+**Pendente / pegadinhas.**
+- O L continua valendo só na revisada aberta (etapa 5); o front ainda recebe `alike`, `remember` e `reach`, sem ler
+  os da pendente (etapa 4 os tira do back). → #376 etapa 4
+- A jornada "mudar uma revisada…" e o `doMesmoFavorecido` ainda leem `remember` da fila. → #376 etapas 4 e 5
+- Os prints do `comprovar-pr` estão no PR da etapa.
+
 ## 4. Limpar o back sem uso
 
 **Revisar:** não — limpeza coberta pelos testes de fluxo e pelo contrato; a tela não muda.

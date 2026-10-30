@@ -1,10 +1,17 @@
 import { formatDayMonth } from '../shared/format';
-import { EffectLine } from './effect';
 
 /**
  * "Ao salvar": o efeito de mudar uma revisada (ADR-0033, item 5), em linhas. As transações e a conta da
  * regra do favorecido vêm da prévia do back (`/api/review/{id}/edit/preview`), com os mesmos critérios da mudança.
  */
+
+/** Uma linha: ✓ o que a escolha faz, · o que fica como está. */
+export interface EffectLine {
+  done: boolean;
+  text: string;
+  /** à direita: quantas, ou "daqui para frente" */
+  side: string;
+}
 
 /** A prévia do back, com as datas (`yyyy-MM-dd`) e as categorias já em texto. */
 export interface EditPreviewText {

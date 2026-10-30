@@ -201,34 +201,18 @@ describe('o que o Cofre aprendeu, em frases', () => {
   });
 
   describe('o aviso depois de responder na Revisar (ADR-0033, item 2)', () => {
-    const base = { payee: 'Pessoa A', name: 'Pessoa A', account: 'Hobbies › Futebol', extraordinary: false, others: 0 };
-
-    it('sempre para o favorecido: o que mudou nesta e daqui para frente', () => {
-      expect(reviewNotice({ ...base, scope: 'PAYEE' })).toEqual({
-        title: 'Pessoa A → Hobbies › Futebol.',
-        detail: 'Daqui para frente, Pessoa A também.',
-      });
-    });
-
-    it('o nome digitado é desta transação, e as que saíram junto aparecem', () => {
-      expect(reviewNotice({ ...base, scope: 'PAYEE', name: 'Futebol de quinta', others: 2 })).toEqual({
-        title: 'Futebol de quinta → Hobbies › Futebol.',
-        detail: 'Daqui para frente, Pessoa A também. Levou junto 2 pendentes.',
-      });
-      expect(reviewNotice({ ...base, scope: 'PAYEE', others: 1 }).detail).toBe(
-        'Daqui para frente, Pessoa A também. Levou junto 1 pendente.',
-      );
-    });
-
-    it('sempre para o favorecido com fora da rotina: o fora da rotina é só desta', () => {
-      expect(reviewNotice({ ...base, scope: 'PAYEE', extraordinary: true, others: 2 }).detail).toBe(
-        'Daqui para frente, Pessoa A também. Fora da rotina só esta. Levou junto 2 pendentes.',
-      );
-    });
+    const base = { name: 'Pessoa A', account: 'Hobbies › Futebol', extraordinary: false };
 
     it('só esta', () => {
-      expect(reviewNotice({ ...base, scope: 'ONLY_THIS' })).toEqual({ title: 'Pessoa A → Hobbies › Futebol.', detail: 'Só esta.' });
-      expect(reviewNotice({ ...base, scope: 'ONLY_THIS', extraordinary: true }).detail).toBe('Só esta. Fora da rotina.');
+      expect(reviewNotice(base)).toEqual({ title: 'Pessoa A → Hobbies › Futebol.', detail: 'Só esta.' });
+    });
+
+    it('o nome digitado é desta transação', () => {
+      expect(reviewNotice({ ...base, name: 'Futebol de quinta' }).title).toBe('Futebol de quinta → Hobbies › Futebol.');
+    });
+
+    it('fora da rotina', () => {
+      expect(reviewNotice({ ...base, extraordinary: true }).detail).toBe('Só esta. Fora da rotina.');
     });
   });
 });

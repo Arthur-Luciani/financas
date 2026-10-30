@@ -53,7 +53,7 @@
             (keydown.escape)="titleDraft.set(null); titleInput.blur()"
           />
           <div class="payee-tags">
-            @if (canRemember()) {
+            @if (item.payeeName) {
             <span class="payee-line">Favorecido <strong>{{ payeeOf(item) }}</strong></span>
             } @if (item.transaction.note) {
             <app-tag class="note" tone="note">📝 {{ item.transaction.note }}</app-tag>
@@ -115,41 +115,19 @@
       @if (suggestion(); as sg) {
       <div class="suggestion" animate.enter="anim-fade-in">
         <span class="suggestion-text">{{ sg.text }}</span>
-        <button class="link-btn" (click)="openSuggestion()">Criar regra</button>
+        <button class="link-btn create-rule" (click)="createRule()">Criar regra <kbd>R</kbd></button>
         <button class="link-btn muted" (click)="dismissSuggestion()">Não sugerir</button>
       </div>
-      } @if (canRemember()) {
-      <div class="remember">
-        <span class="section-title" id="remember-label">Lembrar a categoria <kbd>L</kbd></span>
-        <app-segmented
-          variant="solid"
-          aria-labelledby="remember-label"
-          [options]="rememberOptions()"
-          [value]="rememberMode()"
-          (valueChange)="rememberOverride.set($event)"
-        />
-      </div>
       }
-      <div class="effect" role="status" [class.payee]="remember()">
-        <div class="effect-head">
-          <b>{{ effectTitle() }}</b><span>desfaz com <kbd>Z</kbd></span>
-        </div>
-        <ul class="effect-lines">
-          @for (e of effects(); track e.text) {
-          <li [class.done]="e.done">
-            <span class="effect-mark" aria-hidden="true">{{ e.done ? '✓' : '·' }}</span><span>{{ e.text }}</span
-            ><span class="effect-side">{{ e.side }}</span>
-          </li>
-          }
-        </ul>
-      </div>
       <div class="toggles">
         <button class="toggle extra" [class.on]="extraordinary()" (click)="extraordinary.set(!extraordinary())">
           <span class="checkbox">{{ extraordinary() ? '✓' : '' }}</span>
           Fora da rotina, só esta
           <kbd>E</kbd>
         </button>
-        <button class="link-btn define-rule" (click)="defineRule()">Definir uma regra… <kbd>R</kbd></button>
+        @if (!suggestion()) {
+        <button class="link-btn create-rule" (click)="createRule()">Criar regra… <kbd>R</kbd></button>
+        }
         <span class="spacer"></span>
         @if (queue().length > 1) {
         <button class="link-btn muted skip" (click)="next()">Pular <kbd>S</kbd></button>
@@ -250,11 +228,8 @@
           (click)="select(u.transaction.id)"
         >
           <span class="cell-date">{{ dayMonth(u.transaction.date) }}</span>
-          <span class="row-desc pending-desc">
+          <span class="row-desc">
             <span class="ellipsis">{{ u.name }}</span>
-            @if (goesAlong(u)) {
-            <app-tag class="row-tag" tone="outline">sai junto</app-tag>
-            }
           </span>
           <app-money class="row-value" [value]="amountOf(u.transaction)" inflowSign tone="inflow" />
         </button>
@@ -262,9 +237,6 @@
         <div class="hint none">Nada a revisar ✓</div>
         }
       </div>
-      @if (elsewhereNote()) {
-      <div class="hint elsewhere">{{ elsewhereNote() }}</div>
-      }
     </section>
     @if (reviewed().length > 0) {
     <section class="month-block" aria-labelledby="reviewed-title">
