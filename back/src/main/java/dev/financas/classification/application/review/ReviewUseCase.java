@@ -2,7 +2,6 @@ package dev.financas.classification.application.review;
 
 import java.time.YearMonth;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -23,7 +22,6 @@ import dev.financas.classification.domain.guess.CategoryGuesses;
 import dev.financas.classification.domain.payee.CounterpartyNames;
 import dev.financas.classification.domain.payee.DisplayNames;
 import dev.financas.classification.domain.payee.Payee;
-import dev.financas.classification.domain.payee.PayeeIdentifier;
 import dev.financas.classification.domain.review.ReviewMark;
 import dev.financas.classification.domain.rule.PayeeRules;
 import dev.financas.classification.domain.rule.Rule;
@@ -154,8 +152,8 @@ public class ReviewUseCase {
 	}
 
 	private List<Item> queue(YearMonth month, List<Transaction> all) {
-		List<Transaction> allPending = all.stream().filter(Transaction::isPending).toList();
-		List<Transaction> pending = allPending.stream()
+		List<Transaction> pending = all.stream()
+			.filter(Transaction::isPending)
 			.filter(tx -> month == null || YearMonth.from(tx.date()).equals(month))
 			.toList();
 		Map<Long, Resolution> resolutions = reclassifier.resolutionsOf(pending);
