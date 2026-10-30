@@ -1,7 +1,7 @@
-// Classificar uma transação na Revisão e desfazer: a fila, o progresso e o livro andam e voltam; o nome
-// digitado fica na transação e o "Sempre para" não mexe no apelido do favorecido (ADR-0033, item 2); o
-// "Ao escolher" diz antes do clique as pendentes que saem junto, e são elas que saem (item 6); a
-// escolhida e as que saíram vão para "Revisadas" com o como, e o desfazer as devolve (item 4); mudar uma
+// Classificar uma transação na Revisão e desfazer: a fila, o progresso e o livro andam e voltam; escolher grava
+// só esta (sem Lembrar nem "Ao escolher", #376) e só ela sai da fila; o nome digitado fica na transação e não
+// mexe no apelido do favorecido (ADR-0033, item 2); a escolhida vai para "Revisadas" com o como, e o
+// desfazer a devolve (item 4); mudar uma
 // revisada no cartão dela grava o que o "Ao salvar" dizia, e o desfazer volta (item 5); o palpite vem de
 // para onde foram as do favorecido, com o motivo, e o ↵ o escolhe (#262).
 import assert from 'node:assert/strict';
@@ -25,10 +25,10 @@ jornada('classificar uma transação em Revisar e desfazer', async ({ page }) =>
   const progresso = page.locator('.progress-text');
   await progresso.waitFor();
   assert.equal(texto(await progresso.innerText()), `${revisadas.length} de ${total} revisados`);
-  const lembrar = page.locator('.current .remember button.on');
-  assert.ok(texto(await lembrar.innerText()).startsWith('Sempre para'), 'o Lembrar começa em "Sempre para"');
+  assert.equal(await page.locator('.current .remember').count(), 0, 'a pendente não tem Lembrar');
+  assert.equal(await page.locator('.current .effect').count(), 0, 'nem a caixa "Ao escolher"');
 
-  // o nome desta transação (T), com o Lembrar ligado
+  // o nome desta transação (T)
   await page.keyboard.press('t');
   const nome = page.getByRole('textbox', { name: 'Nome desta transação' });
   await nome.fill('Compra da jornada');
@@ -49,39 +49,23 @@ jornada('classificar uma transação em Revisar e desfazer', async ({ page }) =>
   await busca.fill(`${mae.name.slice(0, 3)} ${filha.name}`);
   const marcada = page.locator('.current .row.active');
   assert.ok(texto(await marcada.innerText()).includes(`${mae.name} › ${filha.name}`), 'o ↵ vai na subcategoria achada');
-  const efeito = page.locator('.current .effect');
-  assert.ok(texto(await efeito.locator('.effect-head b').innerText()).includes(filha.name), 'o "Ao escolher" acompanha a marcada');
-  const iguais = fila[0].alike.map((a) => a.id).sort((a, b) => a - b);
-  if (iguais.length > 0) {
-    const pendentes = efeito.locator('li', { hasText: 'também (' });
-    assert.equal(texto(await pendentes.locator('.effect-side').innerText()), String(iguais.length), 'o efeito conta as que saem junto');
-  }
   const resposta = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith(`/api/review/${alvo}`));
   await busca.press('Enter');
   const decisao = await (await resposta).json();
-  // as de outros meses saem da fila deles: aqui contam a escolhida e as deste mês
-  const doMes = new Set(fila.map((i) => i.transaction.id));
-  const sairam = 1 + decisao.leftTheQueue.filter((id) => doMes.has(id)).length;
-  assert.deepEqual([...decisao.leftTheQueue].sort((a, b) => a - b), iguais, 'saíram junto as que o "Ao escolher" dizia');
+  assert.deepEqual(decisao.leftTheQueue, [], 'escolher grava só esta: nenhuma outra sai da fila');
+  const sairam = 1;
 
   await page.locator('.feedback').waitFor();
   await page.getByText(`${revisadas.length + sairam} de ${total} revisados`).waitFor();
   const depois = await api(`/review?month=${periodo}`);
   assert.ok(!depois.pending.some((item) => item.transaction.id === alvo), 'a transação saiu da fila da API');
   assert.equal(depois.pending.length, fila.length - sairam);
-  // a escolhida e as que saíram junto (deste mês) estão em "Revisadas", com o como
+  // a escolhida está em "Revisadas", com o como
   const escolhida = depois.reviewed.find((r) => r.transaction.id === alvo);
-  assert.equal(escolhida?.how, 'PAYEE', 'a escolhida ficou "sempre para"');
-  for (const id of decisao.leftTheQueue) {
-    const junto = depois.reviewed.find((r) => r.transaction.id === id);
-    if (junto) {
-      assert.equal(junto.how, 'ALONG');
-      assert.equal(junto.along.id, alvo, 'saiu junto com a escolhida');
-    }
-  }
+  assert.equal(escolhida?.how, 'ONLY_THIS', 'a escolhida ficou "só esta"');
   const bloco = page.locator('.month-block', { has: page.getByRole('heading', { name: /^Revisadas/ }) });
   const linha = bloco.locator('.row', { has: page.locator('.row-desc > span:first-child', { hasText: /^Compra da jornada$/ }) });
-  assert.ok(texto(await linha.innerText()).includes('sempre para'), 'a lista mostra a revisada com o como');
+  assert.ok(texto(await linha.innerText()).includes('só esta'), 'a lista mostra a revisada com o como');
   assert.equal((await api(`/transactions/${alvo}`)).title, 'Compra da jornada', 'o nome digitado é desta transação');
   for (const p of await api('/payees')) {
     if (apelidos.has(p.id)) {
@@ -111,10 +95,10 @@ jornada('mudar uma revisada na própria revisão e desfazer', async ({ page }) =
   assert.ok(folhas.length >= 2, 'a demonstração tem duas subcategorias de despesa');
   const [de, para] = folhas;
   const mae = contas.find((c) => c.id === para.parentId);
-  // a decisão a mudar: "Sempre para", pela API
-  const item = fila.find((i) => i.remember) ?? fila[0];
+  // a decisão a mudar: "só esta", pela API
+  const item = fila.find((i) => i.payeeName) ?? fila[0];
   const alvo = item.transaction.id;
-  const decisao = await api(`/review/${alvo}`, { metodo: 'POST', corpo: { scope: item.remember ? 'PAYEE' : 'ONLY_THIS', accountId: de.id } });
+  const decisao = await api(`/review/${alvo}`, { metodo: 'POST', corpo: { scope: 'ONLY_THIS', accountId: de.id } });
 
   await abrir(page, `/revisar/${periodo}`);
   const bloco = page.locator('.month-block', { has: page.getByRole('heading', { name: /^Revisadas/ }) });
@@ -137,13 +121,11 @@ jornada('mudar uma revisada na própria revisão e desfazer', async ({ page }) =
   const salvou = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith(`/api/review/${alvo}/edit`));
   await cartao.getByRole('button', { name: /Salvar alteração/ }).click();
   const mudanca = await (await salvou).json();
-  assert.deepEqual(mudanca.along, oQueMuda.along.map((a) => a.id), 'foram junto as que a prévia dizia');
-  assert.deepEqual(mudanca.leftTheQueue, oQueMuda.pending.map((a) => a.id), 'saíram da fila as que a prévia dizia');
+  assert.equal(mudanca.along, undefined, 'a mudança é só desta');
+  assert.equal(oQueMuda.pending, undefined, 'a prévia não fala de pendentes');
   await page.locator('.feedback', { hasText: 'Alterado' }).waitFor();
   assert.equal(categoria(await api(`/transactions/${alvo}`)), para.id, 'esta foi para a nova');
-  for (const id of mudanca.along) {
-    assert.equal(categoria(await api(`/transactions/${id}`)), para.id, 'as que saíram junto também');
-  }
+  assert.equal(await cartao.locator('app-segmented').count(), 0, 'a revisada não tem Lembrar');
 
   await page.locator('.feedback').getByRole('button', { name: /Desfazer/ }).click();
   await page.locator('.feedback').waitFor({ state: 'detached' });
@@ -173,7 +155,6 @@ jornada('escolher pelo palpite, que vem de para onde foram as do favorecido', as
       `A última de ${alvo.payeeName} foi ${caminho}.`,
       'o motivo diz de onde veio',
     );
-    assert.ok(texto(await page.locator('.current .effect-head b').innerText()).includes(filha.name), 'o "Ao escolher" fala do palpite');
 
     // ↵ fora da busca escolhe o palpite: um gesto
     await page.evaluate(() => document.activeElement?.blur());
@@ -192,7 +173,7 @@ jornada('escolher pelo palpite, que vem de para onde foram as do favorecido', as
   }
 });
 
-jornada('definir uma regra com R na revisão: o diálogo decide pela revisão num lote só, a marca de revisada aparece e o desfazer volta', async ({ page }) => {
+jornada('criar uma regra com R na revisão: o diálogo decide pela revisão num lote só, a marca de revisada aparece e o desfazer volta', async ({ page }) => {
   const periodo = (await api('/overview')).toReview[0].period;
   const fila = (await api(`/review?month=${periodo}`)).pending;
 
@@ -201,6 +182,7 @@ jornada('definir uma regra com R na revisão: o diálogo decide pela revisão nu
   await page.keyboard.press('r');
   const dialogo = page.getByRole('dialog');
   await dialogo.waitFor();
+  assert.equal(texto(await dialogo.getByRole('heading').first().innerText()), 'Criar regra', 'o diálogo se chama "Criar regra"');
   assert.ok(texto(await dialogo.locator('.origin').innerText()).length > 0, 'o diálogo mostra a transação de origem');
   assert.ok((await dialogo.locator('.bank').count()) > 0, 'e o que veio do banco');
   assert.ok(
@@ -249,13 +231,13 @@ jornada('a cafeteria pede regra: o cartão mostra o motivo e R abre o diálogo c
   assert.ok(sugestao, 'a API devolve a sugestão "pede regra"');
 
   await abrir(page, `/revisar/${periodo}`);
-  await page.locator('.pending-desc', { hasText: /cafeteria/i }).first().click();
+  await page.locator('.month-block', { has: page.getByRole('heading', { name: /^A revisar/ }) }).locator('.row-desc', { hasText: /cafeteria/i }).first().click();
   const cartao = page.locator('.suggestion');
   // o card da transação aberta antes (a sugestão de outro favorecido) ainda está na tela até o clique valer: espera o texto da cafeteria
   await cartao.locator('.suggestion-text', { hasText: /5 à mão em 2 categorias diferentes/ }).waitFor();
   assert.match(texto(await cartao.locator('.suggestion-text').innerText()), /5 à mão em 2 categorias diferentes/);
 
-  await page.locator('.define-rule').click();
+  await page.locator('.suggestion .create-rule').click();
   const dialogo = page.getByRole('dialog');
   await dialogo.getByText(/de R\$ 8,50 a R\$ 9,00 e saída/).waitFor();
   assert.match(texto(await dialogo.innerText()), /de R\$ 8,50 a R\$ 9,00 e saída/, 'o diálogo abre com a faixa da proposta');

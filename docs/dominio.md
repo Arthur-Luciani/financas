@@ -196,8 +196,7 @@ dado por regra é derivado e acompanha a regra. Regra e favorecido guardam quand
 **Revisão e correção** (`application.review`, `application.correction`): a fila de pendentes por mês;
 a revisão decide "só esta" (`MANUAL`) ou "Sempre para" o favorecido, que grava a regra do favorecido (cria, ou edita a que decide a transação; as
 pendentes iguais saem da fila juntas), e o nome digitado é sempre o título desta transação (ADR-0033, item
-2). Cada item da fila já traz as pendentes, de qualquer mês, que o "Sempre para" levaria junto
-(`RulePreview`, o mesmo caminho da prévia de regra), para a tela dizer o efeito antes do clique (item 6), e até 3 **palpites** com o motivo
+2). Cada item da fila traz até 3 **palpites** com o motivo
 (`domain.guess.CategoryGuesses`, #262): para onde foram as já classificadas do favorecido, a conta mais usada
 primeiro, e depois a conta mais usada de cada favorecido de nome parecido (começo comum de 5 letras, sem
 pessoa, e sem regra para conta sua), na mesma direção (saída ou entrada) e só com contas que ainda servem de contrapartida;
@@ -209,12 +208,8 @@ transação que volta para a fila perde a marca (`ForgetReviewOnBatchClose`). A 
 as revisadas, cada revisada com o como: a escolhida é "só esta" ou "sempre para", as outras "saíram junto com a
 de …". O que se classifica fora da revisão (sidebar, regra, junção) não ganha marca. Uma revisada se muda na
 própria revisão (`ReviewUseCase.edit`, item 5), num lote de revisão novo, com prévia (`previewEdit`, os mesmos
-critérios): com "Sempre para", a regra do favorecido passa a apontar para a nova, e esta, as do mesmo lote de
-revisão (a mesma escolhida) que seguem o cadastro e que essa regra decide (`Classifier.reaches`; a
-que outra regra pega fica) e as pendentes que ela alcança vão para ela; esta passa a ser a escolhida, e o lote
-inteiro aponta para ela (`ReviewMark.edited`). A que uma regra pega só muda com "Só esta". Com "Só esta", só
-esta muda (`MANUAL`), e a regra do favorecido não muda; as do
-lote guardam a marca que tinham. As outras já classificadas não mudam, e o fora da rotina desta fica. A sidebar corrige com escopo "só esta", pelo favorecido (a regra dele e o apelido) ou por uma regra (cria
+critérios): só esta muda (`MANUAL`), esta passa a ser a escolhida (`ReviewMark.edited`), e a regra do favorecido
+não muda; as do lote guardam a marca que tinham (a que saiu junto de uma decisão antiga muda sozinha). As outras já classificadas não mudam, e o fora da rotina desta fica. A sidebar corrige com escopo "só esta", pelo favorecido (a regra dele e o apelido) ou por uma regra (cria
 ou edita), com prévia (`RulePreview`: o que muda (as pendentes e esta), as já classificadas que mudariam
 só com "aplicar também", o que sai, o que fica escondido por outra regra, as manuais que casariam); o
 "aplicar também" (`adopt`) leva junto as já classificadas escolhidas. **Sugestões** (`domain.suggestion`, ADR-0040): só com base, isto é, 3 ou mais

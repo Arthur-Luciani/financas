@@ -3,119 +3,51 @@ import { describe, expect, it } from 'vitest';
 import { EditInput, editChanged, editLines, editNotice, editTitle } from './edit';
 
 describe('o efeito de mudar uma revisada (ADR-0033, item 5)', () => {
-  const none = { along: [], staying: [], pending: [], ruleBefore: null, ruleAfter: null };
   const base: EditInput = {
     before: 'Mercado',
     after: 'Casa',
     payee: 'Primor',
-    canRemember: true,
-    wasRemembered: true,
-    remember: true,
-    preview: { ...none, ruleBefore: 'Mercado', ruleAfter: 'Casa' },
+    hasPayee: true,
+    preview: { staying: [], ruleBefore: null },
   };
   const texts = (i: EditInput) => editLines(i).map((l) => l.text);
 
   it('sem mudança, não há o que salvar', () => {
-    const same = { ...base, after: 'Mercado' };
-
-    expect(editChanged(same)).toBe(false);
-    expect(editTitle(false)).toBe('Mude a categoria ou o Lembrar para ver o que muda.');
-    expect(editChanged({ ...same, remember: false })).toBe(true);
+    expect(editChanged({ before: 'Mercado', after: 'Mercado' })).toBe(false);
+    expect(editTitle(false)).toBe('Mude a categoria para ver o que muda.');
+    expect(editChanged(base)).toBe(true);
     expect(editTitle(true)).toBe('Ao salvar:');
   });
 
-  it('com "Sempre para", esta, as que saíram junto e a regra vão para a nova', () => {
-    const lines = editLines({ ...base, preview: { ...base.preview, along: ['2026-09-03', '2026-09-08'] } });
-
-    expect(lines).toEqual([
+  it('com regra do favorecido, só esta muda e a regra continua', () => {
+    expect(editLines({ ...base, preview: { staying: [], ruleBefore: 'Mercado' } })).toEqual([
       { done: true, text: 'Esta: Mercado → Casa', side: '' },
-      { done: true, text: 'As 2 que saíram junto (03/09, 08/09) também vão para Casa', side: '' },
-      { done: true, text: 'Regra de Primor: Mercado → Casa; as próximas vêm em Casa', side: '' },
+      { done: false, text: 'A regra de Primor continua levando para Mercado', side: '' },
       { done: false, text: 'Nada mais já classificado muda.', side: '' },
     ]);
   });
 
-  it('uma só que saiu junto, no singular', () => {
-    expect(texts({ ...base, preview: { ...base.preview, along: ['2026-09-03'] } })).toContain(
-      'A que saiu junto (03/09) também vai para Casa',
-    );
+  it('sem regra do favorecido, a próxima volta a perguntar', () => {
+    expect(texts(base)).toEqual(['Esta: Mercado → Casa', 'Na próxima de Primor, eu pergunto de novo.', 'Nada mais já classificado muda.']);
   });
 
-  it('de "Só esta" para "Sempre para", leva as pendentes e cria a regra', () => {
-    const lines = texts({
-      ...base,
-      wasRemembered: false,
-      after: 'Mercado',
-      preview: { ...none, pending: ['2026-09-10'], ruleAfter: 'Mercado' },
-    });
-
-    expect(lines).toEqual([
-      'Esta continua em Mercado',
-      '1 pendente de Primor também (10/09)',
-      'As próximas de Primor vêm em Mercado',
-      'Nada mais já classificado muda.',
-    ]);
-  });
-
-  it('as do lote que não seguem o cadastro ficam onde estão', () => {
-    expect(texts({ ...base, preview: { ...base.preview, staying: ['2026-09-03'] } })).toContain(
+  it('as do mesmo lote ficam onde estão', () => {
+    expect(texts({ ...base, preview: { staying: ['2026-09-03'], ruleBefore: null } })).toContain(
       'A que saiu junto (03/09) continua onde está',
     );
-  });
-
-  it('para "Só esta", o favorecido fica sem regra e as que saíram junto ficam', () => {
-    const lines = texts({
-      ...base,
-      remember: false,
-      preview: { ...none, staying: ['2026-09-03', '2026-09-08'], ruleBefore: 'Mercado' },
-    });
-
-    expect(lines).toEqual([
-      'Esta: Mercado → Casa',
-      'Primor deixa de ter regra: as próximas voltam para a revisão',
+    expect(texts({ ...base, preview: { staying: ['2026-09-03', '2026-09-08'], ruleBefore: null } })).toContain(
       'As 2 que saíram junto (03/09, 08/09) continuam onde estão',
-      'Nada mais já classificado muda.',
-    ]);
-  });
-
-  it('de "Só esta" para outra categoria, só esta', () => {
-    expect(texts({ ...base, wasRemembered: false, remember: false, preview: none })).toEqual([
-      'Esta: Mercado → Casa',
-      'Na próxima de Primor, eu pergunto de novo.',
-      'Nada mais já classificado muda.',
-    ]);
+    );
   });
 
   it('sem favorecido, só fala desta', () => {
-    expect(texts({ ...base, canRemember: false, wasRemembered: false, remember: false, preview: none })).toEqual([
-      'Esta: Mercado → Casa',
-      'Nada mais já classificado muda.',
-    ]);
+    expect(texts({ ...base, hasPayee: false })).toEqual(['Esta: Mercado → Casa', 'Nada mais já classificado muda.']);
   });
 
-  describe('o aviso depois de salvar', () => {
-    const notice = {
-      name: 'Compra do mês',
-      before: 'Mercado',
-      after: 'Casa',
-      payee: 'Primor',
-      remember: true,
-      along: 0,
-      left: 0,
-      droppedRule: false,
-    };
+  it('o aviso depois de salvar termina em "Só esta."', () => {
+    const notice = { name: 'Compra do mês', before: 'Mercado', after: 'Casa' };
 
-    it('com "Sempre para", a regra e as que foram junto', () => {
-      expect(editNotice({ ...notice, along: 2, left: 1 })).toBe(
-        'Compra do mês: Mercado → Casa. Regra de Primor: Casa. Mudei também 2 que saíram junto. Levou junto 1 pendente.',
-      );
-    });
-
-    it('com "Só esta", diz quando o favorecido fica sem regra', () => {
-      expect(editNotice({ ...notice, remember: false, droppedRule: true })).toBe(
-        'Compra do mês: Mercado → Casa. Primor não tem mais regra.',
-      );
-      expect(editNotice({ ...notice, after: 'Mercado', remember: false })).toBe('Compra do mês: Mercado.');
-    });
+    expect(editNotice(notice)).toBe('Compra do mês: Mercado → Casa. Só esta.');
+    expect(editNotice({ ...notice, after: 'Mercado' })).toBe('Compra do mês: Mercado. Só esta.');
   });
 });

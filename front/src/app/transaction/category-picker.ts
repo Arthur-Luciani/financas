@@ -86,7 +86,7 @@ export class CategoryPicker {
   readonly valueChange = output<number>();
   /**
    * A conta que a escolha daria agora: a da linha sob o mouse ou a marcada pelas setas e pela busca (com o
-   * foco nela); nula fora da lista. A revisão mostra o efeito por ela ("Ao escolher …").
+   * foco nela); nula fora da lista. A revisão grava a apontada com o ↵.
    */
   readonly targetChange = output<number | null>();
 

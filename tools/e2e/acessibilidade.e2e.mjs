@@ -72,7 +72,7 @@ jornada('O cartão de mudar uma revisada não tem violação grave de acessibili
     const bloco = page.locator('.month-block', { has: page.getByRole('heading', { name: /^Revisadas/ }) });
     await bloco.locator('.row', { hasText: item.name }).first().click();
     const cartao = page.locator('.reviewed-card');
-    // outra categoria e "Sempre para", para o "Ao salvar" aparecer
+    // outra categoria, para o "Ao salvar" aparecer
     await cartao.locator('app-category-picker .search input').fill(categorias[1].name);
     await cartao.locator('app-category-picker .search input').press('Enter');
     await cartao.locator('.effect-lines li').first().waitFor();

@@ -65,12 +65,10 @@ class CorrectionController {
 	 * @param name          o nome desta transação
 	 * @param payeeName     o favorecido do "Sempre para" (cadastrado ou como o banco o informa); nulo sem contraparte
 	 * @param statusPending ainda não efetivada na fonte
-	 * @param remember      o "Lembrar a categoria" começa em "Sempre para"
-	 * @param alike         as outras pendentes, de qualquer mês, que o "Sempre para" leva junto
 	 * @param guesses       o palpite e até duas alternativas, nessa ordem; vazio sem base
 	 */
 	record ReviewItem(TransactionView transaction, String name, @Nullable String payeeName, boolean statusPending,
-			boolean remember, List<Alike> alike, List<Guess> guesses) {
+			List<Guess> guesses) {
 	}
 
 	/**
@@ -87,7 +85,7 @@ class CorrectionController {
 	record Guess(long accountId, String basis, int count, int total, List<String> examples) {
 	}
 
-	/** Uma pendente que sai junto: a tela marca as do mês aberto e diz os meses das outras. */
+	/** Uma revisada do mesmo lote que fica onde está: a tela diz a data dela. */
 	record Alike(long id, LocalDate date) {
 	}
 
@@ -96,12 +94,11 @@ class CorrectionController {
 	 *
 	 * @param name      o nome desta transação
 	 * @param payeeName o favorecido do "Sempre para" (cadastrado ou como o banco o informa); nulo sem contraparte
-	 * @param remember  dá para lembrar a categoria, ao mudá-la
 	 * @param how       como ficou: {@code ONLY_THIS} (só esta), {@code PAYEE} (sempre para o favorecido),
 	 *                  {@code RULE} (uma regra criada na revisão) ou {@code ALONG} (saiu junto com a escolhida)
 	 * @param along     a escolhida com que ela saiu junto; nula se ela é a escolhida ou não existe mais
 	 */
-	record ReviewedItem(TransactionView transaction, String name, @Nullable String payeeName, boolean remember,
+	record ReviewedItem(TransactionView transaction, String name, @Nullable String payeeName,
 			String how, @Nullable Chosen along) {
 	}
 
@@ -126,23 +123,14 @@ class CorrectionController {
 	/**
 	 * O que mudar uma revisada faz (ADR-0033, item 5), antes de salvar.
 	 *
-	 * @param along         as do mesmo lote de revisão que vão junto
 	 * @param staying       as do mesmo lote de revisão que ficam onde estão
-	 * @param pending       as pendentes que saem da fila junto
 	 * @param payeeName     o favorecido; nulo sem contraparte
 	 * @param ruleBefore    a conta que a regra do favorecido que decide a transação dá hoje; nula sem regra
-	 * @param ruleAfter     a conta que ela dá depois de salvar; nula = não tem
 	 */
-	record ReviewEditPreview(List<Alike> along, List<Alike> staying, List<Alike> pending, @Nullable String payeeName,
-			@Nullable Long ruleBefore, @Nullable Long ruleAfter) {
+	record ReviewEditPreview(List<Alike> staying, @Nullable String payeeName, @Nullable Long ruleBefore) {
 	}
 
-	/**
-	 * @param along        as do mesmo lote de revisão que foram junto
-	 * @param leftTheQueue as pendentes que saíram da fila junto
-	 */
-	record ReviewEditResponse(TransactionView transaction, ResolutionView resolution, List<Long> along,
-			List<Long> leftTheQueue, @Nullable Long batchId) {
+	record ReviewEditResponse(TransactionView transaction, ResolutionView resolution, @Nullable Long batchId) {
 	}
 
 	@GetMapping("/api/transactions/{id}/resolution")
@@ -169,7 +157,7 @@ class CorrectionController {
 		List<ReviewItem> pending = found.pending()
 			.stream()
 			.map(item -> new ReviewItem(TransactionView.of(item.transaction()), item.resolution().name(),
-					item.payee(), item.statusPending(), item.remember(), alike(item.alike()),
+					item.payee(), item.statusPending(),
 					item.guesses()
 						.stream()
 						.map(guess -> new Guess(guess.accountId(), guess.basis().name(), guess.count(), guess.total(),
@@ -179,7 +167,7 @@ class CorrectionController {
 		List<ReviewedItem> reviewed = found.reviewed()
 			.stream()
 			.map(item -> new ReviewedItem(TransactionView.of(item.transaction()), item.resolution().name(),
-					item.payee(), item.remember(), item.how().name(),
+					item.payee(), item.how().name(),
 					item.chosen() == null ? null
 							: new Chosen(item.chosen().id(), item.chosenName(), item.chosen().date())))
 			.toList();
@@ -199,26 +187,21 @@ class CorrectionController {
 	@PostMapping("/api/review/{id}/edit/preview")
 	ReviewEditPreview previewEdit(@PathVariable long id, @RequestBody ReviewEditRequest request) {
 		ReviewUseCase.EditPreview preview = review.previewEdit(editCommand(id, request));
-		return new ReviewEditPreview(alike(preview.along()), alike(preview.staying()), alike(preview.pending()),
-				preview.payee(), preview.ruleBefore(), preview.ruleAfter());
+		return new ReviewEditPreview(alike(preview.staying()), preview.payee(), preview.ruleBefore());
 	}
 
 	@PostMapping("/api/review/{id}/edit")
 	ReviewEditResponse edit(@PathVariable long id, @RequestBody ReviewEditRequest request) {
 		Recorded<ReviewUseCase.Edit> recorded = review.edit(editCommand(id, request));
 		return new ReviewEditResponse(TransactionView.of(recorded.value().transaction()),
-				ResolutionView.of(resolution.of(id)), recorded.value().along(), recorded.value().leftTheQueue(),
-				recorded.batchId());
+				ResolutionView.of(resolution.of(id)), recorded.batchId());
 	}
 
 	private static ReviewUseCase.EditCommand editCommand(long id, ReviewEditRequest request) {
 		if (request.accountId() == null) {
 			throw new IllegalArgumentException("Informe a categoria");
 		}
-		if (request.remember() == null) {
-			throw new IllegalArgumentException("Informe se é só esta ou sempre para o favorecido");
-		}
-		return new ReviewUseCase.EditCommand(id, request.accountId(), request.remember());
+		return new ReviewUseCase.EditCommand(id, request.accountId());
 	}
 
 	private static List<Alike> alike(List<Transaction> txs) {

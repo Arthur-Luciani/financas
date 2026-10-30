@@ -160,21 +160,6 @@
   font-weight: 600;
 }
 
-/* o Lembrar numa linha, com o fio em cima */
-.remember {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  border-top: 1px solid var(--line);
-  padding-top: 14px;
-}
-
-.remember app-segmented {
-  flex: 0 1 440px;
-  min-width: 0;
-}
-
 .toggles {
   display: flex;
   gap: 16px;
@@ -282,12 +267,6 @@
   min-width: 0;
 }
 
-/* o nome encolhe e o "sai junto" fica inteiro */
-.pending-desc {
-  display: flex;
-  align-items: baseline;
-}
-
 .reviewed .row-desc {
   display: flex;
   flex-direction: column;
@@ -297,10 +276,6 @@
 .reviewed-to {
   font-size: var(--text-xs);
   color: var(--ink-soft);
-}
-
-.row-tag {
-  margin-left: 6px;
 }
 
 .row-value {
@@ -427,10 +402,6 @@
   font-size: var(--text-xs);
   color: var(--ink-muted);
   white-space: nowrap;
-}
-
-.elsewhere {
-  padding: 8px 4px 0;
 }
 
 /* sugestao de regra para o item da vez (ADR-0012) */

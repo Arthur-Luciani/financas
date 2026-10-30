@@ -23,7 +23,7 @@ const sai = (item) => item.transaction.entries.some((e) => e.role === 'FACT' && 
  * palpite da outra (o palpite só conta as da mesma direção).
  */
 export function doMesmoFavorecido(fila) {
-  const saidas = fila.filter((i) => i.remember && sai(i));
+  const saidas = fila.filter((i) => i.payeeName && sai(i));
   for (const item of saidas) {
     const outra = saidas.find((i) => i !== item && i.payeeName === item.payeeName);
     if (outra) return [item, outra];

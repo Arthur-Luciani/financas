@@ -131,6 +131,19 @@ diálogo "Criar regra", que decide pela revisão num lote só, marca a revisada 
 
 ### Handoff
 
+**Feito.** A pendente da revisão sem o Lembrar (L), sem a caixa "Ao escolher", sem "sai junto" e sem a nota
+"Saem junto também"; `choose` manda sempre `ONLY_THIS`. A linha "Favorecido" vem de `payeeName`. Um só método,
+`createRule` (R, botão da sugestão e link "Criar regra…", este só sem sugestão). O título do diálogo é "Criar regra".
+`seedOf` sem sugestão e sem regra: favorecido + sentido, sem valor e sem meio. `reviewNotice` sem o ramo "Sempre
+para". `effect.ts` e a spec saíram; `EffectLine` foi para o `edit.ts`. Specs e a jornada de `revisar.e2e.mjs`
+acompanham (a do R se chama "criar uma regra com R…").
+
+**Pendente / pegadinhas.**
+- O L continua valendo só na revisada aberta (etapa 5); o front ainda recebe `alike`, `remember` e `reach`, sem ler
+  os da pendente (etapa 4 os tira do back). → #376 etapa 4 (checklist da issue)
+- A jornada "mudar uma revisada…" e o `doMesmoFavorecido` ainda leem `remember` da fila. → #376 etapas 4 e 5
+- Os prints do `comprovar-pr` ficam num comentário do PR da etapa. → resolvida (PR da etapa)
+
 ## 4. Limpar o back sem uso
 
 **Revisar:** não — limpeza coberta pelos testes de fluxo e pelo contrato; a tela não muda.
@@ -195,6 +208,20 @@ Fluxos via HTTP (`FlowTest`):
 - `node tools/e2e/rodar.mjs` e `node tools/verificar.mjs` verdes.
 
 ### Handoff
+
+**Feito.** `ReviewUseCase.Item` sem `remember` e `alike`, e a fila sem a varredura (`Reach`, `reached`, `reachedBy`);
+`ReviewItem` (API) acompanha. `RuleSuggestion` e `SuggestionView` sem `reach`, e o `SuggestionsUseCase` sem a
+dependência da correção (e sem a prévia por sugestão). Contrato e `schema.d.ts` regenerados. `ReviewFlowTest` e
+`SuggestionFlowTest` afirmam a ausência de `alike`, `remember` e `reach`; `tools/e2e` (`doMesmoFavorecido`, o preparo da
+jornada "mudar uma revisada…") usa `payeeName` e `ONLY_THIS`; a spec do front monta o `ReviewItem` sem os campos;
+`docs/dominio.md` descreve a fila de agora.
+
+**Pendente / pegadinhas.**
+- Os testes de `ReviewFlowTest` compartilham o banco da classe e dependem da ordem (a do JUnit sai do nome do método):
+  renomear o teste do "alike" fez o primeiro ver a tarifa dele. Mantive o nome antigo. → descartada (fora do escopo;
+  trocar o nome é arriscado até alguém isolar o banco por teste)
+- `reach` saiu também das fixtures de `transaction-drawer.spec.ts`. → resolvida aqui
+- `Alike`, `Classifier.reachedBy` e o `remember` da revisada ficam para a etapa 5. → #376 etapa 5
 
 ## 5. A revisada sem o Lembrar
 
@@ -291,3 +318,20 @@ Jornadas: a jornada da revisada e a de acessibilidade verdes.
 - `node tools/verificar.mjs` verde.
 
 ### Handoff
+
+**Feito.** A revisada sem o Lembrar: o cartão perde o bloco `.remember`, o L e o `Segmented`; `editChanged` compara só a
+categoria; o "Ao salvar" fica com as linhas de "só esta" e o aviso termina em "Só esta.". O back da edição perde o
+`remember` (`EditCommand`, `ReviewEditRequest`, `ReviewedItem`), o `along`, o `pending` e o `ruleAfter` da prévia e o
+`along` e o `leftTheQueue` da resposta; `plan` e `edit` só têm o caminho `ONLY_THIS` (`ReviewMark.edited(id, false,
+List.of())`). `Classifier.reachedBy` e `reaches` saíram com os casos do `ClassifierTest`; o record `Alike` fica (a
+prévia ainda o usa para as do lote que ficam). Contrato e `schema.d.ts` regenerados (sem `remember` em nenhum dos
+dois). `ReviewEditFlowTest` reescrito (só esta, a que saiu junto vira a escolhida, o fora da rotina fica, a que uma
+regra classifica vira manual, a regra do favorecido de outra decisão fica, só a revisada muda), specs do front
+(`edit.spec`, `review-page.spec`, `month-list.spec`), jornadas de `revisar` e `acessibilidade` e `docs/dominio.md`.
+
+**Pendente / pegadinhas.**
+- O `how` `PAYEE` das decisões antigas continua aparecendo como "sempre para …" na lista (a `ReviewMark` não mudou). →
+  descartada (fora do escopo, decidido no preparar)
+- O `Scope.PAYEE` da correção segue usado pela sugestão de correção repetida. → descartada (fora do escopo)
+- O L na revisada agora não faz nada (a tecla só vale na pendente, e lá também não: tirada na etapa 3). → resolvida aqui
+- Os prints do `comprovar-pr` ficam num comentário do PR da etapa. → resolvida (PR da etapa)
