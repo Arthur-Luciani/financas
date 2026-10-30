@@ -8,22 +8,12 @@ import { Account, ReviewItem, ReviewMonth, ReviewedItem, RuleSuggestion } from '
 import { RuleDialogStore } from '../rule/rule-dialog';
 import { ReviewPage } from './review-page';
 
-/** A 1 leva junto a 2 (na fila do mês) e uma de julho. */
 function item(id: number): ReviewItem {
-  const alike =
-    id === 1
-      ? [
-          { id: 2, date: '2026-08-20' },
-          { id: 9, date: '2026-07-03' },
-        ]
-      : [{ id: 1, date: '2026-08-10' }];
   return {
     transaction: transaction({ id }),
     name: 'Pessoa Exemplo',
     payeeName: 'Pessoa Exemplo',
     statusPending: false,
-    remember: true,
-    alike,
     guesses: [],
   };
 }

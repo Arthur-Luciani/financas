@@ -65,12 +65,10 @@ class CorrectionController {
 	 * @param name          o nome desta transação
 	 * @param payeeName     o favorecido do "Sempre para" (cadastrado ou como o banco o informa); nulo sem contraparte
 	 * @param statusPending ainda não efetivada na fonte
-	 * @param remember      o "Lembrar a categoria" começa em "Sempre para"
-	 * @param alike         as outras pendentes, de qualquer mês, que o "Sempre para" leva junto
 	 * @param guesses       o palpite e até duas alternativas, nessa ordem; vazio sem base
 	 */
 	record ReviewItem(TransactionView transaction, String name, @Nullable String payeeName, boolean statusPending,
-			boolean remember, List<Alike> alike, List<Guess> guesses) {
+			List<Guess> guesses) {
 	}
 
 	/**
@@ -169,7 +167,7 @@ class CorrectionController {
 		List<ReviewItem> pending = found.pending()
 			.stream()
 			.map(item -> new ReviewItem(TransactionView.of(item.transaction()), item.resolution().name(),
-					item.payee(), item.statusPending(), item.remember(), alike(item.alike()),
+					item.payee(), item.statusPending(),
 					item.guesses()
 						.stream()
 						.map(guess -> new Guess(guess.accountId(), guess.basis().name(), guess.count(), guess.total(),

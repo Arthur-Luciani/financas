@@ -196,8 +196,7 @@ dado por regra é derivado e acompanha a regra. Regra e favorecido guardam quand
 **Revisão e correção** (`application.review`, `application.correction`): a fila de pendentes por mês;
 a revisão decide "só esta" (`MANUAL`) ou "Sempre para" o favorecido, que grava a regra do favorecido (cria, ou edita a que decide a transação; as
 pendentes iguais saem da fila juntas), e o nome digitado é sempre o título desta transação (ADR-0033, item
-2). Cada item da fila já traz as pendentes, de qualquer mês, que o "Sempre para" levaria junto
-(`RulePreview`, o mesmo caminho da prévia de regra), para a tela dizer o efeito antes do clique (item 6), e até 3 **palpites** com o motivo
+2). Cada item da fila traz até 3 **palpites** com o motivo
 (`domain.guess.CategoryGuesses`, #262): para onde foram as já classificadas do favorecido, a conta mais usada
 primeiro, e depois a conta mais usada de cada favorecido de nome parecido (começo comum de 5 letras, sem
 pessoa, e sem regra para conta sua), na mesma direção (saída ou entrada) e só com contas que ainda servem de contrapartida;

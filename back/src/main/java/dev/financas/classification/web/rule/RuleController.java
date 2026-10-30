@@ -72,8 +72,7 @@ class RuleController {
 	}
 
 	/** Uma sugestão; aceitar é mandar {@code command} para a correção da transação. */
-	record SuggestionView(String signature, RuleSuggestions.Kind kind, String text, CorrectionRequest command,
-			int reach) {
+	record SuggestionView(String signature, RuleSuggestions.Kind kind, String text, CorrectionRequest command) {
 	}
 
 	@GetMapping
@@ -131,8 +130,7 @@ class RuleController {
 	List<SuggestionView> suggestions(@RequestParam long transactionId) {
 		return suggestions.forTransaction(transactionId)
 			.stream()
-			.map(s -> new SuggestionView(s.signature(), s.kind(), s.text(), CorrectionRequest.of(s.command()),
-					s.reach()))
+			.map(s -> new SuggestionView(s.signature(), s.kind(), s.text(), CorrectionRequest.of(s.command())))
 			.toList();
 	}
 

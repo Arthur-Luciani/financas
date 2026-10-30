@@ -68,16 +68,12 @@ public class ReviewUseCase {
 	 * Uma pendente na fila.
 	 *
 	 * @param statusPending algum lançamento ainda não efetivado na fonte (ADR-0014, item 10)
-	 * @param remember      o "Lembrar a categoria" começa em "Sempre para" (ADR-0033, item 2): dá para
-	 *                      lembrar, porque a transação tem um fato só, com contraparte
-	 * @param payee         o favorecido do "Sempre para": o cadastrado ou, sem cadastro, o nome informado como
-	 *                      o Cofre o mostra; nulo sem contraparte
-	 * @param alike         as outras pendentes, de qualquer mês, que o "Sempre para" leva junto, pelo critério da
-	 *                      decisão (ADR-0033, item 6); vazio quando não dá para lembrar
+	 * @param payee         o favorecido: o cadastrado ou, sem cadastro, o nome informado como o Cofre o
+	 *                      mostra; nulo sem contraparte
 	 * @param guesses       o palpite e as alternativas, com o motivo; vazio sem base
 	 */
-	public record Item(Transaction transaction, Resolution resolution, boolean statusPending, boolean remember,
-			String payee, List<Transaction> alike, List<CategoryGuesses.Guess> guesses) {
+	public record Item(Transaction transaction, Resolution resolution, boolean statusPending,
+			String payee, List<CategoryGuesses.Guess> guesses) {
 	}
 
 	/**
@@ -165,28 +161,11 @@ public class ReviewUseCase {
 		Map<Long, Resolution> resolutions = reclassifier.resolutionsOf(pending);
 		Classifier classifier = reclassifier.classifier();
 		CategoryGuesses guesses = CategoryGuesses.of(classifier, pending.isEmpty() ? List.of() : all);
-		// as iguais de um favorecido são as mesmas para todas as dele: uma varredura por favorecido
-		record Reach(Set<PayeeIdentifier> identifiers, Long ruleId) {
-		}
-		Map<Reach, List<Transaction>> reached = new HashMap<>();
 		return pending.stream().map(tx -> {
 			Resolution resolution = resolutions.get(tx.id());
-			boolean remember = remembersByDefault(tx);
-			String payee = payeeName(tx, resolution, remember);
-			List<Transaction> alike = !remember ? List.of()
-					: classifier.payees()
-						.resolveOrDraft(tx.facts().getFirst().counterparty())
-						.map(draft -> {
-							Optional<Rule> own = decidingFor(classifier, draft, tx);
-							return reached.computeIfAbsent(new Reach(draft.identifiers(), own.map(Rule::id).orElse(null)),
-									key -> classifier.reachedBy(draft, own.orElse(null), allPending));
-						})
-						.orElse(List.of())
-						.stream()
-						.filter(other -> !other.id().equals(tx.id()))
-						.toList();
+			String payee = payeeName(tx, resolution, remembersByDefault(tx));
 			return new Item(tx, resolution, tx.facts().stream().anyMatch(fact -> fact.status() == EntryStatus.PENDING),
-					remember, payee, alike, guesses.forTransaction(tx));
+					payee, guesses.forTransaction(tx));
 		}).toList();
 	}
 
