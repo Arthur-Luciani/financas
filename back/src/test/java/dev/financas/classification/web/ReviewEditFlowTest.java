@@ -25,6 +25,10 @@ class ReviewEditFlowTest extends ClassificationFlowTest {
 		long first = id(pix(checking, "-87.40", "2026-06-03", "Sacolão Verde"));
 		long second = id(pix(checking, "-40.10", "2026-06-10", "Sacolão Verde"));
 		review(first, Map.of("scope", "PAYEE", "accountId", market)).ok();
+		long waiting = id(pix(checking, "-9.00", "2026-06-25", "Outro Lugar"));
+		List<Long> queueBefore = queueIds("2026-06");
+		assertThat(queueBefore).contains(waiting);
+		assertThat(reviewed("2026-06")).allSatisfy(item -> assertThat(item.has("remember")).isFalse());
 
 		JsonNode preview = previewEdit(first, home);
 		assertThat(ids(preview.get("staying"))).containsExactly(second);
@@ -38,6 +42,7 @@ class ReviewEditFlowTest extends ClassificationFlowTest {
 
 		assertThat(edited.has("along")).isFalse();
 		assertThat(edited.has("leftTheQueue")).isFalse();
+		assertThat(queueIds("2026-06")).isEqualTo(queueBefore);
 		assertThat(counterAccount(transaction(first))).isEqualTo(home);
 		assertThat(counterAccount(transaction(second))).isEqualTo(market);
 		assertThat(defaultOf(first)).isEqualTo(market);
@@ -136,6 +141,10 @@ class ReviewEditFlowTest extends ClassificationFlowTest {
 		assertThat(edit(waiting, market).status()).isEqualTo(400);
 		assertThat(edit(corrected, market).status()).isEqualTo(400);
 		assertThat(api().post(Map.of(), "/api/review/{id}/edit", corrected).status()).isEqualTo(400);
+	}
+
+	private List<Long> queueIds(String month) {
+		return queue(month).stream().map(item -> id(item.get("transaction"))).toList();
 	}
 
 	private JsonNode previewEdit(long id, long accountId) {
