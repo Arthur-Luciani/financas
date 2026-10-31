@@ -19,6 +19,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 import dev.financas.classification.application.Reclassifier;
+import dev.financas.classification.application.company.CompanyNames;
 import dev.financas.classification.application.suggestion.DismissalRepository;
 import dev.financas.classification.application.suggestion.SuggestionsUseCase;
 import dev.financas.classification.domain.classifier.Classifier;
@@ -51,12 +52,15 @@ public class ListPayeesUseCase {
 
 	private final Clock clock;
 
+	private final CompanyNames companyNames;
+
 	public ListPayeesUseCase(TransactionRepository transactions, Reclassifier reclassifier,
-			DismissalRepository dismissals, Clock clock) {
+			DismissalRepository dismissals, Clock clock, CompanyNames companyNames) {
 		this.transactions = transactions;
 		this.reclassifier = reclassifier;
 		this.dismissals = dismissals;
 		this.clock = clock;
+		this.companyNames = companyNames;
 	}
 
 	/**
@@ -72,10 +76,11 @@ public class ListPayeesUseCase {
 	 * @param createdAt        quando foi cadastrado; nulo no nome sem cadastro ou cadastrado antes das datas
 	 * @param updatedAt        quando o que ele decide mudou pela última vez; nulo se nunca, depois das datas
 	 * @param ruleHint         por que ele pede uma regra (ADR-0039); nulo se não pede ou se não há base para a regra
+	 * @param registryName     o nome do CNPJ dele no cadastro de empresas (ADR-0041); nulo sem resposta guardada
 	 */
 	public record Entry(Long id, String name, String nickname, List<PayeeIdentifier> identifiers, int transactionCount, BigDecimal total, LocalDate lastDate,
 			List<MergeSuggestion> mergeSuggestions, List<Long> ruleIds, List<Long> factAccountIds, Instant createdAt,
-			Instant updatedAt, RuleHint ruleHint) {
+			Instant updatedAt, RuleHint ruleHint, @Nullable String registryName) {
 	}
 
 	/**
@@ -164,6 +169,7 @@ public class ListPayeesUseCase {
 
 		Map<String, RuleHints.Hint> hints = RuleHints.all(all, classifier, LocalDate.now(clock),
 				dismissals.findAll(DismissalRepository.Kind.RULE));
+		CompanyNames.Names names = companyNames.load();
 		List<Entry> entries = new ArrayList<>();
 		for (Draft draft : drafts) {
 			List<Transaction> own = byIdentity.getOrDefault(draft.identity(), List.of());
@@ -198,7 +204,7 @@ public class ListPayeesUseCase {
 			if (payee == null) {
 				entries.add(new Entry(null, DisplayNames.of(reportedName(own, draft.key())), null,
 						List.of(PayeeIdentifier.name(draft.key())),
-						own.size(), total, last, suggestions, List.of(), factAccountIds, null, null, ruleHint));
+						own.size(), total, last, suggestions, List.of(), factAccountIds, null, null, ruleHint, null));
 			}
 			else {
 				List<Long> ruleIds = classifier.rules()
@@ -209,7 +215,8 @@ public class ListPayeesUseCase {
 				entries.add(new Entry(payee.id(), payee.label(), payee.nickname(),
 						List.copyOf(payee.identifiers()), own.size(), total, last,
 						suggestions, ruleIds, factAccountIds, payee.stamp() == null ? null : payee.stamp().createdAt(),
-						EditPayeesUseCase.later(payee, PayeeRules.lastChange(classifier.rules(), payee.id()).orElse(null)), ruleHint));
+						EditPayeesUseCase.later(payee, PayeeRules.lastChange(classifier.rules(), payee.id()).orElse(null)), ruleHint,
+						names.of(payee).orElse(null)));
 			}
 		}
 		entries.sort(Comparator.comparingInt(Entry::transactionCount).reversed().thenComparing(Entry::name));

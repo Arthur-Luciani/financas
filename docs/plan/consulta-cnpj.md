@@ -242,6 +242,24 @@ só com `fromRegistry`.
 
 ### Handoff
 
+- **Feito:** `CompanyNames` (`application/company`, só leitura da resposta guardada: `load()` e `Names.of(Payee)`); `registryName`
+  (nulável) no `ReviewItem` da revisão e no `PayeeEntry` de `GET /api/payees`; `StandardizePayeeNamesUseCase` propõe o nome do CNPJ
+  (`Proposal.fromRegistry`) para quem não tem apelido, quando ele difere do nome mostrado e cabe em `MAX_NICKNAME_LENGTH`; senão a
+  regra das maiúsculas de hoje. Contrato e `schema.d.ts` regenerados. Front: "No CNPJ: …" sob o nome na revisão (`registryOf`),
+  linha "No CNPJ" em "Como aparece no banco" de O que o Cofre aprendeu e "(do CNPJ)" na prévia do Padronizar. `docs/dominio.md`.
+  `CompanyNameFlowTest` e specs novos.
+- **Pendente:** nada. O print da revisão pedia um favorecido cadastrado com CNPJ na fila: a demonstração agora cadastra a Cafeteria Grão Dourado (sem categoria nem regra, com CNPJ no cadastro de empresas fictício) → resolvida aqui (opção A da #95; a jornada da cafeteria passou a esperar a condição "é o cadastrado").
+- **Também mudou (sem estar em "Onde mexe"):** `docs/plan/processo.md`, item 8, ganhou a regra "A demonstração é do desenvolvimento" (a etapa muda o cadastro da demo sem pedir licença), pedida pelo usuário na #95 → resolvida aqui; `DemoEnvironment` põe `cofre.cnpj.interval=PT10S` para a consulta fictícia rodar logo na demo → resolvida aqui. As skills `.claude/skills/{etapa,comprovar-pr,preparar}` não receberam a regra (edição negada na sessão) → decisão do usuário, comentário na #95.
+- **Decisões:** a faixa do Padronizar só troca o texto quando alguma proposta vem do CNPJ (o texto de hoje fica, e o teste dele
+  também). O nome do CNPJ igual ao mostrado não vira proposta com `fromRegistry`: cai na regra das maiúsculas, que se aplica ou não.
+  A linha "No CNPJ" da revisão some se o nome é igual ao favorecido ou ao título mostrado.
+- **Pegadinhas:** `PayeeEntry` ganhou campo obrigatório no tipo do front: os fixtures de `learned.spec.ts`, `learned-page.spec.ts` e
+  `review-page.spec.ts` precisam de `registryName: null`. O Angular colapsa o espaço antes de um `@if` inline (por isso `&nbsp;`
+  no "(do CNPJ)" e o texto da faixa montado em `standardizeText`). Criar favorecido de nome em maiúsculas já grava o apelido
+  padronizado: os testes que querem "sem apelido" limpam o apelido antes.
+- **Pendências descobertas:** `UndoPropertyTest` (`undoingAfterTheSourceRevisedTheFactsTakesBackOnlyTheDecisions`) falhou duas vezes
+  seguidas no `mvn install` com um `UndoConflict` de Sincronização e passou depois de apagar o `.jqwik-database`, e na entrega sem esta etapa → #389.
+
 ## 4. O palpite pelo ramo
 
 **Revisar:** não — o usuário vê nos prints do PR final.

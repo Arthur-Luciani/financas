@@ -15,6 +15,7 @@ function item(id: number): ReviewItem {
     payeeName: 'Pessoa Exemplo',
     statusPending: false,
     guesses: [],
+    registryName: null,
   };
 }
 
@@ -131,6 +132,24 @@ describe('revisão (tela)', () => {
     el = fixture.nativeElement;
     await render();
   }
+
+  it('"No CNPJ" mostra o nome do cadastro de empresas só quando ele difere do que a tela já mostra', async () => {
+    expect(el.querySelector('.registry-name')).toBeNull();
+
+    month = { pending: [{ ...item(1), registryName: 'Padaria do Zé' }, item(2)], reviewed: [] };
+    fixture = TestBed.createComponent(ReviewPage);
+    fixture.componentRef.setInput('period', '2026-08');
+    el = fixture.nativeElement;
+    await render();
+    expect(text(el.querySelector('.registry-name'))).toBe('No CNPJ: Padaria do Zé');
+
+    month = { pending: [{ ...item(1), registryName: 'Pessoa Exemplo' }, item(2)], reviewed: [] };
+    fixture = TestBed.createComponent(ReviewPage);
+    fixture.componentRef.setInput('period', '2026-08');
+    el = fixture.nativeElement;
+    await render();
+    expect(el.querySelector('.registry-name')).toBeNull();
+  });
 
   it('sem base, não há palpite: a busca é a escolha', () => {
     expect(el.querySelector('.guess')).toBeNull();

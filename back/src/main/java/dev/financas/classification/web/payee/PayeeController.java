@@ -65,7 +65,8 @@ class PayeeController {
 	record PayeeEntry(@Nullable Long id, String name, @Nullable String nickname,
 			List<PayeeIdentifier> identifiers, int transactionCount, BigDecimal total, @Nullable LocalDate lastDate,
 			List<ListPayeesUseCase.MergeSuggestion> mergeSuggestions, List<Long> ruleIds, List<Long> factAccountIds,
-			@Nullable Instant createdAt, @Nullable Instant updatedAt, ListPayeesUseCase.@Nullable RuleHint ruleHint) {
+			@Nullable Instant createdAt, @Nullable Instant updatedAt, ListPayeesUseCase.@Nullable RuleHint ruleHint,
+			@Nullable String registryName) {
 	}
 
 	record PayeeChange(PayeeView payee, @Nullable Long batchId) {
@@ -98,7 +99,7 @@ class PayeeController {
 		return listPayees.execute()
 			.stream()
 			.map(e -> new PayeeEntry(e.id(), e.name(), e.nickname(), e.identifiers(), e.transactionCount(), e.total(), e.lastDate(), e.mergeSuggestions(), e.ruleIds(),
-					e.factAccountIds(), e.createdAt(), e.updatedAt(), e.ruleHint()))
+					e.factAccountIds(), e.createdAt(), e.updatedAt(), e.ruleHint(), e.registryName()))
 			.toList();
 	}
 
