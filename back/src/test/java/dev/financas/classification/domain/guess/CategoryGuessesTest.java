@@ -243,16 +243,30 @@ class CategoryGuessesTest {
 	}
 
 	@Test
-	void sameActivityTiesGoToTheMostTransactionsThenTheLowestId() {
+	void sameActivityTiesGoToTheMostTransactionsEvenWithTheHigherAccountId() {
 		Classifier classifier = classifier(ramo(1L, "LANCHE UM", "11111111000101"), ramo(2L, "BAR DOIS", "22222222000102"),
 				ramo(3L, "CAFE NOVO", "44444444000104"));
 		Transaction pending = pix(plano.corrente, "-30.00", "CAFE NOVO");
+		assertThat(plano.restaurantes.id()).isLessThan(plano.hobbies.id());
 
-		List<Guess> found = ramo(pending, classifier, CLASSES, manual("-10.00", "LANCHE UM", plano.restaurantes, 3),
-				manual("-11.00", "LANCHE UM", plano.restaurantes, 4), manual("-12.00", "BAR DOIS", plano.hobbies, 5));
+		List<Guess> found = ramo(pending, classifier, CLASSES, manual("-10.00", "LANCHE UM", plano.hobbies, 3),
+				manual("-11.00", "LANCHE UM", plano.hobbies, 4), manual("-12.00", "BAR DOIS", plano.restaurantes, 5));
 
 		assertThat(found).extracting(Guess::accountId, Guess::count)
-			.containsExactly(tuple(plano.restaurantes.id(), 1), tuple(plano.hobbies.id(), 1));
+			.containsExactly(tuple(plano.hobbies.id(), 1), tuple(plano.restaurantes.id(), 1));
+	}
+
+	@Test
+	void sameActivityTiesInPayeesAndTransactionsGoToTheLowestAccountId() {
+		Classifier classifier = classifier(ramo(1L, "LANCHE UM", "11111111000101"), ramo(2L, "BAR DOIS", "22222222000102"),
+				ramo(3L, "CAFE NOVO", "44444444000104"));
+		Transaction pending = pix(plano.corrente, "-30.00", "CAFE NOVO");
+		assertThat(plano.restaurantes.id()).isLessThan(plano.hobbies.id());
+
+		List<Guess> found = ramo(pending, classifier, CLASSES, manual("-10.00", "LANCHE UM", plano.hobbies, 3),
+				manual("-11.00", "BAR DOIS", plano.restaurantes, 5));
+
+		assertThat(found).extracting(Guess::accountId).containsExactly(plano.restaurantes.id(), plano.hobbies.id());
 	}
 
 	@Test
