@@ -182,7 +182,7 @@ Receitas (`AUTO`) → pendente. Nome e extraordinário seguem cascatas parecidas
 informado). O nome informado que vem todo em maiúsculas é escrito por `DisplayNames` ("Padaria do Ze", ADR-0030);
 o título, o nome de regra e o apelido ficam como foram escritos. A `Resolution` (favorecido, nome, regras
 seguidas) é gravada por transação (`transaction_resolution`) para as telas só lerem. "Padronizar nomes" grava
-como apelido, num lote, o nome escrito direito dos favorecidos sem apelido (`StandardizePayeeNamesUseCase`).
+como apelido, num lote, o nome do CNPJ (se há) ou o nome escrito direito dos favorecidos sem apelido (`StandardizePayeeNamesUseCase`).
 
 **Quando roda**: ao fim de cada lote do histórico (`ClassifyOnBatchClose`). Se o lote mexeu no
 cadastro, reaplica só nas pendentes (`Reclassifier.reapply`, ADR-0033, item 3): as já classificadas, mesmo
@@ -224,7 +224,10 @@ consulta na BrasilAPI o CNPJ completo (14 dígitos, sem máscara) de cada favore
 por rodada, um de cada vez; CPF nunca. Guarda a empresa (`Company`: nome fantasia, razão social, CNAE principal de 7 dígitos;
 `displayName()` é a fantasia, senão a razão social; `cnaeClass()` são os 5 primeiros dígitos do CNAE) ou "o CNPJ não existe",
 na tabela `company`, e não consulta de novo. Fora do ar (rede, 429, 5xx) não guarda nada e encerra a rodada. É fato externo:
-não passa por lote nem se desfaz. Nesta etapa nada disso aparece na tela.
+não passa por lote nem se desfaz. O nome do CNPJ (`CompanyNames`, só leitura da resposta guardada) aparece ao lado do favorecido,
+como `registryName`, na revisão ("No CNPJ: …") e em O que o Cofre aprendeu; mostrar não grava nada. O "Padronizar nomes" o propõe
+como apelido para quem não tem apelido (`fromRegistry`, "(do CNPJ)" na prévia) quando ele difere do nome mostrado e cabe no limite
+do apelido; senão vale a regra das maiúsculas.
 
 ---
 

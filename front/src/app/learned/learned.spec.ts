@@ -42,6 +42,7 @@ function payee(over: Partial<PayeeEntry> & { name: string }): PayeeEntry {
     createdAt: null,
     updatedAt: null,
     ruleHint: null,
+    registryName: null,
     ...over,
   };
 }

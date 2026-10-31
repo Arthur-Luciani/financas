@@ -1420,6 +1420,7 @@ export interface components {
             payeeName: string | null;
             statusPending: boolean;
             guesses: components["schemas"]["dev.financas.classification.web.correction.CorrectionController.Guess"][];
+            registryName: string | null;
         };
         "dev.financas.classification.web.correction.CorrectionController.ReviewMonth": {
             pending: components["schemas"]["dev.financas.classification.web.correction.CorrectionController.ReviewItem"][];
@@ -1492,12 +1493,14 @@ export interface components {
             createdAt: string | null;
             updatedAt: string | null;
             ruleHint: components["schemas"]["dev.financas.classification.application.payee.ListPayeesUseCase.RuleHint"] | null;
+            registryName: string | null;
         };
         "dev.financas.classification.application.payee.StandardizePayeeNamesUseCase.Proposal": {
             /** Format: int64 */
             payeeId: number;
             from: string;
             to: string;
+            fromRegistry: boolean;
         };
         "dev.financas.insights.domain.overview.Divergence": {
             /** Format: int64 */

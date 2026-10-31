@@ -4359,9 +4359,16 @@
             "items" : {
               "$ref" : "#/components/schemas/dev.financas.classification.web.correction.CorrectionController.Guess"
             }
+          },
+          "registryName" : {
+            "oneOf" : [ {
+              "type" : "string"
+            }, {
+              "type" : "null"
+            } ]
           }
         },
-        "required" : [ "guesses", "name", "payeeName", "statusPending", "transaction" ]
+        "required" : [ "guesses", "name", "payeeName", "registryName", "statusPending", "transaction" ]
       },
       "dev.financas.classification.web.correction.CorrectionController.ReviewMonth" : {
         "type" : "object",
@@ -4682,9 +4689,16 @@
             }, {
               "type" : "null"
             } ]
+          },
+          "registryName" : {
+            "oneOf" : [ {
+              "type" : "string"
+            }, {
+              "type" : "null"
+            } ]
           }
         },
-        "required" : [ "createdAt", "factAccountIds", "id", "identifiers", "lastDate", "mergeSuggestions", "name", "nickname", "ruleHint", "ruleIds", "total", "transactionCount", "updatedAt" ]
+        "required" : [ "createdAt", "factAccountIds", "id", "identifiers", "lastDate", "mergeSuggestions", "name", "nickname", "registryName", "ruleHint", "ruleIds", "total", "transactionCount", "updatedAt" ]
       },
       "dev.financas.classification.application.payee.StandardizePayeeNamesUseCase.Proposal" : {
         "type" : "object",
@@ -4698,9 +4712,12 @@
           },
           "to" : {
             "type" : "string"
+          },
+          "fromRegistry" : {
+            "type" : "boolean"
           }
         },
-        "required" : [ "from", "payeeId", "to" ]
+        "required" : [ "from", "fromRegistry", "payeeId", "to" ]
       },
       "dev.financas.insights.domain.overview.Divergence" : {
         "type" : "object",

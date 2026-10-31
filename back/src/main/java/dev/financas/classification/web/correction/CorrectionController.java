@@ -68,7 +68,7 @@ class CorrectionController {
 	 * @param guesses       o palpite e até duas alternativas, nessa ordem; vazio sem base
 	 */
 	record ReviewItem(TransactionView transaction, String name, @Nullable String payeeName, boolean statusPending,
-			List<Guess> guesses) {
+			List<Guess> guesses, @Nullable String registryName) {
 	}
 
 	/**
@@ -162,7 +162,8 @@ class CorrectionController {
 						.stream()
 						.map(guess -> new Guess(guess.accountId(), guess.basis().name(), guess.count(), guess.total(),
 								guess.examples()))
-						.toList()))
+						.toList(),
+					item.registryName()))
 			.toList();
 		List<ReviewedItem> reviewed = found.reviewed()
 			.stream()
