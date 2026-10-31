@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Optional;
 
 import dev.financas.ledger.domain.transaction.CounterpartyAccount;
 import dev.financas.ledger.domain.transaction.ReportedCounterparty;
@@ -64,6 +65,17 @@ public record PayeeIdentifier(Kind kind, String value) implements Comparable<Pay
 			identifiers.add(name(reported.name()));
 		}
 		return identifiers;
+	}
+
+	/**
+	 * O CNPJ base (os 8 primeiros dígitos, que é a empresa; os 4 seguintes são a filial): só do documento completo
+	 * de 14 dígitos e sem máscara (ADR-0041, item 5). CPF, documento mascarado, conta e nome não têm base.
+	 */
+	public Optional<String> companyBase() {
+		if (kind != Kind.DOCUMENT || !value.matches("\\d{14}")) {
+			return Optional.empty();
+		}
+		return Optional.of(value.substring(0, 8));
 	}
 
 	@Override

@@ -1463,6 +1463,8 @@ export interface components {
         "dev.financas.classification.application.payee.ListPayeesUseCase.MergeSuggestion": {
             payeeId: number | null;
             name: string;
+            /** @enum {string} */
+            reason: "TRUNCATED_NAME" | "SAME_COMPANY";
         };
         "dev.financas.classification.application.payee.ListPayeesUseCase.RuleHint": {
             /** @enum {string} */

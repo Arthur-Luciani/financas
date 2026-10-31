@@ -83,7 +83,9 @@ describe('os filtros', () => {
   });
 
   it('Juntar?: só quem tem sugestão de juntar', () => {
-    expect(matchesFilter(payee({ name: 'Aurora', mergeSuggestions: [{ payeeId: 2, name: 'Aurora V' }] }), 'merge')).toBe(true);
+    expect(
+      matchesFilter(payee({ name: 'Aurora', mergeSuggestions: [{ payeeId: 2, name: 'Aurora V', reason: 'TRUNCATED_NAME' }] }), 'merge'),
+    ).toBe(true);
     expect(matchesFilter(payee({ name: 'Aurora' }), 'merge')).toBe(false);
   });
 
@@ -111,7 +113,7 @@ describe('as etiquetas da linha', () => {
   const labels = (e: PayeeEntry, rules: RuleEntry[] = []) => payeeTags(e, rules, TODAY).map((t) => t.label);
 
   it('as regras e o juntar?', () => {
-    const e = payee({ name: 'Eu', mergeSuggestions: [{ payeeId: null, name: 'EU 2' }] });
+    const e = payee({ name: 'Eu', mergeSuggestions: [{ payeeId: null, name: 'EU 2', reason: 'TRUNCATED_NAME' }] });
     expect(labels(e, [rule(1, 1)])).toEqual(['1 regra', 'Juntar?']);
     expect(labels(payee({ name: 'Aurora' }), [rule(1, 1), rule(2, 1)])).toEqual(['2 regras']);
   });

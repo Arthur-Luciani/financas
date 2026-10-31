@@ -122,7 +122,10 @@
             </div>
             } @for (s of e.mergeSuggestions; track s.payeeId ?? s.name) {
             <div class="alias alert alert-warn">
-              <span>Parece o mesmo que <strong>{{ s.name }}</strong> (nome cortado pelo banco).</span>
+              <span
+                >Parece o mesmo que <strong>{{ s.name }}</strong> @if (s.reason === 'SAME_COMPANY') { (mesma empresa pelo CNPJ). } @else {
+                (nome cortado pelo banco). }</span
+              >
               <button class="link-btn" [disabled]="busy()" (click)="merge(e, s)">Juntar</button>
             </div>
             } @if (e.ruleHint; as hint) {

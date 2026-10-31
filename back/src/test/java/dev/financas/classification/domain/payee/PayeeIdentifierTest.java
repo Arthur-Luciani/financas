@@ -74,4 +74,15 @@ class PayeeIdentifierTest {
 				new CounterpartyAccount("33", "1", null)))).extracting(PayeeIdentifier::kind).containsExactly(Kind.NAME);
 		assertThat(PayeeIdentifier.of(null)).isEmpty();
 	}
+
+	@Test
+	void companyBaseIsTheFirstEightDigitsOfAFullCnpjOnly() {
+		assertThat(PayeeIdentifier.document("12.345.678/0001-90").companyBase()).contains("12345678");
+		assertThat(PayeeIdentifier.document("123.456.789-01").companyBase()).isEmpty();
+		assertThat(PayeeIdentifier.document("***.456.789-**").companyBase()).isEmpty();
+		assertThat(PayeeIdentifier.document("12345678*00190").companyBase()).isEmpty();
+		assertThat(PayeeIdentifier.account(new CounterpartyAccount("033", "0001", "12345678000190")).companyBase())
+			.isEmpty();
+		assertThat(PayeeIdentifier.name("PRIMOR").companyBase()).isEmpty();
+	}
 }
