@@ -1,4 +1,4 @@
-import { Component, DestroyRef, ElementRef, Injectable, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { Component, DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Observable, Subscription, forkJoin, tap } from 'rxjs';
 
 import { AccountStore } from '../account/account-store';
@@ -10,6 +10,7 @@ import { UndoService } from '../history/undo';
 import { channelLabel, counterAccountId, facts } from '../ledger/transactions';
 import { OverviewStore } from '../overview/overview-store';
 import { formatDayMonth, formatMoneyRaw } from '../shared/format';
+import { Dialog } from '../shared/ui/dialog';
 import { Money } from '../shared/ui/money';
 import { payeeName, reportedName } from '../transaction/correction';
 import { saveNotice } from '../transaction/learned';
@@ -169,7 +170,7 @@ export function correctionOf(change: Pick<RuleDraftChange, 'rule' | 'payeeOfTran
  */
 @Component({
   selector: 'app-rule-dialog',
-  imports: [RuleEditor, Money],
+  imports: [Dialog, RuleEditor, Money],
   templateUrl: './rule-dialog.html',
   styleUrl: './rule-dialog.css',
   host: { '(document:keydown)': 'onKeydown($event)' },
@@ -181,8 +182,6 @@ export class RuleDialog {
   private readonly overview = inject(OverviewStore);
   protected readonly store = inject(RuleDialogStore);
   protected readonly accounts = inject(AccountStore);
-
-  private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
 
   protected readonly origin = signal<RuleOrigin | null>(null);
   protected readonly seed = signal<RuleForm | null>(null);
@@ -261,12 +260,6 @@ export class RuleDialog {
       );
       onCleanup(() => subs.unsubscribe());
     });
-    // o foco vai para o diálogo ao abrir (o card leva à primeira condição quando monta)
-    effect(() => {
-      if (this.store.request() !== null) {
-        untracked(() => queueMicrotask(() => this.panel()?.nativeElement.focus()));
-      }
-    });
   }
 
   private reset(): void {
@@ -276,13 +269,6 @@ export class RuleDialog {
     this.error.set(null);
     this.saving.set(false);
     this.lastPreview = null;
-  }
-
-  /** Só o clique no véu fecha, não o que começa no diálogo. */
-  protected onVeil(event: MouseEvent): void {
-    if (event.target === event.currentTarget) {
-      this.cancel();
-    }
   }
 
   protected cancel(): void {
@@ -329,7 +315,10 @@ export class RuleDialog {
     });
   }
 
-  /** Esc fecha; Ctrl+Enter salva (quando o card não tratou antes); Tab fica dentro do diálogo. */
+  /**
+   * Esc fecha e Ctrl+Enter salva (quando o card não tratou antes). O Esc fica aqui, e não só no app-dialog, porque
+   * este ouvinte nasce com a casca, antes dos da tela (a revisão): o Esc marcado aqui não chega a eles.
+   */
   protected onKeydown(event: KeyboardEvent): void {
     // no documento, para o Esc e o Ctrl+Enter valerem também com o foco solto (depois de escolher a categoria)
     if (this.store.request() === null || event.defaultPrevented) {
@@ -341,34 +330,6 @@ export class RuleDialog {
     } else if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
       event.preventDefault();
       this.save();
-    } else if (event.key === 'Tab') {
-      this.keepFocus(event);
-    }
-  }
-
-  private keepFocus(event: KeyboardEvent): void {
-    const root = this.panel()?.nativeElement;
-    if (!root) {
-      return;
-    }
-    const items = [...root.querySelectorAll<HTMLElement>('button, input, select, textarea, [tabindex]:not([tabindex="-1"])')].filter(
-      (el) => !(el as HTMLButtonElement).disabled && el.offsetParent !== null,
-    );
-    if (items.length === 0) {
-      return;
-    }
-    const first = items[0];
-    const last = items[items.length - 1];
-    const active = document.activeElement;
-    if (!root.contains(active)) {
-      event.preventDefault();
-      (event.shiftKey ? last : first).focus();
-    } else if (event.shiftKey && (active === first || active === root)) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && active === last) {
-      event.preventDefault();
-      first.focus();
     }
   }
 }

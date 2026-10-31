@@ -7,6 +7,7 @@ import { apiMessage } from '../api/errors';
 import { Account } from '../api/types';
 import { UndoService } from '../history/undo';
 import { CATEGORY_KEYS, accountTree } from '../ledger/accounts';
+import { Dialog } from '../shared/ui/dialog';
 import { PageHeader } from '../shared/ui/page-header';
 import { SegmentOption, Segmented } from '../shared/ui/segmented';
 import { Tag } from '../shared/ui/tag';
@@ -22,7 +23,7 @@ type Kind = 'EXPENSE' | 'INCOME';
  */
 @Component({
   selector: 'app-categories-page',
-  imports: [PageHeader, Segmented, Tag, Tip],
+  imports: [Dialog, PageHeader, Segmented, Tag, Tip],
   templateUrl: './categories-page.html',
   styleUrl: './categories-page.css',
 })

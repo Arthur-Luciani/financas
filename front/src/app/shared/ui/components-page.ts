@@ -12,6 +12,7 @@ import { SegmentOption, Segmented } from './segmented';
 import { Tag, TagTone } from './tag';
 import { Tip } from './tip';
 import { PrivacyToggle } from '../privacy';
+import { Dialog } from './dialog';
 import { SidePanel } from './side-panel';
 import { Skeleton } from './skeleton';
 
@@ -36,6 +37,7 @@ import { Skeleton } from './skeleton';
     PrivacyToggle,
     Skeleton,
     SidePanel,
+    Dialog,
   ],
   templateUrl: './components-page.html',
   styleUrl: './components-page.css',
@@ -88,6 +90,7 @@ export class ComponentsPage {
     { id: 'suggested', label: 'Juntar?', count: 2 },
   ];
   protected readonly panelOpen = signal(false);
+  protected readonly dialogOpen = signal(false);
   protected readonly chip = signal('all');
 
   protected readonly softOptions: SegmentOption[] = [

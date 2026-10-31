@@ -73,6 +73,8 @@
 
   /* forma e tipo */
   --radius: 3px;
+  /* a caixa do diálogo (app-dialog) */
+  --radius-dialog: 12px;
   --serif: 'Libre Caslon Text', Georgia, serif;
   --sans: 'Hanken Grotesk', system-ui, sans-serif;
   --mono: ui-monospace, Menlo, monospace;
@@ -93,10 +95,9 @@
   --panel-width: 440px;
   /* altura da faixa da demonstração (ADR-0024): o painel lateral começa abaixo dela */
   --demo-banner-height: 29px;
-  --z-dialog: 40;
+  /* o diálogo (app-dialog) abre por cima do painel lateral (ADR-0038) */
+  --z-dialog: 55;
   --z-panel: 45;
-  /* o diálogo de regra abre por cima da sidebar da transação (ADR-0038) */
-  --z-dialog-over-panel: 55;
   --z-toast: 60;
 
   /* movimento (a etapa de transicoes usa estes tempos) */
