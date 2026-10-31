@@ -85,7 +85,7 @@ class DemoEnvironmentTest {
 		MockEnvironment environment = environment("cofre.pluggy.enabled", "true", "cofre.pluggy.sync.enabled", "true",
 				"cofre.pluggy.client-id", "id-real", "cofre.pluggy.client-secret", "segredo-real",
 				"cofre.pluggy.credentials-file", home.resolve(".financas/pluggy.properties").toString(),
-				"cofre.pluggy.base-url", "https://api.pluggy.ai", "cofre.cnpj.base-url", "https://brasilapi.com.br", "cofre.update.enabled", "true",
+				"cofre.pluggy.base-url", "https://api.pluggy.ai", "cofre.cnpj.base-url", "https://cnpj.exemplo.invalid", "cofre.update.enabled", "true",
 				"cofre.update.token-file", programData.resolve("Domus/Cofre/dados/atualizacao.properties").toString());
 
 		demo().postProcessEnvironment(environment, null);
