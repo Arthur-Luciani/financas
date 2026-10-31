@@ -46,8 +46,9 @@ public class JdbcCompanyEntryRepository implements CompanyEntryRepository {
 	public void save(CompanyEntry entry) {
 		Company company = entry.company();
 		jdbc.sql("""
-				INSERT OR REPLACE INTO company (cnpj, found, trade_name, legal_name, cnae, consulted_at)
-				VALUES (:cnpj, :found, :trade, :legal, :cnae, :at)""")
+				INSERT INTO company (cnpj, found, trade_name, legal_name, cnae, consulted_at)
+				VALUES (:cnpj, :found, :trade, :legal, :cnae, :at)
+				ON CONFLICT (cnpj) DO NOTHING""")
 			.param("cnpj", entry.cnpj())
 			.param("found", company == null ? 0 : 1)
 			.param("trade", company == null ? null : company.tradeName())

@@ -19,7 +19,8 @@ final class BrasilApiTranslator {
 	private final JsonMapper json = JsonMapper.builder().build();
 
 	Lookup translate(String cnpj, int status, String body) {
-		if (status == 404) {
+		// 400 é CNPJ malformado ou de dígito verificador errado: permanente, como o 404 (senão travaria a fila)
+		if (status == 404 || status == 400) {
 			return new Lookup.NotFound();
 		}
 		if (status != 200) {

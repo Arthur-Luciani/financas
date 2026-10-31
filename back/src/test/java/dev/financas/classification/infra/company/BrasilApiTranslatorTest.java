@@ -61,6 +61,8 @@ class BrasilApiTranslatorTest {
 	void notFoundIs404AndTheRestIsUnavailable() {
 		assertThat(translator.translate(CNPJ, 404, "{\"message\":\"CNPJ não encontrado\"}"))
 			.isInstanceOf(Lookup.NotFound.class);
+		assertThat(translator.translate(CNPJ, 400, "{\"message\":\"CNPJ inválido\"}"))
+			.isInstanceOf(Lookup.NotFound.class);
 		assertThat(translator.translate(CNPJ, 429, "")).isInstanceOf(Lookup.Unavailable.class);
 		assertThat(translator.translate(CNPJ, 500, "")).isInstanceOf(Lookup.Unavailable.class);
 		assertThat(translator.translate(CNPJ, 503, "")).isInstanceOf(Lookup.Unavailable.class);

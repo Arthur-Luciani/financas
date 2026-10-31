@@ -30,7 +30,7 @@ public class BrasilApiClient implements CompanyRegistry {
 
 	private final BrasilApiTranslator translator = new BrasilApiTranslator();
 
-	private boolean asked;
+	private long lastEnd = -1;
 
 	public BrasilApiClient(@Value("${cofre.cnpj.base-url:https://brasilapi.com.br}") URI baseUrl,
 			@Value("${cofre.cnpj.pause:PT2S}") Duration pause) {
@@ -41,10 +41,12 @@ public class BrasilApiClient implements CompanyRegistry {
 	@Override
 	public synchronized Lookup lookup(String cnpj) {
 		try {
-			if (asked && !pause.isZero()) {
-				Thread.sleep(pause);
+			if (lastEnd >= 0 && !pause.isZero()) {
+				long wait = pause.toNanos() - (System.nanoTime() - lastEnd);
+				if (wait > 0) {
+					Thread.sleep(Duration.ofNanos(wait));
+				}
 			}
-			asked = true;
 			HttpRequest request = HttpRequest
 				.newBuilder(URI.create(baseUrl.toString().replaceAll("/+$", "") + "/api/cnpj/v1/" + cnpj))
 				.header("User-Agent", "Cofre (app pessoal de financas)")
@@ -53,6 +55,7 @@ public class BrasilApiClient implements CompanyRegistry {
 				.GET()
 				.build();
 			HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+			lastEnd = System.nanoTime();
 			return translator.translate(cnpj, response.statusCode(), response.body());
 		}
 		catch (IOException e) {

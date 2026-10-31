@@ -75,10 +75,10 @@ class ConsultCompaniesFlowTest extends ClassificationFlowTest {
 	@Autowired
 	JdbcClient jdbc;
 
-	private void payee(long account, String name, String document, String date) {
+	private long payee(long account, String name, String document, String date) {
 		var tx = record(account, "-10.00", date, "PIX", "PIX ENVIADO",
 				Map.of("name", name, "document", document, "personType", "COMPANY"));
-		api().post(Map.of("transactionId", tx.get("id").asLong()), "/api/payees").ok();
+		return api().post(Map.of("transactionId", tx.get("id").asLong()), "/api/payees").ok().get("batchId").asLong();
 	}
 
 	@Test
@@ -117,10 +117,11 @@ class ConsultCompaniesFlowTest extends ClassificationFlowTest {
 	}
 
 	@Test
-	void consultsAtMostThirtyPerRoundAndUndoDoesNotTouchTheTable() {
+	void consultsAtMostThirtyPerRoundAndUndoingABatchDoesNotTouchTheTable() {
 		long checking = checking("Conta Muitos");
+		long lastBatch = 0;
 		for (int i = 0; i < ConsultCompaniesUseCase.MAX_PER_ROUND + 2; i++) {
-			payee(checking, "Muitos " + i, "6%013d".formatted(i), "2026-09-01");
+			lastBatch = payee(checking, "Muitos " + i, "6%013d".formatted(i), "2026-09-01");
 		}
 		registry.asked.clear();
 		int before = entries.consulted().size();
@@ -130,6 +131,7 @@ class ConsultCompaniesFlowTest extends ClassificationFlowTest {
 		assertThat(round.consulted()).isEqualTo(ConsultCompaniesUseCase.MAX_PER_ROUND);
 		assertThat(entries.consulted()).hasSize(before + ConsultCompaniesUseCase.MAX_PER_ROUND);
 		int rows = jdbc.sql("SELECT COUNT(*) FROM company").query(Integer.class).single();
+		undo(lastBatch).ok();
 		assertThat(jdbc.sql("SELECT COUNT(*) FROM company").query(Integer.class).single()).isEqualTo(rows);
 		CompanyEntry any = entries.findAll().getFirst();
 		assertThat(any.consultedAt()).isNotNull();

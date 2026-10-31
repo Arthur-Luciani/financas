@@ -83,8 +83,12 @@ spring:
     timeout-per-shutdown-phase: 20s
   # Parar o serviço (uma atualização pelo app, a bandeja) espera também a sincronização agendada em
   # andamento, e não só as requisições; dentro do stoptimeout de 30 s do WinSW.
+  # Dois fios para o que é agendado: a rodada da consulta de CNPJ (até 30 consultas com pausa) não segura a
+  # sincronização do Pluggy nem o backup diário.
   task:
     scheduling:
+      pool:
+        size: 2
       shutdown:
         await-termination: true
         await-termination-period: 20s
