@@ -300,4 +300,17 @@ class CategoryGuessesTest {
 			.classify(plano.restaurantes, ClassificationSource.MANUAL);
 		assertThat(ramo(pending, classifier, CLASSES, person)).isEmpty();
 	}
+
+	@Test
+	void aVoterWithARuleToAnOwnAccountOrWithoutARegistryDoesNotVoteForTheActivity() {
+		Transaction pending = pix(plano.corrente, "-30.00", "CAFE NOVO");
+		Payee cafe = ramo(1L, "CAFE NOVO", "44444444000104");
+
+		Classifier withRule = classifier(List.of(cafe, ramo(2L, "LANCHE UM", "11111111000101")),
+				padrao(2L, plano.proprias.id()));
+		assertThat(ramo(pending, withRule, CLASSES, manual("-10.00", "LANCHE UM", plano.poupanca))).isEmpty();
+
+		Classifier withoutRegistry = classifier(cafe, ramo(3L, "BAR TRES", "77777777000177"));
+		assertThat(ramo(pending, withoutRegistry, CLASSES, manual("-10.00", "BAR TRES", plano.restaurantes))).isEmpty();
+	}
 }
