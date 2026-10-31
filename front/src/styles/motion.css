@@ -134,7 +134,7 @@
   animation: rise-out var(--dur) var(--ease) forwards;
 }
 
-/* algo que abre embaixo de uma linha (detalhe da categoria, editor do favorecido) */
+/* algo que abre embaixo de uma linha (as transações de uma categoria, o editor de uma regra) */
 .anim-expand {
   animation: drop-in var(--dur) var(--ease);
 }

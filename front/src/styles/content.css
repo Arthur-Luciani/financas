@@ -76,9 +76,14 @@ button.list-row,
 }
 
 button.list-row:hover,
-.list-row.clickable:hover,
-.list-row.active {
+.list-row.clickable:hover {
   background: var(--hover);
+}
+
+/* a linha aberta no painel lateral (ADR-0027): igual em toda lista */
+.list-row.active {
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 0 var(--accent);
 }
 
 /* um item que abre embaixo da linha (Favorecidos, Extratos) */
@@ -182,9 +187,32 @@ button.list-row:hover,
   background: var(--veil);
 }
 
-/* o painel da transação não cobre a lista: o conteúdo encolhe (no celular ele ocupa a tela) */
+/*
+ * o painel lateral (app-side-panel, ADR-0027) não cobre a lista: o conteúdo encolhe, no mesmo ritmo do
+ * painel (entra em --dur-slow, sai em --dur, como anim-slide-in e anim-slide-out). O painel que está
+ * saindo leva a classe anim-slide-out, então o conteúdo volta junto com ele. No celular ele ocupa a tela.
+ */
+.content {
+  transition: padding-right var(--dur) var(--ease);
+}
+
 @media (min-width: 1100px) {
-  body.painel-aberto .content {
-    padding-right: calc(56px + 440px);
+  body:has(app-side-panel:not(.modal):not(.anim-slide-out)) .content {
+    padding-right: calc(56px + var(--panel-width));
+    transition-duration: var(--dur-slow);
   }
+}
+
+/* na demonstração, o painel lateral começa abaixo da faixa, que fica sempre à vista (ADR-0024) */
+body:has(.demo-banner) app-side-panel {
+  top: var(--demo-banner-height);
+}
+
+/* com um diálogo modal aberto, a página de baixo não rola (#393); a calha da barra fica, para não pular */
+html {
+  scrollbar-gutter: stable;
+}
+
+html:has([aria-modal='true']) {
+  overflow: hidden;
 }

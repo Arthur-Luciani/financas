@@ -1,5 +1,7 @@
 :host {
   display: block;
+  /* a lista se ajusta à largura de onde está (a tela de Regras ou o painel do favorecido), não à da janela */
+  container-type: inline-size;
 }
 
 /* colunas fixas nas duas pontas: o cabecalho e a linha sao grades separadas e `auto` nao alinharia */
@@ -99,7 +101,7 @@ app-column-head.with-pos {
   font-weight: 600;
 }
 
-@media (max-width: 640px) {
+@container (max-width: 640px) {
   app-column-head {
     display: none;
   }

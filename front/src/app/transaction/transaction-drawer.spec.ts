@@ -197,7 +197,7 @@ describe('sidebar de correção (tela)', () => {
       await render();
       dialog().close();
       await render();
-      expect(document.activeElement).toBe(el.querySelector('aside.drawer'));
+      expect(document.activeElement).toBe(el.querySelector('app-side-panel.drawer'));
       el.remove();
     });
 
@@ -398,9 +398,12 @@ describe('sidebar de correção (tela)', () => {
 
     it('não tem véu e não é um diálogo modal', () => {
       expect(el.querySelector('.veil, .backdrop')).toBeNull();
-      expect(el.querySelector('aside.drawer')?.getAttribute('role')).toBeNull();
-      expect(el.querySelector('aside.drawer')?.getAttribute('aria-label')).toBe('Corrigir transação');
-      expect(document.body.classList).toContain('painel-aberto');
+      const panel = el.querySelector('app-side-panel.drawer');
+      expect(panel?.getAttribute('role')).toBe('complementary');
+      expect(panel?.getAttribute('aria-modal')).toBeNull();
+      expect(panel?.getAttribute('aria-label')).toBe('Corrigir transação');
+      // o recuo do conteúdo vem do CSS (body:has(app-side-panel:not(.modal))), sem classe no body
+      expect(panel?.classList).not.toContain('modal');
     });
 
     it('↑ e ↓ trocam na ordem recebida e param nas pontas, com "n de m"', async () => {
@@ -465,7 +468,7 @@ describe('sidebar de correção (tela)', () => {
       await render();
       expect(store().transactionId()).toBeNull();
       expect(document.activeElement).toBe(row);
-      expect(document.body.classList).not.toContain('painel-aberto');
+      expect(el.querySelector('app-side-panel')).toBeNull();
       row.remove();
     });
 

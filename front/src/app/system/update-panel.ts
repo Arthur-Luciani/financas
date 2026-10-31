@@ -1,5 +1,6 @@
 import { Component, inject } from '@angular/core';
 
+import { SidePanel } from '../shared/ui/side-panel';
 import { UpdateStore } from './update-store';
 
 /**
@@ -9,6 +10,7 @@ import { UpdateStore } from './update-store';
  */
 @Component({
   selector: 'app-update-panel',
+  imports: [SidePanel],
   templateUrl: './update-panel.html',
   styleUrl: './update-panel.css',
 })

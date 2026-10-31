@@ -16,6 +16,7 @@ import { OverviewStore } from '../overview/overview-store';
 import { formatBrl, formatDateTime, formatDayMonth, maskAmounts } from '../shared/format';
 import { valuesHidden } from '../shared/privacy';
 import { Money } from '../shared/ui/money';
+import { SidePanel } from '../shared/ui/side-panel';
 import { Skeleton } from '../shared/ui/skeleton';
 import { Tip } from '../shared/ui/tip';
 import { RuleDialogStore } from '../rule/rule-dialog';
@@ -136,7 +137,7 @@ interface FactRecords {
  */
 @Component({
   selector: 'app-transaction-drawer',
-  imports: [CategoryPicker, RouterLink, Tip, Money, Skeleton],
+  imports: [CategoryPicker, RouterLink, SidePanel, Tip, Money, Skeleton],
   templateUrl: './transaction-drawer.html',
   styleUrl: './transaction-drawer.css',
   host: { '(document:keydown)': 'onKey($event)' },
@@ -155,7 +156,7 @@ export class TransactionDrawer {
   /** conta as regras gravadas pelo diálogo, para recarregar a transação aberta */
   private readonly reload = signal(0);
   private readonly picker = viewChild(CategoryPicker);
-  private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
+  private readonly panel = viewChild('panel', { read: ElementRef<HTMLElement> });
 
   /** A transação aberta, a resolução e a regra seguida (null enquanto carrega). */
   protected readonly subject = signal<Subject | null>(null);
@@ -252,15 +253,6 @@ export class TransactionDrawer {
 
   constructor() {
     this.accounts.ensureLoaded();
-    // a lista ao lado encolhe para o painel não cobri-la, e o foco vai para ele ao abrir
-    effect((onCleanup) => {
-      if (!this.open()) {
-        return;
-      }
-      document.body.classList.add('painel-aberto');
-      onCleanup(() => document.body.classList.remove('painel-aberto'));
-      untracked(() => this.drawer.focusPanel && queueMicrotask(() => this.panel()?.nativeElement.focus()));
-    });
     this.drawer.hasUnsaved = () => this.dirty();
     // cada transação aberta carrega a transação, a resolução e a regra seguida, e começa um
     // rascunho novo; o histórico e os registros de origem vêm junto (o número da aba)
