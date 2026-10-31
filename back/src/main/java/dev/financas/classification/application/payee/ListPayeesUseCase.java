@@ -5,12 +5,15 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
@@ -63,7 +66,7 @@ public class ListPayeesUseCase {
 	 * @param name             o apelido, o nome ou o primeiro identificador
 	 * @param total            soma dos fatos, no sinal do livro (negativo = saiu mais do que entrou)
 	 * @param lastDate         a última transação; nula se nenhuma
-	 * @param mergeSuggestions outros com um nome que parece este cortado
+	 * @param mergeSuggestions outros com um nome que parece este cortado ou do mesmo CNPJ base
 	 * @param ruleIds          as regras que têm este favorecido como condição, em ordem
 	 * @param factAccountIds   as contas onde estão as transações dele, que não servem de destino
 	 * @param createdAt        quando foi cadastrado; nulo no nome sem cadastro ou cadastrado antes das datas
@@ -92,7 +95,12 @@ public class ListPayeesUseCase {
 	}
 
 	/** Juntar com outro: o favorecido ({@code payeeId}) ou o nome sem cadastro ({@code name}). */
-	public record MergeSuggestion(@Nullable Long payeeId, String name) {
+	public record MergeSuggestion(@Nullable Long payeeId, String name, Reason reason) {
+
+		/** Por que parece o mesmo: o nome cortado pelo banco ou o mesmo CNPJ base (ADR-0041, item 5). */
+		public enum Reason {
+			TRUNCATED_NAME, SAME_COMPANY
+		}
 	}
 
 	/**
@@ -134,6 +142,15 @@ public class ListPayeesUseCase {
 							.toList();
 			}
 
+			// os CNPJ base dos documentos dele; o rascunho sem cadastro não tem documento
+			Set<String> companyBases() {
+				return payee == null ? Set.of()
+						: payee.identifiers()
+							.stream()
+							.flatMap(i -> i.companyBase().stream())
+							.collect(Collectors.toSet());
+			}
+
 			String identity() {
 				return payee == null ? "key:" + key : "payee:" + payee.id();
 			}
@@ -158,14 +175,20 @@ public class ListPayeesUseCase {
 				// o próprio rascunho fica de fora da comparação
 				@SuppressWarnings("ReferenceEquality")
 				boolean itself = other == draft;
-				boolean looksSame = !itself && draft.names()
+				if (itself) {
+					continue;
+				}
+				// os dois motivos ao mesmo tempo: vale o CNPJ, que é dado e não adivinhação
+				boolean sameCompany = !Collections.disjoint(draft.companyBases(), other.companyBases());
+				boolean cutName = draft.names()
 					.stream()
 					.anyMatch(a -> other.names()
 						.stream()
 						.anyMatch(b -> CounterpartyNames.truncationOf(a, b) || CounterpartyNames.truncationOf(b, a)));
-				if (looksSame) {
+				if (sameCompany || cutName) {
 					suggestions.add(new MergeSuggestion(other.payee() == null ? null : other.payee().id(),
-							other.payee() == null ? other.key() : other.payee().label()));
+							other.payee() == null ? other.key() : other.payee().label(),
+							sameCompany ? MergeSuggestion.Reason.SAME_COMPANY : MergeSuggestion.Reason.TRUNCATED_NAME));
 				}
 			}
 			BigDecimal total = own.stream().map(Transaction::factsTotal).reduce(Money.ZERO, BigDecimal::add);

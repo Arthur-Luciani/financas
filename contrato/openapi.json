@@ -4537,9 +4537,13 @@
           },
           "name" : {
             "type" : "string"
+          },
+          "reason" : {
+            "type" : "string",
+            "enum" : [ "TRUNCATED_NAME", "SAME_COMPANY" ]
           }
         },
-        "required" : [ "name", "payeeId" ]
+        "required" : [ "name", "payeeId", "reason" ]
       },
       "dev.financas.classification.application.payee.ListPayeesUseCase.RuleHint" : {
         "type" : "object",

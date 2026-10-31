@@ -76,6 +76,18 @@ o de hoje.
 
 ### Handoff
 
+- **Feito:** `PayeeIdentifier.companyBase()` (8 primeiros dígitos, só CNPJ completo e sem máscara); `ListPayeesUseCase` sugere juntar
+  por CNPJ base com `MergeSuggestion.Reason` (`TRUNCATED_NAME`, `SAME_COMPANY`; os dois motivos valem `SAME_COMPANY`);
+  contrato e `schema.d.ts` regenerados; texto "mesma empresa pelo CNPJ" em O que o Cofre aprendeu; linha em
+  `docs/heuristicas.md`; na demonstração, o segundo restaurante (`RESTAURANT_2`) virou filial 2 do primeiro
+  (`DemoDocuments.cnpj(key, branch)`).
+- **Pendente:** nada desta etapa.
+- **Decisões:** a sugestão só liga favorecidos cadastrados (o rascunho `key:` não tem documento). `docs/dominio.md` não
+  descreve a sugestão de juntar, então não mudou.
+- **Pegadinhas:** o banco-modelo do `FlowTest` é compartilhado na classe: nome de conta repetido dá 409. Comentário
+  Javadoc em método de classe local reprova o Error Prone (`NotJavadoc`).
+- **Pendências descobertas:** nenhuma.
+
 ## 2. A consulta em segundo plano
 
 **Revisar:** não — o usuário pediu para seguir direto; o teste de conexão de verdade (no Actions) é o portão da API.

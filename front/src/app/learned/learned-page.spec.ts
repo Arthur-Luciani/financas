@@ -93,7 +93,13 @@ const PAYEES: PayeeEntry[] = [
     createdAt: '2026-10-01T15:00:00Z',
     updatedAt: '2026-10-05T15:00:00Z',
   }),
-  payee({ id: 8, name: 'Primor', ruleIds: [3], mergeSuggestions: [{ payeeId: null, name: 'PRIMOR LTDA' }] }),
+  payee({ id: 8, name: 'Primor', ruleIds: [3], mergeSuggestions: [{ payeeId: null, name: 'PRIMOR LTDA', reason: 'TRUNCATED_NAME' }] }),
+  payee({
+    id: 10,
+    name: 'Estrela Centro',
+    ruleIds: [3],
+    mergeSuggestions: [{ payeeId: 11, name: 'Padaria Estrela', reason: 'SAME_COMPANY' }],
+  }),
   payee({ name: 'PIX MARKETPLACE' }),
   payee({ id: 9, name: 'Feira', ruleIds: [3], ruleHint: HINT }),
 ];
@@ -420,6 +426,15 @@ describe('O que o Cofre aprendeu', () => {
     const toggles = [...aurora.querySelectorAll<HTMLButtonElement>('app-rule-list .row-actions .link-btn')];
     expect(toggles.every((b) => b.disabled)).toBe(true);
     expect(button(aurora, '+ Nova regra para Aurora').disabled).toBe(true);
+  });
+
+  it('diz o motivo da sugestão de juntar', async () => {
+    await open();
+    expect(toggle('Primor').textContent).toContain('nome cortado pelo banco');
+    expect(toggle('Primor').textContent).not.toContain('mesma empresa');
+    const estrela = toggle('Estrela Centro').textContent;
+    expect(estrela).toContain('Parece o mesmo que Padaria Estrela (mesma empresa pelo CNPJ).');
+    expect(estrela).not.toContain('nome cortado');
   });
 
   it('junta a sugestão e separa um nome', async () => {

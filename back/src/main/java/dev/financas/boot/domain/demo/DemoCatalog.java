@@ -161,7 +161,12 @@ public final class DemoCatalog {
 	}
 
 	static Party company(String name) {
-		return new Party(bankName(name), DemoDocuments.cnpj(name), DocumentType.CNPJ);
+		return new Party(bankName(name), companyDocument(name), DocumentType.CNPJ);
+	}
+
+	/** O segundo restaurante é a filial 2 do primeiro: o mesmo CNPJ base (a sugestão "mesma empresa"). */
+	private static String companyDocument(String name) {
+		return RESTAURANT_2.equals(name) ? DemoDocuments.cnpj(RESTAURANT, 2) : DemoDocuments.cnpj(name);
 	}
 
 	static Party person(String name) {

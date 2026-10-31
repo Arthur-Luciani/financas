@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.regex.Pattern;
 
 import dev.financas.ledger.domain.transaction.CounterpartyAccount;
 import dev.financas.ledger.domain.transaction.ReportedCounterparty;
@@ -17,6 +19,8 @@ import dev.financas.ledger.domain.transaction.ReportedCounterparty;
  *              a conta como {@code banco|agência|número} sem zeros à esquerda; o nome pela chave
  */
 public record PayeeIdentifier(Kind kind, String value) implements Comparable<PayeeIdentifier> {
+
+	private static final Pattern FULL_CNPJ = Pattern.compile("\\d{14}");
 
 	/** Na ordem da resolução. Gravado no banco pelo nome. */
 	public enum Kind {
@@ -64,6 +68,17 @@ public record PayeeIdentifier(Kind kind, String value) implements Comparable<Pay
 			identifiers.add(name(reported.name()));
 		}
 		return identifiers;
+	}
+
+	/**
+	 * O CNPJ base (os 8 primeiros dígitos, que é a empresa; os 4 seguintes são a filial): só do documento completo
+	 * de 14 dígitos e sem máscara (ADR-0041, item 5). CPF, documento mascarado, conta e nome não têm base.
+	 */
+	public Optional<String> companyBase() {
+		if (kind != Kind.DOCUMENT || !FULL_CNPJ.matcher(value).matches()) {
+			return Optional.empty();
+		}
+		return Optional.of(value.substring(0, 8));
 	}
 
 	@Override
