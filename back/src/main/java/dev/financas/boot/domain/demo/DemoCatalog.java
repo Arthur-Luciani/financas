@@ -87,8 +87,8 @@ public final class DemoCatalog {
 	static final String FRIEND = "Caio Rezende Prado";
 
 	/**
-	 * A cafeteria que ninguém cadastrou e que a demonstração classifica à mão (5 visitas antigas, em duas categorias)
-	 * e deixa uma na fila: é o caso de "pede regra" que a Revisão mostra com a regra proposta (ADR-0039, ADR-0040).
+	 * A cafeteria que a demonstração cadastra sem categoria nem regra (com CNPJ no cadastro de empresas, para a revisão
+	 * mostrar "No CNPJ"), classifica à mão (5 visitas antigas, em duas categorias) e deixa uma na fila: é o caso de "pede regra" que a Revisão mostra com a regra proposta (ADR-0039, ADR-0040).
 	 * Fora do sorteio de {@link #NEW_STORES}: as visitas dela são fixas.
 	 */
 	public static final String CAFETERIA = "Cafeteria Grão Dourado";
@@ -199,7 +199,7 @@ public final class DemoCatalog {
 				payee(GARAGE, CAR_REPAIR), payee(PHARMACY, PHARMACY_CAT), payee(GYM, GYM_CAT),
 				payee(CLINIC, DENTIST), payee(STREAMING, SUBSCRIPTIONS), payee(MUSIC, SUBSCRIPTIONS),
 				payee(CINEMA, LEISURE), payee(GIFTS, GIFTS_CAT), payee(TRAVEL, TICKETS),
-				payee(APPLIANCES, HOME_ITEMS), payee(CARD_ISSUER, CARD_BILL), payee(EMPLOYER, null),
+				payee(APPLIANCES, HOME_ITEMS), payee(CARD_ISSUER, CARD_BILL), payee(EMPLOYER, null), payee(CAFETERIA, null),
 				new PayeeSpec(FRIEND, List.of(bankName(FRIEND)), person(FRIEND).document(), RESTAURANTS, false),
 				new PayeeSpec("Eu mesma (poupança)", List.of(bankName(PERSON)), holder().document(), null, true));
 		List<RuleSpec> rules = List.of(
@@ -220,7 +220,7 @@ public final class DemoCatalog {
 	 */
 	private static List<CompanySpec> companies(List<PayeeSpec> payees) {
 		Map<String, String> cnaes = Map.of(RESTAURANT, "5611203", RESTAURANT_2, "5611203", DELIVERY, "5611201",
-				BAKERY, "1091102", SUPERMARKET, "4711302", PHARMACY, "4771701", FUEL, "4731800", GYM, "9313100");
+				BAKERY, "1091102", CAFETERIA, "5611205", SUPERMARKET, "4711302", PHARMACY, "4771701", FUEL, "4731800", GYM, "9313100");
 		return payees.stream()
 			.filter(spec -> spec.document().replaceAll("\\D", "").length() == 14)
 			.map(spec -> {

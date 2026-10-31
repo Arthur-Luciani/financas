@@ -286,6 +286,10 @@ Ou por etapas: `subir` (monta o jar com `mvn package -DskipTests`, que inclui o 
 - **Dados**: só os da demonstração, nunca os do Cofre real. O script recusa capturar de uma porta cujo
   `/api/health` não diga `demo: true`, e a demo sobe com o mesmo isolamento do `deploy/demo.ps1` (o teste
   confere que as listas de argumentos não divergem). Rede de fora é bloqueada na captura.
+- **A demonstração é do desenvolvimento**: se o print que o "Pronto quando" pede não aparece nos dados dela, a etapa
+  **muda o cadastro da demonstração** (`DemoCatalog`, `DemoLife`: favorecidos, regras, transações fictícias) no
+  próprio PR, sem pedir licença, e conserta o que isso quebrar (testes da demo, jornadas `tools/e2e/`, contagens).
+  Parar por isso não cabe; só cabe se a mudança exigir decisão de arquitetura ou tocar `deploy/` ou `installer/`.
 - **Onde ficam as imagens**: na branch `pr-assets`, pasta `<nº do PR>/`, publicada por um worktree
   temporário (a branch atual não é tocada); o comentário as referencia pelo commit que as publicou,
   `https://github.com/<repo>/blob/<commit>/<nº>/<arquivo>?raw=true`, que renderiza para quem tem acesso ao
