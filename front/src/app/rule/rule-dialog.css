@@ -5,7 +5,7 @@
   padding: 8px 12px;
   border-radius: var(--radius);
   background: var(--surface-sunk);
-  font-size: 13px;
+  font-size: var(--text-sm);
   color: var(--ink-muted);
 }
 
@@ -24,7 +24,7 @@
 .bank {
   display: flex;
   gap: 8px;
-  font-size: 12.5px;
+  font-size: var(--text-sm);
 }
 
 .bank-label {

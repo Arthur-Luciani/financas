@@ -30,7 +30,7 @@ import { UpdateStore } from './update-store';
       border-radius: var(--radius);
       background: var(--surface);
       color: var(--ink);
-      font-size: 13px;
+      font-size: var(--text-sm);
       text-align: left;
       cursor: pointer;
       transition: border-color var(--dur-fast) var(--ease);

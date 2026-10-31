@@ -100,14 +100,14 @@ let nextId = 0;
       flex: 1;
       margin: 0;
       font-family: var(--serif);
-      font-size: 20px;
+      font-size: var(--text-3xl);
       font-weight: 400;
     }
     .close,
     .back {
       border: 0;
       background: transparent;
-      font-size: 22px;
+      font-size: var(--text-4xl);
       line-height: 1;
       color: var(--ink-muted);
       cursor: pointer;
@@ -119,7 +119,7 @@ let nextId = 0;
     .phone .back {
       min-width: 44px;
       min-height: 44px;
-      font-size: 28px;
+      font-size: var(--text-6xl);
     }
     .dialog-body {
       flex: 1;

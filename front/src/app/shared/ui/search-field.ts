@@ -62,7 +62,7 @@ import { Component, input, model } from '@angular/core';
       border: 0;
       background: transparent;
       color: var(--ink-muted);
-      font-size: 18px;
+      font-size: var(--text-2xl);
       line-height: 1;
       padding: 4px 8px;
       cursor: pointer;

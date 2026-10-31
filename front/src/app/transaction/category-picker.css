@@ -15,7 +15,7 @@
   border-radius: var(--radius);
   background: var(--field);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--text-md);
   color: var(--ink);
   text-align: left;
   cursor: pointer;
@@ -51,7 +51,7 @@
 kbd {
   flex: none;
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: var(--text-2xs);
   color: var(--ink-muted);
   border: 1px solid var(--line-control);
   border-radius: var(--radius);
@@ -61,7 +61,7 @@ kbd {
 .caret {
   flex: none;
   color: var(--ink-soft);
-  font-size: 11px;
+  font-size: var(--text-2xs);
 }
 
 .veil {
@@ -103,7 +103,7 @@ kbd {
 }
 
 .embedded .search input {
-  font-size: 15px;
+  font-size: var(--text-lg);
 }
 
 .drop {
@@ -151,12 +151,12 @@ kbd {
   outline: none;
   background: transparent;
   font: inherit;
-  font-size: 13px;
+  font-size: var(--text-sm);
   color: var(--ink);
 }
 
 .hint {
-  font-size: 11px;
+  font-size: var(--text-2xs);
   color: var(--ink-muted);
 }
 
@@ -177,7 +177,7 @@ kbd {
   border: 0;
   background: transparent;
   font: inherit;
-  font-size: 14px;
+  font-size: var(--text-md);
   color: var(--ink);
   text-align: left;
   cursor: pointer;
@@ -197,7 +197,7 @@ kbd {
 .row.sub {
   height: 30px;
   padding-left: 30px;
-  font-size: 13px;
+  font-size: var(--text-sm);
   background: var(--surface-sunk);
 }
 
@@ -209,7 +209,7 @@ kbd {
 .row.heading {
   cursor: default;
   padding-top: 10px;
-  font-size: 11px;
+  font-size: var(--text-2xs);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--ink-muted);
@@ -223,14 +223,14 @@ kbd {
 .row.create {
   color: var(--ok);
   font-weight: 600;
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 
 .chev {
   width: 12px;
   flex: none;
   color: var(--ink-muted);
-  font-size: 10px;
+  font-size: var(--text-2xs);
 }
 
 .label {
@@ -248,7 +248,7 @@ kbd {
 
 .row-hint {
   flex: none;
-  font-size: 12px;
+  font-size: var(--text-xs);
   color: var(--ink-muted);
   font-weight: 400;
 }
@@ -265,14 +265,14 @@ kbd {
   width: 16px;
   text-align: center;
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: var(--text-2xs);
   color: var(--ink-faint);
   font-weight: 400;
 }
 
 .none {
   padding: 14px 12px;
-  font-size: 13px;
+  font-size: var(--text-sm);
   color: var(--ink-soft);
 }
 
@@ -294,7 +294,7 @@ kbd {
   border-radius: var(--radius);
   background: var(--field);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--text-sm);
   padding: 0 8px;
   outline: none;
 }
@@ -305,7 +305,7 @@ kbd {
   background: var(--ink);
   color: #fff;
   font: inherit;
-  font-size: 12.5px;
+  font-size: var(--text-sm);
   font-weight: 600;
   padding: 0 10px;
   height: 30px;
@@ -316,7 +316,7 @@ kbd {
   border: 0;
   background: transparent;
   font: inherit;
-  font-size: 12.5px;
+  font-size: var(--text-sm);
   font-weight: 600;
   color: var(--ok);
   padding: 5px 6px;
@@ -328,7 +328,7 @@ kbd {
 }
 
 .error {
-  font-size: 12.5px;
+  font-size: var(--text-sm);
   color: var(--error-ink);
   padding: 5px 6px;
 }
@@ -371,7 +371,7 @@ kbd {
 
 .row.group {
   padding-top: 10px;
-  font-size: 11px;
+  font-size: var(--text-2xs);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--ink-muted);

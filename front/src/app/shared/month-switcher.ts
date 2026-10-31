@@ -163,14 +163,14 @@ const MONTHS_OF_YEAR = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '1
       gap: 4px;
     }
     .prefix {
-      font-size: 13px;
+      font-size: var(--text-sm);
       color: var(--ink-soft);
       margin-right: 4px;
     }
     .arrow {
       min-width: 34px;
       min-height: 34px;
-      font-size: 18px;
+      font-size: var(--text-2xl);
       line-height: 1;
       display: flex;
       align-items: center;
@@ -179,7 +179,7 @@ const MONTHS_OF_YEAR = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '1
     :host(.compact) .arrow {
       min-width: 44px;
       min-height: 44px;
-      font-size: 20px;
+      font-size: var(--text-3xl);
     }
     .calendar svg {
       fill: none;
@@ -247,7 +247,7 @@ const MONTHS_OF_YEAR = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '1
       gap: 5px;
     }
     .year {
-      font-size: 11px;
+      font-size: var(--text-2xs);
       font-weight: 500;
       color: var(--ink-muted);
     }
@@ -295,7 +295,7 @@ const MONTHS_OF_YEAR = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '1
     }
     .year-title {
       font-family: var(--font-serif);
-      font-size: 18px;
+      font-size: var(--text-2xl);
     }
     .grid {
       display: grid;
@@ -327,7 +327,7 @@ const MONTHS_OF_YEAR = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '1
     .legend {
       display: flex;
       gap: 12px;
-      font-size: 12px;
+      font-size: var(--text-xs);
       color: var(--ink-muted);
     }
     .legend > span {

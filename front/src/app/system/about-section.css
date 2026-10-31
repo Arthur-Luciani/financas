@@ -24,7 +24,7 @@
 .label {
   flex: 0 0 160px;
   color: var(--ink-muted);
-  font-size: 13px;
+  font-size: var(--text-sm);
   padding-top: 2px;
 }
 
@@ -57,7 +57,7 @@
 
 .checked {
   color: var(--ink-muted);
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 
 .token p {
