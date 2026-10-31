@@ -100,9 +100,9 @@ public class StandardizePayeeNamesUseCase {
 			String from = reportedNameOf(payee, classifier, all);
 			// o nome do CNPJ, se difere do nome mostrado e cabe; senão a regra de hoje (ADR-0041, item 3)
 			String registry = names.of(payee).orElse(null);
-			if (registry != null && from != null && !registry.equals(DisplayNames.of(from.strip()))
-					&& registry.length() <= Payee.MAX_NICKNAME_LENGTH) {
-				result.add(new Candidate(payee, from, registry, true));
+			String shown = from != null ? DisplayNames.of(from.strip()) : payee.label();
+			if (registry != null && !registry.equals(shown) && registry.length() <= Payee.MAX_NICKNAME_LENGTH) {
+				result.add(new Candidate(payee, from != null ? from : shown, registry, true));
 				continue;
 			}
 			String to = EditPayeesUseCase.standardized(from);

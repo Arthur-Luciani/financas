@@ -285,13 +285,13 @@ export class ReviewPage {
     return item ? guessReason(guess, this.payeeOf(item), this.accounts.label(guess.accountId)) : '';
   }
 
-  /** O favorecido do item (o back o diz, cadastrado ou não); sem contraparte, o nome. */
   /** O nome do CNPJ, se há e se difere do que a tela já mostra (ADR-0041). */
   protected registryOf(item: ReviewItem): string | null {
     const name = item.registryName;
     return name && name !== this.payeeOf(item) && name !== this.shownName() ? name : null;
   }
 
+  /** O favorecido do item (o back o diz, cadastrado ou não); sem contraparte, o nome. */
   protected payeeOf(item: ReviewItem): string {
     return item.payeeName ?? item.name;
   }
