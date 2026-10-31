@@ -12,6 +12,7 @@ import static org.assertj.core.api.Assertions.tuple;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
@@ -205,5 +206,102 @@ class CategoryGuessesTest {
 
 		assertThat(guesses(pending, classifier(), byDefault)).extracting(Guess::accountId)
 			.containsExactly(plano.restaurantes.id());
+	}
+
+	private static Payee ramo(long id, String nome, String cnpj) {
+		return new Payee(id, Set.of(PayeeIdentifier.name(nome), PayeeIdentifier.document(cnpj)), nome);
+	}
+
+	private List<Guess> ramo(Transaction tx, Classifier classifier, Map<String, String> classes, Transaction... others) {
+		List<Transaction> all = new ArrayList<>(List.of(others));
+		all.add(tx);
+		return CategoryGuesses.of(classifier, all, classes).forTransaction(tx);
+	}
+
+	private static final Map<String, String> CLASSES = Map.of("11111111000101", "56112", "22222222000102", "56112",
+			"33333333000103", "47717", "44444444000104", "56112", "55555555000105", "56112");
+
+	@Test
+	void sameActivityClassVotesAndCountsPayees() {
+		Classifier classifier = classifier(ramo(1L, "LANCHE UM", "11111111000101"), ramo(2L, "BAR DOIS", "22222222000102"),
+				ramo(3L, "CAFE NOVO", "44444444000104"));
+		Transaction pending = pix(plano.corrente, "-30.00", "CAFE NOVO");
+
+		List<Guess> found = ramo(pending, classifier, CLASSES, manual("-10.00", "LANCHE UM", plano.restaurantes),
+				manual("-11.00", "BAR DOIS", plano.restaurantes));
+
+		assertThat(found)
+			.containsExactly(new Guess(plano.restaurantes.id(), Basis.ACTIVITY, 2, 2, List.of("Bar Dois", "Lanche Um")));
+	}
+
+	@Test
+	void otherClassesDoNotVoteAndDigitsAfterTheFifthDoNot() {
+		Classifier classifier = classifier(ramo(1L, "FARMACIA UM", "33333333000103"), ramo(2L, "CAFE NOVO", "44444444000104"));
+		Transaction pending = pix(plano.corrente, "-30.00", "CAFE NOVO");
+
+		assertThat(ramo(pending, classifier, CLASSES, manual("-10.00", "FARMACIA UM", plano.esporte))).isEmpty();
+		// a classe é guardada com 5 dígitos: 5611201 e 5611203 viram 56112
+		assertThat(new dev.financas.classification.domain.company.Company("11111111000101", null, "A", "5611201")
+			.cnaeClass()).isEqualTo(new dev.financas.classification.domain.company.Company("22222222000102", null, "B",
+					"5611203").cnaeClass());
+	}
+
+	@Test
+	void sameActivityTiesGoToTheMostTransactionsThenTheLowestId() {
+		Classifier classifier = classifier(ramo(1L, "LANCHE UM", "11111111000101"), ramo(2L, "BAR DOIS", "22222222000102"),
+				ramo(3L, "CAFE NOVO", "44444444000104"));
+		Transaction pending = pix(plano.corrente, "-30.00", "CAFE NOVO");
+
+		List<Guess> found = ramo(pending, classifier, CLASSES, manual("-10.00", "LANCHE UM", plano.restaurantes, 3),
+				manual("-11.00", "LANCHE UM", plano.restaurantes, 4), manual("-12.00", "BAR DOIS", plano.hobbies, 5));
+
+		assertThat(found).extracting(Guess::accountId, Guess::count)
+			.containsExactly(tuple(plano.restaurantes.id(), 1), tuple(plano.hobbies.id(), 1));
+	}
+
+	@Test
+	void theOrderIsPayeeThenActivityThenSimilarNameWithoutRepeatingAnAccount() {
+		Classifier classifier = classifier(ramo(1L, "FARMACIA SAO JOAO", "11111111000101"),
+				ramo(2L, "DROGARIA", "22222222000102"));
+		Transaction pending = pix(plano.corrente, "-30.00", "Farmacia Sao Joao");
+
+		List<Guess> found = ramo(pending, classifier, CLASSES, manual("-10.00", "Farmacia Sao Joao", plano.esporte),
+				manual("-11.00", "DROGARIA", plano.hobbies), manual("-12.00", "Farmacia Popular", plano.esporte),
+				manual("-13.00", "Farmacia Central", plano.restaurantes));
+
+		assertThat(found).extracting(Guess::accountId, Guess::basis)
+			.containsExactly(tuple(plano.esporte.id(), Basis.PAYEE), tuple(plano.hobbies.id(), Basis.ACTIVITY),
+					tuple(plano.restaurantes.id(), Basis.SIMILAR));
+	}
+
+	@Test
+	void withoutACnpjOrARegistryThereIsNoActivityGuessNorVote() {
+		Classifier classifier = classifier(ramo(1L, "LANCHE UM", "11111111000101"),
+				new Payee(2L, Set.of(PayeeIdentifier.name("BAR SEM CNPJ")), "Bar sem CNPJ"),
+				ramo(3L, "CAFE NOVO", "44444444000104"), ramo(4L, "OUTRO", "99999999000199"));
+		Transaction semCnpj = pix(plano.corrente, "-30.00", "BAR SEM CNPJ");
+		Transaction semRegistro = pix(plano.corrente, "-30.00", "OUTRO");
+		Transaction comRegistro = pix(plano.corrente, "-30.00", "CAFE NOVO");
+		Transaction[] outras = { manual("-10.00", "LANCHE UM", plano.restaurantes),
+				manual("-11.00", "BAR SEM CNPJ", plano.hobbies) };
+
+		assertThat(ramo(semCnpj, classifier, CLASSES, outras)).extracting(Guess::basis).containsOnly(Basis.PAYEE);
+		assertThat(ramo(semRegistro, classifier, CLASSES, outras)).isEmpty();
+		assertThat(ramo(comRegistro, classifier, CLASSES, outras)).extracting(Guess::accountId)
+			.containsExactly(plano.restaurantes.id());
+	}
+
+	@Test
+	void theOwnPayeeAPersonAndARuleToAnOwnAccountDoNotVoteForTheActivity() {
+		Classifier classifier = classifier(ramo(1L, "CAFE NOVO", "44444444000104"), ramo(2L, "LANCHE UM", "11111111000101"));
+		Transaction pending = pix(plano.corrente, "-30.00", "CAFE NOVO");
+
+		// só o próprio favorecido tem histórico: palpite do favorecido, nunca do ramo
+		assertThat(ramo(pending, classifier, CLASSES, manual("-10.00", "CAFE NOVO", plano.hobbies))).extracting(Guess::basis)
+			.containsOnly(Basis.PAYEE);
+		// pessoa não vota
+		Transaction person = pendente(fato(plano.corrente, "-10.00", DIA, Channel.PIX, "PIX ENVIADO", pessoa("LANCHE UM")))
+			.classify(plano.restaurantes, ClassificationSource.MANUAL);
+		assertThat(ramo(pending, classifier, CLASSES, person)).isEmpty();
 	}
 }

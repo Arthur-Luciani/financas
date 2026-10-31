@@ -198,7 +198,9 @@ a revisão decide "só esta" (`MANUAL`) ou "Sempre para" o favorecido, que grava
 pendentes iguais saem da fila juntas), e o nome digitado é sempre o título desta transação (ADR-0033, item
 2). Cada item da fila traz até 3 **palpites** com o motivo
 (`domain.guess.CategoryGuesses`, #262): para onde foram as já classificadas do favorecido, a conta mais usada
-primeiro, e depois a conta mais usada de cada favorecido de nome parecido (começo comum de 5 letras, sem
+primeiro; depois a conta mais usada de cada favorecido do **mesmo ramo** (a mesma classe, os 5 primeiros dígitos, do CNAE
+principal que o cadastro de empresas devolveu para o CNPJ do favorecido, ADR-0041; sem CNPJ consultado não há ramo, nem para
+votar nem para receber); e por fim a de cada favorecido de nome parecido (começo comum de 5 letras, sem
 pessoa, e sem regra para conta sua), na mesma direção (saída ou entrada) e só com contas que ainda servem de contrapartida;
 nenhum sem base.
 A decisão grava a **marca de revisão** (`domain.review.ReviewMark`, item 4) na escolhida e nas que saíram da

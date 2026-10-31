@@ -23,6 +23,15 @@ public class CompanyNames {
 		this.entries = entries;
 	}
 
+	/** A classe do CNAE principal (5 dígitos) por CNPJ completo, das respostas guardadas com CNAE (ADR-0041, item 4). */
+	public Map<String, String> activityClasses() {
+		Map<String, String> byCnpj = new HashMap<>();
+		for (CompanyEntry entry : entries.findAll()) {
+			entry.found().filter(company -> !company.cnaeClass().isEmpty()).ifPresent(company -> byCnpj.put(company.cnpj(), company.cnaeClass()));
+		}
+		return byCnpj;
+	}
+
 	/** Os nomes guardados, para consultar vários favorecidos numa leitura só. */
 	public Names load() {
 		Map<String, String> byCnpj = new HashMap<>();
