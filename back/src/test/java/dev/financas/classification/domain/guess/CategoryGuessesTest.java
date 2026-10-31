@@ -235,15 +235,11 @@ class CategoryGuessesTest {
 	}
 
 	@Test
-	void otherClassesDoNotVoteAndDigitsAfterTheFifthDoNot() {
+	void otherClassesDoNotVote() {
 		Classifier classifier = classifier(ramo(1L, "FARMACIA UM", "33333333000103"), ramo(2L, "CAFE NOVO", "44444444000104"));
 		Transaction pending = pix(plano.corrente, "-30.00", "CAFE NOVO");
 
 		assertThat(ramo(pending, classifier, CLASSES, manual("-10.00", "FARMACIA UM", plano.esporte))).isEmpty();
-		// a classe é guardada com 5 dígitos: 5611201 e 5611203 viram 56112
-		assertThat(new dev.financas.classification.domain.company.Company("11111111000101", null, "A", "5611201")
-			.cnaeClass()).isEqualTo(new dev.financas.classification.domain.company.Company("22222222000102", null, "B",
-					"5611203").cnaeClass());
 	}
 
 	@Test

@@ -65,8 +65,8 @@ public final class CategoryGuesses {
 	 *
 	 * @param count    {@link Basis#PAYEE}: quantas do favorecido foram para a conta; {@link Basis#SIMILAR} e
 	 *                 {@link Basis#ACTIVITY}: quantos favorecidos de nome parecido (ou do mesmo ramo) estão nela
-	 * @param total    {@link Basis#PAYEE}: quantas do favorecido já foram classificadas; {@link Basis#SIMILAR}:
-	 *                 quantos favorecidos de nome parecido há
+	 * @param total    {@link Basis#PAYEE}: quantas do favorecido já foram classificadas; {@link Basis#SIMILAR} e
+	 *                 {@link Basis#ACTIVITY}: quantos favorecidos votaram
 	 * @param examples {@link Basis#SIMILAR} e {@link Basis#ACTIVITY}: os nomes de até {@value #MAX_EXAMPLES} dos votantes que estão na
 	 *                 conta, em ordem alfabética; vazio em {@link Basis#PAYEE}
 	 */
@@ -196,6 +196,7 @@ public final class CategoryGuesses {
 	private static String activityOf(Payee payee, Map<String, String> classByCnpj) {
 		return payee.identifiers()
 			.stream()
+			.sorted()
 			.filter(identifier -> identifier.companyBase().isPresent())
 			.map(identifier -> classByCnpj.get(identifier.value()))
 			.filter(cls -> cls != null && !cls.isEmpty())
