@@ -58,9 +58,11 @@
   position: sticky;
   top: 0;
   z-index: 50;
+  height: var(--demo-banner-height);
   padding: 6px 16px;
   text-align: center;
   font-size: 13px;
+  line-height: 16px;
   font-weight: 600;
   letter-spacing: 0.04em;
   background: var(--warn-bg);

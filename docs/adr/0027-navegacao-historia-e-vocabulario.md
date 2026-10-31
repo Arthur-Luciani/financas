@@ -69,7 +69,7 @@ Toda tela é de um tipo, e o tipo diz onde ela fica e como se comporta.
 | Tipo | Telas | Onde | Como |
 |---|---|---|---|
 | **Visão** | Início, Mês, Transações, Recorrentes, Tendências | menu principal; no celular, nas abas | responde uma pergunta; seletor de período quando a pergunta depende do tempo; só edita abrindo a transação |
-| **Cadastro** | Categorias, O que o Cofre aprendeu | grupo "Cadastros" do menu; no celular, em "Mais" | lista para conferir e consertar; o item abre embaixo da linha; ensinar continua sendo pela transação |
+| **Cadastro** | Categorias, O que o Cofre aprendeu | grupo "Cadastros" do menu; no celular, em "Mais" | lista para conferir e consertar; o detalhe do item abre no painel lateral (#392; editar só o nome, como em Categorias, fica na linha); ensinar continua sendo pela transação |
 | **Sistema** | uma página só: Conexão com o banco, Abrir no celular, Versão, Histórico | engrenagem no rodapé da barra lateral, fora do menu | pode falar de programa (Pluggy, Tailscale, versão); infraestrutura nova vira seção, nunca tela |
 
 A Revisar continua imersiva (ADR-0004, item 4). O "A fazer" continua na barra lateral.
@@ -79,6 +79,15 @@ noutra linha troca a transação aberta, e a aberta fica marcada), e ↑ e ↓ (
 anterior e a próxima na ordem da lista de onde ela foi aberta, com "n de m". O conteúdo da página encolhe para ela
 não cobrir a lista, no computador; no celular ela segue ocupando a tela. Com alteração não salva, trocar pergunta
 "Salvar e ir" ou "Descartar". Nos diálogos de verdade (a regra, ADR-0038), o diálogo abre por cima do painel.
+
+**O detalhe de um item de lista abre no painel lateral** (#392), o mesmo da transação: à direita, sem véu, a lista
+continua clicável e a linha aberta fica marcada; Esc ou × fecha e o foco volta à linha. Vale em qualquer tela: a
+transação, o favorecido e as regras gerais em O que o Cofre aprendeu, e o que vier. Não é detalhe, e fica na linha, o
+que só desdobra a própria lista (as transações de uma categoria no Mês e em Tendências) ou edita um campo dela
+(renomear uma categoria). O painel é um componente só, o `app-side-panel` (`shared/ui`): posição, largura
+(`--panel-width`), sombra, a animação de entrada e saída, o cabeçalho e o recuo do conteúdo, que encolhe e volta com
+transição no mesmo ritmo do painel. Com `modal` ele vira diálogo (o painel da atualização). Com um diálogo modal
+aberto (`aria-modal`), a página de baixo não rola (#393).
 
 ### 3. O Início
 A tela Conta vira o **Início** (`/inicio`; `/conta` redireciona). Ela abre com o ciclo da última

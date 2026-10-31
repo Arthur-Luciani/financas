@@ -1,19 +1,4 @@
-/* tudo precisa caber na altura: o corpo nao rola e os botoes ficam no pe */
-.drawer {
-  position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: 440px;
-  max-width: 100%;
-  z-index: var(--z-panel);
-  background: var(--surface);
-  box-shadow: var(--shadow-panel);
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-}
-
+/* o painel (posição, largura, animação) é o app-side-panel; tudo precisa caber na altura: o corpo nao rola e os botoes ficam no pe */
 .top {
   flex: none;
   padding: 18px 24px 0;
@@ -86,10 +71,6 @@
 .step:disabled {
   opacity: 0.4;
   cursor: default;
-}
-
-.drawer:focus {
-  outline: none;
 }
 
 .switch-note {

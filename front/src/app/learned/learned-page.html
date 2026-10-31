@@ -43,142 +43,139 @@
     <app-skeleton [rows]="8" />
     } @else {
     <app-column-head [columns]="columns" />
-    @if (generalShown()) { @let general = groups().general;
-    <div class="list-item" [class.open]="openKey() === generalKey">
-      <button class="list-row row" (click)="toggleGeneral()">
-        <span class="who">
-          <span class="name">Regras gerais</span>
-          <app-tag>{{ general.length }} {{ general.length === 1 ? 'regra' : 'regras' }}</app-tag>
-        </span>
-        <span class="cat ellipsis">Sem favorecido</span>
-        <span class="count-tx"></span>
-        <span class="cell-value"></span>
-      </button>
-      @if (openKey() === generalKey) {
-      <div class="editor" animate.enter="anim-expand">
-        <div class="rules">
-          <div class="rules-head">
-            <span class="section-title">Regras</span>
-            <span class="hint">Valem para qualquer favorecido: um nome que contém, uma descrição, um valor.</span>
-          </div>
-          <div class="rules-box">
-            <app-rule-list
-              #generalRules
-              [rules]="general"
-              [order]="order()"
-              [payees]="payeeOptions()"
-              [(draft)]="ruleDraft"
-              (saved)="ruleSaved($event)"
-            />
-          </div>
-          <button class="link-btn add-rule" [disabled]="generalRules.editing()" (click)="newRule(null)">+ Nova regra</button>
-        </div>
-      </div>
-      }
-    </div>
+    @if (generalShown()) {
+    <button class="list-row row" [class.active]="openKey() === generalKey" (click)="toggleGeneral()">
+      <span class="who">
+        <span class="name">Regras gerais</span>
+        <app-tag>{{ groups().general.length }} {{ groups().general.length === 1 ? 'regra' : 'regras' }}</app-tag>
+      </span>
+      <span class="cat ellipsis">Sem favorecido</span>
+      <span class="count-tx"></span>
+      <span class="cell-value"></span>
+    </button>
     } @for (e of pageRows(); track keyOf(e)) {
-    <div class="list-item" [class.open]="openKey() === keyOf(e)" [attr.id]="anchorOf(e) || null">
-      <button class="list-row row" (click)="toggle(e)">
-        <span class="who">
-          <span class="name">{{ e.name }}</span>
-          @let v = view(e); @for (t of v.tags; track t.label) {
-          <app-tag [tone]="t.tone" [attr.title]="t.title ?? null">{{ t.label }}</app-tag>
-          }
-        </span>
-        <span class="cat ellipsis">{{ v.label }}</span>
-        <span class="count-tx">{{ e.transactionCount }} {{ e.transactionCount === 1 ? 'transação' : 'transações' }}</span>
-        <app-money class="cell-value" [value]="e.total" inflowSign tone="inflow" />
-      </button>
-
-      @if (openKey() === keyOf(e) && draft(); as d) {
-      <div class="editor" animate.enter="anim-expand">
-        <div class="payee-editor">
-          <div class="fields">
-            <label class="field">
-              <span class="section-title">Nome</span>
-              <input
-                class="input"
-                [attr.maxlength]="maxNickname"
-                [placeholder]="e.name"
-                [value]="d.nickname"
-                (input)="patch({ nickname: $any($event.target).value })"
-                (keydown.enter)="save(e)"
-              />
-            </label>
-          </div>
-
-          @if (stamp(e); as st) {
-          <div class="payee-stamp hint">{{ st }}</div>
-          }
-          <div class="aliases">
-            <div class="section-title">Como aparece no banco</div>
-            @for (i of e.identifiers; track i.kind + i.value) {
-            <div class="alias">
-              <span class="hint">{{ identifierLabel(i) }}</span>
-              <span>{{ i.value }}</span>
-              @if (e.id !== null && e.identifiers.length > 1) {
-              <button class="link-btn" [disabled]="busy()" (click)="separate(e, i)">Separar</button>
-              }
-            </div>
-            } @for (s of e.mergeSuggestions; track s.payeeId ?? s.name) {
-            <div class="alias alert alert-warn">
-              <span>Parece o mesmo que <strong>{{ s.name }}</strong> (nome cortado pelo banco).</span>
-              <button class="link-btn" [disabled]="busy()" (click)="merge(e, s)">Juntar</button>
-            </div>
-            } @if (e.ruleHint; as hint) {
-            <div class="alias alert alert-warn">
-              <span>{{ hint.text }}.</span>
-              <button class="link-btn create-rule" [disabled]="payeeRules.editing()" (click)="newRuleFromHint(e, hint)">Criar regra</button>
-              <button class="link-btn" [disabled]="busy()" (click)="dismissHint(hint.signature)">Não sugerir</button>
-            </div>
-            }
-          </div>
-
-          @if (error(); as err) {
-          <div class="alert alert-error">{{ err }}</div>
-          }
-
-          <div class="actions">
-            <button class="btn btn-small" [disabled]="!changed(e, d) || busy()" (click)="save(e)">Salvar</button>
-            <button class="link-btn" (click)="close()">Cancelar</button>
-            @if (e.id !== null && e.transactionCount > 0) {
-            <a class="link-btn" routerLink="/transacoes" [queryParams]="{ favorecido: e.id }">
-              Ver {{ e.transactionCount === 1 ? 'a transação' : 'as ' + e.transactionCount + ' transações' }} →
-            </a>
-            }
-          </div>
-        </div>
-
-        <div class="rules">
-          <div class="rules-head">
-            <span class="section-title">Regras</span>
-            <span class="hint">Vale a primeira que bater; para ensinar, abra uma transação dele.</span>
-          </div>
-          @let own = view(e).rules;
-          <div class="rules-box" [class.empty]="own.length === 0 && ruleDraft() === null">
-            <app-rule-list
-              #payeeRules
-              [rules]="own"
-              [order]="order()"
-              [payees]="payeeOptions()"
-              [(draft)]="ruleDraft"
-              (saved)="ruleSaved($event)"
-            />
-          </div>
-          @if (own.length === 0 && ruleDraft() === null) {
-          <div class="hint">Nenhuma regra com este favorecido.</div>
-          } @if (e.id !== null) {
-          <button class="link-btn add-rule" [disabled]="payeeRules.editing()" (click)="newRule(e)">+ Nova regra para {{ e.name }}</button>
-          }
-        </div>
-      </div>
-      }
-    </div>
+    <button class="list-row row" [class.active]="openKey() === keyOf(e)" [attr.id]="anchorOf(e) || null" (click)="toggle(e)">
+      <span class="who">
+        <span class="name">{{ e.name }}</span>
+        @let v = view(e); @for (t of v.tags; track t.label) {
+        <app-tag [tone]="t.tone" [attr.title]="t.title ?? null">{{ t.label }}</app-tag>
+        }
+      </span>
+      <span class="cat ellipsis">{{ v.label }}</span>
+      <span class="count-tx">{{ e.transactionCount }} {{ e.transactionCount === 1 ? 'transação' : 'transações' }}</span>
+      <app-money class="cell-value" [value]="e.total" inflowSign tone="inflow" />
+    </button>
     } @empty { @if (!showGeneral()) {
     <app-empty-state size="small">Nada encontrado.</app-empty-state>
     } } }
   </div>
   @if (!loading()) {
   <app-pagination [total]="rows().length" [page]="page()" (pageChange)="goTo($event)" />
-  }
+  } @if (openKey() === generalKey) {
+  <app-side-panel class="payee-panel" label="Regras gerais" heading="Regras gerais" (closed)="close()">
+    <div class="rules">
+      <span class="hint">Valem para qualquer favorecido: um nome que contém, uma descrição, um valor.</span>
+      <div class="rules-box">
+        <app-rule-list
+          #generalRules
+          [rules]="groups().general"
+          [order]="order()"
+          [payees]="payeeOptions()"
+          [(draft)]="ruleDraft"
+          (saved)="ruleSaved($event)"
+        />
+      </div>
+      <button class="link-btn add-rule" [disabled]="generalRules.editing()" (click)="newRule(null)">+ Nova regra</button>
+    </div>
+  </app-side-panel>
+  } @else { @if (openEntry(); as e) { @if (draft(); as d) {
+  <app-side-panel class="payee-panel" [label]="'Favorecido ' + e.name" [heading]="e.name" (closed)="close()">
+    <span panelBadge class="badges">
+      @for (t of view(e).tags; track t.label) {
+      <app-tag [tone]="t.tone" [attr.title]="t.title ?? null">{{ t.label }}</app-tag>
+      }
+    </span>
+
+    <div class="summary hint">
+      {{ e.transactionCount }} {{ e.transactionCount === 1 ? 'transação' : 'transações' }} · <app-money [value]="e.total" inflowSign />
+      @if (e.id !== null && e.transactionCount > 0) { ·
+      <a class="link-btn" routerLink="/transacoes" [queryParams]="{ favorecido: e.id }">
+        Ver {{ e.transactionCount === 1 ? 'a transação' : 'as ' + e.transactionCount + ' transações' }} →
+      </a>
+      }
+    </div>
+
+    <label class="field">
+      <span class="section-title">Nome</span>
+      <input
+        class="input"
+        [attr.maxlength]="maxNickname"
+        [placeholder]="e.name"
+        [value]="d.nickname"
+        (input)="patch({ nickname: $any($event.target).value })"
+        (keydown.enter)="save(e)"
+      />
+      @if (stamp(e); as st) {
+      <span class="payee-stamp hint">{{ st }}</span>
+      }
+    </label>
+
+    <div class="aliases">
+      <div class="section-title">Como aparece no banco</div>
+      @for (i of e.identifiers; track i.kind + i.value) {
+      <div class="alias">
+        <span class="hint">{{ identifierLabel(i) }}</span>
+        <span class="alias-value">{{ i.value }}</span>
+        @if (e.id !== null && e.identifiers.length > 1) {
+        <button class="link-btn" [disabled]="busy()" (click)="separate(e, i)">Separar</button>
+        }
+      </div>
+      } @for (s of e.mergeSuggestions; track s.payeeId ?? s.name) {
+      <div class="alias alert alert-warn">
+        <span>Parece o mesmo que <strong>{{ s.name }}</strong> (nome cortado pelo banco).</span>
+        <button class="link-btn" [disabled]="busy()" (click)="merge(e, s)">Juntar</button>
+      </div>
+      } @if (e.ruleHint; as hint) {
+      <div class="alias alert alert-warn">
+        <span>{{ hint.text }}.</span>
+        <button class="link-btn create-rule" [disabled]="payeeRules.editing()" (click)="newRuleFromHint(e, hint)">Criar regra</button>
+        <button class="link-btn" [disabled]="busy()" (click)="dismissHint(hint.signature)">Não sugerir</button>
+      </div>
+      }
+    </div>
+
+    <div class="rules">
+      <div class="rules-head">
+        <span class="section-title">Regras</span>
+        <span class="hint">Vale a primeira que bater; para ensinar, abra uma transação dele.</span>
+      </div>
+      @let own = view(e).rules;
+      <div class="rules-box" [class.empty]="own.length === 0 && ruleDraft() === null">
+        <app-rule-list
+          #payeeRules
+          [rules]="own"
+          [order]="order()"
+          [payees]="payeeOptions()"
+          [(draft)]="ruleDraft"
+          (saved)="ruleSaved($event)"
+        />
+      </div>
+      @if (own.length === 0 && ruleDraft() === null) {
+      <div class="hint">Nenhuma regra com este favorecido.</div>
+      } @if (e.id !== null) {
+      <button class="link-btn add-rule" [disabled]="payeeRules.editing()" (click)="newRule(e)">+ Nova regra para {{ e.name }}</button>
+      }
+    </div>
+
+    <div panelFoot class="panel-actions">
+      @if (error(); as err) {
+      <div class="alert alert-error">{{ err }}</div>
+      }
+      <div class="actions">
+        <button class="btn btn-small" [disabled]="!changed(e, d) || busy()" (click)="save(e)">Salvar</button>
+        <button class="link-btn" (click)="close()">Fechar</button>
+      </div>
+    </div>
+  </app-side-panel>
+  } } }
 </div>
