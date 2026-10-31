@@ -225,7 +225,7 @@ public final class DemoCatalog {
 			.filter(spec -> spec.document().replaceAll("\\D", "").length() == 14)
 			.map(spec -> {
 				String name = spec.nickname();
-				String tradeName = EMPLOYER.equals(name) ? null : name;
+				String tradeName = EMPLOYER.equals(name) ? null : name + " Comércio";
 				return new CompanySpec(spec.document().replaceAll("\\D", ""), tradeName, name.toUpperCase(Locale.ROOT) + " LTDA",
 						cnaes.get(name));
 			})

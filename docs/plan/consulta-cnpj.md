@@ -248,7 +248,7 @@ só com `fromRegistry`.
   regra das maiúsculas de hoje. Contrato e `schema.d.ts` regenerados. Front: "No CNPJ: …" sob o nome na revisão (`registryOf`),
   linha "No CNPJ" em "Como aparece no banco" de O que o Cofre aprendeu e "(do CNPJ)" na prévia do Padronizar. `docs/dominio.md`.
   `CompanyNameFlowTest` e specs novos.
-- **Pendente:** nada desta etapa.
+- **Pendente:** o print da revisão com "No CNPJ": a demonstração não tem pendente de favorecido com CNPJ, então só o spec cobre a linha ali; o print de O que o Cofre aprendeu mostra a linha (a demonstração ganhou nome fantasia diferente do apelido: "… Comércio") → descartada (a demo não tem pendente com CNPJ e dar um a ela foge da etapa).
 - **Decisões:** a faixa do Padronizar só troca o texto quando alguma proposta vem do CNPJ (o texto de hoje fica, e o teste dele
   também). O nome do CNPJ igual ao mostrado não vira proposta com `fromRegistry`: cai na regra das maiúsculas, que se aplica ou não.
   A linha "No CNPJ" da revisão some se o nome é igual ao favorecido ou ao título mostrado.
