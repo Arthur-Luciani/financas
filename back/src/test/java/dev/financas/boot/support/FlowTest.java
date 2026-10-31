@@ -38,7 +38,7 @@ import dev.financas.boot.CofreApplication;
 @SpringBootTest(classes = CofreApplication.class, webEnvironment = WebEnvironment.RANDOM_PORT,
 		properties = { CofreApplication.CONFIG, FlowTest.PLUGGY_ENABLED, FlowTest.NO_SYNC, FlowTest.NO_CREDENTIALS_FILE,
 				FlowTest.NO_CLIENT_ID, FlowTest.NO_CLIENT_SECRET, FlowTest.NO_PLUGGY, FlowTest.NO_DAILY_BACKUP, FlowTest.NO_UPDATE,
-				FlowTest.NO_UPDATE_TOKEN, FlowTest.NO_UPDATE_TASK, FlowTest.NO_UPDATE_STATE, FlowTest.NO_GITHUB })
+				FlowTest.NO_UPDATE_TOKEN, FlowTest.NO_UPDATE_TASK, FlowTest.NO_UPDATE_STATE, FlowTest.NO_GITHUB, FlowTest.NO_CNPJ, FlowTest.NO_BRASILAPI })
 @DirtiesContext(classMode = ClassMode.AFTER_CLASS)
 public abstract class FlowTest {
 
@@ -79,6 +79,11 @@ public abstract class FlowTest {
 	public static final String NO_UPDATE_STATE = "cofre.update.state-dir=target/sem-estado-atualizacao";
 
 	public static final String NO_GITHUB = "cofre.update.api-base-url=http://127.0.0.1:9";
+
+	/** Nem a BrasilAPI de verdade: sem o agendador da consulta de CNPJ e com a URL num endereço fechado (ADR-0041). */
+	public static final String NO_CNPJ = "cofre.cnpj.enabled=false";
+
+	public static final String NO_BRASILAPI = "cofre.cnpj.base-url=http://127.0.0.1:9";
 
 	@TempDir
 	static Path dataDir;
