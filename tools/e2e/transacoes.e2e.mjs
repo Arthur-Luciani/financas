@@ -47,7 +47,7 @@ jornada('o painel da transação troca com ↓ e a linha marcada acompanha', asy
   assert.ok((await linhas.count()) >= 2, 'a lista tem ao menos duas transações');
 
   await linhas.first().click();
-  const painel = page.locator('aside[aria-label="Corrigir transação"]');
+  const painel = page.locator('[aria-label="Corrigir transação"]');
   await painel.waitFor();
   assert.equal(await page.locator('.veil').count(), 0, 'sem véu sobre a lista');
   assert.match(texto(await painel.locator('.position').innerText()), /^1 de \d+$/);
@@ -55,7 +55,7 @@ jornada('o painel da transação troca com ↓ e a linha marcada acompanha', asy
   const nome = texto(await painel.locator('.meta b').innerText());
 
   await page.keyboard.press('ArrowDown');
-  await page.waitForFunction((anterior) => document.querySelector('aside .meta b')?.textContent?.trim() !== anterior, nome);
+  await page.waitForFunction((anterior) => document.querySelector('[aria-label="Corrigir transação"] .meta b')?.textContent?.trim() !== anterior, nome);
   assert.match(texto(await painel.locator('.position').innerText()), /^2 de \d+$/);
   assert.ok(!(await linhas.first().getAttribute('class')).includes('active'), 'a primeira deixa de estar marcada');
   assert.ok((await linhas.nth(1).getAttribute('class')).includes('active'), 'a segunda fica marcada');
@@ -75,7 +75,7 @@ jornada('descer com ↓ até a última transação da página mantém a linha ab
   const linhas = page.locator('.list-row');
   await linhas.first().waitFor();
   await linhas.first().click();
-  await page.locator('aside[aria-label="Corrigir transação"]').waitFor();
+  await page.locator('[aria-label="Corrigir transação"]').waitFor();
 
   // a rolagem é animada: a linha chega à vista em instantes, não no mesmo quadro da troca
   const naTela = () =>
@@ -85,11 +85,11 @@ jornada('descer com ↓ até a última transação da página mantém a linha ab
     });
   for (let i = 2; i <= naPagina; i++) {
     await page.keyboard.press('ArrowDown');
-    await page.waitForFunction((n) => new RegExp(`^${n} de `).test(document.querySelector('aside .position')?.textContent?.trim() ?? ''), i);
+    await page.waitForFunction((n) => new RegExp(`^${n} de `).test(document.querySelector('[aria-label="Corrigir transação"] .position')?.textContent?.trim() ?? ''), i);
     await page.locator('.list-row.active').waitFor();
     await naTela();
   }
   // na última da página o ↓ não passa para a seguinte
   await page.keyboard.press('ArrowDown');
-  assert.match(texto(await page.locator('aside .position').innerText()), /^(\d+) de \1$/);
+  assert.match(texto(await page.locator('[aria-label="Corrigir transação"] .position').innerText()), /^(\d+) de \1$/);
 });

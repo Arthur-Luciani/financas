@@ -84,3 +84,9 @@ code {
   top: 3px;
   right: 3px;
 }
+
+.demo-foot {
+  flex: none;
+  padding: 14px 24px 18px;
+  border-top: 1px solid var(--line);
+}

@@ -12,6 +12,7 @@ import { SegmentOption, Segmented } from './segmented';
 import { Tag, TagTone } from './tag';
 import { Tip } from './tip';
 import { PrivacyToggle } from '../privacy';
+import { SidePanel } from './side-panel';
 import { Skeleton } from './skeleton';
 
 /**
@@ -34,6 +35,7 @@ import { Skeleton } from './skeleton';
     NoBankData,
     PrivacyToggle,
     Skeleton,
+    SidePanel,
   ],
   templateUrl: './components-page.html',
   styleUrl: './components-page.css',
@@ -85,6 +87,7 @@ export class ComponentsPage {
     { id: 'pending', label: 'Sem categoria' },
     { id: 'suggested', label: 'Juntar?', count: 2 },
   ];
+  protected readonly panelOpen = signal(false);
   protected readonly chip = signal('all');
 
   protected readonly softOptions: SegmentOption[] = [

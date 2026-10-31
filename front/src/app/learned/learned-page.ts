@@ -21,6 +21,7 @@ import { Money } from '../shared/ui/money';
 import { PageHeader } from '../shared/ui/page-header';
 import { Pagination } from '../shared/ui/pagination';
 import { SearchField } from '../shared/ui/search-field';
+import { SidePanel } from '../shared/ui/side-panel';
 import { Skeleton } from '../shared/ui/skeleton';
 import { Tag } from '../shared/ui/tag';
 import { MAX_TITLE_LENGTH } from '../rule/rule-form';
@@ -51,7 +52,7 @@ const IDENTIFIER_LABELS: Record<PayeeIdentifier['kind'], string> = {
 
 /**
  * O que o Cofre aprendeu (ADR-0027, item 4): Favorecidos e Regras numa tela, por favorecido. Cada linha
- * abre com o que o Cofre sabe dele: o nome, como aparece no banco (com
+ * abre no painel lateral (ADR-0027, item 2) o que o Cofre sabe dele: o nome, como aparece no banco (com
  * juntar e separar) e as regras que dependem dele, na ordem em que valem, com o editor e a prévia. As
  * regras sem favorecido ficam em "Regras gerais", no topo. A ordem global continua a do motor
  * (ADR-0012): reordenar dentro de um favorecido troca a regra com a vizinha dele, e a ordem entre
@@ -60,7 +61,8 @@ const IDENTIFIER_LABELS: Record<PayeeIdentifier['kind'], string> = {
  */
 @Component({
   selector: 'app-learned-page',
-  imports: [RouterLink, ColumnHead, PageHeader, Pagination, SearchField, Chips, EmptyState, Tag, Money, Skeleton, RuleList],
+  imports: [RouterLink, ColumnHead, PageHeader, Pagination, SearchField, SidePanel, Chips, EmptyState, Tag, Money, Skeleton, RuleList],
+  host: { '(document:keydown.escape)': 'onEscape($event)' },
   templateUrl: './learned-page.html',
   styleUrl: './learned-page.css',
 })
@@ -93,6 +95,8 @@ export class LearnedPage {
   protected readonly draft = signal<Draft | null>(null);
   /** a regra nova aberta (num favorecido ou nas gerais) */
   protected readonly ruleDraft = signal<RuleForm | null>(null);
+  /** a linha que abriu o painel, para devolver o foco ao fechar */
+  private origin: HTMLElement | null = null;
   /** o favorecido pedido na URL (`?favorecido=`), aberto quando a lista chega */
   private readonly wanted = signal<number | null>(null);
 
@@ -112,6 +116,12 @@ export class LearnedPage {
     { id: 'noRule', label: 'Sem regra' },
     { id: 'merge', label: 'Juntar?', count: this.entries().filter((e) => matchesFilter(e, 'merge')).length },
   ]);
+
+  /** O favorecido aberto no painel (null com nada aberto ou com as regras gerais). */
+  protected readonly openEntry = computed(() => {
+    const key = this.openKey();
+    return key === null || key === GENERAL ? null : (this.entries().find((e) => this.keyOf(e) === key) ?? null);
+  });
 
   protected readonly order = computed(() => this.rules().map((r) => r.rule.id));
 
@@ -216,6 +226,7 @@ export class LearnedPage {
       this.close();
       return;
     }
+    this.remember();
     this.openKey.set(key);
     this.error.set(null);
     this.ruleDraft.set(null);
@@ -227,15 +238,36 @@ export class LearnedPage {
       this.close();
       return;
     }
-    this.close();
+    this.remember();
+    this.reset();
     this.openKey.set(GENERAL);
   }
 
+  /** Fecha o painel e devolve o foco à linha de onde ele foi aberto. */
   protected close(): void {
+    this.reset();
+    const origin = this.origin;
+    this.origin = null;
+    if (origin?.isConnected) origin.focus();
+  }
+
+  /** Esc fecha o painel (o editor de regra e as listas suspensas tratam o próprio Esc antes). */
+  protected onEscape(e: Event): void {
+    if (this.openKey() !== null && !e.defaultPrevented) this.close();
+  }
+
+  private reset(): void {
     this.openKey.set(null);
     this.draft.set(null);
     this.ruleDraft.set(null);
     this.error.set(null);
+  }
+
+  /** Guarda a linha de onde o painel abriu (só ao abrir: trocar de favorecido com ele aberto mantém a primeira). */
+  private remember(): void {
+    if (this.openKey() === null && typeof document !== 'undefined') {
+      this.origin = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    }
   }
 
   protected patch(change: Partial<Draft>): void {
