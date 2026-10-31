@@ -103,6 +103,10 @@ public class DemoEnvironment implements EnvironmentPostProcessor, Ordered {
 		forced.put("cofre.pluggy.client-secret", "");
 		forced.put("cofre.pluggy.credentials-file", demoDir.resolve("sem-credenciais/pluggy.properties").toString());
 		forced.put("cofre.pluggy.base-url", "http://127.0.0.1:9");
+		// a consulta de CNPJ roda, mas contra o registro fictício (DemoCompanyRegistry): nada vai à rede
+		forced.put("cofre.cnpj.base-url", "http://127.0.0.1:9");
+		forced.put("cofre.cnpj.pause", "PT0S");
+		forced.put("cofre.cnpj.initial-delay", "PT5S");
 		forced.put("cofre.update.enabled", "false");
 		forced.put("cofre.update.token-file", demoDir.resolve("sem-credenciais/atualizacao.properties").toString());
 		forced.put("cofre.update.state-dir", demoDir.resolve("sem-atualizacao").toString());

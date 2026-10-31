@@ -219,6 +219,13 @@ mais à mão e categorias diferentes, mesmo valor repetido ou trocas da categori
 do único grupo de escolhas à mão em que o valor cai, sem a própria transação; sem base, nada; o motivo também sai em `ruleHint` na lista de favorecidos, com a mesma proposta, calculada com a transação aberta mais recente do favorecido ou, sem aberta, a mais recente da janela). A sugestão em forma de regra não sai para quem segue uma regra (aceitar a editaria), e junções (valores opostos, datas próximas, contraparte que é você). "Não sugerir"
 fica guardado pela assinatura, fora do histórico.
 
+**Consulta de CNPJ** (ADR-0041, `classification/*/company`). Um agendador próprio (de hora em hora, `ConsultCompaniesUseCase`)
+consulta na BrasilAPI o CNPJ completo (14 dígitos, sem máscara) de cada favorecido que ainda não tem resposta guardada, até 30
+por rodada, um de cada vez; CPF nunca. Guarda a empresa (`Company`: nome fantasia, razão social, CNAE principal de 7 dígitos;
+`displayName()` é a fantasia, senão a razão social; `cnaeClass()` são os 5 primeiros dígitos do CNAE) ou "o CNPJ não existe",
+na tabela `company`, e não consulta de novo. Fora do ar (rede, 429, 5xx) não guarda nada e encerra a rodada. É fato externo:
+não passa por lote nem se desfaz. Nesta etapa nada disso aparece na tela.
+
 ---
 
 ## 5. As Fontes (`sources`)
@@ -325,6 +332,7 @@ automático antes de migrar um banco com dados). Dinheiro em `TEXT` decimal com 
 | V9 Padrão e "sou eu" viram regras | cria as regras do favorecido a partir de `payee.default_account_id` e `payee.self` |
 | V10 Favorecido sem padrão e "sou eu" | recria `payee` sem `default_account_id` e `self` (fica `id`, `nickname`, datas), fora da transação do Flyway e com `foreign_keys` desligado só durante a troca, para a cascata não apagar `payee_identifier` |
 | V11 Marca de revisão por regra | `review_mark.by_rule` (0 ou 1): a decisão foi uma regra criada na revisão (as de antes ficam em 0) |
+| V12 Consulta de CNPJ | `company` (CNPJ, achou ou não, nome fantasia, razão social, CNAE principal, instante da consulta): a resposta da BrasilAPI, sem lote |
 
 ```mermaid
 erDiagram

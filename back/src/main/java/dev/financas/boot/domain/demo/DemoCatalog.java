@@ -4,8 +4,10 @@ import java.math.BigDecimal;
 import java.text.Normalizer;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 import dev.financas.boot.domain.demo.DemoLife.Category;
+import dev.financas.boot.domain.demo.DemoLife.CompanySpec;
 import dev.financas.boot.domain.demo.DemoLife.DocumentType;
 import dev.financas.boot.domain.demo.DemoLife.Flow;
 import dev.financas.boot.domain.demo.DemoLife.Party;
@@ -209,7 +211,25 @@ public final class DemoCatalog {
 				new RuleSpec("Passagem aérea", TRAVEL, false, null, null, TICKETS, true),
 				new RuleSpec("Conserto do carro", GARAGE, false, null, null, CAR_REPAIR, true),
 				new RuleSpec("Presente", GIFTS, false, null, null, GIFTS_CAT, true));
-		return new Registry(categories, payees, rules);
+		return new Registry(categories, payees, rules, companies(payees));
+	}
+
+	/**
+	 * Os CNPJs fictícios com nome fantasia e CNAE inventados. Os dois restaurantes e a entrega de comida são da classe
+	 * 56112, para o palpite "mesmo ramo" ter o que mostrar; o empregador só tem razão social.
+	 */
+	private static List<CompanySpec> companies(List<PayeeSpec> payees) {
+		Map<String, String> cnaes = Map.of(RESTAURANT, "5611203", RESTAURANT_2, "5611203", DELIVERY, "5611201",
+				BAKERY, "1091102", SUPERMARKET, "4711302", PHARMACY, "4771701", FUEL, "4731800", GYM, "9313100");
+		return payees.stream()
+			.filter(spec -> spec.document().replaceAll("\\D", "").length() == 14)
+			.map(spec -> {
+				String name = spec.nickname();
+				String tradeName = EMPLOYER.equals(name) ? null : name;
+				return new CompanySpec(spec.document().replaceAll("\\D", ""), tradeName, name.toUpperCase(Locale.ROOT) + " LTDA",
+						cnaes.get(name));
+			})
+			.toList();
 	}
 
 	private static PayeeSpec payee(String name, String category) {

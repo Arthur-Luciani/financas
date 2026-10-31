@@ -174,6 +174,22 @@ tradutor de produção e afirma que achou, com razão social e CNAE de 7 dígito
 
 ### Handoff
 
+- **Feito:** `domain/company` (`Company`, `CompanyEntry`), `application/company` (port `CompanyRegistry` com `Lookup`
+  achou/não existe/indisponível, `CompanyEntryRepository`, `ConsultCompaniesUseCase` com `MAX_PER_ROUND = 30`),
+  `infra/company` (`BrasilApiClient`, `BrasilApiTranslator`, `JdbcCompanyEntryRepository`, `CompanyScheduler`); migração
+  `V12__consulta_de_cnpj.sql` (tabela `company`); `cofre.cnpj.*` no `cofre.yml`; demonstração com `DemoCompanyRegistry`
+  (perfil `demo`, sem a BrasilAPI) e `DemoLife.Registry.companies()` (os dois restaurantes e a entrega na classe 56112);
+  o teste `@Tag("externo")` e o workflow `brasilapi.yml`; o `pom.xml` exclui o grupo pela propriedade
+  `teste.grupos.excluidos`; docs (`dominio.md`, `operacao.md`, `CLAUDE.md`).
+- **Pendente:** o workflow `brasilapi.yml` só roda no PR (a nuvem não alcança a API): é o portão da conexão de verdade → resolvida (verde no PR da etapa, `Pronto quando`).
+- **Decisões:** o cliente tem `@Profile("!demo")` e o registro fictício `@Profile("demo")`, em vez de um `@Primary`; a
+  demonstração roda o agendador (5 s após a subida, pausa zero) contra o registro fictício. O log só sai em rodada que
+  consultou algo. O desfazer não toca `company` porque ela não passa por lote (o teste de fluxo confere a tabela).
+- **Decisão extra:** o 400 da BrasilAPI (CNPJ malformado ou de dígito errado) é permanente e conta como "não existe", senão um CNPJ ruim travaria a fila para sempre → resolvida aqui. O agendador do Spring ganhou pool de 2 fios (`spring.task.scheduling.pool.size`) → resolvida aqui.
+- **Pegadinhas:** `HealthFlowTest` lista as tabelas e migrações (agora com `company` e V12). Javadoc de `record` aninhado
+  precisa de linha-resumo (Error Prone `MissingSummary`). O `DisplayNames` escreve "Ltda", não "LTDA".
+- **Pendências descobertas:** nenhuma.
+
 ## 3. O nome do CNPJ
 
 **Revisar:** não — o usuário vê nos prints do PR final.
