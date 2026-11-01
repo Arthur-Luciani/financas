@@ -173,6 +173,24 @@
   </section>
 
   <section>
+    <div class="section-title">Lista suspensa · app-popover</div>
+    <p class="hint">
+      A caixa que abre junto de um campo ou botão (os seletores de categoria e de favorecido, o "+ Condição", a grade de meses). A posição
+      fica com quem usa; o clique fora e o Esc fecham.
+    </p>
+    <div class="demo-pop-anchor">
+      <button #demoAnchor class="btn btn-small" (click)="popOpen.set(!popOpen())">Abrir a lista ▾</button>
+      @if (popOpen()) {
+      <app-popover class="demo-pop" [anchor]="demoAnchor" (closed)="popOpen.set(false)">
+        <button class="menu-row" (click)="popOpen.set(false)">Favorecido</button>
+        <button class="menu-row" (click)="popOpen.set(false)">Valor</button>
+        <button class="menu-row" (click)="popOpen.set(false)">Meio</button>
+      </app-popover>
+      }
+    </div>
+  </section>
+
+  <section>
     <div class="section-title">Carregando · app-skeleton</div>
     <div class="card list"><app-skeleton [rows]="3" /></div>
   </section>

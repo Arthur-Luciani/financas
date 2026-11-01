@@ -17,6 +17,7 @@
       <span class="section-title when">Quando</span>
       <div class="add-cond" (focusout)="onMenuFocusOut($event)">
         <button
+          #addCond
           class="link-btn"
           type="button"
           [disabled]="missing().length === 0"
@@ -27,11 +28,11 @@
           + Condição ▾
         </button>
         @if (menuOpen()) {
-        <div class="menu" role="menu">
+        <app-popover class="menu" role="menu" outside="pass" [anchor]="addCond" (closed)="menuOpen.set(false)">
           @for (c of missing(); track c.kind) {
           <button class="menu-item" type="button" role="menuitem" (click)="addCondition(c.kind)">{{ c.label }}</button>
           }
-        </div>
+        </app-popover>
         }
       </div>
     </div>

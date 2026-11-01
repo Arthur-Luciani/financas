@@ -90,3 +90,29 @@ code {
   padding: 14px 24px 18px;
   border-top: 1px solid var(--line);
 }
+
+.demo-pop-anchor {
+  position: relative;
+}
+
+.demo-pop {
+  top: calc(100% + 4px);
+  left: 0;
+  min-width: 180px;
+  padding: 4px;
+}
+
+.menu-row {
+  border: 0;
+  background: none;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.menu-row:hover {
+  background: var(--hover);
+}

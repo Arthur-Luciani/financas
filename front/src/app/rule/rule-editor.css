@@ -283,18 +283,11 @@
 .add-cond {
   position: relative;
 }
+/* a caixa é o app-popover; aqui, só onde ela fica: embaixo do "+ Condição" */
 .menu {
-  position: absolute;
-  z-index: 5;
   top: 100%;
   left: 0;
-  display: flex;
-  flex-direction: column;
   min-width: 180px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-pop);
   padding: 4px;
 }
 .menu-item {
