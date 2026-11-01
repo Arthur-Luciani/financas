@@ -628,7 +628,8 @@ abre, mas encerra sem reservar nada.
 **O contrato da issue.** Antes de disparar, o vigia confere cada issue do milestone (`contratoDaIssue` em
 `tools/piloto.mjs`): `## Etapas` com ao menos um item (com tudo em `[x]` a issue é uma entrega esperando o PR final),
 `## Pronto quando` com texto (placeholder de formulário e comentário HTML não contam), `## Em aberto` vazio ou começando
-por "Nada", "Nenhum(a)" ou "Sem pendências", e exatamente um rótulo de tipo entre `bug`, `melhoria` e `manutenção` (a
+por "Nada", "Nenhum(a)" ou "Sem pendências" (essas duas seções valem também como `###`, que é o que o formulário de
+issue do GitHub gera, e `_No response_` conta como vazio), e exatamente um rótulo de tipo entre `bug`, `melhoria` e `manutenção` (a
 `ideia` não entra no Piloto). A que falhar não é disparada: ganha um comentário (`<!-- piloto:invalida -->`) com o que
 falta, sai do milestone (nessa ordem: se a saída falhar, o aviso não se perde) e o job fica vermelho com um `::error::`
 apontando a issue. Corrigir o corpo e devolvê-la ao milestone dispara o vigia de novo. A issue sem checklist é recusada

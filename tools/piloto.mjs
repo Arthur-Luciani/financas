@@ -57,12 +57,20 @@ export function marcarEtapa(corpo, k) {
 
 const TIPOS_DA_ISSUE = ['bug', 'melhoria', 'manutenção', 'ideia'];
 
-/** O texto da seção `## nome` do corpo (até o próximo `##`); null se a seção não existe. */
+/**
+ * O texto da seção `## nome` ou `### nome` do corpo (o formulário do GitHub gera `###`); null se a seção não existe.
+ * Termina no próximo título de nível igual ou mais alto: a `##` no próximo `##`, a `###` no próximo `##` ou `###`.
+ */
 function secaoDoCorpo(corpo, nome) {
   const linhas = corpo.split('\n');
-  const inicio = linhas.findIndex((l) => new RegExp(`^##\\s+${nome}\\s*$`).test(l));
+  let nivel = 0;
+  const inicio = linhas.findIndex((l) => {
+    const m = new RegExp(`^(#{2,3})\\s+${nome}\\s*$`).exec(l);
+    if (m) nivel = m[1].length;
+    return m;
+  });
   if (inicio < 0) return null;
-  const fim = linhas.findIndex((l, i) => i > inicio && /^##(?!#)\s/.test(l));
+  const fim = linhas.findIndex((l, i) => i > inicio && new RegExp(`^#{2,${nivel}}(?!#)\\s`).test(l));
   return linhas.slice(inicio + 1, fim < 0 ? undefined : fim).join('\n');
 }
 
@@ -76,7 +84,7 @@ export function contratoDaIssue({ corpo, rotulos }) {
   if (!itensDasEtapas(corpo ?? '').itens.length) faltas.push('`## Etapas` com ao menos um item do checklist (`- [ ] …`)');
   const pronto = (secaoDoCorpo(corpo ?? '', 'Pronto quando') ?? '').replace(/<!--[\s\S]*?-->|_No response_/g, '').trim();
   if (!pronto) faltas.push('`## Pronto quando` com o critério verificável');
-  const emAberto = secaoDoCorpo(corpo ?? '', 'Em aberto')?.trim();
+  const emAberto = secaoDoCorpo(corpo ?? '', 'Em aberto')?.replace(/_No response_/g, '').trim();
   if (emAberto && !/^(nada|nenhum[a]?|sem pend[eê]ncias?|[—–-]+$)/i.test(emAberto)) faltas.push('`## Em aberto` sem decisão pendente (vazio ou "Nada")');
   const tipos = (rotulos ?? []).filter((r) => TIPOS_DA_ISSUE.includes(r));
   if (tipos.includes('ideia')) faltas.push('a `ideia` não entra no Piloto: ela termina numa decisão, não numa implementação');
