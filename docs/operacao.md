@@ -244,6 +244,18 @@ subida; os das subidas anteriores e o `backups\` daquela pasta são apagados, ma
   `README.md`. A semeadura leva poucos segundos e vai para o log da janela ("Demonstração semeada em N ms").
 - **Rede local e celular:** descartado (D3). A demo nunca passa pelo `tailscale serve`.
 
+## A consulta de CNPJ
+
+O Cofre consulta o CNPJ dos favorecidos na BrasilAPI (`brasilapi.com.br/api/cnpj/v1/{cnpj}`, sem chave), em segundo plano
+(ADR-0041). **Só o CNPJ sai da máquina**: nunca valor, data nem o nome da pessoa. Uma rodada logo depois de 1 minuto da
+subida e a cada hora, até 30 CNPJs, com 2 s entre as consultas; o que falhou por rede, limite ou erro do servidor é
+tentado na rodada seguinte. Propriedades (`cofre.cnpj.*`): `enabled`, `base-url`, `pause`, `initial-delay`, `interval`.
+A demonstração não vai à rede: responde um cadastro fictício.
+
+A conexão de verdade tem um teste à parte (`BrasilApiConexaoTest`, `@Tag("externo")`), que o `mvn install` não roda. Roda no
+workflow `brasilapi.yml`, à mão (`workflow_dispatch`) e nos PRs que mexem em `classification/infra/company`: a nuvem do
+Claude Code não alcança a API. Local: `mvn test -Dteste.grupos.excluidos=nenhum -Dgroups=externo -Dtest=BrasilApiConexaoTest`.
+
 ## Portas (faixa do Domus)
 
 O Windows não reserva porta para um app comum; a reserva é esta convenção (ADR-0025, item 11). Cada

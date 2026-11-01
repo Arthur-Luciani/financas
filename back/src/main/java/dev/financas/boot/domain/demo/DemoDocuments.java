@@ -29,12 +29,20 @@ final class DemoDocuments {
 
 	/** {@code 12.345.678/0001-00}, com o segundo dígito verificador trocado. */
 	static String cnpj(String key) {
+		return cnpj(key, 1);
+	}
+
+	/** O CNPJ da filial {@code branch} da empresa de {@code key}: o mesmo CNPJ base (8 dígitos), outra filial. */
+	static String cnpj(String key, int branch) {
 		Random random = new Random(key.hashCode());
 		int[] digits = new int[14];
 		for (int i = 0; i < 8; i++) {
 			digits[i] = random.nextInt(10);
 		}
-		digits[11] = 1;
+		digits[8] = 0;
+		digits[9] = 0;
+		digits[10] = branch / 10 % 10;
+		digits[11] = branch % 10;
 		digits[12] = cnpjDigit(digits, CNPJ_WEIGHTS_1);
 		digits[13] = (cnpjDigit(digits, CNPJ_WEIGHTS_2) + 1) % 10;
 		return "%d%d.%d%d%d.%d%d%d/%d%d%d%d-%d%d".formatted(box(digits));

@@ -252,7 +252,7 @@ jornada('a cafeteria pede regra: o cartão mostra o motivo e R abre o diálogo c
 // com a mesma proposta da revisão (favorecido, valor e categoria).
 jornada('a cafeteria em O que o Cofre aprendeu: a etiqueta "Regra sugerida" e o botão Criar regra abre o editor com a proposta', async ({ page }) => {
   await abrir(page, '/aprendido');
-  const linha = page.locator('.list-row', { hasText: /cafeteria grao dourado/i }).first();
+  const linha = page.locator('.list-row', { hasText: /cafeteria gr[aã]o dourado/i }).first();
   assert.match(texto(await linha.innerText()), /Regra sugerida/);
   await linha.click();
   const aviso = page.locator('.alert', { hasText: /5 à mão em 2 categorias diferentes/ });
@@ -260,8 +260,9 @@ jornada('a cafeteria em O que o Cofre aprendeu: a etiqueta "Regra sugerida" e o 
   await aviso.getByRole('button', { name: 'Criar regra' }).click();
   const editor = page.locator('.editor').last();
   await editor.waitFor();
-  const nome = await editor.locator('.cond', { hasText: 'Favorecido' }).locator('input').first().inputValue();
-  assert.match(nome, /cafeteria grao dourado/i, 'o editor abre com o favorecido na condição');
+  // a cafeteria é cadastrada (sem categoria, para ter o nome do CNPJ): a condição é "é o cadastrado", com o favorecido no seletor
+  const nome = await editor.locator('.cond', { hasText: 'Favorecido' }).locator('app-payee-picker .field-value').innerText();
+  assert.match(nome, /cafeteria gr[aã]o dourado/i, 'o editor abre com o favorecido na condição');
   assert.equal(await editor.locator('.cond', { hasText: 'Valor' }).locator('input').first().inputValue(), '8,50', 'e com a faixa da proposta');
   assert.match(texto(await editor.locator('app-category-picker').innerText()), /Café/, 'e com a categoria dos 3 cafés');
 });

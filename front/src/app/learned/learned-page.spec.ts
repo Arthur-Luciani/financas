@@ -65,6 +65,7 @@ function payee(over: Partial<PayeeEntry> & { name: string }): PayeeEntry {
     createdAt: null,
     updatedAt: null,
     ruleHint: null,
+    registryName: null,
     ...over,
   };
 }
@@ -93,7 +94,13 @@ const PAYEES: PayeeEntry[] = [
     createdAt: '2026-10-01T15:00:00Z',
     updatedAt: '2026-10-05T15:00:00Z',
   }),
-  payee({ id: 8, name: 'Primor', ruleIds: [3], mergeSuggestions: [{ payeeId: null, name: 'PRIMOR LTDA' }] }),
+  payee({ id: 8, name: 'Primor', ruleIds: [3], mergeSuggestions: [{ payeeId: null, name: 'PRIMOR LTDA', reason: 'TRUNCATED_NAME' }] }),
+  payee({
+    id: 10,
+    name: 'Estrela Centro',
+    ruleIds: [3],
+    mergeSuggestions: [{ payeeId: 11, name: 'Padaria Estrela', reason: 'SAME_COMPANY' }],
+  }),
   payee({ name: 'PIX MARKETPLACE' }),
   payee({ id: 9, name: 'Feira', ruleIds: [3], ruleHint: HINT }),
 ];
@@ -208,8 +215,8 @@ describe('O que o Cofre aprendeu', () => {
 
   it('com nomes em maiúsculas, mostra a prévia e grava num lote só', async () => {
     proposals = [
-      { payeeId: 7, from: 'PADARIA DO ZE', to: 'Padaria do Ze' },
-      { payeeId: 8, from: 'MERCADO BOM PRECO', to: 'Mercado Bom Preco' },
+      { payeeId: 7, from: 'PADARIA DO ZE', to: 'Padaria do Ze', fromRegistry: false },
+      { payeeId: 8, from: 'MERCADO BOM PRECO', to: 'Mercado Bom Preco', fromRegistry: false },
     ];
     await open();
     const banner = el.querySelector<HTMLElement>('.standardize')!;
@@ -230,8 +237,30 @@ describe('O que o Cofre aprendeu', () => {
     expect(el.querySelector('.standardize')).toBeNull();
   });
 
+  it('a proposta do CNPJ é marcada "(do CNPJ)" e a faixa diz de onde vem o nome', async () => {
+    proposals = [
+      { payeeId: 7, from: 'PAG*PADARIA', to: 'Padaria do Zé', fromRegistry: true },
+      { payeeId: 8, from: 'MERCADO BOM PRECO', to: 'Mercado Bom Preco', fromRegistry: false },
+    ];
+    await open();
+    const banner = el.querySelector<HTMLElement>('.standardize')!;
+    expect(banner.textContent).toContain('o do CNPJ');
+    click(button(banner, 'Ver como ficaria'));
+    const rows = [...el.querySelectorAll('.standardize-list li')].map((li) => li.textContent!.replace(/\s+/g, ' ').trim());
+    expect(rows).toEqual(['PAG*PADARIA→Padaria do Zé (do CNPJ)', 'MERCADO BOM PRECO→Mercado Bom Preco']);
+  });
+
+  it('a linha "No CNPJ" aparece aberta só com o nome do cadastro e diferente do nome mostrado', async () => {
+    payees = [{ ...PAYEES[0], registryName: 'Nome do Cadastro' }, ...PAYEES.slice(1).map((p) => ({ ...p, registryName: p.name }))];
+    await open();
+    const opened = toggle(PAYEES[0].name);
+    expect(opened.querySelector('.registry-name')?.textContent).toContain('Nome do Cadastro');
+    const other = toggle(PAYEES[1].name);
+    expect(other.querySelector('.registry-name')).toBeNull();
+  });
+
   it('se o Padronizar nomes falha, o aviso mostra o erro e mantém a lista', async () => {
-    proposals = [{ payeeId: 7, from: 'PADARIA DO ZE', to: 'Padaria do Ze' }];
+    proposals = [{ payeeId: 7, from: 'PADARIA DO ZE', to: 'Padaria do Ze', fromRegistry: false }];
     await open();
     const banner = el.querySelector<HTMLElement>('.standardize')!;
     click(button(banner, 'Ver como ficaria'));
@@ -440,6 +469,16 @@ describe('O que o Cofre aprendeu', () => {
     const toggles = [...aurora.querySelectorAll<HTMLButtonElement>('app-rule-list .row-actions .link-btn')];
     expect(toggles.every((b) => b.disabled)).toBe(true);
     expect(button(aurora, '+ Nova regra para Aurora').disabled).toBe(true);
+  });
+
+  it('diz o motivo da sugestão de juntar', async () => {
+    await open();
+    const primor = toggle('Primor').textContent;
+    expect(primor).toContain('nome cortado pelo banco');
+    expect(primor).not.toContain('mesma empresa');
+    const estrela = toggle('Estrela Centro').textContent;
+    expect(estrela).toContain('Parece o mesmo que Padaria Estrela (mesma empresa pelo CNPJ).');
+    expect(estrela).not.toContain('nome cortado');
   });
 
   it('junta a sugestão e separa um nome', async () => {

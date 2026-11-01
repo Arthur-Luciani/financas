@@ -31,7 +31,8 @@ class PayeesFlowTest extends ClassificationFlowTest {
 
 		JsonNode entry = payees().stream().filter(p -> p.get("id").asLong() == rosana).findFirst().orElseThrow();
 		assertThat(list(entry.get("mergeSuggestions"))).singleElement()
-			.satisfies(s -> assertThat(s.get("payeeId").asLong()).isEqualTo(other));
+			.satisfies(s -> assertThat(s.get("payeeId").asLong()).isEqualTo(other))
+			.satisfies(s -> assertThat(s.get("reason").asString()).isEqualTo("TRUNCATED_NAME"));
 
 		JsonNode merged = api().post(Map.of("otherId", other), "/api/payees/{id}/merge", rosana).ok();
 		assertThat(list(merged.get("payee").get("identifiers"))).hasSize(2);
@@ -51,6 +52,34 @@ class PayeesFlowTest extends ClassificationFlowTest {
 		assertThat(rules().stream().filter(r -> r.get("rule").get("id").asLong() == rule).findFirst().orElseThrow()
 			.get("rule").get("payeeId").asLong()).isEqualTo(other);
 		assertThat(pending(transaction(full.get("id").asLong()))).isTrue();
+	}
+
+	@Test
+	void branchesOfTheSameCompanyAreSuggestedToJoinByTheCnpjBase() {
+		long checking = checking("Conta Filiais");
+		long matriz = payeeWithDocument(checking, "Padaria Estrela", "12345678000190", "2026-08-02");
+		long filial = payeeWithDocument(checking, "Estrela Centro", "12345678000270", "2026-08-03");
+		long other = payeeWithDocument(checking, "Mercado Bom Preço", "87654321000100", "2026-08-04");
+
+		JsonNode entry = payees().stream().filter(p -> p.get("id").asLong() == matriz).findFirst().orElseThrow();
+		assertThat(list(entry.get("mergeSuggestions"))).singleElement().satisfies(s -> {
+			assertThat(s.get("payeeId").asLong()).isEqualTo(filial);
+			assertThat(s.get("reason").asString()).isEqualTo("SAME_COMPANY");
+		});
+		JsonNode unrelated = payees().stream().filter(p -> p.get("id").asLong() == other).findFirst().orElseThrow();
+		assertThat(list(unrelated.get("mergeSuggestions"))).isEmpty();
+
+		api().post(Map.of("otherId", filial), "/api/payees/{id}/merge", matriz).ok();
+		assertThat(payees().stream().filter(p -> !p.get("id").isNull()).map(p -> p.get("id").asLong()))
+			.contains(matriz)
+			.doesNotContain(filial);
+	}
+
+	private long payeeWithDocument(long account, String name, String document, String date) {
+		JsonNode tx = record(account, "-10.00", date, "PIX", "PIX ENVIADO",
+				Map.of("name", name, "document", document, "personType", "COMPANY"));
+		return api().post(Map.of("transactionId", tx.get("id").asLong()), "/api/payees").ok().get("payee").get("id")
+			.asLong();
 	}
 
 	@Test

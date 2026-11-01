@@ -182,7 +182,7 @@ Receitas (`AUTO`) → pendente. Nome e extraordinário seguem cascatas parecidas
 informado). O nome informado que vem todo em maiúsculas é escrito por `DisplayNames` ("Padaria do Ze", ADR-0030);
 o título, o nome de regra e o apelido ficam como foram escritos. A `Resolution` (favorecido, nome, regras
 seguidas) é gravada por transação (`transaction_resolution`) para as telas só lerem. "Padronizar nomes" grava
-como apelido, num lote, o nome escrito direito dos favorecidos sem apelido (`StandardizePayeeNamesUseCase`).
+como apelido, num lote, o nome do CNPJ (se há) ou o nome escrito direito dos favorecidos sem apelido (`StandardizePayeeNamesUseCase`).
 
 **Quando roda**: ao fim de cada lote do histórico (`ClassifyOnBatchClose`). Se o lote mexeu no
 cadastro, reaplica só nas pendentes (`Reclassifier.reapply`, ADR-0033, item 3): as já classificadas, mesmo
@@ -198,7 +198,9 @@ a revisão decide "só esta" (`MANUAL`) ou "Sempre para" o favorecido, que grava
 pendentes iguais saem da fila juntas), e o nome digitado é sempre o título desta transação (ADR-0033, item
 2). Cada item da fila traz até 3 **palpites** com o motivo
 (`domain.guess.CategoryGuesses`, #262): para onde foram as já classificadas do favorecido, a conta mais usada
-primeiro, e depois a conta mais usada de cada favorecido de nome parecido (começo comum de 5 letras, sem
+primeiro; depois a conta mais usada de cada favorecido do **mesmo ramo** (a mesma classe, os 5 primeiros dígitos, do CNAE
+principal que o cadastro de empresas devolveu para o CNPJ do favorecido, ADR-0041; sem CNPJ consultado não há ramo, nem para
+votar nem para receber); e por fim a de cada favorecido de nome parecido (começo comum de 5 letras, sem
 pessoa, e sem regra para conta sua), na mesma direção (saída ou entrada) e só com contas que ainda servem de contrapartida;
 nenhum sem base.
 A decisão grava a **marca de revisão** (`domain.review.ReviewMark`, item 4) na escolhida e nas que saíram da
@@ -218,6 +220,16 @@ favorecido; para pessoa, uma regra de valor), depois o favorecido que **pede reg
 mais à mão e categorias diferentes, mesmo valor repetido ou trocas da categoria da regra; a regra proposta é a faixa
 do único grupo de escolhas à mão em que o valor cai, sem a própria transação; sem base, nada; o motivo também sai em `ruleHint` na lista de favorecidos, com a mesma proposta, calculada com a transação aberta mais recente do favorecido ou, sem aberta, a mais recente da janela). A sugestão em forma de regra não sai para quem segue uma regra (aceitar a editaria), e junções (valores opostos, datas próximas, contraparte que é você). "Não sugerir"
 fica guardado pela assinatura, fora do histórico.
+
+**Consulta de CNPJ** (ADR-0041, `classification/*/company`). Um agendador próprio (de hora em hora, `ConsultCompaniesUseCase`)
+consulta na BrasilAPI o CNPJ completo (14 dígitos, sem máscara) de cada favorecido que ainda não tem resposta guardada, até 30
+por rodada, um de cada vez; CPF nunca. Guarda a empresa (`Company`: nome fantasia, razão social, CNAE principal de 7 dígitos;
+`displayName()` é a fantasia, senão a razão social; `cnaeClass()` são os 5 primeiros dígitos do CNAE) ou "o CNPJ não existe",
+na tabela `company`, e não consulta de novo. Fora do ar (rede, 429, 5xx) não guarda nada e encerra a rodada. É fato externo:
+não passa por lote nem se desfaz. O nome do CNPJ (`CompanyNames`, só leitura da resposta guardada) aparece ao lado do favorecido,
+como `registryName`, na revisão ("No CNPJ: …") e em O que o Cofre aprendeu; mostrar não grava nada. O "Padronizar nomes" o propõe
+como apelido para quem não tem apelido (`fromRegistry`, "(do CNPJ)" na prévia) quando ele difere do nome mostrado e cabe no limite
+do apelido; senão vale a regra das maiúsculas.
 
 ---
 
@@ -325,6 +337,7 @@ automático antes de migrar um banco com dados). Dinheiro em `TEXT` decimal com 
 | V9 Padrão e "sou eu" viram regras | cria as regras do favorecido a partir de `payee.default_account_id` e `payee.self` |
 | V10 Favorecido sem padrão e "sou eu" | recria `payee` sem `default_account_id` e `self` (fica `id`, `nickname`, datas), fora da transação do Flyway e com `foreign_keys` desligado só durante a troca, para a cascata não apagar `payee_identifier` |
 | V11 Marca de revisão por regra | `review_mark.by_rule` (0 ou 1): a decisão foi uma regra criada na revisão (as de antes ficam em 0) |
+| V12 Consulta de CNPJ | `company` (CNPJ, achou ou não, nome fantasia, razão social, CNAE principal, instante da consulta): a resposta da BrasilAPI, sem lote |
 
 ```mermaid
 erDiagram

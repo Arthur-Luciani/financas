@@ -119,6 +119,8 @@ Dependências entre contextos: `ledger` não depende de ninguém; `classificatio
   commit (`pc.tailnet.ts.net`).
 - Teste nenhum chama o Tailscale, o GitHub ou o Windows de verdade: o Pester troca o que fala com
   eles por `Mock`.
+- Teste nenhum chama a BrasilAPI: o `FlowTest` desliga o agendador do CNPJ e fecha a URL; a única exceção é o
+  `BrasilApiConexaoTest` (`@Tag("externo")`), fora do `mvn install` e rodado pelo workflow `brasilapi.yml`.
 - Teste nenhum lê as credenciais da máquina nem chama o Pluggy: o `FlowTest` desliga o agendador e
   as credenciais; as Fontes usam o `FakePluggy`. Contexto de teste novo fora do `FlowTest` repete as
   mesmas propriedades (veja o `UndoPropertyTest`).

@@ -115,7 +115,18 @@ public record DemoLife(LocalDate today, LocalDate historyStart, List<Account> ac
 			BigDecimal amountMax, String category, boolean extraordinary) {
 	}
 
-	public record Registry(List<Category> categories, List<PayeeSpec> payees, List<RuleSpec> rules) {
+	/**
+	 * O que o cadastro de empresas fictício responde por um CNPJ da demonstração (sem rede; ADR-0041).
+	 *
+	 * @param document  o CNPJ só com dígitos
+	 * @param tradeName o nome fantasia, ou nulo
+	 * @param cnae      o CNAE principal (7 dígitos), ou nulo
+	 */
+	public record CompanySpec(String document, String tradeName, String legalName, String cnae) {
+	}
+
+	public record Registry(List<Category> categories, List<PayeeSpec> payees, List<RuleSpec> rules,
+			List<CompanySpec> companies) {
 	}
 
 	public static DemoLife generate(long seed, LocalDate today) {

@@ -31,6 +31,8 @@
 		<errorprone.version>2.50.0</errorprone.version>
 		<pitest.version>1.30.1</pitest.version>
 		<pitest-junit5.version>1.2.3</pitest-junit5.version>
+		<!-- grupos de teste que o mvn install não roda: o de conexão de verdade (brasilapi.yml o liga) -->
+		<teste.grupos.excluidos>externo</teste.grupos.excluidos>
 		<frontend.dir>${project.basedir}/../front</frontend.dir>
 	</properties>
 
@@ -94,6 +96,15 @@
 	<build>
 		<finalName>financas</finalName>
 		<plugins>
+			<!-- O teste de conexão de verdade com a BrasilAPI (@Tag("externo"), ADR-0041) fica de fora do install;
+			     o workflow brasilapi.yml o roda com -Dteste.grupos.excluidos=nenhum -Dgroups=externo. -->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<configuration>
+					<excludedGroups>${teste.grupos.excluidos}</excludedGroups>
+				</configuration>
+			</plugin>
 			<!-- Análise estática no javac (#173): o Error Prone com os avisos como erro (o -Werror vale para
 			     eles também), o BigDecimalEquals ligado e o lint inteiro. O CheckReturnValue vale nos pacotes
 			     domain, onde toda mudança devolve uma instância nova, pela opção Packages, sem anotação no
