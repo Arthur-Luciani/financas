@@ -1,4 +1,4 @@
-# Pedidos do email anotam os gastos
+# Pedidos do email dão nome aos gastos
 
 Issue: [#404](https://github.com/Arthur-Luciani/financas/issues/404). Nasceu da ideia
 [#68](https://github.com/Arthur-Luciani/financas/issues/68). Decisões: [ADR-0042](../adr/0042-pedidos-do-email.md).
@@ -6,8 +6,9 @@ Processo: [`processo.md`](processo.md), itens 4 (contrato e entrega) e 7 (o Pilo
 
 Um trabalhador em segundo plano, acordado quando chegam lançamentos novos (nunca de hora em hora), pega cada gasto de conta acompanhada e procura no Gmail, por IMAP com senha de app, um email
 com aquele valor numa janela de datas. O email achado passa por um tradutor da loja (ou da plataforma) ou por um
-fallback geral; se o pedido lido tem o total (ou a parcela) do gasto, a anotação com os itens entra sozinha num lote
-desfazível, e a Revisão sugere o nome da loja. A cobertura sai no log e num endpoint. Cada layout lido ganha uma
+fallback geral; se o pedido lido tem o total (ou a parcela) do gasto, o que foi comprado vira o nome da transação,
+sozinho, num lote desfazível. A categoria segue o fluxo de hoje (a classificação age na sincronização, antes); o email
+só dá o nome. Nenhuma tela nova. A cobertura sai no log e num endpoint. Cada layout lido ganha uma
 assinatura, e o layout novo ou o que o tradutor não leu vira um esqueleto mascarado na pasta de dados. As etapas andam
 na branch `entrega/404-pedidos-do-email`.
 
@@ -27,7 +28,7 @@ reconstruída do mesmo jeito, com dado fictício.
 | # | Etapa | Revisar |
 |---|---|---|
 | 1 | [A busca pelo gasto](#1-a-busca-pelo-gasto) | não |
-| 2 | [A anotação sozinha e o nome sugerido na Revisão](#2-a-anotação-sozinha-e-o-nome-sugerido-na-revisão) | sim |
+| 2 | [O nome sozinho](#2-o-nome-sozinho) | sim |
 | 3 | [Tradutores de Google Play, Sympla e ingresso.com](#3-tradutores-de-google-play-sympla-e-ingressocom) | não |
 | 4 | [Tradutores de plataforma: Shopify e VTEX](#4-tradutores-de-plataforma-shopify-e-vtex) | não |
 | 5 | [O fallback geral](#5-o-fallback-geral) | sim |
@@ -65,7 +66,7 @@ Back (`back/src/main/java/dev/financas/classification/`):
   o `email.properties` a cada rodada: `usuario`, `senhaDeApp`, `desde`, `ignorar`); o leitor que escolhe o tradutor
   pelo remetente e o `MercadoLivreTranslator` (Jsoup: "Você comprou {item}", "Você comprou de {vendedor}", "Você pagou
   R$ {inteiro}<sup>{centavos}</sup>" e a variante "Você pagou {n}x R$ …" para a parcela, com o total do "Total R$ …";
-  a loja é "Mercado Livre", e o item leva o vendedor entre parênteses: "Fone de ouvido com fio (Loja Exemplo)"); o repositório JDBC; o trabalhador (`OrderSearchWorker`, no mecanismo da #406, como o `CompanyWorker`: acorda pelo
+  a loja é "Mercado Livre", o item é só o produto, "Fone de ouvido com fio", e o vendedor fica fora); o repositório JDBC; o trabalhador (`OrderSearchWorker`, no mecanismo da #406, como o `CompanyWorker`: acorda pelo
   aviso de lote gravado quando o lote trouxe lançamento de fato novo, com o critério do `ClassifyOnBatchClose`, e
   pelo `ApplicationReadyEvent`; com `more` no `Round`, roda de novo até zerar ou a caixa falhar; desligado por
   `cofre.email.enabled=false` e quando o arquivo não tem
@@ -92,8 +93,8 @@ Back (`back/src/main/java/dev/financas/classification/`):
   (em "Dados pessoais": o `email.properties` ao lado do `pluggy.properties`, e "Teste nenhum chama o Gmail": o
   `FlowTest` desliga o trabalhador, e os fluxos usam o `FakeMailbox`).
 
-Não mexe: `sources` e o `SyncScheduler`; o histórico (a busca é fato externo, sem lote); as telas; a anotação e o nome
-das transações (etapa 2).
+Não mexe: `sources` e o `SyncScheduler`; o histórico (a busca é fato externo, sem lote); as telas; o nome das transações
+(etapa 2).
 
 ### Comportamentos
 Domínio (TDD): pedido com total zero, negativo ou fora da escala 2 é recusado; o casamento vale com o total igual e
@@ -101,7 +102,7 @@ com a parcela igual; com dois pedidos válidos, é ambíguo; sem nenhum, é nada
 com a de data mais perto, e com datas à mesma distância as duas ficam ambíguas. Invariante (jqwik): para qualquer
 conjunto de gastos e pedidos, cada pedido fica com no máximo uma transação no "achou".
 
-Tradutor (`pedidos/mercado-livre.eml`): lê o item, o vendedor e o total `42,90` com os centavos em `<sup>`; a variante
+Tradutor (`pedidos/mercado-livre.eml`): lê o item (sem o vendedor) e o total `42,90` com os centavos em `<sup>`; a variante
 parcelada lê a parcela; um email do Mercado Livre que não é de compra (`mercado-livre-entrega.eml`, "Sua compra está a
 caminho") é "não consegui ler" sem lançar exceção.
 
@@ -137,63 +138,60 @@ acorda, e o resultado aparece gravado sem chamada à mão; um lote sem lançamen
 
 ### Handoff
 
-## 2. A anotação sozinha e o nome sugerido na Revisão
+## 2. O nome sozinho
 
-**Revisar:** sim — é a mudança que o usuário sente: o Cofre grava a anotação sem perguntar, e a Revisão ganha a
-sugestão do nome.
+**Revisar:** sim — é a mudança que o usuário sente: o Cofre dá nome às transações sem perguntar.
 
 ### Objetivo
-No "achou", a anotação com a loja e os itens entra sozinha na transação, num lote "Pedidos do email" que se desfaz
-pelo Histórico. Na Revisão, ao lado do nome, aparece "Pedido no email: {loja}" com o botão **Usar**, que põe a loja no
-nome desta transação (gravado quando a pessoa decide, como hoje). A demonstração mostra os dois.
+No "achou", o que foi comprado vira o nome da transação, sozinho, num lote "Pedidos do email" que se desfaz pelo
+Histórico. O nome aparece onde o nome da transação já aparece (Revisão, Transações, Mês). A categoria não muda: ela é
+da classificação, que já agiu na sincronização. A demonstração mostra transações com o nome vindo do email.
 
 ### Onde mexe
 - `back/src/main/java/dev/financas/history/domain/ChangeCause.java`: a causa `ORDERS("Pedidos do email", true)`.
-- `classification/application/order/`: o caso de uso que aplica (`ApplyOrderNotesUseCase`): os "achou" ainda não
-  aplicados viram a anotação da transação (`Transaction.withNote`), num lote só por rodada, pelo `ChangeRecorder`; a
-  transação que já tem anotação fica como está (e é marcada como aplicada, para não tentar de novo). A rodada da
-  etapa 1 chama a aplicação ao fim. O resultado guardado ganha a marca de aplicado (migração nova `V14__…sql`, coluna
-  com o instante ou nula).
-- O texto da anotação: `{loja}: {itens separados por "; "}`, cortado no tamanho que a anotação aceita hoje.
-- `classification/application/review/ReviewUseCase.java` e `classification/web/correction/CorrectionController.java`:
-  o `ReviewItem` ganha `@Nullable String orderStore` (a loja do "achou" da transação).
-- `contrato/openapi.json` e `front/src/app/api/schema.d.ts` regenerados.
-- `front/src/app/review/review-page.html` e `review-page.ts`: abaixo do nome, como o "No CNPJ" do `registryOf`, a
-  linha "Pedido no email: {loja}" com o botão "Usar" (põe a loja no `titleDraft`); some quando o nome mostrado já é a
-  loja. O `review-page.spec.ts` cobre.
+- `classification/domain/order/`: o nome do pedido (`Order.name()`): o primeiro item; com mais de um, `{primeiro} e
+  mais {n}`; cortado em `Transaction.MAX_TITLE_LENGTH` (60) sem deixar o "e mais" pela metade (corta o item, mantém o
+  sufixo).
+- `classification/application/order/`: o caso de uso que aplica (`ApplyOrderNamesUseCase`): os "achou" ainda não
+  aplicados dão o nome à transação (`Transaction.withTitle`), num lote só por rodada, pelo `ChangeRecorder`; a
+  transação que já tem nome dado pela pessoa (`title` não nulo) fica como está e é marcada como aplicada, para não
+  tentar de novo. O trabalhador da etapa 1 chama a aplicação ao fim da rodada. O resultado guardado ganha a marca de
+  aplicado (migração nova `V14__…sql`, coluna com o instante ou nula).
 - Demonstração: um `Mailbox` fictício do perfil `demo` (em `boot/infra/demo/`, como o registro fictício do CNPJ) com
-  dois ou três pedidos para gastos da `boot/domain/demo/DemoLife.java` (uma compra parcelada não; um Mercado Livre e um
-  ingresso), para os prints. O `DemoEnvironment` deixa o trabalhador ligado no perfil `demo` só com esse `Mailbox`.
+  dois ou três pedidos para gastos da `boot/domain/demo/DemoLife.java` (um Mercado Livre e um ingresso), para os
+  prints. O `DemoEnvironment` deixa o trabalhador ligado no perfil `demo` só com esse `Mailbox`.
 - Docs: `docs/dominio.md` (a causa nova e a aplicação).
 
-Não mexe: a categoria (nada sugere categoria); o "Padronizar nomes"; as regras.
+Não mexe: a classificação, os palpites e as regras (o pedido não dá categoria); a anotação; o front (nenhuma tela
+nova: o nome já é mostrado); o "Padronizar nomes"; o favorecido.
 
 ### Comportamentos
-Fluxo: depois da rodada, a transação do "achou" tem a anotação `Mercado Livre: Fone de ouvido com fio (Loja Exemplo)`,
-e o Histórico tem um lote "Pedidos do email" que, desfeito, tira a anotação; a transação com anotação do usuário fica
-com a dela; a rodada seguinte não aplica de novo; o ambíguo e o nada não anotam. `GET` da fila da Revisão traz
-`orderStore` na transação do "achou" e nulo nas outras.
+Domínio (TDD): o nome de um item é o item; de três, `{primeiro} e mais 2`; um item de 80 letras sai com 60; com o
+sufixo, o corte é no item e o sufixo fica inteiro.
 
-Spec: com `orderStore` diferente do nome mostrado, a linha aparece; o "Usar" põe a loja no campo do nome; com o nome
-igual à loja, a linha some.
+Fluxo: depois da rodada, a transação do "achou" tem o nome `Fone de ouvido com fio`, a categoria que a classificação
+deu continua a mesma, e o Histórico tem um lote "Pedidos do email" que, desfeito, volta o nome ao de antes (nulo); a
+transação com nome dado pela pessoa fica com o dela; a rodada seguinte não aplica de novo; o ambíguo e o nada não
+mudam nada; a anotação nunca é tocada.
 
 ### Decidido
-- Um lote por rodada, não um por transação: o Histórico não enche, e desfazer a rodada desfaz tudo o que ela anotou.
-- O nome não é gravado pelo trabalhador: ele vira o nome só quando a pessoa usa o botão e decide a transação.
-- A anotação do usuário nunca é trocada nem completada.
+- Só o que foi comprado, sem a loja: a loja já está no favorecido.
+- Um lote por rodada, não um por transação: o Histórico não enche, e desfazer a rodada desfaz todos os nomes dela.
+- O nome dado pela pessoa nunca é trocado.
+- O nome do pedido vale sobre o nome que uma regra dá (a regra nomeia pelo favorecido, ex.: "Mercado Livre"; o pedido
+  diz o que foi comprado). Ele é gravado no `title`, como o nome dado à mão, e por isso aparece no lugar do da regra.
+- Depois de desfeito, o pedido continua marcado como aplicado: o trabalhador não põe o nome de volta.
 
 ### Parar se
-- A anotação tiver limite de tamanho que corte a loja (o formato ficaria sem sentido).
-- O `ChangeRecorder` não aceitar um lote aberto fora de uma requisição (o trabalhador roda na thread dele, fora de uma requisição).
-
-### Desenho
-Revisão (`/revisao`), 1280×800 e 390×844, com uma pendente que tem pedido (a linha "Pedido no email" e o botão), o
-mesmo depois do "Usar", e uma pendente sem pedido.
+- O `ChangeRecorder` não aceitar um lote aberto fora de uma requisição (o trabalhador roda na thread dele).
+- O `title` não nulo não distinguir o nome dado pela pessoa de um nome dado por regra (se a regra também grava
+  `title`, a regra "nunca trocar o nome da pessoa" precisa de outro critério).
 
 ### Pronto quando
-- `cd back && mvn install` verde, com o contrato regenerado.
+- `cd back && mvn install` verde.
 - `node tools/verificar.mjs` verde.
-- Prints do `comprovar-pr` da Revisão nos estados do Desenho, e do Histórico com o lote "Pedidos do email".
+- Prints do `comprovar-pr` da Revisão e de Transações da demonstração, com transações nomeadas pelo email, e do
+  Histórico com o lote "Pedidos do email".
 
 ### Handoff
 
@@ -206,7 +204,7 @@ Os recibos do Google Play, os ingressos da Sympla e os do ingresso.com passam a 
 
 ### Onde mexe
 - `classification/infra/order/`: `GooglePlayTranslator` (remetente `googleplay-noreply@google.com`; loja "Google
-  Play", item da linha "Item / Preço" com o nome do vendedor do "Você comprou … de {vendedor}", total do "Total:
+  Play", item da linha "Item / Preço", total do "Total:
   R$ …", aceitando o sufixo `/mês`), `SymplaTranslator` (`sympla@sympla.com.br`; loja "Sympla"; item o evento e o
   ingresso de "Quais são os ingressos?"; total do "Total R$ …"; número do "Número do pedido"), `IngressoTranslator`
   (`ingresso@t.ingresso.com`; loja "Ingresso.com"; item o título e o cinema; total do "Valor total"; número do "Número
@@ -274,7 +272,7 @@ subtotal); o "Atualização de envio" não lê. VTEX: loja "lojaexemplo", item "
 
 ## 5. O fallback geral
 
-**Revisar:** sim — é a heurística que erra mais, e o que ela lê também anota sozinho.
+**Revisar:** sim — é a heurística que erra mais, e o que ela lê também dá nome sozinho.
 
 ### Objetivo
 O email de remetente sem tradutor também vale, se o valor aparece perto de um rótulo de total. A cobertura conta os
@@ -285,7 +283,8 @@ achados pelo fallback à parte.
   brasileira, aparece no mesmo bloco de texto ou no seguinte a um rótulo de `total`, `valor total`, `total pago`,
   `você pagou`, `pagamento` ou `valor` (sem diferença de caixa e acento); loja: o nome de exibição do remetente ou,
   sem ele, o domínio sem `noreply`, `no-reply`, `naoresponda`, `nao-responder` e subdomínios técnicos (`t.`, `mail.`,
-  `email.`); itens: o assunto, sem prefixos como "Seu pedido", "Pedido #…", "confirmado". Javadoc com `Heurística: …
+  `email.`); itens: o assunto, sem prefixos e sufixos como "Seu pedido", "Pedido #…", "foi confirmado"; se não sobrar nada, o
+  item é a loja. Javadoc com `Heurística: …
   (docs/heuristicas.md)`.
 - O leitor chama o fallback só para remetente sem tradutor e fora de `ignorar`.
 - A cobertura ganha a contagem `GENERIC` (o tradutor `generic`).
@@ -296,9 +295,10 @@ achados pelo fallback à parte.
 Não mexe: os tradutores (eles têm prioridade); o casamento.
 
 ### Comportamentos
-O genérico lê `generico.eml` com a loja do remetente e o assunto limpo como item; não lê `generico-sem-total.eml`; não
+O genérico lê `generico.eml` com a loja "Papelaria Exemplo" (o assunto "Seu pedido #5521 foi confirmado" limpo não
+deixa nada, então o item é a loja); não lê `generico-sem-total.eml`; não
 é chamado para remetente com tradutor nem para o de `ignorar`. Fluxo: o gasto do `generico.eml` fica "achou" com o
-tradutor `generic`, e a anotação entra.
+tradutor `generic`, e o nome "Papelaria Exemplo" entra.
 
 ### Decidido
 - Sem LLM e sem schema.org (ADR-0042).

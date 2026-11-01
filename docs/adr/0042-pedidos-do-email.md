@@ -32,7 +32,7 @@ conector, só leitura):
 ## Decisão
 
 ### 1. O email é fonte de decisão, e mora em `classification`
-O email nunca cria nem muda lançamento (fato, ADR-0014): ele dá a **anotação** e o **nome** da transação. Como a
+O email nunca cria nem muda lançamento (fato, ADR-0014): ele dá o **nome** da transação: o que foi comprado. Como a
 consulta de CNPJ (ADR-0041, item 1), o código fica em `classification`: o resultado vira decisão, e quem decide já está
 lá. Nenhuma regra do ArchUnit muda.
 
@@ -96,12 +96,16 @@ A busca é **fato externo** (como a resposta do CNPJ): não passa por lote nem s
 leva o resultado junto.
 
 ### 6. O que muda para quem usa
-- **A anotação entra sozinha**: no "achou", o caso de uso grava na transação a anotação com os itens (e a loja), num
-  lote com a causa nova **"Pedidos do email"**, desfazível como qualquer decisão. Só se a transação ainda não tem
-  anotação: a do usuário nunca é trocada.
-- **O nome é sugestão**: a Revisão mostra "Pedido no email: {loja}" ao lado da transação, com um botão que usa o nome
-  (a edição de hoje, no lote dela). Nada grava o nome sozinho.
-- **A cobertura**: o job loga um resumo por rodada, e `GET /api/orders/coverage` devolve, num período, os buscados, os
+- **O nome entra sozinho**: no "achou", o caso de uso grava o **nome da transação** (o `title`) com **o que foi
+  comprado**: o item ("Fone de ouvido com fio", "Festival Exemplo 2026", "Exemplo Plus"); com mais de um, o primeiro
+  e "e mais N". A loja não entra no nome (ela já está no favorecido). O lote leva a causa nova **"Pedidos do email"**
+  e se desfaz como qualquer decisão. Só se a transação ainda não tem nome dado pela pessoa: o dela nunca é trocado.
+  Nada vai para a anotação.
+- **A categoria segue o fluxo de hoje**: a sincronização traz o fato, a classificação (regras, palpites) age no lote
+  dela, e só depois do commit o evento acorda a busca, que só dá o nome. O pedido não sugere categoria nem cria
+  regra.
+- **Nenhuma tela nova**: o nome aparece onde o nome da transação já aparece (Revisão, Transações, Mês).
+- **A cobertura**: o trabalhador loga um resumo por rodada, e `GET /api/orders/coverage` devolve, num período, os buscados, os
   achados por tradutor e pelo fallback, os ambíguos e a lista dos sem email. Sem tela.
 
 ### 7. Layouts que se acumulam

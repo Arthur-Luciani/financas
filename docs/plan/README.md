@@ -23,7 +23,7 @@ sessões: [prompt-de-sessao.md](prompt-de-sessao.md).
 | Favorecidos que pedem uma regra, na revisão e em O que o Cofre aprendeu (ADR-0039) | [#291](https://github.com/Arthur-Luciani/financas/issues/291) | [pede-regra.md](pede-regra.md) |
 | A regra nasce no diálogo: a revisão grava só esta, sem o Lembrar (ADR-0033) | [#376](https://github.com/Arthur-Luciani/financas/issues/376) | [regra-no-dialogo.md](regra-no-dialogo.md) |
 | Consulta de CNPJ do favorecido: nome, palpite pelo ramo e filiais (ADR-0041) | [#95](https://github.com/Arthur-Luciani/financas/issues/95) | [consulta-cnpj.md](consulta-cnpj.md) |
-| Pedidos do email anotam os gastos: busca pelo valor, tradutores e layouts (ADR-0042) | [#404](https://github.com/Arthur-Luciani/financas/issues/404) | [pedidos-do-email.md](pedidos-do-email.md) |
+| Pedidos do email dão nome aos gastos: busca pelo valor, tradutores e layouts (ADR-0042) | [#404](https://github.com/Arthur-Luciani/financas/issues/404) | [pedidos-do-email.md](pedidos-do-email.md) |
 
 Os planos em pastas são do processo anterior (uma pasta por plano, uma fase por arquivo, com cabeçalhos
 YAML) e ficam como registro; todos estão encerrados. Os de arquivo único seguem o
