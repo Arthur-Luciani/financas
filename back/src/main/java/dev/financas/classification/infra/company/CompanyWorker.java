@@ -120,7 +120,7 @@ public class CompanyWorker implements BatchRecorded {
 	@PreDestroy
 	void close() {
 		if (ownExecutor != null) {
-			ownExecutor.shutdownNow();
+			ownExecutor.shutdown();
 		}
 	}
 }
