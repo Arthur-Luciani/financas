@@ -76,6 +76,18 @@ o de hoje.
 
 ### Handoff
 
+- **Feito:** `PayeeIdentifier.companyBase()` (8 primeiros dígitos, só CNPJ completo e sem máscara); `ListPayeesUseCase` sugere juntar
+  por CNPJ base com `MergeSuggestion.Reason` (`TRUNCATED_NAME`, `SAME_COMPANY`; os dois motivos valem `SAME_COMPANY`);
+  contrato e `schema.d.ts` regenerados; texto "mesma empresa pelo CNPJ" em O que o Cofre aprendeu; linha em
+  `docs/heuristicas.md`; na demonstração, o segundo restaurante (`RESTAURANT_2`) virou filial 2 do primeiro
+  (`DemoDocuments.cnpj(key, branch)`).
+- **Pendente:** nada desta etapa.
+- **Decisões:** a sugestão só liga favorecidos cadastrados (o rascunho `key:` não tem documento). `docs/dominio.md` não
+  descreve a sugestão de juntar, então não mudou.
+- **Pegadinhas:** o banco-modelo do `FlowTest` é compartilhado na classe: nome de conta repetido dá 409. Comentário
+  Javadoc em método de classe local reprova o Error Prone (`NotJavadoc`).
+- **Pendências descobertas:** nenhuma.
+
 ## 2. A consulta em segundo plano
 
 **Revisar:** não — o usuário pediu para seguir direto; o teste de conexão de verdade (no Actions) é o portão da API.
@@ -162,6 +174,22 @@ tradutor de produção e afirma que achou, com razão social e CNAE de 7 dígito
 
 ### Handoff
 
+- **Feito:** `domain/company` (`Company`, `CompanyEntry`), `application/company` (port `CompanyRegistry` com `Lookup`
+  achou/não existe/indisponível, `CompanyEntryRepository`, `ConsultCompaniesUseCase` com `MAX_PER_ROUND = 30`),
+  `infra/company` (`BrasilApiClient`, `BrasilApiTranslator`, `JdbcCompanyEntryRepository`, `CompanyScheduler`); migração
+  `V12__consulta_de_cnpj.sql` (tabela `company`); `cofre.cnpj.*` no `cofre.yml`; demonstração com `DemoCompanyRegistry`
+  (perfil `demo`, sem a BrasilAPI) e `DemoLife.Registry.companies()` (os dois restaurantes e a entrega na classe 56112);
+  o teste `@Tag("externo")` e o workflow `brasilapi.yml`; o `pom.xml` exclui o grupo pela propriedade
+  `teste.grupos.excluidos`; docs (`dominio.md`, `operacao.md`, `CLAUDE.md`).
+- **Pendente:** o workflow `brasilapi.yml` só roda no PR (a nuvem não alcança a API): é o portão da conexão de verdade → resolvida (verde no PR da etapa, `Pronto quando`).
+- **Decisões:** o cliente tem `@Profile("!demo")` e o registro fictício `@Profile("demo")`, em vez de um `@Primary`; a
+  demonstração roda o agendador (5 s após a subida, pausa zero) contra o registro fictício. O log só sai em rodada que
+  consultou algo. O desfazer não toca `company` porque ela não passa por lote (o teste de fluxo confere a tabela).
+- **Decisão extra:** o 400 da BrasilAPI (CNPJ malformado ou de dígito errado) é permanente e conta como "não existe", senão um CNPJ ruim travaria a fila para sempre → resolvida aqui. O agendador do Spring ganhou pool de 2 fios (`spring.task.scheduling.pool.size`) → resolvida aqui.
+- **Pegadinhas:** `HealthFlowTest` lista as tabelas e migrações (agora com `company` e V12). Javadoc de `record` aninhado
+  precisa de linha-resumo (Error Prone `MissingSummary`). O `DisplayNames` escreve "Ltda", não "LTDA".
+- **Pendências descobertas:** nenhuma.
+
 ## 3. O nome do CNPJ
 
 **Revisar:** não — o usuário vê nos prints do PR final.
@@ -213,6 +241,24 @@ só com `fromRegistry`.
 - `node tools/verificar.mjs` verde.
 
 ### Handoff
+
+- **Feito:** `CompanyNames` (`application/company`, só leitura da resposta guardada: `load()` e `Names.of(Payee)`); `registryName`
+  (nulável) no `ReviewItem` da revisão e no `PayeeEntry` de `GET /api/payees`; `StandardizePayeeNamesUseCase` propõe o nome do CNPJ
+  (`Proposal.fromRegistry`) para quem não tem apelido, quando ele difere do nome mostrado e cabe em `MAX_NICKNAME_LENGTH`; senão a
+  regra das maiúsculas de hoje. Contrato e `schema.d.ts` regenerados. Front: "No CNPJ: …" sob o nome na revisão (`registryOf`),
+  linha "No CNPJ" em "Como aparece no banco" de O que o Cofre aprendeu e "(do CNPJ)" na prévia do Padronizar. `docs/dominio.md`.
+  `CompanyNameFlowTest` e specs novos.
+- **Pendente:** nada. O print da revisão pedia um favorecido cadastrado com CNPJ na fila: a demonstração agora cadastra a Cafeteria Grão Dourado (sem categoria nem regra, com CNPJ no cadastro de empresas fictício) → resolvida aqui (opção A da #95; a jornada da cafeteria passou a esperar a condição "é o cadastrado").
+- **Também mudou (sem estar em "Onde mexe"):** `docs/plan/processo.md`, item 8, ganhou a regra "A demonstração é do desenvolvimento" (a etapa muda o cadastro da demo sem pedir licença), pedida pelo usuário na #95 → resolvida aqui; `DemoEnvironment` põe `cofre.cnpj.interval=PT10S` para a consulta fictícia rodar logo na demo → resolvida aqui. As skills `.claude/skills/{etapa,comprovar-pr,preparar}` não receberam a regra (edição negada na sessão) → decisão do usuário, comentário na #95.
+- **Decisões:** a faixa do Padronizar só troca o texto quando alguma proposta vem do CNPJ (o texto de hoje fica, e o teste dele
+  também). O nome do CNPJ igual ao mostrado não vira proposta com `fromRegistry`: cai na regra das maiúsculas, que se aplica ou não.
+  A linha "No CNPJ" da revisão some se o nome é igual ao favorecido ou ao título mostrado.
+- **Pegadinhas:** `PayeeEntry` ganhou campo obrigatório no tipo do front: os fixtures de `learned.spec.ts`, `learned-page.spec.ts` e
+  `review-page.spec.ts` precisam de `registryName: null`. O Angular colapsa o espaço antes de um `@if` inline (por isso `&nbsp;`
+  no "(do CNPJ)" e o texto da faixa montado em `standardizeText`). Criar favorecido de nome em maiúsculas já grava o apelido
+  padronizado: os testes que querem "sem apelido" limpam o apelido antes.
+- **Pendências descobertas:** `UndoPropertyTest` (`undoingAfterTheSourceRevisedTheFactsTakesBackOnlyTheDecisions`) falhou duas vezes
+  seguidas no `mvn install` com um `UndoConflict` de Sincronização e passou depois de apagar o `.jqwik-database`, e na entrega sem esta etapa → #389.
 
 ## 4. O palpite pelo ramo
 
@@ -273,3 +319,9 @@ mesmo ramo ({nomes}) estão em {categoria}.", com a mesma montagem de nomes do n
 - `node tools/verificar.mjs` verde.
 
 ### Handoff
+
+- **Feito:** `Basis.ACTIVITY` no `CategoryGuesses`: `of(classifier, transações, classByCnpj)` (a sobrecarga de dois argumentos segue, com mapa vazio); cada grupo guarda a classe do CNAE do seu favorecido (pelo identificador `DOCUMENT` completo) e `forTransaction` põe o ramo entre o favorecido e o nome parecido, com a votação e o desempate repartidos num `tally` comum. `CompanyNames.activityClasses()` monta o mapa a partir do cache e o `ReviewUseCase` o passa. Front: `guess.ts` ("do mesmo ramo"). Docs: `dominio.md` e `heuristicas.md`. Testes: `CategoryGuessesTest` (6 novos), `CompanyNameFlowTest` (o fluxo mora ali, com os registros do cache, em vez do `ReviewFlowTest`), `guess.spec.ts`. A jornada `revisar.e2e.mjs` não mudou: a demonstração mostra o palpite (prints no PR).
+- **Pendente:** nada. O contrato não mudou (o `basis` sai como texto, não como enum, no `openapi.json`) → resolvida aqui.
+- **Decisões:** o mapa chega ao domínio como argumento (o domínio não conhece a `application`). A pendente sem favorecido cadastrado não tem ramo (a classe vem do identificador do cadastro, não do documento solto da transação).
+- **Pegadinhas:** os testes de fluxo da classe compartilham o banco: documentos de CNPJ repetidos entre testes resolvem para o mesmo favorecido.
+- **Pendências descobertas:** nenhuma.

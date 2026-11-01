@@ -84,6 +84,14 @@ export class LearnedPage {
   protected readonly loading = signal(true);
   /** os apelidos que o "Padronizar nomes" gravaria (a prévia) */
   protected readonly proposals = signal<StandardizeProposal[]>([]);
+  /** A faixa do Padronizar: quem vem do CNPJ muda o que ela promete (ADR-0041). */
+  protected readonly standardizeText = computed(() => {
+    const n = this.proposals().length;
+    if (this.proposals().some((p) => p.fromRegistry)) {
+      return `${n} ${n === 1 ? 'favorecido tem' : 'favorecidos têm'} um nome que posso escrever direito: o do CNPJ ou, em maiúsculas como o banco manda, o nome escrito direito. Dou a cada um como apelido; quem já tem apelido não muda.`;
+    }
+    return `${n} ${n === 1 ? 'favorecido está' : 'favorecidos estão'} com o nome em maiúsculas, como o banco manda. Posso dar a cada um o nome escrito direito (um apelido); quem já tem apelido não muda.`;
+  });
   protected readonly previewOpen = signal(false);
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);

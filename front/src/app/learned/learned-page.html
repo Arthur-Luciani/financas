@@ -12,16 +12,16 @@
   @if (proposals().length > 0) {
   <div class="card standardize">
     <div class="standardize-head">
-      <span>
-        {{ proposals().length }} {{ proposals().length === 1 ? 'favorecido está' : 'favorecidos estão' }} com o nome em maiúsculas, como o
-        banco manda. Posso dar a cada um o nome escrito direito (um apelido); quem já tem apelido não muda.
-      </span>
+      <span> {{ standardizeText() }} </span>
       <button class="btn btn-small" (click)="previewOpen.set(!previewOpen())">{{ previewOpen() ? 'Fechar' : 'Ver como ficaria' }}</button>
     </div>
     @if (previewOpen()) {
     <ul class="standardize-list" animate.enter="anim-expand">
       @for (p of proposals(); track p.payeeId) {
-      <li><span class="from">{{ p.from }}</span> <span aria-hidden="true">→</span> <b>{{ p.to }}</b></li>
+      <li>
+        <span class="from">{{ p.from }}</span> <span aria-hidden="true">→</span> <b>{{ p.to }}</b> @if (p.fromRegistry) {
+        <span class="hint">&nbsp;(do CNPJ)</span> }
+      </li>
       }
     </ul>
     <div class="standardize-actions">
@@ -122,7 +122,12 @@
 
     <div class="aliases">
       <div class="section-title">Como aparece no banco</div>
-      @for (i of e.identifiers; track i.kind + i.value) {
+      @if (e.registryName && e.registryName !== e.name) {
+      <div class="alias registry-name">
+        <span class="hint">No CNPJ</span>
+        <span class="alias-value">{{ e.registryName }}</span>
+      </div>
+      } @for (i of e.identifiers; track i.kind + i.value) {
       <div class="alias">
         <span class="hint">{{ identifierLabel(i) }}</span>
         <span class="alias-value">{{ i.value }}</span>
@@ -132,7 +137,10 @@
       </div>
       } @for (s of e.mergeSuggestions; track s.payeeId ?? s.name) {
       <div class="alias alert alert-warn">
-        <span>Parece o mesmo que <strong>{{ s.name }}</strong> (nome cortado pelo banco).</span>
+        <span
+          >Parece o mesmo que <strong>{{ s.name }}</strong> @if (s.reason === 'SAME_COMPANY') { (mesma empresa pelo CNPJ). } @else { (nome
+          cortado pelo banco). }</span
+        >
         <button class="link-btn" [disabled]="busy()" (click)="merge(e, s)">Juntar</button>
       </div>
       } @if (e.ruleHint; as hint) {

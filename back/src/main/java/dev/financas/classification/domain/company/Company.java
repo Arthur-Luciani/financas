@@ -1,0 +1,51 @@
+package dev.financas.classification.domain.company;
+
+import java.util.Objects;
+import java.util.regex.Pattern;
+
+import dev.financas.classification.domain.payee.DisplayNames;
+
+/**
+ * O que o cadastro público de empresas diz de um CNPJ (ADR-0041): nome fantasia, razão social e o CNAE principal.
+ * É fato externo, não decisão do usuário. Fantasia em branco conta como sem.
+ *
+ * @param cnpj      14 dígitos
+ * @param tradeName o nome fantasia, ou nulo
+ * @param legalName a razão social
+ * @param cnae      o CNAE principal, 7 dígitos, ou nulo
+ */
+public record Company(String cnpj, String tradeName, String legalName, String cnae) {
+
+	private static final Pattern CNPJ = Pattern.compile("\\d{14}");
+
+	private static final Pattern CNAE = Pattern.compile("\\d{7}");
+
+	/** Os dígitos da classe do CNAE (subclasse sem os dois últimos). */
+	private static final int CLASS_LENGTH = 5;
+
+	public Company {
+		Objects.requireNonNull(cnpj, "cnpj must not be null");
+		if (!CNPJ.matcher(cnpj).matches()) {
+			throw new IllegalArgumentException("CNPJ precisa de 14 dígitos");
+		}
+		if (legalName == null || legalName.isBlank()) {
+			throw new IllegalArgumentException("A empresa precisa de razão social");
+		}
+		if (tradeName != null && tradeName.isBlank()) {
+			tradeName = null;
+		}
+		if (cnae != null && !CNAE.matcher(cnae).matches()) {
+			throw new IllegalArgumentException("CNAE precisa de 7 dígitos");
+		}
+	}
+
+	/** O nome para mostrar: a fantasia, senão a razão social, escrito pelo {@link DisplayNames}. */
+	public String displayName() {
+		return DisplayNames.of((tradeName != null ? tradeName : legalName).strip());
+	}
+
+	/** A classe do CNAE principal (5 primeiros dígitos); vazia sem CNAE. */
+	public String cnaeClass() {
+		return cnae == null ? "" : cnae.substring(0, CLASS_LENGTH);
+	}
+}

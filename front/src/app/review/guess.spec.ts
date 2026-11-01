@@ -31,4 +31,20 @@ describe('o motivo do palpite (#262)', () => {
       'Outros 4 favorecidos de nome parecido (Farmácia A, Farmácia B e mais 2) estão em Saúde.',
     );
   });
+
+  it('pelo mesmo ramo: um ou mais favorecidos', () => {
+    const activity = (count: number, examples: string[]): ReviewGuess => ({
+      accountId: 1,
+      basis: 'ACTIVITY',
+      count,
+      total: count,
+      examples,
+    });
+    expect(guessReason(activity(1, ['Lanchonete Um']), 'Café Novo', 'Alimentação')).toBe(
+      'Outro favorecido do mesmo ramo (Lanchonete Um) está em Alimentação.',
+    );
+    expect(guessReason(activity(3, ['Bar Dois', 'Lanche Um']), 'Café Novo', 'Alimentação')).toBe(
+      'Outros 3 favorecidos do mesmo ramo (Bar Dois, Lanche Um e mais 1) estão em Alimentação.',
+    );
+  });
 });

@@ -505,3 +505,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.registry-name {
+  margin-bottom: 4px;
+}

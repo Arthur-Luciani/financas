@@ -1,0 +1,60 @@
+package dev.financas.classification.infra.company;
+
+import java.time.Instant;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+import dev.financas.classification.application.company.CompanyEntryRepository;
+import dev.financas.classification.domain.company.Company;
+import dev.financas.classification.domain.company.CompanyEntry;
+
+/** As consultas de CNPJ guardadas na tabela {@code company}. */
+@Repository
+public class JdbcCompanyEntryRepository implements CompanyEntryRepository {
+
+	private final JdbcClient jdbc;
+
+	public JdbcCompanyEntryRepository(JdbcClient jdbc) {
+		this.jdbc = jdbc;
+	}
+
+	@Override
+	public Set<String> consulted() {
+		return new HashSet<>(jdbc.sql("SELECT cnpj FROM company").query(String.class).list());
+	}
+
+	@Override
+	public List<CompanyEntry> findAll() {
+		return jdbc.sql("SELECT cnpj, found, trade_name, legal_name, cnae, consulted_at FROM company ORDER BY cnpj")
+			.query((rs, i) -> {
+				String cnpj = rs.getString("cnpj");
+				Instant at = Instant.parse(rs.getString("consulted_at"));
+				if (rs.getInt("found") == 0) {
+					return CompanyEntry.notFound(cnpj, at);
+				}
+				return CompanyEntry.found(new Company(cnpj, rs.getString("trade_name"), rs.getString("legal_name"),
+						rs.getString("cnae")), at);
+			})
+			.list();
+	}
+
+	@Override
+	public void save(CompanyEntry entry) {
+		Company company = entry.company();
+		jdbc.sql("""
+				INSERT INTO company (cnpj, found, trade_name, legal_name, cnae, consulted_at)
+				VALUES (:cnpj, :found, :trade, :legal, :cnae, :at)
+				ON CONFLICT (cnpj) DO NOTHING""")
+			.param("cnpj", entry.cnpj())
+			.param("found", company == null ? 0 : 1)
+			.param("trade", company == null ? null : company.tradeName())
+			.param("legal", company == null ? null : company.legalName())
+			.param("cnae", company == null ? null : company.cnae())
+			.param("at", entry.consultedAt().toString())
+			.update();
+	}
+}

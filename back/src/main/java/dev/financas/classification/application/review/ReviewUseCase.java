@@ -10,11 +10,13 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import dev.financas.classification.application.Labels;
 import dev.financas.classification.application.Reclassifier;
+import dev.financas.classification.application.company.CompanyNames;
 import dev.financas.classification.application.correction.CorrectTransactionUseCase;
 import dev.financas.classification.domain.classifier.Classifier;
 import dev.financas.classification.domain.classifier.Resolution;
@@ -52,14 +54,17 @@ public class ReviewUseCase {
 
 	private final ChangeRecorder recorder;
 
+	private final CompanyNames companyNames;
+
 	public ReviewUseCase(TransactionRepository transactions, Reclassifier reclassifier,
 			CorrectTransactionUseCase correct, ReviewMarkRepository marks,
-			ChangeRecorder recorder) {
+			ChangeRecorder recorder, CompanyNames companyNames) {
 		this.transactions = transactions;
 		this.reclassifier = reclassifier;
 		this.correct = correct;
 		this.marks = marks;
 		this.recorder = recorder;
+		this.companyNames = companyNames;
 	}
 
 	/**
@@ -69,9 +74,10 @@ public class ReviewUseCase {
 	 * @param payee         o favorecido: o cadastrado ou, sem cadastro, o nome informado como o Cofre o
 	 *                      mostra; nulo sem contraparte
 	 * @param guesses       o palpite e as alternativas, com o motivo; vazio sem base
+	 * @param registryName  o nome do CNPJ do favorecido no cadastro de empresas (ADR-0041); nulo sem resposta guardada
 	 */
 	public record Item(Transaction transaction, Resolution resolution, boolean statusPending,
-			String payee, List<CategoryGuesses.Guess> guesses) {
+			String payee, List<CategoryGuesses.Guess> guesses, @Nullable String registryName) {
 	}
 
 	/**
@@ -149,13 +155,19 @@ public class ReviewUseCase {
 			.toList();
 		Map<Long, Resolution> resolutions = reclassifier.resolutionsOf(pending);
 		Classifier classifier = reclassifier.classifier();
-		CategoryGuesses guesses = CategoryGuesses.of(classifier, pending.isEmpty() ? List.of() : all);
+		CategoryGuesses guesses = CategoryGuesses.of(classifier, pending.isEmpty() ? List.of() : all,
+				pending.isEmpty() ? Map.of() : companyNames.activityClasses());
+		CompanyNames.Names names = companyNames.load();
 		return pending.stream().map(tx -> {
 			Resolution resolution = resolutions.get(tx.id());
 			String payee = payeeName(tx, resolution, remembersByDefault(tx));
 			return new Item(tx, resolution, tx.facts().stream().anyMatch(fact -> fact.status() == EntryStatus.PENDING),
-					payee, guesses.forTransaction(tx));
+					payee, guesses.forTransaction(tx), registryNameOf(resolution, classifier, names));
 		}).toList();
+	}
+
+	private static String registryNameOf(Resolution resolution, Classifier classifier, CompanyNames.Names names) {
+		return classifier.payees().byId(resolution.payeeId()).flatMap(names::of).orElse(null);
 	}
 
 	/**
