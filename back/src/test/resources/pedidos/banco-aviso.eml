@@ -1,0 +1,16 @@
+From: Banco Exemplo <alertas@banco.example.com.br>
+To: fulano@example.com
+Subject: Compra aprovada no seu cartão
+Date: Wed, 30 Sep 2026 11:02:30 -0300
+Message-ID: <aviso-0001@banco.example>
+MIME-Version: 1.0
+Content-Type: text/html; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+<!-- Aviso de compra do próprio banco: o remetente fica em "ignorar" e nunca vale. Fictício. -->
+<html><body>
+<p>Olá, Fulano.</p>
+<p>Uma compra foi aprovada no seu cartão final 0000.</p>
+<p>Valor total: R$ 42,90</p>
+<p>Estabelecimento: MERCADOLIVRE*LOJAEXEMPLO</p>
+</body></html>

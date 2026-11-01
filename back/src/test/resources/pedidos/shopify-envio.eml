@@ -1,0 +1,19 @@
+From: Loja Exemplo <store+00000000000@t.shopifyemail.com>
+To: fulano@example.com
+Subject: =?UTF-8?Q?Atualiza=C3=A7=C3=A3o_de_envio_do_pedido_12345?=
+Date: Mon, 03 Aug 2026 10:00:00 -0300
+Message-ID: <shopify-envio-0001@shopify.example>
+MIME-Version: 1.0
+Content-Type: text/html; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+<!-- Reconstruído do aviso de envio de uma loja Shopify (não é recibo). Fictício. -->
+<html><body>
+<table class="body"><tr><td>
+  <table class="header"><tr><td class="shop-name__cell"><h1 class="shop-name__text">Loja Exemplo</h1></td>
+    <td class="order-number__cell"><span class="order-number__text">Pedido 12345</span></td></tr></table>
+  <h2>Seu pedido está a caminho</h2>
+  <p>Código de rastreio: AA000000000BR</p>
+  <p class="order-list__item-title">Camiseta Exemplo&nbsp;×&nbsp;1</p>
+</td></tr></table>
+</body></html>

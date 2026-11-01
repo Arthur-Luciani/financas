@@ -1,0 +1,35 @@
+From: Mercado Livre <no-reply@mercadolivre.com.br>
+To: fulano@example.com
+Subject: =?UTF-8?Q?Voc=C3=AA_comprou_Fone_de_ouvido_com_fio?=
+Date: Wed, 30 Sep 2026 11:01:59 -0300
+Message-ID: <ml-compra-0001@mercadolivre.example>
+MIME-Version: 1.0
+Content-Type: text/html; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+<!-- Reconstruído do recibo real "Você comprou" (layout de 2026-09), com dados fictícios. -->
+<html><body>
+<table class="container" width="600"><tr><td>
+  <div class="preheader">Resumo da sua compra</div>
+  <table class="header"><tr><td><a href="http://www.mercadolivre.com.br"><img src="https://http2.mlstatic.com/logo.png" alt="Mercado Livre"></a></td><td class="code">CA00000000000000</td></tr></table>
+  <table class="hero"><tr><td>
+    <img class="item-picture" src="https://http2.mlstatic.com/item.jpg" alt="">
+    <p class="title">Você comprou Fone de ouvido com fio</p>
+    <p class="shipping">Chegará entre 2 e 3 de outubro</p>
+  </td></tr></table>
+  <table class="section"><tr><td><h2>Resumo da sua compra</h2></td></tr></table>
+  <table class="section seller"><tr><td>
+    <p class="label">Você comprou de Loja Exemplo</p>
+    <p class="detail">CNPJ 12345678000190</p>
+  </td></tr></table>
+  <table class="section shipping"><tr><td>
+    <p class="label">Envio no meu endereço</p>
+    <p class="detail">Rua Exemplo 100 - Cidade Exemplo, Santa Catarina - CEP 00000000 Fulano de Tal - 00000000000</p>
+  </td></tr></table>
+  <table class="section payment"><tr><td>
+    <p class="label">Você pagou <span class="price">R$<span class="int">42</span><sup class="cents">90</sup></span> com Pix</p>
+  </td></tr></table>
+  <table class="cta"><tr><td><a href="https://myaccount.mercadolivre.com.br/my_purchases/2000000000000001/status">Ver em minhas compras</a></td></tr></table>
+  <p class="footer">Enviamos este e-mail porque o endereço fulano@example.com está vinculado a uma conta do Mercado Livre.</p>
+</td></tr></table>
+</body></html>
