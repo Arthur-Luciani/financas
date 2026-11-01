@@ -250,17 +250,11 @@
   padding: 7px 8px;
   border-top: 0;
   border-bottom: 1px solid var(--line);
-  border-left: 2px solid transparent;
   font-size: 13px;
 }
 
 .row:last-child {
   border-bottom: 0;
-}
-
-.list-row.active {
-  border-left-color: var(--accent);
-  background: var(--accent-soft);
 }
 
 .row-desc {

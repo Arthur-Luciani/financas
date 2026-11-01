@@ -254,7 +254,10 @@
   .editor {
     padding-left: 10px;
   }
+}
 
+/* a prévia se ajusta à largura do editor (no painel do favorecido ele é estreito) */
+@container (max-width: 640px) {
   .pv-row {
     grid-template-columns: 48px minmax(0, 1fr) auto;
   }

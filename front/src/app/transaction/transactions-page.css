@@ -91,9 +91,3 @@ app-column-head {
   padding: 2px 6px;
   cursor: pointer;
 }
-
-/* a linha aberta no painel */
-.row.active {
-  background: var(--accent-soft);
-  box-shadow: inset 3px 0 0 var(--accent);
-}

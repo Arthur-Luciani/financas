@@ -135,8 +135,10 @@ describe('O que o Cofre aprendeu', () => {
     el = harness.routeNativeElement!;
   }
 
-  const items = () => [...el.querySelectorAll<HTMLElement>('.page > .card > .list-item')];
-  const item = (text: string) => items().find((i) => i.querySelector('.row')!.textContent!.includes(text))!;
+  /** as linhas da lista; o favorecido aberto fica no painel lateral (`panel()`) */
+  const items = () => [...el.querySelectorAll<HTMLElement>('.page > .card > .row')];
+  const item = (text: string) => items().find((i) => i.textContent!.includes(text))!;
+  const panel = () => el.querySelector<HTMLElement>('app-side-panel.payee-panel')!;
   const button = (scope: HTMLElement, text: string) =>
     [...scope.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent!.trim().startsWith(text))!;
 
@@ -146,8 +148,8 @@ describe('O que o Cofre aprendeu', () => {
   }
 
   function toggle(text: string): HTMLElement {
-    click(item(text).querySelector<HTMLButtonElement>('.row')!);
-    return item(text);
+    click(item(text));
+    return panel();
   }
 
   beforeEach(async () => {
@@ -200,7 +202,7 @@ describe('O que o Cofre aprendeu', () => {
     await harness.fixture.whenStable();
     harness.detectChanges();
 
-    const editor = item('Feira').querySelector('.editor')!;
+    const editor = panel().querySelector('.editor')!;
     expect(editor).not.toBeNull();
     const values = [...editor.querySelectorAll<HTMLInputElement>('input')].map((i) => i.value);
     expect(values).toContain('18,50');
@@ -287,7 +289,7 @@ describe('O que o Cofre aprendeu', () => {
 
   it('as regras sem favorecido ficam em "Regras gerais", no topo', async () => {
     await open();
-    expect(items()[0].querySelector('.row')!.textContent).toContain('Regras gerais');
+    expect(items()[0].textContent).toContain('Regras gerais');
     expect(items()[0].textContent).toContain('2 regras');
 
     const general = toggle('Regras gerais');
@@ -318,8 +320,8 @@ describe('O que o Cofre aprendeu', () => {
 
   it('chegando com ?favorecido=, abre o favorecido', async () => {
     await open('/aprendido?favorecido=8');
-    expect(item('Primor').classList).toContain('open');
-    expect(item('Primor').textContent).toContain('Favorecido é Primor');
+    expect(item('Primor').classList).toContain('active');
+    expect(panel().textContent).toContain('Favorecido é Primor');
   });
 
   describe('com mais de 50 favorecidos', () => {
@@ -350,7 +352,7 @@ describe('O que o Cofre aprendeu', () => {
       await harness.fixture.whenStable();
       harness.detectChanges();
       expect(items().length).toBe(50);
-      expect(item('Loja 061').classList).toContain('open');
+      expect(item('Loja 061').classList).toContain('active');
     });
 
     it('buscar volta para a primeira página', async () => {
@@ -374,6 +376,24 @@ describe('O que o Cofre aprendeu', () => {
     expect(link.textContent).toMatch(/Ver (a transação|as \d+ transações)/);
   });
 
+  it('o favorecido abre no painel lateral: a lista fica, outra linha troca o aberto e o Esc fecha', async () => {
+    await open();
+    const rows = items().length;
+    toggle('Aurora');
+    expect(items().length).toBe(rows);
+    expect(panel().querySelector('h2')!.textContent).toBe('Aurora');
+
+    toggle('Primor');
+    expect(item('Primor').classList).toContain('active');
+    expect(item('Aurora').classList).not.toContain('active');
+    expect(panel().querySelector('h2')!.textContent).toBe('Primor');
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    harness.detectChanges();
+    expect(el.querySelector('app-side-panel')).toBeNull();
+    expect(item('Primor').classList).not.toContain('active');
+  });
+
   it('o link leva a todas as regras, na ordem em que valem', async () => {
     await open();
     const link = el.querySelector<HTMLAnchorElement>('a[href="/aprendido/regras"]')!;
@@ -383,14 +403,14 @@ describe('O que o Cofre aprendeu', () => {
   it('os filtros: Sem regra deixa de fora quem tem', async () => {
     await open();
     click(button(el.querySelector('app-chips')!, 'Sem regra'));
-    const names = items().map((i) => i.querySelector('.row .name')!.textContent);
+    const names = items().map((i) => i.querySelector('.name')!.textContent);
     expect(names).toEqual(['PIX MARKETPLACE']);
   });
 
   it('salva só o nome (sem conta própria no favorecido nem caixinha de "sou eu")', async () => {
     await open();
     const aurora = toggle('Aurora');
-    const name = aurora.querySelector<HTMLInputElement>('.payee-editor input.input')!;
+    const name = aurora.querySelector<HTMLInputElement>('.field input.input')!;
     name.value = 'Aurora Vilanova';
     name.dispatchEvent(new Event('input'));
     expect(aurora.querySelector('input[type=checkbox]')).toBeNull();
@@ -406,7 +426,7 @@ describe('O que o Cofre aprendeu', () => {
   it('o nome sem cadastro é cadastrado antes de salvar', async () => {
     await open();
     const pix = toggle('PIX MARKETPLACE');
-    const name = pix.querySelector<HTMLInputElement>('.payee-editor input.input')!;
+    const name = pix.querySelector<HTMLInputElement>('.field input.input')!;
     name.value = 'Marketplace';
     name.dispatchEvent(new Event('input'));
     harness.detectChanges();
@@ -421,7 +441,7 @@ describe('O que o Cofre aprendeu', () => {
   it('o nome sem cadastro que foi cadastrado mas não salvou continua aberto, com o erro', async () => {
     await open();
     const pix = toggle('PIX MARKETPLACE');
-    const name = pix.querySelector<HTMLInputElement>('.payee-editor input.input')!;
+    const name = pix.querySelector<HTMLInputElement>('.field input.input')!;
     name.value = 'Marketplace';
     name.dispatchEvent(new Event('input'));
     harness.detectChanges();
@@ -437,8 +457,8 @@ describe('O que o Cofre aprendeu', () => {
     answer();
     harness.detectChanges();
 
-    expect(item('PIX MARKETPLACE').classList).toContain('open');
-    expect(item('PIX MARKETPLACE').querySelector('.alert-error')!.textContent).toContain('Não deu');
+    expect(item('PIX MARKETPLACE').classList).toContain('active');
+    expect(panel().querySelector('.alert-error')!.textContent).toContain('Não deu');
   });
 
   it('com uma regra aberta no editor, ligar, desligar e "+ Nova regra" esperam (não descartam a edição)', async () => {
@@ -453,8 +473,9 @@ describe('O que o Cofre aprendeu', () => {
 
   it('diz o motivo da sugestão de juntar', async () => {
     await open();
-    expect(toggle('Primor').textContent).toContain('nome cortado pelo banco');
-    expect(toggle('Primor').textContent).not.toContain('mesma empresa');
+    const primor = toggle('Primor').textContent;
+    expect(primor).toContain('nome cortado pelo banco');
+    expect(primor).not.toContain('mesma empresa');
     const estrela = toggle('Estrela Centro').textContent;
     expect(estrela).toContain('Parece o mesmo que Padaria Estrela (mesma empresa pelo CNPJ).');
     expect(estrela).not.toContain('nome cortado');
@@ -487,7 +508,7 @@ describe('O que o Cofre aprendeu', () => {
     req.flush({ rule: rule(2, 7, { enabled: false }), batchId: 14 });
     answer();
     harness.detectChanges();
-    expect(item('Aurora').classList).toContain('open');
+    expect(item('Aurora').classList).toContain('active');
   });
 
   it('subir uma regra do favorecido a põe antes da anterior dele, na ordem global', async () => {

@@ -78,7 +78,7 @@ jornada('a linha Regra da sidebar abre o diálogo, que lista à parte as já cla
   const pedida = page.waitForRequest((r) => /\/api\/transactions\/\d+\/resolution$/.test(r.url()));
   await page.locator('.list-row').first().click();
   const aberta = Number(new URL((await pedida).url()).pathname.split('/').at(-2));
-  const sidebar = page.locator('aside[aria-label="Corrigir transação"]');
+  const sidebar = page.locator('[aria-label="Corrigir transação"]');
   // a sidebar decide só a transação: não tem "Sempre para", e a regra é uma linha que abre o diálogo
   await sidebar.getByRole('button', { name: /Editar a regra/ }).waitFor();
   assert.equal(await sidebar.getByRole('button', { name: /Sempre para/ }).count(), 0, 'a sidebar não tem o "Sempre para"');

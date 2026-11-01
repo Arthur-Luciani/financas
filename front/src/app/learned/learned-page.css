@@ -50,23 +50,23 @@ app-column-head {
   font-weight: 500;
 }
 
-.editor {
-  padding: 4px 10px 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 22px;
+/* o painel do favorecido (app-side-panel) */
+.badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
-.payee-editor {
+.summary {
   display: flex;
-  flex-direction: column;
-  gap: 16px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 6px;
 }
 
-.fields {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 14px;
+.summary .link-btn {
+  padding: 0;
+  text-decoration: none;
 }
 
 .field {
@@ -84,12 +84,28 @@ app-column-head {
 .alias {
   display: flex;
   align-items: center;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 4px 12px;
   font-size: 13.5px;
+}
+
+.alias-value {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .alias.alert {
   padding: 8px 12px;
+}
+
+/* o pé do painel: o erro e os botões ficam parados enquanto o corpo rola */
+.panel-actions {
+  flex: none;
+  padding: 14px 24px 18px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
 .actions {
@@ -127,6 +143,23 @@ app-column-head {
   padding-left: 0;
 }
 
+/* com o painel aberto a lista encolhe: a coluna de transações sai (o painel mostra a contagem) e o nome ganha espaço */
+.list {
+  container-type: inline-size;
+}
+
+@container (max-width: 720px) {
+  .row,
+  app-column-head {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 170px) 110px;
+  }
+
+  .count-tx,
+  app-column-head ::ng-deep span:nth-child(3) {
+    display: none;
+  }
+}
+
 @media (max-width: 760px) {
   .row {
     grid-template-columns: minmax(0, 1fr) 100px;
@@ -146,10 +179,6 @@ app-column-head {
     flex-wrap: wrap;
     row-gap: 4px;
     white-space: normal;
-  }
-
-  .fields {
-    grid-template-columns: 1fr;
   }
 }
 
@@ -194,4 +223,9 @@ app-column-head {
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
+}
+
+/* no painel, o editor de regra não recua para alinhar com a coluna da lista */
+.payee-panel {
+  --rule-editor-indent: 10px;
 }

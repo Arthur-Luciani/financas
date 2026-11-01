@@ -134,6 +134,24 @@
   </section>
 
   <section>
+    <div class="section-title">Painel lateral · app-side-panel</div>
+    <p class="hint">
+      O detalhe de um item de lista abre aqui, à direita: a lista continua à vista e clicável, a linha aberta fica marcada (.active) e o
+      conteúdo encolhe junto. Com <code>modal</code>, vira diálogo (com véu) e a página de baixo para de rolar.
+    </p>
+    <div>
+      <button class="btn btn-small" (click)="panelOpen.set(!panelOpen())">{{ panelOpen() ? 'Fechar o painel' : 'Abrir o painel' }}</button>
+    </div>
+    @if (panelOpen()) {
+    <app-side-panel label="Exemplo de painel" heading="Primor" (closed)="panelOpen.set(false)">
+      <app-tag panelBadge tone="warn">Juntar?</app-tag>
+      <p class="hint">O corpo rola sozinho; o pé fica parado.</p>
+      <div panelFoot class="demo-foot"><button class="btn btn-small" (click)="panelOpen.set(false)">Fechar</button></div>
+    </app-side-panel>
+    }
+  </section>
+
+  <section>
     <div class="section-title">Carregando · app-skeleton</div>
     <div class="card list"><app-skeleton [rows]="3" /></div>
   </section>
