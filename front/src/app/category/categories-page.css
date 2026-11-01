@@ -98,42 +98,17 @@
 }
 
 /* pop-up da nova categoria */
-.dialog-wrap {
-  z-index: var(--z-dialog);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-}
-
-.dialog {
-  width: 420px;
-  max-width: 100%;
+.new-form {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding: 22px 24px;
-  box-shadow: var(--shadow-dialog);
-}
-
-.dialog h2 {
-  margin: 0;
-  font-family: var(--serif);
-  font-size: 22px;
-  font-weight: 400;
+  gap: 12px;
+  padding: 4px 0 8px;
 }
 
 .field {
   display: flex;
   flex-direction: column;
   gap: 6px;
-}
-
-.dialog-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
 }
 
 .archived-title {
