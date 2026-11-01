@@ -13,6 +13,7 @@ import { Tag, TagTone } from './tag';
 import { Tip } from './tip';
 import { PrivacyToggle } from '../privacy';
 import { Dialog } from './dialog';
+import { Popover } from './popover';
 import { SidePanel } from './side-panel';
 import { Skeleton } from './skeleton';
 
@@ -38,6 +39,7 @@ import { Skeleton } from './skeleton';
     Skeleton,
     SidePanel,
     Dialog,
+    Popover,
   ],
   templateUrl: './components-page.html',
   styleUrl: './components-page.css',
@@ -91,6 +93,7 @@ export class ComponentsPage {
   ];
   protected readonly panelOpen = signal(false);
   protected readonly dialogOpen = signal(false);
+  protected readonly popOpen = signal(false);
   protected readonly chip = signal('all');
 
   protected readonly softOptions: SegmentOption[] = [

@@ -1,5 +1,6 @@
 import { Component, ElementRef, booleanAttribute, computed, input, output, signal, viewChild } from '@angular/core';
 
+import { Popover } from '../shared/ui/popover';
 import type { PayeeOption } from './rule-editor';
 import { normalize } from './rule-form';
 
@@ -27,6 +28,7 @@ let lists = 0;
  */
 @Component({
   selector: 'app-payee-picker',
+  imports: [Popover],
   host: { '[class.touch]': 'touch()' },
   templateUrl: './payee-picker.html',
   styleUrl: './payee-picker.css',
@@ -45,7 +47,7 @@ export class PayeePicker {
 
   private readonly search = viewChild<ElementRef<HTMLInputElement>>('search');
   private readonly field = viewChild<ElementRef<HTMLElement>>('field');
-  private readonly pop = viewChild<ElementRef<HTMLElement>>('pop');
+  private readonly pop = viewChild('pop', { read: ElementRef<HTMLElement> });
   private readonly list = viewChild<ElementRef<HTMLElement>>('list');
 
   protected readonly selected = computed(() => this.options().find((p) => p.id === this.value()));

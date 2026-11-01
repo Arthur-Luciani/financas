@@ -5,6 +5,7 @@ import { Router, RouterLink } from '@angular/router';
 import { CoverageLevel } from '../api/types';
 import { OverviewStore } from '../overview/overview-store';
 import { formatPeriod, formatShortPeriod, shortMonthName } from './format';
+import { Popover } from './ui/popover';
 
 /** Largura de um mês na tira: "Ago/2026" no computador; "Ago" com o ano embaixo no celular. */
 const ITEM = 84;
@@ -34,7 +35,7 @@ const MONTHS_OF_YEAR = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '1
  */
 @Component({
   selector: 'app-month-switcher',
-  imports: [NgTemplateOutlet, RouterLink],
+  imports: [NgTemplateOutlet, RouterLink, Popover],
   host: { '[class.compact]': 'compact()' },
   template: `
     @if (all().length > 1) {
@@ -76,6 +77,7 @@ const MONTHS_OF_YEAR = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '1
           ›
         </button>
         <button
+          #calendar
           class="icon-btn arrow calendar"
           aria-label="Escolher mês"
           title="Escolher mês"
@@ -87,8 +89,13 @@ const MONTHS_OF_YEAR = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '1
         </button>
 
         @if (gridOpen()) {
-          <div class="catcher" role="presentation" (click)="closeGrid()"></div>
-          <div class="grid-pop" role="dialog" aria-label="Escolher mês" animate.enter="anim-drop-in" animate.leave="anim-drop-out">
+          <app-popover
+            class="grid-pop"
+            role="dialog"
+            aria-label="Escolher mês"
+            [anchor]="calendar"
+            (closed)="closeGrid($event === 'escape')"
+          >
             <div class="year-row">
               <button
                 class="icon-btn arrow"
@@ -133,7 +140,7 @@ const MONTHS_OF_YEAR = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '1
                 Último mês · {{ lastLabel() }}
               </button>
             </div>
-          </div>
+          </app-popover>
         }
       </div>
     }
@@ -262,27 +269,14 @@ const MONTHS_OF_YEAR = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '1
       background: transparent;
       border: 1.5px solid var(--warn-dot);
     }
-    /* pega o clique fora da grade, sem escurecer a tela */
-    .catcher {
-      position: fixed;
-      inset: 0;
-      z-index: 20;
-    }
+    /* a caixa é o app-popover; aqui, só onde ela fica: embaixo do calendário, à direita */
     .grid-pop {
-      position: absolute;
       top: calc(100% + 6px);
       right: 0;
-      z-index: 21;
       width: 320px;
       box-sizing: border-box;
-      display: flex;
-      flex-direction: column;
       gap: 10px;
       padding: 12px;
-      background: var(--surface);
-      border: 1px solid var(--line);
-      border-radius: var(--radius);
-      box-shadow: var(--shadow-pop);
     }
     :host(.compact) .grid-pop {
       left: 0;
@@ -492,7 +486,9 @@ export class MonthSwitcher implements OnDestroy {
     this.gridOpen.set(true);
   }
 
-  protected closeGrid(): void {
+  /** Fecha a grade; `refocus`: o foco volta ao calendário (o Esc dentro da grade). */
+  protected closeGrid(refocus = false): void {
+    if (refocus && this.gridOpen()) queueMicrotask(() => this.host.nativeElement.querySelector<HTMLElement>('.calendar')?.focus());
     this.gridOpen.set(false);
   }
 

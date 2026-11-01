@@ -114,6 +114,8 @@
   /* o diálogo (app-dialog) abre por cima do painel lateral (ADR-0038) */
   --z-dialog: 55;
   --z-panel: 45;
+  /* a lista suspensa (app-popover), por cima do conteúdo em volta */
+  --z-popover: 21;
   --z-toast: 60;
 
   /* movimento (a etapa de transicoes usa estes tempos) */

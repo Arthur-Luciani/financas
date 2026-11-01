@@ -136,7 +136,10 @@ describe('app-payee-picker', () => {
     await new Promise((r) => setTimeout(r));
     expect(document.activeElement).toBe(field());
     await open();
-    el.querySelector<HTMLElement>('.veil')!.click();
+    // o clique fora (o app-popover ouve o pointerdown no documento)
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    document.body.dispatchEvent(new Event('pointerup', { bubbles: true }));
+    await new Promise((r) => setTimeout(r));
     await render();
     expect(el.querySelector('.pop')).toBeNull();
   });
@@ -144,7 +147,7 @@ describe('app-payee-picker', () => {
   it('a lista abre dentro do host, logo abaixo do campo; escolher devolve o foco ao botão', async () => {
     await create();
     await open();
-    expect(el.querySelector('.field + .veil + .pop')).not.toBeNull();
+    expect(el.querySelector('.field + app-popover.pop')).not.toBeNull();
     el.querySelector<HTMLElement>('.list .row')!.click();
     await new Promise((r) => setTimeout(r));
     expect(document.activeElement).toBe(field());

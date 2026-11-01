@@ -7,6 +7,7 @@ import { apiMessage } from '../api/errors';
 import { Channel, PayeeEntry, Preview, PreviewChange, RuleDraft, RuleEntry } from '../api/types';
 import { capitalize, formatDayMonth, maskAmounts } from '../shared/format';
 import { Money } from '../shared/ui/money';
+import { Popover } from '../shared/ui/popover';
 import { CategoryPicker } from '../transaction/category-picker';
 import { PayeePicker } from './payee-picker';
 import { AMOUNT_OPS, MAX_TITLE_LENGTH } from './rule-form';
@@ -83,7 +84,7 @@ export function ruleMonth(e: RuleEntry): string {
  */
 @Component({
   selector: 'app-rule-editor',
-  imports: [Money, CategoryPicker, PayeePicker],
+  imports: [Money, CategoryPicker, PayeePicker, Popover],
   templateUrl: './rule-editor.html',
   styleUrl: './rule-editor.css',
 })

@@ -71,19 +71,12 @@ kbd {
   z-index: 4;
 }
 
+/* a caixa é o app-popover; aqui, só onde ela fica: no painel, cobrindo o corpo ao lado do rótulo */
 .pop {
-  position: absolute;
   left: 110px;
   right: 24px;
   top: 56px;
   bottom: 12px;
-  z-index: 5;
-  display: flex;
-  flex-direction: column;
-  background: var(--field);
-  border: 1px solid var(--line-input);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-pop);
 }
 
 /* no lugar (a revisão): a busca é um campo, e a lista fica suspensa embaixo dele com o foco (#280) */
@@ -107,18 +100,10 @@ kbd {
 }
 
 .drop {
-  position: absolute;
-  z-index: 5;
   left: 0;
   right: 0;
   top: calc(100% + 4px);
-  display: flex;
-  flex-direction: column;
   padding: 4px;
-  background: var(--surface);
-  border: 1px solid var(--line-control);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-pop);
 }
 
 .list-title {
@@ -336,11 +321,6 @@ kbd {
 /* no card de regra (#345): a lista fica ancorada ao campo, do tamanho dele, e rola por dentro */
 :host(.compact) {
   position: relative;
-}
-
-.veil.clear {
-  position: fixed;
-  background: transparent;
 }
 
 .pop.compact {

@@ -153,7 +153,7 @@ describe('category-picker: compact', () => {
     await render();
     expect(el.querySelector('.field kbd')).toBeNull();
     expect(el.querySelector('.pop.compact')).not.toBeNull();
-    expect(el.querySelector('.veil.clear')).not.toBeNull();
+    expect(el.querySelector('.veil')).toBeNull();
     expect(fixture.componentInstance.shortcuts()).toEqual([]);
     await new Promise((r) => setTimeout(r));
     expect(document.activeElement).toBe(el.querySelector('.search input'));
@@ -261,11 +261,13 @@ describe('category-picker: compact', () => {
     expect(up).not.toHaveBeenCalled();
   });
 
-  it('clique fora (no véu) fecha a lista', async () => {
+  it('clique fora fecha a lista', async () => {
     await setup(true);
     fixture.componentInstance.open();
     await render();
-    el.querySelector<HTMLElement>('.veil')!.click();
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    document.body.dispatchEvent(new Event('pointerup', { bubbles: true }));
+    await new Promise((r) => setTimeout(r));
     await render();
     expect(el.querySelector('.pop')).toBeNull();
   });
