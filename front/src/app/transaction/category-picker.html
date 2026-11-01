@@ -19,25 +19,21 @@
   <span class="caret">▾</span>
 </button>
 
-@if (isOpen()) {
-<div
-  class="veil"
-  [class.clear]="compact()"
-  role="presentation"
-  animate.enter="anim-fade-in"
-  animate.leave="anim-fade-out"
-  (click)="close()"
-></div>
-<div
+@if (isOpen()) { @if (!compact()) {
+<!-- no painel, a lista cobre o corpo e o resto esmaece; o clique no véu fecha -->
+<div class="veil" role="presentation" animate.enter="anim-fade-in" animate.leave="anim-fade-out" (click)="close()"></div>
+}
+<app-popover
   class="pop"
   [class.compact]="compact()"
   [class.touch]="touch()"
   role="listbox"
-  animate.enter="anim-drop-in"
-  animate.leave="anim-drop-out"
+  [anchor]="field"
+  [outside]="compact() ? 'swallow' : 'none'"
+  (closed)="close()"
 >
   <ng-container [ngTemplateOutlet]="body" />
-</div>
+</app-popover>
 } }
 
 <ng-template #body>
@@ -64,10 +60,10 @@
   @if (!inline()) {
   <ng-container [ngTemplateOutlet]="listAndFoot" />
   } @else if (focused()) {
-  <div class="drop" (mousedown)="keepFocus($event)">
+  <app-popover class="drop" outside="none" (mousedown)="keepFocus($event)">
     <div class="list-title section-title">{{ listTitle() }}</div>
     <ng-container [ngTemplateOutlet]="listAndFoot" />
-  </div>
+  </app-popover>
   }
 </ng-template>
 

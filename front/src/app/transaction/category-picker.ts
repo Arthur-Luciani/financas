@@ -5,6 +5,7 @@ import { AccountStore } from '../account/account-store';
 import { apiMessage } from '../api/errors';
 import { CATEGORY_KEYS, PickerGroup, pickerGroups } from '../ledger/accounts';
 import { normalize } from '../rule/rule-form';
+import { Popover } from '../shared/ui/popover';
 import { searchCategories } from './category-search';
 
 /** Uma linha da lista suspensa. */
@@ -57,7 +58,7 @@ let lists = 0;
 @Component({
   selector: 'app-category-picker',
   host: { '[class.compact]': 'compact()' },
-  imports: [NgTemplateOutlet],
+  imports: [NgTemplateOutlet, Popover],
   templateUrl: './category-picker.html',
   styleUrl: './category-picker.css',
 })

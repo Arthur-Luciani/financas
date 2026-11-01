@@ -19,8 +19,7 @@
 </button>
 
 @if (isOpen()) {
-<div class="veil" role="presentation" (click)="close()"></div>
-<div #pop class="pop">
+<app-popover #pop class="pop" [anchor]="field" (closed)="close()">
   <div class="search">
     <input
       #search
@@ -64,5 +63,5 @@
     <div class="none">Nenhum favorecido.</div>
     }
   </div>
-</div>
+</app-popover>
 }
