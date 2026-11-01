@@ -126,4 +126,26 @@ class CompanyNameFlowTest extends ClassificationFlowTest {
 		assertThat(text(payee(fromBankId).get("nickname"))).isNull();
 		assertThat(text(payee(upperId).get("nickname"))).isNull();
 	}
+
+	@Test
+	void thePendingOfARegisteredPayeeGetsTheGuessOfTheSameActivityClass() {
+		long checking = checking("Banco Ramo CNPJ");
+		long food = category("Alimentação Ramo");
+		JsonNode lanche = withDocument(checking, "2026-10-01", "LANCHONETE UM", "55666777000122");
+		JsonNode cafe = withDocument(checking, "2026-10-02", "CAFE NOVO", "66777888000133");
+		createPayee(lanche);
+		createPayee(cafe);
+		correct(lanche.get("id").asLong(), Map.of("scope", "ONLY_THIS", "accountId", food)).ok();
+		entries.save(CompanyEntry.found(new Company("55666777000122", null, "LANCHONETE UM LTDA", "5611201"), WHEN));
+		entries.save(CompanyEntry.found(new Company("66777888000133", null, "CAFE NOVO LTDA", "5611203"), WHEN));
+
+		JsonNode item = queue("2026-10").stream()
+			.filter(i -> i.get("transaction").get("id").asLong() == cafe.get("id").asLong())
+			.findFirst()
+			.orElseThrow();
+
+		assertThat(item.get("guesses")).hasSize(1);
+		assertThat(item.get("guesses").get(0).get("basis").asString()).isEqualTo("ACTIVITY");
+		assertThat(item.get("guesses").get(0).get("accountId").asLong()).isEqualTo(food);
+	}
 }

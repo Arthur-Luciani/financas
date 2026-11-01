@@ -155,7 +155,8 @@ public class ReviewUseCase {
 			.toList();
 		Map<Long, Resolution> resolutions = reclassifier.resolutionsOf(pending);
 		Classifier classifier = reclassifier.classifier();
-		CategoryGuesses guesses = CategoryGuesses.of(classifier, pending.isEmpty() ? List.of() : all);
+		CategoryGuesses guesses = CategoryGuesses.of(classifier, pending.isEmpty() ? List.of() : all,
+				pending.isEmpty() ? Map.of() : companyNames.activityClasses());
 		CompanyNames.Names names = companyNames.load();
 		return pending.stream().map(tx -> {
 			Resolution resolution = resolutions.get(tx.id());

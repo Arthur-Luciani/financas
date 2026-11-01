@@ -319,3 +319,9 @@ mesmo ramo ({nomes}) estão em {categoria}.", com a mesma montagem de nomes do n
 - `node tools/verificar.mjs` verde.
 
 ### Handoff
+
+- **Feito:** `Basis.ACTIVITY` no `CategoryGuesses`: `of(classifier, transações, classByCnpj)` (a sobrecarga de dois argumentos segue, com mapa vazio); cada grupo guarda a classe do CNAE do seu favorecido (pelo identificador `DOCUMENT` completo) e `forTransaction` põe o ramo entre o favorecido e o nome parecido, com a votação e o desempate repartidos num `tally` comum. `CompanyNames.activityClasses()` monta o mapa a partir do cache e o `ReviewUseCase` o passa. Front: `guess.ts` ("do mesmo ramo"). Docs: `dominio.md` e `heuristicas.md`. Testes: `CategoryGuessesTest` (6 novos), `CompanyNameFlowTest` (o fluxo mora ali, com os registros do cache, em vez do `ReviewFlowTest`), `guess.spec.ts`. A jornada `revisar.e2e.mjs` não mudou: a demonstração mostra o palpite (prints no PR).
+- **Pendente:** nada. O contrato não mudou (o `basis` sai como texto, não como enum, no `openapi.json`) → resolvida aqui.
+- **Decisões:** o mapa chega ao domínio como argumento (o domínio não conhece a `application`). A pendente sem favorecido cadastrado não tem ramo (a classe vem do identificador do cadastro, não do documento solto da transação).
+- **Pegadinhas:** os testes de fluxo da classe compartilham o banco: documentos de CNPJ repetidos entre testes resolvem para o mesmo favorecido.
+- **Pendências descobertas:** nenhuma.
