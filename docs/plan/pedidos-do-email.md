@@ -4,12 +4,15 @@ Issue: [#404](https://github.com/Arthur-Luciani/financas/issues/404). Nasceu da 
 [#68](https://github.com/Arthur-Luciani/financas/issues/68). Decisões: [ADR-0042](../adr/0042-pedidos-do-email.md).
 Processo: [`processo.md`](processo.md), itens 4 (contrato e entrega) e 7 (o Piloto).
 
-Um job em segundo plano pega cada gasto de conta acompanhada e procura no Gmail, por IMAP com senha de app, um email
+Um trabalhador em segundo plano, acordado quando chegam lançamentos novos (nunca de hora em hora), pega cada gasto de conta acompanhada e procura no Gmail, por IMAP com senha de app, um email
 com aquele valor numa janela de datas. O email achado passa por um tradutor da loja (ou da plataforma) ou por um
 fallback geral; se o pedido lido tem o total (ou a parcela) do gasto, a anotação com os itens entra sozinha num lote
 desfazível, e a Revisão sugere o nome da loja. A cobertura sai no log e num endpoint. Cada layout lido ganha uma
 assinatura, e o layout novo ou o que o tradutor não leu vira um esqueleto mascarado na pasta de dados. As etapas andam
 na branch `entrega/404-pedidos-do-email`.
+
+**Depende da [#406](https://github.com/Arthur-Luciani/financas/issues/406):** o trabalho em segundo plano acordado por
+evento (o aviso de lote gravado depois do commit), que nasce na consulta de CNPJ. Nada aqui roda de hora em hora.
 
 **Fora do escopo:** a varredura pelo lado do email (pedido sem transação, "A fazer"); o PDF anexo (o ElevenTickets só
 põe o valor nele); a Gmail API; LLM; a sugestão de categoria; Amazon e iFood; as plataformas Tray, Tiny, Bling e
@@ -36,7 +39,7 @@ reconstruída do mesmo jeito, com dado fictício.
 acha o email certo.
 
 ### Objetivo
-Com o `email.properties` configurado, o Cofre procura no Gmail, de hora em hora, o email de cada gasto ainda não
+Com o `email.properties` configurado, o Cofre procura no Gmail, quando chegam lançamentos novos e na subida, o email de cada gasto ainda não
 buscado e guarda o resultado (achou, nada, ambíguo). O Mercado Livre já é lido. A cobertura sai no log e em
 `GET /api/orders/coverage`. Nada aparece na tela.
 
@@ -62,15 +65,17 @@ Back (`back/src/main/java/dev/financas/classification/`):
   o `email.properties` a cada rodada: `usuario`, `senhaDeApp`, `desde`, `ignorar`); o leitor que escolhe o tradutor
   pelo remetente e o `MercadoLivreTranslator` (Jsoup: "Você comprou {item}", "Você comprou de {vendedor}", "Você pagou
   R$ {inteiro}<sup>{centavos}</sup>" e a variante "Você pagou {n}x R$ …" para a parcela, com o total do "Total R$ …";
-  a loja é "Mercado Livre", e o item leva o vendedor entre parênteses: "Fone de ouvido com fio (Loja Exemplo)"); o repositório JDBC; o agendador (`@Scheduled`, `cofre.email.initial-delay` padrão `PT2M`,
-  `cofre.email.interval` padrão `PT1H`, desligado por `cofre.email.enabled=false` e quando o arquivo não tem
+  a loja é "Mercado Livre", e o item leva o vendedor entre parênteses: "Fone de ouvido com fio (Loja Exemplo)"); o repositório JDBC; o trabalhador (`OrderSearchWorker`, no mecanismo da #406, como o `CompanyWorker`: acorda pelo
+  aviso de lote gravado quando o lote trouxe lançamento de fato novo, com o critério do `ClassifyOnBatchClose`, e
+  pelo `ApplicationReadyEvent`; com `more` no `Round`, roda de novo até zerar ou a caixa falhar; desligado por
+  `cofre.email.enabled=false` e quando o arquivo não tem
   `usuario` e `senhaDeApp`).
 - `web/order/` (novo): `OrderController` com `GET /api/orders/coverage?from=&to=` (datas ISO; sem elas, os últimos 30
   dias): buscados, achados por tradutor, ambíguos, nada, e a lista dos gastos sem email (id, data, valor, nome).
 - `back/pom.xml`: `org.eclipse.angus:angus-mail`, `org.eclipse.angus:gimap` e `org.jsoup:jsoup` (a última versão
   estável de cada um).
 - `back/src/main/resources/cofre.yml`: o bloco `cofre.email` (`enabled`, `credentials-file` ao lado do banco como o do
-  Pluggy, `initial-delay`, `interval`) com o comentário de cada um.
+  Pluggy) com o comentário de cada um. Sem `interval`: a busca é por evento.
 - `back/src/main/resources/db/cofre/V13__…sql` (nova): a tabela do resultado por transação (a transação como chave,
   com `ON DELETE CASCADE`; o resultado; no "achou", loja, número, data, total e parcela como texto decimal, itens, o
   tradutor, o `Message-ID`; o instante da busca). Sem coluna para o corpo do email.
@@ -85,7 +90,7 @@ Back (`back/src/main/java/dev/financas/classification/`):
   `docs/dominio.md` (a tabela e a busca); `docs/operacao.md` (o `email.properties`: criar a senha de app na conta do
   Google com a verificação em duas etapas, os campos, que só o IMAP do Google é chamado, como revogar); `CLAUDE.md`
   (em "Dados pessoais": o `email.properties` ao lado do `pluggy.properties`, e "Teste nenhum chama o Gmail": o
-  `FlowTest` desliga o agendador, e os fluxos usam o `FakeMailbox`).
+  `FlowTest` desliga o trabalhador, e os fluxos usam o `FakeMailbox`).
 
 Não mexe: `sources` e o `SyncScheduler`; o histórico (a busca é fato externo, sem lote); as telas; a anotação e o nome
 das transações (etapa 2).
@@ -104,7 +109,8 @@ Fluxo: com o `FakeMailbox` e um gasto de R$ 42,90 na data do email, a rodada gra
 o `Message-ID`; um gasto sem email grava "nada"; dois gastos de R$ 42,90 no mesmo dia ficam ambíguos; a receita e a
 transferência não são buscadas; um gasto já buscado não é buscado de novo; a caixa que falha não grava nada, e a rodada
 seguinte busca; o remetente em `ignorar` não vale (`pedidos/banco-aviso.eml`). `GET /api/orders/coverage` devolve as
-contagens e a lista dos sem email.
+contagens e a lista dos sem email. Com o trabalhador ligado num contexto de teste, a sincronização que traz um gasto novo de R$ 42,90 o
+acorda, e o resultado aparece gravado sem chamada à mão; um lote sem lançamento novo (editar um nome) não o acorda.
 
 ### Decidido
 - A janela é de 5 dias antes a 1 dia depois da data do gasto (ADR-0042, item 3); o teto da rodada é 50, os mais
@@ -117,6 +123,8 @@ contagens e a lista dos sem email.
   buscada de novo nesta entrega.
 
 ### Parar se
+- O aviso de lote gravado e o trabalhador por evento da [#406](https://github.com/Arthur-Luciani/financas/issues/406)
+  não estiverem na `main` (esta etapa usa o mecanismo; não o recria).
 - O `gimap` da Angus não existir, não fizer a busca `X-GM-RAW` ou pedir um provedor que não roda no JDK 25.
 - O `jdeps` do jar novo apontar módulo fora de `installer/runtime-modules.txt` (o instalador não anda no Piloto).
 - A consulta dos gastos pedir mudar o `ledger` além de um método novo de leitura no port e no JDBC.
@@ -155,7 +163,7 @@ nome desta transação (gravado quando a pessoa decide, como hoje). A demonstra�
   loja. O `review-page.spec.ts` cobre.
 - Demonstração: um `Mailbox` fictício do perfil `demo` (em `boot/infra/demo/`, como o registro fictício do CNPJ) com
   dois ou três pedidos para gastos da `boot/domain/demo/DemoLife.java` (uma compra parcelada não; um Mercado Livre e um
-  ingresso), para os prints. O `DemoEnvironment` deixa o job ligado no perfil `demo` só com esse `Mailbox`.
+  ingresso), para os prints. O `DemoEnvironment` deixa o trabalhador ligado no perfil `demo` só com esse `Mailbox`.
 - Docs: `docs/dominio.md` (a causa nova e a aplicação).
 
 Não mexe: a categoria (nada sugere categoria); o "Padronizar nomes"; as regras.
@@ -171,12 +179,12 @@ igual à loja, a linha some.
 
 ### Decidido
 - Um lote por rodada, não um por transação: o Histórico não enche, e desfazer a rodada desfaz tudo o que ela anotou.
-- O nome não é gravado pelo job: ele vira o nome só quando a pessoa usa o botão e decide a transação.
+- O nome não é gravado pelo trabalhador: ele vira o nome só quando a pessoa usa o botão e decide a transação.
 - A anotação do usuário nunca é trocada nem completada.
 
 ### Parar se
 - A anotação tiver limite de tamanho que corte a loja (o formato ficaria sem sentido).
-- O `ChangeRecorder` não aceitar um lote aberto fora de uma requisição (o job roda no agendador).
+- O `ChangeRecorder` não aceitar um lote aberto fora de uma requisição (o trabalhador roda na thread dele, fora de uma requisição).
 
 ### Desenho
 Revisão (`/revisao`), 1280×800 e 390×844, com uma pendente que tem pedido (a linha "Pedido no email" e o botão), o

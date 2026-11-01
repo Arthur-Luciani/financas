@@ -40,7 +40,7 @@ lá. Nenhuma regra do ArchUnit muda.
   diz, itens) e o resultado da busca de uma transação. O domínio conhece "pedido", não "email", "IMAP" nem nome de loja.
 - `classification/application/order/`: os ports (a caixa de entrada; a leitura de um email em pedido) e os casos de
   uso (a rodada da busca, a aplicação, a cobertura).
-- `classification/infra/order/`: o cliente IMAP, os tradutores, o fallback, o repositório JDBC e o agendador.
+- `classification/infra/order/`: o cliente IMAP, os tradutores, o fallback, o repositório JDBC e o trabalhador em segundo plano.
 
 ### 2. A leitura: IMAP com senha de app
 - **IMAP** no `imap.gmail.com` com uma **senha de app** do Google (exige verificação em duas etapas), pela Jakarta Mail
@@ -56,8 +56,11 @@ lá. Nenhuma regra do ArchUnit muda.
   dois lados; o marcador pede um filtro por loja).
 
 ### 3. A busca parte do gasto (heurística: valor e data)
-Um **job em segundo plano** em `classification/infra` (como o do CNPJ; o da sincronização é de `sources`), de hora em
-hora:
+Um **trabalhador em segundo plano** em `classification/infra`, **acordado por evento**, nunca de hora em hora: o
+mecanismo da [#406](https://github.com/Arthur-Luciani/financas/issues/406) (ADR-0043), que nasce na consulta de CNPJ.
+O lote gravado que trouxe **lançamento de fato novo** (a sincronização, o lançar à mão) o acorda depois do commit, e a
+subida do app também (para pôr em dia o pendente e retomar o que falhou). Cada vez, ele processa o que está pendente no
+banco:
 
 - **Quais transações:** todo **gasto** (natureza derivada, ADR-0014) com lançamento confirmado numa conta acompanhada
   (cartão ou conta; Pix incluído), com data a partir do `desde`, ainda sem resultado guardado. Transferência, receita e
@@ -72,7 +75,7 @@ hora:
 - **Resultado guardado** por transação: **achou** (um pedido só), **nada** (nenhum email válido) ou **ambíguo** (mais
   de um pedido válido, ou o mesmo pedido válido para mais de uma transação; neste caso, fica com a de data mais perto e
   as outras ficam ambíguas; empate, todas ambíguas). Cada transação é buscada **uma vez**; erro de rede ou de login não
-  grava nada e encerra a rodada, e a seguinte tenta de novo.
+  grava nada e encerra a rodada, e o próximo evento tenta de novo.
 - **Limites aceitos:** compra parcelada cujo email não diz o valor da parcela; compra em moeda estrangeira (o IOF muda
   o valor); frete ou taxa cobrados à parte; valor só no anexo (ElevenTickets). Ficam como "nada" e aparecem na
   cobertura.
