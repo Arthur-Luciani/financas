@@ -72,7 +72,7 @@ export interface SegmentOption<T extends string = string> {
       padding: 0 8px;
       border: 0;
       background: var(--field);
-      font-size: 13.5px;
+      font-size: var(--text-md);
       color: var(--ink-soft);
     }
     :host(.seg-solid) button + button {

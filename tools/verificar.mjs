@@ -239,6 +239,35 @@ export function verificarHeuristicas(raiz) {
   return achados;
 }
 
+/**
+ * O front escreve tamanho de letra e canto pelos tokens (`var(--text-*)`, `var(--radius*)`), nunca em px, rem ou em
+ * (#397): a escala mora em `front/src/styles/tokens.css`, o único arquivo dispensado. Vale para os CSS e para os
+ * `styles` dos componentes (.ts), fora os testes. `0`, porcentagem (o círculo) e o tamanho fluido (`min()`, `max()`,
+ * `clamp()`, `calc()`, como o total do Mês, que acompanha a largura) passam.
+ */
+export function verificarTokensDoFront(raiz) {
+  const pastas = ['front/src/app', 'front/src/styles'].map((p) => join(raiz, p)).filter(existsSync);
+  const solto = /(font-size|border(?:-(?:top|bottom)-(?:left|right))?-radius):\s*([^;`]*?\d(?:\.\d+)?(?:px|rem|em)\b[^;`]*)/;
+  const achados = [];
+  const varrer = (pasta) => {
+    for (const nome of readdirSync(pasta)) {
+      const caminho = join(pasta, nome);
+      if (statSync(caminho).isDirectory()) {
+        if (!PASTAS_IGNORADAS.has(nome)) varrer(caminho);
+      } else if ((nome.endsWith('.css') || (nome.endsWith('.ts') && !nome.endsWith('.spec.ts'))) && nome !== 'tokens.css') {
+        lerTexto(caminho).split('\n').forEach((linha, i) => {
+          const m = solto.exec(linha);
+          if (m && !/\b(?:min|max|clamp|calc)\(/.test(m[2])) {
+            achados.push(achado('front/tokens', posix(relative(raiz, caminho)), i + 1, `${m[1]}: ${m[2].trim()}; use o token (var(--text-*) ou var(--radius*), em styles/tokens.css)`));
+          }
+        });
+      }
+    }
+  };
+  pastas.forEach(varrer);
+  return achados;
+}
+
 /** Os workflows usam o JDK e o Node do back/pom.xml (`java.version` e `nodeVersion`), a fonte das versões (#216). */
 export function verificarVersoesDosWorkflows(raiz) {
   const pom = join(raiz, 'back', 'pom.xml');
@@ -566,6 +595,7 @@ export function verificarRepositorio(raiz) {
     ...verificarAdrs(raiz),
     ...verificarLinks(raiz),
     ...verificarHeuristicas(raiz),
+    ...verificarTokensDoFront(raiz),
     ...verificarVersoesDosWorkflows(raiz),
     ...verificarContratos(raiz),
   ];

@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, test } from 'node:test';
 import {
   ancora, issuesDoCorpo, lerCabecalho, lerContratos, lerGhPrCreate, verificarAdrs, verificarConflitos, verificarContratos, verificarHeuristicas,
-  verificarLinks, verificarMigracoes, verificarPr, verificarRaizDocs, verificarRepositorio, verificarVersoesDosWorkflows,
+  verificarLinks, verificarMigracoes, verificarPr, verificarRaizDocs, verificarRepositorio, verificarTokensDoFront, verificarVersoesDosWorkflows,
 } from './verificar.mjs';
 
 const pastas = [];
@@ -58,6 +58,29 @@ describe('heurísticas', () => {
   test('sem o mapa, o aviso aponta a classe; classe sem a marca não conta', () => {
     assert.deepEqual(regras(verificarHeuristicas(repo({ [caminho]: classe }))), ['heuristicas']);
     assert.deepEqual(verificarHeuristicas(repo({ [caminho]: 'public final class Adivinha {}\n' })), []);
+  });
+});
+
+describe('tokens do front (#397)', () => {
+  test('tamanho de letra e canto em px, rem ou em, no CSS ou no styles do componente, são apontados', () => {
+    const achados = verificarTokensDoFront(repo({
+      'front/src/app/a/tela.css': '.x {\n  font-size: 13px;\n  border-radius: var(--radius) 4px;\n}\n',
+      'front/src/app/a/peca.ts': 'styles: `:host { font-size: 1.1rem; border-top-left-radius: 2px; }`',
+      'front/src/styles/base.css': 'h1 { font-size: 2em; }',
+    }));
+    assert.deepEqual(achados.map((a) => `${a.arquivo}:${a.linha}`).sort(), [
+      'front/src/app/a/peca.ts:1', 'front/src/app/a/tela.css:2', 'front/src/app/a/tela.css:3', 'front/src/styles/base.css:1',
+    ]);
+    assert.equal(achados.length, 4);
+    assert.ok(achados.every((a) => a.regra === 'front/tokens'));
+  });
+
+  test('tokens, 0, porcentagem, tamanho fluido, tokens.css e testes passam', () => {
+    assert.deepEqual(verificarTokensDoFront(repo({
+      'front/src/app/a/tela.css': '.x { font-size: var(--text-sm); border-radius: 50%; }\n.y { border-radius: 0; font-size: inherit; }\n.z { font-size: min(68px, 13cqi); }\n',
+      'front/src/app/a/tela.spec.ts': "el.style.fontSize = 'font-size: 13px';",
+      'front/src/styles/tokens.css': ':root { --text-sm: 13px; --radius: 3px; }',
+    })), []);
   });
 });
 

@@ -86,7 +86,7 @@ app-column-head {
   align-items: center;
   flex-wrap: wrap;
   gap: 4px 12px;
-  font-size: 13.5px;
+  font-size: var(--text-md);
 }
 
 .alias-value {

@@ -30,18 +30,18 @@ import { formatMoney } from '../format';
     }
     :host(.money-big) {
       font-family: var(--serif);
-      font-size: 52px;
+      font-size: var(--text-9xl);
       line-height: 1;
       letter-spacing: -0.01em;
     }
     :host(.money-mid) {
       font-family: var(--serif);
-      font-size: 40px;
+      font-size: var(--text-8xl);
       line-height: 1;
     }
     :host(.money-value) {
       font-family: var(--serif);
-      font-size: 28px;
+      font-size: var(--text-6xl);
       line-height: 1;
     }
   `,

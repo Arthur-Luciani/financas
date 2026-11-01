@@ -22,7 +22,7 @@
 
 .task-count {
   font-family: var(--serif);
-  font-size: 52px;
+  font-size: var(--text-9xl);
   line-height: 0.9;
   color: var(--accent);
 }
@@ -45,12 +45,12 @@
 }
 
 .task-title {
-  font-size: 15px;
+  font-size: var(--text-lg);
   font-weight: 600;
 }
 
 .task-sub {
-  font-size: 13px;
+  font-size: var(--text-sm);
   color: var(--ink-soft);
   line-height: 1.45;
 }
@@ -64,7 +64,7 @@
 }
 
 .label {
-  font-size: 14px;
+  font-size: var(--text-md);
   color: var(--ink-soft);
 }
 
@@ -118,7 +118,7 @@
   display: flex;
   gap: 14px;
   flex-wrap: wrap;
-  font-size: 12px;
+  font-size: var(--text-xs);
   color: var(--ink-soft);
 }
 
@@ -136,7 +136,7 @@
 .swatch {
   width: 8px;
   height: 8px;
-  border-radius: 2px;
+  border-radius: var(--radius-sm);
 }
 
 .income {
@@ -147,7 +147,7 @@
 
 .mid {
   font-family: var(--serif);
-  font-size: 40px;
+  font-size: var(--text-8xl);
   line-height: 1;
 }
 
@@ -161,7 +161,7 @@
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  font-size: 13px;
+  font-size: var(--text-sm);
   color: var(--ink-soft);
   white-space: nowrap;
 }
@@ -176,7 +176,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  font-size: 13px;
+  font-size: var(--text-sm);
   color: var(--ink-soft);
 }
 
@@ -197,7 +197,7 @@
 }
 
 .ledger-value {
-  font-size: 15px;
+  font-size: var(--text-lg);
   font-weight: 600;
 }
 
@@ -223,7 +223,7 @@
   gap: 16px;
   align-items: baseline;
   padding: 9px 0;
-  font-size: 14px;
+  font-size: var(--text-md);
 }
 
 .highlight + .highlight {
@@ -305,7 +305,7 @@
 .bar-btn {
   grid-template-columns: 200px minmax(0, 1fr) 110px 40px 14px;
   padding: 10px 14px;
-  font-size: 14px;
+  font-size: var(--text-md);
 }
 
 .bar-btn:hover,
@@ -323,7 +323,7 @@
 
 .track {
   height: 10px;
-  border-radius: 5px;
+  border-radius: var(--radius-md);
   background: var(--track);
   overflow: hidden;
 }
@@ -335,7 +335,7 @@
 .fill {
   display: block;
   height: 100%;
-  border-radius: 5px;
+  border-radius: var(--radius-md);
   background: var(--accent);
   transform-origin: left;
   animation: grow-x var(--dur-slow) var(--ease) both;
@@ -351,12 +351,12 @@
 .part-count {
   text-align: right;
   color: var(--ink-muted);
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 
 .chev {
   color: var(--ink-faint);
-  font-size: 12px;
+  font-size: var(--text-xs);
 }
 
 .bar-row {
@@ -375,14 +375,14 @@
   align-items: center;
   gap: 12px;
   margin-bottom: 6px;
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 
 .pending-note button {
   border: 0;
   background: transparent;
   color: var(--ink);
-  font-size: 13px;
+  font-size: var(--text-sm);
   font-weight: 700;
   cursor: pointer;
 }
@@ -392,7 +392,7 @@
   border-top: 1px solid var(--line);
   border-radius: 0;
   padding: 10px 0 10px 14px;
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 
 .part-name {
@@ -421,7 +421,7 @@
   background: transparent;
   cursor: pointer;
   text-align: left;
-  font-size: 13px;
+  font-size: var(--text-sm);
   color: var(--ink);
   border-radius: var(--radius);
 }

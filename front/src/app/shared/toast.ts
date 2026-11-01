@@ -62,7 +62,7 @@ export class ToastStore {
       color: var(--on-dark);
       border-radius: var(--radius);
       padding: 12px 18px;
-      font-size: 14px;
+      font-size: var(--text-md);
       box-shadow: var(--shadow-dark);
       display: flex;
       gap: 10px;

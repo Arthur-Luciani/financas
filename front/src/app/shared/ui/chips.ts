@@ -58,10 +58,10 @@ export interface ChipOption<T extends string = string> {
       color: #fff;
     }
     .count {
-      font-size: 11px;
+      font-size: var(--text-2xs);
       background: var(--warn-bg);
       color: var(--warn-ink);
-      border-radius: 8px;
+      border-radius: var(--radius-lg);
       padding: 0 6px;
     }
   `,
