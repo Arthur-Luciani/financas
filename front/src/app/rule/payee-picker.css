@@ -15,7 +15,7 @@
   border-radius: var(--radius);
   background: var(--field);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--text-sm);
   color: var(--ink);
   text-align: left;
   cursor: pointer;
@@ -50,7 +50,7 @@
 .caret {
   flex: none;
   color: var(--ink-soft);
-  font-size: 11px;
+  font-size: var(--text-2xs);
 }
 
 .veil {
@@ -96,12 +96,12 @@
   outline: none;
   background: transparent;
   font: inherit;
-  font-size: 13px;
+  font-size: var(--text-sm);
   color: var(--ink);
 }
 
 .hint {
-  font-size: 11px;
+  font-size: var(--text-2xs);
   color: var(--ink-muted);
 }
 
@@ -124,7 +124,7 @@
   border: 0;
   background: transparent;
   font: inherit;
-  font-size: 14px;
+  font-size: var(--text-md);
   color: var(--ink);
   text-align: left;
   cursor: pointer;
@@ -158,7 +158,7 @@
 
 .row-hint {
   flex: none;
-  font-size: 12px;
+  font-size: var(--text-xs);
   color: var(--ink-muted);
   font-weight: 400;
 }
@@ -172,6 +172,6 @@
 
 .none {
   padding: 12px 10px;
-  font-size: 13px;
+  font-size: var(--text-sm);
   color: var(--ink-muted);
 }

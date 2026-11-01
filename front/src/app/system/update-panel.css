@@ -7,7 +7,7 @@
   align-items: baseline;
   gap: 10px;
   font-family: var(--serif);
-  font-size: 22px;
+  font-size: var(--text-4xl);
 }
 
 .from {
@@ -26,12 +26,12 @@
 
 .note h3 {
   margin: 0 0 4px;
-  font-size: 14px;
+  font-size: var(--text-md);
 }
 
 .note h4 {
   margin: 8px 0 2px;
-  font-size: 12px;
+  font-size: var(--text-xs);
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -42,7 +42,7 @@
   margin: 0;
   padding-left: 1.2em;
   color: var(--ink-body);
-  font-size: 14px;
+  font-size: var(--text-md);
   line-height: 1.5;
 }
 
@@ -57,7 +57,7 @@
 
 .muted {
   color: var(--ink-muted);
-  font-size: 13px;
+  font-size: var(--text-sm);
   line-height: 1.5;
   margin: 0;
 }

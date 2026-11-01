@@ -36,7 +36,7 @@ import { Component, input } from '@angular/core';
     }
     .title {
       font-family: var(--serif);
-      font-size: 34px;
+      font-size: var(--text-7xl);
       line-height: 1.15;
     }
     .text {

@@ -20,6 +20,6 @@
 .system-section h2 {
   margin: 0;
   font-family: var(--serif);
-  font-size: 22px;
+  font-size: var(--text-4xl);
   font-weight: 400;
 }

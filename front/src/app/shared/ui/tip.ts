@@ -58,7 +58,7 @@ export function tipShift(mark: { left: number; right: number }, align: 'start' |
       border: 1px solid var(--line-strong);
       background: var(--surface);
       color: var(--ink-muted);
-      font-size: 10.5px;
+      font-size: var(--text-2xs);
       font-weight: 700;
       display: flex;
       align-items: center;
@@ -86,7 +86,7 @@ export function tipShift(mark: { left: number; right: number }, align: 'start' |
       border-radius: var(--radius);
       background: var(--ink);
       color: var(--on-dark);
-      font-size: 12.5px;
+      font-size: var(--text-sm);
       font-weight: 400;
       line-height: 1.45;
       text-align: left;

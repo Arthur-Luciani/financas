@@ -111,7 +111,7 @@ interface Point {
     }
     .y-label,
     .x-label {
-      font-size: 11px;
+      font-size: var(--text-2xs);
       fill: var(--ink-muted);
     }
     .y-label {
@@ -121,7 +121,7 @@ interface Point {
       fill: url(#balance-gap);
     }
     .gap-label {
-      font-size: 11px;
+      font-size: var(--text-2xs);
       fill: var(--ink-faint);
       text-anchor: middle;
     }
@@ -173,7 +173,7 @@ interface Point {
       background: var(--ink);
       color: var(--on-dark);
       box-shadow: var(--shadow-dark);
-      font-size: 12px;
+      font-size: var(--text-xs);
       pointer-events: none;
       z-index: 2;
     }
@@ -182,7 +182,7 @@ interface Point {
     }
     .tip-balance {
       font-family: var(--serif);
-      font-size: 18px;
+      font-size: var(--text-2xl);
       margin: 2px 0 4px;
     }
     .tip-move {

@@ -72,16 +72,32 @@
   --on-dark-accent: #e8c98a;
 
   /* forma e tipo */
+  /* cantos: o --radius é o de quase tudo; os outros, para o que pede mais (chips, balões) ou menos (barras) */
+  --radius-sm: 2px;
   --radius: 3px;
+  --radius-md: 6px;
+  --radius-lg: 9px;
+  --radius-pill: 999px;
   /* a caixa do diálogo (app-dialog) */
   --radius-dialog: 12px;
   --serif: 'Libre Caslon Text', Georgia, serif;
   --sans: 'Hanken Grotesk', system-ui, sans-serif;
   --mono: ui-monospace, Menlo, monospace;
+  /* tamanhos de letra: a escala inteira; tela nenhuma escreve px (o verificador confere, #397) */
+  --text-2xs: 11px;
   --text-xs: 12px;
   --text-sm: 13px;
   --text-md: 14px;
   --text-lg: 15px;
+  --text-xl: 16px;
+  --text-2xl: 18px;
+  --text-3xl: 20px;
+  --text-4xl: 22px;
+  --text-5xl: 24px;
+  --text-6xl: 28px;
+  --text-7xl: 34px;
+  --text-8xl: 40px;
+  --text-9xl: 52px;
 
   /* camadas */
   --shadow-card: 0 1px 2px rgba(36, 28, 25, 0.04), 0 8px 28px rgba(36, 28, 25, 0.05);

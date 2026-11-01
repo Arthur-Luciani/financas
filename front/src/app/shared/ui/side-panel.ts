@@ -76,14 +76,14 @@ import { Component, ElementRef, afterNextRender, booleanAttribute, inject, input
     .side-panel-title h2 {
       margin: 0;
       font-family: var(--serif);
-      font-size: 20px;
+      font-size: var(--text-3xl);
       overflow-wrap: anywhere;
     }
     .side-panel-close {
       flex: none;
       border: 0;
       background: transparent;
-      font-size: 22px;
+      font-size: var(--text-4xl);
       line-height: 1;
       color: var(--ink-muted);
       cursor: pointer;
