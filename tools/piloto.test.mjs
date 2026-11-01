@@ -298,6 +298,58 @@ describe('contratoDaIssue', () => {
     }
   });
 
+  describe('corpo do formulário do GitHub (seções `###`)', () => {
+    const FORMULARIO = (emAberto, pronto) => `### O que acontece
+
+algo que dói
+
+### Em aberto
+
+${emAberto}
+
+### Pronto quando
+
+${pronto}
+
+## Etapas
+
+- [ ] uma
+`;
+
+    test('o corpo como o formulário gera é válido', () => {
+      assert.deepEqual(confere(FORMULARIO('_No response_', '- o teste afirma o comportamento')), { valido: true, faltas: [] });
+      assert.equal(confere(FORMULARIO('Nada.', '- o teste afirma o comportamento')).valido, true);
+    });
+
+    test('"### Em aberto" com decisão pendente reprova', () => {
+      assert.match(confere(FORMULARIO('- Qual das duas?', '- ok')).faltas.join('\n'), /Em aberto/);
+    });
+
+    test('"### Pronto quando" só com o placeholder do formulário não conta', () => {
+      assert.match(confere(FORMULARIO('Nada.', '_No response_')).faltas.join('\n'), /Pronto quando/);
+    });
+
+    test('a seção termina no próximo `###` ou `##`: o texto da vizinha não vaza para ela', () => {
+      // "Pronto quando" vazio, seguido de uma seção com texto, não pode herdar o texto da vizinha.
+      assert.match(confere(FORMULARIO('Nada.', '_No response_').replace('## Etapas', '### Cuidados\n\ntexto\n\n## Etapas')).faltas.join('\n'), /Pronto quando/);
+      // "Em aberto" vazio, seguido de "Pronto quando" com texto, não herda o critério.
+      assert.equal(confere(FORMULARIO('_No response_', '- decisão pendente?')).valido, true);
+    });
+
+    test('o corpo com quebras de linha CRLF (como o GitHub devolve) também vale', () => {
+      assert.equal(confere(FORMULARIO('_No response_', '- ok').replace(/\n/g, '\r\n')).valido, true);
+      assert.match(confere(FORMULARIO('- Qual?', '- ok').replace(/\n/g, '\r\n')).faltas.join('\n'), /Em aberto/);
+    });
+
+    test('`####` dentro da seção continua sendo parte dela', () => {
+      assert.equal(confere(FORMULARIO('Nada.', '#### Testes\n\n- o teste afirma')).valido, true);
+    });
+
+    test('seção `##` inclui os `###` dentro dela', () => {
+      assert.match(confere(VALIDO.replace('Nada.', '### Dúvida\n\n- Qual das duas?')).faltas.join('\n'), /Em aberto/);
+    });
+  });
+
   test('as faltas se acumulam, uma por problema', () => {
     const r = confere('texto solto', []);
     assert.equal(r.valido, false);
