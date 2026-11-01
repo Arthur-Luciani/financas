@@ -42,8 +42,9 @@ public class ConsultCompaniesUseCase {
 	 *
 	 * @param consulted quantos CNPJs ganharam resposta guardada
 	 * @param stoppedBy o motivo, se a rodada parou por indisponível; senão nulo
+	 * @param more verdadeiro se a rodada parou no teto com mais CNPJs pendentes (ADR-0043)
 	 */
-	public record Round(int consulted, String stoppedBy) {
+	public record Round(int consulted, @org.jspecify.annotations.Nullable String stoppedBy, boolean more) {
 	}
 
 	public Round round() {
@@ -59,7 +60,7 @@ public class ConsultCompaniesUseCase {
 		int consulted = 0;
 		for (String cnpj : pending) {
 			if (consulted >= MAX_PER_ROUND) {
-				break;
+				return new Round(consulted, null, true);
 			}
 			switch (registry.lookup(cnpj)) {
 				case CompanyRegistry.Lookup.Found found ->
@@ -67,11 +68,11 @@ public class ConsultCompaniesUseCase {
 				case CompanyRegistry.Lookup.NotFound ignored ->
 					entries.save(CompanyEntry.notFound(cnpj, clock.instant()));
 				case CompanyRegistry.Lookup.Unavailable unavailable -> {
-					return new Round(consulted, unavailable.reason());
+					return new Round(consulted, unavailable.reason(), false);
 				}
 			}
 			consulted++;
 		}
-		return new Round(consulted, null);
+		return new Round(consulted, null, false);
 	}
 }

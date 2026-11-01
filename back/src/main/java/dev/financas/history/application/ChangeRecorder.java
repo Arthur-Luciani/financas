@@ -1,12 +1,18 @@
 package dev.financas.history.application;
 
 import java.time.Clock;
+import java.util.List;
 import java.util.Objects;
 import java.util.function.Supplier;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import dev.financas.history.domain.AggregateChange;
 import dev.financas.history.domain.AggregateKey;
 import dev.financas.history.domain.ChangeCause;
 import dev.financas.history.domain.OpenBatch;
@@ -23,10 +29,13 @@ import dev.financas.history.domain.OpenBatch;
  * <li>Mudar algo fora de um lote é erro: nenhum caminho escapa do histórico.</li>
  * <li>Antes de gravar o lote de fora, os {@link BatchClosing} agem sobre ele, e o que eles gravam
  * entra no lote.</li>
+ * <li>Depois de gravado o lote de fora, os {@link BatchRecorded} são avisados, depois do commit (ADR-0043).</li>
  * </ul>
  */
 @Component
 public class ChangeRecorder {
+
+	private static final Logger log = LoggerFactory.getLogger(ChangeRecorder.class);
 
 	private final ChangeHistory history;
 
@@ -34,6 +43,8 @@ public class ChangeRecorder {
 
 	/** Pelo provedor: quem fecha o lote usa repositórios que dependem deste registrador. */
 	private final ObjectProvider<BatchClosing> closings;
+
+	private final ObjectProvider<BatchRecorded> listeners;
 
 	// Por instância, não static: cada contexto do Spring (os testes sobem vários na mesma JVM) tem o seu.
 	@SuppressWarnings("ThreadLocalUsage")
@@ -43,10 +54,12 @@ public class ChangeRecorder {
 	@SuppressWarnings("ThreadLocalUsage")
 	private final ThreadLocal<Long> lastBatchId = new ThreadLocal<>();
 
-	public ChangeRecorder(ChangeHistory history, Clock clock, ObjectProvider<BatchClosing> closings) {
+	public ChangeRecorder(ChangeHistory history, Clock clock, ObjectProvider<BatchClosing> closings,
+			ObjectProvider<BatchRecorded> listeners) {
 		this.history = history;
 		this.clock = clock;
 		this.closings = closings;
+		this.listeners = listeners;
 	}
 
 	/** Roda {@code work} dentro de um lote (ou do lote já aberto) e grava o lote ao fim. */
@@ -65,6 +78,7 @@ public class ChangeRecorder {
 				OpenBatch batch = current.get();
 				if (!batch.isEmpty()) {
 					lastBatchId.set(history.save(clock.instant(), batch));
+					notifyAfterCommit(batch);
 				}
 			}
 			return result;
@@ -74,6 +88,31 @@ public class ChangeRecorder {
 				current.remove();
 			}
 		}
+	}
+
+	private void notifyAfterCommit(OpenBatch batch) {
+		if (TransactionSynchronizationManager.isSynchronizationActive()) {
+			TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+				@Override
+				public void afterCommit() {
+					notifyListeners(batch.cause(), batch.changes());
+				}
+			});
+		}
+		else {
+			notifyListeners(batch.cause(), batch.changes());
+		}
+	}
+
+	private void notifyListeners(ChangeCause cause, List<AggregateChange> changes) {
+		listeners.orderedStream().forEach(listener -> {
+			try {
+				listener.recorded(cause, changes);
+			}
+			catch (RuntimeException e) {
+				log.warn("O aviso de lote gravado falhou: {}", e.getMessage());
+			}
+		});
 	}
 
 	/** Como {@link #within}, devolvendo também o lote gravado (para a resposta oferecer "Desfazer"). */

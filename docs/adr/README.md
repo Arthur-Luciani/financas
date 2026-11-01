@@ -54,5 +54,6 @@ ADR novo: o próximo número, o cabeçalho com o status, e esta tabela atualizad
 | [0038](0038-card-de-regra.md) | Um card de regra só, na lista ou num diálogo, sobre um formato só de regra | Aceito |
 | [0039](0039-favorecidos-que-pedem-regra.md) | Favorecidos que pedem uma regra | Substituído em parte por ADR-0040 |
 | [0040](0040-sugestao-de-regra-so-com-base.md) | Sugestão de regra só com base: 3 escolhas à mão unânimes, sem nome parecido | Aceito |
-| [0041](0041-consulta-de-cnpj.md) | Consulta de CNPJ do favorecido: nome, palpite pelo ramo e filiais | Aceito |
+| [0041](0041-consulta-de-cnpj.md) | Consulta de CNPJ do favorecido: nome, palpite pelo ramo e filiais | Substituído em parte por ADR-0043 |
 | [0042](0042-pedidos-do-email.md) | Pedidos do email: a busca parte do gasto, tradutores por loja e layouts que se acumulam | Aceito |
+| [0043](0043-trabalho-em-segundo-plano-por-evento.md) | Trabalho em segundo plano acordado por evento | Aceito |
