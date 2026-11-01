@@ -68,13 +68,13 @@ describe('CategoriesPage: nova categoria', () => {
     harness.detectChanges();
     dialog(el)!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     harness.detectChanges();
-    expect(el.querySelector('.dialog-wrap')).toBeNull();
+    expect(el.querySelector('app-dialog')).toBeNull();
 
     newButton(el).click();
     harness.detectChanges();
-    dialog(el)!.querySelector<HTMLButtonElement>('.dialog-actions .link-btn')!.click();
+    dialog(el)!.querySelector<HTMLButtonElement>('.dialog-foot .link-btn')!.click();
     harness.detectChanges();
-    expect(el.querySelector('.dialog-wrap')).toBeNull();
+    expect(el.querySelector('app-dialog')).toBeNull();
   });
 
   it('cria a categoria e fecha o pop-up', async () => {
@@ -83,12 +83,12 @@ describe('CategoriesPage: nova categoria', () => {
     harness.detectChanges();
     const input = dialog(el)!.querySelector('input')!;
     input.value = '  Pets ';
-    dialog(el)!.dispatchEvent(new Event('submit'));
+    dialog(el)!.querySelector('form')!.dispatchEvent(new Event('submit'));
     const req = http.expectOne((r) => r.method === 'POST' && r.url === '/api/accounts');
     expect(req.request.body).toEqual({ name: 'Pets', type: 'CATEGORY', klass: 'EXPENSE' });
     req.flush({ account: account({ id: 50, name: 'Pets' }), batchId: 1 });
     await settle();
-    expect(el.querySelector('.dialog-wrap')).toBeNull();
+    expect(el.querySelector('app-dialog')).toBeNull();
   });
 
   it('nome repetido: o erro aparece dentro do pop-up, que continua aberto', async () => {
@@ -96,7 +96,7 @@ describe('CategoriesPage: nova categoria', () => {
     newButton(el).click();
     harness.detectChanges();
     dialog(el)!.querySelector('input')!.value = 'Mercado';
-    dialog(el)!.dispatchEvent(new Event('submit'));
+    dialog(el)!.querySelector('form')!.dispatchEvent(new Event('submit'));
     http
       .expectOne((r) => r.method === 'POST')
       .flush({ code: 'DUPLICATE', message: 'Já existe uma categoria com esse nome.' }, { status: 409, statusText: 'Conflict' });

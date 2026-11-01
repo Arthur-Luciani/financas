@@ -2,7 +2,7 @@
 // encolhe e volta com transição, no ritmo do painel (#392). Com um diálogo modal aberto, a página de baixo não rola (#393).
 import assert from 'node:assert/strict';
 
-import { abrir, api, jornadas, texto } from './suporte.mjs';
+import { abrir, api, jornadas, mesFechado, texto } from './suporte.mjs';
 
 const jornada = jornadas();
 
@@ -34,8 +34,9 @@ jornada('o favorecido abre no painel lateral; o conteúdo encolhe com transiçã
 });
 
 jornada('com o diálogo de regra aberto, a página de baixo não rola; ao fechar, volta a rolar', async ({ page }) => {
-  await abrir(page, '/transacoes');
-  await page.locator('.list-row').first().click();
+  // um mês fechado (o atual pode ter só a abertura) e um gasto no débito, que sempre aceita regra
+  await abrir(page, `/transacoes/${await mesFechado()}`);
+  await page.locator('.list-row', { hasText: 'Débito' }).first().click();
   const painel = page.locator('[aria-label="Corrigir transação"]');
   await painel.getByRole('button', { name: /regra/i }).first().click();
   const dialogo = page.getByRole('dialog');

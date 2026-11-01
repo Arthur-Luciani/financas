@@ -152,6 +152,27 @@
   </section>
 
   <section>
+    <div class="section-title">Diálogo · app-dialog</div>
+    <p class="hint">
+      Para uma decisão que pede atenção: véu, título com ×, corpo que rola e os botões (com <code>dialogFoot</code>) no pé. Esc ou clique no
+      véu fecham; a página de baixo não rola.
+    </p>
+    <div>
+      <button class="btn btn-small" (click)="dialogOpen.set(true)">Abrir o diálogo</button>
+    </div>
+    @if (dialogOpen()) {
+    <app-dialog heading="Nova categoria" [width]="420" (closed)="dialogOpen.set(false)">
+      <label class="stack">
+        <span class="section-title">Nome</span>
+        <input class="input" placeholder="Nome da nova categoria" />
+      </label>
+      <button dialogFoot class="link-btn muted" (click)="dialogOpen.set(false)">Cancelar</button>
+      <button dialogFoot class="btn btn-accent" (click)="dialogOpen.set(false)">Criar</button>
+    </app-dialog>
+    }
+  </section>
+
+  <section>
     <div class="section-title">Carregando · app-skeleton</div>
     <div class="card list"><app-skeleton [rows]="3" /></div>
   </section>

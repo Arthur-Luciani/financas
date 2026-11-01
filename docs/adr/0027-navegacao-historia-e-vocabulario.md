@@ -87,7 +87,9 @@ que só desdobra a própria lista (as transações de uma categoria no Mês e em
 (renomear uma categoria). O painel é um componente só, o `app-side-panel` (`shared/ui`): posição, largura
 (`--panel-width`), sombra, a animação de entrada e saída, o cabeçalho e o recuo do conteúdo, que encolhe e volta com
 transição no mesmo ritmo do painel. Com `modal` ele vira diálogo (o painel da atualização). Com um diálogo modal
-aberto (`aria-modal`), a página de baixo não rola (#393).
+aberto (`aria-modal`), a página de baixo não rola (#393). O diálogo no meio da tela (a regra, a categoria nova) também é
+um componente só, o `app-dialog` (#394): véu, caixa, cabeçalho com × (no celular, "‹" e tela cheia), corpo que rola,
+botões no pé, a camada acima do painel, o foco ao abrir e o Tab preso dentro.
 
 ### 3. O Início
 A tela Conta vira o **Início** (`/inicio`; `/conta` redireciona). Ela abre com o ciclo da última

@@ -98,18 +98,8 @@
 </div>
 
 @if (editing() === 'new') {
-<div class="veil dialog-wrap" role="presentation" animate.enter="anim-fade-in" animate.leave="anim-fade-out" (click)="cancel()">
-  <form
-    class="card dialog"
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="new-title"
-    animate.enter="anim-pop-in"
-    (click)="$event.stopPropagation()"
-    (keydown.escape)="cancel()"
-    (submit)="$event.preventDefault(); createTop(newTop.value)"
-  >
-    <h2 id="new-title">Nova categoria{{ kind() === 'INCOME' ? ' de receita' : '' }}</h2>
+<app-dialog titleId="new-title" [heading]="'Nova categoria' + (kind() === 'INCOME' ? ' de receita' : '')" [width]="420" (closed)="cancel()">
+  <form id="nova-categoria" class="new-form" (submit)="$event.preventDefault(); createTop(newTop.value)">
     <label class="field">
       <span class="section-title">Nome</span>
       <input
@@ -122,10 +112,8 @@
     @if (error(); as err) {
     <div class="alert alert-error">{{ err }}</div>
     }
-    <div class="dialog-actions">
-      <button class="link-btn muted" type="button" (click)="cancel()">Cancelar</button>
-      <button class="btn btn-accent" type="submit" [disabled]="busy()">Criar</button>
-    </div>
   </form>
-</div>
+  <button dialogFoot class="link-btn muted" type="button" (click)="cancel()">Cancelar</button>
+  <button dialogFoot class="btn btn-accent" type="submit" form="nova-categoria" [disabled]="busy()">Criar</button>
+</app-dialog>
 }
