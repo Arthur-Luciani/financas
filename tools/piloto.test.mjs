@@ -336,6 +336,11 @@ ${pronto}
       assert.equal(confere(FORMULARIO('_No response_', '- decisão pendente?')).valido, true);
     });
 
+    test('o corpo com quebras de linha CRLF (como o GitHub devolve) também vale', () => {
+      assert.equal(confere(FORMULARIO('_No response_', '- ok').replace(/\n/g, '\r\n')).valido, true);
+      assert.match(confere(FORMULARIO('- Qual?', '- ok').replace(/\n/g, '\r\n')).faltas.join('\n'), /Em aberto/);
+    });
+
     test('`####` dentro da seção continua sendo parte dela', () => {
       assert.equal(confere(FORMULARIO('Nada.', '#### Testes\n\n- o teste afirma')).valido, true);
     });

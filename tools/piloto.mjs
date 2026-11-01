@@ -63,14 +63,12 @@ const TIPOS_DA_ISSUE = ['bug', 'melhoria', 'manutenção', 'ideia'];
  */
 function secaoDoCorpo(corpo, nome) {
   const linhas = corpo.split('\n');
-  let nivel = 0;
-  const inicio = linhas.findIndex((l) => {
-    const m = new RegExp(`^(#{2,3})\\s+${nome}\\s*$`).exec(l);
-    if (m) nivel = m[1].length;
-    return m;
-  });
+  const titulo = new RegExp(`^(#{2,3})\\s+${nome}\\s*$`);
+  const inicio = linhas.findIndex((l) => titulo.test(l));
   if (inicio < 0) return null;
-  const fim = linhas.findIndex((l, i) => i > inicio && new RegExp(`^#{2,${nivel}}(?!#)\\s`).test(l));
+  const nivel = titulo.exec(linhas[inicio])[1].length;
+  const maisAlto = new RegExp(`^#{2,${nivel}}(?!#)\\s`);
+  const fim = linhas.findIndex((l, i) => i > inicio && maisAlto.test(l));
   return linhas.slice(inicio + 1, fim < 0 ? undefined : fim).join('\n');
 }
 
