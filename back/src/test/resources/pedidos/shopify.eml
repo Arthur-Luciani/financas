@@ -1,0 +1,42 @@
+From: Loja Exemplo <store+00000000000@t.shopifyemail.com>
+To: fulano@example.com
+Subject: Pedido 12345 confirmado
+Date: Tue, 23 Jun 2026 21:39:47 -0300
+Message-ID: <shopify-pedido-0001@shopify.example>
+MIME-Version: 1.0
+Content-Type: text/html; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+<!-- Reconstruído do email real de confirmação de uma loja Shopify (layout de 2026-06); dados fictícios. -->
+<html><body>
+<table class="body"><tr><td>
+  <table class="header"><tr><td class="shop-name__cell"><h1 class="shop-name__text"><a href="https://lojaexemplo.example">Loja Exemplo</a></h1></td>
+    <td class="order-number__cell"><span class="order-number__text">Pedido 12345</span></td></tr></table>
+  <table class="row content"><tr><td>
+    <h2>Agradecemos por seu pedido.</h2>
+    <p>Estamos preparando seu pedido para enviá-lo. Enviaremos uma notificação pra você quando ele for enviado.</p>
+    <a class="button__cell" href="https://lojaexemplo.example/orders/exemplo/authenticate?key=exemplo">Ver seu pedido</a>
+  </td></tr></table>
+  <table class="row section"><tr><td>
+    <h3>Resumo do pedido</h3>
+    <table class="row"><tr class="order-list__item">
+      <td class="order-list__product-description-cell"><span class="order-list__item-title">Camiseta Exemplo&nbsp;×&nbsp;1</span><br><span class="order-list__item-variant">M</span></td>
+      <td class="order-list__price-cell"><p class="order-list__item-price">R$ 199,90</p></td></tr></table>
+    <table class="row subtotal-lines">
+      <tr class="subtotal-line"><td class="subtotal-line__title"><p><span>Subtotal</span></p></td><td class="subtotal-line__value"><strong>R$ 199,90</strong></td></tr>
+      <tr class="subtotal-line"><td class="subtotal-line__title"><p><span>Desconto no pedido</span></p></td><td class="subtotal-line__value"><strong>-R$ 10,00</strong></td></tr>
+      <tr class="subtotal-line"><td class="subtotal-line__title"><p><span>Frete</span></p></td><td class="subtotal-line__value"><strong>R$ 0,00</strong></td></tr>
+      <tr class="subtotal-line"><td class="subtotal-line__title"><p><span>Tributos</span></p></td><td class="subtotal-line__value"><strong>R$ 0,00</strong></td></tr>
+    </table>
+    <table class="row subtotal-table--total">
+      <tr class="subtotal-line"><td class="subtotal-line__title"><p><span>Total</span></p></td><td class="subtotal-line__value"><strong>R$ 189,90 BRL</strong></td></tr>
+    </table>
+    <p class="total-discount">Você economizou <span class="total-discount--amount">R$ 10,00</span></p>
+  </td></tr></table>
+  <table class="row section"><tr><td>
+    <h3>Informações do cliente</h3>
+    <h4>Endereço de entrega</h4><p>Fulano de Tal<br>00000000000<br>Rua Exemplo, 100<br>Cidade Exemplo SC<br>00000-000<br>Brasil</p>
+    <h4>Forma de frete</h4><p>Frete Grátis (25 a 35 dias úteis)</p>
+  </td></tr></table>
+</td></tr></table>
+</body></html>

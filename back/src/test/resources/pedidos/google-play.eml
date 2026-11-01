@@ -1,0 +1,63 @@
+From: Google Play <googleplay-noreply@google.com>
+To: fulano@example.com
+Subject: =?UTF-8?Q?Seu_recibo_de_pedido_do_Google_Play_em_11_de_out=2E_de_2026?=
+Date: Sun, 11 Oct 2026 22:49:36 -0300
+Message-ID: <gp-recibo-0001@google.example>
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="limite-gp"
+
+--limite-gp
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Google Play
+
+Obrigado
+
+Você comprou uma assinatura de Exemplo Apps LLC no Google Play.
+
+Número do pedido: GPA.0000-0000-0000-00001
+Data do pedido: 11 de out. de 2026 22:49:35 BRT
+
+Item Preço
+Exemplo Plus (Exemplo: aplicativo de notas) R$ 24,90/mês
+Assinatura com renovação automática
+
+Total: R$ 24,90/mês
+
+Forma de pagamento:
+Pix
+
+--limite-gp
+Content-Type: text/html; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+<!-- Reconstruído do recibo real do Google Play (layout de 2026-10); dados fictícios. -->
+<html lang="pt"><head><title>Compra no Google Play</title></head>
+<body dir="ltr" id="gamma" style="font-family: verdana; font-size: 14px;">
+<div style="max-width: 590px; width: 100%;">
+<div class="top"><a href="https://c.gle/exemplo"><img alt="Google Play" title="Google Play" width="162" src="https://www.gstatic.com/play-logo.png"></a></div>
+<div class="mid">
+<div style="font-size: 30px;">Obrigado</div>
+<div>Você comprou uma assinatura de <span dir="ltr">Exemplo Apps LLC</span> no Google Play. Ela será <b>renovada automaticamente em 11 de nov. de 2026</b>, a menos que seja cancelada antes dessa data.</div>
+<div style="margin-bottom: 20px;">
+<b>Número do pedido: </b> GPA.0000-0000-0000-00001<br>
+<b>Data do pedido: </b> 11 de out. de 2026 22:49:35 BRT<br>
+<b>Sua conta:</b> fulano@example.com
+</div>
+<table role="presentation" style="width:100%"><tbody><tr><td style="font-weight:bold">Item </td><td style="font-weight:bold" width="70">Preço </td></tr></tbody></table>
+<table role="presentation" style="width:100%">
+<tr><td><span><span dir="ltr">Exemplo Plus (Exemplo: aplicativo de notas)</span></span></td><td><span itemprop="price"><span>R$&nbsp;24,90/mês</span></span></td></tr>
+<tr><td>Assinatura com renovação automática</td><td></td></tr>
+</table>
+<table role="presentation" style="width:100%">
+<tr><td colspan="2"><span dir="left">Total</span>: <span>R$&nbsp;24,90/mês </span></td></tr>
+<tr><td colspan="2">(Inclui Tributos de R$&nbsp;0,00)</td></tr>
+</table>
+<table role="presentation" style="width:100%"><tr><td style="font-weight:bold">Forma de pagamento: </td><td><table role="presentation"><tbody><tr><td>Pix</td></tr></tbody></table></td></tr></table>
+</div>
+<div class="bottom">© 2026 Google | Todos os direitos reservados.</div>
+</div>
+</body></html>
+
+--limite-gp--

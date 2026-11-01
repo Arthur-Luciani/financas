@@ -1,0 +1,25 @@
+From: Papelaria Exemplo <naoresponda@papelaria.example.com.br>
+To: fulano@example.com
+Subject: Seu pedido #5521 foi confirmado
+Date: Thu, 15 Oct 2026 14:20:00 -0300
+Message-ID: <generico-pedido-0001@papelaria.example>
+MIME-Version: 1.0
+Content-Type: text/html; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+<!-- Inventado: loja sem tradutor, para o fallback geral. O valor está ao lado de "Total do pedido". -->
+<html><body>
+<div class="box">
+  <h1>Obrigado pela compra, Fulano!</h1>
+  <p>Recebemos o seu pedido #5521 e ele já está sendo separado.</p>
+  <table class="itens">
+    <tr><td>Caderno pontilhado A5</td><td>R$ 45,00</td></tr>
+    <tr><td>Caneta gel preta (3 un.)</td><td>R$ 32,50</td></tr>
+  </table>
+  <table class="resumo">
+    <tr><td>Frete</td><td>Grátis</td></tr>
+    <tr><td><strong>Total do pedido</strong></td><td><strong>R$ 77,50</strong></td></tr>
+  </table>
+  <p>Forma de pagamento: cartão de crédito à vista.</p>
+</div>
+</body></html>
