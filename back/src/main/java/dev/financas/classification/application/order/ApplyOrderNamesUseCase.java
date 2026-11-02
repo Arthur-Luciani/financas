@@ -68,7 +68,9 @@ public class ApplyOrderNamesUseCase {
 			});
 		}
 		results.markNamed(done, clock.instant());
-		log.info("Pedidos do email: {} nomes aplicados", renamed.size());
+		if (!renamed.isEmpty()) {
+			log.info("Pedidos do email: {} nomes aplicados", renamed.size());
+		}
 		return renamed.size();
 	}
 }

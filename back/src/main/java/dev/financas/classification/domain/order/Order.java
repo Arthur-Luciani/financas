@@ -52,7 +52,7 @@ public record Order(String store, @org.jspecify.annotations.Nullable String numb
 		}
 		String suffix = items.size() > 1 ? " e mais " + (items.size() - 1) : "";
 		int room = Transaction.MAX_TITLE_LENGTH - suffix.length();
-		String first = items.getFirst();
+		String first = items.getFirst().replaceAll("\\s+", " ");
 		if (first.length() > room) {
 			first = first.substring(0, room).stripTrailing();
 		}

@@ -63,7 +63,12 @@ public class OrderSearchWorker implements BatchRecorded {
 			return thread;
 		}), () -> {
 			Round result = search.round();
-			names.execute();
+			try {
+				names.execute();
+			}
+			catch (RuntimeException e) {
+				log.warn("Os nomes dos pedidos não foram aplicados: {}", e.getMessage());
+			}
 			return result;
 		}, true);
 	}

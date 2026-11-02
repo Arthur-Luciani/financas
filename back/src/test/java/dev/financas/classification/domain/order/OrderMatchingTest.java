@@ -108,6 +108,11 @@ class OrderMatchingTest {
 	}
 
 	@Test
+	void whitespaceInsideTheItemCollapsesToOneSpace() {
+		assertThat(withItems("Fone  de\n ouvido").name()).contains("Fone de ouvido");
+	}
+
+	@Test
 	void anOrderWithoutItemsHasNoName() {
 		assertThat(withItems().name()).isEmpty();
 	}
