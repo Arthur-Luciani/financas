@@ -31,6 +31,8 @@
 		<errorprone.version>2.50.0</errorprone.version>
 		<pitest.version>1.30.1</pitest.version>
 		<pitest-junit5.version>1.2.3</pitest-junit5.version>
+		<angus.version>2.0.5</angus.version>
+		<jsoup.version>1.23.2</jsoup.version>
 		<!-- grupos de teste que o mvn install não roda: o de conexão de verdade (brasilapi.yml o liga) -->
 		<teste.grupos.excluidos>externo</teste.grupos.excluidos>
 		<frontend.dir>${project.basedir}/../front</frontend.dir>
@@ -53,6 +55,23 @@
 			<artifactId>sqlite-jdbc</artifactId>
 			<version>${sqlite-jdbc.version}</version>
 		</dependency>
+		<!-- Pedidos do email (ADR-0042): IMAP do Gmail (busca X-GM-RAW) e leitura do HTML dos recibos -->
+		<dependency>
+			<groupId>org.eclipse.angus</groupId>
+			<artifactId>angus-mail</artifactId>
+			<version>${angus.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>org.eclipse.angus</groupId>
+			<artifactId>gimap</artifactId>
+			<version>${angus.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>org.jsoup</groupId>
+			<artifactId>jsoup</artifactId>
+			<version>${jsoup.version}</version>
+		</dependency>
+
 		<!-- Traz o FlywayAutoConfiguration (Boot 4 separou a autoconfig de Flyway neste
 		     modulo dedicado, fora de spring-boot-autoconfigure). -->
 		<dependency>

@@ -257,6 +257,44 @@ A conexão de verdade tem um teste à parte (`BrasilApiConexaoTest`, `@Tag("exte
 workflow `brasilapi.yml`, à mão (`workflow_dispatch`) e nos PRs que mexem em `classification/infra/company`: a nuvem do
 Claude Code não alcança a API. Local: `mvn test -Dteste.grupos.excluidos=nenhum -Dgroups=externo -Dtest=BrasilApiConexaoTest`.
 
+## Os pedidos do email
+
+O Cofre pode procurar no Gmail o email de compra de cada gasto, para saber o que foi comprado (ADR-0042), e dá esse nome à transação
+quando a pessoa não deu nome (num lote do histórico, desfazível). **Só o IMAP do Google é chamado** (`imap.gmail.com:993`), e o Cofre só lê:
+abre "Todos os e-mails" para leitura e nunca marca, move nem apaga. Do email guarda apenas o que extraiu e o `Message-ID`, nunca o corpo.
+
+Para ligar, crie um `email.properties` ao lado do banco (`C:\ProgramData\Domus\Cofre\dados`; em desenvolvimento, `~/.financas`; só o
+serviço e os administradores leem), com a **senha de app** da conta do Google (exige a verificação em duas etapas: Conta Google →
+Segurança → Senhas de app; o IMAP vem ligado por padrão nas contas novas):
+
+```properties
+usuario=voce@gmail.com
+senhaDeApp=abcdefghijklmnop
+# opcionais:
+desde=2026-09-01
+ignorar=alertas@banco.com.br, @outrobanco.com
+```
+
+`desde` é a data (aaaa-mm-dd) a partir da qual os gastos são buscados (sem ela, 90 dias antes do dia da rodada); `ignorar` lista
+remetentes, ou pedaços do endereço, cujos emails nunca valem (o aviso do próprio banco, por exemplo). O arquivo é relido a cada rodada:
+não precisa reiniciar. Sem o arquivo, ou sem `usuario` e `senhaDeApp`, nada roda e nada sai da máquina. **Revogar:** apague a senha de app
+na conta do Google (ou o `email.properties`).
+
+A busca é por evento, como a do CNPJ (ADR-0043): uma rodada na subida e outra depois de cada lote gravado que trouxe lançamento novo, até
+50 gastos por rodada. Se o Gmail não responde (rede, login), a rodada para sem gravar o que faltou, e o próximo evento retoma.
+Propriedades (`cofre.email.*`): `enabled` (desliga o trabalhador) e `credentials-file`. A cobertura sai no log (uma linha por rodada) e em
+`GET /api/orders/coverage?from=&to=`. A demonstração não fala com o Gmail.
+
+**Os esqueletos (`amostras-email`).** Cada email de uma loja que o Cofre conhece ganha uma assinatura do layout. Quando a assinatura é nova
+para a loja, ou o tradutor reconheceu o remetente e não leu o email (aviso de envio, layout que mudou), o Cofre grava um esqueleto
+mascarado em `amostras-email\<loja>\<assinatura>.html`, ao lado do banco (`C:\ProgramData\Domus\Cofre\dados`; em desenvolvimento,
+`~/.financas`). Só o layout novo ou não lido é guardado e arquivo existente não é sobrescrito, então a pasta não cresce com o uso normal.
+O esqueleto é o `<body>` com letras trocadas por `a`/`A`, dígitos por `9` e sem `href`, `src`, `alt`, `title`, `data-*`, script nem comentário;
+só ficam os rótulos que o tradutor lê ("Total", "Você comprou", "R$"…). **Fica na máquina, nunca no repositório.** Para ajustar ou criar um
+tradutor: abra o esqueleto, confira à mão que nada pessoal sobrou (as classes CSS ficam como estão, porque a assinatura depende delas: uma classe com identificador embutido precisa ser trocada), copie para `back/src/test/resources/pedidos/` (com os cabeçalhos de um
+`.eml` fictício, como as fixtures de lá) e escreva o teste. A cobertura (`GET /api/orders/coverage`) lista os layouts novos
+(`newLayouts`) e quantos emails cada loja não leu (`unreadByTranslator`).
+
 ## Portas (faixa do Domus)
 
 O Windows não reserva porta para um app comum; a reserva é esta convenção (ADR-0025, item 11). Cada
@@ -296,7 +334,7 @@ C:\Program Files\Domus\Cofre\      só administradores alteram; o serviço lê
 C:\ProgramData\Domus\
   apps\cofre.json                  registro do app no Domus (Usuários só leem; a bandeja lê daqui)
   Cofre\                           sem herança: SYSTEM e Administradores; Usuários leem
-    dados\                         cofre.db, pluggy.properties, atualizacao.properties (o token do GitHub);
+    dados\                         cofre.db, pluggy.properties, email.properties, atualizacao.properties (o token do GitHub);
                                    nem Usuários leem; o serviço modifica
       backups\                     os de antes de migrar (5), diario\ (7), antes-de-atualizar\ (3),
                                    antes-de-voltar\ (3)

@@ -34,6 +34,11 @@ public enum ChangeCause {
 	 * desfaz inteiro (as transações voltam para "A classificar").
 	 */
 	DEMO("Dados da demonstração", true),
+	/**
+	 * O nome que o pedido do email dá a transações sem nome (ADR-0042): uma rodada, um lote, que se desfaz. A busca em
+	 * si é fato externo e não passa por lote.
+	 */
+	ORDERS("Pedidos do email", true),
 	/** Desfazer (ou refazer) outro lote. */
 	UNDO("Desfazer", true);
 

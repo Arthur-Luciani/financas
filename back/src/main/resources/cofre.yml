@@ -24,6 +24,13 @@ cofre:
     enabled: true
     base-url: https://brasilapi.com.br
     pause: PT2S
+  # Pedidos do email (ADR-0042): para cada gasto de conta acompanhada, procura no Gmail (IMAP, senha de app) o email
+  # com aquele valor e lê o pedido. Em segundo plano e por evento, como o CNPJ: na subida e depois de cada lote que
+  # trouxe lançamento novo, sem relógio. Sem o email.properties (usuario e senhaDeApp), nada roda e nada sai da máquina.
+  email:
+    enabled: true
+    # usuario, senhaDeApp e, opcionais, desde (aaaa-mm-dd) e ignorar (remetentes separados por vírgula); ao lado do banco
+    credentials-file: "${user.home}/.financas/email.properties"
   # Os nomes que o Cofre atende no Host (contra DNS rebinding; ADR-0025, item 9). O que começa com
   # ponto vale para os nomes que terminam nele: ".ts.net" é o endereço do Tailscale.
   web:
