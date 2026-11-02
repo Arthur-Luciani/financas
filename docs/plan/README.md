@@ -24,6 +24,7 @@ sessões: [prompt-de-sessao.md](prompt-de-sessao.md).
 | A regra nasce no diálogo: a revisão grava só esta, sem o Lembrar (ADR-0033) | [#376](https://github.com/Arthur-Luciani/financas/issues/376) | [regra-no-dialogo.md](regra-no-dialogo.md) |
 | Consulta de CNPJ do favorecido: nome, palpite pelo ramo e filiais (ADR-0041) | [#95](https://github.com/Arthur-Luciani/financas/issues/95) | [consulta-cnpj.md](consulta-cnpj.md) |
 | Pedidos do email dão nome aos gastos: busca pelo valor, tradutores e layouts (ADR-0042) | [#404](https://github.com/Arthur-Luciani/financas/issues/404) | [pedidos-do-email.md](pedidos-do-email.md) |
+| Pedidos do email pelo modelo local, e a configuração de Pluggy, email e modelo pela tela Sistema (ADR-0044) | [#422](https://github.com/Arthur-Luciani/financas/issues/422) | [pedidos-pelo-modelo.md](pedidos-pelo-modelo.md) |
 
 Os planos em pastas são do processo anterior (uma pasta por plano, uma fase por arquivo, com cabeçalhos
 YAML) e ficam como registro; todos estão encerrados. Os de arquivo único seguem o
