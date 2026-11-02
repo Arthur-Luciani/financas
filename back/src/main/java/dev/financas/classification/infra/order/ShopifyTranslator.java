@@ -2,7 +2,6 @@ package dev.financas.classification.infra.order;
 
 import java.math.BigDecimal;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -30,7 +29,7 @@ class ShopifyTranslator implements OrderTranslator {
 
 	private static final Pattern QUANTITY = Pattern.compile("\\s*×\\s*\\d+\\s*$");
 
-	private static final Pattern NUMBER = Pattern.compile("Pedido\\s+#?([\\w\\-]+)");
+	private static final Pattern NUMBER = Pattern.compile("Pedido\\s+(?:n[º°o]\\.?\\s*)?#?(\\d[\\w\\-]*)");
 
 	@Override
 	public String name() {
@@ -39,7 +38,7 @@ class ShopifyTranslator implements OrderTranslator {
 
 	@Override
 	public boolean handles(MailMessage message) {
-		return message.sender().toLowerCase(Locale.ROOT).contains("shopifyemail.com");
+		return ReceiptText.senderIn(message.sender(), "shopifyemail.com");
 	}
 
 	@Override

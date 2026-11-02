@@ -2,7 +2,6 @@ package dev.financas.classification.infra.order;
 
 import java.math.BigDecimal;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -32,14 +31,16 @@ class VtexTranslator implements OrderTranslator {
 
 	@Override
 	public boolean handles(MailMessage message) {
-		return message.sender().toLowerCase(Locale.ROOT).contains("vtex.com.br");
+		return ReceiptText.senderIn(message.sender(), "vtex.com.br");
 	}
 
 	@Override
 	public Optional<Order> translate(MailMessage message) {
 		Document doc = Jsoup.parse(message.html());
 		String text = ReceiptText.clean(doc.text());
-		Optional<BigDecimal> total = ReceiptText.moneyAfter(text, "Total");
+		Optional<BigDecimal> total = ReceiptText.moneyAfter(
+				ReceiptText.clean(doc.select("table.totals").text()).isEmpty() ? text : ReceiptText.clean(doc.select("table.totals").text()),
+				"Total");
 		Matcher seller = SELLER.matcher(doc.select("p.seller").stream().map(e -> ReceiptText.clean(e.text()))
 				.findFirst().orElse(""));
 		List<String> items = doc.select(".item-name").stream().map(e -> ReceiptText.clean(e.text()))
