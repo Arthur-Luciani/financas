@@ -301,12 +301,12 @@ modelo=hf.co/prithivMLmods/NuExtract3-GGUF:Q4_K_M
 
 `desde` é a data (aaaa-mm-dd) a partir da qual os gastos são buscados (sem ela, 90 dias antes do dia da rodada); `ignorar` lista
 remetentes, ou pedaços do endereço, cujos emails nunca valem (o aviso do próprio banco, por exemplo); `ollama` e `modelo` trocam o endereço
-(só a própria máquina) e o modelo padrão. O arquivo é relido a cada rodada: não precisa reiniciar. Sem `usuario` e `senhaDeApp`, nada roda e
+(só a própria máquina: um endereço de outra máquina é descartado, com aviso só no log, e vale o padrão) e o modelo padrão. O arquivo é relido a cada rodada: não precisa reiniciar. Sem `usuario` e `senhaDeApp`, nada roda e
 nada sai da máquina. **Revogar:** apague a senha de app na conta do Google (ou o `email.properties`).
 
 A busca é por evento, como a do CNPJ (ADR-0043): uma rodada na subida e outra depois de cada lote gravado que trouxe lançamento novo, até
 50 gastos por rodada. Se o Gmail ou o Ollama não respondem, a rodada para sem gravar o que faltou, e o próximo evento retoma.
-Propriedades (`cofre.email.*`): `enabled` (desliga o trabalhador) e `credentials-file`. A cobertura sai no log (uma linha por rodada). A
+Propriedades (`cofre.email.*`): `enabled` (desliga o trabalhador), `credentials-file`, `ollama-default` e `model-default` (os padrões do Ollama e do modelo). A cobertura sai no log (uma linha por rodada). A
 demonstração não fala com o Gmail nem com o Ollama.
 
 A pasta `amostras-email` (os esqueletos dos layouts, do tempo dos tradutores por loja) não é mais usada: se existir ao lado do banco, pode
