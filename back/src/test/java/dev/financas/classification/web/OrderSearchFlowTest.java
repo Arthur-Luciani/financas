@@ -115,9 +115,9 @@ class OrderSearchFlowTest extends ClassificationFlowTest {
 		assertThat(found).anyMatch(s -> s.transactionId() == play && s.read().translator().equals("google-play")
 				&& s.read().order().store().equals("Google Play"));
 		assertThat(found).anyMatch(s -> s.transactionId() == event && s.read().translator().equals("sympla")
-				&& s.read().order().items().equals(List.of("Festival Exemplo 2026")));
+				&& s.read().order().items().equals(List.of("Festival Exemplo 2026", "Inteira - Lote 2")));
 		assertThat(found).anyMatch(s -> s.transactionId() == cinema && s.read().translator().equals("ingresso-com")
-				&& s.read().order().items().equals(List.of("Filme Exemplo")));
+				&& s.read().order().items().equals(List.of("Filme Exemplo", "Cinema Exemplo Centro")));
 	}
 
 	@Test

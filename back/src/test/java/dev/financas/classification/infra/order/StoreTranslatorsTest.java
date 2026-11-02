@@ -63,7 +63,7 @@ class StoreTranslatorsTest {
 
 		assertThat(order.store()).isEqualTo("Sympla");
 		assertThat(order.number()).isEqualTo("00EXEMPLO01");
-		assertThat(order.items()).containsExactly("Festival Exemplo 2026");
+		assertThat(order.items()).containsExactly("Festival Exemplo 2026", "Inteira - Lote 2");
 		assertThat(order.total()).isEqualByComparingTo(new BigDecimal("58.20"));
 	}
 
@@ -84,7 +84,7 @@ class StoreTranslatorsTest {
 
 		assertThat(order.store()).isEqualTo("Ingresso.com");
 		assertThat(order.number()).isEqualTo("0a0a00000000a000a0a00aa0");
-		assertThat(order.items()).containsExactly("Filme Exemplo");
+		assertThat(order.items()).containsExactly("Filme Exemplo", "Cinema Exemplo Centro");
 		assertThat(order.total()).isEqualByComparingTo(new BigDecimal("36.00"));
 	}
 

@@ -1,6 +1,7 @@
 package dev.financas.classification.infra.order;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -15,7 +16,7 @@ import dev.financas.classification.domain.order.Order;
 
 /**
  * O email "Sua compra foi concluída!" do ingresso.com: o título (o {@code h2} do bloco do evento) é o item, o "Valor
- * total" é o total e o número vem de "O número do seu pedido é". O cinema não entra no nome. Os outros emails do
+ * total" é o total e o número vem de "O número do seu pedido é". O cinema (o primeiro {@code p} do bloco do evento) é o segundo item. Os outros emails do
  * remetente (sem "Valor total") não são recibo.
  */
 @Component
@@ -42,7 +43,12 @@ class IngressoTranslator implements OrderTranslator {
 		if (title == null || ReceiptText.clean(title.text()).isEmpty() || total.isEmpty()) {
 			return Optional.empty();
 		}
+		List<String> items = new ArrayList<>(List.of(ReceiptText.clean(title.text())));
+		Element cinema = title.nextElementSibling();
+		if (cinema != null && !ReceiptText.clean(cinema.text()).isEmpty()) {
+			items.add(ReceiptText.clean(cinema.text()));
+		}
 		return Optional.of(new Order("Ingresso.com", ReceiptText.tokenAfter(text, "O número do seu pedido é").orElse(null),
-				message.sentOn(), total.get(), null, List.of(ReceiptText.clean(title.text()))));
+				message.sentOn(), total.get(), null, items));
 	}
 }
