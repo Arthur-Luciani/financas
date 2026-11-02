@@ -1,12 +1,12 @@
 ---
-status: proposto
+status: aceito
 ---
 
 # ADR-0044: Pedidos do email lidos por um modelo local, e a configuração de Pluggy, email e modelo pela tela Sistema
 
 ## Status
-Proposto (2026-11-02). Decidido com o usuário no preparar da [#422](https://github.com/Arthur-Luciani/financas/issues/422).
-Plano: [`pedidos-pelo-modelo.md`](../plan/pedidos-pelo-modelo.md). Vira aceito na etapa 1, que também marca o
+Aceito (2026-11-02, etapa 1). Decidido com o usuário no preparar da [#422](https://github.com/Arthur-Luciani/financas/issues/422).
+Plano: [`pedidos-pelo-modelo.md`](../plan/pedidos-pelo-modelo.md). Aceito na etapa 1, que também marcou o
 [ADR-0042](0042-pedidos-do-email.md) como substituído em parte (os itens 4 e 7, a parte "nada de LLM" do item 4, a
 conferência pelo total do item 3 e as colunas de tradutor e layout do item 5). O "é pedido" do modelo e a conferência do
 valor no texto são heurísticas ([ADR-0035](0035-heuristica-nova-so-com-adr.md)): entram em

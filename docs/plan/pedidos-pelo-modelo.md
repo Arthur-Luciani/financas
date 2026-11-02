@@ -184,6 +184,18 @@ Fluxos (`FakeMailbox` + `FakeOllama`):
 
 ### Handoff
 
+**Feito:** o leitor pelo modelo local. `Order` ficou com data e itens; `AmountInText`, `OrderMatching.match(reads)`, `OrderModel` (port) e `OllamaOrderModel` (`/api/generate`, `format: json`, temperatura 0, 5 s/120 s); `MailText` (Jsoup, `<sup>` vira vírgula, corte em 12 000); `EmailSettings` lê `ollama` e `modelo` (endereço fora da máquina é ignorado com aviso); V16 (apaga NOTHING/AMBIGUOUS, derruba `order_email` e as colunas, `translator` vira `reader`); saíram tradutores, esqueletos, cobertura, `.eml`; `DemoOrders` virou o modelo da demonstração; contrato e `schema.d.ts` regenerados; ADR-0044 aceito, ADR-0042 substituído em parte; `heuristicas.md` e `dominio.md`. `mvn install` verde (1266 testes), front verde, `verificar.mjs` sem apontamentos.
+
+**Decisões:**
+- `OrderMatching.match` recebe só os pedidos (o valor já foi conferido antes, em `AmountInText`), não o valor: ele ficaria sem uso.
+- `OrderSettings.Search` não ganhou `ollama`/`modelo`: o `OllamaOrderModel` lê o `EmailSettings.model()` a cada chamada; o caso de uso não precisa deles.
+- O prompt é as instruções + `### Template:` + `### Text:` (o model card só mostra o uso por `chat_template_kwargs` do vLLM; o Ollama com GGUF recebe o texto pelo `prompt`). **Conferir à mão no PC**: se o GGUF pedir outro formato, é só `OllamaOrderModel.prompt`.
+- O assunto vai na primeira linha do texto e também conta para o valor no texto.
+
+**Pegadinhas:** o `ImapMailbox.html()` virou `text()` (devolve o texto já convertido); o `FakeMailbox` agora recebe as mensagens por `add(...)`; o remetente `banco.example` do `ignorar` dos fluxos barra qualquer email com esse domínio.
+
+**Pendências:** nenhuma descoberta.
+
 ## 2. A API de configuração
 
 **Revisar:** não — decidido com o usuário; os fluxos afirmam que nenhum segredo volta.

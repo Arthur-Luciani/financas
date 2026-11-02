@@ -1,38 +1,43 @@
 package dev.financas.classification.domain.order;
 
-import java.math.BigDecimal;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
- * Qual dos pedidos lidos é o do gasto (ADR-0042, item 3).
+ * Qual dos pedidos lidos é o do gasto (ADR-0042, item 3, e ADR-0044, item 1).
  *
- * Heurística: o pedido casado com o gasto pelo valor e pela data (docs/heuristicas.md). Vale o pedido cujo total
- * (ou parcela) é igual ao valor do gasto, dentre os emails da janela de datas; dois pedidos válidos são ambíguos e
- * nada é dado; o mesmo pedido disputado por duas transações fica com a de data mais perto, e à mesma distância as
- * duas ficam ambíguas.
+ * Heurística: o pedido casado com o gasto pelo valor no texto e pelo nome (docs/heuristicas.md). Os pedidos que chegam
+ * aqui já citam o valor do gasto e o modelo disse que são pedido; se todos dão o mesmo nome, vale o email mais antigo
+ * (o mesmo pedido chega em vários emails: compra, nota fiscal, envio), e nomes diferentes são ambíguos; o mesmo
+ * pedido disputado por duas transações fica com a de data mais perto, e à mesma distância as duas ficam ambíguas.
  */
 public final class OrderMatching {
 
 	private OrderMatching() {
 	}
 
-	/** O resultado da busca de um gasto de {@code value}, dados os pedidos lidos dos emails achados. */
-	public static SearchOutcome match(BigDecimal value, List<ReadOrder> reads) {
-		Map<String, ReadOrder> valid = new LinkedHashMap<>();
+	/** O resultado da busca de um gasto, dados os pedidos lidos dos emails que passaram nas duas provas. */
+	public static SearchOutcome match(List<ReadOrder> reads) {
+		Map<String, ReadOrder> byMessage = new LinkedHashMap<>();
 		for (ReadOrder read : reads) {
-			if (read.order().costs(value)) {
-				valid.putIfAbsent(read.messageId(), read);
-			}
+			byMessage.putIfAbsent(read.messageId(), read);
 		}
-		return switch (valid.size()) {
-			case 0 -> new SearchOutcome.Nothing();
-			case 1 -> new SearchOutcome.Found(valid.values().iterator().next());
-			default -> new SearchOutcome.Ambiguous();
-		};
+		if (byMessage.isEmpty()) {
+			return new SearchOutcome.Nothing();
+		}
+		long names = byMessage.values().stream().map(read -> read.order().name()).distinct().count();
+		if (names > 1) {
+			return new SearchOutcome.Ambiguous();
+		}
+		ReadOrder oldest = byMessage.values()
+			.stream()
+			.min(Comparator.comparing((ReadOrder read) -> read.order().date()).thenComparing(ReadOrder::messageId))
+			.orElseThrow();
+		return new SearchOutcome.Found(oldest);
 	}
 
 	/** O desempate: o resultado de cada disputa, na ordem das {@code claims}. */

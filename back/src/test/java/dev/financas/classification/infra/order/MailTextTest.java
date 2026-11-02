@@ -1,0 +1,45 @@
+package dev.financas.classification.infra.order;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import org.junit.jupiter.api.Test;
+
+class MailTextTest {
+
+	@Test
+	void aSupAfterADigitBecomesTheCents() {
+		assertThat(MailText.of("<p>Total R$ 37<sup>48</sup></p>")).isEqualTo("Total R$ 37,48");
+	}
+
+	@Test
+	void aSupAfterALetterStaysAsItIs() {
+		assertThat(MailText.of("<p>Nota<sup>1</sup> do pedido</p>")).isEqualTo("Nota1 do pedido");
+	}
+
+	@Test
+	void breaksAndBlocksBecomeLines() {
+		assertThat(MailText.of("<div>Olá<br>Pedido</div><p>Item A</p><table><tr><td>Item</td><td>B</td></tr></table>"))
+			.isEqualTo("Olá\nPedido\nItem A\nItem B");
+	}
+
+	@Test
+	void nonBreakingSpacesAndRunsOfSpacesCollapse() {
+		assertThat(MailText.of("<p>R$&nbsp;42,90   total</p>")).isEqualTo("R$ 42,90 total");
+	}
+
+	@Test
+	void scriptsAndStylesAreDropped() {
+		assertThat(MailText.of("<html><head><title>x</title><style>p{}</style></head><body><p>Oi</p><script>a()</script></body></html>"))
+			.isEqualTo("Oi");
+	}
+
+	@Test
+	void plainTextKeepsItsLines() {
+		assertThat(MailText.ofPlain("Linha 1  \n\n  Linha 2")).isEqualTo("Linha 1\nLinha 2");
+	}
+
+	@Test
+	void theTextIsCutAtTheLimit() {
+		assertThat(MailText.of("<p>" + "a".repeat(MailText.MAX_CHARS + 500) + "</p>")).hasSize(MailText.MAX_CHARS);
+	}
+}

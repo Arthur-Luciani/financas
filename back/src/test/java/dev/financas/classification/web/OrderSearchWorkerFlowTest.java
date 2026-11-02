@@ -20,6 +20,7 @@ import org.springframework.test.context.TestPropertySource;
 import dev.financas.classification.application.order.OrderSearchRepository;
 import dev.financas.classification.application.order.OrderSettings;
 import dev.financas.classification.infra.order.FakeMailbox;
+import dev.financas.classification.infra.order.FakeOllama;
 
 /** O trabalhador da busca de pedidos ligado (ADR-0042): a sincronização que traz um gasto novo o acorda; um lote sem fato novo não. */
 @Import(OrderSearchWorkerFlowTest.FakeConfig.class)
@@ -37,6 +38,12 @@ class OrderSearchWorkerFlowTest extends ClassificationFlowTest {
 
 		@Bean
 		@Primary
+		FakeOllama fakeOllama() {
+			return new FakeOllama();
+		}
+
+		@Bean
+		@Primary
 		OrderSettings fakeSettings() {
 			return () -> Optional.of(new OrderSettings.Search(LocalDate.parse("2000-01-01"), List.of("banco.example")));
 		}
@@ -48,6 +55,9 @@ class OrderSearchWorkerFlowTest extends ClassificationFlowTest {
 
 	@Autowired
 	FakeMailbox mailbox;
+
+	@Autowired
+	FakeOllama ollama;
 
 	@Autowired
 	OrderSearchRepository results;
@@ -67,6 +77,9 @@ class OrderSearchWorkerFlowTest extends ClassificationFlowTest {
 		long first = id(pix(checking, "-5.00", "2026-09-01", "Loja do Worker"));
 		review(first, Map.of("scope", "PAYEE", "accountId", shopping)).ok();
 		await(() -> results.searched().contains(first));
+		mailbox.add("Loja <pedidos@loja.example>", "Você comprou", "2026-09-30", "<w1@loja.example>",
+				"Você comprou: Fone de ouvido com fio\nTotal R$ 42,90");
+		ollama.when("Fone de ouvido com fio", true, "Fone de ouvido com fio");
 
 		long bought = id(pix(checking, "-42.90", "2026-09-30", "Loja do Worker"));
 		await(() -> results.searched().contains(bought));

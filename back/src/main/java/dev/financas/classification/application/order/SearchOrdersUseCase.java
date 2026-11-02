@@ -16,7 +16,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import dev.financas.classification.application.order.OrderExpenses.Expense;
+import dev.financas.classification.domain.order.AmountInText;
 import dev.financas.classification.domain.order.Claim;
+import dev.financas.classification.domain.order.Order;
 import dev.financas.classification.domain.order.OrderMatching;
 import dev.financas.classification.domain.order.ReadOrder;
 import dev.financas.classification.domain.order.SearchOutcome;
@@ -25,8 +27,9 @@ import dev.financas.ledger.domain.transaction.Transaction;
 
 /**
  * Uma rodada da busca de pedidos (ADR-0042): os gastos sem resultado guardado, os mais recentes primeiro, até
- * {@link #MAX_PER_ROUND}; para cada um, procura na caixa o email com o valor, lê os pedidos e casa. Guarda "achou",
- * "nada" e "ambíguo". Se a caixa falha, para (o que já foi buscado fica; o resto é retomado na rodada seguinte). Não
+ * {@link #MAX_PER_ROUND}; para cada um, procura na caixa o email com o valor, confere que o texto cita o valor, pede
+ * ao modelo local que diga se é pedido e casa. Guarda "achou", "nada" e "ambíguo". Se a caixa ou o modelo falha, para
+ * (o que já foi buscado fica; o gasto em curso e o resto são retomados na rodada seguinte). Não
  * passa por lote: a busca é fato externo e não muda nenhuma decisão (o nome vem na etapa seguinte).
  */
 @Service
@@ -47,22 +50,19 @@ public class SearchOrdersUseCase {
 
 	private final Mailbox mailbox;
 
-	private final OrderReader reader;
+	private final OrderModel model;
 
 	private final OrderSettings settings;
-
-	private final LayoutLog layouts;
 
 	private final Clock clock;
 
 	public SearchOrdersUseCase(TransactionRepository transactions, OrderSearchRepository results, Mailbox mailbox,
-			OrderReader reader, OrderSettings settings, LayoutLog layouts, Clock clock) {
+			OrderModel model, OrderSettings settings, Clock clock) {
 		this.transactions = transactions;
 		this.results = results;
 		this.mailbox = mailbox;
-		this.reader = reader;
+		this.model = model;
 		this.settings = settings;
-		this.layouts = layouts;
 		this.clock = clock;
 	}
 
@@ -109,14 +109,25 @@ public class SearchOrdersUseCase {
 				more = false;
 				break;
 			}
-			List<ReadOrder> reads = read(((Mailbox.Result.Messages) result).messages(), config.get().ignore());
-			claims.add(new Claim(expense.id(), expense.date(), OrderMatching.match(expense.value(), reads)));
+			Reading reading = read(((Mailbox.Result.Messages) result).messages(), expense, config.get().ignore());
+			if (reading.failure() != null) {
+				stoppedBy = reading.failure();
+				more = false;
+				break;
+			}
+			claims.add(new Claim(expense.id(), expense.date(), OrderMatching.match(reading.reads())));
 		}
 		int found = save(claims, byId);
+		log.info("Pedidos do email: {} gastos buscados, {} achados{}", claims.size(), found,
+				stoppedBy == null ? "" : ", parou: " + stoppedBy);
 		return new Round(claims.size(), found, stoppedBy, more);
 	}
 
-	private List<ReadOrder> read(List<MailMessage> messages, List<String> ignore) {
+	private record Reading(List<ReadOrder> reads, @org.jspecify.annotations.Nullable String failure) {
+	}
+
+	/** Os emails que citam o valor e que o modelo diz serem pedido; ou a falha do modelo, que encerra a rodada. */
+	private Reading read(List<MailMessage> messages, Expense expense, List<String> ignore) {
 		List<ReadOrder> reads = new ArrayList<>();
 		for (MailMessage message : messages) {
 			String sender = message.sender().toLowerCase(java.util.Locale.ROOT);
@@ -126,33 +137,26 @@ public class SearchOrdersUseCase {
 			if (ignore.stream().anyMatch(entry -> sender.contains(entry.toLowerCase(java.util.Locale.ROOT)))) {
 				continue;
 			}
+			String text = message.subject() + "\n" + message.text();
+			if (!AmountInText.cites(text, expense.value())) {
+				continue;
+			}
 			try {
-				OrderReader.Reading reading = reader.read(message);
-				if (reading instanceof OrderReader.Reading.Read read) {
-					reads.add(read.order());
-					if (read.order().layout() != null) {
-						noteLayout(message, read.order().translator(), read.order().layout(), true);
-					}
+				OrderModel.Result extracted = model.extract(text);
+				if (extracted instanceof OrderModel.Result.Failed failed) {
+					return new Reading(List.of(), failed.reason());
 				}
-				else if (reading instanceof OrderReader.Reading.Unreadable unreadable && unreadable.layout() != null) {
-					noteLayout(message, unreadable.translator(), unreadable.layout(), false);
+				OrderModel.Result.Extracted ok = (OrderModel.Result.Extracted) extracted;
+				List<String> items = ok.items().stream().filter(item -> item != null && !item.isBlank()).toList();
+				if (ok.order() && !items.isEmpty()) {
+					reads.add(new ReadOrder(new Order(message.sentOn(), items), model.name(), message.messageId()));
 				}
 			}
 			catch (RuntimeException e) {
 				log.warn("Um email não foi lido: {}", e.getMessage());
 			}
 		}
-		return reads;
-	}
-
-	/** Registra o layout do email; falha aqui não derruba a rodada. */
-	private void noteLayout(MailMessage message, String translator, String layout, boolean read) {
-		try {
-			layouts.seen(message, translator, layout, read);
-		}
-		catch (RuntimeException e) {
-			log.warn("O layout de um email não foi registrado: {}", e.getMessage());
-		}
+		return new Reading(reads, null);
 	}
 
 	/** Desempata (entre as transações da rodada e as já guardadas), grava e devolve quantas ficaram com "achou". */
