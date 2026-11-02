@@ -231,6 +231,18 @@ como `registryName`, na revisão ("No CNPJ: …") e em O que o Cofre aprendeu; m
 como apelido para quem não tem apelido (`fromRegistry`, "(do CNPJ)" na prévia) quando ele difere do nome mostrado e cabe no limite
 do apelido; senão vale a regra das maiúsculas.
 
+**Busca de pedidos no email** (ADR-0042, `classification/*/order`). Com o `email.properties` configurado, um trabalhador em segundo plano
+(`OrderSearchWorker`, acordado por evento como o do CNPJ, ADR-0043: na subida e depois de cada lote gravado que trouxe lançamento de fato
+novo; `SearchOrdersUseCase`) pega os gastos (alguma parte `EXPENSE`, um só lançamento de fato, confirmado, em conta acompanhada) com data
+a partir do `desde` e sem resultado guardado, os mais recentes primeiro, até 50 por rodada. Para cada um procura no Gmail (IMAP,
+`X-GM-RAW`, o valor com vírgula numa janela de 5 dias antes a 1 depois da data do gasto), lê cada email achado com o tradutor do
+remetente (`OrderReader`; hoje só o Mercado Livre) e casa pelo valor: o total do pedido ou a parcela igual ao gasto (`OrderMatching`).
+Um pedido válido é "achou"; nenhum é "nada"; mais de um é "ambíguo". O mesmo pedido disputado por duas transações fica com a de data mais
+perto, e à mesma distância as duas ficam ambíguas. O resultado vai para `order_search` (loja, número, data, total, parcela, itens, tradutor
+e o `Message-ID`; nunca o corpo do email). É fato externo: não passa por lote, não cria nem muda lançamento e não muda nome nem categoria
+(o nome vem na etapa seguinte do plano). `GET /api/orders/coverage?from=&to=` devolve, no período, buscados, achados por tradutor,
+ambíguos, nada e a lista dos gastos sem email; cada rodada deixa uma linha no log.
+
 ---
 
 ## 5. As Fontes (`sources`)
@@ -338,6 +350,7 @@ automático antes de migrar um banco com dados). Dinheiro em `TEXT` decimal com 
 | V10 Favorecido sem padrão e "sou eu" | recria `payee` sem `default_account_id` e `self` (fica `id`, `nickname`, datas), fora da transação do Flyway e com `foreign_keys` desligado só durante a troca, para a cascata não apagar `payee_identifier` |
 | V11 Marca de revisão por regra | `review_mark.by_rule` (0 ou 1): a decisão foi uma regra criada na revisão (as de antes ficam em 0) |
 | V12 Consulta de CNPJ | `company` (CNPJ, achou ou não, nome fantasia, razão social, CNAE principal, instante da consulta): a resposta da BrasilAPI, sem lote |
+| V13 Pedidos do email | `order_search` (a transação, o resultado `FOUND`/`NOTHING`/`AMBIGUOUS` e, no achou, loja, número, data, total, parcela, itens, tradutor, `Message-ID`, instante da busca): sem lote, some com a transação |
 
 ```mermaid
 erDiagram
