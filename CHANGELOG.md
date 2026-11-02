@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.14.0](https://github.com/Arthur-Luciani/financas/compare/v1.13.0...v1.14.0) (2026-11-02)
+
+
+### Features
+
+* **cnpj:** consulta de CNPJ acordada por evento (ADR-0043) ([#410](https://github.com/Arthur-Luciani/financas/issues/410)) ([757e8ee](https://github.com/Arthur-Luciani/financas/commit/757e8ee734f94bda1b6de26395d6ae1ca94a9576))
+* Consultar o CNPJ do favorecido para nome e pista de categoria ([#95](https://github.com/Arthur-Luciani/financas/issues/95)) ([#401](https://github.com/Arthur-Luciani/financas/issues/401)) ([899084b](https://github.com/Arthur-Luciani/financas/commit/899084b0bae5f7e8bf34f3e7c7819fe4a9268750))
+* **front:** detalhes abrem no painel lateral e a página para sob o diálogo ([#395](https://github.com/Arthur-Luciani/financas/issues/395)) ([2a6bbeb](https://github.com/Arthur-Luciani/financas/commit/2a6bbebbf7e94e479492d60c0ef46f84d12dd204)), closes [#392](https://github.com/Arthur-Luciani/financas/issues/392) [#393](https://github.com/Arthur-Luciani/financas/issues/393)
+* Pedidos do email dão nome aos gastos: busca pelo valor, tradutores por loja e layouts que se acumulam ([#404](https://github.com/Arthur-Luciani/financas/issues/404)) ([#419](https://github.com/Arthur-Luciani/financas/issues/419)) ([8056d41](https://github.com/Arthur-Luciani/financas/commit/8056d416d8d75fb7af6e91abe97ee683adbc9a11))
+
+
+### Bug Fixes
+
+* **piloto:** vigia aceita seção ### do formulário da issue ([#409](https://github.com/Arthur-Luciani/financas/issues/409)) ([b2ef0e0](https://github.com/Arthur-Luciani/financas/commit/b2ef0e0c7eb057be8280cd0fca8401a9f0c58449))
+
 ## [1.13.0](https://github.com/Arthur-Luciani/financas/compare/v1.12.0...v1.13.0) (2026-10-30)
 
 
