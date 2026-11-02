@@ -309,6 +309,12 @@ subtotal); o "Atualização de envio" não lê. VTEX: loja "lojaexemplo", item "
 
 ### Handoff
 
+- **Feito:** `ShopifyTranslator` (remetente em `shopifyemail.com`; loja o nome de exibição do remetente, com o cabeçalho do email de reserva; itens das linhas "item × quantidade", sem a quantidade; total do "Total R$ …"; número do "Pedido n") e `VtexTranslator` (remetente em `vtex.com.br`; loja do "Fornecido e entregue por"; itens da lista do pacote; total da linha "Total"; número do "Pedido #"). Ambos são `@Component` e o leitor já os escolhe pelo remetente (a escolha é por domínio, não pelo endereço exato). Testes: quatro em `StoreTranslatorsTest` (as duas fixtures, o aviso de envio como "não consegui ler", os remetentes que não são deles) e um fluxo em `OrderSearchFlowTest` com um gasto de cada plataforma, "achou" com o tradutor certo.
+- **Pendente:** nada desta etapa.
+- **Decisões:** a quantidade ("× 1") sai do item, para o nome da transação ficar só com o produto.
+- **Pegadinhas:** o "Subtotal" do Shopify não confunde o total porque o rótulo só casa sem letra antes.
+- **Pendências descobertas:** nenhuma. → descartada (nada achado fora do escopo)
+
 ## 5. O fallback geral
 
 **Revisar:** não — o usuário pediu a entrega sem parar em etapa; é a heurística que erra mais, então se confere no PR final, e o lote se desfaz.

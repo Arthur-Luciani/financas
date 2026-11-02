@@ -121,6 +121,23 @@ class OrderSearchFlowTest extends ClassificationFlowTest {
 	}
 
 	@Test
+	void shopifyAndVtexExpensesAreFoundByTheirPlatformTranslators() {
+		long checking = checking("Conta Pedidos Plataformas");
+		long shopping = category("Compras Plataformas");
+		long shirt = expense(checking, shopping, "-189.90", "2026-06-24", "Loja Exemplo Pix");
+		long shoes = expense(checking, shopping, "-1099.90", "2026-01-15", "Loja Exemplo Tenis");
+
+		search.round();
+
+		var found = results.found();
+		assertThat(found).anyMatch(s -> s.transactionId() == shirt && s.read().translator().equals("shopify")
+				&& s.read().order().store().equals("Loja Exemplo")
+				&& s.read().order().items().equals(List.of("Camiseta Exemplo")));
+		assertThat(found).anyMatch(s -> s.transactionId() == shoes && s.read().translator().equals("vtex")
+				&& s.read().order().items().equals(List.of("Tênis Exemplo 42")));
+	}
+
+	@Test
 	void twoExpensesOfTheSameValueAndDayFightForTheOrderAndBothAreAmbiguous() {
 		long checking = checking("Conta Pedidos 2");
 		long shopping = category("Compras 2");
