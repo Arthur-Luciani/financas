@@ -13,6 +13,15 @@ final class ReceiptText {
 	private ReceiptText() {
 	}
 
+	/** O endereço do remetente ({@code Nome <a@b>} ou {@code a@b}) está no domínio {@code domain} ou num subdomínio dele? */
+	static boolean senderIn(String sender, String domain) {
+		int open = sender.lastIndexOf('<');
+		String address = (open >= 0 ? sender.substring(open + 1).replace(">", "") : sender).strip().toLowerCase(java.util.Locale.ROOT);
+		int at = address.lastIndexOf('@');
+		String host = at >= 0 ? address.substring(at + 1) : "";
+		return host.equals(domain) || host.endsWith("." + domain);
+	}
+
 	/** O texto sem espaços duplicados nem espaços não separáveis. */
 	static String clean(String text) {
 		return text.replace(' ', ' ').replaceAll("\\s+", " ").strip();

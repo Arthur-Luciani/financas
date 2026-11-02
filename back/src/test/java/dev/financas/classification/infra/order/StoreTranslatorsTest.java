@@ -25,6 +25,10 @@ class StoreTranslatorsTest {
 
 	private final IngressoTranslator ingresso = new IngressoTranslator();
 
+	private final ShopifyTranslator shopify = new ShopifyTranslator();
+
+	private final VtexTranslator vtex = new VtexTranslator();
+
 	private static MailMessage load(String file) throws Exception {
 		try (InputStream in = StoreTranslatorsTest.class.getResourceAsStream("/pedidos/" + file + ".eml")) {
 			MimeMessage mime = new MimeMessage(Session.getInstance(new Properties()), in);
@@ -89,11 +93,54 @@ class StoreTranslatorsTest {
 	}
 
 	@Test
+	void shopifyReadsTheStoreFromTheSenderAndTheTotalWithTheDiscount() throws Exception {
+		MailMessage message = load("shopify");
+
+		assertThat(shopify.handles(message)).isTrue();
+		Order order = shopify.translate(message).orElseThrow();
+
+		assertThat(order.store()).isEqualTo("Loja Exemplo");
+		assertThat(order.number()).isEqualTo("12345");
+		assertThat(order.items()).containsExactly("Camiseta Exemplo");
+		assertThat(order.total()).isEqualByComparingTo(new BigDecimal("189.90"));
+	}
+
+	@Test
+	void shopifyShippingUpdateIsNotAReceipt() throws Exception {
+		MailMessage message = load("shopify-envio");
+
+		assertThat(shopify.handles(message)).isTrue();
+		assertThat(shopify.translate(message)).isEmpty();
+	}
+
+	@Test
+	void vtexReadsTheSellerTheItemTheNumberAndTheThousandsTotal() throws Exception {
+		MailMessage message = load("vtex");
+
+		assertThat(vtex.handles(message)).isTrue();
+		Order order = vtex.translate(message).orElseThrow();
+
+		assertThat(order.store()).isEqualTo("lojaexemplo");
+		assertThat(order.number()).isEqualTo("1600000000000-01");
+		assertThat(order.items()).containsExactly("Tênis Exemplo 42");
+		assertThat(order.total()).isEqualByComparingTo(new BigDecimal("1099.90"));
+	}
+
+	@Test
+	void platformTranslatorsDoNotTakeOtherSenders() throws Exception {
+		assertThat(shopify.handles(load("vtex"))).isFalse();
+		assertThat(vtex.handles(load("shopify"))).isFalse();
+		assertThat(vtex.handles(load("sympla"))).isFalse();
+	}
+
+	@Test
 	void theReaderPicksTheTranslatorBySender() throws Exception {
-		var reader = new TranslatingOrderReader(List.of(googlePlay, sympla, ingresso));
+		var reader = new TranslatingOrderReader(List.of(googlePlay, sympla, ingresso, shopify, vtex));
 
 		assertThat(reader.read(load("sympla"))).isInstanceOf(OrderReader.Reading.Read.class);
 		assertThat(reader.read(load("sympla-lembrete"))).isInstanceOf(OrderReader.Reading.Unreadable.class);
+		assertThat(reader.read(load("shopify"))).isInstanceOf(OrderReader.Reading.Read.class);
+		assertThat(reader.read(load("shopify-envio"))).isInstanceOf(OrderReader.Reading.Unreadable.class);
 		assertThat(reader.read(load("banco-aviso"))).isInstanceOf(OrderReader.Reading.NotMine.class);
 	}
 }
