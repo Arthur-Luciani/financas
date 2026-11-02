@@ -135,7 +135,7 @@ abstract class DemoFlowBase {
 			.body(JsonNode.class);
 	}
 
-	private RestClient client() {
+	RestClient client() {
 		return RestClient.builder()
 			.baseUrl("http://localhost:" + port)
 			.requestFactory(new JdkClientHttpRequestFactory())

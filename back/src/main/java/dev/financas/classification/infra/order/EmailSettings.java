@@ -18,6 +18,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+import dev.financas.classification.application.order.EmailSettingsStore;
+import dev.financas.classification.application.order.OllamaAddress;
 import dev.financas.classification.application.order.OrderSettings;
 
 /**
@@ -28,7 +30,7 @@ import dev.financas.classification.application.order.OrderSettings;
  * pedidos; padrões no {@code cofre.yml}). Sem o arquivo, ou sem usuário e senha, a busca não roda.
  */
 @Component
-public class EmailSettings implements OrderSettings {
+public class EmailSettings implements OrderSettings, EmailSettingsStore {
 
 	private static final Logger log = LoggerFactory.getLogger(EmailSettings.class);
 
@@ -87,27 +89,12 @@ public class EmailSettings implements OrderSettings {
 		Properties properties = read().orElseGet(Properties::new);
 		String name = properties.getProperty("modelo", "").strip();
 		String base = properties.getProperty("ollama", "").strip();
-		if (!base.isEmpty() && !isLocal(base)) {
+		if (!base.isEmpty() && !OllamaAddress.isLocal(base)) {
 			log.warn("O 'ollama' do email.properties não é um endereço da própria máquina; vale o padrão");
 			base = "";
 		}
-		return new Model(name.isEmpty() ? modelDefault : name, base.isEmpty() ? ollamaDefault : base);
-	}
-
-	/** O endereço é da própria máquina ({@code localhost}, {@code 127.0.0.1} ou {@code ::1}) e é http(s)? */
-	static boolean isLocal(String address) {
-		try {
-			String stripped = address.strip();
-			java.net.URI uri = java.net.URI.create(stripped.contains("://") ? stripped : "http://" + stripped);
-			String scheme = uri.getScheme();
-			String host = uri.getHost();
-			return host != null && ("http".equals(scheme) || "https".equals(scheme))
-					&& (host.equalsIgnoreCase("localhost") || host.equals("127.0.0.1") || host.equals("[::1]")
-							|| host.equals("::1"));
-		}
-		catch (IllegalArgumentException e) {
-			return false;
-		}
+		return new Model(name.isEmpty() ? modelDefault : name,
+				OllamaAddress.withScheme(base.isEmpty() ? ollamaDefault : base));
 	}
 
 	private Optional<Properties> read() {
@@ -135,6 +122,58 @@ public class EmailSettings implements OrderSettings {
 			return Optional.empty();
 		}
 		return Optional.of(properties);
+	}
+
+	@Override
+	public State state() {
+		Properties properties = read().orElseGet(Properties::new);
+		Model model = model();
+		return new State(value(properties, "usuario"), !blank(properties.getProperty("senhaDeApp")),
+				value(properties, "desde"), value(properties, "ignorar"), model.baseUrl(), model.name(),
+				file.toAbsolutePath().toString());
+	}
+
+	@Override
+	public synchronized void save(Update update) {
+		Properties properties;
+		try {
+			properties = AtomicProperties.read(file);
+		}
+		catch (IOException e) {
+			// ler falhou: gravar a partir de um arquivo vazio apagaria a senha e as chaves que a tela não conhece
+			throw new IllegalStateException("Não foi possível ler " + file + " antes de gravar: " + e.getMessage(), e);
+		}
+		put(properties, "usuario", update.user());
+		if (!blank(update.appPassword())) {
+			properties.setProperty("senhaDeApp", update.appPassword().strip());
+		}
+		put(properties, "desde", update.since());
+		put(properties, "ignorar", update.ignore());
+		put(properties, "ollama", update.ollama());
+		put(properties, "modelo", update.model());
+		try {
+			AtomicProperties.write(file, properties);
+		}
+		catch (IOException e) {
+			throw new IllegalStateException("Não foi possível gravar " + file + ": " + e.getMessage(), e);
+		}
+	}
+
+	private static void put(Properties properties, String key, String value) {
+		if (value == null) {
+			return;
+		}
+		if (value.isBlank()) {
+			properties.remove(key);
+		}
+		else {
+			properties.setProperty(key, value.strip());
+		}
+	}
+
+	private static String value(Properties properties, String key) {
+		String value = properties.getProperty(key);
+		return value == null ? "" : value.strip();
 	}
 
 	private static boolean blank(String value) {

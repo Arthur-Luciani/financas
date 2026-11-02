@@ -298,6 +298,28 @@ pasta e `move` com `ATOMIC_MOVE`), e uma falha no meio deixa o arquivo antigo.
 
 ### Handoff
 
+**Feito:** a API de configuração. Pluggy: `PluggySettingsStore` (port), `PluggySettingsUseCase`, `PluggySettingsFile` (grava o `pluggy.properties`), `PluggyClient.authenticate()` (extraí `requestKey()`; a `apiKey` em uso não é tocada) e `ConnectionSettingsController` (`GET`/`PUT /api/connections/settings`, `POST .../test`). Email e modelo: `EmailSettingsStore` (port, implementado pelo `EmailSettings`), `EmailSettingsUseCase`, `OrderSettingsController` (`GET`/`PUT /api/orders/settings`, `POST .../test/{gmail|ollama|modelo}`), `Mailbox.check()` (`ImapMailbox`), `OrderModel.checkServer()`/`checkModel()` (`OllamaOrderModel`, `GET /api/tags`), `SettingsCheck` e `OllamaAddress`. Demonstração: `DemoPluggySettings`, `DemoEmailSettings` e os `check` do `DemoOrders` (409 "Na demonstração nada é gravado nem testado."). Fluxos com os segredos procurados no corpo de GET/PUT/test, 415, 400, preservação de chaves, ambiente e demonstração; unidades do `toString`, da gravação atômica e dos checks do Ollama. Contrato, `schema.d.ts` e `docs/dominio.md` atualizados. `mvn install` verde (1292 testes), `verificar.mjs` sem apontamentos.
+
+**Decisões:**
+- `null` mantém qualquer campo do `PUT`; `""` apaga a chave (exceto `model`, vazio dá 400, e os segredos, que vazios mantêm).
+- O estado do email mostra o `ollama` e o `model` que valem (os do arquivo ou os padrões), com o esquema `http://` acrescentado; a tela grava o que mostra.
+- O `PUT` e o teste passam por `ensureEditable()` do store, que a demonstração faz lançar; assim o 409 não depende do caso de uso saber da demonstração.
+- A mensagem de recusa do Pluggy ficou "O Pluggy recusou as credenciais (clientId ou clientSecret)", valendo para a sincronização também.
+- Cada contexto tem a sua cópia de `AtomicProperties` (sem pacote compartilhado entre contextos, o ArchUnit não deixa).
+- O endereço do Ollama sem esquema (`localhost:11434`) agora ganha `http://` em `EmailSettings.model()`; antes a URI saía inválida.
+
+**Pegadinhas:** o `FlowTest` aponta o arquivo de credenciais do Pluggy para um `target/` compartilhado e o do email para o `~/.financas`; os fluxos que gravam trocam os dois por arquivos na pasta temporária do teste (`cofre.pluggy.credentials-file` e `cofre.email.credentials-file`).
+
+**Pendências:**
+- (`/code-review`) `save()` do email partia de arquivo vazio se a leitura falhasse e apagaria a senha → resolvida aqui (agora recusa); os `POST .../test` não exigiam JSON e um site aberto no navegador poderia disparar logins → resolvida aqui (`consumes` JSON); a troca atômica no Windows falha com `AccessDeniedException` se outra thread lê o arquivo → resolvida aqui (até 5 tentativas); o teste do Pluggy com variáveis de ambiente testa as do ambiente → resolvida aqui (a mensagem diz isso); o wrapper `EmailSettings.isLocal` → resolvida aqui (removido).
+- `model` vazio dá 400 em vez de voltar ao padrão → descartada (decidido no contrato: "modelo vazio responde 400").
+- `AtomicProperties` duplicada em `sources` e `classification` → descartada (sem pacote compartilhado entre contextos, o ArchUnit não deixa).
+- `isLocal` é textual e recusa formas raras (`localhost.`, `0:0:0:0:0:0:0:1`) → descartada (recusar é o lado seguro: o texto do email não pode sair do PC).
+- `clientId`/`clientSecret` aceitam qualquer texto → descartada (o botão Testar mostra a recusa; o contrato valida só o `desde`).
+- o estado do email mostra o `ollama` com `http://` mesmo que o arquivo guarde sem → descartada (a tela grava o que mostra, que vale igual).
+- o teste do Gmail com o IMAP de verdade só se vê à mão no PC (o `ImapMailbox.check()` não tem teste automático, como o `search`) → descartada (teste nenhum chama o Gmail; conferido na etapa de conferência manual do PR final).
+- o teste do Pluggy só autentica; não lê o item → descartada (o contrato manda só o `POST /auth`).
+
 ## 3. A seção Configuração no Sistema
 
 **Revisar:** não — decidido com o usuário; o PR leva os prints da seção (`comprovar-pr`).

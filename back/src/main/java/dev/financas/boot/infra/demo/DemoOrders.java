@@ -16,6 +16,7 @@ import dev.financas.classification.application.order.MailMessage;
 import dev.financas.classification.application.order.Mailbox;
 import dev.financas.classification.application.order.OrderModel;
 import dev.financas.classification.application.order.OrderSettings;
+import dev.financas.classification.application.order.SettingsCheck;
 import dev.financas.sources.infra.pluggy.PluggyTranslator;
 
 /**
@@ -27,6 +28,9 @@ import dev.financas.sources.infra.pluggy.PluggyTranslator;
 @Primary
 @Profile(DemoEnvironment.PROFILE)
 public class DemoOrders implements Mailbox, OrderModel, OrderSettings {
+
+	/** A resposta de gravar ou testar a configuração na demonstração. */
+	static final String READ_ONLY = "Na demonstração nada é gravado nem testado.";
 
 	private record Spec(String amount, String store, List<String> items) {
 
@@ -71,6 +75,21 @@ public class DemoOrders implements Mailbox, OrderModel, OrderSettings {
 			.map(entry -> new MailMessage("pedidos@demo.invalid", "Seu pedido", entry.date(), entry.messageId(),
 					entry.spec().text()))
 			.toList());
+	}
+
+	@Override
+	public SettingsCheck check() {
+		return SettingsCheck.failed(READ_ONLY);
+	}
+
+	@Override
+	public SettingsCheck checkServer() {
+		return SettingsCheck.failed(READ_ONLY);
+	}
+
+	@Override
+	public SettingsCheck checkModel() {
+		return SettingsCheck.failed(READ_ONLY);
 	}
 
 	@Override

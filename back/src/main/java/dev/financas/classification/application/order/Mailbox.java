@@ -10,6 +10,9 @@ public interface Mailbox {
 	/** Os emails com o valor, enviados de {@code from} a {@code to} (inclusive). */
 	Result search(BigDecimal value, LocalDate from, LocalDate to);
 
+	/** Testa o acesso com o que está configurado: o login e a pasta "Todos os e-mails" (a tela de configuração). */
+	SettingsCheck check();
+
 	sealed interface Result {
 
 		record Messages(List<MailMessage> messages) implements Result {
