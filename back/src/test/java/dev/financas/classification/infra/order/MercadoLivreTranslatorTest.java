@@ -65,7 +65,7 @@ class MercadoLivreTranslatorTest {
 	@Test
 	void otherSendersAreNotHandled() throws Exception {
 		assertThat(translator.handles(load("banco-aviso"))).isFalse();
-		assertThat(new TranslatingOrderReader(List.of(translator)).read(load("banco-aviso")))
-			.isInstanceOf(dev.financas.classification.application.order.OrderReader.Reading.NotMine.class);
+		assertThat(new TranslatingOrderReader(List.of(translator), new GenericOrderReader()).read(load("generico-sem-total")))
+			.isEqualTo(new dev.financas.classification.application.order.OrderReader.Reading.Unreadable("generic"));
 	}
 }

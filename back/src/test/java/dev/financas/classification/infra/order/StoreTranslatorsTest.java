@@ -135,12 +135,14 @@ class StoreTranslatorsTest {
 
 	@Test
 	void theReaderPicksTheTranslatorBySender() throws Exception {
-		var reader = new TranslatingOrderReader(List.of(googlePlay, sympla, ingresso, shopify, vtex));
+		var reader = new TranslatingOrderReader(List.of(googlePlay, sympla, ingresso, shopify, vtex),
+				new GenericOrderReader());
 
 		assertThat(reader.read(load("sympla"))).isInstanceOf(OrderReader.Reading.Read.class);
 		assertThat(reader.read(load("sympla-lembrete"))).isInstanceOf(OrderReader.Reading.Unreadable.class);
 		assertThat(reader.read(load("shopify"))).isInstanceOf(OrderReader.Reading.Read.class);
 		assertThat(reader.read(load("shopify-envio"))).isInstanceOf(OrderReader.Reading.Unreadable.class);
-		assertThat(reader.read(load("banco-aviso"))).isInstanceOf(OrderReader.Reading.NotMine.class);
+		assertThat(reader.read(load("generico"))).isInstanceOf(OrderReader.Reading.Read.class);
+		assertThat(reader.read(load("generico-sem-total"))).isInstanceOf(OrderReader.Reading.Unreadable.class);
 	}
 }

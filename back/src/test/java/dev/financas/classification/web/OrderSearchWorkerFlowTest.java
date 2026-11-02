@@ -38,7 +38,7 @@ class OrderSearchWorkerFlowTest extends ClassificationFlowTest {
 		@Bean
 		@Primary
 		OrderSettings fakeSettings() {
-			return () -> Optional.of(new OrderSettings.Search(LocalDate.parse("2000-01-01"), List.of()));
+			return () -> Optional.of(new OrderSettings.Search(LocalDate.parse("2000-01-01"), List.of("banco.example")));
 		}
 	}
 

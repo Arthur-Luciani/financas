@@ -121,6 +121,22 @@ class OrderSearchFlowTest extends ClassificationFlowTest {
 	}
 
 	@Test
+	void anExpenseOfAShopWithoutTranslatorIsFoundByTheGenericFallbackAndANewsletterIsNot() {
+		long checking = checking("Conta Pedidos Generico");
+		long shopping = category("Compras Generico");
+		long stationery = expense(checking, shopping, "-77.50", "2026-10-15", "Papelaria Exemplo");
+
+		search.round();
+
+		var found = results.found();
+		assertThat(found).anyMatch(s -> s.transactionId() == stationery && s.read().translator().equals("generic")
+				&& s.read().order().store().equals("Papelaria Exemplo")
+				&& s.read().order().items().equals(List.of("Papelaria Exemplo")));
+		var coverage = api().get("/api/orders/coverage?from=2026-10-15&to=2026-10-15").ok();
+		assertThat(coverage.get("byTranslator").get("generic").asInt()).isEqualTo(1);
+	}
+
+	@Test
 	void shopifyAndVtexExpensesAreFoundByTheirPlatformTranslators() {
 		long checking = checking("Conta Pedidos Plataformas");
 		long shopping = category("Compras Plataformas");
@@ -201,7 +217,7 @@ class OrderSearchFlowTest extends ClassificationFlowTest {
 		long checking = checking("Conta Pedidos 6");
 		long shopping = category("Compras 6");
 		long id = expense(checking, shopping, "-42.90", "2026-09-29", "Loja Ignorada");
-		ignored = List.of("mercadolivre");
+		ignored = List.of("mercadolivre", "banco.example");
 		try {
 			search.round();
 		}
