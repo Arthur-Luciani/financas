@@ -1379,7 +1379,7 @@ export interface components {
             /** Format: date-time */
             at: string;
             /** @enum {string} */
-            cause: "TRANSACTION" | "ACCOUNTS" | "REVIEW" | "RULES" | "PAYEES" | "ANCHOR" | "SYNC" | "MIGRATION" | "DEMO" | "UNDO";
+            cause: "TRANSACTION" | "ACCOUNTS" | "REVIEW" | "RULES" | "PAYEES" | "ANCHOR" | "SYNC" | "MIGRATION" | "DEMO" | "ORDERS" | "UNDO";
             summary: string;
             /** Format: int32 */
             changeCount: number;

@@ -11,6 +11,7 @@ const CAUSE_LABELS: Record<ChangeCause, string> = {
   SYNC: 'Sincronização',
   MIGRATION: 'Migração do app antigo',
   DEMO: 'Dados da demonstração',
+  ORDERS: 'Pedidos do email',
   UNDO: 'Desfazer',
 };
 

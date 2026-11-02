@@ -72,6 +72,8 @@ class OrderSearchWorkerFlowTest extends ClassificationFlowTest {
 		await(() -> results.searched().contains(bought));
 
 		assertThat(results.found()).anyMatch(stored -> stored.transactionId() == bought);
+		await(() -> "Fone de ouvido com fio".equals(resolution(bought).get("name").asString()));
+		assertThat(resolution(bought).get("name").asString()).isEqualTo("Fone de ouvido com fio");
 
 		await(() -> mailbox.searches.get() > 0 && results.searched().contains(bought));
 		int calls = mailbox.searches.get();

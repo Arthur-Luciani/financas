@@ -4202,7 +4202,7 @@
           },
           "cause" : {
             "type" : "string",
-            "enum" : [ "TRANSACTION", "ACCOUNTS", "REVIEW", "RULES", "PAYEES", "ANCHOR", "SYNC", "MIGRATION", "DEMO", "UNDO" ]
+            "enum" : [ "TRANSACTION", "ACCOUNTS", "REVIEW", "RULES", "PAYEES", "ANCHOR", "SYNC", "MIGRATION", "DEMO", "ORDERS", "UNDO" ]
           },
           "summary" : {
             "type" : "string"

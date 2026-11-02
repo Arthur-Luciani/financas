@@ -120,6 +120,26 @@ class DemoFlowTest extends DemoFlowBase {
 
 	@Test
 	@Order(6)
+	void theOrdersOfTheFictionalMailboxNameTwoExpensesInOneBatchThatCanBeUndone() throws InterruptedException {
+		long deadline = System.nanoTime() + java.time.Duration.ofSeconds(20).toNanos();
+		List<String> names = List.of();
+		while (System.nanoTime() < deadline) {
+			names = list(get("/api/transactions?from=2026-01-01&to=2026-12-31")).stream()
+				.map(tx -> tx.toString())
+				.toList();
+			if (names.stream().anyMatch(tx -> tx.contains("Kit de taças de cristal e mais 1"))
+					&& names.stream().anyMatch(tx -> tx.contains("Passagem São Paulo – Salvador"))) {
+				break;
+			}
+			Thread.sleep(100);
+		}
+		assertThat(names).anyMatch(tx -> tx.contains("Kit de taças de cristal e mais 1"));
+		assertThat(names).anyMatch(tx -> tx.contains("Passagem São Paulo – Salvador (ida e volta)"));
+		assertThat(batchOf("ORDERS").get("summary").asString()).startsWith("Pedidos do email");
+	}
+
+	@Test
+	@Order(6)
 	void theBakeryMovedByHandHasNoBaseForARuleSoItDoesNotAskForOne() {
 		JsonNode bakery = list(get("/api/payees")).stream()
 			.filter(payee -> payee.get("name").asString().contains("Trigo Bom"))

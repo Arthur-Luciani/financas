@@ -19,6 +19,7 @@ import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
+import dev.financas.classification.application.order.ApplyOrderNamesUseCase;
 import dev.financas.classification.application.order.SearchOrdersUseCase;
 import dev.financas.classification.application.order.SearchOrdersUseCase.Round;
 import dev.financas.history.application.BatchRecorded;
@@ -33,8 +34,8 @@ import dev.financas.ledger.domain.transaction.Transaction;
  * {@code CompanyWorker}): uma rodada na subida e uma depois de cada lote gravado que trouxe lançamento de fato novo
  * (o critério do {@code ClassifyOnBatchClose}). Uma thread só; os pedidos se juntam. Se a rodada parou no teto com
  * mais gastos pendentes, agenda outra; se a caixa falhou, não (o próximo evento retoma). Desligada por
- * {@code cofre.email.enabled=false} (os testes) e, sem o {@code email.properties}, a rodada não faz nada. Uma linha de
- * log por rodada.
+ * {@code cofre.email.enabled=false} (os testes) e, sem o {@code email.properties}, a rodada não faz nada. Ao fim da
+ * rodada, aplica os nomes dos pedidos achados ({@link ApplyOrderNamesUseCase}). Uma linha de log por rodada.
  */
 @Component
 @ConditionalOnProperty(name = "cofre.email.enabled", havingValue = "true", matchIfMissing = true)
@@ -55,12 +56,21 @@ public class OrderSearchWorker implements BatchRecorded {
 	private volatile boolean ready;
 
 	@Autowired
-	public OrderSearchWorker(SearchOrdersUseCase search) {
+	public OrderSearchWorker(SearchOrdersUseCase search, ApplyOrderNamesUseCase names) {
 		this(Executors.newSingleThreadExecutor(runnable -> {
 			Thread thread = new Thread(runnable, "busca-pedidos");
 			thread.setDaemon(true);
 			return thread;
-		}), search::round, true);
+		}), () -> {
+			Round result = search.round();
+			try {
+				names.execute();
+			}
+			catch (RuntimeException e) {
+				log.warn("Os nomes dos pedidos não foram aplicados: {}", e.getMessage());
+			}
+			return result;
+		}, true);
 	}
 
 	/** Para os testes: o executor e a rodada vêm de fora. */

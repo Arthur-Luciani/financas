@@ -4,6 +4,9 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
+
+import dev.financas.ledger.domain.transaction.Transaction;
 
 /**
  * O que um email de compra diz do pedido (ADR-0042): a loja, o número (se o email traz), a data, o total, o valor da
@@ -36,6 +39,24 @@ public record Order(String store, @org.jspecify.annotations.Nullable String numb
 	/** O gasto de {@code value} é este pedido? O total e a parcela valem. */
 	public boolean costs(BigDecimal value) {
 		return total.compareTo(value) == 0 || (installment != null && installment.compareTo(value) == 0);
+	}
+
+	/**
+	 * O nome que o pedido dá à transação (ADR-0042): só o que foi comprado, sem a loja. O primeiro item; com mais de
+	 * um, "{primeiro} e mais {n}". Cortado em {@link Transaction#MAX_TITLE_LENGTH}: corta o item e mantém o sufixo
+	 * inteiro. Sem itens, não há nome.
+	 */
+	public Optional<String> name() {
+		if (items.isEmpty()) {
+			return Optional.empty();
+		}
+		String suffix = items.size() > 1 ? " e mais " + (items.size() - 1) : "";
+		int room = Transaction.MAX_TITLE_LENGTH - suffix.length();
+		String first = items.getFirst().replaceAll("\\s+", " ");
+		if (first.length() > room) {
+			first = first.substring(0, room).stripTrailing();
+		}
+		return Optional.of(first + suffix);
 	}
 
 	private static BigDecimal requireMoney(BigDecimal value, String what) {

@@ -87,4 +87,33 @@ class OrderMatchingTest {
 				new Claim(2, LocalDate.parse("2026-09-29"), new SearchOutcome.Nothing())));
 		assertThat(resolved).containsExactly(found, new SearchOutcome.Nothing());
 	}
+
+	private static Order withItems(String... items) {
+		return new Order("Loja", null, LocalDate.parse("2026-10-01"), new BigDecimal("10.00"), null, List.of(items));
+	}
+
+	@Test
+	void theNameIsTheItemAndWithManyTheFirstAndTheCount() {
+		assertThat(withItems("Fone de ouvido com fio").name()).contains("Fone de ouvido com fio");
+		assertThat(withItems("Fone", "Capa", "Cabo").name()).contains("Fone e mais 2");
+	}
+
+	@Test
+	void aLongNameIsCutInTheItemAndTheSuffixStaysWhole() {
+		String longItem = "a".repeat(80);
+		assertThat(withItems(longItem).name()).hasValue("a".repeat(60));
+		String name = withItems(longItem, "b").name().orElseThrow();
+		assertThat(name).hasSize(60).endsWith(" e mais 1");
+		assertThat(name).startsWith("a".repeat(60 - " e mais 1".length()));
+	}
+
+	@Test
+	void whitespaceInsideTheItemCollapsesToOneSpace() {
+		assertThat(withItems("Fone  de\n ouvido").name()).contains("Fone de ouvido");
+	}
+
+	@Test
+	void anOrderWithoutItemsHasNoName() {
+		assertThat(withItems().name()).isEmpty();
+	}
 }
