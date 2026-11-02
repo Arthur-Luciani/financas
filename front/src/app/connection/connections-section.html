@@ -28,9 +28,8 @@
   <div class="alert alert-warn">{{ c.statusDetail }}</div>
   } @if (c.credentials === 'MISSING') {
   <div class="alert alert-warn">
-    Sem as credenciais do Pluggy o Cofre não lê o banco. Configure <code>PLUGGY_CLIENT_ID</code> e <code>PLUGGY_CLIENT_SECRET</code> (e suba
-    o Cofre de novo), ou crie o arquivo <code class="path">{{ c.credentialsFile }}</code> com <code>clientId</code> e
-    <code>clientSecret</code>: ele vale na próxima sincronização (ou ao recarregar a tela), sem reiniciar.
+    Sem as credenciais do Pluggy o Cofre não lê o banco.
+    <a class="link-btn" routerLink="/sistema" fragment="configuracao">Configurar o Pluggy →</a>
   </div>
   }
 
