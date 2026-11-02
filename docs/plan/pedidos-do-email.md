@@ -216,7 +216,7 @@ mudam nada; a anotação nunca é tocada.
   mantendo o sufixo); migração `V14` (`order_search.named_at`); `ApplyOrderNamesUseCase` (um lote por rodada, `title` só onde é
   nulo, resultado marcado como aplicado também quando a pessoa já tinha nome); o `OrderSearchWorker` chama a aplicação ao fim de cada
   rodada; `DemoOrders` (caixa, leitor e configuração fictícios do perfil `demo`, com o pedido de dois gastos da `DemoLife`: R$ 340,00 e
-  R$ 1.480,00); o `DemoEnvironment` liga o trabalhador (`cofre.email.enabled=true`). O rótulo `ORDERS` entrou no `history.ts` (o tipo
+  R$ 1.480,00, de duas lojas fictícias da demonstração em vez de um Mercado Livre e um ingresso, porque a `DemoLife` não tem compras dessas lojas); o `Order.name()` também junta espaços e quebras de linha do item; o `DemoEnvironment` liga o trabalhador (`cofre.email.enabled=true`). O rótulo `ORDERS` entrou no `history.ts` (o tipo
   `Record<ChangeCause, …>` pede) e o contrato foi regenerado.
 - **Pendente:** nada desta etapa.
 - **Decisões:** o `title` só é gravado pela pessoa (o nome da regra e o do CNPJ são derivados na leitura), então "title não nulo" distingue

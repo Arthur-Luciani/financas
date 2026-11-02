@@ -87,7 +87,7 @@ class OrderNamesFlowTest extends ClassificationFlowTest {
 	}
 
 	@Test
-	void theNameTheUserGaveIsNeverReplacedAndAnAmbiguousOrNothingChangesNothing() {
+	void theNameTheUserGaveIsNeverReplacedAndNothingChangesNothing() {
 		long checking = checking("Conta Nomes 2");
 		long shopping = category("Compras Nomes 2");
 		long given = expense(checking, shopping, "-99.90", "2026-10-13", "Loja Parcelada");
@@ -101,5 +101,21 @@ class OrderNamesFlowTest extends ClassificationFlowTest {
 		assertThat(name(given)).isEqualTo("Minha cadeira");
 		assertThat(name(nothing)).isEqualTo(nothingBefore);
 		assertThat(names.execute()).isZero();
+	}
+
+	@Test
+	void anAmbiguousOrderChangesNoName() {
+		long checking = checking("Conta Nomes 3");
+		long shopping = category("Compras Nomes 3");
+		long first = expense(checking, shopping, "-99.90", "2026-10-12", "Loja A Nomes");
+		long second = expense(checking, shopping, "-99.90", "2026-10-12", "Loja B Nomes");
+		String firstBefore = name(first);
+		String secondBefore = name(second);
+
+		search.round();
+		names.execute();
+
+		assertThat(name(first)).isEqualTo(firstBefore);
+		assertThat(name(second)).isEqualTo(secondBefore);
 	}
 }
