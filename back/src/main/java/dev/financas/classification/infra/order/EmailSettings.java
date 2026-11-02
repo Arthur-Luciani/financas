@@ -89,17 +89,12 @@ public class EmailSettings implements OrderSettings, EmailSettingsStore {
 		Properties properties = read().orElseGet(Properties::new);
 		String name = properties.getProperty("modelo", "").strip();
 		String base = properties.getProperty("ollama", "").strip();
-		if (!base.isEmpty() && !isLocal(base)) {
+		if (!base.isEmpty() && !OllamaAddress.isLocal(base)) {
 			log.warn("O 'ollama' do email.properties não é um endereço da própria máquina; vale o padrão");
 			base = "";
 		}
 		return new Model(name.isEmpty() ? modelDefault : name,
 				OllamaAddress.withScheme(base.isEmpty() ? ollamaDefault : base));
-	}
-
-	/** O endereço é da própria máquina e é http(s)? */
-	static boolean isLocal(String address) {
-		return OllamaAddress.isLocal(address);
 	}
 
 	private Optional<Properties> read() {
@@ -140,7 +135,14 @@ public class EmailSettings implements OrderSettings, EmailSettingsStore {
 
 	@Override
 	public synchronized void save(Update update) {
-		Properties properties = read().orElseGet(Properties::new);
+		Properties properties;
+		try {
+			properties = AtomicProperties.read(file);
+		}
+		catch (IOException e) {
+			// ler falhou: gravar a partir de um arquivo vazio apagaria a senha e as chaves que a tela não conhece
+			throw new IllegalStateException("Não foi possível ler " + file + " antes de gravar: " + e.getMessage(), e);
+		}
 		put(properties, "usuario", update.user());
 		if (!blank(update.appPassword())) {
 			properties.setProperty("senhaDeApp", update.appPassword().strip());

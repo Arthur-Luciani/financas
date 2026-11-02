@@ -14,8 +14,8 @@ import dev.financas.sources.application.connection.PluggySettingsUseCase;
 
 /**
  * A configuração do Pluggy pela tela Sistema (ADR-0044): ler, gravar e testar. O {@code clientSecret} é só de
- * escrita: nenhuma resposta o traz. A gravação só aceita JSON, para um site aberto no navegador não gravar sem
- * preflight.
+ * escrita: nenhuma resposta o traz. A gravação e o teste só aceitam JSON, para um site aberto no navegador não gravar
+ * nem disparar autenticação sem preflight.
  */
 @RestController
 @RequestMapping("/api/connections/settings")
@@ -38,7 +38,7 @@ class ConnectionSettingsController {
 			.save(new PluggySettingsStore.Update(body.clientId(), body.clientSecret(), body.itemId(), body.since())));
 	}
 
-	@PostMapping("/test")
+	@PostMapping(path = "/test", consumes = MediaType.APPLICATION_JSON_VALUE)
 	SettingsTestView test() {
 		PluggySettingsStore.TestResult result = settings.test();
 		return new SettingsTestView(result.ok(), result.message());

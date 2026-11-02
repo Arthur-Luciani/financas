@@ -28,7 +28,7 @@ public interface EmailSettingsStore {
 	}
 
 	/**
-	 * O que gravar: {@code null} mantém o que está no arquivo; {@code ""} apaga a chave. A senha nula ou vazia mantém
+	 * O que gravar: {@code null} mantém o que está no arquivo; {@code ""} apaga a chave (menos o modelo, que o caso de uso não deixa vazio). A senha nula ou vazia mantém
 	 * a gravada.
 	 */
 	record Update(@Nullable String user, @Nullable String appPassword, @Nullable String since,

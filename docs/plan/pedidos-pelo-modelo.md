@@ -311,6 +311,12 @@ pasta e `move` com `ATOMIC_MOVE`), e uma falha no meio deixa o arquivo antigo.
 **Pegadinhas:** o `FlowTest` aponta o arquivo de credenciais do Pluggy para um `target/` compartilhado e o do email para o `~/.financas`; os fluxos que gravam trocam os dois por arquivos na pasta temporária do teste (`cofre.pluggy.credentials-file` e `cofre.email.credentials-file`).
 
 **Pendências:**
+- (`/code-review`) `save()` do email partia de arquivo vazio se a leitura falhasse e apagaria a senha → resolvida aqui (agora recusa); os `POST .../test` não exigiam JSON e um site aberto no navegador poderia disparar logins → resolvida aqui (`consumes` JSON); a troca atômica no Windows falha com `AccessDeniedException` se outra thread lê o arquivo → resolvida aqui (até 5 tentativas); o teste do Pluggy com variáveis de ambiente testa as do ambiente → resolvida aqui (a mensagem diz isso); o wrapper `EmailSettings.isLocal` → resolvida aqui (removido).
+- `model` vazio dá 400 em vez de voltar ao padrão → descartada (decidido no contrato: "modelo vazio responde 400").
+- `AtomicProperties` duplicada em `sources` e `classification` → descartada (sem pacote compartilhado entre contextos, o ArchUnit não deixa).
+- `isLocal` é textual e recusa formas raras (`localhost.`, `0:0:0:0:0:0:0:1`) → descartada (recusar é o lado seguro: o texto do email não pode sair do PC).
+- `clientId`/`clientSecret` aceitam qualquer texto → descartada (o botão Testar mostra a recusa; o contrato valida só o `desde`).
+- o estado do email mostra o `ollama` com `http://` mesmo que o arquivo guarde sem → descartada (a tela grava o que mostra, que vale igual).
 - o teste do Gmail com o IMAP de verdade só se vê à mão no PC (o `ImapMailbox.check()` não tem teste automático, como o `search`) → descartada (teste nenhum chama o Gmail; conferido na etapa de conferência manual do PR final).
 - o teste do Pluggy só autentica; não lê o item → descartada (o contrato manda só o `POST /auth`).
 

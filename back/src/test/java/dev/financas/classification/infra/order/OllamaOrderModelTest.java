@@ -119,14 +119,14 @@ class OllamaOrderModelTest {
 
 	@Test
 	void onlyTheOwnMachineIsAValidOllamaAddress() {
-		assertThat(EmailSettings.isLocal("http://localhost:11434")).isTrue();
-		assertThat(EmailSettings.isLocal("localhost:11434")).isTrue();
-		assertThat(EmailSettings.isLocal("http://127.0.0.1:11434")).isTrue();
-		assertThat(EmailSettings.isLocal("http://[::1]:11434")).isTrue();
-		assertThat(EmailSettings.isLocal("http://exemplo.com:11434")).isFalse();
-		assertThat(EmailSettings.isLocal("http://192.168.0.5:11434")).isFalse();
-		assertThat(EmailSettings.isLocal("ftp://localhost")).isFalse();
-		assertThat(EmailSettings.isLocal("não é url")).isFalse();
+		assertThat(dev.financas.classification.application.order.OllamaAddress.isLocal("http://localhost:11434")).isTrue();
+		assertThat(dev.financas.classification.application.order.OllamaAddress.isLocal("localhost:11434")).isTrue();
+		assertThat(dev.financas.classification.application.order.OllamaAddress.isLocal("http://127.0.0.1:11434")).isTrue();
+		assertThat(dev.financas.classification.application.order.OllamaAddress.isLocal("http://[::1]:11434")).isTrue();
+		assertThat(dev.financas.classification.application.order.OllamaAddress.isLocal("http://exemplo.com:11434")).isFalse();
+		assertThat(dev.financas.classification.application.order.OllamaAddress.isLocal("http://192.168.0.5:11434")).isFalse();
+		assertThat(dev.financas.classification.application.order.OllamaAddress.isLocal("ftp://localhost")).isFalse();
+		assertThat(dev.financas.classification.application.order.OllamaAddress.isLocal("não é url")).isFalse();
 	}
 
 	private OrderModel tagsModel(int status, String body) throws IOException {

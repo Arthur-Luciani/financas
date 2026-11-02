@@ -43,7 +43,7 @@ class OrderSettingsController {
 	}
 
 	/** {@code item}: {@code gmail}, {@code ollama} ou {@code modelo}. Falha do teste não é erro da API: 200 com {@code ok=false}. */
-	@PostMapping("/test/{item}")
+	@PostMapping(path = "/test/{item}", consumes = MediaType.APPLICATION_JSON_VALUE)
 	SettingsTestView test(@PathVariable String item) {
 		EmailSettingsUseCase.Item parsed;
 		try {

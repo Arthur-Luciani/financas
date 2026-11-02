@@ -59,7 +59,9 @@ public class PluggySettingsFile implements PluggySettingsStore {
 		}
 		try {
 			client.authenticate();
-			return new TestResult(true, "O Pluggy aceitou as credenciais.");
+			return new TestResult(true, hasText(properties.clientId()) && hasText(properties.clientSecret())
+					? "O Pluggy aceitou as credenciais das variáveis de ambiente (as do arquivo não foram testadas)."
+					: "O Pluggy aceitou as credenciais.");
 		}
 		catch (SourceException e) {
 			return new TestResult(false, e.getMessage());
