@@ -13,6 +13,8 @@
     <h2>{{ s.title }}</h2>
     @switch (s.id) { @case ('conexao') {
     <app-connections-section />
+    } @case ('configuracao') {
+    <app-settings-section />
     } @case ('celular') {
     <app-phone-section />
     } @case ('versao') {

@@ -378,6 +378,18 @@ Jornada (`configuracao.e2e.mjs`, sobre a demonstração): abre `/sistema#configu
 
 ### Handoff
 
+**Feito:** a seção **Configuração** no Sistema (`front/src/app/system/settings-section.{ts,html,css,spec.ts}`), entre Conexão e Celular: três cartões (Pluggy, Gmail, Modelo local) pelo `GET` das duas APIs, com `SettingsApi` (`api/settings-api.ts`) e os tipos no `api/types.ts`. Segredo `type="password"` que vem vazio ("Configurado. Deixe vazio para manter."), vazio vai como `null`; Gravar mostra o 400 no cartão; Testar fica desligado com mudança não gravada ("Grave antes de testar") e mostra a mensagem do back; Pluggy "pelas variáveis de ambiente"; na demonstração o aviso e os botões desligados. O aviso "sem credencial" da Conexão agora leva a `/sistema#configuracao`. Jornada `tools/e2e/configuracao.e2e.mjs` e a página Sistema na `acessibilidade.e2e.mjs`. Vitest, lint e format verdes.
+
+**Decisões:**
+- Gravar no cartão do Gmail manda `ollama`/`model` como `null` (e o do modelo manda `user`/`appPassword`/`since`/`ignore` como `null`): cada cartão grava só o que é dele; como o `PUT` devolve o estado inteiro, os dois cartões do email se reiniciam com ele (edição não gravada no outro cartão se perde).
+- Os campos opcionais (`since`, `ignore`) são texto simples com a dica do formato, sem componente novo.
+
+**Pegadinhas:** o teste de uma demonstração nunca roda (botões desligados); a jornada confere só o estado e o aviso.
+
+**Pendências:**
+- o aviso de "sem credencial" ensinava o arquivo e as variáveis de ambiente → resolvida aqui (leva à seção).
+
+
 ## 4. Docs e operação
 
 **Revisar:** não — só docs; o que mudou no código já está descrito pelas etapas.

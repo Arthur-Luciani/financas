@@ -7,7 +7,7 @@ import { vi } from 'vitest';
 
 import { SystemPage } from './system-page';
 
-/** A página Sistema (ADR-0027, item 2): Conexão com o banco, Abrir no celular, Versão e Histórico, numa página só. */
+/** A página Sistema (ADR-0027, item 2): Conexão com o banco, Configuração, Abrir no celular, Versão e Histórico, numa página só. */
 describe('página Sistema', () => {
   let harness: RouterTestingHarness;
   let scrolled: Element[];
@@ -26,19 +26,21 @@ describe('página Sistema', () => {
 
   afterEach(() => TestBed.inject(HttpTestingController).match(() => true));
 
-  it('mostra as quatro seções, cada uma com a sua âncora e o seu título', async () => {
+  it('mostra as cinco seções, cada uma com a sua âncora e o seu título', async () => {
     const el = (await harness.navigateByUrl('/sistema'), harness.routeNativeElement!);
 
     expect(el.querySelector('h1')!.textContent).toContain('Sistema');
     const sections = [...el.querySelectorAll('section.system-section')];
-    expect(sections.map((s) => s.id)).toEqual(['conexao', 'celular', 'versao', 'historico']);
+    expect(sections.map((s) => s.id)).toEqual(['conexao', 'configuracao', 'celular', 'versao', 'historico']);
     expect(sections.map((s) => s.querySelector('h2')!.textContent!.trim())).toEqual([
       'Conexão com o banco',
+      'Configuração',
       'Abrir no celular',
       'Versão',
       'Histórico',
     ]);
     expect(el.querySelector('#conexao app-connections-section')).not.toBeNull();
+    expect(el.querySelector('#configuracao app-settings-section')).not.toBeNull();
     expect(el.querySelector('#celular app-phone-section')).not.toBeNull();
     expect(el.querySelector('#versao app-about-section')).not.toBeNull();
     expect(el.querySelector('#historico app-history-section')).not.toBeNull();
@@ -48,9 +50,10 @@ describe('página Sistema', () => {
     await harness.navigateByUrl('/sistema');
     const shortcuts = [...harness.routeNativeElement!.querySelectorAll('nav.shortcuts a')];
 
-    expect(shortcuts.map((a) => a.textContent!.trim())).toEqual(['Conexão', 'Celular', 'Versão', 'Histórico']);
+    expect(shortcuts.map((a) => a.textContent!.trim())).toEqual(['Conexão', 'Configuração', 'Celular', 'Versão', 'Histórico']);
     expect(shortcuts.map((a) => a.getAttribute('href'))).toEqual([
       '/sistema#conexao',
+      '/sistema#configuracao',
       '/sistema#celular',
       '/sistema#versao',
       '/sistema#historico',
