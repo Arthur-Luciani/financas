@@ -31,9 +31,10 @@ class TranslatingOrderReader implements OrderReader {
 		for (OrderTranslator translator : translators) {
 			if (translator.handles(message)) {
 				Optional<Order> order = translator.translate(message);
-				return order.<Reading>map(
-						value -> new Reading.Read(new ReadOrder(value, translator.name(), message.messageId())))
-					.orElseGet(() -> new Reading.Unreadable(translator.name()));
+				String layout = LayoutSignature.of(message.html());
+				return order.<Reading>map(value -> new Reading.Read(
+						new ReadOrder(value, translator.name(), message.messageId(), layout)))
+					.orElseGet(() -> new Reading.Unreadable(translator.name(), layout));
 			}
 		}
 		return fallback.read(message)

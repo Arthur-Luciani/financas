@@ -4906,9 +4906,38 @@
             "items" : {
               "$ref" : "#/components/schemas/dev.financas.classification.web.order.OrderController.WithoutEmailView"
             }
+          },
+          "newLayouts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/dev.financas.classification.web.order.OrderController.NewLayoutView"
+            }
+          },
+          "unreadByTranslator" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
           }
         },
-        "required" : [ "ambiguous", "byTranslator", "found", "from", "nothing", "searched", "to", "withoutEmail" ]
+        "required" : [ "ambiguous", "byTranslator", "found", "from", "newLayouts", "nothing", "searched", "to", "unreadByTranslator", "withoutEmail" ]
+      },
+      "dev.financas.classification.web.order.OrderController.NewLayoutView" : {
+        "type" : "object",
+        "properties" : {
+          "store" : {
+            "type" : "string"
+          },
+          "signature" : {
+            "type" : "string"
+          },
+          "at" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "at", "signature", "store" ]
       },
       "dev.financas.classification.web.order.OrderController.WithoutEmailView" : {
         "type" : "object",

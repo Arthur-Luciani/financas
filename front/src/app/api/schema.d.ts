@@ -1569,6 +1569,16 @@ export interface components {
             /** Format: int32 */
             nothing: number;
             withoutEmail: components["schemas"]["dev.financas.classification.web.order.OrderController.WithoutEmailView"][];
+            newLayouts: components["schemas"]["dev.financas.classification.web.order.OrderController.NewLayoutView"][];
+            unreadByTranslator: {
+                [key: string]: number;
+            };
+        };
+        "dev.financas.classification.web.order.OrderController.NewLayoutView": {
+            store: string;
+            signature: string;
+            /** Format: date-time */
+            at: string;
         };
         "dev.financas.classification.web.order.OrderController.WithoutEmailView": {
             /** Format: int64 */

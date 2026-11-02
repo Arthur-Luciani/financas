@@ -25,6 +25,16 @@ class IngressoTranslator implements OrderTranslator {
 	static final String NAME = "ingresso-com";
 
 	@Override
+	public String store() {
+		return "Ingresso.com";
+	}
+
+	@Override
+	public java.util.List<String> labels() {
+		return java.util.List.of("Valor total", "O número do seu pedido é", "R$");
+	}
+
+	@Override
 	public String name() {
 		return NAME;
 	}

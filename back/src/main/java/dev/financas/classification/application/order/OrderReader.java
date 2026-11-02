@@ -17,7 +17,11 @@ public interface OrderReader {
 		}
 
 		/** O tradutor é deste remetente, mas o email não é um pedido que ele leia (aviso de envio, layout novo). */
-		record Unreadable(String translator) implements Reading {
+		record Unreadable(String translator, @org.jspecify.annotations.Nullable String layout) implements Reading {
+
+			public Unreadable(String translator) {
+				this(translator, null);
+			}
 		}
 	}
 }

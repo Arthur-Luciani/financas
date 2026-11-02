@@ -26,6 +26,16 @@ class SymplaTranslator implements OrderTranslator {
 	static final String NAME = "sympla";
 
 	@Override
+	public String store() {
+		return "Sympla";
+	}
+
+	@Override
+	public java.util.List<String> labels() {
+		return java.util.List.of("Total", "Número do pedido", "Quais são os ingressos", "R$");
+	}
+
+	@Override
 	public String name() {
 		return NAME;
 	}

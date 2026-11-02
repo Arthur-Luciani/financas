@@ -51,15 +51,18 @@ public class SearchOrdersUseCase {
 
 	private final OrderSettings settings;
 
+	private final LayoutLog layouts;
+
 	private final Clock clock;
 
 	public SearchOrdersUseCase(TransactionRepository transactions, OrderSearchRepository results, Mailbox mailbox,
-			OrderReader reader, OrderSettings settings, Clock clock) {
+			OrderReader reader, OrderSettings settings, LayoutLog layouts, Clock clock) {
 		this.transactions = transactions;
 		this.results = results;
 		this.mailbox = mailbox;
 		this.reader = reader;
 		this.settings = settings;
+		this.layouts = layouts;
 		this.clock = clock;
 	}
 
@@ -124,8 +127,15 @@ public class SearchOrdersUseCase {
 				continue;
 			}
 			try {
-				if (reader.read(message) instanceof OrderReader.Reading.Read read) {
+				OrderReader.Reading reading = reader.read(message);
+				if (reading instanceof OrderReader.Reading.Read read) {
 					reads.add(read.order());
+					if (read.order().layout() != null) {
+						noteLayout(message, read.order().translator(), read.order().layout(), true);
+					}
+				}
+				else if (reading instanceof OrderReader.Reading.Unreadable unreadable && unreadable.layout() != null) {
+					noteLayout(message, unreadable.translator(), unreadable.layout(), false);
 				}
 			}
 			catch (RuntimeException e) {
@@ -133,6 +143,16 @@ public class SearchOrdersUseCase {
 			}
 		}
 		return reads;
+	}
+
+	/** Registra o layout do email; falha aqui não derruba a rodada. */
+	private void noteLayout(MailMessage message, String translator, String layout, boolean read) {
+		try {
+			layouts.seen(message, translator, layout, read);
+		}
+		catch (RuntimeException e) {
+			log.warn("O layout de um email não foi registrado: {}", e.getMessage());
+		}
 	}
 
 	/** Desempata (entre as transações da rodada e as já guardadas), grava e devolve quantas ficaram com "achou". */

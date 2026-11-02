@@ -28,12 +28,18 @@ class OrderController {
 	record WithoutEmailView(long id, LocalDate date, BigDecimal value, String name) {
 	}
 
+	record NewLayoutView(String store, String signature, java.time.Instant at) {
+	}
+
 	/**
+	 * @param newLayouts os layouts de email vistos pela primeira vez no período, por loja
+	 * @param unreadByTranslator os emails que o tradutor da loja reconheceu e não leu no período, por loja
 	 * @param byTranslator os achados por tradutor
 	 * @param withoutEmail os gastos buscados em que nenhum email tinha o valor
 	 */
 	record CoverageView(LocalDate from, LocalDate to, int searched, int found, Map<String, Integer> byTranslator,
-			int ambiguous, int nothing, List<WithoutEmailView> withoutEmail) {
+			int ambiguous, int nothing, List<WithoutEmailView> withoutEmail, List<NewLayoutView> newLayouts,
+			Map<String, Integer> unreadByTranslator) {
 	}
 
 	/** Sem {@code from} e {@code to} (datas ISO), os últimos 30 dias. */
@@ -46,6 +52,8 @@ class OrderController {
 				result.withoutEmail()
 					.stream()
 					.map(w -> new WithoutEmailView(w.id(), w.date(), w.value(), w.name()))
-					.toList());
+					.toList(),
+				result.newLayouts().stream().map(l -> new NewLayoutView(l.store(), l.signature(), l.at())).toList(),
+				result.unreadByTranslator());
 	}
 }
