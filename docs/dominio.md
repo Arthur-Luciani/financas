@@ -239,8 +239,12 @@ a partir do `desde` e sem resultado guardado, os mais recentes primeiro, até 50
 remetente (`OrderReader`; hoje só o Mercado Livre) e casa pelo valor: o total do pedido ou a parcela igual ao gasto (`OrderMatching`).
 Um pedido válido é "achou"; nenhum é "nada"; mais de um é "ambíguo". O mesmo pedido disputado por duas transações fica com a de data mais
 perto, e à mesma distância as duas ficam ambíguas. O resultado vai para `order_search` (loja, número, data, total, parcela, itens, tradutor
-e o `Message-ID`; nunca o corpo do email). É fato externo: não passa por lote, não cria nem muda lançamento e não muda nome nem categoria
-(o nome vem na etapa seguinte do plano). `GET /api/orders/coverage?from=&to=` devolve, no período, buscados, achados por tradutor,
+e o `Message-ID`; nunca o corpo do email). A busca é fato externo: não passa por lote e não cria nem muda lançamento. Ao fim da rodada,
+`ApplyOrderNamesUseCase` dá o nome: o que foi comprado (`Order.name()`: o primeiro item, ou "{primeiro} e mais {n}", cortado em 60 sem
+partir o sufixo) vira o `title` da transação num lote só por rodada, `ORDERS` ("Pedidos do email"), que se desfaz pelo Histórico. O `title`
+só é gravado pela pessoa (o nome de regra e o do CNPJ são derivados na leitura), então a transação com `title` fica como está e o nome do
+pedido vale sobre o da regra. Cada resultado é aplicado uma vez (`order_search.named_at`, V14): depois de desfeito, o nome não volta. Categoria
+e anotação não são tocadas. `GET /api/orders/coverage?from=&to=` devolve, no período, buscados, achados por tradutor,
 ambíguos, nada e a lista dos gastos sem email; cada rodada deixa uma linha no log.
 
 ---
@@ -277,7 +281,7 @@ contextos registram os seus tipos (`TrackedAggregate`: transação, conta, favor
 
 | Causa (`ChangeCause`) | Desfaz? |
 |---|---|
-| `TRANSACTION`, `ACCOUNTS`, `REVIEW`, `RULES`, `PAYEES`, `MIGRATION`, `DEMO`, `UNDO` | sim |
+| `TRANSACTION`, `ACCOUNTS`, `REVIEW`, `RULES`, `PAYEES`, `MIGRATION`, `DEMO`, `ORDERS`, `UNDO` | sim |
 | `SYNC`, `ANCHOR` (fatos da fonte) | não |
 
 Desfazer confere o estado (cada agregado tem de estar como o lote deixou; senão, 409 com os lotes que
@@ -350,6 +354,7 @@ automático antes de migrar um banco com dados). Dinheiro em `TEXT` decimal com 
 | V10 Favorecido sem padrão e "sou eu" | recria `payee` sem `default_account_id` e `self` (fica `id`, `nickname`, datas), fora da transação do Flyway e com `foreign_keys` desligado só durante a troca, para a cascata não apagar `payee_identifier` |
 | V11 Marca de revisão por regra | `review_mark.by_rule` (0 ou 1): a decisão foi uma regra criada na revisão (as de antes ficam em 0) |
 | V12 Consulta de CNPJ | `company` (CNPJ, achou ou não, nome fantasia, razão social, CNAE principal, instante da consulta): a resposta da BrasilAPI, sem lote |
+| V14 Nome do pedido aplicado | `order_search.named_at`: quando o nome do pedido foi aplicado (ou dispensado, por já haver nome da pessoa) |
 | V13 Pedidos do email | `order_search` (a transação, o resultado `FOUND`/`NOTHING`/`AMBIGUOUS` e, no achou, loja, número, data, total, parcela, itens, tradutor, `Message-ID`, instante da busca): sem lote, some com a transação |
 
 ```mermaid

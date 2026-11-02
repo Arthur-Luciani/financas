@@ -106,8 +106,8 @@ public class DemoEnvironment implements EnvironmentPostProcessor, Ordered {
 		// a consulta de CNPJ roda, mas contra o registro fictício (DemoCompanyRegistry): nada vai à rede
 		forced.put("cofre.cnpj.base-url", "http://127.0.0.1:9");
 		forced.put("cofre.cnpj.pause", "PT0S");
-		// a demonstração nunca fala com o Gmail
-		forced.put("cofre.email.enabled", "false");
+		// a busca de pedidos roda, mas contra a caixa fictícia (DemoOrders): a demonstração nunca fala com o Gmail
+		forced.put("cofre.email.enabled", "true");
 		forced.put("cofre.email.credentials-file", demoDir.resolve("sem-credenciais/email.properties").toString());
 		forced.put("cofre.update.enabled", "false");
 		forced.put("cofre.update.token-file", demoDir.resolve("sem-credenciais/atualizacao.properties").toString());

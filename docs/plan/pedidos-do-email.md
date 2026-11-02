@@ -212,6 +212,22 @@ mudam nada; a anotação nunca é tocada.
 
 ### Handoff
 
+- **Feito:** `ChangeCause.ORDERS` ("Pedidos do email", desfaz); `Order.name()` (primeiro item, ou "{primeiro} e mais {n}", cortado em 60
+  mantendo o sufixo); migração `V14` (`order_search.named_at`); `ApplyOrderNamesUseCase` (um lote por rodada, `title` só onde é
+  nulo, resultado marcado como aplicado também quando a pessoa já tinha nome); o `OrderSearchWorker` chama a aplicação ao fim de cada
+  rodada; `DemoOrders` (caixa, leitor e configuração fictícios do perfil `demo`, com o pedido de dois gastos da `DemoLife`: R$ 340,00 e
+  R$ 1.480,00); o `DemoEnvironment` liga o trabalhador (`cofre.email.enabled=true`). O rótulo `ORDERS` entrou no `history.ts` (o tipo
+  `Record<ChangeCause, …>` pede) e o contrato foi regenerado.
+- **Pendente:** nada desta etapa.
+- **Decisões:** o `title` só é gravado pela pessoa (o nome da regra e o do CNPJ são derivados na leitura), então "title não nulo" distingue
+  o nome dela e o "Parar se" não disparou. O `ChangeRecorder` aceita o lote na thread do trabalhador (como o `ClassifyOnBatchClose`). A
+  aplicação roda no trabalhador, não dentro de `SearchOrdersUseCase.round()`, para a rodada seguir sem lote e os testes da busca não
+  mudarem nome.
+- **Pegadinhas:** o lote `ORDERS` na demonstração nasce de forma assíncrona (um por rodada, então até dois); os testes que desfazem o
+  lote `DEMO` esperam os nomes (`awaitOrderNames`) e desfazem os `ORDERS` antes, como já faziam com as correções. O `HealthFlowTest`
+  confere a versão do schema (14) e a lista de migrações.
+- **Pendências descobertas:** nenhuma.
+
 ## 3. Tradutores de Google Play, Sympla e ingresso.com
 
 **Revisar:** não — o mesmo padrão do Mercado Livre, coberto por fixtures.

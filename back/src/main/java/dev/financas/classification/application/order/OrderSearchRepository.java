@@ -1,6 +1,7 @@
 package dev.financas.classification.application.order;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Set;
 
@@ -17,6 +18,12 @@ public interface OrderSearchRepository {
 
 	/** Os resultados "achou" guardados. */
 	List<Stored> found();
+
+	/** Os resultados "achou" cujo nome ainda não foi aplicado. */
+	List<Stored> unnamed();
+
+	/** Marca o nome do pedido como aplicado nessas transações. */
+	void markNamed(Collection<Long> transactionIds, Instant at);
 
 	/** Todos os resultados guardados. */
 	List<Row> all();

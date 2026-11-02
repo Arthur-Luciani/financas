@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -38,9 +39,18 @@ public class JdbcOrderSearchRepository implements OrderSearchRepository {
 
 	@Override
 	public List<Stored> found() {
+		return stored("");
+	}
+
+	@Override
+	public List<Stored> unnamed() {
+		return stored(" AND named_at IS NULL");
+	}
+
+	private List<Stored> stored(String and) {
 		return jdbc.sql("""
 				SELECT transaction_id, store, order_number, order_date, total, installment, items, translator, message_id
-				FROM order_search WHERE result = 'FOUND'""").query((rs, i) -> {
+				FROM order_search WHERE result = 'FOUND'""" + and).query((rs, i) -> {
 			String installment = rs.getString("installment");
 			Order order = new Order(rs.getString("store"), rs.getString("order_number"),
 					LocalDate.parse(rs.getString("order_date")), new BigDecimal(rs.getString("total")),
@@ -49,6 +59,16 @@ public class JdbcOrderSearchRepository implements OrderSearchRepository {
 			return new Stored(rs.getLong("transaction_id"),
 					new ReadOrder(order, rs.getString("translator"), rs.getString("message_id")));
 		}).list();
+	}
+
+	@Override
+	public void markNamed(Collection<Long> transactionIds, Instant at) {
+		for (Long id : transactionIds) {
+			jdbc.sql("UPDATE order_search SET named_at = :at WHERE transaction_id = :id")
+				.param("at", at.toString())
+				.param("id", id)
+				.update();
+		}
 	}
 
 	@Override
