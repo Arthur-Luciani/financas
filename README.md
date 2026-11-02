@@ -121,6 +121,8 @@ disco, ensaio paralelo, desinstalar) está em [`docs/operacao.md`](docs/operacao
 - Credenciais do Pluggy fora do repositório: `PLUGGY_CLIENT_ID` e `PLUGGY_CLIENT_SECRET`, ou
   `~/.financas/pluggy.properties` com `clientId`, `clientSecret`, `itemId` e `since` (o início do
   histórico, `yyyy-MM-dd`). No Cofre instalado, o arquivo fica em `C:\ProgramData\Domus\Cofre\dados`.
+  No Cofre instalado também se configura pela seção Configuração da tela Sistema (Pluggy, Gmail dos pedidos e modelo local;
+  `docs/operacao.md`, "Os pedidos do email").
 
 ```powershell
 cd back

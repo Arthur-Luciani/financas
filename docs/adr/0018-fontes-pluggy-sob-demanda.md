@@ -9,6 +9,7 @@ substituido-por: [21]
 Aceito (2026-10-10). Implementado na R4. Detalha o ADR-0014 (item 8, fontes separadas do domínio;
 item 10, pendente → efetivado) para o Pluggy, e usa o histórico do ADR-0016 e a classificação ao fim
 do lote do ADR-0017. A primeira sincronização pode começar num início escolhido pelo usuário (ADR-0021).
+O `pluggy.properties` agora também se grava pela seção Configuração da tela Sistema ([ADR-0044](0044-pedidos-pelo-modelo-local-e-configuracao-pela-tela.md)); o arquivo continua sendo a fonte e a decisão não muda.
 
 ## Contexto
 O Cofre roda local, sem URL pública: o webhook do Pluggy (o caminho que a documentação recomenda
