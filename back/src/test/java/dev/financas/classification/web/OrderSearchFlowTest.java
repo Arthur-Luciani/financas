@@ -102,6 +102,25 @@ class OrderSearchFlowTest extends ClassificationFlowTest {
 	}
 
 	@Test
+	void googlePlaySymplaAndIngressoExpensesAreFoundByTheirOwnTranslators() {
+		long checking = checking("Conta Pedidos Lojas");
+		long leisure = category("Lazer Lojas");
+		long play = expense(checking, leisure, "-24.90", "2026-10-11", "Google Play");
+		long event = expense(checking, leisure, "-58.20", "2026-09-21", "Sympla Evento");
+		long cinema = expense(checking, leisure, "-36.00", "2026-08-12", "Ingresso Com");
+
+		search.round();
+
+		var found = results.found();
+		assertThat(found).anyMatch(s -> s.transactionId() == play && s.read().translator().equals("google-play")
+				&& s.read().order().store().equals("Google Play"));
+		assertThat(found).anyMatch(s -> s.transactionId() == event && s.read().translator().equals("sympla")
+				&& s.read().order().items().equals(List.of("Festival Exemplo 2026")));
+		assertThat(found).anyMatch(s -> s.transactionId() == cinema && s.read().translator().equals("ingresso-com")
+				&& s.read().order().items().equals(List.of("Filme Exemplo")));
+	}
+
+	@Test
 	void twoExpensesOfTheSameValueAndDayFightForTheOrderAndBothAreAmbiguous() {
 		long checking = checking("Conta Pedidos 2");
 		long shopping = category("Compras 2");
