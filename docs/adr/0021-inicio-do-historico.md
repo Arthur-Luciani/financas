@@ -7,6 +7,7 @@ status: aceito
 ## Status
 Aceito (2026-10-10). Muda o ADR-0018 (a primeira sincronização lia sempre 12 meses) e detalha o
 ADR-0019 (item 1, de onde a cobertura começa).
+O `pluggy.properties` agora também se grava pela seção Configuração da tela Sistema ([ADR-0044](0044-pedidos-pelo-modelo-local-e-configuracao-pela-tela.md)); o arquivo continua sendo a fonte e a decisão não muda.
 
 ## Contexto
 A primeira sincronização pede ao Pluggy os 12 meses que o Open Finance libera. O usuário quer o Cofre

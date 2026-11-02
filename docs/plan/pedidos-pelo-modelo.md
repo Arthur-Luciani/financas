@@ -433,3 +433,16 @@ Não mexe: código.
   antigos e este plano.
 
 ### Handoff
+
+**Feito:** `docs/operacao.md`, "Os pedidos do email", reescrita (modelo local no Ollama, configuração pela seção Configuração, `ollama pull`,
+sem Ollama sem nome de pedido, arquivo ainda válido, revogar, `ollama` e `modelo` no `email.properties`); saíram os esqueletos e a cobertura, e
+entrou a linha de que `amostras-email` pode ser apagada; árvore de pastas ajustada. Nota de Status nos ADR-0018 e ADR-0021. `CLAUDE.md`:
+"Dados pessoais" (chaves `ollama` e `modelo`, tela grava os arquivos), `FakeMailbox` sem `.eml` e a linha nova do `FakeOllama`/`NO_OLLAMA`.
+`README.md`: a configuração pela tela.
+
+**Decisões:** `docs/dominio.md` e `docs/heuristicas.md` já tinham sido atualizados nas etapas 1 a 3; nada a mudar.
+
+**Pegadinhas:** o `grep` do "Pronto quando" ainda acha "tradutor" no `dominio.md` (a linha da migração V16, histórica) e no `operacao.md`
+(a frase de que a pasta `amostras-email` é do tempo dos tradutores) → descartada (descrevem o que saiu, de propósito).
+
+**Pendências:** nenhuma.

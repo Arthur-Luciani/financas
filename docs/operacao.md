@@ -259,13 +259,35 @@ Claude Code não alcança a API. Local: `mvn test -Dteste.grupos.excluidos=nenhu
 
 ## Os pedidos do email
 
-O Cofre pode procurar no Gmail o email de compra de cada gasto, para saber o que foi comprado (ADR-0042), e dá esse nome à transação
+O Cofre pode procurar no Gmail o email de compra de cada gasto, para saber o que foi comprado (ADR-0042, ADR-0044), e dá esse nome à transação
 quando a pessoa não deu nome (num lote do histórico, desfazível). **Só o IMAP do Google é chamado** (`imap.gmail.com:993`), e o Cofre só lê:
 abre "Todos os e-mails" para leitura e nunca marca, move nem apaga. Do email guarda apenas o que extraiu e o `Message-ID`, nunca o corpo.
 
-Para ligar, crie um `email.properties` ao lado do banco (`C:\ProgramData\Domus\Cofre\dados`; em desenvolvimento, `~/.financas`; só o
-serviço e os administradores leem), com a **senha de app** da conta do Google (exige a verificação em duas etapas: Conta Google →
-Segurança → Senhas de app; o IMAP vem ligado por padrão nas contas novas):
+A leitura é de um **modelo local** no [Ollama](https://ollama.com) (NuExtract 3), que roda na própria máquina: o texto do email nunca sai
+dela. Para cada gasto o Cofre acha os emails que citam o valor, e o modelo diz se o email é um pedido e o que foi comprado. Aviso de Pix,
+falha de pagamento e promoção não dão nome a nada, e o valor do gasto precisa aparecer no texto do email. Vários emails do mesmo pedido com
+o mesmo nome valem como um (o mais antigo).
+
+**Configurar pela tela.** Em **Sistema → Configuração** ficam três cartões: Pluggy, Gmail e Modelo local. O serviço grava os mesmos arquivos de
+sempre na pasta `dados` (`pluggy.properties` e `email.properties`), e o arquivo continua sendo a fonte. Os segredos (a senha de app e o
+`clientSecret`) só se escrevem: a tela mostra "configurado" e nunca os devolve. Cada cartão tem um **Testar** (Pluggy, Gmail, Ollama, modelo
+baixado) que diz o motivo em português quando falha. Gravar pela tela reescreve o arquivo e perde os comentários que ele tivesse. O
+celular grava e testa como o PC (a gravação só aceita JSON, e o endereço do Ollama só aceita a própria máquina); a demonstração mostra a seção
+sem gravar nem testar.
+
+**Instalar o Ollama e o modelo.** Instale o Ollama pelo site oficial e baixe o modelo uma vez (uns 9 s por email numa GTX 1650 de 4 GB; o
+volume é pequeno, uns poucos pedidos por mês):
+
+```powershell
+ollama pull hf.co/prithivMLmods/NuExtract3-GGUF:Q4_K_M
+```
+
+O Ollama é separado e opcional: **sem ele o Cofre funciona como sempre, só sem nome de pedido**. O teste "Ollama" da tela mostra se ele
+responde em `http://localhost:11434`, e o "modelo" se o modelo foi baixado.
+
+**O arquivo.** Quem prefere pode editar o `email.properties` ao lado do banco (`C:\ProgramData\Domus\Cofre\dados`; em desenvolvimento,
+`~/.financas`; só o serviço e os administradores leem). A senha de app é a da conta do Google (exige a verificação em duas etapas: Conta
+Google → Segurança → Senhas de app; o IMAP vem ligado por padrão nas contas novas):
 
 ```properties
 usuario=voce@gmail.com
@@ -273,27 +295,22 @@ senhaDeApp=abcdefghijklmnop
 # opcionais:
 desde=2026-09-01
 ignorar=alertas@banco.com.br, @outrobanco.com
+ollama=http://localhost:11434
+modelo=hf.co/prithivMLmods/NuExtract3-GGUF:Q4_K_M
 ```
 
 `desde` é a data (aaaa-mm-dd) a partir da qual os gastos são buscados (sem ela, 90 dias antes do dia da rodada); `ignorar` lista
-remetentes, ou pedaços do endereço, cujos emails nunca valem (o aviso do próprio banco, por exemplo). O arquivo é relido a cada rodada:
-não precisa reiniciar. Sem o arquivo, ou sem `usuario` e `senhaDeApp`, nada roda e nada sai da máquina. **Revogar:** apague a senha de app
-na conta do Google (ou o `email.properties`).
+remetentes, ou pedaços do endereço, cujos emails nunca valem (o aviso do próprio banco, por exemplo); `ollama` e `modelo` trocam o endereço
+(só a própria máquina: um endereço de outra máquina é descartado, com aviso só no log, e vale o padrão) e o modelo padrão. O arquivo é relido a cada rodada: não precisa reiniciar. Sem `usuario` e `senhaDeApp`, nada roda e
+nada sai da máquina. **Revogar:** apague a senha de app na conta do Google (ou o `email.properties`).
 
 A busca é por evento, como a do CNPJ (ADR-0043): uma rodada na subida e outra depois de cada lote gravado que trouxe lançamento novo, até
-50 gastos por rodada. Se o Gmail não responde (rede, login), a rodada para sem gravar o que faltou, e o próximo evento retoma.
-Propriedades (`cofre.email.*`): `enabled` (desliga o trabalhador) e `credentials-file`. A cobertura sai no log (uma linha por rodada) e em
-`GET /api/orders/coverage?from=&to=`. A demonstração não fala com o Gmail.
+50 gastos por rodada. Se o Gmail ou o Ollama não respondem, a rodada para sem gravar o que faltou, e o próximo evento retoma.
+Propriedades (`cofre.email.*`): `enabled` (desliga o trabalhador), `credentials-file`, `ollama-default` e `model-default` (os padrões do Ollama e do modelo). A cobertura sai no log (uma linha por rodada). A
+demonstração não fala com o Gmail nem com o Ollama.
 
-**Os esqueletos (`amostras-email`).** Cada email de uma loja que o Cofre conhece ganha uma assinatura do layout. Quando a assinatura é nova
-para a loja, ou o tradutor reconheceu o remetente e não leu o email (aviso de envio, layout que mudou), o Cofre grava um esqueleto
-mascarado em `amostras-email\<loja>\<assinatura>.html`, ao lado do banco (`C:\ProgramData\Domus\Cofre\dados`; em desenvolvimento,
-`~/.financas`). Só o layout novo ou não lido é guardado e arquivo existente não é sobrescrito, então a pasta não cresce com o uso normal.
-O esqueleto é o `<body>` com letras trocadas por `a`/`A`, dígitos por `9` e sem `href`, `src`, `alt`, `title`, `data-*`, script nem comentário;
-só ficam os rótulos que o tradutor lê ("Total", "Você comprou", "R$"…). **Fica na máquina, nunca no repositório.** Para ajustar ou criar um
-tradutor: abra o esqueleto, confira à mão que nada pessoal sobrou (as classes CSS ficam como estão, porque a assinatura depende delas: uma classe com identificador embutido precisa ser trocada), copie para `back/src/test/resources/pedidos/` (com os cabeçalhos de um
-`.eml` fictício, como as fixtures de lá) e escreva o teste. A cobertura (`GET /api/orders/coverage`) lista os layouts novos
-(`newLayouts`) e quantos emails cada loja não leu (`unreadByTranslator`).
+A pasta `amostras-email` (os esqueletos dos layouts, do tempo dos tradutores por loja) não é mais usada: se existir ao lado do banco, pode
+ser apagada.
 
 ## Portas (faixa do Domus)
 
@@ -334,7 +351,7 @@ C:\Program Files\Domus\Cofre\      só administradores alteram; o serviço lê
 C:\ProgramData\Domus\
   apps\cofre.json                  registro do app no Domus (Usuários só leem; a bandeja lê daqui)
   Cofre\                           sem herança: SYSTEM e Administradores; Usuários leem
-    dados\                         cofre.db, pluggy.properties, email.properties, atualizacao.properties (o token do GitHub);
+    dados\                         cofre.db, pluggy.properties, email.properties (inclusive o Ollama e o modelo), atualizacao.properties (o token do GitHub);
                                    nem Usuários leem; o serviço modifica
       backups\                     os de antes de migrar (5), diario\ (7), antes-de-atualizar\ (3),
                                    antes-de-voltar\ (3)
