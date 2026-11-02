@@ -8,6 +8,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import dev.financas.classification.application.order.MailMessage;
 import dev.financas.classification.application.order.Mailbox;
+import dev.financas.classification.application.order.SettingsCheck;
 
 /**
  * A caixa de entrada falsa dos testes (ADR-0042): guarda as mensagens que o teste põe com {@link #add} e responde à
@@ -27,6 +28,15 @@ public class FakeMailbox implements Mailbox {
 	public FakeMailbox add(String sender, String subject, String sentOn, String messageId, String text) {
 		messages.add(new MailMessage(sender, subject, LocalDate.parse(sentOn), messageId, text));
 		return this;
+	}
+
+	/** Quando verdadeiro, o Gmail "recusa o login" no teste da configuração. */
+	public volatile boolean refusingLogin;
+
+	@Override
+	public SettingsCheck check() {
+		return refusingLogin ? SettingsCheck.failed("O Gmail recusou o usuário ou a senha de app")
+				: SettingsCheck.ok("O Gmail aceitou o login");
 	}
 
 	@Override

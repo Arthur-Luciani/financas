@@ -14,6 +14,12 @@ public interface OrderModel {
 	/** Lê o texto (o assunto na primeira linha, depois o corpo). */
 	Result extract(String text);
 
+	/** O Ollama responde no endereço configurado? (a tela de configuração) */
+	SettingsCheck checkServer();
+
+	/** O modelo configurado está baixado no Ollama? (a tela de configuração) */
+	SettingsCheck checkModel();
+
 	sealed interface Result {
 
 		/** O modelo respondeu: {@code order} é o "é pedido" e {@code items} o que foi comprado. */

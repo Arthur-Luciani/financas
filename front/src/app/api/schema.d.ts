@@ -52,6 +52,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orders/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get"];
+        put: operations["put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connections/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_1"];
+        put: operations["put_1"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/transactions": {
         parameters: {
             query?: never;
@@ -388,6 +420,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orders/settings/test/{item}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["test"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/join-suggestions/dismiss": {
         parameters: {
             query?: never;
@@ -446,6 +494,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["sync"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connections/settings/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["test_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -523,7 +587,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["get"];
+        get: operations["get_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -932,6 +996,37 @@ export interface components {
             createdAt: string | null;
             updatedAt: string | null;
         };
+        "dev.financas.classification.web.order.OrderSettingsController.OrderSettingsInput": {
+            user: string | null;
+            appPassword: string | null;
+            since: string | null;
+            ignore: string | null;
+            ollama: string | null;
+            model: string | null;
+        };
+        "dev.financas.classification.web.order.OrderSettingsController.OrderSettingsView": {
+            user: string;
+            passwordConfigured: boolean;
+            since: string;
+            ignore: string;
+            ollama: string;
+            model: string;
+            file: string;
+        };
+        "dev.financas.sources.web.connection.ConnectionSettingsController.PluggySettingsInput": {
+            clientId: string | null;
+            clientSecret: string | null;
+            itemId: string | null;
+            since: string | null;
+        };
+        "dev.financas.sources.web.connection.ConnectionSettingsController.PluggySettingsView": {
+            clientId: string;
+            secretConfigured: boolean;
+            itemId: string;
+            since: string;
+            file: string;
+            fromEnvironment: boolean;
+        };
         "dev.financas.ledger.web.transaction.TransactionController.CounterpartyRequest": {
             name: string | null;
             document: string | null;
@@ -1174,6 +1269,10 @@ export interface components {
             count: number;
             batchId: number | null;
         };
+        "dev.financas.classification.web.order.OrderSettingsController.SettingsTestView": {
+            ok: boolean;
+            message: string;
+        };
         "dev.financas.classification.web.suggestion.JoinSuggestionController.DismissRequest": {
             signature: string | null;
         };
@@ -1232,6 +1331,10 @@ export interface components {
             anchors: components["schemas"]["dev.financas.sources.web.connection.ConnectionController.AnchorView"][];
             removedFromJoined: number[];
             batchId: number | null;
+        };
+        "dev.financas.sources.web.connection.ConnectionSettingsController.SettingsTestView": {
+            ok: boolean;
+            message: string;
         };
         "dev.financas.ledger.web.account.AccountController.CreateRequest": {
             name: string | null;
@@ -1783,6 +1886,94 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["dev.financas.classification.web.payee.PayeeController.PayeeChange"];
+                };
+            };
+        };
+    };
+    get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["dev.financas.classification.web.order.OrderSettingsController.OrderSettingsView"];
+                };
+            };
+        };
+    };
+    put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["dev.financas.classification.web.order.OrderSettingsController.OrderSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["dev.financas.classification.web.order.OrderSettingsController.OrderSettingsView"];
+                };
+            };
+        };
+    };
+    get_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["dev.financas.sources.web.connection.ConnectionSettingsController.PluggySettingsView"];
+                };
+            };
+        };
+    };
+    put_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["dev.financas.sources.web.connection.ConnectionSettingsController.PluggySettingsInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["dev.financas.sources.web.connection.ConnectionSettingsController.PluggySettingsView"];
                 };
             };
         };
@@ -2399,6 +2590,28 @@ export interface operations {
             };
         };
     };
+    test: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["dev.financas.classification.web.order.OrderSettingsController.SettingsTestView"];
+                };
+            };
+        };
+    };
     dismiss_2: {
         parameters: {
             query?: never;
@@ -2505,6 +2718,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["dev.financas.sources.web.connection.ConnectionController.SyncView"];
+                };
+            };
+        };
+    };
+    test_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["dev.financas.sources.web.connection.ConnectionSettingsController.SettingsTestView"];
                 };
             };
         };
@@ -2656,7 +2889,7 @@ export interface operations {
             };
         };
     };
-    get: {
+    get_2: {
         parameters: {
             query?: never;
             header?: never;

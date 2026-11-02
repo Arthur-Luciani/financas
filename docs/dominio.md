@@ -247,6 +247,18 @@ só é gravado pela pessoa (o nome de regra e o do CNPJ são derivados na leitur
 pedido vale sobre o da regra. Cada resultado é aplicado uma vez (`order_search.named_at`, V14): depois de desfeito, o nome não volta. Categoria
 e anotação não são tocadas. Cada rodada deixa uma linha no log (gastos buscados e achados).
 
+**Configuração pela API** (ADR-0044). O que a tela Sistema precisa para configurar as três integrações, sem passar pelo domínio nem pelo
+histórico (é configuração, não decisão sobre o dinheiro): `GET` e `PUT /api/connections/settings` e `POST /api/connections/settings/test`
+(o Pluggy: `clientId`, `itemId`, `since`; `PluggySettingsUseCase`, gravado no `pluggy.properties` por `PluggySettingsFile`, teste pelo
+`POST /auth`), e `GET` e `PUT /api/orders/settings` e `POST /api/orders/settings/test/{gmail|ollama|modelo}` (o Gmail e o modelo local:
+`usuario`, `desde`, `ignorar`, `ollama`, `modelo`; `EmailSettingsUseCase`, gravado no `email.properties` por `EmailSettings`). O arquivo continua
+sendo a fonte e é reescrito inteiro de forma atômica (as chaves que a tela não conhece ficam); `clientSecret` e `senhaDeApp` são só de
+escrita: nenhuma resposta os devolve, o `GET` diz só `secretConfigured` / `passwordConfigured`, e o segredo vazio ou ausente no `PUT`
+mantém o gravado (`null` mantém qualquer campo, `""` apaga a chave). O `PUT` só aceita `application/json` (415 no resto), recusa `desde` que
+não é data ISO e `ollama` fora da própria máquina (400), e o teste usa o que está gravado e responde 200 com `{ok, message}` (a falha do teste
+não é erro da API). Variáveis de ambiente do Pluggy continuam valendo antes do arquivo (`fromEnvironment`). Na demonstração o estado vem
+vazio e gravar ou testar responde 409 "Na demonstração nada é gravado nem testado."
+
 ---
 
 ## 5. As Fontes (`sources`)

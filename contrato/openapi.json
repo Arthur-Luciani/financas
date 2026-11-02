@@ -132,6 +132,94 @@
         }
       }
     },
+    "/api/orders/settings" : {
+      "get" : {
+        "tags" : [ "order-settings-controller" ],
+        "operationId" : "get",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/dev.financas.classification.web.order.OrderSettingsController.OrderSettingsView"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "order-settings-controller" ],
+        "operationId" : "put",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/dev.financas.classification.web.order.OrderSettingsController.OrderSettingsInput"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/dev.financas.classification.web.order.OrderSettingsController.OrderSettingsView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/connections/settings" : {
+      "get" : {
+        "tags" : [ "connection-settings-controller" ],
+        "operationId" : "get_1",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/dev.financas.sources.web.connection.ConnectionSettingsController.PluggySettingsView"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "connection-settings-controller" ],
+        "operationId" : "put_1",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/dev.financas.sources.web.connection.ConnectionSettingsController.PluggySettingsInput"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/dev.financas.sources.web.connection.ConnectionSettingsController.PluggySettingsView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/transactions" : {
       "get" : {
         "tags" : [ "transaction-controller" ],
@@ -885,6 +973,32 @@
         }
       }
     },
+    "/api/orders/settings/test/{item}" : {
+      "post" : {
+        "tags" : [ "order-settings-controller" ],
+        "operationId" : "test",
+        "parameters" : [ {
+          "name" : "item",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/dev.financas.classification.web.order.OrderSettingsController.SettingsTestView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/join-suggestions/dismiss" : {
       "post" : {
         "tags" : [ "join-suggestion-controller" ],
@@ -1000,6 +1114,24 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/dev.financas.sources.web.connection.ConnectionController.SyncView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/connections/settings/test" : {
+      "post" : {
+        "tags" : [ "connection-settings-controller" ],
+        "operationId" : "test_1",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/dev.financas.sources.web.connection.ConnectionSettingsController.SettingsTestView"
                 }
               }
             }
@@ -1210,7 +1342,7 @@
     "/api/transactions/{id}" : {
       "get" : {
         "tags" : [ "transaction-controller" ],
-        "operationId" : "get",
+        "operationId" : "get_2",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -2330,6 +2462,139 @@
         },
         "required" : [ "createdAt", "id", "identifiers", "name", "nickname", "updatedAt" ]
       },
+      "dev.financas.classification.web.order.OrderSettingsController.OrderSettingsInput" : {
+        "type" : "object",
+        "properties" : {
+          "user" : {
+            "oneOf" : [ {
+              "type" : "string"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "appPassword" : {
+            "oneOf" : [ {
+              "type" : "string"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "since" : {
+            "oneOf" : [ {
+              "type" : "string"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "ignore" : {
+            "oneOf" : [ {
+              "type" : "string"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "ollama" : {
+            "oneOf" : [ {
+              "type" : "string"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "model" : {
+            "oneOf" : [ {
+              "type" : "string"
+            }, {
+              "type" : "null"
+            } ]
+          }
+        },
+        "required" : [ "appPassword", "ignore", "model", "ollama", "since", "user" ]
+      },
+      "dev.financas.classification.web.order.OrderSettingsController.OrderSettingsView" : {
+        "type" : "object",
+        "properties" : {
+          "user" : {
+            "type" : "string"
+          },
+          "passwordConfigured" : {
+            "type" : "boolean"
+          },
+          "since" : {
+            "type" : "string"
+          },
+          "ignore" : {
+            "type" : "string"
+          },
+          "ollama" : {
+            "type" : "string"
+          },
+          "model" : {
+            "type" : "string"
+          },
+          "file" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "file", "ignore", "model", "ollama", "passwordConfigured", "since", "user" ]
+      },
+      "dev.financas.sources.web.connection.ConnectionSettingsController.PluggySettingsInput" : {
+        "type" : "object",
+        "properties" : {
+          "clientId" : {
+            "oneOf" : [ {
+              "type" : "string"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "clientSecret" : {
+            "oneOf" : [ {
+              "type" : "string"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "itemId" : {
+            "oneOf" : [ {
+              "type" : "string"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "since" : {
+            "oneOf" : [ {
+              "type" : "string"
+            }, {
+              "type" : "null"
+            } ]
+          }
+        },
+        "required" : [ "clientId", "clientSecret", "itemId", "since" ]
+      },
+      "dev.financas.sources.web.connection.ConnectionSettingsController.PluggySettingsView" : {
+        "type" : "object",
+        "properties" : {
+          "clientId" : {
+            "type" : "string"
+          },
+          "secretConfigured" : {
+            "type" : "boolean"
+          },
+          "itemId" : {
+            "type" : "string"
+          },
+          "since" : {
+            "type" : "string"
+          },
+          "file" : {
+            "type" : "string"
+          },
+          "fromEnvironment" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "clientId", "file", "fromEnvironment", "itemId", "secretConfigured", "since" ]
+      },
       "dev.financas.ledger.web.transaction.TransactionController.CounterpartyRequest" : {
         "type" : "object",
         "properties" : {
@@ -3403,6 +3668,18 @@
         },
         "required" : [ "batchId", "count" ]
       },
+      "dev.financas.classification.web.order.OrderSettingsController.SettingsTestView" : {
+        "type" : "object",
+        "properties" : {
+          "ok" : {
+            "type" : "boolean"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "message", "ok" ]
+      },
       "dev.financas.classification.web.suggestion.JoinSuggestionController.DismissRequest" : {
         "type" : "object",
         "properties" : {
@@ -3613,6 +3890,18 @@
           }
         },
         "required" : [ "anchors", "batchId", "connection", "created", "read", "removed", "removedFromJoined", "revised" ]
+      },
+      "dev.financas.sources.web.connection.ConnectionSettingsController.SettingsTestView" : {
+        "type" : "object",
+        "properties" : {
+          "ok" : {
+            "type" : "boolean"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "message", "ok" ]
       },
       "dev.financas.ledger.web.account.AccountController.CreateRequest" : {
         "type" : "object",

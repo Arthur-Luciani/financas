@@ -22,6 +22,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import dev.financas.classification.application.order.OrderModel;
+import dev.financas.classification.application.order.SettingsCheck;
 
 /**
  * O modelo local dos pedidos, pelo Ollama (ADR-0044): {@code POST {ollama}/api/generate} com o template do
@@ -118,6 +119,55 @@ public class OllamaOrderModel implements OrderModel {
 		catch (InterruptedException e) {
 			Thread.currentThread().interrupt();
 			return new Result.Failed("a leitura foi interrompida");
+		}
+	}
+
+	@Override
+	public SettingsCheck checkServer() {
+		return tags(settings.get()).check;
+	}
+
+	@Override
+	public SettingsCheck checkModel() {
+		EmailSettings.Model model = settings.get();
+		Tags tags = tags(model);
+		if (!tags.check.ok()) {
+			return tags.check;
+		}
+		if (tags.names.stream().anyMatch(name -> name.equals(model.name()) || name.equals(model.name() + ":latest"))) {
+			return SettingsCheck.ok("O modelo " + model.name() + " está baixado.");
+		}
+		return SettingsCheck.failed("O modelo " + model.name() + " não está baixado: rode `ollama pull " + model.name() + "`.");
+	}
+
+	private record Tags(SettingsCheck check, List<String> names) {
+	}
+
+	/** {@code GET {ollama}/api/tags}: o Ollama responde e quais modelos tem. */
+	private Tags tags(EmailSettings.Model model) {
+		try {
+			HttpRequest request = HttpRequest.newBuilder(endpoint(model, "/api/tags")).timeout(Duration.ofSeconds(10)).GET().build();
+			HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+			if (response.statusCode() != 200) {
+				return new Tags(SettingsCheck.failed("O Ollama respondeu HTTP " + response.statusCode() + " em " + model.baseUrl() + "."),
+						List.of());
+			}
+			List<String> names = new ArrayList<>();
+			for (JsonNode entry : json.readTree(response.body()).path("models")) {
+				names.add(entry.path("name").asString(""));
+			}
+			return new Tags(SettingsCheck.ok("O Ollama está no ar em " + model.baseUrl() + "."), names);
+		}
+		catch (HttpTimeoutException e) {
+			return new Tags(SettingsCheck.failed("O Ollama não respondeu a tempo em " + model.baseUrl() + "."), List.of());
+		}
+		catch (IOException | RuntimeException e) {
+			return new Tags(SettingsCheck.failed("O Ollama não está no ar em " + model.baseUrl() + ". Abra o Ollama e tente de novo."),
+					List.of());
+		}
+		catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			return new Tags(SettingsCheck.failed("O teste foi interrompido."), List.of());
 		}
 	}
 

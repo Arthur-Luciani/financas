@@ -128,4 +128,50 @@ class OllamaOrderModelTest {
 		assertThat(EmailSettings.isLocal("ftp://localhost")).isFalse();
 		assertThat(EmailSettings.isLocal("não é url")).isFalse();
 	}
+
+	private OrderModel tagsModel(int status, String body) throws IOException {
+		server = HttpServer.create(new InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), 0), 0);
+		server.createContext("/api/tags", exchange -> {
+			byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+			exchange.sendResponseHeaders(status, bytes.length);
+			exchange.getResponseBody().write(bytes);
+			exchange.close();
+		});
+		server.start();
+		String base = "http://127.0.0.1:" + server.getAddress().getPort();
+		return new OllamaOrderModel(() -> new EmailSettings.Model("meu-modelo", base), Duration.ofSeconds(2),
+				Duration.ofSeconds(5));
+	}
+
+	@Test
+	void theServerCheckPassesWhenTagsAnswers() throws IOException {
+		assertThat(tagsModel(200, "{\"models\":[]}").checkServer().ok()).isTrue();
+	}
+
+	@Test
+	void theModelCheckFindsTheModelWithOrWithoutLatest() throws IOException {
+		assertThat(tagsModel(200, "{\"models\":[{\"name\":\"meu-modelo\"}]}").checkModel().ok()).isTrue();
+		server.stop(0);
+		assertThat(tagsModel(200, "{\"models\":[{\"name\":\"meu-modelo:latest\"}]}").checkModel().ok()).isTrue();
+	}
+
+	@Test
+	void theModelCheckTellsToPullAMissingModel() throws IOException {
+		var check = tagsModel(200, "{\"models\":[{\"name\":\"outro\"}]}").checkModel();
+
+		assertThat(check.ok()).isFalse();
+		assertThat(check.message()).contains("ollama pull meu-modelo");
+	}
+
+	@Test
+	void theChecksFailWhenTheOllamaIsDownOrAnswersAnError() throws IOException {
+		OrderModel down = new OllamaOrderModel(() -> new EmailSettings.Model("m", "http://127.0.0.1:9"),
+				Duration.ofSeconds(2), Duration.ofSeconds(2));
+		assertThat(down.checkServer().ok()).isFalse();
+		assertThat(down.checkModel().message()).contains("não está no ar");
+
+		var error = tagsModel(500, "{}").checkServer();
+		assertThat(error.ok()).isFalse();
+		assertThat(error.message()).contains("500");
+	}
 }
