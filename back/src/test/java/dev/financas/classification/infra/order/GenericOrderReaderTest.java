@@ -63,6 +63,13 @@ class GenericOrderReaderTest {
 	}
 
 	@Test
+	void aLabelWithADigitBeforeTheValueStillCounts() {
+		var read = reader.read(mail("Loja <a@loja.example>", "x", "<p>Total (3 itens): R$ 150,00</p><p>Valor: R$ 20,00</p>"));
+
+		assertThat(read.orElseThrow().order().total()).isEqualByComparingTo(new BigDecimal("150.00"));
+	}
+
+	@Test
 	void labelAtTheEndOfABlockWithTheValueFarAwayDoesNotCount() {
 		assertThat(reader.read(mail("Loja <a@loja.example>", "x",
 				"<p>Total</p><p>Veja nossas ofertas imperdíveis desta semana, só hoje: R$ 9,90</p>"))).isEmpty();
@@ -79,8 +86,10 @@ class GenericOrderReaderTest {
 	@Test
 	void theItemIsTheSubjectWithoutTheOrderNoise() {
 		assertThat(GenericOrderReader.item("Seu pedido #5521 foi confirmado", "Loja")).isEqualTo("Loja");
-		assertThat(GenericOrderReader.item("Pedido 12345 confirmado: Fone de ouvido", "Loja")).isEqualTo("Fone de ouvido");
+		assertThat(GenericOrderReader.item("Pedido Nº 12345 confirmado - Fone de ouvido", "Loja")).isEqualTo("Fone de ouvido");
 		assertThat(GenericOrderReader.item("Fone de ouvido", "Loja")).isEqualTo("Fone de ouvido");
+		assertThat(GenericOrderReader.item("Compra aprovada", "Loja")).isEqualTo("Compra aprovada");
+		assertThat(GenericOrderReader.item("10 camisetas", "Loja")).isEqualTo("10 camisetas");
 		assertThat(GenericOrderReader.item(null, "Loja")).isEqualTo("Loja");
 	}
 }

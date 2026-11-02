@@ -368,6 +368,10 @@ tradutor `generic`, e o nome "Papelaria Exemplo" entra.
   com um candidato. → resolvida aqui
 - `Reading.NotMine` deixou de ser produzido pelo leitor real (só pela demonstração); o remetente sem total vira
   `Unreadable("generic")`. → resolvida aqui
+- `/code-review`, o que ficou: o total parcial ("Total dos produtos") pode vir antes do total real, e o fallback lê todo
+  remetente sem tradutor que tenha um valor junto a um rótulo fraco ("valor", "pagamento"); o guarda é o `ignorar` e o casamento por valor e
+  data. → descartada (é o risco já assumido da heurística, no mapa e conferido no PR final). Os padrões não são
+  estáticos. → descartada (custo irrelevante). O resto (prefixo do assunto, dígito antes do valor) → resolvida aqui.
 - Pegadinha: o texto vai sem acento e em minúsculas antes de casar; `R$` precisa de `CASE_INSENSITIVE`.
 
 ## 6. Os layouts

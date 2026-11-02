@@ -53,10 +53,11 @@ class GenericOrderReader {
 	private static final Pattern SUBJECT_SUFFIX = Pattern.compile(
 			"(?i)[\\s:\\-–]*\\b(?:foi|est[aá]|ser[aá])\\s+(?:confirmad[oa]|aprovad[oa]|recebid[oa]|realizad[oa]|finalizad[oa]|a caminho).*$");
 
-	private static final Pattern SUBJECT_PREFIX = Pattern.compile(
-			"(?i)^\\s*(?:(?:re|fwd?|enc)\\s*:\\s*|(?:seu|sua)\\s+(?:pedido|compra)\\b|(?:confirma[cç][aã]o|recibo)\\s+d[eoa]\\s+(?:pedido|compra)\\b|pedido\\b|compra\\b|confirmad[oa]\\b)[\\s:\\-–]*");
+	private static final String NUMBER = "(?:\\s*(?:n[º°o]\\.?\\s*)?#?\\s*\\d[\\w\\-]*)";
 
-	private static final Pattern SUBJECT_NUMBER = Pattern.compile("^[\\s#nº°.:]*\\d[\\w\\-]*[\\s:\\-–]*");
+	private static final Pattern SUBJECT_PREFIX = Pattern.compile("(?i)^\\s*(?:(?:re|fwd?|enc)\\s*:\\s*|"
+			+ "(?:(?:seu|sua)\\s+(?:pedido|compra)\\b|(?:confirma[cç][aã]o|recibo)\\s+d[eoa]\\s+(?:pedido|compra)\\b)" + NUMBER + "?(?:\\s+confirmad[oa]\\b)?[\\s:\\-–]*|"
+			+ "(?:pedido|compra)" + NUMBER + "(?:\\s+confirmad[oa]\\b)?[\\s:\\-–]*)");
 
 	/** O pedido que o email diz, ou vazio quando nenhum valor aparece perto de um rótulo de total. */
 	Optional<ReadOrder> read(MailMessage message) {
@@ -78,7 +79,7 @@ class GenericOrderReader {
 		for (String label : LABELS) {
 			Pattern labelPattern = Pattern.compile("(?<![a-z0-9])" + Pattern.quote(label) + "(?![a-z0-9])");
 			Pattern inBlock = Pattern.compile(
-					"(?<![a-z0-9])" + Pattern.quote(label) + "(?![a-z0-9])\\D{0," + GAP + "}?" + ReceiptText.MONEY,
+					"(?<![a-z0-9])" + Pattern.quote(label) + "(?![a-z0-9])[^$]{0," + GAP + "}?" + ReceiptText.MONEY,
 					Pattern.CASE_INSENSITIVE);
 			for (int i = 0; i < blocks.size(); i++) {
 				Matcher same = inBlock.matcher(blocks.get(i));
@@ -167,7 +168,6 @@ class GenericOrderReader {
 		do {
 			previous = text;
 			text = SUBJECT_PREFIX.matcher(text).replaceFirst("");
-			text = SUBJECT_NUMBER.matcher(text).replaceFirst("");
 		}
 		while (!text.equals(previous));
 		text = text.strip();
