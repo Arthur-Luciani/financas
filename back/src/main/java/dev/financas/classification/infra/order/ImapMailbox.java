@@ -53,9 +53,9 @@ class ImapMailbox implements Mailbox {
 			return new Result.Failed("o email.properties não tem usuário e senha de app");
 		}
 		Properties properties = new Properties();
-		properties.put("mail.imaps.ssl.enable", "true");
-		properties.put("mail.imaps.connectiontimeout", "15000");
-		properties.put("mail.imaps.timeout", "30000");
+		properties.put("mail.gimaps.ssl.enable", "true");
+		properties.put("mail.gimaps.connectiontimeout", "15000");
+		properties.put("mail.gimaps.timeout", "30000");
 		Session session = Session.getInstance(properties);
 		try (Store store = session.getStore("gimaps")) {
 			store.connect(HOST, PORT, credentials.get().user(), credentials.get().appPassword());
@@ -64,7 +64,8 @@ class ImapMailbox implements Mailbox {
 			try {
 				Message[] found = all.search(new GmailRawSearchTerm(GmailQuery.of(value, from, to)));
 				List<MailMessage> messages = new ArrayList<>();
-				for (Message message : Arrays.copyOf(found, Math.min(found.length, MAX_MESSAGES))) {
+				// a busca devolve do mais antigo ao mais novo: o teto fica com os mais perto da data do gasto
+				for (Message message : Arrays.copyOfRange(found, Math.max(0, found.length - MAX_MESSAGES), found.length)) {
 					messages.add(toMessage((MimeMessage) message));
 				}
 				return new Result.Messages(messages);

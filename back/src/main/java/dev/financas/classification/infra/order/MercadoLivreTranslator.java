@@ -105,7 +105,7 @@ class MercadoLivreTranslator implements OrderTranslator {
 		return new BigDecimal(integer.replace(".", "") + "." + (cents == null ? "00" : cents));
 	}
 
-	private static String number(Document doc) {
+	private static @org.jspecify.annotations.Nullable String number(Document doc) {
 		for (Element link : doc.select("a[href]")) {
 			Matcher matcher = PURCHASE_LINK.matcher(link.attr("href"));
 			if (matcher.find()) {
