@@ -64,6 +64,7 @@ describe('seção Configuração', () => {
     expect(cards()).toHaveLength(3);
     expect(cards()[0].textContent).toContain('configurado');
     expect(cards()[1].textContent).toContain('não configurado');
+    expect(cards()[2].querySelector('app-tag')!.textContent).toContain('configurado');
     expect(input('p-secret').value).toBe('');
     expect(cards()[0].textContent).toContain('Configurado. Deixe vazio para manter.');
     expect(cards()[1].textContent).not.toContain('Deixe vazio para manter');

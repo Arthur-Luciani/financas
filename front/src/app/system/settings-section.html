@@ -146,6 +146,7 @@
 <section class="card setting" id="configuracao-modelo" aria-labelledby="cfg-modelo">
   <div class="head">
     <strong id="cfg-modelo">Modelo local</strong>
+    <app-tag [tone]="modelConfigured() ? 'ok' : 'warn'">{{ modelConfigured() ? 'configurado' : 'não configurado' }}</app-tag>
   </div>
   <p class="hint">
     O Ollama roda neste PC e lê os emails dos pedidos. Sem ele o Cofre funciona do mesmo jeito, só sem nome de pedido. Para baixar o modelo:

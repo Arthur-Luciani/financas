@@ -60,6 +60,7 @@ export class SettingsSection {
   protected readonly pluggyFile = computed(() => this.pluggyView()?.file ?? '');
   protected readonly ordersFile = computed(() => this.ordersView()?.file ?? '');
   protected readonly pluggySecret = computed(() => this.pluggyView()?.secretConfigured === true);
+  protected readonly modelConfigured = computed(() => !!this.ordersView()?.ollama && !!this.ordersView()?.model);
   protected readonly gmailSecret = computed(() => this.ordersView()?.passwordConfigured === true);
 
   constructor() {
