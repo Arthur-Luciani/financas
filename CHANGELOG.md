@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.15.0](https://github.com/Arthur-Luciani/financas/compare/v1.14.0...v1.15.0) (2026-11-02)
+
+
+### Features
+
+* Pedidos do email por modelo local (Ollama) e configuração de Pluggy, email e modelo pela tela Sistema ([#422](https://github.com/Arthur-Luciani/financas/issues/422)) ([#429](https://github.com/Arthur-Luciani/financas/issues/429)) ([585cffb](https://github.com/Arthur-Luciani/financas/commit/585cffb2fe69bd1872bb7418e730fadc9321f98f))
+
 ## [1.14.0](https://github.com/Arthur-Luciani/financas/compare/v1.13.0...v1.14.0) (2026-11-02)
 
 
