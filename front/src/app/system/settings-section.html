@@ -64,12 +64,12 @@
   @if (pluggy().error; as err) {
   <div class="alert alert-error">{{ err }}</div>
   } @if (pluggy().result; as r) {
-  <div class="alert test-result" [class.alert-error]="!r.ok" [class.alert-ok]="r.ok">{{ r.message }}</div>
+  <div class="alert test-result" [class.alert-error]="!r.ok" [class.alert-ok]="r.ok"><strong>{{ r.label }}:</strong> {{ r.message }}</div>
   }
   <div class="actions">
-    <button class="btn btn-small" [disabled]="demo() || pluggy().busy || !dirty(pluggy())" (click)="savePluggy()">Gravar</button>
+    <button class="btn btn-small" [disabled]="!canSave(pluggy())" (click)="savePluggy()">Gravar</button>
     <button class="btn btn-small" [disabled]="!canTest(pluggy())" (click)="testPluggy()">Testar</button>
-    @if (dirty(pluggy())) {
+    @if (dirty(pluggy()) && !demo()) {
     <span class="tip">Grave antes de testar</span>
     }
   </div>
@@ -131,12 +131,12 @@
   @if (gmail().error; as err) {
   <div class="alert alert-error">{{ err }}</div>
   } @if (gmail().result; as r) {
-  <div class="alert test-result" [class.alert-error]="!r.ok" [class.alert-ok]="r.ok">{{ r.message }}</div>
+  <div class="alert test-result" [class.alert-error]="!r.ok" [class.alert-ok]="r.ok"><strong>{{ r.label }}:</strong> {{ r.message }}</div>
   }
   <div class="actions">
-    <button class="btn btn-small" [disabled]="demo() || gmail().busy || !dirty(gmail())" (click)="saveGmail()">Gravar</button>
+    <button class="btn btn-small" [disabled]="!canSave(gmail())" (click)="saveGmail()">Gravar</button>
     <button class="btn btn-small" [disabled]="!canTest(gmail())" (click)="testOrders(gmail, 'gmail')">Testar Gmail</button>
-    @if (dirty(gmail())) {
+    @if (dirty(gmail()) && !demo()) {
     <span class="tip">Grave antes de testar</span>
     }
   </div>
@@ -175,13 +175,13 @@
   @if (model().error; as err) {
   <div class="alert alert-error">{{ err }}</div>
   } @if (model().result; as r) {
-  <div class="alert test-result" [class.alert-error]="!r.ok" [class.alert-ok]="r.ok">{{ r.message }}</div>
+  <div class="alert test-result" [class.alert-error]="!r.ok" [class.alert-ok]="r.ok"><strong>{{ r.label }}:</strong> {{ r.message }}</div>
   }
   <div class="actions">
-    <button class="btn btn-small" [disabled]="demo() || model().busy || !dirty(model())" (click)="saveModel()">Gravar</button>
+    <button class="btn btn-small" [disabled]="!canSave(model())" (click)="saveModel()">Gravar</button>
     <button class="btn btn-small" [disabled]="!canTest(model())" (click)="testOrders(model, 'ollama')">Testar Ollama</button>
     <button class="btn btn-small" [disabled]="!canTest(model())" (click)="testOrders(model, 'modelo')">Testar modelo</button>
-    @if (dirty(model())) {
+    @if (dirty(model()) && !demo()) {
     <span class="tip">Grave antes de testar</span>
     }
   </div>

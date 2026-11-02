@@ -84,7 +84,7 @@ describe('seção Configuração', () => {
 
     button(cards()[0], 'Gravar').click();
     let req = http.expectOne({ method: 'PUT', url: '/api/connections/settings' });
-    expect(req.request.body).toEqual({ clientId: 'id-1', clientSecret: null, itemId: 'item-2', since: '2025-01-01' });
+    expect(req.request.body).toEqual({ clientId: null, clientSecret: null, itemId: 'item-2', since: null });
     req.flush({ ...PLUGGY, itemId: 'item-2' });
     await fixture.whenStable();
     fixture.detectChanges();
@@ -135,6 +135,7 @@ describe('seção Configuração', () => {
     fixture.detectChanges();
 
     expect(cards()[2].querySelector('.test-result')!.textContent).toContain('ollama pull outro');
+    expect(cards()[2].querySelector('.test-result')!.textContent).toContain('Modelo:');
     expect(cards()[2].querySelector('.alert-error')).not.toBeNull();
   });
 
@@ -149,6 +150,30 @@ describe('seção Configuração', () => {
     fixture.detectChanges();
 
     expect(cards()[0].querySelector('.alert-ok')!.textContent).toContain('aceitou');
+  });
+
+  it('Enter num campo sem mudança não grava, e com mudança grava uma vez', async () => {
+    await render();
+    el.querySelector('form')!.dispatchEvent(new Event('submit'));
+    http.expectNone({ method: 'PUT', url: '/api/connections/settings' });
+
+    await type('p-item', 'item-9');
+    el.querySelector('form')!.dispatchEvent(new Event('submit'));
+    http.expectOne({ method: 'PUT', url: '/api/connections/settings' }).flush({ ...PLUGGY, itemId: 'item-9' });
+  });
+
+  it('gravar o Gmail não descarta o que foi digitado e não gravado no modelo', async () => {
+    await render();
+    await type('m-model', 'outro');
+    await type('g-since', '2026-01-01');
+
+    button(cards()[1], 'Gravar').click();
+    http.expectOne({ method: 'PUT', url: '/api/orders/settings' }).flush({ ...ORDERS, since: '2026-01-01' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(input('m-model').value).toBe('outro');
+    expect(button(cards()[2], 'Testar Ollama').disabled).toBe(true);
   });
 
   it('na demonstração: o aviso aparece e Gravar e Testar ficam desligados', async () => {

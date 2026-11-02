@@ -388,6 +388,10 @@ Jornada (`configuracao.e2e.mjs`, sobre a demonstração): abre `/sistema#configu
 
 **Pendências:**
 - o aviso de "sem credencial" ensinava o arquivo e as variáveis de ambiente → resolvida aqui (leva à seção).
+- (`/code-review`) Enter num campo gravava sem as guardas do botão → resolvida aqui (`canSave`); gravar um cartão do email descartava a edição do outro → resolvida aqui; o `PUT` mandava campos não alterados (podia apagar chave editada à mão) → resolvida aqui (só o que mudou, o resto `null`); o resultado do teste não dizia qual teste o gerou → resolvida aqui (rótulo); "Grave antes de testar" aparecia na demonstração → resolvida aqui.
+- carga inicial sem `takeUntilDestroyed` e sem tentar de novo se o `GET` falhar → descartada (as outras seções do Sistema carregam igual; recarregar a página resolve).
+- Pluggy "configurado" só pelo segredo, e campos editáveis com credencial do ambiente → descartada (o aviso "pelas variáveis de ambiente" está no cartão, como o contrato manda).
+- o bundle inicial passa do orçamento de 550 kB (571 kB) → descartada (o Sistema é carregado sob demanda; o excesso não vem desta etapa).
 
 
 ## 4. Docs e operação
