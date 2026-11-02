@@ -41,7 +41,7 @@ class GooglePlayTranslator implements OrderTranslator {
 	public Optional<Order> translate(MailMessage message) {
 		Document doc = Jsoup.parse(message.html());
 		String text = ReceiptText.clean(doc.text());
-		Matcher total = Pattern.compile("Total\\s*:\\s*" + ReceiptText.MONEY).matcher(text);
+		Matcher total = Pattern.compile("(?<![\\p{L}\\d])Total\\s*:\\s*" + ReceiptText.MONEY).matcher(text);
 		if (!total.find()) {
 			return Optional.empty();
 		}

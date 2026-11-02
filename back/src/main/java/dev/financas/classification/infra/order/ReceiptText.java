@@ -20,7 +20,7 @@ final class ReceiptText {
 
 	/** O primeiro valor em reais que vem logo depois de {@code label} no texto. */
 	static Optional<BigDecimal> moneyAfter(String text, String label) {
-		Matcher matcher = Pattern.compile(Pattern.quote(label) + "\\s*:?\\s*" + MONEY).matcher(text);
+		Matcher matcher = Pattern.compile("(?<![\\p{L}\\d])" + Pattern.quote(label) + "\\s*:?\\s*" + MONEY).matcher(text);
 		if (!matcher.find()) {
 			return Optional.empty();
 		}
@@ -34,6 +34,6 @@ final class ReceiptText {
 	/** O texto que vem depois de {@code label} até o fim do token (sem espaços), ou vazio. */
 	static Optional<String> tokenAfter(String text, String label) {
 		Matcher matcher = Pattern.compile(Pattern.quote(label) + "\\s*:?\\s*([\\w.\\-]+)").matcher(text);
-		return matcher.find() ? Optional.of(matcher.group(1)) : Optional.empty();
+		return matcher.find() ? Optional.of(matcher.group(1).replaceAll("[.\\-]+$", "")) : Optional.empty();
 	}
 }

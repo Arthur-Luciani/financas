@@ -1,5 +1,6 @@
 package dev.financas.classification.infra.order;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -37,7 +38,7 @@ class SymplaTranslator implements OrderTranslator {
 		Document doc = Jsoup.parse(message.html());
 		String text = ReceiptText.clean(doc.text());
 		Element event = doc.selectFirst("h2");
-		Optional<java.math.BigDecimal> total = ReceiptText.moneyAfter(text, "Total");
+		Optional<BigDecimal> total = ReceiptText.moneyAfter(text, "Total");
 		if (event == null || ReceiptText.clean(event.text()).isEmpty() || total.isEmpty()) {
 			return Optional.empty();
 		}
