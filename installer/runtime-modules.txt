@@ -21,3 +21,5 @@ jdk.crypto.ec
 jdk.localedata
 # As codificações do Windows que o java.base não traz (o cp850 do console, entre outras):
 jdk.charsets
+# O Angus Mail (IMAP do Gmail, pedidos do email, #404) pede o SASL para o login:
+java.security.sasl

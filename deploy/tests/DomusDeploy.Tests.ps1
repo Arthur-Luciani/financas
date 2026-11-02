@@ -1360,6 +1360,16 @@ Describe 'Atualização pelo app: manifesto, layout e registro' {
         $arguments | Should -Contain "--cofre.update.installer-prefix=$($manifest.nome)-Setup-"
     }
 
+    It 'o manifesto do Cofre lê as credenciais da pasta de dados, ao lado do banco' {
+        $manifest = Read-DomusManifest -Path $script:ManifestPath
+        $layout = Get-DomusLayout -Manifest $manifest -Root (Join-Path $TestDrive 'Programa') -DataRoot (Join-Path $TestDrive 'Dados')
+        $arguments = (Get-DomusJavaCommand -Manifest $manifest -Layout $layout -Version '1.0.0').AppArgs
+
+        $arguments | Should -Contain "--cofre.data.db-path=$($layout.Data)\cofre.db"
+        $arguments | Should -Contain "--cofre.pluggy.credentials-file=$($layout.Data)\pluggy.properties"
+        $arguments | Should -Contain "--cofre.email.credentials-file=$($layout.Data)\email.properties"
+    }
+
     It 'repositório, api e tela são conferidos' {
         { Assert-DomusManifest (New-TestManifest @{ atualizacao = @{ repositorio = 'sem-barra'; api = '/a'; tela = '/' } }) } |
             Should -Throw '*dono/repositorio*'

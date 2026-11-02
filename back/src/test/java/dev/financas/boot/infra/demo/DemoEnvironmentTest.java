@@ -85,7 +85,8 @@ class DemoEnvironmentTest {
 		MockEnvironment environment = environment("cofre.pluggy.enabled", "true", "cofre.pluggy.sync.enabled", "true",
 				"cofre.pluggy.client-id", "id-real", "cofre.pluggy.client-secret", "segredo-real",
 				"cofre.pluggy.credentials-file", home.resolve(".financas/pluggy.properties").toString(),
-				"cofre.pluggy.base-url", "https://api.pluggy.ai", "cofre.cnpj.base-url", "https://cnpj.exemplo.invalid", "cofre.update.enabled", "true",
+				"cofre.pluggy.base-url", "https://api.pluggy.ai", "cofre.cnpj.base-url", "https://cnpj.exemplo.invalid", "cofre.email.enabled", "false",
+				"cofre.email.credentials-file", home.resolve(".financas/email.properties").toString(), "cofre.update.enabled", "true",
 				"cofre.update.token-file", programData.resolve("Domus/Cofre/dados/atualizacao.properties").toString());
 
 		demo().postProcessEnvironment(environment, null);
@@ -97,6 +98,8 @@ class DemoEnvironmentTest {
 		assertThat(environment.getProperty("cofre.pluggy.base-url")).isEqualTo("http://127.0.0.1:9");
 		assertThat(environment.getProperty("cofre.cnpj.base-url")).isEqualTo("http://127.0.0.1:9");
 		assertThat(Path.of(environment.getProperty("cofre.pluggy.credentials-file")).startsWith(demoDir)).isTrue();
+		assertThat(environment.getProperty("cofre.email.enabled")).isEqualTo("true");
+		assertThat(Path.of(environment.getProperty("cofre.email.credentials-file")).startsWith(demoDir)).isTrue();
 		assertThat(environment.getProperty("cofre.update.enabled")).isEqualTo("false");
 		assertThat(Path.of(environment.getProperty("cofre.update.token-file")).startsWith(demoDir)).isTrue();
 		assertThat(Path.of(environment.getProperty("cofre.update.state-dir")).startsWith(demoDir)).isTrue();

@@ -138,6 +138,23 @@ acorda, e o resultado aparece gravado sem chamada à mão; um lote sem lançamen
 
 ### Handoff
 
+**Feito.** `domain/order` (`Order`, `ReadOrder`, `SearchOutcome`, `Claim`, `OrderMatching`: casamento por total ou parcela e desempate por data mais perto), `application/order` (`Mailbox`, `OrderReader`, `OrderSettings`, `OrderSearchRepository`, `SearchOrdersUseCase`, `OrderCoverageUseCase`), `infra/order` (`ImapMailbox`, `GmailQuery`, `EmailSettings`, `MercadoLivreTranslator`, `TranslatingOrderReader`, `JdbcOrderSearchRepository`, `OrderSearchWorker` no mecanismo da #406), `web/order/OrderController` (`GET /api/orders/coverage`), a migração V13 (`order_search`), `cofre.email.*` no `cofre.yml`, a demonstração desligada, `FlowTest.NO_EMAIL`, o contrato regenerado e as docs (`dominio`, `operacao`, `heuristicas`, `CLAUDE.md`).
+
+**Pendente.** O "Parar se" do `jdeps` disparou (o jar pede `java.security.sasl`, da Jakarta Mail); o usuário autorizou na #404 acrescentar a linha em `installer/runtime-modules.txt` → resolvida aqui. Não foi testado contra o Gmail de verdade (nenhum teste chama o Gmail): o `ImapMailbox` e o `GmailQuery` seguem a documentação do `gimap` e do `X-GM-RAW`, e o que só o uso real mostra (a pasta `\All` achada, o `Message-ID`, a grafia do valor) aparece na cobertura quando o `email.properties` for posto.
+
+**Decisões.**
+- O gasto buscado é a transação com parte `EXPENSE`, um só lançamento de fato não removido, confirmado (`POSTED`); o valor é o do lançamento; a janela usa a data da transação.
+- O desempate também considera os "achou" já guardados com o mesmo `Message-ID`: se o recém-chegado está mais perto, o antigo vira "ambíguo".
+- Na falha da caixa, o que a rodada já buscou é gravado e a rodada para (o `more` fica falso); o resto é retomado no próximo evento.
+- O `desde` ausente vale 90 dias antes do dia da rodada; `ignorar` casa por pedaço do remetente, sem diferenciar maiúsculas.
+- Email sem `Message-ID` é descartado (sem ele não há como guardar nem desempatar o pedido); o IMAP do Gmail sempre o traz.
+- O leitor do Mercado Livre trabalha por texto ("Você comprou", "Você pagou", "Total"), não por classe CSS, e põe a vírgula antes do `<sup>` dos centavos.
+- As fixtures de `pedidos/` não foram mudadas.
+
+**Pegadinhas.** O texto do `<sup>` cola no inteiro ("R$4290"); o Error Prone reprova `LocalDate.now()` e `Date` sem zona (o `ImapMailbox` usa `ZoneId.systemDefault()` com `@SuppressWarnings`). O `FakeMailbox` acha o valor pelos dígitos do texto do email, o que é mais frouxo que o Gmail.
+
+**Pendências descobertas.** Nenhuma. → descartada (nada achado fora do escopo)
+
 ## 2. O nome sozinho
 
 **Revisar:** não — o usuário pediu a entrega sem parar em etapa; a mudança que ele sente (o Cofre dá nome sozinho) se confere no PR final, e o lote "Pedidos do email" se desfaz.
@@ -195,6 +212,22 @@ mudam nada; a anotação nunca é tocada.
 
 ### Handoff
 
+- **Feito:** `ChangeCause.ORDERS` ("Pedidos do email", desfaz); `Order.name()` (primeiro item, ou "{primeiro} e mais {n}", cortado em 60
+  mantendo o sufixo); migração `V14` (`order_search.named_at`); `ApplyOrderNamesUseCase` (um lote por rodada, `title` só onde é
+  nulo, resultado marcado como aplicado também quando a pessoa já tinha nome); o `OrderSearchWorker` chama a aplicação ao fim de cada
+  rodada; `DemoOrders` (caixa, leitor e configuração fictícios do perfil `demo`, com o pedido de dois gastos da `DemoLife`: R$ 340,00 e
+  R$ 1.480,00, de duas lojas fictícias da demonstração em vez de um Mercado Livre e um ingresso, porque a `DemoLife` não tem compras dessas lojas); o `Order.name()` também junta espaços e quebras de linha do item; o `DemoEnvironment` liga o trabalhador (`cofre.email.enabled=true`). O rótulo `ORDERS` entrou no `history.ts` (o tipo
+  `Record<ChangeCause, …>` pede) e o contrato foi regenerado.
+- **Pendente:** nada desta etapa.
+- **Decisões:** o `title` só é gravado pela pessoa (o nome da regra e o do CNPJ são derivados na leitura), então "title não nulo" distingue
+  o nome dela e o "Parar se" não disparou. O `ChangeRecorder` aceita o lote na thread do trabalhador (como o `ClassifyOnBatchClose`). A
+  aplicação roda no trabalhador, não dentro de `SearchOrdersUseCase.round()`, para a rodada seguir sem lote e os testes da busca não
+  mudarem nome.
+- **Pegadinhas:** o lote `ORDERS` na demonstração nasce de forma assíncrona (um por rodada, então até dois); os testes que desfazem o
+  lote `DEMO` esperam os nomes (`awaitOrderNames`) e desfazem os `ORDERS` antes, como já faziam com as correções. O `HealthFlowTest`
+  confere a versão do schema (14) e a lista de migrações.
+- **Pendências descobertas:** nenhuma.
+
 ## 3. Tradutores de Google Play, Sympla e ingresso.com
 
 **Revisar:** não — o mesmo padrão do Mercado Livre, coberto por fixtures.
@@ -233,6 +266,12 @@ tradutor certo na cobertura.
 
 ### Handoff
 
+- **Feito:** `GooglePlayTranslator` (item da linha "Item / Preço", total do "Total:" com o sufixo `/mês`), `SymplaTranslator` (evento, "Total R$", "Número do pedido"), `IngressoTranslator` ("Valor total", "O número do seu pedido é") e o `ReceiptText` (dinheiro e rótulos em comum); o `TranslatingOrderReader` os pega pelo remetente (são `@Component`). Testes: `StoreTranslatorsTest` (as fixtures, o cancelamento e o lembrete como "não consegui ler") e um fluxo em `OrderSearchFlowTest` com um gasto de cada loja, cada um "achou" com o tradutor certo.
+- **Pendente:** nada desta etapa.
+- **Decisões:** seguindo o contrato (resposta do usuário na #404, opção B), os itens da Sympla são o evento e o ingresso ("Inteira - Lote 2"), e os do ingresso.com, o título e o cinema; o nome da transação sai com o "e mais 1" da regra da etapa 2. O Google Play lê o item da primeira linha de duas células cujo preço é "R$ x,xx" com ou sem `/mês`.
+- **Pegadinhas:** o `{@code &nbsp;}` no Javadoc reprova o build (Error Prone `EscapedEntity`).
+- **Pendências descobertas:** nenhuma. → descartada (nada achado fora do escopo)
+
 ## 4. Tradutores de plataforma: Shopify e VTEX
 
 **Revisar:** não — o padrão das etapas 1 e 3, para lojas que usam a mesma plataforma.
@@ -269,6 +308,12 @@ subtotal); o "Atualização de envio" não lê. VTEX: loja "lojaexemplo", item "
 - `node tools/verificar.mjs` verde.
 
 ### Handoff
+
+- **Feito:** `ShopifyTranslator` (remetente em `shopifyemail.com`; loja o nome de exibição do remetente, com o cabeçalho do email de reserva; itens das linhas "item × quantidade", sem a quantidade; total do "Total R$ …"; número do "Pedido n") e `VtexTranslator` (remetente em `vtex.com.br`; loja do "Fornecido e entregue por"; itens da lista do pacote; total da linha "Total"; número do "Pedido #"). Ambos são `@Component` e o leitor já os escolhe pelo remetente (a escolha é por domínio, não pelo endereço exato). Testes: quatro em `StoreTranslatorsTest` (as duas fixtures, o aviso de envio como "não consegui ler", os remetentes que não são deles) e um fluxo em `OrderSearchFlowTest` com um gasto de cada plataforma, "achou" com o tradutor certo.
+- **Pendente:** nada desta etapa.
+- **Decisões:** a quantidade ("× 1") sai do item, para o nome da transação ficar só com o produto.
+- **Pegadinhas:** o "Subtotal" do Shopify não confunde o total porque o rótulo só casa sem letra antes.
+- **Pendências descobertas:** nenhuma. → descartada (nada achado fora do escopo)
 
 ## 5. O fallback geral
 
@@ -313,6 +358,21 @@ tradutor `generic`, e o nome "Papelaria Exemplo" entra.
 - `node tools/verificar.mjs` verde (a classe da heurística está no mapa).
 
 ### Handoff
+
+- Feito: `GenericOrderReader` (fallback), chamado pelo `TranslatingOrderReader` só quando nenhum tradutor é do remetente; a
+  cobertura já contava por tradutor, então `generic` aparece sozinho em `byTranslator`; linha em `heuristicas.md`.
+- O `ignorar` continua sendo aplicado pelo `SearchOrdersUseCase` antes do leitor (o leitor não o conhece), então o
+  `banco-aviso.eml` é coberto pelo fluxo de `ignorar`; sem `ignorar` o fallback o leria (tem "Valor total").
+- Decisão: o leitor não sabe o valor do gasto, então o fallback extrai o total junto ao rótulo (o mais forte, o primeiro)
+  e o casamento por valor compara depois; o contrato dizia "o valor do gasto aparece perto do rótulo", o efeito é o mesmo
+  com um candidato. → resolvida aqui
+- `Reading.NotMine` deixou de ser produzido pelo leitor real (só pela demonstração); o remetente sem total vira
+  `Unreadable("generic")`. → resolvida aqui
+- `/code-review`, o que ficou: o total parcial ("Total dos produtos") pode vir antes do total real, e o fallback lê todo
+  remetente sem tradutor que tenha um valor junto a um rótulo fraco ("valor", "pagamento"); o guarda é o `ignorar` e o casamento por valor e
+  data. → descartada (é o risco já assumido da heurística, no mapa e conferido no PR final). Os padrões não são
+  estáticos. → descartada (custo irrelevante). O resto (prefixo do assunto, dígito antes do valor) → resolvida aqui.
+- Pegadinha: o texto vai sem acento e em minúsculas antes de casar; `R$` precisa de `CASE_INSENSITIVE`.
 
 ## 6. Os layouts
 
@@ -360,3 +420,30 @@ de novo não cria outro arquivo.
 - `node tools/verificar.mjs` verde.
 
 ### Handoff
+
+- **Feito:** `LayoutSignature` (tags e classes do `<body>`, sem `script`/`style`, SHA-256, 16 hex) e `LayoutSkeleton` (máscara `a`/`A`/`9`, só os rótulos
+  declarados ficam, atributos reduzidos a `class`/`colspan`/`rowspan`, comentários, `script`, `style` e `<head>` fora); `OrderTranslator.store()` e
+  `labels()` em cada tradutor (mais o "R$"); `ReadOrder.layout` e `Reading.Unreadable.layout`, preenchidos pelo `TranslatingOrderReader` (o fallback
+  geral não tem layout); a porta `LayoutLog` (`seen`, `newLayouts`, `unreadByStore`) e o `JdbcLayoutLog`, que grava o esqueleto em
+  `<pasta do banco>/amostras-email/<loja>/<assinatura>.html` (só layout novo ou email não lido; não sobrescreve); migração V15
+  (`order_search.layout` e `order_email`); `newLayouts` e `unreadByTranslator` na cobertura; contrato e `schema.d.ts` regenerados; docs
+  (`operacao`, `dominio`). Testes: assinatura, máscara, propriedade (jqwik) e as fixtures em `LayoutSkeletonTest`; `OrderLayoutFlowTest` (o email do
+  Mercado Livre que não é compra deixa o esqueleto, não grava de novo, a cobertura lista).
+- **Pendente:** nada desta etapa.
+- **Decisões:** o registro é por `Message-ID` (`order_email`), então "layout novo" é a assinatura nunca vista para a loja, e `unreadByTranslator` conta
+  emails, não pedidos; a chave de `newLayouts` e `unreadByTranslator` é o nome da loja da pasta ("Mercado Livre"), não o nome do tradutor.
+  O esqueleto guarda menos atributos que o plano pedia (só `class`, `colspan`, `rowspan`): é mais estrito e a assinatura continua a mesma. Falha ao gravar o
+  esqueleto não derruba a rodada nem registra o email (volta a tentar no próximo). Sem `email.properties` nada disso roda.
+- **Pegadinhas:** o `HealthFlowTest` confere a versão do schema (15) e as tabelas; a máscara de "Total" respeita fronteira de palavra ("Totalizado" é mascarado);
+  um teste de fluxo que disputa o mesmo email de outro teste da classe vira "ambíguo", por isso o fluxo dos layouts tem classe própria.
+- **Pendências descobertas:** o `deploy/app.json` não passa `--cofre.email.credentials-file`, então o instalado procura o `email.properties` em `~/.financas`
+  do usuário do serviço, não na pasta de dados; os esqueletos já seguem o banco (`cofre.data.db-path`). → #417, resolvida no PR #420 (na entrega)
+- **Achados do `/code-review`:** assinatura defensiva, registro do email independente da gravação do arquivo, `ON CONFLICT DO NOTHING`, primeiro instante achado em Java e linha da V15 no lugar → resolvidos aqui. `unreadByTranslator` por loja (o nome vem do plano) → descartada (o plano fixa o nome; a chave é a loja, dito nas Decisões). Classe CSS com identificador embutido → descartada (a assinatura precisa das classes; o aviso de conferir à mão está em `operacao.md`). Nome da pasta da loja → descartada (constante dos tradutores).
+
+## Depois das etapas
+
+- **A saída em "A classificar" entra na busca** (decisão do usuário na #404, 02/11/2026): o gasto que chega do Open Finance sem categoria é o
+  caso principal (`MERCADOLIVRE*`, que nenhuma regra classifica), e o nome do pedido ajuda a classificar. `OrderExpenses` aceita, além da parte
+  `EXPENSE`, a contrapartida em "A classificar" que cresce no positivo (o dinheiro saiu); a entrada pendente não. A transação ganha o nome e
+  continua em "A classificar". Testes: `OrderNamesFlowTest` (a pendente é buscada, ganha o nome e segue na fila da Revisão) e
+  `OrderSearchFlowTest` (a saída pendente é buscada, a entrada não). ADR-0042 e `dominio.md` atualizados. → resolvida no PR #420 (na entrega)

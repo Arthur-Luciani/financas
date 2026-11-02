@@ -85,6 +85,21 @@ abstract class DemoFlowBase {
 			.orElseThrow();
 	}
 
+	/** Espera o trabalhador dos pedidos do email dar os {@code names} nomes da demonstração (em um ou mais lotes). */
+	void awaitOrderNames(int names) throws InterruptedException {
+		long deadline = System.nanoTime() + java.time.Duration.ofSeconds(20).toNanos();
+		while (System.nanoTime() < deadline) {
+			int named = list(get("/api/history?limit=200").get("batches")).stream()
+				.filter(batch -> batch.get("cause").asString().equals("ORDERS"))
+				.mapToInt(batch -> batch.get("changeCount").asInt())
+				.sum();
+			if (named >= names) {
+				return;
+			}
+			Thread.sleep(100);
+		}
+	}
+
 	List<JsonNode> queue(String period) {
 		return list(get("/api/review?month={month}", period).get("pending"));
 	}
