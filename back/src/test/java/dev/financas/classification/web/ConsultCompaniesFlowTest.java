@@ -110,6 +110,7 @@ class ConsultCompaniesFlowTest extends ClassificationFlowTest {
 		ConsultCompaniesUseCase.Round second = consult.round();
 
 		assertThat(second.stoppedBy()).isNull();
+		assertThat(second.more()).isFalse();
 		assertThat(registry.asked).containsExactly(FLAKY, AFTER);
 		registry.asked.clear();
 		assertThat(consult.round().consulted()).isZero();
@@ -129,6 +130,7 @@ class ConsultCompaniesFlowTest extends ClassificationFlowTest {
 		ConsultCompaniesUseCase.Round round = consult.round();
 
 		assertThat(round.consulted()).isEqualTo(ConsultCompaniesUseCase.MAX_PER_ROUND);
+		assertThat(round.more()).isTrue();
 		assertThat(entries.consulted()).hasSize(before + ConsultCompaniesUseCase.MAX_PER_ROUND);
 		int rows = jdbc.sql("SELECT COUNT(*) FROM company").query(Integer.class).single();
 		undo(lastBatch).ok();

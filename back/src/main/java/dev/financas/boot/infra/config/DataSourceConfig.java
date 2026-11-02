@@ -46,6 +46,9 @@ public class DataSourceConfig {
 		SQLiteConfig sqliteConfig = new SQLiteConfig();
 		sqliteConfig.setJournalMode(SQLiteConfig.JournalMode.WAL);
 		sqliteConfig.setBusyTimeout(5000);
+		// BEGIN IMMEDIATE: a transação que lê e depois grava espera o lock em vez de falhar na hora com SQLITE_BUSY quando
+		// outra conexão (o trabalhador em segundo plano, ADR-0043) gravou no meio dela
+		sqliteConfig.setTransactionMode(SQLiteConfig.TransactionMode.IMMEDIATE);
 		sqliteConfig.setGetGeneratedKeys(true);
 		sqliteConfig.enforceForeignKeys(true);
 
