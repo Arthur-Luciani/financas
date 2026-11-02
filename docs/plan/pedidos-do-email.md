@@ -420,3 +420,22 @@ de novo não cria outro arquivo.
 - `node tools/verificar.mjs` verde.
 
 ### Handoff
+
+- **Feito:** `LayoutSignature` (tags e classes do `<body>`, sem `script`/`style`, SHA-256, 16 hex) e `LayoutSkeleton` (máscara `a`/`A`/`9`, só os rótulos
+  declarados ficam, atributos reduzidos a `class`/`colspan`/`rowspan`, comentários, `script`, `style` e `<head>` fora); `OrderTranslator.store()` e
+  `labels()` em cada tradutor (mais o "R$"); `ReadOrder.layout` e `Reading.Unreadable.layout`, preenchidos pelo `TranslatingOrderReader` (o fallback
+  geral não tem layout); a porta `LayoutLog` (`seen`, `newLayouts`, `unreadByStore`) e o `JdbcLayoutLog`, que grava o esqueleto em
+  `<pasta do banco>/amostras-email/<loja>/<assinatura>.html` (só layout novo ou email não lido; não sobrescreve); migração V15
+  (`order_search.layout` e `order_email`); `newLayouts` e `unreadByTranslator` na cobertura; contrato e `schema.d.ts` regenerados; docs
+  (`operacao`, `dominio`). Testes: assinatura, máscara, propriedade (jqwik) e as fixtures em `LayoutSkeletonTest`; `OrderLayoutFlowTest` (o email do
+  Mercado Livre que não é compra deixa o esqueleto, não grava de novo, a cobertura lista).
+- **Pendente:** nada desta etapa.
+- **Decisões:** o registro é por `Message-ID` (`order_email`), então "layout novo" é a assinatura nunca vista para a loja, e `unreadByTranslator` conta
+  emails, não pedidos; a chave de `newLayouts` e `unreadByTranslator` é o nome da loja da pasta ("Mercado Livre"), não o nome do tradutor.
+  O esqueleto guarda menos atributos que o plano pedia (só `class`, `colspan`, `rowspan`): é mais estrito e a assinatura continua a mesma. Falha ao gravar o
+  esqueleto não derruba a rodada nem registra o email (volta a tentar no próximo). Sem `email.properties` nada disso roda.
+- **Pegadinhas:** o `HealthFlowTest` confere a versão do schema (15) e as tabelas; a máscara de "Total" respeita fronteira de palavra ("Totalizado" é mascarado);
+  um teste de fluxo que disputa o mesmo email de outro teste da classe vira "ambíguo", por isso o fluxo dos layouts tem classe própria.
+- **Pendências descobertas:** o `deploy/app.json` não passa `--cofre.email.credentials-file`, então o instalado procura o `email.properties` em `~/.financas`
+  do usuário do serviço, não na pasta de dados; os esqueletos já seguem o banco (`cofre.data.db-path`). → #417
+- **Achados do `/code-review`:** assinatura defensiva, registro do email independente da gravação do arquivo, `ON CONFLICT DO NOTHING`, primeiro instante achado em Java e linha da V15 no lugar → resolvidos aqui. `unreadByTranslator` por loja (o nome vem do plano) → descartada (o plano fixa o nome; a chave é a loja, dito nas Decisões). Classe CSS com identificador embutido → descartada (a assinatura precisa das classes; o aviso de conferir à mão está em `operacao.md`). Nome da pasta da loja → descartada (constante dos tradutores).

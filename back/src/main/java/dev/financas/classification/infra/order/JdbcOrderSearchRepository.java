@@ -49,7 +49,7 @@ public class JdbcOrderSearchRepository implements OrderSearchRepository {
 
 	private List<Stored> stored(String and) {
 		return jdbc.sql("""
-				SELECT transaction_id, store, order_number, order_date, total, installment, items, translator, message_id
+				SELECT transaction_id, store, order_number, order_date, total, installment, items, translator, message_id, layout
 				FROM order_search WHERE result = 'FOUND'""" + and).query((rs, i) -> {
 			String installment = rs.getString("installment");
 			Order order = new Order(rs.getString("store"), rs.getString("order_number"),
@@ -57,7 +57,8 @@ public class JdbcOrderSearchRepository implements OrderSearchRepository {
 					installment == null ? null : new BigDecimal(installment),
 					Arrays.asList(json.readValue(rs.getString("items"), String[].class)));
 			return new Stored(rs.getLong("transaction_id"),
-					new ReadOrder(order, rs.getString("translator"), rs.getString("message_id")));
+					new ReadOrder(order, rs.getString("translator"), rs.getString("message_id"),
+							rs.getString("layout")));
 		}).list();
 	}
 
@@ -85,12 +86,12 @@ public class JdbcOrderSearchRepository implements OrderSearchRepository {
 		Order order = read == null ? null : read.order();
 		jdbc.sql("""
 				INSERT INTO order_search (transaction_id, result, store, order_number, order_date, total, installment,
-					items, translator, message_id, searched_at)
-				VALUES (:tx, :result, :store, :number, :date, :total, :installment, :items, :translator, :message, :at)
+					items, translator, message_id, layout, searched_at)
+				VALUES (:tx, :result, :store, :number, :date, :total, :installment, :items, :translator, :message, :layout, :at)
 				ON CONFLICT (transaction_id) DO UPDATE SET result = excluded.result, store = excluded.store,
 					order_number = excluded.order_number, order_date = excluded.order_date, total = excluded.total,
 					installment = excluded.installment, items = excluded.items, translator = excluded.translator,
-					message_id = excluded.message_id, searched_at = excluded.searched_at""")
+					message_id = excluded.message_id, layout = excluded.layout, searched_at = excluded.searched_at""")
 			.param("tx", transactionId)
 			.param("result", kind(outcome).name())
 			.param("store", order == null ? null : order.store())
@@ -102,6 +103,7 @@ public class JdbcOrderSearchRepository implements OrderSearchRepository {
 			.param("items", order == null ? null : json.writeValueAsString(order.items()))
 			.param("translator", read == null ? null : read.translator())
 			.param("message", read == null ? null : read.messageId())
+			.param("layout", read == null ? null : read.layout())
 			.param("at", at.toString())
 			.update();
 	}

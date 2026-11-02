@@ -28,6 +28,16 @@ class GooglePlayTranslator implements OrderTranslator {
 	private static final Pattern PRICE_ONLY = Pattern.compile("^" + ReceiptText.MONEY + "(?:\\s*/\\s*\\S+)?$");
 
 	@Override
+	public String store() {
+		return "Google Play";
+	}
+
+	@Override
+	public java.util.List<String> labels() {
+		return java.util.List.of("Total", "Número do pedido", "R$");
+	}
+
+	@Override
 	public String name() {
 		return NAME;
 	}

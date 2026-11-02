@@ -32,6 +32,16 @@ class ShopifyTranslator implements OrderTranslator {
 	private static final Pattern NUMBER = Pattern.compile("Pedido\\s+(?:n[º°o]\\.?\\s*)?#?(\\d[\\w\\-]*)");
 
 	@Override
+	public String store() {
+		return "Shopify";
+	}
+
+	@Override
+	public java.util.List<String> labels() {
+		return java.util.List.of("Total", "Pedido", "R$");
+	}
+
+	@Override
 	public String name() {
 		return NAME;
 	}

@@ -285,6 +285,16 @@ A busca é por evento, como a do CNPJ (ADR-0043): uma rodada na subida e outra d
 Propriedades (`cofre.email.*`): `enabled` (desliga o trabalhador) e `credentials-file`. A cobertura sai no log (uma linha por rodada) e em
 `GET /api/orders/coverage?from=&to=`. A demonstração não fala com o Gmail.
 
+**Os esqueletos (`amostras-email`).** Cada email de uma loja que o Cofre conhece ganha uma assinatura do layout. Quando a assinatura é nova
+para a loja, ou o tradutor reconheceu o remetente e não leu o email (aviso de envio, layout que mudou), o Cofre grava um esqueleto
+mascarado em `amostras-email\<loja>\<assinatura>.html`, ao lado do banco (`C:\ProgramData\Domus\Cofre\dados`; em desenvolvimento,
+`~/.financas`). Só o layout novo ou não lido é guardado e arquivo existente não é sobrescrito, então a pasta não cresce com o uso normal.
+O esqueleto é o `<body>` com letras trocadas por `a`/`A`, dígitos por `9` e sem `href`, `src`, `alt`, `title`, `data-*`, script nem comentário;
+só ficam os rótulos que o tradutor lê ("Total", "Você comprou", "R$"…). **Fica na máquina, nunca no repositório.** Para ajustar ou criar um
+tradutor: abra o esqueleto, confira à mão que nada pessoal sobrou (as classes CSS ficam como estão, porque a assinatura depende delas: uma classe com identificador embutido precisa ser trocada), copie para `back/src/test/resources/pedidos/` (com os cabeçalhos de um
+`.eml` fictício, como as fixtures de lá) e escreva o teste. A cobertura (`GET /api/orders/coverage`) lista os layouts novos
+(`newLayouts`) e quantos emails cada loja não leu (`unreadByTranslator`).
+
 ## Portas (faixa do Domus)
 
 O Windows não reserva porta para um app comum; a reserva é esta convenção (ADR-0025, item 11). Cada

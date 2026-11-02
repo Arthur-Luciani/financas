@@ -37,6 +37,16 @@ class MercadoLivreTranslator implements OrderTranslator {
 	private static final String BOUGHT_FROM = "Você comprou de ";
 
 	@Override
+	public String store() {
+		return "Mercado Livre";
+	}
+
+	@Override
+	public java.util.List<String> labels() {
+		return java.util.List.of("Você comprou de", "Você comprou", "Você pagou", "Total", "R$");
+	}
+
+	@Override
 	public String name() {
 		return NAME;
 	}

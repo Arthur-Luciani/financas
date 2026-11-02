@@ -245,7 +245,10 @@ partir o sufixo) vira o `title` da transação num lote só por rodada, `ORDERS`
 só é gravado pela pessoa (o nome de regra e o do CNPJ são derivados na leitura), então a transação com `title` fica como está e o nome do
 pedido vale sobre o da regra. Cada resultado é aplicado uma vez (`order_search.named_at`, V14): depois de desfeito, o nome não volta. Categoria
 e anotação não são tocadas. `GET /api/orders/coverage?from=&to=` devolve, no período, buscados, achados por tradutor,
-ambíguos, nada e a lista dos gastos sem email; cada rodada deixa uma linha no log.
+ambíguos, nada, a lista dos gastos sem email, os layouts vistos pela primeira vez (`newLayouts`: loja, assinatura, quando) e os emails que o
+tradutor da loja reconheceu e não leu (`unreadByTranslator`, por loja); cada rodada deixa uma linha no log. Cada email de remetente com
+tradutor ganha a **assinatura do layout** (16 caracteres hexadecimais do SHA-256 da sequência de tags e classes do `<body>`, sem texto): ela
+vai em `order_search.layout` no pedido achado e, para todo email visto, em `order_email` (`Message-ID`, loja, assinatura, se foi lido; V15).
 
 ---
 
@@ -356,6 +359,7 @@ automático antes de migrar um banco com dados). Dinheiro em `TEXT` decimal com 
 | V12 Consulta de CNPJ | `company` (CNPJ, achou ou não, nome fantasia, razão social, CNAE principal, instante da consulta): a resposta da BrasilAPI, sem lote |
 | V14 Nome do pedido aplicado | `order_search.named_at`: quando o nome do pedido foi aplicado (ou dispensado, por já haver nome da pessoa) |
 | V13 Pedidos do email | `order_search` (a transação, o resultado `FOUND`/`NOTHING`/`AMBIGUOUS` e, no achou, loja, número, data, total, parcela, itens, tradutor, `Message-ID`, instante da busca): sem lote, some com a transação |
+| V15 Layout dos emails | `order_search.layout` (a assinatura do layout do email do pedido) e `order_email` (`Message-ID`, loja, assinatura, lido ou não, instante: só isso, nunca o corpo) |
 
 ```mermaid
 erDiagram

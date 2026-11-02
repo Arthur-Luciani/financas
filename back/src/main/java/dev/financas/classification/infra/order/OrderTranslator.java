@@ -14,6 +14,15 @@ interface OrderTranslator {
 	/** O nome guardado no resultado ("mercado-livre"). */
 	String name();
 
+	/** A loja (ou plataforma) como aparece no nome da pasta dos esqueletos ("Mercado Livre"). */
+	String store();
+
+	/**
+	 * Os rótulos que o tradutor lê no texto do email; é só o que o esqueleto mascarado deixa como está (junto com o
+	 * "R$").
+	 */
+	java.util.List<String> labels();
+
 	boolean handles(MailMessage message);
 
 	Optional<Order> translate(MailMessage message);

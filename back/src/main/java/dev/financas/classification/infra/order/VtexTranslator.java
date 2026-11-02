@@ -25,6 +25,16 @@ class VtexTranslator implements OrderTranslator {
 	private static final Pattern SELLER = Pattern.compile("Fornecido e entregue por\\s+(.+)");
 
 	@Override
+	public String store() {
+		return "VTEX";
+	}
+
+	@Override
+	public java.util.List<String> labels() {
+		return java.util.List.of("Total", "Pedido", "Fornecido e entregue por", "R$");
+	}
+
+	@Override
 	public String name() {
 		return NAME;
 	}

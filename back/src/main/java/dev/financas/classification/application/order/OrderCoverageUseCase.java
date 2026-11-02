@@ -18,7 +18,8 @@ import dev.financas.ledger.application.transaction.TransactionRepository;
 
 /**
  * A cobertura da busca de pedidos (ADR-0042): dos gastos do período, quantos foram buscados, quantos acharam o pedido
- * (e por qual tradutor), quantos ficaram ambíguos ou sem email, e a lista dos sem email.
+ * (e por qual tradutor), quantos ficaram ambíguos ou sem email, a lista dos sem email, os layouts vistos pela primeira
+ * vez no período e os emails que um tradutor reconheceu e não leu (por loja).
  */
 @Service
 public class OrderCoverageUseCase {
@@ -29,11 +30,15 @@ public class OrderCoverageUseCase {
 
 	private final OrderSearchRepository results;
 
+	private final LayoutLog layouts;
+
 	private final Clock clock;
 
-	public OrderCoverageUseCase(TransactionRepository transactions, OrderSearchRepository results, Clock clock) {
+	public OrderCoverageUseCase(TransactionRepository transactions, OrderSearchRepository results, LayoutLog layouts,
+			Clock clock) {
 		this.transactions = transactions;
 		this.results = results;
+		this.layouts = layouts;
 		this.clock = clock;
 	}
 
@@ -42,7 +47,8 @@ public class OrderCoverageUseCase {
 	}
 
 	public record Coverage(LocalDate from, LocalDate to, int searched, int found, Map<String, Integer> byTranslator,
-			int ambiguous, int nothing, List<WithoutEmail> withoutEmail) {
+			int ambiguous, int nothing, List<WithoutEmail> withoutEmail, List<LayoutLog.NewLayout> newLayouts,
+			Map<String, Integer> unreadByTranslator) {
 	}
 
 	/** Sem {@code from} e {@code to}, os últimos 30 dias. */
@@ -84,6 +90,7 @@ public class OrderCoverageUseCase {
 				}
 			}
 		}
-		return new Coverage(start, end, searched, found, byTranslator, ambiguous, nothing, without);
+		return new Coverage(start, end, searched, found, byTranslator, ambiguous, nothing, without,
+				layouts.newLayouts(start, end), layouts.unreadByStore(start, end));
 	}
 }
