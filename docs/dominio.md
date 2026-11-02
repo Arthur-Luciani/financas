@@ -357,9 +357,9 @@ automático antes de migrar um banco com dados). Dinheiro em `TEXT` decimal com 
 | V10 Favorecido sem padrão e "sou eu" | recria `payee` sem `default_account_id` e `self` (fica `id`, `nickname`, datas), fora da transação do Flyway e com `foreign_keys` desligado só durante a troca, para a cascata não apagar `payee_identifier` |
 | V11 Marca de revisão por regra | `review_mark.by_rule` (0 ou 1): a decisão foi uma regra criada na revisão (as de antes ficam em 0) |
 | V12 Consulta de CNPJ | `company` (CNPJ, achou ou não, nome fantasia, razão social, CNAE principal, instante da consulta): a resposta da BrasilAPI, sem lote |
-| V15 Layout dos emails | `order_search.layout` (a assinatura do layout do email do pedido) e `order_email` (`Message-ID`, loja, assinatura, lido ou não, instante: só isso, nunca o corpo) |
 | V14 Nome do pedido aplicado | `order_search.named_at`: quando o nome do pedido foi aplicado (ou dispensado, por já haver nome da pessoa) |
 | V13 Pedidos do email | `order_search` (a transação, o resultado `FOUND`/`NOTHING`/`AMBIGUOUS` e, no achou, loja, número, data, total, parcela, itens, tradutor, `Message-ID`, instante da busca): sem lote, some com a transação |
+| V15 Layout dos emails | `order_search.layout` (a assinatura do layout do email do pedido) e `order_email` (`Message-ID`, loja, assinatura, lido ou não, instante: só isso, nunca o corpo) |
 
 ```mermaid
 erDiagram

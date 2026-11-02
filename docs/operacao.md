@@ -291,7 +291,7 @@ mascarado em `amostras-email\<loja>\<assinatura>.html`, ao lado do banco (`C:\Pr
 `~/.financas`). Só o layout novo ou não lido é guardado e arquivo existente não é sobrescrito, então a pasta não cresce com o uso normal.
 O esqueleto é o `<body>` com letras trocadas por `a`/`A`, dígitos por `9` e sem `href`, `src`, `alt`, `title`, `data-*`, script nem comentário;
 só ficam os rótulos que o tradutor lê ("Total", "Você comprou", "R$"…). **Fica na máquina, nunca no repositório.** Para ajustar ou criar um
-tradutor: abra o esqueleto, confira à mão que nada pessoal sobrou, copie para `back/src/test/resources/pedidos/` (com os cabeçalhos de um
+tradutor: abra o esqueleto, confira à mão que nada pessoal sobrou (as classes CSS ficam como estão, porque a assinatura depende delas: uma classe com identificador embutido precisa ser trocada), copie para `back/src/test/resources/pedidos/` (com os cabeçalhos de um
 `.eml` fictício, como as fixtures de lá) e escreva o teste. A cobertura (`GET /api/orders/coverage`) lista os layouts novos
 (`newLayouts`) e quantos emails cada loja não leu (`unreadByTranslator`).
 

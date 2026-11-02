@@ -438,3 +438,4 @@ de novo não cria outro arquivo.
   um teste de fluxo que disputa o mesmo email de outro teste da classe vira "ambíguo", por isso o fluxo dos layouts tem classe própria.
 - **Pendências descobertas:** o `deploy/app.json` não passa `--cofre.email.credentials-file`, então o instalado procura o `email.properties` em `~/.financas`
   do usuário do serviço, não na pasta de dados; os esqueletos já seguem o banco (`cofre.data.db-path`). → #417
+- **Achados do `/code-review`:** assinatura defensiva, registro do email independente da gravação do arquivo, `ON CONFLICT DO NOTHING`, primeiro instante achado em Java e linha da V15 no lugar → resolvidos aqui. `unreadByTranslator` por loja (o nome vem do plano) → descartada (o plano fixa o nome; a chave é a loja, dito nas Decisões). Classe CSS com identificador embutido → descartada (a assinatura precisa das classes; o aviso de conferir à mão está em `operacao.md`). Nome da pasta da loja → descartada (constante dos tradutores).

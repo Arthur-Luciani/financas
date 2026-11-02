@@ -69,10 +69,12 @@ public class JdbcLayoutLog implements LayoutLog {
 			.param("signature", layout)
 			.query(Integer.class)
 			.single() == 0;
-		if ((newLayout || !read) && !writeSample(message, translator, layout)) {
-			return;
+		if (newLayout || !read) {
+			writeSample(message, translator, layout);
 		}
-		jdbc.sql("INSERT INTO order_email (message_id, store, signature, was_read, seen_at) VALUES (:id, :store, :signature, :read, :at)")
+		jdbc.sql("""
+				INSERT INTO order_email (message_id, store, signature, was_read, seen_at)
+				VALUES (:id, :store, :signature, :read, :at) ON CONFLICT (message_id) DO NOTHING""")
 			.param("id", message.messageId())
 			.param("store", store)
 			.param("signature", layout)
@@ -81,7 +83,7 @@ public class JdbcLayoutLog implements LayoutLog {
 			.update();
 	}
 
-	/** Grava o esqueleto, se o arquivo ainda não existe. Falso se não deu (o email é visto de novo no próximo evento). */
+	/** Grava o esqueleto, se o arquivo ainda não existe. Se não der, avisa no log: o registro do email não depende disso. */
 	private boolean writeSample(MailMessage message, OrderTranslator translator, String layout) {
 		Path file = samples.resolve(folderName(translator.store())).resolve(layout + ".html");
 		if (Files.exists(file)) {
@@ -106,15 +108,19 @@ public class JdbcLayoutLog implements LayoutLog {
 	public List<NewLayout> newLayouts(LocalDate from, LocalDate to) {
 		record Row(String store, String signature, Instant at) {
 		}
-		List<Row> rows = jdbc.sql("SELECT store, signature, MIN(seen_at) AS first FROM order_email GROUP BY store, signature")
-			.query((rs, i) -> new Row(rs.getString("store"), rs.getString("signature"), Instant.parse(rs.getString("first"))))
-			.list();
+		// o primeiro instante é achado aqui: o texto do Instant não tem largura fixa e não se compara no SQL
+		Map<List<String>, Instant> first = new java.util.HashMap<>();
+		jdbc.sql("SELECT store, signature, seen_at FROM order_email")
+			.query((rs, i) -> new Row(rs.getString("store"), rs.getString("signature"), Instant.parse(rs.getString("seen_at"))))
+			.list()
+			.forEach(row -> first.merge(List.of(row.store(), row.signature()), row.at(),
+					(a, b) -> a.isBefore(b) ? a : b));
 		List<NewLayout> out = new ArrayList<>();
-		for (Row row : rows) {
-			if (within(row.at(), from, to)) {
-				out.add(new NewLayout(row.store(), row.signature(), row.at()));
+		first.forEach((key, at) -> {
+			if (within(at, from, to)) {
+				out.add(new NewLayout(key.get(0), key.get(1), at));
 			}
-		}
+		});
 		out.sort(java.util.Comparator.comparing(NewLayout::at).thenComparing(NewLayout::store));
 		return out;
 	}

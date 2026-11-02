@@ -31,7 +31,7 @@ class TranslatingOrderReader implements OrderReader {
 		for (OrderTranslator translator : translators) {
 			if (translator.handles(message)) {
 				Optional<Order> order = translator.translate(message);
-				String layout = LayoutSignature.of(message.html());
+				String layout = layoutOf(message);
 				return order.<Reading>map(value -> new Reading.Read(
 						new ReadOrder(value, translator.name(), message.messageId(), layout)))
 					.orElseGet(() -> new Reading.Unreadable(translator.name(), layout));
@@ -40,5 +40,15 @@ class TranslatingOrderReader implements OrderReader {
 		return fallback.read(message)
 			.<Reading>map(Reading.Read::new)
 			.orElseGet(() -> new Reading.Unreadable(GenericOrderReader.NAME));
+	}
+
+	/** A assinatura é só diagnóstico: se não sai, o pedido já lido segue sem ela. */
+	private static @org.jspecify.annotations.Nullable String layoutOf(MailMessage message) {
+		try {
+			return LayoutSignature.of(message.html());
+		}
+		catch (RuntimeException e) {
+			return null;
+		}
 	}
 }
