@@ -724,6 +724,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orders/coverage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["coverage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/net-worth": {
         parameters: {
             query?: never;
@@ -1535,6 +1551,32 @@ export interface components {
             accountId: number;
             name: string;
             since: string | null;
+        };
+        "dev.financas.classification.web.order.OrderController.CoverageView": {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /** Format: int32 */
+            searched: number;
+            /** Format: int32 */
+            found: number;
+            byTranslator: {
+                [key: string]: number;
+            };
+            /** Format: int32 */
+            ambiguous: number;
+            /** Format: int32 */
+            nothing: number;
+            withoutEmail: components["schemas"]["dev.financas.classification.web.order.OrderController.WithoutEmailView"][];
+        };
+        "dev.financas.classification.web.order.OrderController.WithoutEmailView": {
+            /** Format: int64 */
+            id: number;
+            /** Format: date */
+            date: string;
+            value: number;
+            name: string;
         };
         "dev.financas.insights.web.account.AccountActivityController.AccountResponse": {
             /** Format: int64 */
@@ -2972,6 +3014,29 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["dev.financas.insights.domain.overview.Overview"];
+                };
+            };
+        };
+    };
+    coverage: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["dev.financas.classification.web.order.OrderController.CoverageView"];
                 };
             };
         };

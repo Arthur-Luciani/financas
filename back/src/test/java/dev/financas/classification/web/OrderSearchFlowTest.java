@@ -1,0 +1,147 @@
+package dev.financas.classification.web;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
+
+import tools.jackson.databind.JsonNode;
+
+import dev.financas.classification.application.order.OrderSearchRepository;
+import dev.financas.classification.application.order.OrderSettings;
+import dev.financas.classification.application.order.SearchOrdersUseCase;
+import dev.financas.classification.infra.order.FakeMailbox;
+
+/** A rodada da busca de pedidos (ADR-0042) com a caixa falsa; o trabalhador fica desligado, a rodada é chamada à mão. */
+@Import(OrderSearchFlowTest.FakeConfig.class)
+class OrderSearchFlowTest extends ClassificationFlowTest {
+
+	@TestConfiguration
+	static class FakeConfig {
+
+		@Bean
+		@Primary
+		FakeMailbox fakeMailbox() {
+			return new FakeMailbox();
+		}
+
+		@Bean
+		@Primary
+		OrderSettings fakeSettings() {
+			return () -> java.util.Optional
+				.of(new OrderSettings.Search(LocalDate.parse("2000-01-01"), List.of("banco.example")));
+		}
+	}
+
+	private static long id(tools.jackson.databind.JsonNode transaction) {
+		return transaction.get("id").asLong();
+	}
+
+	@Autowired
+	SearchOrdersUseCase search;
+
+	@Autowired
+	OrderSearchRepository results;
+
+	@Autowired
+	FakeMailbox mailbox;
+
+	/** Um gasto já classificado como despesa (a classificação age antes da busca). */
+	private long expense(long checking, long category, String amount, String date, String payee) {
+		long id = id(pix(checking, amount, date, payee));
+		review(id, Map.of("scope", "ONLY_THIS", "accountId", category)).ok();
+		return id;
+	}
+
+	private JsonNode coverage() {
+		return api().get("/api/orders/coverage?from=2026-09-30&to=2026-09-30").ok();
+	}
+
+	@Test
+	void theRoundFindsTheOrderByValueAndDateRecordsItAndDoesNotSearchAgain() {
+		long checking = checking("Conta Pedidos 1");
+		long shopping = category("Compras 1");
+		long id = expense(checking, shopping, "-42.90", "2026-09-30", "Mercadolivre Loja");
+		long income = id(pix(checking, "42.90", "2026-09-30", "Pagador Um"));
+		long pending = id(pix(checking, "-42.90", "2026-09-30", "Sem Classificar"));
+		long none = expense(checking, shopping, "-17.00", "2026-09-30", "Padaria");
+
+		var round = search.round();
+
+		assertThat(round.stoppedBy()).isNull();
+		assertThat(results.searched()).contains(id, none).doesNotContain(income, pending);
+		var found = results.found().stream().filter(s -> s.transactionId() == id).findFirst().orElseThrow();
+		assertThat(found.read().order().store()).isEqualTo("Mercado Livre");
+		assertThat(found.read().order().items()).containsExactly("Fone de ouvido com fio");
+		assertThat(found.read().messageId()).isEqualTo("<ml-compra-0001@mercadolivre.example>");
+		assertThat(found.read().translator()).isEqualTo("mercado-livre");
+		assertThat(results.all()).anyMatch(
+				row -> row.transactionId() == none && row.kind() == OrderSearchRepository.Kind.NOTHING);
+
+		int calls = mailbox.searches.get();
+		search.round();
+		assertThat(mailbox.searches.get()).isEqualTo(calls);
+
+		JsonNode coverage = coverage();
+		assertThat(coverage.get("found").asInt()).isEqualTo(1);
+		assertThat(coverage.get("byTranslator").get("mercado-livre").asInt()).isEqualTo(1);
+		assertThat(coverage.get("nothing").asInt()).isEqualTo(1);
+		assertThat(coverage.get("withoutEmail")).hasSize(1);
+		assertThat(coverage.get("withoutEmail").get(0).get("id").asLong()).isEqualTo(none);
+	}
+
+	@Test
+	void twoExpensesOfTheSameValueAndDayFightForTheOrderAndBothAreAmbiguous() {
+		long checking = checking("Conta Pedidos 2");
+		long shopping = category("Compras 2");
+		long first = expense(checking, shopping, "-99.90", "2026-10-12", "Loja A");
+		long second = expense(checking, shopping, "-99.90", "2026-10-12", "Loja B");
+
+		search.round();
+
+		assertThat(results.all().stream().filter(r -> r.transactionId() == first || r.transactionId() == second))
+			.hasSize(2)
+			.allMatch(row -> row.kind() == OrderSearchRepository.Kind.AMBIGUOUS);
+	}
+
+	@Test
+	void theInstalmentOfACardPurchaseMatches() {
+		long checking = checking("Conta Pedidos 3");
+		long shopping = category("Compras 3");
+		long id = expense(checking, shopping, "-99.90", "2026-10-13", "Loja Parcelada");
+
+		search.round();
+
+		var found = results.found().stream().filter(s -> s.transactionId() == id).findFirst().orElseThrow();
+		assertThat(found.read().order().items()).containsExactly("Cadeira de escritório");
+	}
+
+	@Test
+	void aMailboxThatFailsStopsTheRoundWithoutRecordingAndTheNextOneSearches() {
+		long checking = checking("Conta Pedidos 4");
+		long shopping = category("Compras 4");
+		long id = expense(checking, shopping, "-31.00", "2026-08-10", "Loja Falha");
+		mailbox.failing = true;
+		try {
+			var round = search.round();
+
+			assertThat(round.stoppedBy()).contains("não respondeu");
+			assertThat(results.searched()).doesNotContain(id);
+		}
+		finally {
+			mailbox.failing = false;
+		}
+
+		search.round();
+
+		assertThat(results.searched()).contains(id);
+	}
+}

@@ -138,6 +138,23 @@ acorda, e o resultado aparece gravado sem chamada à mão; um lote sem lançamen
 
 ### Handoff
 
+**Feito.** `domain/order` (`Order`, `ReadOrder`, `SearchOutcome`, `Claim`, `OrderMatching`: casamento por total ou parcela e desempate por data mais perto), `application/order` (`Mailbox`, `OrderReader`, `OrderSettings`, `OrderSearchRepository`, `SearchOrdersUseCase`, `OrderCoverageUseCase`), `infra/order` (`ImapMailbox`, `GmailQuery`, `EmailSettings`, `MercadoLivreTranslator`, `TranslatingOrderReader`, `JdbcOrderSearchRepository`, `OrderSearchWorker` no mecanismo da #406), `web/order/OrderController` (`GET /api/orders/coverage`), a migração V13 (`order_search`), `cofre.email.*` no `cofre.yml`, a demonstração desligada, `FlowTest.NO_EMAIL`, o contrato regenerado e as docs (`dominio`, `operacao`, `heuristicas`, `CLAUDE.md`).
+
+**Pendente.** O "Parar se" do `jdeps` disparou: o jar novo pede o módulo `java.security.sasl` (vem da Jakarta Mail), que não está em `installer/runtime-modules.txt`; o instalador não anda no Piloto, então a etapa parou sem PR (decisão na issue #404). Não foi testado contra o Gmail de verdade (nenhum teste chama o Gmail): o `ImapMailbox` e o `GmailQuery` seguem a documentação do `gimap` e do `X-GM-RAW`, e o que só o uso real mostra (a pasta `\All` achada, o `Message-ID`, a grafia do valor) aparece na cobertura quando o `email.properties` for posto.
+
+**Decisões.**
+- O gasto buscado é a transação com parte `EXPENSE`, um só lançamento de fato não removido, confirmado (`POSTED`); o valor é o do lançamento; a janela usa a data da transação.
+- O desempate também considera os "achou" já guardados com o mesmo `Message-ID`: se o recém-chegado está mais perto, o antigo vira "ambíguo".
+- Na falha da caixa, o que a rodada já buscou é gravado e a rodada para (o `more` fica falso); o resto é retomado no próximo evento.
+- O `desde` ausente vale 90 dias antes do dia da rodada; `ignorar` casa por pedaço do remetente, sem diferenciar maiúsculas.
+- Email sem `Message-ID` é descartado (sem ele não há como guardar nem desempatar o pedido); o IMAP do Gmail sempre o traz.
+- O leitor do Mercado Livre trabalha por texto ("Você comprou", "Você pagou", "Total"), não por classe CSS, e põe a vírgula antes do `<sup>` dos centavos.
+- As fixtures de `pedidos/` não foram mudadas.
+
+**Pegadinhas.** O texto do `<sup>` cola no inteiro ("R$4290"); o Error Prone reprova `LocalDate.now()` e `Date` sem zona (o `ImapMailbox` usa `ZoneId.systemDefault()` com `@SuppressWarnings`). O `FakeMailbox` acha o valor pelos dígitos do texto do email, o que é mais frouxo que o Gmail.
+
+**Pendências descobertas.** Nenhuma. → descartada (nada achado fora do escopo)
+
 ## 2. O nome sozinho
 
 **Revisar:** não — o usuário pediu a entrega sem parar em etapa; a mudança que ele sente (o Cofre dá nome sozinho) se confere no PR final, e o lote "Pedidos do email" se desfaz.
