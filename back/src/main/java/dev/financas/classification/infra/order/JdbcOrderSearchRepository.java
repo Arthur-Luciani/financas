@@ -1,6 +1,5 @@
 package dev.financas.classification.infra.order;
 
-import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Arrays;
@@ -49,16 +48,12 @@ public class JdbcOrderSearchRepository implements OrderSearchRepository {
 
 	private List<Stored> stored(String and) {
 		return jdbc.sql("""
-				SELECT transaction_id, store, order_number, order_date, total, installment, items, translator, message_id, layout
+				SELECT transaction_id, order_date, items, reader, message_id
 				FROM order_search WHERE result = 'FOUND'""" + and).query((rs, i) -> {
-			String installment = rs.getString("installment");
-			Order order = new Order(rs.getString("store"), rs.getString("order_number"),
-					LocalDate.parse(rs.getString("order_date")), new BigDecimal(rs.getString("total")),
-					installment == null ? null : new BigDecimal(installment),
+			Order order = new Order(LocalDate.parse(rs.getString("order_date")),
 					Arrays.asList(json.readValue(rs.getString("items"), String[].class)));
 			return new Stored(rs.getLong("transaction_id"),
-					new ReadOrder(order, rs.getString("translator"), rs.getString("message_id"),
-							rs.getString("layout")));
+					new ReadOrder(order, rs.getString("reader"), rs.getString("message_id")));
 		}).list();
 	}
 
@@ -74,9 +69,9 @@ public class JdbcOrderSearchRepository implements OrderSearchRepository {
 
 	@Override
 	public List<Row> all() {
-		return jdbc.sql("SELECT transaction_id, result, translator FROM order_search")
+		return jdbc.sql("SELECT transaction_id, result, reader FROM order_search")
 			.query((rs, i) -> new Row(rs.getLong("transaction_id"), Kind.valueOf(rs.getString("result")),
-					rs.getString("translator")))
+					rs.getString("reader")))
 			.list();
 	}
 
@@ -85,25 +80,17 @@ public class JdbcOrderSearchRepository implements OrderSearchRepository {
 		ReadOrder read = outcome instanceof SearchOutcome.Found found ? found.read() : null;
 		Order order = read == null ? null : read.order();
 		jdbc.sql("""
-				INSERT INTO order_search (transaction_id, result, store, order_number, order_date, total, installment,
-					items, translator, message_id, layout, searched_at)
-				VALUES (:tx, :result, :store, :number, :date, :total, :installment, :items, :translator, :message, :layout, :at)
-				ON CONFLICT (transaction_id) DO UPDATE SET result = excluded.result, store = excluded.store,
-					order_number = excluded.order_number, order_date = excluded.order_date, total = excluded.total,
-					installment = excluded.installment, items = excluded.items, translator = excluded.translator,
-					message_id = excluded.message_id, layout = excluded.layout, searched_at = excluded.searched_at""")
+				INSERT INTO order_search (transaction_id, result, order_date, items, reader, message_id, searched_at)
+				VALUES (:tx, :result, :date, :items, :reader, :message, :at)
+				ON CONFLICT (transaction_id) DO UPDATE SET result = excluded.result, order_date = excluded.order_date,
+					items = excluded.items, reader = excluded.reader, message_id = excluded.message_id,
+					searched_at = excluded.searched_at""")
 			.param("tx", transactionId)
 			.param("result", kind(outcome).name())
-			.param("store", order == null ? null : order.store())
-			.param("number", order == null ? null : order.number())
 			.param("date", order == null ? null : order.date().toString())
-			.param("total", order == null ? null : order.total().toPlainString())
-			.param("installment", order == null || order.installment() == null ? null
-					: order.installment().toPlainString())
 			.param("items", order == null ? null : json.writeValueAsString(order.items()))
-			.param("translator", read == null ? null : read.translator())
+			.param("reader", read == null ? null : read.reader())
 			.param("message", read == null ? null : read.messageId())
-			.param("layout", read == null ? null : read.layout())
 			.param("at", at.toString())
 			.update();
 	}

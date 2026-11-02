@@ -40,7 +40,7 @@ public final class PropertyContext implements AutoCloseable {
 					"--" + FlowTest.NO_CLIENT_SECRET, "--" + FlowTest.NO_PLUGGY, "--" + FlowTest.NO_DAILY_BACKUP,
 					"--" + FlowTest.NO_UPDATE, "--" + FlowTest.NO_UPDATE_TOKEN, "--" + FlowTest.NO_UPDATE_TASK,
 					"--" + FlowTest.NO_UPDATE_STATE, "--" + FlowTest.NO_GITHUB, "--" + FlowTest.NO_CNPJ, "--" + FlowTest.NO_EMAIL,
-					"--" + FlowTest.NO_BRASILAPI);
+					"--" + FlowTest.NO_OLLAMA, "--" + FlowTest.NO_BRASILAPI);
 		String opened = context.getBean(JdbcClient.class)
 			.sql("PRAGMA database_list")
 			.query((rs, i) -> rs.getString("file"))

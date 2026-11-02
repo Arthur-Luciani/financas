@@ -95,7 +95,7 @@ class ImapMailbox implements Mailbox {
 		LocalDate sentOn = sentOn(message);
 		String subject = message.getSubject() == null ? "" : message.getSubject();
 		return new MailMessage(sender, subject, sentOn, ids == null || ids.length == 0 ? "" : ids[0].strip(),
-				html(message));
+				text(message));
 	}
 
 	@SuppressWarnings("JavaUtilDate") // a Jakarta Mail só devolve Date
@@ -105,28 +105,33 @@ class ImapMailbox implements Mailbox {
 		return instant.atZone(ZoneId.systemDefault()).toLocalDate();
 	}
 
-	/** O HTML do email (ou o texto simples, se não há HTML). */
-	static String html(Part part) throws MessagingException, java.io.IOException {
+	/** O texto do email: o HTML convertido por {@link MailText}, ou o texto simples, se não há HTML. */
+	static String text(Part part) throws MessagingException, java.io.IOException {
 		if (part.isMimeType("text/html")) {
-			return String.valueOf(part.getContent());
+			return MailText.of(String.valueOf(part.getContent()));
 		}
 		if (part.isMimeType("multipart/*")) {
 			jakarta.mail.Multipart multipart = (jakarta.mail.Multipart) part.getContent();
 			String plain = "";
 			for (int i = 0; i < multipart.getCount(); i++) {
 				Part child = multipart.getBodyPart(i);
-				String text = html(child);
-				if (child.isMimeType("text/html") || (child.isMimeType("multipart/*") && text.contains("<"))) {
-					return text;
+				if (Part.ATTACHMENT.equalsIgnoreCase(child.getDisposition())) {
+					continue;
 				}
-				if (plain.isEmpty()) {
-					plain = text;
+				if (child.isMimeType("text/html") || child.isMimeType("multipart/*")) {
+					String text = text(child);
+					if (!text.isEmpty()) {
+						return text;
+					}
+				}
+				else if (plain.isEmpty() && child.isMimeType("text/plain")) {
+					plain = text(child);
 				}
 			}
 			return plain;
 		}
 		if (part.isMimeType("text/plain")) {
-			return "<pre>" + part.getContent() + "</pre>";
+			return MailText.ofPlain(String.valueOf(part.getContent()));
 		}
 		return "";
 	}

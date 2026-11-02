@@ -2,7 +2,6 @@ package dev.financas.classification.domain.order;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -41,8 +40,7 @@ class OrderPropertyTest {
 			if (kind == 0) {
 				return new Claim(0, date, new SearchOutcome.Nothing());
 			}
-			Order order = new Order("Loja", null, LocalDate.parse("2026-09-28"), new BigDecimal("10.00"), null,
-					List.of("Item"));
+			Order order = new Order(LocalDate.parse("2026-09-28"), List.of("Item"));
 			return new Claim(0, date, new SearchOutcome.Found(new ReadOrder(order, "t", "<" + m + ">")));
 		})));
 		return claim.list().ofMaxSize(8).map(list -> {
