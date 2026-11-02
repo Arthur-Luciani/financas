@@ -37,9 +37,12 @@ class OrderSearchFlowTest extends ClassificationFlowTest {
 		@Primary
 		OrderSettings fakeSettings() {
 			return () -> java.util.Optional
-				.of(new OrderSettings.Search(LocalDate.parse("2000-01-01"), List.of("banco.example")));
+				.of(new OrderSettings.Search(LocalDate.parse("2000-01-01"), ignored));
 		}
 	}
+
+	/** Os remetentes ignorados da configuração falsa; o teste do "ignorar" a troca e devolve. */
+	static volatile List<String> ignored = List.of("banco.example");
 
 	private static long id(tools.jackson.databind.JsonNode transaction) {
 		return transaction.get("id").asLong();
@@ -143,5 +146,35 @@ class OrderSearchFlowTest extends ClassificationFlowTest {
 		search.round();
 
 		assertThat(results.searched()).contains(id);
+	}
+
+	@Test
+	void aTransferIsNotSearched() {
+		long checking = checking("Conta Pedidos 5");
+		long savings = savings("Reserva Pedidos 5");
+		long id = id(pix(checking, "-42.90", "2026-09-30", "Para a Reserva"));
+		review(id, Map.of("scope", "ONLY_THIS", "accountId", savings)).ok();
+
+		search.round();
+
+		assertThat(results.searched()).doesNotContain(id);
+	}
+
+	@Test
+	void aSenderInTheIgnoreListNeverMakesAnOrder() {
+		long checking = checking("Conta Pedidos 6");
+		long shopping = category("Compras 6");
+		long id = expense(checking, shopping, "-42.90", "2026-09-29", "Loja Ignorada");
+		ignored = List.of("mercadolivre");
+		try {
+			search.round();
+		}
+		finally {
+			ignored = List.of("banco.example");
+		}
+
+		assertThat(results.all()).anyMatch(
+				row -> row.transactionId() == id && row.kind() == OrderSearchRepository.Kind.NOTHING);
+		assertThat(results.found()).noneMatch(f -> f.transactionId() == id);
 	}
 }
