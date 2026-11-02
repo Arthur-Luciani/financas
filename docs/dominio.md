@@ -221,7 +221,7 @@ mais à mão e categorias diferentes, mesmo valor repetido ou trocas da categori
 do único grupo de escolhas à mão em que o valor cai, sem a própria transação; sem base, nada; o motivo também sai em `ruleHint` na lista de favorecidos, com a mesma proposta, calculada com a transação aberta mais recente do favorecido ou, sem aberta, a mais recente da janela). A sugestão em forma de regra não sai para quem segue uma regra (aceitar a editaria), e junções (valores opostos, datas próximas, contraparte que é você). "Não sugerir"
 fica guardado pela assinatura, fora do histórico.
 
-**Consulta de CNPJ** (ADR-0041, `classification/*/company`). Um agendador próprio (de hora em hora, `ConsultCompaniesUseCase`)
+**Consulta de CNPJ** (ADR-0041, `classification/*/company`). Um trabalhador em segundo plano (`CompanyWorker`, acordado por evento, ADR-0043: na subida e depois de cada lote que mudou um favorecido; `ConsultCompaniesUseCase`)
 consulta na BrasilAPI o CNPJ completo (14 dígitos, sem máscara) de cada favorecido que ainda não tem resposta guardada, até 30
 por rodada, um de cada vez; CPF nunca. Guarda a empresa (`Company`: nome fantasia, razão social, CNAE principal de 7 dígitos;
 `displayName()` é a fantasia, senão a razão social; `cnaeClass()` são os 5 primeiros dígitos do CNAE) ou "o CNPJ não existe",

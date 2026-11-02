@@ -247,9 +247,10 @@ subida; os das subidas anteriores e o `backups\` daquela pasta são apagados, ma
 ## A consulta de CNPJ
 
 O Cofre consulta o CNPJ dos favorecidos na BrasilAPI (`brasilapi.com.br/api/cnpj/v1/{cnpj}`, sem chave), em segundo plano
-(ADR-0041). **Só o CNPJ sai da máquina**: nunca valor, data nem o nome da pessoa. Uma rodada logo depois de 1 minuto da
-subida e a cada hora, até 30 CNPJs, com 2 s entre as consultas; o que falhou por rede, limite ou erro do servidor é
-tentado na rodada seguinte. Propriedades (`cofre.cnpj.*`): `enabled`, `base-url`, `pause`, `initial-delay`, `interval`.
+(ADR-0041). **Só o CNPJ sai da máquina**: nunca valor, data nem o nome da pessoa. Sem relógio (ADR-0043): uma rodada na subida e outra depois de cada lote que mudou um favorecido (a sincronização que cria
+favorecido, juntar e editar contam), até 30 CNPJs, com 2 s entre as consultas; parando no teto com mais pendentes, a
+rodada se repete até zerar. O que falhou por rede, limite ou erro do servidor fica pendente para o próximo evento.
+Propriedades (`cofre.cnpj.*`): `enabled` (desliga o trabalhador), `base-url`, `pause`.
 A demonstração não vai à rede: responde um cadastro fictício.
 
 A conexão de verdade tem um teste à parte (`BrasilApiConexaoTest`, `@Tag("externo")`), que o `mvn install` não roda. Roda no
