@@ -154,6 +154,21 @@ public class PluggyClient {
 		if (apiKey != null && now.isBefore(apiKeyUntil)) {
 			return apiKey;
 		}
+		String key = requestKey();
+		apiKey = key;
+		apiKeyUntil = now.plus(KEY_LIFETIME);
+		return apiKey;
+	}
+
+	/**
+	 * Autentica com as credenciais configuradas só para saber se o Pluggy as aceita (o teste da tela de
+	 * configuração): a {@code apiKey} recebida não é guardada, a de quem já está em uso fica como está.
+	 */
+	public void authenticate() {
+		requestKey();
+	}
+
+	private String requestKey() {
 		PluggyCredentials keys = credentials.get()
 			.orElseThrow(() -> new SourceException("Credenciais do Pluggy não configuradas"));
 		String body = json.writeValueAsString(Map.of("clientId", keys.clientId(), "clientSecret", keys.clientSecret()));
@@ -162,7 +177,7 @@ public class PluggyClient {
 			.POST(HttpRequest.BodyPublishers.ofString(body))
 			.build());
 		if (response.statusCode() == 400 || response.statusCode() == 401 || response.statusCode() == 403) {
-			throw new SourceException("O Pluggy recusou as credenciais (clientId e clientSecret)");
+			throw new SourceException("O Pluggy recusou as credenciais (clientId ou clientSecret)");
 		}
 		if (response.statusCode() != 200) {
 			throw new SourceException("O Pluggy respondeu " + response.statusCode() + " ao autenticar");
@@ -171,9 +186,7 @@ public class PluggyClient {
 		if (!key.isString()) {
 			throw new SourceException("O Pluggy não devolveu a chave de acesso");
 		}
-		apiKey = key.asString();
-		apiKeyUntil = now.plus(KEY_LIFETIME);
-		return apiKey;
+		return key.asString();
 	}
 
 	private HttpResponse<String> call(HttpRequest request) {

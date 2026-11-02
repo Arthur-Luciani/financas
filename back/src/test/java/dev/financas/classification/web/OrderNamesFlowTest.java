@@ -20,6 +20,7 @@ import dev.financas.classification.application.order.ApplyOrderNamesUseCase;
 import dev.financas.classification.application.order.OrderSettings;
 import dev.financas.classification.application.order.SearchOrdersUseCase;
 import dev.financas.classification.infra.order.FakeMailbox;
+import dev.financas.classification.infra.order.FakeOllama;
 
 /** O nome que o pedido do email dá à transação (ADR-0042, etapa 2): num lote que se desfaz, sem trocar o nome da pessoa. */
 @Import(OrderNamesFlowTest.FakeConfig.class)
@@ -36,6 +37,12 @@ class OrderNamesFlowTest extends ClassificationFlowTest {
 
 		@Bean
 		@Primary
+		FakeOllama fakeOllama() {
+			return new FakeOllama();
+		}
+
+		@Bean
+		@Primary
 		OrderSettings fakeSettings() {
 			return () -> Optional.of(new OrderSettings.Search(LocalDate.parse("2000-01-01"), List.of("banco.example")));
 		}
@@ -43,6 +50,17 @@ class OrderNamesFlowTest extends ClassificationFlowTest {
 
 	@Autowired
 	SearchOrdersUseCase search;
+
+	@Autowired
+	FakeMailbox mailbox;
+
+	@Autowired
+	FakeOllama ollama;
+
+	private void order(String date, String messageId, String text, String... items) {
+		mailbox.add("Loja <pedidos@loja.example>", "Seu pedido", date, messageId, text);
+		ollama.when(text.lines().findFirst().orElseThrow(), true, items);
+	}
 
 	@Autowired
 	ApplyOrderNamesUseCase names;
@@ -66,6 +84,8 @@ class OrderNamesFlowTest extends ClassificationFlowTest {
 		long checking = checking("Conta Nomes 1");
 		long shopping = category("Compras Nomes 1");
 		long id = expense(checking, shopping, "-42.90", "2026-09-30", "Mercadolivre Loja");
+		order("2026-09-30", "<n1@loja.example>", "Você comprou: Fone de ouvido com fio\nTotal R$ 42,90",
+				"Fone de ouvido com fio");
 		String before = name(id);
 		long category = counterAccount(transaction(id));
 
@@ -90,6 +110,8 @@ class OrderNamesFlowTest extends ClassificationFlowTest {
 	void anExpenseStillToClassifyIsSearchedAndNamedAndStaysToClassify() {
 		long checking = checking("Conta Nomes Pendente");
 		long id = pix(checking, "-58.20", "2026-09-21", "Sympla Evento").get("id").asLong();
+		order("2026-09-21", "<n2@loja.example>", "Ingressos: Festival Exemplo 2026\nTotal R$ 58,20",
+				"Festival Exemplo 2026", "Inteira - Lote 2");
 		assertThat(pending(transaction(id))).isTrue();
 
 		search.round();
@@ -106,6 +128,8 @@ class OrderNamesFlowTest extends ClassificationFlowTest {
 		long shopping = category("Compras Nomes 2");
 		long given = expense(checking, shopping, "-99.90", "2026-10-13", "Loja Parcelada");
 		api().patch(Map.of("title", "Minha cadeira"), "/api/transactions/{id}", given).ok();
+		order("2026-10-13", "<n3@loja.example>", "Seu pedido: Cadeira de escritório\nTotal R$ 99,90",
+				"Cadeira de escritório");
 		long nothing = expense(checking, shopping, "-17.00", "2026-10-13", "Padaria");
 		String nothingBefore = name(nothing);
 
@@ -123,6 +147,7 @@ class OrderNamesFlowTest extends ClassificationFlowTest {
 		long shopping = category("Compras Nomes 3");
 		long first = expense(checking, shopping, "-99.90", "2026-10-12", "Loja A Nomes");
 		long second = expense(checking, shopping, "-99.90", "2026-10-12", "Loja B Nomes");
+		order("2026-10-12", "<n4@loja.example>", "Pedido de mesa: Mesa Exemplo\nTotal R$ 99,90", "Mesa Exemplo");
 		String firstBefore = name(first);
 		String secondBefore = name(second);
 

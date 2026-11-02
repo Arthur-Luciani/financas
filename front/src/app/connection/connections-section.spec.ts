@@ -41,7 +41,7 @@ function updateStatus(dataDir: string): UpdateStatus {
   };
 }
 
-/** A seção Conexão com o banco (Sistema): o aviso de "sem credencial" cita o arquivo de verdade. */
+/** A seção Conexão com o banco (Sistema): o aviso de "sem credencial" leva à seção Configuração. */
 describe('seção Conexão com o banco', () => {
   function render(over: Partial<Connection>, dataDir: string | null = null): HTMLElement {
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
@@ -54,27 +54,12 @@ describe('seção Conexão com o banco', () => {
     return fixture.nativeElement;
   }
 
-  it('sem credencial, o aviso cita o arquivo que o back lê', () => {
+  it('sem credencial, o aviso manda para a seção Configuração, sem ensinar o arquivo', () => {
     const alert = render({ credentialsFile: 'C:\\ProgramData\\Domus\\Cofre\\dados\\pluggy.properties' }).querySelector('.alert')!;
 
-    expect(alert.querySelector('.path')!.textContent).toBe('C:\\ProgramData\\Domus\\Cofre\\dados\\pluggy.properties');
-    expect(alert.textContent).not.toContain('~/.financas');
-  });
-
-  it('o arquivo vale sem reiniciar; só as variáveis de ambiente pedem subir o Cofre de novo', () => {
-    const text = render({ credentialsFile: '/x/pluggy.properties' }).querySelector('.alert')!.textContent!;
-
-    expect(text).toContain('na próxima sincronização');
-    expect(text.match(/suba o Cofre de novo/g)).toHaveLength(1);
-    expect(text).toContain('PLUGGY_CLIENT_SECRET (e suba o Cofre de novo)');
-    expect(text).toContain('ao recarregar a tela');
-  });
-
-  it('o arquivo configurado fora da pasta dos dados vale mais que a pasta do banco', () => {
-    const alert = render({ credentialsFile: '/home/ana/.financas/pluggy.properties' }, '/srv/cofre/dados').querySelector('.alert')!;
-
-    expect(alert.querySelector('.path')!.textContent).toBe('/home/ana/.financas/pluggy.properties');
-    expect(alert.textContent).not.toContain('/srv/cofre/dados');
+    expect(alert.querySelector('a')!.getAttribute('href')).toBe('/sistema#configuracao');
+    expect(alert.textContent).not.toContain('pluggy.properties');
+    expect(alert.textContent).not.toContain('PLUGGY_CLIENT');
   });
 
   it('com a credencial configurada, sem aviso', () => {

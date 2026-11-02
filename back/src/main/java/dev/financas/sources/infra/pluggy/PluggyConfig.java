@@ -23,8 +23,17 @@ public class PluggyConfig {
 	}
 
 	@Bean
-	PluggyGateway pluggyGateway(PluggyProperties properties, PluggySettings settings, Clock clock) {
-		return new PluggyGateway(new PluggyClient(properties.baseUrl(), settings::credentials, clock),
-				new PluggyTranslator(), settings);
+	PluggyClient pluggyClient(PluggyProperties properties, PluggySettings settings, Clock clock) {
+		return new PluggyClient(properties.baseUrl(), settings::credentials, clock);
+	}
+
+	@Bean
+	PluggyGateway pluggyGateway(PluggyClient client, PluggySettings settings) {
+		return new PluggyGateway(client, new PluggyTranslator(), settings);
+	}
+
+	@Bean
+	PluggySettingsFile pluggySettingsFile(PluggyProperties properties, PluggySettings settings, PluggyClient client) {
+		return new PluggySettingsFile(properties, settings, client);
 	}
 }

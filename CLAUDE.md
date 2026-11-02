@@ -111,7 +111,7 @@ Dependências entre contextos: `ledger` não depende de ninguém; `classificatio
 **Dados pessoais**
 - Nada de dado real no repositório. Os dados reais ficam em `C:\ProgramData\Domus\Cofre\dados` (o
   Cofre instalado: banco, `pluggy.properties` e `atualizacao.properties`, o token do GitHub; só o serviço e os
-  administradores leem; o `email.properties` dos pedidos do email, com a senha de app do Gmail, fica ao lado, ADR-0042); os de desenvolvimento, em `~/.financas/` (o original de antes da instalação
+  administradores leem; o `email.properties` dos pedidos do email, com a senha de app do Gmail e as chaves `ollama` e `modelo`, fica ao lado, ADR-0042 e ADR-0044; a tela Sistema grava os dois arquivos, e os segredos nunca voltam para o navegador); os de desenvolvimento, em `~/.financas/` (o original de antes da instalação
   está em `~/.financas/antes-da-instalacao/`). Credenciais do Pluggy fora do repositório
   (`PLUGGY_CLIENT_ID`/`PLUGGY_CLIENT_SECRET` ou o `pluggy.properties` ao lado do banco, com
   `clientId`, `clientSecret`, `itemId` e `since`, o início do histórico; ADR-0018 e ADR-0021), extratos e respostas gravadas em `amostras/`
@@ -120,7 +120,9 @@ Dependências entre contextos: `ledger` não depende de ninguém; `classificatio
 - Teste nenhum chama o Tailscale, o GitHub ou o Windows de verdade: o Pester troca o que fala com
   eles por `Mock`.
 - Teste nenhum chama o Gmail: o `FlowTest` desliga o trabalhador dos pedidos do email (`cofre.email.enabled=false`), e os fluxos usam o
-  `FakeMailbox`, que lê os `.eml` anonimizados de `back/src/test/resources/pedidos/`.
+  `FakeMailbox`, que devolve emails montados no próprio teste.
+- Teste nenhum chama o Ollama: o `FlowTest` aponta o endereço dele para uma porta fechada (`NO_OLLAMA`), e os fluxos usam o
+  `FakeOllama` (um `HttpServer` do JDK). Contexto de teste novo fora do `FlowTest` repete essa propriedade.
 - Teste nenhum chama a BrasilAPI: o `FlowTest` desliga o agendador do CNPJ e fecha a URL; a única exceção é o
   `BrasilApiConexaoTest` (`@Tag("externo")`), fora do `mvn install` e rodado pelo workflow `brasilapi.yml`.
 - Teste nenhum lê as credenciais da máquina nem chama o Pluggy: o `FlowTest` desliga o agendador e

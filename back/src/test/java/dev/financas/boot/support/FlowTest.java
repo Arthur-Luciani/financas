@@ -38,7 +38,7 @@ import dev.financas.boot.CofreApplication;
 @SpringBootTest(classes = CofreApplication.class, webEnvironment = WebEnvironment.RANDOM_PORT,
 		properties = { CofreApplication.CONFIG, FlowTest.PLUGGY_ENABLED, FlowTest.NO_SYNC, FlowTest.NO_CREDENTIALS_FILE,
 				FlowTest.NO_CLIENT_ID, FlowTest.NO_CLIENT_SECRET, FlowTest.NO_PLUGGY, FlowTest.NO_DAILY_BACKUP, FlowTest.NO_UPDATE,
-				FlowTest.NO_UPDATE_TOKEN, FlowTest.NO_UPDATE_TASK, FlowTest.NO_UPDATE_STATE, FlowTest.NO_GITHUB, FlowTest.NO_CNPJ, FlowTest.NO_BRASILAPI, FlowTest.NO_EMAIL })
+				FlowTest.NO_UPDATE_TOKEN, FlowTest.NO_UPDATE_TASK, FlowTest.NO_UPDATE_STATE, FlowTest.NO_GITHUB, FlowTest.NO_CNPJ, FlowTest.NO_BRASILAPI, FlowTest.NO_EMAIL, FlowTest.NO_OLLAMA })
 @DirtiesContext(classMode = ClassMode.AFTER_CLASS)
 public abstract class FlowTest {
 
@@ -85,6 +85,9 @@ public abstract class FlowTest {
 
 	/** Sem o trabalhador dos pedidos do email: teste nenhum chama o Gmail (ADR-0042). */
 	public static final String NO_EMAIL = "cofre.email.enabled=false";
+
+	/** Nem o Ollama de verdade: o endereço padrão fecha numa porta sem ninguém; os fluxos usam o FakeOllama (ADR-0044). */
+	public static final String NO_OLLAMA = "cofre.email.ollama-default=http://127.0.0.1:9";
 
 	public static final String NO_BRASILAPI = "cofre.cnpj.base-url=http://127.0.0.1:9";
 

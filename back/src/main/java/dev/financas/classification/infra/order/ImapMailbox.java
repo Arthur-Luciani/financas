@@ -10,6 +10,7 @@ import java.util.Optional;
 import java.util.Properties;
 
 import jakarta.mail.Address;
+import jakarta.mail.AuthenticationFailedException;
 import jakarta.mail.Folder;
 import jakarta.mail.Message;
 import jakarta.mail.MessagingException;
@@ -24,6 +25,7 @@ import org.springframework.stereotype.Component;
 
 import dev.financas.classification.application.order.MailMessage;
 import dev.financas.classification.application.order.Mailbox;
+import dev.financas.classification.application.order.SettingsCheck;
 
 /**
  * O Gmail por IMAP com senha de app (ADR-0042): abre "Todos os e-mails" (a pasta de atributo {@code \All}) só para
@@ -52,12 +54,7 @@ class ImapMailbox implements Mailbox {
 		if (credentials.isEmpty()) {
 			return new Result.Failed("o email.properties não tem usuário e senha de app");
 		}
-		Properties properties = new Properties();
-		properties.put("mail.gimaps.ssl.enable", "true");
-		properties.put("mail.gimaps.connectiontimeout", "15000");
-		properties.put("mail.gimaps.timeout", "30000");
-		Session session = Session.getInstance(properties);
-		try (Store store = session.getStore("gimaps")) {
+		try (Store store = session().getStore("gimaps")) {
 			store.connect(HOST, PORT, credentials.get().user(), credentials.get().appPassword());
 			Folder all = allMail(store);
 			all.open(Folder.READ_ONLY);
@@ -79,6 +76,33 @@ class ImapMailbox implements Mailbox {
 		}
 	}
 
+	@Override
+	public SettingsCheck check() {
+		Optional<EmailSettings.Credentials> credentials = settings.credentials();
+		if (credentials.isEmpty()) {
+			return SettingsCheck.failed("Informe o usuário e a senha de app do Gmail e grave antes de testar.");
+		}
+		try (Store store = session().getStore("gimaps")) {
+			store.connect(HOST, PORT, credentials.get().user(), credentials.get().appPassword());
+			allMail(store);
+			return SettingsCheck.ok("O Gmail aceitou o login e a pasta \"Todos os e-mails\" existe.");
+		}
+		catch (AuthenticationFailedException e) {
+			return SettingsCheck.failed("O Gmail recusou o usuário ou a senha de app. Confira se o IMAP está ligado e se a senha é de app.");
+		}
+		catch (MessagingException | RuntimeException e) {
+			return SettingsCheck.failed("O Gmail não respondeu: " + e.getMessage());
+		}
+	}
+
+	private static Session session() {
+		Properties properties = new Properties();
+		properties.put("mail.gimaps.ssl.enable", "true");
+		properties.put("mail.gimaps.connectiontimeout", "15000");
+		properties.put("mail.gimaps.timeout", "30000");
+		return Session.getInstance(properties);
+	}
+
 	private static Folder allMail(Store store) throws MessagingException {
 		for (Folder folder : store.getDefaultFolder().list("*")) {
 			if (folder instanceof IMAPFolder imap && Arrays.asList(imap.getAttributes()).contains("\\All")) {
@@ -95,7 +119,7 @@ class ImapMailbox implements Mailbox {
 		LocalDate sentOn = sentOn(message);
 		String subject = message.getSubject() == null ? "" : message.getSubject();
 		return new MailMessage(sender, subject, sentOn, ids == null || ids.length == 0 ? "" : ids[0].strip(),
-				html(message));
+				text(message));
 	}
 
 	@SuppressWarnings("JavaUtilDate") // a Jakarta Mail só devolve Date
@@ -105,28 +129,33 @@ class ImapMailbox implements Mailbox {
 		return instant.atZone(ZoneId.systemDefault()).toLocalDate();
 	}
 
-	/** O HTML do email (ou o texto simples, se não há HTML). */
-	static String html(Part part) throws MessagingException, java.io.IOException {
+	/** O texto do email: o HTML convertido por {@link MailText}, ou o texto simples, se não há HTML. */
+	static String text(Part part) throws MessagingException, java.io.IOException {
 		if (part.isMimeType("text/html")) {
-			return String.valueOf(part.getContent());
+			return MailText.of(String.valueOf(part.getContent()));
 		}
 		if (part.isMimeType("multipart/*")) {
 			jakarta.mail.Multipart multipart = (jakarta.mail.Multipart) part.getContent();
 			String plain = "";
 			for (int i = 0; i < multipart.getCount(); i++) {
 				Part child = multipart.getBodyPart(i);
-				String text = html(child);
-				if (child.isMimeType("text/html") || (child.isMimeType("multipart/*") && text.contains("<"))) {
-					return text;
+				if (Part.ATTACHMENT.equalsIgnoreCase(child.getDisposition())) {
+					continue;
 				}
-				if (plain.isEmpty()) {
-					plain = text;
+				if (child.isMimeType("text/html") || child.isMimeType("multipart/*")) {
+					String text = text(child);
+					if (!text.isEmpty()) {
+						return text;
+					}
+				}
+				else if (plain.isEmpty() && child.isMimeType("text/plain")) {
+					plain = text(child);
 				}
 			}
 			return plain;
 		}
 		if (part.isMimeType("text/plain")) {
-			return "<pre>" + part.getContent() + "</pre>";
+			return MailText.ofPlain(String.valueOf(part.getContent()));
 		}
 		return "";
 	}

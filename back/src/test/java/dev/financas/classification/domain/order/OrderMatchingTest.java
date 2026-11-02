@@ -3,7 +3,6 @@ package dev.financas.classification.domain.order;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -11,61 +10,58 @@ import org.junit.jupiter.api.Test;
 
 class OrderMatchingTest {
 
-	private static ReadOrder read(String messageId, String total, String installment, String date) {
-		Order order = new Order("Mercado Livre", null, LocalDate.parse(date), new BigDecimal(total),
-				installment == null ? null : new BigDecimal(installment), List.of("Fone"));
-		return new ReadOrder(order, "mercado-livre", messageId);
+	private static ReadOrder read(String messageId, String date, String... items) {
+		return new ReadOrder(new Order(LocalDate.parse(date), List.of(items)), "modelo", messageId);
 	}
 
 	@Test
-	void anOrderNeedsAPositiveTotalWithTwoDecimals() {
-		for (String total : List.of("0.00", "-1.00", "10.5", "10.123")) {
-			assertThatThrownBy(() -> new Order("Loja", null, LocalDate.parse("2026-10-01"), new BigDecimal(total), null,
-					List.of("Item"))).isInstanceOf(IllegalArgumentException.class);
-		}
-		assertThatThrownBy(() -> new Order(" ", null, LocalDate.parse("2026-10-01"), new BigDecimal("1.00"), null,
-				List.of("Item"))).isInstanceOf(IllegalArgumentException.class);
-		assertThatThrownBy(() -> new Order("Loja", null, LocalDate.parse("2026-10-01"), new BigDecimal("1.00"), null,
-				List.of(" "))).isInstanceOf(IllegalArgumentException.class);
+	void anOrderNeedsAtLeastOneItemWithText() {
+		assertThatThrownBy(() -> new Order(LocalDate.parse("2026-10-01"), List.of()))
+			.isInstanceOf(IllegalArgumentException.class);
+		assertThatThrownBy(() -> new Order(LocalDate.parse("2026-10-01"), List.of(" ")))
+			.isInstanceOf(IllegalArgumentException.class);
 	}
 
 	@Test
-	void theTotalMatches() {
-		var outcome = OrderMatching.match(new BigDecimal("42.90"), List.of(read("<a>", "42.90", null, "2026-09-30")));
-		assertThat(outcome).isInstanceOf(SearchOutcome.Found.class);
+	void noOrderIsNothing() {
+		assertThat(OrderMatching.match(List.of())).isEqualTo(new SearchOutcome.Nothing());
 	}
 
 	@Test
-	void theInstallmentMatches() {
-		var outcome = OrderMatching.match(new BigDecimal("99.90"),
-				List.of(read("<a>", "299.70", "99.90", "2026-10-12")));
-		assertThat(outcome).isInstanceOf(SearchOutcome.Found.class);
+	void oneOrderIsFound() {
+		var only = read("<a>", "2026-09-30", "Fone");
+		assertThat(OrderMatching.match(List.of(only))).isEqualTo(new SearchOutcome.Found(only));
 	}
 
 	@Test
-	void noOrderWithThatValueIsNothing() {
-		assertThat(OrderMatching.match(new BigDecimal("10.00"), List.of(read("<a>", "42.90", null, "2026-09-30"))))
-			.isEqualTo(new SearchOutcome.Nothing());
-		assertThat(OrderMatching.match(new BigDecimal("10.00"), List.of())).isEqualTo(new SearchOutcome.Nothing());
+	void severalEmailsOfTheSameOrderWithTheSameNameStayWithTheOldest() {
+		var oldest = read("<b>", "2026-09-28", "Fone");
+		var outcome = OrderMatching.match(List.of(read("<a>", "2026-09-30", "Fone"), oldest, read("<c>", "2026-09-29", "Fone")));
+		assertThat(outcome).isEqualTo(new SearchOutcome.Found(oldest));
 	}
 
 	@Test
-	void twoValidOrdersAreAmbiguous() {
-		var outcome = OrderMatching.match(new BigDecimal("42.90"),
-				List.of(read("<a>", "42.90", null, "2026-09-30"), read("<b>", "42.90", null, "2026-09-29")));
+	void aTieOnTheDateStaysWithTheSmallestMessageId() {
+		var first = read("<a>", "2026-09-30", "Fone");
+		var outcome = OrderMatching.match(List.of(read("<b>", "2026-09-30", "Fone"), first));
+		assertThat(outcome).isEqualTo(new SearchOutcome.Found(first));
+	}
+
+	@Test
+	void differentNamesAreAmbiguous() {
+		var outcome = OrderMatching.match(List.of(read("<a>", "2026-09-30", "Fone"), read("<b>", "2026-09-29", "Capa")));
 		assertThat(outcome).isEqualTo(new SearchOutcome.Ambiguous());
 	}
 
 	@Test
 	void theSameMessageTwiceCountsOnce() {
-		var outcome = OrderMatching.match(new BigDecimal("42.90"),
-				List.of(read("<a>", "42.90", null, "2026-09-30"), read("<a>", "42.90", null, "2026-09-30")));
+		var outcome = OrderMatching.match(List.of(read("<a>", "2026-09-30", "Fone"), read("<a>", "2026-09-30", "Fone")));
 		assertThat(outcome).isInstanceOf(SearchOutcome.Found.class);
 	}
 
 	@Test
 	void theSameOrderForTwoTransactionsStaysWithTheClosestDate() {
-		var found = new SearchOutcome.Found(read("<a>", "42.90", null, "2026-09-30"));
+		var found = new SearchOutcome.Found(read("<a>", "2026-09-30", "Fone"));
 		var resolved = OrderMatching.resolve(List.of(new Claim(1, LocalDate.parse("2026-09-25"), found),
 				new Claim(2, LocalDate.parse("2026-09-30"), found)));
 		assertThat(resolved.get(0)).isEqualTo(new SearchOutcome.Ambiguous());
@@ -74,7 +70,7 @@ class OrderMatchingTest {
 
 	@Test
 	void theSameDistanceMakesAllAmbiguous() {
-		var found = new SearchOutcome.Found(read("<a>", "42.90", null, "2026-09-30"));
+		var found = new SearchOutcome.Found(read("<a>", "2026-09-30", "Fone"));
 		var resolved = OrderMatching.resolve(List.of(new Claim(1, LocalDate.parse("2026-09-29"), found),
 				new Claim(2, LocalDate.parse("2026-10-01"), found)));
 		assertThat(resolved).containsOnly(new SearchOutcome.Ambiguous());
@@ -82,14 +78,14 @@ class OrderMatchingTest {
 
 	@Test
 	void whatIsNotContestedStays() {
-		var found = new SearchOutcome.Found(read("<a>", "42.90", null, "2026-09-30"));
+		var found = new SearchOutcome.Found(read("<a>", "2026-09-30", "Fone"));
 		var resolved = OrderMatching.resolve(List.of(new Claim(1, LocalDate.parse("2026-09-29"), found),
 				new Claim(2, LocalDate.parse("2026-09-29"), new SearchOutcome.Nothing())));
 		assertThat(resolved).containsExactly(found, new SearchOutcome.Nothing());
 	}
 
 	private static Order withItems(String... items) {
-		return new Order("Loja", null, LocalDate.parse("2026-10-01"), new BigDecimal("10.00"), null, List.of(items));
+		return new Order(LocalDate.parse("2026-10-01"), List.of(items));
 	}
 
 	@Test
@@ -110,10 +106,5 @@ class OrderMatchingTest {
 	@Test
 	void whitespaceInsideTheItemCollapsesToOneSpace() {
 		assertThat(withItems("Fone  de\n ouvido").name()).contains("Fone de ouvido");
-	}
-
-	@Test
-	void anOrderWithoutItemsHasNoName() {
-		assertThat(withItems().name()).isEmpty();
 	}
 }

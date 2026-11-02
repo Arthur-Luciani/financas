@@ -17,6 +17,7 @@ const TELAS = [
   ['Recorrentes', () => '/recorrentes'],
   ['Categorias', () => '/categorias'],
   ['A lista de regras', () => '/aprendido/regras'],
+  ['Sistema (com a Configuração)', () => '/sistema#configuracao'],
 ];
 
 // O que o Cofre não cumpre hoje e tem issue própria fica desligado aqui, com a issue; ao corrigir, a linha sai.
