@@ -236,7 +236,7 @@ do apelido; senão vale a regra das maiúsculas.
 novo; `SearchOrdersUseCase`) pega os gastos (alguma parte `EXPENSE`, um só lançamento de fato, confirmado, em conta acompanhada) com data
 a partir do `desde` e sem resultado guardado, os mais recentes primeiro, até 50 por rodada. Para cada um procura no Gmail (IMAP,
 `X-GM-RAW`, o valor com vírgula numa janela de 5 dias antes a 1 depois da data do gasto), lê cada email achado com o tradutor do
-remetente (`OrderReader`; hoje Mercado Livre, Google Play, Sympla, ingresso.com e as plataformas Shopify e VTEX) e casa pelo valor: o total do pedido ou a parcela igual ao gasto (`OrderMatching`).
+remetente (`OrderReader`; hoje Mercado Livre, Google Play, Sympla, ingresso.com e as plataformas Shopify e VTEX; o remetente sem tradutor passa pelo fallback geral, `GenericOrderReader`, tradutor `generic`) e casa pelo valor: o total do pedido ou a parcela igual ao gasto (`OrderMatching`).
 Um pedido válido é "achou"; nenhum é "nada"; mais de um é "ambíguo". O mesmo pedido disputado por duas transações fica com a de data mais
 perto, e à mesma distância as duas ficam ambíguas. O resultado vai para `order_search` (loja, número, data, total, parcela, itens, tradutor
 e o `Message-ID`; nunca o corpo do email). A busca é fato externo: não passa por lote e não cria nem muda lançamento. Ao fim da rodada,

@@ -10,14 +10,20 @@ import dev.financas.classification.application.order.OrderReader;
 import dev.financas.classification.domain.order.Order;
 import dev.financas.classification.domain.order.ReadOrder;
 
-/** Escolhe o tradutor pelo remetente e devolve o pedido lido, "não é comigo" ou "não consegui ler". */
+/**
+ * Escolhe o tradutor pelo remetente e devolve o pedido lido ou "não consegui ler"; remetente sem tradutor vai para o
+ * fallback geral ({@link GenericOrderReader}), que também diz "não consegui ler" (tradutor {@code generic}).
+ */
 @Component
 class TranslatingOrderReader implements OrderReader {
 
 	private final List<OrderTranslator> translators;
 
-	TranslatingOrderReader(List<OrderTranslator> translators) {
+	private final GenericOrderReader fallback;
+
+	TranslatingOrderReader(List<OrderTranslator> translators, GenericOrderReader fallback) {
 		this.translators = translators;
+		this.fallback = fallback;
 	}
 
 	@Override
@@ -30,6 +36,8 @@ class TranslatingOrderReader implements OrderReader {
 					.orElseGet(() -> new Reading.Unreadable(translator.name()));
 			}
 		}
-		return new Reading.NotMine();
+		return fallback.read(message)
+			.<Reading>map(Reading.Read::new)
+			.orElseGet(() -> new Reading.Unreadable(GenericOrderReader.NAME));
 	}
 }

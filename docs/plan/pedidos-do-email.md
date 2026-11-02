@@ -359,6 +359,17 @@ tradutor `generic`, e o nome "Papelaria Exemplo" entra.
 
 ### Handoff
 
+- Feito: `GenericOrderReader` (fallback), chamado pelo `TranslatingOrderReader` só quando nenhum tradutor é do remetente; a
+  cobertura já contava por tradutor, então `generic` aparece sozinho em `byTranslator`; linha em `heuristicas.md`.
+- O `ignorar` continua sendo aplicado pelo `SearchOrdersUseCase` antes do leitor (o leitor não o conhece), então o
+  `banco-aviso.eml` é coberto pelo fluxo de `ignorar`; sem `ignorar` o fallback o leria (tem "Valor total").
+- Decisão: o leitor não sabe o valor do gasto, então o fallback extrai o total junto ao rótulo (o mais forte, o primeiro)
+  e o casamento por valor compara depois; o contrato dizia "o valor do gasto aparece perto do rótulo", o efeito é o mesmo
+  com um candidato. → resolvida aqui
+- `Reading.NotMine` deixou de ser produzido pelo leitor real (só pela demonstração); o remetente sem total vira
+  `Unreadable("generic")`. → resolvida aqui
+- Pegadinha: o texto vai sem acento e em minúsculas antes de casar; `R$` precisa de `CASE_INSENSITIVE`.
+
 ## 6. Os layouts
 
 **Revisar:** não — fica na máquina do usuário e é testado por propriedade; a cobertura diz o que foi guardado.
