@@ -266,6 +266,12 @@ tradutor certo na cobertura.
 
 ### Handoff
 
+- **Feito:** `GooglePlayTranslator` (item da linha "Item / Preço", total do "Total:" com o sufixo `/mês`), `SymplaTranslator` (evento, "Total R$", "Número do pedido"), `IngressoTranslator` ("Valor total", "O número do seu pedido é") e o `ReceiptText` (dinheiro e rótulos em comum); o `TranslatingOrderReader` os pega pelo remetente (são `@Component`). Testes: `StoreTranslatorsTest` (as fixtures, o cancelamento e o lembrete como "não consegui ler") e um fluxo em `OrderSearchFlowTest` com um gasto de cada loja, cada um "achou" com o tradutor certo.
+- **Pendente:** nada desta etapa.
+- **Decisões:** seguindo o contrato (resposta do usuário na #404, opção B), os itens da Sympla são o evento e o ingresso ("Inteira - Lote 2"), e os do ingresso.com, o título e o cinema; o nome da transação sai com o "e mais 1" da regra da etapa 2. O Google Play lê o item da primeira linha de duas células cujo preço é "R$ x,xx" com ou sem `/mês`.
+- **Pegadinhas:** o `{@code &nbsp;}` no Javadoc reprova o build (Error Prone `EscapedEntity`).
+- **Pendências descobertas:** nenhuma. → descartada (nada achado fora do escopo)
+
 ## 4. Tradutores de plataforma: Shopify e VTEX
 
 **Revisar:** não — o padrão das etapas 1 e 3, para lojas que usam a mesma plataforma.
