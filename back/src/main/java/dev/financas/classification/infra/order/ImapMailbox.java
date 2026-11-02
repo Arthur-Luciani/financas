@@ -115,6 +115,9 @@ class ImapMailbox implements Mailbox {
 			String plain = "";
 			for (int i = 0; i < multipart.getCount(); i++) {
 				Part child = multipart.getBodyPart(i);
+				if (Part.ATTACHMENT.equalsIgnoreCase(child.getDisposition())) {
+					continue;
+				}
 				if (child.isMimeType("text/html") || child.isMimeType("multipart/*")) {
 					String text = text(child);
 					if (!text.isEmpty()) {

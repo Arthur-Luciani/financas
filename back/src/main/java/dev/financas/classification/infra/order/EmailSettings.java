@@ -97,7 +97,8 @@ public class EmailSettings implements OrderSettings {
 	/** O endereço é da própria máquina ({@code localhost}, {@code 127.0.0.1} ou {@code ::1}) e é http(s)? */
 	static boolean isLocal(String address) {
 		try {
-			java.net.URI uri = java.net.URI.create(address.strip());
+			String stripped = address.strip();
+			java.net.URI uri = java.net.URI.create(stripped.contains("://") ? stripped : "http://" + stripped);
 			String scheme = uri.getScheme();
 			String host = uri.getHost();
 			return host != null && ("http".equals(scheme) || "https".equals(scheme))

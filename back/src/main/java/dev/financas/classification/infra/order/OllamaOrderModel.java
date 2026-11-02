@@ -60,6 +60,9 @@ public class OllamaOrderModel implements OrderModel {
 			transferência, falha ou recusa de pagamento, promoção, newsletter e qualquer outro email. Em "itens" \
 			liste o que foi comprado, um texto por item, sem preço; se não é pedido, deixe a lista vazia.""";
 
+	/** O contexto pedido ao Ollama: o texto (até {@code MailText.MAX_CHARS}) mais as instruções cabem; o padrão dele trunca. */
+	static final int NUM_CTX = 8192;
+
 	private final Supplier<EmailSettings.Model> settings;
 
 	private final HttpClient http;
@@ -90,7 +93,7 @@ public class OllamaOrderModel implements OrderModel {
 		EmailSettings.Model model = settings.get();
 		try {
 			String body = json.writeValueAsString(Map.of("model", model.name(), "prompt", prompt(text), "stream", false,
-					"format", "json", "options", Map.of("temperature", 0)));
+					"format", "json", "options", Map.of("temperature", 0, "num_ctx", NUM_CTX)));
 			HttpRequest request = HttpRequest.newBuilder(endpoint(model, "/api/generate"))
 				.header("Content-Type", "application/json")
 				.timeout(timeout)

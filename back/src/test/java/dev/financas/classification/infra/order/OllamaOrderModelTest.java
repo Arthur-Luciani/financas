@@ -70,7 +70,8 @@ class OllamaOrderModelTest {
 		assertThat(received.get()).contains("\"model\":\"meu-modelo\"")
 			.contains("\"stream\":false")
 			.contains("Total R$ 42,90")
-			.contains("\"temperature\":0");
+			.contains("\"temperature\":0")
+			.contains("\"num_ctx\":8192");
 	}
 
 	@Test
@@ -119,6 +120,7 @@ class OllamaOrderModelTest {
 	@Test
 	void onlyTheOwnMachineIsAValidOllamaAddress() {
 		assertThat(EmailSettings.isLocal("http://localhost:11434")).isTrue();
+		assertThat(EmailSettings.isLocal("localhost:11434")).isTrue();
 		assertThat(EmailSettings.isLocal("http://127.0.0.1:11434")).isTrue();
 		assertThat(EmailSettings.isLocal("http://[::1]:11434")).isTrue();
 		assertThat(EmailSettings.isLocal("http://exemplo.com:11434")).isFalse();

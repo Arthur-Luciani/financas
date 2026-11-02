@@ -100,6 +100,8 @@ public class SearchOrdersUseCase {
 		List<Expense> batch = pending.subList(0, Math.min(pending.size(), MAX_PER_ROUND));
 
 		List<Claim> claims = new ArrayList<>();
+		// o modelo lê cada email uma vez por rodada, mesmo que vários gastos de mesmo valor o achem
+		Map<String, OrderModel.Result> read = new HashMap<>();
 		String stoppedBy = null;
 		for (Expense expense : batch) {
 			Mailbox.Result result = mailbox.search(expense.value(), expense.date().minusDays(DAYS_BEFORE),
@@ -109,7 +111,7 @@ public class SearchOrdersUseCase {
 				more = false;
 				break;
 			}
-			Reading reading = read(((Mailbox.Result.Messages) result).messages(), expense, config.get().ignore());
+			Reading reading = read(((Mailbox.Result.Messages) result).messages(), expense, config.get().ignore(), read);
 			if (reading.failure() != null) {
 				stoppedBy = reading.failure();
 				more = false;
@@ -127,7 +129,8 @@ public class SearchOrdersUseCase {
 	}
 
 	/** Os emails que citam o valor e que o modelo diz serem pedido; ou a falha do modelo, que encerra a rodada. */
-	private Reading read(List<MailMessage> messages, Expense expense, List<String> ignore) {
+	private Reading read(List<MailMessage> messages, Expense expense, List<String> ignore,
+			Map<String, OrderModel.Result> cache) {
 		List<ReadOrder> reads = new ArrayList<>();
 		for (MailMessage message : messages) {
 			String sender = message.sender().toLowerCase(java.util.Locale.ROOT);
@@ -142,8 +145,9 @@ public class SearchOrdersUseCase {
 				continue;
 			}
 			try {
-				OrderModel.Result extracted = model.extract(text);
+				OrderModel.Result extracted = cache.computeIfAbsent(message.messageId(), id -> model.extract(text));
 				if (extracted instanceof OrderModel.Result.Failed failed) {
+					cache.remove(message.messageId());
 					return new Reading(List.of(), failed.reason());
 				}
 				OrderModel.Result.Extracted ok = (OrderModel.Result.Extracted) extracted;

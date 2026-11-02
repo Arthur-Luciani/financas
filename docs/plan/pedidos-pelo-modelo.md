@@ -194,7 +194,13 @@ Fluxos (`FakeMailbox` + `FakeOllama`):
 
 **Pegadinhas:** o `ImapMailbox.html()` virou `text()` (devolve o texto já convertido); o `FakeMailbox` agora recebe as mensagens por `add(...)`; o remetente `banco.example` do `ignorar` dos fluxos barra qualquer email com esse domínio.
 
-**Pendências:** nenhuma descoberta.
+**Pendências (do `/code-review`):**
+- corrigidos aqui: `num_ctx: 8192` na chamada; o modelo lê cada `Message-ID` uma vez por rodada; o `<sup>` só ganha vírgula com dois dígitos; anexo não é corpo no `ImapMailbox`; `ollama=localhost:11434` sem esquema vale → resolvida aqui.
+- resposta do modelo que não é o JSON esperado vira "não é pedido" (e o gasto fica "nada"), como o contrato manda → descartada (decidido no contrato; o log avisa).
+- o valor depois do corte de 12 000 caracteres não é achado → descartada (o modelo também não o veria).
+- nomes que o modelo escreve diferente em emails do mesmo pedido dão "ambíguo" → descartada (é a regra decidida no preparar; a qualidade se vê à mão no PC).
+- os "achou" antigos ficam com o leitor do tradutor → descartada (decidido: a migração só apaga "nada" e "ambíguo").
+- `docs/operacao.md` e `CLAUDE.md` ainda falam dos tradutores → resolvida na etapa 4.
 
 ## 2. A API de configuração
 

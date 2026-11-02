@@ -17,6 +17,12 @@ class MailTextTest {
 	}
 
 	@Test
+	void aSupThatIsNotTwoDigitsAfterADigitIsLeftAlone() {
+		assertThat(MailText.of("<p>Área 12 m<sup>2</sup> e item 3<sup>*</sup> e 1234<sup>1</sup></p>"))
+			.isEqualTo("Área 12 m2 e item 3* e 12341");
+	}
+
+	@Test
 	void breaksAndBlocksBecomeLines() {
 		assertThat(MailText.of("<div>Olá<br>Pedido</div><p>Item A</p><table><tr><td>Item</td><td>B</td></tr></table>"))
 			.isEqualTo("Olá\nPedido\nItem A\nItem B");

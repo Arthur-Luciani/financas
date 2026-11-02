@@ -10,7 +10,7 @@ import org.jsoup.nodes.TextNode;
 /**
  * O HTML do email como texto para o modelo (ADR-0044): blocos e {@code <br>} viram quebra de linha, os espaços se
  * normalizam (inclusive o não separável) e o texto é cortado em {@link #MAX_CHARS}. O conteúdo de um {@code <sup>}
- * logo depois de um dígito ganha uma vírgula antes ("R$ 37<sup>48</sup>" vira "R$ 37,48"), que é como as lojas
+ * de dois dígitos logo depois de um dígito ganha uma vírgula antes ("R$ 37<sup>48</sup>" vira "R$ 37,48"), que é como as lojas
  * escrevem os centavos.
  */
 final class MailText {
@@ -29,7 +29,8 @@ final class MailText {
 		Document doc = Jsoup.parse(html);
 		doc.select("script, style, head, title").remove();
 		for (Element sup : doc.select("sup")) {
-			if (sup.previousSibling() instanceof TextNode before && before.getWholeText().matches("(?s).*\\d")) {
+			if (sup.text().matches("\\d{2}") && sup.previousSibling() instanceof TextNode before
+					&& before.getWholeText().matches("(?s).*\\d")) {
 				sup.before(",");
 			}
 		}
