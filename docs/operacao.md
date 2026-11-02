@@ -259,8 +259,8 @@ Claude Code não alcança a API. Local: `mvn test -Dteste.grupos.excluidos=nenhu
 
 ## Os pedidos do email
 
-O Cofre pode procurar no Gmail o email de compra de cada gasto, para saber o que foi comprado (ADR-0042). Por ora só lê e guarda o
-resultado; o nome na transação vem em etapa seguinte. **Só o IMAP do Google é chamado** (`imap.gmail.com:993`), e o Cofre só lê:
+O Cofre pode procurar no Gmail o email de compra de cada gasto, para saber o que foi comprado (ADR-0042), e dá esse nome à transação
+quando a pessoa não deu nome (num lote do histórico, desfazível). **Só o IMAP do Google é chamado** (`imap.gmail.com:993`), e o Cofre só lê:
 abre "Todos os e-mails" para leitura e nunca marca, move nem apaga. Do email guarda apenas o que extraiu e o `Message-ID`, nunca o corpo.
 
 Para ligar, crie um `email.properties` ao lado do banco (`C:\ProgramData\Domus\Cofre\dados`; em desenvolvimento, `~/.financas`; só o
@@ -334,7 +334,7 @@ C:\Program Files\Domus\Cofre\      só administradores alteram; o serviço lê
 C:\ProgramData\Domus\
   apps\cofre.json                  registro do app no Domus (Usuários só leem; a bandeja lê daqui)
   Cofre\                           sem herança: SYSTEM e Administradores; Usuários leem
-    dados\                         cofre.db, pluggy.properties, atualizacao.properties (o token do GitHub);
+    dados\                         cofre.db, pluggy.properties, email.properties, atualizacao.properties (o token do GitHub);
                                    nem Usuários leem; o serviço modifica
       backups\                     os de antes de migrar (5), diario\ (7), antes-de-atualizar\ (3),
                                    antes-de-voltar\ (3)

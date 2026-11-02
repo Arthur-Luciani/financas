@@ -437,5 +437,13 @@ de novo não cria outro arquivo.
 - **Pegadinhas:** o `HealthFlowTest` confere a versão do schema (15) e as tabelas; a máscara de "Total" respeita fronteira de palavra ("Totalizado" é mascarado);
   um teste de fluxo que disputa o mesmo email de outro teste da classe vira "ambíguo", por isso o fluxo dos layouts tem classe própria.
 - **Pendências descobertas:** o `deploy/app.json` não passa `--cofre.email.credentials-file`, então o instalado procura o `email.properties` em `~/.financas`
-  do usuário do serviço, não na pasta de dados; os esqueletos já seguem o banco (`cofre.data.db-path`). → #417
+  do usuário do serviço, não na pasta de dados; os esqueletos já seguem o banco (`cofre.data.db-path`). → #417, resolvida no PR #420 (na entrega)
 - **Achados do `/code-review`:** assinatura defensiva, registro do email independente da gravação do arquivo, `ON CONFLICT DO NOTHING`, primeiro instante achado em Java e linha da V15 no lugar → resolvidos aqui. `unreadByTranslator` por loja (o nome vem do plano) → descartada (o plano fixa o nome; a chave é a loja, dito nas Decisões). Classe CSS com identificador embutido → descartada (a assinatura precisa das classes; o aviso de conferir à mão está em `operacao.md`). Nome da pasta da loja → descartada (constante dos tradutores).
+
+## Depois das etapas
+
+- **A saída em "A classificar" entra na busca** (decisão do usuário na #404, 02/11/2026): o gasto que chega do Open Finance sem categoria é o
+  caso principal (`MERCADOLIVRE*`, que nenhuma regra classifica), e o nome do pedido ajuda a classificar. `OrderExpenses` aceita, além da parte
+  `EXPENSE`, a contrapartida em "A classificar" que cresce no positivo (o dinheiro saiu); a entrada pendente não. A transação ganha o nome e
+  continua em "A classificar". Testes: `OrderNamesFlowTest` (a pendente é buscada, ganha o nome e segue na fila da Revisão) e
+  `OrderSearchFlowTest` (a saída pendente é buscada, a entrada não). ADR-0042 e `dominio.md` atualizados. → resolvida no PR #420 (na entrega)

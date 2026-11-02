@@ -63,8 +63,10 @@ subida do app também (para pôr em dia o pendente e retomar o que falhou). Cada
 banco:
 
 - **Quais transações:** todo **gasto** (natureza derivada, ADR-0014) com lançamento confirmado numa conta acompanhada
-  (cartão ou conta; Pix incluído), com data a partir do `desde`, ainda sem resultado guardado. Transferência, receita e
-  pagamento de fatura não. Até um teto por rodada, os mais recentes primeiro.
+  (cartão ou conta; Pix incluído), com data a partir do `desde`, ainda sem resultado guardado, **e a saída ainda em "A
+  classificar"**: é o caso principal (o descritor que não diz o que foi comprado é o que nenhuma regra classifica), e o
+  nome do pedido ajuda a classificar. Transferência, receita, pagamento de fatura e entrada em "A classificar" não. Até um
+  teto por rodada, os mais recentes primeiro.
 - **A busca:** `X-GM-RAW` com o valor entre aspas, na grafia brasileira (`"52,74"`; de mil para cima, as duas grafias,
   `"1.169,99"` e `"1169,99"`), e a janela `after:` 5 dias antes da data do gasto, `before:` 2 dias depois (o `before`
   exclui o dia: a janela vai até o dia seguinte). O cartão data o lançamento no dia da compra e o email chega no mesmo

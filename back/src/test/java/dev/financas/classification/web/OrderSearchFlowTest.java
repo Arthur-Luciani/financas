@@ -74,13 +74,13 @@ class OrderSearchFlowTest extends ClassificationFlowTest {
 		long shopping = category("Compras 1");
 		long id = expense(checking, shopping, "-42.90", "2026-09-30", "Mercadolivre Loja");
 		long income = id(pix(checking, "42.90", "2026-09-30", "Pagador Um"));
-		long pending = id(pix(checking, "-42.90", "2026-09-30", "Sem Classificar"));
+		long pending = id(pix(checking, "-42.90", "2026-08-01", "Sem Classificar"));
 		long none = expense(checking, shopping, "-17.00", "2026-09-30", "Padaria");
 
 		var round = search.round();
 
 		assertThat(round.stoppedBy()).isNull();
-		assertThat(results.searched()).contains(id, none).doesNotContain(income, pending);
+		assertThat(results.searched()).contains(id, none, pending).doesNotContain(income);
 		var found = results.found().stream().filter(s -> s.transactionId() == id).findFirst().orElseThrow();
 		assertThat(found.read().order().store()).isEqualTo("Mercado Livre");
 		assertThat(found.read().order().items()).containsExactly("Fone de ouvido com fio");

@@ -87,6 +87,20 @@ class OrderNamesFlowTest extends ClassificationFlowTest {
 	}
 
 	@Test
+	void anExpenseStillToClassifyIsSearchedAndNamedAndStaysToClassify() {
+		long checking = checking("Conta Nomes Pendente");
+		long id = pix(checking, "-58.20", "2026-09-21", "Sympla Evento").get("id").asLong();
+		assertThat(pending(transaction(id))).isTrue();
+
+		search.round();
+		assertThat(names.execute()).isEqualTo(1);
+
+		assertThat(name(id)).isEqualTo("Festival Exemplo 2026 e mais 1");
+		assertThat(pending(transaction(id))).isTrue();
+		assertThat(queue("2026-09")).anyMatch(item -> item.get("transaction").get("id").asLong() == id);
+	}
+
+	@Test
 	void theNameTheUserGaveIsNeverReplacedAndNothingChangesNothing() {
 		long checking = checking("Conta Nomes 2");
 		long shopping = category("Compras Nomes 2");

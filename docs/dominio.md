@@ -233,7 +233,7 @@ do apelido; senão vale a regra das maiúsculas.
 
 **Busca de pedidos no email** (ADR-0042, `classification/*/order`). Com o `email.properties` configurado, um trabalhador em segundo plano
 (`OrderSearchWorker`, acordado por evento como o do CNPJ, ADR-0043: na subida e depois de cada lote gravado que trouxe lançamento de fato
-novo; `SearchOrdersUseCase`) pega os gastos (alguma parte `EXPENSE`, um só lançamento de fato, confirmado, em conta acompanhada) com data
+novo; `SearchOrdersUseCase`) pega os gastos (alguma parte `EXPENSE`, ou a saída ainda em "A classificar"; um só lançamento de fato, confirmado, em conta acompanhada) com data
 a partir do `desde` e sem resultado guardado, os mais recentes primeiro, até 50 por rodada. Para cada um procura no Gmail (IMAP,
 `X-GM-RAW`, o valor com vírgula numa janela de 5 dias antes a 1 depois da data do gasto), lê cada email achado com o tradutor do
 remetente (`OrderReader`; hoje Mercado Livre, Google Play, Sympla, ingresso.com e as plataformas Shopify e VTEX; o remetente sem tradutor passa pelo fallback geral, `GenericOrderReader`, tradutor `generic`) e casa pelo valor: o total do pedido ou a parcela igual ao gasto (`OrderMatching`).
