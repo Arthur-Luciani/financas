@@ -23,8 +23,8 @@
       id="p-client-id"
       class="input"
       autocomplete="off"
-      [ngModel]="pluggy().form['clientId']"
-      (ngModelChange)="edit(pluggy, 'clientId', $event)"
+      [value]="pluggy().form['clientId']"
+      (input)="edit(pluggy, 'clientId', $any($event.target).value)"
       name="clientId"
     />
     <label for="p-secret">clientSecret</label>
@@ -34,8 +34,8 @@
       type="password"
       autocomplete="off"
       name="clientSecret"
-      [ngModel]="pluggy().secret"
-      (ngModelChange)="edit(pluggy, 'secret', $event)"
+      [value]="pluggy().secret"
+      (input)="edit(pluggy, 'secret', $any($event.target).value)"
     />
     @if (pluggySecret()) {
     <p class="help">Configurado. Deixe vazio para manter.</p>
@@ -46,8 +46,8 @@
       class="input"
       autocomplete="off"
       name="itemId"
-      [ngModel]="pluggy().form['itemId']"
-      (ngModelChange)="edit(pluggy, 'itemId', $event)"
+      [value]="pluggy().form['itemId']"
+      (input)="edit(pluggy, 'itemId', $any($event.target).value)"
     />
     <label for="p-since">Desde</label>
     <input
@@ -56,8 +56,8 @@
       autocomplete="off"
       placeholder="aaaa-mm-dd"
       name="since"
-      [ngModel]="pluggy().form['since']"
-      (ngModelChange)="edit(pluggy, 'since', $event)"
+      [value]="pluggy().form['since']"
+      (input)="edit(pluggy, 'since', $any($event.target).value)"
     />
     <p class="help">Opcional. O início do histórico, no formato aaaa-mm-dd.</p>
   </form>
@@ -90,8 +90,8 @@
       type="email"
       autocomplete="off"
       name="user"
-      [ngModel]="gmail().form['user']"
-      (ngModelChange)="edit(gmail, 'user', $event)"
+      [value]="gmail().form['user']"
+      (input)="edit(gmail, 'user', $any($event.target).value)"
     />
     <label for="g-pass">Senha de app</label>
     <input
@@ -100,8 +100,8 @@
       type="password"
       autocomplete="off"
       name="appPassword"
-      [ngModel]="gmail().secret"
-      (ngModelChange)="edit(gmail, 'secret', $event)"
+      [value]="gmail().secret"
+      (input)="edit(gmail, 'secret', $any($event.target).value)"
     />
     @if (gmailSecret()) {
     <p class="help">Configurado. Deixe vazio para manter.</p>
@@ -113,8 +113,8 @@
       autocomplete="off"
       placeholder="aaaa-mm-dd"
       name="since"
-      [ngModel]="gmail().form['since']"
-      (ngModelChange)="edit(gmail, 'since', $event)"
+      [value]="gmail().form['since']"
+      (input)="edit(gmail, 'since', $any($event.target).value)"
     />
     <p class="help">Opcional. Só emails a partir desta data, no formato aaaa-mm-dd.</p>
     <label for="g-ignore">Ignorar</label>
@@ -123,8 +123,8 @@
       class="input"
       autocomplete="off"
       name="ignore"
-      [ngModel]="gmail().form['ignore']"
-      (ngModelChange)="edit(gmail, 'ignore', $event)"
+      [value]="gmail().form['ignore']"
+      (input)="edit(gmail, 'ignore', $any($event.target).value)"
     />
     <p class="help">Opcional. Remetentes a pular, separados por vírgula.</p>
   </form>
@@ -158,8 +158,8 @@
       class="input"
       autocomplete="off"
       name="ollama"
-      [ngModel]="model().form['ollama']"
-      (ngModelChange)="edit(model, 'ollama', $event)"
+      [value]="model().form['ollama']"
+      (input)="edit(model, 'ollama', $any($event.target).value)"
     />
     <p class="help">Só aceita este PC (localhost).</p>
     <label for="m-model">Modelo</label>
@@ -168,8 +168,8 @@
       class="input"
       autocomplete="off"
       name="model"
-      [ngModel]="model().form['model']"
-      (ngModelChange)="edit(model, 'model', $event)"
+      [value]="model().form['model']"
+      (input)="edit(model, 'model', $any($event.target).value)"
     />
   </form>
   @if (model().error; as err) {

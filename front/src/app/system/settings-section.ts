@@ -1,5 +1,4 @@
 import { Component, WritableSignal, computed, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { Observable } from 'rxjs';
 
 import { apiMessage } from '../api/errors';
@@ -39,7 +38,7 @@ function emptyCard(): Card {
  */
 @Component({
   selector: 'app-settings-section',
-  imports: [FormsModule, Tag],
+  imports: [Tag],
   templateUrl: './settings-section.html',
   styleUrl: './settings-section.css',
 })
