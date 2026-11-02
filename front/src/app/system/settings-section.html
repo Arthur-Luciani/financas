@@ -1,0 +1,190 @@
+<p class="lead">
+  Pluggy, Gmail e o modelo local que lê os pedidos: grave aqui, sem abrir arquivo. Os segredos só entram: o Cofre nunca os mostra de volta.
+</p>
+
+@if (demo()) {
+<div class="alert alert-warn demo-notice">{{ demoNotice }}</div>
+}
+
+<section class="card setting" id="configuracao-pluggy" aria-labelledby="cfg-pluggy">
+  <div class="head">
+    <strong id="cfg-pluggy">Pluggy</strong>
+    <app-tag [tone]="pluggySecret() ? 'ok' : 'warn'">{{ pluggySecret() ? 'configurado' : 'não configurado' }}</app-tag>
+    @if (fromEnvironment()) {
+    <app-tag tone="neutral">pelas variáveis de ambiente</app-tag>
+    }
+  </div>
+  @if (fromEnvironment()) {
+  <p class="hint">As credenciais vêm das variáveis de ambiente (PLUGGY_CLIENT_ID e PLUGGY_CLIENT_SECRET) e valem mais que o arquivo.</p>
+  }
+  <form class="fields" (submit)="$event.preventDefault(); savePluggy()">
+    <label for="p-client-id">clientId</label>
+    <input
+      id="p-client-id"
+      class="input"
+      autocomplete="off"
+      [value]="pluggy().form['clientId']"
+      (input)="edit(pluggy, 'clientId', $any($event.target).value)"
+      name="clientId"
+    />
+    <label for="p-secret">clientSecret</label>
+    <input
+      id="p-secret"
+      class="input"
+      type="password"
+      autocomplete="off"
+      name="clientSecret"
+      [value]="pluggy().secret"
+      (input)="edit(pluggy, 'secret', $any($event.target).value)"
+    />
+    @if (pluggySecret()) {
+    <p class="help">Configurado. Deixe vazio para manter.</p>
+    }
+    <label for="p-item">Item</label>
+    <input
+      id="p-item"
+      class="input"
+      autocomplete="off"
+      name="itemId"
+      [value]="pluggy().form['itemId']"
+      (input)="edit(pluggy, 'itemId', $any($event.target).value)"
+    />
+    <label for="p-since">Desde</label>
+    <input
+      id="p-since"
+      class="input"
+      autocomplete="off"
+      placeholder="aaaa-mm-dd"
+      name="since"
+      [value]="pluggy().form['since']"
+      (input)="edit(pluggy, 'since', $any($event.target).value)"
+    />
+    <p class="help">Opcional. O início do histórico, no formato aaaa-mm-dd.</p>
+  </form>
+  @if (pluggy().error; as err) {
+  <div class="alert alert-error">{{ err }}</div>
+  } @if (pluggy().result; as r) {
+  <div class="alert test-result" [class.alert-error]="!r.ok" [class.alert-ok]="r.ok"><strong>{{ r.label }}:</strong> {{ r.message }}</div>
+  }
+  <div class="actions">
+    <button class="btn btn-small" [disabled]="!canSave(pluggy())" (click)="savePluggy()">Gravar</button>
+    <button class="btn btn-small" [disabled]="!canTest(pluggy())" (click)="testPluggy()">Testar</button>
+    @if (dirty(pluggy()) && !demo()) {
+    <span class="tip">Grave antes de testar</span>
+    }
+  </div>
+  <p class="hint">Arquivo: <code class="path">{{ pluggyFile() }}</code></p>
+</section>
+
+<section class="card setting" id="configuracao-gmail" aria-labelledby="cfg-gmail">
+  <div class="head">
+    <strong id="cfg-gmail">Gmail (pedidos)</strong>
+    <app-tag [tone]="gmailSecret() ? 'ok' : 'warn'">{{ gmailSecret() ? 'configurado' : 'não configurado' }}</app-tag>
+  </div>
+  <p class="hint">O Cofre só lê o email, para dar nome aos gastos que vieram de um pedido. Use uma senha de app do Google.</p>
+  <form class="fields" (submit)="$event.preventDefault(); saveGmail()">
+    <label for="g-user">Email</label>
+    <input
+      id="g-user"
+      class="input"
+      type="email"
+      autocomplete="off"
+      name="user"
+      [value]="gmail().form['user']"
+      (input)="edit(gmail, 'user', $any($event.target).value)"
+    />
+    <label for="g-pass">Senha de app</label>
+    <input
+      id="g-pass"
+      class="input"
+      type="password"
+      autocomplete="off"
+      name="appPassword"
+      [value]="gmail().secret"
+      (input)="edit(gmail, 'secret', $any($event.target).value)"
+    />
+    @if (gmailSecret()) {
+    <p class="help">Configurado. Deixe vazio para manter.</p>
+    }
+    <label for="g-since">Desde</label>
+    <input
+      id="g-since"
+      class="input"
+      autocomplete="off"
+      placeholder="aaaa-mm-dd"
+      name="since"
+      [value]="gmail().form['since']"
+      (input)="edit(gmail, 'since', $any($event.target).value)"
+    />
+    <p class="help">Opcional. Só emails a partir desta data, no formato aaaa-mm-dd.</p>
+    <label for="g-ignore">Ignorar</label>
+    <input
+      id="g-ignore"
+      class="input"
+      autocomplete="off"
+      name="ignore"
+      [value]="gmail().form['ignore']"
+      (input)="edit(gmail, 'ignore', $any($event.target).value)"
+    />
+    <p class="help">Opcional. Remetentes a pular, separados por vírgula.</p>
+  </form>
+  @if (gmail().error; as err) {
+  <div class="alert alert-error">{{ err }}</div>
+  } @if (gmail().result; as r) {
+  <div class="alert test-result" [class.alert-error]="!r.ok" [class.alert-ok]="r.ok"><strong>{{ r.label }}:</strong> {{ r.message }}</div>
+  }
+  <div class="actions">
+    <button class="btn btn-small" [disabled]="!canSave(gmail())" (click)="saveGmail()">Gravar</button>
+    <button class="btn btn-small" [disabled]="!canTest(gmail())" (click)="testOrders(gmail, 'gmail')">Testar Gmail</button>
+    @if (dirty(gmail()) && !demo()) {
+    <span class="tip">Grave antes de testar</span>
+    }
+  </div>
+  <p class="hint">Arquivo: <code class="path">{{ ordersFile() }}</code></p>
+</section>
+
+<section class="card setting" id="configuracao-modelo" aria-labelledby="cfg-modelo">
+  <div class="head">
+    <strong id="cfg-modelo">Modelo local</strong>
+    <app-tag [tone]="modelConfigured() ? 'ok' : 'warn'">{{ modelConfigured() ? 'configurado' : 'não configurado' }}</app-tag>
+  </div>
+  <p class="hint">
+    O Ollama roda neste PC e lê os emails dos pedidos. Sem ele o Cofre funciona do mesmo jeito, só sem nome de pedido. Para baixar o modelo:
+    <code>ollama pull {{ model().form['model'] || 'modelo' }}</code>
+  </p>
+  <form class="fields" (submit)="$event.preventDefault(); saveModel()">
+    <label for="m-ollama">Endereço do Ollama</label>
+    <input
+      id="m-ollama"
+      class="input"
+      autocomplete="off"
+      name="ollama"
+      [value]="model().form['ollama']"
+      (input)="edit(model, 'ollama', $any($event.target).value)"
+    />
+    <p class="help">Só aceita este PC (localhost).</p>
+    <label for="m-model">Modelo</label>
+    <input
+      id="m-model"
+      class="input"
+      autocomplete="off"
+      name="model"
+      [value]="model().form['model']"
+      (input)="edit(model, 'model', $any($event.target).value)"
+    />
+  </form>
+  @if (model().error; as err) {
+  <div class="alert alert-error">{{ err }}</div>
+  } @if (model().result; as r) {
+  <div class="alert test-result" [class.alert-error]="!r.ok" [class.alert-ok]="r.ok"><strong>{{ r.label }}:</strong> {{ r.message }}</div>
+  }
+  <div class="actions">
+    <button class="btn btn-small" [disabled]="!canSave(model())" (click)="saveModel()">Gravar</button>
+    <button class="btn btn-small" [disabled]="!canTest(model())" (click)="testOrders(model, 'ollama')">Testar Ollama</button>
+    <button class="btn btn-small" [disabled]="!canTest(model())" (click)="testOrders(model, 'modelo')">Testar modelo</button>
+    @if (dirty(model()) && !demo()) {
+    <span class="tip">Grave antes de testar</span>
+    }
+  </div>
+  <p class="hint">Arquivo: <code class="path">{{ ordersFile() }}</code></p>
+</section>

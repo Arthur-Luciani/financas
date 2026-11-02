@@ -235,20 +235,29 @@ do apelido; senão vale a regra das maiúsculas.
 (`OrderSearchWorker`, acordado por evento como o do CNPJ, ADR-0043: na subida e depois de cada lote gravado que trouxe lançamento de fato
 novo; `SearchOrdersUseCase`) pega os gastos (alguma parte `EXPENSE`, ou a saída ainda em "A classificar"; um só lançamento de fato, confirmado, em conta acompanhada) com data
 a partir do `desde` e sem resultado guardado, os mais recentes primeiro, até 50 por rodada. Para cada um procura no Gmail (IMAP,
-`X-GM-RAW`, o valor com vírgula numa janela de 5 dias antes a 1 depois da data do gasto), lê cada email achado com o tradutor do
-remetente (`OrderReader`; hoje Mercado Livre, Google Play, Sympla, ingresso.com e as plataformas Shopify e VTEX; o remetente sem tradutor passa pelo fallback geral, `GenericOrderReader`, tradutor `generic`) e casa pelo valor: o total do pedido ou a parcela igual ao gasto (`OrderMatching`).
-Um pedido válido é "achou"; nenhum é "nada"; mais de um é "ambíguo". O mesmo pedido disputado por duas transações fica com a de data mais
-perto, e à mesma distância as duas ficam ambíguas. O resultado vai para `order_search` (loja, número, data, total, parcela, itens, tradutor
+`X-GM-RAW`, o valor com vírgula numa janela de 5 dias antes a 1 depois da data do gasto), confere que o texto do email (o HTML convertido em texto por `MailText`) cita o valor
+do gasto (`AmountInText`) e só então o entrega ao modelo local (`OrderModel`, implementado por `OllamaOrderModel` no Ollama da própria
+máquina, ADR-0044), que devolve `é pedido` e os itens; sem Ollama a rodada para sem gravar nada e o próximo evento retoma. Casa por nome (`OrderMatching`):
+Pedidos com o mesmo nome (`Order.name()`) são "achou", com o email mais antigo; nenhum é "nada"; nomes diferentes são "ambíguo". O mesmo pedido disputado por duas transações fica com a de data mais
+perto, e à mesma distância as duas ficam ambíguas. O resultado vai para `order_search` (data, itens, leitor — o nome do modelo —
 e o `Message-ID`; nunca o corpo do email). A busca é fato externo: não passa por lote e não cria nem muda lançamento. Ao fim da rodada,
 `ApplyOrderNamesUseCase` dá o nome: o que foi comprado (`Order.name()`: o primeiro item, ou "{primeiro} e mais {n}", cortado em 60 sem
 partir o sufixo) vira o `title` da transação num lote só por rodada, `ORDERS` ("Pedidos do email"), que se desfaz pelo Histórico. O `title`
 só é gravado pela pessoa (o nome de regra e o do CNPJ são derivados na leitura), então a transação com `title` fica como está e o nome do
 pedido vale sobre o da regra. Cada resultado é aplicado uma vez (`order_search.named_at`, V14): depois de desfeito, o nome não volta. Categoria
-e anotação não são tocadas. `GET /api/orders/coverage?from=&to=` devolve, no período, buscados, achados por tradutor,
-ambíguos, nada, a lista dos gastos sem email, os layouts vistos pela primeira vez (`newLayouts`: loja, assinatura, quando) e os emails que o
-tradutor da loja reconheceu e não leu (`unreadByTranslator`, por loja); cada rodada deixa uma linha no log. Cada email de remetente com
-tradutor ganha a **assinatura do layout** (16 caracteres hexadecimais do SHA-256 da sequência de tags e classes do `<body>`, sem texto): ela
-vai em `order_search.layout` no pedido achado e, para todo email visto, em `order_email` (`Message-ID`, loja, assinatura, se foi lido; V15).
+e anotação não são tocadas. Cada rodada deixa uma linha no log (gastos buscados e achados).
+
+**Configuração pela API** (ADR-0044). O que a tela Sistema precisa para configurar as três integrações, sem passar pelo domínio nem pelo
+histórico (é configuração, não decisão sobre o dinheiro): `GET` e `PUT /api/connections/settings` e `POST /api/connections/settings/test`
+(o Pluggy: `clientId`, `itemId`, `since`; `PluggySettingsUseCase`, gravado no `pluggy.properties` por `PluggySettingsFile`, teste pelo
+`POST /auth`), e `GET` e `PUT /api/orders/settings` e `POST /api/orders/settings/test/{gmail|ollama|modelo}` (o Gmail e o modelo local:
+`usuario`, `desde`, `ignorar`, `ollama`, `modelo`; `EmailSettingsUseCase`, gravado no `email.properties` por `EmailSettings`). O arquivo continua
+sendo a fonte e é reescrito inteiro de forma atômica (as chaves que a tela não conhece ficam); `clientSecret` e `senhaDeApp` são só de
+escrita: nenhuma resposta os devolve, o `GET` diz só `secretConfigured` / `passwordConfigured`, e o segredo vazio ou ausente no `PUT`
+mantém o gravado (`null` mantém qualquer campo, `""` apaga a chave). O `PUT` só aceita `application/json` (415 no resto), recusa `desde` que
+não é data ISO e `ollama` fora da própria máquina (400), e o teste usa o que está gravado e responde 200 com `{ok, message}` (a falha do teste
+não é erro da API). Variáveis de ambiente do Pluggy continuam valendo antes do arquivo (`fromEnvironment`). Na demonstração o estado vem
+vazio e gravar ou testar responde 409 "Na demonstração nada é gravado nem testado."
 
 ---
 
@@ -358,8 +367,9 @@ automático antes de migrar um banco com dados). Dinheiro em `TEXT` decimal com 
 | V11 Marca de revisão por regra | `review_mark.by_rule` (0 ou 1): a decisão foi uma regra criada na revisão (as de antes ficam em 0) |
 | V12 Consulta de CNPJ | `company` (CNPJ, achou ou não, nome fantasia, razão social, CNAE principal, instante da consulta): a resposta da BrasilAPI, sem lote |
 | V14 Nome do pedido aplicado | `order_search.named_at`: quando o nome do pedido foi aplicado (ou dispensado, por já haver nome da pessoa) |
-| V13 Pedidos do email | `order_search` (a transação, o resultado `FOUND`/`NOTHING`/`AMBIGUOUS` e, no achou, loja, número, data, total, parcela, itens, tradutor, `Message-ID`, instante da busca): sem lote, some com a transação |
-| V15 Layout dos emails | `order_search.layout` (a assinatura do layout do email do pedido) e `order_email` (`Message-ID`, loja, assinatura, lido ou não, instante: só isso, nunca o corpo) |
+| V13 Pedidos do email | `order_search` (a transação, o resultado `FOUND`/`NOTHING`/`AMBIGUOUS` e, no achou, data, itens, leitor, `Message-ID`, instante da busca; a loja, o número, o total, a parcela e o tradutor da V13 saíram na V16): sem lote, some com a transação |
+| V15 Layout dos emails | `order_search.layout` e `order_email` (assinatura do layout; saíram na V16) |
+| V16 Pedidos pelo modelo | apaga os resultados `NOTHING` e `AMBIGUOUS` (o modelo busca de novo); `order_email` e as colunas de loja, número, total, parcela e layout saem; `translator` vira `reader` (#422, ADR-0044) |
 
 ```mermaid
 erDiagram

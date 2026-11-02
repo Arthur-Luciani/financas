@@ -37,9 +37,9 @@ public interface OrderSearchRepository {
 	/**
 	 * Uma linha do resultado guardado.
 	 *
-	 * @param translator o tradutor, só no "achou"
+	 * @param reader o leitor (o modelo), só no "achou"
 	 */
-	record Row(long transactionId, Kind kind, @Nullable String translator) {
+	record Row(long transactionId, Kind kind, @Nullable String reader) {
 	}
 
 	enum Kind {

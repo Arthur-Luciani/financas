@@ -24,13 +24,17 @@ cofre:
     enabled: true
     base-url: https://brasilapi.com.br
     pause: PT2S
-  # Pedidos do email (ADR-0042): para cada gasto de conta acompanhada, procura no Gmail (IMAP, senha de app) o email
-  # com aquele valor e lê o pedido. Em segundo plano e por evento, como o CNPJ: na subida e depois de cada lote que
+  # Pedidos do email (ADR-0042 e ADR-0044): para cada gasto de conta acompanhada, procura no Gmail (IMAP, senha de
+  # app) o email com aquele valor e um modelo local (NuExtract 3, pelo Ollama) lê o pedido. Em segundo plano e por evento, como o CNPJ: na subida e depois de cada lote que
   # trouxe lançamento novo, sem relógio. Sem o email.properties (usuario e senhaDeApp), nada roda e nada sai da máquina.
   email:
     enabled: true
     # usuario, senhaDeApp e, opcionais, desde (aaaa-mm-dd) e ignorar (remetentes separados por vírgula); ao lado do banco
     credentials-file: "${user.home}/.financas/email.properties"
+    # O Ollama (só na própria máquina) e o modelo; o email.properties troca os dois (chaves `ollama` e `modelo`).
+    # O Ollama ainda não tem tag oficial do NuExtract 3: a conversão GGUF (Apache-2.0) vem do Hugging Face.
+    ollama-default: http://localhost:11434
+    model-default: hf.co/prithivMLmods/NuExtract3-GGUF:Q4_K_M
   # Os nomes que o Cofre atende no Host (contra DNS rebinding; ADR-0025, item 9). O que começa com
   # ponto vale para os nomes que terminam nele: ".ts.net" é o endereço do Tailscale.
   web:

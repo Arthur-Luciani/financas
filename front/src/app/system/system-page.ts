@@ -7,10 +7,12 @@ import { HistorySection } from '../history/history-section';
 import { PageHeader } from '../shared/ui/page-header';
 import { AboutSection } from './about-section';
 import { PhoneSection } from './phone-section';
+import { SettingsSection } from './settings-section';
 
 /** As seções do Sistema, na ordem da página: a âncora, o atalho do topo e o título. */
 export const SYSTEM_SECTIONS = [
   { id: 'conexao', shortcut: 'Conexão', title: 'Conexão com o banco' },
+  { id: 'configuracao', shortcut: 'Configuração', title: 'Configuração' },
   { id: 'celular', shortcut: 'Celular', title: 'Abrir no celular' },
   { id: 'versao', shortcut: 'Versão', title: 'Versão' },
   { id: 'historico', shortcut: 'Histórico', title: 'Histórico' },
@@ -25,7 +27,7 @@ export type SystemSection = (typeof SYSTEM_SECTIONS)[number]['id'];
  */
 @Component({
   selector: 'app-system-page',
-  imports: [RouterLink, PageHeader, ConnectionsSection, PhoneSection, AboutSection, HistorySection],
+  imports: [RouterLink, PageHeader, ConnectionsSection, SettingsSection, PhoneSection, AboutSection, HistorySection],
   templateUrl: './system-page.html',
   styleUrl: './system-page.css',
 })

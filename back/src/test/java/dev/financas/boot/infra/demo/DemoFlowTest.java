@@ -228,4 +228,27 @@ class DemoFlowTest extends DemoFlowBase {
 		assertThat(last.get("batches")).hasSize(1);
 		assertThat(last.get("batches").get(0).get("id").asLong()).isLessThan(newest);
 	}
+
+	@Test
+	@Order(10)
+	void theSettingsAppearEmptyAndWritingOrTestingSaysNothingIsSavedNorTested() {
+		assertThat(get("/api/connections/settings").get("secretConfigured").asBoolean()).isFalse();
+		assertThat(get("/api/orders/settings").get("passwordConfigured").asBoolean()).isFalse();
+
+		for (String[] call : new String[][] { { "PUT", "/api/connections/settings" },
+				{ "POST", "/api/connections/settings/test" }, { "PUT", "/api/orders/settings" },
+				{ "POST", "/api/orders/settings/test/gmail" }, { "POST", "/api/orders/settings/test/ollama" },
+				{ "POST", "/api/orders/settings/test/modelo" } }) {
+			JsonNode answer = client()
+				.method(org.springframework.http.HttpMethod.valueOf(call[0]))
+				.uri(call[1])
+				.contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+				.body(java.util.Map.of("user", "a@b.c", "clientId", "x"))
+				.exchange((request, response) -> {
+					assertThat(response.getStatusCode().value()).as(call[0] + " " + call[1]).isEqualTo(409);
+					return response.bodyTo(JsonNode.class);
+				});
+			assertThat(answer.get("message").asString()).isEqualTo("Na demonstração nada é gravado nem testado.");
+		}
+	}
 }

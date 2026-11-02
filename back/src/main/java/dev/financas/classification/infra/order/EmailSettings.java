@@ -18,16 +18,19 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+import dev.financas.classification.application.order.EmailSettingsStore;
+import dev.financas.classification.application.order.OllamaAddress;
 import dev.financas.classification.application.order.OrderSettings;
 
 /**
  * As configurações do email, lidas do {@code email.properties} ao lado do banco a cada rodada (como o
  * {@code pluggy.properties}; nunca no repositório): {@code usuario}, {@code senhaDeApp}, e, opcionais, {@code desde}
  * (a data ISO a partir da qual os gastos são buscados; sem ela, 90 dias antes do dia da rodada) e {@code ignorar}
- * (remetentes separados por vírgula cujos emails nunca valem). Sem o arquivo, ou sem usuário e senha, a busca não roda.
+ * (remetentes separados por vírgula cujos emails nunca valem), {@code ollama} e {@code modelo} (o modelo local dos
+ * pedidos; padrões no {@code cofre.yml}). Sem o arquivo, ou sem usuário e senha, a busca não roda.
  */
 @Component
-public class EmailSettings implements OrderSettings {
+public class EmailSettings implements OrderSettings, EmailSettingsStore {
 
 	private static final Logger log = LoggerFactory.getLogger(EmailSettings.class);
 
@@ -35,10 +38,18 @@ public class EmailSettings implements OrderSettings {
 
 	private final Path file;
 
+	private final String ollamaDefault;
+
+	private final String modelDefault;
+
 	private final Clock clock;
 
-	public EmailSettings(@Value("${cofre.email.credentials-file}") String file, Clock clock) {
+	public EmailSettings(@Value("${cofre.email.credentials-file}") String file,
+			@Value("${cofre.email.ollama-default}") String ollamaDefault,
+			@Value("${cofre.email.model-default}") String modelDefault, Clock clock) {
 		this.file = Path.of(file);
+		this.ollamaDefault = ollamaDefault;
+		this.modelDefault = modelDefault;
 		this.clock = clock;
 	}
 
@@ -69,7 +80,24 @@ public class EmailSettings implements OrderSettings {
 		});
 	}
 
-	private Optional<Properties> load() {
+	/**
+	 * O modelo local: o endereço do Ollama ({@code ollama}) e o nome do modelo ({@code modelo}), lidos a cada uso;
+	 * sem o arquivo ou sem a chave valem os padrões. Endereço fora da própria máquina é ignorado com um aviso, para o
+	 * texto do email nunca sair do PC (ADR-0044, item 1).
+	 */
+	public Model model() {
+		Properties properties = read().orElseGet(Properties::new);
+		String name = properties.getProperty("modelo", "").strip();
+		String base = properties.getProperty("ollama", "").strip();
+		if (!base.isEmpty() && !OllamaAddress.isLocal(base)) {
+			log.warn("O 'ollama' do email.properties não é um endereço da própria máquina; vale o padrão");
+			base = "";
+		}
+		return new Model(name.isEmpty() ? modelDefault : name,
+				OllamaAddress.withScheme(base.isEmpty() ? ollamaDefault : base));
+	}
+
+	private Optional<Properties> read() {
 		if (!Files.isRegularFile(file)) {
 			return Optional.empty();
 		}
@@ -81,14 +109,79 @@ public class EmailSettings implements OrderSettings {
 			log.warn("Não foi possível ler o {}: {}", file, e.getMessage());
 			return Optional.empty();
 		}
+		return Optional.of(properties);
+	}
+
+	private Optional<Properties> load() {
+		Optional<Properties> read = read();
+		if (read.isEmpty()) {
+			return read;
+		}
+		Properties properties = read.get();
 		if (blank(properties.getProperty("usuario")) || blank(properties.getProperty("senhaDeApp"))) {
 			return Optional.empty();
 		}
 		return Optional.of(properties);
 	}
 
+	@Override
+	public State state() {
+		Properties properties = read().orElseGet(Properties::new);
+		Model model = model();
+		return new State(value(properties, "usuario"), !blank(properties.getProperty("senhaDeApp")),
+				value(properties, "desde"), value(properties, "ignorar"), model.baseUrl(), model.name(),
+				file.toAbsolutePath().toString());
+	}
+
+	@Override
+	public synchronized void save(Update update) {
+		Properties properties;
+		try {
+			properties = AtomicProperties.read(file);
+		}
+		catch (IOException e) {
+			// ler falhou: gravar a partir de um arquivo vazio apagaria a senha e as chaves que a tela não conhece
+			throw new IllegalStateException("Não foi possível ler " + file + " antes de gravar: " + e.getMessage(), e);
+		}
+		put(properties, "usuario", update.user());
+		if (!blank(update.appPassword())) {
+			properties.setProperty("senhaDeApp", update.appPassword().strip());
+		}
+		put(properties, "desde", update.since());
+		put(properties, "ignorar", update.ignore());
+		put(properties, "ollama", update.ollama());
+		put(properties, "modelo", update.model());
+		try {
+			AtomicProperties.write(file, properties);
+		}
+		catch (IOException e) {
+			throw new IllegalStateException("Não foi possível gravar " + file + ": " + e.getMessage(), e);
+		}
+	}
+
+	private static void put(Properties properties, String key, String value) {
+		if (value == null) {
+			return;
+		}
+		if (value.isBlank()) {
+			properties.remove(key);
+		}
+		else {
+			properties.setProperty(key, value.strip());
+		}
+	}
+
+	private static String value(Properties properties, String key) {
+		String value = properties.getProperty(key);
+		return value == null ? "" : value.strip();
+	}
+
 	private static boolean blank(String value) {
 		return value == null || value.isBlank();
+	}
+
+	/** O modelo local: o nome no Ollama e o endereço dele. */
+	public record Model(String name, String baseUrl) {
 	}
 
 	/** A senha de app nunca aparece no {@code toString}. */

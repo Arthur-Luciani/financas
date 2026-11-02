@@ -249,3 +249,16 @@ export type UpdateNotes = S['dev.financas.boot.web.update.UpdateController.Notes
 export type UpdateResult = S['dev.financas.boot.web.update.UpdateController.ResultView'];
 
 export type UpdateStatus = S['dev.financas.boot.web.update.UpdateController.UpdateView'];
+
+// ---------------------------------------------------------------- Sistema: configuração (#422)
+
+export type PluggySettings = S['dev.financas.sources.web.connection.ConnectionSettingsController.PluggySettingsView'];
+
+export type PluggySettingsInput = S['dev.financas.sources.web.connection.ConnectionSettingsController.PluggySettingsInput'];
+
+export type OrderSettings = S['dev.financas.classification.web.order.OrderSettingsController.OrderSettingsView'];
+
+export type OrderSettingsInput = S['dev.financas.classification.web.order.OrderSettingsController.OrderSettingsInput'];
+
+/** O resultado de um botão Testar: falha do teste não é erro da API (200 com `ok: false`). */
+export type SettingsTest = S['dev.financas.classification.web.order.OrderSettingsController.SettingsTestView'];

@@ -184,6 +184,24 @@ Fluxos (`FakeMailbox` + `FakeOllama`):
 
 ### Handoff
 
+**Feito:** o leitor pelo modelo local. `Order` ficou com data e itens; `AmountInText`, `OrderMatching.match(reads)`, `OrderModel` (port) e `OllamaOrderModel` (`/api/generate`, `format: json`, temperatura 0, 5 s/120 s); `MailText` (Jsoup, `<sup>` vira vírgula, corte em 12 000); `EmailSettings` lê `ollama` e `modelo` (endereço fora da máquina é ignorado com aviso); V16 (apaga NOTHING/AMBIGUOUS, derruba `order_email` e as colunas, `translator` vira `reader`); saíram tradutores, esqueletos, cobertura, `.eml`; `DemoOrders` virou o modelo da demonstração; contrato e `schema.d.ts` regenerados; ADR-0044 aceito, ADR-0042 substituído em parte; `heuristicas.md` e `dominio.md`. `mvn install` verde (1266 testes), front verde, `verificar.mjs` sem apontamentos.
+
+**Decisões:**
+- `OrderMatching.match` recebe só os pedidos (o valor já foi conferido antes, em `AmountInText`), não o valor: ele ficaria sem uso.
+- `OrderSettings.Search` não ganhou `ollama`/`modelo`: o `OllamaOrderModel` lê o `EmailSettings.model()` a cada chamada; o caso de uso não precisa deles.
+- O prompt é as instruções + `### Template:` + `### Text:` (o model card só mostra o uso por `chat_template_kwargs` do vLLM; o Ollama com GGUF recebe o texto pelo `prompt`). **Conferir à mão no PC**: se o GGUF pedir outro formato, é só `OllamaOrderModel.prompt`.
+- O assunto vai na primeira linha do texto e também conta para o valor no texto.
+
+**Pegadinhas:** o `ImapMailbox.html()` virou `text()` (devolve o texto já convertido); o `FakeMailbox` agora recebe as mensagens por `add(...)`; o remetente `banco.example` do `ignorar` dos fluxos barra qualquer email com esse domínio.
+
+**Pendências (do `/code-review`):**
+- corrigidos aqui: `num_ctx: 8192` na chamada; o modelo lê cada `Message-ID` uma vez por rodada; o `<sup>` só ganha vírgula com dois dígitos; anexo não é corpo no `ImapMailbox`; `ollama=localhost:11434` sem esquema vale → resolvida aqui.
+- resposta do modelo que não é o JSON esperado vira "não é pedido" (e o gasto fica "nada"), como o contrato manda → descartada (decidido no contrato; o log avisa).
+- o valor depois do corte de 12 000 caracteres não é achado → descartada (o modelo também não o veria).
+- nomes que o modelo escreve diferente em emails do mesmo pedido dão "ambíguo" → descartada (é a regra decidida no preparar; a qualidade se vê à mão no PC).
+- os "achou" antigos ficam com o leitor do tradutor → descartada (decidido: a migração só apaga "nada" e "ambíguo").
+- `docs/operacao.md` e `CLAUDE.md` ainda falam dos tradutores → resolvida na etapa 4.
+
 ## 2. A API de configuração
 
 **Revisar:** não — decidido com o usuário; os fluxos afirmam que nenhum segredo volta.
@@ -280,6 +298,28 @@ pasta e `move` com `ATOMIC_MOVE`), e uma falha no meio deixa o arquivo antigo.
 
 ### Handoff
 
+**Feito:** a API de configuração. Pluggy: `PluggySettingsStore` (port), `PluggySettingsUseCase`, `PluggySettingsFile` (grava o `pluggy.properties`), `PluggyClient.authenticate()` (extraí `requestKey()`; a `apiKey` em uso não é tocada) e `ConnectionSettingsController` (`GET`/`PUT /api/connections/settings`, `POST .../test`). Email e modelo: `EmailSettingsStore` (port, implementado pelo `EmailSettings`), `EmailSettingsUseCase`, `OrderSettingsController` (`GET`/`PUT /api/orders/settings`, `POST .../test/{gmail|ollama|modelo}`), `Mailbox.check()` (`ImapMailbox`), `OrderModel.checkServer()`/`checkModel()` (`OllamaOrderModel`, `GET /api/tags`), `SettingsCheck` e `OllamaAddress`. Demonstração: `DemoPluggySettings`, `DemoEmailSettings` e os `check` do `DemoOrders` (409 "Na demonstração nada é gravado nem testado."). Fluxos com os segredos procurados no corpo de GET/PUT/test, 415, 400, preservação de chaves, ambiente e demonstração; unidades do `toString`, da gravação atômica e dos checks do Ollama. Contrato, `schema.d.ts` e `docs/dominio.md` atualizados. `mvn install` verde (1292 testes), `verificar.mjs` sem apontamentos.
+
+**Decisões:**
+- `null` mantém qualquer campo do `PUT`; `""` apaga a chave (exceto `model`, vazio dá 400, e os segredos, que vazios mantêm).
+- O estado do email mostra o `ollama` e o `model` que valem (os do arquivo ou os padrões), com o esquema `http://` acrescentado; a tela grava o que mostra.
+- O `PUT` e o teste passam por `ensureEditable()` do store, que a demonstração faz lançar; assim o 409 não depende do caso de uso saber da demonstração.
+- A mensagem de recusa do Pluggy ficou "O Pluggy recusou as credenciais (clientId ou clientSecret)", valendo para a sincronização também.
+- Cada contexto tem a sua cópia de `AtomicProperties` (sem pacote compartilhado entre contextos, o ArchUnit não deixa).
+- O endereço do Ollama sem esquema (`localhost:11434`) agora ganha `http://` em `EmailSettings.model()`; antes a URI saía inválida.
+
+**Pegadinhas:** o `FlowTest` aponta o arquivo de credenciais do Pluggy para um `target/` compartilhado e o do email para o `~/.financas`; os fluxos que gravam trocam os dois por arquivos na pasta temporária do teste (`cofre.pluggy.credentials-file` e `cofre.email.credentials-file`).
+
+**Pendências:**
+- (`/code-review`) `save()` do email partia de arquivo vazio se a leitura falhasse e apagaria a senha → resolvida aqui (agora recusa); os `POST .../test` não exigiam JSON e um site aberto no navegador poderia disparar logins → resolvida aqui (`consumes` JSON); a troca atômica no Windows falha com `AccessDeniedException` se outra thread lê o arquivo → resolvida aqui (até 5 tentativas); o teste do Pluggy com variáveis de ambiente testa as do ambiente → resolvida aqui (a mensagem diz isso); o wrapper `EmailSettings.isLocal` → resolvida aqui (removido).
+- `model` vazio dá 400 em vez de voltar ao padrão → descartada (decidido no contrato: "modelo vazio responde 400").
+- `AtomicProperties` duplicada em `sources` e `classification` → descartada (sem pacote compartilhado entre contextos, o ArchUnit não deixa).
+- `isLocal` é textual e recusa formas raras (`localhost.`, `0:0:0:0:0:0:0:1`) → descartada (recusar é o lado seguro: o texto do email não pode sair do PC).
+- `clientId`/`clientSecret` aceitam qualquer texto → descartada (o botão Testar mostra a recusa; o contrato valida só o `desde`).
+- o estado do email mostra o `ollama` com `http://` mesmo que o arquivo guarde sem → descartada (a tela grava o que mostra, que vale igual).
+- o teste do Gmail com o IMAP de verdade só se vê à mão no PC (o `ImapMailbox.check()` não tem teste automático, como o `search`) → descartada (teste nenhum chama o Gmail; conferido na etapa de conferência manual do PR final).
+- o teste do Pluggy só autentica; não lê o item → descartada (o contrato manda só o `POST /auth`).
+
 ## 3. A seção Configuração no Sistema
 
 **Revisar:** não — decidido com o usuário; o PR leva os prints da seção (`comprovar-pr`).
@@ -338,6 +378,22 @@ Jornada (`configuracao.e2e.mjs`, sobre a demonstração): abre `/sistema#configu
 
 ### Handoff
 
+**Feito:** a seção **Configuração** no Sistema (`front/src/app/system/settings-section.{ts,html,css,spec.ts}`), entre Conexão e Celular: três cartões (Pluggy, Gmail, Modelo local) pelo `GET` das duas APIs, com `SettingsApi` (`api/settings-api.ts`) e os tipos no `api/types.ts`. Segredo `type="password"` que vem vazio ("Configurado. Deixe vazio para manter."), vazio vai como `null`; Gravar mostra o 400 no cartão; Testar fica desligado com mudança não gravada ("Grave antes de testar") e mostra a mensagem do back; Pluggy "pelas variáveis de ambiente"; na demonstração o aviso e os botões desligados. O aviso "sem credencial" da Conexão agora leva a `/sistema#configuracao`. Jornada `tools/e2e/configuracao.e2e.mjs` e a página Sistema na `acessibilidade.e2e.mjs`. Vitest, lint e format verdes.
+
+**Decisões:**
+- Gravar no cartão do Gmail manda `ollama`/`model` como `null` (e o do modelo manda `user`/`appPassword`/`since`/`ignore` como `null`): cada cartão grava só o que é dele; como o `PUT` devolve o estado inteiro, os dois cartões do email se reiniciam com ele (edição não gravada no outro cartão se perde).
+- Os campos opcionais (`since`, `ignore`) são texto simples com a dica do formato, sem componente novo.
+
+**Pegadinhas:** o teste de uma demonstração nunca roda (botões desligados); a jornada confere só o estado e o aviso.
+
+**Pendências:**
+- o aviso de "sem credencial" ensinava o arquivo e as variáveis de ambiente → resolvida aqui (leva à seção).
+- (`/code-review`) Enter num campo gravava sem as guardas do botão → resolvida aqui (`canSave`); gravar um cartão do email descartava a edição do outro → resolvida aqui; o `PUT` mandava campos não alterados (podia apagar chave editada à mão) → resolvida aqui (só o que mudou, o resto `null`); o resultado do teste não dizia qual teste o gerou → resolvida aqui (rótulo); "Grave antes de testar" aparecia na demonstração → resolvida aqui.
+- carga inicial sem `takeUntilDestroyed` e sem tentar de novo se o `GET` falhar → descartada (as outras seções do Sistema carregam igual; recarregar a página resolve).
+- Pluggy "configurado" só pelo segredo, e campos editáveis com credencial do ambiente → descartada (o aviso "pelas variáveis de ambiente" está no cartão, como o contrato manda).
+- o bundle inicial passa do orçamento de 550 kB (571 kB) → descartada (o Sistema é carregado sob demanda; o excesso não vem desta etapa).
+
+
 ## 4. Docs e operação
 
 **Revisar:** não — só docs; o que mudou no código já está descrito pelas etapas.
@@ -377,3 +433,16 @@ Não mexe: código.
   antigos e este plano.
 
 ### Handoff
+
+**Feito:** `docs/operacao.md`, "Os pedidos do email", reescrita (modelo local no Ollama, configuração pela seção Configuração, `ollama pull`,
+sem Ollama sem nome de pedido, arquivo ainda válido, revogar, `ollama` e `modelo` no `email.properties`); saíram os esqueletos e a cobertura, e
+entrou a linha de que `amostras-email` pode ser apagada; árvore de pastas ajustada. Nota de Status nos ADR-0018 e ADR-0021. `CLAUDE.md`:
+"Dados pessoais" (chaves `ollama` e `modelo`, tela grava os arquivos), `FakeMailbox` sem `.eml` e a linha nova do `FakeOllama`/`NO_OLLAMA`.
+`README.md`: a configuração pela tela.
+
+**Decisões:** `docs/dominio.md` e `docs/heuristicas.md` já tinham sido atualizados nas etapas 1 a 3; nada a mudar.
+
+**Pegadinhas:** o `grep` do "Pronto quando" ainda acha "tradutor" no `dominio.md` (a linha da migração V16, histórica) e no `operacao.md`
+(a frase de que a pasta `amostras-email` é do tempo dos tradutores) → descartada (descrevem o que saiu, de propósito).
+
+**Pendências:** nenhuma.
