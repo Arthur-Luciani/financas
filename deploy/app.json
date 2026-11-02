@@ -26,6 +26,7 @@
     "--server.port={porta}",
     "--cofre.data.db-path={dados}\\cofre.db",
     "--cofre.pluggy.credentials-file={dados}\\pluggy.properties",
+    "--cofre.email.credentials-file={dados}\\email.properties",
     "--cofre.runtime.tmp-dir={tmp}",
     "--cofre.backup.daily.enabled=true",
     "--cofre.acesso.tailnet-url={tailnet}",
