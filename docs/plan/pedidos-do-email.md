@@ -437,4 +437,4 @@ de novo não cria outro arquivo.
 - **Pegadinhas:** o `HealthFlowTest` confere a versão do schema (15) e as tabelas; a máscara de "Total" respeita fronteira de palavra ("Totalizado" é mascarado);
   um teste de fluxo que disputa o mesmo email de outro teste da classe vira "ambíguo", por isso o fluxo dos layouts tem classe própria.
 - **Pendências descobertas:** o `deploy/app.json` não passa `--cofre.email.credentials-file`, então o instalado procura o `email.properties` em `~/.financas`
-  do usuário do serviço, não na pasta de dados; os esqueletos já seguem o banco (`cofre.data.db-path`). → #TODO
+  do usuário do serviço, não na pasta de dados; os esqueletos já seguem o banco (`cofre.data.db-path`). → #417
