@@ -28,10 +28,10 @@ reconstruída do mesmo jeito, com dado fictício.
 | # | Etapa | Revisar |
 |---|---|---|
 | 1 | [A busca pelo gasto](#1-a-busca-pelo-gasto) | não |
-| 2 | [O nome sozinho](#2-o-nome-sozinho) | sim |
+| 2 | [O nome sozinho](#2-o-nome-sozinho) | não |
 | 3 | [Tradutores de Google Play, Sympla e ingresso.com](#3-tradutores-de-google-play-sympla-e-ingressocom) | não |
 | 4 | [Tradutores de plataforma: Shopify e VTEX](#4-tradutores-de-plataforma-shopify-e-vtex) | não |
-| 5 | [O fallback geral](#5-o-fallback-geral) | sim |
+| 5 | [O fallback geral](#5-o-fallback-geral) | não |
 | 6 | [Os layouts](#6-os-layouts) | não |
 
 ## 1. A busca pelo gasto
@@ -140,7 +140,7 @@ acorda, e o resultado aparece gravado sem chamada à mão; um lote sem lançamen
 
 ## 2. O nome sozinho
 
-**Revisar:** sim — é a mudança que o usuário sente: o Cofre dá nome às transações sem perguntar.
+**Revisar:** não — o usuário pediu a entrega sem parar em etapa; a mudança que ele sente (o Cofre dá nome sozinho) se confere no PR final, e o lote "Pedidos do email" se desfaz.
 
 ### Objetivo
 No "achou", o que foi comprado vira o nome da transação, sozinho, num lote "Pedidos do email" que se desfaz pelo
@@ -272,7 +272,7 @@ subtotal); o "Atualização de envio" não lê. VTEX: loja "lojaexemplo", item "
 
 ## 5. O fallback geral
 
-**Revisar:** sim — é a heurística que erra mais, e o que ela lê também dá nome sozinho.
+**Revisar:** não — o usuário pediu a entrega sem parar em etapa; é a heurística que erra mais, então se confere no PR final, e o lote se desfaz.
 
 ### Objetivo
 O email de remetente sem tradutor também vale, se o valor aparece perto de um rótulo de total. A cobertura conta os
