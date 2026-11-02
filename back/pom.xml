@@ -13,7 +13,7 @@
 
 	<groupId>dev.financas</groupId>
 	<artifactId>financas</artifactId>
-	<version>1.13.0</version><!-- x-release-please-version -->
+	<version>1.14.0</version><!-- x-release-please-version -->
 	<packaging>jar</packaging>
 
 	<name>financas</name>
