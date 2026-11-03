@@ -12,6 +12,22 @@ class MailTextTest {
 	}
 
 	@Test
+	void anEmptyDecimalSeparatorBetweenTheFractionAndTheCentsBecomesAComma() {
+		String html = "<p>Total R$ <span class=\"price-tag-fraction\">37</span>"
+				+ "<span class=\"price-tag-decimal-separator\" style=\"font-size: 0;\"></span>"
+				+ "<span class=\"price-tag-cents\">48</span></p>";
+
+		assertThat(MailText.of(html)).isEqualTo("Total R$ 37,48");
+	}
+
+	@Test
+	void anEmptyDecimalSeparatorWithoutDigitsOnBothSidesIsLeftAlone() {
+		String html = "<p>Frete <span class=\"price-tag-decimal-separator\"></span>grátis</p>";
+
+		assertThat(MailText.of(html)).isEqualTo("Frete grátis");
+	}
+
+	@Test
 	void aSupAfterALetterStaysAsItIs() {
 		assertThat(MailText.of("<p>Nota<sup>1</sup> do pedido</p>")).isEqualTo("Nota1 do pedido");
 	}
