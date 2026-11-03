@@ -5,13 +5,15 @@ import java.util.regex.Pattern;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
+import org.jsoup.nodes.Node;
 import org.jsoup.nodes.TextNode;
 
 /**
  * O HTML do email como texto para o modelo (ADR-0044): blocos e {@code <br>} viram quebra de linha, os espaços se
  * normalizam (inclusive o não separável) e o texto é cortado em {@link #MAX_CHARS}. O conteúdo de um {@code <sup>}
  * de dois dígitos logo depois de um dígito ganha uma vírgula antes ("R$ 37<sup>48</sup>" vira "R$ 37,48"), que é como as lojas
- * escrevem os centavos.
+ * escrevem os centavos; o mesmo vale para o {@code <span class="price-tag-decimal-separator">} vazio do Mercado Livre
+ * entre o inteiro e os centavos ("37", separador, "48").
  */
 final class MailText {
 
@@ -34,6 +36,12 @@ final class MailText {
 				sup.before(",");
 			}
 		}
+		for (Element separator : doc.select("span.price-tag-decimal-separator")) {
+			if (separator.text().isEmpty() && endsWithDigit(separator.previousSibling())
+					&& startsWithDigit(separator.nextSibling())) {
+				separator.text(",");
+			}
+		}
 		doc.select("br").forEach(br -> br.after(BREAK));
 		doc.select("*").stream().filter(el -> BLOCKS.matcher(el.normalName()).matches()).forEach(el -> {
 			el.before(BREAK);
@@ -43,6 +51,22 @@ final class MailText {
 			pre.textNodes().forEach(node -> node.text(node.getWholeText().replace("\n", BREAK)));
 		}
 		return clean(doc.text().replace(BREAK, "\n"));
+	}
+
+	private static boolean endsWithDigit(Node node) {
+		return nodeText(node).matches("(?s).*\\d");
+	}
+
+	private static boolean startsWithDigit(Node node) {
+		return nodeText(node).matches("(?s)\\d.*");
+	}
+
+	private static String nodeText(Node node) {
+		return switch (node) {
+			case TextNode text -> text.getWholeText();
+			case Element element -> element.text();
+			case null, default -> "";
+		};
 	}
 
 	/** O texto puro de um email sem HTML: entra como está, só normalizado. */
