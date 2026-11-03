@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.15.1](https://github.com/Arthur-Luciani/financas/compare/v1.15.0...v1.15.1) (2026-11-03)
+
+
+### Bug Fixes
+
+* **pedidos:** separador decimal vazio do Mercado Livre vira vírgula no texto do email ([#432](https://github.com/Arthur-Luciani/financas/issues/432)) ([b1cb508](https://github.com/Arthur-Luciani/financas/commit/b1cb50885fb20dc5bbef364026fc9b0a92a3fbef)), closes [#431](https://github.com/Arthur-Luciani/financas/issues/431)
+
 ## [1.15.0](https://github.com/Arthur-Luciani/financas/compare/v1.14.0...v1.15.0) (2026-11-02)
 
 
