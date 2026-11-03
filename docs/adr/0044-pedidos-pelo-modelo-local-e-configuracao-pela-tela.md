@@ -30,7 +30,8 @@ retorno de erro.
 ### 1. Um modelo local lê o email, pelo Ollama
 - A busca no Gmail não muda (o valor do gasto numa janela de datas, só leitura; ADR-0042, itens 2 e 3).
 - Cada email achado, fora os remetentes em `ignorar`, vira **texto** (o HTML sem marcação; o conteúdo de um `<sup>`
-  logo depois de um dígito ganha uma vírgula antes, para "R$ 37<sup>48</sup>" virar "R$ 37,48") e passa por duas
+  logo depois de um dígito ganha uma vírgula antes, para "R$ 37<sup>48</sup>" virar "R$ 37,48"; o mesmo para o
+  `<span class="price-tag-decimal-separator">` vazio do Mercado Livre entre o inteiro e os centavos) e passa por duas
   provas, nesta ordem:
   1. **o valor do gasto aparece no texto** (código comum: "42,90"; de mil para cima, "1.169,99" ou "1169,99"; sem dígito
      colado antes nem depois); sem isso, o email não vai ao modelo;
