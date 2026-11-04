@@ -3,7 +3,7 @@
   class="field"
   type="button"
   [class.active]="isOpen()"
-  aria-label="Favorecido cadastrado"
+  [attr.aria-label]="'Favorecido cadastrado: ' + (selected()?.name ?? 'escolha…')"
   aria-haspopup="listbox"
   [attr.aria-expanded]="isOpen()"
   (click)="isOpen() ? close() : open()"
@@ -15,7 +15,7 @@
     <span class="empty">escolha…</span>
     }
   </span>
-  <span class="caret">▾</span>
+  <span class="caret" aria-hidden="true">▾</span>
 </button>
 
 @if (isOpen()) {
