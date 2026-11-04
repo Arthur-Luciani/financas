@@ -47,7 +47,7 @@ Sem número, percorra a lista até a primeira com etapa pendente que passe na tr
 comentários** (`…/issues/<N>/comments?per_page=100`): um comentário pode mudar o corpo, e a resposta de um destravar
 está ali.
 
-A **etapa da vez, k**, é o primeiro item sem `[x]` do checklist `## Etapas` do corpo (de 1). Sem etapa pendente, encerre.
+A **etapa da vez, k**, é o primeiro item sem `[x]` do checklist `## Etapas` (ou `### Etapas`) do corpo (de 1). Sem etapa pendente, encerre.
 O vigia já recusa a issue sem contrato válido (`docs/operacao.md`, "O contrato da issue"), mas o disparo à mão não passa
 por ele: numa issue sem `## Etapas`, comente o que falta e encerre (quem tira do milestone é o vigia).
 

@@ -57,6 +57,26 @@ describe('etapaDaVez e marcarEtapa', () => {
     assert.equal(etapaDaVez(novo), 4);
   });
 
+  describe('"### Etapas", como o formulário de melhoria gera (#424)', () => {
+    const TRES = CORPO.replace(/^## /gm, '### ');
+
+    test('etapaDaVez e marcarEtapa acham o checklist sob `###`', () => {
+      assert.equal(etapaDaVez(TRES), 3);
+      const novo = marcarEtapa(TRES, 3);
+      assert.equal(novo, TRES.replace('- [ ] `piloto.yml`', '- [x] `piloto.yml`'));
+      assert.equal(etapaDaVez(novo), 4);
+    });
+
+    test('"### Etapas" termina no próximo `###` ou `##`, e `####` dentro continua nela', () => {
+      assert.equal(etapaDaVez('### Etapas\n\n- [x] a\n\n## Depois\n\n- [ ] fora\n'), null);
+      assert.equal(etapaDaVez('### Etapas\n\n- [x] a\n#### Detalhe\n- [ ] b\n'), 2);
+    });
+
+    test('`####` Etapas não é o checklist', () => {
+      assert.equal(etapaDaVez('#### Etapas\n\n- [ ] a\n'), null);
+    });
+  });
+
   test('marcarEtapa é idempotente', () => {
     const uma = marcarEtapa(CORPO, 3);
     assert.equal(marcarEtapa(uma, 3), uma);
@@ -343,6 +363,13 @@ ${pronto}
 
     test('`####` dentro da seção continua sendo parte dela', () => {
       assert.equal(confere(FORMULARIO('Nada.', '#### Testes\n\n- o teste afirma')).valido, true);
+    });
+
+    test('o checklist sob "### Etapas", depois de "### Pronto quando", vale (#424)', () => {
+      const corpo = FORMULARIO('_No response_', '- o teste afirma').replace('## Etapas', '### Etapas');
+      assert.deepEqual(confere(corpo), { valido: true, faltas: [] });
+      assert.equal(confere(corpo.replace(/\n/g, '\r\n')).valido, true);
+      assert.match(confere(corpo.replace('- [ ] uma\n', '')).faltas.join('\n'), /Etapas/);
     });
 
     test('seção `##` inclui os `###` dentro dela', () => {
