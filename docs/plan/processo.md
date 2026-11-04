@@ -148,7 +148,7 @@ Vazio até o PR da etapa: feito, pendente, decisões, pegadinhas, pendências de
   entra sozinho pelos portões (item 7).
 - **O teste do contrato**: um agente faria a etapa sem perguntar nada. Se falta decisão, é do preparar.
 - **Issue de uma etapa só** no Piloto não ganha plano: o contrato é o corpo da issue (item 3), com
-  "Pronto quando" e nada "Em aberto". Leva também um `## Etapas` com **um** item: é por ele que o vigia e a skill
+  "Pronto quando" e nada "Em aberto". Leva também um `## Etapas` (ou `### Etapas`, como o formulário gera) com **um** item: é por ele que o vigia e a skill
   `etapa` acham a etapa da vez (o vigia exige ao menos um item). Ele confere o contrato antes de disparar
   (`contratoDaIssue`): a issue que não cumprir sai do milestone com um comentário do que falta
   ([`operacao.md`](../operacao.md#o-piloto)).

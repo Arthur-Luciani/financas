@@ -24,20 +24,27 @@ const ITEM = /^(\s*[-*]\s+\[)([ xX])(\]\s)/;
 
 // ---------- o checklist da issue ----------
 
-/** Os itens do checklist "## Etapas" do corpo (linha e se estão feitos), na ordem. */
+/**
+ * Os itens do checklist "## Etapas" ou "### Etapas" do corpo (o formulário de melhoria gera `###`), com a linha e se
+ * estão feitos, na ordem. A seção termina como no `secaoDoCorpo`: no próximo título de nível igual ou mais alto.
+ */
 function itensDasEtapas(corpo) {
   const linhas = corpo.split('\n');
   const itens = [];
-  let dentro = false;
+  let nivel = 0; // 0 fora da seção; 2 ou 3 dentro dela
   linhas.forEach((linha, i) => {
-    if (/^##(?!#)\s/.test(linha)) { dentro = /^##\s+Etapas\s*$/.test(linha); return; }
-    const m = dentro && ITEM.exec(linha);
+    const titulo = /^(#{2,3})(?!#)\s/.exec(linha);
+    if (titulo && (nivel === 0 || titulo[1].length <= nivel)) {
+      nivel = /^#{2,3}\s+Etapas\s*$/.test(linha) ? titulo[1].length : 0;
+      return;
+    }
+    const m = nivel > 0 && ITEM.exec(linha);
     if (m) itens.push({ linha: i, feito: m[2] !== ' ' });
   });
   return { linhas, itens };
 }
 
-/** O número (de 1) do primeiro item sem [x] do checklist "## Etapas"; null se não há. */
+/** O número (de 1) do primeiro item sem [x] do checklist "Etapas" (`##` ou `###`); null se não há. */
 export function etapaDaVez(corpo) {
   const { itens } = itensDasEtapas(corpo ?? '');
   const i = itens.findIndex((item) => !item.feito);
@@ -79,7 +86,7 @@ function secaoDoCorpo(corpo, nome) {
  */
 export function contratoDaIssue({ corpo, rotulos }) {
   const faltas = [];
-  if (!itensDasEtapas(corpo ?? '').itens.length) faltas.push('`## Etapas` com ao menos um item do checklist (`- [ ] …`)');
+  if (!itensDasEtapas(corpo ?? '').itens.length) faltas.push('`## Etapas` (ou `### Etapas`) com ao menos um item do checklist (`- [ ] …`)');
   const pronto = (secaoDoCorpo(corpo ?? '', 'Pronto quando') ?? '').replace(/<!--[\s\S]*?-->|_No response_/g, '').trim();
   if (!pronto) faltas.push('`## Pronto quando` com o critério verificável');
   const emAberto = secaoDoCorpo(corpo ?? '', 'Em aberto')?.replace(/_No response_/g, '').trim();

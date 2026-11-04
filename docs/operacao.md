@@ -685,7 +685,7 @@ abre, mas encerra sem reservar nada.
 `tools/piloto.mjs`): `## Etapas` com ao menos um item (com tudo em `[x]` a issue é uma entrega esperando o PR final),
 `## Pronto quando` com texto (placeholder de formulário e comentário HTML não contam), `## Em aberto` vazio ou começando
 por "Nada", "Nenhum(a)" ou "Sem pendências" (`_No response_` conta como vazio; `Pronto quando` e `Em aberto` valem
-também como `###`, que é o que o formulário de issue do GitHub gera, e `Etapas` segue só com `##`), e exatamente um rótulo de tipo entre `bug`, `melhoria` e `manutenção` (a
+também como `###`, que é o que o formulário de issue do GitHub gera; `Etapas` também, #424), e exatamente um rótulo de tipo entre `bug`, `melhoria` e `manutenção` (a
 `ideia` não entra no Piloto). A que falhar não é disparada: ganha um comentário (`<!-- piloto:invalida -->`) com o que
 falta, sai do milestone (nessa ordem: se a saída falhar, o aviso não se perde) e o job fica vermelho com um `::error::`
 apontando a issue. Corrigir o corpo e devolvê-la ao milestone dispara o vigia de novo. A issue sem checklist é recusada
