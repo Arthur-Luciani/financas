@@ -26,7 +26,11 @@ import dev.financas.boot.support.FlowTest;
 import dev.financas.classification.application.company.CompanyEntryRepository;
 import dev.financas.classification.application.company.CompanyRegistry;
 import dev.financas.classification.application.payee.EditPayeesUseCase;
+import dev.financas.classification.application.payee.PayeeRepository;
 import dev.financas.classification.domain.company.Company;
+import dev.financas.classification.domain.payee.PayeeIdentifier;
+import dev.financas.history.application.ChangeRecorder;
+import dev.financas.history.domain.ChangeCause;
 import dev.financas.classification.infra.company.PendingCompaniesRepository;
 
 /**
@@ -77,6 +81,12 @@ class CompanyEventFlowTest extends FlowTest {
 
 	@Autowired
 	EditPayeesUseCase editPayees;
+
+	@Autowired
+	ChangeRecorder recorder;
+
+	@Autowired
+	PayeeRepository payees;
 
 	@Autowired
 	EventRetry retry;
@@ -136,6 +146,21 @@ class CompanyEventFlowTest extends FlowTest {
 		await(() -> entries.consulted().contains(cnpj));
 		assertThat(registry.asked).containsOnlyOnce(cnpj);
 		assertThat(events(cnpj)).isEqualTo(1);
+	}
+
+	@Test
+	void addingACnpjToAnExistingPayeeConsultsItWithASingleEvent() throws InterruptedException {
+		String cnpj = "77888999000155";
+		long id = payeeFor(pix("Empresa Sem Documento", null)).get("payee").get("id").asLong();
+
+		tx.executeWithoutResult(status -> recorder.recorded(ChangeCause.PAYEES, () -> {
+			recorder.describe("Documento do favorecido");
+			return editPayees.save(payees.findExisting(id).withIdentifier(PayeeIdentifier.document(cnpj)));
+		}));
+
+		await(() -> entries.consulted().contains(cnpj));
+		assertThat(events(cnpj)).isEqualTo(1);
+		assertThat(registry.asked).containsOnlyOnce(cnpj);
 	}
 
 	@Test

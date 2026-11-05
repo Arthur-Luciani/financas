@@ -6,7 +6,7 @@ substituido-por: [43, 45]
 # ADR-0041: Consulta de CNPJ do favorecido: nome, palpite pelo ramo e filiais
 
 ## Status
-Aceito (2026-10-31); o item 2 (o agendador de hora em hora) foi substituído pelo [ADR-0043](0043-trabalho-em-segundo-plano-por-evento.md), e o gatilho por evento agora é o [ADR-0045](0045-eventos-de-dominio.md) (`PayeeDocumentAdded`, sem rodada); o resto vale. Decidido decidido com o usuário no preparar da [#95](https://github.com/Arthur-Luciani/financas/issues/95).
+Aceito (2026-10-31); o item 2 (o agendador de hora em hora) foi substituído pelo [ADR-0043](0043-trabalho-em-segundo-plano-por-evento.md), e o gatilho por evento agora é o [ADR-0045](0045-eventos-de-dominio.md) (`PayeeDocumentAdded`, sem rodada); o resto vale. Decidido com o usuário no preparar da [#95](https://github.com/Arthur-Luciani/financas/issues/95).
 Plano: [`consulta-cnpj.md`](../plan/consulta-cnpj.md). O palpite pelo ramo e as filiais são heurísticas
 ([ADR-0035](0035-heuristica-nova-so-com-adr.md)): o mapa está em [`heuristicas.md`](../heuristicas.md).
 
