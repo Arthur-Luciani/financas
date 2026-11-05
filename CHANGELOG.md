@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.16.0](https://github.com/Arthur-Luciani/financas/compare/v1.15.1...v1.16.0) (2026-11-05)
+
+
+### Features
+
+* Eventos de domínio: o CNPJ e os pedidos do email por evento, sem varredura ([#421](https://github.com/Arthur-Luciani/financas/issues/421)) ([#445](https://github.com/Arthur-Luciani/financas/issues/445)) ([68f46cc](https://github.com/Arthur-Luciani/financas/commit/68f46cc3d5089e8a2f5ff20370f4269a90aeeba0))
+
+
+### Bug Fixes
+
+* vigia acha o checklist sob ### Etapas ([#436](https://github.com/Arthur-Luciani/financas/issues/436)) ([8f50156](https://github.com/Arthur-Luciani/financas/commit/8f5015690de66239310aafcb9fbd07117fa38ebe))
+
 ## [1.15.1](https://github.com/Arthur-Luciani/financas/compare/v1.15.0...v1.15.1) (2026-11-03)
 
 
