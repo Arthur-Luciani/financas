@@ -10,8 +10,6 @@ import org.springframework.transaction.annotation.Transactional;
 import dev.financas.classification.domain.payee.PayeeDocumentAdded;
 import dev.financas.history.application.DomainEventPublisher;
 
-
-
 /**
  * A tarefa única {@code cnpj-pendentes} (ADR-0045, item 12): na primeira subida depois da atualização, publica
  * {@link PayeeDocumentAdded} para cada CNPJ completo de favorecido que ainda não tem resposta guardada, e grava a tarefa

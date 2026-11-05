@@ -1,6 +1,7 @@
 package dev.financas.classification.domain.payee;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
@@ -70,7 +71,7 @@ public record Payee(Long id, SortedSet<PayeeIdentifier> identifiers, String nick
 	}
 
 	/** Um favorecido novo com esses identificadores; cada CNPJ completo dispara {@link PayeeDocumentAdded}. */
-	public static Payee createFor(java.util.Collection<PayeeIdentifier> identifiers) {
+	public static Payee createFor(Collection<PayeeIdentifier> identifiers) {
 		SortedSet<PayeeIdentifier> all = new TreeSet<>(identifiers);
 		return new Payee(null, all, null, null, documentEvents(Set.of(), all, List.of()));
 	}

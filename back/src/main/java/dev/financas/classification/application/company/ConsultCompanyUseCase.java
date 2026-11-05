@@ -38,7 +38,7 @@ public class ConsultCompanyUseCase {
 	 * @throws CompanyRegistryUnavailable se a BrasilAPI não respondeu
 	 */
 	public void execute(String cnpj) {
-		if (entries.consulted().contains(cnpj) || !payees.existsWithIdentifier(PayeeIdentifier.document(cnpj))) {
+		if (entries.exists(cnpj) || !payees.existsWithIdentifier(PayeeIdentifier.document(cnpj))) {
 			return;
 		}
 		switch (registry.lookup(cnpj)) {
