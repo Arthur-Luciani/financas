@@ -128,6 +128,7 @@ class EventRetry {
 			}
 		}
 		resubmit(untouched);
+		repository.deleteCompletedPublicationsBefore(now.minus(KEEP_COMPLETED));
 		reschedule();
 	}
 
@@ -135,10 +136,17 @@ class EventRetry {
 	synchronized void fire() {
 		pending = null;
 		pendingAt = null;
-		Set<UUID> due = repository.due(clock.instant()).stream().map(RetryState::id).collect(Collectors.toSet());
-		resubmit(due);
-		repository.deleteCompletedPublicationsBefore(clock.instant().minus(KEEP_COMPLETED));
-		reschedule();
+		try {
+			Set<UUID> due = repository.due(clock.instant()).stream().map(RetryState::id).collect(Collectors.toSet());
+			resubmit(due);
+			repository.deleteCompletedPublicationsBefore(clock.instant().minus(KEEP_COMPLETED));
+		}
+		catch (RuntimeException e) {
+			log.warn("Falha ao reenviar as publicações vencidas: {}", e.toString(), e);
+		}
+		finally {
+			reschedule();
+		}
 	}
 
 	private void sourceIsBack(String listenerId) {
@@ -161,6 +169,9 @@ class EventRetry {
 		}
 		catch (RuntimeException e) {
 			log.warn("Não foi possível reenviar {} publicação(ões): {}", ids.size(), e.toString(), e);
+			// Sem hora marcada a publicação ficaria esquecida até a próxima subida: tenta de novo em 1 minuto.
+			Instant again = clock.instant().plus(waitFor(1));
+			ids.forEach(id -> repository.scheduleRetry(id, again));
 		}
 	}
 

@@ -90,15 +90,18 @@ class SqliteEventPublicationRepository implements EventPublicationRepository {
 			.param("id", identifier.toString())
 			.query(String.class)
 			.list();
-		jdbc.sql("""
+		lastFailureOnThisThread.remove();
+		int changed = jdbc.sql("""
 				UPDATE event_publication SET completion_date = :at, status = :status, next_retry_at = NULL, last_error = NULL
-				WHERE id = :id
+				WHERE id = :id AND completion_date IS NULL
 				""")
 			.param("at", text(completionDate))
 			.param("status", Status.COMPLETED.name())
 			.param("id", identifier.toString())
 			.update();
-		listener.forEach(onCompleted);
+		if (changed > 0) {
+			listener.forEach(onCompleted);
+		}
 	}
 
 	@Override
