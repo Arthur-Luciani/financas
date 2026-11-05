@@ -1,6 +1,10 @@
 package dev.financas.boot.infra.events;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.mockingDetails;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -19,6 +23,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 import tools.jackson.databind.JsonNode;
 
@@ -30,6 +35,7 @@ import dev.financas.classification.application.order.OrderSettings;
 import dev.financas.classification.infra.order.FakeMailbox;
 import dev.financas.classification.infra.order.FakeOllama;
 import dev.financas.classification.infra.order.PendingOrdersRepository;
+import dev.financas.ledger.application.transaction.TransactionRepository;
 
 /**
  * Os pedidos do email por evento (ADR-0045, #421 etapa 3): o gasto publica {@code ExpenseRecorded}, o "achou" publica
@@ -107,6 +113,10 @@ class OrderEventFlowTest extends FlowTest {
 
 	@Autowired
 	PendingOrdersRepository pendingOrders;
+
+	/** O repositório de verdade, espiado: nenhuma busca pode varrer o livro (ADR-0045). */
+	@MockitoSpyBean(name = "jdbcTransactionRepository")
+	TransactionRepository ledger;
 
 	@Autowired
 	EventRetry retry;
@@ -210,8 +220,12 @@ class OrderEventFlowTest extends FlowTest {
 		long first = expense("-11.11", "2026-09-01", "Loja Tres A");
 		long second = expense("-22.22", "2026-09-01", "Loja Tres B");
 		long third = expense("-33.33", "2026-09-01", "Loja Tres C");
+		// o lote que grava o gasto pode ler tudo (a classificação); a busca, que vem depois do commit, não
+		clearInvocations(ledger);
 
 		await(() -> searched(first) && searched(second) && searched(third));
+		assertThat(mockingDetails(ledger).isSpy()).isTrue();
+		verify(ledger, never()).findAll();
 		assertThat(mailbox.searches.get() - before).isEqualTo(3);
 		assertThat(events("ExpenseRecorded", first) + events("ExpenseRecorded", second) + events("ExpenseRecorded", third))
 			.isEqualTo(3);
