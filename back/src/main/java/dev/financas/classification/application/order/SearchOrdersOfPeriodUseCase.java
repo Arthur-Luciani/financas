@@ -29,19 +29,16 @@ public class SearchOrdersOfPeriodUseCase {
 		this.clock = clock;
 	}
 
-	/** Busca os gastos confirmados do período e devolve quantos viu. */
-	public int execute(LocalDate after, @Nullable LocalDate before) {
+	/** Busca o pedido dos gastos confirmados do período. */
+	public void execute(LocalDate after, @Nullable LocalDate before) {
 		LocalDate to = before == null ? LocalDate.now(clock) : before.minusDays(1);
 		if (to.isBefore(after)) {
-			return 0;
+			return;
 		}
-		int seen = 0;
 		for (Transaction transaction : transactions.findByPeriod(after, to, null)) {
 			if (transaction.id() != null && transaction.isConfirmedExpense()) {
 				search.execute(transaction.id(), false);
-				seen++;
 			}
 		}
-		return seen;
 	}
 }

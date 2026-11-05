@@ -42,8 +42,8 @@ public class EmailSettingsUseCase {
 	/**
 	 * Grava a configuração. Se o "desde" recuou, ou o email passou a estar configurado, a janela dispara
 	 * {@code EmailSinceMovedBack} e as saídas do período que ficou de fora são buscadas (ADR-0045). O arquivo é gravado
-	 * antes do commit: se o commit falhar depois, o "desde" muda sem evento, a tela mostra o erro e salvar de novo
-	 * publica.
+	 * antes do commit: se o commit falhar depois, o "desde" muda sem evento, a tela mostra o erro e o período só é
+	 * buscado se a pessoa recuar o "desde" de novo (salvar o mesmo valor não publica).
 	 */
 	@Transactional
 	public State save(Update update) {

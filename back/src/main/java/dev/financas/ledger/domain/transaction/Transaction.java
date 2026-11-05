@@ -25,11 +25,11 @@ import dev.financas.ledger.domain.account.SystemAccount;
  * Pendente é ter lançamento em "A classificar" (ADR-0014, item 4). As contrapartidas acompanham o
  * status dos fatos ({@link EntryStatus#ofCounters}).
  *
- * @param id     nulo enquanto não persistida
- * @param date   a data da operação (a da compra); cada lançamento tem a sua data na conta
  * Dispara {@link ExpenseRecorded} quando passa a ser gasto confirmado (ADR-0045); a lista de eventos não conta no
  * {@code equals}.
  *
+ * @param id     nulo enquanto não persistida
+ * @param date   a data da operação (a da compra); cada lançamento tem a sua data na conta
  * @param source quem classificou; nulo enquanto nunca foi classificada
  * @param events os eventos disparados desde que nasceu ou foi lida; vazia por padrão
  */
