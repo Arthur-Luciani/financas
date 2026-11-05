@@ -44,11 +44,11 @@ jobs:
         with:
           distribution: temurin
           java-version: 25
-          cache: maven
-      # com os testes: o CI do mesmo commit roda em paralelo e nada espera por ele
+          cache: ${{ runner.environment == 'github-hosted' && 'maven' || '' }}
+      # sem os testes (#446): o CI do mesmo commit roda todos, e no runner do PC os dois disputavam a vez
       - name: Montar o jar
         working-directory: back
-        run: mvn -B package
+        run: mvn -B package -DskipTests
       - name: Anexar à release
         env:
           GH_TOKEN: ${{ github.token }}

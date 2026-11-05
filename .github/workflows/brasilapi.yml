@@ -27,7 +27,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 25
-          cache: maven
+          cache: ${{ runner.environment == 'github-hosted' && 'maven' || '' }}
       - run: >-
           mvn -B test -Dskip.installnodenpm -Dskip.npm -Dteste.grupos.excluidos=nenhum -Dgroups=externo
           -Dtest=BrasilApiConexaoTest -Dsurefire.failIfNoSpecifiedTests=false

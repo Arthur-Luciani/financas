@@ -528,7 +528,7 @@ Cada execução gasta minutos (ou fila, no runner do PC), então o CI só roda o
 | PR comum | `build` (front + back, todos os testes), `docs`, `pr-title`; mais `windows` se mudou `deploy/`, `installer/`, `back/pom.xml` ou os workflows, `comprovar-pr` se mudou o script, a demonstração ou o `demo.ps1`, `e2e` se mudou `back/`, `front/` ou `tools/e2e/` (as jornadas do Playwright sobre a demonstração, com o jar do `build`; #174), e `nuvem` se mudou o `tools/nuvem/`, o `back/pom.xml`, um `package*.json` do front ou do `tools/` ou o `.claude/settings.json` |
 | PR do release-please (`release-please--*`) | nada: só muda versão e changelog, e o código já foi testado no PR dele |
 | Push para a `main` (merge) | `build` e `docs`; o `windows`, o `comprovar-pr`, o `e2e` e o `nuvem` já passaram no PR |
-| Release (workflow `Release`) | a cada push na `main` o `release-please`; ao criar a release, `package` (jar com testes) e `installer` (runtime, pacote, fumaça e `.exe`) |
+| Release (workflow `Release`) | a cada push na `main` o `release-please`; ao criar a release, `package` (o jar, sem os testes: o CI do mesmo commit os roda) e `installer` (runtime, pacote, fumaça e `.exe`) |
 | Segunda-feira e à mão (workflow `Mutação`) | o PIT nos pacotes `domain` (#175), com o relatório HTML no artefato `relatorio-pit`; não bloqueia PR nem tem meta de pontuação |
 | PR fechado (workflow `Anexos do PR`) | `limpar`, exceto nos PRs do Dependabot e do release-please |
 | Portão, comentário de parecer, merge numa entrega, plano na `main`, issue no milestone Piloto e de hora em hora (workflow `Piloto`) | o `tools/piloto.mjs`, no runner do GitHub (veja [O Piloto](#o-piloto)) |
@@ -552,6 +552,11 @@ Ficam em Settings → Secrets and variables → Actions → **Variables**. Ligar
 (PC desligado ou de viagem) é apagá-las: um job à espera de um runner que não está no ar fica na fila
 por até 24 horas, então cancele-o e rode de novo depois de apagar. Dá para ligar só uma, por exemplo só
 a do Windows, que é a que mais gasta.
+
+**Cache.** No runner do PC os workflows não usam o cache do GitHub (`cache: maven` do `setup-java` e o
+`actions/cache` do `frontend-tools`): o `~/.m2` e o `~/.npm` ficam de uma execução para a outra, e salvar
+o cache custava quase 2 minutos por PR que mexe no `pom.xml` ou num `package-lock.json` (#446). Nos
+runners do GitHub, sem as variáveis, o cache volta sozinho (`runner.environment == 'github-hosted'`).
 
 **Cuidados.** Todo push de qualquer branch roda no PC, com os direitos do usuário do runner (os PRs das
 sessões do Claude e do Dependabot também). Por isso o runner Windows roda como um usuário **sem
@@ -654,9 +659,11 @@ fica de fora e o resto é conferido. Rodar à mão:
 - **Segredos e variáveis de ambiente**: nenhum. A nuvem não tem os dados reais nem as credenciais do
   Pluggy, e os testes não chamam nada de fora.
 
-O job `nuvem` do CI roda o mesmo script numa máquina limpa e depois os testes, sempre que mudam o
-script, as versões que ele lê ou o hook (veja [O que o CI roda](#o-que-o-ci-roda)). Ele prova que o
-script funciona e segue o pom; a máquina do CI não é a da nuvem (sem o proxy e sem a lista de domínios).
+O job `nuvem` do CI roda o mesmo script numa pasta vazia e depois compila o back (`mvn test-compile`) e
+roda o ESLint do front com o que ele instalou, sempre que mudam o script, as versões que ele lê ou o hook
+(veja [O que o CI roda](#o-que-o-ci-roda)). Os testes ficam com o `build`, que os roda no mesmo commit
+(#446). Ele prova que o script funciona e segue o pom; a máquina do CI não é a da nuvem (sem o proxy e
+sem a lista de domínios).
 
 ## O Piloto
 

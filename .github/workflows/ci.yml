@@ -16,6 +16,9 @@ concurrency:
 # ["self-hosted","linux"]): com elas, os jobs rodam no PC; sem elas, nos runners do GitHub (#209,
 # docs/operacao.md, "O CI no PC"). O mesmo vale para os outros workflows.
 #
+# Cache (#446): só no runner do GitHub. No do PC o ~/.m2 e o ~/.npm ficam de uma execução para a outra, e
+# salvar o cache no GitHub custava quase 2 minutos por PR que mexe no pom.xml ou num package-lock.json.
+#
 # O que roda quando (#211, docs/operacao.md, "O que o CI roda"): no PR, tudo; o PR do release-please
 # (só versão e changelog, código já testado) não roda nada; no push para a main, só build e docs.
 
@@ -33,10 +36,11 @@ jobs:
         with:
           distribution: temurin
           java-version: 25
-          cache: maven
+          cache: ${{ runner.environment == 'github-hosted' && 'maven' || '' }}
       # O Node e o npm vêm do frontend-maven-plugin (back/target/frontend-tools); o cache evita
       # baixá-los e reinstalar o node_modules a cada execução.
       - uses: actions/cache@v6
+        if: ${{ runner.environment == 'github-hosted' }}
         with:
           path: |
             back/target/frontend-tools
@@ -127,8 +131,9 @@ jobs:
         with:
           distribution: temurin
           java-version: 25
-          cache: maven
+          cache: ${{ runner.environment == 'github-hosted' && 'maven' || '' }}
       - uses: actions/cache@v6
+        if: ${{ runner.environment == 'github-hosted' }}
         with:
           path: |
             back/target/frontend-tools
@@ -186,11 +191,12 @@ jobs:
         with:
           distribution: temurin
           java-version: 25
-          cache: maven
+          cache: ${{ runner.environment == 'github-hosted' && 'maven' || '' }}
       - uses: actions/setup-node@v7
         with:
           node-version: 22.23.4
       - uses: actions/cache@v6
+        if: ${{ runner.environment == 'github-hosted' }}
         with:
           path: back/target/frontend-tools
           key: front-${{ runner.os }}-${{ hashFiles('back/pom.xml', 'front/package-lock.json') }}
@@ -255,10 +261,11 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # O tools/nuvem/preparar.sh (#213) numa máquina limpa: instala o que o pom.xml pede e roda o que o
-  # CLAUDE.md pede antes do PR. A máquina não é a do Claude Code na nuvem (sem o proxy, sem o Chromium
-  # pré-instalado), mas prova que o script funciona e segue o pom. Só quando ele, as versões que ele lê,
-  # o hook que o chama ou este workflow mudaram.
+  # O tools/nuvem/preparar.sh (#213) numa pasta vazia: instala o que o pom.xml pede e confere as versões;
+  # depois o back e o front compilam com o que ele instalou. Os testes não: o build já os roda no mesmo
+  # commit (#446). A máquina não é a do Claude Code na nuvem (sem o proxy, sem o Chromium pré-instalado),
+  # mas prova que o script funciona e segue o pom. Só quando ele, as versões que ele lê, o hook que o
+  # chama ou este workflow mudaram.
   nuvem:
     needs: changes
     if: needs.changes.outputs.nuvem == 'true'
@@ -273,17 +280,14 @@ jobs:
           PREPARAR_DEPENDENCIAS_DO_SISTEMA: ${{ runner.environment == 'github-hosted' && '1' || '' }}
           GH_TOKEN: ${{ github.token }}
         run: bash tools/nuvem/preparar.sh
-      - name: Back
+      # o JDK instalado compila o back e os testes, com o Error Prone e o .mvn/jvm.config
+      - name: Back compila
         working-directory: back
-        run: mvn -B install -Dskip.installnodenpm -Dskip.npm
-      - name: Front
+        run: mvn -B test-compile -Dskip.installnodenpm -Dskip.npm
+      # o Node e as dependências do npm ci rodam o ESLint, que carrega o TypeScript e o plugin do Angular
+      - name: Front roda
         working-directory: front
-        run: |
-          npm run lint
-          npm run format:check
-          npm test
-      - run: node tools/verificar.mjs
-      - run: node --test tools/*.test.mjs
+        run: npm run lint
 
   pr-title:
     if: ${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'release-please--') }}
