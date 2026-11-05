@@ -18,8 +18,8 @@ cofre:
       enabled: true
       interval: PT1H
       initial-delay: PT10S
-  # Consulta de CNPJ do favorecido na BrasilAPI (ADR-0041), em segundo plano e por evento (ADR-0043): na subida e
-  # depois de cada lote que mudou um favorecido, sem relógio. Só o CNPJ sai da máquina.
+  # Consulta de CNPJ do favorecido na BrasilAPI (ADR-0041), em segundo plano e por evento de domínio (ADR-0045):
+  # o favorecido que ganha um CNPJ dispara a consulta, sem relógio. Só o CNPJ sai da máquina.
   cnpj:
     enabled: true
     base-url: https://brasilapi.com.br

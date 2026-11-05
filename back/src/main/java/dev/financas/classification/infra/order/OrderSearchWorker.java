@@ -30,8 +30,8 @@ import dev.financas.ledger.domain.transaction.Entry;
 import dev.financas.ledger.domain.transaction.Transaction;
 
 /**
- * A busca de pedidos do email em segundo plano, acordada por evento (ADR-0042 e ADR-0043, o mesmo mecanismo do
- * {@code CompanyWorker}): uma rodada na subida e uma depois de cada lote gravado que trouxe lançamento de fato novo
+ * A busca de pedidos do email em segundo plano, acordada por evento (ADR-0042 e ADR-0043, o mesmo mecanismo que o
+ * CNPJ tinha antes do ADR-0045): uma rodada na subida e uma depois de cada lote gravado que trouxe lançamento de fato novo
  * (o critério do {@code ClassifyOnBatchClose}). Uma thread só; os pedidos se juntam. Se a rodada parou no teto com
  * mais gastos pendentes, agenda outra; se a caixa falhou, não (o próximo evento retoma). Desligada por
  * {@code cofre.email.enabled=false} (os testes) e, sem o {@code email.properties}, a rodada não faz nada. Ao fim da

@@ -39,6 +39,15 @@ public class JdbcPayeeRepository implements PayeeRepository {
 	}
 
 	@Override
+	public boolean existsWithIdentifier(PayeeIdentifier identifier) {
+		return jdbc.sql("SELECT COUNT(*) FROM payee_identifier WHERE kind = :kind AND value = :value")
+			.param("kind", identifier.kind().name())
+			.param("value", identifier.value())
+			.query(Integer.class)
+			.single() > 0;
+	}
+
+	@Override
 	public Payee save(Payee payee) {
 		long id;
 		if (payee.id() != null && exists(payee.id())) {
