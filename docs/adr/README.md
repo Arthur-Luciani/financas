@@ -58,3 +58,4 @@ ADR novo: o próximo número, o cabeçalho com o status, e esta tabela atualizad
 | [0042](0042-pedidos-do-email.md) | Pedidos do email: a busca parte do gasto, tradutores por loja e layouts que se acumulam | Substituído em parte por ADR-0044 |
 | [0043](0043-trabalho-em-segundo-plano-por-evento.md) | Trabalho em segundo plano acordado por evento | Aceito |
 | [0044](0044-pedidos-pelo-modelo-local-e-configuracao-pela-tela.md) | Pedidos do email lidos por um modelo local, e a configuração de Pluggy, email e modelo pela tela Sistema | Aceito |
+| [0045](0045-eventos-de-dominio.md) | Eventos de domínio com dados, publicados pelo repositório e entregues depois do commit | Proposto |
