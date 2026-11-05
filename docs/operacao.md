@@ -258,6 +258,21 @@ A conexão de verdade tem um teste à parte (`BrasilApiConexaoTest`, `@Tag("exte
 workflow `brasilapi.yml`, à mão (`workflow_dispatch`) e nos PRs que mexem em `classification/infra/company`: a nuvem do
 Claude Code não alcança a API. Local: `mvn test -Dteste.grupos.excluidos=nenhum -Dgroups=externo -Dtest=BrasilApiConexaoTest`.
 
+## Em segundo plano
+
+A consulta do CNPJ e a busca do pedido rodam sozinhas, por evento (ADR-0045). Quando uma falha, o **Sistema** ganha a seção **Em segundo plano**
+(ela só aparece se há falha), com uma linha por publicação: o trabalho (Consulta de CNPJ, Busca do pedido, Nome do pedido), a que se refere (o
+CNPJ, ou a transação com data e valor), o erro e em que pé está:
+
+- **Esperando a fonte voltar** (BrasilAPI, Gmail ou Ollama fora): o Cofre tenta de novo sozinho (1 min, 5 min, 30 min, 2 h e depois a cada 12 h) e
+  não para. Nada a fazer além de religar a fonte; a linha some quando a tentativa dá certo.
+- **Falhou N vezes**: erro do próprio item, ainda com tentativas; o Cofre tenta de novo na hora marcada.
+- **Parou**: erro do próprio item na 5ª tentativa. Só volta pelo botão **Tentar de novo**, que zera a contagem e reenvia todas as paradas.
+  Use depois de corrigir a causa (a linha diz o erro). Se a causa não é sua, abra uma issue com o texto da linha.
+
+No drawer de uma transação, quando o email está configurado e a busca deu "não achado" ou "mais de um pedido serve", a linha **Pedido no email**
+tem o botão **Buscar de novo**: busca na hora e mostra o resultado, ou o motivo (Gmail ou Ollama fora). Com "achou" o botão não existe.
+
 ## Os pedidos do email
 
 O Cofre pode procurar no Gmail o email de compra de cada gasto, para saber o que foi comprado (ADR-0042, ADR-0044), e dá esse nome à transação

@@ -49,6 +49,15 @@ public class JdbcOrderSearchRepository implements OrderSearchRepository {
 	}
 
 	@Override
+	public Optional<Instant> searchedAt(long transactionId) {
+		return jdbc.sql("SELECT searched_at FROM order_search WHERE transaction_id = :tx")
+			.param("tx", transactionId)
+			.query(String.class)
+			.optional()
+			.map(Instant::parse);
+	}
+
+	@Override
 	public List<Stored> findFoundByMessageId(String messageId) {
 		return jdbc.sql("""
 				SELECT transaction_id, order_date, items, reader, message_id

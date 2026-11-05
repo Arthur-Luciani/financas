@@ -108,7 +108,7 @@ class EventRetry {
 		else {
 			next = clock.instant().plus(waitFor(itemFailures));
 		}
-		repository.recordFailure(id, describe(error), sourceFailures, itemFailures, next);
+		repository.recordFailure(id, describe(error), source, sourceFailures, itemFailures, next);
 		log.warn("Publicação {} ({}) falhou ({}): {}", id, state.listenerId(), source ? "fonte fora" : "erro do item",
 				error.toString());
 		reschedule();
@@ -147,6 +147,16 @@ class EventRetry {
 		finally {
 			reschedule();
 		}
+	}
+
+	/** O "tentar de novo" da tela: as paradas recomeçam do zero e são reenviadas na hora. Devolve quantas. */
+	synchronized int retryParked() {
+		Set<UUID> parked = repository.incomplete().stream().filter(EventRetry::isParked).map(RetryState::id)
+			.collect(Collectors.toSet());
+		parked.forEach(repository::resetFailures);
+		resubmit(parked);
+		reschedule();
+		return parked.size();
 	}
 
 	private void sourceIsBack(String listenerId) {

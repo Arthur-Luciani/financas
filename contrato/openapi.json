@@ -973,6 +973,33 @@
         }
       }
     },
+    "/api/orders/{transactionId}/search" : {
+      "post" : {
+        "tags" : [ "order-controller" ],
+        "operationId" : "search",
+        "parameters" : [ {
+          "name" : "transactionId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/dev.financas.classification.web.order.OrderController.OrderResultView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/orders/settings/test/{item}" : {
       "post" : {
         "tags" : [ "order-settings-controller" ],
@@ -1132,6 +1159,24 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/dev.financas.sources.web.connection.ConnectionSettingsController.SettingsTestView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/background/retry" : {
+      "post" : {
+        "tags" : [ "background-controller" ],
+        "operationId" : "retry",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/dev.financas.boot.web.background.BackgroundController.RetryView"
                 }
               }
             }
@@ -1533,7 +1578,7 @@
     "/api/transactions/search" : {
       "get" : {
         "tags" : [ "search-controller" ],
-        "operationId" : "search",
+        "operationId" : "search_1",
         "parameters" : [ {
           "name" : "from",
           "in" : "query",
@@ -1788,6 +1833,33 @@
         }
       }
     },
+    "/api/orders/{transactionId}" : {
+      "get" : {
+        "tags" : [ "order-controller" ],
+        "operationId" : "get_3",
+        "parameters" : [ {
+          "name" : "transactionId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/dev.financas.classification.web.order.OrderController.OrderResultView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/net-worth" : {
       "get" : {
         "tags" : [ "account-activity-controller" ],
@@ -1948,6 +2020,24 @@
                   "items" : {
                     "$ref" : "#/components/schemas/dev.financas.sources.web.record.SourceRecordController.SourceRecordView"
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/background" : {
+      "get" : {
+        "tags" : [ "background-controller" ],
+        "operationId" : "get_4",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/dev.financas.boot.web.background.BackgroundController.BackgroundView"
                 }
               }
             }
@@ -3668,6 +3758,34 @@
         },
         "required" : [ "batchId", "count" ]
       },
+      "dev.financas.classification.web.order.OrderController.OrderResultView" : {
+        "type" : "object",
+        "properties" : {
+          "status" : {
+            "type" : "string",
+            "enum" : [ "FOUND", "NOTHING", "AMBIGUOUS" ]
+          },
+          "name" : {
+            "oneOf" : [ {
+              "type" : "string"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "searchedAt" : {
+            "oneOf" : [ {
+              "type" : "string",
+              "format" : "date-time"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "configured" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "configured", "name", "searchedAt", "status" ]
+      },
       "dev.financas.classification.web.order.OrderSettingsController.SettingsTestView" : {
         "type" : "object",
         "properties" : {
@@ -3902,6 +4020,16 @@
           }
         },
         "required" : [ "message", "ok" ]
+      },
+      "dev.financas.boot.web.background.BackgroundController.RetryView" : {
+        "type" : "object",
+        "properties" : {
+          "resubmitted" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "resubmitted" ]
       },
       "dev.financas.ledger.web.account.AccountController.CreateRequest" : {
         "type" : "object",
@@ -5448,6 +5576,59 @@
           }
         },
         "required" : [ "connectionId", "externalId", "id", "kind", "payload", "providerId", "receivedAt" ]
+      },
+      "dev.financas.boot.web.background.BackgroundController.BackgroundView" : {
+        "type" : "object",
+        "properties" : {
+          "failures" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/dev.financas.boot.web.background.BackgroundController.FailureView"
+            }
+          }
+        },
+        "required" : [ "failures" ]
+      },
+      "dev.financas.boot.web.background.BackgroundController.FailureView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "work" : {
+            "type" : "string"
+          },
+          "subject" : {
+            "type" : "string"
+          },
+          "error" : {
+            "type" : "string"
+          },
+          "state" : {
+            "type" : "string",
+            "enum" : [ "PARKED", "WAITING_SOURCE", "RETRYING" ]
+          },
+          "source" : {
+            "oneOf" : [ {
+              "type" : "string"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "attempts" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "nextRetryAt" : {
+            "oneOf" : [ {
+              "type" : "string",
+              "format" : "date-time"
+            }, {
+              "type" : "null"
+            } ]
+          }
+        },
+        "required" : [ "attempts", "error", "id", "nextRetryAt", "source", "state", "subject", "work" ]
       },
       "dev.financas.ledger.application.balance.GetBalanceUseCase.AccountBalance" : {
         "type" : "object",

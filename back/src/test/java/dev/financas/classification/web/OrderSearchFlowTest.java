@@ -291,6 +291,7 @@ class OrderSearchFlowTest extends ClassificationFlowTest {
 
 	@Test
 	void theCoverageEndpointIsGone() {
-		assertThat(api().get("/api/orders/coverage").status()).isEqualTo(404);
+		// "coverage" agora cai no /api/orders/{transactionId} (ADR-0045), que recusa o que não é número
+		assertThat(api().get("/api/orders/coverage").status()).isEqualTo(400);
 	}
 }
