@@ -73,7 +73,9 @@ teste).
     (`markProcessing`, `markFailed`, `markResubmitted`, `findFailedPublications`, `findByStatus`, `countByStatus`,
     `findCompletedPublications`).
   - `EventExecutors`: um executor de uma thread por trabalho, com nome (`eventos-cnpj`, `eventos-pedidos`), daemon, e o
-    desligamento no `@PreDestroy`. Nesta etapa só o executor e o nome; os trabalhos o usam nas etapas 2 e 3.
+    desligamento no `@PreDestroy`, com `@EnableAsync` (o Cofre ainda não liga o `@Async`). Nesta etapa só o executor e o
+    nome; os trabalhos o usam nas etapas 2 e 3. As duas threads substituem as de hoje (`consulta-cnpj` e `busca-pedidos`,
+    que saem com os workers).
   - `EventRetry`: o despertador. Quando o listener falha, classifica a falha pela exceção: `SourceUnavailableException` (ou
     causa dela) é **fonte fora**, o resto é **erro do item**. Grava na publicação a contagem do tipo (`source_failures` ou
     `item_failures`), o `last_error` e o `next_retry_at` = agora + a espera da vez (1 min, 5 min, 30 min, 2 h e depois 12 h,
@@ -176,6 +178,9 @@ dois valores montados com as mesmas entradas são iguais, e com uma entrada dife
 - Com o app desligado a espera não corre, e a da vez recomeça na subida (decidido com o usuário): não precisa gravar nada no
   desligamento, e vale igual quando o app cai sem aviso. Por isso o `republish-outstanding-events-on-restart` fica desligado
   e a subida é do `EventRetry`.
+- Threads: uma por trabalho, como hoje, e nenhuma para o despertador, que agenda no agendador do Spring que o `@Scheduled`
+  já usa (o reenvio só põe a publicação na fila do executor do trabalho). O executor padrão de `@Async` do Spring não é
+  usado: listener sem executor nomeado é reprovado pelo ArchUnit (regra 4).
 - As regras do ArchUnit reconhecem o caso de uso e o repositório pelo nome (`*UseCase`, `*Repository`), que é a convenção do
   código de hoje.
 
