@@ -55,7 +55,7 @@ ADR novo: o próximo número, o cabeçalho com o status, e esta tabela atualizad
 | [0039](0039-favorecidos-que-pedem-regra.md) | Favorecidos que pedem uma regra | Substituído em parte por ADR-0040 |
 | [0040](0040-sugestao-de-regra-so-com-base.md) | Sugestão de regra só com base: 3 escolhas à mão unânimes, sem nome parecido | Aceito |
 | [0041](0041-consulta-de-cnpj.md) | Consulta de CNPJ do favorecido: nome, palpite pelo ramo e filiais | Substituído em parte por ADR-0043 |
-| [0042](0042-pedidos-do-email.md) | Pedidos do email: a busca parte do gasto, tradutores por loja e layouts que se acumulam | Substituído em parte por ADR-0044 |
-| [0043](0043-trabalho-em-segundo-plano-por-evento.md) | Trabalho em segundo plano acordado por evento | Aceito |
-| [0044](0044-pedidos-pelo-modelo-local-e-configuracao-pela-tela.md) | Pedidos do email lidos por um modelo local, e a configuração de Pluggy, email e modelo pela tela Sistema | Aceito |
-| [0045](0045-eventos-de-dominio.md) | Eventos de domínio com dados, publicados pelo repositório e entregues depois do commit | Proposto |
+| [0042](0042-pedidos-do-email.md) | Pedidos do email: a busca parte do gasto, tradutores por loja e layouts que se acumulam | Substituído em parte por ADR-0044 e ADR-0045 |
+| [0043](0043-trabalho-em-segundo-plano-por-evento.md) | Trabalho em segundo plano acordado por evento | Substituído por ADR-0045 |
+| [0044](0044-pedidos-pelo-modelo-local-e-configuracao-pela-tela.md) | Pedidos do email lidos por um modelo local, e a configuração de Pluggy, email e modelo pela tela Sistema | Substituído em parte por ADR-0045 |
+| [0045](0045-eventos-de-dominio.md) | Eventos de domínio com dados, publicados pelo repositório e entregues depois do commit | Aceito |

@@ -4,7 +4,7 @@ import java.util.List;
 
 /**
  * O modelo local que lê o email (port, ADR-0044): diz se o texto é um pedido e o que foi comprado. A implementação
- * fala com o Ollama na própria máquina; sem ele, a rodada para.
+ * fala com o Ollama na própria máquina; sem ele, a busca fica esperando.
  */
 public interface OrderModel {
 

@@ -28,6 +28,11 @@ public class JdbcCompanyEntryRepository implements CompanyEntryRepository {
 	}
 
 	@Override
+	public boolean exists(String cnpj) {
+		return jdbc.sql("SELECT COUNT(*) FROM company WHERE cnpj = :cnpj").param("cnpj", cnpj).query(Integer.class).single() > 0;
+	}
+
+	@Override
 	public List<CompanyEntry> findAll() {
 		return jdbc.sql("SELECT cnpj, found, trade_name, legal_name, cnae, consulted_at FROM company ORDER BY cnpj")
 			.query((rs, i) -> {

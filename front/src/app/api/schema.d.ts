@@ -420,6 +420,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orders/{transactionId}/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["search"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/orders/settings/test/{item}": {
         parameters: {
             query?: never;
@@ -510,6 +526,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["test_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/background/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["retry"];
         delete?: never;
         options?: never;
         head?: never;
@@ -667,7 +699,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["search"];
+        get: operations["search_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -788,6 +820,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orders/{transactionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_3"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/net-worth": {
         parameters: {
             query?: never;
@@ -876,6 +924,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["ofEntry"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/background": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_4"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1269,6 +1333,13 @@ export interface components {
             count: number;
             batchId: number | null;
         };
+        "dev.financas.classification.web.order.OrderController.OrderResultView": {
+            /** @enum {string} */
+            status: "FOUND" | "NOTHING" | "AMBIGUOUS";
+            name: string | null;
+            searchedAt: string | null;
+            configured: boolean;
+        };
         "dev.financas.classification.web.order.OrderSettingsController.SettingsTestView": {
             ok: boolean;
             message: string;
@@ -1335,6 +1406,10 @@ export interface components {
         "dev.financas.sources.web.connection.ConnectionSettingsController.SettingsTestView": {
             ok: boolean;
             message: string;
+        };
+        "dev.financas.boot.web.background.BackgroundController.RetryView": {
+            /** Format: int32 */
+            resubmitted: number;
         };
         "dev.financas.ledger.web.account.AccountController.CreateRequest": {
             name: string | null;
@@ -1738,6 +1813,21 @@ export interface components {
             /** Format: date-time */
             receivedAt: string;
             payload: Record<string, never>;
+        };
+        "dev.financas.boot.web.background.BackgroundController.BackgroundView": {
+            failures: components["schemas"]["dev.financas.boot.web.background.BackgroundController.FailureView"][];
+        };
+        "dev.financas.boot.web.background.BackgroundController.FailureView": {
+            id: string;
+            work: string;
+            subject: string;
+            error: string;
+            /** @enum {string} */
+            state: "PARKED" | "WAITING_SOURCE" | "RETRYING";
+            source: string | null;
+            /** Format: int32 */
+            attempts: number;
+            nextRetryAt: string | null;
         };
         "dev.financas.ledger.application.balance.GetBalanceUseCase.AccountBalance": {
             /** Format: int64 */
@@ -2590,6 +2680,28 @@ export interface operations {
             };
         };
     };
+    search: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                transactionId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["dev.financas.classification.web.order.OrderController.OrderResultView"];
+                };
+            };
+        };
+    };
     test: {
         parameters: {
             query?: never;
@@ -2738,6 +2850,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["dev.financas.sources.web.connection.ConnectionSettingsController.SettingsTestView"];
+                };
+            };
+        };
+    };
+    retry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["dev.financas.boot.web.background.BackgroundController.RetryView"];
                 };
             };
         };
@@ -3030,7 +3162,7 @@ export interface operations {
             };
         };
     };
-    search: {
+    search_1: {
         parameters: {
             query?: {
                 from?: string;
@@ -3209,6 +3341,28 @@ export interface operations {
             };
         };
     };
+    get_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                transactionId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["dev.financas.classification.web.order.OrderController.OrderResultView"];
+                };
+            };
+        };
+    };
     netWorth: {
         parameters: {
             query?: {
@@ -3335,6 +3489,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["dev.financas.sources.web.record.SourceRecordController.SourceRecordView"][];
+                };
+            };
+        };
+    };
+    get_4: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["dev.financas.boot.web.background.BackgroundController.BackgroundView"];
                 };
             };
         };

@@ -1,11 +1,12 @@
 ---
-status: aceito
+status: substituido-em-parte
+substituido-por: [45]
 ---
 
 # ADR-0044: Pedidos do email lidos por um modelo local, e a configuração de Pluggy, email e modelo pela tela Sistema
 
 ## Status
-Aceito (2026-11-02, etapa 1). Decidido com o usuário no preparar da [#422](https://github.com/Arthur-Luciani/financas/issues/422).
+Aceito (2026-11-02, etapa 1); o gatilho por evento da busca (o trabalhador acordado pelo lote gravado) agora é o [ADR-0045](0045-eventos-de-dominio.md), e o resto vale. Decidido com o usuário no preparar da [#422](https://github.com/Arthur-Luciani/financas/issues/422).
 Plano: [`pedidos-pelo-modelo.md`](../plan/pedidos-pelo-modelo.md). Aceito na etapa 1, que também marcou o
 [ADR-0042](0042-pedidos-do-email.md) como substituído em parte (os itens 4 e 7, a parte "nada de LLM" do item 4, a
 conferência pelo total do item 3 e as colunas de tradutor e layout do item 5). O "é pedido" do modelo e a conferência do

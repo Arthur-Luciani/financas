@@ -70,6 +70,7 @@ Dependências entre contextos: `ledger` não depende de ninguém; `classificatio
 ## Regras (não negociáveis)
 
 **Domínio**
+- Toda classe do domínio com estado implementa `equals` e `hashCode`. Eventos de domínio nascem na entidade e são publicados pelo repositório que grava, dentro da transação (ADR-0045).
 - `domain` é Java puro: sem Spring, JDBC, Jackson, sem `infra` nem `web`. Entidades imutáveis
   (mudanças devolvem nova instância), validações no construtor.
 - **Toda transação soma zero.** Nenhum caso de uso grava transação desequilibrada; o domínio

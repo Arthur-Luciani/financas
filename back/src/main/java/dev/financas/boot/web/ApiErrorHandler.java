@@ -16,6 +16,8 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
+import dev.financas.classification.application.order.NotAnExpenseException;
+import dev.financas.history.application.SourceUnavailableException;
 import dev.financas.history.application.UndoConflictException;
 import dev.financas.sources.application.sync.SourceException;
 import dev.financas.history.web.BatchView;
@@ -55,6 +57,19 @@ public class ApiErrorHandler {
 		return ResponseEntity.status(HttpStatus.CONFLICT)
 			.body(new UndoConflict(ErrorCode.UNDO_CONFLICT, e.getMessage(),
 					e.later().stream().map(BatchView::of).toList()));
+	}
+
+	/** A caixa do Gmail ou o modelo local está fora no "buscar de novo": 503, com o motivo. */
+	@ExceptionHandler(SourceUnavailableException.class)
+	ResponseEntity<ApiError> sourceUnavailable(SourceUnavailableException e) {
+		log.warn("Fonte fora: {}", e.getMessage());
+		return error(HttpStatus.SERVICE_UNAVAILABLE, ErrorCode.SOURCE, e.getMessage());
+	}
+
+	/** O pedido não cabe nesta transação (não é gasto): 422. */
+	@ExceptionHandler(NotAnExpenseException.class)
+	ResponseEntity<ApiError> notAnExpense(NotAnExpenseException e) {
+		return error(HttpStatus.UNPROCESSABLE_CONTENT, ErrorCode.INVALID, e.getMessage());
 	}
 
 	@ExceptionHandler(IllegalStateException.class)
@@ -112,7 +127,7 @@ public class ApiErrorHandler {
 		CONFLICT,
 		/** O lote não pode ser desfeito: algo dele mudou depois (409, com os lotes). */
 		UNDO_CONFLICT,
-		/** A fonte (o Pluggy) não respondeu ou recusou (502). */
+		/** A fonte (o Pluggy) não respondeu ou recusou (502), ou o Gmail/modelo estão fora (503). */
 		SOURCE,
 		/** Erro do servidor (500): o detalhe está no log. */
 		INTERNAL,
