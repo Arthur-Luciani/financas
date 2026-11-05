@@ -319,4 +319,15 @@ public final class Classifier {
 	private static boolean isIn(Transaction tx, Account account) {
 		return !tx.isPending() && tx.counters().size() == 1 && tx.counters().getFirst().account().id() == account.id();
 	}
+
+	@Override
+	public boolean equals(Object other) {
+		return other instanceof Classifier that && payees.equals(that.payees) && rules.equals(that.rules)
+				&& accounts.equals(that.accounts);
+	}
+
+	@Override
+	public int hashCode() {
+		return Objects.hash(payees, rules, accounts);
+	}
 }

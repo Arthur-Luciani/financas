@@ -9,6 +9,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -113,6 +114,19 @@ public final class CategoryGuesses {
 				ranked = rank();
 			}
 			return ranked;
+		}
+
+		@Override
+		public boolean equals(Object other) {
+			return other instanceof Group that && size == that.size && person == that.person
+					&& ownAccount == that.ownAccount && Objects.equals(name, that.name)
+					&& Objects.equals(activity, that.activity) && keys.equals(that.keys) && counts.equals(that.counts)
+					&& latest.equals(that.latest);
+		}
+
+		@Override
+		public int hashCode() {
+			return Objects.hash(keys, name, person, ownAccount, activity, counts, latest, size);
 		}
 
 		private List<Long> rank() {
@@ -290,5 +304,16 @@ public final class CategoryGuesses {
 			.map(entry -> new Guess(entry.getKey(), basis, entry.getValue().size(), total,
 					entry.getValue().stream().map(group -> group.name).sorted(String.CASE_INSENSITIVE_ORDER).limit(MAX_EXAMPLES).toList()))
 			.toList();
+	}
+
+	@Override
+	public boolean equals(Object other) {
+		return other instanceof CategoryGuesses that && classifier.equals(that.classifier) && groups.equals(that.groups)
+				&& classByCnpj.equals(that.classByCnpj);
+	}
+
+	@Override
+	public int hashCode() {
+		return Objects.hash(classifier, groups, classByCnpj);
 	}
 }

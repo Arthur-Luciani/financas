@@ -221,6 +221,8 @@ mais à mão e categorias diferentes, mesmo valor repetido ou trocas da categori
 do único grupo de escolhas à mão em que o valor cai, sem a própria transação; sem base, nada; o motivo também sai em `ruleHint` na lista de favorecidos, com a mesma proposta, calculada com a transação aberta mais recente do favorecido ou, sem aberta, a mais recente da janela). A sugestão em forma de regra não sai para quem segue uma regra (aceitar a editaria), e junções (valores opostos, datas próximas, contraparte que é você). "Não sugerir"
 fica guardado pela assinatura, fora do histórico.
 
+**Eventos de domínio** (ADR-0045, `history` e `boot/infra/events`). A mecânica que as consultas em segundo plano vão usar (os eventos de verdade chegam nas etapas seguintes da #421). `DomainEvent` é um record com os dados do que aconteceu; a entidade que levanta eventos implementa `Raises` e o repositório que grava os publica pelo `DomainEventPublisher` depois do `save`, sempre dentro da transação (sem transação, recusa). O registro de publicações do núcleo do Spring Modulith grava a publicação na mesma transação (tabela `event_publication`, `SqliteEventPublicationRepository`, porque o módulo JDBC do Modulith recusa SQLite) e entrega o evento depois do commit, num executor de uma thread por trabalho (`EventExecutors`). O `EventRetry` reenvia o que falhou: fonte fora (`SourceUnavailableException`) espera 1 min, 5 min, 30 min, 2 h e depois 12 h, sem nunca parar; erro do item para na 5ª falha. Com o app desligado a espera não corre: na subida ela recomeça. Toda classe do domínio com estado declara `equals` e `hashCode` (o ArchUnit confere).
+
 **Consulta de CNPJ** (ADR-0041, `classification/*/company`). Um trabalhador em segundo plano (`CompanyWorker`, acordado por evento, ADR-0043: na subida e depois de cada lote que mudou um favorecido; `ConsultCompaniesUseCase`)
 consulta na BrasilAPI o CNPJ completo (14 dígitos, sem máscara) de cada favorecido que ainda não tem resposta guardada, até 30
 por rodada, um de cada vez; CPF nunca. Guarda a empresa (`Company`: nome fantasia, razão social, CNAE principal de 7 dígitos;
@@ -370,6 +372,7 @@ automático antes de migrar um banco com dados). Dinheiro em `TEXT` decimal com 
 | V13 Pedidos do email | `order_search` (a transação, o resultado `FOUND`/`NOTHING`/`AMBIGUOUS` e, no achou, data, itens, leitor, `Message-ID`, instante da busca; a loja, o número, o total, a parcela e o tradutor da V13 saíram na V16): sem lote, some com a transação |
 | V15 Layout dos emails | `order_search.layout` e `order_email` (assinatura do layout; saíram na V16) |
 | V16 Pedidos pelo modelo | apaga os resultados `NOTHING` e `AMBIGUOUS` (o modelo busca de novo); `order_email` e as colunas de loja, número, total, parcela e layout saem; `translator` vira `reader` (#422, ADR-0044) |
+| V17 Eventos de domínio | `event_publication` (o registro de publicações do Spring Modulith: evento, listener, estado, tentativas, `last_error`, contagens de falha por tipo e `next_retry_at`) e `one_time_task` (tarefas únicas da atualização); sem lote (#421, ADR-0045) |
 
 ```mermaid
 erDiagram
