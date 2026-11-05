@@ -34,7 +34,7 @@ class HealthFlowTest extends FlowTest {
 			.body(new ParameterizedTypeReference<>() {
 			});
 
-		assertThat(health).containsEntry("status", "ok").containsEntry("db", "16");
+		assertThat(health).containsEntry("status", "ok").containsEntry("db", "17");
 		// do build do Maven; rodando da IDE sem o build-info, "dev"
 		BuildProperties properties = build.getIfAvailable();
 		assertThat(health).containsEntry("version", properties == null ? "dev" : properties.getVersion());
@@ -72,14 +72,14 @@ class HealthFlowTest extends FlowTest {
 		List<String> migrations = jdbc.queryForList("SELECT script FROM flyway_schema_history ORDER BY installed_rank",
 				String.class);
 
-		assertThat(tables).containsExactly("account", "aggregate_change", "balance_assertion", "change_batch", "company", "entry",
-				"flyway_schema_history", "join_suggestion_dismissed", "ledger_transaction", "order_search", "payee", "payee_identifier",
+		assertThat(tables).containsExactly("account", "aggregate_change", "balance_assertion", "change_batch", "company", "entry", "event_publication",
+				"flyway_schema_history", "join_suggestion_dismissed", "ledger_transaction", "one_time_task", "order_search", "payee", "payee_identifier",
 				"recurring_dismissed", "review_mark", "rule", "rule_suggestion_dismissed", "source_account", "source_connection", "source_record",
 				"transaction_resolution");
 		assertThat(migrations).containsExactly("V1__baseline.sql", "V2__livro.sql", "V3__historico.sql",
 				"V4__classificacao.sql", "V5__fontes.sql", "V6__leituras.sql", "V7__datas_do_cadastro.sql",
 				"V8__marca_de_revisao.sql", "V9__padrao_e_sou_eu_viram_regras.sql", "V10__favorecido_sem_padrao_e_sou_eu.sql",
-				"V11__marca_de_revisao_por_regra.sql", "V12__consulta_de_cnpj.sql", "V13__pedidos_do_email.sql", "V14__nome_do_pedido_aplicado.sql", "V15__layout_dos_emails.sql", "V16__pedidos_pelo_modelo.sql");
+				"V11__marca_de_revisao_por_regra.sql", "V12__consulta_de_cnpj.sql", "V13__pedidos_do_email.sql", "V14__nome_do_pedido_aplicado.sql", "V15__layout_dos_emails.sql", "V16__pedidos_pelo_modelo.sql", "V17__eventos_de_dominio.sql");
 		String file = jdbc.queryForObject("PRAGMA database_list", (rs, i) -> rs.getString("file"));
 		assertThat(file).isEqualTo(databaseFile().toString());
 	}

@@ -1,11 +1,12 @@
 ---
-status: aceito
+status: substituido
+substituido-por: [45]
 ---
 
 # ADR-0043: Trabalho em segundo plano acordado por evento
 
 ## Status
-Aceito (2026-11-01). Decidido com o usuário na ideia da [#406](https://github.com/Arthur-Luciani/financas/issues/406).
+Substituído pelo [ADR-0045](0045-eventos-de-dominio.md) (eventos de domínio com dados no lugar do aviso "lote gravado"). Foi aceito em 2026-11-01. Decidido com o usuário na ideia da [#406](https://github.com/Arthur-Luciani/financas/issues/406).
 Substitui o item 2 do [ADR-0041](0041-consulta-de-cnpj.md) (o agendador de hora em hora da consulta de CNPJ).
 
 ## Contexto

@@ -208,6 +208,10 @@ dois valores montados com as mesmas entradas são iguais, e com uma entrada dife
 - O app sobe com o banco de dev (`java -jar back/target/financas.jar`), a V17 aplicada, e o log não mostra erro do Modulith.
 
 ### Handoff
+**Feito:** o BOM e o núcleo do Spring Modulith 2.1.2 (resolvem com o Boot 4.1.2, sem o módulo JDBC); V17 (`event_publication`, `one_time_task`); `DomainEvent`, `Raises`, `DomainEventPublisher`, `SourceUnavailableException`; `SpringDomainEventPublisher`, `SqliteEventPublicationRepository`, `EventExecutors`, `EventRetry`; `equals`/`hashCode` em `ChartOfAccounts`, `MonthCoverage`, `CategoryGuesses`, `Classifier` e `Payees`; as sete regras do ArchUnit, cada uma com o caso que a viola (`archfixtures.eventos`, `ArchitectureEventsRulesTest`); ADR-0045 aceito, ADR-0043 substituído; `CLAUDE.md` e `docs/dominio.md`.
+**Decisões:** a regra 7 olha só as classes de primeiro nível (resposta do usuário na parada): builder e acumulador aninhados e mutáveis (`DemoLife$Generator`, `MigrationReport$Builder`, `Rule$Conditions$Builder`, `AccountActivity$Curve`, `MonthSummary$Groups`, `Trends$CategoryAcc`, `Trends$PayeeAcc`) não são valor do domínio. A falha do listener chega ao `EventRetry` pelo `AsyncUncaughtExceptionHandler`: o Modulith chama `markFailed(UUID)` sem a exceção, e a publicação é achada por uma `ThreadLocal` na mesma thread.
+**Pegadinhas:** na subida, a espera da vez usa o maior entre as contagens de fonte e de item (a tabela não guarda o tipo da última falha). O Error Prone reprova `hashCode()` ignorado e campo sem uso também nas fixtures de teste.
+**Pendências:** nenhuma nova.
 
 ## 2. O CNPJ por evento
 

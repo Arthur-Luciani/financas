@@ -262,13 +262,17 @@ class ArchitectureTest {
 	@ArchTest
 	static final ArchRule everyDomainClassDeclaresEqualsAndHashCode = classes().that()
 		.resideInAPackage("..domain..")
-		.and(describe("tem estado (não é record, enum, interface, anotação, exceção, anônima nem utilitária)",
+		.and(describe("tem estado (de primeiro nível, e não é record, enum, interface, anotação, exceção nem utilitária)",
 				ArchitectureTest::hasValueState))
 		.should(declareEqualsAndHashCode())
 		.allowEmptyShould(true)
 		.because("o valor do domínio compara por conteúdo (ADR-0045)");
 
 	static boolean hasValueState(JavaClass type) {
+		// Builder e acumulador aninhados (mutáveis, privados) não são valor do domínio: a regra cobre as classes de primeiro nível.
+		if (type.getEnclosingClass().isPresent()) {
+			return false;
+		}
 		if (type.isRecord() || type.isEnum() || type.isInterface() || type.isAnnotation() || type.isAnonymousClass()
 				|| type.isAssignableTo(Throwable.class)) {
 			return false;
