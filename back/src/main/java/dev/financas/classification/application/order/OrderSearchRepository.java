@@ -1,48 +1,30 @@
 package dev.financas.classification.application.order;
 
 import java.time.Instant;
-import java.util.Collection;
 import java.util.List;
-import java.util.Set;
+import java.util.Optional;
 
-import org.jspecify.annotations.Nullable;
-
+import dev.financas.classification.domain.order.OrderSearch;
 import dev.financas.classification.domain.order.ReadOrder;
-import dev.financas.classification.domain.order.SearchOutcome;
 
-/** O resultado da busca por transação (port). Fato externo: não passa por lote. */
+/**
+ * O resultado da busca por transação (port). Fato externo: não passa por lote. {@link #save} publica os eventos do
+ * resultado (ADR-0045), dentro da transação do caso de uso.
+ */
 public interface OrderSearchRepository {
 
-	/** As transações que já têm resultado guardado. */
-	Set<Long> searched();
+	/** O resultado guardado da transação, se ela já foi buscada. */
+	Optional<OrderSearch> findByTransactionId(long transactionId);
 
-	/** Os resultados "achou" guardados. */
-	List<Stored> found();
+	/** Os resultados "achou" guardados para esse email (o desempate entre transações que disputam o mesmo pedido). */
+	List<Stored> findFoundByMessageId(String messageId);
 
-	/** Os resultados "achou" cujo nome ainda não foi aplicado. */
-	List<Stored> unnamed();
+	/** Grava (ou troca) o resultado da transação e publica os eventos dele. */
+	void save(OrderSearch search, Instant at);
 
-	/** Marca o nome do pedido como aplicado nessas transações. */
-	void markNamed(Collection<Long> transactionIds, Instant at);
-
-	/** Todos os resultados guardados. */
-	List<Row> all();
-
-	/** Grava (ou troca) o resultado da transação. */
-	void save(long transactionId, SearchOutcome outcome, Instant at);
+	/** Marca o nome do pedido como aplicado nessa transação. */
+	void markNamed(long transactionId, Instant at);
 
 	record Stored(long transactionId, ReadOrder read) {
-	}
-
-	/**
-	 * Uma linha do resultado guardado.
-	 *
-	 * @param reader o leitor (o modelo), só no "achou"
-	 */
-	record Row(long transactionId, Kind kind, @Nullable String reader) {
-	}
-
-	enum Kind {
-		FOUND, NOTHING, AMBIGUOUS
 	}
 }

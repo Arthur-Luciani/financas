@@ -23,9 +23,9 @@ import dev.financas.classification.application.order.OllamaAddress;
 import dev.financas.classification.application.order.OrderSettings;
 
 /**
- * As configurações do email, lidas do {@code email.properties} ao lado do banco a cada rodada (como o
+ * As configurações do email, lidas do {@code email.properties} ao lado do banco a cada busca (como o
  * {@code pluggy.properties}; nunca no repositório): {@code usuario}, {@code senhaDeApp}, e, opcionais, {@code desde}
- * (a data ISO a partir da qual os gastos são buscados; sem ela, 90 dias antes do dia da rodada) e {@code ignorar}
+ * (a data ISO a partir da qual os gastos são buscados; sem ela, 90 dias antes do dia da busca) e {@code ignorar}
  * (remetentes separados por vírgula cujos emails nunca valem), {@code ollama} e {@code modelo} (o modelo local dos
  * pedidos; padrões no {@code cofre.yml}). Sem o arquivo, ou sem usuário e senha, a busca não roda.
  */

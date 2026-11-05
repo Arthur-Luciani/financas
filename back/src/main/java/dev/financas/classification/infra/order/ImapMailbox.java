@@ -29,7 +29,7 @@ import dev.financas.classification.application.order.SettingsCheck;
 
 /**
  * O Gmail por IMAP com senha de app (ADR-0042): abre "Todos os e-mails" (a pasta de atributo {@code \All}) só para
- * leitura e busca com {@code X-GM-RAW}. Uma conexão por busca; a rodada é curta e a conexão presa não vale o cuidado.
+ * leitura e busca com {@code X-GM-RAW}. Uma conexão por busca; a busca é curta e a conexão presa não vale o cuidado.
  * Só o IMAP do Google é chamado.
  */
 @Component

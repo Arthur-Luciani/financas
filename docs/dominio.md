@@ -231,21 +231,29 @@ como `registryName`, na revisão ("No CNPJ: …") e em O que o Cofre aprendeu; m
 como apelido para quem não tem apelido (`fromRegistry`, "(do CNPJ)" na prévia) quando ele difere do nome mostrado e cabe no limite
 do apelido; senão vale a regra das maiúsculas.
 
-**Busca de pedidos no email** (ADR-0042, `classification/*/order`). Com o `email.properties` configurado, um trabalhador em segundo plano
-(`OrderSearchWorker`, acordado por evento como o do CNPJ, ADR-0043: na subida e depois de cada lote gravado que trouxe lançamento de fato
-novo; `SearchOrdersUseCase`) pega os gastos (alguma parte `EXPENSE`, ou a saída ainda em "A classificar"; um só lançamento de fato, confirmado, em conta acompanhada) com data
-a partir do `desde` e sem resultado guardado, os mais recentes primeiro, até 50 por rodada. Para cada um procura no Gmail (IMAP,
-`X-GM-RAW`, o valor com vírgula numa janela de 5 dias antes a 1 depois da data do gasto), confere que o texto do email (o HTML convertido em texto por `MailText`) cita o valor
-do gasto (`AmountInText`) e só então o entrega ao modelo local (`OrderModel`, implementado por `OllamaOrderModel` no Ollama da própria
-máquina, ADR-0044), que devolve `é pedido` e os itens; sem Ollama a rodada para sem gravar nada e o próximo evento retoma. Casa por nome (`OrderMatching`):
-Pedidos com o mesmo nome (`Order.name()`) são "achou", com o email mais antigo; nenhum é "nada"; nomes diferentes são "ambíguo". O mesmo pedido disputado por duas transações fica com a de data mais
-perto, e à mesma distância as duas ficam ambíguas. O resultado vai para `order_search` (data, itens, leitor — o nome do modelo —
-e o `Message-ID`; nunca o corpo do email). A busca é fato externo: não passa por lote e não cria nem muda lançamento. Ao fim da rodada,
-`ApplyOrderNamesUseCase` dá o nome: o que foi comprado (`Order.name()`: o primeiro item, ou "{primeiro} e mais {n}", cortado em 60 sem
-partir o sufixo) vira o `title` da transação num lote só por rodada, `ORDERS` ("Pedidos do email"), que se desfaz pelo Histórico. O `title`
-só é gravado pela pessoa (o nome de regra e o do CNPJ são derivados na leitura), então a transação com `title` fica como está e o nome do
-pedido vale sobre o da regra. Cada resultado é aplicado uma vez (`order_search.named_at`, V14): depois de desfeito, o nome não volta. Categoria
-e anotação não são tocadas. Cada rodada deixa uma linha no log (gastos buscados e achados).
+**Busca de pedidos no email** (ADR-0042, ADR-0044, ADR-0045, `classification/*/order`). Com o `email.properties` configurado, a busca é por
+evento, sem rodada, teto nem leitura de todas as transações. A `Transaction` levanta `ExpenseRecorded(transactionId, date, amount)` quando
+passa de "não é gasto" a "é gasto confirmado" (`isConfirmedExpense()`: alguma parte `EXPENSE`, ou a saída ainda em "A classificar"; um só
+lançamento de fato, confirmado, em conta acompanhada) — ao chegar assim, ao ser reclassificada ou ao ser confirmada pela fonte; o gasto
+reclassificado de uma categoria para outra não levanta de novo. O `RecordingTransactionRepository` o publica depois do `save` e, depois do
+commit, o `SearchOrderOnExpenseRecorded` (executor `eventos-pedidos`) chama o `SearchOrderUseCase`, que relê a transação e, se ela é gasto
+com data a partir do `desde` e sem resultado guardado, procura no Gmail (IMAP, `X-GM-RAW`, o valor com vírgula numa janela de 5 dias antes a 1
+depois da data do gasto), confere que o texto do email (o HTML convertido em texto por `MailText`) cita o valor do gasto (`AmountInText`) e só
+então o entrega ao modelo local (`OrderModel`, implementado por `OllamaOrderModel` no Ollama da própria máquina, ADR-0044), que devolve `é
+pedido` e os itens. Gmail ou Ollama fora lançam `OrderSourceUnavailable` (fonte fora): nada é guardado e a publicação espera, sem nunca
+parar, até a fonte voltar. Casa por nome (`OrderMatching`): pedidos com o mesmo nome (`Order.name()`) são "achou", com o email mais antigo; nenhum
+é "nada"; nomes diferentes são "ambíguo". O mesmo pedido disputado por duas transações fica com a de data mais perto, e à mesma distância as
+duas ficam ambíguas (o desempate lê só os "achou" daquele `Message-ID`). O resultado é o `OrderSearch` (`order_search`: data, itens, leitor — o
+nome do modelo — e o `Message-ID`; nunca o corpo do email), e passar a "achou" levanta `OrderFound`. A busca é fato externo: não passa por lote
+e não cria nem muda lançamento. O `ApplyOrderNameOnOrderFound` chama o `ApplyOrderNameUseCase`, que dá o nome: o que foi comprado
+(`Order.name()`: o primeiro item, ou "{primeiro} e mais {n}", cortado em 60 sem partir o sufixo) vira o `title` da transação num lote
+`ORDERS` ("Pedidos do email"), que se desfaz pelo Histórico. O `title` só é gravado pela pessoa (o nome de regra e o do CNPJ são derivados na
+leitura), então a transação com `title` fica como está e o nome do pedido vale sobre o da regra. Cada resultado é aplicado uma vez
+(`order_search.named_at`, V14): depois de desfeito, o nome não volta. Categoria e anotação não são tocadas. O "desde" é o `SearchWindow`: ao
+recuar, ou ao configurar o email pela primeira vez pela tela Sistema, levanta `EmailSinceMovedBack(before, after)` (o `SearchWindowRepository`
+o publica), e o `SearchOrdersOnSinceMovedBack` busca as saídas do período que ficou de fora (editar o `email.properties` à mão não publica). Na
+primeira subida depois da atualização, a tarefa única `pedidos-pendentes` publica `ExpenseRecorded` para os gastos nunca buscados. Cada busca
+deixa uma linha no log.
 
 **Configuração pela API** (ADR-0044). O que a tela Sistema precisa para configurar as três integrações, sem passar pelo domínio nem pelo
 histórico (é configuração, não decisão sobre o dinheiro): `GET` e `PUT /api/connections/settings` e `POST /api/connections/settings/test`

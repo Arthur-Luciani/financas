@@ -16,9 +16,9 @@ import org.springframework.context.annotation.Primary;
 
 import tools.jackson.databind.JsonNode;
 
-import dev.financas.classification.application.order.ApplyOrderNamesUseCase;
+import dev.financas.classification.application.order.ApplyOrderNameUseCase;
 import dev.financas.classification.application.order.OrderSettings;
-import dev.financas.classification.application.order.SearchOrdersUseCase;
+import dev.financas.classification.application.order.SearchOrderUseCase;
 import dev.financas.classification.infra.order.FakeMailbox;
 import dev.financas.classification.infra.order.FakeOllama;
 
@@ -49,7 +49,7 @@ class OrderNamesFlowTest extends ClassificationFlowTest {
 	}
 
 	@Autowired
-	SearchOrdersUseCase search;
+	SearchOrderUseCase search;
 
 	@Autowired
 	FakeMailbox mailbox;
@@ -63,7 +63,7 @@ class OrderNamesFlowTest extends ClassificationFlowTest {
 	}
 
 	@Autowired
-	ApplyOrderNamesUseCase names;
+	ApplyOrderNameUseCase names;
 
 	private long expense(long checking, long category, String amount, String date, String payee) {
 		long id = pix(checking, amount, date, payee).get("id").asLong();
@@ -89,8 +89,8 @@ class OrderNamesFlowTest extends ClassificationFlowTest {
 		String before = name(id);
 		long category = counterAccount(transaction(id));
 
-		search.round();
-		assertThat(names.execute()).isEqualTo(1);
+		search.execute(id, false);
+		assertThat(names.execute(id)).isTrue();
 
 		assertThat(name(id)).isEqualTo("Fone de ouvido com fio");
 		assertThat(counterAccount(transaction(id))).isEqualTo(category);
@@ -98,11 +98,11 @@ class OrderNamesFlowTest extends ClassificationFlowTest {
 		JsonNode batch = lastBatch();
 		assertThat(batch.get("cause").asString()).isEqualTo("ORDERS");
 
-		assertThat(names.execute()).isZero();
+		assertThat(names.execute(id)).isFalse();
 
 		api().post(Map.of(), "/api/history/{id}/undo", batch.get("id").asLong()).ok();
 		assertThat(name(id)).isEqualTo(before);
-		assertThat(names.execute()).isZero();
+		assertThat(names.execute(id)).isFalse();
 		assertThat(name(id)).isEqualTo(before);
 	}
 
@@ -114,8 +114,8 @@ class OrderNamesFlowTest extends ClassificationFlowTest {
 				"Festival Exemplo 2026", "Inteira - Lote 2");
 		assertThat(pending(transaction(id))).isTrue();
 
-		search.round();
-		assertThat(names.execute()).isEqualTo(1);
+		search.execute(id, false);
+		assertThat(names.execute(id)).isTrue();
 
 		assertThat(name(id)).isEqualTo("Festival Exemplo 2026 e mais 1");
 		assertThat(pending(transaction(id))).isTrue();
@@ -133,12 +133,13 @@ class OrderNamesFlowTest extends ClassificationFlowTest {
 		long nothing = expense(checking, shopping, "-17.00", "2026-10-13", "Padaria");
 		String nothingBefore = name(nothing);
 
-		search.round();
-		names.execute();
+		search.execute(given, false);
+		search.execute(nothing, false);
+		assertThat(names.execute(given)).isFalse();
+		assertThat(names.execute(nothing)).isFalse();
 
 		assertThat(name(given)).isEqualTo("Minha cadeira");
 		assertThat(name(nothing)).isEqualTo(nothingBefore);
-		assertThat(names.execute()).isZero();
 	}
 
 	@Test
@@ -151,8 +152,10 @@ class OrderNamesFlowTest extends ClassificationFlowTest {
 		String firstBefore = name(first);
 		String secondBefore = name(second);
 
-		search.round();
-		names.execute();
+		search.execute(first, false);
+		search.execute(second, false);
+		names.execute(first);
+		names.execute(second);
 
 		assertThat(name(first)).isEqualTo(firstBefore);
 		assertThat(name(second)).isEqualTo(secondBefore);

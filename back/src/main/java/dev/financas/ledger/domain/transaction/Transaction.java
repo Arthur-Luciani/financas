@@ -11,6 +11,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 
+import dev.financas.history.domain.DomainEvent;
+import dev.financas.history.domain.Raises;
 import dev.financas.ledger.domain.Money;
 import dev.financas.ledger.domain.account.Account;
 import dev.financas.ledger.domain.account.SystemAccount;
@@ -25,14 +27,19 @@ import dev.financas.ledger.domain.account.SystemAccount;
  *
  * @param id     nulo enquanto não persistida
  * @param date   a data da operação (a da compra); cada lançamento tem a sua data na conta
+ * Dispara {@link ExpenseRecorded} quando passa a ser gasto confirmado (ADR-0045); a lista de eventos não conta no
+ * {@code equals}.
+ *
  * @param source quem classificou; nulo enquanto nunca foi classificada
+ * @param events os eventos disparados desde que nasceu ou foi lida; vazia por padrão
  */
 public record Transaction(Long id, LocalDate date, List<Entry> entries, String title, String note,
-		boolean extraordinary, ClassificationSource source) {
+		boolean extraordinary, ClassificationSource source, List<DomainEvent> events) implements Raises {
 
 	public static final int MAX_TITLE_LENGTH = 60;
 
 	public Transaction {
+		events = events == null ? List.of() : List.copyOf(events);
 		Objects.requireNonNull(date, "date must not be null");
 		entries = List.copyOf(entries);
 		if (entries.size() < 2) {
@@ -62,6 +69,25 @@ public record Transaction(Long id, LocalDate date, List<Entry> entries, String t
 		note = clean(note);
 	}
 
+	/** Sem eventos. */
+	public Transaction(Long id, LocalDate date, List<Entry> entries, String title, String note,
+			boolean extraordinary, ClassificationSource source) {
+		this(id, date, entries, title, note, extraordinary, source, List.of());
+	}
+
+	/** O que a transação é, sem os eventos: eles são o que aconteceu com ela, não o que ela é. */
+	@Override
+	public boolean equals(Object other) {
+		return other instanceof Transaction that && Objects.equals(id, that.id) && date.equals(that.date)
+				&& entries.equals(that.entries) && Objects.equals(title, that.title) && Objects.equals(note, that.note)
+				&& extraordinary == that.extraordinary && source == that.source;
+	}
+
+	@Override
+	public int hashCode() {
+		return Objects.hash(id, date, entries, title, note, extraordinary, source);
+	}
+
 	/** Transação nova: o lançamento de fato contra "A classificar", sem decisões. */
 	public static Transaction pending(LocalDate date, Entry fact, Account suspense) {
 		requireSuspense(suspense);
@@ -70,7 +96,8 @@ public record Transaction(Long id, LocalDate date, List<Entry> entries, String t
 		}
 		Entry counter = Entry.counter(suspense.ref(), fact.amount().negate(), date,
 				EntryStatus.ofCounters(List.of(fact.status())));
-		return new Transaction(null, date, List.of(fact, counter), null, null, false, null);
+		Transaction created = new Transaction(null, date, List.of(fact, counter), null, null, false, null);
+		return created.isConfirmedExpense() ? created.withEvent(created.expenseRecorded()) : created;
 	}
 
 	public List<Entry> facts() {
@@ -102,19 +129,19 @@ public record Transaction(Long id, LocalDate date, List<Entry> entries, String t
 	}
 
 	public Transaction withId(Long newId) {
-		return new Transaction(newId, date, entries, title, note, extraordinary, source);
+		return new Transaction(newId, date, entries, title, note, extraordinary, source, events);
 	}
 
 	public Transaction withTitle(String newTitle) {
-		return new Transaction(id, date, entries, newTitle, note, extraordinary, source);
+		return new Transaction(id, date, entries, newTitle, note, extraordinary, source, events);
 	}
 
 	public Transaction withNote(String newNote) {
-		return new Transaction(id, date, entries, title, newNote, extraordinary, source);
+		return new Transaction(id, date, entries, title, newNote, extraordinary, source, events);
 	}
 
 	public Transaction withExtraordinary(boolean newExtraordinary) {
-		return new Transaction(id, date, entries, title, note, newExtraordinary, source);
+		return new Transaction(id, date, entries, title, note, newExtraordinary, source, events);
 	}
 
 	/**
@@ -192,7 +219,7 @@ public record Transaction(Long id, LocalDate date, List<Entry> entries, String t
 			throw new IllegalStateException("Os lançamentos de fato se anulam: não há o que classificar");
 		}
 		Entry counter = Entry.counter(suspense.ref(), factsTotal().negate(), date, counterStatusOf(entries));
-		return new Transaction(id, date, concat(facts(), List.of(counter)), title, note, false, null);
+		return raising(new Transaction(id, date, concat(facts(), List.of(counter)), title, note, false, null, events));
 	}
 
 	/**
@@ -232,8 +259,8 @@ public record Transaction(Long id, LocalDate date, List<Entry> entries, String t
 			throw new IllegalArgumentException("As transações não se anulam: juntas somam " + sum.toPlainString());
 		}
 		LocalDate joinedDate = date.isAfter(other.date) ? other.date : date;
-		return new Transaction(id, joinedDate, withCounterStatus(kept), title != null ? title : other.title,
-				note != null ? note : other.note, extraordinary || other.extraordinary, newSource);
+		return raising(new Transaction(id, joinedDate, withCounterStatus(kept), title != null ? title : other.title,
+				note != null ? note : other.note, extraordinary || other.extraordinary, newSource, events));
 	}
 
 	/**
@@ -292,7 +319,8 @@ public record Transaction(Long id, LocalDate date, List<Entry> entries, String t
 				}
 			}
 		}
-		return new Transaction(id, date, withCounterStatus(concat(facts, counters)), title, note, extraordinary, source);
+		return raising(new Transaction(id, date, withCounterStatus(concat(facts, counters)), title, note, extraordinary, source,
+				events));
 	}
 
 	/**
@@ -349,12 +377,48 @@ public record Transaction(Long id, LocalDate date, List<Entry> entries, String t
 		return result;
 	}
 
+	/**
+	 * É gasto com o fato confirmado (ADR-0045): alguma parte é {@link Nature#EXPENSE}, ou a contrapartida em "A classificar"
+	 * cresce no positivo como a despesa (a saída que nenhuma regra classificou), e há um só fato não removido, confirmado.
+	 * A entrada pendente (receita, estorno) não conta.
+	 */
+	public boolean isConfirmedExpense() {
+		List<Entry> live = facts().stream().filter(fact -> fact.status() != EntryStatus.REMOVED).toList();
+		if (live.size() != 1 || live.getFirst().status() != EntryStatus.POSTED) {
+			return false;
+		}
+		return natures().stream().anyMatch(part -> part.nature() == Nature.EXPENSE) || counters().stream()
+			.anyMatch(counter -> counter.status() != EntryStatus.REMOVED && isSuspense(counter)
+					&& counter.amount().signum() > 0);
+	}
+
+	/** O valor do fato único de {@link #isConfirmedExpense()}, positivo. */
+	public BigDecimal expenseAmount() {
+		return facts().stream().filter(fact -> fact.status() != EntryStatus.REMOVED).findFirst().orElseThrow()
+			.amount().abs();
+	}
+
+	private ExpenseRecorded expenseRecorded() {
+		return new ExpenseRecorded(id, date, expenseAmount());
+	}
+
+	private Transaction withEvent(DomainEvent event) {
+		List<DomainEvent> all = new ArrayList<>(events);
+		all.add(event);
+		return new Transaction(id, date, entries, title, note, extraordinary, source, all);
+	}
+
+	/** {@code next} é o que esta transação virou; se ela passou de "não é gasto" a "é gasto", leva o evento. */
+	private Transaction raising(Transaction next) {
+		return !isConfirmedExpense() && next.isConfirmedExpense() ? next.withEvent(next.expenseRecorded()) : next;
+	}
+
 	private boolean classifiedByTheApp() {
 		return source == ClassificationSource.RULE || source == ClassificationSource.AUTO;
 	}
 
 	private Transaction withCounters(List<Entry> counters, ClassificationSource newSource) {
-		return new Transaction(id, date, concat(facts(), counters), title, note, extraordinary, newSource);
+		return raising(new Transaction(id, date, concat(facts(), counters), title, note, extraordinary, newSource, events));
 	}
 
 	private void requireClassifiable(ClassificationSource newSource) {

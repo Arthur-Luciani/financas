@@ -10,7 +10,7 @@ import dev.financas.classification.domain.company.Company;
 /**
  * Traduz a resposta da BrasilAPI ({@code /api/cnpj/v1/{cnpj}}) no que o Cofre usa: {@code razao_social},
  * {@code nome_fantasia} e {@code cnae_fiscal}. 404 é "não existe"; 429, 5xx, JSON ilegível ou sem razão social é
- * "indisponível" (a rodada seguinte tenta de novo).
+ * "indisponível" (a publicação é reenviada).
  */
 final class BrasilApiTranslator {
 

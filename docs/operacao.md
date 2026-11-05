@@ -300,14 +300,19 @@ ollama=http://localhost:11434
 modelo=hf.co/prithivMLmods/NuExtract3-GGUF:Q4_K_M
 ```
 
-`desde` é a data (aaaa-mm-dd) a partir da qual os gastos são buscados (sem ela, 90 dias antes do dia da rodada); `ignorar` lista
+`desde` é a data (aaaa-mm-dd) a partir da qual os gastos são buscados (sem ela, 90 dias antes do dia da busca); `ignorar` lista
 remetentes, ou pedaços do endereço, cujos emails nunca valem (o aviso do próprio banco, por exemplo); `ollama` e `modelo` trocam o endereço
-(só a própria máquina: um endereço de outra máquina é descartado, com aviso só no log, e vale o padrão) e o modelo padrão. O arquivo é relido a cada rodada: não precisa reiniciar. Sem `usuario` e `senhaDeApp`, nada roda e
+(só a própria máquina: um endereço de outra máquina é descartado, com aviso só no log, e vale o padrão) e o modelo padrão. O arquivo é relido a cada busca: não precisa reiniciar. Sem `usuario` e `senhaDeApp`, nada roda e
 nada sai da máquina. **Revogar:** apague a senha de app na conta do Google (ou o `email.properties`).
 
-A busca é por evento, como a do CNPJ (ADR-0043): uma rodada na subida e outra depois de cada lote gravado que trouxe lançamento novo, até
-50 gastos por rodada. Se o Gmail ou o Ollama não respondem, a rodada para sem gravar o que faltou, e o próximo evento retoma.
-Propriedades (`cofre.email.*`): `enabled` (desliga o trabalhador), `credentials-file`, `ollama-default` e `model-default` (os padrões do Ollama e do modelo). A cobertura sai no log (uma linha por rodada). A
+A busca é por evento (ADR-0045), como a do CNPJ: o gasto que chega, é reclassificado ou é confirmado pela fonte dispara a busca do pedido dele
+depois do commit; o pedido achado dispara o nome; o "desde" que recua pela tela Sistema (ou o email configurado pela primeira vez) dispara a
+busca das saídas do período que ficou de fora. Não há rodada nem teto. Se o Gmail ou o Ollama não respondem, a busca daquele gasto fica
+esperando (a publicação com falha, com o motivo em `event_publication.last_error`) e é reenviada com espera de 1 min, 5 min, 30 min, 2 h e depois a
+cada 12 h, sem nunca parar, até a fonte voltar; quando uma busca dá certo, as que esperavam a fonte são reenviadas na hora. Com o app
+desligado a espera não corre: na subida ela recomeça. Na primeira subida depois da atualização, a tarefa única `pedidos-pendentes` publica a busca
+dos gastos que nunca foram buscados.
+Propriedades (`cofre.email.*`): `enabled` (desliga os listeners dos pedidos), `credentials-file`, `ollama-default` e `model-default` (os padrões do Ollama e do modelo). Cada busca deixa uma linha no log. A
 demonstração não fala com o Gmail nem com o Ollama.
 
 A pasta `amostras-email` (os esqueletos dos layouts, do tempo dos tradutores por loja) não é mais usada: se existir ao lado do banco, pode
