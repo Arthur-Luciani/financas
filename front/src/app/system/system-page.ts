@@ -6,6 +6,7 @@ import { ConnectionsSection } from '../connection/connections-section';
 import { HistorySection } from '../history/history-section';
 import { PageHeader } from '../shared/ui/page-header';
 import { AboutSection } from './about-section';
+import { BackgroundSection } from './background-section';
 import { PhoneSection } from './phone-section';
 import { SettingsSection } from './settings-section';
 
@@ -27,7 +28,7 @@ export type SystemSection = (typeof SYSTEM_SECTIONS)[number]['id'];
  */
 @Component({
   selector: 'app-system-page',
-  imports: [RouterLink, PageHeader, ConnectionsSection, SettingsSection, PhoneSection, AboutSection, HistorySection],
+  imports: [RouterLink, PageHeader, ConnectionsSection, SettingsSection, PhoneSection, AboutSection, HistorySection, BackgroundSection],
   templateUrl: './system-page.html',
   styleUrl: './system-page.css',
 })

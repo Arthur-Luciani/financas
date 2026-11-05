@@ -103,7 +103,7 @@ class SqliteEventPublicationRepositoryTest {
 		UUID id = create(new Fato("a", 1)).getIdentifier();
 
 		repository.markFailed(id);
-		repository.recordFailure(id, "deu errado", 0, 1, AT.plusSeconds(60));
+		repository.recordFailure(id, "deu errado", false, 0, 1, AT.plusSeconds(60));
 
 		assertThat(repository.findFailedPublications(FailedCriteria.ALL.withPublicationsPublishedBefore(AT.plusSeconds(1))))
 			.singleElement()

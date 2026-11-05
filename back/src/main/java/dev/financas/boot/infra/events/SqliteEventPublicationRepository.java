@@ -268,20 +268,44 @@ class SqliteEventPublicationRepository implements EventPublicationRepository {
 			.map(Instant::parse);
 	}
 
-	void recordFailure(UUID id, String error, int sourceFailures, int itemFailures, Instant nextRetryAt) {
+	void recordFailure(UUID id, String error, boolean source, int sourceFailures, int itemFailures, Instant nextRetryAt) {
 		jdbc.sql("""
 				UPDATE event_publication
-				SET status = :status, last_error = :error, source_failures = :source, item_failures = :item,
-				    next_retry_at = :next
+				SET status = :status, last_error = :error, last_failure = :kind, source_failures = :source,
+				    item_failures = :item, next_retry_at = :next
 				WHERE id = :id AND completion_date IS NULL
 				""")
 			.param("status", Status.FAILED.name())
+			.param("kind", source ? "SOURCE" : "ITEM")
 			.param("error", error)
 			.param("source", sourceFailures)
 			.param("item", itemFailures)
 			.param("next", nextRetryAt == null ? null : text(nextRetryAt))
 			.param("id", id.toString())
 			.update();
+	}
+
+	/** As publicações que falharam e ainda não concluíram, para a tela "Em segundo plano". */
+	record FailedRow(UUID id, String listenerId, Object event, String error, boolean source, int sourceFailures,
+			int itemFailures, Instant nextRetryAt) {
+	}
+
+	List<FailedRow> failed() {
+		return jdbc.sql("SELECT " + COLUMNS + ", last_error, last_failure, source_failures, item_failures, next_retry_at "
+				+ "FROM event_publication WHERE completion_date IS NULL AND (source_failures > 0 OR item_failures > 0) "
+				+ "ORDER BY publication_date").query((rs, row) -> {
+			TargetEventPublication publication = publication(rs, row);
+			String next = rs.getString("next_retry_at");
+			return new FailedRow(publication.getIdentifier(), rs.getString("listener_id"), publication.getEvent(),
+					String.valueOf(rs.getString("last_error")), "SOURCE".equals(rs.getString("last_failure")),
+					rs.getInt("source_failures"), rs.getInt("item_failures"), next == null ? null : Instant.parse(next));
+		}).list();
+	}
+
+	/** Zera as contagens de falha: a publicação recomeça do zero. */
+	void resetFailures(UUID id) {
+		jdbc.sql("UPDATE event_publication SET source_failures = 0, item_failures = 0, next_retry_at = NULL, "
+				+ "last_failure = NULL WHERE id = :id AND completion_date IS NULL").param("id", id.toString()).update();
 	}
 
 	void clearRetry(UUID id) {

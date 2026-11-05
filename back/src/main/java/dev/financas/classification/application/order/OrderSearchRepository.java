@@ -16,6 +16,9 @@ public interface OrderSearchRepository {
 	/** O resultado guardado da transação, se ela já foi buscada. */
 	Optional<OrderSearch> findByTransactionId(long transactionId);
 
+	/** Quando a transação foi buscada pela última vez. */
+	Optional<Instant> searchedAt(long transactionId);
+
 	/** Os resultados "achou" guardados para esse email (o desempate entre transações que disputam o mesmo pedido). */
 	List<Stored> findFoundByMessageId(String messageId);
 

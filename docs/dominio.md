@@ -255,6 +255,15 @@ o publica), e o `SearchOrdersOnSinceMovedBack` busca as saídas do período que 
 primeira subida depois da atualização, a tarefa única `pedidos-pendentes` publica `ExpenseRecorded` para os gastos nunca buscados. Cada busca
 deixa uma linha no log.
 
+**"Buscar de novo" e "Em segundo plano"** (ADR-0045, itens 7 e 13). O "buscar de novo" é comando, não evento: `GET /api/orders/{transactionId}` devolve o
+resultado guardado (`FOUND`, `NOTHING`, `AMBIGUOUS`, o nome do pedido, quando foi buscado e se o email está configurado; 404 sem busca) e `POST
+/api/orders/{transactionId}/search` (`OrderResultUseCase.searchAgain`) chama o `SearchOrderUseCase` direto, de forma síncrona: 409 se já achou, ou
+se o email não está configurado, ou se o gasto é anterior ao "desde"; 422 se a transação não é gasto; 503 com o motivo se o Gmail ou o modelo está
+fora (nada é gravado). O "achou" novo levanta `OrderFound` e o nome entra pelo evento. `GET /api/background` lista as publicações que falharam
+(o trabalho, a que se refere, o erro, as tentativas, se parou, espera a fonte ou tenta de novo) e `POST /api/background/retry` reenvia as paradas
+com as contagens zeradas; a leitura vem do registro de publicações pelo port `BackgroundPublications`. A tabela guarda o tipo da última falha
+(`last_failure`: `SOURCE` ou `ITEM`).
+
 **Configuração pela API** (ADR-0044). O que a tela Sistema precisa para configurar as três integrações, sem passar pelo domínio nem pelo
 histórico (é configuração, não decisão sobre o dinheiro): `GET` e `PUT /api/connections/settings` e `POST /api/connections/settings/test`
 (o Pluggy: `clientId`, `itemId`, `since`; `PluggySettingsUseCase`, gravado no `pluggy.properties` por `PluggySettingsFile`, teste pelo
@@ -378,6 +387,7 @@ automático antes de migrar um banco com dados). Dinheiro em `TEXT` decimal com 
 | V13 Pedidos do email | `order_search` (a transação, o resultado `FOUND`/`NOTHING`/`AMBIGUOUS` e, no achou, data, itens, leitor, `Message-ID`, instante da busca; a loja, o número, o total, a parcela e o tradutor da V13 saíram na V16): sem lote, some com a transação |
 | V15 Layout dos emails | `order_search.layout` e `order_email` (assinatura do layout; saíram na V16) |
 | V16 Pedidos pelo modelo | apaga os resultados `NOTHING` e `AMBIGUOUS` (o modelo busca de novo); `order_email` e as colunas de loja, número, total, parcela e layout saem; `translator` vira `reader` (#422, ADR-0044) |
+| V18 Tipo da última falha | `event_publication.last_failure` (`SOURCE` ou `ITEM`): a tela "Em segundo plano" diz se a publicação espera a fonte ou parou por erro do item (#421) |
 | V17 Eventos de domínio | `event_publication` (o registro de publicações do Spring Modulith: evento, listener, estado, tentativas, `last_error`, contagens de falha por tipo e `next_retry_at`) e `one_time_task` (tarefas únicas da atualização); sem lote (#421, ADR-0045) |
 
 ```mermaid

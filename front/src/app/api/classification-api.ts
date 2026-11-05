@@ -1,12 +1,14 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, catchError, of, throwError } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
 
 import {
   Batch,
   Correction,
   CorrectionResult,
   JoinSuggestion,
+  OrderResult,
   Payee,
   PayeeEntry,
   StandardizeProposal,
@@ -144,6 +146,18 @@ export class ClassificationApi {
 
   dismissJoinSuggestion(signature: string): Observable<void> {
     return this.http.post<void>('/api/join-suggestions/dismiss', { signature });
+  }
+
+  /** O resultado da busca do pedido no email; `null` se a transação ainda não foi buscada (404). */
+  orderResult(transactionId: number): Observable<OrderResult | null> {
+    return this.http
+      .get<OrderResult>(`/api/orders/${transactionId}`)
+      .pipe(catchError((e) => (e instanceof HttpErrorResponse && e.status === 404 ? of(null) : throwError(() => e))));
+  }
+
+  /** O "buscar de novo": síncrono; 409 se já achou, 422 se não é gasto, 503 com o Gmail ou o modelo fora. */
+  searchOrderAgain(transactionId: number): Observable<OrderResult> {
+    return this.http.post<OrderResult>(`/api/orders/${transactionId}/search`, {});
   }
 }
 
