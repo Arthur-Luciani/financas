@@ -103,7 +103,7 @@ public class DemoCadastro {
 		if (spec.document() != null) {
 			identifiers.add(PayeeIdentifier.document(spec.document()));
 		}
-		Payee payee = editPayees.save(new Payee(null, identifiers, spec.nickname()));
+		Payee payee = editPayees.save(Payee.createFor(identifiers).withNickname(spec.nickname()));
 		Long account = spec.ownUntracked() ? Long.valueOf(editPayees.ownUntrackedId())
 				: spec.category() == null ? null : categories.get(spec.category());
 		if (account != null) {
