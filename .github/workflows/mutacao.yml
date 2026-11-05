@@ -28,7 +28,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 25
-          cache: maven
+          cache: ${{ runner.environment == 'github-hosted' && 'maven' || '' }}
       # sem o front: o PIT só precisa das classes e dos testes do back
       - run: mvn -B test-compile pitest:mutationCoverage -Dskip.installnodenpm -Dskip.npm
       - name: Resumo
