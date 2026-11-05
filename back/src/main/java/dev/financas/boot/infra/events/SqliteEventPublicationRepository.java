@@ -291,15 +291,25 @@ class SqliteEventPublicationRepository implements EventPublicationRepository {
 	}
 
 	List<FailedRow> failed() {
-		return jdbc.sql("SELECT " + COLUMNS + ", last_error, last_failure, source_failures, item_failures, next_retry_at "
-				+ "FROM event_publication WHERE completion_date IS NULL AND (source_failures > 0 OR item_failures > 0) "
-				+ "ORDER BY publication_date").query((rs, row) -> {
-			TargetEventPublication publication = publication(rs, row);
+		return jdbc.sql("SELECT id, listener_id, event_type, serialized_event, last_error, last_failure, source_failures, "
+				+ "item_failures, next_retry_at FROM event_publication WHERE completion_date IS NULL "
+				+ "AND (source_failures > 0 OR item_failures > 0) ORDER BY publication_date").query((rs, row) -> {
 			String next = rs.getString("next_retry_at");
-			return new FailedRow(publication.getIdentifier(), rs.getString("listener_id"), publication.getEvent(),
+			return new FailedRow(UUID.fromString(rs.getString("id")), rs.getString("listener_id"),
+					event(rs.getString("event_type"), rs.getString("serialized_event")),
 					String.valueOf(rs.getString("last_error")), "SOURCE".equals(rs.getString("last_failure")),
 					rs.getInt("source_failures"), rs.getInt("item_failures"), next == null ? null : Instant.parse(next));
 		}).list();
+	}
+
+	/** O evento; se não desserializa (classe renomeada, dado antigo), o nome do tipo: a linha continua na lista. */
+	private Object event(String type, String json) {
+		try {
+			return serializer.deserialize(json, Class.forName(type));
+		}
+		catch (ClassNotFoundException | RuntimeException e) {
+			return type;
+		}
 	}
 
 	/** Zera as contagens de falha: a publicação recomeça do zero. */

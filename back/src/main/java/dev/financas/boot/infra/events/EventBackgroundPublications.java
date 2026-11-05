@@ -41,7 +41,8 @@ class EventBackgroundPublications implements BackgroundPublications {
 	}
 
 	private static Failure failure(FailedRow row) {
-		State state = row.nextRetryAt() == null ? State.PARKED : row.source() ? State.WAITING_SOURCE : State.RETRYING;
+		boolean parked = row.nextRetryAt() == null && row.itemFailures() >= EventRetry.ITEM_FAILURE_LIMIT;
+		State state = parked ? State.PARKED : row.source() ? State.WAITING_SOURCE : State.RETRYING;
 		String listener = row.listenerId();
 		String work;
 		@Nullable String source;

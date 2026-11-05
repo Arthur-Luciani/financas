@@ -101,7 +101,7 @@ public class SearchOrderUseCase {
 			throw new OrderSourceUnavailable(reading.failure());
 		}
 		SearchOutcome outcome = OrderMatching.match(reading.reads());
-		SearchOutcome resolved = tx.execute(status -> save(transactionId, date, outcome));
+		SearchOutcome resolved = tx.execute(status -> save(transactionId, date, outcome, again));
 		log.info("Pedidos do email: transação {} buscada, {}", transactionId, resolved.getClass().getSimpleName());
 		return switch (resolved) {
 			case SearchOutcome.Found ignored -> Result.FOUND;
@@ -152,7 +152,12 @@ public class SearchOrderUseCase {
 	 * Desempata (entre esta transação e as já guardadas com o mesmo email), grava e devolve o resultado desta. As
 	 * outras só são regravadas se o desempate mudou o resultado delas.
 	 */
-	private SearchOutcome save(long transactionId, LocalDate date, SearchOutcome fresh) {
+	private SearchOutcome save(long transactionId, LocalDate date, SearchOutcome fresh, boolean again) {
+		OrderSearch existing = results.findByTransactionId(transactionId).orElse(null);
+		if (again && existing != null && existing.outcome() instanceof SearchOutcome.Found) {
+			// o "achou" chegou enquanto esta busca rodava: refazer não troca um nome bom (ADR-0045)
+			return existing.outcome();
+		}
 		List<Claim> all = new ArrayList<>();
 		all.add(new Claim(transactionId, date, fresh));
 		if (fresh instanceof SearchOutcome.Found found) {
