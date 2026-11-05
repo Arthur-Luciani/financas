@@ -1,0 +1,206 @@
+package dev.financas.boot.infra.events;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ScheduledFuture;
+import java.util.function.Consumer;
+import java.util.stream.Collectors;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
+import org.springframework.modulith.events.IncompleteEventPublications;
+import org.springframework.scheduling.TaskScheduler;
+import org.springframework.stereotype.Component;
+
+import dev.financas.boot.infra.events.SqliteEventPublicationRepository.RetryState;
+import dev.financas.history.application.SourceUnavailableException;
+
+/**
+ * O despertador das publicações que falharam (ADR-0045). Classifica a falha pela exceção do listener: a de
+ * {@link SourceUnavailableException} (ou com ela como causa) é <b>fonte fora</b> e nunca para a publicação; qualquer
+ * outra é <b>erro do item</b> e, na 5ª falha, deixa a publicação parada (só volta pelo "tentar de novo"). A espera é
+ * 1 min, 5 min, 30 min, 2 h e depois 12 h, pela contagem do tipo.
+ *
+ * Mantém <b>um</b> agendamento pendente, na hora marcada mais cedo; ao disparar, reenvia as vencidas e reagenda. Quando
+ * uma publicação de um listener dá certo, as desse listener que esperavam a fonte são reenviadas na hora. Na subida, a
+ * espera da vez recomeça contada da subida (o tempo com o app desligado não conta) e a publicação que nunca chegou a ser
+ * tratada é entregue na hora.
+ */
+@Component
+class EventRetry {
+
+	private static final Logger log = LoggerFactory.getLogger(EventRetry.class);
+
+	/** As esperas, pela contagem de falhas do tipo (a partir da 5ª, a última). */
+	static final List<Duration> WAITS = List.of(Duration.ofMinutes(1), Duration.ofMinutes(5), Duration.ofMinutes(30),
+			Duration.ofHours(2), Duration.ofHours(12));
+
+	/** Na 5ª falha do item a publicação para. */
+	static final int ITEM_FAILURE_LIMIT = 5;
+
+	private static final Duration KEEP_COMPLETED = Duration.ofDays(30);
+
+	private static final int ERROR_LENGTH = 500;
+
+	private final SqliteEventPublicationRepository repository;
+
+	private final Consumer<Set<UUID>> resubmitter;
+
+	private final TaskScheduler scheduler;
+
+	private final Clock clock;
+
+	private ScheduledFuture<?> pending;
+
+	private Instant pendingAt;
+
+	@Autowired
+	EventRetry(SqliteEventPublicationRepository repository, ObjectProvider<IncompleteEventPublications> publications,
+			TaskScheduler taskScheduler, Clock clock) {
+		this(repository, ids -> publications.getObject().resubmitIncompletePublications(p -> ids.contains(p.getIdentifier())),
+				taskScheduler, clock);
+	}
+
+	/** Para os testes: o reenvio, o agendador e o relógio de fora. */
+	EventRetry(SqliteEventPublicationRepository repository, Consumer<Set<UUID>> resubmitter, TaskScheduler scheduler,
+			Clock clock) {
+		this.repository = repository;
+		this.resubmitter = resubmitter;
+		this.scheduler = scheduler;
+		this.clock = clock;
+		repository.whenCompleted(this::sourceIsBack);
+	}
+
+	/** Quando a espera da vez termina, dada a contagem de falhas do tipo. */
+	static Duration waitFor(int failures) {
+		return WAITS.get(Math.min(Math.max(failures, 1), WAITS.size()) - 1);
+	}
+
+	/** A exceção que o listener assíncrono deixou escapar: classifica e marca o reenvio. */
+	void listenerFailed(Throwable error) {
+		repository.takeLastFailureOnThisThread().ifPresentOrElse(id -> failed(id, error),
+				() -> log.warn("Listener de evento falhou sem publicação conhecida: {}", error.toString(), error));
+	}
+
+	synchronized void failed(UUID id, Throwable error) {
+		RetryState state = repository.retryState(id).orElse(null);
+		if (state == null) {
+			return;
+		}
+		boolean source = isSourceUnavailable(error);
+		int sourceFailures = state.sourceFailures() + (source ? 1 : 0);
+		int itemFailures = state.itemFailures() + (source ? 0 : 1);
+		Instant next;
+		if (source) {
+			next = clock.instant().plus(waitFor(sourceFailures));
+		}
+		else if (itemFailures >= ITEM_FAILURE_LIMIT) {
+			next = null;
+		}
+		else {
+			next = clock.instant().plus(waitFor(itemFailures));
+		}
+		repository.recordFailure(id, describe(error), sourceFailures, itemFailures, next);
+		log.warn("Publicação {} ({}) falhou ({}): {}", id, state.listenerId(), source ? "fonte fora" : "erro do item",
+				error.toString());
+		reschedule();
+	}
+
+	/** A subida: reenvia na hora o que nunca foi tratado e recomeça a espera do que esperava. */
+	@EventListener(ApplicationReadyEvent.class)
+	synchronized void start() {
+		Instant now = clock.instant();
+		Set<UUID> untouched = new java.util.LinkedHashSet<>();
+		for (RetryState state : repository.incomplete()) {
+			if (state.sourceFailures() == 0 && state.itemFailures() == 0) {
+				untouched.add(state.id());
+			}
+			else if (!isParked(state)) {
+				repository.scheduleRetry(state.id(), now.plus(waitFor(Math.max(state.sourceFailures(), state.itemFailures()))));
+			}
+		}
+		resubmit(untouched);
+		reschedule();
+	}
+
+	/** A hora marcada chegou: reenvia as vencidas e reagenda. */
+	synchronized void fire() {
+		pending = null;
+		pendingAt = null;
+		Set<UUID> due = repository.due(clock.instant()).stream().map(RetryState::id).collect(Collectors.toSet());
+		resubmit(due);
+		repository.deleteCompletedPublicationsBefore(clock.instant().minus(KEEP_COMPLETED));
+		reschedule();
+	}
+
+	private void sourceIsBack(String listenerId) {
+		Set<UUID> waiting = repository.waitingForSource(listenerId).stream().map(RetryState::id).collect(Collectors.toSet());
+		if (!waiting.isEmpty()) {
+			resubmit(waiting);
+			synchronized (this) {
+				reschedule();
+			}
+		}
+	}
+
+	private void resubmit(Set<UUID> ids) {
+		if (ids.isEmpty()) {
+			return;
+		}
+		ids.forEach(repository::clearRetry);
+		try {
+			resubmitter.accept(ids);
+		}
+		catch (RuntimeException e) {
+			log.warn("Não foi possível reenviar {} publicação(ões): {}", ids.size(), e.toString(), e);
+		}
+	}
+
+	private void reschedule() {
+		Instant earliest = repository.earliestRetry().orElse(null);
+		if (earliest == null) {
+			cancelPending();
+			return;
+		}
+		if (pending != null && earliest.equals(pendingAt)) {
+			return;
+		}
+		cancelPending();
+		pendingAt = earliest;
+		pending = scheduler.schedule(this::fire, earliest);
+	}
+
+	private void cancelPending() {
+		if (pending != null) {
+			pending.cancel(false);
+		}
+		pending = null;
+		pendingAt = null;
+	}
+
+	private static boolean isParked(RetryState state) {
+		return state.itemFailures() >= ITEM_FAILURE_LIMIT && state.nextRetryAt() == null;
+	}
+
+	private static boolean isSourceUnavailable(Throwable error) {
+		for (Throwable t = error; t != null; t = t.getCause()) {
+			if (t instanceof SourceUnavailableException) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static String describe(Throwable error) {
+		String text = error.getMessage() == null ? error.getClass().getSimpleName() : error.getMessage();
+		return text.length() > ERROR_LENGTH ? text.substring(0, ERROR_LENGTH) : text;
+	}
+}

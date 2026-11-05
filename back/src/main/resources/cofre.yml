@@ -105,3 +105,10 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/cofre
+  # Eventos de domínio (ADR-0045): o registro de publicações do Spring Modulith guarda o evento na transação e o entrega
+  # depois do commit. A subida é do EventRetry, que respeita a espera de cada publicação; por isso o reenvio automático do
+  # Modulith fica desligado. A publicação concluída fica marcada (o padrão), e o EventRetry apaga as de mais de 30 dias.
+  modulith:
+    events:
+      republish-outstanding-events-on-restart: false
+      completion-mode: update

@@ -101,4 +101,14 @@ public final class Payees {
 	public Payees without(long id) {
 		return new Payees(all.stream().filter(payee -> !Objects.equals(payee.id(), id)).toList());
 	}
+
+	@Override
+	public boolean equals(Object other) {
+		return other instanceof Payees that && all.equals(that.all);
+	}
+
+	@Override
+	public int hashCode() {
+		return all.hashCode();
+	}
 }
