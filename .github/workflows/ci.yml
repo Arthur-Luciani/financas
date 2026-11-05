@@ -21,10 +21,39 @@ concurrency:
 #
 # O que roda quando (#211, docs/operacao.md, "O que o CI roda"): no PR, tudo; o PR do release-please
 # (só versão e changelog, código já testado) não roda nada; no push para a main, só build e docs.
+#
+# Já testado (#448): o job ja-testado olha a árvore do commit (os arquivos, não o histórico). Se um CI verde
+# já a testou (o registrar dele deixou o artefato testado-<árvore>), ou se o push é o merge do PR de versão,
+# build, e2e, windows, comprovar-pr e nuvem pulam; docs e pr-title, que conferem o PR em si, rodam sempre.
+# O caso comum: o PR final de uma entrega e o merge na main, quando a main não andou desde o último CI.
 
 jobs:
-  build:
+  ja-testado:
     if: ${{ !startsWith(github.head_ref, 'release-please--') }}
+    runs-on: ${{ fromJSON(vars.RUNNER_LINUX || '"ubuntu-latest"') }}
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      pular: ${{ steps.procurar.outputs.pular }}
+      arvore: ${{ steps.procurar.outputs.arvore }}
+    steps:
+      # o pai do commit, para saber se o push só mudou a versão
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22.23.4
+      - id: procurar
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node tools/ja-testado.mjs procurar
+
+  build:
+    needs: ja-testado
+    if: ${{ !startsWith(github.head_ref, 'release-please--') && needs.ja-testado.outputs.pular != 'true' }}
     runs-on: ${{ fromJSON(vars.RUNNER_LINUX || '"ubuntu-latest"') }}
     timeout-minutes: 20
     defaults:
@@ -59,7 +88,8 @@ jobs:
         run: |
           npm run api:gerar
           git diff --exit-code -- ../contrato src/app/api/schema.d.ts || { echo "::error::Rode 'mvn test -Dtest=OpenApiContratoTest -Dcontrato.atualizar=true' (em back/) e 'npm run api:gerar' (em front/) e envie o diff"; exit 1; }
-      # o jar do commit, para o job e2e não montar de novo (#174); na main não há job e2e
+      # o jar do commit, para o e2e (#174), o windows e o comprovar-pr (#448) não montarem de novo; na main
+      # nenhum deles roda
       - uses: actions/upload-artifact@v7
         if: ${{ github.event_name == 'pull_request' }}
         with:
@@ -117,8 +147,10 @@ jobs:
   # O motor de instalação (Pester no Windows PowerShell 5.1, o que vem no Windows), o pacote de uma
   # versão (runtime jlink, o jar subindo com ele, o orçamento de disco) e o instalador com a bandeja
   # (ADR-0025, itens 4 a 7).
+  # Usa o jar do build (#448): o pc-windows e o pc-linux são o mesmo PC, e montar o jar de novo aqui disputava
+  # a CPU com o build. O job espera o build, mas termina antes do e2e.
   windows:
-    needs: changes
+    needs: [changes, build]
     if: needs.changes.outputs.windows == 'true'
     runs-on: ${{ fromJSON(vars.RUNNER_WINDOWS || '"windows-latest"') }}
     timeout-minutes: 30
@@ -131,15 +163,6 @@ jobs:
         with:
           distribution: temurin
           java-version: 25
-          cache: ${{ runner.environment == 'github-hosted' && 'maven' || '' }}
-      - uses: actions/cache@v6
-        if: ${{ runner.environment == 'github-hosted' }}
-        with:
-          path: |
-            back/target/frontend-tools
-            ~/AppData/Local/npm-cache
-          key: front-${{ runner.os }}-${{ hashFiles('back/pom.xml', 'front/package-lock.json') }}
-          restore-keys: front-${{ runner.os }}-
       - name: Pester no Windows PowerShell 5.1
         run: |
           $PSVersionTable.PSVersion
@@ -155,10 +178,11 @@ jobs:
           $config.Run.Exit = $true
           $config.Output.Verbosity = 'Detailed'
           Invoke-Pester -Configuration $config
-      # os testes do back rodam no job build
-      - name: Montar o jar
-        working-directory: back
-        run: mvn -B package -DskipTests
+      # o jar que o build montou e testou, onde o package.ps1 o procura
+      - uses: actions/download-artifact@v8
+        with:
+          name: jar
+          path: back/target
       - name: Runtime jlink e pacote da versão
         run: |
           ./installer/build-runtime.ps1
@@ -181,7 +205,7 @@ jobs:
   # GIF com o Playwright e encerra. Só quando ele, a demonstração ou o demo.ps1 mudaram. A publicação no
   # GitHub é coberta pelos testes com dublê; aqui o que se prova é a portabilidade.
   comprovar-pr:
-    needs: changes
+    needs: [changes, build]
     if: needs.changes.outputs.comprovar == 'true'
     runs-on: ${{ fromJSON(vars.RUNNER_LINUX || '"ubuntu-latest"') }}
     timeout-minutes: 20
@@ -191,22 +215,17 @@ jobs:
         with:
           distribution: temurin
           java-version: 25
-          cache: ${{ runner.environment == 'github-hosted' && 'maven' || '' }}
       - uses: actions/setup-node@v7
         with:
           node-version: 22.23.4
-      - uses: actions/cache@v6
-        if: ${{ runner.environment == 'github-hosted' }}
-        with:
-          path: back/target/frontend-tools
-          key: front-${{ runner.os }}-${{ hashFiles('back/pom.xml', 'front/package-lock.json') }}
-          restore-keys: front-${{ runner.os }}-
       - run: npm ci --prefix tools
       # no runner do PC as dependências do sistema já estão instaladas (o --with-deps chamaria o apt com sudo)
       - run: npx --prefix tools playwright install ${{ runner.environment == 'github-hosted' && '--with-deps' || '' }} chromium
-      - name: Montar o jar
-        working-directory: back
-        run: mvn -B package -DskipTests
+      # o jar do build, onde o comprovar-pr o procura (--sem-build)
+      - uses: actions/download-artifact@v8
+        with:
+          name: jar
+          path: back/target
       - name: O que o ambiente tem
         env:
           GH_TOKEN: ${{ github.token }}
@@ -267,8 +286,8 @@ jobs:
   # mas prova que o script funciona e segue o pom. Só quando ele, as versões que ele lê, o hook que o
   # chama ou este workflow mudaram.
   nuvem:
-    needs: changes
-    if: needs.changes.outputs.nuvem == 'true'
+    needs: [changes, ja-testado]
+    if: needs.changes.outputs.nuvem == 'true' && needs.ja-testado.outputs.pular != 'true'
     runs-on: ${{ fromJSON(vars.RUNNER_LINUX || '"ubuntu-latest"') }}
     timeout-minutes: 30
     steps:
@@ -339,3 +358,20 @@ jobs:
             args="--pr --base origin/$GITHUB_BASE_REF"
           fi
           node tools/verificar.mjs $args
+
+  # Um CI verde deixa a árvore que testou registrada (#448), para o ja-testado de outro CI com a mesma árvore
+  # pular os testes. Só quando o build rodou e nada falhou nem foi cancelado; o artefato vale 30 dias.
+  registrar:
+    needs: [ja-testado, build, changes, windows, comprovar-pr, e2e, nuvem, docs, pr-title]
+    if: >-
+      ${{ always() && needs.ja-testado.outputs.pular == 'false' && needs.build.result == 'success'
+      && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
+    runs-on: ${{ fromJSON(vars.RUNNER_LINUX || '"ubuntu-latest"') }}
+    timeout-minutes: 5
+    steps:
+      - run: echo "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" > testado.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: testado-${{ needs.ja-testado.outputs.arvore }}
+          path: testado.txt
+          retention-days: 30

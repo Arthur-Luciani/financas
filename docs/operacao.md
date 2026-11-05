@@ -528,6 +528,8 @@ Cada execução gasta minutos (ou fila, no runner do PC), então o CI só roda o
 | PR comum | `build` (front + back, todos os testes), `docs`, `pr-title`; mais `windows` se mudou `deploy/`, `installer/`, `back/pom.xml` ou os workflows, `comprovar-pr` se mudou o script, a demonstração ou o `demo.ps1`, `e2e` se mudou `back/`, `front/` ou `tools/e2e/` (as jornadas do Playwright sobre a demonstração, com o jar do `build`; #174), e `nuvem` se mudou o `tools/nuvem/`, o `back/pom.xml`, um `package*.json` do front ou do `tools/` ou o `.claude/settings.json` |
 | PR do release-please (`release-please--*`) | nada: só muda versão e changelog, e o código já foi testado no PR dele |
 | Push para a `main` (merge) | `build` e `docs`; o `windows`, o `comprovar-pr`, o `e2e` e o `nuvem` já passaram no PR |
+| Árvore já testada, em PR ou push (job `ja-testado`) | só `docs` e `pr-title`: o `build`, o `e2e`, o `windows`, o `comprovar-pr` e o `nuvem` pulam (veja abaixo) |
+| Merge do PR de versão na `main` | só `docs`: o commit muda só a versão e o CHANGELOG |
 | Release (workflow `Release`) | a cada push na `main` o `release-please`; ao criar a release, `package` (o jar, sem os testes: o CI do mesmo commit os roda) e `installer` (runtime, pacote, fumaça e `.exe`) |
 | Segunda-feira e à mão (workflow `Mutação`) | o PIT nos pacotes `domain` (#175), com o relatório HTML no artefato `relatorio-pit`; não bloqueia PR nem tem meta de pontuação |
 | PR fechado (workflow `Anexos do PR`) | `limpar`, exceto nos PRs do Dependabot e do release-please |
@@ -535,6 +537,19 @@ Cada execução gasta minutos (ou fila, no runner do PC), então o CI só roda o
 
 Uma mudança só em `back/src` ou `front/src` não roda o `windows`: o pacote, a fumaça e o instalador são
 refeitos na release. Todos os jobs têm `timeout-minutes`, para um job travado não segurar o runner.
+
+O jar é montado uma vez por PR, no `build`, que o sobe como o artefato `jar` (um dia). O `e2e`, o
+`windows` e o `comprovar-pr` o baixam em vez de rodar o `mvn package` de novo (#448). O `pc-linux` e o
+`pc-windows` são o mesmo PC, e uma segunda compilação disputava a CPU com o `build`.
+
+**Já testado** (#448). Dois commits com os mesmos arquivos têm a mesma árvore (`git rev-parse
+HEAD^{tree}`). No fim de um CI verde, o job `registrar` deixa o artefato `testado-<árvore>`, que vale 30
+dias. No começo de cada CI, o job `ja-testado` (`tools/ja-testado.mjs`) procura esse artefato pela API, que
+busca no repositório inteiro, e só o aceita se veio de uma execução do workflow CI que terminou verde. O
+caso comum é o PR final de uma entrega e o merge na `main`, quando a `main` não andou desde o último CI: o
+código é o mesmo que a etapa já testou. Se a `main` andou, a árvore é outra e tudo roda. Os jobs que
+dependem dos arquivos mudados (`windows`, `nuvem`, `comprovar-pr`) seguem a mesma regra de antes: rodaram
+no PR que mexeu neles. Num erro da API, o `ja-testado` não pula nada.
 
 ## O CI no PC
 
@@ -742,4 +757,5 @@ ao gatilho reprova o job (`::error::`), e o vigia tenta de novo na hora seguinte
 | `installer/tray/DomusTray.cs`, `Domus.manifest` | A bandeja (C# 5, PerMonitorV2). Lê só o registro do app, o health e o aviso de versão nova. |
 | `installer/gen-icon.mjs` | O `deploy/app.ico` a partir do favicon. |
 | `tools/piloto.mjs` | A orquestração do Piloto: portão, `[x]`, disparo, PR final e vigia, chamado pelo workflow `Piloto`. Veja [O Piloto](#o-piloto). |
+| `tools/ja-testado.mjs` | O job `ja-testado` do CI: procura a árvore do commit num CI verde e diz se os testes pulam. Veja [O que o CI roda](#o-que-o-ci-roda). |
 | `tools/nuvem/preparar.sh` | Prepara uma sessão do Claude Code na nuvem (e o job `nuvem` do CI): JDK, Node, npm e Chromium nas versões do pom e dos lockfiles. Veja [O Claude Code na nuvem](#o-claude-code-na-nuvem). |
