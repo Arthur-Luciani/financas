@@ -33,10 +33,24 @@
 		<pitest-junit5.version>1.2.3</pitest-junit5.version>
 		<angus.version>2.0.5</angus.version>
 		<jsoup.version>1.23.2</jsoup.version>
+		<modulith.version>2.1.2</modulith.version>
 		<!-- grupos de teste que o mvn install não roda: o de conexão de verdade (brasilapi.yml o liga) -->
 		<teste.grupos.excluidos>externo</teste.grupos.excluidos>
 		<frontend.dir>${project.basedir}/../front</frontend.dir>
 	</properties>
+
+	<dependencyManagement>
+		<dependencies>
+			<!-- O registro de eventos do Spring Modulith (ADR-0045): só o núcleo, sem o módulo JDBC (recusa o SQLite) -->
+			<dependency>
+				<groupId>org.springframework.modulith</groupId>
+				<artifactId>spring-modulith-bom</artifactId>
+				<version>${modulith.version}</version>
+				<type>pom</type>
+				<scope>import</scope>
+			</dependency>
+		</dependencies>
+	</dependencyManagement>
 
 	<dependencies>
 		<!-- Web (API e a SPA do front) -->
@@ -70,6 +84,20 @@
 			<groupId>org.jsoup</groupId>
 			<artifactId>jsoup</artifactId>
 			<version>${jsoup.version}</version>
+		</dependency>
+
+		<!-- Eventos de domínio (ADR-0045): o núcleo guarda a publicação na transação e entrega depois do commit -->
+		<dependency>
+			<groupId>org.springframework.modulith</groupId>
+			<artifactId>spring-modulith-events-api</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.modulith</groupId>
+			<artifactId>spring-modulith-events-core</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.modulith</groupId>
+			<artifactId>spring-modulith-events-jackson</artifactId>
 		</dependency>
 
 		<!-- Traz o FlywayAutoConfiguration (Boot 4 separou a autoconfig de Flyway neste

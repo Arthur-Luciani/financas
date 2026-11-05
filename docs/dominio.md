@@ -221,31 +221,48 @@ mais à mão e categorias diferentes, mesmo valor repetido ou trocas da categori
 do único grupo de escolhas à mão em que o valor cai, sem a própria transação; sem base, nada; o motivo também sai em `ruleHint` na lista de favorecidos, com a mesma proposta, calculada com a transação aberta mais recente do favorecido ou, sem aberta, a mais recente da janela). A sugestão em forma de regra não sai para quem segue uma regra (aceitar a editaria), e junções (valores opostos, datas próximas, contraparte que é você). "Não sugerir"
 fica guardado pela assinatura, fora do histórico.
 
-**Consulta de CNPJ** (ADR-0041, `classification/*/company`). Um trabalhador em segundo plano (`CompanyWorker`, acordado por evento, ADR-0043: na subida e depois de cada lote que mudou um favorecido; `ConsultCompaniesUseCase`)
-consulta na BrasilAPI o CNPJ completo (14 dígitos, sem máscara) de cada favorecido que ainda não tem resposta guardada, até 30
-por rodada, um de cada vez; CPF nunca. Guarda a empresa (`Company`: nome fantasia, razão social, CNAE principal de 7 dígitos;
+**Eventos de domínio** (ADR-0045, `history` e `boot/infra/events`). A mecânica que as consultas em segundo plano vão usar (os eventos de verdade chegam nas etapas seguintes da #421). `DomainEvent` é um record com os dados do que aconteceu; a entidade que levanta eventos implementa `Raises` e o repositório que grava os publica pelo `DomainEventPublisher` depois do `save`, sempre dentro da transação (sem transação, recusa). O registro de publicações do núcleo do Spring Modulith grava a publicação na mesma transação (tabela `event_publication`, `SqliteEventPublicationRepository`, porque o módulo JDBC do Modulith recusa SQLite) e entrega o evento depois do commit, num executor de uma thread por trabalho (`EventExecutors`). O `EventRetry` reenvia o que falhou: fonte fora (`SourceUnavailableException`) espera 1 min, 5 min, 30 min, 2 h e depois 12 h, sem nunca parar; erro do item para na 5ª falha. Com o app desligado a espera não corre: na subida ela recomeça. Toda classe do domínio com estado declara `equals` e `hashCode` (o ArchUnit confere).
+
+**Consulta de CNPJ** (ADR-0041, ADR-0045, `classification/*/company`). Quando um favorecido ganha um CNPJ completo (14 dígitos, sem máscara) — ao nascer, por `withIdentifier` ou ao juntar —, o `Payee` levanta `PayeeDocumentAdded(payeeId, cnpj)`, o `RecordingPayeeRepository` o publica depois do `save` e, depois do commit, o `ConsultCompanyOnDocumentAdded` (executor `eventos-cnpj`) chama o `ConsultCompanyUseCase` com o CNPJ; CPF nunca. O caso de uso relê o estado: com resposta guardada, ou sem favorecido com o CNPJ, não faz nada; senão consulta na BrasilAPI. Não há rodada, teto nem leitura de todos os favorecidos. Na primeira subida depois da atualização, a tarefa única `cnpj-pendentes` (`one_time_task`) publica o evento do que estava sem resposta. Guarda a empresa (`Company`: nome fantasia, razão social, CNAE principal de 7 dígitos;
 `displayName()` é a fantasia, senão a razão social; `cnaeClass()` são os 5 primeiros dígitos do CNAE) ou "o CNPJ não existe",
-na tabela `company`, e não consulta de novo. Fora do ar (rede, 429, 5xx) não guarda nada e encerra a rodada. É fato externo:
+na tabela `company`, e não consulta de novo. Fora do ar (rede, 429, 5xx) não guarda nada e lança `CompanyRegistryUnavailable` (fonte fora): a publicação espera e é reenviada, sem nunca parar. É fato externo:
 não passa por lote nem se desfaz. O nome do CNPJ (`CompanyNames`, só leitura da resposta guardada) aparece ao lado do favorecido,
 como `registryName`, na revisão ("No CNPJ: …") e em O que o Cofre aprendeu; mostrar não grava nada. O "Padronizar nomes" o propõe
 como apelido para quem não tem apelido (`fromRegistry`, "(do CNPJ)" na prévia) quando ele difere do nome mostrado e cabe no limite
 do apelido; senão vale a regra das maiúsculas.
 
-**Busca de pedidos no email** (ADR-0042, `classification/*/order`). Com o `email.properties` configurado, um trabalhador em segundo plano
-(`OrderSearchWorker`, acordado por evento como o do CNPJ, ADR-0043: na subida e depois de cada lote gravado que trouxe lançamento de fato
-novo; `SearchOrdersUseCase`) pega os gastos (alguma parte `EXPENSE`, ou a saída ainda em "A classificar"; um só lançamento de fato, confirmado, em conta acompanhada) com data
-a partir do `desde` e sem resultado guardado, os mais recentes primeiro, até 50 por rodada. Para cada um procura no Gmail (IMAP,
-`X-GM-RAW`, o valor com vírgula numa janela de 5 dias antes a 1 depois da data do gasto), confere que o texto do email (o HTML convertido em texto por `MailText`) cita o valor
-do gasto (`AmountInText`) e só então o entrega ao modelo local (`OrderModel`, implementado por `OllamaOrderModel` no Ollama da própria
-máquina, ADR-0044), que devolve `é pedido` e os itens; sem Ollama a rodada para sem gravar nada e o próximo evento retoma. Casa por nome (`OrderMatching`):
-Pedidos com o mesmo nome (`Order.name()`) são "achou", com o email mais antigo; nenhum é "nada"; nomes diferentes são "ambíguo". O mesmo pedido disputado por duas transações fica com a de data mais
-perto, e à mesma distância as duas ficam ambíguas. O resultado vai para `order_search` (data, itens, leitor — o nome do modelo —
-e o `Message-ID`; nunca o corpo do email). A busca é fato externo: não passa por lote e não cria nem muda lançamento. Ao fim da rodada,
-`ApplyOrderNamesUseCase` dá o nome: o que foi comprado (`Order.name()`: o primeiro item, ou "{primeiro} e mais {n}", cortado em 60 sem
-partir o sufixo) vira o `title` da transação num lote só por rodada, `ORDERS` ("Pedidos do email"), que se desfaz pelo Histórico. O `title`
-só é gravado pela pessoa (o nome de regra e o do CNPJ são derivados na leitura), então a transação com `title` fica como está e o nome do
-pedido vale sobre o da regra. Cada resultado é aplicado uma vez (`order_search.named_at`, V14): depois de desfeito, o nome não volta. Categoria
-e anotação não são tocadas. Cada rodada deixa uma linha no log (gastos buscados e achados).
+**Busca de pedidos no email** (ADR-0042, ADR-0044, ADR-0045, `classification/*/order`). Com o `email.properties` configurado, a busca é por
+evento, sem rodada, teto nem leitura de todas as transações. A `Transaction` levanta `ExpenseRecorded(transactionId, date, amount)` quando
+passa de "não é gasto" a "é gasto confirmado" (`isConfirmedExpense()`: alguma parte `EXPENSE`, ou a saída ainda em "A classificar"; um só
+lançamento de fato, confirmado, em conta acompanhada) — ao chegar assim, ao ser reclassificada ou ao ser confirmada pela fonte; o gasto
+reclassificado de uma categoria para outra não levanta de novo. O `RecordingTransactionRepository` o publica depois do `save` e, depois do
+commit, o `SearchOrderOnExpenseRecorded` (executor `eventos-pedidos`) chama o `SearchOrderUseCase`, que relê a transação e, se ela é gasto
+com data a partir do `desde` e sem resultado guardado, procura no Gmail (IMAP, `X-GM-RAW`, o valor com vírgula numa janela de 5 dias antes a 1
+depois da data do gasto), confere que o texto do email (o HTML convertido em texto por `MailText`) cita o valor do gasto (`AmountInText`) e só
+então o entrega ao modelo local (`OrderModel`, implementado por `OllamaOrderModel` no Ollama da própria máquina, ADR-0044), que devolve `é
+pedido` e os itens. Gmail ou Ollama fora lançam `OrderSourceUnavailable` (fonte fora): nada é guardado e a publicação espera, sem nunca
+parar, até a fonte voltar. Casa por nome (`OrderMatching`): pedidos com o mesmo nome (`Order.name()`) são "achou", com o email mais antigo; nenhum
+é "nada"; nomes diferentes são "ambíguo". O mesmo pedido disputado por duas transações fica com a de data mais perto, e à mesma distância as
+duas ficam ambíguas (o desempate lê só os "achou" daquele `Message-ID`). O resultado é o `OrderSearch` (`order_search`: data, itens, leitor — o
+nome do modelo — e o `Message-ID`; nunca o corpo do email), e passar a "achou" levanta `OrderFound`. A busca é fato externo: não passa por lote
+e não cria nem muda lançamento. O `ApplyOrderNameOnOrderFound` chama o `ApplyOrderNameUseCase`, que dá o nome: o que foi comprado
+(`Order.name()`: o primeiro item, ou "{primeiro} e mais {n}", cortado em 60 sem partir o sufixo) vira o `title` da transação num lote
+`ORDERS` ("Pedidos do email"), que se desfaz pelo Histórico. O `title` só é gravado pela pessoa (o nome de regra e o do CNPJ são derivados na
+leitura), então a transação com `title` fica como está e o nome do pedido vale sobre o da regra. Cada resultado é aplicado uma vez
+(`order_search.named_at`, V14): depois de desfeito, o nome não volta. Categoria e anotação não são tocadas. O "desde" é o `SearchWindow`: ao
+recuar, ou ao configurar o email pela primeira vez pela tela Sistema, levanta `EmailSinceMovedBack(before, after)` (o `SearchWindowRepository`
+o publica), e o `SearchOrdersOnSinceMovedBack` busca as saídas do período que ficou de fora (editar o `email.properties` à mão não publica). Na
+primeira subida depois da atualização, a tarefa única `pedidos-pendentes` publica `ExpenseRecorded` para os gastos nunca buscados. Cada busca
+deixa uma linha no log.
+
+**"Buscar de novo" e "Em segundo plano"** (ADR-0045, itens 7 e 13). O "buscar de novo" é comando, não evento: `GET /api/orders/{transactionId}` devolve o
+resultado guardado (`FOUND`, `NOTHING`, `AMBIGUOUS`, o nome do pedido, quando foi buscado e se o email está configurado; 404 sem busca) e `POST
+/api/orders/{transactionId}/search` (`OrderResultUseCase.searchAgain`) chama o `SearchOrderUseCase` direto, de forma síncrona: 409 se já achou, ou
+se o email não está configurado, ou se o gasto é anterior ao "desde"; 422 se a transação não é gasto; 503 com o motivo se o Gmail ou o modelo está
+fora (nada é gravado). O "achou" novo levanta `OrderFound` e o nome entra pelo evento. `GET /api/background` lista as publicações que falharam
+(o trabalho, a que se refere, o erro, as tentativas, se parou, espera a fonte ou tenta de novo) e `POST /api/background/retry` reenvia as paradas
+com as contagens zeradas; a leitura vem do registro de publicações pelo port `BackgroundPublications`. A tabela guarda o tipo da última falha
+(`last_failure`: `SOURCE` ou `ITEM`).
 
 **Configuração pela API** (ADR-0044). O que a tela Sistema precisa para configurar as três integrações, sem passar pelo domínio nem pelo
 histórico (é configuração, não decisão sobre o dinheiro): `GET` e `PUT /api/connections/settings` e `POST /api/connections/settings/test`
@@ -370,6 +387,8 @@ automático antes de migrar um banco com dados). Dinheiro em `TEXT` decimal com 
 | V13 Pedidos do email | `order_search` (a transação, o resultado `FOUND`/`NOTHING`/`AMBIGUOUS` e, no achou, data, itens, leitor, `Message-ID`, instante da busca; a loja, o número, o total, a parcela e o tradutor da V13 saíram na V16): sem lote, some com a transação |
 | V15 Layout dos emails | `order_search.layout` e `order_email` (assinatura do layout; saíram na V16) |
 | V16 Pedidos pelo modelo | apaga os resultados `NOTHING` e `AMBIGUOUS` (o modelo busca de novo); `order_email` e as colunas de loja, número, total, parcela e layout saem; `translator` vira `reader` (#422, ADR-0044) |
+| V18 Tipo da última falha | `event_publication.last_failure` (`SOURCE` ou `ITEM`): a tela "Em segundo plano" diz se a publicação espera a fonte ou parou por erro do item (#421) |
+| V17 Eventos de domínio | `event_publication` (o registro de publicações do Spring Modulith: evento, listener, estado, tentativas, `last_error`, contagens de falha por tipo e `next_retry_at`) e `one_time_task` (tarefas únicas da atualização); sem lote (#421, ADR-0045) |
 
 ```mermaid
 erDiagram

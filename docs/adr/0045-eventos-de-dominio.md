@@ -1,11 +1,11 @@
 ---
-status: proposto
+status: aceito
 ---
 
 # ADR-0045: Eventos de domínio com dados, publicados pelo repositório e entregues depois do commit
 
 ## Status
-Proposto (2026-11-05). Decidido com o usuário no preparar da [#421](https://github.com/Arthur-Luciani/financas/issues/421).
+Aceito (2026-11-05). Decidido com o usuário no preparar da [#421](https://github.com/Arthur-Luciani/financas/issues/421).
 Plano: [`eventos-de-dominio.md`](../plan/eventos-de-dominio.md). Vira aceito na etapa 1, que também marca o
 [ADR-0043](0043-trabalho-em-segundo-plano-por-evento.md) como substituído (fica só o item 7, o `SyncScheduler` do Pluggy, que
 este ADR repete).

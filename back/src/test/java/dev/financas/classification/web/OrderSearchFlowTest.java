@@ -1,6 +1,7 @@
 package dev.financas.classification.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -17,11 +18,14 @@ import tools.jackson.databind.JsonNode;
 
 import dev.financas.classification.application.order.OrderSearchRepository;
 import dev.financas.classification.application.order.OrderSettings;
-import dev.financas.classification.application.order.SearchOrdersUseCase;
+import dev.financas.classification.application.order.OrderSourceUnavailable;
+import dev.financas.classification.application.order.SearchOrderUseCase;
+import dev.financas.classification.domain.order.OrderSearch;
+import dev.financas.classification.domain.order.SearchOutcome;
 import dev.financas.classification.infra.order.FakeMailbox;
 import dev.financas.classification.infra.order.FakeOllama;
 
-/** A rodada da busca de pedidos (ADR-0042) com a caixa falsa; o trabalhador fica desligado, a rodada é chamada à mão. */
+/** A busca do pedido de uma transação (ADR-0042, ADR-0045) com a caixa falsa; os listeners ficam desligados, o caso de uso é chamado à mão. */
 @Import(OrderSearchFlowTest.FakeConfig.class)
 class OrderSearchFlowTest extends ClassificationFlowTest {
 
@@ -56,7 +60,7 @@ class OrderSearchFlowTest extends ClassificationFlowTest {
 	}
 
 	@Autowired
-	SearchOrdersUseCase search;
+	SearchOrderUseCase search;
 
 	@Autowired
 	OrderSearchRepository results;
@@ -66,6 +70,14 @@ class OrderSearchFlowTest extends ClassificationFlowTest {
 
 	@Autowired
 	FakeOllama ollama;
+
+	private SearchOutcome outcome(long id) {
+		return results.findByTransactionId(id).map(OrderSearch::outcome).orElse(null);
+	}
+
+	private boolean searched(long id) {
+		return results.findByTransactionId(id).isPresent();
+	}
 
 	/** Um gasto já classificado como despesa (a classificação age antes da busca). */
 	private long expense(long checking, long category, String amount, String date, String payee) {
@@ -77,7 +89,7 @@ class OrderSearchFlowTest extends ClassificationFlowTest {
 	private static final String SENDER = "Loja <pedidos@loja.example>";
 
 	@Test
-	void theRoundFindsTheOrderByTheValueInTheTextRecordsItAndDoesNotSearchAgain() {
+	void theSearchFindsTheOrderByTheValueInTheTextRecordsItAndDoesNotSearchAgain() {
 		long checking = checking("Conta Pedidos 1");
 		long shopping = category("Compras 1");
 		long id = expense(checking, shopping, "-42.90", "2026-09-30", "Mercadolivre Loja");
@@ -87,20 +99,39 @@ class OrderSearchFlowTest extends ClassificationFlowTest {
 		mailbox.add(SENDER, "Você comprou", "2026-09-30", "<p1@loja.example>", "Você comprou: Fone de ouvido com fio\nTotal R$ 42,90");
 		ollama.when("Fone de ouvido com fio", true, "Fone de ouvido com fio");
 
-		var round = search.round();
+		assertThat(search.execute(id, false)).isEqualTo(SearchOrderUseCase.Result.FOUND);
+		search.execute(none, false);
+		search.execute(pending, false);
+		assertThat(search.execute(income, false)).isEqualTo(SearchOrderUseCase.Result.SKIPPED);
 
-		assertThat(round.stoppedBy()).isNull();
-		assertThat(results.searched()).contains(id, none, pending).doesNotContain(income);
-		var found = results.found().stream().filter(s -> s.transactionId() == id).findFirst().orElseThrow();
+		assertThat(searched(id)).isTrue();
+		assertThat(searched(none)).isTrue();
+		assertThat(searched(pending)).isTrue();
+		assertThat(searched(income)).isFalse();
+		var found = (SearchOutcome.Found) outcome(id);
 		assertThat(found.read().order().items()).containsExactly("Fone de ouvido com fio");
 		assertThat(found.read().messageId()).isEqualTo("<p1@loja.example>");
 		assertThat(found.read().reader()).isEqualTo("fake-ollama");
-		assertThat(results.all()).anyMatch(
-				row -> row.transactionId() == none && row.kind() == OrderSearchRepository.Kind.NOTHING);
+		assertThat(outcome(none)).isInstanceOf(SearchOutcome.Nothing.class);
 
 		int calls = mailbox.searches.get();
-		search.round();
+		assertThat(search.execute(id, false)).isEqualTo(SearchOrderUseCase.Result.SKIPPED);
 		assertThat(mailbox.searches.get()).isEqualTo(calls);
+	}
+
+	@Test
+	void searchingAgainReplacesTheStoredResult() {
+		long checking = checking("Conta Pedidos Outra Vez");
+		long shopping = category("Compras Outra Vez");
+		long id = expense(checking, shopping, "-23.40", "2026-09-12", "Loja Outra Vez");
+		assertThat(search.execute(id, false)).isEqualTo(SearchOrderUseCase.Result.NOTHING);
+		mailbox.add(SENDER, "Você comprou", "2026-09-12", "<ov1@loja.example>", "Você comprou: Caderno Exemplo\nTotal R$ 23,40");
+		ollama.when("Caderno Exemplo", true, "Caderno Exemplo");
+
+		assertThat(search.execute(id, false)).isEqualTo(SearchOrderUseCase.Result.SKIPPED);
+		assertThat(search.execute(id, true)).isEqualTo(SearchOrderUseCase.Result.FOUND);
+
+		assertThat(outcome(id)).isInstanceOf(SearchOutcome.Found.class);
 	}
 
 	@Test
@@ -111,11 +142,9 @@ class OrderSearchFlowTest extends ClassificationFlowTest {
 		mailbox.add("Banco <avisos@pix.example>", "Pix enviado", "2026-09-21", "<pix1@pix.example>", "Você enviou um Pix de R$ 58,20 para Fulano");
 		ollama.when("Você enviou um Pix", false);
 
-		search.round();
+		search.execute(id, false);
 
-		assertThat(results.found()).noneMatch(f -> f.transactionId() == id);
-		assertThat(results.all()).anyMatch(
-				row -> row.transactionId() == id && row.kind() == OrderSearchRepository.Kind.NOTHING);
+		assertThat(outcome(id)).isInstanceOf(SearchOutcome.Nothing.class);
 		assertThat(ollama.calls.get()).isPositive();
 	}
 
@@ -129,11 +158,10 @@ class OrderSearchFlowTest extends ClassificationFlowTest {
 		ollama.when("Camiseta", true, "Camiseta");
 		int before = ollama.calls.get();
 
-		search.round();
+		search.execute(id, false);
 
 		assertThat(ollama.calls.get()).isEqualTo(before);
-		assertThat(results.all()).anyMatch(
-				row -> row.transactionId() == id && row.kind() == OrderSearchRepository.Kind.NOTHING);
+		assertThat(outcome(id)).isInstanceOf(SearchOutcome.Nothing.class);
 	}
 
 	@Test
@@ -146,10 +174,9 @@ class OrderSearchFlowTest extends ClassificationFlowTest {
 		mailbox.add(SENDER, "A caminho", "2026-10-01", "<v2@loja.example>", "A caminho: Mochila Exemplo\nTotal R$ 210,50");
 		ollama.when("Mochila Exemplo", true, "Mochila Exemplo");
 
-		search.round();
+		search.execute(id, false);
 
-		var found = results.found().stream().filter(s -> s.transactionId() == id).findFirst().orElseThrow();
-		assertThat(found.read().messageId()).isEqualTo("<v1@loja.example>");
+		assertThat(((SearchOutcome.Found) outcome(id)).read().messageId()).isEqualTo("<v1@loja.example>");
 	}
 
 	@Test
@@ -161,10 +188,9 @@ class OrderSearchFlowTest extends ClassificationFlowTest {
 		mailbox.add(SENDER, "Pedido B", "2026-10-03", "<d2@loja.example>", "Pedido B: Mesa\nTotal R$ 88,80");
 		ollama.when("Pedido A", true, "Cadeira").when("Pedido B", true, "Mesa");
 
-		search.round();
+		assertThat(search.execute(id, false)).isEqualTo(SearchOrderUseCase.Result.AMBIGUOUS);
 
-		assertThat(results.all()).anyMatch(
-				row -> row.transactionId() == id && row.kind() == OrderSearchRepository.Kind.AMBIGUOUS);
+		assertThat(outcome(id)).isInstanceOf(SearchOutcome.Ambiguous.class);
 	}
 
 	@Test
@@ -176,32 +202,32 @@ class OrderSearchFlowTest extends ClassificationFlowTest {
 		mailbox.add(SENDER, "Seu pedido", "2026-10-12", "<c1@loja.example>", "Cadeira de escritório\nTotal R$ 99,90");
 		ollama.when("Cadeira de escritório", true, "Cadeira de escritório");
 
-		search.round();
+		search.execute(first, false);
+		assertThat(outcome(first)).isInstanceOf(SearchOutcome.Found.class);
+		search.execute(second, false);
 
-		assertThat(results.all().stream().filter(r -> r.transactionId() == first || r.transactionId() == second))
-			.hasSize(2)
-			.allMatch(row -> row.kind() == OrderSearchRepository.Kind.AMBIGUOUS);
+		assertThat(outcome(first)).isInstanceOf(SearchOutcome.Ambiguous.class);
+		assertThat(outcome(second)).isInstanceOf(SearchOutcome.Ambiguous.class);
 	}
 
 	@Test
-	void aMailboxThatFailsStopsTheRoundWithoutRecordingAndTheNextOneSearches() {
+	void aMailboxThatFailsRecordsNothingAndTheNextSearchWorks() {
 		long checking = checking("Conta Pedidos 4");
 		long shopping = category("Compras 4");
 		long id = expense(checking, shopping, "-31.00", "2026-08-10", "Loja Falha");
 		mailbox.failing = true;
 		try {
-			var round = search.round();
-
-			assertThat(round.stoppedBy()).contains("não respondeu");
-			assertThat(results.searched()).doesNotContain(id);
+			assertThatThrownBy(() -> search.execute(id, false)).isInstanceOf(OrderSourceUnavailable.class)
+				.hasMessageContaining("não respondeu");
+			assertThat(searched(id)).isFalse();
 		}
 		finally {
 			mailbox.failing = false;
 		}
 
-		search.round();
+		search.execute(id, false);
 
-		assertThat(results.searched()).contains(id);
+		assertThat(searched(id)).isTrue();
 	}
 
 	@Test
@@ -211,9 +237,14 @@ class OrderSearchFlowTest extends ClassificationFlowTest {
 		long id = id(pix(checking, "-42.90", "2026-09-30", "Para a Reserva"));
 		review(id, Map.of("scope", "ONLY_THIS", "accountId", savings)).ok();
 
-		search.round();
+		assertThat(search.execute(id, false)).isEqualTo(SearchOrderUseCase.Result.SKIPPED);
 
-		assertThat(results.searched()).doesNotContain(id);
+		assertThat(searched(id)).isFalse();
+	}
+
+	@Test
+	void aTransactionThatIsGoneIsSkipped() {
+		assertThat(search.execute(987_654_321L, false)).isEqualTo(SearchOrderUseCase.Result.SKIPPED);
 	}
 
 	@Test
@@ -226,20 +257,18 @@ class OrderSearchFlowTest extends ClassificationFlowTest {
 		int before = ollama.calls.get();
 		ignored = List.of("ignorada.example", "banco.example");
 		try {
-			search.round();
+			search.execute(id, false);
 		}
 		finally {
 			ignored = List.of("banco.example");
 		}
 
-		assertThat(results.all()).anyMatch(
-				row -> row.transactionId() == id && row.kind() == OrderSearchRepository.Kind.NOTHING);
-		assertThat(results.found()).noneMatch(f -> f.transactionId() == id);
+		assertThat(outcome(id)).isInstanceOf(SearchOutcome.Nothing.class);
 		assertThat(ollama.calls.get()).isEqualTo(before);
 	}
 
 	@Test
-	void anOllamaThatIsDownStopsTheRoundWithoutRecordingAndTheNextOneFinds() {
+	void anOllamaThatIsDownRecordsNothingAndTheNextSearchFinds() {
 		long checking = checking("Conta Pedidos Ollama");
 		long shopping = category("Compras Ollama");
 		long id = expense(checking, shopping, "-64.30", "2026-10-05", "Loja Ollama");
@@ -247,22 +276,22 @@ class OrderSearchFlowTest extends ClassificationFlowTest {
 		ollama.when("Livro Exemplo", true, "Livro Exemplo");
 		ollama.down = true;
 		try {
-			var round = search.round();
-
-			assertThat(round.stoppedBy()).contains("Ollama");
-			assertThat(results.searched()).doesNotContain(id);
+			assertThatThrownBy(() -> search.execute(id, false)).isInstanceOf(OrderSourceUnavailable.class)
+				.hasMessageContaining("Ollama");
+			assertThat(searched(id)).isFalse();
 		}
 		finally {
 			ollama.down = false;
 		}
 
-		search.round();
+		search.execute(id, false);
 
-		assertThat(results.found()).anyMatch(f -> f.transactionId() == id);
+		assertThat(outcome(id)).isInstanceOf(SearchOutcome.Found.class);
 	}
 
 	@Test
 	void theCoverageEndpointIsGone() {
-		assertThat(api().get("/api/orders/coverage").status()).isEqualTo(404);
+		// "coverage" agora cai no /api/orders/{transactionId} (ADR-0045), que recusa o que não é número
+		assertThat(api().get("/api/orders/coverage").status()).isEqualTo(400);
 	}
 }

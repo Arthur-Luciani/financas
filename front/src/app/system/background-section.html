@@ -1,0 +1,27 @@
+@if (failures().length > 0) {
+<section class="system-section" id="segundo-plano">
+  <h2>Em segundo plano</h2>
+  <div class="card background">
+    <p class="lead">O que o Cofre tentou fazer sozinho e não conseguiu. Com a fonte fora, ele tenta de novo quando ela voltar.</p>
+    <ul class="failures">
+      @for (f of failures(); track f.id) {
+      <li class="failure" [class.parked]="f.state === 'PARKED'">
+        <div class="head">
+          <b class="work">{{ f.work }}</b>
+          <span class="subject">{{ f.subject }}</span>
+        </div>
+        <div class="state">{{ status(f) }}</div>
+        <div class="reason">{{ f.error }}</div>
+      </li>
+      }
+    </ul>
+    @if (error(); as err) {
+    <div class="alert alert-warn">{{ err }}</div>
+    } @if (hasParked()) {
+    <div>
+      <button class="btn retry" [disabled]="retrying()" (click)="retry()">{{ retrying() ? 'Tentando…' : 'Tentar de novo' }}</button>
+    </div>
+    }
+  </div>
+</section>
+}

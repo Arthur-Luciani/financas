@@ -35,7 +35,7 @@ public enum ChangeCause {
 	 */
 	DEMO("Dados da demonstração", true),
 	/**
-	 * O nome que o pedido do email dá a transações sem nome (ADR-0042): uma rodada, um lote, que se desfaz. A busca em
+	 * O nome que o pedido do email dá a transações sem nome (ADR-0042): um lote por transação, que se desfaz. A busca em
 	 * si é fato externo e não passa por lote.
 	 */
 	ORDERS("Pedidos do email", true),

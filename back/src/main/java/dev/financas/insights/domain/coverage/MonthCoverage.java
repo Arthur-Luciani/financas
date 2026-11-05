@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 import dev.financas.ledger.domain.balance.DateRange;
@@ -115,5 +116,15 @@ public final class MonthCoverage {
 			months.add(month);
 		}
 		return months;
+	}
+
+	@Override
+	public boolean equals(Object other) {
+		return other instanceof MonthCoverage that && ranges.equals(that.ranges) && today.equals(that.today);
+	}
+
+	@Override
+	public int hashCode() {
+		return Objects.hash(ranges, today);
 	}
 }

@@ -16,6 +16,7 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Component;
 
 import dev.financas.history.application.ChangeRecorder;
+import dev.financas.history.application.DomainEventPublisher;
 import dev.financas.history.domain.AggregateKey;
 import dev.financas.ledger.application.LedgerAggregates;
 import dev.financas.ledger.domain.balance.BalanceMode;
@@ -25,7 +26,8 @@ import dev.financas.ledger.domain.transaction.Transaction;
  * O repositório de transações que os casos de uso recebem: grava pelo de verdade e anota no
  * histórico o antes e o depois de cada transação envolvida (ADR-0010, ADR-0016). O antes e o
  * depois são relidos do banco, nunca tirados do objeto em memória, para o desfazer comparar
- * estados lidos do mesmo jeito.
+ * estados lidos do mesmo jeito. Depois de gravar, publica os eventos das transações que chegaram (ADR-0045); as
+ * devolvidas vêm sem eles.
  */
 @Primary
 @Component
@@ -35,10 +37,13 @@ public class RecordingTransactionRepository implements TransactionRepository {
 
 	private final ChangeRecorder recorder;
 
+	private final DomainEventPublisher events;
+
 	public RecordingTransactionRepository(@Qualifier("jdbcTransactionRepository") TransactionRepository delegate,
-			ChangeRecorder recorder) {
+			ChangeRecorder recorder, DomainEventPublisher events) {
 		this.delegate = delegate;
 		this.recorder = recorder;
+		this.events = events;
 	}
 
 	@Override
@@ -54,6 +59,10 @@ public class RecordingTransactionRepository implements TransactionRepository {
 		saved.forEach(tx -> involved.add(tx.id()));
 		for (long id : involved) {
 			recorder.changed(key(id), before.get(id), delegate.findById(id).orElse(null));
+		}
+		// o delegate devolve na ordem em que recebeu
+		for (int i = 0; i < transactions.size(); i++) {
+			events.publishAll(transactions.get(i), saved.get(i).id());
 		}
 		return saved;
 	}

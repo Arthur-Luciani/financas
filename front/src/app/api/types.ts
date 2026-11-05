@@ -262,3 +262,15 @@ export type OrderSettingsInput = S['dev.financas.classification.web.order.OrderS
 
 /** O resultado de um botão Testar: falha do teste não é erro da API (200 com `ok: false`). */
 export type SettingsTest = S['dev.financas.classification.web.order.OrderSettingsController.SettingsTestView'];
+
+// ---------------------------------------------------------------- Pedidos do email e trabalho em segundo plano (ADR-0045)
+
+/** O resultado da busca do pedido de uma transação no email. */
+export type OrderResult = S['dev.financas.classification.web.order.OrderController.OrderResultView'];
+
+export type OrderStatus = OrderResult['status'];
+
+/** Uma publicação de evento que falhou, para a seção "Em segundo plano" do Sistema. */
+export type BackgroundFailure = S['dev.financas.boot.web.background.BackgroundController.FailureView'];
+
+export type BackgroundState = BackgroundFailure['state'];

@@ -449,6 +449,21 @@
   white-space: nowrap;
 }
 
+.order-row .order-text {
+  min-width: 0;
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.order-row .order-error {
+  color: var(--error-ink);
+}
+
+.order-row .link-btn {
+  flex: none;
+  white-space: nowrap;
+}
+
 .key {
   margin-left: 6px;
   padding: 0 5px;

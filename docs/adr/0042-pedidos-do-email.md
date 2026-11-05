@@ -1,12 +1,12 @@
 ---
 status: substituido-em-parte
-substituido-por: [44]
+substituido-por: [44, 45]
 ---
 
 # ADR-0042: Pedidos do email: a busca parte do gasto, tradutores por loja e layouts que se acumulam
 
 ## Status
-Substituído em parte pelo [ADR-0044](0044-pedidos-pelo-modelo-local-e-configuracao-pela-tela.md): os itens 4 e 7 saem (o modelo local lê o email no lugar dos tradutores e dos layouts), o item 3 perde a conferência pelo total e o item 5 perde as colunas de tradutor, total e layout; o resto vale.
+Substituído em parte pelo [ADR-0044](0044-pedidos-pelo-modelo-local-e-configuracao-pela-tela.md): os itens 4 e 7 saem (o modelo local lê o email no lugar dos tradutores e dos layouts), o item 3 perde a conferência pelo total e o item 5 perde as colunas de tradutor, total e layout; o gatilho por evento (a rodada acordada pelo aviso de lote) agora é o [ADR-0045](0045-eventos-de-dominio.md) (`ExpenseRecorded`, `OrderFound` e `EmailSinceMovedBack`, sem rodada nem teto); o resto vale.
 
 Aceito (2026-11-01). Decidido com o usuário no preparar da ideia
 [#68](https://github.com/Arthur-Luciani/financas/issues/68), que virou a

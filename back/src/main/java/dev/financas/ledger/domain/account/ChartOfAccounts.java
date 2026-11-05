@@ -138,4 +138,14 @@ public final class ChartOfAccounts {
 	private static String key(String name) {
 		return name.toLowerCase(Locale.ROOT);
 	}
+
+	@Override
+	public boolean equals(Object other) {
+		return other instanceof ChartOfAccounts that && accounts.equals(that.accounts);
+	}
+
+	@Override
+	public int hashCode() {
+		return accounts.hashCode();
+	}
 }

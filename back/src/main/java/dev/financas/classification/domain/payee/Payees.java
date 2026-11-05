@@ -7,7 +7,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.TreeSet;
 
 import dev.financas.ledger.domain.transaction.ReportedCounterparty;
 
@@ -65,7 +64,7 @@ public final class Payees {
 		// nenhum identificador dela tem dono: o rascunho fica com todos
 		List<PayeeIdentifier> identifiers = PayeeIdentifier.of(reported);
 		return identifiers.isEmpty() ? Optional.empty()
-				: Optional.of(new Payee(null, new TreeSet<>(identifiers), null, null));
+				: Optional.of(Payee.createFor(identifiers));
 	}
 
 	/** O favorecido que tem o identificador. */
@@ -100,5 +99,15 @@ public final class Payees {
 
 	public Payees without(long id) {
 		return new Payees(all.stream().filter(payee -> !Objects.equals(payee.id(), id)).toList());
+	}
+
+	@Override
+	public boolean equals(Object other) {
+		return other instanceof Payees that && all.equals(that.all);
+	}
+
+	@Override
+	public int hashCode() {
+		return all.hashCode();
 	}
 }

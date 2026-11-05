@@ -11,6 +11,9 @@ public interface CompanyEntryRepository {
 	/** Os CNPJs que já têm resposta guardada, inclusive os que "não existem". */
 	Set<String> consulted();
 
+	/** Esse CNPJ já tem resposta guardada? (sem ler a tabela inteira) */
+	boolean exists(String cnpj);
+
 	List<CompanyEntry> findAll();
 
 	void save(CompanyEntry entry);

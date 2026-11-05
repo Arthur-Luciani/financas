@@ -8,7 +8,7 @@ import { apiMessage } from '../api/errors';
 import { HistoryApi } from '../api/history-api';
 import { LedgerApi } from '../api/ledger-api';
 import { SourcesApi } from '../api/sources-api';
-import { Batch, Entry, RuleSuggestion, SourceRecord } from '../api/types';
+import { Batch, Entry, OrderResult, RuleSuggestion, SourceRecord } from '../api/types';
 import { causeLabel } from '../history/history';
 import { UndoService } from '../history/undo';
 import { channelLabel, facts, statusPending } from '../ledger/transactions';
@@ -170,6 +170,17 @@ export class TransactionDrawer {
   protected readonly entries = signal<Batch[] | null>(null);
   /** Como veio do banco (null enquanto carrega). */
   protected readonly records = signal<FactRecords[] | null>(null);
+  /** O resultado da busca do pedido no email (null sem busca ainda). */
+  protected readonly order = signal<OrderResult | null>(null);
+  /** O "buscar de novo" está em curso. */
+  protected readonly ordering = signal(false);
+  /** O motivo de o "buscar de novo" não ter dado certo (o Gmail fora, por exemplo). */
+  protected readonly orderError = signal<string | null>(null);
+  /** O "buscar de novo" só vale para "sem email" e "ambíguo", com o email configurado (o "achou" já deu o nome). */
+  protected readonly canSearchAgain = computed(() => {
+    const o = this.order();
+    return !!o && o.configured && (o.status === 'NOTHING' || o.status === 'AMBIGUOUS');
+  });
 
   protected readonly open = computed(() => this.drawer.transactionId() !== null);
   /** "2 de 5": a posição na lista de onde o painel foi aberto; null sem lista */
@@ -288,6 +299,12 @@ export class TransactionDrawer {
       });
       subs.add(load);
       subs.add(
+        this.classification.orderResult(id).subscribe({
+          next: (result) => this.order.set(result),
+          error: () => this.order.set(null),
+        }),
+      );
+      subs.add(
         this.history.transactionHistory(id).subscribe({
           next: (list) => this.entries.set(list),
           error: () => this.entries.set([]),
@@ -312,6 +329,40 @@ export class TransactionDrawer {
     });
   }
 
+  /** O "buscar de novo" do pedido no email (ADR-0045): síncrono; o resultado ou o motivo aparecem na hora. */
+  protected searchOrderAgain(): void {
+    const id = this.drawer.transactionId();
+    if (id === null || this.ordering()) {
+      return;
+    }
+    this.ordering.set(true);
+    this.orderError.set(null);
+    this.classification.searchOrderAgain(id).subscribe({
+      next: (result) => {
+        if (this.drawer.transactionId() !== id) {
+          return;
+        }
+        this.ordering.set(false);
+        this.order.set(result);
+        if (result.status === 'FOUND') {
+          // o nome entra pelo evento, logo depois do commit: relê o painel (sem perder o que está sendo editado)
+          setTimeout(() => {
+            if (this.drawer.transactionId() === id && !this.dirty()) {
+              this.drawer.saved.update((v) => v + 1);
+              this.reload.update((v) => v + 1);
+            }
+          }, 800);
+        }
+      },
+      error: (e) => {
+        if (this.drawer.transactionId() === id) {
+          this.ordering.set(false);
+          this.orderError.set(apiMessage(e));
+        }
+      },
+    });
+  }
+
   private reset(): void {
     this.subject.set(null);
     this.draft.set(null);
@@ -320,6 +371,9 @@ export class TransactionDrawer {
     this.suggestions.set([]);
     this.entries.set(null);
     this.records.set(null);
+    this.order.set(null);
+    this.ordering.set(false);
+    this.orderError.set(null);
     this.saving.set(false);
     this.tab.set('main');
   }

@@ -4,7 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideRouter } from '@angular/router';
 
 import { ACCOUNTS, LAZER, MERCADO, counter, fact, transaction } from '../api/testing';
-import { Resolution, Rule, RuleEntry, RuleSuggestion, Transaction } from '../api/types';
+import { OrderResult, Resolution, Rule, RuleEntry, RuleSuggestion, Transaction } from '../api/types';
 import { RuleDialogStore } from '../rule/rule-dialog';
 import { ToastStore } from '../shared/toast';
 import { TransactionDrawer, TransactionDrawerStore } from './transaction-drawer';
@@ -63,6 +63,8 @@ describe('sidebar de correção (tela)', () => {
   let rules: Pick<RuleEntry, 'rule'>[] = [];
   /** o que muda na transação aberta */
   let opened: Partial<Transaction> = {};
+  /** o resultado da busca do pedido no email (null = 404, nunca buscada) */
+  let orderResult: OrderResult | null = null;
 
   /** Responde o que a sidebar pede (contas, transação, resolução, regras, histórico). */
   function answerReads(): void {
@@ -76,6 +78,10 @@ describe('sidebar de correção (tela)', () => {
       else if (url === '/api/rules/suggestions') req.flush(suggestions);
       else if (url.endsWith('/history')) req.flush([]);
       else if (url.endsWith('/source-records')) req.flush([]);
+      else if (/^\/api\/orders\/\d+$/.test(url)) {
+        if (orderResult) req.flush(orderResult);
+        else req.flush({ code: 'NOT_FOUND', message: 'sem busca' }, { status: 404, statusText: 'Not Found' });
+      }
     }
   }
 
@@ -106,6 +112,7 @@ describe('sidebar de correção (tela)', () => {
     resolution = RESOLUTION;
     rules = [];
     opened = {};
+    orderResult = null;
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
     });
@@ -517,6 +524,75 @@ describe('sidebar de correção (tela)', () => {
         });
       await render();
       expect(store().transactionId()).toBe(2);
+    });
+  });
+
+  describe('pedido no email (buscar de novo)', () => {
+    async function reopen(result: OrderResult | null): Promise<void> {
+      orderResult = result;
+      const drawer = TestBed.inject(TransactionDrawerStore);
+      drawer.close();
+      await render();
+      drawer.open(1);
+      await render();
+    }
+
+    const result = (status: OrderResult['status'], over: Partial<OrderResult> = {}): OrderResult => ({
+      status,
+      name: null,
+      searchedAt: '2026-09-30T10:00:00Z',
+      configured: true,
+      ...over,
+    });
+
+    const orderRow = (): HTMLElement | null => el.querySelector('.order-row');
+
+    it('sem email achado: mostra "não achado" e o botão Buscar de novo', async () => {
+      await reopen(result('NOTHING'));
+
+      expect(orderRow()!.textContent).toContain('Pedido no email: não achado');
+      expect(button('Buscar de novo').disabled).toBe(false);
+    });
+
+    it('ambíguo: diz que mais de um pedido serve', async () => {
+      await reopen(result('AMBIGUOUS'));
+
+      expect(orderRow()!.textContent).toContain('mais de um pedido serve');
+      expect(button('Buscar de novo')).toBeTruthy();
+    });
+
+    it('não mostra o botão para "achou", sem busca ainda nem sem o email configurado', async () => {
+      for (const r of [result('FOUND', { name: 'Fone' }), null, result('NOTHING', { configured: false })]) {
+        await reopen(r);
+        expect(orderRow()).toBeNull();
+      }
+    });
+
+    it('durante a busca o botão fica desabilitado com "Buscando…"; ao fim mostra o resultado novo', async () => {
+      await reopen(result('NOTHING'));
+
+      button('Buscar de novo').click();
+      fixture.detectChanges();
+      expect(button('Buscando…').disabled).toBe(true);
+      const req = http.expectOne((r) => r.method === 'POST' && r.url === '/api/orders/1/search');
+      req.flush(result('AMBIGUOUS'));
+      await render();
+
+      expect(orderRow()!.textContent).toContain('mais de um pedido serve');
+      expect(button('Buscar de novo').disabled).toBe(false);
+    });
+
+    it('com o Gmail fora (503) mostra o motivo e deixa buscar de novo', async () => {
+      await reopen(result('NOTHING'));
+
+      button('Buscar de novo').click();
+      http
+        .expectOne((r) => r.method === 'POST' && r.url === '/api/orders/1/search')
+        .flush({ code: 'SOURCE', message: 'a caixa não respondeu' }, { status: 503, statusText: 'Service Unavailable' });
+      await render();
+
+      expect(orderRow()!.querySelector('[role=alert]')!.textContent).toContain('a caixa não respondeu');
+      expect(button('Buscar de novo').disabled).toBe(false);
     });
   });
 });
