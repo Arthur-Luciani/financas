@@ -17,7 +17,9 @@ novo" de um pedido chama o caso de uso direto pela API, e a tela Sistema mostra 
 lista; o repositório que grava publica, com o id preenchido depois do `save`; a publicação só com transação ativa e a entrega
 só depois do commit; o núcleo do Spring Modulith com um repositório de publicações próprio para o SQLite (o módulo JDBC dele
 recusa o SQLite); a transação continua no caso de uso; listener fino chamando caso de uso; comando (o "buscar de novo") não é
-evento; os quatro eventos; despertador com espera (1 min, 5 min, 30 min, 2 h, 12 h; para em 5 falhas); tarefa única na
+evento; os quatro eventos; despertador com espera (1 min, 5 min, 30 min, 2 h e depois a cada 12 h): a fonte fora nunca
+para a publicação, o erro do próprio item para em 5 falhas, e com o app desligado a espera não corre (recomeça na subida);
+`equals` e `hashCode` em toda classe do domínio; regras do ArchUnit para o uso certo das peças novas; tarefa única na
 atualização; "buscar de novo" na transação e "Em segundo plano" na tela Sistema; só a etapa 1 com revisão.
 
 **Fora do escopo:** a fonte que corrige o valor ou a data de um gasto já buscado (`FactRevised`: o resultado antigo fica, como
@@ -44,8 +46,9 @@ que as etapas 2 e 3 copiam.
 ### Objetivo
 O Cofre ganha o mecanismo de eventos de domínio: a interface base, o publicador que só publica com transação, o registro de
 publicações do Spring Modulith gravando no SQLite, a entrega depois do commit num executor de uma thread por trabalho e o
-despertador que reenvia o que falhou. Nada muda para quem usa: nenhum evento de verdade ainda é disparado (os testes usam um
-evento de teste).
+despertador que reenvia o que falhou. O ArchUnit passa a guardar o uso certo dessas peças, e toda classe do domínio passa a
+ter `equals` e `hashCode`. Nada muda para quem usa: nenhum evento de verdade ainda é disparado (os testes usam um evento de
+teste).
 
 ### Onde mexe
 - `back/pom.xml`: o BOM `org.springframework.modulith:spring-modulith-bom` 2.1.2 em `dependencyManagement`;
@@ -57,6 +60,9 @@ evento de teste).
   com eventos (`List<DomainEvent> events()`), que o repositório usa para recolher.
 - `back/src/main/java/dev/financas/history/application/DomainEventPublisher.java` (novo, port): `void publish(DomainEvent event)`
   e `void publishAll(Raises entity, long aggregateId)` (preenche o id e publica cada evento da entidade).
+- `back/src/main/java/dev/financas/history/application/SourceUnavailableException.java` (novo): a falha da fonte (Gmail,
+  Ollama, BrasilAPI fora), com o motivo. Os casos de uso das etapas 2 e 3 lançam uma subclasse dela; qualquer outra exceção
+  do listener é erro do item.
 - `back/src/main/java/dev/financas/boot/infra/events/` (novo):
   - `SpringDomainEventPublisher`: implementa o port sobre o `ApplicationEventPublisher`; sem transação ativa
     (`TransactionSynchronizationManager.isActualTransactionActive()`), lança `IllegalStateException` com a mensagem
@@ -68,17 +74,24 @@ evento de teste).
     `findCompletedPublications`).
   - `EventExecutors`: um executor de uma thread por trabalho, com nome (`eventos-cnpj`, `eventos-pedidos`), daemon, e o
     desligamento no `@PreDestroy`. Nesta etapa só o executor e o nome; os trabalhos o usam nas etapas 2 e 3.
-  - `EventRetry`: o despertador. Quando uma publicação falha, agenda **um** reenvio (`TaskScheduler.schedule`, um só pendente
-    por vez, o mais cedo) no instante da próxima espera da publicação que falhou: 1 min, 5 min, 30 min, 2 h, 12 h pela
-    contagem de falhas dela. Ao disparar, reenvia as publicações com falha cuja espera venceu e que têm menos de 5 falhas, e
-    reagenda pela próxima. Com 5 falhas, a publicação fica parada (não é reenviada sozinha). Recebe o agendador e o `Clock`
-    no construtor de teste.
+  - `EventRetry`: o despertador. Quando o listener falha, classifica a falha pela exceção: `SourceUnavailableException` (ou
+    causa dela) é **fonte fora**, o resto é **erro do item**. Grava na publicação a contagem do tipo (`source_failures` ou
+    `item_failures`), o `last_error` e o `next_retry_at` = agora + a espera da vez (1 min, 5 min, 30 min, 2 h e depois 12 h,
+    pela contagem do tipo). Fonte fora nunca para; o erro do item, na 5ª falha, deixa a publicação parada (sem
+    `next_retry_at`). Quando uma
+    publicação de um listener dá certo, as desse mesmo listener que esperavam por fonte fora são reenviadas na hora (a
+    fonte voltou; sem isso, uma delas poderia esperar até 12 h). Mantém **um**
+    agendamento pendente (`TaskScheduler.schedule`), no `next_retry_at` mais cedo; ao disparar, reenvia as vencidas e
+    reagenda. Na subida (`ApplicationReadyEvent`): as publicações incompletas que nunca falharam (o app caiu antes ou
+    durante o listener) são reenviadas na hora; as que esperavam reenvio ganham `next_retry_at` = subida + a espera da vez
+    (o tempo com o app desligado não conta). Recebe o agendador e o `Clock` no construtor de teste.
 - `back/src/main/resources/db/cofre/V17__eventos_de_dominio.sql` (nova): a tabela `event_publication` com as colunas do esquema
   v2 do Modulith (`id`, `listener_id`, `event_type`, `serialized_event`, `publication_date`, `completion_date`, `status`,
   `completion_attempts`, `last_resubmission_date`), mais `last_error TEXT` (o motivo da última falha, para a tela da etapa
-  4); os índices por `completion_date` e por `status`; e a tabela `one_time_task (name TEXT PRIMARY KEY, done_at TEXT NOT
+  4), `source_failures INTEGER NOT NULL DEFAULT 0`, `item_failures INTEGER NOT NULL DEFAULT 0` e `next_retry_at TEXT`; os índices por `completion_date` e por `status`; e a tabela `one_time_task (name TEXT PRIMARY KEY, done_at TEXT NOT
   NULL)` para as tarefas únicas das etapas 2 e 3. O comentário do topo diz o porquê (#421, ADR-0045).
-- `back/src/main/resources/cofre.yml`: `spring.modulith.events.republish-outstanding-events-on-restart: true` e
+- `back/src/main/resources/cofre.yml`: `spring.modulith.events.republish-outstanding-events-on-restart: false` (a subida é
+  do `EventRetry`, que respeita a espera) e
   `spring.modulith.events.completion-mode` conforme o "Decidido" (abaixo), com o comentário.
 - `back/src/test/java/dev/financas/boot/support/FlowTest.java`: nada muda nas propriedades; se o registro precisar de
   propriedade nos testes, entra aqui e no `PropertyContext`.
@@ -90,7 +103,29 @@ evento de teste).
   - `DomainEventsFlowTest` (novo, `FlowTest`): um evento de teste (`TestEvent`) e um listener de teste no próprio teste,
     com os quatro casos dos Comportamentos;
   - `EventRetryTest` (sem relógio): as esperas, o limite de 5, um só agendamento pendente;
-  - `ArchitectureTest`: `history.domain` continua Java puro com o `DomainEvent`; nenhuma regra é desligada.
+  - `ArchitectureTest`, regras novas (nenhuma existente é desligada):
+    1. toda classe que implementa `DomainEvent` é record e fica em `..domain..`;
+    2. só classes cujo nome termina em `Repository` (em `..application..` ou `..infra..`) dependem do `DomainEventPublisher`;
+       nenhum `*UseCase`, nada de `..web..` nem de `..domain..`;
+    3. `org.springframework.context.ApplicationEventPublisher` e `org.springframework.modulith..` só em
+       `dev.financas.boot.infra.events..`;
+    4. método com parâmetro `DomainEvent` anotado com `@EventListener` ou `@TransactionalEventListener` fica numa classe de
+       `..infra..`, é `@TransactionalEventListener` (nunca `@EventListener` puro, que roda antes do commit) e também
+       `@Async` com um executor nomeado (o `value` não vazio);
+    5. a classe que tem esse método não depende de nenhuma classe cujo nome termina em `Repository` (o listener chama caso
+       de uso, não grava);
+    6. toda classe que implementa `Raises` fica em `..domain..` e declara `equals` e `hashCode`;
+    7. toda classe de `..domain..` que não é record, enum, interface, anotação, exceção nem utilitária (todos os construtores
+       privados e nenhum campo de instância) declara `equals` e `hashCode`;
+  - cada regra nova tem um caso que a viola, em classes de teste fora de `dev.financas` (por exemplo
+    `archfixtures.eventos`), e um teste que confere que a regra reprova esse caso;
+  - os testes de `equals` das cinco classes abaixo.
+- `equals` e `hashCode` (pelos campos que dão a identidade do valor) nas classes do domínio que hoje não têm e não são
+  utilitárias: `ledger/domain/account/ChartOfAccounts`, `insights/domain/coverage/MonthCoverage`,
+  `classification/domain/guess/CategoryGuesses`, `classification/domain/classifier/Classifier` e
+  `classification/domain/payee/Payees` (conferidas no dia do preparar; se a regra 7 achar outra, ela entra também).
+- `CLAUDE.md`, "Regras", Domínio: "Toda classe do domínio implementa `equals` e `hashCode`" e "Eventos de domínio nascem na
+  entidade e são publicados pelo repositório (ADR-0045)"; a tabela "Onde está cada coisa" não muda.
 - Docs: o ADR-0045 vira `aceito`; o ADR-0043 vira `substituido` com `substituido-por: [45]` e a frase no Status;
   `docs/adr/README.md` com os dois status; `docs/dominio.md` (a seção do trabalho em segundo plano ganha o parágrafo dos
   eventos de domínio e a linha da V17 na tabela das migrações).
@@ -111,8 +146,16 @@ nenhuma entidade de `ledger` nem de `classification`; o front.
   contexto sobe (`republish-outstanding-events-on-restart`);
 - **sem transação:** `publish` fora de transação lança `IllegalStateException`.
 
-`EventRetryTest`: falhas 1 a 5 agendam em 1 min, 5 min, 30 min, 2 h e 12 h; a quinta falha não agenda nada para aquela
-publicação; duas falhas seguidas deixam um só agendamento, o mais cedo.
+`EventRetryTest` (sem relógio):
+- erro do item: as falhas 1 a 4 agendam em 1 min, 5 min, 30 min e 2 h; a 5ª deixa a publicação parada, sem agendamento;
+- fonte fora: 1 min, 5 min, 30 min, 2 h, 12 h, 12 h, 12 h…, e a publicação nunca para (10 falhas seguidas, ainda agendada);
+- duas publicações com falha deixam um só agendamento, o mais cedo;
+- a fonte volta: uma publicação nova do mesmo listener dá certo, e as que esperavam por fonte fora são reenviadas na hora;
+- a subida: a que esperava 2 h (falhou 1 h antes de o app cair) passa a esperar 2 h contadas da subida; a que nunca falhou e
+  ficou incompleta é reenviada na hora; a parada continua parada.
+
+`ArchitectureTest`: as regras passam no código de hoje, e cada uma reprova o caso de teste dela. O `equals` das cinco classes:
+dois valores montados com as mesmas entradas são iguais, e com uma entrada diferente não.
 
 ### Decidido
 - O núcleo do Modulith com repositório próprio, não o módulo JDBC: o `DatabaseType` dele é um enum fechado que lança
@@ -127,8 +170,14 @@ publicação; duas falhas seguidas deixam um só agendamento, o mais cedo.
 - `completion-mode`: o padrão do Modulith (marca a publicação concluída), não apagar nem arquivar; as concluídas com mais de
   30 dias são apagadas pela própria `EventRetry` ao reagendar (sem agendador periódico novo).
 - O evento serializado em JSON pelo `spring-modulith-events-jackson` (o Jackson do Boot).
-- A espera conta pelas falhas da publicação (`completion_attempts`), não por uma pausa da fila inteira: cada publicação é um
-  item.
+- A espera conta pelas falhas da publicação, por tipo (`source_failures`, `item_failures`), não por uma pausa da fila
+  inteira: cada publicação é um item. O `completion_attempts` do Modulith fica como ele o mantém, sem uso nosso.
+- A fonte fora nunca para a publicação (decidido com o usuário): uma queda longa se resolve sozinha quando a fonte volta.
+- Com o app desligado a espera não corre, e a da vez recomeça na subida (decidido com o usuário): não precisa gravar nada no
+  desligamento, e vale igual quando o app cai sem aviso. Por isso o `republish-outstanding-events-on-restart` fica desligado
+  e a subida é do `EventRetry`.
+- As regras do ArchUnit reconhecem o caso de uso e o repositório pelo nome (`*UseCase`, `*Repository`), que é a convenção do
+  código de hoje.
 
 ### Parar se
 - O `spring-modulith-bom` 2.1.2 não for compatível com o Spring Boot 4.1 do `pom.xml` (versões em conflito, falha ao subir o
@@ -136,8 +185,12 @@ publicação; duas falhas seguidas deixam um só agendamento, o mais cedo.
 - O núcleo do Modulith exigir o módulo JDBC (ou outro store) mesmo com um `EventPublicationRepository` próprio, ou não
   tiver como registrar o listener com `@TransactionalEventListener` e executor próprio: pare e descreva; a saída seria a
   opção sem Modulith (a mesma tabela, com código nosso), que é decisão do usuário.
-- O registro não chamar `markFailed` e `markResubmitted` do repositório (sem isso não há contagem de falhas por publicação):
-  pare em vez de contar em outro lugar.
+- O registro não chamar `markFailed` e `markResubmitted` do repositório, ou o `EventRetry` não tiver como saber a exceção
+  que fez o listener falhar (sem isso não há os dois tipos de falha): pare em vez de contar em outro lugar.
+- O `equals` novo de uma das cinco classes mudar um comportamento (algum código comparando por identidade de propósito, um
+  `Set` ou `Map` delas que passaria a juntar valores): pare e descreva.
+- Uma regra do ArchUnit reprovar código de hoje que não é desta etapa (fora as cinco classes do `equals`): pare em vez de
+  afrouxar a regra.
 - A publicação na mesma transação brigar com o SQLite (`SQLITE_BUSY` no commit com o listener gravando, mesmo com o
   `busy_timeout` e o `BEGIN IMMEDIATE` do `DataSourceConfig`).
 - Algum caso dos Comportamentos só passar com `Thread.sleep` fixo no teste (use espera por condição, como o
@@ -146,6 +199,7 @@ publicação; duas falhas seguidas deixam um só agendamento, o mais cedo.
 ### Pronto quando
 - `cd back && mvn install` verde (ArchUnit, `NullableDaApiTest`, os testes acima).
 - `node tools/verificar.mjs` sem apontamentos (ADR-0045 aceito, ADR-0043 substituído, índice).
+- O `ArchitectureTest` tem as sete regras novas, e o teste de cada uma reprova o caso que a viola.
 - O app sobe com o banco de dev (`java -jar back/target/financas.jar`), a V17 aplicada, e o log não mostra erro do Modulith.
 
 ### Handoff
@@ -172,7 +226,8 @@ consultado na BrasilAPI por esse evento. Sai o `CompanyWorker`, a rodada e a lei
   publica.
 - `classification/application/company/ConsultCompanyUseCase.java` (novo, no lugar do `ConsultCompaniesUseCase`):
   `execute(String cnpj)`: com resposta guardada, ou sem nenhum favorecido com esse CNPJ, não faz nada; senão consulta; "achou"
-  e "não existe" são gravados como hoje; "indisponível" lança `CompanyRegistryUnavailable` (a publicação fica com falha).
+  e "não existe" são gravados como hoje; "indisponível" lança `CompanyRegistryUnavailable`, subclasse de `SourceUnavailableException` (fonte fora: a publicação
+  espera e não para).
   Sai a rodada, o `Round`, o `MAX_PER_ROUND` e o `payees.findAll()`.
 - `PayeeRepository` ganha `boolean existsWithIdentifier(PayeeIdentifier)` (ou consulta equivalente) para a conferência, sem
   `findAll()`.
@@ -204,7 +259,8 @@ Fluxos:
 - a pessoa adiciona um CNPJ a um favorecido pela tela: mesma consulta, um evento só;
 - juntar dois favorecidos, com o CNPJ já consultado: nenhuma consulta nova à BrasilAPI (o caso de uso vê a resposta
   guardada);
-- a BrasilAPI responde 503: a publicação fica com falha, e com a BrasilAPI de volta o reenvio grava a empresa;
+- a BrasilAPI responde 503: a publicação fica esperando (fonte fora, não para), e com a BrasilAPI de volta o reenvio grava a
+  empresa;
 - o lote que cria o favorecido falha: não há publicação nem consulta;
 - desfazer a criação do favorecido não consulta nada;
 - a tarefa única publica para o CNPJ pendente de antes da atualização e não roda de novo na segunda subida.
@@ -265,7 +321,8 @@ resultado que passa a "achou" dispara `OrderFound`, e o nome é dado por esse ev
   `isConfirmedExpense()`, data antes do "desde": nada); com resultado guardado e sem `again`, nada; senão busca como hoje (a
   janela, o `ignorar`, o valor no texto, o modelo, `OrderMatching.match`) e desempata com os "achou" guardados do mesmo
   `Message-ID` (`findFoundByMessageId`, no lugar do `results.found()` inteiro). Caixa ou modelo fora lança
-  `OrderSourceUnavailable` com o motivo (a publicação fica com falha). Sai o `MAX_PER_ROUND`, o `Round` e o
+  `OrderSourceUnavailable`, subclasse de `SourceUnavailableException`, com o motivo (fonte fora: a publicação espera e não
+  para). Sai o `MAX_PER_ROUND`, o `Round` e o
   `transactions.findAll()`.
 - `classification/application/order/ApplyOrderNameUseCase.java` (novo, no lugar do `ApplyOrderNamesUseCase`):
   `execute(long transactionId)`: o resultado ainda é "achou" e não foi aplicado, a transação não tem nome dado pela pessoa:
@@ -320,8 +377,8 @@ Fluxos:
 - o Pix pendente que é classificado como receita antes de a busca rodar: a busca roda, relê e não grava nada;
 - a transferência corrigida para gasto: é buscada;
 - o fato pendente de autorização não é buscado; quando a fonte o confirma, é;
-- o Gmail fora (o `FakeMailbox` falhando) ou o Ollama fora (`down()`): a publicação fica com falha e o motivo no
-  `last_error`; com a fonte de volta, o reenvio grava "achou" e o nome;
+- o Gmail fora (o `FakeMailbox` falhando) ou o Ollama fora (`down()`): a publicação fica esperando (fonte fora, não para),
+  com o motivo no `last_error`; com a fonte de volta, o reenvio grava "achou" e o nome;
 - o lote da sincronização falha: nenhuma publicação, nenhuma busca;
 - a fonte apaga a transação antes da busca: a busca relê, não acha e não grava nada; o resultado guardado sai em cascata como
   hoje;
@@ -383,7 +440,7 @@ tentativas, se parou) e um "Tentar de novo".
   - `boot/web/BackgroundController.java` (novo) e o caso de uso em `boot/application` (ou onde o ArchUnit deixar ler o
     registro): `GET /api/background` devolve as publicações com falha (o trabalho, pelo `listener_id` traduzido para um nome:
     "Consulta de CNPJ", "Busca do pedido", "Nome do pedido"; o resumo do evento: o CNPJ ou a transação com data e valor; o
-    `last_error`; as tentativas; parada ou com o próximo reenvio); `POST /api/background/retry` reenvia as paradas (zera a
+    `last_error`; o tipo da falha; as tentativas; parada, ou esperando a fonte, ou com o próximo reenvio); `POST /api/background/retry` reenvia as paradas (zera a
     contagem delas) e acorda o despertador.
   - O contrato `contrato/openapi.json` regenerado; as views novas com `@Nullable` onde cabe (ADR-0032).
 - Front:
@@ -412,7 +469,8 @@ ela some da lista.
 
 Specs: o drawer mostra o botão só para "sem email" e "ambíguo" (não para "achou", nem sem resultado, nem sem email
 configurado); "Buscando…" durante a chamada; o erro do 503 aparece. A seção Em segundo plano não aparece sem falhas; com uma
-parada, mostra a linha e o botão; com só falhas aguardando reenvio, mostra quando é o próximo e não mostra o botão.
+parada (erro do item), mostra a linha e o botão; com a fonte fora, mostra "esperando o Gmail voltar" (ou o Ollama, ou a
+BrasilAPI) com o próximo reenvio e não mostra o botão.
 
 ### Decidido
 - "Buscar de novo" só para "sem email" e "ambíguo": o "achou" já deu o nome, e refazer poderia trocar um nome bom.

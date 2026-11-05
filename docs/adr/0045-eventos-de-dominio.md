@@ -42,10 +42,14 @@ o domínio diz "isto aconteceu, com estes dados", e quem precisa reage a esses d
 5. **O listener é um adaptador fino.** Ele recebe o evento e chama um caso de uso por item (consultar um CNPJ, buscar o
    pedido de uma transação, dar o nome de um pedido). O caso de uso relê o estado atual e descarta o evento que deixou de
    valer. Cada trabalho tem um executor de uma thread só (o Ollama atende um por vez, e o Gmail não gosta de rajada).
-6. **Falha e retentativa.** A fonte fora (Gmail, Ollama, BrasilAPI) faz o caso de uso lançar exceção e a publicação fica
-   como falha. Um despertador único (não periódico) reenvia as que falharam, com espera de 1 min, 5 min, 30 min, 2 h e
-   12 h; depois de 5 falhas a publicação para e só volta pelo "tentar de novo" da tela Sistema. Na subida, as incompletas
-   são reenviadas.
+6. **Falha e retentativa.** São dois tipos de falha. A **fonte fora** (Gmail, Ollama, BrasilAPI indisponíveis: o caso de
+   uso lança uma `SourceUnavailableException`) nunca faz a publicação parar: o reenvio continua com espera crescente (1 min,
+   5 min, 30 min, 2 h e depois a cada 12 h) até a fonte voltar. O **erro do próprio item** (qualquer outra exceção) conta
+   para parar: na 5ª falha, a publicação para e só volta pelo "tentar de novo" da tela Sistema. Quem reenvia é um
+   despertador único (não periódico), que agenda o próximo reenvio vencido; quando uma publicação de um listener dá certo,
+   as dele que esperavam por fonte fora são reenviadas na hora (a fonte voltou). **Com o app desligado, a espera não corre:** na
+   subida, a espera da vez recomeça contada da subida, e a publicação que nunca chegou a ser tratada (o app caiu antes)
+   é entregue na hora.
 7. **Comando não é evento.** O pedido da pessoa (o "buscar de novo" de um pedido) entra pela API e chama o caso de uso
    direto, de forma síncrona, com o resultado ou o erro na resposta.
 8. **O lote fica como unidade do desfazer.** Sai o `BatchRecorded` (o aviso depois do commit do lote) e os trabalhadores
@@ -61,6 +65,13 @@ o domínio diz "isto aconteceu, com estes dados", e quem precisa reage a esses d
 10. **Na atualização**, uma tarefa única na primeira subida publica os eventos do que está pendente (CNPJ sem resposta,
     gasto nunca buscado) e grava que já fez. Não é varredura recorrente.
 11. **Fica** o `SyncScheduler` do Pluggy: é o único ponto periódico, porque o Pluggy não avisa o PC.
+12. **Toda classe do domínio implementa `equals` e `hashCode`.** Record, enum, interface, exceção e classe utilitária (só
+    estáticos, construtor privado) já cumprem; a classe com estado escreve os dois. O record que guarda eventos os escreve
+    sem a lista.
+13. **O ArchUnit guarda o uso certo:** evento é record no domínio; só repositório usa o `DomainEventPublisher`; o
+    `ApplicationEventPublisher` e o Modulith só em `boot.infra.events`; listener de evento de domínio fica em `infra`, é
+    `@TransactionalEventListener` com `@Async` num executor nomeado e não usa repositório (chama caso de uso); e a regra do
+    item 12.
 
 ## Alternativas consideradas
 - **Fila por trabalho no banco (outbox, a proposta original da issue):** cada porta de entrada precisaria de um `INSERT`
@@ -69,6 +80,7 @@ o domínio diz "isto aconteceu, com estes dados", e quem precisa reage a esses d
   evento.
 - **Eventos deduzidos da diferença entre antes e depois:** dispensaria a lista na entidade, mas o evento sairia do estado, não
   da intenção, e não é como o usuário prefere trabalhar.
+- **Parar também com a fonte fora (5 falhas, umas 14 h):** uma queda de fim de semana pararia tudo à espera de um clique.
 - **Eventos só em memória:** perderiam o evento se o app caísse entre o commit e o tratamento.
 - **Módulo JDBC do Modulith:** recusa o SQLite (`Unsupported database type`) por um enum fechado.
 - **Evento para o "buscar de novo":** é pedido da pessoa, não fato do domínio, e a tela quer o resultado na hora.
