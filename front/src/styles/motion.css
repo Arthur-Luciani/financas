@@ -167,14 +167,11 @@ html[data-painel-vt]::view-transition-old(root) {
 }
 
 /*
- * O painel tem nome próprio: elementos com nome são pintados acima do resto da página, e sem isso os cartões
- * passariam por cima dele. Ele não anima pela transição (a entrada e a saída são do próprio painel,
- * `anim-slide-in` e `anim-slide-out`): o grupo só acompanha o elemento e fica na frente.
+ * O painel tem nome próprio (`vt-painel`, posto por `shared/panel-transition.ts`): elementos com nome são
+ * pintados acima do resto da página, e sem isso os cartões passariam por cima dele. Ele não anima pela
+ * transição (a entrada e a saída são do próprio painel, `anim-slide-in` e `anim-slide-out`): o grupo só
+ * acompanha o elemento e fica na frente.
  */
-html[data-painel-vt] app-side-panel:not(.modal) {
-  view-transition-name: vt-painel;
-}
-
 html[data-painel-vt]::view-transition-group(vt-painel) {
   animation: none;
   z-index: 10;

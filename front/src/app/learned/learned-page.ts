@@ -193,7 +193,8 @@ export class LearnedPage {
         // cai na página onde o favorecido está
         const index = this.rows().indexOf(e);
         if (index >= 0 && Math.floor(index / PAGE_SIZE) + 1 !== this.page()) this.url.go(Math.floor(index / PAGE_SIZE) + 1);
-        if (this.openKey() !== this.keyOf(e)) this.toggle(e);
+        // a abertura vinda da URL não é de quem clicou: sem a transição, para a rolagem seguinte já achar o layout final
+        if (this.openKey() !== this.keyOf(e)) this.toggle(e, false);
         setTimeout(() => document.getElementById(this.anchorOf(e))?.scrollIntoView?.({ block: 'start' }));
       });
     });
@@ -230,12 +231,14 @@ export class LearnedPage {
     return ids.length === 0 ? '' : ids.length === 1 ? this.accounts.label(ids[0]) : 'Várias contas';
   }
 
-  protected toggle(e: PayeeEntry): void {
+  protected toggle(e: PayeeEntry, animate = true): void {
+    this.panelTransition.settle();
     const key = this.keyOf(e);
     if (this.openKey() === key) {
       this.close();
       return;
     }
+    const wasOpen = this.openKey() !== null;
     this.remember();
     const show = (): void => {
       this.openKey.set(key);
@@ -244,28 +247,27 @@ export class LearnedPage {
       this.draft.set({ nickname: e.nickname ?? '' });
     };
     // o painel abrindo faz o conteúdo recuar: passa pela transição (#458); trocar de favorecido, não
-    if (this.openKey() === null) this.panelTransition.run('abre', show);
-    else show();
+    this.panelTransition.change(wasOpen, true, show, animate);
   }
 
   protected toggleGeneral(): void {
+    this.panelTransition.settle();
     if (this.openKey() === GENERAL) {
       this.close();
       return;
     }
+    const wasOpen = this.openKey() !== null;
     this.remember();
-    const show = (): void => {
+    this.panelTransition.change(wasOpen, true, () => {
       this.reset();
       this.openKey.set(GENERAL);
-    };
-    if (this.openKey() === null) this.panelTransition.run('abre', show);
-    else show();
+    });
   }
 
   /** Fecha o painel e devolve o foco à linha de onde ele foi aberto. */
   protected close(): void {
-    if (this.openKey() !== null) this.panelTransition.run('fecha', () => this.reset());
-    else this.reset();
+    this.panelTransition.settle();
+    this.panelTransition.change(this.openKey() !== null, false, () => this.reset());
     const origin = this.origin;
     this.origin = null;
     if (origin?.isConnected) origin.focus();

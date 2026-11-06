@@ -54,6 +54,7 @@ export class TransactionDrawerStore {
   private revealNext = false;
 
   open(transactionId: number, ids: readonly number[] = [], byKey = false, focusPanel = true): void {
+    this.panelTransition.settle();
     this.revealNext = byKey;
     this.focusPanel = focusPanel;
     const current = this.transactionId();
@@ -65,6 +66,7 @@ export class TransactionDrawerStore {
   }
 
   private go(transactionId: number, ids: readonly number[]): void {
+    this.panelTransition.settle();
     if (this.transactionId() === null && typeof document !== 'undefined') {
       this.origin = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     }
@@ -78,11 +80,7 @@ export class TransactionDrawerStore {
       this.transactionId.set(transactionId);
     };
     // o painel abrindo faz o conteúdo recuar: a mudança passa pela transição (#458); a troca entre transações, não
-    if (this.transactionId() === null && typeof document !== 'undefined') {
-      this.panelTransition.run('abre', show);
-    } else {
-      show();
-    }
+    this.panelTransition.change(this.transactionId() !== null, true, show);
     if (this.revealNext) {
       this.revealNext = false;
       this.reveal.update((n) => n + 1);
@@ -98,16 +96,13 @@ export class TransactionDrawerStore {
   }
 
   close(): void {
+    this.panelTransition.settle();
     const hide = (): void => {
       this.transactionId.set(null);
       this.ids.set([]);
       this.switchTo.set(null);
     };
-    if (this.transactionId() !== null && typeof document !== 'undefined') {
-      this.panelTransition.run('fecha', hide);
-    } else {
-      hide();
-    }
+    this.panelTransition.change(this.transactionId() !== null, false, hide);
     const origin = this.origin;
     this.origin = null;
     if (origin?.isConnected) {
