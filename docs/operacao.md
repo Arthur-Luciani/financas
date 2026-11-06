@@ -89,6 +89,14 @@ atualiza com um toque (ADR-0025, item 8):
   <img src="../.github/readme/da-release-ao-pc-claro.svg" width="960" alt="No GitHub: o merge na main, o PR de versão do release-please, a tag e a Release com o instalador e o SHA256. No PC: o Cofre pergunta ao GitHub a cada 6 horas e mostra o aviso; a pessoa toca em Atualizar; a tarefa do Windows baixa o instalador, confere o SHA256 e o roda em silêncio com backup; a versão nova entra no ar, ou a anterior volta se falhar.">
 </picture>
 
+1. O merge na `main` vira uma release: o release-please faz a tag, e o job do instalador anexa o `.exe` e o `.sha256`.
+2. O Cofre pergunta ao GitHub (a cada 6 h, ou no "Verificar atualizações") e mostra o aviso.
+3. Você toca em **Atualizar**: nunca é sozinho.
+4. A tarefa do Windows baixa o instalador dessa versão e confere o SHA256.
+5. O instalador roda em silêncio, com backup, e a versão nova entra no ar. Se falhar (o ramo tracejado), a anterior
+   continua no ar.
+
+Em detalhe:
 
 - **Aviso**: no pé da barra lateral, "v1.3.0 disponível · Ver"; na bandeja, o item **Atualizar para
   v1.3.0…** (abre o Cofre no aviso). Ele consulta as releases ao abrir e a cada 30 min, mas o GitHub só

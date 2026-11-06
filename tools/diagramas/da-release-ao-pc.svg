@@ -3,25 +3,19 @@
 da-release-ao-pc-%tema%.svg: do merge na main ao Cofre atualizado no PC (ADR-0025, item 8; docs/operacao.md, "Atualizar pelo app").
 Gerado por tools/diagramas.mjs a partir de tools/diagramas/da-release-ao-pc.svg: não edite o
 .github/readme/, edite o modelo e rode `node tools/diagramas.mjs`. A versão clara e a escura diferem só nas cores.
-Fica no docs/operacao.md, então o texto é em português.
+Fica no docs/operacao.md, em português.
 
-Loop de 16 s, uma duração só. Linha do tempo (segundos):
-0 a 1,0    o PR é mergeado na main
-1,0 a 3,2  o release-please atualiza o PR de versão; ao mergear, sai a tag vX.Y.Z
-3,2 a 5,4  a GitHub Release nasce; minutos depois o job do instalador anexa o .exe e o .sha256 (só aí ela conta)
-5,6 a 8,4  o Cofre pergunta ao GitHub (a cada 6 h, ou no "Verificar atualizações") e a resposta volta
-8,4 a 9,2  o aviso "vX.Y.Z disponível" aparece no pé da barra lateral
-9,2 a 10,0 a pessoa toca em Atualizar: nunca é sozinho
-10,0 a 10,8 o serviço grava o pedido e dispara a tarefa \Domus\Cofre\Atualizar (SYSTEM)
-10,8 a 12,2 a tarefa baixa o instalador dessa versão e confere o SHA256
-12,2 a 13,0 o instalador roda em silêncio: backup, versão nova
-13,0 a 14,0 a versão nova responde e a tela recarrega; na falha (tracejado), volta a anterior
-14,0 a 16  quadro final parado e o loop recomeça
-Com prefers-reduced-motion, nada anima: fica o quadro final (a versão nova no ar).
+Duas faixas (GitHub e o PC) e uma coisa só atravessando: a versão nova. Os números casam com a lista do operacao.md:
+1 o merge vira release, 2 o Cofre fica sabendo, 3 você toca em Atualizar, 4 a tarefa baixa e confere, 5 instala.
+Loop de 25,1 s com duas passadas. Na primeira dá certo: a versão nova entra no ar. Na segunda (outra versão), o instalador
+falha e a animação percorre o ramo tracejado de volta: a versão anterior continua no ar. As linhas do download e da
+volta só aparecem quando são usadas. Os pontos andam todos a 280 px/s; as esperas são fixas. Os tempos foram calculados
+de uma lista de passos (caminho, espera): mudou um caminho, recalcule a sequência inteira.
+Com prefers-reduced-motion, nada anima: fica o quadro do sucesso, com o ramo da falha à vista.
 -->
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 420" width="960" height="420" role="img" aria-labelledby="t d">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 440" width="960" height="440" role="img" aria-labelledby="t d">
 <title id="t">Da release ao Cofre atualizado no PC</title>
-<desc id="d">No GitHub: o PR mergeado na main, o PR de versão do release-please, a tag e a Release com o instalador e o SHA256. No PC: o Cofre pergunta ao GitHub a cada 6 horas e mostra o aviso da versão nova; a pessoa toca em Atualizar; a tarefa do Windows baixa o instalador, confere o SHA256 e o roda em silêncio com backup; a versão nova entra no ar, ou, se falhar, a anterior volta.</desc>
+<desc id="d">Duas faixas, GitHub e o PC. 1, o merge na main passa pelo release-please, vira a tag e a Release, que ganha o instalador e o SHA256. 2, o Cofre pergunta ao GitHub e mostra o aviso da versão nova. 3, você toca em Atualizar. 4, a tarefa do Windows baixa o instalador e confere o SHA256. 5, o instalador roda em silêncio, com backup, e a versão nova entra no ar. Numa segunda vez, o instalador falha e a versão anterior volta.</desc>
 <style>
 :root { --bg:%bg%; --surface:%surface%; --sunk:%sunk%; --ink:%ink%; --soft:%soft%; --muted:%muted%; --line:%line%;
   --line-strong:%line_strong%; --accent:%accent%; --accent-soft:%accent_soft%; --brass:%brass%; --ok:%ok%; --ok-soft:%ok_soft%;
@@ -29,182 +23,377 @@ Com prefers-reduced-motion, nada anima: fica o quadro final (a versão nova no a
 text { font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif; fill: var(--ink); }
 .mono { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 12px; fill: var(--soft); }
 .small { font-size: 12px; fill: var(--muted); }
-.lane { font-size: 12px; fill: var(--soft); font-weight: 600; letter-spacing: .06em; }
+.lane { font-size: 12px; font-weight: 700; letter-spacing: .06em; fill: var(--soft); }
 .box { fill: var(--surface); stroke: var(--line-strong); stroke-width: 1.2; }
 .ico { fill: none; stroke: var(--soft); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .rail { stroke: var(--line-strong); stroke-width: 1.5; stroke-dasharray: 2 5; fill: none; stroke-linecap: round; }
-.glow { fill: none; stroke: var(--accent); stroke-width: 2; opacity: 0; }
+.glow { fill: none; stroke: var(--accent); stroke-width: 2.2; opacity: 0; }
+.badge { fill: var(--brass); }
+.badge-n { font-size: 12px; font-weight: 700; fill: var(--surface); }
 
-/* estado padrão = quadro final (é o que fica com movimento reduzido) */
-.mv { opacity: 0; }
+/* estado padrão = o quadro do sucesso (é o que fica com movimento reduzido) */
+.ver, .ask, .dot, .pkg, .back, .err, .restore { opacity: 0; }
 
-.anim .flow  { animation: flow 16s linear infinite; }
-.anim .ask   { animation: ask 16s linear infinite; }
-.anim .dl    { animation: dl 16s linear infinite; }
-.anim .assets { animation: assets 16s linear infinite; }
-.anim .notice { animation: notice 16s linear infinite; }
-.anim .sha   { animation: sha 16s linear infinite; }
-.anim .live  { animation: live 16s linear infinite; }
-.anim .g1 { animation: g1 16s linear infinite; }
-.anim .g2 { animation: g2 16s linear infinite; }
-.anim .g3 { animation: g3 16s linear infinite; }
-.anim .g4 { animation: g4 16s linear infinite; }
-.anim .gSvc { animation: gSvc 16s linear infinite; }
-.anim .gUser { animation: gUser 16s linear infinite; }
-.anim .gTask { animation: gTask 16s linear infinite; }
-.anim .gInst { animation: gInst 16s linear infinite; }
+.anim .ver { animation: ver 25.1s linear infinite; }
+.anim .ask { animation: ask 25.1s linear infinite; }
+.anim .dot { animation: dot 25.1s linear infinite; }
+.anim .pkg { animation: pkg 25.1s linear infinite; }
+.anim .back { animation: back 25.1s linear infinite; }
+.anim .gMerge { animation: gMerge 25.1s linear infinite; }
+.anim .gRp { animation: gRp 25.1s linear infinite; }
+.anim .gTag { animation: gTag 25.1s linear infinite; }
+.anim .gRel { animation: gRel 25.1s linear infinite; }
+.anim .gSvc { animation: gSvc 25.1s linear infinite; }
+.anim .gYou { animation: gYou 25.1s linear infinite; }
+.anim .gTask { animation: gTask 25.1s linear infinite; }
+.anim .gDl { animation: gDl 25.1s linear infinite; }
+.anim .gInst { animation: gInst 25.1s linear infinite; }
+.anim .assets { animation: assets 25.1s linear infinite; }
+.anim .notice { animation: notice 25.1s linear infinite; }
+.anim .sha { animation: sha 25.1s linear infinite; }
+.anim .backup { animation: backup 25.1s linear infinite; }
+.anim .live { animation: live 25.1s linear infinite; }
+.anim .err { animation: err 25.1s linear infinite; }
+.anim .restore { animation: restore 25.1s linear infinite; }
+.anim .railDl { animation: railDl 25.1s linear infinite; }
+.anim .railFail { animation: railFail 25.1s linear infinite; }
 
-@keyframes flow {
-  0%     { opacity: 0; transform: translate(90px,110px); }
-  1%     { opacity: 1; transform: translate(90px,110px); }
-  6%     { opacity: 1; transform: translate(240px,110px); }
-  8%     { opacity: 1; transform: translate(240px,110px); }
-  14%    { opacity: 1; transform: translate(400px,110px); }
-  16%    { opacity: 1; transform: translate(400px,110px); }
-  20%    { opacity: 1; transform: translate(550px,110px); }
-  22%    { opacity: 1; transform: translate(550px,110px); }
-  27%    { opacity: 1; transform: translate(700px,110px); }
-  28%,100% { opacity: 0; transform: translate(700px,110px); }
+@keyframes ver {
+  0% { opacity: 0; transform: translate(134px,104px); }
+  2.19% { opacity: 0; transform: translate(134px,104px); }
+  2.39% { opacity: 1; transform: translate(134px,104px); }
+  3.64% { opacity: 1; transform: translate(222px,104px); }
+  5.24% { opacity: 1; transform: translate(298px,104px); }
+  6.12% { opacity: 1; transform: translate(360px,104px); }
+  7.31% { opacity: 1; transform: translate(440px,104px); }
+  9.59% { opacity: 1; transform: translate(600px,104px); }
+  9.91% { opacity: 0; transform: translate(600px,104px); }
+  100% { opacity: 0; transform: translate(600px,104px); }
 }
 @keyframes ask {
-  0%,34% { opacity: 0; transform: translate(90px,262px); }
-  35%    { opacity: 1; transform: translate(90px,262px); }
-  38%    { opacity: 1; transform: translate(90px,196px); }
-  44%    { opacity: 1; transform: translate(700px,196px); }
-  45%    { opacity: 1; transform: translate(700px,150px); }
-  46%    { opacity: 1; transform: translate(700px,196px); }
-  50%    { opacity: 1; transform: translate(90px,196px); }
-  52%    { opacity: 1; transform: translate(90px,262px); }
-  53%,100% { opacity: 0; transform: translate(90px,262px); }
+  0% { opacity: 0; transform: translate(110px,284px); }
+  15.37% { opacity: 0; transform: translate(110px,284px); }
+  15.57% { opacity: 1; transform: translate(110px,284px); }
+  17.33% { opacity: 1; transform: translate(110px,160px); }
+  25.87% { opacity: 1; transform: translate(710px,160px); }
+  26.18% { opacity: 1; transform: translate(710px,138px); }
+  26.18% { opacity: 1; transform: translate(710px,138px); }
+  26.49% { opacity: 1; transform: translate(710px,160px); }
+  35.03% { opacity: 1; transform: translate(110px,160px); }
+  36.8% { opacity: 1; transform: translate(110px,284px); }
+  37.11% { opacity: 0; transform: translate(110px,284px); }
+  100% { opacity: 0; transform: translate(110px,284px); }
 }
-@keyframes dl {
-  0%,67% { opacity: 0; transform: translate(760px,150px); }
-  68%    { opacity: 1; transform: translate(760px,150px); }
-  71%    { opacity: 1; transform: translate(760px,212px); }
-  75%    { opacity: 1; transform: translate(640px,212px); }
-  76%    { opacity: 1; transform: translate(640px,262px); }
-  77%,100% { opacity: 0; transform: translate(640px,262px); }
+@keyframes dot {
+  0% { opacity: 0; transform: translate(306px,320px); }
+  38.99% { opacity: 0; transform: translate(306px,320px); }
+  39.19% { opacity: 1; transform: translate(306px,320px); }
+  39.84% { opacity: 1; transform: translate(352px,320px); }
+  42.63% { opacity: 1; transform: translate(410px,320px); }
+  43.48% { opacity: 1; transform: translate(470px,320px); }
+  43.8% { opacity: 0; transform: translate(470px,320px); }
+  67.52% { opacity: 0; transform: translate(410px,320px); }
+  67.71% { opacity: 1; transform: translate(410px,320px); }
+  68.57% { opacity: 1; transform: translate(470px,320px); }
+  68.89% { opacity: 0; transform: translate(470px,320px); }
+  100% { opacity: 0; transform: translate(470px,320px); }
 }
-@keyframes assets { 0%,30% { opacity: 0; } 33%,96% { opacity: 1; } 99%,100% { opacity: 0; } }
-@keyframes notice { 0%,52% { opacity: 0; } 55%,96% { opacity: 1; } 99%,100% { opacity: 0; } }
-@keyframes sha    { 0%,75% { opacity: 0; } 77%,96% { opacity: 1; } 99%,100% { opacity: 0; } }
-@keyframes live   { 0%,82% { opacity: 0; } 85%,96% { opacity: 1; } 99%,100% { opacity: 0; } }
-@keyframes g1 { 0% { opacity: 1; } 5%,100% { opacity: 0; } }
-@keyframes g2 { 0%,5% { opacity: 0; } 6%,9% { opacity: 1; } 11%,100% { opacity: 0; } }
-@keyframes g3 { 0%,13% { opacity: 0; } 14%,17% { opacity: 1; } 19%,100% { opacity: 0; } }
-@keyframes g4 { 0%,19% { opacity: 0; } 20%,23% { opacity: 1; } 25%,26% { opacity: 0; } 27%,34% { opacity: 1; } 36%,100% { opacity: 0; } }
-@keyframes gSvc { 0%,33% { opacity: 0; } 35%,37% { opacity: 1; } 39%,51% { opacity: 0; } 52%,55% { opacity: 1; } 57%,100% { opacity: 0; } }
-@keyframes gUser { 0%,57% { opacity: 0; } 58%,62% { opacity: 1; } 64%,100% { opacity: 0; } }
-@keyframes gTask { 0%,62% { opacity: 0; } 63%,68% { opacity: 1; } 70%,100% { opacity: 0; } }
-@keyframes gInst { 0%,76% { opacity: 0; } 77%,82% { opacity: 1; } 84%,100% { opacity: 0; } }
+@keyframes pkg {
+  0% { opacity: 0; transform: translate(760px,138px); }
+  44.88% { opacity: 0; transform: translate(760px,138px); }
+  45.08% { opacity: 1; transform: translate(760px,138px); }
+  46.67% { opacity: 1; transform: translate(760px,250px); }
+  48.38% { opacity: 1; transform: translate(640px,250px); }
+  48.95% { opacity: 1; transform: translate(640px,290px); }
+  52.13% { opacity: 1; transform: translate(670px,320px); }
+  52.99% { opacity: 1; transform: translate(730px,320px); }
+  53.31% { opacity: 0; transform: translate(730px,320px); }
+  57.17% { opacity: 0; transform: translate(810px,320px); }
+  57.37% { opacity: 1; transform: translate(810px,320px); }
+  58.15% { opacity: 1; transform: translate(865px,320px); }
+  58.47% { opacity: 0; transform: translate(865px,320px); }
+  69.96% { opacity: 0; transform: translate(760px,138px); }
+  70.16% { opacity: 1; transform: translate(760px,138px); }
+  71.76% { opacity: 1; transform: translate(760px,250px); }
+  73.46% { opacity: 1; transform: translate(640px,250px); }
+  74.03% { opacity: 1; transform: translate(640px,290px); }
+  77.22% { opacity: 1; transform: translate(670px,320px); }
+  78.07% { opacity: 1; transform: translate(730px,320px); }
+  78.39% { opacity: 0; transform: translate(730px,320px); }
+  100% { opacity: 0; transform: translate(730px,320px); }
+}
+@keyframes back {
+  0% { opacity: 0; transform: translate(770px,346px); }
+  84.65% { opacity: 0; transform: translate(770px,346px); }
+  84.85% { opacity: 1; transform: translate(770px,346px); }
+  85.5% { opacity: 1; transform: translate(770px,392px); }
+  87.28% { opacity: 1; transform: translate(895px,392px); }
+  87.88% { opacity: 1; transform: translate(895px,350px); }
+  88.2% { opacity: 0; transform: translate(895px,350px); }
+  100% { opacity: 0; transform: translate(895px,350px); }
+}
+@keyframes gMerge {
+  0% { opacity: 0; }
+  0.6% { opacity: 0; }
+  1.2% { opacity: 1; }
+  3.59% { opacity: 1; }
+  4.58% { opacity: 0; }
+  100% { opacity: 0; }
+}
+@keyframes gRp {
+  0% { opacity: 0; }
+  2.65% { opacity: 0; }
+  3.24% { opacity: 1; }
+  6.03% { opacity: 1; }
+  7.03% { opacity: 0; }
+  100% { opacity: 0; }
+}
+@keyframes gTag {
+  0% { opacity: 0; }
+  5.12% { opacity: 0; }
+  5.72% { opacity: 1; }
+  8.11% { opacity: 1; }
+  9.11% { opacity: 0; }
+  100% { opacity: 0; }
+}
+@keyframes gRel {
+  0% { opacity: 0; }
+  8.99% { opacity: 0; }
+  9.59% { opacity: 1; }
+  17.56% { opacity: 1; }
+  18.55% { opacity: 0; }
+  100% { opacity: 0; }
+}
+@keyframes gSvc {
+  0% { opacity: 0; }
+  13.77% { opacity: 0; }
+  14.37% { opacity: 1; }
+  16.36% { opacity: 1; }
+  17.36% { opacity: 0; }
+  35.8% { opacity: 0; }
+  36.4% { opacity: 1; }
+  38.39% { opacity: 1; }
+  39.39% { opacity: 0; }
+  100% { opacity: 0; }
+}
+@keyframes gYou {
+  0% { opacity: 0; }
+  40.04% { opacity: 0; }
+  40.64% { opacity: 1; }
+  44.22% { opacity: 1; }
+  45.22% { opacity: 0; }
+  63.99% { opacity: 0; }
+  64.58% { opacity: 1; }
+  66.97% { opacity: 1; }
+  67.97% { opacity: 0; }
+  100% { opacity: 0; }
+}
+@keyframes gTask {
+  0% { opacity: 0; }
+  42.49% { opacity: 0; }
+  43.08% { opacity: 1; }
+  46.67% { opacity: 1; }
+  47.67% { opacity: 0; }
+  67.57% { opacity: 0; }
+  68.17% { opacity: 1; }
+  71.76% { opacity: 1; }
+  72.75% { opacity: 0; }
+  100% { opacity: 0; }
+}
+@keyframes gDl {
+  0% { opacity: 0; }
+  47.95% { opacity: 0; }
+  48.55% { opacity: 1; }
+  52.13% { opacity: 1; }
+  53.13% { opacity: 0; }
+  73.04% { opacity: 0; }
+  73.63% { opacity: 1; }
+  77.22% { opacity: 1; }
+  78.22% { opacity: 0; }
+  100% { opacity: 0; }
+}
+@keyframes gInst {
+  0% { opacity: 0; }
+  51.99% { opacity: 0; }
+  52.59% { opacity: 1; }
+  58.17% { opacity: 1; }
+  59.16% { opacity: 0; }
+  77.08% { opacity: 0; }
+  77.68% { opacity: 1; }
+  83.25% { opacity: 1; }
+  84.25% { opacity: 0; }
+  100% { opacity: 0; }
+}
+@keyframes assets {
+  0% { opacity: 0; }
+  12.58% { opacity: 0; }
+  13.18% { opacity: 1; }
+  98.8% { opacity: 1; }
+  99.8% { opacity: 0; }
+  100% { opacity: 0; }
+}
+@keyframes notice {
+  0% { opacity: 0; }
+  36.2% { opacity: 0; }
+  36.8% { opacity: 1; }
+  98.8% { opacity: 1; }
+  99.8% { opacity: 0; }
+  100% { opacity: 0; }
+}
+@keyframes sha {
+  0% { opacity: 0; }
+  50.34% { opacity: 0; }
+  50.94% { opacity: 1; }
+  67.71% { opacity: 1; }
+  68.71% { opacity: 0; }
+  75.43% { opacity: 0; }
+  76.02% { opacity: 1; }
+  98.8% { opacity: 1; }
+  99.8% { opacity: 0; }
+  100% { opacity: 0; }
+}
+@keyframes backup {
+  0% { opacity: 0; }
+  54.38% { opacity: 0; }
+  54.98% { opacity: 1; }
+  67.71% { opacity: 1; }
+  68.71% { opacity: 0; }
+  79.47% { opacity: 0; }
+  80.07% { opacity: 1; }
+  98.8% { opacity: 1; }
+  99.8% { opacity: 0; }
+  100% { opacity: 0; }
+}
+@keyframes live {
+  0% { opacity: 0; }
+  57.56% { opacity: 0; }
+  58.15% { opacity: 1; }
+  67.71% { opacity: 1; }
+  68.71% { opacity: 0; }
+  100% { opacity: 0; }
+}
+@keyframes err {
+  0% { opacity: 0; }
+  81.86% { opacity: 0; }
+  82.46% { opacity: 1; }
+  98.8% { opacity: 1; }
+  99.8% { opacity: 0; }
+  100% { opacity: 0; }
+}
+@keyframes restore {
+  0% { opacity: 0; }
+  87.28% { opacity: 0; }
+  87.88% { opacity: 1; }
+  98.8% { opacity: 1; }
+  99.8% { opacity: 0; }
+  100% { opacity: 0; }
+}
+@keyframes railDl { 0%, 44.88% { opacity: 0; } 45.67%, 98.41% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes railFail { 0%, 84.65% { opacity: 0; } 85.44%, 98.41% { opacity: 1; } 100% { opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
   .anim * { animation: none !important; }
 }
 </style>
 <defs>
-  <g id="ok"><circle r="9" fill="var(--ok-soft)" stroke="var(--ok)" stroke-width="1.2"/>
-    <path d="M-4,0 L-1,3 L4.5,-3" fill="none" stroke="var(--ok)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <g id="ok"><circle r="9" fill="var(--ok-soft)" stroke="var(--ok)" stroke-width="1.2"/><path d="M-4,0 L-1,3 L4.5,-3" fill="none" stroke="var(--ok)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <g id="pacote"><path d="M-10,-5 L0,-10 L10,-5 L10,6 L0,11 L-10,6 Z" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.5" stroke-linejoin="round"/><path d="M-10,-5 L0,0 L10,-5 M0,0 V11" fill="none" stroke="var(--accent)" stroke-width="1.2" stroke-linejoin="round"/></g>
 </defs>
 
-<rect width="960" height="420" rx="14" fill="var(--bg)"/>
+<rect width="960" height="440" rx="14" fill="var(--bg)"/>
+<rect x="16" y="16" width="928" height="164" rx="12" fill="var(--sunk)" stroke="var(--line)"/>
+<rect x="16" y="196" width="928" height="228" rx="12" fill="var(--sunk)" stroke="var(--line)"/>
+<text x="34" y="40" class="lane">GITHUB</text>
+<text x="34" y="220" class="lane">O PC</text>
 
 <g class="anim">
-  <!-- as duas raias -->
-  <rect x="20" y="20" width="920" height="160" rx="12" fill="var(--sunk)" stroke="var(--line)"/>
-  <text x="38" y="44" class="lane">GITHUB</text>
-  <rect x="20" y="226" width="920" height="174" rx="12" fill="var(--sunk)" stroke="var(--line)"/>
-  <text x="38" y="250" class="lane">O PC</text>
-
   <!-- trilhos -->
-  <path class="rail" d="M116,110 H214 M266,110 H362 M438,110 H510 M590,110 H640"/>
-  <path class="rail" d="M90,262 V196 H700 V150"/>
-  <path class="rail" d="M760,150 V212 H640 V262"/>
-  <path class="rail" d="M116,300 H330 M390,300 H440 M560,300 H606 M674,300 H740 M820,300 H864"/>
-  <path class="rail" d="M780,326 V364 H864" style="stroke:var(--err)"/>
+  <path class="rail" d="M134,104 H222 M298,104 H360 M440,104 H600"/>
+  <path class="rail" d="M110,284 V160 H710 V138"/>
+  <path class="rail railDl" d="M760,138 V250 H640 V290"/>
+  <path class="rail" d="M146,320 H352 M408,320 H452 M568,320 H610 M670,320 H730 M810,320 H865"/>
+  <path class="rail railFail" d="M770,346 V392 H895 V350" style="stroke:var(--err)"/>
+  <text x="400" y="176" class="small">a cada 6 h, ou "Verificar atualizações"</text>
 
-  <!-- GitHub: PR, main, release-please, tag, Release -->
-  <g transform="translate(90,110)">
-    <circle r="26" class="box"/><circle class="glow g1" r="26"/>
-    <circle cx="-6" cy="-9" r="3.5" class="ico"/><circle cx="-6" cy="9" r="3.5" class="ico"/><circle cx="7" cy="2" r="3.5" class="ico"/>
-    <path class="ico" d="M-6,-5.5 V5.5 M-6,-5 C-6,2 7,-6 7,-1.5"/>
-    <text y="46" text-anchor="middle" class="small">merge</text>
+  <!-- GitHub -->
+  <g transform="translate(110,104)">
+    <circle r="24" class="box"/><circle class="glow gMerge" r="24"/>
+    <circle cx="-5" cy="-9" r="3.5" class="ico"/><circle cx="-5" cy="9" r="3.5" class="ico"/><circle cx="7" cy="2" r="3.5" class="ico"/>
+    <path class="ico" d="M-5,-5.5 V5.5 M-5,-5 C-5,2 7,-6 7,-1.5"/>
+    <text y="44" text-anchor="middle" class="mono">main</text>
   </g>
-  <g transform="translate(240,110)">
-    <circle r="26" class="box"/><circle class="glow g2" r="26"/>
-    <path class="ico" d="M-12,0 H12"/><circle r="5" fill="var(--surface)" stroke="var(--soft)" stroke-width="1.8"/>
-    <text y="46" text-anchor="middle" class="mono">main</text>
+  <g transform="translate(260,104)">
+    <rect x="-38" y="-24" width="76" height="48" rx="10" class="box"/><rect class="glow gRp" x="-38" y="-24" width="76" height="48" rx="10"/>
+    <path class="ico" d="M-10,-11 h14 l6,6 v16 h-20 Z M-5,-2 H5 M-5,3 H5"/>
+    <text y="44" text-anchor="middle" class="mono">release-please</text>
   </g>
-  <g transform="translate(400,110)">
-    <rect x="-38" y="-26" width="76" height="52" rx="10" class="box"/><rect class="glow g3" x="-38" y="-26" width="76" height="52" rx="10"/>
-    <path class="ico" d="M-10,-10 h16 l6,6 v14 h-22 Z M-5,-2 H5 M-5,3 H5"/>
-    <text y="46" text-anchor="middle" class="mono">release-please</text>
-  </g>
-  <g transform="translate(550,110)">
-    <path d="M-40,-14 H28 L40,0 L28,14 H-40 Z" class="box"/>
+  <g transform="translate(400,104)">
+    <path d="M-40,-14 H28 L40,0 L28,14 H-40 Z" class="box"/><path class="glow gTag" d="M-40,-14 H28 L40,0 L28,14 H-40 Z"/>
     <circle cx="28" cy="0" r="2.5" fill="var(--soft)"/>
     <text x="-8" y="4" text-anchor="middle" class="mono" style="fill:var(--ink)">vX.Y.Z</text>
   </g>
-  <g transform="translate(730,110)">
-    <rect x="-90" y="-40" width="180" height="80" rx="10" class="box"/><rect class="glow g4" x="-90" y="-40" width="180" height="80" rx="10"/>
-    <path class="ico" d="M-72,-22 L-60,-28 L-48,-22 L-48,-8 L-60,-2 L-72,-8 Z M-72,-22 L-60,-16 L-48,-22 M-60,-16 V-2"/>
-    <text x="-38" y="-10" class="small" style="fill:var(--ink)">Release</text>
+  <g transform="translate(710,104)">
+    <rect x="-110" y="-34" width="220" height="68" rx="10" class="box"/><rect class="glow gRel" x="-110" y="-34" width="220" height="68" rx="10"/>
+    <use href="#pacote" transform="translate(-84,0) scale(1.3)"/>
+    <text x="-62" y="-12" class="mono" style="fill:var(--ink)">Release</text>
     <g class="assets">
-      <rect x="-74" y="8" width="88" height="20" rx="10" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1"/>
-      <text x="-30" y="22" text-anchor="middle" class="mono" style="font-size:10.5px; fill:var(--accent)">Setup.exe</text>
-      <rect x="22" y="8" width="56" height="20" rx="10" fill="var(--ok-soft)" stroke="var(--ok)" stroke-width="1"/>
-      <text x="50" y="22" text-anchor="middle" class="mono" style="font-size:10.5px; fill:var(--ok)">.sha256</text>
+      <rect x="-62" y="2" width="70" height="20" rx="10" fill="var(--accent-soft)" stroke="var(--accent)"/><text x="-27" y="16" text-anchor="middle" class="mono" style="font-size:10.5px; fill:var(--accent)">Setup.exe</text>
+      <rect x="16" y="2" width="58" height="20" rx="10" fill="var(--ok-soft)" stroke="var(--ok)"/><text x="45" y="16" text-anchor="middle" class="mono" style="font-size:10.5px; fill:var(--ok)">.sha256</text>
     </g>
   </g>
-  <text x="395" y="190" class="small">a cada 6 h, ou "Verificar atualizações"</text>
 
-  <!-- o PC: serviço, aviso, pessoa, tarefa, download, instalador, no ar -->
-  <g transform="translate(90,300)">
+  <!-- o PC -->
+  <g transform="translate(110,320)">
     <rect x="-36" y="-36" width="72" height="72" rx="12" class="box"/><rect class="glow gSvc" x="-36" y="-36" width="72" height="72" rx="12"/>
     <circle r="15" fill="var(--brass)"/><circle cy="-3" r="4" fill="var(--surface)"/><path d="M-2.5,-1 L-4,8 H4 L2.5,-1 Z" fill="var(--surface)"/>
     <text y="56" text-anchor="middle" class="mono">cofre</text>
   </g>
-  <g transform="translate(233,300)" class="notice">
-    <rect x="-53" y="-15" width="106" height="30" rx="15" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.2"/>
+  <g class="notice" transform="translate(250,320)">
+    <rect x="-52" y="-15" width="104" height="30" rx="15" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.2"/>
     <text y="5" text-anchor="middle" style="font-size:12px; fill:var(--accent); font-weight:600">vX.Y.Z · Ver</text>
   </g>
-  <g transform="translate(360,300)">
-    <circle r="30" class="box"/><circle class="glow gUser" r="30"/>
+  <g transform="translate(380,320)">
+    <circle r="28" class="box"/><circle class="glow gYou" r="28"/>
     <circle cy="-5" r="5" class="ico"/><path class="ico" d="M-9,11 a9,8 0 0 1 18,0"/>
-    <text y="50" text-anchor="middle" class="small">Atualizar</text>
+    <text y="48" text-anchor="middle" class="small">você</text>
   </g>
-  <g transform="translate(500,300)">
-    <rect x="-60" y="-30" width="120" height="60" rx="10" class="box"/><rect class="glow gTask" x="-60" y="-30" width="120" height="60" rx="10"/>
-    <text y="-4" text-anchor="middle" class="mono" style="fill:var(--ink)">\Domus\Cofre\</text>
-    <text y="14" text-anchor="middle" class="mono" style="fill:var(--ink)">Atualizar</text>
-    <text y="50" text-anchor="middle" class="small">tarefa, SYSTEM</text>
+  <g transform="translate(510,320)">
+    <rect x="-58" y="-28" width="116" height="56" rx="10" class="box"/><rect class="glow gTask" x="-58" y="-28" width="116" height="56" rx="10"/>
+    <circle cx="-30" r="6" class="ico"/><path class="ico" d="M-30,-14 V-10 M-30,10 V14 M-44,0 H-40 M-20,0 H-16 M-39.9,-9.9 L-37.1,-7.1 M-22.9,7.1 L-20.1,9.9 M-39.9,9.9 L-37.1,7.1 M-22.9,-7.1 L-20.1,-9.9"/>
+    <text x="-10" y="-2" class="mono" style="font-size:11px; fill:var(--ink)">tarefa</text>
+    <text x="-10" y="13" class="mono" style="font-size:11px">SYSTEM</text>
   </g>
-  <g transform="translate(640,300)">
-    <circle r="30" class="box"/>
+  <g transform="translate(640,320)">
+    <circle r="30" class="box"/><circle class="glow gDl" r="30"/>
     <path class="ico" d="M0,-12 V6 M-7,-1 L0,6 L7,-1 M-11,12 H11"/>
     <g class="sha" transform="translate(22,-22)"><use href="#ok"/></g>
-    <text y="50" text-anchor="middle" class="small">SHA256</text>
+    <text y="50" text-anchor="middle" class="mono">SHA256</text>
   </g>
-  <g transform="translate(780,300)">
+  <g transform="translate(770,320)">
     <rect x="-40" y="-26" width="80" height="52" rx="10" class="box"/><rect class="glow gInst" x="-40" y="-26" width="80" height="52" rx="10"/>
     <rect x="-14" y="-12" width="28" height="22" rx="3" class="ico"/><path class="ico" d="M-14,-5 H14 M-4,4 H4"/>
-    <text y="-34" text-anchor="middle" class="small">silencioso, com backup</text>
+    <g class="backup" transform="translate(0,-26)"><circle r="10" fill="var(--surface)" stroke="var(--soft)" stroke-width="1.2"/><path d="M-5,-3 H5 V4 H-5 Z M-5,-3 L-3,-6 H3 L5,-3" fill="none" stroke="var(--soft)" stroke-width="1.2" stroke-linejoin="round"/></g>
+    <g class="err" transform="translate(30,-26)"><circle r="10" fill="var(--err-soft)" stroke="var(--err)" stroke-width="1.2"/><path d="M-3.5,-3.5 L3.5,3.5 M3.5,-3.5 L-3.5,3.5" stroke="var(--err)" stroke-width="1.6" stroke-linecap="round"/></g>
   </g>
-  <g transform="translate(895,300)">
+  <g transform="translate(895,320)">
     <circle r="30" class="box"/>
-    <g class="live"><circle r="30" fill="var(--ok-soft)" stroke="var(--ok)" stroke-width="1.6"/>
-      <path d="M-9,0 L-3,6 L10,-7" fill="none" stroke="var(--ok)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></g>
-    <text y="50" text-anchor="middle" class="small">no ar</text>
+    <g class="live"><circle r="30" fill="var(--ok-soft)" stroke="var(--ok)" stroke-width="1.6"/><path d="M-9,0 L-3,6 L10,-7" fill="none" stroke="var(--ok)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></g>
+    <g class="restore"><circle r="30" fill="var(--surface)" stroke="var(--brass)" stroke-width="1.6"/><path d="M6,-7 A9,9 0 1 0 9,3 M6,-12 V-6 H0" fill="none" stroke="var(--brass)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>
+    <text y="-40" text-anchor="middle" class="small">no ar</text>
   </g>
-  <g transform="translate(895,364)">
-    <circle r="10" fill="var(--err-soft)" stroke="var(--err)" stroke-width="1.2"/>
-    <path d="M3,-3 A4,4 0 1 0 3,3 M3,-6 V-2 H-1" fill="none" stroke="var(--err)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" transform="translate(1,0)"/>
-  </g>
-  <text x="790" y="390" class="small" style="fill:var(--err)">falhou: volta a anterior</text>
+
+  <!-- os números -->
+  <g><circle class="badge" cx="88" cy="82" r="10"/><text class="badge-n" x="88" y="86.5" text-anchor="middle">1</text></g>
+  <g><circle class="badge" cx="76" cy="286" r="10"/><text class="badge-n" x="76" y="290.5" text-anchor="middle">2</text></g>
+  <g><circle class="badge" cx="358" cy="294" r="10"/><text class="badge-n" x="358" y="298.5" text-anchor="middle">3</text></g>
+  <g><circle class="badge" cx="614" cy="294" r="10"/><text class="badge-n" x="614" y="298.5" text-anchor="middle">4</text></g>
+  <g><circle class="badge" cx="732" cy="296" r="10"/><text class="badge-n" x="732" y="300.5" text-anchor="middle">5</text></g>
 
   <!-- o que viaja -->
-  <g class="mv flow"><circle r="6" fill="var(--accent)"/></g>
-  <g class="mv ask"><circle r="6" fill="var(--brass)"/></g>
-  <g class="mv dl"><rect x="-10" y="-8" width="20" height="16" rx="3" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.4"/><path d="M0,-4 V3 M-3,0 L0,3 L3,0" fill="none" stroke="var(--accent)" stroke-width="1.3" stroke-linecap="round"/></g>
+  <g class="ver"><circle r="7" fill="var(--accent)"/></g>
+  <g class="ask"><circle r="6" fill="var(--brass)"/></g>
+  <g class="dot"><circle r="6" fill="var(--accent)"/></g>
+  <g class="pkg"><use href="#pacote"/></g>
+  <g class="back"><circle r="7" fill="var(--err)"/></g>
 </g>
 </svg>
