@@ -8,9 +8,9 @@ Três faixas mostram quem faz o quê: você (em cima), o GitHub (no meio) e a nu
 Os números (1 a 5) casam com a lista do README: 1 você prepara, 2 o piloto.yml dispara, 3 o agente trabalha, 4 os portões,
 5 o seu merge. O "?" é o "Parar se": sobe da sessão até você, e a resposta desce.
 
-Loop de 21,7 s, duas etapas (a segunda para e pergunta). Os pontos andam todos a 240 px/s; as esperas (o agente trabalhando,
-os portões) são fixas. Os tempos foram calculados de uma lista de passos (caminho, espera): mudou um caminho, recalcule a
-sequência inteira, não uma porcentagem só. A ordem:
+Loop de 23,2 s, duas etapas (a segunda para e pergunta). Os pontos andam todos a 240 px/s e passam por trás dos ícones;
+as esperas (o agente trabalhando, os portões) são fixas. A animação sai do roteiro (o-piloto.roteiro.mjs): mudou um
+caminho ou uma espera, mude o roteiro e rode o gerador. A ordem:
 você desce o contrato para a issue → o piloto.yml manda a etapa para a nuvem → o agente trabalha → o PR sobe para o GitHub
 → CI → contrato → commit na entrega/N e o [x] na issue → (de novo, e na etapa 2 o "?" sobe até você e a resposta desce)
 → o PR final segue a curva até a main e espera (o anel tracejado) → o seu merge desce no mesmo ponto e vira o commit verde.
@@ -39,250 +39,250 @@ text { font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans
 /* estado padrão = quadro final (é o que fica com movimento reduzido) */
 .doc, .disp, .tok, .ask, .reply, .merge, .work { opacity: 0; }
 
-.anim .doc { animation: doc 21.7s linear infinite; }
-.anim .disp { animation: disp 21.7s linear infinite; }
-.anim .tok { animation: tok 21.7s linear infinite; }
-.anim .ask { animation: ask 21.7s linear infinite; }
-.anim .reply { animation: reply 21.7s linear infinite; }
-.anim .merge { animation: merge 21.7s linear infinite; }
-.anim .gYou1 { animation: gYou1 21.7s linear infinite; }
-.anim .gGear { animation: gGear 21.7s linear infinite; }
-.anim .gSes { animation: gSes 21.7s linear infinite; }
-.anim .work { animation: work 21.7s linear infinite; }
-.anim .gPR { animation: gPR 21.7s linear infinite; }
-.anim .gCI { animation: gCI 21.7s linear infinite; }
-.anim .gCT { animation: gCT 21.7s linear infinite; }
-.anim .gYou2 { animation: gYou2 21.7s linear infinite; }
-.anim .gFinal { animation: gFinal 21.7s linear infinite; }
-.anim .gWait { animation: gWait 21.7s linear infinite; }
-.anim .gYou3 { animation: gYou3 21.7s linear infinite; }
-.anim .rows { animation: rows 21.7s linear infinite; }
-.anim .rail1 { animation: rail1 21.7s linear infinite; }
-.anim .c1 { animation: c1 21.7s linear infinite; }
-.anim .tick1 { animation: tick1 21.7s linear infinite; }
-.anim .rail2 { animation: rail2 21.7s linear infinite; }
-.anim .c2 { animation: c2 21.7s linear infinite; }
-.anim .tick2 { animation: tick2 21.7s linear infinite; }
-.anim .railM { animation: railM 21.7s linear infinite; }
-.anim .mainc { animation: mainc 21.7s linear infinite; }
+.anim .doc { animation: doc 23.2s linear infinite; }
+.anim .disp { animation: disp 23.2s linear infinite; }
+.anim .tok { animation: tok 23.2s linear infinite; }
+.anim .ask { animation: ask 23.2s linear infinite; }
+.anim .reply { animation: reply 23.2s linear infinite; }
+.anim .merge { animation: merge 23.2s linear infinite; }
+.anim .gYou1 { animation: gYou1 23.2s linear infinite; }
+.anim .gGear { animation: gGear 23.2s linear infinite; }
+.anim .gSes { animation: gSes 23.2s linear infinite; }
+.anim .work { animation: work 23.2s linear infinite; }
+.anim .gPR { animation: gPR 23.2s linear infinite; }
+.anim .gCI { animation: gCI 23.2s linear infinite; }
+.anim .gCT { animation: gCT 23.2s linear infinite; }
+.anim .gYou2 { animation: gYou2 23.2s linear infinite; }
+.anim .gFinal { animation: gFinal 23.2s linear infinite; }
+.anim .gWait { animation: gWait 23.2s linear infinite; }
+.anim .gYou3 { animation: gYou3 23.2s linear infinite; }
+.anim .rows { animation: rows 23.2s linear infinite; }
+.anim .rail1 { animation: rail1 23.2s linear infinite; }
+.anim .c1 { animation: c1 23.2s linear infinite; }
+.anim .tick1 { animation: tick1 23.2s linear infinite; }
+.anim .rail2 { animation: rail2 23.2s linear infinite; }
+.anim .c2 { animation: c2 23.2s linear infinite; }
+.anim .tick2 { animation: tick2 23.2s linear infinite; }
+.anim .railM { animation: railM 23.2s linear infinite; }
+.anim .mainc { animation: mainc 23.2s linear infinite; }
 
 @keyframes doc {
-  0% { opacity: 0; transform: translate(195px,92px); }
-  1.15% { opacity: 0; transform: translate(195px,92px); }
-  1.38% { opacity: 1; transform: translate(195px,92px); }
-  2.5% { opacity: 1; transform: translate(195px,150px); }
-  2.86% { opacity: 0; transform: translate(195px,150px); }
-  100% { opacity: 0; transform: translate(195px,150px); }
+  0% { opacity: 0; transform: translate(195px,78px); }
+  1.08% { opacity: 0; transform: translate(195px,78px); }
+  1.29% { opacity: 1; transform: translate(195px,78px); }
+  2.8% { opacity: 1; transform: translate(195px,162px); }
+  3.15% { opacity: 0; transform: translate(195px,162px); }
+  100% { opacity: 0; transform: translate(195px,162px); }
 }
 @keyframes disp {
-  0% { opacity: 0; transform: translate(330px,231px); }
-  5.49% { opacity: 0; transform: translate(330px,231px); }
-  5.72% { opacity: 1; transform: translate(330px,231px); }
-  9.83% { opacity: 1; transform: translate(330px,445px); }
-  11.37% { opacity: 1; transform: translate(410px,445px); }
-  11.74% { opacity: 0; transform: translate(410px,445px); }
-  35.79% { opacity: 0; transform: translate(330px,231px); }
-  36.02% { opacity: 1; transform: translate(330px,231px); }
-  40.13% { opacity: 1; transform: translate(330px,445px); }
-  41.66% { opacity: 1; transform: translate(410px,445px); }
-  42.03% { opacity: 0; transform: translate(410px,445px); }
-  100% { opacity: 0; transform: translate(410px,445px); }
+  0% { opacity: 0; transform: translate(330px,223px); }
+  5.6% { opacity: 0; transform: translate(330px,223px); }
+  5.82% { opacity: 1; transform: translate(330px,223px); }
+  9.81% { opacity: 1; transform: translate(330px,445px); }
+  11.39% { opacity: 1; transform: translate(418px,445px); }
+  11.73% { opacity: 0; transform: translate(418px,445px); }
+  36.11% { opacity: 0; transform: translate(330px,223px); }
+  36.33% { opacity: 1; transform: translate(330px,223px); }
+  40.31% { opacity: 1; transform: translate(330px,445px); }
+  41.9% { opacity: 1; transform: translate(418px,445px); }
+  42.24% { opacity: 0; transform: translate(418px,445px); }
+  100% { opacity: 0; transform: translate(418px,445px); }
 }
 @keyframes tok {
-  0% { opacity: 0; transform: translate(470px,445px); }
-  15.75% { opacity: 0; transform: translate(470px,445px); }
-  15.98% { opacity: 1; transform: translate(470px,445px); }
-  17.7% { opacity: 1; transform: translate(560px,445px); }
-  21.81% { opacity: 1; transform: translate(560px,231px); }
-  22.96% { opacity: 1; transform: translate(586px,205px); }
-  24.31% { opacity: 1; transform: translate(656px,205px); }
-  25.92% { opacity: 1; transform: translate(704px,205px); }
-  27.11% { opacity: 1; transform: translate(766px,205px); }
-  28.73% { opacity: 1; transform: translate(790px,229px); }
-  29.36% { opacity: 1; transform: translate(790px,262px); }
-  32.33% { opacity: 1; transform: translate(640px,300px); }
-  32.7% { opacity: 0; transform: translate(640px,300px); }
-  62.44% { opacity: 0; transform: translate(470px,445px); }
-  62.67% { opacity: 1; transform: translate(470px,445px); }
-  64.4% { opacity: 1; transform: translate(560px,445px); }
-  68.5% { opacity: 1; transform: translate(560px,231px); }
-  69.66% { opacity: 1; transform: translate(586px,205px); }
-  71% { opacity: 1; transform: translate(656px,205px); }
-  72.61% { opacity: 1; transform: translate(704px,205px); }
-  73.8% { opacity: 1; transform: translate(766px,205px); }
-  75.42% { opacity: 1; transform: translate(790px,229px); }
-  76.05% { opacity: 1; transform: translate(790px,262px); }
-  77.58% { opacity: 1; transform: translate(720px,300px); }
-  79.88% { opacity: 1; transform: translate(780px,300px); }
-  80.27% { opacity: 1; transform: translate(800px,300px); }
-  80.44% { opacity: 1; transform: translate(809.0px,301.3px); }
-  80.63% { opacity: 1; transform: translate(818.0px,304.7px); }
-  80.83% { opacity: 1; transform: translate(827.0px,309.7px); }
-  81.03% { opacity: 1; transform: translate(836.0px,315.8px); }
-  81.25% { opacity: 1; transform: translate(845.0px,322.5px); }
-  81.47% { opacity: 1; transform: translate(854.0px,329.2px); }
-  81.67% { opacity: 1; transform: translate(863.0px,335.3px); }
-  81.87% { opacity: 1; transform: translate(872.0px,340.3px); }
-  82.06% { opacity: 1; transform: translate(881.0px,343.7px); }
-  82.23% { opacity: 1; transform: translate(890.0px,345.0px); }
-  82.23% { opacity: 1; transform: translate(890px,345px); }
-  89.05% { opacity: 1; transform: translate(890px,345px); }
-  89.42% { opacity: 0; transform: translate(890px,345px); }
+  0% { opacity: 0; transform: translate(455px,445px); }
+  15.48% { opacity: 0; transform: translate(455px,445px); }
+  15.7% { opacity: 1; transform: translate(455px,445px); }
+  17.58% { opacity: 1; transform: translate(560px,445px); }
+  21.7% { opacity: 1; transform: translate(560px,216px); }
+  22.77% { opacity: 1; transform: translate(571px,205px); }
+  24.57% { opacity: 1; transform: translate(671px,205px); }
+  26.08% { opacity: 1; transform: translate(689px,205px); }
+  27.73% { opacity: 1; transform: translate(781px,205px); }
+  29.24% { opacity: 1; transform: translate(790px,214px); }
+  30.1% { opacity: 1; transform: translate(790px,262px); }
+  32.88% { opacity: 1; transform: translate(640px,300px); }
+  33.22% { opacity: 0; transform: translate(640px,300px); }
+  62.55% { opacity: 0; transform: translate(455px,445px); }
+  62.76% { opacity: 1; transform: translate(455px,445px); }
+  64.65% { opacity: 1; transform: translate(560px,445px); }
+  68.76% { opacity: 1; transform: translate(560px,216px); }
+  69.84% { opacity: 1; transform: translate(571px,205px); }
+  71.64% { opacity: 1; transform: translate(671px,205px); }
+  73.15% { opacity: 1; transform: translate(689px,205px); }
+  74.8% { opacity: 1; transform: translate(781px,205px); }
+  76.31% { opacity: 1; transform: translate(790px,214px); }
+  77.17% { opacity: 1; transform: translate(790px,262px); }
+  78.6% { opacity: 1; transform: translate(720px,300px); }
+  80.75% { opacity: 1; transform: translate(780px,300px); }
+  81.11% { opacity: 1; transform: translate(800px,300px); }
+  81.28% { opacity: 1; transform: translate(809px,301.3px); }
+  81.45% { opacity: 1; transform: translate(818px,304.7px); }
+  81.63% { opacity: 1; transform: translate(827px,309.7px); }
+  81.83% { opacity: 1; transform: translate(836px,315.8px); }
+  82.03% { opacity: 1; transform: translate(845px,322.5px); }
+  82.23% { opacity: 1; transform: translate(854px,329.2px); }
+  82.43% { opacity: 1; transform: translate(863px,335.3px); }
+  82.61% { opacity: 1; transform: translate(872px,340.3px); }
+  82.79% { opacity: 1; transform: translate(881px,343.7px); }
+  82.95% { opacity: 1; transform: translate(890px,345px); }
+  82.95% { opacity: 1; transform: translate(890px,345px); }
+  89.59% { opacity: 1; transform: translate(890px,345px); }
+  89.94% { opacity: 0; transform: translate(890px,345px); }
   100% { opacity: 0; transform: translate(890px,345px); }
 }
 @keyframes ask {
-  0% { opacity: 0; transform: translate(440px,415px); }
-  44.2% { opacity: 0; transform: translate(440px,415px); }
-  44.43% { opacity: 1; transform: translate(440px,415px); }
-  50.55% { opacity: 1; transform: translate(440px,96px); }
-  50.92% { opacity: 0; transform: translate(440px,96px); }
-  100% { opacity: 0; transform: translate(440px,96px); }
+  0% { opacity: 0; transform: translate(440px,429px); }
+  44.27% { opacity: 0; transform: translate(440px,429px); }
+  44.48% { opacity: 1; transform: translate(440px,429px); }
+  50.82% { opacity: 1; transform: translate(440px,76px); }
+  51.17% { opacity: 0; transform: translate(440px,76px); }
+  100% { opacity: 0; transform: translate(440px,76px); }
 }
 @keyframes reply {
-  0% { opacity: 0; transform: translate(440px,96px); }
-  53.55% { opacity: 0; transform: translate(440px,96px); }
-  53.78% { opacity: 1; transform: translate(440px,96px); }
-  59.9% { opacity: 1; transform: translate(440px,415px); }
-  60.27% { opacity: 0; transform: translate(440px,415px); }
-  100% { opacity: 0; transform: translate(440px,415px); }
+  0% { opacity: 0; transform: translate(440px,76px); }
+  53.62% { opacity: 0; transform: translate(440px,76px); }
+  53.84% { opacity: 1; transform: translate(440px,76px); }
+  60.18% { opacity: 1; transform: translate(440px,429px); }
+  60.52% { opacity: 0; transform: translate(440px,429px); }
+  100% { opacity: 0; transform: translate(440px,429px); }
 }
 @keyframes merge {
-  0% { opacity: 0; transform: translate(890px,96px); }
-  84.3% { opacity: 0; transform: translate(890px,96px); }
-  84.54% { opacity: 1; transform: translate(890px,96px); }
-  89.05% { opacity: 1; transform: translate(890px,331px); }
-  89.42% { opacity: 0; transform: translate(890px,331px); }
+  0% { opacity: 0; transform: translate(890px,81px); }
+  84.89% { opacity: 0; transform: translate(890px,81px); }
+  85.1% { opacity: 1; transform: translate(890px,81px); }
+  89.59% { opacity: 1; transform: translate(890px,331px); }
+  89.94% { opacity: 0; transform: translate(890px,331px); }
   100% { opacity: 0; transform: translate(890px,331px); }
 }
 @keyframes gYou1 {
   0% { opacity: 0; }
-  0.69% { opacity: 0; }
-  1.38% { opacity: 1; }
-  2.5% { opacity: 1; }
-  3.65% { opacity: 0; }
+  0.65% { opacity: 0; }
+  1.29% { opacity: 1; }
+  2.8% { opacity: 1; }
+  3.88% { opacity: 0; }
   100% { opacity: 0; }
 }
 @keyframes gGear {
   0% { opacity: 0; }
-  3.65% { opacity: 0; }
-  4.34% { opacity: 1; }
-  7.1% { opacity: 1; }
-  8.26% { opacity: 0; }
-  33.94% { opacity: 0; }
-  34.63% { opacity: 1; }
-  37.4% { opacity: 1; }
-  38.55% { opacity: 0; }
+  3.88% { opacity: 0; }
+  4.53% { opacity: 1; }
+  7.11% { opacity: 1; }
+  8.19% { opacity: 0; }
+  34.39% { opacity: 0; }
+  35.03% { opacity: 1; }
+  37.62% { opacity: 1; }
+  38.7% { opacity: 0; }
   100% { opacity: 0; }
 }
 @keyframes gSes {
   0% { opacity: 0; }
-  10.68% { opacity: 0; }
-  11.37% { opacity: 1; }
-  15.98% { opacity: 1; }
-  17.13% { opacity: 0; }
-  40.97% { opacity: 0; }
-  41.66% { opacity: 1; }
-  50.55% { opacity: 1; }
-  51.7% { opacity: 0; }
-  59.21% { opacity: 0; }
-  59.9% { opacity: 1; }
-  62.67% { opacity: 1; }
-  63.82% { opacity: 0; }
+  10.74% { opacity: 0; }
+  11.39% { opacity: 1; }
+  15.7% { opacity: 1; }
+  16.77% { opacity: 0; }
+  41.25% { opacity: 0; }
+  41.9% { opacity: 1; }
+  50.82% { opacity: 1; }
+  51.9% { opacity: 0; }
+  59.53% { opacity: 0; }
+  60.18% { opacity: 1; }
+  62.76% { opacity: 1; }
+  63.84% { opacity: 0; }
   100% { opacity: 0; }
 }
 @keyframes work {
   0% { opacity: 0; }
-  10.68% { opacity: 0; }
-  11.37% { opacity: 1; }
-  15.98% { opacity: 1; }
-  17.13% { opacity: 0; }
-  40.97% { opacity: 0; }
-  41.66% { opacity: 1; }
-  44.43% { opacity: 1; }
-  45.58% { opacity: 0; }
-  59.21% { opacity: 0; }
-  59.9% { opacity: 1; }
-  62.67% { opacity: 1; }
-  63.82% { opacity: 0; }
+  10.74% { opacity: 0; }
+  11.39% { opacity: 1; }
+  15.7% { opacity: 1; }
+  16.77% { opacity: 0; }
+  41.25% { opacity: 0; }
+  41.9% { opacity: 1; }
+  44.48% { opacity: 1; }
+  45.56% { opacity: 0; }
+  59.53% { opacity: 0; }
+  60.18% { opacity: 1; }
+  62.76% { opacity: 1; }
+  63.84% { opacity: 0; }
   100% { opacity: 0; }
 }
 @keyframes gPR {
   0% { opacity: 0; }
-  20.66% { opacity: 0; }
-  21.35% { opacity: 1; }
-  23.89% { opacity: 1; }
-  25.04% { opacity: 0; }
-  67.35% { opacity: 0; }
-  68.04% { opacity: 1; }
-  70.58% { opacity: 1; }
-  71.73% { opacity: 0; }
+  20.62% { opacity: 0; }
+  21.26% { opacity: 1; }
+  23.64% { opacity: 1; }
+  24.71% { opacity: 0; }
+  67.69% { opacity: 0; }
+  68.33% { opacity: 1; }
+  70.7% { opacity: 1; }
+  71.78% { opacity: 0; }
   100% { opacity: 0; }
 }
 @keyframes gCI {
   0% { opacity: 0; }
-  23.62% { opacity: 0; }
-  24.31% { opacity: 1; }
-  27.3% { opacity: 1; }
-  28.46% { opacity: 0; }
-  70.31% { opacity: 0; }
-  71% { opacity: 1; }
-  74% { opacity: 1; }
-  75.15% { opacity: 0; }
+  23.92% { opacity: 0; }
+  24.57% { opacity: 1; }
+  27.37% { opacity: 1; }
+  28.45% { opacity: 0; }
+  70.99% { opacity: 0; }
+  71.64% { opacity: 1; }
+  74.44% { opacity: 1; }
+  75.52% { opacity: 0; }
   100% { opacity: 0; }
 }
 @keyframes gCT {
   0% { opacity: 0; }
-  26.42% { opacity: 0; }
-  27.11% { opacity: 1; }
-  30.11% { opacity: 1; }
-  31.26% { opacity: 0; }
-  73.11% { opacity: 0; }
-  73.8% { opacity: 1; }
-  76.8% { opacity: 1; }
-  77.95% { opacity: 0; }
+  27.08% { opacity: 0; }
+  27.73% { opacity: 1; }
+  30.53% { opacity: 1; }
+  31.61% { opacity: 0; }
+  74.15% { opacity: 0; }
+  74.8% { opacity: 1; }
+  77.6% { opacity: 1; }
+  78.68% { opacity: 0; }
   100% { opacity: 0; }
 }
 @keyframes gYou2 {
   0% { opacity: 0; }
-  48.94% { opacity: 0; }
-  49.63% { opacity: 1; }
-  55.16% { opacity: 1; }
-  56.31% { opacity: 0; }
+  49.31% { opacity: 0; }
+  49.96% { opacity: 1; }
+  55.13% { opacity: 1; }
+  56.21% { opacity: 0; }
   100% { opacity: 0; }
 }
 @keyframes gFinal {
   0% { opacity: 0; }
-  79.19% { opacity: 0; }
-  79.88% { opacity: 1; }
-  83.15% { opacity: 1; }
-  84.3% { opacity: 0; }
+  80.11% { opacity: 0; }
+  80.75% { opacity: 1; }
+  83.81% { opacity: 1; }
+  84.89% { opacity: 0; }
   100% { opacity: 0; }
 }
 @keyframes gWait {
   0% { opacity: 0; }
-  81.54% { opacity: 0; }
-  82.23% { opacity: 1; }
-  89.05% { opacity: 1; }
-  90.2% { opacity: 0; }
+  82.3% { opacity: 0; }
+  82.95% { opacity: 1; }
+  89.59% { opacity: 1; }
+  90.67% { opacity: 0; }
   100% { opacity: 0; }
 }
 @keyframes gYou3 {
   0% { opacity: 0; }
-  82% { opacity: 0; }
-  82.69% { opacity: 1; }
-  90.89% { opacity: 1; }
-  92.04% { opacity: 0; }
+  82.73% { opacity: 0; }
+  83.38% { opacity: 1; }
+  91.32% { opacity: 1; }
+  92.4% { opacity: 0; }
   100% { opacity: 0; }
 }
-@keyframes rows { 0%, 2.27% { opacity: 0; } 3.19%, 97.7% { opacity: 1; } 100% { opacity: 0; } }
-@keyframes rail1 { 0%, 28.49% { opacity: 0; } 29.42%, 97.7% { opacity: 1; } 100% { opacity: 0; } }
-@keyframes c1 { 0%, 32.1% { opacity: 0; } 33.02%, 97.7% { opacity: 1; } 100% { opacity: 0; } }
-@keyframes tick1 { 0%, 32.1% { opacity: 0; } 33.02%, 97.7% { opacity: 1; } 100% { opacity: 0; } }
-@keyframes rail2 { 0%, 75.19% { opacity: 0; } 76.11%, 97.7% { opacity: 1; } 100% { opacity: 0; } }
-@keyframes c2 { 0%, 77.35% { opacity: 0; } 78.27%, 97.7% { opacity: 1; } 100% { opacity: 0; } }
-@keyframes tick2 { 0%, 77.35% { opacity: 0; } 78.27%, 97.7% { opacity: 1; } 100% { opacity: 0; } }
-@keyframes railM { 0%, 84.3% { opacity: 0; } 85.23%, 97.7% { opacity: 1; } 100% { opacity: 0; } }
-@keyframes mainc { 0%, 88.82% { opacity: 0; } 89.74%, 97.7% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes rows { 0%, 2.59% { opacity: 0; } 3.45%, 98.28% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes rail1 { 0%, 29.02% { opacity: 0; } 29.89%, 98.28% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes c1 { 0%, 32.66% { opacity: 0; } 33.53%, 98.28% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes tick1 { 0%, 32.66% { opacity: 0; } 33.53%, 98.28% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes rail2 { 0%, 76.09% { opacity: 0; } 76.95%, 98.28% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes c2 { 0%, 78.38% { opacity: 0; } 79.25%, 98.28% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes tick2 { 0%, 78.38% { opacity: 0; } 79.25%, 98.28% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes railM { 0%, 84.89% { opacity: 0; } 85.75%, 98.28% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes mainc { 0%, 89.38% { opacity: 0; } 90.24%, 98.28% { opacity: 1; } 100% { opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
   .anim * { animation: none !important; }
@@ -312,6 +312,14 @@ text { font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans
   <path class="rail rail2" d="M790,262 L720,300"/>
   <path class="rail" d="M440,96 V415" style="stroke:var(--brass)"/>
   <path class="rail railM" d="M890,90 V334"/>
+
+  <!-- o que viaja: antes dos ícones, para passar por trás deles -->
+  <g class="doc"><rect x="-8" y="-10" width="16" height="20" rx="2" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.4"/><path d="M-4,-4 H4 M-4,0 H4 M-4,4 H1" stroke="var(--accent)" stroke-width="1.2"/></g>
+  <g class="disp"><circle r="6" fill="var(--brass)"/></g>
+  <g class="tok"><rect x="-13" y="-10" width="26" height="20" rx="5" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.6"/><circle cx="-5" r="2.2" fill="var(--accent)"/><circle cx="5" r="2.2" fill="var(--accent)"/></g>
+  <g class="ask"><circle r="12" fill="var(--surface)" stroke="var(--brass)" stroke-width="1.6"/><text y="5" text-anchor="middle" style="font-size:15px; font-weight:700; fill:var(--brass)">?</text></g>
+  <g class="reply"><circle r="12" fill="var(--ok-soft)" stroke="var(--ok)" stroke-width="1.4"/><use href="#ok"/></g>
+  <g class="merge"><circle r="7" fill="var(--ok)"/></g>
 
   <!-- você: preparar, responder, fazer o merge -->
   <g transform="translate(195,66)">
@@ -396,12 +404,5 @@ text { font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans
   <g><circle class="badge" cx="656" cy="181" r="10"/><text class="badge-n" x="656" y="185.5" text-anchor="middle">4</text></g>
   <g><circle class="badge" cx="866" cy="46" r="10"/><text class="badge-n" x="866" y="50.5" text-anchor="middle">5</text></g>
 
-  <!-- o que viaja -->
-  <g class="doc"><rect x="-8" y="-10" width="16" height="20" rx="2" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.4"/><path d="M-4,-4 H4 M-4,0 H4 M-4,4 H1" stroke="var(--accent)" stroke-width="1.2"/></g>
-  <g class="disp"><circle r="6" fill="var(--brass)"/></g>
-  <g class="tok"><rect x="-13" y="-10" width="26" height="20" rx="5" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.6"/><circle cx="-5" r="2.2" fill="var(--accent)"/><circle cx="5" r="2.2" fill="var(--accent)"/></g>
-  <g class="ask"><circle r="12" fill="var(--surface)" stroke="var(--brass)" stroke-width="1.6"/><text y="5" text-anchor="middle" style="font-size:15px; font-weight:700; fill:var(--brass)">?</text></g>
-  <g class="reply"><circle r="12" fill="var(--ok-soft)" stroke="var(--ok)" stroke-width="1.4"/><use href="#ok"/></g>
-  <g class="merge"><circle r="7" fill="var(--ok)"/></g>
 </g>
 </svg>

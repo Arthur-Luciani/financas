@@ -13,8 +13,8 @@ vez, e voltam à entrada do listener quando é preciso reenviar. No canto de cim
 O selo na linha da event_publication mostra o estado da publicação. Os números casam com a lista do dominio.md.
 
 Loop de 21,2 s: um rollback (a publicação some, ninguém acorda), depois um commit e os três desfechos (fonte fora, erro
-do item até parar, e por fim deu certo). Os pontos andam a 300 px/s e passam por trás dos ícones. Os tempos foram
-calculados de uma lista de passos (caminho, espera): mudou um caminho, recalcule a sequência inteira.
+do item até parar, e por fim deu certo). Os pontos andam a 300 px/s e passam por trás dos ícones. A animação sai do
+roteiro (eventos-de-dominio.roteiro.mjs): mudou um caminho ou uma espera, mude o roteiro e rode o gerador.
 Com prefers-reduced-motion, nada anima: fica o deu certo, e os cartões mostram os três desfechos.
 -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 384" width="960" height="384" role="img" aria-labelledby="t d">
@@ -91,55 +91,55 @@ text { font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans
 .anim .kC { animation: kC 21.2s linear infinite; }
 
 @keyframes evt {
-  0% { opacity: 0; transform: translate(177.0px,114.0px); }
-  3.07% { opacity: 0; transform: translate(177.0px,114.0px); }
-  3.3% { opacity: 1; transform: translate(177.0px,114.0px); }
-  4.25% { opacity: 1; transform: translate(177.0px,174.0px); }
-  5.42% { opacity: 1; transform: translate(177.0px,194.0px); }
-  6.59% { opacity: 1; transform: translate(177.0px,268.0px); }
-  6.97% { opacity: 0; transform: translate(177.0px,268.0px); }
-  20.03% { opacity: 0; transform: translate(177.0px,114.0px); }
-  20.27% { opacity: 1; transform: translate(177.0px,114.0px); }
-  21.21% { opacity: 1; transform: translate(177.0px,174.0px); }
-  22.39% { opacity: 1; transform: translate(177.0px,194.0px); }
-  23.55% { opacity: 1; transform: translate(177.0px,268.0px); }
-  23.93% { opacity: 0; transform: translate(177.0px,268.0px); }
-  30.39% { opacity: 0; transform: translate(293.0px,288.0px); }
-  30.63% { opacity: 1; transform: translate(293.0px,288.0px); }
+  0% { opacity: 0; transform: translate(177px,114px); }
+  3.07% { opacity: 0; transform: translate(177px,114px); }
+  3.3% { opacity: 1; transform: translate(177px,114px); }
+  4.25% { opacity: 1; transform: translate(177px,174px); }
+  5.42% { opacity: 1; transform: translate(177px,194px); }
+  6.59% { opacity: 1; transform: translate(177px,268px); }
+  6.97% { opacity: 0; transform: translate(177px,268px); }
+  20.03% { opacity: 0; transform: translate(177px,114px); }
+  20.27% { opacity: 1; transform: translate(177px,114px); }
+  21.21% { opacity: 1; transform: translate(177px,174px); }
+  22.39% { opacity: 1; transform: translate(177px,194px); }
+  23.55% { opacity: 1; transform: translate(177px,268px); }
+  23.93% { opacity: 0; transform: translate(177px,268px); }
+  30.39% { opacity: 0; transform: translate(293px,288px); }
+  30.63% { opacity: 1; transform: translate(293px,288px); }
   31.87% { opacity: 1; transform: translate(372px,288px); }
-  32.81% { opacity: 1; transform: translate(432.0px,288.0px); }
-  33.76% { opacity: 1; transform: translate(508.0px,288.0px); }
-  34.76% { opacity: 1; transform: translate(572.0px,288.0px); }
-  36.18% { opacity: 1; transform: translate(668.0px,288.0px); }
-  37.53% { opacity: 1; transform: translate(754.0px,288.0px); }
-  37.91% { opacity: 0; transform: translate(754.0px,288.0px); }
-  45.31% { opacity: 0; transform: translate(830.0px,292.0px); }
-  45.55% { opacity: 1; transform: translate(830.0px,292.0px); }
+  32.81% { opacity: 1; transform: translate(432px,288px); }
+  33.76% { opacity: 1; transform: translate(508px,288px); }
+  34.76% { opacity: 1; transform: translate(572px,288px); }
+  36.18% { opacity: 1; transform: translate(668px,288px); }
+  37.53% { opacity: 1; transform: translate(754px,288px); }
+  37.91% { opacity: 0; transform: translate(754px,288px); }
+  45.31% { opacity: 0; transform: translate(830px,292px); }
+  45.55% { opacity: 1; transform: translate(830px,292px); }
   46.31% { opacity: 1; transform: translate(830px,340px); }
   53.07% { opacity: 1; transform: translate(400px,340px); }
   53.88% { opacity: 1; transform: translate(400px,288px); }
-  54.39% { opacity: 1; transform: translate(432.0px,288.0px); }
-  55.33% { opacity: 1; transform: translate(508.0px,288.0px); }
-  56.34% { opacity: 1; transform: translate(572.0px,288.0px); }
-  57.75% { opacity: 1; transform: translate(668.0px,288.0px); }
-  58.66% { opacity: 1; transform: translate(726.0px,288.0px); }
-  59.04% { opacity: 0; transform: translate(726.0px,288.0px); }
-  65.97% { opacity: 0; transform: translate(802.0px,288.0px); }
-  66.21% { opacity: 1; transform: translate(802.0px,288.0px); }
-  67.03% { opacity: 1; transform: translate(854.0px,288.0px); }
-  70.8% { opacity: 1; transform: translate(888.0px,292.0px); }
+  54.39% { opacity: 1; transform: translate(432px,288px); }
+  55.33% { opacity: 1; transform: translate(508px,288px); }
+  56.34% { opacity: 1; transform: translate(572px,288px); }
+  57.75% { opacity: 1; transform: translate(668px,288px); }
+  58.66% { opacity: 1; transform: translate(726px,288px); }
+  59.04% { opacity: 0; transform: translate(726px,288px); }
+  65.97% { opacity: 0; transform: translate(802px,288px); }
+  66.21% { opacity: 1; transform: translate(802px,288px); }
+  67.03% { opacity: 1; transform: translate(854px,288px); }
+  70.8% { opacity: 1; transform: translate(888px,292px); }
   71.56% { opacity: 1; transform: translate(888px,340px); }
-  75.27% { opacity: 1; transform: translate(652.0px,340.0px); }
-  76.68% { opacity: 1; transform: translate(648.0px,340.0px); }
+  75.27% { opacity: 1; transform: translate(652px,340px); }
+  76.68% { opacity: 1; transform: translate(648px,340px); }
   80.58% { opacity: 1; transform: translate(400px,340px); }
   81.4% { opacity: 1; transform: translate(400px,288px); }
-  81.9% { opacity: 1; transform: translate(432.0px,288.0px); }
-  82.85% { opacity: 1; transform: translate(508.0px,288.0px); }
-  83.85% { opacity: 1; transform: translate(572.0px,288.0px); }
-  85.27% { opacity: 1; transform: translate(668.0px,288.0px); }
-  86.62% { opacity: 1; transform: translate(754.0px,288.0px); }
-  87% { opacity: 0; transform: translate(754.0px,288.0px); }
-  100% { opacity: 0; transform: translate(754.0px,288.0px); }
+  81.9% { opacity: 1; transform: translate(432px,288px); }
+  82.85% { opacity: 1; transform: translate(508px,288px); }
+  83.85% { opacity: 1; transform: translate(572px,288px); }
+  85.27% { opacity: 1; transform: translate(668px,288px); }
+  86.62% { opacity: 1; transform: translate(754px,288px); }
+  87% { opacity: 0; transform: translate(754px,288px); }
+  100% { opacity: 0; transform: translate(754px,288px); }
 }
 @keyframes gEnt {
   0% { opacity: 0; }

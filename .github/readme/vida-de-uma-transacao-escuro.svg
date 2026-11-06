@@ -18,6 +18,8 @@ Loop de 12 s, uma duração só. Linha do tempo (segundos):
 7,4 a 8,6  o valor segue para `insights`, e a barra do mês cresce
 8,6 a 11,0 quadro final parado
 11,0 a 12  tudo some e o loop recomeça
+Os tempos estão à mão aqui, sem roteiro (tools/diagramas/<nome>.roteiro.mjs): este diagrama anima escala (o Σ = 0, a barra
+do mês), e o motor dos roteiros só move e acende. Mudou um passo? Ajuste as porcentagens dos @keyframes juntas.
 Com prefers-reduced-motion, nada anima: fica o quadro final.
 -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400" width="960" height="400" role="img" aria-labelledby="t d">

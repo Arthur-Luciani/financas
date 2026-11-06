@@ -122,18 +122,39 @@ mvn test -Dskip.installnodenpm -Dskip.npm -Dtest='dev.financas.ledger.**'   # te
 
 ## Diagramas desenhados
 
-Os diagramas desenhados (#454) são SVGs escritos à mão, no visual do Cofre, alguns com
-animação em CSS (um loop por arquivo, sem JavaScript; com `prefers-reduced-motion`, fica o quadro final).
-O modelo de cada um fica em `tools/diagramas/<nome>.svg`, com marcadores `%cor%` no lugar das cores e o
-roteiro da animação num comentário no topo. `node tools/diagramas.mjs` gera as versões clara e escura em
-`.github/readme/`, e o Markdown escolhe pelo tema com `<picture>`. Edite o modelo, nunca o gerado: o
-`tools/diagramas.test.mjs` reprova o CI quando os dois não batem.
+Os diagramas desenhados (#454) são SVGs escritos à mão, no visual do Cofre, a maioria com animação em CSS (um loop
+por arquivo, sem JavaScript; com `prefers-reduced-motion`, fica um quadro parado). O modelo de cada um fica em
+`tools/diagramas/<nome>.svg`, com marcadores `%cor%` no lugar das cores. `node tools/diagramas.mjs` gera as versões
+clara e escura em `.github/readme/`, e o Markdown escolhe pelo tema com `<picture>`. Edite o modelo, nunca o gerado: o
+`tools/diagramas.test.mjs` reprova o CI quando os dois não batem, quando sobra SVG que nenhum modelo gera e quando uma
+tag repete um atributo (o navegador para de desenhar ali).
 
-Texto dentro do desenho é o mínimo (ícones, valores e nomes de pacote), para o mesmo SVG servir ao
-`README.md` e ao `README.pt-BR.md`; a explicação fica no Markdown ao lado. O diagrama que precisa de texto para se
-explicar (o Piloto) tem os textos num `<nome>.textos.json` ao lado do modelo, com as chaves `{{chave}}` em `pt-BR` e
-`en`: saem `<nome>-pt-BR-claro.svg`, `<nome>-en-claro.svg` e os escuros. As duas línguas têm as mesmas chaves (o
-gerador recusa), e o `--checar` também acusa SVG que nenhum modelo gera mais.
+**A animação sai de um roteiro.** O diagrama animado tem um `<nome>.roteiro.mjs` ao lado do modelo: a cena em passos
+(o ponto anda deste ícone àquele, espera, isto acende, aquilo aparece), escrita com o motor de
+`tools/diagramas/animacao.mjs`. O gerador calcula os tempos e põe o CSS no lugar de `/* animação: gerada pelo
+roteiro */`, no `<style>` do modelo, e a duração do loop em `%duracao%`. Não se ajusta porcentagem à mão: mudou um
+caminho ou uma espera, o resto da cena anda junto. A exceção é o `vida-de-uma-transacao`, com os tempos à mão no
+modelo, porque anima escala (o Σ = 0, a barra do mês), e o motor só move e acende.
+
+**O que aprendemos fazendo** (e vale para o próximo):
+
+- **Mostrar, não contar.** O desenho mostra a coisa acontecendo; o texto dentro dele é o mínimo (ícones, valores,
+  nomes de pacote e de branch). A explicação vai numa lista numerada curta no Markdown, e os números do desenho casam
+  com ela.
+- **O mecanismo, não um exemplo.** Um diagrama de como algo funciona desenha as regras (os estados, as garantias),
+  não um caso do código.
+- **Uma coisa de cada vez.** O que não está acontecendo não aparece (ou aparece apagado): só o desfecho em curso, só
+  as linhas que estão sendo usadas.
+- **Mesma velocidade para todos os pontos**, e eles passam por trás dos ícones: cada ponta entra no ícone só o
+  bastante para o ponto sumir (no modelo, o que viaja vem antes dos ícones).
+- **Ocupar a tela**: sem cantos vazios nem áreas que só servem a um caso.
+- **Conferir no Chromium em tempo real**, nos dois temas. Pausar a animação e pular no tempo deixa quadros velhos no
+  compositor do Chromium sem tela: um ponto que não está lá aparece na captura.
+
+Texto que muda de língua: o diagrama que precisa de texto para se explicar tem os textos num `<nome>.textos.json` ao
+lado do modelo, com as chaves `{{chave}}` em `pt-BR` e `en`, e saem `<nome>-pt-BR-claro.svg`, `<nome>-en-claro.svg` e
+os escuros. As duas línguas têm as mesmas chaves (o gerador recusa). Os diagramas do README que não têm texto servem
+às duas línguas; os das docs ficam em português.
 
 | Diagrama | Onde | Desenha |
 |---|---|---|
@@ -144,7 +165,7 @@ gerador recusa), e o `--checar` também acusa SVG que nenhum modelo gera mais.
 | `eventos-de-dominio` | `dominio.md` (em português) | ADR-0045 |
 | `da-release-ao-pc` | `operacao.md` (em português) | ADR-0025, item 8 |
 
-Mudou o que um deles desenha (o ADR, o fluxo, um nome)? O modelo muda no mesmo PR.
+Mudou o que um deles desenha (o ADR, o fluxo, um nome)? O modelo e o roteiro mudam no mesmo PR.
 
 ## Fluxo de trabalho
 

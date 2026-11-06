@@ -180,7 +180,7 @@ cd ..; Invoke-Pester deploy/tests                  # motor (PowerShell 5.1; como
 node tools/verificar.mjs                           # docs e processo (ADR-0026): ADRs, links, conflitos, Mermaid
 node --test tools/*.test.mjs                       # testes do verificador, do comprovar-pr e dos helpers das jornadas
 node tools/comprovar-pr.mjs checar                 # prints/GIF da demo no PR (npm ci --prefix tools antes)
-node tools/diagramas.mjs                           # gera os SVGs claro e escuro dos diagramas do README (tools/diagramas/ → .github/readme/)
+node tools/diagramas.mjs                           # gera os diagramas das docs: modelo, textos e roteiro da animação em tools/diagramas/ → .github/readme/
 node tools/e2e/rodar.mjs                           # jornadas ponta a ponta (Playwright + axe) sobre a demo; --sem-build ou --jar usam um jar pronto
 ```
 
