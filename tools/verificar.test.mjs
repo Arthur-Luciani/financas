@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, test } from 'node:test';
 import {
   ancora, issuesDoCorpo, lerCabecalho, lerContratos, lerGhPrCreate, verificarAdrs, verificarConflitos, verificarContratos, verificarHeuristicas,
-  verificarLinks, verificarMigracoes, verificarPr, verificarRaizDocs, verificarRepositorio, verificarTokensDoFront, verificarVersoesDosWorkflows,
+  verificarLinks, verificarMermaid, verificarMigracoes, verificarPr, verificarRaizDocs, verificarRepositorio, verificarTokensDoFront, verificarVersoesDosWorkflows,
 } from './verificar.mjs';
 
 const pastas = [];
@@ -93,6 +93,19 @@ describe('raiz de docs/', () => {
   test('acusa arquivo solto', () => {
     const raiz = repo({ 'docs/README.md': '', 'docs/rascunho.md': '' });
     assert.deepEqual(regras(verificarRaizDocs(raiz)), ['docs/raiz']);
+  });
+});
+
+describe('mermaid', () => {
+  test('acusa ";" numa mensagem de sequenceDiagram, com a linha', () => {
+    const raiz = repo({ 'docs/dominio.md': 'x\n```mermaid\nsequenceDiagram\n    A->>B: um; dois\n    B-->>A: ok\n```\n' });
+    const achados = verificarMermaid(raiz);
+    assert.deepEqual(regras(achados), ['mermaid']);
+    assert.deepEqual(achados.map((a) => a.linha), [4]);
+  });
+  test('não acusa ";" em flowchart, fora do mermaid nem em mensagem sem ";"', () => {
+    const raiz = repo({ 'docs/dominio.md': '```mermaid\nflowchart LR\n    A["a; b"] --> B\n```\n\ntexto; solto\n\n```mermaid\nsequenceDiagram\n    A->>B: um, dois\n```\n' });
+    assert.deepEqual(verificarMermaid(raiz), []);
   });
 });
 

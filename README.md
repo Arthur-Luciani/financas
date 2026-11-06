@@ -1,235 +1,190 @@
+<div align="center">
+
 # Cofre
 
-Controle pessoal de gastos: saber para onde vai o dinheiro. O Cofre lê as contas e os lançamentos do
-banco pelo Open Finance (Pluggy), guarda tudo num **livro em partida dobrada** e classifica cada
-lançamento numa categoria, aprendendo com as suas correções (regras e favorecidos). Roda no PC como um
-serviço do Windows, instalado por um `.exe` (ADR-0025): um jar com o back (Spring Boot) e o front
-(Angular), um Java próprio e o banco SQLite em `C:\ProgramData\Domus\Cofre\dados`. No celular, abre
-pelo Tailscale.
+**Know where your money goes.** A personal finance app built on a double-entry ledger, fed by Open
+Finance, that learns from your corrections and runs on your own PC.
 
-As decisões de arquitetura estão em `docs/adr/` (o modelo atual começa no ADR-0014); o mapa do domínio
-e das tabelas, em `docs/dominio.md`; o plano da reescrita, em `docs/plan/`. O protótipo das telas está
-no Claude Design (projeto "Financas", arquivo `Cofre v3`). O nome **Cofre** é o do app; repositório e
-pacotes continuam `financas`.
+[![CI](https://github.com/Arthur-Luciani/financas/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Arthur-Luciani/financas/actions/workflows/ci.yml)
+![Java 25](https://img.shields.io/badge/Java-25-b07219?logo=openjdk&logoColor=white)
+![Spring Boot 4](https://img.shields.io/badge/Spring%20Boot-4-6db33f?logo=springboot&logoColor=white)
+![Angular 22](https://img.shields.io/badge/Angular-22-dd0031?logo=angular&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-local-003b57?logo=sqlite&logoColor=white)
+[![License: view only](https://img.shields.io/badge/license-view%20only-lightgrey)](LICENSE)
 
-## Estrutura
+English · [Português](README.pt-BR.md)
 
-```
-financas/
-├── back/     # Spring Boot (Java 25), um pacote por contexto (ledger, classification, sources,
-│             # insights, history, boot), cada um com domain / application / infra / web
-├── front/    # Angular 21; o contrato da API em src/app/api/
-├── deploy/   # motor de instalação do Domus (PowerShell) e o manifesto do app (app.json)
-├── installer/  # runtime jlink, pacote da versão, instalador Inno Setup e a bandeja
-├── docs/     # mapa em docs/README.md: dominio.md, operacao.md, adr/, plan/, estudos/, prototipos/
-└── amostras/ # dados reais (no .gitignore, nunca commitar)
-```
+<img src=".github/readme/mes.png" alt="The Month screen: spending by category, income, what was left and what was out of the ordinary" width="860">
 
-## O que faz
+<sub>All screenshots come from the built-in demo mode: a made-up person, a made-up bank, made-up stores.</sub>
 
-- **Sincronização com o Pluggy** (ADR-0018, ADR-0021): na subida, no "Sincronizar agora" e a cada
-  hora com o app ligado. Pendentes e efetivados, revisões e remoções vindas do banco; a classificação
-  feita no pendente sobrevive quando ele é efetivado. O saldo informado vira âncora e confere o saldo
-  calculado; a primeira âncora calcula o saldo de abertura. O início do histórico é configurável. Se o
-  Pluggy ficar mais de 36 h sem atualizar, o "A fazer" e a seção Conexão avisam e levam ao Meu Pluggy.
-- **Livro em partida dobrada** (ADR-0014): cada transação tem o lançamento de fato na conta e a
-  contrapartida (categoria de despesa ou de receita, outra conta sua, saldo inicial), e soma zero. A
-  natureza (gasto, receita, reembolso, transferência, estorno, ajuste) sai das contas. Juntar
-  transações (transferência entre contas suas, estorno) e dividir.
-- **Classificação** (ADR-0017): automático (rendimento e entradas, estorno pareado pela fonte),
-  **regras** (favorecido, nome, descrição, meio, direção, valor, dia, conta, documento → nome,
-  categoria, extraordinário), **favorecidos** (nomes, documento, conta, apelido; a conta dele é uma regra)
-  e a **revisão** do mês, com a lista ao lado do cartão em dois blocos ("A revisar" e "Revisadas", com o como de cada uma, que se muda ali mesmo), com o palpite do Cofre e o motivo (`↵`, alternativas `1` e `2`), o efeito da escolha antes do clique ("Ao escolher"), a busca de categoria e atalhos (`/` buscar, `L` lembrar a
-  categoria, `E` fora da rotina, `T` nome, `R` regra, `S` pular, `Z` desfazer). Prévia do que uma regra muda e sugestões (regra pela correção
-  repetida ou pelo favorecido que pede regra, só com 3 escolhas à mão que concordam; junção).
-- **Telas**: Início (`/inicio`; `/conta` leva a ele: só a conta, com o
-  patrimônio, o saldo efetivado e com pendentes, a conferência, a curva e o livro mês a mês com a
-  cobertura; ADR-0029), Mês (gasto por categoria, entradas, "Sobrou", dia a dia × com extraordinários),
-  Transações, Tendências, Recorrentes, Revisão, a sidebar de correção (com "Como veio do banco" e o
-  histórico da transação), os Cadastros (Categorias e **O que o Cofre aprendeu**, `/aprendido`: cada
-  favorecido com o nome, a conta da regra dele, como aparece no banco e as regras dele; as sem favorecido
-  em "Regras gerais"; a lista inteira, na ordem em que valem, em `/aprendido/regras`; `/favorecidos` e
-  `/regras` levam a ela) e o **Sistema** (`/sistema`, pela engrenagem no pé da barra lateral: Conexão
-  com o banco, Abrir no celular, Versão e Histórico; as rotas antigas `/conexoes`, `/celular`, `/sobre`
-  e `/atividade` levam à seção; ADR-0027).
-- **Histórico** (ADR-0016): toda decisão é um lote com o antes e o depois, e se desfaz (desfazer o
-  desfazer é refazer). O que vem do banco fica registrado, mas não se desfaz.
-- **Esconder valores**: o olho ao lado do logo troca todo valor em reais por "••••".
+</div>
 
-## API
+## What it does
 
-Valores no sinal do livro, como número JSON; toda escrita devolve o `batchId` (para o "Desfazer");
-erros no formato `{code, message}`.
+Cofre (Portuguese for *safe*) pulls accounts and transactions from the bank through
+[Pluggy](https://pluggy.ai) (Brazilian Open Finance), records every one of them in a **double-entry
+ledger** and sorts each one into a category. Whatever it cannot work out lands in a monthly **review**,
+where one keystroke accepts its guess, and each choice you make teaches it something for next time.
 
-| Método | Rota | O que faz |
-|---|---|---|
-| `GET` `POST` | `/api/accounts` | Contas e categorias (`klass`, `includeArchived`); cria |
-| `PATCH` | `/api/accounts/{id}` | Renomeia, arquiva, restaura |
-| `POST` | `/api/accounts/{id}/move` · `/close` | Reordena · encerra |
-| `GET` | `/api/accounts/{id}/balance` | Saldo numa data (efetivado ou com pendentes) |
-| `GET` `POST` | `/api/accounts/{id}/anchors` | Âncoras, conferência e cobertura · grava uma âncora |
-| `GET` `POST` | `/api/transactions` | Transações de um período ou conta · lança à mão |
-| `GET` `PATCH` | `/api/transactions/{id}` | Uma transação · nome, anotação, extraordinário |
-| `POST` | `/api/transactions/{id}/classify` · `/split` · `/join` · `/separate` | Classificar, dividir, juntar, separar |
-| `GET` | `/api/transactions/{id}/history` | A linha do tempo da transação |
-| `GET` | `/api/transactions/search` | A busca da tela Transações |
-| `GET` | `/api/transactions/{id}/resolution` | Favorecido, nome e regras que valem para ela |
-| `POST` | `/api/transactions/{id}/correction` · `/preview` | A correção da sidebar (escopo só esta, favorecido, regra; "aplicar também" em `adopt`) e a prévia, com as já classificadas à parte |
-| `GET` · `POST` | `/api/review` · `/api/review/{id}` | O mês na revisão (pendentes e revisadas) · classificar na revisão |
-| `POST` | `/api/review/{id}/edit` · `/api/review/{id}/edit/preview` | Mudar uma revisada na própria revisão · o que a mudança faz |
-| `GET` `POST` | `/api/payees` | Favorecidos (com movimento e sugestões de juntar) · cadastra |
-| `PUT` | `/api/payees/{id}` | Apelido e a conta do favorecido (a regra dele) |
-| `POST` | `/api/payees/{id}/merge` · `/separate` | Junta · separa um identificador |
-| `GET` `POST` | `/api/rules` | Regras em ordem, em prosa, com quantas seguem · cria no topo |
-| `PUT` `DELETE` | `/api/rules/{id}` | Edita no lugar · exclui |
-| `PUT` | `/api/rules/order` | Nova ordem |
-| `POST` | `/api/rules/preview` | Prévia de criar, editar ou excluir |
-| `GET` · `POST` | `/api/rules/suggestions` · `/dismiss` | Sugestões de regra · "Não sugerir" |
-| `GET` · `POST` | `/api/join-suggestions` · `/dismiss` | Sugestões de junção · "Não é a mesma coisa" |
-| `GET` `POST` | `/api/connections` | Conexões com o Pluggy · conecta um item |
-| `POST` | `/api/connections/{id}/sync` | Sincronizar agora |
-| `GET` | `/api/entries/{id}/source-records` | Como veio do banco (o JSON de cada versão) |
-| `GET` | `/api/month/{period}` | O Mês |
-| `GET` | `/api/trends` | Tendências |
-| `GET` · `POST` | `/api/recurring` · `/dismiss` `/restore` | Recorrentes · "Não é recorrente" |
-| `GET` | `/api/net-worth` · `/api/accounts/{id}/activity` | Patrimônio · a conta do Início |
-| `GET` | `/api/overview` | O "A fazer" e os meses com a cobertura |
-| `GET` · `POST` | `/api/history` · `/api/history/{id}/undo` | Histórico (Sistema; `limit`, `offset` e `upTo`, devolve `{total, newest, batches}`) · desfazer (409 com os lotes a desfazer antes) |
-| `GET` | `/api/health` | `{status, version, db, memoryMb}` |
-| `GET` | `/api/sistema/acesso` | O endereço do Cofre no Tailscale (`tailnetUrl`, ou `null`), para a seção Abrir no celular do Sistema (`/sistema#celular`) |
-| `GET` | `/api/sistema/atualizacao` | Versão no ar, a nova (`available`) com as notas, como foi a consulta ao GitHub (`check`) e quando (`checkedAt`), e o estado de uma atualização pedida (`state`, `reason`, `last`) |
-| `POST` | `/api/sistema/atualizacao/verificar` | Sem corpo: consulta o GitHub sem esperar o cache de 6 h (no máximo uma vez por minuto) e devolve o mesmo do `GET` |
-| `POST` | `/api/sistema/atualizacao` | `{version}`: atualiza para a versão nova que o app mostrou (202; 409 sem a tarefa, com uma em andamento ou com outra versão) |
+On top of the ledger sit the readings: the **Month** (where it went, what came in, what was left), the
+account and its balance curve, **Trends** across months, **Recurring** bills and a short "to do" list.
 
-## Instalar e usar
+| Review: a guess with its reason | Home: the balance, checked against the bank |
+|---|---|
+| <img src=".github/readme/revisao.png" alt="Review screen with a category guess and the reason for it"> | <img src=".github/readme/inicio.png" alt="Home screen with today's balance and the day-by-day curve"> |
 
-Baixe o `Cofre-Setup-vX.Y.Z.exe` da última GitHub Release e abra (pede administrador). O mesmo `.exe`
-instala e atualiza: o Cofre vira um serviço do Windows na porta **7320** (só neste PC), sobe com o
-Windows, mesmo sem login, e ganha um ícone perto do relógio (abrir, abrir no celular, parar/iniciar).
-Na primeira instalação, os dados de `~/.financas` são copiados, conferidos e guardados em
-`~/.financas/antes-da-instalacao/`. O instalador também liga o Tailscale, para o celular abrir o Cofre
-em `https://<pc>.<tailnet>.ts.net:7320`.
+## Why it is different
 
-Tudo sobre o Cofre instalado (atualizar, voltar versão, bandeja, portas, pastas, logs, espaço em
-disco, ensaio paralelo, desinstalar) está em [`docs/operacao.md`](docs/operacao.md).
+- **A real ledger, not a spreadsheet.** Every transaction is two or more entries that sum to zero.
+  Categories are accounts, so a transfer between your own accounts or a refund is never mistaken for
+  spending, and the balance is always the sum of the entries, checked against what the bank reports.
+- **Facts and decisions never mix.** What the bank sent is stored as it came and only changes when the
+  bank revises it. Your decisions (category, name, note, "out of the ordinary") live on top of it.
+- **Everything can be undone.** Each decision is a batch with a before and an after, and the history
+  screen undoes any of them.
+- **Predictable classification.** Rules ordered by how specific they are, payees that remember, and a
+  preview of what a rule will change before you save it. A rule is only suggested after three manual
+  choices that agree.
+- **Your data stays home.** One jar with a SQLite file, installed as a Windows service and bound to
+  `127.0.0.1`. The phone opens it as a PWA over your private [Tailscale](https://tailscale.com) network,
+  with no cloud account in between. Order emails are read by a local model ([Ollama](https://ollama.com)).
 
-## Desenvolvimento
+## How it fits together
 
-- **JDK 25.** O `java` do PATH nesta máquina é o 23; o `mvn` usa o JDK certo via `JAVA_HOME`
-  (`C:\Users\Dell\.jdks\temurin-25.0.2`).
-- Maven. Node e npm são baixados pelo próprio build (`frontend-maven-plugin`).
-- Credenciais do Pluggy fora do repositório: `PLUGGY_CLIENT_ID` e `PLUGGY_CLIENT_SECRET`, ou
-  `~/.financas/pluggy.properties` com `clientId`, `clientSecret`, `itemId` e `since` (o início do
-  histórico, `yyyy-MM-dd`). No Cofre instalado, o arquivo fica em `C:\ProgramData\Domus\Cofre\dados`.
-  No Cofre instalado também se configura pela seção Configuração da tela Sistema (Pluggy, Gmail dos pedidos e modelo local;
-  `docs/operacao.md`, "Os pedidos do email").
+### What happens to a transaction
 
-```powershell
-cd back
-mvn clean install                                   # builda front + back e roda os testes
-mvn install -Dskip.installnodenpm -Dskip.npm        # só o back (mais rápido)
-& "$env:JAVA_HOME\bin\java" --enable-native-access=ALL-UNNAMED -jar target\financas.jar   # http://localhost:8081
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/vida-de-uma-transacao-escuro.svg">
+  <img src=".github/readme/vida-de-uma-transacao-claro.svg" width="960" alt="The life of a transaction in six numbered steps: it arrives from the bank through Open Finance and Pluggy; sources reconciles it; the ledger records two entries that sum to zero and checks the balance against the bank; classification, by a payee rule or by you, turns the counterpart into a category; history keeps the decision as an undoable batch; insights adds it to the month.">
+</picture>
+
+1. **Arrives** from your bank, through Open Finance and Pluggy.
+2. **Reconciled** by `sources` with what Cofre already knows, so nothing is counted twice.
+3. **Recorded** in the `ledger` as two entries that sum to zero. The balance is checked against the bank's.
+4. **Classified**: a payee rule picks the category, or you do, with one key, in the monthly review.
+5. **Kept** in `history` as a batch you can undo.
+6. **Counted** by `insights` in the month, the trends and the recurring bills.
+
+More in [`docs/dominio.md`](docs/dominio.md).
+
+### Inside the code
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/por-dentro-do-codigo-en-escuro.svg">
+  <img src=".github/readme/por-dentro-do-codigo-en-claro.svg" width="960" alt="Inside the code: the contexts and their dependencies (ledger at the center; classification, sources and insights depend on it; insights also on classification; all use history; boot wires everything), and one context opened in rings: domain in plain Java at the center, application with use cases and ports, web and infra outside. Every build checks the arrows with ArchUnit, that every transaction sums to zero with jqwik, and the front-end types against the OpenAPI contract.">
+</picture>
+
+One Spring Boot app, split into contexts that may only depend on each other the way the arrows show. Inside
+each one, the rules live in a plain-Java `domain`, and the outside world comes in through ports. More in
+[`docs/dominio.md`](docs/dominio.md#2-contextos-e-pacotes) and [ADR-0015](docs/adr/0015-reescrita-lado-a-lado-testes-e-processo.md).
+
+### Where it runs, and what leaves your PC
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/o-cofre-e-o-mundo-escuro.svg">
+  <img src=".github/readme/o-cofre-e-o-mundo-claro.svg" width="960" alt="The Windows PC holds the Cofre service on 127.0.0.1:7320, its SQLite file and a local Ollama model. Pluggy delivers accounts and transactions, Gmail is searched for the amount and dates of a spending and delivers the order emails, read-only, GitHub Releases announces new versions, BrasilAPI receives only a company tax number and returns the company details, and the phone opens the app over Tailscale.">
+</picture>
+
+The service, the SQLite file and the Ollama model that reads order emails stay inside the dashed frame.
+
+- **Comes in:** accounts, transactions and balances from Pluggy (every hour, and when you ask); order emails
+  from Gmail, read-only, never changed; new versions from GitHub Releases (every 6 hours).
+- **Goes out:** a payee's company tax number (CNPJ), to BrasilAPI, which answers with the company's name and
+  main activity. And, with order emails turned on, a spending's amount and dates, as a search in your own Gmail.
+  Nothing else.
+- **Reaches it from outside:** only your phone, over your Tailscale network. The service listens on
+  `127.0.0.1` only.
+
+## Try it
+
+- **Install:** download `Cofre-Setup-vX.Y.Z.exe` from the latest
+  [release](https://github.com/Arthur-Luciani/financas/releases) and run it. The same installer updates,
+  and the app offers new versions itself. Everything about the installed app (ports, folders, logs,
+  rollback) is in [`docs/operacao.md`](docs/operacao.md).
+- **Demo:** the same jar has a `demo` profile with seven months of an invented life, isolated from real
+  data. A tour of what to show is in [`docs/desenvolvimento.md`](docs/desenvolvimento.md#demonstração).
+
+## Develop
+
+```bash
+cd back && mvn clean install        # front + back, all tests (JDK 25; Maven fetches Node)
+java -jar target/financas.jar       # http://localhost:8081, data in ~/.financas
 ```
 
-O back de desenvolvimento fica na **8081**, com o banco em `%USERPROFILE%\.financas\cofre.db`: não
-divide porta nem banco com o Cofre instalado (7320), e o `mvn clean install` roda com ele no ar. Para
-usar outro arquivo: `-Dcofre.data.db-path=...` ou `COFRE_DATA_DBPATH`.
+Environment, frontend dev server, tests and the release flow: [`docs/desenvolvimento.md`](docs/desenvolvimento.md).
+API routes: [`docs/api.md`](docs/api.md); the formal contract is
+[`contrato/openapi.json`](contrato/openapi.json), generated from the backend, and the frontend types are
+generated from it.
 
-Antes de cada migração do banco, o app faz um backup em `backups\` ao lado do banco (guarda os 5 mais
-recentes, prefixo `cofre-`). Com o app ligado, copiar só o `cofre.db` não é backup: o que está no
-`-wal` fica de fora.
+## How it is built
 
-### Migração do app antigo (feita)
+Cofre is written mostly by AI agents ([Claude Code](https://claude.com/claude-code)) under a strict,
+written process. The docs are the contract the agents work against, so they are kept short, current and
+checked by a script.
 
-O app antigo (v0, PDF do Santander) saiu na v1.0.0, e o cadastro dele já foi migrado (ADR-0022). O
-código da migração ficou no jar: com o Cofre fechado, `java -jar financas.jar
---spring.main.web-application-type=none --cofre.pluggy.sync.enabled=false
---cofre.migration.v0-db=<financas.db>` faz o backup do `cofre.db`, migra num lote só (desfazível no
-Histórico, em Sistema) e grava o relatório em `migracao-v0-<data>.txt`, ao lado do banco.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/o-piloto-en-escuro.svg">
+  <img src=".github/readme/o-piloto-en-claro.svg" width="960" alt="The Piloto in three lanes: you, GitHub and the cloud. You put the stage contracts into the issue; piloto.yml sends each stage to a Claude Code session in the cloud; the agent works and the pull request goes up to GitHub; CI and the contract check approve it, it becomes a commit on entrega/N and the issue gets its tick. When a stage stops, the question goes up to you and the answer comes back down. At the end, the final pull request goes to main, and you merge it.">
+</picture>
 
-### Front em modo dev
+Large work runs on its own, one stage at a time (the *Piloto*):
 
-```powershell
-cd front
-npm install
-npm start          # http://localhost:4200, com proxy de /api para :8081
-```
+1. **You prepare** the issue: one contract per stage (what to do, when to stop, when it is done).
+2. **`piloto.yml` sends** the next stage to a fresh Claude Code session in the cloud.
+3. **The agent works** and opens the stage's PR.
+4. **CI and the contract check approve it**: it becomes a commit on `entrega/N`, the issue gets its tick, and
+   the next stage starts.
+5. **You merge** the final PR into `main`.
 
-### Demonstração
+When a stage hits something its contract doesn't cover, the agent asks you on the issue (the **?**) and waits.
+More in [`docs/plan/fluxo-autonomo.md`](docs/plan/fluxo-autonomo.md).
 
-Para mostrar o Cofre sem mostrar os seus dados (ADR-0024): o mesmo jar no perfil `demo`, na porta
-**7321**, com um banco descartável fora de `~/.financas` e de `C:\ProgramData\Domus`, sem o Pluggy e sem
-as credenciais. Com o Cofre instalado, abra o atalho **Cofre · Demonstração** do Menu Iniciar (ou o item
-da bandeja); no desenvolvimento:
+- **Every piece of work starts as an issue** with one type label, and every PR needs green CI (build and
+  tests, the docs check, end-to-end journeys). Releases come out of release-please, and the app updates
+  itself from them with one click ([`docs/operacao.md`](docs/operacao.md#atualizar-pelo-app)).
+- **45 architecture decision records** in [`docs/adr/`](docs/adr/README.md), with a short reading order
+  for the ones that matter.
+- **Tests as guardrails:** TDD in the domain; property tests with jqwik (every transaction sums to zero,
+  undo restores the state, rules are idempotent); HTTP flow tests over a real SQLite database; ArchUnit;
+  Error Prone; weekly mutation testing with PIT; Playwright journeys with axe accessibility checks.
+- **Places where the code guesses** (heuristics) are listed in [`docs/heuristicas.md`](docs/heuristicas.md),
+  each with its decision record.
 
-```powershell
-.\deploy\demo.ps1 -Jar back\target\financas.jar     # http://localhost:7321, em janela InPrivate do Edge
-cd front; npm run start:demo                         # o front em dev contra a demo (4201, proxy para a 7321)
-```
+## References
 
-A demo sobe já com sete meses de uma pessoa inventada (Marina, no "Banco Aurora"): seis meses fechados mais o
-corrente, com salário, aluguel, contas, assinaturas, mercado, restaurantes, transporte, uma compra estornada, um
-reembolso de amigo, extraordinários, regras, favorecidos e saídas em "A classificar" para a Revisão. Os nomes
-(pessoa, banco, lojas, empresas) são todos inventados e os CPF e CNPJ têm o dígito verificador errado de
-propósito. Tudo é calculado a partir de hoje (as datas acompanham o calendário) e passa pelo caminho de verdade:
-a fonte de demonstração entrega o JSON no formato do Pluggy, a sincronização concilia, o cadastro entra num lote
-"Dados da demonstração" e a classificação roda ao fim dele. Cada subida cria um banco novo; para recomeçar,
-feche e abra de novo.
+The model came out of a study of how accounting systems and personal finance apps solve the same
+problems ([`docs/estudos/redesign/03-referencias.md`](docs/estudos/redesign/03-referencias.md)). The main
+sources:
 
-Um roteiro curto para mostrar (nesta ordem, porque o passo 8 só funciona antes do 7):
+- Martin Fowler, [*Accounting Patterns*](https://martinfowler.com/apsupp/accounting.pdf) and
+  *Analysis Patterns*: accounts, entries, posting rules, source data separate from processing.
+- David Ellerman, [*On Double-Entry Bookkeeping: The Mathematical Treatment*](https://arxiv.org/abs/1407.1898).
+- Eric Evans, *Domain-Driven Design*, and Vaughn Vernon, *Implementing Domain-Driven Design*: bounded contexts.
+- [Beancount](https://beancount.github.io/docs/) and plain-text accounting: balance assertions (the
+  "anchors" here) and transfers that are not spending.
+- [TigerBeetle](https://docs.tigerbeetle.com/coding/data-modeling/) and
+  [Modern Treasury](https://docs.moderntreasury.com/docs/transaction-status-and-balances): pending vs.
+  posted, immutable facts.
+- Firefly III, Actual Budget, YNAB and Maybe: how personal finance apps handle transfers, refunds and
+  credit cards.
+- [Open Finance Brasil](https://github.com/OpenBanking-Brasil/areadesenvolvedor) and the
+  [Pluggy docs](https://docs.pluggy.ai/docs/transactions).
 
-1. **Mês**: o gasto por categoria, o que entrou e "Sobrou"; troque de mês para ver os seis fechados.
-2. **Revisão**: as saídas em "A classificar" do mês (algumas já com palpite "de nome parecido": Mercado Lua Nova, Padaria Pão Quente, Farmácia Bom Preço, Posto Horizonte); classifique uma "Só esta" e veja, na outra do mesmo favorecido, o palpite com o motivo; o "Ao escolher" diz quantas iguais saem junto (deste e de outros meses); classifique uma com "Sempre para" e veja-as passarem para "Revisadas", com o como; clique numa revisada, troque a categoria e veja o "Ao salvar" antes de salvar.
-3. **A sidebar e "Como veio do banco"**: abra uma transação para ver o JSON, o meio e a contraparte.
-4. **Regras** e **Favorecidos**: a prévia de uma regra antes de salvar.
-5. **Recorrentes**: o aluguel, as assinaturas e a academia.
-6. **Tendências**: a média dos seis meses fechados por categoria.
-7. **Atividade**: o lote "Dados da demonstração" e as edições. Desfazer o lote devolve tudo a "A classificar"
-   (não dá para refazer por enquanto, #131; recomece fechando e abrindo a demo).
-8. **Fontes → Sincronizar agora**: chegam as compras de hoje e os pendentes de ontem e de hoje voltam
-   efetivados, com a classificação que já tinham. Depois disso o lote da demonstração não se desfaz mais (as
-   categorias já têm lançamentos que a sincronização classificou), e sincronizar de novo não muda nada.
+## Docs
 
-Ao mostrar a alguém, compartilhe **a janela** da demo, não a tela (o Cofre real pode estar aberto ao lado).
+| | |
+|---|---|
+| [`docs/README.md`](docs/README.md) | map of the docs: what is current and what is a record |
+| [`docs/dominio.md`](docs/dominio.md) | how Cofre works: domain, contexts, tables |
+| [`docs/desenvolvimento.md`](docs/desenvolvimento.md) | build, run, test, demo, release |
+| [`docs/operacao.md`](docs/operacao.md) | the installed app, CI and the agent setup |
+| [`docs/adr/`](docs/adr/README.md) | architecture decisions and why |
+| [`CLAUDE.md`](CLAUDE.md) | the rules every change follows (written for agents, read by humans too) |
 
-## Testes
+The docs and the interface are in Brazilian Portuguese.
 
-- **Domínio** em TDD, sem Spring nem mocks; invariantes com **jqwik** (`@Property`): toda
-  transação soma zero, saldo = soma dos lançamentos, desfazer volta ao estado anterior,
-  reaplicar regras é idempotente.
-- **Fluxos via HTTP**: estenda `boot.support.FlowTest`. Cada classe sobe o `CofreApplication` numa
-  porta aleatória, com uma cópia do banco-modelo (migrado uma vez por execução a partir de
-  `db/cofre`, em `TemplateDatabase`). SQLite de verdade, nunca H2. Depois de cada teste, o banco é
-  varrido atrás de transação que não soma zero.
-- **Fontes**: o tradutor do Pluggy com fixtures (`src/test/resources/pluggy`) e o `FakePluggy`; nenhum
-  teste lê as credenciais da máquina nem chama o Pluggy.
-- **Migração do app antigo**: o `src/test/resources/v0/financas-v0.db` (o schema das migrações do
-  app antigo) com os dados fictícios do `financas-v0-dados.sql`.
-- **Arquitetura**: `ArchitectureTest` (ArchUnit) com as regras do ADR-0015, item 4.
-- **Front** (Vitest, `npm test` em `front/`): funções puras e componentes com lógica.
-- `mvn install` roda os dois lados; `-DskipTests` pula os dois (`-Dskip.npm` pula a instalação e o
-  build do front, mas não os testes dele).
+## License
 
-```powershell
-cd back
-mvn test -Dskip.installnodenpm -Dskip.npm -Dtest='dev.financas.ledger.**'   # testes de um contexto
-```
-
-## Fluxo de trabalho
-
-1. Todo trabalho começa numa issue, com um rótulo de tipo (`bug`, `melhoria`, `ideia`, `manutenção`;
-   ADR-0026, ADR-0028, `docs/plan/processo.md`); trabalho grande é uma issue com as etapas num
-   checklist, e um plano em `docs/plan/` só quando precisa de várias sessões. Uma branch por tarefa,
-   com o prefixo do tipo: `feat/`, `fix/`, `docs/`, `refactor/`, `test/`, `chore/`, `perf/`; o PR
-   fecha a issue (`Closes #N`).
-2. PR para a `main`, com título em Conventional Commits, em português. O CI
-   (`.github/workflows/ci.yml`) roda o `mvn -B install` (front e back, todos os testes) e confere o
-   título.
-3. O job `docs` do CI roda o verificador de docs e processo (`tools/verificar.mjs`, ADR-0026) e
-   reprova o PR enquanto houver achado.
-4. **CI verde antes do merge** (o repositório não tem proteção de branch; a regra é do `CLAUDE.md`).
-   Merge só por squash; a branch é apagada no merge.
-5. Releases pelo release-please (`.github/workflows/release.yml`): a cada merge na `main` ele atualiza
-   um PR de release com a versão (SemVer, a partir dos títulos) e o `CHANGELOG.md`. Ao mergear esse
-   PR, sai a tag `vX.Y.Z` e a GitHub Release com `financas-X.Y.Z.jar` e o SHA256. A versão no
-   `pom.xml` e no `front/package.json` é do release-please: não mude à mão.
+All rights reserved. The code is published **for viewing only**: you may read it, but not use, copy,
+modify or distribute it. See [`LICENSE`](LICENSE).

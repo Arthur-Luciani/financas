@@ -1,0 +1,16 @@
+{
+  "pt-BR": {
+    "titulo": "O Piloto: trabalho grande que anda sozinho",
+    "voce": "VOCÊ",
+    "nuvem": "NUVEM · CLAUDE CODE",
+    "contrato": "contrato",
+    "desc": "Três faixas: você, o GitHub e a nuvem. 1, você desce o contrato das etapas para a issue. 2, o piloto.yml manda a etapa para uma sessão do Claude Code na nuvem. 3, o agente trabalha e o PR sobe para o GitHub. 4, o CI e o conferir-contrato aprovam, a etapa vira um commit na entrega/N e a issue ganha o [x]; o piloto.yml manda a próxima. Na segunda etapa, um Parar se: a pergunta sobe até você, e a resposta desce. 5, com tudo marcado, o PR final vai para a main, e o merge é seu."
+  },
+  "en": {
+    "titulo": "The Piloto: large work that moves on its own",
+    "voce": "YOU",
+    "nuvem": "CLOUD · CLAUDE CODE",
+    "contrato": "contract",
+    "desc": "Three lanes: you, GitHub and the cloud. 1, you put the stage contracts into the issue. 2, piloto.yml sends the stage to a Claude Code session in the cloud. 3, the agent works and the pull request goes up to GitHub. 4, CI and conferir-contrato approve it, the stage becomes a commit on entrega/N and the issue gets its tick; piloto.yml sends the next one. In the second stage, a stop condition: the question goes up to you, and the answer comes back down. 5, with every stage ticked, the final pull request goes to main, and you merge it."
+  }
+}

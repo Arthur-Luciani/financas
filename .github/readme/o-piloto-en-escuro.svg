@@ -1,0 +1,408 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+o-piloto-en-escuro.svg: o Piloto, o trabalho grande que anda sozinho (ADR-0037; docs/plan/fluxo-autonomo.md, docs/plan/processo.md itens 4 e 7).
+Gerado por tools/diagramas.mjs a partir de tools/diagramas/o-piloto.svg e dos textos de o-piloto.textos.json: não edite o
+.github/readme/, edite o modelo ou os textos e rode `node tools/diagramas.mjs`. Uma versão por língua e por tema.
+
+Três faixas mostram quem faz o quê: você (em cima), o GitHub (no meio) e a nuvem, onde roda a sessão do agente (embaixo).
+Os números (1 a 5) casam com a lista do README: 1 você prepara, 2 o piloto.yml dispara, 3 o agente trabalha, 4 os portões,
+5 o seu merge. O "?" é o "Parar se": sobe da sessão até você, e a resposta desce.
+
+Loop de 23,2 s, duas etapas (a segunda para e pergunta). Os pontos andam todos a 240 px/s e passam por trás dos ícones;
+as esperas (o agente trabalhando, os portões) são fixas. A animação sai do roteiro (o-piloto.roteiro.mjs): mudou um
+caminho ou uma espera, mude o roteiro e rode o gerador. A ordem:
+você desce o contrato para a issue → o piloto.yml manda a etapa para a nuvem → o agente trabalha → o PR sobe para o GitHub
+→ CI → contrato → commit na entrega/N e o [x] na issue → (de novo, e na etapa 2 o "?" sobe até você e a resposta desce)
+→ o PR final segue a curva até a main e espera (o anel tracejado) → o seu merge desce no mesmo ponto e vira o commit verde.
+As linhas tracejadas dos commits e a do seu merge só aparecem quando são usadas.
+Com prefers-reduced-motion, nada anima: fica o quadro final (os [x], os commits e o merge na main).
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 520" width="960" height="520" role="img" aria-labelledby="t d" lang="en">
+<title id="t">The Piloto: large work that moves on its own</title>
+<desc id="d">Three lanes: you, GitHub and the cloud. 1, you put the stage contracts into the issue. 2, piloto.yml sends the stage to a Claude Code session in the cloud. 3, the agent works and the pull request goes up to GitHub. 4, CI and conferir-contrato approve it, the stage becomes a commit on entrega/N and the issue gets its tick; piloto.yml sends the next one. In the second stage, a stop condition: the question goes up to you, and the answer comes back down. 5, with every stage ticked, the final pull request goes to main, and you merge it.</desc>
+<style>
+:root { --bg:#1b1614; --surface:#25201d; --sunk:#211b19; --ink:#f1ebe1; --soft:#c9bfb4; --muted:#968a80; --line:#3a322d;
+  --line-strong:#54493f; --accent:#d9837a; --accent-soft:#3a2523; --brass:#d8b26a; --ok:#7fbf9a; --ok-soft:#20302a; }
+text { font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif; fill: var(--ink); }
+.mono { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 12px; fill: var(--soft); }
+.lane { font-size: 12px; font-weight: 700; letter-spacing: .06em; fill: var(--soft); }
+.box { fill: var(--surface); stroke: var(--line-strong); stroke-width: 1.2; }
+.ico { fill: none; stroke: var(--soft); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.rail { stroke: var(--line-strong); stroke-width: 1.5; stroke-dasharray: 2 5; fill: none; stroke-linecap: round; }
+.branch { stroke: var(--line-strong); stroke-width: 2.5; fill: none; stroke-linecap: round; }
+.glow { fill: none; stroke: var(--accent); stroke-width: 2.2; opacity: 0; }
+.okg { fill: var(--ok-soft); stroke: var(--ok); stroke-width: 1.6; opacity: 0; }
+.badge { fill: var(--brass); }
+.badge-n { font-size: 12px; font-weight: 700; fill: var(--surface); }
+.tick { fill: none; stroke: var(--ok); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* estado padrão = quadro final (é o que fica com movimento reduzido) */
+.doc, .disp, .tok, .ask, .reply, .merge, .work { opacity: 0; }
+
+.anim .doc { animation: doc 23.2s linear infinite; }
+.anim .disp { animation: disp 23.2s linear infinite; }
+.anim .tok { animation: tok 23.2s linear infinite; }
+.anim .ask { animation: ask 23.2s linear infinite; }
+.anim .reply { animation: reply 23.2s linear infinite; }
+.anim .merge { animation: merge 23.2s linear infinite; }
+.anim .gYou1 { animation: gYou1 23.2s linear infinite; }
+.anim .gGear { animation: gGear 23.2s linear infinite; }
+.anim .gSes { animation: gSes 23.2s linear infinite; }
+.anim .work { animation: work 23.2s linear infinite; }
+.anim .gPR { animation: gPR 23.2s linear infinite; }
+.anim .gCI { animation: gCI 23.2s linear infinite; }
+.anim .gCT { animation: gCT 23.2s linear infinite; }
+.anim .gYou2 { animation: gYou2 23.2s linear infinite; }
+.anim .gFinal { animation: gFinal 23.2s linear infinite; }
+.anim .gWait { animation: gWait 23.2s linear infinite; }
+.anim .gYou3 { animation: gYou3 23.2s linear infinite; }
+.anim .rows { animation: rows 23.2s linear infinite; }
+.anim .rail1 { animation: rail1 23.2s linear infinite; }
+.anim .c1 { animation: c1 23.2s linear infinite; }
+.anim .tick1 { animation: tick1 23.2s linear infinite; }
+.anim .rail2 { animation: rail2 23.2s linear infinite; }
+.anim .c2 { animation: c2 23.2s linear infinite; }
+.anim .tick2 { animation: tick2 23.2s linear infinite; }
+.anim .railM { animation: railM 23.2s linear infinite; }
+.anim .mainc { animation: mainc 23.2s linear infinite; }
+
+@keyframes doc {
+  0% { opacity: 0; transform: translate(195px,78px); }
+  1.08% { opacity: 0; transform: translate(195px,78px); }
+  1.29% { opacity: 1; transform: translate(195px,78px); }
+  2.8% { opacity: 1; transform: translate(195px,162px); }
+  3.15% { opacity: 0; transform: translate(195px,162px); }
+  100% { opacity: 0; transform: translate(195px,162px); }
+}
+@keyframes disp {
+  0% { opacity: 0; transform: translate(330px,223px); }
+  5.6% { opacity: 0; transform: translate(330px,223px); }
+  5.82% { opacity: 1; transform: translate(330px,223px); }
+  9.81% { opacity: 1; transform: translate(330px,445px); }
+  11.39% { opacity: 1; transform: translate(418px,445px); }
+  11.73% { opacity: 0; transform: translate(418px,445px); }
+  36.11% { opacity: 0; transform: translate(330px,223px); }
+  36.33% { opacity: 1; transform: translate(330px,223px); }
+  40.31% { opacity: 1; transform: translate(330px,445px); }
+  41.9% { opacity: 1; transform: translate(418px,445px); }
+  42.24% { opacity: 0; transform: translate(418px,445px); }
+  100% { opacity: 0; transform: translate(418px,445px); }
+}
+@keyframes tok {
+  0% { opacity: 0; transform: translate(455px,445px); }
+  15.48% { opacity: 0; transform: translate(455px,445px); }
+  15.7% { opacity: 1; transform: translate(455px,445px); }
+  17.58% { opacity: 1; transform: translate(560px,445px); }
+  21.7% { opacity: 1; transform: translate(560px,216px); }
+  22.77% { opacity: 1; transform: translate(571px,205px); }
+  24.57% { opacity: 1; transform: translate(671px,205px); }
+  26.08% { opacity: 1; transform: translate(689px,205px); }
+  27.73% { opacity: 1; transform: translate(781px,205px); }
+  29.24% { opacity: 1; transform: translate(790px,214px); }
+  30.1% { opacity: 1; transform: translate(790px,262px); }
+  32.88% { opacity: 1; transform: translate(640px,300px); }
+  33.22% { opacity: 0; transform: translate(640px,300px); }
+  62.55% { opacity: 0; transform: translate(455px,445px); }
+  62.76% { opacity: 1; transform: translate(455px,445px); }
+  64.65% { opacity: 1; transform: translate(560px,445px); }
+  68.76% { opacity: 1; transform: translate(560px,216px); }
+  69.84% { opacity: 1; transform: translate(571px,205px); }
+  71.64% { opacity: 1; transform: translate(671px,205px); }
+  73.15% { opacity: 1; transform: translate(689px,205px); }
+  74.8% { opacity: 1; transform: translate(781px,205px); }
+  76.31% { opacity: 1; transform: translate(790px,214px); }
+  77.17% { opacity: 1; transform: translate(790px,262px); }
+  78.6% { opacity: 1; transform: translate(720px,300px); }
+  80.75% { opacity: 1; transform: translate(780px,300px); }
+  81.11% { opacity: 1; transform: translate(800px,300px); }
+  81.28% { opacity: 1; transform: translate(809px,301.3px); }
+  81.45% { opacity: 1; transform: translate(818px,304.7px); }
+  81.63% { opacity: 1; transform: translate(827px,309.7px); }
+  81.83% { opacity: 1; transform: translate(836px,315.8px); }
+  82.03% { opacity: 1; transform: translate(845px,322.5px); }
+  82.23% { opacity: 1; transform: translate(854px,329.2px); }
+  82.43% { opacity: 1; transform: translate(863px,335.3px); }
+  82.61% { opacity: 1; transform: translate(872px,340.3px); }
+  82.79% { opacity: 1; transform: translate(881px,343.7px); }
+  82.95% { opacity: 1; transform: translate(890px,345px); }
+  82.95% { opacity: 1; transform: translate(890px,345px); }
+  89.59% { opacity: 1; transform: translate(890px,345px); }
+  89.94% { opacity: 0; transform: translate(890px,345px); }
+  100% { opacity: 0; transform: translate(890px,345px); }
+}
+@keyframes ask {
+  0% { opacity: 0; transform: translate(440px,429px); }
+  44.27% { opacity: 0; transform: translate(440px,429px); }
+  44.48% { opacity: 1; transform: translate(440px,429px); }
+  50.82% { opacity: 1; transform: translate(440px,76px); }
+  51.17% { opacity: 0; transform: translate(440px,76px); }
+  100% { opacity: 0; transform: translate(440px,76px); }
+}
+@keyframes reply {
+  0% { opacity: 0; transform: translate(440px,76px); }
+  53.62% { opacity: 0; transform: translate(440px,76px); }
+  53.84% { opacity: 1; transform: translate(440px,76px); }
+  60.18% { opacity: 1; transform: translate(440px,429px); }
+  60.52% { opacity: 0; transform: translate(440px,429px); }
+  100% { opacity: 0; transform: translate(440px,429px); }
+}
+@keyframes merge {
+  0% { opacity: 0; transform: translate(890px,81px); }
+  84.89% { opacity: 0; transform: translate(890px,81px); }
+  85.1% { opacity: 1; transform: translate(890px,81px); }
+  89.59% { opacity: 1; transform: translate(890px,331px); }
+  89.94% { opacity: 0; transform: translate(890px,331px); }
+  100% { opacity: 0; transform: translate(890px,331px); }
+}
+@keyframes gYou1 {
+  0% { opacity: 0; }
+  0.65% { opacity: 0; }
+  1.29% { opacity: 1; }
+  2.8% { opacity: 1; }
+  3.88% { opacity: 0; }
+  100% { opacity: 0; }
+}
+@keyframes gGear {
+  0% { opacity: 0; }
+  3.88% { opacity: 0; }
+  4.53% { opacity: 1; }
+  7.11% { opacity: 1; }
+  8.19% { opacity: 0; }
+  34.39% { opacity: 0; }
+  35.03% { opacity: 1; }
+  37.62% { opacity: 1; }
+  38.7% { opacity: 0; }
+  100% { opacity: 0; }
+}
+@keyframes gSes {
+  0% { opacity: 0; }
+  10.74% { opacity: 0; }
+  11.39% { opacity: 1; }
+  15.7% { opacity: 1; }
+  16.77% { opacity: 0; }
+  41.25% { opacity: 0; }
+  41.9% { opacity: 1; }
+  50.82% { opacity: 1; }
+  51.9% { opacity: 0; }
+  59.53% { opacity: 0; }
+  60.18% { opacity: 1; }
+  62.76% { opacity: 1; }
+  63.84% { opacity: 0; }
+  100% { opacity: 0; }
+}
+@keyframes work {
+  0% { opacity: 0; }
+  10.74% { opacity: 0; }
+  11.39% { opacity: 1; }
+  15.7% { opacity: 1; }
+  16.77% { opacity: 0; }
+  41.25% { opacity: 0; }
+  41.9% { opacity: 1; }
+  44.48% { opacity: 1; }
+  45.56% { opacity: 0; }
+  59.53% { opacity: 0; }
+  60.18% { opacity: 1; }
+  62.76% { opacity: 1; }
+  63.84% { opacity: 0; }
+  100% { opacity: 0; }
+}
+@keyframes gPR {
+  0% { opacity: 0; }
+  20.62% { opacity: 0; }
+  21.26% { opacity: 1; }
+  23.64% { opacity: 1; }
+  24.71% { opacity: 0; }
+  67.69% { opacity: 0; }
+  68.33% { opacity: 1; }
+  70.7% { opacity: 1; }
+  71.78% { opacity: 0; }
+  100% { opacity: 0; }
+}
+@keyframes gCI {
+  0% { opacity: 0; }
+  23.92% { opacity: 0; }
+  24.57% { opacity: 1; }
+  27.37% { opacity: 1; }
+  28.45% { opacity: 0; }
+  70.99% { opacity: 0; }
+  71.64% { opacity: 1; }
+  74.44% { opacity: 1; }
+  75.52% { opacity: 0; }
+  100% { opacity: 0; }
+}
+@keyframes gCT {
+  0% { opacity: 0; }
+  27.08% { opacity: 0; }
+  27.73% { opacity: 1; }
+  30.53% { opacity: 1; }
+  31.61% { opacity: 0; }
+  74.15% { opacity: 0; }
+  74.8% { opacity: 1; }
+  77.6% { opacity: 1; }
+  78.68% { opacity: 0; }
+  100% { opacity: 0; }
+}
+@keyframes gYou2 {
+  0% { opacity: 0; }
+  49.31% { opacity: 0; }
+  49.96% { opacity: 1; }
+  55.13% { opacity: 1; }
+  56.21% { opacity: 0; }
+  100% { opacity: 0; }
+}
+@keyframes gFinal {
+  0% { opacity: 0; }
+  80.11% { opacity: 0; }
+  80.75% { opacity: 1; }
+  83.81% { opacity: 1; }
+  84.89% { opacity: 0; }
+  100% { opacity: 0; }
+}
+@keyframes gWait {
+  0% { opacity: 0; }
+  82.3% { opacity: 0; }
+  82.95% { opacity: 1; }
+  89.59% { opacity: 1; }
+  90.67% { opacity: 0; }
+  100% { opacity: 0; }
+}
+@keyframes gYou3 {
+  0% { opacity: 0; }
+  82.73% { opacity: 0; }
+  83.38% { opacity: 1; }
+  91.32% { opacity: 1; }
+  92.4% { opacity: 0; }
+  100% { opacity: 0; }
+}
+@keyframes rows { 0%, 2.59% { opacity: 0; } 3.45%, 98.28% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes rail1 { 0%, 29.02% { opacity: 0; } 29.89%, 98.28% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes c1 { 0%, 32.66% { opacity: 0; } 33.53%, 98.28% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes tick1 { 0%, 32.66% { opacity: 0; } 33.53%, 98.28% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes rail2 { 0%, 76.09% { opacity: 0; } 76.95%, 98.28% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes c2 { 0%, 78.38% { opacity: 0; } 79.25%, 98.28% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes tick2 { 0%, 78.38% { opacity: 0; } 79.25%, 98.28% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes railM { 0%, 84.89% { opacity: 0; } 85.75%, 98.28% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes mainc { 0%, 89.38% { opacity: 0; } 90.24%, 98.28% { opacity: 1; } 100% { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .anim * { animation: none !important; }
+}
+</style>
+<defs>
+  <g id="ok"><path d="M-4.5,0 L-1,3.5 L5,-3.5" fill="none" stroke="var(--ok)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></g>
+</defs>
+
+<rect width="960" height="520" rx="14" fill="var(--bg)"/>
+
+<!-- as faixas -->
+<rect x="16" y="16" width="928" height="100" rx="12" fill="var(--sunk)" stroke="var(--line)"/>
+<rect x="16" y="128" width="928" height="248" rx="12" fill="var(--sunk)" stroke="var(--line)"/>
+<rect x="16" y="388" width="928" height="116" rx="12" fill="var(--sunk)" stroke="var(--line)"/>
+<text x="34" y="40" class="lane">YOU</text>
+<text x="34" y="152" class="lane">GITHUB</text>
+<text x="34" y="412" class="lane">CLOUD · CLAUDE CODE</text>
+
+<g class="anim">
+  <!-- trilhos -->
+  <path class="rail" d="M195,92 V150"/>
+  <path class="rail" d="M330,231 V445 H410"/>
+  <path class="rail" d="M470,445 H560 V231"/>
+  <path class="rail" d="M586,205 H656 M704,205 H766"/>
+  <path class="rail rail1" d="M790,229 V262 L640,300"/>
+  <path class="rail rail2" d="M790,262 L720,300"/>
+  <path class="rail" d="M440,96 V415" style="stroke:var(--brass)"/>
+  <path class="rail railM" d="M890,90 V334"/>
+
+  <!-- o que viaja: antes dos ícones, para passar por trás deles -->
+  <g class="doc"><rect x="-8" y="-10" width="16" height="20" rx="2" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.4"/><path d="M-4,-4 H4 M-4,0 H4 M-4,4 H1" stroke="var(--accent)" stroke-width="1.2"/></g>
+  <g class="disp"><circle r="6" fill="var(--brass)"/></g>
+  <g class="tok"><rect x="-13" y="-10" width="26" height="20" rx="5" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.6"/><circle cx="-5" r="2.2" fill="var(--accent)"/><circle cx="5" r="2.2" fill="var(--accent)"/></g>
+  <g class="ask"><circle r="12" fill="var(--surface)" stroke="var(--brass)" stroke-width="1.6"/><text y="5" text-anchor="middle" style="font-size:15px; font-weight:700; fill:var(--brass)">?</text></g>
+  <g class="reply"><circle r="12" fill="var(--ok-soft)" stroke="var(--ok)" stroke-width="1.4"/><use href="#ok"/></g>
+  <g class="merge"><circle r="7" fill="var(--ok)"/></g>
+
+  <!-- você: preparar, responder, fazer o merge -->
+  <g transform="translate(195,66)">
+    <circle r="24" class="box"/><circle class="glow gYou1" r="24"/>
+    <rect x="-8" y="-11" width="16" height="22" rx="2" class="ico"/><path class="ico" d="M-4,-5 H4 M-4,0 H4 M-4,5 H1"/>
+  </g>
+  <g transform="translate(440,66)">
+    <circle r="24" class="box"/><circle class="glow gYou2" r="24" style="stroke:var(--brass)"/>
+    <path class="ico" d="M-11,-8 h22 a3,3 0 0 1 3,3 v9 a3,3 0 0 1 -3,3 h-12 l-6,5 v-5 h-4 a3,3 0 0 1 -3,-3 v-9 a3,3 0 0 1 3,-3 Z"/>
+  </g>
+  <g transform="translate(890,66)">
+    <circle r="24" class="box"/><circle class="glow gYou3" r="24" style="stroke:var(--ok)"/>
+    <circle cx="-5" cy="-9" r="3.5" class="ico"/><circle cx="-5" cy="9" r="3.5" class="ico"/><circle cx="7" cy="2" r="3.5" class="ico"/>
+    <path class="ico" d="M-5,-5.5 V5.5 M-5,-5 C-5,2 7,-6 7,-1.5"/>
+  </g>
+
+  <!-- GitHub: a issue com o checklist -->
+  <g transform="translate(130,150)">
+    <rect width="130" height="112" rx="10" class="box"/>
+    <circle cx="18" cy="18" r="7" class="ico"/><circle cx="18" cy="18" r="1.8" fill="var(--soft)"/>
+    <text x="32" y="22" class="mono">issue</text>
+    <path d="M0,34 H130" stroke="var(--line)"/>
+    <g class="rows">
+      <rect x="14" y="48" width="16" height="16" rx="3" fill="var(--surface)" stroke="var(--line-strong)"/><path d="M40,56 H112" stroke="var(--line-strong)" stroke-width="5" stroke-linecap="round"/>
+      <rect x="14" y="78" width="16" height="16" rx="3" fill="var(--surface)" stroke="var(--line-strong)"/><path d="M40,86 H100" stroke="var(--line-strong)" stroke-width="5" stroke-linecap="round"/>
+    </g>
+    <g class="tick1"><rect x="14" y="48" width="16" height="16" rx="3" fill="var(--ok-soft)" stroke="var(--ok)"/><use href="#ok" transform="translate(22,56) scale(.8)"/></g>
+    <g class="tick2"><rect x="14" y="78" width="16" height="16" rx="3" fill="var(--ok-soft)" stroke="var(--ok)"/><use href="#ok" transform="translate(22,86) scale(.8)"/></g>
+  </g>
+  <path class="rail" d="M260,205 H304"/>
+
+  <!-- piloto.yml -->
+  <g transform="translate(330,205)">
+    <circle r="26" class="box"/><circle class="glow gGear" r="26"/>
+    <circle r="6" class="ico"/>
+    <path class="ico" d="M0,-15 V-10 M0,10 V15 M-15,0 H-10 M10,0 H15 M-10.6,-10.6 L-7.1,-7.1 M7.1,7.1 L10.6,10.6 M-10.6,10.6 L-7.1,7.1 M7.1,-7.1 L10.6,-10.6"/>
+    <text y="-36" text-anchor="middle" class="mono">piloto.yml</text>
+  </g>
+
+  <!-- o PR e os portões -->
+  <g transform="translate(560,205)">
+    <circle r="26" class="box"/><circle class="glow gPR" r="26"/>
+    <circle cx="-6" cy="-9" r="3.5" class="ico"/><circle cx="-6" cy="9" r="3.5" class="ico"/><circle cx="7" cy="9" r="3.5" class="ico"/>
+    <path class="ico" d="M-6,-5.5 V5.5 M7,5.5 V-3 a4,4 0 0 0 -4,-4 H-1 M1,-10 L-2,-7 L1,-4"/>
+    <text y="-36" text-anchor="middle" class="mono">PR</text>
+  </g>
+  <g transform="translate(680,205)">
+    <circle r="24" class="box"/><circle class="okg gCI" r="24"/><use href="#ok" transform="scale(1.4)"/>
+    <text y="-34" text-anchor="middle" class="mono">CI</text>
+  </g>
+  <g transform="translate(790,205)">
+    <circle r="24" class="box"/><circle class="okg gCT" r="24"/>
+    <rect x="-8" y="-11" width="16" height="22" rx="2" class="ico"/><path class="ico" d="M-4,-5 H4 M-4,0 H4"/>
+    <g transform="translate(6,7)"><circle r="6" fill="var(--surface)" stroke="var(--ok)" stroke-width="1.2"/><use href="#ok" transform="scale(.75)"/></g>
+    <text y="-34" text-anchor="middle" class="mono">contract</text>
+  </g>
+
+  <!-- as branches -->
+  <path class="branch" d="M140,345 H930"/>
+  <path class="branch" d="M300,345 C320,345 315,300 340,300 H800 C830,300 860,345 890,345"/>
+  <path class="glow gFinal" d="M800,300 C830,300 860,345 890,345" style="stroke:var(--ok); stroke-width:3"/>
+  <text x="344" y="290" class="mono">entrega/N</text>
+  <text x="140" y="336" class="mono">main</text>
+  <circle class="c1" cx="640" cy="300" r="8" fill="var(--accent)"/>
+  <circle class="c2" cx="720" cy="300" r="8" fill="var(--accent)"/>
+  <circle class="gWait" cx="890" cy="345" r="16" fill="none" stroke="var(--brass)" stroke-width="2" stroke-dasharray="4 4" style="opacity:0"/>
+  <circle class="mainc" cx="890" cy="345" r="9" fill="var(--ok)"/>
+
+  <!-- nuvem: a sessão do agente -->
+  <g transform="translate(440,445)">
+    <rect x="-30" y="-30" width="60" height="60" rx="14" class="box"/><rect class="glow gSes" x="-30" y="-30" width="60" height="60" rx="14"/>
+    <path d="M0,-17 C2,-5 5,-2 17,0 C5,2 2,5 0,17 C-2,5 -5,2 -17,0 C-5,-2 -2,-5 0,-17 Z" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.6" stroke-linejoin="round"/>
+  </g>
+  <g class="work" transform="translate(486,428)">
+    <path d="M0,0 H44 M0,10 H30 M8,20 H50 M8,30 H36" stroke="var(--accent)" stroke-width="3" stroke-linecap="round" opacity=".55"/>
+  </g>
+
+  <!-- os números -->
+  <g><circle class="badge" cx="171" cy="46" r="10"/><text class="badge-n" x="171" y="50.5" text-anchor="middle">1</text></g>
+  <g><circle class="badge" cx="306" cy="181" r="10"/><text class="badge-n" x="306" y="185.5" text-anchor="middle">2</text></g>
+  <g><circle class="badge" cx="410" cy="415" r="10"/><text class="badge-n" x="410" y="419.5" text-anchor="middle">3</text></g>
+  <g><circle class="badge" cx="656" cy="181" r="10"/><text class="badge-n" x="656" y="185.5" text-anchor="middle">4</text></g>
+  <g><circle class="badge" cx="866" cy="46" r="10"/><text class="badge-n" x="866" y="50.5" text-anchor="middle">5</text></g>
+
+</g>
+</svg>

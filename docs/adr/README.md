@@ -3,6 +3,21 @@
 Cada ADR registra uma decisão e o porquê. O status atual fica no cabeçalho YAML do arquivo
 (`status` e, quando houver, `substituido-por`); a seção "Status" de cada um conta a história.
 
+## Por onde começar
+
+Os 45 ADRs contam a história inteira; para entender o Cofre de hoje, bastam estes, nesta ordem:
+
+1. [0014](0014-livro-em-partida-dobrada.md): o livro em partida dobrada e as fontes separadas do domínio (o coração do modelo).
+2. [0016](0016-historico-generico-por-fotografia.md): toda decisão é um lote do histórico, e se desfaz.
+3. [0017](0017-classificacao-no-livro.md), [0033](0033-classificacao-previsivel.md) e [0036](0036-regras-por-especificidade.md): como a classificação decide, e por que ela é previsível.
+4. [0018](0018-fontes-pluggy-sob-demanda.md): o Pluggy e a conciliação.
+5. [0015](0015-reescrita-lado-a-lado-testes-e-processo.md): a estratégia de testes e as regras de arquitetura.
+6. [0025](0025-servico-instalador-e-atualizacao.md): o Cofre como serviço do Windows, com instalador e atualização.
+7. [0027](0027-navegacao-historia-e-vocabulario.md): a navegação e o vocabulário da interface.
+8. [0028](0028-processo-simples.md) e [0037](0037-fluxo-autonomo.md): o processo, com as issues e o Piloto.
+
+## Status
+
 | Status | Quando |
 |---|---|
 | `proposto` | decidido no papel, ainda não aplicado |
