@@ -6,15 +6,20 @@ Gerado por tools/diagramas.mjs a partir de tools/diagramas/o-cofre-e-o-mundo.svg
 Texto mínimo de propósito (#454): ícones e nomes próprios; a explicação fica no Markdown.
 
 O PC (moldura) guarda o serviço, o SQLite e o Ollama: o que está dentro não sai dele.
-Loop de 16 s, uma duração só (um serviço de cada vez). Linha do tempo (segundos):
-0,1 a 2,4  o Pluggy entrega contas e lançamentos (a cada hora e no "Sincronizar agora"); o serviço grava no SQLite (2,4 a 3,2)
-3,5 a 4,7  só o CNPJ do favorecido sai para a BrasilAPI
-4,8 a 5,9  a empresa volta (nome, nome fantasia, CNAE), e o Cofre guarda
-5,9 a 6,5  a busca sai para o Gmail: o valor e as datas de um gasto, na conta da própria pessoa
-6,5 a 7,5  o Gmail devolve o email do pedido (só leitura, IMAP)
-7,7 a 9,6  o texto vai ao Ollama e volta, sem sair do PC
-9,9 a 11,7  as GitHub Releases dizem que há versão nova (e entregam o instalador quando a pessoa pede)
-12 a 15,5 o celular abre o Cofre pelo Tailscale (ida e volta)
+Loop de 20,3 s. Os pontos andam todos na mesma velocidade (170 px/s), um trecho de cada vez, com 0,45 s entre eles;
+a velocidade não quer dizer nada sobre o tempo de cada serviço. Mudou um caminho? A duração do trecho é a distância
+dividida por 170 px/s, e os trechos seguintes andam junto: recalcule as porcentagens, não ajuste uma só.
+Linha do tempo (segundos):
+0,2 a 1,7  o Pluggy entrega contas e lançamentos (a cada hora e no "Sincronizar agora")
+2,1 a 2,4  o serviço grava no SQLite
+2,8 a 4,3  só o CNPJ do favorecido sai para a BrasilAPI
+4,7 a 6,2  a empresa volta (nome, nome fantasia, CNAE), e o Cofre guarda
+6,6 a 8,1  a busca sai para o Gmail: o valor e as datas de um gasto, na conta da própria pessoa
+8,5 a 10,0  o Gmail devolve o email do pedido (só leitura, IMAP)
+10,5 a 11,4  o texto vai ao Ollama e volta, sem sair do PC
+11,9 a 13,3  as GitHub Releases dizem que há versão nova (e entregam o instalador quando a pessoa pede)
+13,7 a 16,0  o celular abre o Cofre pelo Tailscale
+16,4 a 18,7  e a resposta volta ao celular
 Com prefers-reduced-motion, nada anima: fica o desenho parado, sem os pontos.
 -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 410" width="960" height="410" role="img" aria-labelledby="t d">
@@ -34,55 +39,188 @@ text { font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans
 /* estado padrão = desenho parado (é o que fica com movimento reduzido) */
 .dot { opacity: 0; }
 
-.anim .dPluggy { animation: dPluggy 16s linear infinite; }
-.anim .dDb     { animation: dDb 16s linear infinite; }
-.anim .dCnpj   { animation: dCnpj 16s linear infinite; }
-.anim .dCo     { animation: dCo 16s linear infinite; }
-.anim .dMail   { animation: dMail 16s linear infinite; }
-.anim .dAsk    { animation: dAsk 16s linear infinite; }
-.anim .dOllama { animation: dOllama 16s linear infinite; }
-.anim .dGh     { animation: dGh 16s linear infinite; }
-.anim .dPhone  { animation: dPhone 16s linear infinite; }
-.anim .dBack   { animation: dBack 16s linear infinite; }
-.anim .gPluggy { animation: gPluggy 16s linear infinite; }
-.anim .gCnpj   { animation: gCnpj 16s linear infinite; }
-.anim .gMail   { animation: gMail 16s linear infinite; }
-.anim .gOllama { animation: gOllama 16s linear infinite; }
-.anim .gGh     { animation: gGh 16s linear infinite; }
-.anim .gPhone  { animation: gPhone 16s linear infinite; }
-.anim .gSvc    { animation: gSvc 16s linear infinite; }
+.anim .dPluggy { animation: dPluggy 20.3s linear infinite; }
+.anim .dDb { animation: dDb 20.3s linear infinite; }
+.anim .dCnpj { animation: dCnpj 20.3s linear infinite; }
+.anim .dCo { animation: dCo 20.3s linear infinite; }
+.anim .dAsk { animation: dAsk 20.3s linear infinite; }
+.anim .dMail { animation: dMail 20.3s linear infinite; }
+.anim .dOllama { animation: dOllama 20.3s linear infinite; }
+.anim .dGh { animation: dGh 20.3s linear infinite; }
+.anim .dPhone { animation: dPhone 20.3s linear infinite; }
+.anim .dBack { animation: dBack 20.3s linear infinite; }
+.anim .gPluggy { animation: gPluggy 20.3s linear infinite; }
+.anim .gSvc { animation: gSvc 20.3s linear infinite; }
+.anim .gCnpj { animation: gCnpj 20.3s linear infinite; }
+.anim .gMail { animation: gMail 20.3s linear infinite; }
+.anim .gOllama { animation: gOllama 20.3s linear infinite; }
+.anim .gGh { animation: gGh 20.3s linear infinite; }
+.anim .gPhone { animation: gPhone 20.3s linear infinite; }
 
-@keyframes dPluggy { 0% { opacity: 0; transform: translate(140px,100px); } 2% { opacity: 1; transform: translate(140px,100px); }
-  14% { opacity: 1; transform: translate(392px,100px); } 15%,100% { opacity: 0; transform: translate(392px,100px); } }
-@keyframes dDb { 0%,15% { opacity: 0; transform: translate(430px,226px); } 16% { opacity: 1; transform: translate(430px,226px); }
-  20% { opacity: 1; transform: translate(430px,268px); } 21%,100% { opacity: 0; transform: translate(430px,268px); } }
-@keyframes dCnpj { 0%,21% { opacity: 0; transform: translate(568px,100px); } 22% { opacity: 1; transform: translate(568px,100px); }
-  28% { opacity: 1; transform: translate(812px,100px); } 29%,100% { opacity: 0; transform: translate(812px,100px); } }
-@keyframes dCo { 0%,29.5% { opacity: 0; transform: translate(812px,100px); } 30% { opacity: 1; transform: translate(812px,100px); }
-  36% { opacity: 1; transform: translate(568px,100px); } 37%,100% { opacity: 0; transform: translate(568px,100px); } }
-@keyframes dAsk { 0%,36.5% { opacity: 0; transform: translate(392px,200px); } 37% { opacity: 1; transform: translate(392px,200px); }
-  40.5% { opacity: 1; transform: translate(140px,200px); } 41%,100% { opacity: 0; transform: translate(140px,200px); } }
-@keyframes dMail { 0%,41% { opacity: 0; transform: translate(140px,200px); } 41.5% { opacity: 1; transform: translate(140px,200px); }
-  46.5% { opacity: 1; transform: translate(392px,200px); } 47%,100% { opacity: 0; transform: translate(392px,200px); } }
-@keyframes dOllama { 0%,48% { opacity: 0; transform: translate(530px,226px); } 49% { opacity: 1; transform: translate(530px,226px); }
-  54% { opacity: 1; transform: translate(530px,268px); } 55% { opacity: 1; transform: translate(530px,268px); }
-  59% { opacity: 1; transform: translate(530px,226px); } 60%,100% { opacity: 0; transform: translate(530px,226px); } }
-@keyframes dGh { 0%,61% { opacity: 0; transform: translate(812px,200px); } 63% { opacity: 1; transform: translate(812px,200px); }
-  73% { opacity: 1; transform: translate(568px,200px); } 74%,100% { opacity: 0; transform: translate(568px,200px); } }
-@keyframes dPhone { 0%,75% { opacity: 0; transform: translate(140px,330px); } 76% { opacity: 1; transform: translate(140px,330px); }
-  81% { opacity: 1; transform: translate(360px,330px); } 84% { opacity: 1; transform: translate(360px,200px); }
-  85% { opacity: 1; transform: translate(392px,200px); } 86%,100% { opacity: 0; transform: translate(392px,200px); } }
-@keyframes dBack { 0%,86% { opacity: 0; transform: translate(392px,200px); } 87% { opacity: 1; transform: translate(392px,200px); }
-  88% { opacity: 1; transform: translate(360px,200px); } 91% { opacity: 1; transform: translate(360px,330px); }
-  96% { opacity: 1; transform: translate(140px,330px); } 97%,100% { opacity: 0; transform: translate(140px,330px); } }
-@keyframes gPluggy { 0% { opacity: 0; } 2%,14% { opacity: 1; } 17%,100% { opacity: 0; } }
-@keyframes gCnpj   { 0%,26% { opacity: 0; } 28%,31% { opacity: 1; } 33%,100% { opacity: 0; } }
-@keyframes gMail   { 0%,39% { opacity: 0; } 40.5%,46% { opacity: 1; } 49%,100% { opacity: 0; } }
-@keyframes gOllama { 0%,52% { opacity: 0; } 54%,57% { opacity: 1; } 60%,100% { opacity: 0; } }
-@keyframes gGh     { 0%,61% { opacity: 0; } 63%,71% { opacity: 1; } 74%,100% { opacity: 0; } }
-@keyframes gPhone  { 0%,74% { opacity: 0; } 76%,97% { opacity: 1; } 99%,100% { opacity: 0; } }
-@keyframes gSvc    { 0%,13% { opacity: 0; } 15%,19% { opacity: 1; } 22%,34% { opacity: 0; } 36%,38% { opacity: 1; } 40%,44% { opacity: 0; } 46%,49% { opacity: 1; }
-  52%,71% { opacity: 0; } 73%,76% { opacity: 1; } 79%,83% { opacity: 0; } 85%,88% { opacity: 1; } 91%,100% { opacity: 0; } }
+@keyframes dPluggy {
+  0% { opacity: 0; transform: translate(140px,100px); }
+  0.74% { opacity: 0; transform: translate(140px,100px); }
+  0.99% { opacity: 1; transform: translate(140px,100px); }
+  8.29% { opacity: 1; transform: translate(392px,100px); }
+  8.68% { opacity: 0; transform: translate(392px,100px); }
+  100% { opacity: 0; transform: translate(392px,100px); }
+}
+@keyframes dDb {
+  0% { opacity: 0; transform: translate(430px,226px); }
+  10.26% { opacity: 0; transform: translate(430px,226px); }
+  10.5% { opacity: 1; transform: translate(430px,226px); }
+  11.72% { opacity: 1; transform: translate(430px,268px); }
+  12.12% { opacity: 0; transform: translate(430px,268px); }
+  100% { opacity: 0; transform: translate(430px,268px); }
+}
+@keyframes dCnpj {
+  0% { opacity: 0; transform: translate(568px,100px); }
+  13.69% { opacity: 0; transform: translate(568px,100px); }
+  13.94% { opacity: 1; transform: translate(568px,100px); }
+  21.01% { opacity: 1; transform: translate(812px,100px); }
+  21.4% { opacity: 0; transform: translate(812px,100px); }
+  100% { opacity: 0; transform: translate(812px,100px); }
+}
+@keyframes dCo {
+  0% { opacity: 0; transform: translate(812px,100px); }
+  22.98% { opacity: 0; transform: translate(812px,100px); }
+  23.23% { opacity: 1; transform: translate(812px,100px); }
+  30.3% { opacity: 1; transform: translate(568px,100px); }
+  30.69% { opacity: 0; transform: translate(568px,100px); }
+  100% { opacity: 0; transform: translate(568px,100px); }
+}
+@keyframes dAsk {
+  0% { opacity: 0; transform: translate(392px,200px); }
+  32.27% { opacity: 0; transform: translate(392px,200px); }
+  32.51% { opacity: 1; transform: translate(392px,200px); }
+  39.81% { opacity: 1; transform: translate(140px,200px); }
+  40.21% { opacity: 0; transform: translate(140px,200px); }
+  100% { opacity: 0; transform: translate(140px,200px); }
+}
+@keyframes dMail {
+  0% { opacity: 0; transform: translate(140px,200px); }
+  41.78% { opacity: 0; transform: translate(140px,200px); }
+  42.03% { opacity: 1; transform: translate(140px,200px); }
+  49.33% { opacity: 1; transform: translate(392px,200px); }
+  49.73% { opacity: 0; transform: translate(392px,200px); }
+  100% { opacity: 0; transform: translate(392px,200px); }
+}
+@keyframes dOllama {
+  0% { opacity: 0; transform: translate(530px,226px); }
+  51.3% { opacity: 0; transform: translate(530px,226px); }
+  51.55% { opacity: 1; transform: translate(530px,226px); }
+  52.77% { opacity: 1; transform: translate(530px,268px); }
+  53.16% { opacity: 0; transform: translate(530px,268px); }
+  54.74% { opacity: 0; transform: translate(530px,268px); }
+  54.98% { opacity: 1; transform: translate(530px,268px); }
+  56.2% { opacity: 1; transform: translate(530px,226px); }
+  56.6% { opacity: 0; transform: translate(530px,226px); }
+  100% { opacity: 0; transform: translate(530px,226px); }
+}
+@keyframes dGh {
+  0% { opacity: 0; transform: translate(812px,200px); }
+  58.17% { opacity: 0; transform: translate(812px,200px); }
+  58.42% { opacity: 1; transform: translate(812px,200px); }
+  65.49% { opacity: 1; transform: translate(568px,200px); }
+  65.88% { opacity: 0; transform: translate(568px,200px); }
+  100% { opacity: 0; transform: translate(568px,200px); }
+}
+@keyframes dPhone {
+  0% { opacity: 0; transform: translate(140px,330px); }
+  67.46% { opacity: 0; transform: translate(140px,330px); }
+  67.71% { opacity: 1; transform: translate(140px,330px); }
+  74.08% { opacity: 1; transform: translate(360px,330px); }
+  77.85% { opacity: 1; transform: translate(360px,200px); }
+  78.77% { opacity: 1; transform: translate(392px,200px); }
+  79.17% { opacity: 0; transform: translate(392px,200px); }
+  100% { opacity: 0; transform: translate(392px,200px); }
+}
+@keyframes dBack {
+  0% { opacity: 0; transform: translate(392px,200px); }
+  80.74% { opacity: 0; transform: translate(392px,200px); }
+  80.99% { opacity: 1; transform: translate(392px,200px); }
+  81.92% { opacity: 1; transform: translate(360px,200px); }
+  85.69% { opacity: 1; transform: translate(360px,330px); }
+  92.06% { opacity: 1; transform: translate(140px,330px); }
+  92.45% { opacity: 0; transform: translate(140px,330px); }
+  100% { opacity: 0; transform: translate(140px,330px); }
+}
+@keyframes gPluggy {
+  0% { opacity: 0; }
+  0.25% { opacity: 0; }
+  0.99% { opacity: 1; }
+  8.29% { opacity: 1; }
+  9.52% { opacity: 0; }
+  100% { opacity: 0; }
+}
+@keyframes gSvc {
+  0% { opacity: 0; }
+  7.55% { opacity: 0; }
+  8.29% { opacity: 1; }
+  11.24% { opacity: 1; }
+  12.47% { opacity: 0; }
+  29.56% { opacity: 0; }
+  30.3% { opacity: 1; }
+  33.25% { opacity: 1; }
+  34.48% { opacity: 0; }
+  48.59% { opacity: 0; }
+  49.33% { opacity: 1; }
+  52.29% { opacity: 1; }
+  53.52% { opacity: 0; }
+  64.75% { opacity: 0; }
+  65.49% { opacity: 1; }
+  68.44% { opacity: 1; }
+  69.68% { opacity: 0; }
+  78.04% { opacity: 0; }
+  78.77% { opacity: 1; }
+  81.73% { opacity: 1; }
+  82.96% { opacity: 0; }
+  100% { opacity: 0; }
+}
+@keyframes gCnpj {
+  0% { opacity: 0; }
+  20.27% { opacity: 0; }
+  21.01% { opacity: 1; }
+  30.3% { opacity: 1; }
+  31.53% { opacity: 0; }
+  100% { opacity: 0; }
+}
+@keyframes gMail {
+  0% { opacity: 0; }
+  39.08% { opacity: 0; }
+  39.81% { opacity: 1; }
+  49.33% { opacity: 1; }
+  50.57% { opacity: 0; }
+  100% { opacity: 0; }
+}
+@keyframes gOllama {
+  0% { opacity: 0; }
+  52.03% { opacity: 0; }
+  52.77% { opacity: 1; }
+  56.2% { opacity: 1; }
+  57.43% { opacity: 0; }
+  100% { opacity: 0; }
+}
+@keyframes gGh {
+  0% { opacity: 0; }
+  57.68% { opacity: 0; }
+  58.42% { opacity: 1; }
+  65.49% { opacity: 1; }
+  66.72% { opacity: 0; }
+  100% { opacity: 0; }
+}
+@keyframes gPhone {
+  0% { opacity: 0; }
+  66.97% { opacity: 0; }
+  67.71% { opacity: 1; }
+  78.77% { opacity: 1; }
+  80.01% { opacity: 0; }
+  80.25% { opacity: 0; }
+  80.99% { opacity: 1; }
+  92.06% { opacity: 1; }
+  93.29% { opacity: 0; }
+  100% { opacity: 0; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .anim * { animation: none !important; }
@@ -106,7 +244,7 @@ text { font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans
   <path class="rail" d="M560,100 H820"/>
   <path class="rail" d="M560,200 H820"/>
   <path class="rail" d="M430,220 V270 M530,220 V270"/>
-  <text x="250" y="320" text-anchor="middle" class="small">Tailscale</text>
+  
 
   <!-- o serviço -->
   <rect x="400" y="70" width="160" height="150" rx="12" class="box"/>
@@ -153,6 +291,7 @@ text { font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans
   <g transform="translate(110,330)">
     <circle r="30" class="box"/><circle class="glow gPhone" r="30"/>
     <rect x="-8" y="-14" width="16" height="28" rx="3" class="ico"/><path class="ico" d="M-2,9 H2"/>
+    <text y="50" text-anchor="middle" class="small">Tailscale</text>
   </g>
 
   <!-- BrasilAPI -->
@@ -173,7 +312,7 @@ text { font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans
   <!-- o que viaja -->
   <g class="dot dPluggy"><rect x="-9" y="-9" width="18" height="18" rx="4" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.4"/><path d="M-4,-2 H4 M-4,2 H4" stroke="var(--accent)" stroke-width="1.4"/></g>
   <g class="dot dDb"><circle r="5" fill="var(--accent)"/></g>
-  <g class="dot dCnpj"><rect x="-22" y="-10" width="44" height="20" rx="10" fill="var(--surface)" stroke="var(--brass)" stroke-width="1.4"/><text y="4" text-anchor="middle" class="mono" style="font-size:10px">CNPJ</text></g>
+  <g class="dot dCnpj"><rect x="-13" y="-9" width="26" height="18" rx="3" fill="var(--surface)" stroke="var(--brass)" stroke-width="1.4"/><circle cx="-5" cy="-1" r="2.6" fill="none" stroke="var(--brass)" stroke-width="1.3"/><path d="M1,-3 H8 M1,2 H8" stroke="var(--brass)" stroke-width="1.3" stroke-linecap="round"/></g>
   <g class="dot dCo"><rect x="-13" y="-11" width="26" height="22" rx="5" fill="var(--surface)" stroke="var(--ok)" stroke-width="1.4"/><path d="M-6,6 V-4 L0,-7 L6,-4 V6 M-3,-1 H-1 M1,-1 H3 M-3,3 H-1 M1,3 H3" fill="none" stroke="var(--ok)" stroke-width="1.2" stroke-linecap="round"/></g>
   <g class="dot dAsk"><circle r="11" fill="var(--surface)" stroke="var(--brass)" stroke-width="1.4"/><circle cx="-1.5" cy="-1.5" r="4" fill="none" stroke="var(--brass)" stroke-width="1.4"/><path d="M1.5,1.5 L5,5" stroke="var(--brass)" stroke-width="1.6" stroke-linecap="round"/></g>
   <g class="dot dMail"><rect x="-10" y="-7" width="20" height="14" rx="2" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.4"/><path d="M-10,-6 L0,1 L10,-6" fill="none" stroke="var(--accent)" stroke-width="1.4"/></g>
