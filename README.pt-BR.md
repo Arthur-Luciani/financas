@@ -51,18 +51,16 @@ curva do saldo, as **Tendências** entre meses, os **Recorrentes** e um "A fazer
 
 ## Como as peças se encaixam
 
-```mermaid
-flowchart LR
-    BANK[/"Banco<br/>(Open Finance)"/] --> PLUGGY[/Pluggy/]
-    PLUGGY --> SRC["Fontes<br/>conciliação, registros de origem"]
-    SRC -->|"fato + 'A classificar'"| LEDGER["Livro<br/>contas, transações, lançamentos, âncoras"]
-    CLS["Classificação<br/>favorecidos, regras, revisão"] -->|"define a contrapartida"| LEDGER
-    LEDGER --> INS(["Leituras<br/>Mês, Início, Tendências, Recorrentes, A fazer"])
-    CLS --> INS
-    HIST[("Histórico<br/>lotes, desfazer")] -.- LEDGER
-    HIST -.- CLS
-    INS --> UI["Front em Angular<br/>PC e celular"]
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/vida-de-uma-transacao-escuro.svg">
+  <img src=".github/readme/vida-de-uma-transacao-claro.svg" width="960" alt="A vida de uma transação: chega do banco pelo Open Finance e pelo Pluggy, as fontes conciliam, o livro grava dois lançamentos que somam zero (a conta corrente e a contrapartida a classificar), a classificação troca a contrapartida por uma categoria, o histórico guarda a decisão num lote que se desfaz e as leituras a somam ao mês.">
+</picture>
+
+A vida de uma transação, da esquerda para a direita: chega do banco pelo Open Finance e pelo Pluggy;
+`sources` (as Fontes) concilia com o que já conhece; o `ledger` (o Livro) grava dois lançamentos que somam
+zero, a conta corrente e a contrapartida ainda *a classificar* (hachurada); `classification` troca essa
+contrapartida por uma categoria, por uma regra, um favorecido ou a sua revisão; `history` guarda a decisão
+num lote que se desfaz; e `insights` (as leituras) a soma ao mês.
 
 O back é um app Spring Boot dividido em contextos (`ledger`, `classification`, `sources`, `insights`,
 `history`), cada um com as camadas `domain`, `application`, `infra` e `web`. O domínio é Java puro, com

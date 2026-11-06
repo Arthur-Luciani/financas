@@ -120,6 +120,18 @@ cd back
 mvn test -Dskip.installnodenpm -Dskip.npm -Dtest='dev.financas.ledger.**'   # testes de um contexto
 ```
 
+## Diagramas desenhados
+
+Os diagramas do README que não são Mermaid (#454) são SVGs escritos à mão, no visual do Cofre, alguns com
+animação em CSS (um loop por arquivo, sem JavaScript; com `prefers-reduced-motion`, fica o quadro final).
+O modelo de cada um fica em `tools/diagramas/<nome>.svg`, com marcadores `%cor%` no lugar das cores e o
+roteiro da animação num comentário no topo. `node tools/diagramas.mjs` gera as versões clara e escura em
+`.github/readme/`, e o Markdown escolhe pelo tema com `<picture>`. Edite o modelo, nunca o gerado: o
+`tools/diagramas.test.mjs` reprova o CI quando os dois não batem.
+
+Texto dentro do desenho é o mínimo (ícones, valores e nomes de pacote), para o mesmo SVG servir ao
+`README.md` e ao `README.pt-BR.md`; a explicação fica no Markdown ao lado.
+
 ## Fluxo de trabalho
 
 1. Todo trabalho começa numa issue, com um rótulo de tipo (`bug`, `melhoria`, `ideia`, `manutenção`;

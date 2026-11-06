@@ -52,18 +52,16 @@ account and its balance curve, **Trends** across months, **Recurring** bills and
 
 ## How it fits together
 
-```mermaid
-flowchart LR
-    BANK[/"Bank<br/>(Open Finance)"/] --> PLUGGY[/Pluggy/]
-    PLUGGY --> SRC["Sources<br/>reconciliation, raw records"]
-    SRC -->|"fact + 'to classify'"| LEDGER["Ledger<br/>accounts, transactions, entries, anchors"]
-    CLS["Classification<br/>payees, rules, review"] -->|"sets the counterpart"| LEDGER
-    LEDGER --> INS(["Readings<br/>Month, Home, Trends, Recurring, To do"])
-    CLS --> INS
-    HIST[("History<br/>batches, undo")] -.- LEDGER
-    HIST -.- CLS
-    INS --> UI["Angular UI<br/>PC and phone"]
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/vida-de-uma-transacao-escuro.svg">
+  <img src=".github/readme/vida-de-uma-transacao-claro.svg" width="960" alt="The life of a transaction: it arrives from the bank through Open Finance and Pluggy, sources reconciles it, the ledger records two entries that sum to zero (the checking account and an unclassified counterpart), classification turns the counterpart into a category, history records the decision as an undoable batch, and insights adds it to the month.">
+</picture>
+
+The life of a transaction, left to right: it arrives from the bank through Open Finance and Pluggy;
+`sources` reconciles it with what it already knows; the `ledger` records two entries that sum to zero, the
+checking account and a counterpart still *to classify* (hatched); `classification` turns that counterpart
+into a category through a rule, a payee or your review; `history` keeps the decision as a batch that can
+be undone; and `insights` adds it to the month.
 
 The backend is one Spring Boot app split into bounded contexts (`ledger`, `classification`, `sources`,
 `insights`, `history`), each with `domain`, `application`, `infra` and `web` layers. The domain is plain

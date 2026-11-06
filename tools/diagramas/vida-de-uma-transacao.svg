@@ -1,0 +1,216 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+vida-de-uma-transacao-%tema%.svg: a vida de uma transação no Cofre (ADR-0014, ADR-0017, ADR-0016).
+Gerado por tools/diagramas.mjs a partir de tools/diagramas/vida-de-uma-transacao.svg: não edite o
+.github/readme/, edite o modelo e rode `node tools/diagramas.mjs`. A versão clara e a escura diferem só nas cores.
+Texto mínimo de propósito (issue #454): ícones, valores e os nomes dos pacotes; a explicação fica no Markdown.
+
+Loop de 12 s, uma duração só. Linha do tempo (segundos):
+0 a 1,2    o lançamento sai do banco (Open Finance) e chega ao Pluggy
+1,2 a 3,2  segue para `sources`, que concilia (o selo de conferido acende)
+3,2 a 4,0  entra no `ledger`
+4,0 a 4,8  o livro grava duas pernas: a conta corrente (−158,54) e a contrapartida "a classificar" (+158,54, hachurada)
+4,8 a 5,2  Σ = 0: a transação soma zero
+5,3 a 7,0  `classification` acende; a regra desce até a contrapartida, que vira a categoria (o carrinho)
+6,6 a 7,2  `history` ganha um lote novo (a decisão se desfaz)
+7,4 a 8,6  o valor segue para `insights`, e a barra do mês cresce
+8,6 a 11,0 quadro final parado
+11,0 a 12  tudo some e o loop recomeça
+Com prefers-reduced-motion, nada anima: fica o quadro final.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400" width="960" height="400" role="img" aria-labelledby="t d">
+<title id="t">The life of a transaction in Cofre</title>
+<desc id="d">A bank transaction arrives through Open Finance and Pluggy, is reconciled by sources and recorded in the ledger as two entries that sum to zero: the checking account and an unclassified counterpart. Classification turns the counterpart into a category, history records the decision as a batch that can be undone, and insights adds it to the month.</desc>
+<style>
+:root { --bg:%bg%; --surface:%surface%; --sunk:%sunk%; --ink:%ink%; --soft:%soft%; --muted:%muted%; --line:%line%;
+  --line-strong:%line_strong%; --accent:%accent%; --accent-soft:%accent_soft%; --brass:%brass%; --ok:%ok%; --ok-soft:%ok_soft%; --bar:%bar%; }
+text { font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif; fill: var(--ink); }
+.mono { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 13px; fill: var(--soft); }
+.small { font-size: 12px; fill: var(--muted); }
+.num { font-family: Georgia, 'Libre Caslon Text', serif; font-size: 15px; }
+.box { fill: var(--surface); stroke: var(--line-strong); stroke-width: 1.2; }
+.ico { fill: none; stroke: var(--soft); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.rail { stroke: var(--line-strong); stroke-width: 1.5; stroke-dasharray: 2 5; fill: none; stroke-linecap: round; }
+
+/* estado padrão = quadro final (é o que fica com movimento reduzido) */
+.pkt, .coin, .drop { opacity: 0; }
+.hatch { opacity: 0; }
+
+.anim .pkt   { animation: pkt 12s linear infinite; }
+.anim .seal  { animation: seal 12s linear infinite; }
+.anim .row1  { animation: row1 12s linear infinite; }
+.anim .row2  { animation: row2 12s linear infinite; }
+.anim .sigma { animation: sigma 12s linear infinite; transform-box: fill-box; transform-origin: center; }
+.anim .hatch { animation: hatch 12s linear infinite; }
+.anim .cat   { animation: cat 12s linear infinite; }
+.anim .clsGlow { animation: glow 12s linear infinite; }
+.anim .drop  { animation: drop 12s linear infinite; }
+.anim .sheet { animation: sheet 12s linear infinite; }
+.anim .coin  { animation: coin 12s linear infinite; }
+.anim .grow  { animation: grow 12s linear infinite; transform-box: fill-box; transform-origin: bottom; }
+.anim .insGlow { animation: insglow 12s linear infinite; }
+
+@keyframes pkt {
+  0%   { opacity: 0; transform: translate(0px,0px); }
+  3%   { opacity: 1; transform: translate(0px,0px); }
+  10%  { opacity: 1; transform: translate(150px,0px); }
+  14%  { opacity: 1; transform: translate(150px,0px); }
+  22%  { opacity: 1; transform: translate(310px,0px); }
+  27%  { opacity: 1; transform: translate(310px,0px); }
+  33%  { opacity: 0; transform: translate(420px,0px); }
+  100% { opacity: 0; transform: translate(420px,0px); }
+}
+@keyframes seal  { 0%,22% { opacity: 0; } 25%,92% { opacity: 1; } 97%,100% { opacity: 0; } }
+@keyframes row1  { 0%,33% { opacity: 0; } 36%,92% { opacity: 1; } 97%,100% { opacity: 0; } }
+@keyframes row2  { 0%,36% { opacity: 0; } 40%,92% { opacity: 1; } 97%,100% { opacity: 0; } }
+@keyframes sigma { 0%,40% { opacity: 0; transform: scale(.6); } 43%,92% { opacity: 1; transform: scale(1); } 97%,100% { opacity: 0; } }
+@keyframes hatch { 0%,36% { opacity: 0; } 40%,56% { opacity: 1; } 58%,100% { opacity: 0; } }
+@keyframes cat   { 0%,56% { opacity: 0; } 59%,92% { opacity: 1; } 97%,100% { opacity: 0; } }
+@keyframes glow  { 0%,44% { opacity: 0; } 47%,58% { opacity: 1; } 62%,100% { opacity: 0; } }
+@keyframes drop  {
+  0%,47% { opacity: 0; transform: translate(0px,0px); }
+  49%    { opacity: 1; transform: translate(0px,0px); }
+  56%    { opacity: 1; transform: translate(-84px,128px); }
+  58%,100% { opacity: 0; transform: translate(-84px,128px); }
+}
+@keyframes sheet {
+  0%,55% { opacity: 0; transform: translate(0px,-14px); }
+  60%,92% { opacity: 1; transform: translate(0px,0px); }
+  97%,100% { opacity: 0; }
+}
+@keyframes coin {
+  0%,61% { opacity: 0; transform: translate(0px,0px); }
+  63%    { opacity: 1; transform: translate(0px,0px); }
+  71%    { opacity: 1; transform: translate(178px,0px); }
+  73%,100% { opacity: 0; transform: translate(178px,0px); }
+}
+@keyframes grow  { 0%,71% { transform: scaleY(.15); } 76%,92% { transform: scaleY(1); } 97%,100% { transform: scaleY(.15); } }
+@keyframes insglow { 0%,70% { opacity: 0; } 73%,80% { opacity: 1; } 85%,100% { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .anim * { animation: none !important; }
+}
+</style>
+<defs>
+  <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+    <rect width="6" height="6" fill="%hatch_b%"/><rect width="3" height="6" fill="%hatch_a%"/>
+  </pattern>
+  <g id="cart"><path class="ico" d="M-9,-6 h3 l3,10 h10 l2,-7 h-14"/><circle cx="-1" cy="7" r="1.5" fill="var(--soft)"/><circle cx="6" cy="7" r="1.5" fill="var(--soft)"/></g>
+</defs>
+
+<rect width="960" height="400" rx="14" fill="var(--bg)"/>
+
+<g class="anim">
+  <!-- trilhos -->
+  <path class="rail" d="M100,210 H180 M240,210 H330 M410,210 H462"/>
+  <path class="rail" d="M690,210 H770"/>
+  <path class="rail" d="M580,96 V128"/>
+  <path class="rail" d="M580,296 V318"/>
+
+  <!-- banco (Open Finance) -->
+  <g transform="translate(70,210)">
+    <circle r="30" class="box"/>
+    <path class="ico" d="M-15,-6 L0,-15 L15,-6 Z M-12,-3 V9 M-4,-3 V9 M4,-3 V9 M12,-3 V9 M-16,12 H16"/>
+    <text y="52" text-anchor="middle" class="small">Open Finance</text>
+  </g>
+
+  <!-- Pluggy -->
+  <g transform="translate(210,210)">
+    <circle r="30" class="box"/>
+    <path class="ico" d="M-6,-16 V-8 M6,-16 V-8 M-11,-8 H11 V0 a11,11 0 0 1 -22,0 Z M0,11 V18"/>
+    <text y="52" text-anchor="middle" class="small">Pluggy</text>
+  </g>
+
+  <!-- sources -->
+  <g transform="translate(370,210)">
+    <rect x="-40" y="-34" width="80" height="68" rx="9" class="box"/>
+    <path class="ico" d="M-16,-12 H16 L6,2 V14 L-6,9 V2 Z"/>
+    <g class="seal" transform="translate(26,-26)">
+      <circle r="10" fill="var(--ok-soft)" stroke="var(--ok)" stroke-width="1.2"/>
+      <path d="M-4.5,0 L-1,3.5 L5,-3.5" fill="none" stroke="var(--ok)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <text y="56" text-anchor="middle" class="mono">sources</text>
+  </g>
+
+  <!-- o lançamento que viaja -->
+  <g transform="translate(70,174)">
+    <g class="pkt">
+      <rect x="-38" y="-14" width="76" height="28" rx="6" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.4"/>
+      <text x="0" y="5" text-anchor="middle" class="num" style="font-size:14px">158,54</text>
+    </g>
+  </g>
+
+  <!-- ledger -->
+  <g transform="translate(470,128)">
+    <rect width="220" height="168" rx="10" class="box"/>
+    <path d="M0,36 H220" stroke="var(--line)" stroke-width="1"/>
+    <path class="ico" d="M16,12 h10 a4,4 0 0 1 4,4 v10 a3,3 0 0 0 -3,-3 h-11 Z M44,12 h-10 a4,4 0 0 0 -4,4 v10 a3,3 0 0 1 3,-3 h11 Z" transform="translate(0,-2)"/>
+    <text x="58" y="24" class="mono">ledger</text>
+
+    <g class="row1">
+      <g transform="translate(26,64)">
+        <rect x="-9" y="-7" width="18" height="14" rx="3" fill="none" stroke="var(--soft)" stroke-width="1.6"/>
+        <path d="M-9,-2 H9" stroke="var(--soft)" stroke-width="1.6"/>
+      </g>
+      <text x="196" y="69" text-anchor="end" class="num">−158,54</text>
+    </g>
+    <g class="row2">
+      <rect class="hatch" x="17" y="91" width="18" height="18" rx="3" fill="url(#hatch)"/>
+      <g class="cat">
+        <rect x="16" y="90" width="20" height="20" rx="4" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.2"/>
+        <use href="#cart" transform="translate(26,100) scale(.8)"/>
+      </g>
+      <text x="196" y="105" text-anchor="end" class="num">+158,54</text>
+    </g>
+    <path d="M16,126 H204 M16,130 H204" stroke="var(--line-strong)" stroke-width="1"/>
+    <g transform="translate(178,150)"><g class="sigma">
+      <rect x="-26" y="-12" width="52" height="24" rx="12" fill="var(--ok-soft)" stroke="var(--ok)" stroke-width="1.2"/>
+      <text x="0" y="5" text-anchor="middle" style="font-size:14px; fill:var(--ok); font-weight:600">Σ = 0</text>
+    </g></g>
+  </g>
+
+  <!-- classification -->
+  <g transform="translate(470,20)">
+    <rect width="220" height="76" rx="10" class="box"/>
+    <rect class="clsGlow" width="220" height="76" rx="10" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.6"/>
+    <text x="16" y="24" class="mono">classification</text>
+    <g transform="translate(16,38)">
+      <rect width="188" height="26" rx="13" fill="var(--sunk)" stroke="var(--line-strong)" stroke-width="1"/>
+      <g transform="translate(20,13)"><circle cy="-3" r="4" class="ico"/><path class="ico" d="M-7,8 a7,6 0 0 1 14,0"/></g>
+      <path class="ico" d="M40,13 H138 M132,8 L138,13 L132,18"/>
+      <use href="#cart" transform="translate(162,13) scale(.8)"/>
+    </g>
+  </g>
+  <g transform="translate(580,100)"><g class="drop"><circle r="5" fill="var(--accent)"/></g></g>
+
+  <!-- history -->
+  <g transform="translate(470,318)">
+    <rect width="220" height="62" rx="10" class="box"/>
+    <text x="16" y="24" class="mono">history</text>
+    <g transform="translate(120,14)">
+      <rect x="0" y="12" width="22" height="28" rx="3" fill="var(--sunk)" stroke="var(--line-strong)"/>
+      <rect x="10" y="8" width="22" height="28" rx="3" fill="var(--sunk)" stroke="var(--line-strong)"/>
+      <g class="sheet"><rect x="20" y="4" width="22" height="28" rx="3" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.2"/>
+        <path d="M25,13 H37 M25,19 H37 M25,25 H33" stroke="var(--accent)" stroke-width="1.2"/></g>
+    </g>
+    <g transform="translate(190,32)"><path class="ico" d="M-8,-3 A9,9 0 1 1 -6,7"/><path class="ico" d="M-12,-9 L-8,-3 L-2,-6"/></g>
+  </g>
+
+  <!-- insights -->
+  <g transform="translate(780,128)">
+    <rect width="150" height="168" rx="10" class="box"/>
+    <rect class="insGlow" width="150" height="168" rx="10" fill="none" stroke="var(--accent)" stroke-width="1.6"/>
+    <path d="M0,36 H150" stroke="var(--line)" stroke-width="1"/>
+    <text x="16" y="24" class="mono">insights</text>
+    <path d="M18,146 H132" stroke="var(--line-strong)" stroke-width="1"/>
+    <rect x="26" y="96" width="16" height="50" rx="2" fill="var(--bar)"/>
+    <rect x="52" y="76" width="16" height="70" rx="2" fill="var(--bar)"/>
+    <rect class="grow" x="78" y="62" width="16" height="84" rx="2" fill="var(--accent)"/>
+    <rect x="104" y="108" width="16" height="38" rx="2" fill="var(--brass)"/>
+  </g>
+  <g transform="translate(698,233)"><g class="coin">
+    <circle r="11" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.2"/>
+    <use href="#cart" transform="scale(.65)"/>
+  </g></g>
+</g>
+</svg>
