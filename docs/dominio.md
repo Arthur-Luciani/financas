@@ -30,6 +30,37 @@ flowchart LR
     HIST -.- CLS
 ```
 
+### As funções, uma a uma
+
+- **Sincronização com o Pluggy** (ADR-0018, ADR-0021): na subida, no "Sincronizar agora" e a cada
+  hora com o app ligado. Pendentes e efetivados, revisões e remoções vindas do banco; a classificação
+  feita no pendente sobrevive quando ele é efetivado. O saldo informado vira âncora e confere o saldo
+  calculado; a primeira âncora calcula o saldo de abertura. O início do histórico é configurável. Se o
+  Pluggy ficar mais de 36 h sem atualizar, o "A fazer" e a seção Conexão avisam e levam ao Meu Pluggy.
+- **Livro em partida dobrada** (ADR-0014): cada transação tem o lançamento de fato na conta e a
+  contrapartida (categoria de despesa ou de receita, outra conta sua, saldo inicial), e soma zero. A
+  natureza (gasto, receita, reembolso, transferência, estorno, ajuste) sai das contas. Juntar
+  transações (transferência entre contas suas, estorno) e dividir.
+- **Classificação** (ADR-0017): automático (rendimento e entradas, estorno pareado pela fonte),
+  **regras** (favorecido, nome, descrição, meio, direção, valor, dia, conta, documento → nome,
+  categoria, extraordinário), **favorecidos** (nomes, documento, conta, apelido; a conta dele é uma regra)
+  e a **revisão** do mês, com a lista ao lado do cartão em dois blocos ("A revisar" e "Revisadas", com o como de cada uma, que se muda ali mesmo), com o palpite do Cofre e o motivo (`↵`, alternativas `1` e `2`), o efeito da escolha antes do clique ("Ao escolher"), a busca de categoria e atalhos (`/` buscar, `L` lembrar a
+  categoria, `E` fora da rotina, `T` nome, `R` regra, `S` pular, `Z` desfazer). Prévia do que uma regra muda e sugestões (regra pela correção
+  repetida ou pelo favorecido que pede regra, só com 3 escolhas à mão que concordam; junção).
+- **Telas**: Início (`/inicio`; `/conta` leva a ele: só a conta, com o
+  patrimônio, o saldo efetivado e com pendentes, a conferência, a curva e o livro mês a mês com a
+  cobertura; ADR-0029), Mês (gasto por categoria, entradas, "Sobrou", dia a dia × com extraordinários),
+  Transações, Tendências, Recorrentes, Revisão, a sidebar de correção (com "Como veio do banco" e o
+  histórico da transação), os Cadastros (Categorias e **O que o Cofre aprendeu**, `/aprendido`: cada
+  favorecido com o nome, a conta da regra dele, como aparece no banco e as regras dele; as sem favorecido
+  em "Regras gerais"; a lista inteira, na ordem em que valem, em `/aprendido/regras`; `/favorecidos` e
+  `/regras` levam a ela) e o **Sistema** (`/sistema`, pela engrenagem no pé da barra lateral: Conexão
+  com o banco, Abrir no celular, Versão e Histórico; as rotas antigas `/conexoes`, `/celular`, `/sobre`
+  e `/atividade` levam à seção; ADR-0027).
+- **Histórico** (ADR-0016): toda decisão é um lote com o antes e o depois, e se desfaz (desfazer o
+  desfazer é refazer). O que vem do banco fica registrado, mas não se desfaz.
+- **Esconder valores**: o olho ao lado do logo troca todo valor em reais por "••••".
+
 ---
 
 ## 2. Contextos e pacotes
@@ -221,6 +252,21 @@ mais à mão e categorias diferentes, mesmo valor repetido ou trocas da categori
 do único grupo de escolhas à mão em que o valor cai, sem a própria transação; sem base, nada; o motivo também sai em `ruleHint` na lista de favorecidos, com a mesma proposta, calculada com a transação aberta mais recente do favorecido ou, sem aberta, a mais recente da janela). A sugestão em forma de regra não sai para quem segue uma regra (aceitar a editaria), e junções (valores opostos, datas próximas, contraparte que é você). "Não sugerir"
 fica guardado pela assinatura, fora do histórico.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../.github/readme/eventos-de-dominio-escuro.svg">
+  <img src="../.github/readme/eventos-de-dominio-claro.svg" width="960" alt="Em cima, o caminho de um evento: a entidade o levanta, o repositório que grava o publica e o registro grava a publicação na mesma transação; com rollback, a publicação some e ninguém é acordado; depois do commit, o listener assíncrono chama o caso de uso, que relê o estado. Embaixo, os estados de uma publicação: pendente; concluída quando dá certo; esperando a fonte quando ela está fora, com espera crescente, sem nunca parar; falhou quando o erro é do próprio item; parada na quinta falha, até o Tentar de novo do Sistema.">
+</picture>
+
+1. A entidade levanta o evento ao mudar de estado (a nova instância traz o evento).
+2. O repositório que grava publica, e o registro grava a publicação na `event_publication`, na mesma transação.
+3. Commit. Com rollback, a publicação some junto, e nenhum listener roda.
+4. Depois do commit, em outra transação, o listener (assíncrono, um executor por trabalho) chama o caso de uso, que
+   relê o estado e descarta o evento que deixou de valer.
+5. A publicação: deu certo, **concluída**; fonte fora, **esperando a fonte** (1 min, 5 min, 30 min, 2 h e depois a cada
+   12 h, sem nunca parar) e de novo **pendente**; erro do próprio item, **falhou**, que conta, e na 5ª falha **parada**,
+   até o "Tentar de novo" do Sistema.
+
+
 **Eventos de domínio** (ADR-0045, `history` e `boot/infra/events`). A mecânica que as consultas em segundo plano vão usar (os eventos de verdade chegam nas etapas seguintes da #421). `DomainEvent` é um record com os dados do que aconteceu; a entidade que levanta eventos implementa `Raises` e o repositório que grava os publica pelo `DomainEventPublisher` depois do `save`, sempre dentro da transação (sem transação, recusa). O registro de publicações do núcleo do Spring Modulith grava a publicação na mesma transação (tabela `event_publication`, `SqliteEventPublicationRepository`, porque o módulo JDBC do Modulith recusa SQLite) e entrega o evento depois do commit, num executor de uma thread por trabalho (`EventExecutors`). O `EventRetry` reenvia o que falhou: fonte fora (`SourceUnavailableException`) espera 1 min, 5 min, 30 min, 2 h e depois 12 h, sem nunca parar; erro do item para na 5ª falha. Com o app desligado a espera não corre: na subida ela recomeça. Toda classe do domínio com estado declara `equals` e `hashCode` (o ArchUnit confere).
 
 **Consulta de CNPJ** (ADR-0041, ADR-0045, `classification/*/company`). Quando um favorecido ganha um CNPJ completo (14 dígitos, sem máscara) — ao nascer, por `withIdentifier` ou ao juntar —, o `Payee` levanta `PayeeDocumentAdded(payeeId, cnpj)`, o `RecordingPayeeRepository` o publica depois do `save` e, depois do commit, o `ConsultCompanyOnDocumentAdded` (executor `eventos-cnpj`) chama o `ConsultCompanyUseCase` com o CNPJ; CPF nunca. O caso de uso relê o estado: com resposta guardada, ou sem favorecido com o CNPJ, não faz nada; senão consulta na BrasilAPI. Não há rodada, teto nem leitura de todos os favorecidos. Na primeira subida depois da atualização, a tarefa única `cnpj-pendentes` (`one_time_task`) publica o evento do que estava sem resposta. Guarda a empresa (`Company`: nome fantasia, razão social, CNAE principal de 7 dígitos;
@@ -350,10 +396,10 @@ sequenceDiagram
     L->>C: fim do lote: classificar a pendente
     C->>L: regra ou favorecido → Mercado (RULE), ou fica pendente
     U->>C: revisão: Mercado, Sempre para o favorecido
-    C->>L: contrapartida em Mercado (RULE) + regra do favorecido; as pendentes dele vão junto
+    C->>L: contrapartida em Mercado (RULE) + regra do favorecido, e as pendentes dele vão junto
     C->>C: marca de revisão nela e nas que saíram junto (vão para "Revisadas")
     U->>C: depois: a regra muda de conta
-    C->>L: só as pendentes mudam; a de Mercado fica (salvo "aplicar também")
+    C->>L: só as pendentes mudam, e a de Mercado fica (salvo "aplicar também")
     C->>H: lote REVIEW (antes/depois)
     U->>H: Desfazer
     H->>L: volta à fotografia de antes (lote UNDO)

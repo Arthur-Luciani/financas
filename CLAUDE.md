@@ -37,7 +37,9 @@ O app antigo (v0, PDF do Santander) saiu do repositório na R7. O banco dele
 | O Piloto: trabalho grande anda sozinho, uma etapa por sessão, pelo contrato do plano (ADR-0037; etapa de tela sem `### Desenho`, com prints do `comprovar-pr`: não há `conferir-desenho`, #299) | `docs/plan/processo.md` itens 4 e 7, `docs/plan/fluxo-autonomo.md` |
 | Comprovar PR visual com prints ou GIF da demonstração (qualquer ambiente) | `docs/plan/processo.md` item 8, `tools/comprovar-pr.mjs`, skill `.claude/skills/comprovar-pr/` |
 | Jornadas ponta a ponta (Playwright e axe sobre a demonstração, tela contra API) | `docs/plan/processo.md` item 9, `tools/e2e/` |
-| Como o Cofre funciona (domínio e tabelas) | `docs/dominio.md`, `README.md` |
+| Como o Cofre funciona (domínio e tabelas) | `docs/dominio.md`; a vitrine para gente, `README.md` (inglês) e `README.pt-BR.md` (os dois mudam juntos) |
+| Montar, rodar e testar; a demonstração e o roteiro dela; o caminho até a release | `docs/desenvolvimento.md` |
+| As rotas da API, uma linha cada (o contrato formal é o `contrato/openapi.json`) | `docs/api.md` |
 | Onde o código decide por adivinhação (heurísticas), o que a pessoa vê e a decisão de cada uma | `docs/heuristicas.md` |
 | O Cofre instalado: instalar, atualizar, bandeja, portas, pastas, logs, espaço, ensaio; o CI no PC (runner local) | `docs/operacao.md` |
 | O Claude Code na nuvem: o hook que instala JDK, Node e Chromium, e como configurar o ambiente | `docs/operacao.md`, "O Claude Code na nuvem"; `tools/nuvem/preparar.sh` |
@@ -56,7 +58,7 @@ back/src/main/java/dev/financas/
   boot/            CofreApplication, configuração, banco, backup, SPA, health, acesso, migração do app antigo
     cada contexto: domain/ application/ infra/ web/, com sub-pacotes por agregado
 back/src/main/resources/db/cofre/   migrações Flyway (V1…)
-front/src/app/                      Angular 21; contrato da API em api/ (gerado do contrato/openapi.json, ADR-0032)
+front/src/app/                      Angular 22; contrato da API em api/ (gerado do contrato/openapi.json, ADR-0032)
 contrato/openapi.json               o contrato da API, gerado do back (teste OpenApiContratoTest)
 deploy/                             motor de instalação do Domus (DomusDeploy.psm1, setup.ps1, Pester)
                                     e o manifesto do app (app.json, app.ico): o único lugar que cita o Cofre
@@ -175,9 +177,10 @@ cd ../front; npm run api:gerar                     # gera src/app/api/schema.d.t
 npm test                                           # testes do front (Vitest)
 npm run lint; npm run format:check                 # ESLint e Prettier do front (o mvn install também roda); npm run format reformata
 cd ..; Invoke-Pester deploy/tests                  # motor (PowerShell 5.1; como administrador, com os de ACL)
-node tools/verificar.mjs                           # docs e processo (ADR-0026): ADRs, links, conflitos
+node tools/verificar.mjs                           # docs e processo (ADR-0026): ADRs, links, conflitos, Mermaid
 node --test tools/*.test.mjs                       # testes do verificador, do comprovar-pr e dos helpers das jornadas
 node tools/comprovar-pr.mjs checar                 # prints/GIF da demo no PR (npm ci --prefix tools antes)
+node tools/diagramas.mjs                           # gera os diagramas das docs: modelo, textos e roteiro da animação em tools/diagramas/ → .github/readme/
 node tools/e2e/rodar.mjs                           # jornadas ponta a ponta (Playwright + axe) sobre a demo; --sem-build ou --jar usam um jar pronto
 ```
 

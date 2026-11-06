@@ -14,7 +14,7 @@ import { dirname, join, normalize, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const STATUS_ADR = ['proposto', 'aceito', 'substituido-em-parte', 'substituido'];
-export const RAIZ_DOCS = ['README.md', 'dominio.md', 'heuristicas.md', 'operacao.md', 'adr', 'plan', 'estudos', 'prototipos'];
+export const RAIZ_DOCS = ['README.md', 'dominio.md', 'heuristicas.md', 'operacao.md', 'desenvolvimento.md', 'api.md', 'adr', 'plan', 'estudos', 'prototipos'];
 // Os mesmos tipos do job pr-title do ci.yml (que confere o título no CI; aqui, só no hook).
 export const TIPOS_COMMIT = ['feat', 'fix', 'docs', 'refactor', 'test', 'chore', 'perf', 'build', 'ci'];
 /** Branches de bots, isentas das regras de issue e prefixo do PR (nem sempre dá para pôr o corpo ou o nome). */
@@ -129,6 +129,26 @@ export function verificarConflitos(raiz) {
       if (/^\s*(```|~~~)/.test(linha)) emCodigo = !emCodigo;
       else if (!emCodigo && /^(<{7}|>{7})( |$)/.test(linha)) {
         achados.push(achado('conflito', arquivo, i + 1, 'marcador de conflito de merge esquecido; resolva o conflito'));
+      }
+    });
+  }
+  return achados;
+}
+
+/**
+ * Mensagem de `sequenceDiagram` do Mermaid com `;`: o Mermaid lê o `;` como fim de comando, e o GitHub mostra
+ * "Unable to render" no lugar do diagrama inteiro. Troque por vírgula (ou `#59;`).
+ */
+export function verificarMermaid(raiz) {
+  const achados = [];
+  for (const arquivo of arquivosMd(raiz)) {
+    let bloco = null;
+    lerTexto(join(raiz, arquivo)).split('\n').forEach((linha, i) => {
+      if (bloco === null && /^\s*```mermaid\s*$/.test(linha)) bloco = '';
+      else if (bloco !== null && /^\s*```/.test(linha)) bloco = null;
+      else if (bloco === '') bloco = linha.trim();
+      if (bloco?.startsWith('sequenceDiagram') && /-[->x)]+[+-]?\s*[^:]+:.*;/.test(linha)) {
+        achados.push(achado('mermaid', arquivo, i + 1, 'mensagem de sequenceDiagram com ";": o Mermaid corta a linha ali e o diagrama não renderiza; troque por vírgula'));
       }
     });
   }
@@ -592,6 +612,7 @@ export function verificarRepositorio(raiz) {
   return [
     ...verificarRaizDocs(raiz),
     ...verificarConflitos(raiz),
+    ...verificarMermaid(raiz),
     ...verificarAdrs(raiz),
     ...verificarLinks(raiz),
     ...verificarHeuristicas(raiz),

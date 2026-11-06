@@ -1,0 +1,214 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+eventos-de-dominio-%tema%.svg: o mecanismo dos eventos de domínio (ADR-0045; docs/dominio.md, "Eventos de domínio").
+Gerado por tools/diagramas.mjs a partir de tools/diagramas/eventos-de-dominio.svg: não edite o
+.github/readme/, edite o modelo e rode `node tools/diagramas.mjs`. A versão clara e a escura diferem só nas cores.
+Fica no docs/dominio.md, em português.
+
+O mecanismo, não um exemplo: vale para qualquer evento e qualquer trabalho em segundo plano. Um caminho só:
+à esquerda, a transação (a entidade levanta o evento, o repositório que grava o publica, a event_publication guarda a
+publicação, tudo junto); no meio, o commit; à direita, a vida da publicação: listener (assíncrono, um executor por
+trabalho), caso de uso (que relê o estado) e, logo depois, o desfecho. Os três desfechos usam o mesmo lugar, um de cada
+vez, e voltam à entrada do listener quando é preciso reenviar. No canto de cima, os três desfechos em cartões; o do caso em curso acende.
+O selo na linha da event_publication mostra o estado da publicação. Os números casam com a lista do dominio.md.
+
+Loop de %duracao% s: um rollback (a publicação some, ninguém acorda), depois um commit e os três desfechos (fonte fora, erro
+do item até parar, e por fim deu certo). Os pontos andam a 300 px/s e passam por trás dos ícones. A animação sai do
+roteiro (eventos-de-dominio.roteiro.mjs): mudou um caminho ou uma espera, mude o roteiro e rode o gerador.
+Com prefers-reduced-motion, nada anima: fica o deu certo, e os cartões mostram os três desfechos.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 384" width="960" height="384" role="img" aria-labelledby="t d">
+<title id="t">O mecanismo dos eventos de domínio</title>
+<desc id="d">À esquerda, uma transação: a entidade levanta o evento, o repositório que grava o publica e a event_publication guarda a publicação, tudo junto; com rollback, a publicação some e ninguém é acordado. No meio, o commit. À direita, a vida da publicação: depois do commit ela vai ao listener assíncrono, que chama o caso de uso, e daí ao desfecho. Deu certo: concluída. Fonte fora: esperando a fonte, de 1 minuto a 12 horas, e reenviada, sem nunca parar. Erro do item: falhou, contando, e parada na quinta falha, até alguém tocar em Tentar de novo no Sistema, que a reenvia.</desc>
+<style>
+:root { --bg:%bg%; --surface:%surface%; --sunk:%sunk%; --ink:%ink%; --soft:%soft%; --muted:%muted%; --line:%line%;
+  --line-strong:%line_strong%; --accent:%accent%; --accent-soft:%accent_soft%; --brass:%brass%; --ok:%ok%; --ok-soft:%ok_soft%;
+  --err:%err%; --err-soft:%err_soft%; }
+text { font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif; fill: var(--ink); }
+.mono { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 12px; fill: var(--ink); }
+.small { font-size: 12px; fill: var(--muted); }
+.st { font-size: 13px; font-weight: 600; fill: var(--ink); }
+.lbl { font-size: 12px; fill: var(--soft); paint-order: stroke; stroke: var(--bg); stroke-width: 4; }
+.lane { font-size: 12px; font-weight: 700; letter-spacing: .06em; fill: var(--soft); }
+.box { fill: var(--surface); stroke: var(--line-strong); stroke-width: 1.2; }
+.ico { fill: none; stroke: var(--soft); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.rail { stroke: var(--line-strong); stroke-width: 1.5; stroke-dasharray: 2 5; fill: none; stroke-linecap: round; }
+.arr { stroke: var(--soft); stroke-width: 1.4; fill: none; marker-end: url(#seta); }
+.lit { fill: none; stroke: var(--accent); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.glow { fill: none; stroke: var(--accent); stroke-width: 2.2; opacity: 0; }
+.on { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.8; }
+.badge { fill: var(--brass); }
+.badge-n { font-size: 12px; font-weight: 700; fill: var(--surface); }
+
+/* estado padrão = o quadro final, deu certo (é o que fica com movimento reduzido); os cartões mostram os três */
+.evt, .rowA, .envErr, .envOk, .gateErr, .rbTxt, .rFonte, .rErro, .rOk, .bE, .bF, .bC, .cE, .cF, .kE, .kF, .kC,
+.lE, .lF, .lS, .mP, .mE, .mF, .mS,
+.n1, .n2, .n3, .n4, .w0, .w1, .w2, .w3, .w4 { opacity: 0; }
+
+/* animação: gerada pelo roteiro */
+
+@media (prefers-reduced-motion: reduce) {
+  .anim * { animation: none !important; }
+}
+</style>
+<defs>
+  <marker id="seta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="var(--soft)"/></marker>
+  <g id="raio"><path d="M2,-8 L-5,1 H0 L-2,8 L5,-1 H0 Z" fill="var(--brass)" stroke="var(--brass)" stroke-width="1" stroke-linejoin="round"/></g>
+  <g id="xis"><circle r="10" fill="var(--err-soft)" stroke="var(--err)" stroke-width="1.2"/><path d="M-3.5,-3.5 L3.5,3.5 M3.5,-3.5 L-3.5,3.5" stroke="var(--err)" stroke-width="1.6" stroke-linecap="round"/></g>
+  <g id="certo"><circle r="10" fill="var(--ok-soft)" stroke="var(--ok)" stroke-width="1.2"/><path d="M-4.5,0 L-1,3.5 L5,-3.5" fill="none" stroke="var(--ok)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <g id="relogio"><circle r="10" fill="var(--surface)" stroke="var(--brass)" stroke-width="1.4"/><circle r="5.5" fill="none" stroke="var(--brass)" stroke-width="1.3"/><path d="M0,-3 V0 L2.5,1.5" fill="none" stroke="var(--brass)" stroke-width="1.3" stroke-linecap="round"/></g>
+</defs>
+
+<rect width="960" height="384" rx="14" fill="var(--bg)"/>
+
+<g class="anim">
+  <!-- a transação -->
+  <rect x="24" y="44" width="320" height="292" rx="14" fill="var(--sunk)" stroke="var(--line-strong)" stroke-width="1.2" stroke-dasharray="6 5"/>
+  <rect class="envErr" x="24" y="44" width="320" height="292" rx="14" fill="none" stroke="var(--err)" stroke-width="2.4" stroke-dasharray="6 5"/>
+  <rect class="envOk" x="24" y="44" width="320" height="292" rx="14" fill="none" stroke="var(--ok)" stroke-width="2.4"/>
+  <text x="40" y="68" class="lane">UMA TRANSAÇÃO</text>
+  <text x="400" y="68" class="lane">DEPOIS DO COMMIT: A VIDA DA PUBLICAÇÃO</text>
+
+  <!-- o commit -->
+  <path d="M372,30 V268 M372,308 V370" stroke="var(--line-strong)" stroke-width="2"/>
+
+  <!-- os caminhos fixos -->
+  <path class="arr" d="M177,128 V158"/>
+  <path class="arr" d="M177,208 V252"/>
+  <path class="rail" d="M307,288 H354 M390,288 H416"/>
+  <path class="arr" d="M400,288 H416"/>
+  <path class="arr" d="M522,288 H556"/>
+
+  <!-- os desfechos: o mesmo lugar, um de cada vez -->
+  <g class="cC">
+    <path class="arr" d="M682,288 H738"/><path class="lit bC" d="M682,288 H738"/>
+  </g>
+  <g class="cE">
+    <path class="arr" d="M682,288 H738"/><path class="lit bE" d="M682,288 H738"/>
+    <path class="arr" d="M830,306 V340 H400 V296"/>
+    <text x="615" y="334" text-anchor="middle" class="lbl">de novo</text>
+    <g transform="translate(748,256)"><text class="small" x="0">1 min</text><text class="w0 small" x="0" style="fill:var(--brass); font-weight:700">1 min</text><text class="small" x="40">5 min</text><text class="w1 small" x="40" style="fill:var(--brass); font-weight:700">5 min</text><text class="small" x="82">30 min</text><text class="w2 small" x="82" style="fill:var(--brass); font-weight:700">30 min</text><text class="small" x="134">2 h</text><text class="w3 small" x="134" style="fill:var(--brass); font-weight:700">2 h</text><text class="small" x="160">12 h</text><text class="w4 small" x="160" style="fill:var(--brass); font-weight:700">12 h</text></g>
+  </g>
+  <g class="cF">
+    <path class="arr" d="M682,288 H710"/><path class="lit bF" d="M682,288 H710"/>
+    <path class="arr" d="M816,288 H838"/><text x="827" y="276" text-anchor="middle" class="lbl">5ª</text>
+    <path class="arr" d="M888,306 V340 H400 V296"/>
+    <text x="672" y="362" class="lbl">Tentar de novo (Sistema)</text>
+  </g>
+
+  <!-- o que viaja: antes dos ícones, para passar por trás deles -->
+  <g class="evt"><circle r="12" fill="var(--surface)" stroke="var(--brass)" stroke-width="1.6"/><use href="#raio"/></g>
+
+  <!-- entidade, repositório, event_publication -->
+  <g transform="translate(177,104)">
+    <rect x="-90" y="-24" width="180" height="48" rx="10" class="box"/><rect class="glow gEnt" x="-90" y="-24" width="180" height="48" rx="10"/>
+    <text y="5" text-anchor="middle" class="mono">entidade</text>
+  </g>
+  <g transform="translate(177,184)">
+    <rect x="-90" y="-24" width="180" height="48" rx="10" class="box"/><rect class="glow gRepo" x="-90" y="-24" width="180" height="48" rx="10"/>
+    <text y="5" text-anchor="middle" class="mono">repositório</text>
+  </g>
+  <g transform="translate(177,288)">
+    <rect x="-130" y="-34" width="260" height="68" rx="10" class="box"/><rect class="glow gReg" x="-130" y="-34" width="260" height="68" rx="10"/>
+    <text x="-114" y="-12" class="mono">event_publication</text>
+    <path d="M-114,12 H70" stroke="var(--line-strong)" stroke-width="5" stroke-linecap="round" opacity=".45"/>
+    <g class="rowA"><path d="M-114,12 H70" stroke="var(--accent)" stroke-width="5" stroke-linecap="round"/></g>
+    <g class="rowB"><path d="M-114,12 H70" stroke="var(--accent)" stroke-width="5" stroke-linecap="round"/></g>
+    <g class="mP" transform="translate(100,12)"><circle r="10" fill="var(--surface)" stroke="var(--brass)" stroke-width="1.4"/><use href="#raio" transform="scale(.75)"/></g>
+    <g class="mE" transform="translate(100,12)"><use href="#relogio"/></g>
+    <g class="mF" transform="translate(100,12)"><use href="#xis"/></g>
+    <g class="mS" transform="translate(100,12)"><circle r="10" fill="var(--err-soft)" stroke="var(--err)" stroke-width="1.2"/><rect x="-3.5" y="-3.5" width="7" height="7" rx="1" fill="var(--err)"/></g>
+    <g class="mC" transform="translate(100,12)"><use href="#certo"/></g>
+  </g>
+
+  <!-- o portão do commit -->
+  <g transform="translate(372,288)">
+    <circle r="18" class="box"/>
+    <path class="ico" d="M-5,-1 V-4 a5,5 0 0 1 10,0 V-1 M-7,-1 H7 V8 H-7 Z"/>
+    <g class="gateErr"><use href="#xis" transform="scale(1.5)"/></g>
+    <g class="gateOk"><use href="#certo" transform="scale(1.5)"/></g>
+    <rect x="-28" y="-46" width="56" height="17" rx="4" fill="var(--bg)"/>
+    <text y="-34" text-anchor="middle" class="mono" style="fill:var(--soft)">commit</text>
+    <g class="rbTxt"><rect x="-34" y="30" width="68" height="17" rx="4" fill="var(--bg)"/><text y="42" text-anchor="middle" class="mono" style="fill:var(--err)">rollback</text></g>
+  </g>
+
+  <!-- listener e caso de uso -->
+  <g transform="translate(470,288)">
+    <rect x="-52" y="-26" width="104" height="52" rx="10" class="box"/><rect class="glow gLis" x="-52" y="-26" width="104" height="52" rx="10"/>
+    <text y="5" text-anchor="middle" class="mono">listener</text>
+  </g>
+  <g transform="translate(620,288)">
+    <rect x="-62" y="-26" width="124" height="52" rx="10" class="box"/><rect class="glow gUc" x="-62" y="-26" width="124" height="52" rx="10"/>
+    <text y="5" text-anchor="middle" class="mono">caso de uso</text>
+    <g class="rFonte" transform="translate(56,-24)"><use href="#relogio"/></g>
+    <g class="rErro" transform="translate(56,-24)"><use href="#xis"/></g>
+    <g class="rOk" transform="translate(56,-24)"><use href="#certo"/></g>
+  </g>
+
+  <!-- os estados de cada desfecho -->
+  <g class="cC">
+    <g transform="translate(830,288)">
+      <rect x="-90" y="-18" width="180" height="36" rx="18" class="box"/>
+      <rect class="lC on" x="-90" y="-18" width="180" height="36" rx="18"/>
+      <text y="5" text-anchor="middle" class="st">concluída</text>
+    </g>
+  </g>
+  <g class="cE">
+    <g transform="translate(830,288)">
+      <rect x="-90" y="-18" width="180" height="36" rx="18" class="box"/>
+      <rect class="lE on" x="-90" y="-18" width="180" height="36" rx="18"/>
+      <text y="5" text-anchor="middle" class="st">esperando a fonte</text>
+    </g>
+  </g>
+  <g class="cF">
+    <g transform="translate(764,288)">
+      <rect x="-52" y="-18" width="104" height="36" rx="18" class="box"/>
+      <rect class="lF on" x="-52" y="-18" width="104" height="36" rx="18"/>
+      <text y="5" text-anchor="middle" class="st">falhou</text>
+      <g class="n1"><circle cx="40" r="9" fill="var(--err-soft)" stroke="var(--err)"/><text x="40" y="4" text-anchor="middle" style="font-size:11px; font-weight:700; fill:var(--err)">1</text></g>
+      <g class="n2"><circle cx="40" r="9" fill="var(--err-soft)" stroke="var(--err)"/><text x="40" y="4" text-anchor="middle" style="font-size:11px; font-weight:700; fill:var(--err)">2</text></g>
+      <g class="n3"><circle cx="40" r="9" fill="var(--err-soft)" stroke="var(--err)"/><text x="40" y="4" text-anchor="middle" style="font-size:11px; font-weight:700; fill:var(--err)">3</text></g>
+      <g class="n4"><circle cx="40" r="9" fill="var(--err-soft)" stroke="var(--err)"/><text x="40" y="4" text-anchor="middle" style="font-size:11px; font-weight:700; fill:var(--err)">4</text></g>
+    </g>
+    <g transform="translate(888,288)">
+      <rect x="-48" y="-18" width="96" height="36" rx="18" class="box"/>
+      <rect class="lS on" x="-48" y="-18" width="96" height="36" rx="18"/>
+      <text y="5" text-anchor="middle" class="st">parada</text>
+    </g>
+    <g transform="translate(650,340)">
+      <circle r="16" class="box"/><circle class="glow gYou" r="16"/>
+      <circle cy="-3" r="3.5" class="ico"/><path class="ico" d="M-6,8 a6,5 0 0 1 12,0"/>
+    </g>
+  </g>
+
+  <!-- os três desfechos: o do caso em curso acende -->
+  <g transform="translate(400,86)">
+    <rect width="536" height="36" rx="10" class="box"/>
+    <rect class="kC" width="536" height="36" rx="10" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.8"/>
+    <use href="#certo" transform="translate(20,18)"/>
+    <text x="40" y="23" class="st">deu certo</text>
+    <text x="150" y="23" class="small">a publicação fica concluída</text>
+  </g>
+  <g transform="translate(400,130)">
+    <rect width="536" height="36" rx="10" class="box"/>
+    <rect class="kE" width="536" height="36" rx="10" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.8"/>
+    <use href="#relogio" transform="translate(20,18)"/>
+    <text x="40" y="23" class="st">fonte fora</text>
+    <text x="150" y="23" class="small">espera de 1 min a 12 h e tenta de novo, sem nunca parar</text>
+  </g>
+  <g transform="translate(400,174)">
+    <rect width="536" height="36" rx="10" class="box"/>
+    <rect class="kF" width="536" height="36" rx="10" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.8"/>
+    <use href="#xis" transform="translate(20,18)"/>
+    <text x="40" y="23" class="st">erro do item</text>
+    <text x="150" y="23" class="small">conta as falhas; na 5ª para, até o "Tentar de novo" do Sistema</text>
+  </g>
+
+  <!-- os números -->
+  <g><circle class="badge" cx="87" cy="80" r="10"/><text class="badge-n" x="87" y="84.5" text-anchor="middle">1</text></g>
+  <g><circle class="badge" cx="47" cy="254" r="10"/><text class="badge-n" x="47" y="258.5" text-anchor="middle">2</text></g>
+  <g><circle class="badge" cx="372" cy="232" r="10"/><text class="badge-n" x="372" y="236.5" text-anchor="middle">3</text></g>
+  <g><circle class="badge" cx="418" cy="262" r="10"/><text class="badge-n" x="418" y="266.5" text-anchor="middle">4</text></g>
+  <g><circle class="badge" cx="558" cy="262" r="10"/><text class="badge-n" x="558" y="266.5" text-anchor="middle">5</text></g>
+</g>
+</svg>

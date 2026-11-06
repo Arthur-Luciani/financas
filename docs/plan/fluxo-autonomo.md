@@ -9,6 +9,11 @@ etapa), destrava quando o agente para e revisa a entrega no PR final. Entre uma 
 `piloto.yml` encadeia as etapas, cada uma numa sessão nova na nuvem, numa branch `entrega/<N>-<nome>`, com
 merge automático pelos portões. A madrugada (ADR-0031) sai.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../.github/readme/o-piloto-pt-BR-escuro.svg">
+  <img src="../../.github/readme/o-piloto-pt-BR-claro.svg" width="960" alt="O Piloto em três faixas: você, o GitHub e a nuvem. Você desce o contrato das etapas para a issue; o piloto.yml manda cada etapa para uma sessão do Claude Code na nuvem; o agente trabalha e o PR sobe para o GitHub; o CI e o conferir-contrato aprovam, ele vira um commit na entrega/N e a issue ganha o [x]. Quando uma etapa para, a pergunta sobe até você e a resposta desce. No fim, o PR final vai para a main, e o merge é seu.">
+</picture>
+
 **Fora do escopo:** merge automático na `main` (sempre do usuário); paralelismo de etapas ou de issues;
 `deploy/` e `installer/` no fluxo autônomo (continuam no PC); um agente por camada.
 
