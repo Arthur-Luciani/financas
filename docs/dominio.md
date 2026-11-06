@@ -254,15 +254,17 @@ fica guardado pela assinatura, fora do histórico.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../.github/readme/eventos-de-dominio-escuro.svg">
-  <img src="../.github/readme/eventos-de-dominio-claro.svg" width="960" alt="À esquerda, uma transação: o favorecido ganha um CNPJ, o evento nasce nele e a publicação é gravada na event_publication, juntos. No meio, o commit. Numa primeira vez a transação cai (rollback): o CNPJ e a publicação somem juntos, e nada passa. Na segunda, o commit passa: o listener consulta a BrasilAPI, que está fora, e a publicação espera; na nova tentativa a empresa volta, e a publicação fica concluída.">
+  <img src="../.github/readme/eventos-de-dominio-claro.svg" width="960" alt="Em cima, o caminho de um evento: a entidade o levanta, o repositório que grava o publica e o registro grava a publicação na mesma transação; com rollback, a publicação some e ninguém é acordado; depois do commit, o listener assíncrono chama o caso de uso, que relê o estado. Embaixo, os estados de uma publicação: pendente; concluída quando dá certo; esperando a fonte quando ela está fora, com espera crescente, sem nunca parar; falhou quando o erro é do próprio item; parada na quinta falha, até o Tentar de novo do Sistema.">
 </picture>
 
-1. O favorecido ganha um CNPJ, e o evento (`PayeeDocumentAdded`) nasce nele.
-2. O repositório grava o favorecido e publica: a publicação vai para a `event_publication` na mesma transação.
-3. Commit. Com rollback, os dois somem juntos, e ninguém acorda (a primeira passada do desenho).
-4. Depois do commit, em outra transação, o listener chama o caso de uso, que consulta a BrasilAPI. Com a fonte fora, a
-   publicação espera (⏱) e é reenviada.
-5. A empresa volta, o caso de uso a guarda, e a publicação fica concluída (✓).
+1. A entidade levanta o evento ao mudar de estado (a nova instância traz o evento).
+2. O repositório que grava publica, e o registro grava a publicação na `event_publication`, na mesma transação.
+3. Commit. Com rollback, a publicação some junto, e nenhum listener roda.
+4. Depois do commit, em outra transação, o listener (assíncrono, um executor por trabalho) chama o caso de uso, que
+   relê o estado e descarta o evento que deixou de valer.
+5. A publicação: deu certo, **concluída**; fonte fora, **esperando a fonte** (1 min, 5 min, 30 min, 2 h e depois a cada
+   12 h, sem nunca parar) e de novo **pendente**; erro do próprio item, **falhou**, que conta, e na 5ª falha **parada**,
+   até o "Tentar de novo" do Sistema.
 
 
 **Eventos de domínio** (ADR-0045, `history` e `boot/infra/events`). A mecânica que as consultas em segundo plano vão usar (os eventos de verdade chegam nas etapas seguintes da #421). `DomainEvent` é um record com os dados do que aconteceu; a entidade que levanta eventos implementa `Raises` e o repositório que grava os publica pelo `DomainEventPublisher` depois do `save`, sempre dentro da transação (sem transação, recusa). O registro de publicações do núcleo do Spring Modulith grava a publicação na mesma transação (tabela `event_publication`, `SqliteEventPublicationRepository`, porque o módulo JDBC do Modulith recusa SQLite) e entrega o evento depois do commit, num executor de uma thread por trabalho (`EventExecutors`). O `EventRetry` reenvia o que falhou: fonte fora (`SourceUnavailableException`) espera 1 min, 5 min, 30 min, 2 h e depois 12 h, sem nunca parar; erro do item para na 5ª falha. Com o app desligado a espera não corre: na subida ela recomeça. Toda classe do domínio com estado declara `equals` e `hashCode` (o ArchUnit confere).
