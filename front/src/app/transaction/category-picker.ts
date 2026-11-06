@@ -467,7 +467,7 @@ export class CategoryPicker {
       this.active.update((i) => Math.max(0, Math.min(last, Math.min(i, last) + (e.key === 'ArrowDown' ? 1 : -1))));
       this.emitActive();
       setTimeout(() => this.list()?.nativeElement.querySelector<HTMLElement>('[data-active="true"]')?.scrollIntoView({ block: 'nearest' }));
-    } else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !this.query()) {
+    } else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !this.query() && !(e.shiftKey || e.ctrlKey || e.altKey || e.metaKey)) {
       this.walkTree(e, e.key === 'ArrowRight');
     } else if (e.key === 'Escape') {
       e.preventDefault();
