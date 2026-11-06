@@ -1,0 +1,51 @@
+# API do Cofre
+
+As rotas da API, com o que cada uma faz. O contrato formal (tipos, campos, nulidade) é o
+[`contrato/openapi.json`](../contrato/openapi.json), gerado do back pelo `OpenApiContratoTest`
+([ADR-0032](adr/0032-contrato-gerado-do-openapi.md)); os tipos do front saem dele
+(`front/src/app/api/schema.d.ts`). Esta página é o resumo para gente: muda quando uma rota muda.
+
+
+Valores no sinal do livro, como número JSON; toda escrita devolve o `batchId` (para o "Desfazer");
+erros no formato `{code, message}`.
+
+| Método | Rota | O que faz |
+|---|---|---|
+| `GET` `POST` | `/api/accounts` | Contas e categorias (`klass`, `includeArchived`); cria |
+| `PATCH` | `/api/accounts/{id}` | Renomeia, arquiva, restaura |
+| `POST` | `/api/accounts/{id}/move` · `/close` | Reordena · encerra |
+| `GET` | `/api/accounts/{id}/balance` | Saldo numa data (efetivado ou com pendentes) |
+| `GET` `POST` | `/api/accounts/{id}/anchors` | Âncoras, conferência e cobertura · grava uma âncora |
+| `GET` `POST` | `/api/transactions` | Transações de um período ou conta · lança à mão |
+| `GET` `PATCH` | `/api/transactions/{id}` | Uma transação · nome, anotação, extraordinário |
+| `POST` | `/api/transactions/{id}/classify` · `/split` · `/join` · `/separate` | Classificar, dividir, juntar, separar |
+| `GET` | `/api/transactions/{id}/history` | A linha do tempo da transação |
+| `GET` | `/api/transactions/search` | A busca da tela Transações |
+| `GET` | `/api/transactions/{id}/resolution` | Favorecido, nome e regras que valem para ela |
+| `POST` | `/api/transactions/{id}/correction` · `/preview` | A correção da sidebar (escopo só esta, favorecido, regra; "aplicar também" em `adopt`) e a prévia, com as já classificadas à parte |
+| `GET` · `POST` | `/api/review` · `/api/review/{id}` | O mês na revisão (pendentes e revisadas) · classificar na revisão |
+| `POST` | `/api/review/{id}/edit` · `/api/review/{id}/edit/preview` | Mudar uma revisada na própria revisão · o que a mudança faz |
+| `GET` `POST` | `/api/payees` | Favorecidos (com movimento e sugestões de juntar) · cadastra |
+| `PUT` | `/api/payees/{id}` | Apelido e a conta do favorecido (a regra dele) |
+| `POST` | `/api/payees/{id}/merge` · `/separate` | Junta · separa um identificador |
+| `GET` `POST` | `/api/rules` | Regras em ordem, em prosa, com quantas seguem · cria no topo |
+| `PUT` `DELETE` | `/api/rules/{id}` | Edita no lugar · exclui |
+| `PUT` | `/api/rules/order` | Nova ordem |
+| `POST` | `/api/rules/preview` | Prévia de criar, editar ou excluir |
+| `GET` · `POST` | `/api/rules/suggestions` · `/dismiss` | Sugestões de regra · "Não sugerir" |
+| `GET` · `POST` | `/api/join-suggestions` · `/dismiss` | Sugestões de junção · "Não é a mesma coisa" |
+| `GET` `POST` | `/api/connections` | Conexões com o Pluggy · conecta um item |
+| `POST` | `/api/connections/{id}/sync` | Sincronizar agora |
+| `GET` | `/api/entries/{id}/source-records` | Como veio do banco (o JSON de cada versão) |
+| `GET` | `/api/month/{period}` | O Mês |
+| `GET` | `/api/trends` | Tendências |
+| `GET` · `POST` | `/api/recurring` · `/dismiss` `/restore` | Recorrentes · "Não é recorrente" |
+| `GET` | `/api/net-worth` · `/api/accounts/{id}/activity` | Patrimônio · a conta do Início |
+| `GET` | `/api/overview` | O "A fazer" e os meses com a cobertura |
+| `GET` · `POST` | `/api/history` · `/api/history/{id}/undo` | Histórico (Sistema; `limit`, `offset` e `upTo`, devolve `{total, newest, batches}`) · desfazer (409 com os lotes a desfazer antes) |
+| `GET` | `/api/health` | `{status, version, db, memoryMb}` |
+| `GET` | `/api/sistema/acesso` | O endereço do Cofre no Tailscale (`tailnetUrl`, ou `null`), para a seção Abrir no celular do Sistema (`/sistema#celular`) |
+| `GET` | `/api/sistema/atualizacao` | Versão no ar, a nova (`available`) com as notas, como foi a consulta ao GitHub (`check`) e quando (`checkedAt`), e o estado de uma atualização pedida (`state`, `reason`, `last`) |
+| `POST` | `/api/sistema/atualizacao/verificar` | Sem corpo: consulta o GitHub sem esperar o cache de 6 h (no máximo uma vez por minuto) e devolve o mesmo do `GET` |
+| `POST` | `/api/sistema/atualizacao` | `{version}`: atualiza para a versão nova que o app mostrou (202; 409 sem a tarefa, com uma em andamento ou com outra versão) |
+

@@ -30,6 +30,37 @@ flowchart LR
     HIST -.- CLS
 ```
 
+### As funções, uma a uma
+
+- **Sincronização com o Pluggy** (ADR-0018, ADR-0021): na subida, no "Sincronizar agora" e a cada
+  hora com o app ligado. Pendentes e efetivados, revisões e remoções vindas do banco; a classificação
+  feita no pendente sobrevive quando ele é efetivado. O saldo informado vira âncora e confere o saldo
+  calculado; a primeira âncora calcula o saldo de abertura. O início do histórico é configurável. Se o
+  Pluggy ficar mais de 36 h sem atualizar, o "A fazer" e a seção Conexão avisam e levam ao Meu Pluggy.
+- **Livro em partida dobrada** (ADR-0014): cada transação tem o lançamento de fato na conta e a
+  contrapartida (categoria de despesa ou de receita, outra conta sua, saldo inicial), e soma zero. A
+  natureza (gasto, receita, reembolso, transferência, estorno, ajuste) sai das contas. Juntar
+  transações (transferência entre contas suas, estorno) e dividir.
+- **Classificação** (ADR-0017): automático (rendimento e entradas, estorno pareado pela fonte),
+  **regras** (favorecido, nome, descrição, meio, direção, valor, dia, conta, documento → nome,
+  categoria, extraordinário), **favorecidos** (nomes, documento, conta, apelido; a conta dele é uma regra)
+  e a **revisão** do mês, com a lista ao lado do cartão em dois blocos ("A revisar" e "Revisadas", com o como de cada uma, que se muda ali mesmo), com o palpite do Cofre e o motivo (`↵`, alternativas `1` e `2`), o efeito da escolha antes do clique ("Ao escolher"), a busca de categoria e atalhos (`/` buscar, `L` lembrar a
+  categoria, `E` fora da rotina, `T` nome, `R` regra, `S` pular, `Z` desfazer). Prévia do que uma regra muda e sugestões (regra pela correção
+  repetida ou pelo favorecido que pede regra, só com 3 escolhas à mão que concordam; junção).
+- **Telas**: Início (`/inicio`; `/conta` leva a ele: só a conta, com o
+  patrimônio, o saldo efetivado e com pendentes, a conferência, a curva e o livro mês a mês com a
+  cobertura; ADR-0029), Mês (gasto por categoria, entradas, "Sobrou", dia a dia × com extraordinários),
+  Transações, Tendências, Recorrentes, Revisão, a sidebar de correção (com "Como veio do banco" e o
+  histórico da transação), os Cadastros (Categorias e **O que o Cofre aprendeu**, `/aprendido`: cada
+  favorecido com o nome, a conta da regra dele, como aparece no banco e as regras dele; as sem favorecido
+  em "Regras gerais"; a lista inteira, na ordem em que valem, em `/aprendido/regras`; `/favorecidos` e
+  `/regras` levam a ela) e o **Sistema** (`/sistema`, pela engrenagem no pé da barra lateral: Conexão
+  com o banco, Abrir no celular, Versão e Histórico; as rotas antigas `/conexoes`, `/celular`, `/sobre`
+  e `/atividade` levam à seção; ADR-0027).
+- **Histórico** (ADR-0016): toda decisão é um lote com o antes e o depois, e se desfaz (desfazer o
+  desfazer é refazer). O que vem do banco fica registrado, mas não se desfaz.
+- **Esconder valores**: o olho ao lado do logo troca todo valor em reais por "••••".
+
 ---
 
 ## 2. Contextos e pacotes
