@@ -85,8 +85,12 @@ continua clicável e a linha aberta fica marcada; Esc ou × fecha e o foco volta
 transação, o favorecido e as regras gerais em O que o Cofre aprendeu, e o que vier. Não é detalhe, e fica na linha, o
 que só desdobra a própria lista (as transações de uma categoria no Mês e em Tendências) ou edita um campo dela
 (renomear uma categoria). O painel é um componente só, o `app-side-panel` (`shared/ui`): posição, largura
-(`--panel-width`), sombra, a animação de entrada e saída, o cabeçalho e o recuo do conteúdo, que encolhe e volta com
-transição no mesmo ritmo do painel. Com `modal` ele vira diálogo (o painel da atualização). Com um diálogo modal
+(`--panel-width`), sombra, a animação de entrada e saída, o cabeçalho e o recuo do conteúdo, no mesmo ritmo do painel. O
+recuo (#458) não anima a largura: a página assume o layout final de uma vez (a linha de filtros que passa a duas linhas
+é calculada uma vez) e as View Transitions do navegador deslizam cada bloco e cada filho de linha da posição antiga
+para a nova (`shared/panel-transition.ts`), com o painel na frente; sem a API, com pouco movimento pedido ou abaixo de
+1100 px, a mudança é aplicada seca, e o `padding-right` com transição fica só como o recuo de quem não chama a
+transição. Com `modal` ele vira diálogo (o painel da atualização). Com um diálogo modal
 aberto (`aria-modal`), a página de baixo não rola (#393). O diálogo no meio da tela (a regra, a categoria nova) também é
 um componente só, o `app-dialog` (#394): véu, caixa, cabeçalho com × (no celular, "‹" e tela cheia), corpo que rola,
 botões no pé, a camada acima do painel, o foco ao abrir e o Tab preso dentro.

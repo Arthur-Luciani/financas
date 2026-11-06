@@ -166,6 +166,28 @@ html[data-painel-vt]::view-transition-old(root) {
   display: none;
 }
 
+/*
+ * O painel tem nome próprio: elementos com nome são pintados acima do resto da página, e sem isso os cartões
+ * passariam por cima dele. Ele não anima pela transição (a entrada e a saída são do próprio painel,
+ * `anim-slide-in` e `anim-slide-out`): o grupo só acompanha o elemento e fica na frente.
+ */
+html[data-painel-vt] app-side-panel:not(.modal) {
+  view-transition-name: vt-painel;
+}
+
+html[data-painel-vt]::view-transition-group(vt-painel) {
+  animation: none;
+  z-index: 10;
+}
+
+html[data-painel-vt]::view-transition-old(vt-painel) {
+  display: none;
+}
+
+html[data-painel-vt]::view-transition-new(vt-painel) {
+  animation: none;
+}
+
 html[data-painel-vt]::view-transition-group(*),
 html[data-painel-vt]::view-transition-old(*),
 html[data-painel-vt]::view-transition-new(*) {
@@ -216,7 +238,7 @@ html[data-painel-vt='fecha']::view-transition-new(*) {
 
 @keyframes vt-fica-e-sai {
   0%,
-  65% {
+  90% {
     opacity: 1;
   }
   100% {
@@ -226,7 +248,7 @@ html[data-painel-vt='fecha']::view-transition-new(*) {
 
 @keyframes vt-espera-e-entra {
   0%,
-  65% {
+  90% {
     opacity: 0;
   }
   100% {
@@ -238,7 +260,7 @@ html[data-painel-vt='fecha']::view-transition-new(*) {
   0% {
     opacity: 1;
   }
-  35%,
+  10%,
   100% {
     opacity: 0;
   }

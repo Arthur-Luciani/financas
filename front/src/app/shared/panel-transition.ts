@@ -81,7 +81,8 @@ function nameMovers(content: HTMLElement): HTMLElement[] {
       if (named.length >= MAX_NAMES) {
         return;
       }
-      if (!visible(child)) {
+      // o painel tem o nome fixo dele (`styles/motion.css`): sem ele os cartões passariam por cima
+      if (!visible(child) || child.matches('app-side-panel')) {
         continue;
       }
       mark(child);
