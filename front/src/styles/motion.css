@@ -151,6 +151,50 @@
   animation-timing-function: var(--ease);
 }
 
+/*
+ * O conteúdo recuando com o painel lateral (View Transitions, #458): só os elementos nomeados (data-vt) se
+ * movem, da posição antiga para a nova, no ritmo do painel (entra em --dur-slow, sai em --dur). Os nomes só
+ * existem durante a transição, porque um nome prende o elemento numa camada própria. A página inteira não
+ * cruza: o resto já está no lugar final.
+ */
+html[data-painel-vt] [data-vt='mes'] {
+  view-transition-name: vt-mes;
+}
+html[data-painel-vt] [data-vt='busca'] {
+  view-transition-name: vt-busca;
+}
+html[data-painel-vt] [data-vt='categoria'] {
+  view-transition-name: vt-categoria;
+}
+html[data-painel-vt] [data-vt='filtros'] {
+  view-transition-name: vt-filtros;
+}
+html[data-painel-vt] [data-vt='contagem'] {
+  view-transition-name: vt-contagem;
+}
+html[data-painel-vt] [data-vt='lista'] {
+  view-transition-name: vt-lista;
+}
+
+html[data-painel-vt]::view-transition-old(root),
+html[data-painel-vt]::view-transition-new(root) {
+  animation: none;
+}
+
+html[data-painel-vt]::view-transition-old(root) {
+  display: none;
+}
+
+html[data-painel-vt='abre']::view-transition-group(*) {
+  animation-duration: var(--dur-slow);
+  animation-timing-function: var(--ease);
+}
+
+html[data-painel-vt='fecha']::view-transition-group(*) {
+  animation-duration: var(--dur);
+  animation-timing-function: var(--ease);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,

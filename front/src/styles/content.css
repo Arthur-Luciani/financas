@@ -203,6 +203,14 @@ button.list-row:hover,
   }
 }
 
+/*
+ * Com a View Transition do painel (`shared/panel-transition.ts`, #458) o conteúdo já nasce no layout final e
+ * quem anima é o navegador; a transição de padding sairia do caminho (a quebra dos filtros pularia no meio).
+ */
+html[data-painel-vt] .content {
+  transition: none;
+}
+
 /* na demonstração, o painel lateral começa abaixo da faixa, que fica sempre à vista (ADR-0024) */
 body:has(.demo-banner) app-side-panel {
   top: var(--demo-banner-height);

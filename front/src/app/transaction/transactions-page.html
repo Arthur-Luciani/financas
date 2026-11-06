@@ -1,13 +1,19 @@
 <div class="page">
   <app-page-header title="Transações">
     @if (payeeId() === null) {
-    <app-month-switcher pageActions base="/transacoes" [current]="month()" />
+    <app-month-switcher data-vt="mes" pageActions base="/transacoes" [current]="month()" />
     }
   </app-page-header>
 
   <div class="search">
-    <app-search-field class="query" placeholder="Buscar nome, descrição, anotação ou valor" [(value)]="query" />
-    <select class="select category-filter" aria-label="Filtrar por categoria" [value]="categoryFilter()" (change)="onCategory($event)">
+    <app-search-field class="query" data-vt="busca" placeholder="Buscar nome, descrição, anotação ou valor" [(value)]="query" />
+    <select
+      class="select category-filter"
+      data-vt="categoria"
+      aria-label="Filtrar por categoria"
+      [value]="categoryFilter()"
+      (change)="onCategory($event)"
+    >
       <option value="">Todas as categorias</option>
       <optgroup label="Despesas">
         @for (n of accounts.options().expenses; track n.account.id) {
@@ -40,13 +46,15 @@
   </app-no-bank-data>
   } @else {
   <div class="bar">
-    <app-chips [options]="filters" [(value)]="filter" />
+    <app-chips data-vt="filtros" [options]="filters" [(value)]="filter" />
     @if (!noCoverage() && !loading()) {
-    <div class="muted">{{ found().length }} {{ found().length === 1 ? 'transação' : 'transações' }} · gastos {{ brl(spent()) }}</div>
+    <div class="muted" data-vt="contagem">
+      {{ found().length }} {{ found().length === 1 ? 'transação' : 'transações' }} · gastos {{ brl(spent()) }}
+    </div>
     }
   </div>
 
-  <div class="card list">
+  <div class="card list" data-vt="lista">
     @if (loading()) {
     <app-skeleton [rows]="8" />
     } @else if (noCoverage()) {
