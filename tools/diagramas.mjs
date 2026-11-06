@@ -2,6 +2,8 @@
 // Os diagramas desenhados das docs (#454): cada modelo em tools/diagramas/<nome>.svg vira
 // .github/readme/<nome>-claro.svg e <nome>-escuro.svg, trocando os marcadores %cor% pelas paletas abaixo.
 // Um desenho só, duas versões: no Markdown, o <picture> escolhe pelo tema de quem vê.
+// O diagrama com texto que muda de língua tem um <nome>.textos.json ao lado ({ "pt-BR": {...}, "en": {...} }):
+// cada {{chave}} do modelo vira o texto da língua, e saem <nome>-<língua>-claro.svg e <nome>-<língua>-escuro.svg.
 //
 //   node tools/diagramas.mjs            # gera os SVGs
 //   node tools/diagramas.mjs --checar   # falha se algum SVG gerado não bate com o modelo
@@ -40,23 +42,55 @@ export function preencher(modelo, valores) {
   });
 }
 
+const XML = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
+
+/** Troca cada {{chave}} pelo texto, escapado para XML; chave sem texto é erro (frase esquecida numa das línguas). */
+export function traduzir(modelo, textos) {
+  return modelo.replace(/\{\{([a-zA-Z0-9_]+)\}\}/g, (_, chave) => {
+    if (!(chave in textos)) throw new Error(`texto {{${chave}}} sem valor`);
+    return String(textos[chave]).replace(/[&<>"]/g, (c) => XML[c]);
+  });
+}
+
+/** As línguas do <nome>.textos.json: todas com as mesmas chaves. Sem o arquivo, uma versão só, sem língua. */
+function linguas(modelos, nome) {
+  const caminho = join(modelos, nome.replace(/\.svg$/, '.textos.json'));
+  if (!existsSync(caminho)) return { '': {} };
+  const textos = JSON.parse(readFileSync(caminho, 'utf8'));
+  const [primeira, ...outras] = Object.keys(textos);
+  const chaves = Object.keys(textos[primeira]).sort().join();
+  for (const lingua of outras) {
+    if (Object.keys(textos[lingua]).sort().join() !== chaves) throw new Error(`${caminho}: "${lingua}" e "${primeira}" têm chaves diferentes`);
+  }
+  return textos;
+}
+
 /** Os arquivos que os modelos geram: { caminho: conteúdo }. */
 export function gerar({ modelos = PASTA_MODELOS, saida = PASTA_SAIDA } = {}) {
   const arquivos = {};
   for (const nome of readdirSync(modelos).filter((n) => n.endsWith('.svg')).sort()) {
     const modelo = readFileSync(join(modelos, nome), 'utf8');
-    for (const [tema, cores] of Object.entries(PALETAS)) {
-      arquivos[join(saida, nome.replace(/\.svg$/, `-${tema}.svg`))] = preencher(modelo, { ...cores, tema });
+    for (const [lingua, textos] of Object.entries(linguas(modelos, nome))) {
+      const traduzido = lingua ? traduzir(modelo, { ...textos, lingua }) : modelo;
+      for (const [tema, cores] of Object.entries(PALETAS)) {
+        const sufixo = lingua ? `-${lingua}-${tema}` : `-${tema}`;
+        arquivos[join(saida, nome.replace(/\.svg$/, `${sufixo}.svg`))] = preencher(traduzido, { ...cores, tema });
+      }
     }
   }
   return arquivos;
 }
 
-/** Os SVGs gerados que faltam ou não batem com o modelo. */
-export function desatualizados(opcoes) {
-  return Object.entries(gerar(opcoes))
+/** Os SVGs gerados que faltam ou não batem com o modelo, e os SVGs da saída que nenhum modelo gera mais (sobras). */
+export function desatualizados({ modelos = PASTA_MODELOS, saida = PASTA_SAIDA } = {}) {
+  const arquivos = gerar({ modelos, saida });
+  const fora = Object.entries(arquivos)
     .filter(([caminho, conteudo]) => !existsSync(caminho) || readFileSync(caminho, 'utf8') !== conteudo)
     .map(([caminho]) => caminho);
+  const sobras = existsSync(saida)
+    ? readdirSync(saida).filter((n) => n.endsWith('.svg')).map((n) => join(saida, n)).filter((c) => !(c in arquivos))
+    : [];
+  return [...fora, ...sobras.map((c) => `${c} (sobra: apague)`)];
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

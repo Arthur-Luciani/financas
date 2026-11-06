@@ -130,13 +130,16 @@ roteiro da animação num comentário no topo. `node tools/diagramas.mjs` gera a
 `tools/diagramas.test.mjs` reprova o CI quando os dois não batem.
 
 Texto dentro do desenho é o mínimo (ícones, valores e nomes de pacote), para o mesmo SVG servir ao
-`README.md` e ao `README.pt-BR.md`; a explicação fica no Markdown ao lado.
+`README.md` e ao `README.pt-BR.md`; a explicação fica no Markdown ao lado. O diagrama que precisa de texto para se
+explicar (o Piloto) tem os textos num `<nome>.textos.json` ao lado do modelo, com as chaves `{{chave}}` em `pt-BR` e
+`en`: saem `<nome>-pt-BR-claro.svg`, `<nome>-en-claro.svg` e os escuros. As duas línguas têm as mesmas chaves (o
+gerador recusa), e o `--checar` também acusa SVG que nenhum modelo gera mais.
 
 | Diagrama | Onde | Desenha |
 |---|---|---|
 | `vida-de-uma-transacao` | os dois READMEs | ADR-0014, ADR-0016, ADR-0017 |
 | `o-cofre-e-o-mundo` | os dois READMEs, `operacao.md` | ADR-0025 e as fontes de fora |
-| `o-piloto` | os dois READMEs, `plan/fluxo-autonomo.md` | ADR-0037 |
+| `o-piloto` (pt-BR e en) | os dois READMEs, `plan/fluxo-autonomo.md` | ADR-0037 |
 | `eventos-de-dominio` | `dominio.md` (em português) | ADR-0045 |
 | `da-release-ao-pc` | `operacao.md` (em português) | ADR-0025, item 8 |
 

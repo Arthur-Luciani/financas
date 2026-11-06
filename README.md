@@ -106,15 +106,12 @@ written process. The docs are the contract the agents work against, so they are 
 checked by a script.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/o-piloto-escuro.svg">
-  <img src=".github/readme/o-piloto-claro.svg" width="960" alt="An issue prepared with one contract per stage; piloto.yml starts an agent session per stage; each session opens a pull request that CI and conferir-contrato must approve before it is squash-merged into entrega/N and ticked; a stop condition makes the session ask the person and wait; with every stage ticked, a final pull request goes to main and the person merges it.">
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/o-piloto-en-escuro.svg">
+  <img src=".github/readme/o-piloto-en-claro.svg" width="960" alt="An issue prepared with one contract per stage; piloto.yml starts an agent session per stage; each session opens a pull request that CI and conferir-contrato must approve before it is squash-merged into entrega/N and ticked; a stop condition makes the session ask the person and wait; with every stage ticked, a final pull request goes to main and the person merges it.">
 </picture>
 
-Large work runs on its own (the *Piloto*): you prepare an issue with a contract per stage; `piloto.yml` starts a
-fresh agent session for each stage; the session opens a PR, and only when CI and `conferir-contrato` approve it
-is it squash-merged into the delivery branch and ticked. When a stage hits one of its "stop if" conditions, the
-session asks you on the issue and waits. With every stage ticked, a final PR goes to `main`, and that merge is
-always yours.
+The stages marked `Revisar: sim` (review: yes) wait for your merge instead of the automatic one. How it works,
+stage by stage: [`docs/plan/fluxo-autonomo.md`](docs/plan/fluxo-autonomo.md) and [`docs/adr/0037-fluxo-autonomo.md`](docs/adr/0037-fluxo-autonomo.md).
 
 - **Every piece of work starts as an issue** with one type label, and every PR needs green CI (build and
   tests, the docs check, end-to-end journeys). Releases come out of release-please, and the app updates

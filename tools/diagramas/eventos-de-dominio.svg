@@ -14,14 +14,15 @@ Loop de 14 s, uma duração só. Linha do tempo (segundos):
 4,3 a 7,6  depois do commit, em outra transação: o listener (@Async) chama o caso de uso, que chama a BrasilAPI
 7,6 a 8,4  a BrasilAPI está fora: fonte fora não para a publicação
 8,4 a 10,4 espera crescente (1 min, 5 min, 30 min, 2 h e depois a cada 12 h) e reenvio ao listener
-10,4 a 12,2 o caso de uso relê o estado e consulta de novo; a BrasilAPI responde
-12,2 a 12,8 a publicação fica concluída
+10,4 a 11,8 o caso de uso relê o estado e consulta de novo
+11,8 a 12,6 a BrasilAPI responde: a empresa volta ao caso de uso, que a guarda
+12,6 a 13,0 a publicação fica concluída
 12,8 a 14  quadro final parado e o loop recomeça
 Com prefers-reduced-motion, nada anima: fica o quadro final (a publicação concluída).
 -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400" width="960" height="400" role="img" aria-labelledby="t d">
 <title id="t">Eventos de domínio no Cofre</title>
-<desc id="d">O evento nasce na entidade, o repositório grava e publica, e a publicação é gravada na tabela event_publication na mesma transação. Com rollback, a publicação some e ninguém é acordado. Depois do commit, em outra transação, o listener assíncrono chama o caso de uso, que chama a BrasilAPI. Se a fonte está fora, a publicação espera (1 min, 5 min, 30 min, 2 h e depois a cada 12 h) e é reenviada; quando a fonte responde, a publicação fica concluída.</desc>
+<desc id="d">O evento nasce na entidade, o repositório grava e publica, e a publicação é gravada na tabela event_publication na mesma transação. Com rollback, a publicação some e ninguém é acordado. Depois do commit, em outra transação, o listener assíncrono chama o caso de uso, que chama a BrasilAPI. Se a fonte está fora, a publicação espera (1 min, 5 min, 30 min, 2 h e depois a cada 12 h) e é reenviada; quando a fonte responde, a empresa volta ao caso de uso, que a guarda, e a publicação fica concluída.</desc>
 <style>
 :root { --bg:%bg%; --surface:%surface%; --sunk:%sunk%; --ink:%ink%; --soft:%soft%; --muted:%muted%; --line:%line%;
   --line-strong:%line_strong%; --accent:%accent%; --accent-soft:%accent_soft%; --brass:%brass%; --ok:%ok%; --ok-soft:%ok_soft%;
@@ -38,6 +39,7 @@ text { font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans
 .mv, .pend, .fail { opacity: 0; }
 
 .anim .evt   { animation: evt 14s linear infinite; }
+.anim .resp  { animation: resp 14s linear infinite; }
 .anim .row   { animation: row 14s linear infinite; }
 .anim .pend  { animation: pend 14s linear infinite; }
 .anim .done  { animation: done 14s linear infinite; }
@@ -71,23 +73,29 @@ text { font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans
   69%     { opacity: 0; transform: translate(748px,280px); }
   73.5%   { opacity: 0; transform: translate(692px,280px); }
   74%     { opacity: 1; transform: translate(692px,280px); }
-  77%     { opacity: 1; transform: translate(650px,280px); }
-  80%     { opacity: 1; transform: translate(650px,140px); }
-  84%     { opacity: 1; transform: translate(790px,140px); }
-  87%     { opacity: 1; transform: translate(872px,140px); }
-  88%,100% { opacity: 0; transform: translate(872px,140px); }
+  76%     { opacity: 1; transform: translate(650px,280px); }
+  78%     { opacity: 1; transform: translate(650px,140px); }
+  81%     { opacity: 1; transform: translate(790px,140px); }
+  84%     { opacity: 1; transform: translate(872px,140px); }
+  84.5%,100% { opacity: 0; transform: translate(872px,140px); }
+}
+@keyframes resp {
+  0%,85%  { opacity: 0; transform: translate(872px,140px); }
+  85.5%   { opacity: 1; transform: translate(872px,140px); }
+  90%     { opacity: 1; transform: translate(790px,140px); }
+  90.5%,100% { opacity: 0; transform: translate(790px,140px); }
 }
 @keyframes row  { 0%,24% { opacity: 0; } 26%,96% { opacity: 1; } 99%,100% { opacity: 0; } }
-@keyframes pend { 0%,24% { opacity: 0; } 26%,88% { opacity: 1; } 89%,100% { opacity: 0; } }
-@keyframes done { 0%,88% { opacity: 0; } 90%,96% { opacity: 1; } 99%,100% { opacity: 0; } }
+@keyframes pend { 0%,24% { opacity: 0; } 26%,91% { opacity: 1; } 92%,100% { opacity: 0; } }
+@keyframes done { 0%,91% { opacity: 0; } 93%,96% { opacity: 1; } 99%,100% { opacity: 0; } }
 @keyframes fail { 0%,54% { opacity: 0; } 55%,60% { opacity: 1; } 62%,100% { opacity: 0; } }
-@keyframes okb  { 0%,87% { opacity: 0; } 89%,96% { opacity: 1; } 99%,100% { opacity: 0; } }
+@keyframes okb  { 0%,83% { opacity: 0; } 85%,96% { opacity: 1; } 99%,100% { opacity: 0; } }
 @keyframes gEnt  { 0% { opacity: 0; } 2%,9% { opacity: 1; } 11%,100% { opacity: 0; } }
 @keyframes gRepo { 0%,16% { opacity: 0; } 17%,20% { opacity: 1; } 22%,100% { opacity: 0; } }
 @keyframes gTab  { 0%,24% { opacity: 0; } 25%,30% { opacity: 1; } 32%,100% { opacity: 0; } }
 @keyframes gCommit { 0%,26% { opacity: 0; } 27%,31% { opacity: 1; } 33%,100% { opacity: 0; } }
-@keyframes gLis  { 0%,39% { opacity: 0; } 40%,43% { opacity: 1; } 45%,79% { opacity: 0; } 80%,82% { opacity: 1; } 84%,100% { opacity: 0; } }
-@keyframes gUc   { 0%,46% { opacity: 0; } 47%,50% { opacity: 1; } 52%,83% { opacity: 0; } 84%,86% { opacity: 1; } 88%,100% { opacity: 0; } }
+@keyframes gLis  { 0%,39% { opacity: 0; } 40%,43% { opacity: 1; } 45%,77% { opacity: 0; } 78%,80% { opacity: 1; } 82%,100% { opacity: 0; } }
+@keyframes gUc   { 0%,46% { opacity: 0; } 47%,50% { opacity: 1; } 52%,80% { opacity: 0; } 81%,82% { opacity: 1; } 84%,89% { opacity: 0; } 90%,93% { opacity: 1; } 95%,100% { opacity: 0; } }
 @keyframes gClock { 0%,67% { opacity: 0; } 68%,74% { opacity: 1; } 76%,100% { opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
@@ -107,7 +115,7 @@ text { font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans
   <text x="566" y="64" class="small">depois do commit, em outra transação</text>
 
   <!-- trilhos -->
-  <path class="rail" d="M170,140 H215 M325,140 H355 M505,140 H595 M705,140 H735 M845,140 H875"/>
+  <path class="rail" d="M170,140 H215 M325,140 H355 M505,140 H595 M705,140 H725 M855,140 H875"/>
   <path class="rail" d="M905,170 V280 H746 M694,280 H650 V172"/>
 
   <!-- commit -->
@@ -166,10 +174,10 @@ text { font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans
 
   <!-- o caso de uso -->
   <g transform="translate(790,140)">
-    <rect x="-55" y="-32" width="110" height="64" rx="10" class="box"/>
-    <rect class="glow gUc" x="-55" y="-32" width="110" height="64" rx="10"/>
+    <rect x="-65" y="-32" width="130" height="64" rx="10" class="box"/>
+    <rect class="glow gUc" x="-65" y="-32" width="130" height="64" rx="10"/>
     <text y="-4" text-anchor="middle" style="font-size:13px">caso de uso</text>
-    <text y="16" text-anchor="middle" class="small">relê o estado</text>
+    <text y="16" text-anchor="middle" class="small">guarda a empresa</text>
   </g>
 
   <!-- BrasilAPI -->
@@ -193,6 +201,7 @@ text { font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans
   </g>
 
   <!-- o evento que viaja -->
+  <g class="mv resp"><rect x="-13" y="-11" width="26" height="22" rx="5" fill="var(--surface)" stroke="var(--ok)" stroke-width="1.4"/><path d="M-6,6 V-4 L0,-7 L6,-4 V6 M-3,-1 H-1 M1,-1 H3 M-3,3 H-1 M1,3 H3" fill="none" stroke="var(--ok)" stroke-width="1.2" stroke-linecap="round"/></g>
   <g class="mv evt"><circle r="13" fill="var(--surface)" stroke="var(--brass)" stroke-width="1.6"/><use href="#raio"/></g>
 </g>
 </svg>

@@ -386,10 +386,10 @@ sequenceDiagram
     L->>C: fim do lote: classificar a pendente
     C->>L: regra ou favorecido → Mercado (RULE), ou fica pendente
     U->>C: revisão: Mercado, Sempre para o favorecido
-    C->>L: contrapartida em Mercado (RULE) + regra do favorecido; as pendentes dele vão junto
+    C->>L: contrapartida em Mercado (RULE) + regra do favorecido, e as pendentes dele vão junto
     C->>C: marca de revisão nela e nas que saíram junto (vão para "Revisadas")
     U->>C: depois: a regra muda de conta
-    C->>L: só as pendentes mudam; a de Mercado fica (salvo "aplicar também")
+    C->>L: só as pendentes mudam, e a de Mercado fica (salvo "aplicar também")
     C->>H: lote REVIEW (antes/depois)
     U->>H: Desfazer
     H->>L: volta à fotografia de antes (lote UNDO)

@@ -135,6 +135,26 @@ export function verificarConflitos(raiz) {
   return achados;
 }
 
+/**
+ * Mensagem de `sequenceDiagram` do Mermaid com `;`: o Mermaid lê o `;` como fim de comando, e o GitHub mostra
+ * "Unable to render" no lugar do diagrama inteiro. Troque por vírgula (ou `#59;`).
+ */
+export function verificarMermaid(raiz) {
+  const achados = [];
+  for (const arquivo of arquivosMd(raiz)) {
+    let bloco = null;
+    lerTexto(join(raiz, arquivo)).split('\n').forEach((linha, i) => {
+      if (bloco === null && /^\s*```mermaid\s*$/.test(linha)) bloco = '';
+      else if (bloco !== null && /^\s*```/.test(linha)) bloco = null;
+      else if (bloco === '') bloco = linha.trim();
+      if (bloco?.startsWith('sequenceDiagram') && /-[->x)]+[+-]?\s*[^:]+:.*;/.test(linha)) {
+        achados.push(achado('mermaid', arquivo, i + 1, 'mensagem de sequenceDiagram com ";": o Mermaid corta a linha ali e o diagrama não renderiza; troque por vírgula'));
+      }
+    });
+  }
+  return achados;
+}
+
 export function verificarLinks(raiz) {
   const achados = [];
   const cacheAncoras = new Map();
@@ -592,6 +612,7 @@ export function verificarRepositorio(raiz) {
   return [
     ...verificarRaizDocs(raiz),
     ...verificarConflitos(raiz),
+    ...verificarMermaid(raiz),
     ...verificarAdrs(raiz),
     ...verificarLinks(raiz),
     ...verificarHeuristicas(raiz),

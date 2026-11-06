@@ -177,7 +177,7 @@ cd ../front; npm run api:gerar                     # gera src/app/api/schema.d.t
 npm test                                           # testes do front (Vitest)
 npm run lint; npm run format:check                 # ESLint e Prettier do front (o mvn install também roda); npm run format reformata
 cd ..; Invoke-Pester deploy/tests                  # motor (PowerShell 5.1; como administrador, com os de ACL)
-node tools/verificar.mjs                           # docs e processo (ADR-0026): ADRs, links, conflitos
+node tools/verificar.mjs                           # docs e processo (ADR-0026): ADRs, links, conflitos, Mermaid
 node --test tools/*.test.mjs                       # testes do verificador, do comprovar-pr e dos helpers das jornadas
 node tools/comprovar-pr.mjs checar                 # prints/GIF da demo no PR (npm ci --prefix tools antes)
 node tools/diagramas.mjs                           # gera os SVGs claro e escuro dos diagramas do README (tools/diagramas/ → .github/readme/)

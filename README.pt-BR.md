@@ -104,14 +104,12 @@ um processo escrito e rígido. As docs são o contrato com que os agentes trabal
 em dia e conferidas por um script.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/o-piloto-escuro.svg">
-  <img src=".github/readme/o-piloto-claro.svg" width="960" alt="Uma issue preparada com um contrato por etapa; o piloto.yml dispara uma sessão do agente por etapa; cada sessão abre um PR que o CI e o conferir-contrato precisam aprovar antes do squash na entrega/N e do [x]; uma condição de parada faz a sessão perguntar à pessoa e esperar; com tudo marcado, o PR final vai para a main e o merge é da pessoa.">
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/o-piloto-pt-BR-escuro.svg">
+  <img src=".github/readme/o-piloto-pt-BR-claro.svg" width="960" alt="Uma issue preparada com um contrato por etapa; o piloto.yml dispara uma sessão do agente por etapa; cada sessão abre um PR que o CI e o conferir-contrato precisam aprovar antes do squash na entrega/N e do [x]; uma condição de parada faz a sessão perguntar à pessoa e esperar; com tudo marcado, o PR final vai para a main e o merge é da pessoa.">
 </picture>
 
-Trabalho grande anda sozinho (o *Piloto*): você prepara a issue com um contrato por etapa; o `piloto.yml` dispara
-uma sessão nova do agente para cada etapa; a sessão abre o PR, e só com o CI e o `conferir-contrato` aprovando ele
-entra por squash na branch de entrega e a etapa ganha o `[x]`. Quando a etapa bate num "Parar se", a sessão
-pergunta na issue e espera. Com tudo marcado, o PR final vai para a `main`, e esse merge é sempre seu.
+A etapa marcada com `Revisar: sim` espera o seu merge em vez do automático. Como funciona, etapa por etapa:
+[`docs/plan/fluxo-autonomo.md`](docs/plan/fluxo-autonomo.md) e [`docs/adr/0037-fluxo-autonomo.md`](docs/adr/0037-fluxo-autonomo.md).
 
 - **Todo trabalho começa numa issue** com um rótulo de tipo, e todo PR precisa do CI verde (build e
   testes, o verificador das docs, as jornadas ponta a ponta). As releases saem do release-please, e o app se
