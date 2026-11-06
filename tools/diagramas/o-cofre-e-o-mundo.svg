@@ -6,15 +6,15 @@ Gerado por tools/diagramas.mjs a partir de tools/diagramas/o-cofre-e-o-mundo.svg
 Texto mínimo de propósito (#454): ícones e nomes próprios; a explicação fica no Markdown.
 
 O PC (moldura) guarda o serviço, o SQLite e o Ollama: o que está dentro não sai dele.
-Loop de 24 s, uma duração só (um serviço de cada vez, devagar). Linha do tempo (segundos):
-0,2 a 3,6  o Pluggy entrega contas e lançamentos (a cada hora e no "Sincronizar agora"); o serviço grava no SQLite (3,6 a 4,8)
-5,2 a 7  só o CNPJ do favorecido sai para a BrasilAPI
-7,2 a 8,8  a empresa volta (nome, nome fantasia, CNAE), e o Cofre guarda
-8,8 a 9,8  a busca sai para o Gmail: o valor e as datas de um gasto, na conta da própria pessoa
-9,8 a 11,2  o Gmail devolve o email do pedido (só leitura, IMAP)
-11,6 a 14,4  o texto vai ao Ollama e volta, sem sair do PC
-14,8 a 17,6  as GitHub Releases dizem que há versão nova (e entregam o instalador quando a pessoa pede)
-18 a 23,2 o celular abre o Cofre pelo Tailscale (ida e volta)
+Loop de 16 s, uma duração só (um serviço de cada vez). Linha do tempo (segundos):
+0,1 a 2,4  o Pluggy entrega contas e lançamentos (a cada hora e no "Sincronizar agora"); o serviço grava no SQLite (2,4 a 3,2)
+3,5 a 4,7  só o CNPJ do favorecido sai para a BrasilAPI
+4,8 a 5,9  a empresa volta (nome, nome fantasia, CNAE), e o Cofre guarda
+5,9 a 6,5  a busca sai para o Gmail: o valor e as datas de um gasto, na conta da própria pessoa
+6,5 a 7,5  o Gmail devolve o email do pedido (só leitura, IMAP)
+7,7 a 9,6  o texto vai ao Ollama e volta, sem sair do PC
+9,9 a 11,7  as GitHub Releases dizem que há versão nova (e entregam o instalador quando a pessoa pede)
+12 a 15,5 o celular abre o Cofre pelo Tailscale (ida e volta)
 Com prefers-reduced-motion, nada anima: fica o desenho parado, sem os pontos.
 -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 410" width="960" height="410" role="img" aria-labelledby="t d">
@@ -34,23 +34,23 @@ text { font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans
 /* estado padrão = desenho parado (é o que fica com movimento reduzido) */
 .dot { opacity: 0; }
 
-.anim .dPluggy { animation: dPluggy 24s linear infinite; }
-.anim .dDb     { animation: dDb 24s linear infinite; }
-.anim .dCnpj   { animation: dCnpj 24s linear infinite; }
-.anim .dCo     { animation: dCo 24s linear infinite; }
-.anim .dMail   { animation: dMail 24s linear infinite; }
-.anim .dAsk    { animation: dAsk 24s linear infinite; }
-.anim .dOllama { animation: dOllama 24s linear infinite; }
-.anim .dGh     { animation: dGh 24s linear infinite; }
-.anim .dPhone  { animation: dPhone 24s linear infinite; }
-.anim .dBack   { animation: dBack 24s linear infinite; }
-.anim .gPluggy { animation: gPluggy 24s linear infinite; }
-.anim .gCnpj   { animation: gCnpj 24s linear infinite; }
-.anim .gMail   { animation: gMail 24s linear infinite; }
-.anim .gOllama { animation: gOllama 24s linear infinite; }
-.anim .gGh     { animation: gGh 24s linear infinite; }
-.anim .gPhone  { animation: gPhone 24s linear infinite; }
-.anim .gSvc    { animation: gSvc 24s linear infinite; }
+.anim .dPluggy { animation: dPluggy 16s linear infinite; }
+.anim .dDb     { animation: dDb 16s linear infinite; }
+.anim .dCnpj   { animation: dCnpj 16s linear infinite; }
+.anim .dCo     { animation: dCo 16s linear infinite; }
+.anim .dMail   { animation: dMail 16s linear infinite; }
+.anim .dAsk    { animation: dAsk 16s linear infinite; }
+.anim .dOllama { animation: dOllama 16s linear infinite; }
+.anim .dGh     { animation: dGh 16s linear infinite; }
+.anim .dPhone  { animation: dPhone 16s linear infinite; }
+.anim .dBack   { animation: dBack 16s linear infinite; }
+.anim .gPluggy { animation: gPluggy 16s linear infinite; }
+.anim .gCnpj   { animation: gCnpj 16s linear infinite; }
+.anim .gMail   { animation: gMail 16s linear infinite; }
+.anim .gOllama { animation: gOllama 16s linear infinite; }
+.anim .gGh     { animation: gGh 16s linear infinite; }
+.anim .gPhone  { animation: gPhone 16s linear infinite; }
+.anim .gSvc    { animation: gSvc 16s linear infinite; }
 
 @keyframes dPluggy { 0% { opacity: 0; transform: translate(140px,100px); } 2% { opacity: 1; transform: translate(140px,100px); }
   14% { opacity: 1; transform: translate(392px,100px); } 15%,100% { opacity: 0; transform: translate(392px,100px); } }
