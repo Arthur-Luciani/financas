@@ -152,26 +152,11 @@
 }
 
 /*
- * O conteúdo recuando com o painel lateral (View Transitions, #458): só os elementos nomeados (data-vt) se
- * movem, da posição antiga para a nova, no ritmo do painel (entra em --dur-slow, sai em --dur). Os nomes só
- * existem durante a transição, porque um nome prende o elemento numa camada própria. A página inteira não
- * cruza: o resto já está no lugar final.
+ * O conteúdo recuando com o painel lateral (View Transitions, #458, `shared/panel-transition.ts`): o conteúdo já
+ * está no layout final e cada bloco e cada filho de linha vai da posição antiga para a nova, no ritmo do painel
+ * (entra em --dur-slow, sai em --dur). Os nomes só existem durante a transição. A página inteira não cruza: o
+ * que não tem nome já está no lugar final.
  */
-/* cada campo e cada botão de filtro tem o seu nome (match-element): o que quebra de linha desliza sozinho */
-html[data-painel-vt] [data-vt]:not([data-vt='filtros']),
-html[data-painel-vt] [data-vt='filtros'] button {
-  view-transition-name: match-element;
-}
-
-/* o conteúdo do elemento não é esticado: o que cresce ou encolhe corta na borda, em vez de escalar o texto */
-html[data-painel-vt]::view-transition-old(*),
-html[data-painel-vt]::view-transition-new(*) {
-  width: 100%;
-  height: 100%;
-  object-fit: none;
-  object-position: left top;
-}
-
 html[data-painel-vt]::view-transition-old(root),
 html[data-painel-vt]::view-transition-new(root) {
   animation: none;
@@ -181,14 +166,82 @@ html[data-painel-vt]::view-transition-old(root) {
   display: none;
 }
 
-html[data-painel-vt='abre']::view-transition-group(*) {
-  animation-duration: var(--dur-slow);
+html[data-painel-vt]::view-transition-group(*),
+html[data-painel-vt]::view-transition-old(*),
+html[data-painel-vt]::view-transition-new(*) {
   animation-timing-function: var(--ease);
 }
 
-html[data-painel-vt='fecha']::view-transition-group(*) {
+html[data-painel-vt='abre']::view-transition-group(*),
+html[data-painel-vt='abre']::view-transition-old(*),
+html[data-painel-vt='abre']::view-transition-new(*) {
+  animation-duration: var(--dur-slow);
+}
+
+html[data-painel-vt='fecha']::view-transition-group(*),
+html[data-painel-vt='fecha']::view-transition-old(*),
+html[data-painel-vt='fecha']::view-transition-new(*) {
   animation-duration: var(--dur);
-  animation-timing-function: var(--ease);
+}
+
+/*
+ * O conteúdo do elemento não é esticado (nada de escala no texto): a caixa encolhe ou cresce e corta na borda.
+ * Ao abrir, o desenho antigo (mais largo) fica até perto do fim e o novo aparece por cima; ao fechar, o novo
+ * (mais largo) já está lá desde o começo e o antigo some logo. Assim não há dois textos sobrepostos no meio.
+ */
+html[data-painel-vt]::view-transition-old(*),
+html[data-painel-vt]::view-transition-new(*) {
+  width: 100%;
+  height: 100%;
+  object-fit: none;
+  object-position: left top;
+  mix-blend-mode: normal;
+}
+
+html[data-painel-vt='abre']::view-transition-old(*) {
+  animation-name: vt-fica-e-sai;
+}
+
+html[data-painel-vt='abre']::view-transition-new(*) {
+  animation-name: vt-espera-e-entra;
+}
+
+html[data-painel-vt='fecha']::view-transition-old(*) {
+  animation-name: vt-sai-logo;
+}
+
+html[data-painel-vt='fecha']::view-transition-new(*) {
+  animation: none;
+}
+
+@keyframes vt-fica-e-sai {
+  0%,
+  65% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes vt-espera-e-entra {
+  0%,
+  65% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes vt-sai-logo {
+  0% {
+    opacity: 1;
+  }
+  35%,
+  100% {
+    opacity: 0;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

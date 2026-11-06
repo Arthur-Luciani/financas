@@ -13,6 +13,7 @@ import { formatMoneyRaw } from '../shared/format';
 import { RuleForm, emptyForm, stampText } from '../rule/rule-form';
 import { RuleList } from '../rule/rule-list';
 import { maskAmounts } from '../shared/format';
+import { PanelTransition } from '../shared/panel-transition';
 import { clampPage, pageCount, pageSlice, resetPageOnChange, urlPage, PAGE_SIZE } from '../shared/pagination';
 import { ChipOption, Chips } from '../shared/ui/chips';
 import { Column, ColumnHead } from '../shared/ui/column-head';
@@ -72,6 +73,7 @@ export class LearnedPage {
   private readonly overview = inject(OverviewStore);
   private readonly route = inject(ActivatedRoute);
   protected readonly accounts = inject(AccountStore);
+  private readonly panelTransition = inject(PanelTransition);
 
   protected readonly columns: Column[] = [
     { label: 'Favorecido' },
@@ -235,10 +237,15 @@ export class LearnedPage {
       return;
     }
     this.remember();
-    this.openKey.set(key);
-    this.error.set(null);
-    this.ruleDraft.set(null);
-    this.draft.set({ nickname: e.nickname ?? '' });
+    const show = (): void => {
+      this.openKey.set(key);
+      this.error.set(null);
+      this.ruleDraft.set(null);
+      this.draft.set({ nickname: e.nickname ?? '' });
+    };
+    // o painel abrindo faz o conteúdo recuar: passa pela transição (#458); trocar de favorecido, não
+    if (this.openKey() === null) this.panelTransition.run('abre', show);
+    else show();
   }
 
   protected toggleGeneral(): void {
@@ -247,13 +254,18 @@ export class LearnedPage {
       return;
     }
     this.remember();
-    this.reset();
-    this.openKey.set(GENERAL);
+    const show = (): void => {
+      this.reset();
+      this.openKey.set(GENERAL);
+    };
+    if (this.openKey() === null) this.panelTransition.run('abre', show);
+    else show();
   }
 
   /** Fecha o painel e devolve o foco à linha de onde ele foi aberto. */
   protected close(): void {
-    this.reset();
+    if (this.openKey() !== null) this.panelTransition.run('fecha', () => this.reset());
+    else this.reset();
     const origin = this.origin;
     this.origin = null;
     if (origin?.isConnected) origin.focus();

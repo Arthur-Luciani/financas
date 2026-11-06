@@ -1,4 +1,4 @@
-import { ApplicationRef, Component, ElementRef, Injectable, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { Component, ElementRef, Injectable, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Subscription, forkJoin } from 'rxjs';
 
@@ -14,7 +14,7 @@ import { UndoService } from '../history/undo';
 import { channelLabel, facts, statusPending } from '../ledger/transactions';
 import { OverviewStore } from '../overview/overview-store';
 import { formatBrl, formatDateTime, formatDayMonth, maskAmounts } from '../shared/format';
-import { panelTransition } from '../shared/panel-transition';
+import { PanelTransition } from '../shared/panel-transition';
 import { valuesHidden } from '../shared/privacy';
 import { Money } from '../shared/ui/money';
 import { SidePanel } from '../shared/ui/side-panel';
@@ -48,7 +48,7 @@ export class TransactionDrawerStore {
   focusPanel = true;
   /** de onde o painel foi aberto, para devolver o foco ao fechar */
   private origin: HTMLElement | null = null;
-  private readonly appRef = inject(ApplicationRef);
+  private readonly panelTransition = inject(PanelTransition);
 
   /** a troca pendente ou em curso veio de ↑/↓? */
   private revealNext = false;
@@ -79,7 +79,7 @@ export class TransactionDrawerStore {
     };
     // o painel abrindo faz o conteúdo recuar: a mudança passa pela transição (#458); a troca entre transações, não
     if (this.transactionId() === null && typeof document !== 'undefined') {
-      panelTransition('abre', show, () => this.appRef.tick());
+      this.panelTransition.run('abre', show);
     } else {
       show();
     }
@@ -104,7 +104,7 @@ export class TransactionDrawerStore {
       this.switchTo.set(null);
     };
     if (this.transactionId() !== null && typeof document !== 'undefined') {
-      panelTransition('fecha', hide, () => this.appRef.tick());
+      this.panelTransition.run('fecha', hide);
     } else {
       hide();
     }
