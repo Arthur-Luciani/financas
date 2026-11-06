@@ -125,11 +125,20 @@ checked by a script.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/readme/o-piloto-en-escuro.svg">
-  <img src=".github/readme/o-piloto-en-claro.svg" width="960" alt="An issue prepared with one contract per stage; piloto.yml starts an agent session per stage; each session opens a pull request that CI and conferir-contrato must approve before it is squash-merged into entrega/N and ticked; a stop condition makes the session ask the person and wait; with every stage ticked, a final pull request goes to main and the person merges it.">
+  <img src=".github/readme/o-piloto-en-claro.svg" width="960" alt="The Piloto in three lanes: you, GitHub and the cloud. You put the stage contracts into the issue; piloto.yml sends each stage to a Claude Code session in the cloud; the agent works and the pull request goes up to GitHub; CI and the contract check approve it, it becomes a commit on entrega/N and the issue gets its tick. When a stage stops, the question goes up to you and the answer comes back down. At the end, the final pull request goes to main, and you merge it.">
 </picture>
 
-The stages marked `Revisar: sim` (review: yes) wait for your merge instead of the automatic one. How it works,
-stage by stage: [`docs/plan/fluxo-autonomo.md`](docs/plan/fluxo-autonomo.md) and [`docs/adr/0037-fluxo-autonomo.md`](docs/adr/0037-fluxo-autonomo.md).
+Large work runs on its own, one stage at a time (the *Piloto*):
+
+1. **You prepare** the issue: one contract per stage (what to do, when to stop, when it is done).
+2. **`piloto.yml` sends** the next stage to a fresh Claude Code session in the cloud.
+3. **The agent works** and opens the stage's PR.
+4. **CI and the contract check approve it**: it becomes a commit on `entrega/N`, the issue gets its tick, and
+   the next stage starts.
+5. **You merge** the final PR into `main`.
+
+When a stage hits something its contract doesn't cover, the agent asks you on the issue (the **?**) and waits.
+More in [`docs/plan/fluxo-autonomo.md`](docs/plan/fluxo-autonomo.md).
 
 - **Every piece of work starts as an issue** with one type label, and every PR needs green CI (build and
   tests, the docs check, end-to-end journeys). Releases come out of release-please, and the app updates

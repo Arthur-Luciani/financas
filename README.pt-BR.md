@@ -123,11 +123,20 @@ em dia e conferidas por um script.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/readme/o-piloto-pt-BR-escuro.svg">
-  <img src=".github/readme/o-piloto-pt-BR-claro.svg" width="960" alt="Uma issue preparada com um contrato por etapa; o piloto.yml dispara uma sessão do agente por etapa; cada sessão abre um PR que o CI e o conferir-contrato precisam aprovar antes do squash na entrega/N e do [x]; uma condição de parada faz a sessão perguntar à pessoa e esperar; com tudo marcado, o PR final vai para a main e o merge é da pessoa.">
+  <img src=".github/readme/o-piloto-pt-BR-claro.svg" width="960" alt="O Piloto em três faixas: você, o GitHub e a nuvem. Você desce o contrato das etapas para a issue; o piloto.yml manda cada etapa para uma sessão do Claude Code na nuvem; o agente trabalha e o PR sobe para o GitHub; o CI e o conferir-contrato aprovam, ele vira um commit na entrega/N e a issue ganha o [x]. Quando uma etapa para, a pergunta sobe até você e a resposta desce. No fim, o PR final vai para a main, e o merge é seu.">
 </picture>
 
-A etapa marcada com `Revisar: sim` espera o seu merge em vez do automático. Como funciona, etapa por etapa:
-[`docs/plan/fluxo-autonomo.md`](docs/plan/fluxo-autonomo.md) e [`docs/adr/0037-fluxo-autonomo.md`](docs/adr/0037-fluxo-autonomo.md).
+Trabalho grande anda sozinho, uma etapa por vez (o *Piloto*):
+
+1. **Você prepara** a issue: um contrato por etapa (o que fazer, quando parar, quando está pronto).
+2. **O `piloto.yml` manda** a próxima etapa para uma sessão nova do Claude Code na nuvem.
+3. **O agente trabalha** e abre o PR da etapa.
+4. **O CI e o conferir-contrato aprovam**: vira um commit na `entrega/N`, a issue ganha o `[x]` e a próxima
+   etapa começa.
+5. **Você faz o merge** do PR final na `main`.
+
+Quando a etapa bate em algo que o contrato não cobre, o agente pergunta na issue (o **?**) e espera.
+Mais em [`docs/plan/fluxo-autonomo.md`](docs/plan/fluxo-autonomo.md).
 
 - **Todo trabalho começa numa issue** com um rótulo de tipo, e todo PR precisa do CI verde (build e
   testes, o verificador das docs, as jornadas ponta a ponta). As releases saem do release-please, e o app se
