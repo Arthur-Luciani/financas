@@ -22,16 +22,16 @@
     <div class="section-title">Tipo e valores · app-money</div>
     <div class="card stack">
       <div class="row-wrap baseline">
-        <app-money [value]="1590.29" currency size="big" />
-        <app-money [value]="6193.53" currency size="mid" />
+        <app-money [value]="1480.5" currency size="big" />
+        <app-money [value]="5306.24" currency size="mid" />
         <app-money [value]="-55" signed currency size="value" />
         <app-money [value]="55" signed currency tone="inflow" size="value" />
       </div>
       <div class="row-wrap">
         <span>Lista: <app-money [value]="-9.9" inflowSign tone="inflow" /></span>
-        <span>Entrada: <app-money [value]="3986.29" inflowSign tone="inflow" /></span>
+        <span>Entrada: <app-money [value]="3500" inflowSign tone="inflow" /></span>
         <span>Fora do gasto: <app-money [value]="22.57" tone="muted" /></span>
-        <span>Saldo: <app-money [value]="-6077.65" signed currency /></span>
+        <span>Saldo: <app-money [value]="-4210.4" signed currency /></span>
       </div>
       <div class="row-wrap">
         <app-privacy-toggle withLabel />
@@ -127,7 +127,7 @@
         <span class="cell-date">06/08</span>
         <span class="ellipsis">TED · Salário <app-tag tone="note">📝 agosto</app-tag></span>
         <app-tag tone="ok">Entrada</app-tag>
-        <app-money class="cell-value" [value]="3986.29" inflowSign tone="inflow" />
+        <app-money class="cell-value" [value]="3500" inflowSign tone="inflow" />
       </button>
       <app-empty-state size="small">Nada encontrado com esses filtros.</app-empty-state>
     </div>
