@@ -207,7 +207,8 @@ html[data-painel-vt='fecha']::view-transition-new(*) {
  * O conteúdo do elemento não é esticado (nada de escala no texto): a caixa do grupo corta na borda (overflow: clip) e o
  * que encolhe ou cresce mostra mais ou menos do desenho. O desenho antigo fica opaco por baixo o movimento todo e o
  * novo aparece por cima: cruzar assim não deixa os dois semitransparentes juntos, o que faria a página piscar. Ao
- * abrir o novo entra no meio do movimento; ao fechar, logo no começo, porque ele já é o mais largo.
+ * abrir o novo entra numa janela curta no meio do movimento; ao fechar, logo no começo, porque ele já é o mais largo. A
+ * janela é curta de propósito: enquanto dura, os textos dos dois desenhos aparecem juntos.
  */
 html:is([data-painel-vt='abre'], [data-painel-vt='fecha'])::view-transition-group(*) {
   overflow: clip;
@@ -236,10 +237,10 @@ html[data-painel-vt='fecha']::view-transition-new(*) {
 
 @keyframes vt-entra-no-meio {
   0%,
-  30% {
+  42% {
     opacity: 0;
   }
-  70%,
+  58%,
   100% {
     opacity: 1;
   }
@@ -249,7 +250,7 @@ html[data-painel-vt='fecha']::view-transition-new(*) {
   0% {
     opacity: 0;
   }
-  25%,
+  12%,
   100% {
     opacity: 1;
   }
