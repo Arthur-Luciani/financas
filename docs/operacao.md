@@ -7,7 +7,7 @@ app, e tudo o que é do Cofre fica em `deploy/app.json` (e no `deploy/app.ico`).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../.github/readme/o-cofre-e-o-mundo-escuro.svg">
-  <img src="../.github/readme/o-cofre-e-o-mundo-claro.svg" width="960" alt="O PC com Windows guarda o serviço do Cofre em 127.0.0.1:7320, o arquivo SQLite e o modelo local do Ollama. O Pluggy entrega contas e lançamentos, o Gmail entrega os emails de pedido só para leitura, as GitHub Releases avisam das versões novas, a BrasilAPI recebe só o CNPJ e o celular abre o Cofre pelo Tailscale.">
+  <img src="../.github/readme/o-cofre-e-o-mundo-claro.svg" width="960" alt="O PC com Windows guarda o serviço do Cofre em 127.0.0.1:7320, o arquivo SQLite e o modelo local do Ollama. O Pluggy entrega contas e lançamentos, o Gmail recebe a busca com o valor e as datas de um gasto e devolve os emails de pedido, só para leitura, as GitHub Releases avisam das versões novas, a BrasilAPI recebe só o CNPJ e devolve os dados da empresa, e o celular abre o Cofre pelo Tailscale.">
 </picture>
 
 O que fica no PC e o que sai dele: o Pluggy ([Fontes](dominio.md)), a BrasilAPI ([A consulta de CNPJ](#a-consulta-de-cnpj)),

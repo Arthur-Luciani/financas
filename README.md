@@ -83,19 +83,18 @@ each one, the rules live in a plain-Java `domain`, and the outside world comes i
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/readme/o-cofre-e-o-mundo-escuro.svg">
-  <img src=".github/readme/o-cofre-e-o-mundo-claro.svg" width="960" alt="The Windows PC holds the Cofre service on 127.0.0.1:7320, its SQLite file and a local Ollama model. Pluggy delivers accounts and transactions, Gmail delivers order emails read-only, GitHub Releases announces new versions, BrasilAPI receives only a company tax number and returns the company details, and the phone opens the app over Tailscale.">
+  <img src=".github/readme/o-cofre-e-o-mundo-claro.svg" width="960" alt="The Windows PC holds the Cofre service on 127.0.0.1:7320, its SQLite file and a local Ollama model. Pluggy delivers accounts and transactions, Gmail is searched for the amount and dates of a spending and delivers the order emails, read-only, GitHub Releases announces new versions, BrasilAPI receives only a company tax number and returns the company details, and the phone opens the app over Tailscale.">
 </picture>
 
-The service, the SQLite file and the Ollama model that reads order emails stay inside the dashed frame. What
-crosses it:
+The service, the SQLite file and the Ollama model that reads order emails stay inside the dashed frame.
 
-| | Goes out | Comes back | When |
-|---|---|---|---|
-| Pluggy | — | accounts, transactions, balances | every hour, and when you ask |
-| BrasilAPI | the company tax number (CNPJ), nothing else | name and main activity | when a payee gets a CNPJ |
-| Gmail | — (read-only) | order emails | when a new spending arrives |
-| GitHub Releases | — | new version, installer | every 6 hours, and when you ask |
-| Your phone | — | the app, over Tailscale | when you open it |
+- **Comes in:** accounts, transactions and balances from Pluggy (every hour, and when you ask); order emails
+  from Gmail, read-only, never changed; new versions from GitHub Releases (every 6 hours).
+- **Goes out:** a payee's company tax number (CNPJ), to BrasilAPI, which answers with the company's name and
+  main activity. And, with order emails turned on, a spending's amount and dates, as a search in your own Gmail.
+  Nothing else.
+- **Reaches it from outside:** only your phone, over your Tailscale network. The service listens on
+  `127.0.0.1` only.
 
 ## Try it
 

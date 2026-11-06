@@ -82,19 +82,18 @@ Dentro de cada um, as regras ficam num `domain` em Java puro, e o mundo de fora 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/readme/o-cofre-e-o-mundo-escuro.svg">
-  <img src=".github/readme/o-cofre-e-o-mundo-claro.svg" width="960" alt="O PC com Windows guarda o serviço do Cofre em 127.0.0.1:7320, o arquivo SQLite e o modelo local do Ollama. O Pluggy entrega contas e lançamentos, o Gmail entrega os emails de pedido só para leitura, as GitHub Releases avisam das versões novas, a BrasilAPI recebe só o CNPJ e devolve os dados da empresa, e o celular abre o Cofre pelo Tailscale.">
+  <img src=".github/readme/o-cofre-e-o-mundo-claro.svg" width="960" alt="O PC com Windows guarda o serviço do Cofre em 127.0.0.1:7320, o arquivo SQLite e o modelo local do Ollama. O Pluggy entrega contas e lançamentos, o Gmail recebe a busca com o valor e as datas de um gasto e devolve os emails de pedido, só para leitura, as GitHub Releases avisam das versões novas, a BrasilAPI recebe só o CNPJ e devolve os dados da empresa, e o celular abre o Cofre pelo Tailscale.">
 </picture>
 
 O serviço, o arquivo SQLite e o modelo do Ollama que lê os emails de pedido ficam dentro da moldura tracejada.
-O que cruza a moldura:
 
-| | Sai | Volta | Quando |
-|---|---|---|---|
-| Pluggy | — | contas, lançamentos, saldos | a cada hora, e quando você pede |
-| BrasilAPI | o CNPJ, e mais nada | nome e atividade principal | quando um favorecido ganha um CNPJ |
-| Gmail | — (só leitura) | emails de pedido | quando chega um gasto novo |
-| GitHub Releases | — | versão nova, instalador | a cada 6 horas, e quando você pede |
-| Seu celular | — | o app, pelo Tailscale | quando você abre |
+- **Entra:** contas, lançamentos e saldos do Pluggy (a cada hora, e quando você pede); emails de pedido do
+  Gmail, só lidos, nunca alterados; versões novas das GitHub Releases (a cada 6 horas).
+- **Sai:** o CNPJ do favorecido, para a BrasilAPI, que responde com o nome e a atividade principal da empresa.
+  E, com os pedidos do email ligados, o valor e as datas de um gasto, como busca na sua própria conta do Gmail.
+  Mais nada.
+- **Alcança o Cofre de fora:** só o seu celular, pela sua rede do Tailscale. O serviço escuta só em
+  `127.0.0.1`.
 
 ## Experimentar
 
