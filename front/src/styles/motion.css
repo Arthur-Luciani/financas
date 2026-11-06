@@ -157,23 +157,19 @@
  * existem durante a transição, porque um nome prende o elemento numa camada própria. A página inteira não
  * cruza: o resto já está no lugar final.
  */
-html[data-painel-vt] [data-vt='mes'] {
-  view-transition-name: vt-mes;
+/* cada campo e cada botão de filtro tem o seu nome (match-element): o que quebra de linha desliza sozinho */
+html[data-painel-vt] [data-vt]:not([data-vt='filtros']),
+html[data-painel-vt] [data-vt='filtros'] button {
+  view-transition-name: match-element;
 }
-html[data-painel-vt] [data-vt='busca'] {
-  view-transition-name: vt-busca;
-}
-html[data-painel-vt] [data-vt='categoria'] {
-  view-transition-name: vt-categoria;
-}
-html[data-painel-vt] [data-vt='filtros'] {
-  view-transition-name: vt-filtros;
-}
-html[data-painel-vt] [data-vt='contagem'] {
-  view-transition-name: vt-contagem;
-}
-html[data-painel-vt] [data-vt='lista'] {
-  view-transition-name: vt-lista;
+
+/* o conteúdo do elemento não é esticado: o que cresce ou encolhe corta na borda, em vez de escalar o texto */
+html[data-painel-vt]::view-transition-old(*),
+html[data-painel-vt]::view-transition-new(*) {
+  width: 100%;
+  height: 100%;
+  object-fit: none;
+  object-position: left top;
 }
 
 html[data-painel-vt]::view-transition-old(root),
