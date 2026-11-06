@@ -12,32 +12,44 @@ interface Fake {
 /** A passagem do conteúdo quando o painel lateral abre ou fecha (#458). */
 describe('panelTransition', () => {
   const doc = document as unknown as { startViewTransition?: unknown };
+  const root = document.documentElement;
   let started: Fake[];
   let calls: string[];
   let media: Record<string, boolean>;
 
-  const box = { width: 100, height: 20, top: 10, bottom: 30 } as DOMRect;
+  const BASE = { left: 0, top: 10, width: 100, height: 20, bottom: 30 };
 
-  /** `.content > .page > [card, barra flex > [a, b], painel]`, com caixas à vista (o jsdom não mede) */
-  function pageWithContent(): { card: HTMLElement; bar: HTMLElement; flex: HTMLElement[]; panel: HTMLElement } {
+  /** A caixa de `el` antes da mudança e, com a marca da previsão, depois dela (o jsdom não mede nada). */
+  function place(el: HTMLElement, before: Partial<typeof BASE> = {}, after: Partial<typeof BASE> = before): HTMLElement {
+    el.getBoundingClientRect = () => ({ ...BASE, ...(root.hasAttribute('data-painel-prever') ? after : before) }) as DOMRect;
+    return el;
+  }
+
+  const element = (tag = 'div', style = ''): HTMLElement => {
+    const el = document.createElement(tag);
+    el.style.cssText = style;
+    return place(el);
+  };
+
+  /**
+   * `.content > .page > [cartão, barra flex > [a, b], painel]`: o cartão encolhe, `b` passa para a linha de baixo, `a` fica
+   * e a barra, que não se desenha, ganha altura.
+   */
+  function pageWithContent(): { card: HTMLElement; bar: HTMLElement; a: HTMLElement; b: HTMLElement; panel: HTMLElement } {
     const content = document.createElement('main');
     content.className = 'content';
     const page = document.createElement('div');
     page.className = 'page';
-    const card = document.createElement('div');
-    const bar = document.createElement('div');
-    bar.style.display = 'flex';
-    const a = document.createElement('button');
-    const b = document.createElement('button');
+    const card = place(element('div', 'background-color: white'), {}, { width: 60 });
+    const bar = place(element('div', 'display: flex'), {}, { height: 45 });
+    const a = element('button');
+    const b = place(element('button'), { left: 50 }, { left: 0, top: 35 });
     bar.append(a, b);
-    const panel = document.createElement('app-side-panel');
+    const panel = element('app-side-panel');
     page.append(card, bar, panel);
     content.append(page);
     document.body.append(content);
-    for (const el of [card, bar, a, b, panel]) {
-      el.getBoundingClientRect = () => box;
-    }
-    return { card, bar, flex: [a, b], panel };
+    return { card, bar, a, b, panel };
   }
 
   const names = (...els: HTMLElement[]): string[] => els.map((el) => el.style.viewTransitionName);
@@ -62,7 +74,8 @@ describe('panelTransition', () => {
   afterEach(() => {
     delete doc.startViewTransition;
     delete (window as { matchMedia?: unknown }).matchMedia;
-    document.documentElement.removeAttribute('data-painel-vt');
+    root.removeAttribute('data-painel-vt');
+    root.removeAttribute('data-painel-prever');
     document.body.replaceChildren();
   });
 
@@ -74,7 +87,7 @@ describe('panelTransition', () => {
     delete doc.startViewTransition;
     expect(panelTransition('abre', update, flush)).toBeNull();
     expect(calls).toEqual(['update']);
-    expect(document.documentElement.hasAttribute('data-painel-vt')).toBe(false);
+    expect(root.hasAttribute('data-painel-vt')).toBe(false);
   });
 
   it('quem pede menos movimento, a tela estreita e a página sem conteúdo recuado só aplicam a mudança', () => {
@@ -95,26 +108,78 @@ describe('panelTransition', () => {
     pageWithContent();
     panelTransition('fecha', update, flush);
     expect(calls).toEqual([]);
-    expect(document.documentElement.getAttribute('data-painel-vt')).toBe('fecha');
+    expect(root.getAttribute('data-painel-vt')).toBe('fecha');
     started[0].callback();
     expect(calls).toEqual(['update', 'flush']);
   });
 
-  it('dá nome aos blocos e aos filhos de quem organiza em linha, e tira os nomes no fim', async () => {
-    const { card, bar, flex } = pageWithContent();
+  it('só dá nome ao que muda de lugar ou de tamanho: o cartão que encolhe e o botão que muda de linha', async () => {
+    const { card, bar, a, b } = pageWithContent();
     panelTransition('abre', update, flush);
-    expect(names(card, bar, ...flex)).toEqual(Array(4).fill('match-element'));
+    expect(names(card, b)).toEqual(['match-element', 'match-element']);
+    // a barra não se desenha e `a` não se mexeu: sem nome
+    expect(names(bar, a)).toEqual(['', '']);
     started[0].finish();
     await settled();
-    expect(names(card, bar, ...flex)).toEqual(Array(4).fill(''));
-    expect(document.documentElement.hasAttribute('data-painel-vt')).toBe(false);
+    expect(names(card, b)).toEqual(['', '']);
+    expect(root.hasAttribute('data-painel-vt')).toBe(false);
+  });
+
+  it('a medição de depois usa a marca da previsão e a tira em seguida', () => {
+    const { card } = pageWithContent();
+    const seen: boolean[] = [];
+    const measure = card.getBoundingClientRect.bind(card);
+    card.getBoundingClientRect = () => {
+      seen.push(root.hasAttribute('data-painel-prever'));
+      return measure();
+    };
+    panelTransition('abre', update, flush);
+    expect(seen).toEqual([false, true]);
+    expect(root.hasAttribute('data-painel-prever')).toBe(false);
+  });
+
+  it('quem se desenha e tem filho que muda de tamanho anda como peça única, sem nome nos filhos', () => {
+    const { card } = pageWithContent();
+    card.style.display = 'flex';
+    const child = place(element('span'), {}, { width: 40 });
+    card.append(child);
+    panelTransition('abre', update, flush);
+    expect(names(card, child)).toEqual(['match-element', '']);
+  });
+
+  it('quem se desenha e tem só filhos que mudam de lugar ganha nome e os filhos também', () => {
+    const { card } = pageWithContent();
+    card.style.display = 'flex';
+    const child = place(element('span'), { left: 30 }, { left: 0 });
+    card.append(child);
+    place(card, {}, { height: 40 });
+    panelTransition('abre', update, flush);
+    expect(names(card, child)).toEqual(['match-element', 'match-element']);
+  });
+
+  it('não desce em quem tem filho sobreposto (a lupa dentro da busca)', () => {
+    const { bar, b } = pageWithContent();
+    const glass = element('svg', 'position: absolute');
+    bar.append(glass);
+    panelTransition('abre', update, flush);
+    // a barra não se desenha, mas tem filho sobreposto: nem `b` ganha nome, a barra anda como peça única
+    expect(names(bar, b)).toEqual(['match-element', '']);
+  });
+
+  it('a lista e a linha dela andam como peça só: os filhos não ganham nome', () => {
+    const { card } = pageWithContent();
+    card.className = 'list';
+    card.style.display = 'flex';
+    const row = place(element('div'), {}, { width: 40 });
+    card.append(row);
+    panelTransition('abre', update, flush);
+    expect(names(card, row)).toEqual(['match-element', '']);
   });
 
   it('o painel recebe o nome fixo dele, só o último painel, e o que chega durante a transição também', () => {
     const { panel } = pageWithContent();
-    const other = document.createElement('app-side-panel');
+    const other = place(element('app-side-panel'));
     panel.after(other);
-    other.getBoundingClientRect = () => box;
     panelTransition('fecha', update, flush);
     expect(names(panel, other)).toEqual(['', 'vt-painel']);
 
@@ -136,31 +201,25 @@ describe('panelTransition', () => {
   });
 
   it('a transição que pula a outra limpa os nomes da anterior, e o fim da anterior não apaga os da nova', async () => {
-    const { card, flex } = pageWithContent();
+    const { card, b } = pageWithContent();
     panelTransition('abre', update, flush);
     panelTransition('fecha', update, flush);
-    expect(names(card, ...flex)).toEqual(Array(3).fill('match-element'));
+    expect(names(card, b)).toEqual(['match-element', 'match-element']);
     started[0].finish();
     await settled();
-    expect(names(card, ...flex)).toEqual(Array(3).fill('match-element'));
-    expect(document.documentElement.getAttribute('data-painel-vt')).toBe('fecha');
+    expect(names(card, b)).toEqual(['match-element', 'match-element']);
+    expect(root.getAttribute('data-painel-vt')).toBe('fecha');
     started[1].finish();
     await settled();
-    expect(names(card, ...flex)).toEqual(Array(3).fill(''));
+    expect(names(card, b)).toEqual(['', '']);
   });
 
-  it('a varredura vai de nível em nível: com poucas vagas os blocos entram antes dos filhos', () => {
-    const { card, bar, flex } = pageWithContent();
-    const many = Array.from({ length: 90 }, () => {
-      const el = document.createElement('div');
-      el.getBoundingClientRect = () => box;
-      return el;
-    });
+  it('o número de nomes tem limite, e a varredura também', () => {
+    const { card } = pageWithContent();
+    const many = Array.from({ length: 300 }, () => place(element('div'), {}, { width: 50 }));
     card.parentElement!.prepend(...many);
     panelTransition('abre', update, flush);
-    const named = many.filter((el) => el.style.viewTransitionName === 'match-element').length;
-    expect(named).toBe(80);
-    expect(names(card, bar, ...flex)).toEqual(Array(4).fill(''));
+    expect(many.filter((el) => el.style.viewTransitionName === 'match-element')).toHaveLength(40);
   });
 
   it('se o navegador não chama o callback, a mudança é aplicada depois de um tempo, sem a transição', () => {

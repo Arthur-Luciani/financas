@@ -87,8 +87,9 @@ que só desdobra a própria lista (as transações de uma categoria no Mês e em
 (renomear uma categoria). O painel é um componente só, o `app-side-panel` (`shared/ui`): posição, largura
 (`--panel-width`), sombra, a animação de entrada e saída, o cabeçalho e o recuo do conteúdo, no mesmo ritmo do painel. O
 recuo (#458) não anima a largura: a página assume o layout final de uma vez (a linha de filtros que passa a duas linhas
-é calculada uma vez) e as View Transitions do navegador deslizam cada bloco e cada filho de linha da posição antiga
-para a nova (`shared/panel-transition.ts`), com o painel na frente; sem a API, com pouco movimento pedido ou abaixo de
+é calculada uma vez) e as View Transitions do navegador deslizam da posição antiga para a nova (`shared/panel-transition.ts`)
+só o que muda de lugar ou de tamanho, previsto medindo o layout final: o cartão que reflui anda como peça única, e os
+botões de uma linha que quebra deslizam um a um, com o painel na frente; sem a API, com pouco movimento pedido ou abaixo de
 1100 px, a mudança é aplicada seca, e o `padding-right` com transição fica só como o recuo de quem não chama a
 transição. Com `modal` ele vira diálogo (o painel da atualização). Com um diálogo modal
 aberto (`aria-modal`), a página de baixo não rola (#393). O diálogo no meio da tela (a regra, a categoria nova) também é

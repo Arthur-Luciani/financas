@@ -13,7 +13,10 @@ export type PanelMove = 'abre' | 'fecha';
 const WIDE = '(min-width: 1100px)';
 
 /** Quantos elementos ganham nome por transição: cada nome é uma camada a mais para o navegador desenhar. */
-const MAX_NAMES = 80;
+const MAX_NAMES = 40;
+
+/** Quantos elementos a varredura mede antes de prever (só os que mudam ficam com nome). */
+const MAX_SCANNED = 200;
 
 /** Quanto esperar o callback da transição antes de aplicar a mudança sem ela. */
 const FALLBACK_MS = 1000;
@@ -107,9 +110,10 @@ export function panelTransition(move: PanelMove, update: () => void, flush: () =
     return null;
   }
   clearNames(active);
-  const named = nameMovers(content);
-  active = named;
+  // a marca vem antes da medição: ela desliga a transição do padding, que senão falsearia as medidas
   root.setAttribute('data-painel-vt', move);
+  const named = nameMovers(content, move);
+  active = named;
   let applied = false;
   // o navegador chama o callback no próximo quadro; se ele não vier (aba parada), o clique não pode ficar sem efeito
   const fallback = setTimeout(() => {
@@ -171,47 +175,129 @@ function namePanel(named: HTMLElement[]): void {
   }
 }
 
+/** Um elemento da varredura, com o que a decisão precisa: onde está agora, onde fica e quem são os filhos que andam sozinhos. */
+interface Scanned {
+  el: HTMLElement;
+  children: Scanned[];
+  before: DOMRect;
+  after: DOMRect;
+}
+
 /**
- * Dá nome (`match-element`) ao que está à vista e pode mudar de lugar: os blocos da página e, dentro deles,
- * os filhos de todo elemento que organiza em linha ou coluna (flex ou grid), nível por nível até o limite de
- * nomes. Primeiro lê tudo, depois escreve: escrever o estilo entre as leituras refaria o layout a cada elemento.
- * O nome só vale durante a transição, porque prende o elemento numa camada própria.
+ * Dá nome (`match-element`) ao que está à vista e muda de lugar ou de tamanho. Cada nome é uma camada que o navegador
+ * captura duas vezes, e a captura é o que atrasa a partida do movimento, então só ficam com nome:
+ * - o elemento que muda de tamanho, quando o que está dentro dele reflui (o cartão): anda como peça única, sem
+ *   nome nos filhos;
+ * - os filhos de quem organiza em linha ou coluna (flex, grid): cada um desliza sozinho (os botões de filtro que passam
+ *   para a segunda linha). O contêiner que se desenha (fundo, borda ou sombra) só os libera quando todos só mudam de
+ *   lugar, sem mudar de tamanho, e então ganha nome também; o que não se desenha só repassa a decisão aos filhos.
+ * O que não muda de lugar fica de fora. Não desce em quem anda como uma peça só (a lista, a linha) nem em quem tem
+ * filho sobreposto (a lupa dentro da busca): separar o que se sobrepõe esconde um pelo outro, porque os grupos
+ * empilham na ordem do DOM. Primeiro lê tudo, depois escreve: escrever o estilo entre as leituras refaria o layout a
+ * cada elemento. O nome só vale durante a transição, porque prende o elemento numa camada própria.
  */
-function nameMovers(content: HTMLElement): HTMLElement[] {
-  const visible = (el: HTMLElement): boolean => {
-    const box = el.getBoundingClientRect();
-    return box.width > 0 && box.height > 0 && box.bottom > 0 && box.top < innerHeight;
-  };
-  const childrenOf = (el: HTMLElement): HTMLElement[] => Array.from(el.children) as HTMLElement[];
-  const found: HTMLElement[] = [];
-  let level = Array.from(content.querySelectorAll<HTMLElement>('.page')).flatMap(childrenOf);
-  for (let depth = 1; depth <= MAX_DEPTH && level.length > 0; depth++) {
-    const next: HTMLElement[] = [];
-    for (const el of level) {
-      if (found.length >= MAX_NAMES) {
-        next.length = 0;
-        break;
-      }
-      // o painel tem o nome fixo dele: sem ele os cartões passariam por cima
-      if (el.matches('app-side-panel') || !visible(el)) {
-        continue;
-      }
-      found.push(el);
-      if (depth < MAX_DEPTH && !el.matches(AS_A_UNIT)) {
-        const display = getComputedStyle(el).display;
-        // blocos comuns só nos dois primeiros níveis (um cartão agrupa o que vem dentro); mais fundo, só quem organiza
-        const organizes = display.includes('flex') || display.includes('grid');
-        if (organizes || (depth <= 2 && display === 'block')) {
-          next.push(...childrenOf(el));
-        }
-      }
-    }
-    level = next;
+function nameMovers(content: HTMLElement, move: PanelMove): HTMLElement[] {
+  const roots = scan(Array.from(content.querySelectorAll<HTMLElement>('.page')).flatMap(childrenOf), 1, { count: 0 });
+  predict(roots, move);
+  const movers: HTMLElement[] = [];
+  for (const node of roots) {
+    collect(node, movers);
   }
-  for (const el of found) {
+  for (const el of movers) {
     el.style.viewTransitionName = 'match-element';
   }
   // o painel que já está aí (o que fecha) também fica na lista, para ser nomeado e limpo como os outros
-  namePanel(found);
-  return found;
+  namePanel(movers);
+  return movers;
+}
+
+function childrenOf(el: HTMLElement): HTMLElement[] {
+  return Array.from(el.children) as HTMLElement[];
+}
+
+/** Mede o que está à vista, nível por nível; só desce em quem organiza os filhos e não é peça única nem tem filho sobreposto. */
+function scan(elements: HTMLElement[], depth: number, budget: { count: number }): Scanned[] {
+  const nodes: Scanned[] = [];
+  for (const el of elements) {
+    if (budget.count >= MAX_SCANNED) {
+      break;
+    }
+    const box = el.getBoundingClientRect();
+    const visible = box.width > 0 && box.height > 0 && box.bottom > 0 && box.top < innerHeight;
+    // o painel tem o nome fixo dele: sem ele os cartões passariam por cima
+    if (el.matches('app-side-panel') || !visible) {
+      continue;
+    }
+    budget.count++;
+    nodes.push({ el, children: [], before: box, after: box });
+  }
+  if (depth < MAX_DEPTH) {
+    for (const node of nodes) {
+      const { el } = node;
+      const kids = childrenOf(el);
+      const display = getComputedStyle(el).display;
+      const organizes = display.includes('flex') || display.includes('grid');
+      const overlaps = kids.some((child) => ['absolute', 'fixed'].includes(getComputedStyle(child).position));
+      if (organizes && !overlaps && !el.matches(AS_A_UNIT)) {
+        node.children = scan(kids, depth + 1, budget);
+      }
+    }
+  }
+  return nodes;
+}
+
+/**
+ * Mede de novo com o recuo do conteúdo no valor de depois (a marca `data-painel-prever`, em `styles/content.css`, sem
+ * transição: a marca `data-painel-vt` já a desligou).
+ */
+function predict(nodes: Scanned[], move: PanelMove): void {
+  const root = document.documentElement;
+  root.setAttribute('data-painel-prever', move);
+  const walk = (list: Scanned[]): void => {
+    for (const node of list) {
+      node.after = node.el.getBoundingClientRect();
+      walk(node.children);
+    }
+  };
+  walk(nodes);
+  root.removeAttribute('data-painel-prever');
+}
+
+const sameSize = (a: DOMRect, b: DOMRect): boolean => Math.abs(a.width - b.width) <= 0.5 && Math.abs(a.height - b.height) <= 0.5;
+const samePlace = (a: DOMRect, b: DOMRect): boolean => sameSize(a, b) && Math.abs(a.left - b.left) <= 0.5 && Math.abs(a.top - b.top) <= 0.5;
+
+/** O elemento se desenha (fundo, borda ou sombra)? Senão só os filhos têm o que mostrar. */
+function paints(el: HTMLElement): boolean {
+  const style = getComputedStyle(el);
+  const empty = (value: string): boolean => value === '' || value === 'none';
+  return (
+    !['', 'transparent', 'rgba(0, 0, 0, 0)'].includes(style.backgroundColor) ||
+    !empty(style.backgroundImage) ||
+    !empty(style.boxShadow) ||
+    ['top', 'right', 'bottom', 'left'].some((side) => parseFloat(style.getPropertyValue(`border-${side}-width`)) > 0)
+  );
+}
+
+function collect(node: Scanned, movers: HTMLElement[]): void {
+  if (movers.length >= MAX_NAMES || samePlace(node.before, node.after)) {
+    return;
+  }
+  if (node.children.length === 0) {
+    movers.push(node.el);
+    return;
+  }
+  const painted = paints(node.el);
+  // quem não se desenha só repassa: cada filho decide por si (a linha de filtros, que muda de altura ao quebrar,
+  // não vira uma peça só por isso)
+  const rigid = !painted || node.children.every((child) => sameSize(child.before, child.after));
+  if (!rigid) {
+    movers.push(node.el);
+    return;
+  }
+  if (painted) {
+    movers.push(node.el);
+  }
+  for (const child of node.children) {
+    collect(child, movers);
+  }
 }
