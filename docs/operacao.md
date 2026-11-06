@@ -86,15 +86,16 @@ atualiza com um toque (ADR-0025, item 8):
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../.github/readme/da-release-ao-pc-escuro.svg">
-  <img src="../.github/readme/da-release-ao-pc-claro.svg" width="960" alt="No GitHub: o merge na main, o PR de versão do release-please, a tag e a Release com o instalador e o SHA256. No PC: o Cofre pergunta ao GitHub a cada 6 horas e mostra o aviso; a pessoa toca em Atualizar; a tarefa do Windows baixa o instalador, confere o SHA256 e o roda em silêncio com backup; a versão nova entra no ar, ou a anterior volta se falhar.">
+  <img src="../.github/readme/da-release-ao-pc-claro.svg" width="960" alt="No GitHub: o merge na main, o release-please, a tag v1.17.0 e a Release com o instalador e o SHA256. No PC: o Cofre pergunta ao GitHub e mostra o aviso; você toca em Atualizar; a tarefa do Windows baixa o instalador e confere o SHA256; o instalador faz o backup e para o serviço. Na primeira tentativa ele falha, e o backup põe a v1.16.0 de volta no ar. Na segunda, a v1.17.0 entra no ar.">
 </picture>
 
 1. O merge na `main` vira uma release: o release-please faz a tag, e o job do instalador anexa o `.exe` e o `.sha256`.
 2. O Cofre pergunta ao GitHub (a cada 6 h, ou no "Verificar atualizações") e mostra o aviso.
 3. Você toca em **Atualizar**: nunca é sozinho.
 4. A tarefa do Windows baixa o instalador dessa versão e confere o SHA256.
-5. O instalador roda em silêncio, com backup, e a versão nova entra no ar. Se falhar (o ramo tracejado), a anterior
-   continua no ar.
+5. O instalador faz o backup, para o serviço e instala em silêncio; a versão nova entra no ar. Se falhar, o backup
+   volta pelo ramo tracejado e a versão anterior continua no ar (o ↺). No desenho, a primeira tentativa falha e a
+   segunda dá certo.
 
 Em detalhe:
 

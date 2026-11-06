@@ -7,8 +7,9 @@ Fica no docs/operacao.md, em português.
 
 Duas faixas (GitHub e o PC) e uma coisa só atravessando: a versão nova. Os números casam com a lista do operacao.md:
 1 o merge vira release, 2 o Cofre fica sabendo, 3 você toca em Atualizar, 4 a tarefa baixa e confere, 5 instala.
-Loop de 25,7 s com duas passadas. Na primeira dá certo: a versão nova entra no ar. Na segunda (outra versão), o instalador
-falha e a animação percorre o ramo tracejado de volta: a versão anterior continua no ar. As linhas do download e da
+Loop de 25,9 s com duas tentativas da mesma versão (v1.16.0 no ar, v1.17.0 nova). Na primeira, o instalador faz o backup,
+para o serviço (o "no ar" fica "parado"), falha (✗), e o backup volta pelo ramo tracejado: a v1.16.0 fica no ar de novo, com o ↺.
+Você tenta de novo, e dá certo: a v1.17.0 entra no ar. As linhas do download e da
 volta só aparecem quando são usadas. Os pontos andam todos a 260 px/s e passam por trás dos ícones: cada ponta entra no ícone só o bastante para sumir (a borda,
 mais o raio do ponto + 2 px); as esperas são fixas. Os tempos foram calculados
 de uma lista de passos (caminho, espera): mudou um caminho, recalcule a sequência inteira.
@@ -16,7 +17,7 @@ Com prefers-reduced-motion, nada anima: fica o quadro do sucesso, com o ramo da 
 -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 440" width="960" height="440" role="img" aria-labelledby="t d">
 <title id="t">Da release ao Cofre atualizado no PC</title>
-<desc id="d">Duas faixas, GitHub e o PC. 1, o merge na main passa pelo release-please, vira a tag e a Release, que ganha o instalador e o SHA256. 2, o Cofre pergunta ao GitHub e mostra o aviso da versão nova. 3, você toca em Atualizar. 4, a tarefa do Windows baixa o instalador e confere o SHA256. 5, o instalador roda em silêncio, com backup, e a versão nova entra no ar. Numa segunda vez, o instalador falha e a versão anterior volta.</desc>
+<desc id="d">Duas faixas, GitHub e o PC. 1, o merge na main passa pelo release-please, vira a tag e a Release, que ganha o instalador e o SHA256. 2, o Cofre pergunta ao GitHub e mostra o aviso da versão nova. 3, você toca em Atualizar. 4, a tarefa do Windows baixa o instalador e confere o SHA256. 5, o instalador faz o backup e para o serviço. Na primeira tentativa ele falha, e o backup põe a v1.16.0 de volta no ar. Na segunda, a v1.17.0 entra no ar.</desc>
 <style>
 :root { --bg:#1b1614; --surface:#25201d; --sunk:#211b19; --ink:#f1ebe1; --soft:#c9bfb4; --muted:#968a80; --line:#3a322d;
   --line-strong:#54493f; --accent:#d9837a; --accent-soft:#3a2523; --brass:#d8b26a; --ok:#7fbf9a; --ok-soft:#20302a;
@@ -33,264 +34,290 @@ text { font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans
 .badge-n { font-size: 12px; font-weight: 700; fill: var(--surface); }
 
 /* estado padrão = o quadro do sucesso (é o que fica com movimento reduzido) */
-.ver, .ask, .dot, .pkg, .back, .err, .restore { opacity: 0; }
+.ver, .ask, .dot, .pkg, .back, .err, .restore, .oldv, .down { opacity: 0; }
 
-.anim .ver { animation: ver 25.7s linear infinite; }
-.anim .ask { animation: ask 25.7s linear infinite; }
-.anim .dot { animation: dot 25.7s linear infinite; }
-.anim .pkg { animation: pkg 25.7s linear infinite; }
-.anim .back { animation: back 25.7s linear infinite; }
-.anim .gMerge { animation: gMerge 25.7s linear infinite; }
-.anim .gRp { animation: gRp 25.7s linear infinite; }
-.anim .gTag { animation: gTag 25.7s linear infinite; }
-.anim .gRel { animation: gRel 25.7s linear infinite; }
-.anim .gSvc { animation: gSvc 25.7s linear infinite; }
-.anim .gYou { animation: gYou 25.7s linear infinite; }
-.anim .gTask { animation: gTask 25.7s linear infinite; }
-.anim .gDl { animation: gDl 25.7s linear infinite; }
-.anim .gInst { animation: gInst 25.7s linear infinite; }
-.anim .assets { animation: assets 25.7s linear infinite; }
-.anim .notice { animation: notice 25.7s linear infinite; }
-.anim .sha { animation: sha 25.7s linear infinite; }
-.anim .backup { animation: backup 25.7s linear infinite; }
-.anim .live { animation: live 25.7s linear infinite; }
-.anim .err { animation: err 25.7s linear infinite; }
-.anim .restore { animation: restore 25.7s linear infinite; }
-.anim .railDl { animation: railDl 25.7s linear infinite; }
-.anim .railFail { animation: railFail 25.7s linear infinite; }
+.anim .ver { animation: ver 25.9s linear infinite; }
+.anim .ask { animation: ask 25.9s linear infinite; }
+.anim .dot { animation: dot 25.9s linear infinite; }
+.anim .pkg { animation: pkg 25.9s linear infinite; }
+.anim .back { animation: back 25.9s linear infinite; }
+.anim .gMerge { animation: gMerge 25.9s linear infinite; }
+.anim .gRp { animation: gRp 25.9s linear infinite; }
+.anim .gTag { animation: gTag 25.9s linear infinite; }
+.anim .gRel { animation: gRel 25.9s linear infinite; }
+.anim .gSvc { animation: gSvc 25.9s linear infinite; }
+.anim .gYou { animation: gYou 25.9s linear infinite; }
+.anim .gTask { animation: gTask 25.9s linear infinite; }
+.anim .gDl { animation: gDl 25.9s linear infinite; }
+.anim .gInst { animation: gInst 25.9s linear infinite; }
+.anim .assets { animation: assets 25.9s linear infinite; }
+.anim .notice { animation: notice 25.9s linear infinite; }
+.anim .sha { animation: sha 25.9s linear infinite; }
+.anim .backup { animation: backup 25.9s linear infinite; }
+.anim .err { animation: err 25.9s linear infinite; }
+.anim .oldv { animation: oldv 25.9s linear infinite; }
+.anim .down { animation: down 25.9s linear infinite; }
+.anim .restore { animation: restore 25.9s linear infinite; }
+.anim .newv { animation: newv 25.9s linear infinite; }
+.anim .railDl { animation: railDl 25.9s linear infinite; }
+.anim .railFail { animation: railFail 25.9s linear infinite; }
 
 @keyframes ver {
   0% { opacity: 0; transform: translate(125.0px,104.0px); }
-  2.14% { opacity: 0; transform: translate(125.0px,104.0px); }
-  2.33% { opacity: 1; transform: translate(125.0px,104.0px); }
-  3.92% { opacity: 1; transform: translate(231.0px,104.0px); }
-  5.48% { opacity: 1; transform: translate(289.0px,104.0px); }
-  6.67% { opacity: 1; transform: translate(369.0px,104.0px); }
-  7.84% { opacity: 1; transform: translate(431.0px,104.0px); }
-  10.51% { opacity: 1; transform: translate(609.0px,104.0px); }
-  10.82% { opacity: 0; transform: translate(609.0px,104.0px); }
+  2.12% { opacity: 0; transform: translate(125.0px,104.0px); }
+  2.32% { opacity: 1; transform: translate(125.0px,104.0px); }
+  3.89% { opacity: 1; transform: translate(231.0px,104.0px); }
+  5.44% { opacity: 1; transform: translate(289.0px,104.0px); }
+  6.62% { opacity: 1; transform: translate(369.0px,104.0px); }
+  7.78% { opacity: 1; transform: translate(431.0px,104.0px); }
+  10.42% { opacity: 1; transform: translate(609.0px,104.0px); }
+  10.73% { opacity: 0; transform: translate(609.0px,104.0px); }
   100% { opacity: 0; transform: translate(609.0px,104.0px); }
 }
 @keyframes ask {
   0% { opacity: 0; transform: translate(110.0px,292.0px); }
-  14.2% { opacity: 0; transform: translate(110.0px,292.0px); }
-  14.4% { opacity: 1; transform: translate(110.0px,292.0px); }
-  16.37% { opacity: 1; transform: translate(110px,160px); }
-  25.35% { opacity: 1; transform: translate(710px,160px); }
-  25.8% { opacity: 1; transform: translate(710.0px,130.0px); }
-  25.8% { opacity: 1; transform: translate(710.0px,130.0px); }
-  26.25% { opacity: 1; transform: translate(710px,160px); }
-  35.23% { opacity: 1; transform: translate(110px,160px); }
-  37.2% { opacity: 1; transform: translate(110.0px,292.0px); }
-  37.52% { opacity: 0; transform: translate(110.0px,292.0px); }
+  14.09% { opacity: 0; transform: translate(110.0px,292.0px); }
+  14.29% { opacity: 1; transform: translate(110.0px,292.0px); }
+  16.25% { opacity: 1; transform: translate(110px,160px); }
+  25.16% { opacity: 1; transform: translate(710px,160px); }
+  25.6% { opacity: 1; transform: translate(710.0px,130.0px); }
+  25.6% { opacity: 1; transform: translate(710.0px,130.0px); }
+  26.05% { opacity: 1; transform: translate(710px,160px); }
+  34.96% { opacity: 1; transform: translate(110px,160px); }
+  36.92% { opacity: 1; transform: translate(110.0px,292.0px); }
+  37.23% { opacity: 0; transform: translate(110.0px,292.0px); }
   100% { opacity: 0; transform: translate(110.0px,292.0px); }
 }
 @keyframes dot {
   0% { opacity: 0; transform: translate(138.0px,320.0px); }
-  39.34% { opacity: 0; transform: translate(138.0px,320.0px); }
-  39.54% { opacity: 1; transform: translate(138.0px,320.0px); }
-  42.86% { opacity: 1; transform: translate(360.0px,320.0px); }
-  45.59% { opacity: 1; transform: translate(400.0px,320.0px); }
-  46.48% { opacity: 1; transform: translate(460.0px,320.0px); }
-  46.79% { opacity: 0; transform: translate(460.0px,320.0px); }
-  69.2% { opacity: 0; transform: translate(400.0px,320.0px); }
-  69.4% { opacity: 1; transform: translate(400.0px,320.0px); }
-  70.29% { opacity: 1; transform: translate(460.0px,320.0px); }
-  70.6% { opacity: 0; transform: translate(460.0px,320.0px); }
+  39.04% { opacity: 0; transform: translate(138.0px,320.0px); }
+  39.23% { opacity: 1; transform: translate(138.0px,320.0px); }
+  42.53% { opacity: 1; transform: translate(360.0px,320.0px); }
+  45.23% { opacity: 1; transform: translate(400.0px,320.0px); }
+  46.12% { opacity: 1; transform: translate(460.0px,320.0px); }
+  46.43% { opacity: 0; transform: translate(460.0px,320.0px); }
+  73.8% { opacity: 0; transform: translate(400.0px,320.0px); }
+  74% { opacity: 1; transform: translate(400.0px,320.0px); }
+  74.89% { opacity: 1; transform: translate(460.0px,320.0px); }
+  75.2% { opacity: 0; transform: translate(460.0px,320.0px); }
   100% { opacity: 0; transform: translate(460.0px,320.0px); }
 }
 @keyframes pkg {
   0% { opacity: 0; transform: translate(760px,125px); }
-  47.84% { opacity: 0; transform: translate(760px,125px); }
-  48.04% { opacity: 1; transform: translate(760px,125px); }
-  49.91% { opacity: 1; transform: translate(760px,250px); }
-  51.71% { opacity: 1; transform: translate(640px,250px); }
-  52.5% { opacity: 1; transform: translate(640.0px,303.0px); }
-  55.61% { opacity: 1; transform: translate(657.0px,320.0px); }
-  56.9% { opacity: 1; transform: translate(743.0px,320.0px); }
-  57.21% { opacity: 0; transform: translate(743.0px,320.0px); }
-  60.98% { opacity: 0; transform: translate(797.0px,320.0px); }
-  61.18% { opacity: 1; transform: translate(797.0px,320.0px); }
-  62.39% { opacity: 1; transform: translate(878.0px,320.0px); }
-  62.7% { opacity: 0; transform: translate(878.0px,320.0px); }
-  71.66% { opacity: 0; transform: translate(760px,125px); }
-  71.85% { opacity: 1; transform: translate(760px,125px); }
-  73.72% { opacity: 1; transform: translate(760px,250px); }
-  75.52% { opacity: 1; transform: translate(640px,250px); }
-  76.31% { opacity: 1; transform: translate(640.0px,303.0px); }
-  79.42% { opacity: 1; transform: translate(657.0px,320.0px); }
-  80.71% { opacity: 1; transform: translate(743.0px,320.0px); }
-  81.02% { opacity: 0; transform: translate(743.0px,320.0px); }
-  100% { opacity: 0; transform: translate(743.0px,320.0px); }
+  47.48% { opacity: 0; transform: translate(760px,125px); }
+  47.67% { opacity: 1; transform: translate(760px,125px); }
+  49.52% { opacity: 1; transform: translate(760px,250px); }
+  51.31% { opacity: 1; transform: translate(640px,250px); }
+  52.09% { opacity: 1; transform: translate(640.0px,303.0px); }
+  55.18% { opacity: 1; transform: translate(657.0px,320.0px); }
+  56.46% { opacity: 1; transform: translate(743.0px,320.0px); }
+  56.77% { opacity: 0; transform: translate(743.0px,320.0px); }
+  76.24% { opacity: 0; transform: translate(760px,125px); }
+  76.43% { opacity: 1; transform: translate(760px,125px); }
+  78.29% { opacity: 1; transform: translate(760px,250px); }
+  80.07% { opacity: 1; transform: translate(640px,250px); }
+  80.86% { opacity: 1; transform: translate(640.0px,303.0px); }
+  83.95% { opacity: 1; transform: translate(657.0px,320.0px); }
+  85.22% { opacity: 1; transform: translate(743.0px,320.0px); }
+  85.53% { opacity: 0; transform: translate(743.0px,320.0px); }
+  89.66% { opacity: 0; transform: translate(797.0px,320.0px); }
+  89.86% { opacity: 1; transform: translate(797.0px,320.0px); }
+  90.88% { opacity: 1; transform: translate(866.0px,320.0px); }
+  91.19% { opacity: 0; transform: translate(866.0px,320.0px); }
+  100% { opacity: 0; transform: translate(866.0px,320.0px); }
 }
 @keyframes back {
-  0% { opacity: 0; transform: translate(770.0px,337.0px); }
-  87.13% { opacity: 0; transform: translate(770.0px,337.0px); }
-  87.32% { opacity: 1; transform: translate(770.0px,337.0px); }
-  88.15% { opacity: 1; transform: translate(770px,392px); }
-  90.02% { opacity: 1; transform: translate(895px,392px); }
-  90.78% { opacity: 1; transform: translate(895.0px,341.0px); }
-  91.09% { opacity: 0; transform: translate(895.0px,341.0px); }
-  100% { opacity: 0; transform: translate(895.0px,341.0px); }
+  0% { opacity: 0; transform: translate(770.0px,334.0px); }
+  63.22% { opacity: 0; transform: translate(770.0px,334.0px); }
+  63.41% { opacity: 1; transform: translate(770.0px,334.0px); }
+  64.27% { opacity: 1; transform: translate(770px,392px); }
+  66.13% { opacity: 1; transform: translate(895px,392px); }
+  67.05% { opacity: 1; transform: translate(895.0px,330.0px); }
+  67.36% { opacity: 0; transform: translate(895.0px,330.0px); }
+  100% { opacity: 0; transform: translate(895.0px,330.0px); }
 }
 @keyframes gMerge {
   0% { opacity: 0; }
   0.58% { opacity: 0; }
-  1.17% { opacity: 1; }
-  3.5% { opacity: 1; }
-  4.47% { opacity: 0; }
+  1.16% { opacity: 1; }
+  3.47% { opacity: 1; }
+  4.44% { opacity: 0; }
   100% { opacity: 0; }
 }
 @keyframes gRp {
   0% { opacity: 0; }
-  2.95% { opacity: 0; }
-  3.53% { opacity: 1; }
-  6.26% { opacity: 1; }
-  7.23% { opacity: 0; }
+  2.93% { opacity: 0; }
+  3.5% { opacity: 1; }
+  6.21% { opacity: 1; }
+  7.17% { opacity: 0; }
   100% { opacity: 0; }
 }
 @keyframes gTag {
   0% { opacity: 0; }
-  5.7% { opacity: 0; }
-  6.29% { opacity: 1; }
-  8.62% { opacity: 1; }
-  9.59% { opacity: 0; }
+  5.66% { opacity: 0; }
+  6.24% { opacity: 1; }
+  8.55% { opacity: 1; }
+  9.52% { opacity: 0; }
   100% { opacity: 0; }
 }
 @keyframes gRel {
   0% { opacity: 0; }
-  9.92% { opacity: 0; }
-  10.51% { opacity: 1; }
-  18.29% { opacity: 1; }
-  19.26% { opacity: 0; }
+  9.85% { opacity: 0; }
+  10.42% { opacity: 1; }
+  18.15% { opacity: 1; }
+  19.11% { opacity: 0; }
   100% { opacity: 0; }
 }
 @keyframes gSvc {
   0% { opacity: 0; }
-  12.65% { opacity: 0; }
-  13.23% { opacity: 1; }
-  15.18% { opacity: 1; }
-  16.15% { opacity: 0; }
-  36.23% { opacity: 0; }
-  36.82% { opacity: 1; }
-  38.76% { opacity: 1; }
-  39.73% { opacity: 0; }
+  12.55% { opacity: 0; }
+  13.13% { opacity: 1; }
+  15.06% { opacity: 1; }
+  16.02% { opacity: 0; }
+  35.95% { opacity: 0; }
+  36.53% { opacity: 1; }
+  38.46% { opacity: 1; }
+  39.43% { opacity: 0; }
   100% { opacity: 0; }
 }
 @keyframes gYou {
   0% { opacity: 0; }
-  43.06% { opacity: 0; }
-  43.64% { opacity: 1; }
-  47.14% { opacity: 1; }
-  48.11% { opacity: 0; }
-  65.82% { opacity: 0; }
-  66.4% { opacity: 1; }
-  68.74% { opacity: 1; }
-  69.71% { opacity: 0; }
+  42.72% { opacity: 0; }
+  43.3% { opacity: 1; }
+  46.78% { opacity: 1; }
+  47.74% { opacity: 0; }
+  70.45% { opacity: 0; }
+  71.03% { opacity: 1; }
+  73.34% { opacity: 1; }
+  74.31% { opacity: 0; }
   100% { opacity: 0; }
 }
 @keyframes gTask {
   0% { opacity: 0; }
-  45.51% { opacity: 0; }
-  46.09% { opacity: 1; }
-  49.6% { opacity: 1; }
-  50.57% { opacity: 0; }
-  69.32% { opacity: 0; }
-  69.9% { opacity: 1; }
-  73.41% { opacity: 1; }
-  74.38% { opacity: 0; }
+  45.16% { opacity: 0; }
+  45.74% { opacity: 1; }
+  49.21% { opacity: 1; }
+  50.18% { opacity: 0; }
+  73.92% { opacity: 0; }
+  74.5% { opacity: 1; }
+  77.98% { opacity: 1; }
+  78.94% { opacity: 0; }
   100% { opacity: 0; }
 }
 @keyframes gDl {
   0% { opacity: 0; }
-  51.53% { opacity: 0; }
-  52.11% { opacity: 1; }
-  55.61% { opacity: 1; }
-  56.58% { opacity: 0; }
-  75.34% { opacity: 0; }
-  75.92% { opacity: 1; }
-  79.42% { opacity: 1; }
-  80.4% { opacity: 0; }
+  51.13% { opacity: 0; }
+  51.71% { opacity: 1; }
+  55.18% { opacity: 1; }
+  56.15% { opacity: 0; }
+  79.89% { opacity: 0; }
+  80.47% { opacity: 1; }
+  83.95% { opacity: 1; }
+  84.91% { opacity: 0; }
   100% { opacity: 0; }
 }
 @keyframes gInst {
   0% { opacity: 0; }
-  55.93% { opacity: 0; }
-  56.51% { opacity: 1; }
-  61.96% { opacity: 1; }
-  62.93% { opacity: 0; }
-  79.74% { opacity: 0; }
-  80.32% { opacity: 1; }
-  85.77% { opacity: 1; }
-  86.74% { opacity: 0; }
+  55.49% { opacity: 0; }
+  56.07% { opacity: 1; }
+  61.87% { opacity: 1; }
+  62.83% { opacity: 0; }
+  84.26% { opacity: 0; }
+  84.84% { opacity: 1; }
+  90.63% { opacity: 1; }
+  91.59% { opacity: 0; }
   100% { opacity: 0; }
 }
 @keyframes assets {
   0% { opacity: 0; }
-  12.26% { opacity: 0; }
-  12.84% { opacity: 1; }
-  98.83% { opacity: 1; }
+  12.16% { opacity: 0; }
+  12.74% { opacity: 1; }
+  98.84% { opacity: 1; }
   99.81% { opacity: 0; }
   100% { opacity: 0; }
 }
 @keyframes notice {
   0% { opacity: 0; }
-  36.62% { opacity: 0; }
-  37.2% { opacity: 1; }
-  98.83% { opacity: 1; }
+  36.34% { opacity: 0; }
+  36.92% { opacity: 1; }
+  98.84% { opacity: 1; }
   99.81% { opacity: 0; }
   100% { opacity: 0; }
 }
 @keyframes sha {
   0% { opacity: 0; }
-  53.86% { opacity: 0; }
-  54.44% { opacity: 1; }
-  69.4% { opacity: 1; }
-  70.37% { opacity: 0; }
-  77.67% { opacity: 0; }
-  78.26% { opacity: 1; }
-  98.83% { opacity: 1; }
+  53.45% { opacity: 0; }
+  54.02% { opacity: 1; }
+  74% { opacity: 1; }
+  74.96% { opacity: 0; }
+  82.21% { opacity: 0; }
+  82.79% { opacity: 1; }
+  98.84% { opacity: 1; }
   99.81% { opacity: 0; }
   100% { opacity: 0; }
 }
 @keyframes backup {
   0% { opacity: 0; }
-  58.26% { opacity: 0; }
-  58.84% { opacity: 1; }
-  69.4% { opacity: 1; }
-  70.37% { opacity: 0; }
-  82.07% { opacity: 0; }
-  82.65% { opacity: 1; }
-  98.83% { opacity: 1; }
-  99.81% { opacity: 0; }
-  100% { opacity: 0; }
-}
-@keyframes live {
-  0% { opacity: 0; }
-  61.81% { opacity: 0; }
-  62.39% { opacity: 1; }
-  69.4% { opacity: 1; }
-  70.37% { opacity: 0; }
+  57.43% { opacity: 0; }
+  58% { opacity: 1; }
+  63.41% { opacity: 1; }
+  64.37% { opacity: 0; }
+  86.19% { opacity: 0; }
+  86.77% { opacity: 1; }
+  90.88% { opacity: 1; }
+  91.85% { opacity: 0; }
   100% { opacity: 0; }
 }
 @keyframes err {
   0% { opacity: 0; }
-  84.41% { opacity: 0; }
-  84.99% { opacity: 1; }
-  98.83% { opacity: 1; }
-  99.81% { opacity: 0; }
+  60.51% { opacity: 0; }
+  61.09% { opacity: 1; }
+  74% { opacity: 1; }
+  74.96% { opacity: 0; }
+  100% { opacity: 0; }
+}
+@keyframes oldv {
+  0% { opacity: 0; }
+  0.04% { opacity: 0; }
+  0.08% { opacity: 1; }
+  56.46% { opacity: 1; }
+  57.43% { opacity: 0; }
+  66.47% { opacity: 0; }
+  67.05% { opacity: 1; }
+  85.22% { opacity: 1; }
+  86.19% { opacity: 0; }
+  100% { opacity: 0; }
+}
+@keyframes down {
+  0% { opacity: 0; }
+  55.88% { opacity: 0; }
+  56.46% { opacity: 1; }
+  67.05% { opacity: 1; }
+  68.01% { opacity: 0; }
+  84.65% { opacity: 0; }
+  85.22% { opacity: 1; }
+  90.88% { opacity: 1; }
+  91.85% { opacity: 0; }
   100% { opacity: 0; }
 }
 @keyframes restore {
   0% { opacity: 0; }
-  90.2% { opacity: 0; }
-  90.78% { opacity: 1; }
-  98.83% { opacity: 1; }
+  66.47% { opacity: 0; }
+  67.05% { opacity: 1; }
+  85.22% { opacity: 1; }
+  86.19% { opacity: 0; }
+  100% { opacity: 0; }
+}
+@keyframes newv {
+  0% { opacity: 0; }
+  90.3% { opacity: 0; }
+  90.88% { opacity: 1; }
+  98.84% { opacity: 1; }
   99.81% { opacity: 0; }
   100% { opacity: 0; }
 }
-@keyframes railDl { 0%, 47.84% { opacity: 0; } 48.62%, 98.44% { opacity: 1; } 100% { opacity: 0; } }
-@keyframes railFail { 0%, 87.13% { opacity: 0; } 87.91%, 98.44% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes railDl { 0%, 47.48% { opacity: 0; } 48.25%, 98.46% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes railFail { 0%, 63.22% { opacity: 0; } 63.99%, 98.46% { opacity: 1; } 100% { opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
   .anim * { animation: none !important; }
@@ -312,8 +339,8 @@ text { font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans
   <path class="rail" d="M134,104 H222 M298,104 H360 M440,104 H600"/>
   <path class="rail" d="M110,284 V160 H710 V138"/>
   <path class="rail railDl" d="M760,138 V250 H640 V290"/>
-  <path class="rail" d="M146,320 H352 M408,320 H452 M568,320 H610 M670,320 H730 M810,320 H865"/>
-  <path class="rail railFail" d="M770,346 V392 H895 V350" style="stroke:var(--err)"/>
+  <path class="rail" d="M146,320 H352 M408,320 H452 M568,320 H610 M670,320 H730 M810,320 H853"/>
+  <path class="rail railFail" d="M770,346 V392 H895 V342" style="stroke:var(--err)"/>
   <text x="400" y="176" class="small">a cada 6 h, ou "Verificar atualizações"</text>
 
   <!-- o que viaja: antes dos ícones, para passar por trás deles -->
@@ -321,7 +348,7 @@ text { font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans
   <g class="ask"><circle r="6" fill="var(--brass)"/></g>
   <g class="dot"><circle r="6" fill="var(--accent)"/></g>
   <g class="pkg"><use href="#pacote"/></g>
-  <g class="back"><circle r="7" fill="var(--err)"/></g>
+  <g class="back"><circle r="10" fill="var(--surface)" stroke="var(--brass)" stroke-width="1.4"/><path d="M-5,-3 H5 V4 H-5 Z M-5,-3 L-3,-6 H3 L5,-3" fill="none" stroke="var(--brass)" stroke-width="1.3" stroke-linejoin="round"/></g>
 
   <!-- GitHub -->
   <g transform="translate(110,104)">
@@ -338,7 +365,7 @@ text { font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans
   <g transform="translate(400,104)">
     <path d="M-40,-14 H28 L40,0 L28,14 H-40 Z" class="box"/><path class="glow gTag" d="M-40,-14 H28 L40,0 L28,14 H-40 Z"/>
     <circle cx="28" cy="0" r="2.5" fill="var(--soft)"/>
-    <text x="-8" y="4" text-anchor="middle" class="mono" style="fill:var(--ink)">vX.Y.Z</text>
+    <text x="-8" y="4" text-anchor="middle" class="mono" style="fill:var(--ink)">v1.17.0</text>
   </g>
   <g transform="translate(710,104)">
     <rect x="-110" y="-34" width="220" height="68" rx="10" class="box"/><rect class="glow gRel" x="-110" y="-34" width="220" height="68" rx="10"/>
@@ -358,7 +385,7 @@ text { font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans
   </g>
   <g class="notice" transform="translate(250,320)">
     <rect x="-52" y="-15" width="104" height="30" rx="15" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.2"/>
-    <text y="5" text-anchor="middle" style="font-size:12px; fill:var(--accent); font-weight:600">vX.Y.Z · Ver</text>
+    <text y="5" text-anchor="middle" style="font-size:12px; fill:var(--accent); font-weight:600">v1.17.0 · Ver</text>
   </g>
   <g transform="translate(380,320)">
     <circle r="28" class="box"/><circle class="glow gYou" r="28"/>
@@ -383,11 +410,17 @@ text { font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans
     <g class="backup" transform="translate(0,-26)"><circle r="10" fill="var(--surface)" stroke="var(--soft)" stroke-width="1.2"/><path d="M-5,-3 H5 V4 H-5 Z M-5,-3 L-3,-6 H3 L5,-3" fill="none" stroke="var(--soft)" stroke-width="1.2" stroke-linejoin="round"/></g>
     <g class="err" transform="translate(30,-26)"><circle r="10" fill="var(--err-soft)" stroke="var(--err)" stroke-width="1.2"/><path d="M-3.5,-3.5 L3.5,3.5 M3.5,-3.5 L-3.5,3.5" stroke="var(--err)" stroke-width="1.6" stroke-linecap="round"/></g>
   </g>
+  <!-- no ar: a versão que está rodando -->
   <g transform="translate(895,320)">
-    <circle r="30" class="box"/>
-    <g class="live"><circle r="30" fill="var(--ok-soft)" stroke="var(--ok)" stroke-width="1.6"/><path d="M-9,0 L-3,6 L10,-7" fill="none" stroke="var(--ok)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></g>
-    <g class="restore"><circle r="30" fill="var(--surface)" stroke="var(--brass)" stroke-width="1.6"/><path d="M6,-7 A9,9 0 1 0 9,3 M6,-12 V-6 H0" fill="none" stroke="var(--brass)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>
-    <text y="-40" text-anchor="middle" class="small">no ar</text>
+    <rect x="-42" y="-22" width="84" height="44" rx="10" class="box"/>
+    <g class="oldv"><text y="5" text-anchor="middle" class="mono" style="font-size:13px; fill:var(--ink)">v1.16.0</text></g>
+    <g class="down"><rect x="-42" y="-22" width="84" height="44" rx="10" fill="var(--sunk)" stroke="var(--line-strong)" stroke-dasharray="4 3"/>
+      <text y="5" text-anchor="middle" class="small">parado</text></g>
+    <g class="newv"><rect x="-42" y="-22" width="84" height="44" rx="10" fill="var(--ok-soft)" stroke="var(--ok)" stroke-width="1.6"/>
+      <text y="5" text-anchor="middle" class="mono" style="font-size:13px; fill:var(--ok); font-weight:700">v1.17.0</text></g>
+    <g class="restore" transform="translate(40,-22)"><circle r="11" fill="var(--surface)" stroke="var(--brass)" stroke-width="1.6"/>
+      <path d="M3.5,-4.5 A5.5,5.5 0 1 0 5.5,1.5 M3.5,-8 V-4 H-0.5" fill="none" stroke="var(--brass)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></g>
+    <text y="-32" text-anchor="middle" class="small">no ar</text>
   </g>
 
   <!-- os números -->
