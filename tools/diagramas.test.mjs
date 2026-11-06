@@ -59,6 +59,18 @@ test('SVG na saída que nenhum modelo gera é sobra', () => {
     [`${join(pasta, 'saida', 'velho-claro.svg')} (sobra: apague)`]);
 });
 
+test('nenhuma tag dos modelos repete um atributo (o navegador para de desenhar ali)', () => {
+  const repetidos = [];
+  for (const [caminho, conteudo] of Object.entries(gerar())) {
+    for (const [tag] of conteudo.matchAll(/<[a-zA-Z][^<>]*>/g)) {
+      const nomes = [...tag.matchAll(/\s([a-zA-Z:-]+)=/g)].map((m) => m[1]);
+      const dup = nomes.find((n, i) => nomes.indexOf(n) !== i);
+      if (dup) repetidos.push(`${caminho.split('/').pop()}: ${dup} em ${tag.slice(0, 60)}`);
+    }
+  }
+  assert.deepEqual(repetidos, []);
+});
+
 test('os SVGs do repositório estão em dia com os modelos', () => {
   assert.deepEqual(desatualizados(), [], 'rode node tools/diagramas.mjs e commite o .github/readme/');
 });

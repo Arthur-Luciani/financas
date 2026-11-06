@@ -3,205 +3,342 @@
 eventos-de-dominio-escuro.svg: o evento de domínio, da entidade ao trabalho depois do commit (ADR-0045).
 Gerado por tools/diagramas.mjs a partir de tools/diagramas/eventos-de-dominio.svg: não edite o
 .github/readme/, edite o modelo e rode `node tools/diagramas.mjs`. A versão clara e a escura diferem só nas cores.
-Fica no docs/dominio.md, então o texto é em português.
+Fica no docs/dominio.md, em português.
 
-O exemplo é o PayeeDocumentAdded (o favorecido ganhou um CNPJ → a consulta na BrasilAPI); o pedido do email anda igual.
-Loop de 14 s, uma duração só. Linha do tempo (segundos):
-0 a 1,3    o evento nasce na entidade (o Payee ganha o CNPJ)
-1,3 a 2,7  a entidade vai ao repositório, que grava e publica
-2,7 a 3,6  a publicação é gravada no event_publication, na mesma transação
-3,6 a 4,3  commit (com rollback a publicação some e ninguém acorda: a nota em baixo)
-4,3 a 7,6  depois do commit, em outra transação: o listener (@Async) chama o caso de uso, que chama a BrasilAPI
-7,6 a 8,4  a BrasilAPI está fora: fonte fora não para a publicação
-8,4 a 10,4 espera crescente (1 min, 5 min, 30 min, 2 h e depois a cada 12 h) e reenvio ao listener
-10,4 a 11,8 o caso de uso relê o estado e consulta de novo
-11,8 a 12,6 a BrasilAPI responde: a empresa volta ao caso de uso, que a guarda
-12,6 a 13,0 a publicação fica concluída
-12,8 a 14  quadro final parado e o loop recomeça
-Com prefers-reduced-motion, nada anima: fica o quadro final (a publicação concluída).
+O que o desenho quer mostrar são as duas garantias do ADR-0045, não a cadeia de chamadas:
+- o dado e a publicação nascem juntos, na mesma transação (o envelope tracejado): com rollback, os dois somem juntos e
+  nada atravessa o commit;
+- depois do commit, a publicação fica na event_publication e muda de estado (⚡ pendente, ⏱ esperando, ✓ concluída)
+  até o trabalho dar certo, mesmo com a fonte fora.
+O exemplo é o PayeeDocumentAdded: o favorecido ganha um CNPJ, e o listener consulta a BrasilAPI.
+Os números casam com a lista do dominio.md: 1 o evento nasce, 2 a publicação é gravada, 3 commit, 4 o listener e a
+fonte fora, 5 a empresa volta.
+
+Loop de 18,9 s com duas passadas. Na primeira, rollback: o CNPJ e a linha da publicação somem juntos. Na segunda, commit:
+o evento atravessa o portão, a BrasilAPI está fora (a linha espera), e na nova tentativa a empresa volta (a linha conclui).
+Os pontos andam a 230 px/s e passam por trás dos ícones; as esperas são fixas. Os tempos foram calculados de uma lista
+de passos (caminho, espera): mudou um caminho, recalcule a sequência inteira.
+Com prefers-reduced-motion, nada anima: fica o quadro final (commit, a publicação concluída).
 -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400" width="960" height="400" role="img" aria-labelledby="t d">
 <title id="t">Eventos de domínio no Cofre</title>
-<desc id="d">O evento nasce na entidade, o repositório grava e publica, e a publicação é gravada na tabela event_publication na mesma transação. Com rollback, a publicação some e ninguém é acordado. Depois do commit, em outra transação, o listener assíncrono chama o caso de uso, que chama a BrasilAPI. Se a fonte está fora, a publicação espera (1 min, 5 min, 30 min, 2 h e depois a cada 12 h) e é reenviada; quando a fonte responde, a empresa volta ao caso de uso, que a guarda, e a publicação fica concluída.</desc>
+<desc id="d">À esquerda, uma transação: o favorecido ganha um CNPJ, o evento nasce nele e a publicação é gravada na event_publication, juntos. No meio, o commit. Numa primeira vez a transação cai (rollback): o CNPJ e a publicação somem juntos, e nada passa. Na segunda, o commit passa: depois dele, o listener consulta a BrasilAPI; a fonte está fora, e a publicação fica esperando (1 min, 5 min, 30 min, 2 h, 12 h); na nova tentativa a empresa volta, e a publicação fica concluída.</desc>
 <style>
 :root { --bg:#1b1614; --surface:#25201d; --sunk:#211b19; --ink:#f1ebe1; --soft:#c9bfb4; --muted:#968a80; --line:#3a322d;
   --line-strong:#54493f; --accent:#d9837a; --accent-soft:#3a2523; --brass:#d8b26a; --ok:#7fbf9a; --ok-soft:#20302a;
   --err:#e0957f; --err-soft:#3a2420; }
 text { font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif; fill: var(--ink); }
-.mono { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 13px; fill: var(--ink); }
+.mono { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 12px; fill: var(--soft); }
 .small { font-size: 12px; fill: var(--muted); }
+.lane { font-size: 12px; font-weight: 700; letter-spacing: .06em; fill: var(--soft); }
 .box { fill: var(--surface); stroke: var(--line-strong); stroke-width: 1.2; }
 .ico { fill: none; stroke: var(--soft); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .rail { stroke: var(--line-strong); stroke-width: 1.5; stroke-dasharray: 2 5; fill: none; stroke-linecap: round; }
-.glow { fill: none; stroke: var(--accent); stroke-width: 2; opacity: 0; }
+.glow { fill: none; stroke: var(--accent); stroke-width: 2.2; opacity: 0; }
+.badge { fill: var(--brass); }
+.badge-n { font-size: 12px; font-weight: 700; fill: var(--surface); }
 
-/* estado padrão = quadro final (é o que fica com movimento reduzido) */
-.mv, .pend, .fail { opacity: 0; }
+/* estado padrão = o quadro final (é o que fica com movimento reduzido) */
+.evt, .co, .pend, .esp, .gateErr, .rbTxt, .apiErr, .waitTxt, .envErr, .envOk { opacity: 0; }
 
-.anim .evt   { animation: evt 14s linear infinite; }
-.anim .resp  { animation: resp 14s linear infinite; }
-.anim .row   { animation: row 14s linear infinite; }
-.anim .pend  { animation: pend 14s linear infinite; }
-.anim .done  { animation: done 14s linear infinite; }
-.anim .fail  { animation: fail 14s linear infinite; }
-.anim .okb   { animation: okb 14s linear infinite; }
-.anim .gEnt  { animation: gEnt 14s linear infinite; }
-.anim .gRepo { animation: gRepo 14s linear infinite; }
-.anim .gTab  { animation: gTab 14s linear infinite; }
-.anim .gCommit { animation: gCommit 14s linear infinite; }
-.anim .gLis  { animation: gLis 14s linear infinite; }
-.anim .gUc   { animation: gUc 14s linear infinite; }
-.anim .gClock { animation: gClock 14s linear infinite; }
+.anim .evt { animation: evt 18.9s linear infinite; }
+.anim .co { animation: co 18.9s linear infinite; }
+.anim .gPayee { animation: gPayee 18.9s linear infinite; }
+.anim .gTab { animation: gTab 18.9s linear infinite; }
+.anim .envErr { animation: envErr 18.9s linear infinite; }
+.anim .envOk { animation: envOk 18.9s linear infinite; }
+.anim .gLis { animation: gLis 18.9s linear infinite; }
+.anim .cnpj { animation: cnpj 18.9s linear infinite; }
+.anim .row { animation: row 18.9s linear infinite; }
+.anim .pend { animation: pend 18.9s linear infinite; }
+.anim .esp { animation: esp 18.9s linear infinite; }
+.anim .done { animation: done 18.9s linear infinite; }
+.anim .gateErr { animation: gateErr 18.9s linear infinite; }
+.anim .rbTxt { animation: rbTxt 18.9s linear infinite; }
+.anim .gateOk { animation: gateOk 18.9s linear infinite; }
+.anim .apiErr { animation: apiErr 18.9s linear infinite; }
+.anim .apiOk { animation: apiOk 18.9s linear infinite; }
+.anim .waitTxt { animation: waitTxt 18.9s linear infinite; }
 
 @keyframes evt {
-  0%      { opacity: 0; transform: translate(110px,140px) scale(.4); }
-  3%      { opacity: 1; transform: translate(110px,140px) scale(1.2); }
-  6%,9%   { opacity: 1; transform: translate(110px,140px) scale(1); }
-  17%,19% { opacity: 1; transform: translate(270px,140px); }
-  25%     { opacity: 1; transform: translate(430px,152px); }
-  26%     { opacity: 0; transform: translate(430px,152px); }
-  31%     { opacity: 0; transform: translate(505px,140px); }
-  32%     { opacity: 1; transform: translate(505px,140px); }
-  40%,42% { opacity: 1; transform: translate(650px,140px); }
-  47%,49% { opacity: 1; transform: translate(790px,140px); }
-  54%     { opacity: 1; transform: translate(872px,140px); }
-  55%     { opacity: 0; transform: translate(872px,140px); }
-  59.5%   { opacity: 0; transform: translate(905px,172px); }
-  60%     { opacity: 1; transform: translate(905px,172px); }
-  64%     { opacity: 1; transform: translate(905px,280px); }
-  68%     { opacity: 1; transform: translate(748px,280px); }
-  69%     { opacity: 0; transform: translate(748px,280px); }
-  73.5%   { opacity: 0; transform: translate(692px,280px); }
-  74%     { opacity: 1; transform: translate(692px,280px); }
-  76%     { opacity: 1; transform: translate(650px,280px); }
-  78%     { opacity: 1; transform: translate(650px,140px); }
-  81%     { opacity: 1; transform: translate(790px,140px); }
-  84%     { opacity: 1; transform: translate(872px,140px); }
-  84.5%,100% { opacity: 0; transform: translate(872px,140px); }
+  0% { opacity: 0; transform: translate(130.0px,166.0px); }
+  5.03% { opacity: 0; transform: translate(130.0px,166.0px); }
+  5.29% { opacity: 1; transform: translate(130.0px,166.0px); }
+  7.5% { opacity: 1; transform: translate(130px,262px); }
+  8.97% { opacity: 1; transform: translate(194.0px,262.0px); }
+  9.39% { opacity: 0; transform: translate(194.0px,262.0px); }
+  29.87% { opacity: 0; transform: translate(130.0px,166.0px); }
+  30.14% { opacity: 1; transform: translate(130.0px,166.0px); }
+  32.34% { opacity: 1; transform: translate(130px,262px); }
+  33.82% { opacity: 1; transform: translate(194.0px,262.0px); }
+  34.24% { opacity: 0; transform: translate(194.0px,262.0px); }
+  42.55% { opacity: 0; transform: translate(386.0px,262.0px); }
+  42.81% { opacity: 1; transform: translate(386.0px,262.0px); }
+  44.05% { opacity: 1; transform: translate(440px,262px); }
+  45.57% { opacity: 1; transform: translate(440px,196px); }
+  48.15% { opacity: 1; transform: translate(552.0px,196.0px); }
+  49.74% { opacity: 1; transform: translate(648.0px,196.0px); }
+  54.01% { opacity: 1; transform: translate(834.0px,196.0px); }
+  54.44% { opacity: 0; transform: translate(834.0px,196.0px); }
+  66.98% { opacity: 0; transform: translate(386.0px,262.0px); }
+  67.24% { opacity: 1; transform: translate(386.0px,262.0px); }
+  68.48% { opacity: 1; transform: translate(440px,262px); }
+  70% { opacity: 1; transform: translate(440px,196px); }
+  72.58% { opacity: 1; transform: translate(552.0px,196.0px); }
+  74.17% { opacity: 1; transform: translate(648.0px,196.0px); }
+  78.44% { opacity: 1; transform: translate(834.0px,196.0px); }
+  78.87% { opacity: 0; transform: translate(834.0px,196.0px); }
+  100% { opacity: 0; transform: translate(834.0px,196.0px); }
 }
-@keyframes resp {
-  0%,85%  { opacity: 0; transform: translate(872px,140px); }
-  85.5%   { opacity: 1; transform: translate(872px,140px); }
-  90%     { opacity: 1; transform: translate(790px,140px); }
-  90.5%,100% { opacity: 0; transform: translate(790px,140px); }
+@keyframes co {
+  0% { opacity: 0; transform: translate(834.0px,196.0px); }
+  80.3% { opacity: 0; transform: translate(834.0px,196.0px); }
+  80.56% { opacity: 1; transform: translate(834.0px,196.0px); }
+  84.84% { opacity: 1; transform: translate(648.0px,196.0px); }
+  85.26% { opacity: 0; transform: translate(648.0px,196.0px); }
+  100% { opacity: 0; transform: translate(648.0px,196.0px); }
 }
-@keyframes row  { 0%,24% { opacity: 0; } 26%,96% { opacity: 1; } 99%,100% { opacity: 0; } }
-@keyframes pend { 0%,24% { opacity: 0; } 26%,91% { opacity: 1; } 92%,100% { opacity: 0; } }
-@keyframes done { 0%,91% { opacity: 0; } 93%,96% { opacity: 1; } 99%,100% { opacity: 0; } }
-@keyframes fail { 0%,54% { opacity: 0; } 55%,60% { opacity: 1; } 62%,100% { opacity: 0; } }
-@keyframes okb  { 0%,83% { opacity: 0; } 85%,96% { opacity: 1; } 99%,100% { opacity: 0; } }
-@keyframes gEnt  { 0% { opacity: 0; } 2%,9% { opacity: 1; } 11%,100% { opacity: 0; } }
-@keyframes gRepo { 0%,16% { opacity: 0; } 17%,20% { opacity: 1; } 22%,100% { opacity: 0; } }
-@keyframes gTab  { 0%,24% { opacity: 0; } 25%,30% { opacity: 1; } 32%,100% { opacity: 0; } }
-@keyframes gCommit { 0%,26% { opacity: 0; } 27%,31% { opacity: 1; } 33%,100% { opacity: 0; } }
-@keyframes gLis  { 0%,39% { opacity: 0; } 40%,43% { opacity: 1; } 45%,77% { opacity: 0; } 78%,80% { opacity: 1; } 82%,100% { opacity: 0; } }
-@keyframes gUc   { 0%,46% { opacity: 0; } 47%,50% { opacity: 1; } 52%,80% { opacity: 0; } 81%,82% { opacity: 1; } 84%,89% { opacity: 0; } 90%,93% { opacity: 1; } 95%,100% { opacity: 0; } }
-@keyframes gClock { 0%,67% { opacity: 0; } 68%,74% { opacity: 1; } 76%,100% { opacity: 0; } }
+@keyframes gPayee {
+  0% { opacity: 0; }
+  0.79% { opacity: 0; }
+  1.59% { opacity: 1; }
+  6.88% { opacity: 1; }
+  8.2% { opacity: 0; }
+  25.64% { opacity: 0; }
+  26.43% { opacity: 1; }
+  31.72% { opacity: 1; }
+  33.05% { opacity: 0; }
+  100% { opacity: 0; }
+}
+@keyframes gTab {
+  0% { opacity: 0; }
+  7.65% { opacity: 0; }
+  8.44% { opacity: 1; }
+  12.15% { opacity: 1; }
+  13.47% { opacity: 0; }
+  32.49% { opacity: 0; }
+  33.29% { opacity: 1; }
+  36.99% { opacity: 1; }
+  38.31% { opacity: 0; }
+  100% { opacity: 0; }
+}
+@keyframes envErr {
+  0% { opacity: 0; }
+  11.35% { opacity: 0; }
+  12.15% { opacity: 1; }
+  17.44% { opacity: 1; }
+  18.76% { opacity: 0; }
+  100% { opacity: 0; }
+}
+@keyframes envOk {
+  0% { opacity: 0; }
+  36.2% { opacity: 0; }
+  36.99% { opacity: 1; }
+  41.75% { opacity: 1; }
+  43.08% { opacity: 0; }
+  100% { opacity: 0; }
+}
+@keyframes gLis {
+  0% { opacity: 0; }
+  46.83% { opacity: 0; }
+  47.62% { opacity: 1; }
+  51.32% { opacity: 1; }
+  52.65% { opacity: 0; }
+  71.26% { opacity: 0; }
+  72.05% { opacity: 1; }
+  75.75% { opacity: 1; }
+  77.08% { opacity: 0; }
+  83.52% { opacity: 0; }
+  84.31% { opacity: 1; }
+  88.01% { opacity: 1; }
+  89.34% { opacity: 0; }
+  100% { opacity: 0; }
+}
+@keyframes cnpj {
+  0% { opacity: 0; }
+  0.79% { opacity: 0; }
+  1.59% { opacity: 1; }
+  15.32% { opacity: 1; }
+  16.64% { opacity: 0; }
+  25.64% { opacity: 0; }
+  26.43% { opacity: 1; }
+  98.41% { opacity: 1; }
+  99.74% { opacity: 0; }
+  100% { opacity: 0; }
+}
+@keyframes row {
+  0% { opacity: 0; }
+  8.18% { opacity: 0; }
+  8.97% { opacity: 1; }
+  15.32% { opacity: 1; }
+  16.64% { opacity: 0; }
+  33.02% { opacity: 0; }
+  33.82% { opacity: 1; }
+  98.41% { opacity: 1; }
+  99.74% { opacity: 0; }
+  100% { opacity: 0; }
+}
+@keyframes pend {
+  0% { opacity: 0; }
+  8.18% { opacity: 0; }
+  8.97% { opacity: 1; }
+  15.32% { opacity: 1; }
+  16.64% { opacity: 0; }
+  33.02% { opacity: 0; }
+  33.82% { opacity: 1; }
+  54.01% { opacity: 1; }
+  55.34% { opacity: 0; }
+  100% { opacity: 0; }
+}
+@keyframes esp {
+  0% { opacity: 0; }
+  53.22% { opacity: 0; }
+  54.01% { opacity: 1; }
+  86.43% { opacity: 1; }
+  87.75% { opacity: 0; }
+  100% { opacity: 0; }
+}
+@keyframes done {
+  0% { opacity: 0; }
+  85.63% { opacity: 0; }
+  86.43% { opacity: 1; }
+  98.41% { opacity: 1; }
+  99.74% { opacity: 0; }
+  100% { opacity: 0; }
+}
+@keyframes gateErr {
+  0% { opacity: 0; }
+  11.35% { opacity: 0; }
+  12.15% { opacity: 1; }
+  21.67% { opacity: 1; }
+  22.99% { opacity: 0; }
+  100% { opacity: 0; }
+}
+@keyframes rbTxt {
+  0% { opacity: 0; }
+  11.35% { opacity: 0; }
+  12.15% { opacity: 1; }
+  21.67% { opacity: 1; }
+  22.99% { opacity: 0; }
+  100% { opacity: 0; }
+}
+@keyframes gateOk {
+  0% { opacity: 0; }
+  36.2% { opacity: 0; }
+  36.99% { opacity: 1; }
+  98.41% { opacity: 1; }
+  99.74% { opacity: 0; }
+  100% { opacity: 0; }
+}
+@keyframes apiErr {
+  0% { opacity: 0; }
+  53.22% { opacity: 0; }
+  54.01% { opacity: 1; }
+  67.24% { opacity: 1; }
+  68.56% { opacity: 0; }
+  100% { opacity: 0; }
+}
+@keyframes apiOk {
+  0% { opacity: 0; }
+  77.65% { opacity: 0; }
+  78.44% { opacity: 1; }
+  98.41% { opacity: 1; }
+  99.74% { opacity: 0; }
+  100% { opacity: 0; }
+}
+@keyframes waitTxt {
+  0% { opacity: 0; }
+  53.22% { opacity: 0; }
+  54.01% { opacity: 1; }
+  67.24% { opacity: 1; }
+  68.56% { opacity: 0; }
+  100% { opacity: 0; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .anim * { animation: none !important; }
 }
 </style>
 <defs>
-  <g id="raio"><path d="M2,-9 L-5,1 H0 L-2,9 L5,-1 H0 Z" fill="var(--brass)" stroke="var(--brass)" stroke-width="1" stroke-linejoin="round"/></g>
+  <g id="raio"><path d="M2,-8 L-5,1 H0 L-2,8 L5,-1 H0 Z" fill="var(--brass)" stroke="var(--brass)" stroke-width="1" stroke-linejoin="round"/></g>
+  <g id="predio"><path d="M-6,6 V-4 L0,-7 L6,-4 V6 M-3,-1 H-1 M1,-1 H3 M-3,3 H-1 M1,3 H3" fill="none" stroke="var(--ok)" stroke-width="1.3" stroke-linecap="round"/></g>
+  <g id="xis"><circle r="10" fill="var(--err-soft)" stroke="var(--err)" stroke-width="1.2"/><path d="M-3.5,-3.5 L3.5,3.5 M3.5,-3.5 L-3.5,3.5" stroke="var(--err)" stroke-width="1.6" stroke-linecap="round"/></g>
+  <g id="certo"><circle r="10" fill="var(--ok-soft)" stroke="var(--ok)" stroke-width="1.2"/><path d="M-4.5,0 L-1,3.5 L5,-3.5" fill="none" stroke="var(--ok)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g>
 </defs>
 
 <rect width="960" height="400" rx="14" fill="var(--bg)"/>
 
 <g class="anim">
-  <!-- a transação de quem publica -->
-  <rect x="24" y="40" width="500" height="230" rx="14" fill="var(--sunk)" stroke="var(--line-strong)" stroke-width="1.2" stroke-dasharray="6 5"/>
-  <text x="42" y="64" class="small">uma transação</text>
-  <text x="566" y="64" class="small">depois do commit, em outra transação</text>
+  <!-- a transação: o envelope -->
+  <rect x="24" y="56" width="400" height="290" rx="14" fill="var(--sunk)" stroke="var(--line-strong)" stroke-width="1.2" stroke-dasharray="6 5"/>
+  <rect class="envErr" x="24" y="56" width="400" height="290" rx="14" fill="none" stroke="var(--err)" stroke-width="2.4" stroke-dasharray="6 5"/>
+  <rect class="envOk" x="24" y="56" width="400" height="290" rx="14" fill="none" stroke="var(--ok)" stroke-width="2.4"/>
+  <text x="42" y="82" class="lane">UMA TRANSAÇÃO</text>
+  <text x="478" y="82" class="lane">DEPOIS DO COMMIT</text>
 
   <!-- trilhos -->
-  <path class="rail" d="M170,140 H215 M325,140 H355 M505,140 H595 M705,140 H725 M855,140 H875"/>
-  <path class="rail" d="M905,170 V280 H746 M694,280 H650 V172"/>
+  <path class="rail" d="M130,180 V262 H180"/>
+  <path class="rail" d="M400,262 H440 V196 M460,196 H538 M662,196 H820"/>
+  <path d="M440,40 V176 M440,216 V360" stroke="var(--line-strong)" stroke-width="2"/>
 
-  <!-- commit -->
-  <path d="M545,40 V340" stroke="var(--line-strong)" stroke-width="2"/>
-  <path class="gCommit" d="M545,40 V340" stroke="var(--ok)" stroke-width="3" style="opacity:0"/>
-  <text x="545" y="30" text-anchor="middle" class="mono" style="fill:var(--soft)">commit</text>
+  <!-- o que viaja: antes dos ícones, para passar por trás deles -->
+  <g class="evt"><circle r="12" fill="var(--surface)" stroke="var(--brass)" stroke-width="1.6"/><use href="#raio"/></g>
+  <g class="co"><rect x="-13" y="-11" width="26" height="22" rx="5" fill="var(--surface)" stroke="var(--ok)" stroke-width="1.4"/><use href="#predio"/></g>
 
-  <!-- a entidade -->
-  <g transform="translate(110,140)">
-    <rect x="-60" y="-32" width="120" height="64" rx="10" class="box"/>
-    <rect class="glow gEnt" x="-60" y="-32" width="120" height="64" rx="10"/>
-    <circle cx="-34" cy="-4" r="5" class="ico"/><path class="ico" d="M-43,12 a9,8 0 0 1 18,0"/>
-    <text x="-16" y="5" class="mono">Payee</text>
-  </g>
-  <text x="110" y="196" text-anchor="middle" class="mono" style="font-size:11px; fill:var(--soft)">PayeeDocumentAdded</text>
-
-  <!-- o repositório -->
-  <g transform="translate(270,140)">
-    <rect x="-55" y="-32" width="110" height="64" rx="10" class="box"/>
-    <rect class="glow gRepo" x="-55" y="-32" width="110" height="64" rx="10"/>
-    <text y="-4" text-anchor="middle" class="mono">repositório</text>
-    <text y="16" text-anchor="middle" class="small">grava e publica</text>
+  <!-- o favorecido -->
+  <g transform="translate(130,150)">
+    <rect x="-62" y="-30" width="124" height="60" rx="10" class="box"/><rect class="glow gPayee" x="-62" y="-30" width="124" height="60" rx="10"/>
+    <circle cx="-36" cy="-4" r="5" class="ico"/><path class="ico" d="M-45,12 a9,8 0 0 1 18,0"/>
+    <text x="-20" y="5" class="mono" style="font-size:13px; fill:var(--ink)">Payee</text>
+    <g class="cnpj" transform="translate(40,0)"><rect x="-13" y="-9" width="26" height="18" rx="3" fill="var(--surface)" stroke="var(--brass)" stroke-width="1.4"/>
+      <circle cx="-5" cy="-1" r="2.6" fill="none" stroke="var(--brass)" stroke-width="1.3"/><path d="M1,-3 H8 M1,2 H8" stroke="var(--brass)" stroke-width="1.3" stroke-linecap="round"/></g>
   </g>
 
   <!-- event_publication -->
-  <g transform="translate(430,140)">
-    <rect x="-75" y="-44" width="150" height="88" rx="10" class="box"/>
-    <rect class="glow gTab" x="-75" y="-44" width="150" height="88" rx="10"/>
-    <text y="-22" text-anchor="middle" class="mono" style="font-size:12px">event_publication</text>
-    <path d="M-75,-12 H75" stroke="var(--line)"/>
-    <path d="M-50,4 H30" stroke="var(--line-strong)" stroke-width="5" stroke-linecap="round"/>
-    <circle cx="48" cy="4" r="6" fill="var(--ok-soft)" stroke="var(--ok)" stroke-width="1.2"/>
-    <g class="row">
-      <path d="M-50,24 H30" stroke="var(--accent-soft)" stroke-width="5" stroke-linecap="round"/>
-      <path d="M-50,24 H30" stroke="var(--accent)" stroke-width="1.2" stroke-linecap="round" style="opacity:.5"/>
-      <circle class="pend" cx="48" cy="24" r="6" fill="var(--surface)" stroke="var(--brass)" stroke-width="1.6"/>
-      <g class="done"><circle cx="48" cy="24" r="6" fill="var(--ok-soft)" stroke="var(--ok)" stroke-width="1.2"/>
-        <path d="M45,24 L47,26 L51,22" fill="none" stroke="var(--ok)" stroke-width="1.4" stroke-linecap="round"/></g>
-    </g>
+  <g transform="translate(290,262)">
+    <rect x="-110" y="-46" width="220" height="92" rx="10" class="box"/><rect class="glow gTab" x="-110" y="-46" width="220" height="92" rx="10"/>
+    <text x="-94" y="-22" class="mono" style="fill:var(--ink)">event_publication</text>
+    <path d="M-110,-10 H110" stroke="var(--line)"/>
+    <path d="M-94,10 H50" stroke="var(--line-strong)" stroke-width="5" stroke-linecap="round" opacity=".45"/>
+    <g class="row"><path d="M-94,28 H50" stroke="var(--accent)" stroke-width="5" stroke-linecap="round" opacity=".7"/></g>
+    <g class="pend" transform="translate(80,28)"><circle r="10" fill="var(--surface)" stroke="var(--brass)" stroke-width="1.4"/><use href="#raio" transform="scale(.8)"/></g>
+    <g class="esp" transform="translate(80,28)"><circle r="10" fill="var(--surface)" stroke="var(--brass)" stroke-width="1.4"/><circle r="5.5" fill="none" stroke="var(--brass)" stroke-width="1.3"/><path d="M0,-3 V0 L2.5,1.5" fill="none" stroke="var(--brass)" stroke-width="1.3" stroke-linecap="round"/></g>
+    <g class="done" transform="translate(80,28)"><use href="#certo"/></g>
   </g>
+  <text class="waitTxt small" x="290" y="330" text-anchor="middle">esperando: 1 min, 5 min, 30 min, 2 h, 12 h</text>
 
-  <!-- rollback -->
-  <g transform="translate(60,236)">
-    <circle r="9" fill="var(--err-soft)" stroke="var(--err)" stroke-width="1.2"/>
-    <path d="M-3.5,-3.5 L3.5,3.5 M3.5,-3.5 L-3.5,3.5" stroke="var(--err)" stroke-width="1.6" stroke-linecap="round"/>
-    <text x="18" y="4" class="small">rollback: a publicação some, e ninguém acorda</text>
+  <!-- o commit -->
+  <g transform="translate(440,196)">
+    <circle r="20" class="box"/>
+    <path class="ico" d="M-6,-1 V-5 a6,6 0 0 1 12,0 V-1 M-8,-1 H8 V9 H-8 Z"/>
+    <g class="gateErr"><use href="#xis" transform="scale(1.6)"/></g>
+    <g class="gateOk"><use href="#certo" transform="scale(1.6)"/></g>
+    <rect x="-28" y="-42" width="56" height="17" rx="4" fill="var(--bg)"/>
+    <text y="-30" text-anchor="middle" class="mono">commit</text>
+    <text class="rbTxt mono" x="28" y="30" style="fill:var(--err)">rollback</text>
   </g>
 
   <!-- o listener -->
-  <g transform="translate(650,140)">
-    <rect x="-55" y="-32" width="110" height="64" rx="10" class="box"/>
-    <rect class="glow gLis" x="-55" y="-32" width="110" height="64" rx="10"/>
-    <text y="-4" text-anchor="middle" class="mono">listener</text>
-    <text y="16" text-anchor="middle" class="small">@Async, um por vez</text>
-  </g>
-
-  <!-- o caso de uso -->
-  <g transform="translate(790,140)">
-    <rect x="-65" y="-32" width="130" height="64" rx="10" class="box"/>
-    <rect class="glow gUc" x="-65" y="-32" width="130" height="64" rx="10"/>
-    <text y="-4" text-anchor="middle" style="font-size:13px">caso de uso</text>
-    <text y="16" text-anchor="middle" class="small">guarda a empresa</text>
+  <g transform="translate(600,196)">
+    <rect x="-62" y="-30" width="124" height="60" rx="10" class="box"/><rect class="glow gLis" x="-62" y="-30" width="124" height="60" rx="10"/>
+    <text y="5" text-anchor="middle" class="mono" style="font-size:13px; fill:var(--ink)">listener</text>
   </g>
 
   <!-- BrasilAPI -->
-  <g transform="translate(905,140)">
+  <g transform="translate(850,196)">
     <circle r="30" class="box"/>
     <rect x="-14" y="-10" width="28" height="20" rx="3" class="ico"/>
     <circle cx="-6" cy="-1" r="3" class="ico"/><path class="ico" d="M2,-3 H9 M2,3 H9"/>
-    <g class="fail" transform="translate(22,-22)"><circle r="10" fill="var(--err-soft)" stroke="var(--err)" stroke-width="1.2"/>
-      <path d="M-3.5,-3.5 L3.5,3.5 M3.5,-3.5 L-3.5,3.5" stroke="var(--err)" stroke-width="1.6" stroke-linecap="round"/></g>
-    <g class="okb" transform="translate(22,-22)"><circle r="10" fill="var(--ok-soft)" stroke="var(--ok)" stroke-width="1.2"/>
-      <path d="M-4.5,0 L-1,3.5 L5,-3.5" fill="none" stroke="var(--ok)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g>
+    <g class="apiErr" transform="translate(22,-22)"><use href="#xis"/></g>
+    <g class="apiOk" transform="translate(22,-22)"><use href="#certo"/></g>
     <text y="50" text-anchor="middle" class="small">BrasilAPI</text>
   </g>
 
-  <!-- a espera da fonte fora -->
-  <g transform="translate(720,280)">
-    <circle r="26" class="box"/>
-    <circle class="gClock" r="26" fill="none" stroke="var(--brass)" stroke-width="2" style="opacity:0"/>
-    <circle r="12" class="ico"/><path class="ico" d="M0,-7 V0 L5,3"/>
-    <text y="48" text-anchor="middle" class="small">fonte fora: 1 min, 5 min, 30 min, 2 h, 12 h</text>
-  </g>
-
-  <!-- o evento que viaja -->
-  <g class="mv resp"><rect x="-13" y="-11" width="26" height="22" rx="5" fill="var(--surface)" stroke="var(--ok)" stroke-width="1.4"/><path d="M-6,6 V-4 L0,-7 L6,-4 V6 M-3,-1 H-1 M1,-1 H3 M-3,3 H-1 M1,3 H3" fill="none" stroke="var(--ok)" stroke-width="1.2" stroke-linecap="round"/></g>
-  <g class="mv evt"><circle r="13" fill="var(--surface)" stroke="var(--brass)" stroke-width="1.6"/><use href="#raio"/></g>
+  <!-- os números -->
+  <g><circle class="badge" cx="68" cy="120" r="10"/><text class="badge-n" x="68" y="124.5" text-anchor="middle">1</text></g>
+  <g><circle class="badge" cx="180" cy="216" r="10"/><text class="badge-n" x="180" y="220.5" text-anchor="middle">2</text></g>
+  <g><circle class="badge" cx="440" cy="140" r="10"/><text class="badge-n" x="440" y="144.5" text-anchor="middle">3</text></g>
+  <g><circle class="badge" cx="538" cy="166" r="10"/><text class="badge-n" x="538" y="170.5" text-anchor="middle">4</text></g>
+  <g><circle class="badge" cx="822" cy="168" r="10"/><text class="badge-n" x="822" y="172.5" text-anchor="middle">5</text></g>
 </g>
 </svg>
