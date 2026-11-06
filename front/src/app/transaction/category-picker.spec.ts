@@ -22,8 +22,8 @@ describe('category-picker: ← e →', () => {
   }
 
   /** a tecla na busca; devolve se o componente a tomou (preventDefault) */
-  async function press(key: string): Promise<boolean> {
-    const ev = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+  async function press(key: string, mods: KeyboardEventInit = {}): Promise<boolean> {
+    const ev = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...mods });
     search().dispatchEvent(ev);
     await render();
     return ev.defaultPrevented;
@@ -96,6 +96,18 @@ describe('category-picker: ← e →', () => {
     expect(await press('ArrowRight')).toBe(false);
     expect(await press('ArrowLeft')).toBe(false);
   });
+
+  for (const mod of ['shiftKey', 'ctrlKey', 'altKey', 'metaKey'] as const) {
+    it(`com ${mod} apertado, → e ← ficam para o navegador (#451)`, async () => {
+      await goTo('Lazer');
+      expect(await press('ArrowRight', { [mod]: true })).toBe(false);
+      expect(labels()).not.toContain('Futebol');
+      await press('ArrowRight');
+      expect(labels()).toContain('Futebol');
+      expect(await press('ArrowLeft', { [mod]: true })).toBe(false);
+      expect(labels()).toContain('Futebol');
+    });
+  }
 
   it('com texto na busca, → e ← não são tomadas', async () => {
     search().value = 'laz';
