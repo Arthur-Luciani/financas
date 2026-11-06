@@ -1,6 +1,9 @@
 import { panelTransition } from './panel-transition';
 
-type Fake = { callback: () => void; finish: () => void; skipped: boolean };
+interface Fake {
+  callback: () => void;
+  finish: () => void;
+}
 
 /** A passagem do conteúdo quando o painel lateral abre ou fecha (#458). */
 describe('panelTransition', () => {
@@ -37,7 +40,7 @@ describe('panelTransition', () => {
     media = { '(min-width: 1100px)': true, '(prefers-reduced-motion: reduce)': false };
     window.matchMedia = ((query: string) => ({ matches: media[query] ?? false })) as unknown as typeof window.matchMedia;
     doc.startViewTransition = (callback: () => void) => {
-      const fake: Fake = { callback, finish: () => undefined, skipped: false };
+      const fake: Fake = { callback, finish: () => undefined };
       const finished = new Promise<void>((resolve) => (fake.finish = resolve));
       started.push(fake);
       return { finished, ready: Promise.resolve(), updateCallbackDone: Promise.resolve() };
