@@ -157,12 +157,12 @@
  * (entra em --dur-slow, sai em --dur). Os nomes só existem durante a transição. A página inteira não cruza: o
  * que não tem nome já está no lugar final.
  */
-html[data-painel-vt]::view-transition-old(root),
-html[data-painel-vt]::view-transition-new(root) {
+html:is([data-painel-vt='abre'], [data-painel-vt='fecha'])::view-transition-old(root),
+html:is([data-painel-vt='abre'], [data-painel-vt='fecha'])::view-transition-new(root) {
   animation: none;
 }
 
-html[data-painel-vt]::view-transition-old(root) {
+html:is([data-painel-vt='abre'], [data-painel-vt='fecha'])::view-transition-old(root) {
   display: none;
 }
 
@@ -172,22 +172,22 @@ html[data-painel-vt]::view-transition-old(root) {
  * transição (a entrada e a saída são do próprio painel, `anim-slide-in` e `anim-slide-out`): o grupo só
  * acompanha o elemento e fica na frente.
  */
-html[data-painel-vt]::view-transition-group(vt-painel) {
-  animation: none;
+html:is([data-painel-vt='abre'], [data-painel-vt='fecha'])::view-transition-group(vt-painel) {
+  animation: none !important;
   z-index: 10;
 }
 
-html[data-painel-vt]::view-transition-old(vt-painel) {
+html:is([data-painel-vt='abre'], [data-painel-vt='fecha'])::view-transition-old(vt-painel) {
   display: none;
 }
 
-html[data-painel-vt]::view-transition-new(vt-painel) {
-  animation: none;
+html:is([data-painel-vt='abre'], [data-painel-vt='fecha'])::view-transition-new(vt-painel) {
+  animation: none !important;
 }
 
-html[data-painel-vt]::view-transition-group(*),
-html[data-painel-vt]::view-transition-old(*),
-html[data-painel-vt]::view-transition-new(*) {
+html:is([data-painel-vt='abre'], [data-painel-vt='fecha'])::view-transition-group(*),
+html:is([data-painel-vt='abre'], [data-painel-vt='fecha'])::view-transition-old(*),
+html:is([data-painel-vt='abre'], [data-painel-vt='fecha'])::view-transition-new(*) {
   animation-timing-function: var(--ease);
 }
 
@@ -208,8 +208,8 @@ html[data-painel-vt='fecha']::view-transition-new(*) {
  * Ao abrir, o desenho antigo (mais largo) fica até perto do fim e o novo aparece por cima; ao fechar, o novo
  * (mais largo) já está lá desde o começo e o antigo some logo. Assim não há dois textos sobrepostos no meio.
  */
-html[data-painel-vt]::view-transition-old(*),
-html[data-painel-vt]::view-transition-new(*) {
+html:is([data-painel-vt='abre'], [data-painel-vt='fecha'])::view-transition-old(*),
+html:is([data-painel-vt='abre'], [data-painel-vt='fecha'])::view-transition-new(*) {
   width: 100%;
   height: 100%;
   object-fit: none;

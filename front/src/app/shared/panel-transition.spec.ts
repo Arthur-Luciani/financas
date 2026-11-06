@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 
 import { PanelTransition, panelTransition } from './panel-transition';
 
@@ -162,6 +163,33 @@ describe('panelTransition', () => {
     expect(names(card, bar, ...flex)).toEqual(Array(4).fill(''));
   });
 
+  it('se o navegador não chama o callback, a mudança é aplicada depois de um tempo, sem a transição', () => {
+    vi.useFakeTimers();
+    try {
+      pageWithContent();
+      panelTransition('abre', update, flush);
+      expect(calls).toEqual([]);
+      vi.advanceTimersByTime(1000);
+      expect(calls).toEqual(['update']);
+      expect(started[0].skipped).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('o callback que vem a tempo cancela o tempo máximo', () => {
+    vi.useFakeTimers();
+    try {
+      pageWithContent();
+      panelTransition('abre', update, flush);
+      started[0].callback();
+      vi.advanceTimersByTime(5000);
+      expect(calls).toEqual(['update', 'flush']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('o que o painel já fez antes da transição aplicar não se repete: aplicar na hora roda a mudança uma vez só', () => {
     pageWithContent();
     const apply = panelTransition('abre', update, flush)!;
@@ -214,6 +242,13 @@ describe('PanelTransition', () => {
     service.change(false, true, update('abre'));
     expect(calls).toEqual(['troca', 'programática']);
     expect(callbacks).toHaveLength(1);
+  });
+
+  it('uma abertura que não é de quem clicou é aplicada na hora, sem a transição de padding do conteúdo', () => {
+    let during: string | null = null;
+    service.change(false, true, () => (during = document.documentElement.getAttribute('data-painel-vt')), false);
+    expect(during).toBe('seco');
+    expect(callbacks).toHaveLength(0);
   });
 
   it('settle aplica na hora a mudança que esperava o quadro, e o callback depois não a repete', () => {

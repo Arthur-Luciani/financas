@@ -15,6 +15,9 @@ const WIDE = '(min-width: 1100px)';
 /** Quantos elementos ganham nome por transição: cada nome é uma camada a mais para o navegador desenhar. */
 const MAX_NAMES = 80;
 
+/** Quanto esperar o callback da transição antes de aplicar a mudança sem ela. */
+const FALLBACK_MS = 1000;
+
 /** Níveis abaixo de `.page` que a varredura visita. */
 const MAX_DEPTH = 4;
 
@@ -49,8 +52,12 @@ export class PanelTransition {
    */
   change(wasOpen: boolean, willOpen: boolean, update: () => void, animate = true): void {
     this.settle();
-    if (wasOpen === willOpen || !animate) {
+    if (wasOpen === willOpen) {
       update();
+      return;
+    }
+    if (!animate) {
+      applyDry(update);
       return;
     }
     this.applyNow = panelTransition(
@@ -62,6 +69,26 @@ export class PanelTransition {
       // o Angular desenha a mudança dentro da transição: o "depois" do navegador é o layout final
       () => this.app.tick(),
     );
+  }
+}
+
+/**
+ * Aplica `update` sem animar, nem a transição do `padding-right` do conteúdo (a marca `seco` a desliga em
+ * `styles/content.css`): quem lê o layout em seguida (a rolagem até um item) já o acha no lugar final.
+ */
+function applyDry(update: () => void): void {
+  const root = document.documentElement;
+  root.setAttribute('data-painel-vt', 'seco');
+  update();
+  const release = (): void => {
+    if (root.getAttribute('data-painel-vt') === 'seco') {
+      root.removeAttribute('data-painel-vt');
+    }
+  };
+  if (typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(() => requestAnimationFrame(release));
+  } else {
+    release();
   }
 }
 
@@ -84,7 +111,16 @@ export function panelTransition(move: PanelMove, update: () => void, flush: () =
   active = named;
   root.setAttribute('data-painel-vt', move);
   let applied = false;
+  // o navegador chama o callback no próximo quadro; se ele não vier (aba parada), o clique não pode ficar sem efeito
+  const fallback = setTimeout(() => {
+    if (!applied) {
+      applied = true;
+      update();
+      transition.skipTransition();
+    }
+  }, FALLBACK_MS);
   const transition = document.startViewTransition(() => {
+    clearTimeout(fallback);
     if (applied) {
       return;
     }
@@ -108,6 +144,7 @@ export function panelTransition(move: PanelMove, update: () => void, flush: () =
   transition.ready.catch(() => undefined);
   transition.updateCallbackDone.catch(() => undefined);
   return () => {
+    clearTimeout(fallback);
     if (!applied) {
       applied = true;
       update();
@@ -152,6 +189,7 @@ function nameMovers(content: HTMLElement): HTMLElement[] {
     const next: HTMLElement[] = [];
     for (const el of level) {
       if (found.length >= MAX_NAMES) {
+        next.length = 0;
         break;
       }
       // o painel tem o nome fixo dele: sem ele os cartões passariam por cima
