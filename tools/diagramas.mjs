@@ -22,11 +22,13 @@ export const PALETAS = {
     bg: '#f6f2ea', surface: '#fffdf8', sunk: '#faf6ef', ink: '#241c19', soft: '#5f544d', muted: '#8a7f76',
     line: '#e2d9cc', line_strong: '#cbbfae', accent: '#6e2a27', accent_soft: '#f1e7e3', brass: '#b8914a',
     ok: '#2f5a44', ok_soft: '#e3ece6', hatch_a: '#a3978d', hatch_b: '#e4dcd1', bar: '#d9cfc1',
+    err: '#8f4430', err_soft: '#fbf1ec',
   },
   escuro: {
     bg: '#1b1614', surface: '#25201d', sunk: '#211b19', ink: '#f1ebe1', soft: '#c9bfb4', muted: '#968a80',
     line: '#3a322d', line_strong: '#54493f', accent: '#d9837a', accent_soft: '#3a2523', brass: '#d8b26a',
     ok: '#7fbf9a', ok_soft: '#20302a', hatch_a: '#7d7168', hatch_b: '#3a322d', bar: '#4a403a',
+    err: '#e0957f', err_soft: '#3a2420',
   },
 };
 

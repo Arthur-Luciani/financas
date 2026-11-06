@@ -1,0 +1,198 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+eventos-de-dominio-%tema%.svg: o evento de domínio, da entidade ao trabalho depois do commit (ADR-0045).
+Gerado por tools/diagramas.mjs a partir de tools/diagramas/eventos-de-dominio.svg: não edite o
+.github/readme/, edite o modelo e rode `node tools/diagramas.mjs`. A versão clara e a escura diferem só nas cores.
+Fica no docs/dominio.md, então o texto é em português.
+
+O exemplo é o PayeeDocumentAdded (o favorecido ganhou um CNPJ → a consulta na BrasilAPI); o pedido do email anda igual.
+Loop de 14 s, uma duração só. Linha do tempo (segundos):
+0 a 1,3    o evento nasce na entidade (o Payee ganha o CNPJ)
+1,3 a 2,7  a entidade vai ao repositório, que grava e publica
+2,7 a 3,6  a publicação é gravada no event_publication, na mesma transação
+3,6 a 4,3  commit (com rollback a publicação some e ninguém acorda: a nota em baixo)
+4,3 a 7,6  depois do commit, em outra transação: o listener (@Async) chama o caso de uso, que chama a BrasilAPI
+7,6 a 8,4  a BrasilAPI está fora: fonte fora não para a publicação
+8,4 a 10,4 espera crescente (1 min, 5 min, 30 min, 2 h e depois a cada 12 h) e reenvio ao listener
+10,4 a 12,2 o caso de uso relê o estado e consulta de novo; a BrasilAPI responde
+12,2 a 12,8 a publicação fica concluída
+12,8 a 14  quadro final parado e o loop recomeça
+Com prefers-reduced-motion, nada anima: fica o quadro final (a publicação concluída).
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400" width="960" height="400" role="img" aria-labelledby="t d">
+<title id="t">Eventos de domínio no Cofre</title>
+<desc id="d">O evento nasce na entidade, o repositório grava e publica, e a publicação é gravada na tabela event_publication na mesma transação. Com rollback, a publicação some e ninguém é acordado. Depois do commit, em outra transação, o listener assíncrono chama o caso de uso, que chama a BrasilAPI. Se a fonte está fora, a publicação espera (1 min, 5 min, 30 min, 2 h e depois a cada 12 h) e é reenviada; quando a fonte responde, a publicação fica concluída.</desc>
+<style>
+:root { --bg:%bg%; --surface:%surface%; --sunk:%sunk%; --ink:%ink%; --soft:%soft%; --muted:%muted%; --line:%line%;
+  --line-strong:%line_strong%; --accent:%accent%; --accent-soft:%accent_soft%; --brass:%brass%; --ok:%ok%; --ok-soft:%ok_soft%;
+  --err:%err%; --err-soft:%err_soft%; }
+text { font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif; fill: var(--ink); }
+.mono { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 13px; fill: var(--ink); }
+.small { font-size: 12px; fill: var(--muted); }
+.box { fill: var(--surface); stroke: var(--line-strong); stroke-width: 1.2; }
+.ico { fill: none; stroke: var(--soft); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.rail { stroke: var(--line-strong); stroke-width: 1.5; stroke-dasharray: 2 5; fill: none; stroke-linecap: round; }
+.glow { fill: none; stroke: var(--accent); stroke-width: 2; opacity: 0; }
+
+/* estado padrão = quadro final (é o que fica com movimento reduzido) */
+.mv, .pend, .fail { opacity: 0; }
+
+.anim .evt   { animation: evt 14s linear infinite; }
+.anim .row   { animation: row 14s linear infinite; }
+.anim .pend  { animation: pend 14s linear infinite; }
+.anim .done  { animation: done 14s linear infinite; }
+.anim .fail  { animation: fail 14s linear infinite; }
+.anim .okb   { animation: okb 14s linear infinite; }
+.anim .gEnt  { animation: gEnt 14s linear infinite; }
+.anim .gRepo { animation: gRepo 14s linear infinite; }
+.anim .gTab  { animation: gTab 14s linear infinite; }
+.anim .gCommit { animation: gCommit 14s linear infinite; }
+.anim .gLis  { animation: gLis 14s linear infinite; }
+.anim .gUc   { animation: gUc 14s linear infinite; }
+.anim .gClock { animation: gClock 14s linear infinite; }
+
+@keyframes evt {
+  0%      { opacity: 0; transform: translate(110px,140px) scale(.4); }
+  3%      { opacity: 1; transform: translate(110px,140px) scale(1.2); }
+  6%,9%   { opacity: 1; transform: translate(110px,140px) scale(1); }
+  17%,19% { opacity: 1; transform: translate(270px,140px); }
+  25%     { opacity: 1; transform: translate(430px,152px); }
+  26%     { opacity: 0; transform: translate(430px,152px); }
+  31%     { opacity: 0; transform: translate(505px,140px); }
+  32%     { opacity: 1; transform: translate(505px,140px); }
+  40%,42% { opacity: 1; transform: translate(650px,140px); }
+  47%,49% { opacity: 1; transform: translate(790px,140px); }
+  54%     { opacity: 1; transform: translate(872px,140px); }
+  55%     { opacity: 0; transform: translate(872px,140px); }
+  59.5%   { opacity: 0; transform: translate(905px,172px); }
+  60%     { opacity: 1; transform: translate(905px,172px); }
+  64%     { opacity: 1; transform: translate(905px,280px); }
+  68%     { opacity: 1; transform: translate(748px,280px); }
+  69%     { opacity: 0; transform: translate(748px,280px); }
+  73.5%   { opacity: 0; transform: translate(692px,280px); }
+  74%     { opacity: 1; transform: translate(692px,280px); }
+  77%     { opacity: 1; transform: translate(650px,280px); }
+  80%     { opacity: 1; transform: translate(650px,140px); }
+  84%     { opacity: 1; transform: translate(790px,140px); }
+  87%     { opacity: 1; transform: translate(872px,140px); }
+  88%,100% { opacity: 0; transform: translate(872px,140px); }
+}
+@keyframes row  { 0%,24% { opacity: 0; } 26%,96% { opacity: 1; } 99%,100% { opacity: 0; } }
+@keyframes pend { 0%,24% { opacity: 0; } 26%,88% { opacity: 1; } 89%,100% { opacity: 0; } }
+@keyframes done { 0%,88% { opacity: 0; } 90%,96% { opacity: 1; } 99%,100% { opacity: 0; } }
+@keyframes fail { 0%,54% { opacity: 0; } 55%,60% { opacity: 1; } 62%,100% { opacity: 0; } }
+@keyframes okb  { 0%,87% { opacity: 0; } 89%,96% { opacity: 1; } 99%,100% { opacity: 0; } }
+@keyframes gEnt  { 0% { opacity: 0; } 2%,9% { opacity: 1; } 11%,100% { opacity: 0; } }
+@keyframes gRepo { 0%,16% { opacity: 0; } 17%,20% { opacity: 1; } 22%,100% { opacity: 0; } }
+@keyframes gTab  { 0%,24% { opacity: 0; } 25%,30% { opacity: 1; } 32%,100% { opacity: 0; } }
+@keyframes gCommit { 0%,26% { opacity: 0; } 27%,31% { opacity: 1; } 33%,100% { opacity: 0; } }
+@keyframes gLis  { 0%,39% { opacity: 0; } 40%,43% { opacity: 1; } 45%,79% { opacity: 0; } 80%,82% { opacity: 1; } 84%,100% { opacity: 0; } }
+@keyframes gUc   { 0%,46% { opacity: 0; } 47%,50% { opacity: 1; } 52%,83% { opacity: 0; } 84%,86% { opacity: 1; } 88%,100% { opacity: 0; } }
+@keyframes gClock { 0%,67% { opacity: 0; } 68%,74% { opacity: 1; } 76%,100% { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .anim * { animation: none !important; }
+}
+</style>
+<defs>
+  <g id="raio"><path d="M2,-9 L-5,1 H0 L-2,9 L5,-1 H0 Z" fill="var(--brass)" stroke="var(--brass)" stroke-width="1" stroke-linejoin="round"/></g>
+</defs>
+
+<rect width="960" height="400" rx="14" fill="var(--bg)"/>
+
+<g class="anim">
+  <!-- a transação de quem publica -->
+  <rect x="24" y="40" width="500" height="230" rx="14" fill="var(--sunk)" stroke="var(--line-strong)" stroke-width="1.2" stroke-dasharray="6 5"/>
+  <text x="42" y="64" class="small">uma transação</text>
+  <text x="566" y="64" class="small">depois do commit, em outra transação</text>
+
+  <!-- trilhos -->
+  <path class="rail" d="M170,140 H215 M325,140 H355 M505,140 H595 M705,140 H735 M845,140 H875"/>
+  <path class="rail" d="M905,170 V280 H746 M694,280 H650 V172"/>
+
+  <!-- commit -->
+  <path d="M545,40 V340" stroke="var(--line-strong)" stroke-width="2"/>
+  <path class="gCommit" d="M545,40 V340" stroke="var(--ok)" stroke-width="3" style="opacity:0"/>
+  <text x="545" y="30" text-anchor="middle" class="mono" style="fill:var(--soft)">commit</text>
+
+  <!-- a entidade -->
+  <g transform="translate(110,140)">
+    <rect x="-60" y="-32" width="120" height="64" rx="10" class="box"/>
+    <rect class="glow gEnt" x="-60" y="-32" width="120" height="64" rx="10"/>
+    <circle cx="-34" cy="-4" r="5" class="ico"/><path class="ico" d="M-43,12 a9,8 0 0 1 18,0"/>
+    <text x="-16" y="5" class="mono">Payee</text>
+  </g>
+  <text x="110" y="196" text-anchor="middle" class="mono" style="font-size:11px; fill:var(--soft)">PayeeDocumentAdded</text>
+
+  <!-- o repositório -->
+  <g transform="translate(270,140)">
+    <rect x="-55" y="-32" width="110" height="64" rx="10" class="box"/>
+    <rect class="glow gRepo" x="-55" y="-32" width="110" height="64" rx="10"/>
+    <text y="-4" text-anchor="middle" class="mono">repositório</text>
+    <text y="16" text-anchor="middle" class="small">grava e publica</text>
+  </g>
+
+  <!-- event_publication -->
+  <g transform="translate(430,140)">
+    <rect x="-75" y="-44" width="150" height="88" rx="10" class="box"/>
+    <rect class="glow gTab" x="-75" y="-44" width="150" height="88" rx="10"/>
+    <text y="-22" text-anchor="middle" class="mono" style="font-size:12px">event_publication</text>
+    <path d="M-75,-12 H75" stroke="var(--line)"/>
+    <path d="M-50,4 H30" stroke="var(--line-strong)" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="48" cy="4" r="6" fill="var(--ok-soft)" stroke="var(--ok)" stroke-width="1.2"/>
+    <g class="row">
+      <path d="M-50,24 H30" stroke="var(--accent-soft)" stroke-width="5" stroke-linecap="round"/>
+      <path d="M-50,24 H30" stroke="var(--accent)" stroke-width="1.2" stroke-linecap="round" style="opacity:.5"/>
+      <circle class="pend" cx="48" cy="24" r="6" fill="var(--surface)" stroke="var(--brass)" stroke-width="1.6"/>
+      <g class="done"><circle cx="48" cy="24" r="6" fill="var(--ok-soft)" stroke="var(--ok)" stroke-width="1.2"/>
+        <path d="M45,24 L47,26 L51,22" fill="none" stroke="var(--ok)" stroke-width="1.4" stroke-linecap="round"/></g>
+    </g>
+  </g>
+
+  <!-- rollback -->
+  <g transform="translate(60,236)">
+    <circle r="9" fill="var(--err-soft)" stroke="var(--err)" stroke-width="1.2"/>
+    <path d="M-3.5,-3.5 L3.5,3.5 M3.5,-3.5 L-3.5,3.5" stroke="var(--err)" stroke-width="1.6" stroke-linecap="round"/>
+    <text x="18" y="4" class="small">rollback: a publicação some, e ninguém acorda</text>
+  </g>
+
+  <!-- o listener -->
+  <g transform="translate(650,140)">
+    <rect x="-55" y="-32" width="110" height="64" rx="10" class="box"/>
+    <rect class="glow gLis" x="-55" y="-32" width="110" height="64" rx="10"/>
+    <text y="-4" text-anchor="middle" class="mono">listener</text>
+    <text y="16" text-anchor="middle" class="small">@Async, um por vez</text>
+  </g>
+
+  <!-- o caso de uso -->
+  <g transform="translate(790,140)">
+    <rect x="-55" y="-32" width="110" height="64" rx="10" class="box"/>
+    <rect class="glow gUc" x="-55" y="-32" width="110" height="64" rx="10"/>
+    <text y="-4" text-anchor="middle" style="font-size:13px">caso de uso</text>
+    <text y="16" text-anchor="middle" class="small">relê o estado</text>
+  </g>
+
+  <!-- BrasilAPI -->
+  <g transform="translate(905,140)">
+    <circle r="30" class="box"/>
+    <rect x="-14" y="-10" width="28" height="20" rx="3" class="ico"/>
+    <circle cx="-6" cy="-1" r="3" class="ico"/><path class="ico" d="M2,-3 H9 M2,3 H9"/>
+    <g class="fail" transform="translate(22,-22)"><circle r="10" fill="var(--err-soft)" stroke="var(--err)" stroke-width="1.2"/>
+      <path d="M-3.5,-3.5 L3.5,3.5 M3.5,-3.5 L-3.5,3.5" stroke="var(--err)" stroke-width="1.6" stroke-linecap="round"/></g>
+    <g class="okb" transform="translate(22,-22)"><circle r="10" fill="var(--ok-soft)" stroke="var(--ok)" stroke-width="1.2"/>
+      <path d="M-4.5,0 L-1,3.5 L5,-3.5" fill="none" stroke="var(--ok)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g>
+    <text y="50" text-anchor="middle" class="small">BrasilAPI</text>
+  </g>
+
+  <!-- a espera da fonte fora -->
+  <g transform="translate(720,280)">
+    <circle r="26" class="box"/>
+    <circle class="gClock" r="26" fill="none" stroke="var(--brass)" stroke-width="2" style="opacity:0"/>
+    <circle r="12" class="ico"/><path class="ico" d="M0,-7 V0 L5,3"/>
+    <text y="48" text-anchor="middle" class="small">fonte fora: 1 min, 5 min, 30 min, 2 h, 12 h</text>
+  </g>
+
+  <!-- o evento que viaja -->
+  <g class="mv evt"><circle r="13" fill="var(--surface)" stroke="var(--brass)" stroke-width="1.6"/><use href="#raio"/></g>
+</g>
+</svg>

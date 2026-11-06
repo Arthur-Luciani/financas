@@ -33,7 +33,7 @@ text { font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans
 .rail { stroke: var(--line-strong); stroke-width: 1.5; stroke-dasharray: 2 5; fill: none; stroke-linecap: round; }
 
 /* estado padrão = quadro final (é o que fica com movimento reduzido) */
-.pkt, .coin, .drop { opacity: 0; }
+.pkt, .coin, .drop, .clsGlow, .insGlow { opacity: 0; }
 .hatch { opacity: 0; }
 
 .anim .pkt   { animation: pkt 12s linear infinite; }

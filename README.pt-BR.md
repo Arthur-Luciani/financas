@@ -67,16 +67,15 @@ O back é um app Spring Boot dividido em contextos (`ledger`, `classification`, 
 entidades imutáveis e invariantes conferidas no construtor. O ArchUnit mantém as dependências no sentido
 certo. O mapa completo, com as tabelas, está em [`docs/dominio.md`](docs/dominio.md).
 
-```mermaid
-flowchart LR
-    subgraph PC["PC com Windows"]
-        SVC["Serviço do Cofre<br/>127.0.0.1:7320"] --- DB[("SQLite")]
-        TRAY["Ícone na bandeja"] -.- SVC
-    end
-    PHONE["Celular (PWA)"] -->|"tailscale serve"| SVC
-    BROWSER["Navegador"] --> SVC
-    SVC -->|"procura atualizações"| GH[/"GitHub Releases"/]
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/o-cofre-e-o-mundo-escuro.svg">
+  <img src=".github/readme/o-cofre-e-o-mundo-claro.svg" width="960" alt="O PC com Windows guarda o serviço do Cofre em 127.0.0.1:7320, o arquivo SQLite e o modelo local do Ollama. O Pluggy entrega contas e lançamentos, o Gmail entrega os emails de pedido só para leitura, as GitHub Releases avisam das versões novas, a BrasilAPI recebe só o CNPJ e o celular abre o Cofre pelo Tailscale.">
+</picture>
+
+Tudo o que está dentro da moldura tracejada fica no PC: o serviço, o arquivo SQLite e o modelo do Ollama que lê os
+emails de pedido. O que cruza a moldura: o Pluggy entrega contas e lançamentos (a cada hora e quando você pede), o
+Gmail é lido por IMAP e nunca alterado, só o CNPJ do favorecido vai para a BrasilAPI, as GitHub Releases avisam das
+versões novas e o celular chega ao serviço pela sua rede do Tailscale.
 
 ## Experimentar
 
@@ -104,17 +103,19 @@ O Cofre é escrito quase todo por agentes de IA ([Claude Code](https://claude.co
 um processo escrito e rígido. As docs são o contrato com que os agentes trabalham, por isso ficam curtas,
 em dia e conferidas por um script.
 
-```mermaid
-flowchart LR
-    ISSUE["Issue<br/>um rótulo de tipo"] --> SESSION["Sessão do agente<br/>lê o CLAUDE.md, a issue e os ADRs"]
-    SESSION --> PR["PR<br/>Conventional Commits"]
-    PR --> CI{"CI<br/>testes, verificador das docs,<br/>E2E + acessibilidade"}
-    CI -->|verde| MAIN["main"]
-    MAIN --> RP["release-please"] --> REL["Release<br/>jar + instalador"]
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/o-piloto-escuro.svg">
+  <img src=".github/readme/o-piloto-claro.svg" width="960" alt="Uma issue preparada com um contrato por etapa; o piloto.yml dispara uma sessão do agente por etapa; cada sessão abre um PR que o CI e o conferir-contrato precisam aprovar antes do squash na entrega/N e do [x]; uma condição de parada faz a sessão perguntar à pessoa e esperar; com tudo marcado, o PR final vai para a main e o merge é da pessoa.">
+</picture>
 
-- **Todo trabalho começa numa issue**; trabalho grande é um checklist de etapas, e uma etapa pode andar
-  sozinha (o *Piloto*), seguindo um contrato com as condições de parada escritas.
+Trabalho grande anda sozinho (o *Piloto*): você prepara a issue com um contrato por etapa; o `piloto.yml` dispara
+uma sessão nova do agente para cada etapa; a sessão abre o PR, e só com o CI e o `conferir-contrato` aprovando ele
+entra por squash na branch de entrega e a etapa ganha o `[x]`. Quando a etapa bate num "Parar se", a sessão
+pergunta na issue e espera. Com tudo marcado, o PR final vai para a `main`, e esse merge é sempre seu.
+
+- **Todo trabalho começa numa issue** com um rótulo de tipo, e todo PR precisa do CI verde (build e
+  testes, o verificador das docs, as jornadas ponta a ponta). As releases saem do release-please, e o app se
+  atualiza a partir delas com um toque ([`docs/operacao.md`](docs/operacao.md#atualizar-pelo-app)).
 - **45 registros de decisão de arquitetura** em [`docs/adr/`](docs/adr/README.md), com uma ordem de
   leitura curta para os que importam.
 - **Testes como trilho:** TDD no domínio; testes de propriedade com jqwik (toda transação soma zero,

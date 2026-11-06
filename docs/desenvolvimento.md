@@ -122,7 +122,7 @@ mvn test -Dskip.installnodenpm -Dskip.npm -Dtest='dev.financas.ledger.**'   # te
 
 ## Diagramas desenhados
 
-Os diagramas do README que não são Mermaid (#454) são SVGs escritos à mão, no visual do Cofre, alguns com
+Os diagramas desenhados (#454) são SVGs escritos à mão, no visual do Cofre, alguns com
 animação em CSS (um loop por arquivo, sem JavaScript; com `prefers-reduced-motion`, fica o quadro final).
 O modelo de cada um fica em `tools/diagramas/<nome>.svg`, com marcadores `%cor%` no lugar das cores e o
 roteiro da animação num comentário no topo. `node tools/diagramas.mjs` gera as versões clara e escura em
@@ -131,6 +131,16 @@ roteiro da animação num comentário no topo. `node tools/diagramas.mjs` gera a
 
 Texto dentro do desenho é o mínimo (ícones, valores e nomes de pacote), para o mesmo SVG servir ao
 `README.md` e ao `README.pt-BR.md`; a explicação fica no Markdown ao lado.
+
+| Diagrama | Onde | Desenha |
+|---|---|---|
+| `vida-de-uma-transacao` | os dois READMEs | ADR-0014, ADR-0016, ADR-0017 |
+| `o-cofre-e-o-mundo` | os dois READMEs, `operacao.md` | ADR-0025 e as fontes de fora |
+| `o-piloto` | os dois READMEs, `plan/fluxo-autonomo.md` | ADR-0037 |
+| `eventos-de-dominio` | `dominio.md` (em português) | ADR-0045 |
+| `da-release-ao-pc` | `operacao.md` (em português) | ADR-0025, item 8 |
+
+Mudou o que um deles desenha (o ADR, o fluxo, um nome)? O modelo muda no mesmo PR.
 
 ## Fluxo de trabalho
 

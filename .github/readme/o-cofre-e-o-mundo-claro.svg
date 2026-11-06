@@ -1,0 +1,175 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+o-cofre-e-o-mundo-claro.svg: o Cofre instalado e tudo o que ele chama de fora (ADR-0025, ADR-0018, ADR-0041, ADR-0044, ADR-0023).
+Gerado por tools/diagramas.mjs a partir de tools/diagramas/o-cofre-e-o-mundo.svg: não edite o
+.github/readme/, edite o modelo e rode `node tools/diagramas.mjs`. A versão clara e a escura diferem só nas cores.
+Texto mínimo de propósito (#454): ícones e nomes próprios; a explicação fica no Markdown.
+
+O PC (moldura) guarda o serviço, o SQLite e o Ollama: o que está dentro não sai dele.
+Loop de 12 s, uma duração só. Linha do tempo (segundos):
+0,1 a 1,8  o Pluggy entrega contas e lançamentos (a cada hora e no "Sincronizar agora"); o serviço grava no SQLite (1,8 a 2,4)
+2,6 a 4,2  só o CNPJ do favorecido sai para a BrasilAPI
+4,4 a 5,6  o Gmail entrega o email do pedido (só leitura, IMAP)
+5,8 a 7,2  o texto vai ao Ollama e volta, sem sair do PC
+7,4 a 8,8  as GitHub Releases dizem que há versão nova (e entregam o instalador quando a pessoa pede)
+9,0 a 11,6 o celular abre o Cofre pelo Tailscale (ida e volta)
+Com prefers-reduced-motion, nada anima: fica o desenho parado, sem os pontos.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 410" width="960" height="410" role="img" aria-labelledby="t d">
+<title id="t">Cofre and the outside world</title>
+<desc id="d">A Windows PC holds the Cofre service on 127.0.0.1:7320, its SQLite database and a local Ollama model. From outside, Pluggy delivers accounts and transactions, Gmail delivers order emails read-only, GitHub Releases announces new versions and serves the installer, BrasilAPI receives only a company tax number, and the phone opens the app over Tailscale.</desc>
+<style>
+:root { --bg:#f6f2ea; --surface:#fffdf8; --sunk:#faf6ef; --ink:#241c19; --soft:#5f544d; --muted:#8a7f76; --line:#e2d9cc;
+  --line-strong:#cbbfae; --accent:#6e2a27; --accent-soft:#f1e7e3; --brass:#b8914a; --ok:#2f5a44; --ok-soft:#e3ece6; }
+text { font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif; fill: var(--ink); }
+.mono { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 13px; fill: var(--soft); }
+.small { font-size: 12px; fill: var(--muted); }
+.box { fill: var(--surface); stroke: var(--line-strong); stroke-width: 1.2; }
+.ico { fill: none; stroke: var(--soft); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.rail { stroke: var(--line-strong); stroke-width: 1.5; stroke-dasharray: 2 5; fill: none; stroke-linecap: round; }
+.glow { fill: none; stroke: var(--accent); stroke-width: 2; opacity: 0; }
+
+/* estado padrão = desenho parado (é o que fica com movimento reduzido) */
+.dot { opacity: 0; }
+
+.anim .dPluggy { animation: dPluggy 12s linear infinite; }
+.anim .dDb     { animation: dDb 12s linear infinite; }
+.anim .dCnpj   { animation: dCnpj 12s linear infinite; }
+.anim .dMail   { animation: dMail 12s linear infinite; }
+.anim .dOllama { animation: dOllama 12s linear infinite; }
+.anim .dGh     { animation: dGh 12s linear infinite; }
+.anim .dPhone  { animation: dPhone 12s linear infinite; }
+.anim .dBack   { animation: dBack 12s linear infinite; }
+.anim .gPluggy { animation: gPluggy 12s linear infinite; }
+.anim .gCnpj   { animation: gCnpj 12s linear infinite; }
+.anim .gMail   { animation: gMail 12s linear infinite; }
+.anim .gOllama { animation: gOllama 12s linear infinite; }
+.anim .gGh     { animation: gGh 12s linear infinite; }
+.anim .gPhone  { animation: gPhone 12s linear infinite; }
+.anim .gSvc    { animation: gSvc 12s linear infinite; }
+
+@keyframes dPluggy { 0% { opacity: 0; transform: translate(140px,100px); } 2% { opacity: 1; transform: translate(140px,100px); }
+  14% { opacity: 1; transform: translate(392px,100px); } 15%,100% { opacity: 0; transform: translate(392px,100px); } }
+@keyframes dDb { 0%,15% { opacity: 0; transform: translate(430px,226px); } 16% { opacity: 1; transform: translate(430px,226px); }
+  20% { opacity: 1; transform: translate(430px,268px); } 21%,100% { opacity: 0; transform: translate(430px,268px); } }
+@keyframes dCnpj { 0%,21% { opacity: 0; transform: translate(568px,100px); } 23% { opacity: 1; transform: translate(568px,100px); }
+  34% { opacity: 1; transform: translate(812px,100px); } 35%,100% { opacity: 0; transform: translate(812px,100px); } }
+@keyframes dMail { 0%,36% { opacity: 0; transform: translate(140px,200px); } 38% { opacity: 1; transform: translate(140px,200px); }
+  46% { opacity: 1; transform: translate(392px,200px); } 47%,100% { opacity: 0; transform: translate(392px,200px); } }
+@keyframes dOllama { 0%,48% { opacity: 0; transform: translate(530px,226px); } 49% { opacity: 1; transform: translate(530px,226px); }
+  54% { opacity: 1; transform: translate(530px,268px); } 55% { opacity: 1; transform: translate(530px,268px); }
+  59% { opacity: 1; transform: translate(530px,226px); } 60%,100% { opacity: 0; transform: translate(530px,226px); } }
+@keyframes dGh { 0%,61% { opacity: 0; transform: translate(812px,200px); } 63% { opacity: 1; transform: translate(812px,200px); }
+  73% { opacity: 1; transform: translate(568px,200px); } 74%,100% { opacity: 0; transform: translate(568px,200px); } }
+@keyframes dPhone { 0%,75% { opacity: 0; transform: translate(140px,330px); } 76% { opacity: 1; transform: translate(140px,330px); }
+  81% { opacity: 1; transform: translate(360px,330px); } 84% { opacity: 1; transform: translate(360px,200px); }
+  85% { opacity: 1; transform: translate(392px,200px); } 86%,100% { opacity: 0; transform: translate(392px,200px); } }
+@keyframes dBack { 0%,86% { opacity: 0; transform: translate(392px,200px); } 87% { opacity: 1; transform: translate(392px,200px); }
+  88% { opacity: 1; transform: translate(360px,200px); } 91% { opacity: 1; transform: translate(360px,330px); }
+  96% { opacity: 1; transform: translate(140px,330px); } 97%,100% { opacity: 0; transform: translate(140px,330px); } }
+@keyframes gPluggy { 0% { opacity: 0; } 2%,14% { opacity: 1; } 17%,100% { opacity: 0; } }
+@keyframes gCnpj   { 0%,32% { opacity: 0; } 34%,38% { opacity: 1; } 41%,100% { opacity: 0; } }
+@keyframes gMail   { 0%,36% { opacity: 0; } 38%,46% { opacity: 1; } 49%,100% { opacity: 0; } }
+@keyframes gOllama { 0%,52% { opacity: 0; } 54%,57% { opacity: 1; } 60%,100% { opacity: 0; } }
+@keyframes gGh     { 0%,61% { opacity: 0; } 63%,71% { opacity: 1; } 74%,100% { opacity: 0; } }
+@keyframes gPhone  { 0%,74% { opacity: 0; } 76%,97% { opacity: 1; } 99%,100% { opacity: 0; } }
+@keyframes gSvc    { 0%,13% { opacity: 0; } 15%,19% { opacity: 1; } 22%,44% { opacity: 0; } 46%,49% { opacity: 1; }
+  52%,71% { opacity: 0; } 73%,76% { opacity: 1; } 79%,83% { opacity: 0; } 85%,88% { opacity: 1; } 91%,100% { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .anim * { animation: none !important; }
+}
+</style>
+
+<rect width="960" height="410" rx="14" fill="var(--bg)"/>
+
+<g class="anim">
+  <!-- o PC -->
+  <rect x="300" y="30" width="360" height="350" rx="16" fill="var(--sunk)" stroke="var(--line-strong)" stroke-width="1.2" stroke-dasharray="6 5"/>
+  <g transform="translate(326,56)">
+    <rect x="-10" y="-8" width="20" height="14" rx="2" class="ico"/><path class="ico" d="M-5,10 H5 M0,6 V10"/>
+  </g>
+  <text x="344" y="61" class="small">Windows</text>
+
+  <!-- trilhos -->
+  <path class="rail" d="M140,100 H400"/>
+  <path class="rail" d="M140,200 H400"/>
+  <path class="rail" d="M140,330 H360 V200"/>
+  <path class="rail" d="M560,100 H820"/>
+  <path class="rail" d="M560,200 H820"/>
+  <path class="rail" d="M430,220 V270 M530,220 V270"/>
+  <text x="250" y="320" text-anchor="middle" class="small">Tailscale</text>
+
+  <!-- o serviço -->
+  <rect x="400" y="70" width="160" height="150" rx="12" class="box"/>
+  <rect class="glow gSvc" x="400" y="70" width="160" height="150" rx="12"/>
+  <g transform="translate(480,112)">
+    <circle r="19" fill="var(--brass)"/>
+    <circle cy="-4" r="5" fill="var(--surface)"/><path d="M-3,-1 L-5,10 H5 L3,-1 Z" fill="var(--surface)"/>
+  </g>
+  <text x="480" y="160" text-anchor="middle" class="mono" style="fill:var(--ink)">cofre</text>
+  <text x="480" y="182" text-anchor="middle" class="mono" style="font-size:12px">127.0.0.1:7320</text>
+
+  <!-- SQLite -->
+  <g transform="translate(430,300)">
+    <path d="M-22,-22 V18 A22,7 0 0 0 22,18 V-22" fill="var(--surface)" stroke="var(--line-strong)" stroke-width="1.2"/>
+    <ellipse cy="-22" rx="22" ry="7" fill="var(--surface)" stroke="var(--line-strong)" stroke-width="1.2"/>
+    <path d="M-22,-6 A22,7 0 0 0 22,-6" fill="none" stroke="var(--line)" stroke-width="1"/>
+    <text y="46" text-anchor="middle" class="small">SQLite</text>
+  </g>
+
+  <!-- Ollama -->
+  <g transform="translate(530,298)">
+    <rect x="-26" y="-26" width="52" height="52" rx="10" class="box"/>
+    <rect class="glow gOllama" x="-26" y="-26" width="52" height="52" rx="10"/>
+    <rect x="-10" y="-10" width="20" height="20" rx="3" class="ico"/>
+    <path class="ico" d="M-5,-15 V-10 M5,-15 V-10 M-5,10 V15 M5,10 V15 M-15,-5 H-10 M-15,5 H-10 M10,-5 H15 M10,5 H15"/>
+    <text y="48" text-anchor="middle" class="small">Ollama</text>
+  </g>
+
+  <!-- Pluggy -->
+  <g transform="translate(110,100)">
+    <circle r="30" class="box"/><circle class="glow gPluggy" r="30"/>
+    <path class="ico" d="M-6,-16 V-8 M6,-16 V-8 M-11,-8 H11 V0 a11,11 0 0 1 -22,0 Z M0,11 V18"/>
+    <text y="50" text-anchor="middle" class="small">Pluggy</text>
+  </g>
+
+  <!-- Gmail -->
+  <g transform="translate(110,200)">
+    <circle r="30" class="box"/><circle class="glow gMail" r="30"/>
+    <rect x="-13" y="-9" width="26" height="18" rx="2" class="ico"/><path class="ico" d="M-13,-8 L0,2 L13,-8"/>
+    <text y="50" text-anchor="middle" class="small">Gmail</text>
+  </g>
+
+  <!-- celular -->
+  <g transform="translate(110,330)">
+    <circle r="30" class="box"/><circle class="glow gPhone" r="30"/>
+    <rect x="-8" y="-14" width="16" height="28" rx="3" class="ico"/><path class="ico" d="M-2,9 H2"/>
+  </g>
+
+  <!-- BrasilAPI -->
+  <g transform="translate(850,100)">
+    <circle r="30" class="box"/><circle class="glow gCnpj" r="30"/>
+    <rect x="-14" y="-10" width="28" height="20" rx="3" class="ico"/>
+    <circle cx="-6" cy="-1" r="3" class="ico"/><path class="ico" d="M2,-3 H9 M2,3 H9"/>
+    <text y="50" text-anchor="middle" class="small">BrasilAPI</text>
+  </g>
+
+  <!-- GitHub Releases -->
+  <g transform="translate(850,200)">
+    <circle r="30" class="box"/><circle class="glow gGh" r="30"/>
+    <path class="ico" d="M-12,-6 L0,-12 L12,-6 L12,8 L0,14 L-12,8 Z M-12,-6 L0,0 L12,-6 M0,0 V14"/>
+    <text y="50" text-anchor="middle" class="small">GitHub Releases</text>
+  </g>
+
+  <!-- o que viaja -->
+  <g class="dot dPluggy"><rect x="-9" y="-9" width="18" height="18" rx="4" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.4"/><path d="M-4,-2 H4 M-4,2 H4" stroke="var(--accent)" stroke-width="1.4"/></g>
+  <g class="dot dDb"><circle r="5" fill="var(--accent)"/></g>
+  <g class="dot dCnpj"><rect x="-22" y="-10" width="44" height="20" rx="10" fill="var(--surface)" stroke="var(--brass)" stroke-width="1.4"/><text y="4" text-anchor="middle" class="mono" style="font-size:10px">CNPJ</text></g>
+  <g class="dot dMail"><rect x="-10" y="-7" width="20" height="14" rx="2" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.4"/><path d="M-10,-6 L0,1 L10,-6" fill="none" stroke="var(--accent)" stroke-width="1.4"/></g>
+  <g class="dot dOllama"><circle r="5" fill="var(--brass)"/></g>
+  <g class="dot dGh"><path d="M-9,-4 L0,-9 L9,-4 L9,6 L0,11 L-9,6 Z" fill="var(--surface)" stroke="var(--ok)" stroke-width="1.4"/><path d="M-9,-4 L0,1 L9,-4 M0,1 V11" fill="none" stroke="var(--ok)" stroke-width="1.2"/></g>
+  <g class="dot dPhone"><circle r="5" fill="var(--accent)"/></g>
+  <g class="dot dBack"><circle r="5" fill="var(--ok)"/></g>
+</g>
+</svg>

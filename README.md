@@ -68,16 +68,15 @@ The backend is one Spring Boot app split into bounded contexts (`ledger`, `class
 Java, with immutable entities and invariants checked in the constructor. ArchUnit keeps the dependencies
 pointing the right way. The full map, with the tables, is in [`docs/dominio.md`](docs/dominio.md).
 
-```mermaid
-flowchart LR
-    subgraph PC["Windows PC"]
-        SVC["Cofre service<br/>127.0.0.1:7320"] --- DB[("SQLite")]
-        TRAY["Tray icon"] -.- SVC
-    end
-    PHONE["Phone (PWA)"] -->|"tailscale serve"| SVC
-    BROWSER["Browser"] --> SVC
-    SVC -->|"checks for updates"| GH[/"GitHub Releases"/]
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/o-cofre-e-o-mundo-escuro.svg">
+  <img src=".github/readme/o-cofre-e-o-mundo-claro.svg" width="960" alt="The Windows PC holds the Cofre service on 127.0.0.1:7320, its SQLite file and a local Ollama model. Pluggy delivers accounts and transactions, Gmail delivers order emails read-only, GitHub Releases announces new versions, BrasilAPI receives only a company tax number, and the phone opens the app over Tailscale.">
+</picture>
+
+Everything inside the dashed frame stays on the PC: the service, the SQLite file and the Ollama model that reads
+order emails. What crosses the frame: Pluggy delivers accounts and transactions (every hour and on demand), Gmail
+is read over IMAP and never changed, only the company tax number (CNPJ) goes to BrasilAPI, GitHub Releases tells
+the app about new versions, and the phone reaches the service through your Tailscale network.
 
 ## Try it
 
@@ -106,17 +105,20 @@ Cofre is written mostly by AI agents ([Claude Code](https://claude.com/claude-co
 written process. The docs are the contract the agents work against, so they are kept short, current and
 checked by a script.
 
-```mermaid
-flowchart LR
-    ISSUE["Issue<br/>one type label"] --> SESSION["Agent session<br/>reads CLAUDE.md, the issue, the ADRs"]
-    SESSION --> PR["PR<br/>Conventional Commits"]
-    PR --> CI{"CI<br/>tests, docs check,<br/>E2E + a11y"}
-    CI -->|green| MAIN["main"]
-    MAIN --> RP["release-please"] --> REL["Release<br/>jar + installer"]
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/o-piloto-escuro.svg">
+  <img src=".github/readme/o-piloto-claro.svg" width="960" alt="An issue prepared with one contract per stage; piloto.yml starts an agent session per stage; each session opens a pull request that CI and conferir-contrato must approve before it is squash-merged into entrega/N and ticked; a stop condition makes the session ask the person and wait; with every stage ticked, a final pull request goes to main and the person merges it.">
+</picture>
 
-- **Every piece of work starts as an issue**; larger work is a checklist of stages, and a stage can run
-  on its own (the *Piloto*), following a contract with explicit stop conditions.
+Large work runs on its own (the *Piloto*): you prepare an issue with a contract per stage; `piloto.yml` starts a
+fresh agent session for each stage; the session opens a PR, and only when CI and `conferir-contrato` approve it
+is it squash-merged into the delivery branch and ticked. When a stage hits one of its "stop if" conditions, the
+session asks you on the issue and waits. With every stage ticked, a final PR goes to `main`, and that merge is
+always yours.
+
+- **Every piece of work starts as an issue** with one type label, and every PR needs green CI (build and
+  tests, the docs check, end-to-end journeys). Releases come out of release-please, and the app updates
+  itself from them with one click ([`docs/operacao.md`](docs/operacao.md#atualizar-pelo-app)).
 - **45 architecture decision records** in [`docs/adr/`](docs/adr/README.md), with a short reading order
   for the ones that matter.
 - **Tests as guardrails:** TDD in the domain; property tests with jqwik (every transaction sums to zero,

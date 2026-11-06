@@ -5,6 +5,15 @@ Como o Cofre roda instalado no PC (ADR-0025): um serviço do Windows, com Java p
 app do **Domus**, o padrão dos apps pessoais instalados: o motor, o instalador e a bandeja não conhecem o
 app, e tudo o que é do Cofre fica em `deploy/app.json` (e no `deploy/app.ico`).
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../.github/readme/o-cofre-e-o-mundo-escuro.svg">
+  <img src="../.github/readme/o-cofre-e-o-mundo-claro.svg" width="960" alt="O PC com Windows guarda o serviço do Cofre em 127.0.0.1:7320, o arquivo SQLite e o modelo local do Ollama. O Pluggy entrega contas e lançamentos, o Gmail entrega os emails de pedido só para leitura, as GitHub Releases avisam das versões novas, a BrasilAPI recebe só o CNPJ e o celular abre o Cofre pelo Tailscale.">
+</picture>
+
+O que fica no PC e o que sai dele: o Pluggy ([Fontes](dominio.md)), a BrasilAPI ([A consulta de CNPJ](#a-consulta-de-cnpj)),
+o Gmail e o Ollama ([Os pedidos do email](#os-pedidos-do-email)), as GitHub Releases ([Atualizar pelo app](#atualizar-pelo-app))
+e o celular ([No celular](#no-celular)).
+
 ## Instalado × desenvolvimento
 
 | | Instalado | Desenvolvimento |
@@ -74,6 +83,12 @@ recusado (para voltar, veja abaixo). `/SIMULATEFAILURE` força a volta, para tes
 
 Com o [token do GitHub](#o-token-do-github) configurado, o Cofre avisa quando sai uma versão nova e
 atualiza com um toque (ADR-0025, item 8):
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../.github/readme/da-release-ao-pc-escuro.svg">
+  <img src="../.github/readme/da-release-ao-pc-claro.svg" width="960" alt="No GitHub: o merge na main, o PR de versão do release-please, a tag e a Release com o instalador e o SHA256. No PC: o Cofre pergunta ao GitHub a cada 6 horas e mostra o aviso; a pessoa toca em Atualizar; a tarefa do Windows baixa o instalador, confere o SHA256 e o roda em silêncio com backup; a versão nova entra no ar, ou a anterior volta se falhar.">
+</picture>
+
 
 - **Aviso**: no pé da barra lateral, "v1.3.0 disponível · Ver"; na bandeja, o item **Atualizar para
   v1.3.0…** (abre o Cofre no aviso). Ele consulta as releases ao abrir e a cada 30 min, mas o GitHub só

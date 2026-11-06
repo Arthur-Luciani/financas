@@ -9,6 +9,11 @@ etapa), destrava quando o agente para e revisa a entrega no PR final. Entre uma 
 `piloto.yml` encadeia as etapas, cada uma numa sessão nova na nuvem, numa branch `entrega/<N>-<nome>`, com
 merge automático pelos portões. A madrugada (ADR-0031) sai.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../.github/readme/o-piloto-escuro.svg">
+  <img src="../../.github/readme/o-piloto-claro.svg" width="960" alt="Uma issue preparada com um contrato por etapa; o piloto.yml dispara uma sessão do agente por etapa; cada sessão abre um PR que o CI e o conferir-contrato precisam aprovar antes do squash na entrega/N e do [x]; uma condição de parada faz a sessão perguntar à pessoa e esperar; com tudo marcado, o PR final vai para a main e o merge é da pessoa.">
+</picture>
+
 **Fora do escopo:** merge automático na `main` (sempre do usuário); paralelismo de etapas ou de issues;
 `deploy/` e `installer/` no fluxo autônomo (continuam no PC); um agente por camada.
 
