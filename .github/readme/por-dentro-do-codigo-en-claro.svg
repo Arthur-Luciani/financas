@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+por-dentro-do-codigo-en-claro.svg: os contextos do back e as camadas de cada um (ADR-0014, ADR-0015 item 4; CLAUDE.md, "Arquitetura").
+Gerado por tools/diagramas.mjs a partir de tools/diagramas/por-dentro-do-codigo.svg e dos textos de por-dentro-do-codigo.textos.json:
+não edite o .github/readme/, edite o modelo ou os textos e rode `node tools/diagramas.mjs`. Uma versão por língua e por tema.
+
+Parado de propósito: é um mapa para consultar, não um fluxo. À esquerda, quem depende de quem (as setas que o ArchUnit
+confere); à direita, um contexto aberto em anéis (domain no centro); embaixo, o que o build confere.
+Mudou uma dependência entre contextos ou uma camada? Este desenho muda no mesmo PR.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 440" width="960" height="440" role="img" aria-labelledby="t d" lang="en">
+<title id="t">Inside Cofre's code</title>
+<desc id="d">On the left, the contexts and who depends on whom: ledger depends on no other context but history; classification, sources and insights depend on it; insights also depends on classification; all of them use history, and boot wires everything. On the right, one context from the inside: domain at the center, in plain Java; application around it, with the use cases and ports; outside, web, which validates and serializes, and infra, which talks to SQLite, Pluggy and Gmail. Below, what every build checks: ArchUnit checks the arrows, jqwik checks that every transaction sums to zero, and the OpenAPI contract generates the front-end types.</desc>
+<style>
+:root { --bg:#f6f2ea; --surface:#fffdf8; --sunk:#faf6ef; --ink:#241c19; --soft:#5f544d; --muted:#8a7f76; --line:#e2d9cc;
+  --line-strong:#cbbfae; --accent:#6e2a27; --accent-soft:#f1e7e3; --brass:#b8914a; --ok:#2f5a44; --ok-soft:#e3ece6; }
+text { font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif; fill: var(--ink); }
+.mono { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 13px; fill: var(--ink); }
+.cap { font-size: 12px; fill: var(--soft); }
+.lbl { font-size: 12px; fill: var(--muted); letter-spacing: .04em; }
+.box { fill: var(--surface); stroke: var(--line-strong); stroke-width: 1.2; }
+.dep { fill: none; stroke: var(--soft); stroke-width: 1.5; marker-end: url(#seta); }
+.dep2 { fill: none; stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 3 4; marker-end: url(#seta2); }
+</style>
+<defs>
+  <marker id="seta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="var(--soft)"/></marker>
+  <marker id="seta2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="var(--muted)"/></marker>
+  <g id="ok"><circle r="9" fill="var(--ok-soft)" stroke="var(--ok)" stroke-width="1.2"/><path d="M-4,0 L-1,3 L4.5,-3" fill="none" stroke="var(--ok)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></g>
+</defs>
+
+<rect width="960" height="440" rx="14" fill="var(--bg)"/>
+<text x="28" y="40" style="font-size:18px; font-weight:700">Inside Cofre's code</text>
+
+<!-- os contextos -->
+<text x="28" y="74" class="lbl">the contexts</text>
+<rect x="24" y="84" width="404" height="262" rx="14" fill="none" stroke="var(--line-strong)" stroke-width="1.2" stroke-dasharray="6 5"/>
+<text x="412" y="102" text-anchor="end" class="mono" style="font-size:12px; fill:var(--soft)">boot</text>
+<text x="412" y="118" text-anchor="end" class="cap">wires everything</text>
+
+<g transform="translate(110,140)"><rect x="-68" y="-20" width="136" height="40" rx="10" class="box"/><text y="5" text-anchor="middle" class="mono">classification</text></g>
+<g transform="translate(320,170)"><rect x="-56" y="-20" width="112" height="40" rx="10" class="box"/><text y="5" text-anchor="middle" class="mono">insights</text></g>
+<g transform="translate(110,300)"><rect x="-56" y="-20" width="112" height="40" rx="10" class="box"/><text y="5" text-anchor="middle" class="mono">sources</text></g>
+<g transform="translate(200,220)"><rect x="-52" y="-22" width="104" height="44" rx="10" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.6"/><text y="5" text-anchor="middle" class="mono" style="font-weight:700">ledger</text></g>
+<g transform="translate(345,300)"><rect x="-52" y="-20" width="104" height="40" rx="10" fill="var(--sunk)" stroke="var(--line-strong)" stroke-dasharray="4 3"/><text y="5" text-anchor="middle" class="mono" style="fill:var(--soft)">history</text></g>
+
+<path class="dep" d="M128,161 L172,197"/>
+<path class="dep" d="M128,280 L172,243"/>
+<path class="dep" d="M290,191 L250,206"/>
+<path class="dep" d="M264,160 L180,145"/>
+<text x="345" y="336" text-anchor="middle" class="cap">used by all of them</text>
+
+<g transform="translate(44,330)"><path d="M0,0 H26" class="dep"/><text x="34" y="4" class="cap">depends on</text></g>
+
+<!-- cada contexto, por dentro -->
+<text x="476" y="74" class="lbl">inside each context</text>
+<rect x="472" y="84" width="464" height="262" rx="18" fill="var(--sunk)" stroke="var(--line-strong)" stroke-width="1.2"/>
+<path d="M704,84 V146 M704,284 V346" stroke="var(--line-strong)" stroke-width="1" stroke-dasharray="3 4"/>
+<text x="490" y="108" class="mono">web</text>
+<text x="490" y="126" class="cap">validates, serializes</text>
+<text x="918" y="108" text-anchor="end" class="mono">infra</text>
+<text x="918" y="126" text-anchor="end" class="cap">SQLite, Pluggy, Gmail</text>
+<rect x="540" y="146" width="328" height="138" rx="14" fill="var(--surface)" stroke="var(--line-strong)" stroke-width="1.2"/>
+<text x="556" y="168" class="mono">application</text>
+<text x="556" y="185" class="cap">use cases and ports</text>
+<rect x="618" y="196" width="172" height="74" rx="12" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.6"/>
+<text x="704" y="228" text-anchor="middle" class="mono" style="font-weight:700">domain</text>
+<text x="704" y="248" text-anchor="middle" class="cap">plain Java, immutable</text>
+<path class="dep2" d="M512,318 L612,262"/>
+<path class="dep2" d="M896,318 L796,262"/>
+<text x="704" y="330" text-anchor="middle" class="cap">dependencies point inward</text>
+
+<!-- o que o build confere -->
+<text x="28" y="384" class="lbl">checked on every build</text>
+<g transform="translate(36,412)"><use href="#ok"/><text x="18" y="4" class="cap" style="fill:var(--ink)">ArchUnit: the arrows</text></g>
+<g transform="translate(332,412)"><use href="#ok"/><text x="18" y="4" class="cap" style="fill:var(--ink)">jqwik: sums to zero</text></g>
+<g transform="translate(628,412)"><use href="#ok"/><text x="18" y="4" class="cap" style="fill:var(--ink)">OpenAPI: front-end types</text></g>
+</svg>

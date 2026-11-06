@@ -1,0 +1,38 @@
+{
+  "pt-BR": {
+    "titulo": "Por dentro do código do Cofre",
+    "desc": "À esquerda, os contextos e quem depende de quem: o ledger não depende de outro contexto além do history; classification, sources e insights dependem dele; insights também depende de classification; todos usam o history, e o boot monta tudo. À direita, um contexto por dentro: o domain no centro, em Java puro; o application em volta, com os casos de uso e os ports; por fora, o web, que valida e serializa, e o infra, que fala com o SQLite, o Pluggy e o Gmail. Embaixo, o que é conferido no build: o ArchUnit confere as setas, o jqwik confere que toda transação soma zero e o contrato OpenAPI gera os tipos do front.",
+    "contextos": "os contextos",
+    "depende": "depende de",
+    "monta": "monta tudo",
+    "porDentro": "cada contexto, por dentro",
+    "capDomain": "Java puro, imutável",
+    "capApp": "casos de uso e ports",
+    "capWeb": "valida e serializa",
+    "capInfra": "SQLite, Pluggy, Gmail",
+    "dentro": "as dependências apontam para dentro",
+    "conf1": "ArchUnit: as setas",
+    "conf2": "jqwik: soma zero",
+    "conf3": "OpenAPI: tipos do front",
+    "conferido": "conferido a cada build",
+    "todos": "usado por todos"
+  },
+  "en": {
+    "titulo": "Inside Cofre's code",
+    "desc": "On the left, the contexts and who depends on whom: ledger depends on no other context but history; classification, sources and insights depend on it; insights also depends on classification; all of them use history, and boot wires everything. On the right, one context from the inside: domain at the center, in plain Java; application around it, with the use cases and ports; outside, web, which validates and serializes, and infra, which talks to SQLite, Pluggy and Gmail. Below, what every build checks: ArchUnit checks the arrows, jqwik checks that every transaction sums to zero, and the OpenAPI contract generates the front-end types.",
+    "contextos": "the contexts",
+    "depende": "depends on",
+    "monta": "wires everything",
+    "porDentro": "inside each context",
+    "capDomain": "plain Java, immutable",
+    "capApp": "use cases and ports",
+    "capWeb": "validates, serializes",
+    "capInfra": "SQLite, Pluggy, Gmail",
+    "dentro": "dependencies point inward",
+    "conf1": "ArchUnit: the arrows",
+    "conf2": "jqwik: sums to zero",
+    "conf3": "OpenAPI: front-end types",
+    "conferido": "checked on every build",
+    "todos": "used by all of them"
+  }
+}

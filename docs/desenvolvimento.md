@@ -138,6 +138,7 @@ gerador recusa), e o `--checar` também acusa SVG que nenhum modelo gera mais.
 | Diagrama | Onde | Desenha |
 |---|---|---|
 | `vida-de-uma-transacao` | os dois READMEs | ADR-0014, ADR-0016, ADR-0017 |
+| `por-dentro-do-codigo` (pt-BR e en, parado) | os dois READMEs | ADR-0015, item 4 (o `ArchitectureTest`) |
 | `o-cofre-e-o-mundo` | os dois READMEs, `operacao.md` | ADR-0025 e as fontes de fora |
 | `o-piloto` (pt-BR e en) | os dois READMEs, `plan/fluxo-autonomo.md` | ADR-0037 |
 | `eventos-de-dominio` | `dominio.md` (em português) | ADR-0045 |

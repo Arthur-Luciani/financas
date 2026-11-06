@@ -52,31 +52,50 @@ account and its balance curve, **Trends** across months, **Recurring** bills and
 
 ## How it fits together
 
+### What happens to a transaction
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/readme/vida-de-uma-transacao-escuro.svg">
-  <img src=".github/readme/vida-de-uma-transacao-claro.svg" width="960" alt="The life of a transaction: it arrives from the bank through Open Finance and Pluggy, sources reconciles it, the ledger records two entries that sum to zero (the checking account and an unclassified counterpart), classification turns the counterpart into a category, history records the decision as an undoable batch, and insights adds it to the month.">
+  <img src=".github/readme/vida-de-uma-transacao-claro.svg" width="960" alt="The life of a transaction in six numbered steps: it arrives from the bank through Open Finance and Pluggy; sources reconciles it; the ledger records two entries that sum to zero and checks the balance against the bank; classification, by a payee rule or by you, turns the counterpart into a category; history keeps the decision as an undoable batch; insights adds it to the month.">
 </picture>
 
-The life of a transaction, left to right: it arrives from the bank through Open Finance and Pluggy;
-`sources` reconciles it with what it already knows; the `ledger` records two entries that sum to zero, the
-checking account and a counterpart still *to classify* (hatched); `classification` turns that counterpart
-into a category through a rule, a payee or your review; `history` keeps the decision as a batch that can
-be undone; and `insights` adds it to the month.
+1. **Arrives** from your bank, through Open Finance and Pluggy.
+2. **Reconciled** by `sources` with what Cofre already knows, so nothing is counted twice.
+3. **Recorded** in the `ledger` as two entries that sum to zero. The balance is checked against the bank's.
+4. **Classified**: a payee rule picks the category, or you do, with one key, in the monthly review.
+5. **Kept** in `history` as a batch you can undo.
+6. **Counted** by `insights` in the month, the trends and the recurring bills.
 
-The backend is one Spring Boot app split into bounded contexts (`ledger`, `classification`, `sources`,
-`insights`, `history`), each with `domain`, `application`, `infra` and `web` layers. The domain is plain
-Java, with immutable entities and invariants checked in the constructor. ArchUnit keeps the dependencies
-pointing the right way. The full map, with the tables, is in [`docs/dominio.md`](docs/dominio.md).
+More in [`docs/dominio.md`](docs/dominio.md).
+
+### Inside the code
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/por-dentro-do-codigo-en-escuro.svg">
+  <img src=".github/readme/por-dentro-do-codigo-en-claro.svg" width="960" alt="Inside the code: the contexts and their dependencies (ledger at the center; classification, sources and insights depend on it; insights also on classification; all use history; boot wires everything), and one context opened in rings: domain in plain Java at the center, application with use cases and ports, web and infra outside. Every build checks the arrows with ArchUnit, that every transaction sums to zero with jqwik, and the front-end types against the OpenAPI contract.">
+</picture>
+
+One Spring Boot app, split into contexts that may only depend on each other the way the arrows show. Inside
+each one, the rules live in a plain-Java `domain`, and the outside world comes in through ports. More in
+[`docs/dominio.md`](docs/dominio.md#2-contextos-e-pacotes) and [ADR-0015](docs/adr/0015-reescrita-lado-a-lado-testes-e-processo.md).
+
+### Where it runs, and what leaves your PC
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/readme/o-cofre-e-o-mundo-escuro.svg">
-  <img src=".github/readme/o-cofre-e-o-mundo-claro.svg" width="960" alt="The Windows PC holds the Cofre service on 127.0.0.1:7320, its SQLite file and a local Ollama model. Pluggy delivers accounts and transactions, Gmail delivers order emails read-only, GitHub Releases announces new versions, BrasilAPI receives only a company tax number, and the phone opens the app over Tailscale.">
+  <img src=".github/readme/o-cofre-e-o-mundo-claro.svg" width="960" alt="The Windows PC holds the Cofre service on 127.0.0.1:7320, its SQLite file and a local Ollama model. Pluggy delivers accounts and transactions, Gmail delivers order emails read-only, GitHub Releases announces new versions, BrasilAPI receives only a company tax number and returns the company details, and the phone opens the app over Tailscale.">
 </picture>
 
-Everything inside the dashed frame stays on the PC: the service, the SQLite file and the Ollama model that reads
-order emails. What crosses the frame: Pluggy delivers accounts and transactions (every hour and on demand), Gmail
-is read over IMAP and never changed, only the company tax number (CNPJ) goes to BrasilAPI, GitHub Releases tells
-the app about new versions, and the phone reaches the service through your Tailscale network.
+The service, the SQLite file and the Ollama model that reads order emails stay inside the dashed frame. What
+crosses it:
+
+| | Goes out | Comes back | When |
+|---|---|---|---|
+| Pluggy | — | accounts, transactions, balances | every hour, and when you ask |
+| BrasilAPI | the company tax number (CNPJ), nothing else | name and main activity | when a payee gets a CNPJ |
+| Gmail | — (read-only) | order emails | when a new spending arrives |
+| GitHub Releases | — | new version, installer | every 6 hours, and when you ask |
+| Your phone | — | the app, over Tailscale | when you open it |
 
 ## Try it
 

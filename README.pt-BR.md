@@ -51,31 +51,50 @@ curva do saldo, as **Tendências** entre meses, os **Recorrentes** e um "A fazer
 
 ## Como as peças se encaixam
 
+### O que acontece com uma transação
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/readme/vida-de-uma-transacao-escuro.svg">
-  <img src=".github/readme/vida-de-uma-transacao-claro.svg" width="960" alt="A vida de uma transação: chega do banco pelo Open Finance e pelo Pluggy, as fontes conciliam, o livro grava dois lançamentos que somam zero (a conta corrente e a contrapartida a classificar), a classificação troca a contrapartida por uma categoria, o histórico guarda a decisão num lote que se desfaz e as leituras a somam ao mês.">
+  <img src=".github/readme/vida-de-uma-transacao-claro.svg" width="960" alt="A vida de uma transação em seis passos numerados: chega do banco pelo Open Finance e pelo Pluggy; as fontes conciliam; o livro grava dois lançamentos que somam zero e confere o saldo com o banco; a classificação, por uma regra do favorecido ou por você, troca a contrapartida por uma categoria; o histórico guarda a decisão num lote que se desfaz; as leituras a somam ao mês.">
 </picture>
 
-A vida de uma transação, da esquerda para a direita: chega do banco pelo Open Finance e pelo Pluggy;
-`sources` (as Fontes) concilia com o que já conhece; o `ledger` (o Livro) grava dois lançamentos que somam
-zero, a conta corrente e a contrapartida ainda *a classificar* (hachurada); `classification` troca essa
-contrapartida por uma categoria, por uma regra, um favorecido ou a sua revisão; `history` guarda a decisão
-num lote que se desfaz; e `insights` (as leituras) a soma ao mês.
+1. **Chega** do seu banco, pelo Open Finance e pelo Pluggy.
+2. **É conciliada** em `sources` com o que o Cofre já conhece, para nada contar duas vezes.
+3. **É gravada** no `ledger` como dois lançamentos que somam zero. O saldo é conferido com o do banco.
+4. **É classificada**: uma regra do favorecido escolhe a categoria, ou você escolhe, com uma tecla, na revisão do mês.
+5. **Fica guardada** em `history` num lote que se desfaz.
+6. **Entra na conta** de `insights`: o mês, as tendências e os recorrentes.
 
-O back é um app Spring Boot dividido em contextos (`ledger`, `classification`, `sources`, `insights`,
-`history`), cada um com as camadas `domain`, `application`, `infra` e `web`. O domínio é Java puro, com
-entidades imutáveis e invariantes conferidas no construtor. O ArchUnit mantém as dependências no sentido
-certo. O mapa completo, com as tabelas, está em [`docs/dominio.md`](docs/dominio.md).
+Mais em [`docs/dominio.md`](docs/dominio.md).
+
+### Por dentro do código
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/por-dentro-do-codigo-pt-BR-escuro.svg">
+  <img src=".github/readme/por-dentro-do-codigo-pt-BR-claro.svg" width="960" alt="Por dentro do código: os contextos e as dependências (o ledger no centro; classification, sources e insights dependem dele; insights também de classification; todos usam o history; o boot monta tudo) e um contexto aberto em anéis: o domain em Java puro no centro, o application com os casos de uso e os ports, o web e o infra por fora. Todo build confere as setas com o ArchUnit, que toda transação soma zero com o jqwik e os tipos do front contra o contrato OpenAPI.">
+</picture>
+
+Um app Spring Boot, dividido em contextos que só podem depender uns dos outros do jeito que as setas mostram.
+Dentro de cada um, as regras ficam num `domain` em Java puro, e o mundo de fora entra pelos ports. Mais em
+[`docs/dominio.md`](docs/dominio.md#2-contextos-e-pacotes) e no [ADR-0015](docs/adr/0015-reescrita-lado-a-lado-testes-e-processo.md).
+
+### Onde roda, e o que sai do seu PC
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/readme/o-cofre-e-o-mundo-escuro.svg">
-  <img src=".github/readme/o-cofre-e-o-mundo-claro.svg" width="960" alt="O PC com Windows guarda o serviço do Cofre em 127.0.0.1:7320, o arquivo SQLite e o modelo local do Ollama. O Pluggy entrega contas e lançamentos, o Gmail entrega os emails de pedido só para leitura, as GitHub Releases avisam das versões novas, a BrasilAPI recebe só o CNPJ e o celular abre o Cofre pelo Tailscale.">
+  <img src=".github/readme/o-cofre-e-o-mundo-claro.svg" width="960" alt="O PC com Windows guarda o serviço do Cofre em 127.0.0.1:7320, o arquivo SQLite e o modelo local do Ollama. O Pluggy entrega contas e lançamentos, o Gmail entrega os emails de pedido só para leitura, as GitHub Releases avisam das versões novas, a BrasilAPI recebe só o CNPJ e devolve os dados da empresa, e o celular abre o Cofre pelo Tailscale.">
 </picture>
 
-Tudo o que está dentro da moldura tracejada fica no PC: o serviço, o arquivo SQLite e o modelo do Ollama que lê os
-emails de pedido. O que cruza a moldura: o Pluggy entrega contas e lançamentos (a cada hora e quando você pede), o
-Gmail é lido por IMAP e nunca alterado, só o CNPJ do favorecido vai para a BrasilAPI, as GitHub Releases avisam das
-versões novas e o celular chega ao serviço pela sua rede do Tailscale.
+O serviço, o arquivo SQLite e o modelo do Ollama que lê os emails de pedido ficam dentro da moldura tracejada.
+O que cruza a moldura:
+
+| | Sai | Volta | Quando |
+|---|---|---|---|
+| Pluggy | — | contas, lançamentos, saldos | a cada hora, e quando você pede |
+| BrasilAPI | o CNPJ, e mais nada | nome e atividade principal | quando um favorecido ganha um CNPJ |
+| Gmail | — (só leitura) | emails de pedido | quando chega um gasto novo |
+| GitHub Releases | — | versão nova, instalador | a cada 6 horas, e quando você pede |
+| Seu celular | — | o app, pelo Tailscale | quando você abre |
 
 ## Experimentar
 
