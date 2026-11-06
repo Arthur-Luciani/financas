@@ -205,8 +205,8 @@ html[data-painel-vt='fecha']::view-transition-new(*) {
 
 /*
  * O conteúdo do elemento não é esticado (nada de escala no texto): a caixa do grupo corta na borda (overflow: clip) e o
- * que encolhe ou cresce mostra mais ou menos do desenho. O desenho antigo fica opaco por baixo o movimento todo e o
- * novo aparece por cima: cruzar assim não deixa os dois semitransparentes juntos, o que faria a página piscar. Ao
+ * que encolhe ou cresce mostra mais ou menos do desenho. O desenho antigo fica opaco por baixo até o novo estar
+ * inteiro por cima: cruzar assim não deixa os dois semitransparentes juntos, o que faria a página piscar. Ao
  * abrir o novo entra numa janela curta no meio do movimento; ao fechar, logo no começo, porque ele já é o mais largo. A
  * janela é curta de propósito: enquanto dura, os textos dos dois desenhos aparecem juntos.
  */
@@ -223,8 +223,16 @@ html:is([data-painel-vt='abre'], [data-painel-vt='fecha'])::view-transition-new(
   mix-blend-mode: normal;
 }
 
-html:is([data-painel-vt='abre'], [data-painel-vt='fecha'])::view-transition-old(*) {
-  animation: none;
+/*
+ * O antigo sai logo depois que o novo está inteiro, e não no fim: onde o desenho novo é transparente (em volta de um
+ * texto) o antigo apareceria por baixo, e o texto que mudou de lugar (os meses do seletor) ficaria em dobro até o fim.
+ */
+html[data-painel-vt='abre']::view-transition-old(*) {
+  animation-name: vt-sai-depois-do-meio;
+}
+
+html[data-painel-vt='fecha']::view-transition-old(*) {
+  animation-name: vt-sai-logo;
 }
 
 html[data-painel-vt='abre']::view-transition-new(*) {
@@ -253,6 +261,28 @@ html[data-painel-vt='fecha']::view-transition-new(*) {
   12%,
   100% {
     opacity: 1;
+  }
+}
+
+@keyframes vt-sai-depois-do-meio {
+  0%,
+  58% {
+    opacity: 1;
+  }
+  66%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes vt-sai-logo {
+  0%,
+  12% {
+    opacity: 1;
+  }
+  20%,
+  100% {
+    opacity: 0;
   }
 }
 
