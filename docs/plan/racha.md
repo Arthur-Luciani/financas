@@ -205,6 +205,25 @@ Fluxos via HTTP:
 
 ### Handoff
 
+**Feito.** `CorrectTransactionUseCase` (escopo `ONLY_THIS`, o mesmo `apply` da sidebar e da revisão): ao classificar
+uma entrada de um fato só, com contraparte, numa filha `RECEIVABLE`, cadastra o favorecido (`EditPayeesUseCase.ensureFor`)
+e a regra `favorecido + IN → conta` (novo `EditPayeesUseCase.alwaysIn`, no fim da ordem, sem duplicar); a descrição do
+lote ganha " e a regra de <favorecido>". `GET /api/receivables` (`GetReceivablesUseCase`, `ReceivablesController`):
+filhas não arquivadas com saldo `WITH_PENDING` diferente de zero, maior primeiro, `lastMovement` e `total`. Contrato,
+`schema.d.ts`, `docs/dominio.md` e `docs/api.md` atualizados.
+
+**Decisões.** A regra usa `requireServes` como o "Sempre para". Os fluxos ficaram todos em
+`classification/web/ReceivablePixFlowTest` (o `ClassificationFlowTest` é privado do pacote), em vez de um
+`insights/web/ReceivablesFlowTest` à parte.
+
+**Verificado.** Ver o PR da etapa.
+
+**Pegadinhas.** O banco do `FlowTest` é por classe: o teste da lista filtra pelo nome do devedor e confere o total
+contra a soma da própria lista. "Sem contas a receber, lista vazia" não tem teste de fluxo (a classe divide o banco);
+é o `filter` do caso de uso. A entrada sem contraparte só classifica (testado).
+
+**Pendências.** Nenhuma nova.
+
 ## 3. Front: Dividir no painel da transação
 
 **Revisar:** não — o usuário testa no PR final, com os prints do `comprovar-pr`.

@@ -820,6 +820,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/receivables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["receivables"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/payees/{id}/history": {
         parameters: {
             query?: never;
@@ -1707,6 +1723,18 @@ export interface components {
             dismissed: components["schemas"]["dev.financas.insights.web.recurring.RecurringController.Item"][];
             committed: number;
             dailySpent: number;
+        };
+        "dev.financas.insights.application.receivable.GetReceivablesUseCase.Receivable": {
+            /** Format: int64 */
+            accountId: number;
+            name: string;
+            balance: number;
+            /** Format: date */
+            lastMovement: string;
+        };
+        "dev.financas.insights.application.receivable.GetReceivablesUseCase.Receivables": {
+            total: number;
+            debtors: components["schemas"]["dev.financas.insights.application.receivable.GetReceivablesUseCase.Receivable"][];
         };
         "dev.financas.classification.application.payee.ListPayeesUseCase.CompanyCard": {
             cnpj: string;
@@ -3435,6 +3463,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["dev.financas.insights.web.recurring.RecurringController.RecurringResponse"];
+                };
+            };
+        };
+    };
+    receivables: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["dev.financas.insights.application.receivable.GetReceivablesUseCase.Receivables"];
                 };
             };
         };
