@@ -1,5 +1,6 @@
 import { Component, ElementRef, booleanAttribute, computed, input, output, signal, viewChild } from '@angular/core';
 
+import { ComboList, comboKey } from '../shared/combobox';
 import { Popover } from '../shared/ui/popover';
 import { normalize } from '../shared/rule-text';
 
@@ -27,13 +28,10 @@ interface Row {
 /** Quantos favorecidos a seção "Mais usados" mostra. */
 const MOST_USED = 5;
 
-/** contador das listas, para o id de cada uma */
-let lists = 0;
-
 /**
  * Campo do favorecido cadastrado no card de regra (#345): um botão que abre uma lista ancorada, com busca pelo nome e
- * pelo apelido, os mais usados (pela contagem de transações) em cima e todos de A a Z embaixo. O mesmo padrão do
- * seletor de categoria compacto.
+ * pelo apelido, os mais usados (pela contagem de transações) em cima e todos de A a Z embaixo. A busca, as teclas e a
+ * linha marcada são as do seletor de categoria (`ComboList` e `comboKey`, `shared/combobox.ts`, #476).
  */
 @Component({
   selector: 'app-payee-picker',
@@ -50,14 +48,16 @@ export class PayeePicker {
   readonly valueChange = output<number>();
 
   protected readonly isOpen = signal(false);
-  protected readonly query = signal('');
-  private readonly active = signal(0);
-  protected readonly listId = `payee-list-${++lists}`;
 
   private readonly search = viewChild<ElementRef<HTMLInputElement>>('search');
   private readonly field = viewChild<ElementRef<HTMLElement>>('field');
   private readonly pop = viewChild('pop', { read: ElementRef<HTMLElement> });
   private readonly list = viewChild<ElementRef<HTMLElement>>('list');
+
+  /** a busca, a linha marcada e as setas: a base comum das listas suspensas */
+  private readonly combo = new ComboList('payee-list', () => this.list()?.nativeElement);
+  protected readonly query = this.combo.query;
+  protected readonly listId = this.combo.id;
 
   protected readonly selected = computed(() => this.options().find((p) => p.id === this.value()));
 
@@ -101,9 +101,7 @@ export class PayeePicker {
       }
       rows.push(...[...this.options()].sort(byName).map((p) => row(p, 'a')));
     }
-    const choosable = rows.filter((r) => !r.heading);
-    const target = choosable[Math.min(this.active(), choosable.length - 1)];
-    if (target) target.active = true;
+    this.combo.mark(rows);
     return rows;
   });
 
@@ -113,12 +111,11 @@ export class PayeePicker {
   });
 
   protected rowId(r: Row): string {
-    return `${this.listId}-${r.key}`;
+    return this.combo.rowId(r);
   }
 
   protected open(): void {
-    this.query.set('');
-    this.active.set(0);
+    this.combo.setQuery('');
     this.isOpen.set(true);
     setTimeout(() => this.search()?.nativeElement.focus());
   }
@@ -135,16 +132,12 @@ export class PayeePicker {
   }
 
   protected setQuery(text: string): void {
-    this.query.set(text);
-    this.active.set(0);
+    this.combo.setQuery(text);
   }
 
   /** O mouse marca a linha: o ↵ escolhe a que está sob ele. */
   protected hover(r: Row): void {
-    const i = this.rows()
-      .filter((x) => !x.heading)
-      .findIndex((x) => x.key === r.key);
-    if (i >= 0) this.active.set(i);
+    this.combo.point(this.rows(), r);
   }
 
   protected pick(id: number | null): void {
@@ -158,21 +151,24 @@ export class PayeePicker {
     setTimeout(() => this.field()?.nativeElement.focus());
   }
 
+  /** ↑/↓ marcam, ↵ escolhe a marcada; Esc limpa a busca e, vazia, fecha a lista sem subir ao diálogo. */
   protected onKey(e: KeyboardEvent): void {
-    if (e.key === 'Enter') {
-      if (e.isComposing) return;
+    const key = comboKey(e);
+    if (key === 'choose') {
       e.preventDefault();
       this.pick(this.rows().find((r) => r.active)?.id ?? null);
-    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    } else if (key === 'down' || key === 'up') {
       e.preventDefault();
-      const last = this.rows().filter((r) => !r.heading).length - 1;
-      this.active.update((i) => Math.max(0, Math.min(last, Math.min(i, last) + (e.key === 'ArrowDown' ? 1 : -1))));
-      setTimeout(() => this.list()?.nativeElement.querySelector<HTMLElement>('[data-active="true"]')?.scrollIntoView({ block: 'nearest' }));
-    } else if (e.key === 'Escape') {
+      this.combo.move(this.rows(), key === 'down' ? 1 : -1);
+    } else if (key === 'cancel') {
       e.preventDefault();
       e.stopPropagation();
-      this.close();
-      this.refocusField();
+      if (this.query()) {
+        this.setQuery('');
+      } else {
+        this.close();
+        this.refocusField();
+      }
     }
   }
 }

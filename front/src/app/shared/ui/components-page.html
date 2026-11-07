@@ -203,6 +203,12 @@
       Escolher a categoria de uma transação ou de uma regra: busca, setas, ↵ e criar na hora. As categorias são as do livro; a criada aqui
       fica só nesta página. <code>inline</code> na revisão, <code>compact</code> no card de regra, <code>touch</code> no celular.
     </p>
+    <p class="hint">
+      A busca, as teclas e a linha marcada são a base comum das listas suspensas (<code>ComboList</code> e <code>comboKey</code>,
+      <code>shared/combobox.ts</code>), a mesma do seletor de favorecido do card de regra: ↑ ↓ marcam, ↵ escolhe a marcada, o mouse marca a
+      linha sob ele, Esc limpa a busca e, vazia, fecha; compondo um acento, nenhuma tecla é da lista. Por cima, cada seletor tem o dele:
+      aqui, a árvore com ← → e o criar.
+    </p>
     <div class="demo-picker">
       <app-category-picker compact [value]="category()" (valueChange)="category.set($event)" />
     </div>

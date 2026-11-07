@@ -14,11 +14,6 @@
       "count": 3
     }
   },
-  "src/app/rule/payee-picker.ts": {
-    "no-restricted-syntax": {
-      "count": 5
-    }
-  },
   "src/app/rule/rule-dialog.ts": {
     "no-restricted-syntax": {
       "count": 2

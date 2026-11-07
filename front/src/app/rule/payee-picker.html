@@ -52,7 +52,7 @@
       [attr.aria-selected]="r.selected"
       [attr.data-active]="r.active"
       (mousedown)="$event.preventDefault()"
-      (mouseenter)="hover(r)"
+      (mousemove)="hover(r)"
       (click)="pick(r.id)"
     >
       <span class="label">{{ r.label }}</span>

@@ -122,6 +122,32 @@ describe('app-payee-picker', () => {
     expect(el.querySelector('.pop')).toBeNull();
   });
 
+  it('Esc com texto na busca só a limpa; o segundo Esc fecha (como no seletor de categoria)', async () => {
+    await create();
+    await open();
+    await type('aur');
+    expect((await press('Escape')).defaultPrevented).toBe(true);
+    expect(search().value).toBe('');
+    expect(el.querySelector('.pop')).not.toBeNull();
+    await press('Escape');
+    expect(el.querySelector('.pop')).toBeNull();
+  });
+
+  it('o mouse marca a linha e o ↵ escolhe a que está sob ele; compondo um acento, o ↵ não escolhe', async () => {
+    await create();
+    await open();
+    const banca = [...el.querySelectorAll<HTMLElement>('.list .row')].find((r) => r.textContent!.includes('Banca'))!;
+    banca.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
+    await render();
+    expect(el.querySelector('.list .row.active .label')!.textContent!.trim()).toBe('Banca');
+    const composing = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, isComposing: true });
+    search().dispatchEvent(composing);
+    await render();
+    expect(picked).toEqual([]);
+    await press('Enter');
+    expect(picked).toEqual([6]);
+  });
+
   it('Esc fecha a lista sem deixar o evento subir, e o clique fora também fecha', async () => {
     await create();
     await open();
