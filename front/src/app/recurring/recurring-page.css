@@ -165,6 +165,8 @@
   padding: 0 4px;
 }
 
+/* abaixo de ~640px de cartão o valor grande (~250px) e a 2ª coluna (mín. 220px) mais o espaço entre
+   elas não cabem com folga: empilha */
 @container (max-width: 640px) {
   .summary-grid {
     grid-template-columns: 1fr;
