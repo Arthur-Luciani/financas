@@ -49,7 +49,7 @@ public class ConsultCompanyUseCase {
 			case CompanyRegistry.Lookup.Found found -> {
 				entries.save(CompanyEntry.found(found.company(), clock.instant()));
 				// o nome da empresa passou a valer: as resoluções gravadas o acompanham (ADR-0046, item 3)
-				reclassifier.refreshResolutions(null);
+				reclassifier.refreshResolutionsOfCnpj(cnpj);
 			}
 			case CompanyRegistry.Lookup.NotFound ignored -> entries.save(CompanyEntry.notFound(cnpj, clock.instant()));
 			case CompanyRegistry.Lookup.Unavailable unavailable -> throw new CompanyRegistryUnavailable(unavailable.reason());

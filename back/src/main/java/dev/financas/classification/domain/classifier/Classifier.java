@@ -256,7 +256,7 @@ public final class Classifier {
 			source = NameSource.NICKNAME;
 		}
 		else {
-			name = payeeName != null ? payeeName : DisplayNames.of(fact.description());
+			name = PayeeNames.orDescription(payee.orElse(null), reported, fact.description(), companies).name();
 			source = NameSource.REPORTED;
 		}
 		return new Resolution(payee.map(Payee::id).orElse(null), payeeName,

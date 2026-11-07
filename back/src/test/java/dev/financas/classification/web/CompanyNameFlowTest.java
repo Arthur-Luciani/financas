@@ -87,34 +87,40 @@ class CompanyNameFlowTest extends ClassificationFlowTest {
 	}
 
 	@Test
-	void standardizeNoLongerProposesTheCompanyNameAndOnlyFormatsTheBankName() {
+	void standardizeSkipsWhoShowsTheCompanyNameAndOnlyFormatsTheBankNameOfTheOthers() {
 		long checking = checking("Banco Padroniza CNPJ");
-		JsonNode fromBank = withDocument(checking, "2026-10-01", "PAG*PADARIA ZE", "44555666000199");
+		JsonNode withCompany = withDocument(checking, "2026-10-01", "PAG*PADARIA ZE", "44555666000199");
+		JsonNode withoutAnswer = withDocument(checking, "2026-10-02", "PAG*SEM RESPOSTA", "55666777000100");
 		JsonNode nicknamed = withDocument(checking, "2026-10-03", "PAG*APELIDADA", "66777888000111");
-		long fromBankId = createPayee(fromBank);
+		long withCompanyId = createPayee(withCompany);
+		long withoutAnswerId = createPayee(withoutAnswer);
 		long nicknamedId = createPayee(nicknamed);
-		clearNickname(fromBankId);
+		clearNickname(withCompanyId);
+		clearNickname(withoutAnswerId);
 		api().put(new HashMap<>(Map.of("nickname", "Meu apelido")), "/api/payees/{id}", nicknamedId).ok();
 		entries.save(CompanyEntry.found(new Company("44555666000199", "Padaria do Zé", "ZE LTDA", null), WHEN));
 		entries.save(CompanyEntry.found(new Company("66777888000111", "Outro Nome", "X LTDA", null), WHEN));
 
 		List<JsonNode> preview = list(api().get("/api/payees/standardize").ok());
 
-		assertThat(preview).hasSize(1);
-		JsonNode proposal = preview.getFirst();
-		assertThat(proposal.get("payeeId").asLong()).isEqualTo(fromBankId);
-		assertThat(proposal.get("to").asString()).isEqualTo("Pag*Padaria Ze");
+		// o banco é compartilhado com os outros testes da classe: só os favorecidos deste importam
+		List<Long> mine = List.of(withCompanyId, withoutAnswerId, nicknamedId);
+		assertThat(preview.stream().map(p -> p.get("payeeId").asLong()).filter(mine::contains))
+			.containsExactly(withoutAnswerId);
+		JsonNode proposal = preview.stream().filter(p -> p.get("payeeId").asLong() == withoutAnswerId).findFirst().orElseThrow();
+		assertThat(proposal.get("payeeId").asLong()).isEqualTo(withoutAnswerId);
+		assertThat(proposal.get("to").asString()).isEqualTo("Pag*Sem Resposta");
 		assertThat(proposal.has("fromRegistry")).isFalse();
 
 		JsonNode applied = api().post(Map.of(), "/api/payees/standardize").ok();
 
-		assertThat(applied.get("count").asInt()).isEqualTo(1);
-		assertThat(text(payee(fromBankId).get("nickname"))).isEqualTo("Pag*Padaria Ze");
+		assertThat(text(payee(withoutAnswerId).get("nickname"))).isEqualTo("Pag*Sem Resposta");
+		assertThat(text(payee(withCompanyId).get("nickname"))).isNull();
 		assertThat(text(payee(nicknamedId).get("nickname"))).isEqualTo("Meu apelido");
 
 		undo(applied.get("batchId").asLong()).ok();
 
-		assertThat(text(payee(fromBankId).get("nickname"))).isNull();
+		assertThat(text(payee(withoutAnswerId).get("nickname"))).isNull();
 	}
 
 	@Test

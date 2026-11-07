@@ -49,6 +49,11 @@ public final class PayeeNames {
 			.orElseGet(() -> new Shown(DisplayNames.of(description), PayeeNameSource.REPORTED));
 	}
 
+	/** O nome da empresa cabe como nome mostrado (o limite do apelido)? */
+	private static boolean fits(String name) {
+		return name != null && name.length() <= Payee.MAX_NICKNAME_LENGTH;
+	}
+
 	private static Optional<String> companyName(Payee payee, ReportedCounterparty reported,
 			Map<String, String> companies) {
 		if (companies.isEmpty()) {
@@ -59,7 +64,7 @@ public final class PayeeNames {
 				.stream()
 				.filter(identifier -> identifier.companyBase().isPresent())
 				.map(identifier -> companies.get(identifier.value()))
-				.filter(name -> name != null)
+				.filter(PayeeNames::fits)
 				.findFirst();
 			if (fromPayee.isPresent()) {
 				return fromPayee;
@@ -67,7 +72,7 @@ public final class PayeeNames {
 		}
 		if (reported != null) {
 			String document = PayeeIdentifier.normalizedDocument(reported.document());
-			if (document != null && companies.containsKey(document)) {
+			if (document != null && fits(companies.get(document))) {
 				return Optional.of(companies.get(document));
 			}
 		}

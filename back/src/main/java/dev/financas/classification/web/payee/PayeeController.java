@@ -20,6 +20,7 @@ import dev.financas.classification.application.company.CompanyNames;
 import dev.financas.classification.application.payee.EditPayeesUseCase;
 import dev.financas.classification.application.payee.ListPayeesUseCase;
 import dev.financas.classification.application.payee.StandardizePayeeNamesUseCase;
+import dev.financas.classification.domain.payee.DisplayNames;
 import dev.financas.classification.domain.payee.Payee;
 import dev.financas.classification.domain.payee.PayeeIdentifier;
 import dev.financas.classification.domain.payee.PayeeNameSource;
@@ -61,7 +62,7 @@ class PayeeController {
 
 		static PayeeView of(Payee p, @Nullable Instant updatedAt, Map<String, String> companies) {
 			PayeeNames.Shown shown = PayeeNames.of(p, null, companies)
-				.orElseGet(() -> new PayeeNames.Shown(p.label(), PayeeNameSource.REPORTED));
+				.orElseGet(() -> new PayeeNames.Shown(DisplayNames.of(p.label()), PayeeNameSource.REPORTED));
 			return new PayeeView(p.id(), shown.name(), shown.source(), p.nickname(), List.copyOf(p.identifiers()),
 					p.stamp() == null ? null : p.stamp().createdAt(), updatedAt);
 		}

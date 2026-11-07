@@ -61,4 +61,12 @@ class PayeeNamesTest {
 		assertThat(PayeeNames.orDescription(null, null, "TARIFA MENSAL", EMPRESAS))
 			.isEqualTo(new PayeeNames.Shown("Tarifa Mensal", PayeeNameSource.REPORTED));
 	}
+
+	@Test
+	void aCompanyNameTooLongToBeANicknameDoesNotCount() {
+		Map<String, String> longa = Map.of(CNPJ, "N".repeat(Payee.MAX_NICKNAME_LENGTH + 1));
+
+		assertThat(PayeeNames.of(comCnpj, informada("CAFE GRAO", CNPJ), longa))
+			.contains(new PayeeNames.Shown("Cafe Grao", PayeeNameSource.REPORTED));
+	}
 }

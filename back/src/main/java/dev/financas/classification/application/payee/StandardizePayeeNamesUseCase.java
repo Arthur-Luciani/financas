@@ -9,9 +9,12 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import dev.financas.classification.application.Reclassifier;
+import dev.financas.classification.application.company.CompanyNames;
 import dev.financas.classification.domain.classifier.Classifier;
 import dev.financas.classification.domain.payee.Payee;
 import dev.financas.classification.domain.payee.PayeeIdentifier;
+import dev.financas.classification.domain.payee.PayeeNameSource;
+import dev.financas.classification.domain.payee.PayeeNames;
 import dev.financas.history.application.ChangeRecorder;
 import dev.financas.history.application.Recorded;
 import dev.financas.history.domain.ChangeCause;
@@ -37,8 +40,12 @@ public class StandardizePayeeNamesUseCase {
 
 	private final ChangeRecorder recorder;
 
+	private final CompanyNames companyNames;
+
 	public StandardizePayeeNamesUseCase(PayeeRepository payees, TransactionRepository transactions,
-			Reclassifier reclassifier, EditPayeesUseCase editPayees, ChangeRecorder recorder) {
+			Reclassifier reclassifier, EditPayeesUseCase editPayees, ChangeRecorder recorder,
+			CompanyNames companyNames) {
+		this.companyNames = companyNames;
 		this.payees = payees;
 		this.transactions = transactions;
 		this.reclassifier = reclassifier;
@@ -87,6 +94,12 @@ public class StandardizePayeeNamesUseCase {
 		List<Candidate> result = new ArrayList<>();
 		for (Payee payee : payees.findAll()) {
 			if (payee.nickname() != null) {
+				continue;
+			}
+			// quem já mostra o nome da empresa não ganha apelido por aqui: o apelido o esconderia (ADR-0046)
+			if (PayeeNames.of(payee, null, companyNames.byCnpj())
+				.filter(shown -> shown.source() == PayeeNameSource.COMPANY)
+				.isPresent()) {
 				continue;
 			}
 			String from = reportedNameOf(payee, classifier, all);

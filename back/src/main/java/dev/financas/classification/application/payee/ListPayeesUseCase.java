@@ -205,7 +205,10 @@ public class ListPayeesUseCase {
 			List<Long> factAccountIds = EditPayeesUseCase.factAccountIds(own);
 			Payee payee = draft.payee();
 			if (payee == null) {
-				entries.add(new Entry(null, DisplayNames.of(reportedName(own, draft.key())), PayeeNameSource.REPORTED, null,
+				PayeeNames.Shown unregistered = PayeeNames.of(null, reportedCounterparty(own), names.byCnpj())
+					.orElseGet(() -> new PayeeNames.Shown(DisplayNames.of(reportedName(own, draft.key())),
+							PayeeNameSource.REPORTED));
+				entries.add(new Entry(null, unregistered.name(), unregistered.source(), null,
 						List.of(PayeeIdentifier.name(draft.key())),
 						own.size(), total, last, suggestions, List.of(), factAccountIds, null, null, ruleHint, null));
 			}

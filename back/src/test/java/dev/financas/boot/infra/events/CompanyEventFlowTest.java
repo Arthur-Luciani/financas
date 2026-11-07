@@ -155,16 +155,17 @@ class CompanyEventFlowTest extends FlowTest {
 
 		payeeFor(transaction);
 
-		await(() -> entries.consulted().contains(cnpj));
-		String shown = jdbc.sql("SELECT payee_name FROM transaction_resolution WHERE transaction_id = :id")
-			.param("id", transaction.get("id").asLong())
+		long id = transaction.get("id").asLong();
+		// a resolução é refeita depois de guardar a resposta: espera a coluna mudar
+		await(() -> "COMPANY".equals(jdbc.sql("SELECT payee_name_source FROM transaction_resolution WHERE transaction_id = :id")
+			.param("id", id)
 			.query(String.class)
-			.single();
-		assertThat(shown).startsWith("Fantasia");
-		assertThat(jdbc.sql("SELECT payee_name_source FROM transaction_resolution WHERE transaction_id = :id")
-			.param("id", transaction.get("id").asLong())
+			.optional()
+			.orElse(null)));
+		assertThat(jdbc.sql("SELECT payee_name FROM transaction_resolution WHERE transaction_id = :id")
+			.param("id", id)
 			.query(String.class)
-			.single()).isEqualTo("COMPANY");
+			.single()).startsWith("Fantasia");
 	}
 
 	@Test
