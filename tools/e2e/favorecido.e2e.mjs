@@ -46,7 +46,8 @@ jornada('"Não é este favorecido…" pede a confirmação com a contagem e canc
   await page.getByRole('menuitem', { name: 'Não é este favorecido…' }).click();
   const confirmacao = painel.locator('.confirm');
   const texto1 = texto(await confirmacao.innerText());
-  assert.ok(texto1.includes(`Tirar ${identificador.value} deste favorecido?`));
+  const mostrado = identificador.kind === 'DOCUMENT' ? mascara(identificador.value) : identificador.value;
+  assert.ok(texto1.includes(`Tirar ${mostrado} deste favorecido?`));
   assert.ok(texto1.includes(`As ${identificador.transactionCount} de hoje ficam como estão.`));
 
   await confirmacao.getByRole('button', { name: 'Cancelar' }).click();
