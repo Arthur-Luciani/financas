@@ -76,3 +76,4 @@ ADR novo: o próximo número, o cabeçalho com o status, e esta tabela atualizad
 | [0045](0045-eventos-de-dominio.md) | Eventos de domínio com dados, publicados pelo repositório e entregues depois do commit | Aceito |
 | [0046](0046-um-nome-mostrado-por-dado.md) | Um nome mostrado por dado: o favorecido e a transação, cada um uma vez | Aceito |
 | [0047](0047-fronteiras-do-front.md) | Fronteiras do front verificadas como o ArchUnit no back: dependency-cruiser, ESLint e o que existe congelado | Aceito |
+| [0048](0048-contas-a-receber.md) | Contas a receber para o racha: tipo `RECEIVABLE`, uma conta por devedor e a regra do Pix | Aceito |
