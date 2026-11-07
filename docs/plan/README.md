@@ -27,6 +27,7 @@ sessões: [prompt-de-sessao.md](prompt-de-sessao.md).
 | Pedidos do email pelo modelo local, e a configuração de Pluggy, email e modelo pela tela Sistema (ADR-0044) | [#422](https://github.com/Arthur-Luciani/financas/issues/422) | [pedidos-pelo-modelo.md](pedidos-pelo-modelo.md) |
 | Eventos de domínio: o CNPJ e os pedidos do email por evento, sem varredura (ADR-0045) | [#421](https://github.com/Arthur-Luciani/financas/issues/421) | [eventos-de-dominio.md](eventos-de-dominio.md) |
 | Um nome mostrado por dado: o favorecido, a transação, o painel do favorecido e a regra no diálogo (ADR-0046) | [#408](https://github.com/Arthur-Luciani/financas/issues/408) | [nomes.md](nomes.md) |
+| Racha: dividir uma conta e acompanhar quem te deve, com contas a receber (ADR-0048) | [#483](https://github.com/Arthur-Luciani/financas/issues/483) | [racha.md](racha.md) |
 
 Os planos em pastas são do processo anterior (uma pasta por plano, uma fase por arquivo, com cabeçalhos
 YAML) e ficam como registro; todos estão encerrados. Os de arquivo único seguem o
