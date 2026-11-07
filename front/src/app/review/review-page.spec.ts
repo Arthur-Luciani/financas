@@ -140,7 +140,7 @@ describe('revisão (tela)', () => {
 
   it('sem base, não há palpite: a busca é a escolha', () => {
     expect(el.querySelector('.guess')).toBeNull();
-    expect(text(el.querySelector('.guesses .hint'))).toBe('Ainda não tenho palpite para Pessoa Exemplo. Digite ou escolha na lista.');
+    expect(text(el.querySelector('.guesses .hint'))).toBe('Ainda não tenho palpite para este favorecido. Digite ou escolha na lista.');
   });
 
   it('o palpite em destaque, com o motivo, e as duas alternativas com 1 e 2', async () => {

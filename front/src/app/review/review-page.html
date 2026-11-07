@@ -92,7 +92,7 @@
           }
         </div>
         } } @else {
-        <p class="hint">Ainda não tenho palpite para {{ payeeOf(item) }}. Digite ou escolha na lista.</p>
+        <p class="hint">Ainda não tenho palpite{{ item.payeeName ? ' para este favorecido' : '' }}. Digite ou escolha na lista.</p>
         }
         <app-category-picker
           class="picker"
