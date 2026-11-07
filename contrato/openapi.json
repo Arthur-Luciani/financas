@@ -1843,6 +1843,24 @@
         }
       }
     },
+    "/api/receivables" : {
+      "get" : {
+        "tags" : [ "receivables-controller" ],
+        "operationId" : "receivables",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/dev.financas.insights.application.receivable.GetReceivablesUseCase.Receivables"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/payees/{id}/history" : {
       "get" : {
         "tags" : [ "payee-controller" ],
@@ -5181,6 +5199,45 @@
           }
         },
         "required" : [ "committed", "dailySpent", "dismissed", "items", "months", "period" ]
+      },
+      "dev.financas.insights.application.receivable.GetReceivablesUseCase.Receivable" : {
+        "type" : "object",
+        "properties" : {
+          "accountId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "balance" : {
+            "type" : "number"
+          },
+          "lastMovement" : {
+            "oneOf" : [ {
+              "type" : "string",
+              "format" : "date"
+            }, {
+              "type" : "null"
+            } ]
+          }
+        },
+        "required" : [ "accountId", "balance", "lastMovement", "name" ]
+      },
+      "dev.financas.insights.application.receivable.GetReceivablesUseCase.Receivables" : {
+        "type" : "object",
+        "properties" : {
+          "total" : {
+            "type" : "number"
+          },
+          "debtors" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/dev.financas.insights.application.receivable.GetReceivablesUseCase.Receivable"
+            }
+          }
+        },
+        "required" : [ "debtors", "total" ]
       },
       "dev.financas.classification.application.payee.ListPayeesUseCase.CompanyCard" : {
         "type" : "object",

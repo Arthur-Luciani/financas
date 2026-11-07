@@ -182,7 +182,7 @@ Fluxos via HTTP:
 - Favorecido que já tem a regra: não duplica. Saída para a conta a receber: não cria regra. Entrada sem contraparte:
   só classifica.
 - Duas pessoas (CPFs diferentes) mandadas para a mesma conta: duas regras para ela.
-- Desfazer o lote tira o favorecido criado, a regra e a classificação.
+- Desfazer o lote remove a regra e devolve a conta à classificação anterior; o favorecido que já existia fica (o de quem tem documento nasce com o lançamento, fora do lote).
 - `GET /api/receivables`: depois de um racha de 60 e um Pix de 25, o devedor aparece com 35; com o Pix de 60, some;
   com 70, aparece com −10; o total soma os saldos; a mãe e as arquivadas não aparecem; sem contas a receber, lista vazia
   e total 0.
@@ -204,6 +204,27 @@ Fluxos via HTTP:
 - `node tools/verificar.mjs` verde; `docs/dominio.md` e `docs/api.md` atualizados.
 
 ### Handoff
+
+**Feito.** `CorrectTransactionUseCase` (escopo `ONLY_THIS`, o mesmo `apply` da sidebar e da revisão): ao classificar
+uma entrada de um fato só, com contraparte, numa filha `RECEIVABLE`, cadastra o favorecido (`EditPayeesUseCase.ensureFor`)
+e a regra `favorecido + IN → conta` (novo `EditPayeesUseCase.alwaysIn`, no fim da ordem, sem duplicar); a descrição do
+lote ganha " e a regra de <favorecido>". `GET /api/receivables` (`GetReceivablesUseCase`, `ReceivablesController`):
+filhas não arquivadas com saldo `WITH_PENDING` diferente de zero, maior primeiro, `lastMovement` e `total`. Contrato,
+`schema.d.ts`, `docs/dominio.md` e `docs/api.md` atualizados.
+
+**Decisões.** A regra usa `requireServes` como o "Sempre para". Os fluxos ficaram todos em
+`classification/web/ReceivablePixFlowTest` (o `ClassificationFlowTest` é privado do pacote), em vez de um
+`insights/web/ReceivablesFlowTest` à parte.
+
+**Verificado.** `cd back; mvn install -Dskip.installnodenpm -Dskip.npm` verde (ArchUnit, `NullableDaApiTest` e `OpenApiContratoTest` inclusive); `cd front; npm test` verde (582); `node tools/verificar.mjs` sem achados.
+
+**Pegadinhas.** O banco do `FlowTest` é por classe: o teste da lista filtra pelo nome do devedor e confere o total
+contra a soma da própria lista. A lista vazia tem classe própria
+(`NoReceivablesFlowTest`). A entrada sem contraparte só classifica (testado).
+
+**Pendências.**
+- `/code-review`: `lastMovement` sem `@Nullable` e contando lançamento futuro → resolvida aqui. Regra de entrada nova fica morta se o favorecido já tem outra de entrada → #486 (já aberta). Efeitos gravados antes de erro posterior → descartada (tudo é um lote só, na mesma transação). N+1 em `findByAccount` → descartada (volume de um usuário). Outros escopos sem regra → descartada (o contrato manda só `ONLY_THIS`). Desfazer não tira o favorecido → descartada (por quê): o favorecido de quem tem documento já nasce com o lançamento, fora do lote (o teste mostrou que ele existe antes da correção); o lote só cria a regra, e o desfazer a remove e devolve a conta (testado). O "tira o favorecido" do contrato só valeria para quem não tem cadastro, caso que o `ensureFor` cobre sem mudar o desfazer.
+- "Sem contas a receber, lista vazia e total 0" → resolvida aqui (`NoReceivablesFlowTest`, banco próprio).
 
 ## 3. Front: Dividir no painel da transação
 

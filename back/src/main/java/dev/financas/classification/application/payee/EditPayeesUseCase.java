@@ -138,6 +138,22 @@ public class EditPayeesUseCase {
 				: rules.save(rule.withActions(new Rule.Actions(null, accountId, false)));
 	}
 
+	/**
+	 * A regra "favorecido, entrada → conta", no fim da ordem; nada muda se o favorecido já tem uma para a conta
+	 * (a do racha, ADR-0048, item 5).
+	 */
+	public void alwaysIn(Payee payee, long accountId) {
+		requireServes(payee, accounts.findExisting(accountId));
+		List<Rule> all = rules.findAll();
+		boolean has = PayeeRules.of(all, payee.id())
+			.stream()
+			.anyMatch(rule -> rule.when().direction() == Direction.IN
+					&& Objects.equals(rule.then().counterAccountId(), accountId));
+		if (!has) {
+			rules.save(PayeeRules.rule(payee.id(), Direction.IN, accountId).withPriority(nextPriority(all)));
+		}
+	}
+
 	/** Abaixo de todas as regras (a nova entra no fim do desempate manual). */
 	private static int nextPriority(Collection<Rule> all) {
 		return all.stream().mapToInt(Rule::priority).max().orElse(0) + 1;

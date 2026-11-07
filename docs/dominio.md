@@ -204,6 +204,13 @@ conta "A receber" dele (a conta vem por id ou pelo nome, que `ReceivableAccounts
 com a mãe). Para cada favorecido cadastrado ligado ao devedor, cria a regra do favorecido "entrada → conta do devedor"
 no fim da ordem, salvo se ela já existe. Tudo num lote `TRANSACTION`, que o desfazer reverte inteiro.
 
+**O Pix de quem deve** (`CorrectTransactionUseCase`, escopo `ONLY_THIS`, ADR-0048, item 5). Mandar à mão a **entrada** de
+um fato só, com contraparte identificável, para uma filha `RECEIVABLE` cadastra o favorecido (pelo documento ou pela
+conta, como "Sempre para") e a regra "favorecido, entrada → conta do devedor" no fim da ordem, no mesmo lote, sem
+duplicar; a transação fica `MANUAL`. Saída, entrada sem contraparte ou juntada só classificam. `GET /api/receivables`
+(`GetReceivablesUseCase`) lista as filhas não arquivadas com saldo diferente de zero (`WITH_PENDING`, hoje), o maior
+primeiro, com a data do último lançamento e o total; saldo negativo é o que o usuário deve. Fica fora do patrimônio.
+
 **Regra** (`domain.rule`): condições sobre o lançamento de fato, todas precisam casar (favorecido,
 contraparte e descrição com `IS`/`CONTAINS`/`STARTS_WITH`, meios, direção, valor, dia do mês, conta,
 documento) e ações (nome, conta de contrapartida, extraordinário). A **regra do favorecido**
