@@ -102,7 +102,6 @@ export class LearnedPage {
   protected readonly filter = signal<LearnedFilter>('all');
   protected readonly openKey = signal<OpenKey>(null);
   protected readonly draft = signal<Draft | null>(null);
-  /** a regra nova aberta (num favorecido ou nas gerais) */
   /** a linha que abriu o painel, para devolver o foco ao fechar */
   private origin: HTMLElement | null = null;
   /** o favorecido pedido na URL (`?favorecido=`), aberto quando a lista chega */

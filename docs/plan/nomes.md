@@ -351,7 +351,15 @@ de receber `payees`.
 `toEqual` passaram a `toMatchObject`. As specs de edição na linha (prévia, desde quando, excluir) viraram specs do
 diálogo sem transação.
 
-**Pendências.** Nenhuma. O GIF/prints do `comprovar-pr` ficam no PR.
+**Revisão (`/code-review`).** Corrigido aqui: o diálogo sem transação não mexe em `store.saved` (a gaveta e a revisão
+ouvem); Ctrl+Enter no modo sem transação fica com o card; comentário solto removido. Aceito → descartada: o `reload`
+guarda a página que abriu e pode rodar depois dela fechada (só recarrega uma lista; mesmo padrão do desfazer de hoje);
+`payees` buscado a cada abertura (uma chamada barata); rodapé em dois `@if` (a projeção de conteúdo não aceita um
+bloco com dois filhos); ligar/mover com o diálogo aberto (o diálogo é modal); `RuleDialogRequest` como união
+discriminada (refatoração maior, sem defeito hoje).
+
+**Pendências.** Nenhuma. O GIF/prints do `comprovar-pr` ficam no PR. Resultados: `npm test` (541), lint, format,
+`verificar.mjs` e `rodar.mjs` (36 jornadas) verdes; o back não mudou.
 
 ## 5. O painel do favorecido: a ficha da empresa
 

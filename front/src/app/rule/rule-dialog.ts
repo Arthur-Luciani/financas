@@ -341,8 +341,8 @@ export class RuleDialog {
   /** O card gravou sozinho (sem transação): o aviso oferece desfazer e quem abriu recarrega a lista. */
   protected savedStandalone(saved: RuleSaved): void {
     const reload = this.store.request()?.reload ?? null;
+    // sem transação: `store.saved` (que a revisão e a gaveta da transação ouvem) não se mexe
     this.undoService.offer(saved.text, '', saved.batchId, () => reload?.());
-    this.store.saved.update((n) => n + 1);
     this.store.close();
     this.overview.refresh();
     reload?.();
@@ -397,7 +397,7 @@ export class RuleDialog {
     if (event.key === 'Escape') {
       event.preventDefault();
       this.cancel();
-    } else if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+    } else if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !this.standalone()) {
       event.preventDefault();
       this.save();
     }

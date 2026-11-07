@@ -458,7 +458,7 @@ describe('diálogo de regra (tela)', () => {
       expect(el.querySelector<HTMLInputElement>('app-rule-editor .cond input')?.value).toBe('Feira');
     });
 
-    it('salvar grava pelo /api/rules, fecha, avisa e recarrega a lista de quem abriu', async () => {
+    it('salvar grava pelo /api/rules, fecha, avisa e recarrega a lista de quem abriu, sem mexer no contador da transação', async () => {
       const reload = vi.fn();
       store.openRule({ entry: ENTRY, reload });
       await render();
@@ -468,7 +468,7 @@ describe('diálogo de regra (tela)', () => {
       await render();
 
       expect(store.request()).toBeNull();
-      expect(store.saved()).toBe(1);
+      expect(store.saved()).toBe(0);
       expect(reload).toHaveBeenCalledTimes(1);
     });
 
