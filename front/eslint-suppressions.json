@@ -38,15 +38,5 @@
     "no-restricted-syntax": {
       "count": 3
     }
-  },
-  "src/app/transaction/month-page.ts": {
-    "no-restricted-syntax": {
-      "count": 5
-    }
-  },
-  "src/app/transaction/transaction-drawer.ts": {
-    "no-restricted-syntax": {
-      "count": 4
-    }
   }
 }

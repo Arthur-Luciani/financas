@@ -1,6 +1,6 @@
-import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, ElementRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { Observable, map, of, switchMap } from 'rxjs';
+import { Observable, distinctUntilChanged, map, of, switchMap } from 'rxjs';
 
 import { AccountStore } from '../ledger/account-store';
 import { ClassificationApi, PayeeChange } from '../api/classification-api';
@@ -14,6 +14,7 @@ import { formatCnpj, formatMoneyRaw } from '../shared/format';
 import { RuleForm, emptyForm, stampText } from '../rule/rule-form';
 import { RuleList } from '../rule/rule-list';
 import { maskAmounts } from '../shared/format';
+import { afterEachStep, neighbor, panelKey, positionOf, revealActive } from '../shared/list-panel';
 import { PanelTransition } from '../shared/panel-transition';
 import { clampPage, pageCount, pageSlice, resetPageOnChange, urlPage, PAGE_SIZE } from '../shared/pagination';
 import { ChipOption, Chips } from '../shared/ui/chips';
@@ -24,6 +25,7 @@ import { Popover } from '../shared/ui/popover';
 import { PageHeader } from '../shared/ui/page-header';
 import { Pagination } from '../shared/ui/pagination';
 import { SearchField } from '../shared/ui/search-field';
+import { PanelPosition } from '../shared/ui/panel-position';
 import { SidePanel } from '../shared/ui/side-panel';
 import { Skeleton } from '../shared/ui/skeleton';
 import { Tag } from '../shared/ui/tag';
@@ -81,6 +83,7 @@ const IDENTIFIER_LABELS: Record<PayeeIdentifier['kind'], string> = {
     Pagination,
     SearchField,
     SidePanel,
+    PanelPosition,
     Chips,
     EmptyState,
     Tag,
@@ -89,7 +92,7 @@ const IDENTIFIER_LABELS: Record<PayeeIdentifier['kind'], string> = {
     RuleList,
     Popover,
   ],
-  host: { '(document:keydown.escape)': 'onEscape($event)' },
+  host: { '(document:keydown)': 'onKey($event)' },
   templateUrl: './learned-page.html',
   styleUrl: './learned-page.css',
 })
@@ -101,6 +104,8 @@ export class LearnedPage {
   protected readonly accounts = inject(AccountStore);
   private readonly panelTransition = inject(PanelTransition);
   private readonly ruleDialog = inject(RuleDialogStore);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly panel = viewChild(SidePanel, { read: ElementRef<HTMLElement> });
 
   protected readonly columns: Column[] = [
     { label: 'Favorecido' },
@@ -213,13 +218,27 @@ export class LearnedPage {
   /** As regras gerais ficam no topo, só na primeira página. */
   protected readonly generalShown = computed(() => this.showGeneral() && this.page() === 1);
 
+  /** A lista que o ↑ e o ↓ percorrem: a filtrada, de todas as páginas, com as regras gerais como a primeira linha. */
+  private readonly keys = computed(() => [...(this.showGeneral() ? [GENERAL] : []), ...this.rows().map((e) => this.keyOf(e))]);
+  /** "2 de 5": a posição do aberto nessa lista */
+  protected readonly position = computed(() => positionOf(this.keys(), this.openKey()));
+  /** conta as trocas com ↑/↓, para a lista rolar até a linha aberta */
+  private readonly stepped = signal(0);
+  /** o sentido da última troca (1 = para baixo) */
+  private stepDirection: 1 | -1 = 1;
+  /** a página para onde a troca foi, à espera da navegação (a rolagem vem depois dela) */
+  private stepPage: number | null = null;
+
   constructor() {
     this.accounts.ensureLoaded();
     resetPageOnChange(this.url, () => this.filter() + '|' + this.query());
-    this.route.queryParamMap.subscribe((params) => {
-      const id = params.get('favorecido');
-      this.wanted.set(id === null ? null : Number(id));
-    });
+    // só quando o favorecido da URL muda: trocar de página mantém o parâmetro e não pode reabrir quem veio pelo link
+    this.route.queryParamMap
+      .pipe(
+        map((params) => params.get('favorecido')),
+        distinctUntilChanged(),
+      )
+      .subscribe((id) => this.wanted.set(id === null ? null : Number(id)));
     // o favorecido da URL abre quando a lista chega, uma vez
     effect(() => {
       const id = this.wanted();
@@ -233,6 +252,21 @@ export class LearnedPage {
         // a abertura vinda da URL não é de quem clicou: sem a transição, para a rolagem seguinte já achar o layout final
         if (this.openKey() !== this.keyOf(e)) this.toggle(e, false);
         setTimeout(() => document.getElementById(this.anchorOf(e))?.scrollIntoView?.({ block: 'start' }));
+      });
+    });
+    // ↑/↓: a lista segue o aberto; na troca de página, depois que a página nova chega, a linha aberta vai para o meio
+    afterEachStep(this.stepped, () => {
+      if (this.stepPage === null) {
+        revealActive(this.host.nativeElement, '.list-row', this.stepDirection, 'app-pagination');
+      } else {
+        this.stepPage = null;
+        this.host.nativeElement.querySelector<HTMLElement>('.list-row.active')?.scrollIntoView?.({ block: 'center' });
+      }
+    });
+    effect(() => {
+      const page = this.page();
+      untracked(() => {
+        if (this.stepPage === page) this.stepped.update((n) => n + 1);
       });
     });
     this.load();
@@ -311,9 +345,34 @@ export class LearnedPage {
     if (origin?.isConnected) origin.focus();
   }
 
-  /** Esc fecha o painel (o editor de regra e as listas suspensas tratam o próprio Esc antes). */
-  protected onEscape(e: Event): void {
-    if (this.openKey() !== null && !e.defaultPrevented) this.close();
+  /** Esc fecha o painel; ↑ e ↓ trocam de favorecido, pela regra das listas com painel (`shared/list-panel.ts`). */
+  protected onKey(e: KeyboardEvent): void {
+    if (this.openKey() === null) return;
+    const key = panelKey(e, this.panel()?.nativeElement);
+    if (key === 'close') {
+      this.close();
+    } else if (key && this.position()) {
+      e.preventDefault();
+      this.step(key === 'previous' ? -1 : 1);
+    }
+  }
+
+  /** Abre o de cima (-1) ou o de baixo (1) na lista filtrada, passando de página se preciso; nas pontas, nada. */
+  protected step(delta: -1 | 1): void {
+    const key = neighbor(this.keys(), this.openKey(), delta);
+    if (key === undefined) return;
+    const entry = key === GENERAL ? null : this.rows().find((e) => this.keyOf(e) === key);
+    if (entry === undefined) return;
+    const page = entry === null ? 1 : Math.floor(this.rows().indexOf(entry) / PAGE_SIZE) + 1;
+    this.stepDirection = delta;
+    if (entry === null) this.toggleGeneral();
+    else this.toggle(entry);
+    if (page !== this.page()) {
+      this.stepPage = page;
+      this.url.go(page);
+    } else {
+      this.stepped.update((n) => n + 1);
+    }
   }
 
   private reset(): void {

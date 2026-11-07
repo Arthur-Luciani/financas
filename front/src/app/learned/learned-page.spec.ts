@@ -414,6 +414,28 @@ describe('O que o Cofre aprendeu', () => {
       expect(item('Loja 061').classList).toContain('active');
     });
 
+    it('chegando com ?favorecido=, trocar de página (↑ ou a paginação) não volta para ele', async () => {
+      await open('/aprendido?favorecido=150');
+      harness.detectChanges();
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+      expect(item('Loja 051').classList).toContain('active');
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }));
+      harness.detectChanges();
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+      expect(TestBed.inject(Router).url).not.toContain('pagina=');
+      expect(panel().querySelector('h2')!.textContent).toBe('Loja 050');
+      expect(item('Loja 050').classList).toContain('active');
+
+      click(button(el.querySelector('app-pagination')!, '3'));
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+      expect(TestBed.inject(Router).url).toContain('pagina=3');
+      expect(panel().querySelector('h2')!.textContent).toBe('Loja 050');
+    });
+
     it('buscar volta para a primeira página', async () => {
       await open('/aprendido?pagina=2');
       const input = el.querySelector<HTMLInputElement>('app-search-field input')!;
@@ -451,6 +473,95 @@ describe('O que o Cofre aprendeu', () => {
     harness.detectChanges();
     expect(el.querySelector('app-side-panel')).toBeNull();
     expect(item('Primor').classList).not.toContain('active');
+  });
+
+  describe('↑ e ↓ com o painel aberto (#472)', () => {
+    const key = (k: string, init: KeyboardEventInit = {}, target: EventTarget = document) => {
+      target.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...init }));
+      harness.detectChanges();
+    };
+    const opened = () => panel().querySelector('h2')!.textContent;
+    const position = () => panel().querySelector('.position')!.textContent!.trim();
+
+    it('trocam na ordem da lista, com as regras gerais como a primeira linha, e param nas pontas', async () => {
+      await open();
+      toggle('Aurora');
+      expect(position()).toBe('2 de 6');
+
+      key('ArrowDown');
+      expect(opened()).toBe('Primor');
+      expect(item('Primor').classList).toContain('active');
+      expect(position()).toBe('3 de 6');
+
+      key('ArrowUp');
+      key('ArrowUp');
+      expect(opened()).toBe('Regras gerais');
+      expect(position()).toBe('1 de 6');
+      key('ArrowUp');
+      expect(opened()).toBe('Regras gerais');
+
+      key('ArrowDown');
+      expect(opened()).toBe('Aurora');
+      toggle('Feira');
+      key('ArrowDown');
+      expect(opened()).toBe('Feira');
+      expect(panel().querySelector<HTMLButtonElement>('button[aria-label="Próximo favorecido"]')!.disabled).toBe(true);
+    });
+
+    it('os botões ↑ ↓ do cabeçalho trocam também', async () => {
+      await open();
+      toggle('Aurora');
+      click(panel().querySelector<HTMLButtonElement>('button[aria-label="Próximo favorecido"]')!);
+      expect(opened()).toBe('Primor');
+      click(panel().querySelector<HTMLButtonElement>('button[aria-label="Favorecido anterior"]')!);
+      expect(opened()).toBe('Aurora');
+    });
+
+    it('seguem a lista filtrada', async () => {
+      await open();
+      click(button(el.querySelector('app-chips')!, 'Com regra'));
+      toggle('Estrela Centro');
+      key('ArrowDown');
+      // o PIX MARKETPLACE, sem regra, ficou de fora
+      expect(opened()).toBe('Feira');
+    });
+
+    it('não trocam digitando, com modificador nem com o menu ⋯ aberto', async () => {
+      await open();
+      const aurora = toggle('Aurora');
+      key('ArrowDown', {}, aurora.querySelector('input')!);
+      key('ArrowDown', { altKey: true });
+      key('ArrowDown', { ctrlKey: true });
+      key('ArrowDown', { shiftKey: true });
+      expect(opened()).toBe('Aurora');
+
+      click(aurora.querySelector<HTMLButtonElement>('button[aria-label="Mais sobre AURORA"]')!);
+      key('ArrowDown');
+      expect(opened()).toBe('Aurora');
+    });
+
+    it('passam de página: do último da primeira, ↓ abre o primeiro da segunda', async () => {
+      payees = Array.from({ length: 120 }, (_, i) => payee({ id: 100 + i, name: `Loja ${String(i + 1).padStart(3, '0')}` }));
+      try {
+        await open();
+        toggle('Loja 050');
+        key('ArrowDown');
+        await harness.fixture.whenStable();
+        harness.detectChanges();
+        expect(TestBed.inject(Router).url).toContain('pagina=2');
+        expect(opened()).toBe('Loja 051');
+        expect(item('Loja 051').classList).toContain('active');
+        expect(position()).toBe('52 de 121');
+
+        key('ArrowUp');
+        await harness.fixture.whenStable();
+        harness.detectChanges();
+        expect(TestBed.inject(Router).url).not.toContain('pagina');
+        expect(opened()).toBe('Loja 050');
+      } finally {
+        payees = PAYEES;
+      }
+    });
   });
 
   it('o link leva a todas as regras, na ordem em que valem', async () => {

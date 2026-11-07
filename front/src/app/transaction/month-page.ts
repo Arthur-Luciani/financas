@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, ElementRef, Injector, afterNextRender, computed, effect, inject, input, signal } from '@angular/core';
+import { Component, ElementRef, computed, effect, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
 import { AccountStore } from '../ledger/account-store';
@@ -17,7 +17,8 @@ import { SegmentOption, Segmented } from '../shared/ui/segmented';
 import { Skeleton } from '../shared/ui/skeleton';
 import { Tag } from '../shared/ui/tag';
 import { highlightText, highlights, previousCovered } from '../trend/trends';
-import { TransactionDrawerStore, revealActive } from './transaction-drawer';
+import { TransactionDrawerStore } from './transaction-drawer';
+import { afterEachStep, arrowKey, revealActive } from '../shared/list-panel';
 
 /** Tons das categorias na barra empilhada, do maior gasto para o menor. */
 const SHADES = [1, 2, 3, 4, 5, 6, 7].map((i) => `var(--chart-${i})`);
@@ -48,7 +49,6 @@ export class MonthPage {
   protected readonly accounts = inject(AccountStore);
   protected readonly drawer = inject(TransactionDrawerStore);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly injector = inject(Injector);
 
   /** Parâmetro de rota `:period` ("2026-08"); sem ele, o último mês com dado. */
   readonly period = input<string>();
@@ -217,14 +217,7 @@ export class MonthPage {
   constructor() {
     this.accounts.ensureLoaded();
     // ↑/↓ no painel: a lista rola o mínimo para a transação aberta continuar à vista
-    let seen = this.drawer.reveal();
-    effect(() => {
-      const tick = this.drawer.reveal();
-      if (tick !== seen) {
-        seen = tick;
-        afterNextRender(() => revealActive(this.host.nativeElement, '.tx', this.drawer.revealDirection), { injector: this.injector });
-      }
-    });
+    afterEachStep(this.drawer.reveal, () => revealActive(this.host.nativeElement, '.tx', this.drawer.revealDirection));
     // recarrega o resumo quando o mês muda e sempre que a visão geral muda (revisão, correção,
     // sincronização e desfazer chamam overview.refresh())
     effect((onCleanup) => {
@@ -272,27 +265,27 @@ export class MonthPage {
    */
   protected onTreeKey(e: KeyboardEvent): void {
     const row = (e.target as HTMLElement | null)?.closest<HTMLElement>('.bar-btn, .part-btn, .tx');
-    if (!row || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) {
+    const arrow = arrowKey(e);
+    if (!row || !arrow) {
       return;
     }
     const rows = [...(row.closest('.bars') ?? row).querySelectorAll<HTMLElement>('.bar-btn, .part-btn, .tx')];
     const at = rows.indexOf(row);
     const expanded = row.getAttribute('aria-expanded');
     let target: HTMLElement | undefined;
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      target = rows[at + (e.key === 'ArrowDown' ? 1 : -1)];
-    } else if (e.key === 'ArrowRight' && expanded === 'false') {
-      row.click();
-    } else if (e.key === 'ArrowLeft') {
-      if (expanded === 'true') {
-        row.click();
-      } else {
-        const bar = row.closest('.bar-row')?.querySelector<HTMLElement>('.bar-btn');
-        const part = row.closest('.part-txs')?.previousElementSibling;
-        target = part instanceof HTMLElement ? part : bar === row ? undefined : (bar ?? undefined);
+    if (arrow === 'down' || arrow === 'up') {
+      target = rows[at + (arrow === 'down' ? 1 : -1)];
+    } else if (arrow === 'right') {
+      if (expanded !== 'false') {
+        return;
       }
+      row.click();
+    } else if (expanded === 'true') {
+      row.click();
     } else {
-      return;
+      const bar = row.closest('.bar-row')?.querySelector<HTMLElement>('.bar-btn');
+      const part = row.closest('.part-txs')?.previousElementSibling;
+      target = part instanceof HTMLElement ? part : bar === row ? undefined : (bar ?? undefined);
     }
     e.preventDefault();
     target?.focus();

@@ -454,6 +454,27 @@ describe('sidebar de correção (tela)', () => {
       expect(store().transactionId()).toBe(1);
     });
 
+    it('com modificador ou com a lista de categorias aberta, as setas não trocam', async () => {
+      await openList(1, [1, 2]);
+      for (const mod of ['ctrlKey', 'altKey', 'metaKey', 'shiftKey']) {
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, [mod]: true }));
+      }
+      await render();
+      expect(store().transactionId()).toBe(1);
+
+      key('/');
+      await render();
+      expect(el.querySelector('app-popover')).not.toBeNull();
+      key('ArrowDown');
+      await render();
+      expect(store().transactionId()).toBe(1);
+      key('Escape');
+      await render();
+      // o Esc fecha a lista antes do painel
+      expect(el.querySelector('app-popover')).toBeNull();
+      expect(store().transactionId()).toBe(1);
+    });
+
     it('sem a lista, não há ↑ ↓ nem posição', async () => {
       expect(position()).toBeUndefined();
       expect(el.querySelector('.step')).toBeNull();

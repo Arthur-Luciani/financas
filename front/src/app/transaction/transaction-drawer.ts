@@ -29,6 +29,8 @@ import * as payee from '../shared/payee';
 import { Subject } from '../shared/payee';
 import { SavePlan, saveNotice } from '../shared/learned';
 import { formatPayload } from './source-record';
+import { neighbor, panelKey, positionOf, typingIn } from '../shared/list-panel';
+import { PanelPosition } from '../shared/ui/panel-position';
 
 /** Abre o painel de correção de qualquer tela (Mês, Transações, Revisão, Recorrentes). */
 @Injectable({ providedIn: 'root' })
@@ -113,28 +115,6 @@ export class TransactionDrawerStore {
   }
 }
 
-/** Quantas linhas depois (ou antes) da aberta ficam à vista ao andar com ↑/↓. */
-export const REVEAL_MARGIN = 2;
-
-/**
- * Rola, com animação, o mínimo para mostrar a linha aberta (`row` + `.active`) e a folga de
- * `REVEAL_MARGIN` linhas no sentido `direction`; passando da última linha, mostra o `end` (os controles
- * de página). Chamar depois que a lista renderizou.
- */
-export function revealActive(host: HTMLElement, row: string, direction: 1 | -1 = 1, end?: string): void {
-  const rows = [...host.querySelectorAll<HTMLElement>(row)];
-  const at = rows.findIndex((r) => r.classList.contains('active'));
-  if (at < 0) {
-    return;
-  }
-  const wanted = at + REVEAL_MARGIN * direction;
-  const target =
-    (wanted >= rows.length && end ? host.querySelector<HTMLElement>(end) : null) ?? rows[Math.min(Math.max(wanted, 0), rows.length - 1)];
-  const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const options: ScrollIntoViewOptions = { block: 'nearest', behavior: reduced ? 'auto' : 'smooth' };
-  target.scrollIntoView?.(options);
-}
-
 /** Os registros de origem de um lançamento de fato, para a aba "Como veio do banco". */
 interface FactRecords {
   entry: Entry;
@@ -151,7 +131,7 @@ interface FactRecords {
  */
 @Component({
   selector: 'app-transaction-drawer',
-  imports: [CategoryPicker, RouterLink, SidePanel, Tip, Money, Skeleton],
+  imports: [CategoryPicker, RouterLink, SidePanel, PanelPosition, Tip, Money, Skeleton],
   templateUrl: './transaction-drawer.html',
   styleUrl: './transaction-drawer.css',
   host: { '(document:keydown)': 'onKey($event)' },
@@ -198,12 +178,7 @@ export class TransactionDrawer {
 
   protected readonly open = computed(() => this.drawer.transactionId() !== null);
   /** "2 de 5": a posição na lista de onde o painel foi aberto; null sem lista */
-  protected readonly position = computed(() => {
-    const ids = this.drawer.ids();
-    const id = this.drawer.transactionId();
-    const index = id === null ? -1 : ids.indexOf(id);
-    return index < 0 ? null : { index, total: ids.length };
-  });
+  protected readonly position = computed(() => positionOf(this.drawer.ids(), this.drawer.transactionId()));
   protected readonly maxTitle = MAX_TITLE_LENGTH;
   protected readonly brl = formatBrl;
   protected readonly dayMonth = formatDayMonth;
@@ -416,7 +391,9 @@ export class TransactionDrawer {
       return;
     }
     const picker = this.picker();
-    if (e.key === 'Escape') {
+    // Esc, ↑ e ↓: a regra comum das listas com painel (shared/list-panel.ts)
+    const key = panelKey(e, this.panel()?.nativeElement);
+    if (key === 'close') {
       if (picker?.opened()) {
         picker.close();
       } else {
@@ -424,17 +401,14 @@ export class TransactionDrawer {
       }
       return;
     }
-    const target = e.target as HTMLElement | null;
-    const typing = !!target && (target.tagName === 'INPUT' || target.tagName === 'SELECT' || target.tagName === 'TEXTAREA');
-    const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
-    // ↑ e ↓ só valem com o foco no painel ou solto na página: nos outros controles da lista, seguem com eles
-    const free = !(target instanceof HTMLElement) || target === document.body || !!this.panel()?.nativeElement.contains(target);
-    if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !typing && plain && free && !picker?.opened() && this.position()) {
-      e.preventDefault();
-      this.step(e.key === 'ArrowUp' ? -1 : 1);
+    if (key && !picker?.opened()) {
+      if (this.position()) {
+        e.preventDefault();
+        this.step(key === 'previous' ? -1 : 1);
+      }
       return;
     }
-    if (typing || e.ctrlKey || e.metaKey || e.altKey || this.tab() !== 'main' || this.fixed() || !picker) {
+    if (typingIn(e.target) || e.ctrlKey || e.metaKey || e.altKey || this.tab() !== 'main' || this.fixed() || !picker) {
       return;
     }
     if (e.key === '/') {
@@ -454,8 +428,7 @@ export class TransactionDrawer {
 
   /** Troca para a anterior (-1) ou a próxima (1) da lista; nas pontas não faz nada. */
   protected step(delta: -1 | 1): void {
-    const at = this.position();
-    const next = at ? this.drawer.ids()[at.index + delta] : undefined;
+    const next = neighbor(this.drawer.ids(), this.drawer.transactionId(), delta);
     if (next !== undefined) {
       this.drawer.open(next, this.drawer.ids(), true);
     }

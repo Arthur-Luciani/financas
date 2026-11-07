@@ -10,8 +10,9 @@ import { Component, ElementRef, afterNextRender, booleanAttribute, inject, input
  * Com `modal`, é um diálogo: sem recuo do conteúdo, `aria-modal` (a página de baixo para de rolar) e o
  * véu fica com quem o abre.
  *
- * Com `heading`, o corpo rola sozinho e o `[panelFoot]` (os botões) fica parado no pé. Sem `heading`,
- * quem usa monta o painel inteiro (o da transação, com ↑/↓ e "n de m").
+ * Com `heading`, o corpo rola sozinho e o `[panelFoot]` (os botões) fica parado no pé; o `[panelNav]` (a posição na
+ * lista, `app-panel-position`) fica no cabeçalho, antes do ×. Sem `heading`, quem usa monta o painel inteiro (o da
+ * transação, com a posição no topo dele).
  */
 @Component({
   selector: 'app-side-panel',
@@ -32,6 +33,7 @@ import { Component, ElementRef, afterNextRender, booleanAttribute, inject, input
           <h2>{{ h }}</h2>
           <ng-content select="[panelBadge]" />
         </div>
+        <ng-content select="[panelNav]" />
         <button class="side-panel-close" type="button" aria-label="Fechar" (click)="closed.emit()">×</button>
       </header>
     }
@@ -67,6 +69,7 @@ import { Component, ElementRef, afterNextRender, booleanAttribute, inject, input
       border-bottom: 1px solid var(--line-strong);
     }
     .side-panel-title {
+      flex: 1;
       display: flex;
       align-items: baseline;
       flex-wrap: wrap;
