@@ -31,7 +31,7 @@ import { hasOwnName } from '../ledger/names';
 import { SearchField } from '../shared/ui/search-field';
 import { Skeleton } from '../shared/ui/skeleton';
 import { Tag, TagTone } from '../shared/ui/tag';
-import { TransactionDrawerStore } from './transaction-drawer';
+import { TransactionDrawerStore } from '../shared/transaction-drawer-store';
 import { afterEachStep, revealActive } from '../shared/list-panel';
 
 type Filter = 'all' | 'pending' | 'extraordinary' | Exclude<Nature, 'PENDING'>;

@@ -5,7 +5,7 @@ import { Router, provideRouter } from '@angular/router';
 
 import { account, transaction } from '../api/testing';
 import { Overview, SearchResult } from '../api/types';
-import { TransactionDrawerStore } from './transaction-drawer';
+import { TransactionDrawerStore } from '../shared/transaction-drawer-store';
 import { TransactionsPage } from './transactions-page';
 
 const OVERVIEW: Overview = {

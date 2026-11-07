@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 
-import { TransactionDrawerStore } from './transaction-drawer';
+import { TransactionDrawerStore } from './transaction-drawer-store';
 
 /** O painel abre e fecha pela View Transition (#458): a mudança chega no quadro dela, e quem pede em seguida a encontra. */
 describe('TransactionDrawerStore com a transição do painel', () => {
