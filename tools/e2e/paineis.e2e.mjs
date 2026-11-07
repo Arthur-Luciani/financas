@@ -1,5 +1,6 @@
 // O painel lateral (ADR-0027, item 2): o favorecido de O que o Cofre aprendeu abre nele, como a transação; o conteúdo
 // encolhe e volta com transição, no ritmo do painel (#392). Com um diálogo modal aberto, a página de baixo não rola (#393).
+// A atualização usa o mesmo painel, um por vez (#476).
 import assert from 'node:assert/strict';
 
 import { abrir, api, jornadas, mesFechado, texto } from './suporte.mjs';
@@ -100,5 +101,40 @@ jornada('em Recorrentes, ↓ e ↑ trocam para a última ocorrência do recorren
   await page.waitForFunction(() => /^1 de /.test(document.querySelector('[aria-label="Corrigir transação"] .position')?.textContent?.trim() ?? ''));
 
   await page.keyboard.press('Escape');
+  await painel.waitFor({ state: 'detached' });
+});
+
+/** Navega dentro do app (sem recarregar), como o Angular faz com um link. */
+const irPara = (page, url) =>
+  page.evaluate((destino) => {
+    history.pushState({}, '', destino);
+    dispatchEvent(new PopStateEvent('popstate', { state: {} }));
+  }, url);
+
+jornada('a atualização abre no mesmo painel lateral: fecha o da transação, sem véu, Esc fecha e mudar de tela fecha (#476)', async ({ page }) => {
+  const mes = await mesFechado();
+  await abrir(page, `/transacoes/${mes}`);
+  const antes = await recuo(page);
+  await page.locator('.list-row', { hasText: 'Débito' }).first().click();
+  const transacao = page.locator('[aria-label="Corrigir transação"]');
+  await transacao.waitFor();
+
+  // a bandeja abre a atualização por `?atualizacao=1`: um painel por vez, a transação fecha
+  await irPara(page, `/transacoes/${mes}?atualizacao=1`);
+  const painel = page.locator('app-side-panel[aria-label="Atualização do Cofre"]');
+  await painel.waitFor();
+  await transacao.waitFor({ state: 'detached' });
+  assert.equal(await painel.getAttribute('aria-modal'), null, 'não é modal');
+  assert.equal(await page.locator('.veil').count(), 0, 'sem véu');
+  await page.waitForFunction((x) => parseFloat(getComputedStyle(document.querySelector('main.content')).paddingRight) >= x + 400, antes);
+  assert.ok(await page.locator('.list-row').first().isVisible(), 'a lista continua à vista');
+
+  await page.keyboard.press('Escape');
+  await painel.waitFor({ state: 'detached' });
+  await page.waitForFunction((x) => parseFloat(getComputedStyle(document.querySelector('main.content')).paddingRight) === x, antes);
+
+  await irPara(page, `/transacoes/${mes}?atualizacao=1`);
+  await painel.waitFor();
+  await page.locator('nav.nav a', { hasText: 'Categorias' }).click();
   await painel.waitFor({ state: 'detached' });
 });

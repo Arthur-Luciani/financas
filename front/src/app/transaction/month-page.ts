@@ -17,7 +17,7 @@ import { SegmentOption, Segmented } from '../shared/ui/segmented';
 import { Skeleton } from '../shared/ui/skeleton';
 import { Tag } from '../shared/ui/tag';
 import { highlightText, highlights, previousCovered } from '../trend/trends';
-import { TransactionDrawerStore } from './transaction-drawer';
+import { TransactionDrawerStore } from '../shared/transaction-drawer-store';
 import { afterEachStep, arrowKey, revealActive } from '../shared/list-panel';
 
 /** Tons das categorias na barra empilhada, do maior gasto para o menor. */

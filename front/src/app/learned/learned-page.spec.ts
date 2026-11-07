@@ -7,6 +7,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { account } from '../api/testing';
 import { PayeeEntry, Preview, Rule, RuleEntry, StandardizeProposal } from '../api/types';
 import { RuleDialogStore } from '../rule/rule-dialog';
+import { SidePanels } from '../shared/side-panels';
 import { LearnedPage } from './learned-page';
 
 const ACCOUNTS = [account({ id: 2, name: 'Restaurantes' }), account({ id: 3, name: 'Mercado' })];
@@ -473,6 +474,24 @@ describe('O que o Cofre aprendeu', () => {
     harness.detectChanges();
     expect(el.querySelector('app-side-panel')).toBeNull();
     expect(item('Primor').classList).not.toContain('active');
+  });
+
+  it('um painel por vez: abrir outro painel fecha o favorecido; sair da tela libera o painel (#476)', async () => {
+    const panels = TestBed.inject(SidePanels);
+    await open();
+    toggle('Aurora');
+    let other = false;
+    const update = { hide: () => (other = false) };
+    panels.open(update, () => (other = true));
+    harness.detectChanges();
+    expect(other).toBe(true);
+    expect(el.querySelector('app-side-panel')).toBeNull();
+    expect(item('Aurora').classList).not.toContain('active');
+
+    toggle('Aurora');
+    expect(other).toBe(false);
+    harness.fixture.destroy();
+    expect(panels.current()).toBeNull();
   });
 
   describe('↑ e ↓ com o painel aberto (#472)', () => {

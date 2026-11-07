@@ -6,7 +6,7 @@ import { provideRouter } from '@angular/router';
 import { account } from '../api/testing';
 import { Month, MonthLine, Overview } from '../api/types';
 import { MonthPage } from './month-page';
-import { TransactionDrawerStore } from './transaction-drawer';
+import { TransactionDrawerStore } from '../shared/transaction-drawer-store';
 
 const FEIRA = account({ id: 2, name: 'Feira' });
 

@@ -184,11 +184,11 @@
     <button class="btn" [disabled]="!canSave()" (click)="save()">Salvar e abrir a regra</button>
     <button class="btn btn-ghost" (click)="discardAndOpenRule()">Descartar</button>
     <button class="btn btn-ghost" (click)="askRule.set(null)">Continuar editando</button>
-    } @else if (drawer.switchTo()) {
+    } @else if (panels.waiting()) {
     <span class="switch-note" role="alert">Há alterações não salvas nesta transação.</span>
     <button class="btn" [disabled]="!canSave()" (click)="save()">Salvar e ir</button>
-    <button class="btn btn-ghost" (click)="drawer.confirmSwitch()">Descartar</button>
-    <button class="btn btn-ghost" (click)="drawer.switchTo.set(null)">Continuar editando</button>
+    <button class="btn btn-ghost" (click)="panels.proceed()">Descartar</button>
+    <button class="btn btn-ghost" (click)="panels.stay()">Continuar editando</button>
     } @else if (tab() === 'main') {
     <button class="btn" [class.idle]="!dirty()" [disabled]="!canSave()" (click)="save()">{{ saveLabel() }}</button>
     <button class="btn btn-ghost" (click)="close()">{{ dirty() ? 'Cancelar' : 'Fechar' }}</button>

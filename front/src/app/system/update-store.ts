@@ -3,6 +3,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { apiMessage } from '../api/errors';
 import { SystemApi } from '../api/system-api';
 import { UpdateStatus } from '../api/types';
+import { PanelOwner, SidePanels } from '../shared/side-panels';
 import { UndoService } from '../shared/undo';
 
 /** a versão para a qual a tela pediu a atualização (o aviso depois de recarregar) */
@@ -16,13 +17,15 @@ const UPDATED_KEY = 'cofre.atualizacao';
  * atualizações" da seção Versão (Sistema) pede uma consulta nova sem esperar as 6 h.
  */
 @Injectable({ providedIn: 'root' })
-export class UpdateStore {
+export class UpdateStore implements PanelOwner {
   static readonly REFRESH_MS = 30 * 60_000;
   static readonly WATCH_MS = 3_000;
 
   private readonly api = inject(SystemApi);
   /** o aviso, pelo caminho de toda tela (#476) */
   private readonly notices = inject(UndoService);
+  /** o painel lateral comum: um por vez, o foco de volta, fecha ao mudar de tela (#476) */
+  private readonly panels = inject(SidePanels);
 
   readonly status = signal<UpdateStatus | null>(null);
   readonly panelOpen = signal(false);
@@ -76,13 +79,25 @@ export class UpdateStore {
     });
   }
 
-  open(): void {
-    this.error.set(null);
-    this.panelOpen.set(true);
+  /** Abre o painel; `animate` falso na abertura que não é de quem clicou (a bandeja, pela URL). */
+  open(animate = true): void {
+    this.panels.open(
+      this,
+      () => {
+        this.error.set(null);
+        this.panelOpen.set(true);
+      },
+      { animate },
+    );
     this.refresh();
   }
 
   close(): void {
+    this.panels.close(this);
+  }
+
+  /** PanelOwner: some com o painel (fechou, mudou de tela ou outro painel abriu). */
+  hide(): void {
     this.panelOpen.set(false);
   }
 

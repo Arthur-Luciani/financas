@@ -1,6 +1,5 @@
 @if (store.panelOpen()) {
-<div class="veil backdrop" role="presentation" animate.enter="anim-fade-in" animate.leave="anim-fade-out" (click)="store.close()"></div>
-<app-side-panel class="panel" label="Atualização do Cofre" heading="Atualização" modal (closed)="store.close()">
+<app-side-panel class="panel" label="Atualização do Cofre" heading="Atualização" (closed)="store.close()">
   @if (store.status(); as status) { @if (store.running()) {
   <div class="running" role="status">
     <strong>Atualizando o Cofre… volta em instantes.</strong>

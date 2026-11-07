@@ -1,7 +1,3 @@
-.backdrop {
-  z-index: calc(var(--z-panel) - 1);
-}
-
 .versions {
   display: flex;
   align-items: baseline;
