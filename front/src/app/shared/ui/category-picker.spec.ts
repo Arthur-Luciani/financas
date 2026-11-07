@@ -116,6 +116,37 @@ describe('category-picker: ← e →', () => {
     expect(await press('ArrowRight')).toBe(false);
     expect(await press('ArrowLeft')).toBe(false);
   });
+
+  /** O que é igual no seletor de favorecido: a base comum (shared/combobox.ts, #476). */
+  it('o mouse marca a linha e o ↵ escolhe a que está sob ele', async () => {
+    const emitted: number[] = [];
+    fixture.componentInstance.valueChange.subscribe((v) => emitted.push(v));
+    const mercado = [...el.querySelectorAll<HTMLElement>('.row')].find(
+      (r) => r.querySelector('.label')!.textContent!.trim() === 'Mercado',
+    )!;
+    mercado.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
+    await render();
+    expect(activeLabel()).toBe('Mercado');
+    expect(await press('Enter')).toBe(true);
+    expect(emitted).toEqual([MERCADO.id]);
+  });
+
+  it('Esc com texto na busca só a limpa; a lista continua aberta', async () => {
+    search().value = 'laz';
+    search().dispatchEvent(new Event('input'));
+    await render();
+    expect(await press('Escape')).toBe(true);
+    expect(search().value).toBe('');
+    expect(fixture.componentInstance.opened()).toBe(true);
+  });
+
+  it('compondo um acento (IME), o ↵ não escolhe', async () => {
+    const emitted: number[] = [];
+    fixture.componentInstance.valueChange.subscribe((v) => emitted.push(v));
+    await goTo('Mercado');
+    expect(await press('Enter', { isComposing: true })).toBe(false);
+    expect(emitted).toEqual([]);
+  });
 });
 
 /** O modo `compact` do card de regra: lista ancorada, sem atalhos, grupos recolhidos (#345). */

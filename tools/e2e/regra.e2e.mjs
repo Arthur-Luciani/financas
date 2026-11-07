@@ -122,3 +122,46 @@ jornada('a linha Regra da sidebar abre o diálogo, que lista à parte as já cla
   }
   for (const id of ids) assert.equal(contrapartida(await api(`/transactions/${id}`)), antes.get(id), 'o desfazer devolveu tudo');
 });
+
+jornada('no editor de regra, os dois seletores (favorecido e categoria) respondem igual: Esc limpa a busca, o mouse marca e o ↵ escolhe (#476)', async ({ page }) => {
+  const antes = (await api('/rules')).length;
+  await abrir(page, '/aprendido');
+  await page.locator('.page > .card > .list-row').nth(1).click();
+  await page.getByRole('button', { name: /Nova regra/ }).first().click();
+  const editor = page.locator('.editor').last();
+
+  // o favorecido: Esc com texto só limpa a busca; o mouse marca a linha e o ↵ escolhe a que está sob ele
+  const condicao = editor.locator('.cond', { hasText: 'Favorecido' });
+  await condicao.locator('select').first().selectOption('payee');
+  await condicao.getByRole('button', { name: /Favorecido cadastrado/ }).click();
+  const busca = page.getByRole('combobox', { name: 'Buscar favorecido' });
+  await busca.fill('a');
+  await page.keyboard.press('Escape');
+  // a tela atualiza o campo no quadro seguinte
+  await page.waitForFunction(() => document.querySelector('app-payee-picker .search input')?.value === '');
+  assert.ok(await busca.isVisible(), 'e a lista continua aberta');
+  const linha = page.locator('app-payee-picker .list .row').nth(2);
+  const nome = texto(await linha.locator('.label').innerText());
+  await linha.hover();
+  await page.locator('app-payee-picker .list .row.active', { hasText: nome }).waitFor();
+  await page.keyboard.press('Enter');
+  await busca.waitFor({ state: 'detached' });
+  assert.equal(texto(await condicao.locator('app-payee-picker .field b').innerText()), nome, 'o ↵ escolheu a linha do mouse');
+
+  // a categoria: a mesma base
+  await editor.locator('app-category-picker .field').click();
+  const buscaCategoria = page.getByLabel('Buscar ou criar categoria');
+  await buscaCategoria.fill('a');
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => document.querySelector('app-category-picker .search input')?.value === '');
+  assert.ok(await buscaCategoria.isVisible(), 'o primeiro Esc só limpa a busca: a lista continua aberta');
+  const categoria = page.locator('app-category-picker .pop .row:not(.heading):not(.group):not(.create)').filter({ hasNot: page.locator('.chev:text("▸")') }).first();
+  const escolhida = texto(await categoria.locator('.label').innerText());
+  await categoria.hover();
+  await page.locator('app-category-picker .pop .row.active', { hasText: escolhida }).waitFor();
+  await page.keyboard.press('Enter');
+  await buscaCategoria.waitFor({ state: 'detached' });
+  assert.match(texto(await editor.locator('app-category-picker .field').innerText()), new RegExp(escolhida));
+
+  assert.equal((await api('/rules')).length, antes, 'nada foi gravado');
+});

@@ -95,7 +95,7 @@
       [attr.tabindex]="inline() ? -1 : null"
       [disabled]="r.heading || disabled()"
       (click)="r.run()"
-      (mouseenter)="hover(r)"
+      (mousemove)="hover(r)"
     >
       <span class="chev">{{ r.chevron }}</span>
       <span class="label"><span class="prefix">{{ r.prefix }}</span>{{ r.label }}</span>

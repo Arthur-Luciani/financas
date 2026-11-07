@@ -4,6 +4,7 @@ import { Component, ElementRef, booleanAttribute, computed, inject, input, outpu
 import { AccountStore } from '../../ledger/account-store';
 import { apiMessage } from '../../api/errors';
 import { CATEGORY_KEYS, PickerGroup, pickerGroups } from '../../ledger/accounts';
+import { ComboList, comboKey } from '../combobox';
 import { normalize } from '../rule-text';
 import { Popover } from './popover';
 import { searchCategories } from '../category-search';
@@ -50,11 +51,10 @@ interface Row {
  * Na saída, as despesas vêm primeiro; na entrada, as receitas; depois as suas contas
  * (transferência). As subcategorias ficam recuadas embaixo da mãe (com "Geral" explícito). A busca
  * acha pelo caminho inteiro ("sau farm" → Saúde › Farmácia), as setas andam pela lista e o ↵
- * escolhe; dá para criar categoria ou subcategoria ali mesmo ("Lazer Natação" → criar em Lazer).
+ * escolhe; dá para criar categoria ou subcategoria ali mesmo ("Lazer Natação" → criar em Lazer). A busca, as teclas e
+ * a linha marcada são a base comum das listas suspensas (`ComboList` e `comboKey`, `shared/combobox.ts`, #476); por
+ * cima ficam a árvore (← e →), os atalhos e o criar.
  */
-/** contador das listas, para o id de cada uma */
-let lists = 0;
-
 @Component({
   selector: 'app-category-picker',
   host: { '[class.compact]': 'compact()' },
@@ -92,13 +92,10 @@ export class CategoryPicker {
   readonly targetChange = output<number | null>();
 
   protected readonly isOpen = signal(false);
-  protected readonly query = signal('');
   /** mães que o usuário abriu ou fechou (no `inline`, as do grupo principal começam abertas) */
   private readonly expanded = signal<Set<number>>(new Set());
   /** grupos (por posição) que o usuário abriu ou fechou no modo compacto */
   private readonly toggledGroups = signal<Set<number>>(new Set());
-  /** a posição da linha ativa entre as escolhíveis */
-  private readonly active = signal(0);
   /** criando: categoria nova, subcategoria nova (na mãe atual) ou nada */
   protected readonly creating = signal<'cat' | 'sub' | null>(null);
   protected readonly newName = signal('');
@@ -116,8 +113,11 @@ export class CategoryPicker {
 
   /** No `inline`: o foco está no seletor (na busca ou no rodapé de criar), e a lista suspensa aparece. */
   protected readonly focused = signal(false);
+  /** a busca, a linha marcada e as setas: a base comum das listas suspensas */
+  private readonly combo = new ComboList('category-list', () => this.list()?.nativeElement);
+  protected readonly query = this.combo.query;
   /** o id da lista, para o `aria-controls` da busca */
-  protected readonly listId = `category-list-${++lists}`;
+  protected readonly listId = this.combo.id;
 
   protected readonly groups = computed(() => pickerGroups(this.accounts.options(), this.direction(), this.exclude()));
 
@@ -308,11 +308,9 @@ export class CategoryPicker {
 
   /** Marca a linha ativa: a n-ésima escolhível (títulos de grupo não contam), presa ao fim da lista; no `inline`, com o ↵. */
   private markActive(rows: Row[]): Row[] {
-    const choosable = rows.filter((r) => !r.heading);
-    const target = choosable[Math.min(this.active(), choosable.length - 1)];
-    if (target) {
-      target.active = true;
-      if (this.inline()) target.kbd = '↵';
+    const target = this.combo.mark(rows);
+    if (target && this.inline()) {
+      target.kbd = '↵';
     }
     return rows;
   }
@@ -368,7 +366,7 @@ export class CategoryPicker {
   }
 
   protected toggle(id: number): void {
-    this.active.set(0);
+    this.combo.active.set(0);
     this.flip(id);
   }
 
@@ -405,7 +403,7 @@ export class CategoryPicker {
 
   /** O id da linha no `inline`, para o `aria-activedescendant` da busca. */
   protected rowId(r: Row): string {
-    return `${this.listId}-${r.key}`;
+    return this.combo.rowId(r);
   }
 
   /** A linha marcada, que o leitor de tela anuncia enquanto o foco fica na busca. */
@@ -429,16 +427,26 @@ export class CategoryPicker {
   }
 
   protected setQuery(text: string): void {
-    this.query.set(text);
-    this.active.set(0);
+    this.combo.setQuery(text);
     // a lista muda embaixo do mouse: a linha que ele apontava sai
     this.pointed = null;
     this.emitActive();
   }
 
-  /** A linha sob o mouse vira o alvo; fora da lista, volta a marcada (com o foco na busca) ou nada. */
+  /**
+   * A linha sob o mouse fica marcada e vira o alvo (o ↵ escolhe a que está sob ele); fora da lista, o alvo volta a ser a
+   * marcada (com o foco na busca) ou nada. Pelo `mousemove`: a linha que passa sob o mouse parado enquanto as setas
+   * rolam a lista não toma a marca.
+   */
   protected hover(row: Row | null): void {
+    // o mousemove repete a mesma linha: só a troca de linha conta
+    if ((row?.key ?? null) === (this.pointed?.key ?? null)) {
+      return;
+    }
     this.pointed = row;
+    if (row) {
+      this.combo.point(this.rows(), row);
+    }
     this.emitActive();
   }
 
@@ -456,20 +464,20 @@ export class CategoryPicker {
   }
 
   protected onSearchKey(e: KeyboardEvent): void {
-    if (e.key === 'Enter') {
+    const key = comboKey(e);
+    if (key === 'choose') {
       e.preventDefault();
       this.rows()
         .find((r) => r.active)
         ?.run();
-    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    } else if (key === 'down' || key === 'up') {
       e.preventDefault();
-      const last = this.rows().filter((r) => !r.heading).length - 1;
-      this.active.update((i) => Math.max(0, Math.min(last, Math.min(i, last) + (e.key === 'ArrowDown' ? 1 : -1))));
+      this.pointed = null;
+      this.combo.move(this.rows(), key === 'down' ? 1 : -1);
       this.emitActive();
-      setTimeout(() => this.list()?.nativeElement.querySelector<HTMLElement>('[data-active="true"]')?.scrollIntoView({ block: 'nearest' }));
-    } else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !this.query() && !(e.shiftKey || e.ctrlKey || e.altKey || e.metaKey)) {
-      this.walkTree(e, e.key === 'ArrowRight');
-    } else if (e.key === 'Escape') {
+    } else if ((key === 'right' || key === 'left') && !this.query()) {
+      this.walkTree(e, key === 'right');
+    } else if (key === 'cancel') {
       e.preventDefault();
       e.stopPropagation();
       if (this.query()) this.setQuery('');
@@ -500,17 +508,17 @@ export class CategoryPicker {
     const isOpen = motherRow.chevron === '▾';
     if (right) {
       if (current.childOf !== null) return;
-      if (isOpen) this.active.update((i) => i + 1);
+      if (isOpen) this.combo.active.update((i) => i + 1);
       else this.flip(mother);
     } else {
       if (!isOpen) return;
-      this.active.set(choosable.indexOf(motherRow));
+      this.combo.active.set(choosable.indexOf(motherRow));
       this.flip(mother);
     }
     e.preventDefault();
     this.pointed = null;
     this.emitActive();
-    setTimeout(() => this.list()?.nativeElement.querySelector<HTMLElement>('[data-active="true"]')?.scrollIntoView({ block: 'nearest' }));
+    this.combo.reveal();
   }
 
   protected startCreate(kind: 'cat' | 'sub'): void {
@@ -520,10 +528,11 @@ export class CategoryPicker {
   }
 
   protected onNewKey(e: KeyboardEvent): void {
-    if (e.key === 'Enter') {
+    const key = comboKey(e);
+    if (key === 'choose') {
       e.preventDefault();
       this.createFromFoot();
-    } else if (e.key === 'Escape') {
+    } else if (key === 'cancel') {
       e.preventDefault();
       e.stopPropagation();
       this.creating.set(null);

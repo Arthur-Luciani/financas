@@ -26,6 +26,7 @@ de escrever uma interação ou um componente:
 | ↑ ↓ e Esc numa lista com painel, "2 de 5" | `panelKey`, `positionOf`, `neighbor`, `revealActive` e `afterEachStep` (`shared/list-panel.ts`); os botões, `PanelPosition` (no `SidePanel`, com `panelNav`) |
 | setas numa lista (a árvore do Mês) | `arrowKey` (`shared/list-panel.ts`): a seta sem modificador |
 | escolher categoria (busca, setas, criar na hora) | `CategoryPicker` (`shared/ui/category-picker.ts`); a busca, `shared/category-search.ts` |
+| outra lista suspensa com busca (escolher um item: setas, ↵, Esc, mouse) | `ComboList` e `comboKey` (`shared/combobox.ts`), a base do `CategoryPicker` e do `PayeePicker` (`rule/`) |
 | filtro de opções | `Segmented`, `Chips`, `SearchField` |
 | estado vazio, sem dados do banco, carregando | `EmptyState`, `NoBankData`, `Skeleton` |
 | paginação | `Pagination` e `shared/pagination.ts` (a página na URL) |
@@ -40,7 +41,7 @@ de escrever uma interação ou um componente:
 | contas, categorias, natureza, meio | `AccountStore` (`ledger/account-store.ts`), `ledger/accounts.ts`, `ledger/transactions.ts` |
 | tamanho de letra, canto, cor | os tokens de `src/styles/tokens.css` (o verificador cobra) |
 
-Teclado: `Dialog`, `Popover` e `CategoryPicker` já tratam as teclas deles; a lista com painel lateral usa o `panelKey`
+Teclado: `Dialog`, `Popover` e as listas suspensas com busca (`comboKey`) já tratam as teclas deles; a lista com painel lateral usa o `panelKey`
 (`shared/list-panel.ts`), que decide quando ↑, ↓ e Esc valem (fora de campo de texto, sem modificador, sem lista
 suspensa nem diálogo aberto), e cada tela só dá a lista dela. Tecla nova vai para `shared/`, com a regra de quando
 ignorar num lugar só.
