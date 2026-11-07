@@ -1,12 +1,5 @@
 @if (store.request()) {
-<app-dialog
-  titleId="rule-dialog-title"
-  [heading]="!editing() ? 'Criar regra' : named() ? 'Regra de ' + reported() : 'Regra desta transação'"
-  [width]="600"
-  [phone]="phone()"
-  [restoreFocus]="false"
-  (closed)="cancel()"
->
+<app-dialog titleId="rule-dialog-title" [heading]="heading()" [width]="600" [phone]="phone()" [restoreFocus]="false" (closed)="cancel()">
   @if (origin(); as o) {
   <div class="origin">
     <div class="origin-line">
@@ -22,7 +15,18 @@
     </div>
     }
   </div>
-  } @if (seed(); as s) {
+  } @if (seed(); as s) { @if (standalone()) {
+  <app-rule-editor
+    mode="standalone"
+    [entry]="entry()"
+    [initial]="s"
+    [payees]="payees()"
+    [touch]="phone()"
+    [autofocus]="true"
+    (saved)="savedStandalone($event)"
+    (cancel)="cancel()"
+  />
+  } @else {
   <app-rule-editor
     mode="embedded"
     [initial]="s"
@@ -34,14 +38,16 @@
     (submit)="save()"
     (cancel)="cancel()"
   />
-  } @else if (!error()) {
+  } } @else if (!error()) {
   <p class="hint">Carregando…</p>
   } @if (error(); as err) {
   <div class="alert alert-error">{{ err }}</div>
-  }
+  } @if (!standalone()) {
   <button dialogFoot class="link-btn muted" type="button" (click)="cancel()">Cancelar</button>
+  } @if (!standalone()) {
   <button dialogFoot class="btn btn-accent" type="button" [disabled]="!canSave()" (click)="save()">
     {{ editing() ? 'Salvar regra' : 'Criar regra' }}
   </button>
+  }
 </app-dialog>
 }

@@ -143,6 +143,12 @@ export type StandardizeProposal = S['dev.financas.classification.application.pay
 
 export type PayeeEntry = S['dev.financas.classification.web.payee.PayeeController.PayeeEntry'];
 
+/** Um identificador do favorecido com quantas transações chegaram por ele. */
+export type PayeeIdentifierCount = PayeeEntry['identifiers'][number];
+
+/** A sugestão de juntar, com o que se compara com o outro. */
+export type MergeSuggestion = PayeeEntry['mergeSuggestions'][number];
+
 export type JoinKind = NonNullable<JoinSuggestion['kind']>;
 
 export type JoinSuggestion = S['dev.financas.classification.web.suggestion.JoinSuggestionController.JoinSuggestionView'];

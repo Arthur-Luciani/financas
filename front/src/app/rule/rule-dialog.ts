@@ -1,11 +1,11 @@
-import { Component, DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, Injectable, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { Observable, Subscription, forkJoin, tap } from 'rxjs';
 
 import { AccountStore } from '../account/account-store';
 import { ClassificationApi } from '../api/classification-api';
 import { apiMessage } from '../api/errors';
 import { LedgerApi } from '../api/ledger-api';
-import { Correction, Entry, Preview, Resolution, Rule, RuleDraft, RuleSuggestion, Transaction } from '../api/types';
+import { Correction, Entry, Preview, Resolution, Rule, RuleDraft, RuleEntry, RuleSuggestion, Transaction } from '../api/types';
 import { UndoService } from '../history/undo';
 import { channelLabel, counterAccountId, facts } from '../ledger/transactions';
 import { OverviewStore } from '../overview/overview-store';
@@ -14,12 +14,19 @@ import { Dialog } from '../shared/ui/dialog';
 import { Money } from '../shared/ui/money';
 import { payeeName, reportedName } from '../transaction/correction';
 import { saveNotice } from '../transaction/learned';
-import { PayeeOption, RuleDraftChange, RuleEditor, payeeOptionsOf } from './rule-editor';
+import { PayeeOption, RuleDraftChange, RuleEditor, RuleSaved, payeeOptionsOf } from './rule-editor';
 import { RuleForm, emptyForm, formOf } from './rule-form';
 
 /** A regra a definir: a transação de onde ela parte e, opcionalmente, a sugestão ou a categoria com que abre. */
 export interface RuleDialogRequest {
-  transactionId: number;
+  /** a transação de onde a regra parte; nulo = sem transação (a página Regras, o painel do favorecido) */
+  transactionId: number | null;
+  /** sem transação: a regra existente que se edita; nulo com {@link form} = uma regra nova */
+  entry: RuleEntry | null;
+  /** sem transação: o formulário com que uma regra nova abre (a semente: o favorecido, ou vazio) */
+  form: RuleForm | null;
+  /** sem transação: quem abriu recarrega a lista depois de gravar ou de desfazer */
+  reload: (() => void) | null;
   /** a sugestão de regra aceita ("Criar regra" da revisão); sem ela, a semente é a transação */
   suggestion: RuleSuggestion | null;
   /** a categoria do primeiro palpite, quando há */
@@ -49,9 +56,31 @@ export class RuleDialogStore {
     }
     this.request.set({
       transactionId,
+      entry: null,
+      form: null,
+      reload: null,
       suggestion: options.suggestion ?? null,
       accountId: options.accountId ?? null,
       review: options.review ?? false,
+    });
+  }
+
+  /**
+   * Abre o diálogo sem transação: edita a regra `entry`, ou cria uma nova com o formulário `form` (vazio, ou a
+   * semente do favorecido). O card grava sozinho (modo autônomo); `reload` recarrega a lista de quem abriu.
+   */
+  openRule(options: { entry?: RuleEntry | null; form?: RuleForm | null; reload?: (() => void) | null; origin?: HTMLElement | null }): void {
+    if (this.request() === null && typeof document !== 'undefined') {
+      this.origin = options.origin ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+    }
+    this.request.set({
+      transactionId: null,
+      entry: options.entry ?? null,
+      form: options.form ?? null,
+      reload: options.reload ?? null,
+      suggestion: null,
+      accountId: null,
+      review: false,
     });
   }
 
@@ -184,6 +213,12 @@ export class RuleDialog {
   protected readonly accounts = inject(AccountStore);
 
   protected readonly origin = signal<RuleOrigin | null>(null);
+  private readonly editor = viewChild(RuleEditor);
+  /** aberto sem transação: o card grava sozinho e o diálogo não tem origem */
+  protected readonly standalone = computed(() => this.store.request()?.transactionId === null);
+  /** a regra existente aberta sem transação */
+  protected readonly entry = computed(() => this.store.request()?.entry ?? null);
+  protected readonly payeeLabel = signal<string | null>(null);
   protected readonly seed = signal<RuleForm | null>(null);
   protected readonly payees = signal<PayeeOption[]>([]);
   /** o último rascunho válido do card; null enquanto a regra está incompleta */
@@ -210,7 +245,15 @@ export class RuleDialog {
     return !!o && (reportedName(o) ?? this.fact()?.description) != null;
   });
   /** a regra que a transação já segue: salvar a edita */
-  protected readonly editing = computed(() => this.origin()?.rule ?? null);
+  protected readonly editing = computed(() => (this.standalone() ? this.entry() : (this.origin()?.rule ?? null)));
+  protected readonly heading = computed(() => {
+    if (this.standalone()) {
+      if (this.entry() === null) return 'Criar regra';
+      const name = this.payeeLabel();
+      return name ? 'Regra de ' + name : 'Regra';
+    }
+    return !this.editing() ? 'Criar regra' : this.named() ? 'Regra de ' + this.reported() : 'Regra desta transação';
+  });
   protected readonly canSave = computed(() => this.draft() !== null && !this.saving());
 
   /** a prévia da correção da transação de origem, que o card pede enquanto se digita */
@@ -220,7 +263,7 @@ export class RuleDialog {
   ): Observable<Preview> =>
     this.classification
       .previewCorrection(
-        this.store.request()!.transactionId,
+        this.store.request()!.transactionId!,
         correctionOf({ rule, payeeOfTransaction: options.payeeOfTransaction, aboveRuleId: options.aboveRuleId }),
       )
       .pipe(tap((p) => (this.lastPreview = p)));
@@ -241,10 +284,27 @@ export class RuleDialog {
         return;
       }
       const subs = new Subscription();
+      const transactionId = request.transactionId;
+      if (transactionId === null) {
+        subs.add(
+          this.classification.payees().subscribe({
+            next: (payees) => {
+              const options = payeeOptionsOf(payees);
+              const payeeId = request.entry?.rule.payeeId ?? null;
+              this.payees.set(options);
+              this.payeeLabel.set(options.find((p) => p.id === payeeId)?.name ?? null);
+              this.seed.set(request.entry ? formOf(request.entry.rule) : (request.form ?? emptyForm()));
+            },
+            error: (e) => this.error.set(apiMessage(e)),
+          }),
+        );
+        onCleanup(() => subs.unsubscribe());
+        return;
+      }
       subs.add(
         forkJoin({
-          transaction: this.ledger.transaction(request.transactionId),
-          resolution: this.classification.resolution(request.transactionId),
+          transaction: this.ledger.transaction(transactionId),
+          resolution: this.classification.resolution(transactionId),
           rules: this.classification.rules(),
           payees: this.classification.payees(),
         }).subscribe({
@@ -264,6 +324,7 @@ export class RuleDialog {
 
   private reset(): void {
     this.origin.set(null);
+    this.payeeLabel.set(null);
     this.seed.set(null);
     this.draft.set(null);
     this.error.set(null);
@@ -276,6 +337,16 @@ export class RuleDialog {
     if (this.store.request() !== null && !this.saving()) {
       this.store.close();
     }
+  }
+
+  /** O card gravou sozinho (sem transação): o aviso oferece desfazer e quem abriu recarrega a lista. */
+  protected savedStandalone(saved: RuleSaved): void {
+    const reload = this.store.request()?.reload ?? null;
+    // sem transação: `store.saved` (que a revisão e a gaveta da transação ouvem) não se mexe
+    this.undoService.offer(saved.text, '', saved.batchId, () => reload?.());
+    this.store.close();
+    this.overview.refresh();
+    reload?.();
   }
 
   /** Grava a correção de regra da transação de origem: um lote, com o aviso que o desfaz. */
@@ -329,7 +400,8 @@ export class RuleDialog {
       this.cancel();
     } else if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
       event.preventDefault();
-      this.save();
+      if (this.standalone()) this.editor()?.requestSave();
+      else this.save();
     }
   }
 }

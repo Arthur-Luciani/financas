@@ -152,7 +152,7 @@ jornada('escolher pelo palpite, que vem de para onde foram as do favorecido', as
     assert.equal(texto(await palpite.innerText()), `${caminho} ↵`, 'o palpite é a subcategoria da outra');
     assert.equal(
       texto(await page.locator('.current .guess-why').innerText()),
-      `A última de ${alvo.payeeName} foi ${caminho}.`,
+      `A última deste favorecido foi ${caminho}.`,
       'o motivo diz de onde veio',
     );
 

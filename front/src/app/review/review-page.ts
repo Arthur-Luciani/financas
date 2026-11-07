@@ -7,6 +7,7 @@ import { apiMessage } from '../api/errors';
 import { HistoryApi } from '../api/history-api';
 import { LedgerApi } from '../api/ledger-api';
 import { JoinSuggestion, ReviewEditPreview, ReviewGuess, ReviewItem, ReviewedItem, RuleSuggestion, Transaction } from '../api/types';
+import { hasOwnName, ownNameOf } from '../ledger/names';
 import { amountOf, channelLabel, channelOf, counterAccountId, facts } from '../ledger/transactions';
 import { OverviewStore } from '../overview/overview-store';
 import { capitalize, formatDayMonth, monthName } from '../shared/format';
@@ -119,8 +120,11 @@ export class ReviewPage {
   private readonly titleInput = viewChild<ElementRef<HTMLInputElement>>('titleInput');
   /** O que o usuário digitou no nome do item atual; `null` = não mexeu. */
   protected readonly titleDraft = signal<string | null>(null);
-  /** O que o campo de nome mostra: o digitado ou o nome atual do item. */
-  protected readonly shownName = computed(() => this.titleDraft() ?? this.current()?.name ?? '');
+  /**
+   * O que o campo de nome mostra: o digitado ou o nome próprio do item (ADR-0046). Sem nome próprio o campo fica vazio,
+   * e o favorecido aparece na linha dele; sem favorecido (sem contraparte) o nome é a única identificação e fica.
+   */
+  protected readonly shownName = computed(() => this.titleDraft() ?? ownNameOf(this.current()));
 
   /** A transação aberta no cartão: a pendente da vez ou a revisada. */
   private readonly open = computed(() => this.current()?.transaction ?? this.shownReviewed()?.transaction ?? null);
@@ -143,7 +147,7 @@ export class ReviewPage {
   /** O nome do item foi editado? */
   protected readonly titleEdited = computed(() => {
     const draft = this.titleDraft();
-    return draft !== null && draft.trim() !== (this.current()?.name ?? '');
+    return draft !== null && draft.trim() !== ownNameOf(this.current());
   });
   /** A conta sob o mouse ou marcada no seletor: o ↵ fora da busca grava a apontada. */
   protected readonly target = signal<number | null>(null);
@@ -282,13 +286,7 @@ export class ReviewPage {
   /** O motivo de um palpite da atual, em uma frase. */
   protected reasonOf(guess: ReviewGuess): string {
     const item = this.current();
-    return item ? guessReason(guess, this.payeeOf(item), this.accounts.label(guess.accountId)) : '';
-  }
-
-  /** O nome do CNPJ, se há e se difere do que a tela já mostra (ADR-0041). */
-  protected registryOf(item: ReviewItem): string | null {
-    const name = item.registryName;
-    return name && name !== this.payeeOf(item) && name !== this.shownName() ? name : null;
+    return item ? guessReason(guess, this.accounts.label(guess.accountId)) : '';
   }
 
   /** O favorecido do item (o back o diz, cadastrado ou não); sem contraparte, o nome. */
@@ -296,9 +294,14 @@ export class ReviewPage {
     return item.payeeName ?? item.name;
   }
 
-  protected reported(item: ReviewItem): string {
-    const f = facts(item.transaction)[0];
-    return f?.counterparty?.name ?? f?.description ?? '';
+  /** A transação tem nome próprio (dado à mão, do email ou de regra), não só o do favorecido? */
+  protected hasOwnName(item: { nameSource: string }): boolean {
+    return hasOwnName(item);
+  }
+
+  /** O nome mostrado de uma transação da pergunta de juntar: o da resolução, nunca o texto do banco. */
+  protected nameOfJoin(j: JoinSuggestion, t: JoinSuggestion['first']): string {
+    return t.id === j.first.id ? j.firstName : j.secondName;
   }
 
   protected dismissSuggestion(): void {

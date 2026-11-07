@@ -6,7 +6,7 @@ public enum NameSource {
 	MANUAL,
 	/** O nome da primeira regra que casa e dá nome. */
 	RULE,
-	/** O apelido do favorecido. */
+	/** O nome do favorecido: o apelido ou o nome do CNPJ. */
 	NICKNAME,
 	/** O que a fonte informou: o nome da contraparte ou, sem ele, a descrição. */
 	REPORTED

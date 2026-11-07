@@ -74,6 +74,12 @@ export function capitalize(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
+/** "12345678000190" -> "12.345.678/0001-90"; o que não tem 14 dígitos (CPF, documento mascarado) volta como veio. */
+export function formatCnpj(document: string): string {
+  const m = /^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/.exec(document);
+  return m ? `${m[1]}.${m[2]}.${m[3]}/${m[4]}-${m[5]}` : document;
+}
+
 /** "2026-08-03" -> "03/08". */
 export function formatDayMonth(isoDate: string): string {
   const [, month, day] = isoDate.split('-');

@@ -9,7 +9,7 @@ import dev.financas.classification.domain.company.Company;
 
 /**
  * Traduz a resposta da BrasilAPI ({@code /api/cnpj/v1/{cnpj}}) no que o Cofre usa: {@code razao_social},
- * {@code nome_fantasia} e {@code cnae_fiscal}. 404 é "não existe"; 429, 5xx, JSON ilegível ou sem razão social é
+ * {@code nome_fantasia}, {@code cnae_fiscal} e {@code cnae_fiscal_descricao}. 404 é "não existe"; 429, 5xx, JSON ilegível ou sem razão social é
  * "indisponível" (a publicação é reenviada).
  */
 final class BrasilApiTranslator {
@@ -32,7 +32,8 @@ final class BrasilApiTranslator {
 			if (legalName == null) {
 				return new Lookup.Unavailable("a resposta da BrasilAPI veio sem razão social");
 			}
-			return new Lookup.Found(new Company(cnpj, text(root, "nome_fantasia"), legalName, cnae(root)));
+			return new Lookup.Found(new Company(cnpj, text(root, "nome_fantasia"), legalName, cnae(root),
+					text(root, "cnae_fiscal_descricao")));
 		}
 		catch (JacksonException | IllegalArgumentException e) {
 			return new Lookup.Unavailable("a resposta da BrasilAPI não pôde ser lida");

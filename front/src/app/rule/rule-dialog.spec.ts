@@ -3,9 +3,11 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 
 import { ACCOUNTS, MERCADO, counter, fact, transaction } from '../api/testing';
-import { Preview, Resolution, Rule, RuleDraft, RuleSuggestion } from '../api/types';
+import { Preview, Resolution, Rule, RuleDraft, RuleEntry, RuleSuggestion } from '../api/types';
+import { UndoService } from '../history/undo';
 import { ToastStore } from '../shared/toast';
 import { RuleDialog, RuleDialogStore, correctionOf, seedOf } from './rule-dialog';
+import { emptyForm } from './rule-form';
 
 const RESOLUTION: Resolution = {
   transactionId: 1,
@@ -199,11 +201,13 @@ describe('diálogo de regra (tela)', () => {
   let store: RuleDialogStore;
   let rulesAnswer: unknown[] = [];
   let resolutionAnswer: Resolution = RESOLUTION;
+  let rulePreview: Preview = PREVIEW;
 
   function answerReads(): void {
     for (const req of http.match(() => true)) {
       const url = req.request.url;
       if (req.request.method === 'POST' && url.endsWith('/correction/preview')) req.flush(PREVIEW);
+      if (req.request.method === 'POST' && url === '/api/rules/preview') req.flush(rulePreview);
       if (req.request.method !== 'GET') continue;
       if (url === '/api/accounts') req.flush(ACCOUNTS);
       else if (/^\/api\/transactions\/\d+$/.test(url)) req.flush(transaction({ id: Number(url.split('/').at(-1)) }));
@@ -238,6 +242,7 @@ describe('diálogo de regra (tela)', () => {
   beforeEach(async () => {
     rulesAnswer = [];
     resolutionAnswer = RESOLUTION;
+    rulePreview = PREVIEW;
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
     http = TestBed.inject(HttpTestingController);
     store = TestBed.inject(RuleDialogStore);
@@ -406,5 +411,169 @@ describe('diálogo de regra (tela)', () => {
     expect(store.request()).not.toBeNull();
     expect(el.querySelector('.alert-error')?.textContent).toContain('A categoria está arquivada.');
     expect(button('Criar regra').disabled).toBe(false);
+  });
+
+  describe('sem transação (a página Regras, o painel do favorecido)', () => {
+    const ENTRY = {
+      rule: {
+        id: 4,
+        priority: 1,
+        enabled: true,
+        payeeId: null,
+        counterpartyOp: 'CONTAINS',
+        counterpartyText: 'AURORA',
+        direction: 'OUT',
+        descriptionOp: null,
+        descriptionText: null,
+        channels: null,
+        amountMin: null,
+        amountMax: null,
+        dayMin: null,
+        dayMax: null,
+        accountId: null,
+        document: null,
+        title: 'Aurora',
+        counterAccountId: MERCADO.id,
+        extraordinary: false,
+        createdAt: '2026-10-01T15:00:00Z',
+        updatedAt: '2026-10-05T15:00:00Z',
+      },
+      label: 'nome contém AURORA',
+      followCount: 2,
+      lastMonth: '2026-10',
+    } as unknown as RuleEntry;
+
+    it('uma regra existente abre no card autônomo, sem origem nem rodapé do diálogo', async () => {
+      store.openRule({ entry: ENTRY });
+      await render();
+
+      expect(el.querySelector('#rule-dialog-title')?.textContent).toBe('Regra');
+      expect(el.querySelector('.origin')).toBeNull();
+      expect(el.querySelector('app-rule-editor')).not.toBeNull();
+      expect(el.querySelectorAll('app-rule-editor .actions').length).toBe(1);
+      expect([...el.querySelectorAll('button')].filter((b) => b.textContent?.trim() === 'Salvar regra').length).toBe(1);
+    });
+
+    it('uma regra nova abre com "Criar regra" e a semente que veio', async () => {
+      store.openRule({ form: { ...emptyForm(), payeeOp: 'IS', payeeText: 'Feira' } });
+      await render();
+
+      expect(el.querySelector('#rule-dialog-title')?.textContent).toBe('Criar regra');
+      expect(el.querySelector<HTMLInputElement>('app-rule-editor .cond input')?.value).toBe('Feira');
+    });
+
+    it('salvar grava pelo /api/rules, fecha, avisa e recarrega a lista de quem abriu, sem mexer no contador da transação', async () => {
+      const reload = vi.fn();
+      const offer = vi.spyOn(TestBed.inject(UndoService), 'offer');
+      store.openRule({ entry: ENTRY, reload });
+      await render();
+
+      el.querySelector<HTMLButtonElement>('app-rule-editor .actions .btn')!.click();
+      http.expectOne((r) => r.method === 'PUT' && r.url === '/api/rules/4').flush({ rule: ENTRY.rule, batchId: 9 });
+      await render();
+
+      expect(store.request()).toBeNull();
+      expect(store.saved()).toBe(0);
+      expect(reload).toHaveBeenCalledTimes(1);
+      expect(offer).toHaveBeenCalledWith(expect.any(String), '', 9, expect.any(Function));
+    });
+
+    it('Esc fecha e devolve o foco à linha que abriu; Ctrl+Enter salva', async () => {
+      const origin = document.createElement('button');
+      document.body.appendChild(origin);
+      store.openRule({ entry: ENTRY, origin });
+      await render();
+      press('Escape');
+      await render();
+      expect(store.request()).toBeNull();
+      expect(document.activeElement).toBe(origin);
+      origin.remove();
+
+      store.openRule({ entry: ENTRY });
+      await render();
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true, cancelable: true }));
+      http.expectOne((r) => r.method === 'PUT' && r.url === '/api/rules/4').flush({ rule: ENTRY.rule, batchId: 9 });
+      await render();
+      expect(store.request()).toBeNull();
+    });
+
+    const classified = (id: number): Preview['changes'][number] => ({
+      ...PREVIEW.changes[0],
+      transactionId: id,
+      accountBefore: 9,
+      accountAfter: 2,
+    });
+
+    it('mostra desde quando a regra vale, com as duas datas', async () => {
+      store.openRule({ entry: ENTRY });
+      await render();
+      expect(el.querySelector('.editor .stamp-full')?.textContent?.trim()).toBe('Desde 01/10/26 · mudou em 05/10/26.');
+    });
+
+    it('a prévia conta à parte as já classificadas que mudariam e ficam (ADR-0033, item 3)', async () => {
+      rulePreview = { ...PREVIEW, changes: [], classified: [classified(5), classified(6)] };
+      store.openRule({ entry: ENTRY });
+      await render(300);
+
+      const text = el.querySelector('.preview')?.textContent?.replace(/\s+/g, ' ');
+      expect(text).toContain('Nada muda agora');
+      expect(text).toContain('2 já classificadas mudariam e ficam como estão (para aplicar também, edite a regra pela transação).');
+    });
+
+    it('a prévia de uma regra que não pega nada diz isso', async () => {
+      rulePreview = { ...PREVIEW, changes: [], matchCount: 0 };
+      store.openRule({ entry: { ...ENTRY, followCount: 0, lastMonth: null } });
+      await render(300);
+
+      expect(el.querySelector('.preview')?.textContent).toContain('Não pega nenhuma transação hoje');
+    });
+
+    it('a regra sem uso diz desde quando e, com "descrição é" que não pega nada, sugere "contém"', async () => {
+      rulePreview = { ...PREVIEW, changes: [], matchCount: 0 };
+      const rule = {
+        ...ENTRY.rule,
+        counterpartyOp: null,
+        counterpartyText: null,
+        descriptionOp: 'IS' as const,
+        descriptionText: 'PIX ENVIADO',
+      };
+      store.openRule({ entry: { ...ENTRY, rule, followCount: 0, lastMonth: '2026-07' } });
+      await render(300);
+
+      expect(el.querySelector('.idle-note')?.textContent).toContain('desde jul/26');
+      expect(el.querySelector('.preview')?.textContent).toContain('Experimente “contém”');
+    });
+
+    it('excluir diz que as já classificadas ficam onde estão e grava pelo /api/rules', async () => {
+      store.openRule({ entry: ENTRY });
+      await render();
+      [...el.querySelectorAll<HTMLButtonElement>('app-rule-editor button')].find((b) => b.textContent?.includes('Excluir…'))!.click();
+      http
+        .expectOne((r) => r.method === 'POST' && r.url === '/api/rules/preview' && r.body.delete === true)
+        .flush({ ...PREVIEW, changes: [], classified: [classified(5), classified(6), classified(7)] });
+      await render();
+
+      const text = el.querySelector('.delete-confirm')?.textContent?.replace(/\s+/g, ' ');
+      expect(text).toContain('Excluir não muda nenhuma transação: as 3 já classificadas que mudariam ficam onde estão.');
+      [...el.querySelectorAll<HTMLButtonElement>('app-rule-editor .delete-confirm button')]
+        .find((b) => b.textContent?.trim() === 'Excluir')!
+        .click();
+      http.expectOne((r) => r.method === 'DELETE' && r.url === '/api/rules/4').flush({ batchId: 11 });
+      await render();
+      expect(store.request()).toBeNull();
+    });
+
+    it('Cancelar do card fecha sem gravar', async () => {
+      store.openRule({ entry: ENTRY });
+      await render();
+
+      [...el.querySelectorAll<HTMLButtonElement>('app-rule-editor .actions .link-btn')]
+        .find((b) => b.textContent!.includes('Cancelar'))!
+        .click();
+      await render();
+
+      expect(store.request()).toBeNull();
+      http.expectNone((r) => r.method !== 'GET' && r.url !== '/api/rules/preview');
+    });
   });
 });

@@ -27,9 +27,13 @@ class JoinSuggestionController {
 		this.suggestions = suggestions;
 	}
 
-	/** @param first a que fica ao juntar */
-	record JoinSuggestionView(String signature, JoinSuggestions.Kind kind, TransactionView first,
-			TransactionView second) {
+	/**
+	 * @param first      a que fica ao juntar
+	 * @param firstName  o nome mostrado da que fica (a resolução, não o texto do banco)
+	 * @param secondName o nome mostrado da outra
+	 */
+	record JoinSuggestionView(String signature, JoinSuggestions.Kind kind, TransactionView first, String firstName,
+			TransactionView second, String secondName) {
 	}
 
 	record DismissRequest(@Nullable String signature) {
@@ -39,8 +43,9 @@ class JoinSuggestionController {
 	List<JoinSuggestionView> list() {
 		return suggestions.joins()
 			.stream()
-			.map(s -> new JoinSuggestionView(s.signature(), s.kind(), TransactionView.of(s.first()),
-					TransactionView.of(s.second())))
+			.map(j -> new JoinSuggestionView(j.suggestion().signature(), j.suggestion().kind(),
+					TransactionView.of(j.suggestion().first()), j.firstName(), TransactionView.of(j.suggestion().second()),
+					j.secondName()))
 			.toList();
 	}
 

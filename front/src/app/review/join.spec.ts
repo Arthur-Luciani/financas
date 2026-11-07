@@ -7,7 +7,9 @@ function suggestion(kind: JoinSuggestion['kind'], firstDate = '2026-08-05', seco
     signature: kind + firstDate,
     kind,
     first: transaction({ id: 1, date: firstDate, entries: [fact({ amount: -500 })] }),
+    firstName: 'Conta Origem',
     second: transaction({ id: 2, date: secondDate, entries: [fact({ id: 102, accountId: 7, amount: 500 })] }),
+    secondName: 'Conta Destino',
   };
 }
 

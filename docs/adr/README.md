@@ -58,7 +58,7 @@ ADR novo: o próximo número, o cabeçalho com o status, e esta tabela atualizad
 | [0027](0027-navegacao-historia-e-vocabulario.md) | Navegação por tipos de tela, a história do Cofre e o vocabulário da interface | Substituído em parte por ADR-0029 |
 | [0028](0028-processo-simples.md) | Processo simples: um rótulo de tipo, sem sub-issues | Aceito |
 | [0029](0029-inicio-so-com-a-conta.md) | O Início mostra só a conta | Aceito |
-| [0030](0030-nomes-do-banco-em-caixa-normal.md) | Nomes que o banco manda em maiúsculas: escrita única, apelido gravado com prévia | Aceito |
+| [0030](0030-nomes-do-banco-em-caixa-normal.md) | Nomes que o banco manda em maiúsculas: escrita única, apelido gravado com prévia | Substituído em parte por ADR-0046 |
 | [0031](0031-agente-da-madrugada.md) | O agente da madrugada: issues do milestone viram PR em rascunho | Substituído por ADR-0037 |
 | [0032](0032-contrato-gerado-do-openapi.md) | O contrato da API nasce do back: OpenAPI gerado e tipos do front gerados dele | Aceito |
 | [0033](0033-classificacao-previsivel.md) | Classificação previsível: o Lembrar só lembra a categoria, e o já classificado não muda sozinho | Substituído em parte por ADR-0036 |
@@ -66,12 +66,12 @@ ADR novo: o próximo número, o cabeçalho com o status, e esta tabela atualizad
 | [0035](0035-heuristica-nova-so-com-adr.md) | Heurística nova só com ADR: mapa em `docs/heuristicas.md`, ligação cobrada pelo verificador | Aceito |
 | [0036](0036-regras-por-especificidade.md) | Regras por especificidade: a categoria padrão do favorecido e o "sou eu" viram regras | Aceito |
 | [0037](0037-fluxo-autonomo.md) | Trabalho grande anda sozinho: contrato por etapa, branch de entrega e merge automático das etapas | Aceito |
-| [0038](0038-card-de-regra.md) | Um card de regra só, na lista ou num diálogo, sobre um formato só de regra | Aceito |
+| [0038](0038-card-de-regra.md) | Um card de regra só, na lista ou num diálogo, sobre um formato só de regra | Substituído em parte por ADR-0046 |
 | [0039](0039-favorecidos-que-pedem-regra.md) | Favorecidos que pedem uma regra | Substituído em parte por ADR-0040 |
 | [0040](0040-sugestao-de-regra-so-com-base.md) | Sugestão de regra só com base: 3 escolhas à mão unânimes, sem nome parecido | Aceito |
-| [0041](0041-consulta-de-cnpj.md) | Consulta de CNPJ do favorecido: nome, palpite pelo ramo e filiais | Substituído em parte por ADR-0043 |
+| [0041](0041-consulta-de-cnpj.md) | Consulta de CNPJ do favorecido: nome, palpite pelo ramo e filiais | Substituído em parte por ADR-0043, ADR-0045 e ADR-0046 |
 | [0042](0042-pedidos-do-email.md) | Pedidos do email: a busca parte do gasto, tradutores por loja e layouts que se acumulam | Substituído em parte por ADR-0044 e ADR-0045 |
 | [0043](0043-trabalho-em-segundo-plano-por-evento.md) | Trabalho em segundo plano acordado por evento | Substituído por ADR-0045 |
 | [0044](0044-pedidos-pelo-modelo-local-e-configuracao-pela-tela.md) | Pedidos do email lidos por um modelo local, e a configuração de Pluggy, email e modelo pela tela Sistema | Substituído em parte por ADR-0045 |
 | [0045](0045-eventos-de-dominio.md) | Eventos de domínio com dados, publicados pelo repositório e entregues depois do commit | Aceito |
-| [0046](0046-um-nome-mostrado-por-dado.md) | Um nome mostrado por dado: o favorecido e a transação, cada um uma vez | Proposto |
+| [0046](0046-um-nome-mostrado-por-dado.md) | Um nome mostrado por dado: o favorecido e a transação, cada um uma vez | Aceito |

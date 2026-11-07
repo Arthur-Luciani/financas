@@ -34,12 +34,22 @@ public final class Labels {
 		return classifier.payees().byId(id).map(Payee::label).orElse("favorecido " + id);
 	}
 
+	/** O favorecido pelo nome que as telas mostram (ADR-0046); "favorecido N" se ele não existe mais. */
+	public static String shownPayee(Classifier classifier, Long id) {
+		return classifier.payees().byId(id).map(classifier::shownName).orElse("favorecido " + id);
+	}
+
 	/** A regra em prosa: "Beltrano · saída · R$ 55,00 → Futebol · Esporte". */
 	public static String rule(Rule rule, Classifier classifier) {
+		return rule(rule, classifier, false);
+	}
+
+	/** A regra em prosa; com {@code forScreen}, o favorecido vai pelo nome mostrado e não pelo {@code Payee.label()}. */
+	public static String rule(Rule rule, Classifier classifier, boolean forScreen) {
 		Rule.Conditions w = rule.when();
 		List<String> parts = new ArrayList<>();
 		if (w.payeeId() != null) {
-			parts.add(payee(classifier, w.payeeId()));
+			parts.add(forScreen ? shownPayee(classifier, w.payeeId()) : payee(classifier, w.payeeId()));
 		}
 		if (w.counterparty() != null) {
 			parts.add("nome " + op(w.counterparty().op()) + " " + w.counterparty().text());

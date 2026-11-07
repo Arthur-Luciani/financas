@@ -6,6 +6,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 
 import { account } from '../api/testing';
 import { PayeeEntry, Preview, Rule, RuleEntry, StandardizeProposal } from '../api/types';
+import { RuleDialogStore } from '../rule/rule-dialog';
 import { LearnedPage } from './learned-page';
 
 const ACCOUNTS = [account({ id: 2, name: 'Restaurantes' }), account({ id: 3, name: 'Mercado' })];
@@ -51,11 +52,29 @@ const RULES: RuleEntry[] = [
   { rule: rule(5, 7), label: 'Favorecido é Aurora · descrição contém JANTAR → Restaurantes', followCount: 0, lastMonth: '2026-05' },
 ];
 
+function suggestion(
+  payeeId: number | null,
+  name: string,
+  reason: 'TRUNCATED_NAME' | 'SAME_COMPANY',
+): PayeeEntry['mergeSuggestions'][number] {
+  return {
+    payeeId,
+    name,
+    reason,
+    signature: `MERGE:${payeeId ?? name}`,
+    cnpj: reason === 'SAME_COMPANY' ? '12345678000270' : null,
+    transactionCount: 3,
+    firstDate: '2026-08-03',
+    lastDate: '2026-10-09',
+  };
+}
+
 function payee(over: Partial<PayeeEntry> & { name: string }): PayeeEntry {
   return {
     id: null,
+    nameSource: 'REPORTED',
     nickname: null,
-    identifiers: [{ kind: 'NAME', value: over.name.toUpperCase() }],
+    identifiers: [{ kind: 'NAME', value: over.name.toUpperCase(), transactionCount: 2 }],
     transactionCount: 2,
     total: -50,
     lastDate: '2026-10-01',
@@ -65,7 +84,8 @@ function payee(over: Partial<PayeeEntry> & { name: string }): PayeeEntry {
     createdAt: null,
     updatedAt: null,
     ruleHint: null,
-    registryName: null,
+    company: null,
+    firstDate: '2026-08-01',
     ...over,
   };
 }
@@ -86,20 +106,20 @@ const PAYEES: PayeeEntry[] = [
     id: 7,
     name: 'Aurora',
     identifiers: [
-      { kind: 'NAME', value: 'AURORA' },
-      { kind: 'NAME', value: 'AURORA VILANOVA' },
+      { kind: 'NAME', value: 'AURORA', transactionCount: 8 },
+      { kind: 'NAME', value: 'AURORA VILANOVA', transactionCount: 4 },
     ],
     ruleIds: [2, 5],
     transactionCount: 12,
     createdAt: '2026-10-01T15:00:00Z',
     updatedAt: '2026-10-05T15:00:00Z',
   }),
-  payee({ id: 8, name: 'Primor', ruleIds: [3], mergeSuggestions: [{ payeeId: null, name: 'PRIMOR LTDA', reason: 'TRUNCATED_NAME' }] }),
+  payee({ id: 8, name: 'Primor', ruleIds: [3], mergeSuggestions: [suggestion(null, 'PRIMOR LTDA', 'TRUNCATED_NAME')] }),
   payee({
     id: 10,
     name: 'Estrela Centro',
     ruleIds: [3],
-    mergeSuggestions: [{ payeeId: 11, name: 'Padaria Estrela', reason: 'SAME_COMPANY' }],
+    mergeSuggestions: [suggestion(11, 'Padaria Estrela', 'SAME_COMPANY')],
   }),
   payee({ name: 'PIX MARKETPLACE' }),
   payee({ id: 9, name: 'Feira', ruleIds: [3], ruleHint: HINT }),
@@ -192,20 +212,18 @@ describe('O que o Cofre aprendeu', () => {
     expect(item('Feira').textContent).not.toContain('Regra sugerida');
   });
 
-  it('na linha aberta de quem pede regra, "Criar regra" abre o editor com a regra proposta (favorecido, valor e categoria)', async () => {
+  it('na linha aberta de quem pede regra, "Criar regra" abre o diálogo de regra com a regra proposta (favorecido, valor e categoria)', async () => {
     payees = PAYEES;
     await open();
     const opened = toggle('Feira');
 
     click(button(opened, 'Criar regra'));
-    answer();
-    await harness.fixture.whenStable();
     harness.detectChanges();
 
-    const editor = panel().querySelector('.editor')!;
-    expect(editor).not.toBeNull();
-    const values = [...editor.querySelectorAll<HTMLInputElement>('input')].map((i) => i.value);
-    expect(values).toContain('18,50');
+    expect(panel().querySelector('app-rule-editor')).toBeNull();
+    const request = TestBed.inject(RuleDialogStore).request();
+    expect(request).toMatchObject({ transactionId: null, entry: null });
+    expect(request?.form?.amountA).toBe('18,50');
   });
 
   it('sem nome em maiúsculas para padronizar, a faixa do Padronizar nomes não aparece', async () => {
@@ -215,8 +233,8 @@ describe('O que o Cofre aprendeu', () => {
 
   it('com nomes em maiúsculas, mostra a prévia e grava num lote só', async () => {
     proposals = [
-      { payeeId: 7, from: 'PADARIA DO ZE', to: 'Padaria do Ze', fromRegistry: false },
-      { payeeId: 8, from: 'MERCADO BOM PRECO', to: 'Mercado Bom Preco', fromRegistry: false },
+      { payeeId: 7, from: 'PADARIA DO ZE', to: 'Padaria do Ze' },
+      { payeeId: 8, from: 'MERCADO BOM PRECO', to: 'Mercado Bom Preco' },
     ];
     await open();
     const banner = el.querySelector<HTMLElement>('.standardize')!;
@@ -237,30 +255,71 @@ describe('O que o Cofre aprendeu', () => {
     expect(el.querySelector('.standardize')).toBeNull();
   });
 
-  it('a proposta do CNPJ é marcada "(do CNPJ)" e a faixa diz de onde vem o nome', async () => {
+  it('a faixa do Padronizar só fala do nome em maiúsculas do banco', async () => {
     proposals = [
-      { payeeId: 7, from: 'PAG*PADARIA', to: 'Padaria do Zé', fromRegistry: true },
-      { payeeId: 8, from: 'MERCADO BOM PRECO', to: 'Mercado Bom Preco', fromRegistry: false },
+      { payeeId: 7, from: 'PADARIA DO ZE', to: 'Padaria do Ze' },
+      { payeeId: 8, from: 'MERCADO BOM PRECO', to: 'Mercado Bom Preco' },
     ];
     await open();
     const banner = el.querySelector<HTMLElement>('.standardize')!;
-    expect(banner.textContent).toContain('o do CNPJ');
+    expect(banner.textContent).not.toContain('CNPJ');
     click(button(banner, 'Ver como ficaria'));
     const rows = [...el.querySelectorAll('.standardize-list li')].map((li) => li.textContent!.replace(/\s+/g, ' ').trim());
-    expect(rows).toEqual(['PAG*PADARIA→Padaria do Zé (do CNPJ)', 'MERCADO BOM PRECO→Mercado Bom Preco']);
+    expect(rows).toEqual(['PADARIA DO ZE→Padaria do Ze', 'MERCADO BOM PRECO→Mercado Bom Preco']);
   });
 
-  it('a linha "No CNPJ" aparece aberta só com o nome do cadastro e diferente do nome mostrado', async () => {
-    payees = [{ ...PAYEES[0], registryName: 'Nome do Cadastro' }, ...PAYEES.slice(1).map((p) => ({ ...p, registryName: p.name }))];
+  it('a ficha da empresa só aparece com a resposta do CNPJ, com o CNPJ mascarado', async () => {
+    payees = [
+      {
+        ...PAYEES[0],
+        nameSource: 'COMPANY',
+        company: { cnpj: '12345678000190', legalName: 'Aurora Comércio Ltda', tradeName: 'Aurora', activity: 'Restaurantes e similares' },
+      },
+      ...PAYEES.slice(1),
+    ];
     await open();
-    const opened = toggle(PAYEES[0].name);
-    expect(opened.querySelector('.registry-name')?.textContent).toContain('Nome do Cadastro');
-    const other = toggle(PAYEES[1].name);
-    expect(other.querySelector('.registry-name')).toBeNull();
+    const opened = toggle('Aurora');
+    const card = opened.querySelector<HTMLElement>('.company')!;
+    expect(card.textContent).toContain('Aurora Comércio Ltda');
+    expect(card.textContent).toContain('Restaurantes e similares');
+    expect(card.textContent).toContain('CNPJ 12.345.678/0001-90');
+    expect(toggle('Primor').querySelector('.company')).toBeNull();
+  });
+
+  it('diz de onde vem o nome mostrado', async () => {
+    payees = [
+      { ...PAYEES[0], nameSource: 'COMPANY' },
+      { ...PAYEES[1], nameSource: 'REPORTED' },
+      { ...PAYEES[2], nameSource: 'NICKNAME', nickname: 'Meu nome' },
+      ...PAYEES.slice(3),
+    ];
+    await open();
+    expect(toggle('Aurora').querySelector('.name-origin')?.textContent).toBe('Hoje: o nome fantasia do CNPJ. Escreva para dar outro.');
+    expect(toggle('Primor').querySelector('.name-origin')?.textContent).toBe('Hoje: o nome que o banco manda.');
+    expect(toggle('Estrela Centro').querySelector('.name-origin')).toBeNull();
+  });
+
+  it('mostra cada nome e documento com a contagem, o CNPJ com máscara', async () => {
+    payees = [
+      {
+        ...PAYEES[0],
+        identifiers: [
+          { kind: 'DOCUMENT', value: '12345678000190', transactionCount: 5 },
+          { kind: 'NAME', value: 'AURORA', transactionCount: 1 },
+        ],
+      },
+      ...PAYEES.slice(1),
+    ];
+    await open();
+    const rows = [...toggle('Aurora').querySelectorAll('.aliases .alias')].map((r) => r.textContent!.replace(/\s+/g, ' ').trim());
+    expect(rows[0]).toContain('12.345.678/0001-90');
+    expect(rows[0]).toContain('5 transações');
+    expect(rows[1]).toContain('AURORA');
+    expect(rows[1]).toContain('1 transação');
   });
 
   it('se o Padronizar nomes falha, o aviso mostra o erro e mantém a lista', async () => {
-    proposals = [{ payeeId: 7, from: 'PADARIA DO ZE', to: 'Padaria do Ze', fromRegistry: false }];
+    proposals = [{ payeeId: 7, from: 'PADARIA DO ZE', to: 'Padaria do Ze' }];
     await open();
     const banner = el.querySelector<HTMLElement>('.standardize')!;
     click(button(banner, 'Ver como ficaria'));
@@ -461,39 +520,85 @@ describe('O que o Cofre aprendeu', () => {
     expect(panel().querySelector('.alert-error')!.textContent).toContain('Não deu');
   });
 
-  it('com uma regra aberta no editor, ligar, desligar e "+ Nova regra" esperam (não descartam a edição)', async () => {
+  it('clicar numa regra do favorecido abre o diálogo de regra, sem expandir a linha', async () => {
     await open();
     const aurora = toggle('Aurora');
     click(aurora.querySelector<HTMLButtonElement>('app-rule-list .what')!);
+    harness.detectChanges();
 
+    expect(aurora.querySelector('app-rule-editor')).toBeNull();
+    const request = TestBed.inject(RuleDialogStore).request();
+    expect(request).toMatchObject({ transactionId: null, form: null });
+    expect(request?.entry?.rule.id).toBe(2);
+    request?.reload?.();
+    answer();
     const toggles = [...aurora.querySelectorAll<HTMLButtonElement>('app-rule-list .row-actions .link-btn')];
-    expect(toggles.every((b) => b.disabled)).toBe(true);
-    expect(button(aurora, '+ Nova regra para Aurora').disabled).toBe(true);
+    expect(toggles.some((b) => b.disabled)).toBe(false);
   });
 
-  it('diz o motivo da sugestão de juntar', async () => {
-    await open();
-    const primor = toggle('Primor').textContent;
-    expect(primor).toContain('nome cortado pelo banco');
-    expect(primor).not.toContain('mesma empresa');
-    const estrela = toggle('Estrela Centro').textContent;
-    expect(estrela).toContain('Parece o mesmo que Padaria Estrela (mesma empresa pelo CNPJ).');
-    expect(estrela).not.toContain('nome cortado');
-  });
-
-  it('junta a sugestão e separa um nome', async () => {
+  it('diz o motivo da sugestão de juntar e compara os dois', async () => {
     await open();
     const primor = toggle('Primor');
-    click(button(primor, 'Juntar'));
-    const merge = http.expectOne((r) => r.method === 'POST' && r.url === '/api/payees/8/merge');
-    expect(merge.request.body).toEqual({ name: 'PRIMOR LTDA' });
-    merge.flush({ payee: { id: 8 }, batchId: 12 });
+    expect(primor.textContent).toContain('Nome cortado pelo banco');
+    expect(primor.textContent).not.toContain('Mesma empresa');
+    const estrela = toggle('Estrela Centro');
+    expect(estrela.textContent).toContain('Pode ser o mesmo');
+    expect(estrela.textContent).toContain('Mesma empresa pelo CNPJ (outra filial)');
+    const compare = estrela.querySelector('.merge-compare')!.textContent!.replace(/\s+/g, ' ');
+    expect(compare).toContain('Padaria Estrela');
+    expect(compare).toContain('12.345.678/0002-70');
+    expect(compare).toContain('03/08/26 a 09/10/26');
+  });
+
+  it('"São diferentes" chama a dispensa e a sugestão some quando a lista recarrega', async () => {
+    await open();
+    const estrela = toggle('Estrela Centro');
+    click(button(estrela, 'São diferentes'));
+    const req = http.expectOne((r) => r.method === 'POST' && r.url === '/api/payees/merge-suggestions/dismissed');
+    expect(req.request.body).toEqual({ signature: 'MERGE:11' });
+    req.flush(null);
+    payees = PAYEES.map((p) => (p.id === 10 ? { ...p, mergeSuggestions: [] } : p));
     answer();
     await harness.fixture.whenStable();
     harness.detectChanges();
 
+    expect(item('Estrela Centro').classList).toContain('active');
+    expect(el.querySelector('.merges')).toBeNull();
+  });
+
+  it('junta a sugestão com "Juntar os dois"', async () => {
+    await open();
+    const primor = toggle('Primor');
+    click(button(primor, 'Juntar os dois'));
+    const merge = http.expectOne((r) => r.method === 'POST' && r.url === '/api/payees/8/merge');
+    expect(merge.request.body).toEqual({ name: 'PRIMOR LTDA' });
+    merge.flush({ payee: { id: 8 }, batchId: 12 });
+    answer();
+  });
+
+  it('"Não é este favorecido…" abre a confirmação com a contagem e só separa depois do botão', async () => {
+    await open();
     const aurora = toggle('Aurora');
-    click(button(aurora, 'Separar'));
+    click(aurora.querySelector<HTMLButtonElement>('button[aria-label="Mais sobre AURORA"]')!);
+    harness.detectChanges();
+    click(button(el, 'Não é este favorecido…'));
+    harness.detectChanges();
+
+    const confirm = aurora.querySelector<HTMLElement>('.confirm')!;
+    expect(confirm.textContent).toContain('Tirar AURORA deste favorecido?');
+    expect(confirm.textContent).toContain('As 8 de hoje ficam como estão.');
+    http.expectNone((r) => r.url === '/api/payees/7/separate');
+
+    click(button(confirm, 'Cancelar'));
+    harness.detectChanges();
+    expect(aurora.querySelector('.confirm')).toBeNull();
+    http.expectNone((r) => r.url === '/api/payees/7/separate');
+
+    click(aurora.querySelector<HTMLButtonElement>('button[aria-label="Mais sobre AURORA"]')!);
+    harness.detectChanges();
+    click(button(el, 'Não é este favorecido…'));
+    harness.detectChanges();
+    click(button(aurora.querySelector<HTMLElement>('.confirm')!, 'Não é este favorecido'));
     const separate = http.expectOne((r) => r.method === 'POST' && r.url === '/api/payees/7/separate');
     expect(separate.request.body).toEqual({ kind: 'NAME', value: 'AURORA' });
     separate.flush({ payee: { id: 7 }, batchId: 13 });
@@ -521,39 +626,15 @@ describe('O que o Cofre aprendeu', () => {
     req.flush({ batchId: 15 });
   });
 
-  it('edita uma regra do favorecido com a prévia', async () => {
-    await open();
-    const aurora = toggle('Aurora');
-    click(aurora.querySelector<HTMLButtonElement>('app-rule-list .what')!);
-    await new Promise((r) => setTimeout(r, 300));
-    answer();
-    harness.detectChanges();
-    expect(aurora.querySelector('.preview')?.textContent).toContain('a transação que ela pega já está assim');
-
-    const title = aurora.querySelector<HTMLInputElement>('app-rule-editor input[maxlength]')!;
-    title.value = 'Jantar';
-    title.dispatchEvent(new Event('input'));
-    harness.detectChanges();
-    click(aurora.querySelector<HTMLButtonElement>('app-rule-editor .actions .btn')!);
-    const req = http.expectOne((r) => r.method === 'PUT' && r.url === '/api/rules/2');
-    expect(req.request.body.title).toBe('Jantar');
-    expect(req.request.body.payeeId).toBe(7);
-  });
-
-  it('cria uma regra já com o favorecido na condição', async () => {
+  it('"+ Nova regra para …" abre o diálogo de regra já com o favorecido na condição', async () => {
     await open();
     const aurora = toggle('Aurora');
     click(button(aurora, '+ Nova regra para Aurora'));
-    expect(aurora.querySelector('app-rule-list')!.textContent).toContain('Nova regra');
-    const select = aurora.querySelector<HTMLSelectElement>('app-rule-editor .cond select')!;
-    expect(select.value).toBe('payee');
-
-    const title = aurora.querySelector<HTMLInputElement>('app-rule-editor input[maxlength]')!;
-    title.value = 'Aurora';
-    title.dispatchEvent(new Event('input'));
     harness.detectChanges();
-    click(aurora.querySelector<HTMLButtonElement>('app-rule-editor .actions .btn')!);
-    const req = http.expectOne((r) => r.method === 'POST' && r.url === '/api/rules');
-    expect(req.request.body.payeeId).toBe(7);
+
+    expect(aurora.querySelector('app-rule-editor')).toBeNull();
+    const request = TestBed.inject(RuleDialogStore).request();
+    expect(request).toMatchObject({ transactionId: null, entry: null });
+    expect(request?.form).toMatchObject({ payeeOp: 'payee', payeeId: 7 });
   });
 });

@@ -11,9 +11,10 @@ import org.springframework.transaction.annotation.Transactional;
 import dev.financas.classification.application.Reclassifier;
 import dev.financas.classification.application.company.CompanyNames;
 import dev.financas.classification.domain.classifier.Classifier;
-import dev.financas.classification.domain.payee.DisplayNames;
 import dev.financas.classification.domain.payee.Payee;
 import dev.financas.classification.domain.payee.PayeeIdentifier;
+import dev.financas.classification.domain.payee.PayeeNameSource;
+import dev.financas.classification.domain.payee.PayeeNames;
 import dev.financas.history.application.ChangeRecorder;
 import dev.financas.history.application.Recorded;
 import dev.financas.history.domain.ChangeCause;
@@ -44,12 +45,12 @@ public class StandardizePayeeNamesUseCase {
 	public StandardizePayeeNamesUseCase(PayeeRepository payees, TransactionRepository transactions,
 			Reclassifier reclassifier, EditPayeesUseCase editPayees, ChangeRecorder recorder,
 			CompanyNames companyNames) {
+		this.companyNames = companyNames;
 		this.payees = payees;
 		this.transactions = transactions;
 		this.reclassifier = reclassifier;
 		this.editPayees = editPayees;
 		this.recorder = recorder;
-		this.companyNames = companyNames;
 	}
 
 	/**
@@ -57,15 +58,14 @@ public class StandardizePayeeNamesUseCase {
 	 *
 	 * @param from o nome como o banco manda
 	 * @param to   o apelido que será gravado
-	 * @param fromRegistry {@code to} é o nome do CNPJ no cadastro de empresas (ADR-0041), não o nome do banco reescrito
 	 */
-	public record Proposal(long payeeId, String from, String to, boolean fromRegistry) {
+	public record Proposal(long payeeId, String from, String to) {
 	}
 
 	/** O que o lote gravaria agora; vazio se não há o que padronizar. */
 	@Transactional(readOnly = true)
 	public List<Proposal> preview() {
-		return candidates().stream().map(c -> new Proposal(c.payee().id(), c.from(), c.to(), c.fromRegistry())).toList();
+		return candidates().stream().map(c -> new Proposal(c.payee().id(), c.from(), c.to())).toList();
 	}
 
 	/** Grava os apelidos num lote só; sem proposta, não abre lote ({@code batchId} nulo). */
@@ -85,29 +85,27 @@ public class StandardizePayeeNamesUseCase {
 		});
 	}
 
-	private record Candidate(Payee payee, String from, String to, boolean fromRegistry) {
+	private record Candidate(Payee payee, String from, String to) {
 	}
 
 	private List<Candidate> candidates() {
 		Classifier classifier = reclassifier.classifier();
 		List<Transaction> all = transactions.findAll();
-		CompanyNames.Names names = companyNames.load();
 		List<Candidate> result = new ArrayList<>();
 		for (Payee payee : payees.findAll()) {
 			if (payee.nickname() != null) {
 				continue;
 			}
-			String from = reportedNameOf(payee, classifier, all);
-			// o nome do CNPJ, se difere do nome mostrado e cabe; senão a regra de hoje (ADR-0041, item 3)
-			String registry = names.of(payee).orElse(null);
-			String shown = from != null ? DisplayNames.of(from.strip()) : payee.label();
-			if (registry != null && !registry.equals(shown) && registry.length() <= Payee.MAX_NICKNAME_LENGTH) {
-				result.add(new Candidate(payee, from != null ? from : shown, registry, true));
+			// quem já mostra o nome da empresa não ganha apelido por aqui: o apelido o esconderia (ADR-0046)
+			if (PayeeNames.of(payee, null, companyNames.byCnpj())
+				.filter(shown -> shown.source() == PayeeNameSource.COMPANY)
+				.isPresent()) {
 				continue;
 			}
+			String from = reportedNameOf(payee, classifier, all);
 			String to = EditPayeesUseCase.standardized(from);
 			if (to != null) {
-				result.add(new Candidate(payee, from, to, false));
+				result.add(new Candidate(payee, from, to));
 			}
 		}
 		return result;

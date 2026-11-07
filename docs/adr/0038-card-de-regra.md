@@ -1,10 +1,14 @@
 ---
-status: aceito
+status: substituido-em-parte
+substituido-por: [46]
 ---
 
 # ADR-0038: Um card de regra só, na lista ou num diálogo, sobre um formato só de regra
 
 ## Status
+
+**Depois do ADR-0046:** o item 2 (a tabela de contêineres) foi substituído em parte; a lista de regras não abre mais o card embaixo da linha, e a página Regras e O que o Cofre aprendeu abrem o mesmo diálogo, também sem transação.
+
 Aceito (2026-10-27, no preparar da #295). Origem: a ideia #292 (os dois modelos de regra) e o "Em aberto" da
 #295, decidido com o usuário. Complementa o [ADR-0027](0027-navegacao-historia-e-vocabulario.md) (onde a regra
 abre em cada tela) e segue o [ADR-0036](0036-regras-por-especificidade.md) (um modelo só de regra). O contrato

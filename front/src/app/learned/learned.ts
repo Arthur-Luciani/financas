@@ -33,6 +33,18 @@ export function destinationIds(rules: RuleEntry[]): number[] {
   return [...new Set(ids)];
 }
 
+/** O CNPJ completo do favorecido: o da ficha ou, sem ela, o primeiro documento de 14 dígitos que chega com ele. */
+export function ownCnpj(e: PayeeEntry): string | null {
+  return e.company?.cnpj ?? e.identifiers.find((i) => i.kind === 'DOCUMENT' && /^\d{14}$/.test(i.value))?.value ?? null;
+}
+
+/** "03/08/26 a 09/10/26" (ou só uma data, ou vazio sem transações). */
+export function periodText(first: string | null | undefined, last: string | null | undefined): string {
+  const day = (iso: string): string => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(2, 4)}`;
+  if (!first || !last) return '';
+  return first === last ? day(first) : `${day(first)} a ${day(last)}`;
+}
+
 export type LearnedFilter = 'all' | 'withRule' | 'noRule' | 'merge';
 
 export function matchesFilter(e: PayeeEntry, filter: LearnedFilter): boolean {

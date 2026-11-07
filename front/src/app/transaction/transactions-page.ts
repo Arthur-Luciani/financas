@@ -27,6 +27,7 @@ import { NoBankData } from '../shared/ui/no-bank-data';
 import { Money } from '../shared/ui/money';
 import { PageHeader } from '../shared/ui/page-header';
 import { Pagination } from '../shared/ui/pagination';
+import { hasOwnName } from '../ledger/names';
 import { SearchField } from '../shared/ui/search-field';
 import { Skeleton } from '../shared/ui/skeleton';
 import { Tag, TagTone } from '../shared/ui/tag';
@@ -39,7 +40,7 @@ interface Row {
   date: string;
   kind: string;
   name: string;
-  /** o favorecido, quando a transação tem outro nome */
+  /** o favorecido, quando a transação tem nome próprio */
   original: string | null;
   extraordinary: boolean;
   /** algum fato ainda pendente no banco */
@@ -159,8 +160,9 @@ export class TransactionsPage {
         key: String(t.id),
         date: formatDayMonth(t.date),
         kind: channelLabel(channelOf(t)),
-        name: r.name ?? '',
-        original: r.payeeName && r.payeeName !== r.name ? r.payeeName : null,
+        // o nome próprio (título, email ou regra) e, junto, o favorecido; sem nome próprio, só o favorecido (ADR-0046)
+        name: (hasOwnName(r) ? r.name : (r.payeeName ?? r.name)) ?? '',
+        original: hasOwnName(r) && r.payeeName ? r.payeeName : null,
         extraordinary: t.extraordinary,
         provisional: statusPending(t),
         pending: t.pending,

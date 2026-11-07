@@ -109,6 +109,26 @@ no Status (itens 2 e 3); o índice `docs/adr/README.md` acompanha.
 
 ### Handoff
 
+**Feito.** `PayeeNames` e `PayeeNameSource` no domínio (apelido > nome do CNPJ > nome informado > descrição); o
+`Classifier` recebe o mapa CNPJ → nome (`Classifier.of(…, companies)`; o `of` de três argumentos continua, com mapa
+vazio) e a `Resolution` ganha `payeeNameSource` (coluna `payee_name_source`, V19). `Reclassifier.classifier()` carrega
+os nomes pelo `CompanyNames.byCnpj()`. O `ConsultCompanyUseCase` refaz as resoluções gravadas ao guardar uma resposta
+`Found`. `PayeeView` e `PayeeEntry` (API) têm `name` do `PayeeNames` e `nameSource`; o `registryName` do `PayeeEntry`
+fica até a etapa 5. Saíram o `registryName` do item da revisão e do `ReviewItem`, o `fromRegistry` do Padronizar e a
+linha "No CNPJ" do front. `SuggestionsUseCase.shownName` e os exemplos do `CategoryGuesses` usam o `PayeeNames`
+(`Classifier.payeeNameOf`). ADR-0046 aceito; ADR-0030 e ADR-0041 substituídos em parte. Contrato e `schema.d.ts`
+regenerados.
+
+**Decisões.** O nome da transação vindo do nome do CNPJ tem `NameSource.NICKNAME` (o Javadoc diz "o nome do
+favorecido: o apelido ou o nome do CNPJ"), sem valor novo no enum. Na resposta que chega, só as resoluções das
+transações com aquele CNPJ (do favorecido ou da contraparte) são refeitas (`Reclassifier.refreshResolutionsOfCnpj`). O
+`label` da regra na tela e a sugestão de juntar usam `Classifier.shownName`; o texto do histórico (`Labels.rule` sem
+`forScreen`, `describe`) segue com `Payee.label()`.
+
+**Pegadinhas.** `EditPayeesUseCase.standardized` dá apelido automático ao favorecido criado de um nome todo em
+maiúsculas, e o apelido vence o CNPJ: na prática esse favorecido só mostra o nome da empresa depois de limpar o apelido
+(os testes limpam). → #464
+
 ## 2. O CNPJ de quem chega sem cadastro
 
 **Revisar:** não — segue o padrão de evento do ADR-0045.
@@ -154,6 +174,29 @@ consultado uma vez, em segundo plano, mesmo sem favorecido cadastrado.
 - `node tools/verificar.mjs` verde.
 
 ### Handoff
+
+**Feito.** `CounterpartyDocumentReported` no `ledger` (CNPJ de 14 dígitos, sem máscara): a `Transaction` o levanta em
+`pending` e em `raising` (revisão, junção…) para cada CNPJ de contraparte de fato que ela ainda não tinha, sem repetir
+ao regravar o mesmo fato. `ConsultCompanyOnDocumentReported` escuta na fila `eventos-cnpj`. O `ConsultCompanyUseCase`
+deixou de exigir favorecido com o identificador (saiu `existsWithIdentifier` do `PayeeRepository` e das duas
+implementações, que ficou sem uso). A tarefa única `cnpj-contrapartes` (`publishCounterpartiesOnce`, chamada pelo
+`CompanyBootstrap`) publica o evento de cada CNPJ do livro sem resposta. `EventBackgroundPublications` traduz o evento.
+`dominio.md` e `operacao.md` atualizados.
+
+**Decisões.** O documento é normalizado (só dígitos) no domínio e na tarefa, porque a fonte pode mandar pontuado. O
+evento da tarefa leva a primeira transação que trouxe o CNPJ.
+
+**Revisão (`/code-review`).** Corrigido aqui: a regra do CNPJ completo mora só em `ReportedCounterparty.completeCnpj`
+(domínio, tarefa única e guarda do caso de uso); fato `REMOVED` não levanta evento; o evento já levantado e ainda não
+publicado não é repetido. Aceito: um evento por transação com CNPJ mesmo com resposta guardada (a consulta só lê
+`entries.exists`; o volume é de um sync) → descartada (custo baixo, e filtrar no domínio pediria o `ledger` conhecer
+`company`, que é "Parar se"); a tarefa única em uma transação só → descartada (roda uma vez e tenta de novo na subida
+seguinte).
+
+**Pegadinhas.** Agora toda transação com CNPJ gera dois eventos se o favorecido também nasce dela
+(`CounterpartyDocumentReported` e `PayeeDocumentAdded`): a fila é de uma thread e o caso de uso dedupa pela resposta
+guardada, mas os testes que contavam eventos por CNPJ passaram a filtrar pelo tipo. A tarefa publica também CNPJ que só
+aparece em fato `PENDING`.
 
 ## 3. Telas de processo sem repetição
 
@@ -220,6 +263,26 @@ jornadas `tools/e2e/revisar.e2e.mjs` e `transacoes.e2e.mjs` que leem os textos o
 
 ### Handoff
 
+**Feito.** A Revisão e Transações mostram o favorecido uma vez e o nome próprio da transação quando existe. O back
+passou a dizer a origem do nome: `nameSource` no `ReviewItem`, no `ReviewedItem` e na linha da busca
+(`/api/transactions/search`); "nome próprio" é `MANUAL` ou `RULE`, em `front/src/app/ledger/names.ts`. Na pendente, o
+campo de nome fica vazio (placeholder "Nome desta transação") sem nome próprio, a linha de cima perde o texto do
+banco e a linha "Favorecido" aparece sempre que há favorecido; na revisada, o nome próprio e o favorecido mesmo com
+texto igual. A pergunta de juntar usa o nome mostrado (`firstName`/`secondName` no `JoinSuggestionView`). Os textos
+dizem "deste favorecido" (`guess.ts` e `SuggestionsUseCase`). Transações: nome próprio + favorecido, ou só o
+favorecido. Contrato e `schema.d.ts` regenerados.
+
+**Decisões.** Pendente sem contraparte (sem `payeeName`) mantém o nome no campo: é a única identificação dela (o
+contrato diz "fica vazio" para o caso com favorecido, que é o que vale). Os textos do `RuleHint` em
+`ListPayeesUseCase` já são só o motivo (`SuggestionsUseCase.reason`), sem nome nenhum, e o painel é do próprio
+favorecido: não há o que repetir. Mês, A fazer e Recorrentes conferidos: mostram um nome só.
+
+**Pendências.** O texto do `RuleHint` → descartada (já não traz nome; a etapa 5 reorganiza o aviso no painel). Pendente
+sem contraparte com o nome no campo → descartada (sem favorecido não há outra identificação). Resultados:
+`mvn install` (1383 testes), `npm test` (540), lint, format, `verificar.mjs` e `rodar.mjs` (36 jornadas) verdes.
+
+**Pegadinhas.** O jar de `mvn install -Dskip.npm` não leva o front: as jornadas pedem o build completo.
+
 ## 4. O diálogo de regra em todo lugar
 
 **Revisar:** não
@@ -270,6 +333,34 @@ contêineres); o índice acompanha.
 - GIF da página Regras e do painel do favorecido abrindo o diálogo no PR (`comprovar-pr`).
 
 ### Handoff
+
+**Feito.** O `RuleDialogStore` ganhou `openRule({ entry, form, reload })`: o diálogo abre sem transação
+(`transactionId` nulo), com o `app-rule-editor` em `mode="standalone"` (grava por `/api/rules`, com Excluir e a prévia
+do próprio card). Título "Criar regra" (regra nova) ou "Regra de <favorecido>" / "Regra" (existente); sem a linha "Do
+banco" nem o rodapé do diálogo, porque o card autônomo tem os botões dele. Ao gravar, o diálogo oferece o desfazer,
+fecha, atualiza o resumo e chama o `reload` de quem abriu (também depois do desfazer). A `RuleList` perdeu o editor
+embaixo da linha, o `draft` e o `editing`: clicar na frase emite `edit`, e a página Regras e O que o Cofre aprendeu
+(regras gerais e do favorecido, "+ Nova regra", "+ Nova regra para …" e "Criar regra" do aviso) abrem o diálogo; ligar,
+desligar e mover continuam na linha. ADR-0038 passa a `substituido-em-parte` por ADR-0046.
+
+**Decisões.** O card autônomo mantém os botões dele dentro do diálogo (em vez de repetir Salvar/Cancelar no rodapé) para
+não duplicar a lógica de gravar e de excluir. O diálogo carrega os favorecidos por conta própria, então a lista deixou
+de receber `payees`.
+
+**Pegadinhas.** O `RuleDialogRequest` ganhou `entry`, `form` e `reload`; specs que comparavam o pedido inteiro com
+`toEqual` passaram a `toMatchObject`. As specs de edição na linha (prévia das já classificadas, desde quando, sem uso
+com "contém", excluir) foram portadas para o `rule-dialog.spec.ts`, no modo sem transação; a de "prévia na edição" do
+O que o Cofre aprendeu virou a de abrir o diálogo (a prévia é do card, coberta no diálogo).
+
+**Revisão (`/code-review`).** Corrigido aqui: o diálogo sem transação não mexe em `store.saved` (a gaveta e a revisão
+ouvem); Ctrl+Enter no modo sem transação salva pelo card (`requestSave`), também com o foco solto; testes de Esc, foco, Ctrl+Enter, desfazer e recarga; comentário solto removido. Aceito → descartada: o `reload`
+guarda a página que abriu e pode rodar depois dela fechada (só recarrega uma lista; mesmo padrão do desfazer de hoje);
+`payees` buscado a cada abertura (uma chamada barata); rodapé em dois `@if` (a projeção de conteúdo não aceita um
+bloco com dois filhos); ligar/mover com o diálogo aberto (o diálogo é modal); `RuleDialogRequest` como união
+discriminada (refatoração maior, sem defeito hoje).
+
+**Pendências.** Nenhuma. O GIF/prints do `comprovar-pr` ficam no PR. Resultados: `npm test` (541), lint, format,
+`verificar.mjs` e `rodar.mjs` (36 jornadas) verdes; o back não mudou. (`npm test`: 547 depois de portar as specs.)
 
 ## 5. O painel do favorecido: a ficha da empresa
 
@@ -349,3 +440,37 @@ sugestão de juntar e separa um identificador com a confirmação.
   favorecido") no PR (`comprovar-pr`), para o usuário comparar com o canvas no PR final.
 
 ### Handoff
+
+**Feito.** O painel do favorecido virou a ficha (quadro B): a ficha **EMPRESA** (razão social, ramo e CNPJ com máscara, só com
+resposta guardada), **NOME NO COFRE** com a origem ("Hoje: o nome fantasia do CNPJ…" / "o nome que o banco manda"),
+**COMO CHEGA DO BANCO** com a contagem por identificador e o menu ⋯ "Não é este favorecido…" (confirmação no lugar, com a
+contagem; só chama o `separate` depois do botão), o aviso de regra logo acima de **REGRAS** e **PODE SER O MESMO** com a
+comparação "Este | O outro" e os botões "Juntar os dois" e "São diferentes". Back: migração V20 (`cnae_description` em
+`company`, tabela `payee_merge_dismissed`); `Company.cnaeDescription` (a BrasilAPI `cnae_fiscal_descricao`; o `activity()`
+escreve com `DisplayNames`); a tarefa única `cnpj-ramo`, que publica `CounterpartyDocumentReported` sem transação, e o
+`ConsultCompanyUseCase.completeActivity`, que consulta de novo e só completa o ramo; `Kind.MERGE` e
+`POST /api/payees/merge-suggestions/dismissed`; no `ListPayeesUseCase.Entry` saem o `registryName` e entram `company`,
+`identifiers` com `transactionCount`, `firstDate` e a `MergeSuggestion` detalhada (assinatura `MERGE:<a>|<b>` simétrica,
+sem as dispensadas). Front: `formatCnpj`, `ownCnpj`/`periodText`, o painel e a jornada `favorecido.e2e.mjs`.
+
+**Decisões.** A reconsulta do ramo é só da tarefa (o evento sem transação), nunca do fluxo normal: uma resposta que a
+BrasilAPI sempre devolve sem ramo não vira consulta a cada transação. O upsert só preenche o `cnae_description` ausente;
+nome, CNAE e data da consulta ficam como estavam. A ficha de quem chega sem cadastro usa o CNPJ da contraparte. O menu ⋯
+é o `app-popover` existente.
+
+**Pegadinhas.** `firstDate` entrou no `PayeeEntry` (o contrato não listava) porque a comparação "Período" do quadro B mostra
+os dois lados; é derivada dos dados já carregados. O front mandava o objeto inteiro do identificador ao `separate`
+(agora só `kind` e `value`). `HealthFlowTest` conta tabelas e migrações: sobe com cada migração nova. O `mvn install -o`
+não monta o jar (o plugin de jar não está no cache offline): `mvn package -DskipTests` com rede.
+
+**Revisão (`/code-review`).** Corrigido aqui: reconsulta em toda transação de CNPJ sem ramo (agora só a tarefa); o
+upsert reescrevia nome e data (agora só o ramo); `menuFor`/`separating` guardavam o objeto e perdiam o estado ao recarregar
+(agora a chave `kind:valor`); a dispensa aceitava qualquer texto (agora só `MERGE:` e até 300 caracteres). Descartada:
+assinatura com `|` sem escape (a chave do nome só tem letras e dígitos); a dispensa de nome sem cadastro se perde ao
+cadastrar (a identidade muda e a sugestão é outra); `getFirst()` dos fatos (mesmo padrão do resto da classe, transação
+sem fato não chega à lista); falha do `load()` depois de "São diferentes" (o `load()` não trata erro em nenhuma ação desta tela).
+
+**Pendências.** O orçamento do bundle inicial acusa 582 kB para 550 kB de aviso no `mvn install` → descartada (é aviso, o
+código novo está na página lazy do painel; não medi se já vinha acima na entrega). Os prints do `comprovar-pr` → resolvida (comentário do
+PR da etapa). Resultados: `mvn install` (1387 testes do back), `npm test` (552), lint, format, `verificar.mjs` e `rodar.mjs`
+(39 jornadas) verdes.

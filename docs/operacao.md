@@ -274,7 +274,7 @@ O Cofre consulta o CNPJ dos favorecidos na BrasilAPI (`brasilapi.com.br/api/cnpj
 (ADR-0041). **Só o CNPJ sai da máquina**: nunca valor, data nem o nome da pessoa. Por evento (ADR-0045): o favorecido que ganha um CNPJ (a sincronização que cria
 favorecido, juntar e editar contam) publica o evento, e o CNPJ é consultado depois do commit, um de cada vez, com 2 s entre as consultas.
 O que falhou por rede, limite ou erro do servidor fica como publicação esperando (1 min, 5 min, 30 min, 2 h e depois a cada 12 h, até a BrasilAPI voltar).
-Na primeira subida depois da atualização, os CNPJs que estavam sem resposta são consultados pela tarefa única `cnpj-pendentes`.
+Na primeira subida depois da atualização, os CNPJs que estavam sem resposta são consultados pela tarefa única `cnpj-pendentes`, os CNPJs de contrapartes do livro, pela `cnpj-contrapartes`, e as empresas achadas sem a descrição do ramo (a ficha do favorecido), pela `cnpj-ramo`; daí em diante o CNPJ de toda transação que chega é consultado uma vez, mesmo sem favorecido cadastrado.
 Propriedades (`cofre.cnpj.*`): `enabled` (desliga o trabalhador), `base-url`, `pause`.
 A demonstração não vai à rede: responde um cadastro fictício.
 

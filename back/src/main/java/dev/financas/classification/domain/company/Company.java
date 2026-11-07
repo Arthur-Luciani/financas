@@ -3,6 +3,8 @@ package dev.financas.classification.domain.company;
 import java.util.Objects;
 import java.util.regex.Pattern;
 
+import org.jspecify.annotations.Nullable;
+
 import dev.financas.classification.domain.payee.DisplayNames;
 
 /**
@@ -13,8 +15,9 @@ import dev.financas.classification.domain.payee.DisplayNames;
  * @param tradeName o nome fantasia, ou nulo
  * @param legalName a razão social
  * @param cnae      o CNAE principal, 7 dígitos, ou nulo
+ * @param cnaeDescription a descrição do CNAE principal (o ramo), ou nula; em branco conta como sem
  */
-public record Company(String cnpj, String tradeName, String legalName, String cnae) {
+public record Company(String cnpj, String tradeName, String legalName, String cnae, @Nullable String cnaeDescription) {
 
 	private static final Pattern CNPJ = Pattern.compile("\\d{14}");
 
@@ -22,6 +25,11 @@ public record Company(String cnpj, String tradeName, String legalName, String cn
 
 	/** Os dígitos da classe do CNAE (subclasse sem os dois últimos). */
 	private static final int CLASS_LENGTH = 5;
+
+	/** Uma resposta sem a descrição do ramo (a guardada antes da ficha, ADR-0046). */
+	public Company(String cnpj, String tradeName, String legalName, String cnae) {
+		this(cnpj, tradeName, legalName, cnae, null);
+	}
 
 	public Company {
 		Objects.requireNonNull(cnpj, "cnpj must not be null");
@@ -34,6 +42,9 @@ public record Company(String cnpj, String tradeName, String legalName, String cn
 		if (tradeName != null && tradeName.isBlank()) {
 			tradeName = null;
 		}
+		if (cnaeDescription != null && cnaeDescription.isBlank()) {
+			cnaeDescription = null;
+		}
 		if (cnae != null && !CNAE.matcher(cnae).matches()) {
 			throw new IllegalArgumentException("CNAE precisa de 7 dígitos");
 		}
@@ -42,6 +53,11 @@ public record Company(String cnpj, String tradeName, String legalName, String cn
 	/** O nome para mostrar: a fantasia, senão a razão social, escrito pelo {@link DisplayNames}. */
 	public String displayName() {
 		return DisplayNames.of((tradeName != null ? tradeName : legalName).strip());
+	}
+
+	/** O ramo para mostrar, escrito pelo {@link DisplayNames}; nulo sem descrição. */
+	public @Nullable String activity() {
+		return cnaeDescription == null ? null : DisplayNames.of(cnaeDescription.strip());
 	}
 
 	/** A classe do CNAE principal (5 primeiros dígitos); vazia sem CNAE. */

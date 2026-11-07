@@ -41,7 +41,7 @@ class RuleFlowTest extends ClassificationFlowTest {
 		long ruleId = resolution(next.get("id").asLong()).get("accountRuleId").asLong();
 		JsonNode rule = rule(ruleId);
 		// sem apelido, o favorecido aparece pelo nome normalizado
-		assertThat(rule.get("label").asString()).isEqualTo("BELTRANO AUGUSTO · saída · R$ 55,00 → Futebol · Esporte");
+		assertThat(rule.get("label").asString()).isEqualTo("Beltrano Augusto · saída · R$ 55,00 → Futebol · Esporte");
 		assertThat(rule.get("followCount").asInt()).isEqualTo(3);
 		assertThat(rule.get("lastMonth").asString()).isEqualTo("2026-09");
 	}

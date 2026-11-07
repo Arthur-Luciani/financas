@@ -74,7 +74,7 @@ class JdbcTransactionRepositoryTest {
 		assertThat(saved.id()).isNotNull();
 		assertThat(saved.entries()).allSatisfy(entry -> assertThat(entry.id()).isNotNull());
 		assertThat(transactions.findById(saved.id())).contains(saved);
-		assertThat(saved).usingRecursiveComparison().ignoringFields("id", "entries.id").isEqualTo(pending);
+		assertThat(saved).usingRecursiveComparison().ignoringFields("id", "entries.id", "events").isEqualTo(pending);
 		assertThat(saved.facts().getFirst().account()).isEqualTo(checking.ref());
 	}
 
