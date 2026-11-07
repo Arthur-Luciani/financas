@@ -288,6 +288,31 @@ export function verificarTokensDoFront(raiz) {
   return achados;
 }
 
+/**
+ * O catálogo (`/componentes`, `shared/ui/components-page.html`) mostra todo componente de `shared/ui/` (#475,
+ * ADR-0047): é o mapa que quem escreve uma tela consulta antes de criar a sua, então não pode ficar para trás.
+ */
+export function verificarCatalogoDoFront(raiz) {
+  const pasta = join(raiz, 'front/src/app/shared/ui');
+  const pagina = join(pasta, 'components-page.html');
+  if (!existsSync(pasta)) return [];
+  const catalogo = existsSync(pagina) ? lerTexto(pagina) : '';
+  const achados = [];
+  for (const nome of readdirSync(pasta).sort()) {
+    if (!nome.endsWith('.ts') || nome.endsWith('.spec.ts') || nome === 'components-page.ts') continue;
+    const caminho = join(pasta, nome);
+    lerTexto(caminho).split('\n').forEach((linha, i) => {
+      const m = /^\s*selector:\s*['"`]([^'"`]+)['"`]/.exec(linha);
+      const elementos = m ? m[1].split(',').map((x) => x.trim()).filter((x) => /^app-[a-z0-9-]+$/.test(x)) : [];
+      if (elementos.length && !elementos.some((e) => new RegExp(`<${e}[\\s/>]`).test(catalogo))) {
+        achados.push(achado('front/catalogo', posix(relative(raiz, caminho)), i + 1,
+          `<${elementos[0]}> não aparece no catálogo: acrescente uma seção em shared/ui/components-page.html (/componentes), que é onde quem escreve uma tela procura o que já existe (ADR-0047)`));
+      }
+    });
+  }
+  return achados;
+}
+
 /** Os workflows usam o JDK e o Node do back/pom.xml (`java.version` e `nodeVersion`), a fonte das versões (#216). */
 export function verificarVersoesDosWorkflows(raiz) {
   const pom = join(raiz, 'back', 'pom.xml');
@@ -617,6 +642,7 @@ export function verificarRepositorio(raiz) {
     ...verificarLinks(raiz),
     ...verificarHeuristicas(raiz),
     ...verificarTokensDoFront(raiz),
+    ...verificarCatalogoDoFront(raiz),
     ...verificarVersoesDosWorkflows(raiz),
     ...verificarContratos(raiz),
   ];

@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, test } from 'node:test';
 import {
   ancora, issuesDoCorpo, lerCabecalho, lerContratos, lerGhPrCreate, verificarAdrs, verificarConflitos, verificarContratos, verificarHeuristicas,
-  verificarLinks, verificarMermaid, verificarMigracoes, verificarPr, verificarRaizDocs, verificarRepositorio, verificarTokensDoFront, verificarVersoesDosWorkflows,
+  verificarLinks, verificarMermaid, verificarMigracoes, verificarPr, verificarRaizDocs, verificarRepositorio, verificarCatalogoDoFront, verificarTokensDoFront, verificarVersoesDosWorkflows,
 } from './verificar.mjs';
 
 const pastas = [];
@@ -81,6 +81,39 @@ describe('tokens do front (#397)', () => {
       'front/src/app/a/tela.spec.ts': "el.style.fontSize = 'font-size: 13px';",
       'front/src/styles/tokens.css': ':root { --text-sm: 13px; --radius: 3px; }',
     })), []);
+  });
+});
+
+describe('catálogo do front (#475)', () => {
+  const UI = 'front/src/app/shared/ui';
+  const componente = (seletor) => `@Component({\n  selector: '${seletor}',\n  template: '',\n})\nexport class X {}\n`;
+
+  test('componente de shared/ui/ fora do catálogo é apontado', () => {
+    const achados = verificarCatalogoDoFront(repo({
+      [`${UI}/chips.ts`]: componente('app-chips'),
+      [`${UI}/picker.ts`]: componente('app-picker'),
+      [`${UI}/lista.ts`]: "@Component({\n  selector: `app-lista, [appLista]`,\n})\nexport class Lista {}\n",
+      [`${UI}/components-page.ts`]: componente('app-components-page'),
+      [`${UI}/components-page.html`]: '<section><app-chips [options]="x" /></section>\n',
+    }));
+    assert.deepEqual(achados.map((a) => `${a.regra} ${a.arquivo}:${a.linha}`), [
+      'front/catalogo front/src/app/shared/ui/lista.ts:2', 'front/catalogo front/src/app/shared/ui/picker.ts:2',
+    ]);
+    assert.match(achados[1].mensagem, /app-picker.*components-page\.html/);
+  });
+
+  test('o que está no catálogo, os testes, a própria página e o que não é componente passam', () => {
+    assert.deepEqual(verificarCatalogoDoFront(repo({
+      [`${UI}/tag.ts`]: componente('app-tag'),
+      [`${UI}/tag.spec.ts`]: componente('app-de-teste'),
+      [`${UI}/tip.ts`]: 'export function tipWidth(v: number) { return v; }\n',
+      [`${UI}/components-page.ts`]: componente('app-components-page'),
+      [`${UI}/components-page.html`]: '<app-tag tone="ok">a</app-tag>\n',
+    })), []);
+  });
+
+  test('sem o front, nada a conferir', () => {
+    assert.deepEqual(verificarCatalogoDoFront(repo({ 'docs/README.md': '' })), []);
   });
 });
 

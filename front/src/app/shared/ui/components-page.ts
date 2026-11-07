@@ -1,4 +1,5 @@
-import { Component, signal } from '@angular/core';
+import { Component, Injectable, inject, signal } from '@angular/core';
+import { Observable, of } from 'rxjs';
 
 import { ChipOption, Chips } from './chips';
 import { Column, ColumnHead } from './column-head';
@@ -16,6 +17,39 @@ import { Dialog } from './dialog';
 import { Popover } from './popover';
 import { SidePanel } from './side-panel';
 import { Skeleton } from './skeleton';
+import { CategoryPicker } from './category-picker';
+import { AccountStore } from '../../ledger/account-store';
+import { AccountChange } from '../../api/ledger-api';
+import { Account, NewAccount } from '../../api/types';
+
+/**
+ * No catálogo, o seletor mostra as categorias do livro, mas a que se cria fica só na página (id negativo): experimentar
+ * não grava nada no livro.
+ */
+@Injectable()
+class CatalogAccounts extends AccountStore {
+  private nextId = -1;
+
+  override create(account: NewAccount): Observable<AccountChange> {
+    const created: Account = {
+      id: this.nextId--,
+      name: account.name,
+      klass: account.klass ?? this.get(account.parentId)?.klass ?? 'EXPENSE',
+      type: account.type,
+      category: true,
+      parentId: account.parentId ?? null,
+      position: this.all().length,
+      archived: false,
+      system: null,
+      openedOn: null,
+      closedOn: null,
+      institution: null,
+      identification: null,
+    };
+    this.all.update((list) => [...list, created]);
+    return of({ account: created, batchId: null });
+  }
+}
 
 /**
  * Catalogo dos componentes e tokens do Cofre (/componentes, fora do menu). Serve de
@@ -40,7 +74,9 @@ import { Skeleton } from './skeleton';
     SidePanel,
     Dialog,
     Popover,
+    CategoryPicker,
   ],
+  providers: [{ provide: AccountStore, useClass: CatalogAccounts }],
   templateUrl: './components-page.html',
   styleUrl: './components-page.css',
 })
@@ -94,6 +130,9 @@ export class ComponentsPage {
   protected readonly panelOpen = signal(false);
   protected readonly dialogOpen = signal(false);
   protected readonly popOpen = signal(false);
+  /** a categoria escolhida no seletor de exemplo (as categorias são as do livro) */
+  protected readonly category = signal<number | null>(null);
+
   protected readonly chip = signal('all');
 
   protected readonly softOptions: SegmentOption[] = [
@@ -112,4 +151,8 @@ export class ComponentsPage {
   protected readonly query = signal('');
   protected readonly toggleOn = signal(true);
   protected readonly extraOn = signal(false);
+
+  constructor() {
+    inject(AccountStore).ensureLoaded();
+  }
 }
