@@ -1,7 +1,7 @@
 // Testes do hook que roda o ESLint no arquivo do front recém-editado (#475): node --test tools/
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,17 +14,23 @@ const script = join(RAIZ, 'tools/lint-ao-editar.mjs');
 const rodar = (entrada) => spawnSync(process.execPath, [script], { input: JSON.stringify(entrada), encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: RAIZ } });
 
 describe('qual arquivo lintar', () => {
-  test('.ts e .html de front/src, absoluto ou relativo à raiz', () => {
-    assert.equal(arquivoDoFront({ tool_input: { file_path: '/repo/front/src/app/a/tela.ts' } }, '/repo'), 'src/app/a/tela.ts');
-    assert.equal(arquivoDoFront({ tool_input: { file_path: 'front/src/app/a/tela.html' } }, '/repo'), 'src/app/a/tela.html');
+  // os fronts que existem: o do repositório e o de um worktree
+  const fronts = new Set(['/repo/front', '/repo/.claude/worktrees/w/front']);
+  const existe = (c) => fronts.has(dirname(c)) && c.endsWith('eslint.config.js');
+  const alvo = (file_path) => arquivoDoFront({ tool_input: { file_path } }, '/repo', existe);
+
+  test('.ts e .html de front/src, absoluto ou relativo à raiz, também num worktree', () => {
+    assert.deepEqual(alvo('/repo/front/src/app/a/tela.ts'), { front: '/repo/front', arquivo: 'src/app/a/tela.ts' });
+    assert.deepEqual(alvo('front/src/app/a/tela.html'), { front: '/repo/front', arquivo: 'src/app/a/tela.html' });
+    assert.deepEqual(alvo('/repo/.claude/worktrees/w/front/src/app/x.ts'), { front: '/repo/.claude/worktrees/w/front', arquivo: 'src/app/x.ts' });
   });
 
-  test('fora de front/src, outra extensão ou sem caminho, nada', () => {
-    for (const file_path of ['/repo/back/src/A.java', '/repo/front/src/styles/base.css', '/repo/tools/x.ts', '/repo/front/eslint.config.js', '/outro/front/src/a.ts']) {
-      assert.equal(arquivoDoFront({ tool_input: { file_path } }, '/repo'), null, file_path);
+  test('fora de front/src, outra extensão, front sem ESLint ou sem caminho, nada', () => {
+    for (const file_path of ['/repo/back/src/A.java', '/repo/front/src/styles/base.css', '/repo/tools/x.ts', '/repo/front/e2e/x.ts', '/outro/front/src/a.ts']) {
+      assert.equal(alvo(file_path), null, file_path);
     }
-    assert.equal(arquivoDoFront({}, '/repo'), null);
-    assert.equal(arquivoDoFront({ tool_input: {} }, '/repo'), null);
+    assert.equal(arquivoDoFront({}, '/repo', existe), null);
+    assert.equal(arquivoDoFront({ tool_input: {} }, '/repo', existe), null);
   });
 });
 
@@ -47,22 +53,33 @@ describe('o hook', () => {
     assert.equal(r.status, 0);
   });
 
-  const semEslint = !existsSync(join(RAIZ, 'front/node_modules/.bin/eslint'));
-  test('violação nova da fronteira volta à sessão com a mensagem do ADR; arquivo limpo passa', { skip: semEslint && 'sem o npm ci em front/' }, () => {
-    const pasta = mkdtempSync(join(RAIZ, 'front/src/app/lint-ao-editar-'));
+  // Um front de mentira fora do repositório (o lint do repositório pode estar rodando ao mesmo tempo), com a
+  // configuração e os pacotes do de verdade.
+  const FRONT = join(RAIZ, 'front');
+  const semEslint = !existsSync(join(FRONT, 'node_modules/eslint/bin/eslint.js'));
+  test('violação nova da fronteira volta à sessão com a mensagem do ADR; limpo e supressão que sobrou passam', { skip: semEslint && 'sem o npm ci em front/' }, () => {
+    const raiz = mkdtempSync(join(tmpdir(), 'lint-ao-editar-'));
     try {
-      const ruim = join(pasta, 'tela.ts');
-      writeFileSync(ruim, "export const fecha = (e: KeyboardEvent) => e.key === 'Escape';\n");
-      const r = rodar({ tool_name: 'Write', tool_input: { file_path: ruim } });
+      const front = join(raiz, 'front');
+      mkdirSync(join(front, 'src/app/tela'), { recursive: true });
+      copyFileSync(join(FRONT, 'eslint.config.js'), join(front, 'eslint.config.js'));
+      symlinkSync(join(FRONT, 'node_modules'), join(front, 'node_modules'), 'junction');
+      writeFileSync(join(front, 'eslint-suppressions.json'), JSON.stringify({ 'src/app/tela/congelado.ts': { 'no-restricted-syntax': { count: 2 } } }));
+      const editar = (nome, codigo) => {
+        writeFileSync(join(front, 'src/app/tela', nome), codigo);
+        return rodar({ tool_name: 'Edit', tool_input: { file_path: join(front, 'src/app/tela', nome) } });
+      };
+
+      const r = editar('nova.ts', "export const fecha = (e: KeyboardEvent) => e.key === 'Escape';\n");
       assert.equal(r.status, 2);
       assert.match(r.stderr, /Tecla tratada fora de shared\//);
       assert.match(r.stderr, /0047-fronteiras-do-front/);
 
-      const bom = join(pasta, 'limpo.ts');
-      writeFileSync(bom, 'export const dobro = (n: number) => n * 2;\n');
-      assert.equal(rodar({ tool_name: 'Edit', tool_input: { file_path: bom } }).status, 0);
+      assert.equal(editar('limpo.ts', 'export const dobro = (n: number) => n * 2;\n').status, 0);
+      // de duas violações congeladas, a edição tirou uma: não é erro aqui (o npm run lint pede o --prune-suppressions)
+      assert.equal(editar('congelado.ts', "export const fecha = (e: KeyboardEvent) => e.key === 'Escape';\n").status, 0);
     } finally {
-      rmSync(pasta, { recursive: true, force: true });
+      rmSync(raiz, { recursive: true, force: true });
     }
   });
 });

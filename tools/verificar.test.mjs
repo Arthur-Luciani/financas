@@ -92,11 +92,14 @@ describe('catálogo do front (#475)', () => {
     const achados = verificarCatalogoDoFront(repo({
       [`${UI}/chips.ts`]: componente('app-chips'),
       [`${UI}/picker.ts`]: componente('app-picker'),
+      [`${UI}/lista.ts`]: "@Component({\n  selector: `app-lista, [appLista]`,\n})\nexport class Lista {}\n",
       [`${UI}/components-page.ts`]: componente('app-components-page'),
       [`${UI}/components-page.html`]: '<section><app-chips [options]="x" /></section>\n',
     }));
-    assert.deepEqual(achados.map((a) => `${a.regra} ${a.arquivo}:${a.linha}`), ['front/catalogo front/src/app/shared/ui/picker.ts:2']);
-    assert.match(achados[0].mensagem, /app-picker.*components-page\.html/);
+    assert.deepEqual(achados.map((a) => `${a.regra} ${a.arquivo}:${a.linha}`), [
+      'front/catalogo front/src/app/shared/ui/lista.ts:2', 'front/catalogo front/src/app/shared/ui/picker.ts:2',
+    ]);
+    assert.match(achados[1].mensagem, /app-picker.*components-page\.html/);
   });
 
   test('o que está no catálogo, os testes, a própria página e o que não é componente passam', () => {

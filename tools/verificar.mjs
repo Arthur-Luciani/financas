@@ -302,10 +302,11 @@ export function verificarCatalogoDoFront(raiz) {
     if (!nome.endsWith('.ts') || nome.endsWith('.spec.ts') || nome === 'components-page.ts') continue;
     const caminho = join(pasta, nome);
     lerTexto(caminho).split('\n').forEach((linha, i) => {
-      const m = /^\s*selector:\s*['"](app-[a-z0-9-]+)['"]/.exec(linha);
-      if (m && !new RegExp(`<${m[1]}[\\s/>]`).test(catalogo)) {
+      const m = /^\s*selector:\s*['"`]([^'"`]+)['"`]/.exec(linha);
+      const elementos = m ? m[1].split(',').map((x) => x.trim()).filter((x) => /^app-[a-z0-9-]+$/.test(x)) : [];
+      if (elementos.length && !elementos.some((e) => new RegExp(`<${e}[\\s/>]`).test(catalogo))) {
         achados.push(achado('front/catalogo', posix(relative(raiz, caminho)), i + 1,
-          `<${m[1]}> não aparece no catálogo: acrescente uma seção em shared/ui/components-page.html (/componentes), que é onde quem escreve uma tela procura o que já existe (ADR-0047)`));
+          `<${elementos[0]}> não aparece no catálogo: acrescente uma seção em shared/ui/components-page.html (/componentes), que é onde quem escreve uma tela procura o que já existe (ADR-0047)`));
       }
     });
   }
