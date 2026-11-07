@@ -145,6 +145,13 @@ public final class Classifier {
 		return PayeeNames.of(payeeOf(tx).orElse(null), tx.facts().getFirst().counterparty(), companies);
 	}
 
+	/** O nome mostrado do favorecido sem transação (ADR-0046): apelido, nome do CNPJ ou o nome do cadastro escrito direito. */
+	public String shownName(Payee payee) {
+		return PayeeNames.of(payee, null, companies)
+			.map(PayeeNames.Shown::name)
+			.orElseGet(() -> DisplayNames.of(payee.label()));
+	}
+
 	/** As regras que casam com a transação, em ordem; nenhuma se ela tem mais de um fato. */
 	public List<Rule> matching(Transaction tx) {
 		return theFact(tx).map(fact -> {

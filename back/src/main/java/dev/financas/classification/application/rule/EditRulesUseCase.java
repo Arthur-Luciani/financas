@@ -83,7 +83,7 @@ public class EditRulesUseCase {
 		}
 		return classifier.rules()
 			.stream()
-			.map(rule -> new Entry(rule, Labels.rule(rule, classifier), counts.getOrDefault(rule.id(), 0),
+			.map(rule -> new Entry(rule, Labels.rule(rule, classifier, true), counts.getOrDefault(rule.id(), 0),
 					last.get(rule.id())))
 			.toList();
 	}

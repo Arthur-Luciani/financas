@@ -196,7 +196,7 @@ public class ListPayeesUseCase {
 						.anyMatch(b -> CounterpartyNames.truncationOf(a, b) || CounterpartyNames.truncationOf(b, a)));
 				if (sameCompany || cutName) {
 					suggestions.add(new MergeSuggestion(other.payee() == null ? null : other.payee().id(),
-							other.payee() == null ? other.key() : other.payee().label(),
+							other.payee() == null ? other.key() : classifier.shownName(other.payee()),
 							sameCompany ? MergeSuggestion.Reason.SAME_COMPANY : MergeSuggestion.Reason.TRUNCATED_NAME));
 				}
 			}

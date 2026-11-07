@@ -120,8 +120,10 @@ linha "No CNPJ" do front. `SuggestionsUseCase.shownName` e os exemplos do `Categ
 regenerados.
 
 **Decisões.** O nome da transação vindo do nome do CNPJ tem `NameSource.NICKNAME` (o Javadoc diz "o nome do
-favorecido: o apelido ou o nome do CNPJ"), sem valor novo no enum. Na resposta que chega, a resolução é refeita para
-todas as transações (`refreshResolutions(null)`), porque grava só as que mudam e a base é pessoal.
+favorecido: o apelido ou o nome do CNPJ"), sem valor novo no enum. Na resposta que chega, só as resoluções das
+transações com aquele CNPJ (do favorecido ou da contraparte) são refeitas (`Reclassifier.refreshResolutionsOfCnpj`). O
+`label` da regra na tela e a sugestão de juntar usam `Classifier.shownName`; o texto do histórico (`Labels.rule` sem
+`forScreen`, `describe`) segue com `Payee.label()`.
 
 **Pegadinhas.** `EditPayeesUseCase.standardized` dá apelido automático ao favorecido criado de um nome todo em
 maiúsculas, e o apelido vence o CNPJ: na prática esse favorecido só mostra o nome da empresa depois de limpar o apelido
