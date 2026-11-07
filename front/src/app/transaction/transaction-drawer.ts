@@ -10,7 +10,7 @@ import { LedgerApi } from '../api/ledger-api';
 import { SourcesApi } from '../api/sources-api';
 import { Batch, Entry, OrderResult, RuleSuggestion, SourceRecord } from '../api/types';
 import { causeLabel } from '../history/history';
-import { UndoService } from '../history/undo';
+import { UndoService } from '../shared/undo';
 import { channelLabel, facts, statusPending } from '../ledger/transactions';
 import { OverviewStore } from '../overview/overview-store';
 import { formatBrl, formatDateTime, formatDayMonth, maskAmounts } from '../shared/format';
@@ -27,7 +27,7 @@ import { MAX_TITLE_LENGTH, describeCondition, normalize } from '../shared/rule-t
 import { Draft } from './correction';
 import * as payee from '../shared/payee';
 import { Subject } from '../shared/payee';
-import { SavePlan, saveNotice } from '../shared/learned';
+import { outcomeNotice } from '../shared/learned';
 import { formatPayload } from './source-record';
 import { neighbor, panelKey, positionOf, typingIn } from '../shared/list-panel';
 import { PanelPosition } from '../shared/ui/panel-position';
@@ -499,7 +499,7 @@ export class TransactionDrawer {
     this.saving.set(true);
     this.classification.correct(id, plan.correction).subscribe({
       next: (r) => {
-        const notice = this.notice(s, plan);
+        const notice = outcomeNotice(r.outcome, r.resolution.name, (account) => this.accounts.label(account));
         this.done(notice.text, notice.detail, r.batchId);
       },
       error: (e) => this.fail(e),
@@ -517,13 +517,6 @@ export class TransactionDrawer {
       next: (r) => this.done('Separadas', `${r.transactions.length} transações de novo.`, r.batchId),
       error: (e) => this.fail(e),
     });
-  }
-
-  /** O que o aviso diz depois de salvar: "só desta vez" (ADR-0027, item 1). */
-  private notice(s: Subject, plan: SavePlan): { text: string; detail: string } {
-    const c = plan.correction;
-    const account = c.accountId === undefined || c.accountId === null ? null : this.accounts.label(c.accountId);
-    return saveNotice(plan, payee.payeeName(s), payee.reportedName(s), account, 0);
   }
 
   /** Fecha o painel (ou vai para a transação que esperava) e avisa, com "Desfazer" para o lote da ação (ADR-0016). */

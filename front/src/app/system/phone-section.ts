@@ -3,7 +3,7 @@ import { encode } from 'uqr';
 
 import { apiMessage } from '../api/errors';
 import { SystemApi } from '../api/system-api';
-import { ToastStore } from '../shared/toast';
+import { UndoService } from '../shared/undo';
 import { Skeleton } from '../shared/ui/skeleton';
 
 /** O QR como um caminho SVG: um quadrado de 1×1 por módulo escuro, numa grade do tamanho do código. */
@@ -31,7 +31,8 @@ function qrPath(text: string): { size: number; d: string } {
 })
 export class PhoneSection {
   private readonly api = inject(SystemApi);
-  private readonly toast = inject(ToastStore);
+  /** o aviso, pelo caminho de toda tela (#476) */
+  private readonly notices = inject(UndoService);
 
   protected readonly loaded = signal(false);
   protected readonly url = signal<string | null>(null);
@@ -62,9 +63,9 @@ export class PhoneSection {
     if (!url) return;
     try {
       await navigator.clipboard.writeText(url);
-      this.toast.show('Endereço copiado');
+      this.notices.offer('Endereço copiado', '', null);
     } catch {
-      this.toast.show('Não foi possível copiar', 'Selecione o endereço e copie à mão.');
+      this.notices.offer('Não foi possível copiar', 'Selecione o endereço e copie à mão.', null);
     }
   }
 }

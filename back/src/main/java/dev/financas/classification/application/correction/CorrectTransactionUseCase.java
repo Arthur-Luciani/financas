@@ -12,6 +12,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import dev.financas.classification.application.Labels;
+import dev.financas.classification.application.Outcome;
+import dev.financas.classification.application.Outcomes;
 import dev.financas.classification.application.Reclassifier;
 import dev.financas.classification.application.payee.EditPayeesUseCase;
 import dev.financas.classification.application.rule.EditRulesUseCase;
@@ -80,9 +82,11 @@ public class CorrectTransactionUseCase {
 
 	private final ChangeRecorder recorder;
 
+	private final Outcomes outcomes;
+
 	public CorrectTransactionUseCase(TransactionRepository transactions, AccountRepository accounts,
 			RuleRepository rules, EditPayeesUseCase editPayees, EditRulesUseCase editRules, Reclassifier reclassifier,
-			ChangeRecorder recorder) {
+			ChangeRecorder recorder, Outcomes outcomes) {
 		this.transactions = transactions;
 		this.accounts = accounts;
 		this.rules = rules;
@@ -90,6 +94,7 @@ public class CorrectTransactionUseCase {
 		this.editRules = editRules;
 		this.reclassifier = reclassifier;
 		this.recorder = recorder;
+		this.outcomes = outcomes;
 	}
 
 	public enum Scope {
@@ -133,28 +138,36 @@ public class CorrectTransactionUseCase {
 		}
 	}
 
+	/**
+	 * A transação como ficou e o que a correção gravou (para o aviso).
+	 *
+	 * @param outcome o que foi gravado, com a contagem do lote
+	 */
+	public record Corrected(Transaction transaction, Outcome outcome) {
+	}
+
 	/** A correção da sidebar num lote da causa do escopo: transação, favorecidos ou regras. */
 	@Transactional
-	public Recorded<Transaction> correct(Command command) {
-		return correct(command, switch (command.scope()) {
+	public Recorded<Corrected> correct(Command command) {
+		ChangeCause cause = switch (command.scope()) {
 			case ONLY_THIS -> ChangeCause.TRANSACTION;
 			case PAYEE -> ChangeCause.PAYEES;
 			case RULE -> ChangeCause.RULES;
-		}, false);
+		};
+		Recorded<Outcome> recorded = recorder.recorded(cause, () -> apply(command, false));
+		Outcome outcome = recorded.value().withAlong(outcomes.along(recorded.batchId(), command.transactionId()));
+		return new Recorded<>(new Corrected(transactions.findExisting(command.transactionId()), outcome),
+				recorded.batchId());
 	}
 
 	/**
-	 * A decisão da revisão, num lote de revisão: só esta, sempre para o favorecido ou uma regra criada ali (o
-	 * diálogo de regra); o nome digitado é sempre desta transação (ADR-0033, item 2).
+	 * A decisão da revisão, dentro do lote de revisão de quem chama: só esta, sempre para o favorecido ou uma regra
+	 * criada ali (o diálogo de regra); o nome digitado é sempre desta transação (ADR-0033, item 2). Devolve o que foi
+	 * gravado, sem a contagem do lote: quem abriu o lote a conta quando ele fecha.
 	 */
 	@Transactional
-	public Recorded<Transaction> review(Command command) {
-		return correct(command, ChangeCause.REVIEW, true);
-	}
-
-	private Recorded<Transaction> correct(Command command, ChangeCause cause, boolean review) {
-		Recorded<Transaction> recorded = recorder.recorded(cause, () -> apply(command, review));
-		return new Recorded<>(transactions.findExisting(command.transactionId()), recorded.batchId());
+	public Outcome review(Command command) {
+		return recorder.within(ChangeCause.REVIEW, () -> apply(command, true));
 	}
 
 	/** O que salvar faria (só nos escopos que mexem no cadastro), sem gravar nada. */
@@ -230,7 +243,7 @@ public class CorrectTransactionUseCase {
 
 	// Cada caso é um bloco longo que termina em return; como switch de expressão, todos virariam yield.
 	@SuppressWarnings("RefactorSwitch")
-	private Transaction apply(Command command, boolean review) {
+	private Outcome apply(Command command, boolean review) {
 		Transaction tx = transactions.findExisting(command.transactionId());
 		transactions.requireNotOpeningBalance(tx.id());
 		Classifier classifier = reclassifier.classifier();
@@ -260,7 +273,9 @@ public class CorrectTransactionUseCase {
 					next = next.withNote(command.note());
 				}
 				recorder.describe("Correção: " + name + describeAccount(classifier, command.accountId()));
-				return transactions.save(next);
+				transactions.save(next);
+				return Outcome.onlyThis(previousAccount(tx, command.accountId()), command.accountId(),
+						Boolean.TRUE.equals(command.extraordinary()) && !tx.extraordinary());
 			}
 			case PAYEE -> {
 				boolean outOfRoutine = Boolean.TRUE.equals(command.extraordinary());
@@ -293,7 +308,7 @@ public class CorrectTransactionUseCase {
 				}
 				recorder.describe("Sempre para " + payee.label() + describeAccount(classifier, command.accountId())
 						+ (outOfRoutine ? " · esta fora da rotina" : ""));
-				Transaction result = transactions.save(next);
+				transactions.save(next);
 				for (long id : command.adopt()) {
 					Transaction classified = transactions.findExisting(id);
 					if (id != tx.id() && withPayee.follows(classified) && !classified.isPending()
@@ -301,7 +316,8 @@ public class CorrectTransactionUseCase {
 						transactions.save(follow.apply(classified));
 					}
 				}
-				return result;
+				return Outcome.payee(Outcomes.payeeName(withPayee, tx), command.accountId(),
+						nickname ? payee.nickname() : null);
 			}
 			case RULE -> {
 				Optional<Rule> followed = classifier.followedRule(tx);
@@ -326,7 +342,7 @@ public class CorrectTransactionUseCase {
 						+ Labels.rule(saved, reclassifier.classifier()));
 				Classifier withRule = reclassifier.classifier();
 				UnaryOperator<Transaction> follow = followed(saved.then().title() != null, suspense, withRule);
-				Transaction result = transactions.save(follow.apply(tx));
+				transactions.save(follow.apply(tx));
 				for (long id : command.adopt()) {
 					Transaction classified = transactions.findExisting(id);
 					Optional<Entry> fact = Classifier.theFact(classified);
@@ -336,10 +352,22 @@ public class CorrectTransactionUseCase {
 						transactions.save(follow.apply(classified));
 					}
 				}
-				return result;
+				return Outcomes.rule(saved, withRule, tx);
 			}
 		}
 		throw new IllegalStateException("Escopo desconhecido: " + command.scope());
+	}
+
+	/**
+	 * A categoria desta transação antes de a correção dar {@code accountId}; nula se ela estava pendente, se é
+	 * juntada (sem uma categoria só) ou se a categoria não muda.
+	 */
+	private static Long previousAccount(Transaction tx, Long accountId) {
+		if (accountId == null || tx.isPending() || tx.counters().size() != 1) {
+			return null;
+		}
+		long before = tx.counters().getFirst().account().id();
+		return before == accountId ? null : before;
 	}
 
 	/** A transação passando a seguir o cadastro: devolvida ao app e, se o cadastro dá nome, sem o próprio. */

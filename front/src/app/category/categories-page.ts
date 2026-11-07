@@ -5,7 +5,7 @@ import { AccountStore } from '../ledger/account-store';
 import { AccountChange } from '../api/ledger-api';
 import { apiMessage } from '../api/errors';
 import { Account } from '../api/types';
-import { UndoService } from '../history/undo';
+import { UndoService } from '../shared/undo';
 import { CATEGORY_KEYS, accountTree } from '../ledger/accounts';
 import { Dialog } from '../shared/ui/dialog';
 import { PageHeader } from '../shared/ui/page-header';

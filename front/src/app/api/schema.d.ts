@@ -1020,9 +1020,21 @@ export interface components {
             counterAccountId: number | null;
             extraordinary: boolean | null;
         };
+        "dev.financas.classification.web.correction.OutcomeView": {
+            kind: string;
+            fromAccountId: number | null;
+            accountId: number | null;
+            title: string | null;
+            extraordinary: boolean;
+            payeeName: string | null;
+            rule: components["schemas"]["dev.financas.classification.web.rule.RuleView"] | null;
+            /** Format: int32 */
+            along: number;
+        };
         "dev.financas.classification.web.rule.RuleController.RuleChange": {
             rule: components["schemas"]["dev.financas.classification.web.rule.RuleView"];
             batchId: number | null;
+            outcome: components["schemas"]["dev.financas.classification.web.correction.OutcomeView"];
         };
         "dev.financas.classification.web.rule.RuleView": {
             /** Format: int64 */
@@ -1209,6 +1221,7 @@ export interface components {
             transaction: components["schemas"]["dev.financas.ledger.web.transaction.TransactionView"];
             resolution: components["schemas"]["dev.financas.classification.web.correction.CorrectionController.ResolutionView"];
             batchId: number | null;
+            outcome: components["schemas"]["dev.financas.classification.web.correction.OutcomeView"];
         };
         "dev.financas.classification.web.correction.CorrectionController.ResolutionView": {
             /** Format: int64 */
@@ -1311,6 +1324,7 @@ export interface components {
             resolution: components["schemas"]["dev.financas.classification.web.correction.CorrectionController.ResolutionView"];
             leftTheQueue: number[];
             batchId: number | null;
+            outcome: components["schemas"]["dev.financas.classification.web.correction.OutcomeView"];
         };
         "dev.financas.classification.web.correction.ReviewEditRequest": {
             accountId: number | null;
@@ -1319,6 +1333,7 @@ export interface components {
             transaction: components["schemas"]["dev.financas.ledger.web.transaction.TransactionView"];
             resolution: components["schemas"]["dev.financas.classification.web.correction.CorrectionController.ResolutionView"];
             batchId: number | null;
+            outcome: components["schemas"]["dev.financas.classification.web.correction.OutcomeView"];
         };
         "dev.financas.classification.web.correction.CorrectionController.Alike": {
             /** Format: int64 */

@@ -6,7 +6,7 @@ import { apiMessage } from '../api/errors';
 import { SourcesApi } from '../api/sources-api';
 import { SyncResult } from '../api/types';
 import { OverviewStore } from '../overview/overview-store';
-import { ToastStore } from '../shared/toast';
+import { UndoService } from '../shared/undo';
 import { syncSummary } from './connections';
 
 /**
@@ -18,7 +18,8 @@ export class SyncService {
   private readonly api = inject(SourcesApi);
   private readonly overview = inject(OverviewStore);
   private readonly accounts = inject(AccountStore);
-  private readonly toast = inject(ToastStore);
+  /** o aviso, pelo caminho de toda tela (#476) */
+  private readonly notices = inject(UndoService);
 
   readonly running = signal(false);
 
@@ -46,11 +47,11 @@ export class SyncService {
         const results = outcomes.filter((o): o is SyncResult => typeof o !== 'string');
         const failures = outcomes.filter((o): o is string => typeof o === 'string');
         if (results.length === 0) {
-          this.toast.show('Não deu para sincronizar', failures.join(' '));
+          this.notices.offer('Não deu para sincronizar', failures.join(' '), null);
           return;
         }
         const [text, detail] = this.summary(results);
-        this.toast.show(text, [detail, ...failures.map((f) => 'Uma conexão falhou: ' + f)].filter((x) => x).join(' '));
+        this.notices.offer(text, [detail, ...failures.map((f) => 'Uma conexão falhou: ' + f)].filter((x) => x).join(' '), null);
       });
   }
 

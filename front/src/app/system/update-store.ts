@@ -3,7 +3,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { apiMessage } from '../api/errors';
 import { SystemApi } from '../api/system-api';
 import { UpdateStatus } from '../api/types';
-import { ToastStore } from '../shared/toast';
+import { UndoService } from '../shared/undo';
 
 /** a versão para a qual a tela pediu a atualização (o aviso depois de recarregar) */
 const UPDATED_KEY = 'cofre.atualizacao';
@@ -21,7 +21,8 @@ export class UpdateStore {
   static readonly WATCH_MS = 3_000;
 
   private readonly api = inject(SystemApi);
-  private readonly toast = inject(ToastStore);
+  /** o aviso, pelo caminho de toda tela (#476) */
+  private readonly notices = inject(UndoService);
 
   readonly status = signal<UpdateStatus | null>(null);
   readonly panelOpen = signal(false);
@@ -65,12 +66,12 @@ export class UpdateStore {
         this.checking.set(false);
         this.apply(status);
         if (status.check === 'OK' && !status.available) {
-          this.toast.show('O Cofre já está na versão mais nova');
+          this.notices.offer('O Cofre já está na versão mais nova', '', null);
         }
       },
       error: () => {
         this.checking.set(false);
-        this.toast.show('Não deu para verificar agora');
+        this.notices.offer('Não deu para verificar agora', '', null);
       },
     });
   }
@@ -150,7 +151,7 @@ export class UpdateStore {
     if (!asked) return;
     forget();
     if (asked === status.current) {
-      this.toast.show(`Cofre atualizado para a v${status.current}`);
+      this.notices.offer(`Cofre atualizado para a v${status.current}`, '', null);
     }
   }
 }

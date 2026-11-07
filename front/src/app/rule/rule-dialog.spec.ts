@@ -2,9 +2,9 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
-import { ACCOUNTS, MERCADO, counter, fact, transaction } from '../api/testing';
+import { ACCOUNTS, MERCADO, counter, fact, outcome, transaction } from '../api/testing';
 import { Preview, Resolution, Rule, RuleDraft, RuleEntry, RuleSuggestion } from '../api/types';
-import { UndoService } from '../history/undo';
+import { UndoService } from '../shared/undo';
 import { ToastStore } from '../shared/toast';
 import { RuleDialog, RuleDialogStore, correctionOf, seedOf } from './rule-dialog';
 import { emptyForm } from './rule-form';
@@ -21,6 +21,13 @@ const RESOLUTION: Resolution = {
   followedRuleId: null,
   groupKey: null,
   ruleAccountId: null,
+};
+
+/** A resposta de salvar a regra da transação: a resolução e o que o back gravou (#476). */
+const SAVED = {
+  transaction: transaction(),
+  resolution: RESOLUTION,
+  outcome: outcome({ kind: 'RULE', accountId: MERCADO.id, payeeName: RESOLUTION.payeeName, along: 2 }),
 };
 
 const PREVIEW: Preview = {
@@ -310,13 +317,17 @@ describe('diálogo de regra (tela)', () => {
       rule: { id: null, payeeId: null, direction: 'OUT', channels: null },
     });
     expect(post.request.body.rule.amountMin ?? null).toBeNull();
-    post.flush({ batchId: 8 });
+    post.flush({ ...SAVED, batchId: 8 });
     await render();
 
     expect(store.request()).toBeNull();
     expect(store.saved()).toBe(1);
     expect(store.lastSaved).toEqual({ transactionId: 1, batchId: 8 });
-    expect(TestBed.inject(ToastStore).message()?.action?.label).toBe('Desfazer');
+    // o aviso diz o que o back gravou (#476), com o que o lote mudou junto
+    const toast = TestBed.inject(ToastStore).message();
+    expect(toast?.text).toBe(`Aprendi: as próximas de ${RESOLUTION.payeeName} são Mercado.`);
+    expect(toast?.detail).toBe('Mudei também 2 transações junto.');
+    expect(toast?.action?.label).toBe('Desfazer');
   });
 
   it('aberto pela revisão, Salvar decide pela revisão (a transação e as que saem junto ficam revisadas)', async () => {
@@ -326,7 +337,7 @@ describe('diálogo de regra (tela)', () => {
     button('Criar regra').click();
     const post = http.expectOne((r) => r.method === 'POST' && r.url === '/api/review/1');
     expect(post.request.body).toMatchObject({ scope: 'RULE', accountId: MERCADO.id, payeeOfTransaction: true });
-    post.flush({ batchId: 8, leftTheQueue: [2] });
+    post.flush({ ...SAVED, batchId: 8, leftTheQueue: [2] });
     await render();
 
     expect(store.request()).toBeNull();
@@ -344,7 +355,7 @@ describe('diálogo de regra (tela)', () => {
 
     button('Criar regra').click();
 
-    http.expectOne((r) => r.method === 'POST' && r.url === '/api/transactions/1/correction').flush({ batchId: 8 });
+    http.expectOne((r) => r.method === 'POST' && r.url === '/api/transactions/1/correction').flush({ ...SAVED, batchId: 8 });
     await render();
     expect(store.saved()).toBe(1);
   });
@@ -369,7 +380,7 @@ describe('diálogo de regra (tela)', () => {
 
     press('Enter', { ctrlKey: true });
 
-    http.expectOne((r) => r.method === 'POST' && r.url === '/api/transactions/1/correction').flush({ batchId: 8 });
+    http.expectOne((r) => r.method === 'POST' && r.url === '/api/transactions/1/correction').flush({ ...SAVED, batchId: 8 });
     await render();
     expect(store.saved()).toBe(1);
   });
@@ -380,7 +391,7 @@ describe('diálogo de regra (tela)', () => {
 
     document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true, cancelable: true }));
 
-    http.expectOne((r) => r.method === 'POST' && r.url === '/api/transactions/1/correction').flush({ batchId: 8 });
+    http.expectOne((r) => r.method === 'POST' && r.url === '/api/transactions/1/correction').flush({ ...SAVED, batchId: 8 });
     await render();
     store.open(1);
     await render();
@@ -469,13 +480,19 @@ describe('diálogo de regra (tela)', () => {
       await render();
 
       el.querySelector<HTMLButtonElement>('app-rule-editor .actions .btn')!.click();
-      http.expectOne((r) => r.method === 'PUT' && r.url === '/api/rules/4').flush({ rule: ENTRY.rule, batchId: 9 });
+      http
+        .expectOne((r) => r.method === 'PUT' && r.url === '/api/rules/4')
+        .flush({
+          rule: ENTRY.rule,
+          batchId: 9,
+          outcome: outcome({ kind: 'RULE', accountId: ENTRY.rule.counterAccountId, rule: ENTRY.rule }),
+        });
       await render();
 
       expect(store.request()).toBeNull();
       expect(store.saved()).toBe(0);
       expect(reload).toHaveBeenCalledTimes(1);
-      expect(offer).toHaveBeenCalledWith(expect.any(String), '', 9, expect.any(Function));
+      expect(offer).toHaveBeenCalledWith(expect.stringMatching(/^Aprendi: /), '', 9, expect.any(Function));
     });
 
     it('Esc fecha e devolve o foco à linha que abriu; Ctrl+Enter salva', async () => {
@@ -492,7 +509,13 @@ describe('diálogo de regra (tela)', () => {
       store.openRule({ entry: ENTRY });
       await render();
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true, cancelable: true }));
-      http.expectOne((r) => r.method === 'PUT' && r.url === '/api/rules/4').flush({ rule: ENTRY.rule, batchId: 9 });
+      http
+        .expectOne((r) => r.method === 'PUT' && r.url === '/api/rules/4')
+        .flush({
+          rule: ENTRY.rule,
+          batchId: 9,
+          outcome: outcome({ kind: 'RULE', accountId: ENTRY.rule.counterAccountId, rule: ENTRY.rule }),
+        });
       await render();
       expect(store.request()).toBeNull();
     });

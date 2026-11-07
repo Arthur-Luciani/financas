@@ -141,20 +141,6 @@
   },
   {
     "type": "dependency",
-    "from": "src/app/category/categories-page.ts",
-    "to": "src/app/history/undo.ts",
-    "unresolvedTo": "../history/undo",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "tela-nao-importa-outra-tela"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/app/connection/connections-section.spec.ts",
     "to": "src/app/overview/overview-store.ts",
     "unresolvedTo": "../overview/overview-store",
@@ -225,37 +211,9 @@
   },
   {
     "type": "dependency",
-    "from": "src/app/history/undo.ts",
-    "to": "src/app/overview/overview-store.ts",
-    "unresolvedTo": "../overview/overview-store",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "tela-nao-importa-outra-tela"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/app/learned/learned-page.spec.ts",
     "to": "src/app/rule/rule-dialog.ts",
     "unresolvedTo": "../rule/rule-dialog",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "tela-nao-importa-outra-tela"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/app/learned/learned-page.ts",
-    "to": "src/app/history/undo.ts",
-    "unresolvedTo": "../history/undo",
     "dependencyTypes": [
       "local",
       "import"
@@ -435,51 +393,9 @@
   },
   {
     "type": "dependency",
-    "from": "src/app/rule/rule-dialog.spec.ts",
-    "to": "src/app/history/undo.ts",
-    "unresolvedTo": "../history/undo",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "tela-nao-importa-outra-tela"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/app/rule/rule-dialog.ts",
-    "to": "src/app/history/undo.ts",
-    "unresolvedTo": "../history/undo",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "tela-nao-importa-outra-tela"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/app/rule/rule-dialog.ts",
     "to": "src/app/overview/overview-store.ts",
     "unresolvedTo": "../overview/overview-store",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "tela-nao-importa-outra-tela"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/app/rule/rules-page.ts",
-    "to": "src/app/history/undo.ts",
-    "unresolvedTo": "../history/undo",
     "dependencyTypes": [
       "local",
       "import"
@@ -578,20 +494,6 @@
     "from": "src/app/transaction/transaction-drawer.ts",
     "to": "src/app/history/history.ts",
     "unresolvedTo": "../history/history",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "tela-nao-importa-outra-tela"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/app/transaction/transaction-drawer.ts",
-    "to": "src/app/history/undo.ts",
-    "unresolvedTo": "../history/undo",
     "dependencyTypes": [
       "local",
       "import"

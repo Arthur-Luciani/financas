@@ -1,9 +1,10 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { forkJoin } from 'rxjs';
 
 import { InsightsApi } from '../api/insights-api';
 import { SourcesApi } from '../api/sources-api';
 import { Connection, CoverageLevel, Overview } from '../api/types';
+import { UndoService } from '../shared/undo';
 import { todoItems, withRecentReviews } from './todo';
 
 /**
@@ -33,6 +34,19 @@ export class OverviewStore {
   });
 
   readonly allClear = computed(() => this.loaded() && this.todo().length === 0);
+
+  constructor() {
+    // desfazer muda o que a visão geral mostra: recarrega a cada lote desfeito ou refeito
+    const undo = inject(UndoService);
+    let seen = untracked(undo.undone);
+    effect(() => {
+      const n = undo.undone();
+      if (n !== seen) {
+        seen = n;
+        untracked(() => this.refresh());
+      }
+    });
+  }
 
   /** A última sincronização entre as conexões (instante ISO), ou null. */
   readonly lastSync = computed(() => {

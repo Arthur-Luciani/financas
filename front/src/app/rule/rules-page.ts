@@ -4,7 +4,7 @@ import { RouterLink } from '@angular/router';
 import { AccountStore } from '../ledger/account-store';
 import { ClassificationApi } from '../api/classification-api';
 import { RuleEntry } from '../api/types';
-import { UndoService } from '../history/undo';
+import { UndoService } from '../shared/undo';
 import { OverviewStore } from '../overview/overview-store';
 import { ChipOption, Chips } from '../shared/ui/chips';
 import { EmptyState } from '../shared/ui/empty-state';
@@ -97,7 +97,7 @@ export class RulesPage {
   }
 
   protected finish(saved: RuleSaved): void {
-    this.undoService.offer(saved.text, '', saved.batchId, () => this.load());
+    this.undoService.offer(saved.text, saved.detail, saved.batchId, () => this.load());
     this.overview.refresh();
     this.load();
   }
