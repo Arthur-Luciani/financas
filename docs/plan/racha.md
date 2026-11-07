@@ -182,7 +182,7 @@ Fluxos via HTTP:
 - Favorecido que já tem a regra: não duplica. Saída para a conta a receber: não cria regra. Entrada sem contraparte:
   só classifica.
 - Duas pessoas (CPFs diferentes) mandadas para a mesma conta: duas regras para ela.
-- Desfazer o lote tira o favorecido criado, a regra e a classificação.
+- Desfazer o lote remove a regra e devolve a conta à classificação anterior; o favorecido que já existia fica (o de quem tem documento nasce com o lançamento, fora do lote).
 - `GET /api/receivables`: depois de um racha de 60 e um Pix de 25, o devedor aparece com 35; com o Pix de 60, some;
   com 70, aparece com −10; o total soma os saldos; a mãe e as arquivadas não aparecem; sem contas a receber, lista vazia
   e total 0.
