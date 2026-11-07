@@ -105,7 +105,11 @@ O nome da entrega é `entrega/<N>-<nome>`, `<nome>` = o arquivo do plano sem `.m
 
 Pelo contrato e pelo `CLAUDE.md`: domínio em TDD (o teste vem antes), fluxos via HTTP com o `FlowTest`, migração
 nova em vez de editar, mensagens em português com acento, `docs/dominio.md` e `docs/operacao.md` se o que eles
-descrevem mudou. O que o "Decidido" fixa não se reabre. Correção pequena achada no caminho (cabe no PR, não pede
+descrevem mudou. Antes de escrever, procure o que já existe: no front, `shared/` e o catálogo
+(`front/CLAUDE.md`); o que duas telas precisam vai para `shared/` no mesmo PR, e o Handoff diz o que de `shared/` foi
+usado e criado. Num bug, procure a mesma regra nos outros caminhos (grep pela função, pela mensagem, pelo seletor) e dê
+o destino de cada um (processo, item 3). Regra de fronteira (ESLint, dependency-cruiser) não se suprime: corrige-se o
+código (ADR-0047). O que o "Decidido" fixa não se reabre. Correção pequena achada no caminho (cabe no PR, não pede
 decisão, não adianta outra etapa, fora de `deploy/` e `installer/`) entra no PR, anotada `→ resolvida aqui`
 (ADR-0034); o resto fora do escopo vira **issue nova** (template do tipo, um rótulo, **sem milestone**), anotada
 `→ #M`, e não se implementa.

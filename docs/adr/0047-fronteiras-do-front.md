@@ -5,9 +5,8 @@ status: aceito
 # ADR-0047: Fronteiras do front verificadas como o ArchUnit no back
 
 ## Status
-Aceito (2026-11-07). Origem: [#475](https://github.com/Arthur-Luciani/financas/issues/475), etapa 1 (as regras e o
-ciclo `transaction ↔ rule` desfeito). A etapa 2 (o `front/CLAUDE.md`, o catálogo verificado, o lint ao editar e os
-prompts) completa a parte de guiar quem escreve.
+Aceito (2026-11-07). Origem: [#475](https://github.com/Arthur-Luciani/financas/issues/475): a etapa 1 pôs as regras e
+desfez o ciclo `transaction ↔ rule` (itens 1 a 5); a etapa 2, o que guia quem escreve (item 6).
 
 ## Contexto
 Uma parte grande dos bugs do front vem de a mesma coisa estar escrita em mais de um lugar e as cópias se
@@ -61,6 +60,21 @@ A consolidação do que já está duplicado é de outra issue, e é ela que esva
 `front/fronteiras/fronteiras.test.mjs` (no `npm run lint`) passa código novo pelo ESLint e um exemplo
 (`front/fronteiras/exemplo/`) pelo dependency-cruiser e confere que cada regra reprova, com a mensagem que aponta
 este ADR, e que o permitido passa. Também reprova a entrada do baseline que não acontece mais.
+
+### 6. Quem escreve acha o que existe antes de a regra reprovar
+As regras reprovam a cópia depois de escrita; o resto faz a sessão do Claude (ou quem for) acertar já na geração:
+
+- [`front/CLAUDE.md`](../../front/CLAUDE.md), que o Claude Code carrega ao trabalhar em `front/`: procurar em
+  `shared/` e no catálogo antes de escrever, a tabela do que existe e quando usar, extrair para `shared/` em vez de
+  copiar, não suprimir regra.
+- O catálogo (`shared/ui/components-page.html`, rota `/componentes`) mostra todo componente de `shared/ui/`: o
+  `tools/verificar.mjs` reprova o que ficar de fora (regra `front/catalogo`).
+- O hook `PostToolUse` do `.claude/settings.json` roda o ESLint no `.ts` ou `.html` de `front/src` recém-editado
+  (`tools/lint-ao-editar.mjs`) e devolve o erro à sessão na hora, não só no push ou no CI. O dependency-cruiser fica
+  no lint completo, porque olha o grafo inteiro.
+- Os prompts (`/curta`, `/longa`, a skill `etapa`, `docs/plan/prompt-de-sessao.md`) e o `processo.md` (itens 3 e 7)
+  pedem, no plano, o que de `shared/` será usado e criado e, num bug, a mesma regra nos outros caminhos; a revisão e
+  o template do PR perguntam se o PR duplica algo de `shared/` ou de outra tela.
 
 ## Alternativas consideradas
 - **Só regra escrita (no `CLAUDE.md`)**: não reprova nada; o ArchUnit existe no back justamente porque a regra

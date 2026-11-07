@@ -95,6 +95,10 @@ code {
   position: relative;
 }
 
+.demo-picker {
+  max-width: 320px;
+}
+
 .demo-pop {
   top: calc(100% + 4px);
   left: 0;

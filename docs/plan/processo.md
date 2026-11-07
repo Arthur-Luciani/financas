@@ -64,7 +64,13 @@ Antes de implementar:
    corpo é atualizado.
 3. A issue é uma foto de quando foi escrita: confira se os arquivos, funções e ADRs citados ainda
    existem e se o problema ainda acontece.
-4. Decisão tomada durante a implementação que muda a issue → comentário nela (e ADR, se for de
+4. **No plano, o reaproveitamento**: o que de `shared/` (no front; no back, o que já existe no contexto) será usado
+   e o que será criado nele. Duas telas que precisam da mesma coisa a levam para `shared/` no mesmo PR, em vez de
+   copiar ([ADR-0047](../adr/0047-fronteiras-do-front.md), [`front/CLAUDE.md`](../../front/CLAUDE.md)).
+5. **Num bug, os outros caminhos**: procure a mesma regra em outros lugares (grep pela função, pela mensagem, pelo
+   seletor) e dê no PR o destino de cada um (`→ resolvida aqui`, `→ #N`); vários bugs voltaram porque a correção
+   pegou um caminho só (#475).
+6. Decisão tomada durante a implementação que muda a issue → comentário nela (e ADR, se for de
    arquitetura).
 
 ## 4. Trabalho grande
@@ -206,6 +212,8 @@ node --test tools/*.test.mjs                # testes do verificador
   `front/src/styles`, `font-size` e `border-radius` vêm dos tokens (`var(--text-*)`, `var(--radius*)`), nunca em
   `px`, `rem` ou `em`; a escala mora em `styles/tokens.css`. Passam `0`, porcentagem e o tamanho fluido (`min()`,
   `max()`, `clamp()`, `calc()`).
+- **O catálogo do front** (`front/catalogo`, #475): todo componente de `front/src/app/shared/ui/` (o `selector:
+  'app-…'`) aparece no `components-page.html` (`/componentes`), o mapa que quem escreve uma tela consulta.
 - **No Claude Code** (`.claude/settings.json`): um hook roda o verificador antes de `git push` e antes
   de abrir um PR (pela ferramenta do GitHub ou pelo `gh pr create` no Bash), e o que ele achar chega ao
   Claude como contexto. No `gh pr create`, o título, o corpo e a branch saem da própria linha de comando;
@@ -218,7 +226,10 @@ Regra nova de estrutura entra no verificador, com teste, no mesmo PR que a cria 
 ## 7. Sessões do Claude
 
 **À mão**: a sessão começa com o [prompt padrão](prompt-de-sessao.md) (`/curta <N>`, `/longa <N> <etapa>
-[plano]`): plano primeiro, implementação depois da aprovação, `/code-review` antes do PR.
+[plano]`): plano primeiro, implementação depois da aprovação, `/code-review` antes do PR. Além dos defeitos, a
+revisão pergunta: **o PR duplica algo de `shared/` ou de outra tela?** (e, num bug, a mesma regra ficou em outro
+caminho?). O que duplica se corrige no PR, levando a peça para `shared/`. Ao editar um arquivo de `front/src`, o hook
+`PostToolUse` (`tools/lint-ao-editar.mjs`) roda o ESLint nele e devolve o erro à sessão na hora.
 
 **O Piloto** ([ADR-0037](../adr/0037-fluxo-autonomo.md)): a issue posta no milestone **Piloto** anda
 sozinha, uma etapa por sessão nova na nuvem, pelo contrato do plano (item 4). O usuário entra em três

@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 
 import { ChipOption, Chips } from './chips';
 import { Column, ColumnHead } from './column-head';
@@ -16,6 +16,8 @@ import { Dialog } from './dialog';
 import { Popover } from './popover';
 import { SidePanel } from './side-panel';
 import { Skeleton } from './skeleton';
+import { CategoryPicker } from './category-picker';
+import { AccountStore } from '../../ledger/account-store';
 
 /**
  * Catalogo dos componentes e tokens do Cofre (/componentes, fora do menu). Serve de
@@ -40,6 +42,7 @@ import { Skeleton } from './skeleton';
     SidePanel,
     Dialog,
     Popover,
+    CategoryPicker,
   ],
   templateUrl: './components-page.html',
   styleUrl: './components-page.css',
@@ -94,6 +97,12 @@ export class ComponentsPage {
   protected readonly panelOpen = signal(false);
   protected readonly dialogOpen = signal(false);
   protected readonly popOpen = signal(false);
+  /** a categoria escolhida no seletor de exemplo (as categorias são as do livro) */
+  protected readonly category = signal<number | null>(null);
+
+  constructor() {
+    inject(AccountStore).ensureLoaded();
+  }
   protected readonly chip = signal('all');
 
   protected readonly softOptions: SegmentOption[] = [

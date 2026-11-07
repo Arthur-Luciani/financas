@@ -1,0 +1,52 @@
+# CLAUDE.md do front
+
+Vale junto com o `CLAUDE.md` da raiz, para o que se escreve em `front/`. As fronteiras estão no
+[ADR-0047](../docs/adr/0047-fronteiras-do-front.md) e valem como o ArchUnit no back.
+
+## Antes de escrever, procure
+
+Boa parte dos bugs do front veio da mesma coisa escrita em dois lugares: a correção pegava um e o outro ficava. Antes
+de escrever uma interação ou um componente:
+
+1. Procure em `src/app/shared/` (e em `ledger/`, o que é do livro) e abra o catálogo: `shared/ui/components-page.html`,
+   rota `/componentes`. Todo componente de `shared/ui/` está nele (o `tools/verificar.mjs` cobra).
+2. No plano, diga o que de `shared/` vai usar e o que vai criar nele.
+3. Se duas telas precisam da mesma coisa, ela vai para `shared/` (ou `ledger/`) **no mesmo PR**, em vez de uma tela
+   importar a outra ou copiar. Componente novo em `shared/ui/` ganha uma seção no catálogo.
+4. Corrigindo um bug, procure a mesma regra nos outros caminhos (grep pela função, pela mensagem, pelo seletor) e dê o
+   destino de cada um no PR (`→ resolvida aqui`, `→ #N`).
+
+## O que já existe
+
+| Preciso de | Use |
+|---|---|
+| diálogo com véu, Esc e foco | `Dialog` (`shared/ui/dialog.ts`) |
+| lista suspensa junto de um campo, clique fora e Esc | `Popover` |
+| painel lateral (detalhe ao lado da lista) | `SidePanel` e a animação de `shared/panel-transition.ts` |
+| escolher categoria (busca, setas, criar na hora) | `CategoryPicker` (`shared/ui/category-picker.ts`); a busca, `shared/category-search.ts` |
+| filtro de opções | `Segmented`, `Chips`, `SearchField` |
+| estado vazio, sem dados do banco, carregando | `EmptyState`, `NoBankData`, `Skeleton` |
+| paginação | `Pagination` e `shared/pagination.ts` (a página na URL) |
+| cabeçalho da tela, cabeçalho de coluna, dica, etiqueta, valor | `PageHeader`, `ColumnHead`, `Tip`, `Tag`, `Money` |
+| trocar de mês | `MonthSwitcher` (`shared/month-switcher.ts`) |
+| esconder os valores | `PrivacyToggle` e `valuesHidden` (`shared/privacy.ts`) |
+| formatar dinheiro, data, período, CNPJ | `shared/format.ts` |
+| texto do aviso depois de gravar ou revisar | `saveNotice`, `reviewNotice` e as frases de `shared/learned.ts` |
+| mostrar o aviso | `UndoService.offer` (`history/undo.ts`): com o lote, oferece Desfazer; com `batchId` nulo, é o aviso simples |
+| a condição de uma regra em prosa, `normalize`, o limite do título | `shared/rule-text.ts` |
+| o nome do favorecido e o nome informado pelo banco | `payeeName`, `reportedName` (`shared/payee.ts`); nome próprio, `ledger/names.ts` |
+| contas, categorias, natureza, meio | `AccountStore` (`ledger/account-store.ts`), `ledger/accounts.ts`, `ledger/transactions.ts` |
+| tamanho de letra, canto, cor | os tokens de `src/styles/tokens.css` (o verificador cobra) |
+
+Teclado: `Dialog`, `Popover` e `CategoryPicker` já tratam as teclas deles. Tecla nova vai para `shared/`, com a regra
+de quando ignorar (campo de texto, modificadores, lista aberta) num lugar só.
+
+## As regras e o que fazer quando reprovam
+
+- O `npm run lint` roda o ESLint e o dependency-cruiser. Tela não importa outra tela; `shared/` não importa tela;
+  tecla (`'Escape'`, `'Enter'`, `'Arrow…'`) e `toast.show(` só em `shared/`. A mensagem de cada regra diz o que usar.
+- Ao editar um `.ts` ou `.html` de `src/`, o hook `PostToolUse` (`tools/lint-ao-editar.mjs`) roda o ESLint no
+  arquivo e devolve o erro na hora. Corrija ali mesmo.
+- **Não suprima** para passar: nada de `eslint-disable`, supressão nova em `eslint-suppressions.json` ou entrada
+  nova no baseline do dependency-cruiser. Corrija o código, como se faz com o ArchUnit. Os dois arquivos só encolhem
+  (o ADR-0047, item 4, diz como regenerá-los quando uma violação velha some).

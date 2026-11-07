@@ -37,6 +37,7 @@ O app antigo (v0, PDF do Santander) saiu do repositório na R7. O banco dele
 | O Piloto: trabalho grande anda sozinho, uma etapa por sessão, pelo contrato do plano (ADR-0037; etapa de tela sem `### Desenho`, com prints do `comprovar-pr`: não há `conferir-desenho`, #299) | `docs/plan/processo.md` itens 4 e 7, `docs/plan/fluxo-autonomo.md` |
 | Comprovar PR visual com prints ou GIF da demonstração (qualquer ambiente) | `docs/plan/processo.md` item 8, `tools/comprovar-pr.mjs`, skill `.claude/skills/comprovar-pr/` |
 | Jornadas ponta a ponta (Playwright e axe sobre a demonstração, tela contra API) | `docs/plan/processo.md` item 9, `tools/e2e/` |
+| O front: o que já existe em `shared/` e no catálogo (`/componentes`), e as fronteiras (dependency-cruiser, ESLint, o lint ao editar) | `front/CLAUDE.md`, `docs/adr/0047-fronteiras-do-front.md` |
 | Como o Cofre funciona (domínio e tabelas) | `docs/dominio.md`; a vitrine para gente, `README.md` (inglês) e `README.pt-BR.md` (os dois mudam juntos) |
 | Montar, rodar e testar; a demonstração e o roteiro dela; o caminho até a release | `docs/desenvolvimento.md` |
 | As rotas da API, uma linha cada (o contrato formal é o `contrato/openapi.json`) | `docs/api.md` |
@@ -91,6 +92,9 @@ Dependências entre contextos: `ledger` não depende de ninguém; `classificatio
 **Código e camadas**
 - `web` só valida entrada, chama um caso de uso e serializa a saída.
 - `application` define os ports (repositórios, relógio, cliente externo); `infra` implementa.
+- No front, as fronteiras do ADR-0047 valem como o ArchUnit no back: tela não importa outra tela, o que duas telas
+  usam vai para `shared/`, componente de `shared/ui/` entra no catálogo; regra que reprova não se suprime
+  (`front/CLAUDE.md`).
 - Datas: `LocalDate` para datas de negócio, `Instant` para registro; o `Clock` é injetado.
 - Componente de record que a API devolve ou recebe e que pode ser nulo leva `@org.jspecify.annotations.Nullable`
   (ADR-0032): é dele que o contrato e os tipos do front tiram a nulidade. Mudou uma view → `contrato/openapi.json`
