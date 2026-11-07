@@ -140,6 +140,7 @@ class ReceivablePixFlowTest extends ClassificationFlowTest {
 		assertThat(receivable("Jô")).isNull();
 	}
 
+	// O favorecido de quem tem documento já nasce com o lançamento (fora do lote); o lote desfaz a regra e a conta.
 	@Test
 	void undoingTheCorrectionRemovesTheRuleAndTheClassification() {
 		long checking = checking("Caixa");
@@ -151,6 +152,7 @@ class ReceivablePixFlowTest extends ClassificationFlowTest {
 		assertThat(rulesTo(debtor)).hasSize(1);
 
 		undo(batch).ok();
+
 
 		assertThat(rulesTo(debtor)).isEmpty();
 		assertThat(counterAccount(transaction(pix.get("id").asLong()))).isNotEqualTo(debtor);
