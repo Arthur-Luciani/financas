@@ -50,7 +50,11 @@ class SplitBillController {
 		require(request.mine(), "Informe a sua parte");
 		require(request.debtors(), "Informe quem deve");
 		List<SplitBillUseCase.Debtor> debtors = request.debtors().stream().map(d -> {
+			require(d, "Informe quem deve");
 			require(d.amount(), "Informe o valor de cada devedor");
+			if (d.payeeIds() != null && d.payeeIds().contains(null)) {
+				throw new IllegalArgumentException("Favorecido inválido");
+			}
 			return new SplitBillUseCase.Debtor(d.accountId(), d.name(), d.amount(), d.payeeIds());
 		}).toList();
 		Recorded<Transaction> recorded = splitBill.execute(

@@ -137,6 +137,8 @@ Nenhum "Parar se" disparou: o desfazer do lote `TRANSACTION` apaga as contas cri
 
 **Pendências.**
 - O seletor de categoria (`ledger/accounts.ts`, `own`) ainda mostra a mãe "A receber" → etapa 3 (plano).
+- Regra de entrada nova do racha fica sem efeito se o favorecido já tem outra regra de entrada → #486.
+- Achados do `/code-review` corrigidos aqui: mãe arquivada (restaurada), filha achada só sob a mãe, devedor arquivado por id (400), `null` em `debtors` e `payeeIds` (400) → resolvida aqui. Descartados: "fora do patrimônio" é o ADR-0048 (item 1); a reaplicação do cadastro ao fim do lote já classifica as pendentes → descartada (por design).
 - `trackedAccounts` do front excluía só sistema; passou a excluir `RECEIVABLE` → resolvida aqui.
 
 ## 2. Back: regra no primeiro Pix e os saldos a receber

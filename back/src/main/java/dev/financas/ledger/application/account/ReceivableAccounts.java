@@ -2,6 +2,7 @@ package dev.financas.ledger.application.account;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 
 import org.springframework.stereotype.Component;
 
@@ -33,9 +34,12 @@ public class ReceivableAccounts {
 		String name = Account.normalizeName(debtorName);
 		List<Account> all = accounts.findAll();
 		Account parent = all.stream()
-			.filter(a -> a.type() == AccountType.RECEIVABLE && a.isTopLevel() && !a.archived())
+			.filter(a -> a.type() == AccountType.RECEIVABLE && a.isTopLevel())
 			.findFirst()
 			.orElse(null);
+		if (parent != null && parent.archived()) {
+			parent = accounts.save(parent.restore());
+		}
 		if (parent == null) {
 			ChartOfAccounts chart = new ChartOfAccounts(all);
 			chart.ensureNameAvailable(PARENT_NAME, null);
@@ -44,7 +48,7 @@ public class ReceivableAccounts {
 		}
 		String wanted = name.toLowerCase(Locale.ROOT);
 		for (Account child : all) {
-			if (child.type() == AccountType.RECEIVABLE && !child.isTopLevel()
+			if (child.type() == AccountType.RECEIVABLE && Objects.equals(child.parentId(), parent.id())
 					&& child.name().toLowerCase(Locale.ROOT).equals(wanted)) {
 				return child.archived() ? accounts.save(child.restore()) : child;
 			}

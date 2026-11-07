@@ -147,6 +147,9 @@ public class SplitBillUseCase {
 		if (account.type() != AccountType.RECEIVABLE || account.isTopLevel()) {
 			throw new IllegalArgumentException("\"" + account.name() + "\" não é a conta de um devedor");
 		}
+		if (account.archived()) {
+			throw new IllegalArgumentException("\"" + account.name() + "\" está arquivada");
+		}
 		return account;
 	}
 
