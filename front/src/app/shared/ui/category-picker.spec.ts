@@ -2,8 +2,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
-import { AccountStore } from '../account/account-store';
-import { ACCOUNTS, MERCADO } from '../api/testing';
+import { AccountStore } from '../../ledger/account-store';
+import { ACCOUNTS, MERCADO } from '../../api/testing';
 import { CategoryPicker } from './category-picker';
 
 /** Setas ← e → no seletor: abrem e fecham as mães sem sair da busca (#344). */

@@ -1,7 +1,8 @@
-import { Correction, Entry, Resolution, Rule, Transaction } from '../api/types';
-import { counterAccountId, facts, isJoined, isOpening } from '../ledger/transactions';
-import { normalize } from '../rule/rule-form';
-import { SavePlan } from './learned';
+import { Correction } from '../api/types';
+import { counterAccountId, isJoined, isOpening } from '../ledger/transactions';
+import { SavePlan } from '../shared/learned';
+import { Subject, reportedName } from '../shared/payee';
+import { normalize } from '../shared/rule-text';
 
 /**
  * As regras da sidebar de correção, sem Angular: o rascunho inicial, o que está errado nele, se algo
@@ -9,13 +10,6 @@ import { SavePlan } from './learned';
  * categoria, anotação, fora da rotina); a regra vive no card de regra (ADR-0038). A sidebar só liga isso
  * à tela; os testes ficam aqui (correction.spec.ts).
  */
-
-/** O que a sidebar corrige: a transação, a resolução gravada e a regra que ela segue (se segue). */
-export interface Subject {
-  transaction: Transaction;
-  resolution: Resolution;
-  rule: Rule | null;
-}
 
 export interface Draft {
   /** o que está no campo Nome (começa com o nome atual) */
@@ -25,21 +19,6 @@ export interface Draft {
   /** a contrapartida: categoria (de topo = "Geral", ou subcategoria) ou conta sua */
   accountId: number | null;
   extraordinary: boolean;
-}
-
-/** O lançamento de fato (a sidebar corrige transações de um fato só). */
-function fact(s: Subject): Entry {
-  return facts(s.transaction)[0];
-}
-
-/** O nome da contraparte como o banco informou. */
-export function reportedName(s: Subject): string | null {
-  return fact(s)?.counterparty?.name ?? null;
-}
-
-/** O nome do favorecido: o apelido, ou o informado (sem o nome dado à transação). */
-export function payeeName(s: Subject): string {
-  return s.resolution.payeeName ?? reportedName(s) ?? s.resolution.name;
 }
 
 export function hasCounterparty(s: Subject): boolean {

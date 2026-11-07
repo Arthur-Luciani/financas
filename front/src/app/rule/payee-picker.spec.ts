@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 
 import { PayeePicker } from './payee-picker';
-import { PayeeOption } from './rule-editor';
+import { PayeeOption } from './payee-picker';
 
 const OPTIONS: PayeeOption[] = [
   { id: 1, name: 'Zé da Feira', count: 1, alias: null },

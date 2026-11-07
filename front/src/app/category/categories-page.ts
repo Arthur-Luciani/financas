@@ -1,7 +1,7 @@
 import { Component, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { Observable } from 'rxjs';
 
-import { AccountStore } from '../account/account-store';
+import { AccountStore } from '../ledger/account-store';
 import { AccountChange } from '../api/ledger-api';
 import { apiMessage } from '../api/errors';
 import { Account } from '../api/types';

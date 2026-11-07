@@ -1,0 +1,47 @@
+{
+  "src/app/connection/sync.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "src/app/recurring/recurring-page.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "src/app/rule/payee-picker.ts": {
+    "no-restricted-syntax": {
+      "count": 5
+    }
+  },
+  "src/app/rule/rule-dialog.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "src/app/rule/rule-editor.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "src/app/system/phone-section.ts": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "src/app/system/update-store.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "src/app/transaction/month-page.ts": {
+    "no-restricted-syntax": {
+      "count": 5
+    }
+  },
+  "src/app/transaction/transaction-drawer.ts": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  }
+}

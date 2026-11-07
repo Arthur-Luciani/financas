@@ -1,6 +1,6 @@
 import { Account } from '../api/types';
 import { PickerGroup } from '../ledger/accounts';
-import { normalize } from '../rule/rule-form';
+import { normalize } from './rule-text';
 
 /** Uma conta achada, com a mãe (para mostrar "Saúde › Farmácia"). */
 export interface SearchHit {

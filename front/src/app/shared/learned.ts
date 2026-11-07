@@ -1,5 +1,5 @@
 import { Correction, Learned, Rule } from '../api/types';
-import { conditionParts } from '../rule/rule-form';
+import { conditionParts } from './rule-text';
 
 /**
  * O que o Cofre aprendeu, em frases (ADR-0027, capítulo 4): o "O que eu aprendi nesta semana" do Início e

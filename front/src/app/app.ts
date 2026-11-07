@@ -3,7 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
 
-import { AccountStore } from './account/account-store';
+import { AccountStore } from './ledger/account-store';
 import { CATALOGS, VIEWS } from './navigation';
 import { SyncService } from './connection/sync';
 import { OverviewStore } from './overview/overview-store';

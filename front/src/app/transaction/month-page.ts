@@ -2,7 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Component, ElementRef, Injector, afterNextRender, computed, effect, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
-import { AccountStore } from '../account/account-store';
+import { AccountStore } from '../ledger/account-store';
 import { InsightsApi } from '../api/insights-api';
 import { Month, MonthGroup, MonthLine, Trends } from '../api/types';
 import { centsSum, channelLabel } from '../ledger/transactions';

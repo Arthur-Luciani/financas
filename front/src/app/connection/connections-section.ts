@@ -1,7 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { AccountStore } from '../account/account-store';
+import { AccountStore } from '../ledger/account-store';
 import { apiMessage } from '../api/errors';
 import { SourcesApi } from '../api/sources-api';
 import { Connection } from '../api/types';

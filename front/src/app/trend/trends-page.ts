@@ -2,7 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { AccountStore } from '../account/account-store';
+import { AccountStore } from '../ledger/account-store';
 import { InsightsApi } from '../api/insights-api';
 import { CategoryTrend, Comparison, PartTrend, Trends } from '../api/types';
 import { centsSum } from '../ledger/transactions';

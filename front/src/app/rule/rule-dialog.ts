@@ -1,7 +1,7 @@
 import { Component, DestroyRef, Injectable, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { Observable, Subscription, forkJoin, tap } from 'rxjs';
 
-import { AccountStore } from '../account/account-store';
+import { AccountStore } from '../ledger/account-store';
 import { ClassificationApi } from '../api/classification-api';
 import { apiMessage } from '../api/errors';
 import { LedgerApi } from '../api/ledger-api';
@@ -12,9 +12,10 @@ import { OverviewStore } from '../overview/overview-store';
 import { formatDayMonth, formatMoneyRaw } from '../shared/format';
 import { Dialog } from '../shared/ui/dialog';
 import { Money } from '../shared/ui/money';
-import { payeeName, reportedName } from '../transaction/correction';
-import { saveNotice } from '../transaction/learned';
-import { PayeeOption, RuleDraftChange, RuleEditor, RuleSaved, payeeOptionsOf } from './rule-editor';
+import { payeeName, reportedName } from '../shared/payee';
+import { saveNotice } from '../shared/learned';
+import { PayeeOption } from './payee-picker';
+import { RuleDraftChange, RuleEditor, RuleSaved, payeeOptionsOf } from './rule-editor';
 import { RuleForm, emptyForm, formOf } from './rule-form';
 
 /** A regra a definir: a transação de onde ela parte e, opcionalmente, a sugestão ou a categoria com que abre. */

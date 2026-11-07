@@ -3,7 +3,7 @@ import { Observable, tap } from 'rxjs';
 
 import { AccountChange, LedgerApi } from '../api/ledger-api';
 import { Account, NewAccount } from '../api/types';
-import { accountLabel, categoryOptions, trackedAccounts } from '../ledger/accounts';
+import { accountLabel, categoryOptions, trackedAccounts } from './accounts';
 
 /**
  * As contas do Livro (inclusive categorias), compartilhadas entre as telas: as leituras só trazem
