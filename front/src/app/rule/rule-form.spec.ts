@@ -2,7 +2,6 @@ import { Rule } from '../api/types';
 import {
   CONDITION_KINDS,
   RuleForm,
-  conditionParts,
   emptyForm,
   formOf,
   isUsed,
@@ -15,6 +14,7 @@ import {
   withCondition,
   withoutCondition,
 } from './rule-form';
+import { conditionParts } from '../shared/rule-text';
 
 const AURORA: Rule = {
   id: 7,

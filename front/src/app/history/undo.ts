@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 
-import { AccountStore } from '../account/account-store';
+import { AccountStore } from '../ledger/account-store';
 import { apiError, apiMessage } from '../api/errors';
 import { HistoryApi } from '../api/history-api';
 import { OverviewStore } from '../overview/overview-store';

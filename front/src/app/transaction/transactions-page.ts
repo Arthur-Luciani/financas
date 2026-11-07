@@ -1,7 +1,7 @@
 import { Component, ElementRef, Injector, afterNextRender, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { Router } from '@angular/router';
 
-import { AccountStore } from '../account/account-store';
+import { AccountStore } from '../ledger/account-store';
 import { endOfMonth } from '../account/balance-chart';
 import { InsightsApi } from '../api/insights-api';
 import { Nature, SearchFilter, SearchRow } from '../api/types';

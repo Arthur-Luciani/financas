@@ -175,7 +175,7 @@ mvn test-compile pitest:mutationCoverage -Dskip.installnodenpm -Dskip.npm   # te
 mvn test -Dtest=OpenApiContratoTest -Dcontrato.atualizar=true   # (em back/) reescreve contrato/openapi.json quando uma view da API mudou (ADR-0032)
 cd ../front; npm run api:gerar                     # gera src/app/api/schema.d.ts do contrato/openapi.json; os dois vão no PR
 npm test                                           # testes do front (Vitest)
-npm run lint; npm run format:check                 # ESLint e Prettier do front (o mvn install também roda); npm run format reformata
+npm run lint; npm run format:check                 # ESLint, fronteiras (ADR-0047) e Prettier do front (o mvn install também roda); npm run format reformata
 cd ..; Invoke-Pester deploy/tests                  # motor (PowerShell 5.1; como administrador, com os de ACL)
 node tools/verificar.mjs                           # docs e processo (ADR-0026): ADRs, links, conflitos, Mermaid
 node --test tools/*.test.mjs                       # testes do verificador, do comprovar-pr e dos helpers das jornadas

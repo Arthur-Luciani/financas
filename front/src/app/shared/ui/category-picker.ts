@@ -1,12 +1,12 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, ElementRef, booleanAttribute, computed, inject, input, output, signal, viewChild } from '@angular/core';
 
-import { AccountStore } from '../account/account-store';
-import { apiMessage } from '../api/errors';
-import { CATEGORY_KEYS, PickerGroup, pickerGroups } from '../ledger/accounts';
-import { normalize } from '../rule/rule-form';
-import { Popover } from '../shared/ui/popover';
-import { searchCategories } from './category-search';
+import { AccountStore } from '../../ledger/account-store';
+import { apiMessage } from '../../api/errors';
+import { CATEGORY_KEYS, PickerGroup, pickerGroups } from '../../ledger/accounts';
+import { normalize } from '../rule-text';
+import { Popover } from './popover';
+import { searchCategories } from '../category-search';
 
 /** Uma linha da lista suspensa. */
 interface Row {

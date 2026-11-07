@@ -1,7 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { catchError, concatMap, from, map, of, toArray } from 'rxjs';
 
-import { AccountStore } from '../account/account-store';
+import { AccountStore } from '../ledger/account-store';
 import { apiMessage } from '../api/errors';
 import { SourcesApi } from '../api/sources-api';
 import { SyncResult } from '../api/types';

@@ -2,7 +2,7 @@ import { Component, computed, effect, inject, signal, untracked } from '@angular
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Observable, map, of, switchMap } from 'rxjs';
 
-import { AccountStore } from '../account/account-store';
+import { AccountStore } from '../ledger/account-store';
 import { ClassificationApi, PayeeChange } from '../api/classification-api';
 import { apiMessage } from '../api/errors';
 import { MergeSuggestion, PayeeEntry, PayeeIdentifier, PayeeIdentifierCount, RuleEntry, StandardizeProposal } from '../api/types';
@@ -27,7 +27,7 @@ import { SearchField } from '../shared/ui/search-field';
 import { SidePanel } from '../shared/ui/side-panel';
 import { Skeleton } from '../shared/ui/skeleton';
 import { Tag } from '../shared/ui/tag';
-import { MAX_TITLE_LENGTH } from '../rule/rule-form';
+import { MAX_TITLE_LENGTH } from '../shared/rule-text';
 import {
   LearnedFilter,
   PayeeTag,

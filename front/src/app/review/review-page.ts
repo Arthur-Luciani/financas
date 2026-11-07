@@ -1,7 +1,7 @@
 import { Component, ElementRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 
-import { AccountStore } from '../account/account-store';
+import { AccountStore } from '../ledger/account-store';
 import { ClassificationApi } from '../api/classification-api';
 import { apiMessage } from '../api/errors';
 import { HistoryApi } from '../api/history-api';
@@ -16,9 +16,9 @@ import { EmptyState } from '../shared/ui/empty-state';
 import { Money } from '../shared/ui/money';
 import { Skeleton } from '../shared/ui/skeleton';
 import { Tag } from '../shared/ui/tag';
-import { CategoryPicker } from '../transaction/category-picker';
-import { MAX_TITLE_LENGTH, normalize } from '../rule/rule-form';
-import { reviewNotice } from '../transaction/learned';
+import { CategoryPicker } from '../shared/ui/category-picker';
+import { MAX_TITLE_LENGTH, normalize } from '../shared/rule-text';
+import { reviewNotice } from '../shared/learned';
 import { RuleDialogStore } from '../rule/rule-dialog';
 import { editChanged, editLines, editNotice, editTitle } from './edit';
 import { guessReason } from './guess';

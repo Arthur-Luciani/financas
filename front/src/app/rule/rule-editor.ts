@@ -1,16 +1,17 @@
 import { Component, ElementRef, afterNextRender, computed, effect, inject, input, linkedSignal, output, signal } from '@angular/core';
 import { Observable } from 'rxjs';
 
-import { AccountStore } from '../account/account-store';
+import { AccountStore } from '../ledger/account-store';
 import { ClassificationApi } from '../api/classification-api';
 import { apiMessage } from '../api/errors';
 import { Channel, PayeeEntry, Preview, PreviewChange, RuleDraft, RuleEntry } from '../api/types';
 import { capitalize, formatDayMonth, maskAmounts } from '../shared/format';
 import { Money } from '../shared/ui/money';
 import { Popover } from '../shared/ui/popover';
-import { CategoryPicker } from '../transaction/category-picker';
-import { PayeePicker } from './payee-picker';
-import { AMOUNT_OPS, MAX_TITLE_LENGTH } from './rule-form';
+import { CategoryPicker } from '../shared/ui/category-picker';
+import { PayeeOption, PayeePicker } from './payee-picker';
+import { AMOUNT_OPS } from './rule-form';
+import { MAX_TITLE_LENGTH } from '../shared/rule-text';
 import {
   COMMON_CHANNELS,
   CONDITION_KINDS,
@@ -25,16 +26,6 @@ import {
   withCondition,
   withoutCondition,
 } from './rule-form';
-
-/** Um favorecido cadastrado, para a condição "favorecido é". */
-export interface PayeeOption {
-  id: number;
-  name: string;
-  /** quantas transações o favorecido tem (para os mais usados) */
-  count: number;
-  /** o outro nome, quando o mostrado é o apelido */
-  alias: string | null;
-}
 
 /** Os favorecidos cadastrados, com o nome que a tela mostra, para a condição "é o cadastrado". */
 export function payeeOptionsOf(list: PayeeEntry[]): PayeeOption[] {

@@ -1,8 +1,17 @@
 import { Component, ElementRef, booleanAttribute, computed, input, output, signal, viewChild } from '@angular/core';
 
 import { Popover } from '../shared/ui/popover';
-import type { PayeeOption } from './rule-editor';
-import { normalize } from './rule-form';
+import { normalize } from '../shared/rule-text';
+
+/** Um favorecido cadastrado, para a condição "favorecido é". */
+export interface PayeeOption {
+  id: number;
+  name: string;
+  /** quantas transações o favorecido tem (para os mais usados) */
+  count: number;
+  /** o outro nome, quando o mostrado é o apelido */
+  alias: string | null;
+}
 
 /** Uma linha da lista: um favorecido ou o título de uma seção. */
 interface Row {

@@ -2,7 +2,7 @@ import { Component, ElementRef, Injectable, computed, effect, inject, signal, un
 import { RouterLink } from '@angular/router';
 import { Subscription, forkJoin } from 'rxjs';
 
-import { AccountStore } from '../account/account-store';
+import { AccountStore } from '../ledger/account-store';
 import { ClassificationApi } from '../api/classification-api';
 import { apiMessage } from '../api/errors';
 import { HistoryApi } from '../api/history-api';
@@ -21,11 +21,13 @@ import { SidePanel } from '../shared/ui/side-panel';
 import { Skeleton } from '../shared/ui/skeleton';
 import { Tip } from '../shared/ui/tip';
 import { RuleDialogStore } from '../rule/rule-dialog';
-import { CategoryPicker } from './category-picker';
+import { CategoryPicker } from '../shared/ui/category-picker';
 import * as rules from './correction';
-import { MAX_TITLE_LENGTH, describeCondition, normalize } from '../rule/rule-form';
-import { Draft, Subject } from './correction';
-import { SavePlan, saveNotice } from './learned';
+import { MAX_TITLE_LENGTH, describeCondition, normalize } from '../shared/rule-text';
+import { Draft } from './correction';
+import * as payee from '../shared/payee';
+import { Subject } from '../shared/payee';
+import { SavePlan, saveNotice } from '../shared/learned';
 import { formatPayload } from './source-record';
 
 /** Abre o painel de correção de qualquer tela (Mês, Transações, Revisão, Recorrentes). */
@@ -231,8 +233,8 @@ export class TransactionDrawer {
   protected readonly fixed = computed(() => this.with((s) => rules.fixedReason(s), null));
   protected readonly joined = computed(() => this.allFacts().length > 1);
   protected readonly hasCounterparty = computed(() => this.with((s) => rules.hasCounterparty(s), false));
-  protected readonly reportedName = computed(() => this.with((s) => rules.reportedName(s), null));
-  protected readonly payeeName = computed(() => this.with((s) => rules.payeeName(s), ''));
+  protected readonly reportedName = computed(() => this.with((s) => payee.reportedName(s), null));
+  protected readonly payeeName = computed(() => this.with((s) => payee.payeeName(s), ''));
 
   /** A transação segue uma regra. */
   protected readonly followsRule = computed(() => this.with((s) => rules.followsRule(s), false));
@@ -298,7 +300,7 @@ export class TransactionDrawer {
           const s: Subject = { transaction, resolution, rule };
           this.subject.set(s);
           this.draft.set(rules.startDraft(s));
-          if (normalize(rules.reportedName(s)) && !rules.fixedReason(s) && transaction.source !== 'RULE') {
+          if (normalize(payee.reportedName(s)) && !rules.fixedReason(s) && transaction.source !== 'RULE') {
             subs.add(
               this.classification
                 .ruleSuggestions(id)
@@ -548,7 +550,7 @@ export class TransactionDrawer {
   private notice(s: Subject, plan: SavePlan): { text: string; detail: string } {
     const c = plan.correction;
     const account = c.accountId === undefined || c.accountId === null ? null : this.accounts.label(c.accountId);
-    return saveNotice(plan, rules.payeeName(s), rules.reportedName(s), account, 0);
+    return saveNotice(plan, payee.payeeName(s), payee.reportedName(s), account, 0);
   }
 
   /** Fecha o painel (ou vai para a transação que esperava) e avisa, com "Desfazer" para o lote da ação (ADR-0016). */

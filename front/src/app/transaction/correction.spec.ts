@@ -1,6 +1,7 @@
 import { FUTEBOL as FUTEBOL_CATEGORY, MERCADO, SALDO_INICIAL, counter, fact, transaction } from '../api/testing';
 import { Resolution, Rule, Transaction } from '../api/types';
-import { Draft, Subject, fixedReason, followsRule, isDirty, planSave, problem, saveLabel, staleRule, startDraft } from './correction';
+import { Draft, fixedReason, followsRule, isDirty, planSave, problem, saveLabel, staleRule, startDraft } from './correction';
+import { Subject } from '../shared/payee';
 
 function resolution(over: Partial<Resolution> = {}): Resolution {
   return {

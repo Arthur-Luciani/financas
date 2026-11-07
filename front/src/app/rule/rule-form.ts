@@ -1,12 +1,13 @@
-import { Channel, CorrectionRule, Rule, RuleDraft, RuleEntry, TextOp } from '../api/types';
+import { Channel, Rule, RuleDraft, RuleEntry, TextOp } from '../api/types';
 import { CHANNEL_LABELS } from '../ledger/transactions';
-import { formatBrl, formatDate, formatMoneyRaw, parseMoney } from '../shared/format';
+import { formatDate, formatMoneyRaw, parseMoney } from '../shared/format';
+import { conditionParts, normalize } from '../shared/rule-text';
 
 /**
  * O formulário de uma regra no editor de regras (ADR-0012, item 6; ADR-0014: meio, conta e documento),
  * sem Angular: o estado como digitado, de e para a {@link Rule} da API, e o que está errado nele.
- * É o único modelo de regra do front (ADR-0038): as constantes, a normalização e a frase da condição
- * também moram aqui.
+ * É o único modelo de regra do front (ADR-0038); a normalização, o tamanho do nome e a frase da condição, que
+ * outras telas também usam, moram em `shared/rule-text.ts` (ADR-0047).
  */
 
 /** A condição de valor da regra: nenhuma, igual, entre, até ou a partir de. */
@@ -42,63 +43,6 @@ export const DESCRIPTION_OPS: { op: DescriptionOp; label: string }[] = [
 
 /** "contém" com menos letras pegaria quase tudo (o mesmo limite do back). */
 export const MIN_PARTIAL_LENGTH = 3;
-
-/** Tamanho máximo do nome (igual ao back). */
-export const MAX_TITLE_LENGTH = 60;
-
-/** A forma com que as regras comparam texto: maiúsculas, sem acento, sem pontuação. */
-export function normalize(text: string | null | undefined): string {
-  return (text ?? '')
-    .normalize('NFD')
-    .replace(/\p{M}+/gu, '')
-    .toUpperCase()
-    .replace(/[^A-Z0-9]+/g, ' ')
-    .trim();
-}
-
-/** As condições de uma regra (a da sidebar ou uma gravada), sem o favorecido. */
-export type RuleConditions = Pick<
-  CorrectionRule,
-  'counterpartyOp' | 'counterpartyText' | 'descriptionOp' | 'descriptionText' | 'channels' | 'amountMin' | 'amountMax' | 'dayMin' | 'dayMax'
->;
-
-/** A condição em prosa, uma parte por condição: "de R$ 55,00", "nome contém AURORA", "Pix", "dia 1 a 10". */
-export function conditionParts(c: RuleConditions): string[] {
-  const parts: string[] = [];
-  if (c.counterpartyOp) {
-    const op = c.counterpartyOp === 'IS' ? 'é' : c.counterpartyOp === 'CONTAINS' ? 'contém' : 'começa com';
-    parts.push(`nome ${op} ${c.counterpartyText}`);
-  }
-  if (c.amountMin !== null && c.amountMax !== null) {
-    parts.push(c.amountMin === c.amountMax ? `de ${formatBrl(c.amountMin)}` : `de ${formatBrl(c.amountMin)} a ${formatBrl(c.amountMax)}`);
-  } else if (c.amountMin !== null) {
-    parts.push(`a partir de ${formatBrl(c.amountMin)}`);
-  } else if (c.amountMax !== null) {
-    parts.push(`até ${formatBrl(c.amountMax)}`);
-  }
-  if (c.descriptionOp) {
-    parts.push(
-      c.descriptionOp === 'IS'
-        ? `com ${c.descriptionText}`
-        : `descrição ${c.descriptionOp === 'STARTS_WITH' ? 'começa com' : 'contém'} ${c.descriptionText}`,
-    );
-  }
-  if (c.channels && c.channels.length > 0) {
-    parts.push(c.channels.map((k) => CHANNEL_LABELS[k]).join('/'));
-  }
-  if (c.dayMin !== null && c.dayMax !== null) {
-    parts.push(c.dayMin === c.dayMax ? `dia ${c.dayMin}` : `dia ${c.dayMin} a ${c.dayMax}`);
-  }
-  return parts;
-}
-
-/**
- * A condição em prosa, numa linha: "de R$ 55,00", "nome contém AURORA · de R$ 3.500,00 a
- * R$ 4.500,00", "com PIX ENVIADO · Pix · dia 1 a 10".
- */
-export function describeCondition(c: RuleConditions): string {
-  return conditionParts(c).join(' · ');
-}
 
 /**
  * A condição de favorecido: qualquer um, um cadastrado, o nome informado pelo banco ou, quando a
