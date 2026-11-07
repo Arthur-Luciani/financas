@@ -145,6 +145,11 @@
       campo de texto, com o foco no painel ou solto na página e sem lista suspensa ou diálogo aberto; Esc fecha. Cada tela dá a lista dela
       (a filtrada, de todas as páginas).
     </p>
+    <p class="hint">
+      Quem abre e fecha é o <code>SidePanels</code> (<code>shared/side-panels.ts</code>), o mesmo para a transação, o favorecido e a
+      atualização: um painel por vez (abrir um fecha o outro; com alteração não salva, o aberto pergunta antes), o foco volta a quem abriu e
+      mudar de tela fecha. O exemplo abaixo é só o componente.
+    </p>
     <div>
       <button class="btn btn-small" (click)="panelOpen.set(!panelOpen())">{{ panelOpen() ? 'Fechar o painel' : 'Abrir o painel' }}</button>
     </div>

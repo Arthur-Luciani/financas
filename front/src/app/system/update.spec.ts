@@ -111,6 +111,26 @@ describe('atualizar pelo app', () => {
     expect(panel.querySelector('button.update')).not.toBeNull();
   });
 
+  it('é um painel lateral como o da transação: sem véu nem modal; Esc fecha e o foco volta a quem abriu (#476)', () => {
+    store.refresh();
+    answer(status(NEW));
+    const see = el.querySelector('.notice') as HTMLElement;
+    see.focus();
+    click('.notice');
+    answer(status(NEW));
+
+    const panel = el.querySelector('app-side-panel')!;
+    expect(panel.getAttribute('aria-modal')).toBeNull();
+    expect(panel.getAttribute('role')).toBe('complementary');
+    expect(panel.classList).not.toContain('modal');
+    expect(el.querySelector('.veil')).toBeNull();
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    render();
+    expect(store.panelOpen()).toBe(false);
+    expect(document.activeElement).toBe(see);
+  });
+
   it('versão nova sem notas: o painel diz isso e ainda atualiza', () => {
     store.open();
     answer(status({ available: '1.3.0' }));

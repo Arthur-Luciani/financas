@@ -16,7 +16,8 @@ import { UpdateNotice } from './system/update-notice';
 import { UpdatePanel } from './system/update-panel';
 import { UpdateStore } from './system/update-store';
 import { RuleDialog } from './rule/rule-dialog';
-import { TransactionDrawer, TransactionDrawerStore } from './transaction/transaction-drawer';
+import { SidePanels } from './shared/side-panels';
+import { TransactionDrawer } from './transaction/transaction-drawer';
 
 /**
  * Casca do app: barra lateral (as Visões e os Cadastros, o "A fazer", sincronizar, versão nova e a
@@ -35,7 +36,7 @@ export class App {
   protected readonly overview = inject(OverviewStore);
   protected readonly syncService = inject(SyncService);
   private readonly update = inject(UpdateStore);
-  private readonly drawer = inject(TransactionDrawerStore);
+  private readonly panels = inject(SidePanels);
   protected readonly mode = inject(AppMode);
 
   protected readonly immersive = signal(false);
@@ -57,11 +58,11 @@ export class App {
         takeUntilDestroyed(),
       )
       .subscribe(() => {
-        // mudar de tela fecha o painel da transação; paginar ou trocar o filtro (só a query) não
+        // mudar de tela fecha o painel lateral, qualquer um (#356); paginar ou trocar o filtro (só a query) não
         const now = this.router.url.split(/[?#]/)[0];
         if (now !== path) {
           path = now;
-          this.drawer.close();
+          this.panels.close();
         }
         this.immersive.set(this.router.url.startsWith('/revisar'));
         if (this.router.parseUrl(this.router.url).queryParamMap.has('atualizacao')) {

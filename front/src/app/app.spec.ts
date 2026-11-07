@@ -5,7 +5,8 @@ import { Router, provideRouter } from '@angular/router';
 import { Component } from '@angular/core';
 
 import { App } from './app';
-import { TransactionDrawerStore } from './transaction/transaction-drawer';
+import { TransactionDrawerStore } from './shared/transaction-drawer-store';
+import { UpdateStore } from './system/update-store';
 
 @Component({ template: '' })
 class Blank {}
@@ -60,6 +61,33 @@ describe('casca do app', () => {
 
     await router.navigateByUrl('/categorias');
     expect(drawer.transactionId()).toBeNull();
+  });
+
+  it('mudar de tela fecha também o painel da atualização (#476)', async () => {
+    const router = TestBed.inject(Router);
+    const update = TestBed.inject(UpdateStore);
+    await router.navigateByUrl('/mes');
+    fixture.detectChanges();
+    update.open();
+    expect(update.panelOpen()).toBe(true);
+
+    await router.navigateByUrl('/mes?pagina=2');
+    expect(update.panelOpen()).toBe(true);
+
+    await router.navigateByUrl('/categorias');
+    expect(update.panelOpen()).toBe(false);
+  });
+
+  it('um painel por vez: abrir a atualização fecha o da transação (#476)', async () => {
+    const router = TestBed.inject(Router);
+    const drawer = TestBed.inject(TransactionDrawerStore);
+    const update = TestBed.inject(UpdateStore);
+    await router.navigateByUrl('/mes');
+    fixture.detectChanges();
+    drawer.open(7, [7, 8]);
+    update.open();
+    expect(drawer.transactionId()).toBeNull();
+    expect(update.panelOpen()).toBe(true);
   });
 
   it('a engrenagem do Sistema fica no rodapé, fora do menu, e acende em qualquer seção', async () => {

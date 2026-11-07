@@ -1,4 +1,4 @@
-import { Component, ElementRef, Injectable, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { Component, ElementRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Subscription, forkJoin } from 'rxjs';
 
@@ -14,7 +14,8 @@ import { UndoService } from '../shared/undo';
 import { channelLabel, facts, statusPending } from '../ledger/transactions';
 import { OverviewStore } from '../overview/overview-store';
 import { formatBrl, formatDateTime, formatDayMonth, maskAmounts } from '../shared/format';
-import { PanelTransition } from '../shared/panel-transition';
+import { SidePanels } from '../shared/side-panels';
+import { TransactionDrawerStore } from '../shared/transaction-drawer-store';
 import { valuesHidden } from '../shared/privacy';
 import { Money } from '../shared/ui/money';
 import { SidePanel } from '../shared/ui/side-panel';
@@ -31,89 +32,6 @@ import { outcomeNotice } from '../shared/learned';
 import { formatPayload } from './source-record';
 import { neighbor, panelKey, positionOf, typingIn } from '../shared/list-panel';
 import { PanelPosition } from '../shared/ui/panel-position';
-
-/** Abre o painel de correção de qualquer tela (Mês, Transações, Revisão, Recorrentes). */
-@Injectable({ providedIn: 'root' })
-export class TransactionDrawerStore {
-  readonly transactionId = signal<number | null>(null);
-  /** as transações da lista de onde o painel foi aberto, na ordem dela (para o ↑ e o ↓); vazio = sem navegação */
-  readonly ids = signal<readonly number[]>([]);
-  /** conta os salvamentos, para quem abriu o painel recarregar (a revisão) */
-  readonly saved = signal(0);
-  /** conta as trocas feitas com ↑/↓ (não o clique nem o Esc): a lista ao lado rola para manter a linha aberta à vista */
-  readonly reveal = signal(0);
-  /** o sentido da última troca com ↑/↓ (1 = para baixo), para a lista deixar a folga do lado certo */
-  revealDirection: 1 | -1 = 1;
-  /** o painel tem alteração não salva? (quem responde é o painel aberto) */
-  hasUnsaved: () => boolean = () => false;
-  /** a troca de transação que espera o usuário salvar ou descartar a alteração */
-  readonly switchTo = signal<{ id: number; ids: readonly number[] } | null>(null);
-  /** ao abrir, o foco vai para o painel? (a lista que navega com as setas, como o Mês, fica com ele) */
-  focusPanel = true;
-  /** de onde o painel foi aberto, para devolver o foco ao fechar */
-  private origin: HTMLElement | null = null;
-  private readonly panelTransition = inject(PanelTransition);
-
-  /** a troca pendente ou em curso veio de ↑/↓? */
-  private revealNext = false;
-
-  open(transactionId: number, ids: readonly number[] = [], byKey = false, focusPanel = true): void {
-    this.panelTransition.settle();
-    this.revealNext = byKey;
-    this.focusPanel = focusPanel;
-    const current = this.transactionId();
-    if (current !== null && current !== transactionId && this.hasUnsaved()) {
-      this.switchTo.set({ id: transactionId, ids });
-      return;
-    }
-    this.go(transactionId, ids);
-  }
-
-  private go(transactionId: number, ids: readonly number[]): void {
-    this.panelTransition.settle();
-    if (this.transactionId() === null && typeof document !== 'undefined') {
-      this.origin = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    }
-    this.switchTo.set(null);
-    if (this.revealNext) {
-      const from = this.ids().indexOf(this.transactionId() ?? -1);
-      this.revealDirection = ids.indexOf(transactionId) < from ? -1 : 1;
-    }
-    const show = (): void => {
-      this.ids.set(ids);
-      this.transactionId.set(transactionId);
-    };
-    // o painel abrindo faz o conteúdo recuar: a mudança passa pela transição (#458); a troca entre transações, não
-    this.panelTransition.change(this.transactionId() !== null, true, show);
-    if (this.revealNext) {
-      this.revealNext = false;
-      this.reveal.update((n) => n + 1);
-    }
-  }
-
-  /** Vai para a transação que esperava (depois de salvar ou de descartar). */
-  confirmSwitch(): void {
-    const next = this.switchTo();
-    if (next) {
-      this.go(next.id, next.ids);
-    }
-  }
-
-  close(): void {
-    this.panelTransition.settle();
-    const hide = (): void => {
-      this.transactionId.set(null);
-      this.ids.set([]);
-      this.switchTo.set(null);
-    };
-    this.panelTransition.change(this.transactionId() !== null, false, hide);
-    const origin = this.origin;
-    this.origin = null;
-    if (origin?.isConnected) {
-      origin.focus();
-    }
-  }
-}
 
 /** Os registros de origem de um lançamento de fato, para a aba "Como veio do banco". */
 interface FactRecords {
@@ -145,6 +63,8 @@ export class TransactionDrawer {
   private readonly undoService = inject(UndoService);
   private readonly ruleDialog = inject(RuleDialogStore);
   protected readonly drawer = inject(TransactionDrawerStore);
+  /** o painel lateral comum: a troca que espera a alteração não salva */
+  protected readonly panels = inject(SidePanels);
   protected readonly accounts = inject(AccountStore);
 
   /** conta as regras gravadas pelo diálogo, para recarregar a transação aberta */
@@ -527,11 +447,11 @@ export class TransactionDrawer {
     const ask = this.askRule();
     if (ask) {
       // "Salvar e abrir a regra": o painel fica, recarregado, com o diálogo por cima
-      this.drawer.switchTo.set(null);
+      this.panels.stay();
       this.reload.update((n) => n + 1);
       this.launchRuleAfterSave(ask.suggestion);
-    } else if (this.drawer.switchTo()) {
-      this.drawer.confirmSwitch();
+    } else if (this.panels.waiting()) {
+      this.panels.proceed();
     } else {
       this.close();
     }

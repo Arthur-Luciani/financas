@@ -7,7 +7,9 @@ import { ACCOUNTS, LAZER, MERCADO, counter, fact, transaction, outcome } from '.
 import { OrderResult, Resolution, Rule, RuleEntry, RuleSuggestion, Transaction } from '../api/types';
 import { RuleDialogStore } from '../rule/rule-dialog';
 import { ToastStore } from '../shared/toast';
-import { TransactionDrawer, TransactionDrawerStore } from './transaction-drawer';
+import { TransactionDrawer } from './transaction-drawer';
+import { SidePanels } from '../shared/side-panels';
+import { TransactionDrawerStore } from '../shared/transaction-drawer-store';
 
 const RESOLUTION: Resolution = {
   transactionId: 1,
@@ -547,6 +549,35 @@ describe('sidebar de correção (tela)', () => {
           outcome: outcome({ accountId: MERCADO.id }),
         });
       await render();
+      expect(store().transactionId()).toBe(2);
+    });
+
+    it('um painel por vez: abrir outro painel (a atualização) fecha a transação, perguntando antes se há alteração (#476)', async () => {
+      const panels = TestBed.inject(SidePanels);
+      let other = false;
+      const update = { hide: () => (other = false) };
+      await openList(1, [1, 2]);
+      const name = el.querySelector<HTMLInputElement>('.name-input')!;
+      name.value = 'Outro nome';
+      name.dispatchEvent(new Event('input'));
+      await render();
+
+      panels.open(update, () => (other = true));
+      await render();
+      expect(other).toBe(false);
+      expect(store().transactionId()).toBe(1);
+      expect(el.querySelector('.switch-note')?.textContent).toContain('alterações não salvas');
+
+      button('Descartar').click();
+      await render();
+      expect(other).toBe(true);
+      expect(store().transactionId()).toBeNull();
+      expect(el.querySelector('app-side-panel')).toBeNull();
+
+      // sem alteração, abre a transação de volta e a outra some
+      store().open(2, [1, 2]);
+      await render();
+      expect(other).toBe(false);
       expect(store().transactionId()).toBe(2);
     });
   });
