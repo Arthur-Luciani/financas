@@ -39,8 +39,6 @@ public record Transaction(Long id, LocalDate date, List<Entry> entries, String t
 
 	public static final int MAX_TITLE_LENGTH = 60;
 
-	private static final int CNPJ_LENGTH = 14;
-
 	public Transaction {
 		events = events == null ? List.of() : List.copyOf(events);
 		Objects.requireNonNull(date, "date must not be null");
@@ -422,15 +420,15 @@ public record Transaction(Long id, LocalDate date, List<Entry> entries, String t
 		return raised.withDocumentEvents(counterpartyCnpjs());
 	}
 
-	/** Os CNPJs completos (14 dígitos, sem máscara) que as contrapartes dos fatos informam. */
+	/** Os CNPJs completos que as contrapartes dos fatos não removidos informam. */
 	private Set<String> counterpartyCnpjs() {
 		Set<String> cnpjs = new TreeSet<>();
 		for (Entry fact : facts()) {
 			ReportedCounterparty counterparty = fact.counterparty();
-			String document = counterparty == null || counterparty.document() == null ? null
-					: counterparty.document().replaceAll("[^0-9*]", "");
-			if (document != null && document.length() == CNPJ_LENGTH && !document.contains("*")) {
-				cnpjs.add(document);
+			String cnpj = fact.status() == EntryStatus.REMOVED || counterparty == null ? null
+					: ReportedCounterparty.completeCnpj(counterparty.document());
+			if (cnpj != null) {
+				cnpjs.add(cnpj);
 			}
 		}
 		return cnpjs;
@@ -439,8 +437,11 @@ public record Transaction(Long id, LocalDate date, List<Entry> entries, String t
 	/** Com um {@link CounterpartyDocumentReported} para cada CNPJ dos fatos que não está em {@code known}. */
 	private Transaction withDocumentEvents(Set<String> known) {
 		Transaction result = this;
+		Set<String> raised = new HashSet<>(known);
+		events.stream().filter(CounterpartyDocumentReported.class::isInstance)
+			.forEach(event -> raised.add(((CounterpartyDocumentReported) event).cnpj()));
 		for (String cnpj : counterpartyCnpjs()) {
-			if (!known.contains(cnpj)) {
+			if (raised.add(cnpj)) {
 				result = result.withEvent(new CounterpartyDocumentReported(id, cnpj));
 			}
 		}

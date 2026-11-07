@@ -186,6 +186,13 @@ implementações, que ficou sem uso). A tarefa única `cnpj-contrapartes` (`publ
 **Decisões.** O documento é normalizado (só dígitos) no domínio e na tarefa, porque a fonte pode mandar pontuado. O
 evento da tarefa leva a primeira transação que trouxe o CNPJ.
 
+**Revisão (`/code-review`).** Corrigido aqui: a regra do CNPJ completo mora só em `ReportedCounterparty.completeCnpj`
+(domínio, tarefa única e guarda do caso de uso); fato `REMOVED` não levanta evento; o evento já levantado e ainda não
+publicado não é repetido. Aceito: um evento por transação com CNPJ mesmo com resposta guardada (a consulta só lê
+`entries.exists`; o volume é de um sync) → descartada (custo baixo, e filtrar no domínio pediria o `ledger` conhecer
+`company`, que é "Parar se"); a tarefa única em uma transação só → descartada (roda uma vez e tenta de novo na subida
+seguinte).
+
 **Pegadinhas.** Agora toda transação com CNPJ gera dois eventos se o favorecido também nasce dela
 (`CounterpartyDocumentReported` e `PayeeDocumentAdded`): a fila é de uma thread e o caso de uso dedupa pela resposta
 guardada, mas os testes que contavam eventos por CNPJ passaram a filtrar pelo tipo. A tarefa publica também CNPJ que só

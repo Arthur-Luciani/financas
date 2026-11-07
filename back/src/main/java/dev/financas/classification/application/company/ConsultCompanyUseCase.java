@@ -6,6 +6,7 @@ import org.springframework.stereotype.Service;
 
 import dev.financas.classification.application.Reclassifier;
 import dev.financas.classification.domain.company.CompanyEntry;
+import dev.financas.ledger.domain.transaction.ReportedCounterparty;
 
 /**
  * A consulta de um CNPJ (ADR-0041, ADR-0045, ADR-0046), chamada pelos eventos {@code PayeeDocumentAdded} e
@@ -38,7 +39,7 @@ public class ConsultCompanyUseCase {
 	 * @throws CompanyRegistryUnavailable se a BrasilAPI não respondeu
 	 */
 	public void execute(String cnpj) {
-		if (entries.exists(cnpj)) {
+		if (ReportedCounterparty.completeCnpj(cnpj) == null || entries.exists(cnpj)) {
 			return;
 		}
 		switch (registry.lookup(cnpj)) {

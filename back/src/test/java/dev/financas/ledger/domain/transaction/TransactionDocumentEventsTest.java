@@ -78,4 +78,15 @@ class TransactionDocumentEventsTest {
 
 		assertThat(reported(revised)).hasSize(1);
 	}
+
+	@Test
+	void aRemovedFactAndARepeatedCnpjInTheSameTransactionRaiseNothingExtra() {
+		Transaction removed = pending(fact(corrente, "-10.00", EntryStatus.REMOVED, "Loja", "11222333000181"));
+		Transaction twice = pending(fact(corrente, "-10.00", EntryStatus.POSTED, "Loja", "11222333000181"))
+			.join(pending(fact(corrente, "10.00", EntryStatus.POSTED, "Loja", "11.222.333/0001-81").withId(2L)),
+					ClassificationSource.MANUAL);
+
+		assertThat(reported(removed)).isEmpty();
+		assertThat(reported(twice)).hasSize(1);
+	}
 }

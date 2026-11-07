@@ -11,9 +11,9 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import dev.financas.classification.domain.payee.PayeeDocumentAdded;
-import dev.financas.classification.domain.payee.PayeeIdentifier;
 import dev.financas.history.application.DomainEventPublisher;
 import dev.financas.ledger.domain.transaction.CounterpartyDocumentReported;
+import dev.financas.ledger.domain.transaction.ReportedCounterparty;
 
 /**
  * A tarefa única {@code cnpj-pendentes} (ADR-0045, item 12): na primeira subida depois da atualização, publica
@@ -24,8 +24,6 @@ import dev.financas.ledger.domain.transaction.CounterpartyDocumentReported;
 public class PendingCompaniesRepository {
 
 	static final String TASK = "cnpj-pendentes";
-
-	private static final int CNPJ_LENGTH = 14;
 
 	static final String COUNTERPARTY_TASK = "cnpj-contrapartes";
 
@@ -91,8 +89,8 @@ public class PendingCompaniesRepository {
 			.query((rs, i) -> new Reported(rs.getLong("transaction_id"), rs.getString("document")))
 			.list()
 			.forEach(r -> {
-				String digits = PayeeIdentifier.normalizedDocument(r.cnpj());
-				if (digits != null && digits.length() == CNPJ_LENGTH && !digits.contains("*")) {
+				String digits = ReportedCounterparty.completeCnpj(r.cnpj());
+				if (digits != null) {
 					firstTransaction.merge(digits, r.transactionId(), Math::min);
 				}
 			});
