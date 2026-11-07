@@ -73,7 +73,7 @@ class HealthFlowTest extends FlowTest {
 				String.class);
 
 		assertThat(tables).containsExactly("account", "aggregate_change", "balance_assertion", "change_batch", "company", "entry", "event_publication",
-				"flyway_schema_history", "join_suggestion_dismissed", "ledger_transaction", "one_time_task", "order_search", "payee", "payee_identifier",
+				"flyway_schema_history", "join_suggestion_dismissed", "ledger_transaction", "one_time_task", "order_search", "payee", "payee_identifier", "payee_merge_dismissed",
 				"recurring_dismissed", "review_mark", "rule", "rule_suggestion_dismissed", "source_account", "source_connection", "source_record",
 				"transaction_resolution");
 		assertThat(migrations).containsExactly("V1__baseline.sql", "V2__livro.sql", "V3__historico.sql",
