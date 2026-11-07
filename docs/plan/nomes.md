@@ -272,9 +272,14 @@ texto igual. A pergunta de juntar usa o nome mostrado (`firstName`/`secondName` 
 dizem "deste favorecido" (`guess.ts` e `SuggestionsUseCase`). Transações: nome próprio + favorecido, ou só o
 favorecido. Contrato e `schema.d.ts` regenerados.
 
-**Decisões.** Pendente sem contraparte (sem `payeeName`) mantém o nome no campo: é a única identificação dela. Os
-textos do `RuleHint` em `ListPayeesUseCase` (painel do favorecido) seguem `SuggestionsUseCase.reason` sem prefixo e
-são reescritos na etapa 5, com o painel. Mês, A fazer e Recorrentes conferidos: mostram um nome só.
+**Decisões.** Pendente sem contraparte (sem `payeeName`) mantém o nome no campo: é a única identificação dela (o
+contrato diz "fica vazio" para o caso com favorecido, que é o que vale). Os textos do `RuleHint` em
+`ListPayeesUseCase` já são só o motivo (`SuggestionsUseCase.reason`), sem nome nenhum, e o painel é do próprio
+favorecido: não há o que repetir. Mês, A fazer e Recorrentes conferidos: mostram um nome só.
+
+**Pendências.** O texto do `RuleHint` → descartada (já não traz nome; a etapa 5 reorganiza o aviso no painel). Pendente
+sem contraparte com o nome no campo → descartada (sem favorecido não há outra identificação). Resultados:
+`mvn install` (1383 testes), `npm test` (540), lint, format, `verificar.mjs` e `rodar.mjs` (36 jornadas) verdes.
 
 **Pegadinhas.** O jar de `mvn install -Dskip.npm` não leva o front: as jornadas pedem o build completo.
 
