@@ -16,6 +16,11 @@ public enum AccountType {
 	INVESTMENT("investimento", ASSET), CASH("dinheiro", ASSET),
 	/** Conta sua que o Cofre não acompanha (sem lançamentos de fato): destino das transferências. */
 	OWN_UNTRACKED("conta própria não acompanhada", ASSET),
+	/**
+	 * Valor a receber de terceiros (o racha de uma conta, ADR-0048): ativo, sem fonte e não acompanhado, uma conta
+	 * por devedor.
+	 */
+	RECEIVABLE("valor a receber", ASSET),
 	CREDIT_CARD("cartão de crédito", LIABILITY), LOAN("empréstimo", LIABILITY),
 	/** Categoria: conta de despesa (gasto) ou de receita. */
 	CATEGORY("categoria", EXPENSE, INCOME),
@@ -52,6 +57,6 @@ public enum AccountType {
 
 	/** Conta sua acompanhada: recebe lançamentos de fato vindos de uma fonte. */
 	public boolean isTracked() {
-		return this != OWN_UNTRACKED && (allows(ASSET) || allows(LIABILITY));
+		return this != OWN_UNTRACKED && this != RECEIVABLE && (allows(ASSET) || allows(LIABILITY));
 	}
 }

@@ -150,6 +150,12 @@ conta de despesa ou de receita; a tela continua chamando-as de "categorias". O `
 as regras do conjunto: nome único sem caixa entre todas as contas, dois níveis (a filha herda classe e
 tipo da mãe), posição entre as irmãs, arquivar a mãe arquiva as filhas.
 
+**Contas a receber** (`RECEIVABLE`, ADR-0048). Tipo de conta de classe ativo e **não acompanhado**
+(`isTracked()` falso: não recebe lançamento de fato e fica fora de patrimônio, cobertura e âncoras). Uma mãe de
+topo "A receber" (criada na primeira divisão, não numa migração) e uma filha por devedor, uma pessoa ou um grupo
+("Ana e Bruno"). O saldo da filha é o que o devedor deve (a soma dos lançamentos, como em qualquer conta). Como
+é ativo, o que vai para ela é transferência na natureza derivada, fora do gasto do Mês.
+
 | Conta de sistema (`SystemAccount`) | Classe | Para quê |
 |---|---|---|
 | A classificar (`SUSPENSE`) | patrimônio | a contrapartida de quem ainda não foi classificado |
@@ -191,6 +197,12 @@ só com dígitos, conta `banco|agência|número`, nomes normalizados por `Counte
 de no máximo um favorecido; e apelido. Não guarda conta nem marca: a conta de um favorecido é uma **regra do
 favorecido** (abaixo), a única fonte (ADR-0036; a tabela `payee` não tem mais as colunas `default_account_id` e
 `self`, recriada na V10). A resolução procura por documento, depois conta, depois nome.
+
+**Racha** (`application.split`, ADR-0048). `SplitBillUseCase` divide uma **saída** de um fato só (não saldo de
+abertura) com `Transaction.split` `MANUAL`: a parte do usuário numa categoria de despesa e uma parte por devedor na
+conta "A receber" dele (a conta vem por id ou pelo nome, que `ReceivableAccounts` acha sem diferenciar caixa ou cria,
+com a mãe). Para cada favorecido cadastrado ligado ao devedor, cria a regra do favorecido "entrada → conta do devedor"
+no fim da ordem, salvo se ela já existe. Tudo num lote `TRANSACTION`, que o desfazer reverte inteiro.
 
 **Regra** (`domain.rule`): condições sobre o lançamento de fato, todas precisam casar (favorecido,
 contraparte e descrição com `IS`/`CONTAINS`/`STARTS_WITH`, meios, direção, valor, dia do mês, conta,
