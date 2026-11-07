@@ -440,3 +440,37 @@ sugestão de juntar e separa um identificador com a confirmação.
   favorecido") no PR (`comprovar-pr`), para o usuário comparar com o canvas no PR final.
 
 ### Handoff
+
+**Feito.** O painel do favorecido virou a ficha (quadro B): a ficha **EMPRESA** (razão social, ramo e CNPJ com máscara, só com
+resposta guardada), **NOME NO COFRE** com a origem ("Hoje: o nome fantasia do CNPJ…" / "o nome que o banco manda"),
+**COMO CHEGA DO BANCO** com a contagem por identificador e o menu ⋯ "Não é este favorecido…" (confirmação no lugar, com a
+contagem; só chama o `separate` depois do botão), o aviso de regra logo acima de **REGRAS** e **PODE SER O MESMO** com a
+comparação "Este | O outro" e os botões "Juntar os dois" e "São diferentes". Back: migração V20 (`cnae_description` em
+`company`, tabela `payee_merge_dismissed`); `Company.cnaeDescription` (a BrasilAPI `cnae_fiscal_descricao`; o `activity()`
+escreve com `DisplayNames`); a tarefa única `cnpj-ramo`, que publica `CounterpartyDocumentReported` sem transação, e o
+`ConsultCompanyUseCase.completeActivity`, que consulta de novo e só completa o ramo; `Kind.MERGE` e
+`POST /api/payees/merge-suggestions/dismissed`; no `ListPayeesUseCase.Entry` saem o `registryName` e entram `company`,
+`identifiers` com `transactionCount`, `firstDate` e a `MergeSuggestion` detalhada (assinatura `MERGE:<a>|<b>` simétrica,
+sem as dispensadas). Front: `formatCnpj`, `ownCnpj`/`periodText`, o painel e a jornada `favorecido.e2e.mjs`.
+
+**Decisões.** A reconsulta do ramo é só da tarefa (o evento sem transação), nunca do fluxo normal: uma resposta que a
+BrasilAPI sempre devolve sem ramo não vira consulta a cada transação. O upsert só preenche o `cnae_description` ausente;
+nome, CNAE e data da consulta ficam como estavam. A ficha de quem chega sem cadastro usa o CNPJ da contraparte. O menu ⋯
+é o `app-popover` existente.
+
+**Pegadinhas.** `firstDate` entrou no `PayeeEntry` (o contrato não listava) porque a comparação "Período" do quadro B mostra
+os dois lados; é derivada dos dados já carregados. O front mandava o objeto inteiro do identificador ao `separate`
+(agora só `kind` e `value`). `HealthFlowTest` conta tabelas e migrações: sobe com cada migração nova. O `mvn install -o`
+não monta o jar (o plugin de jar não está no cache offline): `mvn package -DskipTests` com rede.
+
+**Revisão (`/code-review`).** Corrigido aqui: reconsulta em toda transação de CNPJ sem ramo (agora só a tarefa); o
+upsert reescrevia nome e data (agora só o ramo); `menuFor`/`separating` guardavam o objeto e perdiam o estado ao recarregar
+(agora a chave `kind:valor`); a dispensa aceitava qualquer texto (agora só `MERGE:` e até 300 caracteres). Descartada:
+assinatura com `|` sem escape (a chave do nome só tem letras e dígitos); a dispensa de nome sem cadastro se perde ao
+cadastrar (a identidade muda e a sugestão é outra); `getFirst()` dos fatos (mesmo padrão do resto da classe, transação
+sem fato não chega à lista); falha do `load()` depois de "São diferentes" (o `load()` não trata erro em nenhuma ação desta tela).
+
+**Pendências.** O orçamento do bundle inicial acusa 582 kB para 550 kB de aviso no `mvn install` → descartada (é aviso, o
+código novo está na página lazy do painel; não medi se já vinha acima na entrega). O "GIF/prints" do `comprovar-pr` ficam
+no PR. Resultados: `mvn install` (1387 testes do back), `npm test` (552), lint, format, `verificar.mjs` e `rodar.mjs`
+(39 jornadas) verdes.

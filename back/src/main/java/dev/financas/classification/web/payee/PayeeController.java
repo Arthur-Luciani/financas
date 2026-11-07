@@ -34,6 +34,8 @@ import dev.financas.history.web.BatchView;
 @RequestMapping("/api/payees")
 class PayeeController {
 
+	private static final int MAX_SIGNATURE = 300;
+
 	private final ListPayeesUseCase listPayees;
 
 	private final EditPayeesUseCase editPayees;
@@ -119,7 +121,7 @@ class PayeeController {
 	/** "São diferentes": o par deixa de ser sugerido para juntar. */
 	@PostMapping("/merge-suggestions/dismissed")
 	void dismissMerge(@RequestBody DismissMergeRequest request) {
-		if (request.signature() == null || request.signature().isBlank()) {
+		if (request.signature() == null || !request.signature().startsWith("MERGE:") || request.signature().length() > MAX_SIGNATURE) {
 			throw new IllegalArgumentException("Informe a sugestão a dispensar");
 		}
 		listPayees.dismissMerge(request.signature());

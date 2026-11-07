@@ -19,6 +19,6 @@ public interface CompanyEntryRepository {
 
 	List<CompanyEntry> findAll();
 
-	/** Guarda a resposta; uma já guardada só muda para completar a descrição do ramo que faltava. */
+	/** Guarda a resposta; uma já guardada só ganha a descrição do ramo que faltava, nada mais muda. */
 	void save(CompanyEntry entry);
 }

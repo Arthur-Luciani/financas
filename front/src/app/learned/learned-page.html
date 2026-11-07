@@ -136,19 +136,19 @@
           class="link-btn alias-menu"
           type="button"
           aria-haspopup="menu"
-          [attr.aria-expanded]="menuFor() === i"
+          [attr.aria-expanded]="menuFor() === idKey(i)"
           [attr.aria-label]="'Mais sobre ' + i.value"
           (click)="toggleMenu(i)"
         >
           ⋯
         </button>
-        @if (menuFor() === i) {
+        @if (menuFor() === idKey(i)) {
         <app-popover class="alias-popover" role="menu" outside="pass" [anchor]="menuButton" (closed)="menuFor.set(null)">
           <button class="menu-item" type="button" role="menuitem" (click)="askSeparate(i)">Não é este favorecido…</button>
         </app-popover>
         } }
       </div>
-      @if (separating() === i) {
+      @if (separating() === idKey(i)) {
       <div class="alert alert-warn confirm" role="alertdialog" aria-label="Confirmar">
         <strong>Tirar {{ i.value }} deste favorecido?</strong>
         <span>

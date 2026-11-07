@@ -10,7 +10,7 @@ import dev.financas.ledger.domain.transaction.ReportedCounterparty;
 
 /**
  * A consulta de um CNPJ (ADR-0041, ADR-0045, ADR-0046), chamada pelos eventos {@code PayeeDocumentAdded} e
- * {@code CounterpartyDocumentReported}. Relê o estado: com resposta guardada, não faz nada (a achada sem o ramo é consultada de novo, para completá-lo); favorecido cadastrado não é
+ * {@code CounterpartyDocumentReported}. Relê o estado: com resposta guardada, não faz nada ; favorecido cadastrado não é
  * exigido, o CNPJ de toda contraparte que chega vale uma consulta. Guarda "achou" e "não existe"; no "indisponível" lança
  * {@link CompanyRegistryUnavailable}, e a publicação espera a fonte voltar. Não passa por lote: a resposta é fato externo.
  */
@@ -34,12 +34,30 @@ public class ConsultCompanyUseCase {
 	}
 
 	/**
+	 * Completa o ramo da empresa achada cuja resposta foi guardada sem ele (a tarefa {@code cnpj-ramo}, ADR-0046): consulta
+	 * de novo uma vez e só preenche a descrição. Sem resposta guardada ou já com o ramo, não faz nada.
+	 *
+	 * @throws CompanyRegistryUnavailable se a BrasilAPI não respondeu
+	 */
+	public void completeActivity(String cnpj) {
+		if (!entries.lacksActivity(cnpj)) {
+			return;
+		}
+		switch (registry.lookup(cnpj)) {
+			case CompanyRegistry.Lookup.Found found -> entries.save(CompanyEntry.found(found.company(), clock.instant()));
+			case CompanyRegistry.Lookup.NotFound ignored -> {
+			}
+			case CompanyRegistry.Lookup.Unavailable unavailable -> throw new CompanyRegistryUnavailable(unavailable.reason());
+		}
+	}
+
+	/**
 	 * Consulta o CNPJ e guarda a resposta, se ainda for preciso.
 	 *
 	 * @throws CompanyRegistryUnavailable se a BrasilAPI não respondeu
 	 */
 	public void execute(String cnpj) {
-		if (ReportedCounterparty.completeCnpj(cnpj) == null || (entries.exists(cnpj) && !entries.lacksActivity(cnpj))) {
+		if (ReportedCounterparty.completeCnpj(cnpj) == null || entries.exists(cnpj)) {
 			return;
 		}
 		switch (registry.lookup(cnpj)) {

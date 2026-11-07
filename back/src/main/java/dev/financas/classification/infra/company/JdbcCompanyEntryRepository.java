@@ -61,9 +61,7 @@ public class JdbcCompanyEntryRepository implements CompanyEntryRepository {
 		jdbc.sql("""
 				INSERT INTO company (cnpj, found, trade_name, legal_name, cnae, cnae_description, consulted_at)
 				VALUES (:cnpj, :found, :trade, :legal, :cnae, :activity, :at)
-				ON CONFLICT (cnpj) DO UPDATE SET found = excluded.found, trade_name = excluded.trade_name,
-					legal_name = excluded.legal_name, cnae = excluded.cnae, cnae_description = excluded.cnae_description,
-					consulted_at = excluded.consulted_at
+				ON CONFLICT (cnpj) DO UPDATE SET cnae_description = excluded.cnae_description
 				WHERE excluded.found = 1 AND company.found = 1 AND company.cnae_description IS NULL""")
 			.param("cnpj", entry.cnpj())
 			.param("found", company == null ? 0 : 1)

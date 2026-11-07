@@ -142,8 +142,9 @@ export class LearnedPage {
   protected readonly ownCnpjOf = ownCnpj;
   protected readonly cnpjOrDash = (value: string | null | undefined) => (value ? formatCnpj(value) : '—');
   /** o identificador com o menu ⋯ aberto, e o que espera a confirmação do "Não é este favorecido" */
-  protected readonly menuFor = signal<PayeeIdentifierCount | null>(null);
-  protected readonly separating = signal<PayeeIdentifierCount | null>(null);
+  protected readonly menuFor = signal<string | null>(null);
+  protected readonly separating = signal<string | null>(null);
+  protected readonly idKey = (i: PayeeIdentifierCount): string => i.kind + ':' + i.value;
   /** de onde vem o nome mostrado: sem linha quando é o apelido */
   protected readonly nameOrigin = (e: PayeeEntry): string =>
     e.nameSource === 'COMPANY'
@@ -414,13 +415,13 @@ export class LearnedPage {
   }
 
   protected toggleMenu(i: PayeeIdentifierCount): void {
-    this.menuFor.set(this.menuFor() === i ? null : i);
+    this.menuFor.set(this.menuFor() === this.idKey(i) ? null : this.idKey(i));
   }
 
   /** "Não é este favorecido…" do menu: a confirmação abre no lugar, sem gravar. */
   protected askSeparate(i: PayeeIdentifierCount): void {
     this.menuFor.set(null);
-    this.separating.set(i);
+    this.separating.set(this.idKey(i));
   }
 
   /** "São diferentes": o par deixa de ser sugerido, e a lista recarrega com o painel aberto. */

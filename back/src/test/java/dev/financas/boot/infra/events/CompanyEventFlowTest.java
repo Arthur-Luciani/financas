@@ -338,4 +338,19 @@ class CompanyEventFlowTest extends FlowTest {
 		assertThat(registry.asked).containsOnlyOnce(cnpj);
 		assertThat(pending.publishActivityOnce()).isZero();
 	}
+
+	@Test
+	void aNewTransactionWithAStoredCnpjWithoutTheActivityDoesNotConsultAgain() throws InterruptedException {
+		String cnpj = "40414243000177";
+		entries.save(dev.financas.classification.domain.company.CompanyEntry.found(
+				new Company(cnpj, "Sem Ramo", "SEM RAMO LTDA", "5611203"), Instant.parse("2026-01-01T00:00:00Z")));
+
+		pix("Loja Sem Ramo", cnpj);
+		await(() -> reportedEvents(cnpj) == 1);
+		await(() -> jdbc.sql("SELECT COUNT(*) FROM event_publication WHERE completion_date IS NULL").query(Integer.class)
+			.single() == 0);
+
+		assertThat(registry.asked).doesNotContain(cnpj);
+		assertThat(entries.lacksActivity(cnpj)).isTrue();
+	}
 }
