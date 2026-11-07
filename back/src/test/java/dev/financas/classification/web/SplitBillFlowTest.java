@@ -168,4 +168,37 @@ class SplitBillFlowTest extends ClassificationFlowTest {
 			.isEqualTo("\"A receber\" não é a conta de um devedor");
 		assertThat(transaction(id).get("source").asString()).isEqualTo("MANUAL");
 	}
+
+	@Test
+	void refusesAJoinedTransactionAndTheOpeningBalance() {
+		long checking = checking("Caixa");
+		long food = category("Jantares 6");
+		pixToPerson(checking, "-70.00", "2026-08-10", "Lanchonete");
+		// o estorno se junta sozinho à saída
+		record(checking, "70.00", "2026-08-11", "REVERSAL", "PIX DEVOLVIDO", Map.of("name", "Lanchonete"));
+		long joined = list(api().get("/api/transactions?from=2026-08-01&to=2026-08-31&accountId=" + checking).ok())
+			.stream()
+			.filter(tx -> list(tx.get("entries")).stream().filter(e -> e.get("role").asString().equals("FACT")).count() == 2)
+			.findFirst()
+			.orElseThrow()
+			.get("id")
+			.asLong();
+		assertThat(error(joined, bill(food, "30.00", debtor("Ana", "40.00"))))
+			.isEqualTo("Uma transação juntada não se divide em um racha");
+
+		api().post(Map.of("date", "2026-08-31", "balance", "100.00"), "/api/accounts/{id}/anchors", checking).ok();
+		long opening = list(api().get("/api/transactions?from=2026-01-01&to=2026-12-31&accountId=" + checking).ok())
+			.stream()
+			.filter(tx -> list(tx.get("entries")).stream()
+				.anyMatch(e -> "OPENING_BALANCE".equals(e.get("accountSystem").asString(null))))
+			.findFirst()
+			.orElseThrow()
+			.get("id")
+			.asLong();
+		var response = api().post(bill(food, "30.00", debtor("Ana", "40.00")), "/api/transactions/{id}/split-bill",
+				opening);
+		assertThat(response.status()).isEqualTo(409);
+		assertThat(response.body().get("message").asString())
+			.isEqualTo("O saldo de abertura é calculado pela âncora e não muda à mão");
+	}
 }

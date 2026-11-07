@@ -6,6 +6,7 @@ import static dev.financas.ledger.domain.Contas.persistida;
 import static dev.financas.ledger.domain.Contas.propriasNaoAcompanhadas;
 import static dev.financas.ledger.domain.Contas.saldoInicial;
 import static dev.financas.ledger.domain.Contas.umCartao;
+import static dev.financas.ledger.domain.Contas.umDevedor;
 import static dev.financas.ledger.domain.Contas.umaCategoria;
 import static dev.financas.ledger.domain.Contas.umaCategoriaDeReceita;
 import static dev.financas.ledger.domain.Contas.umaCorrente;
@@ -18,6 +19,9 @@ import java.time.LocalDate;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+
+import dev.financas.ledger.domain.transaction.Entry;
+import dev.financas.ledger.domain.transaction.EntryStatus;
 
 class AccountTest {
 
@@ -230,6 +234,16 @@ class AccountTest {
 		assertThat(devedor.klass()).isEqualTo(AccountClass.ASSET);
 		assertThatThrownBy(() -> Account.tracked("A receber", AccountType.RECEIVABLE, null, null, 0))
 			.isInstanceOf(IllegalArgumentException.class);
+	}
+
+	@Test
+	void aFactEntryInAReceivableAccountIsRefused() {
+		Account devedor = umDevedor("Ana");
+
+		assertThatThrownBy(() -> Entry.fact(devedor, new BigDecimal("10.00"), LocalDate.of(2026, 8, 1), EntryStatus.POSTED,
+				null, null, null))
+			.isInstanceOf(IllegalArgumentException.class)
+			.hasMessage("Lançamento de fato só numa conta acompanhada");
 	}
 
 	@Test
