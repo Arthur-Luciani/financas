@@ -471,6 +471,6 @@ cadastrar (a identidade muda e a sugestão é outra); `getFirst()` dos fatos (me
 sem fato não chega à lista); falha do `load()` depois de "São diferentes" (o `load()` não trata erro em nenhuma ação desta tela).
 
 **Pendências.** O orçamento do bundle inicial acusa 582 kB para 550 kB de aviso no `mvn install` → descartada (é aviso, o
-código novo está na página lazy do painel; não medi se já vinha acima na entrega). O "GIF/prints" do `comprovar-pr` ficam
-no PR. Resultados: `mvn install` (1387 testes do back), `npm test` (552), lint, format, `verificar.mjs` e `rodar.mjs`
+código novo está na página lazy do painel; não medi se já vinha acima na entrega). Os prints do `comprovar-pr` → resolvida (comentário do
+PR da etapa). Resultados: `mvn install` (1387 testes do back), `npm test` (552), lint, format, `verificar.mjs` e `rodar.mjs`
 (39 jornadas) verdes.
