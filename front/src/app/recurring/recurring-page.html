@@ -19,24 +19,26 @@
   </app-empty-state>
   } @else {
   <div class="summary card">
-    <div class="summary-main">
-      <div class="label">
-        Comprometido todo mês
-        <app-tip align="start" label="Como eu acho os recorrentes?">
-          O mesmo favorecido em pelo menos 2 meses, até 2 vezes por mês e com valor parecido; os prováveis apareceram em 2 meses e ganham
-          certeza com o 3º. É uma visão à parte: não soma de novo no total do mês.
-        </app-tip>
+    <div class="summary-grid">
+      <div class="summary-main">
+        <div class="label">
+          Comprometido todo mês
+          <app-tip align="start" label="Como eu acho os recorrentes?">
+            O mesmo favorecido em pelo menos 2 meses, até 2 vezes por mês e com valor parecido; os prováveis apareceram em 2 meses e ganham
+            certeza com o 3º. É uma visão à parte: não soma de novo no total do mês.
+          </app-tip>
+        </div>
+        <app-money class="big" [value]="d.committed" currency size="big" />
+        <div class="line">{{ d.items.length }} recorrente{{ d.items.length > 1 ? 's' : '' }}</div>
       </div>
-      <app-money class="big" [value]="d.committed" currency size="big" />
-      <div class="line">{{ d.items.length }} recorrente{{ d.items.length > 1 ? 's' : '' }}</div>
+      @if (d.dailySpent > 0) {
+      <div class="summary-side">
+        <div class="label">Em {{ monthName(d.period) }}</div>
+        <div class="mid">{{ share() }}%</div>
+        <div class="line">do gasto do dia a dia ({{ brl(paidInMonth()) }} de {{ brl(d.dailySpent) }}) foram recorrentes</div>
+      </div>
+      }
     </div>
-    @if (d.dailySpent > 0) {
-    <div class="summary-side">
-      <div class="label">Em {{ monthName(d.period) }}</div>
-      <div class="mid">{{ share() }}%</div>
-      <div class="line">do gasto do dia a dia ({{ brl(paidInMonth()) }} de {{ brl(d.dailySpent) }}) foram recorrentes</div>
-    </div>
-    }
   </div>
 
   <div class="card list">
