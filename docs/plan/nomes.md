@@ -175,6 +175,22 @@ consultado uma vez, em segundo plano, mesmo sem favorecido cadastrado.
 
 ### Handoff
 
+**Feito.** `CounterpartyDocumentReported` no `ledger` (CNPJ de 14 dígitos, sem máscara): a `Transaction` o levanta em
+`pending` e em `raising` (revisão, junção…) para cada CNPJ de contraparte de fato que ela ainda não tinha, sem repetir
+ao regravar o mesmo fato. `ConsultCompanyOnDocumentReported` escuta na fila `eventos-cnpj`. O `ConsultCompanyUseCase`
+deixou de exigir favorecido com o identificador (saiu `existsWithIdentifier` do `PayeeRepository` e das duas
+implementações, que ficou sem uso). A tarefa única `cnpj-contrapartes` (`publishCounterpartiesOnce`, chamada pelo
+`CompanyBootstrap`) publica o evento de cada CNPJ do livro sem resposta. `EventBackgroundPublications` traduz o evento.
+`dominio.md` e `operacao.md` atualizados.
+
+**Decisões.** O documento é normalizado (só dígitos) no domínio e na tarefa, porque a fonte pode mandar pontuado. O
+evento da tarefa leva a primeira transação que trouxe o CNPJ.
+
+**Pegadinhas.** Agora toda transação com CNPJ gera dois eventos se o favorecido também nasce dela
+(`CounterpartyDocumentReported` e `PayeeDocumentAdded`): a fila é de uma thread e o caso de uso dedupa pela resposta
+guardada, mas os testes que contavam eventos por CNPJ passaram a filtrar pelo tipo. A tarefa publica também CNPJ que só
+aparece em fato `PENDING`.
+
 ## 3. Telas de processo sem repetição
 
 **Revisar:** não

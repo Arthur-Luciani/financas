@@ -5,19 +5,16 @@ import java.time.Clock;
 import org.springframework.stereotype.Service;
 
 import dev.financas.classification.application.Reclassifier;
-import dev.financas.classification.application.payee.PayeeRepository;
 import dev.financas.classification.domain.company.CompanyEntry;
-import dev.financas.classification.domain.payee.PayeeIdentifier;
 
 /**
- * A consulta de um CNPJ (ADR-0041, ADR-0045), chamada pelo evento {@code PayeeDocumentAdded}. Relê o estado: com resposta
- * guardada, ou sem nenhum favorecido com o CNPJ, não faz nada. Guarda "achou" e "não existe"; no "indisponível" lança
+ * A consulta de um CNPJ (ADR-0041, ADR-0045, ADR-0046), chamada pelos eventos {@code PayeeDocumentAdded} e
+ * {@code CounterpartyDocumentReported}. Relê o estado: com resposta guardada, não faz nada; favorecido cadastrado não é
+ * exigido, o CNPJ de toda contraparte que chega vale uma consulta. Guarda "achou" e "não existe"; no "indisponível" lança
  * {@link CompanyRegistryUnavailable}, e a publicação espera a fonte voltar. Não passa por lote: a resposta é fato externo.
  */
 @Service
 public class ConsultCompanyUseCase {
-
-	private final PayeeRepository payees;
 
 	private final CompanyEntryRepository entries;
 
@@ -27,10 +24,9 @@ public class ConsultCompanyUseCase {
 
 	private final Reclassifier reclassifier;
 
-	public ConsultCompanyUseCase(PayeeRepository payees, CompanyEntryRepository entries, CompanyRegistry registry,
+	public ConsultCompanyUseCase(CompanyEntryRepository entries, CompanyRegistry registry,
 			Clock clock, Reclassifier reclassifier) {
 		this.reclassifier = reclassifier;
-		this.payees = payees;
 		this.entries = entries;
 		this.registry = registry;
 		this.clock = clock;
@@ -42,7 +38,7 @@ public class ConsultCompanyUseCase {
 	 * @throws CompanyRegistryUnavailable se a BrasilAPI não respondeu
 	 */
 	public void execute(String cnpj) {
-		if (entries.exists(cnpj) || !payees.existsWithIdentifier(PayeeIdentifier.document(cnpj))) {
+		if (entries.exists(cnpj)) {
 			return;
 		}
 		switch (registry.lookup(cnpj)) {

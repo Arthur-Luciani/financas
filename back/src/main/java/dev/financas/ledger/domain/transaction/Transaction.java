@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Function;
 
 import dev.financas.history.domain.DomainEvent;
@@ -37,6 +38,8 @@ public record Transaction(Long id, LocalDate date, List<Entry> entries, String t
 		boolean extraordinary, ClassificationSource source, List<DomainEvent> events) implements Raises {
 
 	public static final int MAX_TITLE_LENGTH = 60;
+
+	private static final int CNPJ_LENGTH = 14;
 
 	public Transaction {
 		events = events == null ? List.of() : List.copyOf(events);
@@ -97,7 +100,8 @@ public record Transaction(Long id, LocalDate date, List<Entry> entries, String t
 		Entry counter = Entry.counter(suspense.ref(), fact.amount().negate(), date,
 				EntryStatus.ofCounters(List.of(fact.status())));
 		Transaction created = new Transaction(null, date, List.of(fact, counter), null, null, false, null);
-		return created.isConfirmedExpense() ? created.withEvent(created.expenseRecorded()) : created;
+		Transaction raised = created.isConfirmedExpense() ? created.withEvent(created.expenseRecorded()) : created;
+		return raised.withDocumentEvents(Set.of());
 	}
 
 	public List<Entry> facts() {
@@ -408,9 +412,39 @@ public record Transaction(Long id, LocalDate date, List<Entry> entries, String t
 		return new Transaction(id, date, entries, title, note, extraordinary, source, all);
 	}
 
-	/** {@code next} é o que esta transação virou; se ela passou de "não é gasto" a "é gasto", leva o evento. */
+	/**
+	 * {@code next} é o que esta transação virou; se ela passou de "não é gasto" a "é gasto", leva o evento, e cada CNPJ
+	 * completo que os fatos dela não tinham também.
+	 */
 	private Transaction raising(Transaction next) {
-		return !isConfirmedExpense() && next.isConfirmedExpense() ? next.withEvent(next.expenseRecorded()) : next;
+		Transaction raised = !isConfirmedExpense() && next.isConfirmedExpense() ? next.withEvent(next.expenseRecorded())
+				: next;
+		return raised.withDocumentEvents(counterpartyCnpjs());
+	}
+
+	/** Os CNPJs completos (14 dígitos, sem máscara) que as contrapartes dos fatos informam. */
+	private Set<String> counterpartyCnpjs() {
+		Set<String> cnpjs = new TreeSet<>();
+		for (Entry fact : facts()) {
+			ReportedCounterparty counterparty = fact.counterparty();
+			String document = counterparty == null || counterparty.document() == null ? null
+					: counterparty.document().replaceAll("[^0-9*]", "");
+			if (document != null && document.length() == CNPJ_LENGTH && !document.contains("*")) {
+				cnpjs.add(document);
+			}
+		}
+		return cnpjs;
+	}
+
+	/** Com um {@link CounterpartyDocumentReported} para cada CNPJ dos fatos que não está em {@code known}. */
+	private Transaction withDocumentEvents(Set<String> known) {
+		Transaction result = this;
+		for (String cnpj : counterpartyCnpjs()) {
+			if (!known.contains(cnpj)) {
+				result = result.withEvent(new CounterpartyDocumentReported(id, cnpj));
+			}
+		}
+		return result;
 	}
 
 	private boolean classifiedByTheApp() {

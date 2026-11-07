@@ -13,6 +13,7 @@ import dev.financas.boot.infra.events.SqliteEventPublicationRepository.FailedRow
 import dev.financas.classification.domain.order.EmailSinceMovedBack;
 import dev.financas.classification.domain.order.OrderFound;
 import dev.financas.classification.domain.payee.PayeeDocumentAdded;
+import dev.financas.ledger.domain.transaction.CounterpartyDocumentReported;
 import dev.financas.ledger.domain.transaction.ExpenseRecorded;
 
 /** As publicações que falharam, lidas do registro e traduzidas para a tela "Em segundo plano" (ADR-0045). */
@@ -46,7 +47,7 @@ class EventBackgroundPublications implements BackgroundPublications {
 		String listener = row.listenerId();
 		String work;
 		@Nullable String source;
-		if (listener.contains("ConsultCompanyOnDocumentAdded")) {
+		if (listener.contains("ConsultCompanyOnDocumentAdded") || listener.contains("ConsultCompanyOnDocumentReported")) {
 			work = "Consulta de CNPJ";
 			source = "BrasilAPI";
 		}
@@ -73,6 +74,7 @@ class EventBackgroundPublications implements BackgroundPublications {
 	private static String subject(Object event) {
 		return switch (event) {
 			case PayeeDocumentAdded added -> "CNPJ " + added.cnpj();
+			case CounterpartyDocumentReported reported -> "CNPJ " + reported.cnpj() + ", transação " + reported.transactionId();
 			case ExpenseRecorded expense -> "Transação " + expense.transactionId() + ", " + expense.date().format(DAY)
 					+ ", " + money(expense.amount());
 			case OrderFound found -> "Transação " + found.transactionId();
