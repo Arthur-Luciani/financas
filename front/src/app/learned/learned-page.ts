@@ -1,4 +1,4 @@
-import { Component, ElementRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Observable, distinctUntilChanged, map, of, switchMap } from 'rxjs';
 
@@ -15,7 +15,7 @@ import { RuleForm, emptyForm, stampText } from '../rule/rule-form';
 import { RuleList } from '../rule/rule-list';
 import { maskAmounts } from '../shared/format';
 import { afterEachStep, neighbor, panelKey, positionOf, revealActive } from '../shared/list-panel';
-import { PanelTransition } from '../shared/panel-transition';
+import { PanelOwner, SidePanels } from '../shared/side-panels';
 import { clampPage, pageCount, pageSlice, resetPageOnChange, urlPage, PAGE_SIZE } from '../shared/pagination';
 import { ChipOption, Chips } from '../shared/ui/chips';
 import { Column, ColumnHead } from '../shared/ui/column-head';
@@ -102,7 +102,9 @@ export class LearnedPage {
   private readonly overview = inject(OverviewStore);
   private readonly route = inject(ActivatedRoute);
   protected readonly accounts = inject(AccountStore);
-  private readonly panelTransition = inject(PanelTransition);
+  /** o painel lateral comum (#476): um por vez, a transição, o foco de volta e o fechar ao mudar de tela */
+  private readonly panels = inject(SidePanels);
+  private readonly owner: PanelOwner = { hide: () => this.reset() };
   private readonly ruleDialog = inject(RuleDialogStore);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly panel = viewChild(SidePanel, { read: ElementRef<HTMLElement> });
@@ -132,8 +134,6 @@ export class LearnedPage {
   protected readonly filter = signal<LearnedFilter>('all');
   protected readonly openKey = signal<OpenKey>(null);
   protected readonly draft = signal<Draft | null>(null);
-  /** a linha que abriu o painel, para devolver o foco ao fechar */
-  private origin: HTMLElement | null = null;
   /** o favorecido pedido na URL (`?favorecido=`), aberto quando a lista chega */
   private readonly wanted = signal<number | null>(null);
 
@@ -231,6 +231,8 @@ export class LearnedPage {
 
   constructor() {
     this.accounts.ensureLoaded();
+    // o painel sai junto com a página
+    inject(DestroyRef).onDestroy(() => this.panels.forget(this.owner));
     resetPageOnChange(this.url, () => this.filter() + '|' + this.query());
     // só quando o favorecido da URL muda: trocar de página mantém o parâmetro e não pode reabrir quem veio pelo link
     this.route.queryParamMap
@@ -303,14 +305,12 @@ export class LearnedPage {
   }
 
   protected toggle(e: PayeeEntry, animate = true): void {
-    this.panelTransition.settle();
+    this.panels.settle();
     const key = this.keyOf(e);
     if (this.openKey() === key) {
       this.close();
       return;
     }
-    const wasOpen = this.openKey() !== null;
-    this.remember();
     const show = (): void => {
       this.openKey.set(key);
       this.error.set(null);
@@ -318,31 +318,24 @@ export class LearnedPage {
       this.separating.set(null);
       this.draft.set({ nickname: e.nickname ?? '' });
     };
-    // o painel abrindo faz o conteúdo recuar: passa pela transição (#458); trocar de favorecido, não
-    this.panelTransition.change(wasOpen, true, show, animate);
+    this.panels.open(this.owner, show, { animate });
   }
 
   protected toggleGeneral(): void {
-    this.panelTransition.settle();
+    this.panels.settle();
     if (this.openKey() === GENERAL) {
       this.close();
       return;
     }
-    const wasOpen = this.openKey() !== null;
-    this.remember();
-    this.panelTransition.change(wasOpen, true, () => {
+    this.panels.open(this.owner, () => {
       this.reset();
       this.openKey.set(GENERAL);
     });
   }
 
-  /** Fecha o painel e devolve o foco à linha de onde ele foi aberto. */
+  /** Fecha o painel; o foco volta à linha de onde ele foi aberto (`SidePanels`). */
   protected close(): void {
-    this.panelTransition.settle();
-    this.panelTransition.change(this.openKey() !== null, false, () => this.reset());
-    const origin = this.origin;
-    this.origin = null;
-    if (origin?.isConnected) origin.focus();
+    this.panels.close(this.owner);
   }
 
   /** Esc fecha o painel; ↑ e ↓ trocam de favorecido, pela regra das listas com painel (`shared/list-panel.ts`). */
@@ -381,13 +374,6 @@ export class LearnedPage {
     this.error.set(null);
     this.menuFor.set(null);
     this.separating.set(null);
-  }
-
-  /** Guarda a linha de onde o painel abriu (só ao abrir: trocar de favorecido com ele aberto mantém a primeira). */
-  private remember(): void {
-    if (this.openKey() === null && typeof document !== 'undefined') {
-      this.origin = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    }
   }
 
   protected patch(change: Partial<Draft>): void {

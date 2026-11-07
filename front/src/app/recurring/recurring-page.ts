@@ -11,7 +11,7 @@ import { formatBrl, formatDayMonth, monthName } from '../shared/format';
 import { afterEachStep, revealActive } from '../shared/list-panel';
 import { MonthSwitcher } from '../shared/month-switcher';
 import { UndoService } from '../shared/undo';
-import { TransactionDrawerStore } from '../transaction/transaction-drawer';
+import { TransactionDrawerStore } from '../shared/transaction-drawer-store';
 import { PageHeader } from '../shared/ui/page-header';
 import { EmptyState } from '../shared/ui/empty-state';
 import { NoBankData } from '../shared/ui/no-bank-data';
