@@ -348,8 +348,9 @@ não duplicar a lógica de gravar e de excluir. O diálogo carrega os favorecido
 de receber `payees`.
 
 **Pegadinhas.** O `RuleDialogRequest` ganhou `entry`, `form` e `reload`; specs que comparavam o pedido inteiro com
-`toEqual` passaram a `toMatchObject`. As specs de edição na linha (prévia, desde quando, excluir) viraram specs do
-diálogo sem transação.
+`toEqual` passaram a `toMatchObject`. As specs de edição na linha (prévia das já classificadas, desde quando, sem uso
+com "contém", excluir) foram portadas para o `rule-dialog.spec.ts`, no modo sem transação; a de "prévia na edição" do
+O que o Cofre aprendeu virou a de abrir o diálogo (a prévia é do card, coberta no diálogo).
 
 **Revisão (`/code-review`).** Corrigido aqui: o diálogo sem transação não mexe em `store.saved` (a gaveta e a revisão
 ouvem); Ctrl+Enter no modo sem transação salva pelo card (`requestSave`), também com o foco solto; testes de Esc, foco, Ctrl+Enter, desfazer e recarga; comentário solto removido. Aceito → descartada: o `reload`
@@ -359,7 +360,7 @@ bloco com dois filhos); ligar/mover com o diálogo aberto (o diálogo é modal);
 discriminada (refatoração maior, sem defeito hoje).
 
 **Pendências.** Nenhuma. O GIF/prints do `comprovar-pr` ficam no PR. Resultados: `npm test` (541), lint, format,
-`verificar.mjs` e `rodar.mjs` (36 jornadas) verdes; o back não mudou.
+`verificar.mjs` e `rodar.mjs` (36 jornadas) verdes; o back não mudou. (`npm test`: 547 depois de portar as specs.)
 
 ## 5. O painel do favorecido: a ficha da empresa
 
