@@ -98,6 +98,10 @@ export type CorrectionRule = S['dev.financas.classification.web.rule.RuleRequest
 export type Correction = S['dev.financas.classification.web.correction.CorrectionRequest'];
 
 export type CorrectionResult = S['dev.financas.classification.web.correction.CorrectionController.CorrectionResponse'];
+/** O que uma decisão gravou (a correção, a revisão e a regra devolvem): o aviso sai só disto (#476). */
+export type Outcome = S['dev.financas.classification.web.correction.OutcomeView'];
+/** A regra gravada pelo editor, com o lote e o que ela ensinou. */
+export type RuleChange = S['dev.financas.classification.web.rule.RuleController.RuleChange'];
 
 export type PreviewChange = S['dev.financas.classification.application.rule.PreviewReport.Change'];
 

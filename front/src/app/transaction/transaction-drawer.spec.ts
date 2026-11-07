@@ -3,7 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 
-import { ACCOUNTS, LAZER, MERCADO, counter, fact, transaction } from '../api/testing';
+import { ACCOUNTS, LAZER, MERCADO, counter, fact, transaction, outcome } from '../api/testing';
 import { OrderResult, Resolution, Rule, RuleEntry, RuleSuggestion, Transaction } from '../api/types';
 import { RuleDialogStore } from '../rule/rule-dialog';
 import { ToastStore } from '../shared/toast';
@@ -139,8 +139,10 @@ describe('sidebar de correção (tela)', () => {
 
     const req = http.expectOne((r) => r.method === 'POST' && r.url === '/api/transactions/1/correction');
     expect(req.request.body).toEqual({ scope: 'ONLY_THIS', accountId: MERCADO.id });
-    req.flush({ transaction: transaction(), resolution: RESOLUTION, batchId: 10 });
-    expect(TestBed.inject(ToastStore).message()?.text).toBe('Feito.');
+    // o aviso diz o que o back gravou (#476): o nome e a categoria, só desta vez
+    req.flush({ transaction: transaction(), resolution: RESOLUTION, batchId: 10, outcome: outcome({ accountId: MERCADO.id }) });
+    expect(TestBed.inject(ToastStore).message()?.text).toBe('Pessoa Exemplo → Mercado.');
+    expect(TestBed.inject(ToastStore).message()?.detail).toBe('Só desta vez: na próxima eu pergunto de novo.');
   });
 
   it('nome, anotação e fora da rotina vão na mesma correção', async () => {
@@ -155,7 +157,7 @@ describe('sidebar de correção (tela)', () => {
 
     const req = http.expectOne((r) => r.method === 'POST' && r.url === '/api/transactions/1/correction');
     expect(req.request.body).toEqual({ scope: 'ONLY_THIS', title: 'Futebol', note: 'aula' });
-    req.flush({ transaction: transaction(), resolution: RESOLUTION, batchId: 11 });
+    req.flush({ transaction: transaction(), resolution: RESOLUTION, batchId: 11, outcome: outcome() });
   });
 
   describe('a linha "Regra"', () => {
@@ -288,7 +290,7 @@ describe('sidebar de correção (tela)', () => {
       button('Salvar e abrir a regra').click();
       http
         .expectOne((r) => r.method === 'POST' && r.url === '/api/transactions/1/correction')
-        .flush({ transaction: transaction(), resolution: RESOLUTION, batchId: 30 });
+        .flush({ transaction: transaction(), resolution: RESOLUTION, batchId: 30, outcome: outcome({ accountId: MERCADO.id }) });
       await render();
       expect(dialog().request()?.transactionId).toBe(1);
       expect(TestBed.inject(TransactionDrawerStore).transactionId()).toBe(1);
@@ -542,6 +544,7 @@ describe('sidebar de correção (tela)', () => {
           transaction: transaction(),
           resolution: RESOLUTION,
           batchId: 20,
+          outcome: outcome({ accountId: MERCADO.id }),
         });
       await render();
       expect(store().transactionId()).toBe(2);

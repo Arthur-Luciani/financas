@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { EditInput, editChanged, editLines, editNotice, editTitle } from './edit';
+import { EditInput, editChanged, editLines, editTitle } from './edit';
 
 describe('o efeito de mudar uma revisada (ADR-0033, item 5)', () => {
   const base: EditInput = {
@@ -42,12 +42,5 @@ describe('o efeito de mudar uma revisada (ADR-0033, item 5)', () => {
 
   it('sem favorecido, só fala desta', () => {
     expect(texts({ ...base, hasPayee: false })).toEqual(['Esta: Mercado → Casa', 'Nada mais já classificado muda.']);
-  });
-
-  it('o aviso depois de salvar termina em "Só esta."', () => {
-    const notice = { name: 'Compra do mês', before: 'Mercado', after: 'Casa' };
-
-    expect(editNotice(notice)).toBe('Compra do mês: Mercado → Casa. Só esta.');
-    expect(editNotice({ ...notice, after: 'Mercado' })).toBe('Compra do mês: Mercado. Só esta.');
   });
 });

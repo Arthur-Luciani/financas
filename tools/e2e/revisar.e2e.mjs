@@ -123,7 +123,12 @@ jornada('mudar uma revisada na própria revisão e desfazer', async ({ page }) =
   const mudanca = await (await salvou).json();
   assert.equal(mudanca.along, undefined, 'a mudança é só desta');
   assert.equal(oQueMuda.pending, undefined, 'a prévia não fala de pendentes');
-  await page.locator('.feedback', { hasText: 'Alterado' }).waitFor();
+  // o aviso diz o que o back gravou (#476): de qual categoria para qual, só desta vez
+  assert.equal(mudanca.outcome.fromAccountId, de.id, 'o back diz de onde esta saiu');
+  assert.equal(mudanca.outcome.accountId, para.id, 'e para onde foi');
+  const aviso = page.locator('.feedback', { hasText: 'Só desta vez' });
+  await aviso.waitFor();
+  assert.match(texto(await aviso.locator('strong').innerText()), new RegExp(`: .*${de.name} → .*${para.name}\\.$`));
   assert.equal(categoria(await api(`/transactions/${alvo}`)), para.id, 'esta foi para a nova');
   assert.equal(await cartao.locator('app-segmented').count(), 0, 'a revisada não tem Lembrar');
 

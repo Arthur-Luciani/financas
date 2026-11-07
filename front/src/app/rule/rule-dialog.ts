@@ -1,19 +1,19 @@
 import { Component, DestroyRef, Injectable, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
-import { Observable, Subscription, forkJoin, tap } from 'rxjs';
+import { Observable, Subscription, forkJoin } from 'rxjs';
 
 import { AccountStore } from '../ledger/account-store';
 import { ClassificationApi } from '../api/classification-api';
 import { apiMessage } from '../api/errors';
 import { LedgerApi } from '../api/ledger-api';
 import { Correction, Entry, Preview, Resolution, Rule, RuleDraft, RuleEntry, RuleSuggestion, Transaction } from '../api/types';
-import { UndoService } from '../history/undo';
+import { UndoService } from '../shared/undo';
 import { channelLabel, counterAccountId, facts } from '../ledger/transactions';
 import { OverviewStore } from '../overview/overview-store';
 import { formatDayMonth, formatMoneyRaw } from '../shared/format';
 import { Dialog } from '../shared/ui/dialog';
 import { Money } from '../shared/ui/money';
-import { payeeName, reportedName } from '../shared/payee';
-import { saveNotice } from '../shared/learned';
+import { reportedName } from '../shared/payee';
+import { outcomeNotice } from '../shared/learned';
 import { PayeeOption } from './payee-picker';
 import { RuleDraftChange, RuleEditor, RuleSaved, payeeOptionsOf } from './rule-editor';
 import { RuleForm, emptyForm, formOf } from './rule-form';
@@ -227,8 +227,6 @@ export class RuleDialog {
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly phone = signal(false);
-  /** a última prévia que o card pediu, para o aviso contar o que mudou junto */
-  private lastPreview: Preview | null = null;
 
   protected readonly dayMonth = formatDayMonth;
   protected readonly channelLabel = channelLabel;
@@ -262,12 +260,10 @@ export class RuleDialog {
     rule: RuleDraft,
     options: { payeeOfTransaction: boolean; aboveRuleId: number | null },
   ): Observable<Preview> =>
-    this.classification
-      .previewCorrection(
-        this.store.request()!.transactionId!,
-        correctionOf({ rule, payeeOfTransaction: options.payeeOfTransaction, aboveRuleId: options.aboveRuleId }),
-      )
-      .pipe(tap((p) => (this.lastPreview = p)));
+    this.classification.previewCorrection(
+      this.store.request()!.transactionId!,
+      correctionOf({ rule, payeeOfTransaction: options.payeeOfTransaction, aboveRuleId: options.aboveRuleId }),
+    );
 
   constructor() {
     this.accounts.ensureLoaded();
@@ -330,7 +326,6 @@ export class RuleDialog {
     this.draft.set(null);
     this.error.set(null);
     this.saving.set(false);
-    this.lastPreview = null;
   }
 
   protected cancel(): void {
@@ -344,7 +339,7 @@ export class RuleDialog {
   protected savedStandalone(saved: RuleSaved): void {
     const reload = this.store.request()?.reload ?? null;
     // sem transação: `store.saved` (que a revisão e a gaveta da transação ouvem) não se mexe
-    this.undoService.offer(saved.text, '', saved.batchId, () => reload?.());
+    this.undoService.offer(saved.text, saved.detail, saved.batchId, () => reload?.());
     this.store.close();
     this.overview.refresh();
     reload?.();
@@ -359,9 +354,6 @@ export class RuleDialog {
     }
     const correction = correctionOf(change);
     const id = o.transaction.id;
-    // as outras que mudam junto, como o aviso conta ("Mudei também 3 que já estavam aqui")
-    const others = new Set([...(this.lastPreview?.changes.map((c) => c.transactionId) ?? []), ...change.adopt]);
-    others.delete(id);
     this.saving.set(true);
     this.error.set(null);
     // sem categoria a regra só dá nome: a transação segue pendente, e a revisão decide uma categoria
@@ -371,8 +363,8 @@ export class RuleDialog {
         : this.classification.correct(id, correction);
     saving.subscribe({
       next: (r) => {
-        const account = correction.accountId == null ? null : this.accounts.label(correction.accountId);
-        const notice = saveNotice({ kind: 'rule', correction, note: null }, payeeName(o), reportedName(o), account, others.size);
+        // o aviso diz o que o back gravou (#476): a regra, o que ela dá às próximas e quantas o lote mudou junto
+        const notice = outcomeNotice(r.outcome, r.resolution.name, (account) => this.accounts.label(account));
         this.undoService.offer(notice.text, notice.detail, r.batchId);
         this.store.lastSaved = { transactionId: id, batchId: r.batchId };
         this.store.saved.update((n) => n + 1);

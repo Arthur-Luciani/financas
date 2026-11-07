@@ -18,9 +18,9 @@ import dev.financas.classification.application.ClassificationAggregates;
 import dev.financas.classification.application.rule.EditRulesUseCase;
 import dev.financas.classification.application.rule.PreviewReport;
 import dev.financas.classification.application.suggestion.SuggestionsUseCase;
-import dev.financas.classification.domain.rule.Rule;
 import dev.financas.classification.domain.suggestion.RuleSuggestions;
 import dev.financas.classification.web.correction.CorrectionRequest;
+import dev.financas.classification.web.correction.OutcomeView;
 import dev.financas.history.application.GetHistoryUseCase;
 import dev.financas.history.application.Recorded;
 import dev.financas.history.web.BatchView;
@@ -51,10 +51,12 @@ class RuleController {
 	record RuleEntry(RuleView rule, String label, int followCount, @Nullable YearMonth lastMonth) {
 	}
 
-	record RuleChange(RuleView rule, @Nullable Long batchId) {
+	/** @param outcome o que a regra ensinou, para o aviso */
+	record RuleChange(RuleView rule, @Nullable Long batchId, OutcomeView outcome) {
 
-		static RuleChange of(Recorded<Rule> recorded) {
-			return new RuleChange(RuleView.of(recorded.value()), recorded.batchId());
+		static RuleChange of(Recorded<EditRulesUseCase.Saved> recorded) {
+			return new RuleChange(RuleView.of(recorded.value().rule()), recorded.batchId(),
+					OutcomeView.of(recorded.value().outcome()));
 		}
 	}
 

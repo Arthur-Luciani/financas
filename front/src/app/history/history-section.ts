@@ -9,7 +9,7 @@ import { Pagination } from '../shared/ui/pagination';
 import { Skeleton } from '../shared/ui/skeleton';
 import { Tag } from '../shared/ui/tag';
 import { canUndo, causeLabel, causeTone } from './history';
-import { UndoService } from './undo';
+import { UndoService } from '../shared/undo';
 
 /**
  * A seção Histórico do Sistema (ADR-0016; a antiga tela Atividade): o que o app, o banco e você mudaram, lote a lote, do mais novo para

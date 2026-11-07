@@ -80,7 +80,7 @@ jornada('O cartão de mudar uma revisada não tem violação grave de acessibili
     await semViolacaoGrave(page);
     // o toast depois de salvar, com o Desfazer (#280)
     await cartao.getByRole('button', { name: /Salvar alteração/ }).click();
-    await page.locator('.feedback', { hasText: 'Alterado' }).waitFor();
+    await page.locator('.feedback', { hasText: 'Só desta vez' }).waitFor();
     await semViolacaoGrave(page);
     await page.locator('.feedback').getByRole('button', { name: /Desfazer/ }).click();
     await page.locator('.feedback').waitFor({ state: 'detached' });

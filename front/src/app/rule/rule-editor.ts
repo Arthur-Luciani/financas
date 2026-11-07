@@ -12,6 +12,7 @@ import { CategoryPicker } from '../shared/ui/category-picker';
 import { PayeeOption, PayeePicker } from './payee-picker';
 import { AMOUNT_OPS } from './rule-form';
 import { MAX_TITLE_LENGTH } from '../shared/rule-text';
+import { Notice, outcomeNotice } from '../shared/learned';
 import {
   COMMON_CHANNELS,
   CONDITION_KINDS,
@@ -50,9 +51,10 @@ export interface RuleDraftChange {
 /** A prévia de quem hospeda (a da correção da transação, por exemplo); sem ela, o `/api/rules/preview`. */
 export type RulePreviewFn = (rule: RuleDraft, options: { payeeOfTransaction: boolean; aboveRuleId: number | null }) => Observable<Preview>;
 
-/** O que foi gravado, para quem abriu o editor oferecer o desfazer e recarregar. */
+/** O que foi gravado, para quem abriu o editor oferecer o desfazer e recarregar: o aviso e o lote. */
 export interface RuleSaved {
   text: string;
+  detail: string;
   batchId: number | null;
 }
 
@@ -356,7 +358,8 @@ export class RuleEditor {
     const current = this.entry();
     if (!('rule' in p) || this.busy()) return;
     const request = current === null ? this.api.createRule(p.rule) : this.api.updateRule(current.rule.id, p.rule);
-    this.run(request, current === null ? 'Regra criada' : 'Regra salva');
+    // o aviso diz o que a regra ensinou, como o do diálogo da transação (#476)
+    this.run(request, (r) => outcomeNotice(r.outcome, null, (id) => this.accounts.categoryLabel(id)));
   }
 
   /** Primeiro clique: a previa da exclusao; o segundo confirma. */
@@ -367,16 +370,16 @@ export class RuleEditor {
 
   protected confirmDelete(): void {
     const current = this.entry();
-    if (current) this.run(this.api.deleteRule(current.rule.id), 'Regra excluída');
+    if (current) this.run(this.api.deleteRule(current.rule.id), () => ({ text: 'Regra excluída', detail: '' }));
   }
 
-  private run(action: Observable<{ batchId: number | null }>, text: string): void {
+  private run<R extends { batchId: number | null }>(action: Observable<R>, notice: (r: R) => Notice): void {
     this.busy.set(true);
     this.error.set(null);
     action.subscribe({
       next: (r) => {
         this.busy.set(false);
-        this.saved.emit({ text, batchId: r.batchId });
+        this.saved.emit({ ...notice(r), batchId: r.batchId });
       },
       error: (err) => {
         this.busy.set(false);

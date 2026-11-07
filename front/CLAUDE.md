@@ -34,8 +34,8 @@ de escrever uma interação ou um componente:
 | trocar de mês | `MonthSwitcher` (`shared/month-switcher.ts`) |
 | esconder os valores | `PrivacyToggle` e `valuesHidden` (`shared/privacy.ts`) |
 | formatar dinheiro, data, período, CNPJ | `shared/format.ts` |
-| texto do aviso depois de gravar ou revisar | `saveNotice`, `reviewNotice` e as frases de `shared/learned.ts` |
-| mostrar o aviso | `UndoService.offer` (`history/undo.ts`): com o lote, oferece Desfazer; com `batchId` nulo, é o aviso simples |
+| texto do aviso de uma decisão (correção, revisão, regra) | `outcomeNotice` (`shared/learned.ts`), com o `outcome` que o back devolve: nunca com o que a tela pediu |
+| mostrar um aviso | `UndoService.offer` (`shared/undo.ts`): com o lote, oferece Desfazer; com `batchId` nulo, é o aviso simples. Quem precisa saber de um desfazer ouve `undone` |
 | a condição de uma regra em prosa, `normalize`, o limite do título | `shared/rule-text.ts` |
 | o nome do favorecido e o nome informado pelo banco | `payeeName`, `reportedName` (`shared/payee.ts`); nome próprio, `ledger/names.ts` |
 | contas, categorias, natureza, meio | `AccountStore` (`ledger/account-store.ts`), `ledger/accounts.ts`, `ledger/transactions.ts` |

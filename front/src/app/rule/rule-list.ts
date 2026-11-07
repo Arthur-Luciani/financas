@@ -100,7 +100,7 @@ export class RuleList {
     action.subscribe({
       next: (r) => {
         this.busy.set(false);
-        this.done({ text, batchId: r.batchId });
+        this.done({ text, detail: '', batchId: r.batchId });
       },
       error: (err) => {
         this.busy.set(false);

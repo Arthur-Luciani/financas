@@ -1,22 +1,24 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 
 import { AccountStore } from '../ledger/account-store';
 import { apiError, apiMessage } from '../api/errors';
 import { HistoryApi } from '../api/history-api';
-import { OverviewStore } from '../overview/overview-store';
-import { ToastStore } from '../shared/toast';
+import { ToastStore } from './toast';
 
 /**
- * Desfazer pelo histórico (ADR-0016), igual em toda tela: o aviso de uma ação oferece
- * "Desfazer"; desfeito, oferece "Refazer" (desfazer o desfazer). Conflito (algo mudou depois)
- * aparece no aviso com os lotes a desfazer antes.
+ * O aviso de uma ação, igual em toda tela (#476), e o desfazer pelo histórico (ADR-0016): com o lote, o aviso oferece
+ * "Desfazer"; desfeito, oferece "Refazer" (desfazer o desfazer). Conflito (algo mudou depois) aparece no aviso com os
+ * lotes a desfazer antes. Sem lote, é o aviso simples. O texto vem de `shared/` (o de uma decisão, `outcomeNotice`).
+ * Quem depende do que o desfazer muda (a visão geral) ouve `undone`.
  */
 @Injectable({ providedIn: 'root' })
 export class UndoService {
   private readonly api = inject(HistoryApi);
   private readonly toast = inject(ToastStore);
-  private readonly overview = inject(OverviewStore);
   private readonly accounts = inject(AccountStore);
+
+  /** conta os lotes desfeitos ou refeitos: a visão geral recarrega a cada um */
+  readonly undone = signal(0);
 
   /** Aviso de uma ação com "Desfazer" (sem lote, só o aviso). */
   offer(text: string, detail: string, batchId: number | null, afterUndo?: () => void): void {
@@ -31,7 +33,7 @@ export class UndoService {
   undo(batchId: number, afterUndo?: () => void): void {
     this.api.undo(batchId).subscribe({
       next: (r) => {
-        this.overview.refresh();
+        this.undone.update((n) => n + 1);
         this.accounts.reload().subscribe();
         afterUndo?.();
         if (r.batchId === null) {

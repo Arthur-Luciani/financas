@@ -10,7 +10,7 @@ import { OverviewStore } from '../overview/overview-store';
 import { formatBrl, formatDayMonth, monthName } from '../shared/format';
 import { afterEachStep, revealActive } from '../shared/list-panel';
 import { MonthSwitcher } from '../shared/month-switcher';
-import { ToastStore } from '../shared/toast';
+import { UndoService } from '../shared/undo';
 import { TransactionDrawerStore } from '../transaction/transaction-drawer';
 import { PageHeader } from '../shared/ui/page-header';
 import { EmptyState } from '../shared/ui/empty-state';
@@ -33,7 +33,8 @@ import { Skeleton } from '../shared/ui/skeleton';
 })
 export class RecurringPage {
   private readonly api = inject(InsightsApi);
-  private readonly toast = inject(ToastStore);
+  /** o aviso, pelo caminho de toda tela (#476) */
+  private readonly notices = inject(UndoService);
   protected readonly overview = inject(OverviewStore);
   protected readonly drawer = inject(TransactionDrawerStore);
   protected readonly accounts = inject(AccountStore);
@@ -103,7 +104,7 @@ export class RecurringPage {
 
   protected ignore(item: RecurringItem): void {
     this.api.dismissRecurring(item.groupKey).subscribe(() => {
-      this.toast.show(`${item.name} não é recorrente`, 'Não aparece mais aqui. Dá para restaurar abaixo.');
+      this.notices.offer(`${item.name} não é recorrente`, 'Não aparece mais aqui. Dá para restaurar abaixo.', null);
       this.reloadTick.update((n) => n + 1);
     });
   }

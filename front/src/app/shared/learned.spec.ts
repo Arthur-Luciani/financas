@@ -1,13 +1,5 @@
-import { CorrectionRule, Learned, Rule } from '../api/types';
-import { ONLY_THIS, alsoChanged, learnedSentence, lesson, lessonResult, reviewNotice, ruleLesson, saveNotice } from './learned';
-
-/** A regra do diálogo de regra, com o favorecido da transação (que vai à parte no pedido). */
-type Condition = CorrectionRule & { payeeOfTransaction: boolean };
-
-function ruleOfCondition(c: Condition): { rule: CorrectionRule; payeeOfTransaction: boolean } {
-  const { payeeOfTransaction, ...rule } = c;
-  return { rule, payeeOfTransaction };
-}
+import { Learned, Outcome, Rule } from '../api/types';
+import { ONLY_THIS, alsoChanged, learnedSentence, lesson, lessonResult, outcomeNotice, ruleLesson } from './learned';
 
 const LABELS: Record<number, string> = { 6: 'Hobbies › Futebol', 7: 'Mercado' };
 const label = (id: number) => LABELS[id] ?? `conta ${id}`;
@@ -97,122 +89,69 @@ describe('o que o Cofre aprendeu, em frases', () => {
     );
   });
 
-  it('o que mudou além desta', () => {
+  it('o que mudou além desta: tudo o que o lote mudou', () => {
     expect(alsoChanged(0)).toBe('');
-    expect(alsoChanged(1)).toBe('Mudei também 1 que já estava aqui.');
-    expect(alsoChanged(3)).toBe('Mudei também 3 que já estavam aqui.');
+    expect(alsoChanged(1)).toBe('Mudei também 1 transação junto.');
+    expect(alsoChanged(3)).toBe('Mudei também 3 transações junto.');
   });
 
   it('só desta vez', () => {
     expect(ONLY_THIS).toBe('Só desta vez: na próxima eu pergunto de novo.');
   });
 
-  describe('o aviso depois de salvar na sidebar', () => {
-    const byPayee: Condition = {
-      id: null,
-      enabled: null,
-      title: null,
-      counterAccountId: null,
-      extraordinary: null,
-      payeeId: null,
-      payeeOfTransaction: true,
-      counterpartyOp: null,
-      counterpartyText: null,
-      descriptionOp: null,
-      descriptionText: null,
-      channels: null,
-      amountMin: 55,
-      amountMax: 55,
-      dayMin: null,
-      dayMax: null,
-      direction: 'OUT',
+  /** O aviso de uma decisão, só com o que o back gravou (#476): o mesmo no painel, na Revisar e no diálogo de regra. */
+  describe('outcomeNotice', () => {
+    const base: Outcome = {
+      kind: 'ONLY_THIS',
+      fromAccountId: null,
       accountId: null,
-      document: null,
+      title: null,
+      extraordinary: false,
+      payeeName: null,
+      rule: null,
+      along: 0,
     };
 
-    it('regra: o que aprendi e quantas mudei além desta', () => {
-      const plan = {
-        kind: 'rule' as const,
-        correction: { scope: 'RULE' as const, accountId: 6, title: '', ...ruleOfCondition(byPayee) },
-        note: null,
-      };
-      expect(saveNotice(plan, 'Pessoa A', 'PIX PESSOA A', 'Hobbies › Futebol', 3)).toEqual({
+    it('só esta, saindo da pendência: o nome e a categoria', () => {
+      expect(outcomeNotice({ ...base, accountId: 7 }, 'Compra', label)).toEqual({ text: 'Compra → Mercado.', detail: ONLY_THIS });
+    });
+
+    it('só esta, trocando de categoria: a de antes e a de agora, como o back diz', () => {
+      expect(outcomeNotice({ ...base, fromAccountId: 7, accountId: 6 }, 'Compra', label).text).toBe('Compra: Mercado → Hobbies › Futebol.');
+    });
+
+    it('só esta, marcada fora da rotina agora', () => {
+      expect(outcomeNotice({ ...base, accountId: 7, extraordinary: true }, 'Compra', label).detail).toBe(`${ONLY_THIS} Fora da rotina.`);
+    });
+
+    it('só esta, sem categoria (só o nome ou a anotação): "Salvo."', () => {
+      expect(outcomeNotice(base, 'Compra', label)).toEqual({ text: 'Salvo.', detail: ONLY_THIS });
+    });
+
+    it('regra do favorecido: o que aprendi e quantas o lote mudou junto', () => {
+      const r = rule({ amountMin: 55, amountMax: 55, counterAccountId: 6 });
+      expect(outcomeNotice({ ...base, kind: 'RULE', accountId: 6, payeeName: 'Pessoa A', rule: r, along: 3 }, 'Pessoa A', label)).toEqual({
         text: 'Aprendi: as próximas de Pessoa A de R$ 55,00 são Hobbies › Futebol.',
-        detail: 'Mudei também 3 que já estavam aqui.',
+        detail: 'Mudei também 3 transações junto.',
       });
     });
 
-    it('regra por trecho do nome não fala do favorecido', () => {
-      const rule = {
-        ...byPayee,
-        payeeOfTransaction: false,
-        counterpartyOp: 'CONTAINS' as const,
-        counterpartyText: 'AURORA',
-        amountMin: null,
-        amountMax: null,
-      };
-      const plan = {
-        kind: 'rule' as const,
-        correction: { scope: 'RULE' as const, accountId: 6, title: 'Aurora', ...ruleOfCondition(rule) },
-        note: null,
-      };
-      expect(saveNotice(plan, 'Aurora Ltda', 'AURORA LTDA', 'Mercado', 0)).toEqual({
-        text: 'Aprendi: as próximas com nome contém AURORA são Mercado e se chamam Aurora.',
-        detail: '',
-      });
-    });
-
-    it('regra do favorecido', () => {
-      const plan = { kind: 'payee' as const, correction: { scope: 'PAYEE' as const, accountId: 7 }, note: null };
-      expect(saveNotice(plan, 'Mercado Bom Preço', 'MERCADO BOM PRECO', 'Mercado', 1)).toEqual({
-        text: 'Aprendi: as próximas de Mercado Bom Preço são Mercado.',
-        detail: 'Mudei também 1 que já estava aqui.',
-      });
-    });
-
-    it('sem categoria nem nome não aprendeu nada: só "Salvo."', () => {
-      const plan = { kind: 'payee' as const, correction: { scope: 'PAYEE' as const }, note: 'racha de sábado' };
-      expect(saveNotice(plan, 'Pessoa A', 'PIX PESSOA A', null, 0)).toEqual({ text: 'Salvo.', detail: '' });
-    });
-
-    it('nome apagado em "Sempre para": as próximas ficam com o nome informado', () => {
-      const plan = { kind: 'payee' as const, correction: { scope: 'PAYEE' as const, title: '' }, note: null };
-      expect(saveNotice(plan, 'Padaria do Zé', 'PAG*JOSE', null, 2)).toEqual({
-        text: 'Aprendi: as próximas de Padaria do Zé se chamam PAG*JOSE.',
-        detail: 'Mudei também 2 que já estavam aqui.',
-      });
-      const withCategory = { ...plan, correction: { ...plan.correction, accountId: 7 } };
-      expect(saveNotice(withCategory, 'Padaria do Zé', 'PAG*JOSE', 'Mercado', 0).text).toBe(
-        'Aprendi: as próximas de Padaria do Zé são Mercado e se chamam PAG*JOSE.',
+    it('regra por trecho do nome não fala do favorecido; o nome e o fora da rotina das próximas entram', () => {
+      const r = rule({ payeeId: null, counterpartyOp: 'CONTAINS', counterpartyText: 'AURORA', amountMin: null, amountMax: null });
+      expect(outcomeNotice({ ...base, kind: 'RULE', accountId: 7, title: 'Aurora', extraordinary: true, rule: r }, null, label).text).toBe(
+        'Aprendi: as próximas com nome contém AURORA são Mercado, se chamam Aurora e ficam fora da rotina.',
       );
     });
 
-    it('nome apagado em "Sempre para" de quem não tinha nome dado: nada a aprender sobre o nome', () => {
-      const plan = { kind: 'payee' as const, correction: { scope: 'PAYEE' as const, title: '' }, note: null };
-      expect(saveNotice(plan, 'PAG*JOSE', 'PAG*JOSE', null, 0)).toEqual({ text: 'Salvo.', detail: '' });
-      const withCategory = { ...plan, correction: { ...plan.correction, accountId: 7 } };
-      expect(saveNotice(withCategory, 'PAG*JOSE', 'PAG*JOSE', 'Mercado', 0).text).toBe('Aprendi: as próximas de PAG*JOSE são Mercado.');
+    it('regra sem nada a ensinar: "Regra salva."', () => {
+      expect(outcomeNotice({ ...base, kind: 'RULE', rule: rule() }, null, label)).toEqual({ text: 'Regra salva.', detail: '' });
     });
 
-    it('só esta', () => {
-      const plan = { kind: 'only' as const, correction: { scope: 'ONLY_THIS' as const, accountId: 7 }, note: null };
-      expect(saveNotice(plan, 'Pessoa A', 'PIX PESSOA A', 'Mercado', 0)).toEqual({ text: 'Feito.', detail: ONLY_THIS });
-    });
-  });
-
-  describe('o aviso depois de responder na Revisar (ADR-0033, item 2)', () => {
-    const base = { name: 'Pessoa A', account: 'Hobbies › Futebol', extraordinary: false };
-
-    it('só esta', () => {
-      expect(reviewNotice(base)).toEqual({ title: 'Pessoa A → Hobbies › Futebol.', detail: 'Só esta.' });
-    });
-
-    it('o nome digitado é desta transação', () => {
-      expect(reviewNotice({ ...base, name: 'Futebol de quinta' }).title).toBe('Futebol de quinta → Hobbies › Futebol.');
-    });
-
-    it('fora da rotina', () => {
-      expect(reviewNotice({ ...base, extraordinary: true }).detail).toBe('Só esta. Fora da rotina.');
+    it('sempre para o favorecido', () => {
+      expect(outcomeNotice({ ...base, kind: 'PAYEE', accountId: 7, payeeName: 'Mercado Bom Preço', along: 1 }, 'X', label)).toEqual({
+        text: 'Aprendi: as próximas de Mercado Bom Preço são Mercado.',
+        detail: 'Mudei também 1 transação junto.',
+      });
     });
   });
 });

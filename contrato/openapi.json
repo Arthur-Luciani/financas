@@ -2323,6 +2323,59 @@
         },
         "required" : [ "accountId", "amountMax", "amountMin", "channels", "counterAccountId", "counterpartyOp", "counterpartyText", "dayMax", "dayMin", "descriptionOp", "descriptionText", "direction", "document", "enabled", "extraordinary", "id", "payeeId", "title" ]
       },
+      "dev.financas.classification.web.correction.OutcomeView" : {
+        "type" : "object",
+        "properties" : {
+          "kind" : {
+            "type" : "string"
+          },
+          "fromAccountId" : {
+            "oneOf" : [ {
+              "type" : "integer",
+              "format" : "int64"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "accountId" : {
+            "oneOf" : [ {
+              "type" : "integer",
+              "format" : "int64"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "title" : {
+            "oneOf" : [ {
+              "type" : "string"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "extraordinary" : {
+            "type" : "boolean"
+          },
+          "payeeName" : {
+            "oneOf" : [ {
+              "type" : "string"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "rule" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/dev.financas.classification.web.rule.RuleView"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "along" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "accountId", "along", "extraordinary", "fromAccountId", "kind", "payeeName", "rule", "title" ]
+      },
       "dev.financas.classification.web.rule.RuleController.RuleChange" : {
         "type" : "object",
         "properties" : {
@@ -2336,9 +2389,12 @@
             }, {
               "type" : "null"
             } ]
+          },
+          "outcome" : {
+            "$ref" : "#/components/schemas/dev.financas.classification.web.correction.OutcomeView"
           }
         },
-        "required" : [ "batchId", "rule" ]
+        "required" : [ "batchId", "outcome", "rule" ]
       },
       "dev.financas.classification.web.rule.RuleView" : {
         "type" : "object",
@@ -3318,9 +3374,12 @@
             }, {
               "type" : "null"
             } ]
+          },
+          "outcome" : {
+            "$ref" : "#/components/schemas/dev.financas.classification.web.correction.OutcomeView"
           }
         },
-        "required" : [ "batchId", "resolution", "transaction" ]
+        "required" : [ "batchId", "outcome", "resolution", "transaction" ]
       },
       "dev.financas.classification.web.correction.CorrectionController.ResolutionView" : {
         "type" : "object",
@@ -3735,9 +3794,12 @@
             }, {
               "type" : "null"
             } ]
+          },
+          "outcome" : {
+            "$ref" : "#/components/schemas/dev.financas.classification.web.correction.OutcomeView"
           }
         },
-        "required" : [ "batchId", "leftTheQueue", "resolution", "transaction" ]
+        "required" : [ "batchId", "leftTheQueue", "outcome", "resolution", "transaction" ]
       },
       "dev.financas.classification.web.correction.ReviewEditRequest" : {
         "type" : "object",
@@ -3769,9 +3831,12 @@
             }, {
               "type" : "null"
             } ]
+          },
+          "outcome" : {
+            "$ref" : "#/components/schemas/dev.financas.classification.web.correction.OutcomeView"
           }
         },
-        "required" : [ "batchId", "resolution", "transaction" ]
+        "required" : [ "batchId", "outcome", "resolution", "transaction" ]
       },
       "dev.financas.classification.web.correction.CorrectionController.Alike" : {
         "type" : "object",

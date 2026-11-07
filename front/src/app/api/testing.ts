@@ -1,4 +1,4 @@
-import { Account, Entry, Transaction } from './types';
+import { Account, Entry, Outcome, Transaction } from './types';
 
 /**
  * Dados de teste do contrato (só os specs importam): cada construtor devolve um valor completo e
@@ -121,6 +121,21 @@ export function transaction(over: Partial<Transaction> = {}): Transaction {
     pending: true,
     natures: [{ nature: 'PENDING', amount: 60 }],
     entries: [fact(), counter()],
+    ...over,
+  };
+}
+
+/** O que uma decisão gravou, como o back devolve (#476): por padrão, "só esta" sem categoria. */
+export function outcome(over: Partial<Outcome> = {}): Outcome {
+  return {
+    kind: 'ONLY_THIS',
+    fromAccountId: null,
+    accountId: null,
+    title: null,
+    extraordinary: false,
+    payeeName: null,
+    rule: null,
+    along: 0,
     ...over,
   };
 }

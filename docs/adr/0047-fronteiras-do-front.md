@@ -43,8 +43,11 @@ ADR. Roda no `npm run lint` (portanto no `mvn install` e no CI), também sobre o
 
 - comparar a tecla (`=== 'Escape'`, `'Enter'`, `'Arrow…'`, ou num `case`): a regra de quando ignorar a tecla
   (campo de texto, modificadores, lista aberta) fica num lugar só;
-- `toast.show(`: o texto do aviso sai de `shared/` e o aviso com Desfazer, do `UndoService` (`history/undo.ts`, a
-  única exceção).
+- `toast.show(`: o texto do aviso sai de `shared/` e o aviso, com ou sem Desfazer, do `UndoService`
+  (`shared/undo.ts`). Desde a [#476](https://github.com/Arthur-Luciani/financas/issues/476) (etapa 3), o aviso de uma
+  decisão (correção, revisão, regra) é escrito por um montador só, `outcomeNotice` (`shared/learned.ts`), com o que o
+  back diz que gravou (o `outcome` da resposta: a categoria de antes e a de agora, o nome, o fora da rotina, o
+  favorecido, a regra e quantas transações o lote mudou junto), e não com o que a tela pediu.
 
 ### 4. O que existe fica congelado e só encolhe
 As violações de hoje ficam no baseline do dependency-cruiser (`front/.dependency-cruiser-known-violations.json`,

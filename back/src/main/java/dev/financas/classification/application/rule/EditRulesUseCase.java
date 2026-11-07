@@ -15,6 +15,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import dev.financas.classification.application.Labels;
+import dev.financas.classification.application.Outcome;
+import dev.financas.classification.application.Outcomes;
 import dev.financas.classification.application.Reclassifier;
 import dev.financas.classification.domain.classifier.Classifier;
 import dev.financas.classification.domain.classifier.Resolution;
@@ -45,12 +47,15 @@ public class EditRulesUseCase {
 
 	private final ChangeRecorder recorder;
 
+	private final Outcomes outcomes;
+
 	public EditRulesUseCase(RuleRepository rules, TransactionRepository transactions, Reclassifier reclassifier,
-			ChangeRecorder recorder) {
+			ChangeRecorder recorder, Outcomes outcomes) {
 		this.rules = rules;
 		this.transactions = transactions;
 		this.reclassifier = reclassifier;
 		this.recorder = recorder;
+		this.outcomes = outcomes;
 	}
 
 	/**
@@ -88,22 +93,30 @@ public class EditRulesUseCase {
 			.toList();
 	}
 
+	/**
+	 * A regra gravada e o que ela ensinou (para o aviso).
+	 *
+	 * @param outcome o que a regra dá às próximas, com a contagem do lote
+	 */
+	public record Saved(Rule rule, Outcome outcome) {
+	}
+
 	/** Cria a regra no topo. */
 	@Transactional
-	public Recorded<Rule> create(Rule rule) {
-		return recorder.recorded(ChangeCause.RULES, () -> {
+	public Recorded<Saved> create(Rule rule) {
+		return saved(recorder.recorded(ChangeCause.RULES, () -> {
 			Classifier classifier = reclassifier.classifier();
 			check(rule, classifier);
 			Rule saved = saveOnTop(rule.withId(null));
 			recorder.describe("Regra criada: " + Labels.rule(saved, classifier));
 			return saved;
-		});
+		}));
 	}
 
 	/** Edita no lugar (a prioridade fica a de antes); ligar e desligar também. */
 	@Transactional
-	public Recorded<Rule> update(long id, Rule rule) {
-		return recorder.recorded(ChangeCause.RULES, () -> {
+	public Recorded<Saved> update(long id, Rule rule) {
+		return saved(recorder.recorded(ChangeCause.RULES, () -> {
 			Rule current = rules.findExisting(id);
 			Classifier classifier = reclassifier.classifier();
 			check(rule, classifier);
@@ -113,7 +126,14 @@ public class EditRulesUseCase {
 			recorder.describe((onlySwitched ? saved.enabled() ? "Regra ligada: " : "Regra desligada: " : "Regra editada: ")
 					+ Labels.rule(saved, classifier));
 			return saved;
-		});
+		}));
+	}
+
+	/** A regra gravada com o que ela ensinou, contando as transações que o lote mudou. */
+	private Recorded<Saved> saved(Recorded<Rule> recorded) {
+		Outcome outcome = Outcomes.rule(recorded.value(), reclassifier.classifier())
+			.withAlong(outcomes.along(recorded.batchId(), null));
+		return new Recorded<>(new Saved(recorded.value(), outcome), recorded.batchId());
 	}
 
 	@Transactional
