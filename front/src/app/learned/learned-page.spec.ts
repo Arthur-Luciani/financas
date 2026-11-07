@@ -54,6 +54,7 @@ const RULES: RuleEntry[] = [
 function payee(over: Partial<PayeeEntry> & { name: string }): PayeeEntry {
   return {
     id: null,
+    nameSource: 'REPORTED',
     nickname: null,
     identifiers: [{ kind: 'NAME', value: over.name.toUpperCase() }],
     transactionCount: 2,
@@ -215,8 +216,8 @@ describe('O que o Cofre aprendeu', () => {
 
   it('com nomes em maiúsculas, mostra a prévia e grava num lote só', async () => {
     proposals = [
-      { payeeId: 7, from: 'PADARIA DO ZE', to: 'Padaria do Ze', fromRegistry: false },
-      { payeeId: 8, from: 'MERCADO BOM PRECO', to: 'Mercado Bom Preco', fromRegistry: false },
+      { payeeId: 7, from: 'PADARIA DO ZE', to: 'Padaria do Ze' },
+      { payeeId: 8, from: 'MERCADO BOM PRECO', to: 'Mercado Bom Preco' },
     ];
     await open();
     const banner = el.querySelector<HTMLElement>('.standardize')!;
@@ -237,17 +238,17 @@ describe('O que o Cofre aprendeu', () => {
     expect(el.querySelector('.standardize')).toBeNull();
   });
 
-  it('a proposta do CNPJ é marcada "(do CNPJ)" e a faixa diz de onde vem o nome', async () => {
+  it('a faixa do Padronizar só fala do nome em maiúsculas do banco', async () => {
     proposals = [
-      { payeeId: 7, from: 'PAG*PADARIA', to: 'Padaria do Zé', fromRegistry: true },
-      { payeeId: 8, from: 'MERCADO BOM PRECO', to: 'Mercado Bom Preco', fromRegistry: false },
+      { payeeId: 7, from: 'PADARIA DO ZE', to: 'Padaria do Ze' },
+      { payeeId: 8, from: 'MERCADO BOM PRECO', to: 'Mercado Bom Preco' },
     ];
     await open();
     const banner = el.querySelector<HTMLElement>('.standardize')!;
-    expect(banner.textContent).toContain('o do CNPJ');
+    expect(banner.textContent).not.toContain('CNPJ');
     click(button(banner, 'Ver como ficaria'));
     const rows = [...el.querySelectorAll('.standardize-list li')].map((li) => li.textContent!.replace(/\s+/g, ' ').trim());
-    expect(rows).toEqual(['PAG*PADARIA→Padaria do Zé (do CNPJ)', 'MERCADO BOM PRECO→Mercado Bom Preco']);
+    expect(rows).toEqual(['PADARIA DO ZE→Padaria do Ze', 'MERCADO BOM PRECO→Mercado Bom Preco']);
   });
 
   it('a linha "No CNPJ" aparece aberta só com o nome do cadastro e diferente do nome mostrado', async () => {
@@ -260,7 +261,7 @@ describe('O que o Cofre aprendeu', () => {
   });
 
   it('se o Padronizar nomes falha, o aviso mostra o erro e mantém a lista', async () => {
-    proposals = [{ payeeId: 7, from: 'PADARIA DO ZE', to: 'Padaria do Ze', fromRegistry: false }];
+    proposals = [{ payeeId: 7, from: 'PADARIA DO ZE', to: 'Padaria do Ze' }];
     await open();
     const banner = el.querySelector<HTMLElement>('.standardize')!;
     click(button(banner, 'Ver como ficaria'));

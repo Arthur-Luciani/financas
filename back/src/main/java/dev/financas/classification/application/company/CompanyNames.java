@@ -32,6 +32,11 @@ public class CompanyNames {
 		return byCnpj;
 	}
 
+	/** Os nomes por CNPJ completo, para o {@code PayeeNames} (ADR-0046). */
+	public Map<String, String> byCnpj() {
+		return load().byCnpj();
+	}
+
 	/** Os nomes guardados, para consultar vários favorecidos numa leitura só. */
 	public Names load() {
 		Map<String, String> byCnpj = new HashMap<>();

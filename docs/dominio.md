@@ -272,10 +272,14 @@ fica guardado pela assinatura, fora do histórico.
 **Consulta de CNPJ** (ADR-0041, ADR-0045, `classification/*/company`). Quando um favorecido ganha um CNPJ completo (14 dígitos, sem máscara) — ao nascer, por `withIdentifier` ou ao juntar —, o `Payee` levanta `PayeeDocumentAdded(payeeId, cnpj)`, o `RecordingPayeeRepository` o publica depois do `save` e, depois do commit, o `ConsultCompanyOnDocumentAdded` (executor `eventos-cnpj`) chama o `ConsultCompanyUseCase` com o CNPJ; CPF nunca. O caso de uso relê o estado: com resposta guardada, ou sem favorecido com o CNPJ, não faz nada; senão consulta na BrasilAPI. Não há rodada, teto nem leitura de todos os favorecidos. Na primeira subida depois da atualização, a tarefa única `cnpj-pendentes` (`one_time_task`) publica o evento do que estava sem resposta. Guarda a empresa (`Company`: nome fantasia, razão social, CNAE principal de 7 dígitos;
 `displayName()` é a fantasia, senão a razão social; `cnaeClass()` são os 5 primeiros dígitos do CNAE) ou "o CNPJ não existe",
 na tabela `company`, e não consulta de novo. Fora do ar (rede, 429, 5xx) não guarda nada e lança `CompanyRegistryUnavailable` (fonte fora): a publicação espera e é reenviada, sem nunca parar. É fato externo:
-não passa por lote nem se desfaz. O nome do CNPJ (`CompanyNames`, só leitura da resposta guardada) aparece ao lado do favorecido,
-como `registryName`, na revisão ("No CNPJ: …") e em O que o Cofre aprendeu; mostrar não grava nada. O "Padronizar nomes" o propõe
-como apelido para quem não tem apelido (`fromRegistry`, "(do CNPJ)" na prévia) quando ele difere do nome mostrado e cabe no limite
-do apelido; senão vale a regra das maiúsculas.
+não passa por lote nem se desfaz. O nome do CNPJ (`CompanyNames`, só leitura da resposta guardada) é o nome do favorecido que não tem apelido
+(ADR-0046): o `PayeeNames` (domínio, ao lado do `DisplayNames`) calcula o nome mostrado pela ordem apelido > nome do
+CNPJ > nome informado pela fonte (formatado) > descrição do lançamento, e a origem (`PayeeNameSource`: `NICKNAME`,
+`COMPANY`, `REPORTED`) vai junto. O CNPJ vale pelo identificador `DOCUMENT` do favorecido ou, sem cadastro, pelo documento
+da contraparte informada. É calculado, não gravado: o apelido é só o que a pessoa escreveu. O `Classifier` recebe o mapa
+CNPJ → nome da empresa e a `Resolution` traz `payeeName` e `payeeNameSource` (coluna `payee_name_source`, V19); quando uma
+resposta nova chega, o `ConsultCompanyUseCase` refaz as resoluções gravadas. A transação é chamada pelo título, senão pela
+regra, senão pelo nome do favorecido. O "Padronizar nomes" não propõe mais o nome do CNPJ: só o nome do banco escrito direito.
 
 **Busca de pedidos no email** (ADR-0042, ADR-0044, ADR-0045, `classification/*/order`). Com o `email.properties` configurado, a busca é por
 evento, sem rodada, teto nem leitura de todas as transações. A `Transaction` levanta `ExpenseRecorded(transactionId, date, amount)` quando

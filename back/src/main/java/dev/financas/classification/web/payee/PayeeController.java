@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -15,11 +16,14 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import dev.financas.classification.application.ClassificationAggregates;
+import dev.financas.classification.application.company.CompanyNames;
 import dev.financas.classification.application.payee.EditPayeesUseCase;
 import dev.financas.classification.application.payee.ListPayeesUseCase;
 import dev.financas.classification.application.payee.StandardizePayeeNamesUseCase;
 import dev.financas.classification.domain.payee.Payee;
 import dev.financas.classification.domain.payee.PayeeIdentifier;
+import dev.financas.classification.domain.payee.PayeeNameSource;
+import dev.financas.classification.domain.payee.PayeeNames;
 import dev.financas.history.application.GetHistoryUseCase;
 import dev.financas.history.application.Recorded;
 import dev.financas.history.web.BatchView;
@@ -37,8 +41,11 @@ class PayeeController {
 
 	private final StandardizePayeeNamesUseCase standardize;
 
+	private final CompanyNames companyNames;
+
 	PayeeController(ListPayeesUseCase listPayees, EditPayeesUseCase editPayees, GetHistoryUseCase history,
-			StandardizePayeeNamesUseCase standardize) {
+			StandardizePayeeNamesUseCase standardize, CompanyNames companyNames) {
+		this.companyNames = companyNames;
 		this.listPayees = listPayees;
 		this.editPayees = editPayees;
 		this.history = history;
@@ -49,11 +56,13 @@ class PayeeController {
 	 * @param createdAt quando foi cadastrado; nulo se antes das datas (ADR-0033, item 3)
 	 * @param updatedAt quando o que ele decide mudou pela última vez; nulo se nunca, depois das datas
 	 */
-	record PayeeView(long id, String name, @Nullable String nickname,
+	record PayeeView(long id, String name, PayeeNameSource nameSource, @Nullable String nickname,
 			List<PayeeIdentifier> identifiers, @Nullable Instant createdAt, @Nullable Instant updatedAt) {
 
-		static PayeeView of(Payee p, @Nullable Instant updatedAt) {
-			return new PayeeView(p.id(), p.label(), p.nickname(), List.copyOf(p.identifiers()),
+		static PayeeView of(Payee p, @Nullable Instant updatedAt, Map<String, String> companies) {
+			PayeeNames.Shown shown = PayeeNames.of(p, null, companies)
+				.orElseGet(() -> new PayeeNames.Shown(p.label(), PayeeNameSource.REPORTED));
+			return new PayeeView(p.id(), shown.name(), shown.source(), p.nickname(), List.copyOf(p.identifiers()),
 					p.stamp() == null ? null : p.stamp().createdAt(), updatedAt);
 		}
 	}
@@ -62,7 +71,7 @@ class PayeeController {
 	 * @param id       nulo = nome visto ainda sem cadastro
 	 * @param ruleHint por que ele pede uma regra (ADR-0039); nulo se não pede
 	 */
-	record PayeeEntry(@Nullable Long id, String name, @Nullable String nickname,
+	record PayeeEntry(@Nullable Long id, String name, PayeeNameSource nameSource, @Nullable String nickname,
 			List<PayeeIdentifier> identifiers, int transactionCount, BigDecimal total, @Nullable LocalDate lastDate,
 			List<ListPayeesUseCase.MergeSuggestion> mergeSuggestions, List<Long> ruleIds, List<Long> factAccountIds,
 			@Nullable Instant createdAt, @Nullable Instant updatedAt, ListPayeesUseCase.@Nullable RuleHint ruleHint,
@@ -71,8 +80,8 @@ class PayeeController {
 
 	record PayeeChange(PayeeView payee, @Nullable Long batchId) {
 
-		static PayeeChange of(Recorded<Payee> recorded, @Nullable Instant updatedAt) {
-			return new PayeeChange(PayeeView.of(recorded.value(), updatedAt), recorded.batchId());
+		static PayeeChange of(Recorded<Payee> recorded, @Nullable Instant updatedAt, Map<String, String> companies) {
+			return new PayeeChange(PayeeView.of(recorded.value(), updatedAt, companies), recorded.batchId());
 		}
 	}
 
@@ -91,14 +100,14 @@ class PayeeController {
 	}
 
 	private PayeeChange changed(Recorded<Payee> recorded) {
-		return PayeeChange.of(recorded, editPayees.updatedAt(recorded.value()));
+		return PayeeChange.of(recorded, editPayees.updatedAt(recorded.value()), companyNames.byCnpj());
 	}
 
 	@GetMapping
 	List<PayeeEntry> list() {
 		return listPayees.execute()
 			.stream()
-			.map(e -> new PayeeEntry(e.id(), e.name(), e.nickname(), e.identifiers(), e.transactionCount(), e.total(), e.lastDate(), e.mergeSuggestions(), e.ruleIds(),
+			.map(e -> new PayeeEntry(e.id(), e.name(), e.nameSource(), e.nickname(), e.identifiers(), e.transactionCount(), e.total(), e.lastDate(), e.mergeSuggestions(), e.ruleIds(),
 					e.factAccountIds(), e.createdAt(), e.updatedAt(), e.ruleHint(), e.registryName()))
 			.toList();
 	}

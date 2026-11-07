@@ -11,6 +11,7 @@ import java.util.function.UnaryOperator;
 
 import org.springframework.stereotype.Component;
 
+import dev.financas.classification.application.company.CompanyNames;
 import dev.financas.classification.application.payee.PayeeRepository;
 import dev.financas.classification.application.resolution.ResolutionRepository;
 import dev.financas.classification.application.rule.RuleRepository;
@@ -44,18 +45,21 @@ public class Reclassifier {
 
 	private final ResolutionRepository resolutions;
 
+	private final CompanyNames companyNames;
+
 	public Reclassifier(TransactionRepository transactions, AccountRepository accounts, PayeeRepository payees,
-			RuleRepository rules, ResolutionRepository resolutions) {
+			RuleRepository rules, ResolutionRepository resolutions, CompanyNames companyNames) {
 		this.transactions = transactions;
 		this.accounts = accounts;
 		this.payees = payees;
 		this.rules = rules;
 		this.resolutions = resolutions;
+		this.companyNames = companyNames;
 	}
 
 	/** O retrato do cadastro agora. */
 	public Classifier classifier() {
-		return Classifier.of(payees.payees(), rules.findAll(), accounts.findAll());
+		return Classifier.of(payees.payees(), rules.findAll(), accounts.findAll(), companyNames.byCnpj());
 	}
 
 	/**

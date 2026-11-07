@@ -20,6 +20,7 @@ import dev.financas.classification.domain.classifier.NameSource;
 import dev.financas.classification.domain.classifier.Resolution;
 import dev.financas.classification.domain.payee.Payee;
 import dev.financas.classification.domain.payee.PayeeIdentifier;
+import dev.financas.classification.domain.payee.PayeeNameSource;
 import dev.financas.classification.domain.rule.Direction;
 import dev.financas.classification.domain.rule.Rule;
 import dev.financas.classification.domain.rule.TextMatch;
@@ -165,8 +166,8 @@ class ClassificationPersistenceTest {
 		Entry fact = Entry.fact(checking, new BigDecimal("-10.00"), LocalDate.of(2026, 8, 5), EntryStatus.POSTED,
 				Channel.PIX, "PIX", null);
 		Transaction tx = transactions.save(Transaction.pending(LocalDate.of(2026, 8, 5), fact, suspense));
-		Resolution first = new Resolution(null, null, "PIX", NameSource.REPORTED, null, null, null);
-		Resolution second = new Resolution(4L, "Beltrano", "Futebol", NameSource.RULE, 1L, 2L, 3L);
+		Resolution first = new Resolution(null, null, null, "PIX", NameSource.REPORTED, null, null, null);
+		Resolution second = new Resolution(4L, "Beltrano", PayeeNameSource.NICKNAME, "Futebol", NameSource.RULE, 1L, 2L, 3L);
 
 		resolutions.save(tx.id(), first);
 		resolutions.save(tx.id(), second);

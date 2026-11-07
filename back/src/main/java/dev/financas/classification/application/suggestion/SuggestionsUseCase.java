@@ -16,7 +16,7 @@ import dev.financas.classification.application.correction.CorrectTransactionUseC
 import dev.financas.classification.application.correction.CorrectTransactionUseCase.Scope;
 import dev.financas.classification.domain.classifier.Classifier;
 import dev.financas.classification.domain.payee.DisplayNames;
-import dev.financas.classification.domain.payee.Payee;
+import dev.financas.classification.domain.payee.PayeeNames;
 import dev.financas.classification.domain.rule.Direction;
 import dev.financas.classification.domain.suggestion.JoinSuggestions;
 import dev.financas.classification.domain.suggestion.RuleHints;
@@ -111,11 +111,11 @@ public class SuggestionsUseCase {
 	}
 
 	/**
-	 * O nome que a tela mostra para a contraparte: o apelido do favorecido ou, sem ele, o nome do banco em
-	 * caixa normal (ADR-0030), o mesmo do cabeçalho.
+	 * O nome que a tela mostra para a contraparte: o nome mostrado do favorecido (ADR-0046) ou, sem
+	 * ele, o nome do banco em caixa normal (ADR-0030), o mesmo do cabeçalho.
 	 */
 	private static String shownName(Transaction tx, RuleSuggestions.Suggestion s, Classifier classifier) {
-		return classifier.payeeOf(tx).map(Payee::nickname).orElseGet(() -> DisplayNames.of(s.name()));
+		return classifier.payeeNameOf(tx).map(PayeeNames.Shown::name).orElseGet(() -> DisplayNames.of(s.name()));
 	}
 
 	private static String text(Transaction tx, RuleSuggestions.Suggestion s, Classifier classifier) {

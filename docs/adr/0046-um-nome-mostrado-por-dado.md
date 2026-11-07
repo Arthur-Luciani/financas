@@ -1,12 +1,12 @@
 ---
-status: proposto
+status: aceito
 ---
 
 # ADR-0046: Um nome mostrado por dado: o favorecido e a transação, cada um uma vez
 
 ## Status
-Proposto (2026-11-07). Decidido com o usuário no preparar da [#408](https://github.com/Arthur-Luciani/financas/issues/408).
-Plano: [`nomes.md`](../plan/nomes.md). Vira aceito na etapa 1, que também marca como substituídos em parte o
+Aceito (2026-11-07). Decidido com o usuário no preparar da [#408](https://github.com/Arthur-Luciani/financas/issues/408).
+Plano: [`nomes.md`](../plan/nomes.md). Aceito na etapa 1, que também marcou como substituídos em parte o
 [ADR-0030](0030-nomes-do-banco-em-caixa-normal.md) (item 2: o "Padronizar nomes" deixa de propor o nome do CNPJ) e o
 [ADR-0041](0041-consulta-de-cnpj.md) (item 3: o nome do CNPJ entra no nome do favorecido). A etapa 3 marca o
 [ADR-0038](0038-card-de-regra.md) (item 2: a tabela de contêineres) como substituído em parte. Desenho: o artifact
