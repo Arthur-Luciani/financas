@@ -219,8 +219,8 @@ filhas não arquivadas com saldo `WITH_PENDING` diferente de zero, maior primeir
 **Verificado.** `cd back; mvn install -Dskip.installnodenpm -Dskip.npm` verde (ArchUnit, `NullableDaApiTest` e `OpenApiContratoTest` inclusive); `cd front; npm test` verde (582); `node tools/verificar.mjs` sem achados.
 
 **Pegadinhas.** O banco do `FlowTest` é por classe: o teste da lista filtra pelo nome do devedor e confere o total
-contra a soma da própria lista. "Sem contas a receber, lista vazia" não tem teste de fluxo (a classe divide o banco);
-é o `filter` do caso de uso. A entrada sem contraparte só classifica (testado).
+contra a soma da própria lista. A lista vazia tem classe própria
+(`NoReceivablesFlowTest`). A entrada sem contraparte só classifica (testado).
 
 **Pendências.**
 - `/code-review`: `lastMovement` sem `@Nullable` e contando lançamento futuro → resolvida aqui. Regra de entrada nova fica morta se o favorecido já tem outra de entrada → #486 (já aberta). Efeitos gravados antes de erro posterior → descartada (tudo é um lote só, na mesma transação). N+1 em `findByAccount` → descartada (volume de um usuário). Outros escopos sem regra → descartada (o contrato manda só `ONLY_THIS`). Desfazer não tira o favorecido → descartada (por quê): o favorecido de quem tem documento já nasce com o lançamento, fora do lote (o teste mostrou que ele existe antes da correção); o lote só cria a regra, e o desfazer a remove e devolve a conta (testado). O "tira o favorecido" do contrato só valeria para quem não tem cadastro, caso que o `ensureFor` cobre sem mudar o desfazer.
