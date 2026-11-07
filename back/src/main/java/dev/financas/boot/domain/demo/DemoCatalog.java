@@ -233,7 +233,7 @@ public final class DemoCatalog {
 				String name = spec.nickname();
 				String tradeName = EMPLOYER.equals(name) ? null : name + " Comércio";
 				return new CompanySpec(spec.document().replaceAll("\\D", ""), tradeName, name.toUpperCase(Locale.ROOT) + " LTDA",
-						cnaes.get(name), cnaeDescriptions.get(cnaes.get(name)));
+						cnaes.get(name), cnaes.containsKey(name) ? cnaeDescriptions.get(cnaes.get(name)) : null);
 			})
 			.toList();
 	}
