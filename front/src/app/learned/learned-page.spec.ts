@@ -6,6 +6,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 
 import { account } from '../api/testing';
 import { PayeeEntry, Preview, Rule, RuleEntry, StandardizeProposal } from '../api/types';
+import { RuleDialogStore } from '../rule/rule-dialog';
 import { LearnedPage } from './learned-page';
 
 const ACCOUNTS = [account({ id: 2, name: 'Restaurantes' }), account({ id: 3, name: 'Mercado' })];
@@ -193,20 +194,18 @@ describe('O que o Cofre aprendeu', () => {
     expect(item('Feira').textContent).not.toContain('Regra sugerida');
   });
 
-  it('na linha aberta de quem pede regra, "Criar regra" abre o editor com a regra proposta (favorecido, valor e categoria)', async () => {
+  it('na linha aberta de quem pede regra, "Criar regra" abre o diálogo de regra com a regra proposta (favorecido, valor e categoria)', async () => {
     payees = PAYEES;
     await open();
     const opened = toggle('Feira');
 
     click(button(opened, 'Criar regra'));
-    answer();
-    await harness.fixture.whenStable();
     harness.detectChanges();
 
-    const editor = panel().querySelector('.editor')!;
-    expect(editor).not.toBeNull();
-    const values = [...editor.querySelectorAll<HTMLInputElement>('input')].map((i) => i.value);
-    expect(values).toContain('18,50');
+    expect(panel().querySelector('app-rule-editor')).toBeNull();
+    const request = TestBed.inject(RuleDialogStore).request();
+    expect(request).toMatchObject({ transactionId: null, entry: null });
+    expect(request?.form?.amountA).toBe('18,50');
   });
 
   it('sem nome em maiúsculas para padronizar, a faixa do Padronizar nomes não aparece', async () => {
@@ -462,14 +461,18 @@ describe('O que o Cofre aprendeu', () => {
     expect(panel().querySelector('.alert-error')!.textContent).toContain('Não deu');
   });
 
-  it('com uma regra aberta no editor, ligar, desligar e "+ Nova regra" esperam (não descartam a edição)', async () => {
+  it('clicar numa regra do favorecido abre o diálogo de regra, sem expandir a linha', async () => {
     await open();
     const aurora = toggle('Aurora');
     click(aurora.querySelector<HTMLButtonElement>('app-rule-list .what')!);
+    harness.detectChanges();
 
+    expect(aurora.querySelector('app-rule-editor')).toBeNull();
+    const request = TestBed.inject(RuleDialogStore).request();
+    expect(request).toMatchObject({ transactionId: null, form: null });
+    expect(request?.entry?.rule.id).toBe(2);
     const toggles = [...aurora.querySelectorAll<HTMLButtonElement>('app-rule-list .row-actions .link-btn')];
-    expect(toggles.every((b) => b.disabled)).toBe(true);
-    expect(button(aurora, '+ Nova regra para Aurora').disabled).toBe(true);
+    expect(toggles.some((b) => b.disabled)).toBe(false);
   });
 
   it('diz o motivo da sugestão de juntar', async () => {
@@ -522,39 +525,15 @@ describe('O que o Cofre aprendeu', () => {
     req.flush({ batchId: 15 });
   });
 
-  it('edita uma regra do favorecido com a prévia', async () => {
-    await open();
-    const aurora = toggle('Aurora');
-    click(aurora.querySelector<HTMLButtonElement>('app-rule-list .what')!);
-    await new Promise((r) => setTimeout(r, 300));
-    answer();
-    harness.detectChanges();
-    expect(aurora.querySelector('.preview')?.textContent).toContain('a transação que ela pega já está assim');
-
-    const title = aurora.querySelector<HTMLInputElement>('app-rule-editor input[maxlength]')!;
-    title.value = 'Jantar';
-    title.dispatchEvent(new Event('input'));
-    harness.detectChanges();
-    click(aurora.querySelector<HTMLButtonElement>('app-rule-editor .actions .btn')!);
-    const req = http.expectOne((r) => r.method === 'PUT' && r.url === '/api/rules/2');
-    expect(req.request.body.title).toBe('Jantar');
-    expect(req.request.body.payeeId).toBe(7);
-  });
-
-  it('cria uma regra já com o favorecido na condição', async () => {
+  it('"+ Nova regra para …" abre o diálogo de regra já com o favorecido na condição', async () => {
     await open();
     const aurora = toggle('Aurora');
     click(button(aurora, '+ Nova regra para Aurora'));
-    expect(aurora.querySelector('app-rule-list')!.textContent).toContain('Nova regra');
-    const select = aurora.querySelector<HTMLSelectElement>('app-rule-editor .cond select')!;
-    expect(select.value).toBe('payee');
-
-    const title = aurora.querySelector<HTMLInputElement>('app-rule-editor input[maxlength]')!;
-    title.value = 'Aurora';
-    title.dispatchEvent(new Event('input'));
     harness.detectChanges();
-    click(aurora.querySelector<HTMLButtonElement>('app-rule-editor .actions .btn')!);
-    const req = http.expectOne((r) => r.method === 'POST' && r.url === '/api/rules');
-    expect(req.request.body.payeeId).toBe(7);
+
+    expect(aurora.querySelector('app-rule-editor')).toBeNull();
+    const request = TestBed.inject(RuleDialogStore).request();
+    expect(request).toMatchObject({ transactionId: null, entry: null });
+    expect(request?.form).toMatchObject({ payeeOp: 'payee', payeeId: 7 });
   });
 });

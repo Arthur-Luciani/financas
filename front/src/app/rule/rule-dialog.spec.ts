@@ -3,9 +3,10 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 
 import { ACCOUNTS, MERCADO, counter, fact, transaction } from '../api/testing';
-import { Preview, Resolution, Rule, RuleDraft, RuleSuggestion } from '../api/types';
+import { Preview, Resolution, Rule, RuleDraft, RuleEntry, RuleSuggestion } from '../api/types';
 import { ToastStore } from '../shared/toast';
 import { RuleDialog, RuleDialogStore, correctionOf, seedOf } from './rule-dialog';
+import { emptyForm } from './rule-form';
 
 const RESOLUTION: Resolution = {
   transactionId: 1,
@@ -203,7 +204,7 @@ describe('diálogo de regra (tela)', () => {
   function answerReads(): void {
     for (const req of http.match(() => true)) {
       const url = req.request.url;
-      if (req.request.method === 'POST' && url.endsWith('/correction/preview')) req.flush(PREVIEW);
+      if (req.request.method === 'POST' && (url.endsWith('/correction/preview') || url === '/api/rules/preview')) req.flush(PREVIEW);
       if (req.request.method !== 'GET') continue;
       if (url === '/api/accounts') req.flush(ACCOUNTS);
       else if (/^\/api\/transactions\/\d+$/.test(url)) req.flush(transaction({ id: Number(url.split('/').at(-1)) }));
@@ -406,5 +407,82 @@ describe('diálogo de regra (tela)', () => {
     expect(store.request()).not.toBeNull();
     expect(el.querySelector('.alert-error')?.textContent).toContain('A categoria está arquivada.');
     expect(button('Criar regra').disabled).toBe(false);
+  });
+
+  describe('sem transação (a página Regras, o painel do favorecido)', () => {
+    const ENTRY = {
+      rule: {
+        id: 4,
+        priority: 1,
+        enabled: true,
+        payeeId: null,
+        counterpartyOp: 'CONTAINS',
+        counterpartyText: 'AURORA',
+        direction: 'OUT',
+        descriptionOp: null,
+        descriptionText: null,
+        channels: null,
+        amountMin: null,
+        amountMax: null,
+        dayMin: null,
+        dayMax: null,
+        accountId: null,
+        document: null,
+        title: 'Aurora',
+        counterAccountId: MERCADO.id,
+        extraordinary: false,
+        createdAt: '2026-10-01T15:00:00Z',
+        updatedAt: '2026-10-05T15:00:00Z',
+      },
+      label: 'nome contém AURORA',
+      followCount: 2,
+      lastMonth: '2026-10',
+    } as unknown as RuleEntry;
+
+    it('uma regra existente abre no card autônomo, sem origem nem rodapé do diálogo', async () => {
+      store.openRule({ entry: ENTRY });
+      await render();
+
+      expect(el.querySelector('#rule-dialog-title')?.textContent).toBe('Regra');
+      expect(el.querySelector('.origin')).toBeNull();
+      expect(el.querySelector('app-rule-editor')).not.toBeNull();
+      expect(el.querySelectorAll('app-rule-editor .actions').length).toBe(1);
+      expect([...el.querySelectorAll('button')].filter((b) => b.textContent?.trim() === 'Salvar regra').length).toBe(1);
+    });
+
+    it('uma regra nova abre com "Criar regra" e a semente que veio', async () => {
+      store.openRule({ form: { ...emptyForm(), payeeOp: 'IS', payeeText: 'Feira' } });
+      await render();
+
+      expect(el.querySelector('#rule-dialog-title')?.textContent).toBe('Criar regra');
+      expect(el.querySelector<HTMLInputElement>('app-rule-editor .cond input')?.value).toBe('Feira');
+    });
+
+    it('salvar grava pelo /api/rules, fecha, avisa e recarrega a lista de quem abriu', async () => {
+      const reload = vi.fn();
+      store.openRule({ entry: ENTRY, reload });
+      await render();
+
+      el.querySelector<HTMLButtonElement>('app-rule-editor .actions .btn')!.click();
+      http.expectOne((r) => r.method === 'PUT' && r.url === '/api/rules/4').flush({ rule: ENTRY.rule, batchId: 9 });
+      await render();
+
+      expect(store.request()).toBeNull();
+      expect(store.saved()).toBe(1);
+      expect(reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('Cancelar do card fecha sem gravar', async () => {
+      store.openRule({ entry: ENTRY });
+      await render();
+
+      [...el.querySelectorAll<HTMLButtonElement>('app-rule-editor .actions .link-btn')]
+        .find((b) => b.textContent!.includes('Cancelar'))!
+        .click();
+      await render();
+
+      expect(store.request()).toBeNull();
+      http.expectNone((r) => r.method !== 'GET' && r.url !== '/api/rules/preview');
+    });
   });
 });

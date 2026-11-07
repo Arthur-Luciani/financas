@@ -66,7 +66,7 @@ ADR novo: o próximo número, o cabeçalho com o status, e esta tabela atualizad
 | [0035](0035-heuristica-nova-so-com-adr.md) | Heurística nova só com ADR: mapa em `docs/heuristicas.md`, ligação cobrada pelo verificador | Aceito |
 | [0036](0036-regras-por-especificidade.md) | Regras por especificidade: a categoria padrão do favorecido e o "sou eu" viram regras | Aceito |
 | [0037](0037-fluxo-autonomo.md) | Trabalho grande anda sozinho: contrato por etapa, branch de entrega e merge automático das etapas | Aceito |
-| [0038](0038-card-de-regra.md) | Um card de regra só, na lista ou num diálogo, sobre um formato só de regra | Aceito |
+| [0038](0038-card-de-regra.md) | Um card de regra só, na lista ou num diálogo, sobre um formato só de regra | Substituído em parte por ADR-0046 |
 | [0039](0039-favorecidos-que-pedem-regra.md) | Favorecidos que pedem uma regra | Substituído em parte por ADR-0040 |
 | [0040](0040-sugestao-de-regra-so-com-base.md) | Sugestão de regra só com base: 3 escolhas à mão unânimes, sem nome parecido | Aceito |
 | [0041](0041-consulta-de-cnpj.md) | Consulta de CNPJ do favorecido: nome, palpite pelo ramo e filiais | Substituído em parte por ADR-0043, ADR-0045 e ADR-0046 |

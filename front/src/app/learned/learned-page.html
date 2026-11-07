@@ -73,16 +73,9 @@
     <div class="rules">
       <span class="hint">Valem para qualquer favorecido: um nome que contém, uma descrição, um valor.</span>
       <div class="rules-box">
-        <app-rule-list
-          #generalRules
-          [rules]="groups().general"
-          [order]="order()"
-          [payees]="payeeOptions()"
-          [(draft)]="ruleDraft"
-          (saved)="ruleSaved($event)"
-        />
+        <app-rule-list [rules]="groups().general" [order]="order()" (saved)="ruleSaved($event)" (edit)="editRule($event)" />
       </div>
-      <button class="link-btn add-rule" [disabled]="generalRules.editing()" (click)="newRule(null)">+ Nova regra</button>
+      <button class="link-btn add-rule" (click)="newRule(null)">+ Nova regra</button>
     </div>
   </app-side-panel>
   } @else { @if (openEntry(); as e) { @if (draft(); as d) {
@@ -143,7 +136,7 @@
       } @if (e.ruleHint; as hint) {
       <div class="alias alert alert-warn">
         <span>{{ hint.text }}.</span>
-        <button class="link-btn create-rule" [disabled]="payeeRules.editing()" (click)="newRuleFromHint(e, hint)">Criar regra</button>
+        <button class="link-btn create-rule" (click)="newRuleFromHint(e, hint)">Criar regra</button>
         <button class="link-btn" [disabled]="busy()" (click)="dismissHint(hint.signature)">Não sugerir</button>
       </div>
       }
@@ -155,20 +148,13 @@
         <span class="hint">Vale a primeira que bater; para ensinar, abra uma transação dele.</span>
       </div>
       @let own = view(e).rules;
-      <div class="rules-box" [class.empty]="own.length === 0 && ruleDraft() === null">
-        <app-rule-list
-          #payeeRules
-          [rules]="own"
-          [order]="order()"
-          [payees]="payeeOptions()"
-          [(draft)]="ruleDraft"
-          (saved)="ruleSaved($event)"
-        />
+      <div class="rules-box" [class.empty]="own.length === 0">
+        <app-rule-list [rules]="own" [order]="order()" (saved)="ruleSaved($event)" (edit)="editRule($event)" />
       </div>
-      @if (own.length === 0 && ruleDraft() === null) {
+      @if (own.length === 0) {
       <div class="hint">Nenhuma regra com este favorecido.</div>
       } @if (e.id !== null) {
-      <button class="link-btn add-rule" [disabled]="payeeRules.editing()" (click)="newRule(e)">+ Nova regra para {{ e.name }}</button>
+      <button class="link-btn add-rule" (click)="newRule(e)">+ Nova regra para {{ e.name }}</button>
       }
     </div>
 

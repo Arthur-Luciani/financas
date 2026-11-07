@@ -5,7 +5,8 @@ import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 
 import { account } from '../api/testing';
-import { Preview, PreviewChange, Rule, RuleEntry } from '../api/types';
+import { Preview, Rule, RuleEntry } from '../api/types';
+import { RuleDialogStore } from './rule-dialog';
 import { isIdle } from './rule-form';
 import { RulesPage } from './rules-page';
 
@@ -55,22 +56,6 @@ const ENTRIES: RuleEntry[] = [
 
 /** O dia dos testes da tela: a janela de uso vai de agosto a outubro. */
 const TODAY = new Date(2026, 9, 16);
-
-/** Uma já classificada que a regra mudaria (de outra conta para Restaurantes). */
-function classified(id: number): PreviewChange {
-  return {
-    transactionId: id,
-    date: '2026-08-05',
-    amount: -60,
-    nameBefore: 'Aurora',
-    nameAfter: 'Aurora',
-    accountBefore: 9,
-    accountAfter: 2,
-    extraordinaryBefore: false,
-    extraordinaryAfter: false,
-    pendingAfter: false,
-  };
-}
 
 const PREVIEW: Preview = { draftId: 1, changes: [], classified: [], takenFrom: [], shadowedBy: [], manual: [], matchCount: 3 };
 
@@ -215,18 +200,6 @@ describe('tela Regras', () => {
     expect(filtered[0].textContent).toContain('PIX ENVIADO');
   });
 
-  it('a regra sem uso aberta diz desde quando e, com "descrição é" que não pega nada, sugere "contém"', async () => {
-    el.querySelectorAll<HTMLButtonElement>('.what')[2].click();
-    fixture.detectChanges();
-    await new Promise((r) => setTimeout(r, 300));
-    const req = http.expectOne((r) => r.method === 'POST' && r.url === '/api/rules/preview');
-    req.flush({ ...PREVIEW, matchCount: 0 });
-    fixture.detectChanges();
-
-    expect(el.querySelector('.idle-note')?.textContent).toContain('desde jul/26');
-    expect(el.querySelector('.preview')?.textContent).toContain('Experimente “contém”');
-  });
-
   it('desce a primeira regra mandando a nova ordem', async () => {
     el.querySelector<HTMLButtonElement>('button[title="Descer"]')!.click();
     const req = http.expectOne((r) => r.method === 'PUT' && r.url === '/api/rules/order');
@@ -234,58 +207,27 @@ describe('tela Regras', () => {
     req.flush({ batchId: 5 });
   });
 
-  it('abre o editor, mostra a prévia e salva no lugar', async () => {
+  it('clicar numa regra abre o diálogo de regra, não expande a linha', async () => {
     el.querySelector<HTMLButtonElement>('.what')!.click();
     await render();
-    await new Promise((r) => setTimeout(r, 300));
-    answer();
-    fixture.detectChanges();
-    expect(el.querySelector('.preview')?.textContent).toContain('as 3 que ela pega já estão assim');
-
-    const title = el.querySelector<HTMLInputElement>('.editor input[maxlength]')!;
-    title.value = 'Aurora Vilanova';
-    title.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
-    el.querySelector<HTMLButtonElement>('.editor .actions .btn')!.click();
-    const req = http.expectOne((r) => r.method === 'PUT' && r.url === '/api/rules/1');
-    expect(req.request.body.title).toBe('Aurora Vilanova');
-    expect(req.request.body.counterpartyText).toBe('AURORA');
-    req.flush({ rule: rule(1, 'Aurora Vilanova'), batchId: 6 });
+    expect(el.querySelector('app-rule-editor')).toBeNull();
+    const request = TestBed.inject(RuleDialogStore).request();
+    expect(request).toMatchObject({ transactionId: null, form: null });
+    expect(request?.entry?.rule.id).toBe(1);
   });
 
-  it('diz desde quando cada regra vale: a mudança mais recente na lista, as duas datas no editor', async () => {
+  it('"+ Nova regra" abre o diálogo com a regra vazia', async () => {
+    [...el.querySelectorAll<HTMLButtonElement>('.search .btn')].find((b) => b.textContent!.includes('Nova regra'))!.click();
+    await render();
+    expect(el.querySelector('app-rule-editor')).toBeNull();
+    const request = TestBed.inject(RuleDialogStore).request();
+    expect(request).toMatchObject({ transactionId: null, entry: null });
+    expect(request?.form).not.toBeNull();
+  });
+
+  it('diz desde quando cada regra vale: a mudança mais recente na lista', async () => {
     const rows = [...el.querySelectorAll('.list-item')];
     expect(rows[0].querySelector('.stamp')?.textContent?.trim()).toBe('mudou em 05/10/26');
     expect(rows[1].querySelector('.stamp')).toBeNull();
-
-    el.querySelector<HTMLButtonElement>('.what')!.click();
-    await render();
-    expect(el.querySelector('.editor .stamp-full')?.textContent?.trim()).toBe('Desde 01/10/26 · mudou em 05/10/26.');
-  });
-
-  it('a prévia conta à parte as já classificadas que mudariam e ficam (ADR-0033, item 3)', async () => {
-    preview = { ...PREVIEW, classified: [classified(5), classified(6)] };
-    el.querySelector<HTMLButtonElement>('.what')!.click();
-    await render();
-    await new Promise((r) => setTimeout(r, 300));
-    answer();
-    fixture.detectChanges();
-
-    const text = el.querySelector('.preview')?.textContent?.replace(/\s+/g, ' ');
-    expect(text).toContain('Nada muda agora');
-    expect(text).toContain('2 já classificadas mudariam e ficam como estão (para aplicar também, edite a regra pela transação).');
-  });
-
-  it('excluir diz que as já classificadas ficam onde estão', async () => {
-    el.querySelector<HTMLButtonElement>('.what')!.click();
-    await render();
-    [...el.querySelectorAll<HTMLButtonElement>('.editor button')].find((b) => b.textContent?.includes('Excluir…'))!.click();
-    const req = http.expectOne((r) => r.method === 'POST' && r.url === '/api/rules/preview' && r.body.delete === true);
-    req.flush({ ...PREVIEW, classified: [classified(5), classified(6), classified(7)] });
-    fixture.detectChanges();
-
-    const text = el.querySelector('.delete-confirm')?.textContent?.replace(/\s+/g, ' ');
-    expect(text).toContain('Excluir não muda nenhuma transação: as 3 já classificadas que mudariam ficam onde estão.');
-    expect(text).not.toContain('revisão');
   });
 });

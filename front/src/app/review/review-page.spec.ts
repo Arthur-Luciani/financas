@@ -456,7 +456,7 @@ describe('revisão (tela)', () => {
 
     [...el.querySelectorAll<HTMLButtonElement>('.suggestion button')].find((b) => b.textContent?.includes('Criar regra'))!.click();
 
-    expect(TestBed.inject(RuleDialogStore).request()).toEqual({ transactionId: 1, suggestion, accountId: MERCADO.id, review: true });
+    expect(TestBed.inject(RuleDialogStore).request()).toMatchObject({ transactionId: 1, suggestion, accountId: MERCADO.id, review: true });
   });
 
   it('com sugestão, o cartão mostra "Criar regra" com R e não mostra o link', async () => {
@@ -489,7 +489,7 @@ describe('revisão (tela)', () => {
 
     key('r');
 
-    expect(TestBed.inject(RuleDialogStore).request()).toEqual({ transactionId: 1, suggestion, accountId: null, review: true });
+    expect(TestBed.inject(RuleDialogStore).request()).toMatchObject({ transactionId: 1, suggestion, accountId: null, review: true });
   });
 
   it('o cartão mostra o "pede regra" e "Criar regra" abre o diálogo com a proposta, sem conta', async () => {
@@ -510,7 +510,7 @@ describe('revisão (tela)', () => {
     [...el.querySelectorAll<HTMLButtonElement>('.suggestion button')].find((b) => b.textContent?.includes('Criar regra'))!.click();
 
     const request = TestBed.inject(RuleDialogStore).request();
-    expect(request).toEqual({ transactionId: 1, suggestion, accountId: null, review: true });
+    expect(request).toMatchObject({ transactionId: 1, suggestion, accountId: null, review: true });
     expect(request?.suggestion?.command.rule).toEqual({ amountMin: 60, amountMax: 60 });
   });
 

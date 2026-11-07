@@ -334,6 +334,25 @@ contêineres); o índice acompanha.
 
 ### Handoff
 
+**Feito.** O `RuleDialogStore` ganhou `openRule({ entry, form, reload })`: o diálogo abre sem transação
+(`transactionId` nulo), com o `app-rule-editor` em `mode="standalone"` (grava por `/api/rules`, com Excluir e a prévia
+do próprio card). Título "Criar regra" (regra nova) ou "Regra de <favorecido>" / "Regra" (existente); sem a linha "Do
+banco" nem o rodapé do diálogo, porque o card autônomo tem os botões dele. Ao gravar, o diálogo oferece o desfazer,
+fecha, atualiza o resumo e chama o `reload` de quem abriu (também depois do desfazer). A `RuleList` perdeu o editor
+embaixo da linha, o `draft` e o `editing`: clicar na frase emite `edit`, e a página Regras e O que o Cofre aprendeu
+(regras gerais e do favorecido, "+ Nova regra", "+ Nova regra para …" e "Criar regra" do aviso) abrem o diálogo; ligar,
+desligar e mover continuam na linha. ADR-0038 passa a `substituido-em-parte` por ADR-0046.
+
+**Decisões.** O card autônomo mantém os botões dele dentro do diálogo (em vez de repetir Salvar/Cancelar no rodapé) para
+não duplicar a lógica de gravar e de excluir. O diálogo carrega os favorecidos por conta própria, então a lista deixou
+de receber `payees`.
+
+**Pegadinhas.** O `RuleDialogRequest` ganhou `entry`, `form` e `reload`; specs que comparavam o pedido inteiro com
+`toEqual` passaram a `toMatchObject`. As specs de edição na linha (prévia, desde quando, excluir) viraram specs do
+diálogo sem transação.
+
+**Pendências.** Nenhuma. O GIF/prints do `comprovar-pr` ficam no PR.
+
 ## 5. O painel do favorecido: a ficha da empresa
 
 **Revisar:** não

@@ -7,7 +7,7 @@
   <div class="search">
     <app-search-field class="query" placeholder="Buscar regra ou categoria" [(value)]="query" />
     <app-chips [options]="filters()" [(value)]="filter" />
-    <button class="btn btn-small" [disabled]="draft() !== null" (click)="openNew()">+ Nova regra</button>
+    <button class="btn btn-small" (click)="openNew()">+ Nova regra</button>
   </div>
 
   @if (!loading()) {
@@ -22,13 +22,12 @@
       [rules]="pageRows()"
       [group]="rows()"
       [order]="order()"
-      [payees]="payees()"
       [positions]="true"
       [reorderable]="reorderable()"
-      [(draft)]="draft"
       (saved)="finish($event)"
+      (edit)="edit($event)"
     />
-    @if (rows().length === 0 && draft() === null) {
+    @if (rows().length === 0) {
     <app-empty-state size="small">
       @if (entries().length === 0) { Nenhuma regra ainda. Para eu aprender, abra uma transação e escolha “Sempre para…”, ou crie aqui. }
       @else { Nada encontrado. }

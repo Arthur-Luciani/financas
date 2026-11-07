@@ -8,7 +8,8 @@ import { apiMessage } from '../api/errors';
 import { PayeeEntry, PayeeIdentifier, RuleEntry, StandardizeProposal } from '../api/types';
 import { UndoService } from '../history/undo';
 import { OverviewStore } from '../overview/overview-store';
-import { PayeeOption, RuleSaved, payeeOptionsOf } from '../rule/rule-editor';
+import { RuleDialogStore } from '../rule/rule-dialog';
+import { RuleSaved } from '../rule/rule-editor';
 import { formatMoneyRaw } from '../shared/format';
 import { RuleForm, emptyForm, stampText } from '../rule/rule-form';
 import { RuleList } from '../rule/rule-list';
@@ -74,6 +75,7 @@ export class LearnedPage {
   private readonly route = inject(ActivatedRoute);
   protected readonly accounts = inject(AccountStore);
   private readonly panelTransition = inject(PanelTransition);
+  private readonly ruleDialog = inject(RuleDialogStore);
 
   protected readonly columns: Column[] = [
     { label: 'Favorecido' },
@@ -101,7 +103,6 @@ export class LearnedPage {
   protected readonly openKey = signal<OpenKey>(null);
   protected readonly draft = signal<Draft | null>(null);
   /** a regra nova aberta (num favorecido ou nas gerais) */
-  protected readonly ruleDraft = signal<RuleForm | null>(null);
   /** a linha que abriu o painel, para devolver o foco ao fechar */
   private origin: HTMLElement | null = null;
   /** o favorecido pedido na URL (`?favorecido=`), aberto quando a lista chega */
@@ -138,8 +139,6 @@ export class LearnedPage {
       this.entries().flatMap((e) => (e.id === null ? [] : [e.id])),
     ),
   );
-
-  protected readonly payeeOptions = computed<PayeeOption[]>(() => payeeOptionsOf(this.entries()));
 
   private readonly views = computed(() => {
     const byPayee = this.groups().byPayee;
@@ -240,7 +239,6 @@ export class LearnedPage {
     const show = (): void => {
       this.openKey.set(key);
       this.error.set(null);
-      this.ruleDraft.set(null);
       this.draft.set({ nickname: e.nickname ?? '' });
     };
     // o painel abrindo faz o conteúdo recuar: passa pela transição (#458); trocar de favorecido, não
@@ -278,7 +276,6 @@ export class LearnedPage {
   private reset(): void {
     this.openKey.set(null);
     this.draft.set(null);
-    this.ruleDraft.set(null);
     this.error.set(null);
   }
 
@@ -303,6 +300,10 @@ export class LearnedPage {
    * informado é" ele, porque a regra não cria o favorecido.
    */
   protected newRule(e: PayeeEntry | null): void {
+    this.openRuleDialog(this.seedFor(e));
+  }
+
+  private seedFor(e: PayeeEntry | null): RuleForm {
     const form = emptyForm();
     if (e?.id != null) {
       form.payeeOp = 'payee';
@@ -311,16 +312,24 @@ export class LearnedPage {
       form.payeeOp = 'IS';
       form.payeeText = e.name;
     }
-    this.ruleDraft.set(form);
+    return form;
+  }
+
+  /** Abre o diálogo de regra sem transação (ADR-0046, item 6); ao gravar ou desfazer, a lista recarrega. */
+  private openRuleDialog(form: RuleForm): void {
+    this.ruleDialog.openRule({ form, reload: () => this.load() });
+  }
+
+  /** Clicou numa regra da lista: edita no diálogo. */
+  protected editRule(entry: RuleEntry): void {
+    this.ruleDialog.openRule({ entry, reload: () => this.load() });
   }
 
   /** "Criar regra" do pede regra: a regra nova já com a proposta (sentido, faixa de valor, categoria e nome). */
   protected newRuleFromHint(e: PayeeEntry, hint: NonNullable<PayeeEntry['ruleHint']>): void {
-    this.newRule(e);
-    const form = this.ruleDraft();
-    if (!form) return;
+    const form = this.seedFor(e);
     const { amountMin: min, amountMax: max } = hint;
-    this.ruleDraft.set({
+    this.openRuleDialog({
       ...form,
       direction: hint.direction ?? '',
       ...(min != null && max != null

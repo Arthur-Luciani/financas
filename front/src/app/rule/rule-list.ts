@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, input, model, output, signal, untracked } from '@angular/core';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { ClassificationApi } from '../api/classification-api';
@@ -7,23 +7,21 @@ import { RuleEntry } from '../api/types';
 import { maskAmounts } from '../shared/format';
 import { Column, ColumnHead } from '../shared/ui/column-head';
 import { Tag } from '../shared/ui/tag';
-import { RuleEditor, PayeeOption, RuleSaved, ruleMonth } from './rule-editor';
-import { IDLE_MONTHS, RuleForm, formOf, isIdle, moveInGroup, ruleSentence, stampShort } from './rule-form';
+import { RuleSaved, ruleMonth } from './rule-editor';
+import { IDLE_MONTHS, isIdle, moveInGroup, ruleSentence, stampShort } from './rule-form';
 
 /**
  * Uma lista de regras em ordem (ADR-0012, item 6): cada uma lida como frase (QUANDO … ENTÃO …), com
  * quantas transações a seguem, o último mês e desde quando vale, "sem uso" na ligada que ninguém segue, subir e descer,
- * ligar e desligar, e o editor embaixo da linha aberta. Pode ser a lista inteira (Todas as regras) ou um
+ * ligar e desligar; clicar na frase pede o diálogo de regra (ADR-0046, item 6), que quem hospeda a lista abre. Pode ser a lista inteira (Todas as regras) ou um
  * pedaço dela (as de um favorecido, as gerais): subir e descer trocam a regra de lugar com a vizinha da
  * lista, e a ordem global que vai para a API muda só nisso.
  */
 @Component({
   selector: 'app-rule-list',
-  imports: [ColumnHead, Tag, RuleEditor],
+  imports: [ColumnHead, Tag],
   templateUrl: './rule-list.html',
   styleUrl: './rule-list.css',
-  // o editor alinha com o texto da regra, depois da posição quando ela aparece
-  host: { '[style.--rule-editor-indent]': "positions() ? '50px' : '10px'" },
 })
 export class RuleList {
   private readonly api = inject(ClassificationApi);
@@ -34,18 +32,14 @@ export class RuleList {
   readonly group = input<RuleEntry[] | null>(null);
   /** a ordem global (os ids de todas as regras) */
   readonly order = input.required<number[]>();
-  readonly payees = input<PayeeOption[]>([]);
   /** mostra a posição de cada uma na ordem global */
   readonly positions = input(false);
   /** subir e descer valem nesta lista */
   readonly reorderable = input(true);
-  /** o formulário de uma regra nova, aberta no topo; quem abre põe, a lista tira ao salvar ou cancelar */
-  readonly draft = model<RuleForm | null>(null);
   readonly saved = output<RuleSaved>();
+  /** clicou na frase de uma regra: quem hospeda a lista abre o diálogo de regra */
+  readonly edit = output<RuleEntry>();
 
-  /** a regra aberta e o formulário com que ela abriu */
-  protected readonly open = signal<number | null>(null);
-  protected readonly openForm = signal<RuleForm | null>(null);
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
 
@@ -58,25 +52,16 @@ export class RuleList {
   protected readonly idle = (e: RuleEntry): boolean => isIdle(e, this.today);
   protected readonly idleMonths = IDLE_MONTHS;
 
-  /** uma regra aberta no editor, ou uma nova: o resto da lista espera, para não descartar a edição */
-  readonly editing = computed(() => this.open() !== null || this.draft() !== null);
   protected readonly columns = computed<Column[]>(() => [
     ...(this.positions() ? [{ label: '' }] : []),
     { label: 'Regra' },
     { label: 'Transações' },
     { label: '' },
   ]);
-  protected readonly canAct = computed(() => !this.editing() && !this.busy());
+  protected readonly canAct = computed(() => !this.busy());
   protected readonly canReorder = computed(() => this.reorderable() && this.canAct());
   /** a posição de cada regra na ordem global */
   private readonly positionOf = computed(() => new Map(this.order().map((id, i) => [id, i + 1])));
-
-  constructor() {
-    // uma regra nova aberta fecha a que estava aberta
-    effect(() => {
-      if (this.draft() !== null) untracked(() => this.closeOpen());
-    });
-  }
 
   private readonly groupIds = computed(() => (this.group() ?? this.rules()).map((r) => r.rule.id));
 
@@ -92,25 +77,7 @@ export class RuleList {
     return this.positionOf().get(e.rule.id) ?? 0;
   }
 
-  protected toggleOpen(e: RuleEntry): void {
-    if (this.open() === e.rule.id) {
-      this.closeOpen();
-      return;
-    }
-    this.draft.set(null);
-    this.open.set(e.rule.id);
-    this.openForm.set(formOf(e.rule));
-    this.error.set(null);
-  }
-
-  protected closeOpen(): void {
-    this.open.set(null);
-    this.openForm.set(null);
-  }
-
   protected done(saved: RuleSaved): void {
-    this.closeOpen();
-    this.draft.set(null);
     this.saved.emit(saved);
   }
 
