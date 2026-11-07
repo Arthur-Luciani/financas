@@ -3,8 +3,11 @@
 // (portanto no `mvn install` e no CI) com `--ignore-known`: o que já existia está congelado em
 // .dependency-cruiser-known-violations.json, que só encolhe. Não acrescente entrada nele para passar: corrija o código.
 
-/** As pastas de tela: cada uma importa só dela mesma, de `shared/`, de `api/` e de `ledger/`. */
-const TELAS = 'account|category|connection|history|learned|overview|recurring|review|rule|system|transaction|trend';
+/**
+ * Pasta de tela é toda pasta de src/app/ que não é shared/, api/ nem ledger/ (uma tela nova já nasce verificada):
+ * importa só dela mesma, de `shared/`, de `api/` e de `ledger/`.
+ */
+const TELA = '^src/app/(?!(?:shared|api|ledger)/)([^/]+)/';
 const ADR = '(docs/adr/0047-fronteiras-do-front.md)';
 
 /** @type {import('dependency-cruiser').IConfiguration} */
@@ -39,7 +42,7 @@ module.exports = {
       comment:
         'Uma tela não importa outra: o que duas telas usam vai para shared/ (ou ledger/, se é do livro) no mesmo PR, ' +
         `em vez de uma importar a outra ou copiar ${ADR}`,
-      from: { path: `^src/app/(${TELAS})/` },
+      from: { path: TELA },
       to: { path: '^src/app/', pathNot: ['^src/app/$1/', '^src/app/(shared|api|ledger)/'] },
     },
     {

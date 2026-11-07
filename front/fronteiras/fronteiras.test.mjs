@@ -2,6 +2,7 @@
 // dependency-cruiser (shared/ importando tela, tela importando outra, ciclo), cada um com a mensagem que aponta o ADR.
 // Roda no `npm run lint` (node --test fronteiras/).
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
@@ -104,5 +105,19 @@ describe('dependency-cruiser: as importações entre pastas', async () => {
   it('cada regra aponta o ADR', () => {
     assert.ok(violacoes.length > 0);
     for (const v of violacoes) assert.ok(v.comentario.includes(ADR), v.regra);
+  });
+});
+
+describe('o baseline só encolhe', async () => {
+  // o dependency-cruiser não acusa entrada velha do baseline; sem esta conferência, a importação corrigida poderia
+  // voltar sem reprovar (ADR-0047, item 4)
+  const { output } = await cruise(['src'], { ...config.options, tsConfig: undefined, baseDir: front, validate: true, ruleSet: { forbidden: config.forbidden } });
+  const chave = (v) => `${v.rule.name}: ${v.from} → ${v.to}`;
+  const atuais = new Set(output.summary.violations.map(chave));
+  const baseline = JSON.parse(readFileSync(join(front, '.dependency-cruiser-known-violations.json'), 'utf8'));
+
+  it('toda entrada do baseline ainda acontece (a que sumiu sai do arquivo)', () => {
+    const velhas = baseline.map(chave).filter((k) => !atuais.has(k));
+    assert.deepEqual(velhas, [], 'regenere o baseline: npx depcruise src --config .dependency-cruiser.cjs --output-type baseline --output-to .dependency-cruiser-known-violations.json');
   });
 });

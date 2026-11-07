@@ -28,7 +28,7 @@ No back o ArchUnit impede isso. No front não havia nada.
 | `api/` | o contrato com o back (tipos gerados, clientes HTTP) | só `api/` |
 | `ledger/` | o livro no front: contas, transações, nomes, o `AccountStore` | `api/`, `shared/`, ela mesma |
 | `shared/` | o que mais de uma tela usa: `ui/` (componentes do catálogo `/componentes`), formatos, avisos, o texto das regras | `shared/`, `api/`, `ledger/` |
-| telas (`account`, `category`, `connection`, `history`, `learned`, `overview`, `recurring`, `review`, `rule`, `system`, `transaction`, `trend`) | uma tela ou seção e o que é só dela | ela mesma, `shared/`, `api/`, `ledger/` |
+| telas: toda outra pasta (`account`, `review`, `rule`, `transaction`…) | uma tela ou seção e o que é só dela | ela mesma, `shared/`, `api/`, `ledger/` |
 | a raiz (`app.ts`, rotas, `navigation.ts`) | monta tudo | qualquer uma |
 
 Nenhum módulo importa em ciclo. Uma peça que duas telas precisam vai para `shared/` (ou `ledger/`, se é do livro) no
@@ -51,7 +51,8 @@ ADR. Roda no `npm run lint` (portanto no `mvn install` e no CI), também sobre o
 As violações de hoje ficam no baseline do dependency-cruiser (`front/.dependency-cruiser-known-violations.json`,
 o lint roda com `--ignore-known`) e nas *bulk suppressions* do ESLint (`front/eslint-suppressions.json`). Só a
 violação nova reprova. O ESLint reprova a supressão que sobrou (corrigiu, rode `npx eslint . --prune-suppressions`);
-o baseline do dependency-cruiser não acusa entrada velha, então quem corrige uma importação o regenera
+o dependency-cruiser não acusa entrada velha do baseline, então o teste do item 5 acusa, e quem corrige uma
+importação o regenera
 (`npx depcruise src --config .dependency-cruiser.cjs --output-type baseline --output-to .dependency-cruiser-known-violations.json`).
 Nunca se acrescenta entrada nova (nem `eslint-disable`) para passar: corrige-se o código, como com o ArchUnit.
 A consolidação do que já está duplicado é de outra issue, e é ela que esvazia os dois arquivos.
@@ -59,13 +60,15 @@ A consolidação do que já está duplicado é de outra issue, e é ela que esva
 ### 5. Um teste mostra a violação nova reprovando
 `front/fronteiras/fronteiras.test.mjs` (no `npm run lint`) passa código novo pelo ESLint e um exemplo
 (`front/fronteiras/exemplo/`) pelo dependency-cruiser e confere que cada regra reprova, com a mensagem que aponta
-este ADR, e que o permitido passa.
+este ADR, e que o permitido passa. Também reprova a entrada do baseline que não acontece mais.
 
 ## Alternativas consideradas
 - **Só regra escrita (no `CLAUDE.md`)**: não reprova nada; o ArchUnit existe no back justamente porque a regra
   escrita não bastou.
 - **`no-restricted-imports` do ESLint para as camadas**: pede um bloco por pasta e não acha ciclo; o
   dependency-cruiser expressa "tela importa só ela mesma" numa regra e tem o baseline.
+- **Lista fixa das pastas de tela**: a tela nova ficaria fora da regra; tela é toda pasta que não é `shared/`, `api/`
+  nem `ledger/`.
 - **Consertar tudo antes de ligar as regras**: misturaria a mudança de comportamento (consolidar teclado e avisos) com
   a de estrutura. Congelar e encolher deixa a regra valer já para o código novo.
 
@@ -77,5 +80,6 @@ este ADR, e que o permitido passa.
   importar tela). O `PayeeOption` foi para o `rule/payee-picker.ts`, que importava o `rule-editor` que o importa.
 - O front ganha uma dependência de desenvolvimento (`dependency-cruiser`) e o `npm run lint` fica uns segundos mais
   lento.
-- Regra de seletor (`no-restricted-syntax`) acha a forma, não a intenção: comparar a tecla por outra forma passa.
+- Regra de seletor (`no-restricted-syntax`) acha a forma, não a intenção (a tecla é comparada sem caixa, mas por outra
+  forma, como uma tabela de teclas, passa).
   Ela pega o caso comum; a revisão pega o resto.

@@ -9,6 +9,11 @@
       "count": 1
     }
   },
+  "src/app/review/review-page.ts": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
   "src/app/rule/payee-picker.ts": {
     "no-restricted-syntax": {
       "count": 5

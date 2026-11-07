@@ -10,9 +10,9 @@ const ADR = '(docs/adr/0047-fronteiras-do-front.md)';
 const TECLADO = {
   // e.key === 'Escape', 'Enter' !== e.key, case 'ArrowDown':
   selector: [
-    "BinaryExpression[operator=/^[!=]==?$/] > Literal.left[value=/^(Arrow(Up|Down|Left|Right)|Escape|Enter)$/]",
-    "BinaryExpression[operator=/^[!=]==?$/] > Literal.right[value=/^(Arrow(Up|Down|Left|Right)|Escape|Enter)$/]",
-    "SwitchCase > Literal.test[value=/^(Arrow(Up|Down|Left|Right)|Escape|Enter)$/]",
+    "BinaryExpression[operator=/^[!=]==?$/] > Literal.left[value=/^(arrow(up|down|left|right)|escape|enter)$/i]",
+    "BinaryExpression[operator=/^[!=]==?$/] > Literal.right[value=/^(arrow(up|down|left|right)|escape|enter)$/i]",
+    "SwitchCase > Literal.test[value=/^(arrow(up|down|left|right)|escape|enter)$/i]",
   ].join(', '),
   message:
     'Tecla tratada fora de shared/: cada cópia decide do seu jeito quando ignorar (campo de texto, modificadores, ' +
