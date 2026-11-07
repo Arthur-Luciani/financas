@@ -1,4 +1,10 @@
+/* a grade acompanha a largura do cartão, não a da janela: com o painel lateral aberto o conteúdo
+   recua e o cartão fica estreito numa janela média (#460) */
 .summary {
+  container-type: inline-size;
+}
+
+.summary-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.4fr) minmax(220px, 1fr);
   gap: 24px;
@@ -159,8 +165,10 @@
   padding: 0 4px;
 }
 
-@media (max-width: 760px) {
-  .summary {
+/* abaixo de ~640px de cartão o valor grande (~250px) e a 2ª coluna (mín. 220px) mais o espaço entre
+   elas não cabem com folga: empilha */
+@container (max-width: 640px) {
+  .summary-grid {
     grid-template-columns: 1fr;
   }
 
