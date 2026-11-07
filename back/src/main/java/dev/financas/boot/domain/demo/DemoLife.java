@@ -121,8 +121,9 @@ public record DemoLife(LocalDate today, LocalDate historyStart, List<Account> ac
 	 * @param document  o CNPJ só com dígitos
 	 * @param tradeName o nome fantasia, ou nulo
 	 * @param cnae      o CNAE principal (7 dígitos), ou nulo
+	 * @param cnaeDescription a descrição do CNAE (o ramo), ou nula
 	 */
-	public record CompanySpec(String document, String tradeName, String legalName, String cnae) {
+	public record CompanySpec(String document, String tradeName, String legalName, String cnae, String cnaeDescription) {
 	}
 
 	public record Registry(List<Category> categories, List<PayeeSpec> payees, List<RuleSpec> rules,

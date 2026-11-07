@@ -37,6 +37,7 @@ public class DemoCompanyRegistry implements CompanyRegistry {
 		if (spec == null) {
 			return new Lookup.NotFound();
 		}
-		return new Lookup.Found(new Company(cnpj, spec.tradeName(), spec.legalName(), spec.cnae()));
+		return new Lookup.Found(new Company(cnpj, spec.tradeName(), spec.legalName(), spec.cnae(),
+				spec.cnaeDescription()));
 	}
 }

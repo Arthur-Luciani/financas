@@ -10,7 +10,7 @@ import dev.financas.ledger.domain.transaction.ReportedCounterparty;
 
 /**
  * A consulta de um CNPJ (ADR-0041, ADR-0045, ADR-0046), chamada pelos eventos {@code PayeeDocumentAdded} e
- * {@code CounterpartyDocumentReported}. Relê o estado: com resposta guardada, não faz nada; favorecido cadastrado não é
+ * {@code CounterpartyDocumentReported}. Relê o estado: com resposta guardada, não faz nada (a achada sem o ramo é consultada de novo, para completá-lo); favorecido cadastrado não é
  * exigido, o CNPJ de toda contraparte que chega vale uma consulta. Guarda "achou" e "não existe"; no "indisponível" lança
  * {@link CompanyRegistryUnavailable}, e a publicação espera a fonte voltar. Não passa por lote: a resposta é fato externo.
  */
@@ -39,7 +39,7 @@ public class ConsultCompanyUseCase {
 	 * @throws CompanyRegistryUnavailable se a BrasilAPI não respondeu
 	 */
 	public void execute(String cnpj) {
-		if (ReportedCounterparty.completeCnpj(cnpj) == null || entries.exists(cnpj)) {
+		if (ReportedCounterparty.completeCnpj(cnpj) == null || (entries.exists(cnpj) && !entries.lacksActivity(cnpj))) {
 			return;
 		}
 		switch (registry.lookup(cnpj)) {

@@ -28,12 +28,29 @@ function rule(id: number, payeeId: number | null, over: Partial<RuleEntry> = {})
   return { rule: r, label: `regra ${id}`, followCount: 1, lastMonth: '2026-10', ...over };
 }
 
+function suggestion(
+  payeeId: number | null,
+  name: string,
+  reason: 'TRUNCATED_NAME' | 'SAME_COMPANY',
+): PayeeEntry['mergeSuggestions'][number] {
+  return {
+    payeeId,
+    name,
+    reason,
+    signature: `MERGE:${payeeId ?? name}`,
+    cnpj: reason === 'SAME_COMPANY' ? '12345678000270' : null,
+    transactionCount: 3,
+    firstDate: '2026-08-03',
+    lastDate: '2026-10-09',
+  };
+}
+
 function payee(over: Partial<PayeeEntry> & { name: string }): PayeeEntry {
   return {
     id: 1,
     nameSource: 'REPORTED',
     nickname: null,
-    identifiers: [{ kind: 'NAME', value: over.name.toUpperCase() }],
+    identifiers: [{ kind: 'NAME', value: over.name.toUpperCase(), transactionCount: 2 }],
     transactionCount: 1,
     total: -10,
     lastDate: '2026-10-01',
@@ -43,7 +60,8 @@ function payee(over: Partial<PayeeEntry> & { name: string }): PayeeEntry {
     createdAt: null,
     updatedAt: null,
     ruleHint: null,
-    registryName: null,
+    company: null,
+    firstDate: '2026-08-01',
     ...over,
   };
 }
@@ -85,9 +103,7 @@ describe('os filtros', () => {
   });
 
   it('Juntar?: só quem tem sugestão de juntar', () => {
-    expect(
-      matchesFilter(payee({ name: 'Aurora', mergeSuggestions: [{ payeeId: 2, name: 'Aurora V', reason: 'TRUNCATED_NAME' }] }), 'merge'),
-    ).toBe(true);
+    expect(matchesFilter(payee({ name: 'Aurora', mergeSuggestions: [suggestion(2, 'Aurora V', 'TRUNCATED_NAME')] }), 'merge')).toBe(true);
     expect(matchesFilter(payee({ name: 'Aurora' }), 'merge')).toBe(false);
   });
 
@@ -97,7 +113,7 @@ describe('os filtros', () => {
 });
 
 describe('a busca', () => {
-  const aurora = payee({ name: 'Aurora', identifiers: [{ kind: 'NAME', value: 'AURORA VILANOVA' }] });
+  const aurora = payee({ name: 'Aurora', identifiers: [{ kind: 'NAME', value: 'AURORA VILANOVA', transactionCount: 1 }] });
 
   it('acha pelo nome, pelo nome do banco e pelas contas das regras, sem diferença de maiúscula', () => {
     expect(matchesQuery(aurora, 'auro', '')).toBe(true);
@@ -115,7 +131,7 @@ describe('as etiquetas da linha', () => {
   const labels = (e: PayeeEntry, rules: RuleEntry[] = []) => payeeTags(e, rules, TODAY).map((t) => t.label);
 
   it('as regras e o juntar?', () => {
-    const e = payee({ name: 'Eu', mergeSuggestions: [{ payeeId: null, name: 'EU 2', reason: 'TRUNCATED_NAME' }] });
+    const e = payee({ name: 'Eu', mergeSuggestions: [suggestion(null, 'EU 2', 'TRUNCATED_NAME')] });
     expect(labels(e, [rule(1, 1)])).toEqual(['1 regra', 'Juntar?']);
     expect(labels(payee({ name: 'Aurora' }), [rule(1, 1), rule(2, 1)])).toEqual(['2 regras']);
   });

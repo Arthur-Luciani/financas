@@ -14,7 +14,11 @@ public interface CompanyEntryRepository {
 	/** Esse CNPJ já tem resposta guardada? (sem ler a tabela inteira) */
 	boolean exists(String cnpj);
 
+	/** A resposta guardada achou a empresa, mas sem a descrição do ramo (guardada antes da ficha, ADR-0046)? */
+	boolean lacksActivity(String cnpj);
+
 	List<CompanyEntry> findAll();
 
+	/** Guarda a resposta; uma já guardada só muda para completar a descrição do ramo que faltava. */
 	void save(CompanyEntry entry);
 }

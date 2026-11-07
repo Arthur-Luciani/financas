@@ -92,6 +92,11 @@ export class ClassificationApi {
     return this.http.post<PayeeChange>(`/api/payees/${id}/merge`, other);
   }
 
+  /** "São diferentes": o par deixa de ser sugerido para juntar. */
+  dismissMergeSuggestion(signature: string): Observable<void> {
+    return this.http.post<void>('/api/payees/merge-suggestions/dismissed', { signature });
+  }
+
   separatePayee(id: number, identifier: { kind: PayeeIdentifierKind; value: string }): Observable<PayeeChange> {
     return this.http.post<PayeeChange>(`/api/payees/${id}/separate`, identifier);
   }

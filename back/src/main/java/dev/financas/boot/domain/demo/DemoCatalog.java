@@ -221,13 +221,19 @@ public final class DemoCatalog {
 	private static List<CompanySpec> companies(List<PayeeSpec> payees) {
 		Map<String, String> cnaes = Map.of(RESTAURANT, "5611203", RESTAURANT_2, "5611203", DELIVERY, "5611201",
 				BAKERY, "1091102", CAFETERIA, "5611205", SUPERMARKET, "4711302", PHARMACY, "4771701", FUEL, "4731800", GYM, "9313100");
+		Map<String, String> cnaeDescriptions = Map.of("5611203", "Lanchonetes, casas de chá, de sucos e similares",
+				"5611201", "Restaurantes e similares", "1091102", "Fabricação de produtos de padaria e confeitaria",
+				"5611205", "Bares e outros estabelecimentos especializados em servir bebidas", "4711302",
+				"Comércio varejista de mercadorias em geral, com predominância de produtos alimentícios",
+				"4771701", "Comércio varejista de produtos farmacêuticos, sem manipulação de fórmulas", "4731800",
+				"Comércio varejista de combustíveis para veículos automotores", "9313100", "Atividades de condicionamento físico");
 		return payees.stream()
 			.filter(spec -> spec.document().replaceAll("\\D", "").length() == 14)
 			.map(spec -> {
 				String name = spec.nickname();
 				String tradeName = EMPLOYER.equals(name) ? null : name + " Comércio";
 				return new CompanySpec(spec.document().replaceAll("\\D", ""), tradeName, name.toUpperCase(Locale.ROOT) + " LTDA",
-						cnaes.get(name));
+						cnaes.get(name), cnaeDescriptions.get(cnaes.get(name)));
 			})
 			.toList();
 	}

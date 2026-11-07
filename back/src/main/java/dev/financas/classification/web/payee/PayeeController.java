@@ -73,10 +73,10 @@ class PayeeController {
 	 * @param ruleHint por que ele pede uma regra (ADR-0039); nulo se não pede
 	 */
 	record PayeeEntry(@Nullable Long id, String name, PayeeNameSource nameSource, @Nullable String nickname,
-			List<PayeeIdentifier> identifiers, int transactionCount, BigDecimal total, @Nullable LocalDate lastDate,
+			List<ListPayeesUseCase.IdentifierCount> identifiers, int transactionCount, BigDecimal total, @Nullable LocalDate firstDate, @Nullable LocalDate lastDate,
 			List<ListPayeesUseCase.MergeSuggestion> mergeSuggestions, List<Long> ruleIds, List<Long> factAccountIds,
 			@Nullable Instant createdAt, @Nullable Instant updatedAt, ListPayeesUseCase.@Nullable RuleHint ruleHint,
-			@Nullable String registryName) {
+			ListPayeesUseCase.@Nullable CompanyCard company) {
 	}
 
 	record PayeeChange(PayeeView payee, @Nullable Long batchId) {
@@ -108,9 +108,21 @@ class PayeeController {
 	List<PayeeEntry> list() {
 		return listPayees.execute()
 			.stream()
-			.map(e -> new PayeeEntry(e.id(), e.name(), e.nameSource(), e.nickname(), e.identifiers(), e.transactionCount(), e.total(), e.lastDate(), e.mergeSuggestions(), e.ruleIds(),
-					e.factAccountIds(), e.createdAt(), e.updatedAt(), e.ruleHint(), e.registryName()))
+			.map(e -> new PayeeEntry(e.id(), e.name(), e.nameSource(), e.nickname(), e.identifiers(), e.transactionCount(), e.total(), e.firstDate(), e.lastDate(), e.mergeSuggestions(), e.ruleIds(),
+					e.factAccountIds(), e.createdAt(), e.updatedAt(), e.ruleHint(), e.company()))
 			.toList();
+	}
+
+	record DismissMergeRequest(@Nullable String signature) {
+	}
+
+	/** "São diferentes": o par deixa de ser sugerido para juntar. */
+	@PostMapping("/merge-suggestions/dismissed")
+	void dismissMerge(@RequestBody DismissMergeRequest request) {
+		if (request.signature() == null || request.signature().isBlank()) {
+			throw new IllegalArgumentException("Informe a sugestão a dispensar");
+		}
+		listPayees.dismissMerge(request.signature());
 	}
 
 	/** A prévia do "Padronizar nomes": o que seria gravado como apelido, sem gravar. */

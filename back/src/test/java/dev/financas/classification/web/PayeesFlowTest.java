@@ -8,13 +8,67 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
+import org.springframework.beans.factory.annotation.Autowired;
+
 import tools.jackson.databind.JsonNode;
+
+import dev.financas.classification.application.company.CompanyEntryRepository;
+import dev.financas.classification.domain.company.Company;
+import dev.financas.classification.domain.company.CompanyEntry;
 
 /**
  * A tela Favorecidos (ADR-0008): o nome cortado é sugerido para juntar; juntar leva as regras do outro;
  * desfazer recria o outro com os mesmos identificadores e regras.
  */
 class PayeesFlowTest extends ClassificationFlowTest {
+
+	@Autowired
+	CompanyEntryRepository companies;
+
+	@Test
+	void theEntryCarriesTheCompanyCardTheCountPerIdentifierAndTheDetailedSuggestion() {
+		long checking = checking("Conta Ficha");
+		long matriz = payeeWithDocument(checking, "Padaria Ficha", "13245678000190", "2026-08-02");
+		long filial = payeeWithDocument(checking, "Ficha Centro", "13245678000270", "2026-08-03");
+		payeeWithDocument(checking, "Ficha Centro", "13245678000270", "2026-08-09");
+		companies.save(CompanyEntry.found(new Company("13245678000190", "Padaria Ficha", "FICHA COMERCIO LTDA", "1091102",
+				"Fabricação de produtos de padaria e confeitaria"), java.time.Instant.parse("2026-10-01T00:00:00Z")));
+
+		JsonNode entry = payees().stream().filter(p -> p.get("id").asLong() == matriz).findFirst().orElseThrow();
+
+		JsonNode company = entry.get("company");
+		assertThat(company.get("cnpj").asString()).isEqualTo("13245678000190");
+		assertThat(company.get("legalName").asString()).isEqualTo("Ficha Comercio Ltda");
+		assertThat(company.get("tradeName").asString()).isEqualTo("Padaria Ficha");
+		assertThat(company.get("activity").asString()).startsWith("Fabricação de produtos de padaria");
+		assertThat(list(entry.get("identifiers"))).allSatisfy(i -> assertThat(i.get("transactionCount").asInt()).isEqualTo(1));
+		assertThat(entry.get("firstDate").asString()).isEqualTo("2026-08-02");
+		JsonNode suggestion = list(entry.get("mergeSuggestions")).getFirst();
+		assertThat(suggestion.get("payeeId").asLong()).isEqualTo(filial);
+		assertThat(suggestion.get("transactionCount").asInt()).isEqualTo(2);
+		assertThat(suggestion.get("firstDate").asString()).isEqualTo("2026-08-03");
+		assertThat(suggestion.get("lastDate").asString()).isEqualTo("2026-08-09");
+		assertThat(suggestion.get("cnpj").asString()).isEqualTo("13245678000270");
+		assertThat(payees().stream().filter(p -> p.get("id").asLong() == filial).findFirst().orElseThrow().get("company").isNull())
+			.isTrue();
+	}
+
+	@Test
+	void notTheSameDismissesTheSuggestionForBothSidesAndItDoesNotComeBack() {
+		long checking = checking("Conta Diferentes");
+		long a = payeeWithDocument(checking, "Loja Diferente", "24356789000190", "2026-08-02");
+		long b = payeeWithDocument(checking, "Diferente Shopping", "24356789000270", "2026-08-03");
+		JsonNode entry = payees().stream().filter(p -> p.get("id").asLong() == a).findFirst().orElseThrow();
+		String signature = list(entry.get("mergeSuggestions")).getFirst().get("signature").asString();
+
+		api().post(Map.of("signature", signature), "/api/payees/merge-suggestions/dismissed").ok();
+		api().post(Map.of("signature", signature), "/api/payees/merge-suggestions/dismissed").ok();
+
+		for (long id : new long[] { a, b }) {
+			assertThat(list(payees().stream().filter(p -> p.get("id").asLong() == id).findFirst().orElseThrow()
+				.get("mergeSuggestions"))).isEmpty();
+		}
+	}
 
 	@Test
 	void mergingACutNameAndUndoingIt() {

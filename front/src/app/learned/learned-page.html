@@ -95,8 +95,19 @@
       }
     </div>
 
+    @if (e.company; as c) {
+    <section class="company" aria-label="Empresa">
+      <div class="section-title">Empresa</div>
+      <div class="company-name">{{ c.legalName }}</div>
+      @if (c.activity) {
+      <div class="hint company-activity">{{ c.activity }}</div>
+      }
+      <div class="hint company-cnpj">CNPJ {{ cnpj(c.cnpj) }}</div>
+    </section>
+    }
+
     <label class="field">
-      <span class="section-title">Nome</span>
+      <span class="section-title">Nome no Cofre</span>
       <input
         class="input"
         [attr.maxlength]="maxNickname"
@@ -105,42 +116,59 @@
         (input)="patch({ nickname: $any($event.target).value })"
         (keydown.enter)="save(e)"
       />
-      @if (stamp(e); as st) {
+      @if (nameOrigin(e); as origin) {
+      <span class="name-origin hint">{{ origin }}</span>
+      } @if (stamp(e); as st) {
       <span class="payee-stamp hint">{{ st }}</span>
       }
     </label>
 
     <div class="aliases">
-      <div class="section-title">Como aparece no banco</div>
-      @if (e.registryName && e.registryName !== e.name) {
-      <div class="alias registry-name">
-        <span class="hint">No CNPJ</span>
-        <span class="alias-value">{{ e.registryName }}</span>
-      </div>
-      } @for (i of e.identifiers; track i.kind + i.value) {
+      <div class="section-title">Como chega do banco</div>
+      @for (i of e.identifiers; track i.kind + i.value) {
       <div class="alias">
         <span class="hint">{{ identifierLabel(i) }}</span>
-        <span class="alias-value">{{ i.value }}</span>
+        <span class="alias-value" [class.mono]="i.kind !== 'DOCUMENT'">{{ identifierText(i) }}</span>
+        <span class="hint alias-count">{{ i.transactionCount }} {{ i.transactionCount === 1 ? 'transação' : 'transações' }}</span>
         @if (e.id !== null && e.identifiers.length > 1) {
-        <button class="link-btn" [disabled]="busy()" (click)="separate(e, i)">Separar</button>
-        }
-      </div>
-      } @for (s of e.mergeSuggestions; track s.payeeId ?? s.name) {
-      <div class="alias alert alert-warn">
-        <span
-          >Parece o mesmo que <strong>{{ s.name }}</strong> @if (s.reason === 'SAME_COMPANY') { (mesma empresa pelo CNPJ). } @else { (nome
-          cortado pelo banco). }</span
+        <button
+          #menuButton
+          class="link-btn alias-menu"
+          type="button"
+          aria-haspopup="menu"
+          [attr.aria-expanded]="menuFor() === i"
+          [attr.aria-label]="'Mais sobre ' + i.value"
+          (click)="toggleMenu(i)"
         >
-        <button class="link-btn" [disabled]="busy()" (click)="merge(e, s)">Juntar</button>
+          ⋯
+        </button>
+        @if (menuFor() === i) {
+        <app-popover class="alias-popover" role="menu" outside="pass" [anchor]="menuButton" (closed)="menuFor.set(null)">
+          <button class="menu-item" type="button" role="menuitem" (click)="askSeparate(i)">Não é este favorecido…</button>
+        </app-popover>
+        } }
       </div>
-      } @if (e.ruleHint; as hint) {
-      <div class="alias alert alert-warn">
-        <span>{{ hint.text }}.</span>
-        <button class="link-btn create-rule" (click)="newRuleFromHint(e, hint)">Criar regra</button>
-        <button class="link-btn" [disabled]="busy()" (click)="dismissHint(hint.signature)">Não sugerir</button>
+      @if (separating() === i) {
+      <div class="alert alert-warn confirm" role="alertdialog" aria-label="Confirmar">
+        <strong>Tirar {{ i.value }} deste favorecido?</strong>
+        <span>
+          As próximas que chegarem com esse nome deixam de seguir as regras daqui. As {{ i.transactionCount }} de hoje ficam como estão.
+        </span>
+        <span class="confirm-actions">
+          <button class="btn btn-small" [disabled]="busy()" (click)="separate(e, i)">Não é este favorecido</button>
+          <button class="link-btn" (click)="separating.set(null)">Cancelar</button>
+        </span>
       </div>
-      }
+      } }
     </div>
+
+    @if (e.ruleHint; as hint) {
+    <div class="alert alert-warn rule-hint">
+      <span>{{ hint.text }}.</span>
+      <button class="link-btn create-rule" (click)="newRuleFromHint(e, hint)">Criar regra</button>
+      <button class="link-btn" [disabled]="busy()" (click)="dismissHint(hint.signature)">Não sugerir</button>
+    </div>
+    }
 
     <div class="rules">
       <div class="rules-head">
@@ -157,6 +185,43 @@
       <button class="link-btn add-rule" (click)="newRule(e)">+ Nova regra para {{ e.name }}</button>
       }
     </div>
+
+    @if (e.mergeSuggestions.length > 0) {
+    <div class="merges">
+      <div class="section-title">Pode ser o mesmo</div>
+      @for (s of e.mergeSuggestions; track s.signature) {
+      <div class="alert alert-warn merge">
+        <div class="merge-reason">
+          {{ s.reason === 'SAME_COMPANY' ? 'Mesma empresa pelo CNPJ (outra filial)' : 'Nome cortado pelo banco' }}
+        </div>
+        <div class="merge-compare" role="table" aria-label="Comparação com {{ s.name }}">
+          <div role="row" class="merge-head">
+            <span role="columnheader"></span><span role="columnheader">Este</span><span role="columnheader">O outro</span>
+          </div>
+          <div role="row">
+            <span role="rowheader" class="hint">Nome</span><span role="cell">{{ e.name }}</span><span role="cell">{{ s.name }}</span>
+          </div>
+          <div role="row">
+            <span role="rowheader" class="hint">CNPJ</span><span role="cell">{{ cnpjOrDash(ownCnpjOf(e)) }}</span
+            ><span role="cell">{{ cnpjOrDash(s.cnpj) }}</span>
+          </div>
+          <div role="row">
+            <span role="rowheader" class="hint">Transações</span><span role="cell">{{ e.transactionCount }}</span
+            ><span role="cell">{{ s.transactionCount }}</span>
+          </div>
+          <div role="row">
+            <span role="rowheader" class="hint">Período</span><span role="cell">{{ period(e.firstDate, e.lastDate) }}</span
+            ><span role="cell">{{ period(s.firstDate, s.lastDate) }}</span>
+          </div>
+        </div>
+        <span class="merge-actions">
+          <button class="btn btn-small" [disabled]="busy()" (click)="merge(e, s)">Juntar os dois</button>
+          <button class="link-btn" [disabled]="busy()" (click)="notTheSame(s)">São diferentes</button>
+        </span>
+      </div>
+      }
+    </div>
+    }
 
     <div panelFoot class="panel-actions">
       @if (error(); as err) {

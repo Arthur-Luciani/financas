@@ -33,8 +33,16 @@ public class JdbcCompanyEntryRepository implements CompanyEntryRepository {
 	}
 
 	@Override
+	public boolean lacksActivity(String cnpj) {
+		return jdbc.sql("SELECT COUNT(*) FROM company WHERE cnpj = :cnpj AND found = 1 AND cnae_description IS NULL")
+			.param("cnpj", cnpj)
+			.query(Integer.class)
+			.single() > 0;
+	}
+
+	@Override
 	public List<CompanyEntry> findAll() {
-		return jdbc.sql("SELECT cnpj, found, trade_name, legal_name, cnae, consulted_at FROM company ORDER BY cnpj")
+		return jdbc.sql("SELECT cnpj, found, trade_name, legal_name, cnae, cnae_description, consulted_at FROM company ORDER BY cnpj")
 			.query((rs, i) -> {
 				String cnpj = rs.getString("cnpj");
 				Instant at = Instant.parse(rs.getString("consulted_at"));
@@ -42,7 +50,7 @@ public class JdbcCompanyEntryRepository implements CompanyEntryRepository {
 					return CompanyEntry.notFound(cnpj, at);
 				}
 				return CompanyEntry.found(new Company(cnpj, rs.getString("trade_name"), rs.getString("legal_name"),
-						rs.getString("cnae")), at);
+						rs.getString("cnae"), rs.getString("cnae_description")), at);
 			})
 			.list();
 	}
@@ -51,14 +59,18 @@ public class JdbcCompanyEntryRepository implements CompanyEntryRepository {
 	public void save(CompanyEntry entry) {
 		Company company = entry.company();
 		jdbc.sql("""
-				INSERT INTO company (cnpj, found, trade_name, legal_name, cnae, consulted_at)
-				VALUES (:cnpj, :found, :trade, :legal, :cnae, :at)
-				ON CONFLICT (cnpj) DO NOTHING""")
+				INSERT INTO company (cnpj, found, trade_name, legal_name, cnae, cnae_description, consulted_at)
+				VALUES (:cnpj, :found, :trade, :legal, :cnae, :activity, :at)
+				ON CONFLICT (cnpj) DO UPDATE SET found = excluded.found, trade_name = excluded.trade_name,
+					legal_name = excluded.legal_name, cnae = excluded.cnae, cnae_description = excluded.cnae_description,
+					consulted_at = excluded.consulted_at
+				WHERE excluded.found = 1 AND company.found = 1 AND company.cnae_description IS NULL""")
 			.param("cnpj", entry.cnpj())
 			.param("found", company == null ? 0 : 1)
 			.param("trade", company == null ? null : company.tradeName())
 			.param("legal", company == null ? null : company.legalName())
 			.param("cnae", company == null ? null : company.cnae())
+			.param("activity", company == null ? null : company.cnaeDescription())
 			.param("at", entry.consultedAt().toString())
 			.update();
 	}
