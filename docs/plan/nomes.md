@@ -1,0 +1,351 @@
+# Um nome mostrado por dado
+
+Issue: [#408](https://github.com/Arthur-Luciani/financas/issues/408). Decisão:
+[ADR-0046](../adr/0046-um-nome-mostrado-por-dado.md). Processo: [`processo.md`](processo.md), itens 4 (contrato e
+entrega) e 7 (o Piloto). Desenho: o artifact [Cofre — App](https://claude.ai/artifact/A1odyeBjAopdfj54MLrqWz), seção
+"Painel do favorecido (#408)", quadro **"B · Ficha da empresa (#408) · escolhida"** (os quadros A e C ficam como
+registro), e as peças "Diálogo de regra" e "A · Seções (#345)" do card de regra.
+
+O favorecido passa a ter um nome mostrado só (apelido > CNPJ > banco), calculado numa classe do domínio; a transação
+mostra o nome próprio dela (título, email ou regra) quando existe. O CNPJ de quem chega sem cadastro também é
+consultado, para a primeira transação de uma loja já ter o nome da empresa. As telas de processo mostram cada dado uma
+vez e nunca a descrição do banco; o painel do favorecido vira a ficha B; a regra se edita no diálogo em todo lugar.
+
+**Fora do escopo:** separar comerciante de intermediário (ADR-0046, alternativas); o celular além do que os componentes
+já fazem; o motor das sugestões de regra e de juntar (só os textos e o "São diferentes" mudam); a sidebar da
+transação e o diálogo de regra além do modo sem transação (etapa 4); a tela Sistema; `deploy/` e `installer/`. Os
+artifacts "Cofre — App" e "Cofre — Fundamentos" não são mexidos pelas sessões: o usuário os atualiza na revisão da
+entrega.
+
+| # | Etapa | Revisar |
+|---|---|---|
+| 1 | [O nome do favorecido num lugar só](#1-o-nome-do-favorecido-num-lugar-só) | não |
+| 2 | [O CNPJ de quem chega sem cadastro](#2-o-cnpj-de-quem-chega-sem-cadastro) | não |
+| 3 | [Telas de processo sem repetição](#3-telas-de-processo-sem-repetição) | não |
+| 4 | [O diálogo de regra em todo lugar](#4-o-diálogo-de-regra-em-todo-lugar) | não |
+| 5 | [O painel do favorecido: a ficha da empresa](#5-o-painel-do-favorecido-a-ficha-da-empresa) | não |
+
+## 1. O nome do favorecido num lugar só
+
+**Revisar:** não — o usuário decidiu que nenhuma etapa para antes do PR final; a mudança de nome que ele vai sentir
+está descrita aqui e no ADR.
+
+### Objetivo
+O nome do favorecido em toda tela segue apelido > nome do CNPJ > nome do banco, calculado numa classe só, com a origem.
+Quem tem CNPJ consultado e não tem apelido passa a aparecer com o nome da empresa; o "Padronizar nomes" deixa de
+propor o nome do CNPJ; a Revisão perde a linha "No CNPJ".
+
+### Onde mexe
+Back (`back/src/main/java/dev/financas/`):
+
+- `classification/domain/payee/PayeeNames.java` (novo, Java puro): o nome do favorecido e a origem, a partir do
+  `Payee` (pode ser nulo), da contraparte informada (`ReportedCounterparty`, pode ser nula), da descrição do
+  lançamento e de um mapa CNPJ → nome da empresa. `PayeeNameSource` (novo, mesmo pacote): `NICKNAME`, `COMPANY`,
+  `REPORTED`.
+- `classification/domain/classifier/Classifier.java`: `resolve` usa `PayeeNames`; o `Classifier` recebe o mapa de
+  nomes de empresa (`Classifier.of(...)` ganha o parâmetro; os chamadores passam o mapa ou `Map.of()`).
+  `classification/domain/classifier/Resolution.java`: componente novo `payeeNameSource` (nulo quando `payeeName` é
+  nulo); Javadoc do `payeeName` acompanha.
+- `classification/application/Reclassifier.java`: `classifier()` carrega os nomes pelo `CompanyNames`.
+  `classification/application/company/CompanyNames.java`: o `Names` ganha a leitura por CNPJ que o `PayeeNames` usa
+  (o mapa `byCnpj` já existe).
+- `classification/application/company/ConsultCompanyUseCase.java`: ao gravar uma resposta `Found`, refaz as resoluções
+  das transações cujo favorecido tem aquele CNPJ ou cuja contraparte informa aquele documento
+  (`Reclassifier.refreshResolutions(ids)`).
+- Migração `back/src/main/resources/db/cofre/V19__origem_do_nome_do_favorecido.sql`: coluna `payee_name_source` em
+  `transaction_resolution` (`TEXT`, `CHECK` com os três valores ou nulo). A tabela é derivada: o
+  `ResolutionsOnStartup` já refaz tudo na subida.
+- `classification/infra/resolution/JdbcResolutionRepository.java`: lê e grava a coluna.
+- `classification/application/payee/StandardizePayeeNamesUseCase.java`: deixa de propor o nome do CNPJ; propõe só o
+  nome do banco formatado (o `DisplayNames`), como antes do ADR-0041.
+- `classification/application/review/ReviewUseCase.java`: sai o `registryName` do `Item` e o `registryNameOf`.
+- `classification/web/payee/PayeeController.java` e `classification/application/payee/ListPayeesUseCase.java`: o `name`
+  do `PayeeView` e do `PayeeEntry` vem do `PayeeNames` (não do `Payee.label()`), e os dois ganham `nameSource`. O
+  `registryName` do `PayeeEntry` **fica** nesta etapa (a etapa 5 o troca pela ficha da empresa).
+- `classification/web/rule/RuleController.java` (o `label` do `RuleEntry`) e quem mais montar nome de favorecido para a
+  tela com `Payee.label()` ou `Payee::nickname` + `DisplayNames` (`SuggestionsUseCase.shownName`, os exemplos do
+  `CategoryGuesses`): passam pelo `PayeeNames`. `Payee.label()` fica para mensagens internas (migração, histórico).
+- `contrato/openapi.json` e `front/src/app/api/schema.d.ts` regenerados.
+
+Front (`front/src/app/`): `review/review-page.html` e `review-page.ts` perdem a linha `registry-name` ("No CNPJ") e o
+`registryOf`; `review-page.css` e `review-page.spec.ts` acompanham.
+
+Docs: `docs/dominio.md` (a resolução e o nome do favorecido), `docs/api.md` se alguma linha cita o `registryName`. O
+ADR-0046 passa a `aceito`; o ADR-0030 e o ADR-0041 passam a `substituido-em-parte` com `substituido-por: [46]` e a nota
+no Status (itens 2 e 3); o índice `docs/adr/README.md` acompanha.
+
+### Comportamentos
+- `PayeeNamesTest` (TDD, sem mocks): apelido vence o CNPJ; CNPJ vence o banco; sem CNPJ, o nome informado formatado
+  ("CAFETERIA GRAO DOURADO" → "Cafeteria Grao Dourado"); sem nome, a descrição formatada; sem favorecido cadastrado, o
+  documento da contraparte acha o nome da empresa; CNPJ com resposta "não existe" ou sem resposta não conta; a origem
+  certa em cada caso.
+- `ClassifierTest`: a `Resolution` traz o nome do CNPJ e `COMPANY` para favorecido sem apelido; o nome da transação
+  segue título > regra > nome do favorecido (o do CNPJ incluso), com o `NameSource` de hoje.
+- `CompanyNameFlowTest` (HTTP): com uma resposta guardada, a revisão e `/api/payees` mostram o nome da empresa; uma
+  resposta que chega refaz a resolução (a transação já existente passa a mostrar o nome da empresa sem nova subida);
+  o item da revisão não tem mais `registryName`.
+- `PayeesFlowTest` (ou o teste do Padronizar): a prévia não propõe o nome do CNPJ.
+- `review-page.spec.ts`: sem a linha "No CNPJ".
+
+### Decidido
+- O nome do CNPJ é calculado, não gravado no apelido (ADR-0046, item 3).
+- A origem do nome vai na resolução gravada (coluna nova), não recalculada pela tela: a tela só lê.
+- `PayeeNames` mora em `classification.domain.payee`, ao lado do `DisplayNames`, porque o domínio já conhece CNPJ
+  (ADR-0041, item 1).
+- O `registryName` do `PayeeEntry` fica até a etapa 5, para o painel de hoje não perder a informação no meio da entrega.
+
+### Parar se
+- O `Payee.label()` for usado em algum lugar que não dá para trocar pelo `PayeeNames` sem mudar uma regra do ArchUnit.
+- Refazer as resoluções na chegada de uma resposta exigir o `ConsultCompanyUseCase` depender de algo fora de
+  `classification` e `ledger`.
+
+### Pronto quando
+- `mvn install -Dskip.installnodenpm -Dskip.npm` verde, com os testes novos; `npm test`, `npm run lint` e
+  `npm run format:check` verdes em `front/`.
+- `contrato/openapi.json` e `schema.d.ts` regenerados no PR (`OpenApiContratoTest` verde).
+- `node tools/verificar.mjs` verde (o ADR-0046 aceito e os dois substituídos em parte).
+- Na demonstração, um favorecido com CNPJ e sem apelido aparece com o nome da empresa na Revisão e em O que o Cofre
+  aprendeu, sem a linha "No CNPJ"; prints no PR (`comprovar-pr`).
+
+### Handoff
+
+## 2. O CNPJ de quem chega sem cadastro
+
+**Revisar:** não — segue o padrão de evento do ADR-0045.
+
+### Objetivo
+A primeira transação de uma loja nova já aparece com o nome da empresa: o CNPJ de toda contraparte que chega é
+consultado uma vez, em segundo plano, mesmo sem favorecido cadastrado.
+
+### Onde mexe
+- `ledger/domain/transaction/CounterpartyDocumentReported.java` (novo, `DomainEvent`): o CNPJ completo (14 dígitos) da
+  contraparte de um fato novo. `ledger/domain/transaction/Transaction.java` dispara o evento quando ganha um fato com
+  contraparte cujo documento é CNPJ completo, como dispara o `ExpenseRecorded` (o repositório publica na transação,
+  ADR-0045).
+- `classification/application/company/ConsultCompanyUseCase.java`: deixa de exigir favorecido com o identificador
+  (`payees.existsWithIdentifier`); continua pulando o CNPJ que já tem resposta.
+- `classification/infra/company/ConsultCompanyOnDocumentReported.java` (novo): o listener fino, como o
+  `ConsultCompanyOnDocumentAdded` (mesma fila e mesma condição `cofre.cnpj.enabled`).
+- `classification/infra/company/PendingCompaniesRepository.java`: uma segunda tarefa única (`cnpj-contrapartes`) que
+  publica o evento para cada CNPJ completo informado nos fatos do livro sem resposta guardada.
+- `boot/infra/events/EventBackgroundPublications.java`: o rótulo do evento novo na lista de trabalhos.
+- `docs/dominio.md` (o evento e a consulta) e `docs/operacao.md` se ele lista as tarefas únicas.
+
+### Comportamentos
+- Teste do domínio (TDD) no `ledger`: o fato novo com CNPJ completo dispara o evento uma vez; CPF, documento mascarado
+  ou sem documento não disparam; o mesmo fato regravado não dispara de novo.
+- `CompanyEventFlowTest`: uma transação sem favorecido cadastrado chega com CNPJ → o registro falso é consultado e a
+  revisão mostra o nome da empresa; o mesmo CNPJ numa segunda transação não é consultado de novo; a tarefa única
+  publica os CNPJs que já estavam no livro e roda uma vez só.
+- A conexão de verdade (`BrasilApiConexaoTest`) não muda.
+
+### Decidido
+- O evento nasce no `ledger` (o fato é dele) e não fala de empresa: é "a contraparte informou este CNPJ".
+  `classification` escuta, como já escuta o `ExpenseRecorded`.
+- Uma consulta por CNPJ, para sempre (a resposta não expira, ADR-0041, item 1).
+
+### Parar se
+- O `ledger` precisar conhecer algo de `classification` para decidir se dispara.
+- O volume de CNPJs do livro do usuário tornar a tarefa única longa a ponto de bater no limite da BrasilAPI de um jeito
+  que a fila de hoje não absorve (erro 429 repetido nos testes de carga, se houver).
+
+### Pronto quando
+- `mvn install -Dskip.installnodenpm -Dskip.npm` verde; ArchUnit verde sem regra desligada.
+- `node tools/verificar.mjs` verde.
+
+### Handoff
+
+## 3. Telas de processo sem repetição
+
+**Revisar:** não
+
+### Objetivo
+Revisão e Transações mostram o favorecido uma vez e o nome próprio da transação quando ela tem um; a descrição do
+banco não aparece; os textos que falam do favorecido na tela dele dizem "deste favorecido".
+
+### Onde mexe
+Front (`front/src/app/`):
+
+- `review/review-page.html`, `review-page.ts`, `review-page.css`:
+  - sai o trecho `@if (shownName().trim() !== reported(item)) { · {{ reported(item) }} }` da linha de cima (fica data e
+    meio) e o `reported` se ficar sem uso;
+  - o campo de nome da pendente mostra o nome próprio quando a resolução tem `nameSource` `MANUAL` ou `RULE`; sem ele,
+    fica vazio com o placeholder "Nome desta transação";
+  - a linha "Favorecido **X**" aparece sempre que há `payeeName`;
+  - a revisada (`rv`): o nome próprio quando existe e a linha "Favorecido" sempre que há `payeeName` (sai a
+    comparação `rv.payeeName !== rv.name`);
+  - a pergunta de juntar devolução (`joins`) mostra o nome mostrado de cada transação, não o texto do banco
+    (`counterparty?.name ?? description`).
+- `review/guess.ts` (`guessReason`): "A última deste favorecido foi …", "As N últimas deste favorecido foram …",
+  "N das M deste favorecido foram …"; o parâmetro `payee` sai se ficar sem uso. `guess.spec.ts` acompanha.
+- `transaction/transactions-page.ts`: a linha mostra o nome próprio (quando `nameSource` é `MANUAL` ou `RULE`) e o
+  favorecido; sem nome próprio, só o favorecido (hoje: `original` quando o texto difere). `transactions-page.spec.ts`
+  acompanha.
+- Mês (`transaction/month-page.*`), A fazer e Recorrentes: conferir; mostram um nome só e não mudam, salvo se repetirem
+  o favorecido.
+
+Back:
+
+- `classification/application/suggestion/SuggestionsUseCase.java` (`text`): "Você pôs N deste favorecido em X à mão.
+  Sempre que for ele, X?", "Você pôs N de R$ … para este favorecido em X à mão. Criar a regra?" e, no
+  `NEEDS_RULE`, "Este favorecido: <motivo>. Definir uma regra?". Os textos do `RuleHint` em
+  `ListPayeesUseCase` seguem o mesmo jeito.
+- `classification/web/suggestion/JoinSuggestionController.java`: cada lado do `JoinSuggestionView` ganha o nome mostrado
+  (`name`, da resolução). Contrato e `schema.d.ts` regenerados.
+
+Testes: `review-page.spec.ts`, `guess.spec.ts`, `transactions-page.spec.ts`, `SuggestionFlowTest`, `ReviewFlowTest` e as
+jornadas `tools/e2e/revisar.e2e.mjs` e `transacoes.e2e.mjs` que leem os textos ou a linha de cima.
+
+### Comportamentos
+- Spec da revisão: a pendente sem nome próprio tem o campo vazio e a linha "Favorecido"; com regra que dá nome, o campo
+  traz o nome da regra e a linha "Favorecido" também; a linha de cima não traz o texto do banco; a revisada mostra o
+  favorecido mesmo quando o nome é igual.
+- Spec de Transações: linha com nome próprio mostra os dois; sem, mostra um.
+- `guess.spec.ts` e `SuggestionFlowTest`: os textos com "deste favorecido".
+- Jornadas de Revisar e Transações verdes.
+
+### Decidido
+- "Tem nome próprio" é a origem (`MANUAL`, que inclui o email, ou `RULE`), nunca a comparação do texto (ADR-0046, item 1).
+- A descrição do banco fica no diálogo de regra e na sidebar ("Do banco"), que são detalhe, não processo.
+
+### Parar se
+- Uma tela de processo além das listadas mostrar o texto do banco ou o favorecido repetido de um jeito que pede
+  desenho novo.
+- Um teste ou fixture congelado pela #372 depender do texto das sugestões.
+
+### Pronto quando
+- `mvn install` verde (front e back), `npm run lint` e `npm run format:check` verdes.
+- `node tools/e2e/rodar.mjs` verde.
+- Prints da Revisão (pendente sem e com nome próprio) e de Transações no PR (`comprovar-pr`).
+
+### Handoff
+
+## 4. O diálogo de regra em todo lugar
+
+**Revisar:** não
+
+### Objetivo
+Na página Regras e em O que o Cofre aprendeu, criar e editar regra abre o diálogo de regra; nada expande dentro da lista
+ou do painel.
+
+### Onde mexe
+Front (`front/src/app/rule/`):
+
+- `rule-dialog.ts` (`RuleDialogStore`, `RuleDialogRequest`) e `rule-dialog.html`: o diálogo abre também **sem
+  transação**: uma regra existente (pelo `RuleEntry`) ou uma regra nova com semente (o favorecido, quando aberto do
+  painel dele; vazia, da lista geral). Nesse caso o `app-rule-editor` roda em `mode="standalone"` (grava por
+  `/api/rules` e devolve o lote do desfazer); o cabeçalho sem transação não tem a linha "Do banco"; título "Criar regra"
+  ou "Regra de <favorecido>" (sem favorecido: "Regra").
+- `rule-list.html`, `rule-list.ts`, `rule-list.css`: a linha deixa de abrir o `app-rule-editor` (saem `open`,
+  `openForm`, `toggleOpen` e o `draft` com o editor no topo); clicar na frase abre o diálogo; ligar, desligar e mover
+  continuam na linha.
+- `rules-page.html` e `rules-page.ts` ("+ Nova regra" abre o diálogo), `learned/learned-page.html` e `learned-page.ts`
+  ("+ Nova regra", "+ Nova regra para …", "Criar regra" do aviso de regra e o `ruleDraft`): abrem o diálogo; ao salvar,
+  a lista recarrega e o aviso oferece desfazer como hoje.
+- Specs: `rule-dialog.spec.ts`, `rules-page.spec.ts`, `learned-page.spec.ts`; jornada `tools/e2e/regra.e2e.mjs` (e
+  `paineis.e2e.mjs` se ela abre regra no painel).
+
+Docs: o ADR-0038 passa a `substituido-em-parte` com `substituido-por: [46]` e a nota no Status (item 2, a tabela de
+contêineres); o índice acompanha.
+
+### Comportamentos
+- `rule-dialog.spec.ts`: aberto com uma regra existente, mostra a regra e salva por `/api/rules`; aberto com semente de
+  favorecido, o QUANDO já tem o favorecido; Esc fecha, Ctrl+Enter salva, o foco volta à linha que abriu.
+- `rules-page.spec.ts` e `learned-page.spec.ts`: clicar numa regra ou em "+ Nova regra" abre o diálogo, não expande a
+  linha; salvar recarrega a lista e oferece desfazer.
+- Jornada de regra verde.
+
+### Decidido
+- O mesmo `RuleDialogStore` e o mesmo `app-rule-dialog` do `app.html`, com o pedido ganhando a forma sem transação:
+  um componente e um contêiner de regra (ADR-0046, item 6).
+- Ligar, desligar e reordenar ficam na linha: são ações da lista, não edição da regra.
+
+### Parar se
+- O modo autônomo do `app-rule-editor` não cobrir algo que o editor expandido de hoje faz (pôr acima, ordem) e isso
+  pedir decisão de desenho.
+
+### Pronto quando
+- `mvn install` verde, `npm run lint` e `npm run format:check` verdes, `node tools/e2e/rodar.mjs` verde.
+- `node tools/verificar.mjs` verde.
+- GIF da página Regras e do painel do favorecido abrindo o diálogo no PR (`comprovar-pr`).
+
+### Handoff
+
+## 5. O painel do favorecido: a ficha da empresa
+
+**Revisar:** não
+
+### Objetivo
+O painel do favorecido de O que o Cofre aprendeu fica como o quadro B: ficha da empresa no cabeçalho, "Nome no Cofre"
+com a origem, "Como chega do banco" com as contagens e o "Não é este favorecido…" no menu ⋯, as regras como frases e
+"Pode ser o mesmo" com a comparação e o "São diferentes".
+
+### Onde mexe
+Back:
+
+- Migração `back/src/main/resources/db/cofre/V20__ficha_do_favorecido.sql`: coluna `cnae_description` em `company`;
+  tabela `payee_merge_dismissed (signature TEXT PRIMARY KEY)`, como as outras dispensas.
+- `classification/domain/company/Company.java` (componente `cnaeDescription`, pode ser nulo),
+  `classification/infra/company/BrasilApiTranslator.java` (`cnae_fiscal_descricao`),
+  `JdbcCompanyEntryRepository.java`, `boot/infra/demo/DemoCompanyRegistry.java` (descrições fictícias) e as fixtures de
+  `BrasilApiTranslatorTest`.
+- `ConsultCompanyUseCase`: consulta de novo o CNPJ cuja resposta achada não tem a descrição; `PendingCompaniesRepository`:
+  tarefa única `cnpj-ramo`, que publica a consulta desses CNPJs uma vez.
+- `classification/application/suggestion/DismissalRepository.java` (`Kind.MERGE`) e
+  `classification/infra/suggestion/JdbcDismissalRepository.java`; endpoint para dispensar a sugestão de juntar
+  (`POST /api/payees/merge-suggestions/dismissed`, com a assinatura) no `PayeeController`.
+- `ListPayeesUseCase` e o `PayeeEntry`: sai o `registryName`; entram `company` (`cnpj`, `legalName`, `tradeName`,
+  `activity`, nulo sem resposta), a contagem de transações por identificador (`identifiers` vira lista de
+  `{kind, value, transactionCount}`) e a `MergeSuggestion` detalhada (`signature`, `transactionCount`, `firstDate`,
+  `lastDate`, o CNPJ do outro quando o motivo é a mesma empresa), sem as dispensadas.
+- `docs/api.md` (as rotas novas e mudadas), `contrato/openapi.json` e `schema.d.ts`.
+
+Front (`front/src/app/learned/`): `learned-page.html`, `learned-page.ts`, `learned-page.css`, `learned.ts` e as specs,
+pelo quadro B:
+
+- cabeçalho: o nome mostrado, a linha de contagem e total com "Ver →", e a ficha **EMPRESA** (razão social, ramo e
+  "CNPJ 12.345.678/0001-90") quando há `company`;
+- **NOME NO COFRE**: o campo do apelido, com o nome mostrado como placeholder e a origem embaixo ("Hoje: o nome
+  fantasia do CNPJ. Escreva para dar outro." / "Hoje: o nome que o banco manda." / sem linha quando é apelido);
+- **COMO CHEGA DO BANCO**: cada nome (fonte mono) e documento (CNPJ com máscara, CPF como vem) com a contagem; o menu ⋯
+  (botão com `aria-label`) com "Não é este favorecido…", que abre a confirmação no lugar ("Tirar <nome> deste
+  favorecido?", "As próximas que chegarem com esse nome deixam de seguir as regras daqui. As N de hoje ficam como
+  estão.", botões "Não é este favorecido" e "Cancelar") e chama o `separate` de hoje; o menu só aparece com mais de um
+  identificador, como o "Separar" hoje;
+- **REGRAS**: as do favorecido como frases (cards clicáveis que abrem o diálogo da etapa 4) e "+ Nova regra";
+- **PODE SER O MESMO**: cada sugestão de juntar em bloco de aviso, com o motivo ("Mesma empresa pelo CNPJ (outra
+  filial)" / "Nome cortado pelo banco"), a comparação "Este | O outro" (nome, CNPJ final, transações, período) e os
+  botões "Juntar os dois" e "São diferentes";
+- o aviso de regra (`ruleHint`) sai de "Como aparece no banco" e fica logo acima de REGRAS;
+- a máscara de CNPJ numa função de `shared/format.ts`, com teste.
+
+Jornada: `tools/e2e/paineis.e2e.mjs` (ou uma nova `favorecido.e2e.mjs`) abre o painel, confere a ficha, dispensa uma
+sugestão de juntar e separa um identificador com a confirmação.
+
+### Comportamentos
+- `BrasilApiTranslatorTest`: a descrição do CNAE é lida; sem ela, nula.
+- `CompanyEventFlowTest` ou `CompanyNameFlowTest`: resposta guardada sem descrição é consultada de novo uma vez pela
+  tarefa `cnpj-ramo`.
+- `PayeesFlowTest`: o `PayeeEntry` traz a empresa, as contagens por identificador e a sugestão detalhada; "São
+  diferentes" tira a sugestão e ela não volta.
+- Specs do painel: a ficha só com `company`; a origem do nome em cada caso; o CNPJ mascarado; a confirmação diz a
+  contagem e só chama o `separate` depois do botão; "São diferentes" chama a dispensa; nenhuma regra expande no painel.
+- `axe` sem violações no painel aberto (`acessibilidade.e2e.mjs`, se ele cobre O que o Cofre aprendeu).
+
+### Decidido
+- O desenho é o quadro B, sem os quadros A e C (ADR-0046, item 5).
+- "Não é este favorecido" mantém o efeito do `separate` de hoje: as transações já classificadas ficam como estão.
+- O ramo vem do cadastro (`cnae_fiscal_descricao`), sem tabela própria.
+
+### Parar se
+- O quadro B pedir uma informação que o back não tem e que este contrato não lista.
+- A contagem por identificador não puder ser feita sem varrer o livro inteiro a cada abertura do painel de um jeito que
+  fique lento na demonstração (mais de 1 s).
+
+### Pronto quando
+- `mvn install` verde (front e back), lint e format verdes, `node tools/e2e/rodar.mjs` verde.
+- `contrato/openapi.json` e `schema.d.ts` regenerados; `node tools/verificar.mjs` verde.
+- Prints do painel nos três estados do quadro B (normal, "Pode ser o mesmo" resolvido, confirmação do "Não é este
+  favorecido") no PR (`comprovar-pr`), para o usuário comparar com o canvas no PR final.
+
+### Handoff
