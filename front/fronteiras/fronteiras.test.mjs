@@ -65,8 +65,8 @@ describe('ESLint: teclado e aviso só em shared/', () => {
     assert.deepEqual(await lint('shared/ui/nova.ts', TECLA + AVISO), []);
   });
 
-  it('deixa o history/undo.ts montar o aviso, mas não tratar tecla', async () => {
-    assert.deepEqual(await lint('history/undo.ts', AVISO), []);
+  it('não tem exceção fora de shared/: o desfazer mora em shared/undo.ts (#476)', async () => {
+    assert.equal((await lint('history/undo.ts', AVISO)).length, 1);
     assert.equal((await lint('history/undo.ts', TECLA)).length, 1);
   });
 

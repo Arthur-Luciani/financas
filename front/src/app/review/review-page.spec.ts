@@ -3,7 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 
-import { ACCOUNTS, CINEMA, FUTEBOL, LAZER, MERCADO, account, counter, fact, transaction } from '../api/testing';
+import { ACCOUNTS, CINEMA, FUTEBOL, LAZER, MERCADO, account, counter, fact, outcome, transaction } from '../api/testing';
 import { Account, ReviewItem, ReviewMonth, ReviewedItem, RuleSuggestion } from '../api/types';
 import { RuleDialogStore } from '../rule/rule-dialog';
 import { ReviewPage } from './review-page';
@@ -333,7 +333,13 @@ describe('revisão (tela)', () => {
 
     expect(row('Criar categoria “Pets”').disabled).toBe(true);
     http.expectNone((r) => r.method === 'POST' && r.url === '/api/accounts');
-    pending.flush({ transaction: transaction(), resolution: null, leftTheQueue: [], batchId: 3 });
+    pending.flush({
+      transaction: transaction(),
+      resolution: { name: 'Pessoa A' },
+      leftTheQueue: [],
+      batchId: 3,
+      outcome: outcome({ accountId: MERCADO.id }),
+    });
   });
 
   it('E vale fora da busca e vai na correção; o L na pendente não faz nada', async () => {
@@ -546,7 +552,13 @@ describe('revisão (tela)', () => {
 
   it('depois de decidir, a fila volta do back', async () => {
     row('Mercado').click();
-    classified().flush({ transaction: transaction(), resolution: null, leftTheQueue: [], batchId: 3 });
+    classified().flush({
+      transaction: transaction(),
+      resolution: { name: 'Pessoa A' },
+      leftTheQueue: [],
+      batchId: 3,
+      outcome: outcome({ accountId: MERCADO.id }),
+    });
 
     expect(http.match((r) => r.method === 'GET' && r.url === '/api/review').length).toBe(1);
   });
@@ -586,7 +598,13 @@ describe('revisão (tela)', () => {
     row('Mercado').click();
     http
       .expectOne((r) => r.url === '/api/review/2')
-      .flush({ transaction: transaction({ id: 2 }), resolution: null, leftTheQueue: [], batchId: 3 });
+      .flush({
+        transaction: transaction({ id: 2 }),
+        resolution: { name: 'Pessoa B' },
+        leftTheQueue: [],
+        batchId: 3,
+        outcome: outcome({ accountId: MERCADO.id }),
+      });
     month = { pending: [item(1)], reviewed: [REVIEWED] };
     await render();
 
@@ -614,11 +632,19 @@ describe('revisão (tela)', () => {
 
   it('o aviso depois de decidir é o toast, com o Desfazer', async () => {
     row('Mercado').click();
-    classified().flush({ transaction: transaction(), resolution: null, leftTheQueue: [], batchId: 3 });
+    classified().flush({
+      transaction: transaction(),
+      resolution: { name: 'Pessoa A' },
+      leftTheQueue: [],
+      batchId: 3,
+      outcome: outcome({ accountId: MERCADO.id }),
+    });
     await render();
     const toast = el.querySelector('.feedback')!;
 
-    expect(text(toast.querySelector('.feedback-detail'))).toBe('Só esta.');
+    // o mesmo aviso do painel da transação (#476): o nome e a categoria, só desta vez
+    expect(text(toast.querySelector('.feedback-text strong'))).toBe('Pessoa A → Mercado.');
+    expect(text(toast.querySelector('.feedback-detail'))).toBe('Só desta vez: na próxima eu pergunto de novo.');
     expect(toast.parentElement?.getAttribute('role')).toBe('status');
     [...toast.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.includes('Desfazer'))!.click();
     expect(http.expectOne((r) => r.url === '/api/history/3/undo')).toBeTruthy();
@@ -688,9 +714,15 @@ describe('revisão (tela)', () => {
     key('Enter');
     const saved = http.expectOne((r) => r.method === 'POST' && r.url === '/api/review/30/edit');
     expect(saved.request.body).toEqual({ accountId: CINEMA.id });
-    saved.flush({ transaction: REVIEWED.transaction, resolution: null, batchId: 8 });
+    saved.flush({
+      transaction: REVIEWED.transaction,
+      resolution: { name: 'Compra do mês' },
+      batchId: 8,
+      outcome: outcome({ fromAccountId: MERCADO.id, accountId: CINEMA.id }),
+    });
     await render();
-    expect(text(el.querySelector('.feedback-detail'))).toBe('Compra do mês: Mercado → Lazer › Cinema. Só esta.');
+    expect(text(el.querySelector('.feedback-text strong'))).toBe('Compra do mês: Mercado → Lazer › Cinema.');
+    expect(text(el.querySelector('.feedback-detail'))).toBe('Só desta vez: na próxima eu pergunto de novo.');
     expect(block('A revisar')[0].getAttribute('aria-current')).toBe('true');
   });
 
@@ -726,7 +758,13 @@ describe('revisão (tela)', () => {
 
   it('o Z devolve a escolhida à fila e a abre de novo quando a fila volta', async () => {
     row('Mercado').click();
-    classified().flush({ transaction: transaction(), resolution: null, leftTheQueue: [], batchId: 3 });
+    classified().flush({
+      transaction: transaction(),
+      resolution: { name: 'Pessoa A' },
+      leftTheQueue: [],
+      batchId: 3,
+      outcome: outcome({ accountId: MERCADO.id }),
+    });
     const one: ReviewedItem = { ...REVIEWED, transaction: transaction({ id: 1, pending: false }), how: 'ONLY_THIS' };
     month = { pending: [item(2)], reviewed: [REVIEWED, one] };
     await render();

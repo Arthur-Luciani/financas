@@ -6,7 +6,7 @@ import { AccountStore } from '../ledger/account-store';
 import { ClassificationApi, PayeeChange } from '../api/classification-api';
 import { apiMessage } from '../api/errors';
 import { MergeSuggestion, PayeeEntry, PayeeIdentifier, PayeeIdentifierCount, RuleEntry, StandardizeProposal } from '../api/types';
-import { UndoService } from '../history/undo';
+import { UndoService } from '../shared/undo';
 import { OverviewStore } from '../overview/overview-store';
 import { RuleDialogStore } from '../rule/rule-dialog';
 import { RuleSaved } from '../rule/rule-editor';
@@ -528,7 +528,7 @@ export class LearnedPage {
 
   /** Uma regra mudou (pela lista do favorecido ou das gerais): o favorecido continua aberto. */
   protected ruleSaved(saved: RuleSaved): void {
-    this.undoService.offer(saved.text, '', saved.batchId, () => this.load());
+    this.undoService.offer(saved.text, saved.detail, saved.batchId, () => this.load());
     this.overview.refresh();
     this.load();
   }

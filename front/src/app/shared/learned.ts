@@ -1,4 +1,4 @@
-import { Correction, Learned, Rule } from '../api/types';
+import { Correction, Learned, Outcome, Rule } from '../api/types';
 import { conditionParts } from './rule-text';
 
 /**
@@ -53,64 +53,51 @@ export function learnedSentence(item: Learned, accountLabel: (id: number) => str
   }
 }
 
-/**
- * O nome que as próximas ganham ao lembrar para o favorecido: o dado agora; ou, com o nome apagado (título
- * vazio), o informado pelo banco, como o ENTÃO mostra. Sem nome dado antes (o do favorecido já é o informado),
- * ou sem nome informado, não há o que tirar.
- */
-function payeeTitle(forPayee: boolean, title: string | null | undefined, payee: string, reported: string | null): string | null {
-  const cleared = forPayee && title === '' && reported !== null && payee !== reported;
-  return cleared ? reported : title || null;
+/** Um aviso: a frase e o detalhe embaixo dela. */
+export interface Notice {
+  text: string;
+  detail: string;
 }
 
 /**
- * O aviso depois de salvar na sidebar: o que aprendi, ou "só desta vez"; com o que mudou além desta.
+ * O aviso de uma decisão, escrito só com o que o back gravou (#476): o painel da transação, a Revisar, o diálogo e o
+ * editor de regra dizem a mesma coisa para a mesma decisão.
  *
- * @param payee    o nome do favorecido antes de salvar (o do QUANDO)
- * @param reported o nome informado pelo banco
+ * - Só esta: "Compra: Casa → Mercado." (ou "Compra → Mercado." se era pendente) e "Só desta vez…", com "Fora da
+ *   rotina." quando ela foi marcada agora; sem categoria (só o nome ou a anotação), "Salvo.".
+ * - Regra ou favorecido: "Aprendi: as próximas de Fulano são Mercado."; sem nada a ensinar, "Regra salva.".
+ * - Em todos, "Mudei também N transações junto." quando o lote mudou outras.
+ *
+ * @param name o nome com que a transação ficou (o da resolução na resposta); nulo sem transação (o editor de regra)
  */
-export function saveNotice(
-  plan: SavePlan,
-  payee: string,
-  reported: string | null,
-  account: string | null,
-  changed: number,
-): { text: string; detail: string } {
-  const c = plan.correction;
-  if (plan.kind === 'only') {
-    return { text: 'Feito.', detail: ONLY_THIS };
+export function outcomeNotice(o: Outcome, name: string | null, accountLabel: (id: number) => string): Notice {
+  const account = o.accountId == null ? null : accountLabel(o.accountId);
+  if (o.kind === 'ONLY_THIS') {
+    const from = o.fromAccountId == null ? null : accountLabel(o.fromAccountId);
+    const who = name || 'Esta';
+    const text = account === null ? 'Salvo.' : from === null ? `${who} → ${account}.` : `${who}: ${from} → ${account}.`;
+    return { text, detail: joined([ONLY_THIS, o.extraordinary && 'Fora da rotina.', alsoChanged(o.along)]) };
   }
-  const title = payeeTitle(plan.kind === 'payee', c.title, payee, reported);
-  const result = lessonResult(account, title, plan.kind === 'rule' && !!c.extraordinary);
+  const result = lessonResult(account, o.title ?? null, o.kind === 'RULE' && o.extraordinary);
   if (!result) {
-    // nem categoria, nem nome, nem fora da rotina: nada a aprender (só a anotação, por exemplo)
-    return { text: 'Salvo.', detail: alsoChanged(changed) };
+    // nem categoria, nem nome, nem fora da rotina: nada a aprender
+    return { text: o.kind === 'RULE' ? 'Regra salva.' : 'Salvo.', detail: alsoChanged(o.along) };
   }
-  const learned =
-    plan.kind === 'rule' ? lesson(c.payeeOfTransaction ? payee : null, conditionParts(c.rule!), result) : lesson(payee, [], result);
-  return { text: `Aprendi: ${learned}.`, detail: alsoChanged(changed) };
+  const conditions = o.rule ? conditionParts(o.rule) : [];
+  return { text: `Aprendi: ${lesson(o.payeeName ?? null, conditions, result)}.`, detail: alsoChanged(o.along) };
 }
 
-/**
- * O aviso depois de responder na Revisar (ADR-0033, item 2): esta com o nome e a categoria, e "Só esta." (a regra
- * nasce no diálogo de regra, que tem o aviso dele).
- *
- * @param name     o nome com que esta ficou (o digitado é só desta)
- * @param extraordinary marcada fora da rotina, que vale só para esta
- */
-export function reviewNotice(r: { name: string; account: string; extraordinary: boolean }): { title: string; detail: string } {
-  return {
-    title: `${r.name} → ${r.account}.`,
-    detail: ['Só esta.', r.extraordinary && 'Fora da rotina.'].filter((part) => !!part).join(' '),
-  };
-}
-
-/** "Mudei também 3 que já estavam aqui."; vazio sem nenhuma. */
+/** "Mudei também 3 transações junto."; vazio sem nenhuma. Conta tudo o que o lote mudou além desta (o Desfazer volta). */
 export function alsoChanged(count: number): string {
   if (count <= 0) {
     return '';
   }
-  return count === 1 ? 'Mudei também 1 que já estava aqui.' : `Mudei também ${count} que já estavam aqui.`;
+  return count === 1 ? 'Mudei também 1 transação junto.' : `Mudei também ${count} transações junto.`;
+}
+
+/** As partes que existem, separadas por espaço. */
+function joined(parts: (string | false | null)[]): string {
+  return parts.filter((part): part is string => !!part).join(' ');
 }
 
 /** Começa com maiúscula e termina com ponto. */

@@ -400,7 +400,7 @@ public class MigrateFromV0UseCase {
 						leftOut.add(old.label() + ": o Cofre recusa: " + e.getMessage());
 						continue;
 					}
-					Rule rule = editRules.create(translated.rule()).value();
+					Rule rule = editRules.create(translated.rule()).value().rule();
 					ids.put(old.id(), rule.id());
 					if (translated.note() != null) {
 						toCheck.add(old.label() + ": " + translated.note());

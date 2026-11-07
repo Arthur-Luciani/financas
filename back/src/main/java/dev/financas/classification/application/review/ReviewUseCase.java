@@ -15,6 +15,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import dev.financas.classification.application.Labels;
+import dev.financas.classification.application.Outcome;
+import dev.financas.classification.application.Outcomes;
 import dev.financas.classification.application.Reclassifier;
 import dev.financas.classification.application.company.CompanyNames;
 import dev.financas.classification.application.correction.CorrectTransactionUseCase;
@@ -56,15 +58,22 @@ public class ReviewUseCase {
 
 	private final CompanyNames companyNames;
 
+	private final Outcomes outcomes;
+
 	public ReviewUseCase(TransactionRepository transactions, Reclassifier reclassifier,
 			CorrectTransactionUseCase correct, ReviewMarkRepository marks,
-			ChangeRecorder recorder, CompanyNames companyNames) {
+			ChangeRecorder recorder, CompanyNames companyNames, Outcomes outcomes) {
 		this.transactions = transactions;
 		this.reclassifier = reclassifier;
 		this.correct = correct;
 		this.marks = marks;
 		this.recorder = recorder;
 		this.companyNames = companyNames;
+		this.outcomes = outcomes;
+	}
+
+	/** O que a decisão fez dentro do lote: as que saíram junto e o que foi gravado (ainda sem a contagem). */
+	private record Decided(List<Long> leftTheQueue, Outcome outcome) {
 	}
 
 	/**
@@ -96,8 +105,9 @@ public class ReviewUseCase {
 	 * A decisão da revisão.
 	 *
 	 * @param leftTheQueue as outras pendentes que saíram da fila junto (o cadastro passou a alcançá-las)
+	 * @param outcome      o que a decisão gravou (para o aviso), com a contagem do lote
 	 */
-	public record Decision(Transaction transaction, List<Long> leftTheQueue) {
+	public record Decision(Transaction transaction, List<Long> leftTheQueue, Outcome outcome) {
 	}
 
 	/**
@@ -120,8 +130,10 @@ public class ReviewUseCase {
 
 	/**
 	 * A mudança de uma revisada, feita.
+	 *
+	 * @param outcome o que a mudança gravou (só esta), com a contagem do lote
 	 */
-	public record Edit(Transaction transaction) {
+	public record Edit(Transaction transaction, Outcome outcome) {
 	}
 
 	/** O mês na revisão: a fila e as revisadas, de uma leitura só do Livro. */
@@ -213,8 +225,8 @@ public class ReviewUseCase {
 		}
 		boolean always = byRule || command.scope() == CorrectTransactionUseCase.Scope.PAYEE;
 		Set<Long> pendingBefore = pendingIds();
-		Recorded<List<Long>> recorded = recorder.recorded(ChangeCause.REVIEW, () -> {
-			correct.review(command);
+		Recorded<Decided> recorded = recorder.recorded(ChangeCause.REVIEW, () -> {
+			Outcome outcome = correct.review(command);
 			if (always) {
 				reclassifier.reapply();
 			}
@@ -228,9 +240,11 @@ public class ReviewUseCase {
 				marks.save(chosen);
 				left.forEach(other -> marks.save(chosen.along(other)));
 			}
-			return left;
+			return new Decided(left, outcome);
 		});
-		return new Recorded<>(new Decision(transactions.findExisting(id), recorded.value()), recorded.batchId());
+		Decided decided = recorded.value();
+		return new Recorded<>(new Decision(transactions.findExisting(id), decided.leftTheQueue(),
+				decided.outcome().withAlong(outcomes.along(recorded.batchId(), id))), recorded.batchId());
 	}
 
 	/** O que a mudança de uma revisada faria (ADR-0033, item 5), sem gravar nada. */
@@ -249,18 +263,20 @@ public class ReviewUseCase {
 	@Transactional
 	public Recorded<Edit> edit(EditCommand command) {
 		long id = command.transactionId();
-		Recorded<Transaction> recorded = recorder.recorded(ChangeCause.REVIEW, () -> {
+		Recorded<Outcome> recorded = recorder.recorded(ChangeCause.REVIEW, () -> {
 			EditPlan plan = plan(command, transactions.findAll());
 			Boolean extraordinary = plan.transaction().extraordinary() ? Boolean.TRUE : null;
-			correct.review(new CorrectTransactionUseCase.Command(id, CorrectTransactionUseCase.Scope.ONLY_THIS,
-					command.accountId(), null, null, extraordinary, null, Set.of(), null));
+			Outcome done = correct.review(new CorrectTransactionUseCase.Command(id,
+					CorrectTransactionUseCase.Scope.ONLY_THIS, command.accountId(), null, null, extraordinary, null,
+					Set.of(), null));
 			ReviewMark.edited(id, false, List.of()).forEach(marks::save);
 			Classifier now = reclassifier.classifier();
 			recorder.describe("Revisão alterada: " + now.resolve(plan.transaction()).name() + " → "
 					+ Labels.account(now, command.accountId()) + " · só esta");
-			return plan.transaction();
+			return done;
 		});
-		return new Recorded<>(new Edit(transactions.findExisting(id)), recorded.batchId());
+		return new Recorded<>(new Edit(transactions.findExisting(id),
+				recorded.value().withAlong(outcomes.along(recorded.batchId(), id))), recorded.batchId());
 	}
 
 	/**

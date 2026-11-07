@@ -60,17 +60,6 @@ export function editLines(i: EditInput): EffectLine[] {
   return lines;
 }
 
-export interface EditNoticeInput {
-  name: string;
-  before: string;
-  after: string;
-}
-
-/** O aviso depois de salvar: "Compra do mês: Mercado → Casa. Só esta." */
-export function editNotice(i: EditNoticeInput): string {
-  return `${i.name}: ${i.after === i.before ? i.after : `${i.before} → ${i.after}`}. Só esta.`;
-}
-
 function stayingText(staying: string[], dates: string): string {
   return staying.length === 1
     ? `A que saiu junto (${dates}) continua onde está`

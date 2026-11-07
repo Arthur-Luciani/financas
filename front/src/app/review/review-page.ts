@@ -18,9 +18,9 @@ import { Skeleton } from '../shared/ui/skeleton';
 import { Tag } from '../shared/ui/tag';
 import { CategoryPicker } from '../shared/ui/category-picker';
 import { MAX_TITLE_LENGTH, normalize } from '../shared/rule-text';
-import { reviewNotice } from '../shared/learned';
+import { Notice, outcomeNotice } from '../shared/learned';
 import { RuleDialogStore } from '../rule/rule-dialog';
-import { editChanged, editLines, editNotice, editTitle } from './edit';
+import { editChanged, editLines, editTitle } from './edit';
 import { guessReason } from './guess';
 import { joinQuestion, suggestionsIn } from './join';
 import { howText, nextPending } from './month-list';
@@ -401,7 +401,6 @@ export class ReviewPage {
       return;
     }
     const title = this.titleEdited() ? (this.titleDraft() ?? '').trim() : undefined;
-    const name = title === undefined ? item.name : title || this.payeeOf(item);
     const extraordinary = this.extraordinary();
     this.busy.set(true);
     this.api.classify(item.transaction.id, { scope: 'ONLY_THIS', accountId, extraordinary, title }).subscribe({
@@ -409,7 +408,7 @@ export class ReviewPage {
         // a lista e o progresso esperam a fila voltar do back (senão o progresso recuaria até lá)
         const done = new Set([item.transaction.id, ...result.leftTheQueue]);
         this.history.update((h) => [...h, { batchId: result.batchId, transactionId: item.transaction.id }]);
-        this.feedback.set(this.describe(name, accountId, extraordinary));
+        this.feedback.set(this.describe(outcomeNotice(result.outcome, result.resolution.name, (id) => this.accounts.label(id))));
         this.resetOptions();
         this.selectedId.set(
           nextPending(
@@ -442,15 +441,11 @@ export class ReviewPage {
     if (!rv || accountId === null || !this.canSave()) {
       return;
     }
-    const notice = { name: rv.name, before: this.categoryOf(rv), after: this.accounts.label(accountId) };
     this.busy.set(true);
     this.api.editReview(rv.transaction.id, { accountId }).subscribe({
       next: (result) => {
         this.history.update((h) => [...h, { batchId: result.batchId, transactionId: rv.transaction.id }]);
-        this.feedback.set({
-          title: 'Alterado',
-          detail: editNotice(notice),
-        });
+        this.feedback.set(this.describe(outcomeNotice(result.outcome, result.resolution.name, (id) => this.accounts.label(id))));
         this.resetOptions();
         this.selectedId.set(nextPending(this.queue(), rv.transaction) ?? rv.transaction.id);
         this.overview.refresh();
@@ -594,11 +589,10 @@ export class ReviewPage {
   }
 
   /**
-   * O aviso depois de responder: esta com o nome e a categoria, "Só esta." (ADR-0027, item 1; ADR-0033, item 2).
-   *
-   * @param name o nome com que o item ficou
+   * O aviso depois de responder ou de mudar uma revisada: o mesmo do painel da transação, escrito com o que o back
+   * gravou (`outcomeNotice`, #476; ADR-0033, item 2).
    */
-  private describe(name: string, accountId: number, extraordinary: boolean): Feedback {
-    return reviewNotice({ name, account: this.accounts.label(accountId), extraordinary });
+  private describe(notice: Notice): Feedback {
+    return { title: notice.text, detail: notice.detail };
   }
 }

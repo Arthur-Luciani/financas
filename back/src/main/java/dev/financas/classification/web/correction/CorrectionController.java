@@ -56,7 +56,9 @@ class CorrectionController {
 		}
 	}
 
-	record CorrectionResponse(TransactionView transaction, ResolutionView resolution, @Nullable Long batchId) {
+	/** @param outcome o que a correção gravou, para o aviso */
+	record CorrectionResponse(TransactionView transaction, ResolutionView resolution, @Nullable Long batchId,
+			OutcomeView outcome) {
 	}
 
 	/**
@@ -118,9 +120,12 @@ class CorrectionController {
 	record ReviewMonth(List<ReviewItem> pending, List<ReviewedItem> reviewed) {
 	}
 
-	/** @param leftTheQueue as outras pendentes que saíram da fila junto */
+	/**
+	 * @param leftTheQueue as outras pendentes que saíram da fila junto
+	 * @param outcome      o que a decisão gravou, para o aviso
+	 */
 	record ReviewResponse(TransactionView transaction, ResolutionView resolution, List<Long> leftTheQueue,
-			@Nullable Long batchId) {
+			@Nullable Long batchId, OutcomeView outcome) {
 	}
 
 	/**
@@ -133,7 +138,9 @@ class CorrectionController {
 	record ReviewEditPreview(List<Alike> staying, @Nullable String payeeName, @Nullable Long ruleBefore) {
 	}
 
-	record ReviewEditResponse(TransactionView transaction, ResolutionView resolution, @Nullable Long batchId) {
+	/** @param outcome o que a mudança gravou (só esta), para o aviso */
+	record ReviewEditResponse(TransactionView transaction, ResolutionView resolution, @Nullable Long batchId,
+			OutcomeView outcome) {
 	}
 
 	@GetMapping("/api/transactions/{id}/resolution")
@@ -143,9 +150,9 @@ class CorrectionController {
 
 	@PostMapping("/api/transactions/{id}/correction")
 	CorrectionResponse correct(@PathVariable long id, @RequestBody CorrectionRequest request) {
-		Recorded<Transaction> recorded = correct.correct(request.toCommand(id));
-		return new CorrectionResponse(TransactionView.of(recorded.value()), ResolutionView.of(resolution.of(id)),
-				recorded.batchId());
+		Recorded<CorrectTransactionUseCase.Corrected> recorded = correct.correct(request.toCommand(id));
+		return new CorrectionResponse(TransactionView.of(recorded.value().transaction()),
+				ResolutionView.of(resolution.of(id)), recorded.batchId(), OutcomeView.of(recorded.value().outcome()));
 	}
 
 	@PostMapping("/api/transactions/{id}/correction/preview")
@@ -184,7 +191,8 @@ class CorrectionController {
 		}
 		Recorded<ReviewUseCase.Decision> recorded = review.decide(request.toCommand(id));
 		return new ReviewResponse(TransactionView.of(recorded.value().transaction()),
-				ResolutionView.of(resolution.of(id)), recorded.value().leftTheQueue(), recorded.batchId());
+				ResolutionView.of(resolution.of(id)), recorded.value().leftTheQueue(), recorded.batchId(),
+				OutcomeView.of(recorded.value().outcome()));
 	}
 
 	@PostMapping("/api/review/{id}/edit/preview")
@@ -197,7 +205,7 @@ class CorrectionController {
 	ReviewEditResponse edit(@PathVariable long id, @RequestBody ReviewEditRequest request) {
 		Recorded<ReviewUseCase.Edit> recorded = review.edit(editCommand(id, request));
 		return new ReviewEditResponse(TransactionView.of(recorded.value().transaction()),
-				ResolutionView.of(resolution.of(id)), recorded.batchId());
+				ResolutionView.of(resolution.of(id)), recorded.batchId(), OutcomeView.of(recorded.value().outcome()));
 	}
 
 	private static ReviewUseCase.EditCommand editCommand(long id, ReviewEditRequest request) {

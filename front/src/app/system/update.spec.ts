@@ -251,7 +251,7 @@ describe('seção Versão (o antigo Sobre)', () => {
     http.expectOne({ method: 'POST', url: URL + '/verificar' }).flush(status({ checkedAt: new Date().toISOString() }));
     fixture.detectChanges();
 
-    expect(show).toHaveBeenCalledWith('O Cofre já está na versão mais nova');
+    expect(show).toHaveBeenCalledWith('O Cofre já está na versão mais nova', '');
     expect(el.textContent).toContain('na versão mais nova');
   });
 

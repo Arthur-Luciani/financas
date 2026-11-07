@@ -20,11 +20,13 @@ import {
   ReviewEditResult,
   ReviewMonth,
   ReviewResult,
-  Rule,
   RuleDraft,
+  RuleChange,
   RuleEntry,
   RuleSuggestion,
 } from './types';
+
+export type { RuleChange } from './types';
 
 /** A Classificação: revisão, correção, favorecidos, regras e sugestões (R3). */
 @Injectable({ providedIn: 'root' })
@@ -168,10 +170,5 @@ export class ClassificationApi {
 
 export interface PayeeChange {
   payee: Payee;
-  batchId: number | null;
-}
-
-export interface RuleChange {
-  rule: Rule;
   batchId: number | null;
 }

@@ -21,8 +21,8 @@ const TECLADO = {
 const AVISO = {
   selector: "CallExpression[callee.object.property.name='toast'][callee.property.name='show']",
   message:
-    'Aviso montado fora de shared/: o texto do aviso sai de shared/learned.ts (ou de uma função nova em shared/) e o ' +
-    `aviso com Desfazer, do UndoService (history/undo.ts) ${ADR}`,
+    'Aviso montado fora de shared/: o texto do aviso sai de shared/learned.ts (o de uma decisão, outcomeNotice, com o ' +
+    `que o back devolveu) e o aviso, com ou sem Desfazer, do UndoService (shared/undo.ts) ${ADR}`,
 };
 
 module.exports = defineConfig([
@@ -47,12 +47,8 @@ module.exports = defineConfig([
   },
   {
     files: ['src/app/**/*.ts'],
-    ignores: ['src/app/shared/**', 'src/app/history/undo.ts', '**/*.spec.ts'],
+    ignores: ['src/app/shared/**', '**/*.spec.ts'],
     rules: { 'no-restricted-syntax': ['error', TECLADO, AVISO] },
-  },
-  {
-    files: ['src/app/history/undo.ts'],
-    rules: { 'no-restricted-syntax': ['error', TECLADO] },
   },
   {
     files: ['**/*.html'],
