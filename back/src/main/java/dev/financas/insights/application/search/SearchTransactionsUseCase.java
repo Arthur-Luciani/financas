@@ -58,7 +58,7 @@ public class SearchTransactionsUseCase {
 		Map<Long, SearchLabels> labels = new HashMap<>();
 		Map<Long, Resolution> resolutions = names.resolutions(txs);
 		resolutions.forEach((id, resolution) -> labels.put(id,
-				new SearchLabels(resolution.name(), resolution.payeeName(), resolution.payeeId())));
+				new SearchLabels(resolution.name(), resolution.nameSource().name(), resolution.payeeName(), resolution.payeeId())));
 		return new Found(TransactionSearch.of(txs, filter, accounts.findAll(), labels), labels);
 	}
 

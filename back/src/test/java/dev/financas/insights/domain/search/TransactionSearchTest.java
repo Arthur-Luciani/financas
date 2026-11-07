@@ -59,9 +59,9 @@ class TransactionSearchTest {
 
 	private final List<Transaction> all = List.of(bola, show, zaffari, salario, pendente, guardar);
 
-	private final Map<Long, SearchLabels> labels = Map.of(bola.id(), new SearchLabels("Futebol", "João Pereira", 7L),
-			zaffari.id(), new SearchLabels("Zaffari", "Companhia Zaffari", 8L), salario.id(),
-			new SearchLabels("Salário", "Empresa Ltda", null));
+	private final Map<Long, SearchLabels> labels = Map.of(bola.id(), new SearchLabels("Futebol", "MANUAL", "João Pereira", 7L),
+			zaffari.id(), new SearchLabels("Zaffari", "NICKNAME", "Companhia Zaffari", 8L), salario.id(),
+			new SearchLabels("Salário", "RULE", "Empresa Ltda", null));
 
 	private TransactionSearch search(TransactionFilter filter) {
 		return TransactionSearch.of(all, filter, accounts, labels);

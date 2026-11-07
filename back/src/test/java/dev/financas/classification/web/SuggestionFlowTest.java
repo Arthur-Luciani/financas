@@ -34,7 +34,7 @@ class SuggestionFlowTest extends ClassificationFlowTest {
 		assertThat(suggestions).singleElement().satisfies(s -> {
 			assertThat(s.get("kind").asString()).isEqualTo("REPEATED");
 			assertThat(s.get("text").asString())
-				.isEqualTo("Você pôs 3 de Primor Supermerca em Mercado à mão. Sempre que for Primor Supermerca, Mercado?");
+				.isEqualTo("Você pôs 3 deste favorecido em Mercado à mão. Sempre que for ele, Mercado?");
 			assertThat(s.has("reach")).isFalse();
 			assertThat(s.get("command").get("scope").asString()).isEqualTo("PAYEE");
 		});
@@ -117,6 +117,9 @@ class SuggestionFlowTest extends ClassificationFlowTest {
 			.orElseThrow();
 		assertThat(transfer.get("kind").asString()).isEqualTo("TRANSFER");
 		assertThat(transfer.get("second").get("id").asLong()).isEqualTo(in.get("id").asLong());
+		// cada lado traz o nome mostrado da resolução, não o texto do banco (ADR-0046)
+		assertThat(transfer.get("firstName").asString()).isEqualTo("Eu Mesmo");
+		assertThat(transfer.get("secondName").asString()).isEqualTo("Eu Mesmo");
 
 		JsonNode joined = api().post(Map.of("otherId", in.get("id").asLong()), "/api/transactions/{id}/join",
 				out.get("id").asLong()).ok().get("transaction");
@@ -149,11 +152,11 @@ class SuggestionFlowTest extends ClassificationFlowTest {
 			.getFirst();
 
 		assertThat(suggestion.get("text").asString()).isEqualTo(
-				"Você pôs 3 de Cafeteria Grao Dourado em Mercado Display à mão. Sempre que for Cafeteria Grao Dourado, Mercado Display?");
+				"Você pôs 3 deste favorecido em Mercado Display à mão. Sempre que for ele, Mercado Display?");
 	}
 
 	@Test
-	void theRepeatedSuggestionUsesTheNicknameWhenThePayeeHasOne() {
+	void theRepeatedSuggestionSaysThisPayeeInsteadOfRepeatingTheName() {
 		long checking = checking("Display Bank 2");
 		long market = category("Mercado Apelido");
 		JsonNode one = pix(checking, "-40.00", "2026-08-02", "EMPORIO DO ZE LTDA");
@@ -169,7 +172,7 @@ class SuggestionFlowTest extends ClassificationFlowTest {
 		JsonNode suggestion = list(api().get("/api/rules/suggestions?transactionId={id}", three.get("id").asLong()).ok())
 			.getFirst();
 
-		assertThat(suggestion.get("text").asString()).contains("Zé do Empório").doesNotContain("EMPORIO");
+		assertThat(suggestion.get("text").asString()).contains("deste favorecido").doesNotContain("EMPORIO").doesNotContain("Zé do Empório");
 	}
 
 	@Test
@@ -227,7 +230,7 @@ class SuggestionFlowTest extends ClassificationFlowTest {
 
 		assertThat(suggestion.get("kind").asString()).isEqualTo("NEEDS_RULE");
 		assertThat(suggestion.get("text").asString()).isEqualTo(
-				"Quitanda Pede Regra: 4 à mão em 2 categorias diferentes nos últimos 90 dias. Definir uma regra?");
+				"Este favorecido: 4 à mão em 2 categorias diferentes nos últimos 90 dias. Definir uma regra?");
 		JsonNode command = suggestion.get("command");
 		assertThat(command.get("scope").asString()).isEqualTo("RULE");
 		assertThat(command.get("accountId").asLong()).isEqualTo(accounts[0]);
@@ -242,7 +245,7 @@ class SuggestionFlowTest extends ClassificationFlowTest {
 	}
 
 	@Test
-	void theNeedsRuleSuggestionWritesTheNameTheWayTheScreenShowsIt() {
+	void theNeedsRuleSuggestionSaysThisPayeeInsteadOfRepeatingTheName() {
 		long checking = checking("Needs Rule Bank 10");
 		manualWithABase(checking, "QUITANDA DO BAIRRO");
 		JsonNode open = pix(checking, "-11.00", today().toString(), "QUITANDA DO BAIRRO");
@@ -250,7 +253,7 @@ class SuggestionFlowTest extends ClassificationFlowTest {
 		JsonNode suggestion = list(api().get("/api/rules/suggestions?transactionId={id}", open.get("id").asLong()).ok())
 			.getFirst();
 
-		assertThat(suggestion.get("text").asString()).startsWith("Quitanda do Bairro: 4 à mão em 2 categorias");
+		assertThat(suggestion.get("text").asString()).startsWith("Este favorecido: 4 à mão em 2 categorias").doesNotContain("QUITANDA");
 	}
 
 	@Test

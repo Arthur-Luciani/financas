@@ -79,6 +79,27 @@ class ReviewFlowTest extends ClassificationFlowTest {
 	}
 
 	@Test
+	void theQueueSaysWhereTheNameComesFromSoTheScreenOnlyShowsAnOwnNameAlongsideThePayee() {
+		long checking = checking("Origem do nome");
+		JsonNode plain = pix(checking, "-30.00", "2026-04-02", "Floricultura Aurora");
+		JsonNode titled = pix(checking, "-15.00", "2026-04-05", "Papelaria Horizonte");
+		api().patch(Map.of("title", "Remédio da gripe"), "/api/transactions/{id}", titled.get("id").asLong()).ok();
+
+		List<JsonNode> pending = queue("2026-04");
+
+		assertThat(pending).filteredOn(i -> i.get("transaction").get("id").asLong() == titled.get("id").asLong())
+			.singleElement()
+			.satisfies(i -> {
+				assertThat(i.get("nameSource").asString()).isEqualTo("MANUAL");
+				assertThat(i.get("name").asString()).isEqualTo("Remédio da gripe");
+				assertThat(i.get("payeeName").asString()).isNotEqualTo("Remédio da gripe");
+			});
+		assertThat(pending).filteredOn(i -> i.get("transaction").get("id").asLong() == plain.get("id").asLong())
+			.singleElement()
+			.satisfies(i -> assertThat(i.get("nameSource").asString()).isIn("NICKNAME", "REPORTED"));
+	}
+
+	@Test
 	void rememberingWithoutATypedNameKeepsTheTitleAndTheSameNameAsThePayeeHasNone() {
 		long checking = checking("Original");
 		long pharmacy = category("Farmácia");

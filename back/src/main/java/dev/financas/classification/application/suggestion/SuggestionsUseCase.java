@@ -15,8 +15,6 @@ import dev.financas.classification.application.correction.CorrectTransactionUseC
 import dev.financas.classification.application.correction.CorrectTransactionUseCase.RuleDraft;
 import dev.financas.classification.application.correction.CorrectTransactionUseCase.Scope;
 import dev.financas.classification.domain.classifier.Classifier;
-import dev.financas.classification.domain.payee.DisplayNames;
-import dev.financas.classification.domain.payee.PayeeNames;
 import dev.financas.classification.domain.rule.Direction;
 import dev.financas.classification.domain.suggestion.JoinSuggestions;
 import dev.financas.classification.domain.suggestion.RuleHints;
@@ -67,7 +65,7 @@ public class SuggestionsUseCase {
 			.stream()
 			.map(s -> {
 				Command command = commandFor(tx, s.proposal(), s.adopt());
-				return new RuleSuggestion(s.signature(), s.kind(), text(tx, s, classifier), command);
+				return new RuleSuggestion(s.signature(), s.kind(), text(s, classifier), command);
 			})
 			.toList();
 	}
@@ -77,10 +75,22 @@ public class SuggestionsUseCase {
 		dismissals.add(DismissalRepository.Kind.RULE, signature);
 	}
 
+	/**
+	 * Uma junção sugerida com o nome mostrado de cada lado (a resolução, nunca o texto do banco, ADR-0046).
+	 *
+	 * @param firstName  o nome mostrado da que fica
+	 * @param secondName o nome mostrado da que some
+	 */
+	public record Join(JoinSuggestions.JoinSuggestion suggestion, String firstName, String secondName) {
+	}
+
 	/** As junções sugeridas, das datas mais próximas. */
-	public List<JoinSuggestions.JoinSuggestion> joins() {
-		return JoinSuggestions.find(transactions.findAll(), reclassifier.classifier(),
-				dismissals.findAll(DismissalRepository.Kind.JOIN));
+	public List<Join> joins() {
+		Classifier classifier = reclassifier.classifier();
+		return JoinSuggestions.find(transactions.findAll(), classifier, dismissals.findAll(DismissalRepository.Kind.JOIN))
+			.stream()
+			.map(s -> new Join(s, classifier.resolve(s.first()).name(), classifier.resolve(s.second()).name()))
+			.toList();
 	}
 
 	@Transactional
@@ -110,24 +120,15 @@ public class SuggestionsUseCase {
 		};
 	}
 
-	/**
-	 * O nome que a tela mostra para a contraparte: o nome mostrado do favorecido (ADR-0046) ou, sem
-	 * ele, o nome do banco em caixa normal (ADR-0030), o mesmo do cabeçalho.
-	 */
-	private static String shownName(Transaction tx, RuleSuggestions.Suggestion s, Classifier classifier) {
-		return classifier.payeeNameOf(tx).map(PayeeNames.Shown::name).orElseGet(() -> DisplayNames.of(s.name()));
-	}
-
-	private static String text(Transaction tx, RuleSuggestions.Suggestion s, Classifier classifier) {
+	private static String text(RuleSuggestions.Suggestion s, Classifier classifier) {
 		String account = Labels.account(classifier, s.proposal().accountId());
-		String name = shownName(tx, s, classifier);
 		return switch (s.kind()) {
-			case NEEDS_RULE -> name + ": " + reason(s.hint()) + ". Definir uma regra?";
+			case NEEDS_RULE -> "Este favorecido: " + reason(s.hint()) + ". Definir uma regra?";
 			case REPEATED -> s.proposal().isPayeeDefault()
-					? "Você pôs " + s.sameCount() + " de " + name + " em " + account + " à mão. Sempre que for "
-							+ name + ", " + account + "?"
-					: "Você pôs " + s.sameCount() + " de " + Labels.money(s.proposal().amountMin()) + " para "
-							+ name + " em " + account + " à mão. Criar a regra?";
+					? "Você pôs " + s.sameCount() + " deste favorecido em " + account
+							+ " à mão. Sempre que for ele, " + account + "?"
+					: "Você pôs " + s.sameCount() + " de " + Labels.money(s.proposal().amountMin())
+							+ " para este favorecido em " + account + " à mão. Criar a regra?";
 		};
 	}
 }

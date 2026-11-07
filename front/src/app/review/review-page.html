@@ -18,10 +18,7 @@
       <div class="join-question">{{ joinQuestion(j.kind) }}</div>
       @for (t of [j.first, j.second]; track t.id) {
       <div class="join-leg">
-        <span
-          >{{ dayMonth(t.date) }} · {{ accounts.label(t.entries[0].accountId) }} · {{ t.entries[0].counterparty?.name ??
-          t.entries[0].description }}</span
-        >
+        <span>{{ dayMonth(t.date) }} · {{ accounts.label(t.entries[0].accountId) }} · {{ nameOfJoin(j, t) }}</span>
         <app-money [value]="amountOf(t)" inflowSign tone="inflow" currency />
       </div>
       }
@@ -36,17 +33,14 @@
     <div class="current card" [class.busy]="busy()" animate.enter="anim-card-in">
       <div class="current-head">
         <div class="current-info">
-          <div class="muted">
-            {{ dayMonth(item.transaction.date) }} @if (channel(item)) { · {{ channel(item) }} } @if (shownName().trim() !== reported(item))
-            { · {{ reported(item) }} }
-          </div>
+          <div class="muted">{{ dayMonth(item.transaction.date) }} @if (channel(item)) { · {{ channel(item) }} }</div>
           <input
             #titleInput
             class="current-payee name-input"
             aria-label="Nome desta transação"
             title="Nome desta transação (T)"
             [attr.maxlength]="maxTitle"
-            [placeholder]="payeeOf(item)"
+            placeholder="Nome desta transação"
             [value]="shownName()"
             (input)="titleDraft.set($any($event.target).value)"
             (keydown.enter)="titleInput.blur()"
@@ -54,7 +48,7 @@
           />
           <div class="payee-tags">
             @if (item.payeeName) {
-            <span class="payee-line">Favorecido <strong>{{ payeeOf(item) }}</strong></span>
+            <span class="payee-line">Favorecido <strong>{{ item.payeeName }}</strong></span>
             } @if (item.transaction.note) {
             <app-tag class="note" tone="note">📝 {{ item.transaction.note }}</app-tag>
             } @if (item.statusPending) {
@@ -98,7 +92,7 @@
           }
         </div>
         } } @else {
-        <p class="hint">Ainda não tenho palpite para {{ payeeOf(item) }}. Digite ou escolha na lista.</p>
+        <p class="hint">Ainda não tenho palpite{{ item.payeeName ? ' para este favorecido' : '' }}. Digite ou escolha na lista.</p>
         }
         <app-category-picker
           class="picker"
@@ -140,8 +134,9 @@
       <div class="current-head">
         <div class="current-info">
           <div class="muted">{{ dayMonth(rv.transaction.date) }} @if (channel(rv)) { · {{ channel(rv) }} }</div>
+          @if (hasOwnName(rv) || !rv.payeeName) {
           <div class="current-payee">{{ rv.name }}</div>
-          @if (rv.payeeName && rv.payeeName !== rv.name) {
+          } @if (rv.payeeName) {
           <div class="payee-line">Favorecido <strong>{{ rv.payeeName }}</strong></div>
           }
         </div>
