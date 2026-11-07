@@ -50,10 +50,16 @@ public record Account(Long id, String name, AccountClass klass, AccountType type
 		return new Account(null, name, klass, AccountType.CATEGORY, null, position, false, null, null, null, null);
 	}
 
+	/** A mãe "A receber" (ADR-0048), de topo; as filhas, uma por devedor, saem do {@link #childOf}. */
+	public static Account receivable(String name, int position) {
+		return new Account(null, name, AccountClass.ASSET, AccountType.RECEIVABLE, null, position, false, null, null,
+				null, null);
+	}
+
 	/** Nova conta sua (bancária, cartão, investimento…), com a classe do tipo. */
 	public static Account tracked(String name, AccountType type, AccountDetails details, LocalDate openedOn,
 			int position) {
-		if (type == AccountType.CATEGORY || type == AccountType.SYSTEM) {
+		if (type == AccountType.CATEGORY || type == AccountType.SYSTEM || type == AccountType.RECEIVABLE) {
 			throw new IllegalArgumentException("Uma conta do tipo " + type.label() + " não é uma conta sua");
 		}
 		return new Account(null, name, type.singleClass(), type, null, position, false, null, openedOn, null, details);

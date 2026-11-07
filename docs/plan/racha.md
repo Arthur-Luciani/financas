@@ -122,6 +122,29 @@ Fluxos via HTTP (`FlowTest`):
 
 ### Handoff
 
+**Feito.** `AccountType.RECEIVABLE` (ativo, `isTracked()` falso) e `Account.receivable`; `ReceivableAccounts.ensureFor`
+(mãe "A receber" na primeira divisão, filha por nome sem caixa, arquivada é restaurada); `SplitBillUseCase` e
+`POST /api/transactions/{id}/split-bill` (`SplitBillController`, devolve `{transaction, batchId}`); regra
+`favorecido + IN → conta do devedor` por `payeeIds`, sem duplicar. Contrato e `schema.d.ts` regenerados; no front,
+só o rótulo do tipo e `trackedAccounts` sem as contas a receber.
+
+**Decisões.** O pedido do racha tem `categoryId`, `mine` e `debtors[{accountId|name, amount, payeeIds}]`. A resposta é
+`{transaction, batchId}` (o mesmo desenho do `TransactionChange`, em record próprio no pacote `classification`).
+
+**Verificado.** `mvn install -Dskip.installnodenpm -Dskip.npm` verde (1396+ testes, ArchUnit, `NullableDaApiTest` e
+`OpenApiContratoTest` inclusive), `npm test`/`lint`/`format:check` verdes, `node tools/verificar.mjs` sem achados.
+
+**Pegadinhas.** Os casos de split com conta a receber ficaram no `NatureTest` e no `SplitBillPropertyTest`, não no
+`TransactionTest`; a recusa do `Entry` de fato está no `AccountTest`. O banco do `FlowTest` é por classe: categorias e contas criadas num teste existem nos outros (nomes
+únicos por teste). O caso do Mês do racha ficou no `SplitBillFlowTest` (mês próprio), não no `MonthFlowTest`.
+Nenhum "Parar se" disparou: o desfazer do lote `TRANSACTION` apaga as contas criadas dentro dele (testado).
+
+**Pendências.**
+- O seletor de categoria (`ledger/accounts.ts`, `own`) ainda mostra a mãe "A receber" → resolvida (etapa 3, `ledger/accounts.ts`, no "Onde mexe" dela).
+- Regra de entrada nova do racha fica sem efeito se o favorecido já tem outra regra de entrada → #486.
+- Achados do `/code-review` corrigidos aqui: mãe arquivada (restaurada), filha achada só sob a mãe, devedor arquivado por id (400), `null` em `debtors` e `payeeIds` (400) → resolvida aqui. Descartados: "fora do patrimônio" é o ADR-0048 (item 1); a reaplicação do cadastro ao fim do lote já classifica as pendentes → descartada (por design).
+- `trackedAccounts` do front excluía só sistema; passou a excluir `RECEIVABLE` → resolvida aqui.
+
 ## 2. Back: regra no primeiro Pix e os saldos a receber
 
 **Revisar:** não — é o mesmo cadastro do "Sempre para Fulano", coberto por fluxos HTTP.

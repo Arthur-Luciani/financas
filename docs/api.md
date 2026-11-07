@@ -19,6 +19,7 @@ erros no formato `{code, message}`.
 | `GET` `POST` | `/api/transactions` | Transações de um período ou conta · lança à mão |
 | `GET` `PATCH` | `/api/transactions/{id}` | Uma transação · nome, anotação, extraordinário |
 | `POST` | `/api/transactions/{id}/classify` · `/split` · `/join` · `/separate` | Classificar, dividir, juntar, separar |
+| `POST` | `/api/transactions/{id}/split-bill` | Racha: a minha parte numa categoria e uma conta a receber por devedor (ADR-0048) |
 | `GET` | `/api/transactions/{id}/history` | A linha do tempo da transação |
 | `GET` | `/api/transactions/search` | A busca da tela Transações |
 | `GET` | `/api/transactions/{id}/resolution` | Favorecido, nome e regras que valem para ela |

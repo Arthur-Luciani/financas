@@ -329,6 +329,43 @@
         }
       }
     },
+    "/api/transactions/{id}/split-bill" : {
+      "post" : {
+        "tags" : [ "split-bill-controller" ],
+        "operationId" : "splitBill",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/dev.financas.classification.web.split.SplitBillController.SplitBillRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/dev.financas.classification.web.split.SplitBillController.SplitBillResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/transactions/{id}/separate" : {
       "post" : {
         "tags" : [ "transaction-controller" ],
@@ -2971,7 +3008,7 @@
           },
           "accountType" : {
             "type" : "string",
-            "enum" : [ "CHECKING", "SAVINGS", "PAYMENT", "INVESTMENT", "CASH", "OWN_UNTRACKED", "CREDIT_CARD", "LOAN", "CATEGORY", "SYSTEM" ]
+            "enum" : [ "CHECKING", "SAVINGS", "PAYMENT", "INVESTMENT", "CASH", "OWN_UNTRACKED", "RECEIVABLE", "CREDIT_CARD", "LOAN", "CATEGORY", "SYSTEM" ]
           },
           "accountSystem" : {
             "oneOf" : [ {
@@ -3066,6 +3103,94 @@
           }
         },
         "required" : [ "parts" ]
+      },
+      "dev.financas.classification.web.split.SplitBillController.DebtorRequest" : {
+        "type" : "object",
+        "properties" : {
+          "accountId" : {
+            "oneOf" : [ {
+              "type" : "integer",
+              "format" : "int64"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "name" : {
+            "oneOf" : [ {
+              "type" : "string"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "amount" : {
+            "oneOf" : [ {
+              "type" : "number"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "payeeIds" : {
+            "oneOf" : [ {
+              "type" : "array",
+              "items" : {
+                "type" : "integer",
+                "format" : "int64"
+              },
+              "uniqueItems" : true
+            }, {
+              "type" : "null"
+            } ]
+          }
+        },
+        "required" : [ "accountId", "amount", "name", "payeeIds" ]
+      },
+      "dev.financas.classification.web.split.SplitBillController.SplitBillRequest" : {
+        "type" : "object",
+        "properties" : {
+          "categoryId" : {
+            "oneOf" : [ {
+              "type" : "integer",
+              "format" : "int64"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "mine" : {
+            "oneOf" : [ {
+              "type" : "number"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "debtors" : {
+            "oneOf" : [ {
+              "type" : "array",
+              "items" : {
+                "$ref" : "#/components/schemas/dev.financas.classification.web.split.SplitBillController.DebtorRequest"
+              }
+            }, {
+              "type" : "null"
+            } ]
+          }
+        },
+        "required" : [ "categoryId", "debtors", "mine" ]
+      },
+      "dev.financas.classification.web.split.SplitBillController.SplitBillResponse" : {
+        "type" : "object",
+        "properties" : {
+          "transaction" : {
+            "$ref" : "#/components/schemas/dev.financas.ledger.web.transaction.TransactionView"
+          },
+          "batchId" : {
+            "oneOf" : [ {
+              "type" : "integer",
+              "format" : "int64"
+            }, {
+              "type" : "null"
+            } ]
+          }
+        },
+        "required" : [ "batchId", "transaction" ]
       },
       "dev.financas.ledger.web.transaction.TransactionController.SeparateResponse" : {
         "type" : "object",
@@ -4082,7 +4207,7 @@
           "type" : {
             "oneOf" : [ {
               "type" : "string",
-              "enum" : [ "CHECKING", "SAVINGS", "PAYMENT", "INVESTMENT", "CASH", "OWN_UNTRACKED", "CREDIT_CARD", "LOAN", "CATEGORY", "SYSTEM" ]
+              "enum" : [ "CHECKING", "SAVINGS", "PAYMENT", "INVESTMENT", "CASH", "OWN_UNTRACKED", "RECEIVABLE", "CREDIT_CARD", "LOAN", "CATEGORY", "SYSTEM" ]
             }, {
               "type" : "null"
             } ]
@@ -4161,7 +4286,7 @@
           },
           "type" : {
             "type" : "string",
-            "enum" : [ "CHECKING", "SAVINGS", "PAYMENT", "INVESTMENT", "CASH", "OWN_UNTRACKED", "CREDIT_CARD", "LOAN", "CATEGORY", "SYSTEM" ]
+            "enum" : [ "CHECKING", "SAVINGS", "PAYMENT", "INVESTMENT", "CASH", "OWN_UNTRACKED", "RECEIVABLE", "CREDIT_CARD", "LOAN", "CATEGORY", "SYSTEM" ]
           },
           "category" : {
             "type" : "boolean"
@@ -5391,7 +5516,7 @@
           },
           "type" : {
             "type" : "string",
-            "enum" : [ "CHECKING", "SAVINGS", "PAYMENT", "INVESTMENT", "CASH", "OWN_UNTRACKED", "CREDIT_CARD", "LOAN", "CATEGORY", "SYSTEM" ]
+            "enum" : [ "CHECKING", "SAVINGS", "PAYMENT", "INVESTMENT", "CASH", "OWN_UNTRACKED", "RECEIVABLE", "CREDIT_CARD", "LOAN", "CATEGORY", "SYSTEM" ]
           },
           "closedOn" : {
             "oneOf" : [ {

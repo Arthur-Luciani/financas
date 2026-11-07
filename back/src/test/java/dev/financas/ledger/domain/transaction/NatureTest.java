@@ -1,6 +1,7 @@
 package dev.financas.ledger.domain.transaction;
 
 import static dev.financas.ledger.domain.Contas.propriasNaoAcompanhadas;
+import static dev.financas.ledger.domain.Contas.umDevedor;
 import static dev.financas.ledger.domain.Contas.saldoInicial;
 import static dev.financas.ledger.domain.Contas.umCartao;
 import static dev.financas.ledger.domain.Contas.umaCategoria;
@@ -35,6 +36,15 @@ class NatureTest {
 	void assetToExpenseIsSpending() {
 		Transaction tx = umaPendente(corrente, "-87.40").classify(mercado, ClassificationSource.MANUAL);
 		assertThat(tx.natures()).containsExactly(part(Nature.EXPENSE, "87.40"));
+	}
+
+	@Test
+	void aSplitBillCountsOnlyMyShareAsSpendingAndTheRestIsTransfer() {
+		Transaction tx = umaPendente(corrente, "-90.00")
+			.split(List.of(new Allocation(mercado, valor("30.00")), new Allocation(umDevedor("Ana e Bruno"), valor("60.00"))),
+					ClassificationSource.MANUAL);
+		assertThat(tx.natures()).containsExactlyInAnyOrder(part(Nature.EXPENSE, "30.00"),
+				part(Nature.TRANSFER, "60.00"));
 	}
 
 	@Test
