@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.16.1](https://github.com/Arthur-Luciani/financas/compare/v1.16.0...v1.16.1) (2026-11-07)
+
+
+### Bug Fixes
+
+* **front:** seletor de categoria deixa → e ← com modificador para o navegador ([#457](https://github.com/Arthur-Luciani/financas/issues/457)) ([708b422](https://github.com/Arthur-Luciani/financas/commit/708b4229db1435b984facd883d435cd50ef812d9)), closes [#451](https://github.com/Arthur-Luciani/financas/issues/451)
+* resumo de Recorrentes não se sobrepõe com o painel aberto ([#462](https://github.com/Arthur-Luciani/financas/issues/462)) ([c4d76fa](https://github.com/Arthur-Luciani/financas/commit/c4d76fa91c07626115ebdb2265ec41f34d164ec0))
+
+
+### Performance Improvements
+
+* **front:** conteúdo desliza sem pular quando o painel lateral abre e fecha ([#461](https://github.com/Arthur-Luciani/financas/issues/461)) ([8c3c301](https://github.com/Arthur-Luciani/financas/commit/8c3c3019e460f36029ddc5ad135cbc21c144d6d4))
+
 ## [1.16.0](https://github.com/Arthur-Luciani/financas/compare/v1.15.1...v1.16.0) (2026-11-05)
 
 
