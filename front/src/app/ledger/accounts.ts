@@ -58,9 +58,9 @@ export function categoryOptions(accounts: Account[]): CategoryOptions {
   };
 }
 
-/** As contas acompanhadas (as que têm fatos e saldo na tela Conta): ativos e passivos sem os de sistema. */
+/** As contas acompanhadas (as que têm fatos e saldo na tela Conta): ativos e passivos sem os de sistema e as a receber (ADR-0048, não têm fato). */
 export function trackedAccounts(accounts: Account[]): Account[] {
-  return accounts.filter((a) => (a.klass === 'ASSET' || a.klass === 'LIABILITY') && a.system === null);
+  return accounts.filter((a) => (a.klass === 'ASSET' || a.klass === 'LIABILITY') && a.system === null && a.type !== 'RECEIVABLE');
 }
 
 const TYPE_LABELS: Record<Account['type'], string> = {
@@ -70,6 +70,7 @@ const TYPE_LABELS: Record<Account['type'], string> = {
   INVESTMENT: 'investimento',
   CASH: 'dinheiro',
   OWN_UNTRACKED: 'conta própria não acompanhada',
+  RECEIVABLE: 'valor a receber',
   CREDIT_CARD: 'cartão de crédito',
   LOAN: 'empréstimo',
   CATEGORY: 'categoria',

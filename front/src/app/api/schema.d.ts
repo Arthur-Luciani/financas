@@ -116,6 +116,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/transactions/{id}/split-bill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["splitBill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/transactions/{id}/separate": {
         parameters: {
             query?: never;
@@ -1161,7 +1177,7 @@ export interface components {
             /** @enum {string} */
             accountClass: "ASSET" | "LIABILITY" | "EXPENSE" | "INCOME" | "EQUITY";
             /** @enum {string} */
-            accountType: "CHECKING" | "SAVINGS" | "PAYMENT" | "INVESTMENT" | "CASH" | "OWN_UNTRACKED" | "CREDIT_CARD" | "LOAN" | "CATEGORY" | "SYSTEM";
+            accountType: "CHECKING" | "SAVINGS" | "PAYMENT" | "INVESTMENT" | "CASH" | "OWN_UNTRACKED" | "RECEIVABLE" | "CREDIT_CARD" | "LOAN" | "CATEGORY" | "SYSTEM";
             accountSystem: ("SUSPENSE" | "OPENING_BALANCE" | "OWN_UNTRACKED" | "INCOME" | "YIELD") | null;
             amount: number;
             /** Format: date */
@@ -1186,6 +1202,21 @@ export interface components {
         };
         "dev.financas.ledger.web.transaction.TransactionController.SplitRequest": {
             parts: components["schemas"]["dev.financas.ledger.application.transaction.ClassifyTransactionUseCase.Part"][] | null;
+        };
+        "dev.financas.classification.web.split.SplitBillController.DebtorRequest": {
+            accountId: number | null;
+            name: string | null;
+            amount: number | null;
+            payeeIds: number[] | null;
+        };
+        "dev.financas.classification.web.split.SplitBillController.SplitBillRequest": {
+            categoryId: number | null;
+            mine: number | null;
+            debtors: components["schemas"]["dev.financas.classification.web.split.SplitBillController.DebtorRequest"][] | null;
+        };
+        "dev.financas.classification.web.split.SplitBillController.SplitBillResponse": {
+            transaction: components["schemas"]["dev.financas.ledger.web.transaction.TransactionView"];
+            batchId: number | null;
         };
         "dev.financas.ledger.web.transaction.TransactionController.SeparateResponse": {
             transactions: components["schemas"]["dev.financas.ledger.web.transaction.TransactionView"][];
@@ -1434,7 +1465,7 @@ export interface components {
         };
         "dev.financas.ledger.web.account.AccountController.CreateRequest": {
             name: string | null;
-            type: ("CHECKING" | "SAVINGS" | "PAYMENT" | "INVESTMENT" | "CASH" | "OWN_UNTRACKED" | "CREDIT_CARD" | "LOAN" | "CATEGORY" | "SYSTEM") | null;
+            type: ("CHECKING" | "SAVINGS" | "PAYMENT" | "INVESTMENT" | "CASH" | "OWN_UNTRACKED" | "RECEIVABLE" | "CREDIT_CARD" | "LOAN" | "CATEGORY" | "SYSTEM") | null;
             klass: ("ASSET" | "LIABILITY" | "EXPENSE" | "INCOME" | "EQUITY") | null;
             parentId: number | null;
             institution: string | null;
@@ -1452,7 +1483,7 @@ export interface components {
             /** @enum {string} */
             klass: "ASSET" | "LIABILITY" | "EXPENSE" | "INCOME" | "EQUITY";
             /** @enum {string} */
-            type: "CHECKING" | "SAVINGS" | "PAYMENT" | "INVESTMENT" | "CASH" | "OWN_UNTRACKED" | "CREDIT_CARD" | "LOAN" | "CATEGORY" | "SYSTEM";
+            type: "CHECKING" | "SAVINGS" | "PAYMENT" | "INVESTMENT" | "CASH" | "OWN_UNTRACKED" | "RECEIVABLE" | "CREDIT_CARD" | "LOAN" | "CATEGORY" | "SYSTEM";
             category: boolean;
             parentId: number | null;
             /** Format: int32 */
@@ -1765,7 +1796,7 @@ export interface components {
             /** @enum {string} */
             klass: "ASSET" | "LIABILITY" | "EXPENSE" | "INCOME" | "EQUITY";
             /** @enum {string} */
-            type: "CHECKING" | "SAVINGS" | "PAYMENT" | "INVESTMENT" | "CASH" | "OWN_UNTRACKED" | "CREDIT_CARD" | "LOAN" | "CATEGORY" | "SYSTEM";
+            type: "CHECKING" | "SAVINGS" | "PAYMENT" | "INVESTMENT" | "CASH" | "OWN_UNTRACKED" | "RECEIVABLE" | "CREDIT_CARD" | "LOAN" | "CATEGORY" | "SYSTEM";
             closedOn: string | null;
             balance: number;
             balanceWithPending: number;
@@ -2184,6 +2215,32 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["dev.financas.ledger.web.transaction.TransactionController.TransactionChange"];
+                };
+            };
+        };
+    };
+    splitBill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["dev.financas.classification.web.split.SplitBillController.SplitBillRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["dev.financas.classification.web.split.SplitBillController.SplitBillResponse"];
                 };
             };
         };
