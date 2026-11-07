@@ -5,7 +5,6 @@ import java.util.NoSuchElementException;
 import java.util.Optional;
 
 import dev.financas.classification.domain.payee.Payee;
-import dev.financas.classification.domain.payee.PayeeIdentifier;
 import dev.financas.classification.domain.payee.Payees;
 
 /** Port dos favorecidos, com os identificadores. */
@@ -19,9 +18,6 @@ public interface PayeeRepository {
 	}
 
 	Optional<Payee> findById(long id);
-
-	/** Algum favorecido tem esse identificador? (sem ler o cadastro inteiro) */
-	boolean existsWithIdentifier(PayeeIdentifier identifier);
 
 	/**
 	 * O favorecido com esse id.

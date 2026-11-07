@@ -11,7 +11,6 @@ import org.springframework.stereotype.Component;
 import dev.financas.classification.application.ClassificationAggregates;
 import dev.financas.classification.domain.Stamp;
 import dev.financas.classification.domain.payee.Payee;
-import dev.financas.classification.domain.payee.PayeeIdentifier;
 import dev.financas.history.application.ChangeRecorder;
 import dev.financas.history.application.DomainEventPublisher;
 import dev.financas.history.domain.AggregateKey;
@@ -66,11 +65,6 @@ public class RecordingPayeeRepository implements PayeeRepository {
 	@Override
 	public Optional<Payee> findById(long id) {
 		return delegate.findById(id);
-	}
-
-	@Override
-	public boolean existsWithIdentifier(PayeeIdentifier identifier) {
-		return delegate.existsWithIdentifier(identifier);
 	}
 
 	private Payee stamped(Payee payee, Payee before) {

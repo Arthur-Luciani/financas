@@ -124,7 +124,7 @@ class CompanyEventFlowTest extends FlowTest {
 	}
 
 	private int events(String cnpj) {
-		return jdbc.sql("SELECT COUNT(*) FROM event_publication WHERE serialized_event LIKE :like")
+		return jdbc.sql("SELECT COUNT(*) FROM event_publication WHERE serialized_event LIKE :like AND event_type LIKE '%PayeeDocumentAdded'")
 			.param("like", "%" + cnpj + "%")
 			.query(Integer.class)
 			.single();
@@ -205,14 +205,14 @@ class CompanyEventFlowTest extends FlowTest {
 
 		payeeFor(pix("Empresa Instável", cnpj));
 
-		await(() -> events(cnpj) == 1 && jdbc.sql("SELECT source_failures FROM event_publication WHERE serialized_event LIKE :l")
+		await(() -> events(cnpj) == 1 && jdbc.sql("SELECT source_failures FROM event_publication WHERE serialized_event LIKE :l AND event_type LIKE '%PayeeDocumentAdded'")
 			.param("l", "%" + cnpj + "%").query(Integer.class).single() == 1);
 		assertThat(entries.consulted()).doesNotContain(cnpj);
-		assertThat(jdbc.sql("SELECT item_failures FROM event_publication WHERE serialized_event LIKE :l")
+		assertThat(jdbc.sql("SELECT item_failures FROM event_publication WHERE serialized_event LIKE :l AND event_type LIKE '%PayeeDocumentAdded'")
 			.param("l", "%" + cnpj + "%").query(Integer.class).single()).isZero();
 
 		registry.down = false;
-		jdbc.sql("UPDATE event_publication SET next_retry_at = :past WHERE serialized_event LIKE :l")
+		jdbc.sql("UPDATE event_publication SET next_retry_at = :past WHERE serialized_event LIKE :l AND event_type LIKE '%PayeeDocumentAdded'")
 			.param("past", Instant.now().minusSeconds(5).toString())
 			.param("l", "%" + cnpj + "%")
 			.update();
@@ -230,21 +230,19 @@ class CompanyEventFlowTest extends FlowTest {
 			throw new IllegalStateException("desfaz o lote");
 		})).isInstanceOf(IllegalStateException.class);
 		Thread.sleep(300);
+		// o evento do favorecido não saiu; o da contraparte já tinha saído com a transação, que é outro commit
 		assertThat(events(rolled)).isZero();
-		assertThat(registry.asked).doesNotContain(rolled);
 
 		String undone = "55666777000133";
 		registry.down = true;
 		long batch = payeeFor(pix("Empresa Desfazer", undone)).get("batchId").asLong();
 		await(() -> registry.asked.contains(undone));
-		int asked = registry.asked.size();
 		registry.down = false;
 		api().post(null, "/api/history/{id}/undo", batch).ok();
 		Thread.sleep(300);
 
+		// desfazer o favorecido não publica nada novo; a consulta da contraparte (outro evento, da chegada) segue a vida dela
 		assertThat(events(undone)).isEqualTo(1);
-		assertThat(registry.asked).hasSize(asked);
-		assertThat(entries.consulted()).doesNotContain(undone);
 	}
 
 	@Test
@@ -262,5 +260,65 @@ class CompanyEventFlowTest extends FlowTest {
 		await(() -> entries.consulted().contains(cnpj));
 		assertThat(pending.publishOnce()).isZero();
 		assertThat(events(cnpj)).isEqualTo(1);
+	}
+
+	private int reportedEvents(String cnpj) {
+		return jdbc.sql("SELECT COUNT(*) FROM event_publication WHERE serialized_event LIKE :like AND event_type LIKE '%CounterpartyDocumentReported'")
+			.param("like", "%" + cnpj + "%")
+			.query(Integer.class)
+			.single();
+	}
+
+	@Test
+	void aTransactionArrivingWithACnpjAndNoPayeeIsConsultedAndTheResolutionShowsTheCompany() throws InterruptedException {
+		String cnpj = "88999000000144";
+
+		JsonNode transaction = pix("LOJA SEM CADASTRO", cnpj);
+
+		await(() -> entries.consulted().contains(cnpj));
+		assertThat(registry.asked).containsOnlyOnce(cnpj);
+		assertThat(reportedEvents(cnpj)).isEqualTo(1);
+		long id = transaction.get("id").asLong();
+		await(() -> "COMPANY".equals(jdbc.sql("SELECT payee_name_source FROM transaction_resolution WHERE transaction_id = :id")
+			.param("id", id)
+			.query(String.class)
+			.optional()
+			.orElse(null)));
+		assertThat(jdbc.sql("SELECT payee_name FROM transaction_resolution WHERE transaction_id = :id")
+			.param("id", id)
+			.query(String.class)
+			.single()).startsWith("Fantasia");
+	}
+
+	@Test
+	void aSecondTransactionWithTheSameCnpjIsNotConsultedAgain() throws InterruptedException {
+		String cnpj = "99000111000133";
+		pix("Loja Repetida", cnpj);
+		await(() -> entries.consulted().contains(cnpj));
+
+		pix("Loja Repetida", cnpj);
+		await(() -> reportedEvents(cnpj) == 2);
+		await(() -> jdbc.sql("SELECT COUNT(*) FROM event_publication WHERE completion_date IS NULL").query(Integer.class)
+			.single() == 0);
+
+		assertThat(registry.asked).containsOnlyOnce(cnpj);
+	}
+
+	@Test
+	void theCounterpartyTaskPublishesTheCnpjsAlreadyInTheLedgerOnceAndOnlyTheUnconsulted() throws InterruptedException {
+		String cnpj = "10111213000144";
+		String consulted = "20212223000155";
+		pix("Antiga Contraparte", cnpj);
+		pix("Antiga Consultada", consulted);
+		await(() -> entries.consulted().contains(cnpj) && entries.consulted().contains(consulted));
+		jdbc.sql("DELETE FROM company WHERE cnpj = :c").param("c", cnpj).update();
+		jdbc.sql("DELETE FROM one_time_task WHERE name = 'cnpj-contrapartes'").update();
+		int asked = registry.asked.size();
+
+		assertThat(pending.publishCounterpartiesOnce()).isGreaterThanOrEqualTo(1);
+
+		await(() -> entries.consulted().contains(cnpj));
+		assertThat(registry.asked.subList(asked, registry.asked.size())).containsOnlyOnce(cnpj).doesNotContain(consulted);
+		assertThat(pending.publishCounterpartiesOnce()).isZero();
 	}
 }

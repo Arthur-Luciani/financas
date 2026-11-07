@@ -31,5 +31,14 @@ public class CompanyBootstrap {
 		catch (RuntimeException e) {
 			log.warn("A tarefa cnpj-pendentes falhou: {}", e.getMessage());
 		}
+		try {
+			int published = pending.publishCounterpartiesOnce();
+			if (published > 0) {
+				log.info("Consulta de CNPJ: {} CNPJs de contrapartes publicados", published);
+			}
+		}
+		catch (RuntimeException e) {
+			log.warn("A tarefa cnpj-contrapartes falhou: {}", e.getMessage());
+		}
 	}
 }
