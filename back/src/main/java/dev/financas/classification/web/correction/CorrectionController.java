@@ -63,12 +63,14 @@ class CorrectionController {
 	 * Uma pendente na fila da revisão.
 	 *
 	 * @param name          o nome desta transação
+	 * @param nameSource    de onde vem o nome ({@code MANUAL}, {@code RULE}, {@code NICKNAME} ou {@code REPORTED}): só as
+	 *                      duas primeiras são nome próprio da transação (ADR-0046)
 	 * @param payeeName     o favorecido do "Sempre para" (cadastrado ou como o banco o informa); nulo sem contraparte
 	 * @param statusPending ainda não efetivada na fonte
 	 * @param guesses       o palpite e até duas alternativas, nessa ordem; vazio sem base
 	 */
-	record ReviewItem(TransactionView transaction, String name, @Nullable String payeeName, boolean statusPending,
-			List<Guess> guesses) {
+	record ReviewItem(TransactionView transaction, String name, String nameSource, @Nullable String payeeName,
+			boolean statusPending, List<Guess> guesses) {
 	}
 
 	/**
@@ -93,12 +95,13 @@ class CorrectionController {
 	 * Uma revisada do mês (ADR-0033, item 4).
 	 *
 	 * @param name      o nome desta transação
+	 * @param nameSource de onde vem o nome, como no {@link ReviewItem}
 	 * @param payeeName o favorecido do "Sempre para" (cadastrado ou como o banco o informa); nulo sem contraparte
 	 * @param how       como ficou: {@code ONLY_THIS} (só esta), {@code PAYEE} (sempre para o favorecido),
 	 *                  {@code RULE} (uma regra criada na revisão) ou {@code ALONG} (saiu junto com a escolhida)
 	 * @param along     a escolhida com que ela saiu junto; nula se ela é a escolhida ou não existe mais
 	 */
-	record ReviewedItem(TransactionView transaction, String name, @Nullable String payeeName,
+	record ReviewedItem(TransactionView transaction, String name, String nameSource, @Nullable String payeeName,
 			String how, @Nullable Chosen along) {
 	}
 
@@ -156,7 +159,7 @@ class CorrectionController {
 		ReviewUseCase.Month found = review.month(month);
 		List<ReviewItem> pending = found.pending()
 			.stream()
-			.map(item -> new ReviewItem(TransactionView.of(item.transaction()), item.resolution().name(),
+			.map(item -> new ReviewItem(TransactionView.of(item.transaction()), item.resolution().name(), item.resolution().nameSource().name(),
 					item.payee(), item.statusPending(),
 					item.guesses()
 						.stream()
@@ -166,7 +169,7 @@ class CorrectionController {
 			.toList();
 		List<ReviewedItem> reviewed = found.reviewed()
 			.stream()
-			.map(item -> new ReviewedItem(TransactionView.of(item.transaction()), item.resolution().name(),
+			.map(item -> new ReviewedItem(TransactionView.of(item.transaction()), item.resolution().name(), item.resolution().nameSource().name(),
 					item.payee(), item.how().name(),
 					item.chosen() == null ? null
 							: new Chosen(item.chosen().id(), item.chosenName(), item.chosen().date())))

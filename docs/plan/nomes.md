@@ -263,6 +263,21 @@ jornadas `tools/e2e/revisar.e2e.mjs` e `transacoes.e2e.mjs` que leem os textos o
 
 ### Handoff
 
+**Feito.** A Revisão e Transações mostram o favorecido uma vez e o nome próprio da transação quando existe. O back
+passou a dizer a origem do nome: `nameSource` no `ReviewItem`, no `ReviewedItem` e na linha da busca
+(`/api/transactions/search`); "nome próprio" é `MANUAL` ou `RULE`, em `front/src/app/ledger/names.ts`. Na pendente, o
+campo de nome fica vazio (placeholder "Nome desta transação") sem nome próprio, a linha de cima perde o texto do
+banco e a linha "Favorecido" aparece sempre que há favorecido; na revisada, o nome próprio e o favorecido mesmo com
+texto igual. A pergunta de juntar usa o nome mostrado (`firstName`/`secondName` no `JoinSuggestionView`). Os textos
+dizem "deste favorecido" (`guess.ts` e `SuggestionsUseCase`). Transações: nome próprio + favorecido, ou só o
+favorecido. Contrato e `schema.d.ts` regenerados.
+
+**Decisões.** Pendente sem contraparte (sem `payeeName`) mantém o nome no campo: é a única identificação dela. Os
+textos do `RuleHint` em `ListPayeesUseCase` (painel do favorecido) seguem `SuggestionsUseCase.reason` sem prefixo e
+são reescritos na etapa 5, com o painel. Mês, A fazer e Recorrentes conferidos: mostram um nome só.
+
+**Pegadinhas.** O jar de `mvn install -Dskip.npm` não leva o front: as jornadas pedem o build completo.
+
 ## 4. O diálogo de regra em todo lugar
 
 **Revisar:** não

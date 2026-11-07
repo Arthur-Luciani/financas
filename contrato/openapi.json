@@ -4632,6 +4632,13 @@
               "type" : "null"
             } ]
           },
+          "nameSource" : {
+            "oneOf" : [ {
+              "type" : "string"
+            }, {
+              "type" : "null"
+            } ]
+          },
           "payeeName" : {
             "oneOf" : [ {
               "type" : "string"
@@ -4640,7 +4647,7 @@
             } ]
           }
         },
-        "required" : [ "name", "payeeName", "transaction" ]
+        "required" : [ "name", "nameSource", "payeeName", "transaction" ]
       },
       "dev.financas.insights.web.search.SearchController.SearchResponse" : {
         "type" : "object",
@@ -4765,6 +4772,9 @@
           "name" : {
             "type" : "string"
           },
+          "nameSource" : {
+            "type" : "string"
+          },
           "payeeName" : {
             "oneOf" : [ {
               "type" : "string"
@@ -4782,7 +4792,7 @@
             }
           }
         },
-        "required" : [ "guesses", "name", "payeeName", "statusPending", "transaction" ]
+        "required" : [ "guesses", "name", "nameSource", "payeeName", "statusPending", "transaction" ]
       },
       "dev.financas.classification.web.correction.CorrectionController.ReviewMonth" : {
         "type" : "object",
@@ -4811,6 +4821,9 @@
           "name" : {
             "type" : "string"
           },
+          "nameSource" : {
+            "type" : "string"
+          },
           "payeeName" : {
             "oneOf" : [ {
               "type" : "string"
@@ -4829,7 +4842,7 @@
             } ]
           }
         },
-        "required" : [ "along", "how", "name", "payeeName", "transaction" ]
+        "required" : [ "along", "how", "name", "nameSource", "payeeName", "transaction" ]
       },
       "dev.financas.insights.web.recurring.RecurringController.Item" : {
         "type" : "object",
@@ -5484,11 +5497,17 @@
           "first" : {
             "$ref" : "#/components/schemas/dev.financas.ledger.web.transaction.TransactionView"
           },
+          "firstName" : {
+            "type" : "string"
+          },
           "second" : {
             "$ref" : "#/components/schemas/dev.financas.ledger.web.transaction.TransactionView"
+          },
+          "secondName" : {
+            "type" : "string"
           }
         },
-        "required" : [ "first", "kind", "second", "signature" ]
+        "required" : [ "first", "firstName", "kind", "second", "secondName", "signature" ]
       },
       "dev.financas.history.web.HistoryController.HistoryResponse" : {
         "type" : "object",

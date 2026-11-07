@@ -53,12 +53,13 @@ class SearchController {
 	 * Uma transação com o que a classificação resolveu.
 	 *
 	 * @param name      o nome mostrado
+	 * @param nameSource de onde vem o nome ({@code MANUAL}, {@code RULE}, {@code NICKNAME} ou {@code REPORTED})
 	 * @param payeeName o favorecido; nulo se não há
 	 */
-	record Row(TransactionView transaction, @Nullable String name, @Nullable String payeeName) {
+	record Row(TransactionView transaction, @Nullable String name, @Nullable String nameSource, @Nullable String payeeName) {
 
 		static Row of(TransactionView transaction, SearchLabels labels) {
-			return new Row(transaction, labels == null ? null : labels.name(), labels == null ? null : labels.payeeName());
+			return new Row(transaction, labels == null ? null : labels.name(), labels == null ? null : labels.nameSource(), labels == null ? null : labels.payeeName());
 		}
 	}
 }

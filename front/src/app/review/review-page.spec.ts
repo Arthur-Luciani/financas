@@ -12,6 +12,7 @@ function item(id: number): ReviewItem {
   return {
     transaction: transaction({ id }),
     name: 'Pessoa Exemplo',
+    nameSource: 'NICKNAME',
     payeeName: 'Pessoa Exemplo',
     statusPending: false,
     guesses: [],
@@ -22,6 +23,7 @@ function item(id: number): ReviewItem {
 const REVIEWED: ReviewedItem = {
   transaction: transaction({ id: 30, date: '2026-08-02', pending: false, source: 'RULE', entries: [fact(), counter(MERCADO.id)] }),
   name: 'Compra do mês',
+  nameSource: 'MANUAL',
   payeeName: 'Primor',
   how: 'PAYEE',
   along: null,
@@ -145,7 +147,7 @@ describe('revisão (tela)', () => {
     await withGuesses();
 
     expect(text(el.querySelector('.guess'))).toBe('Lazer › Futebol↵');
-    expect(text(el.querySelector('.guess-why'))).toBe('2 das 3 de Pessoa Exemplo foram Lazer › Futebol.');
+    expect(text(el.querySelector('.guess-why'))).toBe('2 das 3 deste favorecido foram Lazer › Futebol.');
     expect([...el.querySelectorAll('.guess-alt')].map(text)).toEqual(['Lazer › Cinema1', 'Mercado2']);
     expect(el.querySelector('.guess-alt:last-child')?.getAttribute('title')).toBe(
       'Outro favorecido de nome parecido (Primor) está em Mercado.',
@@ -364,6 +366,51 @@ describe('revisão (tela)', () => {
     await render();
 
     expect(el.querySelector('.current .payee-line')).toBeNull();
+  });
+
+  async function renderWith(pending: ReviewItem[], reviewed: ReviewedItem[] = []): Promise<void> {
+    month = { pending, reviewed };
+    fixture.destroy();
+    fixture = TestBed.createComponent(ReviewPage);
+    fixture.componentRef.setInput('period', '2026-08');
+    el = fixture.nativeElement;
+    await render();
+  }
+
+  it('sem nome próprio, o campo de nome fica vazio e o favorecido aparece uma vez; o texto do banco não aparece', async () => {
+    const input = el.querySelector<HTMLInputElement>('.name-input')!;
+    expect(input.value).toBe('');
+    expect(input.placeholder).toBe('Nome desta transação');
+    expect(el.querySelectorAll('.current .payee-line').length).toBe(1);
+    expect(el.querySelector('.current-info .muted')?.textContent).not.toContain('·  ·');
+    expect(el.querySelector('.current-info .muted')?.textContent).not.toContain('Pessoa Exemplo');
+  });
+
+  it('com nome de regra ou nome à mão, o campo traz o nome e a linha do favorecido continua', async () => {
+    await renderWith([{ ...item(1), name: 'Café da manhã', nameSource: 'RULE' }]);
+
+    expect(el.querySelector<HTMLInputElement>('.name-input')!.value).toBe('Café da manhã');
+    expect(el.querySelector('.current .payee-line')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Favorecido Pessoa Exemplo');
+  });
+
+  it('a revisada mostra o favorecido mesmo quando o nome próprio é igual a ele', async () => {
+    const same: ReviewedItem = { ...REVIEWED, name: 'Primor', payeeName: 'Primor' };
+    await renderWith([], [same]);
+    block('Revisadas')[0].click();
+    await render();
+
+    expect(el.querySelector('.reviewed-card .current-payee')?.textContent).toContain('Primor');
+    expect(el.querySelector('.reviewed-card .payee-line')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Favorecido Primor');
+  });
+
+  it('a revisada sem nome próprio mostra só o favorecido', async () => {
+    const plain: ReviewedItem = { ...REVIEWED, name: 'Primor', nameSource: 'NICKNAME', payeeName: 'Primor' };
+    await renderWith([], [plain]);
+    block('Revisadas')[0].click();
+    await render();
+
+    expect(el.querySelector('.reviewed-card .current-payee')).toBeNull();
+    expect(el.querySelectorAll('.reviewed-card .payee-line').length).toBe(1);
   });
 
   it('o nome se dá no título: T põe o foco nele, sem o botão "Dar um nome"', () => {

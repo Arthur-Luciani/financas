@@ -19,8 +19,8 @@ const OVERVIEW: Overview = {
 const RESULT: SearchResult = {
   spent: 50,
   transactions: [
-    { transaction: transaction({ id: 1 }), name: 'Mercado', payeeName: 'Mercado Bom Preço' },
-    { transaction: transaction({ id: 2, date: '2026-03-02' }), name: 'Mercado', payeeName: 'Mercado Bom Preço' },
+    { transaction: transaction({ id: 1 }), name: 'Mercado', nameSource: 'NICKNAME', payeeName: 'Mercado Bom Preço' },
+    { transaction: transaction({ id: 2, date: '2026-03-02' }), name: 'Mercado', nameSource: 'NICKNAME', payeeName: 'Mercado Bom Preço' },
   ],
 };
 
@@ -29,6 +29,7 @@ describe('tela Transações por favorecido', () => {
   let http: HttpTestingController;
   let el: HTMLElement;
   let fixture: ReturnType<typeof TestBed.createComponent<TransactionsPage>>;
+  let result = RESULT;
 
   function answer(): void {
     for (const req of http.match(() => true)) {
@@ -36,7 +37,7 @@ describe('tela Transações por favorecido', () => {
       if (url === '/api/overview') req.flush(OVERVIEW);
       else if (url === '/api/accounts') req.flush([account({ id: 2, name: 'Mercado' })]);
       else if (url === '/api/connections') req.flush([]);
-      else if (url === '/api/transactions/search') req.flush(RESULT);
+      else if (url === '/api/transactions/search') req.flush(result);
     }
   }
 
@@ -51,6 +52,7 @@ describe('tela Transações por favorecido', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
+    result = RESULT;
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(TransactionsPage);
     el = fixture.nativeElement;
@@ -74,6 +76,26 @@ describe('tela Transações por favorecido', () => {
     expect(el.querySelector('.payee-chip')?.textContent).toContain('Mercado Bom Preço');
     expect(el.querySelectorAll('.row').length).toBe(2);
     expect(el.querySelector('app-month-switcher')).toBeNull();
+  });
+
+  it('com nome próprio a linha mostra os dois; sem ele, só o favorecido', async () => {
+    result = {
+      spent: 0,
+      transactions: [
+        { transaction: transaction({ id: 1 }), name: 'Almoço de domingo', nameSource: 'MANUAL', payeeName: 'Mercado Bom Preço' },
+        { transaction: transaction({ id: 2 }), name: 'Mercado Bom Preço', nameSource: 'NICKNAME', payeeName: 'Mercado Bom Preço' },
+        { transaction: transaction({ id: 3 }), name: 'Mercado Bom Preço', nameSource: 'MANUAL', payeeName: 'Mercado Bom Preço' },
+      ],
+    };
+    fixture.componentRef.setInput('favorecido', '7');
+    await render();
+
+    const rows = [...el.querySelectorAll('.row .desc .ellipsis')].map((r) => r.textContent?.replace(/\s+/g, ' ').trim());
+    expect(rows).toEqual([
+      'Pix · Almoço de domingo Mercado Bom Preço',
+      'Pix · Mercado Bom Preço',
+      'Pix · Mercado Bom Preço Mercado Bom Preço',
+    ]);
   });
 
   it('sem o favorecido, a lista é a do mês e não há chip', async () => {
@@ -122,6 +144,7 @@ describe('tela Transações com mais de 50 linhas', () => {
     transactions: Array.from({ length: 120 }, (_, i) => ({
       transaction: transaction({ id: i + 1, date: '2026-08-15' }),
       name: `Compra ${i + 1}`,
+      nameSource: 'MANUAL',
       payeeName: null,
     })),
   };

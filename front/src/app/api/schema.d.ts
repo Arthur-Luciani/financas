@@ -1554,6 +1554,7 @@ export interface components {
         "dev.financas.insights.web.search.SearchController.Row": {
             transaction: components["schemas"]["dev.financas.ledger.web.transaction.TransactionView"];
             name: string | null;
+            nameSource: string | null;
             payeeName: string | null;
         };
         "dev.financas.insights.web.search.SearchController.SearchResponse": {
@@ -1597,6 +1598,7 @@ export interface components {
         "dev.financas.classification.web.correction.CorrectionController.ReviewItem": {
             transaction: components["schemas"]["dev.financas.ledger.web.transaction.TransactionView"];
             name: string;
+            nameSource: string;
             payeeName: string | null;
             statusPending: boolean;
             guesses: components["schemas"]["dev.financas.classification.web.correction.CorrectionController.Guess"][];
@@ -1608,6 +1610,7 @@ export interface components {
         "dev.financas.classification.web.correction.CorrectionController.ReviewedItem": {
             transaction: components["schemas"]["dev.financas.ledger.web.transaction.TransactionView"];
             name: string;
+            nameSource: string;
             payeeName: string | null;
             how: string;
             along: components["schemas"]["dev.financas.classification.web.correction.CorrectionController.Chosen"] | null;
@@ -1787,7 +1790,9 @@ export interface components {
             /** @enum {string} */
             kind: "TRANSFER" | "ARRIVED" | "REVERSAL";
             first: components["schemas"]["dev.financas.ledger.web.transaction.TransactionView"];
+            firstName: string;
             second: components["schemas"]["dev.financas.ledger.web.transaction.TransactionView"];
+            secondName: string;
         };
         "dev.financas.history.web.HistoryController.HistoryResponse": {
             /** Format: int32 */
