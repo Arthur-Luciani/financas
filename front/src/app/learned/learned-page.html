@@ -150,7 +150,7 @@
       </div>
       @if (separating() === idKey(i)) {
       <div class="alert alert-warn confirm" role="alertdialog" aria-label="Confirmar">
-        <strong>Tirar {{ i.value }} deste favorecido?</strong>
+        <strong>Tirar {{ identifierText(i) }} deste favorecido?</strong>
         <span>
           As próximas que chegarem com esse nome deixam de seguir as regras daqui. As {{ i.transactionCount }} de hoje ficam como estão.
         </span>
