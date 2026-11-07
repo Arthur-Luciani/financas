@@ -3,7 +3,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { PanelOwner, SidePanels } from './side-panels';
 
 /**
- * Abre o painel de correção de qualquer tela (Mês, Transações, Revisão, Recorrentes). É um dono do painel lateral
+ * Abre o painel de correção de qualquer tela (Mês, Transações, Recorrentes). É um dono do painel lateral
  * comum (`SidePanels`): um painel por vez, a troca que espera salvar, o foco de volta e o fechar ao mudar de tela
  * moram lá.
  */

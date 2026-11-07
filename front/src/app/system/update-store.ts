@@ -79,11 +79,16 @@ export class UpdateStore implements PanelOwner {
     });
   }
 
-  open(): void {
-    this.panels.open(this, () => {
-      this.error.set(null);
-      this.panelOpen.set(true);
-    });
+  /** Abre o painel; `animate` falso na abertura que não é de quem clicou (a bandeja, pela URL). */
+  open(animate = true): void {
+    this.panels.open(
+      this,
+      () => {
+        this.error.set(null);
+        this.panelOpen.set(true);
+      },
+      { animate },
+    );
     this.refresh();
   }
 

@@ -66,7 +66,8 @@ export class App {
         }
         this.immersive.set(this.router.url.startsWith('/revisar'));
         if (this.router.parseUrl(this.router.url).queryParamMap.has('atualizacao')) {
-          this.update.open();
+          // a abertura pela bandeja não é de quem clicou: sem a transição, como o favorecido aberto pela URL
+          this.update.open(false);
           // consumido: fechar o painel e navegar não o reabre
           void this.router.navigate([], { queryParams: { atualizacao: null }, queryParamsHandling: 'merge', replaceUrl: true });
         }
