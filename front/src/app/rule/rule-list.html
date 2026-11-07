@@ -1,19 +1,14 @@
 @if (error()) {
 <div class="alert alert-error">{{ error() }}</div>
-} @if (draft(); as d) {
-<div class="list-item open">
-  <div class="new-head">Nova regra — entra no topo da lista</div>
-  <app-rule-editor [initial]="d" [payees]="payees()" (saved)="done($event)" (cancel)="draft.set(null)" />
-</div>
 } @if (rules().length > 0) {
 <app-column-head [class.with-pos]="positions()" [columns]="columns()" />
 } @for (e of rules(); track e.rule.id) {
-<div class="list-item" [class.open]="open() === e.rule.id" [class.off]="e.rule.enabled === false">
+<div class="list-item" [class.off]="e.rule.enabled === false">
   <div class="list-row row" [class.with-pos]="positions()">
     @if (positions()) {
     <span class="pos">{{ position(e) }}</span>
     }
-    <button class="what" (click)="toggleOpen(e)">
+    <button class="what" (click)="edit.emit(e)">
       @let sentence = ruleSentence(mask(e.label));
       <span class="label"
         ><span class="when">QUANDO</span> {{ sentence.when }} @if (sentence.then) { <span class="then">ENTÃO</span> {{ sentence.then }} }
@@ -41,8 +36,5 @@
       </button>
     </span>
   </div>
-  @if (open() === e.rule.id && openForm(); as f) {
-  <app-rule-editor [entry]="e" [initial]="f" [payees]="payees()" (saved)="done($event)" (cancel)="closeOpen()" />
-  }
 </div>
 }

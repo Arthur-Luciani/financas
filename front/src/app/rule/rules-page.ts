@@ -13,8 +13,9 @@ import { PageHeader } from '../shared/ui/page-header';
 import { Pagination } from '../shared/ui/pagination';
 import { SearchField } from '../shared/ui/search-field';
 import { Skeleton } from '../shared/ui/skeleton';
-import { PayeeOption, RuleSaved, payeeOptionsOf } from './rule-editor';
-import { RuleForm, emptyForm, isIdle } from './rule-form';
+import { RuleDialogStore } from './rule-dialog';
+import { RuleSaved } from './rule-editor';
+import { emptyForm, isIdle } from './rule-form';
 import { RuleList } from './rule-list';
 
 type Filter = 'all' | 'on' | 'off' | 'idle';
@@ -37,13 +38,12 @@ export class RulesPage {
   private readonly undoService = inject(UndoService);
   private readonly overview = inject(OverviewStore);
   private readonly accounts = inject(AccountStore);
+  private readonly ruleDialog = inject(RuleDialogStore);
 
   protected readonly entries = signal<RuleEntry[]>([]);
-  protected readonly payees = signal<PayeeOption[]>([]);
   protected readonly loading = signal(true);
   protected readonly query = signal('');
   protected readonly filter = signal<Filter>('all');
-  protected readonly draft = signal<RuleForm | null>(null);
   private readonly today = new Date();
   private readonly idle = (e: RuleEntry): boolean => isIdle(e, this.today);
 
@@ -80,7 +80,6 @@ export class RulesPage {
   constructor() {
     this.accounts.ensureLoaded();
     resetPageOnChange(this.url, () => this.filter() + '|' + this.query());
-    this.api.payees().subscribe((list) => this.payees.set(payeeOptionsOf(list)));
     this.load();
   }
 
@@ -90,7 +89,11 @@ export class RulesPage {
   }
 
   protected openNew(): void {
-    this.draft.set(emptyForm());
+    this.ruleDialog.openRule({ form: emptyForm(), reload: () => this.load() });
+  }
+
+  protected edit(entry: RuleEntry): void {
+    this.ruleDialog.openRule({ entry, reload: () => this.load() });
   }
 
   protected finish(saved: RuleSaved): void {

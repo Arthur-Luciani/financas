@@ -23,7 +23,7 @@ app-column-head.with-pos {
   text-align: right;
 }
 
-/* a regra em prosa: o clique abre o editor */
+/* a regra em prosa: o clique abre o diálogo de regra */
 .what {
   display: flex;
   align-items: center;
@@ -94,11 +94,6 @@ app-column-head.with-pos {
 
 .row-actions .link-btn {
   min-width: 64px;
-}
-
-.new-head {
-  padding: 10px 10px 0;
-  font-weight: 600;
 }
 
 @container (max-width: 640px) {

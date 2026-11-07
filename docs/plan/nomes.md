@@ -334,6 +334,34 @@ contêineres); o índice acompanha.
 
 ### Handoff
 
+**Feito.** O `RuleDialogStore` ganhou `openRule({ entry, form, reload })`: o diálogo abre sem transação
+(`transactionId` nulo), com o `app-rule-editor` em `mode="standalone"` (grava por `/api/rules`, com Excluir e a prévia
+do próprio card). Título "Criar regra" (regra nova) ou "Regra de <favorecido>" / "Regra" (existente); sem a linha "Do
+banco" nem o rodapé do diálogo, porque o card autônomo tem os botões dele. Ao gravar, o diálogo oferece o desfazer,
+fecha, atualiza o resumo e chama o `reload` de quem abriu (também depois do desfazer). A `RuleList` perdeu o editor
+embaixo da linha, o `draft` e o `editing`: clicar na frase emite `edit`, e a página Regras e O que o Cofre aprendeu
+(regras gerais e do favorecido, "+ Nova regra", "+ Nova regra para …" e "Criar regra" do aviso) abrem o diálogo; ligar,
+desligar e mover continuam na linha. ADR-0038 passa a `substituido-em-parte` por ADR-0046.
+
+**Decisões.** O card autônomo mantém os botões dele dentro do diálogo (em vez de repetir Salvar/Cancelar no rodapé) para
+não duplicar a lógica de gravar e de excluir. O diálogo carrega os favorecidos por conta própria, então a lista deixou
+de receber `payees`.
+
+**Pegadinhas.** O `RuleDialogRequest` ganhou `entry`, `form` e `reload`; specs que comparavam o pedido inteiro com
+`toEqual` passaram a `toMatchObject`. As specs de edição na linha (prévia das já classificadas, desde quando, sem uso
+com "contém", excluir) foram portadas para o `rule-dialog.spec.ts`, no modo sem transação; a de "prévia na edição" do
+O que o Cofre aprendeu virou a de abrir o diálogo (a prévia é do card, coberta no diálogo).
+
+**Revisão (`/code-review`).** Corrigido aqui: o diálogo sem transação não mexe em `store.saved` (a gaveta e a revisão
+ouvem); Ctrl+Enter no modo sem transação salva pelo card (`requestSave`), também com o foco solto; testes de Esc, foco, Ctrl+Enter, desfazer e recarga; comentário solto removido. Aceito → descartada: o `reload`
+guarda a página que abriu e pode rodar depois dela fechada (só recarrega uma lista; mesmo padrão do desfazer de hoje);
+`payees` buscado a cada abertura (uma chamada barata); rodapé em dois `@if` (a projeção de conteúdo não aceita um
+bloco com dois filhos); ligar/mover com o diálogo aberto (o diálogo é modal); `RuleDialogRequest` como união
+discriminada (refatoração maior, sem defeito hoje).
+
+**Pendências.** Nenhuma. O GIF/prints do `comprovar-pr` ficam no PR. Resultados: `npm test` (541), lint, format,
+`verificar.mjs` e `rodar.mjs` (36 jornadas) verdes; o back não mudou. (`npm test`: 547 depois de portar as specs.)
+
 ## 5. O painel do favorecido: a ficha da empresa
 
 **Revisar:** não
