@@ -41,7 +41,11 @@ function item(over: Partial<RecurringItem> & { groupKey: string; name: string })
 const RECURRING: Recurring = {
   period: '2026-09',
   months: ['2026-08', '2026-09'],
-  items: [item({ groupKey: 'rule:1', name: 'Mensalidade', categoryId: 3 }), item({ groupKey: 'payee:2', name: 'Aula' })],
+  items: [
+    item({ groupKey: 'rule:1', name: 'Mensalidade', categoryId: 3, latestTransactionId: 11 }),
+    item({ groupKey: 'payee:3', name: 'Pendente', latestTransactionId: null }),
+    item({ groupKey: 'payee:2', name: 'Aula', latestTransactionId: 12 }),
+  ],
   dismissed: [],
   committed: 110,
   dailySpent: 500,
@@ -81,8 +85,26 @@ describe('tela Recorrentes', () => {
 
   it('cada recorrente mostra a categoria; o pendente, "Sem categoria"', () => {
     const cats = [...el.querySelectorAll('.who .cat')].map((c) => c.textContent!.replace(/\s+/g, ' ').trim());
-    expect(cats.length).toBe(2);
+    expect(cats.length).toBe(3);
     expect(cats[0]).toMatch(/^Futebol · 2 vezes/);
     expect(cats[1]).toMatch(/^Sem categoria · 2 vezes/);
+  });
+
+  it('abre a última ocorrência no painel com a lista dos recorrentes: ↑ e ↓ andam por ela, e a linha aberta fica marcada (#472)', async () => {
+    // o serviço do painel é o da página (importá-lo da pasta da transação cruzaria a fronteira das telas)
+    const drawer = fixture.componentInstance['drawer'];
+    const rows = () => [...el.querySelectorAll<HTMLElement>('.row')];
+    rows()[0].querySelector<HTMLButtonElement>('.who')!.click();
+    await render();
+    expect(drawer.transactionId()).toBe(11);
+    // o recorrente sem ocorrência para abrir fica de fora
+    expect(drawer.ids()).toEqual([11, 12]);
+    expect(rows().map((r) => r.classList.contains('active'))).toEqual([true, false, false]);
+
+    // o ↓ do painel abre a do recorrente de baixo
+    drawer.open(12, drawer.ids(), true);
+    await render();
+    expect(rows().map((r) => r.classList.contains('active'))).toEqual([false, false, true]);
+    drawer.close();
   });
 });

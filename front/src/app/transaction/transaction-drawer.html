@@ -10,11 +10,13 @@
         } }
       </div>
       @if (position(); as at) {
-      <span class="position" aria-live="polite">{{ at.index + 1 }} de {{ at.total }}</span>
-      <button class="step" (click)="step(-1)" [disabled]="at.index === 0" aria-label="Transação anterior" title="Anterior (↑)">↑</button>
-      <button class="step" (click)="step(1)" [disabled]="at.index === at.total - 1" aria-label="Próxima transação" title="Próxima (↓)">
-        ↓
-      </button>
+      <app-panel-position
+        [index]="at.index"
+        [total]="at.total"
+        previousLabel="Transação anterior"
+        nextLabel="Próxima transação"
+        (step)="step($event)"
+      />
       }
       <button class="close" (click)="close()" aria-label="Fechar">×</button>
     </div>

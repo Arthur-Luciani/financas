@@ -45,34 +45,6 @@
   color: var(--ink);
 }
 
-.position {
-  font-size: var(--text-sm);
-  color: var(--ink-muted);
-  white-space: nowrap;
-}
-
-.step {
-  border: 1px solid var(--line-strong);
-  background: transparent;
-  border-radius: var(--radius);
-  font-size: var(--text-md);
-  line-height: 1;
-  color: var(--ink-muted);
-  cursor: pointer;
-  padding: 3px 7px;
-  margin-top: -3px;
-}
-
-.step:hover:not(:disabled) {
-  color: var(--ink);
-  background: var(--bg);
-}
-
-.step:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
 .switch-note {
   flex: 1 0 100%;
   font-size: var(--text-sm);

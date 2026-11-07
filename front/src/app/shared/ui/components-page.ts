@@ -15,6 +15,7 @@ import { Tip } from './tip';
 import { PrivacyToggle } from '../privacy';
 import { Dialog } from './dialog';
 import { Popover } from './popover';
+import { PanelPosition } from './panel-position';
 import { SidePanel } from './side-panel';
 import { Skeleton } from './skeleton';
 import { CategoryPicker } from './category-picker';
@@ -72,6 +73,7 @@ class CatalogAccounts extends AccountStore {
     PrivacyToggle,
     Skeleton,
     SidePanel,
+    PanelPosition,
     Dialog,
     Popover,
     CategoryPicker,
@@ -128,6 +130,8 @@ export class ComponentsPage {
     { id: 'suggested', label: 'Juntar?', count: 2 },
   ];
   protected readonly panelOpen = signal(false);
+  /** a posição do exemplo de painel (0 a 4) */
+  protected readonly demoAt = signal(1);
   protected readonly dialogOpen = signal(false);
   protected readonly popOpen = signal(false);
   /** a categoria escolhida no seletor de exemplo (as categorias são as do livro) */

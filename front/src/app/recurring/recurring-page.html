@@ -54,7 +54,7 @@
       <span></span>
     </div>
     @for (i of d.items; track i.groupKey) {
-    <div class="list-row row">
+    <div class="list-row row" [class.active]="i.latestTransactionId !== null && drawer.transactionId() === i.latestTransactionId">
       <button class="who" (click)="openLatest(i)">
         <span class="name">
           {{ i.name }} @if (!i.confident) {

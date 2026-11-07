@@ -139,12 +139,19 @@
       O detalhe de um item de lista abre aqui, à direita: a lista continua à vista e clicável, a linha aberta fica marcada (.active) e o
       conteúdo encolhe junto. Com <code>modal</code>, vira diálogo (com véu) e a página de baixo para de rolar.
     </p>
+    <p class="hint">
+      A posição na lista vai no cabeçalho (<code>app-panel-position</code> com <code>panelNav</code>): "2 de 5" e os botões ↑ ↓. As teclas
+      são da tela, pela regra de <code>shared/list-panel.ts</code> (<code>panelKey</code>): ↑ e ↓ trocam de item só sem modificador, fora de
+      campo de texto, com o foco no painel ou solto na página e sem lista suspensa ou diálogo aberto; Esc fecha. Cada tela dá a lista dela
+      (a filtrada, de todas as páginas).
+    </p>
     <div>
       <button class="btn btn-small" (click)="panelOpen.set(!panelOpen())">{{ panelOpen() ? 'Fechar o painel' : 'Abrir o painel' }}</button>
     </div>
     @if (panelOpen()) {
     <app-side-panel label="Exemplo de painel" heading="Primor" (closed)="panelOpen.set(false)">
       <app-tag panelBadge tone="warn">Juntar?</app-tag>
+      <app-panel-position panelNav [index]="demoAt()" [total]="5" (step)="demoAt.set(demoAt() + $event)" />
       <p class="hint">O corpo rola sozinho; o pé fica parado.</p>
       <div panelFoot class="demo-foot"><button class="btn btn-small" (click)="panelOpen.set(false)">Fechar</button></div>
     </app-side-panel>

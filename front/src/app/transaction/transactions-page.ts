@@ -1,4 +1,4 @@
-import { Component, ElementRef, Injector, afterNextRender, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, ElementRef, computed, effect, inject, input, signal } from '@angular/core';
 import { Router } from '@angular/router';
 
 import { AccountStore } from '../ledger/account-store';
@@ -31,7 +31,8 @@ import { hasOwnName } from '../ledger/names';
 import { SearchField } from '../shared/ui/search-field';
 import { Skeleton } from '../shared/ui/skeleton';
 import { Tag, TagTone } from '../shared/ui/tag';
-import { TransactionDrawerStore, revealActive } from './transaction-drawer';
+import { TransactionDrawerStore } from './transaction-drawer';
+import { afterEachStep, revealActive } from '../shared/list-panel';
 
 type Filter = 'all' | 'pending' | 'extraordinary' | Exclude<Nature, 'PENDING'>;
 
@@ -88,7 +89,6 @@ export class TransactionsPage {
   protected readonly accounts = inject(AccountStore);
   protected readonly drawer = inject(TransactionDrawerStore);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly injector = inject(Injector);
   protected readonly columns: Column[] = [{ label: 'Data' }, { label: 'Descrição' }, { label: 'Categoria' }, { label: 'Valor', end: true }];
   private readonly router = inject(Router);
 
@@ -185,23 +185,13 @@ export class TransactionsPage {
   protected readonly brl = formatBrl;
   protected readonly monthName = monthName;
 
-  private revealSeen = this.drawer.reveal();
-
   constructor() {
     this.accounts.ensureLoaded();
     // ↑/↓ no painel: a lista segue a transação aberta, rolando com folga (a navegação fica na página; a
     // paginação é do clique); passando da última linha, mostra os controles de página
-    effect(() => {
-      const tick = this.drawer.reveal();
-      untracked(() => {
-        if (tick !== this.revealSeen) {
-          this.revealSeen = tick;
-          afterNextRender(() => revealActive(this.host.nativeElement, '.list-row', this.drawer.revealDirection, 'app-pagination'), {
-            injector: this.injector,
-          });
-        }
-      });
-    });
+    afterEachStep(this.drawer.reveal, () =>
+      revealActive(this.host.nativeElement, '.list-row', this.drawer.revealDirection, 'app-pagination'),
+    );
     resetPageOnChange(this.url, () => [this.month(), this.payeeId(), this.query(), this.filter(), this.categoryFilter()].join('|'));
     // busca quando o mês, a busca ou os filtros mudam, e quando a visão geral muda (correção na
     // sidebar, sincronização, desfazer)

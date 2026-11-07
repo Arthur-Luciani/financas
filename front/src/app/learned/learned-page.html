@@ -70,6 +70,16 @@
   <app-pagination [total]="rows().length" [page]="page()" (pageChange)="goTo($event)" />
   } @if (openKey() === generalKey) {
   <app-side-panel class="payee-panel" label="Regras gerais" heading="Regras gerais" (closed)="close()">
+    @if (position(); as at) {
+    <app-panel-position
+      panelNav
+      [index]="at.index"
+      [total]="at.total"
+      previousLabel="Favorecido anterior"
+      nextLabel="Próximo favorecido"
+      (step)="step($event)"
+    />
+    }
     <div class="rules">
       <span class="hint">Valem para qualquer favorecido: um nome que contém, uma descrição, um valor.</span>
       <div class="rules-box">
@@ -80,6 +90,16 @@
   </app-side-panel>
   } @else { @if (openEntry(); as e) { @if (draft(); as d) {
   <app-side-panel class="payee-panel" [label]="'Favorecido ' + e.name" [heading]="e.name" (closed)="close()">
+    @if (position(); as at) {
+    <app-panel-position
+      panelNav
+      [index]="at.index"
+      [total]="at.total"
+      previousLabel="Favorecido anterior"
+      nextLabel="Próximo favorecido"
+      (step)="step($event)"
+    />
+    }
     <span panelBadge class="badges">
       @for (t of view(e).tags; track t.label) {
       <app-tag [tone]="t.tone" [attr.title]="t.title ?? null">{{ t.label }}</app-tag>

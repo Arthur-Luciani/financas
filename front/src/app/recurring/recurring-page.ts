@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, input, signal } from '@angular/core';
+import { Component, ElementRef, computed, effect, inject, input, signal } from '@angular/core';
 
 import { RouterLink } from '@angular/router';
 
@@ -8,6 +8,7 @@ import { Recurring, RecurringItem } from '../api/types';
 import { centsSum } from '../ledger/transactions';
 import { OverviewStore } from '../overview/overview-store';
 import { formatBrl, formatDayMonth, monthName } from '../shared/format';
+import { afterEachStep, revealActive } from '../shared/list-panel';
 import { MonthSwitcher } from '../shared/month-switcher';
 import { ToastStore } from '../shared/toast';
 import { TransactionDrawerStore } from '../transaction/transaction-drawer';
@@ -36,6 +37,7 @@ export class RecurringPage {
   protected readonly overview = inject(OverviewStore);
   protected readonly drawer = inject(TransactionDrawerStore);
   protected readonly accounts = inject(AccountStore);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   /** Parâmetro de rota `:period`; sem ele, o último mês com dado. */
   readonly period = input<string>();
@@ -52,12 +54,19 @@ export class RecurringPage {
     return d && d.dailySpent > 0 ? Math.round((this.paidInMonth() / d.dailySpent) * 100) : 0;
   });
 
+  /** A última ocorrência de cada recorrente, na ordem da lista: o ↑ e o ↓ do painel andam por ela. */
+  protected readonly latestIds = computed(() =>
+    (this.data()?.items ?? []).flatMap((i) => (i.latestTransactionId === null ? [] : [i.latestTransactionId])),
+  );
+
   protected readonly brl = formatBrl;
   protected readonly dayMonth = formatDayMonth;
   protected readonly monthName = monthName;
 
   constructor() {
     this.accounts.ensureLoaded();
+    // ↑/↓ no painel: a lista rola o mínimo para o recorrente aberto continuar à vista
+    afterEachStep(this.drawer.reveal, () => revealActive(this.host.nativeElement, '.row', this.drawer.revealDirection));
     effect((onCleanup) => {
       const month = this.period();
       this.reloadTick();
@@ -85,10 +94,10 @@ export class RecurringPage {
     return last && last.name !== item.name ? last.name : null;
   }
 
-  /** Abre a última ocorrência na sidebar. */
+  /** Abre a última ocorrência no painel, com a lista: ↑ e ↓ passam para a do recorrente de cima ou de baixo. */
   protected openLatest(item: RecurringItem): void {
     if (item.latestTransactionId !== null) {
-      this.drawer.open(item.latestTransactionId);
+      this.drawer.open(item.latestTransactionId, this.latestIds());
     }
   }
 

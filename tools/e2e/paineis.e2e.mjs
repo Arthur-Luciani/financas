@@ -53,3 +53,52 @@ jornada('com o diálogo de regra aberto, a página de baixo não rola; ao fechar
   await dialogo.waitFor({ state: 'detached' });
   assert.notEqual(await page.evaluate(() => getComputedStyle(document.documentElement).overflowY), 'hidden', 'sem diálogo, a página rola');
 });
+
+jornada('em O que o Cofre aprendeu, ↓ e ↑ trocam o favorecido do painel na ordem da lista, como na transação (#472)', async ({ page }) => {
+  await abrir(page, '/aprendido');
+  const linhas = page.locator('.page > .card > .list-row');
+  // a segunda linha: a primeira pode ser a das regras gerais, e o ↑ precisa de alguém acima
+  const segunda = texto(await linhas.nth(1).locator('.name').innerText());
+  const terceira = texto(await linhas.nth(2).locator('.name').innerText());
+  await linhas.nth(1).click();
+  const painel = page.locator('app-side-panel.payee-panel');
+  await painel.waitFor();
+  assert.match(texto(await painel.locator('.position').innerText()), /^2 de \d+$/);
+
+  await page.keyboard.press('ArrowDown');
+  await page.waitForFunction((nome) => document.querySelector('app-side-panel.payee-panel h2')?.textContent?.trim() === nome, terceira);
+  assert.match(texto(await painel.locator('.position').innerText()), /^3 de \d+$/);
+  assert.ok((await linhas.nth(2).getAttribute('class')).includes('active'), 'a linha aberta acompanha');
+
+  await page.keyboard.press('ArrowUp');
+  await page.waitForFunction((nome) => document.querySelector('app-side-panel.payee-panel h2')?.textContent?.trim() === nome, segunda);
+
+  // digitando no nome, a seta é do campo
+  await painel.locator('input').first().focus();
+  await page.keyboard.press('ArrowDown');
+  await page.waitForTimeout(200);
+  assert.equal(texto(await painel.locator('h2').innerText()), segunda);
+
+  await page.keyboard.press('Escape');
+  await painel.waitFor({ state: 'detached' });
+});
+
+jornada('em Recorrentes, ↓ e ↑ trocam para a última ocorrência do recorrente de baixo ou de cima (#472)', async ({ page }) => {
+  await abrir(page, '/recorrentes');
+  const linhas = page.locator('.card.list > .row');
+  assert.ok((await linhas.count()) >= 2, 'a demonstração tem ao menos dois recorrentes');
+  await linhas.first().locator('.who').click();
+  const painel = page.locator('[aria-label="Corrigir transação"]');
+  await painel.waitFor();
+  assert.match(texto(await painel.locator('.position').innerText()), /^1 de \d+$/);
+  assert.ok((await linhas.first().getAttribute('class')).includes('active'), 'a linha aberta fica marcada');
+
+  await page.keyboard.press('ArrowDown');
+  await page.waitForFunction(() => /^2 de /.test(document.querySelector('[aria-label="Corrigir transação"] .position')?.textContent?.trim() ?? ''));
+  assert.ok((await linhas.nth(1).getAttribute('class')).includes('active'), 'a linha de baixo fica marcada');
+  await page.keyboard.press('ArrowUp');
+  await page.waitForFunction(() => /^1 de /.test(document.querySelector('[aria-label="Corrigir transação"] .position')?.textContent?.trim() ?? ''));
+
+  await page.keyboard.press('Escape');
+  await painel.waitFor({ state: 'detached' });
+});
