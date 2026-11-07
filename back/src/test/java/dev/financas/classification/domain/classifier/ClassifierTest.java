@@ -21,6 +21,7 @@ import org.junit.jupiter.api.Test;
 import dev.financas.classification.domain.Plano;
 import dev.financas.classification.domain.payee.Payee;
 import dev.financas.classification.domain.payee.PayeeIdentifier;
+import dev.financas.classification.domain.payee.PayeeNameSource;
 import dev.financas.classification.domain.payee.Payees;
 import dev.financas.classification.domain.rule.Direction;
 import dev.financas.classification.domain.rule.Rule;
@@ -403,6 +404,20 @@ class ClassifierTest {
 		}
 
 		@Test
+		void aPayeeWithoutNicknameIsNamedByItsCompanyAndSoIsTheTransaction() {
+			Payee loja = new Payee(4L,
+					Set.of(PayeeIdentifier.document("12345678000195"), PayeeIdentifier.name("CAFE GRAO")), null);
+			Classifier c = Classifier.of(new Payees(List.of(loja)), List.of(), plano.contas(),
+					java.util.Map.of("12345678000195", "Cafeteria Grão Dourado"));
+
+			assertThat(c.resolve(out("12.00", "CAFE GRAO")))
+				.extracting(Resolution::payeeName, Resolution::payeeNameSource, Resolution::name,
+						Resolution::nameSource)
+				.containsExactly("Cafeteria Grão Dourado", PayeeNameSource.COMPANY, "Cafeteria Grão Dourado",
+						NameSource.NICKNAME);
+		}
+
+		@Test
 		void aReportedNameInUppercaseIsShownInTitleCaseAndAnyOtherNameStaysAsWritten() {
 			Classifier c = classifier(List.of(beltrano), comPadrao(futebol(1, 1)));
 
@@ -436,7 +451,7 @@ class ClassifierTest {
 
 			Resolution resolution = c.resolve(out("55.00", "Beltrano Augusto"));
 
-			assertThat(resolution).isEqualTo(new Resolution(3L, "Beltrano", "Futebol", NameSource.RULE, 1L, 1L, 2L));
+			assertThat(resolution).isEqualTo(new Resolution(3L, "Beltrano", PayeeNameSource.NICKNAME, "Futebol", NameSource.RULE, 1L, 1L, 2L));
 		}
 
 		@Test

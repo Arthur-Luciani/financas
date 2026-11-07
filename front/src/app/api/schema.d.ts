@@ -1055,6 +1055,8 @@ export interface components {
             /** Format: int64 */
             id: number;
             name: string;
+            /** @enum {string} */
+            nameSource: "NICKNAME" | "COMPANY" | "REPORTED";
             nickname: string | null;
             identifiers: components["schemas"]["dev.financas.classification.domain.payee.PayeeIdentifier"][];
             createdAt: string | null;
@@ -1598,7 +1600,6 @@ export interface components {
             payeeName: string | null;
             statusPending: boolean;
             guesses: components["schemas"]["dev.financas.classification.web.correction.CorrectionController.Guess"][];
-            registryName: string | null;
         };
         "dev.financas.classification.web.correction.CorrectionController.ReviewMonth": {
             pending: components["schemas"]["dev.financas.classification.web.correction.CorrectionController.ReviewItem"][];
@@ -1659,6 +1660,8 @@ export interface components {
         "dev.financas.classification.web.payee.PayeeController.PayeeEntry": {
             id: number | null;
             name: string;
+            /** @enum {string} */
+            nameSource: "NICKNAME" | "COMPANY" | "REPORTED";
             nickname: string | null;
             identifiers: components["schemas"]["dev.financas.classification.domain.payee.PayeeIdentifier"][];
             /** Format: int32 */
@@ -1678,7 +1681,6 @@ export interface components {
             payeeId: number;
             from: string;
             to: string;
-            fromRegistry: boolean;
         };
         "dev.financas.insights.domain.overview.Divergence": {
             /** Format: int64 */

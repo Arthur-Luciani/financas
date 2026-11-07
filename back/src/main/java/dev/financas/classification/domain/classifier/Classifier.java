@@ -11,6 +11,8 @@ import java.util.stream.Collectors;
 import dev.financas.classification.domain.payee.CounterpartyNames;
 import dev.financas.classification.domain.payee.DisplayNames;
 import dev.financas.classification.domain.payee.Payee;
+import dev.financas.classification.domain.payee.PayeeNameSource;
+import dev.financas.classification.domain.payee.PayeeNames;
 import dev.financas.classification.domain.payee.Payees;
 import dev.financas.classification.domain.rule.Direction;
 import dev.financas.classification.domain.rule.PayeeRules;
@@ -53,10 +55,14 @@ public final class Classifier {
 
 	private final Map<Long, Account> accounts;
 
-	private Classifier(Payees payees, Collection<Rule> rules, Map<Long, Account> accounts) {
+	private final Map<String, String> companies;
+
+	private Classifier(Payees payees, Collection<Rule> rules, Map<Long, Account> accounts,
+			Map<String, String> companies) {
 		this.payees = payees;
 		this.rules = RuleOrder.sorted(rules);
 		this.accounts = accounts;
+		this.companies = companies;
 	}
 
 	/**
@@ -65,18 +71,27 @@ public final class Classifier {
 	 * @param accounts o plano de contas inteiro (inclusive as de sistema)
 	 */
 	public static Classifier of(Payees payees, Collection<Rule> rules, Collection<Account> accounts) {
+		return of(payees, rules, accounts, Map.of());
+	}
+
+	/**
+	 * Monta o classificador com o cadastro dado e os nomes de empresa (CNPJ completo → nome) que o nome do favorecido
+	 * usa ({@link PayeeNames}).
+	 */
+	public static Classifier of(Payees payees, Collection<Rule> rules, Collection<Account> accounts,
+			Map<String, String> companies) {
 		return new Classifier(payees, rules,
-				accounts.stream().collect(Collectors.toMap(Account::id, Function.identity())));
+				accounts.stream().collect(Collectors.toMap(Account::id, Function.identity())), Map.copyOf(companies));
 	}
 
 	/** O mesmo cadastro com outras regras (a prévia simula assim). */
 	public Classifier withRules(Collection<Rule> newRules) {
-		return new Classifier(payees, newRules, accounts);
+		return new Classifier(payees, newRules, accounts, companies);
 	}
 
 	/** O mesmo cadastro com outros favorecidos. */
 	public Classifier withPayees(Payees newPayees) {
-		return new Classifier(newPayees, rules, accounts);
+		return new Classifier(newPayees, rules, accounts, companies);
 	}
 
 	public Payees payees() {
@@ -123,6 +138,18 @@ public final class Classifier {
 	/** O favorecido da contraparte do (primeiro) lançamento de fato. */
 	public Optional<Payee> payeeOf(Transaction tx) {
 		return payees.resolve(tx.facts().getFirst().counterparty());
+	}
+
+	/** O nome mostrado do favorecido da transação (ADR-0046); vazio sem apelido, sem CNPJ com nome e sem nome informado. */
+	public Optional<PayeeNames.Shown> payeeNameOf(Transaction tx) {
+		return PayeeNames.of(payeeOf(tx).orElse(null), tx.facts().getFirst().counterparty(), companies);
+	}
+
+	/** O nome mostrado do favorecido sem transação (ADR-0046): apelido, nome do CNPJ ou o nome do cadastro escrito direito. */
+	public String shownName(Payee payee) {
+		return PayeeNames.of(payee, null, companies)
+			.map(PayeeNames.Shown::name)
+			.orElseGet(() -> DisplayNames.of(payee.label()));
 	}
 
 	/** As regras que casam com a transação, em ordem; nenhuma se ela tem mais de um fato. */
@@ -218,10 +245,8 @@ public final class Classifier {
 		Optional<Payee> payee = payeeOf(tx);
 		Entry fact = tx.facts().getFirst();
 		ReportedCounterparty reported = fact.counterparty();
-		String reportedName = reported == null || reported.name() == null || reported.name().isBlank() ? null
-				: DisplayNames.of(reported.name().strip());
-		String nickname = payee.map(Payee::nickname).orElse(null);
-		String payeeName = nickname != null ? nickname : reportedName;
+		Optional<PayeeNames.Shown> shown = PayeeNames.of(payee.orElse(null), reported, companies);
+		String payeeName = shown.map(PayeeNames.Shown::name).orElse(null);
 
 		String name;
 		NameSource source;
@@ -233,15 +258,16 @@ public final class Classifier {
 			name = naming.get().then().title();
 			source = NameSource.RULE;
 		}
-		else if (nickname != null) {
-			name = nickname;
+		else if (shown.isPresent() && shown.get().source() != PayeeNameSource.REPORTED) {
+			name = shown.get().name();
 			source = NameSource.NICKNAME;
 		}
 		else {
-			name = reportedName != null ? reportedName : DisplayNames.of(fact.description());
+			name = PayeeNames.orDescription(payee.orElse(null), reported, fact.description(), companies).name();
 			source = NameSource.REPORTED;
 		}
-		return new Resolution(payee.map(Payee::id).orElse(null), payeeName, name, source,
+		return new Resolution(payee.map(Payee::id).orElse(null), payeeName,
+				shown.map(PayeeNames.Shown::source).orElse(null), name, source,
 				naming.map(Rule::id).orElse(null), accountRule(tx, matching).map(Rule::id).orElse(null),
 				matching.stream().filter(rule -> rule.then().extraordinary()).findFirst().map(Rule::id).orElse(null));
 	}

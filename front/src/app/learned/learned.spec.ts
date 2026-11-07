@@ -31,6 +31,7 @@ function rule(id: number, payeeId: number | null, over: Partial<RuleEntry> = {})
 function payee(over: Partial<PayeeEntry> & { name: string }): PayeeEntry {
   return {
     id: 1,
+    nameSource: 'REPORTED',
     nickname: null,
     identifiers: [{ kind: 'NAME', value: over.name.toUpperCase() }],
     transactionCount: 1,

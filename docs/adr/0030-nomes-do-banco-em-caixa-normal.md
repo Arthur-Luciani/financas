@@ -1,5 +1,6 @@
 ---
-status: aceito
+status: substituido-em-parte
+substituido-por: [46]
 ---
 
 # ADR-0030: Nomes que o banco manda em maiúsculas
@@ -8,6 +9,8 @@ status: aceito
 Aceito (2026-10-20). Não substitui nenhum ADR; complementa o [ADR-0008](0008-favorecidos-e-nomes.md)
 (item 3, a origem do nome) e o [ADR-0012](0012-motor-de-regras.md) (item 9, a resolução gravada).
 Origem: #145.
+
+**Depois do ADR-0046:** o item 2 (o "Padronizar nomes" propõe também o nome do CNPJ) foi substituído; ele propõe só o nome do banco escrito direito, e o nome do CNPJ vale sem ser gravado.
 
 ## Contexto
 O banco manda os nomes em maiúsculas ("MERCADO BOM PRECO") e as telas os mostravam assim. A primeira

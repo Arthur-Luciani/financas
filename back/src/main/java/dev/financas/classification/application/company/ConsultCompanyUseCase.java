@@ -4,6 +4,7 @@ import java.time.Clock;
 
 import org.springframework.stereotype.Service;
 
+import dev.financas.classification.application.Reclassifier;
 import dev.financas.classification.application.payee.PayeeRepository;
 import dev.financas.classification.domain.company.CompanyEntry;
 import dev.financas.classification.domain.payee.PayeeIdentifier;
@@ -24,8 +25,11 @@ public class ConsultCompanyUseCase {
 
 	private final Clock clock;
 
+	private final Reclassifier reclassifier;
+
 	public ConsultCompanyUseCase(PayeeRepository payees, CompanyEntryRepository entries, CompanyRegistry registry,
-			Clock clock) {
+			Clock clock, Reclassifier reclassifier) {
+		this.reclassifier = reclassifier;
 		this.payees = payees;
 		this.entries = entries;
 		this.registry = registry;
@@ -42,7 +46,11 @@ public class ConsultCompanyUseCase {
 			return;
 		}
 		switch (registry.lookup(cnpj)) {
-			case CompanyRegistry.Lookup.Found found -> entries.save(CompanyEntry.found(found.company(), clock.instant()));
+			case CompanyRegistry.Lookup.Found found -> {
+				entries.save(CompanyEntry.found(found.company(), clock.instant()));
+				// o nome da empresa passou a valer: as resoluções gravadas o acompanham (ADR-0046, item 3)
+				reclassifier.refreshResolutionsOfCnpj(cnpj);
+			}
 			case CompanyRegistry.Lookup.NotFound ignored -> entries.save(CompanyEntry.notFound(cnpj, clock.instant()));
 			case CompanyRegistry.Lookup.Unavailable unavailable -> throw new CompanyRegistryUnavailable(unavailable.reason());
 		}

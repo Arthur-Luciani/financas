@@ -74,10 +74,9 @@ public class ReviewUseCase {
 	 * @param payee         o favorecido: o cadastrado ou, sem cadastro, o nome informado como o Cofre o
 	 *                      mostra; nulo sem contraparte
 	 * @param guesses       o palpite e as alternativas, com o motivo; vazio sem base
-	 * @param registryName  o nome do CNPJ do favorecido no cadastro de empresas (ADR-0041); nulo sem resposta guardada
 	 */
 	public record Item(Transaction transaction, Resolution resolution, boolean statusPending,
-			String payee, List<CategoryGuesses.Guess> guesses, @Nullable String registryName) {
+			String payee, List<CategoryGuesses.Guess> guesses) {
 	}
 
 	/**
@@ -157,17 +156,12 @@ public class ReviewUseCase {
 		Classifier classifier = reclassifier.classifier();
 		CategoryGuesses guesses = CategoryGuesses.of(classifier, pending.isEmpty() ? List.of() : all,
 				pending.isEmpty() ? Map.of() : companyNames.activityClasses());
-		CompanyNames.Names names = companyNames.load();
 		return pending.stream().map(tx -> {
 			Resolution resolution = resolutions.get(tx.id());
 			String payee = payeeName(tx, resolution, remembersByDefault(tx));
 			return new Item(tx, resolution, tx.facts().stream().anyMatch(fact -> fact.status() == EntryStatus.PENDING),
-					payee, guesses.forTransaction(tx), registryNameOf(resolution, classifier, names));
+					payee, guesses.forTransaction(tx));
 		}).toList();
-	}
-
-	private static String registryNameOf(Resolution resolution, Classifier classifier, CompanyNames.Names names) {
-		return classifier.payees().byId(resolution.payeeId()).flatMap(names::of).orElse(null);
 	}
 
 	/**

@@ -52,9 +52,6 @@
             (keydown.enter)="titleInput.blur()"
             (keydown.escape)="titleDraft.set(null); titleInput.blur()"
           />
-          @if (registryOf(item); as registry) {
-          <div class="hint registry-name">No CNPJ: {{ registry }}</div>
-          }
           <div class="payee-tags">
             @if (item.payeeName) {
             <span class="payee-line">Favorecido <strong>{{ payeeOf(item) }}</strong></span>

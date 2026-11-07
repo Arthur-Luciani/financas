@@ -109,6 +109,26 @@ no Status (itens 2 e 3); o índice `docs/adr/README.md` acompanha.
 
 ### Handoff
 
+**Feito.** `PayeeNames` e `PayeeNameSource` no domínio (apelido > nome do CNPJ > nome informado > descrição); o
+`Classifier` recebe o mapa CNPJ → nome (`Classifier.of(…, companies)`; o `of` de três argumentos continua, com mapa
+vazio) e a `Resolution` ganha `payeeNameSource` (coluna `payee_name_source`, V19). `Reclassifier.classifier()` carrega
+os nomes pelo `CompanyNames.byCnpj()`. O `ConsultCompanyUseCase` refaz as resoluções gravadas ao guardar uma resposta
+`Found`. `PayeeView` e `PayeeEntry` (API) têm `name` do `PayeeNames` e `nameSource`; o `registryName` do `PayeeEntry`
+fica até a etapa 5. Saíram o `registryName` do item da revisão e do `ReviewItem`, o `fromRegistry` do Padronizar e a
+linha "No CNPJ" do front. `SuggestionsUseCase.shownName` e os exemplos do `CategoryGuesses` usam o `PayeeNames`
+(`Classifier.payeeNameOf`). ADR-0046 aceito; ADR-0030 e ADR-0041 substituídos em parte. Contrato e `schema.d.ts`
+regenerados.
+
+**Decisões.** O nome da transação vindo do nome do CNPJ tem `NameSource.NICKNAME` (o Javadoc diz "o nome do
+favorecido: o apelido ou o nome do CNPJ"), sem valor novo no enum. Na resposta que chega, só as resoluções das
+transações com aquele CNPJ (do favorecido ou da contraparte) são refeitas (`Reclassifier.refreshResolutionsOfCnpj`). O
+`label` da regra na tela e a sugestão de juntar usam `Classifier.shownName`; o texto do histórico (`Labels.rule` sem
+`forScreen`, `describe`) segue com `Payee.label()`.
+
+**Pegadinhas.** `EditPayeesUseCase.standardized` dá apelido automático ao favorecido criado de um nome todo em
+maiúsculas, e o apelido vence o CNPJ: na prática esse favorecido só mostra o nome da empresa depois de limpar o apelido
+(os testes limpam). → #464
+
 ## 2. O CNPJ de quem chega sem cadastro
 
 **Revisar:** não — segue o padrão de evento do ADR-0045.

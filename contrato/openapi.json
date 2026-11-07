@@ -2520,6 +2520,10 @@
           "name" : {
             "type" : "string"
           },
+          "nameSource" : {
+            "type" : "string",
+            "enum" : [ "NICKNAME", "COMPANY", "REPORTED" ]
+          },
           "nickname" : {
             "oneOf" : [ {
               "type" : "string"
@@ -2550,7 +2554,7 @@
             } ]
           }
         },
-        "required" : [ "createdAt", "id", "identifiers", "name", "nickname", "updatedAt" ]
+        "required" : [ "createdAt", "id", "identifiers", "name", "nameSource", "nickname", "updatedAt" ]
       },
       "dev.financas.classification.web.order.OrderSettingsController.OrderSettingsInput" : {
         "type" : "object",
@@ -4776,16 +4780,9 @@
             "items" : {
               "$ref" : "#/components/schemas/dev.financas.classification.web.correction.CorrectionController.Guess"
             }
-          },
-          "registryName" : {
-            "oneOf" : [ {
-              "type" : "string"
-            }, {
-              "type" : "null"
-            } ]
           }
         },
-        "required" : [ "guesses", "name", "payeeName", "registryName", "statusPending", "transaction" ]
+        "required" : [ "guesses", "name", "payeeName", "statusPending", "transaction" ]
       },
       "dev.financas.classification.web.correction.CorrectionController.ReviewMonth" : {
         "type" : "object",
@@ -5036,6 +5033,10 @@
           "name" : {
             "type" : "string"
           },
+          "nameSource" : {
+            "type" : "string",
+            "enum" : [ "NICKNAME", "COMPANY", "REPORTED" ]
+          },
           "nickname" : {
             "oneOf" : [ {
               "type" : "string"
@@ -5115,7 +5116,7 @@
             } ]
           }
         },
-        "required" : [ "createdAt", "factAccountIds", "id", "identifiers", "lastDate", "mergeSuggestions", "name", "nickname", "registryName", "ruleHint", "ruleIds", "total", "transactionCount", "updatedAt" ]
+        "required" : [ "createdAt", "factAccountIds", "id", "identifiers", "lastDate", "mergeSuggestions", "name", "nameSource", "nickname", "registryName", "ruleHint", "ruleIds", "total", "transactionCount", "updatedAt" ]
       },
       "dev.financas.classification.application.payee.StandardizePayeeNamesUseCase.Proposal" : {
         "type" : "object",
@@ -5129,12 +5130,9 @@
           },
           "to" : {
             "type" : "string"
-          },
-          "fromRegistry" : {
-            "type" : "boolean"
           }
         },
-        "required" : [ "from", "fromRegistry", "payeeId", "to" ]
+        "required" : [ "from", "payeeId", "to" ]
       },
       "dev.financas.insights.domain.overview.Divergence" : {
         "type" : "object",

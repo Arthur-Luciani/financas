@@ -149,6 +149,26 @@ class CompanyEventFlowTest extends FlowTest {
 	}
 
 	@Test
+	void theAnswerThatArrivesRedoesTheStoredResolutionOfTheTransactions() throws InterruptedException {
+		String cnpj = "55444333000177";
+		JsonNode transaction = pix("Loja Resolução", cnpj);
+
+		payeeFor(transaction);
+
+		long id = transaction.get("id").asLong();
+		// a resolução é refeita depois de guardar a resposta: espera a coluna mudar
+		await(() -> "COMPANY".equals(jdbc.sql("SELECT payee_name_source FROM transaction_resolution WHERE transaction_id = :id")
+			.param("id", id)
+			.query(String.class)
+			.optional()
+			.orElse(null)));
+		assertThat(jdbc.sql("SELECT payee_name FROM transaction_resolution WHERE transaction_id = :id")
+			.param("id", id)
+			.query(String.class)
+			.single()).startsWith("Fantasia");
+	}
+
+	@Test
 	void addingACnpjToAnExistingPayeeConsultsItWithASingleEvent() throws InterruptedException {
 		String cnpj = "77888999000155";
 		long id = payeeFor(pix("Empresa Sem Documento", null)).get("payee").get("id").asLong();

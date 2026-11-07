@@ -27,6 +27,8 @@ import dev.financas.classification.domain.payee.CounterpartyNames;
 import dev.financas.classification.domain.payee.DisplayNames;
 import dev.financas.classification.domain.payee.Payee;
 import dev.financas.classification.domain.payee.PayeeIdentifier;
+import dev.financas.classification.domain.payee.PayeeNameSource;
+import dev.financas.classification.domain.payee.PayeeNames;
 import dev.financas.classification.domain.rule.PayeeRules;
 import dev.financas.classification.domain.rule.Rule;
 import dev.financas.classification.domain.rule.Direction;
@@ -70,6 +72,7 @@ public class ListPayeesUseCase {
 	 * @param name             o apelido, o nome ou o primeiro identificador
 	 * @param total            soma dos fatos, no sinal do livro (negativo = saiu mais do que entrou)
 	 * @param lastDate         a última transação; nula se nenhuma
+	 * @param nameSource       de onde vem o {@code name} (apelido, nome do CNPJ ou o que o banco informou, ADR-0046)
 	 * @param mergeSuggestions outros com um nome que parece este cortado ou do mesmo CNPJ base
 	 * @param ruleIds          as regras que têm este favorecido como condição, em ordem
 	 * @param factAccountIds   as contas onde estão as transações dele, que não servem de destino
@@ -78,7 +81,7 @@ public class ListPayeesUseCase {
 	 * @param ruleHint         por que ele pede uma regra (ADR-0039); nulo se não pede ou se não há base para a regra
 	 * @param registryName     o nome do CNPJ dele no cadastro de empresas (ADR-0041); nulo sem resposta guardada
 	 */
-	public record Entry(Long id, String name, String nickname, List<PayeeIdentifier> identifiers, int transactionCount, BigDecimal total, LocalDate lastDate,
+	public record Entry(Long id, String name, PayeeNameSource nameSource, String nickname, List<PayeeIdentifier> identifiers, int transactionCount, BigDecimal total, LocalDate lastDate,
 			List<MergeSuggestion> mergeSuggestions, List<Long> ruleIds, List<Long> factAccountIds, Instant createdAt,
 			Instant updatedAt, RuleHint ruleHint, @Nullable String registryName) {
 	}
@@ -193,7 +196,7 @@ public class ListPayeesUseCase {
 						.anyMatch(b -> CounterpartyNames.truncationOf(a, b) || CounterpartyNames.truncationOf(b, a)));
 				if (sameCompany || cutName) {
 					suggestions.add(new MergeSuggestion(other.payee() == null ? null : other.payee().id(),
-							other.payee() == null ? other.key() : other.payee().label(),
+							other.payee() == null ? other.key() : classifier.shownName(other.payee()),
 							sameCompany ? MergeSuggestion.Reason.SAME_COMPANY : MergeSuggestion.Reason.TRUNCATED_NAME));
 				}
 			}
@@ -202,7 +205,10 @@ public class ListPayeesUseCase {
 			List<Long> factAccountIds = EditPayeesUseCase.factAccountIds(own);
 			Payee payee = draft.payee();
 			if (payee == null) {
-				entries.add(new Entry(null, DisplayNames.of(reportedName(own, draft.key())), null,
+				PayeeNames.Shown unregistered = PayeeNames.of(null, reportedCounterparty(own), names.byCnpj())
+					.orElseGet(() -> new PayeeNames.Shown(DisplayNames.of(reportedName(own, draft.key())),
+							PayeeNameSource.REPORTED));
+				entries.add(new Entry(null, unregistered.name(), unregistered.source(), null,
 						List.of(PayeeIdentifier.name(draft.key())),
 						own.size(), total, last, suggestions, List.of(), factAccountIds, null, null, ruleHint, null));
 			}
@@ -212,7 +218,9 @@ public class ListPayeesUseCase {
 					.filter(rule -> Objects.equals(rule.when().payeeId(), payee.id()))
 					.map(Rule::id)
 					.toList();
-				entries.add(new Entry(payee.id(), payee.label(), payee.nickname(),
+				PayeeNames.Shown shown = PayeeNames.of(payee, reportedCounterparty(own), names.byCnpj())
+					.orElseGet(() -> new PayeeNames.Shown(payee.label(), PayeeNameSource.REPORTED));
+				entries.add(new Entry(payee.id(), shown.name(), shown.source(), payee.nickname(),
 						List.copyOf(payee.identifiers()), own.size(), total, last,
 						suggestions, ruleIds, factAccountIds, payee.stamp() == null ? null : payee.stamp().createdAt(),
 						EditPayeesUseCase.later(payee, PayeeRules.lastChange(classifier.rules(), payee.id()).orElse(null)), ruleHint,
@@ -221,6 +229,15 @@ public class ListPayeesUseCase {
 		}
 		entries.sort(Comparator.comparingInt(Entry::transactionCount).reversed().thenComparing(Entry::name));
 		return entries;
+	}
+
+	/** A primeira contraparte informada com nome entre as transações; nula se nenhuma. */
+	private static ReportedCounterparty reportedCounterparty(List<Transaction> own) {
+		return own.stream()
+			.map(tx -> tx.facts().getFirst().counterparty())
+			.filter(c -> c != null && c.name() != null && !c.name().isBlank())
+			.findFirst()
+			.orElse(null);
 	}
 
 	/** O nome como a fonte o informou (o primeiro visto); a chave, se nenhum. */

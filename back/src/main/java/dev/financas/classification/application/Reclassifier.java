@@ -11,6 +11,7 @@ import java.util.function.UnaryOperator;
 
 import org.springframework.stereotype.Component;
 
+import dev.financas.classification.application.company.CompanyNames;
 import dev.financas.classification.application.payee.PayeeRepository;
 import dev.financas.classification.application.resolution.ResolutionRepository;
 import dev.financas.classification.application.rule.RuleRepository;
@@ -19,6 +20,7 @@ import dev.financas.classification.domain.classifier.RefundPair;
 import dev.financas.classification.domain.classifier.RefundPairs;
 import dev.financas.classification.domain.classifier.Resolution;
 import dev.financas.classification.domain.payee.Payee;
+import dev.financas.classification.domain.payee.PayeeIdentifier;
 import dev.financas.classification.domain.payee.Payees;
 import dev.financas.ledger.application.account.AccountRepository;
 import dev.financas.ledger.application.transaction.TransactionRepository;
@@ -44,18 +46,21 @@ public class Reclassifier {
 
 	private final ResolutionRepository resolutions;
 
+	private final CompanyNames companyNames;
+
 	public Reclassifier(TransactionRepository transactions, AccountRepository accounts, PayeeRepository payees,
-			RuleRepository rules, ResolutionRepository resolutions) {
+			RuleRepository rules, ResolutionRepository resolutions, CompanyNames companyNames) {
 		this.transactions = transactions;
 		this.accounts = accounts;
 		this.payees = payees;
 		this.rules = rules;
 		this.resolutions = resolutions;
+		this.companyNames = companyNames;
 	}
 
 	/** O retrato do cadastro agora. */
 	public Classifier classifier() {
-		return Classifier.of(payees.payees(), rules.findAll(), accounts.findAll());
+		return Classifier.of(payees.payees(), rules.findAll(), accounts.findAll(), companyNames.byCnpj());
 	}
 
 	/**
@@ -142,6 +147,25 @@ public class Reclassifier {
 		for (long id : ids) {
 			transactions.findById(id).ifPresent(tx -> save(tx, classifier.resolve(tx), resolutions.find(id).orElse(null)));
 		}
+	}
+
+	/**
+	 * Refaz a resolução das transações cujo favorecido tem o CNPJ ou cuja contraparte informa esse documento: a
+	 * resposta da consulta passou a dar nome a elas (ADR-0046, item 3).
+	 */
+	public void refreshResolutionsOfCnpj(String cnpj) {
+		Classifier classifier = classifier();
+		PayeeIdentifier document = PayeeIdentifier.document(cnpj);
+		List<Long> ids = transactions.findAll()
+			.stream()
+			.filter(tx -> !tx.facts().isEmpty())
+			.filter(tx -> classifier.payeeOf(tx).map(p -> p.identifiers().contains(document)).orElse(false)
+					|| document.value().equals(PayeeIdentifier.normalizedDocument(
+							tx.facts().getFirst().counterparty() == null ? null
+									: tx.facts().getFirst().counterparty().document())))
+			.map(Transaction::id)
+			.toList();
+		refreshResolutions(ids);
 	}
 
 	private void save(Transaction tx, Resolution resolution, Resolution stored) {

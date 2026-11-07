@@ -18,10 +18,7 @@
     @if (previewOpen()) {
     <ul class="standardize-list" animate.enter="anim-expand">
       @for (p of proposals(); track p.payeeId) {
-      <li>
-        <span class="from">{{ p.from }}</span> <span aria-hidden="true">→</span> <b>{{ p.to }}</b> @if (p.fromRegistry) {
-        <span class="hint">&nbsp;(do CNPJ)</span> }
-      </li>
+      <li><span class="from">{{ p.from }}</span> <span aria-hidden="true">→</span> <b>{{ p.to }}</b></li>
       }
     </ul>
     <div class="standardize-actions">

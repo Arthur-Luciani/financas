@@ -12,6 +12,7 @@ import org.springframework.stereotype.Repository;
 import dev.financas.classification.application.resolution.ResolutionRepository;
 import dev.financas.classification.domain.classifier.NameSource;
 import dev.financas.classification.domain.classifier.Resolution;
+import dev.financas.classification.domain.payee.PayeeNameSource;
 
 /** A resolução gravada, uma linha por transação; some junto com ela (FK em cascata). */
 @Repository
@@ -43,16 +44,18 @@ public class JdbcResolutionRepository implements ResolutionRepository {
 	@Override
 	public void save(long transactionId, Resolution r) {
 		jdbc.sql("""
-				INSERT INTO transaction_resolution (transaction_id, payee_id, payee_name, name, name_source,
+				INSERT INTO transaction_resolution (transaction_id, payee_id, payee_name, payee_name_source, name, name_source,
 				    name_rule_id, account_rule_id, extraordinary_rule_id)
-				VALUES (:id, :payeeId, :payeeName, :name, :nameSource, :nameRuleId, :accountRuleId, :extraordinaryRuleId)
+				VALUES (:id, :payeeId, :payeeName, :payeeNameSource, :name, :nameSource, :nameRuleId, :accountRuleId, :extraordinaryRuleId)
 				ON CONFLICT (transaction_id) DO UPDATE SET payee_id = excluded.payee_id,
-				    payee_name = excluded.payee_name, name = excluded.name, name_source = excluded.name_source,
+				    payee_name = excluded.payee_name, payee_name_source = excluded.payee_name_source,
+				    name = excluded.name, name_source = excluded.name_source,
 				    name_rule_id = excluded.name_rule_id, account_rule_id = excluded.account_rule_id,
 				    extraordinary_rule_id = excluded.extraordinary_rule_id""")
 			.param("id", transactionId)
 			.param("payeeId", r.payeeId())
 			.param("payeeName", r.payeeName())
+			.param("payeeNameSource", r.payeeNameSource() == null ? null : r.payeeNameSource().name())
 			.param("name", r.name())
 			.param("nameSource", r.nameSource().name())
 			.param("nameRuleId", r.nameRuleId())
@@ -62,9 +65,14 @@ public class JdbcResolutionRepository implements ResolutionRepository {
 	}
 
 	private static Resolution map(ResultSet rs) throws SQLException {
-		return new Resolution(longOrNull(rs, "payee_id"), rs.getString("payee_name"), rs.getString("name"),
+		return new Resolution(longOrNull(rs, "payee_id"), rs.getString("payee_name"),
+				sourceOrNull(rs.getString("payee_name_source")), rs.getString("name"),
 				NameSource.valueOf(rs.getString("name_source")), longOrNull(rs, "name_rule_id"),
 				longOrNull(rs, "account_rule_id"), longOrNull(rs, "extraordinary_rule_id"));
+	}
+
+	private static PayeeNameSource sourceOrNull(String value) {
+		return value == null ? null : PayeeNameSource.valueOf(value);
 	}
 
 	private static Long longOrNull(ResultSet rs, String column) throws SQLException {
