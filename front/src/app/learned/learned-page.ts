@@ -5,12 +5,12 @@ import { Observable, map, of, switchMap } from 'rxjs';
 import { AccountStore } from '../account/account-store';
 import { ClassificationApi, PayeeChange } from '../api/classification-api';
 import { apiMessage } from '../api/errors';
-import { PayeeEntry, PayeeIdentifier, RuleEntry, StandardizeProposal } from '../api/types';
+import { MergeSuggestion, PayeeEntry, PayeeIdentifier, PayeeIdentifierCount, RuleEntry, StandardizeProposal } from '../api/types';
 import { UndoService } from '../history/undo';
 import { OverviewStore } from '../overview/overview-store';
 import { RuleDialogStore } from '../rule/rule-dialog';
 import { RuleSaved } from '../rule/rule-editor';
-import { formatMoneyRaw } from '../shared/format';
+import { formatCnpj, formatMoneyRaw } from '../shared/format';
 import { RuleForm, emptyForm, stampText } from '../rule/rule-form';
 import { RuleList } from '../rule/rule-list';
 import { maskAmounts } from '../shared/format';
@@ -20,6 +20,7 @@ import { ChipOption, Chips } from '../shared/ui/chips';
 import { Column, ColumnHead } from '../shared/ui/column-head';
 import { EmptyState } from '../shared/ui/empty-state';
 import { Money } from '../shared/ui/money';
+import { Popover } from '../shared/ui/popover';
 import { PageHeader } from '../shared/ui/page-header';
 import { Pagination } from '../shared/ui/pagination';
 import { SearchField } from '../shared/ui/search-field';
@@ -27,7 +28,17 @@ import { SidePanel } from '../shared/ui/side-panel';
 import { Skeleton } from '../shared/ui/skeleton';
 import { Tag } from '../shared/ui/tag';
 import { MAX_TITLE_LENGTH } from '../rule/rule-form';
-import { LearnedFilter, PayeeTag, destinationIds, groupRules, matchesFilter, matchesQuery, payeeTags } from './learned';
+import {
+  LearnedFilter,
+  PayeeTag,
+  destinationIds,
+  groupRules,
+  matchesFilter,
+  matchesQuery,
+  ownCnpj,
+  payeeTags,
+  periodText,
+} from './learned';
 
 interface Draft {
   nickname: string;
@@ -63,7 +74,21 @@ const IDENTIFIER_LABELS: Record<PayeeIdentifier['kind'], string> = {
  */
 @Component({
   selector: 'app-learned-page',
-  imports: [RouterLink, ColumnHead, PageHeader, Pagination, SearchField, SidePanel, Chips, EmptyState, Tag, Money, Skeleton, RuleList],
+  imports: [
+    RouterLink,
+    ColumnHead,
+    PageHeader,
+    Pagination,
+    SearchField,
+    SidePanel,
+    Chips,
+    EmptyState,
+    Tag,
+    Money,
+    Skeleton,
+    RuleList,
+    Popover,
+  ],
   host: { '(document:keydown.escape)': 'onEscape($event)' },
   templateUrl: './learned-page.html',
   styleUrl: './learned-page.css',
@@ -109,7 +134,24 @@ export class LearnedPage {
 
   protected readonly generalKey = GENERAL;
   protected readonly maxNickname = MAX_TITLE_LENGTH;
-  protected readonly identifierLabel = (i: PayeeIdentifier) => IDENTIFIER_LABELS[i.kind];
+  protected readonly identifierLabel = (i: PayeeIdentifierCount) => IDENTIFIER_LABELS[i.kind];
+  /** o documento de 14 dígitos com máscara; CPF e o que a fonte mascarou, como vêm */
+  protected readonly identifierText = (i: PayeeIdentifierCount) => (i.kind === 'DOCUMENT' ? formatCnpj(i.value) : i.value);
+  protected readonly cnpj = formatCnpj;
+  protected readonly period = periodText;
+  protected readonly ownCnpjOf = ownCnpj;
+  protected readonly cnpjOrDash = (value: string | null | undefined) => (value ? formatCnpj(value) : '—');
+  /** o identificador com o menu ⋯ aberto, e o que espera a confirmação do "Não é este favorecido" */
+  protected readonly menuFor = signal<string | null>(null);
+  protected readonly separating = signal<string | null>(null);
+  protected readonly idKey = (i: PayeeIdentifierCount): string => i.kind + ':' + i.value;
+  /** de onde vem o nome mostrado: sem linha quando é o apelido */
+  protected readonly nameOrigin = (e: PayeeEntry): string =>
+    e.nameSource === 'COMPANY'
+      ? 'Hoje: o nome fantasia do CNPJ. Escreva para dar outro.'
+      : e.nameSource === 'REPORTED'
+        ? 'Hoje: o nome que o banco manda.'
+        : '';
   /** desde quando o cadastro vale: "Cadastro desde 01/10/26 · mudou em 05/10/26." (ADR-0033, item 3) */
   protected readonly stamp = (e: PayeeEntry): string => {
     const text = stampText(e);
@@ -238,6 +280,8 @@ export class LearnedPage {
     const show = (): void => {
       this.openKey.set(key);
       this.error.set(null);
+      this.menuFor.set(null);
+      this.separating.set(null);
       this.draft.set({ nickname: e.nickname ?? '' });
     };
     // o painel abrindo faz o conteúdo recuar: passa pela transição (#458); trocar de favorecido, não
@@ -276,6 +320,8 @@ export class LearnedPage {
     this.openKey.set(null);
     this.draft.set(null);
     this.error.set(null);
+    this.menuFor.set(null);
+    this.separating.set(null);
   }
 
   /** Guarda a linha de onde o painel abriu (só ao abrir: trocar de favorecido com ele aberto mantém a primeira). */
@@ -347,8 +393,8 @@ export class LearnedPage {
   }
 
   /** Junta nesta linha o outro favorecido (ou o nome sem cadastro). */
-  protected merge(e: PayeeEntry, other: { payeeId: number | null; name: string }): void {
-    const what = other.payeeId === null ? { name: other.name } : { otherId: other.payeeId };
+  protected merge(e: PayeeEntry, other: { payeeId?: number | null; name: string }): void {
+    const what = other.payeeId == null ? { name: other.name } : { otherId: other.payeeId };
     this.run(this.idFor(e).pipe(switchMap((id) => this.api.mergePayee(id, what))), `Juntei ${other.name} em ${e.name}`);
   }
 
@@ -368,9 +414,36 @@ export class LearnedPage {
     });
   }
 
-  protected separate(e: PayeeEntry, identifier: PayeeIdentifier): void {
+  protected toggleMenu(i: PayeeIdentifierCount): void {
+    this.menuFor.set(this.menuFor() === this.idKey(i) ? null : this.idKey(i));
+  }
+
+  /** "Não é este favorecido…" do menu: a confirmação abre no lugar, sem gravar. */
+  protected askSeparate(i: PayeeIdentifierCount): void {
+    this.menuFor.set(null);
+    this.separating.set(this.idKey(i));
+  }
+
+  /** "São diferentes": o par deixa de ser sugerido, e a lista recarrega com o painel aberto. */
+  protected notTheSame(s: MergeSuggestion): void {
+    if (this.busy()) return;
+    this.busy.set(true);
+    this.api.dismissMergeSuggestion(s.signature).subscribe({
+      next: () => {
+        this.busy.set(false);
+        this.load();
+      },
+      error: (err) => {
+        this.busy.set(false);
+        this.error.set(apiMessage(err));
+      },
+    });
+  }
+
+  protected separate(e: PayeeEntry, identifier: PayeeIdentifierCount): void {
     if (e.id === null) return;
-    this.run(this.api.separatePayee(e.id, identifier), `Separei ${identifier.value} de ${e.name}`);
+    this.separating.set(null);
+    this.run(this.api.separatePayee(e.id, { kind: identifier.kind, value: identifier.value }), `Separei ${identifier.value} de ${e.name}`);
   }
 
   /** Grava os apelidos da prévia num lote só; o aviso oferece desfazer. */

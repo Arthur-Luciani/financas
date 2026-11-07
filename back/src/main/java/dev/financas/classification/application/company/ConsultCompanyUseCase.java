@@ -34,6 +34,24 @@ public class ConsultCompanyUseCase {
 	}
 
 	/**
+	 * Completa o ramo da empresa achada cuja resposta foi guardada sem ele (a tarefa {@code cnpj-ramo}, ADR-0046): consulta
+	 * de novo uma vez e só preenche a descrição. Sem resposta guardada ou já com o ramo, não faz nada.
+	 *
+	 * @throws CompanyRegistryUnavailable se a BrasilAPI não respondeu
+	 */
+	public void completeActivity(String cnpj) {
+		if (!entries.lacksActivity(cnpj)) {
+			return;
+		}
+		switch (registry.lookup(cnpj)) {
+			case CompanyRegistry.Lookup.Found found -> entries.save(CompanyEntry.found(found.company(), clock.instant()));
+			case CompanyRegistry.Lookup.NotFound ignored -> {
+			}
+			case CompanyRegistry.Lookup.Unavailable unavailable -> throw new CompanyRegistryUnavailable(unavailable.reason());
+		}
+	}
+
+	/**
 	 * Consulta o CNPJ e guarda a resposta, se ainda for preciso.
 	 *
 	 * @throws CompanyRegistryUnavailable se a BrasilAPI não respondeu

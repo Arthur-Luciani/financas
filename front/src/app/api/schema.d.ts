@@ -420,6 +420,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/payees/merge-suggestions/dismissed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["dismissMerge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/orders/{transactionId}/search": {
         parameters: {
             query?: never;
@@ -1335,6 +1351,9 @@ export interface components {
             count: number;
             batchId: number | null;
         };
+        "dev.financas.classification.web.payee.PayeeController.DismissMergeRequest": {
+            signature: string | null;
+        };
         "dev.financas.classification.web.order.OrderController.OrderResultView": {
             /** @enum {string} */
             status: "FOUND" | "NOTHING" | "AMBIGUOUS";
@@ -1643,11 +1662,30 @@ export interface components {
             committed: number;
             dailySpent: number;
         };
+        "dev.financas.classification.application.payee.ListPayeesUseCase.CompanyCard": {
+            cnpj: string;
+            legalName: string;
+            tradeName: string | null;
+            activity: string | null;
+        };
+        "dev.financas.classification.application.payee.ListPayeesUseCase.IdentifierCount": {
+            /** @enum {string} */
+            kind: "DOCUMENT" | "ACCOUNT" | "NAME";
+            value: string;
+            /** Format: int32 */
+            transactionCount: number;
+        };
         "dev.financas.classification.application.payee.ListPayeesUseCase.MergeSuggestion": {
             payeeId: number | null;
             name: string;
             /** @enum {string} */
             reason: "TRUNCATED_NAME" | "SAME_COMPANY";
+            signature: string;
+            cnpj: string | null;
+            /** Format: int32 */
+            transactionCount: number;
+            firstDate: string | null;
+            lastDate: string | null;
         };
         "dev.financas.classification.application.payee.ListPayeesUseCase.RuleHint": {
             /** @enum {string} */
@@ -1666,10 +1704,11 @@ export interface components {
             /** @enum {string} */
             nameSource: "NICKNAME" | "COMPANY" | "REPORTED";
             nickname: string | null;
-            identifiers: components["schemas"]["dev.financas.classification.domain.payee.PayeeIdentifier"][];
+            identifiers: components["schemas"]["dev.financas.classification.application.payee.ListPayeesUseCase.IdentifierCount"][];
             /** Format: int32 */
             transactionCount: number;
             total: number;
+            firstDate: string | null;
             lastDate: string | null;
             mergeSuggestions: components["schemas"]["dev.financas.classification.application.payee.ListPayeesUseCase.MergeSuggestion"][];
             ruleIds: number[];
@@ -1677,7 +1716,7 @@ export interface components {
             createdAt: string | null;
             updatedAt: string | null;
             ruleHint: components["schemas"]["dev.financas.classification.application.payee.ListPayeesUseCase.RuleHint"] | null;
-            registryName: string | null;
+            company: components["schemas"]["dev.financas.classification.application.payee.ListPayeesUseCase.CompanyCard"] | null;
         };
         "dev.financas.classification.application.payee.StandardizePayeeNamesUseCase.Proposal": {
             /** Format: int64 */
@@ -2684,6 +2723,28 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["dev.financas.classification.web.payee.PayeeController.Standardized"];
                 };
+            };
+        };
+    };
+    dismissMerge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["dev.financas.classification.web.payee.PayeeController.DismissMergeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

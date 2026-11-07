@@ -74,7 +74,7 @@ class EventBackgroundPublications implements BackgroundPublications {
 	private static String subject(Object event) {
 		return switch (event) {
 			case PayeeDocumentAdded added -> "CNPJ " + added.cnpj();
-			case CounterpartyDocumentReported reported -> "CNPJ " + reported.cnpj() + ", transação " + reported.transactionId();
+			case CounterpartyDocumentReported reported -> "CNPJ " + reported.cnpj() + (reported.transactionId() == null ? "" : ", transação " + reported.transactionId());
 			case ExpenseRecorded expense -> "Transação " + expense.transactionId() + ", " + expense.date().format(DAY)
 					+ ", " + money(expense.amount());
 			case OrderFound found -> "Transação " + found.transactionId();

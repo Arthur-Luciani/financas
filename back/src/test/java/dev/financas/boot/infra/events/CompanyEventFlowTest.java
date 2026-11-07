@@ -53,7 +53,7 @@ class CompanyEventFlowTest extends FlowTest {
 			if (down) {
 				return new Lookup.Unavailable("503");
 			}
-			return new Lookup.Found(new Company(cnpj, "FANTASIA " + cnpj, "RAZAO " + cnpj, "5611203"));
+			return new Lookup.Found(new Company(cnpj, "FANTASIA " + cnpj, "RAZAO " + cnpj, "5611203", "Lanchonetes"));
 		}
 	}
 
@@ -320,5 +320,37 @@ class CompanyEventFlowTest extends FlowTest {
 		await(() -> entries.consulted().contains(cnpj));
 		assertThat(registry.asked.subList(asked, registry.asked.size())).containsOnlyOnce(cnpj).doesNotContain(consulted);
 		assertThat(pending.publishCounterpartiesOnce()).isZero();
+	}
+
+	@Test
+	void theActivityTaskConsultsAgainOnceTheAnswersStoredWithoutTheActivity() throws InterruptedException {
+		String cnpj = "30313233000166";
+		entries.save(dev.financas.classification.domain.company.CompanyEntry.found(
+				new Company(cnpj, "Antiga Sem Ramo", "ANTIGA LTDA", "5611203"), Instant.parse("2026-01-01T00:00:00Z")));
+		assertThat(entries.lacksActivity(cnpj)).isTrue();
+		jdbc.sql("DELETE FROM one_time_task WHERE name = 'cnpj-ramo'").update();
+
+		assertThat(pending.publishActivityOnce()).isGreaterThanOrEqualTo(1);
+
+		await(() -> !entries.lacksActivity(cnpj));
+		assertThat(jdbc.sql("SELECT cnae_description FROM company WHERE cnpj = :c").param("c", cnpj).query(String.class).single())
+			.isEqualTo("Lanchonetes");
+		assertThat(registry.asked).containsOnlyOnce(cnpj);
+		assertThat(pending.publishActivityOnce()).isZero();
+	}
+
+	@Test
+	void aNewTransactionWithAStoredCnpjWithoutTheActivityDoesNotConsultAgain() throws InterruptedException {
+		String cnpj = "40414243000177";
+		entries.save(dev.financas.classification.domain.company.CompanyEntry.found(
+				new Company(cnpj, "Sem Ramo", "SEM RAMO LTDA", "5611203"), Instant.parse("2026-01-01T00:00:00Z")));
+
+		pix("Loja Sem Ramo", cnpj);
+		await(() -> reportedEvents(cnpj) == 1);
+		await(() -> jdbc.sql("SELECT COUNT(*) FROM event_publication WHERE completion_date IS NULL").query(Integer.class)
+			.single() == 0);
+
+		assertThat(registry.asked).doesNotContain(cnpj);
+		assertThat(entries.lacksActivity(cnpj)).isTrue();
 	}
 }

@@ -26,6 +26,12 @@ public class ConsultCompanyOnDocumentReported {
 	@TransactionalEventListener
 	@Async("eventos-cnpj")
 	void on(CounterpartyDocumentReported event) {
-		consult.execute(event.cnpj());
+		// sem transação é a tarefa cnpj-ramo: completa o ramo da resposta guardada, em vez de consultar
+		if (event.transactionId() == null) {
+			consult.completeActivity(event.cnpj());
+		}
+		else {
+			consult.execute(event.cnpj());
+		}
 	}
 }

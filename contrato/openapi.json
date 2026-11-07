@@ -973,6 +973,27 @@
         }
       }
     },
+    "/api/payees/merge-suggestions/dismissed" : {
+      "post" : {
+        "tags" : [ "payee-controller" ],
+        "operationId" : "dismissMerge",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/dev.financas.classification.web.payee.PayeeController.DismissMergeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        }
+      }
+    },
     "/api/orders/{transactionId}/search" : {
       "post" : {
         "tags" : [ "order-controller" ],
@@ -3762,6 +3783,19 @@
         },
         "required" : [ "batchId", "count" ]
       },
+      "dev.financas.classification.web.payee.PayeeController.DismissMergeRequest" : {
+        "type" : "object",
+        "properties" : {
+          "signature" : {
+            "oneOf" : [ {
+              "type" : "string"
+            }, {
+              "type" : "null"
+            } ]
+          }
+        },
+        "required" : [ "signature" ]
+      },
       "dev.financas.classification.web.order.OrderController.OrderResultView" : {
         "type" : "object",
         "properties" : {
@@ -4958,6 +4992,49 @@
         },
         "required" : [ "committed", "dailySpent", "dismissed", "items", "months", "period" ]
       },
+      "dev.financas.classification.application.payee.ListPayeesUseCase.CompanyCard" : {
+        "type" : "object",
+        "properties" : {
+          "cnpj" : {
+            "type" : "string"
+          },
+          "legalName" : {
+            "type" : "string"
+          },
+          "tradeName" : {
+            "oneOf" : [ {
+              "type" : "string"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "activity" : {
+            "oneOf" : [ {
+              "type" : "string"
+            }, {
+              "type" : "null"
+            } ]
+          }
+        },
+        "required" : [ "activity", "cnpj", "legalName", "tradeName" ]
+      },
+      "dev.financas.classification.application.payee.ListPayeesUseCase.IdentifierCount" : {
+        "type" : "object",
+        "properties" : {
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "DOCUMENT", "ACCOUNT", "NAME" ]
+          },
+          "value" : {
+            "type" : "string"
+          },
+          "transactionCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "kind", "transactionCount", "value" ]
+      },
       "dev.financas.classification.application.payee.ListPayeesUseCase.MergeSuggestion" : {
         "type" : "object",
         "properties" : {
@@ -4975,9 +5052,39 @@
           "reason" : {
             "type" : "string",
             "enum" : [ "TRUNCATED_NAME", "SAME_COMPANY" ]
+          },
+          "signature" : {
+            "type" : "string"
+          },
+          "cnpj" : {
+            "oneOf" : [ {
+              "type" : "string"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "transactionCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "firstDate" : {
+            "oneOf" : [ {
+              "type" : "string",
+              "format" : "date"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "lastDate" : {
+            "oneOf" : [ {
+              "type" : "string",
+              "format" : "date"
+            }, {
+              "type" : "null"
+            } ]
           }
         },
-        "required" : [ "name", "payeeId", "reason" ]
+        "required" : [ "cnpj", "firstDate", "lastDate", "name", "payeeId", "reason", "signature", "transactionCount" ]
       },
       "dev.financas.classification.application.payee.ListPayeesUseCase.RuleHint" : {
         "type" : "object",
@@ -5060,7 +5167,7 @@
           "identifiers" : {
             "type" : "array",
             "items" : {
-              "$ref" : "#/components/schemas/dev.financas.classification.domain.payee.PayeeIdentifier"
+              "$ref" : "#/components/schemas/dev.financas.classification.application.payee.ListPayeesUseCase.IdentifierCount"
             }
           },
           "transactionCount" : {
@@ -5069,6 +5176,14 @@
           },
           "total" : {
             "type" : "number"
+          },
+          "firstDate" : {
+            "oneOf" : [ {
+              "type" : "string",
+              "format" : "date"
+            }, {
+              "type" : "null"
+            } ]
           },
           "lastDate" : {
             "oneOf" : [ {
@@ -5121,15 +5236,15 @@
               "type" : "null"
             } ]
           },
-          "registryName" : {
+          "company" : {
             "oneOf" : [ {
-              "type" : "string"
+              "$ref" : "#/components/schemas/dev.financas.classification.application.payee.ListPayeesUseCase.CompanyCard"
             }, {
               "type" : "null"
             } ]
           }
         },
-        "required" : [ "createdAt", "factAccountIds", "id", "identifiers", "lastDate", "mergeSuggestions", "name", "nameSource", "nickname", "registryName", "ruleHint", "ruleIds", "total", "transactionCount", "updatedAt" ]
+        "required" : [ "company", "createdAt", "factAccountIds", "firstDate", "id", "identifiers", "lastDate", "mergeSuggestions", "name", "nameSource", "nickname", "ruleHint", "ruleIds", "total", "transactionCount", "updatedAt" ]
       },
       "dev.financas.classification.application.payee.StandardizePayeeNamesUseCase.Proposal" : {
         "type" : "object",

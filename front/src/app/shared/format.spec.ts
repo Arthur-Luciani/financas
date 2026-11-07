@@ -1,4 +1,14 @@
-import { formatAgo, formatBrl, formatDateTime, formatMoney, formatMoneyRaw, formatSignedBrl, maskAmounts, parseMoney } from './format';
+import {
+  formatAgo,
+  formatBrl,
+  formatCnpj,
+  formatDateTime,
+  formatMoney,
+  formatMoneyRaw,
+  formatSignedBrl,
+  maskAmounts,
+  parseMoney,
+} from './format';
 import { valuesHidden } from './privacy';
 
 describe('formato de dinheiro', () => {
@@ -55,5 +65,13 @@ describe('formato de dinheiro', () => {
 
   it('sem esconder, o texto pronto fica igual', () => {
     expect(maskAmounts('R$ 55,00')).toBe('R$ 55,00');
+  });
+});
+
+describe('formatCnpj', () => {
+  it('põe a máscara no CNPJ de 14 dígitos e deixa o resto como veio', () => {
+    expect(formatCnpj('12345678000190')).toBe('12.345.678/0001-90');
+    expect(formatCnpj('12345678901')).toBe('12345678901');
+    expect(formatCnpj('***456789**')).toBe('***456789**');
   });
 });

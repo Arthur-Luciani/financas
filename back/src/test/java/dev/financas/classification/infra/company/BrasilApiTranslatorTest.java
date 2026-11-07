@@ -30,6 +30,7 @@ class BrasilApiTranslatorTest {
 			assertThat(found.company().tradeName()).isEqualTo("CANTINA DO PORTO");
 			assertThat(found.company().legalName()).isEqualTo("CANTINA DO PORTO ALIMENTOS LTDA");
 			assertThat(found.company().cnae()).isEqualTo("5611203");
+			assertThat(found.company().cnaeDescription()).isEqualTo("Lanchonetes, casas de chá, de sucos e similares");
 		});
 	}
 
@@ -47,7 +48,10 @@ class BrasilApiTranslatorTest {
 	@Test
 	void nullCnaeIsKept() throws IOException {
 		assertThat(translator.translate(CNPJ, 200, fixture("sem-cnae.json")))
-			.isInstanceOfSatisfying(Lookup.Found.class, found -> assertThat(found.company().cnae()).isNull());
+			.isInstanceOfSatisfying(Lookup.Found.class, found -> {
+				assertThat(found.company().cnae()).isNull();
+				assertThat(found.company().cnaeDescription()).isNull();
+			});
 	}
 
 	@Test

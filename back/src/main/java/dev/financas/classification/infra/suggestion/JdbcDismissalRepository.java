@@ -35,6 +35,7 @@ public class JdbcDismissalRepository implements DismissalRepository {
 		return switch (kind) {
 			case RULE -> "rule_suggestion_dismissed";
 			case JOIN -> "join_suggestion_dismissed";
+			case MERGE -> "payee_merge_dismissed";
 		};
 	}
 }

@@ -25,9 +25,10 @@ erros no formato `{code, message}`.
 | `POST` | `/api/transactions/{id}/correction` · `/preview` | A correção da sidebar (escopo só esta, favorecido, regra; "aplicar também" em `adopt`) e a prévia, com as já classificadas à parte |
 | `GET` · `POST` | `/api/review` · `/api/review/{id}` | O mês na revisão (pendentes e revisadas) · classificar na revisão |
 | `POST` | `/api/review/{id}/edit` · `/api/review/{id}/edit/preview` | Mudar uma revisada na própria revisão · o que a mudança faz |
-| `GET` `POST` | `/api/payees` | Favorecidos (com movimento e sugestões de juntar) · cadastra |
+| `GET` `POST` | `/api/payees` | Favorecidos (com movimento, a ficha da empresa, as contagens por identificador e as sugestões de juntar) · cadastra |
 | `PUT` | `/api/payees/{id}` | Apelido e a conta do favorecido (a regra dele) |
 | `POST` | `/api/payees/{id}/merge` · `/separate` | Junta · separa um identificador |
+| `POST` | `/api/payees/merge-suggestions/dismissed` | "São diferentes": dispensa a sugestão de juntar pela assinatura |
 | `GET` `POST` | `/api/rules` | Regras em ordem, em prosa, com quantas seguem · cria no topo |
 | `PUT` `DELETE` | `/api/rules/{id}` | Edita no lugar · exclui |
 | `PUT` | `/api/rules/order` | Nova ordem |

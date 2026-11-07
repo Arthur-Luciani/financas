@@ -27,6 +27,8 @@ public class PendingCompaniesRepository {
 
 	static final String COUNTERPARTY_TASK = "cnpj-contrapartes";
 
+	static final String ACTIVITY_TASK = "cnpj-ramo";
+
 	private final JdbcClient jdbc;
 
 	private final DomainEventPublisher events;
@@ -102,6 +104,29 @@ public class PendingCompaniesRepository {
 			.toList();
 		reported.forEach(r -> events.publish(new CounterpartyDocumentReported(r.transactionId(), r.cnpj())));
 		return reported.size();
+	}
+
+	/**
+	 * A tarefa única {@code cnpj-ramo} (ADR-0046, item 5): a ficha da empresa mostra o ramo, que as respostas guardadas
+	 * antes dela não têm. Publica {@link CounterpartyDocumentReported} para cada empresa achada sem a descrição, para a
+	 * consulta rodar de novo uma vez, e grava a tarefa como feita, na mesma transação.
+	 *
+	 * @return quantos eventos publicou; zero se a tarefa já tinha rodado
+	 */
+	@Transactional
+	public int publishActivityOnce() {
+		int claimed = jdbc.sql("INSERT INTO one_time_task (name, done_at) VALUES (:name, :at) ON CONFLICT (name) DO NOTHING")
+			.param("name", ACTIVITY_TASK)
+			.param("at", clock.instant().toString())
+			.update();
+		if (claimed == 0) {
+			return 0;
+		}
+		List<String> cnpjs = jdbc.sql("SELECT cnpj FROM company WHERE found = 1 AND cnae_description IS NULL ORDER BY cnpj")
+			.query(String.class)
+			.list();
+		cnpjs.forEach(cnpj -> events.publish(new CounterpartyDocumentReported(null, cnpj)));
+		return cnpjs.size();
 	}
 
 	private record Reported(long transactionId, String cnpj) {
