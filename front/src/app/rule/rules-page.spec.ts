@@ -214,6 +214,9 @@ describe('tela Regras', () => {
     const request = TestBed.inject(RuleDialogStore).request();
     expect(request).toMatchObject({ transactionId: null, form: null });
     expect(request?.entry?.rule.id).toBe(1);
+    // gravada ou desfeita no diálogo, a lista recarrega
+    request?.reload?.();
+    http.expectOne((r) => r.method === 'GET' && r.url === '/api/rules').flush(ENTRIES);
   });
 
   it('"+ Nova regra" abre o diálogo com a regra vazia', async () => {

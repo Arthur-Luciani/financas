@@ -353,6 +353,13 @@ export class RuleEditor {
     return out;
   }
 
+  /** Ctrl+Enter vindo de quem hospeda o card (o foco solto no diálogo): salva se a regra está pronta. */
+  requestSave(): void {
+    if (this.formError() || this.busy() || this.deleting()) return;
+    if (this.mode() === 'embedded') this.submit.emit();
+    else this.save();
+  }
+
   protected save(): void {
     const p = this.parsed();
     const current = this.entry();

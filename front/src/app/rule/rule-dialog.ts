@@ -1,4 +1,4 @@
-import { Component, DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, Injectable, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { Observable, Subscription, forkJoin, tap } from 'rxjs';
 
 import { AccountStore } from '../account/account-store';
@@ -213,6 +213,7 @@ export class RuleDialog {
   protected readonly accounts = inject(AccountStore);
 
   protected readonly origin = signal<RuleOrigin | null>(null);
+  private readonly editor = viewChild(RuleEditor);
   /** aberto sem transação: o card grava sozinho e o diálogo não tem origem */
   protected readonly standalone = computed(() => this.store.request()?.transactionId === null);
   /** a regra existente aberta sem transação */
@@ -397,9 +398,10 @@ export class RuleDialog {
     if (event.key === 'Escape') {
       event.preventDefault();
       this.cancel();
-    } else if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !this.standalone()) {
+    } else if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
       event.preventDefault();
-      this.save();
+      if (this.standalone()) this.editor()?.requestSave();
+      else this.save();
     }
   }
 }

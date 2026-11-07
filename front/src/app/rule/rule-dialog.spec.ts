@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { ACCOUNTS, MERCADO, counter, fact, transaction } from '../api/testing';
 import { Preview, Resolution, Rule, RuleDraft, RuleEntry, RuleSuggestion } from '../api/types';
+import { UndoService } from '../history/undo';
 import { ToastStore } from '../shared/toast';
 import { RuleDialog, RuleDialogStore, correctionOf, seedOf } from './rule-dialog';
 import { emptyForm } from './rule-form';
@@ -460,6 +461,7 @@ describe('diálogo de regra (tela)', () => {
 
     it('salvar grava pelo /api/rules, fecha, avisa e recarrega a lista de quem abriu, sem mexer no contador da transação', async () => {
       const reload = vi.fn();
+      const offer = vi.spyOn(TestBed.inject(UndoService), 'offer');
       store.openRule({ entry: ENTRY, reload });
       await render();
 
@@ -470,6 +472,26 @@ describe('diálogo de regra (tela)', () => {
       expect(store.request()).toBeNull();
       expect(store.saved()).toBe(0);
       expect(reload).toHaveBeenCalledTimes(1);
+      expect(offer).toHaveBeenCalledWith(expect.any(String), '', 9, expect.any(Function));
+    });
+
+    it('Esc fecha e devolve o foco à linha que abriu; Ctrl+Enter salva', async () => {
+      const origin = document.createElement('button');
+      document.body.appendChild(origin);
+      store.openRule({ entry: ENTRY, origin });
+      await render();
+      press('Escape');
+      await render();
+      expect(store.request()).toBeNull();
+      expect(document.activeElement).toBe(origin);
+      origin.remove();
+
+      store.openRule({ entry: ENTRY });
+      await render();
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true, cancelable: true }));
+      http.expectOne((r) => r.method === 'PUT' && r.url === '/api/rules/4').flush({ rule: ENTRY.rule, batchId: 9 });
+      await render();
+      expect(store.request()).toBeNull();
     });
 
     it('Cancelar do card fecha sem gravar', async () => {

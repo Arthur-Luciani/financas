@@ -352,7 +352,7 @@ de receber `payees`.
 diálogo sem transação.
 
 **Revisão (`/code-review`).** Corrigido aqui: o diálogo sem transação não mexe em `store.saved` (a gaveta e a revisão
-ouvem); Ctrl+Enter no modo sem transação fica com o card; comentário solto removido. Aceito → descartada: o `reload`
+ouvem); Ctrl+Enter no modo sem transação salva pelo card (`requestSave`), também com o foco solto; testes de Esc, foco, Ctrl+Enter, desfazer e recarga; comentário solto removido. Aceito → descartada: o `reload`
 guarda a página que abriu e pode rodar depois dela fechada (só recarrega uma lista; mesmo padrão do desfazer de hoje);
 `payees` buscado a cada abertura (uma chamada barata); rodapé em dois `@if` (a projeção de conteúdo não aceita um
 bloco com dois filhos); ligar/mover com o diálogo aberto (o diálogo é modal); `RuleDialogRequest` como união

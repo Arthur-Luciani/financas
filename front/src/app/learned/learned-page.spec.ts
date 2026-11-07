@@ -471,6 +471,8 @@ describe('O que o Cofre aprendeu', () => {
     const request = TestBed.inject(RuleDialogStore).request();
     expect(request).toMatchObject({ transactionId: null, form: null });
     expect(request?.entry?.rule.id).toBe(2);
+    request?.reload?.();
+    answer();
     const toggles = [...aurora.querySelectorAll<HTMLButtonElement>('app-rule-list .row-actions .link-btn')];
     expect(toggles.some((b) => b.disabled)).toBe(false);
   });
