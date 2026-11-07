@@ -13,6 +13,7 @@ import { formatMoneyRaw } from '../shared/format';
 import { RuleForm, emptyForm, stampText } from '../rule/rule-form';
 import { RuleList } from '../rule/rule-list';
 import { maskAmounts } from '../shared/format';
+import { PanelTransition } from '../shared/panel-transition';
 import { clampPage, pageCount, pageSlice, resetPageOnChange, urlPage, PAGE_SIZE } from '../shared/pagination';
 import { ChipOption, Chips } from '../shared/ui/chips';
 import { Column, ColumnHead } from '../shared/ui/column-head';
@@ -72,6 +73,7 @@ export class LearnedPage {
   private readonly overview = inject(OverviewStore);
   private readonly route = inject(ActivatedRoute);
   protected readonly accounts = inject(AccountStore);
+  private readonly panelTransition = inject(PanelTransition);
 
   protected readonly columns: Column[] = [
     { label: 'Favorecido' },
@@ -191,7 +193,8 @@ export class LearnedPage {
         // cai na página onde o favorecido está
         const index = this.rows().indexOf(e);
         if (index >= 0 && Math.floor(index / PAGE_SIZE) + 1 !== this.page()) this.url.go(Math.floor(index / PAGE_SIZE) + 1);
-        if (this.openKey() !== this.keyOf(e)) this.toggle(e);
+        // a abertura vinda da URL não é de quem clicou: sem a transição, para a rolagem seguinte já achar o layout final
+        if (this.openKey() !== this.keyOf(e)) this.toggle(e, false);
         setTimeout(() => document.getElementById(this.anchorOf(e))?.scrollIntoView?.({ block: 'start' }));
       });
     });
@@ -228,32 +231,43 @@ export class LearnedPage {
     return ids.length === 0 ? '' : ids.length === 1 ? this.accounts.label(ids[0]) : 'Várias contas';
   }
 
-  protected toggle(e: PayeeEntry): void {
+  protected toggle(e: PayeeEntry, animate = true): void {
+    this.panelTransition.settle();
     const key = this.keyOf(e);
     if (this.openKey() === key) {
       this.close();
       return;
     }
+    const wasOpen = this.openKey() !== null;
     this.remember();
-    this.openKey.set(key);
-    this.error.set(null);
-    this.ruleDraft.set(null);
-    this.draft.set({ nickname: e.nickname ?? '' });
+    const show = (): void => {
+      this.openKey.set(key);
+      this.error.set(null);
+      this.ruleDraft.set(null);
+      this.draft.set({ nickname: e.nickname ?? '' });
+    };
+    // o painel abrindo faz o conteúdo recuar: passa pela transição (#458); trocar de favorecido, não
+    this.panelTransition.change(wasOpen, true, show, animate);
   }
 
   protected toggleGeneral(): void {
+    this.panelTransition.settle();
     if (this.openKey() === GENERAL) {
       this.close();
       return;
     }
+    const wasOpen = this.openKey() !== null;
     this.remember();
-    this.reset();
-    this.openKey.set(GENERAL);
+    this.panelTransition.change(wasOpen, true, () => {
+      this.reset();
+      this.openKey.set(GENERAL);
+    });
   }
 
   /** Fecha o painel e devolve o foco à linha de onde ele foi aberto. */
   protected close(): void {
-    this.reset();
+    this.panelTransition.settle();
+    this.panelTransition.change(this.openKey() !== null, false, () => this.reset());
     const origin = this.origin;
     this.origin = null;
     if (origin?.isConnected) origin.focus();

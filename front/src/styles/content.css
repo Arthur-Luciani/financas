@@ -203,6 +203,30 @@ button.list-row:hover,
   }
 }
 
+/*
+ * Com a View Transition do painel (`shared/panel-transition.ts`, #458) o conteúdo já nasce no layout final e
+ * quem anima é o navegador; a transição de padding sairia do caminho (a quebra dos filtros pularia no meio).
+ */
+html[data-painel-vt] .content {
+  transition: none;
+}
+
+/*
+ * A previsão do layout final (`shared/panel-transition.ts`): antes de pedir a transição o código mede os elementos
+ * com o recuo já no valor de depois, para dar nome só ao que muda de lugar ou de tamanho. Os valores repetem os da
+ * regra de cima (`56px` é a margem do `.content`, `app.css`); o `!important` vence a regra do painel, que tem mais
+ * especificidade, durante a medição.
+ */
+@media (min-width: 1100px) {
+  html[data-painel-prever='abre'] .content {
+    padding-right: calc(56px + var(--panel-width)) !important;
+  }
+
+  html[data-painel-prever='fecha'] .content {
+    padding-right: 56px !important;
+  }
+}
+
 /* na demonstração, o painel lateral começa abaixo da faixa, que fica sempre à vista (ADR-0024) */
 body:has(.demo-banner) app-side-panel {
   top: var(--demo-banner-height);

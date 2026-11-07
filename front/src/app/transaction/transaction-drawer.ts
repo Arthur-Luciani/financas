@@ -14,6 +14,7 @@ import { UndoService } from '../history/undo';
 import { channelLabel, facts, statusPending } from '../ledger/transactions';
 import { OverviewStore } from '../overview/overview-store';
 import { formatBrl, formatDateTime, formatDayMonth, maskAmounts } from '../shared/format';
+import { PanelTransition } from '../shared/panel-transition';
 import { valuesHidden } from '../shared/privacy';
 import { Money } from '../shared/ui/money';
 import { SidePanel } from '../shared/ui/side-panel';
@@ -47,11 +48,13 @@ export class TransactionDrawerStore {
   focusPanel = true;
   /** de onde o painel foi aberto, para devolver o foco ao fechar */
   private origin: HTMLElement | null = null;
+  private readonly panelTransition = inject(PanelTransition);
 
   /** a troca pendente ou em curso veio de ↑/↓? */
   private revealNext = false;
 
   open(transactionId: number, ids: readonly number[] = [], byKey = false, focusPanel = true): void {
+    this.panelTransition.settle();
     this.revealNext = byKey;
     this.focusPanel = focusPanel;
     const current = this.transactionId();
@@ -63,6 +66,7 @@ export class TransactionDrawerStore {
   }
 
   private go(transactionId: number, ids: readonly number[]): void {
+    this.panelTransition.settle();
     if (this.transactionId() === null && typeof document !== 'undefined') {
       this.origin = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     }
@@ -71,8 +75,12 @@ export class TransactionDrawerStore {
       const from = this.ids().indexOf(this.transactionId() ?? -1);
       this.revealDirection = ids.indexOf(transactionId) < from ? -1 : 1;
     }
-    this.ids.set(ids);
-    this.transactionId.set(transactionId);
+    const show = (): void => {
+      this.ids.set(ids);
+      this.transactionId.set(transactionId);
+    };
+    // o painel abrindo faz o conteúdo recuar: a mudança passa pela transição (#458); a troca entre transações, não
+    this.panelTransition.change(this.transactionId() !== null, true, show);
     if (this.revealNext) {
       this.revealNext = false;
       this.reveal.update((n) => n + 1);
@@ -88,9 +96,13 @@ export class TransactionDrawerStore {
   }
 
   close(): void {
-    this.transactionId.set(null);
-    this.ids.set([]);
-    this.switchTo.set(null);
+    this.panelTransition.settle();
+    const hide = (): void => {
+      this.transactionId.set(null);
+      this.ids.set([]);
+      this.switchTo.set(null);
+    };
+    this.panelTransition.change(this.transactionId() !== null, false, hide);
     const origin = this.origin;
     this.origin = null;
     if (origin?.isConnected) {

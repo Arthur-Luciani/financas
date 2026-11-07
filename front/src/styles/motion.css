@@ -151,6 +151,141 @@
   animation-timing-function: var(--ease);
 }
 
+/*
+ * O conteúdo recuando com o painel lateral (View Transitions, #458, `shared/panel-transition.ts`): o conteúdo já
+ * está no layout final e cada bloco e cada filho de linha vai da posição antiga para a nova, no ritmo do painel
+ * (entra em --dur-slow, sai em --dur). Os nomes só existem durante a transição. A página inteira não cruza: o
+ * que não tem nome já está no lugar final.
+ */
+html:is([data-painel-vt='abre'], [data-painel-vt='fecha'])::view-transition-old(root),
+html:is([data-painel-vt='abre'], [data-painel-vt='fecha'])::view-transition-new(root) {
+  animation: none;
+}
+
+html:is([data-painel-vt='abre'], [data-painel-vt='fecha'])::view-transition-old(root) {
+  display: none;
+}
+
+/*
+ * O painel tem nome próprio (`vt-painel`, posto por `shared/panel-transition.ts`): elementos com nome são
+ * pintados acima do resto da página, e sem isso os cartões passariam por cima dele. Ele não anima pela
+ * transição (a entrada e a saída são do próprio painel, `anim-slide-in` e `anim-slide-out`): o grupo só
+ * acompanha o elemento e fica na frente.
+ */
+html:is([data-painel-vt='abre'], [data-painel-vt='fecha'])::view-transition-group(vt-painel) {
+  animation: none !important;
+  z-index: 10;
+}
+
+html:is([data-painel-vt='abre'], [data-painel-vt='fecha'])::view-transition-old(vt-painel) {
+  display: none;
+}
+
+html:is([data-painel-vt='abre'], [data-painel-vt='fecha'])::view-transition-new(vt-painel) {
+  animation: none !important;
+}
+
+html:is([data-painel-vt='abre'], [data-painel-vt='fecha'])::view-transition-group(*),
+html:is([data-painel-vt='abre'], [data-painel-vt='fecha'])::view-transition-old(*),
+html:is([data-painel-vt='abre'], [data-painel-vt='fecha'])::view-transition-new(*) {
+  animation-timing-function: var(--ease);
+}
+
+html[data-painel-vt='abre']::view-transition-group(*),
+html[data-painel-vt='abre']::view-transition-old(*),
+html[data-painel-vt='abre']::view-transition-new(*) {
+  animation-duration: var(--dur-slow);
+}
+
+html[data-painel-vt='fecha']::view-transition-group(*),
+html[data-painel-vt='fecha']::view-transition-old(*),
+html[data-painel-vt='fecha']::view-transition-new(*) {
+  animation-duration: var(--dur);
+}
+
+/*
+ * O conteúdo do elemento não é esticado (nada de escala no texto): a caixa do grupo corta na borda (overflow: clip) e o
+ * que encolhe ou cresce mostra mais ou menos do desenho. O desenho antigo fica opaco por baixo até o novo estar
+ * inteiro por cima: cruzar assim não deixa os dois semitransparentes juntos, o que faria a página piscar. Ao
+ * abrir o novo entra numa janela curta no meio do movimento; ao fechar, logo no começo, porque ele já é o mais largo. A
+ * janela é curta de propósito: enquanto dura, os textos dos dois desenhos aparecem juntos.
+ */
+html:is([data-painel-vt='abre'], [data-painel-vt='fecha'])::view-transition-group(*) {
+  overflow: clip;
+}
+
+html:is([data-painel-vt='abre'], [data-painel-vt='fecha'])::view-transition-old(*),
+html:is([data-painel-vt='abre'], [data-painel-vt='fecha'])::view-transition-new(*) {
+  width: 100%;
+  height: 100%;
+  object-fit: none;
+  object-position: left top;
+  mix-blend-mode: normal;
+}
+
+/*
+ * O antigo sai logo depois que o novo está inteiro, e não no fim: onde o desenho novo é transparente (em volta de um
+ * texto) o antigo apareceria por baixo, e o texto que mudou de lugar (os meses do seletor) ficaria em dobro até o fim.
+ */
+html[data-painel-vt='abre']::view-transition-old(*) {
+  animation-name: vt-sai-depois-do-meio;
+}
+
+html[data-painel-vt='fecha']::view-transition-old(*) {
+  animation-name: vt-sai-logo;
+}
+
+html[data-painel-vt='abre']::view-transition-new(*) {
+  animation-name: vt-entra-no-meio;
+}
+
+html[data-painel-vt='fecha']::view-transition-new(*) {
+  animation-name: vt-entra-logo;
+}
+
+@keyframes vt-entra-no-meio {
+  0%,
+  42% {
+    opacity: 0;
+  }
+  58%,
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes vt-entra-logo {
+  0% {
+    opacity: 0;
+  }
+  12%,
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes vt-sai-depois-do-meio {
+  0%,
+  58% {
+    opacity: 1;
+  }
+  66%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes vt-sai-logo {
+  0%,
+  12% {
+    opacity: 1;
+  }
+  20%,
+  100% {
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,
