@@ -74,3 +74,4 @@ ADR novo: o próximo número, o cabeçalho com o status, e esta tabela atualizad
 | [0043](0043-trabalho-em-segundo-plano-por-evento.md) | Trabalho em segundo plano acordado por evento | Substituído por ADR-0045 |
 | [0044](0044-pedidos-pelo-modelo-local-e-configuracao-pela-tela.md) | Pedidos do email lidos por um modelo local, e a configuração de Pluggy, email e modelo pela tela Sistema | Substituído em parte por ADR-0045 |
 | [0045](0045-eventos-de-dominio.md) | Eventos de domínio com dados, publicados pelo repositório e entregues depois do commit | Aceito |
+| [0046](0046-um-nome-mostrado-por-dado.md) | Um nome mostrado por dado: o favorecido e a transação, cada um uma vez | Proposto |
