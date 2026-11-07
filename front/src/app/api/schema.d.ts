@@ -1729,8 +1729,7 @@ export interface components {
             accountId: number;
             name: string;
             balance: number;
-            /** Format: date */
-            lastMovement: string;
+            lastMovement: string | null;
         };
         "dev.financas.insights.application.receivable.GetReceivablesUseCase.Receivables": {
             total: number;

@@ -5214,8 +5214,12 @@
             "type" : "number"
           },
           "lastMovement" : {
-            "type" : "string",
-            "format" : "date"
+            "oneOf" : [ {
+              "type" : "string",
+              "format" : "date"
+            }, {
+              "type" : "null"
+            } ]
           }
         },
         "required" : [ "accountId", "balance", "lastMovement", "name" ]

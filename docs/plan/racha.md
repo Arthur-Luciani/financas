@@ -222,7 +222,8 @@ filhas não arquivadas com saldo `WITH_PENDING` diferente de zero, maior primeir
 contra a soma da própria lista. "Sem contas a receber, lista vazia" não tem teste de fluxo (a classe divide o banco);
 é o `filter` do caso de uso. A entrada sem contraparte só classifica (testado).
 
-**Pendências.** Nenhuma nova.
+**Pendências.**
+- `/code-review`: `lastMovement` sem `@Nullable` e contando lançamento futuro → resolvida aqui. Regra de entrada nova fica morta se o favorecido já tem outra de entrada → #486 (já aberta). Efeitos gravados antes de erro posterior → descartada (tudo é um lote só, na mesma transação). N+1 em `findByAccount` → descartada (volume de um usuário). Outros escopos sem regra → descartada (o contrato manda só `ONLY_THIS`). Desfazer sem checar o favorecido → descartada (o favorecido criado é do cadastro, e o teste confere a regra e a conta).
 
 ## 3. Front: Dividir no painel da transação
 

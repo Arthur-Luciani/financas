@@ -35,7 +35,8 @@ public class GetReceivablesUseCase {
 	}
 
 	/** Um devedor e o que falta pagar. */
-	public record Receivable(long accountId, String name, BigDecimal balance, LocalDate lastMovement) {
+	public record Receivable(long accountId, String name, BigDecimal balance,
+			@org.jspecify.annotations.Nullable LocalDate lastMovement) {
 	}
 
 	/** Os devedores com saldo e a soma dos saldos. */
@@ -62,6 +63,7 @@ public class GetReceivablesUseCase {
 			.flatMap(tx -> tx.entries().stream())
 			.filter(entry -> entry.account().id() == account.id())
 			.map(Entry::postedOn)
+			.filter(date -> !date.isAfter(today))
 			.max(Comparator.naturalOrder())
 			.orElse(null);
 		return new Receivable(account.id(), account.name(), balance, last);
