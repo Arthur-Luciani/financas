@@ -3,7 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 
-import { ACCOUNTS, A_CLASSIFICAR, LAZER, MERCADO, counter, fact, transaction, outcome } from '../api/testing';
+import { ACCOUNTS, A_CLASSIFICAR, LAZER, SALDO_INICIAL, MERCADO, counter, fact, transaction, outcome } from '../api/testing';
 import { OrderResult, Resolution, Rule, RuleEntry, RuleSuggestion, Transaction } from '../api/types';
 import { RuleDialogStore } from '../rule/rule-dialog';
 import { ToastStore } from '../shared/toast';
@@ -674,6 +674,36 @@ describe('sidebar de correção (tela)', () => {
       expect(el.querySelector('app-category-picker')).toBeNull();
       expect(button('Editar divisão')).toBeDefined();
       expect([...el.querySelectorAll('button')].some((b) => b.textContent?.trim() === 'Dividir')).toBe(false);
+    });
+
+    it('não mostra "Dividir" numa juntada nem num saldo de abertura', async () => {
+      const dividir = (): boolean => [...el.querySelectorAll('button')].some((b) => b.textContent?.trim() === 'Dividir');
+      opened = { entries: [fact({ amount: -60 }), fact({ id: 102, amount: 60 })] };
+      TestBed.inject(TransactionDrawerStore).open(4);
+      await render();
+      expect(dividir()).toBe(false);
+      opened = { entries: [fact({ amount: -60 }), counter(SALDO_INICIAL.id, 60)] };
+      TestBed.inject(TransactionDrawerStore).open(5);
+      await render();
+      expect(dividir()).toBe(false);
+    });
+
+    it('gravar a divisão oferece Desfazer com o lote', async () => {
+      opened = { pending: false, entries: [fact({ amount: -90 }), counter(MERCADO.id, 90)] };
+      TestBed.inject(TransactionDrawerStore).open(6);
+      await render();
+      button('Dividir').click();
+      await render();
+      const name = el.querySelector<HTMLInputElement>('app-split-dialog input[aria-label="Quem deve"]')!;
+      name.value = 'Ana';
+      name.dispatchEvent(new Event('input'));
+      await render();
+      [...el.querySelectorAll<HTMLButtonElement>('app-split-dialog button')].find((b) => b.textContent?.trim() === 'Dividir')!.click();
+      http.expectOne('/api/transactions/6/split-bill').flush({ transaction: transaction({ id: 6 }), batchId: 9 });
+      await render();
+      const toast = TestBed.inject(ToastStore).message();
+      expect(toast?.text).toBe('Dividida');
+      expect(toast?.action?.label).toBe('Desfazer');
     });
 
     it('"Dividir" abre o diálogo', async () => {

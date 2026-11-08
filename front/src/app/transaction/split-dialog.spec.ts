@@ -8,6 +8,8 @@ import { SplitDialog } from './split-dialog';
 const MAE = account({ id: 50, name: 'A receber', klass: 'ASSET', type: 'RECEIVABLE', category: false });
 const ANA = account({ id: 51, name: 'Ana e Bruno', klass: 'ASSET', type: 'RECEIVABLE', category: false, parentId: 50 });
 
+const PAYEES = [{ id: 9, name: 'Ana Souza', nickname: null, transactionCount: 4 }];
+
 /** O diálogo Dividir montado, com o HTTP simulado: o que o usuário digita e o racha que sai. */
 describe('diálogo Dividir (tela)', () => {
   let http: HttpTestingController;
@@ -21,7 +23,7 @@ describe('diálogo Dividir (tela)', () => {
       fixture.detectChanges();
       for (const req of http.match(() => true)) {
         if (req.request.url === '/api/accounts') req.flush([...ACCOUNTS, MAE, ANA]);
-        else if (req.request.url === '/api/payees') req.flush([]);
+        else if (req.request.url === '/api/payees') req.flush(PAYEES);
       }
       await fixture.whenStable();
     }
@@ -144,6 +146,18 @@ describe('diálogo Dividir (tela)', () => {
     await render();
     expect(el.textContent).toContain('mesmo nome');
     expect(save().disabled).toBe(true);
+  });
+
+  it('os favorecidos ligados à linha vão em payeeIds', async () => {
+    await mount();
+    type('input[aria-label="Quem deve"]', 'Ana');
+    el.querySelector<HTMLButtonElement>('app-payee-picker .field')!.click();
+    await render();
+    [...el.querySelectorAll<HTMLButtonElement>('app-payee-picker .row')].find((r) => r.textContent!.includes('Ana Souza'))!.click();
+    await render();
+    expect(el.querySelector('.chip')!.textContent).toContain('Ana Souza');
+    save().click();
+    expect(http.expectOne('/api/transactions/1/split-bill').request.body.debtors[0].payeeIds).toEqual([9]);
   });
 
   it('Esc fecha sem gravar', async () => {

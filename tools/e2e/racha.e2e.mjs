@@ -15,7 +15,7 @@ const intervalo = (periodo) => {
 /** Uma saída classificada numa despesa, de um fato só, com o nome único na lista do mês. */
 function saidaDividivel(linhas) {
   const nomes = linhas.map((r) => r.name);
-  return linhas.find((r) => {
+  return linhas.toSorted((a, b) => a.transaction.entries[0].amount - b.transaction.entries[0].amount).find((r) => {
     const t = r.transaction;
     const fatos = t.entries.filter((e) => e.role === 'FACT');
     const contras = t.entries.filter((e) => e.role === 'COUNTER');
@@ -38,6 +38,7 @@ jornada('dividir uma saída: as partes aparecem no painel e o devedor entra em "
   const id = achada.transaction.id;
   const total = Math.abs(achada.transaction.entries.find((e) => e.role === 'FACT').amount);
   const antes = await api('/receivables');
+  const gastoAntes = (await api(`/month/${periodo}`)).spent.total;
 
   await abrir(page, `/transacoes/${periodo}`);
   await page.locator('.list-row', { hasText: achada.name }).first().click();
@@ -48,6 +49,8 @@ jornada('dividir uma saída: as partes aparecem no painel e o devedor entra em "
   const dialogo = page.getByRole('dialog', { name: 'Dividir esta conta' });
   await dialogo.waitFor();
   await dialogo.getByLabel('Quem deve').fill('Racha E2E');
+  // por partes: o devedor leva 2 das 3 partes (a sua é 1)
+  await dialogo.getByLabel('Partes', { exact: true }).fill('2');
   await dialogo.getByRole('button', { name: 'Dividir', exact: true }).click();
   await dialogo.waitFor({ state: 'detached' });
 
@@ -56,7 +59,9 @@ jornada('dividir uma saída: as partes aparecem no painel e o devedor entra em "
   assert.equal(contras.length, 2, 'a sua parte e a conta do devedor');
   const receber = contras.find((e) => e.accountType === 'RECEIVABLE');
   assert.ok(receber, 'uma parte vai para a conta a receber');
-  assert.ok(Math.abs(receber.amount - total / 2) <= 0.01, 'o devedor fica com a metade');
+  assert.ok(Math.abs(receber.amount - (total * 2) / 3) <= 0.01, 'o devedor fica com 2 das 3 partes');
+  const gastoDepois = (await api(`/month/${periodo}`)).spent.total;
+  assert.ok(Math.abs(gastoAntes - gastoDepois - receber.amount) <= 0.01, 'o Mês perdeu o valor do devedor');
 
   const lista = await api('/receivables');
   const devedor = lista.debtors.find((d) => d.name === 'Racha E2E');
@@ -72,11 +77,12 @@ jornada('dividir uma saída: as partes aparecem no painel e o devedor entra em "
   assert.ok(await page.locator('.list-row', { hasText: achada.name }).first().getByText('Dividida').isVisible());
 
   // o Pix de um amigo abate o saldo: uma entrada da demonstração, à mão para a conta do devedor
-  const entrada = (await api(`/transactions/search?from=${from}&to=${to}`)).transactions.find((r) => {
+  const entrada = (await api(`/transactions/search?from=${Number(periodo.slice(0, 4)) - 1}-${periodo.slice(5)}-01&to=${to}`)).transactions.find((r) => {
     const fatos = r.transaction.entries.filter((e) => e.role === 'FACT');
     return fatos.length === 1 && fatos[0].amount > 0 && fatos[0].amount < devedor.balance;
   });
-  if (entrada) {
+  assert.ok(entrada, 'a demonstração tem uma entrada menor que o saldo do devedor para abater');
+  {
     const valor = entrada.transaction.entries.find((e) => e.role === 'FACT').amount;
     await api(`/transactions/${entrada.transaction.id}/correction`, {
       metodo: 'POST',
