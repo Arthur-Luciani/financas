@@ -1,6 +1,10 @@
 :host {
   display: contents;
 }
+/* o diálogo mede o próprio espaço, não a janela (ADR-0047, item 7) */
+.split {
+  container: split / inline-size;
+}
 .total {
   display: flex;
   justify-content: space-between;
@@ -158,7 +162,7 @@ input {
   overflow: hidden;
   clip: rect(0 0 0 0);
 }
-@media (max-width: 760px) {
+@container split (max-width: 520px) {
   .row {
     flex-wrap: wrap;
   }

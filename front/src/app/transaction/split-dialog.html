@@ -1,101 +1,110 @@
 <app-dialog titleId="split-dialog-title" heading="Dividir esta conta" [width]="640" [phone]="phone()" (closed)="closed.emit()">
-  <div class="total">
-    <span>Total da saída</span>
-    <app-money [value]="total()" currency />
-  </div>
+  <div class="split">
+    <div class="total">
+      <span>Total da saída</span>
+      <app-money [value]="total()" currency />
+    </div>
 
-  <div class="row mine">
-    <span class="who">Sua parte</span>
-    <label class="parts">
-      <span class="sr-only">Partes suas</span>
-      <input
-        type="number"
-        min="0"
-        inputmode="numeric"
-        aria-label="Suas partes"
-        [value]="mineParts()"
-        (input)="mineParts.set($any($event.target).value)"
-      />
-      <span class="unit">partes</span>
-    </label>
-    <app-category-picker class="grow" [value]="category()" direction="OUT" compact [touch]="phone()" (valueChange)="category.set($event)" />
-    <app-money class="amount" [value]="result().mine" currency />
-  </div>
-
-  @for (line of lines(); track line.id; let i = $index) {
-  <div class="debtor">
-    <div class="row">
-      <div class="name grow">
-        <input
-          class="text"
-          type="text"
-          aria-label="Quem deve"
-          placeholder="Quem deve: ex.: Ana e Bruno"
-          maxlength="80"
-          autocomplete="off"
-          [value]="line.name"
-          (input)="patch(line, { name: $any($event.target).value, suggesting: true })"
-          (focus)="patch(line, { suggesting: true })"
-          (keydown)="onNameKey($event, line)"
-        />
-        @if (line.suggesting && suggestions(line).length > 0) {
-        <ul class="names" role="listbox" aria-label="Devedores conhecidos">
-          @for (n of suggestions(line); track n) {
-          <li>
-            <button type="button" role="option" aria-selected="false" (mousedown)="$event.preventDefault()" (click)="pickName(line, n)">
-              {{ n }}
-            </button>
-          </li>
-          }
-        </ul>
-        }
-      </div>
+    <div class="row mine">
+      <span class="who">Sua parte</span>
       <label class="parts">
-        <span class="sr-only">Partes de {{ line.name || 'este devedor' }}</span>
+        <span class="sr-only">Partes suas</span>
         <input
           type="number"
           min="0"
           inputmode="numeric"
-          aria-label="Partes"
-          [value]="line.parts"
-          [disabled]="line.fixed !== null"
-          (input)="patch(line, { parts: $any($event.target).value })"
+          aria-label="Suas partes"
+          [value]="mineParts()"
+          (input)="mineParts.set($any($event.target).value)"
         />
         <span class="unit">partes</span>
       </label>
-      <label class="value">
-        <span class="sr-only">Valor</span>
-        <input
-          type="text"
-          inputmode="decimal"
-          aria-label="Valor a receber"
-          [value]="valueOf(i).toFixed(2).replace('.', ',')"
-          (change)="editValue(line, i, $any($event.target))"
-        />
-      </label>
-      <button class="remove" type="button" aria-label="Remover esta linha" (click)="remove(line)">×</button>
+      <app-category-picker
+        class="grow"
+        [value]="category()"
+        direction="OUT"
+        compact
+        [touch]="phone()"
+        (valueChange)="category.set($event)"
+      />
+      <app-money class="amount" [value]="result().mine" currency />
     </div>
-    <div class="linked">
-      @for (id of line.payeeIds; track id) {
-      <span class="chip">
-        {{ payeeName(id) }}
-        <button type="button" [attr.aria-label]="'Desligar ' + payeeName(id)" (click)="unlinkPayee(line, id)">×</button>
-      </span>
-      }
-      <span class="link-label">Quem paga (favorecido):</span>
-      <app-payee-picker class="payee" [options]="payees()" [value]="null" [touch]="phone()" (valueChange)="linkPayee(line, $event)" />
-    </div>
-  </div>
-  }
-  <button class="link-btn add" type="button" (click)="add()">+ Outro devedor</button>
 
-  @if (gap() < 0) {
-  <div class="gap" role="status">Sobra {{ brl(-gap()) }}</div>
-  } @if (error(); as err) {
-  <div class="error" role="alert">{{ err }}</div>
-  } @else if (problem(); as p) {
-  <div class="hint">{{ p }}</div>
-  }
+    @for (line of lines(); track line.id; let i = $index) {
+    <div class="debtor">
+      <div class="row">
+        <div class="name grow">
+          <input
+            class="text"
+            type="text"
+            aria-label="Quem deve"
+            placeholder="Quem deve: ex.: Ana e Bruno"
+            maxlength="80"
+            autocomplete="off"
+            [value]="line.name"
+            (input)="patch(line, { name: $any($event.target).value, suggesting: true })"
+            (focus)="patch(line, { suggesting: true })"
+            (keydown)="onNameKey($event, line)"
+          />
+          @if (line.suggesting && suggestions(line).length > 0) {
+          <ul class="names" role="listbox" aria-label="Devedores conhecidos">
+            @for (n of suggestions(line); track n) {
+            <li>
+              <button type="button" role="option" aria-selected="false" (mousedown)="$event.preventDefault()" (click)="pickName(line, n)">
+                {{ n }}
+              </button>
+            </li>
+            }
+          </ul>
+          }
+        </div>
+        <label class="parts">
+          <span class="sr-only">Partes de {{ line.name || 'este devedor' }}</span>
+          <input
+            type="number"
+            min="0"
+            inputmode="numeric"
+            aria-label="Partes"
+            [value]="line.parts"
+            [disabled]="line.fixed !== null"
+            (input)="patch(line, { parts: $any($event.target).value })"
+          />
+          <span class="unit">partes</span>
+        </label>
+        <label class="value">
+          <span class="sr-only">Valor</span>
+          <input
+            type="text"
+            inputmode="decimal"
+            aria-label="Valor a receber"
+            [value]="valueOf(i).toFixed(2).replace('.', ',')"
+            (change)="editValue(line, i, $any($event.target))"
+          />
+        </label>
+        <button class="remove" type="button" aria-label="Remover esta linha" (click)="remove(line)">×</button>
+      </div>
+      <div class="linked">
+        @for (id of line.payeeIds; track id) {
+        <span class="chip">
+          {{ payeeName(id) }}
+          <button type="button" [attr.aria-label]="'Desligar ' + payeeName(id)" (click)="unlinkPayee(line, id)">×</button>
+        </span>
+        }
+        <span class="link-label">Quem paga (favorecido):</span>
+        <app-payee-picker class="payee" [options]="payees()" [value]="null" [touch]="phone()" (valueChange)="linkPayee(line, $event)" />
+      </div>
+    </div>
+    }
+    <button class="link-btn add" type="button" (click)="add()">+ Outro devedor</button>
+
+    @if (gap() < 0) {
+    <div class="gap" role="status">Sobra {{ brl(-gap()) }}</div>
+    } @if (error(); as err) {
+    <div class="error" role="alert">{{ err }}</div>
+    } @else if (problem(); as p) {
+    <div class="hint">{{ p }}</div>
+    }
+  </div>
 
   <button dialogFoot class="link-btn muted" type="button" (click)="closed.emit()">Cancelar</button>
   <button dialogFoot class="btn btn-accent" type="button" [disabled]="!canSave()" (click)="save()">Dividir</button>
