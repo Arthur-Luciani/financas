@@ -377,7 +377,7 @@ aviso de que é à parte do patrimônio; cada linha é link para `/transacoes?co
 tipos `Receivables`/`Receivable`. Transações: `?conta=<id>` busca por `categoryId` sem período, esconde o seletor de mês e
 de categoria e mostra o chip "A receber: <nome>" (o mesmo `clearPayee`). Back: `SearchTransactionsUseCase.search` aceita
 `categoryId` sem período (varre tudo, como `payeeId`), com teste de fluxo. Jornada: `racha.e2e.mjs` agora confere o bloco
-contra `GET /api/receivables`, o total, o link e a lista de qualquer mês.
+contra `GET /api/receivables`, o total, o link e a lista de qualquer mês, e passa o axe sobre o Início com o bloco visível.
 
 **Decisões.** A mudança no back é a opção A que o usuário aprovou na issue depois da parada (o link "de qualquer mês" pedia
 a busca sem período). O filtro de conta usa o `categoryId` da busca, que já casa qualquer conta e as filhas dela.

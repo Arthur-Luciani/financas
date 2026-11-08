@@ -2,6 +2,8 @@
 // Pix de um amigo abatendo o saldo da conta a receber. Compara a tela com a API; a demonstração é datada.
 import assert from 'node:assert/strict';
 
+import AxeBuilder from '@axe-core/playwright';
+
 import { abrir, api, brl, jornadas, mesFechado, texto } from './suporte.mjs';
 
 const jornada = jornadas();
@@ -97,6 +99,10 @@ jornada('dividir uma saída: as partes aparecem no painel e o devedor entra em "
   await abrir(page, '/inicio');
   const bloco = page.locator('.receivables');
   await bloco.waitFor();
+  // o bloco visível não tem violação grave de acessibilidade (a animação de entrada muda o contraste medido)
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
+  const graves = (await new AxeBuilder({ page }).analyze()).violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+  assert.deepEqual(graves.map((v) => `${v.id}: ${v.help}`), []);
   const linha = bloco.locator('.debtor', { hasText: 'Racha E2E' });
   const dele = atual.debtors.find((d) => d.name === 'Racha E2E');
   assert.ok(texto(await linha.textContent()).includes(brl(Math.abs(dele.balance))), 'o Início mostra o saldo do devedor');
