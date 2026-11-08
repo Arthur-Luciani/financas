@@ -180,6 +180,26 @@
   </section>
 
   <section>
+    <div class="section-title">Alteração não salva · app-unsaved-choice</div>
+    <p class="hint">
+      O pé do painel com alteração não salva, quando outra abertura espera (<code>SidePanels.waiting</code>) ou a ação seguinte pede o
+      rascunho salvo: o aviso e os três caminhos. O painel diz o que cada um faz; na troca, <code>proceed()</code> segue (depois de salvar
+      ou ao descartar) e <code>stay()</code> fica. <code>size="large"</code> no pé da transação; o padrão, pequeno, no do favorecido.
+    </p>
+    <div class="demo-foot">
+      <app-unsaved-choice
+        message="Há alterações não salvas neste favorecido."
+        (save)="choice.set('Salvar e ir')"
+        (discard)="choice.set('Descartar')"
+        (stay)="choice.set('Continuar editando')"
+      />
+    </div>
+    @if (choice(); as c) {
+    <p class="hint">Escolheu: {{ c }}</p>
+    }
+  </section>
+
+  <section>
     <div class="section-title">Diálogo · app-dialog</div>
     <p class="hint">
       Para uma decisão que pede atenção: véu, título com ×, corpo que rola e os botões (com <code>dialogFoot</code>) no pé. Esc ou clique no

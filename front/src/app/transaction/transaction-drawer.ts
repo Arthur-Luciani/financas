@@ -21,6 +21,7 @@ import { Money } from '../shared/ui/money';
 import { SidePanel } from '../shared/ui/side-panel';
 import { Skeleton } from '../shared/ui/skeleton';
 import { Tip } from '../shared/ui/tip';
+import { UnsavedChoice } from '../shared/ui/unsaved-choice';
 import { RuleDialogStore } from '../rule/rule-dialog';
 import { CategoryPicker } from '../shared/ui/category-picker';
 import { SplitDialog } from './split-dialog';
@@ -51,7 +52,7 @@ interface FactRecords {
  */
 @Component({
   selector: 'app-transaction-drawer',
-  imports: [CategoryPicker, SplitDialog, RouterLink, SidePanel, PanelPosition, Tip, Money, Skeleton],
+  imports: [CategoryPicker, SplitDialog, RouterLink, SidePanel, PanelPosition, Tip, Money, Skeleton, UnsavedChoice],
   templateUrl: './transaction-drawer.html',
   styleUrl: './transaction-drawer.css',
   host: { '(document:keydown)': 'onKey($event)' },

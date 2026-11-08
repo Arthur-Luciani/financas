@@ -18,6 +18,7 @@ import { Popover } from './popover';
 import { PanelPosition } from './panel-position';
 import { SidePanel } from './side-panel';
 import { Skeleton } from './skeleton';
+import { UnsavedChoice } from './unsaved-choice';
 import { CategoryPicker } from './category-picker';
 import { PayeeOption, PayeePicker } from './payee-picker';
 import { AccountStore } from '../../ledger/account-store';
@@ -79,6 +80,7 @@ class CatalogAccounts extends AccountStore {
     Popover,
     CategoryPicker,
     PayeePicker,
+    UnsavedChoice,
   ],
   providers: [{ provide: AccountStore, useClass: CatalogAccounts }],
   templateUrl: './components-page.html',
@@ -134,6 +136,8 @@ export class ComponentsPage {
     { id: 'suggested', label: 'Juntar?', count: 2 },
   ];
   protected readonly panelOpen = signal(false);
+  /** o que o exemplo de alteração não salva escolheu */
+  protected readonly choice = signal<string | null>(null);
   /** a posição do exemplo de painel (0 a 4) */
   protected readonly demoAt = signal(1);
   protected readonly dialogOpen = signal(false);
