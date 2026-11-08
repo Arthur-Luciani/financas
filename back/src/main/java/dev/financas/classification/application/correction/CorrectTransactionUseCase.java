@@ -35,6 +35,7 @@ import dev.financas.history.domain.ChangeCause;
 import dev.financas.ledger.application.account.AccountRepository;
 import dev.financas.ledger.application.transaction.TransactionRepository;
 import dev.financas.ledger.domain.account.Account;
+import dev.financas.ledger.domain.account.AccountType;
 import dev.financas.ledger.domain.account.SystemAccount;
 import dev.financas.ledger.domain.transaction.Channel;
 import dev.financas.ledger.domain.transaction.ClassificationSource;
@@ -252,8 +253,11 @@ public class CorrectTransactionUseCase {
 		switch (command.scope()) {
 			case ONLY_THIS -> {
 				Transaction next = tx;
+				String rulePayee = "";
 				if (command.accountId() != null) {
-					next = next.classify(accounts.findExisting(command.accountId()), ClassificationSource.MANUAL);
+					Account target = accounts.findExisting(command.accountId());
+					next = next.classify(target, ClassificationSource.MANUAL);
+					rulePayee = receivablePix(tx, target);
 				}
 				if (command.extraordinary() != null && command.extraordinary() != next.extraordinary()) {
 					if (next.isPending() && command.extraordinary()) {
@@ -272,7 +276,7 @@ public class CorrectTransactionUseCase {
 				if (command.note() != null) {
 					next = next.withNote(command.note());
 				}
-				recorder.describe("Correção: " + name + describeAccount(classifier, command.accountId()));
+				recorder.describe("Correção: " + name + describeAccount(classifier, command.accountId()) + rulePayee);
 				transactions.save(next);
 				return Outcome.onlyThis(previousAccount(tx, command.accountId()), command.accountId(),
 						Boolean.TRUE.equals(command.extraordinary()) && !tx.extraordinary());
@@ -356,6 +360,27 @@ public class CorrectTransactionUseCase {
 			}
 		}
 		throw new IllegalStateException("Escopo desconhecido: " + command.scope());
+	}
+
+	/**
+	 * O Pix de quem deve, mandado à mão para a conta dele (ADR-0048, item 5): a entrada de um fato só, com contraparte
+	 * identificável, cadastra o favorecido e a regra "favorecido, entrada → conta". Devolve o trecho da descrição do
+	 * lote (vazio se nada foi cadastrado).
+	 */
+	private String receivablePix(Transaction tx, Account target) {
+		if (target.type() != AccountType.RECEIVABLE || target.isTopLevel()) {
+			return "";
+		}
+		Optional<Entry> fact = Classifier.theFact(tx);
+		if (fact.isEmpty() || Direction.of(fact.get()) != Direction.IN) {
+			return "";
+		}
+		if (reclassifier.classifier().payees().resolveOrDraft(fact.get().counterparty()).isEmpty()) {
+			return "";
+		}
+		Payee payee = editPayees.ensureFor(tx);
+		editPayees.alwaysIn(payee, target.id());
+		return " e a regra de " + payee.label();
 	}
 
 	/**

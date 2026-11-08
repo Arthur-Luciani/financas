@@ -236,6 +236,17 @@
   </section>
 
   <section>
+    <div class="section-title">Seletor de favorecido · app-payee-picker</div>
+    <p class="hint">
+      Escolher um favorecido cadastrado, no card de regra e no diálogo Dividir: busca pelo nome e pelo apelido, os mais usados em cima e
+      todos de A a Z embaixo; as teclas são as da base comum (<code>ComboList</code> e <code>comboKey</code>).
+    </p>
+    <div class="demo-picker">
+      <app-payee-picker [options]="demoPayees" [value]="payee()" (valueChange)="payee.set($event)" />
+    </div>
+  </section>
+
+  <section>
     <div class="section-title">Carregando · app-skeleton</div>
     <div class="card list"><app-skeleton [rows]="3" /></div>
   </section>

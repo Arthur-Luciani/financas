@@ -14,8 +14,8 @@ import { Dialog } from '../shared/ui/dialog';
 import { Money } from '../shared/ui/money';
 import { reportedName } from '../shared/payee';
 import { outcomeNotice } from '../shared/learned';
-import { PayeeOption } from './payee-picker';
-import { RuleDraftChange, RuleEditor, RuleSaved, payeeOptionsOf } from './rule-editor';
+import { PayeeOption, payeeOptionsOf } from '../shared/ui/payee-picker';
+import { RuleDraftChange, RuleEditor, RuleSaved } from './rule-editor';
 import { RuleForm, emptyForm, formOf } from './rule-form';
 
 /** A regra a definir: a transação de onde ela parte e, opcionalmente, a sugestão ou a categoria com que abre. */

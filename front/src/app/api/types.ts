@@ -201,6 +201,11 @@ export type SearchResult = S['dev.financas.insights.web.search.SearchController.
 
 export type NetWorthAccount = S['dev.financas.insights.web.account.AccountActivityController.AccountResponse'];
 
+/** O que cada devedor deve (o bloco "A receber" do Início); saldo negativo: o usuário deve a ele. */
+export type Receivables = S['dev.financas.insights.application.receivable.GetReceivablesUseCase.Receivables'];
+
+export type Receivable = S['dev.financas.insights.application.receivable.GetReceivablesUseCase.Receivable'];
+
 export type NetWorth = S['dev.financas.insights.web.account.AccountActivityController.NetWorthResponse'];
 
 export type AccountActivity = S['dev.financas.insights.web.account.AccountActivityController.ActivityResponse'];
@@ -284,3 +289,7 @@ export type OrderStatus = OrderResult['status'];
 export type BackgroundFailure = S['dev.financas.boot.web.background.BackgroundController.FailureView'];
 
 export type BackgroundState = BackgroundFailure['state'];
+
+export type SplitBillRequest = S['dev.financas.classification.web.split.SplitBillController.SplitBillRequest'];
+export type SplitBillDebtor = S['dev.financas.classification.web.split.SplitBillController.DebtorRequest'];
+export type SplitBillResult = S['dev.financas.classification.web.split.SplitBillController.SplitBillResponse'];

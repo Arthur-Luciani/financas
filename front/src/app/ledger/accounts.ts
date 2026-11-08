@@ -54,13 +54,23 @@ export function categoryOptions(accounts: Account[]): CategoryOptions {
   return {
     expenses: accountTree(active.filter((a) => a.category && a.klass === 'EXPENSE')),
     incomes: accountTree(active.filter((a) => a.category && a.klass === 'INCOME')),
-    own: active.filter((a) => a.klass === 'ASSET' || a.klass === 'LIABILITY').sort((a, b) => a.position - b.position),
+    // a mãe "A receber" não se escolhe: o Pix vai para a conta de um devedor (ADR-0048)
+    own: active
+      .filter((a) => (a.klass === 'ASSET' || a.klass === 'LIABILITY') && !(a.type === 'RECEIVABLE' && a.parentId === null))
+      .sort((a, b) => a.position - b.position),
   };
 }
 
-/** As contas acompanhadas (as que têm fatos e saldo na tela Conta): ativos e passivos sem os de sistema. */
+/** As contas a receber de cada devedor (as filhas de "A receber", ADR-0048), por nome. */
+export function receivableAccounts(accounts: Account[]): Account[] {
+  return accounts
+    .filter((a) => a.type === 'RECEIVABLE' && a.parentId !== null && !a.archived)
+    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+}
+
+/** As contas acompanhadas (as que têm fatos e saldo na tela Conta): ativos e passivos sem os de sistema e as a receber (ADR-0048, não têm fato). */
 export function trackedAccounts(accounts: Account[]): Account[] {
-  return accounts.filter((a) => (a.klass === 'ASSET' || a.klass === 'LIABILITY') && a.system === null);
+  return accounts.filter((a) => (a.klass === 'ASSET' || a.klass === 'LIABILITY') && a.system === null && a.type !== 'RECEIVABLE');
 }
 
 const TYPE_LABELS: Record<Account['type'], string> = {
@@ -70,6 +80,7 @@ const TYPE_LABELS: Record<Account['type'], string> = {
   INVESTMENT: 'investimento',
   CASH: 'dinheiro',
   OWN_UNTRACKED: 'conta própria não acompanhada',
+  RECEIVABLE: 'valor a receber',
   CREDIT_CARD: 'cartão de crédito',
   LOAN: 'empréstimo',
   CATEGORY: 'categoria',

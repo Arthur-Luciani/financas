@@ -2,7 +2,7 @@ import { Component, computed, effect, inject, input, signal } from '@angular/cor
 import { RouterLink } from '@angular/router';
 
 import { InsightsApi } from '../api/insights-api';
-import { AccountActivity, NetWorth } from '../api/types';
+import { AccountActivity, NetWorth, Receivables } from '../api/types';
 import { statusTone } from '../connection/connections';
 import { accountTypeLabel, inClassSign } from '../ledger/accounts';
 import { OverviewStore } from '../overview/overview-store';
@@ -45,6 +45,8 @@ export class AccountPage {
   protected readonly story = STORY;
   protected readonly netWorth = signal<NetWorth | null>(null);
   protected readonly activity = signal<AccountActivity | null>(null);
+  /** O que os devedores devem; o bloco só aparece com algum. */
+  protected readonly receivables = signal<Receivables | null>(null);
 
   /** As contas do patrimônio, abertas primeiro. */
   protected readonly accounts = computed(() => {
@@ -86,6 +88,7 @@ export class AccountPage {
   protected readonly dayMonth = formatDayMonth;
   protected readonly when = formatDateTime;
   protected readonly statusTone = statusTone;
+  protected readonly abs = Math.abs;
 
   /** A âncora vem no sinal do livro; a tela mostra no da classe da conta. */
   protected inClass(value: number): number {
@@ -98,6 +101,11 @@ export class AccountPage {
     effect((onCleanup) => {
       this.overview.overview();
       const sub = this.api.netWorth().subscribe((n) => this.netWorth.set(n));
+      onCleanup(() => sub.unsubscribe());
+    });
+    effect((onCleanup) => {
+      this.overview.overview();
+      const sub = this.api.receivables().subscribe((r) => this.receivables.set(r));
       onCleanup(() => sub.unsubscribe());
     });
     effect((onCleanup) => {

@@ -28,6 +28,31 @@
     }
   </div>
 
+  @if (receivables(); as r) { @if (r.debtors.length) {
+  <section class="card receivables" aria-labelledby="a-receber">
+    <div class="section-title" id="a-receber">A receber</div>
+    <ul class="debtors">
+      @for (d of r.debtors; track d.accountId) {
+      <li>
+        <a class="debtor" [routerLink]="['/transacoes']" [queryParams]="{ conta: d.accountId }">
+          <span class="debtor-name">{{ d.name }}</span>
+          <span class="hint">
+            @if (d.balance < 0) { você deve a {{ d.name }} } @else { te deve }@if (d.lastMovement) { · último movimento em {{
+            dayMonth(d.lastMovement) }}}
+          </span>
+          <app-money class="debtor-balance" [value]="abs(d.balance)" currency />
+        </a>
+      </li>
+      }
+    </ul>
+    <div class="receivables-total">
+      <span class="label">Total a receber</span>
+      <app-money [value]="r.total" [signed]="r.total < 0" currency />
+    </div>
+    <div class="hint">À parte do "Você tem hoje": é o que ainda não entrou na conta.</div>
+  </section>
+  } }
+
   <div class="card hero">
     <div class="hero-main">
       <div class="label">{{ a.name }} · {{ typeLabel(a.type) }}@if (a.closedOn) { · encerrada em {{ dayMonth(a.closedOn) }}}</div>

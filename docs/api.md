@@ -19,8 +19,9 @@ erros no formato `{code, message}`.
 | `GET` `POST` | `/api/transactions` | Transações de um período ou conta · lança à mão |
 | `GET` `PATCH` | `/api/transactions/{id}` | Uma transação · nome, anotação, extraordinário |
 | `POST` | `/api/transactions/{id}/classify` · `/split` · `/join` · `/separate` | Classificar, dividir, juntar, separar |
+| `POST` | `/api/transactions/{id}/split-bill` | Racha: a minha parte numa categoria e uma conta a receber por devedor (ADR-0048) |
 | `GET` | `/api/transactions/{id}/history` | A linha do tempo da transação |
-| `GET` | `/api/transactions/search` | A busca da tela Transações |
+| `GET` | `/api/transactions/search` | A busca da tela Transações (sem período, só com `payeeId` ou `categoryId`: de qualquer data) |
 | `GET` | `/api/transactions/{id}/resolution` | Favorecido, nome e regras que valem para ela |
 | `POST` | `/api/transactions/{id}/correction` · `/preview` | A correção da sidebar (escopo só esta, favorecido, regra; "aplicar também" em `adopt`) e a prévia, com as já classificadas à parte |
 | `GET` · `POST` | `/api/review` · `/api/review/{id}` | O mês na revisão (pendentes e revisadas) · classificar na revisão |
@@ -43,6 +44,7 @@ erros no formato `{code, message}`.
 | `GET` · `POST` | `/api/recurring` · `/dismiss` `/restore` | Recorrentes · "Não é recorrente" |
 | `GET` | `/api/net-worth` · `/api/accounts/{id}/activity` | Patrimônio · a conta do Início |
 | `GET` | `/api/overview` | O "A fazer" e os meses com a cobertura |
+| `GET` | `/api/receivables` | A receber: cada devedor com saldo em aberto, o maior primeiro, e o total (ADR-0048) |
 | `GET` · `POST` | `/api/history` · `/api/history/{id}/undo` | Histórico (Sistema; `limit`, `offset` e `upTo`, devolve `{total, newest, batches}`) · desfazer (409 com os lotes a desfazer antes) |
 | `GET` | `/api/health` | `{status, version, db, memoryMb}` |
 | `GET` | `/api/sistema/acesso` | O endereço do Cofre no Tailscale (`tailnetUrl`, ou `null`), para a seção Abrir no celular do Sistema (`/sistema#celular`) |

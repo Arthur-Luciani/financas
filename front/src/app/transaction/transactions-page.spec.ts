@@ -78,6 +78,28 @@ describe('tela Transações por favorecido', () => {
     expect(el.querySelector('app-month-switcher')).toBeNull();
   });
 
+  it('com a conta na URL, busca pela contrapartida sem período e mostra o chip com o nome dela', async () => {
+    const urls: string[] = [];
+    const original = http.match.bind(http);
+    http.match = ((matcher: Parameters<typeof original>[0]) => {
+      const found = original(matcher);
+      found.forEach((r) => urls.push(r.request.urlWithParams));
+      return found;
+    }) as typeof http.match;
+    fixture.componentRef.setInput('conta', '2');
+    await render();
+
+    const search = urls.find((u) => u.startsWith('/api/transactions/search'))!;
+    expect(search).toContain('categoryId=2');
+    expect(search).not.toContain('from=');
+    expect(search).not.toContain('to=');
+    expect(el.querySelector('.payee-chip')?.textContent).toContain('A receber');
+    expect(el.querySelector('.payee-chip b')?.textContent).toBe('Mercado');
+    expect(el.querySelector('app-month-switcher')).toBeNull();
+    expect(el.querySelector('.category-filter')).toBeNull();
+    expect(el.querySelectorAll('.row').length).toBe(2);
+  });
+
   it('com nome próprio a linha mostra os dois; sem ele, só o favorecido', async () => {
     result = {
       spent: 0,

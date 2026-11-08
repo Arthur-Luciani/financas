@@ -1,12 +1,13 @@
 <div class="page">
   <app-page-header title="Transações">
-    @if (payeeId() === null) {
+    @if (!allDates()) {
     <app-month-switcher pageActions base="/transacoes" [current]="month()" />
     }
   </app-page-header>
 
   <div class="search">
     <app-search-field class="query" placeholder="Buscar nome, descrição, anotação ou valor" [(value)]="query" />
+    @if (contaId() === null) {
     <select class="select category-filter" aria-label="Filtrar por categoria" [value]="categoryFilter()" (change)="onCategory($event)">
       <option value="">Todas as categorias</option>
       <optgroup label="Despesas">
@@ -24,6 +25,7 @@
         } }
       </optgroup>
     </select>
+    }
   </div>
 
   @if (payeeId() !== null) {
@@ -31,6 +33,14 @@
     <span class="payee-chip">
       Favorecido: <b>{{ payeeLabel() }}</b>
       <button class="payee-clear" aria-label="Tirar o filtro de favorecido" (click)="clearPayee()">×</button>
+    </span>
+    <span class="muted">todas as datas</span>
+  </div>
+  } @if (contaId() !== null) {
+  <div class="payee-filter">
+    <span class="payee-chip">
+      A receber: <b>{{ contaLabel() }}</b>
+      <button class="payee-clear" aria-label="Tirar o filtro de conta" (click)="clearPayee()">×</button>
     </span>
     <span class="muted">todas as datas</span>
   </div>

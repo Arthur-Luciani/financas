@@ -122,6 +122,29 @@ Fluxos via HTTP (`FlowTest`):
 
 ### Handoff
 
+**Feito.** `AccountType.RECEIVABLE` (ativo, `isTracked()` falso) e `Account.receivable`; `ReceivableAccounts.ensureFor`
+(mãe "A receber" na primeira divisão, filha por nome sem caixa, arquivada é restaurada); `SplitBillUseCase` e
+`POST /api/transactions/{id}/split-bill` (`SplitBillController`, devolve `{transaction, batchId}`); regra
+`favorecido + IN → conta do devedor` por `payeeIds`, sem duplicar. Contrato e `schema.d.ts` regenerados; no front,
+só o rótulo do tipo e `trackedAccounts` sem as contas a receber.
+
+**Decisões.** O pedido do racha tem `categoryId`, `mine` e `debtors[{accountId|name, amount, payeeIds}]`. A resposta é
+`{transaction, batchId}` (o mesmo desenho do `TransactionChange`, em record próprio no pacote `classification`).
+
+**Verificado.** `mvn install -Dskip.installnodenpm -Dskip.npm` verde (1396+ testes, ArchUnit, `NullableDaApiTest` e
+`OpenApiContratoTest` inclusive), `npm test`/`lint`/`format:check` verdes, `node tools/verificar.mjs` sem achados.
+
+**Pegadinhas.** Os casos de split com conta a receber ficaram no `NatureTest` e no `SplitBillPropertyTest`, não no
+`TransactionTest`; a recusa do `Entry` de fato está no `AccountTest`. O banco do `FlowTest` é por classe: categorias e contas criadas num teste existem nos outros (nomes
+únicos por teste). O caso do Mês do racha ficou no `SplitBillFlowTest` (mês próprio), não no `MonthFlowTest`.
+Nenhum "Parar se" disparou: o desfazer do lote `TRANSACTION` apaga as contas criadas dentro dele (testado).
+
+**Pendências.**
+- O seletor de categoria (`ledger/accounts.ts`, `own`) ainda mostra a mãe "A receber" → resolvida (etapa 3, `ledger/accounts.ts`, no "Onde mexe" dela).
+- Regra de entrada nova do racha fica sem efeito se o favorecido já tem outra regra de entrada → #486.
+- Achados do `/code-review` corrigidos aqui: mãe arquivada (restaurada), filha achada só sob a mãe, devedor arquivado por id (400), `null` em `debtors` e `payeeIds` (400) → resolvida aqui. Descartados: "fora do patrimônio" é o ADR-0048 (item 1); a reaplicação do cadastro ao fim do lote já classifica as pendentes → descartada (por design).
+- `trackedAccounts` do front excluía só sistema; passou a excluir `RECEIVABLE` → resolvida aqui.
+
 ## 2. Back: regra no primeiro Pix e os saldos a receber
 
 **Revisar:** não — é o mesmo cadastro do "Sempre para Fulano", coberto por fluxos HTTP.
@@ -159,7 +182,7 @@ Fluxos via HTTP:
 - Favorecido que já tem a regra: não duplica. Saída para a conta a receber: não cria regra. Entrada sem contraparte:
   só classifica.
 - Duas pessoas (CPFs diferentes) mandadas para a mesma conta: duas regras para ela.
-- Desfazer o lote tira o favorecido criado, a regra e a classificação.
+- Desfazer o lote remove a regra e devolve a conta à classificação anterior; o favorecido que já existia fica (o de quem tem documento nasce com o lançamento, fora do lote).
 - `GET /api/receivables`: depois de um racha de 60 e um Pix de 25, o devedor aparece com 35; com o Pix de 60, some;
   com 70, aparece com −10; o total soma os saldos; a mãe e as arquivadas não aparecem; sem contas a receber, lista vazia
   e total 0.
@@ -181,6 +204,27 @@ Fluxos via HTTP:
 - `node tools/verificar.mjs` verde; `docs/dominio.md` e `docs/api.md` atualizados.
 
 ### Handoff
+
+**Feito.** `CorrectTransactionUseCase` (escopo `ONLY_THIS`, o mesmo `apply` da sidebar e da revisão): ao classificar
+uma entrada de um fato só, com contraparte, numa filha `RECEIVABLE`, cadastra o favorecido (`EditPayeesUseCase.ensureFor`)
+e a regra `favorecido + IN → conta` (novo `EditPayeesUseCase.alwaysIn`, no fim da ordem, sem duplicar); a descrição do
+lote ganha " e a regra de <favorecido>". `GET /api/receivables` (`GetReceivablesUseCase`, `ReceivablesController`):
+filhas não arquivadas com saldo `WITH_PENDING` diferente de zero, maior primeiro, `lastMovement` e `total`. Contrato,
+`schema.d.ts`, `docs/dominio.md` e `docs/api.md` atualizados.
+
+**Decisões.** A regra usa `requireServes` como o "Sempre para". Os fluxos ficaram todos em
+`classification/web/ReceivablePixFlowTest` (o `ClassificationFlowTest` é privado do pacote), em vez de um
+`insights/web/ReceivablesFlowTest` à parte.
+
+**Verificado.** `cd back; mvn install -Dskip.installnodenpm -Dskip.npm` verde (ArchUnit, `NullableDaApiTest` e `OpenApiContratoTest` inclusive); `cd front; npm test` verde (582); `node tools/verificar.mjs` sem achados.
+
+**Pegadinhas.** O banco do `FlowTest` é por classe: o teste da lista filtra pelo nome do devedor e confere o total
+contra a soma da própria lista. A lista vazia tem classe própria
+(`NoReceivablesFlowTest`). A entrada sem contraparte só classifica (testado).
+
+**Pendências.**
+- `/code-review`: `lastMovement` sem `@Nullable` e contando lançamento futuro → resolvida aqui. Regra de entrada nova fica morta se o favorecido já tem outra de entrada → #486 (já aberta). Efeitos gravados antes de erro posterior → descartada (tudo é um lote só, na mesma transação). N+1 em `findByAccount` → descartada (volume de um usuário). Outros escopos sem regra → descartada (o contrato manda só `ONLY_THIS`). Desfazer não tira o favorecido → descartada (por quê): o favorecido de quem tem documento já nasce com o lançamento, fora do lote (o teste mostrou que ele existe antes da correção); o lote só cria a regra, e o desfazer a remove e devolve a conta (testado). O "tira o favorecido" do contrato só valeria para quem não tem cadastro, caso que o `ensureFor` cobre sem mudar o desfazer.
+- "Sem contas a receber, lista vazia e total 0" → resolvida aqui (`NoReceivablesFlowTest`, banco próprio).
 
 ## 3. Front: Dividir no painel da transação
 
@@ -255,6 +299,33 @@ Front, `front/src/app/`:
 
 ### Handoff
 
+**Feito.** `ledger/split.ts` (`shares`, em centavos inteiros: devedor arredondado para baixo, o usuário com o resto; valor
+à mão sai da conta). `transaction/split-dialog` (Dialog, CategoryPicker, PayeePicker, Money; nome do devedor com lista das
+contas a receber, partes, valor editável, favorecidos ligados em chips, "falta/sobra"). Painel: "Dividir" junto da
+categoria (só saída, um fato, fora de abertura e juntada), a dividida mostra as partes e "Editar divisão"; pílula
+"Dividida" na lista. `ClassificationApi.splitBill`. `categoryOptions` não oferece a mãe "A receber" (só as filhas);
+`receivableAccounts` em `ledger/accounts.ts`. Jornada `tools/e2e/racha.e2e.mjs`.
+
+**`shared/`.** Usado: `Dialog`, `CategoryPicker`, `Money`, `UndoService`, `comboKey`. Criado: o `PayeePicker` (e
+`payeeOptionsOf`) saiu de `rule/` para `shared/ui/` (a fronteira, ADR-0047, não deixa o painel importar `rule/`), com
+seção no catálogo; `rule/` importa de lá.
+
+**Decisões.** Fica na sua parte o que sobra: ela é sempre o resto, então só "sobra" aparece (valor à mão acima do
+total); "falta" não ocorre. Só o devedor tem valor editável. O aviso é "Dividida" com o detalhe "Sua parte R$ X em
+<categoria>, R$ Y a receber" (feito no painel, não em `learned.ts`, pois o `outcomeNotice` é das correções). O
+diálogo lê categoria e contas a receber pelos campos do próprio lançamento (`accountClass`/`accountType`), sem esperar o
+`AccountStore`.
+
+**Pegadinhas.** "Editar divisão" reabre o diálogo com os valores atuais fixados e chama o mesmo `split-bill`; não há
+teste de fluxo do refazer sobre uma dividida (só o de tela abre o diálogo). Os favorecidos ligados não vêm
+preenchidos ao reabrir. O orçamento do bundle já estava acima do aviso na `main` (588 kB).
+
+**Pendências.**
+- Achados do `/code-review` corrigidos aqui: sua parte ou devedor com valor zero e nomes repetidos barrados no diálogo; ponto decimal no valor; campo reformatado; nome do devedor ao reabrir espera as contas; "Dividir" desligado com alteração não salva; `front/CLAUDE.md` aponta o `PayeePicker` em `shared/ui/` → resolvida aqui.
+- A detecção de celular (`matchMedia` 760px) agora está em três lugares (`rule-dialog`, `month-switcher`, painel) → descartada (a extração é uma refatoração à parte, sem decisão pendente; fica para quando um quarto precisar).
+- Reabrir a dividida não preenche os favorecidos já ligados → descartada (o back não devolve essa ligação; as regras já existem).
+- O desfazer da jornada não é exercitado: a demonstração é descartada ao fim → descartada (por quê: efêmera).
+
 ## 4. Front: bloco A receber no Início
 
 **Revisar:** não — tela pequena; os prints vêm no PR final.
@@ -299,3 +370,22 @@ Não mexe: o "Você tem hoje" e o `NetWorth`; as abas das contas.
 - `node tools/verificar.mjs` verde.
 
 ### Handoff
+
+**Feito.** Início: o cartão "A receber" (`account-page`), entre o "Você tem hoje" e a conta, só com devedores; uma linha por
+devedor (nome, "te deve"/"você deve a <nome>" com o valor absoluto, "último movimento em dd/mm"), o total no rodapé e o
+aviso de que é à parte do patrimônio; cada linha é link para `/transacoes?conta=<id>`. `InsightsApi.receivables()` e os
+tipos `Receivables`/`Receivable`. Transações: `?conta=<id>` busca por `categoryId` sem período, esconde o seletor de mês e
+de categoria e mostra o chip "A receber: <nome>" (o mesmo `clearPayee`). Back: `SearchTransactionsUseCase.search` aceita
+`categoryId` sem período (varre tudo, como `payeeId`), com teste de fluxo. Jornada: `racha.e2e.mjs` agora confere o bloco
+contra `GET /api/receivables`, o total, o link e a lista de qualquer mês, e passa o axe sobre o Início com o bloco visível.
+
+**Decisões.** A mudança no back é a opção A que o usuário aprovou na issue depois da parada (o link "de qualquer mês" pedia
+a busca sem período). O filtro de conta usa o `categoryId` da busca, que já casa qualquer conta e as filhas dela.
+
+**`shared/`.** Nada novo; usado `Money`, `PageHeader`, `RouterLink`. O cartão e o chip não são de duas telas.
+
+**Verificado.** `mvn install -Dskip.installnodenpm -Dskip.npm`, `npm test`/`lint`/`format:check`, `node tools/e2e/rodar.mjs`
+(racha, Início, Transações, acessibilidade) e `node tools/verificar.mjs`.
+
+**Pendências.** O `ng build` avisa que o bundle inicial passa do orçamento de 550 kB (604 kB antes desta etapa, 607 kB
+depois), só um aviso → descartada (já vinha da `entrega/483-racha`; não é desta etapa).

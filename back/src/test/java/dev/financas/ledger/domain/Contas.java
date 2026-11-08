@@ -56,6 +56,16 @@ public final class Contas {
 		return persistida(Account.childOf(mae, nome, 0));
 	}
 
+	/** A mãe "A receber" (ADR-0048). */
+	public static Account aReceber() {
+		return persistida(Account.receivable("A receber", 3));
+	}
+
+	/** Uma filha de "A receber": o devedor. */
+	public static Account umDevedor(String nome) {
+		return persistida(Account.childOf(aReceber(), nome, 0));
+	}
+
 	public static Account aClassificar() {
 		return persistida(Account.system(SystemAccount.SUSPENSE));
 	}
