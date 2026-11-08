@@ -199,7 +199,7 @@
     (keydown)="onTreeKey($event)"
   >
     <span class="tx-date">{{ dayMonth(line(l).date) }}</span>
-    <span class="tx-desc">
+    <span class="tx-desc name-tags">
       <span class="tx-payee ellipsis">
         @if (channel(line(l)); as k) {
         <span class="tx-kind">{{ k }} · </span>

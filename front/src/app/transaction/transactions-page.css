@@ -36,34 +36,6 @@ app-column-head {
   background: var(--pending-row);
 }
 
-.desc {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  min-width: 0;
-}
-
-/* as etiquetas cedem antes do nome (#493): encolhem primeiro, até mostrar o começo, e só depois o nome encolhe; o fator
-   alto faz o espaço que falta sair delas, porque o encolhimento é proporcional a ele */
-.desc app-tag {
-  flex: 0 1000 auto;
-  min-width: 3em;
-}
-
-/* na lista estreita (celular, painel aberto) nem assim cabe: o que não couber ao lado do nome desce para a linha de baixo */
-@container list (max-width: 520px) {
-  .desc {
-    flex-wrap: wrap;
-    row-gap: 2px;
-  }
-
-  /* as etiquetas dividem a linha delas: partem do mínimo e crescem até o próprio texto */
-  .desc app-tag {
-    flex: 1 1000 0;
-    max-width: max-content;
-  }
-}
-
 .kind {
   color: var(--ink-muted);
 }

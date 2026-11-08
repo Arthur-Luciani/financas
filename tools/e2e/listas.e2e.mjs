@@ -2,7 +2,7 @@
 // encolhe a lista como o celular; o cabeçalho de colunas acompanha a linha e some na lista estreita.
 import assert from 'node:assert/strict';
 
-import { abrir, jornadas, mesFechado } from './suporte.mjs';
+import { abrir, api, jornadas, mesFechado } from './suporte.mjs';
 
 const jornada = jornadas();
 
@@ -97,8 +97,13 @@ jornada('Transações e Mês na coluna estreita: com anotação e "fora da rotin
   nomeAparece(await larguras(linha, '.desc'), 'Transações a 1100px com o painel');
 
   await page.setViewportSize({ width: 360, height: 800 });
+  // no Mês, a transação aparece com o fora da rotina, em "Sem categoria": a demonstração a deixa assim (SeedDemoUseCase)
+  const noGrupo = (await api(`/month/${mes}`)).spending
+    .filter((s) => s.accountId === null)
+    .flatMap((s) => s.parts.flatMap((p) => p.lines))
+    .find((l) => l.note === 'Dividido com a Bia');
+  assert.ok(noGrupo?.extraordinary, 'a demonstração mudou: a transação com a anotação não está mais sem categoria e fora da rotina');
   await abrir(page, `/mes/${mes}`);
-  // a transação é extraordinária e sem categoria: aparece com o fora da rotina, em "Sem categoria"
   await page.getByRole('button', { name: 'Com fora da rotina' }).click();
   await page.locator('[aria-expanded]', { hasText: 'Sem categoria' }).click();
   const noMes = page.locator('.tx-desc', { hasText: 'Dividido com a Bia' });

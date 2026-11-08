@@ -31,6 +31,7 @@ de escrever uma interação ou um componente:
 | estado vazio, sem dados do banco, carregando | `EmptyState`, `NoBankData`, `Skeleton` |
 | paginação | `Pagination` e `shared/pagination.ts` (a página na URL) |
 | lista em colunas (as colunas mudam com a largura) | `.list` e `.list-row` (`styles/content.css`): a tela só diz `--list-cols`, `--list-cols-medium` (lista até 720px) e `--list-cols-narrow` (até 520px), e marca a célula que não cabe com `.hide-medium`/`.hide-narrow`; o cabeçalho, `ColumnHead` com `hide` na `Column` (ou `.list-cols` num cabeçalho próprio). Nunca `@media` de largura |
+| nome com etiquetas ao lado numa célula de lista (anotação, fora da rotina) | `.name-tags` (`styles/content.css`): as etiquetas cedem antes do nome e, na lista estreita, descem para a linha de baixo |
 | o resto que muda com a largura (formulário, topo) | `@container page (max-width: …)`: o `.page` é contêiner, e o limite é o que o conteúdo pede |
 | cabeçalho da tela, cabeçalho de coluna, dica, etiqueta, valor | `PageHeader`, `ColumnHead`, `Tip`, `Tag`, `Money` |
 | trocar de mês | `MonthSwitcher` (`shared/month-switcher.ts`) |
