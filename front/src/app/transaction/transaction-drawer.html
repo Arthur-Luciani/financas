@@ -118,7 +118,7 @@
         <app-money [value]="e.amount" currency />
       </div>
       }
-      <button class="link-btn" type="button" [disabled]="saving()" (click)="splitting.set(true)">Editar divisão</button>
+      <button class="link-btn" type="button" [disabled]="saving() || dirty()" (click)="splitting.set(true)">Editar divisão</button>
     </div>
     } @else {
     <div class="field-row">
@@ -131,7 +131,7 @@
         (valueChange)="patch({ accountId: $event })"
       />
       @if (dividable()) {
-      <button class="link-btn" type="button" [disabled]="saving()" (click)="splitting.set(true)">Dividir</button>
+      <button class="link-btn" type="button" [disabled]="saving() || dirty()" (click)="splitting.set(true)">Dividir</button>
       }
     </div>
     }

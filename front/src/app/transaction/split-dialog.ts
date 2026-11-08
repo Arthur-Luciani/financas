@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
+import { Component, computed, effect, untracked, inject, input, output, signal } from '@angular/core';
 
 import { AccountStore } from '../ledger/account-store';
 import { ClassificationApi } from '../api/classification-api';
@@ -43,7 +43,7 @@ let nextLine = 1;
   templateUrl: './split-dialog.html',
   styleUrl: './split-dialog.css',
 })
-export class SplitDialog implements OnInit {
+export class SplitDialog {
   private readonly classification = inject(ClassificationApi);
   protected readonly accounts = inject(AccountStore);
 
@@ -88,8 +88,18 @@ export class SplitDialog implements OnInit {
     if (named.length < this.lines().length) {
       return 'Dê um nome a cada linha ou remova-a.';
     }
+    const names = named.map((l) => normalize(l.name.trim()));
+    if (new Set(names).size < names.length) {
+      return 'Há dois devedores com o mesmo nome: junte-os numa linha só.';
+    }
     if (this.gap() < 0) {
       return `Sobra ${formatBrl(-this.gap())}: os valores passam do total.`;
+    }
+    if (this.result().mine <= 0) {
+      return 'A sua parte precisa ser maior que zero.';
+    }
+    if (this.result().lines.some((v) => v <= 0)) {
+      return 'Cada devedor precisa de um valor maior que zero.';
     }
     return null;
   });
@@ -101,10 +111,14 @@ export class SplitDialog implements OnInit {
       next: (list) => this.payees.set(payeeOptionsOf(list)),
       error: () => this.payees.set([]),
     });
-  }
-
-  ngOnInit(): void {
-    this.start();
+    // as contas dão o nome do devedor ao reabrir uma dividida: começa quando o cadastro chega, uma vez
+    let started = false;
+    effect(() => {
+      if (!started && this.accounts.all().length > 0) {
+        started = true;
+        untracked(() => this.start());
+      }
+    });
   }
 
   /** Abre com a categoria atual (se despesa) e uma linha vazia; numa dividida, com as partes de hoje. */
@@ -151,10 +165,13 @@ export class SplitDialog implements OnInit {
     return this.result().lines[index] ?? 0;
   }
 
-  /** Editar o valor fixa a linha; apagar o campo volta ao cálculo. */
-  protected editValue(line: Line, text: string): void {
-    const n = Number(text.replace(/\./g, '').replace(',', '.'));
-    this.patch(line, { fixed: text.trim() === '' || !Number.isFinite(n) || n < 0 ? null : n });
+  /** Editar o valor fixa a linha; apagar o campo volta ao cálculo. O campo é reescrito com o valor que ficou. */
+  protected editValue(line: Line, index: number, input: HTMLInputElement): void {
+    const text = input.value.trim();
+    // "1.234,50" (vírgula decimal, ponto de milhar) ou "12.50" (ponto decimal)
+    const n = Number(text.includes(',') ? text.replace(/\./g, '').replace(',', '.') : text);
+    this.patch(line, { fixed: text === '' || !Number.isFinite(n) || n < 0 ? null : n });
+    input.value = this.valueOf(index).toFixed(2).replace('.', ',');
   }
 
   /** Os nomes conhecidos que combinam com o que está escrito (e ainda não estão em outra linha). */

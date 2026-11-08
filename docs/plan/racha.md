@@ -321,6 +321,8 @@ teste de fluxo do refazer sobre uma dividida (só o de tela abre o diálogo). Os
 preenchidos ao reabrir. O orçamento do bundle já estava acima do aviso na `main` (588 kB).
 
 **Pendências.**
+- Achados do `/code-review` corrigidos aqui: sua parte ou devedor com valor zero e nomes repetidos barrados no diálogo; ponto decimal no valor; campo reformatado; nome do devedor ao reabrir espera as contas; "Dividir" desligado com alteração não salva; `front/CLAUDE.md` aponta o `PayeePicker` em `shared/ui/` → resolvida aqui.
+- A detecção de celular (`matchMedia` 760px) agora está em três lugares (`rule-dialog`, `month-switcher`, painel) → descartada (a extração é uma refatoração à parte, sem decisão pendente; fica para quando um quarto precisar).
 - Reabrir a dividida não preenche os favorecidos já ligados → descartada (o back não devolve essa ligação; as regras já existem).
 - O desfazer da jornada não é exercitado: a demonstração é descartada ao fim → descartada (por quê: efêmera).
 

@@ -115,6 +115,37 @@ describe('diálogo Dividir (tela)', () => {
     expect(save().disabled).toBe(true);
   });
 
+  it('o ponto decimal vale como decimal e o campo volta formatado', async () => {
+    await mount();
+    type('input[aria-label="Quem deve"]', 'Zé');
+    const value = el.querySelector<HTMLInputElement>('input[aria-label="Valor a receber"]')!;
+    value.value = '12.5';
+    value.dispatchEvent(new Event('change'));
+    await render();
+    expect(value.value).toBe('12,50');
+  });
+
+  it('não deixa dividir com sua parte zero nem com dois devedores de mesmo nome', async () => {
+    await mount();
+    type('input[aria-label="Quem deve"]', 'Zé');
+    const value = el.querySelector<HTMLInputElement>('input[aria-label="Valor a receber"]')!;
+    value.value = '90';
+    value.dispatchEvent(new Event('change'));
+    await render();
+    expect(el.textContent).toContain('maior que zero');
+    expect(save().disabled).toBe(true);
+    value.value = '10';
+    value.dispatchEvent(new Event('change'));
+    el.querySelector<HTMLButtonElement>('.add')!.click();
+    await render();
+    const second = el.querySelectorAll<HTMLInputElement>('input[aria-label="Quem deve"]')[1];
+    second.value = 'zé';
+    second.dispatchEvent(new Event('input'));
+    await render();
+    expect(el.textContent).toContain('mesmo nome');
+    expect(save().disabled).toBe(true);
+  });
+
   it('Esc fecha sem gravar', async () => {
     await mount();
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));

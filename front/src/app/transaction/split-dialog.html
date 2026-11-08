@@ -70,7 +70,7 @@
           inputmode="decimal"
           aria-label="Valor a receber"
           [value]="valueOf(i).toFixed(2).replace('.', ',')"
-          (change)="editValue(line, $any($event.target).value)"
+          (change)="editValue(line, i, $any($event.target))"
         />
       </label>
       <button class="remove" type="button" aria-label="Remover esta linha" (click)="remove(line)">×</button>
