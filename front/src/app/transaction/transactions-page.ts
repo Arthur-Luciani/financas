@@ -11,6 +11,7 @@ import {
   channelLabel,
   channelOf,
   counterAccountId,
+  counters,
   mainNature,
   natureLabel,
   natureTone,
@@ -167,7 +168,13 @@ export class TransactionsPage {
         provisional: statusPending(t),
         pending: t.pending,
         note: t.note,
-        pill: t.pending ? 'Sem categoria' : counter !== null ? this.accounts.label(counter) : natureLabel(nature),
+        pill: t.pending
+          ? 'Sem categoria'
+          : counter !== null
+            ? this.accounts.label(counter)
+            : counters(t).length > 1
+              ? 'Dividida'
+              : natureLabel(nature),
         pillTone: natureTone(nature),
         muted: MUTED.includes(nature),
         amount: amountOf(t),

@@ -4,12 +4,12 @@ import { Observable } from 'rxjs';
 import { AccountStore } from '../ledger/account-store';
 import { ClassificationApi } from '../api/classification-api';
 import { apiMessage } from '../api/errors';
-import { Channel, PayeeEntry, Preview, PreviewChange, RuleDraft, RuleEntry } from '../api/types';
+import { Channel, Preview, PreviewChange, RuleDraft, RuleEntry } from '../api/types';
 import { capitalize, formatDayMonth, maskAmounts } from '../shared/format';
 import { Money } from '../shared/ui/money';
 import { Popover } from '../shared/ui/popover';
 import { CategoryPicker } from '../shared/ui/category-picker';
-import { PayeeOption, PayeePicker } from './payee-picker';
+import { PayeeOption, PayeePicker } from '../shared/ui/payee-picker';
 import { AMOUNT_OPS } from './rule-form';
 import { MAX_TITLE_LENGTH } from '../shared/rule-text';
 import { Notice, outcomeNotice } from '../shared/learned';
@@ -27,13 +27,6 @@ import {
   withCondition,
   withoutCondition,
 } from './rule-form';
-
-/** Os favorecidos cadastrados, com o nome que a tela mostra, para a condição "é o cadastrado". */
-export function payeeOptionsOf(list: PayeeEntry[]): PayeeOption[] {
-  return list
-    .filter((p) => p.id !== null)
-    .map((p) => ({ id: p.id!, name: p.nickname ?? p.name, count: p.transactionCount, alias: p.nickname ? p.name : null }));
-}
 
 /** Como o card grava: sozinho (autônomo) ou devolvendo o rascunho a quem o hospeda (embutido). */
 export type RuleEditorMode = 'standalone' | 'embedded';

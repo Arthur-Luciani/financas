@@ -299,6 +299,33 @@ Front, `front/src/app/`:
 
 ### Handoff
 
+**Feito.** `ledger/split.ts` (`shares`, em centavos inteiros: devedor arredondado para baixo, o usuário com o resto; valor
+à mão sai da conta). `transaction/split-dialog` (Dialog, CategoryPicker, PayeePicker, Money; nome do devedor com lista das
+contas a receber, partes, valor editável, favorecidos ligados em chips, "falta/sobra"). Painel: "Dividir" junto da
+categoria (só saída, um fato, fora de abertura e juntada), a dividida mostra as partes e "Editar divisão"; pílula
+"Dividida" na lista. `ClassificationApi.splitBill`. `categoryOptions` não oferece a mãe "A receber" (só as filhas);
+`receivableAccounts` em `ledger/accounts.ts`. Jornada `tools/e2e/racha.e2e.mjs`.
+
+**`shared/`.** Usado: `Dialog`, `CategoryPicker`, `Money`, `UndoService`, `comboKey`. Criado: o `PayeePicker` (e
+`payeeOptionsOf`) saiu de `rule/` para `shared/ui/` (a fronteira, ADR-0047, não deixa o painel importar `rule/`), com
+seção no catálogo; `rule/` importa de lá.
+
+**Decisões.** Fica na sua parte o que sobra: ela é sempre o resto, então só "sobra" aparece (valor à mão acima do
+total); "falta" não ocorre. Só o devedor tem valor editável. O aviso é "Dividida" com o detalhe "Sua parte R$ X em
+<categoria>, R$ Y a receber" (feito no painel, não em `learned.ts`, pois o `outcomeNotice` é das correções). O
+diálogo lê categoria e contas a receber pelos campos do próprio lançamento (`accountClass`/`accountType`), sem esperar o
+`AccountStore`.
+
+**Pegadinhas.** "Editar divisão" reabre o diálogo com os valores atuais fixados e chama o mesmo `split-bill`; não há
+teste de fluxo do refazer sobre uma dividida (só o de tela abre o diálogo). Os favorecidos ligados não vêm
+preenchidos ao reabrir. O orçamento do bundle já estava acima do aviso na `main` (588 kB).
+
+**Pendências.**
+- Achados do `/code-review` corrigidos aqui: sua parte ou devedor com valor zero e nomes repetidos barrados no diálogo; ponto decimal no valor; campo reformatado; nome do devedor ao reabrir espera as contas; "Dividir" desligado com alteração não salva; `front/CLAUDE.md` aponta o `PayeePicker` em `shared/ui/` → resolvida aqui.
+- A detecção de celular (`matchMedia` 760px) agora está em três lugares (`rule-dialog`, `month-switcher`, painel) → descartada (a extração é uma refatoração à parte, sem decisão pendente; fica para quando um quarto precisar).
+- Reabrir a dividida não preenche os favorecidos já ligados → descartada (o back não devolve essa ligação; as regras já existem).
+- O desfazer da jornada não é exercitado: a demonstração é descartada ao fim → descartada (por quê: efêmera).
+
 ## 4. Front: bloco A receber no Início
 
 **Revisar:** não — tela pequena; os prints vêm no PR final.

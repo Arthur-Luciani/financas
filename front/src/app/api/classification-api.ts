@@ -24,6 +24,8 @@ import {
   RuleChange,
   RuleEntry,
   RuleSuggestion,
+  SplitBillRequest,
+  SplitBillResult,
 } from './types';
 
 export type { RuleChange } from './types';
@@ -39,6 +41,11 @@ export class ClassificationApi {
 
   correct(transactionId: number, correction: Correction): Observable<CorrectionResult> {
     return this.http.post<CorrectionResult>(`/api/transactions/${transactionId}/correction`, correction);
+  }
+
+  /** Divide uma saída: a parte do usuário numa categoria e uma linha a receber por devedor (ADR-0048). */
+  splitBill(transactionId: number, request: SplitBillRequest): Observable<SplitBillResult> {
+    return this.http.post<SplitBillResult>(`/api/transactions/${transactionId}/split-bill`, request);
   }
 
   /** O que a correção faria no cadastro (escopo `PAYEE` ou `RULE`), sem gravar. */

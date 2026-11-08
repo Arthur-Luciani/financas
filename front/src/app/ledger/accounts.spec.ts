@@ -1,5 +1,14 @@
 import { ACCOUNTS, CINEMA, CORRENTE, FUTEBOL, LAZER, MERCADO, PROPRIAS, RECEITAS, RENDIMENTOS, account } from '../api/testing';
-import { CATEGORY_KEYS, accountLabel, accountTree, categoryOptions, inClassSign, pickerGroups, trackedAccounts } from './accounts';
+import {
+  CATEGORY_KEYS,
+  accountLabel,
+  accountTree,
+  categoryOptions,
+  inClassSign,
+  pickerGroups,
+  receivableAccounts,
+  trackedAccounts,
+} from './accounts';
 
 describe('sinal da classe', () => {
   it('ativo e despesa ficam como vêm do livro', () => {
@@ -83,5 +92,21 @@ describe('grupos do seletor', () => {
     const groups = pickerGroups(categoryOptions(ACCOUNTS), 'OUT', [CORRENTE.id]);
 
     expect(groups[2].nodes.map((n) => n.account.id)).toEqual([PROPRIAS.id]);
+  });
+});
+
+describe('contas a receber', () => {
+  const mae = account({ id: 70, name: 'A receber', klass: 'ASSET', type: 'RECEIVABLE', category: false });
+  const filha = account({ id: 71, name: 'Ana e Bruno', klass: 'ASSET', type: 'RECEIVABLE', category: false, parentId: 70 });
+
+  it('o seletor mostra as filhas e não a mãe', () => {
+    const ids = categoryOptions([...ACCOUNTS, mae, filha]).own.map((a) => a.id);
+    expect(ids).toContain(filha.id);
+    expect(ids).not.toContain(mae.id);
+  });
+
+  it('receivableAccounts lista só as filhas abertas, por nome', () => {
+    const arquivada = account({ ...filha, id: 72, name: 'Antiga', archived: true });
+    expect(receivableAccounts([mae, filha, arquivada]).map((a) => a.name)).toEqual(['Ana e Bruno']);
   });
 });

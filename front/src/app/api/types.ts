@@ -284,3 +284,7 @@ export type OrderStatus = OrderResult['status'];
 export type BackgroundFailure = S['dev.financas.boot.web.background.BackgroundController.FailureView'];
 
 export type BackgroundState = BackgroundFailure['state'];
+
+export type SplitBillRequest = S['dev.financas.classification.web.split.SplitBillController.SplitBillRequest'];
+export type SplitBillDebtor = S['dev.financas.classification.web.split.SplitBillController.DebtorRequest'];
+export type SplitBillResult = S['dev.financas.classification.web.split.SplitBillController.SplitBillResponse'];

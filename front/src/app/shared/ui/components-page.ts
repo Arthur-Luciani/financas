@@ -19,6 +19,7 @@ import { PanelPosition } from './panel-position';
 import { SidePanel } from './side-panel';
 import { Skeleton } from './skeleton';
 import { CategoryPicker } from './category-picker';
+import { PayeeOption, PayeePicker } from './payee-picker';
 import { AccountStore } from '../../ledger/account-store';
 import { AccountChange } from '../../api/ledger-api';
 import { Account, NewAccount } from '../../api/types';
@@ -77,6 +78,7 @@ class CatalogAccounts extends AccountStore {
     Dialog,
     Popover,
     CategoryPicker,
+    PayeePicker,
   ],
   providers: [{ provide: AccountStore, useClass: CatalogAccounts }],
   templateUrl: './components-page.html',
@@ -136,6 +138,13 @@ export class ComponentsPage {
   protected readonly popOpen = signal(false);
   /** a categoria escolhida no seletor de exemplo (as categorias são as do livro) */
   protected readonly category = signal<number | null>(null);
+  /** os favorecidos de exemplo do seletor de favorecido */
+  protected readonly demoPayees: PayeeOption[] = [
+    { id: 1, name: 'Ana', count: 12, alias: null },
+    { id: 2, name: 'Bruno', count: 3, alias: 'BRUNO S SILVA' },
+    { id: 3, name: 'Padaria Primor', count: 0, alias: null },
+  ];
+  protected readonly payee = signal<number | null>(null);
 
   protected readonly chip = signal('all');
 
