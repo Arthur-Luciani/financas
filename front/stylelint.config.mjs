@@ -1,7 +1,7 @@
 // @ts-check
 // As fronteiras do front no CSS (ADR-0047, item 7): o CSS de tela não pergunta a largura à janela. Roda no
-// `npm run lint` (portanto no `mvn install` e no CI) com as suppressions de stylelint-suppressions.json, que só encolhem
-// (nasceram vazias, #476). Só esta regra: a forma do CSS é do Prettier.
+// `npm run lint` (portanto no `mvn install` e no CI). Nasceu sem violação (#476), e por isso sem arquivo de
+// suppressions: violação nova se corrige, não se congela. Só esta regra: a forma do CSS é do Prettier.
 
 const ADR = '(docs/adr/0047-fronteiras-do-front.md)';
 

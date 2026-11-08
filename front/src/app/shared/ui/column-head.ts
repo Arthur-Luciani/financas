@@ -18,7 +18,8 @@ export interface Column {
  */
 @Component({
   selector: 'app-column-head',
-  host: { 'aria-hidden': 'true' },
+  // as colunas e o esconder das celulas sao os da linha: a grade comum de styles/content.css (.list-cols)
+  host: { class: 'list-cols', 'aria-hidden': 'true' },
   template: `
     @for (c of columns(); track $index) {
       <span [class.end]="c.end" [class.hide-medium]="c.hide === 'medium'" [class.hide-narrow]="c.hide === 'narrow'">{{ c.label }}</span>
@@ -27,7 +28,6 @@ export interface Column {
   styles: `
     :host {
       display: grid;
-      grid-template-columns: var(--list-cols);
       align-items: center;
       gap: 14px;
       padding: 8px 10px;
@@ -43,14 +43,7 @@ export interface Column {
     .end {
       text-align: right;
     }
-    @container list (max-width: 720px) {
-      :host {
-        grid-template-columns: var(--list-cols-medium, var(--list-cols));
-      }
-      .hide-medium {
-        display: none;
-      }
-    }
+    /* na lista estreita (o mesmo limite de styles/content.css), o cabecalho some */
     @container list (max-width: 520px) {
       :host {
         display: none;

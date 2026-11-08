@@ -141,7 +141,8 @@
 
 .table-head,
 .line {
-  --list-cols: 190px minmax(120px, 1fr) 110px 110px 92px 14px;
+  /* a faísca cede até 96px: a linha larga cabe em toda lista acima dos 720px da média */
+  --list-cols: 190px minmax(96px, 1fr) 110px 110px 92px 14px;
   /* tabela média (janela pela metade, painel aberto): colunas mais justas, sem passar da largura da página (#146) */
   --list-cols-medium: minmax(140px, 1fr) minmax(0, 96px) 88px 88px 64px 12px;
   /* no celular, sem a média */

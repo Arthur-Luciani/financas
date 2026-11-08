@@ -5,8 +5,9 @@
   container: list / inline-size;
   /* colunas fixas nas duas pontas: o cabecalho e a linha sao grades separadas e `auto` nao alinharia */
   --list-cols: minmax(0, 1fr) 170px 150px;
-  /* na estreita, uma coluna só: a regra, a contagem e as ações, uma embaixo da outra */
-  --list-cols-narrow: minmax(0, 1fr);
+  /* da média para baixo, uma coluna só: a regra, a contagem e as ações, uma embaixo da outra (abaixo de ~640px a
+     frase ficava espremida entre as duas colunas fixas) */
+  --list-cols-medium: minmax(0, 1fr);
 }
 
 .row,
@@ -18,7 +19,7 @@ app-column-head {
 .row.with-pos,
 app-column-head.with-pos {
   --list-cols: 28px minmax(0, 1fr) 170px 150px;
-  --list-cols-narrow: 24px minmax(0, 1fr);
+  --list-cols-medium: 24px minmax(0, 1fr);
 }
 
 .pos {
@@ -100,7 +101,7 @@ app-column-head.with-pos {
   min-width: 64px;
 }
 
-@container list (max-width: 520px) {
+@container list (max-width: 720px) {
   .with-pos .count-tx,
   .with-pos .row-actions {
     grid-column: 2;

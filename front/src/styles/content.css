@@ -87,10 +87,10 @@
     grid-template-columns: var(--list-cols-medium, var(--list-cols));
   }
 
-  /* tres classes: vence o display que a tela der a celula */
-  .list .list-row .hide-medium,
-  .list .list-cols .hide-medium {
-    display: none;
+  /* utilitario: vence o display que a tela der a celula; vale em todo conteiner `list` (com ou sem a classe .list) */
+  .list-row .hide-medium,
+  .list-cols .hide-medium {
+    display: none !important;
   }
 }
 
@@ -100,9 +100,9 @@
     grid-template-columns: var(--list-cols-narrow, var(--list-cols-medium, var(--list-cols)));
   }
 
-  .list .list-row .hide-narrow,
-  .list .list-cols .hide-narrow {
-    display: none;
+  .list-row .hide-narrow,
+  .list-cols .hide-narrow {
+    display: none !important;
   }
 }
 
