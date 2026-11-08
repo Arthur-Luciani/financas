@@ -261,7 +261,15 @@
     grid-template-columns: 48px minmax(0, 1fr) auto;
   }
 
+  /* o valor fica na primeira linha, à direita do nome, e a mudança desce para debaixo do nome (#471): sem a posição
+     explícita, a mudança ocupa as colunas 2 e 3 e empurra o valor, que vem depois no DOM, para a coluna da data */
+  .pv-row > app-money {
+    grid-row: 1;
+    grid-column: 3;
+  }
+
   .pv-change {
+    grid-row: 2;
     grid-column: 2 / -1;
   }
 }
