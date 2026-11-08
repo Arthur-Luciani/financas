@@ -6,6 +6,8 @@
 
 /* a barra do topo (#280): "← Mês Esc", "Revisar mês" e o progresso */
 .topbar {
+  /* a barra mede o próprio espaço, não a janela (ADR-0047, item 7) */
+  container: topbar / inline-size;
   position: sticky;
   top: 0;
   z-index: 6;
@@ -62,7 +64,7 @@
   transition: width var(--dur-slow) var(--ease);
 }
 
-@media (max-width: 760px) {
+@container topbar (max-width: 760px) {
   .bar {
     display: none;
   }
@@ -241,10 +243,10 @@
 
 .side .list {
   padding: 4px 6px;
+  --list-cols: 40px minmax(0, 1fr) auto;
 }
 
 .row {
-  grid-template-columns: 40px minmax(0, 1fr) auto;
   align-items: baseline;
   gap: 8px;
   padding: 7px 8px;
@@ -500,7 +502,7 @@
   margin: -2px 0 0;
 }
 
-@media (max-width: 560px) {
+@container page (max-width: 512px) {
   .guess-alts {
     grid-template-columns: minmax(0, 1fr);
   }

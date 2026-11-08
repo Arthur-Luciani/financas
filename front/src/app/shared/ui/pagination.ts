@@ -72,7 +72,8 @@ import { PAGE_SIZE, pageCount, pageItems } from '../pagination';
       min-width: 20px;
       color: var(--ink-muted);
     }
-    @media (max-width: 520px) {
+    /* pela página, não pela janela (ADR-0047, item 7) */
+    @container page (max-width: 488px) {
       button {
         min-width: 38px;
       }

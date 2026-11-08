@@ -17,9 +17,9 @@
     @for (b of g.items; track b.id) {
     <div class="list-row batch">
       <span class="cell-date">{{ time(b.at) }}</span>
-      <app-tag class="cause" [tone]="causeTone(b)">{{ causeLabel(b) }}</app-tag>
+      <app-tag class="cause hide-narrow" [tone]="causeTone(b)">{{ causeLabel(b) }}</app-tag>
       <span class="ellipsis">{{ mask(b.summary) }}</span>
-      <span class="counts">{{ counts(b) }}</span>
+      <span class="counts hide-narrow">{{ counts(b) }}</span>
       @if (b.undoneBy !== null) {
       <span class="undone">desfeito</span>
       } @else if (canUndo(b)) {

@@ -114,21 +114,37 @@
   </section>
 
   <section>
-    <div class="section-title">Lista · .list / .list-row · cabeçalho app-column-head</div>
-    <div class="card list">
-      <app-column-head class="demo-row" [columns]="demoColumns" />
-      <button class="list-row demo-row">
-        <span class="cell-date">03/08</span>
-        <span class="ellipsis">Débito · Primor <span class="orig-name">PRIMOR SUPERMERCA</span></span>
-        <app-tag tone="category">Mercado</app-tag>
-        <app-money class="cell-value" [value]="-9.9" inflowSign tone="inflow" />
-      </button>
-      <button class="list-row demo-row">
-        <span class="cell-date">06/08</span>
-        <span class="ellipsis">TED · Salário <app-tag tone="note">📝 agosto</app-tag></span>
-        <app-tag tone="ok">Entrada</app-tag>
-        <app-money class="cell-value" [value]="3500.00" inflowSign tone="inflow" />
-      </button>
+    <div class="section-title">Lista em colunas · .list / .list-row · cabeçalho app-column-head</div>
+    <p class="hint">
+      A lista mede o próprio espaço: as colunas seguem a largura dela, não a da janela (o painel aberto e o celular encolhem igual). A tela
+      só diz as colunas, em <code>--list-cols</code>, <code>--list-cols-medium</code> (lista até 720px) e
+      <code>--list-cols-narrow</code> (até 520px); a célula que não cabe leva <code>.hide-medium</code> ou <code>.hide-narrow</code>, e a
+      coluna do cabeçalho, <code>hide</code>. Na estreita, o cabeçalho some. <code>@media</code> de largura nos CSS de tela o Stylelint
+      reprova (ADR-0047).
+    </p>
+    <div class="demo-widths">
+      @for (w of demoWidths; track w) {
+      <div class="demo-width" [style.width.px]="w">
+        <code>{{ w }}px</code>
+        <div class="card list demo-list">
+          <app-column-head [columns]="demoColumns" />
+          <button class="list-row">
+            <span class="cell-date">03/08</span>
+            <span class="ellipsis">Débito · Primor <span class="orig-name">PRIMOR SUPERMERCA</span></span>
+            <app-tag class="hide-narrow" tone="category">Mercado</app-tag>
+            <app-money class="cell-value" [value]="-9.9" inflowSign tone="inflow" />
+          </button>
+          <button class="list-row">
+            <span class="cell-date">06/08</span>
+            <span class="ellipsis">TED · Salário <app-tag tone="note">📝 agosto</app-tag></span>
+            <app-tag class="hide-narrow" tone="ok">Entrada</app-tag>
+            <app-money class="cell-value" [value]="3500.00" inflowSign tone="inflow" />
+          </button>
+        </div>
+      </div>
+      }
+    </div>
+    <div class="card list demo-list">
       <app-empty-state size="small">Nada encontrado com esses filtros.</app-empty-state>
     </div>
   </section>

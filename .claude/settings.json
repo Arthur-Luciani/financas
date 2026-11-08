@@ -53,7 +53,7 @@
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/tools/lint-ao-editar.mjs\"",
             "timeout": 60,
-            "statusMessage": "ESLint no arquivo do front (ADR-0047)"
+            "statusMessage": "ESLint ou Stylelint no arquivo do front (ADR-0047)"
           }
         ]
       }

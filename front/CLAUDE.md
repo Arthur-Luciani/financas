@@ -30,6 +30,8 @@ de escrever uma interação ou um componente:
 | filtro de opções | `Segmented`, `Chips`, `SearchField` |
 | estado vazio, sem dados do banco, carregando | `EmptyState`, `NoBankData`, `Skeleton` |
 | paginação | `Pagination` e `shared/pagination.ts` (a página na URL) |
+| lista em colunas (as colunas mudam com a largura) | `.list` e `.list-row` (`styles/content.css`): a tela só diz `--list-cols`, `--list-cols-medium` (lista até 720px) e `--list-cols-narrow` (até 520px), e marca a célula que não cabe com `.hide-medium`/`.hide-narrow`; o cabeçalho, `ColumnHead` com `hide` na `Column` (ou `.list-cols` num cabeçalho próprio). Nunca `@media` de largura |
+| o resto que muda com a largura (formulário, topo) | `@container page (max-width: …)`: o `.page` é contêiner, e o limite é o que o conteúdo pede |
 | cabeçalho da tela, cabeçalho de coluna, dica, etiqueta, valor | `PageHeader`, `ColumnHead`, `Tip`, `Tag`, `Money` |
 | trocar de mês | `MonthSwitcher` (`shared/month-switcher.ts`) |
 | esconder os valores | `PrivacyToggle` e `valuesHidden` (`shared/privacy.ts`) |
@@ -48,10 +50,11 @@ ignorar num lugar só.
 
 ## As regras e o que fazer quando reprovam
 
-- O `npm run lint` roda o ESLint e o dependency-cruiser. Tela não importa outra tela; `shared/` não importa tela;
-  tecla (`'Escape'`, `'Enter'`, `'Arrow…'`) e `toast.show(` só em `shared/`. A mensagem de cada regra diz o que usar.
-- Ao editar um `.ts` ou `.html` de `src/`, o hook `PostToolUse` (`tools/lint-ao-editar.mjs`) roda o ESLint no
-  arquivo e devolve o erro na hora. Corrija ali mesmo.
+- O `npm run lint` roda o ESLint, o Stylelint e o dependency-cruiser. Tela não importa outra tela; `shared/` não importa tela;
+  tecla (`'Escape'`, `'Enter'`, `'Arrow…'`) e `toast.show(` só em `shared/`; nenhum `@media` de largura nos CSS de
+  `src/app/` (só a casca, `app.css`). A mensagem de cada regra diz o que usar.
+- Ao editar um `.ts` ou `.html` de `src/` (ou um `.css` de `src/app/`), o hook `PostToolUse` (`tools/lint-ao-editar.mjs`)
+  roda o ESLint (ou o Stylelint) no arquivo e devolve o erro na hora. Corrija ali mesmo.
 - **Não suprima** para passar: nada de `eslint-disable`, supressão nova em `eslint-suppressions.json` ou entrada
   nova no baseline do dependency-cruiser. Corrija o código, como se faz com o ArchUnit. Os dois arquivos só encolhem
   (o ADR-0047, item 4, diz como regenerá-los quando uma violação velha some).

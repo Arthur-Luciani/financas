@@ -63,7 +63,8 @@ code {
   min-width: 0;
 }
 
-@media (max-width: 760px) {
+/* página estreita (celular, painel aberto): pela página, não pela janela (ADR-0047, item 7) */
+@container page (max-width: 560px) {
   .head,
   .add-form {
     flex-direction: column;

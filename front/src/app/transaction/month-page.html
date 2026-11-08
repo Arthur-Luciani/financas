@@ -109,9 +109,9 @@
       <div class="section-title">Fora do normal no dia a dia</div>
       <a class="link-btn" [routerLink]="['/tendencias', month()]">Ver tendências →</a>
     </div>
-    <div class="card highlight-list">
+    <div class="card list highlight-list">
       @for (h of highlights(); track h.accountId) {
-      <div class="highlight">
+      <div class="highlight list-cols">
         <span class="highlight-name">{{ h.name }}</span>
         <app-money class="highlight-value" [value]="h.comparison.last ?? 0" currency />
         <span class="highlight-text" [class.up]="h.up" [class.down]="!h.up">{{ h.text }}</span>
@@ -133,11 +133,11 @@
       }
     </div>
 
-    <div class="card bars">
+    <div class="card list bars">
       @for (b of bars(); track b.group.accountId) {
       <div class="bar-row" [class.open]="openGroup() === b.group.accountId">
         <button
-          class="bar-btn"
+          class="bar-btn list-cols"
           [attr.aria-expanded]="openGroup() === b.group.accountId"
           (click)="toggleGroup(b.group.accountId)"
           (keydown)="onTreeKey($event)"
@@ -147,7 +147,7 @@
             <span class="fill" [style.width.%]="b.width" [style.background]="b.color"></span>
           </span>
           <span class="bar-value">{{ brl(b.value) }}</span>
-          <span class="bar-share">{{ b.share }}%</span>
+          <span class="bar-share hide-narrow">{{ b.share }}%</span>
           <span class="chev">{{ openGroup() === b.group.accountId ? '▾' : '▸' }}</span>
         </button>
 
@@ -159,11 +159,16 @@
             <button (click)="review()">Revisar →</button>
           </div>
           } @if (b.showParts) { @for (p of b.parts; track p.key) {
-          <button class="part-btn" [attr.aria-expanded]="openPart() === p.key" (click)="togglePart(p.key)" (keydown)="onTreeKey($event)">
+          <button
+            class="part-btn list-cols"
+            [attr.aria-expanded]="openPart() === p.key"
+            (click)="togglePart(p.key)"
+            (keydown)="onTreeKey($event)"
+          >
             <span class="part-name">{{ p.name }}</span>
             <span class="track thin"><span class="fill part" [style.width.%]="p.width" [style.background]="b.color"></span></span>
             <span class="part-value">{{ brl(p.value) }}</span>
-            <span class="part-count">{{ p.lines.length }}</span>
+            <span class="part-count hide-narrow">{{ p.lines.length }}</span>
             <span class="chev">{{ openPart() === p.key ? '▾' : '▸' }}</span>
           </button>
           @if (openPart() === p.key) {

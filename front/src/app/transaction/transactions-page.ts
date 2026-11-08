@@ -90,7 +90,12 @@ export class TransactionsPage {
   protected readonly accounts = inject(AccountStore);
   protected readonly drawer = inject(TransactionDrawerStore);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  protected readonly columns: Column[] = [{ label: 'Data' }, { label: 'Descrição' }, { label: 'Categoria' }, { label: 'Valor', end: true }];
+  protected readonly columns: Column[] = [
+    { label: 'Data' },
+    { label: 'Descrição' },
+    { label: 'Categoria', hide: 'narrow' },
+    { label: 'Valor', end: true },
+  ];
   private readonly router = inject(Router);
 
   /** Parâmetro de rota `:period`; sem ele, o último mês com dado. */

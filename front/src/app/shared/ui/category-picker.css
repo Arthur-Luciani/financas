@@ -110,7 +110,7 @@ kbd {
   padding: 6px 10px 2px;
 }
 
-.drop .list {
+.drop .options {
   max-height: 300px;
   padding: 0;
 }
@@ -145,7 +145,8 @@ kbd {
   color: var(--ink-muted);
 }
 
-.list {
+.options {
+  padding: 6px 10px;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -336,7 +337,7 @@ kbd {
   width: 100%;
 }
 
-.pop.compact .list {
+.pop.compact .options {
   flex: none;
   max-height: 280px;
 }

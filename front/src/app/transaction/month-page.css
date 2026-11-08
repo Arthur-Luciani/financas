@@ -2,7 +2,8 @@
 
 .tasks {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+  /* nunca mais larga que a página: numa página estreita, uma coluna */
+  grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr));
   gap: 14px;
 }
 
@@ -59,7 +60,7 @@
 
 .totals {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
   gap: 14px;
 }
 
@@ -215,11 +216,12 @@
 
 .highlight-list {
   padding: 8px 24px;
+  /* uma lista em colunas (ADR-0047, item 7): na estreita, o texto desce para a linha de baixo */
+  --list-cols: 200px 130px minmax(0, 1fr);
+  --list-cols-narrow: minmax(0, 1fr) auto;
 }
 
 .highlight {
-  display: grid;
-  grid-template-columns: 200px 130px minmax(0, 1fr);
   gap: 16px;
   align-items: baseline;
   padding: 9px 0;
@@ -249,11 +251,7 @@
   font-weight: 600;
 }
 
-@media (max-width: 760px) {
-  .highlight {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
+@container list (max-width: 520px) {
   .highlight-text {
     grid-column: 1 / -1;
   }
@@ -280,6 +278,17 @@
   padding: 8px 10px;
 }
 
+/* a árvore é uma lista em colunas (ADR-0047, item 7): as colunas seguem a largura do cartão */
+.bar-btn {
+  --list-cols: 200px minmax(0, 1fr) 110px 40px 14px;
+  --list-cols-narrow: 120px minmax(0, 1fr) 90px 14px;
+}
+
+.part-btn {
+  --list-cols: 186px minmax(0, 1fr) 110px 40px 14px;
+  --list-cols-narrow: 110px minmax(0, 1fr) 90px 14px;
+}
+
 .bar-row {
   border-radius: var(--radius);
 }
@@ -303,7 +312,6 @@
 }
 
 .bar-btn {
-  grid-template-columns: 200px minmax(0, 1fr) 110px 40px 14px;
   padding: 10px 14px;
   font-size: var(--text-md);
 }
@@ -388,7 +396,6 @@
 }
 
 .part-btn {
-  grid-template-columns: 186px minmax(0, 1fr) 110px 40px 14px;
   border-top: 1px solid var(--line);
   border-radius: 0;
   padding: 10px 0 10px 14px;
@@ -467,26 +474,6 @@
 
 .tx-value {
   font-weight: 500;
-}
-
-@media (max-width: 760px) {
-  .tasks,
-  .totals {
-    grid-template-columns: 1fr;
-  }
-
-  .bar-btn {
-    grid-template-columns: 120px minmax(0, 1fr) 90px 14px;
-  }
-
-  .part-btn {
-    grid-template-columns: 110px minmax(0, 1fr) 90px 14px;
-  }
-
-  .bar-share,
-  .part-count {
-    display: none;
-  }
 }
 
 .categories > .hint {

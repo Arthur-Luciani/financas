@@ -9,8 +9,13 @@
   color: var(--ink-faint);
 }
 
+/* o editor mede o próprio espaço (o diálogo, o painel do favorecido), não a janela (ADR-0047, item 7) */
+:host {
+  display: block;
+  container: rule-editor / inline-size;
+}
+
 .editor {
-  container-type: inline-size;
   /* alinhado ao texto da linha; quem usa o editor pode trocar */
   padding: 8px 10px 16px var(--rule-editor-indent, 50px);
   display: flex;
@@ -250,14 +255,8 @@
   margin-left: auto;
 }
 
-@media (max-width: 640px) {
-  .editor {
-    padding-left: 10px;
-  }
-}
-
-/* a prévia se ajusta à largura do editor (no painel do favorecido ele é estreito) */
-@container (max-width: 640px) {
+/* a prévia em duas linhas quando o editor é estreito (no diálogo e no painel do favorecido) */
+@container rule-editor (max-width: 640px) {
   .pv-row {
     grid-template-columns: 48px minmax(0, 1fr) auto;
   }
@@ -324,7 +323,12 @@
   grid-template-columns: 1fr;
 }
 
-@container (max-width: 480px) {
+/* celular: sem o recuo, e o "então" numa coluna */
+@container rule-editor (max-width: 480px) {
+  .editor {
+    padding-left: 10px;
+  }
+
   .then-grid {
     grid-template-columns: 1fr;
   }

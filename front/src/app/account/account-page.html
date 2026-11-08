@@ -116,20 +116,20 @@
       <div class="section-title">Mês a mês</div>
     </div>
     <div class="card list ledger">
-      <div class="ledger-head">
+      <div class="ledger-head list-cols">
         <span>Mês</span>
-        <span class="num">Saldo inicial</span>
-        <span class="num">Entradas</span>
-        <span class="num">Saídas</span>
+        <span class="num hide-narrow">Saldo inicial</span>
+        <span class="num hide-narrow">Entradas</span>
+        <span class="num hide-narrow">Saídas</span>
         <span class="num">Saldo final</span>
         <span></span>
       </div>
       @for (m of ledger(); track m.period) { @if (m.coverage !== 'NONE') {
       <div class="list-row ledger-row">
         <span class="month">{{ period(m.period) }}</span>
-        <app-money class="num muted" [value]="m.opening" [signed]="m.opening < 0" />
-        <app-money class="num in" [value]="m.income" inflowSign tone="inflow" />
-        <span class="num out">−<app-money [value]="m.outflow" /></span>
+        <app-money class="num muted hide-narrow" [value]="m.opening" [signed]="m.opening < 0" />
+        <app-money class="num in hide-narrow" [value]="m.income" inflowSign tone="inflow" />
+        <span class="num out hide-narrow">−<app-money [value]="m.outflow" /></span>
         <app-money class="num strong" [value]="m.closing" [signed]="m.closing < 0" />
         <span class="check">
           @if (m.coverage === 'COVERED') {

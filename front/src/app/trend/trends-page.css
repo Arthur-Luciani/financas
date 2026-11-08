@@ -7,9 +7,11 @@
 
 /* os meses lado a lado: uma coluna por mes, os rotulos na primeira */
 
-/* no celular, os meses rolam dentro do cartao (a pagina nao) */
+/* com pouco espaco (celular, painel aberto), os meses rolam dentro do cartao (a pagina nao); o cartao mede o proprio
+   espaco, nao a janela (ADR-0047, item 7) */
 .months-scroll {
   overflow-x: auto;
+  container: months / inline-size;
 }
 
 .months {
@@ -132,16 +134,19 @@
   padding: 0 4px 8px;
 }
 
-/* as colunas acompanham a largura da tabela (a janela menos a barra lateral), não a da janela */
+/* uma lista em colunas (ADR-0047, item 7): as colunas acompanham a largura da tabela, não a da janela */
 .table {
   padding: 8px 10px;
-  container-type: inline-size;
 }
 
 .table-head,
 .line {
-  display: grid;
-  grid-template-columns: 190px minmax(120px, 1fr) 110px 110px 92px 14px;
+  /* a faísca cede até 96px: a linha larga cabe em toda lista acima dos 720px da média */
+  --list-cols: 190px minmax(96px, 1fr) 110px 110px 92px 14px;
+  /* tabela média (janela pela metade, painel aberto): colunas mais justas, sem passar da largura da página (#146) */
+  --list-cols-medium: minmax(140px, 1fr) minmax(0, 96px) 88px 88px 64px 12px;
+  /* no celular, sem a média */
+  --list-cols-narrow: minmax(0, 1fr) 64px 84px 56px 10px;
   gap: 16px;
   align-items: center;
   padding: 9px 14px;
@@ -306,8 +311,9 @@ button.line:hover {
 }
 
 .payee {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 150px 130px 110px;
+  --list-cols: minmax(0, 1fr) 150px 130px 110px;
+  --list-cols-medium: minmax(0, 1fr) 120px 100px;
+  --list-cols-narrow: minmax(0, 1fr) 90px;
   gap: 16px;
   align-items: baseline;
   padding: 5px 0;
@@ -317,7 +323,7 @@ button.line:hover {
   font-size: var(--text-sm);
 }
 
-@media (max-width: 760px) {
+@container months (max-width: 680px) {
   .months {
     grid-template-columns: 96px repeat(var(--cols), minmax(76px, 120px));
     width: max-content;
@@ -327,42 +333,18 @@ button.line:hover {
   }
 }
 
-/* tabela estreita (janela pela metade): colunas mais justas, sem passar da largura da página (#146) */
-@container (max-width: 780px) {
+@container list (max-width: 720px) {
   .table-head,
   .line {
-    grid-template-columns: minmax(140px, 1fr) minmax(0, 96px) 88px 88px 64px 12px;
     gap: 10px;
-  }
-
-  .payee {
-    grid-template-columns: minmax(0, 1fr) 120px 100px;
-  }
-
-  .payee > :nth-child(2) {
-    display: none;
   }
 }
 
-/* no celular, sem a média */
-@container (max-width: 500px) {
+@container list (max-width: 520px) {
   .table-head,
   .line {
-    grid-template-columns: minmax(0, 1fr) 64px 84px 56px 10px;
     gap: 8px;
     padding-left: 8px;
     padding-right: 8px;
-  }
-
-  .avg {
-    display: none;
-  }
-
-  .payee {
-    grid-template-columns: minmax(0, 1fr) 90px;
-  }
-
-  .payee > :nth-child(3) {
-    display: none;
   }
 }

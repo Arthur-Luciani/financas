@@ -93,19 +93,19 @@
       }
     </div>
 
-    <div class="card table">
-      <div class="table-head">
+    <div class="card list table">
+      <div class="table-head list-cols">
         <span>Categoria</span>
         <span></span>
         <span class="num">{{ toName() }}</span>
-        <span class="num avg">Média</span>
+        <span class="num avg hide-narrow">Média</span>
         <span class="num">Variação</span>
         <span></span>
       </div>
 
       @for (r of rows(); track r.row.key) {
       <div class="item" [class.open]="open() === r.category.accountId">
-        <button class="line" (click)="toggle(r.category.accountId)">
+        <button class="line list-cols" (click)="toggle(r.category.accountId)">
           <span class="name" [class.uncategorized]="r.category.accountId === null">{{ r.row.name }}</span>
           <ng-container *ngTemplateOutlet="spark; context: { $implicit: r.row }" />
           <ng-container *ngTemplateOutlet="figures; context: { $implicit: r.row }" />
@@ -115,7 +115,7 @@
         @if (open() === r.category.accountId) {
         <div class="detail" animate.enter="anim-expand">
           @for (p of parts(r.category); track p.key) {
-          <div class="line part">
+          <div class="line part list-cols">
             <span class="name">{{ p.name }}</span>
             <ng-container *ngTemplateOutlet="spark; context: { $implicit: p }" />
             <ng-container *ngTemplateOutlet="figures; context: { $implicit: p }" />
@@ -125,10 +125,10 @@
           <div class="payees">
             <div class="payees-title">Quem mais pesa</div>
             @for (p of list; track p.payee.payeeId ?? p.payee.name) {
-            <div class="payee">
+            <div class="payee list-cols">
               <span class="ellipsis">{{ p.payee.name }}</span>
-              <span class="muted">{{ presence(p.payee.months) }}</span>
-              <span class="num muted"> <app-money [value]="p.perMonth" /> /mês </span>
+              <span class="muted hide-medium">{{ presence(p.payee.months) }}</span>
+              <span class="num muted hide-narrow"> <app-money [value]="p.perMonth" /> /mês </span>
               <app-money class="num" [value]="p.total" />
             </div>
             }
@@ -159,7 +159,7 @@
     <app-money [value]="row.comparison.last" />
     } @else { — }
   </span>
-  <span class="num muted avg">
+  <span class="num muted avg hide-narrow">
     @if (row.comparison.average !== null) {
     <app-money [value]="row.comparison.average" />
     } @else { — }

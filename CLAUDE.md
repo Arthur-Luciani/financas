@@ -37,7 +37,7 @@ O app antigo (v0, PDF do Santander) saiu do repositório na R7. O banco dele
 | O Piloto: trabalho grande anda sozinho, uma etapa por sessão, pelo contrato do plano (ADR-0037; etapa de tela sem `### Desenho`, com prints do `comprovar-pr`: não há `conferir-desenho`, #299) | `docs/plan/processo.md` itens 4 e 7, `docs/plan/fluxo-autonomo.md` |
 | Comprovar PR visual com prints ou GIF da demonstração (qualquer ambiente) | `docs/plan/processo.md` item 8, `tools/comprovar-pr.mjs`, skill `.claude/skills/comprovar-pr/` |
 | Jornadas ponta a ponta (Playwright e axe sobre a demonstração, tela contra API) | `docs/plan/processo.md` item 9, `tools/e2e/` |
-| O front: o que já existe em `shared/` e no catálogo (`/componentes`), e as fronteiras (dependency-cruiser, ESLint, o lint ao editar) | `front/CLAUDE.md`, `docs/adr/0047-fronteiras-do-front.md` |
+| O front: o que já existe em `shared/` e no catálogo (`/componentes`), e as fronteiras (dependency-cruiser, ESLint, Stylelint, o lint ao editar) | `front/CLAUDE.md`, `docs/adr/0047-fronteiras-do-front.md` |
 | Como o Cofre funciona (domínio e tabelas) | `docs/dominio.md`; a vitrine para gente, `README.md` (inglês) e `README.pt-BR.md` (os dois mudam juntos) |
 | Montar, rodar e testar; a demonstração e o roteiro dela; o caminho até a release | `docs/desenvolvimento.md` |
 | As rotas da API, uma linha cada (o contrato formal é o `contrato/openapi.json`) | `docs/api.md` |
@@ -179,7 +179,7 @@ mvn test-compile pitest:mutationCoverage -Dskip.installnodenpm -Dskip.npm   # te
 mvn test -Dtest=OpenApiContratoTest -Dcontrato.atualizar=true   # (em back/) reescreve contrato/openapi.json quando uma view da API mudou (ADR-0032)
 cd ../front; npm run api:gerar                     # gera src/app/api/schema.d.ts do contrato/openapi.json; os dois vão no PR
 npm test                                           # testes do front (Vitest)
-npm run lint; npm run format:check                 # ESLint, fronteiras (ADR-0047) e Prettier do front (o mvn install também roda); npm run format reformata
+npm run lint; npm run format:check                 # ESLint, Stylelint, fronteiras (ADR-0047) e Prettier do front (o mvn install também roda); npm run format reformata
 cd ..; Invoke-Pester deploy/tests                  # motor (PowerShell 5.1; como administrador, com os de ACL)
 node tools/verificar.mjs                           # docs e processo (ADR-0026): ADRs, links, conflitos, Mermaid
 node --test tools/*.test.mjs                       # testes do verificador, do comprovar-pr e dos helpers das jornadas

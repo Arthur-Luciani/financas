@@ -5,20 +5,24 @@ export interface Column {
   label: string;
   /** Alinha o texto a direita, como os numeros da coluna. */
   end?: boolean;
+  /** A coluna some na lista media (ate 720px) ou na estreita (ate 520px), como a celula com `.hide-medium`/`.hide-narrow`. */
+  hide?: 'medium' | 'narrow';
 }
 
 /**
- * Cabecalho de colunas de uma lista em grade. Nao define as colunas: a tela aplica a ele o mesmo
- * `grid-template-columns`, `gap` e `padding` da linha (`.row, app-column-head { ... }`), para alinhar.
- * No celular, onde a linha vira bloco, a tela o esconde (`app-column-head { display: none }`).
+ * Cabecalho de colunas de uma lista em grade (`.list`, ADR-0047, item 7). As colunas sao as da linha: as variaveis
+ * `--list-cols`, `--list-cols-medium` e `--list-cols-narrow` que a tela da a lista, nas mesmas larguras da lista
+ * (`styles/content.css`); a coluna com `hide` some junto com a celula, e na lista estreita o cabecalho todo some. O
+ * `gap` e o `padding` a tela aplica a ele como a linha (`.row, app-column-head { ... }`).
  * Fica escondido do leitor de tela: as linhas ja se leem inteiras.
  */
 @Component({
   selector: 'app-column-head',
-  host: { 'aria-hidden': 'true' },
+  // as colunas e o esconder das celulas sao os da linha: a grade comum de styles/content.css (.list-cols)
+  host: { class: 'list-cols', 'aria-hidden': 'true' },
   template: `
     @for (c of columns(); track $index) {
-      <span [class.end]="c.end">{{ c.label }}</span>
+      <span [class.end]="c.end" [class.hide-medium]="c.hide === 'medium'" [class.hide-narrow]="c.hide === 'narrow'">{{ c.label }}</span>
     }
   `,
   styles: `
@@ -38,6 +42,12 @@ export interface Column {
     }
     .end {
       text-align: right;
+    }
+    /* na lista estreita (o mesmo limite de styles/content.css), o cabecalho some */
+    @container list (max-width: 520px) {
+      :host {
+        display: none;
+      }
     }
   `,
 })

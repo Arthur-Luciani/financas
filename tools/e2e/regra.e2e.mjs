@@ -150,10 +150,10 @@ jornada('no editor de regra, os dois seletores (favorecido e categoria) responde
   // a tela atualiza o campo no quadro seguinte
   await page.waitForFunction(() => document.querySelector('app-payee-picker .search input')?.value === '');
   assert.ok(await busca.isVisible(), 'e a lista continua aberta');
-  const linha = page.locator('app-payee-picker .list .row').nth(2);
+  const linha = page.locator('app-payee-picker .options .row').nth(2);
   const nome = texto(await linha.locator('.label').innerText());
   await linha.hover();
-  await page.locator('app-payee-picker .list .row.active', { hasText: nome }).waitFor();
+  await page.locator('app-payee-picker .options .row.active', { hasText: nome }).waitFor();
   await page.keyboard.press('Enter');
   await busca.waitFor({ state: 'detached' });
   assert.equal(texto(await condicao.locator('app-payee-picker .field b').innerText()), nome, 'o ↵ escolheu a linha do mouse');
