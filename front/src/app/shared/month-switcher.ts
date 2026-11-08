@@ -9,15 +9,16 @@ import { Popover } from './ui/popover';
 
 /** Largura de um mês na tira: "Ago/2026" no computador; "Ago" com o ano embaixo no celular. */
 const ITEM = 84;
-const ITEM_COMPACT = 58;
+const ITEM_COMPACT = 52;
+/** O lado das setas e do calendário (no celular, o alvo de toque). */
+const ARROW = 34;
+const ARROW_COMPACT = 44;
 const GAP = 4;
 /** O recheio da tira, de cada lado. */
 const PADDING = 3;
-/** As duas setas e o calendário, com os espaços entre eles e o recheio da tira. */
-const CONTROLS = 3 * 34 + 4 * GAP + 2 * PADDING;
-/** Meses visíveis no computador, conforme a largura; no celular, sempre o mínimo. */
+/** Meses visíveis, no máximo: 6 no computador, 3 no celular; com menos espaço, menos (até 1). */
 const MAX_VISIBLE = 6;
-const MIN_VISIBLE = 3;
+const MAX_VISIBLE_COMPACT = 3;
 /** O mesmo corte do resto do app para o celular. */
 const PHONE = '(max-width: 760px)';
 
@@ -175,8 +176,8 @@ const MONTHS_OF_YEAR = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '1
       margin-right: 4px;
     }
     .arrow {
-      min-width: 34px;
-      min-height: 34px;
+      min-width: ${ARROW}px;
+      min-height: ${ARROW}px;
       font-size: var(--text-2xl);
       line-height: 1;
       display: flex;
@@ -184,8 +185,8 @@ const MONTHS_OF_YEAR = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '1
       justify-content: center;
     }
     :host(.compact) .arrow {
-      min-width: 44px;
-      min-height: 44px;
+      min-width: ${ARROW_COMPACT}px;
+      min-height: ${ARROW_COMPACT}px;
       font-size: var(--text-3xl);
     }
     .calendar svg {
@@ -346,11 +347,24 @@ export class MonthSwitcher implements OnDestroy {
   /** todos os meses (com e sem cobertura), em ordem */
   protected readonly all = computed(() => this.overview.overview()?.months ?? []);
 
-  /** o celular: 3 meses, com o ano embaixo */
+  /** o celular: até 3 meses, com o ano embaixo, e os alvos de toque maiores */
   protected readonly compact = signal(false);
-  /** quantos meses cabem na largura (no celular, sempre o mínimo) */
-  private readonly fits = signal(MAX_VISIBLE);
-  protected readonly visible = computed(() => Math.min(this.compact() ? MIN_VISIBLE : this.fits(), this.all().length));
+  /** a largura que o seletor tem para a tira (a do componente, menos o prefixo); null antes de medir */
+  private readonly room = signal<number | null>(null);
+  /**
+   * Quantos meses cabem (#492): pela largura que o seletor tem na página, não pela janela; o painel aberto e a página
+   * estreita deixam menos meses à vista, até 1, e a tira nunca passa da página.
+   */
+  private readonly fits = computed(() => {
+    const compact = this.compact();
+    const max = compact ? MAX_VISIBLE_COMPACT : MAX_VISIBLE;
+    const room = this.room();
+    if (room === null) return max;
+    const controls = 3 * (compact ? ARROW_COMPACT : ARROW) + 4 * GAP + 2 * PADDING;
+    const fit = Math.floor((room - controls + GAP) / ((compact ? ITEM_COMPACT : ITEM) + GAP));
+    return Math.max(1, Math.min(max, fit));
+  });
+  protected readonly visible = computed(() => Math.min(this.fits(), this.all().length));
 
   /** o mês aberto na lista; fora dela, o último (a tira encosta na direita, sem mês ligado) */
   private readonly index = computed(() => this.all().findIndex((m) => m.period === this.current()));
@@ -433,14 +447,15 @@ export class MonthSwitcher implements OnDestroy {
     this.phone?.removeEventListener('change', this.onPhoneChange);
   }
 
-  /** Quantos meses cabem na largura do seletor, entre 3 e 6. */
+  /** Guarda a largura que a tira tem (a conta dos meses é o `fits`). */
   private measure(width: number): void {
-    const fit = Math.floor((width - CONTROLS - this.prefixWidth() + GAP) / (ITEM + GAP));
-    this.fits.set(Math.max(MIN_VISIBLE, Math.min(MAX_VISIBLE, fit)));
+    this.room.set(width - this.prefixWidth());
   }
 
+  /** O prefixo ("até"), com a margem dele e o espaço até a primeira seta. */
   private prefixWidth(): number {
-    return this.host.nativeElement.querySelector<HTMLElement>('.prefix')?.offsetWidth ?? 0;
+    const prefix = this.host.nativeElement.querySelector<HTMLElement>('.prefix');
+    return prefix ? prefix.offsetWidth + (Number.parseFloat(getComputedStyle(prefix).marginRight) || 0) + GAP : 0;
   }
 
   /** Vai ao mês de índice `i` (preso às pontas). */
