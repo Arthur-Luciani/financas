@@ -97,12 +97,13 @@ section {
 /* livro mes a mes */
 .ledger {
   padding: 4px 18px;
+  --list-cols: minmax(120px, 1.2fr) repeat(4, minmax(90px, 1fr)) 24px;
+  /* na estreita, o mês, o saldo final e a marca de conferido */
+  --list-cols-narrow: minmax(0, 1fr) auto 24px;
 }
 
 .ledger-head,
 .ledger-row {
-  display: grid;
-  grid-template-columns: minmax(120px, 1.2fr) repeat(4, minmax(90px, 1fr)) 24px;
   gap: 14px;
   align-items: center;
 }
@@ -151,7 +152,8 @@ section {
 }
 
 .ledger-row.missing {
-  grid-template-columns: minmax(120px, 1.2fr) minmax(0, 1fr) auto;
+  --list-cols: minmax(120px, 1.2fr) minmax(0, 1fr) auto;
+  --list-cols-narrow: minmax(0, 1fr) auto;
   color: var(--ink-soft);
 }
 
@@ -167,7 +169,8 @@ section {
   margin: 0;
 }
 
-@media (max-width: 760px) {
+/* abaixo de ~640px de página o saldo grande e a coluna ao lado (mín. 220px) não cabem com folga: empilha */
+@container page (max-width: 640px) {
   .hero {
     grid-template-columns: 1fr;
   }
@@ -177,18 +180,6 @@ section {
     padding-left: 0;
     border-top: var(--ledger);
     padding-top: 16px;
-  }
-
-  .ledger-head {
-    display: none;
-  }
-
-  .ledger-row {
-    grid-template-columns: 1fr auto;
-  }
-
-  .ledger-row > .num:not(.strong) {
-    display: none;
   }
 }
 

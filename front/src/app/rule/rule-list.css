@@ -1,20 +1,24 @@
 :host {
   display: block;
-  /* a lista se ajusta à largura de onde está (a tela de Regras ou o painel do favorecido), não à da janela */
-  container-type: inline-size;
+  /* a lista se ajusta à largura de onde está (a tela de Regras ou o painel do favorecido), não à da janela: é uma
+     lista em colunas (ADR-0047, item 7) */
+  container: list / inline-size;
+  /* colunas fixas nas duas pontas: o cabecalho e a linha sao grades separadas e `auto` nao alinharia */
+  --list-cols: minmax(0, 1fr) 170px 150px;
+  /* na estreita, uma coluna só: a regra, a contagem e as ações, uma embaixo da outra */
+  --list-cols-narrow: minmax(0, 1fr);
 }
 
-/* colunas fixas nas duas pontas: o cabecalho e a linha sao grades separadas e `auto` nao alinharia */
 .row,
 app-column-head {
-  grid-template-columns: minmax(0, 1fr) 170px 150px;
   gap: 12px;
   padding: 6px 10px;
 }
 
 .row.with-pos,
 app-column-head.with-pos {
-  grid-template-columns: 28px minmax(0, 1fr) 170px 150px;
+  --list-cols: 28px minmax(0, 1fr) 170px 150px;
+  --list-cols-narrow: 24px minmax(0, 1fr);
 }
 
 .pos {
@@ -96,20 +100,7 @@ app-column-head.with-pos {
   min-width: 64px;
 }
 
-@container (max-width: 640px) {
-  app-column-head {
-    display: none;
-  }
-
-  .row,
-  .row.with-pos {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .row.with-pos {
-    grid-template-columns: 24px minmax(0, 1fr);
-  }
-
+@container list (max-width: 520px) {
   .with-pos .count-tx,
   .with-pos .row-actions {
     grid-column: 2;

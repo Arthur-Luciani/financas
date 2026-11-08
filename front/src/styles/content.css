@@ -4,6 +4,8 @@
   display: flex;
   flex-direction: column;
   gap: 24px;
+  /* o que muda com a largura pergunta ao espaço da página, não à janela (ADR-0047, item 7) */
+  container: page / inline-size;
 }
 
 .card {
@@ -41,11 +43,18 @@
 }
 
 /*
- * Lista num cartao: linhas com fio entre elas e fundo no hover. As colunas de cada tela
- * ficam na tela (grid-template-columns); aqui so o que e igual em todas.
+ * Lista num cartao: linhas com fio entre elas e fundo no hover.
+ *
+ * Listas em colunas (ADR-0047, item 7; #476): a lista mede o proprio espaco, e as colunas seguem a largura dela, nao a
+ * da janela; o painel aberto e o celular encolhem a lista do mesmo jeito. A tela so diz as colunas, por variavel, em
+ * tres larguras: --list-cols (larga), --list-cols-medium (lista ate 720px) e --list-cols-narrow (ate 520px); a que
+ * faltar herda a maior. A linha (.list-row) e o cabecalho (app-column-head) usam a mesma variavel; um cabecalho
+ * proprio (as iniciais dos meses em Recorrentes) leva .list-cols para seguir as mesmas colunas. A celula que nao
+ * cabe leva .hide-medium ou .hide-narrow (no cabecalho, `hide` na Column); na estreita, o app-column-head some.
  */
 .list {
   padding: 6px 10px;
+  container: list / inline-size;
 }
 
 .list-row {
@@ -64,6 +73,37 @@
   color: var(--ink);
   text-align: left;
   transition: background-color var(--dur-fast) var(--ease);
+}
+
+.list-row,
+.list-cols {
+  display: grid;
+  grid-template-columns: var(--list-cols);
+}
+
+@container list (max-width: 720px) {
+  .list-row,
+  .list-cols {
+    grid-template-columns: var(--list-cols-medium, var(--list-cols));
+  }
+
+  /* tres classes: vence o display que a tela der a celula */
+  .list .list-row .hide-medium,
+  .list .list-cols .hide-medium {
+    display: none;
+  }
+}
+
+@container list (max-width: 520px) {
+  .list-row,
+  .list-cols {
+    grid-template-columns: var(--list-cols-narrow, var(--list-cols-medium, var(--list-cols)));
+  }
+
+  .list .list-row .hide-narrow,
+  .list .list-cols .hide-narrow {
+    display: none;
+  }
 }
 
 .list-row:first-child {

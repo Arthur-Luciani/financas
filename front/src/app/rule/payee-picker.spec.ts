@@ -38,8 +38,8 @@ describe('app-payee-picker', () => {
 
   const field = (): HTMLButtonElement => el.querySelector<HTMLButtonElement>('.field')!;
   const search = (): HTMLInputElement => el.querySelector<HTMLInputElement>('.search input')!;
-  const labels = (): string[] => [...el.querySelectorAll('.list .row .label')].map((n) => n.textContent!.trim());
-  const headings = (): string[] => [...el.querySelectorAll('.list .heading')].map((n) => n.textContent!.trim());
+  const labels = (): string[] => [...el.querySelectorAll('.options .row .label')].map((n) => n.textContent!.trim());
+  const headings = (): string[] => [...el.querySelectorAll('.options .heading')].map((n) => n.textContent!.trim());
 
   async function open(): Promise<void> {
     field().click();
@@ -78,13 +78,13 @@ describe('app-payee-picker', () => {
     const all = labels();
     expect(all.slice(0, 5)).toEqual(['Mercado', 'Aurora', 'Ótica', 'Padaria', 'Banca']);
     expect(all.slice(5)).toEqual(['Aurora', 'Banca', 'Mercado', 'Ótica', 'Padaria', 'Sem uso', 'Zé da Feira']);
-    expect(el.querySelector('.list .row .row-hint')!.textContent).toBe('30 transações');
+    expect(el.querySelector('.options .row .row-hint')!.textContent).toBe('30 transações');
   });
 
   it('usa o singular com uma transação', async () => {
     await create();
     await open();
-    const zeh = [...el.querySelectorAll('.list .row')].find((r) => r.textContent!.includes('Zé da Feira'))!;
+    const zeh = [...el.querySelectorAll('.options .row')].find((r) => r.textContent!.includes('Zé da Feira'))!;
     expect(zeh.querySelector('.row-hint')!.textContent).toBe('1 transação');
   });
 
@@ -105,7 +105,7 @@ describe('app-payee-picker', () => {
   it('marca o escolhido', async () => {
     await create(2);
     await open();
-    const marked = [...el.querySelectorAll('.list .row[aria-selected="true"]')];
+    const marked = [...el.querySelectorAll('.options .row[aria-selected="true"]')];
     expect(marked.length).toBe(1);
     expect(marked[0].querySelector('.mark')!.textContent).toBe('✓');
   });
@@ -136,10 +136,10 @@ describe('app-payee-picker', () => {
   it('o mouse marca a linha e o ↵ escolhe a que está sob ele; compondo um acento, o ↵ não escolhe', async () => {
     await create();
     await open();
-    const banca = [...el.querySelectorAll<HTMLElement>('.list .row')].find((r) => r.textContent!.includes('Banca'))!;
+    const banca = [...el.querySelectorAll<HTMLElement>('.options .row')].find((r) => r.textContent!.includes('Banca'))!;
     banca.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
     await render();
-    expect(el.querySelector('.list .row.active .label')!.textContent!.trim()).toBe('Banca');
+    expect(el.querySelector('.options .row.active .label')!.textContent!.trim()).toBe('Banca');
     const composing = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, isComposing: true });
     search().dispatchEvent(composing);
     await render();
@@ -174,7 +174,7 @@ describe('app-payee-picker', () => {
     await create();
     await open();
     expect(el.querySelector('.field + app-popover.pop')).not.toBeNull();
-    el.querySelector<HTMLElement>('.list .row')!.click();
+    el.querySelector<HTMLElement>('.options .row')!.click();
     await new Promise((r) => setTimeout(r));
     expect(document.activeElement).toBe(field());
   });
@@ -189,7 +189,7 @@ describe('app-payee-picker', () => {
   it('clicar numa linha escolhe', async () => {
     await create();
     await open();
-    [...el.querySelectorAll<HTMLElement>('.list .row')].find((r) => r.textContent!.includes('Banca'))!.click();
+    [...el.querySelectorAll<HTMLElement>('.options .row')].find((r) => r.textContent!.includes('Banca'))!.click();
     expect(picked).toEqual([6]);
   });
 

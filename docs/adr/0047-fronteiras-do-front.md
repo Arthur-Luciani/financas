@@ -6,7 +6,9 @@ status: aceito
 
 ## Status
 Aceito (2026-11-07). Origem: [#475](https://github.com/Arthur-Luciani/financas/issues/475): a etapa 1 pôs as regras e
-desfez o ciclo `transaction ↔ rule` (itens 1 a 5); a etapa 2, o que guia quem escreve (item 6).
+desfez o ciclo `transaction ↔ rule` (itens 1 a 5); a etapa 2, o que guia quem escreve (item 6). A
+[#476](https://github.com/Arthur-Luciani/financas/issues/476), etapa 5, acrescentou a largura do contêiner e o Stylelint
+(item 7).
 
 ## Contexto
 Uma parte grande dos bugs do front vem de a mesma coisa estar escrita em mais de um lugar e as cópias se
@@ -57,7 +59,11 @@ o dependency-cruiser não acusa entrada velha do baseline, então o teste do ite
 importação o regenera
 (`npx depcruise src --config .dependency-cruiser.cjs --output-type baseline --output-to .dependency-cruiser-known-violations.json`).
 Nunca se acrescenta entrada nova (nem `eslint-disable`) para passar: corrige-se o código, como com o ArchUnit.
-A consolidação do que já está duplicado é de outra issue, e é ela que esvazia os dois arquivos.
+A consolidação do que já está duplicado é de outra issue, e é ela que esvazia os dois arquivos: a #476 consolidou o
+teclado das listas, o seletor, os avisos, o painel lateral e as listas em colunas; o que sobrou (o `OverviewStore` e o
+diálogo de regra importados por outras telas, as teclas da Revisão e do editor de regra) ficou para a
+[#491](https://github.com/Arthur-Luciani/financas/issues/491). O Stylelint (item 7) nasceu sem violação, e
+por isso sem arquivo de suppressions.
 
 ### 5. Um teste mostra a violação nova reprovando
 `front/fronteiras/fronteiras.test.mjs` (no `npm run lint`) passa código novo pelo ESLint e um exemplo
@@ -79,6 +85,28 @@ As regras reprovam a cópia depois de escrita; o resto faz a sessão do Claude (
   pedem, no plano, o que de `shared/` será usado e criado e, num bug, a mesma regra nos outros caminhos; a revisão e
   o template do PR perguntam se o PR duplica algo de `shared/` ou de outra tela.
 
+### 7. A largura é a do contêiner, não a da janela
+Uma tela não sabe quanto espaço tem pela janela: o painel lateral aberto, o diálogo e a barra lateral comem largura, e
+a tela que perguntava `@media (max-width: 760px)` quebrava do seu jeito quando o espaço acabava sem a janela mudar
+(#146, #460, #471). Desde a #476 (etapa 5):
+
+- **Lista em colunas**: `.list` (`styles/content.css`) é um contêiner (`container: list`), e a tela só diz as colunas,
+  por variável, em três larguras: `--list-cols` (larga), `--list-cols-medium` (lista até 720px) e `--list-cols-narrow`
+  (até 520px); a que faltar herda a maior. A linha (`.list-row`), o cabeçalho (`app-column-head`) e um cabeçalho
+  próprio (`.list-cols`) usam a mesma variável; a célula que não cabe leva `.hide-medium` ou `.hide-narrow` (no
+  cabeçalho, `hide` na `Column`), e na estreita o cabeçalho some. O painel aberto e o celular encolhem a lista do
+  mesmo jeito.
+- **O resto** (formulário, topo de tela, barra) pergunta ao espaço da página: `.page` também é contêiner
+  (`container: page`), e a tela usa `@container page (…)` com o limite que o conteúdo pede. Um componente que mede o
+  próprio espaço (o editor de regra, a barra da Revisão, o cartão dos meses em Tendências) nomeia o contêiner dele.
+- **O Stylelint reprova `@media` de largura** (`width`, `min-width`, `max-width`, também `device-` e a sintaxe de
+  intervalo) nos CSS de `src/app/` (`front/stylelint.config.mjs`, regra `media-feature-name-disallowed-list`), com a
+  mensagem que diz o que usar e aponta este ADR. Roda no `npm run lint` (`lint:css`) e no hook do item 6, e o teste do
+  item 5 mostra a regra reprovando. Altura, `hover` e `prefers-*` continuam livres.
+- **Exceções nomeadas**: a casca (`src/app/app.css`), que responde mesmo à janela (a barra lateral vira faixa no
+  celular), e `src/styles/` (global: o recuo do conteúdo pelo painel). O estilo inline dos componentes (`styles:` num
+  `.ts`) o Stylelint não lê; a regra vale para eles também, e a revisão confere.
+
 ## Alternativas consideradas
 - **Só regra escrita (no `CLAUDE.md`)**: não reprova nada; o ArchUnit existe no back justamente porque a regra
   escrita não bastou.
@@ -86,6 +114,9 @@ As regras reprovam a cópia depois de escrita; o resto faz a sessão do Claude (
   dependency-cruiser expressa "tela importa só ela mesma" numa regra e tem o baseline.
 - **Lista fixa das pastas de tela**: a tela nova ficaria fora da regra; tela é toda pasta que não é `shared/`, `api/`
   nem `ledger/`.
+- **Um componente de lista (com as colunas por input)** em vez de variáveis de CSS: cada lista tem células
+  diferentes (etiqueta, valor, pontinhos dos meses), e o componente teria de projetar cada uma; as variáveis deixam o
+  HTML da tela como está e põem num lugar só o que todas repetiam (as três larguras, o cabeçalho, o esconder).
 - **Consertar tudo antes de ligar as regras**: misturaria a mudança de comportamento (consolidar teclado e avisos) com
   a de estrutura. Congelar e encolher deixa a regra valer já para o código novo.
 
@@ -95,8 +126,11 @@ As regras reprovam a cópia depois de escrita; o resto faz a sessão do Claude (
   (`shared/learned.ts`), o nome do favorecido (`shared/payee.ts`), o seletor de categoria (`shared/ui/category-picker`
   e `shared/category-search.ts`) e o `AccountStore` (`ledger/account-store.ts`, para o seletor em `shared/` não
   importar tela). O `PayeeOption` foi para o `rule/payee-picker.ts`, que importava o `rule-editor` que o importa.
-- O front ganha uma dependência de desenvolvimento (`dependency-cruiser`) e o `npm run lint` fica uns segundos mais
-  lento.
+- O front ganha duas dependências de desenvolvimento (`dependency-cruiser` e `stylelint`) e o `npm run lint` fica uns
+  segundos mais lento.
+- Com a largura do contêiner, o que antes mudava só pela janela muda também quando o painel abre ou a janela do
+  computador é estreita: a lista de Transações numa janela de 1100px com o painel aberto já tem a forma do celular.
+  Os limites de cada tela foram escolhidos pelo conteúdo, não copiados dos 760px da janela.
 - Regra de seletor (`no-restricted-syntax`) acha a forma, não a intenção (a tecla é comparada sem caixa, mas por outra
   forma, como uma tabela de teclas, passa).
   Ela pega o caso comum; a revisão pega o resto.

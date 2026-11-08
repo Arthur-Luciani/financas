@@ -107,9 +107,11 @@ export class ComponentsPage {
   protected readonly demoColumns: Column[] = [
     { label: 'Data' },
     { label: 'Descrição' },
-    { label: 'Categoria' },
+    { label: 'Categoria', hide: 'narrow' },
     { label: 'Valor', end: true },
   ];
+  /** as larguras de lista que o catálogo mostra lado a lado (a grade segue a da lista, não a da janela) */
+  protected readonly demoWidths = [760, 600, 360];
 
   protected readonly tones: { tone: TagTone; label: string }[] = [
     { tone: 'neutral', label: '2 regras' },

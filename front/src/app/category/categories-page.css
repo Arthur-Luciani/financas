@@ -128,7 +128,8 @@
 /* tela estreita: as acoes que nao cabem ao lado do nome descem para a linha de baixo, em vez de
    alargar a pagina, e ficam sempre visiveis (escondidas, com mouse, a linha de baixo ficaria vazia);
    nos formularios em linha, o campo ocupa a linha e os botoes descem juntos */
-@media (max-width: 760px) {
+/* página estreita (celular, painel aberto): pela página, não pela janela (ADR-0047, item 7) */
+@container page (max-width: 560px) {
   .line,
   .actions,
   .inline {

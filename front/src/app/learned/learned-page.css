@@ -13,9 +13,15 @@
   text-decoration: none;
 }
 
+.list {
+  --list-cols: minmax(0, 1fr) minmax(0, 190px) 100px 110px;
+  /* com o painel aberto a lista encolhe: a coluna de transações sai (o painel mostra a contagem) e o nome ganha espaço */
+  --list-cols-medium: minmax(0, 1fr) minmax(0, 170px) 110px;
+  --list-cols-narrow: minmax(0, 1fr) 100px;
+}
+
 .row,
 app-column-head {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 190px) 100px 110px;
   gap: 12px;
   padding: 7px 10px;
 }
@@ -143,38 +149,8 @@ app-column-head {
   padding-left: 0;
 }
 
-/* com o painel aberto a lista encolhe: a coluna de transações sai (o painel mostra a contagem) e o nome ganha espaço */
-.list {
-  container-type: inline-size;
-}
-
-@container (max-width: 720px) {
-  .row,
-  app-column-head {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 170px) 110px;
-  }
-
-  .count-tx,
-  app-column-head ::ng-deep span:nth-child(3) {
-    display: none;
-  }
-}
-
-@media (max-width: 760px) {
-  .row {
-    grid-template-columns: minmax(0, 1fr) 100px;
-  }
-
-  app-column-head {
-    display: none;
-  }
-
-  .cat,
-  .count-tx {
-    display: none;
-  }
-
-  /* o nome inteiro primeiro; as etiquetas descem para a linha de baixo */
+/* na lista estreita, o nome inteiro primeiro; as etiquetas descem para a linha de baixo */
+@container list (max-width: 520px) {
   .who {
     flex-wrap: wrap;
     row-gap: 4px;

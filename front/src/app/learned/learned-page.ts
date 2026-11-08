@@ -111,8 +111,8 @@ export class LearnedPage {
 
   protected readonly columns: Column[] = [
     { label: 'Favorecido' },
-    { label: 'Vai para' },
-    { label: 'Transações', end: true },
+    { label: 'Vai para', hide: 'narrow' },
+    { label: 'Transações', end: true, hide: 'medium' },
     { label: 'Total', end: true },
   ];
   protected readonly entries = signal<PayeeEntry[]>([]);

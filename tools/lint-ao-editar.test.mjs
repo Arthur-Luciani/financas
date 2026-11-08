@@ -25,6 +25,10 @@ describe('qual arquivo lintar', () => {
     assert.deepEqual(alvo('/repo/.claude/worktrees/w/front/src/app/x.ts'), { front: '/repo/.claude/worktrees/w/front', arquivo: 'src/app/x.ts' });
   });
 
+  test('.css de tela (front/src/app), para o Stylelint (#476)', () => {
+    assert.deepEqual(alvo('/repo/front/src/app/a/tela.css'), { front: '/repo/front', arquivo: 'src/app/a/tela.css' });
+  });
+
   test('fora de front/src, outra extensão, front sem ESLint ou sem caminho, nada', () => {
     for (const file_path of ['/repo/back/src/A.java', '/repo/front/src/styles/base.css', '/repo/tools/x.ts', '/repo/front/e2e/x.ts', '/outro/front/src/a.ts']) {
       assert.equal(alvo(file_path), null, file_path);
@@ -32,6 +36,10 @@ describe('qual arquivo lintar', () => {
     assert.equal(arquivoDoFront({}, '/repo', existe), null);
     assert.equal(arquivoDoFront({ tool_input: {} }, '/repo', existe), null);
   });
+});
+
+test('a mensagem do .css diz que é o Stylelint', () => {
+  assert.match(mensagem('src/app/a.css', 'src/app/a.css\n  2:9  ×  @media de largura …'), /^Stylelint em front\/src\/app\/a\.css/);
 });
 
 test('a mensagem leva a saída do ESLint e o que fazer', () => {
@@ -78,6 +86,14 @@ describe('o hook', () => {
       assert.equal(editar('limpo.ts', 'export const dobro = (n: number) => n * 2;\n').status, 0);
       // de duas violações congeladas, a edição tirou uma: não é erro aqui (o npm run lint pede o --prune-suppressions)
       assert.equal(editar('congelado.ts', "export const fecha = (e: KeyboardEvent) => e.key === 'Escape';\n").status, 0);
+
+      // o CSS de tela, pelo Stylelint (#476): @media de largura volta com a mensagem; @container passa
+      copyFileSync(join(FRONT, 'stylelint.config.mjs'), join(front, 'stylelint.config.mjs'));
+      const css = editar('tela.css', '@media (max-width: 760px) { .a { color: red; } }\n');
+      assert.equal(css.status, 2);
+      assert.match(css.stderr, /^Stylelint em front\/src\/app\/tela\/tela\.css/);
+      assert.match(css.stderr, /@media de largura num CSS de tela/);
+      assert.equal(editar('tela.css', '@container page (max-width: 560px) { .a { color: red; } }\n').status, 0);
     } finally {
       rmSync(raiz, { recursive: true, force: true });
     }

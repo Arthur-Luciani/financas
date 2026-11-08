@@ -63,8 +63,23 @@ code {
   color: var(--ink-muted);
 }
 
-.demo-row {
-  grid-template-columns: 52px minmax(0, 1fr) 100px 100px;
+.demo-list {
+  --list-cols: 52px minmax(0, 1fr) 100px 100px;
+  --list-cols-narrow: 44px minmax(0, 1fr) 84px;
+}
+
+.demo-widths {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.demo-width {
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 .solid-demo {
