@@ -79,6 +79,23 @@ class TransactionSearchFlowTest extends InsightsFlowTest {
 	}
 
 	@Test
+	void aCounterAccountFilterWithoutPeriodBringsEverythingOfThatAccountOfAnyDate() {
+		long santander = checking("Banco da Contrapartida");
+		long mercado = category("Mercado da Contrapartida");
+		long padaria = category("Padaria da Contrapartida");
+		long antigo = spend(santander, "20.00", "2025-01-02", "MERCADO ANTIGO", mercado);
+		long recente = spend(santander, "30.00", "2026-09-03", "MERCADO NOVO", mercado);
+		long outra = spend(santander, "40.00", "2026-09-04", "PADARIA DO ZE", padaria);
+
+		List<Long> found = list(api().get("/api/transactions/search?categoryId={id}", mercado).ok().get("transactions"))
+			.stream()
+			.map(row -> row.get("transaction").get("id").asLong())
+			.toList();
+
+		assertThat(found).containsExactlyInAnyOrder(antigo, recente).doesNotContain(outra);
+	}
+
+	@Test
 	void anInvalidPeriodIsABadRequest() {
 		assertThat(api().get("/api/transactions/search?from=2026-09-30&to=2026-09-01").status()).isEqualTo(400);
 		assertThat(api().get("/api/transactions/search?from=2025-01-01&to=2026-09-01").status()).isEqualTo(400);

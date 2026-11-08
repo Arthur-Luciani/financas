@@ -4,7 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 
-import { NetWorth } from '../api/types';
+import { NetWorth, Receivables } from '../api/types';
 import { AccountPage, STORY } from './account-page';
 
 const NET_WORTH: NetWorth = {
@@ -27,6 +27,8 @@ const NET_WORTH: NetWorth = {
   ],
 };
 
+const NO_DEBTS: Receivables = { total: 0, debtors: [] };
+
 const EMPTY: NetWorth = { date: '2026-10-10', assets: 0, liabilities: 0, total: 0, accounts: [] };
 
 /** O Início (ADR-0029): só a conta; sem conta, a história uma vez. */
@@ -44,9 +46,10 @@ describe('Início', () => {
 
   afterEach(() => http.match(() => true));
 
-  async function open(netWorth: NetWorth): Promise<HTMLElement> {
+  async function open(netWorth: NetWorth, receivables: Receivables = NO_DEBTS): Promise<HTMLElement> {
     await harness.navigateByUrl('/inicio');
     http.expectOne('/api/net-worth').flush(netWorth);
+    http.expectOne('/api/receivables').flush(receivables);
     harness.detectChanges();
     await harness.fixture.whenStable();
     return harness.routeNativeElement!;
@@ -76,5 +79,33 @@ describe('Início', () => {
     expect([...el.querySelectorAll('.story li')].map((li) => li.querySelector('b')!.textContent)).toEqual(STORY.map((c) => c.title));
     expect(STORY).toHaveLength(5);
     expect(el.querySelector('.first-use a.btn')!.getAttribute('href')).toBe('/sistema#conexao');
+  });
+  it('sem devedores, o bloco A receber não aparece', async () => {
+    const el = await open(NET_WORTH);
+
+    expect(el.querySelector('.receivables')).toBeNull();
+  });
+
+  it('com devedores, lista cada um com o valor e o total, e liga às transações da conta dele', async () => {
+    const el = await open(NET_WORTH, {
+      total: 45,
+      debtors: [
+        { accountId: 9, name: 'Ana e Bruno', balance: 55, lastMovement: '2026-10-03' },
+        { accountId: 10, name: 'Carla', balance: -10, lastMovement: null },
+      ],
+    });
+
+    const rows = Array.from(el.querySelectorAll('.debtor'));
+    expect(rows).toHaveLength(2);
+    expect(rows[0].textContent).toContain('Ana e Bruno');
+    expect(rows[0].textContent).toContain('te deve');
+    expect(rows[0].textContent).toContain('03/10');
+    expect(rows[0].textContent).toContain('55,00');
+    expect(rows[0].getAttribute('href')).toBe('/transacoes?conta=9');
+    expect(rows[1].textContent).toContain('você deve a Carla');
+    expect(rows[1].textContent).toContain('10,00');
+    expect(rows[1].textContent).not.toContain('−');
+    expect(el.querySelector('.receivables-total')!.textContent).toContain('45,00');
+    expect(el.querySelector('.worth')!.textContent).not.toContain('45,00');
   });
 });

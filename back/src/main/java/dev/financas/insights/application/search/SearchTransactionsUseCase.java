@@ -45,11 +45,12 @@ public class SearchTransactionsUseCase {
 	}
 
 	/**
-	 * Sem período, só com o filtro de favorecido: tudo o que é dele, de qualquer data.
+	 * Sem período, só com o filtro de favorecido ou de contrapartida (a conta a receber de um devedor, por
+	 * exemplo): tudo o que é dele, de qualquer data.
 	 */
 	public Found search(LocalDate from, LocalDate to, TransactionFilter filter) {
 		List<Transaction> txs;
-		if (from == null && to == null && filter.payeeId() != null) {
+		if (from == null && to == null && (filter.payeeId() != null || filter.categoryId() != null)) {
 			txs = transactions.findAll();
 		}
 		else {

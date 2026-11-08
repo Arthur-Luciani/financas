@@ -2,7 +2,7 @@
 // Pix de um amigo abatendo o saldo da conta a receber. Compara a tela com a API; a demonstração é datada.
 import assert from 'node:assert/strict';
 
-import { abrir, api, jornadas, mesFechado } from './suporte.mjs';
+import { abrir, api, brl, jornadas, mesFechado, texto } from './suporte.mjs';
 
 const jornada = jornadas();
 
@@ -91,4 +91,21 @@ jornada('dividir uma saída: as partes aparecem no painel e o devedor entra em "
     const abatido = (await api('/receivables')).debtors.find((d) => d.name === 'Racha E2E');
     assert.ok(Math.abs(abatido.balance - (devedor.balance - valor)) <= 0.01, 'o saldo caiu o valor do Pix');
   }
+
+  // o Início mostra o bloco "A receber" com o que a API traz, e o link leva às transações da conta, de qualquer mês
+  const atual = await api('/receivables');
+  await abrir(page, '/inicio');
+  const bloco = page.locator('.receivables');
+  await bloco.waitFor();
+  const linha = bloco.locator('.debtor', { hasText: 'Racha E2E' });
+  const dele = atual.debtors.find((d) => d.name === 'Racha E2E');
+  assert.ok(texto(await linha.textContent()).includes(brl(Math.abs(dele.balance))), 'o Início mostra o saldo do devedor');
+  assert.equal(await bloco.locator('.debtor').count(), atual.debtors.length);
+  assert.ok(texto(await bloco.locator('.receivables-total').textContent()).includes(brl(atual.total)), 'o total bate com a API');
+  assert.ok(!texto(await page.locator('.worth').textContent()).includes(brl(atual.total)) || atual.total === 0, 'fora do "Você tem hoje"');
+  await linha.click();
+  await page.waitForURL(new RegExp(`/transacoes\\?conta=${dele.accountId}$`));
+  await page.locator('.payee-chip', { hasText: 'Racha E2E' }).waitFor();
+  await page.locator('.list-row').first().waitFor();
+  assert.ok((await page.locator('.list-row').count()) >= 2, 'o racha e o Pix aparecem, de qualquer mês');
 });

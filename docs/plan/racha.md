@@ -370,3 +370,22 @@ Não mexe: o "Você tem hoje" e o `NetWorth`; as abas das contas.
 - `node tools/verificar.mjs` verde.
 
 ### Handoff
+
+**Feito.** Início: o cartão "A receber" (`account-page`), entre o "Você tem hoje" e a conta, só com devedores; uma linha por
+devedor (nome, "te deve"/"você deve a <nome>" com o valor absoluto, "último movimento em dd/mm"), o total no rodapé e o
+aviso de que é à parte do patrimônio; cada linha é link para `/transacoes?conta=<id>`. `InsightsApi.receivables()` e os
+tipos `Receivables`/`Receivable`. Transações: `?conta=<id>` busca por `categoryId` sem período, esconde o seletor de mês e
+de categoria e mostra o chip "A receber: <nome>" (o mesmo `clearPayee`). Back: `SearchTransactionsUseCase.search` aceita
+`categoryId` sem período (varre tudo, como `payeeId`), com teste de fluxo. Jornada: `racha.e2e.mjs` agora confere o bloco
+contra `GET /api/receivables`, o total, o link e a lista de qualquer mês.
+
+**Decisões.** A mudança no back é a opção A que o usuário aprovou na issue depois da parada (o link "de qualquer mês" pedia
+a busca sem período). O filtro de conta usa o `categoryId` da busca, que já casa qualquer conta e as filhas dela.
+
+**`shared/`.** Nada novo; usado `Money`, `PageHeader`, `RouterLink`. O cartão e o chip não são de duas telas.
+
+**Verificado.** `mvn install -Dskip.installnodenpm -Dskip.npm`, `npm test`/`lint`/`format:check`, `node tools/e2e/rodar.mjs`
+(racha, Início, Transações, acessibilidade) e `node tools/verificar.mjs`.
+
+**Pendências.** O `ng build` avisa que o bundle inicial passa do orçamento de 550 kB (604 kB antes desta etapa, 607 kB
+depois), só um aviso → descartada (já vinha da `entrega/483-racha`; não é desta etapa).

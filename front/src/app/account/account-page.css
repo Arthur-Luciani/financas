@@ -266,3 +266,58 @@ section {
   flex-direction: column;
   gap: 4px;
 }
+
+/* a receber: o que os devedores ainda devem, à parte do patrimônio */
+.receivables {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.debtors {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.debtor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'name balance'
+    'hint balance';
+  column-gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+li:first-child > .debtor {
+  border-top: 0;
+}
+
+.debtor-name {
+  grid-area: name;
+  font-weight: 600;
+}
+
+.debtor .hint {
+  grid-area: hint;
+}
+
+.debtor-balance {
+  grid-area: balance;
+  align-self: center;
+}
+
+.receivables-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  border-top: 1px solid var(--line-control);
+  padding-top: 8px;
+  font-weight: 600;
+}
