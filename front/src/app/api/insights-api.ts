@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 
-import { AccountActivity, Month, NetWorth, Overview, Recurring, SearchFilter, SearchResult, Trends } from './types';
+import { AccountActivity, Month, NetWorth, Overview, Receivables, Recurring, SearchFilter, SearchResult, Trends } from './types';
 
 /** As leituras sobre o Livro (R5). */
 @Injectable({ providedIn: 'root' })
@@ -27,6 +27,11 @@ export class InsightsApi {
   /** O patrimônio e as contas (o Início). */
   netWorth(): Observable<NetWorth> {
     return this.http.get<NetWorth>('/api/net-worth');
+  }
+
+  /** Quem deve quanto: o saldo de cada conta a receber (o bloco "A receber" do Início). */
+  receivables(): Observable<Receivables> {
+    return this.http.get<Receivables>('/api/receivables');
   }
 
   activity(accountId: number): Observable<AccountActivity> {

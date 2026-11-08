@@ -209,7 +209,7 @@ um fato só, com contraparte identificável, para uma filha `RECEIVABLE` cadastr
 conta, como "Sempre para") e a regra "favorecido, entrada → conta do devedor" no fim da ordem, no mesmo lote, sem
 duplicar; a transação fica `MANUAL`. Saída, entrada sem contraparte ou juntada só classificam. `GET /api/receivables`
 (`GetReceivablesUseCase`) lista as filhas não arquivadas com saldo diferente de zero (`WITH_PENDING`, hoje), o maior
-primeiro, com a data do último lançamento e o total; saldo negativo é o que o usuário deve. Fica fora do patrimônio.
+primeiro, com a data do último lançamento e o total; saldo negativo é o que o usuário deve. Fica fora do patrimônio. A busca de Transações aceita `categoryId` sem período (como já aceitava `payeeId`): tudo o que tem aquela contrapartida, de qualquer data; é o que o link do devedor no Início usa.
 
 **Regra** (`domain.rule`): condições sobre o lançamento de fato, todas precisam casar (favorecido,
 contraparte e descrição com `IS`/`CONTAINS`/`STARTS_WITH`, meios, direção, valor, dia do mês, conta,
