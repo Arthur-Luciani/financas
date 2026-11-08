@@ -102,7 +102,7 @@ jornada('dividir uma saída: as partes aparecem no painel e o devedor entra em "
   assert.ok(texto(await linha.textContent()).includes(brl(Math.abs(dele.balance))), 'o Início mostra o saldo do devedor');
   assert.equal(await bloco.locator('.debtor').count(), atual.debtors.length);
   assert.ok(texto(await bloco.locator('.receivables-total').textContent()).includes(brl(atual.total)), 'o total bate com a API');
-  assert.ok(!texto(await page.locator('.worth').textContent()).includes(brl(atual.total)) || atual.total === 0, 'fora do "Você tem hoje"');
+  assert.ok(!texto(await page.locator('.worth').textContent()).includes('A receber'), 'fora do "Você tem hoje"');
   await linha.click();
   await page.waitForURL(new RegExp(`/transacoes\\?conta=${dele.accountId}$`));
   await page.locator('.payee-chip', { hasText: 'Racha E2E' }).waitFor();
