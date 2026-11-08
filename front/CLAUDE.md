@@ -22,7 +22,7 @@ de escrever uma interação ou um componente:
 |---|---|
 | diálogo com véu, Esc e foco | `Dialog` (`shared/ui/dialog.ts`) |
 | lista suspensa junto de um campo, clique fora e Esc | `Popover` |
-| painel lateral (detalhe ao lado da lista) | `SidePanel` (o componente) e `SidePanels` (`shared/side-panels.ts`): quem tem painel é um `PanelOwner` e abre e fecha por ele, que cuida de um painel por vez, da alteração não salva (`waiting`), da transição, do foco de volta e do fechar ao mudar de tela. O da transação, `TransactionDrawerStore` (`shared/transaction-drawer-store.ts`) |
+| painel lateral (detalhe ao lado da lista) | `SidePanel` (o componente) e `SidePanels` (`shared/side-panels.ts`): quem tem painel é um `PanelOwner` e abre e fecha por ele, que cuida de um painel por vez, da alteração não salva (`waiting`), da transição, do foco de volta e do fechar ao mudar de tela. O da transação, `TransactionDrawerStore` (`shared/transaction-drawer-store.ts`). A pergunta da alteração não salva no pé (Salvar e ir, Descartar, Continuar editando), `UnsavedChoice` (`shared/ui/unsaved-choice.ts`) |
 | ↑ ↓ e Esc numa lista com painel, "2 de 5" | `panelKey`, `positionOf`, `neighbor`, `revealActive` e `afterEachStep` (`shared/list-panel.ts`); os botões, `PanelPosition` (no `SidePanel`, com `panelNav`) |
 | setas numa lista (a árvore do Mês) | `arrowKey` (`shared/list-panel.ts`): a seta sem modificador |
 | escolher categoria (busca, setas, criar na hora) | `CategoryPicker` (`shared/ui/category-picker.ts`); a busca, `shared/category-search.ts` |

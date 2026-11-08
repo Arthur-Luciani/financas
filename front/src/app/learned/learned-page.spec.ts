@@ -494,6 +494,87 @@ describe('O que o Cofre aprendeu', () => {
     expect(panels.current()).toBeNull();
   });
 
+  describe('com o apelido alterado e não salvo (#488)', () => {
+    const opened = () => panel().querySelector('h2')!.textContent;
+    const note = () => panel().querySelector('.switch-note')?.textContent ?? null;
+    const nickname = () => panel().querySelector<HTMLInputElement>('.field input.input')!;
+
+    function type(text: string): void {
+      nickname().value = text;
+      nickname().dispatchEvent(new Event('input'));
+      harness.detectChanges();
+    }
+
+    it('↓ pergunta antes; "Continuar editando" fica com o apelido e "Descartar" segue', async () => {
+      await open();
+      toggle('Aurora');
+      type('Aurora Vilanova');
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+      harness.detectChanges();
+      expect(opened()).toBe('Aurora');
+      expect(note()).toContain('alterações não salvas neste favorecido');
+
+      click(button(panel(), 'Continuar editando'));
+      expect(opened()).toBe('Aurora');
+      expect(note()).toBeNull();
+      expect(nickname().value).toBe('Aurora Vilanova');
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+      harness.detectChanges();
+      click(button(panel(), 'Descartar'));
+      expect(opened()).toBe('Primor');
+      expect(item('Primor').classList).toContain('active');
+      expect(note()).toBeNull();
+    });
+
+    it('o clique em outra linha pergunta; "Salvar e ir" salva o apelido e abre a outra', async () => {
+      await open();
+      toggle('Aurora');
+      type('Aurora Vilanova');
+
+      click(item('Feira'));
+      expect(opened()).toBe('Aurora');
+      expect(note()).toContain('alterações não salvas');
+
+      click(button(panel(), 'Salvar e ir'));
+      const req = http.expectOne((r) => r.method === 'PUT' && r.url === '/api/payees/7');
+      expect(req.request.body).toEqual({ nickname: 'Aurora Vilanova' });
+      req.flush({ payee: { id: 7 }, batchId: 9 });
+      answer();
+      harness.detectChanges();
+      expect(opened()).toBe('Feira');
+      expect(note()).toBeNull();
+    });
+
+    it('abrir outro painel (a atualização) pergunta antes; "Descartar" abre o outro', async () => {
+      const panels = TestBed.inject(SidePanels);
+      await open();
+      toggle('Aurora');
+      type('Aurora Vilanova');
+      let other = false;
+      panels.open({ hide: () => (other = false) }, () => (other = true));
+      harness.detectChanges();
+      expect(other).toBe(false);
+      expect(opened()).toBe('Aurora');
+      expect(note()).toContain('alterações não salvas');
+
+      click(button(panel(), 'Descartar'));
+      expect(other).toBe(true);
+      expect(el.querySelector('app-side-panel')).toBeNull();
+    });
+
+    it('sem alteração (ou com o apelido de volta ao gravado), troca sem perguntar', async () => {
+      await open();
+      toggle('Aurora');
+      type('Aurora Vilanova');
+      type('');
+      click(item('Primor'));
+      expect(opened()).toBe('Primor');
+      expect(note()).toBeNull();
+    });
+  });
+
   describe('↑ e ↓ com o painel aberto (#472)', () => {
     const key = (k: string, init: KeyboardEventInit = {}, target: EventTarget = document) => {
       target.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...init }));

@@ -193,15 +193,24 @@
 
   <div class="actions">
     @if (askRule()) {
-    <span class="switch-note" role="alert">Há alterações não salvas nesta transação.</span>
-    <button class="btn" [disabled]="!canSave()" (click)="save()">Salvar e abrir a regra</button>
-    <button class="btn btn-ghost" (click)="discardAndOpenRule()">Descartar</button>
-    <button class="btn btn-ghost" (click)="askRule.set(null)">Continuar editando</button>
+    <app-unsaved-choice
+      size="large"
+      message="Há alterações não salvas nesta transação."
+      saveLabel="Salvar e abrir a regra"
+      [canSave]="canSave()"
+      (save)="save()"
+      (discard)="discardAndOpenRule()"
+      (stay)="askRule.set(null)"
+    />
     } @else if (panels.waiting()) {
-    <span class="switch-note" role="alert">Há alterações não salvas nesta transação.</span>
-    <button class="btn" [disabled]="!canSave()" (click)="save()">Salvar e ir</button>
-    <button class="btn btn-ghost" (click)="panels.proceed()">Descartar</button>
-    <button class="btn btn-ghost" (click)="panels.stay()">Continuar editando</button>
+    <app-unsaved-choice
+      size="large"
+      message="Há alterações não salvas nesta transação."
+      [canSave]="canSave()"
+      (save)="save()"
+      (discard)="panels.proceed()"
+      (stay)="panels.stay()"
+    />
     } @else if (tab() === 'main') {
     <button class="btn" [class.idle]="!dirty()" [disabled]="!canSave()" (click)="save()">{{ saveLabel() }}</button>
     <button class="btn btn-ghost" (click)="close()">{{ dirty() ? 'Cancelar' : 'Fechar' }}</button>

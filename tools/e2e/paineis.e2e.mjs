@@ -138,3 +138,34 @@ jornada('a atualização abre no mesmo painel lateral: fecha o da transação, s
   await page.locator('nav.nav a', { hasText: 'Categorias' }).click();
   await painel.waitFor({ state: 'detached' });
 });
+
+jornada('com o apelido alterado, o clique em outro favorecido pergunta antes de jogar fora o que foi digitado (#488)', async ({ page }) => {
+  await abrir(page, '/aprendido');
+  // a segunda e a terceira linhas da tela (a primeira pode ser a das regras gerais), cada uma um favorecido cadastrado
+  const linhas = page.locator('.page > .card > .list-row');
+  const nomes = [texto(await linhas.nth(1).locator('.name').innerText()), texto(await linhas.nth(2).locator('.name').innerText())];
+  const favorecidos = await api('/payees');
+  const [primeiro, segundo] = nomes.map((nome) => favorecidos.find((p) => p.name === nome));
+  assert.ok(primeiro && segundo, `os favorecidos ${nomes.join(' e ')} vêm da API`);
+  await linhas.nth(1).click();
+  const painel = page.locator('app-side-panel.payee-panel');
+  await painel.waitFor();
+  const apelido = painel.locator('.field input.input');
+  await apelido.fill('Apelido que não foi salvo');
+
+  await linhas.nth(2).click();
+  const aviso = painel.locator('.switch-note');
+  await aviso.waitFor();
+  assert.match(texto(await aviso.innerText()), /alterações não salvas neste favorecido/);
+  assert.equal(texto(await painel.locator('h2').innerText()), primeiro.name, 'a troca espera a resposta');
+
+  await painel.getByRole('button', { name: 'Continuar editando' }).click();
+  await aviso.waitFor({ state: 'detached' });
+  assert.equal(await apelido.inputValue(), 'Apelido que não foi salvo', 'o que foi digitado fica');
+
+  await linhas.nth(2).click();
+  await painel.getByRole('button', { name: 'Descartar' }).click();
+  await page.waitForFunction((nome) => document.querySelector('app-side-panel.payee-panel h2')?.textContent?.trim() === nome, segundo.name);
+  const gravado = (await api('/payees')).find((p) => p.name === primeiro.name);
+  assert.equal(gravado.nickname, primeiro.nickname, 'descartar não grava o apelido');
+});

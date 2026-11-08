@@ -45,16 +45,6 @@
   color: var(--ink);
 }
 
-.switch-note {
-  flex: 1 0 100%;
-  font-size: var(--text-sm);
-  color: var(--ink);
-}
-
-.actions:has(.switch-note) {
-  flex-wrap: wrap;
-}
-
 .name-row {
   display: flex;
   align-items: center;

@@ -16,6 +16,7 @@ import { RuleList } from '../rule/rule-list';
 import { maskAmounts } from '../shared/format';
 import { afterEachStep, neighbor, panelKey, positionOf, revealActive } from '../shared/list-panel';
 import { PanelOwner, SidePanels } from '../shared/side-panels';
+import { UnsavedChoice } from '../shared/ui/unsaved-choice';
 import { clampPage, pageCount, pageSlice, resetPageOnChange, urlPage, PAGE_SIZE } from '../shared/pagination';
 import { ChipOption, Chips } from '../shared/ui/chips';
 import { Column, ColumnHead } from '../shared/ui/column-head';
@@ -77,6 +78,7 @@ const IDENTIFIER_LABELS: Record<PayeeIdentifier['kind'], string> = {
 @Component({
   selector: 'app-learned-page',
   imports: [
+    UnsavedChoice,
     RouterLink,
     ColumnHead,
     PageHeader,
@@ -103,8 +105,9 @@ export class LearnedPage {
   private readonly route = inject(ActivatedRoute);
   protected readonly accounts = inject(AccountStore);
   /** o painel lateral comum (#476): um por vez, a transição, o foco de volta e o fechar ao mudar de tela */
-  private readonly panels = inject(SidePanels);
-  private readonly owner: PanelOwner = { hide: () => this.reset() };
+  protected readonly panels = inject(SidePanels);
+  /** o dono do painel: com o apelido alterado, trocar de favorecido ou abrir outro painel pergunta antes (#488) */
+  private readonly owner: PanelOwner = { hide: () => this.reset(), unsaved: () => this.unsaved() };
   private readonly ruleDialog = inject(RuleDialogStore);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly panel = viewChild(SidePanel, { read: ElementRef<HTMLElement> });
@@ -304,7 +307,11 @@ export class LearnedPage {
     return ids.length === 0 ? '' : ids.length === 1 ? this.accounts.label(ids[0]) : 'Várias contas';
   }
 
-  protected toggle(e: PayeeEntry, animate = true): void {
+  /**
+   * Abre o favorecido no painel (ou fecha, se já é o aberto). Com o apelido do aberto alterado, a troca espera a
+   * pessoa salvar ou descartar (`SidePanels`); `then` roda só quando a troca acontece.
+   */
+  protected toggle(e: PayeeEntry, animate = true, then?: () => void): void {
     this.panels.settle();
     const key = this.keyOf(e);
     if (this.openKey() === key) {
@@ -317,11 +324,12 @@ export class LearnedPage {
       this.menuFor.set(null);
       this.separating.set(null);
       this.draft.set({ nickname: e.nickname ?? '' });
+      then?.();
     };
     this.panels.open(this.owner, show, { animate });
   }
 
-  protected toggleGeneral(): void {
+  protected toggleGeneral(then?: () => void): void {
     this.panels.settle();
     if (this.openKey() === GENERAL) {
       this.close();
@@ -330,7 +338,15 @@ export class LearnedPage {
     this.panels.open(this.owner, () => {
       this.reset();
       this.openKey.set(GENERAL);
+      then?.();
     });
+  }
+
+  /** O favorecido aberto tem o apelido alterado e não salvo? */
+  private unsaved(): boolean {
+    const e = this.openEntry();
+    const d = this.draft();
+    return e !== null && d !== null && this.changed(e, d);
   }
 
   /** Fecha o painel; o foco volta à linha de onde ele foi aberto (`SidePanels`). */
@@ -357,15 +373,18 @@ export class LearnedPage {
     const entry = key === GENERAL ? null : this.rows().find((e) => this.keyOf(e) === key);
     if (entry === undefined) return;
     const page = entry === null ? 1 : Math.floor(this.rows().indexOf(entry) / PAGE_SIZE) + 1;
-    this.stepDirection = delta;
-    if (entry === null) this.toggleGeneral();
-    else this.toggle(entry);
-    if (page !== this.page()) {
-      this.stepPage = page;
-      this.url.go(page);
-    } else {
-      this.stepped.update((n) => n + 1);
-    }
+    // a lista segue o aberto só quando a troca acontece (com o apelido alterado, ela espera a pergunta)
+    const follow = (): void => {
+      this.stepDirection = delta;
+      if (page !== this.page()) {
+        this.stepPage = page;
+        this.url.go(page);
+      } else {
+        this.stepped.update((n) => n + 1);
+      }
+    };
+    if (entry === null) this.toggleGeneral(follow);
+    else this.toggle(entry, true, follow);
   }
 
   private reset(): void {
@@ -434,7 +453,11 @@ export class LearnedPage {
     const d = this.draft();
     if (!d || this.busy() || !this.changed(e, d)) return;
     const changes = { nickname: d.nickname.trim() || null };
-    this.run(this.idFor(e).pipe(switchMap((id) => this.api.updatePayee(id, changes))), `Favorecido salvo: ${changes.nickname ?? e.name}`);
+    this.run(
+      this.idFor(e).pipe(switchMap((id) => this.api.updatePayee(id, changes))),
+      `Favorecido salvo: ${changes.nickname ?? e.name}`,
+      true,
+    );
   }
 
   /** Junta nesta linha o outro favorecido (ou o nome sem cadastro). */
@@ -524,14 +547,17 @@ export class LearnedPage {
     return e.id !== null ? of(e.id) : this.api.createPayee({ name: e.name }).pipe(map((r) => r.payee.id));
   }
 
-  private run(action: Observable<PayeeChange>, text: string): void {
+  /** Grava e fecha o painel; `andGo` é o "Salvar e ir": salvo o apelido, segue para a troca que esperava. */
+  private run(action: Observable<PayeeChange>, text: string, andGo = false): void {
     this.busy.set(true);
     this.error.set(null);
     action.subscribe({
       next: (r) => {
         this.undoService.offer(text, '', r.batchId, () => this.load());
         this.busy.set(false);
-        this.close();
+        // só o salvar do apelido segue a troca; as outras ações (juntar, separar) fecham, e fechar desiste dela
+        if (andGo && this.panels.waiting()) this.panels.proceed();
+        else this.close();
         this.overview.refresh();
         this.load();
       },
