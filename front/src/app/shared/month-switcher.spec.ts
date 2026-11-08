@@ -143,6 +143,67 @@ describe('seletor de meses', () => {
     });
   });
 
+  describe('a largura (#492)', () => {
+    /** o ResizeObserver de mentira: `resize(px)` diz ao seletor a largura que ele tem */
+    let observed: ((entries: { contentRect: { width: number } }[]) => void) | null = null;
+    const resize = (width: number) => {
+      observed!([{ contentRect: { width } }]);
+      fixture.detectChanges();
+    };
+    const phone = (matches: boolean) =>
+      vi.stubGlobal('matchMedia', () => ({ matches, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+
+    beforeEach(() => {
+      observed = null;
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(callback: typeof observed) {
+            observed = callback;
+          }
+          observe = vi.fn();
+          disconnect = vi.fn();
+        },
+      );
+    });
+
+    afterEach(() => vi.unstubAllGlobals());
+
+    async function start(): Promise<void> {
+      render();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    }
+
+    it('com a página estreita (o painel aberto), mostra menos meses, até 1, sem passar da largura', async () => {
+      phone(false);
+      await start();
+      resize(700);
+      expect(shown()).toHaveLength(6);
+      resize(400);
+      expect(shown()).toEqual(['Ago/2026', 'Set/2026', 'Out/2026']);
+      // Transações numa janela de 1100px com o painel aberto: a página tem 302px
+      resize(302);
+      expect(shown()).toEqual(['Set/2026', 'Out/2026']);
+      resize(220);
+      expect(shown()).toEqual(['Out/2026']);
+      // a tira (setas, meses e calendário) cabe no que mediu
+      const width = Number.parseFloat(el.querySelector<HTMLElement>('.viewport')!.style.width) + 3 * 34 + 4 * 4;
+      expect(width).toBeLessThanOrEqual(220);
+    });
+
+    it('no celular, até 3 meses; numa tela de 360px (318px de página), os 3 cabem', async () => {
+      phone(true);
+      await start();
+      resize(318);
+      expect(shown()).toHaveLength(3);
+      const width = Number.parseFloat(el.querySelector<HTMLElement>('.viewport')!.style.width) + 3 * 44 + 4 * 4;
+      expect(width).toBeLessThanOrEqual(318);
+      resize(300);
+      expect(shown()).toHaveLength(2);
+    });
+  });
+
   describe('as setas', () => {
     it('andam um mês para trás e para a frente', () => {
       open('2026-03');

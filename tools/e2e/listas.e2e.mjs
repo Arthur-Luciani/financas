@@ -110,3 +110,45 @@ jornada('Transações e Mês na coluna estreita: com anotação e "fora da rotin
   await noMes.waitFor();
   nomeAparece(await larguras(noMes.locator('..'), '.tx-desc'), 'Mês a 360px');
 });
+
+/** A tira de meses cabe na página: as bordas dela ficam dentro das da página. */
+async function seletorCabe(page, onde) {
+  const { tira, pagina } = await page.evaluate(() => {
+    const caixa = (el) => {
+      const r = el.getBoundingClientRect();
+      return { esquerda: r.left, direita: r.right };
+    };
+    return { tira: caixa(document.querySelector('app-month-switcher .switcher')), pagina: caixa(document.querySelector('.page')) };
+  });
+  assert.ok(
+    tira.esquerda >= pagina.esquerda - 0.5 && tira.direita <= pagina.direita + 0.5,
+    `${onde}: o seletor de mês (${Math.round(tira.esquerda)}–${Math.round(tira.direita)}) passa da página (${Math.round(pagina.esquerda)}–${Math.round(pagina.direita)})`,
+  );
+}
+
+jornada('o seletor de mês cabe na página: no celular e a 1100px com o painel aberto, em Transações e no Mês (#492)', async ({ page }) => {
+  const mes = await mesFechado();
+  for (const rota of [`/transacoes/${mes}`, `/mes/${mes}`]) {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await abrir(page, rota);
+    await page.waitForTimeout(300);
+    await seletorCabe(page, `${rota} a 360px`);
+
+    await page.setViewportSize({ width: 1100, height: 860 });
+    await page.waitForTimeout(300);
+    await seletorCabe(page, `${rota} a 1100px`);
+    if (rota.startsWith('/transacoes')) {
+      await page.locator('.list-row.row').first().click();
+    } else {
+      // abre a categoria e, se ela tiver subcategorias, a primeira, até aparecer uma transação
+      for (let i = 0; i < 3 && (await page.locator('.tx').count()) === 0; i++) {
+        await page.locator('.categories [aria-expanded="false"]').first().click();
+        await page.waitForTimeout(400);
+      }
+      await page.locator('.tx').first().click();
+    }
+    await painelAberto(page, page.locator('[aria-label="Corrigir transação"]'));
+    await seletorCabe(page, `${rota} a 1100px com o painel`);
+    assert.ok(await page.locator('app-month-switcher .track a.on').isVisible(), `${rota}: o mês aberto continua à vista`);
+  }
+});
