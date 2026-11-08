@@ -175,3 +175,34 @@ jornada('no editor de regra, os dois seletores (favorecido e categoria) responde
 
   assert.equal((await api('/rules')).length, antes, 'nada foi gravado');
 });
+
+jornada('no diálogo de regra, cada transação da prévia tem a data, o nome e o valor numa linha e a mudança debaixo do nome (#471)', async ({ page }) => {
+  const favorecido = (await api('/payees')).find((p) => p.name === 'Mercado Girassol');
+  await abrir(page, '/aprendido');
+  await page.locator('.list-row', { hasText: favorecido.name }).first().click();
+  await page.getByRole('button', { name: /Nova regra/ }).first().click();
+  const editor = page.locator('.editor').last();
+  const condicaoFavorecido = editor.locator('.cond', { hasText: 'Favorecido' });
+  await condicaoFavorecido.locator('select').first().selectOption('payee');
+  await condicaoFavorecido.getByRole('button', { name: 'Favorecido cadastrado' }).click();
+  await page.getByRole('combobox', { name: 'Buscar favorecido' }).fill(favorecido.name);
+  await page.getByRole('option', { name: favorecido.name }).first().click();
+  await editor.getByPlaceholder('sem nome (fica o do favorecido)').fill('Compra de mercado');
+  await editor.locator('.pv-title').filter({ hasText: /Muda / }).waitFor();
+
+  const linhas = await editor.locator('.preview > .pv-row').evaluateAll((rows) =>
+    rows.map((row) => {
+      const caixa = (seletor) => row.querySelector(seletor).getBoundingClientRect();
+      return { data: caixa('.pv-date'), nome: caixa('.pv-name'), mudanca: caixa('.pv-change'), valor: caixa('app-money') };
+    }),
+  );
+  assert.ok(linhas.length >= 2, 'a prévia lista as transações do favorecido');
+  for (const { data, nome, mudanca, valor } of linhas) {
+    assert.ok(Math.abs(valor.top - nome.top) < 4, 'o valor fica na linha do nome');
+    assert.ok(valor.left > nome.left, 'o valor fica à direita do nome');
+    assert.ok(Math.abs(data.top - nome.top) < 4, 'a data fica na linha do nome');
+    assert.ok(mudanca.top >= nome.bottom - 1, 'a mudança fica debaixo do nome');
+    assert.ok(Math.abs(mudanca.left - nome.left) < 2, 'a mudança começa onde o nome começa');
+  }
+  await page.keyboard.press('Escape');
+});
