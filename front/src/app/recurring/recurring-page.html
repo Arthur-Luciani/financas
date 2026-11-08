@@ -42,16 +42,16 @@
   </div>
 
   <div class="card list">
-    <div class="list-head">
+    <div class="list-head list-cols">
       <span>Favorecido</span>
-      <span class="months-head">
+      <span class="months-head hide-narrow">
         @for (m of d.months; track m) {
         <span [title]="monthName(m)">{{ initial(m) }}</span>
         }
       </span>
       <span class="right">Típico</span>
-      <span>Em {{ monthName(d.period) }}</span>
-      <span></span>
+      <span class="hide-medium">Em {{ monthName(d.period) }}</span>
+      <span class="hide-medium"></span>
     </div>
     @for (i of d.items; track i.groupKey) {
     <div class="list-row row" [class.active]="i.latestTransactionId !== null && drawer.transactionId() === i.latestTransactionId">
@@ -66,7 +66,7 @@
           (latestName(i); as last) { · a última como {{ last }} }
         </span>
       </button>
-      <span class="dots">
+      <span class="dots hide-narrow">
         @for (m of d.months; track m) {
         <span class="dot" [class.on]="present(i, m)" [title]="monthName(m)"></span>
         }

@@ -21,9 +21,13 @@
   flex-wrap: wrap;
 }
 
+.list {
+  --list-cols: 52px minmax(160px, 1fr) minmax(0, 190px) 100px;
+  --list-cols-narrow: 44px minmax(0, 1fr) 84px;
+}
+
 .row,
 app-column-head {
-  grid-template-columns: 52px minmax(160px, 1fr) minmax(0, 190px) 100px;
   gap: 16px;
   padding: 6px 12px;
 }
@@ -49,20 +53,6 @@ app-column-head {
 
 .pill {
   justify-self: start;
-}
-
-@media (max-width: 760px) {
-  .row {
-    grid-template-columns: 44px minmax(0, 1fr) 84px;
-  }
-
-  app-column-head {
-    display: none;
-  }
-
-  .pill {
-    display: none;
-  }
 }
 
 .payee-filter {

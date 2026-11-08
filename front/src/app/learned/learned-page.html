@@ -46,8 +46,8 @@
         <span class="name">Regras gerais</span>
         <app-tag>{{ groups().general.length }} {{ groups().general.length === 1 ? 'regra' : 'regras' }}</app-tag>
       </span>
-      <span class="cat ellipsis">Sem favorecido</span>
-      <span class="count-tx"></span>
+      <span class="cat ellipsis hide-narrow">Sem favorecido</span>
+      <span class="count-tx hide-medium"></span>
       <span class="cell-value"></span>
     </button>
     } @for (e of pageRows(); track keyOf(e)) {
@@ -58,8 +58,8 @@
         <app-tag [tone]="t.tone" [attr.title]="t.title ?? null">{{ t.label }}</app-tag>
         }
       </span>
-      <span class="cat ellipsis">{{ v.label }}</span>
-      <span class="count-tx">{{ e.transactionCount }} {{ e.transactionCount === 1 ? 'transação' : 'transações' }}</span>
+      <span class="cat ellipsis hide-narrow">{{ v.label }}</span>
+      <span class="count-tx hide-medium">{{ e.transactionCount }} {{ e.transactionCount === 1 ? 'transação' : 'transações' }}</span>
       <app-money class="cell-value" [value]="e.total" inflowSign tone="inflow" />
     </button>
     } @empty { @if (!showGeneral()) {
