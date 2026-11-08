@@ -110,7 +110,17 @@
       }
       <button class="link-btn" [disabled]="saving()" (click)="separate()">Separar</button>
     </div>
-    } } @else {
+    } } @else if (divided()) {
+    <div class="legs">
+      @for (e of parts(); track e.id) {
+      <div class="leg">
+        <span>{{ accounts.label(e.accountId) }}</span>
+        <app-money [value]="e.amount" currency />
+      </div>
+      }
+      <button class="link-btn" type="button" [disabled]="saving()" (click)="splitting.set(true)">Editar divisão</button>
+    </div>
+    } @else {
     <div class="field-row">
       <span class="label">Categoria</span>
       <app-category-picker
@@ -120,6 +130,9 @@
         [exclude]="factAccounts()"
         (valueChange)="patch({ accountId: $event })"
       />
+      @if (dividable()) {
+      <button class="link-btn" type="button" [disabled]="saving()" (click)="splitting.set(true)">Dividir</button>
+      }
     </div>
     }
     <div class="field-row">
@@ -209,4 +222,6 @@
     }
   </div>
 </app-side-panel>
+} @if (splitting() && subject(); as s) {
+<app-split-dialog [transaction]="s.transaction" [phone]="phone()" (closed)="splitting.set(false)" (saved)="splitSaved($event)" />
 }

@@ -1,8 +1,9 @@
 import { Component, ElementRef, booleanAttribute, computed, input, output, signal, viewChild } from '@angular/core';
 
-import { ComboList, comboKey } from '../shared/combobox';
-import { Popover } from '../shared/ui/popover';
-import { normalize } from '../shared/rule-text';
+import { PayeeEntry } from '../../api/types';
+import { ComboList, comboKey } from '../combobox';
+import { Popover } from './popover';
+import { normalize } from '../rule-text';
 
 /** Um favorecido cadastrado, para a condição "favorecido é". */
 export interface PayeeOption {
@@ -179,4 +180,11 @@ function byName(a: PayeeOption, b: PayeeOption): number {
 
 function countText(n: number): string {
   return n === 1 ? '1 transação' : `${n} transações`;
+}
+
+/** Os favorecidos cadastrados, com o nome que a tela mostra, para a condição "é o cadastrado". */
+export function payeeOptionsOf(list: PayeeEntry[]): PayeeOption[] {
+  return list
+    .filter((p) => p.id !== null)
+    .map((p) => ({ id: p.id!, name: p.nickname ?? p.name, count: p.transactionCount, alias: p.nickname ? p.name : null }));
 }

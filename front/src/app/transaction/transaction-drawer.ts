@@ -1,4 +1,4 @@
-import { Component, ElementRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Subscription, forkJoin } from 'rxjs';
 
@@ -11,7 +11,7 @@ import { SourcesApi } from '../api/sources-api';
 import { Batch, Entry, OrderResult, RuleSuggestion, SourceRecord } from '../api/types';
 import { causeLabel } from '../history/history';
 import { UndoService } from '../shared/undo';
-import { channelLabel, facts, statusPending } from '../ledger/transactions';
+import { channelLabel, counters, facts, statusPending } from '../ledger/transactions';
 import { OverviewStore } from '../overview/overview-store';
 import { formatBrl, formatDateTime, formatDayMonth, maskAmounts } from '../shared/format';
 import { SidePanels } from '../shared/side-panels';
@@ -23,6 +23,8 @@ import { Skeleton } from '../shared/ui/skeleton';
 import { Tip } from '../shared/ui/tip';
 import { RuleDialogStore } from '../rule/rule-dialog';
 import { CategoryPicker } from '../shared/ui/category-picker';
+import { SplitDialog } from './split-dialog';
+import { SplitBillResult } from '../api/types';
 import * as rules from './correction';
 import { MAX_TITLE_LENGTH, describeCondition, normalize } from '../shared/rule-text';
 import { Draft } from './correction';
@@ -49,7 +51,7 @@ interface FactRecords {
  */
 @Component({
   selector: 'app-transaction-drawer',
-  imports: [CategoryPicker, RouterLink, SidePanel, PanelPosition, Tip, Money, Skeleton],
+  imports: [CategoryPicker, SplitDialog, RouterLink, SidePanel, PanelPosition, Tip, Money, Skeleton],
   templateUrl: './transaction-drawer.html',
   styleUrl: './transaction-drawer.css',
   host: { '(document:keydown)': 'onKey($event)' },
@@ -124,6 +126,21 @@ export class TransactionDrawer {
     return !!s && statusPending(s.transaction);
   });
 
+  /** As partes de uma transação dividida (categoria e contas a receber); vazio se não é dividida. */
+  protected readonly parts = computed(() => {
+    const s = this.subject();
+    const list = s ? counters(s.transaction) : [];
+    return list.length > 1 ? list : [];
+  });
+  protected readonly divided = computed(() => this.parts().length > 0);
+  /** "Dividir" só em saída com um fato, fora de abertura e de juntada. */
+  protected readonly dividable = computed(
+    () => !this.fixed() && !this.joined() && this.allFacts().length === 1 && this.direction() === 'OUT',
+  );
+  /** o diálogo de divisão está aberto */
+  protected readonly splitting = signal(false);
+  protected readonly phone = signal(false);
+
   /** Por que não se classifica aqui (juntada, abertura); null se se classifica. */
   protected readonly fixed = computed(() => this.with((s) => rules.fixedReason(s), null));
   protected readonly joined = computed(() => this.allFacts().length > 1);
@@ -173,6 +190,13 @@ export class TransactionDrawer {
 
   constructor() {
     this.accounts.ensureLoaded();
+    if (typeof window.matchMedia === 'function') {
+      const query = window.matchMedia('(max-width: 760px)');
+      this.phone.set(query.matches);
+      const onChange = (e: MediaQueryListEvent): void => this.phone.set(e.matches);
+      query.addEventListener('change', onChange);
+      inject(DestroyRef).onDestroy(() => query.removeEventListener('change', onChange));
+    }
     this.drawer.hasUnsaved = () => this.dirty();
     // cada transação aberta carrega a transação, a resolução e a regra seguida, e começa um
     // rascunho novo; o histórico e os registros de origem vêm junto (o número da aba)
@@ -277,6 +301,7 @@ export class TransactionDrawer {
     this.draft.set(null);
     this.error.set(null);
     this.askRule.set(null);
+    this.splitting.set(false);
     this.suggestions.set([]);
     this.entries.set(null);
     this.records.set(null);
@@ -307,7 +332,7 @@ export class TransactionDrawer {
   /** Esc fecha a lista de categorias antes do painel; ↑ e ↓ trocam de transação; `/` abre a lista; 1–9, 0, - escolhem; R abre a regra. */
   protected onKey(e: KeyboardEvent): void {
     // com o diálogo de regra aberto (ou o Esc que acabou de fechá-lo), as teclas são dele
-    if (!this.open() || this.ruleDialog.request() !== null || e.defaultPrevented) {
+    if (!this.open() || this.ruleDialog.request() !== null || this.splitting() || e.defaultPrevented) {
       return;
     }
     const picker = this.picker();
@@ -424,6 +449,12 @@ export class TransactionDrawer {
       },
       error: (e) => this.fail(e),
     });
+  }
+
+  /** O racha gravado: avisa com Desfazer (o lote do back) e fecha o diálogo e o painel. */
+  protected splitSaved(done: { result: SplitBillResult; mine: number; debt: number; category: string }): void {
+    this.splitting.set(false);
+    this.done('Dividida', `Sua parte ${formatBrl(done.mine)} em ${done.category}, ${formatBrl(done.debt)} a receber.`, done.result.batchId);
   }
 
   /** Separa a transação juntada nas duas de antes (cada uma volta a ser classificada). */
