@@ -451,13 +451,6 @@
   color: var(--ink-muted);
 }
 
-.tx-desc {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  min-width: 0;
-}
-
 .tx-payee {
   white-space: nowrap;
   overflow: hidden;

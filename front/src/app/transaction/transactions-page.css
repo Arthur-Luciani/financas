@@ -36,13 +36,6 @@ app-column-head {
   background: var(--pending-row);
 }
 
-.desc {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  min-width: 0;
-}
-
 .kind {
   color: var(--ink-muted);
 }

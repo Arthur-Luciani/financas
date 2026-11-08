@@ -157,6 +157,36 @@ button.list-row:hover,
   text-overflow: ellipsis;
 }
 
+/* o nome com etiquetas ao lado (anotação, pendente, fora da rotina), numa célula de lista: Transações e Mês (#493).
+   As etiquetas cedem antes do nome: encolhem primeiro, até mostrar o começo, e só depois o nome encolhe (o fator alto
+   faz o espaço que falta sair delas, porque o encolhimento é proporcional a ele). O primeiro filho é o nome. */
+.name-tags {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+
+.name-tags app-tag {
+  flex: 0 1000 auto;
+  min-width: 3em;
+}
+
+/* na lista estreita (celular, painel aberto) nem assim cabe: o que não couber ao lado do nome desce para a linha de
+   baixo, e as etiquetas dividem essa linha, partindo do mínimo e crescendo até o próprio texto (vence o max-width que a
+   tela der à anotação) */
+@container list (max-width: 520px) {
+  .name-tags {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+
+  .list .name-tags app-tag {
+    flex: 1 1000 0;
+    max-width: max-content;
+  }
+}
+
 /* avisos dentro da pagina */
 .alert {
   border: 1px solid var(--line-strong);
