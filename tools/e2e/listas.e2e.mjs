@@ -67,3 +67,41 @@ jornada('Sistema no celular (360px): o rótulo fica em cima do campo, pela largu
   assert.equal(await colunas(campos), 1);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nada passa da largura da janela');
 });
+
+/** A largura que o nome e as etiquetas da linha ocupam à vista (o nome é o primeiro filho da descrição). */
+const larguras = (linha, descricao) =>
+  linha.locator(descricao).evaluate((el) => ({
+    nome: el.firstElementChild.getBoundingClientRect().width,
+    etiquetas: [...el.querySelectorAll('app-tag')].map((t) => t.getBoundingClientRect().width),
+  }));
+
+/** Confere que o nome aparece e que as etiquetas cederam, sem sumir. */
+function nomeAparece({ nome, etiquetas }, onde) {
+  assert.equal(etiquetas.length, 2, `${onde}: a linha tem a anotação e "fora da rotina"`);
+  assert.ok(nome >= 40, `${onde}: o nome aparece (${nome}px), as etiquetas é que cedem`);
+  for (const largura of etiquetas) assert.ok(largura >= 24, `${onde}: a etiqueta mostra ao menos o começo (${largura}px)`);
+}
+
+jornada('Transações e Mês na coluna estreita: com anotação e "fora da rotina", o nome aparece e as etiquetas cedem (#493)', async ({ page }) => {
+  const mes = await mesFechado();
+  await page.setViewportSize({ width: 360, height: 800 });
+  await abrir(page, `/transacoes/${mes}`);
+  await page.getByRole('searchbox', { name: /Buscar nome/ }).fill('Dividido com a Bia');
+  const linha = page.locator('.list-row.row', { hasText: 'Dividido com a Bia' });
+  await linha.waitFor();
+  nomeAparece(await larguras(linha, '.desc'), 'Transações a 360px');
+
+  await page.setViewportSize({ width: 1100, height: 860 });
+  await linha.click();
+  await painelAberto(page, page.locator('[aria-label="Corrigir transação"]'));
+  nomeAparece(await larguras(linha, '.desc'), 'Transações a 1100px com o painel');
+
+  await page.setViewportSize({ width: 360, height: 800 });
+  await abrir(page, `/mes/${mes}`);
+  // a transação é extraordinária e sem categoria: aparece com o fora da rotina, em "Sem categoria"
+  await page.getByRole('button', { name: 'Com fora da rotina' }).click();
+  await page.locator('[aria-expanded]', { hasText: 'Sem categoria' }).click();
+  const noMes = page.locator('.tx-desc', { hasText: 'Dividido com a Bia' });
+  await noMes.waitFor();
+  nomeAparece(await larguras(noMes.locator('..'), '.tx-desc'), 'Mês a 360px');
+});
