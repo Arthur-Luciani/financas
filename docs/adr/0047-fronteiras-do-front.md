@@ -63,9 +63,7 @@ A consolidação do que já estava duplicado esvaziou os dois arquivos: a [#476]
 consolidou o teclado das listas, o seletor, os avisos, o painel lateral e as listas em colunas, e a
 [#491](https://github.com/Arthur-Luciani/financas/issues/491) levou o que sobrava para `shared/` (o `OverviewStore` e o
 "A fazer", o `RuleDialogStore`, o `rule-form` e a lista de regras, as conexões, o histórico, as tendências e o
-`UpdateStore`) e as teclas da Revisão, do diálogo e do editor de regra para o `editKey`/`cardKey`. O baseline é `[]` e
-`eslint-suppressions.json` é `{}`, sem exceção nomeada: o arquivo fica só como o lugar de onde uma violação velha, se
-um dia houver, sairia. O Stylelint (item 7) nasceu sem violação, e
+`UpdateStore`) e as teclas da Revisão, do diálogo e do editor de regra para o `editKey`/`cardKey`. O baseline é `[]` e `eslint-suppressions.json` é `{}`, sem exceção nomeada: toda violação nova reprova. O Stylelint (item 7) nasceu sem violação, e
 por isso sem arquivo de suppressions.
 
 ### 5. Um teste mostra a violação nova reprovando
