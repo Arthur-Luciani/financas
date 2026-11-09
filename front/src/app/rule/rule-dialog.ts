@@ -15,6 +15,7 @@ import { Money } from '../shared/ui/money';
 import { reportedName } from '../shared/payee';
 import { outcomeNotice } from '../shared/learned';
 import { PayeeOption, payeeOptionsOf } from '../shared/ui/payee-picker';
+import { editKey } from '../shared/keys';
 import { RuleDraftChange, RuleEditor, RuleSaved } from './rule-editor';
 import { RuleForm, emptyForm, formOf } from './rule-form';
 
@@ -388,10 +389,11 @@ export class RuleDialog {
     if (this.store.request() === null || event.defaultPrevented) {
       return;
     }
-    if (event.key === 'Escape') {
+    const key = editKey(event);
+    if (key === 'cancel') {
       event.preventDefault();
       this.cancel();
-    } else if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+    } else if (key === 'save') {
       event.preventDefault();
       if (this.standalone()) this.editor()?.requestSave();
       else this.save();

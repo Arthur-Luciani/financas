@@ -44,7 +44,7 @@ de escrever uma interação ou um componente:
 | contas, categorias, natureza, meio | `AccountStore` (`ledger/account-store.ts`), `ledger/accounts.ts`, `ledger/transactions.ts` |
 | tamanho de letra, canto, cor | os tokens de `src/styles/tokens.css` (o verificador cobra) |
 
-Teclado: `Dialog`, `Popover` e as listas suspensas com busca (`comboKey`) já tratam as teclas deles; a lista com painel lateral usa o `panelKey`
+Teclado: o Esc e o Ctrl+Enter de um formulário (o diálogo e o editor de regra) vêm do `editKey`, e as teclas do cartão da Revisar, do `cardKey` (`shared/keys.ts`); `Dialog`, `Popover` e as listas suspensas com busca (`comboKey`) já tratam as teclas deles; a lista com painel lateral usa o `panelKey`
 (`shared/list-panel.ts`), que decide quando ↑, ↓ e Esc valem (fora de campo de texto, sem modificador, sem lista
 suspensa nem diálogo aberto), e cada tela só dá a lista dela. Tecla nova vai para `shared/`, com a regra de quando
 ignorar num lugar só.

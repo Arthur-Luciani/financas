@@ -19,6 +19,7 @@ import { Tag } from '../shared/ui/tag';
 import { CategoryPicker } from '../shared/ui/category-picker';
 import { MAX_TITLE_LENGTH, normalize } from '../shared/rule-text';
 import { Notice, outcomeNotice } from '../shared/learned';
+import { cardKey } from '../shared/keys';
 import { RuleDialogStore } from '../rule/rule-dialog';
 import { editChanged, editLines, editTitle } from './edit';
 import { guessReason } from './guess';
@@ -489,18 +490,12 @@ export class ReviewPage {
 
   protected onKey(event: KeyboardEvent): void {
     const target = event.target as HTMLElement | null;
-    if (
-      event.ctrlKey ||
-      event.metaKey ||
-      event.altKey ||
-      target?.closest('input, textarea, select') ||
-      this.ruleDialog.request() !== null
-    ) {
+    const key = cardKey(event);
+    if (key === null || this.ruleDialog.request() !== null) {
       return;
     }
-    const key = event.key.toLowerCase();
 
-    if (key === 'escape') {
+    if (key === 'dismiss') {
       event.preventDefault();
       if (this.shownReviewed() && this.queue().length > 0) {
         this.next();
@@ -510,10 +505,10 @@ export class ReviewPage {
     } else if (key === '/') {
       event.preventDefault();
       this.picker()?.focus();
-    } else if (key === 'enter' && this.shownReviewed() && !target?.closest('button, a')) {
+    } else if (key === 'accept' && this.shownReviewed() && !target?.closest('button, a')) {
       event.preventDefault();
       this.saveEdit();
-    } else if (key === 'enter' && this.guesses().length > 0 && !target?.closest('button, a')) {
+    } else if (key === 'accept' && this.guesses().length > 0 && !target?.closest('button, a')) {
       // segurar a tecla não decide a próxima sem olhar
       event.preventDefault();
       if (!event.repeat) {
