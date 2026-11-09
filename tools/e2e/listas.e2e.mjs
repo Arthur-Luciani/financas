@@ -111,6 +111,15 @@ jornada('Transações e Mês na coluna estreita: com anotação e "fora da rotin
   nomeAparece(await larguras(noMes.locator('..'), '.tx-desc'), 'Mês a 360px');
 });
 
+/** No Mês, abre a categoria (e, se ela tiver subcategorias, a primeira) até aparecer uma transação, e clica nela. */
+async function abrirTransacaoNoMes(page) {
+  for (let i = 0; i < 3 && (await page.locator('.tx').count()) === 0; i++) {
+    await page.locator('.categories [aria-expanded="false"]').first().click();
+    await page.waitForTimeout(400);
+  }
+  await page.locator('.tx').first().click();
+}
+
 /** A tira de meses cabe na página: as bordas dela ficam dentro das da página. */
 async function seletorCabe(page, onde) {
   const { tira, pagina } = await page.evaluate(() => {
@@ -140,15 +149,48 @@ jornada('o seletor de mês cabe na página: no celular e a 1100px com o painel a
     if (rota.startsWith('/transacoes')) {
       await page.locator('.list-row.row').first().click();
     } else {
-      // abre a categoria e, se ela tiver subcategorias, a primeira, até aparecer uma transação
-      for (let i = 0; i < 3 && (await page.locator('.tx').count()) === 0; i++) {
-        await page.locator('.categories [aria-expanded="false"]').first().click();
-        await page.waitForTimeout(400);
-      }
-      await page.locator('.tx').first().click();
+      await abrirTransacaoNoMes(page);
     }
     await painelAberto(page, page.locator('[aria-label="Corrigir transação"]'));
     await seletorCabe(page, `${rota} a 1100px com o painel`);
     assert.ok(await page.locator('app-month-switcher .track a.on').isVisible(), `${rota}: o mês aberto continua à vista`);
   }
+});
+
+/** O cartão "para revisar" do Mês: o texto ocupa a largura do cartão e o botão cabe, sem rolagem horizontal. */
+async function cartaoRevisar(page) {
+  const cartao = page.locator('.task-card.task-review');
+  await cartao.waitFor();
+  return cartao.evaluate((el) => {
+    const caixa = (seletor) => el.querySelector(seletor).getBoundingClientRect().toJSON();
+    return { cartao: el.getBoundingClientRect().toJSON(), numero: caixa('.task-count'), texto: caixa('.task-text'), botao: caixa('button') };
+  });
+}
+
+jornada('Mês: com a página estreita, o cartão "para revisar" põe o botão embaixo e o texto ocupa a largura do cartão', async ({ page }) => {
+  const periodo = await mesFechado();
+  assert.ok((await api('/overview')).toReview.some((r) => r.period === periodo), 'o mês fechado da demonstração tem transações para revisar');
+
+  await page.setViewportSize({ width: 1100, height: 860 });
+  await abrir(page, `/mes/${periodo}`);
+  let m = await cartaoRevisar(page);
+  assert.ok(m.botao.left >= m.texto.right - 1, 'larga: o botão fica ao lado do texto');
+
+  // o painel da transação encolhe a página (~300px) como o celular
+  await abrirTransacaoNoMes(page);
+  await painelAberto(page, page.locator('[aria-label="Corrigir transação"]'));
+  m = await cartaoRevisar(page);
+  assert.ok(m.botao.top >= m.texto.bottom - 1, 'com o painel, o botão desce para baixo do texto');
+  assert.ok(m.numero.right <= m.texto.left + 1 && m.numero.top < m.texto.bottom, 'o número fica ao lado do texto, na mesma linha');
+  assert.ok(m.botao.right <= m.cartao.right + 1, 'o botão cabe no cartão');
+  assert.ok(m.texto.width >= m.cartao.width * 0.6, `o texto ocupa a largura do cartão (${m.texto.width} de ${m.cartao.width})`);
+
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.waitForTimeout(300);
+  m = await cartaoRevisar(page);
+  assert.ok(m.botao.top >= m.texto.bottom - 1, 'no celular, o botão desce para baixo do texto');
+  assert.ok(m.botao.right <= m.cartao.right + 1, 'o botão cabe no cartão');
+  assert.ok(m.texto.width >= m.cartao.width * 0.6, `o texto ocupa a largura do cartão (${m.texto.width} de ${m.cartao.width})`);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nada passa da largura da janela');
 });
