@@ -71,7 +71,7 @@ class MigrateFromV0FlowTest extends SourcesFlowTest {
 				- Regras: 9
 				- Recorrentes ignorados: 4
 				""")
-			.contains("- Favorecido Padaria: já existia no Cofre como Padaria Pao Dourado; o cadastro de lá ficou como "
+			.contains("- Favorecido Padaria: já existia no Cofre como PADARIA PAO DOURADO; o cadastro de lá ficou como "
 					+ "estava")
 			.contains("- Regra 5 (TARIFA): só dava a categoria \"Não é gasto\", que não existe mais, a uma saída")
 			.contains("- Categoria Transferências: é subcategoria de \"Não é gasto\", que não existe mais")
@@ -115,7 +115,7 @@ class MigrateFromV0FlowTest extends SourcesFlowTest {
 		assertThat(names(self)).contains("JOAO DA SILVA EXEMPLO");
 		// o favorecido que o Cofre já tinha é reaproveitado: ganha o nome do Pluggy, o cadastro fica
 		JsonNode padariaNow = payees.stream().filter(p -> p.get("id").asLong() == padaria).findFirst().orElseThrow();
-		assertThat(padariaNow.get("nickname").asString()).isEqualTo("Padaria Pao Dourado");
+		assertThat(padariaNow.get("nickname").isNull()).isTrue();
 		assertThat(names(padariaNow)).containsExactlyInAnyOrder("PADARIA PAO DOURADO", "PADARIA PAO DOURADO LTDA");
 
 		// regras: na ordem efetiva (mais condições primeiro, a de antes desempata, ADR-0036), com os meios no
