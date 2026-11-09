@@ -38,13 +38,10 @@ export type PopoverOutside = 'swallow' | 'pass' | 'none';
       border: 1px solid var(--line-control);
       border-radius: var(--radius);
       box-shadow: var(--shadow-pop);
-    }
-    /* na camada superior (dentro de diálogo) o navegador põe padding, cor e margem próprios */
-    :host([popover]) {
+      /* na camada superior (dentro de diálogo) o navegador põe padding, margem e cor próprios; a classe de quem usa vence */
       padding: 0;
       margin: 0;
       color: inherit;
-      overflow: auto;
     }
   `,
 })
@@ -103,7 +100,11 @@ export class Popover {
     if (!body || typeof el.showPopover !== 'function') return;
     const reference = this.anchor() ?? el.parentElement;
     if (!reference) return;
+    // a animação de entrada começa 4px acima: mede sem ela, senão o deslocamento fica gravado na posição
+    el.style.animation = 'none';
     const own = el.getBoundingClientRect();
+    el.style.animation = '';
+    const callerMax = parseFloat(getComputedStyle(el).maxHeight);
     const start = reference.getBoundingClientRect();
     el.setAttribute('popover', 'manual');
     el.showPopover();
@@ -116,14 +117,14 @@ export class Popover {
       el.style.left = `${own.left + now.left - start.left}px`;
       el.style.top = `${top}px`;
       el.style.width = `${own.width}px`;
-      el.style.maxHeight = `${Math.max(window.innerHeight - top - 8, 0)}px`;
+      el.style.maxHeight = `${Math.max(Math.min(window.innerHeight - top - 8, callerMax || Infinity), 0)}px`;
       el.style.visibility = now.bottom < view.top || now.top > view.bottom ? 'hidden' : '';
     };
     place();
-    document.addEventListener('scroll', place, true);
+    body.addEventListener('scroll', place);
     window.addEventListener('resize', place);
     this.destroyRef.onDestroy(() => {
-      document.removeEventListener('scroll', place, true);
+      body.removeEventListener('scroll', place);
       window.removeEventListener('resize', place);
     });
   }

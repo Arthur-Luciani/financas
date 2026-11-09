@@ -131,11 +131,13 @@ jornada('a lista suspensa do diálogo passa por cima do corpo e do pé, também 
   const dialogo = page.getByRole('dialog', { name: 'Dividir esta conta' });
   await dialogo.waitFor();
   await dialogo.getByLabel('Quem deve').fill('Lista E2E');
+  // devedores a mais, para o corpo do diálogo rolar na janela baixa
+  for (let i = 0; i < 3; i++) await dialogo.getByRole('button', { name: '+ Outro devedor' }).click();
 
-  // a lista de favorecidos, de um campo que fica perto do pé do diálogo
-  const campo = dialogo.getByRole('button', { name: /^Favorecido cadastrado/ });
+  // a lista de favorecidos do primeiro devedor
+  const campo = dialogo.getByRole('button', { name: /^Favorecido cadastrado/ }).first();
   await campo.click();
-  const lista = dialogo.locator('app-payee-picker app-popover');
+  const lista = dialogo.locator('app-payee-picker app-popover').first();
   await lista.waitFor();
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
   const caixa = await lista.boundingBox();
@@ -146,17 +148,23 @@ jornada('a lista suspensa do diálogo passa por cima do corpo e do pé, também 
   // o ponto da lista que cai sobre o pé do diálogo (se a lista o alcança) é da lista, não do pé
   const ponto = { x: caixa.x + caixa.width / 2, y: Math.min(caixa.y + caixa.height - 4, pe.y + pe.height / 2) };
   assert.ok(await naFrente(ponto), 'a lista fica por cima do corpo e do pé do diálogo');
-  const ultima = await lista.locator('.row').last().boundingBox();
-  assert.ok(ultima === null || ultima.y >= caixa.y, 'a lista rola por dentro');
+  const dentro = await lista.evaluate((el) => {
+    const caixa = el.getBoundingClientRect();
+    const linhas = [...el.querySelectorAll('.row')].filter((r) => r.getBoundingClientRect().bottom <= caixa.bottom + 1);
+    return { linhas: linhas.length };
+  });
+  assert.ok(dentro.linhas > 0, 'há opções à vista dentro da caixa');
 
   // rolar o corpo leva a lista junto com o campo
+  const corpo = dialogo.locator('.dialog-body');
   const folga = async () => (await lista.boundingBox()).y - ((await campo.boundingBox()).y + (await campo.boundingBox()).height);
   const antes = await folga();
-  await dialogo.locator('.dialog-body').evaluate((el) => el.scrollBy(0, 40));
+  assert.ok(Math.abs(antes - 4) <= 1, `a lista fica 4px abaixo do campo (ficou ${antes})`);
+  await corpo.evaluate((el) => el.scrollBy(0, 40));
   await page.waitForTimeout(100);
-  if ((await lista.isVisible()) && (await lista.evaluate((el) => el.style.visibility)) !== 'hidden') {
-    assert.ok(Math.abs((await folga()) - antes) <= 1, 'a lista acompanha o campo ao rolar o corpo');
-  }
+  assert.ok((await corpo.evaluate((el) => el.scrollTop)) > 0, 'o corpo do diálogo rolou');
+  assert.notEqual(await lista.evaluate((el) => el.style.visibility), 'hidden', 'o campo continua à vista');
+  assert.ok(Math.abs((await folga()) - antes) <= 1, 'a lista acompanha o campo ao rolar o corpo');
 
   await page.keyboard.press('Escape');
   await lista.waitFor({ state: 'detached' });
