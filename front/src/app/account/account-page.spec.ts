@@ -4,7 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 
-import { NetWorth, Receivables } from '../api/types';
+import { AccountActivity, NetWorth, Receivables } from '../api/types';
 import { AccountPage, STORY } from './account-page';
 
 const NET_WORTH: NetWorth = {
@@ -27,6 +27,23 @@ const NET_WORTH: NetWorth = {
   ],
 };
 
+const MONTHS: AccountActivity['months'] = [
+  { period: '2026-08', opening: 0, income: 0, outflow: 0, closing: 0, coverage: 'NONE' },
+  { period: '2026-09', opening: 100, income: 500, outflow: 200, closing: 400, coverage: 'COVERED' },
+  { period: '2026-10', opening: 400, income: 600, outflow: 0, closing: 1000, coverage: 'PARTIAL' },
+];
+
+const ACTIVITY: AccountActivity = {
+  accountId: 1,
+  balance: 1000,
+  balanceWithPending: 1000,
+  lastAnchor: null,
+  coverage: [],
+  days: [],
+  months: MONTHS,
+  highlights: [],
+};
+
 const NO_DEBTS: Receivables = { total: 0, debtors: [] };
 
 const EMPTY: NetWorth = { date: '2026-10-10', assets: 0, liabilities: 0, total: 0, accounts: [] };
@@ -46,10 +63,17 @@ describe('Início', () => {
 
   afterEach(() => http.match(() => true));
 
-  async function open(netWorth: NetWorth, receivables: Receivables = NO_DEBTS): Promise<HTMLElement> {
+  async function open(
+    netWorth: NetWorth,
+    receivables: Receivables = NO_DEBTS,
+    activity: AccountActivity = { ...ACTIVITY, months: [] },
+  ): Promise<HTMLElement> {
     await harness.navigateByUrl('/inicio');
     http.expectOne('/api/net-worth').flush(netWorth);
     http.expectOne('/api/receivables').flush(receivables);
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+    http.match('/api/accounts/1/activity').forEach((r) => r.flush(activity));
     harness.detectChanges();
     await harness.fixture.whenStable();
     return harness.routeNativeElement!;
@@ -107,5 +131,18 @@ describe('Início', () => {
     expect(rows[1].textContent).not.toContain('−');
     expect(el.querySelector('.receivables-total')!.textContent).toContain('45,00');
     expect(el.querySelector('.worth')!.textContent).not.toContain('45,00');
+  });
+
+  it('na tabela de meses, o nome de cada mês com dado abre o Mês; o sem dados não é link', async () => {
+    const el = await open(NET_WORTH, NO_DEBTS, ACTIVITY);
+
+    const rows = Array.from(el.querySelectorAll('.ledger-row'));
+    expect(rows).toHaveLength(3);
+    const months = rows.map((r) => r.querySelector('.month')!);
+    expect(months[0].tagName).toBe('A');
+    expect(months[0].getAttribute('href')).toBe('/mes/2026-10');
+    expect(months[1].getAttribute('href')).toBe('/mes/2026-09');
+    expect(months[2].tagName).toBe('SPAN');
+    expect(rows[2].querySelector('a')).toBeNull();
   });
 });
