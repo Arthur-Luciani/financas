@@ -26,7 +26,7 @@ deveria ser **o nome**, não só a exibição, sem apagar o que ele já configur
 2. **Favorecidos: o apelido é gravado.** "Padronizar nomes" (em O que o Cofre aprendeu) grava o nome
    escrito direito como apelido, **só** nos favorecidos com apelido vazio, num lote do histórico
    (`PAYEES`, "Padronizar nomes") que se desfaz, depois de uma prévia ("MERCADO → Mercado"). Quem já tem
-   apelido não é lido nem escrito. Um favorecido que nasce de um nome em maiúsculas já nasce com o apelido.
+   apelido não é lido nem escrito. ~~Um favorecido que nasce de um nome em maiúsculas já nasce com o apelido.~~ (Revisto na #464: ele nasce sem apelido, porque o apelido esconderia o nome do CNPJ, ADR-0046; gravar é só pelo "Padronizar nomes".)
 3. **Sem favorecido: a resolução grava o nome.** O `Classifier.resolve` formata o nome vindo da fonte
    (ramo `REPORTED`) e a `Resolution` gravada leva o nome formatado. A resolução não é decisão: a subida a
    regrava (só o que mudou), então a escrita muda sem lote nem migração.

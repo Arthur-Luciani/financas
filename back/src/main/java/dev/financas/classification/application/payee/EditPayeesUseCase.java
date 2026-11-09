@@ -69,14 +69,14 @@ public class EditPayeesUseCase {
 		});
 	}
 
-	/** Cadastra um nome (idempotente: devolve o favorecido que já o tem). */
+	/** Cadastra um nome, sem apelido (idempotente: devolve o favorecido que já o tem). */
 	@Transactional
 	public Recorded<Payee> createForName(String name) {
 		return recorder.recorded(ChangeCause.PAYEES, () -> {
 			PayeeIdentifier identifier = PayeeIdentifier.name(name);
 			Payee payee = payees.payees()
 				.owner(identifier)
-				.orElseGet(() -> payees.save(Payee.createFor(identifier).withNickname(standardized(name))));
+				.orElseGet(() -> payees.save(Payee.createFor(identifier)));
 			recorder.describe("Favorecido: " + payee.label());
 			return payee;
 		});
@@ -273,7 +273,8 @@ public class EditPayeesUseCase {
 
 	/**
 	 * O favorecido da transação, cadastrado com os identificadores livres da contraparte se ainda não
-	 * existe. Precisa estar num lote.
+	 * existe, sem apelido: o nome do banco já aparece escrito direito e o do CNPJ vale sobre ele (ADR-0046); gravar o
+	 * nome do banco é com o "Padronizar nomes". Precisa estar num lote.
 	 *
 	 * @throws IllegalArgumentException se a transação não tem contraparte
 	 */
@@ -282,11 +283,11 @@ public class EditPayeesUseCase {
 		Payee payee = payees.payees()
 			.resolveOrDraft(reported)
 			.orElseThrow(() -> new IllegalArgumentException("Esta transação não tem contraparte para virar favorecido"));
-		return payee.id() != null ? payee : payees.save(payee.withNickname(standardized(reported.name())));
+		return payee.id() != null ? payee : payees.save(payee);
 	}
 
 	/**
-	 * O nome da fonte escrito como o Cofre mostra, se ele vem todo em maiúsculas; nulo se já está bom ou
+	 * O nome da fonte escrito como o Cofre mostra, se ele vem todo em maiúsculas (a proposta do "Padronizar nomes"); nulo se já está bom ou
 	 * se o apelido não caberia (passa de {@value Payee#MAX_NICKNAME_LENGTH} caracteres).
 	 */
 	static String standardized(String reportedName) {

@@ -145,13 +145,15 @@ class PayeesFlowTest extends ClassificationFlowTest {
 		long padariaId = createPayee(padaria);
 		long mercadoId = createPayee(mercado);
 		long ifoodId = createPayee(ifood);
-		// o favorecido nasce com o apelido já escrito; o que ficou vazio (ou foi dado por você) tem de sobreviver
-		clearNickname(padariaId);
+		// o favorecido nasce sem apelido; o que foi dado por você tem de sobreviver
 		api().put(new HashMap<>(Map.of("nickname", "MERCADÃO DO BAIRRO")), "/api/payees/{id}", mercadoId).ok();
 		assertThat(nickname(ifoodId)).isNull();
 
 		JsonNode preview = api().get("/api/payees/standardize").ok();
-		assertThat(list(preview)).singleElement().satisfies(p -> {
+		// o banco é da classe toda: os favorecidos de outros testes sem apelido também entram na prévia, só os daqui importam
+		assertThat(list(preview).stream().filter(p -> List.of(padariaId, mercadoId, ifoodId).contains(p.get("payeeId").asLong())))
+			.singleElement()
+			.satisfies(p -> {
 			assertThat(p.get("payeeId").asLong()).isEqualTo(padariaId);
 			assertThat(p.get("from").asString()).isEqualTo("PADARIA DO ZÉ LTDA");
 			assertThat(p.get("to").asString()).isEqualTo("Padaria do Zé Ltda");
@@ -159,7 +161,7 @@ class PayeesFlowTest extends ClassificationFlowTest {
 		assertThat(nickname(padariaId)).isNull();
 
 		JsonNode applied = api().post(Map.of(), "/api/payees/standardize").ok();
-		assertThat(applied.get("count").asInt()).isEqualTo(1);
+		assertThat(applied.get("count").asInt()).isGreaterThanOrEqualTo(1);
 		assertThat(nickname(padariaId)).isEqualTo("Padaria do Zé Ltda");
 		assertThat(nickname(mercadoId)).isEqualTo("MERCADÃO DO BAIRRO");
 		assertThat(nickname(ifoodId)).isNull();
@@ -177,27 +179,26 @@ class PayeesFlowTest extends ClassificationFlowTest {
 		long checking = checking("Bradesco");
 		JsonNode longName = pix(checking, "-10.00", "2026-09-02",
 				"SHPP BRASIL INSTITUICAO DE PAGAMENTO E SERVICOS DE PAGAMENTOS LTDA");
-		JsonNode shortName = pix(checking, "-20.00", "2026-09-03", "PADARIA DO ZÉ LTDA");
+		JsonNode shortName = pix(checking, "-20.00", "2026-09-03", "CONFEITARIA DO ZÉ LTDA");
 		long longId = createPayee(longName);
 		long shortId = createPayee(shortName);
-		clearNickname(longId);
-		clearNickname(shortId);
 
-		assertThat(list(api().get("/api/payees/standardize").ok())).singleElement()
+		assertThat(list(api().get("/api/payees/standardize").ok()).stream()
+			.filter(p -> List.of(longId, shortId).contains(p.get("payeeId").asLong()))).singleElement()
 			.satisfies(p -> assertThat(p.get("payeeId").asLong()).isEqualTo(shortId));
-		assertThat(api().post(Map.of(), "/api/payees/standardize").ok().get("count").asInt()).isEqualTo(1);
-		assertThat(nickname(shortId)).isEqualTo("Padaria do Zé Ltda");
+		assertThat(api().post(Map.of(), "/api/payees/standardize").ok().get("count").asInt()).isGreaterThanOrEqualTo(1);
+		assertThat(nickname(shortId)).isEqualTo("Confeitaria do Zé Ltda");
 		assertThat(nickname(longId)).isNull();
 	}
 
 	@Test
-	void aNewPayeeFromAnUppercaseNameStartsWithTheStandardizedNickname() {
+	void aNewPayeeFromAnUppercaseNameStartsWithoutNicknameAndShowsTheNameStandardized() {
 		long checking = checking("C6");
 		JsonNode tx = pix(checking, "-10.00", "2026-09-02", "LOJA DO JOAO");
 
 		long id = createPayee(tx);
 
-		assertThat(nickname(id)).isEqualTo("Loja do Joao");
+		assertThat(nickname(id)).isNull();
 		assertThat(resolution(tx.get("id").asLong()).get("name").asString()).isEqualTo("Loja do Joao");
 	}
 
@@ -242,10 +243,6 @@ class PayeesFlowTest extends ClassificationFlowTest {
 	private long createPayee(JsonNode transaction) {
 		return api().post(Map.of("transactionId", transaction.get("id").asLong()), "/api/payees").ok().get("payee")
 			.get("id").asLong();
-	}
-
-	private void clearNickname(long payeeId) {
-		api().put(new HashMap<>(), "/api/payees/{id}", payeeId).ok();
 	}
 
 	private String nickname(long payeeId) {

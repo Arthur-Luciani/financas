@@ -127,7 +127,7 @@ transações com aquele CNPJ (do favorecido ou da contraparte) são refeitas (`R
 
 **Pegadinhas.** `EditPayeesUseCase.standardized` dá apelido automático ao favorecido criado de um nome todo em
 maiúsculas, e o apelido vence o CNPJ: na prática esse favorecido só mostra o nome da empresa depois de limpar o apelido
-(os testes limpam). → #464
+(os testes limpam). → resolvida (#464)
 
 ## 2. O CNPJ de quem chega sem cadastro
 

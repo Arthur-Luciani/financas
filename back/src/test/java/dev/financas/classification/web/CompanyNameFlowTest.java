@@ -40,10 +40,6 @@ class CompanyNameFlowTest extends ClassificationFlowTest {
 			.get("id").asLong();
 	}
 
-	private void clearNickname(long payeeId) {
-		api().put(new HashMap<>(), "/api/payees/{id}", payeeId).ok();
-	}
-
 	private JsonNode payee(long id) {
 		return payees().stream().filter(p -> !p.get("id").isNull() && p.get("id").asLong() == id).findFirst().orElseThrow();
 	}
@@ -61,10 +57,7 @@ class CompanyNameFlowTest extends ClassificationFlowTest {
 		JsonNode noDocument = pix(checking, "-5.00", "2026-10-04", "SEM DOCUMENTO");
 		long knownId = createPayee(known);
 		long goneId = createPayee(gone);
-		long unknownId = createPayee(unknown);
-		clearNickname(knownId);
-		clearNickname(goneId);
-		clearNickname(unknownId);
+		createPayee(unknown);
 		entries.save(CompanyEntry.found(new Company("11222333000181", "PADARIA DO ZÉ", "ZE COMERCIO LTDA", "5611203"), WHEN));
 		entries.save(CompanyEntry.notFound("22333444000155", WHEN));
 		reclassifier.refreshResolutions(null);
@@ -82,7 +75,7 @@ class CompanyNameFlowTest extends ClassificationFlowTest {
 		assertThat(text(payee(knownId).get("name"))).isEqualTo("Padaria do Zé");
 		assertThat(text(payee(knownId).get("nameSource"))).isEqualTo("COMPANY");
 		assertThat(text(payee(goneId).get("nameSource"))).isEqualTo("REPORTED");
-		// mostrar não grava: o apelido continua vazio
+		// o favorecido nasce sem apelido (#464) e mostrar não grava: o apelido continua vazio
 		assertThat(text(payee(knownId).get("nickname"))).isNull();
 	}
 
@@ -95,8 +88,6 @@ class CompanyNameFlowTest extends ClassificationFlowTest {
 		long withCompanyId = createPayee(withCompany);
 		long withoutAnswerId = createPayee(withoutAnswer);
 		long nicknamedId = createPayee(nicknamed);
-		clearNickname(withCompanyId);
-		clearNickname(withoutAnswerId);
 		api().put(new HashMap<>(Map.of("nickname", "Meu apelido")), "/api/payees/{id}", nicknamedId).ok();
 		entries.save(CompanyEntry.found(new Company("44555666000199", "Padaria do Zé", "ZE LTDA", null), WHEN));
 		entries.save(CompanyEntry.found(new Company("66777888000111", "Outro Nome", "X LTDA", null), WHEN));
