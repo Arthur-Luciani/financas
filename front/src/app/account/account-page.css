@@ -130,6 +130,14 @@ section {
   font-weight: 600;
 }
 
+a.month {
+  text-decoration: none;
+}
+
+a.month:hover {
+  text-decoration: underline;
+}
+
 .num {
   text-align: right;
 }
