@@ -3,7 +3,7 @@ import { Component, ElementRef, OnDestroy, afterNextRender, computed, inject, in
 import { Router, RouterLink } from '@angular/router';
 
 import { CoverageLevel } from '../api/types';
-import { OverviewStore } from '../overview/overview-store';
+import { OverviewStore } from './overview-store';
 import { formatPeriod, formatShortPeriod, shortMonthName } from './format';
 import { Popover } from './ui/popover';
 

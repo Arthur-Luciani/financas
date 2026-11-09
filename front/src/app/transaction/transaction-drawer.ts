@@ -12,7 +12,7 @@ import { Batch, Entry, OrderResult, RuleSuggestion, SourceRecord } from '../api/
 import { causeLabel } from '../history/history';
 import { UndoService } from '../shared/undo';
 import { channelLabel, counters, facts, statusPending } from '../ledger/transactions';
-import { OverviewStore } from '../overview/overview-store';
+import { OverviewStore } from '../shared/overview-store';
 import { formatBrl, formatDateTime, formatDayMonth, maskAmounts } from '../shared/format';
 import { SidePanels } from '../shared/side-panels';
 import { TransactionDrawerStore } from '../shared/transaction-drawer-store';

@@ -6,7 +6,7 @@ import { provideRouter } from '@angular/router';
 
 import { Overview } from '../../api/types';
 import { AccountPage } from '../../account/account-page';
-import { OverviewStore } from '../../overview/overview-store';
+import { OverviewStore } from '../overview-store';
 import { RecurringPage } from '../../recurring/recurring-page';
 import { MonthPage } from '../../transaction/month-page';
 import { TransactionsPage } from '../../transaction/transactions-page';

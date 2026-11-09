@@ -1,5 +1,5 @@
 import { Connection, Overview } from '../api/types';
-import { formatBrl, formatDayMonth, formatSignedBrl, monthName } from '../shared/format';
+import { formatBrl, formatDayMonth, formatSignedBrl, monthName } from './format';
 
 /** Um item do "A fazer" da casca: o que mostrar e para onde ir. */
 export interface TodoItem {

@@ -5,7 +5,7 @@ import { AccountStore } from '../ledger/account-store';
 import { apiMessage } from '../api/errors';
 import { SourcesApi } from '../api/sources-api';
 import { SyncResult } from '../api/types';
-import { OverviewStore } from '../overview/overview-store';
+import { OverviewStore } from '../shared/overview-store';
 import { UndoService } from '../shared/undo';
 import { syncSummary } from './connections';
 

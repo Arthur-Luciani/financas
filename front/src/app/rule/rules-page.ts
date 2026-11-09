@@ -5,7 +5,7 @@ import { AccountStore } from '../ledger/account-store';
 import { ClassificationApi } from '../api/classification-api';
 import { RuleEntry } from '../api/types';
 import { UndoService } from '../shared/undo';
-import { OverviewStore } from '../overview/overview-store';
+import { OverviewStore } from '../shared/overview-store';
 import { ChipOption, Chips } from '../shared/ui/chips';
 import { EmptyState } from '../shared/ui/empty-state';
 import { clampPage, pageCount, pageSlice, resetPageOnChange, urlPage } from '../shared/pagination';

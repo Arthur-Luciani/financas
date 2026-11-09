@@ -5,7 +5,7 @@ import { provideRouter } from '@angular/router';
 
 import { account } from '../api/testing';
 import { Overview, Recurring, RecurringItem } from '../api/types';
-import { OverviewStore } from '../overview/overview-store';
+import { OverviewStore } from '../shared/overview-store';
 import { RecurringPage } from './recurring-page';
 
 const ACCOUNTS = [account({ id: 3, name: 'Futebol' })];

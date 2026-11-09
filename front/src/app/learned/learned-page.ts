@@ -7,7 +7,7 @@ import { ClassificationApi, PayeeChange } from '../api/classification-api';
 import { apiMessage } from '../api/errors';
 import { MergeSuggestion, PayeeEntry, PayeeIdentifier, PayeeIdentifierCount, RuleEntry, StandardizeProposal } from '../api/types';
 import { UndoService } from '../shared/undo';
-import { OverviewStore } from '../overview/overview-store';
+import { OverviewStore } from '../shared/overview-store';
 import { RuleDialogStore } from '../rule/rule-dialog';
 import { RuleSaved } from '../rule/rule-editor';
 import { formatCnpj, formatMoneyRaw } from '../shared/format';

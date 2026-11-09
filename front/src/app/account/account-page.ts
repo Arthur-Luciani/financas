@@ -5,7 +5,7 @@ import { InsightsApi } from '../api/insights-api';
 import { AccountActivity, NetWorth, Receivables } from '../api/types';
 import { statusTone } from '../connection/connections';
 import { accountTypeLabel, inClassSign } from '../ledger/accounts';
-import { OverviewStore } from '../overview/overview-store';
+import { OverviewStore } from '../shared/overview-store';
 import { capitalize, formatDateTime, formatDayMonth, formatPeriod, monthName } from '../shared/format';
 import { NoBankData } from '../shared/ui/no-bank-data';
 import { Money } from '../shared/ui/money';

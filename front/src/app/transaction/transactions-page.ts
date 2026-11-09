@@ -17,7 +17,7 @@ import {
   natureTone,
   statusPending,
 } from '../ledger/transactions';
-import { OverviewStore } from '../overview/overview-store';
+import { OverviewStore } from '../shared/overview-store';
 import { formatBrl, formatDayMonth, monthName } from '../shared/format';
 import { MonthSwitcher } from '../shared/month-switcher';
 import { clampPage, pageCount, pageSlice, resetPageOnChange, urlPage } from '../shared/pagination';

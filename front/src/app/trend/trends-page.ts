@@ -6,7 +6,7 @@ import { AccountStore } from '../ledger/account-store';
 import { InsightsApi } from '../api/insights-api';
 import { CategoryTrend, Comparison, PartTrend, Trends } from '../api/types';
 import { centsSum } from '../ledger/transactions';
-import { OverviewStore } from '../overview/overview-store';
+import { OverviewStore } from '../shared/overview-store';
 import { capitalize, formatBrl, monthName } from '../shared/format';
 import { MonthSwitcher } from '../shared/month-switcher';
 import { NoBankData } from '../shared/ui/no-bank-data';

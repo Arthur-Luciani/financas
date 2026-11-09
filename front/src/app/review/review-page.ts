@@ -9,7 +9,7 @@ import { LedgerApi } from '../api/ledger-api';
 import { JoinSuggestion, ReviewEditPreview, ReviewGuess, ReviewItem, ReviewedItem, RuleSuggestion, Transaction } from '../api/types';
 import { hasOwnName, ownNameOf } from '../ledger/names';
 import { amountOf, channelLabel, channelOf, counterAccountId, facts } from '../ledger/transactions';
-import { OverviewStore } from '../overview/overview-store';
+import { OverviewStore } from '../shared/overview-store';
 import { capitalize, formatDayMonth, monthName } from '../shared/format';
 import { PrivacyToggle } from '../shared/privacy';
 import { EmptyState } from '../shared/ui/empty-state';

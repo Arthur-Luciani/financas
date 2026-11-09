@@ -8,7 +8,7 @@ import { LedgerApi } from '../api/ledger-api';
 import { Correction, Entry, Preview, Resolution, Rule, RuleDraft, RuleEntry, RuleSuggestion, Transaction } from '../api/types';
 import { UndoService } from '../shared/undo';
 import { channelLabel, counterAccountId, facts } from '../ledger/transactions';
-import { OverviewStore } from '../overview/overview-store';
+import { OverviewStore } from '../shared/overview-store';
 import { formatDayMonth, formatMoneyRaw } from '../shared/format';
 import { Dialog } from '../shared/ui/dialog';
 import { Money } from '../shared/ui/money';

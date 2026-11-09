@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
 import { Connection, UpdateStatus } from '../api/types';
-import { OverviewStore } from '../overview/overview-store';
+import { OverviewStore } from '../shared/overview-store';
 import { UpdateStore } from '../system/update-store';
 import { ConnectionsSection } from './connections-section';
 

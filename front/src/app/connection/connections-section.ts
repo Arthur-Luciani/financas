@@ -5,11 +5,11 @@ import { AccountStore } from '../ledger/account-store';
 import { apiMessage } from '../api/errors';
 import { SourcesApi } from '../api/sources-api';
 import { Connection } from '../api/types';
-import { OverviewStore } from '../overview/overview-store';
+import { OverviewStore } from '../shared/overview-store';
 import { formatDateTime } from '../shared/format';
 import { EmptyState } from '../shared/ui/empty-state';
 import { Tag } from '../shared/ui/tag';
-import { formatStopped } from '../overview/todo';
+import { formatStopped } from '../shared/todo';
 import { statusTone } from './connections';
 import { SyncService } from './sync';
 
