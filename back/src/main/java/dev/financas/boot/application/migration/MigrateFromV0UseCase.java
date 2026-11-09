@@ -40,6 +40,7 @@ import dev.financas.classification.application.payee.EditPayeesUseCase;
 import dev.financas.classification.application.payee.PayeeRepository;
 import dev.financas.classification.application.rule.EditRulesUseCase;
 import dev.financas.classification.domain.payee.CounterpartyNames;
+import dev.financas.classification.domain.payee.DisplayNames;
 import dev.financas.classification.domain.payee.Payee;
 import dev.financas.classification.domain.payee.PayeeIdentifier;
 import dev.financas.classification.domain.payee.Payees;
@@ -260,7 +261,7 @@ public class MigrateFromV0UseCase {
 				}
 				case Reuse reuse -> {
 					reuse.newNames().forEach(name -> editPayees.addName(reuse.payeeId(), name));
-					report.toCheck(old.label() + ": já existia no Cofre como " + payees.findExisting(reuse.payeeId()).label()
+					report.toCheck(old.label() + ": já existia no Cofre como " + DisplayNames.of(payees.findExisting(reuse.payeeId()).label())
 							+ "; o cadastro de lá ficou como estava");
 					ids.put(old.id(), reuse.payeeId());
 					reused++;

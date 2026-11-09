@@ -154,14 +154,14 @@ class PayeesFlowTest extends ClassificationFlowTest {
 		assertThat(list(preview).stream().filter(p -> List.of(padariaId, mercadoId, ifoodId).contains(p.get("payeeId").asLong())))
 			.singleElement()
 			.satisfies(p -> {
-			assertThat(p.get("payeeId").asLong()).isEqualTo(padariaId);
-			assertThat(p.get("from").asString()).isEqualTo("PADARIA DO ZÉ LTDA");
-			assertThat(p.get("to").asString()).isEqualTo("Padaria do Zé Ltda");
-		});
+				assertThat(p.get("payeeId").asLong()).isEqualTo(padariaId);
+				assertThat(p.get("from").asString()).isEqualTo("PADARIA DO ZÉ LTDA");
+				assertThat(p.get("to").asString()).isEqualTo("Padaria do Zé Ltda");
+			});
 		assertThat(nickname(padariaId)).isNull();
 
 		JsonNode applied = api().post(Map.of(), "/api/payees/standardize").ok();
-		assertThat(applied.get("count").asInt()).isGreaterThanOrEqualTo(1);
+		assertThat(applied.get("count").asInt()).isEqualTo(list(preview).size());
 		assertThat(nickname(padariaId)).isEqualTo("Padaria do Zé Ltda");
 		assertThat(nickname(mercadoId)).isEqualTo("MERCADÃO DO BAIRRO");
 		assertThat(nickname(ifoodId)).isNull();
@@ -183,10 +183,11 @@ class PayeesFlowTest extends ClassificationFlowTest {
 		long longId = createPayee(longName);
 		long shortId = createPayee(shortName);
 
-		assertThat(list(api().get("/api/payees/standardize").ok()).stream()
-			.filter(p -> List.of(longId, shortId).contains(p.get("payeeId").asLong()))).singleElement()
+		List<JsonNode> preview = list(api().get("/api/payees/standardize").ok());
+		assertThat(preview.stream().filter(p -> List.of(longId, shortId).contains(p.get("payeeId").asLong())))
+			.singleElement()
 			.satisfies(p -> assertThat(p.get("payeeId").asLong()).isEqualTo(shortId));
-		assertThat(api().post(Map.of(), "/api/payees/standardize").ok().get("count").asInt()).isGreaterThanOrEqualTo(1);
+		assertThat(api().post(Map.of(), "/api/payees/standardize").ok().get("count").asInt()).isEqualTo(preview.size());
 		assertThat(nickname(shortId)).isEqualTo("Confeitaria do Zé Ltda");
 		assertThat(nickname(longId)).isNull();
 	}

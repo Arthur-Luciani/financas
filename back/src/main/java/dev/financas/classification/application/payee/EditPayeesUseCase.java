@@ -64,7 +64,7 @@ public class EditPayeesUseCase {
 	public Recorded<Payee> createFor(long transactionId) {
 		return recorder.recorded(ChangeCause.PAYEES, () -> {
 			Payee payee = ensureFor(transactions.findExisting(transactionId));
-			recorder.describe("Favorecido: " + payee.label());
+			recorder.describe("Favorecido: " + DisplayNames.of(payee.label()));
 			return payee;
 		});
 	}
@@ -287,7 +287,8 @@ public class EditPayeesUseCase {
 	}
 
 	/**
-	 * O nome da fonte escrito como o Cofre mostra, se ele vem todo em maiúsculas (a proposta do "Padronizar nomes"); nulo se já está bom ou
+	 * O nome da fonte escrito como o Cofre mostra, se ele vem todo em maiúsculas (a proposta do "Padronizar nomes");
+	 * nulo se já está bom ou
 	 * se o apelido não caberia (passa de {@value Payee#MAX_NICKNAME_LENGTH} caracteres).
 	 */
 	static String standardized(String reportedName) {

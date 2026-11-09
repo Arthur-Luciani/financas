@@ -71,7 +71,7 @@ class MigrateFromV0FlowTest extends SourcesFlowTest {
 				- Regras: 9
 				- Recorrentes ignorados: 4
 				""")
-			.contains("- Favorecido Padaria: já existia no Cofre como PADARIA PAO DOURADO; o cadastro de lá ficou como "
+			.contains("- Favorecido Padaria: já existia no Cofre como Padaria Pao Dourado; o cadastro de lá ficou como "
 					+ "estava")
 			.contains("- Regra 5 (TARIFA): só dava a categoria \"Não é gasto\", que não existe mais, a uma saída")
 			.contains("- Categoria Transferências: é subcategoria de \"Não é gasto\", que não existe mais")
