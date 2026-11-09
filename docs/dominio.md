@@ -231,8 +231,10 @@ que serve (`RULE`; inclui a regra do favorecido) → entrada numa conta de ativo
 Receitas (`AUTO`) → pendente. Nome e extraordinário seguem cascatas parecidas (manual, regra, apelido,
 informado). O nome informado que vem todo em maiúsculas é escrito por `DisplayNames` ("Padaria do Ze", ADR-0030);
 o título, o nome de regra e o apelido ficam como foram escritos. A `Resolution` (favorecido, nome, regras
-seguidas) é gravada por transação (`transaction_resolution`) para as telas só lerem. "Padronizar nomes" grava
-como apelido, num lote, o nome do CNPJ (se há) ou o nome escrito direito dos favorecidos sem apelido (`StandardizePayeeNamesUseCase`).
+seguidas) é gravada por transação (`transaction_resolution`) para as telas só lerem. O favorecido nasce sem apelido
+(#464): o nome do banco já aparece escrito direito e o do CNPJ vale sobre ele. "Padronizar nomes" grava como apelido,
+num lote, o nome do banco escrito direito dos favorecidos sem apelido que não mostram o nome da empresa
+(`StandardizePayeeNamesUseCase`).
 
 **Quando roda**: ao fim de cada lote do histórico (`ClassifyOnBatchClose`). Se o lote mexeu no
 cadastro, reaplica só nas pendentes (`Reclassifier.reapply`, ADR-0033, item 3): as já classificadas, mesmo
