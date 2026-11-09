@@ -59,10 +59,11 @@ o dependency-cruiser não acusa entrada velha do baseline, então o teste do ite
 importação o regenera
 (`npx depcruise src --config .dependency-cruiser.cjs --output-type baseline --output-to .dependency-cruiser-known-violations.json`).
 Nunca se acrescenta entrada nova (nem `eslint-disable`) para passar: corrige-se o código, como com o ArchUnit.
-A consolidação do que já está duplicado é de outra issue, e é ela que esvazia os dois arquivos: a #476 consolidou o
-teclado das listas, o seletor, os avisos, o painel lateral e as listas em colunas; o que sobrou (o `OverviewStore` e o
-diálogo de regra importados por outras telas, as teclas da Revisão e do editor de regra) ficou para a
-[#491](https://github.com/Arthur-Luciani/financas/issues/491). O Stylelint (item 7) nasceu sem violação, e
+A consolidação do que já estava duplicado esvaziou os dois arquivos: a [#476](https://github.com/Arthur-Luciani/financas/issues/476)
+consolidou o teclado das listas, o seletor, os avisos, o painel lateral e as listas em colunas, e a
+[#491](https://github.com/Arthur-Luciani/financas/issues/491) levou o que sobrava para `shared/` (o `OverviewStore` e o
+"A fazer", o `RuleDialogStore`, o `rule-form` e a lista de regras, as conexões, o histórico, as tendências e o
+`UpdateStore`) e as teclas da Revisão, do diálogo e do editor de regra para o `editKey`/`cardKey`. O baseline é `[]` e `eslint-suppressions.json` é `{}`, sem exceção nomeada: toda violação nova reprova. O Stylelint (item 7) nasceu sem violação, e
 por isso sem arquivo de suppressions.
 
 ### 5. Um teste mostra a violação nova reprovando

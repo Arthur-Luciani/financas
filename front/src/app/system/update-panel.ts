@@ -2,7 +2,7 @@ import { Component, ElementRef, inject, viewChild } from '@angular/core';
 
 import { panelKey } from '../shared/list-panel';
 import { SidePanel } from '../shared/ui/side-panel';
-import { UpdateStore } from './update-store';
+import { UpdateStore } from '../shared/update-store';
 
 /**
  * O painel da atualização (I3), aberto pela linha da barra lateral, pela seção Versão do Sistema e

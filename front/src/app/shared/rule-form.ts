@@ -1,7 +1,7 @@
 import { Channel, Rule, RuleDraft, RuleEntry, TextOp } from '../api/types';
 import { CHANNEL_LABELS } from '../ledger/transactions';
-import { formatDate, formatMoneyRaw, parseMoney } from '../shared/format';
-import { conditionParts, normalize } from '../shared/rule-text';
+import { formatDate, formatMoneyRaw, parseMoney } from './format';
+import { conditionParts, normalize } from './rule-text';
 
 /**
  * O formulário de uma regra no editor de regras (ADR-0012, item 6; ADR-0014: meio, conta e documento),
@@ -415,4 +415,20 @@ export function ruleDescription(rule: RuleDraft, payeeOfTransaction: boolean, na
   const list = (parts: string[]): string =>
     parts.length > 1 ? `${parts.slice(0, -1).join(', ')} e ${parts[parts.length - 1]}` : parts.join('');
   return `${when.length > 0 ? `Quando ${list(when)} → ` : 'Sempre → '}${list(then)}.`;
+}
+
+/** O que foi gravado, para quem abriu o editor oferecer o desfazer e recarregar: o aviso e o lote. */
+export interface RuleSaved {
+  text: string;
+  detail: string;
+  batchId: number | null;
+}
+
+const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+
+/** O último mês em que alguma transação seguiu a regra, como "jul/26". */
+export function ruleMonth(e: RuleEntry): string {
+  if (!e.lastMonth) return '';
+  const [year, month] = e.lastMonth.split('-').map(Number);
+  return `${MONTHS[month - 1]}/${String(year).slice(2)}`;
 }

@@ -6,7 +6,7 @@ import { AccountStore } from '../ledger/account-store';
 import { InsightsApi } from '../api/insights-api';
 import { Recurring, RecurringItem } from '../api/types';
 import { centsSum } from '../ledger/transactions';
-import { OverviewStore } from '../overview/overview-store';
+import { OverviewStore } from '../shared/overview-store';
 import { formatBrl, formatDayMonth, monthName } from '../shared/format';
 import { afterEachStep, revealActive } from '../shared/list-panel';
 import { MonthSwitcher } from '../shared/month-switcher';

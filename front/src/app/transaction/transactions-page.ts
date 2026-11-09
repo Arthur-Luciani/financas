@@ -2,7 +2,7 @@ import { Component, ElementRef, computed, effect, inject, input, signal } from '
 import { Router } from '@angular/router';
 
 import { AccountStore } from '../ledger/account-store';
-import { endOfMonth } from '../account/balance-chart';
+import { endOfMonth } from '../shared/format';
 import { InsightsApi } from '../api/insights-api';
 import { Nature, SearchFilter, SearchRow } from '../api/types';
 import {
@@ -17,7 +17,7 @@ import {
   natureTone,
   statusPending,
 } from '../ledger/transactions';
-import { OverviewStore } from '../overview/overview-store';
+import { OverviewStore } from '../shared/overview-store';
 import { formatBrl, formatDayMonth, monthName } from '../shared/format';
 import { MonthSwitcher } from '../shared/month-switcher';
 import { clampPage, pageCount, pageSlice, resetPageOnChange, urlPage } from '../shared/pagination';

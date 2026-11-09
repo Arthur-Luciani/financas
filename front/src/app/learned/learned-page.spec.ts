@@ -6,7 +6,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 
 import { account } from '../api/testing';
 import { PayeeEntry, Preview, Rule, RuleEntry, StandardizeProposal } from '../api/types';
-import { RuleDialogStore } from '../rule/rule-dialog';
+import { RuleDialogStore } from '../shared/rule-dialog-store';
 import { SidePanels } from '../shared/side-panels';
 import { LearnedPage } from './learned-page';
 

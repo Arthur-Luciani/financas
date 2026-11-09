@@ -1,6 +1,6 @@
 import { Component, inject } from '@angular/core';
 
-import { UpdateStore } from './update-store';
+import { UpdateStore } from '../shared/update-store';
 
 /**
  * A linha da atualização no pé da barra lateral (I3): "v1.3.0 disponível · Ver", "Atualizando…"

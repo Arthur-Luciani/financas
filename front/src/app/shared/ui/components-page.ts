@@ -21,6 +21,8 @@ import { Skeleton } from './skeleton';
 import { UnsavedChoice } from './unsaved-choice';
 import { CategoryPicker } from './category-picker';
 import { PayeeOption, PayeePicker } from './payee-picker';
+import { RuleList } from './rule-list';
+import { RuleEntry } from '../../api/types';
 import { AccountStore } from '../../ledger/account-store';
 import { AccountChange } from '../../api/ledger-api';
 import { Account, NewAccount } from '../../api/types';
@@ -80,6 +82,7 @@ class CatalogAccounts extends AccountStore {
     Popover,
     CategoryPicker,
     PayeePicker,
+    RuleList,
     UnsavedChoice,
   ],
   providers: [{ provide: AccountStore, useClass: CatalogAccounts }],
@@ -151,6 +154,36 @@ export class ComponentsPage {
     { id: 3, name: 'Padaria Primor', count: 0, alias: null },
   ];
   protected readonly payee = signal<number | null>(null);
+  /** as regras de exemplo da lista de regras (a ordem em que valem) */
+  protected readonly demoRules: RuleEntry[] = [1, 2].map((id) => ({
+    rule: {
+      id,
+      priority: id,
+      enabled: true,
+      payeeId: null,
+      counterpartyOp: 'CONTAINS',
+      counterpartyText: id === 1 ? 'PADARIA' : 'MERCADO',
+      descriptionOp: null,
+      descriptionText: null,
+      channels: null,
+      direction: 'OUT',
+      amountMin: null,
+      amountMax: null,
+      dayMin: null,
+      dayMax: null,
+      accountId: null,
+      document: null,
+      title: null,
+      counterAccountId: 2,
+      extraordinary: false,
+      createdAt: null,
+      updatedAt: null,
+    },
+    label: id === 1 ? 'nome contém PADARIA · saída → Padaria' : 'nome contém MERCADO · saída → Mercado',
+    followCount: id === 1 ? 4 : 0,
+    lastMonth: id === 1 ? '2026-10' : null,
+  }));
+  protected readonly demoRuleOrder = [1, 2];
 
   protected readonly chip = signal('all');
 

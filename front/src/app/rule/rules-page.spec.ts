@@ -6,8 +6,8 @@ import { RouterTestingHarness } from '@angular/router/testing';
 
 import { account } from '../api/testing';
 import { Preview, Rule, RuleEntry } from '../api/types';
-import { RuleDialogStore } from './rule-dialog';
-import { isIdle } from './rule-form';
+import { RuleDialogStore } from '../shared/rule-dialog-store';
+import { isIdle } from '../shared/rule-form';
 import { RulesPage } from './rules-page';
 
 const ACCOUNTS = [account({ id: 2, name: 'Restaurantes' })];

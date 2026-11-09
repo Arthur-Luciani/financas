@@ -14,7 +14,7 @@ import {
   withCondition,
   withoutCondition,
 } from './rule-form';
-import { conditionParts } from '../shared/rule-text';
+import { conditionParts } from './rule-text';
 
 const AURORA: Rule = {
   id: 7,

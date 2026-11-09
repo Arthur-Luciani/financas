@@ -4,7 +4,7 @@ import { forkJoin } from 'rxjs';
 import { InsightsApi } from '../api/insights-api';
 import { SourcesApi } from '../api/sources-api';
 import { Connection, CoverageLevel, Overview } from '../api/types';
-import { UndoService } from '../shared/undo';
+import { UndoService } from './undo';
 import { todoItems, withRecentReviews } from './todo';
 
 /**

@@ -10,24 +10,26 @@ import { Money } from '../shared/ui/money';
 import { Popover } from '../shared/ui/popover';
 import { CategoryPicker } from '../shared/ui/category-picker';
 import { PayeeOption, PayeePicker } from '../shared/ui/payee-picker';
-import { AMOUNT_OPS } from './rule-form';
 import { MAX_TITLE_LENGTH } from '../shared/rule-text';
 import { Notice, outcomeNotice } from '../shared/learned';
 import { editKey } from '../shared/keys';
 import {
+  AMOUNT_OPS,
   COMMON_CHANNELS,
   CONDITION_KINDS,
   ConditionKind,
   FORM_CHANNELS,
   RuleForm,
+  RuleSaved,
   isIdle,
   isUsed,
   ruleDescription,
+  ruleMonth,
   ruleOf,
   stampText,
   withCondition,
   withoutCondition,
-} from './rule-form';
+} from '../shared/rule-form';
 
 /** Como o card grava: sozinho (autônomo) ou devolvendo o rascunho a quem o hospeda (embutido). */
 export type RuleEditorMode = 'standalone' | 'embedded';
@@ -44,22 +46,6 @@ export interface RuleDraftChange {
 
 /** A prévia de quem hospeda (a da correção da transação, por exemplo); sem ela, o `/api/rules/preview`. */
 export type RulePreviewFn = (rule: RuleDraft, options: { payeeOfTransaction: boolean; aboveRuleId: number | null }) => Observable<Preview>;
-
-/** O que foi gravado, para quem abriu o editor oferecer o desfazer e recarregar: o aviso e o lote. */
-export interface RuleSaved {
-  text: string;
-  detail: string;
-  batchId: number | null;
-}
-
-const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
-
-/** O último mês em que alguma transação seguiu a regra, como "jul/26". */
-export function ruleMonth(e: RuleEntry): string {
-  if (!e.lastMonth) return '';
-  const [year, month] = e.lastMonth.split('-').map(Number);
-  return `${MONTHS[month - 1]}/${String(year).slice(2)}`;
-}
 
 /**
  * O editor de uma regra (ADR-0012, item 6), em QUANDO … ENTÃO …: qualquer condição, a prévia do que

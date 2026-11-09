@@ -3,8 +3,8 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { apiMessage } from '../api/errors';
 import { SystemApi } from '../api/system-api';
 import { UpdateStatus } from '../api/types';
-import { PanelOwner, SidePanels } from '../shared/side-panels';
-import { UndoService } from '../shared/undo';
+import { PanelOwner, SidePanels } from './side-panels';
+import { UndoService } from './undo';
 
 /** a versão para a qual a tela pediu a atualização (o aviso depois de recarregar) */
 const UPDATED_KEY = 'cofre.atualizacao';

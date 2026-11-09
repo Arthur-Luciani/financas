@@ -5,7 +5,7 @@ import { AccountStore } from '../ledger/account-store';
 import { ClassificationApi } from '../api/classification-api';
 import { RuleEntry } from '../api/types';
 import { UndoService } from '../shared/undo';
-import { OverviewStore } from '../overview/overview-store';
+import { OverviewStore } from '../shared/overview-store';
 import { ChipOption, Chips } from '../shared/ui/chips';
 import { EmptyState } from '../shared/ui/empty-state';
 import { clampPage, pageCount, pageSlice, resetPageOnChange, urlPage } from '../shared/pagination';
@@ -13,10 +13,10 @@ import { PageHeader } from '../shared/ui/page-header';
 import { Pagination } from '../shared/ui/pagination';
 import { SearchField } from '../shared/ui/search-field';
 import { Skeleton } from '../shared/ui/skeleton';
-import { RuleDialogStore } from './rule-dialog';
-import { RuleSaved } from './rule-editor';
-import { emptyForm, isIdle } from './rule-form';
-import { RuleList } from './rule-list';
+import { RuleDialogStore } from '../shared/rule-dialog-store';
+import { RuleSaved } from '../shared/rule-form';
+import { emptyForm, isIdle } from '../shared/rule-form';
+import { RuleList } from '../shared/ui/rule-list';
 
 type Filter = 'all' | 'on' | 'off' | 'idle';
 

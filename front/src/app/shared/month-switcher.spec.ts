@@ -5,7 +5,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { Router, provideRouter } from '@angular/router';
 
 import { CoverageLevel } from '../api/types';
-import { OverviewStore } from '../overview/overview-store';
+import { OverviewStore } from './overview-store';
 import { MonthSwitcher } from './month-switcher';
 
 @Component({

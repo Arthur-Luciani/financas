@@ -1,4 +1,5 @@
 import {
+  endOfMonth,
   formatAgo,
   formatBrl,
   formatCnpj,
@@ -73,5 +74,13 @@ describe('formatCnpj', () => {
     expect(formatCnpj('12345678000190')).toBe('12.345.678/0001-90');
     expect(formatCnpj('12345678901')).toBe('12345678901');
     expect(formatCnpj('***456789**')).toBe('***456789**');
+  });
+});
+
+describe('último dia do mês', () => {
+  it('sabe o último dia de cada mês', () => {
+    expect(endOfMonth('2026-02')).toBe('2026-02-28');
+    expect(endOfMonth('2028-02')).toBe('2028-02-29');
+    expect(endOfMonth('2026-08')).toBe('2026-08-31');
   });
 });

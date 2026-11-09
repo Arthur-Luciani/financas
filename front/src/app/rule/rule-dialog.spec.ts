@@ -6,8 +6,9 @@ import { ACCOUNTS, MERCADO, counter, fact, outcome, transaction } from '../api/t
 import { Preview, Resolution, Rule, RuleDraft, RuleEntry, RuleSuggestion } from '../api/types';
 import { UndoService } from '../shared/undo';
 import { ToastStore } from '../shared/toast';
-import { RuleDialog, RuleDialogStore, correctionOf, seedOf } from './rule-dialog';
-import { emptyForm } from './rule-form';
+import { RuleDialog, correctionOf, seedOf } from './rule-dialog';
+import { RuleDialogStore } from '../shared/rule-dialog-store';
+import { emptyForm } from '../shared/rule-form';
 
 const RESOLUTION: Resolution = {
   transactionId: 1,

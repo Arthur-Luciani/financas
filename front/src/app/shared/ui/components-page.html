@@ -268,6 +268,15 @@
   </section>
 
   <section>
+    <div class="section-title">Lista de regras · app-rule-list</div>
+    <p class="hint">
+      As regras em ordem, cada uma lida como frase (QUANDO … ENTÃO …), com quantas transações a seguem; subir, descer, ligar e desligar.
+      Clicar na frase pede o diálogo de regra, que quem hospeda a lista abre.
+    </p>
+    <div class="card list"><app-rule-list [rules]="demoRules" [order]="demoRuleOrder" [reorderable]="false" /></div>
+  </section>
+
+  <section>
     <div class="section-title">Carregando · app-skeleton</div>
     <div class="card list"><app-skeleton [rows]="3" /></div>
   </section>

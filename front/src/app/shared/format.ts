@@ -114,3 +114,10 @@ export function formatDateTime(iso: string): string {
   const parts = Object.fromEntries(dayMonthTime.formatToParts(new Date(iso)).map((p) => [p.type, p.value]));
   return `${parts['day']}/${parts['month']} às ${parts['hour']}:${parts['minute']}`;
 }
+
+/** O último dia do mês `AAAA-MM`, como `AAAA-MM-DD`. */
+export function endOfMonth(period: string): string {
+  const [y, m] = period.split('-').map(Number);
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return `${period}-${String(last).padStart(2, '0')}`;
+}

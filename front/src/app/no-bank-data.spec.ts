@@ -4,13 +4,13 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 
-import { Overview } from '../../api/types';
-import { AccountPage } from '../../account/account-page';
-import { OverviewStore } from '../../overview/overview-store';
-import { RecurringPage } from '../../recurring/recurring-page';
-import { MonthPage } from '../../transaction/month-page';
-import { TransactionsPage } from '../../transaction/transactions-page';
-import { TrendsPage } from '../../trend/trends-page';
+import { Overview } from './api/types';
+import { AccountPage } from './account/account-page';
+import { OverviewStore } from './shared/overview-store';
+import { RecurringPage } from './recurring/recurring-page';
+import { MonthPage } from './transaction/month-page';
+import { TransactionsPage } from './transaction/transactions-page';
+import { TrendsPage } from './trend/trends-page';
 
 const NO_DATA: Overview = { months: [], lastMonth: null, toReview: [], stale: [], divergences: [] };
 const NET_WORTH = { date: '2026-10-10', assets: 0, liabilities: 0, total: 0, accounts: [] };

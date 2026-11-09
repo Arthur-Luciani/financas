@@ -6,7 +6,7 @@ import { AccountStore } from '../ledger/account-store';
 import { InsightsApi } from '../api/insights-api';
 import { CategoryTrend, Comparison, PartTrend, Trends } from '../api/types';
 import { centsSum } from '../ledger/transactions';
-import { OverviewStore } from '../overview/overview-store';
+import { OverviewStore } from '../shared/overview-store';
 import { capitalize, formatBrl, monthName } from '../shared/format';
 import { MonthSwitcher } from '../shared/month-switcher';
 import { NoBankData } from '../shared/ui/no-bank-data';
@@ -15,7 +15,7 @@ import { PageHeader } from '../shared/ui/page-header';
 import { SegmentOption, Segmented } from '../shared/ui/segmented';
 import { Skeleton } from '../shared/ui/skeleton';
 import { Tag } from '../shared/ui/tag';
-import { SpendView, baseLabel, changeLabel, comparisonOf, pick, previousCovered, sortedCategories } from './trends';
+import { SpendView, baseLabel, changeLabel, comparisonOf, pick, previousCovered, sortedCategories } from '../shared/trends';
 
 /** Uma barra da linha: altura na escala da própria linha; null = mês sem cobertura. */
 interface Spark {

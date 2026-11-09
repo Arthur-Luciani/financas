@@ -2,8 +2,8 @@ import { Component, Injector, afterNextRender, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 
-import { ConnectionsSection } from '../connection/connections-section';
-import { HistorySection } from '../history/history-section';
+import { ConnectionsSection } from './connections-section';
+import { HistorySection } from './history-section';
 import { PageHeader } from '../shared/ui/page-header';
 import { AboutSection } from './about-section';
 import { BackgroundSection } from './background-section';

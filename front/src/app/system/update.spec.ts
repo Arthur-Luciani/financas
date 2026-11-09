@@ -10,7 +10,7 @@ import { ToastStore } from '../shared/toast';
 import { AboutSection } from './about-section';
 import { UpdateNotice } from './update-notice';
 import { UpdatePanel } from './update-panel';
-import { UpdateStore } from './update-store';
+import { UpdateStore } from '../shared/update-store';
 
 const URL = '/api/sistema/atualizacao';
 

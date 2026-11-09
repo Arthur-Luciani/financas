@@ -5,7 +5,7 @@ import { provideRouter } from '@angular/router';
 
 import { ACCOUNTS, A_CLASSIFICAR, LAZER, SALDO_INICIAL, MERCADO, counter, fact, transaction, outcome } from '../api/testing';
 import { OrderResult, Resolution, Rule, RuleEntry, RuleSuggestion, Transaction } from '../api/types';
-import { RuleDialogStore } from '../rule/rule-dialog';
+import { RuleDialogStore } from '../shared/rule-dialog-store';
 import { ToastStore } from '../shared/toast';
 import { TransactionDrawer } from './transaction-drawer';
 import { SidePanels } from '../shared/side-panels';

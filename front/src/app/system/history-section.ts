@@ -8,7 +8,7 @@ import { EmptyState } from '../shared/ui/empty-state';
 import { Pagination } from '../shared/ui/pagination';
 import { Skeleton } from '../shared/ui/skeleton';
 import { Tag } from '../shared/ui/tag';
-import { canUndo, causeLabel, causeTone } from './history';
+import { canUndo, causeLabel, causeTone } from '../shared/history';
 import { UndoService } from '../shared/undo';
 
 /**
