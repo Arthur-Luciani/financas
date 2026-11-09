@@ -13,6 +13,7 @@ import { PayeeOption, PayeePicker } from '../shared/ui/payee-picker';
 import { AMOUNT_OPS } from './rule-form';
 import { MAX_TITLE_LENGTH } from '../shared/rule-text';
 import { Notice, outcomeNotice } from '../shared/learned';
+import { editKey } from '../shared/keys';
 import {
   COMMON_CHANNELS,
   CONDITION_KINDS,
@@ -279,12 +280,13 @@ export class RuleEditor {
 
   /** Esc fecha; Ctrl+Enter (⌘+Enter no Mac) salva. */
   protected onKeydown(event: KeyboardEvent): void {
-    if (event.key === 'Escape') {
+    const key = editKey(event);
+    if (key === 'cancel') {
       event.stopPropagation();
       // com o menu aberto, o Esc só o fecha
       if (this.menuOpen()) this.menuOpen.set(false);
       else this.cancel.emit();
-    } else if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+    } else if (key === 'save') {
       event.preventDefault();
       if (this.formError() || this.busy() || this.deleting()) return;
       if (this.mode() === 'embedded') this.submit.emit();
