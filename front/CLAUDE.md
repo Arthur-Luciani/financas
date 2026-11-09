@@ -34,7 +34,8 @@ de escrever uma interação ou um componente:
 | nome com etiquetas ao lado numa célula de lista (anotação, fora da rotina) | `.name-tags` (`styles/content.css`): as etiquetas cedem antes do nome e, na lista estreita, descem para a linha de baixo |
 | o resto que muda com a largura (formulário, topo) | `@container page (max-width: …)`: o `.page` é contêiner, e o limite é o que o conteúdo pede |
 | cabeçalho da tela, cabeçalho de coluna, dica, etiqueta, valor | `PageHeader`, `ColumnHead`, `Tip`, `Tag`, `Money` |
-| trocar de mês | `MonthSwitcher` (`shared/month-switcher.ts`) |
+| trocar de mês; a visão geral e o "A fazer" | `MonthSwitcher` (`shared/month-switcher.ts`); `OverviewStore` e `todo.ts` (`shared/`) |
+| abrir o diálogo de regra; uma lista de regras | `RuleDialogStore` (`shared/rule-dialog-store.ts`; o componente `RuleDialog` fica na casca); `RuleList` (`shared/ui/rule-list.ts`) e o formulário de regra (`shared/rule-form.ts`) |
 | esconder os valores | `PrivacyToggle` e `valuesHidden` (`shared/privacy.ts`) |
 | formatar dinheiro, data, período, CNPJ | `shared/format.ts` |
 | texto do aviso de uma decisão (correção, revisão, regra) | `outcomeNotice` (`shared/learned.ts`), com o `outcome` que o back devolve: nunca com o que a tela pediu |
