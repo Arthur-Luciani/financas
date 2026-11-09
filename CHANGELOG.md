@@ -1,5 +1,29 @@
 # Changelog
 
+## [1.17.0](https://github.com/Arthur-Luciani/financas/compare/v1.16.1...v1.17.0) (2026-11-09)
+
+
+### Features
+
+* aviso de uma decisão escrito com o que o back gravou, num montador só ([#482](https://github.com/Arthur-Luciani/financas/issues/482)) ([0f0b64e](https://github.com/Arthur-Luciani/financas/commit/0f0b64ef4058d4f5dd6b4ba0312aaa5ef01fc965)), closes [#476](https://github.com/Arthur-Luciani/financas/issues/476)
+* **front:** base comum das listas suspensas com busca para o seletor de categoria e o de favorecido ([#481](https://github.com/Arthur-Luciani/financas/issues/481)) ([ad1d2dc](https://github.com/Arthur-Luciani/financas/commit/ad1d2dcfb02b23fac252934aaffee48266754f9b)), closes [#476](https://github.com/Arthur-Luciani/financas/issues/476)
+* **front:** cada mês da tabela do Início abre o Mês ([#506](https://github.com/Arthur-Luciani/financas/issues/506)) ([e6fc525](https://github.com/Arthur-Luciani/financas/commit/e6fc525e79c0efcee980155f9b9ad0f7addf61d0))
+* **front:** listas em colunas pela largura do contêiner, com a regra do Stylelint ([#495](https://github.com/Arthur-Luciani/financas/issues/495)) ([be27b02](https://github.com/Arthur-Luciani/financas/commit/be27b02f1954e128057207ed15d64dfee3aa8dd0))
+* **front:** teclado das listas com painel num lugar só; setas em O que o Cofre aprendeu e em Recorrentes ([#480](https://github.com/Arthur-Luciani/financas/issues/480)) ([d086cbf](https://github.com/Arthur-Luciani/financas/commit/d086cbf81c75d11726b7396e41fa47e86fcf3e38)), closes [#476](https://github.com/Arthur-Luciani/financas/issues/476) [#472](https://github.com/Arthur-Luciani/financas/issues/472)
+* **front:** um painel lateral só para a transação, o favorecido e a atualização ([#489](https://github.com/Arthur-Luciani/financas/issues/489)) ([65bbb75](https://github.com/Arthur-Luciani/financas/commit/65bbb75b96c58c7fa44bb4e2700079cd9fe655f6))
+* Política de nomes: um nome mostrado por dado (favorecido, transação), painel do favorecido e regra no diálogo ([#408](https://github.com/Arthur-Luciani/financas/issues/408)) ([#470](https://github.com/Arthur-Luciani/financas/issues/470)) ([d76b7f9](https://github.com/Arthur-Luciani/financas/commit/d76b7f966644f85e36eef9e127e455fccfe50bc0))
+* Racha: dividir uma conta e acompanhar quem te deve ([#483](https://github.com/Arthur-Luciani/financas/issues/483)) ([#497](https://github.com/Arthur-Luciani/financas/issues/497)) ([a22ea54](https://github.com/Arthur-Luciani/financas/commit/a22ea545dd9b793e372f63d56ef10478ee20e78a))
+
+
+### Bug Fixes
+
+* **front:** cartão "para revisar" do Mês põe o botão embaixo na página estreita ([#505](https://github.com/Arthur-Luciani/financas/issues/505)) ([ef3effb](https://github.com/Arthur-Luciani/financas/commit/ef3effb11375700c85480c049a84fa1df3c28429)), closes [#502](https://github.com/Arthur-Luciani/financas/issues/502)
+* **front:** lista suspensa dentro de diálogo passa por cima do corpo ([#504](https://github.com/Arthur-Luciani/financas/issues/504)) ([00d2b7f](https://github.com/Arthur-Luciani/financas/commit/00d2b7f75f2c3ce41c7d50a72dfd8ba5d10e9a94))
+* **front:** na coluna estreita, o nome da transação aparece e as etiquetas cedem ([#498](https://github.com/Arthur-Luciani/financas/issues/498)) ([2b131cb](https://github.com/Arthur-Luciani/financas/commit/2b131cbc68177b262c9266d65e884a2a7f12c022)), closes [#493](https://github.com/Arthur-Luciani/financas/issues/493)
+* **front:** o favorecido com o apelido alterado pergunta antes de trocar ou de abrir outro painel ([#501](https://github.com/Arthur-Luciani/financas/issues/501)) ([0c5d7ae](https://github.com/Arthur-Luciani/financas/commit/0c5d7aea5e2fcbf7c2fb1d0c51c74359f986d8f6)), closes [#488](https://github.com/Arthur-Luciani/financas/issues/488)
+* **front:** o seletor de mês cabe na página estreita, com menos meses ([#503](https://github.com/Arthur-Luciani/financas/issues/503)) ([ae73429](https://github.com/Arthur-Luciani/financas/commit/ae734299edf7acb7113329bf4ad9b82eccf8fba4)), closes [#492](https://github.com/Arthur-Luciani/financas/issues/492)
+* **front:** prévia da regra no diálogo com o valor na linha do nome ([#499](https://github.com/Arthur-Luciani/financas/issues/499)) ([59a7dd3](https://github.com/Arthur-Luciani/financas/commit/59a7dd360f006ee8c3d06e7c48048520639b5a15)), closes [#471](https://github.com/Arthur-Luciani/financas/issues/471)
+
 ## [1.16.1](https://github.com/Arthur-Luciani/financas/compare/v1.16.0...v1.16.1) (2026-11-07)
 
 
