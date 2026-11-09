@@ -56,6 +56,21 @@
   line-height: 1.45;
 }
 
+/* página estreita (painel aberto, celular): o botão desce e o texto ocupa a largura do cartão (#502) */
+@container page (max-width: 560px) {
+  .task-card {
+    flex-wrap: wrap;
+  }
+
+  .task-text {
+    flex: 1 1 0;
+  }
+
+  .task-card .btn {
+    flex: 1 1 100%;
+  }
+}
+
 /* gasto e entradas */
 
 .totals {
