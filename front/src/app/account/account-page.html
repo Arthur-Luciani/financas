@@ -126,7 +126,7 @@
       </div>
       @for (m of ledger(); track m.period) { @if (m.coverage !== 'NONE') {
       <div class="list-row ledger-row">
-        <span class="month">{{ period(m.period) }}</span>
+        <a class="month" [routerLink]="['/mes', m.period]">{{ period(m.period) }}</a>
         <app-money class="num muted hide-narrow" [value]="m.opening" [signed]="m.opening < 0" />
         <app-money class="num in hide-narrow" [value]="m.income" inflowSign tone="inflow" />
         <span class="num out hide-narrow">−<app-money [value]="m.outflow" /></span>

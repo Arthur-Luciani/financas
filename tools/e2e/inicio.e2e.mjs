@@ -30,6 +30,7 @@ jornada('o mês a mês do Início bate com a atividade da conta', async ({ page 
   assert.equal(await linhas.count(), meses.length);
   for (const [i, mes] of meses.entries()) {
     const linha = texto(await linhas.nth(i).innerText());
+    assert.equal(await linhas.nth(i).locator('a.month').getAttribute('href'), `/mes/${mes.period}`, `${mes.period}: o nome do mês abre o Mês`);
     for (const valor of [mes.opening, mes.income, mes.outflow, mes.closing]) {
       assert.ok(linha.includes(brl(valor).replace('R$ ', '')), `${mes.period}: ${linha} sem ${brl(valor)}`);
     }
