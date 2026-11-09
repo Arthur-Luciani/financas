@@ -5,7 +5,7 @@ import { provideRouter } from '@angular/router';
 
 import { ACCOUNTS, CINEMA, FUTEBOL, LAZER, MERCADO, account, counter, fact, outcome, transaction } from '../api/testing';
 import { Account, ReviewItem, ReviewMonth, ReviewedItem, RuleSuggestion } from '../api/types';
-import { RuleDialogStore } from '../rule/rule-dialog';
+import { RuleDialogStore } from '../shared/rule-dialog-store';
 import { ReviewPage } from './review-page';
 
 function item(id: number): ReviewItem {

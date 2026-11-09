@@ -22,7 +22,7 @@ import { SidePanel } from '../shared/ui/side-panel';
 import { Skeleton } from '../shared/ui/skeleton';
 import { Tip } from '../shared/ui/tip';
 import { UnsavedChoice } from '../shared/ui/unsaved-choice';
-import { RuleDialogStore } from '../rule/rule-dialog';
+import { RuleDialogStore } from '../shared/rule-dialog-store';
 import { CategoryPicker } from '../shared/ui/category-picker';
 import { SplitDialog } from './split-dialog';
 import { SplitBillResult } from '../api/types';

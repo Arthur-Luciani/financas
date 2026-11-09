@@ -1,14 +1,13 @@
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { Observable } from 'rxjs';
 
-import { ClassificationApi } from '../api/classification-api';
-import { apiMessage } from '../api/errors';
-import { RuleEntry } from '../api/types';
-import { maskAmounts } from '../shared/format';
-import { Column, ColumnHead } from '../shared/ui/column-head';
-import { Tag } from '../shared/ui/tag';
-import { RuleSaved, ruleMonth } from './rule-editor';
-import { IDLE_MONTHS, isIdle, moveInGroup, ruleSentence, stampShort } from './rule-form';
+import { ClassificationApi } from '../../api/classification-api';
+import { apiMessage } from '../../api/errors';
+import { RuleEntry } from '../../api/types';
+import { maskAmounts } from '../format';
+import { Column, ColumnHead } from './column-head';
+import { Tag } from './tag';
+import { IDLE_MONTHS, RuleSaved, isIdle, moveInGroup, ruleMonth, ruleSentence, stampShort } from '../rule-form';
 
 /**
  * Uma lista de regras em ordem (ADR-0012, item 6): cada uma lida como frase (QUANDO … ENTÃO …), com

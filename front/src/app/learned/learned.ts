@@ -1,5 +1,5 @@
 import { PayeeEntry, RuleEntry } from '../api/types';
-import { isIdle } from '../rule/rule-form';
+import { isIdle } from '../shared/rule-form';
 import { TagTone } from '../shared/ui/tag';
 
 /**

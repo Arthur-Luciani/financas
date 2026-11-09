@@ -20,7 +20,7 @@ import { CategoryPicker } from '../shared/ui/category-picker';
 import { MAX_TITLE_LENGTH, normalize } from '../shared/rule-text';
 import { Notice, outcomeNotice } from '../shared/learned';
 import { cardKey } from '../shared/keys';
-import { RuleDialogStore } from '../rule/rule-dialog';
+import { RuleDialogStore } from '../shared/rule-dialog-store';
 import { editChanged, editLines, editTitle } from './edit';
 import { guessReason } from './guess';
 import { joinQuestion, suggestionsIn } from './join';

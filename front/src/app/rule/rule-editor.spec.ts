@@ -7,7 +7,7 @@ import { of } from 'rxjs';
 import { outcome } from '../api/testing';
 import { Preview, PreviewChange } from '../api/types';
 import { RuleDraftChange, RuleEditor } from './rule-editor';
-import { RuleForm, emptyForm } from './rule-form';
+import { RuleForm, emptyForm } from '../shared/rule-form';
 
 const PREVIEW: Preview = { draftId: 1, changes: [], classified: [], takenFrom: [], shadowedBy: [], manual: [], matchCount: 2 };
 
