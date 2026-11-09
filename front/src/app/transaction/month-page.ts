@@ -16,7 +16,7 @@ import { PageHeader } from '../shared/ui/page-header';
 import { SegmentOption, Segmented } from '../shared/ui/segmented';
 import { Skeleton } from '../shared/ui/skeleton';
 import { Tag } from '../shared/ui/tag';
-import { highlightText, highlights, previousCovered } from '../trend/trends';
+import { highlightText, highlights, previousCovered } from '../shared/trends';
 import { TransactionDrawerStore } from '../shared/transaction-drawer-store';
 import { afterEachStep, arrowKey, revealActive } from '../shared/list-panel';
 

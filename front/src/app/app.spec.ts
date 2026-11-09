@@ -6,7 +6,7 @@ import { Component } from '@angular/core';
 
 import { App } from './app';
 import { TransactionDrawerStore } from './shared/transaction-drawer-store';
-import { UpdateStore } from './system/update-store';
+import { UpdateStore } from './shared/update-store';
 
 @Component({ template: '' })
 class Blank {}

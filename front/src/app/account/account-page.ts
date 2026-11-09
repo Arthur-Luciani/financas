@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 
 import { InsightsApi } from '../api/insights-api';
 import { AccountActivity, NetWorth, Receivables } from '../api/types';
-import { statusTone } from '../connection/connections';
+import { statusTone } from '../shared/connections';
 import { accountTypeLabel, inClassSign } from '../ledger/accounts';
 import { OverviewStore } from '../shared/overview-store';
 import { capitalize, formatDateTime, formatDayMonth, formatPeriod, monthName } from '../shared/format';

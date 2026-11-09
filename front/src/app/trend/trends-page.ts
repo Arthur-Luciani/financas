@@ -15,7 +15,7 @@ import { PageHeader } from '../shared/ui/page-header';
 import { SegmentOption, Segmented } from '../shared/ui/segmented';
 import { Skeleton } from '../shared/ui/skeleton';
 import { Tag } from '../shared/ui/tag';
-import { SpendView, baseLabel, changeLabel, comparisonOf, pick, previousCovered, sortedCategories } from './trends';
+import { SpendView, baseLabel, changeLabel, comparisonOf, pick, previousCovered, sortedCategories } from '../shared/trends';
 
 /** Uma barra da linha: altura na escala da própria linha; null = mês sem cobertura. */
 interface Spark {

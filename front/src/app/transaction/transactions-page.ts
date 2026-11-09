@@ -2,7 +2,7 @@ import { Component, ElementRef, computed, effect, inject, input, signal } from '
 import { Router } from '@angular/router';
 
 import { AccountStore } from '../ledger/account-store';
-import { endOfMonth } from '../account/balance-chart';
+import { endOfMonth } from '../shared/format';
 import { InsightsApi } from '../api/insights-api';
 import { Nature, SearchFilter, SearchRow } from '../api/types';
 import {

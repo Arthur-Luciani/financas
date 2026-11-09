@@ -1,6 +1,6 @@
 import { ConnectionStatus, SyncResult } from '../api/types';
-import { formatBrl, formatDayMonth } from '../shared/format';
-import type { TagTone } from '../shared/ui/tag';
+import { formatBrl, formatDayMonth } from './format';
+import type { TagTone } from './ui/tag';
 
 /** O tom da etiqueta do estado da conexão. */
 export function statusTone(status: ConnectionStatus): TagTone {

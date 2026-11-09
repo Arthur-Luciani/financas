@@ -1,6 +1,6 @@
 import { Component, ElementRef, OnDestroy, afterNextRender, computed, inject, input, signal } from '@angular/core';
 
-import { formatBrl, formatDayMonth, formatMoney } from '../shared/format';
+import { endOfMonth, formatBrl, formatDayMonth, formatMoney } from '../shared/format';
 import { AccountActivity } from '../api/types';
 
 type AccountDay = AccountActivity['days'][number];
@@ -349,12 +349,6 @@ export class BalanceChart implements OnDestroy {
 
 function time(date: string): number {
   return Date.parse(date + 'T00:00:00Z');
-}
-
-export function endOfMonth(period: string): string {
-  const [y, m] = period.split('-').map(Number);
-  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
-  return `${period}-${String(last).padStart(2, '0')}`;
 }
 
 /** Ha algum mes sem cobertura entre as duas datas (exclusive)? */

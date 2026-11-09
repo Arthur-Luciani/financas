@@ -2,7 +2,7 @@ import { Component, inject } from '@angular/core';
 
 import { Skeleton } from '../shared/ui/skeleton';
 import { formatAgo, formatDateTime } from '../shared/format';
-import { UpdateStore } from './update-store';
+import { UpdateStore } from '../shared/update-store';
 
 /**
  * A seção Versão do Sistema (o antigo "Sobre"): a versão no ar e a atualização pelo app (I3). É o único lugar que fala do

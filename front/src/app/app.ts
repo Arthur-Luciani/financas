@@ -5,7 +5,7 @@ import { filter } from 'rxjs';
 
 import { AccountStore } from './ledger/account-store';
 import { CATALOGS, VIEWS } from './navigation';
-import { SyncService } from './connection/sync';
+import { SyncService } from './system/sync';
 import { OverviewStore } from './shared/overview-store';
 import { TodoItem } from './shared/todo';
 import { formatDateTime } from './shared/format';
@@ -14,7 +14,7 @@ import { ToastHost } from './shared/toast';
 import { AppMode } from './system/app-mode';
 import { UpdateNotice } from './system/update-notice';
 import { UpdatePanel } from './system/update-panel';
-import { UpdateStore } from './system/update-store';
+import { UpdateStore } from './shared/update-store';
 import { RuleDialog } from './rule/rule-dialog';
 import { SidePanels } from './shared/side-panels';
 import { TransactionDrawer } from './transaction/transaction-drawer';

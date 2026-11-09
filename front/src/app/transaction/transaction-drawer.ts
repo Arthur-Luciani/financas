@@ -9,7 +9,7 @@ import { HistoryApi } from '../api/history-api';
 import { LedgerApi } from '../api/ledger-api';
 import { SourcesApi } from '../api/sources-api';
 import { Batch, Entry, OrderResult, RuleSuggestion, SourceRecord } from '../api/types';
-import { causeLabel } from '../history/history';
+import { causeLabel } from '../shared/history';
 import { UndoService } from '../shared/undo';
 import { channelLabel, counters, facts, statusPending } from '../ledger/transactions';
 import { OverviewStore } from '../shared/overview-store';

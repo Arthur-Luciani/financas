@@ -10,7 +10,7 @@ import { formatDateTime } from '../shared/format';
 import { EmptyState } from '../shared/ui/empty-state';
 import { Tag } from '../shared/ui/tag';
 import { formatStopped } from '../shared/todo';
-import { statusTone } from './connections';
+import { statusTone } from '../shared/connections';
 import { SyncService } from './sync';
 
 /** Onde a pessoa atualiza a conexão: o Cofre não consegue pedir (o item recusa o PATCH). */

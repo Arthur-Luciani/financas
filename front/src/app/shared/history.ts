@@ -1,5 +1,5 @@
 import { Batch, ChangeCause } from '../api/types';
-import type { TagTone } from '../shared/ui/tag';
+import type { TagTone } from './ui/tag';
 
 const CAUSE_LABELS: Record<ChangeCause, string> = {
   TRANSACTION: 'Transação',
