@@ -115,3 +115,51 @@ jornada('dividir uma saída: as partes aparecem no painel e o devedor entra em "
   await page.locator('.list-row').first().waitFor();
   assert.ok((await page.locator('.list-row').count()) >= 2, 'o racha e o Pix aparecem, de qualquer mês');
 });
+
+jornada('a lista suspensa do diálogo passa por cima do corpo e do pé, também com a janela baixa (#500)', async ({ page }) => {
+  const periodo = await mesFechado();
+  const { from, to } = intervalo(periodo);
+  const achada = saidaDividivel((await api(`/transactions/search?from=${from}&to=${to}`)).transactions);
+  assert.ok(achada, 'a demonstração tem uma saída classificada para dividir');
+
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await abrir(page, `/transacoes/${periodo}`);
+  await page.locator('.list-row', { hasText: achada.name }).first().click();
+  const painel = page.locator('[aria-label="Corrigir transação"]');
+  await painel.waitFor();
+  await painel.getByRole('button', { name: 'Dividir', exact: true }).click();
+  const dialogo = page.getByRole('dialog', { name: 'Dividir esta conta' });
+  await dialogo.waitFor();
+  await dialogo.getByLabel('Quem deve').fill('Lista E2E');
+
+  // a lista de favorecidos, de um campo que fica perto do pé do diálogo
+  const campo = dialogo.getByRole('button', { name: /^Favorecido cadastrado/ });
+  await campo.click();
+  const lista = dialogo.locator('app-payee-picker app-popover');
+  await lista.waitFor();
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
+  const caixa = await lista.boundingBox();
+  assert.ok(caixa.y + caixa.height <= 600, 'a lista cabe na janela baixa');
+  const pe = await dialogo.locator('.dialog-foot').boundingBox();
+  const naFrente = (alvo) =>
+    page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('app-popover') !== null, [alvo.x, alvo.y]);
+  // o ponto da lista que cai sobre o pé do diálogo (se a lista o alcança) é da lista, não do pé
+  const ponto = { x: caixa.x + caixa.width / 2, y: Math.min(caixa.y + caixa.height - 4, pe.y + pe.height / 2) };
+  assert.ok(await naFrente(ponto), 'a lista fica por cima do corpo e do pé do diálogo');
+  const ultima = await lista.locator('.row').last().boundingBox();
+  assert.ok(ultima === null || ultima.y >= caixa.y, 'a lista rola por dentro');
+
+  // rolar o corpo leva a lista junto com o campo
+  const folga = async () => (await lista.boundingBox()).y - ((await campo.boundingBox()).y + (await campo.boundingBox()).height);
+  const antes = await folga();
+  await dialogo.locator('.dialog-body').evaluate((el) => el.scrollBy(0, 40));
+  await page.waitForTimeout(100);
+  if ((await lista.isVisible()) && (await lista.evaluate((el) => el.style.visibility)) !== 'hidden') {
+    assert.ok(Math.abs((await folga()) - antes) <= 1, 'a lista acompanha o campo ao rolar o corpo');
+  }
+
+  await page.keyboard.press('Escape');
+  await lista.waitFor({ state: 'detached' });
+  await dialogo.getByRole('button', { name: 'Cancelar' }).click();
+  await dialogo.waitFor({ state: 'detached' });
+});
