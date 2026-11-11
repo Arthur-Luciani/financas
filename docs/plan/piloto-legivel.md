@@ -252,6 +252,60 @@ vez de reconstruir o estado a partir dos marcadores e do milestone.
 
 ### Handoff
 
+**Feito.**
+- `tools/piloto.mjs`: a `transicao(estado, evento, contexto)` pura, com a tabela numa lista de regras (`REGRAS`, uma
+  por linha, na ordem: a primeira que se cumpre decide); as constantes `DISPARO_HORAS`, `SEM_SINAL_HORAS`,
+  `PARADO_HORAS`, `MAX_TENTATIVAS` e `MAX_HISTORICO`; o `armazemDoEstado(gh)` com `lerEstado(n)`,
+  `gravarEstado(estado, mensagem)` e `listar()`, pela API de conteúdo e com o `sha` guardado de cada leitura (a branch
+  `piloto` nasce de um commit sem pai com o `README.md`, pela API de dados do Git); o `eventoDoVigia` (puro), que diz
+  o evento de cada issue com estado; e o `executar`, que traduz o evento do GitHub, chama a `transicao` e faz os
+  efeitos na ordem do plano (todos menos o `disparar`, a gravação, o `disparar`).
+- Saíram `vigia`, `depoisDoMerge`, `reservaValida`, `recusar`, `recuperarMerges`, `MILESTONE`, `RESERVA_HORAS`, os
+  marcadores da reserva, do contrato inválido e do desenho, e o portão do desenho.
+- `.github/workflows/piloto.yml`: sai o `issues: milestoned`, entra o `issues: closed`; o `workflow_dispatch` com
+  número é o `iniciar`.
+- `tools/piloto.test.mjs`: um teste por linha da tabela (as de vários estados de partida, um por estado), os pares
+  inválidos, o relógio e as tentativas, o histórico, o `eventoDoVigia` e o `executar` com o GitHub de mentira, que
+  agora guarda a branch `piloto` e os arquivos do estado.
+- `docs/operacao.md`, "O Piloto": o estado, a branch, a ordem dos efeitos, o vigia como relógio e como ler o log.
+
+**Decisões.**
+- `relogio` em `concluida` é inválido (aviso no log), como todo evento em `concluida`; nos outros estados, sem prazo
+  vencido, não faz nada e não avisa.
+- `iniciar` sem etapa pendente (tudo em `[x]`) é inválido: nenhuma linha da tabela o cobre, e cair na de
+  `disparada` pediria uma sessão sem etapa. O `iniciar` numa issue fechada é ignorado no `executar`, com aviso.
+- O PR do estado fechado sem merge conta, no vigia, como PR parado (`prParado` com o motivo): a sessão é pedida de
+  novo e abre outro. Sem isso a issue ficava em `em_revisao` calada para sempre.
+- A `proximaEtapa` do contexto sai da etapa do `mergeada`, não da etapa da vez: o `mergeada` refeito depois de o
+  `[x]` já estar escrito (falha depois do `marcar`) não pula a etapa seguinte.
+- O `pr_final` vem antes do `marcar` nos efeitos da última etapa (a ordem da tabela não é a de execução): se o PR
+  final falha, nada é gravado e o vigia refaz.
+- O `prDaEtapa` (a lista dos PRs abertos) só é lido no `iniciar`.
+- `mergeada` só vale com a etapa do evento igual à do estado: é o que barra o evento repetido.
+- A pausa e o `status` também entram no `historico` (são transições válidas da tabela), com um commit cada.
+- O URL da sessão chega depois da gravação (o `disparar` é o último efeito), então há uma segunda gravação só com
+  ele, com a mensagem `piloto: #<N> sessão da etapa <k>`.
+- Sem estado, só o `iniciar` faz algo: o `fechada`, o `mergeada` e o `aprovado` de uma issue fora do Piloto são
+  ignorados com uma linha no log, sem aviso (senão cada issue fechada no repositório daria um).
+- Os textos do painel, da parada, da recusa e da entrega são provisórios (`textoDoPainel`, `textoDoComentario`, com o
+  `GITHUB_TOKEN`); a etapa 3 os troca. O `reagir` só reage quando o evento traz o id do comentário, o que só acontece
+  com os comandos da etapa 4.
+
+**Pegadinhas.**
+- O `estado: null` da `transicao` (a recusa sem estado) quer dizer "não grave": a issue continua fora do Piloto.
+- O `aprovado` grava `em_revisao` com a entrada no histórico e só então aplica o `mergeada` que o `mergear` gera: são
+  dois commits na `piloto` por merge.
+- O painel é editado depois da transição, mas antes do disparo: ele mostra a sessão anterior até o próximo evento.
+
+**Pendências descobertas.**
+- Pela tabela, o `aprovado` e o `mergeada` só valem em `em_revisao`. A issue sai de lá pelo relógio (PR parado →
+  `disparada`) e só volta com um `pr` da sessão. Então a sessão que **continua** um PR (passo 7 da skill, "Continuar
+  um PR") também tem de mandar o `pr` no fim, senão o portão verde e o merge do usuário viram só aviso, e o relógio
+  redispara até a terceira tentativa. O mesmo vale para o `pr` que se perder (o `repository_dispatch` falhou). Hoje
+  o `/piloto pausar` seguido de `/piloto iniciar` recupera (o `iniciar` acha o `prDaEtapa`). → #514, etapa 2: a skill
+  manda o `pr` também ao continuar um PR.
+- A trava da skill `etapa` ainda conta a reserva por comentário. → #514, etapa 2 (já no contrato dela).
+
 ## 2. Os eventos da sessão
 
 **Revisar:** não — a revisão é o PR final (veja "Como usar").
