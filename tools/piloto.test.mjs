@@ -705,6 +705,12 @@ describe('eventoDaSessao: o client_payload do repository_dispatch', () => {
     }
   });
 
+  test('parei recusa a opção sem letra ou sem texto', () => {
+    for (const opcoes of [[null], ['A'], [{ letra: 'A' }], [{ texto: 'a' }], [{ letra: ' ', texto: 'a' }], [pergunta.opcoes[0], { letra: 'B', texto: 2 }]]) {
+      assert.match(eventoDaSessao({ issue: 514, etapa: 2, evento: 'parei', dados: { pergunta: { texto: 'A?', opcoes } } }, estado()).aviso, /opção/, JSON.stringify(opcoes));
+    }
+  });
+
   test('pr exige o número do PR', () => {
     for (const dados of [undefined, {}, { numero: 'abc' }, { numero: 0 }]) {
       assert.match(eventoDaSessao({ issue: 514, etapa: 2, evento: 'pr', dados }, estado()).aviso, /número/, JSON.stringify(dados));

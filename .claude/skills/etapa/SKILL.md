@@ -180,8 +180,9 @@ corpo e branch antes). Sem ela, `gh api repos/{owner}/{repo}/pulls -f title=… 
   ficaram e as pendências com o destino; o Handoff está no plano, e o corpo aponta para ele;
 - o parecer do `conferir-contrato`, em comentário, como o subagente devolveu.
 
-Com o PR aberto, mande o **`pr`** (passo 0, "Os eventos") com o número dele: o estado vai para `em_revisao`, e só
-então o portão e o merge valem para a issue.
+Com o PR aberto, mande o **`pr`** (passo 0, "Os eventos") com o número dele **antes de postar o parecer**: o estado
+vai para `em_revisao`, e só então o portão e o merge valem para a issue (o parecer ou o CI que chegarem antes viram
+só aviso, e o portão espera a próxima passada do vigia).
 
 PR visual (tela, texto, layout, fluxo): comprove com a skill `comprovar-pr` sobre o PR aberto. PR que não aparece na
 demonstração diz isso no corpo.
@@ -190,11 +191,12 @@ demonstração diz isso no corpo.
 valer para ele. A cada push seu, um parecer novo. Com `Revisar: não`, o `piloto.yml` faz o merge sozinho quando os
 portões passam; com `Revisar: sim`, o PR espera o merge do usuário (o painel do workflow mostra isso): encerre.
 
-**Continuar um PR** (passo 2.3): leia o CI vermelho, os comentários e o parecer; corrija na branch da etapa (ou faça o
-merge da entrega nela, se conflitou), rode os testes, empurre e chame o `conferir-contrato` para o novo SHA. No fim,
-se o estado era `disparada` ou `executando` (o vigia pediu a sessão de volta), mande o **`pr`** com o número dele:
-sem isso a issue não volta a `em_revisao`, o portão verde e o merge viram só aviso, e o relógio redispara. Em
-`em_revisao`, não mande.
+**Continuar um PR** (passo 2.3): em `disparada`, mande o **`comecei`** antes de tudo (é a reserva, como no passo
+2.4; sem ela o vigia pede outra sessão na mesma branch). Leia o CI vermelho, os comentários e o parecer; corrija na
+branch da etapa (ou faça o merge da entrega nela, se conflitou), rode os testes e empurre. **Logo depois do push**, se
+o estado não é `em_revisao` (o vigia pediu a sessão de volta), mande o **`pr`** com o número dele, e só então chame
+o `conferir-contrato` para o novo SHA: sem o `pr` a issue não volta a `em_revisao`, o CI verde e o parecer que
+chegarem antes dele viram só aviso, e o portão espera a próxima passada do vigia. Em `em_revisao`, não mande.
 
 ## 8. Parar
 

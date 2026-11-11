@@ -390,6 +390,12 @@ issue. A trava passa a ler o arquivo do estado.
 - A issue sem `## Etapas` e o `[x]` que diverge do estado encerram a sessão com o motivo no resumo, sem comentário:
   a sessão não fala mais na issue.
 - Sem número no disparo, a sessão pega a issue em `disparada` de `desde` mais antigo (o que o milestone fazia).
+- `parei` recusa a opção sem `letra` ou sem `texto` (texto não vazio): a opção quebrada derrubava o texto da parada
+  no meio dos efeitos, e nada era gravado (achado do `/code-review`).
+- Ao continuar um PR em `disparada`, a sessão manda o `comecei` antes de tudo, e o `pr` logo depois do push, antes do
+  parecer; ao abrir um PR, o `pr` também vem antes do parecer. Sem isso o vigia redisparava a sessão que ainda
+  corrigia, e o CI ou o parecer que chegassem antes do `pr` só esperavam a passada seguinte do vigia (achados do
+  `/code-review`).
 
 **Pegadinhas.**
 - O `event_type` chega ao workflow como `github.event.action`; o `client_payload`, como `github.event.client_payload`.
@@ -406,6 +412,10 @@ final já lista. A segunda sessão só retomou a branch, rodou de novo os testes
   o mesmo bloqueio, o fluxo novo inteiro não anda: a skill pede o `dispatches` liberado no prompt da tarefa agendada
   "etapa". → resolvida (etapa 4: o PR final lista o `repository_dispatch` chegando entre o que só o primeiro uso prova;
   o que falhar nele vira `bug`).
+- O texto da parada mostra só a pergunta e as opções; o `porque`, o `feito` e a `branch` do `parei` ficam guardados,
+  mas não aparecem. → #514, etapa 3 (a parada no formato novo, com o "já feito" num `<details>`).
+- O `pr` aceita qualquer número, sem conferir que é o PR aberto da etapa. → descartada (quem manda é a sessão, que
+  acabou de abrir ou continuar o PR; um número errado cai no relógio do vigia, que redispara).
 - O `parei` em `em_revisao` (acima). → descartada (só acontece num disparo à mão; o vigia leva a issue a
   `disparada` antes de pedir a sessão, e a tabela não muda sem o usuário).
 

@@ -318,8 +318,8 @@ const inteiroPositivo = (v) => {
 /**
  * Traduz o `client_payload` de um `repository_dispatch` da sessão (`{ issue, etapa, evento, dados }`) no evento da
  * máquina, conferindo-o contra o estado da issue. Pura. Devolve `{ evento }` ou `{ aviso }`: a issue, a etapa e o
- * evento (`comecei`, `parei` ou `pr`) são obrigatórios; `parei` exige `dados.pergunta.texto` e ao menos uma opção;
- * `pr`, `dados.numero`; e a etapa tem de ser a do estado (a sessão de uma etapa já passada não mexe na da vez).
+ * evento (`comecei`, `parei` ou `pr`) são obrigatórios; `parei` exige `dados.pergunta.texto` e ao menos uma opção,
+ * cada uma com `letra` e `texto`; `pr`, `dados.numero`; e a etapa tem de ser a do estado (a sessão de uma etapa já passada não mexe na da vez).
  */
 export function eventoDaSessao(payload, estado) {
   const issue = inteiroPositivo(payload?.issue);
@@ -334,6 +334,8 @@ export function eventoDaSessao(payload, estado) {
     const pergunta = dados.pergunta;
     if (typeof pergunta?.texto !== 'string' || !pergunta.texto.trim()) return { aviso: `o parei da #${issue} não traz a pergunta` };
     if (!Array.isArray(pergunta.opcoes) || !pergunta.opcoes.length) return { aviso: `o parei da #${issue} não traz nenhuma opção` };
+    const textoCheio = (t) => typeof t === 'string' && !!t.trim();
+    if (!pergunta.opcoes.every((o) => textoCheio(o?.letra) && textoCheio(o?.texto))) return { aviso: `o parei da #${issue} traz uma opção sem letra ou sem texto` };
     evento = { ...evento, pergunta };
   }
   if (tipo === 'pr') {
