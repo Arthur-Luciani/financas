@@ -56,6 +56,12 @@ template do tipo:
 - **Em aberto**: decisões que são do usuário. Com item aqui, a issue **não está pronta para
   implementar**.
 - **Pronto quando**: critério verificável, com os testes esperados e o que for preciso conferir à mão.
+- **Etapas**: um checklist, um item por PR. A issue de um PR só fica com o item que o formulário já traz; com mais de
+  um, cada item é uma etapa (item 4). É por ele que o Piloto acha a etapa da vez, e sem ele o `/piloto iniciar`
+  recusa a issue.
+
+Os formulários (`.github/ISSUE_TEMPLATE/`) trazem essas seções, e o verificador confere que eles continuam batendo com
+o contrato do Piloto (item 6). Mudou uma seção aqui, mude o formulário e o `contratoDaIssue` no mesmo PR.
 
 Antes de implementar:
 
@@ -212,6 +218,11 @@ node --test tools/*.test.mjs                # testes do verificador
   `front/src/styles`, `font-size` e `border-radius` vêm dos tokens (`var(--text-*)`, `var(--radius*)`), nunca em
   `px`, `rem` ou `em`; a escala mora em `styles/tokens.css`. Passam `0`, porcentagem e o tamanho fluido (`min()`,
   `max()`, `clamp()`, `calc()`).
+- **Os formulários de issue** (`issue/formulario`, #525): cada formulário de `.github/ISSUE_TEMPLATE/` tem um rótulo
+  só, que é um tipo e está no `.github/rotulos.json`; os de `bug`, `melhoria` e `manutenção` têm "Em aberto"
+  obrigatório com o padrão "Nada.", "Pronto quando" obrigatório e "Etapas" obrigatório com um item no padrão. Os
+  tipos ficam definidos uma vez (`TIPOS_DE_ISSUE` no verificador, que o `tools/piloto.mjs` importa), e um teste do
+  `tools/piloto.test.mjs` monta o corpo que cada formulário gera e o passa pelo `contratoDaIssue`.
 - **O catálogo do front** (`front/catalogo`, #475): todo componente de `front/src/app/shared/ui/` (o `selector:
   'app-…'`) aparece no `components-page.html` (`/componentes`), o mapa que quem escreve uma tela consulta.
 - **No Claude Code** (`.claude/settings.json`): um hook roda o verificador antes de `git push` e antes

@@ -16,9 +16,30 @@ body:
       description: Desktop ou celular (navegador ou PWA), versão do Cofre e, se souber, onde no código. Hipótese de causa vai marcada como hipótese.
       placeholder: "`classification/infra/payee/TrackedPayees.java:62`"
   - type: textarea
+    id: cuidados
+    attributes:
+      label: Cuidados
+      description: Regras do CLAUDE.md, ADRs afetados, migração, celular; outros caminhos com a mesma regra, se já souber.
+  - type: textarea
+    id: em-aberto
+    attributes:
+      label: Em aberto
+      description: Decisões que são do usuário (qual o comportamento certo, quando não é óbvio). Com item aqui, a issue não está pronta para implementar nem entra no Piloto.
+      value: Nada.
+    validations:
+      required: true
+  - type: textarea
     id: pronto
     attributes:
       label: Pronto quando
       description: O comportamento certo e o teste que o prova.
+    validations:
+      required: true
+  - type: textarea
+    id: etapas
+    attributes:
+      label: Etapas
+      description: Um item por PR. Bug de um PR só fica com este item; com mais de um, a issue precisa de um plano (skill preparar) antes do Piloto.
+      value: "- [ ] Corrigir, com o teste que reproduz o problema"
     validations:
       required: true

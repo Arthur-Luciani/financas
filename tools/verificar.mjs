@@ -625,6 +625,120 @@ export function verificarContratos(raiz) {
   return achados;
 }
 
+// ---------- formulários de issue ----------
+
+/** Os tipos de issue, um rótulo cada (ADR-0028). Definidos só aqui: o `tools/piloto.mjs` importa. */
+export const TIPOS_DE_ISSUE = ['bug', 'melhoria', 'manutenção', 'ideia'];
+/** Os tipos que viram implementação e entram no Piloto; a `ideia` termina numa decisão. */
+export const TIPOS_IMPLEMENTAVEIS = ['bug', 'melhoria', 'manutenção'];
+
+const ITEM_ABERTO = /^\s*[-*]\s+\[ \]\s/;
+
+/** Um valor escalar de YAML numa linha: entre aspas duplas (com os escapes de JSON), simples, ou cru. */
+function escalarYaml(cru) {
+  const v = cru.trim();
+  if (v.startsWith('"')) { try { return JSON.parse(v); } catch { return v.slice(1, -1); } }
+  if (v.startsWith("'")) return v.slice(1, -1).replace(/''/g, "'");
+  return v;
+}
+
+/**
+ * Lê um formulário de issue do GitHub (`.github/ISSUE_TEMPLATE/*.yml`) no formato que este repositório usa: `labels`
+ * numa lista entre colchetes e, em `body`, cada campo com `type`, `id`, `label`, `value` (numa linha ou em bloco `|`)
+ * e `required`. Não é um leitor de YAML completo: é o bastante para os formulários daqui, e o que ele não entende
+ * (um campo sem `label`, os rótulos fora de colchetes) aparece como falta na regra `issue/formulario`.
+ */
+export function lerFormulario(texto) {
+  const linhas = texto.replace(/\r\n/g, '\n').split('\n');
+  const emLinha = /^labels:\s*\[(.*)\]\s*$/m.exec(texto);
+  let rotulos = emLinha?.[1].split(',').map(escalarYaml).filter(Boolean) ?? [];
+  const inicio = linhas.findIndex((l) => /^labels:\s*$/.test(l));
+  if (!emLinha && inicio >= 0) {
+    rotulos = [];
+    for (let i = inicio + 1; i < linhas.length && /^\s+-\s/.test(linhas[i]); i++) rotulos.push(escalarYaml(linhas[i].replace(/^\s+-\s/, '')));
+  }
+  const campos = [];
+  let atual = null;
+  for (let i = 0; i < linhas.length; i++) {
+    const linha = linhas[i];
+    const tipo = /^\s*-\s+type:\s*(\S+)/.exec(linha);
+    if (tipo) { atual = { tipo: tipo[1], id: null, rotulo: null, valor: '', obrigatorio: false, linha: i + 1 }; campos.push(atual); continue; }
+    if (!atual) continue;
+    const chave = /^(\s*)(id|label|value|required):\s*(.*)$/.exec(linha);
+    if (!chave) continue;
+    const [, recuo, nome, resto] = chave;
+    let valor = resto;
+    if (/^[|>][-+]?\s*$/.test(resto)) {
+      const bloco = [];
+      while (i + 1 < linhas.length && (linhas[i + 1].trim() === '' || linhas[i + 1].search(/\S/) > recuo.length)) bloco.push(linhas[++i]);
+      const margem = Math.min(...bloco.filter((l) => l.trim()).map((l) => l.search(/\S/)));
+      valor = bloco.map((l) => l.slice(Number.isFinite(margem) ? margem : 0)).join('\n').trim();
+    } else {
+      valor = escalarYaml(resto);
+    }
+    if (nome === 'id') atual.id = valor;
+    else if (nome === 'label') atual.rotulo = valor;
+    else if (nome === 'value') atual.valor = valor;
+    else atual.obrigatorio = valor === 'true';
+  }
+  return { rotulos, campos };
+}
+
+/**
+ * Os formulários de issue batem com o processo (item 3) e com o contrato do Piloto (`contratoDaIssue`), #525: cada um
+ * tem um rótulo só, que é um tipo e existe em `.github/rotulos.json`; os de tipo implementável têm "Em aberto"
+ * obrigatório começando por "Nada", "Pronto quando" obrigatório e "Etapas" obrigatório com exatamente um item aberto
+ * no valor padrão. O `config.yml` não é formulário.
+ */
+export function verificarFormularios(raiz) {
+  const pasta = join(raiz, '.github/ISSUE_TEMPLATE');
+  if (!existsSync(pasta)) return [];
+  const achados = [];
+  const caminhoRotulos = join(raiz, '.github/rotulos.json');
+  let existentes = null;
+  if (existsSync(caminhoRotulos)) {
+    try {
+      existentes = new Set(JSON.parse(lerTexto(caminhoRotulos)).map((r) => r.nome));
+    } catch (erro) {
+      achados.push(achado('issue/formulario', '.github/rotulos.json', 1, `não é um JSON válido (${erro.message})`));
+    }
+  }
+  // A lista dos tipos (aqui) e a dos rótulos (rotulos.json) andam juntas: um tipo sem rótulo não existe no GitHub.
+  for (const tipo of existentes ? TIPOS_DE_ISSUE : []) {
+    if (!existentes.has(tipo)) achados.push(achado('issue/formulario', '.github/rotulos.json', 1, `o tipo "${tipo}" (TIPOS_DE_ISSUE em tools/verificar.mjs) não está aqui; mude as duas listas juntas`));
+  }
+  for (const nome of readdirSync(pasta).filter((n) => /\.ya?ml$/.test(n) && !/^config\.ya?ml$/.test(n)).sort()) {
+    const arquivo = `.github/ISSUE_TEMPLATE/${nome}`;
+    const { rotulos, campos } = lerFormulario(lerTexto(join(pasta, nome)));
+    const falta = (linha, mensagem) => achados.push(achado('issue/formulario', arquivo, linha, mensagem));
+    const tipos = rotulos.filter((r) => TIPOS_DE_ISSUE.includes(r));
+    if (rotulos.length !== 1 || tipos.length !== 1) {
+      falta(1, `"labels" precisa ter exatamente um rótulo, o do tipo (${TIPOS_DE_ISSUE.join(', ')}); tem [${rotulos.join(', ')}]`);
+    }
+    for (const r of rotulos) if (existentes && !existentes.has(r)) falta(1, `o rótulo "${r}" não está em .github/rotulos.json`);
+    if (!TIPOS_IMPLEMENTAVEIS.includes(tipos[0])) continue;
+
+    const campo = (rotulo) => campos.find((c) => c.rotulo === rotulo);
+    const emAberto = campo('Em aberto');
+    if (!emAberto) falta(1, 'falta o campo "Em aberto" (o Piloto recusa a issue com decisão pendente; o padrão é "Nada.")');
+    else {
+      if (!emAberto.obrigatorio) falta(emAberto.linha, '"Em aberto" precisa ser obrigatório (required: true)');
+      if (!/^nada/i.test(emAberto.valor)) falta(emAberto.linha, '"Em aberto" precisa vir com o valor "Nada." (o que o contratoDaIssue aceita como vazio)');
+    }
+    const pronto = campo('Pronto quando');
+    if (!pronto) falta(1, 'falta o campo "Pronto quando"');
+    else if (!pronto.obrigatorio) falta(pronto.linha, '"Pronto quando" precisa ser obrigatório (required: true)');
+    const etapas = campo('Etapas');
+    if (!etapas) falta(1, 'falta o campo "Etapas" (o Piloto acha a etapa da vez pelo checklist; sem ele, o /piloto iniciar recusa a issue)');
+    else {
+      if (!etapas.obrigatorio) falta(etapas.linha, '"Etapas" precisa ser obrigatório (required: true)');
+      const itens = etapas.valor.split('\n').filter((l) => ITEM_ABERTO.test(l)).length;
+      if (itens !== 1) falta(etapas.linha, `"Etapas" precisa vir com exatamente um item "- [ ] …" no valor padrão (tem ${itens}): a issue de um PR só fica como está`);
+    }
+  }
+  return achados;
+}
+
 // ---------- execução ----------
 
 let raizCache;
@@ -645,6 +759,7 @@ export function verificarRepositorio(raiz) {
     ...verificarCatalogoDoFront(raiz),
     ...verificarVersoesDosWorkflows(raiz),
     ...verificarContratos(raiz),
+    ...verificarFormularios(raiz),
   ];
 }
 

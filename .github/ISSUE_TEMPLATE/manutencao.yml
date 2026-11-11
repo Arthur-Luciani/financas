@@ -6,17 +6,24 @@ body:
     id: problema
     attributes:
       label: Problema
+      description: O que dói hoje no processo, no CI, nas docs ou nas dependências.
     validations:
       required: true
   - type: textarea
     id: proposta
     attributes:
       label: Proposta
+      description: O que muda e onde mexe (arquivos, workflows, ADRs). Não é o plano de implementação.
+  - type: textarea
+    id: cuidados
+    attributes:
+      label: Cuidados
+      description: Regras do CLAUDE.md, ADRs afetados, o que não pode quebrar; `deploy/` e `installer/` não andam no Piloto.
   - type: textarea
     id: em-aberto
     attributes:
       label: Em aberto
-      description: Decisões que são do usuário. Com item aqui, a issue não está pronta para implementar.
+      description: Decisões que são do usuário. Com item aqui, a issue não está pronta para implementar nem entra no Piloto.
       value: Nada.
     validations:
       required: true
@@ -24,5 +31,14 @@ body:
     id: pronto
     attributes:
       label: Pronto quando
+      description: Critério verificável, com os comandos e o que for preciso conferir à mão.
+    validations:
+      required: true
+  - type: textarea
+    id: etapas
+    attributes:
+      label: Etapas
+      description: Um item por PR. Manutenção de um PR só fica com este item; com mais de um, a issue precisa de um plano (skill preparar) antes do Piloto.
+      value: "- [ ] Tudo o que a issue pede, num PR"
     validations:
       required: true

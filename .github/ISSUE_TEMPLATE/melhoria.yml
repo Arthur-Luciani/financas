@@ -25,7 +25,7 @@ body:
     id: em-aberto
     attributes:
       label: Em aberto
-      description: Decisões que são do usuário. Com item aqui, a issue não está pronta para implementar.
+      description: Decisões que são do usuário. Com item aqui, a issue não está pronta para implementar nem entra no Piloto.
       value: Nada.
     validations:
       required: true
@@ -40,5 +40,7 @@ body:
     id: etapas
     attributes:
       label: Etapas
-      description: Só se precisar de mais de um PR. Um checklist; cada etapa é um PR com "Refs #N" e a última fecha a issue.
-      placeholder: "- [ ] …\n- [ ] …"
+      description: Um item por PR. Melhoria de um PR só fica com este item; com mais de um, cada etapa é um PR com "Refs #N", a última fecha a issue, e a issue precisa de um plano (skill preparar) antes do Piloto.
+      value: "- [ ] Tudo o que a issue pede, num PR"
+    validations:
+      required: true
