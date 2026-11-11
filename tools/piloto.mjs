@@ -131,7 +131,7 @@ const COMANDOS = ['iniciar', 'seguir', 'pausar', 'status'];
 export function perguntaDoPiloto(k) {
   return {
     texto: `A sessão da etapa ${k} caiu ou parou de responder ${MAX_TENTATIVAS} vezes. O que faço?`,
-    porque: 'O vigia pediu a sessão de novo a cada prazo vencido, e nenhuma chegou ao PR.',
+    porque: 'O vigia pediu a sessão de novo a cada prazo vencido (sem sinal dela, ou com o PR da etapa parado), e nada andou.',
     opcoes: [
       { letra: 'A', texto: 'tentar de novo (`/seguir A`)', recomendada: true },
       { letra: 'B', texto: 'pausar e olhar à mão (`/piloto pausar`)', recomendada: false },
@@ -169,28 +169,29 @@ const horasDesde = (desde, agora) => (agora.getTime() - Date.parse(desde)) / HOR
  * partida (`null` é a issue sem estado); `para` monta o estado novo a partir de uma cópia; `efeitos` os devolve.
  */
 const REGRAS = [
-  // iniciar, na ordem da tabela: a primeira condição que se cumpre decide.
+  // iniciar, na ordem da tabela: a primeira condição que se cumpre decide. Sem etapa pendente não há linha (a issue
+  // com tudo em [x] é uma entrega esperando o PR final): o iniciar é inválido.
   {
     de: [null, 'pausada'], evento: 'iniciar',
-    quando: (_e, _ev, c) => !c.contrato.valido,
+    quando: (_e, _ev, c) => !!c.etapaDaVez && !c.contrato.valido,
     para: (e) => e, mesmoEstado: true,
     efeitos: (_e, _ev, c) => [{ tipo: 'comentar', texto: 'recusa', faltas: c.contrato.faltas }],
   },
   {
     de: [null, 'pausada'], evento: 'iniciar',
-    quando: (_e, _ev, c) => c.grande && !c.planoNaMain,
+    quando: (_e, _ev, c) => !!c.etapaDaVez && c.grande && !c.planoNaMain,
     para: (e, _ev, c) => ({ ...estadoNovo(e, c), estado: 'aguardando_plano' }),
     efeitos: () => [{ tipo: 'reagir', reacao: 'entendi' }, { tipo: 'painel' }],
   },
   {
     de: [null, 'pausada'], evento: 'iniciar',
-    quando: (_e, _ev, c) => !!c.prDaEtapa,
+    quando: (_e, _ev, c) => !!c.etapaDaVez && !!c.prDaEtapa,
     para: (e, _ev, c) => ({ ...estadoNovo(e, c), estado: 'em_revisao', pr: c.prDaEtapa }),
     efeitos: () => [{ tipo: 'reagir', reacao: 'entendi' }, { tipo: 'painel' }],
   },
   {
     de: [null, 'pausada'], evento: 'iniciar',
-    quando: () => true,
+    quando: (_e, _ev, c) => !!c.etapaDaVez,
     para: (e, _ev, c) => ({ ...estadoNovo(e, c), estado: 'disparada' }),
     efeitos: () => [{ tipo: 'reagir', reacao: 'entendi' }, { tipo: 'disparar' }, { tipo: 'painel' }],
   },
@@ -234,7 +235,8 @@ const REGRAS = [
     de: ['em_revisao'], evento: 'mergeada',
     quando: (e, ev, c) => ev.etapa === e.etapa && !c.proximaEtapa,
     para: (e) => ({ ...e, estado: 'entrega_aberta', pr: null, resposta: null, tentativas: 0 }),
-    efeitos: (_e, ev) => [{ tipo: 'marcar', etapa: ev.etapa }, { tipo: 'pr_final' }, { tipo: 'comentar', texto: 'entrega' }, { tipo: 'painel' }],
+    // O PR final antes do [x]: se ele falha, nada é gravado, e o vigia refaz o mergeada com a etapa ainda sem [x].
+    efeitos: (_e, ev) => [{ tipo: 'pr_final' }, { tipo: 'marcar', etapa: ev.etapa }, { tipo: 'comentar', texto: 'entrega' }, { tipo: 'painel' }],
   },
   // relogio: a tentativa que seria a MAX_TENTATIVAS-ésima para a issue; as outras redisparam.
   {
@@ -363,7 +365,7 @@ const PARADOS = ['concluida', 'pausada', 'parada', 'aguardando_plano'];
  * O evento que o vigia entrega a uma issue com estado; null se nenhum. `aberta` diz se a issue continua aberta;
  * `planoNaMain`, se o plano dela já está na `main`; `pr`, o PR do estado (`state`, `merged_at`, `etapa`) e `avaliado`,
  * o `portao` dele com a `ultimaAtividade`. Cobre o evento que se perdeu na fila: issue fechada, plano mergeado, PR
- * mergeado ou que passa no portão.
+ * mergeado ou que passa no portão. O PR fechado sem merge conta como parado: a sessão é pedida de novo e abre outro.
  */
 export function eventoDoVigia({ estado, aberta, planoNaMain, pr, avaliado, agora }) {
   if (estado.estado === 'concluida') return null;
@@ -373,6 +375,7 @@ export function eventoDoVigia({ estado, aberta, planoNaMain, pr, avaliado, agora
   if (estado.estado === 'em_revisao' && pr) {
     if (pr.merged_at) return { tipo: 'mergeada', numero: pr.number, etapa: pr.etapa };
     if (pr.state === 'open' && avaliado?.portao.merge) return { tipo: 'aprovado', numero: pr.number, sha: pr.head?.sha ?? null };
+    if (pr.state !== 'open') return { tipo: 'relogio', prParado: `o PR #${pr.number} foi fechado sem merge` };
     const parado = pr.state === 'open' && avaliado && avaliado.portao.daSessao && agora - Date.parse(avaliado.ultimaAtividade) > PARADO_HORAS * HORA;
     return { tipo: 'relogio', prParado: parado ? avaliado.portao.motivo : null };
   }
@@ -604,8 +607,12 @@ async function prDaEtapa(ctx, n, k, comPlano) {
   return pr?.number ?? null;
 }
 
-/** O que a `transicao` precisa saber da issue n e que não fica no estado. */
-async function montarContexto(ctx, n) {
+/**
+ * O que a `transicao` precisa saber da issue n e que não fica no estado. A `proximaEtapa` sai da etapa do evento
+ * (o `mergeada`), e não da etapa da vez: se o [x] dela já foi escrito numa tentativa que falhou depois, o evento
+ * refeito não pula a seguinte. O `prDaEtapa` só o `iniciar` usa.
+ */
+async function montarContexto(ctx, n, evento) {
   const issue = await ctx.gh.get(`/issues/${n}`);
   const corpo = issue.body ?? '';
   const plano = planoDaIssue(await ctx.planos(), n);
@@ -615,9 +622,9 @@ async function montarContexto(ctx, n) {
     agora: ctx.agora, issue: n, titulo: issue.title, aberta: issue.state === 'open',
     contrato: contratoDaIssue({ corpo, rotulos: (issue.labels ?? []).map((l) => l.name ?? l) }),
     grande, planoNaMain: !!plano, etapaDaVez: k,
-    proximaEtapa: k ? etapaDaVez(marcarEtapa(corpo, k)) : null,
+    proximaEtapa: (evento.etapa ?? k) ? etapaDaVez(marcarEtapa(corpo, evento.etapa ?? k)) : null,
     entrega: plano ? nomeDaEntrega(n, plano.nome) : null,
-    prDaEtapa: k ? await prDaEtapa(ctx, n, k, grande) : null,
+    prDaEtapa: evento.tipo === 'iniciar' && k ? await prDaEtapa(ctx, n, k, grande) : null,
   };
 }
 
@@ -759,7 +766,8 @@ async function fazerEfeitos(ctx, n, estado, efeitos, evento) {
 async function aplicar(ctx, n, evento) {
   const estado = await ctx.estados.lerEstado(n);
   if (!estado && evento.tipo !== 'iniciar') { ctx.log(`#${n} não está no Piloto: ${evento.tipo} ignorado.`); return; }
-  const contexto = await montarContexto(ctx, n);
+  const contexto = await montarContexto(ctx, n, evento);
+  if (evento.tipo === 'iniciar' && !contexto.aberta) { ctx.log(`::warning::#${n} está fechada: iniciar ignorado.`); return; }
   const r = transicao(estado, evento, contexto);
   if (!r.valida) {
     ctx.log(`::warning::#${n}: ${r.aviso}.`);

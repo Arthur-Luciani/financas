@@ -272,8 +272,15 @@ vez de reconstruir o estado a partir dos marcadores e do milestone.
 **Decisões.**
 - `relogio` em `concluida` é inválido (aviso no log), como todo evento em `concluida`; nos outros estados, sem prazo
   vencido, não faz nada e não avisa.
-- `iniciar` sem etapa pendente não tem linha própria: cai na de `disparada` com `etapa: null`, e a sessão encerra
-  pela própria trava. Não aparece no uso (a issue com tudo em `[x]` já tem o PR final).
+- `iniciar` sem etapa pendente (tudo em `[x]`) é inválido: nenhuma linha da tabela o cobre, e cair na de
+  `disparada` pediria uma sessão sem etapa. O `iniciar` numa issue fechada é ignorado no `executar`, com aviso.
+- O PR do estado fechado sem merge conta, no vigia, como PR parado (`prParado` com o motivo): a sessão é pedida de
+  novo e abre outro. Sem isso a issue ficava em `em_revisao` calada para sempre.
+- A `proximaEtapa` do contexto sai da etapa do `mergeada`, não da etapa da vez: o `mergeada` refeito depois de o
+  `[x]` já estar escrito (falha depois do `marcar`) não pula a etapa seguinte.
+- O `pr_final` vem antes do `marcar` nos efeitos da última etapa (a ordem da tabela não é a de execução): se o PR
+  final falha, nada é gravado e o vigia refaz.
+- O `prDaEtapa` (a lista dos PRs abertos) só é lido no `iniciar`.
 - `mergeada` só vale com a etapa do evento igual à do estado: é o que barra o evento repetido.
 - A pausa e o `status` também entram no `historico` (são transições válidas da tabela), com um commit cada.
 - O URL da sessão chega depois da gravação (o `disparar` é o último efeito), então há uma segunda gravação só com
@@ -291,10 +298,12 @@ vez de reconstruir o estado a partir dos marcadores e do milestone.
 - O painel é editado depois da transição, mas antes do disparo: ele mostra a sessão anterior até o próximo evento.
 
 **Pendências descobertas.**
-- O `pr` que se perder (a sessão abriu o PR, mas o `repository_dispatch` falhou) deixa a issue em `executando` com o
-  PR pronto: o portão manda `aprovado`, que não vale ali, e o relógio redispara até parar na terceira tentativa. O
-  `/piloto pausar` seguido de `/piloto iniciar` recupera (o `iniciar` acha o `prDaEtapa`). → #514, etapa 2: a sessão
-  que continua um PR pode mandar o `pr` de novo (decidir no contrato dela).
+- Pela tabela, o `aprovado` e o `mergeada` só valem em `em_revisao`. A issue sai de lá pelo relógio (PR parado →
+  `disparada`) e só volta com um `pr` da sessão. Então a sessão que **continua** um PR (passo 7 da skill, "Continuar
+  um PR") também tem de mandar o `pr` no fim, senão o portão verde e o merge do usuário viram só aviso, e o relógio
+  redispara até a terceira tentativa. O mesmo vale para o `pr` que se perder (o `repository_dispatch` falhou). Hoje
+  o `/piloto pausar` seguido de `/piloto iniciar` recupera (o `iniciar` acha o `prDaEtapa`). → #514, etapa 2: a skill
+  manda o `pr` também ao continuar um PR.
 - A trava da skill `etapa` ainda conta a reserva por comentário. → #514, etapa 2 (já no contrato dela).
 
 ## 2. Os eventos da sessão

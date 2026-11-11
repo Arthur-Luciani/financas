@@ -763,7 +763,8 @@ sessão comenta com a conta do usuário, então passa.
 
 **Entrar no Piloto à mão.** Actions → Piloto → Run workflow, com o número da issue. A resposta do gatilho (a URL da
 sessão) aparece no log (`Disparada a sessão da #N: https://claude.ai/code/…`) e fica no estado. Com a issue já no
-Piloto, o pedido é recusado com um aviso no log e nada muda.
+Piloto, o pedido é recusado com um aviso no log e nada muda; em `pausada`, ela recomeça como uma issue sem estado
+(guardando o painel e o histórico). Issue fechada, ou sem etapa pendente, não entra.
 
 **O contrato da issue.** Antes de entrar, o `iniciar` confere a issue (`contratoDaIssue` em `tools/piloto.mjs`):
 `## Etapas` com ao menos um item (com tudo em `[x]` a issue é uma entrega esperando o PR final), `## Pronto quando`

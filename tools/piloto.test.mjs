@@ -585,6 +585,12 @@ describe('transicao: os pares inválidos', () => {
     }
   });
 
+  test('iniciar sem etapa pendente (tudo em [x]) é inválido, sem estado ou em pausada', () => {
+    for (const anterior of [null, est('pausada', { anterior: 'entrega_aberta' })]) {
+      assert.deepEqual(invalido(anterior, { tipo: 'iniciar' }, ctxDe({ etapaDaVez: null, proximaEtapa: null })).efeitos, [{ tipo: 'reagir', reacao: 'confuso' }]);
+    }
+  });
+
   test('pausar em pausada, e os eventos sem estado que não são o iniciar', () => {
     invalido(est('pausada'), { tipo: 'pausar' });
     for (const tipo of ['status', 'pausar', 'fechada', 'comecei', 'mergeada', 'relogio']) invalido(null, { tipo });
@@ -698,6 +704,11 @@ describe('eventoDoVigia', () => {
     const estado = est('em_revisao', { pr: 520 });
     assert.deepEqual(eventoDoVigia({ ...base, estado, pr: { ...prAberto, state: 'closed', merged_at: horasAtras(1) } }), { tipo: 'mergeada', numero: 520, etapa: 2 });
     assert.deepEqual(eventoDoVigia({ ...base, estado, pr: prAberto, avaliado: avaliado({ merge: true }) }), { tipo: 'aprovado', numero: 520, sha: 'abc1234' });
+  });
+
+  test('em_revisao: o PR fechado sem merge conta como parado', () => {
+    const fechado = { ...prAberto, state: 'closed', merged_at: null };
+    assert.deepEqual(eventoDoVigia({ ...base, estado: est('em_revisao', { pr: 520 }), pr: fechado }), { tipo: 'relogio', prParado: 'o PR #520 foi fechado sem merge' });
   });
 
   test(`em_revisao: o PR parado há mais de ${PARADO_HORAS} horas por motivo da sessão vira o relógio com o motivo`, () => {
@@ -879,6 +890,13 @@ describe('executar: a entrada no Piloto', () => {
     assert.equal(disparos(gh).length, 0);
   });
 
+  test('iniciar numa issue fechada não grava nem dispara', async () => {
+    const gh = githubDeMentira();
+    gh.dados.issue.state = 'closed';
+    await rodar(gh, 'workflow_dispatch', { inputs: { issue: '299' } });
+    assert.deepEqual(gh.escritas, []);
+  });
+
   test('iniciar com a issue já no Piloto não muda nada', async () => {
     const gh = githubDeMentira({ estados: { 299: emRevisao({ estado: 'executando', pr: null }) } });
     const logs = [];
@@ -1008,6 +1026,15 @@ describe('executar: o portão e o merge', () => {
     const gh = githubDeMentira({ estados: { 299: emRevisao() } });
     await rodar(gh, 'pull_request', { action: 'closed', pull_request: { ...gh.dados.pr, merged: false } });
     assert.deepEqual(gh.escritas, []);
+  });
+
+  test('o mergeada refeito depois de o [x] já ter sido escrito não pula a etapa seguinte', async () => {
+    const gh = githubDeMentira({ estados: { 299: emRevisao() } });
+    gh.dados.issue.body = gh.dados.issue.body.replace('- [ ] b', '- [x] b');
+    await rodar(gh, 'pull_request', { action: 'closed', pull_request: { ...gh.dados.pr, merged: true } });
+    assert.equal(gh.dados.estados[299].estado, 'disparada');
+    assert.equal(gh.dados.estados[299].etapa, 3);
+    assert.match(gh.dados.issue.body, /- \[ \] c/);
   });
 
   test('o evento de merge repetido não marca a etapa seguinte', async () => {
