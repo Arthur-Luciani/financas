@@ -362,6 +362,43 @@ issue. A trava passa a ler o arquivo do estado.
 
 ### Handoff
 
+**Feito.**
+- `tools/piloto.mjs`: `eventoDaSessao(payload, estado)`, pura, traduz o `client_payload` no evento da máquina e o
+  confere (issue, etapa e evento obrigatórios; `parei` com `dados.pergunta.texto` e ao menos uma opção; `pr` com
+  `dados.numero`; a etapa tem de ser a do estado). O `tratar` ganha o `repository_dispatch`: outro `event_type` é
+  ignorado com uma linha no log; o payload recusado é um `::warning::` e nada é gravado; o válido vai ao `aplicar`
+  como qualquer evento (e o par fora da tabela, como `comecei` em `parada`, é o aviso de sempre).
+- `tools/piloto.test.mjs`: os payloads válidos e os recusados (`eventoDaSessao`) e o `executar` com o
+  `repository_dispatch` (`comecei`, `parei`, `pr`, os recusados, o fora da tabela e o outro `event_type`).
+- `.github/workflows/piloto.yml`: `repository_dispatch` com `types: [piloto]`.
+- `.claude/skills/etapa/SKILL.md`: os eventos (payload, a chamada, as 3 tentativas); a issue e a trava pelo
+  `estado/<N>.json` da branch `piloto`; a reserva virou `comecei`; o passo 7 manda o `pr` ao abrir o PR e ao
+  continuar um (a pendência da etapa 1); a parada virou `parei`, sem milestone; saiu o 6.2 (etapa com `### Desenho`
+  continua sendo parada); a resposta de uma parada vem de `resposta`. A sessão não comenta mais na issue.
+- `.claude/agents/conferir-contrato.md`: a primeira linha do parecer diz que é automático, postado pela sessão.
+- `docs/operacao.md`, "O Piloto": a linha do `repository_dispatch` na tabela e "Os eventos da sessão".
+
+**Decisões.**
+- A issue e a etapa aceitam número ou texto só de dígitos (`"514"`), porque o JSON escrito à mão costuma vir assim;
+  o resto é recusado.
+- A sessão de uma issue sem estado é um `::warning::` (só a sessão manda `repository_dispatch`, então é algo
+  estranho, ao contrário do `issues: closed` de uma issue qualquer).
+- Na trava, `executando` segue (como o contrato diz): é a sessão anterior que o vigia ainda não deu por caída, e a
+  nova parte da branch dela. O `comecei` só vai em `disparada`; o `pr`, só quando o estado não é `em_revisao`, para não
+  encher o log de avisos.
+- A issue sem `## Etapas` e o `[x]` que diverge do estado encerram a sessão com o motivo no resumo, sem comentário:
+  a sessão não fala mais na issue.
+- Sem número no disparo, a sessão pega a issue em `disparada` de `desde` mais antigo (o que o milestone fazia).
+
+**Pegadinhas.**
+- O `event_type` chega ao workflow como `github.event.action`; o `client_payload`, como `github.event.client_payload`.
+- O `parei` só vale em `disparada` e `executando` (a tabela): a sessão que continua um PR com o estado já em
+  `em_revisao` (só num disparo à mão) não consegue parar pelo evento.
+
+**Pendências descobertas.**
+- O `parei` em `em_revisao` (acima). → descartada (só acontece num disparo à mão; o vigia leva a issue a
+  `disparada` antes de pedir a sessão, e a tabela não muda sem o usuário).
+
 ## 3. O App na issue
 
 **Revisar:** não — a revisão é o PR final (veja "Como usar").

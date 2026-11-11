@@ -3,7 +3,8 @@ name: Piloto
 # A orquestração do Piloto (ADR-0037 e ADR-0049, docs/operacao.md "O Piloto"): só chama o tools/piloto.mjs com o
 # evento, e ele grava o estado de cada issue em estado/<N>.json na branch piloto. Portão: o CI terminou, saiu um
 # parecer num PR, ou o usuário mergeou uma etapa na entrega. Vigia (o relógio): de hora em hora e no merge de um
-# plano na main. Issue fechada: concluída. O Run workflow com o número da issue faz a issue entrar no Piloto.
+# plano na main. Issue fechada: concluída. O Run workflow com o número da issue faz a issue entrar no Piloto. A sessão
+# da etapa avisa por repository_dispatch (event_type piloto: comecei, parei, pr), sem comentar na issue.
 on:
   workflow_run:
     workflows: [CI]
@@ -20,6 +21,8 @@ on:
     paths: ['docs/plan/**']
   issues:
     types: [closed]
+  repository_dispatch:
+    types: [piloto]
   workflow_dispatch:
     inputs:
       issue:

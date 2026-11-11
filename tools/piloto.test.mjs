@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import {
   DISPARO_HORAS, MAX_HISTORICO, MAX_TENTATIVAS, PARADO_HORAS, SEM_SINAL_HORAS,
-  contratoDaIssue, corpoDoPrFinal, deConfianca, etapaDaVez, eventoDoVigia, executar, handoffsDoPlano, marcarEtapa, mensagemDoCommit,
+  contratoDaIssue, corpoDoPrFinal, deConfianca, etapaDaVez, eventoDaSessao, eventoDoVigia, executar, handoffsDoPlano, marcarEtapa, mensagemDoCommit,
   nomeDaEntrega, perguntaDoPiloto, planoDaIssue, portao, textoDoDisparo, tipoDaMaioria, transicao,
 } from './piloto.mjs';
 
@@ -676,6 +676,47 @@ describe('transicao: o relógio, as tentativas e o histórico', () => {
   });
 });
 
+describe('eventoDaSessao: o client_payload do repository_dispatch', () => {
+  const estado = (extra = {}) => est('executando', { etapa: 2, ...extra });
+  const pergunta = { texto: 'A ou B?', porque: 'x', opcoes: [{ letra: 'A', texto: 'a', recomendada: true }], feito: 'tudo', branch: 'feat/514-x' };
+
+  test('comecei, parei e pr viram o evento da máquina com os mesmos campos', () => {
+    assert.deepEqual(eventoDaSessao({ issue: 514, etapa: 2, evento: 'comecei' }, estado()), { evento: { tipo: 'comecei', etapa: 2 } });
+    assert.deepEqual(eventoDaSessao({ issue: 514, etapa: 2, evento: 'parei', dados: { pergunta } }, estado()), { evento: { tipo: 'parei', etapa: 2, pergunta } });
+    assert.deepEqual(eventoDaSessao({ issue: 514, etapa: 2, evento: 'pr', dados: { numero: 520 } }, estado()), { evento: { tipo: 'pr', etapa: 2, numero: 520 } });
+  });
+
+  test('a issue e a etapa podem vir como texto (o JSON do gh api)', () => {
+    assert.deepEqual(eventoDaSessao({ issue: '514', etapa: '2', evento: 'comecei' }, estado()), { evento: { tipo: 'comecei', etapa: 2 } });
+  });
+
+  test('sem issue, sem etapa ou com evento desconhecido: aviso', () => {
+    for (const payload of [null, {}, { etapa: 2, evento: 'comecei' }, { issue: 'x', etapa: 2, evento: 'comecei' }, { issue: 514, evento: 'comecei' }, { issue: 514, etapa: 0, evento: 'comecei' }]) {
+      assert.ok(eventoDaSessao(payload, estado()).aviso, JSON.stringify(payload));
+    }
+    for (const evento of [undefined, 'iniciar', 'seguir', 'mergeada', 'aprovado', 'relogio', 'acabei']) {
+      assert.match(eventoDaSessao({ issue: 514, etapa: 2, evento }, estado()).aviso, /evento/);
+    }
+  });
+
+  test('parei exige a pergunta com texto e ao menos uma opção', () => {
+    for (const dados of [undefined, {}, { pergunta: {} }, { pergunta: { texto: '  ', opcoes: pergunta.opcoes } }, { pergunta: { texto: 'A?' } }, { pergunta: { texto: 'A?', opcoes: [] } }]) {
+      assert.match(eventoDaSessao({ issue: 514, etapa: 2, evento: 'parei', dados }, estado()).aviso, /pergunta|opç/, JSON.stringify(dados));
+    }
+  });
+
+  test('pr exige o número do PR', () => {
+    for (const dados of [undefined, {}, { numero: 'abc' }, { numero: 0 }]) {
+      assert.match(eventoDaSessao({ issue: 514, etapa: 2, evento: 'pr', dados }, estado()).aviso, /número/, JSON.stringify(dados));
+    }
+  });
+
+  test('a etapa tem de ser a do estado; sem estado, a issue não está no Piloto', () => {
+    assert.match(eventoDaSessao({ issue: 514, etapa: 3, evento: 'comecei' }, estado()).aviso, /etapa 3.*etapa 2/);
+    assert.match(eventoDaSessao({ issue: 514, etapa: 2, evento: 'comecei' }, null).aviso, /não está no Piloto/);
+  });
+});
+
 describe('eventoDoVigia', () => {
   const agora = AGORA.getTime();
   const base = { aberta: true, planoNaMain: false, pr: null, avaliado: null, agora };
@@ -1064,6 +1105,63 @@ describe('executar: o portão e o merge', () => {
     const gh = githubDeMentira({ estados: { 299: emRevisao() }, falharPrFinal: true, issue: { number: 299, title: 't', state: 'open', body: '## Etapas\n\n- [x] a\n- [ ] b\n' } });
     await assert.rejects(rodar(gh, 'workflow_run', eventoCi), /falha/);
     assert.equal(gh.dados.estados[299].estado, 'em_revisao');
+  });
+});
+
+describe('executar: os eventos da sessão', () => {
+  const despacho = (client_payload, action = 'piloto') => ({ action, client_payload });
+  const disparada = (extra = {}) => emRevisao({ estado: 'disparada', pr: null, ...extra });
+
+  test('comecei leva disparada a executando, sem comentar na issue', async () => {
+    const gh = githubDeMentira({ estados: { 299: disparada() } });
+    await rodar(gh, 'repository_dispatch', despacho({ issue: 299, etapa: 2, evento: 'comecei' }));
+    assert.equal(gh.dados.estados[299].estado, 'executando');
+    assert.equal(gravacoes(gh)[0].corpo.message, 'piloto: #299 disparada → executando (comecei)');
+    assert.equal(gh.escritas.filter((e) => e.metodo === 'POST' && /\/issues\/\d+\/comments$/.test(e.caminho)).length, 0);
+    assert.deepEqual(disparos(gh), []);
+  });
+
+  test('parei grava parada com a pergunta do payload', async () => {
+    const gh = githubDeMentira({ estados: { 299: disparada({ estado: 'executando' }) } });
+    await rodar(gh, 'repository_dispatch', despacho({ issue: 299, etapa: 2, evento: 'parei', dados: { pergunta: PERGUNTA } }));
+    assert.equal(gh.dados.estados[299].estado, 'parada');
+    assert.deepEqual(gh.dados.estados[299].pergunta, PERGUNTA);
+  });
+
+  test('pr leva a em_revisao com o número', async () => {
+    const gh = githubDeMentira({ estados: { 299: disparada({ estado: 'executando', tentativas: 2 }) } });
+    await rodar(gh, 'repository_dispatch', despacho({ issue: 299, etapa: 2, evento: 'pr', dados: { numero: 7 } }));
+    assert.equal(gh.dados.estados[299].estado, 'em_revisao');
+    assert.equal(gh.dados.estados[299].pr, 7);
+    assert.equal(gh.dados.estados[299].tentativas, 0);
+  });
+
+  test('payload sem issue, com evento desconhecido ou de outra etapa: aviso no log, estado intacto', async () => {
+    for (const payload of [{ etapa: 2, evento: 'comecei' }, { issue: 299, etapa: 2, evento: 'acabei' }, { issue: 299, etapa: 3, evento: 'comecei' }, { issue: 299, etapa: 2, evento: 'pr', dados: {} }]) {
+      const gh = githubDeMentira({ estados: { 299: disparada() } });
+      const linhas = [];
+      await rodar(gh, 'repository_dispatch', despacho(payload), AMBIENTE, (l) => linhas.push(l));
+      assert.deepEqual(gh.escritas, [], JSON.stringify(payload));
+      assert.equal(gh.dados.estados[299].estado, 'disparada');
+      assert.ok(linhas.some((l) => l.startsWith('::warning::')), JSON.stringify(payload));
+    }
+  });
+
+  test('o evento válido no payload mas fora da tabela (comecei em parada) só avisa', async () => {
+    const gh = githubDeMentira({ estados: { 299: disparada({ estado: 'parada', pergunta: PERGUNTA }) } });
+    const linhas = [];
+    await rodar(gh, 'repository_dispatch', despacho({ issue: 299, etapa: 2, evento: 'comecei' }), AMBIENTE, (l) => linhas.push(l));
+    assert.deepEqual(gh.escritas, []);
+    assert.ok(linhas.some((l) => /::warning::#299: o evento comecei não vale no estado parada/.test(l)));
+  });
+
+  test('repository_dispatch de outro event_type é ignorado', async () => {
+    const gh = githubDeMentira({ estados: { 299: disparada() } });
+    const linhas = [];
+    await rodar(gh, 'repository_dispatch', despacho({ issue: 299, etapa: 2, evento: 'comecei' }, 'outro'), AMBIENTE, (l) => linhas.push(l));
+    assert.deepEqual(gh.escritas, []);
+    assert.equal(gh.dados.estados[299].estado, 'disparada');
+    assert.ok(linhas.some((l) => /ignorado/.test(l)));
   });
 });
 

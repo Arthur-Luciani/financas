@@ -305,6 +305,47 @@ export function transicao(estado, evento, contexto) {
 /** A mensagem do commit de uma transição na branch `piloto`. */
 export const mensagemDoCommit = (n, de, para, evento) => `piloto: #${n} ${de ?? 'sem estado'} → ${para} (${evento})`;
 
+// ---------- os eventos da sessão ----------
+
+/** O `event_type` do `repository_dispatch` que a sessão da etapa manda (os outros são ignorados). */
+export const TIPO_DO_DESPACHO = 'piloto';
+const EVENTOS_DA_SESSAO = ['comecei', 'parei', 'pr'];
+const inteiroPositivo = (v) => {
+  const n = typeof v === 'string' && /^\d+$/.test(v.trim()) ? Number(v) : v;
+  return Number.isInteger(n) && n > 0 ? n : null;
+};
+
+/**
+ * Traduz o `client_payload` de um `repository_dispatch` da sessão (`{ issue, etapa, evento, dados }`) no evento da
+ * máquina, conferindo-o contra o estado da issue. Pura. Devolve `{ evento }` ou `{ aviso }`: a issue, a etapa e o
+ * evento (`comecei`, `parei` ou `pr`) são obrigatórios; `parei` exige `dados.pergunta.texto` e ao menos uma opção;
+ * `pr`, `dados.numero`; e a etapa tem de ser a do estado (a sessão de uma etapa já passada não mexe na da vez).
+ */
+export function eventoDaSessao(payload, estado) {
+  const issue = inteiroPositivo(payload?.issue);
+  if (!issue) return { aviso: 'o payload da sessão não traz a issue' };
+  const etapa = inteiroPositivo(payload.etapa);
+  if (!etapa) return { aviso: `o payload da sessão na #${issue} não traz a etapa` };
+  const tipo = payload.evento;
+  if (!EVENTOS_DA_SESSAO.includes(tipo)) return { aviso: `o evento ${tipo ?? '(nenhum)'} da sessão na #${issue} não existe (${EVENTOS_DA_SESSAO.join(', ')})` };
+  const dados = payload.dados ?? {};
+  let evento = { tipo, etapa };
+  if (tipo === 'parei') {
+    const pergunta = dados.pergunta;
+    if (typeof pergunta?.texto !== 'string' || !pergunta.texto.trim()) return { aviso: `o parei da #${issue} não traz a pergunta` };
+    if (!Array.isArray(pergunta.opcoes) || !pergunta.opcoes.length) return { aviso: `o parei da #${issue} não traz nenhuma opção` };
+    evento = { ...evento, pergunta };
+  }
+  if (tipo === 'pr') {
+    const numero = inteiroPositivo(dados.numero);
+    if (!numero) return { aviso: `o pr da #${issue} não traz o número do PR` };
+    evento = { ...evento, numero };
+  }
+  if (!estado) return { aviso: `a #${issue} não está no Piloto: ${tipo} da sessão ignorado` };
+  if (estado.etapa !== etapa) return { aviso: `o ${tipo} da sessão na #${issue} é da etapa ${etapa}, e a do estado é a etapa ${estado.etapa}` };
+  return { evento };
+}
+
 // ---------- o portão ----------
 
 const AUTORES_DE_CONFIANCA = ['OWNER', 'MEMBER', 'COLLABORATOR'];
@@ -867,6 +908,13 @@ async function tratar(ctx, nome, evento) {
     case 'workflow_dispatch': {
       const n = Number(evento.inputs?.issue) || null;
       return n ? aplicar(ctx, n, { tipo: 'iniciar' }) : rodarVigia(ctx);
+    }
+    case 'repository_dispatch': {
+      if (evento.action !== TIPO_DO_DESPACHO) { log(`repository_dispatch ${evento.action} ignorado.`); return; }
+      const n = inteiroPositivo(evento.client_payload?.issue);
+      const r = eventoDaSessao(evento.client_payload, n ? await ctx.estados.lerEstado(n) : null);
+      if (r.aviso) { log(`::warning::${r.aviso}.`); return; }
+      return aplicar(ctx, n, r.evento);
     }
     case 'schedule':
     case 'push':
