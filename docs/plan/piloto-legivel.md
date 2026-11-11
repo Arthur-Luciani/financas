@@ -101,7 +101,8 @@ Os nomes abaixo valem para todas as etapas. A etapa que precisar mudar um deles 
 - `pr` é o PR de etapa aberto (ou o PR final, em `entrega_aberta`).
 - `painel` é o id do comentário do painel.
 - `sessao` é a URL que o gatilho devolveu no último disparo.
-- `pergunta` existe só em `parada`. `resposta` é o texto do último `/seguir`, até o `pr` ou o merge seguinte.
+- `pergunta` nasce em `parada` e, depois do `/seguir`, fica ao lado da `resposta` (a sessão seguinte lê nela as
+  opções e a recomendada), até o merge da etapa. `resposta` é o texto do último `/seguir`, até o merge da etapa.
 - `anterior` existe só em `pausada`.
 - O `historico` guarda as últimas 200 transições.
 
@@ -252,6 +253,60 @@ vez de reconstruir o estado a partir dos marcadores e do milestone.
 
 ### Handoff
 
+**Feito.**
+- `tools/piloto.mjs`: a `transicao(estado, evento, contexto)` pura, com a tabela numa lista de regras (`REGRAS`, uma
+  por linha, na ordem: a primeira que se cumpre decide); as constantes `DISPARO_HORAS`, `SEM_SINAL_HORAS`,
+  `PARADO_HORAS`, `MAX_TENTATIVAS` e `MAX_HISTORICO`; o `armazemDoEstado(gh)` com `lerEstado(n)`,
+  `gravarEstado(estado, mensagem)` e `listar()`, pela API de conteúdo e com o `sha` guardado de cada leitura (a branch
+  `piloto` nasce de um commit sem pai com o `README.md`, pela API de dados do Git); o `eventoDoVigia` (puro), que diz
+  o evento de cada issue com estado; e o `executar`, que traduz o evento do GitHub, chama a `transicao` e faz os
+  efeitos na ordem do plano (todos menos o `disparar`, a gravação, o `disparar`).
+- Saíram `vigia`, `depoisDoMerge`, `reservaValida`, `recusar`, `recuperarMerges`, `MILESTONE`, `RESERVA_HORAS`, os
+  marcadores da reserva, do contrato inválido e do desenho, e o portão do desenho.
+- `.github/workflows/piloto.yml`: sai o `issues: milestoned`, entra o `issues: closed`; o `workflow_dispatch` com
+  número é o `iniciar`.
+- `tools/piloto.test.mjs`: um teste por linha da tabela (as de vários estados de partida, um por estado), os pares
+  inválidos, o relógio e as tentativas, o histórico, o `eventoDoVigia` e o `executar` com o GitHub de mentira, que
+  agora guarda a branch `piloto` e os arquivos do estado.
+- `docs/operacao.md`, "O Piloto": o estado, a branch, a ordem dos efeitos, o vigia como relógio e como ler o log.
+
+**Decisões.**
+- `relogio` em `concluida` é inválido (aviso no log), como todo evento em `concluida`; nos outros estados, sem prazo
+  vencido, não faz nada e não avisa.
+- `iniciar` sem etapa pendente (tudo em `[x]`) é inválido: nenhuma linha da tabela o cobre, e cair na de
+  `disparada` pediria uma sessão sem etapa. O `iniciar` numa issue fechada é ignorado no `executar`, com aviso.
+- O PR do estado fechado sem merge conta, no vigia, como PR parado (`prParado` com o motivo): a sessão é pedida de
+  novo e abre outro. Sem isso a issue ficava em `em_revisao` calada para sempre.
+- A `proximaEtapa` do contexto sai da etapa do `mergeada`, não da etapa da vez: o `mergeada` refeito depois de o
+  `[x]` já estar escrito (falha depois do `marcar`) não pula a etapa seguinte.
+- O `pr_final` vem antes do `marcar` nos efeitos da última etapa (a ordem da tabela não é a de execução): se o PR
+  final falha, nada é gravado e o vigia refaz.
+- O `prDaEtapa` (a lista dos PRs abertos) só é lido no `iniciar`.
+- `mergeada` só vale com a etapa do evento igual à do estado: é o que barra o evento repetido.
+- A pausa e o `status` também entram no `historico` (são transições válidas da tabela), com um commit cada.
+- O URL da sessão chega depois da gravação (o `disparar` é o último efeito), então há uma segunda gravação só com
+  ele, com a mensagem `piloto: #<N> sessão da etapa <k>`.
+- Sem estado, só o `iniciar` faz algo: o `fechada`, o `mergeada` e o `aprovado` de uma issue fora do Piloto são
+  ignorados com uma linha no log, sem aviso (senão cada issue fechada no repositório daria um).
+- Os textos do painel, da parada, da recusa e da entrega são provisórios (`textoDoPainel`, `textoDoComentario`, com o
+  `GITHUB_TOKEN`); a etapa 3 os troca. O `reagir` só reage quando o evento traz o id do comentário, o que só acontece
+  com os comandos da etapa 4.
+
+**Pegadinhas.**
+- O `estado: null` da `transicao` (a recusa sem estado) quer dizer "não grave": a issue continua fora do Piloto.
+- O `aprovado` grava `em_revisao` com a entrada no histórico e só então aplica o `mergeada` que o `mergear` gera: são
+  dois commits na `piloto` por merge.
+- O painel é editado depois da transição, mas antes do disparo: ele mostra a sessão anterior até o próximo evento.
+
+**Pendências descobertas.**
+- Pela tabela, o `aprovado` e o `mergeada` só valem em `em_revisao`. A issue sai de lá pelo relógio (PR parado →
+  `disparada`) e só volta com um `pr` da sessão. Então a sessão que **continua** um PR (passo 7 da skill, "Continuar
+  um PR") também tem de mandar o `pr` no fim, senão o portão verde e o merge do usuário viram só aviso, e o relógio
+  redispara até a terceira tentativa. O mesmo vale para o `pr` que se perder (o `repository_dispatch` falhou). Hoje
+  o `/piloto pausar` seguido de `/piloto iniciar` recupera (o `iniciar` acha o `prDaEtapa`). → #514, etapa 2: a skill
+  manda o `pr` também ao continuar um PR.
+- A trava da skill `etapa` ainda conta a reserva por comentário. → #514, etapa 2 (já no contrato dela).
+
 ## 2. Os eventos da sessão
 
 **Revisar:** não — a revisão é o PR final (veja "Como usar").
@@ -302,11 +357,68 @@ issue. A trava passa a ler o arquivo do estado.
 
 ### Pronto quando
 - `node --test tools/*.test.mjs` e `node tools/verificar.mjs` verdes.
-- Desta sessão, um `repository_dispatch` de teste (issue de mentira, evento `comecei`) é aceito pela API (`204`). O
-  resultado vai no Handoff.
+- ~~Desta sessão, um `repository_dispatch` de teste (issue de mentira, evento `comecei`) é aceito pela API (`204`).~~
+  Saiu na parada da etapa 2 (opção C, [resposta na issue](https://github.com/Arthur-Luciani/financas/issues/514#issuecomment-6801946935)):
+  o `repository_dispatch` chegando ao workflow é item do ensaio no primeiro uso real (etapa 4, "Pronto quando").
 - `grep -n "milestone\|piloto:reserva\|conferir-desenho" .claude/skills/etapa/SKILL.md` não acha nada.
 
 ### Handoff
+
+**Feito.**
+- `tools/piloto.mjs`: `eventoDaSessao(payload, estado)`, pura, traduz o `client_payload` no evento da máquina e o
+  confere (issue, etapa e evento obrigatórios; `parei` com `dados.pergunta.texto` e ao menos uma opção; `pr` com
+  `dados.numero`; a etapa tem de ser a do estado). O `tratar` ganha o `repository_dispatch`: outro `event_type` é
+  ignorado com uma linha no log; o payload recusado é um `::warning::` e nada é gravado; o válido vai ao `aplicar`
+  como qualquer evento (e o par fora da tabela, como `comecei` em `parada`, é o aviso de sempre).
+- `tools/piloto.test.mjs`: os payloads válidos e os recusados (`eventoDaSessao`) e o `executar` com o
+  `repository_dispatch` (`comecei`, `parei`, `pr`, os recusados, o fora da tabela e o outro `event_type`).
+- `.github/workflows/piloto.yml`: `repository_dispatch` com `types: [piloto]`.
+- `.claude/skills/etapa/SKILL.md`: os eventos (payload, a chamada, as 3 tentativas); a issue e a trava pelo
+  `estado/<N>.json` da branch `piloto`; a reserva virou `comecei`; o passo 7 manda o `pr` ao abrir o PR e ao
+  continuar um (a pendência da etapa 1); a parada virou `parei`, sem milestone; saiu o 6.2 (etapa com `### Desenho`
+  continua sendo parada); a resposta de uma parada vem de `resposta`. A sessão não comenta mais na issue.
+- `.claude/agents/conferir-contrato.md`: a primeira linha do parecer diz que é automático, postado pela sessão.
+- `docs/operacao.md`, "O Piloto": a linha do `repository_dispatch` na tabela e "Os eventos da sessão".
+
+**Decisões.**
+- A issue e a etapa aceitam número ou texto só de dígitos (`"514"`), porque o JSON escrito à mão costuma vir assim;
+  o resto é recusado.
+- A sessão de uma issue sem estado é um `::warning::` (só a sessão manda `repository_dispatch`, então é algo
+  estranho, ao contrário do `issues: closed` de uma issue qualquer).
+- Na trava, `executando` segue (como o contrato diz): é a sessão anterior que o vigia ainda não deu por caída, e a
+  nova parte da branch dela. O `comecei` só vai em `disparada`; o `pr`, só quando o estado não é `em_revisao`, para não
+  encher o log de avisos.
+- A issue sem `## Etapas` e o `[x]` que diverge do estado encerram a sessão com o motivo no resumo, sem comentário:
+  a sessão não fala mais na issue.
+- Sem número no disparo, a sessão pega a issue em `disparada` de `desde` mais antigo (o que o milestone fazia).
+- `parei` recusa a opção sem `letra` ou sem `texto` (texto não vazio): a opção quebrada derrubava o texto da parada
+  no meio dos efeitos, e nada era gravado (achado do `/code-review`).
+- Ao continuar um PR em `disparada`, a sessão manda o `comecei` antes de tudo, e o `pr` logo depois do push, antes do
+  parecer; ao abrir um PR, o `pr` também vem antes do parecer. Sem isso o vigia redisparava a sessão que ainda
+  corrigia, e o CI ou o parecer que chegassem antes do `pr` só esperavam a passada seguinte do vigia (achados do
+  `/code-review`).
+
+**Pegadinhas.**
+- O `event_type` chega ao workflow como `github.event.action`; o `client_payload`, como `github.event.client_payload`.
+- O `parei` só vale em `disparada` e `executando` (a tabela): a sessão que continua um PR com o estado já em
+  `em_revisao` (só num disparo à mão) não consegue parar pelo evento.
+
+**A parada.** A primeira sessão parou no teste do `204`: o controle de permissões dela bloqueou o
+`POST /repos/{owner}/{repo}/dispatches` antes de a chamada sair, então não se sabe se o GitHub ou o proxy aceitariam.
+O usuário respondeu "Opção C": o teste sai do "Pronto quando" desta etapa e fica para o primeiro uso real, que o PR
+final já lista. A segunda sessão só retomou a branch, rodou de novo os testes e abriu o PR.
+
+**Pendências descobertas.**
+- O `repository_dispatch` saindo da sessão da nuvem não foi provado (a parada, acima). Se o primeiro uso real mostrar
+  o mesmo bloqueio, o fluxo novo inteiro não anda: a skill pede o `dispatches` liberado no prompt da tarefa agendada
+  "etapa". → resolvida (etapa 4: o PR final lista o `repository_dispatch` chegando entre o que só o primeiro uso prova;
+  o que falhar nele vira `bug`).
+- O texto da parada mostra só a pergunta e as opções; o `porque`, o `feito` e a `branch` do `parei` ficam guardados,
+  mas não aparecem. → #514, etapa 3 (a parada no formato novo, com o "já feito" num `<details>`).
+- O `pr` aceita qualquer número, sem conferir que é o PR aberto da etapa. → descartada (quem manda é a sessão, que
+  acabou de abrir ou continuar o PR; um número errado cai no relógio do vigia, que redispara).
+- O `parei` em `em_revisao` (acima). → descartada (só acontece num disparo à mão; o vigia leva a issue a
+  `disparada` antes de pedir a sessão, e a tabela não muda sem o usuário).
 
 ## 3. O App na issue
 
@@ -367,6 +479,59 @@ formato fixo. O App também abre o PR final.
 
 ### Handoff
 
+**Feito.**
+- `.github/workflows/piloto.yml`: o passo `app` (`actions/create-github-app-token@v3`, `client-id` e `private-key` dos
+  segredos `PILOTO_APP_ID` e `PILOTO_APP_CHAVE`), só quando o `PILOTO_APP_ID` está no `env` do job e com
+  `continue-on-error`; o token chega ao `tools/piloto.mjs` como `PILOTO_APP_TOKEN`. Saiu o `PILOTO_GH_TOKEN`.
+- `tools/piloto.mjs`:
+  - os textos puros `textoDoPainel(estado, issue, etapas, agora)`, `textoDaParada(estado)`, `textoDaRecusa(faltas)`
+    e `textoDaEntrega(estado)`, e o `haQuanto`; saíram o `textoDoComentario` e os textos provisórios da etapa 1;
+  - o cliente do App (`ctx.app`): os comentários, o painel e as reações saem por ele (`falar`), e o PR final só abre
+    com ele; sem o token, o `GITHUB_TOKEN` com um `::warning::` por execução, e o PR final é pulado com o aviso dele;
+  - o painel lê o checklist da issue e os PRs de etapa mergeados na entrega (lidos uma vez por execução, `ctx.fechados`,
+    também usados pelo PR final).
+- `tools/piloto.test.mjs`: os instantâneos do Markdown (painel em revisão e parado, a primeira linha e os comandos de
+  cada estado, a issue de uma etapa, a parada da sessão e a do Piloto, a recusa, a entrega com e sem PR) e o
+  `executar` com e sem o token do App (quem escreve cada coisa, o painel criado uma vez e depois editado, o painel que
+  não se edita).
+- `docs/operacao.md`, "O Piloto": os segredos do App na tabela, o token pessoal saindo, como criar e instalar o App, e
+  o que ele escreve na issue.
+
+**Decisões.**
+- A assinatura do painel ganhou o `agora` (`textoDoPainel(estado, issue, etapas, agora)`): o "há quanto tempo" é
+  relativo, e a função continua pura. `issue` é a issue do GitHub (o corpo dá os títulos e os `[x]`); `etapas`, os PRs
+  de etapa mergeados (`[{ etapa, numero }]`); o PR da etapa da vez sai do estado.
+- Emojis do painel: ⏳ esperando o plano, 🚀 sessão pedida, 🛠️ em andamento, ⏸️ parada, 🔍 em revisão, 📦 entrega
+  pronta, 💤 pausada, ✅ concluída. Na tabela: ✅ feita, ▶️ a da vez andando, ⏸️ a da vez parada ou pausada, — o resto.
+  A entrega e a recusa ficam sem emoji ("Decidido").
+- "Etapa k de n" sai em `entrega_aberta` e `concluida` (todas feitas), e o "de n" sai quando o checklist não tem itens.
+- Os comandos do fim do painel são os que a tabela de transições aceita no estado: `parada`, `/seguir <letra>` mais
+  pausar e status; `pausada`, iniciar e status; `concluida`, nenhum; os outros, pausar e status. Eles só existem na
+  etapa 4, mas nada disto chega à `main` antes.
+- O link do PR final no aviso de entrega é o `#N`, que o GitHub transforma em link na issue (o texto não sabe o repo).
+- A parada do próprio Piloto (sem `feito` nem `branch`) fica sem o `<details>`; a parada sem recomendada pede a letra.
+- O texto que vem da sessão (pergunta e opções) fica numa linha só nas células e no negrito: a quebra desmontava a
+  tabela (achado do `/code-review`).
+- O painel que não se edita com 403 ou 422 (escrito pelo `GITHUB_TOKEN`, antes do App ou numa execução sem ele), além
+  do 404, dá lugar a um novo, com aviso; outro erro derruba a transição como antes. Sem isso, a primeira execução com o
+  App numa issue que já tinha painel travava a issue (achado do `/code-review`).
+- O passo do token com `continue-on-error`: uma chave errada cai no caminho sem App, em vez de derrubar todo evento
+  (achado do `/code-review`).
+- `client-id` em vez de `app-id` no `create-github-app-token@v3` (o `app-id` está obsoleto nele); os dois aceitam o
+  App ID, então o segredo continua `PILOTO_APP_ID` (vocabulário fixo).
+- O `reagir` já sai pelo App, como a etapa 4 pede.
+
+**Pegadinhas.**
+- O `secrets` não entra no `if` de um passo; o `env` do job entra. Por isso o `PILOTO_APP_ID` está no `env` do job.
+- O painel lê a issue depois do `marcar`: a etapa recém-mergeada já aparece com ✅.
+- O `::warning::PILOTO_APP_TOKEN ausente` sai uma vez por execução, no primeiro texto; o do PR final é outro aviso.
+
+**Pendências descobertas.**
+- O `docs/plan/fluxo-autonomo.md` ainda cita o `PILOTO_GH_TOKEN`. → descartada (é o plano encerrado da #299, registro;
+  o vivo é o `docs/operacao.md`).
+- O App comentando de verdade e o PR final aberto por ele rodando o CI. → resolvida (etapa 4: o PR final lista o que só
+  o primeiro uso real prova, e o usuário cria o App e grava os segredos antes do merge).
+
 ## 4. Os comandos e a saída do milestone
 
 **Revisar:** não — a revisão é o PR final (veja "Como usar").
@@ -426,3 +591,54 @@ leva o fluxo novo do começo ao fim, com o GitHub de mentira.
   explica que o milestone saiu).
 
 ### Handoff
+
+**Feito.**
+- `tools/piloto.mjs`: `lerComando(texto)` (pura): a primeira linha, sem diferenciar maiúsculas; `/piloto iniciar`,
+  `pausar` e `status` exatos; `/seguir` com o texto depois da palavra e, depois de uma linha em branco, o resto do
+  comentário. `comentarioDeComando(issue, comentario)`: só `OWNER`, só issue. O `tratar` leva o `issue_comment` com
+  comando ao `aplicar`, com o id do comentário, e o `reagir` (já pelo App desde a etapa 3) reage nele.
+- O comando numa issue sem estado vai à `transicao`, que o recusa com o 😕, sem ler a issue nem os planos; o
+  `/piloto iniciar` numa issue fechada também ganha o 😕.
+- `.github/workflows/piloto.yml`: o `if` aceita o `issue_comment` de `OWNER` numa issue (não PR) que cita `/piloto`
+  ou `/seguir`; o `concurrency` foi do workflow para o job.
+- `tools/piloto.test.mjs`: o `lerComando`; o `executar` com cada comando (aceito com 👀, recusado com 😕, de outro
+  autor, num PR, que não é comando); e o **ensaio de mesa**: a issue pequena (PR para a `main`, o CI verde sem merge,
+  o fechamento) e a de duas etapas (parada, `/seguir`, os dois merges pelo portão, o PR final e o fechamento), cada uma
+  de `/piloto iniciar` até `concluida`. O GitHub de mentira aceita outro número de PR e, no ensaio, registra o merge
+  como o GitHub faria (`registrarMerges`).
+- As skills `preparar` (no fim, o usuário comenta `/piloto iniciar`; sem milestone) e `etapa` (a `pergunta` ao lado da
+  `resposta`; o disparo à mão da issue de uma etapa), `docs/plan/processo.md` (item 7, reescrito no fluxo novo),
+  `docs/operacao.md` ("Os comandos", "Entrar no Piloto", "Parar e destravar", a linha do `issue_comment`) e a linha do
+  Piloto no `CLAUDE.md`, com o ADR-0049. Os formulários de issue não citam o milestone.
+
+**Decisões.**
+- O `/piloto iniciar agora` (texto a mais na linha) não é comando: o subcomando é a linha inteira. Já o `/seguir`
+  leva qualquer texto.
+- O `if` do workflow filtra com `contains` (barato e sem falso negativo por espaço); quem decide é o `lerComando`.
+- **A `pergunta` fica no estado depois do `/seguir`**, ao lado da `resposta`, e as duas saem no merge da etapa. O
+  "Decidido" desta etapa diz que o `/seguir` sem texto segue a recomendada porque a sessão lê a pergunta no estado, e
+  a etapa 1 a apagava no `seguir`. A linha do plano sobre o arquivo do estado mudou junto (achado do `/code-review`).
+- **O `concurrency` no job** (achado do `/code-review`): no workflow, todo comentário em qualquer issue, inclusive os
+  do App, entrava na fila antes do `if`, e o GitHub guarda um só run pendente por grupo, cancelando o anterior. Um
+  `/seguir` podia se perder assim, e o vigia não refaz comando. No job, o run pulado não entra; o que ainda se perder
+  fica sem reação, e o `docs/operacao.md` diz para comentar de novo.
+- A `resposta` vale até o merge da etapa, não até o `pr`: a sessão que volta por CI vermelho ainda precisa dela.
+
+**Pegadinhas.**
+- O painel e a parada do App citam os comandos, e o comentário do App dispara o `issue_comment`; quem barra é o
+  `OWNER` do `if` e do `comentarioDeComando` (o App não é `OWNER`). Não afrouxe os dois sem pensar nisso.
+- O `/seguir` responde com a letra da opção: sem a `pergunta` no estado, a sessão não saberia o que é "A".
+
+**Pendências descobertas.**
+- A issue reaberta em `concluida` não volta: o `iniciar` não tem linha lá. → #521.
+- O `/piloto iniciar` recusado pelo contrato não ganha o 😕 (a tabela dá só a recusa, que já é a resposta), e em
+  `pausada` grava um `pausada → pausada (iniciar)` no histórico. → descartada (é a tabela; o comentário da recusa já
+  responde ao usuário).
+- O `/piloto pausar` em `parada` seguido de `/piloto iniciar` recomeça sem a pergunta. → descartada (é a tabela: o
+  `iniciar` em `pausada` recomeça como uma issue sem estado, e a sessão nova encontra a branch e para de novo se for o
+  caso).
+- O que só o primeiro uso real prova (a branch `piloto` sem pai criada pelo `GITHUB_TOKEN`, o `repository_dispatch`
+  chegando, o App comentando e abrindo o PR final, o `issue_comment` do dono passando pelo `if`). → resolvida (no
+  corpo do PR desta etapa, que o PR final copia; o que falhar no primeiro uso vira `bug`).
+- O milestone **Piloto** continua aberto no GitHub. → resolvida (o "Decidido": o usuário o fecha à mão depois do merge
+  do PR final).

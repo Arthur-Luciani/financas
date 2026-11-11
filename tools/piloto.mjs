@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-// A orquestração do Piloto (ADR-0037, issue #299, docs/operacao.md "O Piloto"): decide quando uma etapa entra na
-// entrega, marca o [x], dispara a próxima sessão, abre o PR final e acha o que caiu. Sem LLM e sem dependências:
-// as decisões são funções puras (testadas em piloto.test.mjs); `executar` só lê o GitHub, chama estas funções e escreve.
+// A orquestração do Piloto (ADR-0037 e ADR-0049, docs/operacao.md "O Piloto"): o estado de cada issue fica em
+// `estado/<N>.json` na branch `piloto`, e a `transicao` (pura, testada em piloto.test.mjs) decide o estado novo e os
+// efeitos de cada evento. Sem LLM e sem dependências: `executar` traduz o evento do GitHub num evento da máquina, lê o
+// estado, chama a `transicao`, faz os efeitos e grava. Só o workflow piloto.yml escreve no estado.
 //
 //   node tools/piloto.mjs        # no workflow piloto.yml: lê o evento de GITHUB_EVENT_PATH / GITHUB_EVENT_NAME
 
@@ -10,16 +11,22 @@ import { basename, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { TIPOS_COMMIT, citacoesDoCorpo, lerContratos } from './verificar.mjs';
 
-export const MILESTONE = 'Piloto';
-export const RESERVA_HORAS = 6;
+/** Sem `comecei` depois do disparo, a sessão é pedida de novo. */
+export const DISPARO_HORAS = 1;
+/** Em `executando`, sem sinal da sessão, ela é pedida de novo. */
+export const SEM_SINAL_HORAS = 6;
+/** PR de etapa parado por motivo da sessão (CI vermelho, parecer, conflito): a sessão é pedida de novo. */
 export const PARADO_HORAS = 2;
+/** Na tentativa de número `MAX_TENTATIVAS` a issue para com a pergunta do próprio Piloto. */
+export const MAX_TENTATIVAS = 3;
+/** O `historico` do arquivo do estado guarda só as últimas transições. */
+export const MAX_HISTORICO = 200;
+export const BRANCH_DO_ESTADO = 'piloto';
 const HORA = 3600_000;
 
 const MARCADOR_ETAPA = /<!--\s*piloto:etapa (\d+)\s*-->/;
-const MARCADOR_RESERVA = /<!--\s*piloto:reserva etapa=(\d+)\s*-->/;
-const MARCADOR_PARADA = /<!--\s*piloto:parada etapa=(\d+)\s*-->/;
 const MARCADOR_PARECER = /<!--\s*conferir-contrato:\s*(aprovado|reprovado)\s+sha=([0-9a-f]{7,40})\s*-->/;
-const MARCADOR_DESENHO = /<!--\s*conferir-desenho:\s*(ok|diferencas)\s+sha=([0-9a-f]{7,40})\s*-->/;
+const MARCADOR_PAINEL = '<!-- piloto:painel -->';
 const ITEM = /^(\s*[-*]\s+\[)([ xX])(\]\s)/;
 
 // ---------- o checklist da issue ----------
@@ -39,7 +46,7 @@ function itensDasEtapas(corpo) {
       return;
     }
     const m = nivel > 0 && ITEM.exec(linha);
-    if (m) itens.push({ linha: i, feito: m[2] !== ' ' });
+    if (m) itens.push({ linha: i, feito: m[2] !== ' ', titulo: linha.slice(m[0].length).trim() });
   });
   return { linhas, itens };
 }
@@ -80,7 +87,7 @@ function secaoDoCorpo(corpo, nome) {
 }
 
 /**
- * O que o vigia exige de uma issue do milestone antes de disparar (processo.md, item 3): só o que se confere por
+ * O que o `iniciar` exige de uma issue antes de entrar no Piloto (processo.md, item 3): só o que se confere por
  * máquina. `rotulos` são os nomes dos rótulos. Devolve as faltas, uma por problema, para o comentário na issue.
  * Qualquer estado de item conta no checklist: com tudo em [x] a issue é uma entrega esperando o PR final.
  */
@@ -113,6 +120,260 @@ export const nomeDaEntrega = (n, nomeDoPlano) => `entrega/${n}-${nomeDoPlano}`;
 
 /** O texto do gatilho de API: a skill `etapa` lê o número dele. */
 export const textoDoDisparo = (n) => `Issue #${n}`;
+
+// ---------- a máquina de estados ----------
+
+export const ESTADOS = ['aguardando_plano', 'disparada', 'executando', 'parada', 'em_revisao', 'entrega_aberta', 'pausada', 'concluida'];
+/** Os eventos que vêm de um comando do usuário: o inválido ganha a reação 😕; os outros, só o aviso no log. */
+const COMANDOS = ['iniciar', 'seguir', 'pausar', 'status'];
+
+/** A pergunta que o próprio Piloto faz quando a sessão da etapa k cai `MAX_TENTATIVAS` vezes. */
+export function perguntaDoPiloto(k) {
+  return {
+    texto: `A sessão da etapa ${k} caiu ou parou de responder ${MAX_TENTATIVAS} vezes. O que faço?`,
+    porque: 'O vigia pediu a sessão de novo a cada prazo vencido (sem sinal dela, ou com o PR da etapa parado), e nada andou.',
+    opcoes: [
+      { letra: 'A', texto: 'tentar de novo (`/seguir A`)', recomendada: true },
+      { letra: 'B', texto: 'pausar e olhar à mão (`/piloto pausar`)', recomendada: false },
+    ],
+    feito: null,
+    branch: null,
+  };
+}
+
+/** O estado de uma issue que acaba de entrar no Piloto (ou que volta de `pausada`, guardando o painel e o histórico). */
+function estadoNovo(anterior, contexto) {
+  return {
+    versao: 1,
+    issue: contexto.issue,
+    estado: null,
+    etapa: contexto.etapaDaVez,
+    desde: null,
+    tentativas: 0,
+    entrega: contexto.entrega ?? null,
+    pr: null,
+    painel: anterior?.painel ?? null,
+    sessao: anterior?.sessao ?? null,
+    pergunta: null,
+    resposta: null,
+    anterior: null,
+    historico: anterior?.historico ?? [],
+  };
+}
+
+const horasDesde = (desde, agora) => (agora.getTime() - Date.parse(desde)) / HORA;
+
+/**
+ * A tabela de transições do plano `docs/plan/piloto-legivel.md` ("A máquina de estados"), uma regra por linha. Cada
+ * regra devolve null quando a condição não se cumpre; a primeira que devolve algo decide. `de` são os estados de
+ * partida (`null` é a issue sem estado); `para` monta o estado novo a partir de uma cópia; `efeitos` os devolve.
+ */
+const REGRAS = [
+  // iniciar, na ordem da tabela: a primeira condição que se cumpre decide. Sem etapa pendente não há linha (a issue
+  // com tudo em [x] é uma entrega esperando o PR final): o iniciar é inválido.
+  {
+    de: [null, 'pausada'], evento: 'iniciar',
+    quando: (_e, _ev, c) => !!c.etapaDaVez && !c.contrato.valido,
+    para: (e) => e, mesmoEstado: true,
+    efeitos: (_e, _ev, c) => [{ tipo: 'comentar', texto: 'recusa', faltas: c.contrato.faltas }],
+  },
+  {
+    de: [null, 'pausada'], evento: 'iniciar',
+    quando: (_e, _ev, c) => !!c.etapaDaVez && c.grande && !c.planoNaMain,
+    para: (e, _ev, c) => ({ ...estadoNovo(e, c), estado: 'aguardando_plano' }),
+    efeitos: () => [{ tipo: 'reagir', reacao: 'entendi' }, { tipo: 'painel' }],
+  },
+  {
+    de: [null, 'pausada'], evento: 'iniciar',
+    quando: (_e, _ev, c) => !!c.etapaDaVez && !!c.prDaEtapa,
+    para: (e, _ev, c) => ({ ...estadoNovo(e, c), estado: 'em_revisao', pr: c.prDaEtapa }),
+    efeitos: () => [{ tipo: 'reagir', reacao: 'entendi' }, { tipo: 'painel' }],
+  },
+  {
+    de: [null, 'pausada'], evento: 'iniciar',
+    quando: (_e, _ev, c) => !!c.etapaDaVez,
+    para: (e, _ev, c) => ({ ...estadoNovo(e, c), estado: 'disparada' }),
+    efeitos: () => [{ tipo: 'reagir', reacao: 'entendi' }, { tipo: 'disparar' }, { tipo: 'painel' }],
+  },
+  {
+    de: ['aguardando_plano'], evento: 'plano',
+    para: (e, _ev, c) => ({ ...e, estado: 'disparada', etapa: c.etapaDaVez, entrega: c.entrega ?? e.entrega }),
+    efeitos: () => [{ tipo: 'disparar' }, { tipo: 'painel' }],
+  },
+  {
+    de: ['disparada'], evento: 'comecei',
+    para: (e) => ({ ...e, estado: 'executando' }),
+    efeitos: () => [{ tipo: 'painel' }],
+  },
+  {
+    de: ['disparada', 'executando'], evento: 'parei',
+    para: (e, ev) => ({ ...e, estado: 'parada', pergunta: ev.pergunta ?? null }),
+    efeitos: () => [{ tipo: 'comentar', texto: 'parada' }, { tipo: 'painel' }],
+  },
+  {
+    de: ['disparada', 'executando'], evento: 'pr',
+    para: (e, ev) => ({ ...e, estado: 'em_revisao', pr: ev.numero, tentativas: 0 }),
+    efeitos: () => [{ tipo: 'painel' }],
+  },
+  // A pergunta fica junto da resposta até o merge da etapa: o `/seguir A` (ou o `/seguir` sozinho, que segue a
+  // recomendada) só faz sentido com as opções, e a sessão seguinte as lê no estado.
+  {
+    de: ['parada'], evento: 'seguir',
+    para: (e, ev) => ({ ...e, estado: 'disparada', resposta: ev.texto ?? '', tentativas: 0 }),
+    efeitos: () => [{ tipo: 'reagir', reacao: 'entendi' }, { tipo: 'disparar' }, { tipo: 'painel' }],
+  },
+  {
+    de: ['em_revisao'], evento: 'aprovado',
+    para: (e) => e, mesmoEstado: true,
+    efeitos: (_e, ev) => [{ tipo: 'mergear', numero: ev.numero, sha: ev.sha ?? null }],
+  },
+  {
+    de: ['em_revisao'], evento: 'mergeada',
+    quando: (e, ev, c) => ev.etapa === e.etapa && !!c.proximaEtapa,
+    para: (e, _ev, c) => ({ ...e, estado: 'disparada', etapa: c.proximaEtapa, pr: null, pergunta: null, resposta: null, tentativas: 0 }),
+    efeitos: (_e, ev) => [{ tipo: 'marcar', etapa: ev.etapa }, { tipo: 'disparar' }, { tipo: 'painel' }],
+  },
+  {
+    de: ['em_revisao'], evento: 'mergeada',
+    quando: (e, ev, c) => ev.etapa === e.etapa && !c.proximaEtapa,
+    para: (e) => ({ ...e, estado: 'entrega_aberta', pr: null, pergunta: null, resposta: null, tentativas: 0 }),
+    // O PR final antes do [x]: se ele falha, nada é gravado, e o vigia refaz o mergeada com a etapa ainda sem [x].
+    efeitos: (_e, ev) => [{ tipo: 'pr_final' }, { tipo: 'marcar', etapa: ev.etapa }, { tipo: 'comentar', texto: 'entrega' }, { tipo: 'painel' }],
+  },
+  // relogio: a tentativa que seria a MAX_TENTATIVAS-ésima para a issue; as outras redisparam.
+  {
+    de: ['disparada', 'executando', 'em_revisao'], evento: 'relogio',
+    quando: (e, ev, c) => prazoVencido(e, ev, c) && e.tentativas + 1 >= MAX_TENTATIVAS,
+    para: (e) => ({ ...e, estado: 'parada', pergunta: perguntaDoPiloto(e.etapa) }),
+    efeitos: () => [{ tipo: 'comentar', texto: 'parada' }, { tipo: 'painel' }],
+  },
+  {
+    de: ['disparada', 'executando', 'em_revisao'], evento: 'relogio',
+    quando: prazoVencido,
+    para: (e) => ({ ...e, estado: 'disparada', tentativas: e.tentativas + 1 }),
+    efeitos: () => [{ tipo: 'disparar' }, { tipo: 'painel' }],
+  },
+  {
+    de: ESTADOS.filter((s) => s !== 'concluida' && s !== 'pausada'), evento: 'pausar',
+    para: (e) => ({ ...e, estado: 'pausada', anterior: e.estado }),
+    efeitos: () => [{ tipo: 'reagir', reacao: 'entendi' }, { tipo: 'painel' }],
+  },
+  {
+    de: ESTADOS.filter((s) => s !== 'concluida'), evento: 'status',
+    para: (e) => e, mesmoEstado: true,
+    efeitos: () => [{ tipo: 'reagir', reacao: 'entendi' }, { tipo: 'painel' }],
+  },
+  {
+    de: ESTADOS.filter((s) => s !== 'concluida'), evento: 'fechada',
+    para: (e) => ({ ...e, estado: 'concluida' }),
+    efeitos: () => [{ tipo: 'painel' }],
+  },
+];
+
+/** Se o prazo do `relogio` venceu no estado atual (a condição das linhas do relógio). */
+function prazoVencido(e, ev, c) {
+  if (e.estado === 'disparada') return horasDesde(e.desde, c.agora) > DISPARO_HORAS;
+  if (e.estado === 'executando') return horasDesde(e.desde, c.agora) > SEM_SINAL_HORAS;
+  if (e.estado === 'em_revisao') return !!ev.prParado;
+  return false;
+}
+
+/**
+ * Aplica um evento ao estado de uma issue (null: a issue não está no Piloto). Pura: tudo o que ela não guarda vem do
+ * `contexto` (`agora`, `issue`, `contrato`, `grande`, `planoNaMain`, `etapaDaVez`, `proximaEtapa`, `entrega`,
+ * `prDaEtapa`). Devolve `{ valida, estado, efeitos, aviso }`: o estado novo (o mesmo objeto, se nada muda) e os
+ * efeitos como dados, que o `executar` faz. Par que a tabela não prevê é inválido: o estado não muda, o comando
+ * ganha `reagir: confuso` e os outros eventos, só o aviso. O `relogio` sem prazo vencido não muda nada e não avisa.
+ */
+export function transicao(estado, evento, contexto) {
+  const de = estado?.estado ?? null;
+  for (const regra of REGRAS) {
+    if (regra.evento !== evento.tipo || !regra.de.includes(de)) continue;
+    if (regra.quando && !regra.quando(estado, evento, contexto)) continue;
+    const efeitos = regra.efeitos(estado, evento, contexto);
+    const novo = regra.para(estado, evento, contexto);
+    if (!novo) return { valida: true, estado: null, efeitos, aviso: null };
+    const mudou = !regra.mesmoEstado;
+    const em = contexto.agora.toISOString();
+    const nota = [novo.etapa ? `etapa ${novo.etapa}` : null, evento.tipo === 'relogio' && mudou ? `tentativa ${novo.tentativas}` : null].filter(Boolean).join(', ');
+    const historico = [...(novo.historico ?? []), { em, de, para: novo.estado, evento: evento.tipo, nota }].slice(-MAX_HISTORICO);
+    return { valida: true, estado: { ...novo, desde: mudou ? em : novo.desde, historico }, efeitos, aviso: null };
+  }
+  if (evento.tipo === 'relogio' && de !== null && de !== 'concluida') return { valida: true, estado, efeitos: [], aviso: null, nada: true };
+  const aviso = `o evento ${evento.tipo} não vale no estado ${de ?? 'sem estado'}${evento.tipo === 'mergeada' ? ` (etapa ${evento.etapa}, a do estado é ${estado?.etapa})` : ''}`;
+  return { valida: false, estado, efeitos: COMANDOS.includes(evento.tipo) ? [{ tipo: 'reagir', reacao: 'confuso' }] : [], aviso };
+}
+
+/** A mensagem do commit de uma transição na branch `piloto`. */
+export const mensagemDoCommit = (n, de, para, evento) => `piloto: #${n} ${de ?? 'sem estado'} → ${para} (${evento})`;
+
+// ---------- os eventos da sessão ----------
+
+/** O `event_type` do `repository_dispatch` que a sessão da etapa manda (os outros são ignorados). */
+export const TIPO_DO_DESPACHO = 'piloto';
+const EVENTOS_DA_SESSAO = ['comecei', 'parei', 'pr'];
+const inteiroPositivo = (v) => {
+  const n = typeof v === 'string' && /^\d+$/.test(v.trim()) ? Number(v) : v;
+  return Number.isInteger(n) && n > 0 ? n : null;
+};
+
+/**
+ * Traduz o `client_payload` de um `repository_dispatch` da sessão (`{ issue, etapa, evento, dados }`) no evento da
+ * máquina, conferindo-o contra o estado da issue. Pura. Devolve `{ evento }` ou `{ aviso }`: a issue, a etapa e o
+ * evento (`comecei`, `parei` ou `pr`) são obrigatórios; `parei` exige `dados.pergunta.texto` e ao menos uma opção,
+ * cada uma com `letra` e `texto`; `pr`, `dados.numero`; e a etapa tem de ser a do estado (a sessão de uma etapa já passada não mexe na da vez).
+ */
+export function eventoDaSessao(payload, estado) {
+  const issue = inteiroPositivo(payload?.issue);
+  if (!issue) return { aviso: 'o payload da sessão não traz a issue' };
+  const etapa = inteiroPositivo(payload.etapa);
+  if (!etapa) return { aviso: `o payload da sessão na #${issue} não traz a etapa` };
+  const tipo = payload.evento;
+  if (!EVENTOS_DA_SESSAO.includes(tipo)) return { aviso: `o evento ${tipo ?? '(nenhum)'} da sessão na #${issue} não existe (${EVENTOS_DA_SESSAO.join(', ')})` };
+  const dados = payload.dados ?? {};
+  let evento = { tipo, etapa };
+  if (tipo === 'parei') {
+    const pergunta = dados.pergunta;
+    if (typeof pergunta?.texto !== 'string' || !pergunta.texto.trim()) return { aviso: `o parei da #${issue} não traz a pergunta` };
+    if (!Array.isArray(pergunta.opcoes) || !pergunta.opcoes.length) return { aviso: `o parei da #${issue} não traz nenhuma opção` };
+    const textoCheio = (t) => typeof t === 'string' && !!t.trim();
+    if (!pergunta.opcoes.every((o) => textoCheio(o?.letra) && textoCheio(o?.texto))) return { aviso: `o parei da #${issue} traz uma opção sem letra ou sem texto` };
+    evento = { ...evento, pergunta };
+  }
+  if (tipo === 'pr') {
+    const numero = inteiroPositivo(dados.numero);
+    if (!numero) return { aviso: `o pr da #${issue} não traz o número do PR` };
+    evento = { ...evento, numero };
+  }
+  if (!estado) return { aviso: `a #${issue} não está no Piloto: ${tipo} da sessão ignorado` };
+  if (estado.etapa !== etapa) return { aviso: `o ${tipo} da sessão na #${issue} é da etapa ${etapa}, e a do estado é a etapa ${estado.etapa}` };
+  return { evento };
+}
+
+// ---------- os comandos do usuário ----------
+
+const COMANDO_PILOTO = /^\/piloto\s+(iniciar|pausar|status)$/i;
+const COMANDO_SEGUIR = /^\/seguir(?:\s+(.*))?$/is;
+
+/**
+ * Lê o comando de um comentário na issue: só a primeira linha, sem diferenciar maiúsculas. `/piloto iniciar`,
+ * `/piloto pausar` e `/piloto status` viram `{ tipo }`; `/seguir <decisão>` vira `{ tipo: 'seguir', texto }`, com o
+ * texto inteiro depois da palavra (vazio: a sessão segue a recomendada) e, depois de uma linha em branco, o resto do
+ * comentário, que é contexto para a sessão. Outra coisa (`/piloto qualquer`, texto sem `/`) dá null. Pura.
+ */
+export function lerComando(texto) {
+  const [primeira = '', ...resto] = String(texto ?? '').replace(/\r\n?/g, '\n').trim().split('\n');
+  const linha = primeira.trim();
+  const piloto = COMANDO_PILOTO.exec(linha);
+  if (piloto) return { tipo: piloto[1].toLowerCase() };
+  const seguir = COMANDO_SEGUIR.exec(linha);
+  if (!seguir) return null;
+  const contexto = resto.join('\n').trim();
+  return { tipo: 'seguir', texto: [(seguir[1] ?? '').trim(), contexto].filter(Boolean).join('\n\n') };
+}
+
+/** Só o dono do repositório comanda o Piloto, e só numa issue (o comentário num PR é outra coisa). */
+export const comentarioDeComando = (issue, comentario) => !issue?.pull_request && comentario?.author_association === 'OWNER';
 
 // ---------- o portão ----------
 
@@ -160,62 +421,36 @@ export function portao({ pr, etapaDaVez: vez, ci, comentarios = [], contrato }) 
   if (parecer[1] !== 'aprovado') return nao('parecer do conferir-contrato reprovado', true);
   if (!mesmoSha(parecer[2], pr.head?.sha)) return nao('o parecer do conferir-contrato é de outro SHA (houve push depois)', true);
 
-  if (contrato.desenho) {
-    const desenho = ultimoMarcador(comentarios, MARCADOR_DESENHO);
-    if (!desenho) return nao('sem parecer do conferir-desenho', true);
-    if (desenho[1] !== 'ok') return nao('o conferir-desenho achou diferenças sem destino', true);
-    if (!mesmoSha(desenho[2], pr.head?.sha)) return nao('o parecer do conferir-desenho é de outro SHA (houve push depois)', true);
-  }
-
   if (contrato.revisar === 'sim') return nao('Revisar: sim — espera o merge do usuário');
   if (contrato.revisar !== 'não') return nao('o contrato da etapa não tem Revisar: sim|não');
   return { merge: true, motivo: 'todos os portões passaram', daSessao: false };
 }
 
-/** Depois do merge de uma etapa: qual marcar e o que vem (a próxima sessão ou o PR final). null se nada pendente. */
-export function depoisDoMerge({ corpo }) {
-  const k = etapaDaVez(corpo);
-  if (!k) return null;
-  return { marcar: k, proxima: etapaDaVez(marcarEtapa(corpo, k)) ? 'disparar' : 'pr-final' };
-}
-
 // ---------- o vigia ----------
 
+/** Os estados que o relógio não olha: neles só um comando ou o merge do plano faz a issue andar. */
+const PARADOS = ['concluida', 'pausada', 'parada', 'aguardando_plano'];
+
 /**
- * O que fazer com o que o vigia viu. `issues`: as abertas no Piloto (`numero`, `corpo`, `comentarios` com `body` e
- * `created_at`); `prs`: os PRs de etapa abertos já avaliados (`numero`, `issue`, `portao`, `ultimaAtividade`);
- * `arquivosDaMain`: o texto dos planos na main. Devolve `mergear` (PRs cujo portão passou, cobre o evento perdido na
- * fila) e `disparar` (`{ issue, motivo }`: issue em que nada anda, ou PR parado por motivo da sessão).
+ * O evento que o vigia entrega a uma issue com estado; null se nenhum. `aberta` diz se a issue continua aberta;
+ * `planoNaMain`, se o plano dela já está na `main`; `pr`, o PR do estado (`state`, `merged_at`, `etapa`) e `avaliado`,
+ * o `portao` dele com a `ultimaAtividade`. Cobre o evento que se perdeu na fila: issue fechada, plano mergeado, PR
+ * mergeado ou que passa no portão. O PR fechado sem merge conta como parado: a sessão é pedida de novo e abre outro.
  */
-export function vigia({ issues, prs, agora, arquivosDaMain }) {
-  const mergear = prs.filter((p) => p.portao.merge).map((p) => p.numero);
-  const disparar = [];
-  for (const issue of issues) {
-    const k = etapaDaVez(issue.corpo);
-    if (!k) continue;
-    if (itensDasEtapas(issue.corpo).itens.length > 1 && !planoDaIssue(arquivosDaMain, issue.numero)) continue;
-
-    const dela = prs.filter((p) => p.issue === issue.numero);
-    if (dela.length) {
-      const parado = dela.find((p) => !p.portao.merge && p.portao.daSessao && agora - Date.parse(p.ultimaAtividade) > PARADO_HORAS * HORA);
-      if (parado) disparar.push({ issue: issue.numero, motivo: `o PR #${parado.numero} está parado há mais de ${PARADO_HORAS} horas: ${parado.portao.motivo}` });
-      continue;
-    }
-    if (reservaValida(issue.comentarios ?? [], k, agora)) continue;
-    disparar.push({ issue: issue.numero, motivo: `nada anda na etapa ${k} (sem PR e sem reserva válida)`, semPr: true });
+export function eventoDoVigia({ estado, aberta, planoNaMain, pr, avaliado, agora }) {
+  if (estado.estado === 'concluida') return null;
+  if (!aberta) return { tipo: 'fechada' };
+  if (estado.estado === 'aguardando_plano') return planoNaMain ? { tipo: 'plano' } : null;
+  if (PARADOS.includes(estado.estado)) return null;
+  if (estado.estado === 'em_revisao' && pr) {
+    if (pr.merged_at) return { tipo: 'mergeada', numero: pr.number, etapa: pr.etapa };
+    if (pr.state === 'open' && avaliado?.portao.merge) return { tipo: 'aprovado', numero: pr.number, sha: pr.head?.sha ?? null };
+    if (pr.state !== 'open') return { tipo: 'relogio', prParado: `o PR #${pr.number} foi fechado sem merge` };
+    const parado = pr.state === 'open' && avaliado && avaliado.portao.daSessao && agora - Date.parse(avaliado.ultimaAtividade) > PARADO_HORAS * HORA;
+    return { tipo: 'relogio', prParado: parado ? avaliado.portao.motivo : null };
   }
-  return { mergear, disparar };
-}
-
-/** A reserva da etapa k vale por 6 horas e deixa de valer com uma `piloto:parada` depois dela. */
-function reservaValida(comentarios, k, agora) {
-  let reserva = null;
-  for (const c of comentarios) {
-    const r = MARCADOR_RESERVA.exec(c.body ?? '');
-    if (r && Number(r[1]) === k) reserva = c;
-  }
-  if (!reserva || agora - Date.parse(reserva.created_at) >= RESERVA_HORAS * HORA) return false;
-  return !comentarios.some((c) => MARCADOR_PARADA.test(c.body ?? '') && Date.parse(c.created_at) > Date.parse(reserva.created_at));
+  if (estado.estado === 'entrega_aberta') return null;
+  return { tipo: 'relogio', prParado: null };
 }
 
 // ---------- o PR final ----------
@@ -263,6 +498,124 @@ export function corpoDoPrFinal({ numero, plano, etapas }) {
   return `${partes.join('\n').trimEnd()}\n`;
 }
 
+// ---------- os textos na issue ----------
+// O que o App diz na issue: o painel (editado no lugar), a parada, a recusa e a entrega. Puros, com o Markdown fixado
+// nos testes: o texto é a interface com o usuário.
+
+/** Cada estado em palavras, com o emoji da primeira linha do painel. */
+const ESTADOS_NO_PAINEL = {
+  aguardando_plano: ['⏳', 'Esperando o merge do plano na `main`'],
+  disparada: ['🚀', 'Sessão pedida'],
+  executando: ['🛠️', 'Sessão em andamento'],
+  parada: ['⏸️', 'Parada: espera a sua decisão'],
+  em_revisao: ['🔍', 'PR da etapa em revisão'],
+  entrega_aberta: ['📦', 'Entrega pronta para a sua revisão'],
+  pausada: ['💤', 'Pausada'],
+  concluida: ['✅', 'Concluída'],
+};
+
+/** Os comandos que a tabela de transições aceita em cada estado (o que o painel lembra no fim). */
+const COMANDOS_DO_ESTADO = {
+  parada: ['/seguir <letra>', '/piloto pausar', '/piloto status'],
+  pausada: ['/piloto iniciar', '/piloto status'],
+  concluida: [],
+};
+const COMANDOS_DE_SEMPRE = ['/piloto pausar', '/piloto status'];
+
+/** "há 25 min", "há 3 h", "há 2 dias": o tempo desde `desde`, arredondado para baixo; null sem data válida. */
+export function haQuanto(desde, agora) {
+  if (!Number.isFinite(Date.parse(desde))) return null;
+  const minutos = Math.max(0, Math.floor((agora.getTime() - Date.parse(desde)) / 60_000));
+  if (minutos < 60) return minutos < 1 ? 'agora há pouco' : `há ${minutos} min`;
+  const horas = Math.floor(minutos / 60);
+  if (horas < 24) return `há ${horas} h`;
+  const dias = Math.floor(horas / 24);
+  return `há ${dias} ${dias === 1 ? 'dia' : 'dias'}`;
+}
+
+/** Uma linha só: a quebra (o texto da pergunta vem da sessão) quebraria a tabela e o negrito do Markdown. */
+const numaLinha = (texto) => String(texto ?? '').replace(/\s*\n\s*/g, ' ').trim();
+/** O | de um título de etapa ou de uma opção quebraria a tabela do Markdown. */
+const naCelula = (texto) => numaLinha(texto).replace(/\|/g, '\\|');
+
+/**
+ * O painel da issue: o estado em palavras com o emoji, a etapa (`k de n`) e há quanto tempo; a sessão, a entrega e o
+ * PR; a tabela das etapas, com o título do checklist da `issue` (o corpo), a situação de cada uma e o PR (os de
+ * `etapas`, `[{ etapa, numero }]`, os PRs já mergeados na entrega; o da etapa atual sai do estado); o marcador e os
+ * comandos que valem no estado.
+ */
+export function textoDoPainel(estado, issue, etapas, agora) {
+  const itens = itensDasEtapas(issue?.body ?? '').itens;
+  const [emoji, nome] = ESTADOS_NO_PAINEL[estado.estado] ?? ['❔', estado.estado];
+  const etapa = estado.etapa && !['entrega_aberta', 'concluida'].includes(estado.estado)
+    ? ` · etapa ${estado.etapa}${itens.length ? ` de ${itens.length}` : ''}` : '';
+  const quanto = haQuanto(estado.desde, agora);
+  const linhas = [`**${emoji} ${nome}**${etapa}${quanto ? ` · ${quanto}` : ''}`, ''];
+  if (estado.sessao) linhas.push(`- Sessão: ${estado.sessao}`);
+  if (estado.entrega) linhas.push(`- Entrega: \`${estado.entrega}\``);
+  if (estado.pr) linhas.push(`- PR: #${estado.pr}`);
+  if (itens.length) {
+    const prs = new Map((etapas ?? []).map((e) => [e.etapa, e.numero]));
+    const atualParada = ['parada', 'pausada'].includes(estado.estado);
+    if (linhas.at(-1) !== '') linhas.push('');
+    linhas.push('| # | Etapa | | PR |', '|---|---|---|---|');
+    itens.forEach((item, i) => {
+      const k = i + 1;
+      const atual = k === estado.etapa && !item.feito && !['entrega_aberta', 'concluida'].includes(estado.estado);
+      const situacao = item.feito ? '✅' : atual ? (atualParada ? '⏸️' : '▶️') : '—';
+      const pr = prs.get(k) ?? (atual && estado.pr ? estado.pr : null);
+      linhas.push(`| ${k} | ${naCelula(item.titulo)} | ${situacao} | ${pr ? `#${pr}` : '—'} |`);
+    });
+  }
+  const comandos = COMANDOS_DO_ESTADO[estado.estado] ?? COMANDOS_DE_SEMPRE;
+  linhas.push('', MARCADOR_PAINEL);
+  if (comandos.length) linhas.push(`Comandos: ${comandos.map((c) => `\`${c}\``).join(' · ')}`);
+  return linhas.join('\n');
+}
+
+/**
+ * A parada: o título, a pergunta e o porquê, a tabela das opções (a recomendada em negrito), a resposta pronta e, num
+ * `<details>`, o que já foi feito e a branch (a pergunta do próprio Piloto não tem nenhum dos dois, e fica sem ele).
+ */
+export function textoDaParada(estado) {
+  const p = estado.pergunta ?? {};
+  const opcoes = p.opcoes ?? [];
+  const recomendada = opcoes.find((o) => o.recomendada);
+  const linhas = [`<!-- piloto:parada etapa=${estado.etapa} -->`, `## ⏸️ Etapa ${estado.etapa} parada: preciso de uma decisão`, '', `**${numaLinha(p.texto)}**`];
+  if (p.porque) linhas.push('', p.porque);
+  linhas.push('', '| | Opção |', '|---|---|');
+  for (const o of opcoes) {
+    linhas.push(o.recomendada ? `| **${o.letra}** | **${naCelula(o.texto)}** (recomendada) |` : `| ${o.letra} | ${naCelula(o.texto)} |`);
+  }
+  linhas.push('', recomendada
+    ? `Responda \`/seguir ${recomendada.letra}\` (ou \`/seguir\` e o que quiser dizer).`
+    : 'Responda `/seguir` e a letra da opção (ou o que quiser dizer).');
+  if (p.feito || p.branch) {
+    linhas.push('', '<details><summary>O que já foi feito</summary>', '');
+    if (p.feito) linhas.push(p.feito);
+    if (p.branch) linhas.push(...(p.feito ? [''] : []), `Branch: \`${p.branch}\``);
+    linhas.push('', '</details>');
+  }
+  return linhas.join('\n');
+}
+
+/** A recusa do `iniciar`: o que falta no contrato (as faltas do `contratoDaIssue`) e como recomeçar. */
+export function textoDaRecusa(faltas) {
+  return [
+    'O contrato desta issue não está completo, e o Piloto não a iniciou. Falta:',
+    '',
+    ...faltas.map((f) => `- ${f}`),
+    '',
+    'Corrija o corpo e comente `/piloto iniciar` de novo.',
+  ].join('\n');
+}
+
+/** O aviso de entrega pronta, com o PR final (o `#N` vira link na issue); sem ele (faltou o App), o que fazer à mão. */
+export function textoDaEntrega(estado) {
+  if (estado.pr) return `Entrega pronta para a sua revisão: PR #${estado.pr}.`;
+  return `Entrega pronta para a sua revisão, mas o PR final não foi aberto (falta o token do App): abra \`${estado.entrega}\` → \`main\` à mão.`;
+}
+
 // ---------- o GitHub ----------
 
 function clienteGitHub({ fetch, token, repo }) {
@@ -278,7 +631,7 @@ function clienteGitHub({ fetch, token, repo }) {
       },
       body: corpo ? JSON.stringify(corpo) : undefined,
     });
-    if (!r.ok) throw new Error(`${metodo} ${caminho}: ${r.status} ${await r.text()}`);
+    if (!r.ok) throw Object.assign(new Error(`${metodo} ${caminho}: ${r.status} ${await r.text()}`), { status: r.status });
     if (r.status === 204) return null;
     return cru ? r.text() : r.json();
   }
@@ -293,6 +646,60 @@ function clienteGitHub({ fetch, token, repo }) {
     return todos;
   }
   return { get: (c) => pedir('GET', c), lista, cru: (c) => pedir('GET', c, null, { cru: true }), patch: (c, b) => pedir('PATCH', c, b), put: (c, b) => pedir('PUT', c, b), post: (c, b) => pedir('POST', c, b), del: (c) => pedir('DELETE', c) };
+}
+
+/** O GET que devolve null no 404 (o arquivo ou a branch não existe). */
+async function seExiste(promessa) {
+  try { return await promessa; } catch (erro) { if (erro.status === 404) return null; throw erro; }
+}
+
+const README_DO_ESTADO = `# Estado do Piloto
+
+Esta branch guarda só o estado de cada issue do Piloto, em \`estado/<N>.json\`, e não tem histórico em comum com a
+\`main\`. Quem escreve é o workflow \`piloto.yml\`, pelo \`tools/piloto.mjs\` (ADR-0049); cada commit é uma
+transição, e o \`git log\` é o histórico. Não edite à mão.
+`;
+
+/**
+ * O estado das issues em `estado/<N>.json` na branch `piloto`, pela API de conteúdo (sem checkout). Guarda o `sha`
+ * de cada arquivo lido para gravar por cima; um `sha` desatualizado (409 ou 422) é erro, e o vigia refaz. A branch
+ * nasce, quando falta, de um commit sem pai com o README, pela API de dados do Git.
+ */
+export function armazemDoEstado(gh) {
+  const shas = new Map();
+  let branchPronta = false;
+  const caminho = (n) => `/contents/estado/${n}.json`;
+  const ref = `?ref=${BRANCH_DO_ESTADO}`;
+
+  async function criarBranch() {
+    if (branchPronta) return;
+    if (await seExiste(gh.get(`/git/ref/heads/${BRANCH_DO_ESTADO}`))) { branchPronta = true; return; }
+    const arvore = await gh.post('/git/trees', { tree: [{ path: 'README.md', mode: '100644', type: 'blob', content: README_DO_ESTADO }] });
+    const commit = await gh.post('/git/commits', { message: 'piloto: a branch do estado', tree: arvore.sha, parents: [] });
+    await gh.post('/git/refs', { ref: `refs/heads/${BRANCH_DO_ESTADO}`, sha: commit.sha });
+    branchPronta = true;
+  }
+
+  return {
+    async lerEstado(n) {
+      const arquivo = await seExiste(gh.get(`${caminho(n)}${ref}`));
+      if (!arquivo) { shas.delete(n); return null; }
+      shas.set(n, arquivo.sha);
+      return JSON.parse(Buffer.from(arquivo.content, 'base64').toString('utf8'));
+    },
+    async gravarEstado(estado, mensagem) {
+      await criarBranch();
+      const sha = shas.get(estado.issue);
+      const conteudo = Buffer.from(`${JSON.stringify(estado, null, 2)}\n`, 'utf8').toString('base64');
+      const r = await gh.put(caminho(estado.issue), { message: mensagem, content: conteudo, branch: BRANCH_DO_ESTADO, ...(sha ? { sha } : {}) });
+      shas.set(estado.issue, r.content.sha);
+    },
+    /** Os números das issues com estado gravado. */
+    async listar() {
+      const arquivos = (await seExiste(gh.get(`/contents/estado${ref}`))) ?? [];
+      return arquivos.map((a) => /^(\d+)\.json$/.exec(a.name)?.[1]).filter(Boolean).map(Number).sort((a, b) => a - b);
+    },
+  };
 }
 
 /** Os planos de docs/plan/ da main (e de uma ref, se pedida), como [{ caminho, texto }]. */
@@ -337,11 +744,44 @@ async function avaliarPr(ctx, numero) {
   };
 }
 
-// ---------- as ações ----------
+/**
+ * O PR de etapa aberto da etapa k da issue n: o de base `entrega/*` com o marcador da etapa, ou, na issue de uma
+ * etapa (sem plano), o PR para a `main` que fecha a issue. null se não há.
+ */
+async function prDaEtapa(ctx, n, k, comPlano) {
+  const abertos = await ctx.abertos();
+  const pr = abertos.find((p) => comPlano
+    ? etapaDoPr(p.body) === k && issueDoPr(p.body) === n && p.base?.ref?.startsWith('entrega/')
+    : p.base?.ref === 'main' && citacoesDoCorpo(p.body ?? '').some((c) => c.fecha && c.numero === n));
+  return pr?.number ?? null;
+}
+
+/**
+ * O que a `transicao` precisa saber da issue n e que não fica no estado. A `proximaEtapa` sai da etapa do evento
+ * (o `mergeada`), e não da etapa da vez: se o [x] dela já foi escrito numa tentativa que falhou depois, o evento
+ * refeito não pula a seguinte. O `prDaEtapa` só o `iniciar` usa.
+ */
+async function montarContexto(ctx, n, evento) {
+  const issue = await ctx.gh.get(`/issues/${n}`);
+  const corpo = issue.body ?? '';
+  const plano = planoDaIssue(await ctx.planos(), n);
+  const k = etapaDaVez(corpo);
+  const grande = itensDasEtapas(corpo).itens.length > 1;
+  return {
+    agora: ctx.agora, issue: n, titulo: issue.title, aberta: issue.state === 'open',
+    contrato: contratoDaIssue({ corpo, rotulos: (issue.labels ?? []).map((l) => l.name ?? l) }),
+    grande, planoNaMain: !!plano, etapaDaVez: k,
+    proximaEtapa: (evento.etapa ?? k) ? etapaDaVez(marcarEtapa(corpo, evento.etapa ?? k)) : null,
+    entrega: plano ? nomeDaEntrega(n, plano.nome) : null,
+    prDaEtapa: evento.tipo === 'iniciar' && k ? await prDaEtapa(ctx, n, k, grande) : null,
+  };
+}
+
+// ---------- os efeitos ----------
 
 async function disparar(ctx, n) {
   const { PILOTO_GATILHO_URL: url, PILOTO_GATILHO_TOKEN: token } = ctx.ambiente;
-  if (!url || !token) { ctx.log(`::warning::PILOTO_GATILHO_URL ou PILOTO_GATILHO_TOKEN ausente: disparo da #${n} pulado (etapa 6 da #299).`); return; }
+  if (!url || !token) { ctx.log(`::warning::PILOTO_GATILHO_URL ou PILOTO_GATILHO_TOKEN ausente: disparo da #${n} pulado.`); return null; }
   const r = await ctx.fetch(url, {
     method: 'POST',
     headers: {
@@ -355,45 +795,34 @@ async function disparar(ctx, n) {
   if (!r.ok) throw new Error(`disparo da #${n}: ${r.status} ${await r.text()}`);
   const corpo = await r.json();
   ctx.log(`Disparada a sessão da #${n}: ${corpo.claude_code_session_url ?? '(sem URL)'}`);
+  return corpo.claude_code_session_url ?? null;
 }
 
-async function abrirPrFinal(ctx, n, issue, entrega) {
-  const token = ctx.ambiente.PILOTO_GH_TOKEN;
-  if (!token) { ctx.log(`::warning::PILOTO_GH_TOKEN ausente: PR final da #${n} (${entrega} → main) não aberto (etapa 6 da #299).`); return; }
-  const final = clienteGitHub({ fetch: ctx.fetch, token, repo: ctx.repo });
+/** Abre o PR final `entrega → main` pelo App (ou acha o que já existe); devolve o número, ou null sem o token do App. */
+async function abrirPrFinal(ctx, n, titulo, entrega) {
   const dono = ctx.repo.split('/')[0];
   const jaAberto = await ctx.gh.get(`/pulls?state=open&head=${encodeURIComponent(`${dono}:${entrega}`)}&base=main`);
-  if (jaAberto.length) { ctx.log(`O PR final da #${n} já existe (#${jaAberto[0].number}).`); return; }
+  if (jaAberto.length) { ctx.log(`O PR final da #${n} já existe (#${jaAberto[0].number}).`); return jaAberto[0].number; }
+  // Aberto pelo GITHUB_TOKEN, o PR final não rodaria o CI: só o App o abre.
+  if (!ctx.temApp) { ctx.log(`::warning::PILOTO_APP_TOKEN ausente: PR final da #${n} (${entrega} → main) não aberto.`); return null; }
+  const final = ctx.app;
 
   const plano = planoDaIssue(await ctx.planos(), n);
   // O Handoff da última etapa só existe na entrega; se o arquivo sumiu de lá, vale o da main.
   const textoDoPlano = plano
     ? await ctx.gh.cru(`/contents/${plano.caminho}?ref=${encodeURIComponent(entrega)}`).catch(() => plano.texto)
     : '';
-  const fechados = await ctx.gh.lista(`/pulls?state=closed&base=${encodeURIComponent(entrega)}`);
+  const fechados = await ctx.fechados(entrega);
   const etapas = fechados.filter((p) => p.merged_at).map((p) => ({ numero: p.number, titulo: p.title, url: p.html_url }));
   const tipo = tipoDaMaioria(etapas.map((e) => e.titulo));
   const aberto = await final.post('/pulls', {
-    title: `${tipo}: ${issue.title} (#${n})`,
+    title: `${tipo}: ${titulo} (#${n})`,
     head: entrega,
     base: 'main',
     body: corpoDoPrFinal({ numero: n, plano: textoDoPlano, etapas }),
   });
   ctx.log(`PR final aberto: ${aberto.html_url}`);
-}
-
-/** O que acontece depois que uma etapa entrou na entrega (por nós ou pelo usuário): `[x]` e a próxima sessão ou o PR final. */
-async function aposMerge(ctx, pr) {
-  const n = issueDoPr(pr.body), k = etapaDoPr(pr.body);
-  if (!n || !k) return;
-  const issue = await ctx.gh.get(`/issues/${n}`);
-  const depois = issue.state === 'open' ? depoisDoMerge({ corpo: issue.body ?? '' }) : null;
-  if (!depois || depois.marcar !== k) { ctx.log(`#${n}: a etapa ${k} do PR #${pr.number} não é a da vez; nada a marcar.`); return; }
-  // A última etapa abre o PR final antes do [x]: se ele falhar, o [x] não esconde a entrega órfã do vigia.
-  if (depois.proxima === 'pr-final') await abrirPrFinal(ctx, n, issue, pr.base.ref);
-  await ctx.gh.patch(`/issues/${n}`, { body: marcarEtapa(issue.body, k) });
-  ctx.log(`#${n}: etapa ${k} marcada.`);
-  if (depois.proxima === 'disparar') await disparar(ctx, n);
+  return aberto.number;
 }
 
 /**
@@ -415,17 +844,135 @@ async function apagarBranchDaEtapa(ctx, pr) {
   }
 }
 
-async function mergearSePassar(ctx, avaliado) {
-  if (!avaliado.portao.merge) { ctx.log(`PR #${avaliado.numero}: sem merge (${avaliado.portao.motivo}).`); return; }
-  await ctx.gh.put(`/pulls/${avaliado.numero}/merge`, { merge_method: 'squash', sha: avaliado.pr.head.sha });
-  ctx.log(`PR #${avaliado.numero}: squash na ${avaliado.pr.base.ref}.`);
-  await apagarBranchDaEtapa(ctx, avaliado.pr);
-  await aposMerge(ctx, avaliado.pr);
+/**
+ * O painel, pelo App: criado no primeiro efeito e editado depois, pelo id guardado no estado (se o comentário sumiu ou
+ * é de outro autor, nasce outro). A tabela das etapas usa o checklist da issue e os PRs de etapa já mergeados na entrega. Devolve o id.
+ */
+async function atualizarPainel(ctx, estado) {
+  const issue = await ctx.gh.get(`/issues/${estado.issue}`);
+  const fechados = estado.entrega ? await ctx.fechados(estado.entrega) : [];
+  const etapas = fechados.filter((p) => p.merged_at && etapaDoPr(p.body)).map((p) => ({ etapa: etapaDoPr(p.body), numero: p.number }));
+  const body = textoDoPainel(estado, issue, etapas, ctx.agora);
+  const app = falar(ctx);
+  if (estado.painel) {
+    // O 404 é o comentário apagado; o 403 e o 422, o painel escrito por outro autor (o do GITHUB_TOKEN, de antes do
+    // App ou de uma execução sem ele), que este token não edita. Nos três casos nasce outro painel.
+    try {
+      await app.patch(`/issues/comments/${estado.painel}`, { body });
+      return estado.painel;
+    } catch (erro) {
+      if (![403, 404, 422].includes(erro.status)) throw erro;
+      ctx.log(`::warning::#${estado.issue}: o painel ${estado.painel} não pôde ser editado (${erro.status}); nasce outro.`);
+    }
+  }
+  const criado = await app.post(`/issues/${estado.issue}/comments`, { body });
+  return criado.id;
 }
 
-async function tentarPr(ctx, numero) {
-  const avaliado = await avaliarPr(ctx, numero);
-  if (avaliado.pr.state === 'open') await mergearSePassar(ctx, avaliado);
+/**
+ * O cliente com que o Piloto fala na issue (comentários, painel, reações): o do App; sem o token dele, o do
+ * `GITHUB_TOKEN`, com um aviso por execução.
+ */
+function falar(ctx) {
+  if (!ctx.temApp && !ctx.avisouSemApp) {
+    ctx.log('::warning::PILOTO_APP_TOKEN ausente: o Piloto fala na issue com o GITHUB_TOKEN (github-actions).');
+    ctx.avisouSemApp = true;
+  }
+  return ctx.app;
+}
+
+const TEXTOS = {
+  parada: (estado) => textoDaParada(estado),
+  recusa: (_estado, efeito) => textoDaRecusa(efeito.faltas),
+  entrega: (estado) => textoDaEntrega(estado),
+};
+
+const REACOES = { entendi: 'eyes', confuso: 'confused' };
+
+/**
+ * Faz os efeitos menos o `disparar`, na ordem em que vieram, e devolve o que eles acrescentam ao estado (`painel`,
+ * `pr`) e o evento que um deles gera (o `mergeada` do `mergear`). Cada um é idempotente: o `[x]` já marcado, o PR
+ * final que já existe e o painel editado não se repetem.
+ */
+async function fazerEfeitos(ctx, n, estado, efeitos, evento) {
+  const extra = {};
+  let seguinte = null;
+  for (const efeito of efeitos) {
+    switch (efeito.tipo) {
+      case 'mergear': {
+        const pr = await ctx.gh.get(`/pulls/${efeito.numero}`);
+        await ctx.gh.put(`/pulls/${efeito.numero}/merge`, { merge_method: 'squash', sha: efeito.sha ?? pr.head.sha });
+        ctx.log(`PR #${efeito.numero}: squash na ${pr.base.ref}.`);
+        await apagarBranchDaEtapa(ctx, pr);
+        seguinte = { tipo: 'mergeada', numero: efeito.numero, etapa: etapaDoPr(pr.body) };
+        break;
+      }
+      case 'marcar': {
+        const issue = await ctx.gh.get(`/issues/${n}`);
+        const corpo = marcarEtapa(issue.body ?? '', efeito.etapa);
+        if (corpo !== issue.body) await ctx.gh.patch(`/issues/${n}`, { body: corpo });
+        ctx.log(`#${n}: etapa ${efeito.etapa} marcada.`);
+        break;
+      }
+      case 'pr_final': {
+        const issue = await ctx.gh.get(`/issues/${n}`);
+        extra.pr = await abrirPrFinal(ctx, n, issue.title, estado.entrega);
+        break;
+      }
+      case 'comentar':
+        await falar(ctx).post(`/issues/${n}/comments`, { body: TEXTOS[efeito.texto]({ ...estado, ...extra }, efeito) });
+        if (efeito.texto === 'recusa') ctx.log(`::warning::#${n}: o contrato não está completo: falta ${efeito.faltas.join('; ')}`);
+        break;
+      case 'painel':
+        extra.painel = await atualizarPainel(ctx, { ...estado, ...extra });
+        break;
+      case 'reagir':
+        if (evento.comentario) await falar(ctx).post(`/issues/comments/${evento.comentario}/reactions`, { content: REACOES[efeito.reacao] });
+        break;
+      case 'disparar':
+        break;
+      default:
+        throw new Error(`efeito desconhecido: ${efeito.tipo}`);
+    }
+  }
+  return { extra, seguinte };
+}
+
+/**
+ * Leva um evento da máquina à issue n: lê o estado, monta o contexto, chama a `transicao` e, se ela vale, faz os
+ * efeitos nesta ordem: todos menos o `disparar`, a gravação do estado novo e o `disparar` por último. Se algo falha
+ * antes da gravação, a transição não é gravada, e o próximo evento ou o vigia a refaz; se o `disparar` falha, o estado
+ * já diz `disparada`, e o relógio redispara. Sem estado, só o `iniciar` faz a issue entrar no Piloto.
+ */
+async function aplicar(ctx, n, evento) {
+  const estado = await ctx.estados.lerEstado(n);
+  // O comando numa issue fora do Piloto segue para a transição, que o recusa com o 😕 (sem ler a issue nem os planos:
+  // fora do Piloto, só o iniciar tem linha na tabela); os outros eventos só ficam no log.
+  if (!estado && evento.tipo !== 'iniciar' && !evento.comentario) { ctx.log(`#${n} não está no Piloto: ${evento.tipo} ignorado.`); return; }
+  const contexto = !estado && evento.tipo !== 'iniciar' ? { agora: ctx.agora, issue: n } : await montarContexto(ctx, n, evento);
+  if (evento.tipo === 'iniciar' && !contexto.aberta) {
+    ctx.log(`::warning::#${n} está fechada: iniciar ignorado.`);
+    await fazerEfeitos(ctx, n, estado, [{ tipo: 'reagir', reacao: 'confuso' }], evento);
+    return;
+  }
+  const r = transicao(estado, evento, contexto);
+  if (!r.valida) {
+    ctx.log(`::warning::#${n}: ${r.aviso}.`);
+    await fazerEfeitos(ctx, n, estado, r.efeitos, evento);
+    return;
+  }
+  if (r.nada) { ctx.log(`#${n}: ${estado.estado}, nada a fazer.`); return; }
+  const { extra, seguinte } = await fazerEfeitos(ctx, n, r.estado ?? estado, r.efeitos, evento);
+  if (r.estado) {
+    const novo = { ...r.estado, ...extra };
+    await ctx.estados.gravarEstado(novo, mensagemDoCommit(n, estado?.estado, novo.estado, evento.tipo));
+    ctx.log(`#${n}: ${estado?.estado ?? 'sem estado'} → ${novo.estado} (${evento.tipo}).`);
+    if (r.efeitos.some((e) => e.tipo === 'disparar')) {
+      const sessao = await disparar(ctx, n);
+      if (sessao) await ctx.estados.gravarEstado({ ...novo, sessao }, `piloto: #${n} sessão da etapa ${novo.etapa}`);
+    }
+  }
+  if (seguinte) await aplicar(ctx, n, seguinte);
 }
 
 /** Um item que falha não derruba os outros da rodada: o erro é guardado e o job falha no fim, com todos eles. */
@@ -433,74 +980,35 @@ async function isolar(ctx, rotulo, fn) {
   try { await fn(); } catch (erro) { ctx.erros.push(`${rotulo}: ${erro.message}`); ctx.log(`::error::${rotulo}: ${erro.message}`); }
 }
 
-/**
- * Cobre o evento de merge que se perdeu na fila do `concurrency`: etapa da vez já mergeada na entrega (por nós ou
- * pelo usuário) e ainda sem [x]. Devolve as issues tratadas, que o resto do vigia não olha nesta rodada.
- */
-async function recuperarMerges(ctx, issues) {
-  const fechados = await ctx.gh.lista('/pulls?state=closed&sort=updated&direction=desc');
-  const tratadas = new Set();
-  for (const issue of issues) {
-    const k = etapaDaVez(issue.corpo);
-    const pr = fechados.find((p) => p.merged_at && p.base?.ref?.startsWith('entrega/') && issueDoPr(p.body) === issue.numero && etapaDoPr(p.body) === k);
-    if (!pr) continue;
-    tratadas.add(issue.numero);
-    await isolar(ctx, `#${issue.numero}`, () => aposMerge(ctx, pr));
-  }
-  return tratadas;
+/** O CI terminou num PR ou saiu um parecer: se o PR de etapa passa no portão, a issue recebe o `aprovado`. */
+async function avaliarEAprovar(ctx, numero) {
+  const avaliado = await avaliarPr(ctx, numero);
+  if (avaliado.pr.state !== 'open') return;
+  if (!avaliado.portao.merge) { ctx.log(`PR #${numero}: sem merge (${avaliado.portao.motivo}).`); return; }
+  await aplicar(ctx, avaliado.issue, { tipo: 'aprovado', numero, sha: avaliado.pr.head.sha });
 }
 
-/**
- * Issue do milestone sem contrato válido: sai do milestone (é o que impede repetir o aviso a cada hora; voltar a ele
- * dispara o vigia de novo), recebe o comentário com o que falta, e o job falha apontando a issue.
- */
-async function recusar(ctx, numero, faltas) {
-  const corpo = [
-    '<!-- piloto:invalida -->',
-    `Esta issue entrou no milestone **${MILESTONE}**, mas o contrato dela não está completo: o Piloto não a disparou e a tirou do milestone (ADR-0037, \`docs/operacao.md\`, "O Piloto"). Falta:`,
-    '',
-    ...faltas.map((f) => `- ${f}`),
-    '',
-    'Corrija o corpo (formato em `docs/plan/processo.md`, item 3) e devolva a issue ao milestone: isso dispara o vigia de novo.',
-  ].join('\n');
-  // O aviso primeiro: se a saída do milestone falhar, a próxima rodada tenta de novo; o contrário perderia a explicação.
-  await ctx.gh.post(`/issues/${numero}/comments`, { body: corpo });
-  await ctx.gh.patch(`/issues/${numero}`, { milestone: null });
-  const erro = `a issue saiu do milestone ${MILESTONE} por contrato inválido: falta ${faltas.join('; ')}`;
-  ctx.erros.push(`#${numero}: ${erro}`);
-  ctx.log(`::error::#${numero}: ${erro}`);
-}
-
-async function rodarVigia(ctx, issueManual) {
-  if (issueManual) {
-    const issue = await ctx.gh.get(`/issues/${issueManual}`);
-    if (issue.state !== 'open') { ctx.log(`#${issueManual} não está aberta.`); return; }
-    await disparar(ctx, issueManual);
-    return;
-  }
-  const marco = (await ctx.gh.get('/milestones?state=open')).find((m) => m.title === MILESTONE);
-  if (!marco) { ctx.log(`Sem milestone ${MILESTONE} aberto.`); return; }
-  const abertas = (await ctx.gh.lista(`/issues?milestone=${marco.number}&state=open`)).filter((i) => !i.pull_request);
-  const lidas = await Promise.all(abertas.map(async (i) => ({
-    numero: i.number, corpo: i.body ?? '', rotulos: (i.labels ?? []).map((l) => l.name ?? l),
-    comentarios: await ctx.gh.lista(`/issues/${i.number}/comments`),
-  })));
-  // Sem checklist não há etapa nem PR de entrega em andamento: o contrato é conferido já. As demais só são conferidas
-  // quando estão para ser disparadas (abaixo): editar o corpo de uma issue com PR ou reserva não a tira do caminho.
-  const semChecklist = lidas.filter((i) => !itensDasEtapas(i.corpo).itens.length);
-  for (const i of semChecklist) await isolar(ctx, `#${i.numero}`, () => recusar(ctx, i.numero, contratoDaIssue(i).faltas));
-  const todas = lidas.filter((i) => !semChecklist.includes(i));
-  const recuperadas = await recuperarMerges(ctx, todas);
-  const issues = todas.filter((i) => !recuperadas.has(i.numero));
-  const comMarcador = (await ctx.gh.lista('/pulls?state=open')).filter((p) => etapaDoPr(p.body));
-  const prs = await Promise.all(comMarcador.map((p) => avaliarPr(ctx, p.number)));
-  const { mergear, disparar: aDisparar } = vigia({ issues, prs, agora: ctx.agora, arquivosDaMain: await ctx.planos() });
-  for (const numero of mergear) await isolar(ctx, `PR #${numero}`, () => mergearSePassar(ctx, prs.find((p) => p.numero === numero)));
-  for (const { issue, motivo, semPr } of aDisparar) {
-    const contrato = semPr ? contratoDaIssue(todas.find((i) => i.numero === issue)) : { valido: true };
-    if (!contrato.valido) { await isolar(ctx, `#${issue}`, () => recusar(ctx, issue, contrato.faltas)); continue; }
-    ctx.log(`Vigia: #${issue}: ${motivo}.`);
-    await isolar(ctx, `#${issue}`, () => disparar(ctx, issue));
+/** O vigia: cada issue com estado recebe o evento do `eventoDoVigia` (o relógio, ou o que se perdeu na fila). */
+async function rodarVigia(ctx) {
+  const numeros = await ctx.estados.listar();
+  for (const n of numeros) {
+    await isolar(ctx, `#${n}`, async () => {
+      const estado = await ctx.estados.lerEstado(n);
+      if (!estado || estado.estado === 'concluida') return;
+      const issue = await ctx.gh.get(`/issues/${n}`);
+      let pr = null, avaliado = null;
+      if (estado.estado === 'em_revisao' && estado.pr) {
+        const lido = await ctx.gh.get(`/pulls/${estado.pr}`);
+        pr = { ...lido, etapa: etapaDoPr(lido.body) };
+        if (lido.state === 'open') avaliado = await avaliarPr(ctx, estado.pr);
+      }
+      const planoNaMain = estado.estado === 'aguardando_plano' && !!planoDaIssue(await ctx.planos(), n);
+      const evento = eventoDoVigia({ estado, aberta: issue.state === 'open', planoNaMain, pr, avaliado, agora: ctx.agora });
+      if (!evento) return;
+      if (avaliado && !avaliado.portao.merge) ctx.log(`PR #${avaliado.numero}: sem merge (${avaliado.portao.motivo}).`);
+      ctx.log(`Vigia: #${n}: ${estado.estado}, ${evento.tipo}.`);
+      await aplicar(ctx, n, evento);
+    });
   }
 }
 
@@ -508,8 +1016,21 @@ async function rodarVigia(ctx, issueManual) {
 export async function executar({ nome, evento, ambiente, fetch, agora = new Date(), log = console.log }) {
   const repo = ambiente.GITHUB_REPOSITORY;
   const gh = clienteGitHub({ fetch, token: ambiente.GITHUB_TOKEN, repo });
-  let planos;
-  const ctx = { gh, fetch, repo, ambiente, agora, log, erros: [], planos: () => (planos ??= planosDa(gh, 'main')) };
+  // O App fala na issue e abre o PR final; o merge na entrega, o [x] e o estado ficam com o GITHUB_TOKEN (ADR-0049).
+  const temApp = !!ambiente.PILOTO_APP_TOKEN;
+  const app = temApp ? clienteGitHub({ fetch, token: ambiente.PILOTO_APP_TOKEN, repo }) : gh;
+  let planos, abertos;
+  const fechados = new Map();
+  const ctx = {
+    gh, app, temApp, fetch, repo, ambiente, agora, log, erros: [], estados: armazemDoEstado(gh),
+    planos: () => (planos ??= planosDa(gh, 'main')),
+    abertos: () => (abertos ??= gh.lista('/pulls?state=open')),
+    /** Os PRs fechados com base na entrega (os de etapa mergeados), lidos uma vez por execução. */
+    fechados: (entrega) => {
+      if (!fechados.has(entrega)) fechados.set(entrega, gh.lista(`/pulls?state=closed&base=${encodeURIComponent(entrega)}`));
+      return fechados.get(entrega);
+    },
+  };
 
   await tratar(ctx, nome, evento);
   if (ctx.erros.length) throw new Error(`${ctx.erros.length} falha(s):\n${ctx.erros.join('\n')}`);
@@ -523,22 +1044,38 @@ async function tratar(ctx, nome, evento) {
       let numeros = (run.pull_requests ?? []).map((p) => p.number);
       if (!numeros.length) numeros = (await gh.get(`/commits/${run.head_sha}/pulls`)).filter((p) => p.state === 'open').map((p) => p.number);
       if (!numeros.length) log(`Nenhum PR aberto para o SHA ${run.head_sha}.`);
-      for (const numero of numeros) await isolar(ctx, `PR #${numero}`, () => tentarPr(ctx, numero));
+      for (const numero of numeros) await isolar(ctx, `PR #${numero}`, () => avaliarEAprovar(ctx, numero));
       return;
     }
-    case 'issue_comment':
-      if (evento.issue?.pull_request && /conferir-(contrato|desenho):/.test(evento.comment?.body ?? '')) await tentarPr(ctx, evento.issue.number);
-      return;
+    case 'issue_comment': {
+      if (evento.issue?.pull_request && /conferir-contrato:/.test(evento.comment?.body ?? '')) return avaliarEAprovar(ctx, evento.issue.number);
+      if (!comentarioDeComando(evento.issue, evento.comment)) return;
+      const comando = lerComando(evento.comment.body);
+      if (!comando) return;
+      log(`#${evento.issue.number}: comando ${comando.tipo} de ${evento.comment.user?.login ?? 'OWNER'}.`);
+      return aplicar(ctx, evento.issue.number, { ...comando, comentario: evento.comment.id });
+    }
     case 'pull_request': {
       const pr = evento.pull_request;
-      if (evento.action === 'closed' && pr?.merged && pr.base?.ref?.startsWith('entrega/')) await aposMerge(ctx, pr);
-      return;
+      if (evento.action !== 'closed' || !pr?.merged || !pr.base?.ref?.startsWith('entrega/')) return;
+      const n = issueDoPr(pr.body), k = etapaDoPr(pr.body);
+      if (!n || !k) { log(`PR #${pr.number}: sem a issue ou o marcador da etapa.`); return; }
+      return aplicar(ctx, n, { tipo: 'mergeada', numero: pr.number, etapa: k });
     }
     case 'issues':
-      if (evento.milestone?.title !== MILESTONE) return;
-      return rodarVigia(ctx);
-    case 'workflow_dispatch':
-      return rodarVigia(ctx, Number(evento.inputs?.issue) || null);
+      if (evento.action === 'closed' && evento.issue?.number) return aplicar(ctx, evento.issue.number, { tipo: 'fechada' });
+      return;
+    case 'workflow_dispatch': {
+      const n = Number(evento.inputs?.issue) || null;
+      return n ? aplicar(ctx, n, { tipo: 'iniciar' }) : rodarVigia(ctx);
+    }
+    case 'repository_dispatch': {
+      if (evento.action !== TIPO_DO_DESPACHO) { log(`repository_dispatch ${evento.action} ignorado.`); return; }
+      const n = inteiroPositivo(evento.client_payload?.issue);
+      const r = eventoDaSessao(evento.client_payload, n ? await ctx.estados.lerEstado(n) : null);
+      if (r.aviso) { log(`::warning::${r.aviso}.`); return; }
+      return aplicar(ctx, n, r.evento);
+    }
     case 'schedule':
     case 'push':
       return rodarVigia(ctx);

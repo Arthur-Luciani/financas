@@ -2,8 +2,10 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import {
-  contratoDaIssue, corpoDoPrFinal, depoisDoMerge, etapaDaVez, executar, handoffsDoPlano, marcarEtapa, nomeDaEntrega, planoDaIssue,
-  portao, textoDoDisparo, tipoDaMaioria, vigia, deConfianca,
+  DISPARO_HORAS, MAX_HISTORICO, MAX_TENTATIVAS, PARADO_HORAS, SEM_SINAL_HORAS,
+  contratoDaIssue, corpoDoPrFinal, deConfianca, etapaDaVez, eventoDaSessao, eventoDoVigia, executar, handoffsDoPlano, marcarEtapa, mensagemDoCommit,
+  haQuanto, lerComando, nomeDaEntrega, perguntaDoPiloto, planoDaIssue, portao, textoDaEntrega, textoDaParada, textoDaRecusa, textoDoDisparo,
+  textoDoPainel, tipoDaMaioria, transicao,
 } from './piloto.mjs';
 
 /** O contrato mínimo de uma issue do Piloto (processo.md, item 3): o que o vigia exige antes de disparar. */
@@ -218,13 +220,8 @@ describe('portao', () => {
     assert.equal(portao(entrada({ comentarios: [{ body: '<!-- conferir-contrato: aprovado sha=abc1234 -->' }] })).merge, true);
   });
 
-  test('etapa de tela: o conferir-desenho tem de estar ok para o SHA atual', () => {
-    const tela = contrato({ desenho: true });
-    const ok = { body: `<!-- conferir-desenho: ok sha=${SHA} -->` };
-    assert.match(portao(entrada({ contrato: tela })).motivo, /desenho/);
-    assert.equal(portao(entrada({ contrato: tela, comentarios: [aprovado(), { body: `<!-- conferir-desenho: diferencas sha=${SHA} -->` }] })).merge, false);
-    assert.equal(portao(entrada({ contrato: tela, comentarios: [aprovado(), { body: '<!-- conferir-desenho: ok sha=velho -->' }] })).merge, false);
-    assert.equal(portao(entrada({ contrato: tela, comentarios: [aprovado(), ok] })).merge, true);
+  test('o portão não olha desenho: o contrato com `desenho` passa só com o parecer do conferir-contrato', () => {
+    assert.equal(portao(entrada({ contrato: contrato({ desenho: true }) })).merge, true);
   });
 
   test('Revisar: sim espera o usuário e não é da sessão', () => {
@@ -243,23 +240,6 @@ describe('portao', () => {
 
   test('sem contrato da etapa não faz merge', () => {
     assert.equal(portao(entrada({ contrato: null })).merge, false);
-  });
-});
-
-describe('depoisDoMerge', () => {
-  test('ainda há etapa depois da marcada: disparar', () => {
-    assert.deepEqual(depoisDoMerge({ corpo: CORPO }), { marcar: 3, proxima: 'disparar' });
-  });
-
-  test('era a última: PR final', () => {
-    const ultima = CORPO.replace('- [ ] Agente', '- [x] Agente');
-    assert.deepEqual(depoisDoMerge({ corpo: ultima }), { marcar: 3, proxima: 'pr-final' });
-    const so = '## Etapas\n\n- [x] a\n- [ ] b\n';
-    assert.deepEqual(depoisDoMerge({ corpo: so }), { marcar: 2, proxima: 'pr-final' });
-  });
-
-  test('sem etapa pendente não há o que marcar', () => {
-    assert.equal(depoisDoMerge({ corpo: '## Etapas\n\n- [x] a\n' }), null);
   });
 });
 
@@ -384,83 +364,442 @@ ${pronto}
   });
 });
 
-describe('vigia', () => {
-  const agora = new Date('2026-10-27T12:00:00Z');
-  const horas = (h) => new Date(agora.getTime() - h * 3600_000).toISOString();
-  const corpoGrande = '## Etapas\n\n- [x] a\n- [ ] b\n- [ ] c\n';
-  const corpoPequeno = '## Etapas\n\n- [ ] uma\n';
-  const issue = (extra = {}) => ({ numero: 299, corpo: corpoGrande, comentarios: [], ...extra });
-  const planoNaMain = [{ caminho: 'docs/plan/fluxo.md', texto: PLANO }];
-  const roda = (extra = {}) => vigia({ issues: [issue()], prs: [], agora, arquivosDaMain: planoNaMain, ...extra });
-  const reserva = (k, h) => ({ body: `<!-- piloto:reserva etapa=${k} -->`, created_at: horas(h) });
-  const parada = (k, h) => ({ body: `<!-- piloto:parada etapa=${k} -->`, created_at: horas(h) });
+// ---------- a máquina de estados: uma linha da tabela do plano (docs/plan/piloto-legivel.md) por teste ----------
 
-  test('issue no Piloto sem PR e sem reserva dispara', () => {
-    const r = roda();
-    assert.equal(r.disparar.length, 1);
-    assert.equal(r.disparar[0].issue, 299);
-    assert.ok(r.disparar[0].motivo);
+const AGORA = new Date('2026-11-11T12:00:00Z');
+const horasAtras = (h) => new Date(AGORA.getTime() - h * 3600_000).toISOString();
+/** O contexto de uma issue grande com o plano na main, na etapa 2 de 3. */
+const ctxDe = (extra = {}) => ({
+  agora: AGORA, issue: 514, contrato: { valido: true, faltas: [] }, grande: true, planoNaMain: true,
+  etapaDaVez: 2, proximaEtapa: 3, entrega: 'entrega/514-piloto-legivel', prDaEtapa: null, ...extra,
+});
+const est = (estado, extra = {}) => ({
+  versao: 1, issue: 514, estado, etapa: 2, desde: horasAtras(0.5), tentativas: 0, entrega: 'entrega/514-piloto-legivel', pr: null,
+  painel: 9, sessao: null, pergunta: null, resposta: null, anterior: null, historico: [], ...extra,
+});
+/** Os efeitos como texto curto, para comparar o conjunto: `reagir:entendi`, `comentar:parada`, `disparar`. */
+const efeitos = (r) => r.efeitos.map((e) => [e.tipo, e.reacao ?? e.texto].filter(Boolean).join(':')).sort();
+const PERGUNTA = { texto: 'A ou B?', porque: 'x', opcoes: [{ letra: 'A', texto: 'a', recomendada: true }], feito: 'tudo', branch: 'feat/514-x' };
+
+describe('transicao: as linhas da tabela', () => {
+  for (const de of [null, 'pausada']) {
+    const anterior = de && est('pausada', { anterior: 'executando', historico: [{ em: horasAtras(3), de: 'executando', para: 'pausada', evento: 'pausar', nota: '' }] });
+
+    test(`${de ?? 'sem estado'} + iniciar, contrato inválido: estado igual e a recusa com as faltas`, () => {
+      const r = transicao(anterior, { tipo: 'iniciar' }, ctxDe({ contrato: { valido: false, faltas: ['`## Pronto quando`'] } }));
+      assert.equal(r.valida, true);
+      assert.equal(r.estado?.estado ?? null, de);
+      assert.deepEqual(r.efeitos, [{ tipo: 'comentar', texto: 'recusa', faltas: ['`## Pronto quando`'] }]);
+    });
+
+    test(`${de ?? 'sem estado'} + iniciar, grande sem plano na main: aguardando_plano`, () => {
+      const r = transicao(anterior, { tipo: 'iniciar' }, ctxDe({ planoNaMain: false, entrega: null }));
+      assert.equal(r.estado.estado, 'aguardando_plano');
+      assert.deepEqual(efeitos(r), ['painel', 'reagir:entendi']);
+    });
+
+    test(`${de ?? 'sem estado'} + iniciar, com o PR da etapa aberto: em_revisao, guardando o PR`, () => {
+      const r = transicao(anterior, { tipo: 'iniciar' }, ctxDe({ prDaEtapa: 77 }));
+      assert.equal(r.estado.estado, 'em_revisao');
+      assert.equal(r.estado.pr, 77);
+      assert.deepEqual(efeitos(r), ['painel', 'reagir:entendi']);
+    });
+
+    test(`${de ?? 'sem estado'} + iniciar, plano na main (ou issue pequena): disparada na etapa da vez`, () => {
+      for (const extra of [{}, { grande: false, planoNaMain: false, entrega: null }]) {
+        const r = transicao(anterior, { tipo: 'iniciar' }, ctxDe(extra));
+        assert.equal(r.estado.estado, 'disparada');
+        assert.equal(r.estado.etapa, 2);
+        assert.equal(r.estado.tentativas, 0);
+        assert.equal(r.estado.anterior, null);
+        assert.equal(r.estado.desde, AGORA.toISOString());
+        assert.equal(r.estado.entrega, extra.grande === false ? null : 'entrega/514-piloto-legivel');
+        assert.deepEqual(efeitos(r), ['disparar', 'painel', 'reagir:entendi']);
+      }
+    });
+  }
+
+  test('iniciar em pausada guarda o painel e o histórico', () => {
+    const r = transicao(est('pausada', { anterior: 'executando', painel: 42, historico: [{ evento: 'pausar' }] }), { tipo: 'iniciar' }, ctxDe());
+    assert.equal(r.estado.painel, 42);
+    assert.deepEqual(r.estado.historico.map((h) => h.evento), ['pausar', 'iniciar']);
   });
 
-  test('só o disparo de "nada anda" leva semPr: é nele que o contrato da issue é conferido', () => {
-    assert.equal(roda().disparar[0].semPr, true);
+  test('aguardando_plano + plano: disparada, com a entrega', () => {
+    const r = transicao(est('aguardando_plano', { entrega: null }), { tipo: 'plano' }, ctxDe());
+    assert.equal(r.estado.estado, 'disparada');
+    assert.equal(r.estado.entrega, 'entrega/514-piloto-legivel');
+    assert.deepEqual(efeitos(r), ['disparar', 'painel']);
   });
 
-  test('reserva da etapa da vez com menos de 6 horas segura o disparo', () => {
-    assert.equal(roda({ issues: [issue({ comentarios: [reserva(2, 5)] })] }).disparar.length, 0);
+  test('disparada + comecei: executando', () => {
+    const r = transicao(est('disparada', { tentativas: 1 }), { tipo: 'comecei' }, ctxDe());
+    assert.equal(r.estado.estado, 'executando');
+    assert.equal(r.estado.tentativas, 1);
+    assert.deepEqual(efeitos(r), ['painel']);
   });
 
-  test('reserva de 6 horas ou mais não vale mais', () => {
-    assert.equal(roda({ issues: [issue({ comentarios: [reserva(2, 7)] })] }).disparar.length, 1);
+  for (const de of ['disparada', 'executando']) {
+    test(`${de} + parei: parada, com a pergunta`, () => {
+      const r = transicao(est(de), { tipo: 'parei', pergunta: PERGUNTA }, ctxDe());
+      assert.equal(r.estado.estado, 'parada');
+      assert.deepEqual(r.estado.pergunta, PERGUNTA);
+      assert.deepEqual(efeitos(r), ['comentar:parada', 'painel']);
+    });
+
+    test(`${de} + pr: em_revisao, com o PR, e as tentativas voltam a 0`, () => {
+      const r = transicao(est(de, { tentativas: 2 }), { tipo: 'pr', numero: 520 }, ctxDe());
+      assert.equal(r.estado.estado, 'em_revisao');
+      assert.equal(r.estado.pr, 520);
+      assert.equal(r.estado.tentativas, 0);
+      assert.deepEqual(efeitos(r), ['painel']);
+    });
+  }
+
+  test('parada + seguir: disparada, com a resposta junto da pergunta (a sessão lê as opções); as tentativas voltam a 0', () => {
+    const r = transicao(est('parada', { pergunta: PERGUNTA, tentativas: 2 }), { tipo: 'seguir', texto: 'A' }, ctxDe());
+    assert.equal(r.estado.estado, 'disparada');
+    assert.equal(r.estado.resposta, 'A');
+    assert.deepEqual(r.estado.pergunta, PERGUNTA);
+    assert.equal(r.estado.tentativas, 0);
+    assert.deepEqual(efeitos(r), ['disparar', 'painel', 'reagir:entendi']);
   });
 
-  test('reserva de outra etapa não conta', () => {
-    assert.equal(roda({ issues: [issue({ comentarios: [reserva(1, 1)] })] }).disparar.length, 1);
+  test('em_revisao + aprovado: estado igual e o merge do PR', () => {
+    const anterior = est('em_revisao', { pr: 520 });
+    const r = transicao(anterior, { tipo: 'aprovado', numero: 520, sha: 'abc1234' }, ctxDe());
+    assert.equal(r.estado.estado, 'em_revisao');
+    assert.equal(r.estado.desde, anterior.desde);
+    assert.deepEqual(r.efeitos, [{ tipo: 'mergear', numero: 520, sha: 'abc1234' }]);
   });
 
-  test('parada depois da reserva a desfaz', () => {
-    assert.equal(roda({ issues: [issue({ comentarios: [reserva(2, 3), parada(2, 2)] })] }).disparar.length, 1);
+  test('em_revisao + mergeada, com próxima etapa: disparada na seguinte, com o [x]', () => {
+    const r = transicao(est('em_revisao', { pr: 520, tentativas: 1, resposta: 'A' }), { tipo: 'mergeada', numero: 520, etapa: 2 }, ctxDe());
+    assert.equal(r.estado.estado, 'disparada');
+    assert.equal(r.estado.etapa, 3);
+    assert.equal(r.estado.pr, null);
+    assert.equal(r.estado.resposta, null);
+    assert.equal(r.estado.tentativas, 0);
+    assert.deepEqual(efeitos(r), ['disparar', 'marcar', 'painel']);
+    assert.deepEqual(r.efeitos.find((e) => e.tipo === 'marcar'), { tipo: 'marcar', etapa: 2 });
   });
 
-  test('issue grande cujo plano não está na main não dispara', () => {
-    assert.equal(roda({ arquivosDaMain: [] }).disparar.length, 0);
+  test('em_revisao + mergeada, na última etapa: entrega_aberta, com o PR final e o aviso', () => {
+    const r = transicao(est('em_revisao', { pr: 520 }), { tipo: 'mergeada', numero: 520, etapa: 2 }, ctxDe({ proximaEtapa: null }));
+    assert.equal(r.estado.estado, 'entrega_aberta');
+    assert.deepEqual(efeitos(r), ['comentar:entrega', 'marcar', 'painel', 'pr_final']);
   });
 
-  test('issue de uma etapa dispara sem plano', () => {
-    assert.equal(roda({ issues: [issue({ numero: 12, corpo: corpoPequeno })], arquivosDaMain: [] }).disparar.length, 1);
+  test(`disparada + relogio, há mais de ${DISPARO_HORAS} hora: dispara de novo e soma a tentativa`, () => {
+    const r = transicao(est('disparada', { desde: horasAtras(DISPARO_HORAS + 0.1) }), { tipo: 'relogio', prParado: null }, ctxDe());
+    assert.equal(r.estado.estado, 'disparada');
+    assert.equal(r.estado.tentativas, 1);
+    assert.equal(r.estado.desde, AGORA.toISOString());
+    assert.deepEqual(efeitos(r), ['disparar', 'painel']);
   });
 
-  test('issue sem etapa pendente não dispara', () => {
-    assert.equal(roda({ issues: [issue({ corpo: '## Etapas\n\n- [x] a\n' })] }).disparar.length, 0);
+  test(`executando + relogio, sem sinal há mais de ${SEM_SINAL_HORAS} horas: disparada, tentativa + 1`, () => {
+    const r = transicao(est('executando', { desde: horasAtras(SEM_SINAL_HORAS + 0.1) }), { tipo: 'relogio', prParado: null }, ctxDe());
+    assert.equal(r.estado.estado, 'disparada');
+    assert.equal(r.estado.tentativas, 1);
+    assert.deepEqual(efeitos(r), ['disparar', 'painel']);
   });
 
-  test('issue com PR aberto que a cita não dispara', () => {
-    const r = roda({ prs: [{ numero: 7, issue: 299, etapa: 2, portao: { merge: false, motivo: 'x', daSessao: false }, ultimaAtividade: horas(0.1) }] });
-    assert.equal(r.disparar.length, 0);
+  test('em_revisao + relogio com o PR parado: disparada, tentativa + 1, guardando o PR', () => {
+    const r = transicao(est('em_revisao', { pr: 520, desde: horasAtras(30) }), { tipo: 'relogio', prParado: 'o CI terminou em failure' }, ctxDe());
+    assert.equal(r.estado.estado, 'disparada');
+    assert.equal(r.estado.tentativas, 1);
+    assert.equal(r.estado.pr, 520);
+    assert.deepEqual(efeitos(r), ['disparar', 'painel']);
   });
 
-  test('PR de etapa que passa no portão é mergeado ali mesmo', () => {
-    const r = roda({ prs: [{ numero: 7, issue: 299, etapa: 2, portao: { merge: true, motivo: 'ok', daSessao: false }, ultimaAtividade: horas(0.1) }] });
-    assert.deepEqual(r.mergear, [7]);
-    assert.equal(r.disparar.length, 0);
+  for (const [de, extra, evento] of [
+    ['disparada', { desde: horasAtras(DISPARO_HORAS + 1) }, { prParado: null }],
+    ['executando', { desde: horasAtras(SEM_SINAL_HORAS + 1) }, { prParado: null }],
+    ['em_revisao', { pr: 520 }, { prParado: 'conflito com a entrega' }],
+  ]) {
+    test(`${de} + relogio na ${MAX_TENTATIVAS}ª tentativa: parada, com a pergunta do próprio Piloto`, () => {
+      const r = transicao(est(de, { tentativas: MAX_TENTATIVAS - 1, ...extra }), { tipo: 'relogio', ...evento }, ctxDe());
+      assert.equal(r.estado.estado, 'parada');
+      assert.deepEqual(r.estado.pergunta, perguntaDoPiloto(2));
+      assert.deepEqual(efeitos(r), ['comentar:parada', 'painel']);
+    });
+  }
+
+  for (const de of ['aguardando_plano', 'disparada', 'executando', 'parada', 'em_revisao', 'entrega_aberta']) {
+    test(`${de} + pausar: pausada, guardando o anterior`, () => {
+      const r = transicao(est(de), { tipo: 'pausar' }, ctxDe());
+      assert.equal(r.estado.estado, 'pausada');
+      assert.equal(r.estado.anterior, de);
+      assert.deepEqual(efeitos(r), ['painel', 'reagir:entendi']);
+    });
+  }
+
+  for (const de of ['aguardando_plano', 'disparada', 'executando', 'parada', 'em_revisao', 'entrega_aberta', 'pausada']) {
+    test(`${de} + status: estado igual, o painel e a reação`, () => {
+      const anterior = est(de);
+      const r = transicao(anterior, { tipo: 'status' }, ctxDe());
+      assert.equal(r.estado.estado, de);
+      assert.equal(r.estado.desde, anterior.desde);
+      assert.deepEqual(efeitos(r), ['painel', 'reagir:entendi']);
+    });
+
+    test(`${de} + fechada: concluida`, () => {
+      const r = transicao(est(de), { tipo: 'fechada' }, ctxDe());
+      assert.equal(r.estado.estado, 'concluida');
+      assert.deepEqual(efeitos(r), ['painel']);
+    });
+  }
+});
+
+describe('transicao: os pares inválidos', () => {
+  const invalido = (estado, evento, contexto = ctxDe()) => {
+    const r = transicao(estado, evento, contexto);
+    assert.equal(r.valida, false, `${estado?.estado} + ${evento.tipo}`);
+    assert.equal(r.estado, estado, 'o estado não muda');
+    assert.ok(r.aviso);
+    return r;
+  };
+
+  test('seguir fora de parada: o estado não muda e o comando ganha 😕', () => {
+    for (const de of ['aguardando_plano', 'disparada', 'executando', 'em_revisao', 'entrega_aberta', 'pausada', 'concluida']) {
+      assert.deepEqual(invalido(est(de), { tipo: 'seguir', texto: 'A' }).efeitos, [{ tipo: 'reagir', reacao: 'confuso' }]);
+    }
+    assert.deepEqual(invalido(null, { tipo: 'seguir', texto: 'A' }).efeitos, [{ tipo: 'reagir', reacao: 'confuso' }]);
   });
 
-  test('PR parado há mais de 2 horas por motivo da sessão retoma a sessão', () => {
-    const parado = { numero: 7, issue: 299, etapa: 2, portao: { merge: false, motivo: 'CI vermelho', daSessao: true }, ultimaAtividade: horas(3) };
-    const r = roda({ prs: [parado] });
-    assert.equal(r.disparar.length, 1);
-    assert.match(r.disparar[0].motivo, /CI vermelho/);
-    assert.equal(roda({ prs: [{ ...parado, ultimaAtividade: horas(1) }] }).disparar.length, 0);
+  test('comecei em parada e pr em aguardando_plano: só o aviso, sem reação', () => {
+    assert.deepEqual(invalido(est('parada'), { tipo: 'comecei' }).efeitos, []);
+    assert.deepEqual(invalido(est('aguardando_plano'), { tipo: 'pr', numero: 1 }).efeitos, []);
   });
 
-  test('PR com Revisar: sim esperando o usuário não dispara', () => {
-    const espera = { numero: 7, issue: 299, etapa: 2, portao: { merge: false, motivo: 'Revisar: sim', daSessao: false }, ultimaAtividade: horas(30) };
-    assert.equal(roda({ prs: [espera] }).disparar.length, 0);
+  test('qualquer evento em concluida é inválido (o relogio também)', () => {
+    for (const tipo of ['iniciar', 'seguir', 'pausar', 'status', 'plano', 'comecei', 'parei', 'pr', 'aprovado', 'mergeada', 'fechada', 'relogio']) {
+      const r = invalido(est('concluida'), { tipo });
+      assert.deepEqual(r.efeitos, ['iniciar', 'seguir', 'pausar', 'status'].includes(tipo) ? [{ tipo: 'reagir', reacao: 'confuso' }] : [], tipo);
+    }
   });
 
-  test('CI ainda rodando não conta como parado', () => {
-    const rodando = { numero: 7, issue: 299, etapa: 2, portao: { merge: false, motivo: 'CI rodando', daSessao: false }, ultimaAtividade: horas(5) };
-    assert.equal(roda({ prs: [rodando] }).disparar.length, 0);
+  test('iniciar com a issue já no Piloto é inválido', () => {
+    for (const de of ['aguardando_plano', 'disparada', 'executando', 'parada', 'em_revisao', 'entrega_aberta']) {
+      assert.deepEqual(invalido(est(de), { tipo: 'iniciar' }).efeitos, [{ tipo: 'reagir', reacao: 'confuso' }]);
+    }
+  });
+
+  test('iniciar sem etapa pendente (tudo em [x]) é inválido, sem estado ou em pausada', () => {
+    for (const anterior of [null, est('pausada', { anterior: 'entrega_aberta' })]) {
+      assert.deepEqual(invalido(anterior, { tipo: 'iniciar' }, ctxDe({ etapaDaVez: null, proximaEtapa: null })).efeitos, [{ tipo: 'reagir', reacao: 'confuso' }]);
+    }
+  });
+
+  test('pausar em pausada, e os eventos sem estado que não são o iniciar', () => {
+    invalido(est('pausada'), { tipo: 'pausar' });
+    for (const tipo of ['status', 'pausar', 'fechada', 'comecei', 'mergeada', 'relogio']) invalido(null, { tipo });
+  });
+
+  test('mergeada de outra etapa (o evento repetido) não marca a seguinte', () => {
+    const r = invalido(est('em_revisao', { etapa: 3 }), { tipo: 'mergeada', numero: 520, etapa: 2 });
+    assert.deepEqual(r.efeitos, []);
+    assert.match(r.aviso, /etapa 2/);
+  });
+
+  test('mergeada e aprovado fora de em_revisao', () => {
+    invalido(est('disparada'), { tipo: 'mergeada', numero: 520, etapa: 2 });
+    invalido(est('executando'), { tipo: 'aprovado', numero: 520 });
+  });
+});
+
+describe('transicao: o relógio, as tentativas e o histórico', () => {
+  test('relogio dentro do prazo, ou com o PR esperando o usuário, não muda nada e não avisa', () => {
+    for (const [de, extra, prParado] of [['disparada', { desde: horasAtras(0.5) }, null], ['executando', { desde: horasAtras(5) }, null], ['em_revisao', {}, null]]) {
+      const anterior = est(de, extra);
+      const r = transicao(anterior, { tipo: 'relogio', prParado }, ctxDe());
+      assert.equal(r.valida, true);
+      assert.equal(r.nada, true);
+      assert.equal(r.estado, anterior);
+      assert.deepEqual(r.efeitos, []);
+      assert.equal(r.aviso, null);
+    }
+  });
+
+  test('relogio em parada, pausada, aguardando_plano e entrega_aberta não faz nada', () => {
+    for (const de of ['parada', 'pausada', 'aguardando_plano', 'entrega_aberta']) {
+      const r = transicao(est(de, { desde: horasAtras(100) }), { tipo: 'relogio', prParado: 'x' }, ctxDe());
+      assert.equal(r.nada, true, de);
+    }
+  });
+
+  test(`${MAX_TENTATIVAS} relogio seguidos em executando sem sinal levam a parada`, () => {
+    let estado = est('executando');
+    let agora = AGORA;
+    const estados = [];
+    for (let i = 0; i < MAX_TENTATIVAS; i++) {
+      agora = new Date(agora.getTime() + (SEM_SINAL_HORAS + 1) * 3600_000);
+      estado = transicao(estado, { tipo: 'relogio', prParado: null }, ctxDe({ agora })).estado;
+      estados.push(`${estado.estado}:${estado.tentativas}`);
+      if (estado.estado === 'disparada') estado = transicao(estado, { tipo: 'comecei' }, ctxDe({ agora })).estado;
+    }
+    assert.deepEqual(estados, ['disparada:1', 'disparada:2', 'parada:2']);
+    assert.equal(estado.pergunta.texto, perguntaDoPiloto(2).texto);
+  });
+
+  test('pr, mergeada e seguir zeram a contagem', () => {
+    assert.equal(transicao(est('executando', { tentativas: 2 }), { tipo: 'pr', numero: 1 }, ctxDe()).estado.tentativas, 0);
+    assert.equal(transicao(est('em_revisao', { tentativas: 2 }), { tipo: 'mergeada', numero: 1, etapa: 2 }, ctxDe()).estado.tentativas, 0);
+    assert.equal(transicao(est('parada', { tentativas: 2 }), { tipo: 'seguir', texto: '' }, ctxDe()).estado.tentativas, 0);
+  });
+
+  test('o histórico ganha uma entrada por transição válida', () => {
+    const r = transicao(est('disparada', { historico: [{ evento: 'iniciar' }] }), { tipo: 'comecei' }, ctxDe());
+    assert.deepEqual(r.estado.historico.at(-1), { em: AGORA.toISOString(), de: 'disparada', para: 'executando', evento: 'comecei', nota: 'etapa 2' });
+    assert.equal(r.estado.historico.length, 2);
+    assert.equal(transicao(null, { tipo: 'iniciar' }, ctxDe()).estado.historico[0].de, null);
+  });
+
+  test(`o histórico fica nas últimas ${MAX_HISTORICO} transições`, () => {
+    const cheio = Array.from({ length: MAX_HISTORICO }, (_, i) => ({ evento: `e${i}` }));
+    const r = transicao(est('disparada', { historico: cheio }), { tipo: 'comecei' }, ctxDe());
+    assert.equal(r.estado.historico.length, MAX_HISTORICO);
+    assert.equal(r.estado.historico[0].evento, 'e1');
+    assert.equal(r.estado.historico.at(-1).evento, 'comecei');
+  });
+
+  test('a transição não muda o estado que recebeu', () => {
+    const anterior = est('disparada');
+    const copia = structuredClone(anterior);
+    transicao(anterior, { tipo: 'comecei' }, ctxDe());
+    assert.deepEqual(anterior, copia);
+  });
+
+  test('a mensagem do commit diz a issue, de onde, para onde e o evento', () => {
+    assert.equal(mensagemDoCommit(514, 'disparada', 'executando', 'comecei'), 'piloto: #514 disparada → executando (comecei)');
+    assert.equal(mensagemDoCommit(514, null, 'disparada', 'iniciar'), 'piloto: #514 sem estado → disparada (iniciar)');
+  });
+});
+
+describe('eventoDaSessao: o client_payload do repository_dispatch', () => {
+  const estado = (extra = {}) => est('executando', { etapa: 2, ...extra });
+  const pergunta = { texto: 'A ou B?', porque: 'x', opcoes: [{ letra: 'A', texto: 'a', recomendada: true }], feito: 'tudo', branch: 'feat/514-x' };
+
+  test('comecei, parei e pr viram o evento da máquina com os mesmos campos', () => {
+    assert.deepEqual(eventoDaSessao({ issue: 514, etapa: 2, evento: 'comecei' }, estado()), { evento: { tipo: 'comecei', etapa: 2 } });
+    assert.deepEqual(eventoDaSessao({ issue: 514, etapa: 2, evento: 'parei', dados: { pergunta } }, estado()), { evento: { tipo: 'parei', etapa: 2, pergunta } });
+    assert.deepEqual(eventoDaSessao({ issue: 514, etapa: 2, evento: 'pr', dados: { numero: 520 } }, estado()), { evento: { tipo: 'pr', etapa: 2, numero: 520 } });
+  });
+
+  test('a issue e a etapa podem vir como texto (o JSON do gh api)', () => {
+    assert.deepEqual(eventoDaSessao({ issue: '514', etapa: '2', evento: 'comecei' }, estado()), { evento: { tipo: 'comecei', etapa: 2 } });
+  });
+
+  test('sem issue, sem etapa ou com evento desconhecido: aviso', () => {
+    for (const payload of [null, {}, { etapa: 2, evento: 'comecei' }, { issue: 'x', etapa: 2, evento: 'comecei' }, { issue: 514, evento: 'comecei' }, { issue: 514, etapa: 0, evento: 'comecei' }]) {
+      assert.ok(eventoDaSessao(payload, estado()).aviso, JSON.stringify(payload));
+    }
+    for (const evento of [undefined, 'iniciar', 'seguir', 'mergeada', 'aprovado', 'relogio', 'acabei']) {
+      assert.match(eventoDaSessao({ issue: 514, etapa: 2, evento }, estado()).aviso, /evento/);
+    }
+  });
+
+  test('parei exige a pergunta com texto e ao menos uma opção', () => {
+    for (const dados of [undefined, {}, { pergunta: {} }, { pergunta: { texto: '  ', opcoes: pergunta.opcoes } }, { pergunta: { texto: 'A?' } }, { pergunta: { texto: 'A?', opcoes: [] } }]) {
+      assert.match(eventoDaSessao({ issue: 514, etapa: 2, evento: 'parei', dados }, estado()).aviso, /pergunta|opç/, JSON.stringify(dados));
+    }
+  });
+
+  test('parei recusa a opção sem letra ou sem texto', () => {
+    for (const opcoes of [[null], ['A'], [{ letra: 'A' }], [{ texto: 'a' }], [{ letra: ' ', texto: 'a' }], [pergunta.opcoes[0], { letra: 'B', texto: 2 }]]) {
+      assert.match(eventoDaSessao({ issue: 514, etapa: 2, evento: 'parei', dados: { pergunta: { texto: 'A?', opcoes } } }, estado()).aviso, /opção/, JSON.stringify(opcoes));
+    }
+  });
+
+  test('pr exige o número do PR', () => {
+    for (const dados of [undefined, {}, { numero: 'abc' }, { numero: 0 }]) {
+      assert.match(eventoDaSessao({ issue: 514, etapa: 2, evento: 'pr', dados }, estado()).aviso, /número/, JSON.stringify(dados));
+    }
+  });
+
+  test('a etapa tem de ser a do estado; sem estado, a issue não está no Piloto', () => {
+    assert.match(eventoDaSessao({ issue: 514, etapa: 3, evento: 'comecei' }, estado()).aviso, /etapa 3.*etapa 2/);
+    assert.match(eventoDaSessao({ issue: 514, etapa: 2, evento: 'comecei' }, null).aviso, /não está no Piloto/);
+  });
+});
+
+describe('lerComando: o comando no comentário do usuário', () => {
+  test('/piloto iniciar, pausar e status, sem diferenciar maiúsculas', () => {
+    assert.deepEqual(lerComando('/piloto iniciar'), { tipo: 'iniciar' });
+    assert.deepEqual(lerComando('/piloto pausar'), { tipo: 'pausar' });
+    assert.deepEqual(lerComando('/piloto status'), { tipo: 'status' });
+    assert.deepEqual(lerComando('/PILOTO Iniciar'), { tipo: 'iniciar' });
+    assert.deepEqual(lerComando('  /piloto   status  \n'), { tipo: 'status' });
+  });
+
+  test('/seguir leva o texto inteiro depois da palavra, com as maiúsculas dele', () => {
+    assert.deepEqual(lerComando('/seguir A'), { tipo: 'seguir', texto: 'A' });
+    assert.deepEqual(lerComando('/seguir pode ir com a A, mas sem o campo X'), { tipo: 'seguir', texto: 'pode ir com a A, mas sem o campo X' });
+    assert.deepEqual(lerComando('/Seguir B'), { tipo: 'seguir', texto: 'B' });
+  });
+
+  test('/seguir sozinho segue a recomendada: texto vazio', () => {
+    assert.deepEqual(lerComando('/seguir'), { tipo: 'seguir', texto: '' });
+    assert.deepEqual(lerComando('/seguir   '), { tipo: 'seguir', texto: '' });
+  });
+
+  test('só a primeira linha é o comando; o resto do comentário vai com o /seguir como contexto', () => {
+    assert.deepEqual(lerComando('/seguir A\r\n\r\nE renomeie o campo para `valor`.'), { tipo: 'seguir', texto: 'A\n\nE renomeie o campo para `valor`.' });
+    assert.deepEqual(lerComando('/seguir\nsegue a A'), { tipo: 'seguir', texto: 'segue a A' });
+    assert.deepEqual(lerComando('/piloto pausar\nvou olhar à mão'), { tipo: 'pausar' });
+    assert.equal(lerComando('Olha isto:\n/piloto iniciar'), null);
+  });
+
+  test('o que não é comando dá null', () => {
+    for (const texto of ['/piloto qualquer', '/piloto', '/piloto iniciar agora', '/seguirA', 'piloto iniciar', 'seguir A', '', null, undefined]) {
+      assert.equal(lerComando(texto), null, String(texto));
+    }
+  });
+});
+
+describe('eventoDoVigia', () => {
+  const agora = AGORA.getTime();
+  const base = { aberta: true, planoNaMain: false, pr: null, avaliado: null, agora };
+  const prAberto = { number: 520, state: 'open', merged_at: null, etapa: 2, head: { sha: 'abc1234' } };
+  const avaliado = (portao, h = 3) => ({ numero: 520, portao, ultimaAtividade: horasAtras(h) });
+
+  test('issue fechada vira fechada; concluida não recebe nada', () => {
+    assert.deepEqual(eventoDoVigia({ ...base, estado: est('executando'), aberta: false }), { tipo: 'fechada' });
+    assert.equal(eventoDoVigia({ ...base, estado: est('concluida'), aberta: false }), null);
+  });
+
+  test('aguardando_plano recebe o plano quando ele chega à main, e nada antes', () => {
+    assert.deepEqual(eventoDoVigia({ ...base, estado: est('aguardando_plano'), planoNaMain: true }), { tipo: 'plano' });
+    assert.equal(eventoDoVigia({ ...base, estado: est('aguardando_plano') }), null);
+  });
+
+  test('parada, pausada e entrega_aberta não recebem o relógio', () => {
+    for (const de of ['parada', 'pausada', 'entrega_aberta']) assert.equal(eventoDoVigia({ ...base, estado: est(de) }), null, de);
+  });
+
+  test('disparada e executando recebem o relógio', () => {
+    for (const de of ['disparada', 'executando']) assert.deepEqual(eventoDoVigia({ ...base, estado: est(de) }), { tipo: 'relogio', prParado: null });
+  });
+
+  test('em_revisao: o PR mergeado vira mergeada; o que passa no portão, aprovado', () => {
+    const estado = est('em_revisao', { pr: 520 });
+    assert.deepEqual(eventoDoVigia({ ...base, estado, pr: { ...prAberto, state: 'closed', merged_at: horasAtras(1) } }), { tipo: 'mergeada', numero: 520, etapa: 2 });
+    assert.deepEqual(eventoDoVigia({ ...base, estado, pr: prAberto, avaliado: avaliado({ merge: true }) }), { tipo: 'aprovado', numero: 520, sha: 'abc1234' });
+  });
+
+  test('em_revisao: o PR fechado sem merge conta como parado', () => {
+    const fechado = { ...prAberto, state: 'closed', merged_at: null };
+    assert.deepEqual(eventoDoVigia({ ...base, estado: est('em_revisao', { pr: 520 }), pr: fechado }), { tipo: 'relogio', prParado: 'o PR #520 foi fechado sem merge' });
+  });
+
+  test(`em_revisao: o PR parado há mais de ${PARADO_HORAS} horas por motivo da sessão vira o relógio com o motivo`, () => {
+    const estado = est('em_revisao', { pr: 520 });
+    const daSessao = { merge: false, motivo: 'o CI terminou em failure', daSessao: true };
+    assert.deepEqual(eventoDoVigia({ ...base, estado, pr: prAberto, avaliado: avaliado(daSessao, PARADO_HORAS + 1) }), { tipo: 'relogio', prParado: 'o CI terminou em failure' });
+    assert.deepEqual(eventoDoVigia({ ...base, estado, pr: prAberto, avaliado: avaliado(daSessao, 1) }), { tipo: 'relogio', prParado: null });
+    const doUsuario = { merge: false, motivo: 'Revisar: sim', daSessao: false };
+    assert.deepEqual(eventoDoVigia({ ...base, estado, pr: prAberto, avaliado: avaliado(doUsuario, 30) }), { tipo: 'relogio', prParado: null });
   });
 });
 
@@ -490,66 +829,215 @@ describe('PR final', () => {
 
 // ---------- executar: o GitHub e o gatilho de mentira ----------
 
-/** Um GitHub mínimo em memória: responde só ao que o `executar` pergunta e registra as escritas. */
+const b64 = (obj) => Buffer.from(JSON.stringify(obj), 'utf8').toString('base64');
+
+/**
+ * Um GitHub mínimo em memória: responde só ao que o `executar` pergunta e registra as escritas. A branch `piloto` e os
+ * `estado/<N>.json` ficam em `dados.estados` (o objeto, por issue); `dados.branchDoEstado` diz se a branch existe.
+ */
 function githubDeMentira(estado = {}) {
   const escritas = [];
+  let proximoId = 1000;
   const dados = {
-    issue: { number: 299, title: 'Trabalho grande anda sozinho', state: 'open', body: VALIDO.replace('- [ ] uma\n', '- [x] a\n- [ ] b\n- [ ] c\n'), labels: [{ name: 'manutenção' }], milestone: { title: 'Piloto' } },
+    issue: { number: 299, title: 'Trabalho grande anda sozinho', state: 'open', body: VALIDO.replace('- [ ] uma\n', '- [x] a\n- [ ] b\n- [ ] c\n'), labels: [{ name: 'manutenção' }] },
     comentarios: [aprovado()],
     pr: pr({ body: 'Refs #299\n\n<!-- piloto:etapa 2 -->' }),
     ci: verde,
     plano: PLANO.replace('**Revisar:** sim', '**Revisar:** não'),
+    estados: {},
+    branchDoEstado: true,
     ...estado,
   };
   const resposta = (corpo, status = 200) => ({ ok: status < 300, status, json: async () => corpo, text: async () => (typeof corpo === 'string' ? corpo : JSON.stringify(corpo)) });
+  const semCorpo = () => ({ ok: true, status: 204, json: async () => { throw new Error('sem corpo'); }, text: async () => '' });
   const fetch = async (url, init = {}) => {
     const metodo = init.method ?? 'GET';
-    const caminho = new URL(url).pathname.replace('/repos/o/r', '');
-    if (metodo !== 'GET') escritas.push({ metodo, caminho, corpo: init.body ? JSON.parse(init.body) : null, token: init.headers?.Authorization, url });
-    if (url.startsWith('https://gatilho')) return resposta({ claude_code_session_url: 'https://claude.ai/code/s' });
+    const u = new URL(url);
+    const caminho = u.pathname.replace('/repos/o/r', '');
+    const corpo = init.body ? JSON.parse(init.body) : null;
+    if (metodo !== 'GET') escritas.push({ metodo, caminho, corpo, token: init.headers?.Authorization, url });
+    if (url.startsWith('https://gatilho')) return dados.falharDisparo ? resposta({ message: 'fora' }, 503) : resposta({ claude_code_session_url: 'https://claude.ai/code/s' });
+
+    // a branch piloto e o estado
+    if (caminho === '/git/ref/heads/piloto') return dados.branchDoEstado ? resposta({ object: { sha: 'raiz' } }) : resposta({ message: 'Not Found' }, 404);
+    if (metodo === 'POST' && caminho === '/git/trees') return resposta({ sha: 'arvore' });
+    if (metodo === 'POST' && caminho === '/git/commits') return resposta({ sha: 'commit' });
+    if (metodo === 'POST' && caminho === '/git/refs') { dados.branchDoEstado = true; return resposta({ ref: corpo.ref }); }
+    const doEstado = /^\/contents\/estado\/(\d+)\.json$/.exec(caminho);
+    if (doEstado) {
+      const n = Number(doEstado[1]);
+      if (metodo === 'PUT') {
+        if (!dados.branchDoEstado) return resposta({ message: 'Branch piloto not found' }, 404);
+        dados.estados[n] = JSON.parse(Buffer.from(corpo.content, 'base64').toString('utf8'));
+        return resposta({ content: { sha: `sha-${escritas.length}` } });
+      }
+      return dados.branchDoEstado && dados.estados[n] ? resposta({ content: b64(dados.estados[n]), sha: 'sha-lido' }) : resposta({ message: 'Not Found' }, 404);
+    }
+    if (caminho === '/contents/estado') return dados.branchDoEstado ? resposta(Object.keys(dados.estados).map((n) => ({ name: `${n}.json` }))) : resposta({ message: 'Not Found' }, 404);
+
     const alvo = metodo === 'PATCH' ? (dados.issues ?? [dados.issue]).find((i) => caminho === `/issues/${i.number}`) : null;
-    if (alvo) { Object.assign(alvo, JSON.parse(init.body)); return resposta(alvo); }
-    if (metodo === 'DELETE' && caminho.startsWith('/git/refs/heads/')) return dados.falharDelete ? resposta({ message: 'Reference does not exist' }, 422) : { ok: true, status: 204, json: async () => { throw new Error('sem corpo'); }, text: async () => '' };
-    if (metodo === 'PUT' && caminho === '/pulls/7/merge') return dados.falharMerge ? resposta({ message: 'conflito' }, 409) : resposta({ merged: true });
+    if (alvo) { Object.assign(alvo, corpo); return resposta(alvo); }
+    if (metodo === 'DELETE' && caminho.startsWith('/git/refs/heads/')) return dados.falharDelete ? resposta({ message: 'Reference does not exist' }, 422) : semCorpo();
+    if (metodo === 'PUT' && caminho === `/pulls/${dados.pr.number}/merge`) {
+      if (dados.falharMerge) return resposta({ message: 'conflito' }, 409);
+      // No ensaio de mesa, o merge fecha o PR e o põe entre os fechados da entrega, como o GitHub faria.
+      if (dados.registrarMerges) {
+        Object.assign(dados.pr, { state: 'closed', merged_at: AGORA_EXEC.toISOString() });
+        dados.fechados = [...(dados.fechados ?? []), { ...dados.pr, title: `chore: etapa do PR ${dados.pr.number}`, html_url: `https://x/${dados.pr.number}` }];
+      }
+      return resposta({ merged: true });
+    }
     if (metodo === 'POST' && caminho === '/pulls') return dados.falharPrFinal ? resposta({ message: 'erro' }, 500) : resposta({ number: 50, html_url: 'https://x/50' });
+    if (metodo === 'PATCH' && /^\/issues\/comments\/\d+$/.test(caminho)) return dados.falharPainel ? resposta({ message: 'não' }, dados.falharPainel) : resposta({ id: Number(caminho.split('/').pop()) });
+    if (metodo === 'POST' && /^\/issues\/comments\/\d+\/reactions$/.test(caminho)) return resposta({ id: 1 });
     if (caminho === '/issues/299') return resposta(dados.issue);
     const outra = /^\/issues\/(\d+)$/.exec(caminho);
     if (outra && (dados.issues ?? []).some((i) => i.number === Number(outra[1]))) return resposta(dados.issues.find((i) => i.number === Number(outra[1])));
-    if (metodo === 'POST' && dados.falharAviso && /^\/issues\/\d+\/comments$/.test(caminho)) return resposta({ message: 'erro' }, 500);
+    if (metodo === 'POST' && /^\/issues\/\d+\/comments$/.test(caminho)) return dados.falharComentario ? resposta({ message: 'erro' }, 500) : resposta({ id: proximoId++ });
     if (/^\/issues\/\d+\/comments$/.test(caminho)) return resposta(dados.comentarios);
-    if (caminho === '/pulls/7') return resposta(dados.pr);
-    if (caminho === '/pulls') return resposta(new URL(url).searchParams.get('state') === 'closed' ? (dados.fechados ?? []) : (dados.abertos ?? []));
+    if (caminho === `/pulls/${dados.pr.number}`) return resposta(dados.pr);
+    if (caminho === '/pulls') {
+      const estadoPedido = u.searchParams.get('state');
+      if (estadoPedido === 'closed') return resposta(dados.fechados ?? []);
+      if (u.searchParams.get('base') === 'main') return resposta(dados.finalAberto ? [{ number: 50 }] : []);
+      return resposta(dados.abertos ?? []);
+    }
     if (caminho.startsWith('/commits/') && caminho.endsWith('/pulls')) return resposta([dados.pr]);
     if (caminho.startsWith('/actions/runs')) return resposta({ workflow_runs: dados.ci.run ? [{ name: 'CI', ...dados.ci.run }] : [] });
     if (caminho.endsWith('/check-runs')) return resposta({ check_runs: dados.ci.checks });
-    if (caminho === '/contents/docs/plan') return resposta([{ type: 'file', name: 'fluxo.md', path: 'docs/plan/fluxo.md' }]);
+    if (caminho === '/contents/docs/plan') return resposta(dados.semPlano ? [] : [{ type: 'file', name: 'fluxo.md', path: 'docs/plan/fluxo.md' }]);
     if (caminho === '/contents/docs/plan/fluxo.md') return resposta(dados.plano);
-    if (caminho === '/milestones') return resposta([{ number: 1, title: 'Piloto' }]);
-    if (caminho === '/issues') return resposta(dados.issues ?? [dados.issue]);
     return resposta({ message: `sem rota ${metodo} ${caminho}` }, 404);
   };
   return { fetch, escritas, dados };
 }
 
-const AMBIENTE = { GITHUB_REPOSITORY: 'o/r', GITHUB_TOKEN: 't', PILOTO_GATILHO_URL: 'https://gatilho/fire', PILOTO_GATILHO_TOKEN: 'g', PILOTO_GH_TOKEN: 'p' };
+const AMBIENTE = { GITHUB_REPOSITORY: 'o/r', GITHUB_TOKEN: 't', PILOTO_GATILHO_URL: 'https://gatilho/fire', PILOTO_GATILHO_TOKEN: 'g', PILOTO_APP_TOKEN: 'p' };
 const eventoCi = { workflow_run: { head_sha: SHA, pull_requests: [{ number: 7 }] } };
-const rodar = (gh, nome, evento, ambiente = AMBIENTE) => executar({ nome, evento, ambiente, fetch: gh.fetch, agora: new Date('2026-10-27T12:00:00Z'), log: () => {} });
+const AGORA_EXEC = new Date('2026-10-27T12:00:00Z');
+const rodar = (gh, nome, evento, ambiente = AMBIENTE, log = () => {}) => executar({ nome, evento, ambiente, fetch: gh.fetch, agora: AGORA_EXEC, log });
+const disparos = (gh) => gh.escritas.filter((e) => e.url.startsWith('https://gatilho'));
+const gravacoes = (gh) => gh.escritas.filter((e) => e.metodo === 'PUT' && e.caminho.startsWith('/contents/estado/'));
+/** O estado da #299 em revisão do PR 7, na etapa 2. */
+const emRevisao = (extra = {}) => ({
+  versao: 1, issue: 299, estado: 'em_revisao', etapa: 2, desde: '2026-10-27T09:00:00Z', tentativas: 0, entrega: 'entrega/299-fluxo', pr: 7,
+  painel: 77, sessao: null, pergunta: null, resposta: null, anterior: null, historico: [], ...extra,
+});
 
-describe('executar', () => {
-  test('workflow_run com portões verdes: squash na entrega, [x] na issue e disparo da próxima etapa', async () => {
+describe('executar: a entrada no Piloto', () => {
+  test('workflow_dispatch com número cria a branch piloto, grava estado/<N>.json em disparada e dispara', async () => {
+    const gh = githubDeMentira({ branchDoEstado: false });
+    await rodar(gh, 'workflow_dispatch', { inputs: { issue: '299' } });
+    const commit = gh.escritas.find((e) => e.caminho === '/git/commits');
+    assert.deepEqual(commit.corpo.parents, []);
+    const arvore = gh.escritas.find((e) => e.caminho === '/git/trees');
+    assert.deepEqual(arvore.corpo.tree.map((t) => t.path), ['README.md']);
+    assert.equal(gh.escritas.find((e) => e.caminho === '/git/refs').corpo.ref, 'refs/heads/piloto');
+    const [primeira] = gravacoes(gh);
+    assert.equal(primeira.corpo.branch, 'piloto');
+    assert.equal(primeira.corpo.message, 'piloto: #299 sem estado → disparada (iniciar)');
+    assert.equal(primeira.token, 'Bearer t');
+    const salvo = gh.dados.estados[299];
+    assert.equal(salvo.estado, 'disparada');
+    assert.equal(salvo.etapa, 2);
+    assert.equal(salvo.entrega, 'entrega/299-fluxo');
+    assert.equal(salvo.sessao, 'https://claude.ai/code/s');
+    assert.equal(salvo.painel, 1000);
+    assert.deepEqual(disparos(gh).map((d) => d.corpo), [{ text: 'Issue #299' }]);
+    assert.equal(disparos(gh)[0].token, 'Bearer g');
+  });
+
+  test('o disparo vem depois da gravação, e o painel antes dela', async () => {
     const gh = githubDeMentira();
+    await rodar(gh, 'workflow_dispatch', { inputs: { issue: '299' } });
+    const ordem = gh.escritas.map((e) => (e.url.startsWith('https://gatilho') ? 'disparar' : e.caminho.startsWith('/contents/estado') ? 'gravar' : e.caminho));
+    assert.deepEqual(ordem, ['/issues/299/comments', 'gravar', 'disparar', 'gravar']);
+  });
+
+  test('a issue grande sem plano na main fica em aguardando_plano, sem disparo', async () => {
+    const gh = githubDeMentira({ semPlano: true });
+    await rodar(gh, 'workflow_dispatch', { inputs: { issue: '299' } });
+    assert.equal(gh.dados.estados[299].estado, 'aguardando_plano');
+    assert.equal(disparos(gh).length, 0);
+  });
+
+  test('contrato inválido: a recusa com as faltas, nenhum estado gravado e nenhum disparo', async () => {
+    const gh = githubDeMentira();
+    Object.assign(gh.dados.issue, { body: '## Etapas\n\n- [ ] uma\n' });
+    const logs = [];
+    await rodar(gh, 'workflow_dispatch', { inputs: { issue: '299' } }, AMBIENTE, (m) => logs.push(m));
+    assert.deepEqual(gh.escritas.map((e) => e.caminho), ['/issues/299/comments']);
+    assert.match(gh.escritas[0].corpo.body, /Pronto quando/);
+    assert.equal(gh.dados.estados[299], undefined);
+    assert.ok(logs.some((m) => m.startsWith('::warning::') && m.includes('Pronto quando')));
+  });
+
+  test('com o PR da etapa já aberto, entra em em_revisao sem disparar', async () => {
+    const gh = githubDeMentira({ abertos: [pr({ body: 'Refs #299\n\n<!-- piloto:etapa 2 -->' })] });
+    await rodar(gh, 'workflow_dispatch', { inputs: { issue: '299' } });
+    assert.equal(gh.dados.estados[299].estado, 'em_revisao');
+    assert.equal(gh.dados.estados[299].pr, 7);
+    assert.equal(disparos(gh).length, 0);
+  });
+
+  test('iniciar numa issue fechada não grava nem dispara', async () => {
+    const gh = githubDeMentira();
+    gh.dados.issue.state = 'closed';
+    await rodar(gh, 'workflow_dispatch', { inputs: { issue: '299' } });
+    assert.deepEqual(gh.escritas, []);
+  });
+
+  test('iniciar com a issue já no Piloto não muda nada', async () => {
+    const gh = githubDeMentira({ estados: { 299: emRevisao({ estado: 'executando', pr: null }) } });
+    const logs = [];
+    await rodar(gh, 'workflow_dispatch', { inputs: { issue: '299' } }, AMBIENTE, (m) => logs.push(m));
+    assert.deepEqual(gh.escritas, []);
+    assert.ok(logs.some((m) => m.startsWith('::warning::#299: o evento iniciar não vale no estado executando')));
+  });
+
+  test('sem os segredos do gatilho, grava disparada e pula o disparo sem falhar', async () => {
+    const gh = githubDeMentira();
+    await rodar(gh, 'workflow_dispatch', { inputs: { issue: '299' } }, { GITHUB_REPOSITORY: 'o/r', GITHUB_TOKEN: 't' });
+    assert.equal(gh.dados.estados[299].estado, 'disparada');
+    assert.equal(disparos(gh).length, 0);
+  });
+
+  test('o disparo que falha deixa disparada gravada, para o relógio redisparar', async () => {
+    const gh = githubDeMentira({ falharDisparo: true });
+    await assert.rejects(rodar(gh, 'workflow_dispatch', { inputs: { issue: '299' } }), /disparo da #299: 503/);
+    assert.equal(gh.dados.estados[299].estado, 'disparada');
+  });
+
+  test('o efeito que falha antes da gravação não grava a transição', async () => {
+    const gh = githubDeMentira({ falharComentario: true });
+    await assert.rejects(rodar(gh, 'workflow_dispatch', { inputs: { issue: '299' } }), /500/);
+    assert.equal(gh.dados.estados[299], undefined);
+    assert.equal(disparos(gh).length, 0);
+  });
+});
+
+describe('executar: o portão e o merge', () => {
+  test('CI verde com parecer aprovado: squash, [x], disparada na etapa seguinte e o disparo', async () => {
+    const gh = githubDeMentira({ estados: { 299: emRevisao() } });
     await rodar(gh, 'workflow_run', eventoCi);
     const merge = gh.escritas.find((e) => e.caminho === '/pulls/7/merge');
     assert.equal(merge.corpo.merge_method, 'squash');
     assert.equal(merge.corpo.sha, SHA);
     assert.match(gh.dados.issue.body, /- \[x\] b/);
-    const disparo = gh.escritas.find((e) => e.url.startsWith('https://gatilho'));
-    assert.deepEqual(disparo.corpo, { text: 'Issue #299' });
-    assert.equal(disparo.token, 'Bearer g');
+    const salvo = gh.dados.estados[299];
+    assert.equal(salvo.estado, 'disparada');
+    assert.equal(salvo.etapa, 3);
+    assert.equal(salvo.pr, null);
+    assert.deepEqual(salvo.historico.map((h) => `${h.de}→${h.para} (${h.evento})`), ['em_revisao→em_revisao (aprovado)', 'em_revisao→disparada (mergeada)']);
+    assert.deepEqual(gravacoes(gh).map((g) => g.corpo.message), [
+      'piloto: #299 em_revisao → em_revisao (aprovado)', 'piloto: #299 em_revisao → disparada (mergeada)', 'piloto: #299 sessão da etapa 3',
+    ]);
+    assert.deepEqual(disparos(gh).map((d) => d.corpo), [{ text: 'Issue #299' }]);
+    assert.ok(gh.escritas.some((e) => e.metodo === 'PATCH' && e.caminho === '/issues/comments/77'), 'o painel é editado no lugar');
   });
 
   test('depois do squash apaga a branch da etapa', async () => {
-    const gh = githubDeMentira();
+    const gh = githubDeMentira({ estados: { 299: emRevisao() } });
     await rodar(gh, 'workflow_run', eventoCi);
     const apagou = gh.escritas.filter((e) => e.metodo === 'DELETE');
     assert.deepEqual(apagou.map((e) => e.caminho), ['/git/refs/heads/chore/299-x']);
@@ -557,69 +1045,96 @@ describe('executar', () => {
   });
 
   test('branch de fork não é apagada', async () => {
-    const gh = githubDeMentira({ pr: pr({ body: 'Refs #299\n\n<!-- piloto:etapa 2 -->', head: { sha: SHA, ref: 'chore/299-x', repo: { full_name: 'fulano/r' } } }) });
+    const gh = githubDeMentira({ estados: { 299: emRevisao() }, pr: pr({ body: 'Refs #299\n\n<!-- piloto:etapa 2 -->', head: { sha: SHA, ref: 'chore/299-x', repo: { full_name: 'fulano/r' } } }) });
     await rodar(gh, 'workflow_run', eventoCi);
     assert.ok(gh.escritas.some((e) => e.caminho === '/pulls/7/merge'));
     assert.equal(gh.escritas.some((e) => e.metodo === 'DELETE'), false);
   });
 
   test('a entrega/* nunca é apagada', async () => {
-    const gh = githubDeMentira({ pr: pr({ body: 'Refs #299\n\n<!-- piloto:etapa 2 -->', head: { sha: SHA, ref: 'entrega/299-fluxo', repo: { full_name: 'o/r' } } }) });
+    const gh = githubDeMentira({ estados: { 299: emRevisao() }, pr: pr({ body: 'Refs #299\n\n<!-- piloto:etapa 2 -->', head: { sha: SHA, ref: 'entrega/299-fluxo', repo: { full_name: 'o/r' } } }) });
     await rodar(gh, 'workflow_run', eventoCi);
     assert.equal(gh.escritas.some((e) => e.metodo === 'DELETE'), false);
   });
 
   test('falha ao apagar a branch não derruba o job: o [x] e o disparo seguem', async () => {
-    const gh = githubDeMentira({ falharDelete: true });
+    const gh = githubDeMentira({ estados: { 299: emRevisao() }, falharDelete: true });
     const logs = [];
-    await executar({ nome: 'workflow_run', evento: eventoCi, ambiente: AMBIENTE, fetch: gh.fetch, agora: new Date('2026-10-27T12:00:00Z'), log: (m) => logs.push(m) });
+    await rodar(gh, 'workflow_run', eventoCi, AMBIENTE, (m) => logs.push(m));
     assert.match(gh.dados.issue.body, /- \[x\] b/);
-    assert.ok(gh.escritas.some((e) => e.url.startsWith('https://gatilho')));
+    assert.equal(disparos(gh).length, 1);
     assert.ok(logs.some((m) => m.startsWith('::warning::') && m.includes('chore/299-x')));
   });
 
-  test('portão fechado: não faz merge nem marca nada', async () => {
-    const gh = githubDeMentira({ comentarios: [] });
+  test('portão fechado: não faz merge, nem marca, nem grava', async () => {
+    const gh = githubDeMentira({ estados: { 299: emRevisao() }, comentarios: [] });
     await rodar(gh, 'workflow_run', eventoCi);
     assert.deepEqual(gh.escritas, []);
   });
 
   test('Revisar: sim: espera o merge do usuário', async () => {
-    const gh = githubDeMentira({ plano: PLANO });
+    const gh = githubDeMentira({ estados: { 299: emRevisao() }, plano: PLANO });
     await rodar(gh, 'workflow_run', eventoCi);
     assert.deepEqual(gh.escritas, []);
   });
 
-  test('sem os segredos do gatilho, marca o [x] e pula o disparo sem falhar', async () => {
+  test('parecer de quem não tem acesso ao repositório não libera o merge', async () => {
+    const gh = githubDeMentira({ estados: { 299: emRevisao() }, comentarios: [{ ...aprovado(), author_association: 'NONE' }] });
+    await rodar(gh, 'workflow_run', eventoCi);
+    assert.deepEqual(gh.escritas, []);
+  });
+
+  test('o portão aprovado numa issue fora do Piloto não faz nada', async () => {
     const gh = githubDeMentira();
-    await rodar(gh, 'workflow_run', eventoCi, { GITHUB_REPOSITORY: 'o/r', GITHUB_TOKEN: 't' });
-    assert.match(gh.dados.issue.body, /- \[x\] b/);
-    assert.equal(gh.escritas.some((e) => e.url.startsWith('https://gatilho')), false);
+    await rodar(gh, 'workflow_run', eventoCi);
+    assert.deepEqual(gh.escritas, []);
+  });
+
+  test('o comentário de parecer num PR também passa pelo portão', async () => {
+    const gh = githubDeMentira({ estados: { 299: emRevisao() } });
+    await rodar(gh, 'issue_comment', { issue: { number: 7, pull_request: {} }, comment: { body: aprovado().body } });
+    assert.ok(gh.escritas.some((e) => e.caminho === '/pulls/7/merge'));
+  });
+
+  test('sem PR para o SHA não faz nada', async () => {
+    const gh = githubDeMentira();
+    const fetch = async (url, init) => (/\/commits\/.+\/pulls/.test(url) ? { ok: true, status: 200, json: async () => [], text: async () => '[]' } : gh.fetch(url, init));
+    await executar({ nome: 'workflow_run', evento: { workflow_run: { head_sha: SHA, pull_requests: [] } }, ambiente: AMBIENTE, fetch, agora: new Date(), log: () => {} });
+    assert.deepEqual(gh.escritas, []);
   });
 
   test('o merge do usuário numa etapa Revisar: sim marca o [x] e dispara a próxima', async () => {
-    const gh = githubDeMentira();
-    const evento = { action: 'closed', pull_request: { ...gh.dados.pr, merged: true, state: 'closed' } };
-    await rodar(gh, 'pull_request', evento);
+    const gh = githubDeMentira({ estados: { 299: emRevisao() } });
+    await rodar(gh, 'pull_request', { action: 'closed', pull_request: { ...gh.dados.pr, merged: true, state: 'closed' } });
     assert.equal(gh.escritas.some((e) => e.caminho === '/pulls/7/merge'), false);
     assert.match(gh.dados.issue.body, /- \[x\] b/);
-    assert.ok(gh.escritas.some((e) => e.url.startsWith('https://gatilho')));
+    assert.equal(gh.dados.estados[299].estado, 'disparada');
+    assert.equal(disparos(gh).length, 1);
   });
 
   test('PR fechado sem merge não marca nada', async () => {
-    const gh = githubDeMentira();
+    const gh = githubDeMentira({ estados: { 299: emRevisao() } });
     await rodar(gh, 'pull_request', { action: 'closed', pull_request: { ...gh.dados.pr, merged: false } });
     assert.deepEqual(gh.escritas, []);
   });
 
-  test('o evento repetido não marca a etapa seguinte', async () => {
-    const gh = githubDeMentira({ issue: { number: 299, title: 't', state: 'open', body: '## Etapas\n\n- [x] a\n- [x] b\n- [ ] c\n', milestone: { title: 'Piloto' } } });
+  test('o mergeada refeito depois de o [x] já ter sido escrito não pula a etapa seguinte', async () => {
+    const gh = githubDeMentira({ estados: { 299: emRevisao() } });
+    gh.dados.issue.body = gh.dados.issue.body.replace('- [ ] b', '- [x] b');
+    await rodar(gh, 'pull_request', { action: 'closed', pull_request: { ...gh.dados.pr, merged: true } });
+    assert.equal(gh.dados.estados[299].estado, 'disparada');
+    assert.equal(gh.dados.estados[299].etapa, 3);
+    assert.match(gh.dados.issue.body, /- \[ \] c/);
+  });
+
+  test('o evento de merge repetido não marca a etapa seguinte', async () => {
+    const gh = githubDeMentira({ estados: { 299: emRevisao({ estado: 'disparada', etapa: 3, pr: null }) } });
     await rodar(gh, 'pull_request', { action: 'closed', pull_request: { ...gh.dados.pr, merged: true } });
     assert.deepEqual(gh.escritas, []);
   });
 
-  test('a última etapa abre o PR final com o PILOTO_GH_TOKEN e Closes', async () => {
-    const gh = githubDeMentira({ issue: { number: 299, title: 'Trabalho grande', state: 'open', body: '## Etapas\n\n- [x] a\n- [ ] b\n', milestone: { title: 'Piloto' } } });
+  test('a última etapa abre o PR final com o token do App e grava entrega_aberta com ele', async () => {
+    const gh = githubDeMentira({ estados: { 299: emRevisao() }, issue: { number: 299, title: 'Trabalho grande', state: 'open', body: '## Etapas\n\n- [x] a\n- [ ] b\n' } });
     await rodar(gh, 'workflow_run', eventoCi);
     const final = gh.escritas.find((e) => e.caminho === '/pulls');
     assert.equal(final.token, 'Bearer p');
@@ -627,112 +1142,577 @@ describe('executar', () => {
     assert.equal(final.corpo.head, 'entrega/299-fluxo');
     assert.match(final.corpo.body, /^Closes #299/);
     assert.match(final.corpo.title, /^\w+: Trabalho grande \(#299\)$/);
+    assert.match(gh.dados.issue.body, /- \[x\] b/);
+    assert.equal(gh.dados.estados[299].estado, 'entrega_aberta');
+    assert.equal(gh.dados.estados[299].pr, 50);
+    const aviso = gh.escritas.find((e) => e.caminho === '/issues/299/comments');
+    assert.match(aviso.corpo.body, /PR #50/);
+    assert.equal(disparos(gh).length, 0);
   });
 
-  test('sem PR para o SHA não faz nada', async () => {
-    const gh = githubDeMentira();
-    gh.dados.pr = null;
-    const fetch = async (url, init) => (/\/commits\/.+\/pulls/.test(url) ? { ok: true, status: 200, json: async () => [], text: async () => '[]' } : gh.fetch(url, init));
-    await executar({ nome: 'workflow_run', evento: { workflow_run: { head_sha: SHA, pull_requests: [] } }, ambiente: AMBIENTE, fetch, agora: new Date(), log: () => {} });
-    assert.deepEqual(gh.escritas, []);
-  });
-
-  test('parecer de quem não tem acesso ao repositório não libera o merge', async () => {
-    const gh = githubDeMentira({ comentarios: [{ ...aprovado(), author_association: 'NONE' }] });
-    await rodar(gh, 'workflow_run', eventoCi);
-    assert.deepEqual(gh.escritas, []);
-  });
-
-  test('o PR final que falha não deixa o [x] da última etapa para trás', async () => {
-    const gh = githubDeMentira({ falharPrFinal: true, issue: { number: 299, title: 't', state: 'open', body: '## Etapas\n\n- [x] a\n- [ ] b\n', milestone: { title: 'Piloto' } } });
+  test('o PR final que falha não grava entrega_aberta: o vigia refaz', async () => {
+    const gh = githubDeMentira({ estados: { 299: emRevisao() }, falharPrFinal: true, issue: { number: 299, title: 't', state: 'open', body: '## Etapas\n\n- [x] a\n- [ ] b\n' } });
     await assert.rejects(rodar(gh, 'workflow_run', eventoCi), /falha/);
-    assert.match(gh.dados.issue.body, /- \[ \] b/);
+    assert.equal(gh.dados.estados[299].estado, 'em_revisao');
+  });
+});
+
+describe('executar: os eventos da sessão', () => {
+  const despacho = (client_payload, action = 'piloto') => ({ action, client_payload });
+  const disparada = (extra = {}) => emRevisao({ estado: 'disparada', pr: null, ...extra });
+
+  test('comecei leva disparada a executando, sem comentar na issue', async () => {
+    const gh = githubDeMentira({ estados: { 299: disparada() } });
+    await rodar(gh, 'repository_dispatch', despacho({ issue: 299, etapa: 2, evento: 'comecei' }));
+    assert.equal(gh.dados.estados[299].estado, 'executando');
+    assert.equal(gravacoes(gh)[0].corpo.message, 'piloto: #299 disparada → executando (comecei)');
+    assert.equal(gh.escritas.filter((e) => e.metodo === 'POST' && /\/issues\/\d+\/comments$/.test(e.caminho)).length, 0);
+    assert.deepEqual(disparos(gh), []);
+  });
+
+  test('parei grava parada com a pergunta do payload', async () => {
+    const gh = githubDeMentira({ estados: { 299: disparada({ estado: 'executando' }) } });
+    await rodar(gh, 'repository_dispatch', despacho({ issue: 299, etapa: 2, evento: 'parei', dados: { pergunta: PERGUNTA } }));
+    assert.equal(gh.dados.estados[299].estado, 'parada');
+    assert.deepEqual(gh.dados.estados[299].pergunta, PERGUNTA);
+  });
+
+  test('pr leva a em_revisao com o número', async () => {
+    const gh = githubDeMentira({ estados: { 299: disparada({ estado: 'executando', tentativas: 2 }) } });
+    await rodar(gh, 'repository_dispatch', despacho({ issue: 299, etapa: 2, evento: 'pr', dados: { numero: 7 } }));
+    assert.equal(gh.dados.estados[299].estado, 'em_revisao');
+    assert.equal(gh.dados.estados[299].pr, 7);
+    assert.equal(gh.dados.estados[299].tentativas, 0);
+  });
+
+  test('payload sem issue, com evento desconhecido ou de outra etapa: aviso no log, estado intacto', async () => {
+    for (const payload of [{ etapa: 2, evento: 'comecei' }, { issue: 299, etapa: 2, evento: 'acabei' }, { issue: 299, etapa: 3, evento: 'comecei' }, { issue: 299, etapa: 2, evento: 'pr', dados: {} }]) {
+      const gh = githubDeMentira({ estados: { 299: disparada() } });
+      const linhas = [];
+      await rodar(gh, 'repository_dispatch', despacho(payload), AMBIENTE, (l) => linhas.push(l));
+      assert.deepEqual(gh.escritas, [], JSON.stringify(payload));
+      assert.equal(gh.dados.estados[299].estado, 'disparada');
+      assert.ok(linhas.some((l) => l.startsWith('::warning::')), JSON.stringify(payload));
+    }
+  });
+
+  test('o evento válido no payload mas fora da tabela (comecei em parada) só avisa', async () => {
+    const gh = githubDeMentira({ estados: { 299: disparada({ estado: 'parada', pergunta: PERGUNTA }) } });
+    const linhas = [];
+    await rodar(gh, 'repository_dispatch', despacho({ issue: 299, etapa: 2, evento: 'comecei' }), AMBIENTE, (l) => linhas.push(l));
+    assert.deepEqual(gh.escritas, []);
+    assert.ok(linhas.some((l) => /::warning::#299: o evento comecei não vale no estado parada/.test(l)));
+  });
+
+  test('repository_dispatch de outro event_type é ignorado', async () => {
+    const gh = githubDeMentira({ estados: { 299: disparada() } });
+    const linhas = [];
+    await rodar(gh, 'repository_dispatch', despacho({ issue: 299, etapa: 2, evento: 'comecei' }, 'outro'), AMBIENTE, (l) => linhas.push(l));
+    assert.deepEqual(gh.escritas, []);
+    assert.equal(gh.dados.estados[299].estado, 'disparada');
+    assert.ok(linhas.some((l) => /ignorado/.test(l)));
+  });
+});
+
+describe('executar: o vigia e os outros eventos', () => {
+  test('push na main com o plano leva aguardando_plano a disparada', async () => {
+    const gh = githubDeMentira({ estados: { 299: emRevisao({ estado: 'aguardando_plano', entrega: null, pr: null }) } });
+    await rodar(gh, 'push', {});
+    assert.equal(gh.dados.estados[299].estado, 'disparada');
+    assert.equal(gh.dados.estados[299].entrega, 'entrega/299-fluxo');
+    assert.equal(disparos(gh).length, 1);
+  });
+
+  test('aguardando_plano sem o plano na main continua esperando', async () => {
+    const gh = githubDeMentira({ semPlano: true, estados: { 299: emRevisao({ estado: 'aguardando_plano', entrega: null, pr: null }) } });
+    await rodar(gh, 'push', {});
+    assert.deepEqual(gh.escritas, []);
+  });
+
+  test('issues: closed grava concluida', async () => {
+    const gh = githubDeMentira({ estados: { 299: emRevisao({ estado: 'executando', pr: null }) } });
+    await rodar(gh, 'issues', { action: 'closed', issue: { number: 299 } });
+    assert.equal(gh.dados.estados[299].estado, 'concluida');
+    assert.equal(gravacoes(gh)[0].corpo.message, 'piloto: #299 executando → concluida (fechada)');
+  });
+
+  test('issues: closed numa issue fora do Piloto não grava nada', async () => {
+    const gh = githubDeMentira();
+    await rodar(gh, 'issues', { action: 'closed', issue: { number: 299 } });
+    assert.deepEqual(gh.escritas, []);
+  });
+
+  test('o vigia sem a branch piloto não faz nada', async () => {
+    const gh = githubDeMentira({ branchDoEstado: false });
+    await rodar(gh, 'schedule', {});
+    assert.deepEqual(gh.escritas, []);
+  });
+
+  test('o vigia redispara a sessão que não disse comecei em 1 hora', async () => {
+    const gh = githubDeMentira({ estados: { 299: emRevisao({ estado: 'disparada', pr: null, desde: '2026-10-27T10:00:00Z' }) } });
+    await rodar(gh, 'schedule', {});
+    assert.equal(gh.dados.estados[299].tentativas, 1);
+    assert.equal(disparos(gh).length, 1);
+  });
+
+  test('o vigia não mexe na sessão dentro do prazo, nem nas paradas', async () => {
+    const gh = githubDeMentira({ estados: {
+      299: emRevisao({ estado: 'executando', pr: null, desde: '2026-10-27T10:00:00Z' }),
+      300: emRevisao({ issue: 300, estado: 'parada', desde: '2026-10-20T10:00:00Z' }),
+    } });
+    gh.dados.issues = [gh.dados.issue, { number: 300, title: 'x', state: 'open', body: VALIDO, labels: [{ name: 'bug' }] }];
+    await rodar(gh, 'schedule', {});
+    assert.deepEqual(gh.escritas, []);
   });
 
   test('o vigia cobre o merge perdido na fila: marca o [x] e dispara uma vez só', async () => {
-    const gh = githubDeMentira({
-      fechados: [{ number: 7, merged_at: '2026-10-27T11:00:00Z', base: { ref: 'entrega/299-fluxo' }, body: 'Refs #299\n<!-- piloto:etapa 2 -->', title: 'chore: x' }],
-    });
+    const gh = githubDeMentira({ estados: { 299: emRevisao() }, pr: pr({ state: 'closed', merged_at: '2026-10-27T11:00:00Z', body: 'Refs #299\n<!-- piloto:etapa 2 -->' }) });
     await rodar(gh, 'schedule', {});
     assert.match(gh.dados.issue.body, /- \[x\] b/);
-    assert.equal(gh.escritas.filter((e) => e.url.startsWith('https://gatilho')).length, 1);
+    assert.equal(gh.dados.estados[299].estado, 'disparada');
+    assert.equal(disparos(gh).length, 1);
+  });
+
+  test('o vigia faz o merge do PR em revisão que passa no portão', async () => {
+    const gh = githubDeMentira({ estados: { 299: emRevisao() } });
+    await rodar(gh, 'schedule', {});
+    assert.ok(gh.escritas.some((e) => e.caminho === '/pulls/7/merge'));
+    assert.equal(gh.dados.estados[299].etapa, 3);
+  });
+
+  test('o vigia retoma o PR parado há mais de 2 horas por motivo da sessão', async () => {
+    const gh = githubDeMentira({ estados: { 299: emRevisao() }, ci: { run: { status: 'completed', conclusion: 'failure' }, checks: [] }, comentarios: [], pr: pr({ body: 'Refs #299\n\n<!-- piloto:etapa 2 -->', updated_at: '2026-10-27T09:00:00Z' }) });
+    await rodar(gh, 'schedule', {});
+    assert.equal(gh.escritas.some((e) => e.caminho === '/pulls/7/merge'), false);
+    assert.equal(gh.dados.estados[299].estado, 'disparada');
+    assert.equal(gh.dados.estados[299].tentativas, 1);
+    assert.equal(disparos(gh).length, 1);
+  });
+
+  test('o vigia leva a issue fechada a concluida', async () => {
+    const gh = githubDeMentira({ estados: { 299: emRevisao({ estado: 'executando', pr: null }) } });
+    gh.dados.issue.state = 'closed';
+    await rodar(gh, 'schedule', {});
+    assert.equal(gh.dados.estados[299].estado, 'concluida');
   });
 
   test('um item que falha no vigia não impede os outros nem esconde o erro', async () => {
-    const outra = { number: 12, title: 'pequena', state: 'open', body: VALIDO, labels: [{ name: 'bug' }], milestone: { title: 'Piloto' } };
-    const gh = githubDeMentira({ falharMerge: true, abertos: [pr({ body: 'Refs #299\n<!-- piloto:etapa 2 -->' })] });
+    const outra = { number: 12, title: 'pequena', state: 'open', body: VALIDO, labels: [{ name: 'bug' }] };
+    const gh = githubDeMentira({ falharMerge: true, estados: {
+      299: emRevisao(),
+      12: emRevisao({ issue: 12, estado: 'disparada', etapa: 1, entrega: null, pr: null, desde: '2026-10-27T09:00:00Z' }),
+    } });
     gh.dados.issues = [gh.dados.issue, outra];
-    await assert.rejects(rodar(gh, 'schedule', {}), /PR #7/);
-    const disparos = gh.escritas.filter((e) => e.url.startsWith('https://gatilho'));
-    assert.deepEqual(disparos.map((d) => d.corpo.text), ['Issue #12']);
-  });
-
-  test('o vigia dispara a issue do Piloto em que nada anda', async () => {
-    const gh = githubDeMentira();
-    await rodar(gh, 'schedule', {});
-    const disparos = gh.escritas.filter((e) => e.url.startsWith('https://gatilho'));
-    assert.equal(disparos.length, 1);
-    assert.equal(disparos[0].corpo.text, 'Issue #299');
-  });
-
-  test('issue sem contrato válido: não dispara, sai do milestone, ganha o aviso e o job falha apontando a issue', async () => {
-    const gh = githubDeMentira();
-    Object.assign(gh.dados.issue, { body: '## Etapas\n\n- [ ] uma\n' });
-    await assert.rejects(rodar(gh, 'schedule', {}), /#299.*Pronto quando/s);
-    assert.equal(gh.escritas.filter((e) => e.url.startsWith('https://gatilho')).length, 0);
-    const [avisar, tirar] = gh.escritas;
-    assert.deepEqual([tirar.metodo, tirar.caminho, tirar.corpo], ['PATCH', '/issues/299', { milestone: null }]);
-    assert.deepEqual([avisar.metodo, avisar.caminho], ['POST', '/issues/299/comments']);
-    assert.match(avisar.corpo.body, /<!-- piloto:invalida -->/);
-    assert.match(avisar.corpo.body, /Pronto quando/);
-    assert.equal(gh.dados.issue.milestone, null);
-  });
-
-  test('se o aviso falha, a issue continua no milestone para a próxima rodada tentar de novo', async () => {
-    const gh = githubDeMentira({ falharAviso: true });
-    Object.assign(gh.dados.issue, { body: '## Etapas\n\n- [ ] uma\n' });
     await assert.rejects(rodar(gh, 'schedule', {}), /#299/);
-    assert.equal(gh.dados.issue.milestone.title, 'Piloto');
+    assert.deepEqual(disparos(gh).map((d) => d.corpo.text), ['Issue #12']);
+  });
+});
+
+// Os instantâneos do Markdown: o texto é a interface com o usuário, e mudar o formato tem de aparecer neste diff.
+describe('os textos do App na issue', () => {
+  const AGORA_TEXTO = new Date('2026-11-11T18:00:00Z');
+  const ISSUE = { body: '## Etapas\n\n- [x] Máquina de estados\n- [x] Sinais da sessão\n- [ ] O App na issue\n- [ ] Comandos | milestone\n\n## Pronto quando\n\nx\n' };
+  const NO_PAINEL = { versao: 1, issue: 514, estado: 'em_revisao', etapa: 3, desde: '2026-11-11T17:35:00Z', entrega: 'entrega/514-piloto-legivel', pr: 521, sessao: 'https://claude.ai/code/s1' };
+  const MERGEADOS = [{ etapa: 1, numero: 518 }, { etapa: 2, numero: 519 }];
+
+  test('painel: estado com emoji, etapa k de n, há quanto tempo, sessão, entrega, PR, a tabela, o marcador e os comandos', () => {
+    assert.equal(textoDoPainel(NO_PAINEL, ISSUE, MERGEADOS, AGORA_TEXTO), [
+      '**🔍 PR da etapa em revisão** · etapa 3 de 4 · há 25 min',
+      '',
+      '- Sessão: https://claude.ai/code/s1',
+      '- Entrega: `entrega/514-piloto-legivel`',
+      '- PR: #521',
+      '',
+      '| # | Etapa | | PR |',
+      '|---|---|---|---|',
+      '| 1 | Máquina de estados | ✅ | #518 |',
+      '| 2 | Sinais da sessão | ✅ | #519 |',
+      '| 3 | O App na issue | ▶️ | #521 |',
+      '| 4 | Comandos \\| milestone | — | — |',
+      '',
+      '<!-- piloto:painel -->',
+      'Comandos: `/piloto pausar` · `/piloto status`',
+    ].join('\n'));
   });
 
-  test('issue já em andamento (reserva válida) não é tirada do milestone se o corpo for editado', async () => {
-    const gh = githubDeMentira({ comentarios: [{ body: '<!-- piloto:reserva etapa=2 -->', created_at: '2026-10-27T11:30:00Z' }] });
-    Object.assign(gh.dados.issue, { body: gh.dados.issue.body.replace('Nada.', '- Qual das duas?'), labels: [] });
-    await rodar(gh, 'schedule', {});
-    assert.deepEqual(gh.escritas, []);
-    assert.equal(gh.dados.issue.milestone.title, 'Piloto');
+  test('painel parado: ⏸️ na etapa da vez e o /seguir entre os comandos', () => {
+    const texto = textoDoPainel({ ...NO_PAINEL, estado: 'parada', pr: null, sessao: null, desde: '2026-11-11T15:00:00Z' }, ISSUE, MERGEADOS, AGORA_TEXTO);
+    assert.equal(texto, [
+      '**⏸️ Parada: espera a sua decisão** · etapa 3 de 4 · há 3 h',
+      '',
+      '- Entrega: `entrega/514-piloto-legivel`',
+      '',
+      '| # | Etapa | | PR |',
+      '|---|---|---|---|',
+      '| 1 | Máquina de estados | ✅ | #518 |',
+      '| 2 | Sinais da sessão | ✅ | #519 |',
+      '| 3 | O App na issue | ⏸️ | — |',
+      '| 4 | Comandos \\| milestone | — | — |',
+      '',
+      '<!-- piloto:painel -->',
+      'Comandos: `/seguir <letra>` · `/piloto pausar` · `/piloto status`',
+    ].join('\n'));
   });
 
-  test('"ideia" no milestone é recusada do mesmo jeito', async () => {
-    const gh = githubDeMentira();
-    gh.dados.issue.labels = [{ name: 'ideia' }];
-    await assert.rejects(rodar(gh, 'issues', { milestone: { title: 'Piloto' } }), /#299.*ideia/s);
-    assert.equal(gh.escritas.filter((e) => e.url.startsWith('https://gatilho')).length, 0);
-    assert.equal(gh.dados.issue.milestone, null);
+  test('painel em cada estado: o nome, e os comandos que a tabela aceita nele', () => {
+    const primeira = (estado) => textoDoPainel({ ...NO_PAINEL, estado }, ISSUE, MERGEADOS, AGORA_TEXTO).split('\n')[0];
+    const comandos = (estado) => textoDoPainel({ ...NO_PAINEL, estado }, ISSUE, MERGEADOS, AGORA_TEXTO).split('\n').at(-1);
+    assert.equal(primeira('aguardando_plano'), '**⏳ Esperando o merge do plano na `main`** · etapa 3 de 4 · há 25 min');
+    assert.equal(primeira('disparada'), '**🚀 Sessão pedida** · etapa 3 de 4 · há 25 min');
+    assert.equal(primeira('executando'), '**🛠️ Sessão em andamento** · etapa 3 de 4 · há 25 min');
+    assert.equal(primeira('entrega_aberta'), '**📦 Entrega pronta para a sua revisão** · há 25 min');
+    assert.equal(primeira('pausada'), '**💤 Pausada** · etapa 3 de 4 · há 25 min');
+    assert.equal(primeira('concluida'), '**✅ Concluída** · há 25 min');
+    assert.equal(comandos('pausada'), 'Comandos: `/piloto iniciar` · `/piloto status`');
+    assert.equal(comandos('concluida'), '<!-- piloto:painel -->');
   });
 
-  test('a issue inválida não impede o disparo da válida', async () => {
-    const invalida = { number: 13, title: 'sem checklist', state: 'open', body: 'só texto', labels: [], milestone: { title: 'Piloto' } };
-    const valida = { number: 12, title: 'pequena', state: 'open', body: VALIDO, labels: [{ name: 'bug' }], milestone: { title: 'Piloto' } };
-    const gh = githubDeMentira();
-    gh.dados.issues = [invalida, valida];
-    await assert.rejects(rodar(gh, 'schedule', {}), /#13/);
-    assert.deepEqual(gh.escritas.filter((e) => e.url.startsWith('https://gatilho')).map((d) => d.corpo.text), ['Issue #12']);
-    assert.equal(invalida.milestone, null);
-    assert.equal(valida.milestone.title, 'Piloto');
+  test('painel da issue de uma etapa: sem entrega, o PR do estado na única linha', () => {
+    const texto = textoDoPainel({ ...NO_PAINEL, entrega: null, etapa: 1, pr: 30 }, { body: '## Etapas\n\n- [ ] corrigir\n' }, [], AGORA_TEXTO);
+    assert.match(texto, /^\*\*🔍 PR da etapa em revisão\*\* · etapa 1 de 1/);
+    assert.ok(!texto.includes('Entrega:'));
+    assert.match(texto, /\| 1 \| corrigir \| ▶️ \| #30 \|/);
   });
 
-  test('workflow_dispatch com issue não valida o contrato: é o disparo de teste', async () => {
-    const gh = githubDeMentira();
-    Object.assign(gh.dados.issue, { body: 'só texto', labels: [] });
+  test('painel sem checklist nem data: sem o "de n" e sem o "há"', () => {
+    assert.equal(textoDoPainel({ ...NO_PAINEL, desde: null }, { body: '' }, [], AGORA_TEXTO).split('\n')[0], '**🔍 PR da etapa em revisão** · etapa 3');
+  });
+
+  test('haQuanto arredonda para baixo, em min, h e dias', () => {
+    const desde = '2026-11-11T12:00:00Z';
+    const em = (iso) => haQuanto(desde, new Date(iso));
+    assert.equal(em('2026-11-11T12:00:30Z'), 'agora há pouco');
+    assert.equal(em('2026-11-11T12:59:59Z'), 'há 59 min');
+    assert.equal(em('2026-11-11T13:00:00Z'), 'há 1 h');
+    assert.equal(em('2026-11-12T11:59:00Z'), 'há 23 h');
+    assert.equal(em('2026-11-12T12:00:00Z'), 'há 1 dia');
+    assert.equal(em('2026-11-14T12:00:00Z'), 'há 3 dias');
+    assert.equal(haQuanto(undefined, AGORA_TEXTO), null);
+  });
+
+  test('parada: título, pergunta e porquê, a tabela com a recomendada, a resposta pronta e o feito num <details>', () => {
+    const pergunta = {
+      texto: 'Desfazer apaga o favorecido?', porque: 'Ele nasce fora da alteração.',
+      opcoes: [{ letra: 'A', texto: 'O favorecido fica', recomendada: true }, { letra: 'B', texto: 'Só nasce na alteração', recomendada: false }],
+      feito: 'Tudo o mais da etapa.', branch: 'feat/483-x',
+    };
+    assert.equal(textoDaParada({ etapa: 2, pergunta }), [
+      '<!-- piloto:parada etapa=2 -->',
+      '## ⏸️ Etapa 2 parada: preciso de uma decisão',
+      '',
+      '**Desfazer apaga o favorecido?**',
+      '',
+      'Ele nasce fora da alteração.',
+      '',
+      '| | Opção |',
+      '|---|---|',
+      '| **A** | **O favorecido fica** (recomendada) |',
+      '| B | Só nasce na alteração |',
+      '',
+      'Responda `/seguir A` (ou `/seguir` e o que quiser dizer).',
+      '',
+      '<details><summary>O que já foi feito</summary>',
+      '',
+      'Tudo o mais da etapa.',
+      '',
+      'Branch: `feat/483-x`',
+      '',
+      '</details>',
+    ].join('\n'));
+  });
+
+  test('parada do próprio Piloto: sem feito nem branch, sem o <details>', () => {
+    const texto = textoDaParada({ etapa: 2, pergunta: perguntaDoPiloto(2) });
+    assert.match(texto, /^<!-- piloto:parada etapa=2 -->\n## ⏸️ Etapa 2 parada: preciso de uma decisão\n\n\*\*A sessão da etapa 2 caiu/);
+    assert.match(texto, /\| \*\*A\*\* \| \*\*tentar de novo \(`\/seguir A`\)\*\* \(recomendada\) \|/);
+    assert.ok(texto.endsWith('Responda `/seguir A` (ou `/seguir` e o que quiser dizer).'));
+  });
+
+  test('parada com quebra de linha no texto vindo da sessão: a pergunta e as opções ficam numa linha', () => {
+    const texto = textoDaParada({ etapa: 1, pergunta: { texto: 'A\nou B?', opcoes: [{ letra: 'A', texto: 'manter\n porque x | y', recomendada: true }] } });
+    assert.ok(texto.includes('**A ou B?**'));
+    assert.ok(texto.includes('| **A** | **manter porque x \\| y** (recomendada) |'));
+  });
+
+  test('parada sem recomendada pede a letra', () => {
+    const texto = textoDaParada({ etapa: 1, pergunta: { texto: 'A ou B?', opcoes: [{ letra: 'A', texto: 'a' }, { letra: 'B', texto: 'b' }] } });
+    assert.ok(texto.includes('Responda `/seguir` e a letra da opção (ou o que quiser dizer).'));
+    assert.ok(!texto.includes('recomendada'));
+  });
+
+  test('recusa: o que falta e como recomeçar', () => {
+    assert.equal(textoDaRecusa(['`## Pronto quando` com o critério verificável', 'exatamente um rótulo de tipo']), [
+      'O contrato desta issue não está completo, e o Piloto não a iniciou. Falta:',
+      '',
+      '- `## Pronto quando` com o critério verificável',
+      '- exatamente um rótulo de tipo',
+      '',
+      'Corrija o corpo e comente `/piloto iniciar` de novo.',
+    ].join('\n'));
+  });
+
+  test('entrega: o PR final; sem ele, o que fazer à mão', () => {
+    assert.equal(textoDaEntrega({ pr: 530, entrega: 'entrega/514-x' }), 'Entrega pronta para a sua revisão: PR #530.');
+    assert.equal(textoDaEntrega({ pr: null, entrega: 'entrega/514-x' }),
+      'Entrega pronta para a sua revisão, mas o PR final não foi aberto (falta o token do App): abra `entrega/514-x` → `main` à mão.');
+  });
+});
+
+describe('executar: quem fala na issue', () => {
+  const SEM_APP = { ...AMBIENTE, PILOTO_APP_TOKEN: undefined };
+  const comentarios = (gh) => gh.escritas.filter((e) => /^\/issues\/(\d+\/comments|comments\/\d+)/.test(e.caminho));
+  const ultimaEtapa = () => ({ estados: { 299: emRevisao() }, issue: { number: 299, title: 'Trabalho grande', state: 'open', body: '## Etapas\n\n- [x] a\n- [ ] b\n' } });
+
+  test('com o token do App, o painel, a parada e a entrega saem pelo App; o estado, o merge e o [x], pelo GITHUB_TOKEN', async () => {
+    const gh = githubDeMentira(ultimaEtapa());
+    await rodar(gh, 'workflow_run', eventoCi);
+    assert.ok(comentarios(gh).length >= 2);
+    assert.ok(comentarios(gh).every((e) => e.token === 'Bearer p'));
+    assert.equal(gh.escritas.find((e) => e.caminho === '/pulls').token, 'Bearer p');
+    for (const caminho of ['/pulls/7/merge', '/issues/299']) assert.equal(gh.escritas.find((e) => e.caminho === caminho).token, 'Bearer t', caminho);
+    assert.ok(gravacoes(gh).every((g) => g.token === 'Bearer t'));
+    assert.equal(gh.escritas.find((e) => e.caminho === '/issues/299/comments').corpo.body, 'Entrega pronta para a sua revisão: PR #50.');
+
+    const parou = githubDeMentira({ estados: { 299: emRevisao({ estado: 'executando', pr: null }) } });
+    await rodar(parou, 'repository_dispatch', { action: 'piloto', client_payload: { issue: 299, etapa: 2, evento: 'parei', dados: { pergunta: PERGUNTA } } });
+    const parada = parou.escritas.find((e) => e.caminho === '/issues/299/comments');
+    assert.equal(parada.token, 'Bearer p');
+    assert.match(parada.corpo.body, /^<!-- piloto:parada etapa=2 -->\n## ⏸️ Etapa 2 parada/);
+    assert.match(parada.corpo.body, /Branch: `feat\/514-x`/);
+  });
+
+  test('sem o token do App: fala com o GITHUB_TOKEN, avisa uma vez e não abre o PR final', async () => {
+    const gh = githubDeMentira(ultimaEtapa());
+    const linhas = [];
+    await rodar(gh, 'workflow_run', eventoCi, SEM_APP, (l) => linhas.push(l));
+    assert.ok(comentarios(gh).every((e) => e.token === 'Bearer t'));
+    assert.equal(gh.escritas.some((e) => e.metodo === 'POST' && e.caminho === '/pulls'), false);
+    assert.equal(linhas.filter((l) => l.startsWith('::warning::PILOTO_APP_TOKEN ausente: o Piloto fala')).length, 1);
+    assert.ok(linhas.some((l) => l.startsWith('::warning::PILOTO_APP_TOKEN ausente: PR final')));
+    assert.equal(gh.dados.estados[299].estado, 'entrega_aberta');
+    assert.match(gh.escritas.find((e) => e.caminho === '/issues/299/comments').corpo.body, /não foi aberto \(falta o token do App\)/);
+  });
+
+  test('o painel nasce uma vez, guarda o id e depois é editado no lugar, com a tabela das etapas e os PRs mergeados', async () => {
+    const gh = githubDeMentira({ fechados: [{ number: 6, merged_at: '2026-10-27T08:00:00Z', body: 'Refs #299\n\n<!-- piloto:etapa 1 -->' }] });
     await rodar(gh, 'workflow_dispatch', { inputs: { issue: '299' } });
-    assert.equal(gh.escritas.filter((e) => e.url.startsWith('https://gatilho')).length, 1);
-    assert.equal(gh.dados.issue.milestone.title, 'Piloto');
+    const criado = gh.escritas.find((e) => e.metodo === 'POST' && e.caminho === '/issues/299/comments');
+    assert.match(criado.corpo.body, /^\*\*🚀 Sessão pedida\*\* · etapa 2 de 3 · agora há pouco/);
+    assert.match(criado.corpo.body, /\| 1 \| a \| ✅ \| #6 \|\n\| 2 \| b \| ▶️ \| — \|\n\| 3 \| c \| — \| — \|/);
+    assert.equal(gh.dados.estados[299].painel, 1000);
+
+    gh.escritas.length = 0;
+    await rodar(gh, 'repository_dispatch', { action: 'piloto', client_payload: { issue: 299, etapa: 2, evento: 'comecei' } });
+    assert.deepEqual(comentarios(gh).map((e) => `${e.metodo} ${e.caminho}`), ['PATCH /issues/comments/1000']);
+    assert.match(comentarios(gh)[0].corpo.body, /^\*\*🛠️ Sessão em andamento\*\*/);
+    assert.match(comentarios(gh)[0].corpo.body, /- Sessão: https:\/\/claude\.ai\/code\/s/);
   });
 
-  test('workflow_dispatch com issue dispara essa issue direto', async () => {
-    const gh = githubDeMentira({ comentarios: [{ body: '<!-- piloto:reserva etapa=2 -->', created_at: '2026-10-27T11:30:00Z' }] });
+  test('o painel de outro autor (403) ou apagado (404) dá lugar a um novo; outro erro derruba a transição', async () => {
+    for (const status of [403, 404, 422]) {
+      const gh = githubDeMentira({ estados: { 299: emRevisao({ estado: 'disparada', pr: null }) }, falharPainel: status });
+      await rodar(gh, 'repository_dispatch', { action: 'piloto', client_payload: { issue: 299, etapa: 2, evento: 'comecei' } });
+      assert.deepEqual(comentarios(gh).map((e) => `${e.metodo} ${e.caminho}`), ['PATCH /issues/comments/77', 'POST /issues/299/comments'], String(status));
+      assert.equal(gh.dados.estados[299].painel, 1000);
+      assert.equal(gh.dados.estados[299].estado, 'executando');
+    }
+    const gh = githubDeMentira({ estados: { 299: emRevisao({ estado: 'disparada', pr: null }) }, falharPainel: 500 });
+    await assert.rejects(rodar(gh, 'repository_dispatch', { action: 'piloto', client_payload: { issue: 299, etapa: 2, evento: 'comecei' } }), /500/);
+    assert.equal(gh.dados.estados[299].estado, 'disparada');
+  });
+
+  test('a recusa sai pelo App, com o que falta', async () => {
+    const gh = githubDeMentira();
+    Object.assign(gh.dados.issue, { body: '## Etapas\n\n- [ ] uma\n' });
     await rodar(gh, 'workflow_dispatch', { inputs: { issue: '299' } });
-    assert.equal(gh.escritas.filter((e) => e.url.startsWith('https://gatilho')).length, 1);
+    const [recusa] = gh.escritas;
+    assert.equal(recusa.token, 'Bearer p');
+    assert.match(recusa.corpo.body, /Falta:\n\n- `## Pronto quando`/);
+    assert.ok(recusa.corpo.body.endsWith('Corrija o corpo e comente `/piloto iniciar` de novo.'));
+  });
+});
+
+// ---------- os comandos e o ensaio de mesa ----------
+
+/** O evento `issue_comment` de um comentário na issue 299. */
+const comando = (body, extra = {}) => ({ action: 'created', issue: { number: 299 }, comment: { id: 901, body, author_association: 'OWNER', user: { login: 'dono' } }, ...extra });
+const reacoes = (gh) => gh.escritas.filter((e) => e.caminho.endsWith('/reactions')).map((e) => `${e.caminho.split('/')[3]}:${e.corpo.content}:${e.token}`);
+
+describe('executar: os comandos na issue', () => {
+  test('/piloto iniciar faz a issue entrar no Piloto e ganha 👀 pelo App', async () => {
+    const gh = githubDeMentira();
+    await rodar(gh, 'issue_comment', comando('/piloto iniciar'));
+    assert.equal(gh.dados.estados[299].estado, 'disparada');
+    assert.equal(gh.dados.estados[299].historico[0].evento, 'iniciar');
+    assert.deepEqual(reacoes(gh), ['901:eyes:Bearer p']);
+    assert.equal(disparos(gh).length, 1);
+  });
+
+  test('/piloto pausar guarda o estado anterior; /piloto status só atualiza o painel', async () => {
+    const gh = githubDeMentira({ estados: { 299: emRevisao({ estado: 'executando', pr: null }) } });
+    await rodar(gh, 'issue_comment', comando('/piloto status'));
+    assert.equal(gh.dados.estados[299].estado, 'executando');
+    assert.ok(gh.escritas.some((e) => e.metodo === 'PATCH' && e.caminho === '/issues/comments/77'));
+    await rodar(gh, 'issue_comment', comando('/piloto pausar'));
+    assert.equal(gh.dados.estados[299].estado, 'pausada');
+    assert.equal(gh.dados.estados[299].anterior, 'executando');
+    assert.deepEqual(reacoes(gh), ['901:eyes:Bearer p', '901:eyes:Bearer p']);
+    assert.equal(disparos(gh).length, 0);
+  });
+
+  test('/seguir destrava a parada com a decisão, e a sessão é pedida de novo', async () => {
+    const gh = githubDeMentira({ estados: { 299: emRevisao({ estado: 'parada', pr: null, pergunta: PERGUNTA, tentativas: 2 }) } });
+    await rodar(gh, 'issue_comment', comando('/seguir A\n\nsem o campo X'));
+    const salvo = gh.dados.estados[299];
+    assert.equal(salvo.estado, 'disparada');
+    assert.equal(salvo.resposta, 'A\n\nsem o campo X');
+    assert.deepEqual(salvo.pergunta, PERGUNTA);
+    assert.equal(salvo.tentativas, 0);
+    assert.equal(disparos(gh).length, 1);
+  });
+
+  test('o comando que a máquina recusa ganha 😕 e não grava nada', async () => {
+    const casos = [
+      ['/seguir A', { estados: { 299: emRevisao({ estado: 'executando', pr: null }) } }],
+      ['/piloto iniciar', { estados: { 299: emRevisao({ estado: 'executando', pr: null }) } }],
+      ['/piloto pausar', { estados: { 299: emRevisao({ estado: 'pausada', anterior: 'executando', pr: null }) } }],
+      ['/piloto status', {}],
+      ['/seguir A', {}],
+    ];
+    for (const [texto, dados] of casos) {
+      const gh = githubDeMentira(dados);
+      const linhas = [];
+      await rodar(gh, 'issue_comment', comando(texto), AMBIENTE, (l) => linhas.push(l));
+      assert.deepEqual(reacoes(gh), ['901:confused:Bearer p'], texto);
+      assert.equal(gravacoes(gh).length, 0, texto);
+      assert.equal(disparos(gh).length, 0, texto);
+      assert.ok(linhas.some((l) => l.startsWith('::warning::')), texto);
+    }
+  });
+
+  test('/piloto iniciar numa issue fechada ganha 😕', async () => {
+    const gh = githubDeMentira();
+    gh.dados.issue.state = 'closed';
+    await rodar(gh, 'issue_comment', comando('/piloto iniciar'));
+    assert.deepEqual(reacoes(gh), ['901:confused:Bearer p']);
+    assert.equal(gravacoes(gh).length, 0);
+  });
+
+  test('comentário que não é do dono, que é num PR ou que não é comando não faz nada', async () => {
+    const eventos = [
+      comando('/piloto iniciar', { comment: { id: 901, body: '/piloto iniciar', author_association: 'COLLABORATOR' } }),
+      comando('/piloto iniciar', { comment: { id: 901, body: '/piloto iniciar', author_association: 'NONE' } }),
+      comando('/piloto iniciar', { issue: { number: 299, pull_request: {} } }),
+      comando('Vou comentar /piloto iniciar amanhã'),
+      comando('/piloto qualquer'),
+    ];
+    for (const evento of eventos) {
+      const gh = githubDeMentira();
+      await rodar(gh, 'issue_comment', evento);
+      assert.deepEqual(gh.escritas, [], JSON.stringify(evento.comment));
+    }
+  });
+});
+
+/**
+ * O ensaio de mesa (Pronto quando da etapa 4 do plano piloto-legivel): o `executar`, com o GitHub e o gatilho de
+ * mentira, leva a issue de `/piloto iniciar` até `concluida`, evento por evento, como o workflow os receberia.
+ */
+describe('ensaio de mesa: do /piloto iniciar até concluida', () => {
+  const despacho = (etapa, evento, dados) => ({ action: 'piloto', client_payload: { issue: 299, etapa, evento, ...(dados ? { dados } : {}) } });
+  const naIssue = (gh) => gh.escritas.filter((e) => /^\/issues\/(299|comments)\b/.test(e.caminho) && !e.caminho.endsWith('/reactions') && e.caminho !== '/issues/299');
+  const caminhoDoHistorico = (gh) => gh.dados.estados[299].historico.map((h) => `${h.de ?? '∅'}→${h.para} (${h.evento})`);
+
+  test('a issue pequena: uma etapa, PR para a main e o merge do usuário', async () => {
+    const gh = githubDeMentira({ semPlano: true, issue: { number: 299, title: 'Coisa pequena', state: 'open', body: VALIDO, labels: [{ name: 'manutenção' }] } });
+    await rodar(gh, 'issue_comment', comando('/piloto iniciar'));
+    assert.equal(gh.dados.estados[299].entrega, null);
+    await rodar(gh, 'repository_dispatch', despacho(1, 'comecei'));
+    gh.dados.pr = pr({ base: { ref: 'main' }, body: 'Closes #299' });
+    await rodar(gh, 'repository_dispatch', despacho(1, 'pr', { numero: 7 }));
+    // O CI verde do PR para a main não faz merge: na main, o merge é do usuário.
+    await rodar(gh, 'workflow_run', eventoCi);
+    assert.equal(gh.escritas.filter((e) => e.caminho.endsWith('/merge')).length, 0);
+    assert.equal(gh.dados.estados[299].estado, 'em_revisao');
+    await rodar(gh, 'issues', { action: 'closed', issue: { number: 299 } });
+
+    assert.deepEqual(caminhoDoHistorico(gh), [
+      '∅→disparada (iniciar)', 'disparada→executando (comecei)', 'executando→em_revisao (pr)', 'em_revisao→concluida (fechada)',
+    ]);
+    // Na issue: só o painel, criado uma vez e editado depois, sempre pelo App.
+    const escritas = naIssue(gh);
+    assert.deepEqual(escritas.map((e) => `${e.metodo} ${e.caminho}`), [
+      'POST /issues/299/comments', 'PATCH /issues/comments/1000', 'PATCH /issues/comments/1000', 'PATCH /issues/comments/1000',
+    ]);
+    assert.ok(escritas.every((e) => e.token === 'Bearer p' && e.corpo.body.includes('<!-- piloto:painel -->')));
+    assert.deepEqual(reacoes(gh), ['901:eyes:Bearer p']);
+    assert.equal(disparos(gh).length, 1);
+  });
+
+  test('a issue de duas etapas, com uma parada destravada pelo /seguir, até a entrega e o fechamento', async () => {
+    const gh = githubDeMentira({
+      registrarMerges: true,
+      issue: { number: 299, title: 'Trabalho em duas etapas', state: 'open', body: VALIDO.replace('- [ ] uma\n', '- [ ] um\n- [ ] dois\n'), labels: [{ name: 'manutenção' }] },
+    });
+    // Etapa 1: entra, começa e para.
+    await rodar(gh, 'issue_comment', comando('/piloto iniciar'));
+    assert.equal(gh.dados.estados[299].entrega, 'entrega/299-fluxo');
+    await rodar(gh, 'repository_dispatch', despacho(1, 'comecei'));
+    await rodar(gh, 'repository_dispatch', despacho(1, 'parei', { pergunta: PERGUNTA }));
+    assert.equal(gh.dados.estados[299].estado, 'parada');
+    // O /seguir destrava, sem milestone nenhum: a sessão volta com a decisão.
+    await rodar(gh, 'issue_comment', comando('/seguir A\n\nsem o campo X', { comment: { id: 902, body: '/seguir A\n\nsem o campo X', author_association: 'OWNER' } }));
+    assert.equal(gh.dados.estados[299].estado, 'disparada');
+    assert.equal(gh.dados.estados[299].resposta, 'A\n\nsem o campo X');
+    assert.equal(gh.escritas.some((e) => 'milestone' in (e.corpo ?? {})), false);
+    await rodar(gh, 'repository_dispatch', despacho(1, 'comecei'));
+    gh.dados.pr = pr({ body: 'Refs #299\n\n<!-- piloto:etapa 1 -->' });
+    await rodar(gh, 'repository_dispatch', despacho(1, 'pr', { numero: 7 }));
+    // O CI verde com o parecer aprovado: o portão faz o merge, marca o [x] e pede a etapa 2.
+    await rodar(gh, 'workflow_run', eventoCi);
+    assert.match(gh.dados.issue.body, /- \[x\] um\n- \[ \] dois/);
+    assert.equal(gh.dados.estados[299].etapa, 2);
+    assert.equal(gh.dados.estados[299].resposta, null);
+    assert.equal(gh.dados.estados[299].pergunta, null, 'a pergunta e a resposta saem no merge da etapa');
+    // Etapa 2: começa, abre o PR, o portão faz o merge, e sai o PR final.
+    await rodar(gh, 'repository_dispatch', despacho(2, 'comecei'));
+    gh.dados.pr = pr({ number: 8, body: 'Refs #299\n\n<!-- piloto:etapa 2 -->' });
+    await rodar(gh, 'repository_dispatch', despacho(2, 'pr', { numero: 8 }));
+    await rodar(gh, 'workflow_run', { workflow_run: { head_sha: SHA, pull_requests: [{ number: 8 }] } });
+    assert.match(gh.dados.issue.body, /- \[x\] um\n- \[x\] dois/);
+    assert.equal(gh.dados.estados[299].estado, 'entrega_aberta');
+    assert.equal(gh.dados.estados[299].pr, 50);
+    // O usuário faz o merge do PR final, e a issue fecha.
+    await rodar(gh, 'issues', { action: 'closed', issue: { number: 299 } });
+
+    // O estado/<N>.json tem o histórico das transições, na ordem.
+    assert.deepEqual(caminhoDoHistorico(gh), [
+      '∅→disparada (iniciar)', 'disparada→executando (comecei)', 'executando→parada (parei)', 'parada→disparada (seguir)',
+      'disparada→executando (comecei)', 'executando→em_revisao (pr)', 'em_revisao→em_revisao (aprovado)', 'em_revisao→disparada (mergeada)',
+      'disparada→executando (comecei)', 'executando→em_revisao (pr)', 'em_revisao→em_revisao (aprovado)', 'em_revisao→entrega_aberta (mergeada)',
+      'entrega_aberta→concluida (fechada)',
+    ]);
+    assert.equal(gh.dados.estados[299].estado, 'concluida');
+
+    // Na issue: o painel (criado uma vez, editado depois), a pergunta da parada e o aviso de entrega pronta. Nada mais.
+    const novos = naIssue(gh).filter((e) => e.metodo === 'POST');
+    assert.equal(novos.length, 3);
+    const [painel, parada, entrega] = novos.map((e) => e.corpo.body);
+    assert.ok(painel.includes('<!-- piloto:painel -->'));
+    assert.match(parada, /A ou B\?/);
+    assert.match(entrega, /PR #50/);
+    const edicoes = naIssue(gh).filter((e) => e.metodo === 'PATCH');
+    assert.ok(edicoes.length >= 10);
+    assert.ok(edicoes.every((e) => e.caminho === '/issues/comments/1000'), 'o painel é sempre o mesmo comentário');
+    // Tudo o que fala na issue e o PR final saem com o token do App.
+    assert.ok(naIssue(gh).every((e) => e.token === 'Bearer p'));
+    const final = gh.escritas.find((e) => e.metodo === 'POST' && e.caminho === '/pulls');
+    assert.equal(final.token, 'Bearer p');
+    assert.match(final.corpo.body, /^Closes #299/);
+    assert.deepEqual(reacoes(gh), ['901:eyes:Bearer p', '902:eyes:Bearer p']);
+    // Três sessões pedidas: o iniciar, o /seguir e a etapa 2.
+    assert.equal(disparos(gh).length, 3);
+    // Cada transição é um commit na branch piloto, com o GITHUB_TOKEN.
+    assert.ok(gravacoes(gh).every((g) => g.corpo.branch === 'piloto' && g.token === 'Bearer t'));
   });
 });
