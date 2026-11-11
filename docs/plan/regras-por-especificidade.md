@@ -175,6 +175,10 @@ Front e jornadas:
 - **O rótulo "Categoria padrão" vira "Sempre para"** na tela "O que o Cofre aprendeu", o mesmo da revisão e da
   sidebar, porque agora vale também para conta sua.
 - **"Só esta" não mexe na regra** (ADR-0036, item 5), como já está.
+- **Desenho** (era a seção `### Desenho`, que saiu do contrato com a #517): sem prancheta nova: a tela "O que o
+  Cofre aprendeu" (`/aprendido`) com o detalhe de um favorecido aberto, em 390 e 1280 px. Comparar antes e depois:
+  sem a caixinha "Sou eu" e sem a tag; o campo "Sempre para" com as contas suas no select; o favorecido "Eu mesma
+  (poupança)" da demonstração com a conta mostrada. Prints no PR pelo `comprovar-pr` (`processo.md`, item 8).
 
 ### Parar se
 
@@ -187,13 +191,6 @@ Front e jornadas:
   sem outras regras: a diferença precisa ser explicada antes de seguir.
 - A mudança de front passar da tela "O que o Cofre aprendeu" (outra tela usar `self` ou a caixinha).
 - Uma regra de arquitetura do ArchUnit ou o `NullableDaApiTest` reprovar de um jeito que peça mudar a regra.
-
-### Desenho
-
-Sem prancheta nova: a tela "O que o Cofre aprendeu" (`/aprendido`) com o detalhe de um favorecido aberto, em 390
-e 1280 px. Comparar antes e depois: sem a caixinha "Sou eu" e sem a tag; o campo "Sempre para" com as contas
-suas no select; o favorecido "Eu mesma (poupança)" da demonstração com a conta mostrada. Prints no PR pelo
-`comprovar-pr` (`processo.md`, item 8).
 
 ### Pronto quando
 

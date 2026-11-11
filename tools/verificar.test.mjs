@@ -379,13 +379,16 @@ describe('planos de contrato', () => {
   const verificar = (arquivos) => verificarContratos(repo(arquivos));
 
   describe('lerContratos', () => {
-    test('lê issue, etapas, revisar, parar se, pronto quando e desenho', () => {
-      const lido = lerContratos(plano(secao(1), secao(2, { revisar: '**Revisar:** não', extra: '### Desenho\nPrancheta.\n\n' })));
+    test('lê issue, etapas, revisar, parar se, pronto quando e as seções de cada etapa', () => {
+      const lido = lerContratos(plano(secao(1), secao(2, { revisar: '**Revisar:** não', extra: '### Extra\nTexto.\n\n' })));
       assert.equal(lido.ehContrato, true);
       assert.equal(lido.issue, 299);
       assert.equal(lido.linhaIssue, 3);
-      assert.deepEqual(lido.etapas.map((e) => [e.numero, e.revisar, e.parar.presente, e.pronto.presente, e.desenho]),
-        [[1, 'sim', true, true, false], [2, 'não', true, true, true]]);
+      assert.deepEqual(lido.etapas.map((e) => [e.numero, e.revisar, e.parar.presente, e.pronto.presente]),
+        [[1, 'sim', true, true], [2, 'não', true, true]]);
+      assert.deepEqual(lido.etapas[0].secoes.map((s) => s.nome), ['Objetivo', 'Parar se', 'Pronto quando', 'Handoff']);
+      assert.deepEqual(lido.etapas[1].secoes.map((s) => s.nome), ['Objetivo', 'Parar se', 'Pronto quando', 'Extra', 'Handoff']);
+      assert.equal(lido.etapas[1].secoes[3].linha, 38);
       assert.equal(lido.etapas[0].parar.texto, '—');
       assert.equal(lido.etapas[0].pronto.texto, 'Testes verdes.');
       assert.equal(lido.etapas[0].linha, 9);
@@ -482,6 +485,21 @@ describe('planos de contrato', () => {
       const achados = verificar({ 'docs/plan/exemplo.md': plano(secao(1), secao(1), secao(3), secao(2)) });
       assert.deepEqual(regras(achados), ['plano/contrato', 'plano/contrato']);
       assert.deepEqual(achados.map((a) => a.linha), [25, 57]);
+    });
+
+    test('seção "### Desenho" num plano de contrato é acusada, na linha dela (#517)', () => {
+      const achados = verificar({ 'docs/plan/exemplo.md': plano(secao(1), secao(2, { revisar: '**Revisar:** não', extra: '### Desenho\nPrancheta.\n\n' })) });
+      assert.deepEqual(regras(achados), ['plano/contrato']);
+      assert.equal(achados[0].linha, 38);
+      assert.match(achados[0].mensagem, /Desenho.*Decidido.*comprovar-pr/);
+    });
+
+    test('"### Desenho" em bloco de código ou em plano sem **Revisar:** não é acusado', () => {
+      const emCodigo = plano(secao(1, { extra: '```markdown\n### Desenho\n```\n\n' }));
+      assert.deepEqual(verificar({
+        'docs/plan/exemplo.md': emCodigo,
+        'docs/plan/antigo.md': '# Antigo\n\n## 1. Tela\n\n### Desenho\nPrancheta.\n',
+      }), []);
     });
 
     test('entra no verificarRepositorio', () => {

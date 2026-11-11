@@ -543,10 +543,11 @@ const REVISAR = /^\*\*Revisar:\*\*\s*(sim|não)(?![\p{L}\p{N}])/u;
 
 /**
  * Lê um plano no formato do contrato (processo.md, item 4): a issue da linha `Issue: [#N](…)` e as etapas
- * (`## <k>. …`), cada uma com `**Revisar:**` na primeira linha e as seções `### Parar se`, `### Pronto quando` e
- * `### Desenho`. Linhas de bloco de código não contam. `ehContrato` diz se o plano usa o campo `**Revisar:**` em
- * algum lugar; `revisar` é 'sim', 'não' ou null (ausente ou fora do formato); em `parar` e `pronto`, `presente` diz
- * se a seção existe e `texto` o que ela tem (vazio se só linhas em branco). Usado pelo verificador e pelo `tools/piloto.mjs`.
+ * (`## <k>. …`), cada uma com `**Revisar:**` na primeira linha e as seções `### Parar se` e `### Pronto quando`.
+ * Linhas de bloco de código não contam. `ehContrato` diz se o plano usa o campo `**Revisar:**` em algum lugar;
+ * `revisar` é 'sim', 'não' ou null (ausente ou fora do formato); em `parar` e `pronto`, `presente` diz se a seção
+ * existe e `texto` o que ela tem (vazio se só linhas em branco); `secoes` lista todo `### ` da etapa, com o nome e a
+ * linha. Usado pelo verificador e pelo `tools/piloto.mjs`.
  */
 export function lerContratos(texto) {
   let emCodigo = false;
@@ -573,7 +574,7 @@ export function lerContratos(texto) {
     const nova = /^##(?!#)\s+(\d+)\.\s+(.*)$/.exec(l);
     if (nova || /^##(?!#)\s/.test(l)) {
       atual = nova && { numero: Number(nova[1]), linha: i + 1, titulo: nova[2].trim(), revisar: null,
-        parar: { presente: false, texto: '' }, pronto: { presente: false, texto: '' }, desenho: false };
+        parar: { presente: false, texto: '' }, pronto: { presente: false, texto: '' }, secoes: [] };
       if (atual) etapas.push(atual);
       secao = null; vistaPrimeira = false;
       return;
@@ -586,10 +587,10 @@ export function lerContratos(texto) {
     const cabecalho = /^###(?!#)\s+(.*?)\s*$/.exec(l);
     if (cabecalho) {
       const nome = cabecalho[1];
+      atual.secoes.push({ nome, linha: i + 1 });
       secao = null;
       if (nome === 'Parar se' && !atual.parar.presente) { atual.parar.presente = true; secao = atual.parar; }
       else if (nome === 'Pronto quando' && !atual.pronto.presente) { atual.pronto.presente = true; secao = atual.pronto; }
-      else if (nome === 'Desenho') atual.desenho = true;
     } else if (secao && l.trim()) {
       secao.texto = secao.texto ? `${secao.texto}\n${l.trim()}` : l.trim();
     }
@@ -619,6 +620,9 @@ export function verificarContratos(raiz) {
       for (const [campo, rotulo] of [[e.parar, 'Parar se'], [e.pronto, 'Pronto quando']]) {
         if (!campo.presente) falta(e.linha, `${nomeEtapa}: falta a seção "### ${rotulo}"`);
         else if (!campo.texto) falta(e.linha, `${nomeEtapa}: a seção "### ${rotulo}" está vazia (use "—" se não há nada a dizer)`);
+      }
+      for (const s of e.secoes.filter((s) => s.nome === 'Desenho')) {
+        falta(s.linha, `${nomeEtapa}: a seção "### Desenho" saiu do contrato (#517); descreva o desenho no "### Decidido", citando os artboards, e comprove com os prints do comprovar-pr (processo.md, item 8)`);
       }
     }
   }

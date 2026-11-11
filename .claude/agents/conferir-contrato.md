@@ -35,7 +35,7 @@ marcador (sem marcador o portão não libera nada).
 ## Como conferir
 
 1. Leia a seção `## k.` inteira do plano (`git show <sha>:<plano>`): Objetivo, Onde mexe, Comportamentos,
-   Decidido, Parar se, Desenho (se houver), Pronto quando, Handoff.
+   Decidido, Parar se, Pronto quando, Handoff.
 2. Leia os **Handoffs das etapas anteriores** (decisões e pegadinhas que a etapa k herda) e o `CLAUDE.md`.
 3. Leia o diff: `git diff <base>...<sha>` (e `--stat` primeiro). A base é nome de branch: se a local não
    existir ou estiver atrás, use `origin/<base>` (`git rev-parse --verify` diz qual existe); confirme que o SHA

@@ -38,8 +38,9 @@ já feita fica com seção só se ainda importa; o número segue o checklist). C
   mudança de comportamento que ele precisa sentir, decisão que o contrato só pôde fechar pela metade.
 - `### Objetivo`, `### Onde mexe` (arquivos, classes, telas, **conferidos no código de hoje**), `### Comportamentos`
   (o que os testes afirmam: domínio em TDD, fluxos via HTTP, specs, jornadas), `### Decidido` (cada escolha com o
-  porquê), `### Parar se`, `### Desenho` (só etapa de tela: prancheta, viewport, estados), `### Pronto quando`
-  (comandos e o que conferir) e `### Handoff` vazio.
+  porquê; na etapa de tela, o desenho, com os artboards da prancheta que ela segue e o viewport), `### Parar se`,
+  `### Pronto quando` (comandos e o que conferir; na etapa de tela, os prints do `comprovar-pr`) e `### Handoff`
+  vazio. Não há `### Desenho` (#517): o verificador o aponta.
 
 **O teste do contrato**, etapa por etapa: *um agente faria isto sem perguntar nada?* Se falta decisão, pergunte ao
 usuário agora; se a decisão não pode ser fechada agora, ela vira um `### Parar se` explícito, não um buraco. Lembre
