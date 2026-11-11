@@ -1,4 +1,10 @@
 {
+  "permissions": {
+    "allow": [
+      "Bash(gh api repos/Arthur-Luciani/financas/dispatches*)",
+      "Bash(gh api repos/{owner}/{repo}/dispatches*)"
+    ]
+  },
   "hooks": {
     "SessionStart": [
       {
