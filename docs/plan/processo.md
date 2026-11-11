@@ -156,7 +156,7 @@ Vazio até o PR da etapa: feito, pendente, decisões, pegadinhas, pendências de
 - **Issue de uma etapa só** no Piloto não ganha plano: o contrato é o corpo da issue (item 3), com
   "Pronto quando" e nada "Em aberto". Leva também um `## Etapas` (ou `### Etapas`, como o formulário gera) com **um** item: é por ele que o vigia e a skill
   `etapa` acham a etapa da vez (o vigia exige ao menos um item). Ele confere o contrato antes de disparar
-  (`contratoDaIssue`): a issue que não cumprir sai do milestone com um comentário do que falta
+  (`contratoDaIssue`): a issue que não cumprir não entra, e o App comenta o que falta
   ([`operacao.md`](../operacao.md#o-piloto)).
 
 ### Entrega
@@ -231,39 +231,49 @@ revisão pergunta: **o PR duplica algo de `shared/` ou de outra tela?** (e, num 
 caminho?). O que duplica se corrige no PR, levando a peça para `shared/`. Ao editar um arquivo de `front/src`, o hook
 `PostToolUse` (`tools/lint-ao-editar.mjs`) roda o ESLint nele e devolve o erro à sessão na hora.
 
-**O Piloto** ([ADR-0037](../adr/0037-fluxo-autonomo.md)): a issue posta no milestone **Piloto** anda
-sozinha, uma etapa por sessão nova na nuvem, pelo contrato do plano (item 4). O usuário entra em três
-momentos: o **preparar** (o contrato), o **destravar** (quando a sessão para) e a **revisão da entrega**
-(o PR final para a `main`).
+**O Piloto** ([ADR-0037](../adr/0037-fluxo-autonomo.md) e [ADR-0049](../adr/0049-piloto-legivel.md)): a issue
+em que o usuário comenta **`/piloto iniciar`** anda sozinha, uma etapa por sessão nova na nuvem, pelo contrato do
+plano (item 4). O usuário entra em três momentos: o **preparar** (o contrato), o **destravar** (quando a sessão para)
+e a **revisão da entrega** (o PR final para a `main`).
 
-- **A orquestração** é o workflow `piloto.yml`, sem LLM: no merge de uma etapa na entrega, marca o `[x]` e
-  dispara a próxima sessão pelo gatilho de API da tarefa agendada "etapa"; na última, abre o PR final. O
-  **vigia** dispara a issue do Piloto em que nada anda (sem reserva válida e sem PR: o plano recém-mergeado,
-  a issue pequena recém-posta, a destravada ou a sessão que caiu) e o PR de etapa vermelho e parado; roda de
-  hora em hora, no merge de um plano e quando uma issue entra no milestone. Antes de disparar confere o contrato da
-  issue (item 4); a que falhar sai do milestone com um aviso.
-- **A sessão** segue a skill `etapa`: reserva a issue, pega a primeira etapa sem `[x]`, faz o merge da `main`
-  na entrega, implementa em TDD, roda `mvn install` e o `/code-review`, chama os subagentes e abre o PR com o
-  Handoff, inscrita nele até o CI ficar verde.
-- **Os subagentes** (`.claude/agents/`) dão o parecer sem o viés de quem implementou: o `conferir-contrato`
-  (sempre) compara o diff com o contrato e comenta no PR com o marcador
-  `<!-- conferir-contrato: aprovado sha=<sha> -->` (ou `reprovado`); o `conferir-desenho` (etapa de tela)
-  compara os prints com a prancheta.
-- **Os portões** do merge automático na entrega: CI verde no SHA atual, parecer `aprovado` para esse SHA,
-  diferenças do desenho com destino e `Revisar: não`. Com `Revisar: sim`, o PR espera o merge do usuário, e o
-  fluxo segue dali.
-- **Parar**: num "Parar se" do contrato, ou numa decisão que ele não cobre, a sessão comenta na issue
-  (pergunta, opções, recomendação e a branch com o que já fez, enviada sem PR), tira a issue do milestone e
-  encerra. **Destravar**: responder e
-  devolver a issue ao milestone; o vigia a dispara (ou, à mão, "Run workflow" no `piloto.yml`).
+- **O estado** de cada issue fica em `estado/<N>.json` na branch `piloto`, e só o workflow escreve nele: o estado
+  (`aguardando_plano`, `disparada`, `executando`, `parada`, `em_revisao`, `entrega_aberta`, `pausada`, `concluida`),
+  a etapa, desde quando, o PR, a pergunta em aberto, a resposta e o histórico das transições. A tabela de transições
+  está no [plano](piloto-legivel.md) e no `tools/piloto.test.mjs`.
+- **A orquestração** é o workflow `piloto.yml`, sem LLM: cada evento (comando, evento da sessão, CI, merge, relógio)
+  passa pela `transicao` e vira efeitos. No merge de uma etapa na entrega, marca o `[x]` e dispara a próxima sessão
+  pelo gatilho de API da tarefa agendada "etapa"; na última, abre o PR final. O **vigia** é o relógio: de hora em
+  hora (e no merge de um plano), redispara a sessão que não deu sinal e a do PR de etapa parado por motivo dela; na
+  terceira tentativa, para com uma pergunta do próprio Piloto. O `iniciar` confere o contrato da issue (item 4); a que
+  falhar não entra, com um comentário do que falta.
+- **A sessão** segue a skill `etapa`: lê o estado, pega a primeira etapa sem `[x]`, faz o merge da `main` na entrega,
+  implementa em TDD, roda os testes e o `/code-review`, chama o `conferir-contrato` e abre o PR com o Handoff. Ela
+  **não comenta na issue**: avisa o workflow por `repository_dispatch` (`comecei`, `parei` com a pergunta, `pr`).
+- **Os subagentes** (`.claude/agents/`) dão o parecer sem o viés de quem implementou: o `conferir-contrato` compara o
+  diff com o contrato e comenta no PR com o marcador `<!-- conferir-contrato: aprovado sha=<sha> -->` (ou
+  `reprovado`). O `conferir-desenho` não existe: etapa com `### Desenho` é parada.
+- **Os portões** do merge automático na entrega: CI verde no SHA atual, parecer `aprovado` para esse SHA e
+  `Revisar: não`. Com `Revisar: sim`, o PR espera o merge do usuário, e o fluxo segue dali.
+- **Na issue, quem fala é o GitHub App do Piloto**: um **painel** editado no lugar (estado, etapa k de n, há quanto
+  tempo, a sessão, a entrega e uma tabela das etapas com o PR de cada uma), a **parada** num formato fixo (a pergunta,
+  as opções com a recomendada, a resposta pronta e o já feito num `<details>`), a recusa do contrato e o aviso de
+  entrega pronta. O App também abre o PR final, que assim roda o CI.
+- **Os comandos**, só do dono do repositório, na primeira linha de um comentário na issue: `/piloto iniciar`,
+  `/seguir <decisão>` (destrava; o texto vai para a sessão seguinte como a decisão, e `/seguir` sozinho segue a
+  recomendada), `/piloto pausar` e `/piloto status`. O App reage com 👀 ao que entendeu e com 😕 ao que a tabela
+  recusa. **Destravar** é uma ação só: o `/seguir`.
 - **Issue pequena** (uma etapa) passa pelo mesmo fluxo, sem plano e sem entrega: o PR vai direto para a
   `main`, e o merge é do usuário.
+
+O milestone **Piloto** saiu com a #514 (era por ele que a issue entrava e era destravada); o usuário o fecha à mão
+depois do merge do PR final dela. Detalhes de operação (segredos, o App, os eventos, ler o log) em
+[`operacao.md`](../operacao.md#o-piloto).
 
 **Estado** ([#299](https://github.com/Arthur-Luciani/financas/issues/299), [plano](fluxo-autonomo.md)): o formato do
 contrato, o verificador (item 6), este texto, o `piloto.yml` (a orquestração, em
 [`docs/operacao.md`](../operacao.md#o-piloto)), o subagente `conferir-contrato` (`.claude/agents/`) e as skills
 `preparar` e `etapa` (`.claude/skills/`) existem; a skill `madrugada` saiu e o milestone Madrugada foi fechado. A
-configuração fora do repositório (milestone **Piloto**, tarefa agendada "etapa" com o gatilho de API e os três segredos)
+configuração fora do repositório (tarefa agendada "etapa" com o gatilho de API e os segredos; o milestone **Piloto** da época saiu com a #514)
 está feita, e o ensaio na #293 andou o fluxo do preparar ao PR final (Handoff da etapa 7 do plano). O backlog foi revisto:
 issue grande sem plano espera o `preparar`, e ideia não entra no Piloto. O `conferir-desenho` (etapa 8) **não foi criado**:
 a captura da prancheta funciona, mas a comparação automática pede um roteiro por estado e dá mais ruído que valor (Handoff

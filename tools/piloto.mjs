@@ -348,6 +348,31 @@ export function eventoDaSessao(payload, estado) {
   return { evento };
 }
 
+// ---------- os comandos do usuário ----------
+
+const COMANDO_PILOTO = /^\/piloto\s+(iniciar|pausar|status)$/i;
+const COMANDO_SEGUIR = /^\/seguir(?:\s+(.*))?$/is;
+
+/**
+ * Lê o comando de um comentário na issue: só a primeira linha, sem diferenciar maiúsculas. `/piloto iniciar`,
+ * `/piloto pausar` e `/piloto status` viram `{ tipo }`; `/seguir <decisão>` vira `{ tipo: 'seguir', texto }`, com o
+ * texto inteiro depois da palavra (vazio: a sessão segue a recomendada) e, depois de uma linha em branco, o resto do
+ * comentário, que é contexto para a sessão. Outra coisa (`/piloto qualquer`, texto sem `/`) dá null. Pura.
+ */
+export function lerComando(texto) {
+  const [primeira = '', ...resto] = String(texto ?? '').replace(/\r\n?/g, '\n').trim().split('\n');
+  const linha = primeira.trim();
+  const piloto = COMANDO_PILOTO.exec(linha);
+  if (piloto) return { tipo: piloto[1].toLowerCase() };
+  const seguir = COMANDO_SEGUIR.exec(linha);
+  if (!seguir) return null;
+  const contexto = resto.join('\n').trim();
+  return { tipo: 'seguir', texto: [(seguir[1] ?? '').trim(), contexto].filter(Boolean).join('\n\n') };
+}
+
+/** Só o dono do repositório comanda o Piloto, e só numa issue (o comentário num PR é outra coisa). */
+export const comentarioDeComando = (issue, comentario) => !issue?.pull_request && comentario?.author_association === 'OWNER';
+
 // ---------- o portão ----------
 
 const AUTORES_DE_CONFIANCA = ['OWNER', 'MEMBER', 'COLLABORATOR'];
@@ -919,9 +944,14 @@ async function fazerEfeitos(ctx, n, estado, efeitos, evento) {
  */
 async function aplicar(ctx, n, evento) {
   const estado = await ctx.estados.lerEstado(n);
-  if (!estado && evento.tipo !== 'iniciar') { ctx.log(`#${n} não está no Piloto: ${evento.tipo} ignorado.`); return; }
+  // O comando numa issue fora do Piloto segue para a transição, que o recusa com o 😕; os outros eventos só ficam no log.
+  if (!estado && evento.tipo !== 'iniciar' && !evento.comentario) { ctx.log(`#${n} não está no Piloto: ${evento.tipo} ignorado.`); return; }
   const contexto = await montarContexto(ctx, n, evento);
-  if (evento.tipo === 'iniciar' && !contexto.aberta) { ctx.log(`::warning::#${n} está fechada: iniciar ignorado.`); return; }
+  if (evento.tipo === 'iniciar' && !contexto.aberta) {
+    ctx.log(`::warning::#${n} está fechada: iniciar ignorado.`);
+    await fazerEfeitos(ctx, n, estado, [{ tipo: 'reagir', reacao: 'confuso' }], evento);
+    return;
+  }
   const r = transicao(estado, evento, contexto);
   if (!r.valida) {
     ctx.log(`::warning::#${n}: ${r.aviso}.`);
@@ -1014,9 +1044,14 @@ async function tratar(ctx, nome, evento) {
       for (const numero of numeros) await isolar(ctx, `PR #${numero}`, () => avaliarEAprovar(ctx, numero));
       return;
     }
-    case 'issue_comment':
-      if (evento.issue?.pull_request && /conferir-contrato:/.test(evento.comment?.body ?? '')) await avaliarEAprovar(ctx, evento.issue.number);
-      return;
+    case 'issue_comment': {
+      if (evento.issue?.pull_request && /conferir-contrato:/.test(evento.comment?.body ?? '')) return avaliarEAprovar(ctx, evento.issue.number);
+      if (!comentarioDeComando(evento.issue, evento.comment)) return;
+      const comando = lerComando(evento.comment.body);
+      if (!comando) return;
+      log(`#${evento.issue.number}: comando ${comando.tipo} de ${evento.comment.user?.login ?? 'OWNER'}.`);
+      return aplicar(ctx, evento.issue.number, { ...comando, comentario: evento.comment.id });
+    }
     case 'pull_request': {
       const pr = evento.pull_request;
       if (evento.action !== 'closed' || !pr?.merged || !pr.base?.ref?.startsWith('entrega/')) return;

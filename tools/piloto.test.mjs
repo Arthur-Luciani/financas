@@ -4,7 +4,7 @@ import { describe, test } from 'node:test';
 import {
   DISPARO_HORAS, MAX_HISTORICO, MAX_TENTATIVAS, PARADO_HORAS, SEM_SINAL_HORAS,
   contratoDaIssue, corpoDoPrFinal, deConfianca, etapaDaVez, eventoDaSessao, eventoDoVigia, executar, handoffsDoPlano, marcarEtapa, mensagemDoCommit,
-  haQuanto, nomeDaEntrega, perguntaDoPiloto, planoDaIssue, portao, textoDaEntrega, textoDaParada, textoDaRecusa, textoDoDisparo,
+  haQuanto, lerComando, nomeDaEntrega, perguntaDoPiloto, planoDaIssue, portao, textoDaEntrega, textoDaParada, textoDaRecusa, textoDoDisparo,
   textoDoPainel, tipoDaMaioria, transicao,
 } from './piloto.mjs';
 
@@ -724,6 +724,40 @@ describe('eventoDaSessao: o client_payload do repository_dispatch', () => {
   });
 });
 
+describe('lerComando: o comando no comentário do usuário', () => {
+  test('/piloto iniciar, pausar e status, sem diferenciar maiúsculas', () => {
+    assert.deepEqual(lerComando('/piloto iniciar'), { tipo: 'iniciar' });
+    assert.deepEqual(lerComando('/piloto pausar'), { tipo: 'pausar' });
+    assert.deepEqual(lerComando('/piloto status'), { tipo: 'status' });
+    assert.deepEqual(lerComando('/PILOTO Iniciar'), { tipo: 'iniciar' });
+    assert.deepEqual(lerComando('  /piloto   status  \n'), { tipo: 'status' });
+  });
+
+  test('/seguir leva o texto inteiro depois da palavra, com as maiúsculas dele', () => {
+    assert.deepEqual(lerComando('/seguir A'), { tipo: 'seguir', texto: 'A' });
+    assert.deepEqual(lerComando('/seguir pode ir com a A, mas sem o campo X'), { tipo: 'seguir', texto: 'pode ir com a A, mas sem o campo X' });
+    assert.deepEqual(lerComando('/Seguir B'), { tipo: 'seguir', texto: 'B' });
+  });
+
+  test('/seguir sozinho segue a recomendada: texto vazio', () => {
+    assert.deepEqual(lerComando('/seguir'), { tipo: 'seguir', texto: '' });
+    assert.deepEqual(lerComando('/seguir   '), { tipo: 'seguir', texto: '' });
+  });
+
+  test('só a primeira linha é o comando; o resto do comentário vai com o /seguir como contexto', () => {
+    assert.deepEqual(lerComando('/seguir A\r\n\r\nE renomeie o campo para `valor`.'), { tipo: 'seguir', texto: 'A\n\nE renomeie o campo para `valor`.' });
+    assert.deepEqual(lerComando('/seguir\nsegue a A'), { tipo: 'seguir', texto: 'segue a A' });
+    assert.deepEqual(lerComando('/piloto pausar\nvou olhar à mão'), { tipo: 'pausar' });
+    assert.equal(lerComando('Olha isto:\n/piloto iniciar'), null);
+  });
+
+  test('o que não é comando dá null', () => {
+    for (const texto of ['/piloto qualquer', '/piloto', '/piloto iniciar agora', '/seguirA', 'piloto iniciar', 'seguir A', '', null, undefined]) {
+      assert.equal(lerComando(texto), null, String(texto));
+    }
+  });
+});
+
 describe('eventoDoVigia', () => {
   const agora = AGORA.getTime();
   const base = { aberta: true, planoNaMain: false, pr: null, avaliado: null, agora };
@@ -844,7 +878,15 @@ function githubDeMentira(estado = {}) {
     const alvo = metodo === 'PATCH' ? (dados.issues ?? [dados.issue]).find((i) => caminho === `/issues/${i.number}`) : null;
     if (alvo) { Object.assign(alvo, corpo); return resposta(alvo); }
     if (metodo === 'DELETE' && caminho.startsWith('/git/refs/heads/')) return dados.falharDelete ? resposta({ message: 'Reference does not exist' }, 422) : semCorpo();
-    if (metodo === 'PUT' && caminho === '/pulls/7/merge') return dados.falharMerge ? resposta({ message: 'conflito' }, 409) : resposta({ merged: true });
+    if (metodo === 'PUT' && caminho === `/pulls/${dados.pr.number}/merge`) {
+      if (dados.falharMerge) return resposta({ message: 'conflito' }, 409);
+      // No ensaio de mesa, o merge fecha o PR e o põe entre os fechados da entrega, como o GitHub faria.
+      if (dados.registrarMerges) {
+        Object.assign(dados.pr, { state: 'closed', merged_at: AGORA_EXEC.toISOString() });
+        dados.fechados = [...(dados.fechados ?? []), { ...dados.pr, title: `chore: etapa do PR ${dados.pr.number}`, html_url: `https://x/${dados.pr.number}` }];
+      }
+      return resposta({ merged: true });
+    }
     if (metodo === 'POST' && caminho === '/pulls') return dados.falharPrFinal ? resposta({ message: 'erro' }, 500) : resposta({ number: 50, html_url: 'https://x/50' });
     if (metodo === 'PATCH' && /^\/issues\/comments\/\d+$/.test(caminho)) return dados.falharPainel ? resposta({ message: 'não' }, dados.falharPainel) : resposta({ id: Number(caminho.split('/').pop()) });
     if (metodo === 'POST' && /^\/issues\/comments\/\d+\/reactions$/.test(caminho)) return resposta({ id: 1 });
@@ -853,7 +895,7 @@ function githubDeMentira(estado = {}) {
     if (outra && (dados.issues ?? []).some((i) => i.number === Number(outra[1]))) return resposta(dados.issues.find((i) => i.number === Number(outra[1])));
     if (metodo === 'POST' && /^\/issues\/\d+\/comments$/.test(caminho)) return dados.falharComentario ? resposta({ message: 'erro' }, 500) : resposta({ id: proximoId++ });
     if (/^\/issues\/\d+\/comments$/.test(caminho)) return resposta(dados.comentarios);
-    if (caminho === '/pulls/7') return resposta(dados.pr);
+    if (caminho === `/pulls/${dados.pr.number}`) return resposta(dados.pr);
     if (caminho === '/pulls') {
       const estadoPedido = u.searchParams.get('state');
       if (estadoPedido === 'closed') return resposta(dados.fechados ?? []);
@@ -1487,5 +1529,189 @@ describe('executar: quem fala na issue', () => {
     assert.equal(recusa.token, 'Bearer p');
     assert.match(recusa.corpo.body, /Falta:\n\n- `## Pronto quando`/);
     assert.ok(recusa.corpo.body.endsWith('Corrija o corpo e comente `/piloto iniciar` de novo.'));
+  });
+});
+
+// ---------- os comandos e o ensaio de mesa ----------
+
+/** O evento `issue_comment` de um comentário na issue 299. */
+const comando = (body, extra = {}) => ({ action: 'created', issue: { number: 299 }, comment: { id: 901, body, author_association: 'OWNER', user: { login: 'dono' } }, ...extra });
+const reacoes = (gh) => gh.escritas.filter((e) => e.caminho.endsWith('/reactions')).map((e) => `${e.caminho.split('/')[3]}:${e.corpo.content}:${e.token}`);
+
+describe('executar: os comandos na issue', () => {
+  test('/piloto iniciar faz a issue entrar no Piloto e ganha 👀 pelo App', async () => {
+    const gh = githubDeMentira();
+    await rodar(gh, 'issue_comment', comando('/piloto iniciar'));
+    assert.equal(gh.dados.estados[299].estado, 'disparada');
+    assert.equal(gh.dados.estados[299].historico[0].evento, 'iniciar');
+    assert.deepEqual(reacoes(gh), ['901:eyes:Bearer p']);
+    assert.equal(disparos(gh).length, 1);
+  });
+
+  test('/piloto pausar guarda o estado anterior; /piloto status só atualiza o painel', async () => {
+    const gh = githubDeMentira({ estados: { 299: emRevisao({ estado: 'executando', pr: null }) } });
+    await rodar(gh, 'issue_comment', comando('/piloto status'));
+    assert.equal(gh.dados.estados[299].estado, 'executando');
+    assert.ok(gh.escritas.some((e) => e.metodo === 'PATCH' && e.caminho === '/issues/comments/77'));
+    await rodar(gh, 'issue_comment', comando('/piloto pausar'));
+    assert.equal(gh.dados.estados[299].estado, 'pausada');
+    assert.equal(gh.dados.estados[299].anterior, 'executando');
+    assert.deepEqual(reacoes(gh), ['901:eyes:Bearer p', '901:eyes:Bearer p']);
+    assert.equal(disparos(gh).length, 0);
+  });
+
+  test('/seguir destrava a parada com a decisão, e a sessão é pedida de novo', async () => {
+    const gh = githubDeMentira({ estados: { 299: emRevisao({ estado: 'parada', pr: null, pergunta: PERGUNTA, tentativas: 2 }) } });
+    await rodar(gh, 'issue_comment', comando('/seguir A\n\nsem o campo X'));
+    const salvo = gh.dados.estados[299];
+    assert.equal(salvo.estado, 'disparada');
+    assert.equal(salvo.resposta, 'A\n\nsem o campo X');
+    assert.equal(salvo.pergunta, null);
+    assert.equal(salvo.tentativas, 0);
+    assert.equal(disparos(gh).length, 1);
+  });
+
+  test('o comando que a máquina recusa ganha 😕 e não grava nada', async () => {
+    const casos = [
+      ['/seguir A', { estados: { 299: emRevisao({ estado: 'executando', pr: null }) } }],
+      ['/piloto iniciar', { estados: { 299: emRevisao({ estado: 'executando', pr: null }) } }],
+      ['/piloto pausar', { estados: { 299: emRevisao({ estado: 'pausada', anterior: 'executando', pr: null }) } }],
+      ['/piloto status', {}],
+      ['/seguir A', {}],
+    ];
+    for (const [texto, dados] of casos) {
+      const gh = githubDeMentira(dados);
+      const linhas = [];
+      await rodar(gh, 'issue_comment', comando(texto), AMBIENTE, (l) => linhas.push(l));
+      assert.deepEqual(reacoes(gh), ['901:confused:Bearer p'], texto);
+      assert.equal(gravacoes(gh).length, 0, texto);
+      assert.equal(disparos(gh).length, 0, texto);
+      assert.ok(linhas.some((l) => l.startsWith('::warning::')), texto);
+    }
+  });
+
+  test('/piloto iniciar numa issue fechada ganha 😕', async () => {
+    const gh = githubDeMentira();
+    gh.dados.issue.state = 'closed';
+    await rodar(gh, 'issue_comment', comando('/piloto iniciar'));
+    assert.deepEqual(reacoes(gh), ['901:confused:Bearer p']);
+    assert.equal(gravacoes(gh).length, 0);
+  });
+
+  test('comentário que não é do dono, que é num PR ou que não é comando não faz nada', async () => {
+    const eventos = [
+      comando('/piloto iniciar', { comment: { id: 901, body: '/piloto iniciar', author_association: 'COLLABORATOR' } }),
+      comando('/piloto iniciar', { comment: { id: 901, body: '/piloto iniciar', author_association: 'NONE' } }),
+      comando('/piloto iniciar', { issue: { number: 299, pull_request: {} } }),
+      comando('Vou comentar /piloto iniciar amanhã'),
+      comando('/piloto qualquer'),
+    ];
+    for (const evento of eventos) {
+      const gh = githubDeMentira();
+      await rodar(gh, 'issue_comment', evento);
+      assert.deepEqual(gh.escritas, [], JSON.stringify(evento.comment));
+    }
+  });
+});
+
+/**
+ * O ensaio de mesa (Pronto quando da etapa 4 do plano piloto-legivel): o `executar`, com o GitHub e o gatilho de
+ * mentira, leva a issue de `/piloto iniciar` até `concluida`, evento por evento, como o workflow os receberia.
+ */
+describe('ensaio de mesa: do /piloto iniciar até concluida', () => {
+  const despacho = (etapa, evento, dados) => ({ action: 'piloto', client_payload: { issue: 299, etapa, evento, ...(dados ? { dados } : {}) } });
+  const naIssue = (gh) => gh.escritas.filter((e) => /^\/issues\/(299|comments)\b/.test(e.caminho) && !e.caminho.endsWith('/reactions') && e.caminho !== '/issues/299');
+  const caminhoDoHistorico = (gh) => gh.dados.estados[299].historico.map((h) => `${h.de ?? '∅'}→${h.para} (${h.evento})`);
+
+  test('a issue pequena: uma etapa, PR para a main e o merge do usuário', async () => {
+    const gh = githubDeMentira({ semPlano: true, issue: { number: 299, title: 'Coisa pequena', state: 'open', body: VALIDO, labels: [{ name: 'manutenção' }] } });
+    await rodar(gh, 'issue_comment', comando('/piloto iniciar'));
+    assert.equal(gh.dados.estados[299].entrega, null);
+    await rodar(gh, 'repository_dispatch', despacho(1, 'comecei'));
+    gh.dados.pr = pr({ base: { ref: 'main' }, body: 'Closes #299' });
+    await rodar(gh, 'repository_dispatch', despacho(1, 'pr', { numero: 7 }));
+    // O CI verde do PR para a main não faz merge: na main, o merge é do usuário.
+    await rodar(gh, 'workflow_run', eventoCi);
+    assert.equal(gh.escritas.filter((e) => e.caminho.endsWith('/merge')).length, 0);
+    assert.equal(gh.dados.estados[299].estado, 'em_revisao');
+    await rodar(gh, 'issues', { action: 'closed', issue: { number: 299 } });
+
+    assert.deepEqual(caminhoDoHistorico(gh), [
+      '∅→disparada (iniciar)', 'disparada→executando (comecei)', 'executando→em_revisao (pr)', 'em_revisao→concluida (fechada)',
+    ]);
+    // Na issue: só o painel, criado uma vez e editado depois, sempre pelo App.
+    const escritas = naIssue(gh);
+    assert.deepEqual(escritas.map((e) => `${e.metodo} ${e.caminho}`), [
+      'POST /issues/299/comments', 'PATCH /issues/comments/1000', 'PATCH /issues/comments/1000', 'PATCH /issues/comments/1000',
+    ]);
+    assert.ok(escritas.every((e) => e.token === 'Bearer p' && e.corpo.body.includes('<!-- piloto:painel -->')));
+    assert.deepEqual(reacoes(gh), ['901:eyes:Bearer p']);
+    assert.equal(disparos(gh).length, 1);
+  });
+
+  test('a issue de duas etapas, com uma parada destravada pelo /seguir, até a entrega e o fechamento', async () => {
+    const gh = githubDeMentira({
+      registrarMerges: true,
+      issue: { number: 299, title: 'Trabalho em duas etapas', state: 'open', body: VALIDO.replace('- [ ] uma\n', '- [ ] um\n- [ ] dois\n'), labels: [{ name: 'manutenção' }] },
+    });
+    // Etapa 1: entra, começa e para.
+    await rodar(gh, 'issue_comment', comando('/piloto iniciar'));
+    assert.equal(gh.dados.estados[299].entrega, 'entrega/299-fluxo');
+    await rodar(gh, 'repository_dispatch', despacho(1, 'comecei'));
+    await rodar(gh, 'repository_dispatch', despacho(1, 'parei', { pergunta: PERGUNTA }));
+    assert.equal(gh.dados.estados[299].estado, 'parada');
+    // O /seguir destrava, sem milestone nenhum: a sessão volta com a decisão.
+    await rodar(gh, 'issue_comment', comando('/seguir A\n\nsem o campo X', { comment: { id: 902, body: '/seguir A\n\nsem o campo X', author_association: 'OWNER' } }));
+    assert.equal(gh.dados.estados[299].estado, 'disparada');
+    assert.equal(gh.dados.estados[299].resposta, 'A\n\nsem o campo X');
+    assert.equal(gh.escritas.some((e) => 'milestone' in (e.corpo ?? {})), false);
+    await rodar(gh, 'repository_dispatch', despacho(1, 'comecei'));
+    gh.dados.pr = pr({ body: 'Refs #299\n\n<!-- piloto:etapa 1 -->' });
+    await rodar(gh, 'repository_dispatch', despacho(1, 'pr', { numero: 7 }));
+    // O CI verde com o parecer aprovado: o portão faz o merge, marca o [x] e pede a etapa 2.
+    await rodar(gh, 'workflow_run', eventoCi);
+    assert.match(gh.dados.issue.body, /- \[x\] um\n- \[ \] dois/);
+    assert.equal(gh.dados.estados[299].etapa, 2);
+    assert.equal(gh.dados.estados[299].resposta, null);
+    // Etapa 2: começa, abre o PR, o portão faz o merge, e sai o PR final.
+    await rodar(gh, 'repository_dispatch', despacho(2, 'comecei'));
+    gh.dados.pr = pr({ number: 8, body: 'Refs #299\n\n<!-- piloto:etapa 2 -->' });
+    await rodar(gh, 'repository_dispatch', despacho(2, 'pr', { numero: 8 }));
+    await rodar(gh, 'workflow_run', { workflow_run: { head_sha: SHA, pull_requests: [{ number: 8 }] } });
+    assert.match(gh.dados.issue.body, /- \[x\] um\n- \[x\] dois/);
+    assert.equal(gh.dados.estados[299].estado, 'entrega_aberta');
+    assert.equal(gh.dados.estados[299].pr, 50);
+    // O usuário faz o merge do PR final, e a issue fecha.
+    await rodar(gh, 'issues', { action: 'closed', issue: { number: 299 } });
+
+    // O estado/<N>.json tem o histórico das transições, na ordem.
+    assert.deepEqual(caminhoDoHistorico(gh), [
+      '∅→disparada (iniciar)', 'disparada→executando (comecei)', 'executando→parada (parei)', 'parada→disparada (seguir)',
+      'disparada→executando (comecei)', 'executando→em_revisao (pr)', 'em_revisao→em_revisao (aprovado)', 'em_revisao→disparada (mergeada)',
+      'disparada→executando (comecei)', 'executando→em_revisao (pr)', 'em_revisao→em_revisao (aprovado)', 'em_revisao→entrega_aberta (mergeada)',
+      'entrega_aberta→concluida (fechada)',
+    ]);
+    assert.equal(gh.dados.estados[299].estado, 'concluida');
+
+    // Na issue: o painel (criado uma vez, editado depois), a pergunta da parada e o aviso de entrega pronta. Nada mais.
+    const novos = naIssue(gh).filter((e) => e.metodo === 'POST');
+    assert.equal(novos.length, 3);
+    const [painel, parada, entrega] = novos.map((e) => e.corpo.body);
+    assert.ok(painel.includes('<!-- piloto:painel -->'));
+    assert.match(parada, /A ou B\?/);
+    assert.match(entrega, /PR #50/);
+    const edicoes = naIssue(gh).filter((e) => e.metodo === 'PATCH');
+    assert.ok(edicoes.length >= 10);
+    assert.ok(edicoes.every((e) => e.caminho === '/issues/comments/1000'), 'o painel é sempre o mesmo comentário');
+    // Tudo o que fala na issue e o PR final saem com o token do App.
+    assert.ok(naIssue(gh).every((e) => e.token === 'Bearer p'));
+    const final = gh.escritas.find((e) => e.metodo === 'POST' && e.caminho === '/pulls');
+    assert.equal(final.token, 'Bearer p');
+    assert.match(final.corpo.body, /^Closes #299/);
+    assert.deepEqual(reacoes(gh), ['901:eyes:Bearer p', '902:eyes:Bearer p']);
+    // Três sessões pedidas: o iniciar, o /seguir e a etapa 2.
+    assert.equal(disparos(gh).length, 3);
+    // Cada transição é um commit na branch piloto, com o GITHUB_TOKEN.
+    assert.ok(gravacoes(gh).every((g) => g.corpo.branch === 'piloto' && g.token === 'Bearer t'));
   });
 });

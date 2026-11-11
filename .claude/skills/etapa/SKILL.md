@@ -231,8 +231,8 @@ em aberto, é parada). A branch sai da `main` (`fix/<N>-…`, `feat/<N>-…`, `c
 `conferir-contrato` não se aplica (não há plano); o `/code-review` sim, com `origin/main...HEAD`. O Handoff vai numa
 seção `## Handoff` no corpo do PR. Os eventos são os mesmos (`comecei`, `parei`, `pr`). Com o `pr`, a issue fica em
 `em_revisao` até o usuário mergear e ela fechar (`concluida`): o portão não faz merge na `main`, e o vigia não retoma
-esse PR (o motivo dele nunca é da sessão), então se a sessão cair ou o CI ficar vermelho, o usuário a dispara de novo
-(a trava do passo 2.3 continua no PR aberto). Acompanhe o PR até o CI ficar verde, como no passo 7.
+esse PR (o motivo dele nunca é da sessão), então se a sessão cair ou o CI ficar vermelho, o usuário dispara à mão a
+tarefa agendada "etapa" com `Issue #<N>` (a trava do passo 2.3 continua no PR aberto). Acompanhe o PR até o CI ficar verde, como no passo 7.
 
 ## 10. Resumo na sessão
 

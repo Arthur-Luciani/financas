@@ -3,7 +3,8 @@ name: Piloto
 # A orquestração do Piloto (ADR-0037 e ADR-0049, docs/operacao.md "O Piloto"): só chama o tools/piloto.mjs com o
 # evento, e ele grava o estado de cada issue em estado/<N>.json na branch piloto. Portão: o CI terminou, saiu um
 # parecer num PR, ou o usuário mergeou uma etapa na entrega. Vigia (o relógio): de hora em hora e no merge de um
-# plano na main. Issue fechada: concluída. O Run workflow com o número da issue faz a issue entrar no Piloto. A sessão
+# plano na main. Issue fechada: concluída. O usuário comanda por comentário na issue (/piloto iniciar, /seguir,
+# /piloto pausar, /piloto status; só o dono do repositório), e o Run workflow com o número da issue é o iniciar. A sessão
 # da etapa avisa por repository_dispatch (event_type piloto: comecei, parei, pr), sem comentar na issue. Na issue, quem
 # fala é o GitHub App do Piloto (PILOTO_APP_ID e PILOTO_APP_CHAVE).
 on:
@@ -48,7 +49,10 @@ jobs:
     # Runner do GitHub de propósito (sem RUNNER_LINUX): a orquestração não pode depender do PC ligado.
     if: >-
       ${{ (github.event_name != 'workflow_run' || github.event.workflow_run.event == 'pull_request')
-      && (github.event_name != 'issue_comment' || (github.event.issue.pull_request && contains(github.event.comment.body, '<!-- conferir-')))
+      && (github.event_name != 'issue_comment'
+          || (github.event.issue.pull_request && contains(github.event.comment.body, '<!-- conferir-'))
+          || (!github.event.issue.pull_request && github.event.comment.author_association == 'OWNER'
+              && (contains(github.event.comment.body, '/piloto') || contains(github.event.comment.body, '/seguir'))))
       && (github.event_name != 'pull_request' || github.event.pull_request.merged == true) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
