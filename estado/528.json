@@ -1,0 +1,24 @@
+{
+  "versao": 1,
+  "issue": 528,
+  "estado": "disparada",
+  "etapa": 1,
+  "desde": "2026-11-11T19:01:04.901Z",
+  "tentativas": 0,
+  "entrega": null,
+  "pr": null,
+  "painel": 6804701766,
+  "sessao": null,
+  "pergunta": null,
+  "resposta": null,
+  "anterior": null,
+  "historico": [
+    {
+      "em": "2026-11-11T19:01:04.901Z",
+      "de": null,
+      "para": "disparada",
+      "evento": "iniciar",
+      "nota": "etapa 1"
+    }
+  ]
+}
