@@ -621,7 +621,7 @@ export function verificarContratos(raiz) {
         if (!campo.presente) falta(e.linha, `${nomeEtapa}: falta a seção "### ${rotulo}"`);
         else if (!campo.texto) falta(e.linha, `${nomeEtapa}: a seção "### ${rotulo}" está vazia (use "—" se não há nada a dizer)`);
       }
-      for (const s of e.secoes.filter((s) => s.nome === 'Desenho')) {
+      for (const s of e.secoes.filter((s) => /^Desenho(?!\p{L})/u.test(s.nome))) {
         falta(s.linha, `${nomeEtapa}: a seção "### Desenho" saiu do contrato (#517); descreva o desenho no "### Decidido", citando os artboards, e comprove com os prints do comprovar-pr (processo.md, item 8)`);
       }
     }

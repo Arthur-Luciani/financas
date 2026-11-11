@@ -492,6 +492,8 @@ describe('planos de contrato', () => {
       assert.deepEqual(regras(achados), ['plano/contrato']);
       assert.equal(achados[0].linha, 38);
       assert.match(achados[0].mensagem, /Desenho.*Decidido.*comprovar-pr/);
+      const comResto = plano(secao(1, { extra: '### Desenho (390 px)\nPrancheta.\n\n' }));
+      assert.deepEqual(regras(verificar({ 'docs/plan/exemplo.md': comResto })), ['plano/contrato']);
     });
 
     test('"### Desenho" em bloco de código ou em plano sem **Revisar:** não é acusado', () => {

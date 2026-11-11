@@ -236,10 +236,10 @@ Regra nova de estrutura entra no verificador, com teste, no mesmo PR que a cria 
 
 ## 7. Sessões do Claude
 
-**À mão**: a sessão começa com o [prompt padrão](prompt-de-sessao.md) (`/curta <N>`): plano primeiro, implementação depois da aprovação, `/code-review` antes do PR. Além dos defeitos, a
-revisão pergunta: **o PR duplica algo de `shared/` ou de outra tela?** (e, num bug, a mesma regra ficou em outro
-caminho?). O que duplica se corrige no PR, levando a peça para `shared/`. Ao editar um arquivo de `front/src`, o hook
-`PostToolUse` (`tools/lint-ao-editar.mjs`) roda o ESLint nele e devolve o erro à sessão na hora.
+**À mão**: a sessão começa com o [prompt padrão](prompt-de-sessao.md) (`/curta <N>`): plano primeiro, implementação
+depois da aprovação, `/code-review` antes do PR. Além dos defeitos, a revisão pergunta: **o PR duplica algo de
+`shared/` ou de outra tela?** (e, num bug, a mesma regra ficou em outro caminho?). O que duplica se corrige no PR,
+levando a peça para `shared/`. Ao editar um arquivo de `front/src`, o hook `PostToolUse` (`tools/lint-ao-editar.mjs`) roda o ESLint nele e devolve o erro à sessão na hora.
 
 **O Piloto** ([ADR-0037](../adr/0037-fluxo-autonomo.md) e [ADR-0049](../adr/0049-piloto-legivel.md)): a issue
 em que o usuário comenta **`/piloto iniciar`** anda sozinha, uma etapa por sessão nova na nuvem, pelo contrato do
@@ -288,7 +288,8 @@ está feita, e o ensaio na #293 andou o fluxo do preparar ao PR final (Handoff d
 issue grande sem plano espera o `preparar`, e ideia não entra no Piloto. O `conferir-desenho` (etapa 8) **não foi criado**:
 a captura da prancheta funciona, mas a comparação automática pede um roteiro por estado e dá mais ruído que valor (Handoff
 da etapa 8). Por isso o contrato não tem seção de desenho (#517): na etapa de tela, o "Decidido" descreve o desenho e
-cita os artboards da prancheta, o PR leva prints do `comprovar-pr`, e o usuário compara com a prancheta no PR final (como a #295, [ADR-0038](../adr/0038-card-de-regra.md)).
+cita os artboards da prancheta, o PR leva prints do `comprovar-pr`, e o usuário compara com a prancheta no PR final
+(como a #295, [ADR-0038](../adr/0038-card-de-regra.md)).
 A tarefa agendada da madrugada está desativada, não apagada, e aponta para uma skill que não existe mais: apague-a no
 claude.ai quando quiser.
 
