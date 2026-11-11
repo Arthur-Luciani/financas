@@ -656,7 +656,18 @@ describe('formulários de issue (#525)', () => {
   test('dois rótulos, rótulo que não é tipo ou que não está no rotulos.json reprova', () => {
     assert.deepEqual(regras(confere(formulario(['bug', 'melhoria'], ...BOM))), ['issue/formulario']);
     assert.match(confere(formulario(['front'], ...BOM))[0].mensagem, /exatamente um rótulo/);
-    assert.match(confere(formulario(['bug'], ...BOM), JSON.stringify([{ nome: 'melhoria' }]))[0].mensagem, /não está em \.github\/rotulos\.json/);
+    const semBug = confere(formulario(['bug'], ...BOM), JSON.stringify([{ nome: 'melhoria' }, { nome: 'manutenção' }, { nome: 'ideia' }]));
+    assert.ok(semBug.some((a) => /o rótulo "bug" não está em \.github\/rotulos\.json/.test(a.mensagem)));
+  });
+
+  test('lê os rótulos também numa lista de bloco', () => {
+    assert.deepEqual(lerFormulario('labels:\n  - "bug"\nbody:\n').rotulos, ['bug']);
+    assert.deepEqual(confere(formulario(['bug'], ...BOM).replace('labels: ["bug"]', 'labels:\n  - bug')), []);
+  });
+
+  test('rotulos.json inválido ou sem um dos tipos vira achado, sem derrubar o verificador', () => {
+    assert.match(confere(formulario(['bug'], ...BOM), '[{')[0].mensagem, /não é um JSON válido/);
+    assert.match(confere(formulario(['bug'], ...BOM), JSON.stringify([{ nome: 'bug' }, { nome: 'melhoria' }, { nome: 'manutenção' }]))[0].mensagem, /o tipo "ideia"/);
   });
 
   test('a ideia só precisa do rótulo: ela não entra no Piloto', () => {

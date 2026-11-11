@@ -650,7 +650,13 @@ function escalarYaml(cru) {
  */
 export function lerFormulario(texto) {
   const linhas = texto.replace(/\r\n/g, '\n').split('\n');
-  const rotulos = /^labels:\s*\[(.*)\]\s*$/m.exec(texto)?.[1].split(',').map(escalarYaml).filter(Boolean) ?? [];
+  const emLinha = /^labels:\s*\[(.*)\]\s*$/m.exec(texto);
+  let rotulos = emLinha?.[1].split(',').map(escalarYaml).filter(Boolean) ?? [];
+  const inicio = linhas.findIndex((l) => /^labels:\s*$/.test(l));
+  if (!emLinha && inicio >= 0) {
+    rotulos = [];
+    for (let i = inicio + 1; i < linhas.length && /^\s+-\s/.test(linhas[i]); i++) rotulos.push(escalarYaml(linhas[i].replace(/^\s+-\s/, '')));
+  }
   const campos = [];
   let atual = null;
   for (let i = 0; i < linhas.length; i++) {
@@ -687,9 +693,20 @@ export function lerFormulario(texto) {
 export function verificarFormularios(raiz) {
   const pasta = join(raiz, '.github/ISSUE_TEMPLATE');
   if (!existsSync(pasta)) return [];
-  const caminhoRotulos = join(raiz, '.github/rotulos.json');
-  const existentes = existsSync(caminhoRotulos) ? new Set(JSON.parse(lerTexto(caminhoRotulos)).map((r) => r.nome)) : null;
   const achados = [];
+  const caminhoRotulos = join(raiz, '.github/rotulos.json');
+  let existentes = null;
+  if (existsSync(caminhoRotulos)) {
+    try {
+      existentes = new Set(JSON.parse(lerTexto(caminhoRotulos)).map((r) => r.nome));
+    } catch (erro) {
+      achados.push(achado('issue/formulario', '.github/rotulos.json', 1, `não é um JSON válido (${erro.message})`));
+    }
+  }
+  // A lista dos tipos (aqui) e a dos rótulos (rotulos.json) andam juntas: um tipo sem rótulo não existe no GitHub.
+  for (const tipo of existentes ? TIPOS_DE_ISSUE : []) {
+    if (!existentes.has(tipo)) achados.push(achado('issue/formulario', '.github/rotulos.json', 1, `o tipo "${tipo}" (TIPOS_DE_ISSUE em tools/verificar.mjs) não está aqui; mude as duas listas juntas`));
+  }
   for (const nome of readdirSync(pasta).filter((n) => /\.ya?ml$/.test(n) && !/^config\.ya?ml$/.test(n)).sort()) {
     const arquivo = `.github/ISSUE_TEMPLATE/${nome}`;
     const { rotulos, campos } = lerFormulario(lerTexto(join(pasta, nome)));
