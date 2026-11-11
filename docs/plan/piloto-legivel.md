@@ -356,8 +356,9 @@ issue. A trava passa a ler o arquivo do estado.
 
 ### Pronto quando
 - `node --test tools/*.test.mjs` e `node tools/verificar.mjs` verdes.
-- Desta sessão, um `repository_dispatch` de teste (issue de mentira, evento `comecei`) é aceito pela API (`204`). O
-  resultado vai no Handoff.
+- ~~Desta sessão, um `repository_dispatch` de teste (issue de mentira, evento `comecei`) é aceito pela API (`204`).~~
+  Saiu na parada da etapa 2 (opção C, [resposta na issue](https://github.com/Arthur-Luciani/financas/issues/514#issuecomment-6801946935)):
+  o `repository_dispatch` chegando ao workflow é item do ensaio no primeiro uso real (etapa 4, "Pronto quando").
 - `grep -n "milestone\|piloto:reserva\|conferir-desenho" .claude/skills/etapa/SKILL.md` não acha nada.
 
 ### Handoff
@@ -395,7 +396,16 @@ issue. A trava passa a ler o arquivo do estado.
 - O `parei` só vale em `disparada` e `executando` (a tabela): a sessão que continua um PR com o estado já em
   `em_revisao` (só num disparo à mão) não consegue parar pelo evento.
 
+**A parada.** A primeira sessão parou no teste do `204`: o controle de permissões dela bloqueou o
+`POST /repos/{owner}/{repo}/dispatches` antes de a chamada sair, então não se sabe se o GitHub ou o proxy aceitariam.
+O usuário respondeu "Opção C": o teste sai do "Pronto quando" desta etapa e fica para o primeiro uso real, que o PR
+final já lista. A segunda sessão só retomou a branch, rodou de novo os testes e abriu o PR.
+
 **Pendências descobertas.**
+- O `repository_dispatch` saindo da sessão da nuvem não foi provado (a parada, acima). Se o primeiro uso real mostrar
+  o mesmo bloqueio, o fluxo novo inteiro não anda: a skill pede o `dispatches` liberado no prompt da tarefa agendada
+  "etapa". → resolvida (etapa 4: o PR final lista o `repository_dispatch` chegando entre o que só o primeiro uso prova;
+  o que falhar nele vira `bug`).
 - O `parei` em `em_revisao` (acima). → descartada (só acontece num disparo à mão; o vigia leva a issue a
   `disparada` antes de pedir a sessão, e a tabela não muda sem o usuário).
 
