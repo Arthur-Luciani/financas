@@ -139,9 +139,6 @@ As escolhas que a sessão poderia fazer de outro jeito, cada uma com o porquê.
 ### Parar se
 As situações em que a sessão para e pergunta em vez de decidir (item 7, "Parar").
 
-### Desenho
-Só em etapa de tela: a prancheta, o viewport e os estados a comparar.
-
 ### Pronto quando
 Critério verificável, com os comandos e o que conferir.
 
@@ -158,6 +155,9 @@ Vazio até o PR da etapa: feito, pendente, decisões, pegadinhas, pendências de
 - **`Revisar: sim`** quando o usuário quer ver antes de entrar na entrega: migração de dados, mudança de
   comportamento que ele precisa sentir, decisão que o contrato só pôde fechar pela metade. Com `não`, o PR
   entra sozinho pelos portões (item 7).
+- **Etapa de tela** não tem seção de desenho (#517): o "Decidido" descreve o desenho e cita os artboards da
+  prancheta, e o "Pronto quando" pede os prints do `comprovar-pr` (item 8). O verificador aponta um `### Desenho`
+  num plano de contrato.
 - **O teste do contrato**: um agente faria a etapa sem perguntar nada. Se falta decisão, é do preparar.
 - **Issue de uma etapa só** no Piloto não ganha plano: o contrato é o corpo da issue (item 3), com
   "Pronto quando" e nada "Em aberto". Leva também um `## Etapas` (ou `### Etapas`, como o formulário gera) com **um** item: é por ele que o vigia e a skill
@@ -236,11 +236,10 @@ Regra nova de estrutura entra no verificador, com teste, no mesmo PR que a cria 
 
 ## 7. Sessões do Claude
 
-**À mão**: a sessão começa com o [prompt padrão](prompt-de-sessao.md) (`/curta <N>`, `/longa <N> <etapa>
-[plano]`): plano primeiro, implementação depois da aprovação, `/code-review` antes do PR. Além dos defeitos, a
-revisão pergunta: **o PR duplica algo de `shared/` ou de outra tela?** (e, num bug, a mesma regra ficou em outro
-caminho?). O que duplica se corrige no PR, levando a peça para `shared/`. Ao editar um arquivo de `front/src`, o hook
-`PostToolUse` (`tools/lint-ao-editar.mjs`) roda o ESLint nele e devolve o erro à sessão na hora.
+**À mão**: a sessão começa com o [prompt padrão](prompt-de-sessao.md) (`/curta <N>`): plano primeiro, implementação
+depois da aprovação, `/code-review` antes do PR. Além dos defeitos, a revisão pergunta: **o PR duplica algo de
+`shared/` ou de outra tela?** (e, num bug, a mesma regra ficou em outro caminho?). O que duplica se corrige no PR,
+levando a peça para `shared/`. Ao editar um arquivo de `front/src`, o hook `PostToolUse` (`tools/lint-ao-editar.mjs`) roda o ESLint nele e devolve o erro à sessão na hora.
 
 **O Piloto** ([ADR-0037](../adr/0037-fluxo-autonomo.md) e [ADR-0049](../adr/0049-piloto-legivel.md)): a issue
 em que o usuário comenta **`/piloto iniciar`** anda sozinha, uma etapa por sessão nova na nuvem, pelo contrato do
@@ -262,7 +261,7 @@ e a **revisão da entrega** (o PR final para a `main`).
   **não comenta na issue**: avisa o workflow por `repository_dispatch` (`comecei`, `parei` com a pergunta, `pr`).
 - **Os subagentes** (`.claude/agents/`) dão o parecer sem o viés de quem implementou: o `conferir-contrato` compara o
   diff com o contrato e comenta no PR com o marcador `<!-- conferir-contrato: aprovado sha=<sha> -->` (ou
-  `reprovado`). O `conferir-desenho` não existe: etapa com `### Desenho` é parada.
+  `reprovado`). Não há subagente que confira desenho (veja "Estado").
 - **Os portões** do merge automático na entrega: CI verde no SHA atual, parecer `aprovado` para esse SHA e
   `Revisar: não`. Com `Revisar: sim`, o PR espera o merge do usuário, e o fluxo segue dali.
 - **Na issue, quem fala é o GitHub App do Piloto**: um **painel** editado no lugar (estado, etapa k de n, há quanto
@@ -288,9 +287,9 @@ configuração fora do repositório (tarefa agendada "etapa" com o gatilho de AP
 está feita, e o ensaio na #293 andou o fluxo do preparar ao PR final (Handoff da etapa 7 do plano). O backlog foi revisto:
 issue grande sem plano espera o `preparar`, e ideia não entra no Piloto. O `conferir-desenho` (etapa 8) **não foi criado**:
 a captura da prancheta funciona, mas a comparação automática pede um roteiro por estado e dá mais ruído que valor (Handoff
-da etapa 8). Etapa de tela com `### Desenho` para e anda à mão (`/longa`). Para andar no Piloto, a etapa de tela fica sem o
-`### Desenho`: o "Decidido" descreve o desenho e cita os artboards da prancheta, o PR leva prints do `comprovar-pr`, e o
-usuário compara com a prancheta no PR final (como a #295, [ADR-0038](../adr/0038-card-de-regra.md)).
+da etapa 8). Por isso o contrato não tem seção de desenho (#517): na etapa de tela, o "Decidido" descreve o desenho e
+cita os artboards da prancheta, o PR leva prints do `comprovar-pr`, e o usuário compara com a prancheta no PR final
+(como a #295, [ADR-0038](../adr/0038-card-de-regra.md)).
 A tarefa agendada da madrugada está desativada, não apagada, e aponta para uma skill que não existe mais: apague-a no
 claude.ai quando quiser.
 

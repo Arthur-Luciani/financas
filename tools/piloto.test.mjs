@@ -167,7 +167,7 @@ const pr = (extra = {}) => ({
 });
 const verde = { run: { status: 'completed', conclusion: 'success' }, checks: [{ name: 'build', status: 'completed', conclusion: 'success' }] };
 const aprovado = (sha = SHA) => ({ body: `parecer\n<!-- conferir-contrato: aprovado sha=${sha} -->`, created_at: '2026-10-27T10:01:00Z', author_association: 'OWNER' });
-const contrato = (extra = {}) => ({ numero: 3, revisar: 'não', desenho: false, ...extra });
+const contrato = (extra = {}) => ({ numero: 3, revisar: 'não', ...extra });
 const entrada = (extra = {}) => ({ pr: pr(), etapaDaVez: 3, ci: verde, comentarios: [aprovado()], contrato: contrato(), ...extra });
 
 describe('portao', () => {
@@ -222,10 +222,6 @@ describe('portao', () => {
   test('sha abreviado demais no parecer não vale', () => {
     assert.equal(portao(entrada({ comentarios: [{ body: '<!-- conferir-contrato: aprovado sha=abc -->' }] })).merge, false);
     assert.equal(portao(entrada({ comentarios: [{ body: '<!-- conferir-contrato: aprovado sha=abc1234 -->' }] })).merge, true);
-  });
-
-  test('o portão não olha desenho: o contrato com `desenho` passa só com o parecer do conferir-contrato', () => {
-    assert.equal(portao(entrada({ contrato: contrato({ desenho: true }) })).merge, true);
   });
 
   test('Revisar: sim espera o usuário e não é da sessão', () => {
