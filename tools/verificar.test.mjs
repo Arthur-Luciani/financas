@@ -9,6 +9,7 @@ import { afterEach, describe, test } from 'node:test';
 import {
   ancora, issuesDoCorpo, lerCabecalho, lerContratos, lerGhPrCreate, verificarAdrs, verificarConflitos, verificarContratos, verificarHeuristicas,
   verificarLinks, verificarMermaid, verificarMigracoes, verificarPr, verificarRaizDocs, verificarRepositorio, verificarCatalogoDoFront, verificarTokensDoFront, verificarVersoesDosWorkflows,
+  lerFormulario, verificarFormularios,
 } from './verificar.mjs';
 
 const pastas = [];
@@ -605,5 +606,65 @@ describe('o repositório de verdade', () => {
   test('está em ordem', () => {
     const raiz = join(dirname(fileURLToPath(import.meta.url)), '..');
     assert.deepEqual(verificarRepositorio(raiz), []);
+  });
+});
+
+describe('formulários de issue (#525)', () => {
+  const ROTULOS = JSON.stringify([{ nome: 'bug' }, { nome: 'melhoria' }, { nome: 'manutenção' }, { nome: 'ideia' }]);
+  const campo = (rotulo, { valor, obrigatorio = true } = {}) => [
+    '  - type: textarea',
+    `    id: ${rotulo.toLowerCase().replace(/\s+/g, '-')}`,
+    '    attributes:',
+    `      label: ${rotulo}`,
+    ...(valor === undefined ? [] : [`      value: ${JSON.stringify(valor)}`]),
+    ...(obrigatorio ? ['    validations:', '      required: true'] : []),
+  ].join('\n');
+  const formulario = (rotulos, ...campos) => `name: X\ndescription: X\nlabels: [${rotulos.map((r) => `"${r}"`).join(', ')}]\nbody:\n${campos.join('\n')}\n`;
+  const BOM = [campo('Problema'), campo('Em aberto', { valor: 'Nada.' }), campo('Pronto quando'), campo('Etapas', { valor: '- [ ] Tudo num PR' })];
+  const confere = (texto, rotulos = ROTULOS) => verificarFormularios(repo({
+    '.github/ISSUE_TEMPLATE/f.yml': texto, '.github/ISSUE_TEMPLATE/config.yml': 'blank_issues_enabled: true\n', '.github/rotulos.json': rotulos,
+  }));
+
+  test('lerFormulario lê rótulos, campos, valor numa linha e em bloco', () => {
+    const f = lerFormulario('labels: ["bug"]\nbody:\n  - type: markdown\n    attributes:\n      value: |\n        linha 1\n        linha 2\n'
+      + '  - type: textarea\n    id: etapas\n    attributes:\n      label: Etapas\n      value: "- [ ] a\\n- [ ] b"\n    validations:\n      required: true\n');
+    assert.deepEqual(f.rotulos, ['bug']);
+    assert.equal(f.campos[0].valor, 'linha 1\nlinha 2');
+    assert.deepEqual({ ...f.campos[1], linha: 0 }, { tipo: 'textarea', id: 'etapas', rotulo: 'Etapas', valor: '- [ ] a\n- [ ] b', obrigatorio: true, linha: 0 });
+  });
+
+  test('o formulário completo passa, e o config.yml não é formulário', () => {
+    for (const tipo of ['bug', 'melhoria', 'manutenção']) assert.deepEqual(confere(formulario([tipo], ...BOM)), []);
+  });
+
+  test('sem Etapas, com Etapas opcional ou com dois itens, reprova', () => {
+    assert.match(confere(formulario(['bug'], ...BOM.slice(0, 3)))[0].mensagem, /falta o campo "Etapas"/);
+    assert.match(confere(formulario(['bug'], ...BOM.slice(0, 3), campo('Etapas', { valor: '- [ ] a', obrigatorio: false })))[0].mensagem, /obrigatório/);
+    assert.match(confere(formulario(['bug'], ...BOM.slice(0, 3), campo('Etapas', { valor: '- [ ] a\n- [ ] b' })))[0].mensagem, /exatamente um item.*tem 2/);
+    assert.match(confere(formulario(['bug'], ...BOM.slice(0, 3), campo('Etapas')))[0].mensagem, /tem 0/);
+  });
+
+  test('sem Em aberto, ou sem o "Nada." padrão, reprova', () => {
+    assert.match(confere(formulario(['melhoria'], BOM[0], BOM[2], BOM[3]))[0].mensagem, /falta o campo "Em aberto"/);
+    assert.match(confere(formulario(['melhoria'], BOM[0], campo('Em aberto'), BOM[2], BOM[3]))[0].mensagem, /"Nada\."/);
+  });
+
+  test('Pronto quando opcional reprova', () => {
+    assert.match(confere(formulario(['manutenção'], BOM[0], BOM[1], campo('Pronto quando', { obrigatorio: false }), BOM[3]))[0].mensagem, /"Pronto quando" precisa ser obrigatório/);
+  });
+
+  test('dois rótulos, rótulo que não é tipo ou que não está no rotulos.json reprova', () => {
+    assert.deepEqual(regras(confere(formulario(['bug', 'melhoria'], ...BOM))), ['issue/formulario']);
+    assert.match(confere(formulario(['front'], ...BOM))[0].mensagem, /exatamente um rótulo/);
+    assert.match(confere(formulario(['bug'], ...BOM), JSON.stringify([{ nome: 'melhoria' }]))[0].mensagem, /não está em \.github\/rotulos\.json/);
+  });
+
+  test('a ideia só precisa do rótulo: ela não entra no Piloto', () => {
+    assert.deepEqual(confere(formulario(['ideia'], campo('Motivação'))), []);
+  });
+
+  test('os formulários do repositório passam', () => {
+    const raiz = join(dirname(fileURLToPath(import.meta.url)), '..');
+    assert.deepEqual(verificarFormularios(raiz), []);
   });
 });

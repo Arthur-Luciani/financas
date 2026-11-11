@@ -9,7 +9,7 @@
 import { readFileSync, realpathSync } from 'node:fs';
 import { basename, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { TIPOS_COMMIT, citacoesDoCorpo, lerContratos } from './verificar.mjs';
+import { TIPOS_COMMIT, TIPOS_DE_ISSUE, citacoesDoCorpo, lerContratos } from './verificar.mjs';
 
 /** Sem `comecei` depois do disparo, a sessão é pedida de novo. */
 export const DISPARO_HORAS = 1;
@@ -69,8 +69,6 @@ export function marcarEtapa(corpo, k) {
 
 // ---------- o contrato da issue ----------
 
-const TIPOS_DA_ISSUE = ['bug', 'melhoria', 'manutenção', 'ideia'];
-
 /**
  * O texto da seção `## nome` ou `### nome` do corpo (o formulário do GitHub gera `###`); null se a seção não existe.
  * Termina no próximo título de nível igual ou mais alto: a `##` no próximo `##`, a `###` no próximo `##` ou `###`.
@@ -98,7 +96,7 @@ export function contratoDaIssue({ corpo, rotulos }) {
   if (!pronto) faltas.push('`## Pronto quando` com o critério verificável');
   const emAberto = secaoDoCorpo(corpo ?? '', 'Em aberto')?.replace(/_No response_/g, '').trim();
   if (emAberto && !/^(nada|nenhum[a]?|sem pend[eê]ncias?|[—–-]+$)/i.test(emAberto)) faltas.push('`## Em aberto` sem decisão pendente (vazio ou "Nada")');
-  const tipos = (rotulos ?? []).filter((r) => TIPOS_DA_ISSUE.includes(r));
+  const tipos = (rotulos ?? []).filter((r) => TIPOS_DE_ISSUE.includes(r));
   if (tipos.includes('ideia')) faltas.push('a `ideia` não entra no Piloto: ela termina numa decisão, não numa implementação');
   else if (tipos.length !== 1) faltas.push('exatamente um rótulo de tipo (`bug`, `melhoria` ou `manutenção`)');
   return { valido: faltas.length === 0, faltas };

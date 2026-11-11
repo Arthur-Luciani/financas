@@ -1,6 +1,10 @@
 // Testes do Piloto: node --test tools/ (sem rede: o GitHub entra como dados ou como um fetch de mentira)
 import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, test } from 'node:test';
+import { TIPOS_IMPLEMENTAVEIS, lerFormulario } from './verificar.mjs';
 import {
   DISPARO_HORAS, MAX_HISTORICO, MAX_TENTATIVAS, PARADO_HORAS, SEM_SINAL_HORAS,
   contratoDaIssue, corpoDoPrFinal, deConfianca, etapaDaVez, eventoDaSessao, eventoDoVigia, executar, handoffsDoPlano, marcarEtapa, mensagemDoCommit,
@@ -1715,4 +1719,37 @@ describe('ensaio de mesa: do /piloto iniciar até concluida', () => {
     // Cada transição é um commit na branch piloto, com o GITHUB_TOKEN.
     assert.ok(gravacoes(gh).every((g) => g.corpo.branch === 'piloto' && g.token === 'Bearer t'));
   });
+});
+
+describe('os formulários de issue e o contrato (#525)', () => {
+  const pasta = join(dirname(fileURLToPath(import.meta.url)), '../.github/ISSUE_TEMPLATE');
+  const formularios = readdirSync(pasta).filter((n) => n.endsWith('.yml') && n !== 'config.yml')
+    .map((nome) => ({ nome, ...lerFormulario(readFileSync(join(pasta, nome), 'utf8')) }));
+
+  /**
+   * O corpo que o GitHub gera de um formulário: `### <label>` e o texto de cada campo (o markdown não entra), o campo
+   * vazio como `_No response_`. Aqui, o obrigatório sem valor padrão vem preenchido, e o resto fica como vem.
+   */
+  const corpoGerado = ({ campos }) => campos.filter((c) => c.tipo !== 'markdown')
+    .map((c) => `### ${c.rotulo}\n\n${c.valor || (c.obrigatorio ? 'preenchido por quem abre a issue' : '_No response_')}`)
+    .join('\n\n');
+
+  test('há um formulário para cada tipo implementável', () => {
+    const tipos = formularios.flatMap((f) => f.rotulos);
+    for (const tipo of TIPOS_IMPLEMENTAVEIS) assert.ok(tipos.includes(tipo), `sem formulário para ${tipo}`);
+  });
+
+  for (const f of formularios) {
+    const implementavel = TIPOS_IMPLEMENTAVEIS.includes(f.rotulos[0]);
+    test(`${f.nome}: ${implementavel ? 'só com os obrigatórios, o /piloto iniciar aceita, na etapa 1' : 'o Piloto recusa'}`, () => {
+      const corpo = corpoGerado(f);
+      const contrato = contratoDaIssue({ corpo, rotulos: f.rotulos });
+      if (implementavel) {
+        assert.deepEqual(contrato, { valido: true, faltas: [] });
+        assert.equal(etapaDaVez(corpo), 1);
+      } else {
+        assert.equal(contrato.valido, false);
+      }
+    });
+  }
 });
