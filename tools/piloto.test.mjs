@@ -846,7 +846,7 @@ function githubDeMentira(estado = {}) {
     if (metodo === 'DELETE' && caminho.startsWith('/git/refs/heads/')) return dados.falharDelete ? resposta({ message: 'Reference does not exist' }, 422) : semCorpo();
     if (metodo === 'PUT' && caminho === '/pulls/7/merge') return dados.falharMerge ? resposta({ message: 'conflito' }, 409) : resposta({ merged: true });
     if (metodo === 'POST' && caminho === '/pulls') return dados.falharPrFinal ? resposta({ message: 'erro' }, 500) : resposta({ number: 50, html_url: 'https://x/50' });
-    if (metodo === 'PATCH' && /^\/issues\/comments\/\d+$/.test(caminho)) return resposta({ id: Number(caminho.split('/').pop()) });
+    if (metodo === 'PATCH' && /^\/issues\/comments\/\d+$/.test(caminho)) return dados.falharPainel ? resposta({ message: 'não' }, dados.falharPainel) : resposta({ id: Number(caminho.split('/').pop()) });
     if (metodo === 'POST' && /^\/issues\/comments\/\d+\/reactions$/.test(caminho)) return resposta({ id: 1 });
     if (caminho === '/issues/299') return resposta(dados.issue);
     const outra = /^\/issues\/(\d+)$/.exec(caminho);
@@ -1318,7 +1318,7 @@ describe('os textos do App na issue', () => {
     assert.equal(primeira('aguardando_plano'), '**⏳ Esperando o merge do plano na `main`** · etapa 3 de 4 · há 25 min');
     assert.equal(primeira('disparada'), '**🚀 Sessão pedida** · etapa 3 de 4 · há 25 min');
     assert.equal(primeira('executando'), '**🛠️ Sessão em andamento** · etapa 3 de 4 · há 25 min');
-    assert.equal(primeira('entrega_aberta'), '**📦 Entrega pronta para a sua revisão** · etapa 3 de 4 · há 25 min');
+    assert.equal(primeira('entrega_aberta'), '**📦 Entrega pronta para a sua revisão** · há 25 min');
     assert.equal(primeira('pausada'), '**💤 Pausada** · etapa 3 de 4 · há 25 min');
     assert.equal(primeira('concluida'), '**✅ Concluída** · há 25 min');
     assert.equal(comandos('pausada'), 'Comandos: `/piloto iniciar` · `/piloto status`');
@@ -1332,6 +1332,10 @@ describe('os textos do App na issue', () => {
     assert.match(texto, /\| 1 \| corrigir \| ▶️ \| #30 \|/);
   });
 
+  test('painel sem checklist nem data: sem o "de n" e sem o "há"', () => {
+    assert.equal(textoDoPainel({ ...NO_PAINEL, desde: null }, { body: '' }, [], AGORA_TEXTO).split('\n')[0], '**🔍 PR da etapa em revisão** · etapa 3');
+  });
+
   test('haQuanto arredonda para baixo, em min, h e dias', () => {
     const desde = '2026-11-11T12:00:00Z';
     const em = (iso) => haQuanto(desde, new Date(iso));
@@ -1341,6 +1345,7 @@ describe('os textos do App na issue', () => {
     assert.equal(em('2026-11-12T11:59:00Z'), 'há 23 h');
     assert.equal(em('2026-11-12T12:00:00Z'), 'há 1 dia');
     assert.equal(em('2026-11-14T12:00:00Z'), 'há 3 dias');
+    assert.equal(haQuanto(undefined, AGORA_TEXTO), null);
   });
 
   test('parada: título, pergunta e porquê, a tabela com a recomendada, a resposta pronta e o feito num <details>', () => {
@@ -1379,6 +1384,12 @@ describe('os textos do App na issue', () => {
     assert.match(texto, /^<!-- piloto:parada etapa=2 -->\n## ⏸️ Etapa 2 parada: preciso de uma decisão\n\n\*\*A sessão da etapa 2 caiu/);
     assert.match(texto, /\| \*\*A\*\* \| \*\*tentar de novo \(`\/seguir A`\)\*\* \(recomendada\) \|/);
     assert.ok(texto.endsWith('Responda `/seguir A` (ou `/seguir` e o que quiser dizer).'));
+  });
+
+  test('parada com quebra de linha no texto vindo da sessão: a pergunta e as opções ficam numa linha', () => {
+    const texto = textoDaParada({ etapa: 1, pergunta: { texto: 'A\nou B?', opcoes: [{ letra: 'A', texto: 'manter\n porque x | y', recomendada: true }] } });
+    assert.ok(texto.includes('**A ou B?**'));
+    assert.ok(texto.includes('| **A** | **manter porque x \\| y** (recomendada) |'));
   });
 
   test('parada sem recomendada pede a letra', () => {
@@ -1453,6 +1464,19 @@ describe('executar: quem fala na issue', () => {
     assert.deepEqual(comentarios(gh).map((e) => `${e.metodo} ${e.caminho}`), ['PATCH /issues/comments/1000']);
     assert.match(comentarios(gh)[0].corpo.body, /^\*\*🛠️ Sessão em andamento\*\*/);
     assert.match(comentarios(gh)[0].corpo.body, /- Sessão: https:\/\/claude\.ai\/code\/s/);
+  });
+
+  test('o painel de outro autor (403) ou apagado (404) dá lugar a um novo; outro erro derruba a transição', async () => {
+    for (const status of [403, 404, 422]) {
+      const gh = githubDeMentira({ estados: { 299: emRevisao({ estado: 'disparada', pr: null }) }, falharPainel: status });
+      await rodar(gh, 'repository_dispatch', { action: 'piloto', client_payload: { issue: 299, etapa: 2, evento: 'comecei' } });
+      assert.deepEqual(comentarios(gh).map((e) => `${e.metodo} ${e.caminho}`), ['PATCH /issues/comments/77', 'POST /issues/299/comments'], String(status));
+      assert.equal(gh.dados.estados[299].painel, 1000);
+      assert.equal(gh.dados.estados[299].estado, 'executando');
+    }
+    const gh = githubDeMentira({ estados: { 299: emRevisao({ estado: 'disparada', pr: null }) }, falharPainel: 500 });
+    await assert.rejects(rodar(gh, 'repository_dispatch', { action: 'piloto', client_payload: { issue: 299, etapa: 2, evento: 'comecei' } }), /500/);
+    assert.equal(gh.dados.estados[299].estado, 'disparada');
   });
 
   test('a recusa sai pelo App, com o que falta', async () => {

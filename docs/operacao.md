@@ -757,7 +757,8 @@ parada, a recusa e o aviso de entrega saem com o nome dele, e não com o do usu�
 final, que assim roda o CI (o que o `GITHUB_TOKEN` abre não dispara outros workflows). O merge na entrega, o `[x]` e
 o estado continuam com o `GITHUB_TOKEN` (ADR-0049). O `piloto.yml` pede o token a cada execução
 (`actions/create-github-app-token`), só quando o `PILOTO_APP_ID` existe, e o passa ao `tools/piloto.mjs` como
-`PILOTO_APP_TOKEN`. Para criar, uma vez:
+`PILOTO_APP_TOKEN`; se esse passo falhar (chave errada, App sem instalação), o job segue sem o token, com o aviso. Para
+criar, uma vez:
 
 1. GitHub → Settings (da conta) → Developer settings → GitHub Apps → **New GitHub App**. Nome: o que quiser (a
    sugestão é `cofre-piloto`); Homepage URL: a do repositório; **Webhook**: desmarque **Active** (o App não recebe

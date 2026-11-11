@@ -495,8 +495,9 @@ const COMANDOS_DO_ESTADO = {
 };
 const COMANDOS_DE_SEMPRE = ['/piloto pausar', '/piloto status'];
 
-/** "há 25 min", "há 3 h", "há 2 dias": o tempo desde `desde`, arredondado para baixo. */
+/** "há 25 min", "há 3 h", "há 2 dias": o tempo desde `desde`, arredondado para baixo; null sem data válida. */
 export function haQuanto(desde, agora) {
+  if (!Number.isFinite(Date.parse(desde))) return null;
   const minutos = Math.max(0, Math.floor((agora.getTime() - Date.parse(desde)) / 60_000));
   if (minutos < 60) return minutos < 1 ? 'agora há pouco' : `há ${minutos} min`;
   const horas = Math.floor(minutos / 60);
@@ -505,8 +506,10 @@ export function haQuanto(desde, agora) {
   return `há ${dias} ${dias === 1 ? 'dia' : 'dias'}`;
 }
 
-/** O | de um título de etapa quebraria a tabela do Markdown. */
-const naCelula = (texto) => texto.replace(/\|/g, '\\|');
+/** Uma linha só: a quebra (o texto da pergunta vem da sessão) quebraria a tabela e o negrito do Markdown. */
+const numaLinha = (texto) => String(texto ?? '').replace(/\s*\n\s*/g, ' ').trim();
+/** O | de um título de etapa ou de uma opção quebraria a tabela do Markdown. */
+const naCelula = (texto) => numaLinha(texto).replace(/\|/g, '\\|');
 
 /**
  * O painel da issue: o estado em palavras com o emoji, a etapa (`k de n`) e há quanto tempo; a sessão, a entrega e o
@@ -517,8 +520,10 @@ const naCelula = (texto) => texto.replace(/\|/g, '\\|');
 export function textoDoPainel(estado, issue, etapas, agora) {
   const itens = itensDasEtapas(issue?.body ?? '').itens;
   const [emoji, nome] = ESTADOS_NO_PAINEL[estado.estado] ?? ['❔', estado.estado];
-  const etapa = estado.etapa && estado.estado !== 'concluida' ? ` · etapa ${estado.etapa} de ${itens.length}` : '';
-  const linhas = [`**${emoji} ${nome}**${etapa} · ${haQuanto(estado.desde, agora)}`, ''];
+  const etapa = estado.etapa && !['entrega_aberta', 'concluida'].includes(estado.estado)
+    ? ` · etapa ${estado.etapa}${itens.length ? ` de ${itens.length}` : ''}` : '';
+  const quanto = haQuanto(estado.desde, agora);
+  const linhas = [`**${emoji} ${nome}**${etapa}${quanto ? ` · ${quanto}` : ''}`, ''];
   if (estado.sessao) linhas.push(`- Sessão: ${estado.sessao}`);
   if (estado.entrega) linhas.push(`- Entrega: \`${estado.entrega}\``);
   if (estado.pr) linhas.push(`- PR: #${estado.pr}`);
@@ -549,7 +554,7 @@ export function textoDaParada(estado) {
   const p = estado.pergunta ?? {};
   const opcoes = p.opcoes ?? [];
   const recomendada = opcoes.find((o) => o.recomendada);
-  const linhas = [`<!-- piloto:parada etapa=${estado.etapa} -->`, `## ⏸️ Etapa ${estado.etapa} parada: preciso de uma decisão`, '', `**${p.texto ?? ''}**`];
+  const linhas = [`<!-- piloto:parada etapa=${estado.etapa} -->`, `## ⏸️ Etapa ${estado.etapa} parada: preciso de uma decisão`, '', `**${numaLinha(p.texto)}**`];
   if (p.porque) linhas.push('', p.porque);
   linhas.push('', '| | Opção |', '|---|---|');
   for (const o of opcoes) {
@@ -780,7 +785,7 @@ async function abrirPrFinal(ctx, n, titulo, entrega) {
   const textoDoPlano = plano
     ? await ctx.gh.cru(`/contents/${plano.caminho}?ref=${encodeURIComponent(entrega)}`).catch(() => plano.texto)
     : '';
-  const fechados = await ctx.gh.lista(`/pulls?state=closed&base=${encodeURIComponent(entrega)}`);
+  const fechados = await ctx.fechados(entrega);
   const etapas = fechados.filter((p) => p.merged_at).map((p) => ({ numero: p.number, titulo: p.title, url: p.html_url }));
   const tipo = tipoDaMaioria(etapas.map((e) => e.titulo));
   const aberto = await final.post('/pulls', {
@@ -813,18 +818,25 @@ async function apagarBranchDaEtapa(ctx, pr) {
 }
 
 /**
- * O painel, pelo App: criado no primeiro efeito e editado depois, pelo id guardado no estado (se o comentário sumiu,
- * nasce outro). A tabela das etapas usa o checklist da issue e os PRs de etapa já mergeados na entrega. Devolve o id.
+ * O painel, pelo App: criado no primeiro efeito e editado depois, pelo id guardado no estado (se o comentário sumiu ou
+ * é de outro autor, nasce outro). A tabela das etapas usa o checklist da issue e os PRs de etapa já mergeados na entrega. Devolve o id.
  */
 async function atualizarPainel(ctx, estado) {
   const issue = await ctx.gh.get(`/issues/${estado.issue}`);
-  const fechados = estado.entrega ? await ctx.gh.lista(`/pulls?state=closed&base=${encodeURIComponent(estado.entrega)}`) : [];
+  const fechados = estado.entrega ? await ctx.fechados(estado.entrega) : [];
   const etapas = fechados.filter((p) => p.merged_at && etapaDoPr(p.body)).map((p) => ({ etapa: etapaDoPr(p.body), numero: p.number }));
   const body = textoDoPainel(estado, issue, etapas, ctx.agora);
   const app = falar(ctx);
   if (estado.painel) {
-    const editado = await seExiste(app.patch(`/issues/comments/${estado.painel}`, { body }));
-    if (editado) return estado.painel;
+    // O 404 é o comentário apagado; o 403 e o 422, o painel escrito por outro autor (o do GITHUB_TOKEN, de antes do
+    // App ou de uma execução sem ele), que este token não edita. Nos três casos nasce outro painel.
+    try {
+      await app.patch(`/issues/comments/${estado.painel}`, { body });
+      return estado.painel;
+    } catch (erro) {
+      if (![403, 404, 422].includes(erro.status)) throw erro;
+      ctx.log(`::warning::#${estado.issue}: o painel ${estado.painel} não pôde ser editado (${erro.status}); nasce outro.`);
+    }
   }
   const criado = await app.post(`/issues/${estado.issue}/comments`, { body });
   return criado.id;
@@ -836,7 +848,7 @@ async function atualizarPainel(ctx, estado) {
  */
 function falar(ctx) {
   if (!ctx.temApp && !ctx.avisouSemApp) {
-    ctx.log('::warning::PILOTO_APP_TOKEN ausente: o Piloto fala na issue com o GITHUB_TOKEN (github-actions), e o PR final não abre.');
+    ctx.log('::warning::PILOTO_APP_TOKEN ausente: o Piloto fala na issue com o GITHUB_TOKEN (github-actions).');
     ctx.avisouSemApp = true;
   }
   return ctx.app;
@@ -975,10 +987,16 @@ export async function executar({ nome, evento, ambiente, fetch, agora = new Date
   const temApp = !!ambiente.PILOTO_APP_TOKEN;
   const app = temApp ? clienteGitHub({ fetch, token: ambiente.PILOTO_APP_TOKEN, repo }) : gh;
   let planos, abertos;
+  const fechados = new Map();
   const ctx = {
     gh, app, temApp, fetch, repo, ambiente, agora, log, erros: [], estados: armazemDoEstado(gh),
     planos: () => (planos ??= planosDa(gh, 'main')),
     abertos: () => (abertos ??= gh.lista('/pulls?state=open')),
+    /** Os PRs fechados com base na entrega (os de etapa mergeados), lidos uma vez por execução. */
+    fechados: (entrega) => {
+      if (!fechados.has(entrega)) fechados.set(entrega, gh.lista(`/pulls?state=closed&base=${encodeURIComponent(entrega)}`));
+      return fechados.get(entrega);
+    },
   };
 
   await tratar(ctx, nome, evento);

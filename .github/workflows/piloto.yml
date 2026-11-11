@@ -57,9 +57,11 @@ jobs:
       PILOTO_APP_ID: ${{ secrets.PILOTO_APP_ID }}
     steps:
       # O token do GitHub App do Piloto: ele fala na issue (painel, parada, entrega) e abre o PR final, que assim roda
-      # o CI. Sem o App, o tools/piloto.mjs fala com o GITHUB_TOKEN, avisa no log e não abre o PR final.
+      # o CI. Sem o App, o tools/piloto.mjs fala com o GITHUB_TOKEN, avisa no log e não abre o PR final. O passo que
+      # falha (chave errada, App sem instalação) não derruba o job: cai no mesmo caminho, com o aviso.
       - id: app
         if: ${{ env.PILOTO_APP_ID != '' }}
+        continue-on-error: true
         uses: actions/create-github-app-token@v3
         with:
           client-id: ${{ env.PILOTO_APP_ID }}
