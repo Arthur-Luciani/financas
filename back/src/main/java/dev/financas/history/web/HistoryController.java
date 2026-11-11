@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
 import dev.financas.history.application.GetHistoryUseCase;
 import dev.financas.history.application.UndoChangeSetUseCase;
 
-/** O histórico: as alterações, paginados (seção Histórico do Sistema) e desfazer uma alteração. */
+/** O histórico: as alterações, paginadas (seção Histórico do Sistema) e desfazer uma alteração. */
 @RestController
 @RequestMapping("/api/history")
 class HistoryController {

@@ -25,7 +25,7 @@ import dev.financas.history.domain.UndoStep;
  * efeito ({@link UndoConflictException}): uma alteração desfeita e o desfazer dela se anulam e ficam de
  * fora.</li>
  * <li>Aplica os "antes" na ordem do {@link ChangeSet#undoSteps}, com os fatos de agora, numa alteração
- * novo ({@code UNDO}) ligado ao desfeito. Os passos seguidos do mesmo tipo vão de uma vez ao
+ * nova ({@code UNDO}) ligada à desfeita. Os passos seguidos do mesmo tipo vão de uma vez ao
  * {@link TrackedAggregate#restore}, porque juntar e separar movem fatos entre transações e o
  * meio do caminho não fecha. Desfazer o desfazer é refazer.</li>
  * </ol>

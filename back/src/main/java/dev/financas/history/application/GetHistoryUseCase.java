@@ -34,7 +34,7 @@ public class GetHistoryUseCase {
 	 * Uma página do histórico de alterações.
 	 *
 	 * @param total   quantas alterações há (até {@code upTo}, se dado)
-	 * @param newest  a alteração mais novo considerado, para quem pagina fixar o {@code upTo}; nulo sem alterações
+	 * @param newest  a alteração mais nova considerada, para quem pagina fixar o {@code upTo}; nulo sem alterações
 	 * @param changeSets só a página
 	 */
 	public record HistoryPage(int total, Long newest, List<ChangeHistory.ChangeSetSummary> changeSets) {

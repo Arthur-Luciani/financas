@@ -261,7 +261,7 @@ cada uma aponta para a escolhida e guarda se foi "Sempre para" ou uma regra cria
 transação que volta para a fila perde a marca (`ForgetReviewOnChangeSetClose`). A fila do mês traz as pendentes e
 as revisadas, cada revisada com o como: a escolhida é "só esta" ou "sempre para", as outras "saíram junto com a
 de …". O que se classifica fora da revisão (sidebar, regra, junção) não ganha marca. Uma revisada se muda na
-própria revisão (`ReviewUseCase.edit`, item 5), numa alteração de revisão novo, com prévia (`previewEdit`, os mesmos
+própria revisão (`ReviewUseCase.edit`, item 5), numa alteração de revisão nova, com prévia (`previewEdit`, os mesmos
 critérios): só esta muda (`MANUAL`), esta passa a ser a escolhida (`ReviewMark.edited`), e a regra do favorecido
 não muda; as da alteração guardam a marca que tinham (a que saiu junto de uma decisão antiga muda sozinha). As outras já classificadas não mudam, e o fora da rotina desta fica. A sidebar corrige com escopo "só esta", pelo favorecido (a regra dele e o apelido) ou por uma regra (cria
 ou edita), com prévia (`RulePreview`: o que muda (as pendentes e esta), as já classificadas que mudariam

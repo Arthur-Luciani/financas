@@ -254,7 +254,7 @@ public class ReviewUseCase {
 	}
 
 	/**
-	 * Muda uma revisada na própria revisão (ADR-0033, item 5), numa alteração de revisão novo: só esta muda, e a regra
+	 * Muda uma revisada na própria revisão (ADR-0033, item 5), numa alteração de revisão nova: só esta muda, e a regra
 	 * do favorecido fica como está (ADR-0036, item 5). As outras já classificadas não mudam (item 3). Esta passa
 	 * a ser a escolhida; o fora da rotina dela fica.
 	 *
