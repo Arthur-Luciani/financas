@@ -26,8 +26,8 @@ import tools.jackson.databind.JsonNode;
 /**
  * A migração do app antigo (R7, ADR-0022): o Pluggy já sincronizou, o usuário já tinha criado a
  * categoria "Mercado" e o favorecido da padaria no Cofre, e roda a migração pela linha de comando. O
- * cadastro antigo entra num lote só, o Cofre reclassifica as transações com ele, nenhuma decisão do
- * PDF migra, e o lote se desfaz inteiro.
+ * cadastro antigo entra numa alteração só, o Cofre reclassifica as transações com ele, nenhuma decisão do
+ * PDF migra, e a alteração se desfaz inteira.
  */
 class MigrateFromV0FlowTest extends SourcesFlowTest {
 
@@ -53,7 +53,7 @@ class MigrateFromV0FlowTest extends SourcesFlowTest {
 	private JdbcClient jdbc;
 
 	@Test
-	void theOldRegistryIsMigratedInOneBatchThatCanBeUndone() throws Exception {
+	void theOldRegistryIsMigratedInOneChangeSetThatCanBeUndone() throws Exception {
 		long checking = checkingAccount(syncedConnection());
 		long mercado = category("Mercado");
 		long padaria = api().post(Map.of("name", "PADARIA PAO DOURADO"), "/api/payees").ok().get("payee").get("id").asLong();
@@ -167,13 +167,13 @@ class MigrateFromV0FlowTest extends SourcesFlowTest {
 		assertThatThrownBy(() -> migration.migrate(v0Db)).isInstanceOf(IllegalStateException.class)
 			.hasMessage("O app antigo já foi migrado. Para migrar de novo, desfaça a migração na Atividade.");
 
-		// a migração é um lote só, que se desfaz inteiro
-		JsonNode batch = list(api().get("/api/history").ok().get("batches")).getFirst();
-		assertThat(batch.get("cause").asString()).isEqualTo("MIGRATION");
-		assertThat(batch.get("summary").asString()).isEqualTo("Migração do app antigo");
+		// a migração é uma alteração só, que se desfaz inteira
+		JsonNode changeSet = list(api().get("/api/history").ok().get("changeSets")).getFirst();
+		assertThat(changeSet.get("cause").asString()).isEqualTo("MIGRATION");
+		assertThat(changeSet.get("summary").asString()).isEqualTo("Migração do app antigo");
 		List<JsonNode> accountsBefore = list(api().get("/api/accounts?includeArchived=true").ok());
 		List<JsonNode> rulesBefore = list(api().get("/api/rules").ok());
-		long undo = api().post(null, "/api/history/{id}/undo", batch.get("id").asLong()).ok().get("batchId").asLong();
+		long undo = api().post(null, "/api/history/{id}/undo", changeSet.get("id").asLong()).ok().get("changeSetId").asLong();
 
 		List<JsonNode> after = list(api().get("/api/accounts?includeArchived=true").ok());
 		assertThat(expenseTopLevel(after)).containsExactly("Mercado");
@@ -184,7 +184,7 @@ class MigrateFromV0FlowTest extends SourcesFlowTest {
 		assertThat(counterSystem(checking, 6)).isEqualTo("SUSPENSE");
 
 		// refazer a migração restaura contas, favorecidos e regras, na ordem das dependências
-		long redo = api().post(null, "/api/history/{id}/undo", undo).ok().get("batchId").asLong();
+		long redo = api().post(null, "/api/history/{id}/undo", undo).ok().get("changeSetId").asLong();
 		assertThat(list(api().get("/api/accounts?includeArchived=true").ok())).hasSameSizeAs(accountsBefore);
 		assertThat(list(api().get("/api/rules").ok())).hasSameSizeAs(rulesBefore);
 		api().post(null, "/api/history/{id}/undo", redo).ok();

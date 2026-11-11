@@ -16,7 +16,7 @@ import dev.financas.classification.web.rule.RuleView;
  * @param extraordinary gravou fora da rotina (esta, em {@code ONLY_THIS}; as próximas, em {@code RULE})
  * @param payeeName     o favorecido da lição, pelo nome que as telas mostram; nulo sem favorecido
  * @param rule          a regra gravada, em {@code RULE}
- * @param along         quantas transações o lote mudou além desta
+ * @param along         quantas transações a alteração mudou além desta
  */
 public record OutcomeView(String kind, @Nullable Long fromAccountId, @Nullable Long accountId, @Nullable String title,
 		boolean extraordinary, @Nullable String payeeName, @Nullable RuleView rule, int along) {

@@ -32,7 +32,7 @@ final class MigrationReportText {
 		text.append("Migração do app antigo\n");
 		text.append("======================\n");
 		text.append("Feita em ").append(DATE_TIME.format(at))
-			.append(". Tudo entrou num lote só: dá para desfazer na Atividade.\n");
+			.append(". Tudo entrou numa alteração só: dá para desfazer na Atividade.\n");
 		text.append("Nenhuma decisão das transações do PDF foi migrada: o Cofre as classifica de novo com as regras e ")
 			.append("os favorecidos abaixo.\n\n");
 		text.append("Migrado\n");

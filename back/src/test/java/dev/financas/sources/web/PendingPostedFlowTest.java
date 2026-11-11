@@ -51,7 +51,7 @@ class PendingPostedFlowTest extends SourcesFlowTest {
 		assertThat(records).extracting(r -> r.get("externalId").asString())
 			.containsExactly("7e000000-0000-4000-8000-000000000011", "7e000000-0000-4000-8000-000000000012");
 
-		// a revisão de fato fica no histórico da transação, num lote de fonte
+		// a revisão de fato fica no histórico da transação, numa alteração de fonte
 		JsonNode last = api().get("/api/transactions/{id}/history", transactionId).ok().get(0);
 		assertThat(last.get("cause").asString()).isEqualTo("SYNC");
 	}

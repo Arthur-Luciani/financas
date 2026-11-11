@@ -310,7 +310,7 @@ describe('revisão (tela)', () => {
     expect(create.request.body).toEqual({ name: 'Natação', type: 'CATEGORY', parentId: LAZER.id });
     const natacao = account({ id: 40, name: 'Natação', parentId: LAZER.id });
     accounts = [...ACCOUNTS, natacao];
-    create.flush({ account: natacao, batchId: 7 });
+    create.flush({ account: natacao, changeSetId: 7 });
     await render();
 
     expect(classified().request.body.accountId).toBe(natacao.id);
@@ -337,7 +337,7 @@ describe('revisão (tela)', () => {
       transaction: transaction(),
       resolution: { name: 'Pessoa A' },
       leftTheQueue: [],
-      batchId: 3,
+      changeSetId: 3,
       outcome: outcome({ accountId: MERCADO.id }),
     });
   });
@@ -520,11 +520,11 @@ describe('revisão (tela)', () => {
     expect(request?.suggestion?.command.rule).toEqual({ amountMin: 60, amountMax: 60 });
   });
 
-  it('salvar no diálogo recarrega a fila (a transação sai) e o Z desfaz o lote da regra', async () => {
+  it('salvar no diálogo recarrega a fila (a transação sai) e o Z desfaz a alteração da regra', async () => {
     const pendingRows = (): number => el.querySelectorAll('.month-block')[0].querySelectorAll('.row').length;
     expect(pendingRows()).toBe(2);
     const dialog = TestBed.inject(RuleDialogStore);
-    dialog.lastSaved = { transactionId: 1, batchId: 8 };
+    dialog.lastSaved = { transactionId: 1, changeSetId: 8 };
     month = { pending: [item(2)], reviewed: [REVIEWED] };
     dialog.saved.update((n) => n + 1);
     fixture.detectChanges();
@@ -539,7 +539,7 @@ describe('revisão (tela)', () => {
     key('z');
     await render();
 
-    http.expectOne((r) => r.method === 'POST' && r.url === '/api/history/8/undo').flush({ batchId: 9 });
+    http.expectOne((r) => r.method === 'POST' && r.url === '/api/history/8/undo').flush({ changeSetId: 9 });
   });
 
   it('com o diálogo aberto, os atalhos da fila não respondem', () => {
@@ -556,7 +556,7 @@ describe('revisão (tela)', () => {
       transaction: transaction(),
       resolution: { name: 'Pessoa A' },
       leftTheQueue: [],
-      batchId: 3,
+      changeSetId: 3,
       outcome: outcome({ accountId: MERCADO.id }),
     });
 
@@ -602,7 +602,7 @@ describe('revisão (tela)', () => {
         transaction: transaction({ id: 2 }),
         resolution: { name: 'Pessoa B' },
         leftTheQueue: [],
-        batchId: 3,
+        changeSetId: 3,
         outcome: outcome({ accountId: MERCADO.id }),
       });
     month = { pending: [item(1)], reviewed: [REVIEWED] };
@@ -636,7 +636,7 @@ describe('revisão (tela)', () => {
       transaction: transaction(),
       resolution: { name: 'Pessoa A' },
       leftTheQueue: [],
-      batchId: 3,
+      changeSetId: 3,
       outcome: outcome({ accountId: MERCADO.id }),
     });
     await render();
@@ -717,7 +717,7 @@ describe('revisão (tela)', () => {
     saved.flush({
       transaction: REVIEWED.transaction,
       resolution: { name: 'Compra do mês' },
-      batchId: 8,
+      changeSetId: 8,
       outcome: outcome({ fromAccountId: MERCADO.id, accountId: CINEMA.id }),
     });
     await render();
@@ -762,7 +762,7 @@ describe('revisão (tela)', () => {
       transaction: transaction(),
       resolution: { name: 'Pessoa A' },
       leftTheQueue: [],
-      batchId: 3,
+      changeSetId: 3,
       outcome: outcome({ accountId: MERCADO.id }),
     });
     const one: ReviewedItem = { ...REVIEWED, transaction: transaction({ id: 1, pending: false }), how: 'ONLY_THIS' };
@@ -771,7 +771,7 @@ describe('revisão (tela)', () => {
     expect(block('A revisar')[0].getAttribute('aria-current')).toBe('true');
 
     key('z');
-    http.expectOne((r) => r.url === '/api/history/3/undo').flush({ batchId: 4 });
+    http.expectOne((r) => r.url === '/api/history/3/undo').flush({ changeSetId: 4 });
     // até a fila voltar, a 1 continua em "Revisadas": o cartão não vira o da revisada
     expect(el.querySelector('.reviewed-card')).toBeNull();
     month = { pending: [item(1), item(2)], reviewed: [REVIEWED] };

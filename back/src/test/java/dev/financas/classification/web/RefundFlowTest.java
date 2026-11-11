@@ -34,7 +34,7 @@ class RefundFlowTest extends ClassificationFlowTest {
 		assertThat(natures(reversal)).containsExactly("REVERSAL");
 		assertThat(api().get("/api/transactions/{id}", sent.get("id").asLong()).status()).isEqualTo(404);
 
-		undo(response.get("batchId").asLong()).ok();
+		undo(response.get("changeSetId").asLong()).ok();
 
 		assertThat(counterAccount(transaction(sent.get("id").asLong()))).isEqualTo(food);
 		assertThat(api().get("/api/transactions/{id}", reversal.get("id").asLong()).status()).isEqualTo(404);

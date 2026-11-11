@@ -21,7 +21,7 @@ import dev.financas.ledger.domain.transaction.Transaction;
 /**
  * Casos de uso dos lançamentos de fato que vêm de uma fonte (ADR-0014, itens 3 e 8): a transação
  * nova, que nasce pendente de classificação, e a revisão do fato, que nunca é recusada e mantém as
- * decisões. Gravam no lote aberto (a sincronização) ou num lote de fonte, que não se desfaz.
+ * decisões. Gravam na alteração aberta (a sincronização) ou numa alteração de fonte, que não se desfaz.
  *
  * A fonte não muda a data da operação da transação: só a data do lançamento acompanha a fonte.
  */
@@ -46,7 +46,7 @@ public class SourceFactsUseCase {
 	}
 
 	/**
-	 * Transação nova vinda da fonte: o fato contra "A classificar" (quem fecha o lote tenta
+	 * Transação nova vinda da fonte: o fato contra "A classificar" (quem fecha a alteração tenta
 	 * classificá-la).
 	 *
 	 * @param suggestedNote a mensagem que veio com o pagamento, como anotação; nula = nenhuma

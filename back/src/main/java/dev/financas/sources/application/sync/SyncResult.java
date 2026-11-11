@@ -12,10 +12,10 @@ import dev.financas.sources.domain.connection.Connection;
  * @param anchors           a âncora gravada em cada conta, conferida com o saldo calculado
  * @param removedFromJoined lançamentos que a fonte removeu de transações juntadas: o dinheiro
  *                          "some" entre as contas, e o usuário precisa olhar
- * @param batchId           o lote do histórico; nulo se nada mudou no Livro
+ * @param changeSetId           a alteração do histórico; nulo se nada mudou no Livro
  */
 public record SyncResult(Connection connection, boolean read, int created, int revised, int removed,
-		List<AccountAnchor> anchors, List<Long> removedFromJoined, Long batchId) {
+		List<AccountAnchor> anchors, List<Long> removedFromJoined, Long changeSetId) {
 
 	public SyncResult {
 		anchors = List.copyOf(anchors);
@@ -27,8 +27,8 @@ public record SyncResult(Connection connection, boolean read, int created, int r
 		return new SyncResult(connection, false, 0, 0, 0, List.of(), List.of(), null);
 	}
 
-	SyncResult withBatchId(Long newBatchId) {
-		return new SyncResult(connection, read, created, revised, removed, anchors, removedFromJoined, newBatchId);
+	SyncResult withChangeSetId(Long newChangeSetId) {
+		return new SyncResult(connection, read, created, revised, removed, anchors, removedFromJoined, newChangeSetId);
 	}
 
 	/** A âncora gravada numa conta do Livro. */

@@ -17,7 +17,7 @@ O Pluggy (Open Finance) entrega as **contas** e os **lançamentos** do banco. Ca
 o saldo inicial). A contrapartida nasce em "A classificar" e é decidida pelo app (automático, **regras**,
 **favorecidos**) ou pelo usuário na **revisão**. Em cima do livro vêm as leituras: o **Mês**, as
 **Transações**, o **Início** (a conta), as **Tendências**, os **Recorrentes** e o **A fazer**. Toda decisão passa
-por um lote do **histórico**, que se desfaz.
+por uma alteração do **histórico**, que se desfaz.
 
 ```mermaid
 flowchart LR
@@ -26,7 +26,7 @@ flowchart LR
     CLS[Classificação<br/>favorecidos, regras, revisão] -->|"troca a contrapartida"| LEDGER
     LEDGER --> INS([Leituras<br/>Mês, Transações, Início, Tendências, Recorrentes, A fazer])
     CLS --> INS
-    HIST[(Histórico<br/>lotes, antes/depois)] -.- LEDGER
+    HIST[(Histórico<br/>alterações, antes/depois)] -.- LEDGER
     HIST -.- CLS
 ```
 
@@ -57,7 +57,7 @@ flowchart LR
   `/regras` levam a ela) e o **Sistema** (`/sistema`, pela engrenagem no pé da barra lateral: Conexão
   com o banco, Abrir no celular, Versão e Histórico; as rotas antigas `/conexoes`, `/celular`, `/sobre`
   e `/atividade` levam à seção; ADR-0027).
-- **Histórico** (ADR-0016): toda decisão é um lote com o antes e o depois, e se desfaz (desfazer o
+- **Histórico** (ADR-0016): toda decisão é uma alteração com o antes e o depois, e se desfaz (desfazer o
   desfazer é refazer). O que vem do banco fica registrado, mas não se desfaz.
 - **Esconder valores**: o olho ao lado do logo troca todo valor em reais por "••••".
 
@@ -74,8 +74,8 @@ O código fica em `back/src/main/java/dev/financas/`, um pacote por contexto (AD
 | Classificação | `classification` | favorecidos, regras, `Classifier`, resolução, revisão, correção, sugestões |
 | Fontes | `sources` | conexões, mapa de contas, registros de origem, conciliação, cliente do Pluggy |
 | Leituras | `insights` | Mês, Transações, Início (a conta), Tendências, Recorrentes, A fazer, cobertura |
-| Histórico | `history` | lotes, antes e depois, desfazer |
-| Aplicação | `boot` | `CofreApplication`, banco, backup, SPA, erros da API, filtro de `Host`, health e acesso pelo celular (o Cofre instalado, ADR-0025), migração do app antigo, perfil `demo` (a demonstração isolada, ADR-0024: `GET /api/health` traz `demo`; a fonte de demonstração `DemoGateway`, a vida fictícia `DemoLife` e a semeadura, que grava o cadastro no lote `DEMO`) |
+| Histórico | `history` | alterações, antes e depois, desfazer |
+| Aplicação | `boot` | `CofreApplication`, banco, backup, SPA, erros da API, filtro de `Host`, health e acesso pelo celular (o Cofre instalado, ADR-0025), migração do app antigo, perfil `demo` (a demonstração isolada, ADR-0024: `GET /api/health` traz `demo`; a fonte de demonstração `DemoGateway`, a vida fictícia `DemoLife` e a semeadura, que grava o cadastro na alteração `DEMO`) |
 
 ```mermaid
 flowchart BT
@@ -184,8 +184,8 @@ negativo. Gastar R$ 10 é `corrente −10 / Mercado +10`; o salário é `corrent
 com pendentes). A **âncora** (`BalanceAssertion`) diz "no fim deste dia o saldo era X" segundo a fonte;
 a âncora mais antiga calcula o **saldo de abertura** (`OpeningBalance`, contra "Saldo inicial", datado
 no `openedOn` da conta quando ele vem antes, ADR-0021). A abertura é refeita ao gravar uma âncora e
-ao fim de todo lote que mexe nos lançamentos de uma conta acompanhada (`OpeningBalanceOnBatchClose`),
-mudada no lugar e no mesmo lote: desfazê-lo desfaz também a troca. `BalanceCheck` confere cada âncora e
+ao fim de toda alteração que mexe nos lançamentos de uma conta acompanhada (`OpeningBalanceOnChangeSetClose`),
+mudada no lugar e na mesma alteração: desfazê-la desfaz também a troca. `BalanceCheck` confere cada âncora e
 `Coverage` diz que trechos estão conferidos (ADR-0019, item 1).
 
 ---
@@ -202,11 +202,11 @@ favorecido** (abaixo), a única fonte (ADR-0036; a tabela `payee` não tem mais 
 abertura) com `Transaction.split` `MANUAL`: a parte do usuário numa categoria de despesa e uma parte por devedor na
 conta "A receber" dele (a conta vem por id ou pelo nome, que `ReceivableAccounts` acha sem diferenciar caixa ou cria,
 com a mãe). Para cada favorecido cadastrado ligado ao devedor, cria a regra do favorecido "entrada → conta do devedor"
-no fim da ordem, salvo se ela já existe. Tudo num lote `TRANSACTION`, que o desfazer reverte inteiro.
+no fim da ordem, salvo se ela já existe. Tudo numa alteração `TRANSACTION`, que o desfazer reverte inteira.
 
 **O Pix de quem deve** (`CorrectTransactionUseCase`, escopo `ONLY_THIS`, ADR-0048, item 5). Mandar à mão a **entrada** de
 um fato só, com contraparte identificável, para uma filha `RECEIVABLE` cadastra o favorecido (pelo documento ou pela
-conta, como "Sempre para") e a regra "favorecido, entrada → conta do devedor" no fim da ordem, no mesmo lote, sem
+conta, como "Sempre para") e a regra "favorecido, entrada → conta do devedor" no fim da ordem, na mesma alteração, sem
 duplicar; a transação fica `MANUAL`. Saída, entrada sem contraparte ou juntada só classificam. `GET /api/receivables`
 (`GetReceivablesUseCase`) lista as filhas não arquivadas com saldo diferente de zero (`WITH_PENDING`, hoje), o maior
 primeiro, com a data do último lançamento e o total; saldo negativo é o que o usuário deve. Fica fora do patrimônio. A busca de Transações aceita `categoryId` sem período (como já aceitava `payeeId`): tudo o que tem aquela contrapartida, de qualquer data; é o que o link do devedor no Início usa.
@@ -233,10 +233,10 @@ informado). O nome informado que vem todo em maiúsculas é escrito por `Display
 o título, o nome de regra e o apelido ficam como foram escritos. A `Resolution` (favorecido, nome, regras
 seguidas) é gravada por transação (`transaction_resolution`) para as telas só lerem. O favorecido nasce sem apelido
 (#464): o nome do banco já aparece escrito direito e o do CNPJ vale sobre ele. "Padronizar nomes" grava como apelido,
-num lote, o nome do banco escrito direito dos favorecidos sem apelido que não mostram o nome da empresa
+numa alteração, o nome do banco escrito direito dos favorecidos sem apelido que não mostram o nome da empresa
 (`StandardizePayeeNamesUseCase`).
 
-**Quando roda**: ao fim de cada lote do histórico (`ClassifyOnBatchClose`). Se o lote mexeu no
+**Quando roda**: ao fim de cada alteração do histórico (`ClassifyOnChangeSetClose`). Se a alteração mexeu no
 cadastro, reaplica só nas pendentes (`Reclassifier.reapply`, ADR-0033, item 3): as já classificadas, mesmo
 as `RULE` e `AUTO`, ficam, e apagar ou desligar uma regra deixa as transações onde estão. Também classifica as pendentes com fato novo e sempre refaz a resolução das
 tocadas. O desfazer não reaplica nada: só restaura as fotografias. A demonstração e a migração do app
@@ -256,14 +256,14 @@ votar nem para receber); e por fim a de cada favorecido de nome parecido (começ
 pessoa, e sem regra para conta sua), na mesma direção (saída ou entrada) e só com contas que ainda servem de contrapartida;
 nenhum sem base.
 A decisão grava a **marca de revisão** (`domain.review.ReviewMark`, item 4) na escolhida e nas que saíram da
-fila com ela, no mesmo lote (com "Sempre para", o cadastro novo é reaplicado ali dentro para elas já saírem):
-cada uma aponta para a escolhida e guarda se foi "Sempre para" ou uma regra criada no diálogo da revisão (`POST /api/review/{id}` com escopo `RULE`; a lista diz "por uma regra"), e o desfazer a apaga junto com o lote. A
-transação que volta para a fila perde a marca (`ForgetReviewOnBatchClose`). A fila do mês traz as pendentes e
+fila com ela, na mesma alteração (com "Sempre para", o cadastro novo é reaplicado ali dentro para elas já saírem):
+cada uma aponta para a escolhida e guarda se foi "Sempre para" ou uma regra criada no diálogo da revisão (`POST /api/review/{id}` com escopo `RULE`; a lista diz "por uma regra"), e o desfazer a apaga junto com a alteração. A
+transação que volta para a fila perde a marca (`ForgetReviewOnChangeSetClose`). A fila do mês traz as pendentes e
 as revisadas, cada revisada com o como: a escolhida é "só esta" ou "sempre para", as outras "saíram junto com a
 de …". O que se classifica fora da revisão (sidebar, regra, junção) não ganha marca. Uma revisada se muda na
-própria revisão (`ReviewUseCase.edit`, item 5), num lote de revisão novo, com prévia (`previewEdit`, os mesmos
+própria revisão (`ReviewUseCase.edit`, item 5), numa alteração de revisão nova, com prévia (`previewEdit`, os mesmos
 critérios): só esta muda (`MANUAL`), esta passa a ser a escolhida (`ReviewMark.edited`), e a regra do favorecido
-não muda; as do lote guardam a marca que tinham (a que saiu junto de uma decisão antiga muda sozinha). As outras já classificadas não mudam, e o fora da rotina desta fica. A sidebar corrige com escopo "só esta", pelo favorecido (a regra dele e o apelido) ou por uma regra (cria
+não muda; as da alteração guardam a marca que tinham (a que saiu junto de uma decisão antiga muda sozinha). As outras já classificadas não mudam, e o fora da rotina desta fica. A sidebar corrige com escopo "só esta", pelo favorecido (a regra dele e o apelido) ou por uma regra (cria
 ou edita), com prévia (`RulePreview`: o que muda (as pendentes e esta), as já classificadas que mudariam
 só com "aplicar também", o que sai, o que fica escondido por outra regra, as manuais que casariam); o
 "aplicar também" (`adopt`) leva junto as já classificadas escolhidas. **Sugestões** (`domain.suggestion`, ADR-0040): só com base, isto é, 3 ou mais
@@ -293,7 +293,7 @@ fica guardado pela assinatura, fora do histórico.
 **Consulta de CNPJ** (ADR-0041, ADR-0045, `classification/*/company`). Quando um favorecido ganha um CNPJ completo (14 dígitos, sem máscara) — ao nascer, por `withIdentifier` ou ao juntar —, o `Payee` levanta `PayeeDocumentAdded(payeeId, cnpj)`, o `RecordingPayeeRepository` o publica depois do `save` e, depois do commit, o `ConsultCompanyOnDocumentAdded` (executor `eventos-cnpj`) chama o `ConsultCompanyUseCase` com o CNPJ; CPF nunca. O CNPJ de quem chega sem favorecido cadastrado também é consultado (ADR-0046): a `Transaction` levanta `CounterpartyDocumentReported(transactionId, cnpj)` quando ganha um fato cuja contraparte informa CNPJ completo que os fatos dela ainda não tinham (transação nova ou revisão da fonte; CPF e documento mascarado nunca), e o `ConsultCompanyOnDocumentReported` (mesma fila `eventos-cnpj`) chama o mesmo caso de uso. O caso de uso relê o estado: com resposta guardada não faz nada (uma consulta por CNPJ, para sempre; só a achada sem a descrição do ramo é consultada de novo, para completá-la); senão consulta na BrasilAPI, haja ou não favorecido com o CNPJ. Não há rodada, teto nem leitura de todos os favorecidos. Na primeira subida depois da atualização, a tarefa única `cnpj-pendentes` (`one_time_task`) publica o evento do que estava sem resposta, a `cnpj-contrapartes` publica `CounterpartyDocumentReported` para cada CNPJ de contraparte do livro sem resposta, e a `cnpj-ramo` o publica (sem transação) para cada empresa achada sem a descrição do ramo. Guarda a empresa (`Company`: nome fantasia, razão social, CNAE principal de 7 dígitos e a descrição dele, o ramo da ficha do favorecido;
 `displayName()` é a fantasia, senão a razão social; `cnaeClass()` são os 5 primeiros dígitos do CNAE) ou "o CNPJ não existe",
 na tabela `company`, e não consulta de novo. Fora do ar (rede, 429, 5xx) não guarda nada e lança `CompanyRegistryUnavailable` (fonte fora): a publicação espera e é reenviada, sem nunca parar. É fato externo:
-não passa por lote nem se desfaz. O nome do CNPJ (`CompanyNames`, só leitura da resposta guardada) é o nome do favorecido que não tem apelido
+não passa por alteração nem se desfaz. O nome do CNPJ (`CompanyNames`, só leitura da resposta guardada) é o nome do favorecido que não tem apelido
 (ADR-0046): o `PayeeNames` (domínio, ao lado do `DisplayNames`) calcula o nome mostrado pela ordem apelido > nome do
 CNPJ > nome informado pela fonte (formatado) > descrição do lançamento, e a origem (`PayeeNameSource`: `NICKNAME`,
 `COMPANY`, `REPORTED`) vai junto. O CNPJ vale pelo identificador `DOCUMENT` do favorecido ou, sem cadastro, pelo documento
@@ -315,9 +315,9 @@ pedido` e os itens. Gmail ou Ollama fora lançam `OrderSourceUnavailable` (fonte
 parar, até a fonte voltar. Casa por nome (`OrderMatching`): pedidos com o mesmo nome (`Order.name()`) são "achou", com o email mais antigo; nenhum
 é "nada"; nomes diferentes são "ambíguo". O mesmo pedido disputado por duas transações fica com a de data mais perto, e à mesma distância as
 duas ficam ambíguas (o desempate lê só os "achou" daquele `Message-ID`). O resultado é o `OrderSearch` (`order_search`: data, itens, leitor — o
-nome do modelo — e o `Message-ID`; nunca o corpo do email), e passar a "achou" levanta `OrderFound`. A busca é fato externo: não passa por lote
+nome do modelo — e o `Message-ID`; nunca o corpo do email), e passar a "achou" levanta `OrderFound`. A busca é fato externo: não passa por alteração
 e não cria nem muda lançamento. O `ApplyOrderNameOnOrderFound` chama o `ApplyOrderNameUseCase`, que dá o nome: o que foi comprado
-(`Order.name()`: o primeiro item, ou "{primeiro} e mais {n}", cortado em 60 sem partir o sufixo) vira o `title` da transação num lote
+(`Order.name()`: o primeiro item, ou "{primeiro} e mais {n}", cortado em 60 sem partir o sufixo) vira o `title` da transação numa alteração
 `ORDERS` ("Pedidos do email"), que se desfaz pelo Histórico. O `title` só é gravado pela pessoa (o nome de regra e o do CNPJ são derivados na
 leitura), então a transação com `title` fica como está e o nome do pedido vale sobre o da regra. Cada resultado é aplicado uma vez
 (`order_search.named_at`, V14): depois de desfeito, o nome não volta. Categoria e anotação não são tocadas. O "desde" é o `SearchWindow`: ao
@@ -357,7 +357,7 @@ vazio e gravar ou testar responde 409 "Na demonstração nada é gravado nem tes
 - **Registro de origem** (`SourceRecord`): o JSON como chegou, só de inclusão, com o digest; o de
   transação aponta para o lançamento de fato que gerou ou revisou.
 - **Sincronização** (ADR-0018): na subida, no "Sincronizar agora" e a cada hora (só quando o Pluggy tem
-  novidade). Lê fora da transação de banco e aplica num lote `SYNC`, que não se desfaz. A primeira
+  novidade). Lê fora da transação de banco e aplica numa alteração `SYNC`, que não se desfaz. A primeira
   leitura vai desde o início do histórico (`since`, ADR-0021) ou 12 meses; as outras, 30 dias. **Fonte
   parada**: o Meu Pluggy atualiza o banco a cada 24 h, mas o Cofre não consegue forçar (o item recusa o
   `PATCH`); `Connection.stoppedFor` dá há quanto tempo o Pluggy não atualiza quando passa de
@@ -374,8 +374,8 @@ vazio e gravar ou testar responde 409 "Na demonstração nada é gravado nem tes
 
 ## 6. O Histórico (`history`)
 
-Toda decisão entra num **lote** (`ChangeRecorder.within`): um lote dentro de outro entra no de fora,
-lote vazio não é gravado, mudar algo fora de um lote é erro. Cada lote guarda a **fotografia** JSON de
+Toda decisão entra numa **alteração** (`ChangeRecorder.within`): uma alteração dentro de outra entra na de fora,
+alteração vazia não é gravada, mudar algo fora de uma alteração é erro. Cada alteração guarda a **fotografia** JSON de
 cada agregado antes e depois (`aggregate_change`; nulo antes = criado, nulo depois = apagado). Os
 contextos registram os seus tipos (`TrackedAggregate`: transação, conta, favorecido, regra).
 
@@ -384,8 +384,8 @@ contextos registram os seus tipos (`TrackedAggregate`: transação, conta, favor
 | `TRANSACTION`, `ACCOUNTS`, `REVIEW`, `RULES`, `PAYEES`, `MIGRATION`, `DEMO`, `ORDERS`, `UNDO` | sim |
 | `SYNC`, `ANCHOR` (fatos da fonte) | não |
 
-Desfazer confere o estado (cada agregado tem de estar como o lote deixou; senão, 409 com os lotes que
-mexeram depois), grava um lote novo (`UNDO`) e desfazer o desfazer é refazer. Os fatos que a fonte
+Desfazer confere o estado (cada agregado tem de estar como a alteração deixou; senão, 409 com as alterações que
+mexeram depois), grava uma alteração nova (`UNDO`) e desfazer o desfazer é refazer. Os fatos que a fonte
 revisou depois não contam: o desfazer leva de volta as decisões e deixa os fatos como estão.
 
 ---
@@ -417,17 +417,17 @@ sequenceDiagram
     participant H as Histórico
     participant U as Usuário
     P->>S: transação nova (JSON)
-    S->>L: corrente −87,40 / A classificar +87,40 (lote SYNC)
-    L->>C: fim do lote: classificar a pendente
+    S->>L: corrente −87,40 / A classificar +87,40 (alteração SYNC)
+    L->>C: fim da alteração: classificar a pendente
     C->>L: regra ou favorecido → Mercado (RULE), ou fica pendente
     U->>C: revisão: Mercado, Sempre para o favorecido
     C->>L: contrapartida em Mercado (RULE) + regra do favorecido, e as pendentes dele vão junto
     C->>C: marca de revisão nela e nas que saíram junto (vão para "Revisadas")
     U->>C: depois: a regra muda de conta
     C->>L: só as pendentes mudam, e a de Mercado fica (salvo "aplicar também")
-    C->>H: lote REVIEW (antes/depois)
+    C->>H: alteração REVIEW (antes/depois)
     U->>H: Desfazer
-    H->>L: volta à fotografia de antes (lote UNDO)
+    H->>L: volta à fotografia de antes (alteração UNDO)
     P->>S: o pendente foi efetivado (outro id, mesmo valor)
     S->>L: revisão do fato: status POSTED, decisões ficam
 ```
@@ -444,7 +444,7 @@ automático antes de migrar um banco com dados). Dinheiro em `TEXT` decimal com 
 |---|---|
 | V1 | (base) |
 | V2 Livro | `account` (com as três contas de sistema), `ledger_transaction`, `entry`, `balance_assertion` |
-| V3 Histórico | `change_batch`, `aggregate_change` (gatilhos: só de inclusão) |
+| V3 Histórico | `change_batch` (virou `change_set` na V21), `aggregate_change` (gatilhos: só de inclusão) |
 | V4 Classificação | Receitas e Rendimentos; `payee`, `payee_identifier`, `rule`, `transaction_resolution`, `rule_suggestion_dismissed`, `join_suggestion_dismissed` (e, na V20, `payee_merge_dismissed`, o "São diferentes" do juntar favorecidos) |
 | V5 Fontes | `source_connection`, `source_account`, `source_record` (só de inclusão) |
 | V6 Leituras | `recurring_dismissed` |
@@ -453,13 +453,14 @@ automático antes de migrar um banco com dados). Dinheiro em `TEXT` decimal com 
 | V9 Padrão e "sou eu" viram regras | cria as regras do favorecido a partir de `payee.default_account_id` e `payee.self` |
 | V10 Favorecido sem padrão e "sou eu" | recria `payee` sem `default_account_id` e `self` (fica `id`, `nickname`, datas), fora da transação do Flyway e com `foreign_keys` desligado só durante a troca, para a cascata não apagar `payee_identifier` |
 | V11 Marca de revisão por regra | `review_mark.by_rule` (0 ou 1): a decisão foi uma regra criada na revisão (as de antes ficam em 0) |
-| V12 Consulta de CNPJ | `company` (CNPJ, achou ou não, nome fantasia, razão social, CNAE principal, instante da consulta): a resposta da BrasilAPI, sem lote |
+| V12 Consulta de CNPJ | `company` (CNPJ, achou ou não, nome fantasia, razão social, CNAE principal, instante da consulta): a resposta da BrasilAPI, sem alteração |
 | V14 Nome do pedido aplicado | `order_search.named_at`: quando o nome do pedido foi aplicado (ou dispensado, por já haver nome da pessoa) |
-| V13 Pedidos do email | `order_search` (a transação, o resultado `FOUND`/`NOTHING`/`AMBIGUOUS` e, no achou, data, itens, leitor, `Message-ID`, instante da busca; a loja, o número, o total, a parcela e o tradutor da V13 saíram na V16): sem lote, some com a transação |
+| V13 Pedidos do email | `order_search` (a transação, o resultado `FOUND`/`NOTHING`/`AMBIGUOUS` e, no achou, data, itens, leitor, `Message-ID`, instante da busca; a loja, o número, o total, a parcela e o tradutor da V13 saíram na V16): sem alteração, some com a transação |
 | V15 Layout dos emails | `order_search.layout` e `order_email` (assinatura do layout; saíram na V16) |
 | V16 Pedidos pelo modelo | apaga os resultados `NOTHING` e `AMBIGUOUS` (o modelo busca de novo); `order_email` e as colunas de loja, número, total, parcela e layout saem; `translator` vira `reader` (#422, ADR-0044) |
 | V18 Tipo da última falha | `event_publication.last_failure` (`SOURCE` ou `ITEM`): a tela "Em segundo plano" diz se a publicação espera a fonte ou parou por erro do item (#421) |
-| V17 Eventos de domínio | `event_publication` (o registro de publicações do Spring Modulith: evento, listener, estado, tentativas, `last_error`, contagens de falha por tipo e `next_retry_at`) e `one_time_task` (tarefas únicas da atualização); sem lote (#421, ADR-0045) |
+| V17 Eventos de domínio | `event_publication` (o registro de publicações do Spring Modulith: evento, listener, estado, tentativas, `last_error`, contagens de falha por tipo e `next_retry_at`) e `one_time_task` (tarefas únicas da atualização); sem alteração (#421, ADR-0045) |
+| V21 Alteração | o histórico passa a se chamar alteração (#513, ADR-0050): `change_batch` → `change_set`, `undoes_batch_id` → `undoes_change_set_id`, `aggregate_change.batch_id` → `change_set_id`; gatilhos de só inclusão e índices recriados com os nomes novos |
 
 ```mermaid
 erDiagram
@@ -475,7 +476,7 @@ erDiagram
     source_connection ||--o{ source_account : ""
     source_connection ||--o{ source_record : ""
     source_record }o--o| entry : "entry_id"
-    change_batch ||--o{ aggregate_change : "batch_id"
+    change_set ||--o{ aggregate_change : "change_set_id"
 ```
 
 A soma zero é regra do domínio, não do banco: os testes de fluxo varrem o banco depois de cada teste.
@@ -489,7 +490,7 @@ migrado uma vez pelo jar na linha de comando (`--cofre.migration.v0-db`, ADR-002
 (árvore, ordem, arquivadas; "Não é gasto" não migra), favorecidos viram favorecidos (nomes, apelido;
 o "sou eu" vira a regra do favorecido para "Contas próprias não acompanhadas"), regras viram regras (tipo → meio, categoria → contrapartida) e os recorrentes
 ignorados vêm com os ids novos. Nenhuma decisão das transações do PDF migra: elas só ensinam ao
-favorecido o nome que o Pluggy usa, casando pelo valor e pela data (até 3 dias). Tudo entra num lote
+favorecido o nome que o Pluggy usa, casando pelo valor e pela data (até 3 dias). Tudo entra numa alteração
 `MIGRATION`, que se desfaz no Histórico (Sistema); o relatório fica em `~/.financas/migracao-v0-<data>.txt`.
 
 ---
@@ -501,9 +502,9 @@ favorecido o nome que o Pluggy usa, casando pelo valor e pela data (até 3 dias)
 | a transação e a soma zero | `ledger/domain/transaction/Transaction.java` |
 | as contas e categorias | `ledger/domain/account/ChartOfAccounts.java` |
 | como a contrapartida é decidida | `classification/domain/classifier/Classifier.java` |
-| o que roda ao fim de cada lote | `classification/application/ClassifyOnBatchClose.java` |
+| o que roda ao fim de cada alteração | `classification/application/ClassifyOnChangeSetClose.java` |
 | a sincronização | `sources/application/sync/`, `sources/domain/reconciliation/Reconciliation.java` |
-| o histórico e o desfazer | `history/application/ChangeRecorder.java`, `history/domain/ChangeBatch.java` |
+| o histórico e o desfazer | `history/application/ChangeRecorder.java`, `history/domain/ChangeSet.java` |
 | o Mês | `insights/domain/month/MonthSummary.java` |
 | os testes de fluxo | `back/src/test/java/dev/financas/boot/support/FlowTest.java` |
 | o plano e as decisões | `docs/plan/README.md`, `docs/adr/` |

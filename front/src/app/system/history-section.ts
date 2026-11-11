@@ -1,7 +1,7 @@
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { HistoryApi } from '../api/history-api';
-import { Batch } from '../api/types';
+import { ChangeSet } from '../api/types';
 import { formatDateTime, maskAmounts } from '../shared/format';
 import { PAGE_SIZE, clampPage, pageCount, urlPage } from '../shared/pagination';
 import { EmptyState } from '../shared/ui/empty-state';
@@ -12,8 +12,8 @@ import { canUndo, causeLabel, causeTone } from '../shared/history';
 import { UndoService } from '../shared/undo';
 
 /**
- * A seção Histórico do Sistema (ADR-0016; a antiga tela Atividade): o que o app, o banco e você mudaram, lote a lote, do mais novo para
- * o mais velho. Cada lote é uma ação (uma revisão, uma correção, juntar ou separar, uma
+ * A seção Histórico do Sistema (ADR-0016; a antiga tela Atividade): o que o app, o banco e você mudaram, alteração a alteração, do mais novo para
+ * o mais velho. Cada alteração é uma ação (uma revisão, uma correção, juntar ou separar, uma
  * sincronização) com quantas coisas ela mudou. Dá para desfazer qualquer decisão que não tenha
  * sido mexida depois (desfazer um desfazer é refazer); o que veio do banco não se desfaz.
  */
@@ -27,21 +27,21 @@ export class HistorySection {
   private readonly api = inject(HistoryApi);
   private readonly undoService = inject(UndoService);
 
-  protected readonly batches = signal<Batch[]>([]);
+  protected readonly changeSets = signal<ChangeSet[]>([]);
   protected readonly loading = signal(true);
   protected readonly total = signal(0);
   private readonly url = urlPage();
   /** A página aberta (`?pagina=`), limitada ao que existe. */
   protected readonly page = computed(() => clampPage(this.url.page(), pageCount(this.total())));
   /**
-   * O lote mais novo quando a lista foi aberta: os lotes feitos depois (um desfazer) não empurram as
+   * A alteração mais nova quando a lista foi aberta: as alterações feitas depois (um desfazer) não empurram as
    * páginas. Na primeira página, que começa no topo, o desfazer aparece e o limite se renova.
    */
   private anchor: number | null = null;
-  /** Os lotes agrupados por dia ("sex., 02/10"), na ordem. */
+  /** As alterações agrupadas por dia ("sex., 02/10"), na ordem. */
   protected readonly days = computed(() => {
-    const groups: { day: string; items: Batch[] }[] = [];
-    for (const b of this.batches()) {
+    const groups: { day: string; items: ChangeSet[] }[] = [];
+    for (const b of this.changeSets()) {
       const day = new Date(b.at).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' });
       const last = groups.at(-1);
       if (last && last.day === day) {
@@ -72,19 +72,19 @@ export class HistorySection {
   }
 
   /** O botão: desfazer um desfazer é refazer. */
-  protected undoLabel(b: Batch): string {
+  protected undoLabel(b: ChangeSet): string {
     return b.cause === 'UNDO' ? 'Refazer' : 'Desfazer';
   }
 
-  /** Desfaz o lote (ou refaz, se ele é um desfazer); conflito aparece no aviso. */
-  protected undo(b: Batch): void {
+  /** Desfaz a alteração (ou refaz, se ela é um desfazer); conflito aparece no aviso. */
+  protected undo(b: ChangeSet): void {
     this.undoService.undo(b.id, () => this.load(this.page()));
   }
 
   /** Carrega a página pedida; se a URL passou do fim, vai para a última. */
   private load(wanted: number): void {
     const upTo = wanted === 1 ? null : this.anchor;
-    this.api.batches({ limit: PAGE_SIZE, offset: (wanted - 1) * PAGE_SIZE, upTo }).subscribe((result) => {
+    this.api.changeSets({ limit: PAGE_SIZE, offset: (wanted - 1) * PAGE_SIZE, upTo }).subscribe((result) => {
       if (upTo === null) this.anchor = result.newest;
       this.total.set(result.total);
       const last = pageCount(result.total);
@@ -92,7 +92,7 @@ export class HistorySection {
         this.url.go(last);
         return;
       }
-      this.batches.set(result.batches);
+      this.changeSets.set(result.changeSets);
       this.loading.set(false);
     });
   }
@@ -101,7 +101,7 @@ export class HistorySection {
     return formatDateTime(iso).split(' às ')[1] ?? '';
   }
 
-  protected counts(b: Batch): string {
+  protected counts(b: ChangeSet): string {
     return b.changeCount === 1 ? '1 mudança' : `${b.changeCount} mudanças`;
   }
 }

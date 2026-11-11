@@ -41,7 +41,7 @@ account and its balance curve, **Trends** across months, **Recurring** bills and
   spending, and the balance is always the sum of the entries, checked against what the bank reports.
 - **Facts and decisions never mix.** What the bank sent is stored as it came and only changes when the
   bank revises it. Your decisions (category, name, note, "out of the ordinary") live on top of it.
-- **Everything can be undone.** Each decision is a batch with a before and an after, and the history
+- **Everything can be undone.** Each decision is a change set with a before and an after, and the history
   screen undoes any of them.
 - **Predictable classification.** Rules ordered by how specific they are, payees that remember, and a
   preview of what a rule will change before you save it. A rule is only suggested after three manual
@@ -56,14 +56,14 @@ account and its balance curve, **Trends** across months, **Recurring** bills and
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/readme/vida-de-uma-transacao-escuro.svg">
-  <img src=".github/readme/vida-de-uma-transacao-claro.svg" width="960" alt="The life of a transaction in six numbered steps: it arrives from the bank through Open Finance and Pluggy; sources reconciles it; the ledger records two entries that sum to zero and checks the balance against the bank; classification, by a payee rule or by you, turns the counterpart into a category; history keeps the decision as an undoable batch; insights adds it to the month.">
+  <img src=".github/readme/vida-de-uma-transacao-claro.svg" width="960" alt="The life of a transaction in six numbered steps: it arrives from the bank through Open Finance and Pluggy; sources reconciles it; the ledger records two entries that sum to zero and checks the balance against the bank; classification, by a payee rule or by you, turns the counterpart into a category; history keeps the decision as an undoable change set; insights adds it to the month.">
 </picture>
 
 1. **Arrives** from your bank, through Open Finance and Pluggy.
 2. **Reconciled** by `sources` with what Cofre already knows, so nothing is counted twice.
 3. **Recorded** in the `ledger` as two entries that sum to zero. The balance is checked against the bank's.
 4. **Classified**: a payee rule picks the category, or you do, with one key, in the monthly review.
-5. **Kept** in `history` as a batch you can undo.
+5. **Kept** in `history` as a change set you can undo.
 6. **Counted** by `insights` in the month, the trends and the recurring bills.
 
 More in [`docs/dominio.md`](docs/dominio.md).

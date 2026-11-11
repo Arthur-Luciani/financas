@@ -34,7 +34,7 @@ class MigrationReportTextTest {
 		assertThat(MigrationReportText.render(report, LocalDateTime.of(2026, 10, 11, 9, 5))).isEqualTo("""
 				Migração do app antigo
 				======================
-				Feita em 11/10/2026 09:05. Tudo entrou num lote só: dá para desfazer na Atividade.
+				Feita em 11/10/2026 09:05. Tudo entrou numa alteração só: dá para desfazer na Atividade.
 				Nenhuma decisão das transações do PDF foi migrada: o Cofre as classifica de novo com as regras e \
 				os favorecidos abaixo.
 

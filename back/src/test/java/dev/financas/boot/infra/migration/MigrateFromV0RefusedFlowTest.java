@@ -66,7 +66,7 @@ class MigrateFromV0RefusedFlowTest extends SourcesFlowTest {
 			.isEqualTo(expenseAccounts);
 		assertThat(jdbc.sql("SELECT COUNT(*) FROM payee").query(Integer.class).single()).isZero();
 		assertThat(jdbc.sql("SELECT COUNT(*) FROM rule").query(Integer.class).single()).isZero();
-		assertThat(jdbc.sql("SELECT COUNT(*) FROM change_batch WHERE cause = 'MIGRATION'").query(Integer.class).single())
+		assertThat(jdbc.sql("SELECT COUNT(*) FROM change_set WHERE cause = 'MIGRATION'").query(Integer.class).single())
 			.isZero();
 	}
 }

@@ -142,7 +142,7 @@ describe('sidebar de correção (tela)', () => {
     const req = http.expectOne((r) => r.method === 'POST' && r.url === '/api/transactions/1/correction');
     expect(req.request.body).toEqual({ scope: 'ONLY_THIS', accountId: MERCADO.id });
     // o aviso diz o que o back gravou (#476): o nome e a categoria, só desta vez
-    req.flush({ transaction: transaction(), resolution: RESOLUTION, batchId: 10, outcome: outcome({ accountId: MERCADO.id }) });
+    req.flush({ transaction: transaction(), resolution: RESOLUTION, changeSetId: 10, outcome: outcome({ accountId: MERCADO.id }) });
     expect(TestBed.inject(ToastStore).message()?.text).toBe('Pessoa Exemplo → Mercado.');
     expect(TestBed.inject(ToastStore).message()?.detail).toBe('Só desta vez: na próxima eu pergunto de novo.');
   });
@@ -159,7 +159,7 @@ describe('sidebar de correção (tela)', () => {
 
     const req = http.expectOne((r) => r.method === 'POST' && r.url === '/api/transactions/1/correction');
     expect(req.request.body).toEqual({ scope: 'ONLY_THIS', title: 'Futebol', note: 'aula' });
-    req.flush({ transaction: transaction(), resolution: RESOLUTION, batchId: 11, outcome: outcome() });
+    req.flush({ transaction: transaction(), resolution: RESOLUTION, changeSetId: 11, outcome: outcome() });
   });
 
   describe('a linha "Regra"', () => {
@@ -292,7 +292,7 @@ describe('sidebar de correção (tela)', () => {
       button('Salvar e abrir a regra').click();
       http
         .expectOne((r) => r.method === 'POST' && r.url === '/api/transactions/1/correction')
-        .flush({ transaction: transaction(), resolution: RESOLUTION, batchId: 30, outcome: outcome({ accountId: MERCADO.id }) });
+        .flush({ transaction: transaction(), resolution: RESOLUTION, changeSetId: 30, outcome: outcome({ accountId: MERCADO.id }) });
       await render();
       expect(dialog().request()?.transactionId).toBe(1);
       expect(TestBed.inject(TransactionDrawerStore).transactionId()).toBe(1);
@@ -545,7 +545,7 @@ describe('sidebar de correção (tela)', () => {
         .flush({
           transaction: transaction(),
           resolution: RESOLUTION,
-          batchId: 20,
+          changeSetId: 20,
           outcome: outcome({ accountId: MERCADO.id }),
         });
       await render();
@@ -688,7 +688,7 @@ describe('sidebar de correção (tela)', () => {
       expect(dividir()).toBe(false);
     });
 
-    it('gravar a divisão oferece Desfazer com o lote', async () => {
+    it('gravar a divisão oferece Desfazer com a alteração', async () => {
       opened = { pending: false, entries: [fact({ amount: -90 }), counter(MERCADO.id, 90)] };
       TestBed.inject(TransactionDrawerStore).open(6);
       await render();
@@ -699,7 +699,7 @@ describe('sidebar de correção (tela)', () => {
       name.dispatchEvent(new Event('input'));
       await render();
       [...el.querySelectorAll<HTMLButtonElement>('app-split-dialog button')].find((b) => b.textContent?.trim() === 'Dividir')!.click();
-      http.expectOne('/api/transactions/6/split-bill').flush({ transaction: transaction({ id: 6 }), batchId: 9 });
+      http.expectOne('/api/transactions/6/split-bill').flush({ transaction: transaction({ id: 6 }), changeSetId: 9 });
       await render();
       const toast = TestBed.inject(ToastStore).message();
       expect(toast?.text).toBe('Dividida');

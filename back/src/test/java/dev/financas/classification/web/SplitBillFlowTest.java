@@ -70,7 +70,7 @@ class SplitBillFlowTest extends ClassificationFlowTest {
 		assertThat(api().get("/api/net-worth").ok().get("total").decimalValue())
 			.as("a conta a receber fica fora do patrimônio: o racha não o muda")
 			.isEqualByComparingTo(before.get("total").decimalValue());
-		assertThat(result.get("batchId").isNull()).isFalse();
+		assertThat(result.get("changeSetId").isNull()).isFalse();
 	}
 
 	@Test
@@ -120,7 +120,7 @@ class SplitBillFlowTest extends ClassificationFlowTest {
 	}
 
 	@Test
-	void undoingTheBatchBringsBackTheTransactionAndRemovesWhatItCreated() {
+	void undoingTheChangeSetBringsBackTheTransactionAndRemovesWhatItCreated() {
 		long checking = checking("Inter");
 		long food = category("Jantares 4");
 		JsonNode anaPix = pixToPerson(checking, "-10.00", "2026-08-01", "Ana Souza");
@@ -130,10 +130,10 @@ class SplitBillFlowTest extends ClassificationFlowTest {
 		int rulesBefore = rules().size();
 		boolean motherBefore = hasAccount("A receber");
 
-		long batch = splitBill(pizza.get("id").asLong(),
+		long changeSet = splitBill(pizza.get("id").asLong(),
 				bill(food, "30.00", Map.of("name", "Só Desfazer", "amount", "60.00", "payeeIds", Set.of(ana))))
-			.get("batchId").asLong();
-		undo(batch).ok();
+			.get("changeSetId").asLong();
+		undo(changeSet).ok();
 
 		assertThat(pending(transaction(pizza.get("id").asLong()))).isTrue();
 		assertThat(hasAccount("Só Desfazer")).isFalse();

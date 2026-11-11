@@ -41,7 +41,7 @@ class OutcomeFlowTest extends ClassificationFlowTest {
 	}
 
 	@Test
-	void aRuleFromTheTransactionSaysWhatTheNextOnesGetAndHowManyTheBatchChanged() {
+	void aRuleFromTheTransactionSaysWhatTheNextOnesGetAndHowManyTheChangeSetChanged() {
 		long checking = checking("Nubank");
 		long market = category("Hortifruti");
 		long first = id(pix(checking, "-12.00", "2026-05-03", "Sacolão Verde"));

@@ -318,13 +318,13 @@ describe('diálogo de regra (tela)', () => {
       rule: { id: null, payeeId: null, direction: 'OUT', channels: null },
     });
     expect(post.request.body.rule.amountMin ?? null).toBeNull();
-    post.flush({ ...SAVED, batchId: 8 });
+    post.flush({ ...SAVED, changeSetId: 8 });
     await render();
 
     expect(store.request()).toBeNull();
     expect(store.saved()).toBe(1);
-    expect(store.lastSaved).toEqual({ transactionId: 1, batchId: 8 });
-    // o aviso diz o que o back gravou (#476), com o que o lote mudou junto
+    expect(store.lastSaved).toEqual({ transactionId: 1, changeSetId: 8 });
+    // o aviso diz o que o back gravou (#476), com o que a alteração mudou junto
     const toast = TestBed.inject(ToastStore).message();
     expect(toast?.text).toBe(`Aprendi: as próximas de ${RESOLUTION.payeeName} são Mercado.`);
     expect(toast?.detail).toBe('Mudei também 2 transações junto.');
@@ -338,11 +338,11 @@ describe('diálogo de regra (tela)', () => {
     button('Criar regra').click();
     const post = http.expectOne((r) => r.method === 'POST' && r.url === '/api/review/1');
     expect(post.request.body).toMatchObject({ scope: 'RULE', accountId: MERCADO.id, payeeOfTransaction: true });
-    post.flush({ ...SAVED, batchId: 8, leftTheQueue: [2] });
+    post.flush({ ...SAVED, changeSetId: 8, leftTheQueue: [2] });
     await render();
 
     expect(store.request()).toBeNull();
-    expect(store.lastSaved).toEqual({ transactionId: 1, batchId: 8 });
+    expect(store.lastSaved).toEqual({ transactionId: 1, changeSetId: 8 });
     expect(store.saved()).toBe(1);
   });
 
@@ -356,7 +356,7 @@ describe('diálogo de regra (tela)', () => {
 
     button('Criar regra').click();
 
-    http.expectOne((r) => r.method === 'POST' && r.url === '/api/transactions/1/correction').flush({ ...SAVED, batchId: 8 });
+    http.expectOne((r) => r.method === 'POST' && r.url === '/api/transactions/1/correction').flush({ ...SAVED, changeSetId: 8 });
     await render();
     expect(store.saved()).toBe(1);
   });
@@ -381,7 +381,7 @@ describe('diálogo de regra (tela)', () => {
 
     press('Enter', { ctrlKey: true });
 
-    http.expectOne((r) => r.method === 'POST' && r.url === '/api/transactions/1/correction').flush({ ...SAVED, batchId: 8 });
+    http.expectOne((r) => r.method === 'POST' && r.url === '/api/transactions/1/correction').flush({ ...SAVED, changeSetId: 8 });
     await render();
     expect(store.saved()).toBe(1);
   });
@@ -392,7 +392,7 @@ describe('diálogo de regra (tela)', () => {
 
     document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true, cancelable: true }));
 
-    http.expectOne((r) => r.method === 'POST' && r.url === '/api/transactions/1/correction').flush({ ...SAVED, batchId: 8 });
+    http.expectOne((r) => r.method === 'POST' && r.url === '/api/transactions/1/correction').flush({ ...SAVED, changeSetId: 8 });
     await render();
     store.open(1);
     await render();
@@ -485,7 +485,7 @@ describe('diálogo de regra (tela)', () => {
         .expectOne((r) => r.method === 'PUT' && r.url === '/api/rules/4')
         .flush({
           rule: ENTRY.rule,
-          batchId: 9,
+          changeSetId: 9,
           outcome: outcome({ kind: 'RULE', accountId: ENTRY.rule.counterAccountId, rule: ENTRY.rule }),
         });
       await render();
@@ -514,7 +514,7 @@ describe('diálogo de regra (tela)', () => {
         .expectOne((r) => r.method === 'PUT' && r.url === '/api/rules/4')
         .flush({
           rule: ENTRY.rule,
-          batchId: 9,
+          changeSetId: 9,
           outcome: outcome({ kind: 'RULE', accountId: ENTRY.rule.counterAccountId, rule: ENTRY.rule }),
         });
       await render();
@@ -582,7 +582,7 @@ describe('diálogo de regra (tela)', () => {
       [...el.querySelectorAll<HTMLButtonElement>('app-rule-editor .delete-confirm button')]
         .find((b) => b.textContent?.trim() === 'Excluir')!
         .click();
-      http.expectOne((r) => r.method === 'DELETE' && r.url === '/api/rules/4').flush({ batchId: 11 });
+      http.expectOne((r) => r.method === 'DELETE' && r.url === '/api/rules/4').flush({ changeSetId: 11 });
       await render();
       expect(store.request()).toBeNull();
     });

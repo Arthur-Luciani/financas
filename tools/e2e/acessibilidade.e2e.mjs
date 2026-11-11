@@ -85,7 +85,7 @@ jornada('O cartão de mudar uma revisada não tem violação grave de acessibili
     await page.locator('.feedback').getByRole('button', { name: /Desfazer/ }).click();
     await page.locator('.feedback').waitFor({ state: 'detached' });
   } finally {
-    await api(`/history/${decisao.batchId}/undo`, { metodo: 'POST' });
+    await api(`/history/${decisao.changeSetId}/undo`, { metodo: 'POST' });
   }
 });
 
@@ -109,11 +109,11 @@ jornada('O cartão com palpite não tem violação grave de acessibilidade', asy
     await page.locator('.current app-category-picker .drop').waitFor();
     await semViolacaoGrave(page);
   } finally {
-    await api(`/history/${decisao.batchId}/undo`, { metodo: 'POST' });
+    await api(`/history/${decisao.changeSetId}/undo`, { metodo: 'POST' });
   }
 });
 
-// Estados que a demonstração não exibe por conta própria (lote desfeito, mês sem dados):
+// Estados que a demonstração não exibe por conta própria (alteração desfeita, mês sem dados):
 // a resposta da API é alterada na ida, sem mudar o estado do Cofre, para o axe medir o contraste do texto discreto (#240).
 async function alterarResposta(page, padrao, alterar) {
   await page.route(padrao, async (rota) => {
@@ -124,11 +124,11 @@ async function alterarResposta(page, padrao, alterar) {
   });
 }
 
-jornada('O histórico com lote desfeito e lote do banco não tem violação grave de acessibilidade', async ({ page }) => {
+jornada('O histórico com alteração desfeita e alteração do banco não tem violação grave de acessibilidade', async ({ page }) => {
   await alterarResposta(page, /\/api\/history(\?|$)/, (pagina) => {
-    pagina.batches[0].undoneBy = pagina.batches[0].id + 1;
-    pagina.batches[1].undoneBy = null;
-    pagina.batches[1].undoable = false;
+    pagina.changeSets[0].undoneBy = pagina.changeSets[0].id + 1;
+    pagina.changeSets[1].undoneBy = null;
+    pagina.changeSets[1].undoable = false;
   });
   await abrir(page, '/atividade');
   await page.locator('.undone').first().waitFor();

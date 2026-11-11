@@ -40,7 +40,7 @@ class JoinFlowTest extends LedgerFlowTest {
 		assertThat(entryIds(parts.getLast()).getFirst()).isEqualTo(entryIds(in).getFirst());
 		long newPart = parts.getLast().get("id").asLong();
 
-		undo(separated.get("batchId").asLong()).ok();
+		undo(separated.get("changeSetId").asLong()).ok();
 
 		assertThat(entryIds(transaction(outId))).isEqualTo(entryIds(joined));
 		assertThat(find(newPart).status()).isEqualTo(404);
@@ -55,9 +55,9 @@ class JoinFlowTest extends LedgerFlowTest {
 		JsonNode in = record(savings, "200.00", "2026-08-12").get("transaction");
 		long outId = out.get("id").asLong();
 		long inId = in.get("id").asLong();
-		long batch = join(outId, inId).ok().get("batchId").asLong();
+		long changeSet = join(outId, inId).ok().get("changeSetId").asLong();
 
-		undo(batch).ok();
+		undo(changeSet).ok();
 
 		assertThat(transaction(outId).get("pending").asBoolean()).isTrue();
 		// a entrada voltou como estava antes de juntar: o automático da classificação a pôs em Receitas

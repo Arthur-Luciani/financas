@@ -13,7 +13,7 @@ import dev.financas.sources.infra.pluggy.PluggyFixtures;
 /**
  * A primeira sincronização (critério de pronto da R4): cria a conta do Livro, o saldo de abertura e
  * as transações pendentes de classificação, e a classificação (R3) classifica o que sabe ao fim do
- * lote. Sincronizar de novo sem novidade não muda nada.
+ * alteração. Sincronizar de novo sem novidade não muda nada.
  */
 class FirstSyncFlowTest extends SourcesFlowTest {
 
@@ -32,7 +32,7 @@ class FirstSyncFlowTest extends SourcesFlowTest {
 		assertThat(result.get("created").asInt()).isEqualTo(11);
 		assertThat(result.get("revised").asInt()).isZero();
 		assertThat(result.get("removed").asInt()).isZero();
-		assertThat(result.get("batchId").isNull()).isFalse();
+		assertThat(result.get("changeSetId").isNull()).isFalse();
 		JsonNode anchor = result.get("anchors").get(0);
 		assertThat(anchor.get("date").asString()).as("o fim do dia anterior ao retrato").isEqualTo("2026-10-08");
 		assertThat(anchor.get("balance").decimalValue()).isEqualByComparingTo("5234.56");
@@ -59,7 +59,7 @@ class FirstSyncFlowTest extends SourcesFlowTest {
 		assertThat(balance(accountId, "2026-10-08")).isEqualByComparingTo("5234.56");
 		assertThat(transactions(accountId)).filteredOn(tx -> counterSystem(tx).equals("OPENING_BALANCE")).hasSize(1);
 
-		// a classificação da R3, ao fim do lote
+		// a classificação da R3, ao fim da alteração
 		assertThat(counterSystem(transactionOf(accountId, 1))).as("rendimento").isEqualTo("YIELD");
 		assertThat(counterSystem(transactionOf(accountId, 2))).as("salário").isEqualTo("INCOME");
 		assertThat(counterSystem(transactionOf(accountId, 7))).as("Pix recebido").isEqualTo("INCOME");
@@ -79,14 +79,14 @@ class FirstSyncFlowTest extends SourcesFlowTest {
 			.isEqualTo(PluggyFixtures.transaction(6).get("id").asString());
 
 		// a sincronização é fato: fica no histórico e não se desfaz
-		long batchId = result.get("batchId").asLong();
-		JsonNode batch = list(api().get("/api/history").ok().get("batches")).stream()
-			.filter(b -> b.get("id").asLong() == batchId)
+		long changeSetId = result.get("changeSetId").asLong();
+		JsonNode changeSet = list(api().get("/api/history").ok().get("changeSets")).stream()
+			.filter(b -> b.get("id").asLong() == changeSetId)
 			.findFirst()
 			.orElseThrow();
-		assertThat(batch.get("cause").asString()).isEqualTo("SYNC");
-		assertThat(batch.get("undoable").asBoolean()).isFalse();
-		assertThat(api().post(null, "/api/history/{id}/undo", batchId).status()).isEqualTo(409);
+		assertThat(changeSet.get("cause").asString()).isEqualTo("SYNC");
+		assertThat(changeSet.get("undoable").asBoolean()).isFalse();
+		assertThat(api().post(null, "/api/history/{id}/undo", changeSetId).status()).isEqualTo(409);
 
 		// de novo, sem novidade: nada muda (idempotente)
 		int before = transactions(accountId).size();
@@ -94,7 +94,7 @@ class FirstSyncFlowTest extends SourcesFlowTest {
 		assertThat(again.get("created").asInt()).isZero();
 		assertThat(again.get("revised").asInt()).isZero();
 		assertThat(again.get("removed").asInt()).isZero();
-		assertThat(again.get("batchId").isNull()).isTrue();
+		assertThat(again.get("changeSetId").isNull()).isTrue();
 		assertThat(again.get("anchors").get(0).get("matches").asBoolean()).isTrue();
 		assertThat(transactions(accountId)).hasSize(before);
 		assertThat(list(api().get("/api/entries/{id}/source-records", factId).ok())).hasSize(1);

@@ -137,9 +137,9 @@ class PreviewFlowTest extends ClassificationFlowTest {
 		assertThat(list(preview.get("takenFrom"))).singleElement()
 			.satisfies(r -> assertThat(r.get("ruleId").asLong()).isEqualTo(rule));
 
-		long batch = api().delete("/api/rules/{id}", rule).ok().get("batchId").asLong();
+		long changeSet = api().delete("/api/rules/{id}", rule).ok().get("changeSetId").asLong();
 		assertThat(counterAccount(transaction(ride.get("id").asLong()))).isEqualTo(transport);
-		undo(batch).ok();
+		undo(changeSet).ok();
 		assertThat(counterAccount(transaction(ride.get("id").asLong()))).isEqualTo(transport);
 	}
 }

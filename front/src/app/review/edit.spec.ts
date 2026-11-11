@@ -31,7 +31,7 @@ describe('o efeito de mudar uma revisada (ADR-0033, item 5)', () => {
     expect(texts(base)).toEqual(['Esta: Mercado → Casa', 'Na próxima de Primor, eu pergunto de novo.', 'Nada mais já classificado muda.']);
   });
 
-  it('as do mesmo lote ficam onde estão', () => {
+  it('as da mesma alteração ficam onde estão', () => {
     expect(texts({ ...base, preview: { staying: ['2026-09-03'], ruleBefore: null } })).toContain(
       'A que saiu junto (03/09) continua onde está',
     );

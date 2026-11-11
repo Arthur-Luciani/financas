@@ -6,28 +6,28 @@ import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
 
 /**
- * Desfazer o lote da demonstração, na Atividade (ADR-0024, item 3). Fica numa classe à parte porque depois de
- * "Sincronizar agora" o lote não se desfaz mais: as categorias já têm lançamentos que a sincronização classificou.
+ * Desfazer a alteração da demonstração, na Atividade (ADR-0024, item 3). Fica numa classe à parte porque depois de
+ * "Sincronizar agora" a alteração não se desfaz mais: as categorias já têm lançamentos que a sincronização classificou.
  */
 class DemoUndoFlowTest extends DemoFlowBase {
 
 	@Test
 	@Order(1)
-	void undoingTheDemoBatchSendsTheClassifiedOnesBackToTheQueue() throws InterruptedException {
+	void undoingTheDemoChangeSetSendsTheClassifiedOnesBackToTheQueue() throws InterruptedException {
 		awaitOrderNames(2);
 		int before = queue("2026-10").size();
 		int rules = list(get("/api/rules")).size();
 		int accounts = list(get("/api/accounts")).size();
-		long demo = batchOf("DEMO").get("id").asLong();
-		// as idas à padaria e à cafeteria trocadas à mão e os nomes que os pedidos do email deram mexem no que o lote
+		long demo = changeSetOf("DEMO").get("id").asLong();
+		// as idas à padaria e à cafeteria trocadas à mão e os nomes que os pedidos do email deram mexem no que a alteração
 		// classificou: desfazem-se antes, as mais novas primeiro
-		list(get("/api/history?limit=200").get("batches")).stream()
-			.filter(batch -> batch.get("summary").asString().startsWith("Correção: Padaria")
-					|| batch.get("summary").asString().startsWith("Correção: Cafeteria")
-					|| batch.get("cause").asString().equals("ORDERS"))
-			.forEach(batch -> post("/api/history/{id}/undo", batch.get("id").asLong()));
+		list(get("/api/history?limit=200").get("changeSets")).stream()
+			.filter(changeSet -> changeSet.get("summary").asString().startsWith("Correção: Padaria")
+					|| changeSet.get("summary").asString().startsWith("Correção: Cafeteria")
+					|| changeSet.get("cause").asString().equals("ORDERS"))
+			.forEach(changeSet -> post("/api/history/{id}/undo", changeSet.get("id").asLong()));
 
-		long undo = post("/api/history/{id}/undo", demo).get("batchId").asLong();
+		long undo = post("/api/history/{id}/undo", demo).get("changeSetId").asLong();
 
 		assertThat(queue("2026-10")).as("sem o cadastro, tudo volta para \"A classificar\"")
 			.hasSizeGreaterThan(before + 20);

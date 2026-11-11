@@ -34,7 +34,7 @@ import dev.financas.ledger.domain.transaction.Transaction;
 /**
  * Casos de uso da tela Regras (ADR-0012, item 6): listar com quantas transações seguem cada regra,
  * criar (no topo), editar no lugar, ligar e desligar, excluir, reordenar e a prévia de cada mudança.
- * O cadastro é reaplicado ao fim do lote.
+ * O cadastro é reaplicado ao fim da alteração.
  */
 @Component
 public class EditRulesUseCase {
@@ -96,7 +96,7 @@ public class EditRulesUseCase {
 	/**
 	 * A regra gravada e o que ela ensinou (para o aviso).
 	 *
-	 * @param outcome o que a regra dá às próximas, com a contagem do lote
+	 * @param outcome o que a regra dá às próximas, com a contagem da alteração
 	 */
 	public record Saved(Rule rule, Outcome outcome) {
 	}
@@ -129,11 +129,11 @@ public class EditRulesUseCase {
 		}));
 	}
 
-	/** A regra gravada com o que ela ensinou, contando as transações que o lote mudou. */
+	/** A regra gravada com o que ela ensinou, contando as transações que a alteração mudou. */
 	private Recorded<Saved> saved(Recorded<Rule> recorded) {
 		Outcome outcome = Outcomes.rule(recorded.value(), reclassifier.classifier())
-			.withAlong(outcomes.along(recorded.batchId(), null));
-		return new Recorded<>(new Saved(recorded.value(), outcome), recorded.batchId());
+			.withAlong(outcomes.along(recorded.changeSetId(), null));
+		return new Recorded<>(new Saved(recorded.value(), outcome), recorded.changeSetId());
 	}
 
 	@Transactional
@@ -187,7 +187,7 @@ public class EditRulesUseCase {
 				without);
 	}
 
-	/** Grava a regra nova (sem id) no topo da lista, renumerando as outras; devolve a gravada. Num lote. */
+	/** Grava a regra nova (sem id) no topo da lista, renumerando as outras; devolve a gravada. Numa alteração. */
 	public Rule saveOnTop(Rule rule) {
 		List<Rule> all = rules.findAll();
 		Rule saved = null;

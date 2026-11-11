@@ -93,13 +93,13 @@ export class RuleList {
     if (ids) this.run(this.api.orderRules(ids), delta < 0 ? 'Regra subiu' : 'Regra desceu');
   }
 
-  private run(action: Observable<{ batchId: number | null }>, text: string): void {
+  private run(action: Observable<{ changeSetId: number | null }>, text: string): void {
     this.busy.set(true);
     this.error.set(null);
     action.subscribe({
       next: (r) => {
         this.busy.set(false);
-        this.done({ text, detail: '', batchId: r.batchId });
+        this.done({ text, detail: '', changeSetId: r.changeSetId });
       },
       error: (err) => {
         this.busy.set(false);

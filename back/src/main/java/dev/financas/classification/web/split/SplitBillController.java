@@ -40,8 +40,8 @@ class SplitBillController {
 	record SplitBillRequest(@Nullable Long categoryId, @Nullable BigDecimal mine, @Nullable List<DebtorRequest> debtors) {
 	}
 
-	/** @param batchId o lote do histórico, para o Desfazer */
-	record SplitBillResponse(TransactionView transaction, @Nullable Long batchId) {
+	/** @param changeSetId a alteração do histórico, para o Desfazer */
+	record SplitBillResponse(TransactionView transaction, @Nullable Long changeSetId) {
 	}
 
 	@PostMapping("/api/transactions/{id}/split-bill")
@@ -59,7 +59,7 @@ class SplitBillController {
 		}).toList();
 		Recorded<Transaction> recorded = splitBill.execute(
 				new SplitBillUseCase.Command(id, request.categoryId(), request.mine(), debtors));
-		return new SplitBillResponse(TransactionView.of(recorded.value()), recorded.batchId());
+		return new SplitBillResponse(TransactionView.of(recorded.value()), recorded.changeSetId());
 	}
 
 	private static void require(Object value, String message) {

@@ -22,7 +22,7 @@ class OpeningBalanceFlowTest extends LedgerFlowTest {
 
 		JsonNode first = anchor(santander, "2026-08-31", "1000.00").ok();
 
-		assertThat(first.get("batchId").isNumber()).isTrue();
+		assertThat(first.get("changeSetId").isNumber()).isTrue();
 		assertThat(first.get("anchors").get(0).get("matches").asBoolean()).isTrue();
 		// a abertura confere tudo desde o primeiro lançamento (ADR-0019)
 		assertThat(first.get("coverage").get(0).get("from").asString()).isEqualTo("2026-08-15");
@@ -55,7 +55,7 @@ class OpeningBalanceFlowTest extends LedgerFlowTest {
 	}
 
 	@Test
-	void anEntryBeforeTheAnchorRedoesTheOpeningInTheSameBatch() {
+	void anEntryBeforeTheAnchorRedoesTheOpeningInTheSameChangeSet() {
 		long bradesco = checking("Bradesco");
 		long poupanca = savings("Poupança Bradesco");
 		record(bradesco, "-100.00", "2026-08-15");
@@ -63,7 +63,7 @@ class OpeningBalanceFlowTest extends LedgerFlowTest {
 		long openingId = opening(bradesco).get("id").asLong();
 
 		// esquecido: um gasto antes do primeiro lançamento
-		long forgotten = record(bradesco, "-50.00", "2026-08-10").get("batchId").asLong();
+		long forgotten = record(bradesco, "-50.00", "2026-08-10").get("changeSetId").asLong();
 
 		assertThat(opening(bradesco).get("id").asLong()).as("a mesma abertura, mudada no lugar").isEqualTo(openingId);
 		assertThat(opening(bradesco).get("date").asString()).isEqualTo("2026-08-10");
@@ -81,7 +81,7 @@ class OpeningBalanceFlowTest extends LedgerFlowTest {
 		assertThat(balance(bradesco, "2026-08-31", "POSTED")).isEqualByComparingTo("1000.00");
 
 		// desfazer o lançamento desfaz a troca da abertura; refazer a refaz
-		long undone = undo(forgotten).ok().get("batchId").asLong();
+		long undone = undo(forgotten).ok().get("changeSetId").asLong();
 		assertThat(opening(bradesco).get("date").asString()).isEqualTo("2026-08-15");
 		assertThat(openingAmount(bradesco)).isEqualByComparingTo("900.00");
 		undo(undone).ok();
@@ -89,7 +89,7 @@ class OpeningBalanceFlowTest extends LedgerFlowTest {
 		assertThat(balance(bradesco, "2026-08-31", "POSTED")).isEqualByComparingTo("1000.00");
 
 		// o que faltava lançado: a abertura sai; desfeito, ela volta, uma só
-		long missing = record(bradesco, "950.00", "2026-08-01").get("batchId").asLong();
+		long missing = record(bradesco, "950.00", "2026-08-01").get("changeSetId").asLong();
 		assertThat(openings(bradesco)).isEmpty();
 		undo(missing).ok();
 		record(bradesco, "-5.00", "2026-08-12");
@@ -106,7 +106,7 @@ class OpeningBalanceFlowTest extends LedgerFlowTest {
 		assertThat(openings(inter)).hasSize(1);
 
 		// o lançamento que faz a conta bater com a âncora: a abertura sai
-		long matching = record(inter, "-200.00", "2026-08-10").get("batchId").asLong();
+		long matching = record(inter, "-200.00", "2026-08-10").get("changeSetId").asLong();
 		assertThat(openings(inter)).isEmpty();
 		// outro lançamento: uma abertura nova, com outro id
 		record(inter, "100.00", "2026-08-12");
@@ -131,17 +131,17 @@ class OpeningBalanceFlowTest extends LedgerFlowTest {
 		JsonNode anchors = anchor(nubank, "2026-08-31", "250.00").ok();
 
 		assertThat(anchors.get("anchors").get(0).get("matches").asBoolean()).isTrue();
-		assertThat(anchors.get("batchId").isNull()).isTrue();
+		assertThat(anchors.get("changeSetId").isNull()).isTrue();
 		assertThat(transactions("2026-01-01", "2026-12-31", nubank)).hasSize(1);
 	}
 
 	@Test
-	void theAnchorBatchIsNotUndoneAndTheOpeningBalanceIsNotJoined() {
+	void theAnchorChangeSetIsNotUndoneAndTheOpeningBalanceIsNotJoined() {
 		long itau = checking("Itaú");
 		long other = record(itau, "300.00", "2026-08-03").get("transaction").get("id").asLong();
-		long batch = anchor(itau, "2026-08-31", "100.00").ok().get("batchId").asLong();
+		long changeSet = anchor(itau, "2026-08-31", "100.00").ok().get("changeSetId").asLong();
 
-		Response undo = undo(batch);
+		Response undo = undo(changeSet);
 		assertThat(undo.status()).isEqualTo(409);
 		assertThat(undo.body().get("message").asString()).contains("não se desfaz");
 
@@ -165,7 +165,7 @@ class OpeningBalanceFlowTest extends LedgerFlowTest {
 		long account = created.get("account").get("id").asLong();
 		anchor(account, "2026-08-31", "0.00").ok();
 
-		Response undo = undo(created.get("batchId").asLong());
+		Response undo = undo(created.get("changeSetId").asLong());
 
 		assertThat(undo.status()).isEqualTo(409);
 		assertThat(undo.body().get("message").asString())

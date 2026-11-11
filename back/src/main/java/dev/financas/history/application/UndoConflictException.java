@@ -3,37 +3,37 @@ package dev.financas.history.application;
 import java.util.List;
 
 /**
- * O lote não pode ser desfeito agora: algo dele mudou depois. A tela mostra quais lotes desfazer
+ * A alteração não pode ser desfeita agora: algo dela mudou depois. A tela mostra quais alterações desfazer
  * antes.
  */
 public class UndoConflictException extends IllegalStateException {
 
 	private static final long serialVersionUID = 1L;
 
-	private final transient List<ChangeHistory.BatchSummary> later;
+	private final transient List<ChangeHistory.ChangeSetSummary> later;
 
-	public UndoConflictException(List<ChangeHistory.BatchSummary> later) {
+	public UndoConflictException(List<ChangeHistory.ChangeSetSummary> later) {
 		super(message(later));
 		this.later = List.copyOf(later);
 	}
 
-	private static String message(List<ChangeHistory.BatchSummary> later) {
-		List<String> fromSources = later.stream().filter(batch -> !batch.cause().undoable())
-			.map(ChangeHistory.BatchSummary::summary)
+	private static String message(List<ChangeHistory.ChangeSetSummary> later) {
+		List<String> fromSources = later.stream().filter(changeSet -> !changeSet.cause().undoable())
+			.map(ChangeHistory.ChangeSetSummary::summary)
 			.toList();
 		if (!fromSources.isEmpty()) {
-			return "Algo deste lote mudou depois por uma fonte (" + String.join("; ", fromSources)
+			return "Algo desta alteração mudou depois por uma fonte (" + String.join("; ", fromSources)
 					+ ") e ele não pode mais ser desfeito";
 		}
 		if (later.isEmpty()) {
-			return "Algo deste lote mudou depois e ele não pode ser desfeito";
+			return "Algo desta alteração mudou depois e ela não pode ser desfeita";
 		}
-		return "Algo deste lote mudou depois. Desfaça antes: "
-				+ String.join("; ", later.stream().map(ChangeHistory.BatchSummary::summary).toList());
+		return "Algo desta alteração mudou depois. Desfaça antes: "
+				+ String.join("; ", later.stream().map(ChangeHistory.ChangeSetSummary::summary).toList());
 	}
 
-	/** Os lotes posteriores que mexeram nas mesmas coisas, do mais novo para o mais velho. */
-	public List<ChangeHistory.BatchSummary> later() {
+	/** As alterações posteriores que mexeram nas mesmas coisas, do mais novo para o mais velho. */
+	public List<ChangeHistory.ChangeSetSummary> later() {
 		return later;
 	}
 }

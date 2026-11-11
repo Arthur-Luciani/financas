@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import dev.financas.history.application.GetHistoryUseCase;
 import dev.financas.history.application.Recorded;
-import dev.financas.history.web.BatchView;
+import dev.financas.history.web.ChangeSetView;
 import dev.financas.ledger.application.LedgerAggregates;
 import dev.financas.ledger.application.transaction.ClassifyTransactionUseCase;
 import dev.financas.ledger.application.transaction.EditTransactionUseCase;
@@ -32,7 +32,7 @@ import dev.financas.ledger.domain.transaction.Transaction;
 
 /**
  * Transações: lançar à mão, ler, classificar, dividir, juntar, separar e as demais decisões. Toda
- * escrita devolve o lote do histórico, para a tela oferecer "Desfazer".
+ * escrita devolve a alteração do histórico, para a tela oferecer "Desfazer".
  */
 @RestController
 @RequestMapping("/api/transactions")
@@ -75,8 +75,8 @@ class TransactionController {
 
 	/** A linha do tempo da transação no histórico, do mais novo para o mais velho. */
 	@GetMapping("/{id}/history")
-	List<BatchView> history(@PathVariable long id) {
-		return getHistory.of(LedgerAggregates.TRANSACTION, id).stream().map(BatchView::of).toList();
+	List<ChangeSetView> history(@PathVariable long id) {
+		return getHistory.of(LedgerAggregates.TRANSACTION, id).stream().map(ChangeSetView::of).toList();
 	}
 
 	/** Lançar à mão: o fato numa conta sua; com {@code counterAccountId}, já classificado. */
@@ -115,7 +115,7 @@ class TransactionController {
 	@PostMapping("/{id}/separate")
 	SeparateResponse separate(@PathVariable long id) {
 		Recorded<List<Transaction>> parts = joinTransactions.separate(id);
-		return new SeparateResponse(parts.value().stream().map(TransactionView::of).toList(), parts.batchId());
+		return new SeparateResponse(parts.value().stream().map(TransactionView::of).toList(), parts.changeSetId());
 	}
 
 	/** Nome, anotação e extraordinário: campo ausente não muda; texto vazio limpa. */
@@ -163,14 +163,14 @@ class TransactionController {
 	record EditRequest(@Nullable String title, @Nullable String note, @Nullable Boolean extraordinary) {
 	}
 
-	/** @param batchId o lote do histórico; nulo se nada mudou */
-	record TransactionChange(TransactionView transaction, @Nullable Long batchId) {
+	/** @param changeSetId a alteração do histórico; nulo se nada mudou */
+	record TransactionChange(TransactionView transaction, @Nullable Long changeSetId) {
 
 		static TransactionChange of(Recorded<Transaction> recorded) {
-			return new TransactionChange(TransactionView.of(recorded.value()), recorded.batchId());
+			return new TransactionChange(TransactionView.of(recorded.value()), recorded.changeSetId());
 		}
 	}
 
-	record SeparateResponse(List<TransactionView> transactions, @Nullable Long batchId) {
+	record SeparateResponse(List<TransactionView> transactions, @Nullable Long changeSetId) {
 	}
 }

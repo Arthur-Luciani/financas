@@ -48,10 +48,10 @@ import dev.financas.sources.domain.snapshot.SourceTransaction;
 import dev.financas.sources.domain.snapshot.SyncWindow;
 
 /**
- * Aplica o que a sincronização leu, num lote {@code SYNC} (fato, não se desfaz) e numa transação
+ * Aplica o que a sincronização leu, numa alteração {@code SYNC} (fato, não se desfaz) e numa transação
  * de banco: o mapa de contas (criando a conta do Livro da conta nova), os registros de origem, a
  * conciliação de cada conta e a âncora do retrato, que recalcula o saldo de abertura. Ao fim do
- * lote, a classificação (ADR-0017) classifica o que chegou, sem as Fontes dependerem dela.
+ * alteração, a classificação (ADR-0017) classifica o que chegou, sem as Fontes dependerem dela.
  */
 @Component
 public class SyncApplier {
@@ -103,11 +103,11 @@ public class SyncApplier {
 	public SyncResult apply(Connection connection, SourceItem item, List<Fetched<SourceAccount>> sourceAccounts,
 			List<AccountFetch> fetches, LocalDate snapshotDay, LocalDate since) {
 		Recorded<SyncResult> recorded = recorder.recorded(ChangeCause.SYNC,
-				() -> applyInBatch(connection, item, sourceAccounts, fetches, snapshotDay, since));
-		return recorded.value().withBatchId(recorded.batchId());
+				() -> applyInChangeSet(connection, item, sourceAccounts, fetches, snapshotDay, since));
+		return recorded.value().withChangeSetId(recorded.changeSetId());
 	}
 
-	private SyncResult applyInBatch(Connection connection, SourceItem item, List<Fetched<SourceAccount>> sourceAccounts,
+	private SyncResult applyInChangeSet(Connection connection, SourceItem item, List<Fetched<SourceAccount>> sourceAccounts,
 			List<AccountFetch> fetches, LocalDate snapshotDay, LocalDate since) {
 		Instant now = clock.instant();
 		Connection current = connections.save(mapAccounts(connection.observed(item), sourceAccounts, fetches, since));
@@ -223,7 +223,7 @@ public class SyncApplier {
 		return new Fact(tx.amount(), tx.date(), tx.status(), tx.channel(), tx.description(), tx.counterparty());
 	}
 
-	/** As contagens da sincronização, para o resultado e o resumo do lote. */
+	/** As contagens da sincronização, para o resultado e o resumo da alteração. */
 	private static final class Tally {
 
 		int created;

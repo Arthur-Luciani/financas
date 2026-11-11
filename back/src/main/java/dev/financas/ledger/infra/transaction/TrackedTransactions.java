@@ -71,11 +71,11 @@ public class TrackedTransactions implements TrackedAggregate<Transaction> {
 			.filter(id -> accounts.findById(id).isEmpty())
 			.findFirst()
 			.ifPresent(id -> {
-				throw new IllegalStateException("A conta " + id + " não existe mais: refaça antes o lote que a criou");
+				throw new IllegalStateException("A conta " + id + " não existe mais: refaça antes a alteração que a criou");
 			});
 		transactions.saveAll(states, removedIds);
 		// a marca é uma por conta: se a conta já tem outra abertura (criada depois da que volta), a que
-		// volta fica sem ela, e o recálculo no fim do lote fica com uma só
+		// volta fica sem ela, e o recálculo no fim da alteração fica com uma só
 		states.stream().filter(OpeningBalance::isOpening).forEach(opening -> {
 			long accountId = opening.facts().getFirst().account().id();
 			if (transactions.findOpeningBalances(accountId).isEmpty()) {

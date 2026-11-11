@@ -41,13 +41,13 @@ class ClassifiedStaysFlowTest extends ClassificationFlowTest {
 			assertThat(change.get("accountAfter").asLong()).isEqualTo(greens);
 		});
 
-		long batch = correct(pendingOne.get("id").asLong(), rule).ok().get("batchId").asLong();
+		long changeSet = correct(pendingOne.get("id").asLong(), rule).ok().get("changeSetId").asLong();
 
 		assertThat(counterAccount(transaction(pendingOne.get("id").asLong()))).isEqualTo(greens);
 		assertThat(counterAccount(transaction(other.get("id").asLong()))).isEqualTo(greens);
 		assertThat(counterAccount(transaction(classified.get("id").asLong()))).isEqualTo(market);
 
-		undo(batch).ok();
+		undo(changeSet).ok();
 		rule.put("adopt", Set.of(classified.get("id").asLong()));
 		correct(pendingOne.get("id").asLong(), rule).ok();
 

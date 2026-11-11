@@ -4,7 +4,7 @@ import dev.financas.classification.domain.payee.PayeeNameSource;
 
 /**
  * O que o cadastro resolve para uma transação, gravado junto dela para as telas e consultas só lerem
- * (ADR-0012, item 9; ADR-0017). Não é decisão: refeita ao fim de cada lote, fora do histórico.
+ * (ADR-0012, item 9; ADR-0017). Não é decisão: refeita ao fim de cada alteração, fora do histórico.
  *
  * @param payeeId             o favorecido resolvido; nulo se não há
  * @param payeeName           o nome do favorecido (apelido > nome do CNPJ > nome informado, ADR-0046); nulo sem nenhum

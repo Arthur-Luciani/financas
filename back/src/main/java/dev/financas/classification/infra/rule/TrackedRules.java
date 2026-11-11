@@ -60,12 +60,12 @@ public class TrackedRules implements TrackedAggregate<Rule> {
 		for (Rule state : states) {
 			Long payeeId = state.when().payeeId();
 			if (payeeId != null && payees.findById(payeeId).isEmpty()) {
-				throw new IllegalStateException("O favorecido " + payeeId + " não existe mais: refaça antes o lote que o criou");
+				throw new IllegalStateException("O favorecido " + payeeId + " não existe mais: refaça antes a alteração que o criou");
 			}
 			for (Long accountId : new Long[] { state.when().accountId(), state.then().counterAccountId() }) {
 				if (accountId != null && accounts.findById(accountId).isEmpty()) {
 					throw new IllegalStateException(
-							"A conta " + accountId + " não existe mais: refaça antes o lote que a criou");
+							"A conta " + accountId + " não existe mais: refaça antes a alteração que a criou");
 				}
 			}
 			rules.save(state);

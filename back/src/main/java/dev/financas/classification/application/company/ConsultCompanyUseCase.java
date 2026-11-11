@@ -12,7 +12,7 @@ import dev.financas.ledger.domain.transaction.ReportedCounterparty;
  * A consulta de um CNPJ (ADR-0041, ADR-0045, ADR-0046), chamada pelos eventos {@code PayeeDocumentAdded} e
  * {@code CounterpartyDocumentReported}. Relê o estado: com resposta guardada, não faz nada; favorecido cadastrado não é
  * exigido, o CNPJ de toda contraparte que chega vale uma consulta. Guarda "achou" e "não existe"; no "indisponível" lança
- * {@link CompanyRegistryUnavailable}, e a publicação espera a fonte voltar. Não passa por lote: a resposta é fato externo.
+ * {@link CompanyRegistryUnavailable}, e a publicação espera a fonte voltar. Não passa por alteração: a resposta é fato externo.
  */
 @Service
 public class ConsultCompanyUseCase {

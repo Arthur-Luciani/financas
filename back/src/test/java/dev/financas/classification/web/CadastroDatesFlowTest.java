@@ -64,13 +64,13 @@ class CadastroDatesFlowTest extends ClassificationFlowTest {
 		assertThat(rule(id).get("updatedAt").asString()).isEqualTo(NOW.toString());
 
 		CLOCK.advance(Duration.ofDays(1));
-		long batch = api().put(Map.of("counterpartyOp", "IS", "counterpartyText", "Feira", "counterAccountId", greens),
-				"/api/rules/{id}", id).ok().get("batchId").asLong();
+		long changeSet = api().put(Map.of("counterpartyOp", "IS", "counterpartyText", "Feira", "counterAccountId", greens),
+				"/api/rules/{id}", id).ok().get("changeSetId").asLong();
 		JsonNode edited = rule(id);
 		assertThat(edited.get("createdAt").asString()).isEqualTo(NOW.toString());
 		assertThat(edited.get("updatedAt").asString()).isEqualTo(NOW.plus(Duration.ofDays(2)).toString());
 
-		undo(batch).ok();
+		undo(changeSet).ok();
 		assertThat(rule(id).get("updatedAt").asString()).isEqualTo(NOW.toString());
 	}
 

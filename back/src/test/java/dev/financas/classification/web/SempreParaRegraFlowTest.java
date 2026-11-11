@@ -72,11 +72,11 @@ class SempreParaRegraFlowTest extends ClassificationFlowTest {
 		});
 		assertThat(counterAccount(transaction(next.get("id").asLong()))).isEqualTo(bakery);
 		// repetir o mesmo "Sempre para" não muda nada
-		long batches = api().get("/api/history?limit=1").ok().get("batches").get(0).get("id").asLong();
+		long changeSets = api().get("/api/history?limit=1").ok().get("changeSets").get(0).get("id").asLong();
 		correct(next.get("id").asLong(), Map.of("scope", "PAYEE", "accountId", bakery)).ok();
 		assertThat(payeeRules("Casa Bonita")).hasSize(1);
 		assertThat(payeeRules("Casa Bonita").getFirst().get("counterAccountId").asLong()).isEqualTo(bakery);
-		assertThat(batches).isPositive();
+		assertThat(changeSets).isPositive();
 	}
 
 	@Test

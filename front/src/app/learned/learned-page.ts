@@ -514,7 +514,7 @@ export class LearnedPage {
     this.run(this.api.separatePayee(e.id, { kind: identifier.kind, value: identifier.value }), `Separei ${identifier.value} de ${e.name}`);
   }
 
-  /** Grava os apelidos da prévia num lote só; o aviso oferece desfazer. */
+  /** Grava os apelidos da prévia numa alteração só; o aviso oferece desfazer. */
   protected standardize(): void {
     if (this.busy()) return;
     this.busy.set(true);
@@ -522,7 +522,7 @@ export class LearnedPage {
     this.api.standardizeApply().subscribe({
       next: (r) => {
         const text = r.count === 1 ? 'Padronizei o nome de 1 favorecido' : `Padronizei o nome de ${r.count} favorecidos`;
-        this.undoService.offer(text, '', r.batchId, () => this.load());
+        this.undoService.offer(text, '', r.changeSetId, () => this.load());
         this.busy.set(false);
         this.previewOpen.set(false);
         this.overview.refresh();
@@ -537,7 +537,7 @@ export class LearnedPage {
 
   /** Uma regra mudou (pela lista do favorecido ou das gerais): o favorecido continua aberto. */
   protected ruleSaved(saved: RuleSaved): void {
-    this.undoService.offer(saved.text, saved.detail, saved.batchId, () => this.load());
+    this.undoService.offer(saved.text, saved.detail, saved.changeSetId, () => this.load());
     this.overview.refresh();
     this.load();
   }
@@ -553,7 +553,7 @@ export class LearnedPage {
     this.error.set(null);
     action.subscribe({
       next: (r) => {
-        this.undoService.offer(text, '', r.batchId, () => this.load());
+        this.undoService.offer(text, '', r.changeSetId, () => this.load());
         this.busy.set(false);
         // só o salvar do apelido segue a troca; as outras ações (juntar, separar) fecham, e fechar desiste dela
         if (andGo && this.panels.waiting()) this.panels.proceed();

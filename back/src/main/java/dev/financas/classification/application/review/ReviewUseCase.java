@@ -40,7 +40,7 @@ import dev.financas.ledger.domain.transaction.Transaction;
 /**
  * A revisão (ADR-0002): a fila das transações pendentes de classificação, da mais antiga para a mais
  * nova, mês a mês; as revisadas do mês, pela marca de revisão (ADR-0033, item 4); e a decisão sobre uma
- * delas, só esta, "Sempre para" o favorecido ou uma regra criada ali, num lote de revisão que marca a escolhida e as que saem
+ * delas, só esta, "Sempre para" o favorecido ou uma regra criada ali, numa alteração de revisão que marca a escolhida e as que saem
  * junto; e a mudança de uma revisada na própria revisão (ADR-0033, item 5).
  */
 @Component
@@ -72,7 +72,7 @@ public class ReviewUseCase {
 		this.outcomes = outcomes;
 	}
 
-	/** O que a decisão fez dentro do lote: as que saíram junto e o que foi gravado (ainda sem a contagem). */
+	/** O que a decisão fez dentro da alteração: as que saíram junto e o que foi gravado (ainda sem a contagem). */
 	private record Decided(List<Long> leftTheQueue, Outcome outcome) {
 	}
 
@@ -105,7 +105,7 @@ public class ReviewUseCase {
 	 * A decisão da revisão.
 	 *
 	 * @param leftTheQueue as outras pendentes que saíram da fila junto (o cadastro passou a alcançá-las)
-	 * @param outcome      o que a decisão gravou (para o aviso), com a contagem do lote
+	 * @param outcome      o que a decisão gravou (para o aviso), com a contagem da alteração
 	 */
 	public record Decision(Transaction transaction, List<Long> leftTheQueue, Outcome outcome) {
 	}
@@ -121,7 +121,7 @@ public class ReviewUseCase {
 	/**
 	 * O que a mudança de uma revisada faz, sem gravar: os mesmos critérios da mudança.
 	 *
-	 * @param staying       as do mesmo lote de revisão que ficam onde estão
+	 * @param staying       as da mesma alteração de revisão que ficam onde estão
 	 * @param payee         o favorecido; nulo sem contraparte
 	 * @param ruleBefore    a conta que a regra do favorecido que decide a transação dá hoje; nula sem regra
 	 */
@@ -131,7 +131,7 @@ public class ReviewUseCase {
 	/**
 	 * A mudança de uma revisada, feita.
 	 *
-	 * @param outcome o que a mudança gravou (só esta), com a contagem do lote
+	 * @param outcome o que a mudança gravou (só esta), com a contagem da alteração
 	 */
 	public record Edit(Transaction transaction, Outcome outcome) {
 	}
@@ -178,7 +178,7 @@ public class ReviewUseCase {
 
 	/**
 	 * As revisadas do mês, da mais antiga para a mais nova: as que têm a marca (a que volta para a fila a
-	 * perde, {@link ForgetReviewOnBatchClose}).
+	 * perde, {@link ForgetReviewOnChangeSetClose}).
 	 */
 	private List<Reviewed> reviewed(YearMonth month, List<Transaction> ledger) {
 		Map<Long, Transaction> all = ledger.stream().collect(Collectors.toMap(Transaction::id, tx -> tx));
@@ -212,9 +212,9 @@ public class ReviewUseCase {
 	}
 
 	/**
-	 * Decide uma pendente e marca a escolhida e as que saíram junto (ADR-0033, item 4), no mesmo lote: com
-	 * "Sempre para", o cadastro novo já é reaplicado nas pendentes aqui dentro (o fim do lote, que faria o
-	 * mesmo, não muda mais nada), para as que saem serem conhecidas antes de o lote fechar.
+	 * Decide uma pendente e marca a escolhida e as que saíram junto (ADR-0033, item 4), na mesma alteração: com
+	 * "Sempre para", o cadastro novo já é reaplicado nas pendentes aqui dentro (o fim da alteração, que faria o
+	 * mesmo, não muda mais nada), para as que saem serem conhecidas antes de a alteração fechar.
 	 */
 	@Transactional
 	public Recorded<Decision> decide(CorrectTransactionUseCase.Command command) {
@@ -244,7 +244,7 @@ public class ReviewUseCase {
 		});
 		Decided decided = recorded.value();
 		return new Recorded<>(new Decision(transactions.findExisting(id), decided.leftTheQueue(),
-				decided.outcome().withAlong(outcomes.along(recorded.batchId(), id))), recorded.batchId());
+				decided.outcome().withAlong(outcomes.along(recorded.changeSetId(), id))), recorded.changeSetId());
 	}
 
 	/** O que a mudança de uma revisada faria (ADR-0033, item 5), sem gravar nada. */
@@ -254,7 +254,7 @@ public class ReviewUseCase {
 	}
 
 	/**
-	 * Muda uma revisada na própria revisão (ADR-0033, item 5), num lote de revisão novo: só esta muda, e a regra
+	 * Muda uma revisada na própria revisão (ADR-0033, item 5), numa alteração de revisão nova: só esta muda, e a regra
 	 * do favorecido fica como está (ADR-0036, item 5). As outras já classificadas não mudam (item 3). Esta passa
 	 * a ser a escolhida; o fora da rotina dela fica.
 	 *
@@ -276,7 +276,7 @@ public class ReviewUseCase {
 			return done;
 		});
 		return new Recorded<>(new Edit(transactions.findExisting(id),
-				recorded.value().withAlong(outcomes.along(recorded.batchId(), id))), recorded.batchId());
+				recorded.value().withAlong(outcomes.along(recorded.changeSetId(), id))), recorded.changeSetId());
 	}
 
 	/**

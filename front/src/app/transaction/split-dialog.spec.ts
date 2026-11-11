@@ -81,7 +81,7 @@ describe('diálogo Dividir (tela)', () => {
       mine: 30,
       debtors: [{ accountId: null, name: 'Zé e Maria', amount: 60, payeeIds: [] }],
     });
-    req.flush({ transaction: transaction(), batchId: 7 });
+    req.flush({ transaction: transaction(), changeSetId: 7 });
     expect(saved).toMatchObject({ mine: 30, debt: 60 });
   });
 

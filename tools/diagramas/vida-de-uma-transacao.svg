@@ -14,7 +14,7 @@ Loop de 12 s, uma duração só. Linha do tempo (segundos):
 4,8 a 5,2  Σ = 0: a transação soma zero; o saldo calculado confere com o que o banco informa (a âncora)
 5,3 a 7,0  `classification` acende (uma regra do favorecido, ou você na revisão); a decisão desce até a contrapartida,
            que vira a categoria (o carrinho)
-6,6 a 7,2  `history` ganha um lote novo (a decisão se desfaz)
+6,6 a 7,2  `history` ganha uma alteração nova (a decisão se desfaz)
 7,4 a 8,6  o valor segue para `insights`, e a barra do mês cresce
 8,6 a 11,0 quadro final parado
 11,0 a 12  tudo some e o loop recomeça
@@ -24,7 +24,7 @@ Com prefers-reduced-motion, nada anima: fica o quadro final.
 -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400" width="960" height="400" role="img" aria-labelledby="t d">
 <title id="t">The life of a transaction in Cofre</title>
-<desc id="d">A bank transaction arrives through Open Finance and Pluggy, is reconciled by sources and recorded in the ledger as two entries that sum to zero: the checking account and an unclassified counterpart, and the computed balance is checked against the one the bank reports. Classification, by a payee rule or by you in the review, turns the counterpart into a category, history records the decision as a batch that can be undone, and insights adds it to the month.</desc>
+<desc id="d">A bank transaction arrives through Open Finance and Pluggy, is reconciled by sources and recorded in the ledger as two entries that sum to zero: the checking account and an unclassified counterpart, and the computed balance is checked against the one the bank reports. Classification, by a payee rule or by you in the review, turns the counterpart into a category, history records the decision as a changeSet that can be undone, and insights adds it to the month.</desc>
 <style>
 :root { --bg:%bg%; --surface:%surface%; --sunk:%sunk%; --ink:%ink%; --soft:%soft%; --muted:%muted%; --line:%line%;
   --line-strong:%line_strong%; --accent:%accent%; --accent-soft:%accent_soft%; --brass:%brass%; --ok:%ok%; --ok-soft:%ok_soft%; --bar:%bar%; }
