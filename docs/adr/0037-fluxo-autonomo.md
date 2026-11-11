@@ -1,5 +1,6 @@
 ---
-status: aceito
+status: substituido-em-parte
+substituido-por: [49]
 ---
 
 # ADR-0037: Trabalho grande anda sozinho: contrato por etapa, branch de entrega e merge automático das etapas
@@ -10,6 +11,10 @@ Aceito (2026-10-26). Origem: #299, que aplica este ADR em etapas (a 1ª é este 
 [ADR-0031](0031-agente-da-madrugada.md) (a madrugada). Complementa o
 [ADR-0026](0026-issues-como-origem-do-trabalho.md) e o [ADR-0028](0028-processo-simples.md): a issue continua
 a origem do trabalho, com um rótulo de tipo e as etapas num checklist.
+
+Substituído em parte pelo [ADR-0049](0049-piloto-legivel.md) em 2026-11-11 (#514): o estado de cada issue num
+arquivo, os eventos da sessão, o GitHub App que fala na issue e os comandos no lugar do milestone mudam os itens 6
+e 7 e o modo de a orquestração saber o estado; o resto continua.
 
 ## Contexto
 Um trabalho grande só anda com o usuário na frente do Claude Code, e três coisas pesam:
