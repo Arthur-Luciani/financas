@@ -14,6 +14,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.StringTokenizer;
 
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
@@ -35,7 +36,9 @@ class ChangeSetRenameMigrationTest {
 		Flyway.configure().dataSource(url, null, null).locations("classpath:db/cofre").target("20").load().migrate();
 
 		try (Connection c = DriverManager.getConnection(url); Statement s = c.createStatement()) {
-			for (String sql : seed().split(";\\R")) {
+			StringTokenizer statements = new StringTokenizer(seed(), ";");
+			while (statements.hasMoreTokens()) {
+				String sql = statements.nextToken();
 				if (!sql.isBlank()) {
 					s.executeUpdate(sql);
 				}
