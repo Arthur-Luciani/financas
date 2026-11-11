@@ -1,4 +1,4 @@
-import { Batch, ChangeCause } from '../api/types';
+import { ChangeSet, ChangeCause } from '../api/types';
 import type { TagTone } from './ui/tag';
 
 const CAUSE_LABELS: Record<ChangeCause, string> = {
@@ -16,19 +16,19 @@ const CAUSE_LABELS: Record<ChangeCause, string> = {
 };
 
 /** "Revisão", "Sincronização"… */
-export function causeLabel(b: Batch): string {
+export function causeLabel(b: ChangeSet): string {
   return CAUSE_LABELS[b.cause] ?? b.cause;
 }
 
 /** O tom da etiqueta: o que veio do banco neutro, decisão em destaque, o desfeito apagado. */
-export function causeTone(b: Batch): TagTone {
+export function causeTone(b: ChangeSet): TagTone {
   if (b.undoneBy !== null) {
     return 'outline';
   }
   return b.cause === 'SYNC' || b.cause === 'ANCHOR' ? 'neutral' : 'accent';
 }
 
-/** Dá para desfazer: o lote é de decisão e ainda não foi desfeito. */
-export function canUndo(b: Batch): boolean {
+/** Dá para desfazer: a alteração é de decisão e ainda não foi desfeita. */
+export function canUndo(b: ChangeSet): boolean {
   return b.undoable && b.undoneBy === null;
 }

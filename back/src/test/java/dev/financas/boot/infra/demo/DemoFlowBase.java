@@ -78,20 +78,20 @@ abstract class DemoFlowBase {
 		assertThat(sums).as("transações que não somam zero").allSatisfy((tx, sum) -> assertThat(sum).isZero());
 	}
 
-	JsonNode batchOf(String cause) {
-		return list(get("/api/history?limit=200").get("batches")).stream()
-			.filter(batch -> batch.get("cause").asString().equals(cause))
+	JsonNode changeSetOf(String cause) {
+		return list(get("/api/history?limit=200").get("changeSets")).stream()
+			.filter(changeSet -> changeSet.get("cause").asString().equals(cause))
 			.findFirst()
 			.orElseThrow();
 	}
 
-	/** Espera o trabalhador dos pedidos do email dar os {@code names} nomes da demonstração (em um ou mais lotes). */
+	/** Espera o trabalhador dos pedidos do email dar os {@code names} nomes da demonstração (em uma ou mais alterações). */
 	void awaitOrderNames(int names) throws InterruptedException {
 		long deadline = System.nanoTime() + java.time.Duration.ofSeconds(20).toNanos();
 		while (System.nanoTime() < deadline) {
-			int named = list(get("/api/history?limit=200").get("batches")).stream()
-				.filter(batch -> batch.get("cause").asString().equals("ORDERS"))
-				.mapToInt(batch -> batch.get("changeCount").asInt())
+			int named = list(get("/api/history?limit=200").get("changeSets")).stream()
+				.filter(changeSet -> changeSet.get("cause").asString().equals("ORDERS"))
+				.mapToInt(changeSet -> changeSet.get("changeCount").asInt())
 				.sum();
 			if (named >= names) {
 				return;

@@ -27,8 +27,8 @@ export class RuleDialogStore {
   readonly request = signal<RuleDialogRequest | null>(null);
   /** conta as gravações, para quem abriu o diálogo recarregar (a revisão) */
   readonly saved = signal(0);
-  /** a última gravação: a transação de origem e o lote, para o Z da revisão desfazer */
-  lastSaved: { transactionId: number; batchId: number | null } | null = null;
+  /** a última gravação: a transação de origem e a alteração, para o Z da revisão desfazer */
+  lastSaved: { transactionId: number; changeSetId: number | null } | null = null;
   /** de onde o diálogo foi aberto, para devolver o foco ao fechar */
   private origin: HTMLElement | null = null;
 

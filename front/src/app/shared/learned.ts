@@ -7,7 +7,7 @@ import { conditionParts } from './rule-text';
  */
 
 /**
- * O que salvar faz: a correção (um lote só) e, fora de "Só esta", a anotação que mudou (ela é só desta
+ * O que salvar faz: a correção (uma alteração só) e, fora de "Só esta", a anotação que mudou (ela é só desta
  * transação e vai à parte). A sidebar só monta `only`; o diálogo de regra (ADR-0038) monta `rule`.
  */
 export interface SavePlan {
@@ -66,7 +66,7 @@ export interface Notice {
  * - Só esta: "Compra: Casa → Mercado." (ou "Compra → Mercado." se era pendente) e "Só desta vez…", com "Fora da
  *   rotina." quando ela foi marcada agora; sem categoria (só o nome ou a anotação), "Salvo.".
  * - Regra ou favorecido: "Aprendi: as próximas de Fulano são Mercado."; sem nada a ensinar, "Regra salva.".
- * - Em todos, "Mudei também N transações junto." quando o lote mudou outras.
+ * - Em todos, "Mudei também N transações junto." quando a alteração mudou outras.
  *
  * @param name o nome com que a transação ficou (o da resolução na resposta); nulo sem transação (o editor de regra)
  */
@@ -87,7 +87,7 @@ export function outcomeNotice(o: Outcome, name: string | null, accountLabel: (id
   return { text: `Aprendi: ${lesson(o.payeeName ?? null, conditions, result)}.`, detail: alsoChanged(o.along) };
 }
 
-/** "Mudei também 3 transações junto."; vazio sem nenhuma. Conta tudo o que o lote mudou além desta (o Desfazer volta). */
+/** "Mudei também 3 transações junto."; vazio sem nenhuma. Conta tudo o que a alteração mudou além desta (o Desfazer volta). */
 export function alsoChanged(count: number): string {
   if (count <= 0) {
     return '';

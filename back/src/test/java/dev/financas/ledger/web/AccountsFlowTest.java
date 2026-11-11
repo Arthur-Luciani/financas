@@ -61,8 +61,8 @@ class AccountsFlowTest extends LedgerFlowTest {
 	void renamingAndReorderingAreUndone() {
 		long food = category("Alimentação");
 		long health = category("Saúde");
-		long rename = api().patch(Map.of("name", "Comida"), "/api/accounts/{id}", food).ok().get("batchId").asLong();
-		long move = api().post(Map.of("direction", "UP"), "/api/accounts/{id}/move", health).ok().get("batchId")
+		long rename = api().patch(Map.of("name", "Comida"), "/api/accounts/{id}", food).ok().get("changeSetId").asLong();
+		long move = api().post(Map.of("direction", "UP"), "/api/accounts/{id}/move", health).ok().get("changeSetId")
 			.asLong();
 
 		assertThat(names(api().get("/api/accounts?klass=EXPENSE").ok())).containsSubsequence("Saúde", "Comida");
@@ -82,7 +82,7 @@ class AccountsFlowTest extends LedgerFlowTest {
 		long id = record(inter, "-80.00", "2026-08-11").get("transaction").get("id").asLong();
 		classify(id, pets).ok();
 
-		Response undo = undo(created.get("batchId").asLong());
+		Response undo = undo(created.get("changeSetId").asLong());
 
 		assertThat(undo.status()).isEqualTo(409);
 		assertThat(undo.body().get("message").asString()).isEqualTo("\"Pets\" já tem lançamentos e não pode ser apagada");

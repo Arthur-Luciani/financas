@@ -1065,7 +1065,7 @@ export interface components {
         };
         "dev.financas.classification.web.rule.RuleController.RuleChange": {
             rule: components["schemas"]["dev.financas.classification.web.rule.RuleView"];
-            batchId: number | null;
+            changeSetId: number | null;
             outcome: components["schemas"]["dev.financas.classification.web.correction.OutcomeView"];
         };
         "dev.financas.classification.web.rule.RuleView": {
@@ -1096,8 +1096,8 @@ export interface components {
         "dev.financas.classification.web.rule.RuleController.OrderRequest": {
             ids: number[] | null;
         };
-        "dev.financas.classification.web.rule.RuleController.BatchOnly": {
-            batchId: number | null;
+        "dev.financas.classification.web.rule.RuleController.ChangeSetOnly": {
+            changeSetId: number | null;
         };
         "dev.financas.classification.web.payee.PayeeController.UpdateRequest": {
             nickname: string | null;
@@ -1109,7 +1109,7 @@ export interface components {
         };
         "dev.financas.classification.web.payee.PayeeController.PayeeChange": {
             payee: components["schemas"]["dev.financas.classification.web.payee.PayeeController.PayeeView"];
-            batchId: number | null;
+            changeSetId: number | null;
         };
         "dev.financas.classification.web.payee.PayeeController.PayeeView": {
             /** Format: int64 */
@@ -1174,7 +1174,7 @@ export interface components {
         };
         "dev.financas.ledger.web.transaction.TransactionController.TransactionChange": {
             transaction: components["schemas"]["dev.financas.ledger.web.transaction.TransactionView"];
-            batchId: number | null;
+            changeSetId: number | null;
         };
         "dev.financas.ledger.web.transaction.TransactionView": {
             /** Format: int64 */
@@ -1244,11 +1244,11 @@ export interface components {
         };
         "dev.financas.classification.web.split.SplitBillController.SplitBillResponse": {
             transaction: components["schemas"]["dev.financas.ledger.web.transaction.TransactionView"];
-            batchId: number | null;
+            changeSetId: number | null;
         };
         "dev.financas.ledger.web.transaction.TransactionController.SeparateResponse": {
             transactions: components["schemas"]["dev.financas.ledger.web.transaction.TransactionView"][];
-            batchId: number | null;
+            changeSetId: number | null;
         };
         "dev.financas.ledger.web.transaction.TransactionController.JoinRequest": {
             otherId: number | null;
@@ -1267,7 +1267,7 @@ export interface components {
         "dev.financas.classification.web.correction.CorrectionController.CorrectionResponse": {
             transaction: components["schemas"]["dev.financas.ledger.web.transaction.TransactionView"];
             resolution: components["schemas"]["dev.financas.classification.web.correction.CorrectionController.ResolutionView"];
-            batchId: number | null;
+            changeSetId: number | null;
             outcome: components["schemas"]["dev.financas.classification.web.correction.OutcomeView"];
         };
         "dev.financas.classification.web.correction.CorrectionController.ResolutionView": {
@@ -1370,7 +1370,7 @@ export interface components {
             transaction: components["schemas"]["dev.financas.ledger.web.transaction.TransactionView"];
             resolution: components["schemas"]["dev.financas.classification.web.correction.CorrectionController.ResolutionView"];
             leftTheQueue: number[];
-            batchId: number | null;
+            changeSetId: number | null;
             outcome: components["schemas"]["dev.financas.classification.web.correction.OutcomeView"];
         };
         "dev.financas.classification.web.correction.ReviewEditRequest": {
@@ -1379,7 +1379,7 @@ export interface components {
         "dev.financas.classification.web.correction.CorrectionController.ReviewEditResponse": {
             transaction: components["schemas"]["dev.financas.ledger.web.transaction.TransactionView"];
             resolution: components["schemas"]["dev.financas.classification.web.correction.CorrectionController.ResolutionView"];
-            batchId: number | null;
+            changeSetId: number | null;
             outcome: components["schemas"]["dev.financas.classification.web.correction.OutcomeView"];
         };
         "dev.financas.classification.web.correction.CorrectionController.Alike": {
@@ -1411,7 +1411,7 @@ export interface components {
         "dev.financas.classification.web.payee.PayeeController.Standardized": {
             /** Format: int32 */
             count: number;
-            batchId: number | null;
+            changeSetId: number | null;
         };
         "dev.financas.classification.web.payee.PayeeController.DismissMergeRequest": {
             signature: string | null;
@@ -1431,7 +1431,7 @@ export interface components {
             signature: string | null;
         };
         "dev.financas.history.web.HistoryController.UndoResponse": {
-            batchId: number | null;
+            changeSetId: number | null;
         };
         "dev.financas.sources.web.connection.ConnectionController.NewConnection": {
             itemId: string | null;
@@ -1484,7 +1484,7 @@ export interface components {
             removed: number;
             anchors: components["schemas"]["dev.financas.sources.web.connection.ConnectionController.AnchorView"][];
             removedFromJoined: number[];
-            batchId: number | null;
+            changeSetId: number | null;
         };
         "dev.financas.sources.web.connection.ConnectionSettingsController.SettingsTestView": {
             ok: boolean;
@@ -1505,7 +1505,7 @@ export interface components {
         };
         "dev.financas.ledger.web.account.AccountController.AccountChange": {
             account: components["schemas"]["dev.financas.ledger.web.account.AccountView"];
-            batchId: number | null;
+            changeSetId: number | null;
         };
         "dev.financas.ledger.web.account.AccountView": {
             /** Format: int64 */
@@ -1553,7 +1553,7 @@ export interface components {
         "dev.financas.ledger.web.balance.BalanceController.AnchorsView": {
             anchors: components["schemas"]["dev.financas.ledger.web.balance.BalanceController.AnchorView"][];
             coverage: components["schemas"]["dev.financas.ledger.domain.balance.DateRange"][];
-            batchId: number | null;
+            changeSetId: number | null;
         };
         "dev.financas.ledger.web.transaction.TransactionController.EditRequest": {
             title: string | null;
@@ -1618,7 +1618,7 @@ export interface components {
             months: components["schemas"]["dev.financas.insights.domain.trend.TrendMonth"][];
             categories: components["schemas"]["dev.financas.insights.domain.trend.CategoryTrend"][];
         };
-        "dev.financas.history.web.BatchView": {
+        "dev.financas.history.web.ChangeSetView": {
             /** Format: int64 */
             id: number;
             /** Format: date-time */
@@ -1910,7 +1910,7 @@ export interface components {
             /** Format: int32 */
             total: number;
             newest: number | null;
-            batches: components["schemas"]["dev.financas.history.web.BatchView"][];
+            changeSets: components["schemas"]["dev.financas.history.web.ChangeSetView"][];
         };
         "dev.financas.boot.application.health.GetHealthUseCase.Health": {
             status: string;
@@ -2044,7 +2044,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["dev.financas.classification.web.rule.RuleController.BatchOnly"];
+                    "*/*": components["schemas"]["dev.financas.classification.web.rule.RuleController.ChangeSetOnly"];
                 };
             };
         };
@@ -2068,7 +2068,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["dev.financas.classification.web.rule.RuleController.BatchOnly"];
+                    "*/*": components["schemas"]["dev.financas.classification.web.rule.RuleController.ChangeSetOnly"];
                 };
             };
         };
@@ -3324,7 +3324,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["dev.financas.history.web.BatchView"][];
+                    "*/*": components["schemas"]["dev.financas.history.web.ChangeSetView"][];
                 };
             };
         };
@@ -3395,7 +3395,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["dev.financas.history.web.BatchView"][];
+                    "*/*": components["schemas"]["dev.financas.history.web.ChangeSetView"][];
                 };
             };
         };
@@ -3503,7 +3503,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["dev.financas.history.web.BatchView"][];
+                    "*/*": components["schemas"]["dev.financas.history.web.ChangeSetView"][];
                 };
             };
         };

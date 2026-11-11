@@ -179,7 +179,7 @@ public final class DemoCatalog {
 		return person(PERSON);
 	}
 
-	/** O cadastro que a demonstração grava num lote só: categorias, favorecidos e regras. */
+	/** O cadastro que a demonstração grava numa alteração só: categorias, favorecidos e regras. */
 	static Registry registry() {
 		List<Category> categories = List.of(
 				new Category("Moradia", Flow.EXPENSE, List.of(RENT, POWER_BILL, WATER_BILL, INTERNET_BILL, PHONE)),

@@ -11,7 +11,7 @@ import dev.financas.boot.support.Api.Response;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Mudar uma revisada na própria revisão (ADR-0033, item 5): num lote novo, muda só esta; as do mesmo lote de
+ * Mudar uma revisada na própria revisão (ADR-0033, item 5): numa alteração nova, muda só esta; as da mesma alteração de
  * revisão, a regra do favorecido e as outras já classificadas ficam como estão. A prévia diz o mesmo que a
  * mudança faz.
  */
@@ -53,7 +53,7 @@ class ReviewEditFlowTest extends ClassificationFlowTest {
 		long next = id(pix(checking, "-9.90", "2026-06-20", "Sacolão Verde"));
 		assertThat(counterAccount(transaction(next))).isEqualTo(market);
 
-		undo(edited.get("batchId").asLong()).ok();
+		undo(edited.get("changeSetId").asLong()).ok();
 
 		assertThat(counterAccount(transaction(first))).isEqualTo(market);
 		assertThat(reviewed("2026-06")).extracting(item -> item.get("how").asString())

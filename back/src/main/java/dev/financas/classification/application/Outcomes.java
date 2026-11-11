@@ -12,7 +12,7 @@ import dev.financas.history.domain.AggregateKey;
 import dev.financas.ledger.application.LedgerAggregates;
 import dev.financas.ledger.domain.transaction.Transaction;
 
-/** Monta o {@link Outcome} de uma decisão: o favorecido pelo nome da tela e a contagem do lote gravado. */
+/** Monta o {@link Outcome} de uma decisão: o favorecido pelo nome da tela e a contagem da alteração gravada. */
 @Component
 public class Outcomes {
 
@@ -23,15 +23,15 @@ public class Outcomes {
 	}
 
 	/**
-	 * Quantas transações o lote mudou além de {@code except} (nula = todas): o que o Desfazer desfaz junto. Sem lote
-	 * (nada mudou, ou o lote é de fora e ainda não fechou), nenhuma.
+	 * Quantas transações a alteração mudou além de {@code except} (nula = todas): o que o Desfazer desfaz junto. Sem alteração
+	 * (nada mudou, ou a alteração é de fora e ainda não fechou), nenhuma.
 	 */
-	public int along(Long batchId, Long except) {
-		if (batchId == null) {
+	public int along(Long changeSetId, Long except) {
+		if (changeSetId == null) {
 			return 0;
 		}
-		return history.find(batchId)
-			.map(batch -> (int) batch.changes()
+		return history.find(changeSetId)
+			.map(changeSet -> (int) changeSet.changes()
 				.stream()
 				.map(AggregateChange::key)
 				.filter(key -> LedgerAggregates.TRANSACTION.equals(key.type()))

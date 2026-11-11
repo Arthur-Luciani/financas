@@ -10,7 +10,7 @@ import java.util.Objects;
 
 import org.junit.jupiter.api.Test;
 
-class ChangeBatchTest {
+class ChangeSetTest {
 
 	private static final Instant AT = Instant.parse("2026-10-09T12:00:00Z");
 
@@ -24,21 +24,21 @@ class ChangeBatchTest {
 
 	@Test
 	void undoingRecreatesTheDeletedThenRestoresTheChangedThenRemovesTheCreatedInReverseOrder() {
-		ChangeBatch batch = batch(ChangeCause.TRANSACTION, "Juntar",
+		ChangeSet changeSet = changeSet(ChangeCause.TRANSACTION, "Juntar",
 				new AggregateChange(C, null, "c criada"), new AggregateChange(A, "a antes", "a depois"),
 				new AggregateChange(B, "b antes", null), new AggregateChange(D, null, "d criada"));
 
-		assertThat(batch.undoSteps()).containsExactly(new UndoStep(B, "b antes"), new UndoStep(A, "a antes"),
+		assertThat(changeSet.undoSteps()).containsExactly(new UndoStep(B, "b antes"), new UndoStep(A, "a antes"),
 				new UndoStep(D, null), new UndoStep(C, null));
 	}
 
 	@Test
 	void undoingRecreatesTheDeletedInReverseOrderOfTheDeletion() {
-		ChangeBatch batch = batch(ChangeCause.UNDO, "Desfazer: Cadastro",
+		ChangeSet changeSet = changeSet(ChangeCause.UNDO, "Desfazer: Cadastro",
 				new AggregateChange(C, "c antes", null), new AggregateChange(B, "b antes", null),
 				new AggregateChange(D, "d antes", null));
 
-		assertThat(batch.undoSteps()).containsExactly(new UndoStep(D, "d antes"), new UndoStep(B, "b antes"),
+		assertThat(changeSet.undoSteps()).containsExactly(new UndoStep(D, "d antes"), new UndoStep(B, "b antes"),
 				new UndoStep(C, "c antes"));
 	}
 
@@ -49,17 +49,17 @@ class ChangeBatchTest {
 	}
 
 	@Test
-	void aBatchAlreadyUndoneIsNotUndoneAgain() {
-		ChangeBatch undone = new ChangeBatch(1, AT, ChangeCause.TRANSACTION, "Classificar", null, 2L,
+	void aChangeSetAlreadyUndoneIsNotUndoneAgain() {
+		ChangeSet undone = new ChangeSet(1, AT, ChangeCause.TRANSACTION, "Classificar", null, 2L,
 				List.of(new AggregateChange(A, "pendente", "Mercado")));
 
 		assertThatThrownBy(undone::undoSteps).isInstanceOf(IllegalStateException.class)
-			.hasMessage("Este lote já foi desfeito");
+			.hasMessage("Esta alteração já foi desfeita");
 	}
 
 	@Test
-	void aBatchFromASourceIsNotUndone() {
-		ChangeBatch anchor = batch(ChangeCause.ANCHOR, "Âncora", new AggregateChange(A, null, "abertura"));
+	void aChangeSetFromASourceIsNotUndone() {
+		ChangeSet anchor = changeSet(ChangeCause.ANCHOR, "Âncora", new AggregateChange(A, null, "abertura"));
 
 		assertThatThrownBy(anchor::undoSteps).isInstanceOf(IllegalStateException.class)
 			.hasMessageContaining("não se desfaz");
@@ -67,41 +67,41 @@ class ChangeBatchTest {
 
 	@Test
 	void aSynchronizationIsNotUndone() {
-		ChangeBatch sync = batch(ChangeCause.SYNC, "Sincronização", new AggregateChange(A, null, "pendente"));
+		ChangeSet sync = changeSet(ChangeCause.SYNC, "Sincronização", new AggregateChange(A, null, "pendente"));
 
 		assertThatThrownBy(sync::undoSteps).isInstanceOf(IllegalStateException.class)
 			.hasMessageContaining("não se desfaz");
 	}
 
 	@Test
-	void theConflictsAreTheAggregatesThatAreNoLongerAsTheBatchLeftThem() {
-		ChangeBatch batch = batch(ChangeCause.TRANSACTION, "Juntar", new AggregateChange(A, "a antes", "a depois"),
+	void theConflictsAreTheAggregatesThatAreNoLongerAsTheChangeSetLeftThem() {
+		ChangeSet changeSet = changeSet(ChangeCause.TRANSACTION, "Juntar", new AggregateChange(A, "a antes", "a depois"),
 				new AggregateChange(B, "b antes", null), new AggregateChange(C, null, "c criada"));
 		Map<AggregateKey, Object> now = Map.of(A, "a depois", B, "b voltou", C, "c mudou");
 
-		assertThat(batch.conflicts((key, after) -> Objects.equals(now.get(key), after))).containsExactly(B, C);
+		assertThat(changeSet.conflicts((key, after) -> Objects.equals(now.get(key), after))).containsExactly(B, C);
 	}
 
 	@Test
 	void withoutConflictsTheCurrentStateIsTheAfterOfEveryChange() {
-		ChangeBatch batch = batch(ChangeCause.TRANSACTION, "Juntar", new AggregateChange(A, "a antes", "a depois"),
+		ChangeSet changeSet = changeSet(ChangeCause.TRANSACTION, "Juntar", new AggregateChange(A, "a antes", "a depois"),
 				new AggregateChange(B, "b antes", null));
 		Map<AggregateKey, Object> now = Map.of(A, "a depois");
 
-		assertThat(batch.conflicts((key, after) -> Objects.equals(now.get(key), after))).isEmpty();
+		assertThat(changeSet.conflicts((key, after) -> Objects.equals(now.get(key), after))).isEmpty();
 	}
 
 	@Test
 	void theSummaryOfTheUndoDoesNotChainPrefixes() {
-		assertThat(batch(ChangeCause.TRANSACTION, "Classificar: Mercado").undoSummary())
+		assertThat(changeSet(ChangeCause.TRANSACTION, "Classificar: Mercado").undoSummary())
 			.isEqualTo("Desfazer: Classificar: Mercado");
-		assertThat(batch(ChangeCause.UNDO, "Desfazer: Classificar: Mercado").undoSummary())
+		assertThat(changeSet(ChangeCause.UNDO, "Desfazer: Classificar: Mercado").undoSummary())
 			.isEqualTo("Refazer: Classificar: Mercado");
-		assertThat(batch(ChangeCause.UNDO, "Refazer: Classificar: Mercado").undoSummary())
+		assertThat(changeSet(ChangeCause.UNDO, "Refazer: Classificar: Mercado").undoSummary())
 			.isEqualTo("Desfazer: Classificar: Mercado");
 	}
 
-	private static ChangeBatch batch(ChangeCause cause, String summary, AggregateChange... changes) {
-		return new ChangeBatch(1, AT, cause, summary, null, null, List.of(changes));
+	private static ChangeSet changeSet(ChangeCause cause, String summary, AggregateChange... changes) {
+		return new ChangeSet(1, AT, cause, summary, null, null, List.of(changes));
 	}
 }

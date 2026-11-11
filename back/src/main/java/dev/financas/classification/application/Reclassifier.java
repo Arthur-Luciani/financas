@@ -30,7 +30,7 @@ import dev.financas.ledger.domain.transaction.Transaction;
 
 /**
  * Aplica o cadastro (favorecidos, regras e o automático) às transações, gravando pelos repositórios
- * que anotam no histórico: quem chama tem de estar num lote. Também grava a resolução de cada
+ * que anotam no histórico: quem chama tem de estar numa alteração. Também grava a resolução de cada
  * transação, que é derivada e fica fora do histórico.
  */
 @Component

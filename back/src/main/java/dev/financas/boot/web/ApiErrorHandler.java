@@ -20,7 +20,7 @@ import dev.financas.classification.application.order.NotAnExpenseException;
 import dev.financas.history.application.SourceUnavailableException;
 import dev.financas.history.application.UndoConflictException;
 import dev.financas.sources.application.sync.SourceException;
-import dev.financas.history.web.BatchView;
+import dev.financas.history.web.ChangeSetView;
 
 /**
  * As respostas de erro da API do Cofre, num formato só: {@code {"code": "...", "message": "..."}},
@@ -51,12 +51,12 @@ public class ApiErrorHandler {
 		return error(HttpStatus.NOT_FOUND, ErrorCode.NOT_FOUND, e.getMessage());
 	}
 
-	/** Desfazer com conflito: a mensagem e os lotes posteriores a desfazer antes. */
+	/** Desfazer com conflito: a mensagem e as alterações posteriores a desfazer antes. */
 	@ExceptionHandler(UndoConflictException.class)
 	ResponseEntity<UndoConflict> undoConflict(UndoConflictException e) {
 		return ResponseEntity.status(HttpStatus.CONFLICT)
 			.body(new UndoConflict(ErrorCode.UNDO_CONFLICT, e.getMessage(),
-					e.later().stream().map(BatchView::of).toList()));
+					e.later().stream().map(ChangeSetView::of).toList()));
 	}
 
 	/** A caixa do Gmail ou o modelo local está fora no "buscar de novo": 503, com o motivo. */
@@ -125,7 +125,7 @@ public class ApiErrorHandler {
 		NOT_FOUND,
 		/** O estado não permite (409). */
 		CONFLICT,
-		/** O lote não pode ser desfeito: algo dele mudou depois (409, com os lotes). */
+		/** A alteração não pode ser desfeita: algo dela mudou depois (409, com as alterações). */
 		UNDO_CONFLICT,
 		/** A fonte (o Pluggy) não respondeu ou recusou (502), ou o Gmail/modelo estão fora (503). */
 		SOURCE,
@@ -138,6 +138,6 @@ public class ApiErrorHandler {
 	public record ApiError(ErrorCode code, String message) {
 	}
 
-	public record UndoConflict(ErrorCode code, String message, List<BatchView> conflicts) {
+	public record UndoConflict(ErrorCode code, String message, List<ChangeSetView> conflicts) {
 	}
 }

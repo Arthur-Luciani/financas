@@ -204,7 +204,7 @@ describe('tela Regras', () => {
     el.querySelector<HTMLButtonElement>('button[title="Descer"]')!.click();
     const req = http.expectOne((r) => r.method === 'PUT' && r.url === '/api/rules/order');
     expect(req.request.body).toEqual({ ids: [2, 1, 3] });
-    req.flush({ batchId: 5 });
+    req.flush({ changeSetId: 5 });
   });
 
   it('clicar numa regra abre o diálogo de regra, não expande a linha', async () => {

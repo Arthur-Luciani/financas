@@ -118,7 +118,7 @@ class RuleFlowTest extends ClassificationFlowTest {
 	}
 
 	@Test
-	void payeeOfTransactionRegistersThePayeeInTheSameBatchAndOneUndoRevertsBoth() {
+	void payeeOfTransactionRegistersThePayeeInTheSameChangeSetAndOneUndoRevertsBoth() {
 		long checking = checking("Sofisa");
 		long hobbies = category("Cursos");
 		JsonNode tx = pix(checking, "-80.00", "2026-08-04", "PIX Escola Nova");
@@ -134,7 +134,7 @@ class RuleFlowTest extends ClassificationFlowTest {
 			.singleElement()
 			.satisfies(r -> assertThat(r.get("rule").get("payeeId").asLong()).isEqualTo(payee));
 
-		undo(saved.get("batchId").asLong()).ok();
+		undo(saved.get("changeSetId").asLong()).ok();
 
 		assertThat(registeredPayees()).isEqualTo(payeesBefore);
 		assertThat(rules().stream().filter(r -> r.get("rule").get("counterAccountId").asLong() == hobbies)).isEmpty();
@@ -203,11 +203,11 @@ class RuleFlowTest extends ClassificationFlowTest {
 
 		Map<String, Object> disabled = Map.of("counterpartyOp", "CONTAINS", "counterpartyText", "uber",
 				"counterAccountId", transport, "enabled", false);
-		long batch = api().put(disabled, "/api/rules/{id}", ruleId).ok().get("batchId").asLong();
+		long changeSet = api().put(disabled, "/api/rules/{id}", ruleId).ok().get("changeSetId").asLong();
 
 		assertThat(counterAccount(transaction(ride.get("id").asLong()))).isEqualTo(transport);
 		assertThat(pending(pix(checking, "-20.00", "2026-08-07", "Uber do Brasil Tecnologia"))).isTrue();
-		undo(batch).ok();
+		undo(changeSet).ok();
 		assertThat(counterAccount(transaction(ride.get("id").asLong()))).isEqualTo(transport);
 		assertThat(rule(ruleId).get("rule").get("enabled").asBoolean()).isTrue();
 	}

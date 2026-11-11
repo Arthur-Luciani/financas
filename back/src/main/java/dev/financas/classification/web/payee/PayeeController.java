@@ -27,7 +27,7 @@ import dev.financas.classification.domain.payee.PayeeNameSource;
 import dev.financas.classification.domain.payee.PayeeNames;
 import dev.financas.history.application.GetHistoryUseCase;
 import dev.financas.history.application.Recorded;
-import dev.financas.history.web.BatchView;
+import dev.financas.history.web.ChangeSetView;
 
 /** A tela Favorecidos (ADR-0008): listar, cadastrar, editar o padrão, juntar e separar. */
 @RestController
@@ -81,10 +81,10 @@ class PayeeController {
 			ListPayeesUseCase.@Nullable CompanyCard company) {
 	}
 
-	record PayeeChange(PayeeView payee, @Nullable Long batchId) {
+	record PayeeChange(PayeeView payee, @Nullable Long changeSetId) {
 
 		static PayeeChange of(Recorded<Payee> recorded, @Nullable Instant updatedAt, Map<String, String> companies) {
-			return new PayeeChange(PayeeView.of(recorded.value(), updatedAt, companies), recorded.batchId());
+			return new PayeeChange(PayeeView.of(recorded.value(), updatedAt, companies), recorded.changeSetId());
 		}
 	}
 
@@ -133,14 +133,14 @@ class PayeeController {
 		return standardize.preview();
 	}
 
-	record Standardized(int count, @Nullable Long batchId) {
+	record Standardized(int count, @Nullable Long changeSetId) {
 	}
 
-	/** Grava os apelidos da prévia num lote só; sem nada a padronizar, {@code batchId} é nulo. */
+	/** Grava os apelidos da prévia numa alteração só; sem nada a padronizar, {@code changeSetId} é nulo. */
 	@PostMapping("/standardize")
 	Standardized standardizeApply() {
 		Recorded<Integer> recorded = standardize.apply();
-		return new Standardized(recorded.value(), recorded.batchId());
+		return new Standardized(recorded.value(), recorded.changeSetId());
 	}
 
 	@PostMapping
@@ -179,7 +179,7 @@ class PayeeController {
 	}
 
 	@GetMapping("/{id}/history")
-	List<BatchView> history(@PathVariable long id) {
-		return history.of(ClassificationAggregates.PAYEE, id).stream().map(BatchView::of).toList();
+	List<ChangeSetView> history(@PathVariable long id) {
+		return history.of(ClassificationAggregates.PAYEE, id).stream().map(ChangeSetView::of).toList();
 	}
 }

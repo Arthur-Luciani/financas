@@ -19,7 +19,7 @@ import dev.financas.classification.domain.rule.Rule;
  * @param payeeName     o favorecido de quem a lição fala ("as próximas de Fulano"), pelo nome que as telas mostram;
  *                      nulo sem favorecido
  * @param rule          a regra gravada, em {@code RULE}; nula nos outros
- * @param along         quantas transações o lote mudou além desta (as do "aplicar também" e as pendentes que o
+ * @param along         quantas transações a alteração mudou além desta (as do "aplicar também" e as pendentes que o
  *                      cadastro passou a classificar)
  */
 public record Outcome(Kind kind, Long fromAccountId, Long accountId, String title, boolean extraordinary,
@@ -33,7 +33,7 @@ public record Outcome(Kind kind, Long fromAccountId, Long accountId, String titl
 	public Outcome {
 		Objects.requireNonNull(kind, "kind must not be null");
 		if (along < 0) {
-			throw new IllegalArgumentException("A contagem do lote não é negativa");
+			throw new IllegalArgumentException("A contagem da alteração não é negativa");
 		}
 	}
 
@@ -55,7 +55,7 @@ public record Outcome(Kind kind, Long fromAccountId, Long accountId, String titl
 				rule, 0);
 	}
 
-	/** O mesmo, com a contagem do lote (que só existe depois de ele fechar). */
+	/** O mesmo, com a contagem da alteração (que só existe depois de ela fechar). */
 	public Outcome withAlong(int count) {
 		return new Outcome(kind, fromAccountId, accountId, title, extraordinary, payeeName, rule, count);
 	}

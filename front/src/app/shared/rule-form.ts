@@ -47,7 +47,7 @@ export const MIN_PARTIAL_LENGTH = 3;
 /**
  * A condição de favorecido: qualquer um, um cadastrado, o nome informado pelo banco ou, quando a
  * regra nasce de uma transação cujo favorecido ainda não está cadastrado, "o desta transação"
- * (`payeeOfTransaction`: o back o cadastra no mesmo lote).
+ * (`payeeOfTransaction`: o back o cadastra na mesma alteração).
  */
 export type FormPayeeOp = 'any' | 'payee' | 'this' | TextOp;
 
@@ -417,11 +417,11 @@ export function ruleDescription(rule: RuleDraft, payeeOfTransaction: boolean, na
   return `${when.length > 0 ? `Quando ${list(when)} → ` : 'Sempre → '}${list(then)}.`;
 }
 
-/** O que foi gravado, para quem abriu o editor oferecer o desfazer e recarregar: o aviso e o lote. */
+/** O que foi gravado, para quem abriu o editor oferecer o desfazer e recarregar: o aviso e a alteração. */
 export interface RuleSaved {
   text: string;
   detail: string;
-  batchId: number | null;
+  changeSetId: number | null;
 }
 
 const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];

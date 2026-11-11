@@ -6,7 +6,7 @@ import java.util.Optional;
 
 /**
  * Uma consulta guardada: a empresa que o cadastro devolveu, ou "não existe" (guardado para não consultar de novo).
- * Fato externo, sem lote (ADR-0041, item 1).
+ * Fato externo, sem alteração (ADR-0041, item 1).
  */
 public record CompanyEntry(String cnpj, Company company, Instant consultedAt) {
 

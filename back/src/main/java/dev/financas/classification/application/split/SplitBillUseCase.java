@@ -37,7 +37,7 @@ import dev.financas.ledger.domain.transaction.Transaction;
 /**
  * Caso de uso: o racha de uma saída (ADR-0048, itens 3 e 5). A parte do usuário vai numa categoria de despesa e
  * cada devedor ganha a dele na conta "A receber" dele; para cada favorecido cadastrado ligado ao devedor nasce a
- * regra "favorecido, entrada → conta do devedor". Tudo num lote só.
+ * regra "favorecido, entrada → conta do devedor". Tudo numa alteração só.
  */
 @Component
 public class SplitBillUseCase {

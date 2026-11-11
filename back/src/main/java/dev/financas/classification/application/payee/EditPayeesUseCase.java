@@ -31,8 +31,8 @@ import dev.financas.ledger.domain.transaction.Transaction;
 
 /**
  * Casos de uso da tela Favorecidos (ADR-0008): cadastrar, editar o apelido (a conta do favorecido é a regra
- * do favorecido, ADR-0036), juntar e separar identificadores. O cadastro é reaplicado ao fim do lote
- * ({@code ClassifyOnBatchClose}).
+ * do favorecido, ADR-0036), juntar e separar identificadores. O cadastro é reaplicado ao fim da alteração
+ * ({@code ClassifyOnChangeSetClose}).
  */
 @Component
 public class EditPayeesUseCase {
@@ -122,7 +122,7 @@ public class EditPayeesUseCase {
 
 	/**
 	 * "Sempre para": a regra do favorecido que decide a transação passa a dar a conta; sem ela, cria uma sem
-	 * direção, abaixo das existentes. Nada muda se a regra já dá a conta. Num lote.
+	 * direção, abaixo das existentes. Nada muda se a regra já dá a conta. Numa alteração.
 	 *
 	 * @param deciding a regra do favorecido que decide a transação; vazio sem ela
 	 * @return a regra, com id
@@ -274,7 +274,7 @@ public class EditPayeesUseCase {
 	/**
 	 * O favorecido da transação, cadastrado com os identificadores livres da contraparte se ainda não
 	 * existe, sem apelido: o nome do banco já aparece escrito direito e o do CNPJ vale sobre ele (ADR-0046); gravar o
-	 * nome do banco é com o "Padronizar nomes". Precisa estar num lote.
+	 * nome do banco é com o "Padronizar nomes". Precisa estar numa alteração.
 	 *
 	 * @throws IllegalArgumentException se a transação não tem contraparte
 	 */

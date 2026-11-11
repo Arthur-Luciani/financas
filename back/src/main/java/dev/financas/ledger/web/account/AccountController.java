@@ -26,7 +26,7 @@ import dev.financas.ledger.domain.account.ChartOfAccounts;
 
 /**
  * Contas e categorias (uma conta de despesa ou de receita é uma categoria). Toda escrita devolve a
- * conta e o lote do histórico, para a tela oferecer "Desfazer".
+ * conta e a alteração do histórico, para a tela oferecer "Desfazer".
  */
 @RestController
 @RequestMapping("/api/accounts")
@@ -104,11 +104,11 @@ class AccountController {
 	record CloseRequest(@Nullable LocalDate on) {
 	}
 
-	/** @param batchId o lote do histórico; nulo se nada mudou */
-	record AccountChange(AccountView account, @Nullable Long batchId) {
+	/** @param changeSetId a alteração do histórico; nulo se nada mudou */
+	record AccountChange(AccountView account, @Nullable Long changeSetId) {
 
 		static AccountChange of(Recorded<Account> recorded) {
-			return new AccountChange(AccountView.of(recorded.value()), recorded.batchId());
+			return new AccountChange(AccountView.of(recorded.value()), recorded.changeSetId());
 		}
 	}
 }

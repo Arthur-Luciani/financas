@@ -4,7 +4,7 @@ import { Observable, catchError, of, throwError } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 
 import {
-  Batch,
+  ChangeSet,
   Correction,
   CorrectionResult,
   JoinSuggestion,
@@ -68,7 +68,7 @@ export class ClassificationApi {
     return this.http.post<ReviewEditPreview>(`/api/review/${transactionId}/edit/preview`, edit);
   }
 
-  /** Muda uma revisada na própria revisão, num lote novo. */
+  /** Muda uma revisada na própria revisão, numa alteração nova. */
   editReview(transactionId: number, edit: ReviewEdit): Observable<ReviewEditResult> {
     return this.http.post<ReviewEditResult>(`/api/review/${transactionId}/edit`, edit);
   }
@@ -82,9 +82,9 @@ export class ClassificationApi {
     return this.http.get<StandardizeProposal[]>('/api/payees/standardize');
   }
 
-  /** Grava os apelidos da prévia num lote só (batchId nulo se não havia nada). */
-  standardizeApply(): Observable<{ count: number; batchId: number | null }> {
-    return this.http.post<{ count: number; batchId: number | null }>('/api/payees/standardize', {});
+  /** Grava os apelidos da prévia numa alteração só (changeSetId nulo se não havia nada). */
+  standardizeApply(): Observable<{ count: number; changeSetId: number | null }> {
+    return this.http.post<{ count: number; changeSetId: number | null }>('/api/payees/standardize', {});
   }
 
   /** Cadastra o favorecido de uma transação ou um nome (idempotente). */
@@ -110,8 +110,8 @@ export class ClassificationApi {
     return this.http.post<PayeeChange>(`/api/payees/${id}/separate`, identifier);
   }
 
-  payeeHistory(id: number): Observable<Batch[]> {
-    return this.http.get<Batch[]>(`/api/payees/${id}/history`);
+  payeeHistory(id: number): Observable<ChangeSet[]> {
+    return this.http.get<ChangeSet[]>(`/api/payees/${id}/history`);
   }
 
   rules(): Observable<RuleEntry[]> {
@@ -128,13 +128,13 @@ export class ClassificationApi {
     return this.http.put<RuleChange>(`/api/rules/${id}`, rule);
   }
 
-  deleteRule(id: number): Observable<{ batchId: number | null }> {
-    return this.http.delete<{ batchId: number | null }>(`/api/rules/${id}`);
+  deleteRule(id: number): Observable<{ changeSetId: number | null }> {
+    return this.http.delete<{ changeSetId: number | null }>(`/api/rules/${id}`);
   }
 
   /** A ordem nova (todas as regras, uma vez cada). */
-  orderRules(ids: number[]): Observable<{ batchId: number | null }> {
-    return this.http.put<{ batchId: number | null }>('/api/rules/order', { ids });
+  orderRules(ids: number[]): Observable<{ changeSetId: number | null }> {
+    return this.http.put<{ changeSetId: number | null }>('/api/rules/order', { ids });
   }
 
   /** A prévia de criar (sem id), editar (com id) ou apagar uma regra. */
@@ -142,8 +142,8 @@ export class ClassificationApi {
     return this.http.post<Preview>('/api/rules/preview', { rule, delete: remove });
   }
 
-  ruleHistory(id: number): Observable<Batch[]> {
-    return this.http.get<Batch[]>(`/api/rules/${id}/history`);
+  ruleHistory(id: number): Observable<ChangeSet[]> {
+    return this.http.get<ChangeSet[]>(`/api/rules/${id}/history`);
   }
 
   ruleSuggestions(transactionId: number): Observable<RuleSuggestion[]> {
@@ -177,5 +177,5 @@ export class ClassificationApi {
 
 export interface PayeeChange {
   payee: Payee;
-  batchId: number | null;
+  changeSetId: number | null;
 }

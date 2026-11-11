@@ -46,7 +46,7 @@ import dev.financas.classification.domain.payee.PayeeIdentifier;
 import dev.financas.classification.domain.payee.Payees;
 import dev.financas.classification.domain.rule.Rule;
 import dev.financas.history.application.ChangeHistory;
-import dev.financas.history.application.ChangeHistory.BatchSummary;
+import dev.financas.history.application.ChangeHistory.ChangeSetSummary;
 import dev.financas.history.application.ChangeRecorder;
 import dev.financas.history.application.Recorded;
 import dev.financas.history.domain.ChangeCause;
@@ -68,10 +68,10 @@ import dev.financas.ledger.domain.transaction.Transaction;
  * recorrentes ignorados. Nenhuma decisão das transações antigas migra; elas só servem para ensinar ao
  * favorecido migrado o nome que a fonte usa ({@link NameMatcher}).
  *
- * Tudo entra num lote só ({@link ChangeCause#MIGRATION}), pelos casos de uso de sempre: o histórico
- * guarda o antes e o depois, o fim do lote reclassifica as transações com o cadastro novo, e o lote
+ * Tudo entra numa alteração só ({@link ChangeCause#MIGRATION}), pelos casos de uso de sempre: o histórico
+ * guarda o antes e o depois, o fim da alteração reclassifica as transações com o cadastro novo, e a alteração
  * se desfaz inteiro. Qualquer recusa no meio desfaz tudo (nada é gravado). A migração roda uma vez:
- * com um lote de migração em vigor, recusa.
+ * com uma alteração de migração em vigor, recusa.
  */
 @Service
 public class MigrateFromV0UseCase {
@@ -118,8 +118,8 @@ public class MigrateFromV0UseCase {
 		this.reclassifier = reclassifier;
 	}
 
-	/** O lote gravado (para o "Desfazer") e o relatório. */
-	public record Result(Long batchId, MigrationReport report) {
+	/** A alteração gravada (para o "Desfazer") e o relatório. */
+	public record Result(Long changeSetId, MigrationReport report) {
 	}
 
 	@Transactional
@@ -140,26 +140,26 @@ public class MigrateFromV0UseCase {
 			recorder.describe(ChangeCause.MIGRATION.label());
 			return null;
 		});
-		return new Result(recorded.batchId(), report.build());
+		return new Result(recorded.changeSetId(), report.build());
 	}
 
-	/** Um lote de migração que não foi desfeito (ou foi refeito) quer dizer que ela já rodou. */
+	/** Uma alteração de migração que não foi desfeita (ou foi refeita) quer dizer que ela já rodou. */
 	private void requireNotMigrated() {
-		Map<Long, BatchSummary> batches = history.recent(Integer.MAX_VALUE)
+		Map<Long, ChangeSetSummary> changeSets = history.recent(Integer.MAX_VALUE)
 			.stream()
-			.collect(Collectors.toMap(BatchSummary::id, batch -> batch));
-		boolean migrated = batches.values()
+			.collect(Collectors.toMap(ChangeSetSummary::id, changeSet -> changeSet));
+		boolean migrated = changeSets.values()
 			.stream()
-			.anyMatch(batch -> batch.cause() == ChangeCause.MIGRATION && inEffect(batch, batches));
+			.anyMatch(changeSet -> changeSet.cause() == ChangeCause.MIGRATION && inEffect(changeSet, changeSets));
 		if (migrated) {
 			throw new IllegalStateException(
 					"O app antigo já foi migrado. Para migrar de novo, desfaça a migração na Atividade.");
 		}
 	}
 
-	private static boolean inEffect(BatchSummary batch, Map<Long, BatchSummary> batches) {
-		BatchSummary undo = batch.undoneBy() == null ? null : batches.get(batch.undoneBy());
-		return undo == null || !inEffect(undo, batches);
+	private static boolean inEffect(ChangeSetSummary changeSet, Map<Long, ChangeSetSummary> changeSets) {
+		ChangeSetSummary undo = changeSet.undoneBy() == null ? null : changeSets.get(changeSet.undoneBy());
+		return undo == null || !inEffect(undo, changeSets);
 	}
 
 	/** A conta acompanhada de cada conta antiga; recusa se alguma não tem par. */
@@ -425,7 +425,7 @@ public class MigrateFromV0UseCase {
 		}
 	}
 
-	/** "Não é recorrente": preferência da tela, fora do histórico (não se desfaz com o lote). */
+	/** "Não é recorrente": preferência da tela, fora do histórico (não se desfaz com a alteração). */
 	private void ignoredRecurring(List<String> keys, Map<Long, Long> payeeIds, Map<Long, Long> ruleIds,
 			MigrationReport.Builder report) {
 		int migrated = 0;

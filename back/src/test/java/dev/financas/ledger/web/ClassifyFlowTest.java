@@ -25,7 +25,7 @@ class ClassifyFlowTest extends LedgerFlowTest {
 		JsonNode pending = recorded.get("transaction");
 		long id = pending.get("id").asLong();
 
-		assertThat(recorded.get("batchId").isNumber()).isTrue();
+		assertThat(recorded.get("changeSetId").isNumber()).isTrue();
 		assertThat(pending.get("pending").asBoolean()).isTrue();
 		assertThat(pending.get("natures").get(0).get("nature").asString()).isEqualTo("PENDING");
 		assertThat(transactions("2026-08-01", "2026-08-31", santander)).extracting(tx -> tx.get("id").asLong())
@@ -65,9 +65,9 @@ class ClassifyFlowTest extends LedgerFlowTest {
 		long pharmacy = category("Farmácia");
 		JsonNode pending = record(itau, "-30.00", "2026-08-06").get("transaction");
 		long id = pending.get("id").asLong();
-		long batch = classify(id, pharmacy).ok().get("batchId").asLong();
+		long changeSet = classify(id, pharmacy).ok().get("changeSetId").asLong();
 
-		long undo = undo(batch).ok().get("batchId").asLong();
+		long undo = undo(changeSet).ok().get("changeSetId").asLong();
 
 		JsonNode back = transaction(id);
 		assertThat(back.get("pending").asBoolean()).isTrue();
@@ -75,10 +75,10 @@ class ClassifyFlowTest extends LedgerFlowTest {
 		assertThat(entryIds(back)).isEqualTo(entryIds(pending));
 		assertThat(balance(pharmacy, "2026-08-31", "POSTED")).isEqualByComparingTo("0");
 
-		Response again = undo(batch);
+		Response again = undo(changeSet);
 		assertThat(again.status()).isEqualTo(409);
 		assertThat(again.body().get("code").asString()).isEqualTo("CONFLICT");
-		assertThat(again.body().get("message").asString()).isEqualTo("Este lote já foi desfeito");
+		assertThat(again.body().get("message").asString()).isEqualTo("Esta alteração já foi desfeita");
 
 		undo(undo).ok();
 		assertThat(counterAccounts(transaction(id))).containsExactly(pharmacy);
@@ -89,13 +89,13 @@ class ClassifyFlowTest extends LedgerFlowTest {
 	}
 
 	@Test
-	void undoingABatchThatChangedLaterAnswers409WithTheLaterBatches() {
+	void undoingAChangeSetThatChangedLaterAnswers409WithTheLaterChangeSets() {
 		long inter = checking("Inter");
 		long gym = category("Academia");
 		long sport = category("Esporte");
 		long id = record(inter, "-99.90", "2026-08-07").get("transaction").get("id").asLong();
-		long first = classify(id, gym).ok().get("batchId").asLong();
-		long second = classify(id, sport).ok().get("batchId").asLong();
+		long first = classify(id, gym).ok().get("changeSetId").asLong();
+		long second = classify(id, sport).ok().get("changeSetId").asLong();
 
 		Response conflict = undo(first);
 
@@ -112,7 +112,7 @@ class ClassifyFlowTest extends LedgerFlowTest {
 	}
 
 	@Test
-	void theConflictListsOnlyTheLaterBatchesThatStillHaveEffect() {
+	void theConflictListsOnlyTheLaterChangeSetsThatStillHaveEffect() {
 		long sicredi = checking("Sicredi");
 		long id = record(sicredi, "-15.00", "2026-08-16").get("transaction").get("id").asLong();
 		long first = edit(id, "Primeiro");
@@ -125,7 +125,7 @@ class ClassifyFlowTest extends LedgerFlowTest {
 		assertThat(conflict.status()).isEqualTo(409);
 		assertThat(list(conflict.body().get("conflicts"))).extracting(b -> b.get("id").asLong())
 			.containsExactly(second);
-		assertThat(conflict.body().get("message").asString()).isEqualTo("Algo deste lote mudou depois. Desfaça antes: Editar: nome Segundo");
+		assertThat(conflict.body().get("message").asString()).isEqualTo("Algo desta alteração mudou depois. Desfaça antes: Editar: nome Segundo");
 	}
 
 	@Test
@@ -135,20 +135,20 @@ class ClassifyFlowTest extends LedgerFlowTest {
 				"/api/accounts").ok();
 		long category = created.get("account").get("id").asLong();
 		long id = record(banrisul, "-40.00", "2026-08-17").get("transaction").get("id").asLong();
-		long classified = classify(id, category).ok().get("batchId").asLong();
-		long unclassified = undo(classified).ok().get("batchId").asLong();
-		undo(created.get("batchId").asLong()).ok();
+		long classified = classify(id, category).ok().get("changeSetId").asLong();
+		long unclassified = undo(classified).ok().get("changeSetId").asLong();
+		undo(created.get("changeSetId").asLong()).ok();
 
 		Response redo = undo(unclassified);
 
 		assertThat(redo.status()).isEqualTo(409);
 		assertThat(redo.body().get("message").asString())
-			.isEqualTo("A conta " + category + " não existe mais: refaça antes o lote que a criou");
+			.isEqualTo("A conta " + category + " não existe mais: refaça antes a alteração que a criou");
 		assertThat(transaction(id).get("pending").asBoolean()).isTrue();
 	}
 
 	private long edit(long id, String title) {
-		return api().patch(Map.of("title", title), "/api/transactions/{id}", id).ok().get("batchId").asLong();
+		return api().patch(Map.of("title", title), "/api/transactions/{id}", id).ok().get("changeSetId").asLong();
 	}
 
 	@Test
@@ -169,7 +169,7 @@ class ClassifyFlowTest extends LedgerFlowTest {
 		assertThat(wrong.status()).isEqualTo(400);
 		assertThat(wrong.body().get("message").asString()).isEqualTo("A divisão soma 90.00 e deveria somar 100.00");
 
-		undo(split.get("batchId").asLong()).ok();
+		undo(split.get("changeSetId").asLong()).ok();
 		assertThat(transaction(id).get("pending").asBoolean()).isTrue();
 	}
 
@@ -187,17 +187,17 @@ class ClassifyFlowTest extends LedgerFlowTest {
 		assertThat(tx.get("title").asString()).isEqualTo("Bateria");
 		assertThat(tx.get("note").asString()).isEqualTo("parcela única");
 		assertThat(tx.get("extraordinary").asBoolean()).isTrue();
-		assertThat(api().get("/api/history?limit=1").ok().get("batches").get(0).get("summary").asString())
-			.as("o resumo do lote fala o vocabulário da tela (ADR-0027, item 5)")
+		assertThat(api().get("/api/history?limit=1").ok().get("changeSets").get(0).get("summary").asString())
+			.as("o resumo da alteração fala o vocabulário da tela (ADR-0027, item 5)")
 			.isEqualTo("Editar: nome Bateria, anotação, fora da rotina");
 
 		JsonNode cleared = api().patch(Map.of("note", ""), "/api/transactions/{id}", id).ok();
 		assertThat(cleared.get("transaction").get("note").isNull()).isTrue();
 		assertThat(cleared.get("transaction").get("title").asString()).isEqualTo("Bateria");
 
-		assertThat(undo(edited.get("batchId").asLong()).status()).isEqualTo(409);
-		undo(cleared.get("batchId").asLong()).ok();
-		undo(edited.get("batchId").asLong()).ok();
+		assertThat(undo(edited.get("changeSetId").asLong()).status()).isEqualTo(409);
+		undo(cleared.get("changeSetId").asLong()).ok();
+		undo(edited.get("changeSetId").asLong()).ok();
 
 		JsonNode back = transaction(id);
 		assertThat(back.get("title").isNull()).isTrue();
@@ -206,7 +206,7 @@ class ClassifyFlowTest extends LedgerFlowTest {
 	}
 
 	@Test
-	void recordingAlreadyClassifiedIsOneBatch() {
+	void recordingAlreadyClassifiedIsOneChangeSet() {
 		long c6 = checking("C6");
 		long bakery = category("Padaria");
 
@@ -216,12 +216,12 @@ class ClassifyFlowTest extends LedgerFlowTest {
 			.ok();
 
 		assertThat(counterAccounts(recorded.get("transaction"))).containsExactly(bakery);
-		JsonNode batch = api().get("/api/history?limit=1").ok().get("batches").get(0);
-		assertThat(batch.get("id").asLong()).isEqualTo(recorded.get("batchId").asLong());
-		assertThat(batch.get("summary").asString()).isEqualTo("Lançamento à mão em C6 → Padaria");
-		assertThat(batch.get("undoable").asBoolean()).isTrue();
+		JsonNode changeSet = api().get("/api/history?limit=1").ok().get("changeSets").get(0);
+		assertThat(changeSet.get("id").asLong()).isEqualTo(recorded.get("changeSetId").asLong());
+		assertThat(changeSet.get("summary").asString()).isEqualTo("Lançamento à mão em C6 → Padaria");
+		assertThat(changeSet.get("undoable").asBoolean()).isTrue();
 
-		undo(recorded.get("batchId").asLong()).ok();
+		undo(recorded.get("changeSetId").asLong()).ok();
 		assertThat(find(recorded.get("transaction").get("id").asLong()).status()).isEqualTo(404);
 		assertThat(balance(c6, "2026-08-31", "POSTED")).isEqualByComparingTo(BigDecimal.ZERO);
 	}

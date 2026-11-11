@@ -11,43 +11,43 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import dev.financas.history.application.GetHistoryUseCase;
-import dev.financas.history.application.UndoBatchUseCase;
+import dev.financas.history.application.UndoChangeSetUseCase;
 
-/** O histórico: os lotes, paginados (seção Histórico do Sistema) e desfazer um lote. */
+/** O histórico: as alterações, paginados (seção Histórico do Sistema) e desfazer uma alteração. */
 @RestController
 @RequestMapping("/api/history")
 class HistoryController {
 
 	private final GetHistoryUseCase getHistory;
 
-	private final UndoBatchUseCase undoBatch;
+	private final UndoChangeSetUseCase undoChangeSet;
 
-	HistoryController(GetHistoryUseCase getHistory, UndoBatchUseCase undoBatch) {
+	HistoryController(GetHistoryUseCase getHistory, UndoChangeSetUseCase undoChangeSet) {
 		this.getHistory = getHistory;
-		this.undoBatch = undoBatch;
+		this.undoChangeSet = undoChangeSet;
 	}
 
 	@GetMapping
 	HistoryResponse page(@RequestParam(defaultValue = "50") int limit, @RequestParam(defaultValue = "0") int offset,
 			@RequestParam(required = false) Long upTo) {
 		GetHistoryUseCase.HistoryPage page = getHistory.page(offset, limit, upTo);
-		return new HistoryResponse(page.total(), page.newest(), page.batches().stream().map(BatchView::of).toList());
+		return new HistoryResponse(page.total(), page.newest(), page.changeSets().stream().map(ChangeSetView::of).toList());
 	}
 
 	@PostMapping("/{id}/undo")
 	UndoResponse undo(@PathVariable long id) {
-		return new UndoResponse(undoBatch.execute(id));
+		return new UndoResponse(undoChangeSet.execute(id));
 	}
 
 	/**
-	 * @param total quantos lotes há (até {@code upTo}, se dado)
-	 * @param newest o lote mais novo considerado: passá-lo como {@code upTo} nas páginas seguintes fixa o conjunto
-	 * @param batches a página, do mais novo para o mais velho
+	 * @param total quantas alterações há (até {@code upTo}, se dado)
+	 * @param newest a alteração mais nova considerada: passá-la como {@code upTo} nas páginas seguintes fixa o conjunto
+	 * @param changeSets a página, do mais novo para o mais velho
 	 */
-	record HistoryResponse(int total, @Nullable Long newest, List<BatchView> batches) {
+	record HistoryResponse(int total, @Nullable Long newest, List<ChangeSetView> changeSets) {
 	}
 
-	/** @param batchId o lote do desfazer (desfazê-lo é refazer); nulo se nada mudou */
-	record UndoResponse(@Nullable Long batchId) {
+	/** @param changeSetId a alteração do desfazer (desfazê-la é refazer); nulo se nada mudou */
+	record UndoResponse(@Nullable Long changeSetId) {
 	}
 }

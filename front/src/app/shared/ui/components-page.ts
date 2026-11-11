@@ -52,7 +52,7 @@ class CatalogAccounts extends AccountStore {
       identification: null,
     };
     this.all.update((list) => [...list, created]);
-    return of({ account: created, batchId: null });
+    return of({ account: created, changeSetId: null });
   }
 }
 

@@ -22,9 +22,9 @@ import dev.financas.history.application.TrackedAggregate;
 import dev.financas.history.application.TrackedAggregates;
 import dev.financas.history.domain.AggregateChange;
 import dev.financas.history.domain.AggregateKey;
-import dev.financas.history.domain.ChangeBatch;
+import dev.financas.history.domain.ChangeSet;
 import dev.financas.history.domain.ChangeCause;
-import dev.financas.history.domain.OpenBatch;
+import dev.financas.history.domain.OpenChangeSet;
 
 /**
  * O histórico com {@link JdbcClient}. As tabelas são só de inclusão (o banco recusa
@@ -38,10 +38,10 @@ public class JdbcChangeHistory implements ChangeHistory {
 	private static final DateTimeFormatter INSTANT = new DateTimeFormatterBuilder().appendInstant(9).toFormatter();
 
 	private static final String SUMMARY = """
-			SELECT b.id, b.at, b.cause, b.summary, b.undoes_batch_id,
-			    (SELECT count(*) FROM aggregate_change c WHERE c.batch_id = b.id) AS change_count,
-			    (SELECT max(u.id) FROM change_batch u WHERE u.undoes_batch_id = b.id) AS undone_by
-			FROM change_batch b""";
+			SELECT b.id, b.at, b.cause, b.summary, b.undoes_change_set_id,
+			    (SELECT count(*) FROM aggregate_change c WHERE c.change_set_id = b.id) AS change_count,
+			    (SELECT max(u.id) FROM change_set u WHERE u.undoes_change_set_id = b.id) AS undone_by
+			FROM change_set b""";
 
 	private final JdbcClient jdbc;
 
@@ -53,34 +53,34 @@ public class JdbcChangeHistory implements ChangeHistory {
 	}
 
 	@Override
-	public long save(Instant at, OpenBatch batch) {
+	public long save(Instant at, OpenChangeSet changeSet) {
 		KeyHolder key = new GeneratedKeyHolder();
 		jdbc.sql("""
-				INSERT INTO change_batch (at, cause, summary, undoes_batch_id)
+				INSERT INTO change_set (at, cause, summary, undoes_change_set_id)
 				VALUES (:at, :cause, :summary, :undoes)""")
 			.param("at", INSTANT.format(at))
-			.param("cause", batch.cause().name())
-			.param("summary", batch.summary())
-			.param("undoes", batch.undoes())
+			.param("cause", changeSet.cause().name())
+			.param("summary", changeSet.summary())
+			.param("undoes", changeSet.undoes())
 			.update(key);
-		long batchId = key.getKey().longValue();
-		for (AggregateChange change : batch.changes()) {
+		long changeSetId = key.getKey().longValue();
+		for (AggregateChange change : changeSet.changes()) {
 			TrackedAggregate<Object> aggregate = tracked.get(change.key().type());
 			jdbc.sql("""
-					INSERT INTO aggregate_change (batch_id, aggregate_type, aggregate_id, before, after)
-					VALUES (:batch, :type, :id, :before, :after)""")
-				.param("batch", batchId)
+					INSERT INTO aggregate_change (change_set_id, aggregate_type, aggregate_id, before, after)
+					VALUES (:changeSet, :type, :id, :before, :after)""")
+				.param("changeSet", changeSetId)
 				.param("type", change.key().type())
 				.param("id", change.key().id())
 				.param("before", change.before() == null ? null : aggregate.toSnapshot(change.before()))
 				.param("after", change.after() == null ? null : aggregate.toSnapshot(change.after()))
 				.update();
 		}
-		return batchId;
+		return changeSetId;
 	}
 
 	@Override
-	public List<BatchSummary> recent(int limit) {
+	public List<ChangeSetSummary> recent(int limit) {
 		return jdbc.sql(SUMMARY + " ORDER BY b.id DESC LIMIT :limit")
 			.param("limit", limit)
 			.query((rs, i) -> summary(rs))
@@ -88,7 +88,7 @@ public class JdbcChangeHistory implements ChangeHistory {
 	}
 
 	@Override
-	public List<BatchSummary> page(int offset, int limit, Long upTo) {
+	public List<ChangeSetSummary> page(int offset, int limit, Long upTo) {
 		return jdbc.sql(SUMMARY + " WHERE (:upTo IS NULL OR b.id <= :upTo) ORDER BY b.id DESC LIMIT :limit OFFSET :offset")
 			.param("upTo", upTo)
 			.param("limit", limit)
@@ -99,17 +99,17 @@ public class JdbcChangeHistory implements ChangeHistory {
 
 	@Override
 	public int count(Long upTo) {
-		return jdbc.sql("SELECT COUNT(*) FROM change_batch WHERE (:upTo IS NULL OR id <= :upTo)")
+		return jdbc.sql("SELECT COUNT(*) FROM change_set WHERE (:upTo IS NULL OR id <= :upTo)")
 			.param("upTo", upTo)
 			.query(Integer.class)
 			.single();
 	}
 
 	@Override
-	public List<BatchSummary> touching(AggregateKey key) {
+	public List<ChangeSetSummary> touching(AggregateKey key) {
 		return jdbc.sql(SUMMARY + """
 				 WHERE EXISTS (SELECT 1 FROM aggregate_change c
-				    WHERE c.batch_id = b.id AND c.aggregate_type = :type AND c.aggregate_id = :id)
+				    WHERE c.change_set_id = b.id AND c.aggregate_type = :type AND c.aggregate_id = :id)
 				ORDER BY b.id DESC""")
 			.param("type", key.type())
 			.param("id", key.id())
@@ -118,7 +118,7 @@ public class JdbcChangeHistory implements ChangeHistory {
 	}
 
 	@Override
-	public List<ChangeBatch> since(Instant from, Set<ChangeCause> causes) {
+	public List<ChangeSet> since(Instant from, Set<ChangeCause> causes) {
 		if (causes.isEmpty()) {
 			return List.of();
 		}
@@ -128,23 +128,23 @@ public class JdbcChangeHistory implements ChangeHistory {
 			.query((rs, i) -> summary(rs))
 			.list()
 			.stream()
-			.map(s -> new ChangeBatch(s.id(), s.at(), s.cause(), s.summary(), s.undoes(), s.undoneBy(),
+			.map(s -> new ChangeSet(s.id(), s.at(), s.cause(), s.summary(), s.undoes(), s.undoneBy(),
 					changesOf(s.id())))
 			.toList();
 	}
 
 	@Override
-	public Optional<ChangeBatch> find(long batchId) {
+	public Optional<ChangeSet> find(long changeSetId) {
 		return jdbc.sql(SUMMARY + " WHERE b.id = :id")
-			.param("id", batchId)
+			.param("id", changeSetId)
 			.query((rs, i) -> summary(rs))
 			.optional()
-			.map(s -> new ChangeBatch(s.id(), s.at(), s.cause(), s.summary(), s.undoes(), s.undoneBy(),
-					changesOf(batchId)));
+			.map(s -> new ChangeSet(s.id(), s.at(), s.cause(), s.summary(), s.undoes(), s.undoneBy(),
+					changesOf(changeSetId)));
 	}
 
 	@Override
-	public List<BatchSummary> laterTouching(long batchId, Collection<AggregateKey> keys) {
+	public List<ChangeSetSummary> laterTouching(long changeSetId, Collection<AggregateKey> keys) {
 		if (keys.isEmpty()) {
 			return List.of();
 		}
@@ -152,9 +152,9 @@ public class JdbcChangeHistory implements ChangeHistory {
 		for (int i = 0; i < keys.size(); i++) {
 			conditions.add("(c.aggregate_type = :type" + i + " AND c.aggregate_id = :id" + i + ")");
 		}
-		StatementSpec spec = jdbc.sql(SUMMARY + " WHERE b.id > :batch AND EXISTS (SELECT 1 FROM aggregate_change c"
-				+ " WHERE c.batch_id = b.id AND (" + String.join(" OR ", conditions) + ")) ORDER BY b.id DESC")
-			.param("batch", batchId);
+		StatementSpec spec = jdbc.sql(SUMMARY + " WHERE b.id > :changeSet AND EXISTS (SELECT 1 FROM aggregate_change c"
+				+ " WHERE c.change_set_id = b.id AND (" + String.join(" OR ", conditions) + ")) ORDER BY b.id DESC")
+			.param("changeSet", changeSetId);
 		int i = 0;
 		for (AggregateKey key : keys) {
 			spec = spec.param("type" + i, key.type()).param("id" + i, key.id());
@@ -163,11 +163,11 @@ public class JdbcChangeHistory implements ChangeHistory {
 		return spec.query((rs, row) -> summary(rs)).list();
 	}
 
-	private List<AggregateChange> changesOf(long batchId) {
+	private List<AggregateChange> changesOf(long changeSetId) {
 		return jdbc.sql("""
 				SELECT aggregate_type, aggregate_id, before, after FROM aggregate_change
-				WHERE batch_id = :batch ORDER BY id""")
-			.param("batch", batchId)
+				WHERE change_set_id = :changeSet ORDER BY id""")
+			.param("changeSet", changeSetId)
 			.query((rs, i) -> {
 				String type = rs.getString("aggregate_type");
 				TrackedAggregate<Object> aggregate = tracked.get(type);
@@ -180,12 +180,12 @@ public class JdbcChangeHistory implements ChangeHistory {
 			.list();
 	}
 
-	private static BatchSummary summary(ResultSet rs) throws SQLException {
-		long undoes = rs.getLong("undoes_batch_id");
+	private static ChangeSetSummary summary(ResultSet rs) throws SQLException {
+		long undoes = rs.getLong("undoes_change_set_id");
 		Long undoesId = rs.wasNull() ? null : undoes;
 		long undoneBy = rs.getLong("undone_by");
 		Long undoneById = rs.wasNull() ? null : undoneBy;
-		return new BatchSummary(rs.getLong("id"), Instant.parse(rs.getString("at")),
+		return new ChangeSetSummary(rs.getLong("id"), Instant.parse(rs.getString("at")),
 				ChangeCause.valueOf(rs.getString("cause")), rs.getString("summary"), rs.getInt("change_count"),
 				undoesId, undoneById);
 	}

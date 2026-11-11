@@ -36,7 +36,7 @@ abstract class LedgerFlowTest extends FlowTest {
 			.asLong();
 	}
 
-	/** Lança à mão, pendente; devolve a resposta inteira (transação e lote). */
+	/** Lança à mão, pendente; devolve a resposta inteira (transação e alteração). */
 	protected JsonNode record(long accountId, String amount, String postedOn) {
 		return api().post(Map.of("accountId", accountId, "amount", amount, "postedOn", postedOn, "description", "PIX"),
 				"/api/transactions")
@@ -55,8 +55,8 @@ abstract class LedgerFlowTest extends FlowTest {
 		return api().post(null, "/api/transactions/{id}/separate", transactionId);
 	}
 
-	protected Response undo(long batchId) {
-		return api().post(null, "/api/history/{id}/undo", batchId);
+	protected Response undo(long changeSetId) {
+		return api().post(null, "/api/history/{id}/undo", changeSetId);
 	}
 
 	protected JsonNode transaction(long id) {

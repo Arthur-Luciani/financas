@@ -7,51 +7,51 @@ import java.util.Optional;
 import java.util.Set;
 
 import dev.financas.history.domain.AggregateKey;
-import dev.financas.history.domain.ChangeBatch;
+import dev.financas.history.domain.ChangeSet;
 import dev.financas.history.domain.ChangeCause;
-import dev.financas.history.domain.OpenBatch;
+import dev.financas.history.domain.OpenChangeSet;
 
 /** Port do histórico, só de inclusão (ADR-0010, ADR-0016). */
 public interface ChangeHistory {
 
-	/** Grava o lote e as mudanças dele; devolve o id do lote. */
-	long save(Instant at, OpenBatch batch);
+	/** Grava a alteração e as mudanças dela; devolve o id da alteração. */
+	long save(Instant at, OpenChangeSet changeSet);
 
-	/** Os lotes mais recentes, do mais novo para o mais velho. */
-	List<BatchSummary> recent(int limit);
+	/** As alterações mais recentes, do mais novo para o mais velho. */
+	List<ChangeSetSummary> recent(int limit);
 
 	/**
-	 * Uma página dos lotes, do mais novo para o mais velho, olhando só os lotes até {@code upTo} (inclusive; nulo =
-	 * todos): quem pagina fixa o {@code upTo} para os lotes novos não empurrarem as páginas.
+	 * Uma página das alterações, do mais novo para o mais velho, olhando só as alterações até {@code upTo} (inclusive; nulo =
+	 * todos): quem pagina fixa o {@code upTo} para as alterações novas não empurrarem as páginas.
 	 */
-	List<BatchSummary> page(int offset, int limit, Long upTo);
+	List<ChangeSetSummary> page(int offset, int limit, Long upTo);
 
-	/** Quantos lotes há até {@code upTo} (inclusive; nulo = todos). */
+	/** Quantas alterações há até {@code upTo} (inclusive; nulo = todos). */
 	int count(Long upTo);
 
-	/** Os lotes que mexeram no agregado, do mais novo para o mais velho (a linha do tempo). */
-	List<BatchSummary> touching(AggregateKey key);
+	/** As alterações que mexeram no agregado, do mais novo para o mais velho (a linha do tempo). */
+	List<ChangeSetSummary> touching(AggregateKey key);
 
-	/** Os lotes destas causas desde {@code from} (exclusive), com o antes e o depois, do mais velho para o mais novo. */
-	List<ChangeBatch> since(Instant from, Set<ChangeCause> causes);
+	/** As alterações destas causas desde {@code from} (exclusive), com o antes e o depois, do mais velho para o mais novo. */
+	List<ChangeSet> since(Instant from, Set<ChangeCause> causes);
 
-	/** Um lote com o antes e o depois de tudo o que ele mudou. */
-	Optional<ChangeBatch> find(long batchId);
+	/** Uma alteração com o antes e o depois de tudo o que ela mudou. */
+	Optional<ChangeSet> find(long changeSetId);
 
 	/**
-	 * Os lotes depois de {@code batchId} que mexeram nestes agregados, do mais novo para o mais
+	 * As alterações depois de {@code changeSetId} que mexeram nestes agregados, do mais novo para o mais
 	 * velho: o que precisa ser desfeito antes (conflito).
 	 */
-	List<BatchSummary> laterTouching(long batchId, Collection<AggregateKey> keys);
+	List<ChangeSetSummary> laterTouching(long changeSetId, Collection<AggregateKey> keys);
 
 	/**
-	 * Um lote na lista.
+	 * Uma alteração na lista.
 	 *
 	 * @param changeCount quantos agregados ele mudou
-	 * @param undoes      o lote que este desfaz; nulo se não é um desfazer
-	 * @param undoneBy    o lote que desfez este; nulo se não foi desfeito
+	 * @param undoes      a alteração que esta desfaz; nulo se não é um desfazer
+	 * @param undoneBy    a alteração que desfez esta; nulo se não foi desfeita
 	 */
-	record BatchSummary(long id, Instant at, ChangeCause cause, String summary, int changeCount, Long undoes,
+	record ChangeSetSummary(long id, Instant at, ChangeCause cause, String summary, int changeCount, Long undoes,
 			Long undoneBy) {
 
 		/** Ainda dá para desfazer (sem olhar conflito): não foi desfeito e a causa permite. */

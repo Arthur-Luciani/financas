@@ -354,13 +354,13 @@ export class RuleEditor {
     if (current) this.run(this.api.deleteRule(current.rule.id), () => ({ text: 'Regra excluída', detail: '' }));
   }
 
-  private run<R extends { batchId: number | null }>(action: Observable<R>, notice: (r: R) => Notice): void {
+  private run<R extends { changeSetId: number | null }>(action: Observable<R>, notice: (r: R) => Notice): void {
     this.busy.set(true);
     this.error.set(null);
     action.subscribe({
       next: (r) => {
         this.busy.set(false);
-        this.saved.emit({ ...notice(r), batchId: r.batchId });
+        this.saved.emit({ ...notice(r), changeSetId: r.changeSetId });
       },
       error: (err) => {
         this.busy.set(false);

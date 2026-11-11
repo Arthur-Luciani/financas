@@ -161,16 +161,16 @@ describe('app-rule-editor', () => {
     http.expectNone('/api/rules');
   });
 
-  it('no modo autônomo grava pelo /api/rules e emite saved com o lote', () => {
+  it('no modo autônomo grava pelo /api/rules e emite saved com a alteração', () => {
     const el = create(form());
     const saved: unknown[] = [];
     fixture.componentInstance.saved.subscribe((s) => saved.push(s));
     buttonWith(el, 'Criar regra').click();
     const req = http.expectOne('/api/rules');
     expect(req.request.method).toBe('POST');
-    req.flush({ batchId: 5, outcome: outcome({ kind: 'RULE', title: 'Aurora', along: 3 }) });
+    req.flush({ changeSetId: 5, outcome: outcome({ kind: 'RULE', title: 'Aurora', along: 3 }) });
     // o aviso diz o que a regra ensinou, como o do diálogo da transação (#476)
-    expect(saved).toEqual([{ text: 'Aprendi: as próximas se chamam Aurora.', detail: 'Mudei também 3 transações junto.', batchId: 5 }]);
+    expect(saved).toEqual([{ text: 'Aprendi: as próximas se chamam Aurora.', detail: 'Mudei também 3 transações junto.', changeSetId: 5 }]);
   });
 
   it('no modo embutido não tem Salvar nem Excluir e devolve o rascunho válido, ou null', () => {
@@ -239,7 +239,7 @@ describe('app-rule-editor', () => {
     el.querySelector('.editor')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     expect(cancels).toBe(1);
     el.querySelector('.editor')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }));
-    http.expectOne('/api/rules').flush({ batchId: 1, outcome: outcome({ kind: 'RULE' }) });
+    http.expectOne('/api/rules').flush({ changeSetId: 1, outcome: outcome({ kind: 'RULE' }) });
 
     const embedded = create(form(), { mode: 'embedded' });
     let submits = 0;

@@ -119,7 +119,7 @@ export function correctionOf(change: Pick<RuleDraftChange, 'rule' | 'payeeOfTran
 /**
  * O diálogo de regra (ADR-0038): o card de regra no modo embutido, por cima da tela, para a regra que
  * parte de uma transação. Mostra a transação de origem e o que veio do banco, a prévia é a da correção
- * dela, e Salvar grava uma correção só, com escopo de regra (um lote, que o aviso desfaz). Modal: Tab
+ * dela, e Salvar grava uma correção só, com escopo de regra (uma alteração, que o aviso desfaz). Modal: Tab
  * fica nele, Esc fecha e devolve o foco, Ctrl+Enter salva; no celular ocupa a tela, com Salvar e Cancelar
  * fixos embaixo. Montado uma vez na casca do app.
  */
@@ -264,13 +264,13 @@ export class RuleDialog {
   protected savedStandalone(saved: RuleSaved): void {
     const reload = this.store.request()?.reload ?? null;
     // sem transação: `store.saved` (que a revisão e a gaveta da transação ouvem) não se mexe
-    this.undoService.offer(saved.text, saved.detail, saved.batchId, () => reload?.());
+    this.undoService.offer(saved.text, saved.detail, saved.changeSetId, () => reload?.());
     this.store.close();
     this.overview.refresh();
     reload?.();
   }
 
-  /** Grava a correção de regra da transação de origem: um lote, com o aviso que o desfaz. */
+  /** Grava a correção de regra da transação de origem: uma alteração, com o aviso que o desfaz. */
   protected save(): void {
     const o = this.origin();
     const change = this.draft();
@@ -288,10 +288,10 @@ export class RuleDialog {
         : this.classification.correct(id, correction);
     saving.subscribe({
       next: (r) => {
-        // o aviso diz o que o back gravou (#476): a regra, o que ela dá às próximas e quantas o lote mudou junto
+        // o aviso diz o que o back gravou (#476): a regra, o que ela dá às próximas e quantas a alteração mudou junto
         const notice = outcomeNotice(r.outcome, r.resolution.name, (account) => this.accounts.label(account));
-        this.undoService.offer(notice.text, notice.detail, r.batchId);
-        this.store.lastSaved = { transactionId: id, batchId: r.batchId };
+        this.undoService.offer(notice.text, notice.detail, r.changeSetId);
+        this.store.lastSaved = { transactionId: id, changeSetId: r.changeSetId };
         this.store.saved.update((n) => n + 1);
         this.saving.set(false);
         this.store.close();

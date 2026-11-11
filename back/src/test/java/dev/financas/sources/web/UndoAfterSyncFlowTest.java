@@ -33,7 +33,7 @@ class UndoAfterSyncFlowTest extends SourcesFlowTest {
 
 		assertThat(conflict.status()).isEqualTo(409);
 		assertThat(conflict.body().get("message").asString())
-			.isEqualTo("Algo deste lote mudou depois. Desfaça antes: Classificar: Padaria");
+			.isEqualTo("Algo desta alteração mudou depois. Desfaça antes: Classificar: Padaria");
 		assertThat(list(conflict.body().get("conflicts"))).extracting(b -> b.get("id").asLong())
 			.containsExactly(second);
 
@@ -56,11 +56,11 @@ class UndoAfterSyncFlowTest extends SourcesFlowTest {
 	private long classify(long transactionId, long accountId) {
 		return api().post(Map.of("accountId", accountId), "/api/transactions/{id}/classify", transactionId)
 			.ok()
-			.get("batchId")
+			.get("changeSetId")
 			.asLong();
 	}
 
-	private Response undo(long batchId) {
-		return api().post(null, "/api/history/{id}/undo", batchId);
+	private Response undo(long changeSetId) {
+		return api().post(null, "/api/history/{id}/undo", changeSetId);
 	}
 }

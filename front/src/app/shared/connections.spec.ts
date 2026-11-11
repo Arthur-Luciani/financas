@@ -10,7 +10,7 @@ function result(over: Partial<SyncResult> = {}): SyncResult {
     removed: 0,
     anchors: [],
     removedFromJoined: [],
-    batchId: null,
+    changeSetId: null,
     ...over,
   };
 }

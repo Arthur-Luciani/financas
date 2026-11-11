@@ -36,7 +36,7 @@ export class OverviewStore {
   readonly allClear = computed(() => this.loaded() && this.todo().length === 0);
 
   constructor() {
-    // desfazer muda o que a visão geral mostra: recarrega a cada lote desfeito ou refeito
+    // desfazer muda o que a visão geral mostra: recarrega a cada alteração desfeita ou refeita
     const undo = inject(UndoService);
     let seen = untracked(undo.undone);
     effect(() => {

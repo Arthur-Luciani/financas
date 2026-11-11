@@ -86,7 +86,7 @@ describe('CategoriesPage: nova categoria', () => {
     dialog(el)!.querySelector('form')!.dispatchEvent(new Event('submit'));
     const req = http.expectOne((r) => r.method === 'POST' && r.url === '/api/accounts');
     expect(req.request.body).toEqual({ name: 'Pets', type: 'CATEGORY', klass: 'EXPENSE' });
-    req.flush({ account: account({ id: 50, name: 'Pets' }), batchId: 1 });
+    req.flush({ account: account({ id: 50, name: 'Pets' }), changeSetId: 1 });
     await settle();
     expect(el.querySelector('app-dialog')).toBeNull();
   });

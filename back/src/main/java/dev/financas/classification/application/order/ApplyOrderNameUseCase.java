@@ -17,7 +17,7 @@ import dev.financas.ledger.application.transaction.TransactionRepository;
 import dev.financas.ledger.domain.transaction.Transaction;
 
 /**
- * Dá à transação o nome do pedido achado no email (ADR-0042, item 5 e ADR-0045): o que foi comprado, num lote
+ * Dá à transação o nome do pedido achado no email (ADR-0042, item 5 e ADR-0045): o que foi comprado, numa alteração
  * ({@link ChangeCause#ORDERS}), que se desfaz pelo Histórico. O nome dado pela pessoa nunca é trocado (o {@code title}
  * da transação só é gravado por ela; o nome que uma regra ou o CNPJ dá é derivado na leitura), e o do pedido vale
  * sobre o da regra. Cada resultado é aplicado uma vez: depois de desfeito, o nome não volta. A categoria e a anotação

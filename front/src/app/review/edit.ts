@@ -15,7 +15,7 @@ export interface EffectLine {
 
 /** A prévia do back, com as datas (`yyyy-MM-dd`) e as categorias já em texto. */
 export interface EditPreviewText {
-  /** as do mesmo lote de revisão que ficam onde estão */
+  /** as da mesma alteração de revisão que ficam onde estão */
   staying: string[];
   ruleBefore: string | null;
 }

@@ -61,7 +61,7 @@ class ConnectionController {
 		SyncResult result = sync.sync(id, true);
 		return new SyncView(ConnectionView.of(result.connection(), true, connections.credentialsLocation(), clock.instant()),
 				result.read(), result.created(), result.revised(), result.removed(),
-				result.anchors().stream().map(AnchorView::of).toList(), result.removedFromJoined(), result.batchId());
+				result.anchors().stream().map(AnchorView::of).toList(), result.removedFromJoined(), result.changeSetId());
 	}
 
 	record NewConnection(@Nullable String itemId) {
@@ -75,7 +75,7 @@ class ConnectionController {
 	 *                          "some" entre as contas
 	 */
 	record SyncView(ConnectionView connection, boolean read, int created, int revised, int removed,
-			List<AnchorView> anchors, List<Long> removedFromJoined, @Nullable Long batchId) {
+			List<AnchorView> anchors, List<Long> removedFromJoined, @Nullable Long changeSetId) {
 	}
 
 	/** A âncora gravada, conferida; valores no sinal do livro. */

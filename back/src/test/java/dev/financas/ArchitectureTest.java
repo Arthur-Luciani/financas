@@ -163,7 +163,7 @@ class ArchitectureTest {
 		.dependOnClassesThat()
 		.haveFullyQualifiedName("org.springframework.jdbc.core.JdbcTemplate")
 		.allowEmptyShould(true)
-		.because("a demonstração passa pelos casos de uso de sempre (lotes, soma zero, histórico), nunca por SQL");
+		.because("a demonstração passa pelos casos de uso de sempre (alterações, soma zero, histórico), nunca por SQL");
 
 	// ---- Eventos de domínio (ADR-0045). Cada regra tem um caso que a viola em archfixtures.eventos (ArchitectureEventsRulesTest).
 

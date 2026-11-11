@@ -11,17 +11,17 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import tools.jackson.databind.JsonNode;
 
 /**
- * O lote de antes do ADR-0036, que guardou a categoria padrão e o "sou eu" no favorecido, ainda se desfaz: o
+ * A alteração de antes do ADR-0036, que guardou a categoria padrão e o "sou eu" no favorecido, ainda se desfaz: o
  * favorecido volta (apelido e identificadores) e a classificação não muda por ele, porque o desfazer só
  * restaura fotografias.
  */
-class OldPayeeBatchUndoFlowTest extends ClassificationFlowTest {
+class OldPayeeChangeSetUndoFlowTest extends ClassificationFlowTest {
 
 	@Autowired
 	private JdbcClient jdbc;
 
 	@Test
-	void undoingABatchFromBeforeTheRulesRestoresThePayeeAndLeavesTheClassificationAlone() {
+	void undoingAChangeSetFromBeforeTheRulesRestoresThePayeeAndLeavesTheClassificationAlone() {
 		long checking = checking("Banco Antigo");
 		long market = category("Mercado Antigo");
 		JsonNode tx = pix(checking, "-20.00", "2026-08-03", "Casa Antiga");
@@ -39,17 +39,17 @@ class OldPayeeBatchUndoFlowTest extends ClassificationFlowTest {
 			.query(String.class)
 			.single();
 		String after = "{\"defaultAccountId\":null,\"self\":false," + current.substring(1);
-		long batch = jdbc.sql("INSERT INTO change_batch (at, cause, summary) VALUES ('2026-08-04T10:00:00Z', 'PAYEES', 'Favorecido: antigo')")
+		long changeSet = jdbc.sql("INSERT INTO change_set (at, cause, summary) VALUES ('2026-08-04T10:00:00Z', 'PAYEES', 'Favorecido: antigo')")
 			.update() >= 0
-					? jdbc.sql("SELECT max(id) FROM change_batch").query(Long.class).single() : 0;
-		jdbc.sql("INSERT INTO aggregate_change (batch_id, aggregate_type, aggregate_id, before, after) VALUES (:b, 'payee', :p, :before, :after)")
-			.param("b", batch)
+					? jdbc.sql("SELECT max(id) FROM change_set").query(Long.class).single() : 0;
+		jdbc.sql("INSERT INTO aggregate_change (change_set_id, aggregate_type, aggregate_id, before, after) VALUES (:b, 'payee', :p, :before, :after)")
+			.param("b", changeSet)
 			.param("p", payee)
 			.param("before", before)
 			.param("after", after)
 			.update();
 
-		undo(batch).ok();
+		undo(changeSet).ok();
 
 		JsonNode restored = payees().stream().filter(p -> p.get("id").asLong() == payee).findFirst().orElseThrow();
 		assertThat(restored.get("nickname").asString()).isEqualTo("Casa Antiga");

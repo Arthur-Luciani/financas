@@ -83,7 +83,7 @@ public class JdbcPayeeRepository implements PayeeRepository {
 	/**
 	 * Tira de outros favorecidos os identificadores de {@code payee}. Só o desfazer usa: ao recriar o
 	 * favorecido absorvido numa junção, os identificadores dele ainda estão no que ficou, que volta
-	 * logo depois no mesmo desfazer (o conflito pelo estado já garantiu que o lote inteiro volta).
+	 * logo depois no mesmo desfazer (o conflito pelo estado já garantiu que a alteração inteira volta).
 	 */
 	void releaseIdentifiersFor(Payee payee) {
 		for (PayeeIdentifier identifier : payee.identifiers()) {

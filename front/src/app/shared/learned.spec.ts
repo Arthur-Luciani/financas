@@ -89,7 +89,7 @@ describe('o que o Cofre aprendeu, em frases', () => {
     );
   });
 
-  it('o que mudou além desta: tudo o que o lote mudou', () => {
+  it('o que mudou além desta: tudo o que a alteração mudou', () => {
     expect(alsoChanged(0)).toBe('');
     expect(alsoChanged(1)).toBe('Mudei também 1 transação junto.');
     expect(alsoChanged(3)).toBe('Mudei também 3 transações junto.');
@@ -128,7 +128,7 @@ describe('o que o Cofre aprendeu, em frases', () => {
       expect(outcomeNotice(base, 'Compra', label)).toEqual({ text: 'Salvo.', detail: ONLY_THIS });
     });
 
-    it('regra do favorecido: o que aprendi e quantas o lote mudou junto', () => {
+    it('regra do favorecido: o que aprendi e quantas a alteração mudou junto', () => {
       const r = rule({ amountMin: 55, amountMax: 55, counterAccountId: 6 });
       expect(outcomeNotice({ ...base, kind: 'RULE', accountId: 6, payeeName: 'Pessoa A', rule: r, along: 3 }, 'Pessoa A', label)).toEqual({
         text: 'Aprendi: as próximas de Pessoa A de R$ 55,00 são Hobbies › Futebol.',

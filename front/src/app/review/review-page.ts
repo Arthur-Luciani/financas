@@ -33,7 +33,7 @@ interface Feedback {
 
 /** Uma decisão feita nesta revisão, para o "Desfazer" (Z). */
 interface Done {
-  batchId: number | null;
+  changeSetId: number | null;
   /** a escolhida, que volta a ser a da vez ao desfazer; `null` numa junção */
   transactionId: number | null;
 }
@@ -51,7 +51,7 @@ interface Done {
  *
  * Clicar numa revisada abre o mesmo cartão para mudar a decisão (ADR-0033, item 5): a categoria atual e a
  * busca, sem Lembrar (muda só ela); "Ao salvar" diz o que muda (a prévia do back) e "Salvar alteração" (↵)
- * grava num lote novo.
+ * grava numa alteração nova.
  *
  * Escolher a categoria grava só esta (ADR-0033, item 2, mudado pela #376); a regra nasce no diálogo de regra
  * (ADR-0038), onde a pessoa confere a prévia e confirma: o cartão de sugestão (uma por vez) e, sem sugestão, o
@@ -208,7 +208,7 @@ export class ReviewPage {
 
   protected readonly total = computed(() => this.reviewedCount() + this.queue().length);
   protected readonly progress = computed(() => (this.total() === 0 ? 100 : Math.round((this.reviewedCount() / this.total()) * 100)));
-  protected readonly canUndo = computed(() => this.history().some((d) => d.batchId !== null));
+  protected readonly canUndo = computed(() => this.history().some((d) => d.changeSetId !== null));
 
   protected readonly maxTitle = MAX_TITLE_LENGTH;
   protected readonly howText = howText;
@@ -233,10 +233,10 @@ export class ReviewPage {
     const savedAtStart = this.ruleDialog.saved();
     effect(() => {
       if (this.ruleDialog.saved() > savedAtStart) {
-        // o Z desfaz o lote do diálogo, como o de qualquer decisão da fila
+        // o Z desfaz a alteração do diálogo, como o de qualquer decisão da fila
         const last = untracked(() => this.ruleDialog.lastSaved);
-        if (last?.batchId != null) {
-          untracked(() => this.history.update((h) => [...h, { batchId: last.batchId, transactionId: last.transactionId }]));
+        if (last?.changeSetId != null) {
+          untracked(() => this.history.update((h) => [...h, { changeSetId: last.changeSetId, transactionId: last.transactionId }]));
         }
         const month = untracked(() => this.month());
         if (month) {
@@ -322,7 +322,7 @@ export class ReviewPage {
     this.busy.set(true);
     this.ledger.join(s.first.id, s.second.id).subscribe({
       next: (r) => {
-        this.history.update((h) => [...h, { batchId: r.batchId, transactionId: null }]);
+        this.history.update((h) => [...h, { changeSetId: r.changeSetId, transactionId: null }]);
         this.feedback.set({ title: 'Juntadas', detail: 'Ficam fora do gasto. Para separar, abra a transação.' });
         this.overview.refresh();
         this.load(month, false);
@@ -408,7 +408,7 @@ export class ReviewPage {
       next: (result) => {
         // a lista e o progresso esperam a fila voltar do back (senão o progresso recuaria até lá)
         const done = new Set([item.transaction.id, ...result.leftTheQueue]);
-        this.history.update((h) => [...h, { batchId: result.batchId, transactionId: item.transaction.id }]);
+        this.history.update((h) => [...h, { changeSetId: result.changeSetId, transactionId: item.transaction.id }]);
         this.feedback.set(this.describe(outcomeNotice(result.outcome, result.resolution.name, (id) => this.accounts.label(id))));
         this.resetOptions();
         this.selectedId.set(
@@ -433,7 +433,7 @@ export class ReviewPage {
   }
 
   /**
-   * Salvar alteração (↵): muda a revisada aberta num lote novo (ADR-0033, item 5) e segue para a próxima
+   * Salvar alteração (↵): muda a revisada aberta numa alteração nova (ADR-0033, item 5) e segue para a próxima
    * pendente; o Z desfaz.
    */
   protected saveEdit(): void {
@@ -445,7 +445,7 @@ export class ReviewPage {
     this.busy.set(true);
     this.api.editReview(rv.transaction.id, { accountId }).subscribe({
       next: (result) => {
-        this.history.update((h) => [...h, { batchId: result.batchId, transactionId: rv.transaction.id }]);
+        this.history.update((h) => [...h, { changeSetId: result.changeSetId, transactionId: rv.transaction.id }]);
         this.feedback.set(this.describe(outcomeNotice(result.outcome, result.resolution.name, (id) => this.accounts.label(id))));
         this.resetOptions();
         this.selectedId.set(nextPending(this.queue(), rv.transaction) ?? rv.transaction.id);
@@ -468,11 +468,11 @@ export class ReviewPage {
   protected undo(): void {
     const last = this.history().at(-1);
     const month = this.month();
-    if (!last || !month || this.busy() || last.batchId === null) {
+    if (!last || !month || this.busy() || last.changeSetId === null) {
       return;
     }
     this.busy.set(true);
-    this.historyApi.undo(last.batchId).subscribe({
+    this.historyApi.undo(last.changeSetId).subscribe({
       next: () => {
         this.history.update((h) => h.slice(0, -1));
         this.feedback.set(null);

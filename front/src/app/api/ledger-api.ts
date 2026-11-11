@@ -46,12 +46,12 @@ export class LedgerApi {
   }
 
   /** Separa uma transação juntada (a primeira mantém o id). */
-  separate(id: number): Observable<{ transactions: Transaction[]; batchId: number | null }> {
-    return this.http.post<{ transactions: Transaction[]; batchId: number | null }>(`/api/transactions/${id}/separate`, {});
+  separate(id: number): Observable<{ transactions: Transaction[]; changeSetId: number | null }> {
+    return this.http.post<{ transactions: Transaction[]; changeSetId: number | null }>(`/api/transactions/${id}/separate`, {});
   }
 }
 
 export interface AccountChange {
   account: Account;
-  batchId: number | null;
+  changeSetId: number | null;
 }

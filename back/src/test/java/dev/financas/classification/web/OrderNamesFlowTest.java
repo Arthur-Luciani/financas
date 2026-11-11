@@ -22,7 +22,7 @@ import dev.financas.classification.application.order.SearchOrderUseCase;
 import dev.financas.classification.infra.order.FakeMailbox;
 import dev.financas.classification.infra.order.FakeOllama;
 
-/** O nome que o pedido do email dá à transação (ADR-0042, etapa 2): num lote que se desfaz, sem trocar o nome da pessoa. */
+/** O nome que o pedido do email dá à transação (ADR-0042, etapa 2): numa alteração que se desfaz, sem trocar o nome da pessoa. */
 @Import(OrderNamesFlowTest.FakeConfig.class)
 class OrderNamesFlowTest extends ClassificationFlowTest {
 
@@ -75,12 +75,12 @@ class OrderNamesFlowTest extends ClassificationFlowTest {
 		return resolution(id).get("name").asString();
 	}
 
-	private JsonNode lastBatch() {
-		return api().get("/api/history?limit=1").ok().get("batches").get(0);
+	private JsonNode lastChangeSet() {
+		return api().get("/api/history?limit=1").ok().get("changeSets").get(0);
 	}
 
 	@Test
-	void theOrderGivesTheNameInOneBatchThatUndoesAndIsNotAppliedAgain() {
+	void theOrderGivesTheNameInOneChangeSetThatUndoesAndIsNotAppliedAgain() {
 		long checking = checking("Conta Nomes 1");
 		long shopping = category("Compras Nomes 1");
 		long id = expense(checking, shopping, "-42.90", "2026-09-30", "Mercadolivre Loja");
@@ -95,12 +95,12 @@ class OrderNamesFlowTest extends ClassificationFlowTest {
 		assertThat(name(id)).isEqualTo("Fone de ouvido com fio");
 		assertThat(counterAccount(transaction(id))).isEqualTo(category);
 		assertThat(transaction(id).path("note").isNull()).isTrue();
-		JsonNode batch = lastBatch();
-		assertThat(batch.get("cause").asString()).isEqualTo("ORDERS");
+		JsonNode changeSet = lastChangeSet();
+		assertThat(changeSet.get("cause").asString()).isEqualTo("ORDERS");
 
 		assertThat(names.execute(id)).isFalse();
 
-		api().post(Map.of(), "/api/history/{id}/undo", batch.get("id").asLong()).ok();
+		api().post(Map.of(), "/api/history/{id}/undo", changeSet.get("id").asLong()).ok();
 		assertThat(name(id)).isEqualTo(before);
 		assertThat(names.execute(id)).isFalse();
 		assertThat(name(id)).isEqualTo(before);
@@ -111,7 +111,7 @@ class OrderNamesFlowTest extends ClassificationFlowTest {
 		long checking = checking("Conta Nomes Pendente");
 		long id = pix(checking, "-58.20", "2026-09-21", "Sympla Evento").get("id").asLong();
 		order("2026-09-21", "<n2@loja.example>", "Ingressos: Festival Exemplo 2026\nTotal R$ 58,20",
-				"Festival Exemplo 2026", "Inteira - Lote 2");
+				"Festival Exemplo 2026", "Inteira - Alteração 2");
 		assertThat(pending(transaction(id))).isTrue();
 
 		search.execute(id, false);

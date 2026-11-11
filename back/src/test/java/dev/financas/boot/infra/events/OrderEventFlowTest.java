@@ -195,7 +195,7 @@ class OrderEventFlowTest extends FlowTest {
 	}
 
 	@Test
-	void anExpenseIsSearchedAndNamedAfterTheCommitInABatchThatUndoes() throws InterruptedException {
+	void anExpenseIsSearchedAndNamedAfterTheCommitInAChangeSetThatUndoes() throws InterruptedException {
 		order("2026-09-30", "<ev1@loja.example>", "Você comprou: Fone de ouvido com fio\nTotal R$ 42,90",
 				"Fone de ouvido com fio");
 
@@ -204,11 +204,11 @@ class OrderEventFlowTest extends FlowTest {
 		await(() -> "Fone de ouvido com fio".equals(name(id)));
 		assertThat(events("ExpenseRecorded", id)).isEqualTo(1);
 		assertThat(events("OrderFound", id)).isEqualTo(1);
-		JsonNode batch = api().get("/api/history?limit=1").ok().get("batches").get(0);
-		assertThat(batch.get("cause").asString()).isEqualTo("ORDERS");
+		JsonNode changeSet = api().get("/api/history?limit=1").ok().get("changeSets").get(0);
+		assertThat(changeSet.get("cause").asString()).isEqualTo("ORDERS");
 
 		String before = "Loja Evento Um";
-		api().post(Map.of(), "/api/history/{id}/undo", batch.get("id").asLong()).ok();
+		api().post(Map.of(), "/api/history/{id}/undo", changeSet.get("id").asLong()).ok();
 		Thread.sleep(300);
 		assertThat(name(id)).isNotEqualTo("Fone de ouvido com fio").isEqualTo(before);
 	}
@@ -220,7 +220,7 @@ class OrderEventFlowTest extends FlowTest {
 		long first = expense("-11.11", "2026-09-01", "Loja Tres A");
 		long second = expense("-22.22", "2026-09-01", "Loja Tres B");
 		long third = expense("-33.33", "2026-09-01", "Loja Tres C");
-		// o lote que grava o gasto pode ler tudo (a classificação); a busca, que vem depois do commit, não
+		// a alteração que grava o gasto pode ler tudo (a classificação); a busca, que vem depois do commit, não
 		clearInvocations(ledger);
 
 		await(() -> searched(first) && searched(second) && searched(third));

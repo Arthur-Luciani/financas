@@ -111,16 +111,16 @@ class DemoFlowTest extends DemoFlowBase {
 	@Test
 	@Order(6)
 	void theActivityTellsWhatHappened() {
-		List<String> causes = list(get("/api/history").get("batches")).stream().map(batch -> batch.get("cause").asString()).toList();
+		List<String> causes = list(get("/api/history").get("changeSets")).stream().map(changeSet -> changeSet.get("cause").asString()).toList();
 		assertThat(causes).contains("SYNC", "DEMO", "TRANSACTION");
-		assertThat(batchOf("DEMO").get("summary").asString()).isEqualTo("Dados da demonstração");
+		assertThat(changeSetOf("DEMO").get("summary").asString()).isEqualTo("Dados da demonstração");
 		assertThat(get("/api/rules")).hasSizeGreaterThanOrEqualTo(5);
 		assertThat(get("/api/payees")).hasSizeGreaterThan(20);
 	}
 
 	@Test
 	@Order(6)
-	void theOrdersOfTheFictionalMailboxNameTwoExpensesInOneBatchThatCanBeUndone() throws InterruptedException {
+	void theOrdersOfTheFictionalMailboxNameTwoExpensesInOneChangeSetThatCanBeUndone() throws InterruptedException {
 		long deadline = System.nanoTime() + java.time.Duration.ofSeconds(20).toNanos();
 		List<String> names = List.of();
 		while (System.nanoTime() < deadline) {
@@ -135,7 +135,7 @@ class DemoFlowTest extends DemoFlowBase {
 		}
 		assertThat(names).anyMatch(tx -> tx.contains("Kit de taças de cristal e mais 1"));
 		assertThat(names).anyMatch(tx -> tx.contains("Passagem São Paulo – Salvador (ida e volta)"));
-		assertThat(batchOf("ORDERS").get("summary").asString()).startsWith("Pedidos do email");
+		assertThat(changeSetOf("ORDERS").get("summary").asString()).startsWith("Pedidos do email");
 	}
 
 	@Test
@@ -206,27 +206,27 @@ class DemoFlowTest extends DemoFlowBase {
 	@Order(8)
 	void syncingAgainChangesNothing() {
 		JsonNode month = get("/api/month/{period}", "2026-10");
-		int batches = get("/api/history").get("total").asInt();
+		int changeSets = get("/api/history").get("total").asInt();
 
 		post("/api/connections/{id}/sync", get("/api/connections").get(0).get("id").asLong());
 
 		assertThat(get("/api/month/{period}", "2026-10")).isEqualTo(month);
-		assertThat(get("/api/history").get("total").asInt()).as("sem novidade, nenhum lote novo").isEqualTo(batches);
+		assertThat(get("/api/history").get("total").asInt()).as("sem novidade, nenhuma alteração nova").isEqualTo(changeSets);
 	}
 
 	@Test
 	@Order(9)
-	void theHistoryIsPagedAndOldBatchesStayReachable() {
+	void theHistoryIsPagedAndOldChangeSetsStayReachable() {
 		JsonNode first = get("/api/history?limit=2");
 		int total = first.get("total").asInt();
 		assertThat(total).isGreaterThan(2);
-		assertThat(first.get("batches")).hasSize(2);
-		long newest = first.get("batches").get(0).get("id").asLong();
+		assertThat(first.get("changeSets")).hasSize(2);
+		long newest = first.get("changeSets").get(0).get("id").asLong();
 
 		JsonNode last = get("/api/history?limit=2&offset={offset}&upTo={upTo}", total - 1, newest);
 		assertThat(last.get("total").asInt()).isEqualTo(total);
-		assertThat(last.get("batches")).hasSize(1);
-		assertThat(last.get("batches").get(0).get("id").asLong()).isLessThan(newest);
+		assertThat(last.get("changeSets")).hasSize(1);
+		assertThat(last.get("changeSets").get(0).get("id").asLong()).isLessThan(newest);
 	}
 
 	@Test

@@ -43,12 +43,12 @@ class ReviewFlowTest extends ClassificationFlowTest {
 			.satisfies(item -> assertThat(item.get("transaction").get("id").asLong()).isEqualTo(other.get("id").asLong()));
 		// as que saíram junto ficam com o nome delas, não com o digitado
 		assertThat(resolution(third.get("id").asLong()).get("name").asString()).isEqualTo("Primor  Supermerca");
-		assertThat(api().get("/api/history?limit=1").ok().get("batches").get(0).get("summary").asString())
+		assertThat(api().get("/api/history?limit=1").ok().get("changeSets").get(0).get("summary").asString())
 			.startsWith("Sempre para ")
 			.endsWith(" → Mercado");
-		long batch = decision.get("batchId").asLong();
+		long changeSet = decision.get("changeSetId").asLong();
 
-		undo(batch).ok();
+		undo(changeSet).ok();
 
 		assertThat(queue("2026-08")).hasSize(4);
 		assertThat(pending(transaction(first.get("id").asLong()))).isTrue();
@@ -264,10 +264,10 @@ class ReviewFlowTest extends ClassificationFlowTest {
 				assertThat(other.get("extraordinary").asBoolean()).isFalse();
 			});
 		assertThat(payeesWithRuleTo(gifts)).hasSize(1);
-		assertThat(api().get("/api/history?limit=1").ok().get("batches").get(0).get("summary").asString())
+		assertThat(api().get("/api/history?limit=1").ok().get("changeSets").get(0).get("summary").asString())
 			.endsWith("· esta fora da rotina");
 
-		undo(decision.get("batchId").asLong()).ok();
+		undo(decision.get("changeSetId").asLong()).ok();
 
 		assertThat(List.of(first, second, third))
 			.allSatisfy(t -> assertThat(pending(transaction(t.get("id").asLong()))).isTrue());

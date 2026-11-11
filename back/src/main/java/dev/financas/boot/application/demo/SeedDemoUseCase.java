@@ -32,8 +32,8 @@ import dev.financas.sources.domain.connection.Connection;
 
 /**
  * Enche a demonstração (ADR-0024, item 3), só num banco recém-criado: conecta a fonte da demonstração e
- * sincroniza (os fatos chegam todos em "A classificar"), grava o cadastro num lote {@code DEMO} (o fim do lote
- * classifica) e faz algumas decisões à mão, cada uma no seu lote, para a Atividade e a linha do tempo terem o que
+ * sincroniza (os fatos chegam todos em "A classificar"), grava o cadastro numa alteração {@code DEMO} (o fim da alteração
+ * classifica) e faz algumas decisões à mão, cada uma na sua alteração, para a Atividade e a linha do tempo terem o que
  * mostrar. Tudo pelos casos de uso de sempre. Por fim arma o segundo retrato da fonte, para o "Sincronizar agora".
  */
 @Service
@@ -102,8 +102,8 @@ public class SeedDemoUseCase {
 	}
 
 	/**
-	 * Decisões à mão, depois do cadastro, cada uma no seu lote: um extraordinário com anotação e um nome, em
-	 * saídas do mês anterior que o cadastro deixou em "A classificar". Assim o lote {@code DEMO} continua
+	 * Decisões à mão, depois do cadastro, cada uma na sua alteração: um extraordinário com anotação e um nome, em
+	 * saídas do mês anterior que o cadastro deixou em "A classificar". Assim a alteração {@code DEMO} continua
 	 * desfazível (desfazer confere que ninguém mexeu depois no que ele mudou, nem usou uma categoria dele).
 	 */
 	private void decisions(DemoLife life) {
@@ -122,8 +122,8 @@ public class SeedDemoUseCase {
 	}
 
 	/**
-	 * Três idas à padaria, nos últimos 90 dias, trocadas à mão para duas categorias que o lote {@code DEMO} não
-	 * criou (desfazer o lote confere que nenhuma categoria dele foi usada depois). A padaria tem o sinal de "pedir
+	 * Três idas à padaria, nos últimos 90 dias, trocadas à mão para duas categorias que a alteração {@code DEMO} não
+	 * criou (desfazer a alteração confere que nenhuma categoria dela foi usada depois). A padaria tem o sinal de "pedir
 	 * regra" (ADR-0039), mas 2 em Lanches e 1 em Café não são base para regra nenhuma: o Cofre não sugere (ADR-0040).
 	 */
 	private void bakeryByHand(DemoLife life, long snacks, long coffee) {
