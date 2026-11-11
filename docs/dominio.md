@@ -444,7 +444,7 @@ automático antes de migrar um banco com dados). Dinheiro em `TEXT` decimal com 
 |---|---|
 | V1 | (base) |
 | V2 Livro | `account` (com as três contas de sistema), `ledger_transaction`, `entry`, `balance_assertion` |
-| V3 Histórico | `change_batch`, `aggregate_change` (gatilhos: só de inclusão) |
+| V3 Histórico | `change_batch` (virou `change_set` na V21), `aggregate_change` (gatilhos: só de inclusão) |
 | V4 Classificação | Receitas e Rendimentos; `payee`, `payee_identifier`, `rule`, `transaction_resolution`, `rule_suggestion_dismissed`, `join_suggestion_dismissed` (e, na V20, `payee_merge_dismissed`, o "São diferentes" do juntar favorecidos) |
 | V5 Fontes | `source_connection`, `source_account`, `source_record` (só de inclusão) |
 | V6 Leituras | `recurring_dismissed` |
