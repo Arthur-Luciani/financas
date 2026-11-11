@@ -28,6 +28,7 @@ sessões: [prompt-de-sessao.md](prompt-de-sessao.md).
 | Eventos de domínio: o CNPJ e os pedidos do email por evento, sem varredura (ADR-0045) | [#421](https://github.com/Arthur-Luciani/financas/issues/421) | [eventos-de-dominio.md](eventos-de-dominio.md) |
 | Um nome mostrado por dado: o favorecido, a transação, o painel do favorecido e a regra no diálogo (ADR-0046) | [#408](https://github.com/Arthur-Luciani/financas/issues/408) | [nomes.md](nomes.md) |
 | Racha: dividir uma conta e acompanhar quem te deve, com contas a receber (ADR-0048) | [#483](https://github.com/Arthur-Luciani/financas/issues/483) | [racha.md](racha.md) |
+| Piloto mais legível: o estado num arquivo, eventos da sessão, um App na issue e comandos (ADR-0049) | [#514](https://github.com/Arthur-Luciani/financas/issues/514) | [piloto-legivel.md](piloto-legivel.md) |
 
 Os planos em pastas são do processo anterior (uma pasta por plano, uma fase por arquivo, com cabeçalhos
 YAML) e ficam como registro; todos estão encerrados. Os de arquivo único seguem o
