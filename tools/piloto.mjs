@@ -215,9 +215,11 @@ const REGRAS = [
     para: (e, ev) => ({ ...e, estado: 'em_revisao', pr: ev.numero, tentativas: 0 }),
     efeitos: () => [{ tipo: 'painel' }],
   },
+  // A pergunta fica junto da resposta até o merge da etapa: o `/seguir A` (ou o `/seguir` sozinho, que segue a
+  // recomendada) só faz sentido com as opções, e a sessão seguinte as lê no estado.
   {
     de: ['parada'], evento: 'seguir',
-    para: (e, ev) => ({ ...e, estado: 'disparada', resposta: ev.texto ?? '', pergunta: null, tentativas: 0 }),
+    para: (e, ev) => ({ ...e, estado: 'disparada', resposta: ev.texto ?? '', tentativas: 0 }),
     efeitos: () => [{ tipo: 'reagir', reacao: 'entendi' }, { tipo: 'disparar' }, { tipo: 'painel' }],
   },
   {
@@ -228,13 +230,13 @@ const REGRAS = [
   {
     de: ['em_revisao'], evento: 'mergeada',
     quando: (e, ev, c) => ev.etapa === e.etapa && !!c.proximaEtapa,
-    para: (e, _ev, c) => ({ ...e, estado: 'disparada', etapa: c.proximaEtapa, pr: null, resposta: null, tentativas: 0 }),
+    para: (e, _ev, c) => ({ ...e, estado: 'disparada', etapa: c.proximaEtapa, pr: null, pergunta: null, resposta: null, tentativas: 0 }),
     efeitos: (_e, ev) => [{ tipo: 'marcar', etapa: ev.etapa }, { tipo: 'disparar' }, { tipo: 'painel' }],
   },
   {
     de: ['em_revisao'], evento: 'mergeada',
     quando: (e, ev, c) => ev.etapa === e.etapa && !c.proximaEtapa,
-    para: (e) => ({ ...e, estado: 'entrega_aberta', pr: null, resposta: null, tentativas: 0 }),
+    para: (e) => ({ ...e, estado: 'entrega_aberta', pr: null, pergunta: null, resposta: null, tentativas: 0 }),
     // O PR final antes do [x]: se ele falha, nada é gravado, e o vigia refaz o mergeada com a etapa ainda sem [x].
     efeitos: (_e, ev) => [{ tipo: 'pr_final' }, { tipo: 'marcar', etapa: ev.etapa }, { tipo: 'comentar', texto: 'entrega' }, { tipo: 'painel' }],
   },
@@ -944,9 +946,10 @@ async function fazerEfeitos(ctx, n, estado, efeitos, evento) {
  */
 async function aplicar(ctx, n, evento) {
   const estado = await ctx.estados.lerEstado(n);
-  // O comando numa issue fora do Piloto segue para a transição, que o recusa com o 😕; os outros eventos só ficam no log.
+  // O comando numa issue fora do Piloto segue para a transição, que o recusa com o 😕 (sem ler a issue nem os planos:
+  // fora do Piloto, só o iniciar tem linha na tabela); os outros eventos só ficam no log.
   if (!estado && evento.tipo !== 'iniciar' && !evento.comentario) { ctx.log(`#${n} não está no Piloto: ${evento.tipo} ignorado.`); return; }
-  const contexto = await montarContexto(ctx, n, evento);
+  const contexto = !estado && evento.tipo !== 'iniciar' ? { agora: ctx.agora, issue: n } : await montarContexto(ctx, n, evento);
   if (evento.tipo === 'iniciar' && !contexto.aberta) {
     ctx.log(`::warning::#${n} está fechada: iniciar ignorado.`);
     await fazerEfeitos(ctx, n, estado, [{ tipo: 'reagir', reacao: 'confuso' }], evento);

@@ -456,11 +456,11 @@ describe('transicao: as linhas da tabela', () => {
     });
   }
 
-  test('parada + seguir: disparada, com a resposta; a pergunta sai e as tentativas voltam a 0', () => {
+  test('parada + seguir: disparada, com a resposta junto da pergunta (a sessão lê as opções); as tentativas voltam a 0', () => {
     const r = transicao(est('parada', { pergunta: PERGUNTA, tentativas: 2 }), { tipo: 'seguir', texto: 'A' }, ctxDe());
     assert.equal(r.estado.estado, 'disparada');
     assert.equal(r.estado.resposta, 'A');
-    assert.equal(r.estado.pergunta, null);
+    assert.deepEqual(r.estado.pergunta, PERGUNTA);
     assert.equal(r.estado.tentativas, 0);
     assert.deepEqual(efeitos(r), ['disparar', 'painel', 'reagir:entendi']);
   });
@@ -1566,7 +1566,7 @@ describe('executar: os comandos na issue', () => {
     const salvo = gh.dados.estados[299];
     assert.equal(salvo.estado, 'disparada');
     assert.equal(salvo.resposta, 'A\n\nsem o campo X');
-    assert.equal(salvo.pergunta, null);
+    assert.deepEqual(salvo.pergunta, PERGUNTA);
     assert.equal(salvo.tentativas, 0);
     assert.equal(disparos(gh).length, 1);
   });
@@ -1673,6 +1673,7 @@ describe('ensaio de mesa: do /piloto iniciar até concluida', () => {
     assert.match(gh.dados.issue.body, /- \[x\] um\n- \[ \] dois/);
     assert.equal(gh.dados.estados[299].etapa, 2);
     assert.equal(gh.dados.estados[299].resposta, null);
+    assert.equal(gh.dados.estados[299].pergunta, null, 'a pergunta e a resposta saem no merge da etapa');
     // Etapa 2: começa, abre o PR, o portão faz o merge, e sai o PR final.
     await rodar(gh, 'repository_dispatch', despacho(2, 'comecei'));
     gh.dados.pr = pr({ number: 8, body: 'Refs #299\n\n<!-- piloto:etapa 2 -->' });

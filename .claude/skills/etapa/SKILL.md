@@ -77,7 +77,9 @@ isso no resumo: quem acerta o estado é o workflow. O `iniciar` já recusa a iss
 (`docs/operacao.md`, "O contrato da issue"); numa issue sem `## Etapas`, encerre com o que falta no resumo.
 
 **A resposta de uma parada** (o `/seguir` do usuário) está no campo `resposta` do estado: é a decisão que destrava, e
-vale como parte do contrato desta sessão.
+vale como parte do contrato desta sessão. A `pergunta` da parada fica ao lado dela, com as opções: `/seguir A` é a
+opção A dali, e a `resposta` vazia (o `/seguir` sozinho) é a opção recomendada. A `branch` da pergunta é a de onde
+continuar.
 
 ## 2. A trava
 

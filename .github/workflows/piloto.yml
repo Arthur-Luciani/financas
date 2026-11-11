@@ -39,11 +39,6 @@ permissions:
   actions: read
   checks: read
 
-# Um grupo só, sem cancelar o que roda: é um usuário e poucos eventos. O que se perder na fila o vigia cobre.
-concurrency:
-  group: piloto
-  cancel-in-progress: false
-
 jobs:
   piloto:
     # Runner do GitHub de propósito (sem RUNNER_LINUX): a orquestração não pode depender do PC ligado.
@@ -54,6 +49,13 @@ jobs:
           || (!github.event.issue.pull_request && github.event.comment.author_association == 'OWNER'
               && (contains(github.event.comment.body, '/piloto') || contains(github.event.comment.body, '/seguir'))))
       && (github.event_name != 'pull_request' || github.event.pull_request.merged == true) }}
+    # Um grupo só, sem cancelar o que roda: é um usuário e poucos eventos. No job, e não no workflow, para que o run
+    # pulado pelo `if` (todo comentário em qualquer issue, inclusive os do App) não entre na fila: o GitHub guarda um
+    # só pendente por grupo e cancela o anterior. O evento que ainda assim se perder, o vigia cobre; o comando perdido
+    # fica sem a reação do App, e o usuário comenta de novo.
+    concurrency:
+      group: piloto
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # O passo do App só roda com o segredo: o `secrets` não entra no `if` de um passo, o `env` do job entra.

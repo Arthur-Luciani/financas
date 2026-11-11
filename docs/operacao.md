@@ -834,7 +834,8 @@ maiúsculas (`lerComando` em `tools/piloto.mjs`):
 Comando que a tabela aceita ganha a reação 👀 do App; o que ela recusa (um `/seguir` fora de `parada`, um
 `/piloto iniciar` numa issue que já está no Piloto ou fechada, um `/piloto status` numa issue fora dele) ganha 😕 e
 um `::warning::` no log, sem mudar nada. Comentário de outra pessoa, de PR, ou que não começa por um comando não
-roda nada (o `if` do job já filtra o autor e o texto). O painel lista, no fim, os comandos que valem no estado. O
+roda nada (o `if` do job já filtra o autor e o texto). O comando sem reação nenhuma depois de alguns minutos se perdeu
+na fila do `concurrency` (o GitHub guarda um só run pendente por grupo): comente de novo. O painel lista, no fim, os comandos que valem no estado. O
 milestone **Piloto** não tem mais papel nenhum: quem diz se a issue está no Piloto é o `estado/<N>.json` (ADR-0049).
 
 **Entrar no Piloto.** Comente `/piloto iniciar` na issue, ou Actions → Piloto → Run workflow, com o número da issue.
