@@ -386,8 +386,10 @@ const efeitos = (r) => r.efeitos.map((e) => [e.tipo, e.reacao ?? e.texto].filter
 const PERGUNTA = { texto: 'A ou B?', porque: 'x', opcoes: [{ letra: 'A', texto: 'a', recomendada: true }], feito: 'tudo', branch: 'feat/514-x' };
 
 describe('transicao: as linhas da tabela', () => {
-  for (const de of [null, 'pausada']) {
-    const anterior = de && est('pausada', { anterior: 'executando', historico: [{ em: horasAtras(3), de: 'executando', para: 'pausada', evento: 'pausar', nota: '' }] });
+  for (const de of [null, 'pausada', 'concluida']) {
+    const anterior = de === 'pausada' ? est('pausada', { anterior: 'executando', historico: [{ em: horasAtras(3), de: 'executando', para: 'pausada', evento: 'pausar', nota: '' }] })
+      : de === 'concluida' ? est('concluida', { pr: 30, tentativas: 2, historico: [{ em: horasAtras(3), de: 'em_revisao', para: 'concluida', evento: 'fechada', nota: '' }] })
+        : null;
 
     test(`${de ?? 'sem estado'} + iniciar, contrato inválido: estado igual e a recusa com as faltas`, () => {
       const r = transicao(anterior, { tipo: 'iniciar' }, ctxDe({ contrato: { valido: false, faltas: ['`## Pronto quando`'] } }));
@@ -427,6 +429,18 @@ describe('transicao: as linhas da tabela', () => {
     const r = transicao(est('pausada', { anterior: 'executando', painel: 42, historico: [{ evento: 'pausar' }] }), { tipo: 'iniciar' }, ctxDe());
     assert.equal(r.estado.painel, 42);
     assert.deepEqual(r.estado.historico.map((h) => h.evento), ['pausar', 'iniciar']);
+  });
+
+  test('iniciar em concluida (a issue reaberta) recomeça como sem estado, guardando o painel e o histórico', () => {
+    const r = transicao(est('concluida', { painel: 42, pr: 30, tentativas: 2, pergunta: PERGUNTA, resposta: 'A', historico: [{ evento: 'fechada' }] }), { tipo: 'iniciar' }, ctxDe());
+    assert.equal(r.valida, true);
+    assert.equal(r.estado.estado, 'disparada');
+    assert.equal(r.estado.painel, 42);
+    assert.equal(r.estado.pr, null);
+    assert.equal(r.estado.tentativas, 0);
+    assert.equal(r.estado.pergunta, null);
+    assert.equal(r.estado.resposta, null);
+    assert.deepEqual(r.estado.historico.map((h) => [h.evento, h.de, h.para]), [['fechada', undefined, undefined], ['iniciar', 'concluida', 'disparada']]);
   });
 
   test('aguardando_plano + plano: disparada, com a entrega', () => {
@@ -577,10 +591,10 @@ describe('transicao: os pares inválidos', () => {
     assert.deepEqual(invalido(est('aguardando_plano'), { tipo: 'pr', numero: 1 }).efeitos, []);
   });
 
-  test('qualquer evento em concluida é inválido (o relogio também)', () => {
-    for (const tipo of ['iniciar', 'seguir', 'pausar', 'status', 'plano', 'comecei', 'parei', 'pr', 'aprovado', 'mergeada', 'fechada', 'relogio']) {
+  test('qualquer evento em concluida, menos o iniciar, é inválido (o relogio também)', () => {
+    for (const tipo of ['seguir', 'pausar', 'status', 'plano', 'comecei', 'parei', 'pr', 'aprovado', 'mergeada', 'fechada', 'relogio']) {
       const r = invalido(est('concluida'), { tipo });
-      assert.deepEqual(r.efeitos, ['iniciar', 'seguir', 'pausar', 'status'].includes(tipo) ? [{ tipo: 'reagir', reacao: 'confuso' }] : [], tipo);
+      assert.deepEqual(r.efeitos, ['seguir', 'pausar', 'status'].includes(tipo) ? [{ tipo: 'reagir', reacao: 'confuso' }] : [], tipo);
     }
   });
 
@@ -590,8 +604,8 @@ describe('transicao: os pares inválidos', () => {
     }
   });
 
-  test('iniciar sem etapa pendente (tudo em [x]) é inválido, sem estado ou em pausada', () => {
-    for (const anterior of [null, est('pausada', { anterior: 'entrega_aberta' })]) {
+  test('iniciar sem etapa pendente (tudo em [x]) é inválido, sem estado, em pausada ou em concluida', () => {
+    for (const anterior of [null, est('pausada', { anterior: 'entrega_aberta' }), est('concluida')]) {
       assert.deepEqual(invalido(anterior, { tipo: 'iniciar' }, ctxDe({ etapaDaVez: null, proximaEtapa: null })).efeitos, [{ tipo: 'reagir', reacao: 'confuso' }]);
     }
   });
@@ -1592,6 +1606,25 @@ describe('executar: os comandos na issue', () => {
       assert.equal(disparos(gh).length, 0, texto);
       assert.ok(linhas.some((l) => l.startsWith('::warning::')), texto);
     }
+  });
+
+  test('/piloto iniciar na issue reaberta em concluida: disparada, guardando o painel', async () => {
+    const gh = githubDeMentira({ estados: { 299: emRevisao({ estado: 'concluida', pr: 30 }) } });
+    await rodar(gh, 'issue_comment', comando('/piloto iniciar'));
+    assert.deepEqual(reacoes(gh), ['901:eyes:Bearer p']);
+    assert.equal(gh.dados.estados[299].estado, 'disparada');
+    assert.equal(gh.dados.estados[299].pr, null);
+    assert.equal(gravacoes(gh)[0].corpo.message, 'piloto: #299 concluida → disparada (iniciar)');
+    assert.equal(disparos(gh).length, 1);
+  });
+
+  test('/piloto iniciar numa issue fechada em concluida ganha 😕 e não grava', async () => {
+    const gh = githubDeMentira({ estados: { 299: emRevisao({ estado: 'concluida', pr: 30 }) } });
+    gh.dados.issue.state = 'closed';
+    await rodar(gh, 'issue_comment', comando('/piloto iniciar'));
+    assert.deepEqual(reacoes(gh), ['901:confused:Bearer p']);
+    assert.equal(gravacoes(gh).length, 0);
+    assert.equal(disparos(gh).length, 0);
   });
 
   test('/piloto iniciar numa issue fechada ganha 😕', async () => {

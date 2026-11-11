@@ -843,7 +843,9 @@ A issue grande cujo plano ainda não está na `main` fica em `aguardando_plano`,
 etapa. A resposta do gatilho (a URL da
 sessão) aparece no log (`Disparada a sessão da #N: https://claude.ai/code/…`) e fica no estado. Com a issue já no
 Piloto, o pedido é recusado com um aviso no log e nada muda; em `pausada`, ela recomeça como uma issue sem estado
-(guardando o painel e o histórico). Issue fechada, ou sem etapa pendente, não entra.
+(guardando o painel e o histórico). A issue reaberta, que ficou em `concluida` quando foi fechada, volta do mesmo
+jeito: `/piloto iniciar` traz de volta a issue reaberta, sem apagar o `estado/<N>.json` à mão. Issue fechada, ou sem
+etapa pendente, não entra.
 
 **O contrato da issue.** Antes de entrar, o `iniciar` confere a issue (`contratoDaIssue` em `tools/piloto.mjs`):
 `## Etapas` com ao menos um item (com tudo em `[x]` a issue é uma entrega esperando o PR final), `## Pronto quando`

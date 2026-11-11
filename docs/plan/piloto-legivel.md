@@ -147,10 +147,10 @@ da etapa da vez (`prDaEtapa`), se houver.
 
 | De | Evento | Condição | Para | Efeitos |
 |---|---|---|---|---|
-| sem estado, `pausada` | `iniciar` | contrato inválido | (igual) | `comentar: recusa` com as faltas |
-| sem estado, `pausada` | `iniciar` | grande, sem plano na `main` | `aguardando_plano` | `reagir: entendi`, `painel` |
-| sem estado, `pausada` | `iniciar` | há `prDaEtapa` | `em_revisao` | `reagir: entendi`, `painel` (guarda o `pr`) |
-| sem estado, `pausada` | `iniciar` | pequena, ou plano na `main` | `disparada` | `reagir: entendi`, `disparar`, `painel` |
+| sem estado, `pausada`, `concluida` | `iniciar` | contrato inválido | (igual) | `comentar: recusa` com as faltas |
+| sem estado, `pausada`, `concluida` | `iniciar` | grande, sem plano na `main` | `aguardando_plano` | `reagir: entendi`, `painel` |
+| sem estado, `pausada`, `concluida` | `iniciar` | há `prDaEtapa` | `em_revisao` | `reagir: entendi`, `painel` (guarda o `pr`) |
+| sem estado, `pausada`, `concluida` | `iniciar` | pequena, ou plano na `main` | `disparada` | `reagir: entendi`, `disparar`, `painel` |
 | `aguardando_plano` | `plano` | — | `disparada` | `disparar`, `painel` |
 | `disparada` | `comecei` | — | `executando` | `painel` |
 | `disparada`, `executando` | `parei` | — | `parada` | `comentar: parada`, `painel` |
@@ -184,6 +184,9 @@ da etapa da vez (`prDaEtapa`), se houver.
 - **`iniciar` em `pausada`** confere o contrato e recomeça como uma issue sem estado: com o PR da etapa aberto,
   vai para `em_revisao`; sem ele, a sessão disparada encontra a branch que existir (a trava dela continua: passo 2
   da skill `etapa`). É o mesmo caminho da issue que estava no Piloto antigo na hora da virada.
+- **`iniciar` em `concluida`** (a issue reaberta, #521) faz o mesmo que em `pausada`. A issue fechada não chega à
+  tabela (o `aplicar` recusa o `iniciar` com 😕), e o `fechada` continua levando a `concluida`: só o `iniciar`
+  explícito tira de lá.
 - **As linhas do `iniciar`** valem na ordem da tabela: a primeira condição que se cumpre decide.
 - **O portão** é o `portao()` de hoje, sem o desenho. O resultado dele vira o evento `aprovado`, ou nada.
 
@@ -214,7 +217,7 @@ vez de reconstruir o estado a partir dos marcadores e do milestone.
 - Cada linha da tabela de transições tem um teste que parte do estado e do evento e afirma o estado novo, os campos
   que mudam (`etapa`, `tentativas`, `resposta`, `anterior`, `desde`) e o conjunto de efeitos.
 - Pares inválidos (ao menos: `seguir` fora de `parada`, `comecei` em `parada`, `pr` em `aguardando_plano`, qualquer
-  evento em `concluida`) mantêm o estado e devolvem `reagir: confuso` (comando) ou só o aviso (os outros).
+  evento em `concluida`, menos o `iniciar` da issue reaberta, #521) mantêm o estado e devolvem `reagir: confuso` (comando) ou só o aviso (os outros).
 - As tentativas: três `relogio` seguidos em `executando` sem sinal levam a `parada`, com a pergunta do próprio
   Piloto; `pr`, `mergeada` e `seguir` zeram a contagem.
 - O `historico` ganha uma entrada por transição válida e fica nas últimas 200.
@@ -271,7 +274,7 @@ vez de reconstruir o estado a partir dos marcadores e do milestone.
 - `docs/operacao.md`, "O Piloto": o estado, a branch, a ordem dos efeitos, o vigia como relógio e como ler o log.
 
 **Decisões.**
-- `relogio` em `concluida` é inválido (aviso no log), como todo evento em `concluida`; nos outros estados, sem prazo
+- `relogio` em `concluida` é inválido (aviso no log), como todo evento em `concluida` (menos o `iniciar`, #521); nos outros estados, sem prazo
   vencido, não faz nada e não avisa.
 - `iniciar` sem etapa pendente (tudo em `[x]`) é inválido: nenhuma linha da tabela o cobre, e cair na de
   `disparada` pediria uma sessão sem etapa. O `iniciar` numa issue fechada é ignorado no `executar`, com aviso.

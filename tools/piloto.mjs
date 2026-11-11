@@ -139,7 +139,7 @@ export function perguntaDoPiloto(k) {
   };
 }
 
-/** O estado de uma issue que acaba de entrar no Piloto (ou que volta de `pausada`, guardando o painel e o histórico). */
+/** O estado de uma issue que acaba de entrar no Piloto (ou que volta de `pausada` ou de `concluida`, guardando o painel e o histórico). */
 function estadoNovo(anterior, contexto) {
   return {
     versao: 1,
@@ -166,29 +166,35 @@ const horasDesde = (desde, agora) => (agora.getTime() - Date.parse(desde)) / HOR
  * regra devolve null quando a condição não se cumpre; a primeira que devolve algo decide. `de` são os estados de
  * partida (`null` é a issue sem estado); `para` monta o estado novo a partir de uma cópia; `efeitos` os devolve.
  */
+/**
+ * De onde o `iniciar` parte: sem estado, `pausada` e `concluida` (a issue reaberta, #521). A issue fechada não chega
+ * à tabela: o `aplicar` recusa o `iniciar` antes, com o 😕, e `concluida` só sai pelo `iniciar` explícito.
+ */
+const DE_INICIAR = [null, 'pausada', 'concluida'];
+
 const REGRAS = [
   // iniciar, na ordem da tabela: a primeira condição que se cumpre decide. Sem etapa pendente não há linha (a issue
   // com tudo em [x] é uma entrega esperando o PR final): o iniciar é inválido.
   {
-    de: [null, 'pausada'], evento: 'iniciar',
+    de: DE_INICIAR, evento: 'iniciar',
     quando: (_e, _ev, c) => !!c.etapaDaVez && !c.contrato.valido,
     para: (e) => e, mesmoEstado: true,
     efeitos: (_e, _ev, c) => [{ tipo: 'comentar', texto: 'recusa', faltas: c.contrato.faltas }],
   },
   {
-    de: [null, 'pausada'], evento: 'iniciar',
+    de: DE_INICIAR, evento: 'iniciar',
     quando: (_e, _ev, c) => !!c.etapaDaVez && c.grande && !c.planoNaMain,
     para: (e, _ev, c) => ({ ...estadoNovo(e, c), estado: 'aguardando_plano' }),
     efeitos: () => [{ tipo: 'reagir', reacao: 'entendi' }, { tipo: 'painel' }],
   },
   {
-    de: [null, 'pausada'], evento: 'iniciar',
+    de: DE_INICIAR, evento: 'iniciar',
     quando: (_e, _ev, c) => !!c.etapaDaVez && !!c.prDaEtapa,
     para: (e, _ev, c) => ({ ...estadoNovo(e, c), estado: 'em_revisao', pr: c.prDaEtapa }),
     efeitos: () => [{ tipo: 'reagir', reacao: 'entendi' }, { tipo: 'painel' }],
   },
   {
-    de: [null, 'pausada'], evento: 'iniciar',
+    de: DE_INICIAR, evento: 'iniciar',
     quando: (_e, _ev, c) => !!c.etapaDaVez,
     para: (e, _ev, c) => ({ ...estadoNovo(e, c), estado: 'disparada' }),
     efeitos: () => [{ tipo: 'reagir', reacao: 'entendi' }, { tipo: 'disparar' }, { tipo: 'painel' }],
