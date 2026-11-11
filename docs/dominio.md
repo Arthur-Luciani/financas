@@ -460,7 +460,7 @@ automático antes de migrar um banco com dados). Dinheiro em `TEXT` decimal com 
 | V16 Pedidos pelo modelo | apaga os resultados `NOTHING` e `AMBIGUOUS` (o modelo busca de novo); `order_email` e as colunas de loja, número, total, parcela e layout saem; `translator` vira `reader` (#422, ADR-0044) |
 | V18 Tipo da última falha | `event_publication.last_failure` (`SOURCE` ou `ITEM`): a tela "Em segundo plano" diz se a publicação espera a fonte ou parou por erro do item (#421) |
 | V17 Eventos de domínio | `event_publication` (o registro de publicações do Spring Modulith: evento, listener, estado, tentativas, `last_error`, contagens de falha por tipo e `next_retry_at`) e `one_time_task` (tarefas únicas da atualização); sem alteração (#421, ADR-0045) |
-| V21 Alteração | o histórico passa a se chamar alteração (#513, ADR-0049): `change_batch` → `change_set`, `undoes_batch_id` → `undoes_change_set_id`, `aggregate_change.batch_id` → `change_set_id`; gatilhos de só inclusão e índices recriados com os nomes novos |
+| V21 Alteração | o histórico passa a se chamar alteração (#513, ADR-0050): `change_batch` → `change_set`, `undoes_batch_id` → `undoes_change_set_id`, `aggregate_change.batch_id` → `change_set_id`; gatilhos de só inclusão e índices recriados com os nomes novos |
 
 ```mermaid
 erDiagram

@@ -14,7 +14,7 @@ Os 45 ADRs contam a história inteira; para entender o Cofre de hoje, bastam est
 5. [0015](0015-reescrita-lado-a-lado-testes-e-processo.md): a estratégia de testes e as regras de arquitetura.
 6. [0025](0025-servico-instalador-e-atualizacao.md): o Cofre como serviço do Windows, com instalador e atualização.
 7. [0027](0027-navegacao-historia-e-vocabulario.md): a navegação e o vocabulário da interface.
-8. [0028](0028-processo-simples.md) e [0037](0037-fluxo-autonomo.md): o processo, com as issues e o Piloto.
+8. [0028](0028-processo-simples.md), [0037](0037-fluxo-autonomo.md) e [0049](0049-piloto-legivel.md): o processo, com as issues e o Piloto.
 
 ## Status
 
@@ -65,7 +65,7 @@ ADR novo: o próximo número, o cabeçalho com o status, e esta tabela atualizad
 | [0034](0034-correcao-pequena-no-proprio-pr.md) | Correção pequena achada no caminho entra no próprio PR | Aceito |
 | [0035](0035-heuristica-nova-so-com-adr.md) | Heurística nova só com ADR: mapa em `docs/heuristicas.md`, ligação cobrada pelo verificador | Aceito |
 | [0036](0036-regras-por-especificidade.md) | Regras por especificidade: a categoria padrão do favorecido e o "sou eu" viram regras | Aceito |
-| [0037](0037-fluxo-autonomo.md) | Trabalho grande anda sozinho: contrato por etapa, branch de entrega e merge automático das etapas | Aceito |
+| [0037](0037-fluxo-autonomo.md) | Trabalho grande anda sozinho: contrato por etapa, branch de entrega e merge automático das etapas | Substituído em parte por ADR-0049 |
 | [0038](0038-card-de-regra.md) | Um card de regra só, na lista ou num diálogo, sobre um formato só de regra | Substituído em parte por ADR-0046 |
 | [0039](0039-favorecidos-que-pedem-regra.md) | Favorecidos que pedem uma regra | Substituído em parte por ADR-0040 |
 | [0040](0040-sugestao-de-regra-so-com-base.md) | Sugestão de regra só com base: 3 escolhas à mão unânimes, sem nome parecido | Aceito |
@@ -77,4 +77,5 @@ ADR novo: o próximo número, o cabeçalho com o status, e esta tabela atualizad
 | [0046](0046-um-nome-mostrado-por-dado.md) | Um nome mostrado por dado: o favorecido e a transação, cada um uma vez | Aceito |
 | [0047](0047-fronteiras-do-front.md) | Fronteiras do front verificadas como o ArchUnit no back: dependency-cruiser, ESLint e o que existe congelado | Aceito |
 | [0048](0048-contas-a-receber.md) | Contas a receber para o racha: tipo `RECEIVABLE`, uma conta por devedor e a regra do Pix | Aceito |
-| [0049](0049-alteracao-e-change-set.md) | "Alteração" na tela e "change set" no código, na API e no banco | Aceito |
+| [0049](0049-piloto-legivel.md) | O Piloto com o estado num arquivo, sinais por evento e um App que fala na issue | Aceito |
+| [0050](0050-alteracao-e-change-set.md) | "Alteração" na tela e "change set" no código, na API e no banco | Aceito |

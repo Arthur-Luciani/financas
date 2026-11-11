@@ -2,7 +2,7 @@
 status: aceito
 ---
 
-# ADR-0049: "Alteração" na tela e "change set" no código, na API e no banco
+# ADR-0050: "Alteração" na tela e "change set" no código, na API e no banco
 
 ## Status
 Aceito (2026-11-11). Complementa o [ADR-0027](0027-navegacao-historia-e-vocabulario.md) (o vocabulário da

@@ -21,7 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * A V21 (#513, ADR-0049) renomeia a tabela do histórico para {@code change_set} num banco que já
+ * A V21 (#513, ADR-0050) renomeia a tabela do histórico para {@code change_set} num banco que já
  * tem dados: o conteúdo e os vínculos sobrevivem, e o histórico continua só de inclusão (os gatilhos são recriados
  * com os nomes novos).
  */
