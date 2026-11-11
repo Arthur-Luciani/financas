@@ -54,7 +54,7 @@ class ReviewMarkFlowTest extends ClassificationFlowTest {
 		// a pendente fica só em "A revisar"
 		assertThat(queue("2026-08")).extracting(item -> id(item.get("transaction"))).containsExactly(book);
 
-		undo(always.get("batchId").asLong()).ok();
+		undo(always.get("changeSetId").asLong()).ok();
 
 		assertThat(reviewed("2026-08")).extracting(item -> id(item.get("transaction"))).containsExactly(uber);
 		assertThat(reviewed("2026-07")).isEmpty();
@@ -138,7 +138,7 @@ class ReviewMarkFlowTest extends ClassificationFlowTest {
 		assertThat(counterAccount(april.get(0).get("transaction"))).isEqualTo(sport);
 		assertThat(queue("2026-04")).extracting(item -> id(item.get("transaction"))).containsExactly(other);
 
-		undo(decision.get("batchId").asLong()).ok();
+		undo(decision.get("changeSetId").asLong()).ok();
 
 		assertThat(reviewed("2026-04")).isEmpty();
 		assertThat(queue("2026-04")).extracting(item -> id(item.get("transaction")))

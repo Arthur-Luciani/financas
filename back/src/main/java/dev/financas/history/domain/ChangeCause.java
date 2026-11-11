@@ -1,7 +1,7 @@
 package dev.financas.history.domain;
 
 /**
- * O que originou um lote (ADR-0010, ADR-0016). Gravado no banco pelo nome: nunca renomeie. As
+ * O que originou uma alteração (ADR-0010, ADR-0016). Gravado no banco pelo nome: nunca renomeie. As
  * decisões se desfazem; o que vem de uma fonte
  * (âncora de saldo, sincronização) fica no histórico, mas não se desfaz.
  */
@@ -21,25 +21,25 @@ public enum ChangeCause {
 	ANCHOR("Âncora de saldo", false),
 	/**
 	 * Uma sincronização com uma fonte (R4): as transações que chegaram, as revisões e remoções de
-	 * fatos e as âncoras. Fato, não decisão; a classificação que o fim do lote faz entra junto.
+	 * fatos e as âncoras. Fato, não decisão; a classificação que o fim da alteração faz entra junto.
 	 */
 	SYNC("Sincronização", false),
 	/**
-	 * A migração do cadastro do app antigo (R7): categorias, favorecidos e regras, num lote só, que se
+	 * A migração do cadastro do app antigo (R7): categorias, favorecidos e regras, numa alteração só, que se
 	 * desfaz inteiro.
 	 */
 	MIGRATION("Migração do app antigo", true),
 	/**
-	 * O cadastro da demonstração (D2, ADR-0024): categorias, favorecidos e regras fictícios, num lote só, que se
+	 * O cadastro da demonstração (D2, ADR-0024): categorias, favorecidos e regras fictícios, numa alteração só, que se
 	 * desfaz inteiro (as transações voltam para "A classificar").
 	 */
 	DEMO("Dados da demonstração", true),
 	/**
-	 * O nome que o pedido do email dá a transações sem nome (ADR-0042): um lote por transação, que se desfaz. A busca em
-	 * si é fato externo e não passa por lote.
+	 * O nome que o pedido do email dá a transações sem nome (ADR-0042): uma alteração por transação, que se desfaz. A busca em
+	 * si é fato externo e não passa por alteração.
 	 */
 	ORDERS("Pedidos do email", true),
-	/** Desfazer (ou refazer) outro lote. */
+	/** Desfazer (ou refazer) outra alteração. */
 	UNDO("Desfazer", true);
 
 	private final String label;
@@ -51,12 +51,12 @@ public enum ChangeCause {
 		this.undoable = undoable;
 	}
 
-	/** O resumo do lote quando o caso de uso não descreve outro. */
+	/** O resumo da alteração quando o caso de uso não descreve outro. */
 	public String label() {
 		return label;
 	}
 
-	/** Um lote desta causa pode ser desfeito? */
+	/** Uma alteração desta causa pode ser desfeita? */
 	public boolean undoable() {
 		return undoable;
 	}

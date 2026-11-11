@@ -222,12 +222,12 @@ class CompanyEventFlowTest extends FlowTest {
 	}
 
 	@Test
-	void aRolledBackBatchPublishesNothingAndUndoingThePayeeConsultsNothing() throws InterruptedException {
+	void aRolledBackChangeSetPublishesNothingAndUndoingThePayeeConsultsNothing() throws InterruptedException {
 		String rolled = "44555666000199";
 		JsonNode transaction = pix("Empresa Desfeita", rolled);
 		assertThatThrownBy(() -> tx.executeWithoutResult(status -> {
 			editPayees.createFor(transaction.get("id").asLong());
-			throw new IllegalStateException("desfaz o lote");
+			throw new IllegalStateException("desfaz a alteração");
 		})).isInstanceOf(IllegalStateException.class);
 		Thread.sleep(300);
 		// o evento do favorecido não saiu; o da contraparte já tinha saído com a transação, que é outro commit
@@ -235,10 +235,10 @@ class CompanyEventFlowTest extends FlowTest {
 
 		String undone = "55666777000133";
 		registry.down = true;
-		long batch = payeeFor(pix("Empresa Desfazer", undone)).get("batchId").asLong();
+		long changeSet = payeeFor(pix("Empresa Desfazer", undone)).get("changeSetId").asLong();
 		await(() -> registry.asked.contains(undone));
 		registry.down = false;
-		api().post(null, "/api/history/{id}/undo", batch).ok();
+		api().post(null, "/api/history/{id}/undo", changeSet).ok();
 		Thread.sleep(300);
 
 		// desfazer o favorecido não publica nada novo; a consulta da contraparte (outro evento, da chegada) segue a vida dela

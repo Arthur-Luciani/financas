@@ -107,10 +107,10 @@ jornada('a linha Regra da sidebar abre o diálogo, que lista à parte as já cla
 
   const correcao = page.waitForResponse((r) => r.url().endsWith(`/api/transactions/${aberta}/correction`) && r.request().method() === 'POST');
   await page.keyboard.press('Control+Enter');
-  const { batchId, outcome } = await (await correcao).json();
+  const { changeSetId, outcome } = await (await correcao).json();
   try {
     await dialogo.waitFor({ state: 'detached' });
-    // o aviso diz o que o back gravou (#476): a lição e, se o lote mudou outras, quantas
+    // o aviso diz o que o back gravou (#476): a lição e, se a alteração mudou outras, quantas
     assert.equal(outcome.kind, 'RULE');
     assert.equal(outcome.accountId, nova.id);
     const aviso = page.locator('.toast', { hasText: 'Aprendi: as próximas' });
@@ -118,7 +118,7 @@ jornada('a linha Regra da sidebar abre o diálogo, que lista à parte as já cla
     assert.ok(texto(await aviso.innerText()).includes(nova.name), 'a lição diz a categoria nova');
     if (outcome.along > 0) {
       const junto = outcome.along === 1 ? 'Mudei também 1 transação junto.' : `Mudei também ${outcome.along} transações junto.`;
-      assert.ok(texto(await aviso.innerText()).includes(junto), 'o aviso conta o que o lote mudou junto, como o back');
+      assert.ok(texto(await aviso.innerText()).includes(junto), 'o aviso conta o que a alteração mudou junto, como o back');
     }
     assert.ok(await sidebar.isVisible(), 'salvar a regra deixa a sidebar aberta');
     const mudam = new Set([aberta, marcada, ...changes.map((c) => c.transactionId)]);
@@ -127,8 +127,8 @@ jornada('a linha Regra da sidebar abre o diálogo, que lista à parte as já cla
       assert.equal(agora, mudam.has(id) ? nova.id : antes.get(id), `a transação ${id} ${mudam.has(id) ? 'mudou' : 'ficou'}`);
     }
   } finally {
-    // a demonstração é uma só: desfaz o lote, mesmo se uma asserção falhou
-    await api(`/history/${batchId}/undo`, { metodo: 'POST' });
+    // a demonstração é uma só: desfaz a alteração, mesmo se uma asserção falhou
+    await api(`/history/${changeSetId}/undo`, { metodo: 'POST' });
   }
   for (const id of ids) assert.equal(contrapartida(await api(`/transactions/${id}`)), antes.get(id), 'o desfazer devolveu tudo');
 });

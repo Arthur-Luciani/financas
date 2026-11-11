@@ -45,7 +45,7 @@ import dev.financas.ledger.domain.transaction.Transaction;
 
 /**
  * Caso de uso: a correção de uma transação (a sidebar e a revisão; ADR-0008, item 5; ADR-0012, item
- * 4), numa ação só e num lote só.
+ * 4), numa ação só e numa alteração só.
  *
  * <ul>
  * <li>{@link Scope#ONLY_THIS}: a conta (como {@code MANUAL}), o nome, a anotação e o extraordinário
@@ -59,7 +59,7 @@ import dev.financas.ledger.domain.transaction.Transaction;
  * transação já segue, senão cria uma no topo.</li>
  * </ul>
  *
- * Nos dois últimos, a transação passa a seguir o cadastro, e o cadastro é reaplicado ao fim do lote: as
+ * Nos dois últimos, a transação passa a seguir o cadastro, e o cadastro é reaplicado ao fim da alteração: as
  * pendentes que ele passa a alcançar saem da fila juntas. As já classificadas ficam (ADR-0033, item 3),
  * salvo as pedidas em {@code adopt} ("aplicar também"), que passam a seguir o cadastro junto.
  */
@@ -142,12 +142,12 @@ public class CorrectTransactionUseCase {
 	/**
 	 * A transação como ficou e o que a correção gravou (para o aviso).
 	 *
-	 * @param outcome o que foi gravado, com a contagem do lote
+	 * @param outcome o que foi gravado, com a contagem da alteração
 	 */
 	public record Corrected(Transaction transaction, Outcome outcome) {
 	}
 
-	/** A correção da sidebar num lote da causa do escopo: transação, favorecidos ou regras. */
+	/** A correção da sidebar numa alteração da causa do escopo: transação, favorecidos ou regras. */
 	@Transactional
 	public Recorded<Corrected> correct(Command command) {
 		ChangeCause cause = switch (command.scope()) {
@@ -156,15 +156,15 @@ public class CorrectTransactionUseCase {
 			case RULE -> ChangeCause.RULES;
 		};
 		Recorded<Outcome> recorded = recorder.recorded(cause, () -> apply(command, false));
-		Outcome outcome = recorded.value().withAlong(outcomes.along(recorded.batchId(), command.transactionId()));
+		Outcome outcome = recorded.value().withAlong(outcomes.along(recorded.changeSetId(), command.transactionId()));
 		return new Recorded<>(new Corrected(transactions.findExisting(command.transactionId()), outcome),
-				recorded.batchId());
+				recorded.changeSetId());
 	}
 
 	/**
-	 * A decisão da revisão, dentro do lote de revisão de quem chama: só esta, sempre para o favorecido ou uma regra
+	 * A decisão da revisão, dentro da alteração de revisão de quem chama: só esta, sempre para o favorecido ou uma regra
 	 * criada ali (o diálogo de regra); o nome digitado é sempre desta transação (ADR-0033, item 2). Devolve o que foi
-	 * gravado, sem a contagem do lote: quem abriu o lote a conta quando ele fecha.
+	 * gravado, sem a contagem da alteração: quem abriu a alteração a conta quando ela fecha.
 	 */
 	@Transactional
 	public Outcome review(Command command) {
@@ -365,7 +365,7 @@ public class CorrectTransactionUseCase {
 	/**
 	 * O Pix de quem deve, mandado à mão para a conta dele (ADR-0048, item 5): a entrada de um fato só, com contraparte
 	 * identificável, cadastra o favorecido e a regra "favorecido, entrada → conta". Devolve o trecho da descrição do
-	 * lote (vazio se nada foi cadastrado).
+	 * alteração (vazia se nada foi cadastrado).
 	 */
 	private String receivablePix(Transaction tx, Account target) {
 		if (target.type() != AccountType.RECEIVABLE || target.isTopLevel()) {
@@ -402,7 +402,7 @@ public class CorrectTransactionUseCase {
 
 	/**
 	 * A transação devolvida ao app ({@link #following}) e já classificada pelo cadastro mudado: não espera
-	 * a reaplicação do fim do lote, que nem roda quando o cadastro ficou igual (só o "aplicar também").
+	 * a reaplicação do fim da alteração, que nem roda quando o cadastro ficou igual (só o "aplicar também").
 	 */
 	private static UnaryOperator<Transaction> followed(boolean dropsTitle, Account suspense, Classifier cadastro) {
 		UnaryOperator<Transaction> release = following(dropsTitle, suspense);

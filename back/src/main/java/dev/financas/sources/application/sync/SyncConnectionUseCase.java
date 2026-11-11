@@ -26,7 +26,7 @@ import dev.financas.sources.domain.snapshot.SyncWindow;
 
 /**
  * Caso de uso: sincronizar uma conexão (ADR-0014, item 8). Lê a fonte primeiro, fora da transação
- * de banco, e depois aplica tudo num lote só ({@link SyncApplier}). Uma sincronização por vez.
+ * de banco, e depois aplica tudo numa alteração só ({@link SyncApplier}). Uma sincronização por vez.
  *
  * Sem webhook, quem chama é o usuário ("Sincronizar agora", que lê mesmo sem novidade), a subida
  * do app e a verificação periódica, que só lê as transações quando a fonte atualizou desde a última

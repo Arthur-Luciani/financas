@@ -135,7 +135,7 @@ jornada('mudar uma revisada na própria revisão e desfazer', async ({ page }) =
   await page.locator('.feedback').getByRole('button', { name: /Desfazer/ }).click();
   await page.locator('.feedback').waitFor({ state: 'detached' });
   assert.equal(categoria(await api(`/transactions/${alvo}`)), de.id, 'o desfazer volta a decisão de antes');
-  await api(`/history/${decisao.batchId}/undo`, { metodo: 'POST' });
+  await api(`/history/${decisao.changeSetId}/undo`, { metodo: 'POST' });
 });
 
 jornada('escolher pelo palpite, que vem de para onde foram as do favorecido', async ({ page }) => {
@@ -174,11 +174,11 @@ jornada('escolher pelo palpite, que vem de para onde foram as do favorecido', as
     await page.locator('.feedback').waitFor({ state: 'detached' });
     assert.ok((await api(`/transactions/${alvo.transaction.id}`)).pending, 'o desfazer devolve à fila');
   } finally {
-    await api(`/history/${antes.batchId}/undo`, { metodo: 'POST' });
+    await api(`/history/${antes.changeSetId}/undo`, { metodo: 'POST' });
   }
 });
 
-jornada('criar uma regra com R na revisão: o diálogo decide pela revisão num lote só, a marca de revisada aparece e o desfazer volta', async ({ page }) => {
+jornada('criar uma regra com R na revisão: o diálogo decide pela revisão numa alteração só, a marca de revisada aparece e o desfazer volta', async ({ page }) => {
   const periodo = (await api('/overview')).toReview[0].period;
   const fila = (await api(`/review?month=${periodo}`)).pending;
 
@@ -199,7 +199,7 @@ jornada('criar uma regra com R na revisão: o diálogo decide pela revisão num 
   await page.keyboard.press('s');
   assert.equal((await api(`/review?month=${periodo}`)).pending.length, fila.length);
 
-  // a categoria pelo card, e a regra decide pela revisão num lote só
+  // a categoria pelo card, e a regra decide pela revisão numa alteração só
   await dialogo.locator('app-category-picker .field').click();
   // a prévia com a categoria prova que o card já devolveu o rascunho novo antes do Ctrl+Enter
   const previa = page.waitForResponse(

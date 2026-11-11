@@ -41,7 +41,7 @@ curva do saldo, as **Tendências** entre meses, os **Recorrentes** e um "A fazer
   gasto, e o saldo é sempre a soma dos lançamentos, conferida com o que o banco informa.
 - **Fato e decisão não se misturam.** O que o banco mandou fica guardado como veio e só muda quando o
   banco revisa. As suas decisões (categoria, nome, anotação, "fora da rotina") ficam por cima.
-- **Tudo se desfaz.** Cada decisão é um lote com o antes e o depois, e o Histórico desfaz qualquer um.
+- **Tudo se desfaz.** Cada decisão é uma alteração com o antes e o depois, e o Histórico desfaz qualquer uma.
 - **Classificação previsível.** Regras ordenadas pela especificidade, favorecidos que lembram e a prévia
   do que uma regra muda antes de salvar. Uma regra só é sugerida depois de três escolhas à mão que
   concordam.
@@ -55,14 +55,14 @@ curva do saldo, as **Tendências** entre meses, os **Recorrentes** e um "A fazer
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/readme/vida-de-uma-transacao-escuro.svg">
-  <img src=".github/readme/vida-de-uma-transacao-claro.svg" width="960" alt="A vida de uma transação em seis passos numerados: chega do banco pelo Open Finance e pelo Pluggy; as fontes conciliam; o livro grava dois lançamentos que somam zero e confere o saldo com o banco; a classificação, por uma regra do favorecido ou por você, troca a contrapartida por uma categoria; o histórico guarda a decisão num lote que se desfaz; as leituras a somam ao mês.">
+  <img src=".github/readme/vida-de-uma-transacao-claro.svg" width="960" alt="A vida de uma transação em seis passos numerados: chega do banco pelo Open Finance e pelo Pluggy; as fontes conciliam; o livro grava dois lançamentos que somam zero e confere o saldo com o banco; a classificação, por uma regra do favorecido ou por você, troca a contrapartida por uma categoria; o histórico guarda a decisão numa alteração que se desfaz; as leituras a somam ao mês.">
 </picture>
 
 1. **Chega** do seu banco, pelo Open Finance e pelo Pluggy.
 2. **É conciliada** em `sources` com o que o Cofre já conhece, para nada contar duas vezes.
 3. **É gravada** no `ledger` como dois lançamentos que somam zero. O saldo é conferido com o do banco.
 4. **É classificada**: uma regra do favorecido escolhe a categoria, ou você escolhe, com uma tecla, na revisão do mês.
-5. **Fica guardada** em `history` num lote que se desfaz.
+5. **Fica guardada** em `history` numa alteração que se desfaz.
 6. **Entra na conta** de `insights`: o mês, as tendências e os recorrentes.
 
 Mais em [`docs/dominio.md`](docs/dominio.md).

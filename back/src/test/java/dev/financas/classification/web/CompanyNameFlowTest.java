@@ -109,7 +109,7 @@ class CompanyNameFlowTest extends ClassificationFlowTest {
 		assertThat(text(payee(withCompanyId).get("nickname"))).isNull();
 		assertThat(text(payee(nicknamedId).get("nickname"))).isEqualTo("Meu apelido");
 
-		undo(applied.get("batchId").asLong()).ok();
+		undo(applied.get("changeSetId").asLong()).ok();
 
 		assertThat(text(payee(withoutAnswerId).get("nickname"))).isNull();
 	}

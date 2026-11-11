@@ -122,7 +122,7 @@ export class CategoriesPage {
         this.busy.set(false);
         this.editing.set(null);
         if (done) {
-          this.undo.offer(done, '', r.batchId);
+          this.undo.offer(done, '', r.changeSetId);
         }
       },
       error: (e) => {

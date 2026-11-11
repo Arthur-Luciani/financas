@@ -55,7 +55,7 @@ back/src/main/java/dev/financas/
   classification/  favorecidos, regras, Classifier, resolução, revisão, sugestões
   sources/         conexões, registros de origem, conciliação, cliente do Pluggy
   insights/        Mês, Transações, Conta, Tendências, Recorrentes, A fazer
-  history/         lotes, antes/depois, desfazer
+  history/         alterações, antes/depois, desfazer
   boot/            CofreApplication, configuração, banco, backup, SPA, health, acesso, migração do app antigo
     cada contexto: domain/ application/ infra/ web/, com sub-pacotes por agregado
 back/src/main/resources/db/cofre/   migrações Flyway (V1…)
@@ -85,7 +85,7 @@ Dependências entre contextos: `ledger` não depende de ninguém; `classificatio
   guardada.
 - Fato (lançamento numa conta acompanhada, vindo da fonte) e decisão (contrapartida, nome,
   anotação, extraordinário) não se misturam: fato só muda por revisão vinda da fonte.
-- Toda decisão passa por um lote do histórico; mudar decisão fora de um lote é erro.
+- Toda decisão passa por uma alteração do histórico; mudar decisão fora de uma alteração é erro.
 - O domínio não conhece Pluggy, PDF, extrato nem nenhum vocabulário de fonte. A tradução fica em
   `sources`.
 

@@ -6,7 +6,7 @@ As rotas da API, com o que cada uma faz. O contrato formal (tipos, campos, nulid
 (`front/src/app/api/schema.d.ts`). Esta página é o resumo para gente: muda quando uma rota muda.
 
 
-Valores no sinal do livro, como número JSON; toda escrita devolve o `batchId` (para o "Desfazer");
+Valores no sinal do livro, como número JSON; toda escrita devolve o `changeSetId` (para o "Desfazer");
 erros no formato `{code, message}`.
 
 | Método | Rota | O que faz |
@@ -45,7 +45,7 @@ erros no formato `{code, message}`.
 | `GET` | `/api/net-worth` · `/api/accounts/{id}/activity` | Patrimônio · a conta do Início |
 | `GET` | `/api/overview` | O "A fazer" e os meses com a cobertura |
 | `GET` | `/api/receivables` | A receber: cada devedor com saldo em aberto, o maior primeiro, e o total (ADR-0048) |
-| `GET` · `POST` | `/api/history` · `/api/history/{id}/undo` | Histórico (Sistema; `limit`, `offset` e `upTo`, devolve `{total, newest, batches}`) · desfazer (409 com os lotes a desfazer antes) |
+| `GET` · `POST` | `/api/history` · `/api/history/{id}/undo` | Histórico (Sistema; `limit`, `offset` e `upTo`, devolve `{total, newest, changeSets}`) · desfazer (409 com as alterações a desfazer antes) |
 | `GET` | `/api/health` | `{status, version, db, memoryMb}` |
 | `GET` | `/api/sistema/acesso` | O endereço do Cofre no Tailscale (`tailnetUrl`, ou `null`), para a seção Abrir no celular do Sistema (`/sistema#celular`) |
 | `GET` | `/api/sistema/atualizacao` | Versão no ar, a nova (`available`) com as notas, como foi a consulta ao GitHub (`check`) e quando (`checkedAt`), e o estado de uma atualização pedida (`state`, `reason`, `last`) |

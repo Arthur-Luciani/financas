@@ -31,8 +31,8 @@ import dev.financas.ledger.domain.account.AccountClass;
 import dev.financas.ledger.domain.account.AccountType;
 
 /**
- * Grava o cadastro da demonstração (categorias, favorecidos e regras) num lote só, {@link ChangeCause#DEMO},
- * pelos casos de uso de sempre: o histórico guarda o antes e o depois e o lote se desfaz inteiro (ADR-0024,
+ * Grava o cadastro da demonstração (categorias, favorecidos e regras) numa alteração só, {@link ChangeCause#DEMO},
+ * pelos casos de uso de sempre: o histórico guarda o antes e o depois e a alteração se desfaz inteira (ADR-0024,
  * item 3). O cadastro chega depois das transações sincronizadas, então alcança também as já classificadas
  * (as entradas, que o automático já pôs em Receitas).
  */
@@ -60,9 +60,9 @@ public class DemoCadastro {
 	}
 
 	/**
-	 * Cria as categorias da demonstração e devolve o lote e o id de cada uma.
+	 * Cria as categorias da demonstração e devolve a alteração e o id de cada uma.
 	 *
-	 * @return o lote e o id de cada categoria pelo nome
+	 * @return a alteração e o id de cada categoria pelo nome
 	 */
 	@Transactional
 	public Recorded<Map<String, Long>> register(Registry registry) {

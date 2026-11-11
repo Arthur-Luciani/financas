@@ -31,17 +31,17 @@ class CorrectionFlowTest extends ClassificationFlowTest {
 	}
 
 	@Test
-	void undoingARuleRestoresWhatItsBatchChangedAndLeavesWhatItClassifiedLater() {
+	void undoingARuleRestoresWhatItsChangeSetChangedAndLeavesWhatItClassifiedLater() {
 		long checking = checking("Itaú");
 		long market = category("Mercado");
 		JsonNode before = pix(checking, "-15.00", "2026-08-02", "Feira Livre");
-		long batch = createRule(Map.of("counterpartyOp", "IS", "counterpartyText", "Feira Livre", "counterAccountId",
-				market)).ok().get("batchId").asLong();
+		long changeSet = createRule(Map.of("counterpartyOp", "IS", "counterpartyText", "Feira Livre", "counterAccountId",
+				market)).ok().get("changeSetId").asLong();
 		assertThat(counterAccount(transaction(before.get("id").asLong()))).isEqualTo(market);
 		JsonNode later = pix(checking, "-25.00", "2026-08-03", "Feira Livre");
 		assertThat(counterAccount(later)).isEqualTo(market);
 
-		undo(batch).ok();
+		undo(changeSet).ok();
 
 		assertThat(pending(transaction(before.get("id").asLong()))).isTrue();
 		assertThat(counterAccount(transaction(later.get("id").asLong()))).isEqualTo(market);
@@ -94,7 +94,7 @@ class CorrectionFlowTest extends ClassificationFlowTest {
 
 		createRule(Map.of("counterpartyOp", "IS", "counterpartyText", "Loja de Discos", "counterAccountId", music,
 				"extraordinary", true)).ok();
-		assertThat(api().get("/api/history?limit=1").ok().get("batches").get(0).get("summary").asString())
+		assertThat(api().get("/api/history?limit=1").ok().get("changeSets").get(0).get("summary").asString())
 			.isEqualTo("Regra criada: nome é LOJA DE DISCOS → Música · fora da rotina");
 	}
 }

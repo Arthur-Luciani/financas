@@ -8,7 +8,7 @@ import { apiMessage } from '../api/errors';
 import { HistoryApi } from '../api/history-api';
 import { LedgerApi } from '../api/ledger-api';
 import { SourcesApi } from '../api/sources-api';
-import { Batch, Entry, OrderResult, RuleSuggestion, SourceRecord } from '../api/types';
+import { ChangeSet, Entry, OrderResult, RuleSuggestion, SourceRecord } from '../api/types';
 import { causeLabel } from '../shared/history';
 import { UndoService } from '../shared/undo';
 import { channelLabel, counters, facts, statusPending } from '../ledger/transactions';
@@ -84,7 +84,7 @@ export class TransactionDrawer {
   protected readonly error = signal<string | null>(null);
   protected readonly tab = signal<'main' | 'raw' | 'hist'>('main');
   /** A linha do tempo (null enquanto carrega). */
-  protected readonly entries = signal<Batch[] | null>(null);
+  protected readonly entries = signal<ChangeSet[] | null>(null);
   /** Como veio do banco (null enquanto carrega). */
   protected readonly records = signal<FactRecords[] | null>(null);
   /** O resultado da busca do pedido no email (null sem busca ainda). */
@@ -446,16 +446,20 @@ export class TransactionDrawer {
     this.classification.correct(id, plan.correction).subscribe({
       next: (r) => {
         const notice = outcomeNotice(r.outcome, r.resolution.name, (account) => this.accounts.label(account));
-        this.done(notice.text, notice.detail, r.batchId);
+        this.done(notice.text, notice.detail, r.changeSetId);
       },
       error: (e) => this.fail(e),
     });
   }
 
-  /** O racha gravado: avisa com Desfazer (o lote do back) e fecha o diálogo e o painel. */
+  /** O racha gravado: avisa com Desfazer (a alteração do back) e fecha o diálogo e o painel. */
   protected splitSaved(done: { result: SplitBillResult; mine: number; debt: number; category: string }): void {
     this.splitting.set(false);
-    this.done('Dividida', `Sua parte ${formatBrl(done.mine)} em ${done.category}, ${formatBrl(done.debt)} a receber.`, done.result.batchId);
+    this.done(
+      'Dividida',
+      `Sua parte ${formatBrl(done.mine)} em ${done.category}, ${formatBrl(done.debt)} a receber.`,
+      done.result.changeSetId,
+    );
   }
 
   /** Separa a transação juntada nas duas de antes (cada uma volta a ser classificada). */
@@ -466,14 +470,14 @@ export class TransactionDrawer {
     }
     this.saving.set(true);
     this.ledger.separate(s.transaction.id).subscribe({
-      next: (r) => this.done('Separadas', `${r.transactions.length} transações de novo.`, r.batchId),
+      next: (r) => this.done('Separadas', `${r.transactions.length} transações de novo.`, r.changeSetId),
       error: (e) => this.fail(e),
     });
   }
 
-  /** Fecha o painel (ou vai para a transação que esperava) e avisa, com "Desfazer" para o lote da ação (ADR-0016). */
-  private done(text: string, detail: string, batchId: number | null): void {
-    this.undoService.offer(text, detail, batchId);
+  /** Fecha o painel (ou vai para a transação que esperava) e avisa, com "Desfazer" para a alteração da ação (ADR-0016). */
+  private done(text: string, detail: string, changeSetId: number | null): void {
+    this.undoService.offer(text, detail, changeSetId);
     this.drawer.saved.update((n) => n + 1);
     this.saving.set(false);
     const ask = this.askRule();

@@ -25,8 +25,8 @@ import dev.financas.ledger.domain.transaction.Transaction;
  * abertura pela mais antiga) e listar as da conta, conferidas, com a cobertura.
  *
  * A âncora é fato (vem de uma fonte ou do usuário olhando o banco), não decisão, e não entra no
- * histórico. O lote dela registra a troca do saldo de abertura que ela causa (sem troca, não há
- * lote) e não se desfaz (ADR-0016).
+ * histórico. A alteração dela registra a troca do saldo de abertura que ela causa (sem troca, não há
+ * alteração) e não se desfaz (ADR-0016).
  */
 @Component
 public class AnchorsUseCase {

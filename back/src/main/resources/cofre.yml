@@ -25,7 +25,7 @@ cofre:
     base-url: https://brasilapi.com.br
     pause: PT2S
   # Pedidos do email (ADR-0042 e ADR-0044): para cada gasto de conta acompanhada, procura no Gmail (IMAP, senha de
-  # app) o email com aquele valor e um modelo local (NuExtract 3, pelo Ollama) lê o pedido. Em segundo plano e por evento, como o CNPJ: na subida e depois de cada lote que
+  # app) o email com aquele valor e um modelo local (NuExtract 3, pelo Ollama) lê o pedido. Em segundo plano e por evento, como o CNPJ: na subida e depois de cada alteração que
   # trouxe lançamento novo, sem relógio. Sem o email.properties (usuario e senhaDeApp), nada roda e nada sai da máquina.
   email:
     enabled: true

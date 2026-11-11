@@ -23,7 +23,7 @@ import dev.financas.ledger.web.transaction.TransactionView;
 
 /**
  * A correção (sidebar), a revisão das pendentes e a resolução de uma transação. Toda escrita devolve
- * o lote do histórico e a transação como ficou depois dele (já reclassificada).
+ * a alteração do histórico e a transação como ficou depois dela (já reclassificada).
  */
 @RestController
 class CorrectionController {
@@ -57,7 +57,7 @@ class CorrectionController {
 	}
 
 	/** @param outcome o que a correção gravou, para o aviso */
-	record CorrectionResponse(TransactionView transaction, ResolutionView resolution, @Nullable Long batchId,
+	record CorrectionResponse(TransactionView transaction, ResolutionView resolution, @Nullable Long changeSetId,
 			OutcomeView outcome) {
 	}
 
@@ -89,7 +89,7 @@ class CorrectionController {
 	record Guess(long accountId, String basis, int count, int total, List<String> examples) {
 	}
 
-	/** Uma revisada do mesmo lote que fica onde está: a tela diz a data dela. */
+	/** Uma revisada da mesma alteração que fica onde está: a tela diz a data dela. */
 	record Alike(long id, LocalDate date) {
 	}
 
@@ -125,13 +125,13 @@ class CorrectionController {
 	 * @param outcome      o que a decisão gravou, para o aviso
 	 */
 	record ReviewResponse(TransactionView transaction, ResolutionView resolution, List<Long> leftTheQueue,
-			@Nullable Long batchId, OutcomeView outcome) {
+			@Nullable Long changeSetId, OutcomeView outcome) {
 	}
 
 	/**
 	 * O que mudar uma revisada faz (ADR-0033, item 5), antes de salvar.
 	 *
-	 * @param staying       as do mesmo lote de revisão que ficam onde estão
+	 * @param staying       as da mesma alteração de revisão que ficam onde estão
 	 * @param payeeName     o favorecido; nulo sem contraparte
 	 * @param ruleBefore    a conta que a regra do favorecido que decide a transação dá hoje; nula sem regra
 	 */
@@ -139,7 +139,7 @@ class CorrectionController {
 	}
 
 	/** @param outcome o que a mudança gravou (só esta), para o aviso */
-	record ReviewEditResponse(TransactionView transaction, ResolutionView resolution, @Nullable Long batchId,
+	record ReviewEditResponse(TransactionView transaction, ResolutionView resolution, @Nullable Long changeSetId,
 			OutcomeView outcome) {
 	}
 
@@ -152,7 +152,7 @@ class CorrectionController {
 	CorrectionResponse correct(@PathVariable long id, @RequestBody CorrectionRequest request) {
 		Recorded<CorrectTransactionUseCase.Corrected> recorded = correct.correct(request.toCommand(id));
 		return new CorrectionResponse(TransactionView.of(recorded.value().transaction()),
-				ResolutionView.of(resolution.of(id)), recorded.batchId(), OutcomeView.of(recorded.value().outcome()));
+				ResolutionView.of(resolution.of(id)), recorded.changeSetId(), OutcomeView.of(recorded.value().outcome()));
 	}
 
 	@PostMapping("/api/transactions/{id}/correction/preview")
@@ -191,7 +191,7 @@ class CorrectionController {
 		}
 		Recorded<ReviewUseCase.Decision> recorded = review.decide(request.toCommand(id));
 		return new ReviewResponse(TransactionView.of(recorded.value().transaction()),
-				ResolutionView.of(resolution.of(id)), recorded.value().leftTheQueue(), recorded.batchId(),
+				ResolutionView.of(resolution.of(id)), recorded.value().leftTheQueue(), recorded.changeSetId(),
 				OutcomeView.of(recorded.value().outcome()));
 	}
 
@@ -205,7 +205,7 @@ class CorrectionController {
 	ReviewEditResponse edit(@PathVariable long id, @RequestBody ReviewEditRequest request) {
 		Recorded<ReviewUseCase.Edit> recorded = review.edit(editCommand(id, request));
 		return new ReviewEditResponse(TransactionView.of(recorded.value().transaction()),
-				ResolutionView.of(resolution.of(id)), recorded.batchId(), OutcomeView.of(recorded.value().outcome()));
+				ResolutionView.of(resolution.of(id)), recorded.changeSetId(), OutcomeView.of(recorded.value().outcome()));
 	}
 
 	private static ReviewUseCase.EditCommand editCommand(long id, ReviewEditRequest request) {

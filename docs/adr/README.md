@@ -8,7 +8,7 @@ Cada ADR registra uma decisão e o porquê. O status atual fica no cabeçalho YA
 Os 45 ADRs contam a história inteira; para entender o Cofre de hoje, bastam estes, nesta ordem:
 
 1. [0014](0014-livro-em-partida-dobrada.md): o livro em partida dobrada e as fontes separadas do domínio (o coração do modelo).
-2. [0016](0016-historico-generico-por-fotografia.md): toda decisão é um lote do histórico, e se desfaz.
+2. [0016](0016-historico-generico-por-fotografia.md): toda decisão é uma alteração do histórico, e se desfaz.
 3. [0017](0017-classificacao-no-livro.md), [0033](0033-classificacao-previsivel.md) e [0036](0036-regras-por-especificidade.md): como a classificação decide, e por que ela é previsível.
 4. [0018](0018-fontes-pluggy-sob-demanda.md): o Pluggy e a conciliação.
 5. [0015](0015-reescrita-lado-a-lado-testes-e-processo.md): a estratégia de testes e as regras de arquitetura.
@@ -78,3 +78,4 @@ ADR novo: o próximo número, o cabeçalho com o status, e esta tabela atualizad
 | [0047](0047-fronteiras-do-front.md) | Fronteiras do front verificadas como o ArchUnit no back: dependency-cruiser, ESLint e o que existe congelado | Aceito |
 | [0048](0048-contas-a-receber.md) | Contas a receber para o racha: tipo `RECEIVABLE`, uma conta por devedor e a regra do Pix | Aceito |
 | [0049](0049-piloto-legivel.md) | O Piloto com o estado num arquivo, sinais por evento e um App que fala na issue | Aceito |
+| [0050](0050-alteracao-e-change-set.md) | "Alteração" na tela e "change set" no código, na API e no banco | Aceito |

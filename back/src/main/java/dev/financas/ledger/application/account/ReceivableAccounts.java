@@ -12,7 +12,7 @@ import dev.financas.ledger.domain.account.ChartOfAccounts;
 
 /**
  * As contas a receber do racha (ADR-0048, itens 1 e 2): a mãe "A receber" e uma filha por devedor, criadas na
- * primeira divisão. Grava pelo repositório, dentro do lote de quem chama.
+ * primeira divisão. Grava pelo repositório, dentro da alteração de quem chama.
  */
 @Component
 public class ReceivableAccounts {

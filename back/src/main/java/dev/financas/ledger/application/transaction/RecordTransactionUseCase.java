@@ -22,7 +22,7 @@ import dev.financas.ledger.domain.transaction.Transaction;
 
 /**
  * Caso de uso: lançar à mão. O lançamento de fato numa conta acompanhada nasce contra "A
- * classificar" e, se a contrapartida veio junto, já é classificado como {@code MANUAL}, num lote só.
+ * classificar" e, se a contrapartida veio junto, já é classificado como {@code MANUAL}, numa alteração só.
  */
 @Component
 public class RecordTransactionUseCase {
@@ -48,22 +48,22 @@ public class RecordTransactionUseCase {
 	 * @param status           nulo = efetivado
 	 * @param counterparty     quem está do outro lado, como o usuário informou; nula = ninguém
 	 * @param counterAccountId a contrapartida; nula = fica pendente (e a classificação tenta
-	 *                         classificar ao fim do lote)
+	 *                         classificar ao fim da alteração)
 	 */
 	public record Command(long accountId, BigDecimal amount, LocalDate postedOn, LocalDate date, EntryStatus status,
 			Channel channel, String description, ReportedCounterparty counterparty, Long counterAccountId) {
 	}
 
 	/**
-	 * Registra a transação e fecha o lote.
+	 * Registra a transação e fecha a alteração.
 	 *
-	 * @return a transação como ficou depois do lote (quem fecha o lote pode tê-la classificado, ou
+	 * @return a transação como ficou depois da alteração (quem fecha a alteração pode tê-la classificado, ou
 	 *         juntado com outra; ela mantém o id)
 	 */
 	@Transactional
 	public Recorded<Transaction> execute(Command command) {
 		Recorded<Transaction> recorded = record(command);
-		return new Recorded<>(transactions.findExisting(recorded.value().id()), recorded.batchId());
+		return new Recorded<>(transactions.findExisting(recorded.value().id()), recorded.changeSetId());
 	}
 
 	private Recorded<Transaction> record(Command command) {

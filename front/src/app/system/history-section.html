@@ -4,18 +4,18 @@
 
 @if (loading()) {
 <div class="card list"><app-skeleton [rows]="5" /></div>
-} @else if (batches().length === 0) {
+} @else if (changeSets().length === 0) {
 <app-empty-state title="Nada registrado ainda"
   >As ações aparecem aqui conforme você revisa, corrige e sincroniza; as de uma transação, também na sidebar dela.</app-empty-state
 >
 } @else {
-<div class="total">{{ total() }} {{ total() === 1 ? 'lote' : 'lotes' }}</div>
+<div class="total">{{ total() }} {{ total() === 1 ? 'alteração' : 'alterações' }}</div>
 @for (g of days(); track g.day) {
 <section>
   <div class="section-title day">{{ g.day }}</div>
   <div class="card list">
     @for (b of g.items; track b.id) {
-    <div class="list-row batch">
+    <div class="list-row changeSet">
       <span class="cell-date">{{ time(b.at) }}</span>
       <app-tag class="cause hide-narrow" [tone]="causeTone(b)">{{ causeLabel(b) }}</app-tag>
       <span class="ellipsis">{{ mask(b.summary) }}</span>

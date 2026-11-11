@@ -3,7 +3,7 @@ package dev.financas.history.domain;
 import java.util.Objects;
 
 /**
- * O antes e o depois de um agregado num lote, como fotografia (o estado inteiro). Nulo antes = o
+ * O antes e o depois de um agregado numa alteração, como fotografia (o estado inteiro). Nulo antes = o
  * agregado foi criado; nulo depois = foi apagado.
  */
 public record AggregateChange(AggregateKey key, Object before, Object after) {

@@ -23,10 +23,10 @@ import dev.financas.classification.web.correction.CorrectionRequest;
 import dev.financas.classification.web.correction.OutcomeView;
 import dev.financas.history.application.GetHistoryUseCase;
 import dev.financas.history.application.Recorded;
-import dev.financas.history.web.BatchView;
+import dev.financas.history.web.ChangeSetView;
 
 /**
- * A tela Regras (ADR-0012, item 6) e as sugestões de regra. Toda escrita devolve o lote do histórico.
+ * A tela Regras (ADR-0012, item 6) e as sugestões de regra. Toda escrita devolve a alteração do histórico.
  */
 @RestController
 @RequestMapping("/api/rules")
@@ -52,15 +52,15 @@ class RuleController {
 	}
 
 	/** @param outcome o que a regra ensinou, para o aviso */
-	record RuleChange(RuleView rule, @Nullable Long batchId, OutcomeView outcome) {
+	record RuleChange(RuleView rule, @Nullable Long changeSetId, OutcomeView outcome) {
 
 		static RuleChange of(Recorded<EditRulesUseCase.Saved> recorded) {
-			return new RuleChange(RuleView.of(recorded.value().rule()), recorded.batchId(),
+			return new RuleChange(RuleView.of(recorded.value().rule()), recorded.changeSetId(),
 					OutcomeView.of(recorded.value().outcome()));
 		}
 	}
 
-	record BatchOnly(@Nullable Long batchId) {
+	record ChangeSetOnly(@Nullable Long changeSetId) {
 	}
 
 	record OrderRequest(@Nullable List<Long> ids) {
@@ -96,16 +96,16 @@ class RuleController {
 	}
 
 	@DeleteMapping("/{id}")
-	BatchOnly delete(@PathVariable long id) {
-		return new BatchOnly(editRules.delete(id).batchId());
+	ChangeSetOnly delete(@PathVariable long id) {
+		return new ChangeSetOnly(editRules.delete(id).changeSetId());
 	}
 
 	@PutMapping("/order")
-	BatchOnly reorder(@RequestBody OrderRequest request) {
+	ChangeSetOnly reorder(@RequestBody OrderRequest request) {
 		if (request.ids() == null) {
 			throw new IllegalArgumentException("Informe a ordem das regras");
 		}
-		return new BatchOnly(editRules.reorder(request.ids()).batchId());
+		return new ChangeSetOnly(editRules.reorder(request.ids()).changeSetId());
 	}
 
 	/** A prévia de criar ({@code rule} sem id), editar ({@code rule} com id) ou excluir ({@code delete}). */
@@ -124,8 +124,8 @@ class RuleController {
 	}
 
 	@GetMapping("/{id}/history")
-	List<BatchView> history(@PathVariable long id) {
-		return history.of(ClassificationAggregates.RULE, id).stream().map(BatchView::of).toList();
+	List<ChangeSetView> history(@PathVariable long id) {
+		return history.of(ClassificationAggregates.RULE, id).stream().map(ChangeSetView::of).toList();
 	}
 
 	@GetMapping("/suggestions")

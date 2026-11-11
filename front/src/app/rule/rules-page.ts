@@ -97,7 +97,7 @@ export class RulesPage {
   }
 
   protected finish(saved: RuleSaved): void {
-    this.undoService.offer(saved.text, saved.detail, saved.batchId, () => this.load());
+    this.undoService.offer(saved.text, saved.detail, saved.changeSetId, () => this.load());
     this.overview.refresh();
     this.load();
   }

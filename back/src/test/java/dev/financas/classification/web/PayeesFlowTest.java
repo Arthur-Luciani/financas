@@ -92,14 +92,14 @@ class PayeesFlowTest extends ClassificationFlowTest {
 		assertThat(list(merged.get("payee").get("identifiers"))).hasSize(2);
 		assertThat(rules().stream().filter(r -> r.get("rule").get("id").asLong() == rule).findFirst().orElseThrow()
 			.get("rule").get("payeeId").asLong()).isEqualTo(rosana);
-		long nicknameBatch = api().put(new HashMap<>(Map.of("nickname", "Rosana")), "/api/payees/{id}", rosana).ok()
-			.get("batchId").asLong();
-		long ruleBatch = createRule(Map.of("payeeId", rosana, "counterAccountId", people)).ok().get("batchId").asLong();
+		long nicknameChangeSet = api().put(new HashMap<>(Map.of("nickname", "Rosana")), "/api/payees/{id}", rosana).ok()
+			.get("changeSetId").asLong();
+		long ruleChangeSet = createRule(Map.of("payeeId", rosana, "counterAccountId", people)).ok().get("changeSetId").asLong();
 		assertThat(counterAccount(transaction(full.get("id").asLong()))).isEqualTo(people);
 
-		undo(ruleBatch).ok();
-		undo(nicknameBatch).ok();
-		undo(merged.get("batchId").asLong()).ok();
+		undo(ruleChangeSet).ok();
+		undo(nicknameChangeSet).ok();
+		undo(merged.get("changeSetId").asLong()).ok();
 
 		assertThat(payees().stream().filter(p -> !p.get("id").isNull()).map(p -> p.get("id").asLong()))
 			.contains(rosana, other);
@@ -137,7 +137,7 @@ class PayeesFlowTest extends ClassificationFlowTest {
 	}
 
 	@Test
-	void standardizingNamesFillsOnlyTheEmptyNicknamesInOneBatchThatUndoes() {
+	void standardizingNamesFillsOnlyTheEmptyNicknamesInOneChangeSetThatUndoes() {
 		long checking = checking("Nubank");
 		JsonNode padaria = pix(checking, "-10.00", "2026-09-02", "PADARIA DO ZÉ LTDA");
 		JsonNode mercado = pix(checking, "-20.00", "2026-09-03", "MERCADO BOM PRECO");
@@ -167,15 +167,15 @@ class PayeesFlowTest extends ClassificationFlowTest {
 		assertThat(nickname(ifoodId)).isNull();
 		assertThat(resolution(padaria.get("id").asLong()).get("name").asString()).isEqualTo("Padaria do Zé Ltda");
 		assertThat(list(api().get("/api/payees/standardize").ok())).isEmpty();
-		assertThat(api().post(Map.of(), "/api/payees/standardize").ok().get("batchId").isNull()).isTrue();
+		assertThat(api().post(Map.of(), "/api/payees/standardize").ok().get("changeSetId").isNull()).isTrue();
 
-		undo(applied.get("batchId").asLong()).ok();
+		undo(applied.get("changeSetId").asLong()).ok();
 		assertThat(nickname(padariaId)).isNull();
 		assertThat(nickname(mercadoId)).isEqualTo("MERCADÃO DO BAIRRO");
 	}
 
 	@Test
-	void anUppercaseNameLongerThanTheNicknameLimitIsLeftOutInsteadOfFailingTheBatch() {
+	void anUppercaseNameLongerThanTheNicknameLimitIsLeftOutInsteadOfFailingTheChangeSet() {
 		long checking = checking("Bradesco");
 		JsonNode longName = pix(checking, "-10.00", "2026-09-02",
 				"SHPP BRASIL INSTITUICAO DE PAGAMENTO E SERVICOS DE PAGAMENTOS LTDA");

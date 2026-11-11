@@ -5,31 +5,31 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Um lote em andamento (ADR-0010): as mudanças anotadas até agora. Imutável; cada anotação
- * devolve um lote novo.
+ * Uma alteração em andamento (ADR-0010): as mudanças anotadas até agora. Imutável; cada anotação
+ * devolve uma alteração nova.
  *
  * <ul>
  * <li>Várias gravações do mesmo agregado viram uma mudança: o primeiro antes e o último depois.</li>
- * <li>Gravar sem mudar não entra; o que voltou ao que era sai do lote.</li>
- * <li>Lote sem mudança não é gravado ({@link #isEmpty}).</li>
+ * <li>Gravar sem mudar não entra; o que voltou ao que era sai da alteração.</li>
+ * <li>Alteração sem mudança não é gravada ({@link #isEmpty}).</li>
  * </ul>
  *
- * @param summary nulo enquanto o caso de uso não descreveu o lote
- * @param undoes  o lote que este desfaz; nulo se não é um desfazer
+ * @param summary nulo enquanto o caso de uso não descreveu a alteração
+ * @param undoes  a alteração que esta desfaz; nulo se não é um desfazer
  */
-public record OpenBatch(ChangeCause cause, String summary, Long undoes, List<AggregateChange> changes) {
+public record OpenChangeSet(ChangeCause cause, String summary, Long undoes, List<AggregateChange> changes) {
 
-	public OpenBatch {
+	public OpenChangeSet {
 		Objects.requireNonNull(cause, "cause must not be null");
 		changes = List.copyOf(changes);
 	}
 
-	public static OpenBatch of(ChangeCause cause) {
-		return new OpenBatch(cause, null, null, List.of());
+	public static OpenChangeSet of(ChangeCause cause) {
+		return new OpenChangeSet(cause, null, null, List.of());
 	}
 
 	/** Anota que o agregado {@code key} passou de {@code before} a {@code after}. */
-	public OpenBatch record(AggregateKey key, Object before, Object after) {
+	public OpenChangeSet record(AggregateKey key, Object before, Object after) {
 		List<AggregateChange> next = new ArrayList<>(changes);
 		int index = indexOf(key);
 		Object first = index < 0 ? before : changes.get(index).before();
@@ -44,17 +44,17 @@ public record OpenBatch(ChangeCause cause, String summary, Long undoes, List<Agg
 		else {
 			next.set(index, new AggregateChange(key, first, after));
 		}
-		return new OpenBatch(cause, summary, undoes, next);
+		return new OpenChangeSet(cause, summary, undoes, next);
 	}
 
-	/** O texto do lote para a tela; a última descrição vale. */
-	public OpenBatch describe(String newSummary) {
-		return new OpenBatch(cause, newSummary, undoes, changes);
+	/** O texto da alteração para a tela; a última descrição vale. */
+	public OpenChangeSet describe(String newSummary) {
+		return new OpenChangeSet(cause, newSummary, undoes, changes);
 	}
 
-	/** Marca este lote como o desfazer de {@code batchId}. */
-	public OpenBatch undoing(long batchId) {
-		return new OpenBatch(cause, summary, batchId, changes);
+	/** Marca esta alteração como o desfazer de {@code changeSetId}. */
+	public OpenChangeSet undoing(long changeSetId) {
+		return new OpenChangeSet(cause, summary, changeSetId, changes);
 	}
 
 	public boolean isEmpty() {

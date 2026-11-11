@@ -27,7 +27,7 @@ import dev.financas.ledger.domain.transaction.Transaction;
  * confere que o texto cita o valor, pede ao modelo local que diga se é pedido e casa. Guarda "achou", "nada" e
  * "ambíguo". Se a caixa ou o modelo falha, lança {@link OrderSourceUnavailable}: nada é guardado e a publicação
  * espera a fonte voltar. A busca de rede não segura a transação de escrita; só a gravação do resultado (e o
- * desempate com os "achou" do mesmo email) entra numa. Não passa por lote: a busca é fato externo e não muda nenhuma
+ * desempate com os "achou" do mesmo email) entra numa. Não passa por alteração: a busca é fato externo e não muda nenhuma
  * decisão (o nome vem pelo {@code OrderFound}).
  */
 @Service

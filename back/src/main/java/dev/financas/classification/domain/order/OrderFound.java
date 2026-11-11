@@ -8,7 +8,7 @@ import dev.financas.history.domain.DomainEvent;
 
 /**
  * A busca do email achou o pedido de uma transação (ADR-0045): o nome do pedido reage a ele. Separa achar de dar o
- * nome: a busca externa, que falha e volta, não refaz o lote do histórico.
+ * nome: a busca externa, que falha e volta, não refaz a alteração do histórico.
  *
  * @param transactionId a transação; nulo até o repositório gravar e preencher
  * @param items         o que foi comprado

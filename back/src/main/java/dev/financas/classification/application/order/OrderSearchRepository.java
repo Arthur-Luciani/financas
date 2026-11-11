@@ -8,7 +8,7 @@ import dev.financas.classification.domain.order.OrderSearch;
 import dev.financas.classification.domain.order.ReadOrder;
 
 /**
- * O resultado da busca por transação (port). Fato externo: não passa por lote. {@link #save} publica os eventos do
+ * O resultado da busca por transação (port). Fato externo: não passa por alteração. {@link #save} publica os eventos do
  * resultado (ADR-0045), dentro da transação do caso de uso.
  */
 public interface OrderSearchRepository {

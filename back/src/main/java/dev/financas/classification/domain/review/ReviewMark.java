@@ -6,7 +6,7 @@ import java.util.List;
 
 /**
  * A marca de revisão (ADR-0033, item 4): a transação saiu da fila por uma decisão da revisão. As que saem
- * juntas numa decisão apontam para a escolhida, que aponta para si mesma; é o que as agrupa (o id do lote
+ * juntas numa decisão apontam para a escolhida, que aponta para si mesma; é o que as agrupa (o id da alteração
  * só existe depois de gravado, e a marca entra nele para o desfazer levá-la).
  *
  * @param transactionId a transação revisada

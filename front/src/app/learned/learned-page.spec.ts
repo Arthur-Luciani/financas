@@ -232,7 +232,7 @@ describe('O que o Cofre aprendeu', () => {
     expect(el.querySelector('.standardize')).toBeNull();
   });
 
-  it('com nomes em maiúsculas, mostra a prévia e grava num lote só', async () => {
+  it('com nomes em maiúsculas, mostra a prévia e grava numa alteração só', async () => {
     proposals = [
       { payeeId: 7, from: 'PADARIA DO ZE', to: 'Padaria do Ze' },
       { payeeId: 8, from: 'MERCADO BOM PRECO', to: 'Mercado Bom Preco' },
@@ -248,7 +248,7 @@ describe('O que o Cofre aprendeu', () => {
 
     click(button(banner, 'Padronizar estes 2 nomes'));
     const post = http.expectOne((r) => r.method === 'POST' && r.url === '/api/payees/standardize');
-    post.flush({ count: 2, batchId: 9 });
+    post.flush({ count: 2, changeSetId: 9 });
     proposals = [];
     answer();
     await harness.fixture.whenStable();
@@ -540,7 +540,7 @@ describe('O que o Cofre aprendeu', () => {
       click(button(panel(), 'Salvar e ir'));
       const req = http.expectOne((r) => r.method === 'PUT' && r.url === '/api/payees/7');
       expect(req.request.body).toEqual({ nickname: 'Aurora Vilanova' });
-      req.flush({ payee: { id: 7 }, batchId: 9 });
+      req.flush({ payee: { id: 7 }, changeSetId: 9 });
       answer();
       harness.detectChanges();
       expect(opened()).toBe('Feira');
@@ -690,7 +690,7 @@ describe('O que o Cofre aprendeu', () => {
 
     const req = http.expectOne((r) => r.method === 'PUT' && r.url === '/api/payees/7');
     expect(req.request.body).toEqual({ nickname: 'Aurora Vilanova' });
-    req.flush({ payee: { id: 7 }, batchId: 9 });
+    req.flush({ payee: { id: 7 }, changeSetId: 9 });
   });
 
   it('o nome sem cadastro é cadastrado antes de salvar', async () => {
@@ -704,8 +704,8 @@ describe('O que o Cofre aprendeu', () => {
 
     const create = http.expectOne((r) => r.method === 'POST' && r.url === '/api/payees');
     expect(create.request.body).toEqual({ name: 'PIX MARKETPLACE' });
-    create.flush({ payee: { id: 20 }, batchId: 10 });
-    http.expectOne((r) => r.method === 'PUT' && r.url === '/api/payees/20').flush({ payee: { id: 20 }, batchId: 11 });
+    create.flush({ payee: { id: 20 }, changeSetId: 10 });
+    http.expectOne((r) => r.method === 'PUT' && r.url === '/api/payees/20').flush({ payee: { id: 20 }, changeSetId: 11 });
   });
 
   it('o nome sem cadastro que foi cadastrado mas não salvou continua aberto, com o erro', async () => {
@@ -717,7 +717,7 @@ describe('O que o Cofre aprendeu', () => {
     harness.detectChanges();
     click(button(pix, 'Salvar'));
 
-    http.expectOne((r) => r.method === 'POST' && r.url === '/api/payees').flush({ payee: { id: 20 }, batchId: 10 });
+    http.expectOne((r) => r.method === 'POST' && r.url === '/api/payees').flush({ payee: { id: 20 }, changeSetId: 10 });
     http
       .expectOne((r) => r.method === 'PUT' && r.url === '/api/payees/20')
       .flush({ code: 'INVALID', message: 'Não deu' }, { status: 400, statusText: 'Bad Request' });
@@ -783,7 +783,7 @@ describe('O que o Cofre aprendeu', () => {
     click(button(primor, 'Juntar os dois'));
     const merge = http.expectOne((r) => r.method === 'POST' && r.url === '/api/payees/8/merge');
     expect(merge.request.body).toEqual({ name: 'PRIMOR LTDA' });
-    merge.flush({ payee: { id: 8 }, batchId: 12 });
+    merge.flush({ payee: { id: 8 }, changeSetId: 12 });
     answer();
   });
 
@@ -812,7 +812,7 @@ describe('O que o Cofre aprendeu', () => {
     click(button(aurora.querySelector<HTMLElement>('.confirm')!, 'Não é este favorecido'));
     const separate = http.expectOne((r) => r.method === 'POST' && r.url === '/api/payees/7/separate');
     expect(separate.request.body).toEqual({ kind: 'NAME', value: 'AURORA' });
-    separate.flush({ payee: { id: 7 }, batchId: 13 });
+    separate.flush({ payee: { id: 7 }, changeSetId: 13 });
   });
 
   it('liga e desliga uma regra do favorecido sem fechar o favorecido', async () => {
@@ -821,7 +821,7 @@ describe('O que o Cofre aprendeu', () => {
     click(button(aurora.querySelector('app-rule-list')!, 'Desligar'));
     const req = http.expectOne((r) => r.method === 'PUT' && r.url === '/api/rules/2');
     expect(req.request.body.enabled).toBe(false);
-    req.flush({ rule: rule(2, 7, { enabled: false }), batchId: 14 });
+    req.flush({ rule: rule(2, 7, { enabled: false }), changeSetId: 14 });
     answer();
     harness.detectChanges();
     expect(item('Aurora').classList).toContain('active');
@@ -834,7 +834,7 @@ describe('O que o Cofre aprendeu', () => {
     click(ups[1]);
     const req = http.expectOne((r) => r.method === 'PUT' && r.url === '/api/rules/order');
     expect(req.request.body).toEqual({ ids: [1, 5, 2, 3, 4] });
-    req.flush({ batchId: 15 });
+    req.flush({ changeSetId: 15 });
   });
 
   it('"+ Nova regra para …" abre o diálogo de regra já com o favorecido na condição', async () => {

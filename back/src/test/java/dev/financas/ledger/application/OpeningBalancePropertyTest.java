@@ -22,7 +22,7 @@ import net.jqwik.api.statistics.Statistics;
 
 import dev.financas.boot.support.PropertyContext;
 import dev.financas.history.application.Recorded;
-import dev.financas.history.application.UndoBatchUseCase;
+import dev.financas.history.application.UndoChangeSetUseCase;
 import dev.financas.ledger.application.account.CreateAccountUseCase;
 import dev.financas.ledger.application.balance.AnchorsUseCase;
 import dev.financas.ledger.application.transaction.ClassifyTransactionUseCase;
@@ -33,9 +33,9 @@ import dev.financas.ledger.domain.account.AccountType;
 import dev.financas.ledger.domain.transaction.Transaction;
 
 /**
- * O saldo na data da primeira âncora é a âncora (ADR-0014, item 8) depois de qualquer lote: lançar à
+ * O saldo na data da primeira âncora é a âncora (ADR-0014, item 8) depois de qualquer alteração: lançar à
  * mão antes ou depois dela, classificar como gasto ou como transferência entre as contas suas, gravar
- * outra âncora e desfazer um lote qualquer (inclusive um desfazer). E a conta tem no máximo uma
+ * outra âncora e desfazer uma alteração qualquer (inclusive um desfazer). E a conta tem no máximo uma
  * abertura.
  *
  * Um contexto para a classe toda; cada tentativa usa contas novas.
@@ -72,11 +72,11 @@ class OpeningBalancePropertyTest {
 			context.bean(AnchorsUseCase.class)
 				.record(accounts.get(i), DAY.plusDays(10), BigDecimal.valueOf(anchors.get(i), 2));
 		}
-		List<Long> batches = new ArrayList<>();
+		List<Long> changeSets = new ArrayList<>();
 		for (Step step : steps) {
-			Optional<Long> batch = run(step, accounts, batches);
-			Statistics.label("passos aceitos").collect(step.kind(), batch.isPresent());
-			batch.ifPresent(batches::add);
+			Optional<Long> changeSet = run(step, accounts, changeSets);
+			Statistics.label("passos aceitos").collect(step.kind(), changeSet.isPresent());
+			changeSet.ifPresent(changeSets::add);
 			for (long account : accounts) {
 				assertThat(context.bean(AnchorsUseCase.class).list(account).checks().getFirst().matches())
 					.as("saldo na primeira âncora depois de %s", step)
@@ -105,8 +105,8 @@ class OpeningBalancePropertyTest {
 			.ofMaxSize(15);
 	}
 
-	/** Roda o passo; devolve o lote que dá para desfazer, ou vazio se não houve ou foi recusado. */
-	private static Optional<Long> run(Step s, List<Long> accounts, List<Long> batches) {
+	/** Roda o passo; devolve a alteração que dá para desfazer, ou vazio se não houve ou foi recusado. */
+	private static Optional<Long> run(Step s, List<Long> accounts, List<Long> changeSets) {
 		long account = pick(accounts, s.a());
 		LocalDate day = DAY.plusDays(s.b() % 21);
 		try {
@@ -116,11 +116,11 @@ class OpeningBalancePropertyTest {
 							null, null));
 				case EXPENSE -> classify(account, s.b(), market);
 				case TRANSFER -> classify(account, s.b(), accounts.get(0) == account ? accounts.get(1) : accounts.get(0));
-				// o lote da âncora não se desfaz: desfazê-lo depois é recusado
+				// a alteração da âncora não se desfaz: desfazê-la depois é recusado
 				case ANCHOR -> context.bean(AnchorsUseCase.class).record(account, day, s.amount());
-				case UNDO -> batches.isEmpty() ? null : undo(pick(batches, s.b()));
+				case UNDO -> changeSets.isEmpty() ? null : undo(pick(changeSets, s.b()));
 			};
-			return recorded == null ? Optional.empty() : Optional.ofNullable(recorded.batchId());
+			return recorded == null ? Optional.empty() : Optional.ofNullable(recorded.changeSetId());
 		}
 		catch (IllegalArgumentException | IllegalStateException refused) {
 			return Optional.empty();
@@ -138,8 +138,8 @@ class OpeningBalancePropertyTest {
 				: context.bean(ClassifyTransactionUseCase.class).classify(pick(candidates, index).id(), counterAccount);
 	}
 
-	private static Recorded<?> undo(long batchId) {
-		Long undone = context.bean(UndoBatchUseCase.class).execute(batchId);
+	private static Recorded<?> undo(long changeSetId) {
+		Long undone = context.bean(UndoChangeSetUseCase.class).execute(changeSetId);
 		return undone == null ? null : new Recorded<>(null, undone);
 	}
 

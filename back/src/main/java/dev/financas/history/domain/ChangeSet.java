@@ -7,19 +7,19 @@ import java.util.Objects;
 import java.util.function.BiPredicate;
 
 /**
- * Um lote gravado no histórico, com o antes e o depois de cada agregado que mudou.
+ * Uma alteração gravada no histórico, com o antes e o depois de cada agregado que mudou.
  *
- * @param undoes   o lote que este desfaz; nulo se não é um desfazer
- * @param undoneBy o lote que desfez este; nulo se não foi desfeito
+ * @param undoes   a alteração que esta desfaz; nulo se não é um desfazer
+ * @param undoneBy a alteração que desfez esta; nulo se não foi desfeita
  */
-public record ChangeBatch(long id, Instant at, ChangeCause cause, String summary, Long undoes, Long undoneBy,
+public record ChangeSet(long id, Instant at, ChangeCause cause, String summary, Long undoes, Long undoneBy,
 		List<AggregateChange> changes) {
 
 	private static final String UNDO_PREFIX = "Desfazer: ";
 
 	private static final String REDO_PREFIX = "Refazer: ";
 
-	public ChangeBatch {
+	public ChangeSet {
 		Objects.requireNonNull(at, "at must not be null");
 		Objects.requireNonNull(cause, "cause must not be null");
 		Objects.requireNonNull(summary, "summary must not be null");
@@ -33,11 +33,11 @@ public record ChangeBatch(long id, Instant at, ChangeCause cause, String summary
 	 * (na ordem inversa, as filhas antes da mãe). Assim um lançamento de fato volta para a transação
 	 * recriada antes que a outra o largue.
 	 *
-	 * @throws IllegalStateException se o lote já foi desfeito ou não se desfaz
+	 * @throws IllegalStateException se a alteração já foi desfeita ou não se desfaz
 	 */
 	public List<UndoStep> undoSteps() {
 		if (undoneBy != null) {
-			throw new IllegalStateException("Este lote já foi desfeito");
+			throw new IllegalStateException("Esta alteração já foi desfeita");
 		}
 		if (!cause.undoable()) {
 			throw new IllegalStateException(
@@ -63,7 +63,7 @@ public record ChangeBatch(long id, Instant at, ChangeCause cause, String summary
 	}
 
 	/**
-	 * Os agregados que não estão mais como o lote os deixou (conflito pelo estado, ADR-0010).
+	 * Os agregados que não estão mais como a alteração os deixou (conflito pelo estado, ADR-0010).
 	 *
 	 * @param asLeft o agregado da chave está como este "depois" (nulo = não existe)? Quem chama dá o
 	 *               critério: o desfazer não conta o que a fonte revisou depois
@@ -76,7 +76,7 @@ public record ChangeBatch(long id, Instant at, ChangeCause cause, String summary
 	}
 
 	/**
-	 * O resumo do lote que desfaz este: "Desfazer: X"; desfazer um "Desfazer: X" é "Refazer: X", e
+	 * O resumo da alteração que desfaz esta: "Desfazer: X"; desfazer um "Desfazer: X" é "Refazer: X", e
 	 * desfazer um "Refazer: X" volta a "Desfazer: X", sem encadear prefixos.
 	 */
 	public String undoSummary() {

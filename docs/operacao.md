@@ -264,7 +264,7 @@ subida; os das subidas anteriores e o `backups\` daquela pasta são apagados, ma
 - **Erro na janela:** se a demo não abrir, a janela fica esperando uma tecla e diz o motivo. O script usa o registro da própria instalação (`install.json` ao lado de `setup\`, por isso o atalho de um ensaio paralelo usa o jar do ensaio); "não é a demonstração" quer dizer que a versão instalada é anterior a esse modo: atualize o Cofre.
 - **Porta ocupada:** o script diz quem usa a 7321 (nome e PID). Uma demo anterior ainda aberta é o caso comum.
 - **O que ela tem:** sete meses de uma pessoa fictícia, semeados na subida pelos casos de uso de sempre (a
-  fonte de demonstração, a sincronização e um lote "Dados da demonstração"); o roteiro do que mostrar está em
+  fonte de demonstração, a sincronização e uma alteração "Dados da demonstração"); o roteiro do que mostrar está em
   [`desenvolvimento.md`](desenvolvimento.md#demonstração). A semeadura leva poucos segundos e vai para o log da janela ("Demonstração semeada em N ms").
 - **Rede local e celular:** descartado (D3). A demo nunca passa pelo `tailscale serve`.
 
@@ -300,7 +300,7 @@ tem o botão **Buscar de novo**: busca na hora e mostra o resultado, ou o motivo
 ## Os pedidos do email
 
 O Cofre pode procurar no Gmail o email de compra de cada gasto, para saber o que foi comprado (ADR-0042, ADR-0044), e dá esse nome à transação
-quando a pessoa não deu nome (num lote do histórico, desfazível). **Só o IMAP do Google é chamado** (`imap.gmail.com:993`), e o Cofre só lê:
+quando a pessoa não deu nome (numa alteração do histórico, desfazível). **Só o IMAP do Google é chamado** (`imap.gmail.com:993`), e o Cofre só lê:
 abre "Todos os e-mails" para leitura e nunca marca, move nem apaga. Do email guarda apenas o que extraiu e o `Message-ID`, nunca o corpo.
 
 A leitura é de um **modelo local** no [Ollama](https://ollama.com) (NuExtract 3), que roda na própria máquina: o texto do email nunca sai

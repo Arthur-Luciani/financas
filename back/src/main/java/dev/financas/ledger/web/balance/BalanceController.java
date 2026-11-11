@@ -54,20 +54,20 @@ class BalanceController {
 			throw new IllegalArgumentException("Informe a data e o saldo");
 		}
 		Recorded<AnchorsUseCase.Anchors> recorded = anchors.record(id, request.date(), request.balance());
-		return AnchorsView.of(recorded.value(), recorded.batchId());
+		return AnchorsView.of(recorded.value(), recorded.changeSetId());
 	}
 
 	record AnchorRequest(@Nullable LocalDate date, @Nullable BigDecimal balance) {
 	}
 
 	/**
-	 * @param batchId o lote do histórico ao gravar; nulo na leitura ou se a abertura não mudou
+	 * @param changeSetId a alteração do histórico ao gravar; nulo na leitura ou se a abertura não mudou
 	 */
-	record AnchorsView(List<AnchorView> anchors, List<DateRange> coverage, @Nullable Long batchId) {
+	record AnchorsView(List<AnchorView> anchors, List<DateRange> coverage, @Nullable Long changeSetId) {
 
-		static AnchorsView of(AnchorsUseCase.Anchors anchors, Long batchId) {
+		static AnchorsView of(AnchorsUseCase.Anchors anchors, Long changeSetId) {
 			return new AnchorsView(anchors.checks().stream().map(AnchorView::of).toList(), anchors.coverage(),
-					batchId);
+					changeSetId);
 		}
 	}
 

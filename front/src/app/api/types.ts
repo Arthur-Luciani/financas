@@ -63,18 +63,18 @@ export type TransactionChange = S['dev.financas.ledger.web.transaction.Transacti
 
 // ---------------------------------------------------------------- Histórico
 
-export type ChangeCause = NonNullable<Batch['cause']>;
+export type ChangeCause = NonNullable<ChangeSet['cause']>;
 
-export type Batch = S['dev.financas.history.web.BatchView'];
+export type ChangeSet = S['dev.financas.history.web.ChangeSetView'];
 
 /** Uma página do histórico (`GET /api/history`). */
-export type BatchPage = S['dev.financas.history.web.HistoryController.HistoryResponse'];
+export type ChangeSetPage = S['dev.financas.history.web.HistoryController.HistoryResponse'];
 
-/** Só no front: o erro da API: `{code, message}`; no conflito de desfazer, os lotes que ainda têm efeito. */
+/** Só no front: o erro da API: `{code, message}`; no conflito de desfazer, as alterações que ainda têm efeito. */
 export interface ApiError {
   code: 'INVALID' | 'NOT_FOUND' | 'CONFLICT' | 'UNDO_CONFLICT' | 'SOURCE' | 'INTERNAL' | 'HOST_NOT_ALLOWED';
   message: string;
-  conflicts?: Batch[];
+  conflicts?: ChangeSet[];
 }
 
 // ---------------------------------------------------------------- Classificação
@@ -100,7 +100,7 @@ export type Correction = S['dev.financas.classification.web.correction.Correctio
 export type CorrectionResult = S['dev.financas.classification.web.correction.CorrectionController.CorrectionResponse'];
 /** O que uma decisão gravou (a correção, a revisão e a regra devolvem): o aviso sai só disto (#476). */
 export type Outcome = S['dev.financas.classification.web.correction.OutcomeView'];
-/** A regra gravada pelo editor, com o lote e o que ela ensinou. */
+/** A regra gravada pelo editor, com a alteração e o que ela ensinou. */
 export type RuleChange = S['dev.financas.classification.web.rule.RuleController.RuleChange'];
 
 export type PreviewChange = S['dev.financas.classification.application.rule.PreviewReport.Change'];

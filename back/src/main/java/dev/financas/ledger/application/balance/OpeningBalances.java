@@ -18,8 +18,8 @@ import dev.financas.ledger.domain.transaction.Transaction;
 
 /**
  * O saldo de abertura da conta (ADR-0014, item 8), refeito pela âncora mais antiga: quando ela é
- * gravada e quando um lote mexe nos lançamentos da conta ({@link OpeningBalanceOnBatchClose}).
- * Precisa estar num lote: a troca entra nele.
+ * gravada e quando uma alteração mexe nos lançamentos da conta ({@link OpeningBalanceOnChangeSetClose}).
+ * Precisa estar numa alteração: a troca entra nela.
  */
 @Component
 public class OpeningBalances {
@@ -40,7 +40,7 @@ public class OpeningBalances {
 	/**
 	 * Refaz a abertura: a atual muda no lugar (mesmo id e mesmos lançamentos), é criada se falta ou
 	 * apagada se os lançamentos já batem com a âncora. Sem âncora, nada. Se a conta tem mais de uma
-	 * abertura (o desfazer de um lote que a apagou, depois de outro que a criou, a traz de volta sem a
+	 * abertura (o desfazer de uma alteração que a apagou, depois de outro que a criou, a traz de volta sem a
 	 * marca, que é uma por conta), fica uma só: a marcada.
 	 */
 	public void refresh(Account account) {

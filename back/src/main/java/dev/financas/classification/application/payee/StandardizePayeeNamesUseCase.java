@@ -25,7 +25,7 @@ import dev.financas.ledger.domain.transaction.Transaction;
 /**
  * Padronizar nomes (#145): grava como apelido o nome que o banco manda todo em maiúsculas, escrito como
  * o Cofre mostra ({@code DisplayNames}), nos favorecidos que ainda não têm apelido (e só quando o apelido cabe no limite). Quem já tem apelido
- * nunca é lido nem escrito. A prévia mostra o que vai mudar; o lote vai para o histórico e se desfaz.
+ * nunca é lido nem escrito. A prévia mostra o que vai mudar; a alteração vai para o histórico e se desfaz.
  */
 @Component
 public class StandardizePayeeNamesUseCase {
@@ -62,13 +62,13 @@ public class StandardizePayeeNamesUseCase {
 	public record Proposal(long payeeId, String from, String to) {
 	}
 
-	/** O que o lote gravaria agora; vazio se não há o que padronizar. */
+	/** O que a alteração gravaria agora; vazia se não há o que padronizar. */
 	@Transactional(readOnly = true)
 	public List<Proposal> preview() {
 		return candidates().stream().map(c -> new Proposal(c.payee().id(), c.from(), c.to())).toList();
 	}
 
-	/** Grava os apelidos num lote só; sem proposta, não abre lote ({@code batchId} nulo). */
+	/** Grava os apelidos numa alteração só; sem proposta, não abre alteração ({@code changeSetId} nulo). */
 	@Transactional
 	public Recorded<Integer> apply() {
 		return recorder.recorded(ChangeCause.PAYEES, () -> {

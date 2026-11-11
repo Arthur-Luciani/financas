@@ -140,18 +140,18 @@ class ReceivablePixFlowTest extends ClassificationFlowTest {
 		assertThat(receivable("Jô")).isNull();
 	}
 
-	// O favorecido de quem tem documento já nasce com o lançamento (fora do lote); o lote desfaz a regra e a conta.
+	// O favorecido de quem tem documento já nasce com o lançamento (fora da alteração); a alteração desfaz a regra e a conta.
 	@Test
 	void undoingTheCorrectionRemovesTheRuleAndTheClassification() {
 		long checking = checking("Caixa");
 		long debtor = owedBy(checking, category("Jantares F"), "Kiko", "2026-09-10");
 		JsonNode pix = person(checking, "20.00", "2026-09-20", "Kiko Melo", "40450560677");
-		long batch = correct(pix.get("id").asLong(), Map.of("scope", "ONLY_THIS", "accountId", debtor)).ok()
-			.get("batchId")
+		long changeSet = correct(pix.get("id").asLong(), Map.of("scope", "ONLY_THIS", "accountId", debtor)).ok()
+			.get("changeSetId")
 			.asLong();
 		assertThat(rulesTo(debtor)).hasSize(1);
 
-		undo(batch).ok();
+		undo(changeSet).ok();
 
 
 		assertThat(rulesTo(debtor)).isEmpty();

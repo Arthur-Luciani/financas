@@ -19,7 +19,7 @@
   --list-cols-narrow: 48px minmax(0, 1fr) 84px;
 }
 
-.batch {
+.changeSet {
   gap: 12px;
   padding: 6px 0;
 }
