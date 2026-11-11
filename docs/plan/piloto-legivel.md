@@ -356,11 +356,68 @@ issue. A trava passa a ler o arquivo do estado.
 
 ### Pronto quando
 - `node --test tools/*.test.mjs` e `node tools/verificar.mjs` verdes.
-- Desta sessão, um `repository_dispatch` de teste (issue de mentira, evento `comecei`) é aceito pela API (`204`). O
-  resultado vai no Handoff.
+- ~~Desta sessão, um `repository_dispatch` de teste (issue de mentira, evento `comecei`) é aceito pela API (`204`).~~
+  Saiu na parada da etapa 2 (opção C, [resposta na issue](https://github.com/Arthur-Luciani/financas/issues/514#issuecomment-6801946935)):
+  o `repository_dispatch` chegando ao workflow é item do ensaio no primeiro uso real (etapa 4, "Pronto quando").
 - `grep -n "milestone\|piloto:reserva\|conferir-desenho" .claude/skills/etapa/SKILL.md` não acha nada.
 
 ### Handoff
+
+**Feito.**
+- `tools/piloto.mjs`: `eventoDaSessao(payload, estado)`, pura, traduz o `client_payload` no evento da máquina e o
+  confere (issue, etapa e evento obrigatórios; `parei` com `dados.pergunta.texto` e ao menos uma opção; `pr` com
+  `dados.numero`; a etapa tem de ser a do estado). O `tratar` ganha o `repository_dispatch`: outro `event_type` é
+  ignorado com uma linha no log; o payload recusado é um `::warning::` e nada é gravado; o válido vai ao `aplicar`
+  como qualquer evento (e o par fora da tabela, como `comecei` em `parada`, é o aviso de sempre).
+- `tools/piloto.test.mjs`: os payloads válidos e os recusados (`eventoDaSessao`) e o `executar` com o
+  `repository_dispatch` (`comecei`, `parei`, `pr`, os recusados, o fora da tabela e o outro `event_type`).
+- `.github/workflows/piloto.yml`: `repository_dispatch` com `types: [piloto]`.
+- `.claude/skills/etapa/SKILL.md`: os eventos (payload, a chamada, as 3 tentativas); a issue e a trava pelo
+  `estado/<N>.json` da branch `piloto`; a reserva virou `comecei`; o passo 7 manda o `pr` ao abrir o PR e ao
+  continuar um (a pendência da etapa 1); a parada virou `parei`, sem milestone; saiu o 6.2 (etapa com `### Desenho`
+  continua sendo parada); a resposta de uma parada vem de `resposta`. A sessão não comenta mais na issue.
+- `.claude/agents/conferir-contrato.md`: a primeira linha do parecer diz que é automático, postado pela sessão.
+- `docs/operacao.md`, "O Piloto": a linha do `repository_dispatch` na tabela e "Os eventos da sessão".
+
+**Decisões.**
+- A issue e a etapa aceitam número ou texto só de dígitos (`"514"`), porque o JSON escrito à mão costuma vir assim;
+  o resto é recusado.
+- A sessão de uma issue sem estado é um `::warning::` (só a sessão manda `repository_dispatch`, então é algo
+  estranho, ao contrário do `issues: closed` de uma issue qualquer).
+- Na trava, `executando` segue (como o contrato diz): é a sessão anterior que o vigia ainda não deu por caída, e a
+  nova parte da branch dela. O `comecei` só vai em `disparada`; o `pr`, só quando o estado não é `em_revisao`, para não
+  encher o log de avisos.
+- A issue sem `## Etapas` e o `[x]` que diverge do estado encerram a sessão com o motivo no resumo, sem comentário:
+  a sessão não fala mais na issue.
+- Sem número no disparo, a sessão pega a issue em `disparada` de `desde` mais antigo (o que o milestone fazia).
+- `parei` recusa a opção sem `letra` ou sem `texto` (texto não vazio): a opção quebrada derrubava o texto da parada
+  no meio dos efeitos, e nada era gravado (achado do `/code-review`).
+- Ao continuar um PR em `disparada`, a sessão manda o `comecei` antes de tudo, e o `pr` logo depois do push, antes do
+  parecer; ao abrir um PR, o `pr` também vem antes do parecer. Sem isso o vigia redisparava a sessão que ainda
+  corrigia, e o CI ou o parecer que chegassem antes do `pr` só esperavam a passada seguinte do vigia (achados do
+  `/code-review`).
+
+**Pegadinhas.**
+- O `event_type` chega ao workflow como `github.event.action`; o `client_payload`, como `github.event.client_payload`.
+- O `parei` só vale em `disparada` e `executando` (a tabela): a sessão que continua um PR com o estado já em
+  `em_revisao` (só num disparo à mão) não consegue parar pelo evento.
+
+**A parada.** A primeira sessão parou no teste do `204`: o controle de permissões dela bloqueou o
+`POST /repos/{owner}/{repo}/dispatches` antes de a chamada sair, então não se sabe se o GitHub ou o proxy aceitariam.
+O usuário respondeu "Opção C": o teste sai do "Pronto quando" desta etapa e fica para o primeiro uso real, que o PR
+final já lista. A segunda sessão só retomou a branch, rodou de novo os testes e abriu o PR.
+
+**Pendências descobertas.**
+- O `repository_dispatch` saindo da sessão da nuvem não foi provado (a parada, acima). Se o primeiro uso real mostrar
+  o mesmo bloqueio, o fluxo novo inteiro não anda: a skill pede o `dispatches` liberado no prompt da tarefa agendada
+  "etapa". → resolvida (etapa 4: o PR final lista o `repository_dispatch` chegando entre o que só o primeiro uso prova;
+  o que falhar nele vira `bug`).
+- O texto da parada mostra só a pergunta e as opções; o `porque`, o `feito` e a `branch` do `parei` ficam guardados,
+  mas não aparecem. → #514, etapa 3 (a parada no formato novo, com o "já feito" num `<details>`).
+- O `pr` aceita qualquer número, sem conferir que é o PR aberto da etapa. → descartada (quem manda é a sessão, que
+  acabou de abrir ou continuar o PR; um número errado cai no relógio do vigia, que redispara).
+- O `parei` em `em_revisao` (acima). → descartada (só acontece num disparo à mão; o vigia leva a issue a
+  `disparada` antes de pedir a sessão, e a tabela não muda sem o usuário).
 
 ## 3. O App na issue
 

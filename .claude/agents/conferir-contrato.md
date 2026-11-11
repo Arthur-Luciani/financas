@@ -70,6 +70,8 @@ Mudança fora do contrato **sem** essa anotação é desvio, por boa que seja.
 Só o texto do comentário, pronto para a sessão postar sem editar, neste formato:
 
 ```
+> Parecer automático do subagente `conferir-contrato`, postado pela sessão do Piloto (ADR-0037 e ADR-0049).
+
 ## Parecer do conferir-contrato — etapa <k>
 
 Base `<base>`, commit `<sha curto>`.
@@ -89,6 +91,8 @@ Base `<base>`, commit `<sha curto>`.
 <!-- conferir-contrato: aprovado sha=<sha completo> -->
 ```
 
+- A **primeira linha** é o aviso de que o parecer é automático, como no modelo: o comentário sai com o nome do
+  usuário, e é ela que diz quem escreveu.
 - A **última linha** é o marcador, e só ele: `aprovado` quando **nenhuma** linha da tabela é `desvio` e as duas
   listas são "nada"; `reprovado` em qualquer outro caso. Item `não verificável` não reprova sozinho, mas é dito
   — exceto um Comportamento sem teste no diff, que é `desvio` (não é "não verificável": o teste não existe).

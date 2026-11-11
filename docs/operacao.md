@@ -731,6 +731,7 @@ mão. A etapa da vez continua sendo o primeiro item sem `[x]` do checklist, que 
 | `workflow_run` do CI, ou um comentário com `<!-- conferir-contrato: … -->` num PR | **Portão**: se o PR é da etapa da vez, com base `entrega/*`, CI verde no SHA atual, parecer `aprovado` para esse SHA e `Revisar: não`, a issue em `em_revisao` recebe o `aprovado`: squash na entrega, a branch da etapa apagada (a `entrega/*` e a de fork ficam; falha ao apagar é só aviso), o `[x]` e a próxima sessão disparada (ou o PR final aberto, se era a última). Tudo no mesmo job, porque o que o `GITHUB_TOKEN` faz não dispara outros workflows |
 | `pull_request` fechado e mergeado, base `entrega/**` | O merge do usuário numa etapa `Revisar: sim` (`mergeada`): marca o `[x]` e dispara a próxima ou abre o PR final |
 | `issues` fechada | A issue com estado vai para `concluida` |
+| `repository_dispatch` com `event_type: piloto` | **Os eventos da sessão** (`comecei`, `parei`, `pr`; veja abaixo): a sessão da etapa diz que começou, que parou com uma pergunta ou que abriu o PR, e a issue anda na tabela. Outro `event_type` é ignorado |
 | `schedule` (de hora em hora, no minuto 17) e `push` na `main` em `docs/plan/**` | **Vigia**: lê os estados da branch `piloto` e entrega o relógio a cada issue. Redispara a sessão pedida há mais de 1 hora sem `comecei`, a que está em `executando` sem sinal há mais de 6 horas e a do PR de etapa parado há mais de 2 horas por motivo da sessão (CI vermelho, parecer reprovado ou ausente, conflito), somando uma tentativa; na terceira, a issue vai para `parada` com uma pergunta do próprio Piloto. Também cobre o evento perdido na fila: o PR em revisão que passa no portão é mergeado, o já mergeado segue, a issue fechada vai para `concluida` e a que esperava o plano é disparada quando ele chega à `main` |
 | `workflow_dispatch` | Com o número de uma issue, ela entra no Piloto (`iniciar`): confere o contrato e dispara, espera o plano (`aguardando_plano`) ou, com o PR da etapa aberto, vai para `em_revisao`; sem número, roda o vigia |
 
@@ -757,6 +758,25 @@ da gravação, a transição não é gravada, e o próximo evento ou o vigia a r
 dali, senão a sessão o trata como contexto inerte (o prompt está na etapa 6 do plano). O endpoint é um recurso em
 pesquisa e o cabeçalho `anthropic-beta` tem data; se mudar, ajuste em `tools/piloto.mjs` (`disparar`).
 
+**Os eventos da sessão.** A sessão da etapa não comenta na issue: avisa o workflow com um `POST
+/repos/{owner}/{repo}/dispatches` (`gh api repos/{owner}/{repo}/dispatches --input <arquivo.json>`, resposta `204`), com o token do GitHub da sessão
+(pede escrita no repositório). O evento não aparece em lugar nenhum além do log do `piloto.yml`. O payload:
+
+```json
+{ "event_type": "piloto",
+  "client_payload": { "issue": 514, "etapa": 2, "evento": "parei", "dados": { "pergunta": {
+    "texto": "…?", "porque": "…", "opcoes": [{ "letra": "A", "texto": "…", "recomendada": true }],
+    "feito": "…", "branch": "feat/514-…" } } } }
+```
+
+`comecei` é a reserva (o estado vai de `disparada` a `executando`, e o vigia só pede outra sessão depois de 6 horas
+sem sinal) e não leva `dados`; `parei` leva a pergunta, com o texto e ao menos uma opção, e leva a issue a `parada`;
+`pr` leva `dados.numero` e a issue a `em_revisao`, de onde o portão e o merge a fazem andar. A issue, a etapa e o evento
+são obrigatórios, e a etapa tem de ser a do estado (`eventoDaSessao` em `tools/piloto.mjs`); o payload que falha é só um
+`::warning::` no log, com o estado intacto. O GitHub aceita até 10 propriedades no topo do `client_payload`, então tudo
+o que é da pergunta vai em `dados`. Se o `dispatches` falha 3 vezes, a sessão encerra sem comentar, e o relógio a pede
+de novo. A sessão não sabe a própria URL: quem a guarda no estado é o workflow, com a resposta do gatilho.
+
 **Quem pode liberar.** Só vale como parecer o comentário de `OWNER`, `MEMBER` ou `COLLABORATOR` do repositório, e o
 `sha=` do marcador tem de ser o do `head` do PR (ao menos 7 caracteres): um push depois do parecer o invalida. A
 sessão comenta com a conta do usuário, então passa.
@@ -782,8 +802,9 @@ que a tabela não prevê (o estado fica como está); `PR #N: sem merge (motivo)`
 `Vigia: #N: <estado>, <evento>` o que o vigia entregou a cada issue. O erro de uma chamada ao GitHub ou ao gatilho
 reprova o job (`::error::`), e o vigia tenta de novo na hora seguinte.
 
-**Parar e destravar.** A issue em `parada` espera o evento `seguir`, com a resposta, que a leva de volta a
-`disparada` (os comandos na issue chegam na etapa 4 da #514).
+**Parar e destravar.** A sessão que para manda o `parei` com a pergunta, e a issue fica em `parada` esperando o
+evento `seguir`, com a resposta, que a leva de volta a `disparada` e guarda o texto em `resposta`, onde a sessão
+seguinte o lê (os comandos na issue chegam na etapa 4 da #514).
 
 ## Apêndice: os scripts
 
