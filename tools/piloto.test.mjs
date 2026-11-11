@@ -1786,3 +1786,31 @@ describe('os formulários de issue e o contrato (#525)', () => {
     });
   }
 });
+
+describe('o if do job no piloto.yml (#528)', () => {
+  const yml = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../.github/workflows/piloto.yml'), 'utf8');
+  // O `if: >-` do job: as linhas mais indentadas que ele, juntas num texto só.
+  const [, bloco] = yml.match(/\n {4}if: >-\n((?: {6,}.*\n)+)/) ?? [];
+  const condicao = (bloco ?? '').replace(/\s+/g, ' ').trim();
+  // A cláusula do workflow_run: o parêntese que começa com `github.event_name != 'workflow_run'`, até fechar.
+  const clausula = (() => {
+    const inicio = condicao.indexOf("(github.event_name != 'workflow_run'");
+    if (inicio < 0) return '';
+    let nivel = 0;
+    for (let i = inicio; i < condicao.length; i++) {
+      if (condicao[i] === '(') nivel++;
+      if (condicao[i] === ')' && --nivel === 0) return condicao.slice(inicio, i + 1);
+    }
+    return '';
+  })();
+
+  test('o workflow_run só passa para o CI de um PR com base entrega/*', () => {
+    assert.ok(clausula, 'sem a cláusula do workflow_run no if do job');
+    assert.equal(clausula, "(github.event_name != 'workflow_run' || (github.event.workflow_run.event == 'pull_request' "
+      + "&& startsWith(github.event.workflow_run.pull_requests[0].base.ref, 'entrega/')))");
+  });
+
+  test('a cláusula do workflow_run entra no if com &&', () => {
+    assert.ok(condicao.startsWith(`\${{ ${clausula} &&`), condicao);
+  });
+});
