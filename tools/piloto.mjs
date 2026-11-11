@@ -215,9 +215,11 @@ const REGRAS = [
     para: (e, ev) => ({ ...e, estado: 'em_revisao', pr: ev.numero, tentativas: 0 }),
     efeitos: () => [{ tipo: 'painel' }],
   },
+  // A pergunta fica junto da resposta até o merge da etapa: o `/seguir A` (ou o `/seguir` sozinho, que segue a
+  // recomendada) só faz sentido com as opções, e a sessão seguinte as lê no estado.
   {
     de: ['parada'], evento: 'seguir',
-    para: (e, ev) => ({ ...e, estado: 'disparada', resposta: ev.texto ?? '', pergunta: null, tentativas: 0 }),
+    para: (e, ev) => ({ ...e, estado: 'disparada', resposta: ev.texto ?? '', tentativas: 0 }),
     efeitos: () => [{ tipo: 'reagir', reacao: 'entendi' }, { tipo: 'disparar' }, { tipo: 'painel' }],
   },
   {
@@ -228,13 +230,13 @@ const REGRAS = [
   {
     de: ['em_revisao'], evento: 'mergeada',
     quando: (e, ev, c) => ev.etapa === e.etapa && !!c.proximaEtapa,
-    para: (e, _ev, c) => ({ ...e, estado: 'disparada', etapa: c.proximaEtapa, pr: null, resposta: null, tentativas: 0 }),
+    para: (e, _ev, c) => ({ ...e, estado: 'disparada', etapa: c.proximaEtapa, pr: null, pergunta: null, resposta: null, tentativas: 0 }),
     efeitos: (_e, ev) => [{ tipo: 'marcar', etapa: ev.etapa }, { tipo: 'disparar' }, { tipo: 'painel' }],
   },
   {
     de: ['em_revisao'], evento: 'mergeada',
     quando: (e, ev, c) => ev.etapa === e.etapa && !c.proximaEtapa,
-    para: (e) => ({ ...e, estado: 'entrega_aberta', pr: null, resposta: null, tentativas: 0 }),
+    para: (e) => ({ ...e, estado: 'entrega_aberta', pr: null, pergunta: null, resposta: null, tentativas: 0 }),
     // O PR final antes do [x]: se ele falha, nada é gravado, e o vigia refaz o mergeada com a etapa ainda sem [x].
     efeitos: (_e, ev) => [{ tipo: 'pr_final' }, { tipo: 'marcar', etapa: ev.etapa }, { tipo: 'comentar', texto: 'entrega' }, { tipo: 'painel' }],
   },
@@ -347,6 +349,31 @@ export function eventoDaSessao(payload, estado) {
   if (estado.etapa !== etapa) return { aviso: `o ${tipo} da sessão na #${issue} é da etapa ${etapa}, e a do estado é a etapa ${estado.etapa}` };
   return { evento };
 }
+
+// ---------- os comandos do usuário ----------
+
+const COMANDO_PILOTO = /^\/piloto\s+(iniciar|pausar|status)$/i;
+const COMANDO_SEGUIR = /^\/seguir(?:\s+(.*))?$/is;
+
+/**
+ * Lê o comando de um comentário na issue: só a primeira linha, sem diferenciar maiúsculas. `/piloto iniciar`,
+ * `/piloto pausar` e `/piloto status` viram `{ tipo }`; `/seguir <decisão>` vira `{ tipo: 'seguir', texto }`, com o
+ * texto inteiro depois da palavra (vazio: a sessão segue a recomendada) e, depois de uma linha em branco, o resto do
+ * comentário, que é contexto para a sessão. Outra coisa (`/piloto qualquer`, texto sem `/`) dá null. Pura.
+ */
+export function lerComando(texto) {
+  const [primeira = '', ...resto] = String(texto ?? '').replace(/\r\n?/g, '\n').trim().split('\n');
+  const linha = primeira.trim();
+  const piloto = COMANDO_PILOTO.exec(linha);
+  if (piloto) return { tipo: piloto[1].toLowerCase() };
+  const seguir = COMANDO_SEGUIR.exec(linha);
+  if (!seguir) return null;
+  const contexto = resto.join('\n').trim();
+  return { tipo: 'seguir', texto: [(seguir[1] ?? '').trim(), contexto].filter(Boolean).join('\n\n') };
+}
+
+/** Só o dono do repositório comanda o Piloto, e só numa issue (o comentário num PR é outra coisa). */
+export const comentarioDeComando = (issue, comentario) => !issue?.pull_request && comentario?.author_association === 'OWNER';
 
 // ---------- o portão ----------
 
@@ -919,9 +946,15 @@ async function fazerEfeitos(ctx, n, estado, efeitos, evento) {
  */
 async function aplicar(ctx, n, evento) {
   const estado = await ctx.estados.lerEstado(n);
-  if (!estado && evento.tipo !== 'iniciar') { ctx.log(`#${n} não está no Piloto: ${evento.tipo} ignorado.`); return; }
-  const contexto = await montarContexto(ctx, n, evento);
-  if (evento.tipo === 'iniciar' && !contexto.aberta) { ctx.log(`::warning::#${n} está fechada: iniciar ignorado.`); return; }
+  // O comando numa issue fora do Piloto segue para a transição, que o recusa com o 😕 (sem ler a issue nem os planos:
+  // fora do Piloto, só o iniciar tem linha na tabela); os outros eventos só ficam no log.
+  if (!estado && evento.tipo !== 'iniciar' && !evento.comentario) { ctx.log(`#${n} não está no Piloto: ${evento.tipo} ignorado.`); return; }
+  const contexto = !estado && evento.tipo !== 'iniciar' ? { agora: ctx.agora, issue: n } : await montarContexto(ctx, n, evento);
+  if (evento.tipo === 'iniciar' && !contexto.aberta) {
+    ctx.log(`::warning::#${n} está fechada: iniciar ignorado.`);
+    await fazerEfeitos(ctx, n, estado, [{ tipo: 'reagir', reacao: 'confuso' }], evento);
+    return;
+  }
   const r = transicao(estado, evento, contexto);
   if (!r.valida) {
     ctx.log(`::warning::#${n}: ${r.aviso}.`);
@@ -1014,9 +1047,14 @@ async function tratar(ctx, nome, evento) {
       for (const numero of numeros) await isolar(ctx, `PR #${numero}`, () => avaliarEAprovar(ctx, numero));
       return;
     }
-    case 'issue_comment':
-      if (evento.issue?.pull_request && /conferir-contrato:/.test(evento.comment?.body ?? '')) await avaliarEAprovar(ctx, evento.issue.number);
-      return;
+    case 'issue_comment': {
+      if (evento.issue?.pull_request && /conferir-contrato:/.test(evento.comment?.body ?? '')) return avaliarEAprovar(ctx, evento.issue.number);
+      if (!comentarioDeComando(evento.issue, evento.comment)) return;
+      const comando = lerComando(evento.comment.body);
+      if (!comando) return;
+      log(`#${evento.issue.number}: comando ${comando.tipo} de ${evento.comment.user?.login ?? 'OWNER'}.`);
+      return aplicar(ctx, evento.issue.number, { ...comando, comentario: evento.comment.id });
+    }
     case 'pull_request': {
       const pr = evento.pull_request;
       if (evento.action !== 'closed' || !pr?.merged || !pr.base?.ref?.startsWith('entrega/')) return;

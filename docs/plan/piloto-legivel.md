@@ -101,7 +101,8 @@ Os nomes abaixo valem para todas as etapas. A etapa que precisar mudar um deles 
 - `pr` é o PR de etapa aberto (ou o PR final, em `entrega_aberta`).
 - `painel` é o id do comentário do painel.
 - `sessao` é a URL que o gatilho devolveu no último disparo.
-- `pergunta` existe só em `parada`. `resposta` é o texto do último `/seguir`, até o `pr` ou o merge seguinte.
+- `pergunta` nasce em `parada` e, depois do `/seguir`, fica ao lado da `resposta` (a sessão seguinte lê nela as
+  opções e a recomendada), até o merge da etapa. `resposta` é o texto do último `/seguir`, até o merge da etapa.
 - `anterior` existe só em `pausada`.
 - O `historico` guarda as últimas 200 transições.
 
@@ -590,3 +591,54 @@ leva o fluxo novo do começo ao fim, com o GitHub de mentira.
   explica que o milestone saiu).
 
 ### Handoff
+
+**Feito.**
+- `tools/piloto.mjs`: `lerComando(texto)` (pura): a primeira linha, sem diferenciar maiúsculas; `/piloto iniciar`,
+  `pausar` e `status` exatos; `/seguir` com o texto depois da palavra e, depois de uma linha em branco, o resto do
+  comentário. `comentarioDeComando(issue, comentario)`: só `OWNER`, só issue. O `tratar` leva o `issue_comment` com
+  comando ao `aplicar`, com o id do comentário, e o `reagir` (já pelo App desde a etapa 3) reage nele.
+- O comando numa issue sem estado vai à `transicao`, que o recusa com o 😕, sem ler a issue nem os planos; o
+  `/piloto iniciar` numa issue fechada também ganha o 😕.
+- `.github/workflows/piloto.yml`: o `if` aceita o `issue_comment` de `OWNER` numa issue (não PR) que cita `/piloto`
+  ou `/seguir`; o `concurrency` foi do workflow para o job.
+- `tools/piloto.test.mjs`: o `lerComando`; o `executar` com cada comando (aceito com 👀, recusado com 😕, de outro
+  autor, num PR, que não é comando); e o **ensaio de mesa**: a issue pequena (PR para a `main`, o CI verde sem merge,
+  o fechamento) e a de duas etapas (parada, `/seguir`, os dois merges pelo portão, o PR final e o fechamento), cada uma
+  de `/piloto iniciar` até `concluida`. O GitHub de mentira aceita outro número de PR e, no ensaio, registra o merge
+  como o GitHub faria (`registrarMerges`).
+- As skills `preparar` (no fim, o usuário comenta `/piloto iniciar`; sem milestone) e `etapa` (a `pergunta` ao lado da
+  `resposta`; o disparo à mão da issue de uma etapa), `docs/plan/processo.md` (item 7, reescrito no fluxo novo),
+  `docs/operacao.md` ("Os comandos", "Entrar no Piloto", "Parar e destravar", a linha do `issue_comment`) e a linha do
+  Piloto no `CLAUDE.md`, com o ADR-0049. Os formulários de issue não citam o milestone.
+
+**Decisões.**
+- O `/piloto iniciar agora` (texto a mais na linha) não é comando: o subcomando é a linha inteira. Já o `/seguir`
+  leva qualquer texto.
+- O `if` do workflow filtra com `contains` (barato e sem falso negativo por espaço); quem decide é o `lerComando`.
+- **A `pergunta` fica no estado depois do `/seguir`**, ao lado da `resposta`, e as duas saem no merge da etapa. O
+  "Decidido" desta etapa diz que o `/seguir` sem texto segue a recomendada porque a sessão lê a pergunta no estado, e
+  a etapa 1 a apagava no `seguir`. A linha do plano sobre o arquivo do estado mudou junto (achado do `/code-review`).
+- **O `concurrency` no job** (achado do `/code-review`): no workflow, todo comentário em qualquer issue, inclusive os
+  do App, entrava na fila antes do `if`, e o GitHub guarda um só run pendente por grupo, cancelando o anterior. Um
+  `/seguir` podia se perder assim, e o vigia não refaz comando. No job, o run pulado não entra; o que ainda se perder
+  fica sem reação, e o `docs/operacao.md` diz para comentar de novo.
+- A `resposta` vale até o merge da etapa, não até o `pr`: a sessão que volta por CI vermelho ainda precisa dela.
+
+**Pegadinhas.**
+- O painel e a parada do App citam os comandos, e o comentário do App dispara o `issue_comment`; quem barra é o
+  `OWNER` do `if` e do `comentarioDeComando` (o App não é `OWNER`). Não afrouxe os dois sem pensar nisso.
+- O `/seguir` responde com a letra da opção: sem a `pergunta` no estado, a sessão não saberia o que é "A".
+
+**Pendências descobertas.**
+- A issue reaberta em `concluida` não volta: o `iniciar` não tem linha lá. → #521.
+- O `/piloto iniciar` recusado pelo contrato não ganha o 😕 (a tabela dá só a recusa, que já é a resposta), e em
+  `pausada` grava um `pausada → pausada (iniciar)` no histórico. → descartada (é a tabela; o comentário da recusa já
+  responde ao usuário).
+- O `/piloto pausar` em `parada` seguido de `/piloto iniciar` recomeça sem a pergunta. → descartada (é a tabela: o
+  `iniciar` em `pausada` recomeça como uma issue sem estado, e a sessão nova encontra a branch e para de novo se for o
+  caso).
+- O que só o primeiro uso real prova (a branch `piloto` sem pai criada pelo `GITHUB_TOKEN`, o `repository_dispatch`
+  chegando, o App comentando e abrindo o PR final, o `issue_comment` do dono passando pelo `if`). → resolvida (no
+  corpo do PR desta etapa, que o PR final copia; o que falhar no primeiro uso vira `bug`).
+- O milestone **Piloto** continua aberto no GitHub. → resolvida (o "Decidido": o usuário o fecha à mão depois do merge
+  do PR final).

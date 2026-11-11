@@ -77,7 +77,9 @@ isso no resumo: quem acerta o estado é o workflow. O `iniciar` já recusa a iss
 (`docs/operacao.md`, "O contrato da issue"); numa issue sem `## Etapas`, encerre com o que falta no resumo.
 
 **A resposta de uma parada** (o `/seguir` do usuário) está no campo `resposta` do estado: é a decisão que destrava, e
-vale como parte do contrato desta sessão.
+vale como parte do contrato desta sessão. A `pergunta` da parada fica ao lado dela, com as opções: `/seguir A` é a
+opção A dali, e a `resposta` vazia (o `/seguir` sozinho) é a opção recomendada. A `branch` da pergunta é a de onde
+continuar.
 
 ## 2. A trava
 
@@ -231,8 +233,8 @@ em aberto, é parada). A branch sai da `main` (`fix/<N>-…`, `feat/<N>-…`, `c
 `conferir-contrato` não se aplica (não há plano); o `/code-review` sim, com `origin/main...HEAD`. O Handoff vai numa
 seção `## Handoff` no corpo do PR. Os eventos são os mesmos (`comecei`, `parei`, `pr`). Com o `pr`, a issue fica em
 `em_revisao` até o usuário mergear e ela fechar (`concluida`): o portão não faz merge na `main`, e o vigia não retoma
-esse PR (o motivo dele nunca é da sessão), então se a sessão cair ou o CI ficar vermelho, o usuário a dispara de novo
-(a trava do passo 2.3 continua no PR aberto). Acompanhe o PR até o CI ficar verde, como no passo 7.
+esse PR (o motivo dele nunca é da sessão), então se a sessão cair ou o CI ficar vermelho, o usuário dispara à mão a
+tarefa agendada "etapa" com `Issue #<N>` (a trava do passo 2.3 continua no PR aberto). Acompanhe o PR até o CI ficar verde, como no passo 7.
 
 ## 10. Resumo na sessão
 
