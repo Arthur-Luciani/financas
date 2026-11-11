@@ -478,6 +478,59 @@ formato fixo. O App também abre o PR final.
 
 ### Handoff
 
+**Feito.**
+- `.github/workflows/piloto.yml`: o passo `app` (`actions/create-github-app-token@v3`, `client-id` e `private-key` dos
+  segredos `PILOTO_APP_ID` e `PILOTO_APP_CHAVE`), só quando o `PILOTO_APP_ID` está no `env` do job e com
+  `continue-on-error`; o token chega ao `tools/piloto.mjs` como `PILOTO_APP_TOKEN`. Saiu o `PILOTO_GH_TOKEN`.
+- `tools/piloto.mjs`:
+  - os textos puros `textoDoPainel(estado, issue, etapas, agora)`, `textoDaParada(estado)`, `textoDaRecusa(faltas)`
+    e `textoDaEntrega(estado)`, e o `haQuanto`; saíram o `textoDoComentario` e os textos provisórios da etapa 1;
+  - o cliente do App (`ctx.app`): os comentários, o painel e as reações saem por ele (`falar`), e o PR final só abre
+    com ele; sem o token, o `GITHUB_TOKEN` com um `::warning::` por execução, e o PR final é pulado com o aviso dele;
+  - o painel lê o checklist da issue e os PRs de etapa mergeados na entrega (lidos uma vez por execução, `ctx.fechados`,
+    também usados pelo PR final).
+- `tools/piloto.test.mjs`: os instantâneos do Markdown (painel em revisão e parado, a primeira linha e os comandos de
+  cada estado, a issue de uma etapa, a parada da sessão e a do Piloto, a recusa, a entrega com e sem PR) e o
+  `executar` com e sem o token do App (quem escreve cada coisa, o painel criado uma vez e depois editado, o painel que
+  não se edita).
+- `docs/operacao.md`, "O Piloto": os segredos do App na tabela, o token pessoal saindo, como criar e instalar o App, e
+  o que ele escreve na issue.
+
+**Decisões.**
+- A assinatura do painel ganhou o `agora` (`textoDoPainel(estado, issue, etapas, agora)`): o "há quanto tempo" é
+  relativo, e a função continua pura. `issue` é a issue do GitHub (o corpo dá os títulos e os `[x]`); `etapas`, os PRs
+  de etapa mergeados (`[{ etapa, numero }]`); o PR da etapa da vez sai do estado.
+- Emojis do painel: ⏳ esperando o plano, 🚀 sessão pedida, 🛠️ em andamento, ⏸️ parada, 🔍 em revisão, 📦 entrega
+  pronta, 💤 pausada, ✅ concluída. Na tabela: ✅ feita, ▶️ a da vez andando, ⏸️ a da vez parada ou pausada, — o resto.
+  A entrega e a recusa ficam sem emoji ("Decidido").
+- "Etapa k de n" sai em `entrega_aberta` e `concluida` (todas feitas), e o "de n" sai quando o checklist não tem itens.
+- Os comandos do fim do painel são os que a tabela de transições aceita no estado: `parada`, `/seguir <letra>` mais
+  pausar e status; `pausada`, iniciar e status; `concluida`, nenhum; os outros, pausar e status. Eles só existem na
+  etapa 4, mas nada disto chega à `main` antes.
+- O link do PR final no aviso de entrega é o `#N`, que o GitHub transforma em link na issue (o texto não sabe o repo).
+- A parada do próprio Piloto (sem `feito` nem `branch`) fica sem o `<details>`; a parada sem recomendada pede a letra.
+- O texto que vem da sessão (pergunta e opções) fica numa linha só nas células e no negrito: a quebra desmontava a
+  tabela (achado do `/code-review`).
+- O painel que não se edita com 403 ou 422 (escrito pelo `GITHUB_TOKEN`, antes do App ou numa execução sem ele), além
+  do 404, dá lugar a um novo, com aviso; outro erro derruba a transição como antes. Sem isso, a primeira execução com o
+  App numa issue que já tinha painel travava a issue (achado do `/code-review`).
+- O passo do token com `continue-on-error`: uma chave errada cai no caminho sem App, em vez de derrubar todo evento
+  (achado do `/code-review`).
+- `client-id` em vez de `app-id` no `create-github-app-token@v3` (o `app-id` está obsoleto nele); os dois aceitam o
+  App ID, então o segredo continua `PILOTO_APP_ID` (vocabulário fixo).
+- O `reagir` já sai pelo App, como a etapa 4 pede.
+
+**Pegadinhas.**
+- O `secrets` não entra no `if` de um passo; o `env` do job entra. Por isso o `PILOTO_APP_ID` está no `env` do job.
+- O painel lê a issue depois do `marcar`: a etapa recém-mergeada já aparece com ✅.
+- O `::warning::PILOTO_APP_TOKEN ausente` sai uma vez por execução, no primeiro texto; o do PR final é outro aviso.
+
+**Pendências descobertas.**
+- O `docs/plan/fluxo-autonomo.md` ainda cita o `PILOTO_GH_TOKEN`. → descartada (é o plano encerrado da #299, registro;
+  o vivo é o `docs/operacao.md`).
+- O App comentando de verdade e o PR final aberto por ele rodando o CI. → resolvida (etapa 4: o PR final lista o que só
+  o primeiro uso real prova, e o usuário cria o App e grava os segredos antes do merge).
+
 ## 4. Os comandos e a saída do milestone
 
 **Revisar:** não — a revisão é o PR final (veja "Como usar").

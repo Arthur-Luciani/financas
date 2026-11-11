@@ -735,16 +735,54 @@ mão. A etapa da vez continua sendo o primeiro item sem `[x]` do checklist, que 
 | `schedule` (de hora em hora, no minuto 17) e `push` na `main` em `docs/plan/**` | **Vigia**: lê os estados da branch `piloto` e entrega o relógio a cada issue. Redispara a sessão pedida há mais de 1 hora sem `comecei`, a que está em `executando` sem sinal há mais de 6 horas e a do PR de etapa parado há mais de 2 horas por motivo da sessão (CI vermelho, parecer reprovado ou ausente, conflito), somando uma tentativa; na terceira, a issue vai para `parada` com uma pergunta do próprio Piloto. Também cobre o evento perdido na fila: o PR em revisão que passa no portão é mergeado, o já mergeado segue, a issue fechada vai para `concluida` e a que esperava o plano é disparada quando ele chega à `main` |
 | `workflow_dispatch` | Com o número de uma issue, ela entra no Piloto (`iniciar`): confere o contrato e dispara, espera o plano (`aguardando_plano`) ou, com o PR da etapa aberto, vai para `em_revisao`; sem número, roda o vigia |
 
-**Segredos do repositório** (Settings → Secrets and variables → Actions → Secrets; criados na etapa 6 da #299):
+**Segredos do repositório** (Settings → Secrets and variables → Actions → Secrets; os do gatilho criados na etapa 6
+da #299, os do App na #514):
 
 | Segredo | O que é |
 |---|---|
 | `PILOTO_GATILHO_URL` | a **Fire URL** do gatilho de API da tarefa agendada "etapa" (`https://api.anthropic.com/v1/claude_code/routines/<id>/fire`) |
 | `PILOTO_GATILHO_TOKEN` | o token desse gatilho (aparece uma vez, ao gerar) |
-| `PILOTO_GH_TOKEN` | token do GitHub (fine-grained, só este repositório, `pull-requests: write` e `contents: read`) para abrir o PR final: aberto pelo `GITHUB_TOKEN`, ele não rodaria o CI |
+| `PILOTO_APP_ID` | o **App ID** (ou o **Client ID**) do GitHub App do Piloto, da página do App |
+| `PILOTO_APP_CHAVE` | a chave privada do App, o conteúdo inteiro do `.pem` (de `-----BEGIN` a `-----END … KEY-----`) |
 
-Sem os segredos o workflow **não falha**: grava o estado e deixa um `::warning::` no log dizendo que o disparo ou o
-PR final foi pulado.
+O token pessoal que abria o PR final saiu com o App: depois do merge da #514, apague o segredo dele (o que vinha
+depois do `PILOTO_GATILHO_TOKEN` nesta tabela) e revogue o token no GitHub.
+
+Sem os segredos o workflow **não falha**: grava o estado e deixa um `::warning::` no log dizendo o que foi pulado. Sem
+os do gatilho, o disparo; sem os do App, o Piloto fala na issue com o `GITHUB_TOKEN` (como `github-actions`) e não
+abre o PR final (o aviso de entrega pronta diz para abrir `entrega/<N>-…` → `main` à mão).
+
+**O GitHub App do Piloto.** Quem fala na issue é um GitHub App pessoal, com nome e avatar próprios: o painel, a
+parada, a recusa e o aviso de entrega saem com o nome dele, e não com o do usuário. O token dele também abre o PR
+final, que assim roda o CI (o que o `GITHUB_TOKEN` abre não dispara outros workflows). O merge na entrega, o `[x]` e
+o estado continuam com o `GITHUB_TOKEN` (ADR-0049). O `piloto.yml` pede o token a cada execução
+(`actions/create-github-app-token`), só quando o `PILOTO_APP_ID` existe, e o passa ao `tools/piloto.mjs` como
+`PILOTO_APP_TOKEN`; se esse passo falhar (chave errada, App sem instalação), o job segue sem o token, com o aviso. Para
+criar, uma vez:
+
+1. GitHub → Settings (da conta) → Developer settings → GitHub Apps → **New GitHub App**. Nome: o que quiser (a
+   sugestão é `cofre-piloto`); Homepage URL: a do repositório; **Webhook**: desmarque **Active** (o App não recebe
+   eventos, só dá o token).
+2. **Repository permissions**: `Issues: Read and write`, `Pull requests: Read and write`, `Contents: Read-only`
+   (`Metadata: Read-only` vem junto). Nada mais. **Where can this GitHub App be installed?**: **Only on this account**.
+3. **Create GitHub App**. Na página dele, anote o **App ID** e, em **Private keys**, **Generate a private key** (baixa
+   o `.pem`).
+4. **Install App** → a sua conta → **Only select repositories** → `financas`.
+5. Grave os dois segredos (`PILOTO_APP_ID` e `PILOTO_APP_CHAVE`, tabela acima) e apague o `.pem` baixado.
+
+Para conferir: Actions → Piloto → Run workflow sem número (o vigia) e veja no log o passo `app` rodar, sem o aviso
+`PILOTO_APP_TOKEN ausente`.
+
+**O que o App escreve na issue.** Um **painel** (`<!-- piloto:painel -->`), criado no primeiro efeito `painel` e
+editado no lugar depois, pelo id guardado em `painel` no estado (se ele sumiu, nasce outro): a primeira linha diz o
+estado em palavras, com um emoji, a etapa (`k de n`) e há quanto tempo; depois a sessão, a entrega e o PR; uma tabela
+das etapas com o título do checklist, ✅ (feita), ▶️ (a da vez, andando), ⏸️ (a da vez, parada ou pausada) ou — e o PR
+de cada uma (os mergeados na entrega e o do estado); e, por último, os comandos que valem no estado. A **parada**
+(`<!-- piloto:parada etapa=<k> -->`) tem formato fixo: o título "⏸️ Etapa k parada: preciso de uma decisão", a
+pergunta e o porquê, uma tabela das opções com a recomendada em negrito, a resposta pronta (`/seguir <letra>`) e, num
+`<details>`, o que já foi feito e a branch. A **recusa** do `iniciar` lista o que falta no contrato; o **aviso de
+entrega** dá o número do PR final. Os textos são as funções `textoDoPainel`, `textoDaParada`, `textoDaRecusa` e
+`textoDaEntrega` do `tools/piloto.mjs`, com o Markdown fixado nos testes.
 
 **A ordem dos efeitos.** A `transicao` devolve os efeitos como dados (`mergear`, `marcar`, `pr_final`, `comentar`,
 `painel`, `reagir`, `disparar`), e o `executar` os faz sempre assim: todos menos o `disparar`, a gravação do estado e

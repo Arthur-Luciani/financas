@@ -4,7 +4,8 @@ import { describe, test } from 'node:test';
 import {
   DISPARO_HORAS, MAX_HISTORICO, MAX_TENTATIVAS, PARADO_HORAS, SEM_SINAL_HORAS,
   contratoDaIssue, corpoDoPrFinal, deConfianca, etapaDaVez, eventoDaSessao, eventoDoVigia, executar, handoffsDoPlano, marcarEtapa, mensagemDoCommit,
-  nomeDaEntrega, perguntaDoPiloto, planoDaIssue, portao, textoDoDisparo, tipoDaMaioria, transicao,
+  haQuanto, nomeDaEntrega, perguntaDoPiloto, planoDaIssue, portao, textoDaEntrega, textoDaParada, textoDaRecusa, textoDoDisparo,
+  textoDoPainel, tipoDaMaioria, transicao,
 } from './piloto.mjs';
 
 /** O contrato mínimo de uma issue do Piloto (processo.md, item 3): o que o vigia exige antes de disparar. */
@@ -845,7 +846,7 @@ function githubDeMentira(estado = {}) {
     if (metodo === 'DELETE' && caminho.startsWith('/git/refs/heads/')) return dados.falharDelete ? resposta({ message: 'Reference does not exist' }, 422) : semCorpo();
     if (metodo === 'PUT' && caminho === '/pulls/7/merge') return dados.falharMerge ? resposta({ message: 'conflito' }, 409) : resposta({ merged: true });
     if (metodo === 'POST' && caminho === '/pulls') return dados.falharPrFinal ? resposta({ message: 'erro' }, 500) : resposta({ number: 50, html_url: 'https://x/50' });
-    if (metodo === 'PATCH' && /^\/issues\/comments\/\d+$/.test(caminho)) return resposta({ id: Number(caminho.split('/').pop()) });
+    if (metodo === 'PATCH' && /^\/issues\/comments\/\d+$/.test(caminho)) return dados.falharPainel ? resposta({ message: 'não' }, dados.falharPainel) : resposta({ id: Number(caminho.split('/').pop()) });
     if (metodo === 'POST' && /^\/issues\/comments\/\d+\/reactions$/.test(caminho)) return resposta({ id: 1 });
     if (caminho === '/issues/299') return resposta(dados.issue);
     const outra = /^\/issues\/(\d+)$/.exec(caminho);
@@ -869,7 +870,7 @@ function githubDeMentira(estado = {}) {
   return { fetch, escritas, dados };
 }
 
-const AMBIENTE = { GITHUB_REPOSITORY: 'o/r', GITHUB_TOKEN: 't', PILOTO_GATILHO_URL: 'https://gatilho/fire', PILOTO_GATILHO_TOKEN: 'g', PILOTO_GH_TOKEN: 'p' };
+const AMBIENTE = { GITHUB_REPOSITORY: 'o/r', GITHUB_TOKEN: 't', PILOTO_GATILHO_URL: 'https://gatilho/fire', PILOTO_GATILHO_TOKEN: 'g', PILOTO_APP_TOKEN: 'p' };
 const eventoCi = { workflow_run: { head_sha: SHA, pull_requests: [{ number: 7 }] } };
 const AGORA_EXEC = new Date('2026-10-27T12:00:00Z');
 const rodar = (gh, nome, evento, ambiente = AMBIENTE, log = () => {}) => executar({ nome, evento, ambiente, fetch: gh.fetch, agora: AGORA_EXEC, log });
@@ -1090,7 +1091,7 @@ describe('executar: o portão e o merge', () => {
     assert.deepEqual(gh.escritas, []);
   });
 
-  test('a última etapa abre o PR final com o PILOTO_GH_TOKEN e grava entrega_aberta com ele', async () => {
+  test('a última etapa abre o PR final com o token do App e grava entrega_aberta com ele', async () => {
     const gh = githubDeMentira({ estados: { 299: emRevisao() }, issue: { number: 299, title: 'Trabalho grande', state: 'open', body: '## Etapas\n\n- [x] a\n- [ ] b\n' } });
     await rodar(gh, 'workflow_run', eventoCi);
     const final = gh.escritas.find((e) => e.caminho === '/pulls');
@@ -1262,5 +1263,229 @@ describe('executar: o vigia e os outros eventos', () => {
     gh.dados.issues = [gh.dados.issue, outra];
     await assert.rejects(rodar(gh, 'schedule', {}), /#299/);
     assert.deepEqual(disparos(gh).map((d) => d.corpo.text), ['Issue #12']);
+  });
+});
+
+// Os instantâneos do Markdown: o texto é a interface com o usuário, e mudar o formato tem de aparecer neste diff.
+describe('os textos do App na issue', () => {
+  const AGORA_TEXTO = new Date('2026-11-11T18:00:00Z');
+  const ISSUE = { body: '## Etapas\n\n- [x] Máquina de estados\n- [x] Sinais da sessão\n- [ ] O App na issue\n- [ ] Comandos | milestone\n\n## Pronto quando\n\nx\n' };
+  const NO_PAINEL = { versao: 1, issue: 514, estado: 'em_revisao', etapa: 3, desde: '2026-11-11T17:35:00Z', entrega: 'entrega/514-piloto-legivel', pr: 521, sessao: 'https://claude.ai/code/s1' };
+  const MERGEADOS = [{ etapa: 1, numero: 518 }, { etapa: 2, numero: 519 }];
+
+  test('painel: estado com emoji, etapa k de n, há quanto tempo, sessão, entrega, PR, a tabela, o marcador e os comandos', () => {
+    assert.equal(textoDoPainel(NO_PAINEL, ISSUE, MERGEADOS, AGORA_TEXTO), [
+      '**🔍 PR da etapa em revisão** · etapa 3 de 4 · há 25 min',
+      '',
+      '- Sessão: https://claude.ai/code/s1',
+      '- Entrega: `entrega/514-piloto-legivel`',
+      '- PR: #521',
+      '',
+      '| # | Etapa | | PR |',
+      '|---|---|---|---|',
+      '| 1 | Máquina de estados | ✅ | #518 |',
+      '| 2 | Sinais da sessão | ✅ | #519 |',
+      '| 3 | O App na issue | ▶️ | #521 |',
+      '| 4 | Comandos \\| milestone | — | — |',
+      '',
+      '<!-- piloto:painel -->',
+      'Comandos: `/piloto pausar` · `/piloto status`',
+    ].join('\n'));
+  });
+
+  test('painel parado: ⏸️ na etapa da vez e o /seguir entre os comandos', () => {
+    const texto = textoDoPainel({ ...NO_PAINEL, estado: 'parada', pr: null, sessao: null, desde: '2026-11-11T15:00:00Z' }, ISSUE, MERGEADOS, AGORA_TEXTO);
+    assert.equal(texto, [
+      '**⏸️ Parada: espera a sua decisão** · etapa 3 de 4 · há 3 h',
+      '',
+      '- Entrega: `entrega/514-piloto-legivel`',
+      '',
+      '| # | Etapa | | PR |',
+      '|---|---|---|---|',
+      '| 1 | Máquina de estados | ✅ | #518 |',
+      '| 2 | Sinais da sessão | ✅ | #519 |',
+      '| 3 | O App na issue | ⏸️ | — |',
+      '| 4 | Comandos \\| milestone | — | — |',
+      '',
+      '<!-- piloto:painel -->',
+      'Comandos: `/seguir <letra>` · `/piloto pausar` · `/piloto status`',
+    ].join('\n'));
+  });
+
+  test('painel em cada estado: o nome, e os comandos que a tabela aceita nele', () => {
+    const primeira = (estado) => textoDoPainel({ ...NO_PAINEL, estado }, ISSUE, MERGEADOS, AGORA_TEXTO).split('\n')[0];
+    const comandos = (estado) => textoDoPainel({ ...NO_PAINEL, estado }, ISSUE, MERGEADOS, AGORA_TEXTO).split('\n').at(-1);
+    assert.equal(primeira('aguardando_plano'), '**⏳ Esperando o merge do plano na `main`** · etapa 3 de 4 · há 25 min');
+    assert.equal(primeira('disparada'), '**🚀 Sessão pedida** · etapa 3 de 4 · há 25 min');
+    assert.equal(primeira('executando'), '**🛠️ Sessão em andamento** · etapa 3 de 4 · há 25 min');
+    assert.equal(primeira('entrega_aberta'), '**📦 Entrega pronta para a sua revisão** · há 25 min');
+    assert.equal(primeira('pausada'), '**💤 Pausada** · etapa 3 de 4 · há 25 min');
+    assert.equal(primeira('concluida'), '**✅ Concluída** · há 25 min');
+    assert.equal(comandos('pausada'), 'Comandos: `/piloto iniciar` · `/piloto status`');
+    assert.equal(comandos('concluida'), '<!-- piloto:painel -->');
+  });
+
+  test('painel da issue de uma etapa: sem entrega, o PR do estado na única linha', () => {
+    const texto = textoDoPainel({ ...NO_PAINEL, entrega: null, etapa: 1, pr: 30 }, { body: '## Etapas\n\n- [ ] corrigir\n' }, [], AGORA_TEXTO);
+    assert.match(texto, /^\*\*🔍 PR da etapa em revisão\*\* · etapa 1 de 1/);
+    assert.ok(!texto.includes('Entrega:'));
+    assert.match(texto, /\| 1 \| corrigir \| ▶️ \| #30 \|/);
+  });
+
+  test('painel sem checklist nem data: sem o "de n" e sem o "há"', () => {
+    assert.equal(textoDoPainel({ ...NO_PAINEL, desde: null }, { body: '' }, [], AGORA_TEXTO).split('\n')[0], '**🔍 PR da etapa em revisão** · etapa 3');
+  });
+
+  test('haQuanto arredonda para baixo, em min, h e dias', () => {
+    const desde = '2026-11-11T12:00:00Z';
+    const em = (iso) => haQuanto(desde, new Date(iso));
+    assert.equal(em('2026-11-11T12:00:30Z'), 'agora há pouco');
+    assert.equal(em('2026-11-11T12:59:59Z'), 'há 59 min');
+    assert.equal(em('2026-11-11T13:00:00Z'), 'há 1 h');
+    assert.equal(em('2026-11-12T11:59:00Z'), 'há 23 h');
+    assert.equal(em('2026-11-12T12:00:00Z'), 'há 1 dia');
+    assert.equal(em('2026-11-14T12:00:00Z'), 'há 3 dias');
+    assert.equal(haQuanto(undefined, AGORA_TEXTO), null);
+  });
+
+  test('parada: título, pergunta e porquê, a tabela com a recomendada, a resposta pronta e o feito num <details>', () => {
+    const pergunta = {
+      texto: 'Desfazer apaga o favorecido?', porque: 'Ele nasce fora da alteração.',
+      opcoes: [{ letra: 'A', texto: 'O favorecido fica', recomendada: true }, { letra: 'B', texto: 'Só nasce na alteração', recomendada: false }],
+      feito: 'Tudo o mais da etapa.', branch: 'feat/483-x',
+    };
+    assert.equal(textoDaParada({ etapa: 2, pergunta }), [
+      '<!-- piloto:parada etapa=2 -->',
+      '## ⏸️ Etapa 2 parada: preciso de uma decisão',
+      '',
+      '**Desfazer apaga o favorecido?**',
+      '',
+      'Ele nasce fora da alteração.',
+      '',
+      '| | Opção |',
+      '|---|---|',
+      '| **A** | **O favorecido fica** (recomendada) |',
+      '| B | Só nasce na alteração |',
+      '',
+      'Responda `/seguir A` (ou `/seguir` e o que quiser dizer).',
+      '',
+      '<details><summary>O que já foi feito</summary>',
+      '',
+      'Tudo o mais da etapa.',
+      '',
+      'Branch: `feat/483-x`',
+      '',
+      '</details>',
+    ].join('\n'));
+  });
+
+  test('parada do próprio Piloto: sem feito nem branch, sem o <details>', () => {
+    const texto = textoDaParada({ etapa: 2, pergunta: perguntaDoPiloto(2) });
+    assert.match(texto, /^<!-- piloto:parada etapa=2 -->\n## ⏸️ Etapa 2 parada: preciso de uma decisão\n\n\*\*A sessão da etapa 2 caiu/);
+    assert.match(texto, /\| \*\*A\*\* \| \*\*tentar de novo \(`\/seguir A`\)\*\* \(recomendada\) \|/);
+    assert.ok(texto.endsWith('Responda `/seguir A` (ou `/seguir` e o que quiser dizer).'));
+  });
+
+  test('parada com quebra de linha no texto vindo da sessão: a pergunta e as opções ficam numa linha', () => {
+    const texto = textoDaParada({ etapa: 1, pergunta: { texto: 'A\nou B?', opcoes: [{ letra: 'A', texto: 'manter\n porque x | y', recomendada: true }] } });
+    assert.ok(texto.includes('**A ou B?**'));
+    assert.ok(texto.includes('| **A** | **manter porque x \\| y** (recomendada) |'));
+  });
+
+  test('parada sem recomendada pede a letra', () => {
+    const texto = textoDaParada({ etapa: 1, pergunta: { texto: 'A ou B?', opcoes: [{ letra: 'A', texto: 'a' }, { letra: 'B', texto: 'b' }] } });
+    assert.ok(texto.includes('Responda `/seguir` e a letra da opção (ou o que quiser dizer).'));
+    assert.ok(!texto.includes('recomendada'));
+  });
+
+  test('recusa: o que falta e como recomeçar', () => {
+    assert.equal(textoDaRecusa(['`## Pronto quando` com o critério verificável', 'exatamente um rótulo de tipo']), [
+      'O contrato desta issue não está completo, e o Piloto não a iniciou. Falta:',
+      '',
+      '- `## Pronto quando` com o critério verificável',
+      '- exatamente um rótulo de tipo',
+      '',
+      'Corrija o corpo e comente `/piloto iniciar` de novo.',
+    ].join('\n'));
+  });
+
+  test('entrega: o PR final; sem ele, o que fazer à mão', () => {
+    assert.equal(textoDaEntrega({ pr: 530, entrega: 'entrega/514-x' }), 'Entrega pronta para a sua revisão: PR #530.');
+    assert.equal(textoDaEntrega({ pr: null, entrega: 'entrega/514-x' }),
+      'Entrega pronta para a sua revisão, mas o PR final não foi aberto (falta o token do App): abra `entrega/514-x` → `main` à mão.');
+  });
+});
+
+describe('executar: quem fala na issue', () => {
+  const SEM_APP = { ...AMBIENTE, PILOTO_APP_TOKEN: undefined };
+  const comentarios = (gh) => gh.escritas.filter((e) => /^\/issues\/(\d+\/comments|comments\/\d+)/.test(e.caminho));
+  const ultimaEtapa = () => ({ estados: { 299: emRevisao() }, issue: { number: 299, title: 'Trabalho grande', state: 'open', body: '## Etapas\n\n- [x] a\n- [ ] b\n' } });
+
+  test('com o token do App, o painel, a parada e a entrega saem pelo App; o estado, o merge e o [x], pelo GITHUB_TOKEN', async () => {
+    const gh = githubDeMentira(ultimaEtapa());
+    await rodar(gh, 'workflow_run', eventoCi);
+    assert.ok(comentarios(gh).length >= 2);
+    assert.ok(comentarios(gh).every((e) => e.token === 'Bearer p'));
+    assert.equal(gh.escritas.find((e) => e.caminho === '/pulls').token, 'Bearer p');
+    for (const caminho of ['/pulls/7/merge', '/issues/299']) assert.equal(gh.escritas.find((e) => e.caminho === caminho).token, 'Bearer t', caminho);
+    assert.ok(gravacoes(gh).every((g) => g.token === 'Bearer t'));
+    assert.equal(gh.escritas.find((e) => e.caminho === '/issues/299/comments').corpo.body, 'Entrega pronta para a sua revisão: PR #50.');
+
+    const parou = githubDeMentira({ estados: { 299: emRevisao({ estado: 'executando', pr: null }) } });
+    await rodar(parou, 'repository_dispatch', { action: 'piloto', client_payload: { issue: 299, etapa: 2, evento: 'parei', dados: { pergunta: PERGUNTA } } });
+    const parada = parou.escritas.find((e) => e.caminho === '/issues/299/comments');
+    assert.equal(parada.token, 'Bearer p');
+    assert.match(parada.corpo.body, /^<!-- piloto:parada etapa=2 -->\n## ⏸️ Etapa 2 parada/);
+    assert.match(parada.corpo.body, /Branch: `feat\/514-x`/);
+  });
+
+  test('sem o token do App: fala com o GITHUB_TOKEN, avisa uma vez e não abre o PR final', async () => {
+    const gh = githubDeMentira(ultimaEtapa());
+    const linhas = [];
+    await rodar(gh, 'workflow_run', eventoCi, SEM_APP, (l) => linhas.push(l));
+    assert.ok(comentarios(gh).every((e) => e.token === 'Bearer t'));
+    assert.equal(gh.escritas.some((e) => e.metodo === 'POST' && e.caminho === '/pulls'), false);
+    assert.equal(linhas.filter((l) => l.startsWith('::warning::PILOTO_APP_TOKEN ausente: o Piloto fala')).length, 1);
+    assert.ok(linhas.some((l) => l.startsWith('::warning::PILOTO_APP_TOKEN ausente: PR final')));
+    assert.equal(gh.dados.estados[299].estado, 'entrega_aberta');
+    assert.match(gh.escritas.find((e) => e.caminho === '/issues/299/comments').corpo.body, /não foi aberto \(falta o token do App\)/);
+  });
+
+  test('o painel nasce uma vez, guarda o id e depois é editado no lugar, com a tabela das etapas e os PRs mergeados', async () => {
+    const gh = githubDeMentira({ fechados: [{ number: 6, merged_at: '2026-10-27T08:00:00Z', body: 'Refs #299\n\n<!-- piloto:etapa 1 -->' }] });
+    await rodar(gh, 'workflow_dispatch', { inputs: { issue: '299' } });
+    const criado = gh.escritas.find((e) => e.metodo === 'POST' && e.caminho === '/issues/299/comments');
+    assert.match(criado.corpo.body, /^\*\*🚀 Sessão pedida\*\* · etapa 2 de 3 · agora há pouco/);
+    assert.match(criado.corpo.body, /\| 1 \| a \| ✅ \| #6 \|\n\| 2 \| b \| ▶️ \| — \|\n\| 3 \| c \| — \| — \|/);
+    assert.equal(gh.dados.estados[299].painel, 1000);
+
+    gh.escritas.length = 0;
+    await rodar(gh, 'repository_dispatch', { action: 'piloto', client_payload: { issue: 299, etapa: 2, evento: 'comecei' } });
+    assert.deepEqual(comentarios(gh).map((e) => `${e.metodo} ${e.caminho}`), ['PATCH /issues/comments/1000']);
+    assert.match(comentarios(gh)[0].corpo.body, /^\*\*🛠️ Sessão em andamento\*\*/);
+    assert.match(comentarios(gh)[0].corpo.body, /- Sessão: https:\/\/claude\.ai\/code\/s/);
+  });
+
+  test('o painel de outro autor (403) ou apagado (404) dá lugar a um novo; outro erro derruba a transição', async () => {
+    for (const status of [403, 404, 422]) {
+      const gh = githubDeMentira({ estados: { 299: emRevisao({ estado: 'disparada', pr: null }) }, falharPainel: status });
+      await rodar(gh, 'repository_dispatch', { action: 'piloto', client_payload: { issue: 299, etapa: 2, evento: 'comecei' } });
+      assert.deepEqual(comentarios(gh).map((e) => `${e.metodo} ${e.caminho}`), ['PATCH /issues/comments/77', 'POST /issues/299/comments'], String(status));
+      assert.equal(gh.dados.estados[299].painel, 1000);
+      assert.equal(gh.dados.estados[299].estado, 'executando');
+    }
+    const gh = githubDeMentira({ estados: { 299: emRevisao({ estado: 'disparada', pr: null }) }, falharPainel: 500 });
+    await assert.rejects(rodar(gh, 'repository_dispatch', { action: 'piloto', client_payload: { issue: 299, etapa: 2, evento: 'comecei' } }), /500/);
+    assert.equal(gh.dados.estados[299].estado, 'disparada');
+  });
+
+  test('a recusa sai pelo App, com o que falta', async () => {
+    const gh = githubDeMentira();
+    Object.assign(gh.dados.issue, { body: '## Etapas\n\n- [ ] uma\n' });
+    await rodar(gh, 'workflow_dispatch', { inputs: { issue: '299' } });
+    const [recusa] = gh.escritas;
+    assert.equal(recusa.token, 'Bearer p');
+    assert.match(recusa.corpo.body, /Falta:\n\n- `## Pronto quando`/);
+    assert.ok(recusa.corpo.body.endsWith('Corrija o corpo e comente `/piloto iniciar` de novo.'));
   });
 });

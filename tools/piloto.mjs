@@ -46,7 +46,7 @@ function itensDasEtapas(corpo) {
       return;
     }
     const m = nivel > 0 && ITEM.exec(linha);
-    if (m) itens.push({ linha: i, feito: m[2] !== ' ' });
+    if (m) itens.push({ linha: i, feito: m[2] !== ' ', titulo: linha.slice(m[0].length).trim() });
   });
   return { linhas, itens };
 }
@@ -472,42 +472,121 @@ export function corpoDoPrFinal({ numero, plano, etapas }) {
 }
 
 // ---------- os textos na issue ----------
-// Provisórios: a etapa 3 da #514 os troca pelos do App (painel com a tabela das etapas, parada no formato fixo).
+// O que o App diz na issue: o painel (editado no lugar), a parada, a recusa e a entrega. Puros, com o Markdown fixado
+// nos testes: o texto é a interface com o usuário.
 
-const NOMES_DOS_ESTADOS = {
-  aguardando_plano: 'esperando o merge do plano na main',
-  disparada: 'sessão pedida',
-  executando: 'sessão em andamento',
-  parada: 'parada: espera uma decisão',
-  em_revisao: 'PR da etapa em revisão',
-  entrega_aberta: 'entrega pronta para a revisão',
-  pausada: 'pausada',
-  concluida: 'concluída',
+/** Cada estado em palavras, com o emoji da primeira linha do painel. */
+const ESTADOS_NO_PAINEL = {
+  aguardando_plano: ['⏳', 'Esperando o merge do plano na `main`'],
+  disparada: ['🚀', 'Sessão pedida'],
+  executando: ['🛠️', 'Sessão em andamento'],
+  parada: ['⏸️', 'Parada: espera a sua decisão'],
+  em_revisao: ['🔍', 'PR da etapa em revisão'],
+  entrega_aberta: ['📦', 'Entrega pronta para a sua revisão'],
+  pausada: ['💤', 'Pausada'],
+  concluida: ['✅', 'Concluída'],
 };
 
-export function textoDoPainel(estado) {
-  const linhas = [`**Piloto:** ${NOMES_DOS_ESTADOS[estado.estado] ?? estado.estado}${estado.etapa ? `, etapa ${estado.etapa}` : ''}, desde ${estado.desde}.`];
+/** Os comandos que a tabela de transições aceita em cada estado (o que o painel lembra no fim). */
+const COMANDOS_DO_ESTADO = {
+  parada: ['/seguir <letra>', '/piloto pausar', '/piloto status'],
+  pausada: ['/piloto iniciar', '/piloto status'],
+  concluida: [],
+};
+const COMANDOS_DE_SEMPRE = ['/piloto pausar', '/piloto status'];
+
+/** "há 25 min", "há 3 h", "há 2 dias": o tempo desde `desde`, arredondado para baixo; null sem data válida. */
+export function haQuanto(desde, agora) {
+  if (!Number.isFinite(Date.parse(desde))) return null;
+  const minutos = Math.max(0, Math.floor((agora.getTime() - Date.parse(desde)) / 60_000));
+  if (minutos < 60) return minutos < 1 ? 'agora há pouco' : `há ${minutos} min`;
+  const horas = Math.floor(minutos / 60);
+  if (horas < 24) return `há ${horas} h`;
+  const dias = Math.floor(horas / 24);
+  return `há ${dias} ${dias === 1 ? 'dia' : 'dias'}`;
+}
+
+/** Uma linha só: a quebra (o texto da pergunta vem da sessão) quebraria a tabela e o negrito do Markdown. */
+const numaLinha = (texto) => String(texto ?? '').replace(/\s*\n\s*/g, ' ').trim();
+/** O | de um título de etapa ou de uma opção quebraria a tabela do Markdown. */
+const naCelula = (texto) => numaLinha(texto).replace(/\|/g, '\\|');
+
+/**
+ * O painel da issue: o estado em palavras com o emoji, a etapa (`k de n`) e há quanto tempo; a sessão, a entrega e o
+ * PR; a tabela das etapas, com o título do checklist da `issue` (o corpo), a situação de cada uma e o PR (os de
+ * `etapas`, `[{ etapa, numero }]`, os PRs já mergeados na entrega; o da etapa atual sai do estado); o marcador e os
+ * comandos que valem no estado.
+ */
+export function textoDoPainel(estado, issue, etapas, agora) {
+  const itens = itensDasEtapas(issue?.body ?? '').itens;
+  const [emoji, nome] = ESTADOS_NO_PAINEL[estado.estado] ?? ['❔', estado.estado];
+  const etapa = estado.etapa && !['entrega_aberta', 'concluida'].includes(estado.estado)
+    ? ` · etapa ${estado.etapa}${itens.length ? ` de ${itens.length}` : ''}` : '';
+  const quanto = haQuanto(estado.desde, agora);
+  const linhas = [`**${emoji} ${nome}**${etapa}${quanto ? ` · ${quanto}` : ''}`, ''];
   if (estado.sessao) linhas.push(`- Sessão: ${estado.sessao}`);
   if (estado.entrega) linhas.push(`- Entrega: \`${estado.entrega}\``);
   if (estado.pr) linhas.push(`- PR: #${estado.pr}`);
+  if (itens.length) {
+    const prs = new Map((etapas ?? []).map((e) => [e.etapa, e.numero]));
+    const atualParada = ['parada', 'pausada'].includes(estado.estado);
+    if (linhas.at(-1) !== '') linhas.push('');
+    linhas.push('| # | Etapa | | PR |', '|---|---|---|---|');
+    itens.forEach((item, i) => {
+      const k = i + 1;
+      const atual = k === estado.etapa && !item.feito && !['entrega_aberta', 'concluida'].includes(estado.estado);
+      const situacao = item.feito ? '✅' : atual ? (atualParada ? '⏸️' : '▶️') : '—';
+      const pr = prs.get(k) ?? (atual && estado.pr ? estado.pr : null);
+      linhas.push(`| ${k} | ${naCelula(item.titulo)} | ${situacao} | ${pr ? `#${pr}` : '—'} |`);
+    });
+  }
+  const comandos = COMANDOS_DO_ESTADO[estado.estado] ?? COMANDOS_DE_SEMPRE;
   linhas.push('', MARCADOR_PAINEL);
+  if (comandos.length) linhas.push(`Comandos: ${comandos.map((c) => `\`${c}\``).join(' · ')}`);
   return linhas.join('\n');
 }
 
-export function textoDoComentario(tipo, estado, efeito) {
-  if (tipo === 'recusa') {
-    return ['O contrato desta issue não está completo, e o Piloto não a iniciou. Falta:', '', ...efeito.faltas.map((f) => `- ${f}`)].join('\n');
+/**
+ * A parada: o título, a pergunta e o porquê, a tabela das opções (a recomendada em negrito), a resposta pronta e, num
+ * `<details>`, o que já foi feito e a branch (a pergunta do próprio Piloto não tem nenhum dos dois, e fica sem ele).
+ */
+export function textoDaParada(estado) {
+  const p = estado.pergunta ?? {};
+  const opcoes = p.opcoes ?? [];
+  const recomendada = opcoes.find((o) => o.recomendada);
+  const linhas = [`<!-- piloto:parada etapa=${estado.etapa} -->`, `## ⏸️ Etapa ${estado.etapa} parada: preciso de uma decisão`, '', `**${numaLinha(p.texto)}**`];
+  if (p.porque) linhas.push('', p.porque);
+  linhas.push('', '| | Opção |', '|---|---|');
+  for (const o of opcoes) {
+    linhas.push(o.recomendada ? `| **${o.letra}** | **${naCelula(o.texto)}** (recomendada) |` : `| ${o.letra} | ${naCelula(o.texto)} |`);
   }
-  if (tipo === 'parada') {
-    const p = estado.pergunta ?? {};
-    return [
-      `<!-- piloto:parada etapa=${estado.etapa} -->`,
-      `**Etapa ${estado.etapa} parada.** ${p.texto ?? ''}`,
-      '',
-      ...(p.opcoes ?? []).map((o) => `- ${o.letra}) ${o.texto}${o.recomendada ? ' (recomendada)' : ''}`),
-    ].join('\n');
+  linhas.push('', recomendada
+    ? `Responda \`/seguir ${recomendada.letra}\` (ou \`/seguir\` e o que quiser dizer).`
+    : 'Responda `/seguir` e a letra da opção (ou o que quiser dizer).');
+  if (p.feito || p.branch) {
+    linhas.push('', '<details><summary>O que já foi feito</summary>', '');
+    if (p.feito) linhas.push(p.feito);
+    if (p.branch) linhas.push(...(p.feito ? [''] : []), `Branch: \`${p.branch}\``);
+    linhas.push('', '</details>');
   }
-  return `Entrega pronta para a revisão${estado.pr ? `: PR #${estado.pr}` : ''}.`;
+  return linhas.join('\n');
+}
+
+/** A recusa do `iniciar`: o que falta no contrato (as faltas do `contratoDaIssue`) e como recomeçar. */
+export function textoDaRecusa(faltas) {
+  return [
+    'O contrato desta issue não está completo, e o Piloto não a iniciou. Falta:',
+    '',
+    ...faltas.map((f) => `- ${f}`),
+    '',
+    'Corrija o corpo e comente `/piloto iniciar` de novo.',
+  ].join('\n');
+}
+
+/** O aviso de entrega pronta, com o PR final (o `#N` vira link na issue); sem ele (faltou o App), o que fazer à mão. */
+export function textoDaEntrega(estado) {
+  if (estado.pr) return `Entrega pronta para a sua revisão: PR #${estado.pr}.`;
+  return `Entrega pronta para a sua revisão, mas o PR final não foi aberto (falta o token do App): abra \`${estado.entrega}\` → \`main\` à mão.`;
 }
 
 // ---------- o GitHub ----------
@@ -692,21 +771,21 @@ async function disparar(ctx, n) {
   return corpo.claude_code_session_url ?? null;
 }
 
-/** Abre o PR final `entrega → main` (ou acha o que já existe); devolve o número, ou null sem o token. */
+/** Abre o PR final `entrega → main` pelo App (ou acha o que já existe); devolve o número, ou null sem o token do App. */
 async function abrirPrFinal(ctx, n, titulo, entrega) {
   const dono = ctx.repo.split('/')[0];
   const jaAberto = await ctx.gh.get(`/pulls?state=open&head=${encodeURIComponent(`${dono}:${entrega}`)}&base=main`);
   if (jaAberto.length) { ctx.log(`O PR final da #${n} já existe (#${jaAberto[0].number}).`); return jaAberto[0].number; }
-  const token = ctx.ambiente.PILOTO_GH_TOKEN;
-  if (!token) { ctx.log(`::warning::PILOTO_GH_TOKEN ausente: PR final da #${n} (${entrega} → main) não aberto.`); return null; }
-  const final = clienteGitHub({ fetch: ctx.fetch, token, repo: ctx.repo });
+  // Aberto pelo GITHUB_TOKEN, o PR final não rodaria o CI: só o App o abre.
+  if (!ctx.temApp) { ctx.log(`::warning::PILOTO_APP_TOKEN ausente: PR final da #${n} (${entrega} → main) não aberto.`); return null; }
+  const final = ctx.app;
 
   const plano = planoDaIssue(await ctx.planos(), n);
   // O Handoff da última etapa só existe na entrega; se o arquivo sumiu de lá, vale o da main.
   const textoDoPlano = plano
     ? await ctx.gh.cru(`/contents/${plano.caminho}?ref=${encodeURIComponent(entrega)}`).catch(() => plano.texto)
     : '';
-  const fechados = await ctx.gh.lista(`/pulls?state=closed&base=${encodeURIComponent(entrega)}`);
+  const fechados = await ctx.fechados(entrega);
   const etapas = fechados.filter((p) => p.merged_at).map((p) => ({ numero: p.number, titulo: p.title, url: p.html_url }));
   const tipo = tipoDaMaioria(etapas.map((e) => e.titulo));
   const aberto = await final.post('/pulls', {
@@ -738,16 +817,48 @@ async function apagarBranchDaEtapa(ctx, pr) {
   }
 }
 
-/** O painel: criado no primeiro efeito e editado depois, pelo id guardado no estado. Devolve o id. */
+/**
+ * O painel, pelo App: criado no primeiro efeito e editado depois, pelo id guardado no estado (se o comentário sumiu ou
+ * é de outro autor, nasce outro). A tabela das etapas usa o checklist da issue e os PRs de etapa já mergeados na entrega. Devolve o id.
+ */
 async function atualizarPainel(ctx, estado) {
-  const body = textoDoPainel(estado);
+  const issue = await ctx.gh.get(`/issues/${estado.issue}`);
+  const fechados = estado.entrega ? await ctx.fechados(estado.entrega) : [];
+  const etapas = fechados.filter((p) => p.merged_at && etapaDoPr(p.body)).map((p) => ({ etapa: etapaDoPr(p.body), numero: p.number }));
+  const body = textoDoPainel(estado, issue, etapas, ctx.agora);
+  const app = falar(ctx);
   if (estado.painel) {
-    const editado = await seExiste(ctx.gh.patch(`/issues/comments/${estado.painel}`, { body }));
-    if (editado) return estado.painel;
+    // O 404 é o comentário apagado; o 403 e o 422, o painel escrito por outro autor (o do GITHUB_TOKEN, de antes do
+    // App ou de uma execução sem ele), que este token não edita. Nos três casos nasce outro painel.
+    try {
+      await app.patch(`/issues/comments/${estado.painel}`, { body });
+      return estado.painel;
+    } catch (erro) {
+      if (![403, 404, 422].includes(erro.status)) throw erro;
+      ctx.log(`::warning::#${estado.issue}: o painel ${estado.painel} não pôde ser editado (${erro.status}); nasce outro.`);
+    }
   }
-  const criado = await ctx.gh.post(`/issues/${estado.issue}/comments`, { body });
+  const criado = await app.post(`/issues/${estado.issue}/comments`, { body });
   return criado.id;
 }
+
+/**
+ * O cliente com que o Piloto fala na issue (comentários, painel, reações): o do App; sem o token dele, o do
+ * `GITHUB_TOKEN`, com um aviso por execução.
+ */
+function falar(ctx) {
+  if (!ctx.temApp && !ctx.avisouSemApp) {
+    ctx.log('::warning::PILOTO_APP_TOKEN ausente: o Piloto fala na issue com o GITHUB_TOKEN (github-actions).');
+    ctx.avisouSemApp = true;
+  }
+  return ctx.app;
+}
+
+const TEXTOS = {
+  parada: (estado) => textoDaParada(estado),
+  recusa: (_estado, efeito) => textoDaRecusa(efeito.faltas),
+  entrega: (estado) => textoDaEntrega(estado),
+};
 
 const REACOES = { entendi: 'eyes', confuso: 'confused' };
 
@@ -782,14 +893,14 @@ async function fazerEfeitos(ctx, n, estado, efeitos, evento) {
         break;
       }
       case 'comentar':
-        await ctx.gh.post(`/issues/${n}/comments`, { body: textoDoComentario(efeito.texto, { ...estado, ...extra }, efeito) });
+        await falar(ctx).post(`/issues/${n}/comments`, { body: TEXTOS[efeito.texto]({ ...estado, ...extra }, efeito) });
         if (efeito.texto === 'recusa') ctx.log(`::warning::#${n}: o contrato não está completo: falta ${efeito.faltas.join('; ')}`);
         break;
       case 'painel':
         extra.painel = await atualizarPainel(ctx, { ...estado, ...extra });
         break;
       case 'reagir':
-        if (evento.comentario) await ctx.gh.post(`/issues/comments/${evento.comentario}/reactions`, { content: REACOES[efeito.reacao] });
+        if (evento.comentario) await falar(ctx).post(`/issues/comments/${evento.comentario}/reactions`, { content: REACOES[efeito.reacao] });
         break;
       case 'disparar':
         break;
@@ -872,11 +983,20 @@ async function rodarVigia(ctx) {
 export async function executar({ nome, evento, ambiente, fetch, agora = new Date(), log = console.log }) {
   const repo = ambiente.GITHUB_REPOSITORY;
   const gh = clienteGitHub({ fetch, token: ambiente.GITHUB_TOKEN, repo });
+  // O App fala na issue e abre o PR final; o merge na entrega, o [x] e o estado ficam com o GITHUB_TOKEN (ADR-0049).
+  const temApp = !!ambiente.PILOTO_APP_TOKEN;
+  const app = temApp ? clienteGitHub({ fetch, token: ambiente.PILOTO_APP_TOKEN, repo }) : gh;
   let planos, abertos;
+  const fechados = new Map();
   const ctx = {
-    gh, fetch, repo, ambiente, agora, log, erros: [], estados: armazemDoEstado(gh),
+    gh, app, temApp, fetch, repo, ambiente, agora, log, erros: [], estados: armazemDoEstado(gh),
     planos: () => (planos ??= planosDa(gh, 'main')),
     abertos: () => (abertos ??= gh.lista('/pulls?state=open')),
+    /** Os PRs fechados com base na entrega (os de etapa mergeados), lidos uma vez por execução. */
+    fechados: (entrega) => {
+      if (!fechados.has(entrega)) fechados.set(entrega, gh.lista(`/pulls?state=closed&base=${encodeURIComponent(entrega)}`));
+      return fechados.get(entrega);
+    },
   };
 
   await tratar(ctx, nome, evento);

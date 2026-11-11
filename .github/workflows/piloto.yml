@@ -4,7 +4,8 @@ name: Piloto
 # evento, e ele grava o estado de cada issue em estado/<N>.json na branch piloto. Portão: o CI terminou, saiu um
 # parecer num PR, ou o usuário mergeou uma etapa na entrega. Vigia (o relógio): de hora em hora e no merge de um
 # plano na main. Issue fechada: concluída. O Run workflow com o número da issue faz a issue entrar no Piloto. A sessão
-# da etapa avisa por repository_dispatch (event_type piloto: comecei, parei, pr), sem comentar na issue.
+# da etapa avisa por repository_dispatch (event_type piloto: comecei, parei, pr), sem comentar na issue. Na issue, quem
+# fala é o GitHub App do Piloto (PILOTO_APP_ID e PILOTO_APP_CHAVE).
 on:
   workflow_run:
     workflows: [CI]
@@ -51,7 +52,20 @@ jobs:
       && (github.event_name != 'pull_request' || github.event.pull_request.merged == true) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # O passo do App só roda com o segredo: o `secrets` não entra no `if` de um passo, o `env` do job entra.
+    env:
+      PILOTO_APP_ID: ${{ secrets.PILOTO_APP_ID }}
     steps:
+      # O token do GitHub App do Piloto: ele fala na issue (painel, parada, entrega) e abre o PR final, que assim roda
+      # o CI. Sem o App, o tools/piloto.mjs fala com o GITHUB_TOKEN, avisa no log e não abre o PR final. O passo que
+      # falha (chave errada, App sem instalação) não derruba o job: cai no mesmo caminho, com o aviso.
+      - id: app
+        if: ${{ env.PILOTO_APP_ID != '' }}
+        continue-on-error: true
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ env.PILOTO_APP_ID }}
+          private-key: ${{ secrets.PILOTO_APP_CHAVE }}
       # O tools/piloto.mjs da main, em qualquer evento: num PR com base na entrega o GitHub roda o workflow da
       # entrega, que pode estar atrás de uma correção feita na main no meio do caminho.
       - uses: actions/checkout@v7
@@ -65,4 +79,4 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PILOTO_GATILHO_URL: ${{ secrets.PILOTO_GATILHO_URL }}
           PILOTO_GATILHO_TOKEN: ${{ secrets.PILOTO_GATILHO_TOKEN }}
-          PILOTO_GH_TOKEN: ${{ secrets.PILOTO_GH_TOKEN }}
+          PILOTO_APP_TOKEN: ${{ steps.app.outputs.token }}
