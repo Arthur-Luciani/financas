@@ -14,7 +14,7 @@ Os 45 ADRs contam a história inteira; para entender o Cofre de hoje, bastam est
 5. [0015](0015-reescrita-lado-a-lado-testes-e-processo.md): a estratégia de testes e as regras de arquitetura.
 6. [0025](0025-servico-instalador-e-atualizacao.md): o Cofre como serviço do Windows, com instalador e atualização.
 7. [0027](0027-navegacao-historia-e-vocabulario.md): a navegação e o vocabulário da interface.
-8. [0028](0028-processo-simples.md), [0037](0037-fluxo-autonomo.md) e [0049](0049-piloto-legivel.md): o processo, com as issues e o Piloto.
+8. [0028](0028-processo-simples.md), [0037](0037-fluxo-autonomo.md), [0049](0049-piloto-legivel.md) e [0051](0051-entender-antes-de-decidir.md): o processo, com as issues e o Piloto.
 
 ## Status
 
@@ -79,3 +79,4 @@ ADR novo: o próximo número, o cabeçalho com o status, e esta tabela atualizad
 | [0048](0048-contas-a-receber.md) | Contas a receber para o racha: tipo `RECEIVABLE`, uma conta por devedor e a regra do Pix | Aceito |
 | [0049](0049-piloto-legivel.md) | O Piloto com o estado num arquivo, sinais por evento e um App que fala na issue | Aceito |
 | [0050](0050-alteracao-e-change-set.md) | "Alteração" na tela e "change set" no código, na API e no banco | Aceito |
+| [0051](0051-entender-antes-de-decidir.md) | Entender antes de decidir: mapa, prova e debrief no Piloto, num caderno | Proposto |
