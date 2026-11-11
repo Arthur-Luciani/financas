@@ -706,19 +706,33 @@ sem a lista de domínios).
 
 ## O Piloto
 
-O workflow `Piloto` (`.github/workflows/piloto.yml`, ADR-0037, [#299](https://github.com/Arthur-Luciani/financas/issues/299))
+O workflow `Piloto` (`.github/workflows/piloto.yml`, ADR-0037 e [ADR-0049](adr/0049-piloto-legivel.md),
+[#299](https://github.com/Arthur-Luciani/financas/issues/299) e [#514](https://github.com/Arthur-Luciani/financas/issues/514))
 é a orquestração do trabalho grande que anda sozinho: decide **quando** uma etapa entra na entrega e **qual** roda
-em seguida, sem LLM. O YAML só chama `node tools/piloto.mjs`; a lógica está nesse arquivo, em funções puras testadas
-em `tools/piloto.test.mjs`. Roda no `ubuntu-latest` do GitHub, nunca no runner do PC (a orquestração não pode depender
-do PC ligado), e sempre com o `tools/piloto.mjs` da `main`. O fluxo e os marcadores estão no
-[`processo.md`](plan/processo.md), item 7, e no [plano](plan/fluxo-autonomo.md).
+em seguida, sem LLM. O YAML só chama `node tools/piloto.mjs`; a lógica está nesse arquivo, e a decisão é a
+`transicao(estado, evento, contexto)`, uma função pura testada em `tools/piloto.test.mjs` com a tabela de transições do
+[plano](plan/piloto-legivel.md). Roda no `ubuntu-latest` do GitHub, nunca no runner do PC (a orquestração não pode
+depender do PC ligado), e sempre com o `tools/piloto.mjs` da `main`. O fluxo e os marcadores estão no
+[`processo.md`](plan/processo.md), item 7.
+
+**O estado.** Cada issue do Piloto tem um `estado/<N>.json` na branch **`piloto`**, que guarda só isso (como a
+`pr-assets` guarda só anexos) e não tem histórico em comum com a `main`: ela nasce, na primeira gravação, de um commit
+sem pai com um `README.md`. O arquivo diz o estado (`aguardando_plano`, `disparada`, `executando`, `parada`,
+`em_revisao`, `entrega_aberta`, `pausada` ou `concluida`), a etapa, desde quando, as tentativas, a entrega, o PR, o
+comentário do painel, a sessão, a pergunta em aberto, a resposta e as últimas 200 transições. **Só o workflow
+escreve**, com o `GITHUB_TOKEN`, pela API de conteúdo (`PUT /contents/estado/<N>.json` com o `sha`); o grupo de
+`concurrency` processa um evento por vez, e o commit na `piloto` não dispara o CI. Cada transição é um commit
+`piloto: #<N> <de> → <para> (<evento>)`, então "em que pé está a #N?" se responde com
+`git show origin/piloto:estado/<N>.json`, e o histórico com `git log origin/piloto -- estado/<N>.json`. Não edite à
+mão. A etapa da vez continua sendo o primeiro item sem `[x]` do checklist, que o workflow marca no merge.
 
 | Evento | O que faz |
 |---|---|
-| `workflow_run` do CI, ou um comentário com `<!-- conferir-… -->` num PR | **Portão**: se o PR é da etapa da vez, com base `entrega/*`, CI verde no SHA atual, parecer `aprovado` para esse SHA, desenho com destino (etapa de tela) e `Revisar: não`, faz o squash na entrega, apaga a branch da etapa (a `entrega/*` e a de fork ficam; falha ao apagar é só aviso), marca o `[x]` e dispara a próxima sessão (ou abre o PR final, se era a última). Tudo no mesmo job, porque o que o `GITHUB_TOKEN` faz não dispara outros workflows |
-| `pull_request` fechado e mergeado, base `entrega/**` | O merge do usuário numa etapa `Revisar: sim`: marca o `[x]` e dispara a próxima ou abre o PR final |
-| `schedule` (de hora em hora, no minuto 17), `push` na `main` em `docs/plan/**`, issue posta no milestone **Piloto** | **Vigia**: dispara a issue do Piloto em que nada anda (sem PR e sem reserva válida de 6 horas), retoma o PR de etapa parado há mais de 2 horas por motivo da sessão (CI vermelho, parecer reprovado ou ausente, conflito) e passa todo PR de etapa aberto pelo portão (cobre um evento perdido na fila). Issue grande cujo plano não está na `main` não dispara; issue com o contrato incompleto sai do milestone com um aviso (veja "O contrato da issue") |
-| `workflow_dispatch` | Com o número de uma issue aberta, dispara a sessão dela direto (para testar o gatilho); sem número, roda o vigia |
+| `workflow_run` do CI, ou um comentário com `<!-- conferir-contrato: … -->` num PR | **Portão**: se o PR é da etapa da vez, com base `entrega/*`, CI verde no SHA atual, parecer `aprovado` para esse SHA e `Revisar: não`, a issue em `em_revisao` recebe o `aprovado`: squash na entrega, a branch da etapa apagada (a `entrega/*` e a de fork ficam; falha ao apagar é só aviso), o `[x]` e a próxima sessão disparada (ou o PR final aberto, se era a última). Tudo no mesmo job, porque o que o `GITHUB_TOKEN` faz não dispara outros workflows |
+| `pull_request` fechado e mergeado, base `entrega/**` | O merge do usuário numa etapa `Revisar: sim` (`mergeada`): marca o `[x]` e dispara a próxima ou abre o PR final |
+| `issues` fechada | A issue com estado vai para `concluida` |
+| `schedule` (de hora em hora, no minuto 17) e `push` na `main` em `docs/plan/**` | **Vigia**: lê os estados da branch `piloto` e entrega o relógio a cada issue. Redispara a sessão pedida há mais de 1 hora sem `comecei`, a que está em `executando` sem sinal há mais de 6 horas e a do PR de etapa parado há mais de 2 horas por motivo da sessão (CI vermelho, parecer reprovado ou ausente, conflito), somando uma tentativa; na terceira, a issue vai para `parada` com uma pergunta do próprio Piloto. Também cobre o evento perdido na fila: o PR em revisão que passa no portão é mergeado, o já mergeado segue, a issue fechada vai para `concluida` e a que esperava o plano é disparada quando ele chega à `main` |
+| `workflow_dispatch` | Com o número de uma issue, ela entra no Piloto (`iniciar`): confere o contrato e dispara, espera o plano (`aguardando_plano`) ou, com o PR da etapa aberto, vai para `em_revisao`; sem número, roda o vigia |
 
 **Segredos do repositório** (Settings → Secrets and variables → Actions → Secrets; criados na etapa 6 da #299):
 
@@ -728,8 +742,14 @@ do PC ligado), e sempre com o `tools/piloto.mjs` da `main`. O fluxo e os marcado
 | `PILOTO_GATILHO_TOKEN` | o token desse gatilho (aparece uma vez, ao gerar) |
 | `PILOTO_GH_TOKEN` | token do GitHub (fine-grained, só este repositório, `pull-requests: write` e `contents: read`) para abrir o PR final: aberto pelo `GITHUB_TOKEN`, ele não rodaria o CI |
 
-Sem os segredos o workflow **não falha**: marca o `[x]` e deixa um `::warning::` no log dizendo que o disparo ou o
+Sem os segredos o workflow **não falha**: grava o estado e deixa um `::warning::` no log dizendo que o disparo ou o
 PR final foi pulado.
+
+**A ordem dos efeitos.** A `transicao` devolve os efeitos como dados (`mergear`, `marcar`, `pr_final`, `comentar`,
+`painel`, `reagir`, `disparar`), e o `executar` os faz sempre assim: todos menos o `disparar`, a gravação do estado e
+o `disparar` por último (e, se o gatilho devolveu a URL da sessão, uma segunda gravação com ela). Se algo falha antes
+da gravação, a transição não é gravada, e o próximo evento ou o vigia a refaz; se o disparo falha, o estado já diz
+`disparada`, e o relógio redispara depois de 1 hora.
 
 **O disparo.** `POST` na Fire URL com `Authorization: Bearer`, `anthropic-beta: experimental-cc-routine-2026-04-01`,
 `anthropic-version: 2023-06-01` e o corpo `{"text": "Issue #<N>"}`. O texto chega à sessão embrulhado num bloco
@@ -739,33 +759,30 @@ pesquisa e o cabeçalho `anthropic-beta` tem data; se mudar, ajuste em `tools/pi
 
 **Quem pode liberar.** Só vale como parecer o comentário de `OWNER`, `MEMBER` ou `COLLABORATOR` do repositório, e o
 `sha=` do marcador tem de ser o do `head` do PR (ao menos 7 caracteres): um push depois do parecer o invalida. A
-sessão comenta com a conta do usuário, então passa. Se um evento se perder na fila (o GitHub guarda um só pendente por
-grupo `concurrency`), o vigia o refaz: PR que passa no portão é mergeado, e etapa já mergeada na entrega sem `[x]` é
-marcada e segue.
+sessão comenta com a conta do usuário, então passa.
 
-**Disparar à mão.** Actions → Piloto → Run workflow, com o número da issue. A resposta do gatilho (a URL da sessão)
-aparece no log (`Disparada a sessão da #N: https://claude.ai/code/…`); a sessão reserva a issue cerca de um minuto
-depois. O disparo à mão não valida o contrato da issue (é para testar o gatilho): numa issue sem `## Etapas` a sessão
-abre, mas encerra sem reservar nada.
+**Entrar no Piloto à mão.** Actions → Piloto → Run workflow, com o número da issue. A resposta do gatilho (a URL da
+sessão) aparece no log (`Disparada a sessão da #N: https://claude.ai/code/…`) e fica no estado. Com a issue já no
+Piloto, o pedido é recusado com um aviso no log e nada muda.
 
-**O contrato da issue.** Antes de disparar, o vigia confere cada issue do milestone (`contratoDaIssue` em
-`tools/piloto.mjs`): `## Etapas` com ao menos um item (com tudo em `[x]` a issue é uma entrega esperando o PR final),
-`## Pronto quando` com texto (placeholder de formulário e comentário HTML não contam), `## Em aberto` vazio ou começando
-por "Nada", "Nenhum(a)" ou "Sem pendências" (`_No response_` conta como vazio; `Pronto quando` e `Em aberto` valem
-também como `###`, que é o que o formulário de issue do GitHub gera; `Etapas` também, #424), e exatamente um rótulo de tipo entre `bug`, `melhoria` e `manutenção` (a
-`ideia` não entra no Piloto). A que falhar não é disparada: ganha um comentário (`<!-- piloto:invalida -->`) com o que
-falta, sai do milestone (nessa ordem: se a saída falhar, o aviso não se perde) e o job fica vermelho com um `::error::`
-apontando a issue. Corrigir o corpo e devolvê-la ao milestone dispara o vigia de novo. A issue sem checklist é recusada
-na hora; as demais só são conferidas quando vão ser disparadas (sem PR e sem reserva válida), para que editar o corpo
-de uma issue já em andamento não a tire do caminho. O que a máquina não confere continua por instrução: comentário que
-reabre o "Em aberto", "Em aberto" com texto livre que começa por "Nada", e não tocar `deploy/` nem `installer/`.
+**O contrato da issue.** Antes de entrar, o `iniciar` confere a issue (`contratoDaIssue` em `tools/piloto.mjs`):
+`## Etapas` com ao menos um item (com tudo em `[x]` a issue é uma entrega esperando o PR final), `## Pronto quando`
+com texto (placeholder de formulário e comentário HTML não contam), `## Em aberto` vazio ou começando por "Nada",
+"Nenhum(a)" ou "Sem pendências" (`_No response_` conta como vazio; `Pronto quando` e `Em aberto` valem também como
+`###`, que é o que o formulário de issue do GitHub gera; `Etapas` também, #424), e exatamente um rótulo de tipo entre
+`bug`, `melhoria` e `manutenção` (a `ideia` não entra no Piloto). A que falhar não entra: ganha um comentário com o
+que falta, nenhum estado é gravado, e o log mostra um `::warning::`. O que a máquina não confere continua por
+instrução: comentário que reabre o "Em aberto", "Em aberto" com texto livre que começa por "Nada", e não tocar
+`deploy/` nem `installer/`.
 
-**Ler o log.** Cada passo diz o que decidiu: `PR #N: sem merge (motivo)` mostra o primeiro portão que falhou;
-`Vigia: #N: …` o motivo de um disparo. Um PR que "não anda" costuma ter o motivo ali. O erro de uma chamada ao GitHub ou
-ao gatilho reprova o job (`::error::`), e o vigia tenta de novo na hora seguinte.
+**Ler o log.** Cada passo diz o que decidiu: `#N: <de> → <para> (<evento>)` é uma transição gravada;
+`#N: <estado>, nada a fazer` é o relógio dentro do prazo; `::warning::#N: o evento … não vale no estado …` é um par
+que a tabela não prevê (o estado fica como está); `PR #N: sem merge (motivo)` mostra o primeiro portão que falhou; e
+`Vigia: #N: <estado>, <evento>` o que o vigia entregou a cada issue. O erro de uma chamada ao GitHub ou ao gatilho
+reprova o job (`::error::`), e o vigia tenta de novo na hora seguinte.
 
-**Parar e destravar.** A sessão que para tira a issue do milestone; devolvê-la ao milestone já dispara o vigia
-(o evento `milestoned`).
+**Parar e destravar.** A issue em `parada` espera o evento `seguir`, com a resposta, que a leva de volta a
+`disparada` (os comandos na issue chegam na etapa 4 da #514).
 
 ## Apêndice: os scripts
 
