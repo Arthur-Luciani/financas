@@ -463,6 +463,135 @@ estranho" e o `/piloto prova`, que pede a leitura das respostas do debrief.
 
 ### Handoff
 
+**Feito.**
+- `tools/piloto.mjs`: o estado `discovery` (`ESTADOS`, o painel "🧭 Em discovery" com `/piloto iniciar` e
+  `/piloto status`, o vigia o ignora); os campos `artefatos` e `provaDoDebrief` no `estadoNovo` (o `iniciar` de
+  `discovery`, de `pausada` e de `concluida` os guarda); as linhas da etapa 3 em "A máquina de estados: o que muda"
+  (`artefato` sem estado e com estado, `prova` em qualquer estado e sem estado, a de `origem: debrief`, o `/piloto prova`
+  em `entrega_aberta` e `concluida`, `discovery` no `iniciar`, `pausar` inválido em `discovery`); o `eventoDaSessao`
+  com o `artefato` e a `prova`, sem etapa e sem estado, conferidos campo a campo (`LIMITES_DA_PROVA`); o `lerComando`
+  com o `/piloto prova`; a seção "Artefatos" e a linha da prova do debrief no `textoDoPainel` (e o `/piloto prova`
+  entre os comandos enquanto ele vale); `textoDaProva`, `textoDaIdeia` e `falaDaSessao` (novos); os efeitos
+  `comentar: prova` e `ideias`; o `aplicar` deixa o `artefato` e a `prova` passarem sem estado (a `prova` sem estado
+  só comenta e não grava).
+- `tools/piloto.test.mjs`: 39 testes novos (cada linha nova da tabela, as inválidas, os limites do evento, os textos
+  fixados, o formulário de ideia contra o `ideia.yml` e o `executar` com o GitHub de mentira, que ganhou o
+  `GET`/`POST /issues`).
+- `.claude/skills/piloto-simulator/SKILL.md` (o `artefato` ao publicar com uma issue, a `prova` depois de ler as
+  respostas), `.claude/skills/piloto-discovery/SKILL.md` (a prova vai pelo evento, não só pela conversa) e
+  `.claude/skills/etapa/SKILL.md` (a trava, item 0 e item 5: `entrega_aberta` ou `concluida` com
+  `provaDoDebrief: pedida` lê o artifact do debrief com o `ArtifactData` e manda a `prova`, `origem: debrief`).
+- `docs/operacao.md` ("O Piloto": o estado e os campos novos, os eventos, o comando, o painel, a prova e a ideia) e
+  `docs/plan/processo.md`, item 7.
+
+**Os textos, gerados pelos testes** (as entradas de `tools/piloto.test.mjs`, "os textos dos artefatos e da prova").
+
+O painel com artefatos:
+
+```markdown
+**🛠️ Sessão em andamento** · etapa 2 de 2 · há 1 h
+
+- Entrega: `entrega/537-piloto-ensina`
+
+| # | Etapa | | PR |
+|---|---|---|---|
+| 1 | O simulator | ✅ | #542 |
+| 2 | O discovery | ▶️ | — |
+
+**Artefatos**
+
+- Mapa: https://claude.ai/artifact/1YsYwF55qjECRnErpiGWoo · 11/11/2026
+- Prova: https://claude.ai/artifact/Prova2 · 12/11/2026
+
+<!-- piloto:painel -->
+Comandos: `/piloto pausar` · `/piloto status`
+```
+
+A prova com uma questão errada em "sei" (a ideia aberta é a #612):
+
+```markdown
+<!-- piloto:prova id=537-mapa-classificacao-1 -->
+## 🧪 Prova: classificação (discovery)
+
+Artefato: https://claude.ai/artifact/1YsYwF55qjECRnErpiGWoo
+
+**1 de 3** certas.
+
+- ✅ Entrada sem regra fica sem categoria? — Fica em "A classificar" (acho)
+- ❌ ⚠️ **Editar a regra muda o nome das já classificadas? — Muda todas (sei): sei e errou**
+  - Certa: Só as que a regra classificou e ninguém corrigiu
+  - Por quê: A tela diz "aplicar a todas".
+  - Destino: o sistema está estranho → #612
+- ❌ A categoria arquivada recebe lançamento novo? — Não recebe (chute)
+  - Certa: Recebe, se a regra apontar para ela
+  - Destino: eu não sabia
+```
+
+A ideia (título e corpo):
+
+```markdown
+O sistema está estranho: Editar a regra muda o nome das já classificadas?
+
+<!-- piloto:ideia prova=537-mapa-classificacao-1 questao=regra-muda -->
+### Motivação
+
+Na prova da área classificação (discovery, na #512), a resposta foi "Muda todas" (sei), e o código de hoje diz "Só as que a regra classificou e ninguém corrigiu". Quem respondeu achou que o sistema está estranho, não que não sabia.
+
+O porquê, nas palavras de quem respondeu: A tela diz "aplicar a todas".
+
+Artefato: https://claude.ai/artifact/1YsYwF55qjECRnErpiGWoo
+
+### O que explorar
+
+Se o comportamento de hoje é o que se quer, ou se o código deve mudar para ficar como a resposta esperava.
+
+### Em aberto
+
+- O comportamento de hoje fica, e o que muda é a explicação (o nome, a tela, a documentação), ou muda o código?
+
+_Aberta pelo Piloto a partir da prova (ADR-0051)._
+```
+
+**Decidido.**
+- **O comando e o evento `prova`** têm o mesmo `tipo` na máquina e se separam pelo `ev.prova`: o comando não o traz,
+  o evento da sessão sempre. O comando inválido ganha 😕 (o `prova` entrou em `COMANDOS`); o evento da sessão nunca é
+  inválido (vale em qualquer estado).
+- **O `artefato` e a `prova` não leem a issue nem os planos** no `aplicar` (achado do `/code-review`): as linhas deles
+  só usam o relógio.
+- **A prova exige**, além do que o contrato lista, o `id` de cada questão (é o `questao=` do marcador da ideia), sem
+  repetir, e a `area` (até 100) e o `artefato` (a URL de um artifact), que o título e o link usam. O `porque` vazio
+  vale (o usuário nem sempre escreve); o `destino` é obrigatório na errada, e a skill pergunta antes de mandar. O id
+  aceita letra com acento, ponto, barra e hífen, sem espaço nem `>`.
+- **O texto da sessão** (`falaDaSessao`): a crase vira aspas simples (a solta casaria com a da menção e a deixaria de
+  fora; achado do `/code-review`) e a menção depois de qualquer coisa que não seja letra ou número vai entre crases (o
+  `_@nome_` também); o `@` de um email fica.
+- **O título da ideia** corta por caractere, não por unidade UTF-16 (achado do `/code-review`).
+- **O dia do artefato** no painel vai no fuso `America/Sao_Paulo`, como `dd/mm/aaaa`.
+
+**Achados do `/code-review` que ficaram** (os corrigidos estão em "Decidido").
+- O comentário da prova se repete quando o evento se repete → descartada (a prova mandada de novo, com mais respostas,
+  é outro resultado; a ideia, essa sim, não se repete; o docstring do `fazerEfeitos` diz isso).
+- O `artefato` com a mesma URL e outro tipo é ignorado → descartada (o contrato fixa "a mesma URL não se repete"; o
+  debrief sai do modelo `debrief.html`, num artifact próprio).
+- O marcador da ideia não leva a issue → descartada (o id da prova começa pelo número da issue, `<issue>-mapa-…`, pela
+  skill do simulator).
+- O `artefato` repetido grava uma transição sem mudança → descartada (a linha da tabela pede o `painel`; é ruído no
+  histórico, sem efeito).
+- A `prova` de `origem: debrief` deixa `respondida` sem conferir que havia debrief, e o `estadoNovo` guarda a
+  `provaDoDebrief` na issue reaberta → descartadas (são as linhas e o "Onde mexe" do contrato; a etapa 4 põe
+  `pendente` a cada debrief novo, e isso refaz o valor).
+- O `pendente` não é escrito nesta etapa → resolvida na etapa 4 (a linha `debrief` + `artefato`).
+
+**Pegadinhas.**
+- O `.github/workflows/piloto.yml` não mudou (o contrato manda): o comentário do topo dele ainda lista só os eventos e
+  comandos de antes. O `if` do job já deixa passar o `/piloto prova` e o `repository_dispatch`.
+- A ideia abre pelo App (`Issues: Read and write`, que ele já tem); sem o App, pelo `GITHUB_TOKEN`, que o
+  `piloto.yml` deixa escrever em issues.
+
+**Pendências descobertas.**
+- O comentário do topo do `piloto.yml` não cita os eventos `artefato` e `prova` nem o `/piloto prova` → #544 (o
+  contrato desta etapa não deixa mexer no `piloto.yml`, e o da etapa 4 também não o cita).
+
 ## 4. O debrief e a prova depois de um bug
 
 **Revisar:** não — a revisão é o PR final.
