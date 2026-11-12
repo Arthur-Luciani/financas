@@ -322,6 +322,75 @@ ADR e issues; fatia as etapas por conceito e avisa quando outra issue aberta mex
 
 ### Handoff
 
+**Feito.**
+- `.claude/skills/preparar/` → `.claude/skills/piloto-discovery/` (`git mv`), com o `SKILL.md` reescrito nos passos do
+  "Decidido": 1. Ler; 2. **Entender** (a área, o número do `area-quente`, a pergunta ao usuário; na quente, o mapa, a
+  reexplicação e a prova, antes do "Em aberto"; fora dela, oferecidos; a proposta vaga com o protótipo descartável fora
+  do repositório); 3. Resolver o "Em aberto"; 4. Fatiar (uma ideia do modelo por etapa e as issues abertas no mesmo
+  conceito, por `gh api -X GET search/issues`); 5. Escrever o plano; 6. Verificar e abrir o PR; 7. Issue de uma etapa;
+  8. **Ideia** (termina em ADR e issues listadas no corpo dela, sem contrato); 9. Resumo. A descrição cita "preparar"
+  para o pedido antigo achar a nova. O resultado da prova é transcrito na conversa até a etapa 3.
+- `tools/area-quente.mjs` e `tools/area-quente.test.mjs` (19 testes: as issues do corpo, as áreas de um arquivo, a
+  contagem, a sugestão com e sem GitHub, a janela e o clone raso num repositório Git de verdade criado no teste e um
+  dublê do `gh`).
+- O nome `preparar` (a skill) trocado em: `CLAUDE.md` (a linha do Piloto), `docs/plan/processo.md` (itens 4 e 7, com
+  um item "O discovery" no 7), `docs/operacao.md` ("O Piloto": um parágrafo "O discovery" e a linha do script no
+  apêndice), `docs/plan/prompt-de-sessao.md`, os três templates de issue e o comentário de `tools/diagramas/o-piloto.svg`
+  (as cópias em `.github/readme/` regeneradas pelo `node tools/diagramas.mjs`).
+
+**O `area-quente` na entrega** (`node tools/area-quente.mjs`, `origin/main` em `aac35a8`, com o `gh`; as 8 primeiras
+linhas de 63 e a sugestão, como o script imprime):
+
+```
+Área quente: origin/main, últimos 30 dias.
+
+| Área | Issues | Bugs | As issues |
+|---|---|---|---|
+| `front/transaction` | 39 | 12 | #38, #84, #85, #86, #92, #100, #176, #232, #235, #257, #259, #261, #262, #264, #266, #280, #291, #294, #295, #343, #344, #345, #376, #392, #393, #397, #398, #408, #421, #451, #458, #472, #475, #476, #483, #488, #493, #502, #513 |
+| `classification` | 43 | 9 | #33, #35, #60, #63, #85, #92, #95, #171, #173, #219, #224, #235, #245, #246, #252, #254, #257, #258, #259, #261, #262, #264, #266, #287, #291, #293, #294, #295, #369, #374, #376, #379, #404, #406, #408, #417, #421, #422, #431, #464, #476, #483, #513 |
+| `front/review` | 24 | 5 | #85, #86, #92, #95, #176, #257, #261, #262, #264, #266, #280, #291, #294, #295, #374, #376, #392, #393, #397, #408, #475, #476, #479, #513 |
+| `classification/correction` | 23 | 5 | #63, #85, #95, #171, #173, #219, #235, #254, #257, #259, #261, #262, #264, #266, #293, #294, #295, #374, #376, #408, #476, #483, #513 |
+| `front/rule` | 25 | 4 | #41, #85, #176, #245, #246, #257, #259, #262, #295, #345, #374, #375, #376, #392, #393, #394, #397, #398, #408, #471, #475, #476, #479, #483, #513 |
+| `front/shared` | 24 | 4 | #36, #57, #85, #92, #176, #257, #259, #262, #293, #392, #393, #394, #397, #398, #408, #458, #472, #475, #476, #479, #483, #488, #492, #513 |
+| `ledger` | 22 | 4 | #24, #34, #35, #77, #85, #125, #173, #175, #219, #224, #235, #252, #254, #259, #262, #293, #311, #376, #408, #421, #483, #513 |
+| `ledger/transaction` | 16 | 4 | #24, #34, #35, #77, #85, #125, #173, #175, #219, #224, #235, #254, #408, #421, #483, #513 |
+…
+Sugestão: `front/transaction` é quente (12 bugs na janela, e o limiar é 3). Também: `classification`, `front/review`, `classification/correction`, `front/rule`, `front/shared`, `ledger`, `ledger/transaction`, `boot`, `front/learned`, `history`.
+A decisão de a área ser quente é do usuário.
+```
+
+**Decisões.**
+- **Os bugs vêm de uma consulta só** (`gh api …/issues?state=all&labels=bug --paginate`), não de uma por issue
+  (achado do `/code-review`): na primeira versão, mais de 100 chamadas, e a #41 e a #60 (apagadas, HTTP 410) faziam a
+  leitura inteira cair para "sem os tipos". O `gh` que falha dá a contagem sem os tipos, com um aviso.
+- **Todas as áreas com 3 bugs ou mais saem como quentes** (`quentes` no `--json`, "Também:" no Markdown); a sugestão é
+  a primeira, a de mais bugs. O contexto e o pacote contam os dois, como o contrato pede, e o contexto soma os pacotes
+  dele: a skill manda mostrar as duas linhas (achado do `/code-review`, que via o contexto "quente demais").
+- **O `front/src/app/api/` não é área**: é o `schema.d.ts` gerado do contrato, que muda em toda issue que mexe numa
+  view do back (ADR-0032), e ninguém o edita à mão.
+- **O arquivo direto na camada** (`classification/domain/Stamp.java`) conta só para o contexto; o direto em
+  `front/src/app/` (`app.ts`) não é área. Os recursos do back (`db/cofre`, as fixtures do Pluggy) não têm o contexto
+  no caminho e não são área.
+- **`--ref <ref>`** (padrão `origin/main`) além do `--dias`: é o que deixa o teste rodar num repositório sem remote. O
+  `git log` leva `--end-of-options` antes da ref e `--` depois (a ref que parece opção não vira opção) e
+  `core.quotePath=false` (o caminho com acento sai sem escape).
+- **Merges ficam de fora** (`--no-merges`): os da `main` são squash; o merge da `main` numa entrega contaria a mesma
+  issue de novo.
+- **Clone raso**: o aviso sai só quando um commit da borda do clone (`.git/shallow`) é mais novo que o começo da
+  janela, com o `git fetch --shallow-since` que traz o resto.
+- **O nome da área para o simulator**: a pasta do front vai com o caminho (`front/src/app/rule`) e a `/` vira `-` no
+  nome dos arquivos (achado do `/code-review`).
+
+**Pegadinhas.**
+- Na nuvem o clone é raso: sem o `git fetch --shallow-since="45 days ago" origin main`, a janela vem cortada (o script
+  avisa, e a contagem sai menor).
+- O "Parar se" do `git log` sem issues no corpo não aconteceu: 107 linhas com `Closes/Fixes/Resolves/Refs #N` nos 50
+  commits da janela.
+
+**Pendências descobertas.**
+- Os planos antigos (`fluxo-autonomo.md`, `piloto-legivel.md`) e os ADRs ainda citam a skill `preparar` → descartada
+  (são registro, "Onde mexe").
+
 ## 3. O Piloto fala dos artefatos
 
 **Revisar:** não — máquina coberta pela tabela em `tools/piloto.test.mjs`; a revisão é o PR final.

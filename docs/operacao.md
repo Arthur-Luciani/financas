@@ -877,6 +877,18 @@ Playwright em 1440×900 e 390×844 e lista as linhas de texto fora da pauta (a c
 com `--fotos`, salva os prints e o `legendas.json` que o `comprovar-pr publicar <PR> --saida <pasta>` publica. A
 página só leva código e dados da demonstração, nunca dado real.
 
+**O discovery.** A skill `piloto-discovery` (era o `preparar`; [ADR-0051](adr/0051-entender-antes-de-decidir.md),
+item 2) é a sessão interativa que leva a issue ao contrato: lê, entende a área, resolve o "Em aberto", fatia e escreve
+o plano (`processo.md`, item 7). Para o "Entender", `node tools/area-quente.mjs [--dias <n>] [--ref <ref>]
+[--sem-github] [--json]` lê o `git log` da `origin/main` (30 dias por padrão), pega as issues citadas no corpo dos
+commits (`Closes`, `Fixes`, `Resolves`, `Refs #N`) e os arquivos mudados, e conta as issues distintas por área (o
+contexto do back e o pacote abaixo da camada, `classification` e `classification/rule`, e a pasta de primeiro nível
+de `front/src/app/`, `front/rule`; docs, tools, CI e o `front/src/app/api/`, gerado do contrato, não são área). Com o
+`gh api` (uma consulta das issues com o rótulo `bug`), conta os bugs e sugere como quente a área com 3 bugs ou mais;
+sem nenhuma, a de mais issues; sem o GitHub, diz que não viu os tipos. A decisão de a área ser quente é do usuário. No
+clone raso (a nuvem), o script avisa quando a borda do clone cai dentro da janela e diz o `git fetch --shallow-since`
+que traz o resto.
+
 ## Apêndice: os scripts
 
 | Script | O que faz |
@@ -891,5 +903,6 @@ página só leva código e dados da demonstração, nunca dado real.
 | `installer/tray/DomusTray.cs`, `Domus.manifest` | A bandeja (C# 5, PerMonitorV2). Lê só o registro do app, o health e o aviso de versão nova. |
 | `installer/gen-icon.mjs` | O `deploy/app.ico` a partir do favicon. |
 | `tools/piloto.mjs` | A orquestração do Piloto: portão, `[x]`, disparo, PR final e vigia, chamado pelo workflow `Piloto`. Veja [O Piloto](#o-piloto). |
+| `tools/area-quente.mjs` | As issues e os bugs por área do código na janela, com a sugestão da área quente para o `piloto-discovery`. Veja [O Piloto](#o-piloto). |
 | `tools/ja-testado.mjs` | O job `ja-testado` do CI: procura a árvore do commit num CI verde e diz se os testes pulam. Veja [O que o CI roda](#o-que-o-ci-roda). |
 | `tools/nuvem/preparar.sh` | Prepara uma sessão do Claude Code na nuvem (e o job `nuvem` do CI): JDK, Node, npm e Chromium nas versões do pom e dos lockfiles. Veja [O Claude Code na nuvem](#o-claude-code-na-nuvem). |
