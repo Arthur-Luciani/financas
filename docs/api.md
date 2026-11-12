@@ -30,6 +30,8 @@ erros no formato `{code, message}`.
 | `PUT` | `/api/payees/{id}` | Apelido e a conta do favorecido (a regra dele) |
 | `POST` | `/api/payees/{id}/merge` · `/separate` | Junta · separa um identificador |
 | `POST` | `/api/payees/merge-suggestions/dismissed` | "São diferentes": dispensa a sugestão de juntar pela assinatura |
+| `POST` | `/api/payees/standardize` | "Padronizar nomes": grava como apelido o nome do banco escrito direito dos favorecidos sem apelido que não mostram o nome da empresa |
+| `GET` | `/api/payees/{id}/history` | A linha do tempo do favorecido |
 | `GET` `POST` | `/api/rules` | Regras em ordem, em prosa, com quantas seguem · cria no topo |
 | `PUT` `DELETE` | `/api/rules/{id}` | Edita no lugar · exclui |
 | `PUT` | `/api/rules/order` | Nova ordem |
@@ -38,6 +40,10 @@ erros no formato `{code, message}`.
 | `GET` · `POST` | `/api/join-suggestions` · `/dismiss` | Sugestões de junção · "Não é a mesma coisa" |
 | `GET` `POST` | `/api/connections` | Conexões com o Pluggy · conecta um item |
 | `POST` | `/api/connections/{id}/sync` | Sincronizar agora |
+| `GET` `PUT` · `POST` | `/api/connections/settings` · `/test` | A configuração do Pluggy (`clientId`, `itemId`, `since`; o `clientSecret` só de escrita) · testa o que está gravado (ADR-0044) |
+| `GET` · `POST` | `/api/orders/{transactionId}` · `/search` | O pedido do email achado para o gasto (404 sem busca) · "Buscar de novo", síncrono (409 já achado, sem email ou antes do "desde"; 422 não é gasto; 503 fonte fora) |
+| `GET` `PUT` · `POST` | `/api/orders/settings` · `/test/{gmail\|ollama\|modelo}` | A configuração do email e do modelo local (a `senhaDeApp` só de escrita) · testa cada parte (ADR-0044) |
+| `GET` · `POST` | `/api/background` · `/retry` | "Em segundo plano": as publicações que falharam · reenvia as paradas (ADR-0045) |
 | `GET` | `/api/entries/{id}/source-records` | Como veio do banco (o JSON de cada versão) |
 | `GET` | `/api/month/{period}` | O Mês |
 | `GET` | `/api/trends` | Tendências |
