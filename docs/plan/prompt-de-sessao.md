@@ -9,7 +9,7 @@ número da issue.
 comando.
 
 Trabalho grande anda sempre pelo Piloto (ADR-0037 e ADR-0049; `processo.md`, item 7): o contrato se escreve com a
-skill `preparar`, numa sessão com o usuário, e cada etapa é uma sessão da skill `etapa`, disparada pelo `piloto.yml`.
+skill `piloto-discovery`, numa sessão com o usuário, e cada etapa é uma sessão da skill `etapa`, disparada pelo `piloto.yml`.
 
 ---
 

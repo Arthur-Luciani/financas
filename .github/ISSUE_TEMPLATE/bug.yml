@@ -39,7 +39,7 @@ body:
     id: etapas
     attributes:
       label: Etapas
-      description: Um item por PR. Bug de um PR só fica com este item; com mais de um, a issue precisa de um plano (skill preparar) antes do Piloto.
+      description: Um item por PR. Bug de um PR só fica com este item; com mais de um, a issue precisa de um plano (skill piloto-discovery) antes do Piloto.
       value: "- [ ] Corrigir, com o teste que reproduz o problema"
     validations:
       required: true
