@@ -1,12 +1,12 @@
 {
   "versao": 1,
   "issue": 537,
-  "estado": "em_revisao",
-  "etapa": 4,
-  "desde": "2026-11-12T02:08:33.549Z",
+  "estado": "disparada",
+  "etapa": 5,
+  "desde": "2026-11-12T02:15:35.339Z",
   "tentativas": 0,
   "entrega": "entrega/537-piloto-ensina",
-  "pr": 546,
+  "pr": null,
   "painel": 6810638603,
   "sessao": "https://claude.ai/code/cse_015EoPZuYuJxc4KCcvdTBroY",
   "pergunta": null,
@@ -124,6 +124,13 @@
       "para": "em_revisao",
       "evento": "aprovado",
       "nota": "etapa 4"
+    },
+    {
+      "em": "2026-11-12T02:15:35.339Z",
+      "de": "em_revisao",
+      "para": "disparada",
+      "evento": "mergeada",
+      "nota": "etapa 5"
     }
   ]
 }
