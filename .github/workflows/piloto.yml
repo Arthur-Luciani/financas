@@ -4,9 +4,10 @@ name: Piloto
 # evento, e ele grava o estado de cada issue em estado/<N>.json na branch piloto. Portão: o CI terminou, saiu um
 # parecer num PR, ou o usuário mergeou uma etapa na entrega. Vigia (o relógio): de hora em hora e no merge de um
 # plano na main. Issue fechada: concluída. O usuário comanda por comentário na issue (/piloto iniciar, /seguir,
-# /piloto pausar, /piloto status; só o dono do repositório), e o Run workflow com o número da issue é o iniciar. A sessão
-# da etapa avisa por repository_dispatch (event_type piloto: comecei, parei, pr), sem comentar na issue. Na issue, quem
-# fala é o GitHub App do Piloto (PILOTO_APP_ID e PILOTO_APP_CHAVE).
+# /piloto pausar, /piloto status, /piloto prova; só o dono do repositório), e o Run workflow com o número da issue é o
+# iniciar. A sessão avisa por repository_dispatch (event_type piloto: comecei, parei e pr da etapa; artefato, o mapa, a
+# prova ou o debrief publicado pelo piloto-simulator; prova, o resultado da prova), sem comentar na issue. Na issue,
+# quem fala é o GitHub App do Piloto (PILOTO_APP_ID e PILOTO_APP_CHAVE).
 on:
   workflow_run:
     workflows: [CI]
