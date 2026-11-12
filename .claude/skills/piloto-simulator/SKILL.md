@@ -50,7 +50,9 @@ ordem (ADR-0051, item 1):
 3. **O caminho da entrada à tela** (`div.caminho` com `div.mao-caixa`, `svg.seta`, `div.ramo` e `span.legenda-ramo`):
    da chamada HTTP (ou do evento) ao que a tela mostra, uma caixa por passo, cada uma com a fonte.
 4. **O que os testes garantem e o que nenhum teste afirma** (`ul.lista`, `✓` com `span.marca-mao.ok` e `?` com
-   `span.marca-mao.falta`): o teste citado por `arquivo:linha`; a lacuna dita como lacuna.
+   `span.marca-mao.falta`): o teste citado por `arquivo:linha`; a lacuna dita como lacuna. Os `✓` partem da lista das
+   invariantes da área (`node tools/invariantes.mjs <área> --ref <commit>`, com o nome em palavras, o Javadoc e o
+   `arquivo:linha`), e só depois vêm os outros testes que a leitura achou.
 5. **As heurísticas e os ADRs da área** (`ul.lista` ou `dl.glossario`): a linha de `docs/heuristicas.md` e o ADR.
 6. **Onde é contraintuitivo** (`aside.postit`, dentro da última seção): a leitura da sessão, marcada
    `<small>Leitura minha, não o motor.</small>`.

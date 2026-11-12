@@ -299,6 +299,9 @@ e a **revisão da entrega** (o PR final para a `main`).
   ela é; na quente, o mapa, a reexplicação com as palavras dele e a prova são obrigatórios antes do "Em aberto", fora
   dela são oferecidos), resolve o "Em aberto", fatia as etapas por conceito (avisando das issues abertas no mesmo
   conceito) e escreve o plano. A `ideia` passa pelo discovery e termina em ADR e issues, sem contrato.
+- **As invariantes** ([ADR-0051](../adr/0051-entender-antes-de-decidir.md), item 4): `node tools/invariantes.mjs <área>`
+  lista os `@Property` do jqwik da área (nome em palavras, Javadoc, `arquivo:linha`), gerados na hora; a `etapa` os lê
+  antes de implementar, e o `conferir-contrato` reprova a invariante que some (`--comparar <base> <sha>`) sem o contrato citar.
 - **Issue pequena** (uma etapa) passa pelo mesmo fluxo, sem plano e sem entrega: o PR vai direto para a
   `main`, e o merge é do usuário.
 

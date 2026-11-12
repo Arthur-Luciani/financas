@@ -133,6 +133,11 @@ Antes de qualquer outra coisa:
   **Handoffs das etapas anteriores**; não o plano inteiro. Sem plano (issue de uma etapa), o contrato é o corpo da
   issue (passo 9).
 - O que o contrato manda ler (ADRs, arquivos) e o código que ele cita em "Onde mexe". Confira se isso ainda existe.
+- **As invariantes das áreas de "Onde mexe"** ([ADR-0051](../../../docs/adr/0051-entender-antes-de-decidir.md), item 4):
+  `node tools/invariantes.mjs <área>` para cada contexto ou pacote do back que a etapa toca (`ledger`,
+  `classification/rule`). É o que o build garante e a etapa não quebra: a invariante que some ou muda de nome sem que
+  "Onde mexe" ou "Decidido" a cite reprova no `conferir-contrato`, e enfraquecê-la (o teste fica, mas afirma menos)
+  vira achado dele.
 
 O contrato tem `**Revisar:**`, `### Parar se` e `### Pronto quando`. Issue com mais de um item no checklist e **sem plano na `origin/main`** (o PR do plano ainda não foi mergeado):
 encerre sem fazer nada e sem comentar; o merge do plano é o que começa a primeira etapa. Se faltar algum campo, ou o contrato se contradiz ou
