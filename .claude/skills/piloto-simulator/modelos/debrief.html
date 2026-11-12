@@ -259,8 +259,9 @@ table.notas, table.notas * { line-height: 1.5; }
   var Q = dados.questoes;
   var NOME_D = { nao_sabia: 'eu não sabia', estranho: 'o sistema está estranho' };
   var estado = {};
-  Q.forEach(function (q) { estado[q.id] = { escolha: null, certeza: null, porque: '', entregue: false, entregueEm: null, destino: null }; });
+  Q.forEach(function (q) { estado[q.id] = { escolha: null, certeza: null, porque: '', entregue: false, entregueEm: null, destino: null, salvo: null }; });
   var db = null;
+  var fila = {};
 
   function el(tag, cls, texto) { var e = document.createElement(tag); if (cls) e.className = cls; if (texto != null) e.textContent = texto; return e; }
 
@@ -341,7 +342,8 @@ table.notas, table.notas * { line-height: 1.5; }
       go.hidden = s.entregue; go.disabled = !s.escolha || !s.certeza;
       var msg = document.getElementById(q.id + '-msg');
       if (!s.entregue) msg.textContent = (s.escolha && s.certeza) ? 'Pronto para entregar.' : 'Escolha uma resposta e a certeza.';
-      else msg.textContent = db ? 'Resposta guardada.' : 'Resposta vista só nesta tela: aqui não dá para guardar.';
+      else if (!db) msg.textContent = 'Resposta vista só nesta tela: aqui não dá para guardar.';
+      else msg.textContent = { ok: 'Resposta guardada.', erro: 'Não consegui guardar a resposta.' }[s.salvo] || 'Guardando a resposta…';
       var ok = s.escolha === q.certa;
       document.getElementById(q.id + '-gab').hidden = !s.entregue;
       document.getElementById(q.id + '-ver').textContent = ok ? 'Certo!' : 'Quase. A resposta é a ' + q.certa + '.';
@@ -373,11 +375,21 @@ table.notas, table.notas * { line-height: 1.5; }
     al.textContent = seiErrou.length ? 'Você disse "sei" e errou na ' + seiErrou.join(' e na ') + '. É o sinal mais forte: o modelo na sua cabeça e o do código divergem sem você perceber.' : '';
   }
 
+  // uma escrita por vez em cada documento, sempre com o estado de agora; a resposta entregue antes de o banco
+  // responder é gravada quando ele chega
   function gravar(id) {
     if (!db) return;
     var s = estado[id];
-    db.doc('prova/' + id).set({ escolha: s.escolha, certeza: s.certeza, porque: s.porque, entregueEm: s.entregueEm, destino: s.destino })
-      .catch(function () { document.getElementById(id + '-msg').textContent = 'Não consegui guardar a resposta.'; });
+    s.salvo = 'gravando';
+    var vez = (fila[id] || Promise.resolve()).then(function () {
+      return db.doc('prova/' + id).set({ escolha: s.escolha, certeza: s.certeza, porque: s.porque, entregueEm: s.entregueEm, destino: s.destino });
+    });
+    fila[id] = vez.then(function () {
+      if (fila[id] === ultima) s.salvo = 'ok';
+    }, function () {
+      s.salvo = 'erro';
+    }).then(desenhar);
+    var ultima = fila[id];
   }
 
   desenhar();
@@ -387,10 +399,13 @@ table.notas, table.notas * { line-height: 1.5; }
       db = d;
       return Promise.all(Q.map(function (q) {
         return db.doc('prova/' + q.id).get().then(function (snap) {
-          if (!snap.exists) return;
-          var v = snap.data(), s = estado[q.id];
+          var s = estado[q.id], v = snap.exists ? snap.data() : null;
+          if (!v || !v.entregueEm) {
+            if (s.entregue) gravar(q.id);
+            return;
+          }
           s.escolha = v.escolha || null; s.certeza = v.certeza || null; s.porque = v.porque || '';
-          s.entregue = !!v.entregueEm; s.entregueEm = v.entregueEm || null; s.destino = v.destino || null;
+          s.entregue = true; s.entregueEm = v.entregueEm; s.destino = v.destino || null; s.salvo = 'ok';
         });
       })).then(desenhar);
     }).catch(function () {});

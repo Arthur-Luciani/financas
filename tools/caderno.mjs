@@ -49,8 +49,12 @@ export function problemasDaProva(prova) {
     }
     const opcoes = Array.isArray(q?.opcoes) ? q.opcoes : [];
     if (opcoes.length < 2) problemas.push(`${nome} tem menos de duas \`opcoes\``);
-    if (opcoes.some((o) => typeof o?.id !== 'string' || !o.id || typeof o?.texto !== 'string' || !o.texto)) {
-      problemas.push(`${nome} tem opção sem \`id\` ou sem \`texto\``);
+    if (opcoes.some((o) => typeof o?.id !== 'string' || !/^[a-z0-9]+$/.test(o.id) || typeof o?.texto !== 'string' || !o.texto)) {
+      problemas.push(`${nome} tem opção sem \`id\` (minúsculas e números) ou sem \`texto\``);
+    }
+    if (new Set(opcoes.map((o) => o?.id)).size !== opcoes.length) problemas.push(`${nome} repete o \`id\` de uma opção`);
+    if (typeof q?.explicacao === 'string' && !explicacaoSimples(q.explicacao)) {
+      problemas.push(`${nome} tem na \`explicacao\` outra marcação além de ${TAGS_DA_EXPLICACAO.join(', ')}, sem atributos`);
     }
     if (!opcoes.some((o) => o?.id === q?.certa)) problemas.push(`${nome} não tem a \`certa\` entre as \`opcoes\``);
     if (!Array.isArray(q?.fontes) || q.fontes.length === 0 || q.fontes.some((f) => typeof f !== 'string' || !f.trim())) {
@@ -59,6 +63,17 @@ export function problemasDaProva(prova) {
   });
   return problemas;
 }
+
+/** As tags que a explicação de uma questão pode ter (ela entra na página como HTML), todas sem atributos. */
+export const TAGS_DA_EXPLICACAO = ['p', 'b', 'strong', 'em', 'mark', 'code', 'br'];
+
+function explicacaoSimples(html) {
+  return [...html.matchAll(/<\/?([a-zA-Z0-9-]*)([^>]*)>/g)].every(([, tag, resto]) => TAGS_DA_EXPLICACAO.includes(tag.toLowerCase())
+    && !resto.trim().replace(/^\/$/, '')) && !/<!--/.test(html);
+}
+
+/** O que o conteúdo não traz: o visual e o comportamento são do modelo. */
+const PROIBIDO_NO_CONTEUDO = /<\/?(script|style|link|iframe|object|embed|img|meta|base|form)\b|\son[a-z]+\s*=|javascript:/i;
 
 /** O JSON dentro de um <script>: `<` vira <, para nenhum texto fechar a tag. */
 export function jsonNoScript(valor) {
@@ -70,7 +85,9 @@ export function montar(modelo, conteudo, prova) {
   if (modelo.split(PONTO_CONTEUDO).length !== 2) throw falha(`O modelo precisa de um e só um ${PONTO_CONTEUDO}.`);
   if (!PONTO_PROVA.test(modelo)) throw falha('O modelo não tem o <script type="application/json" id="prova">.');
   if (conteudo.includes(PONTO_CONTEUDO)) throw falha(`O conteúdo não pode trazer o ${PONTO_CONTEUDO}.`);
-  if (/<\/?(script|style)\b/i.test(conteudo)) throw falha('O conteúdo não traz <script> nem <style>: o visual e a prova são do modelo.');
+  if (PROIBIDO_NO_CONTEUDO.test(conteudo)) {
+    throw falha('O conteúdo não traz <script>, <style>, <link>, <img>, <iframe> nem atributo on…: o visual e a prova são do modelo.');
+  }
   if (!/<title>[^<]+<\/title>/.test(conteudo)) throw falha('O conteúdo começa pelo <title> da página (o nome do artifact).');
   const problemas = problemasDaProva(prova);
   if (problemas.length) throw falha(`A prova não serve:\n- ${problemas.join('\n- ')}`);
@@ -163,8 +180,28 @@ export function coletarLinhas() {
       linhas.push({ elemento: nome, texto, linha: i + 1, pe: Math.round(pe * 100) / 100, tipo: tipoDe(bloco) });
     });
   }
-  const fontes = ['Caveat', 'Atkinson Hyperlegible', 'JetBrains Mono'].filter((f) => !document.fonts.check(`16px "${f}"`));
+  // o document.fonts.check diz que sim para a fonte sem @font-face; conta só a face que carregou de fato
+  const carregadas = new Set(Array.from(document.fonts).filter((f) => f.status === 'loaded').map((f) => f.family.replace(/["']/g, '')));
+  const fontes = ['Caveat', 'Atkinson Hyperlegible', 'JetBrains Mono'].filter((f) => !carregadas.has(f));
   return { pauta, linhas, fontesQueFaltam: fontes };
+}
+
+/** Atrás de um proxy (sessão na nuvem), o Chromium usa o do ambiente para baixar as fontes, com usuário e senha à parte. */
+export function opcoesDoProxy(ambiente) {
+  const endereco = ambiente.HTTPS_PROXY || ambiente.https_proxy;
+  if (!endereco) return {};
+  let url;
+  try {
+    url = new URL(endereco);
+  } catch {
+    return {};
+  }
+  const proxy = { server: `${url.protocol}//${url.host}` };
+  if (url.username) proxy.username = decodeURIComponent(url.username);
+  if (url.password) proxy.password = decodeURIComponent(url.password);
+  const excecoes = ambiente.NO_PROXY || ambiente.no_proxy;
+  if (excecoes) proxy.bypass = excecoes;
+  return { proxy };
 }
 
 async function abrirChromium() {
@@ -174,13 +211,25 @@ async function abrirChromium() {
   } catch (erro) {
     throw falha(`Falta o Playwright (${erro.code ?? erro.message}). Rode: npm ci --prefix tools`);
   }
-  // atrás de um proxy (sessão na nuvem), o Chromium usa o mesmo do Node para baixar as fontes
-  const proxy = process.env.HTTPS_PROXY || process.env.https_proxy;
   try {
-    return await playwright.chromium.launch(proxy ? { proxy: { server: proxy } } : {});
+    return await playwright.chromium.launch(opcoesDoProxy(process.env));
   } catch (erro) {
     throw falha(`Não abri o Chromium do Playwright (${String(erro.message).split('\n')[0]}). Rode: npx --prefix tools playwright install chromium`);
   }
+}
+
+async function abrirPagina(navegador, pagina, vp, escala) {
+  const contexto = await navegador.newContext({
+    viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: escala, ignoreHTTPSErrors: true,
+  });
+  const aba = await contexto.newPage();
+  await aba.goto(pathToFileURL(resolve(pagina)).href, { waitUntil: 'load' });
+  await aba.evaluate(async () => {
+    await document.fonts.ready;
+    if (window.encaixarNaPauta) window.encaixarNaPauta();
+    await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+  });
+  return aba;
 }
 
 /** Abre a página nos dois viewports e devolve, de cada um, as linhas fora da pauta; com `fotos`, salva os prints. */
@@ -191,26 +240,20 @@ export async function medir(pagina, { fotos = null } = {}) {
   const legendas = [];
   try {
     for (const vp of VIEWPORTS) {
-      const contexto = await navegador.newContext({
-        viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: fotos ? 2 : 1, ignoreHTTPSErrors: true,
-      });
-      const aba = await contexto.newPage();
-      await aba.goto(pathToFileURL(resolve(pagina)).href, { waitUntil: 'load' });
-      await aba.evaluate(async () => {
-        await document.fonts.ready;
-        if (window.encaixarNaPauta) window.encaixarNaPauta();
-        await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
-      });
-      const { pauta, linhas, fontesQueFaltam } = await aba.evaluate(coletarLinhas);
+      // a medida é sempre em escala 1; o print, em escala 2, numa aba à parte
+      const medida = await abrirPagina(navegador, pagina, vp, 1);
+      const { pauta, linhas, fontesQueFaltam } = await medida.evaluate(coletarLinhas);
+      await medida.context().close();
       const fora = linhasForaDaPauta(linhas, pauta);
       resultado.push({ viewport: vp.rotulo, linhas: linhas.filter((l) => l.tipo === 'texto').length, fora, fontesQueFaltam });
       if (fotos) {
         mkdirSync(fotos, { recursive: true });
         const arquivo = `${basename(pagina).replace(/\.html?$/, '')}-${vp.nome}.png`;
-        await aba.screenshot({ path: join(fotos, arquivo), fullPage: true });
+        const foto = await abrirPagina(navegador, pagina, vp, 2);
+        await foto.screenshot({ path: join(fotos, arquivo), fullPage: true });
+        await foto.context().close();
         legendas.push({ arquivo, legenda: `${basename(pagina)} em ${vp.rotulo}: ${fora.length} linha(s) fora da pauta` });
       }
-      await contexto.close();
     }
   } finally {
     await navegador.close();

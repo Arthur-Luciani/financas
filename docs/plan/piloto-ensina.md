@@ -213,8 +213,9 @@ sessão só preenche o conteúdo.
   na prova, no resultado (placar, tabela e o aviso de "sei e errou", do debrief da #379) e num rodapé com o commit.
 - `exemplos/mapa/` e `exemplos/debrief/`: o conteúdo e a prova das duas amostras da #531, que os testes montam e
   medem e que a skill dá como exemplo das classes.
-- `tools/caderno.mjs` (`montar`, `medir`) e `tools/caderno.test.mjs` (16 testes; os de `medir` pulam, com o motivo,
-  sem o Chromium).
+- `tools/caderno.mjs` (`montar`, `medir`) e `tools/caderno.test.mjs` (18 testes; os do navegador pulam, com o motivo,
+  sem o Chromium: a medida das amostras, o parágrafo torto que tem de ser acusado e o script da prova gravando com
+  um banco falso).
 - `docs/plan/processo.md`, item 7, e `docs/operacao.md`, "O Piloto": o simulator.
 
 **A medida** (`node tools/caderno.mjs medir`, as duas amostras montadas pelos modelos, Chromium do Playwright, fontes
@@ -234,22 +235,30 @@ viewports estão no comentário do `comprovar-pr` no PR.
 
 **Decisões.**
 - **O `<title>` vem no conteúdo**, como primeira linha: o modelo só tem os dois pontos de encaixe, e o nome do artifact
-  muda a cada página. O `montar` recusa o conteúdo sem ele, e também com `<script>` ou `<style>` (o visual e a prova
-  são do modelo).
+  muda a cada página. O `montar` recusa o conteúdo sem ele, e também com `<script>`, `<style>`, `<link>`, `<img>`,
+  `<iframe>`, atributo `on…` ou `javascript:` (o visual e a prova são do modelo).
+- **A explicação da questão** entra na página como HTML, então só aceita `p`, `b`, `strong`, `em`, `mark`, `code` e
+  `br`, sem atributos; as opções de uma questão não repetem o `id`.
+- **A gravação da resposta** (achados do `/code-review`): uma escrita por vez em cada `prova/<id>`, sempre com o estado
+  de agora; a resposta entregue antes de o banco responder é gravada quando ele chega; a tela diz "Guardando",
+  "Resposta guardada" ou "Não consegui guardar" pelo resultado da escrita.
 - **O `montar` recusa ainda** a prova sem `commit` (vai no rodapé) e com `id` de questão fora de minúsculas e hífens
   (é a chave no banco). O mínimo de 3 questões fica na skill, não no `montar`: a amostra do mapa tem uma só.
 - **O pé da linha** é medido pelo texto na fonte do bloco (o centro do texto mais meia entrelinha), não pela caixa de
   linha: o "Pergunta 1" em letra de mão aumenta a caixa de linha 4,4 px para baixo sem tirar o texto da pauta (o
   print confere). A linha só com texto de outra fonte mede pela grade do bloco. Caixa, post-it, desenho, tabela e
   controle ficam de fora.
-- **O `medir` usa o proxy do ambiente** (`HTTPS_PROXY`) para baixar as fontes e diz quais não carregaram.
+- **O `medir` usa o proxy do ambiente** (`HTTPS_PROXY`, com usuário e senha à parte, e o `NO_PROXY`) para baixar as
+  fontes e diz quais não carregaram (pelas faces carregadas, não pelo `document.fonts.check`, que diz sim para a
+  fonte que nem existe). A medida é sempre em escala 1; o print, em escala 2, numa aba à parte.
 
 **Pegadinhas.**
 - O comentário de cabeçalho do modelo não pode citar `<!-- conteudo -->`: o `-->` fecha o comentário e o resto vira
   texto na página.
 - A pasta dos exemplos chama `exemplos/`, não `amostras/`: `amostras/` está no `.gitignore` (as respostas gravadas
   do Pluggy), em qualquer nível.
-- No CI o teste do `medir` pula se o Chromium não estiver instalado; ele roda onde o `comprovar-pr` roda.
+- No CI (o job das docs roda `node --test tools/*.test.mjs` sem o `npm ci --prefix tools`) os testes do navegador
+  pulam; eles rodam onde o `comprovar-pr` roda, e o `medir` é passo da skill antes de publicar.
 
 **Pendências descobertas.** Nenhuma.
 

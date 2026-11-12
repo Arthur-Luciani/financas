@@ -6,7 +6,7 @@ import { describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import {
-  PASTA_MODELOS, PONTO_CONTEUDO, caminhoDoModelo, linhasForaDaPauta, medir, montar, problemasDaProva,
+  PASTA_MODELOS, PONTO_CONTEUDO, caminhoDoModelo, linhasForaDaPauta, medir, montar, opcoesDoProxy, problemasDaProva,
 } from './caderno.mjs';
 
 const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -49,7 +49,7 @@ describe('montar', () => {
   }
 
   test('o JSON da prova não fecha a tag do script', () => {
-    const p = prova([questao('q1', { explicacao: '<p>fim</p></script><script>alert(1)</script>' })]);
+    const p = prova([questao('q1', { enunciado: 'E se o texto trouxer </script><script>alert(1)</script>?' })]);
     const pagina = montar(modelo('mapa'), '<title>T</title>', p);
     const json = pagina.match(/<script type="application\/json" id="prova">([\s\S]*?)<\/script>/)[1];
     assert.doesNotMatch(json, /</);
@@ -65,16 +65,30 @@ describe('montar', () => {
       [prova([questao('q1', { certa: 'z' })]), /a questão "q1" não tem a `certa` entre as `opcoes`/],
       [prova([questao('q1', { fontes: [] })]), /a questão "q1" não tem `fontes`/],
       [prova([questao('q1', { fontes: undefined })]), /a questão "q1" não tem `fontes`/],
+      [prova([questao('q1', { opcoes: [{ id: 'a', texto: 'A' }, { id: 'a', texto: 'B' }], certa: 'a' })]), /repete o `id` de uma opção/],
+      [prova([questao('q1', { explicacao: '<p onclick="x()">Porque</p>' })]), /outra marcação além de p, b/],
+      [prova([questao('q1', { explicacao: '<img src=x onerror=alert(1)>' })]), /outra marcação além de p, b/],
+      [prova([questao('q1', { explicacao: '<style>.folha{gap:0}</style>' })]), /outra marcação além de p, b/],
     ];
     for (const [p, erro] of casos) assert.throws(() => montar(modelo('mapa'), '<title>T</title>', p), erro);
     assert.deepEqual(problemasDaProva(prova(['q1', 'q2', 'q3', 'q4', 'q5'].map((id) => questao(id)))), []);
+    assert.deepEqual(problemasDaProva(prova([questao('q1', { explicacao: '<p>A <b>conta</b> fica,<br/> o <mark>nome</mark> não.</p>' })])), []);
   });
 
-  test('recusa o conteúdo sem <title> ou com <script> ou <style>', () => {
+  test('recusa o conteúdo sem <title> ou com o que muda o visual ou roda código', () => {
     const p = prova([questao('q1')]);
     assert.throws(() => montar(modelo('mapa'), '<p>sem título</p>', p), /<title>/);
-    assert.throws(() => montar(modelo('mapa'), '<title>T</title><script>x()</script>', p), /<script> nem <style>/);
-    assert.throws(() => montar(modelo('mapa'), '<title>T</title><style>p{}</style>', p), /<script> nem <style>/);
+    for (const ruim of ['<script>x()</script>', '<style>p{}</style>', '<link rel="stylesheet" href="x.css">',
+      '<img src="x" alt="">', '<p onclick="x()">a</p>', '<a href="javascript:x()">a</a>', '<iframe src="x"></iframe>']) {
+      assert.throws(() => montar(modelo('mapa'), `<title>T</title>${ruim}`, p), /o visual e a prova são do modelo/, ruim);
+    }
+  });
+
+  test('o proxy do ambiente vai ao Chromium com usuário e senha à parte e as exceções', () => {
+    assert.deepEqual(opcoesDoProxy({}), {});
+    assert.deepEqual(opcoesDoProxy({ HTTPS_PROXY: 'http://proxy:3128' }), { proxy: { server: 'http://proxy:3128' } });
+    assert.deepEqual(opcoesDoProxy({ https_proxy: 'http://ana:s%40nha@proxy:3128', NO_PROXY: 'localhost,127.0.0.1' }),
+      { proxy: { server: 'http://proxy:3128', username: 'ana', password: 's@nha', bypass: 'localhost,127.0.0.1' } });
   });
 
   test('o modelo pelo nome é o da skill; pelo caminho, o arquivo', () => {
@@ -88,6 +102,7 @@ describe('o script da prova no modelo', () => {
     test(`${nome}: grava prova/<id da questão> com os cinco campos e avisa quando não dá para guardar`, () => {
       const m = modelo(nome);
       assert.match(m, /db\.doc\('prova\/' \+ id\)\.set\(\{ escolha: s\.escolha, certeza: s\.certeza, porque: s\.porque, entregueEm: s\.entregueEm, destino: s\.destino \}\)/);
+      assert.match(m, /fila\[id\] \|\| Promise\.resolve\(\)/, 'uma escrita por vez em cada documento');
       assert.match(m, /Resposta vista só nesta tela/);
       assert.match(m, /nao_sabia: 'eu não sabia', estranho: 'o sistema está estranho'/);
       assert.match(m, /\['chute', 'acho', 'sei'\]/);
@@ -156,6 +171,53 @@ describe('medir', { skip: semChromium }, () => {
       }
     });
   }
+
+  test('o script da prova grava a resposta entregue antes do banco, uma escrita por vez, e sem banco avisa', async () => {
+    const { chromium } = await import('playwright');
+    const pasta = mkdtempSync(join(tmpdir(), 'caderno-'));
+    const navegador = await chromium.launch();
+    try {
+      const { conteudo, prova: p } = amostra('mapa');
+      const pagina = join(pasta, 'prova.html');
+      writeFileSync(pagina, montar(modelo('mapa'), conteudo, p));
+      const responder = async (aba) => {
+        await aba.click('#regra-muda-op-a');
+        await aba.click('[data-q="regra-muda"][data-c="sei"]');
+        await aba.click('#regra-muda-go');
+      };
+
+      // o banco chega 300 ms depois; cada escrita demora 100 ms
+      const comBanco = await navegador.newPage();
+      await comBanco.addInitScript(() => {
+        window.gravados = [];
+        const banco = { doc: (caminho) => ({
+          get: async () => ({ exists: false, data: () => undefined }),
+          set: (dados) => new Promise((ok) => setTimeout(() => { window.gravados.push({ caminho, ...dados }); ok(); }, 100)),
+        }) };
+        window.claude = { use: () => new Promise((ok) => setTimeout(() => ok(banco), 300)) };
+      });
+      await comBanco.goto(`file://${pagina}`);
+      await responder(comBanco);
+      await comBanco.waitForFunction(() => window.gravados.length === 1);
+      await comBanco.click('[data-q="regra-muda"][data-d="nao_sabia"]');
+      await comBanco.click('[data-q="regra-muda"][data-d="estranho"]');
+      await comBanco.waitForFunction(() => window.gravados.length === 3);
+      const gravados = await comBanco.evaluate(() => window.gravados);
+      assert.deepEqual(gravados.map((g) => [g.caminho, g.escolha, g.certeza]), Array(3).fill(['prova/regra-muda', 'a', 'sei']));
+      assert.ok(gravados[0].entregueEm);
+      assert.deepEqual(Object.keys(gravados[0]).sort(), ['caminho', 'certeza', 'destino', 'entregueEm', 'escolha', 'porque']);
+      assert.equal(gravados.at(-1).destino, 'estranho');
+      assert.equal(await comBanco.textContent('#regra-muda-msg'), 'Resposta guardada.');
+
+      const semBanco = await navegador.newPage();
+      await semBanco.goto(`file://${pagina}`);
+      await responder(semBanco);
+      assert.equal(await semBanco.textContent('#regra-muda-msg'), 'Resposta vista só nesta tela: aqui não dá para guardar.');
+    } finally {
+      await navegador.close();
+      rmSync(pasta, { recursive: true, force: true });
+    }
+  });
 
   test('acusa o parágrafo que saiu da pauta', async () => {
     const pasta = mkdtempSync(join(tmpdir(), 'caderno-'));
