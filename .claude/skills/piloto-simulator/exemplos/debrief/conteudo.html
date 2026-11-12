@@ -1,0 +1,123 @@
+<title>Debrief da #379</title>
+
+  <header class="cabeca">
+    <span class="data">debrief · leitura do código de 0e933d1 (o merge) contra 0e933d1^ (antes)</span>
+    <h1>Sugestão de regra só com base</h1>
+    <p class="tese">Antes, o Cofre sugeria uma regra com o que tinha à mão. Depois da #379, só sugere o que <mark>3 escolhas suas, todas iguais</mark>, já provam.</p>
+    <div class="entrega">
+      <span>issue <b>#379</b></span>
+      <span>PR <b>#380</b></span>
+      <span>decisão <b>ADR-0040</b></span>
+      <span>área <b>classificação</b></span>
+      <span>30/10/2026</span>
+    </div>
+  </header>
+
+  <section aria-labelledby="t-mudou">
+    <h2 id="t-mudou"><span class="num"></span>O que mudou no modelo</h2>
+    <div class="mudancas">
+      <div class="mudanca">
+        <span class="oque">Quanto basta para sugerir</span>
+        <div class="par">
+          <div class="antes"><span class="etq">antes</span><p>2 escolhas iguais. As que discordavam eram ignoradas.<span class="fonte">MIN_REPEATED = 2 · RuleSuggestions.java:58 (0e933d1^)</span></p></div>
+          <div class="depois"><span class="etq">depois</span><p>3 escolhas anteriores, <b>todas na mesma categoria</b>. Uma que discorde já basta para não sugerir.<span class="fonte">MIN_BASE = 3 · RuleSuggestions.java:51, :180</span></p></div>
+        </div>
+      </div>
+      <div class="mudanca">
+        <span class="oque">A transação que você está olhando</span>
+        <div class="par">
+          <div class="antes"><span class="etq">antes</span><p>Entrava no grupo e podia sustentar a própria proposta.</p></div>
+          <div class="depois"><span class="etq">depois</span><p>Fica fora da base. Se você a classificou à mão, a escolha dela só precisa concordar.<span class="fonte">RuleSuggestions.java:139, :176</span></p></div>
+        </div>
+      </div>
+      <div class="mudanca">
+        <span class="oque">De onde vem a faixa do "pede regra"</span>
+        <div class="par">
+          <div class="antes"><span class="etq">antes</span><p>De todas as classificadas, inclusive as da regra. Sem um grupo único, propunha só o valor, sem categoria.<span class="fonte">RuleSuggestions.java:154–171 (0e933d1^)</span></p></div>
+          <div class="depois"><span class="etq">depois</span><p>Só das escolhas à mão dos últimos 90 dias. O valor cai num grupo só, de 3 ou mais, sem escolha de outra categoria dentro. Senão, <b>nada</b>.<span class="fonte">RuleSuggestions.java:135–161</span></p></div>
+        </div>
+      </div>
+      <div class="mudanca">
+        <span class="oque">Transação que segue uma regra</span>
+        <div class="par">
+          <div class="antes"><span class="etq">antes</span><p>Podia receber uma sugestão que, aceita, <b>editava</b> a regra que ela segue.</p></div>
+          <div class="depois"><span class="etq">depois</span><p>Não recebe sugestão em forma de regra.<span class="fonte">RuleSuggestions.java:120, :190</span></p></div>
+        </div>
+      </div>
+      <div class="mudanca">
+        <span class="oque">"Não sugerir" num motivo do "pede regra"</span>
+        <div class="par">
+          <div class="antes"><span class="etq">antes</span><p>Calava também os outros motivos do favorecido.<span class="fonte">RuleHints.java:104 (0e933d1^)</span></p></div>
+          <div class="depois"><span class="etq">depois</span><p>Cala só aquele motivo; o próximo que valer aparece.<span class="fonte">RuleHints.java:103</span></p></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="t-conceitos">
+    <h2 id="t-conceitos"><span class="num"></span>Uma palavra entrou, uma saiu</h2>
+    <div class="entrou-saiu">
+      <div class="mao-caixa"><span class="etq mao">entrou</span><span class="titulo">Base</span><span>As escolhas à mão anteriores que a regra casaria, sem a transação analisada. Precisa de 3, todas na mesma categoria.</span><span class="fonte">ADR-0040, item 1</span></div>
+      <div class="mao-caixa saiu"><span class="etq mao" style="color:var(--vermelho)">saiu</span><span class="titulo">Nome parecido</span><span>"Mercado Lua Nova parece Mercado Girassol: tudo que começa com MERCADO?" Propunha regra sem nenhuma escolha sua.</span><span class="fonte">Kind.SIMILAR, MIN_SIMILAR · RuleSuggestions.java:224 (0e933d1^)</span></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="t-caso">
+    <h2 id="t-caso"><span class="num"></span>O caso da cafeteria</h2>
+    <p>A demonstração mudou junto, porque o caso antigo deixou de sugerir. Cada ponto é uma ida classificada à mão; o tracejado é a que está na fila.</p>
+    <div class="legenda" aria-hidden="true">
+      <span><i style="background:var(--cafe)"></i>Café</span>
+      <span><i style="background:var(--lanches)"></i>Lanches</span>
+      <span><i style="background:var(--doces)"></i>Doces</span>
+      <span><i class="fila-i"></i>na fila</span>
+    </div>
+    <div class="reta">
+      <span class="rot">Antes: 4 idas</span>
+      <div class="reta-svg">
+        <svg viewBox="0 0 680 130" role="img" aria-label="Antes: Lanches 16,50, Doces 18,50, Café 21,00, e na fila uma ida de 18,50. A proposta saía de um grupo de 1.">
+          <path class="eixo" d="M30 70 C 180 68, 400 72, 660 69"/>
+          <line class="tick" x1="160" y1="64" x2="160" y2="76"/><line class="tick" x1="310" y1="64" x2="310" y2="76"/><line class="tick" x1="460" y1="64" x2="460" y2="76"/><line class="tick" x1="610" y1="64" x2="610" y2="76"/>
+          <text class="num" x="160" y="92" text-anchor="middle">R$ 10</text><text class="num" x="310" y="92" text-anchor="middle">R$ 15</text><text class="num" x="460" y="92" text-anchor="middle">R$ 20</text><text class="num" x="610" y="92" text-anchor="middle">R$ 25</text>
+          <circle class="ponto-lanches" cx="355" cy="70" r="7"/>
+          <circle class="ponto-doces" cx="415" cy="70" r="7"/>
+          <circle class="ponto-cafe" cx="490" cy="70" r="7"/>
+          <circle class="fila" cx="415" cy="44" r="8"/>
+          <path class="chave" d="M399 102 L 400 110 L 431 110 L 431 102"/>
+          <text class="nota" x="415" y="128" text-anchor="middle">grupo de 1</text>
+        </svg>
+      </div>
+      <p class="proposta antiga">Propunha: "esse valor (R$ 18,50) vai para Doces", apoiada numa ida só.</p>
+    </div>
+    <div class="reta">
+      <span class="rot">Depois: 6 idas</span>
+      <div class="reta-svg">
+        <svg viewBox="0 0 680 130" role="img" aria-label="Depois: Café 8,50, 8,50 e 9,00; Lanches 21,00 e 24,50; na fila um café de 9,00. A base são os 3 cafés.">
+          <path class="eixo" d="M30 70 C 180 71, 420 68, 660 70"/>
+          <line class="tick" x1="160" y1="64" x2="160" y2="76"/><line class="tick" x1="310" y1="64" x2="310" y2="76"/><line class="tick" x1="460" y1="64" x2="460" y2="76"/><line class="tick" x1="610" y1="64" x2="610" y2="76"/>
+          <text class="num" x="160" y="92" text-anchor="middle">R$ 10</text><text class="num" x="310" y="92" text-anchor="middle">R$ 15</text><text class="num" x="460" y="92" text-anchor="middle">R$ 20</text><text class="num" x="610" y="92" text-anchor="middle">R$ 25</text>
+          <circle class="ponto-cafe" cx="115" cy="70" r="7"/>
+          <circle class="ponto-cafe" cx="115" cy="53" r="7"/>
+          <circle class="ponto-cafe" cx="130" cy="70" r="7"/>
+          <circle class="fila" cx="134" cy="38" r="8"/>
+          <circle class="ponto-lanches" cx="490" cy="70" r="7"/>
+          <circle class="ponto-lanches" cx="595" cy="70" r="7"/>
+          <path class="chave" d="M101 102 L 102 110 L 145 110 L 144 102"/>
+          <text class="nota" x="124" y="128" text-anchor="middle">3 cafés: a base</text>
+        </svg>
+      </div>
+      <p class="proposta">Propõe: "Cafeteria, de R$ 8,50 a R$ 9,00 → Café".<span class="fonte">DemoLife.java:300–310 · revisar.e2e.mjs:244</span></p>
+    </div>
+  </section>
+
+  <section aria-labelledby="t-tour">
+    <h2 id="t-tour"><span class="num"></span>Para ler, nesta ordem</h2>
+    <ol class="tour">
+      <li><div><span class="onde">O porquê</span><span class="camada">decisão</span><p>As cinco falhas que a #372 achou e as seis decisões.</p><span class="fonte">docs/adr/0040-sugestao-de-regra-so-com-base.md</span></div></li>
+      <li><div><span class="onde">A entrada</span><span class="camada">caso de uso</span><p>Onde a tela pede as sugestões de uma transação e onde o texto do cartão é montado.</p><span class="fonte">SuggestionsUseCase.java:66, :127</span></div></li>
+      <li><div><span class="onde">A regra da base</span><span class="camada">domínio</span><p>O Javadoc diz o modelo inteiro em 15 linhas; depois, a correção repetida e a linha que barra a discordante.</p><span class="fonte">RuleSuggestions.java:28–51, :164–204 (:180)</span></div></li>
+      <li><div><span class="onde">A faixa do "pede regra"</span><span class="camada">domínio</span><p>O grupo de 3, a discordante dentro da faixa, e a saída "nada".</p><span class="fonte">RuleSuggestions.java:135–161 · RuleHints.java:103</span></div></li>
+      <li><div><span class="onde">Os testes que afirmam o essencial</span><span class="camada">testes</span><p>A transação não sustenta a si mesma; uma escolha de outra categoria na faixa barra; três unânimes propõem.</p><span class="fonte">RuleSuggestionsTest.java:76, :102, :326, :340 · RuleHintsTest.java:150</span></div></li>
+      <li><div><span class="onde">A tela</span><span class="camada">jornada</span><p>A cafeteria da demonstração, do cartão ao diálogo com R$ 8,50 a R$ 9,00.</p><span class="fonte">DemoLife.java:300 · tools/e2e/revisar.e2e.mjs:244–270</span></div></li>
+    </ol>
+    <div class="prints">O PR #380 não trouxe prints. Numa entrega de hoje, aqui entram os do <code>comprovar-pr</code>: o cartão da cafeteria antes e depois.</div>
+  </section>

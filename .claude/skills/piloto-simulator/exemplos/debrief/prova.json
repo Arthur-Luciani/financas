@@ -1,0 +1,91 @@
+{
+  "id": "531-amostra-debrief-379",
+  "area": "classificação",
+  "commit": "0e933d1",
+  "questoes": [
+    {
+      "id": "q1",
+      "resumo": "Sem regra, 2 em Lanches e 1 em Café: o Cofre sugere regra?",
+      "enunciado": "A padaria não tem regra. Você já classificou à mão 2 idas em Lanches e 1 em Café, todas nos últimos 90 dias. Chega uma ida nova, pendente. O Cofre sugere uma regra?",
+      "opcoes": [
+        {
+          "id": "a",
+          "texto": "Sim: \"Sempre que for Padaria, Lanches\", porque é a maioria."
+        },
+        {
+          "id": "b",
+          "texto": "Sim: a faixa de valores das idas em Lanches vai para Lanches."
+        },
+        {
+          "id": "c",
+          "texto": "Não: nenhuma categoria tem 3 escolhas à mão que concordam."
+        },
+        {
+          "id": "d",
+          "texto": "Sim, mas só com o valor desta ida, sem categoria."
+        }
+      ],
+      "certa": "c",
+      "explicacao": "<p>Antes do PR, a \"a\" (2 iguais bastavam) e a \"d\" (sem grupo único, propunha só o valor) podiam aparecer. Agora a correção repetida pede 3 anteriores e nenhuma discordante, e o \"pede regra\" pede um grupo de 3. Lanches tem 2: sem base, nada.</p>",
+      "fontes": [
+        "RuleSuggestions.java:180, :148 · RuleSuggestionsTest.java:102"
+      ]
+    },
+    {
+      "id": "q2",
+      "resumo": "3 cafés e 2 lanches, chega um café de R$ 9,00: o que propõe?",
+      "enunciado": "A cafeteria tem 3 cafés classificados à mão em Café (R$ 8,50, R$ 9,00 e R$ 8,50) e 2 lanches em Lanches (R$ 21,00 e R$ 24,50). Chega um café de R$ 9,00. O que o Cofre propõe?",
+      "opcoes": [
+        {
+          "id": "a",
+          "texto": "\"Sempre que for Cafeteria, Café.\""
+        },
+        {
+          "id": "b",
+          "texto": "\"Cafeteria, de R$ 8,50 a R$ 9,00 → Café.\""
+        },
+        {
+          "id": "c",
+          "texto": "\"Cafeteria, R$ 9,00\", sem categoria."
+        },
+        {
+          "id": "d",
+          "texto": "Nada: há escolhas em duas categorias."
+        }
+      ],
+      "certa": "b",
+      "explicacao": "<p>A correção repetida não sai, porque há escolhas em Lanches. O \"pede regra\" sai: R$ 9,00 cai só na faixa dos cafés, que tem 3 escolhas, e nenhum lanche cai dentro dela. É o caso da demonstração.</p>",
+      "fontes": [
+        "RuleSuggestions.java:135–161 · RuleSuggestionsTest.java:292 · DemoLife.java:300"
+      ]
+    },
+    {
+      "id": "q3",
+      "resumo": "\"Não sugerir\" num de dois motivos: o que vem na próxima ida?",
+      "enunciado": "Um favorecido pede regra por dois motivos ao mesmo tempo: categorias diferentes e o mesmo valor repetido. Você clica \"Não sugerir\" no cartão. Na próxima ida dele, o que acontece?",
+      "opcoes": [
+        {
+          "id": "a",
+          "texto": "Nada aparece: \"Não sugerir\" cala o favorecido."
+        },
+        {
+          "id": "b",
+          "texto": "O cartão volta, agora pelo outro motivo, se houver base."
+        },
+        {
+          "id": "c",
+          "texto": "O mesmo cartão volta depois de 90 dias."
+        },
+        {
+          "id": "d",
+          "texto": "O outro motivo só vale se você desfizer a dispensa."
+        }
+      ],
+      "certa": "b",
+      "explicacao": "<p>Cada motivo tem a sua assinatura. Antes do PR, dispensar o primeiro escondia os outros; agora o próximo motivo que vale aparece, desde que a proposta tenha base.</p>",
+      "fontes": [
+        "RuleHints.java:103 · RuleHintsTest.java:150"
+      ]
+    }
+  ]
+}

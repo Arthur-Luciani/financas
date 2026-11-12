@@ -7,9 +7,10 @@ import { describe, test } from 'node:test';
 import { TIPOS_IMPLEMENTAVEIS, lerFormulario } from './verificar.mjs';
 import {
   DISPARO_HORAS, MAX_HISTORICO, MAX_TENTATIVAS, PARADO_HORAS, SEM_SINAL_HORAS,
-  contratoDaIssue, corpoDoPrFinal, deConfianca, etapaDaVez, eventoDaSessao, eventoDoVigia, executar, handoffsDoPlano, marcarEtapa, mensagemDoCommit,
+  comDebrief, contratoDaIssue, corpoDoPrFinal, deConfianca, etapaDaVez, eventoDaSessao, eventoDoVigia, executar, handoffsDoPlano, marcarEtapa, mensagemDoCommit,
   haQuanto, lerComando, nomeDaEntrega, perguntaDoPiloto, planoDaIssue, portao, textoDaEntrega, textoDaParada, textoDaRecusa, textoDoDisparo,
   textoDoPainel, tipoDaMaioria, transicao,
+  LIMITES_DA_PROVA, falaDaSessao, marcadorDaIdeia, textoDaIdeia, textoDaProva,
 } from './piloto.mjs';
 
 /** O contrato mínimo de uma issue do Piloto (processo.md, item 3): o que o vigia exige antes de disparar. */
@@ -498,10 +499,75 @@ describe('transicao: as linhas da tabela', () => {
     assert.deepEqual(r.efeitos.find((e) => e.tipo === 'marcar'), { tipo: 'marcar', etapa: 2 });
   });
 
-  test('em_revisao + mergeada, na última etapa: entrega_aberta, com o PR final e o aviso', () => {
-    const r = transicao(est('em_revisao', { pr: 520 }), { tipo: 'mergeada', numero: 520, etapa: 2 }, ctxDe({ proximaEtapa: null }));
+  test('em_revisao + mergeada, na última etapa: debrief, com o [x], a sessão do debrief e o painel, sem o PR final', () => {
+    const r = transicao(est('em_revisao', { pr: 520, tentativas: 1, resposta: 'A' }), { tipo: 'mergeada', numero: 520, etapa: 2 }, ctxDe({ proximaEtapa: null }));
+    assert.equal(r.estado.estado, 'debrief');
+    assert.equal(r.estado.pr, null);
+    assert.equal(r.estado.resposta, null);
+    assert.equal(r.estado.tentativas, 0);
+    assert.equal(r.estado.desde, AGORA.toISOString());
+    assert.deepEqual(efeitos(r), ['disparar', 'marcar', 'painel']);
+  });
+
+  test('em_revisao + mergeada, na última etapa da issue reaberta: o debrief da entrega anterior sai, e a prova dele também', () => {
+    const antigos = [{ tipo: 'mapa', url: URL_MAPA, em: horasAtras(90) }, { tipo: 'debrief', url: URL_DEBRIEF, em: horasAtras(80) }];
+    const r = transicao(est('em_revisao', { pr: 520, artefatos: antigos, provaDoDebrief: 'respondida' }), { tipo: 'mergeada', numero: 520, etapa: 2 }, ctxDe({ proximaEtapa: null }));
+    assert.equal(r.estado.estado, 'debrief');
+    assert.deepEqual(r.estado.artefatos.map((a) => a.tipo), ['mapa']);
+    assert.equal(r.estado.provaDoDebrief, null);
+    const prazo = transicao({ ...r.estado, desde: horasAtras(SEM_SINAL_HORAS + 1) }, { tipo: 'relogio', prParado: null }, ctxDe());
+    assert.equal(textoDaEntrega({ ...prazo.estado, pr: 50 }), 'Entrega pronta para a sua revisão: PR #50.\n\nO debrief não chegou no prazo: o PR final abriu sem ele.');
+  });
+
+  test('em_revisao + mergeada, na última etapa de um estado sem entrega: entrega_aberta, com o PR final e o aviso, como antes', () => {
+    const r = transicao(est('em_revisao', { pr: 520, entrega: null }), { tipo: 'mergeada', numero: 520, etapa: 2 }, ctxDe({ proximaEtapa: null }));
     assert.equal(r.estado.estado, 'entrega_aberta');
     assert.deepEqual(efeitos(r), ['comentar:entrega', 'marcar', 'painel', 'pr_final']);
+  });
+
+  test('debrief + artefato debrief: entrega_aberta, o PR final (antes do aviso), a prova do debrief pendente e o painel', () => {
+    const r = transicao(est('debrief', { etapa: 3 }), { tipo: 'artefato', artefato: { tipo: 'debrief', url: URL_DEBRIEF } }, ctxDe());
+    assert.equal(r.estado.estado, 'entrega_aberta');
+    assert.equal(r.estado.provaDoDebrief, 'pendente');
+    assert.deepEqual(r.estado.artefatos, [{ tipo: 'debrief', url: URL_DEBRIEF, em: AGORA.toISOString() }]);
+    assert.deepEqual(r.efeitos.map((e) => e.texto ? `${e.tipo}:${e.texto}` : e.tipo), ['pr_final', 'comentar:entrega', 'painel']);
+  });
+
+  test(`debrief + relogio, há mais de ${SEM_SINAL_HORAS} horas: entrega_aberta com o PR final sem o link, sem nova tentativa`, () => {
+    const r = transicao(est('debrief', { desde: horasAtras(SEM_SINAL_HORAS + 0.1) }), { tipo: 'relogio', prParado: null }, ctxDe());
+    assert.equal(r.estado.estado, 'entrega_aberta');
+    assert.equal(r.estado.tentativas, 0);
+    assert.equal(r.estado.provaDoDebrief ?? null, null);
+    assert.deepEqual(r.efeitos.map((e) => e.texto ? `${e.tipo}:${e.texto}` : e.tipo), ['pr_final', 'comentar:entrega', 'painel']);
+  });
+
+  test('debrief + relogio dentro do prazo: nada', () => {
+    const antes = est('debrief', { desde: horasAtras(SEM_SINAL_HORAS - 0.1) });
+    const r = transicao(antes, { tipo: 'relogio', prParado: null }, ctxDe());
+    assert.equal(r.nada, true);
+    assert.equal(r.estado, antes);
+  });
+
+  test('entrega_aberta + artefato debrief (depois do prazo): o mesmo estado, o link no PR final e o painel; a prova do debrief pendente', () => {
+    const antes = est('entrega_aberta', { pr: 560 });
+    const r = transicao(antes, { tipo: 'artefato', artefato: { tipo: 'debrief', url: URL_DEBRIEF } }, ctxDe());
+    assert.equal(r.estado.estado, 'entrega_aberta');
+    assert.equal(r.estado.desde, antes.desde);
+    assert.equal(r.estado.provaDoDebrief, 'pendente');
+    assert.deepEqual(r.estado.artefatos.map((a) => a.url), [URL_DEBRIEF]);
+    assert.deepEqual(efeitos(r), ['debrief_no_pr_final', 'painel']);
+    const respondida = transicao(est('entrega_aberta', { provaDoDebrief: 'respondida' }), { tipo: 'artefato', artefato: { tipo: 'debrief', url: URL_DEBRIEF } }, ctxDe());
+    assert.equal(respondida.estado.provaDoDebrief, 'respondida', 'a prova já respondida não volta a pendente');
+  });
+
+  test('debrief: o pausar e o /piloto prova são inválidos (😕); o status e o fechada valem', () => {
+    for (const tipo of ['pausar', 'prova']) {
+      const r = transicao(est('debrief'), { tipo }, ctxDe());
+      assert.equal(r.valida, false, tipo);
+      assert.deepEqual(r.efeitos, [{ tipo: 'reagir', reacao: 'confuso' }], tipo);
+    }
+    assert.equal(transicao(est('debrief'), { tipo: 'status' }, ctxDe()).valida, true);
+    assert.equal(transicao(est('debrief'), { tipo: 'fechada' }, ctxDe()).estado.estado, 'concluida');
   });
 
   test(`disparada + relogio, há mais de ${DISPARO_HORAS} hora: dispara de novo e soma a tentativa`, () => {
@@ -587,7 +653,7 @@ describe('transicao: os pares inválidos', () => {
     assert.deepEqual(invalido(est('aguardando_plano'), { tipo: 'pr', numero: 1 }).efeitos, []);
   });
 
-  test('qualquer evento em concluida, menos o iniciar, é inválido (o relogio também)', () => {
+  test('qualquer evento em concluida, menos o iniciar, o artefato e a prova, é inválido (o relogio também)', () => {
     for (const tipo of ['seguir', 'pausar', 'status', 'plano', 'comecei', 'parei', 'pr', 'aprovado', 'mergeada', 'fechada', 'relogio']) {
       const r = invalido(est('concluida'), { tipo });
       assert.deepEqual(r.efeitos, ['seguir', 'pausar', 'status'].includes(tipo) ? [{ tipo: 'reagir', reacao: 'confuso' }] : [], tipo);
@@ -792,8 +858,8 @@ describe('eventoDoVigia', () => {
     for (const de of ['parada', 'pausada', 'entrega_aberta']) assert.equal(eventoDoVigia({ ...base, estado: est(de) }), null, de);
   });
 
-  test('disparada e executando recebem o relógio', () => {
-    for (const de of ['disparada', 'executando']) assert.deepEqual(eventoDoVigia({ ...base, estado: est(de) }), { tipo: 'relogio', prParado: null });
+  test('disparada, executando e debrief recebem o relógio', () => {
+    for (const de of ['disparada', 'executando', 'debrief']) assert.deepEqual(eventoDoVigia({ ...base, estado: est(de) }), { tipo: 'relogio', prParado: null });
   });
 
   test('em_revisao: o PR mergeado vira mergeada; o que passa no portão, aprovado', () => {
@@ -832,6 +898,25 @@ describe('PR final', () => {
     assert.equal(h[1].texto, '');
   });
 
+  test('com o debrief, a seção ## Debrief com o link vem logo depois do Closes; sem ele, o corpo de sempre', () => {
+    const etapas = [{ numero: 7, titulo: 'chore: a', url: 'https://x/7' }];
+    const sem = corpoDoPrFinal({ numero: 299, plano: PLANO, etapas });
+    const com = corpoDoPrFinal({ numero: 299, plano: PLANO, etapas, debrief: 'https://claude.ai/artifact/D1' });
+    assert.doesNotMatch(sem, /## Debrief/);
+    assert.equal(com, sem.replace('Closes #299\n\n', 'Closes #299\n\n## Debrief\n\nhttps://claude.ai/artifact/D1\n\n'));
+  });
+
+  test('comDebrief põe a seção uma vez só, e só com link', () => {
+    const corpo = 'Closes #299\n\n## Etapas\n\n- x\n';
+    const com = comDebrief(corpo, 'https://claude.ai/artifact/D1');
+    assert.equal(com, 'Closes #299\n\n## Debrief\n\nhttps://claude.ai/artifact/D1\n\n## Etapas\n\n- x\n');
+    assert.equal(comDebrief(com, 'https://claude.ai/artifact/D2'), com);
+    assert.equal(comDebrief(corpo, null), corpo);
+    assert.equal(comDebrief('Closes #299', 'https://claude.ai/artifact/D1'), 'Closes #299\n\n## Debrief\n\nhttps://claude.ai/artifact/D1\n');
+    assert.equal(comDebrief('## Resumo\n\nx', 'https://claude.ai/artifact/D1'), '## Debrief\n\nhttps://claude.ai/artifact/D1\n\n## Resumo\n\nx', 'sem Closes: no topo');
+    assert.equal(comDebrief('', 'https://claude.ai/artifact/D1'), '## Debrief\n\nhttps://claude.ai/artifact/D1\n');
+  });
+
   test('o corpo fecha a issue, lista as etapas e copia os Handoffs', () => {
     const corpo = corpoDoPrFinal({ numero: 299, plano: PLANO, etapas: [{ numero: 7, titulo: 'chore: a', url: 'https://x/7' }] });
     assert.match(corpo, /^Closes #299/);
@@ -851,7 +936,7 @@ const b64 = (obj) => Buffer.from(JSON.stringify(obj), 'utf8').toString('base64')
  */
 function githubDeMentira(estado = {}) {
   const escritas = [];
-  let proximoId = 1000;
+  let proximoId = 1000, proximaIssue = 600;
   const dados = {
     issue: { number: 299, title: 'Trabalho grande anda sozinho', state: 'open', body: VALIDO.replace('- [ ] uma\n', '- [x] a\n- [ ] b\n- [ ] c\n'), labels: [{ name: 'manutenção' }] },
     comentarios: [aprovado()],
@@ -904,12 +989,18 @@ function githubDeMentira(estado = {}) {
     if (metodo === 'POST' && caminho === '/pulls') return dados.falharPrFinal ? resposta({ message: 'erro' }, 500) : resposta({ number: 50, html_url: 'https://x/50' });
     if (metodo === 'PATCH' && /^\/issues\/comments\/\d+$/.test(caminho)) return dados.falharPainel ? resposta({ message: 'não' }, dados.falharPainel) : resposta({ id: Number(caminho.split('/').pop()) });
     if (metodo === 'POST' && /^\/issues\/comments\/\d+\/reactions$/.test(caminho)) return resposta({ id: 1 });
+    if (caminho === '/issues' && metodo === 'GET') return resposta(dados.ideias ?? []);
+    if (caminho === '/issues' && metodo === 'POST') return resposta({ number: proximaIssue++ });
     if (caminho === '/issues/299') return resposta(dados.issue);
     const outra = /^\/issues\/(\d+)$/.exec(caminho);
     if (outra && (dados.issues ?? []).some((i) => i.number === Number(outra[1]))) return resposta(dados.issues.find((i) => i.number === Number(outra[1])));
     if (metodo === 'POST' && /^\/issues\/\d+\/comments$/.test(caminho)) return dados.falharComentario ? resposta({ message: 'erro' }, 500) : resposta({ id: proximoId++ });
     if (/^\/issues\/\d+\/comments$/.test(caminho)) return resposta(dados.comentarios);
     if (caminho === `/pulls/${dados.pr.number}`) return resposta(dados.pr);
+    if (caminho === '/pulls/50' && dados.finalAberto) {
+      if (metodo === 'PATCH') dados.corpoDoFinal = corpo.body;
+      return resposta({ number: 50, body: dados.corpoDoFinal ?? 'Closes #299\n\n## Etapas\n' });
+    }
     if (caminho === '/pulls') {
       const estadoPedido = u.searchParams.get('state');
       if (estadoPedido === 'closed') return resposta(dados.fechados ?? []);
@@ -1147,27 +1238,73 @@ describe('executar: o portão e o merge', () => {
     assert.deepEqual(gh.escritas, []);
   });
 
-  test('a última etapa abre o PR final com o token do App e grava entrega_aberta com ele', async () => {
+  test('a última etapa marca o [x], grava debrief e pede a sessão do debrief, sem o PR final', async () => {
     const gh = githubDeMentira({ estados: { 299: emRevisao() }, issue: { number: 299, title: 'Trabalho grande', state: 'open', body: '## Etapas\n\n- [x] a\n- [ ] b\n' } });
     await rodar(gh, 'workflow_run', eventoCi);
+    assert.match(gh.dados.issue.body, /- \[x\] b/);
+    assert.equal(gh.dados.estados[299].estado, 'debrief');
+    assert.equal(gh.dados.estados[299].pr, null);
+    assert.equal(gh.escritas.some((e) => e.metodo === 'POST' && e.caminho === '/pulls'), false);
+    assert.equal(gh.escritas.some((e) => e.caminho === '/issues/299/comments'), false, 'só o painel, editado');
+    assert.equal(disparos(gh).length, 1);
+    assert.deepEqual(JSON.parse(disparos(gh)[0].corpo ? JSON.stringify(disparos(gh)[0].corpo) : '{}'), { text: 'Issue #299' });
+  });
+
+  test('o artefato do debrief abre o PR final com o token do App e o link, e grava entrega_aberta com ele', async () => {
+    const gh = githubDeMentira({ estados: { 299: emRevisao({ estado: 'debrief', pr: null }) }, issue: { number: 299, title: 'Trabalho grande', state: 'open', body: '## Etapas\n\n- [x] a\n- [x] b\n' } });
+    await rodar(gh, 'repository_dispatch', { action: 'piloto', client_payload: { issue: 299, evento: 'artefato', dados: { tipo: 'debrief', url: URL_DEBRIEF } } });
     const final = gh.escritas.find((e) => e.caminho === '/pulls');
     assert.equal(final.token, 'Bearer p');
     assert.equal(final.corpo.base, 'main');
     assert.equal(final.corpo.head, 'entrega/299-fluxo');
-    assert.match(final.corpo.body, /^Closes #299/);
+    assert.match(final.corpo.body, new RegExp(`^Closes #299\n\n## Debrief\n\n${URL_DEBRIEF}\n\n## Etapas\n`));
     assert.match(final.corpo.title, /^\w+: Trabalho grande \(#299\)$/);
-    assert.match(gh.dados.issue.body, /- \[x\] b/);
-    assert.equal(gh.dados.estados[299].estado, 'entrega_aberta');
-    assert.equal(gh.dados.estados[299].pr, 50);
+    const salvo = gh.dados.estados[299];
+    assert.equal(salvo.estado, 'entrega_aberta');
+    assert.equal(salvo.pr, 50);
+    assert.equal(salvo.provaDoDebrief, 'pendente');
     const aviso = gh.escritas.find((e) => e.caminho === '/issues/299/comments');
-    assert.match(aviso.corpo.body, /PR #50/);
+    assert.equal(aviso.corpo.body, `Entrega pronta para a sua revisão: PR #50.\n\nDebrief: ${URL_DEBRIEF}`);
     assert.equal(disparos(gh).length, 0);
   });
 
-  test('o PR final que falha não grava entrega_aberta: o vigia refaz', async () => {
-    const gh = githubDeMentira({ estados: { 299: emRevisao() }, falharPrFinal: true, issue: { number: 299, title: 't', state: 'open', body: '## Etapas\n\n- [x] a\n- [ ] b\n' } });
-    await assert.rejects(rodar(gh, 'workflow_run', eventoCi), /falha/);
-    assert.equal(gh.dados.estados[299].estado, 'em_revisao');
+  test('o prazo do debrief vencido abre o PR final sem o link, com o aviso, e não pede outra sessão', async () => {
+    const gh = githubDeMentira({ estados: { 299: emRevisao({ estado: 'debrief', pr: null, desde: '2026-10-27T05:00:00Z' }) }, issue: { number: 299, title: 'Trabalho grande', state: 'open', body: '## Etapas\n\n- [x] a\n- [x] b\n' } });
+    await rodar(gh, 'schedule', {});
+    const final = gh.escritas.find((e) => e.caminho === '/pulls');
+    assert.doesNotMatch(final.corpo.body, /## Debrief/);
+    assert.equal(gh.dados.estados[299].estado, 'entrega_aberta');
+    assert.equal(gh.dados.estados[299].pr, 50);
+    assert.equal(gh.escritas.find((e) => e.caminho === '/issues/299/comments').corpo.body,
+      'Entrega pronta para a sua revisão: PR #50.\n\nO debrief não chegou no prazo: o PR final abriu sem ele.');
+    assert.equal(disparos(gh).length, 0);
+  });
+
+  test('o vigia não mexe no debrief dentro do prazo', async () => {
+    const gh = githubDeMentira({ estados: { 299: emRevisao({ estado: 'debrief', pr: null, desde: '2026-10-27T07:00:00Z' }) } });
+    await rodar(gh, 'schedule', {});
+    assert.equal(gravacoes(gh).length, 0);
+    assert.equal(gh.escritas.some((e) => e.caminho === '/pulls'), false);
+  });
+
+  test('o debrief que chega depois do prazo entra no corpo do PR final aberto, uma vez só, e no painel', async () => {
+    const gh = githubDeMentira({ finalAberto: true, estados: { 299: emRevisao({ estado: 'entrega_aberta', pr: 50 }) } });
+    const artefato = { action: 'piloto', client_payload: { issue: 299, evento: 'artefato', dados: { tipo: 'debrief', url: URL_DEBRIEF } } };
+    await rodar(gh, 'repository_dispatch', artefato);
+    const edicao = gh.escritas.find((e) => e.metodo === 'PATCH' && e.caminho === '/pulls/50');
+    assert.equal(edicao.token, 'Bearer p');
+    assert.equal(edicao.corpo.body, `Closes #299\n\n## Debrief\n\n${URL_DEBRIEF}\n\n## Etapas\n`);
+    assert.equal(gh.dados.estados[299].estado, 'entrega_aberta');
+    assert.equal(gh.dados.estados[299].provaDoDebrief, 'pendente');
+    assert.match(gh.escritas.find((e) => e.metodo === 'PATCH' && e.caminho === '/issues/comments/77').corpo.body, /- Debrief: https:\/\/claude\.ai\/code\/artifact\/0b5e-debrief/);
+    await rodar(gh, 'repository_dispatch', artefato);
+    assert.equal(gh.escritas.filter((e) => e.metodo === 'PATCH' && e.caminho === '/pulls/50').length, 1);
+  });
+
+  test('o PR final que falha não grava entrega_aberta: o debrief repetido (ou o vigia) refaz', async () => {
+    const gh = githubDeMentira({ estados: { 299: emRevisao({ estado: 'debrief', pr: null }) }, falharPrFinal: true, issue: { number: 299, title: 't', state: 'open', body: '## Etapas\n\n- [x] a\n- [x] b\n' } });
+    await assert.rejects(rodar(gh, 'repository_dispatch', { action: 'piloto', client_payload: { issue: 299, evento: 'artefato', dados: { tipo: 'debrief', url: URL_DEBRIEF } } }), /POST \/pulls: 500/);
+    assert.equal(gh.dados.estados[299].estado, 'debrief');
   });
 });
 
@@ -1374,6 +1511,8 @@ describe('os textos do App na issue', () => {
     assert.equal(primeira('aguardando_plano'), '**⏳ Esperando o merge do plano na `main`** · etapa 3 de 4 · há 25 min');
     assert.equal(primeira('disparada'), '**🚀 Sessão pedida** · etapa 3 de 4 · há 25 min');
     assert.equal(primeira('executando'), '**🛠️ Sessão em andamento** · etapa 3 de 4 · há 25 min');
+    assert.equal(primeira('debrief'), '**📝 Debrief da entrega: a sessão compara a entrega com a `main`** · há 25 min');
+    assert.equal(comandos('debrief'), 'Comandos: `/piloto status`');
     assert.equal(primeira('entrega_aberta'), '**📦 Entrega pronta para a sua revisão** · há 25 min');
     assert.equal(primeira('pausada'), '**💤 Pausada** · etapa 3 de 4 · há 25 min');
     assert.equal(primeira('concluida'), '**✅ Concluída** · há 25 min');
@@ -1469,6 +1608,10 @@ describe('os textos do App na issue', () => {
     assert.equal(textoDaEntrega({ pr: 530, entrega: 'entrega/514-x' }), 'Entrega pronta para a sua revisão: PR #530.');
     assert.equal(textoDaEntrega({ pr: null, entrega: 'entrega/514-x' }),
       'Entrega pronta para a sua revisão, mas o PR final não foi aberto (falta o token do App): abra `entrega/514-x` → `main` à mão.');
+    const debrief = [{ tipo: 'mapa', url: 'https://claude.ai/artifact/M' }, { tipo: 'debrief', url: 'https://claude.ai/artifact/D1' }];
+    assert.equal(textoDaEntrega({ estado: 'entrega_aberta', pr: 530, artefatos: debrief }), 'Entrega pronta para a sua revisão: PR #530.\n\nDebrief: https://claude.ai/artifact/D1');
+    assert.equal(textoDaEntrega({ estado: 'entrega_aberta', pr: 530, historico: [{ de: 'debrief', para: 'entrega_aberta', evento: 'relogio' }] }),
+      'Entrega pronta para a sua revisão: PR #530.\n\nO debrief não chegou no prazo: o PR final abriu sem ele.');
   });
 });
 
@@ -1476,16 +1619,21 @@ describe('executar: quem fala na issue', () => {
   const SEM_APP = { ...AMBIENTE, PILOTO_APP_TOKEN: undefined };
   const comentarios = (gh) => gh.escritas.filter((e) => /^\/issues\/(\d+\/comments|comments\/\d+)/.test(e.caminho));
   const ultimaEtapa = () => ({ estados: { 299: emRevisao() }, issue: { number: 299, title: 'Trabalho grande', state: 'open', body: '## Etapas\n\n- [x] a\n- [ ] b\n' } });
+  /** O merge da última etapa e, depois, o debrief da sessão: a entrega pronta. */
+  const ateAEntrega = async (gh, ambiente = AMBIENTE, log = () => {}) => {
+    await rodar(gh, 'workflow_run', eventoCi, ambiente, log);
+    await rodar(gh, 'repository_dispatch', { action: 'piloto', client_payload: { issue: 299, evento: 'artefato', dados: { tipo: 'debrief', url: URL_DEBRIEF } } }, ambiente, log);
+  };
 
   test('com o token do App, o painel, a parada e a entrega saem pelo App; o estado, o merge e o [x], pelo GITHUB_TOKEN', async () => {
     const gh = githubDeMentira(ultimaEtapa());
-    await rodar(gh, 'workflow_run', eventoCi);
+    await ateAEntrega(gh);
     assert.ok(comentarios(gh).length >= 2);
     assert.ok(comentarios(gh).every((e) => e.token === 'Bearer p'));
     assert.equal(gh.escritas.find((e) => e.caminho === '/pulls').token, 'Bearer p');
     for (const caminho of ['/pulls/7/merge', '/issues/299']) assert.equal(gh.escritas.find((e) => e.caminho === caminho).token, 'Bearer t', caminho);
     assert.ok(gravacoes(gh).every((g) => g.token === 'Bearer t'));
-    assert.equal(gh.escritas.find((e) => e.caminho === '/issues/299/comments').corpo.body, 'Entrega pronta para a sua revisão: PR #50.');
+    assert.equal(gh.escritas.find((e) => e.caminho === '/issues/299/comments').corpo.body, `Entrega pronta para a sua revisão: PR #50.\n\nDebrief: ${URL_DEBRIEF}`);
 
     const parou = githubDeMentira({ estados: { 299: emRevisao({ estado: 'executando', pr: null }) } });
     await rodar(parou, 'repository_dispatch', { action: 'piloto', client_payload: { issue: 299, etapa: 2, evento: 'parei', dados: { pergunta: PERGUNTA } } });
@@ -1498,10 +1646,10 @@ describe('executar: quem fala na issue', () => {
   test('sem o token do App: fala com o GITHUB_TOKEN, avisa uma vez e não abre o PR final', async () => {
     const gh = githubDeMentira(ultimaEtapa());
     const linhas = [];
-    await rodar(gh, 'workflow_run', eventoCi, SEM_APP, (l) => linhas.push(l));
+    await ateAEntrega(gh, SEM_APP, (l) => linhas.push(l));
     assert.ok(comentarios(gh).every((e) => e.token === 'Bearer t'));
     assert.equal(gh.escritas.some((e) => e.metodo === 'POST' && e.caminho === '/pulls'), false);
-    assert.equal(linhas.filter((l) => l.startsWith('::warning::PILOTO_APP_TOKEN ausente: o Piloto fala')).length, 1);
+    assert.equal(linhas.filter((l) => l.startsWith('::warning::PILOTO_APP_TOKEN ausente: o Piloto fala')).length, 2, 'uma vez por execução');
     assert.ok(linhas.some((l) => l.startsWith('::warning::PILOTO_APP_TOKEN ausente: PR final')));
     assert.equal(gh.dados.estados[299].estado, 'entrega_aberta');
     assert.match(gh.escritas.find((e) => e.caminho === '/issues/299/comments').corpo.body, /não foi aberto \(falta o token do App\)/);
@@ -1713,6 +1861,10 @@ describe('ensaio de mesa: do /piloto iniciar até concluida', () => {
     await rodar(gh, 'repository_dispatch', despacho(2, 'pr', { numero: 8 }));
     await rodar(gh, 'workflow_run', { workflow_run: { head_sha: SHA, pull_requests: [{ number: 8 }] } });
     assert.match(gh.dados.issue.body, /- \[x\] um\n- \[x\] dois/);
+    // A última etapa pede a sessão do debrief; o link dela abre o PR final.
+    assert.equal(gh.dados.estados[299].estado, 'debrief');
+    assert.equal(gh.escritas.some((e) => e.metodo === 'POST' && e.caminho === '/pulls'), false);
+    await rodar(gh, 'repository_dispatch', { action: 'piloto', client_payload: { issue: 299, evento: 'artefato', dados: { tipo: 'debrief', url: URL_DEBRIEF } } });
     assert.equal(gh.dados.estados[299].estado, 'entrega_aberta');
     assert.equal(gh.dados.estados[299].pr, 50);
     // O usuário faz o merge do PR final, e a issue fecha.
@@ -1722,8 +1874,8 @@ describe('ensaio de mesa: do /piloto iniciar até concluida', () => {
     assert.deepEqual(caminhoDoHistorico(gh), [
       '∅→disparada (iniciar)', 'disparada→executando (comecei)', 'executando→parada (parei)', 'parada→disparada (seguir)',
       'disparada→executando (comecei)', 'executando→em_revisao (pr)', 'em_revisao→em_revisao (aprovado)', 'em_revisao→disparada (mergeada)',
-      'disparada→executando (comecei)', 'executando→em_revisao (pr)', 'em_revisao→em_revisao (aprovado)', 'em_revisao→entrega_aberta (mergeada)',
-      'entrega_aberta→concluida (fechada)',
+      'disparada→executando (comecei)', 'executando→em_revisao (pr)', 'em_revisao→em_revisao (aprovado)', 'em_revisao→debrief (mergeada)',
+      'debrief→entrega_aberta (artefato)', 'entrega_aberta→concluida (fechada)',
     ]);
     assert.equal(gh.dados.estados[299].estado, 'concluida');
 
@@ -1741,10 +1893,10 @@ describe('ensaio de mesa: do /piloto iniciar até concluida', () => {
     assert.ok(naIssue(gh).every((e) => e.token === 'Bearer p'));
     const final = gh.escritas.find((e) => e.metodo === 'POST' && e.caminho === '/pulls');
     assert.equal(final.token, 'Bearer p');
-    assert.match(final.corpo.body, /^Closes #299/);
+    assert.match(final.corpo.body, new RegExp(`^Closes #299\n\n## Debrief\n\n${URL_DEBRIEF}\n`));
     assert.deepEqual(reacoes(gh), ['901:eyes:Bearer p', '902:eyes:Bearer p']);
-    // Três sessões pedidas: o iniciar, o /seguir e a etapa 2.
-    assert.equal(disparos(gh).length, 3);
+    // Quatro sessões pedidas: o iniciar, o /seguir, a etapa 2 e o debrief.
+    assert.equal(disparos(gh).length, 4);
     // Cada transição é um commit na branch piloto, com o GITHUB_TOKEN.
     assert.ok(gravacoes(gh).every((g) => g.corpo.branch === 'piloto' && g.token === 'Bearer t'));
   });
@@ -1808,5 +1960,477 @@ describe('o if do job no piloto.yml (#528)', () => {
 
   test('a cláusula do workflow_run entra no if com &&', () => {
     assert.ok(condicao.startsWith(`\${{ ${clausula} &&`), condicao);
+  });
+});
+
+// ---------- os artefatos e a prova (docs/plan/piloto-ensina.md, etapa 3) ----------
+
+const URL_MAPA = 'https://claude.ai/artifact/1YsYwF55qjECRnErpiGWoo';
+const URL_DEBRIEF = 'https://claude.ai/code/artifact/0b5e-debrief';
+const ARTEFATO = { tipo: 'artefato', artefato: { tipo: 'mapa', url: URL_MAPA } };
+/** Uma prova com uma questão certa, uma errada em "sei" (o sistema está estranho) e uma errada em "acho" (não sabia). */
+const PROVA = {
+  id: '537-mapa-classificacao-1', origem: 'discovery', area: 'classificação', artefato: URL_MAPA,
+  questoes: [
+    { id: 'entrada-sem-regra', resumo: 'Entrada sem regra fica sem categoria?', resposta: 'Fica em "A classificar"', certeza: 'acho', acertou: true },
+    {
+      id: 'regra-muda', resumo: 'Editar a regra muda o nome das já classificadas?', resposta: 'Muda todas', certeza: 'sei', acertou: false,
+      certa: 'Só as que a regra classificou e ninguém corrigiu', porque: 'A tela diz "aplicar a todas".', destino: 'estranho',
+    },
+    {
+      id: 'arquivada', resumo: 'A categoria arquivada recebe lançamento novo?', resposta: 'Não recebe', certeza: 'chute', acertou: false,
+      certa: 'Recebe, se a regra apontar para ela', porque: '', destino: 'nao_sabia',
+    },
+  ],
+};
+const provaDe = (extra = {}) => ({ tipo: 'prova', prova: { ...PROVA, ...extra } });
+
+describe('transicao: os artefatos e a prova', () => {
+  test('sem estado + artefato: discovery, com o artefato e o painel', () => {
+    const r = transicao(null, ARTEFATO, { agora: AGORA, issue: 512 });
+    assert.equal(r.valida, true);
+    assert.equal(r.estado.estado, 'discovery');
+    assert.equal(r.estado.issue, 512);
+    assert.equal(r.estado.etapa, null);
+    assert.equal(r.estado.entrega, null);
+    assert.equal(r.estado.provaDoDebrief, null);
+    assert.deepEqual(r.estado.artefatos, [{ tipo: 'mapa', url: URL_MAPA, em: AGORA.toISOString() }]);
+    assert.deepEqual(r.estado.historico.map((h) => [h.de, h.para, h.evento]), [[null, 'discovery', 'artefato']]);
+    assert.deepEqual(efeitos(r), ['painel']);
+  });
+
+  test('qualquer outro estado + artefato: o mesmo estado, o artefato na lista e o painel; a mesma URL não se repete', () => {
+    // O debrief em `debrief` e em `entrega_aberta` tem linha própria (etapa 4); nos outros, ele é um artefato como os outros.
+    for (const [de, tipo] of [...['discovery', 'aguardando_plano', 'disparada', 'executando', 'parada', 'em_revisao', 'pausada', 'concluida'].map((d) => [d, 'debrief']),
+      ['debrief', 'prova'], ['entrega_aberta', 'prova']]) {
+      const antes = est(de, { artefatos: [{ tipo: 'mapa', url: URL_MAPA, em: horasAtras(5) }] });
+      const r = transicao(antes, { tipo: 'artefato', artefato: { tipo, url: URL_DEBRIEF } }, ctxDe());
+      assert.equal(r.estado.estado, de, de);
+      assert.equal(r.estado.desde, antes.desde, `${de}: o desde não muda`);
+      assert.deepEqual(r.estado.artefatos.map((a) => a.tipo), ['mapa', tipo], de);
+      assert.deepEqual(efeitos(r), ['painel'], de);
+      const repetido = transicao(r.estado, { tipo: 'artefato', artefato: { tipo, url: URL_DEBRIEF } }, ctxDe());
+      assert.deepEqual(repetido.estado.artefatos, r.estado.artefatos, `${de}: a mesma URL`);
+    }
+  });
+
+  test('sem estado + prova: continua sem estado; as ideias e o comentário, sem painel', () => {
+    const r = transicao(null, provaDe({ origem: 'bug' }), { agora: AGORA, issue: 600 });
+    assert.equal(r.valida, true);
+    assert.equal(r.estado, null);
+    assert.deepEqual(r.efeitos, [{ tipo: 'ideias' }, { tipo: 'comentar', texto: 'prova' }]);
+  });
+
+  test('qualquer estado + prova: o mesmo estado, as ideias, o comentário e o painel', () => {
+    for (const de of ['discovery', 'aguardando_plano', 'disparada', 'executando', 'parada', 'em_revisao', 'entrega_aberta', 'pausada', 'concluida']) {
+      const antes = est(de);
+      const r = transicao(antes, provaDe(), ctxDe());
+      assert.equal(r.valida, true, de);
+      assert.equal(r.estado.estado, de, de);
+      assert.equal(r.estado.desde, antes.desde, de);
+      assert.equal(r.estado.provaDoDebrief ?? null, null, de);
+      assert.deepEqual(r.efeitos.map((e) => e.tipo), ['ideias', 'comentar', 'painel'], de);
+    }
+  });
+
+  test('prova com origem debrief: a prova do debrief fica respondida', () => {
+    for (const de of ['entrega_aberta', 'concluida', 'executando']) {
+      const r = transicao(est(de, { provaDoDebrief: 'pedida' }), provaDe({ origem: 'debrief' }), ctxDe());
+      assert.equal(r.estado.provaDoDebrief, 'respondida', de);
+      assert.equal(r.estado.estado, de, de);
+    }
+  });
+
+  for (const de of ['entrega_aberta', 'concluida']) {
+    test(`${de} + /piloto prova, com o debrief e a prova não respondida: pedida, 👀, a sessão e o painel`, () => {
+      for (const antes of [null, 'pendente', 'pedida']) {
+        const r = transicao(est(de, { artefatos: [{ tipo: 'debrief', url: URL_DEBRIEF, em: horasAtras(2) }], provaDoDebrief: antes }), { tipo: 'prova' }, ctxDe());
+        assert.equal(r.valida, true, String(antes));
+        assert.equal(r.estado.estado, de);
+        assert.equal(r.estado.provaDoDebrief, 'pedida');
+        assert.deepEqual(efeitos(r), ['disparar', 'painel', 'reagir:entendi'], String(antes));
+      }
+    });
+  }
+
+  test('discovery + iniciar: as quatro linhas de hoje, guardando os artefatos', () => {
+    const discovery = est('discovery', { etapa: null, entrega: null, painel: 42, artefatos: [{ tipo: 'mapa', url: URL_MAPA, em: horasAtras(5) }] });
+    const casos = [
+      [{ contrato: { valido: false, faltas: ['x'] } }, 'discovery', ['comentar:recusa']],
+      [{ planoNaMain: false, entrega: null }, 'aguardando_plano', ['painel', 'reagir:entendi']],
+      [{ prDaEtapa: 77 }, 'em_revisao', ['painel', 'reagir:entendi']],
+      [{}, 'disparada', ['disparar', 'painel', 'reagir:entendi']],
+    ];
+    for (const [extra, para, esperado] of casos) {
+      const r = transicao(discovery, { tipo: 'iniciar' }, ctxDe(extra));
+      assert.equal(r.valida, true, para);
+      assert.equal(r.estado.estado, para);
+      assert.equal(r.estado.painel, 42, para);
+      assert.deepEqual(r.estado.artefatos, discovery.artefatos, para);
+      assert.deepEqual(efeitos(r), esperado, para);
+    }
+    assert.equal(transicao(discovery, { tipo: 'iniciar' }, ctxDe()).estado.etapa, 2);
+  });
+
+  test('o iniciar sem estado e o de concluida começam com os artefatos de antes (ou nenhum) e a prova do debrief guardada', () => {
+    assert.deepEqual(transicao(null, { tipo: 'iniciar' }, ctxDe()).estado.artefatos, []);
+    const reaberta = est('concluida', { artefatos: [{ tipo: 'debrief', url: URL_DEBRIEF, em: horasAtras(9) }], provaDoDebrief: 'respondida' });
+    const r = transicao(reaberta, { tipo: 'iniciar' }, ctxDe());
+    assert.deepEqual(r.estado.artefatos, reaberta.artefatos);
+    assert.equal(r.estado.provaDoDebrief, 'respondida');
+  });
+
+  test('discovery + status: o painel; + fechada: concluida', () => {
+    assert.deepEqual(efeitos(transicao(est('discovery'), { tipo: 'status' }, ctxDe())), ['painel', 'reagir:entendi']);
+    assert.equal(transicao(est('discovery'), { tipo: 'fechada' }, ctxDe()).estado.estado, 'concluida');
+  });
+
+  test('inválidos: pausar em discovery, /piloto prova sem o debrief, com a prova respondida ou fora de entrega_aberta e concluida', () => {
+    const invalido = (estado, evento) => {
+      const r = transicao(estado, evento, ctxDe());
+      assert.equal(r.valida, false, `${estado?.estado} + ${evento.tipo}`);
+      assert.equal(r.estado, estado);
+      assert.deepEqual(r.efeitos, [{ tipo: 'reagir', reacao: 'confuso' }]);
+    };
+    const debrief = [{ tipo: 'debrief', url: URL_DEBRIEF, em: horasAtras(2) }];
+    invalido(est('discovery'), { tipo: 'pausar' });
+    invalido(est('entrega_aberta'), { tipo: 'prova' });
+    invalido(est('entrega_aberta', { artefatos: [{ tipo: 'mapa', url: URL_MAPA, em: horasAtras(2) }] }), { tipo: 'prova' });
+    invalido(est('concluida', { artefatos: debrief, provaDoDebrief: 'respondida' }), { tipo: 'prova' });
+    for (const de of ['discovery', 'disparada', 'executando', 'parada', 'em_revisao', 'pausada']) invalido(est(de, { artefatos: debrief, provaDoDebrief: 'pendente' }), { tipo: 'prova' });
+    invalido(null, { tipo: 'prova' });
+  });
+
+  test('relogio em discovery não faz nada', () => {
+    assert.equal(transicao(est('discovery'), { tipo: 'relogio' }, ctxDe()).nada, true);
+  });
+});
+
+describe('eventoDaSessao: o artefato e a prova', () => {
+  const payload = (evento, dados) => ({ issue: 512, evento, dados });
+
+  test('artefato: o tipo e a URL de um artifact, sem etapa e sem estado', () => {
+    assert.deepEqual(eventoDaSessao(payload('artefato', { tipo: 'mapa', url: URL_MAPA }), null), { evento: ARTEFATO });
+    assert.deepEqual(eventoDaSessao(payload('artefato', { tipo: 'debrief', url: URL_DEBRIEF }), null), { evento: { tipo: 'artefato', artefato: { tipo: 'debrief', url: URL_DEBRIEF } } });
+    assert.deepEqual(eventoDaSessao({ ...payload('artefato', { tipo: 'prova', url: URL_MAPA }), etapa: 9 }, est('executando')).evento.artefato.tipo, 'prova');
+  });
+
+  test('artefato com outro tipo ou outra URL: aviso', () => {
+    for (const dados of [undefined, {}, { tipo: 'ensaio', url: URL_MAPA }, { tipo: 'mapa' }, { tipo: 'mapa', url: 'https://example.com/artifact/x' },
+      { tipo: 'mapa', url: 'http://claude.ai/artifact/x' }, { tipo: 'mapa', url: 'https://claude.ai/artifact/x)<!--' }, { tipo: 'mapa', url: 'https://claude.ai/chat/x' }]) {
+      assert.match(eventoDaSessao(payload('artefato', dados), null).aviso, /artefato/, JSON.stringify(dados));
+    }
+  });
+
+  test('prova: os campos conhecidos, sem etapa e sem estado; o que vier a mais fica de fora', () => {
+    const r = eventoDaSessao(payload('prova', { ...PROVA, extra: 'x', questoes: PROVA.questoes.map((q) => ({ ...q, html: '<b>' })) }), null);
+    assert.deepEqual(r, { evento: { tipo: 'prova', prova: PROVA } });
+    const certa = eventoDaSessao(payload('prova', { ...PROVA, questoes: [{ ...PROVA.questoes[0], certa: 'x', destino: 'estranho' }] }), null);
+    assert.deepEqual(Object.keys(certa.evento.prova.questoes[0]), ['id', 'resumo', 'resposta', 'certeza', 'acertou']);
+  });
+
+  test('prova: os limites, no limite passa', () => {
+    const grande = { ...PROVA.questoes[1], resumo: 'r'.repeat(LIMITES_DA_PROVA.resumo), resposta: 'a'.repeat(300), certa: 'c'.repeat(300), porque: 'p'.repeat(1500) };
+    const dez = Array.from({ length: 10 }, (_, i) => ({ ...grande, id: `q-${i}` }));
+    assert.ok(eventoDaSessao(payload('prova', { ...PROVA, questoes: dez }), null).evento);
+    assert.ok(eventoDaSessao(payload('prova', { ...PROVA, id: '512-mapa-classificação-1', area: 'front/rule' }), null).evento, 'o id com acento');
+  });
+
+  test('prova que falta campo ou passa dos limites: aviso', () => {
+    const [certa, errada] = PROVA.questoes;
+    const casos = [
+      {}, { ...PROVA, id: undefined }, { ...PROVA, id: 'com espaço' }, { ...PROVA, id: 'a-->b' }, { ...PROVA, origem: 'outra' },
+      { ...PROVA, id: 'a b' }, { ...PROVA, id: '-a' }, { ...PROVA, area: '' }, { ...PROVA, area: 'x'.repeat(101) }, { ...PROVA, artefato: undefined }, { ...PROVA, artefato: 'https://x/y' },
+      { ...PROVA, questoes: [] }, { ...PROVA, questoes: 'x' }, { ...PROVA, questoes: Array.from({ length: 11 }, (_, i) => ({ ...certa, id: `q${i}` })) },
+      { ...PROVA, questoes: [certa, certa] },
+      { ...PROVA, questoes: [{ ...certa, id: undefined }] },
+      { ...PROVA, questoes: [{ ...certa, resumo: ' ' }] },
+      { ...PROVA, questoes: [{ ...certa, resumo: 'r'.repeat(301) }] },
+      { ...PROVA, questoes: [{ ...certa, resposta: undefined }] },
+      { ...PROVA, questoes: [{ ...certa, resposta: 'a'.repeat(301) }] },
+      { ...PROVA, questoes: [{ ...certa, certeza: 'talvez' }] },
+      { ...PROVA, questoes: [{ ...certa, acertou: 'sim' }] },
+      { ...PROVA, questoes: [{ ...errada, certa: undefined }] },
+      { ...PROVA, questoes: [{ ...errada, certa: 'c'.repeat(301) }] },
+      { ...PROVA, questoes: [{ ...errada, porque: undefined }] },
+      { ...PROVA, questoes: [{ ...errada, porque: 'p'.repeat(1501) }] },
+      { ...PROVA, questoes: [{ ...errada, destino: undefined }] },
+      { ...PROVA, questoes: [{ ...errada, destino: 'lacuna' }] },
+      { ...PROVA, questoes: [null] },
+    ];
+    for (const dados of casos) assert.match(eventoDaSessao(payload('prova', dados), null).aviso ?? '', /prova/, JSON.stringify(dados).slice(0, 120));
+  });
+
+  test('os eventos da etapa continuam pedindo a etapa', () => {
+    assert.match(eventoDaSessao({ issue: 512, evento: 'comecei' }, est('disparada')).aviso, /etapa/);
+  });
+});
+
+describe('lerComando: /piloto prova', () => {
+  test('é o comando prova, sem os dados da prova', () => {
+    assert.deepEqual(lerComando('/piloto prova'), { tipo: 'prova' });
+    assert.deepEqual(lerComando('/PILOTO Prova\nrespondi tudo'), { tipo: 'prova' });
+    assert.equal(lerComando('/piloto prova agora'), null);
+  });
+});
+
+describe('eventoDoVigia: discovery', () => {
+  test('o vigia ignora o discovery, salvo a issue fechada', () => {
+    const base = { aberta: true, planoNaMain: true, pr: null, avaliado: null, agora: AGORA.getTime() };
+    assert.equal(eventoDoVigia({ ...base, estado: est('discovery') }), null);
+    assert.deepEqual(eventoDoVigia({ ...base, estado: est('discovery'), aberta: false }), { tipo: 'fechada' });
+  });
+});
+
+describe('os textos dos artefatos e da prova', () => {
+  const AGORA_TEXTO = new Date('2026-11-12T18:00:00Z');
+  const ISSUE = { body: '## Etapas\n\n- [x] O simulator\n- [ ] O discovery\n' };
+  const ARTEFATOS = [
+    { tipo: 'mapa', url: URL_MAPA, em: '2026-11-12T01:30:00Z' },
+    { tipo: 'prova', url: 'https://claude.ai/artifact/Prova2', em: '2026-11-12T14:00:00Z' },
+  ];
+
+  test('painel com artefatos: a seção, uma linha por artefato (o tipo, o link e o dia, no fuso do usuário), antes do marcador', () => {
+    const estado = { versao: 1, issue: 537, estado: 'executando', etapa: 2, desde: '2026-11-12T17:00:00Z', entrega: 'entrega/537-piloto-ensina', pr: null, sessao: null, artefatos: ARTEFATOS };
+    assert.equal(textoDoPainel(estado, ISSUE, [{ etapa: 1, numero: 542 }], AGORA_TEXTO), [
+      '**🛠️ Sessão em andamento** · etapa 2 de 2 · há 1 h',
+      '',
+      '- Entrega: `entrega/537-piloto-ensina`',
+      '',
+      '| # | Etapa | | PR |',
+      '|---|---|---|---|',
+      '| 1 | O simulator | ✅ | #542 |',
+      '| 2 | O discovery | ▶️ | — |',
+      '',
+      '**Artefatos**',
+      '',
+      `- Mapa: ${URL_MAPA} · 11/11/2026`,
+      '- Prova: https://claude.ai/artifact/Prova2 · 12/11/2026',
+      '',
+      '<!-- piloto:painel -->',
+      'Comandos: `/piloto pausar` · `/piloto status`',
+    ].join('\n'));
+  });
+
+  test('painel em discovery: 🧭, sem etapa, e os comandos /piloto iniciar e /piloto status', () => {
+    const texto = textoDoPainel({ versao: 1, issue: 512, estado: 'discovery', etapa: null, desde: '2026-11-12T17:30:00Z', artefatos: ARTEFATOS.slice(0, 1) }, { body: '## Problema\n\nx\n' }, [], AGORA_TEXTO);
+    assert.equal(texto, [
+      '**🧭 Em discovery** · há 30 min',
+      '',
+      '**Artefatos**',
+      '',
+      `- Mapa: ${URL_MAPA} · 11/11/2026`,
+      '',
+      '<!-- piloto:painel -->',
+      'Comandos: `/piloto iniciar` · `/piloto status`',
+    ].join('\n'));
+  });
+
+  test('painel com a prova do debrief: a linha da prova e o /piloto prova enquanto ela não é respondida', () => {
+    const estado = (provaDoDebrief, de = 'entrega_aberta') => ({ versao: 1, issue: 537, estado: de, etapa: 5, desde: '2026-11-12T17:00:00Z', pr: 560, artefatos: [{ tipo: 'debrief', url: URL_DEBRIEF, em: '2026-11-12T16:00:00Z' }], provaDoDebrief });
+    const pendente = textoDoPainel(estado('pendente'), { body: '' }, [], AGORA_TEXTO);
+    assert.ok(pendente.includes(`- Debrief: ${URL_DEBRIEF} · 12/11/2026\n- Prova do debrief: pendente\n`));
+    assert.ok(pendente.endsWith('Comandos: `/piloto pausar` · `/piloto status` · `/piloto prova`'));
+    assert.ok(textoDoPainel(estado('pedida', 'concluida'), { body: '' }, [], AGORA_TEXTO).endsWith('<!-- piloto:painel -->\nComandos: `/piloto prova`'));
+    const respondida = textoDoPainel(estado('respondida', 'concluida'), { body: '' }, [], AGORA_TEXTO);
+    assert.ok(respondida.includes('- Prova do debrief: respondida'));
+    assert.ok(respondida.endsWith('<!-- piloto:painel -->'));
+  });
+
+  test('prova: o marcador, o título, o link, o placar e uma linha por questão; "sei e errou" com ⚠️ e negrito, e a ideia aberta', () => {
+    assert.equal(textoDaProva(PROVA, new Map([['regra-muda', 612]])), [
+      '<!-- piloto:prova id=537-mapa-classificacao-1 -->',
+      '## 🧪 Prova: classificação (discovery)',
+      '',
+      `Artefato: ${URL_MAPA}`,
+      '',
+      '**1 de 3** certas.',
+      '',
+      '- ✅ Entrada sem regra fica sem categoria? — Fica em "A classificar" (acho)',
+      '- ❌ ⚠️ **Editar a regra muda o nome das já classificadas? — Muda todas (sei): sei e errou**',
+      '  - Certa: Só as que a regra classificou e ninguém corrigiu',
+      '  - Por quê: A tela diz "aplicar a todas".',
+      '  - Destino: o sistema está estranho → #612',
+      '- ❌ A categoria arquivada recebe lançamento novo? — Não recebe (chute)',
+      '  - Certa: Recebe, se a regra apontar para ela',
+      '  - Destino: eu não sabia',
+    ].join('\n'));
+  });
+
+  test('prova: a origem em palavras', () => {
+    assert.match(textoDaProva({ ...PROVA, origem: 'bug' }), /^## 🧪 Prova: classificação \(depois de um bug\)$/m);
+    assert.match(textoDaProva({ ...PROVA, origem: 'debrief' }), /\(debrief\)$/m);
+    assert.match(textoDaProva({ ...PROVA, origem: 'avulsa' }), /\(avulsa\)$/m);
+  });
+
+  test('o texto que vem da sessão: numa linha, sem comentário HTML e com as menções entre crases', () => {
+    assert.equal(falaDaSessao('a\n  b'), 'a b');
+    assert.equal(falaDaSessao('x <!-- piloto:painel --> y'), 'x y');
+    assert.equal(falaDaSessao('x <!-- solto'), 'x solto');
+    assert.equal(falaDaSessao('fim --> aqui'), 'fim aqui');
+    assert.equal(falaDaSessao('fala com @dono e @org/time'), 'fala com `@dono` e `@org/time`');
+    assert.equal(falaDaSessao('@inicio, a@b.com e ação@x'), '`@inicio`, a@b.com e ação@x');
+    assert.equal(falaDaSessao('_@sublinhado_ e `@solto e `ver @x`'), "_`@sublinhado`_ e '`@solto` e 'ver `@x`'");
+    const texto = textoDaProva({ ...PROVA, area: '@x <!-- piloto:prova id=outra -->', questoes: [{ ...PROVA.questoes[1], resumo: '<!--\n-->@y\nz' }] });
+    assert.equal((texto.match(/<!--/g) ?? []).length, 1);
+    assert.ok(texto.includes('## 🧪 Prova: `@x` (discovery)'));
+    assert.ok(texto.includes('**`@y` z — Muda todas (sei): sei e errou**'));
+  });
+
+  test('ideia: o título "O sistema está estranho", o corpo do formulário de ideia e o marcador', () => {
+    const { titulo, corpo } = textoDaIdeia(PROVA, PROVA.questoes[1], 512);
+    assert.equal(titulo, 'O sistema está estranho: Editar a regra muda o nome das já classificadas?');
+    assert.equal(corpo, [
+      '<!-- piloto:ideia prova=537-mapa-classificacao-1 questao=regra-muda -->',
+      '### Motivação',
+      '',
+      'Na prova da área classificação (discovery, na #512), a resposta foi "Muda todas" (sei), e o código de hoje diz "Só as que a regra classificou e ninguém corrigiu". Quem respondeu achou que o sistema está estranho, não que não sabia.',
+      '',
+      'O porquê, nas palavras de quem respondeu: A tela diz "aplicar a todas".',
+      '',
+      `Artefato: ${URL_MAPA}`,
+      '',
+      '### O que explorar',
+      '',
+      'Se o comportamento de hoje é o que se quer, ou se o código deve mudar para ficar como a resposta esperava.',
+      '',
+      '### Em aberto',
+      '',
+      '- O comportamento de hoje fica, e o que muda é a explicação (o nome, a tela, a documentação), ou muda o código?',
+      '',
+      '_Aberta pelo Piloto a partir da prova (ADR-0051)._',
+    ].join('\n'));
+    assert.ok(corpo.startsWith(marcadorDaIdeia(PROVA.id, 'regra-muda')));
+  });
+
+  test('ideia: o título fica em 120 caracteres, e o porquê vazio sai', () => {
+    const { titulo, corpo } = textoDaIdeia(PROVA, { ...PROVA.questoes[1], resumo: 'r'.repeat(300), porque: '' }, 512);
+    assert.equal(titulo.length, 120);
+    assert.ok(titulo.endsWith('…'));
+    const comEmoji = textoDaIdeia(PROVA, { ...PROVA.questoes[1], resumo: `${'r'.repeat(92)}😀😀😀😀😀😀` }, 512).titulo;
+    assert.equal(Array.from(comEmoji).length, 120);
+    assert.ok(comEmoji.endsWith('😀…'), comEmoji);
+    assert.ok(!corpo.includes('O porquê'));
+  });
+
+  test('o corpo da ideia tem as seções do formulário de ideia', () => {
+    const formulario = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', '.github', 'ISSUE_TEMPLATE', 'ideia.yml'), 'utf8');
+    const rotulos = [...formulario.matchAll(/^\s+label:\s*(.+)$/gm)].map((m) => m[1].trim());
+    assert.deepEqual(rotulos, ['Motivação', 'O que explorar', 'Em aberto']);
+    const { corpo } = textoDaIdeia(PROVA, PROVA.questoes[1], 512);
+    assert.deepEqual([...corpo.matchAll(/^### (.+)$/gm)].map((m) => m[1]), rotulos);
+  });
+});
+
+describe('executar: os artefatos e a prova', () => {
+  const despacho = (client_payload) => ({ action: 'piloto', client_payload });
+  const comentariosNa = (gh, n) => gh.escritas.filter((e) => e.metodo === 'POST' && e.caminho === `/issues/${n}/comments`);
+  const ideiasAbertas = (gh) => gh.escritas.filter((e) => e.metodo === 'POST' && e.caminho === '/issues');
+
+  test('artefato numa issue sem estado: grava o discovery e cria o painel, sem disparar', async () => {
+    const gh = githubDeMentira();
+    await rodar(gh, 'repository_dispatch', despacho({ issue: 299, evento: 'artefato', dados: { tipo: 'mapa', url: URL_MAPA } }));
+    const salvo = gh.dados.estados[299];
+    assert.equal(salvo.estado, 'discovery');
+    assert.deepEqual(salvo.artefatos, [{ tipo: 'mapa', url: URL_MAPA, em: AGORA_EXEC.toISOString() }]);
+    assert.equal(salvo.painel, 1000);
+    assert.equal(gravacoes(gh)[0].corpo.message, 'piloto: #299 sem estado → discovery (artefato)');
+    const [painel] = comentariosNa(gh, 299);
+    assert.equal(painel.token, 'Bearer p');
+    assert.match(painel.corpo.body, /^\*\*🧭 Em discovery\*\*/);
+    assert.ok(painel.corpo.body.includes(`- Mapa: ${URL_MAPA} · 27/10/2026`));
+    assert.deepEqual(disparos(gh), []);
+  });
+
+  test('artefato numa issue com estado: o mesmo estado, o artefato guardado e o painel editado', async () => {
+    const gh = githubDeMentira({ estados: { 299: emRevisao({ estado: 'executando', pr: null }) } });
+    await rodar(gh, 'repository_dispatch', despacho({ issue: 299, etapa: 7, evento: 'artefato', dados: { tipo: 'prova', url: URL_MAPA } }));
+    assert.equal(gh.dados.estados[299].estado, 'executando');
+    assert.deepEqual(gh.dados.estados[299].artefatos.map((a) => a.url), [URL_MAPA]);
+    assert.ok(gh.escritas.some((e) => e.metodo === 'PATCH' && e.caminho === '/issues/comments/77' && e.corpo.body.includes('**Artefatos**')));
+  });
+
+  test('prova numa issue sem estado: só comenta e abre a ideia, sem gravar estado nem painel', async () => {
+    const gh = githubDeMentira();
+    await rodar(gh, 'repository_dispatch', despacho({ issue: 299, evento: 'prova', dados: { ...PROVA, origem: 'bug' } }));
+    assert.deepEqual(gravacoes(gh), []);
+    assert.equal(gh.dados.estados[299], undefined);
+    const [ideia] = ideiasAbertas(gh);
+    assert.equal(ideia.token, 'Bearer p');
+    assert.deepEqual(ideia.corpo.labels, ['ideia']);
+    assert.equal(ideia.corpo.title, 'O sistema está estranho: Editar a regra muda o nome das já classificadas?');
+    assert.ok(ideia.corpo.body.startsWith(marcadorDaIdeia(PROVA.id, 'regra-muda')));
+    const comentarios = comentariosNa(gh, 299);
+    assert.equal(comentarios.length, 1);
+    assert.equal(comentarios[0].token, 'Bearer p');
+    assert.match(comentarios[0].corpo.body, /^<!-- piloto:prova id=537-mapa-classificacao-1 -->\n## 🧪 Prova: classificação \(depois de um bug\)/);
+    assert.ok(comentarios[0].corpo.body.includes('  - Destino: o sistema está estranho → #600'));
+    assert.deepEqual(disparos(gh), []);
+  });
+
+  test('a ideia que já existe com o mesmo marcador não se repete: o comentário cita a de antes', async () => {
+    const gh = githubDeMentira({ ideias: [{ number: 588, body: `${marcadorDaIdeia(PROVA.id, 'regra-muda')}\n### Motivação` }, { number: 589, body: marcadorDaIdeia('outra', 'regra-muda') }] });
+    await rodar(gh, 'repository_dispatch', despacho({ issue: 299, evento: 'prova', dados: PROVA }));
+    assert.deepEqual(ideiasAbertas(gh), []);
+    assert.ok(comentariosNa(gh, 299)[0].corpo.body.includes('→ #588'));
+  });
+
+  test('prova sem "estranho" não lê nem abre ideia', async () => {
+    const gh = githubDeMentira();
+    const questoes = PROVA.questoes.map((q) => (q.destino === 'estranho' ? { ...q, destino: 'nao_sabia' } : q));
+    await rodar(gh, 'repository_dispatch', despacho({ issue: 299, evento: 'prova', dados: { ...PROVA, questoes } }));
+    assert.deepEqual(ideiasAbertas(gh), []);
+    assert.equal(comentariosNa(gh, 299).length, 1);
+  });
+
+  test('prova do debrief numa issue com estado: comenta, a prova fica respondida e o painel muda', async () => {
+    const gh = githubDeMentira({ estados: { 299: emRevisao({ estado: 'entrega_aberta', pr: 50, provaDoDebrief: 'pedida', artefatos: [{ tipo: 'debrief', url: URL_DEBRIEF, em: '2026-10-27T10:00:00Z' }] }) } });
+    await rodar(gh, 'repository_dispatch', despacho({ issue: 299, evento: 'prova', dados: { ...PROVA, origem: 'debrief', artefato: URL_DEBRIEF } }));
+    const salvo = gh.dados.estados[299];
+    assert.equal(salvo.estado, 'entrega_aberta');
+    assert.equal(salvo.provaDoDebrief, 'respondida');
+    assert.equal(comentariosNa(gh, 299).length, 1);
+    assert.ok(gh.escritas.some((e) => e.metodo === 'PATCH' && e.caminho === '/issues/comments/77' && e.corpo.body.includes('- Prova do debrief: respondida')));
+  });
+
+  test('a prova fora dos limites só avisa', async () => {
+    const gh = githubDeMentira();
+    const linhas = [];
+    await rodar(gh, 'repository_dispatch', despacho({ issue: 299, evento: 'prova', dados: { ...PROVA, questoes: [] } }), AMBIENTE, (l) => linhas.push(l));
+    assert.deepEqual(gh.escritas, []);
+    assert.ok(linhas.some((l) => l.startsWith('::warning::a prova da #299')));
+  });
+
+  test('/piloto prova em entrega_aberta com o debrief: pedida, 👀 e a sessão pedida; sem o debrief, 😕', async () => {
+    const debrief = [{ tipo: 'debrief', url: URL_DEBRIEF, em: '2026-10-27T10:00:00Z' }];
+    const gh = githubDeMentira({ estados: { 299: emRevisao({ estado: 'entrega_aberta', pr: 50, provaDoDebrief: 'pendente', artefatos: debrief }) } });
+    await rodar(gh, 'issue_comment', comando('/piloto prova'));
+    assert.equal(gh.dados.estados[299].provaDoDebrief, 'pedida');
+    assert.equal(gh.dados.estados[299].estado, 'entrega_aberta');
+    assert.deepEqual(reacoes(gh), ['901:eyes:Bearer p']);
+    assert.deepEqual(disparos(gh).map((d) => d.corpo), [{ text: 'Issue #299' }]);
+
+    const sem = githubDeMentira({ estados: { 299: emRevisao({ estado: 'entrega_aberta', pr: 50 }) } });
+    await rodar(sem, 'issue_comment', comando('/piloto prova'));
+    assert.deepEqual(reacoes(sem), ['901:confused:Bearer p']);
+    assert.deepEqual(gravacoes(sem), []);
+    assert.deepEqual(disparos(sem), []);
+  });
+
+  test('o iniciar de uma issue em discovery entra no Piloto guardando os artefatos', async () => {
+    const gh = githubDeMentira({ estados: { 299: { versao: 1, issue: 299, estado: 'discovery', etapa: null, desde: '2026-10-27T09:00:00Z', tentativas: 0, entrega: null, pr: null, painel: 77, sessao: null, pergunta: null, resposta: null, anterior: null, artefatos: [{ tipo: 'mapa', url: URL_MAPA, em: '2026-10-27T09:00:00Z' }], provaDoDebrief: null, historico: [] } } });
+    await rodar(gh, 'issue_comment', comando('/piloto iniciar'));
+    const salvo = gh.dados.estados[299];
+    assert.equal(salvo.estado, 'disparada');
+    assert.equal(salvo.etapa, 2);
+    assert.equal(salvo.painel, 77);
+    assert.deepEqual(salvo.artefatos.map((a) => a.url), [URL_MAPA]);
+    assert.equal(disparos(gh).length, 1);
+  });
+
+  test('o vigia passa pelo discovery sem fazer nada', async () => {
+    const gh = githubDeMentira({ estados: { 299: { versao: 1, issue: 299, estado: 'discovery', etapa: null, desde: '2026-10-01T09:00:00Z', tentativas: 0, painel: 77, artefatos: [], historico: [] } } });
+    await rodar(gh, 'schedule', {});
+    assert.deepEqual(gh.escritas, []);
   });
 });

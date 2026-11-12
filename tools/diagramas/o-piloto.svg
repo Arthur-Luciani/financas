@@ -78,7 +78,7 @@ text { font-family: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans
   <g class="reply"><circle r="12" fill="var(--ok-soft)" stroke="var(--ok)" stroke-width="1.4"/><use href="#ok"/></g>
   <g class="merge"><circle r="7" fill="var(--ok)"/></g>
 
-  <!-- você: preparar, responder, fazer o merge -->
+  <!-- você: discovery, responder, fazer o merge -->
   <g transform="translate(195,66)">
     <circle r="24" class="box"/><circle class="glow gYou1" r="24"/>
     <rect x="-8" y="-11" width="16" height="22" rx="2" class="ico"/><path class="ico" d="M-4,-5 H4 M-4,0 H4 M-4,5 H1"/>

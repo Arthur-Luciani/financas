@@ -79,4 +79,4 @@ ADR novo: o próximo número, o cabeçalho com o status, e esta tabela atualizad
 | [0048](0048-contas-a-receber.md) | Contas a receber para o racha: tipo `RECEIVABLE`, uma conta por devedor e a regra do Pix | Aceito |
 | [0049](0049-piloto-legivel.md) | O Piloto com o estado num arquivo, sinais por evento e um App que fala na issue | Aceito |
 | [0050](0050-alteracao-e-change-set.md) | "Alteração" na tela e "change set" no código, na API e no banco | Aceito |
-| [0051](0051-entender-antes-de-decidir.md) | Entender antes de decidir: mapa, prova e debrief no Piloto, num caderno | Proposto |
+| [0051](0051-entender-antes-de-decidir.md) | Entender antes de decidir: mapa, prova e debrief no Piloto, num caderno | Aceito |

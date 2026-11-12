@@ -40,7 +40,7 @@ body:
     id: etapas
     attributes:
       label: Etapas
-      description: Um item por PR. Melhoria de um PR só fica com este item; com mais de um, cada etapa é um PR com "Refs #N", a última fecha a issue, e a issue precisa de um plano (skill preparar) antes do Piloto.
+      description: Um item por PR. Melhoria de um PR só fica com este item; com mais de um, cada etapa é um PR com "Refs #N", a última fecha a issue, e a issue precisa de um plano (skill piloto-discovery) antes do Piloto.
       value: "- [ ] Tudo o que a issue pede, num PR"
     validations:
       required: true

@@ -1,13 +1,14 @@
 ---
-status: proposto
+status: aceito
 ---
 
 # ADR-0051: Entender antes de decidir, com mapa, prova e debrief no Piloto
 
 ## Status
-Proposto (2026-11-11). Decidido com o usuário na ideia [#531](https://github.com/Arthur-Luciani/financas/issues/531)
-([comentário das decisões](https://github.com/Arthur-Luciani/financas/issues/531#issuecomment-6809896312)); passa a
-aceito quando a issue de melhoria que o aplica chegar à `main`. Complementa o
+Aceito (2026-11-12), com a [#537](https://github.com/Arthur-Luciani/financas/issues/537), que o aplica pelo plano
+[`docs/plan/piloto-ensina.md`](../plan/piloto-ensina.md). Proposto em 2026-11-11 e decidido com o usuário na ideia
+[#531](https://github.com/Arthur-Luciani/financas/issues/531)
+([comentário das decisões](https://github.com/Arthur-Luciani/financas/issues/531#issuecomment-6809896312)). Complementa o
 [ADR-0037](0037-fluxo-autonomo.md) e o [ADR-0049](0049-piloto-legivel.md): acrescenta pontos de contato ao Piloto, sem
 mudar os três momentos do usuário, o contrato por etapa nem os portões. O `preparar` do ADR-0037 passa a se chamar
 `piloto-discovery`.

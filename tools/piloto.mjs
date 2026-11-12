@@ -121,9 +121,9 @@ export const textoDoDisparo = (n) => `Issue #${n}`;
 
 // ---------- a máquina de estados ----------
 
-export const ESTADOS = ['aguardando_plano', 'disparada', 'executando', 'parada', 'em_revisao', 'entrega_aberta', 'pausada', 'concluida'];
+export const ESTADOS = ['discovery', 'aguardando_plano', 'disparada', 'executando', 'parada', 'em_revisao', 'debrief', 'entrega_aberta', 'pausada', 'concluida'];
 /** Os eventos que vêm de um comando do usuário: o inválido ganha a reação 😕; os outros, só o aviso no log. */
-const COMANDOS = ['iniciar', 'seguir', 'pausar', 'status'];
+const COMANDOS = ['iniciar', 'seguir', 'pausar', 'status', 'prova'];
 
 /** A pergunta que o próprio Piloto faz quando a sessão da etapa k cai `MAX_TENTATIVAS` vezes. */
 export function perguntaDoPiloto(k) {
@@ -139,7 +139,10 @@ export function perguntaDoPiloto(k) {
   };
 }
 
-/** O estado de uma issue que acaba de entrar no Piloto (ou que volta de `pausada` ou de `concluida`, guardando o painel e o histórico). */
+/**
+ * O estado de uma issue que acaba de entrar no Piloto (ou que volta de `discovery`, de `pausada` ou de `concluida`,
+ * guardando o painel, o histórico e os artefatos).
+ */
 function estadoNovo(anterior, contexto) {
   return {
     versao: 1,
@@ -155,9 +158,27 @@ function estadoNovo(anterior, contexto) {
     pergunta: null,
     resposta: null,
     anterior: null,
+    artefatos: anterior?.artefatos ?? [],
+    provaDoDebrief: anterior?.provaDoDebrief ?? null,
     historico: anterior?.historico ?? [],
   };
 }
+
+/** O artefato do evento com a data de agora, no fim da lista; a URL que já está lá não se repete. */
+function comArtefato(artefatos, ev, c) {
+  const lista = artefatos ?? [];
+  if (lista.some((a) => a.url === ev.artefato.url)) return lista;
+  return [...lista, { tipo: ev.artefato.tipo, url: ev.artefato.url, em: c.agora.toISOString() }];
+}
+
+/** O link do debrief da issue (o último artefato `debrief`); null sem ele. */
+export const linkDoDebrief = (e) => (e?.artefatos ?? []).filter((a) => a.tipo === 'debrief').at(-1)?.url ?? null;
+
+/** O `artefato` do debrief (o tipo do evento da sessão). */
+const ehDebrief = (ev) => ev.artefato?.tipo === 'debrief';
+
+/** O `/piloto prova` só vale com o artefato do debrief e a prova dele ainda não respondida. */
+const provaDoDebriefAPedir = (e) => (e.artefatos ?? []).some((a) => a.tipo === 'debrief') && e.provaDoDebrief !== 'respondida';
 
 const horasDesde = (desde, agora) => (agora.getTime() - Date.parse(desde)) / HORA;
 
@@ -167,10 +188,11 @@ const horasDesde = (desde, agora) => (agora.getTime() - Date.parse(desde)) / HOR
  * partida (`null` é a issue sem estado); `para` monta o estado novo a partir de uma cópia; `efeitos` os devolve.
  */
 /**
- * De onde o `iniciar` parte: sem estado, `pausada` e `concluida` (a issue reaberta, #521). A issue fechada não chega
- * à tabela: o `aplicar` recusa o `iniciar` antes, com o 😕, e `concluida` só sai pelo `iniciar` explícito.
+ * De onde o `iniciar` parte: sem estado, `discovery` (a issue que já tem artefato), `pausada` e `concluida` (a issue
+ * reaberta, #521). A issue fechada não chega à tabela: o `aplicar` recusa o `iniciar` antes, com o 😕, e `concluida`
+ * só sai pelo `iniciar` explícito.
  */
-const DE_INICIAR = [null, 'pausada', 'concluida'];
+const DE_INICIAR = [null, 'discovery', 'pausada', 'concluida'];
 
 const REGRAS = [
   // iniciar, na ordem da tabela: a primeira condição que se cumpre decide. Sem etapa pendente não há linha (a issue
@@ -237,12 +259,32 @@ const REGRAS = [
     para: (e, _ev, c) => ({ ...e, estado: 'disparada', etapa: c.proximaEtapa, pr: null, pergunta: null, resposta: null, tentativas: 0 }),
     efeitos: (_e, ev) => [{ tipo: 'marcar', etapa: ev.etapa }, { tipo: 'disparar' }, { tipo: 'painel' }],
   },
+  // A última etapa de uma entrega pede a sessão do debrief (docs/plan/piloto-ensina.md, etapa 4): o PR final espera o
+  // link dele, ou o prazo (`SEM_SINAL_HORAS`, sem nova tentativa).
+  {
+    de: ['em_revisao'], evento: 'mergeada',
+    quando: (e, ev, c) => ev.etapa === e.etapa && !c.proximaEtapa && !!e.entrega,
+    // O debrief de uma entrega anterior (a issue reaberta, #521) não vale para esta: sai da lista, e a prova dele também.
+    para: (e) => ({
+      ...e, estado: 'debrief', pr: null, pergunta: null, resposta: null, tentativas: 0,
+      artefatos: (e.artefatos ?? []).filter((a) => a.tipo !== 'debrief'), provaDoDebrief: null,
+    }),
+    efeitos: (_e, ev) => [{ tipo: 'marcar', etapa: ev.etapa }, { tipo: 'disparar' }, { tipo: 'painel' }],
+  },
+  // Sem entrega (o estado antigo, de antes de ela ser guardada), o PR final sai como antes, sem debrief.
   {
     de: ['em_revisao'], evento: 'mergeada',
     quando: (e, ev, c) => ev.etapa === e.etapa && !c.proximaEtapa,
     para: (e) => ({ ...e, estado: 'entrega_aberta', pr: null, pergunta: null, resposta: null, tentativas: 0 }),
     // O PR final antes do [x]: se ele falha, nada é gravado, e o vigia refaz o mergeada com a etapa ainda sem [x].
     efeitos: (_e, ev) => [{ tipo: 'pr_final' }, { tipo: 'marcar', etapa: ev.etapa }, { tipo: 'comentar', texto: 'entrega' }, { tipo: 'painel' }],
+  },
+  // O debrief que não chegou no prazo: o PR final abre sem o link, e não há nova tentativa.
+  {
+    de: ['debrief'], evento: 'relogio',
+    quando: prazoVencido,
+    para: (e) => ({ ...e, estado: 'entrega_aberta' }),
+    efeitos: () => [{ tipo: 'pr_final' }, { tipo: 'comentar', texto: 'entrega' }, { tipo: 'painel' }],
   },
   // relogio: a tentativa que seria a MAX_TENTATIVAS-ésima para a issue; as outras redisparam.
   {
@@ -257,8 +299,51 @@ const REGRAS = [
     para: (e) => ({ ...e, estado: 'disparada', tentativas: e.tentativas + 1 }),
     efeitos: () => [{ tipo: 'disparar' }, { tipo: 'painel' }],
   },
+  // Os artefatos do simulator (docs/plan/piloto-ensina.md, etapa 3): sem estado, o primeiro cria o `discovery` e o
+  // painel; com estado, entra na lista (a mesma URL não se repete) e o painel o mostra.
   {
-    de: ESTADOS.filter((s) => s !== 'concluida' && s !== 'pausada'), evento: 'pausar',
+    de: [null], evento: 'artefato',
+    para: (_e, ev, c) => ({ ...estadoNovo(null, c), estado: 'discovery', etapa: null, entrega: null, artefatos: comArtefato([], ev, c) }),
+    efeitos: () => [{ tipo: 'painel' }],
+  },
+  // O debrief chegou: o PR final abre com o link. O PR final sai antes do comentário, e se ele falha nada é gravado.
+  {
+    de: ['debrief'], evento: 'artefato',
+    quando: (_e, ev) => ehDebrief(ev),
+    para: (e, ev, c) => ({ ...e, estado: 'entrega_aberta', artefatos: comArtefato(e.artefatos, ev, c), provaDoDebrief: 'pendente' }),
+    efeitos: () => [{ tipo: 'pr_final' }, { tipo: 'comentar', texto: 'entrega' }, { tipo: 'painel' }],
+  },
+  // O debrief que chegou depois do prazo: entra no painel e no corpo do PR final já aberto (uma vez só).
+  {
+    de: ['entrega_aberta'], evento: 'artefato',
+    quando: (_e, ev) => ehDebrief(ev),
+    para: (e, ev, c) => ({ ...e, artefatos: comArtefato(e.artefatos, ev, c), provaDoDebrief: e.provaDoDebrief ?? 'pendente' }), mesmoEstado: true,
+    efeitos: () => [{ tipo: 'debrief_no_pr_final' }, { tipo: 'painel' }],
+  },
+  {
+    de: ESTADOS, evento: 'artefato',
+    para: (e, ev, c) => ({ ...e, artefatos: comArtefato(e.artefatos, ev, c) }), mesmoEstado: true,
+    efeitos: () => [{ tipo: 'painel' }],
+  },
+  // O resultado de uma prova (o evento da sessão traz `ev.prova`): as ideias do "o sistema está estranho" e o
+  // comentário, em qualquer estado; sem estado continua sem (não há painel a manter). A do debrief fica respondida.
+  {
+    de: [null, ...ESTADOS], evento: 'prova',
+    quando: (_e, ev) => !!ev.prova,
+    para: (e, ev) => (!e ? null : ev.prova.origem === 'debrief' ? { ...e, provaDoDebrief: 'respondida' } : e), mesmoEstado: true,
+    efeitos: (e) => [{ tipo: 'ideias' }, { tipo: 'comentar', texto: 'prova' }, ...(e ? [{ tipo: 'painel' }] : [])],
+  },
+  // O comando `/piloto prova` (sem `ev.prova`): pede a sessão que lê as respostas do debrief. Repetir com `pedida`
+  // dispara de novo: a sessão anterior pode ter caído, e não há vigia nesses estados.
+  {
+    de: ['entrega_aberta', 'concluida'], evento: 'prova',
+    quando: (e, ev) => !ev.prova && provaDoDebriefAPedir(e),
+    para: (e) => ({ ...e, provaDoDebrief: 'pedida' }), mesmoEstado: true,
+    efeitos: () => [{ tipo: 'reagir', reacao: 'entendi' }, { tipo: 'disparar' }, { tipo: 'painel' }],
+  },
+  {
+    // O `debrief` não pausa: ele tem prazo, e da `pausada` sem etapa pendente o `iniciar` não volta.
+    de: ESTADOS.filter((s) => !['concluida', 'pausada', 'discovery', 'debrief'].includes(s)), evento: 'pausar',
     para: (e) => ({ ...e, estado: 'pausada', anterior: e.estado }),
     efeitos: () => [{ tipo: 'reagir', reacao: 'entendi' }, { tipo: 'painel' }],
   },
@@ -277,7 +362,7 @@ const REGRAS = [
 /** Se o prazo do `relogio` venceu no estado atual (a condição das linhas do relógio). */
 function prazoVencido(e, ev, c) {
   if (e.estado === 'disparada') return horasDesde(e.desde, c.agora) > DISPARO_HORAS;
-  if (e.estado === 'executando') return horasDesde(e.desde, c.agora) > SEM_SINAL_HORAS;
+  if (e.estado === 'executando' || e.estado === 'debrief') return horasDesde(e.desde, c.agora) > SEM_SINAL_HORAS;
   if (e.estado === 'em_revisao') return !!ev.prParado;
   return false;
 }
@@ -315,32 +400,91 @@ export const mensagemDoCommit = (n, de, para, evento) => `piloto: #${n} ${de ?? 
 
 /** O `event_type` do `repository_dispatch` que a sessão da etapa manda (os outros são ignorados). */
 export const TIPO_DO_DESPACHO = 'piloto';
-const EVENTOS_DA_SESSAO = ['comecei', 'parei', 'pr'];
+const EVENTOS_DA_SESSAO = ['comecei', 'parei', 'pr', 'artefato', 'prova'];
+/** Os eventos que não são de uma etapa: valem sem estado (o discovery, o `curta`, a prova avulsa). */
+const EVENTOS_SEM_ETAPA = ['artefato', 'prova'];
+export const TIPOS_DE_ARTEFATO = ['mapa', 'prova', 'debrief'];
+export const ORIGENS_DA_PROVA = ['discovery', 'bug', 'debrief', 'avulsa'];
+export const CERTEZAS = ['chute', 'acho', 'sei'];
+export const DESTINOS = ['nao_sabia', 'estranho'];
+/** Os limites do evento `prova`: cabem num comentário do GitHub e no `client_payload`. */
+export const LIMITES_DA_PROVA = { questoes: 10, resumo: 300, resposta: 300, certa: 300, porque: 1500, area: 100 };
+const URL_DE_ARTEFATO = /^https:\/\/claude\.ai\/(?:code\/)?artifact\/[A-Za-z0-9_-]+$/;
+/**
+ * O id da prova e o da questão vão nos marcadores: só letras (com acento), números, ponto, sublinhado, barra e hífen,
+ * sem espaço nem `>` (o `-->` fecharia o comentário).
+ */
+const ID_DA_PROVA = /^[\p{L}\p{N}][\p{L}\p{N}._/-]{0,99}$/u;
 const inteiroPositivo = (v) => {
   const n = typeof v === 'string' && /^\d+$/.test(v.trim()) ? Number(v) : v;
   return Number.isInteger(n) && n > 0 ? n : null;
 };
+const textoCheio = (t) => typeof t === 'string' && !!t.trim();
+
+/** O `artefato` da sessão: o tipo e a URL de um artifact do Claude. Devolve `{ evento }` ou `{ aviso }`. */
+function artefatoDaSessao(dados, issue) {
+  if (!TIPOS_DE_ARTEFATO.includes(dados.tipo)) return { aviso: `o artefato da #${issue} tem o tipo ${dados.tipo ?? '(nenhum)'} (${TIPOS_DE_ARTEFATO.join(', ')})` };
+  if (typeof dados.url !== 'string' || !URL_DE_ARTEFATO.test(dados.url.trim())) return { aviso: `o artefato da #${issue} não traz a URL de um artifact (https://claude.ai/artifact/<id>)` };
+  return { evento: { tipo: 'artefato', artefato: { tipo: dados.tipo, url: dados.url.trim() } } };
+}
+
+/**
+ * A `prova` da sessão, conferida campo a campo contra os limites (`LIMITES_DA_PROVA`), e copiada só com os campos
+ * conhecidos: o texto que vem dela é dado, nunca comando. Devolve `{ evento }` ou `{ aviso }`.
+ */
+function provaDaSessao(dados, issue) {
+  const aviso = (motivo) => ({ aviso: `a prova da #${issue} ${motivo}` });
+  const curto = (t, max) => textoCheio(t) && t.length <= max;
+  if (typeof dados.id !== 'string' || !ID_DA_PROVA.test(dados.id)) return aviso('não traz o id (letras, números, ponto, sublinhado, barra e hífen, até 100)');
+  if (!ORIGENS_DA_PROVA.includes(dados.origem)) return aviso(`tem a origem ${dados.origem ?? '(nenhuma)'} (${ORIGENS_DA_PROVA.join(', ')})`);
+  if (!curto(dados.area, LIMITES_DA_PROVA.area)) return aviso(`não traz a área (até ${LIMITES_DA_PROVA.area} caracteres)`);
+  if (typeof dados.artefato !== 'string' || !URL_DE_ARTEFATO.test(dados.artefato.trim())) return aviso('não traz a URL do artifact');
+  const questoes = dados.questoes;
+  if (!Array.isArray(questoes) || !questoes.length || questoes.length > LIMITES_DA_PROVA.questoes) return aviso(`precisa de 1 a ${LIMITES_DA_PROVA.questoes} questões`);
+  const lidas = [];
+  for (const [i, q] of questoes.entries()) {
+    const qual = `a questão ${i + 1}`;
+    if (typeof q?.id !== 'string' || !ID_DA_PROVA.test(q.id)) return aviso(`tem ${qual} sem id`);
+    if (lidas.some((l) => l.id === q.id)) return aviso(`repete o id ${q.id}`);
+    for (const campo of ['resumo', 'resposta']) {
+      if (!curto(q[campo], LIMITES_DA_PROVA[campo])) return aviso(`tem ${qual} sem ${campo} (até ${LIMITES_DA_PROVA[campo]} caracteres)`);
+    }
+    if (!CERTEZAS.includes(q.certeza)) return aviso(`tem ${qual} com a certeza ${q.certeza ?? '(nenhuma)'} (${CERTEZAS.join(', ')})`);
+    if (typeof q.acertou !== 'boolean') return aviso(`tem ${qual} sem dizer se acertou`);
+    const lida = { id: q.id, resumo: q.resumo, resposta: q.resposta, certeza: q.certeza, acertou: q.acertou };
+    if (!q.acertou) {
+      if (!curto(q.certa, LIMITES_DA_PROVA.certa)) return aviso(`tem ${qual} errada sem a certa (até ${LIMITES_DA_PROVA.certa} caracteres)`);
+      if (typeof q.porque !== 'string' || q.porque.length > LIMITES_DA_PROVA.porque) return aviso(`tem ${qual} errada sem o porquê (até ${LIMITES_DA_PROVA.porque} caracteres; vazio vale)`);
+      if (!DESTINOS.includes(q.destino)) return aviso(`tem ${qual} errada com o destino ${q.destino ?? '(nenhum)'} (${DESTINOS.join(', ')})`);
+      Object.assign(lida, { certa: q.certa, porque: q.porque, destino: q.destino });
+    }
+    lidas.push(lida);
+  }
+  return { evento: { tipo: 'prova', prova: { id: dados.id, origem: dados.origem, area: dados.area, artefato: dados.artefato.trim(), questoes: lidas } } };
+}
 
 /**
  * Traduz o `client_payload` de um `repository_dispatch` da sessão (`{ issue, etapa, evento, dados }`) no evento da
- * máquina, conferindo-o contra o estado da issue. Pura. Devolve `{ evento }` ou `{ aviso }`: a issue, a etapa e o
- * evento (`comecei`, `parei` ou `pr`) são obrigatórios; `parei` exige `dados.pergunta.texto` e ao menos uma opção,
- * cada uma com `letra` e `texto`; `pr`, `dados.numero`; e a etapa tem de ser a do estado (a sessão de uma etapa já passada não mexe na da vez).
+ * máquina, conferindo-o contra o estado da issue. Pura. Devolve `{ evento }` ou `{ aviso }`: a issue e o evento são
+ * obrigatórios. Os da etapa (`comecei`, `parei`, `pr`) exigem a etapa, e ela tem de ser a do estado (a sessão de uma
+ * etapa já passada não mexe na da vez); `parei` exige `dados.pergunta.texto` e ao menos uma opção, cada uma com
+ * `letra` e `texto`; `pr`, `dados.numero`. O `artefato` e a `prova` não levam etapa e valem sem estado.
  */
 export function eventoDaSessao(payload, estado) {
   const issue = inteiroPositivo(payload?.issue);
   if (!issue) return { aviso: 'o payload da sessão não traz a issue' };
-  const etapa = inteiroPositivo(payload.etapa);
-  if (!etapa) return { aviso: `o payload da sessão na #${issue} não traz a etapa` };
   const tipo = payload.evento;
   if (!EVENTOS_DA_SESSAO.includes(tipo)) return { aviso: `o evento ${tipo ?? '(nenhum)'} da sessão na #${issue} não existe (${EVENTOS_DA_SESSAO.join(', ')})` };
-  const dados = payload.dados ?? {};
+  const dados = payload.dados && typeof payload.dados === 'object' ? payload.dados : {};
+  if (tipo === 'artefato') return artefatoDaSessao(dados, issue);
+  if (tipo === 'prova') return provaDaSessao(dados, issue);
+  const etapa = inteiroPositivo(payload.etapa);
+  if (!etapa) return { aviso: `o payload da sessão na #${issue} não traz a etapa` };
   let evento = { tipo, etapa };
   if (tipo === 'parei') {
     const pergunta = dados.pergunta;
     if (typeof pergunta?.texto !== 'string' || !pergunta.texto.trim()) return { aviso: `o parei da #${issue} não traz a pergunta` };
     if (!Array.isArray(pergunta.opcoes) || !pergunta.opcoes.length) return { aviso: `o parei da #${issue} não traz nenhuma opção` };
-    const textoCheio = (t) => typeof t === 'string' && !!t.trim();
     if (!pergunta.opcoes.every((o) => textoCheio(o?.letra) && textoCheio(o?.texto))) return { aviso: `o parei da #${issue} traz uma opção sem letra ou sem texto` };
     evento = { ...evento, pergunta };
   }
@@ -356,12 +500,13 @@ export function eventoDaSessao(payload, estado) {
 
 // ---------- os comandos do usuário ----------
 
-const COMANDO_PILOTO = /^\/piloto\s+(iniciar|pausar|status)$/i;
+const COMANDO_PILOTO = /^\/piloto\s+(iniciar|pausar|status|prova)$/i;
 const COMANDO_SEGUIR = /^\/seguir(?:\s+(.*))?$/is;
 
 /**
  * Lê o comando de um comentário na issue: só a primeira linha, sem diferenciar maiúsculas. `/piloto iniciar`,
- * `/piloto pausar` e `/piloto status` viram `{ tipo }`; `/seguir <decisão>` vira `{ tipo: 'seguir', texto }`, com o
+ * `/piloto pausar`, `/piloto status` e `/piloto prova` viram `{ tipo }` (o `prova` sem `prova`, que é o que o separa
+ * do evento da sessão); `/seguir <decisão>` vira `{ tipo: 'seguir', texto }`, com o
  * texto inteiro depois da palavra (vazio: a sessão segue a recomendada) e, depois de uma linha em branco, o resto do
  * comentário, que é contexto para a sessão. Outra coisa (`/piloto qualquer`, texto sem `/`) dá null. Pura.
  */
@@ -433,7 +578,7 @@ export function portao({ pr, etapaDaVez: vez, ci, comentarios = [], contrato }) 
 // ---------- o vigia ----------
 
 /** Os estados que o relógio não olha: neles só um comando ou o merge do plano faz a issue andar. */
-const PARADOS = ['concluida', 'pausada', 'parada', 'aguardando_plano'];
+const PARADOS = ['concluida', 'pausada', 'parada', 'aguardando_plano', 'discovery'];
 
 /**
  * O evento que o vigia entrega a uma issue com estado; null se nenhum. `aberta` diz se a issue continua aberta;
@@ -492,14 +637,32 @@ export function handoffsDoPlano(texto) {
   return etapas.map((e) => ({ numero: e.numero, titulo: e.titulo, texto: e.linhas.join('\n').trim() }));
 }
 
-/** O corpo do PR `entrega/<N>-… → main`: fecha a issue, lista os PRs de etapa e copia o Handoff de cada uma do plano. */
-export function corpoDoPrFinal({ numero, plano, etapas }) {
+/**
+ * O corpo do PR final com a seção `## Debrief` (o link) logo depois da primeira linha, o `Closes #N` (no corpo que não
+ * começa por ele, no topo); o corpo que já tem a seção fica como está. Sem link, o corpo como veio.
+ */
+export function comDebrief(corpo, url) {
+  const texto = corpo ?? '';
+  if (!url || /^##\s+Debrief\s*$/m.test(texto)) return texto;
+  const secao = ['## Debrief', '', url];
+  const [primeira, ...resto] = texto.split('\n');
+  // O corpo que não começa pelo `Closes #N` (o PR final aberto à mão) recebe a seção no topo.
+  if (!/^(closes|fixes|resolves)\s+#\d+/i.test(primeira)) return texto.trim() ? [...secao, '', texto].join('\n') : `${secao.join('\n')}\n`;
+  const depois = resto.join('\n').replace(/^\n+/, '');
+  return [primeira, '', ...secao, ...(depois ? ['', depois] : [''])].join('\n');
+}
+
+/**
+ * O corpo do PR `entrega/<N>-… → main`: fecha a issue, traz o link do debrief (se há), lista os PRs de etapa e copia
+ * o Handoff de cada uma do plano.
+ */
+export function corpoDoPrFinal({ numero, plano, etapas, debrief = null }) {
   const partes = [`Closes #${numero}`, '', '## Etapas', ''];
   for (const e of etapas) partes.push(`- [#${e.numero}](${e.url}) ${e.titulo}`);
   if (!etapas.length) partes.push('_(nenhum PR de etapa encontrado)_');
   partes.push('', '## Handoffs', '');
   for (const h of handoffsDoPlano(plano)) partes.push(`### ${h.numero}. ${h.titulo}`, '', h.texto || '_(sem Handoff)_', '');
-  return `${partes.join('\n').trimEnd()}\n`;
+  return comDebrief(`${partes.join('\n').trimEnd()}\n`, debrief);
 }
 
 // ---------- os textos na issue ----------
@@ -508,11 +671,13 @@ export function corpoDoPrFinal({ numero, plano, etapas }) {
 
 /** Cada estado em palavras, com o emoji da primeira linha do painel. */
 const ESTADOS_NO_PAINEL = {
+  discovery: ['🧭', 'Em discovery'],
   aguardando_plano: ['⏳', 'Esperando o merge do plano na `main`'],
   disparada: ['🚀', 'Sessão pedida'],
   executando: ['🛠️', 'Sessão em andamento'],
   parada: ['⏸️', 'Parada: espera a sua decisão'],
   em_revisao: ['🔍', 'PR da etapa em revisão'],
+  debrief: ['📝', 'Debrief da entrega: a sessão compara a entrega com a `main`'],
   entrega_aberta: ['📦', 'Entrega pronta para a sua revisão'],
   pausada: ['💤', 'Pausada'],
   concluida: ['✅', 'Concluída'],
@@ -520,11 +685,24 @@ const ESTADOS_NO_PAINEL = {
 
 /** Os comandos que a tabela de transições aceita em cada estado (o que o painel lembra no fim). */
 const COMANDOS_DO_ESTADO = {
+  discovery: ['/piloto iniciar', '/piloto status'],
+  debrief: ['/piloto status'],
   parada: ['/seguir <letra>', '/piloto pausar', '/piloto status'],
   pausada: ['/piloto iniciar', '/piloto status'],
   concluida: [],
 };
 const COMANDOS_DE_SEMPRE = ['/piloto pausar', '/piloto status'];
+
+/** Os comandos do estado, com o `/piloto prova` onde a tabela o aceita (o debrief publicado e a prova dele não respondida). */
+function comandosDoEstado(estado) {
+  const comandos = COMANDOS_DO_ESTADO[estado.estado] ?? COMANDOS_DE_SEMPRE;
+  return ['entrega_aberta', 'concluida'].includes(estado.estado) && provaDoDebriefAPedir(estado) ? [...comandos, '/piloto prova'] : comandos;
+}
+
+const NOME_DO_ARTEFATO = { mapa: 'Mapa', prova: 'Prova', debrief: 'Debrief' };
+const DIA = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric' });
+/** "12/11/2026": o dia de um instante, no fuso do usuário; vazio sem data válida. */
+const diaDe = (iso) => (Number.isFinite(Date.parse(iso)) ? DIA.format(new Date(iso)) : '');
 
 /** "há 25 min", "há 3 h", "há 2 dias": o tempo desde `desde`, arredondado para baixo; null sem data válida. */
 export function haQuanto(desde, agora) {
@@ -545,13 +723,13 @@ const naCelula = (texto) => numaLinha(texto).replace(/\|/g, '\\|');
 /**
  * O painel da issue: o estado em palavras com o emoji, a etapa (`k de n`) e há quanto tempo; a sessão, a entrega e o
  * PR; a tabela das etapas, com o título do checklist da `issue` (o corpo), a situação de cada uma e o PR (os de
- * `etapas`, `[{ etapa, numero }]`, os PRs já mergeados na entrega; o da etapa atual sai do estado); o marcador e os
- * comandos que valem no estado.
+ * `etapas`, `[{ etapa, numero }]`, os PRs já mergeados na entrega; o da etapa atual sai do estado); os artefatos (o
+ * tipo, o link e o dia) e a prova do debrief; o marcador e os comandos que valem no estado.
  */
 export function textoDoPainel(estado, issue, etapas, agora) {
   const itens = itensDasEtapas(issue?.body ?? '').itens;
   const [emoji, nome] = ESTADOS_NO_PAINEL[estado.estado] ?? ['❔', estado.estado];
-  const etapa = estado.etapa && !['entrega_aberta', 'concluida'].includes(estado.estado)
+  const etapa = estado.etapa && !['debrief', 'entrega_aberta', 'concluida'].includes(estado.estado)
     ? ` · etapa ${estado.etapa}${itens.length ? ` de ${itens.length}` : ''}` : '';
   const quanto = haQuanto(estado.desde, agora);
   const linhas = [`**${emoji} ${nome}**${etapa}${quanto ? ` · ${quanto}` : ''}`, ''];
@@ -565,13 +743,20 @@ export function textoDoPainel(estado, issue, etapas, agora) {
     linhas.push('| # | Etapa | | PR |', '|---|---|---|---|');
     itens.forEach((item, i) => {
       const k = i + 1;
-      const atual = k === estado.etapa && !item.feito && !['entrega_aberta', 'concluida'].includes(estado.estado);
+      const atual = k === estado.etapa && !item.feito && !['debrief', 'entrega_aberta', 'concluida'].includes(estado.estado);
       const situacao = item.feito ? '✅' : atual ? (atualParada ? '⏸️' : '▶️') : '—';
       const pr = prs.get(k) ?? (atual && estado.pr ? estado.pr : null);
       linhas.push(`| ${k} | ${naCelula(item.titulo)} | ${situacao} | ${pr ? `#${pr}` : '—'} |`);
     });
   }
-  const comandos = COMANDOS_DO_ESTADO[estado.estado] ?? COMANDOS_DE_SEMPRE;
+  const artefatos = estado.artefatos ?? [];
+  if (artefatos.length || estado.provaDoDebrief) {
+    if (linhas.at(-1) !== '') linhas.push('');
+    linhas.push('**Artefatos**', '');
+    for (const a of artefatos) linhas.push(`- ${NOME_DO_ARTEFATO[a.tipo] ?? a.tipo}: ${a.url}${diaDe(a.em) ? ` · ${diaDe(a.em)}` : ''}`);
+    if (estado.provaDoDebrief) linhas.push(`- Prova do debrief: ${estado.provaDoDebrief}`);
+  }
+  const comandos = comandosDoEstado(estado);
   linhas.push('', MARCADOR_PAINEL);
   if (comandos.length) linhas.push(`Comandos: ${comandos.map((c) => `\`${c}\``).join(' · ')}`);
   return linhas.join('\n');
@@ -614,10 +799,96 @@ export function textoDaRecusa(faltas) {
   ].join('\n');
 }
 
-/** O aviso de entrega pronta, com o PR final (o `#N` vira link na issue); sem ele (faltou o App), o que fazer à mão. */
+/**
+ * O aviso de entrega pronta, com o PR final (o `#N` vira link na issue); sem ele (faltou o App), o que fazer à mão.
+ * Com o debrief, o link dele; sem ele, quando o estado acaba de sair de `debrief` (o prazo venceu), o aviso.
+ */
 export function textoDaEntrega(estado) {
-  if (estado.pr) return `Entrega pronta para a sua revisão: PR #${estado.pr}.`;
-  return `Entrega pronta para a sua revisão, mas o PR final não foi aberto (falta o token do App): abra \`${estado.entrega}\` → \`main\` à mão.`;
+  const debrief = linkDoDebrief(estado);
+  const doDebrief = debrief ? `\n\nDebrief: ${debrief}` : estado.estado === 'entrega_aberta' && (estado.historico ?? []).at(-1)?.de === 'debrief' ? '\n\nO debrief não chegou no prazo: o PR final abriu sem ele.' : '';
+  if (estado.pr) return `Entrega pronta para a sua revisão: PR #${estado.pr}.${doDebrief}`;
+  return `Entrega pronta para a sua revisão, mas o PR final não foi aberto (falta o token do App): abra \`${estado.entrega}\` → \`main\` à mão.${doDebrief}`;
+}
+
+const ORIGEM_EM_PALAVRAS = { discovery: 'discovery', bug: 'depois de um bug', debrief: 'debrief', avulsa: 'avulsa' };
+const DESTINO_EM_PALAVRAS = { nao_sabia: 'eu não sabia', estranho: 'o sistema está estranho' };
+
+/**
+ * O texto que veio da sessão, pronto para ir na voz do App: numa linha, sem comentário HTML (nem um `<!--` ou `-->`
+ * solto, que esconderia o resto ou forjaria um marcador do Piloto) e com cada menção (`@nome`) entre crases, para não
+ * notificar ninguém. A crase do texto vira aspas simples: uma solta casaria com a da menção e a deixaria de fora.
+ * O `@` depois de letra ou número (um email) não é menção, e fica.
+ */
+export function falaDaSessao(texto) {
+  return numaLinha(String(texto ?? '').replace(/<!--[\s\S]*?-->/g, ' ').replace(/<!--|-->/g, ' '))
+    .replace(/`/g, "'")
+    .replace(/(^|[^\p{L}\p{N}])@([A-Za-z0-9][A-Za-z0-9-]*(?:\/[A-Za-z0-9._-]+)?)/gu, '$1`@$2`')
+    .replace(/\s{2,}/g, ' ');
+}
+
+/** O marcador do corpo da ideia aberta para a questão `q` da prova `id`: é por ele que a mesma ideia não se repete. */
+export const marcadorDaIdeia = (id, q) => `<!-- piloto:ideia prova=${id} questao=${q} -->`;
+
+/**
+ * O resultado de uma prova, na issue: o marcador, o título com a área e a origem, o link do artefato, o placar e uma
+ * linha por questão (✅ ou ❌, o resumo, a resposta e a certeza); na errada, a certa, o "por quê" e o destino (com a
+ * ideia aberta, `ideias`: o id da questão → o número da issue). "Sei e errou" ganha ⚠️ e negrito.
+ */
+export function textoDaProva(prova, ideias = new Map()) {
+  const certas = prova.questoes.filter((q) => q.acertou).length;
+  const linhas = [
+    `<!-- piloto:prova id=${prova.id} -->`,
+    `## 🧪 Prova: ${falaDaSessao(prova.area)} (${ORIGEM_EM_PALAVRAS[prova.origem] ?? prova.origem})`,
+    '',
+    `Artefato: ${prova.artefato}`,
+    '',
+    `**${certas} de ${prova.questoes.length}** certas.`,
+    '',
+  ];
+  for (const q of prova.questoes) {
+    const linha = `${falaDaSessao(q.resumo)} — ${falaDaSessao(q.resposta)} (${q.certeza})`;
+    if (q.acertou) { linhas.push(`- ✅ ${linha}`); continue; }
+    linhas.push(q.certeza === 'sei' ? `- ❌ ⚠️ **${linha}: sei e errou**` : `- ❌ ${linha}`);
+    linhas.push(`  - Certa: ${falaDaSessao(q.certa)}`);
+    if (falaDaSessao(q.porque)) linhas.push(`  - Por quê: ${falaDaSessao(q.porque)}`);
+    const ideia = ideias.get(q.id);
+    linhas.push(`  - Destino: ${DESTINO_EM_PALAVRAS[q.destino] ?? q.destino}${ideia ? ` → #${ideia}` : ''}`);
+  }
+  return linhas.join('\n');
+}
+
+const TITULO_DA_IDEIA = 120;
+
+/**
+ * A `ideia` que o App abre para uma questão em que a pessoa disse "o sistema está estranho": o título (até 120
+ * caracteres) e o corpo do formulário de ideia (Motivação, O que explorar, Em aberto), com o marcador.
+ */
+export function textoDaIdeia(prova, q, issue) {
+  const inteiro = `O sistema está estranho: ${falaDaSessao(q.resumo)}`;
+  // Por caractere, e não por unidade UTF-16: o corte no meio de um emoji deixaria meio par no título.
+  const letras = Array.from(inteiro);
+  const titulo = letras.length > TITULO_DA_IDEIA ? `${letras.slice(0, TITULO_DA_IDEIA - 1).join('').trimEnd()}…` : inteiro;
+  const porque = falaDaSessao(q.porque);
+  const corpo = [
+    marcadorDaIdeia(prova.id, q.id),
+    '### Motivação',
+    '',
+    `Na prova da área ${falaDaSessao(prova.area)} (${ORIGEM_EM_PALAVRAS[prova.origem] ?? prova.origem}, na #${issue}), a resposta foi "${falaDaSessao(q.resposta)}" (${q.certeza}), e o código de hoje diz "${falaDaSessao(q.certa)}". Quem respondeu achou que o sistema está estranho, não que não sabia.`,
+    ...(porque ? ['', `O porquê, nas palavras de quem respondeu: ${porque}`] : []),
+    '',
+    `Artefato: ${prova.artefato}`,
+    '',
+    '### O que explorar',
+    '',
+    'Se o comportamento de hoje é o que se quer, ou se o código deve mudar para ficar como a resposta esperava.',
+    '',
+    '### Em aberto',
+    '',
+    '- O comportamento de hoje fica, e o que muda é a explicação (o nome, a tela, a documentação), ou muda o código?',
+    '',
+    '_Aberta pelo Piloto a partir da prova (ADR-0051)._',
+  ].join('\n');
+  return { titulo, corpo };
 }
 
 // ---------- o GitHub ----------
@@ -802,11 +1073,33 @@ async function disparar(ctx, n) {
   return corpo.claude_code_session_url ?? null;
 }
 
-/** Abre o PR final `entrega → main` pelo App (ou acha o que já existe); devolve o número, ou null sem o token do App. */
-async function abrirPrFinal(ctx, n, titulo, entrega) {
+/** O PR final aberto (`entrega → main`) da issue; null se não há. */
+async function prFinalAberto(ctx, entrega) {
   const dono = ctx.repo.split('/')[0];
-  const jaAberto = await ctx.gh.get(`/pulls?state=open&head=${encodeURIComponent(`${dono}:${entrega}`)}&base=main`);
-  if (jaAberto.length) { ctx.log(`O PR final da #${n} já existe (#${jaAberto[0].number}).`); return jaAberto[0].number; }
+  const abertos = await ctx.gh.get(`/pulls?state=open&head=${encodeURIComponent(`${dono}:${entrega}`)}&base=main`);
+  return abertos[0]?.number ?? null;
+}
+
+/** Põe o link do debrief no corpo do PR final já aberto, pelo App (que o abriu); o corpo que já tem a seção fica. */
+async function porDebriefNoPrFinal(ctx, n, numero, url) {
+  const pr = await ctx.gh.get(`/pulls/${numero}`);
+  const corpo = comDebrief(pr.body ?? '', url);
+  if (corpo === (pr.body ?? '')) { ctx.log(`O PR final da #${n} (#${numero}) já tem o debrief.`); return; }
+  await falar(ctx).patch(`/pulls/${numero}`, { body: corpo });
+  ctx.log(`O debrief entrou no corpo do PR final da #${n} (#${numero}).`);
+}
+
+/**
+ * Abre o PR final `entrega → main` pelo App, com o link do `debrief` no corpo (se há), ou acha o que já existe (e põe
+ * o link nele); devolve o número, ou null sem o token do App.
+ */
+async function abrirPrFinal(ctx, n, titulo, entrega, debrief = null) {
+  const jaAberto = await prFinalAberto(ctx, entrega);
+  if (jaAberto) {
+    ctx.log(`O PR final da #${n} já existe (#${jaAberto}).`);
+    if (debrief) await porDebriefNoPrFinal(ctx, n, jaAberto, debrief);
+    return jaAberto;
+  }
   // Aberto pelo GITHUB_TOKEN, o PR final não rodaria o CI: só o App o abre.
   if (!ctx.temApp) { ctx.log(`::warning::PILOTO_APP_TOKEN ausente: PR final da #${n} (${entrega} → main) não aberto.`); return null; }
   const final = ctx.app;
@@ -823,7 +1116,7 @@ async function abrirPrFinal(ctx, n, titulo, entrega) {
     title: `${tipo}: ${titulo} (#${n})`,
     head: entrega,
     base: 'main',
-    body: corpoDoPrFinal({ numero: n, plano: textoDoPlano, etapas }),
+    body: corpoDoPrFinal({ numero: n, plano: textoDoPlano, etapas, debrief }),
   });
   ctx.log(`PR final aberto: ${aberto.html_url}`);
   return aberto.number;
@@ -885,7 +1178,29 @@ function falar(ctx) {
   return ctx.app;
 }
 
+/**
+ * Abre uma `ideia`, pelo App, para cada questão errada com o destino `estranho`; a que já existe com o mesmo marcador
+ * (o evento repetido) não se repete. Devolve o id da questão → o número da issue, para o comentário da prova.
+ */
+async function abrirIdeias(ctx, n, prova) {
+  const abertas = new Map();
+  const estranhas = prova.questoes.filter((q) => !q.acertou && q.destino === 'estranho');
+  if (!estranhas.length) return abertas;
+  const existentes = await ctx.gh.lista('/issues?state=all&labels=ideia');
+  for (const q of estranhas) {
+    const marcador = marcadorDaIdeia(prova.id, q.id);
+    const ja = existentes.find((i) => (i.body ?? '').includes(marcador));
+    if (ja) { abertas.set(q.id, ja.number); ctx.log(`#${n}: a ideia da questão ${q.id} já existe (#${ja.number}).`); continue; }
+    const { titulo, corpo } = textoDaIdeia(prova, q, n);
+    const criada = await falar(ctx).post('/issues', { title: titulo, body: corpo, labels: ['ideia'] });
+    abertas.set(q.id, criada.number);
+    ctx.log(`#${n}: ideia #${criada.number} aberta para a questão ${q.id} da prova ${prova.id}.`);
+  }
+  return abertas;
+}
+
 const TEXTOS = {
+  prova: (_estado, _efeito, { evento, ideias }) => textoDaProva(evento.prova, ideias),
   parada: (estado) => textoDaParada(estado),
   recusa: (_estado, efeito) => textoDaRecusa(efeito.faltas),
   entrega: (estado) => textoDaEntrega(estado),
@@ -896,11 +1211,13 @@ const REACOES = { entendi: 'eyes', confuso: 'confused' };
 /**
  * Faz os efeitos menos o `disparar`, na ordem em que vieram, e devolve o que eles acrescentam ao estado (`painel`,
  * `pr`) e o evento que um deles gera (o `mergeada` do `mergear`). Cada um é idempotente: o `[x]` já marcado, o PR
- * final que já existe e o painel editado não se repetem.
+ * final que já existe, o painel editado e a ideia com o mesmo marcador não se repetem; o comentário da prova, sim (a
+ * prova mandada de novo, com mais respostas, é outro resultado). As `ideias` vêm antes do comentário da prova, que
+ * cita o número de cada uma.
  */
 async function fazerEfeitos(ctx, n, estado, efeitos, evento) {
   const extra = {};
-  let seguinte = null;
+  let seguinte = null, ideias = new Map();
   for (const efeito of efeitos) {
     switch (efeito.tipo) {
       case 'mergear': {
@@ -920,12 +1237,21 @@ async function fazerEfeitos(ctx, n, estado, efeitos, evento) {
       }
       case 'pr_final': {
         const issue = await ctx.gh.get(`/issues/${n}`);
-        extra.pr = await abrirPrFinal(ctx, n, issue.title, estado.entrega);
+        extra.pr = await abrirPrFinal(ctx, n, issue.title, estado.entrega, linkDoDebrief(estado));
+        break;
+      }
+      case 'debrief_no_pr_final': {
+        const numero = estado.pr ?? await prFinalAberto(ctx, estado.entrega);
+        if (numero) await porDebriefNoPrFinal(ctx, n, numero, linkDoDebrief(estado));
+        else ctx.log(`::warning::#${n}: sem PR final aberto, o debrief fica só no painel.`);
         break;
       }
       case 'comentar':
-        await falar(ctx).post(`/issues/${n}/comments`, { body: TEXTOS[efeito.texto]({ ...estado, ...extra }, efeito) });
+        await falar(ctx).post(`/issues/${n}/comments`, { body: TEXTOS[efeito.texto]({ ...estado, ...extra }, efeito, { evento, ideias }) });
         if (efeito.texto === 'recusa') ctx.log(`::warning::#${n}: o contrato não está completo: falta ${efeito.faltas.join('; ')}`);
+        break;
+      case 'ideias':
+        ideias = await abrirIdeias(ctx, n, evento.prova);
         break;
       case 'painel':
         extra.painel = await atualizarPainel(ctx, { ...estado, ...extra });
@@ -946,14 +1272,18 @@ async function fazerEfeitos(ctx, n, estado, efeitos, evento) {
  * Leva um evento da máquina à issue n: lê o estado, monta o contexto, chama a `transicao` e, se ela vale, faz os
  * efeitos nesta ordem: todos menos o `disparar`, a gravação do estado novo e o `disparar` por último. Se algo falha
  * antes da gravação, a transição não é gravada, e o próximo evento ou o vigia a refaz; se o `disparar` falha, o estado
- * já diz `disparada`, e o relógio redispara. Sem estado, só o `iniciar` faz a issue entrar no Piloto.
+ * já diz `disparada`, e o relógio redispara. Sem estado, o `iniciar` faz a issue entrar no Piloto, o `artefato` a põe
+ * em `discovery` e a `prova` só comenta (sem gravar estado).
  */
 async function aplicar(ctx, n, evento) {
   const estado = await ctx.estados.lerEstado(n);
   // O comando numa issue fora do Piloto segue para a transição, que o recusa com o 😕 (sem ler a issue nem os planos:
   // fora do Piloto, só o iniciar tem linha na tabela); os outros eventos só ficam no log.
-  if (!estado && evento.tipo !== 'iniciar' && !evento.comentario) { ctx.log(`#${n} não está no Piloto: ${evento.tipo} ignorado.`); return; }
-  const contexto = !estado && evento.tipo !== 'iniciar' ? { agora: ctx.agora, issue: n } : await montarContexto(ctx, n, evento);
+  const valeSemEstado = ['iniciar', 'artefato', 'prova'].includes(evento.tipo);
+  if (!estado && !valeSemEstado && !evento.comentario) { ctx.log(`#${n} não está no Piloto: ${evento.tipo} ignorado.`); return; }
+  // O artefato e a prova da sessão não leem nada da issue: as linhas deles só usam o relógio.
+  const semLeitura = evento.tipo === 'artefato' || (evento.tipo === 'prova' && evento.prova) || (!estado && evento.tipo !== 'iniciar');
+  const contexto = semLeitura ? { agora: ctx.agora, issue: n } : await montarContexto(ctx, n, evento);
   if (evento.tipo === 'iniciar' && !contexto.aberta) {
     ctx.log(`::warning::#${n} está fechada: iniciar ignorado.`);
     await fazerEfeitos(ctx, n, estado, [{ tipo: 'reagir', reacao: 'confuso' }], evento);

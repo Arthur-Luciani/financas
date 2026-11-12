@@ -116,7 +116,7 @@ estão, com as pastas, as fases e os cabeçalhos, como registro.
 
 No Piloto (item 7, [ADR-0037](../adr/0037-fluxo-autonomo.md)) a seção de cada etapa do plano é um
 **contrato**: tudo o que a sessão precisa para fazer a etapa sem perguntar nada. Escrevê-lo é o
-**preparar**, uma sessão interativa com o usuário, e o plano entra na `main` num PR `docs:` antes da
+**discovery** (a skill `piloto-discovery`), uma sessão interativa com o usuário, e o plano entra na `main` num PR `docs:` antes da
 primeira etapa. O formato:
 
 ```markdown
@@ -128,7 +128,7 @@ primeira etapa. O formato:
 O que muda para quem usa (ou para o processo), numa frase ou duas.
 
 ### Onde mexe
-Arquivos, classes e telas, conferidos no código do dia do preparar; o que não mexe, quando confunde.
+Arquivos, classes e telas, conferidos no código do dia do discovery; o que não mexe, quando confunde.
 
 ### Comportamentos
 O que os testes afirmam: os do domínio (TDD), os fluxos via HTTP, as specs e as jornadas.
@@ -158,7 +158,7 @@ Vazio até o PR da etapa: feito, pendente, decisões, pegadinhas, pendências de
 - **Etapa de tela** não tem seção de desenho (#517): o "Decidido" descreve o desenho e cita os artboards da
   prancheta, e o "Pronto quando" pede os prints do `comprovar-pr` (item 8). O verificador aponta um `### Desenho`
   num plano de contrato.
-- **O teste do contrato**: um agente faria a etapa sem perguntar nada. Se falta decisão, é do preparar.
+- **O teste do contrato**: um agente faria a etapa sem perguntar nada. Se falta decisão, é do discovery.
 - **Issue de uma etapa só** no Piloto não ganha plano: o contrato é o corpo da issue (item 3), com
   "Pronto quando" e nada "Em aberto". Leva também um `## Etapas` (ou `### Etapas`, como o formulário gera) com **um** item: é por ele que o vigia e a skill
   `etapa` acham a etapa da vez (o vigia exige ao menos um item). Ele confere o contrato antes de disparar
@@ -172,8 +172,10 @@ etapa:
 
 - Cada etapa é um PR com o prefixo do tipo (`feat/`, `fix/`…), **base na entrega** e `Refs #N`.
 - O merge da etapa na entrega é do `piloto.yml`, pelos portões (item 7); o `[x]` da etapa também.
-- Depois da última etapa, o PR final **`entrega/<N>-<nome>` → `main`** leva `Closes #N`, o resumo dos
-  Handoffs e o link de cada etapa, com squash. O merge na `main` é sempre do usuário.
+- Depois da última etapa vem o **debrief** (item 7): uma sessão compara a entrega com a `main` e publica o que mudou
+  no modelo. Com o link dele (ou, sem ele, depois de 6 horas), o PR final **`entrega/<N>-<nome>` → `main`** leva
+  `Closes #N`, a seção `## Debrief` com o link, o resumo dos Handoffs e o link de cada etapa, com squash. O merge na
+  `main` é sempre do usuário.
 - A entrega recebe a `main` por merge (nunca rebase); conflito mecânico a sessão resolve, de lógica é parada.
 
 ## 5. Pendências descobertas
@@ -243,16 +245,19 @@ levando a peça para `shared/`. Ao editar um arquivo de `front/src`, o hook `Pos
 
 **O Piloto** ([ADR-0037](../adr/0037-fluxo-autonomo.md) e [ADR-0049](../adr/0049-piloto-legivel.md)): a issue
 em que o usuário comenta **`/piloto iniciar`** anda sozinha, uma etapa por sessão nova na nuvem, pelo contrato do
-plano (item 4). O usuário entra em três momentos: o **preparar** (o contrato), o **destravar** (quando a sessão para)
+plano (item 4). O usuário entra em três momentos: o **discovery** (o contrato), o **destravar** (quando a sessão para)
 e a **revisão da entrega** (o PR final para a `main`).
 
 - **O estado** de cada issue fica em `estado/<N>.json` na branch `piloto`, e só o workflow escreve nele: o estado
-  (`aguardando_plano`, `disparada`, `executando`, `parada`, `em_revisao`, `entrega_aberta`, `pausada`, `concluida`),
-  a etapa, desde quando, o PR, a pergunta em aberto, a resposta e o histórico das transições. A tabela de transições
-  está no [plano](piloto-legivel.md) e no `tools/piloto.test.mjs`.
+  (`discovery`, `aguardando_plano`, `disparada`, `executando`, `parada`, `em_revisao`, `debrief`, `entrega_aberta`, `pausada`,
+  `concluida`), a etapa, desde quando, o PR, a pergunta em aberto, a resposta, os artefatos do simulator e o histórico
+  das transições. A tabela de transições
+  está no [plano](piloto-legivel.md), com as linhas que o [plano da #537](piloto-ensina.md) soma (o `discovery`, os
+  artefatos, a prova e o `debrief`), e no `tools/piloto.test.mjs`.
 - **A orquestração** é o workflow `piloto.yml`, sem LLM: cada evento (comando, evento da sessão, CI, merge, relógio)
   passa pela `transicao` e vira efeitos. No merge de uma etapa na entrega, marca o `[x]` e dispara a próxima sessão
-  pelo gatilho de API da tarefa agendada "etapa"; na última, abre o PR final. O **vigia** é o relógio: de hora em
+  pelo gatilho de API da tarefa agendada "etapa"; na última, pede a sessão do debrief, e o link dela (ou o prazo de 6
+  horas, sem nova tentativa) abre o PR final. O **vigia** é o relógio: de hora em
   hora (e no merge de um plano), redispara a sessão que não deu sinal e a do PR de etapa parado por motivo dela; na
   terceira tentativa, para com uma pergunta do próprio Piloto. O `iniciar` confere o contrato da issue (item 4); a que
   falhar não entra, com um comentário do que falta.
@@ -267,11 +272,36 @@ e a **revisão da entrega** (o PR final para a `main`).
 - **Na issue, quem fala é o GitHub App do Piloto**: um **painel** editado no lugar (estado, etapa k de n, há quanto
   tempo, a sessão, a entrega e uma tabela das etapas com o PR de cada uma), a **parada** num formato fixo (a pergunta,
   as opções com a recomendada, a resposta pronta e o já feito num `<details>`), a recusa do contrato e o aviso de
-  entrega pronta. O App também abre o PR final, que assim roda o CI.
+  entrega pronta. O painel tem a seção **Artefatos** (o link de cada mapa, prova e debrief, que já nasce no
+  discovery, antes do `/piloto iniciar`). O App comenta o **resultado de cada prova** (montado a partir dos campos que a
+  sessão manda no evento `prova`) e abre uma **`ideia`** para cada resposta "o sistema está estranho". O App também
+  abre o PR final, que assim roda o CI.
 - **Os comandos**, só do dono do repositório, na primeira linha de um comentário na issue: `/piloto iniciar`,
   `/seguir <decisão>` (destrava; o texto vai para a sessão seguinte como a decisão, e `/seguir` sozinho segue a
-  recomendada), `/piloto pausar` e `/piloto status`. O App reage com 👀 ao que entendeu e com 😕 ao que a tabela
+  recomendada), `/piloto pausar`, `/piloto status` e `/piloto prova` (pede a sessão que lê as respostas da prova do
+  debrief, com a entrega aberta ou concluída). O App reage com 👀 ao que entendeu e com 😕 ao que a tabela
   recusa. **Destravar** é uma ação só: o `/seguir`.
+- **O simulator** ([ADR-0051](../adr/0051-entender-antes-de-decidir.md)): a skill `piloto-simulator` gera o mapa de uma
+  área (`map <área>`, tirado do código de hoje, com `arquivo:linha`) e a prova de previsão (`quiz <área>`) num caderno
+  publicado como artifact privado, com as respostas guardadas nele; o visual é fixo e o texto cai na pauta
+  (`tools/caderno.mjs`, [`operacao.md`](../operacao.md#o-piloto)). A sessão avisa o Piloto por evento: o `artefato`
+  ao publicar (numa issue sem estado, ele cria o estado `discovery` e o painel) e a `prova` depois de ler as
+  respostas.
+- **O debrief** ([ADR-0051](../adr/0051-entender-antes-de-decidir.md), item 7): no estado `debrief`, a mesma tarefa
+  "etapa" roda o `piloto-simulator debrief <N>` (o que mudou no modelo, as palavras, um caso, o tour de leitura com os
+  prints dos PRs de etapa e a prova sobre o modelo novo) e manda o `artefato` com `tipo: debrief`, sem `comecei`. A
+  falha do debrief não trava a entrega: o PR final abre sem o link, e o link que chega depois entra nele.
+- **A prova depois de um bug**: o `/curta` oferece a prova da área (`piloto-simulator quiz <área>`, evento `prova` com
+  `origem: bug`) quando o bug cita uma issue ou PR fechado nos 14 dias anteriores. É oferta, não trava.
+- **O discovery** ([ADR-0051](../adr/0051-entender-antes-de-decidir.md)): a skill `piloto-discovery` (era o
+  `preparar`; uso `/piloto-discovery <N>`) lê a issue, **entende** a área antes de decidir (o `node
+  tools/area-quente.mjs` conta as issues e os bugs por área nos últimos 30 dias e sugere a quente; o usuário decide se
+  ela é; na quente, o mapa, a reexplicação com as palavras dele e a prova são obrigatórios antes do "Em aberto", fora
+  dela são oferecidos), resolve o "Em aberto", fatia as etapas por conceito (avisando das issues abertas no mesmo
+  conceito) e escreve o plano. A `ideia` passa pelo discovery e termina em ADR e issues, sem contrato.
+- **As invariantes** ([ADR-0051](../adr/0051-entender-antes-de-decidir.md), item 4): `node tools/invariantes.mjs <área>`
+  lista os `@Property` do jqwik da área (nome em palavras, Javadoc, `arquivo:linha`), gerados na hora; a `etapa` os lê
+  antes de implementar, e o `conferir-contrato` reprova a invariante que some (`--comparar <base> <sha>`) sem o contrato citar.
 - **Issue pequena** (uma etapa) passa pelo mesmo fluxo, sem plano e sem entrega: o PR vai direto para a
   `main`, e o merge é do usuário.
 
@@ -282,10 +312,10 @@ depois do merge do PR final dela. Detalhes de operação (segredos, o App, os ev
 **Estado** ([#299](https://github.com/Arthur-Luciani/financas/issues/299), [plano](fluxo-autonomo.md)): o formato do
 contrato, o verificador (item 6), este texto, o `piloto.yml` (a orquestração, em
 [`docs/operacao.md`](../operacao.md#o-piloto)), o subagente `conferir-contrato` (`.claude/agents/`) e as skills
-`preparar` e `etapa` (`.claude/skills/`) existem; a skill `madrugada` saiu e o milestone Madrugada foi fechado. A
+`piloto-discovery` (era o `preparar`) e `etapa` (`.claude/skills/`) existem; a skill `madrugada` saiu e o milestone Madrugada foi fechado. A
 configuração fora do repositório (tarefa agendada "etapa" com o gatilho de API e os segredos; o milestone **Piloto** da época saiu com a #514)
 está feita, e o ensaio na #293 andou o fluxo do preparar ao PR final (Handoff da etapa 7 do plano). O backlog foi revisto:
-issue grande sem plano espera o `preparar`, e ideia não entra no Piloto. O `conferir-desenho` (etapa 8) **não foi criado**:
+issue grande sem plano espera o discovery, e ideia não entra no Piloto. O `conferir-desenho` (etapa 8) **não foi criado**:
 a captura da prancheta funciona, mas a comparação automática pede um roteiro por estado e dá mais ruído que valor (Handoff
 da etapa 8). Por isso o contrato não tem seção de desenho (#517): na etapa de tela, o "Decidido" descreve o desenho e
 cita os artboards da prancheta, o PR leva prints do `comprovar-pr`, e o usuário compara com a prancheta no PR final

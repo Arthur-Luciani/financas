@@ -203,6 +203,65 @@ sessão só preenche o conteúdo.
 
 ### Handoff
 
+**Feito.**
+- `.claude/skills/piloto-simulator/SKILL.md`: `map <área>` e `quiz <área>` (a área, o conteúdo do mapa na ordem do
+  ADR, a prova, montar, medir e publicar, ler as respostas); o `debrief` anunciado como etapa 4, sem passo.
+- `modelos/mapa.html` e `modelos/debrief.html`: o CSS das amostras sem mudança, o script da prova e o do encaixe. O
+  script da prova agora lê as questões do `<script type="application/json" id="prova">` (as amostras as tinham no
+  código), grava `prova/<id da questão>` com `{ escolha, certeza, porque, entregueEm, destino }` e usa os destinos
+  `nao_sabia` e `estranho` do vocabulário (a amostra dizia `lacuna` e `contraintuitivo`). Os dois modelos terminam
+  na prova, no resultado (placar, tabela e o aviso de "sei e errou", do debrief da #379) e num rodapé com o commit.
+- `exemplos/mapa/` e `exemplos/debrief/`: o conteúdo e a prova das duas amostras da #531, que os testes montam e
+  medem e que a skill dá como exemplo das classes.
+- `tools/caderno.mjs` (`montar`, `medir`) e `tools/caderno.test.mjs` (18 testes; os do navegador pulam, com o motivo,
+  sem o Chromium: a medida das amostras, o parágrafo torto que tem de ser acusado e o script da prova gravando com
+  um banco falso).
+- `docs/plan/processo.md`, item 7, e `docs/operacao.md`, "O Piloto": o simulator.
+
+**A medida** (`node tools/caderno.mjs medir`, as duas amostras montadas pelos modelos, Chromium do Playwright, fontes
+do Google carregadas):
+
+```
+mapa     1440×900: 0 linha(s) fora da pauta, de 56    390×844: 0 linha(s) fora da pauta, de 73
+debrief  1440×900: 0 linha(s) fora da pauta, de 136   390×844: 0 linha(s) fora da pauta, de 176
+```
+
+**O mapa da `classification`**: [Mapa da classificação](https://claude.ai/artifact/1YsYwF55qjECRnErpiGWoo)
+(artifact privado, do usuário, capacidade `db`), lido no commit `aac35a8`: as palavras, o caminho da edição de uma
+regra à tela, os testes (e a lacuna do nome), as heurísticas e os ADRs, o post-it, e uma prova de 4 questões (a regra
+que muda, a regra com mais condições, a entrada sem regra, a categoria arquivada). `medir`: 0 linha fora da pauta em
+1440×900 (125 linhas) e em 390×844 (175). O banco respondeu ao `list` da coleção `prova` (vazio). Os prints dos dois
+viewports estão no comentário do `comprovar-pr` no PR.
+
+**Decisões.**
+- **O `<title>` vem no conteúdo**, como primeira linha: o modelo só tem os dois pontos de encaixe, e o nome do artifact
+  muda a cada página. O `montar` recusa o conteúdo sem ele, e também com `<script>`, `<style>`, `<link>`, `<img>`,
+  `<iframe>`, atributo `on…` ou `javascript:` (o visual e a prova são do modelo).
+- **A explicação da questão** entra na página como HTML, então só aceita `p`, `b`, `strong`, `em`, `mark`, `code` e
+  `br`, sem atributos; as opções de uma questão não repetem o `id`.
+- **A gravação da resposta** (achados do `/code-review`): uma escrita por vez em cada `prova/<id>`, sempre com o estado
+  de agora; a resposta entregue antes de o banco responder é gravada quando ele chega; a tela diz "Guardando",
+  "Resposta guardada" ou "Não consegui guardar" pelo resultado da escrita.
+- **O `montar` recusa ainda** a prova sem `commit` (vai no rodapé) e com `id` de questão fora de minúsculas e hífens
+  (é a chave no banco). O mínimo de 3 questões fica na skill, não no `montar`: a amostra do mapa tem uma só.
+- **O pé da linha** é medido pelo texto na fonte do bloco (o centro do texto mais meia entrelinha), não pela caixa de
+  linha: o "Pergunta 1" em letra de mão aumenta a caixa de linha 4,4 px para baixo sem tirar o texto da pauta (o
+  print confere). A linha só com texto de outra fonte mede pela grade do bloco. Caixa, post-it, desenho, tabela e
+  controle ficam de fora.
+- **O `medir` usa o proxy do ambiente** (`HTTPS_PROXY`, com usuário e senha à parte, e o `NO_PROXY`) para baixar as
+  fontes e diz quais não carregaram (pelas faces carregadas, não pelo `document.fonts.check`, que diz sim para a
+  fonte que nem existe). A medida é sempre em escala 1; o print, em escala 2, numa aba à parte.
+
+**Pegadinhas.**
+- O comentário de cabeçalho do modelo não pode citar `<!-- conteudo -->`: o `-->` fecha o comentário e o resto vira
+  texto na página.
+- A pasta dos exemplos chama `exemplos/`, não `amostras/`: `amostras/` está no `.gitignore` (as respostas gravadas
+  do Pluggy), em qualquer nível.
+- No CI (o job das docs roda `node --test tools/*.test.mjs` sem o `npm ci --prefix tools`) os testes do navegador
+  pulam; eles rodam onde o `comprovar-pr` roda, e o `medir` é passo da skill antes de publicar.
+
+**Pendências descobertas.** Nenhuma.
+
 ## 2. O discovery no lugar do preparar
 
 **Revisar:** não — a revisão é o PR final.
@@ -262,6 +321,75 @@ ADR e issues; fatia as etapas por conceito e avisa quando outra issue aberta mex
 - O uso real (a #512 pelo discovery) é depois do merge do PR final (veja "Como usar").
 
 ### Handoff
+
+**Feito.**
+- `.claude/skills/preparar/` → `.claude/skills/piloto-discovery/` (`git mv`), com o `SKILL.md` reescrito nos passos do
+  "Decidido": 1. Ler; 2. **Entender** (a área, o número do `area-quente`, a pergunta ao usuário; na quente, o mapa, a
+  reexplicação e a prova, antes do "Em aberto"; fora dela, oferecidos; a proposta vaga com o protótipo descartável fora
+  do repositório); 3. Resolver o "Em aberto"; 4. Fatiar (uma ideia do modelo por etapa e as issues abertas no mesmo
+  conceito, por `gh api -X GET search/issues`); 5. Escrever o plano; 6. Verificar e abrir o PR; 7. Issue de uma etapa;
+  8. **Ideia** (termina em ADR e issues listadas no corpo dela, sem contrato); 9. Resumo. A descrição cita "preparar"
+  para o pedido antigo achar a nova. O resultado da prova é transcrito na conversa até a etapa 3.
+- `tools/area-quente.mjs` e `tools/area-quente.test.mjs` (19 testes: as issues do corpo, as áreas de um arquivo, a
+  contagem, a sugestão com e sem GitHub, a janela e o clone raso num repositório Git de verdade criado no teste e um
+  dublê do `gh`).
+- O nome `preparar` (a skill) trocado em: `CLAUDE.md` (a linha do Piloto), `docs/plan/processo.md` (itens 4 e 7, com
+  um item "O discovery" no 7), `docs/operacao.md` ("O Piloto": um parágrafo "O discovery" e a linha do script no
+  apêndice), `docs/plan/prompt-de-sessao.md`, os três templates de issue e o comentário de `tools/diagramas/o-piloto.svg`
+  (as cópias em `.github/readme/` regeneradas pelo `node tools/diagramas.mjs`).
+
+**O `area-quente` na entrega** (`node tools/area-quente.mjs`, `origin/main` em `aac35a8`, com o `gh`; as 8 primeiras
+linhas de 63 e a sugestão, como o script imprime):
+
+```
+Área quente: origin/main, últimos 30 dias.
+
+| Área | Issues | Bugs | As issues |
+|---|---|---|---|
+| `front/transaction` | 39 | 12 | #38, #84, #85, #86, #92, #100, #176, #232, #235, #257, #259, #261, #262, #264, #266, #280, #291, #294, #295, #343, #344, #345, #376, #392, #393, #397, #398, #408, #421, #451, #458, #472, #475, #476, #483, #488, #493, #502, #513 |
+| `classification` | 43 | 9 | #33, #35, #60, #63, #85, #92, #95, #171, #173, #219, #224, #235, #245, #246, #252, #254, #257, #258, #259, #261, #262, #264, #266, #287, #291, #293, #294, #295, #369, #374, #376, #379, #404, #406, #408, #417, #421, #422, #431, #464, #476, #483, #513 |
+| `front/review` | 24 | 5 | #85, #86, #92, #95, #176, #257, #261, #262, #264, #266, #280, #291, #294, #295, #374, #376, #392, #393, #397, #408, #475, #476, #479, #513 |
+| `classification/correction` | 23 | 5 | #63, #85, #95, #171, #173, #219, #235, #254, #257, #259, #261, #262, #264, #266, #293, #294, #295, #374, #376, #408, #476, #483, #513 |
+| `front/rule` | 25 | 4 | #41, #85, #176, #245, #246, #257, #259, #262, #295, #345, #374, #375, #376, #392, #393, #394, #397, #398, #408, #471, #475, #476, #479, #483, #513 |
+| `front/shared` | 24 | 4 | #36, #57, #85, #92, #176, #257, #259, #262, #293, #392, #393, #394, #397, #398, #408, #458, #472, #475, #476, #479, #483, #488, #492, #513 |
+| `ledger` | 22 | 4 | #24, #34, #35, #77, #85, #125, #173, #175, #219, #224, #235, #252, #254, #259, #262, #293, #311, #376, #408, #421, #483, #513 |
+| `ledger/transaction` | 16 | 4 | #24, #34, #35, #77, #85, #125, #173, #175, #219, #224, #235, #254, #408, #421, #483, #513 |
+…
+Sugestão: `front/transaction` é quente (12 bugs na janela, e o limiar é 3). Também: `classification`, `front/review`, `classification/correction`, `front/rule`, `front/shared`, `ledger`, `ledger/transaction`, `boot`, `front/learned`, `history`.
+A decisão de a área ser quente é do usuário.
+```
+
+**Decisões.**
+- **Os bugs vêm de uma consulta só** (`gh api …/issues?state=all&labels=bug --paginate`), não de uma por issue
+  (achado do `/code-review`): na primeira versão, mais de 100 chamadas, e a #41 e a #60 (apagadas, HTTP 410) faziam a
+  leitura inteira cair para "sem os tipos". O `gh` que falha dá a contagem sem os tipos, com um aviso.
+- **Todas as áreas com 3 bugs ou mais saem como quentes** (`quentes` no `--json`, "Também:" no Markdown); a sugestão é
+  a primeira, a de mais bugs. O contexto e o pacote contam os dois, como o contrato pede, e o contexto soma os pacotes
+  dele: a skill manda mostrar as duas linhas (achado do `/code-review`, que via o contexto "quente demais").
+- **O `front/src/app/api/` não é área**: é o `schema.d.ts` gerado do contrato, que muda em toda issue que mexe numa
+  view do back (ADR-0032), e ninguém o edita à mão.
+- **O arquivo direto na camada** (`classification/domain/Stamp.java`) conta só para o contexto; o direto em
+  `front/src/app/` (`app.ts`) não é área. Os recursos do back (`db/cofre`, as fixtures do Pluggy) não têm o contexto
+  no caminho e não são área.
+- **`--ref <ref>`** (padrão `origin/main`) além do `--dias`: é o que deixa o teste rodar num repositório sem remote. O
+  `git log` leva `--end-of-options` antes da ref e `--` depois (a ref que parece opção não vira opção) e
+  `core.quotePath=false` (o caminho com acento sai sem escape).
+- **Merges ficam de fora** (`--no-merges`): os da `main` são squash; o merge da `main` numa entrega contaria a mesma
+  issue de novo.
+- **Clone raso**: o aviso sai só quando um commit da borda do clone (`.git/shallow`) é mais novo que o começo da
+  janela, com o `git fetch --shallow-since` que traz o resto.
+- **O nome da área para o simulator**: a pasta do front vai com o caminho (`front/src/app/rule`) e a `/` vira `-` no
+  nome dos arquivos (achado do `/code-review`).
+
+**Pegadinhas.**
+- Na nuvem o clone é raso: sem o `git fetch --shallow-since="45 days ago" origin main`, a janela vem cortada (o script
+  avisa, e a contagem sai menor).
+- O "Parar se" do `git log` sem issues no corpo não aconteceu: 107 linhas com `Closes/Fixes/Resolves/Refs #N` nos 50
+  commits da janela.
+
+**Pendências descobertas.**
+- Os planos antigos (`fluxo-autonomo.md`, `piloto-legivel.md`) e os ADRs ainda citam a skill `preparar` → descartada
+  (são registro, "Onde mexe").
 
 ## 3. O Piloto fala dos artefatos
 
@@ -335,6 +463,135 @@ estranho" e o `/piloto prova`, que pede a leitura das respostas do debrief.
 
 ### Handoff
 
+**Feito.**
+- `tools/piloto.mjs`: o estado `discovery` (`ESTADOS`, o painel "🧭 Em discovery" com `/piloto iniciar` e
+  `/piloto status`, o vigia o ignora); os campos `artefatos` e `provaDoDebrief` no `estadoNovo` (o `iniciar` de
+  `discovery`, de `pausada` e de `concluida` os guarda); as linhas da etapa 3 em "A máquina de estados: o que muda"
+  (`artefato` sem estado e com estado, `prova` em qualquer estado e sem estado, a de `origem: debrief`, o `/piloto prova`
+  em `entrega_aberta` e `concluida`, `discovery` no `iniciar`, `pausar` inválido em `discovery`); o `eventoDaSessao`
+  com o `artefato` e a `prova`, sem etapa e sem estado, conferidos campo a campo (`LIMITES_DA_PROVA`); o `lerComando`
+  com o `/piloto prova`; a seção "Artefatos" e a linha da prova do debrief no `textoDoPainel` (e o `/piloto prova`
+  entre os comandos enquanto ele vale); `textoDaProva`, `textoDaIdeia` e `falaDaSessao` (novos); os efeitos
+  `comentar: prova` e `ideias`; o `aplicar` deixa o `artefato` e a `prova` passarem sem estado (a `prova` sem estado
+  só comenta e não grava).
+- `tools/piloto.test.mjs`: 39 testes novos (cada linha nova da tabela, as inválidas, os limites do evento, os textos
+  fixados, o formulário de ideia contra o `ideia.yml` e o `executar` com o GitHub de mentira, que ganhou o
+  `GET`/`POST /issues`).
+- `.claude/skills/piloto-simulator/SKILL.md` (o `artefato` ao publicar com uma issue, a `prova` depois de ler as
+  respostas), `.claude/skills/piloto-discovery/SKILL.md` (a prova vai pelo evento, não só pela conversa) e
+  `.claude/skills/etapa/SKILL.md` (a trava, item 0 e item 5: `entrega_aberta` ou `concluida` com
+  `provaDoDebrief: pedida` lê o artifact do debrief com o `ArtifactData` e manda a `prova`, `origem: debrief`).
+- `docs/operacao.md` ("O Piloto": o estado e os campos novos, os eventos, o comando, o painel, a prova e a ideia) e
+  `docs/plan/processo.md`, item 7.
+
+**Os textos, gerados pelos testes** (as entradas de `tools/piloto.test.mjs`, "os textos dos artefatos e da prova").
+
+O painel com artefatos:
+
+```markdown
+**🛠️ Sessão em andamento** · etapa 2 de 2 · há 1 h
+
+- Entrega: `entrega/537-piloto-ensina`
+
+| # | Etapa | | PR |
+|---|---|---|---|
+| 1 | O simulator | ✅ | #542 |
+| 2 | O discovery | ▶️ | — |
+
+**Artefatos**
+
+- Mapa: https://claude.ai/artifact/1YsYwF55qjECRnErpiGWoo · 11/11/2026
+- Prova: https://claude.ai/artifact/Prova2 · 12/11/2026
+
+<!-- piloto:painel -->
+Comandos: `/piloto pausar` · `/piloto status`
+```
+
+A prova com uma questão errada em "sei" (a ideia aberta é a #612):
+
+```markdown
+<!-- piloto:prova id=537-mapa-classificacao-1 -->
+## 🧪 Prova: classificação (discovery)
+
+Artefato: https://claude.ai/artifact/1YsYwF55qjECRnErpiGWoo
+
+**1 de 3** certas.
+
+- ✅ Entrada sem regra fica sem categoria? — Fica em "A classificar" (acho)
+- ❌ ⚠️ **Editar a regra muda o nome das já classificadas? — Muda todas (sei): sei e errou**
+  - Certa: Só as que a regra classificou e ninguém corrigiu
+  - Por quê: A tela diz "aplicar a todas".
+  - Destino: o sistema está estranho → #612
+- ❌ A categoria arquivada recebe lançamento novo? — Não recebe (chute)
+  - Certa: Recebe, se a regra apontar para ela
+  - Destino: eu não sabia
+```
+
+A ideia (título e corpo):
+
+```markdown
+O sistema está estranho: Editar a regra muda o nome das já classificadas?
+
+<!-- piloto:ideia prova=537-mapa-classificacao-1 questao=regra-muda -->
+### Motivação
+
+Na prova da área classificação (discovery, na #512), a resposta foi "Muda todas" (sei), e o código de hoje diz "Só as que a regra classificou e ninguém corrigiu". Quem respondeu achou que o sistema está estranho, não que não sabia.
+
+O porquê, nas palavras de quem respondeu: A tela diz "aplicar a todas".
+
+Artefato: https://claude.ai/artifact/1YsYwF55qjECRnErpiGWoo
+
+### O que explorar
+
+Se o comportamento de hoje é o que se quer, ou se o código deve mudar para ficar como a resposta esperava.
+
+### Em aberto
+
+- O comportamento de hoje fica, e o que muda é a explicação (o nome, a tela, a documentação), ou muda o código?
+
+_Aberta pelo Piloto a partir da prova (ADR-0051)._
+```
+
+**Decidido.**
+- **O comando e o evento `prova`** têm o mesmo `tipo` na máquina e se separam pelo `ev.prova`: o comando não o traz,
+  o evento da sessão sempre. O comando inválido ganha 😕 (o `prova` entrou em `COMANDOS`); o evento da sessão nunca é
+  inválido (vale em qualquer estado).
+- **O `artefato` e a `prova` não leem a issue nem os planos** no `aplicar` (achado do `/code-review`): as linhas deles
+  só usam o relógio.
+- **A prova exige**, além do que o contrato lista, o `id` de cada questão (é o `questao=` do marcador da ideia), sem
+  repetir, e a `area` (até 100) e o `artefato` (a URL de um artifact), que o título e o link usam. O `porque` vazio
+  vale (o usuário nem sempre escreve); o `destino` é obrigatório na errada, e a skill pergunta antes de mandar. O id
+  aceita letra com acento, ponto, barra e hífen, sem espaço nem `>`.
+- **O texto da sessão** (`falaDaSessao`): a crase vira aspas simples (a solta casaria com a da menção e a deixaria de
+  fora; achado do `/code-review`) e a menção depois de qualquer coisa que não seja letra ou número vai entre crases (o
+  `_@nome_` também); o `@` de um email fica.
+- **O título da ideia** corta por caractere, não por unidade UTF-16 (achado do `/code-review`).
+- **O dia do artefato** no painel vai no fuso `America/Sao_Paulo`, como `dd/mm/aaaa`.
+
+**Achados do `/code-review` que ficaram** (os corrigidos estão em "Decidido").
+- O comentário da prova se repete quando o evento se repete → descartada (a prova mandada de novo, com mais respostas,
+  é outro resultado; a ideia, essa sim, não se repete; o docstring do `fazerEfeitos` diz isso).
+- O `artefato` com a mesma URL e outro tipo é ignorado → descartada (o contrato fixa "a mesma URL não se repete"; o
+  debrief sai do modelo `debrief.html`, num artifact próprio).
+- O marcador da ideia não leva a issue → descartada (o id da prova começa pelo número da issue, `<issue>-mapa-…`, pela
+  skill do simulator).
+- O `artefato` repetido grava uma transição sem mudança → descartada (a linha da tabela pede o `painel`; é ruído no
+  histórico, sem efeito).
+- A `prova` de `origem: debrief` deixa `respondida` sem conferir que havia debrief, e o `estadoNovo` guarda a
+  `provaDoDebrief` na issue reaberta → descartadas (são as linhas e o "Onde mexe" do contrato; a etapa 4 põe
+  `pendente` a cada debrief novo, e isso refaz o valor).
+- O `pendente` não é escrito nesta etapa → resolvida na etapa 4 (a linha `debrief` + `artefato`).
+
+**Pegadinhas.**
+- O `.github/workflows/piloto.yml` não mudou (o contrato manda): o comentário do topo dele ainda lista só os eventos e
+  comandos de antes. O `if` do job já deixa passar o `/piloto prova` e o `repository_dispatch`.
+- A ideia abre pelo App (`Issues: Read and write`, que ele já tem); sem o App, pelo `GITHUB_TOKEN`, que o
+  `piloto.yml` deixa escrever em issues.
+
+**Pendências descobertas.**
+- O comentário do topo do `piloto.yml` não cita os eventos `artefato` e `prova` nem o `/piloto prova` → #544 (o
+  contrato desta etapa não deixa mexer no `piloto.yml`, e o da etapa 4 também não o cita).
+
 ## 4. O debrief e a prova depois de um bug
 
 **Revisar:** não — a revisão é o PR final.
@@ -392,6 +649,78 @@ falhar, o PR final abre sem o link. No `curta`, a sessão oferece a prova quando
 
 ### Handoff
 
+**Feito.**
+- `tools/piloto.mjs`: o estado `debrief` (`ESTADOS`, o painel "📝 Debrief da entrega: a sessão compara a entrega com a
+  `main`", só com o `/piloto status`, sem o "etapa k de n"); as linhas da etapa 4 em "A máquina de estados: o que muda"
+  (o `mergeada` da última etapa leva a `debrief` com `marcar`, `disparar` e `painel`; o `artefato` `debrief` em
+  `debrief` leva a `entrega_aberta` com `pr_final`, `comentar: entrega`, `painel` e `provaDoDebrief: pendente`; o
+  `relogio` em `debrief` depois de `SEM_SINAL_HORAS` leva a `entrega_aberta` sem o link e sem nova tentativa; o
+  `artefato` `debrief` em `entrega_aberta` faz o efeito novo `debrief_no_pr_final` e o `painel`); o `prazoVencido` com o
+  `debrief`; `comDebrief` e `linkDoDebrief` (novos) e o `corpoDoPrFinal` com a seção `## Debrief` logo depois do
+  `Closes #N`; o `abrirPrFinal` com o link (e, se o PR final já existe, o link entra nele); o `textoDaEntrega` com o
+  link do debrief, ou o aviso de que ele não chegou no prazo.
+- `tools/piloto.test.mjs`: as linhas novas da tabela (inclusive o `pausar` e o `/piloto prova` inválidos em
+  `debrief`), o `corpoDoPrFinal` e o `comDebrief`, o `textoDaEntrega`, o painel em `debrief`, o vigia, e o `executar`
+  com o GitHub de mentira (a última etapa vai a `debrief` e pede a sessão; o artefato abre o PR final com o link; o
+  prazo o abre sem; o link que chega depois entra no corpo do PR final uma vez só; o PR final que falha não grava). O
+  ensaio de mesa de duas etapas passa pelo `debrief`.
+- `.claude/skills/piloto-simulator/SKILL.md`: o comando `debrief <issue>` (seção 6: o que ler, as partes do caderno
+  na ordem do ADR-0051, item 1, a prova sobre o modelo novo, montar, medir, publicar e o evento `artefato`).
+- `.claude/skills/etapa/SKILL.md`: em `debrief`, a sessão é a do debrief (passo 2.6), sem `comecei`, e manda o
+  `artefato`; sem Chromium ou sem `Artifact`, encerra sem evento (o prazo abre o PR final).
+- `.claude/commands/curta.md` e `docs/plan/prompt-de-sessao.md` (a mesma frase): a oferta da prova num bug que cita
+  uma issue ou PR fechado nos 14 dias anteriores.
+- `docs/operacao.md` ("O Piloto": o estado, os eventos, o vigia, o aviso de entrega, os efeitos, "O debrief da
+  entrega" e "A prova depois de um bug") e `docs/plan/processo.md` (item 4, "Entrega", e item 7).
+
+**O debrief desta entrega** (as etapas 1 a 3, gerado pela skill nesta sessão): [Debrief da
+#537](https://claude.ai/artifact/E9b6kLS7yqzYWE8JY1JDFQ) (artifact privado, do usuário, capacidade `db`), lido em
+`de4f6b2` contra `aac35a8` (a `main`): o que mudou no modelo (quando a issue passa a ter estado, os eventos novos, quem
+escreve o resultado da prova, o Entender), as palavras (área quente e artefato entraram; preparar saiu), o caso da
+#512, o tour de leitura com os prints do PR #542 e uma prova de 4 questões. `medir`: 0 linha fora da pauta em 1440×900
+(144) e em 390×844 (195). O banco respondeu ao `list` da coleção `prova` (vazio). O evento `artefato` **não** foi
+mandado: o `piloto.yml` roda o `tools/piloto.mjs` da `main`, que ainda não conhece o evento (só registraria um aviso).
+
+**Decidido.**
+- **O estado sem `entrega`** (de antes de ela ser guardada no estado) mantém o caminho antigo: o `mergeada` da última
+  etapa abre o PR final direto. A issue de uma etapa só não chega a essa linha (ela sai pelo `fechada`), e o
+  `Revisar: sim` chega pelo mesmo `mergeada`, então passa pelo debrief como as outras.
+- **O `debrief` não pausa** (😕): ele tem prazo, e da `pausada` sem etapa pendente o `iniciar` não volta. O painel em
+  `debrief` só lembra o `/piloto status`.
+- **O debrief que chega depois do prazo** deixa a prova do debrief `pendente` se ela estava vazia (a respondida
+  fica), para o painel mostrar a linha e o `/piloto prova` valer.
+- **O aviso de entrega** traz o link do debrief, ou diz "O debrief não chegou no prazo: o PR final abriu sem ele."
+  (pela última transição, que saiu de `debrief`).
+- **O link no corpo do PR final já aberto** sai pelo App (que o abriu) e só se o corpo ainda não tem `## Debrief`.
+
+- **A entrega nova da issue reaberta** começa o debrief sem o da entrega anterior: o `mergeada` que leva a `debrief`
+  tira os artefatos `debrief` da lista e zera a `provaDoDebrief` (achado do `/code-review`: o link velho iria para o
+  PR final novo).
+- **O `comDebrief`** põe a seção depois do `Closes #N`; no corpo que não começa por ele (o PR final aberto à mão), no
+  topo (achado do `/code-review`).
+- **O `processo.md`, item 7,** cita as linhas que este plano soma à tabela do `piloto-legivel.md` (achado do
+  `/code-review`; o `piloto-legivel.md` é registro e fica como está).
+
+**Achados do `/code-review` que ficaram.**
+- Se o PR final falha no `artefato` do debrief, nada é gravado, nem o link; o vigia abre o PR final sem ele depois do
+  prazo → descartada (a falha reprova o job com `::error::` no log; o contrato fixa um prazo só e nenhuma nova
+  tentativa, e gravar o link à parte pediria outra transição).
+- A sessão do debrief que não roda (gatilho ausente, sessão caída) não tem nova tentativa → descartada (é o
+  "Decidido" do contrato: a falha do debrief não trava a entrega).
+- O aviso "não chegou no prazo" sai da última transição do histórico, não de um campo → descartada (a transição e o
+  comentário estão no mesmo `executar`, e o teste fixa o texto).
+- O `porDebriefNoPrFinal` lê o PR de novo depois da listagem → descartada (uma chamada a mais, só no link atrasado).
+
+**Pegadinhas.**
+- A própria #537 termina pelo caminho de hoje (o `piloto.yml` roda a `main`): o PR final dela sai sem debrief, e este
+  debrief fica só aqui e no PR da etapa.
+- No `executar`, o aviso "PILOTO_APP_TOKEN ausente" sai uma vez por execução; agora a entrega leva duas (o merge e o
+  debrief).
+
+**Pendências descobertas.**
+- O comentário do topo do `piloto.yml` não cita o estado `debrief` → #544 (a mesma pendência da etapa 3, sobre o
+  comentário do topo).
+
 ## 5. A lista das invariantes
 
 **Revisar:** não — a revisão é o PR final.
@@ -437,3 +766,121 @@ uma invariante sem o contrato dizer. Com a entrega completa, o ADR-0051 passa a 
 - `node tools/invariantes.mjs --comparar origin/main HEAD` sem diferença nesta etapa.
 
 ### Handoff
+
+**Feito.**
+- `tools/invariantes.mjs` (novo): `invariantes [área] [--ref <commit>] [--json]` lista os métodos `@Property` (também
+  `@net.jqwik.api.Property`) de `back/src/test/java/dev/financas/`, com a classe, o arquivo, a linha do método, o nome
+  em palavras e o Javadoc do método, ou o da classe (marcado "(Javadoc da classe)"); a área é a do `area-quente.mjs`
+  (`areasDoArquivo`, importado: o contexto ou o pacote abaixo da camada), e a saída sai por área, a mais específica
+  (`ledger`, `ledger/transaction`). Sem `--ref`, a árvore de trabalho; com `--ref`, o `git grep` acha os arquivos e o
+  `git show` os lê. `--comparar <base> <sha>` parte do merge-base (como o `git diff <base>...<sha>`) e lista as que
+  sumiram ou mudaram de nome, as novas, as que passaram a levar `@Disabled` e as de Javadoc mudado; com uma área que
+  não tem invariante dos dois lados, recusa (com as áreas que têm). O `@Property` que não anota um método é erro (o
+  "Parar se").
+- `tools/invariantes.test.mjs` (novo): Java de mentira e um repositório Git criado no teste (o `--ref` sem mexer na
+  árvore, o `--comparar` pelo merge-base com a base que andou depois, o commit sem teste de propriedade, a área errada).
+- `.claude/skills/etapa/SKILL.md` (passo 3: as invariantes das áreas de "Onde mexe"), `.claude/agents/conferir-contrato.md`
+  (o `Bash` pode rodar o script com `--ref` ou `--comparar`; o passo "Invariantes" e a linha da tabela, com o resultado
+  `achado`, que não reprova sozinho), `.claude/skills/piloto-simulator/SKILL.md` (os `✓` do mapa partem da lista).
+- O ADR-0051 passa a **aceito** (cabeçalho, "Status" e `docs/adr/README.md`); `docs/plan/processo.md`, item 7, e o
+  apêndice dos scripts do `docs/operacao.md`, uma linha cada.
+
+**Pronto quando.** `node --test tools/*.test.mjs` (os 29 do `invariantes`) e `node tools/verificar.mjs` verdes;
+`node tools/invariantes.mjs --comparar origin/main HEAD`: "Sem diferença: as 34 invariantes continuam, com o mesmo nome
+e o mesmo Javadoc." Todos os 34 `@Property` do back estão em métodos (o "Parar se" não aconteceu). A saída de
+`node tools/invariantes.mjs ledger` e `node tools/invariantes.mjs classification`, nesta branch:
+
+<details>
+<summary>ledger (10) e classification (10)</summary>
+
+```text
+Invariantes (os `@Property` do jqwik) de a árvore de trabalho, área `ledger`: 10.
+
+## ledger
+
+- **the balance on the first anchor is the anchor** — (Javadoc da classe) O saldo na data da primeira âncora é a âncora (ADR-0014, item 8) depois de qualquer alteração: lançar à mão antes ou depois dela, classificar como gasto ou como transferência entre as contas suas, gravar outra âncora e desfazer uma alteração qualquer (inclusive um desfazer). E a conta tem no máximo uma abertura. Um contexto para a classe toda; cada tentativa usa contas novas.
+  `OpeningBalancePropertyTest.theBalanceOnTheFirstAnchorIsTheAnchor`, `back/src/test/java/dev/financas/ledger/application/OpeningBalancePropertyTest.java:65`
+- **undoing a change set goes back to the state before and redoing to the state after** — (Javadoc da classe) Desfazer volta ao estado anterior (ADR-0015, item 3), pela aplicação: para sequências aleatórias de lançar, classificar, dividir, juntar, separar, editar e mexer no cadastro (criar, editar e excluir regra, categoria padrão pela correção), depois de cada alteração, desfazê-la deixa as transações exatamente como antes (inclusive os ids dos lançamentos) e desfazer o desfazer as deixa como depois. Toda transação lida do banco passa pelo construtor, que recusa o que não soma zero. O desfazer só restaura a fotografia, sem reaplicar o cadastro (ADR-0033, item 3): por isso volta exatamente ao antes também quando a alteração mexeu no cadastro. Um contexto e um banco para a classe toda (cada tentativa acrescenta ao que as anteriores gravaram); os comandos chamam os casos de uso direto, sem HTTP, para caber muitas tentativas.
+  `UndoPropertyTest.undoingAChangeSetGoesBackToTheStateBeforeAndRedoingToTheStateAfter`, `back/src/test/java/dev/financas/ledger/application/UndoPropertyTest.java:98`
+- **repeating the same always for changes nothing** — Repetir o mesmo "Sempre para" não muda nada: nem as transações, nem as regras (ADR-0036).
+  `UndoPropertyTest.repeatingTheSameAlwaysForChangesNothing`, `back/src/test/java/dev/financas/ledger/application/UndoPropertyTest.java:174`
+- **undoing after the source revised the facts takes back only the decisions** — Fato e decisão não se misturam (ADR-0014): se a fonte revisa um fato (o pendente efetivado, o valor corrigido) depois da alteração, desfazê-la leva de volta só as decisões. Desfazer e revisar comutam: o resultado é o estado de antes com a mesma revisão, e refazer, o de depois com ela.
+  `UndoPropertyTest.undoingAfterTheSourceRevisedTheFactsTakesBackOnlyTheDecisions`, `back/src/test/java/dev/financas/ledger/application/UndoPropertyTest.java:200`
+- **every transaction sums to zero and no fact is lost or duplicated** — (Javadoc da classe) Invariantes do Livro (ADR-0015, item 3) sobre sequências aleatórias de criar, classificar, dividir, juntar, separar e revisar fato. O domínio pode recusar uma operação (exceção de domínio), mas nunca deixa uma transação desequilibrada nem perde ou duplica um fato.
+  `LedgerPropertyTest.everyTransactionSumsToZeroAndNoFactIsLostOrDuplicated`, `back/src/test/java/dev/financas/ledger/domain/LedgerPropertyTest.java:132`
+- **balance is the sum of the entries of the account** — (Javadoc da classe) Invariantes do Livro (ADR-0015, item 3) sobre sequências aleatórias de criar, classificar, dividir, juntar, separar e revisar fato. O domínio pode recusar uma operação (exceção de domínio), mas nunca deixa uma transação desequilibrada nem perde ou duplica um fato.
+  `LedgerPropertyTest.balanceIsTheSumOfTheEntriesOfTheAccount`, `back/src/test/java/dev/financas/ledger/domain/LedgerPropertyTest.java:153`
+- **balances of all accounts sum to zero** — (Javadoc da classe) Invariantes do Livro (ADR-0015, item 3) sobre sequências aleatórias de criar, classificar, dividir, juntar, separar e revisar fato. O domínio pode recusar uma operação (exceção de domínio), mas nunca deixa uma transação desequilibrada nem perde ou duplica um fato.
+  `LedgerPropertyTest.balancesOfAllAccountsSumToZero`, `back/src/test/java/dev/financas/ledger/domain/LedgerPropertyTest.java:174`
+- **separating a join gives back the same facts** — (Javadoc da classe) Invariantes do Livro (ADR-0015, item 3) sobre sequências aleatórias de criar, classificar, dividir, juntar, separar e revisar fato. O domínio pode recusar uma operação (exceção de domínio), mas nunca deixa uma transação desequilibrada nem perde ou duplica um fato.
+  `LedgerPropertyTest.separatingAJoinGivesBackTheSameFacts`, `back/src/test/java/dev/financas/ledger/domain/LedgerPropertyTest.java:185`
+- **any division in positive parts sums to zero and the debtor owes their parts** — (Javadoc da classe) O racha (ADR-0048) é um `split`: soma zero e o saldo do devedor é a soma das partes dele.
+  `SplitBillPropertyTest.anyDivisionInPositivePartsSumsToZeroAndTheDebtorOwesTheirParts`, `back/src/test/java/dev/financas/ledger/domain/SplitBillPropertyTest.java:51`
+
+## ledger/transaction
+
+- **one event per passage to expense** — (Javadoc da classe) Invariante (ADR-0045): para qualquer sequência de classificar, voltar a "A classificar" e reclassificar, a transação dispara no máximo um `ExpenseRecorded` por passagem de "não é gasto" a "é gasto confirmado" (nunca por mudança).
+  `TransactionEventsPropertyTest.oneEventPerPassageToExpense`, `back/src/test/java/dev/financas/ledger/domain/transaction/TransactionEventsPropertyTest.java:40`
+
+Invariantes (os `@Property` do jqwik) de a árvore de trabalho, área `classification`: 10.
+
+## classification
+
+- **applying is idempotent** — (Javadoc da classe) Invariantes da classificação (ADR-0015, item 3), com cadastros e transações aleatórios: reaplicar é idempotente, nunca toca o que o usuário escolheu, o resultado só depende do cadastro de agora (não do caminho; salvo o que já estava numa categoria que foi arquivada, que fica) e toda transação continua somando zero.
+  `ClassificationPropertyTest.applyingIsIdempotent`, `back/src/test/java/dev/financas/classification/domain/ClassificationPropertyTest.java:130`
+- **reapplying reaches only the pending and is idempotent** — A mudança no cadastro (ADR-0033, item 3): reaplicar é idempotente, a pendente recebe o que o cadastro dá e a já classificada nunca muda, nem quando o cadastro mudou depois dela.
+  `ClassificationPropertyTest.reapplyingReachesOnlyThePendingAndIsIdempotent`, `back/src/test/java/dev/financas/classification/domain/ClassificationPropertyTest.java:143`
+- **reapplying never touches a manual classification** — (Javadoc da classe) Invariantes da classificação (ADR-0015, item 3), com cadastros e transações aleatórios: reaplicar é idempotente, nunca toca o que o usuário escolheu, o resultado só depende do cadastro de agora (não do caminho; salvo o que já estava numa categoria que foi arquivada, que fica) e toda transação continua somando zero.
+  `ClassificationPropertyTest.reapplyingNeverTouchesAManualClassification`, `back/src/test/java/dev/financas/classification/domain/ClassificationPropertyTest.java:161`
+- **applying depends only on the current cadastro** — Aplicar inteiro ("aplicar também", a identidade do favorecido, o cadastro que nasce) não tem memória.
+  `ClassificationPropertyTest.applyingDependsOnlyOnTheCurrentCadastro`, `back/src/test/java/dev/financas/classification/domain/ClassificationPropertyTest.java:173`
+- **every classification sums to zero** — (Javadoc da classe) Invariantes da classificação (ADR-0015, item 3), com cadastros e transações aleatórios: reaplicar é idempotente, nunca toca o que o usuário escolheu, o resultado só depende do cadastro de agora (não do caminho; salvo o que já estava numa categoria que foi arquivada, que fica) e toda transação continua somando zero.
+  `ClassificationPropertyTest.everyClassificationSumsToZero`, `back/src/test/java/dev/financas/classification/domain/ClassificationPropertyTest.java:201`
+- **the rules decide what the default and self decided before** — (Javadoc da classe) Mesmo resultado antes e depois de a categoria padrão e o "sou eu" virarem regras (ADR-0036, item 10): a conta e o fora da rotina que o Classifier dá com as regras que a migração cria são os do classificador de antes (o favorecido de antes e o classificador, reescritos aqui como referência: o `Payee` não guarda mais nada disso), com a ordem antiga das regras. Fora disso só as diferenças deliberadas, listadas na própria propriedade: a entrada de quem é "sou eu" agora é a transferência da segunda regra (antes ficava pendente); com a conta dele sem servir, cai no passo automático; a origem de quem é "sou eu" passa de `AUTO` para `RULE`. As regras do usuário têm todas duas condições: a ordem por especificidade (ADR-0036, item 1) coincide com a antiga, e o que a mudança de ordem faz com uma regra solta fica no `ClassifierTest`.
+  `PayeeRulesEquivalenceTest.theRulesDecideWhatTheDefaultAndSelfDecidedBefore`, `back/src/test/java/dev/financas/classification/domain/PayeeRulesEquivalenceTest.java:217`
+
+## classification/order
+
+- **each order ends with at most one transaction** — (Javadoc da classe) Invariante: depois do desempate, cada pedido (Message-ID) fica "achou" para no máximo uma transação.
+  `OrderPropertyTest.eachOrderEndsWithAtMostOneTransaction`, `back/src/test/java/dev/financas/classification/domain/order/OrderPropertyTest.java:21`
+
+## classification/rule
+
+- **sorted is a permutation in the effective order** — (Javadoc da classe) A ordem efetiva das regras (ADR-0036, item 1): mais condições primeiro, a prioridade desempata, o id desempata a prioridade.
+  `RuleOrderPropertyTest.sortedIsAPermutationInTheEffectiveOrder`, `back/src/test/java/dev/financas/classification/domain/rule/RuleOrderPropertyTest.java:47`
+- **sorting twice changes nothing and does not depend on the input order** — (Javadoc da classe) A ordem efetiva das regras (ADR-0036, item 1): mais condições primeiro, a prioridade desempata, o id desempata a prioridade.
+  `RuleOrderPropertyTest.sortingTwiceChangesNothingAndDoesNotDependOnTheInputOrder`, `back/src/test/java/dev/financas/classification/domain/rule/RuleOrderPropertyTest.java:58`
+- **a new rule on top precedes every existing rule of its specificity** — (Javadoc da classe) A ordem efetiva das regras (ADR-0036, item 1): mais condições primeiro, a prioridade desempata, o id desempata a prioridade.
+  `RuleOrderPropertyTest.aNewRuleOnTopPrecedesEveryExistingRuleOfItsSpecificity`, `back/src/test/java/dev/financas/classification/domain/rule/RuleOrderPropertyTest.java:66`
+```
+
+</details>
+
+**Decidido.**
+- **A chave da comparação é a classe e o método** (sem o pacote): a classe que muda de pacote não some. Duas classes
+  com o mesmo nome casam na ordem do arquivo e da linha, e a que sobra conta (achado do `/code-review`).
+- **O `@Disabled`** (de qualquer pacote) acima ou abaixo do `@Property` marca a invariante como desligada, e a que passa
+  a levá-lo sai em "Desligadas", que o `conferir-contrato` trata como a que sumiu (achado do `/code-review`; o
+  `CLAUDE.md` já proíbe desligar teste).
+- **O `conferir-contrato` não confia no script que a etapa mudou**: se o diff toca o `invariantes.mjs` ou o
+  `area-quente.mjs`, a linha fica `não verificável` e ele lê os `@Property` direto no diff (achado do `/code-review`).
+  Nesta etapa é o caso (o script nasce aqui).
+- **O `--comparar` com área errada recusa** em vez de dizer "sem diferença" sobre zero invariantes (achado do
+  `/code-review`).
+
+**Achados do `/code-review` resolvidos aqui.** O `git grep` sem achado (sai com 1) derrubava o `--ref` e o
+`--comparar`; o Javadoc do método se perdia acima de uma anotação em várias linhas ou de um `//`; o parêntese dentro de
+uma string do argumento da anotação enganava a contagem. Cada um com teste.
+
+**Achados do `/code-review` que ficaram.**
+- Um `git show` por arquivo (uns 28 processos no `--comparar`) → descartada (a comparação inteira leva 0,25 s).
+- O `falha` e o `caminhoReal` repetidos do `area-quente.mjs` → descartada (cada script de `tools/` é autocontido, como
+  os outros).
+
+**Pegadinhas.**
+- O Javadoc da classe se repete em cada método que não tem o seu (o `LedgerPropertyTest` tem quatro): é o que o
+  contrato pede, e o agente vê de onde veio pela marca "(Javadoc da classe)".
+- A extração é por texto, não por compilação: lê o `@Property` no começo da linha (comentário e string não contam) e o
+  método logo depois das anotações; o que fugir disso é erro, não silêncio.
+
+**Pendências descobertas.** Nenhuma.
