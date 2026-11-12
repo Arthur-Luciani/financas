@@ -121,7 +121,7 @@ export const textoDoDisparo = (n) => `Issue #${n}`;
 
 // ---------- a máquina de estados ----------
 
-export const ESTADOS = ['discovery', 'aguardando_plano', 'disparada', 'executando', 'parada', 'em_revisao', 'entrega_aberta', 'pausada', 'concluida'];
+export const ESTADOS = ['discovery', 'aguardando_plano', 'disparada', 'executando', 'parada', 'em_revisao', 'debrief', 'entrega_aberta', 'pausada', 'concluida'];
 /** Os eventos que vêm de um comando do usuário: o inválido ganha a reação 😕; os outros, só o aviso no log. */
 const COMANDOS = ['iniciar', 'seguir', 'pausar', 'status', 'prova'];
 
@@ -170,6 +170,12 @@ function comArtefato(artefatos, ev, c) {
   if (lista.some((a) => a.url === ev.artefato.url)) return lista;
   return [...lista, { tipo: ev.artefato.tipo, url: ev.artefato.url, em: c.agora.toISOString() }];
 }
+
+/** O link do debrief da issue (o último artefato `debrief`); null sem ele. */
+export const linkDoDebrief = (e) => (e?.artefatos ?? []).filter((a) => a.tipo === 'debrief').at(-1)?.url ?? null;
+
+/** O `artefato` do debrief (o tipo do evento da sessão). */
+const ehDebrief = (ev) => ev.artefato?.tipo === 'debrief';
 
 /** O `/piloto prova` só vale com o artefato do debrief e a prova dele ainda não respondida. */
 const provaDoDebriefAPedir = (e) => (e.artefatos ?? []).some((a) => a.tipo === 'debrief') && e.provaDoDebrief !== 'respondida';
@@ -253,12 +259,32 @@ const REGRAS = [
     para: (e, _ev, c) => ({ ...e, estado: 'disparada', etapa: c.proximaEtapa, pr: null, pergunta: null, resposta: null, tentativas: 0 }),
     efeitos: (_e, ev) => [{ tipo: 'marcar', etapa: ev.etapa }, { tipo: 'disparar' }, { tipo: 'painel' }],
   },
+  // A última etapa de uma entrega pede a sessão do debrief (docs/plan/piloto-ensina.md, etapa 4): o PR final espera o
+  // link dele, ou o prazo (`SEM_SINAL_HORAS`, sem nova tentativa).
+  {
+    de: ['em_revisao'], evento: 'mergeada',
+    quando: (e, ev, c) => ev.etapa === e.etapa && !c.proximaEtapa && !!e.entrega,
+    // O debrief de uma entrega anterior (a issue reaberta, #521) não vale para esta: sai da lista, e a prova dele também.
+    para: (e) => ({
+      ...e, estado: 'debrief', pr: null, pergunta: null, resposta: null, tentativas: 0,
+      artefatos: (e.artefatos ?? []).filter((a) => a.tipo !== 'debrief'), provaDoDebrief: null,
+    }),
+    efeitos: (_e, ev) => [{ tipo: 'marcar', etapa: ev.etapa }, { tipo: 'disparar' }, { tipo: 'painel' }],
+  },
+  // Sem entrega (o estado antigo, de antes de ela ser guardada), o PR final sai como antes, sem debrief.
   {
     de: ['em_revisao'], evento: 'mergeada',
     quando: (e, ev, c) => ev.etapa === e.etapa && !c.proximaEtapa,
     para: (e) => ({ ...e, estado: 'entrega_aberta', pr: null, pergunta: null, resposta: null, tentativas: 0 }),
     // O PR final antes do [x]: se ele falha, nada é gravado, e o vigia refaz o mergeada com a etapa ainda sem [x].
     efeitos: (_e, ev) => [{ tipo: 'pr_final' }, { tipo: 'marcar', etapa: ev.etapa }, { tipo: 'comentar', texto: 'entrega' }, { tipo: 'painel' }],
+  },
+  // O debrief que não chegou no prazo: o PR final abre sem o link, e não há nova tentativa.
+  {
+    de: ['debrief'], evento: 'relogio',
+    quando: prazoVencido,
+    para: (e) => ({ ...e, estado: 'entrega_aberta' }),
+    efeitos: () => [{ tipo: 'pr_final' }, { tipo: 'comentar', texto: 'entrega' }, { tipo: 'painel' }],
   },
   // relogio: a tentativa que seria a MAX_TENTATIVAS-ésima para a issue; as outras redisparam.
   {
@@ -279,6 +305,20 @@ const REGRAS = [
     de: [null], evento: 'artefato',
     para: (_e, ev, c) => ({ ...estadoNovo(null, c), estado: 'discovery', etapa: null, entrega: null, artefatos: comArtefato([], ev, c) }),
     efeitos: () => [{ tipo: 'painel' }],
+  },
+  // O debrief chegou: o PR final abre com o link. O PR final sai antes do comentário, e se ele falha nada é gravado.
+  {
+    de: ['debrief'], evento: 'artefato',
+    quando: (_e, ev) => ehDebrief(ev),
+    para: (e, ev, c) => ({ ...e, estado: 'entrega_aberta', artefatos: comArtefato(e.artefatos, ev, c), provaDoDebrief: 'pendente' }),
+    efeitos: () => [{ tipo: 'pr_final' }, { tipo: 'comentar', texto: 'entrega' }, { tipo: 'painel' }],
+  },
+  // O debrief que chegou depois do prazo: entra no painel e no corpo do PR final já aberto (uma vez só).
+  {
+    de: ['entrega_aberta'], evento: 'artefato',
+    quando: (_e, ev) => ehDebrief(ev),
+    para: (e, ev, c) => ({ ...e, artefatos: comArtefato(e.artefatos, ev, c), provaDoDebrief: e.provaDoDebrief ?? 'pendente' }), mesmoEstado: true,
+    efeitos: () => [{ tipo: 'debrief_no_pr_final' }, { tipo: 'painel' }],
   },
   {
     de: ESTADOS, evento: 'artefato',
@@ -302,7 +342,8 @@ const REGRAS = [
     efeitos: () => [{ tipo: 'reagir', reacao: 'entendi' }, { tipo: 'disparar' }, { tipo: 'painel' }],
   },
   {
-    de: ESTADOS.filter((s) => !['concluida', 'pausada', 'discovery'].includes(s)), evento: 'pausar',
+    // O `debrief` não pausa: ele tem prazo, e da `pausada` sem etapa pendente o `iniciar` não volta.
+    de: ESTADOS.filter((s) => !['concluida', 'pausada', 'discovery', 'debrief'].includes(s)), evento: 'pausar',
     para: (e) => ({ ...e, estado: 'pausada', anterior: e.estado }),
     efeitos: () => [{ tipo: 'reagir', reacao: 'entendi' }, { tipo: 'painel' }],
   },
@@ -321,7 +362,7 @@ const REGRAS = [
 /** Se o prazo do `relogio` venceu no estado atual (a condição das linhas do relógio). */
 function prazoVencido(e, ev, c) {
   if (e.estado === 'disparada') return horasDesde(e.desde, c.agora) > DISPARO_HORAS;
-  if (e.estado === 'executando') return horasDesde(e.desde, c.agora) > SEM_SINAL_HORAS;
+  if (e.estado === 'executando' || e.estado === 'debrief') return horasDesde(e.desde, c.agora) > SEM_SINAL_HORAS;
   if (e.estado === 'em_revisao') return !!ev.prParado;
   return false;
 }
@@ -596,14 +637,32 @@ export function handoffsDoPlano(texto) {
   return etapas.map((e) => ({ numero: e.numero, titulo: e.titulo, texto: e.linhas.join('\n').trim() }));
 }
 
-/** O corpo do PR `entrega/<N>-… → main`: fecha a issue, lista os PRs de etapa e copia o Handoff de cada uma do plano. */
-export function corpoDoPrFinal({ numero, plano, etapas }) {
+/**
+ * O corpo do PR final com a seção `## Debrief` (o link) logo depois da primeira linha, o `Closes #N` (no corpo que não
+ * começa por ele, no topo); o corpo que já tem a seção fica como está. Sem link, o corpo como veio.
+ */
+export function comDebrief(corpo, url) {
+  const texto = corpo ?? '';
+  if (!url || /^##\s+Debrief\s*$/m.test(texto)) return texto;
+  const secao = ['## Debrief', '', url];
+  const [primeira, ...resto] = texto.split('\n');
+  // O corpo que não começa pelo `Closes #N` (o PR final aberto à mão) recebe a seção no topo.
+  if (!/^(closes|fixes|resolves)\s+#\d+/i.test(primeira)) return texto.trim() ? [...secao, '', texto].join('\n') : `${secao.join('\n')}\n`;
+  const depois = resto.join('\n').replace(/^\n+/, '');
+  return [primeira, '', ...secao, ...(depois ? ['', depois] : [''])].join('\n');
+}
+
+/**
+ * O corpo do PR `entrega/<N>-… → main`: fecha a issue, traz o link do debrief (se há), lista os PRs de etapa e copia
+ * o Handoff de cada uma do plano.
+ */
+export function corpoDoPrFinal({ numero, plano, etapas, debrief = null }) {
   const partes = [`Closes #${numero}`, '', '## Etapas', ''];
   for (const e of etapas) partes.push(`- [#${e.numero}](${e.url}) ${e.titulo}`);
   if (!etapas.length) partes.push('_(nenhum PR de etapa encontrado)_');
   partes.push('', '## Handoffs', '');
   for (const h of handoffsDoPlano(plano)) partes.push(`### ${h.numero}. ${h.titulo}`, '', h.texto || '_(sem Handoff)_', '');
-  return `${partes.join('\n').trimEnd()}\n`;
+  return comDebrief(`${partes.join('\n').trimEnd()}\n`, debrief);
 }
 
 // ---------- os textos na issue ----------
@@ -618,6 +677,7 @@ const ESTADOS_NO_PAINEL = {
   executando: ['🛠️', 'Sessão em andamento'],
   parada: ['⏸️', 'Parada: espera a sua decisão'],
   em_revisao: ['🔍', 'PR da etapa em revisão'],
+  debrief: ['📝', 'Debrief da entrega: a sessão compara a entrega com a `main`'],
   entrega_aberta: ['📦', 'Entrega pronta para a sua revisão'],
   pausada: ['💤', 'Pausada'],
   concluida: ['✅', 'Concluída'],
@@ -626,6 +686,7 @@ const ESTADOS_NO_PAINEL = {
 /** Os comandos que a tabela de transições aceita em cada estado (o que o painel lembra no fim). */
 const COMANDOS_DO_ESTADO = {
   discovery: ['/piloto iniciar', '/piloto status'],
+  debrief: ['/piloto status'],
   parada: ['/seguir <letra>', '/piloto pausar', '/piloto status'],
   pausada: ['/piloto iniciar', '/piloto status'],
   concluida: [],
@@ -668,7 +729,7 @@ const naCelula = (texto) => numaLinha(texto).replace(/\|/g, '\\|');
 export function textoDoPainel(estado, issue, etapas, agora) {
   const itens = itensDasEtapas(issue?.body ?? '').itens;
   const [emoji, nome] = ESTADOS_NO_PAINEL[estado.estado] ?? ['❔', estado.estado];
-  const etapa = estado.etapa && !['entrega_aberta', 'concluida'].includes(estado.estado)
+  const etapa = estado.etapa && !['debrief', 'entrega_aberta', 'concluida'].includes(estado.estado)
     ? ` · etapa ${estado.etapa}${itens.length ? ` de ${itens.length}` : ''}` : '';
   const quanto = haQuanto(estado.desde, agora);
   const linhas = [`**${emoji} ${nome}**${etapa}${quanto ? ` · ${quanto}` : ''}`, ''];
@@ -682,7 +743,7 @@ export function textoDoPainel(estado, issue, etapas, agora) {
     linhas.push('| # | Etapa | | PR |', '|---|---|---|---|');
     itens.forEach((item, i) => {
       const k = i + 1;
-      const atual = k === estado.etapa && !item.feito && !['entrega_aberta', 'concluida'].includes(estado.estado);
+      const atual = k === estado.etapa && !item.feito && !['debrief', 'entrega_aberta', 'concluida'].includes(estado.estado);
       const situacao = item.feito ? '✅' : atual ? (atualParada ? '⏸️' : '▶️') : '—';
       const pr = prs.get(k) ?? (atual && estado.pr ? estado.pr : null);
       linhas.push(`| ${k} | ${naCelula(item.titulo)} | ${situacao} | ${pr ? `#${pr}` : '—'} |`);
@@ -738,10 +799,15 @@ export function textoDaRecusa(faltas) {
   ].join('\n');
 }
 
-/** O aviso de entrega pronta, com o PR final (o `#N` vira link na issue); sem ele (faltou o App), o que fazer à mão. */
+/**
+ * O aviso de entrega pronta, com o PR final (o `#N` vira link na issue); sem ele (faltou o App), o que fazer à mão.
+ * Com o debrief, o link dele; sem ele, quando o estado acaba de sair de `debrief` (o prazo venceu), o aviso.
+ */
 export function textoDaEntrega(estado) {
-  if (estado.pr) return `Entrega pronta para a sua revisão: PR #${estado.pr}.`;
-  return `Entrega pronta para a sua revisão, mas o PR final não foi aberto (falta o token do App): abra \`${estado.entrega}\` → \`main\` à mão.`;
+  const debrief = linkDoDebrief(estado);
+  const doDebrief = debrief ? `\n\nDebrief: ${debrief}` : estado.estado === 'entrega_aberta' && (estado.historico ?? []).at(-1)?.de === 'debrief' ? '\n\nO debrief não chegou no prazo: o PR final abriu sem ele.' : '';
+  if (estado.pr) return `Entrega pronta para a sua revisão: PR #${estado.pr}.${doDebrief}`;
+  return `Entrega pronta para a sua revisão, mas o PR final não foi aberto (falta o token do App): abra \`${estado.entrega}\` → \`main\` à mão.${doDebrief}`;
 }
 
 const ORIGEM_EM_PALAVRAS = { discovery: 'discovery', bug: 'depois de um bug', debrief: 'debrief', avulsa: 'avulsa' };
@@ -1007,11 +1073,33 @@ async function disparar(ctx, n) {
   return corpo.claude_code_session_url ?? null;
 }
 
-/** Abre o PR final `entrega → main` pelo App (ou acha o que já existe); devolve o número, ou null sem o token do App. */
-async function abrirPrFinal(ctx, n, titulo, entrega) {
+/** O PR final aberto (`entrega → main`) da issue; null se não há. */
+async function prFinalAberto(ctx, entrega) {
   const dono = ctx.repo.split('/')[0];
-  const jaAberto = await ctx.gh.get(`/pulls?state=open&head=${encodeURIComponent(`${dono}:${entrega}`)}&base=main`);
-  if (jaAberto.length) { ctx.log(`O PR final da #${n} já existe (#${jaAberto[0].number}).`); return jaAberto[0].number; }
+  const abertos = await ctx.gh.get(`/pulls?state=open&head=${encodeURIComponent(`${dono}:${entrega}`)}&base=main`);
+  return abertos[0]?.number ?? null;
+}
+
+/** Põe o link do debrief no corpo do PR final já aberto, pelo App (que o abriu); o corpo que já tem a seção fica. */
+async function porDebriefNoPrFinal(ctx, n, numero, url) {
+  const pr = await ctx.gh.get(`/pulls/${numero}`);
+  const corpo = comDebrief(pr.body ?? '', url);
+  if (corpo === (pr.body ?? '')) { ctx.log(`O PR final da #${n} (#${numero}) já tem o debrief.`); return; }
+  await falar(ctx).patch(`/pulls/${numero}`, { body: corpo });
+  ctx.log(`O debrief entrou no corpo do PR final da #${n} (#${numero}).`);
+}
+
+/**
+ * Abre o PR final `entrega → main` pelo App, com o link do `debrief` no corpo (se há), ou acha o que já existe (e põe
+ * o link nele); devolve o número, ou null sem o token do App.
+ */
+async function abrirPrFinal(ctx, n, titulo, entrega, debrief = null) {
+  const jaAberto = await prFinalAberto(ctx, entrega);
+  if (jaAberto) {
+    ctx.log(`O PR final da #${n} já existe (#${jaAberto}).`);
+    if (debrief) await porDebriefNoPrFinal(ctx, n, jaAberto, debrief);
+    return jaAberto;
+  }
   // Aberto pelo GITHUB_TOKEN, o PR final não rodaria o CI: só o App o abre.
   if (!ctx.temApp) { ctx.log(`::warning::PILOTO_APP_TOKEN ausente: PR final da #${n} (${entrega} → main) não aberto.`); return null; }
   const final = ctx.app;
@@ -1028,7 +1116,7 @@ async function abrirPrFinal(ctx, n, titulo, entrega) {
     title: `${tipo}: ${titulo} (#${n})`,
     head: entrega,
     base: 'main',
-    body: corpoDoPrFinal({ numero: n, plano: textoDoPlano, etapas }),
+    body: corpoDoPrFinal({ numero: n, plano: textoDoPlano, etapas, debrief }),
   });
   ctx.log(`PR final aberto: ${aberto.html_url}`);
   return aberto.number;
@@ -1149,7 +1237,13 @@ async function fazerEfeitos(ctx, n, estado, efeitos, evento) {
       }
       case 'pr_final': {
         const issue = await ctx.gh.get(`/issues/${n}`);
-        extra.pr = await abrirPrFinal(ctx, n, issue.title, estado.entrega);
+        extra.pr = await abrirPrFinal(ctx, n, issue.title, estado.entrega, linkDoDebrief(estado));
+        break;
+      }
+      case 'debrief_no_pr_final': {
+        const numero = estado.pr ?? await prFinalAberto(ctx, estado.entrega);
+        if (numero) await porDebriefNoPrFinal(ctx, n, numero, linkDoDebrief(estado));
+        else ctx.log(`::warning::#${n}: sem PR final aberto, o debrief fica só no painel.`);
         break;
       }
       case 'comentar':

@@ -649,6 +649,78 @@ falhar, o PR final abre sem o link. No `curta`, a sessão oferece a prova quando
 
 ### Handoff
 
+**Feito.**
+- `tools/piloto.mjs`: o estado `debrief` (`ESTADOS`, o painel "📝 Debrief da entrega: a sessão compara a entrega com a
+  `main`", só com o `/piloto status`, sem o "etapa k de n"); as linhas da etapa 4 em "A máquina de estados: o que muda"
+  (o `mergeada` da última etapa leva a `debrief` com `marcar`, `disparar` e `painel`; o `artefato` `debrief` em
+  `debrief` leva a `entrega_aberta` com `pr_final`, `comentar: entrega`, `painel` e `provaDoDebrief: pendente`; o
+  `relogio` em `debrief` depois de `SEM_SINAL_HORAS` leva a `entrega_aberta` sem o link e sem nova tentativa; o
+  `artefato` `debrief` em `entrega_aberta` faz o efeito novo `debrief_no_pr_final` e o `painel`); o `prazoVencido` com o
+  `debrief`; `comDebrief` e `linkDoDebrief` (novos) e o `corpoDoPrFinal` com a seção `## Debrief` logo depois do
+  `Closes #N`; o `abrirPrFinal` com o link (e, se o PR final já existe, o link entra nele); o `textoDaEntrega` com o
+  link do debrief, ou o aviso de que ele não chegou no prazo.
+- `tools/piloto.test.mjs`: as linhas novas da tabela (inclusive o `pausar` e o `/piloto prova` inválidos em
+  `debrief`), o `corpoDoPrFinal` e o `comDebrief`, o `textoDaEntrega`, o painel em `debrief`, o vigia, e o `executar`
+  com o GitHub de mentira (a última etapa vai a `debrief` e pede a sessão; o artefato abre o PR final com o link; o
+  prazo o abre sem; o link que chega depois entra no corpo do PR final uma vez só; o PR final que falha não grava). O
+  ensaio de mesa de duas etapas passa pelo `debrief`.
+- `.claude/skills/piloto-simulator/SKILL.md`: o comando `debrief <issue>` (seção 6: o que ler, as partes do caderno
+  na ordem do ADR-0051, item 1, a prova sobre o modelo novo, montar, medir, publicar e o evento `artefato`).
+- `.claude/skills/etapa/SKILL.md`: em `debrief`, a sessão é a do debrief (passo 2.6), sem `comecei`, e manda o
+  `artefato`; sem Chromium ou sem `Artifact`, encerra sem evento (o prazo abre o PR final).
+- `.claude/commands/curta.md` e `docs/plan/prompt-de-sessao.md` (a mesma frase): a oferta da prova num bug que cita
+  uma issue ou PR fechado nos 14 dias anteriores.
+- `docs/operacao.md` ("O Piloto": o estado, os eventos, o vigia, o aviso de entrega, os efeitos, "O debrief da
+  entrega" e "A prova depois de um bug") e `docs/plan/processo.md` (item 4, "Entrega", e item 7).
+
+**O debrief desta entrega** (as etapas 1 a 3, gerado pela skill nesta sessão): [Debrief da
+#537](https://claude.ai/artifact/E9b6kLS7yqzYWE8JY1JDFQ) (artifact privado, do usuário, capacidade `db`), lido em
+`de4f6b2` contra `aac35a8` (a `main`): o que mudou no modelo (quando a issue passa a ter estado, os eventos novos, quem
+escreve o resultado da prova, o Entender), as palavras (área quente e artefato entraram; preparar saiu), o caso da
+#512, o tour de leitura com os prints do PR #542 e uma prova de 4 questões. `medir`: 0 linha fora da pauta em 1440×900
+(144) e em 390×844 (195). O banco respondeu ao `list` da coleção `prova` (vazio). O evento `artefato` **não** foi
+mandado: o `piloto.yml` roda o `tools/piloto.mjs` da `main`, que ainda não conhece o evento (só registraria um aviso).
+
+**Decidido.**
+- **O estado sem `entrega`** (de antes de ela ser guardada no estado) mantém o caminho antigo: o `mergeada` da última
+  etapa abre o PR final direto. A issue de uma etapa só não chega a essa linha (ela sai pelo `fechada`), e o
+  `Revisar: sim` chega pelo mesmo `mergeada`, então passa pelo debrief como as outras.
+- **O `debrief` não pausa** (😕): ele tem prazo, e da `pausada` sem etapa pendente o `iniciar` não volta. O painel em
+  `debrief` só lembra o `/piloto status`.
+- **O debrief que chega depois do prazo** deixa a prova do debrief `pendente` se ela estava vazia (a respondida
+  fica), para o painel mostrar a linha e o `/piloto prova` valer.
+- **O aviso de entrega** traz o link do debrief, ou diz "O debrief não chegou no prazo: o PR final abriu sem ele."
+  (pela última transição, que saiu de `debrief`).
+- **O link no corpo do PR final já aberto** sai pelo App (que o abriu) e só se o corpo ainda não tem `## Debrief`.
+
+- **A entrega nova da issue reaberta** começa o debrief sem o da entrega anterior: o `mergeada` que leva a `debrief`
+  tira os artefatos `debrief` da lista e zera a `provaDoDebrief` (achado do `/code-review`: o link velho iria para o
+  PR final novo).
+- **O `comDebrief`** põe a seção depois do `Closes #N`; no corpo que não começa por ele (o PR final aberto à mão), no
+  topo (achado do `/code-review`).
+- **O `processo.md`, item 7,** cita as linhas que este plano soma à tabela do `piloto-legivel.md` (achado do
+  `/code-review`; o `piloto-legivel.md` é registro e fica como está).
+
+**Achados do `/code-review` que ficaram.**
+- Se o PR final falha no `artefato` do debrief, nada é gravado, nem o link; o vigia abre o PR final sem ele depois do
+  prazo → descartada (a falha reprova o job com `::error::` no log; o contrato fixa um prazo só e nenhuma nova
+  tentativa, e gravar o link à parte pediria outra transição).
+- A sessão do debrief que não roda (gatilho ausente, sessão caída) não tem nova tentativa → descartada (é o
+  "Decidido" do contrato: a falha do debrief não trava a entrega).
+- O aviso "não chegou no prazo" sai da última transição do histórico, não de um campo → descartada (a transição e o
+  comentário estão no mesmo `executar`, e o teste fixa o texto).
+- O `porDebriefNoPrFinal` lê o PR de novo depois da listagem → descartada (uma chamada a mais, só no link atrasado).
+
+**Pegadinhas.**
+- A própria #537 termina pelo caminho de hoje (o `piloto.yml` roda a `main`): o PR final dela sai sem debrief, e este
+  debrief fica só aqui e no PR da etapa.
+- No `executar`, o aviso "PILOTO_APP_TOKEN ausente" sai uma vez por execução; agora a entrega leva duas (o merge e o
+  debrief).
+
+**Pendências descobertas.**
+- O comentário do topo do `piloto.yml` não cita o estado `debrief` → #544 (a mesma pendência da etapa 3, sobre o
+  comentário do topo).
+
 ## 5. A lista das invariantes
 
 **Revisar:** não — a revisão é o PR final.

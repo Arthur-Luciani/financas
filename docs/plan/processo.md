@@ -172,8 +172,10 @@ etapa:
 
 - Cada etapa é um PR com o prefixo do tipo (`feat/`, `fix/`…), **base na entrega** e `Refs #N`.
 - O merge da etapa na entrega é do `piloto.yml`, pelos portões (item 7); o `[x]` da etapa também.
-- Depois da última etapa, o PR final **`entrega/<N>-<nome>` → `main`** leva `Closes #N`, o resumo dos
-  Handoffs e o link de cada etapa, com squash. O merge na `main` é sempre do usuário.
+- Depois da última etapa vem o **debrief** (item 7): uma sessão compara a entrega com a `main` e publica o que mudou
+  no modelo. Com o link dele (ou, sem ele, depois de 6 horas), o PR final **`entrega/<N>-<nome>` → `main`** leva
+  `Closes #N`, a seção `## Debrief` com o link, o resumo dos Handoffs e o link de cada etapa, com squash. O merge na
+  `main` é sempre do usuário.
 - A entrega recebe a `main` por merge (nunca rebase); conflito mecânico a sessão resolve, de lógica é parada.
 
 ## 5. Pendências descobertas
@@ -247,13 +249,15 @@ plano (item 4). O usuário entra em três momentos: o **discovery** (o contrato)
 e a **revisão da entrega** (o PR final para a `main`).
 
 - **O estado** de cada issue fica em `estado/<N>.json` na branch `piloto`, e só o workflow escreve nele: o estado
-  (`discovery`, `aguardando_plano`, `disparada`, `executando`, `parada`, `em_revisao`, `entrega_aberta`, `pausada`,
+  (`discovery`, `aguardando_plano`, `disparada`, `executando`, `parada`, `em_revisao`, `debrief`, `entrega_aberta`, `pausada`,
   `concluida`), a etapa, desde quando, o PR, a pergunta em aberto, a resposta, os artefatos do simulator e o histórico
   das transições. A tabela de transições
-  está no [plano](piloto-legivel.md) e no `tools/piloto.test.mjs`.
+  está no [plano](piloto-legivel.md), com as linhas que o [plano da #537](piloto-ensina.md) soma (o `discovery`, os
+  artefatos, a prova e o `debrief`), e no `tools/piloto.test.mjs`.
 - **A orquestração** é o workflow `piloto.yml`, sem LLM: cada evento (comando, evento da sessão, CI, merge, relógio)
   passa pela `transicao` e vira efeitos. No merge de uma etapa na entrega, marca o `[x]` e dispara a próxima sessão
-  pelo gatilho de API da tarefa agendada "etapa"; na última, abre o PR final. O **vigia** é o relógio: de hora em
+  pelo gatilho de API da tarefa agendada "etapa"; na última, pede a sessão do debrief, e o link dela (ou o prazo de 6
+  horas, sem nova tentativa) abre o PR final. O **vigia** é o relógio: de hora em
   hora (e no merge de um plano), redispara a sessão que não deu sinal e a do PR de etapa parado por motivo dela; na
   terceira tentativa, para com uma pergunta do próprio Piloto. O `iniciar` confere o contrato da issue (item 4); a que
   falhar não entra, com um comentário do que falta.
@@ -283,6 +287,12 @@ e a **revisão da entrega** (o PR final para a `main`).
   (`tools/caderno.mjs`, [`operacao.md`](../operacao.md#o-piloto)). A sessão avisa o Piloto por evento: o `artefato`
   ao publicar (numa issue sem estado, ele cria o estado `discovery` e o painel) e a `prova` depois de ler as
   respostas.
+- **O debrief** ([ADR-0051](../adr/0051-entender-antes-de-decidir.md), item 7): no estado `debrief`, a mesma tarefa
+  "etapa" roda o `piloto-simulator debrief <N>` (o que mudou no modelo, as palavras, um caso, o tour de leitura com os
+  prints dos PRs de etapa e a prova sobre o modelo novo) e manda o `artefato` com `tipo: debrief`, sem `comecei`. A
+  falha do debrief não trava a entrega: o PR final abre sem o link, e o link que chega depois entra nele.
+- **A prova depois de um bug**: o `/curta` oferece a prova da área (`piloto-simulator quiz <área>`, evento `prova` com
+  `origem: bug`) quando o bug cita uma issue ou PR fechado nos 14 dias anteriores. É oferta, não trava.
 - **O discovery** ([ADR-0051](../adr/0051-entender-antes-de-decidir.md)): a skill `piloto-discovery` (era o
   `preparar`; uso `/piloto-discovery <N>`) lê a issue, **entende** a área antes de decidir (o `node
   tools/area-quente.mjs` conta as issues e os bugs por área nos últimos 30 dias e sugere a quente; o usuário decide se
