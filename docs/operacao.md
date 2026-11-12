@@ -867,6 +867,16 @@ reprova o job (`::error::`), e o vigia tenta de novo na hora seguinte.
 pronta para copiar), e a issue fica em `parada` esperando o `/seguir <decisão>`, que a leva de volta a `disparada` e
 guarda o texto em `resposta`, onde a sessão seguinte o lê. Responder é uma ação só: não há milestone para devolver.
 
+**O simulator.** A skill `piloto-simulator` ([ADR-0051](adr/0051-entender-antes-de-decidir.md)) ensina uma área antes
+de decidir: o mapa (`map <área>`) e a prova (`quiz <área>`) saem numa página de caderno, publicada como **artifact
+privado** (o link só abre para o dono), um por entrega, com a capacidade `db`: cada resposta fica no banco do artifact
+em `prova/<id da questão>`. O visual mora nos modelos `.claude/skills/piloto-simulator/modelos/` (`mapa.html` e
+`debrief.html`), que a sessão não edita; ela escreve o conteúdo e a prova, e o `node tools/caderno.mjs montar` os
+encaixa. Antes de publicar, `node tools/caderno.mjs medir <página> [--fotos <pasta>]` abre a página no Chromium do
+Playwright em 1440×900 e 390×844 e lista as linhas de texto fora da pauta (a correção é no conteúdo, nunca no CSS);
+com `--fotos`, salva os prints e o `legendas.json` que o `comprovar-pr publicar <PR> --saida <pasta>` publica. A
+página só leva código e dados da demonstração, nunca dado real.
+
 ## Apêndice: os scripts
 
 | Script | O que faz |

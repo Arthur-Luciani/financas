@@ -1,0 +1,392 @@
+<!-- piloto-simulator: modelo do mapa. O CSS e os scripts são fixos: a sessão preenche só os dois pontos de encaixe, o comentário "conteudo" e o JSON da prova, com tools/caderno.mjs montar. -->
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: uma folha de caderno pautado. O texto corre sobre a pauta, em letra de livro;
+   a mão do professor só nos títulos, no post-it e nas correções. Fontes do código ficam numa linha própria, como nota. */
+/* Paleta única, de caderno de verdade: papel creme, pauta azul, margem vermelha, caneta azul e lápis. Não muda com o tema escuro. */
+:root {
+  --papel: #eee3c6;
+  --pauta: rgba(64, 104, 168, 0.26);
+  --margem: rgba(206, 74, 68, 0.62);
+  --tinta: #2b2622;
+  --apagado: #5f574c;
+  --caneta: #1d3a8a;
+  --vermelho: #b8342c;
+  --marca: #f9e45b;
+  --postit: #fbe486;
+  --postit-tinta: #3a321b;
+  --verde: #2d6a43;
+  --caixa: #f5edd8;
+  --borda: #3a342d;
+  --f-mao: "Caveat", "Segoe Print", "Comic Sans MS", cursive;
+  --f-texto: "Atkinson Hyperlegible", "Verdana", system-ui, sans-serif;
+  --f-codigo: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  --linha: 30px;
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  background-color: var(--papel);
+  background-image: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--linha) - 1px), var(--pauta) calc(var(--linha) - 1px), var(--pauta) var(--linha));
+  color: var(--tinta);
+  font: 17px/var(--linha) var(--f-texto);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 30px 90px;
+}
+.folha { max-width: 760px; margin: 0 auto; position: relative; padding-left: 72px; display: grid; gap: 60px; }
+.folha::before { content: ""; position: absolute; top: -30px; bottom: -90px; left: 52px; width: 2px; background: var(--margem); }
+@media (max-width: 600px) { .folha { padding-left: 20px; gap: 48px; } .folha::before { left: 6px; } }
+
+h1, h2, .mao { font-family: var(--f-mao); font-weight: 700; color: var(--caneta); margin: 0; text-wrap: balance; }
+h1 { font-size: clamp(2.5rem, 7vw, 3.3rem); line-height: 1; }
+h2 { font-size: 2.1rem; line-height: 60px; position: relative; }
+/* o número do tópico fica na margem, como o professor numera no caderno */
+h2 .num { position: absolute; right: calc(100% + 30px); color: var(--vermelho); font-size: 1.9rem; }
+@media (max-width: 600px) { h2 .num { position: static; margin-right: 8px; } }
+p { margin: 0; max-width: 62ch; }
+b, strong { font-weight: 700; }
+mark { background: linear-gradient(100deg, transparent 1%, var(--marca) 4%, var(--marca) 96%, transparent 99%); color: inherit; padding: 0 2px; }
+section { display: grid; gap: 15px; min-width: 0; }
+.folha > *, .reta, .resumo > div, .questao, .comentario { min-width: 0; }
+
+/* a fonte no código: sempre numa linha própria, pequena, como nota de rodapé */
+.fonte { display: block; font: 0.76rem/1.6 var(--f-codigo); color: var(--apagado); overflow-wrap: anywhere; }
+.fonte::before { content: "↳ "; }
+
+.cabeca { display: grid; gap: 10px; }
+.cabeca .data { font: 0.85rem/var(--linha) var(--f-codigo); color: var(--apagado); }
+.cabeca .tese { font-size: 1.15rem; max-width: 56ch; }
+.selos { display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: 0.85rem; color: var(--apagado); }
+.selos b { color: var(--tinta); }
+
+/* as palavras: termo à esquerda, como num glossário de caderno */
+.glossario { margin: 0; display: grid; gap: 15px; }
+.glossario > div { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 4px 18px; }
+.glossario dt { font-weight: 700; color: var(--caneta); }
+.glossario dd { margin: 0; }
+@media (max-width: 600px) { .glossario > div { grid-template-columns: minmax(0, 1fr); } }
+
+/* caixas desenhadas à mão: só no caminho */
+.mao-caixa { border: 2px solid var(--borda); border-radius: 255px 16px 225px 16px / 16px 225px 16px 255px; padding: 12px 18px 14px; background: var(--caixa); line-height: 1.55; display: grid; gap: 4px; }
+.mao-caixa .titulo { font-weight: 700; color: var(--caneta); }
+.caminho { display: grid; }
+.caminho > .mao-caixa { max-width: 520px; }
+.ramo { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 18px; }
+.seta { height: 44px; width: 60px; margin-left: 36px; color: var(--borda); }
+.seta path { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.mao-caixa.alerta { border-color: var(--vermelho); }
+.mao-caixa.alerta .titulo { color: var(--vermelho); }
+.legenda-ramo { font-family: var(--f-mao); font-size: 1.35rem; color: var(--apagado); margin-left: 36px; }
+
+/* invariantes */
+.lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 15px; }
+.lista li { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 6px; }
+.lista .marca-mao { font-family: var(--f-mao); font-size: 1.9rem; line-height: var(--linha); font-weight: 700; }
+.ok { color: var(--verde); }
+.falta { color: var(--vermelho); }
+
+.postit { background: var(--postit); color: var(--postit-tinta); padding: 16px 20px 18px; max-width: 360px; transform: rotate(-1.5deg); box-shadow: 0 12px 16px -12px rgba(0, 0, 0, 0.5); justify-self: end; display: grid; gap: 6px; line-height: 1.5; }
+.postit .mao { color: var(--postit-tinta); font-size: 1.8rem; line-height: 1.1; }
+.postit small { font-size: 0.8rem; opacity: 0.85; }
+@media (max-width: 600px) { .postit { justify-self: stretch; transform: rotate(-0.7deg); } }
+
+/* a prova */
+.enunciado { font-size: 1.08rem; }
+.opcoes { display: grid; gap: 6px; }
+.opcao { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 8px; align-items: start; cursor: pointer; padding: 0 8px; border-radius: 8px; }
+.opcao:hover { background: color-mix(in srgb, var(--caneta) 7%, transparent); }
+.opcao input { position: absolute; opacity: 0; pointer-events: none; }
+.bolinha { margin-top: 2px; width: 26px; height: 26px; border: 2px solid var(--borda); border-radius: 48% 52% 45% 55% / 55% 45% 55% 45%; display: grid; place-items: center; font: 700 1.15rem/1 var(--f-mao); color: var(--caneta); }
+.opcao:has(input:checked) .bolinha { background: var(--caneta); border-color: var(--caneta); color: var(--papel); }
+.opcao:has(input:focus-visible) { outline: 2px dashed var(--caneta); outline-offset: 2px; }
+.opcao.certa .bolinha { border-color: var(--verde); background: var(--verde); color: var(--papel); }
+.opcao.errada .bolinha { border-color: var(--vermelho); background: var(--vermelho); color: var(--papel); }
+.campo { display: grid; gap: 0; }
+.campo label, .rotulo { font-weight: 700; color: var(--caneta); }
+textarea { font: 1.35rem/var(--linha) var(--f-mao); color: var(--caneta); background: transparent; border: 0; resize: vertical; min-height: calc(var(--linha) * 3); padding: 0 4px; width: 100%; background-image: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--linha) - 1px), var(--pauta) calc(var(--linha) - 1px), var(--pauta) var(--linha)); }
+textarea:focus-visible { outline: 2px dashed var(--caneta); outline-offset: 4px; }
+.certeza { display: flex; flex-wrap: wrap; gap: 10px; padding-top: 4px; }
+.chip { font: 700 0.95rem/1.6 var(--f-texto); color: var(--caneta); background: transparent; border: 2px solid var(--borda); border-radius: 255px 14px 225px 14px / 14px 225px 14px 255px; padding: 0 14px; cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--caneta); border-color: var(--caneta); color: var(--papel); }
+.chip:focus-visible, .botao:focus-visible { outline: 2px dashed var(--caneta); outline-offset: 3px; }
+.acoes { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; }
+.botao { font: 700 1rem/1.8 var(--f-texto); color: var(--papel); background: var(--caneta); border: 0; border-radius: 255px 14px 225px 14px / 14px 225px 14px 255px; padding: 0 22px; cursor: pointer; }
+.botao:disabled { opacity: 0.45; cursor: not-allowed; }
+.estado { font-size: 0.85rem; color: var(--apagado); }
+
+/* o gabarito vem em vermelho de correção, como a professora devolve a prova */
+.gabarito { display: grid; gap: 12px; border-left: 3px solid var(--vermelho); padding-left: 18px; }
+.gabarito .mao { font-size: 2rem; line-height: 1.1; color: var(--vermelho); }
+.provas { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.destino { display: grid; gap: 6px; }
+
+footer { font-size: 0.82rem; color: var(--apagado); line-height: 1.6; max-width: 62ch; }
+@media (prefers-reduced-motion: no-preference) { .chip, .botao, .bolinha, .opcao { transition: background 0.15s, color 0.15s; } }
+
+/* várias perguntas */
+.questoes { display: grid; gap: 45px; }
+.questao { display: grid; gap: 15px; }
+.questao .qnum { font: 700 1.6rem/1 var(--f-mao); color: var(--vermelho); }
+
+/* o resumo da prova */
+.resumo { display: grid; gap: 15px; }
+.placar { font: 700 2.4rem/1 var(--f-mao); color: var(--vermelho); }
+.tabela-wrap { overflow-x: auto; }
+table.notas { border-collapse: collapse; width: 100%; font-size: 0.92rem; line-height: 1.5; min-width: 460px; }
+table.notas th { text-align: left; font-weight: 700; color: var(--caneta); border-bottom: 2px solid var(--borda); padding: 4px 8px; }
+table.notas td { border-bottom: 1px solid var(--pauta); padding: 4px 8px; vertical-align: top; }
+table.notas .certo { color: var(--verde); font-weight: 700; }
+table.notas .errado { color: var(--vermelho); font-weight: 700; }
+.alerta-sei { background: var(--postit); color: var(--postit-tinta); padding: 10px 14px; line-height: 1.5; transform: rotate(-0.6deg); box-shadow: 0 10px 14px -12px rgba(0,0,0,.5); }
+.vazio { color: var(--apagado); font-style: italic; }
+
+/* ---- encaixe na pauta: toda linha de texto mede uma pauta e todo espaço vertical é zero ou pautas inteiras.
+   O que não é texto (caixa, post-it, desenho, tabela) o script de encaixe empurra para a próxima linha. ---- */
+.folha, .folha * { line-height: var(--linha); }
+.folha :is(b, strong, mark, code, em, a) { line-height: 1; }
+h1 { line-height: calc(var(--linha) * 2); }
+h2 { line-height: var(--linha); font-size: 2rem; }
+.placar { line-height: var(--linha); font-size: 2.1rem; }
+/* grade que estica divide a sobra entre as linhas e tira o texto da pauta */
+.folha :is(.antes, .depois, .mao-caixa, .postit, .glossario > div, .questao, .gabarito, .campo, .destino, .reta, .mudanca) { align-content: start; }
+.folha { row-gap: calc(var(--linha) * 2); }
+.folha :is(section, .glossario, .lista, .tour, .mudancas, .questao, .gabarito, #resumo-cheio, .entrou-saiu, .ramo) { row-gap: var(--linha); }
+.questoes { row-gap: calc(var(--linha) * 2); }
+.folha :is(.cabeca, .mudanca, .antes, .depois, .campo, .destino, .comentario, .reta, .opcoes, .provas, .caminho, .glossario > div, .postit, .mao-caixa) { row-gap: 0; }
+.folha :is(.selos, .entrega, .legenda, .certeza, .acoes) { row-gap: 0; }
+.certeza { padding-top: 0; }
+@media (max-width: 600px) { .par { row-gap: 0; } }
+.mao-caixa { padding-block: 10px 12px; }
+.chip { line-height: 26px; padding-block: 0; }
+.botao { line-height: var(--linha); padding-block: 0; }
+.bolinha { line-height: 1; margin-top: 2px; }
+.lista .marca-mao, .tour li::before { line-height: var(--linha); }
+textarea { resize: none; height: calc(var(--linha) * 2); min-height: 0; }
+.comentario pre { line-height: 1.6; }
+.alerta-sei { line-height: 1.5; }
+table.notas, table.notas * { line-height: 1.5; }
+</style>
+
+<div class="folha">
+
+<!-- conteudo -->
+
+  <section aria-labelledby="t-prova">
+    <h2 id="t-prova"><span class="num"></span>Prova</h2>
+    <p>Perguntas de previsão sobre a área como ela é hoje. Responda antes de olhar o código.</p>
+    <div class="questoes" id="questoes"></div>
+  </section>
+
+  <section aria-labelledby="t-resumo" class="resumo">
+    <h2 id="t-resumo"><span class="num"></span>Resultado</h2>
+    <p class="vazio" id="resumo-vazio">Aparece quando todas estiverem entregues.</p>
+    <div id="resumo-cheio" hidden>
+      <span class="placar" id="placar"></span>
+      <div class="tabela-wrap"><table class="notas"><thead><tr><th>#</th><th>Sua resposta</th><th>Certeza</th><th>Resultado</th><th>Se errou</th></tr></thead><tbody id="notas"></tbody></table></div>
+      <div class="alerta-sei" id="alerta-sei" hidden></div>
+    </div>
+  </section>
+
+  <footer id="rodape"></footer>
+</div>
+
+<script type="application/json" id="prova">{}</script>
+
+<script>
+/* A prova: desenha as questões do JSON #prova e guarda cada resposta no banco do artifact, em prova/<id da questão>,
+   com { escolha, certeza, porque, entregueEm, destino }. Sem o banco, a resposta fica só nesta tela. */
+(function () {
+  var dados = JSON.parse(document.getElementById('prova').textContent);
+  var Q = dados.questoes;
+  var NOME_D = { nao_sabia: 'eu não sabia', estranho: 'o sistema está estranho' };
+  var estado = {};
+  Q.forEach(function (q) { estado[q.id] = { escolha: null, certeza: null, porque: '', entregue: false, entregueEm: null, destino: null, salvo: null }; });
+  var db = null;
+  var fila = {};
+
+  function el(tag, cls, texto) { var e = document.createElement(tag); if (cls) e.className = cls; if (texto != null) e.textContent = texto; return e; }
+
+  // o número de cada tópico segue a ordem dos títulos da folha, e a prova e o resultado vêm por último
+  document.querySelectorAll('.folha h2 .num').forEach(function (n, i) { if (!n.textContent) n.textContent = String(i + 1); });
+  document.getElementById('rodape').textContent = 'Tudo o que está citado foi conferido no commit ' + dados.commit +
+    '. As respostas ficam guardadas neste artifact, e a sessão as lê daqui.';
+
+  var caixa = document.getElementById('questoes');
+  Q.forEach(function (q, n) {
+    var s = estado[q.id];
+    var art = el('article', 'questao'); art.setAttribute('aria-labelledby', q.id + '-t');
+    var cab = el('div'); cab.append(el('span', 'qnum', 'Pergunta ' + (n + 1)));
+    var en = el('p', 'enunciado', q.enunciado); en.id = q.id + '-t';
+    var ops = el('div', 'opcoes'); ops.setAttribute('role', 'radiogroup'); ops.setAttribute('aria-labelledby', q.id + '-t');
+    q.opcoes.forEach(function (o) {
+      var l = el('label', 'opcao'); l.id = q.id + '-op-' + o.id;
+      var i = document.createElement('input'); i.type = 'radio'; i.name = q.id; i.value = o.id; i.id = q.id + '-r-' + o.id;
+      l.append(i, el('span', 'bolinha', o.id), el('span', null, o.texto));
+      i.addEventListener('change', function () { s.escolha = o.id; desenhar(); });
+      ops.append(l);
+    });
+    var campo = el('div', 'campo');
+    var lab = el('label', null, 'Por quê, com as suas palavras'); lab.htmlFor = q.id + '-porque';
+    var ta = document.createElement('textarea'); ta.id = q.id + '-porque'; ta.rows = 2;
+    ta.addEventListener('input', function () { s.porque = ta.value; });
+    campo.append(lab, ta);
+    var cert = el('div', 'campo');
+    cert.append(el('span', 'rotulo', 'Quanta certeza'));
+    var chips = el('div', 'certeza'); chips.setAttribute('role', 'group');
+    ['chute', 'acho', 'sei'].forEach(function (c) {
+      var b = el('button', 'chip', c); b.type = 'button'; b.dataset.q = q.id; b.dataset.c = c;
+      b.addEventListener('click', function () { if (s.entregue) return; s.certeza = c; desenhar(); });
+      chips.append(b);
+    });
+    cert.append(chips);
+    var acoes = el('div', 'acoes');
+    var go = el('button', 'botao', 'Entregar'); go.type = 'button'; go.id = q.id + '-go';
+    go.addEventListener('click', function () { s.entregue = true; s.entregueEm = new Date().toISOString(); desenhar(); gravar(q.id); });
+    var msg = el('span', 'estado'); msg.id = q.id + '-msg';
+    acoes.append(go, msg);
+    var gab = el('div', 'gabarito'); gab.id = q.id + '-gab'; gab.hidden = true;
+    var ver = el('span', 'mao'); ver.id = q.id + '-ver';
+    var exp = el('div'); exp.innerHTML = q.explicacao;
+    gab.append(ver, exp);
+    var fontes = el('ul', 'provas');
+    q.fontes.forEach(function (f) { var li = el('li'); li.append(el('span', 'fonte', f)); fontes.append(li); });
+    gab.append(fontes);
+    var dest = el('div', 'destino'); dest.id = q.id + '-dest';
+    dest.append(el('span', 'rotulo', 'Se errou, por quê?'));
+    var dchips = el('div', 'certeza');
+    Object.keys(NOME_D).forEach(function (d) {
+      var b = el('button', 'chip', NOME_D[d]); b.type = 'button'; b.dataset.q = q.id; b.dataset.d = d;
+      b.addEventListener('click', function () { s.destino = d; desenhar(); gravar(q.id); });
+      dchips.append(b);
+    });
+    dest.append(dchips, el('p', 'estado', '"Eu não sabia" pede uma explicação. "O sistema está estranho" vira issue.'));
+    gab.append(dest);
+    art.append(cab, en, ops, campo, cert, acoes, gab);
+    caixa.append(art);
+  });
+
+  function desenhar() {
+    Q.forEach(function (q) {
+      var s = estado[q.id];
+      q.opcoes.forEach(function (o) {
+        var r = document.getElementById(q.id + '-r-' + o.id), l = document.getElementById(q.id + '-op-' + o.id);
+        r.checked = s.escolha === o.id; r.disabled = s.entregue;
+        l.classList.toggle('certa', s.entregue && o.id === q.certa);
+        l.classList.toggle('errada', s.entregue && o.id === s.escolha && o.id !== q.certa);
+      });
+      document.querySelectorAll('[data-q="' + q.id + '"][data-c]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.c === s.certeza)); });
+      document.querySelectorAll('[data-q="' + q.id + '"][data-d]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.d === s.destino)); });
+      var ta = document.getElementById(q.id + '-porque');
+      if (ta.value !== s.porque) ta.value = s.porque || '';
+      ta.readOnly = s.entregue;
+      var go = document.getElementById(q.id + '-go');
+      go.hidden = s.entregue; go.disabled = !s.escolha || !s.certeza;
+      var msg = document.getElementById(q.id + '-msg');
+      if (!s.entregue) msg.textContent = (s.escolha && s.certeza) ? 'Pronto para entregar.' : 'Escolha uma resposta e a certeza.';
+      else if (!db) msg.textContent = 'Resposta vista só nesta tela: aqui não dá para guardar.';
+      else msg.textContent = { ok: 'Resposta guardada.', erro: 'Não consegui guardar a resposta.' }[s.salvo] || 'Guardando a resposta…';
+      var ok = s.escolha === q.certa;
+      document.getElementById(q.id + '-gab').hidden = !s.entregue;
+      document.getElementById(q.id + '-ver').textContent = ok ? 'Certo!' : 'Quase. A resposta é a ' + q.certa + '.';
+      document.getElementById(q.id + '-dest').hidden = !s.entregue || ok;
+    });
+    resumo();
+    if (window.encaixarNaPauta) window.encaixarNaPauta();
+  }
+
+  function resumo() {
+    var todas = Q.every(function (q) { return estado[q.id].entregue; });
+    document.getElementById('resumo-vazio').hidden = todas;
+    document.getElementById('resumo-cheio').hidden = !todas;
+    if (!todas) return;
+    var acertos = Q.filter(function (q) { return estado[q.id].escolha === q.certa; }).length;
+    document.getElementById('placar').textContent = acertos + ' de ' + Q.length;
+    var tb = document.getElementById('notas'); tb.textContent = '';
+    var seiErrou = [];
+    Q.forEach(function (q, n) {
+      var s = estado[q.id], ok = s.escolha === q.certa;
+      if (!ok && s.certeza === 'sei') seiErrou.push(n + 1);
+      var tr = document.createElement('tr');
+      tr.append(el('td', null, String(n + 1)), el('td', null, s.escolha), el('td', null, s.certeza),
+        el('td', ok ? 'certo' : 'errado', ok ? 'certo' : 'errou'), el('td', null, ok ? '' : (NOME_D[s.destino] || 'falta dizer')));
+      tb.append(tr);
+    });
+    var al = document.getElementById('alerta-sei');
+    al.hidden = seiErrou.length === 0;
+    al.textContent = seiErrou.length ? 'Você disse "sei" e errou na ' + seiErrou.join(' e na ') + '. É o sinal mais forte: o modelo na sua cabeça e o do código divergem sem você perceber.' : '';
+  }
+
+  // uma escrita por vez em cada documento, sempre com o estado de agora; a resposta entregue antes de o banco
+  // responder é gravada quando ele chega
+  function gravar(id) {
+    if (!db) return;
+    var s = estado[id];
+    s.salvo = 'gravando';
+    var vez = (fila[id] || Promise.resolve()).then(function () {
+      return db.doc('prova/' + id).set({ escolha: s.escolha, certeza: s.certeza, porque: s.porque, entregueEm: s.entregueEm, destino: s.destino });
+    });
+    fila[id] = vez.then(function () {
+      if (fila[id] === ultima) s.salvo = 'ok';
+    }, function () {
+      s.salvo = 'erro';
+    }).then(desenhar);
+    var ultima = fila[id];
+  }
+
+  desenhar();
+  if (window.claude && window.claude.use) {
+    window.claude.use('db').then(function (d) {
+      if (!d) return;
+      db = d;
+      return Promise.all(Q.map(function (q) {
+        return db.doc('prova/' + q.id).get().then(function (snap) {
+          var s = estado[q.id], v = snap.exists ? snap.data() : null;
+          if (!v || !v.entregueEm) {
+            if (s.entregue) gravar(q.id);
+            return;
+          }
+          s.escolha = v.escolha || null; s.certeza = v.certeza || null; s.porque = v.porque || '';
+          s.entregue = true; s.entregueEm = v.entregueEm; s.destino = v.destino || null; s.salvo = 'ok';
+        });
+      })).then(desenhar);
+    }).catch(function () {});
+  }
+})();
+</script>
+<script>
+/* Encaixe na pauta: cada bloco começa numa linha do caderno. Mede o topo de cada um, na ordem do documento,
+   e o empurra para a próxima linha; refaz quando as fontes carregam, a largura muda ou algo aparece. */
+(function () {
+  var SELETOR = '.folha > *, .folha section > *, .caminho > *, .ramo > *, .questoes > *, .questao > *, .gabarito > *, ' +
+    '#resumo-cheio > *, .comentario > *, .reta > *, .mudancas > *, .mudanca > *, .par > *, .entrou-saiu > *, ' +
+    '.campo > *, .destino > *, .tour > li, .glossario > div, .lista > li';
+  var linha = 30, agendado = false;
+  function encaixar() {
+    agendado = false;
+    var v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--linha'));
+    if (v > 0) linha = v;
+    var els = Array.prototype.slice.call(document.querySelectorAll(SELETOR));
+    els.forEach(function (el) { el.style.marginTop = ''; });
+    els.forEach(function (el) {
+      if (!el.getClientRects().length) return;
+      var topo = el.getBoundingClientRect().top + window.scrollY;
+      var falta = (linha - (topo % linha)) % linha;
+      if (falta > 0.5 && falta < linha - 0.5) el.style.marginTop = falta + 'px';
+    });
+  }
+  function pedir() { if (!agendado) { agendado = true; requestAnimationFrame(encaixar); } }
+  window.encaixarNaPauta = pedir;
+  pedir();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(pedir);
+  window.addEventListener('resize', pedir);
+  if (window.ResizeObserver) {
+    var ro = new ResizeObserver(pedir);
+    document.querySelectorAll('.folha section').forEach(function (s) { ro.observe(s); });
+  }
+})();
+</script>

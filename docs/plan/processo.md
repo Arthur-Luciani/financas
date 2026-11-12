@@ -272,6 +272,10 @@ e a **revisão da entrega** (o PR final para a `main`).
   `/seguir <decisão>` (destrava; o texto vai para a sessão seguinte como a decisão, e `/seguir` sozinho segue a
   recomendada), `/piloto pausar` e `/piloto status`. O App reage com 👀 ao que entendeu e com 😕 ao que a tabela
   recusa. **Destravar** é uma ação só: o `/seguir`.
+- **O simulator** ([ADR-0051](../adr/0051-entender-antes-de-decidir.md)): a skill `piloto-simulator` gera o mapa de uma
+  área (`map <área>`, tirado do código de hoje, com `arquivo:linha`) e a prova de previsão (`quiz <área>`) num caderno
+  publicado como artifact privado, com as respostas guardadas nele; o visual é fixo e o texto cai na pauta
+  (`tools/caderno.mjs`, [`operacao.md`](../operacao.md#o-piloto)).
 - **Issue pequena** (uma etapa) passa pelo mesmo fluxo, sem plano e sem entrega: o PR vai direto para a
   `main`, e o merge é do usuário.
 
