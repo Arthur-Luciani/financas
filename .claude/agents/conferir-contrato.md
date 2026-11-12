@@ -54,10 +54,12 @@ marcador (sem marcador o portão não libera nada).
    - **Invariantes** ([ADR-0051](../../docs/adr/0051-entender-antes-de-decidir.md), item 4): rode
      `node tools/invariantes.mjs --comparar <base> <sha>` (a base como no passo 3; o script parte do merge-base, como o
      `git diff <base>...<sha>`). Cada invariante em "Sumiram ou mudaram de nome" que "Onde mexe" ou "Decidido" não
-     cita (pelo nome do método, pela classe ou pelo que ela afirma) é `desvio`. As de "Javadoc mudou" e os `@Property`
-     do diff que continuam com o mesmo nome: leia o diff do teste; se ele afirma menos (menos tentativas, um gerador
-     mais estreito, uma asserção a menos), é `achado`, com o arquivo e a linha. Se o script falhar, diga o erro e
-     marque `não verificável`.
+     cita (pelo nome do método, pela classe ou pelo que ela afirma) é `desvio`, e cada uma em "Desligadas" (`@Disabled`)
+     também. As de "Javadoc mudou" e os `@Property` do diff que continuam com o mesmo nome: leia o diff do teste; se ele
+     afirma menos (menos tentativas, um gerador mais estreito, uma asserção a menos), é `achado`, com o arquivo e a
+     linha. Se o script falhar, diga o erro e marque `não verificável`. Se o diff muda o próprio `tools/invariantes.mjs`
+     ou o `tools/area-quente.mjs`, o script não julga a etapa que o mudou: marque `não verificável` e confira os
+     `@Property` direto no diff (`git diff <base>...<sha> -- back/src/test`).
    - **Handoff** da etapa k: preenchido (feito, decisões, pegadinhas, pendências), e **cada pendência com o
      destino** (`→ resolvida aqui`, `→ #N`, `→ resolvida (onde)` ou `→ descartada (por quê)`).
    - **CLAUDE.md**: o diff quebra alguma regra não negociável (dinheiro `double`, dado real, migração

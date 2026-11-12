@@ -171,6 +171,23 @@ describe('extrair', () => {
       { message: /XPropertyTest\.java:2: o @Property não anota um método/ });
   });
 
+  test('o Javadoc do método acima de anotações em várias linhas e de um comentário', () => {
+    const fonte = 'class XPropertyTest {\n\t/** O do método. */\n\t// uma nota\n\t@Label(\n\t\t"x")\n\t@Property(tries = 40,\n\t\t\tseed = "1")\n\tvoid a() {}\n}\n';
+    const [inv] = extrair('back/src/test/java/dev/financas/ledger/XPropertyTest.java', fonte);
+    assert.deepEqual([inv.metodo, inv.linha, inv.javadocDe, inv.javadoc], ['a', 8, 'metodo', 'O do método.']);
+  });
+
+  test('o parêntese dentro de uma string do argumento não engana', () => {
+    const fonte = 'class XPropertyTest {\n\t@Property @Label("saldo :)")\n\tvoid a() {}\n}\n';
+    assert.deepEqual(extrair('back/src/test/java/dev/financas/ledger/XPropertyTest.java', fonte).map((i) => i.metodo), ['a']);
+  });
+
+  test('o @Disabled, acima ou abaixo do @Property, marca a desligada', () => {
+    const fonte = 'class XPropertyTest {\n\t@Disabled("depois")\n\t@Property\n\tvoid a() {}\n\n\t@Property\n\t@org.junit.jupiter.api.Disabled\n\tvoid b() {}\n\n\t@Property\n\tvoid c() {}\n}\n';
+    assert.deepEqual(extrair('back/src/test/java/dev/financas/ledger/XPropertyTest.java', fonte).map((i) => [i.metodo, i.desligada]),
+      [['a', true], ['b', true], ['c', false]]);
+  });
+
   test('o @PropertyDefaults não é @Property', () => {
     const fonte = '@PropertyDefaults(tries = 10)\nclass XPropertyTest {\n}\n';
     assert.deepEqual(extrair('back/src/test/java/dev/financas/ledger/XPropertyTest.java', fonte), []);
@@ -214,7 +231,7 @@ describe('comparar', () => {
 
   test('sem diferença', () => {
     const r = comparar(antes, extrair(LIVRO, livro));
-    assert.deepEqual(r, { sumiram: [], novas: [], javadocMudou: [] });
+    assert.deepEqual(r, { sumiram: [], novas: [], desligadas: [], javadocMudou: [] });
     assert.match(markdownDaComparacao(r, { base: 'main', sha: 'HEAD', mergeBase: 'abcdef0123', total: 3 }),
       /Sem diferença: as 3 invariantes continuam, com o mesmo nome e o mesmo Javadoc\./);
   });
@@ -239,7 +256,23 @@ describe('comparar', () => {
 
   test('a classe que muda de pacote não some', () => {
     const r = comparar(antes, extrair(LIVRO.replace('/domain/', '/domain/balance/'), livro));
-    assert.deepEqual(r, { sumiram: [], novas: [], javadocMudou: [] });
+    assert.deepEqual(r, { sumiram: [], novas: [], desligadas: [], javadocMudou: [] });
+  });
+
+  test('a que passa a levar @Disabled é dita', () => {
+    const depois = extrair(LIVRO, livro.replace('\t@Property\n\tvoid balancesOf', '\t@Disabled\n\t@Property\n\tvoid balancesOf'));
+    const r = comparar(antes, depois);
+    assert.deepEqual(r.desligadas.map((i) => i.metodo), ['balancesOfAllAccountsSumToZero']);
+    assert.match(markdownDaComparacao(r, { base: 'main', sha: 'HEAD', mergeBase: 'abcdef0123', total: 3 }),
+      /### Desligadas \(1\)\n\n- \*\*balances of all accounts sum to zero\*\* \(desligada: `@Disabled`\)/);
+  });
+
+  test('duas classes com o mesmo nome: a que some conta', () => {
+    const outra = LIVRO.replace('/ledger/domain/', '/sources/domain/');
+    const dois = [...antes, ...extrair(outra, livro)];
+    const r = comparar(dois, [...antes, ...extrair(outra, livro.replace('void balanceIsTheSumOfTheEntries', 'void outro'))]);
+    assert.deepEqual(r.sumiram.map((i) => i.metodo), ['balanceIsTheSumOfTheEntries']);
+    assert.deepEqual(r.novas.map((i) => i.metodo), ['outro']);
   });
 });
 
@@ -274,6 +307,18 @@ describe('a árvore e o Git', () => {
     assert.equal(lerCommit('main', { cwd: raiz }).length, 4);
     assert.match(saida(['ledger', '--ref', shas[0]], { cwd: raiz }), /de `[0-9a-f]{40}`, área `ledger`: 3\./);
     assert.throws(() => lerCommit('nao-existe', { cwd: raiz }), { amigavel: true });
+  });
+
+  test('o commit sem teste de propriedade dá a lista vazia', () => {
+    const { raiz } = repositorio([{ 'back/src/test/java/dev/financas/ledger/A.java': 'class A {}\n', 'README.md': 'x\n' }]);
+    assert.deepEqual(lerCommit('HEAD', { cwd: raiz }), []);
+    assert.match(saida(['--comparar', 'HEAD', 'HEAD'], { cwd: raiz }), /Sem diferença: as 0 invariantes/);
+  });
+
+  test('o --comparar recusa a área que não tem invariante dos dois lados', () => {
+    const { raiz } = repositorio([{ [LIVRO]: livro }]);
+    assert.throws(() => saida(['ledgr', '--comparar', 'HEAD', 'HEAD'], { cwd: raiz }),
+      { amigavel: true, message: /nenhuma invariante na área ledgr, nem na base nem no commit; as áreas com invariante: ledger/ });
   });
 
   test('o --comparar parte do merge-base, como o git diff base...sha', () => {

@@ -12,7 +12,8 @@
 // `area-quente.mjs` (o contexto, `ledger`, ou o pacote abaixo da camada, `ledger/transaction`) e filtra a lista.
 // Sem --ref, lê a árvore de trabalho; com --ref, os arquivos daquele commit (`git grep` e `git show`, sem mexer na
 // árvore). O --comparar lê os dois lados como o `git diff <base>...<sha>`: a base é o merge-base dos dois, e a saída
-// diz as invariantes que sumiram (ou mudaram de nome: o nome velho some), as novas e as de Javadoc mudado.
+// diz as invariantes que sumiram (ou mudaram de nome: o nome velho some), as desligadas (`@Disabled`), as novas e as de
+// Javadoc mudado.
 // Um `@Property` que não anota um método é erro: a extração pediria outra regra (o "Parar se" da etapa 5).
 
 import { execFileSync } from 'node:child_process';
@@ -55,10 +56,24 @@ export function limparJavadoc(bloco) {
     .trim();
 }
 
-/** O Javadoc logo antes da linha `indice` (pulando linhas em branco e de anotação), ou null. */
+/**
+ * A primeira linha do bloco de anotações que termina na linha `indice`: sobe enquanto a linha de cima não é branca,
+ * comentário, fim de Javadoc nem fim de código (`;`, `{`, `}`), o que cobre a anotação com argumentos em várias linhas.
+ */
+function inicioDasAnotacoes(linhas, indice) {
+  let i = indice;
+  while (i > 0) {
+    const t = linhas[i - 1].trim();
+    if (!t || t.startsWith('//') || t.endsWith('*/') || /[;{}]$/.test(t)) break;
+    i--;
+  }
+  return i;
+}
+
+/** O Javadoc logo antes do bloco de anotações que termina na linha `indice` (pulando brancos e `//`), ou null. */
 function javadocAntes(linhas, indice) {
-  let i = indice - 1;
-  while (i >= 0 && (!linhas[i].trim() || /^\s*@/.test(linhas[i]))) i--;
+  let i = inicioDasAnotacoes(linhas, indice) - 1;
+  while (i >= 0 && (!linhas[i].trim() || linhas[i].trim().startsWith('//'))) i--;
   if (i < 0 || !linhas[i].trim().endsWith('*/')) return null;
   let inicio = i;
   while (inicio >= 0 && !linhas[inicio].includes('/*')) inicio--;
@@ -77,21 +92,29 @@ function semAnotacoes(texto) {
     if (resto.startsWith('(')) {
       let nivel = 0;
       let i = 0;
+      let aspas = null;
       for (; i < resto.length; i++) {
-        if (resto[i] === '(') nivel++;
-        else if (resto[i] === ')' && --nivel === 0) break;
+        const c = resto[i];
+        if (aspas) {
+          if (c === '\\') i++;
+          else if (c === aspas) aspas = null;
+        } else if (c === '"' || c === "'") aspas = c;
+        else if (c === '(') nivel++;
+        else if (c === ')' && --nivel === 0) break;
       }
       resto = resto.slice(i + 1);
     }
   }
 }
 
+const DESLIGADA = /@(?:[\w.]+\.)?Disabled(?![\w.])/;
 const ANOTACAO_PROPERTY = /^\s*@(?:net\.jqwik\.api\.)?Property(?![\w.])/;
 const METODO = /^\s*(?:(?:public|protected|private|static|final|synchronized)\s+)*(?:<[^>]*>\s*)?[\w.$]+(?:\s*<[^;{}()]*>)?(?:\s*\[\s*\])*\s+(\w+)\s*\(/;
 
 /**
- * As invariantes de um arquivo Java: `{ arquivo, classe, metodo, linha, nome, javadoc, javadocDe }`, com `javadocDe`
- * `metodo`, `classe` ou null (nenhum dos dois). Um `@Property` que não anota um método é erro.
+ * As invariantes de um arquivo Java: `{ arquivo, classe, metodo, linha, nome, javadoc, javadocDe, desligada }`, com
+ * `javadocDe` `metodo`, `classe` ou null (nenhum dos dois) e `desligada` quando o método leva `@Disabled`. Um
+ * `@Property` que não anota um método é erro.
  */
 export function extrair(arquivo, fonte) {
   const linhas = fonte.split(/\r?\n/);
@@ -118,6 +141,7 @@ export function extrair(arquivo, fonte) {
       nome: palavras(metodo),
       javadoc: doMetodo ?? javadocDaClasse,
       javadocDe: doMetodo ? 'metodo' : javadocDaClasse ? 'classe' : null,
+      desligada: DESLIGADA.test(linhas.slice(inicioDasAnotacoes(linhas, i), linhaDoMetodo).join('\n')),
     });
   });
   return invariantes;
@@ -135,24 +159,43 @@ export const areasComInvariante = (invariantes) => [...new Set(invariantes.flatM
 const ordem = (a, b) => areaDe(a.arquivo).localeCompare(areaDe(b.arquivo)) || a.arquivo.localeCompare(b.arquivo) || a.linha - b.linha;
 const chave = (inv) => `${inv.classe}.${inv.metodo}`;
 
-/** Lado a lado: as que sumiram (ou mudaram de nome), as novas e as de Javadoc mudado, pela classe e o método. */
+/**
+ * Lado a lado, pela classe e o método (a classe que muda de pacote não some): as que sumiram (ou mudaram de nome), as
+ * novas, as que passaram a levar `@Disabled` e as de Javadoc mudado. A mesma chave dos dois lados (duas classes com o
+ * mesmo nome) casa na ordem do arquivo e da linha, e a que sobra conta.
+ */
 export function comparar(antes, depois) {
-  const porChave = (lista) => new Map(lista.map((inv) => [chave(inv), inv]));
+  const porChave = (lista) => {
+    const mapa = new Map();
+    for (const inv of [...lista].sort((x, y) => x.arquivo.localeCompare(y.arquivo) || x.linha - y.linha)) {
+      if (!mapa.has(chave(inv))) mapa.set(chave(inv), []);
+      mapa.get(chave(inv)).push(inv);
+    }
+    return mapa;
+  };
   const a = porChave(antes);
   const d = porChave(depois);
-  return {
-    sumiram: [...a.values()].filter((inv) => !d.has(chave(inv))).sort(ordem),
-    novas: [...d.values()].filter((inv) => !a.has(chave(inv))).sort(ordem),
-    javadocMudou: [...d.values()]
-      .filter((inv) => a.has(chave(inv)) && a.get(chave(inv)).javadoc !== inv.javadoc)
-      .sort(ordem)
-      .map((inv) => ({ antes: a.get(chave(inv)), depois: inv })),
-  };
+  const resultado = { sumiram: [], novas: [], desligadas: [], javadocMudou: [] };
+  for (const k of new Set([...a.keys(), ...d.keys()])) {
+    const de = a.get(k) ?? [];
+    const para = d.get(k) ?? [];
+    resultado.sumiram.push(...de.slice(para.length));
+    resultado.novas.push(...para.slice(de.length));
+    for (let i = 0; i < Math.min(de.length, para.length); i++) {
+      if (para[i].desligada && !de[i].desligada) resultado.desligadas.push(para[i]);
+      if (para[i].javadoc !== de[i].javadoc) resultado.javadocMudou.push({ antes: de[i], depois: para[i] });
+    }
+  }
+  resultado.sumiram.sort(ordem);
+  resultado.novas.sort(ordem);
+  resultado.desligadas.sort(ordem);
+  resultado.javadocMudou.sort((x, y) => ordem(x.depois, y.depois));
+  return resultado;
 }
 
 const item = (inv) => {
   const doc = inv.javadoc ? ` — ${inv.javadocDe === 'classe' ? '(Javadoc da classe) ' : ''}${inv.javadoc}` : ' — (sem Javadoc)';
-  return [`- **${inv.nome}**${doc}`, `  \`${chave(inv)}\`, \`${inv.arquivo}:${inv.linha}\``];
+  return [`- **${inv.nome}**${inv.desligada ? ' (desligada: `@Disabled`)' : ''}${doc}`, `  \`${chave(inv)}\`, \`${inv.arquivo}:${inv.linha}\``];
 };
 
 /** A lista em Markdown, uma seção por área. */
@@ -177,13 +220,14 @@ export function markdown(invariantes, { origem, area = null, todas = invariantes
 }
 
 /** O --comparar em Markdown. */
-export function markdownDaComparacao({ sumiram, novas, javadocMudou }, { base, sha, mergeBase, total, area = null }) {
+export function markdownDaComparacao({ sumiram, novas, desligadas = [], javadocMudou }, { base, sha, mergeBase, total, area = null }) {
   const saida = [`Invariantes de \`${base}\` (o merge-base \`${mergeBase.slice(0, 7)}\`) contra \`${sha}\`${area ? `, área \`${area}\`` : ''}.`];
-  if (!sumiram.length && !novas.length && !javadocMudou.length) {
+  if (!sumiram.length && !novas.length && !desligadas.length && !javadocMudou.length) {
     saida.push('', `Sem diferença: as ${total} invariantes continuam, com o mesmo nome e o mesmo Javadoc.`);
     return saida.join('\n');
   }
   if (sumiram.length) saida.push('', `### Sumiram ou mudaram de nome (${sumiram.length})`, '', ...sumiram.flatMap(item));
+  if (desligadas.length) saida.push('', `### Desligadas (${desligadas.length})`, '', ...desligadas.flatMap(item));
   if (novas.length) saida.push('', `### Novas (${novas.length})`, '', ...novas.flatMap(item));
   if (javadocMudou.length) {
     saida.push('', `### Javadoc mudou (${javadocMudou.length})`, '');
@@ -204,7 +248,7 @@ const git = (exec, cwd, args) => {
   try {
     return exec('git', args, { cwd });
   } catch (erro) {
-    if (erro.status === 1 && args[0] === 'grep') return ''; // o git grep sem achado sai com 1
+    if (erro.status === 1 && args.includes('grep')) return ''; // o git grep sem achado sai com 1
     throw falha(`git ${args.join(' ')}: ${(erro.stderr || erro.message || '').toString().trim()}`);
   }
 };
@@ -264,8 +308,13 @@ export function principal(argv, { exec = executar, cwd = RAIZ_PADRAO, escrever =
   if (opcoes.comparar) {
     const { base, sha } = opcoes.comparar;
     const mergeBase = git(exec, cwd, ['merge-base', '--end-of-options', base, sha]).trim();
-    const antes = filtrar(lerCommit(mergeBase, { exec, cwd }), opcoes.area);
-    const depois = filtrar(lerCommit(sha, { exec, cwd }), opcoes.area);
+    const [todasAntes, todasDepois] = [lerCommit(mergeBase, { exec, cwd }), lerCommit(sha, { exec, cwd })];
+    if (opcoes.area && !filtrar([...todasAntes, ...todasDepois], opcoes.area).length) {
+      const areas = areasComInvariante([...todasAntes, ...todasDepois]);
+      throw falha(`nenhuma invariante na área ${opcoes.area}, nem na base nem no commit; as áreas com invariante: ${areas.join(', ') || 'nenhuma'}`);
+    }
+    const antes = filtrar(todasAntes, opcoes.area);
+    const depois = filtrar(todasDepois, opcoes.area);
     const resultado = comparar(antes, depois);
     escrever(opcoes.json
       ? JSON.stringify({ base, sha, mergeBase, area: opcoes.area, total: antes.length, ...resultado }, null, 2)
