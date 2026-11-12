@@ -247,8 +247,9 @@ plano (item 4). O usuário entra em três momentos: o **discovery** (o contrato)
 e a **revisão da entrega** (o PR final para a `main`).
 
 - **O estado** de cada issue fica em `estado/<N>.json` na branch `piloto`, e só o workflow escreve nele: o estado
-  (`aguardando_plano`, `disparada`, `executando`, `parada`, `em_revisao`, `entrega_aberta`, `pausada`, `concluida`),
-  a etapa, desde quando, o PR, a pergunta em aberto, a resposta e o histórico das transições. A tabela de transições
+  (`discovery`, `aguardando_plano`, `disparada`, `executando`, `parada`, `em_revisao`, `entrega_aberta`, `pausada`,
+  `concluida`), a etapa, desde quando, o PR, a pergunta em aberto, a resposta, os artefatos do simulator e o histórico
+  das transições. A tabela de transições
   está no [plano](piloto-legivel.md) e no `tools/piloto.test.mjs`.
 - **A orquestração** é o workflow `piloto.yml`, sem LLM: cada evento (comando, evento da sessão, CI, merge, relógio)
   passa pela `transicao` e vira efeitos. No merge de uma etapa na entrega, marca o `[x]` e dispara a próxima sessão
@@ -267,15 +268,21 @@ e a **revisão da entrega** (o PR final para a `main`).
 - **Na issue, quem fala é o GitHub App do Piloto**: um **painel** editado no lugar (estado, etapa k de n, há quanto
   tempo, a sessão, a entrega e uma tabela das etapas com o PR de cada uma), a **parada** num formato fixo (a pergunta,
   as opções com a recomendada, a resposta pronta e o já feito num `<details>`), a recusa do contrato e o aviso de
-  entrega pronta. O App também abre o PR final, que assim roda o CI.
+  entrega pronta. O painel tem a seção **Artefatos** (o link de cada mapa, prova e debrief, que já nasce no
+  discovery, antes do `/piloto iniciar`). O App comenta o **resultado de cada prova** (montado a partir dos campos que a
+  sessão manda no evento `prova`) e abre uma **`ideia`** para cada resposta "o sistema está estranho". O App também
+  abre o PR final, que assim roda o CI.
 - **Os comandos**, só do dono do repositório, na primeira linha de um comentário na issue: `/piloto iniciar`,
   `/seguir <decisão>` (destrava; o texto vai para a sessão seguinte como a decisão, e `/seguir` sozinho segue a
-  recomendada), `/piloto pausar` e `/piloto status`. O App reage com 👀 ao que entendeu e com 😕 ao que a tabela
+  recomendada), `/piloto pausar`, `/piloto status` e `/piloto prova` (pede a sessão que lê as respostas da prova do
+  debrief, com a entrega aberta ou concluída). O App reage com 👀 ao que entendeu e com 😕 ao que a tabela
   recusa. **Destravar** é uma ação só: o `/seguir`.
 - **O simulator** ([ADR-0051](../adr/0051-entender-antes-de-decidir.md)): a skill `piloto-simulator` gera o mapa de uma
   área (`map <área>`, tirado do código de hoje, com `arquivo:linha`) e a prova de previsão (`quiz <área>`) num caderno
   publicado como artifact privado, com as respostas guardadas nele; o visual é fixo e o texto cai na pauta
-  (`tools/caderno.mjs`, [`operacao.md`](../operacao.md#o-piloto)).
+  (`tools/caderno.mjs`, [`operacao.md`](../operacao.md#o-piloto)). A sessão avisa o Piloto por evento: o `artefato`
+  ao publicar (numa issue sem estado, ele cria o estado `discovery` e o painel) e a `prova` depois de ler as
+  respostas.
 - **O discovery** ([ADR-0051](../adr/0051-entender-antes-de-decidir.md)): a skill `piloto-discovery` (era o
   `preparar`; uso `/piloto-discovery <N>`) lê a issue, **entende** a área antes de decidir (o `node
   tools/area-quente.mjs` conta as issues e os bugs por área nos últimos 30 dias e sugere a quente; o usuário decide se

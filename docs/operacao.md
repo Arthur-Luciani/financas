@@ -717,9 +717,13 @@ depender do PC ligado), e sempre com o `tools/piloto.mjs` da `main`. O fluxo e o
 
 **O estado.** Cada issue do Piloto tem um `estado/<N>.json` na branch **`piloto`**, que guarda só isso (como a
 `pr-assets` guarda só anexos) e não tem histórico em comum com a `main`: ela nasce, na primeira gravação, de um commit
-sem pai com um `README.md`. O arquivo diz o estado (`aguardando_plano`, `disparada`, `executando`, `parada`,
-`em_revisao`, `entrega_aberta`, `pausada` ou `concluida`), a etapa, desde quando, as tentativas, a entrega, o PR, o
-comentário do painel, a sessão, a pergunta em aberto, a resposta e as últimas 200 transições. **Só o workflow
+sem pai com um `README.md`. O arquivo diz o estado (`discovery`, `aguardando_plano`, `disparada`, `executando`,
+`parada`, `em_revisao`, `entrega_aberta`, `pausada` ou `concluida`), a etapa, desde quando, as tentativas, a entrega,
+o PR, o comentário do painel, a sessão, a pergunta em aberto, a resposta, os artefatos do simulator (`artefatos`:
+`[{ tipo, url, em }]`, o `tipo` em `mapa`, `prova` ou `debrief`), a prova do debrief (`provaDoDebrief`: `null`,
+`pendente`, `pedida` ou `respondida`) e as últimas 200 transições. `discovery` é a issue que já tem artefato, mas ainda
+não pediu o `/piloto iniciar`: o vigia a ignora, e o `iniciar` parte dela como da issue sem estado, guardando os
+artefatos. **Só o workflow
 escreve**, com o `GITHUB_TOKEN`, pela API de conteúdo (`PUT /contents/estado/<N>.json` com o `sha`); o grupo de
 `concurrency` processa um evento por vez, e o commit na `piloto` não dispara o CI. Cada transição é um commit
 `piloto: #<N> <de> → <para> (<evento>)`, então "em que pé está a #N?" se responde com
@@ -730,9 +734,9 @@ mão. A etapa da vez continua sendo o primeiro item sem `[x]` do checklist, que 
 |---|---|
 | `workflow_run` do CI de um PR com base `entrega/*`, ou um comentário com `<!-- conferir-contrato: … -->` num PR | **Portão** (o `if` do job pula o CI dos outros PRs, e o do `workflow_run` sem `pull_requests`, sem gastar minutos: o portão não agiria neles, e o vigia passa todo PR de etapa aberto pelo portão a cada hora; #528): se o PR é da etapa da vez, com base `entrega/*`, CI verde no SHA atual, parecer `aprovado` para esse SHA e `Revisar: não`, a issue em `em_revisao` recebe o `aprovado`: squash na entrega, a branch da etapa apagada (a `entrega/*` e a de fork ficam; falha ao apagar é só aviso), o `[x]` e a próxima sessão disparada (ou o PR final aberto, se era a última). Tudo no mesmo job, porque o que o `GITHUB_TOKEN` faz não dispara outros workflows |
 | `pull_request` fechado e mergeado, base `entrega/**` | O merge do usuário numa etapa `Revisar: sim` (`mergeada`): marca o `[x]` e dispara a próxima ou abre o PR final |
-| `issue_comment` numa issue (não PR), do dono do repositório, com `/piloto` ou `/seguir` | **Os comandos** (veja abaixo): a primeira linha vira `iniciar`, `seguir`, `pausar` ou `status`, e o App reage no comentário |
+| `issue_comment` numa issue (não PR), do dono do repositório, com `/piloto` ou `/seguir` | **Os comandos** (veja abaixo): a primeira linha vira `iniciar`, `seguir`, `pausar`, `status` ou `prova`, e o App reage no comentário |
 | `issues` fechada | A issue com estado vai para `concluida` |
-| `repository_dispatch` com `event_type: piloto` | **Os eventos da sessão** (`comecei`, `parei`, `pr`; veja abaixo): a sessão da etapa diz que começou, que parou com uma pergunta ou que abriu o PR, e a issue anda na tabela. Outro `event_type` é ignorado |
+| `repository_dispatch` com `event_type: piloto` | **Os eventos da sessão** (`comecei`, `parei`, `pr`, `artefato` e `prova`; veja abaixo): a sessão da etapa diz que começou, que parou com uma pergunta ou que abriu o PR, e a issue anda na tabela; a do simulator diz que publicou um artefato ou manda o resultado de uma prova. Outro `event_type` é ignorado |
 | `schedule` (de hora em hora, no minuto 17) e `push` na `main` em `docs/plan/**` | **Vigia**: lê os estados da branch `piloto` e entrega o relógio a cada issue. Redispara a sessão pedida há mais de 1 hora sem `comecei`, a que está em `executando` sem sinal há mais de 6 horas e a do PR de etapa parado há mais de 2 horas por motivo da sessão (CI vermelho, parecer reprovado ou ausente, conflito), somando uma tentativa; na terceira, a issue vai para `parada` com uma pergunta do próprio Piloto. Também cobre o evento perdido na fila: o PR em revisão que passa no portão é mergeado, o já mergeado segue, a issue fechada vai para `concluida` e a que esperava o plano é disparada quando ele chega à `main` |
 | `workflow_dispatch` | Com o número de uma issue, o mesmo que o `/piloto iniciar`: confere o contrato e dispara, espera o plano (`aguardando_plano`) ou, com o PR da etapa aberto, vai para `em_revisao`; sem número, roda o vigia |
 
@@ -778,15 +782,24 @@ Para conferir: Actions → Piloto → Run workflow sem número (o vigia) e veja 
 editado no lugar depois, pelo id guardado em `painel` no estado (se ele sumiu, nasce outro): a primeira linha diz o
 estado em palavras, com um emoji, a etapa (`k de n`) e há quanto tempo; depois a sessão, a entrega e o PR; uma tabela
 das etapas com o título do checklist, ✅ (feita), ▶️ (a da vez, andando), ⏸️ (a da vez, parada ou pausada) ou — e o PR
-de cada uma (os mergeados na entrega e o do estado); e, por último, os comandos que valem no estado. A **parada**
+de cada uma (os mergeados na entrega e o do estado); a seção **Artefatos**, com uma linha por artefato (o tipo, o link
+e o dia) e a linha "Prova do debrief: pendente | pedida | respondida"; e, por último, os comandos que valem no estado.
+A **parada**
 (`<!-- piloto:parada etapa=<k> -->`) tem formato fixo: o título "⏸️ Etapa k parada: preciso de uma decisão", a
 pergunta e o porquê, uma tabela das opções com a recomendada em negrito, a resposta pronta (`/seguir <letra>`) e, num
 `<details>`, o que já foi feito e a branch. A **recusa** do `iniciar` lista o que falta no contrato; o **aviso de
-entrega** dá o número do PR final. Os textos são as funções `textoDoPainel`, `textoDaParada`, `textoDaRecusa` e
-`textoDaEntrega` do `tools/piloto.mjs`, com o Markdown fixado nos testes.
+entrega** dá o número do PR final. A **prova** (`<!-- piloto:prova id=<id> -->`) tem o título com a área e a
+origem, o link do artefato, o placar e uma linha por questão (✅ ou ❌, o resumo, a resposta e a certeza); na errada,
+a certa, o "por quê" e o destino ("eu não sabia" ou "o sistema está estranho", com a ideia aberta); "sei e errou" sai
+com ⚠️ e em negrito. Para cada "o sistema está estranho", o App abre uma **`ideia`** com o título "O sistema está
+estranho: <resumo>" e o corpo do formulário de ideia (Motivação, O que explorar, Em aberto), com o marcador
+`<!-- piloto:ideia prova=<id> questao=<q> -->`; a ideia que já existe com o mesmo marcador não se repete. O texto que
+veio da sessão entra numa linha, sem comentário HTML e com cada menção (`@nome`) entre crases. Os textos são as funções
+`textoDoPainel`, `textoDaParada`, `textoDaRecusa`, `textoDaEntrega`, `textoDaProva` e `textoDaIdeia` do
+`tools/piloto.mjs`, com o Markdown fixado nos testes.
 
-**A ordem dos efeitos.** A `transicao` devolve os efeitos como dados (`mergear`, `marcar`, `pr_final`, `comentar`,
-`painel`, `reagir`, `disparar`), e o `executar` os faz sempre assim: todos menos o `disparar`, a gravação do estado e
+**A ordem dos efeitos.** A `transicao` devolve os efeitos como dados (`mergear`, `marcar`, `pr_final`, `ideias`,
+`comentar`, `painel`, `reagir`, `disparar`), e o `executar` os faz sempre assim: todos menos o `disparar`, a gravação do estado e
 o `disparar` por último (e, se o gatilho devolveu a URL da sessão, uma segunda gravação com ela). Se algo falha antes
 da gravação, a transição não é gravada, e o próximo evento ou o vigia a refaz; se o disparo falha, o estado já diz
 `disparada`, e o relógio redispara depois de 1 hora.
@@ -816,6 +829,26 @@ são obrigatórios, e a etapa tem de ser a do estado (`eventoDaSessao` em `tools
 o que é da pergunta vai em `dados`. Se o `dispatches` falha 3 vezes, a sessão encerra sem comentar, e o relógio a pede
 de novo. A sessão não sabe a própria URL: quem a guarda no estado é o workflow, com a resposta do gatilho.
 
+O `artefato` e a `prova` vêm das sessões do simulator (o discovery, o `curta`, a leitura da prova do debrief), não
+levam etapa e valem sem estado. O `artefato` leva `dados.tipo` (`mapa`, `prova` ou `debrief`) e `dados.url`
+(`https://claude.ai/artifact/<id>` ou `https://claude.ai/code/artifact/<id>`): numa issue sem estado, cria o estado
+`discovery` e o painel; com estado, entra em `artefatos` (a mesma URL não se repete), e o painel o mostra. A `prova`
+leva o resultado, campo a campo, e o App monta o comentário (a sessão não manda Markdown):
+
+```json
+{ "event_type": "piloto", "client_payload": { "issue": 512, "evento": "prova", "dados": {
+  "id": "537-mapa-classificacao-1", "origem": "discovery", "area": "classificação",
+  "artefato": "https://claude.ai/artifact/…",
+  "questoes": [ { "id": "regra-muda", "resumo": "…", "resposta": "…", "certeza": "sei", "acertou": false,
+                  "certa": "…", "porque": "…", "destino": "estranho" } ] } } }
+```
+
+A `origem` é `discovery`, `bug`, `debrief` ou `avulsa`; de 1 a 10 questões, cada uma com `id`, `resumo` e `resposta`
+(até 300 caracteres), `certeza` (`chute`, `acho` ou `sei`) e `acertou`; na errada, `certa` (até 300), `porque` (até
+1500, vazio vale) e `destino` (`nao_sabia` ou `estranho`). O que passa dos limites ou falta é recusado com um
+`::warning::`. A `prova` abre as ideias e comenta em qualquer estado; sem estado, não cria estado (não há painel a
+manter); com estado, atualiza o painel, e a de `origem: debrief` deixa a prova do debrief `respondida`.
+
 **Quem pode liberar.** Só vale como parecer o comentário de `OWNER`, `MEMBER` ou `COLLABORATOR` do repositório, e o
 `sha=` do marcador tem de ser o do `head` do PR (ao menos 7 caracteres): um push depois do parecer o invalida. A
 sessão comenta com a conta do usuário, então passa.
@@ -830,9 +863,11 @@ maiúsculas (`lerComando` em `tools/piloto.mjs`):
 | `/seguir <decisão>` | destrava a `parada`: o texto depois da palavra (e o resto do comentário, que é contexto) vai para `resposta`, e a sessão seguinte o lê; `/seguir` sozinho segue a opção recomendada |
 | `/piloto pausar` | para de disparar sessões (`pausada`, guardando o estado de antes); `/piloto iniciar` recomeça |
 | `/piloto status` | atualiza o painel, sem mudar o estado |
+| `/piloto prova` | em `entrega_aberta` ou `concluida`, com o artefato `debrief` e a prova dele não `respondida`: pede a sessão que lê as respostas do debrief (a mesma tarefa "etapa", que acha o pedido pelo `provaDoDebrief: pedida`); repetir com `pedida` pede de novo |
 
 Comando que a tabela aceita ganha a reação 👀 do App; o que ela recusa (um `/seguir` fora de `parada`, um
-`/piloto iniciar` numa issue que já está no Piloto ou fechada, um `/piloto status` numa issue fora dele) ganha 😕 e
+`/piloto iniciar` numa issue que já está no Piloto ou fechada, um `/piloto status` numa issue fora dele, um
+`/piloto pausar` em `discovery`, um `/piloto prova` sem o debrief) ganha 😕 e
 um `::warning::` no log, sem mudar nada. Comentário de outra pessoa, de PR, ou que não começa por um comando não
 roda nada (o `if` do job já filtra o autor e o texto). O comando sem reação nenhuma depois de alguns minutos se perdeu
 na fila do `concurrency` (o GitHub guarda um só run pendente por grupo): comente de novo. O painel lista, no fim, os comandos que valem no estado. O
@@ -875,7 +910,9 @@ em `prova/<id da questão>`. O visual mora nos modelos `.claude/skills/piloto-si
 encaixa. Antes de publicar, `node tools/caderno.mjs medir <página> [--fotos <pasta>]` abre a página no Chromium do
 Playwright em 1440×900 e 390×844 e lista as linhas de texto fora da pauta (a correção é no conteúdo, nunca no CSS);
 com `--fotos`, salva os prints e o `legendas.json` que o `comprovar-pr publicar <PR> --saida <pasta>` publica. A
-página só leva código e dados da demonstração, nunca dado real.
+página só leva código e dados da demonstração, nunca dado real. Ao publicar, a sessão manda o evento `artefato` com o
+link (o painel da issue o mostra); depois de ler as respostas, o evento `prova`, e o App comenta o resultado e abre as
+ideias do "o sistema está estranho".
 
 **O discovery.** A skill `piloto-discovery` (era o `preparar`; [ADR-0051](adr/0051-entender-antes-de-decidir.md),
 item 2) é a sessão interativa que leva a issue ao contrato: lê, entende a área, resolve o "Em aberto", fatia e escreve

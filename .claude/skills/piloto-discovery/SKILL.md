@@ -44,11 +44,11 @@ problema ainda acontece. Cheque o estado: o checklist (etapas já feitas à mão
      o mapa, cada ponto em que a explicação diverge do código (uma palavra trocada, um caminho que não existe, uma
      garantia que nenhum teste afirma);
    - a prova: a do fim do mapa (ou `piloto-simulator quiz <área>`, se o mapa saiu antes). Quando o usuário disser que
-     respondeu, leia as respostas (`piloto-simulator`, "Ler as respostas") e **transcreva o resultado na conversa**:
-     cada questão numa linha, com a resposta, a certeza e, na errada, a certa, o "por quê" e o destino; "sei e errou"
-     em destaque. Cada `nao_sabia` ganha a explicação; cada `estranho` é candidato a uma `ideia`, que o usuário decide
-     abrir (template do tipo, um rótulo, fora do Piloto). O envio do resultado pelo evento `prova` chega na etapa 3 do
-     plano `docs/plan/piloto-ensina.md`; até lá, a conversa é o registro.
+     respondeu, leia as respostas (`piloto-simulator`, "Ler as respostas"), mostre o resultado na conversa ("sei e
+     errou" em destaque; cada `nao_sabia` ganha a explicação) e **mande-o ao Piloto** no evento `prova`, com
+     `origem: discovery`: o App comenta o resultado na issue e abre uma `ideia` para cada `estranho` (você não abre a
+     ideia nem comenta). Ao publicar o mapa, a skill já mandou o evento `artefato`, e o painel da issue (que nasce aí,
+     no estado `discovery`) traz o link.
 5. **Fora da área quente**, ofereça os três; o usuário escolhe quais quer (ou nenhum).
 6. **Proposta vaga** (o usuário não consegue dizer o comportamento esperado): antes do contrato, um protótipo
    descartável sobre a demonstração (`docs/desenvolvimento.md`), **fora do repositório** (no diretório de rascunho da
