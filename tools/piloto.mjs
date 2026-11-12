@@ -369,8 +369,11 @@ export const DESTINOS = ['nao_sabia', 'estranho'];
 /** Os limites do evento `prova`: cabem num comentário do GitHub e no `client_payload`. */
 export const LIMITES_DA_PROVA = { questoes: 10, resumo: 300, resposta: 300, certa: 300, porque: 1500, area: 100 };
 const URL_DE_ARTEFATO = /^https:\/\/claude\.ai\/(?:code\/)?artifact\/[A-Za-z0-9_-]+$/;
-/** O id da prova e o da questão vão nos marcadores: só letras, números, ponto, sublinhado e hífen. */
-const ID_DA_PROVA = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
+/**
+ * O id da prova e o da questão vão nos marcadores: só letras (com acento), números, ponto, sublinhado, barra e hífen,
+ * sem espaço nem `>` (o `-->` fecharia o comentário).
+ */
+const ID_DA_PROVA = /^[\p{L}\p{N}][\p{L}\p{N}._/-]{0,99}$/u;
 const inteiroPositivo = (v) => {
   const n = typeof v === 'string' && /^\d+$/.test(v.trim()) ? Number(v) : v;
   return Number.isInteger(n) && n > 0 ? n : null;
@@ -391,7 +394,7 @@ function artefatoDaSessao(dados, issue) {
 function provaDaSessao(dados, issue) {
   const aviso = (motivo) => ({ aviso: `a prova da #${issue} ${motivo}` });
   const curto = (t, max) => textoCheio(t) && t.length <= max;
-  if (typeof dados.id !== 'string' || !ID_DA_PROVA.test(dados.id)) return aviso('não traz o id (letras, números, ponto, sublinhado e hífen, até 100)');
+  if (typeof dados.id !== 'string' || !ID_DA_PROVA.test(dados.id)) return aviso('não traz o id (letras, números, ponto, sublinhado, barra e hífen, até 100)');
   if (!ORIGENS_DA_PROVA.includes(dados.origem)) return aviso(`tem a origem ${dados.origem ?? '(nenhuma)'} (${ORIGENS_DA_PROVA.join(', ')})`);
   if (!curto(dados.area, LIMITES_DA_PROVA.area)) return aviso(`não traz a área (até ${LIMITES_DA_PROVA.area} caracteres)`);
   if (typeof dados.artefato !== 'string' || !URL_DE_ARTEFATO.test(dados.artefato.trim())) return aviso('não traz a URL do artifact');
@@ -747,11 +750,13 @@ const DESTINO_EM_PALAVRAS = { nao_sabia: 'eu não sabia', estranho: 'o sistema e
 /**
  * O texto que veio da sessão, pronto para ir na voz do App: numa linha, sem comentário HTML (nem um `<!--` ou `-->`
  * solto, que esconderia o resto ou forjaria um marcador do Piloto) e com cada menção (`@nome`) entre crases, para não
- * notificar ninguém.
+ * notificar ninguém. A crase do texto vira aspas simples: uma solta casaria com a da menção e a deixaria de fora.
+ * O `@` depois de letra ou número (um email) não é menção, e fica.
  */
 export function falaDaSessao(texto) {
   return numaLinha(String(texto ?? '').replace(/<!--[\s\S]*?-->/g, ' ').replace(/<!--|-->/g, ' '))
-    .replace(/(^|[^\w`])@([A-Za-z0-9][A-Za-z0-9-]*(?:\/[A-Za-z0-9._-]+)?)/g, '$1`@$2`')
+    .replace(/`/g, "'")
+    .replace(/(^|[^\p{L}\p{N}])@([A-Za-z0-9][A-Za-z0-9-]*(?:\/[A-Za-z0-9._-]+)?)/gu, '$1`@$2`')
     .replace(/\s{2,}/g, ' ');
 }
 
@@ -794,7 +799,9 @@ const TITULO_DA_IDEIA = 120;
  */
 export function textoDaIdeia(prova, q, issue) {
   const inteiro = `O sistema está estranho: ${falaDaSessao(q.resumo)}`;
-  const titulo = inteiro.length > TITULO_DA_IDEIA ? `${inteiro.slice(0, TITULO_DA_IDEIA - 1).trimEnd()}…` : inteiro;
+  // Por caractere, e não por unidade UTF-16: o corte no meio de um emoji deixaria meio par no título.
+  const letras = Array.from(inteiro);
+  const titulo = letras.length > TITULO_DA_IDEIA ? `${letras.slice(0, TITULO_DA_IDEIA - 1).join('').trimEnd()}…` : inteiro;
   const porque = falaDaSessao(q.porque);
   const corpo = [
     marcadorDaIdeia(prova.id, q.id),
@@ -1116,8 +1123,9 @@ const REACOES = { entendi: 'eyes', confuso: 'confused' };
 /**
  * Faz os efeitos menos o `disparar`, na ordem em que vieram, e devolve o que eles acrescentam ao estado (`painel`,
  * `pr`) e o evento que um deles gera (o `mergeada` do `mergear`). Cada um é idempotente: o `[x]` já marcado, o PR
- * final que já existe, o painel editado e a ideia com o mesmo marcador não se repetem. As `ideias` vêm antes do
- * comentário da prova, que cita o número de cada uma.
+ * final que já existe, o painel editado e a ideia com o mesmo marcador não se repetem; o comentário da prova, sim (a
+ * prova mandada de novo, com mais respostas, é outro resultado). As `ideias` vêm antes do comentário da prova, que
+ * cita o número de cada uma.
  */
 async function fazerEfeitos(ctx, n, estado, efeitos, evento) {
   const extra = {};
@@ -1179,7 +1187,9 @@ async function aplicar(ctx, n, evento) {
   // fora do Piloto, só o iniciar tem linha na tabela); os outros eventos só ficam no log.
   const valeSemEstado = ['iniciar', 'artefato', 'prova'].includes(evento.tipo);
   if (!estado && !valeSemEstado && !evento.comentario) { ctx.log(`#${n} não está no Piloto: ${evento.tipo} ignorado.`); return; }
-  const contexto = !estado && evento.tipo !== 'iniciar' ? { agora: ctx.agora, issue: n } : await montarContexto(ctx, n, evento);
+  // O artefato e a prova da sessão não leem nada da issue: as linhas deles só usam o relógio.
+  const semLeitura = evento.tipo === 'artefato' || (evento.tipo === 'prova' && evento.prova) || (!estado && evento.tipo !== 'iniciar');
+  const contexto = semLeitura ? { agora: ctx.agora, issue: n } : await montarContexto(ctx, n, evento);
   if (evento.tipo === 'iniciar' && !contexto.aberta) {
     ctx.log(`::warning::#${n} está fechada: iniciar ignorado.`);
     await fazerEfeitos(ctx, n, estado, [{ tipo: 'reagir', reacao: 'confuso' }], evento);

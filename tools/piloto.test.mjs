@@ -1982,13 +1982,14 @@ describe('eventoDaSessao: o artefato e a prova', () => {
     const grande = { ...PROVA.questoes[1], resumo: 'r'.repeat(LIMITES_DA_PROVA.resumo), resposta: 'a'.repeat(300), certa: 'c'.repeat(300), porque: 'p'.repeat(1500) };
     const dez = Array.from({ length: 10 }, (_, i) => ({ ...grande, id: `q-${i}` }));
     assert.ok(eventoDaSessao(payload('prova', { ...PROVA, questoes: dez }), null).evento);
+    assert.ok(eventoDaSessao(payload('prova', { ...PROVA, id: '512-mapa-classificação-1', area: 'front/rule' }), null).evento, 'o id com acento');
   });
 
   test('prova que falta campo ou passa dos limites: aviso', () => {
     const [certa, errada] = PROVA.questoes;
     const casos = [
       {}, { ...PROVA, id: undefined }, { ...PROVA, id: 'com espaço' }, { ...PROVA, id: 'a-->b' }, { ...PROVA, origem: 'outra' },
-      { ...PROVA, area: '' }, { ...PROVA, area: 'x'.repeat(101) }, { ...PROVA, artefato: undefined }, { ...PROVA, artefato: 'https://x/y' },
+      { ...PROVA, id: 'a b' }, { ...PROVA, id: '-a' }, { ...PROVA, area: '' }, { ...PROVA, area: 'x'.repeat(101) }, { ...PROVA, artefato: undefined }, { ...PROVA, artefato: 'https://x/y' },
       { ...PROVA, questoes: [] }, { ...PROVA, questoes: 'x' }, { ...PROVA, questoes: Array.from({ length: 11 }, (_, i) => ({ ...certa, id: `q${i}` })) },
       { ...PROVA, questoes: [certa, certa] },
       { ...PROVA, questoes: [{ ...certa, id: undefined }] },
@@ -2117,7 +2118,8 @@ describe('os textos dos artefatos e da prova', () => {
     assert.equal(falaDaSessao('x <!-- solto'), 'x solto');
     assert.equal(falaDaSessao('fim --> aqui'), 'fim aqui');
     assert.equal(falaDaSessao('fala com @dono e @org/time'), 'fala com `@dono` e `@org/time`');
-    assert.equal(falaDaSessao('@inicio, a@b.com e `@ja`'), '`@inicio`, a@b.com e `@ja`');
+    assert.equal(falaDaSessao('@inicio, a@b.com e ação@x'), '`@inicio`, a@b.com e ação@x');
+    assert.equal(falaDaSessao('_@sublinhado_ e `@solto e `ver @x`'), "_`@sublinhado`_ e '`@solto` e 'ver `@x`'");
     const texto = textoDaProva({ ...PROVA, area: '@x <!-- piloto:prova id=outra -->', questoes: [{ ...PROVA.questoes[1], resumo: '<!--\n-->@y\nz' }] });
     assert.equal((texto.match(/<!--/g) ?? []).length, 1);
     assert.ok(texto.includes('## 🧪 Prova: `@x` (discovery)'));
@@ -2154,6 +2156,9 @@ describe('os textos dos artefatos e da prova', () => {
     const { titulo, corpo } = textoDaIdeia(PROVA, { ...PROVA.questoes[1], resumo: 'r'.repeat(300), porque: '' }, 512);
     assert.equal(titulo.length, 120);
     assert.ok(titulo.endsWith('…'));
+    const comEmoji = textoDaIdeia(PROVA, { ...PROVA.questoes[1], resumo: `${'r'.repeat(92)}😀😀😀😀😀😀` }, 512).titulo;
+    assert.equal(Array.from(comEmoji).length, 120);
+    assert.ok(comEmoji.endsWith('😀…'), comEmoji);
     assert.ok(!corpo.includes('O porquê'));
   });
 
