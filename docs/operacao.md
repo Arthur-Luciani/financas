@@ -959,5 +959,6 @@ que traz o resto.
 | `installer/gen-icon.mjs` | O `deploy/app.ico` a partir do favicon. |
 | `tools/piloto.mjs` | A orquestração do Piloto: portão, `[x]`, disparo, PR final e vigia, chamado pelo workflow `Piloto`. Veja [O Piloto](#o-piloto). |
 | `tools/area-quente.mjs` | As issues e os bugs por área do código na janela, com a sugestão da área quente para o `piloto-discovery`. Veja [O Piloto](#o-piloto). |
+| `tools/invariantes.mjs` | As invariantes do back (os `@Property` do jqwik, com o nome em palavras, o Javadoc e `arquivo:linha`) por área, de um commit (`--ref`) ou comparadas entre a base e a etapa (`--comparar`), para a `etapa` e o `conferir-contrato`. Veja [O Piloto](#o-piloto). |
 | `tools/ja-testado.mjs` | O job `ja-testado` do CI: procura a árvore do commit num CI verde e diz se os testes pulam. Veja [O que o CI roda](#o-que-o-ci-roda). |
 | `tools/nuvem/preparar.sh` | Prepara uma sessão do Claude Code na nuvem (e o job `nuvem` do CI): JDK, Node, npm e Chromium nas versões do pom e dos lockfiles. Veja [O Claude Code na nuvem](#o-claude-code-na-nuvem). |

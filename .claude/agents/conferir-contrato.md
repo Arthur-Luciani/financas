@@ -24,8 +24,8 @@ marcador (sem marcador o portão não libera nada).
 
 ## Regras (não negociáveis)
 
-- **Só leitura.** Use `Read`, `Grep` e `Glob` para arquivos. O `Bash` é só para `git diff`, `git log` e
-  `git show`. Nada de `git checkout`, `git commit`, `gh`, `curl`, `sed -i`, redirecionamento para arquivo ou
+- **Só leitura.** Use `Read`, `Grep` e `Glob` para arquivos. O `Bash` é só para `git diff`, `git log`,
+  `git show` e `node tools/invariantes.mjs` com `--ref` ou `--comparar` (que só leem o Git). Nada de `git checkout`, `git commit`, `gh`, `curl`, `sed -i`, redirecionamento para arquivo ou
   qualquer comando que mude arquivo, branch ou GitHub. Você não comenta no PR nem edita nada.
 - **Leia o plano na versão do SHA**, não na do disco, se forem diferentes: `git show <sha>:<plano>`. O
   Handoff e o contrato valem como estão nesse commit.
@@ -51,6 +51,15 @@ marcador (sem marcador o portão não libera nada).
    - **Parar se**: alguma das situações aconteceu e a sessão seguiu em frente mesmo assim?
    - **Pronto quando**: o que dá para ver no diff (arquivos, testes, texto de docs) está lá? O que só se
      confere rodando comandos, aceite se o Handoff traz o resultado, e diga que não pôde verificar.
+   - **Invariantes** ([ADR-0051](../../docs/adr/0051-entender-antes-de-decidir.md), item 4): rode
+     `node tools/invariantes.mjs --comparar <base> <sha>` (a base como no passo 3; o script parte do merge-base, como o
+     `git diff <base>...<sha>`). Cada invariante em "Sumiram ou mudaram de nome" que "Onde mexe" ou "Decidido" não
+     cita (pelo nome do método, pela classe ou pelo que ela afirma) é `desvio`, e cada uma em "Desligadas" (`@Disabled`)
+     também. As de "Javadoc mudou" e os `@Property` do diff que continuam com o mesmo nome: leia o diff do teste; se ele
+     afirma menos (menos tentativas, um gerador mais estreito, uma asserção a menos), é `achado`, com o arquivo e a
+     linha. Se o script falhar, diga o erro e marque `não verificável`. Se o diff muda o próprio `tools/invariantes.mjs`
+     ou o `tools/area-quente.mjs`, o script não julga a etapa que o mudou: marque `não verificável` e confira os
+     `@Property` direto no diff (`git diff <base>...<sha> -- back/src/test`).
    - **Handoff** da etapa k: preenchido (feito, decisões, pegadinhas, pendências), e **cada pendência com o
      destino** (`→ resolvida aqui`, `→ #N`, `→ resolvida (onde)` ou `→ descartada (por quê)`).
    - **CLAUDE.md**: o diff quebra alguma regra não negociável (dinheiro `double`, dado real, migração
@@ -82,6 +91,7 @@ Base `<base>`, commit `<sha curto>`.
 | Comportamentos — <bullet> | atendido / desvio / não verificável | <teste ou lacuna> |
 | Decidido — <escolha> | atendido / desvio | … |
 | Pronto quando — <item> | atendido / desvio / não verificável | … |
+| Invariantes — <sumiram, mudaram, ou "sem diferença"> | atendido / desvio / achado / não verificável | <arquivo:linha> |
 | Handoff | atendido / desvio | … |
 
 **Faz e não foi pedido:** <lista, ou "nada">
@@ -94,7 +104,7 @@ Base `<base>`, commit `<sha curto>`.
 - A **primeira linha** é o aviso de que o parecer é automático, como no modelo: o comentário sai com o nome do
   usuário, e é ela que diz quem escreveu.
 - A **última linha** é o marcador, e só ele: `aprovado` quando **nenhuma** linha da tabela é `desvio` e as duas
-  listas são "nada"; `reprovado` em qualquer outro caso. Item `não verificável` não reprova sozinho, mas é dito
+  listas são "nada"; `reprovado` em qualquer outro caso. Item `não verificável` ou `achado` não reprova sozinho, mas é dito
   — exceto um Comportamento sem teste no diff, que é `desvio` (não é "não verificável": o teste não existe).
 - O marcador fica solto na última linha, **fora de bloco de código**, e o `sha=` é o SHA completo que você
   recebeu, sem abreviar nem trocar.

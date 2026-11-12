@@ -766,3 +766,121 @@ uma invariante sem o contrato dizer. Com a entrega completa, o ADR-0051 passa a 
 - `node tools/invariantes.mjs --comparar origin/main HEAD` sem diferença nesta etapa.
 
 ### Handoff
+
+**Feito.**
+- `tools/invariantes.mjs` (novo): `invariantes [área] [--ref <commit>] [--json]` lista os métodos `@Property` (também
+  `@net.jqwik.api.Property`) de `back/src/test/java/dev/financas/`, com a classe, o arquivo, a linha do método, o nome
+  em palavras e o Javadoc do método, ou o da classe (marcado "(Javadoc da classe)"); a área é a do `area-quente.mjs`
+  (`areasDoArquivo`, importado: o contexto ou o pacote abaixo da camada), e a saída sai por área, a mais específica
+  (`ledger`, `ledger/transaction`). Sem `--ref`, a árvore de trabalho; com `--ref`, o `git grep` acha os arquivos e o
+  `git show` os lê. `--comparar <base> <sha>` parte do merge-base (como o `git diff <base>...<sha>`) e lista as que
+  sumiram ou mudaram de nome, as novas, as que passaram a levar `@Disabled` e as de Javadoc mudado; com uma área que
+  não tem invariante dos dois lados, recusa (com as áreas que têm). O `@Property` que não anota um método é erro (o
+  "Parar se").
+- `tools/invariantes.test.mjs` (novo): Java de mentira e um repositório Git criado no teste (o `--ref` sem mexer na
+  árvore, o `--comparar` pelo merge-base com a base que andou depois, o commit sem teste de propriedade, a área errada).
+- `.claude/skills/etapa/SKILL.md` (passo 3: as invariantes das áreas de "Onde mexe"), `.claude/agents/conferir-contrato.md`
+  (o `Bash` pode rodar o script com `--ref` ou `--comparar`; o passo "Invariantes" e a linha da tabela, com o resultado
+  `achado`, que não reprova sozinho), `.claude/skills/piloto-simulator/SKILL.md` (os `✓` do mapa partem da lista).
+- O ADR-0051 passa a **aceito** (cabeçalho, "Status" e `docs/adr/README.md`); `docs/plan/processo.md`, item 7, e o
+  apêndice dos scripts do `docs/operacao.md`, uma linha cada.
+
+**Pronto quando.** `node --test tools/*.test.mjs` (os 29 do `invariantes`) e `node tools/verificar.mjs` verdes;
+`node tools/invariantes.mjs --comparar origin/main HEAD`: "Sem diferença: as 34 invariantes continuam, com o mesmo nome
+e o mesmo Javadoc." Todos os 34 `@Property` do back estão em métodos (o "Parar se" não aconteceu). A saída de
+`node tools/invariantes.mjs ledger` e `node tools/invariantes.mjs classification`, nesta branch:
+
+<details>
+<summary>ledger (10) e classification (10)</summary>
+
+```text
+Invariantes (os `@Property` do jqwik) de a árvore de trabalho, área `ledger`: 10.
+
+## ledger
+
+- **the balance on the first anchor is the anchor** — (Javadoc da classe) O saldo na data da primeira âncora é a âncora (ADR-0014, item 8) depois de qualquer alteração: lançar à mão antes ou depois dela, classificar como gasto ou como transferência entre as contas suas, gravar outra âncora e desfazer uma alteração qualquer (inclusive um desfazer). E a conta tem no máximo uma abertura. Um contexto para a classe toda; cada tentativa usa contas novas.
+  `OpeningBalancePropertyTest.theBalanceOnTheFirstAnchorIsTheAnchor`, `back/src/test/java/dev/financas/ledger/application/OpeningBalancePropertyTest.java:65`
+- **undoing a change set goes back to the state before and redoing to the state after** — (Javadoc da classe) Desfazer volta ao estado anterior (ADR-0015, item 3), pela aplicação: para sequências aleatórias de lançar, classificar, dividir, juntar, separar, editar e mexer no cadastro (criar, editar e excluir regra, categoria padrão pela correção), depois de cada alteração, desfazê-la deixa as transações exatamente como antes (inclusive os ids dos lançamentos) e desfazer o desfazer as deixa como depois. Toda transação lida do banco passa pelo construtor, que recusa o que não soma zero. O desfazer só restaura a fotografia, sem reaplicar o cadastro (ADR-0033, item 3): por isso volta exatamente ao antes também quando a alteração mexeu no cadastro. Um contexto e um banco para a classe toda (cada tentativa acrescenta ao que as anteriores gravaram); os comandos chamam os casos de uso direto, sem HTTP, para caber muitas tentativas.
+  `UndoPropertyTest.undoingAChangeSetGoesBackToTheStateBeforeAndRedoingToTheStateAfter`, `back/src/test/java/dev/financas/ledger/application/UndoPropertyTest.java:98`
+- **repeating the same always for changes nothing** — Repetir o mesmo "Sempre para" não muda nada: nem as transações, nem as regras (ADR-0036).
+  `UndoPropertyTest.repeatingTheSameAlwaysForChangesNothing`, `back/src/test/java/dev/financas/ledger/application/UndoPropertyTest.java:174`
+- **undoing after the source revised the facts takes back only the decisions** — Fato e decisão não se misturam (ADR-0014): se a fonte revisa um fato (o pendente efetivado, o valor corrigido) depois da alteração, desfazê-la leva de volta só as decisões. Desfazer e revisar comutam: o resultado é o estado de antes com a mesma revisão, e refazer, o de depois com ela.
+  `UndoPropertyTest.undoingAfterTheSourceRevisedTheFactsTakesBackOnlyTheDecisions`, `back/src/test/java/dev/financas/ledger/application/UndoPropertyTest.java:200`
+- **every transaction sums to zero and no fact is lost or duplicated** — (Javadoc da classe) Invariantes do Livro (ADR-0015, item 3) sobre sequências aleatórias de criar, classificar, dividir, juntar, separar e revisar fato. O domínio pode recusar uma operação (exceção de domínio), mas nunca deixa uma transação desequilibrada nem perde ou duplica um fato.
+  `LedgerPropertyTest.everyTransactionSumsToZeroAndNoFactIsLostOrDuplicated`, `back/src/test/java/dev/financas/ledger/domain/LedgerPropertyTest.java:132`
+- **balance is the sum of the entries of the account** — (Javadoc da classe) Invariantes do Livro (ADR-0015, item 3) sobre sequências aleatórias de criar, classificar, dividir, juntar, separar e revisar fato. O domínio pode recusar uma operação (exceção de domínio), mas nunca deixa uma transação desequilibrada nem perde ou duplica um fato.
+  `LedgerPropertyTest.balanceIsTheSumOfTheEntriesOfTheAccount`, `back/src/test/java/dev/financas/ledger/domain/LedgerPropertyTest.java:153`
+- **balances of all accounts sum to zero** — (Javadoc da classe) Invariantes do Livro (ADR-0015, item 3) sobre sequências aleatórias de criar, classificar, dividir, juntar, separar e revisar fato. O domínio pode recusar uma operação (exceção de domínio), mas nunca deixa uma transação desequilibrada nem perde ou duplica um fato.
+  `LedgerPropertyTest.balancesOfAllAccountsSumToZero`, `back/src/test/java/dev/financas/ledger/domain/LedgerPropertyTest.java:174`
+- **separating a join gives back the same facts** — (Javadoc da classe) Invariantes do Livro (ADR-0015, item 3) sobre sequências aleatórias de criar, classificar, dividir, juntar, separar e revisar fato. O domínio pode recusar uma operação (exceção de domínio), mas nunca deixa uma transação desequilibrada nem perde ou duplica um fato.
+  `LedgerPropertyTest.separatingAJoinGivesBackTheSameFacts`, `back/src/test/java/dev/financas/ledger/domain/LedgerPropertyTest.java:185`
+- **any division in positive parts sums to zero and the debtor owes their parts** — (Javadoc da classe) O racha (ADR-0048) é um `split`: soma zero e o saldo do devedor é a soma das partes dele.
+  `SplitBillPropertyTest.anyDivisionInPositivePartsSumsToZeroAndTheDebtorOwesTheirParts`, `back/src/test/java/dev/financas/ledger/domain/SplitBillPropertyTest.java:51`
+
+## ledger/transaction
+
+- **one event per passage to expense** — (Javadoc da classe) Invariante (ADR-0045): para qualquer sequência de classificar, voltar a "A classificar" e reclassificar, a transação dispara no máximo um `ExpenseRecorded` por passagem de "não é gasto" a "é gasto confirmado" (nunca por mudança).
+  `TransactionEventsPropertyTest.oneEventPerPassageToExpense`, `back/src/test/java/dev/financas/ledger/domain/transaction/TransactionEventsPropertyTest.java:40`
+
+Invariantes (os `@Property` do jqwik) de a árvore de trabalho, área `classification`: 10.
+
+## classification
+
+- **applying is idempotent** — (Javadoc da classe) Invariantes da classificação (ADR-0015, item 3), com cadastros e transações aleatórios: reaplicar é idempotente, nunca toca o que o usuário escolheu, o resultado só depende do cadastro de agora (não do caminho; salvo o que já estava numa categoria que foi arquivada, que fica) e toda transação continua somando zero.
+  `ClassificationPropertyTest.applyingIsIdempotent`, `back/src/test/java/dev/financas/classification/domain/ClassificationPropertyTest.java:130`
+- **reapplying reaches only the pending and is idempotent** — A mudança no cadastro (ADR-0033, item 3): reaplicar é idempotente, a pendente recebe o que o cadastro dá e a já classificada nunca muda, nem quando o cadastro mudou depois dela.
+  `ClassificationPropertyTest.reapplyingReachesOnlyThePendingAndIsIdempotent`, `back/src/test/java/dev/financas/classification/domain/ClassificationPropertyTest.java:143`
+- **reapplying never touches a manual classification** — (Javadoc da classe) Invariantes da classificação (ADR-0015, item 3), com cadastros e transações aleatórios: reaplicar é idempotente, nunca toca o que o usuário escolheu, o resultado só depende do cadastro de agora (não do caminho; salvo o que já estava numa categoria que foi arquivada, que fica) e toda transação continua somando zero.
+  `ClassificationPropertyTest.reapplyingNeverTouchesAManualClassification`, `back/src/test/java/dev/financas/classification/domain/ClassificationPropertyTest.java:161`
+- **applying depends only on the current cadastro** — Aplicar inteiro ("aplicar também", a identidade do favorecido, o cadastro que nasce) não tem memória.
+  `ClassificationPropertyTest.applyingDependsOnlyOnTheCurrentCadastro`, `back/src/test/java/dev/financas/classification/domain/ClassificationPropertyTest.java:173`
+- **every classification sums to zero** — (Javadoc da classe) Invariantes da classificação (ADR-0015, item 3), com cadastros e transações aleatórios: reaplicar é idempotente, nunca toca o que o usuário escolheu, o resultado só depende do cadastro de agora (não do caminho; salvo o que já estava numa categoria que foi arquivada, que fica) e toda transação continua somando zero.
+  `ClassificationPropertyTest.everyClassificationSumsToZero`, `back/src/test/java/dev/financas/classification/domain/ClassificationPropertyTest.java:201`
+- **the rules decide what the default and self decided before** — (Javadoc da classe) Mesmo resultado antes e depois de a categoria padrão e o "sou eu" virarem regras (ADR-0036, item 10): a conta e o fora da rotina que o Classifier dá com as regras que a migração cria são os do classificador de antes (o favorecido de antes e o classificador, reescritos aqui como referência: o `Payee` não guarda mais nada disso), com a ordem antiga das regras. Fora disso só as diferenças deliberadas, listadas na própria propriedade: a entrada de quem é "sou eu" agora é a transferência da segunda regra (antes ficava pendente); com a conta dele sem servir, cai no passo automático; a origem de quem é "sou eu" passa de `AUTO` para `RULE`. As regras do usuário têm todas duas condições: a ordem por especificidade (ADR-0036, item 1) coincide com a antiga, e o que a mudança de ordem faz com uma regra solta fica no `ClassifierTest`.
+  `PayeeRulesEquivalenceTest.theRulesDecideWhatTheDefaultAndSelfDecidedBefore`, `back/src/test/java/dev/financas/classification/domain/PayeeRulesEquivalenceTest.java:217`
+
+## classification/order
+
+- **each order ends with at most one transaction** — (Javadoc da classe) Invariante: depois do desempate, cada pedido (Message-ID) fica "achou" para no máximo uma transação.
+  `OrderPropertyTest.eachOrderEndsWithAtMostOneTransaction`, `back/src/test/java/dev/financas/classification/domain/order/OrderPropertyTest.java:21`
+
+## classification/rule
+
+- **sorted is a permutation in the effective order** — (Javadoc da classe) A ordem efetiva das regras (ADR-0036, item 1): mais condições primeiro, a prioridade desempata, o id desempata a prioridade.
+  `RuleOrderPropertyTest.sortedIsAPermutationInTheEffectiveOrder`, `back/src/test/java/dev/financas/classification/domain/rule/RuleOrderPropertyTest.java:47`
+- **sorting twice changes nothing and does not depend on the input order** — (Javadoc da classe) A ordem efetiva das regras (ADR-0036, item 1): mais condições primeiro, a prioridade desempata, o id desempata a prioridade.
+  `RuleOrderPropertyTest.sortingTwiceChangesNothingAndDoesNotDependOnTheInputOrder`, `back/src/test/java/dev/financas/classification/domain/rule/RuleOrderPropertyTest.java:58`
+- **a new rule on top precedes every existing rule of its specificity** — (Javadoc da classe) A ordem efetiva das regras (ADR-0036, item 1): mais condições primeiro, a prioridade desempata, o id desempata a prioridade.
+  `RuleOrderPropertyTest.aNewRuleOnTopPrecedesEveryExistingRuleOfItsSpecificity`, `back/src/test/java/dev/financas/classification/domain/rule/RuleOrderPropertyTest.java:66`
+```
+
+</details>
+
+**Decidido.**
+- **A chave da comparação é a classe e o método** (sem o pacote): a classe que muda de pacote não some. Duas classes
+  com o mesmo nome casam na ordem do arquivo e da linha, e a que sobra conta (achado do `/code-review`).
+- **O `@Disabled`** (de qualquer pacote) acima ou abaixo do `@Property` marca a invariante como desligada, e a que passa
+  a levá-lo sai em "Desligadas", que o `conferir-contrato` trata como a que sumiu (achado do `/code-review`; o
+  `CLAUDE.md` já proíbe desligar teste).
+- **O `conferir-contrato` não confia no script que a etapa mudou**: se o diff toca o `invariantes.mjs` ou o
+  `area-quente.mjs`, a linha fica `não verificável` e ele lê os `@Property` direto no diff (achado do `/code-review`).
+  Nesta etapa é o caso (o script nasce aqui).
+- **O `--comparar` com área errada recusa** em vez de dizer "sem diferença" sobre zero invariantes (achado do
+  `/code-review`).
+
+**Achados do `/code-review` resolvidos aqui.** O `git grep` sem achado (sai com 1) derrubava o `--ref` e o
+`--comparar`; o Javadoc do método se perdia acima de uma anotação em várias linhas ou de um `//`; o parêntese dentro de
+uma string do argumento da anotação enganava a contagem. Cada um com teste.
+
+**Achados do `/code-review` que ficaram.**
+- Um `git show` por arquivo (uns 28 processos no `--comparar`) → descartada (a comparação inteira leva 0,25 s).
+- O `falha` e o `caminhoReal` repetidos do `area-quente.mjs` → descartada (cada script de `tools/` é autocontido, como
+  os outros).
+
+**Pegadinhas.**
+- O Javadoc da classe se repete em cada método que não tem o seu (o `LedgerPropertyTest` tem quatro): é o que o
+  contrato pede, e o agente vê de onde veio pela marca "(Javadoc da classe)".
+- A extração é por texto, não por compilação: lê o `@Property` no começo da linha (comentário e string não contam) e o
+  método logo depois das anotações; o que fugir disso é erro, não silêncio.
+
+**Pendências descobertas.** Nenhuma.
