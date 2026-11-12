@@ -9,18 +9,21 @@
 // commit (`Closes`, `Fixes`, `Resolves`, `Refs #N`) e os arquivos que ele mudou. A área é o contexto do back e o
 // pacote abaixo da camada (`back/src/main/java/dev/financas/classification/domain/rule/…` → `classification` e
 // `classification/rule`; os testes contam igual) e a pasta de primeiro nível de `front/src/app/` (`front/rule`). O
-// resto (docs, tools, CI, os recursos do back fora de `dev/financas/`) não é área. Com o GitHub (`gh api`), lê os
-// rótulos de cada issue e conta os bugs: a área com LIMIAR_DE_BUGS bugs ou mais é quente; sem nenhuma, sugere a de
-// mais issues. Com --sem-github (ou se o `gh` falhar), sugere pela contagem de issues e diz que não viu os tipos.
+// resto (docs, tools, CI, os recursos do back fora de `dev/financas/` e o `front/src/app/api/`, gerado do contrato) não
+// é área. Com o GitHub (`gh api`, uma consulta das issues com o rótulo `bug`), conta os bugs: a área com LIMIAR_DE_BUGS
+// bugs ou mais é quente; sem nenhuma, sugere a de mais issues. Com --sem-github (ou se o `gh` falhar), sugere pela
+// contagem de issues e diz que não viu os tipos.
 
 import { execFileSync } from 'node:child_process';
-import { realpathSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const DIAS_PADRAO = 30;
 export const REF_PADRAO = 'origin/main';
 export const LIMIAR_DE_BUGS = 3;
+/** A pasta do front gerada do contrato (ADR-0032): muda junto com a view do back e não é área de ninguém. */
+const FRONT_GERADO = new Set(['api']);
 
 const SEP_COMMIT = '\x1e';
 const SEP_CAMPO = '\x1f';
@@ -51,7 +54,7 @@ export function areasDoArquivo(caminho) {
     return partes.length >= 3 ? [contexto, `${contexto}/${partes[1]}`] : [contexto];
   }
   const front = caminho.match(/^front\/src\/app\/([^/]+)\/.+$/);
-  if (front) return [`front/${front[1]}`];
+  if (front && !FRONT_GERADO.has(front[1])) return [`front/${front[1]}`];
   return [];
 }
 
@@ -85,13 +88,13 @@ export function contarPorArea(commits) {
 }
 
 /**
- * A tabela e a sugestão. `tipos` é um `Map<issue, string[]>` com os rótulos, ou null sem o GitHub. As linhas vêm da
- * de mais bugs (ou mais issues) para a de menos; empate pelo nome.
+ * A tabela e a sugestão. `tipos` é o `Set` das issues com o rótulo `bug`, ou null sem o GitHub. As linhas vêm da de
+ * mais bugs (ou mais issues) para a de menos; empate pelo nome.
  */
 export function avaliar(porArea, tipos = null, limiar = LIMIAR_DE_BUGS) {
   const linhas = [...porArea].map(([area, issues]) => {
     const lista = [...issues].sort((a, b) => a - b);
-    const bugs = tipos ? lista.filter((n) => (tipos.get(n) ?? []).includes('bug')).length : null;
+    const bugs = tipos ? lista.filter((n) => tipos.has(n)).length : null;
     return { area, issues: lista.length, bugs, lista };
   });
   linhas.sort((a, b) => (b.bugs ?? 0) - (a.bugs ?? 0) || b.issues - a.issues || a.area.localeCompare(b.area));
@@ -135,35 +138,48 @@ export function markdown({ linhas, quentes, sugestao, motivo, viuTipos }, { dias
 const executar = (comando, args, opcoes = {}) =>
   execFileSync(comando, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024, ...opcoes });
 
-/** Os commits de `ref` nos últimos `dias`; avisa se o clone é raso (a janela pode vir cortada). */
-export function lerCommits({ ref = REF_PADRAO, dias = DIAS_PADRAO, exec = executar, cwd } = {}) {
+/** O começo da janela: `dias` antes de `agora`, em segundos (o `%ct` do Git). */
+export const inicioDaJanela = (dias, agora = Date.now()) => Math.floor(agora / 1000) - dias * 86_400;
+
+/**
+ * Os commits de `ref` desde `inicio` (segundos) e se o clone raso cortou a janela: há um commit da borda do clone
+ * (o `.git/shallow`) mais novo que o começo dela, então pode faltar commit antes dele.
+ */
+export function lerCommits({ ref = REF_PADRAO, inicio, exec = executar, cwd } = {}) {
   let saida;
   try {
-    saida = exec('git', ['log', ref, `--since=${dias}.days`, '--no-merges', `--format=${SEP_COMMIT}%H${SEP_CAMPO}%b${SEP_CAMPO}`, '--name-only'], { cwd });
+    saida = exec('git', ['-c', 'core.quotePath=false', 'log', `--since=@${inicio}`, '--no-merges',
+      `--format=${SEP_COMMIT}%H${SEP_CAMPO}%b${SEP_CAMPO}`, '--name-only', '--end-of-options', ref, '--'], { cwd });
   } catch (erro) {
     throw falha(`não consegui ler o git log de ${ref}: ${(erro.stderr || erro.message || '').toString().trim()}`);
   }
-  let raso = false;
-  try { raso = exec('git', ['rev-parse', '--is-shallow-repository'], { cwd }).trim() === 'true'; } catch { /* sem a resposta, não avisa */ }
-  return { commits: lerLog(saida), raso };
+  return { commits: lerLog(saida), cortada: janelaCortada(inicio, { exec, cwd }) };
+}
+
+function janelaCortada(inicio, { exec, cwd }) {
+  try {
+    if (exec('git', ['rev-parse', '--is-shallow-repository'], { cwd }).trim() !== 'true') return false;
+    const arquivo = exec('git', ['rev-parse', '--path-format=absolute', '--git-path', 'shallow'], { cwd }).trim();
+    const bordas = readFileSync(arquivo, 'utf8').split('\n').map((l) => l.trim()).filter(Boolean);
+    if (!bordas.length) return false;
+    const datas = exec('git', ['show', '-s', '--format=%ct', ...bordas], { cwd }).split('\n').filter(Boolean).map(Number);
+    return datas.some((d) => d > inicio);
+  } catch {
+    return false; // sem como saber, não avisa
+  }
 }
 
 /**
- * Os rótulos de cada issue pelo `gh api`; a issue apagada ou que não existe (HTTP 404 ou 410) fica sem rótulo. Se o
- * `gh` falhar por outro motivo, null (a saída diz que não viu os tipos).
+ * As issues com o rótulo `bug` (uma consulta paginada do `gh api`, que traz também as fechadas); null se o `gh`
+ * falhar (a saída diz que não viu os tipos).
  */
-export function lerTipos(issues, { exec = executar, cwd } = {}) {
-  const tipos = new Map();
-  for (const n of issues) {
-    try {
-      const saida = exec('gh', ['api', `repos/{owner}/{repo}/issues/${n}`, '--jq', '[.labels[].name] | join(",")'], { cwd });
-      tipos.set(n, saida.trim().split(',').filter(Boolean));
-    } catch (erro) {
-      if (/HTTP (404|410)\b/.test(`${erro.stderr ?? ''}${erro.message ?? ''}`)) tipos.set(n, []);
-      else return null;
-    }
+export function lerBugs({ exec = executar, cwd } = {}) {
+  try {
+    const saida = exec('gh', ['api', 'repos/{owner}/{repo}/issues?state=all&labels=bug&per_page=100', '--paginate', '--jq', '.[].number'], { cwd });
+    return new Set(saida.split('\n').map((l) => l.trim()).filter(Boolean).map(Number));
+  } catch {
+    return null;
   }
-  return tipos;
 }
 
 export function argumentos(argv) {
@@ -183,17 +199,16 @@ export function argumentos(argv) {
   return opcoes;
 }
 
-export function principal(argv, { exec = executar, cwd, escrever = (t) => process.stdout.write(`${t}\n`), avisar = (t) => process.stderr.write(`${t}\n`) } = {}) {
+export function principal(argv, { exec = executar, cwd, agora = Date.now(), escrever = (t) => process.stdout.write(`${t}\n`), avisar = (t) => process.stderr.write(`${t}\n`) } = {}) {
   const opcoes = argumentos(argv);
-  const { commits, raso } = lerCommits({ ref: opcoes.ref, dias: opcoes.dias, exec, cwd });
-  if (raso) avisar('Aviso: o clone é raso; a janela pode estar cortada (git fetch --unshallow traz o resto).');
+  const { commits, cortada } = lerCommits({ ref: opcoes.ref, inicio: inicioDaJanela(opcoes.dias, agora), exec, cwd });
+  if (cortada) avisar(`Aviso: o clone raso não chega ao começo da janela; a contagem sai menor (git fetch --shallow-since="${opcoes.dias + 15} days ago" origin traz o resto).`);
   const porArea = contarPorArea(commits);
-  const todas = [...new Set([...porArea.values()].flatMap((s) => [...s]))].sort((a, b) => a - b);
-  const tipos = opcoes.github ? lerTipos(todas, { exec, cwd }) : null;
+  const tipos = opcoes.github ? lerBugs({ exec, cwd }) : null;
   if (opcoes.github && !tipos) avisar('Aviso: o gh api falhou; a sugestão vai pela contagem de issues, sem os tipos.');
   const resultado = avaliar(porArea, tipos);
   escrever(opcoes.json
-    ? JSON.stringify({ ref: opcoes.ref, dias: opcoes.dias, raso, ...resultado }, null, 2)
+    ? JSON.stringify({ ref: opcoes.ref, dias: opcoes.dias, cortada, ...resultado }, null, 2)
     : markdown(resultado, opcoes));
   return 0;
 }

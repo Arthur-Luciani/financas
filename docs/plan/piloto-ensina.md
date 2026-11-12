@@ -330,15 +330,16 @@ ADR e issues; fatia as etapas por conceito e avisa quando outra issue aberta mex
   conceito, por `gh api -X GET search/issues`); 5. Escrever o plano; 6. Verificar e abrir o PR; 7. Issue de uma etapa;
   8. **Ideia** (termina em ADR e issues listadas no corpo dela, sem contrato); 9. Resumo. A descrição cita "preparar"
   para o pedido antigo achar a nova. O resultado da prova é transcrito na conversa até a etapa 3.
-- `tools/area-quente.mjs` e `tools/area-quente.test.mjs` (18 testes: as issues do corpo, as áreas de um arquivo, a
-  contagem, a sugestão com e sem GitHub, um repositório Git de verdade criado no teste e um dublê do `gh`).
+- `tools/area-quente.mjs` e `tools/area-quente.test.mjs` (19 testes: as issues do corpo, as áreas de um arquivo, a
+  contagem, a sugestão com e sem GitHub, a janela e o clone raso num repositório Git de verdade criado no teste e um
+  dublê do `gh`).
 - O nome `preparar` (a skill) trocado em: `CLAUDE.md` (a linha do Piloto), `docs/plan/processo.md` (itens 4 e 7, com
   um item "O discovery" no 7), `docs/operacao.md` ("O Piloto": um parágrafo "O discovery" e a linha do script no
   apêndice), `docs/plan/prompt-de-sessao.md`, os três templates de issue e o comentário de `tools/diagramas/o-piloto.svg`
   (as cópias em `.github/readme/` regeneradas pelo `node tools/diagramas.mjs`).
 
 **O `area-quente` na entrega** (`node tools/area-quente.mjs`, `origin/main` em `aac35a8`, com o `gh`; as 8 primeiras
-linhas de 64 e a sugestão):
+linhas de 63 e a sugestão, como o script imprime):
 
 ```
 Área quente: origin/main, últimos 30 dias.
@@ -353,30 +354,36 @@ linhas de 64 e a sugestão):
 | `front/shared` | 24 | 4 | #36, #57, #85, #92, #176, #257, #259, #262, #293, #392, #393, #394, #397, #398, #408, #458, #472, #475, #476, #479, #483, #488, #492, #513 |
 | `ledger` | 22 | 4 | #24, #34, #35, #77, #85, #125, #173, #175, #219, #224, #235, #252, #254, #259, #262, #293, #311, #376, #408, #421, #483, #513 |
 | `ledger/transaction` | 16 | 4 | #24, #34, #35, #77, #85, #125, #173, #175, #219, #224, #235, #254, #408, #421, #483, #513 |
-| `boot` | 33 | 3 | #24, #30, #31, #35, #57, #84, #85, #86, #89, #95, #173, #219, #224, #235, #254, #257, #259, #262, #282, #291, #293, #294, #374, #379, #404, #406, #408, #417, #421, #422, #464, #476, #513 |
-| `front/learned` | 21 | 3 | #95, #176, #245, #246, #257, #259, #262, #291, #293, #294, #295, #392, #393, #397, #408, #458, #472, #475, #476, #488, #513 |
 …
-Sugestão: `front/transaction` é quente (12 bugs na janela (o limiar é 3)). Também: `classification`, `front/review`, `classification/correction`, `front/rule`, `front/shared`, `ledger`, `ledger/transaction`, `boot`, `front/learned`, `history`.
+Sugestão: `front/transaction` é quente (12 bugs na janela, e o limiar é 3). Também: `classification`, `front/review`, `classification/correction`, `front/rule`, `front/shared`, `ledger`, `ledger/transaction`, `boot`, `front/learned`, `history`.
 A decisão de a área ser quente é do usuário.
 ```
 
 **Decisões.**
-- **Issue apagada (HTTP 410) ou que não existe (404)** fica sem rótulo e o resto continua: na primeira rodada, a #41 e
-  a #60 (apagadas) faziam o `gh` falhar e a sugestão caía para "sem os tipos". Outro erro do `gh` (403, sem rede)
-  continua dando a contagem sem os tipos, com um aviso.
+- **Os bugs vêm de uma consulta só** (`gh api …/issues?state=all&labels=bug --paginate`), não de uma por issue
+  (achado do `/code-review`): na primeira versão, mais de 100 chamadas, e a #41 e a #60 (apagadas, HTTP 410) faziam a
+  leitura inteira cair para "sem os tipos". O `gh` que falha dá a contagem sem os tipos, com um aviso.
 - **Todas as áreas com 3 bugs ou mais saem como quentes** (`quentes` no `--json`, "Também:" no Markdown); a sugestão é
-  a primeira, a de mais bugs. O contexto e o pacote contam os dois (o contexto sempre tem ao menos o que o pacote tem).
+  a primeira, a de mais bugs. O contexto e o pacote contam os dois, como o contrato pede, e o contexto soma os pacotes
+  dele: a skill manda mostrar as duas linhas (achado do `/code-review`, que via o contexto "quente demais").
+- **O `front/src/app/api/` não é área**: é o `schema.d.ts` gerado do contrato, que muda em toda issue que mexe numa
+  view do back (ADR-0032), e ninguém o edita à mão.
 - **O arquivo direto na camada** (`classification/domain/Stamp.java`) conta só para o contexto; o direto em
-  `front/src/app/` (`app.ts`) não é área. Os recursos do back fora de `dev/financas/` (as migrações) não são área.
-- **`--ref <ref>`** (padrão `origin/main`) além do `--dias`: é o que deixa o teste rodar num repositório sem remote.
+  `front/src/app/` (`app.ts`) não é área. Os recursos do back (`db/cofre`, as fixtures do Pluggy) não têm o contexto
+  no caminho e não são área.
+- **`--ref <ref>`** (padrão `origin/main`) além do `--dias`: é o que deixa o teste rodar num repositório sem remote. O
+  `git log` leva `--end-of-options` antes da ref e `--` depois (a ref que parece opção não vira opção) e
+  `core.quotePath=false` (o caminho com acento sai sem escape).
 - **Merges ficam de fora** (`--no-merges`): os da `main` são squash; o merge da `main` numa entrega contaria a mesma
   issue de novo.
-- **Clone raso**: o script avisa (`git rev-parse --is-shallow-repository`), e o `operacao.md` diz o `git fetch
-  --shallow-since` que traz a janela. A sessão na nuvem clona raso.
+- **Clone raso**: o aviso sai só quando um commit da borda do clone (`.git/shallow`) é mais novo que o começo da
+  janela, com o `git fetch --shallow-since` que traz o resto.
+- **O nome da área para o simulator**: a pasta do front vai com o caminho (`front/src/app/rule`) e a `/` vira `-` no
+  nome dos arquivos (achado do `/code-review`).
 
 **Pegadinhas.**
 - Na nuvem o clone é raso: sem o `git fetch --shallow-since="45 days ago" origin main`, a janela vem cortada (o script
-  avisa, mas a contagem sai menor).
+  avisa, e a contagem sai menor).
 - O "Parar se" do `git log` sem issues no corpo não aconteceu: 107 linhas com `Closes/Fixes/Resolves/Refs #N` nos 50
   commits da janela.
 

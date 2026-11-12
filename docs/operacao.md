@@ -883,10 +883,11 @@ o plano (`processo.md`, item 7). Para o "Entender", `node tools/area-quente.mjs 
 [--sem-github] [--json]` lê o `git log` da `origin/main` (30 dias por padrão), pega as issues citadas no corpo dos
 commits (`Closes`, `Fixes`, `Resolves`, `Refs #N`) e os arquivos mudados, e conta as issues distintas por área (o
 contexto do back e o pacote abaixo da camada, `classification` e `classification/rule`, e a pasta de primeiro nível
-de `front/src/app/`, `front/rule`; docs, tools e CI não são área). Com o `gh api`, lê os rótulos e sugere como quente
-a área com 3 bugs ou mais; sem nenhuma, a de mais issues; sem o GitHub, diz que não viu os tipos. A decisão de a área
-ser quente é do usuário. Num clone raso (a nuvem), o script avisa: `git fetch --shallow-since="45 days ago" origin
-main` traz a janela inteira.
+de `front/src/app/`, `front/rule`; docs, tools, CI e o `front/src/app/api/`, gerado do contrato, não são área). Com o
+`gh api` (uma consulta das issues com o rótulo `bug`), conta os bugs e sugere como quente a área com 3 bugs ou mais;
+sem nenhuma, a de mais issues; sem o GitHub, diz que não viu os tipos. A decisão de a área ser quente é do usuário. No
+clone raso (a nuvem), o script avisa quando a borda do clone cai dentro da janela e diz o `git fetch --shallow-since`
+que traz o resto.
 
 ## Apêndice: os scripts
 

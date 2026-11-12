@@ -29,10 +29,14 @@ problema ainda acontece. Cheque o estado: o checklist (etapas já feitas à mão
 ## 2. Entender
 
 1. **A área.** Diga qual área do código a issue toca: o contexto do back e o pacote (`classification`,
-   `classification/rule`) ou a pasta do front (`front/rule`), como o `area-quente` conta.
+   `classification/rule`) ou a pasta do front (`front/rule`), como o `area-quente` conta. Para o `piloto-simulator`,
+   a área do front é o caminho da pasta (`front/src/app/rule`), e no nome dos arquivos dele a `/` vira `-`
+   (`mapa-classification-rule.html`).
 2. **O número.** Rode `node tools/area-quente.mjs` (`--json` se for ler; `--dias <n>` muda a janela de 30 dias) e
    mostre ao usuário a linha da área: as issues e os bugs dela na janela, e se o script a sugere como quente (3 bugs
-   ou mais). Sem o `gh`, o script diz que não viu os tipos; diga isso também.
+   ou mais). O contexto soma os pacotes dele: mostre a linha do pacote e a do contexto. Sem o `gh`, o script diz que
+   não viu os tipos; diga isso também. Se ele avisar que o clone raso cortou a janela, rode o `git fetch` que ele
+   sugere e rode de novo.
 3. **A pergunta.** Pergunte ao usuário se a área é quente. **A decisão é dele**; o número só ajuda.
 4. **Na área quente, os três, nesta ordem, antes do "Em aberto":**
    - o mapa: `piloto-simulator map <área>` (a skill `piloto-simulator`), publicado e com o link na conversa;

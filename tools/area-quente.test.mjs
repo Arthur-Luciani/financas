@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, test } from 'node:test';
 import {
-  areasDoArquivo, argumentos, avaliar, contarPorArea, issuesDoCorpo, lerCommits, lerTipos, markdown, principal,
+  areasDoArquivo, argumentos, avaliar, contarPorArea, inicioDaJanela, issuesDoCorpo, lerBugs, lerCommits, markdown, principal,
 } from './area-quente.mjs';
 
 const pastas = [];
@@ -34,19 +34,19 @@ function repositorio(commits) {
   return raiz;
 }
 
-/** Um `exec` que passa o `git` adiante e responde o `gh` com os rótulos de `rotulos[issue]` (Error = o gh falha). */
-function dubleGh(rotulos) {
+/** Um `exec` que passa o `git` adiante e responde o `gh` com as issues de `bugs` (Error = o gh falha). */
+function dubleGh(bugs) {
   const chamadas = [];
   const exec = (comando, args, opcoes = {}) => {
     if (comando === 'git') return execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], ...opcoes });
     chamadas.push(`${comando} ${args.join(' ')}`);
-    if (rotulos instanceof Error) throw rotulos;
-    const n = Number(args[1].match(/issues\/(\d+)$/)[1]);
-    if (rotulos[n] instanceof Error) throw rotulos[n];
-    return `${(rotulos[n] ?? []).join(',')}\n`;
+    if (bugs instanceof Error) throw bugs;
+    return bugs.map((n) => `${n}\n`).join('');
   };
   return { exec, chamadas };
 }
+
+const JANELA = inicioDaJanela(30);
 
 const CLASSIFIER = 'back/src/main/java/dev/financas/classification/domain/classifier/Classifier.java';
 const RULE = 'back/src/main/java/dev/financas/classification/domain/rule/Rule.java';
@@ -75,6 +75,7 @@ describe('as áreas de um arquivo', () => {
     assert.deepEqual(areasDoArquivo(TELA_REGRA), ['front/rule']);
     assert.deepEqual(areasDoArquivo('front/src/app/shared/ui/botao/botao.ts'), ['front/shared']);
     assert.deepEqual(areasDoArquivo('front/src/app/app.ts'), []);
+    assert.deepEqual(areasDoArquivo('front/src/app/api/schema.d.ts'), [], 'o api/ é gerado do contrato');
   });
   test('docs, tools, CI e as migrações não são área', () => {
     for (const a of ['docs/dominio.md', 'tools/piloto.mjs', '.github/workflows/ci.yml', 'back/src/main/resources/db/cofre/V1__x.sql', 'back/pom.xml']) {
@@ -101,8 +102,7 @@ describe('a contagem e a sugestão', () => {
   });
 
   test('a área com 3 bugs ou mais é quente; a primeira é a de mais bugs', () => {
-    const tipos = new Map([[10, ['bug']], [11, ['bug']], [12, ['bug']], [13, ['melhoria']]]);
-    const r = avaliar(contarPorArea(commits), tipos);
+    const r = avaliar(contarPorArea(commits), new Set([10, 11, 12]));
     assert.equal(r.sugestao, 'classification');
     assert.deepEqual(r.quentes, ['classification']);
     assert.deepEqual(r.linhas[0], { area: 'classification', issues: 4, bugs: 3, lista: [10, 11, 12, 13] });
@@ -110,7 +110,7 @@ describe('a contagem e a sugestão', () => {
   });
 
   test('sem área com 3 bugs, sugere a de mais issues e diz por quê', () => {
-    const r = avaliar(contarPorArea(commits), new Map([[10, ['bug']]]));
+    const r = avaliar(contarPorArea(commits), new Set([10]));
     assert.deepEqual(r.quentes, []);
     assert.equal(r.sugestao, 'classification');
     assert.match(r.motivo, /nenhuma área chegou a 3 bugs; é a de mais issues, com 4/);
@@ -127,7 +127,7 @@ describe('a contagem e a sugestão', () => {
   });
 
   test('sem commit com issue, não sugere nada', () => {
-    const r = avaliar(contarPorArea([{ issues: [], arquivos: [RULE] }]), new Map());
+    const r = avaliar(contarPorArea([{ issues: [], arquivos: [RULE] }]), new Set());
     assert.equal(r.sugestao, null);
     assert.match(markdown(r, { dias: 30, ref: 'x' }), /Sugestão: nenhuma/);
   });
@@ -140,32 +140,48 @@ describe('o Git e o gh', () => {
       { arquivos: [RULE, TELA_REGRA], corpo: 'Refs #2' },
       { arquivos: ['docs/x.md'], corpo: 'Closes #3' },
     ]);
-    const { commits, raso } = lerCommits({ ref: 'main', dias: 30, cwd: raiz });
-    assert.equal(raso, false);
+    const { commits, cortada } = lerCommits({ ref: 'main', inicio: JANELA, cwd: raiz });
+    assert.equal(cortada, false);
     assert.deepEqual(commits.map((c) => c.issues), [[3], [2]]);
     assert.deepEqual(commits[1].arquivos.sort(), [RULE, TELA_REGRA].sort());
   });
 
-  test('a ref que não existe dá um erro legível', () => {
+  test('o caminho com acento sai sem aspas nem escape', () => {
+    const tela = 'front/src/app/transaction/transação.ts';
+    const raiz = repositorio([{ arquivos: [tela], corpo: 'Closes #5' }]);
+    assert.deepEqual(lerCommits({ ref: 'main', inicio: JANELA, cwd: raiz }).commits[0].arquivos, [tela]);
+  });
+
+  test('a ref que não existe ou parece opção dá um erro legível, sem virar opção do git', () => {
     const raiz = repositorio([{ arquivos: [RULE], corpo: 'Closes #1' }]);
-    assert.throws(() => lerCommits({ ref: 'nao-existe', cwd: raiz }), (e) => e.amigavel && /não consegui ler o git log de nao-existe/.test(e.message));
+    assert.throws(() => lerCommits({ ref: 'nao-existe', inicio: JANELA, cwd: raiz }), (e) => e.amigavel && /não consegui ler o git log de nao-existe/.test(e.message));
+    assert.throws(() => lerCommits({ ref: '--output=x', inicio: JANELA, cwd: raiz }), (e) => e.amigavel);
   });
 
-  test('os rótulos vêm pelo gh api (REST, sem GraphQL); o gh que falha devolve null', () => {
-    const { exec, chamadas } = dubleGh({ 7: ['bug'], 8: ['melhoria'] });
-    assert.deepEqual([...lerTipos([7, 8], { exec })], [[7, ['bug']], [8, ['melhoria']]]);
-    assert.deepEqual(chamadas, [
-      "gh api repos/{owner}/{repo}/issues/7 --jq [.labels[].name] | join(\",\")",
-      "gh api repos/{owner}/{repo}/issues/8 --jq [.labels[].name] | join(\",\")",
+  test('o clone raso avisa só quando a borda dele cai dentro da janela', () => {
+    const origem = repositorio([
+      { arquivos: [RULE], corpo: 'Closes #1', diasAtras: 50 },
+      { arquivos: [RULE], corpo: 'Closes #2', diasAtras: 40 },
+      { arquivos: [RULE], corpo: 'Closes #3', diasAtras: 2 },
+      { arquivos: [RULE], corpo: 'Closes #4', diasAtras: 1 },
     ]);
-    assert.equal(lerTipos([7], { exec: dubleGh(new Error('HTTP 403')).exec }), null);
+    const clone = (profundidade) => {
+      const destino = join(origem, '..', `${origem.split('/').pop()}-raso-${profundidade}`);
+      pastas.push(destino);
+      execFileSync('git', ['clone', '-q', `--depth=${profundidade}`, `file://${origem}`, destino], { stdio: 'ignore' });
+      return destino;
+    };
+    const curto = lerCommits({ ref: 'HEAD', inicio: JANELA, cwd: clone(2) });
+    assert.equal(curto.cortada, true, 'a borda (há 2 dias) está dentro dos 30 dias');
+    assert.deepEqual(curto.commits.map((c) => c.issues), [[4], [3]]);
+    assert.equal(lerCommits({ ref: 'HEAD', inicio: JANELA, cwd: clone(3) }).cortada, false, 'a borda (há 40 dias) está fora');
   });
 
-  test('a issue apagada (410) ou que não existe (404) fica sem rótulo, e o resto continua', () => {
-    const apagada = Object.assign(new Error('falhou'), { stderr: 'gh: This issue was deleted (HTTP 410)' });
-    const sumiu = Object.assign(new Error('falhou'), { stderr: 'gh: Not Found (HTTP 404)' });
-    const { exec } = dubleGh({ 1: apagada, 2: sumiu, 3: ['bug'] });
-    assert.deepEqual([...lerTipos([1, 2, 3], { exec })], [[1, []], [2, []], [3, ['bug']]]);
+  test('os bugs vêm de uma consulta só do gh api (REST, sem GraphQL); o gh que falha devolve null', () => {
+    const { exec, chamadas } = dubleGh([7, 9]);
+    assert.deepEqual([...lerBugs({ exec })], [7, 9]);
+    assert.deepEqual(chamadas, ['gh api repos/{owner}/{repo}/issues?state=all&labels=bug&per_page=100 --paginate --jq .[].number']);
+    assert.equal(lerBugs({ exec: dubleGh(new Error('HTTP 403')).exec }), null);
   });
 
   test('de ponta a ponta: a tabela, a sugestão e o --json', () => {
@@ -175,7 +191,7 @@ describe('o Git e o gh', () => {
       { arquivos: [CLASSIFIER], corpo: 'Fixes #3' },
       { arquivos: [TELA_REGRA], corpo: 'Refs #4' },
     ]);
-    const { exec } = dubleGh({ 1: ['bug'], 2: ['bug'], 3: ['bug'], 4: ['melhoria'] });
+    const { exec } = dubleGh([1, 2, 3]);
     const saidas = [];
     const avisos = [];
     principal(['--ref', 'main'], { exec, cwd: raiz, escrever: (t) => saidas.push(t), avisar: (t) => avisos.push(t) });
