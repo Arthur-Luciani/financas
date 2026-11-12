@@ -1,0 +1,439 @@
+# O Piloto ensina antes de decidir
+
+Issue: [#537](https://github.com/Arthur-Luciani/financas/issues/537). Decisões:
+[ADR-0051](../adr/0051-entender-antes-de-decidir.md), que complementa o [ADR-0037](../adr/0037-fluxo-autonomo.md) e o
+[ADR-0049](../adr/0049-piloto-legivel.md). Processo: [`processo.md`](processo.md), itens 4 e 7. As decisões da ideia
+estão na [#531](https://github.com/Arthur-Luciani/financas/issues/531#issuecomment-6809896312).
+
+O Piloto ganha três pontos de contato que ensinam o modelo antes de decidir e depois de entregar:
+
+- a skill **`piloto-simulator`**, com `map`, `quiz` e `debrief`, num caderno creme publicado como artifact;
+- o **`piloto-discovery`** no lugar do `preparar`, com o passo "Entender" (obrigatório na área quente) e as ideias;
+- o Piloto que **fala dos artefatos**: os eventos `artefato` e `prova`, a seção "Artefatos" no painel, o
+  `/piloto prova` e a `ideia` aberta pelo App;
+- o **debrief** que nasce ao final da entrega e a prova depois de um bug no `curta`;
+- a **lista das invariantes**, tirada dos testes, que a `etapa` e o `conferir-contrato` leem.
+
+**Fora do escopo:**
+- o `docs/dominio.md` que encolhe para o vocabulário (a #511, no PR [#540](https://github.com/Arthur-Luciani/financas/pull/540));
+- as invariantes da classificação no jqwik e o Javadoc dos testes da classificação (são da #512, ADR-0051, item 9);
+- o ensaio (a simulação interativa de uma área com cálculo; opcional no ADR, item 1);
+- um portão novo no `piloto.yml` para a área quente (ADR-0051, item 3: quem cobra é a skill);
+- transformar o Piloto em plugin e renomear a `etapa` (ADR-0051, item 10);
+- `deploy/` e `installer/`.
+
+## Como usar
+
+Esta issue anda **no próprio Piloto**, como a #514. Funciona porque nada do que ela muda vale antes do PR final:
+
+- as etapas entram na `entrega/537-piloto-ensina`, e a `main` só recebe tudo no PR final, com o merge do usuário;
+- o `piloto.yml` sempre roda o `tools/piloto.mjs` da `main`, e a sessão de cada etapa segue a skill `etapa` e o
+  `conferir-contrato` da `main`: o Piloto que conduz esta entrega é o de hoje, e as etapas mexem no novo só nas
+  branches delas.
+
+**Todas as etapas estão com `Revisar: não`** (decidido com o usuário: o desenho já foi refinado na #531). A revisão é
+o PR final. O merge pelo portão vem do `workflow_run` e do `issue_comment`, que rodam o `piloto.yml` da `main`.
+
+O App já tem permissão de escrita em issues (ele comenta e edita o painel), que é a mesma de abrir a `ideia` da etapa 3:
+nada muda na configuração dele.
+
+**A virada é o merge do PR final.** O que só se confere usando de verdade fica para depois dele, com o usuário, e o
+que falhar vira `bug`:
+- a #512 passa pelo `piloto-discovery`, com mapa e prova, e o resultado da prova chega à issue pelo App;
+- uma entrega de teste termina com o debrief no PR final e no painel, e o `/piloto prova` posta o resultado;
+- uma resposta "o sistema está estranho" abre uma `ideia`.
+
+A própria #537 termina pelo caminho de hoje (o PR final sem debrief): o debrief só existe depois do merge.
+
+| # | Etapa | Depende de |
+|---|---|---|
+| 1 | [O simulator com map e quiz](#1-o-simulator-com-map-e-quiz) | — |
+| 2 | [O discovery no lugar do preparar](#2-o-discovery-no-lugar-do-preparar) | 1 |
+| 3 | [O Piloto fala dos artefatos](#3-o-piloto-fala-dos-artefatos) | 1 |
+| 4 | [O debrief e a prova depois de um bug](#4-o-debrief-e-a-prova-depois-de-um-bug) | 1, 3 |
+| 5 | [A lista das invariantes](#5-a-lista-das-invariantes) | — |
+
+## Vocabulário fixo
+
+Os nomes abaixo valem para todas as etapas. A etapa que precisar mudar um deles muda aqui também, no mesmo PR.
+
+| Coisa | Nome |
+|---|---|
+| Skill do simulator | `.claude/skills/piloto-simulator/SKILL.md`, comandos `map <área>`, `quiz <área>`, `debrief <issue>` |
+| Modelos do caderno | `.claude/skills/piloto-simulator/modelos/mapa.html` e `modelos/debrief.html` |
+| Montar e medir o caderno | `tools/caderno.mjs` (`montar`, `medir`), testado em `tools/caderno.test.mjs` |
+| Skill do discovery | `.claude/skills/piloto-discovery/SKILL.md` (a pasta `preparar` sai), uso `/piloto-discovery <N>` |
+| Área quente | `tools/area-quente.mjs`, testado em `tools/area-quente.test.mjs` |
+| Invariantes | `tools/invariantes.mjs`, testado em `tools/invariantes.test.mjs` |
+| Eventos novos da sessão | `artefato` e `prova` (o `repository_dispatch` de hoje, `event_type: piloto`) |
+| Comando novo | `/piloto prova` (comentário de `OWNER`, primeira linha) |
+| Estados novos | `discovery` (a issue tem artefato, mas ainda não pediu o `/piloto iniciar`) e `debrief` (a última etapa entrou na entrega e o debrief foi pedido) |
+| Campos novos do estado | `artefatos` (`[{ tipo, url, em }]`, `tipo` em `mapa`, `prova`, `debrief`) e `provaDoDebrief` (`null`, `pendente`, `pedida` ou `respondida`) |
+| Tipos de prova | `origem` em `discovery`, `bug`, `debrief`, `avulsa` |
+| Certeza | `chute`, `acho`, `sei` |
+| Destino de uma resposta errada | `nao_sabia` ("eu não sabia") e `estranho` ("o sistema está estranho") |
+| Marcadores novos | `<!-- piloto:prova id=<id> -->` (o comentário da prova) e `<!-- piloto:ideia prova=<id> questao=<q> -->` (o corpo da ideia aberta pelo App) |
+| Documento das respostas no artifact | `prova/<id da questão>` no banco do artifact (capacidade `db`), como na amostra |
+
+### A prova, de ponta a ponta
+
+A página traz a prova num `<script type="application/json" id="prova">`, que o script fixo do modelo desenha:
+
+```json
+{
+  "id": "537-mapa-classificacao-1",
+  "area": "classificação",
+  "commit": "b517bb2",
+  "questoes": [
+    {
+      "id": "regra-muda",
+      "resumo": "Editar a regra muda o nome das já classificadas?",
+      "enunciado": "A regra da padaria manda para Doces…",
+      "opcoes": [{ "id": "a", "texto": "…" }, { "id": "b", "texto": "…" }],
+      "certa": "c",
+      "explicacao": "<p>A conta fica em Doces…</p>",
+      "fontes": ["Classifier.java:237", "ClassificationPropertyTest.java:143"]
+    }
+  ]
+}
+```
+
+A resposta de cada questão fica no banco do artifact, em `prova/<id da questão>`:
+`{ escolha, certeza, porque, entregueEm, destino }`. A sessão que lê as respostas (a do discovery, a do `curta`, a do
+`/piloto prova`) monta o resultado e o manda no evento `prova`:
+
+```json
+{ "event_type": "piloto", "client_payload": { "issue": 512, "evento": "prova", "dados": {
+  "id": "537-mapa-classificacao-1", "origem": "discovery", "area": "classificação",
+  "artefato": "https://claude.ai/artifact/…",
+  "questoes": [ { "id": "regra-muda", "resumo": "…", "resposta": "…", "certeza": "sei", "acertou": false,
+                  "certa": "…", "porque": "…", "destino": "estranho" } ] } } }
+```
+
+## A máquina de estados: o que muda
+
+As linhas abaixo **se somam** à tabela do [plano do Piloto legível](piloto-legivel.md#a-máquina-de-estados); as que
+não aparecem continuam como estão. A etapa 3 faz as que não falam do debrief; a etapa 4, as do debrief.
+
+| De | Evento | Condição | Para | Efeitos | Etapa |
+|---|---|---|---|---|---|
+| sem estado | `artefato` | — | `discovery` | `painel` (guarda o artefato) | 3 |
+| qualquer outro | `artefato` | — | (igual) | `painel` (guarda o artefato; a mesma URL não se repete) | 3 |
+| qualquer, inclusive sem estado | `prova` | — | (igual; sem estado, continua sem) | `ideias` (as `estranho`), `comentar: prova`; com estado, `painel` | 3 |
+| qualquer | `prova` | `origem: debrief` | (igual) | os de cima, e `provaDoDebrief` vira `respondida` | 3 |
+| `entrega_aberta`, `concluida` | `prova` (o comando) | há artefato `debrief` e `provaDoDebrief` não é `respondida` | (igual) | `reagir: entendi`, `disparar`, `painel` (`provaDoDebrief` vira `pedida`) | 3 |
+| `discovery` | `iniciar` | as quatro linhas do `iniciar` de hoje | as de hoje | as de hoje (guardam `artefatos`) | 3 |
+| `discovery` | `pausar` | — | (inválido) | `reagir: confuso` | 3 |
+| `em_revisao` | `mergeada` | era a última | `debrief` | `marcar`, `disparar`, `painel` | 4 |
+| `debrief` | `artefato` | `tipo: debrief` | `entrega_aberta` | `pr_final` (com o link), `comentar: entrega`, `painel` (`provaDoDebrief` vira `pendente`) | 4 |
+| `debrief` | `relogio` | há mais de `SEM_SINAL_HORAS` | `entrega_aberta` | `pr_final` (sem o link), `comentar: entrega`, `painel` | 4 |
+| `entrega_aberta` | `artefato` | `tipo: debrief` (chegou depois do prazo) | (igual) | `painel`, o link entra no corpo do PR final | 4 |
+
+- O vigia ignora `discovery` (como `aguardando_plano` sem plano): não há sessão a esperar.
+- O evento de mesmo nome que o comando (`prova`) se distingue pela origem: o comando vem do `issue_comment`, o
+  evento, do `repository_dispatch`.
+
+---
+
+## 1. O simulator com map e quiz
+
+**Revisar:** não — o visual foi aprovado nas amostras da #531; a revisão é o PR final.
+
+### Objetivo
+A sessão gera, de uma área do código, o mapa e a prova num caderno creme publicado como artifact privado: o mapa
+tirado do código de hoje, com `arquivo:linha`, e a prova com as respostas guardadas no artifact. O visual é fixo; a
+sessão só preenche o conteúdo.
+
+### Onde mexe
+- `.claude/skills/piloto-simulator/SKILL.md` (novo): os comandos `map <área>` e `quiz <área>`; o `debrief` fica
+  anunciado como "etapa 4" e sem passo.
+- `.claude/skills/piloto-simulator/modelos/mapa.html` e `modelos/debrief.html` (novos): o esqueleto, o CSS, o
+  script da prova e o script de encaixe, tirados das amostras ([mapa](https://claude.ai/artifact/SarsrNiDosSqdgMcMLDYUw)
+  e [debrief da #379](https://claude.ai/artifact/Nk8VjqgofsT7hjjdhakK8x)), lidas com a ferramenta `Artifact`
+  (`action: read`).
+- `tools/caderno.mjs` e `tools/caderno.test.mjs` (novos): `montar <modelo> <conteudo.html> <prova.json>` escreve a
+  página no stdout; `medir <pagina.html> [--fotos <pasta>]` abre a página no Chromium do Playwright (o de `tools/`)
+  em 1440×900 e em 390×844, devolve as linhas fora da pauta e, com `--fotos`, salva um print de cada viewport e o
+  `legendas.json` no formato do `comprovar-pr`, que os publica com `publicar <PR> --saida <pasta>`.
+- `docs/plan/processo.md`, item 7 (uma linha sobre o simulator) e `docs/operacao.md`, "O Piloto" (o que é, onde
+  ficam os modelos, o artifact privado e só com dados da demonstração).
+
+### Comportamentos
+- `montar` troca só os pontos de encaixe do modelo (`<!-- conteudo -->` e o JSON da prova); o CSS e os scripts
+  saem iguais ao modelo (o teste compara).
+- `montar` recusa o JSON da prova sem `id`, sem `questoes`, com mais de 5 questões, questão sem `certa` entre as
+  `opcoes` ou sem `fontes`.
+- A função pura de medida (recebe as caixas de cada linha de texto e a altura da pauta) acusa a linha cujo pé não
+  cai na pauta, com tolerância de 1 px, e ignora o que não é texto (caixa, post-it, desenho).
+- `medir` sobre as duas amostras montadas pelos modelos devolve zero linha fora da pauta nos dois viewports (teste
+  que pula, com o motivo, se o Chromium não estiver instalado, como o `comprovar-pr`).
+- O script da prova no modelo grava `prova/<id da questão>` com `{ escolha, certeza, porque, entregueEm, destino }`
+  e, sem `window.claude`, mostra "Resposta vista só nesta tela" (como a amostra).
+
+### Decidido
+- **O visual é o das amostras**, sem reinventar: papel creme, pauta azul de 30 px, margem vermelha, Atkinson
+  Hyperlegible no texto, Caveat só nos títulos, nas notas e na correção, JetBrains Mono nas fontes do código; tema
+  claro sempre (ADR-0051, item 5).
+- **O mapa** tem as seções do ADR, item 1, nesta ordem: as palavras, o caminho da entrada à tela, o que os testes
+  garantem e o que nenhum teste afirma, as heurísticas e os ADRs da área, onde é contraintuitivo (o post-it, marcado
+  "leitura minha"). Toda afirmação cita `arquivo:linha` no commit que está no cabeçalho.
+- **A prova** tem de 3 a 5 questões de previsão ("o que acontece se…"), cada uma com a certa conferida num teste ou
+  no código, o "por quê" com as palavras do usuário e a certeza.
+- **A área** é um contexto do back (`classification`), um pacote dele (`classification/rule`) ou uma pasta do front
+  (`front/src/app/rule`); a skill lê o código dela, os testes, `docs/heuristicas.md` e os ADRs que a citam.
+- **Publicar** é com a ferramenta `Artifact`, capacidade `db`, um artifact por entrega (ADR-0051, item 5). Antes de
+  publicar, `node tools/caderno.mjs medir`: linha fora da pauta se corrige no conteúdo (texto que quebra o encaixe),
+  nunca no CSS.
+- **Dados**: só código e dados da demonstração, nunca dado real (CLAUDE.md, "Dados pessoais").
+- O envio do resultado (o evento `prova`) **não entra nesta etapa**: a skill descreve como ler as respostas e montar
+  o JSON de "A prova, de ponta a ponta", e a etapa 3 acrescenta o envio.
+
+### Parar se
+- A ferramenta `Artifact` não existir na sessão, ou as amostras não puderem ser lidas: sem elas os modelos seriam
+  inventados.
+- O encaixe na pauta não fechar nos dois viewports com o CSS das amostras (pediria mudar o visual aprovado).
+
+### Pronto quando
+- `node --test tools/*.test.mjs` e `node tools/verificar.mjs` verdes.
+- `node tools/caderno.mjs medir` sobre as duas amostras montadas dá zero linha fora da pauta em 1440×900 e 390×844,
+  com a saída no Handoff.
+- O Handoff traz o link de um mapa e uma prova da área `classification` gerados pela skill (artifact privado, com o
+  usuário como dono) e os prints do caderno nos dois viewports, do `medir --fotos`, publicados no PR com
+  `node tools/comprovar-pr.mjs publicar <PR> --saida <pasta>`.
+
+### Handoff
+
+## 2. O discovery no lugar do preparar
+
+**Revisar:** não — a revisão é o PR final.
+
+### Objetivo
+O `preparar` vira `piloto-discovery` e ensina antes de decidir: mostra o mapa, pede que o usuário reexplique a área e
+aplica a prova antes do "Em aberto" (obrigatório na área quente, oferecido fora dela); aceita `ideia`, que termina em
+ADR e issues; fatia as etapas por conceito e avisa quando outra issue aberta mexe no mesmo conceito.
+
+### Onde mexe
+- `.claude/skills/preparar/` → `.claude/skills/piloto-discovery/` (`git mv`), com o `SKILL.md` reescrito.
+- `tools/area-quente.mjs` e `tools/area-quente.test.mjs` (novos).
+- O nome `preparar` (a skill, não o `tools/nuvem/preparar.sh`) em: `CLAUDE.md` (a linha do Piloto), `docs/plan/processo.md`
+  (itens 4 e 7), `docs/operacao.md` ("O Piloto"), `docs/plan/prompt-de-sessao.md`, `.github/ISSUE_TEMPLATE/bug.yml`,
+  `melhoria.yml` e `manutencao.yml` (a descrição das "Etapas") e o comentário de `tools/diagramas/o-piloto.svg`
+  (e as cópias geradas em `.github/readme/`, pelo `node tools/diagramas.mjs`).
+- Não mexe nos planos antigos nem nos ADRs que citam o `preparar` (são registro).
+
+### Comportamentos
+- `area-quente` lê o `git log` da `origin/main` (padrão 30 dias, `--dias <n>`), pega de cada commit as issues
+  citadas (`Closes`, `Fixes`, `Resolves`, `Refs #N` no corpo) e os arquivos mudados, e conta as issues distintas por
+  área: o contexto do back e o pacote abaixo da camada (`back/src/main/java/dev/financas/classification/domain/rule/…`
+  → `classification` e `classification/rule`) e a pasta de primeiro nível de `front/src/app/` (`front/rule`).
+  Testes e recursos do back contam para o contexto do caminho; o resto (docs, tools, CI) não é área.
+- Com o tipo das issues (pelos rótulos, lidos por `gh api`; `--sem-github` pula), conta também os bugs, e **sugere
+  como quente** a área com 3 bugs ou mais na janela; sem nenhuma, a de mais issues. Sem GitHub, sugere pela contagem
+  de issues e diz que não viu os tipos.
+- A saída é uma tabela em Markdown (área, issues, bugs, as issues) e a linha da sugestão; `--json` para a skill.
+- Os testes usam um repositório Git de mentira (criado no teste) e um dublê do `gh`, como os do `comprovar-pr`.
+
+### Decidido
+- **Os passos do discovery**, nesta ordem: 1. Ler (como hoje); 2. **Entender**: rodar `node tools/area-quente.mjs`,
+  mostrar o número da área que a issue toca e perguntar ao usuário se ela é quente (a decisão é dele); na quente,
+  `piloto-simulator map`, a reexplicação pelas palavras do usuário (a sessão aponta o que divergir do mapa) e
+  `piloto-simulator quiz`, **antes** do "Em aberto"; fora dela, oferecer os três; 3. Resolver o "Em aberto";
+  4. Fatiar (uma ideia de modelo por etapa) e procurar issues abertas no mesmo conceito (as palavras do mapa e as
+  classes de "Onde mexe", por `gh api search/issues`), avisando o usuário de cada uma; 5. Escrever o plano; 6.
+  Verificar e abrir o PR (como hoje); 7. Resumo.
+- **Proposta vaga** (o usuário não consegue dizer o comportamento esperado) ganha um protótipo descartável na
+  demonstração antes do contrato, fora do repositório (ADR-0051, item 2).
+- **`ideia`**: o discovery a aceita e termina em ADR (quando há decisão de arquitetura) e issues `melhoria`, listadas
+  no corpo da ideia antes de fechá-la (processo, item 2); não há contrato nem `/piloto iniciar`.
+- **O resultado da prova** do discovery: até a etapa 3 chegar à `main`, a skill transcreve na conversa; a etapa 3 põe
+  o envio pelo evento `prova` nos dois skills.
+- Uso: `/piloto-discovery <N>` ou "discovery da #N"; a descrição da skill cita "preparar" para o pedido antigo
+  achar a nova.
+
+### Parar se
+- O renome pedir mudar um plano antigo ou um ADR aceito (são registro: o texto antigo fica).
+- O `git log` da `origin/main` não trouxer as issues no corpo dos commits de squash (a contagem ficaria vazia).
+
+### Pronto quando
+- `node --test tools/*.test.mjs` e `node tools/verificar.mjs` verdes.
+- `grep -rn "skill \`preparar\`\|/preparar\|skills/preparar"` fora dos planos antigos, dos ADRs e do `preparar.sh` não
+  acha nada.
+- `node tools/area-quente.mjs` rodado na entrega, com a saída no Handoff.
+- O uso real (a #512 pelo discovery) é depois do merge do PR final (veja "Como usar").
+
+### Handoff
+
+## 3. O Piloto fala dos artefatos
+
+**Revisar:** não — máquina coberta pela tabela em `tools/piloto.test.mjs`; a revisão é o PR final.
+
+### Objetivo
+O que o simulator gera chega à issue na voz do App: o link de cada artefato numa seção "Artefatos" do painel (que
+nasce antes do `/piloto iniciar`), o resultado da prova num comentário, a `ideia` aberta para cada "o sistema está
+estranho" e o `/piloto prova`, que pede a leitura das respostas do debrief.
+
+### Onde mexe
+- `tools/piloto.mjs`: `eventoDaSessao` (os eventos `artefato` e `prova`, sem `etapa`), `lerComando` (`/piloto prova`),
+  `ESTADOS` (`discovery`), `REGRAS` (as linhas da etapa 3 em "A máquina de estados: o que muda"), `estadoNovo`
+  (guarda `artefatos` e `provaDoDebrief`), `PARADOS` do vigia, `ESTADOS_NO_PAINEL` e `COMANDOS_DO_ESTADO`,
+  `textoDoPainel` (a seção "Artefatos" e a linha da prova do debrief), `textoDaProva` e `textoDaIdeia` (novos), os
+  efeitos `comentar: prova` e `ideias`, e o `aplicar` (o evento sem estado que não cria estado).
+- `tools/piloto.test.mjs`: as linhas novas da tabela, os textos e o `executar` com o GitHub de mentira.
+- `.claude/skills/piloto-simulator/SKILL.md` e `.claude/skills/piloto-discovery/SKILL.md`: o envio do `artefato` ao
+  publicar e da `prova` depois das respostas.
+- `.claude/skills/etapa/SKILL.md`: a trava aceita `entrega_aberta` e `concluida` com `provaDoDebrief: pedida` (lê as
+  respostas do artifact `debrief` do estado com a ferramenta `ArtifactData` e manda a `prova`, `origem: debrief`).
+- `docs/operacao.md` ("O Piloto": os eventos, o comando, os estados, o painel) e `docs/plan/processo.md`, item 7.
+- Não mexe no `.github/workflows/piloto.yml`: o `if` dele já deixa passar o `/piloto` e o `repository_dispatch`.
+
+### Comportamentos
+- `eventoDaSessao` aceita `artefato` com `dados.tipo` em `mapa`, `prova`, `debrief` e `dados.url` no formato
+  `https://claude.ai/artifact/<id>` ou `https://claude.ai/code/artifact/<id>`; recusa outro tipo ou outra URL, com
+  aviso.
+- `eventoDaSessao` aceita `prova` com `dados.id`, `dados.origem` (os quatro tipos), de 1 a 10 questões, cada uma com
+  `resumo` e `resposta` (até 300 caracteres), `certeza` (das três), `acertou` booleano e, na errada, `certa`
+  (até 300), `porque` (até 1500) e `destino` (dos dois); recusa o que passar dos limites ou faltar, com aviso. O
+  `artefato` e a `prova` não levam etapa e valem sem estado.
+- Cada linha nova da tabela tem o seu teste em `transicao`, inclusive as inválidas (`pausar` em `discovery`,
+  `/piloto prova` sem artefato `debrief`, `/piloto prova` com a prova `respondida`).
+- `textoDaProva` (fixado no teste): o marcador `<!-- piloto:prova id=<id> -->`, o título com a área e a origem, o link
+  do artefato, uma linha por questão (✅ ou ❌, o resumo, a resposta em palavras e a certeza); na errada, a certa, o
+  "por quê" e o destino (`→ #M` para a ideia aberta); "sei e errou" com ⚠️ e em negrito. O texto que veio da sessão
+  passa pelo `numaLinha`, perde os comentários HTML e tem cada menção (`@nome`) posta entre crases, para não falar
+  como o Piloto nem notificar ninguém.
+- `ideias`: para cada questão `estranho`, o App abre uma issue com o rótulo `ideia`, o título "O sistema está estranho:
+  <resumo>" (até 120 caracteres) e o corpo do formulário de ideia (Motivação, O que explorar, Em aberto) com o
+  marcador `<!-- piloto:ideia prova=<id> questao=<q> -->`; a que já existe com o mesmo marcador não se repete.
+- O painel com artefatos mostra a seção "Artefatos" (uma linha por artefato: o tipo, o link e a data) e, com
+  `provaDoDebrief`, a linha "Prova do debrief: pendente | pedida | respondida"; o estado `discovery` aparece como
+  "🧭 Em discovery" com os comandos `/piloto iniciar` e `/piloto status`.
+- No `executar`, o `repository_dispatch` com `prova` numa issue sem estado só comenta (e abre as ideias), sem gravar
+  estado; com `artefato`, grava o estado `discovery` e cria o painel.
+
+### Decidido
+- **Sem estado, o `artefato` cria o `discovery`** e o painel (ADR-0051, item 6: "o evento cria o painel"); a `prova`
+  sem estado (o `curta` num bug, a avulsa) só comenta: não há painel a manter.
+- **O App formata a prova** a partir dos dados: a sessão manda campos, não Markdown (o texto é a interface com o
+  usuário e fica fixado no teste, como a parada).
+- **Os limites** são os de "Comportamentos": cabem num comentário do GitHub e no `client_payload`, e o texto que vem
+  do evento é dado, nunca comando.
+- **`/piloto prova`** só vale com artefato `debrief` e a prova não `respondida`; repetir com `pedida` dispara de novo
+  (a sessão anterior pode ter caído; não há vigia nesses estados).
+- **A sessão da prova** é a mesma tarefa "etapa", pelo estado, sem texto novo no disparo (decidido com o usuário).
+
+### Parar se
+- O formulário de ideia (`.github/ISSUE_TEMPLATE/ideia.yml`) não tiver mais as seções Motivação, O que explorar e
+  Em aberto (o corpo da ideia aberta pelo App seguiria outro formato).
+- Uma linha nova da tabela contradizer uma de hoje (a ordem das regras do `iniciar`, o `fechada`).
+
+### Pronto quando
+- `node --test tools/*.test.mjs` e `node tools/verificar.mjs` verdes, com as linhas novas da tabela, os textos e o
+  `executar` testados.
+- O Handoff traz o Markdown de um painel com artefatos, de uma prova com uma questão errada em "sei" e de uma ideia,
+  gerados pelos testes.
+- O uso real (o comentário do App na #512, o `/piloto prova`) é depois do merge do PR final.
+
+### Handoff
+
+## 4. O debrief e a prova depois de um bug
+
+**Revisar:** não — a revisão é o PR final.
+
+### Objetivo
+Depois que a última etapa entra na entrega, o Piloto pede uma sessão de debrief antes do PR final: ela compara a
+entrega com a `main`, publica o caderno do debrief e manda o link, que vai no corpo do PR final e no painel. Se ela
+falhar, o PR final abre sem o link. No `curta`, a sessão oferece a prova quando o bug cita uma mudança recente.
+
+### Onde mexe
+- `tools/piloto.mjs`: `ESTADOS` (`debrief`), `REGRAS` (as linhas da etapa 4 em "A máquina de estados: o que muda"),
+  `prazoVencido` (o `debrief`), `corpoDoPrFinal` (a linha do debrief, quando há link), `abrirPrFinal` e o efeito que
+  põe o link no corpo do PR final que já existe, `ESTADOS_NO_PAINEL`.
+- `tools/piloto.test.mjs`.
+- `.claude/skills/piloto-simulator/SKILL.md`: o comando `debrief <issue>`.
+- `.claude/skills/etapa/SKILL.md`: a trava segue em `debrief` (a sessão roda o `piloto-simulator debrief` e manda o
+  `artefato` com `tipo: debrief`, sem `comecei`).
+- `.claude/commands/curta.md` e `docs/plan/prompt-de-sessao.md` (os dois mudam juntos): a oferta da prova.
+- `docs/operacao.md` ("O Piloto") e `docs/plan/processo.md`, itens 4 ("Entrega") e 7.
+
+### Comportamentos
+- O `mergeada` da última etapa leva a `debrief` com `marcar`, `disparar` e `painel`, sem `pr_final`.
+- O `artefato` `debrief` em `debrief` leva a `entrega_aberta` com o PR final aberto com o link no corpo, o comentário
+  de entrega e `provaDoDebrief: pendente`.
+- O `relogio` em `debrief` depois de `SEM_SINAL_HORAS` leva a `entrega_aberta` com o PR final sem o link, sem nova
+  tentativa; antes do prazo, nada.
+- O `artefato` `debrief` que chega em `entrega_aberta` entra no painel e no corpo do PR final aberto (uma vez só).
+- `corpoDoPrFinal` com o link tem a seção `## Debrief` com ele, logo depois do `Closes #N`; sem link, sai como hoje.
+- A issue de uma etapa só não passa pelo debrief (não tem entrega nem PR final).
+
+### Decidido
+- **O debrief** tem as partes do ADR-0051, item 1: o que mudou no modelo (antes e depois, as palavras que entraram e
+  saíram), um caso concreto, o tour de leitura em ordem (decisão, caso de uso, domínio, testes, tela, com os prints
+  do `comprovar-pr` dos PRs de etapa) e a prova sobre o modelo novo (3 a 5 questões). Compara
+  `origin/main...origin/entrega/<N>-<nome>` e lê os Handoffs do plano.
+- **A falha do debrief não trava a entrega**: um prazo só, `SEM_SINAL_HORAS` desde a entrada em `debrief`, e nenhuma
+  nova tentativa (ADR-0051, item 7).
+- **A sessão do debrief** é a mesma tarefa "etapa", com o texto `Issue #N`, e acha o que fazer pelo estado
+  (decidido com o usuário); ela não manda `comecei` (o `eventoDaSessao` pede a etapa, e o debrief não é etapa).
+- **O `curta` oferece a prova** quando o corpo do bug cita uma issue ou PR fechado nos 14 dias anteriores (o corte da
+  foto do ADR-0051): `piloto-simulator quiz` da área que o bug toca, e o resultado pelo evento `prova` com
+  `origem: bug`. É oferta, não trava.
+
+### Parar se
+- O debrief precisar de algo que a sessão da nuvem não tem (o `comprovar-pr` sem Chromium, a ferramenta `Artifact`
+  ausente) de um jeito que não seja só tirar a parte dos prints.
+- A mudança na linha do `mergeada` quebrar a issue de uma etapa só ou o caminho do `Revisar: sim`.
+
+### Pronto quando
+- `node --test tools/*.test.mjs` e `node tools/verificar.mjs` verdes, com as linhas do debrief e o `corpoDoPrFinal`
+  testados.
+- O Handoff traz um debrief desta própria entrega (as etapas 1 a 3), gerado pela skill na sessão da etapa e publicado
+  como artifact privado.
+- A entrega de teste com o debrief de verdade é depois do merge do PR final.
+
+### Handoff
+
+## 5. A lista das invariantes
+
+**Revisar:** não — a revisão é o PR final.
+
+### Objetivo
+A teoria que o build garante vira uma lista que o agente lê: as invariantes tiradas dos testes de propriedade (o
+nome e o Javadoc), por área. A `etapa` a lê antes de implementar, e o `conferir-contrato` reprova a etapa que some com
+uma invariante sem o contrato dizer. Com a entrega completa, o ADR-0051 passa a aceito.
+
+### Onde mexe
+- `tools/invariantes.mjs` e `tools/invariantes.test.mjs` (novos).
+- `.claude/skills/etapa/SKILL.md` (passo 3: ler as invariantes das áreas de "Onde mexe").
+- `.claude/agents/conferir-contrato.md` (o `Bash` também pode rodar `node tools/invariantes.mjs --ref`; o passo novo
+  de conferência).
+- `.claude/skills/piloto-simulator/SKILL.md` (a seção "o que os testes garantem" do mapa parte da lista).
+- `docs/adr/0051-entender-antes-de-decidir.md` (status aceito) e `docs/adr/README.md`.
+- `docs/plan/processo.md`, item 7 e `docs/operacao.md` (uma linha cada).
+
+### Comportamentos
+- `invariantes [área]` lista, de `back/src/test/java/dev/financas/`, cada método `@Property` com a classe, o arquivo
+  e a linha, o Javadoc do método (ou o da classe, sem o do método) e o nome em palavras
+  (`balancesOfAllAccountsSumToZero` → "balances of all accounts sum to zero"); a área filtra pelo contexto ou pelo
+  pacote, como no `area-quente`.
+- `--ref <commit>` lê os testes daquele commit (`git ls-tree` e `git show`, sem mexer na árvore), e
+  `--comparar <base> <sha>` lista as invariantes que sumiram ou mudaram de nome entre os dois.
+- A saída é Markdown por área; `--json` para os agentes.
+- Os testes usam arquivos Java de mentira e um repositório Git criado no teste.
+
+### Decidido
+- **Invariante é o `@Property` do jqwik** (CLAUDE.md, "Testes": as invariantes vão no jqwik); os outros testes não
+  entram na lista.
+- **A lista não é commitada**: é gerada na hora (ADR-0051, item 4: nenhuma doc nova para manter).
+- **O `conferir-contrato` reprova** a invariante que some ou muda de nome no diff sem que "Onde mexe" ou "Decidido"
+  a cite; enfraquecer uma (o teste fica, mas afirma menos) ele aponta como achado, lendo o diff do teste.
+- **O ADR-0051 vira aceito** nesta etapa, a última: chega à `main` no PR final, que é quando o ADR diz que muda.
+
+### Parar se
+- Um teste de propriedade não seguir o padrão `@Property` num método (a extração pediria outra heurística).
+
+### Pronto quando
+- `node --test tools/*.test.mjs` e `node tools/verificar.mjs` verdes.
+- `node tools/invariantes.mjs ledger` e `node tools/invariantes.mjs classification` rodados, com a saída no Handoff.
+- `node tools/invariantes.mjs --comparar origin/main HEAD` sem diferença nesta etapa.
+
+### Handoff
