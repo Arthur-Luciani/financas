@@ -509,6 +509,16 @@ describe('transicao: as linhas da tabela', () => {
     assert.deepEqual(efeitos(r), ['disparar', 'marcar', 'painel']);
   });
 
+  test('em_revisao + mergeada, na última etapa da issue reaberta: o debrief da entrega anterior sai, e a prova dele também', () => {
+    const antigos = [{ tipo: 'mapa', url: URL_MAPA, em: horasAtras(90) }, { tipo: 'debrief', url: URL_DEBRIEF, em: horasAtras(80) }];
+    const r = transicao(est('em_revisao', { pr: 520, artefatos: antigos, provaDoDebrief: 'respondida' }), { tipo: 'mergeada', numero: 520, etapa: 2 }, ctxDe({ proximaEtapa: null }));
+    assert.equal(r.estado.estado, 'debrief');
+    assert.deepEqual(r.estado.artefatos.map((a) => a.tipo), ['mapa']);
+    assert.equal(r.estado.provaDoDebrief, null);
+    const prazo = transicao({ ...r.estado, desde: horasAtras(SEM_SINAL_HORAS + 1) }, { tipo: 'relogio', prParado: null }, ctxDe());
+    assert.equal(textoDaEntrega({ ...prazo.estado, pr: 50 }), 'Entrega pronta para a sua revisão: PR #50.\n\nO debrief não chegou no prazo: o PR final abriu sem ele.');
+  });
+
   test('em_revisao + mergeada, na última etapa de um estado sem entrega: entrega_aberta, com o PR final e o aviso, como antes', () => {
     const r = transicao(est('em_revisao', { pr: 520, entrega: null }), { tipo: 'mergeada', numero: 520, etapa: 2 }, ctxDe({ proximaEtapa: null }));
     assert.equal(r.estado.estado, 'entrega_aberta');
@@ -903,6 +913,8 @@ describe('PR final', () => {
     assert.equal(comDebrief(com, 'https://claude.ai/artifact/D2'), com);
     assert.equal(comDebrief(corpo, null), corpo);
     assert.equal(comDebrief('Closes #299', 'https://claude.ai/artifact/D1'), 'Closes #299\n\n## Debrief\n\nhttps://claude.ai/artifact/D1\n');
+    assert.equal(comDebrief('## Resumo\n\nx', 'https://claude.ai/artifact/D1'), '## Debrief\n\nhttps://claude.ai/artifact/D1\n\n## Resumo\n\nx', 'sem Closes: no topo');
+    assert.equal(comDebrief('', 'https://claude.ai/artifact/D1'), '## Debrief\n\nhttps://claude.ai/artifact/D1\n');
   });
 
   test('o corpo fecha a issue, lista as etapas e copia os Handoffs', () => {

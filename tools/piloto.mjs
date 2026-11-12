@@ -264,7 +264,11 @@ const REGRAS = [
   {
     de: ['em_revisao'], evento: 'mergeada',
     quando: (e, ev, c) => ev.etapa === e.etapa && !c.proximaEtapa && !!e.entrega,
-    para: (e) => ({ ...e, estado: 'debrief', pr: null, pergunta: null, resposta: null, tentativas: 0 }),
+    // O debrief de uma entrega anterior (a issue reaberta, #521) não vale para esta: sai da lista, e a prova dele também.
+    para: (e) => ({
+      ...e, estado: 'debrief', pr: null, pergunta: null, resposta: null, tentativas: 0,
+      artefatos: (e.artefatos ?? []).filter((a) => a.tipo !== 'debrief'), provaDoDebrief: null,
+    }),
     efeitos: (_e, ev) => [{ tipo: 'marcar', etapa: ev.etapa }, { tipo: 'disparar' }, { tipo: 'painel' }],
   },
   // Sem entrega (o estado antigo, de antes de ela ser guardada), o PR final sai como antes, sem debrief.
@@ -634,15 +638,18 @@ export function handoffsDoPlano(texto) {
 }
 
 /**
- * O corpo do PR final com a seção `## Debrief` (o link) logo depois da primeira linha (o `Closes #N`); o corpo que já
- * tem a seção fica como está. Sem link, o corpo como veio.
+ * O corpo do PR final com a seção `## Debrief` (o link) logo depois da primeira linha, o `Closes #N` (no corpo que não
+ * começa por ele, no topo); o corpo que já tem a seção fica como está. Sem link, o corpo como veio.
  */
 export function comDebrief(corpo, url) {
   const texto = corpo ?? '';
   if (!url || /^##\s+Debrief\s*$/m.test(texto)) return texto;
+  const secao = ['## Debrief', '', url];
   const [primeira, ...resto] = texto.split('\n');
+  // O corpo que não começa pelo `Closes #N` (o PR final aberto à mão) recebe a seção no topo.
+  if (!/^(closes|fixes|resolves)\s+#\d+/i.test(primeira)) return texto.trim() ? [...secao, '', texto].join('\n') : `${secao.join('\n')}\n`;
   const depois = resto.join('\n').replace(/^\n+/, '');
-  return [primeira, '', '## Debrief', '', url, ...(depois ? ['', depois] : [''])].join('\n');
+  return [primeira, '', ...secao, ...(depois ? ['', depois] : [''])].join('\n');
 }
 
 /**

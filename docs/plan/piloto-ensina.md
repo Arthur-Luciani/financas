@@ -693,7 +693,23 @@ mandado: o `piloto.yml` roda o `tools/piloto.mjs` da `main`, que ainda não conh
   (pela última transição, que saiu de `debrief`).
 - **O link no corpo do PR final já aberto** sai pelo App (que o abriu) e só se o corpo ainda não tem `## Debrief`.
 
-**Achados do `/code-review` que ficaram.** Veja o PR da etapa.
+- **A entrega nova da issue reaberta** começa o debrief sem o da entrega anterior: o `mergeada` que leva a `debrief`
+  tira os artefatos `debrief` da lista e zera a `provaDoDebrief` (achado do `/code-review`: o link velho iria para o
+  PR final novo).
+- **O `comDebrief`** põe a seção depois do `Closes #N`; no corpo que não começa por ele (o PR final aberto à mão), no
+  topo (achado do `/code-review`).
+- **O `processo.md`, item 7,** cita as linhas que este plano soma à tabela do `piloto-legivel.md` (achado do
+  `/code-review`; o `piloto-legivel.md` é registro e fica como está).
+
+**Achados do `/code-review` que ficaram.**
+- Se o PR final falha no `artefato` do debrief, nada é gravado, nem o link; o vigia abre o PR final sem ele depois do
+  prazo → descartada (a falha reprova o job com `::error::` no log; o contrato fixa um prazo só e nenhuma nova
+  tentativa, e gravar o link à parte pediria outra transição).
+- A sessão do debrief que não roda (gatilho ausente, sessão caída) não tem nova tentativa → descartada (é o
+  "Decidido" do contrato: a falha do debrief não trava a entrega).
+- O aviso "não chegou no prazo" sai da última transição do histórico, não de um campo → descartada (a transição e o
+  comentário estão no mesmo `executar`, e o teste fixa o texto).
+- O `porDebriefNoPrFinal` lê o PR de novo depois da listagem → descartada (uma chamada a mais, só no link atrasado).
 
 **Pegadinhas.**
 - A própria #537 termina pelo caminho de hoje (o `piloto.yml` roda a `main`): o PR final dela sai sem debrief, e este

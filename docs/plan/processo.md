@@ -252,7 +252,8 @@ e a **revisão da entrega** (o PR final para a `main`).
   (`discovery`, `aguardando_plano`, `disparada`, `executando`, `parada`, `em_revisao`, `debrief`, `entrega_aberta`, `pausada`,
   `concluida`), a etapa, desde quando, o PR, a pergunta em aberto, a resposta, os artefatos do simulator e o histórico
   das transições. A tabela de transições
-  está no [plano](piloto-legivel.md) e no `tools/piloto.test.mjs`.
+  está no [plano](piloto-legivel.md), com as linhas que o [plano da #537](piloto-ensina.md) soma (o `discovery`, os
+  artefatos, a prova e o `debrief`), e no `tools/piloto.test.mjs`.
 - **A orquestração** é o workflow `piloto.yml`, sem LLM: cada evento (comando, evento da sessão, CI, merge, relógio)
   passa pela `transicao` e vira efeitos. No merge de uma etapa na entrega, marca o `[x]` e dispara a próxima sessão
   pelo gatilho de API da tarefa agendada "etapa"; na última, pede a sessão do debrief, e o link dela (ou o prazo de 6
