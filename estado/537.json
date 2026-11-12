@@ -1,0 +1,24 @@
+{
+  "versao": 1,
+  "issue": 537,
+  "estado": "disparada",
+  "etapa": 1,
+  "desde": "2026-11-12T00:25:35.128Z",
+  "tentativas": 0,
+  "entrega": "entrega/537-piloto-ensina",
+  "pr": null,
+  "painel": 6810638603,
+  "sessao": null,
+  "pergunta": null,
+  "resposta": null,
+  "anterior": null,
+  "historico": [
+    {
+      "em": "2026-11-12T00:25:35.128Z",
+      "de": null,
+      "para": "disparada",
+      "evento": "iniciar",
+      "nota": "etapa 1"
+    }
+  ]
+}
