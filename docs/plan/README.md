@@ -29,6 +29,7 @@ sessões: [prompt-de-sessao.md](prompt-de-sessao.md).
 | Um nome mostrado por dado: o favorecido, a transação, o painel do favorecido e a regra no diálogo (ADR-0046) | [#408](https://github.com/Arthur-Luciani/financas/issues/408) | [nomes.md](nomes.md) |
 | Racha: dividir uma conta e acompanhar quem te deve, com contas a receber (ADR-0048) | [#483](https://github.com/Arthur-Luciani/financas/issues/483) | [racha.md](racha.md) |
 | Piloto mais legível: o estado num arquivo, eventos da sessão, um App na issue e comandos (ADR-0049) | [#514](https://github.com/Arthur-Luciani/financas/issues/514) | [piloto-legivel.md](piloto-legivel.md) |
+| O Piloto ensina antes de decidir: simulator, discovery, artefatos na issue, debrief e invariantes (ADR-0051) | [#537](https://github.com/Arthur-Luciani/financas/issues/537) | [piloto-ensina.md](piloto-ensina.md) |
 
 Os planos em pastas são do processo anterior (uma pasta por plano, uma fase por arquivo, com cabeçalhos
 YAML) e ficam como registro; todos estão encerrados. Os de arquivo único seguem o
