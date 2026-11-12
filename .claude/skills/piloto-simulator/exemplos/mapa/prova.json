@@ -1,0 +1,21 @@
+{
+  "id": "531-amostra-mapa",
+  "area": "classificação",
+  "commit": "609d2d3",
+  "questoes": [
+    {
+      "id": "regra-muda",
+      "resumo": "Editar a regra muda a conta e o nome das já classificadas?",
+      "enunciado": "A regra da padaria manda para Doces e dá o nome Padaria. Você a edita: agora vai para Mercado e o nome passa a ser Pão de cada dia. Salva sem marcar \"Aplicar também\". O que acontece com as idas de outubro que essa regra já tinha classificado?",
+      "opcoes": [
+        { "id": "a", "texto": "Vão para Mercado e passam a se chamar \"Pão de cada dia\"." },
+        { "id": "b", "texto": "Nada muda: continuam em Doces, com o nome \"Padaria\"." },
+        { "id": "c", "texto": "Continuam em Doces, mas passam a se chamar \"Pão de cada dia\"." },
+        { "id": "d", "texto": "Vão para Mercado, mas continuam com o nome \"Padaria\"." }
+      ],
+      "certa": "c",
+      "explicacao": "<p>A <b>conta</b> fica em Doces: mudar o cadastro só alcança as pendentes, e as classificadas ficam até você pedir \"Aplicar também\" (ADR-0033, item 3).</p><p>O <b>nome</b> muda em todas para \"Pão de cada dia\", porque a resolução é refeita para todas as transações quando o cadastro muda. A exceção é a ida em que você digitou um nome: o seu vale sobre o da regra.</p>",
+      "fontes": ["a conta: Classifier.java:237 · ClassificationPropertyTest.java:143", "o nome: ClassifyOnChangeSetClose.java:77 · Classifier.java:253 · sem teste"]
+    }
+  ]
+}

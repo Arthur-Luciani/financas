@@ -203,6 +203,56 @@ sessão só preenche o conteúdo.
 
 ### Handoff
 
+**Feito.**
+- `.claude/skills/piloto-simulator/SKILL.md`: `map <área>` e `quiz <área>` (a área, o conteúdo do mapa na ordem do
+  ADR, a prova, montar, medir e publicar, ler as respostas); o `debrief` anunciado como etapa 4, sem passo.
+- `modelos/mapa.html` e `modelos/debrief.html`: o CSS das amostras sem mudança, o script da prova e o do encaixe. O
+  script da prova agora lê as questões do `<script type="application/json" id="prova">` (as amostras as tinham no
+  código), grava `prova/<id da questão>` com `{ escolha, certeza, porque, entregueEm, destino }` e usa os destinos
+  `nao_sabia` e `estranho` do vocabulário (a amostra dizia `lacuna` e `contraintuitivo`). Os dois modelos terminam
+  na prova, no resultado (placar, tabela e o aviso de "sei e errou", do debrief da #379) e num rodapé com o commit.
+- `exemplos/mapa/` e `exemplos/debrief/`: o conteúdo e a prova das duas amostras da #531, que os testes montam e
+  medem e que a skill dá como exemplo das classes.
+- `tools/caderno.mjs` (`montar`, `medir`) e `tools/caderno.test.mjs` (16 testes; os de `medir` pulam, com o motivo,
+  sem o Chromium).
+- `docs/plan/processo.md`, item 7, e `docs/operacao.md`, "O Piloto": o simulator.
+
+**A medida** (`node tools/caderno.mjs medir`, as duas amostras montadas pelos modelos, Chromium do Playwright, fontes
+do Google carregadas):
+
+```
+mapa     1440×900: 0 linha(s) fora da pauta, de 56    390×844: 0 linha(s) fora da pauta, de 73
+debrief  1440×900: 0 linha(s) fora da pauta, de 136   390×844: 0 linha(s) fora da pauta, de 176
+```
+
+**O mapa da `classification`**: [Mapa da classificação](https://claude.ai/artifact/1YsYwF55qjECRnErpiGWoo)
+(artifact privado, do usuário, capacidade `db`), lido no commit `aac35a8`: as palavras, o caminho da edição de uma
+regra à tela, os testes (e a lacuna do nome), as heurísticas e os ADRs, o post-it, e uma prova de 4 questões (a regra
+que muda, a regra com mais condições, a entrada sem regra, a categoria arquivada). `medir`: 0 linha fora da pauta em
+1440×900 (125 linhas) e em 390×844 (175). O banco respondeu ao `list` da coleção `prova` (vazio). Os prints dos dois
+viewports estão no comentário do `comprovar-pr` no PR.
+
+**Decisões.**
+- **O `<title>` vem no conteúdo**, como primeira linha: o modelo só tem os dois pontos de encaixe, e o nome do artifact
+  muda a cada página. O `montar` recusa o conteúdo sem ele, e também com `<script>` ou `<style>` (o visual e a prova
+  são do modelo).
+- **O `montar` recusa ainda** a prova sem `commit` (vai no rodapé) e com `id` de questão fora de minúsculas e hífens
+  (é a chave no banco). O mínimo de 3 questões fica na skill, não no `montar`: a amostra do mapa tem uma só.
+- **O pé da linha** é medido pelo texto na fonte do bloco (o centro do texto mais meia entrelinha), não pela caixa de
+  linha: o "Pergunta 1" em letra de mão aumenta a caixa de linha 4,4 px para baixo sem tirar o texto da pauta (o
+  print confere). A linha só com texto de outra fonte mede pela grade do bloco. Caixa, post-it, desenho, tabela e
+  controle ficam de fora.
+- **O `medir` usa o proxy do ambiente** (`HTTPS_PROXY`) para baixar as fontes e diz quais não carregaram.
+
+**Pegadinhas.**
+- O comentário de cabeçalho do modelo não pode citar `<!-- conteudo -->`: o `-->` fecha o comentário e o resto vira
+  texto na página.
+- A pasta dos exemplos chama `exemplos/`, não `amostras/`: `amostras/` está no `.gitignore` (as respostas gravadas
+  do Pluggy), em qualquer nível.
+- No CI o teste do `medir` pula se o Chromium não estiver instalado; ele roda onde o `comprovar-pr` roda.
+
+**Pendências descobertas.** Nenhuma.
+
 ## 2. O discovery no lugar do preparar
 
 **Revisar:** não — a revisão é o PR final.

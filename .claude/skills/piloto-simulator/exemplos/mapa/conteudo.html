@@ -1,0 +1,51 @@
+<title>Caderno creme</title>
+
+  <header class="cabeca">
+    <span class="data">amostra · leitura do código de 609d2d3</span>
+    <h1>O que muda quando a regra muda</h1>
+    <p class="tese">Quando você edita uma regra, a <mark>conta</mark> das transações já classificadas fica onde está, mas o <mark>nome</mark> muda em todas.</p>
+    <div class="selos">
+      <span>área <b>classificação</b></span>
+      <span>de <b>piloto-simulator map</b></span>
+      <span>para <b>#531</b></span>
+    </div>
+  </header>
+
+  <section aria-labelledby="t-conceitos">
+    <h2 id="t-conceitos"><span class="num"></span>As palavras</h2>
+    <dl class="glossario">
+      <div><dt>Regra</dt><dd>Diz para onde vai uma transação e, se quiser, que nome ela ganha.<span class="fonte">Classifier.java:242</span></dd></div>
+      <div><dt>Pendente</dt><dd>Transação que ainda não tem contrapartida: está em "A classificar".<span class="fonte">Classifier.java:237</span></dd></div>
+      <div><dt>Classificação</dt><dd>A conta escolhida, <b>gravada na transação</b>, com a origem: à mão, pela regra ou automática.<span class="fonte">ADR-0033</span></dd></div>
+      <div><dt>Resolução</dt><dd>O nome que aparece na tela. <b>Não é gravado como decisão</b>: é recalculado do cadastro.<span class="fonte">Reclassifier.java:135</span></dd></div>
+    </dl>
+  </section>
+
+  <section aria-labelledby="t-caminho">
+    <h2 id="t-caminho"><span class="num"></span>O caminho de uma edição</h2>
+    <div class="caminho">
+      <div class="mao-caixa"><span class="titulo">Você edita a regra e salva</span><span>A alteração fecha e chama a classificação.</span><span class="fonte">ClassifyOnChangeSetClose.java:50</span></div>
+      <svg class="seta" viewBox="0 0 60 44" aria-hidden="true"><path d="M20 3 C 23 14, 17 26, 21 38 M 13 30 L 21 39 L 28 31"/></svg>
+      <div class="mao-caixa"><span class="titulo">O cadastro mudou?</span><span>Regra e favorecido contam; arquivar uma conta também.</span><span class="fonte">ClassifyOnChangeSetClose.java:84</span></div>
+      <svg class="seta" viewBox="0 0 60 44" aria-hidden="true"><path d="M20 3 C 18 15, 24 27, 20 38 M 12 31 L 20 39 L 27 30"/></svg>
+      <span class="legenda-ramo">sim, e aí são duas coisas:</span>
+      <div class="ramo">
+        <div class="mao-caixa"><span class="titulo">A conta: só as pendentes</span><span>A classificada fica como está, mesmo a que veio da regra. Só "Aplicar também" leva as já classificadas.</span><span class="fonte">Reclassifier.java:72</span></div>
+        <div class="mao-caixa alerta"><span class="titulo">O nome: de todas</span><span>A resolução de todas as transações é refeita com a regra nova.</span><span class="fonte">ClassifyOnChangeSetClose.java:77</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="t-inv">
+    <h2 id="t-inv"><span class="num"></span>O que os testes garantem</h2>
+    <ul class="lista">
+      <li><span class="marca-mao ok" aria-label="garantido">✓</span><span>Reaplicar o cadastro alcança só as pendentes.<span class="fonte">ClassificationPropertyTest.java:143</span></span></li>
+      <li><span class="marca-mao ok" aria-label="garantido">✓</span><span>Reaplicar nunca mexe numa classificação feita à mão.<span class="fonte">ClassificationPropertyTest.java:161</span></span></li>
+      <li><span class="marca-mao falta" aria-label="sem teste">?</span><span>O que acontece com o <b>nome</b> de uma classificada quando a regra muda: <b>nenhum teste afirma</b>. É uma lacuna, e a #512 vai decidir.</span></li>
+    </ul>
+    <aside class="postit" aria-label="Onde é contraintuitivo">
+      <span class="mao">A conta congela, o nome não.</span>
+      <span>Quem pensa na regra como "decisão gravada" erra aqui. Por isso a #512 existe.</span>
+      <small>Leitura minha, não o motor.</small>
+    </aside>
+  </section>
