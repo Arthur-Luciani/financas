@@ -78,6 +78,22 @@ jobs:
           restore-keys: front-${{ runner.os }}-
       # front (lint, formatação, build + Vitest) e back (todos os testes), como o `mvn install` local
       - run: mvn -B install
+      # Os sensores do banco (ADR-0052, docs/desenvolvimento.md, "Sensores do banco"): o resumo que os testes gravaram
+      # vai para o relatório da execução, e os achados viram um aviso com a contagem. Não reprova: quem reprova é o
+      # próprio teste, com a chave em falha (#558).
+      - name: Sensores do banco
+        if: always()
+        run: |
+          resumo=target/sensores/resumo.md
+          if [ ! -f "$resumo" ]; then
+            echo "Os sensores do banco não rodaram." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          cat "$resumo" >> "$GITHUB_STEP_SUMMARY"
+          achados=$(grep -c '^- ' "$resumo" || true)
+          if [ "$achados" -gt 0 ]; then
+            echo "::warning title=Sensores do banco::$achados achado(s) dos sensores do banco; veja o resumo da execução"
+          fi
       # o contrato (ADR-0032): o mvn install já reprovou o contrato/openapi.json desatualizado (OpenApiContratoTest);
       # aqui os tipos do front, gerados dele, têm de ser os versionados
       - uses: actions/setup-node@v7
