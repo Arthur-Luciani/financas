@@ -14,6 +14,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.annotation.DirtiesContext;
@@ -23,6 +24,12 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.web.client.RestClient;
 
 import dev.financas.boot.CofreApplication;
+import dev.financas.boot.support.sensors.Finding;
+import dev.financas.boot.support.sensors.RepeatedStatementSensor;
+import dev.financas.boot.support.sensors.SensorMode;
+import dev.financas.boot.support.sensors.SensorReport;
+import dev.financas.boot.support.sensors.SensorsConfig;
+import dev.financas.boot.support.sensors.WorkUnit;
 
 /**
  * Base dos testes de fluxo (ADR-0015, item 3): sobe o {@link CofreApplication} numa porta
@@ -33,13 +40,16 @@ import dev.financas.boot.CofreApplication;
  * usuário por classe, com os métodos da classe vendo o que os anteriores gravaram.
  *
  * Depois de cada teste, o banco é varrido: nenhuma transação pode ter lançamentos que não somam
- * zero (ADR-0014; a soma zero é do domínio, e esta é a conferência de que nenhum caminho a furou).
+ * zero (ADR-0014; a soma zero é do domínio, e esta é a conferência de que nenhum caminho a furou). E os sensores do
+ * banco (ADR-0052) recebem as unidades de trabalho do teste: cada requisição e cada execução em segundo plano, com os
+ * comandos JDBC que ela fez ({@link SensorsConfig}).
  */
 @SpringBootTest(classes = CofreApplication.class, webEnvironment = WebEnvironment.RANDOM_PORT,
 		properties = { CofreApplication.CONFIG, FlowTest.PLUGGY_ENABLED, FlowTest.NO_SYNC, FlowTest.NO_CREDENTIALS_FILE,
 				FlowTest.NO_CLIENT_ID, FlowTest.NO_CLIENT_SECRET, FlowTest.NO_PLUGGY, FlowTest.NO_DAILY_BACKUP, FlowTest.NO_UPDATE,
 				FlowTest.NO_UPDATE_TOKEN, FlowTest.NO_UPDATE_TASK, FlowTest.NO_UPDATE_STATE, FlowTest.NO_GITHUB, FlowTest.NO_CNPJ, FlowTest.NO_BRASILAPI, FlowTest.NO_EMAIL, FlowTest.NO_OLLAMA })
 @DirtiesContext(classMode = ClassMode.AFTER_CLASS)
+@Import(SensorsConfig.class)
 public abstract class FlowTest {
 
 	/** A fonte Pluggy existe (o padrão), mas nunca de verdade: veja abaixo. */
@@ -115,6 +125,21 @@ public abstract class FlowTest {
 					Collectors.reducing(BigDecimal.ZERO, row -> new BigDecimal((String) row.get("amount")),
 							BigDecimal::add)));
 		assertThat(sums).as("transações que não somam zero").allSatisfy((tx, sum) -> assertThat(sum).isZero());
+	}
+
+	/**
+	 * Os sensores do banco olham as unidades de trabalho que terminaram (ADR-0052): os achados vão para o relatório e,
+	 * no modo falha, reprovam o teste que os causou. Uma execução em segundo plano que termina depois do teste entra no
+	 * seguinte.
+	 */
+	@AfterEach
+	void theDatabaseSensorsSeeTheWorkUnits() {
+		List<Finding> findings = WorkUnit.drainFinished()
+			.stream()
+			.flatMap(unit -> RepeatedStatementSensor.findings(unit).stream())
+			.toList();
+		SensorReport.instance().report(RepeatedStatementSensor.NAME, findings);
+		SensorReport.failIfNeeded(SensorMode.CURRENT, findings);
 	}
 
 	/** O arquivo do banco desta classe de teste. */
