@@ -1,12 +1,12 @@
 {
   "versao": 1,
   "issue": 553,
-  "estado": "executando",
+  "estado": "em_revisao",
   "etapa": 1,
-  "desde": "2026-11-13T17:44:24.959Z",
+  "desde": "2026-11-13T17:52:43.895Z",
   "tentativas": 0,
   "entrega": null,
-  "pr": null,
+  "pr": 557,
   "painel": 6860480839,
   "sessao": "https://claude.ai/code/cse_015EoPZwFNutasQv7BShZxAq",
   "pergunta": null,
@@ -27,6 +27,13 @@
       "de": "disparada",
       "para": "executando",
       "evento": "comecei",
+      "nota": "etapa 1"
+    },
+    {
+      "em": "2026-11-13T17:52:43.895Z",
+      "de": "executando",
+      "para": "em_revisao",
+      "evento": "pr",
       "nota": "etapa 1"
     }
   ]
