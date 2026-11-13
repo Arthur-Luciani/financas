@@ -557,6 +557,7 @@ Cada execução gasta minutos (ou fila, no runner do PC), então o CI só roda o
 | Release (workflow `Release`) | a cada push na `main` o `release-please`; ao criar a release, `package` (o jar, sem os testes: o CI do mesmo commit os roda) e `installer` (runtime, pacote, fumaça e `.exe`) |
 | Segunda-feira e à mão (workflow `Mutação`) | o PIT nos pacotes `domain` (#175), com o relatório HTML no artefato `relatorio-pit`; não bloqueia PR nem tem meta de pontuação |
 | PR fechado (workflow `Anexos do PR`) | `limpar`, exceto nos PRs do Dependabot e do release-please |
+| Push para a `main` e à mão (workflow `Harness score`) | o [harness-score](https://github.com/paladini/harness-score) (versão fixada no workflow), com o relatório no resumo da execução; o SVG do badge do README vai para a branch `badges`, só quando muda (#551). No PR que mexe no workflow, só mede |
 | Portão, comentário de parecer, merge numa entrega, plano na `main`, comando na issue (`/piloto …`, `/seguir`), evento da sessão, issue fechada e de hora em hora (workflow `Piloto`) | o `tools/piloto.mjs`, no runner do GitHub (veja [O Piloto](#o-piloto)) |
 
 Uma mudança só em `back/src` ou `front/src` não roda o `windows`: o pacote, a fumaça e o instalador são

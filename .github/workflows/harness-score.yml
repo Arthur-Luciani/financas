@@ -1,0 +1,66 @@
+name: Harness score
+
+# O badge do harness-score no README (#551). O harness-score (https://github.com/paladini/harness-score) mede
+# o quanto o repositório está preparado para o trabalho com agentes; é análise estática, sem LLM e sem rede
+# além do npx. A cada push na main ele mede, põe o relatório no resumo da execução e publica o SVG do badge na
+# branch badges, que o README cita (o repositório é privado, então o shields.io não leria o arquivo). Nada de
+# commit de robô na main. No PR que mexe neste arquivo, só mede.
+#
+# A versão fica fixada: uma versão nova da ferramenta pode mudar a nota sem o repositório mudar.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - .github/workflows/harness-score.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: harness-score-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  medir:
+    runs-on: ${{ fromJSON(vars.RUNNER_LINUX || '"ubuntu-latest"') }}
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      HARNESS_SCORE: harness-score@1.8.4
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22.23.4
+      - name: Medir
+        run: |
+          npx --yes "$HARNESS_SCORE" . --quiet --md "$RUNNER_TEMP/harness-score.md" --badge "$RUNNER_TEMP/harness-score.svg"
+          cat "$RUNNER_TEMP/harness-score.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Publicar o badge na branch badges
+        if: ${{ github.event_name != 'pull_request' }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          pasta="$RUNNER_TEMP/badges"
+          rm -rf "$pasta" && mkdir -p "$pasta" && cd "$pasta"
+          trap 'rm -rf "$pasta"' EXIT
+          git init -q
+          git remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if git fetch -q --depth 1 origin badges; then
+            git checkout -q -b badges FETCH_HEAD
+          else
+            git checkout -q --orphan badges
+          fi
+          cp "$RUNNER_TEMP/harness-score.svg" .
+          git add harness-score.svg
+          if git diff --cached --quiet; then
+            echo "O badge não mudou." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "chore: badge do harness-score (${GITHUB_SHA::7})"
+          git push -q origin badges
+          echo "Badge publicado na branch badges." | tee -a "$GITHUB_STEP_SUMMARY"
