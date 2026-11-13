@@ -90,8 +90,9 @@ jobs:
             exit 0
           fi
           cat "$resumo" >> "$GITHUB_STEP_SUMMARY"
-          achados=$(grep -c '^- ' "$resumo" || true)
-          if [ "$achados" -gt 0 ]; then
+          # a contagem está na primeira linha ("# Sensores do banco: N achados" ou "nenhum achado")
+          achados=$(head -n 1 "$resumo" | grep -oE '[0-9]+' | head -n 1 || true)
+          if [ "${achados:-0}" -gt 0 ]; then
             echo "::warning title=Sensores do banco::$achados achado(s) dos sensores do banco; veja o resumo da execução"
           fi
       # o contrato (ADR-0032): o mvn install já reprovou o contrato/openapi.json desatualizado (OpenApiContratoTest);

@@ -63,10 +63,14 @@ class FullReadSensorTest {
 
 	private static final Pattern LAMBDA = Pattern.compile("lambda\\$(.+)\\$\\d+");
 
+	/** O código de produção, importado uma vez para os testes desta classe. */
+	private static final JavaClasses PRODUCTION = new ClassFileImporter()
+		.withImportOption(new ImportOption.DoNotIncludeTests())
+		.importPackages("dev.financas");
+
 	@Test
 	void onlyTheListedClassesReadAWholePort() {
-		JavaClasses production = new ClassFileImporter().withImportOption(new ImportOption.DoNotIncludeTests())
-			.importPackages("dev.financas");
+		JavaClasses production = PRODUCTION;
 		assertThat(production.contain(PAYEE_REPOSITORY) && production.contain(COMPANY_NAMES))
 			.as("as leituras completas que o sensor conhece existem (renomeou? atualize OTHER_FULL_READS)")
 			.isTrue();
@@ -80,7 +84,7 @@ class FullReadSensorTest {
 	void theRuleCatchesTheFixtureInFailMode() {
 		JavaClasses fixture = fixtureClasses();
 
-		EvaluationResult result = rule(EXCEPTIONS).evaluate(fixture);
+		EvaluationResult result = rule(EXCEPTIONS, new ArrayList<>()).evaluate(fixture);
 		List<Finding> findings = findings(fixture, EXCEPTIONS);
 
 		assertThat(result.hasViolation()).isTrue();
@@ -98,15 +102,12 @@ class FullReadSensorTest {
 		Map<String, String> exceptions = Map.of(FullReadFixture.class.getName() + ".anyNamed", "fixture");
 
 		assertThat(findings(fixture, exceptions)).isEmpty();
-		assertThat(rule(exceptions).evaluate(fixture).hasViolation()).isFalse();
+		assertThat(rule(exceptions, new ArrayList<>()).evaluate(fixture).hasViolation()).isFalse();
 	}
 
 	@Test
 	void theImplementationsAndThePortItselfDoNotCount() {
-		JavaClasses production = new ClassFileImporter().withImportOption(new ImportOption.DoNotIncludeTests())
-			.importPackages("dev.financas.classification");
-
-		List<Finding> findings = findings(production, EXCEPTIONS);
+		List<Finding> findings = findings(PRODUCTION, EXCEPTIONS);
 
 		assertThat(findings).noneMatch(finding -> finding.where().startsWith("PayeeRepository."))
 			.noneMatch(finding -> finding.where().startsWith("JdbcPayeeRepository."))
@@ -132,33 +133,38 @@ class FullReadSensorTest {
 		return new ClassFileImporter().importClasses(FullReadFixture.class, PayeeRepository.class);
 	}
 
-	/** A regra do ArchUnit: nenhuma classe fora das exceções chama uma leitura completa de um port que não é dela. */
-	static ArchRule rule(Map<String, String> exceptions) {
+	/**
+	 * A regra do ArchUnit: nenhuma classe fora das exceções chama uma leitura completa de um port que não é dela. Cada
+	 * violação também vira um {@link Finding} em {@code sink}.
+	 */
+	static ArchRule rule(Map<String, String> exceptions, List<Finding> sink) {
 		return ArchRuleDefinition.classes().should(new ArchCondition<JavaClass>("not read a whole port") {
 			@Override
 			public void check(JavaClass origin, ConditionEvents events) {
 				for (JavaMethodCall call : fullReads(origin, exceptions)) {
+					sink.add(finding(origin, call));
 					events.add(SimpleConditionEvent.violated(call, call.getDescription()));
 				}
 			}
 		}).allowEmptyShould(true).because("ler a tabela inteira para usar uma parte não escala (ADR-0052)");
 	}
 
-	/** Os achados das classes dadas: um por chamada a uma leitura completa. */
+	/** Os achados das classes dadas, avaliando a regra: um por chamada a uma leitura completa. */
 	static List<Finding> findings(JavaClasses classes, Map<String, String> exceptions) {
 		List<Finding> findings = new ArrayList<>();
-		for (JavaClass origin : classes) {
-			for (JavaMethodCall call : fullReads(origin, exceptions)) {
-				MethodCallTarget target = call.getTarget();
-				findings.add(new Finding(SENSOR,
-						origin.getSimpleName() + "." + callerName(call) + " "
-								+ call.getSourceCodeLocation(),
-						"chama " + target.getOwner().getSimpleName() + "." + target.getName()
-								+ "(), que lê a tabela inteira",
-						FIX));
-			}
+		EvaluationResult result = rule(exceptions, findings).evaluate(classes);
+		if (result.hasViolation() == findings.isEmpty()) {
+			throw new IllegalStateException("a regra e os achados divergem: " + result.getFailureReport());
 		}
 		return findings;
+	}
+
+	private static Finding finding(JavaClass origin, JavaMethodCall call) {
+		MethodCallTarget target = call.getTarget();
+		String className = origin.getName().substring(origin.getPackageName().length() + 1);
+		return new Finding(SENSOR, className + "." + callerName(call) + " " + call.getSourceCodeLocation(),
+				"chama " + target.getOwner().getSimpleName() + "." + target.getName() + "(), que lê a tabela inteira",
+				FIX);
 	}
 
 	private static List<JavaMethodCall> fullReads(JavaClass origin, Map<String, String> exceptions) {
@@ -184,16 +190,21 @@ class FullReadSensorTest {
 	 */
 	private static Optional<JavaClass> fullReadPort(MethodCallTarget target) {
 		JavaClass owner = target.getOwner();
-		Set<String> others = OTHER_FULL_READS.getOrDefault(owner.getName(), Set.of());
-		if (others.contains(target.getName()) && target.getRawParameterTypes().isEmpty()) {
-			return Optional.of(owner);
+		List<JavaClass> candidates = new ArrayList<>();
+		candidates.add(owner);
+		candidates.addAll(owner.getAllRawInterfaces());
+		candidates.addAll(owner.getAllRawSuperclasses());
+		if (target.getRawParameterTypes().isEmpty()) {
+			Optional<JavaClass> other = candidates.stream()
+				.filter(type -> OTHER_FULL_READS.getOrDefault(type.getName(), Set.of()).contains(target.getName()))
+				.findFirst();
+			if (other.isPresent()) {
+				return other;
+			}
 		}
 		if (!target.getName().equals("findAll")) {
 			return Optional.empty();
 		}
-		List<JavaClass> candidates = new ArrayList<>();
-		candidates.add(owner);
-		candidates.addAll(owner.getAllRawInterfaces());
 		return candidates.stream()
 			.filter(JavaClass::isInterface)
 			.filter(type -> type.getPackageName().contains(".application"))
@@ -201,11 +212,17 @@ class FullReadSensorTest {
 			.findFirst();
 	}
 
-	/** O método de quem chama; a chamada de dentro de um lambda conta para o método que o declara. */
+	/**
+	 * O método de quem chama; a chamada de dentro de um lambda conta para o método que o declara (o lambda de um
+	 * construtor se chama {@code lambda$new$N}, e o construtor, {@code <init>}).
+	 */
 	private static String callerName(JavaMethodCall call) {
 		String name = call.getOrigin().getName();
 		Matcher lambda = LAMBDA.matcher(name);
-		return lambda.matches() ? lambda.group(1) : name;
+		if (!lambda.matches()) {
+			return name;
+		}
+		return lambda.group(1).equals("new") ? "<init>" : lambda.group(1);
 	}
 
 }
