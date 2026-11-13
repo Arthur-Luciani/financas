@@ -8,6 +8,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.io.TempDir;
@@ -26,6 +27,7 @@ import org.springframework.web.client.RestClient;
 
 import dev.financas.boot.CofreApplication;
 import dev.financas.boot.support.sensors.Finding;
+import dev.financas.boot.support.sensors.QueryPlanSensor;
 import dev.financas.boot.support.sensors.RepeatedStatementSensor;
 import dev.financas.boot.support.sensors.SensorMode;
 import dev.financas.boot.support.sensors.SensorReport;
@@ -136,12 +138,16 @@ public abstract class FlowTest {
 	@AfterEach
 	void theDatabaseSensorsSeeTheWorkUnits() {
 		SensorsConfig.awaitRequests(Duration.ofSeconds(5));
-		List<Finding> findings = WorkUnit.drainFinished()
-			.stream()
+		List<WorkUnit> units = WorkUnit.drainFinished();
+		List<Finding> repeated = units.stream()
 			.flatMap(unit -> RepeatedStatementSensor.findings(unit).stream())
 			.toList();
-		SensorReport.instance().report(RepeatedStatementSensor.NAME, findings);
-		SensorReport.failIfNeeded(SensorMode.CURRENT, findings);
+		List<Finding> plans = units.stream()
+			.flatMap(unit -> QueryPlanSensor.instance().findings(unit).stream())
+			.toList();
+		SensorReport.instance().report(RepeatedStatementSensor.NAME, repeated);
+		SensorReport.instance().report(QueryPlanSensor.NAME, plans);
+		SensorReport.failIfNeeded(SensorMode.CURRENT, Stream.concat(repeated.stream(), plans.stream()).toList());
 	}
 
 	/** O arquivo do banco desta classe de teste. */

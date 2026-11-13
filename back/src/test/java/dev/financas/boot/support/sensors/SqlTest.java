@@ -24,4 +24,16 @@ class SqlTest {
 		assertThat(Sql.isRead("UPDATE t SET a = 1")).isFalse();
 	}
 
+	@Test
+	void plannedCommandsAreTheOnesThatReadATable() {
+		assertThat(Sql.isPlanned("SELECT 1")).isTrue();
+		assertThat(Sql.isPlanned("-- conta\nwith x AS (SELECT 1) UPDATE t SET a = 1")).isTrue();
+		assertThat(Sql.isPlanned("UPDATE t SET a = 1 WHERE id = ?")).isTrue();
+		assertThat(Sql.isPlanned("DELETE FROM t")).isTrue();
+		assertThat(Sql.isPlanned("INSERT INTO t (a) SELECT a FROM u")).isTrue();
+		assertThat(Sql.isPlanned("INSERT INTO t (a) VALUES (?)")).isFalse();
+		assertThat(Sql.isPlanned("CREATE TABLE t (a)")).isFalse();
+		assertThat(Sql.isPlanned("PRAGMA foreign_keys")).isFalse();
+	}
+
 }
