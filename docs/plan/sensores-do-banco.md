@@ -193,6 +193,47 @@ releitura (os mesmos parâmetros).
 
 ### Handoff
 
+- **Feito**: no `boot/support/sensors`, o `JdbcObserver` (proxies do JDK sobre `DataSource`, `Connection`,
+  `Statement`/`PreparedStatement` e `ResultSet`), a `WorkUnit` (presa à thread; comandos com SQL, parâmetros e onde, e
+  as linhas lidas), o `Sql` (a normalização e o que é leitura), o `RepeatedStatementSensor` e o `SensorsConfig` (o
+  `BeanPostProcessor` que embrulha o `DataSource` e põe o `TaskDecorator` nos executores `eventos-*`, e o filtro de
+  maior precedência que abre a unidade da requisição e a renomeia pelo `BEST_MATCHING_PATTERN_ATTRIBUTE` no fim). O
+  `FlowTest` importa o `SensorsConfig` e, num `@AfterEach`, recolhe as unidades terminadas, manda os achados para o
+  `SensorReport` e chama o `failIfNeeded`. Autotestes: `JdbcObserverTest`, `RepeatedStatementSensorTest` e `SqlTest`.
+  A seção "Sensores do banco" de `docs/desenvolvimento.md` ganhou o sensor.
+- **O que o relatório mostra hoje**: 636 achados de comando repetido (340 releituras, 296 N+1); os que mais aparecem
+  são `POST /api/history/{id}/undo`, `POST /api/transactions/{id}/correction` e `POST /api/review/{id}` (o
+  `JdbcTransactionRepository.load` relido e os cadastros lidos inteiros várias vezes). O `@Import` do `FlowTest` vale
+  também para as classes que têm o seu `@Import` (os achados de `eventos-cnpj` e `eventos-pedidos` aparecem).
+- **Para a etapa 3**: o `QueryPlanSensor` entra no `JdbcObserver.executed` (ou recebe as `WorkUnit` no `@AfterEach`,
+  como o comando repetido); o `Sql.isRead` serve de partida, mas o plano também olha `UPDATE`, `DELETE` e
+  `INSERT … SELECT`. A conexão de verdade está no `target` do proxy da `Connection`.
+- **Para a etapa 4**: a `WorkUnit` já conta comandos (`executions().size()`) e linhas (`rowsRead()`); o nome da unidade
+  da requisição é `MÉTODO padrão` (`GET /api/transactions/{id}`). As unidades terminadas saem de
+  `WorkUnit.drainFinished()`; antes, `SensorsConfig.awaitRequests(...)`.
+- **Decisões**: o achado leva quantas vezes no texto (o contrato pede), então o mesmo ponto com contagens diferentes vira
+  achados diferentes no relatório. O "onde" é a primeira linha de `dev.financas` fora do suporte de teste na **segunda**
+  execução (a que repetiu). Com os mesmos parâmetros em todas as execuções é releitura; com qualquer diferença, N+1. O
+  `setNull` grava `null` (não o tipo SQL). `WITH … UPDATE/INSERT/DELETE` não é leitura; comentário no começo não conta.
+- **Pegadinha**: a resposta pode chegar ao cliente antes de o filtro terminar; o `@AfterEach` espera as requisições em
+  andamento (`SensorsConfig.awaitRequests`, até 5 s) antes de recolher. A execução em segundo plano que termina depois
+  do teste entra no seguinte.
+- **Tempos** (Surefire, soma das 57 classes de fluxo): 115,8 s antes (`mvn install` do back, na entrega) e 124,9 s
+  depois (`mvn -B clean install`; uma execução intermediária deu 120,6 s): de 4 a 8%. 1437 testes; build completo de
+  4 min 29 s.
+- **Achados do `/code-review`**: o `setNull` que gravava o tipo como valor, o `WITH … UPDATE` contado como leitura, o
+  comentário no começo do SQL e a unidade da requisição entregue depois de a resposta chegar ao cliente → resolvidos
+  aqui; o Javadoc do `FlowTest` que dizia "toda execução em segundo plano" → resolvido aqui (são os executores dos
+  eventos, como o contrato). Ficam: a contagem no texto do achado → descartado (o contrato pede "quantas vezes"); a
+  execução em segundo plano que termina depois do último teste não entra no relatório → descartado (raro; o relatório
+  é de aviso e a #558 decide com ele); o `@Scheduled` (o `EventRetry`, a sincronização) sem unidade e o prefixo
+  `eventos-` fixo → descartado (o contrato define a unidade em segundo plano pelos executores dos eventos); o
+  `TaskDecorator` que substituiria um existente → descartado (nenhum existe; se um entrar, o teste do evento mostra); o
+  `Statement` com o valor no texto do SQL não é comparável → descartado (o código usa parâmetros; o plano da etapa 3 o
+  veria); o custo do `StackWalker` por comando e o `rowsRead` sem sensor nesta etapa → descartado (o tempo medido está
+  acima; o `rowsRead` é do contrato e da etapa 4).
+- **Pendências**: nenhuma além das acima.
+
 ## 3. O sensor do plano
 
 **Revisar:** não

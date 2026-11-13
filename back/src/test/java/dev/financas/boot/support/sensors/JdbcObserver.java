@@ -77,7 +77,8 @@ public final class JdbcObserver {
 		return proxy(PreparedStatement.class, target, (proxy, method, args) -> {
 			String name = method.getName();
 			if (name.startsWith("set") && args != null && args.length >= 2 && args[0] instanceof Integer index) {
-				parameters.put(index, comparable(args[1]));
+				// o setNull(índice, tipo) leva o tipo SQL no segundo argumento, não o valor
+				parameters.put(index, name.equals("setNull") ? null : comparable(args[1]));
 			}
 			else if (name.equals("clearParameters")) {
 				parameters.clear();

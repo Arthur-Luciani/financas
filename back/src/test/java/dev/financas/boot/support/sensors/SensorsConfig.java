@@ -1,6 +1,8 @@
 package dev.financas.boot.support.sensors;
 
 import java.io.IOException;
+import java.time.Duration;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import javax.sql.DataSource;
 
@@ -29,6 +31,26 @@ public class SensorsConfig {
 
 	/** O prefixo dos executores dos eventos ({@code eventos-cnpj}, {@code eventos-pedidos}). */
 	static final String EVENT_EXECUTORS = "eventos-";
+
+	/** As requisições cuja unidade ainda não foi entregue: a resposta pode chegar ao cliente antes do fim do filtro. */
+	private static final AtomicInteger REQUESTS_IN_FLIGHT = new AtomicInteger();
+
+	/**
+	 * Espera as requisições em andamento entregarem a unidade (até {@code limit}): o cliente do teste pode receber a
+	 * resposta antes de o filtro terminar.
+	 */
+	public static void awaitRequests(Duration limit) {
+		long deadline = System.nanoTime() + limit.toNanos();
+		while (REQUESTS_IN_FLIGHT.get() > 0 && System.nanoTime() < deadline) {
+			try {
+				Thread.sleep(1);
+			}
+			catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+				return;
+			}
+		}
+	}
 
 	@Bean
 	static BeanPostProcessor sensorsObserveTheDatabase() {
@@ -75,6 +97,7 @@ public class SensorsConfig {
 		@Override
 		protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
 				throws ServletException, IOException {
+			REQUESTS_IN_FLIGHT.incrementAndGet();
 			WorkUnit unit = WorkUnit.open(request.getMethod() + " " + request.getRequestURI());
 			try {
 				chain.doFilter(request, response);
@@ -86,6 +109,7 @@ public class SensorsConfig {
 					unit.rename(request.getMethod() + " " + pattern);
 				}
 				WorkUnit.finished(unit);
+				REQUESTS_IN_FLIGHT.decrementAndGet();
 			}
 		}
 

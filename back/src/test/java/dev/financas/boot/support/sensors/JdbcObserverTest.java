@@ -1,8 +1,10 @@
 package dev.financas.boot.support.sensors;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.InstanceOfAssertFactories.LIST;
 
 import java.nio.file.Path;
+import java.sql.Types;
 import java.util.List;
 
 import javax.sql.DataSource;
@@ -46,6 +48,24 @@ class JdbcObserverTest {
 		assertThat(unit.executions()).extracting(WorkUnit.Execution::parameters)
 			.containsExactly(List.of(), List.of(2), List.of("d", 3));
 		assertThat(unit.rowsRead()).isEqualTo(4);
+	}
+
+	@Test
+	void aNullParameterIsRecordedAsNull() {
+		WorkUnit unit = WorkUnit.open("fixture");
+		try {
+			jdbc.sql("SELECT count(*) FROM item WHERE name IS ?").param(1, null, Types.VARCHAR)
+				.query(Long.class)
+				.single();
+		}
+		finally {
+			unit.close();
+		}
+
+		assertThat(unit.executions()).singleElement()
+			.extracting(WorkUnit.Execution::parameters)
+			.asInstanceOf(LIST)
+			.containsExactly((Object) null);
 	}
 
 	@Test

@@ -8,6 +8,10 @@ public final class Sql {
 
 	private static final Pattern SPACES = Pattern.compile("\\s+");
 
+	private static final Pattern COMMENTS = Pattern.compile("(?s)/\\*.*?\\*/|--[^\\n]*");
+
+	private static final Pattern WRITE = Pattern.compile("(?i)\\b(INSERT|UPDATE|DELETE|REPLACE)\\b");
+
 	private static final Pattern IN_LIST = Pattern.compile("(?i)\\bIN\\s*\\(\\s*\\?(\\s*,\\s*\\?)*\\s*\\)");
 
 	private Sql() {
@@ -22,14 +26,17 @@ public final class Sql {
 		return IN_LIST.matcher(collapsed).replaceAll("IN (?…)");
 	}
 
-	/** O comando só lê: começa por {@code SELECT} ou {@code WITH}. */
+	/**
+	 * O comando só lê: começa por {@code SELECT}, ou por {@code WITH} sem gravar ({@code WITH … UPDATE} é gravação).
+	 * Os comentários do começo não contam.
+	 */
 	public static boolean isRead(String sql) {
-		String head = normalize(sql);
+		String head = normalize(COMMENTS.matcher(sql).replaceAll(" "));
 		while (head.startsWith("(")) {
 			head = head.substring(1).strip();
 		}
 		String upper = head.toUpperCase(Locale.ROOT);
-		return upper.startsWith("SELECT") || upper.startsWith("WITH");
+		return upper.startsWith("SELECT") || (upper.startsWith("WITH") && !WRITE.matcher(upper).find());
 	}
 
 }

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -41,8 +42,8 @@ import dev.financas.boot.support.sensors.WorkUnit;
  *
  * Depois de cada teste, o banco é varrido: nenhuma transação pode ter lançamentos que não somam
  * zero (ADR-0014; a soma zero é do domínio, e esta é a conferência de que nenhum caminho a furou). E os sensores do
- * banco (ADR-0052) recebem as unidades de trabalho do teste: cada requisição e cada execução em segundo plano, com os
- * comandos JDBC que ela fez ({@link SensorsConfig}).
+ * banco (ADR-0052) recebem as unidades de trabalho do teste: cada requisição e cada execução nos executores dos
+ * eventos, com os comandos JDBC que ela fez ({@link SensorsConfig}).
  */
 @SpringBootTest(classes = CofreApplication.class, webEnvironment = WebEnvironment.RANDOM_PORT,
 		properties = { CofreApplication.CONFIG, FlowTest.PLUGGY_ENABLED, FlowTest.NO_SYNC, FlowTest.NO_CREDENTIALS_FILE,
@@ -134,6 +135,7 @@ public abstract class FlowTest {
 	 */
 	@AfterEach
 	void theDatabaseSensorsSeeTheWorkUnits() {
+		SensorsConfig.awaitRequests(Duration.ofSeconds(5));
 		List<Finding> findings = WorkUnit.drainFinished()
 			.stream()
 			.flatMap(unit -> RepeatedStatementSensor.findings(unit).stream())
