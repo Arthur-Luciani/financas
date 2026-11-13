@@ -113,8 +113,12 @@ function lerEstado() {
   try { return JSON.parse(readFileSync(ESTADO, 'utf8')); } catch { return null; }
 }
 
-/** O processo existe? O `EPERM` é de um processo vivo de outro usuário: conta como vivo, para não apagar o que é de alguém. */
-function pidVivo(pid) {
+/**
+ * O processo existe? O `EPERM` é de um processo vivo de outro usuário: conta como vivo, para não apagar o que é de
+ * alguém. PID que não é inteiro positivo (estado cortado ao meio; o 0 seria o grupo de processos) não é processo.
+ */
+export function pidVivo(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
   try { process.kill(pid, 0); return true; } catch (erro) { return erro.code === 'EPERM'; }
 }
 
@@ -122,7 +126,11 @@ function pidVivo(pid) {
 function apagarEstado(estado) {
   rmSync(ESTADO, { force: true });
   if (typeof estado.pasta === 'string' && resolve(estado.pasta).startsWith(PASTA_TRABALHO + sep)) {
-    rmSync(estado.pasta, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+    try {
+      rmSync(estado.pasta, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+    } catch (erro) {
+      console.warn(`Aviso: a pasta ${estado.pasta} da demonstração antiga não saiu (${erro.code ?? erro.message}); o resto segue sem ela.`);
+    }
   }
 }
 

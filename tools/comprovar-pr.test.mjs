@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, test } from 'node:test';
 import {
-  ambienteDaDemo, argumentosDaDemo, atrasos, checarAmbiente, comentario, descartarEstadoMorto, esperarDemo, esperarSemeadura, limpar, naBranchDeAnexos, nomeSeguro, principal,
+  ambienteDaDemo, argumentosDaDemo, atrasos, checarAmbiente, comentario, descartarEstadoMorto, esperarDemo, pidVivo, esperarSemeadura, limpar, naBranchDeAnexos, nomeSeguro, principal,
   publicar, reduzir, urlDaImagem,
 } from './comprovar-pr.mjs';
 
@@ -118,6 +118,14 @@ describe('o estado de uma subida anterior (#553)', () => {
     const d = dubles({ vivo: true });
     await assert.rejects(descartarEstadoMorto({ ...d.opcoes, estado: velho }), /rode `encerrar` antes/);
     assert.deepEqual(d.apagados, []);
+  });
+
+  test('o PID vivo é o de um processo que existe; 0, ausente ou inexistente não é', () => {
+    assert.equal(pidVivo(process.pid), true);
+    assert.equal(pidVivo(0), false);
+    assert.equal(pidVivo(undefined), false);
+    assert.equal(pidVivo('123'), false);
+    assert.equal(pidVivo(2 ** 30), false);
   });
 
   test('com o PID morto mas a porta respondendo como demonstração, também recusa', async () => {
