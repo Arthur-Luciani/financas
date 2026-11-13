@@ -597,6 +597,7 @@ describe('sidebar de correção (tela)', () => {
       name: null,
       searchedAt: '2026-09-30T10:00:00Z',
       configured: true,
+      reason: null,
       ...over,
     });
 
@@ -616,8 +617,32 @@ describe('sidebar de correção (tela)', () => {
       expect(button('Buscar de novo')).toBeTruthy();
     });
 
-    it('não mostra o botão para "achou", sem busca ainda nem sem o email configurado', async () => {
-      for (const r of [result('FOUND', { name: 'Fone' }), null, result('NOTHING', { configured: false })]) {
+    it('ainda não buscado: diz isso e o botão Buscar agora busca na hora', async () => {
+      await reopen(result('NOT_SEARCHED', { searchedAt: null }));
+
+      expect(orderRow()!.textContent).toContain('Pedido no email: ainda não buscado');
+      button('Buscar agora').click();
+      http.expectOne((r) => r.method === 'POST' && r.url === '/api/orders/1/search').flush(result('NOTHING'));
+      await render();
+
+      expect(orderRow()!.textContent).toContain('Pedido no email: não achado');
+      expect(button('Buscar de novo')).toBeTruthy();
+    });
+
+    it('esperando a fonte: mostra o motivo e o botão Buscar agora', async () => {
+      await reopen(result('WAITING', { searchedAt: null, reason: 'o Ollama não está no ar' }));
+
+      expect(orderRow()!.textContent).toContain('Pedido no email: esperando (o Ollama não está no ar)');
+      expect(button('Buscar agora').disabled).toBe(false);
+    });
+
+    it('não mostra o botão para "achou", para o que não é gasto nem sem o email configurado', async () => {
+      for (const r of [
+        result('FOUND', { name: 'Fone' }),
+        null,
+        result('NOTHING', { configured: false }),
+        result('NOT_SEARCHED', { searchedAt: null, configured: false }),
+      ]) {
         await reopen(r);
         expect(orderRow()).toBeNull();
       }

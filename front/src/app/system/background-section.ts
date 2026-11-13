@@ -8,7 +8,8 @@ import { formatDateTime } from '../shared/format';
 /**
  * A seção "Em segundo plano" do Sistema (ADR-0045): o que o Cofre tentou fazer sozinho (consultar um CNPJ, buscar o
  * pedido de um gasto) e não conseguiu. Só aparece quando há falha. Com a fonte fora (BrasilAPI, Gmail, Ollama) ela
- * espera a fonte voltar e tenta sozinha; a que parou por erro do próprio item só volta pelo "Tentar de novo".
+ * espera a fonte voltar e tenta sozinha (o "Tentar de novo" adianta); a que parou por erro do próprio item só volta
+ * pelo "Tentar de novo".
  */
 @Component({
   selector: 'app-background-section',
@@ -27,8 +28,9 @@ export class BackgroundSection {
     this.load();
   }
 
-  protected hasParked(): boolean {
-    return this.failures().some((f) => f.state === 'PARKED');
+  /** O "Tentar de novo" vale para a parada e para a que espera a fonte (adianta a hora marcada, #550). */
+  protected canRetry(): boolean {
+    return this.failures().some((f) => f.state === 'PARKED' || f.state === 'WAITING_SOURCE');
   }
 
   protected status(f: BackgroundFailure): string {

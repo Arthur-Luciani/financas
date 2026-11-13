@@ -41,9 +41,9 @@ erros no formato `{code, message}`.
 | `GET` `POST` | `/api/connections` | Conexões com o Pluggy · conecta um item |
 | `POST` | `/api/connections/{id}/sync` | Sincronizar agora |
 | `GET` `PUT` · `POST` | `/api/connections/settings` · `/test` | A configuração do Pluggy (`clientId`, `itemId`, `since`; o `clientSecret` só de escrita) · testa o que está gravado (ADR-0044) |
-| `GET` · `POST` | `/api/orders/{transactionId}` · `/search` | O pedido do email achado para o gasto (404 sem busca) · "Buscar de novo", síncrono (409 já achado, sem email ou antes do "desde"; 422 não é gasto; 503 fonte fora) |
+| `GET` · `POST` | `/api/orders/{transactionId}` · `/search` | O resultado da busca do pedido do gasto; sem resultado, `NOT_SEARCHED` ou `WAITING` (com o motivo); 404 se não é gasto ou é anterior ao "desde" · "Buscar agora/de novo", síncrono (409 já achado, sem email ou antes do "desde"; 422 não é gasto; 503 fonte fora) |
 | `GET` `PUT` · `POST` | `/api/orders/settings` · `/test/{gmail\|ollama\|modelo}` | A configuração do email e do modelo local (a `senhaDeApp` só de escrita) · testa cada parte (ADR-0044) |
-| `GET` · `POST` | `/api/background` · `/retry` | "Em segundo plano": as publicações que falharam · reenvia as paradas (ADR-0045) |
+| `GET` · `POST` | `/api/background` · `/retry` | "Em segundo plano": as publicações que falharam · reenvia na hora as paradas e as que esperam a fonte (ADR-0045) |
 | `GET` | `/api/entries/{id}/source-records` | Como veio do banco (o JSON de cada versão) |
 | `GET` | `/api/month/{period}` | O Mês |
 | `GET` | `/api/trends` | Tendências |

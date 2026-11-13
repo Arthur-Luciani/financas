@@ -10,6 +10,7 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -149,14 +150,31 @@ class EventRetry {
 		}
 	}
 
-	/** O "tentar de novo" da tela: as paradas recomeçam do zero e são reenviadas na hora. Devolve quantas. */
-	synchronized int retryParked() {
+	/**
+	 * O "tentar de novo" da tela: as paradas recomeçam do zero, e as que esperam a fonte mantêm a contagem (se a fonte
+	 * continua fora, a espera seguinte é a da vez, #550); todas são reenviadas na hora. Devolve quantas.
+	 */
+	synchronized int retryNow() {
 		Set<UUID> parked = repository.incomplete().stream().filter(EventRetry::isParked).map(RetryState::id)
 			.collect(Collectors.toSet());
 		parked.forEach(repository::resetFailures);
-		resubmit(parked);
+		Set<UUID> all = new java.util.LinkedHashSet<>(parked);
+		repository.waitingForSource().forEach(state -> all.add(state.id()));
+		resubmit(all);
 		reschedule();
-		return parked.size();
+		return all.size();
+	}
+
+	/**
+	 * A fonte voltou por outro caminho que não um reenvio (a busca feita pela pessoa deu certo, #550): as publicações do
+	 * listener (pelo pedaço do nome) que esperavam a fonte são reenviadas na hora, como quando uma delas conclui.
+	 */
+	void sourceIsBackFor(String listener) {
+		repository.waitingForSource().stream()
+			.map(RetryState::listenerId)
+			.filter(id -> id.contains(listener))
+			.distinct()
+			.forEach(this::sourceIsBack);
 	}
 
 	private void sourceIsBack(String listenerId) {
@@ -208,7 +226,12 @@ class EventRetry {
 	}
 
 	private static boolean isParked(RetryState state) {
-		return state.itemFailures() >= ITEM_FAILURE_LIMIT && state.nextRetryAt() == null;
+		return isParked(state.itemFailures(), state.nextRetryAt());
+	}
+
+	/** Parada: o erro do próprio item chegou ao limite e não há reenvio marcado. */
+	static boolean isParked(int itemFailures, @Nullable Instant nextRetryAt) {
+		return itemFailures >= ITEM_FAILURE_LIMIT && nextRetryAt == null;
 	}
 
 	private static boolean isSourceUnavailable(Throwable error) {

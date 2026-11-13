@@ -5,7 +5,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { BackgroundFailure } from '../api/types';
 import { BackgroundSection } from './background-section';
 
-/** A seção "Em segundo plano" do Sistema (ADR-0045): só aparece com falha; a fonte fora espera, a parada pede "Tentar de novo". */
+/** A seção "Em segundo plano" do Sistema (ADR-0045): só aparece com falha; a fonte fora espera (e o "Tentar de novo" a adianta), a parada pede "Tentar de novo". */
 describe('seção Em segundo plano', () => {
   let http: HttpTestingController;
   let el: HTMLElement;
@@ -57,13 +57,19 @@ describe('seção Em segundo plano', () => {
     expect(el.querySelector<HTMLButtonElement>('button.retry')).not.toBeNull();
   });
 
-  it('com a fonte fora: diz que espera a fonte voltar e não mostra o botão', async () => {
+  it('com a fonte fora: diz que espera a fonte voltar e oferece Tentar de novo, para não esperar a hora marcada', async () => {
     await render([
       failure({ state: 'WAITING_SOURCE', source: 'Gmail ou Ollama', work: 'Busca do pedido', error: 'a caixa não respondeu' }),
     ]);
 
     expect(el.textContent).toContain('Esperando o Gmail ou Ollama voltar');
     expect(el.textContent).toContain('tenta de novo em');
+    expect(el.querySelector('button.retry')).not.toBeNull();
+  });
+
+  it('só com erro do item ainda com tentativas: não mostra o botão (o Cofre tenta sozinho)', async () => {
+    await render([failure({ state: 'RETRYING' })]);
+
     expect(el.querySelector('button.retry')).toBeNull();
   });
 

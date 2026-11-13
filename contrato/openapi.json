@@ -4009,7 +4009,7 @@
         "properties" : {
           "status" : {
             "type" : "string",
-            "enum" : [ "FOUND", "NOTHING", "AMBIGUOUS" ]
+            "enum" : [ "FOUND", "NOTHING", "AMBIGUOUS", "NOT_SEARCHED", "WAITING" ]
           },
           "name" : {
             "oneOf" : [ {
@@ -4028,9 +4028,16 @@
           },
           "configured" : {
             "type" : "boolean"
+          },
+          "reason" : {
+            "oneOf" : [ {
+              "type" : "string"
+            }, {
+              "type" : "null"
+            } ]
           }
         },
-        "required" : [ "configured", "name", "searchedAt", "status" ]
+        "required" : [ "configured", "name", "reason", "searchedAt", "status" ]
       },
       "dev.financas.classification.web.order.OrderSettingsController.SettingsTestView" : {
         "type" : "object",

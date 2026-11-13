@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.LocalDate;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
 
@@ -79,8 +80,11 @@ class OrderAgainFlowTest extends FlowTest {
 		return api().get("/api/orders/{id}", id).ok().get("status").asString();
 	}
 
+	/** A busca terminou com resultado guardado (achou, nada ou ambíguo). */
 	private boolean searched(long id) {
-		return api().get("/api/orders/{id}", id).status() == 200;
+		Response response = api().get("/api/orders/{id}", id);
+		return response.status() == 200
+				&& List.of("FOUND", "NOTHING", "AMBIGUOUS").contains(response.body().get("status").asString());
 	}
 
 	private static void await(BooleanSupplier condition) throws InterruptedException {
@@ -142,6 +146,77 @@ class OrderAgainFlowTest extends FlowTest {
 		assertThat(api().post(Map.of(), "/api/orders/{id}/search", income).status()).isEqualTo(422);
 		assertThat(api().post(Map.of(), "/api/orders/{id}/search", 999_999).status()).isEqualTo(404);
 		assertThat(api().get("/api/orders/{id}", income).status()).isEqualTo(404);
+	}
+
+	@Test
+	void anExpenseWhoseSearchWaitsForTheOllamaSaysSoAndSearchingNowFindsTheOrder() throws InterruptedException {
+		ollama.down = true;
+		mailbox.add(SENDER, "Seu pedido", "2026-09-26", "<again5@loja.example>", "Você comprou: Mouse Busca Cinco\nTotal R$ 55,55");
+		ollama.when("Você comprou: Mouse Busca Cinco", true, "Mouse Busca Cinco");
+		long id = expense("-55.55", "2026-09-26", "Loja Buscar Novo Cinco");
+		await(() -> failureOf(id) != null);
+
+		JsonNode waiting = api().get("/api/orders/{id}", id).ok();
+		assertThat(waiting.get("status").asString()).isEqualTo("WAITING");
+		assertThat(waiting.get("reason").asString()).contains("o Ollama não está no ar");
+		assertThat(waiting.get("configured").asBoolean()).isTrue();
+		assertThat(waiting.get("searchedAt").isNull()).isTrue();
+
+		ollama.down = false;
+		Response now = api().post(Map.of(), "/api/orders/{id}/search", id);
+
+		assertThat(now.status()).isEqualTo(200);
+		assertThat(now.body().get("status").asString()).isEqualTo("FOUND");
+		await(() -> "Mouse Busca Cinco".equals(name(id)));
+		// a busca deu certo: a publicação que esperava é reenviada na hora e sai de "Em segundo plano"
+		await(() -> failureOf(id) == null);
+	}
+
+	@Test
+	void aConfiguredExpenseWithoutResultAndNothingWaitingIsNotSearchedYet() throws InterruptedException {
+		long id = expense("-99.19", "2026-09-22", "Loja Buscar Novo Nove");
+		await(() -> searched(id));
+		// como se a busca ainda não tivesse rodado
+		jdbc.sql("DELETE FROM order_search WHERE transaction_id = :id").param("id", id).update();
+
+		JsonNode notSearched = api().get("/api/orders/{id}", id).ok();
+		assertThat(notSearched.get("status").asString()).isEqualTo("NOT_SEARCHED");
+		assertThat(notSearched.get("configured").asBoolean()).isTrue();
+		assertThat(notSearched.get("searchedAt").isNull()).isTrue();
+	}
+
+	@Test
+	void anExpenseNotSearchedYetSaysSoAndWhatWillNeverBeSearchedAnswers404() {
+		settings.configured = false;
+		long unconfigured = expense("-66.66", "2026-09-25", "Loja Buscar Novo Seis");
+
+		JsonNode notSearched = api().get("/api/orders/{id}", unconfigured).ok();
+		assertThat(notSearched.get("status").asString()).isEqualTo("NOT_SEARCHED");
+		assertThat(notSearched.get("configured").asBoolean()).isFalse();
+		assertThat(notSearched.get("reason").isNull()).isTrue();
+
+		settings.configured = true;
+		settings.since = LocalDate.parse("2026-10-01");
+		long beforeSince = expense("-77.77", "2026-09-24", "Loja Buscar Novo Sete");
+		assertThat(api().get("/api/orders/{id}", beforeSince).status()).isEqualTo(404);
+		assertThat(api().get("/api/orders/{id}", 999_999).status()).isEqualTo(404);
+	}
+
+	@Test
+	void retryResendsAtOnceTheSearchWaitingForTheSource() throws InterruptedException {
+		mailbox.failing = true;
+		long id = expense("-88.88", "2026-09-23", "Loja Buscar Novo Oito");
+		await(() -> failureOf(id) != null);
+		assertThat(failureOf(id).get("state").asString()).isEqualTo("WAITING_SOURCE");
+
+		mailbox.failing = false;
+		mailbox.add(SENDER, "Seu pedido", "2026-09-23", "<again8@loja.example>", "Seu pedido: Caneca Busca Oito\nTotal R$ 88,88");
+		ollama.when("Seu pedido: Caneca Busca Oito", true, "Caneca Busca Oito");
+		Response retry = api().post(Map.of(), "/api/background/retry");
+
+		assertThat(retry.ok().get("resubmitted").asInt()).isGreaterThanOrEqualTo(1);
+		await(() -> failureOf(id) == null);
+		await(() -> "Caneca Busca Oito".equals(name(id)));
 	}
 
 	@Test

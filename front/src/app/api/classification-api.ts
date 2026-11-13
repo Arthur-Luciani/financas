@@ -162,14 +162,17 @@ export class ClassificationApi {
     return this.http.post<void>('/api/join-suggestions/dismiss', { signature });
   }
 
-  /** O resultado da busca do pedido no email; `null` se a transação ainda não foi buscada (404). */
+  /**
+   * O resultado da busca do pedido no email; o gasto sem resultado diz "ainda não buscado" ou "esperando". `null` (404)
+   * quando a transação não tem busca: não é gasto, ou é anterior ao "desde".
+   */
   orderResult(transactionId: number): Observable<OrderResult | null> {
     return this.http
       .get<OrderResult>(`/api/orders/${transactionId}`)
       .pipe(catchError((e) => (e instanceof HttpErrorResponse && e.status === 404 ? of(null) : throwError(() => e))));
   }
 
-  /** O "buscar de novo": síncrono; 409 se já achou, 422 se não é gasto, 503 com o Gmail ou o modelo fora. */
+  /** O "buscar de novo" (ou "agora"): síncrono; 409 se já achou, 422 se não é gasto, 503 com o Gmail ou o modelo fora. */
   searchOrderAgain(transactionId: number): Observable<OrderResult> {
     return this.http.post<OrderResult>(`/api/orders/${transactionId}/search`, {});
   }

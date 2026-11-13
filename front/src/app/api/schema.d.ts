@@ -1418,10 +1418,11 @@ export interface components {
         };
         "dev.financas.classification.web.order.OrderController.OrderResultView": {
             /** @enum {string} */
-            status: "FOUND" | "NOTHING" | "AMBIGUOUS";
+            status: "FOUND" | "NOTHING" | "AMBIGUOUS" | "NOT_SEARCHED" | "WAITING";
             name: string | null;
             searchedAt: string | null;
             configured: boolean;
+            reason: string | null;
         };
         "dev.financas.classification.web.order.OrderSettingsController.SettingsTestView": {
             ok: boolean;

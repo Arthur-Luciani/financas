@@ -225,6 +225,59 @@ class EventRetryTest {
 	}
 
 	@Test
+	void retryNowResendsTheParkedFromZeroAndTheOnesWaitingForTheSourceKeepingTheirCount() {
+		UUID parked = publish("parada");
+		for (int i = 0; i < 5; i++) {
+			failItem(parked);
+		}
+		UUID waiting = publish("esperando");
+		for (int i = 0; i < 3; i++) {
+			failSource(waiting);
+		}
+		UUID itemError = publish("com tentativas");
+		failItem(itemError);
+		resubmitted.clear();
+
+		int count = retry.retryNow();
+
+		assertThat(count).isEqualTo(2);
+		assertThat(resubmitted).containsExactly(Set.of(parked, waiting));
+		assertThat(nextRetry(itemError)).isNotNull();
+		assertThat(repository.retryState(parked).orElseThrow().itemFailures()).isZero();
+		assertThat(repository.retryState(waiting).orElseThrow().sourceFailures()).isEqualTo(3);
+
+		// a fonte continua fora: a espera seguinte é a da 4ª falha (2 h), não recomeça de 1 min
+		failSource(waiting);
+		assertThat(nextRetry(waiting)).isEqualTo(clock.instant().plus(Duration.ofHours(2)));
+	}
+
+	@Test
+	void retryNowLeavesTheOneWhoseLastFailureWasTheItemEvenIfTheSourceFailedBefore() {
+		UUID mixed = publish("fonte e depois item");
+		failSource(mixed);
+		failItem(mixed);
+		resubmitted.clear();
+
+		assertThat(retry.retryNow()).isZero();
+		assertThat(resubmitted).isEmpty();
+		assertThat(nextRetry(mixed)).isNotNull();
+	}
+
+	@Test
+	void whenTheSourceIsBackForAListenerItsWaitingOnesAreResentAndTheOthersKeepWaiting() {
+		UUID order = publish("pedido", PublicationTargetIdentifier.of("dev.financas.BuscaDoPedido.on(Gasto)"));
+		failSource(order);
+		UUID company = publish("cnpj", PublicationTargetIdentifier.of("dev.financas.ConsultaCnpj.on(Documento)"));
+		failSource(company);
+		resubmitted.clear();
+
+		retry.sourceIsBackFor("BuscaDoPedido");
+
+		assertThat(resubmitted).containsExactly(Set.of(order));
+		assertThat(nextRetry(company)).isNotNull();
+	}
+
+	@Test
 	void theCompletedOlderThanThirtyDaysAreDeletedWhenItFires() {
 		UUID old = publish("velha");
 		repository.markCompleted(old, START);
