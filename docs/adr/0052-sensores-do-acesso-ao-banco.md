@@ -1,0 +1,112 @@
+---
+status: aceito
+---
+
+# ADR-0052: Sensores do acesso ao banco nos testes, primeiro avisando
+
+## Status
+Aceito (2026-11-13). Origem: [#556](https://github.com/Arthur-Luciani/financas/issues/556), que entrega os sensores em
+modo aviso; a [#558](https://github.com/Arthur-Luciani/financas/issues/558) corrige o que eles apontam e os passa a
+reprovar o CI.
+
+## Contexto
+O código lê tabelas inteiras para usar uma parte (`findAll()` seguido de filtro em memória ou de `anyMatch`), repete a
+mesma leitura dentro de uma operação e faz consulta dentro de laço (o `Reclassifier.refreshResolutions` faz umas três
+consultas por transação). Com o volume de um usuário nada disso aparece no uso, e nenhum teste avisa quando um caminho
+passa a ler mais do que precisa. A revisão sozinha não segura: o que o Piloto (ADR-0037) entrega é revisado por amostra,
+e quem escreve o código é, cada vez mais, um agente.
+
+Os anti-padrões têm nome e literatura:
+
+- **Unbounded result set** (Nygard, *Release It!*, 2ª ed., "Stability Antipatterns",
+  [Unbounded Result Sets](https://www.oreilly.com/library/view/release-it-2nd/9781680504552/f_0045.xhtml)): o código supõe que a consulta devolve poucas
+  linhas, e o volume real devolve muitas. O teste não vê porque roda com pouco dado.
+- **N+1** (Mihalcea, [N+1 query problem](https://vladmihalcea.com/n-plus-1-query-problem/)): *"unlike the slow query
+  log that can help you find slow-running queries, the N+1 issue won't be spotted because each individual additional
+  query runs sufficiently fast"*. Vale para SQL puro, não só para ORM.
+- **Comando repetido** (jOOQ, [`DiagnosticsListener`](https://www.jooq.org/javadoc/latest/org.jooq/org/jooq/DiagnosticsListener.html)
+  e [o blog](https://blog.jooq.org/using-jooqs-diagnosticsconnection-to-detect-n1-queries/)): a premissa é que *"within
+  a transaction, it is generally unnecessary to ever repeat a statement more than once, because there's almost always
+  a better way"*.
+- **Varredura da tabela** ([SQLite, EXPLAIN QUERY PLAN](https://www.sqlite.org/eqp.html)): *"SCAN" is used for a
+  full-table scan* e *"SEARCH" indicates that only a subset of the table rows are visited*. Winand
+  ([Use The Index, Luke, Data Volume](https://use-the-index-luke.com/sql/testing-scalability/data-volume)): *"A
+  performance value is just a single data point on a scalability chart"* e o ambiente de desenvolvimento tem *"only a
+  fraction of the data of the production system"*.
+
+O enquadramento é o de Böckeler ([Harness engineering](https://martinfowler.com/articles/harness-engineering.html),
+abril de 2026): **sensores** são controles de *feedback* que observam o que foi feito e ajudam a corrigir; os
+**computacionais** (testes, linters, ArchUnit) são determinísticos e baratos o bastante para rodar a cada mudança, e
+ficam mais fortes quando a mensagem diz como corrigir. É o mesmo que a *fitness function* de *Building Evolutionary
+Architectures* (Ford, Parsons, Kua, Sadalage): uma avaliação objetiva de uma característica da arquitetura.
+
+## Decisão
+
+### 1. Cinco sensores, um por anti-padrão
+
+| Sensor | Onde | Pega | Fundamento |
+|---|---|---|---|
+| **Leitura completa** (estático) | ArchUnit, sobre o código de produção | chamada a `findAll` de um port da `application`, a `PayeeRepository.payees()` e a `CompanyNames.load`/`byCnpj`/`activityClasses` fora da lista de exceções | *fitness function* estrutural; o mesmo formato do `onlyKnownClassesReadTheMachine` |
+| **Comando repetido** | o observador JDBC, por unidade de trabalho | o mesmo SQL mais de uma vez na unidade: com parâmetros diferentes é o N+1; com os mesmos, a releitura | jOOQ `repeatedStatements` |
+| **Plano** | o observador JDBC, `EXPLAIN QUERY PLAN` de cada SQL distinto | `SCAN` numa tabela que cresce com o histórico (sem filtro, ou com filtro sem índice, inclusive em subconsulta correlacionada) | SQLite EQP; Winand |
+| **Comandos por rota** | um fluxo de escala | a rota quente que executa mais comandos com mais histórico fora do período pedido | Mihalcea (contar comandos no teste), Django `assertNumQueries` |
+| **Linhas por rota** | o mesmo fluxo | a rota quente que lê mais linhas com mais histórico fora do período pedido | Nygard; Winand (a escala, não um ponto) |
+
+O de linhas não é o `tooManyRowsFetched` do jOOQ: aquele avisa quando o código deixa linhas sem ler, e o caso do Cofre é
+o contrário, o código lê todas e filtra em Java. Só o teste de escala o vê.
+
+O comando repetido não exige que a repetição seja em sequência, como o jOOQ: no Cofre uma transação sai em dois comandos
+(cabeçalho e lançamentos), e o `findById` num laço alterna os dois, então a repetição em sequência não apareceria.
+
+### 2. O observador JDBC é nosso, no suporte de teste
+Um proxy do JDK sobre o `DataSource`, a `Connection`, o `Statement`/`PreparedStatement` e o `ResultSet`, ligado só no
+`FlowTest`. Sem dependência nova: o datasource-proxy (o do Mihalcea) e o `DiagnosticsConnection` do jOOQ dariam a
+contagem e a repetição prontas, mas o plano e as linhas lidas pedem ganchos (`ResultSet.next`, o SQL de cada comando) que
+seriam escritos de qualquer jeito, e o jOOQ é grande demais para um uso só em teste.
+
+A **unidade de trabalho** é a requisição HTTP (um filtro de teste a abre e fecha) ou uma execução em segundo plano (um
+`TaskDecorator` nos executores dos eventos, ADR-0045). O que roda fora de uma unidade (o Flyway, as conferências do
+próprio `FlowTest`) não conta.
+
+### 3. Primeiro avisar, depois reprovar
+Os sensores nascem em **modo aviso**: gravam o que acharam em `back/target/sensores/` e o CI põe o resumo no relatório da
+execução, sem reprovar. O código de hoje viola, e a decisão do que é legítimo só se toma com o relatório na mão (#558).
+Uma chave só, no suporte de teste, passa todos para **modo falha** no fim da #558; a partir daí a violação nova reprova o
+build, e a exceção legítima fica numa lista com o motivo, como as outras regras do ArchUnit.
+
+Mesmo avisando, cada sensor tem um teste que **prova que ele detecta** (uma classe ou um comando de fixture que viola),
+rodando no modo falha: um sensor que só avisa não pode quebrar sem ninguém ver.
+
+### 4. A mensagem diz o que fazer
+Cada achado traz onde está (a classe, a rota ou o SQL), o que é e a correção esperada ("um método filtrado no port",
+"um `EXISTS`", "um índice: migração nova em `db/cofre`", "leia uma vez e passe adiante").
+
+### 5. O formato do plano do SQLite é frágil, e um teste o fixa
+A documentação avisa: *"The output format may change between SQLite releases. Applications should not depend on the
+output format"* (mudou na 3.24.0 e na 3.36.0). O sensor só lê o começo da linha (`SCAN <tabela>`), e um autoteste roda o
+`EXPLAIN QUERY PLAN` de uma consulta sem filtro e de uma com índice: se a atualização do sqlite-jdbc mudar o formato, o
+teste reprova em vez de o sensor passar calado.
+
+## Alternativas consideradas
+
+- **Contar as varreduras pelo próprio SQLite** (`SQLITE_STMTSTATUS_FULLSCAN_STEP`, [doc](https://www.sqlite.org/c3ref/c_stmtstatus_counter.html)):
+  seria a medida exata, mas o sqlite-jdbc 3.54.1.0 não expõe o `sqlite3_stmt_status` (conferido no jar).
+- **Medir o trabalho pelo `register_progress_handler`** do sqlite-jdbc (chamado a cada N instruções da máquina virtual):
+  pegaria até a linha varrida e descartada pelo `WHERE`, mas não achamos referência que o use como sensor, e o plano
+  cobre o mesmo caso com fundamento documentado.
+- **Procurar `SELECT` sem `WHERE` no texto do SQL**: não vê o join, a subconsulta nem o filtro numa coluna sem índice; o
+  plano vê.
+- **`FreezingArchRule`** do ArchUnit (congela as violações de hoje num arquivo e reprova só as novas): não guarda o
+  motivo de cada uma, só serve ao sensor estático e trocaria a correção pela convivência; a decisão foi corrigir (#558).
+- **Telemetria no uso real**: fica com a #450 (OpenTelemetry); não bloqueia o build.
+- **Reprovar desde o primeiro dia**: exigiria corrigir tudo no mesmo PR dos sensores.
+
+## Consequências
+
+- A #558 trabalha com uma lista objetiva (o relatório) em vez do levantamento à mão.
+- Os fluxos ficam um pouco mais lentos: o `EXPLAIN` roda uma vez por SQL distinto, e o tempo dos testes é anotado antes e
+  depois em cada etapa.
+- Tabela nova precisa ser classificada (cresce com o histórico ou é cadastro); a que não estiver na lista vira achado.
+- Uma rota quente nova entra no fluxo de escala; a lista fica no próprio teste.
+- Fora daqui: a gravação em laço (vários `INSERT` ou `UPDATE` iguais), que pede lote no `JdbcClient`; o
+  `USE TEMP B-TREE` (ordenação sem índice).
