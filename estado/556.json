@@ -1,12 +1,12 @@
 {
   "versao": 1,
   "issue": 556,
-  "estado": "em_revisao",
-  "etapa": 2,
-  "desde": "2026-11-13T23:11:35.413Z",
+  "estado": "disparada",
+  "etapa": 3,
+  "desde": "2026-11-13T23:26:04.500Z",
   "tentativas": 0,
   "entrega": "entrega/556-sensores-do-banco",
-  "pr": 561,
+  "pr": null,
   "painel": 6866163439,
   "sessao": "https://claude.ai/code/cse_015EoPZvut9ke5PdQrJuGp7N",
   "pergunta": null,
@@ -63,6 +63,13 @@
       "para": "em_revisao",
       "evento": "aprovado",
       "nota": "etapa 2"
+    },
+    {
+      "em": "2026-11-13T23:26:04.500Z",
+      "de": "em_revisao",
+      "para": "disparada",
+      "evento": "mergeada",
+      "nota": "etapa 3"
     }
   ]
 }
