@@ -14,9 +14,9 @@ import dev.financas.ledger.domain.transaction.Transaction;
 
 /**
  * O resultado da busca do pedido de uma transação e o "buscar de novo" (ADR-0045, item 7): comando, não evento. A
- * chamada é síncrona; a pessoa vê o resultado ou o motivo da falha na hora. Só vale para "nada" e "ambíguo": o
- * "achou" já deu o nome, e refazer poderia trocar um nome bom. O "achou" novo dispara {@code OrderFound}, e o nome
- * entra pelo evento.
+ * chamada é síncrona; a pessoa vê o resultado ou o motivo da falha na hora. Vale para "nada", "ambíguo" e o gasto ainda
+ * sem resultado (não buscado, ou esperando a fonte voltar; #550): o "achou" já deu o nome, e refazer poderia trocar um
+ * nome bom. O "achou" novo dispara {@code OrderFound}, e o nome entra pelo evento.
  */
 @Service
 public class OrderResultUseCase {
@@ -29,17 +29,37 @@ public class OrderResultUseCase {
 
 	private final OrderSettings settings;
 
+	private final OrderSearchWaits waits;
+
 	public OrderResultUseCase(OrderSearchRepository results, TransactionRepository transactions,
-			SearchOrderUseCase search, OrderSettings settings) {
+			SearchOrderUseCase search, OrderSettings settings, OrderSearchWaits waits) {
 		this.results = results;
 		this.transactions = transactions;
 		this.search = search;
 		this.settings = settings;
+		this.waits = waits;
 	}
 
-	/** O resultado guardado, se a transação já foi buscada. */
+	/**
+	 * O resultado guardado; sem ele, o gasto confirmado que a busca alcança (sem email configurado, ou a partir do
+	 * "desde") diz que ainda não foi buscado ou que espera a fonte. Vazio para o resto: a transação que não existe, a que
+	 * não é gasto e o gasto anterior ao "desde".
+	 */
 	public Optional<Result> find(long transactionId) {
-		return results.findByTransactionId(transactionId).map(this::result);
+		Optional<OrderSearch> stored = results.findByTransactionId(transactionId);
+		if (stored.isPresent()) {
+			return stored.map(this::result);
+		}
+		Optional<OrderSettings.Search> config = settings.current();
+		return transactions.findById(transactionId)
+			.filter(Transaction::isConfirmedExpense)
+			.filter(transaction -> config.map(c -> !transaction.date().isBefore(c.since())).orElse(true))
+			.map(transaction -> unsearched(transactionId, config.isPresent()));
+	}
+
+	private Result unsearched(long transactionId, boolean configured) {
+		String reason = configured ? waits.waitingSource(transactionId).orElse(null) : null;
+		return new Result(reason == null ? Status.NOT_SEARCHED : Status.WAITING, null, null, configured, reason);
 	}
 
 	/**
@@ -65,6 +85,8 @@ public class OrderResultUseCase {
 		if (search.execute(transactionId, true) == SearchOrderUseCase.Result.SKIPPED) {
 			throw new IllegalStateException("O gasto é anterior ao \"desde\" do email: não é buscado");
 		}
+		// o Gmail e o Ollama responderam: as buscas que esperavam por eles (esta inclusive) não esperam a hora marcada
+		waits.sourceIsBack();
 		return find(transactionId).orElseThrow();
 	}
 
@@ -72,24 +94,31 @@ public class OrderResultUseCase {
 		Instant at = results.searchedAt(stored.transactionId()).orElse(null);
 		return switch (stored.outcome()) {
 			case SearchOutcome.Found found -> new Result(Status.FOUND, found.read().order().name().orElse(null), at,
-					settings.current().isPresent());
-			case SearchOutcome.Nothing ignored -> new Result(Status.NOTHING, null, at, settings.current().isPresent());
-			case SearchOutcome.Ambiguous ignored -> new Result(Status.AMBIGUOUS, null, at, settings.current().isPresent());
+					settings.current().isPresent(), null);
+			case SearchOutcome.Nothing ignored -> new Result(Status.NOTHING, null, at, settings.current().isPresent(), null);
+			case SearchOutcome.Ambiguous ignored -> new Result(Status.AMBIGUOUS, null, at, settings.current().isPresent(),
+					null);
 		};
 	}
 
-	/** O que a busca achou. */
+	/** O que a busca achou; ou, sem resultado guardado, se ela ainda não rodou ou espera a fonte. */
 	public enum Status {
-		FOUND, NOTHING, AMBIGUOUS
+		FOUND, NOTHING, AMBIGUOUS,
+		/** Gasto que a busca alcança, ainda sem resultado. */
+		NOT_SEARCHED,
+		/** Gasto sem resultado cuja busca falhou com o Gmail ou o Ollama fora e espera o reenvio. */
+		WAITING
 	}
 
 	/**
 	 * O resultado guardado, para a API.
 	 *
 	 * @param name       o nome que o pedido dá à transação, só no "achou"
-	 * @param searchedAt quando foi buscada
+	 * @param searchedAt quando foi buscada; nulo sem resultado guardado
 	 * @param configured o email está configurado (sem isso o "buscar de novo" não faz nada)
+	 * @param reason     por que a busca espera (o Gmail ou o Ollama fora), só no {@link Status#WAITING}
 	 */
-	public record Result(Status status, @Nullable String name, @Nullable Instant searchedAt, boolean configured) {
+	public record Result(Status status, @Nullable String name, @Nullable Instant searchedAt, boolean configured,
+			@Nullable String reason) {
 	}
 }

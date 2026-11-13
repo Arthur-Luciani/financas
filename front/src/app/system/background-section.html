@@ -17,7 +17,7 @@
     </ul>
     @if (error(); as err) {
     <div class="alert alert-warn">{{ err }}</div>
-    } @if (hasParked()) {
+    } @if (canRetry()) {
     <div>
       <button class="btn retry" [disabled]="retrying()" (click)="retry()">{{ retrying() ? 'Tentando…' : 'Tentar de novo' }}</button>
     </div>

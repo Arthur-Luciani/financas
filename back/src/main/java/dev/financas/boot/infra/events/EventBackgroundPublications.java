@@ -22,6 +22,9 @@ class EventBackgroundPublications implements BackgroundPublications {
 
 	private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
+	/** O listener da busca do pedido de um gasto (o nome da classe, que a infra de outro contexto não importa). */
+	static final String ORDER_SEARCH = "SearchOrderOnExpenseRecorded";
+
 	private final SqliteEventPublicationRepository repository;
 
 	private final EventRetry retry;
@@ -37,13 +40,20 @@ class EventBackgroundPublications implements BackgroundPublications {
 	}
 
 	@Override
-	public int retryParked() {
-		return retry.retryParked();
+	public int retryNow() {
+		return retry.retryNow();
+	}
+
+	/** Em que pé está a publicação que falhou. */
+	static State state(FailedRow row) {
+		if (EventRetry.isParked(row.itemFailures(), row.nextRetryAt())) {
+			return State.PARKED;
+		}
+		return row.source() ? State.WAITING_SOURCE : State.RETRYING;
 	}
 
 	private static Failure failure(FailedRow row) {
-		boolean parked = row.nextRetryAt() == null && row.itemFailures() >= EventRetry.ITEM_FAILURE_LIMIT;
-		State state = parked ? State.PARKED : row.source() ? State.WAITING_SOURCE : State.RETRYING;
+		State state = state(row);
 		String listener = row.listenerId();
 		String work;
 		@Nullable String source;
@@ -51,7 +61,7 @@ class EventBackgroundPublications implements BackgroundPublications {
 			work = "Consulta de CNPJ";
 			source = "BrasilAPI";
 		}
-		else if (listener.contains("SearchOrderOnExpenseRecorded")) {
+		else if (listener.contains(ORDER_SEARCH)) {
 			work = "Busca do pedido";
 			source = "Gmail ou Ollama";
 		}

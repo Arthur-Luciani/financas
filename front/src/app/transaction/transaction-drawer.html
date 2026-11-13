@@ -147,18 +147,17 @@
       />
     </div>
 
-    @if (order(); as o) { @if (canSearchAgain()) {
+    @if (canSearch()) {
     <div class="field-row order-row">
       <span class="label">Pedido</span>
       <span class="order-text grow">
-        @if (orderError(); as why) { <span class="order-error" role="alert">{{ why }}</span> } @else { {{ o.status === 'AMBIGUOUS' ? 'Pedido
-        no email: mais de um pedido serve' : 'Pedido no email: não achado' }} }
+        @if (orderError(); as why) { <span class="order-error" role="alert">{{ why }}</span> } @else { {{ orderText() }} }
       </span>
       <button class="link-btn" type="button" [disabled]="ordering()" (click)="searchOrderAgain()">
-        {{ ordering() ? 'Buscando…' : 'Buscar de novo' }}
+        {{ ordering() ? 'Buscando…' : neverSearched() ? 'Buscar agora' : 'Buscar de novo' }}
       </button>
     </div>
-    } } @if (ruleable()) {
+    } @if (ruleable()) {
     <div class="field-row rule-row">
       <span class="label">Regra</span>
       <span class="rule-text grow">

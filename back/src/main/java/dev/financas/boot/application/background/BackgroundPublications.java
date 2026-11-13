@@ -14,14 +14,17 @@ public interface BackgroundPublications {
 	/** As publicações que falharam e ainda não concluíram, das mais antigas para as mais novas. */
 	List<Failure> failures();
 
-	/** Reenvia as publicações paradas, com as contagens zeradas. Devolve quantas. */
-	int retryParked();
+	/**
+	 * Reenvia na hora as publicações paradas, com as contagens zeradas, e as que esperam a fonte, com as contagens
+	 * mantidas. Devolve quantas.
+	 */
+	int retryNow();
 
 	/** Em que pé está uma publicação que falhou. */
 	enum State {
 		/** Erro do próprio item, no limite: só volta pelo "tentar de novo". */
 		PARKED,
-		/** A fonte estava fora: reenvio marcado, nunca para. */
+		/** A fonte estava fora: reenvio marcado, nunca para; o "tentar de novo" a adianta. */
 		WAITING_SOURCE,
 		/** Erro do próprio item, ainda com tentativas: reenvio marcado. */
 		RETRYING

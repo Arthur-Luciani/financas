@@ -289,13 +289,18 @@ A consulta do CNPJ e a busca do pedido rodam sozinhas, por evento (ADR-0045). Qu
 CNPJ, ou a transação com data e valor), o erro e em que pé está:
 
 - **Esperando a fonte voltar** (BrasilAPI, Gmail ou Ollama fora): o Cofre tenta de novo sozinho (1 min, 5 min, 30 min, 2 h e depois a cada 12 h) e
-  não para. Nada a fazer além de religar a fonte; a linha some quando a tentativa dá certo.
+  não para. Basta religar a fonte; a linha some quando a tentativa dá certo. Para não esperar a hora marcada, o **Tentar de novo** a reenvia na
+  hora, sem zerar a contagem.
 - **Falhou N vezes**: erro do próprio item, ainda com tentativas; o Cofre tenta de novo na hora marcada.
-- **Parou**: erro do próprio item na 5ª tentativa. Só volta pelo botão **Tentar de novo**, que zera a contagem e reenvia todas as paradas.
+- **Parou**: erro do próprio item na 5ª tentativa. Só volta pelo botão **Tentar de novo**, que zera a contagem e reenvia todas as paradas
+  (e, junto, as que esperam a fonte).
   Use depois de corrigir a causa (a linha diz o erro). Se a causa não é sua, abra uma issue com o texto da linha.
 
-No drawer de uma transação, quando o email está configurado e a busca deu "não achado" ou "mais de um pedido serve", a linha **Pedido no email**
-tem o botão **Buscar de novo**: busca na hora e mostra o resultado, ou o motivo (Gmail ou Ollama fora). Com "achou" o botão não existe.
+No drawer de um gasto, quando o email está configurado e a busca deu "não achado" ou "mais de um pedido serve", a linha **Pedido no email**
+tem o botão **Buscar de novo**: busca na hora e mostra o resultado, ou o motivo (Gmail ou Ollama fora). O gasto (a partir do "desde") ainda sem
+resultado diz "ainda não buscado", ou "esperando" com o motivo quando a busca falhou com o Gmail ou o Ollama fora, e tem o botão **Buscar agora**.
+Quando a busca pela pessoa dá certo, as outras buscas de pedido que esperavam a fonte vão na hora, sem esperar a hora marcada.
+Com "achou" o botão não existe.
 
 ## Os pedidos do email
 

@@ -45,7 +45,8 @@ o domínio diz "isto aconteceu, com estes dados", e quem precisa reage a esses d
 6. **Falha e retentativa.** São dois tipos de falha. A **fonte fora** (Gmail, Ollama, BrasilAPI indisponíveis: o caso de
    uso lança uma `SourceUnavailableException`) nunca faz a publicação parar: o reenvio continua com espera crescente (1 min,
    5 min, 30 min, 2 h e depois a cada 12 h) até a fonte voltar. O **erro do próprio item** (qualquer outra exceção) conta
-   para parar: na 5ª falha, a publicação para e só volta pelo "tentar de novo" da tela Sistema. Quem reenvia é um
+   para parar: na 5ª falha, a publicação para e só volta pelo "tentar de novo" da tela Sistema, que também reenvia na
+   hora as que esperam a fonte, sem zerar a contagem delas (#550). Quem reenvia é um
    despertador único (não periódico), que agenda o próximo reenvio vencido; quando uma publicação de um listener dá certo,
    as dele que esperavam por fonte fora são reenviadas na hora (a fonte voltou). **Com o app desligado, a espera não corre:** na
    subida, a espera da vez recomeça contada da subida, e a publicação que nunca chegou a ser tratada (o app caiu antes)

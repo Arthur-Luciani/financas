@@ -36,6 +36,9 @@ import { formatPayload } from './source-record';
 import { neighbor, panelKey, positionOf, typingIn } from '../shared/list-panel';
 import { PanelPosition } from '../shared/ui/panel-position';
 
+/** Os resultados em que a pessoa pode buscar o pedido (o "achou" já deu o nome). */
+const SEARCHABLE: readonly OrderResult['status'][] = ['NOTHING', 'AMBIGUOUS', 'NOT_SEARCHED', 'WAITING'];
+
 /** Os registros de origem de um lançamento de fato, para a aba "Como veio do banco". */
 interface FactRecords {
   entry: Entry;
@@ -87,16 +90,38 @@ export class TransactionDrawer {
   protected readonly entries = signal<ChangeSet[] | null>(null);
   /** Como veio do banco (null enquanto carrega). */
   protected readonly records = signal<FactRecords[] | null>(null);
-  /** O resultado da busca do pedido no email (null sem busca ainda). */
+  /** O resultado da busca do pedido no email (null quando a transação não tem busca: não é gasto, por exemplo). */
   protected readonly order = signal<OrderResult | null>(null);
   /** O "buscar de novo" está em curso. */
   protected readonly ordering = signal(false);
   /** O motivo de o "buscar de novo" não ter dado certo (o Gmail fora, por exemplo). */
   protected readonly orderError = signal<string | null>(null);
-  /** O "buscar de novo" só vale para "sem email" e "ambíguo", com o email configurado (o "achou" já deu o nome). */
-  protected readonly canSearchAgain = computed(() => {
+  /**
+   * A busca pela pessoa vale para "sem email", "ambíguo", "ainda não buscado" e "esperando a fonte", com o email
+   * configurado (o "achou" já deu o nome).
+   */
+  protected readonly canSearch = computed(() => {
     const o = this.order();
-    return !!o && o.configured && (o.status === 'NOTHING' || o.status === 'AMBIGUOUS');
+    return !!o && o.configured && SEARCHABLE.includes(o.status);
+  });
+  /** O gasto ainda sem resultado guardado: o botão é "Buscar agora", e não "Buscar de novo". */
+  protected readonly neverSearched = computed(() => {
+    const status = this.order()?.status;
+    return status === 'NOT_SEARCHED' || status === 'WAITING';
+  });
+  /** O que a linha "Pedido" diz. */
+  protected readonly orderText = computed(() => {
+    const o = this.order();
+    switch (o?.status) {
+      case 'AMBIGUOUS':
+        return 'Pedido no email: mais de um pedido serve';
+      case 'NOT_SEARCHED':
+        return 'Pedido no email: ainda não buscado';
+      case 'WAITING':
+        return o.reason ? `Pedido no email: esperando (${o.reason})` : 'Pedido no email: esperando o Gmail ou o Ollama';
+      default:
+        return 'Pedido no email: não achado';
+    }
   });
 
   protected readonly open = computed(() => this.drawer.transactionId() !== null);
@@ -263,7 +288,7 @@ export class TransactionDrawer {
     });
   }
 
-  /** O "buscar de novo" do pedido no email (ADR-0045): síncrono; o resultado ou o motivo aparecem na hora. */
+  /** O "buscar de novo" (ou "agora") do pedido no email (ADR-0045): síncrono; o resultado ou o motivo aparecem na hora. */
   protected searchOrderAgain(): void {
     const id = this.drawer.transactionId();
     if (id === null || this.ordering()) {
