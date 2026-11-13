@@ -80,3 +80,4 @@ ADR novo: o próximo número, o cabeçalho com o status, e esta tabela atualizad
 | [0049](0049-piloto-legivel.md) | O Piloto com o estado num arquivo, sinais por evento e um App que fala na issue | Aceito |
 | [0050](0050-alteracao-e-change-set.md) | "Alteração" na tela e "change set" no código, na API e no banco | Aceito |
 | [0051](0051-entender-antes-de-decidir.md) | Entender antes de decidir: mapa, prova e debrief no Piloto, num caderno | Aceito |
+| [0052](0052-sensores-do-acesso-ao-banco.md) | Sensores do acesso ao banco nos testes (leitura completa, comando repetido, plano, escala), primeiro avisando | Aceito |
