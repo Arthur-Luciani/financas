@@ -128,8 +128,13 @@ um port, o `PayeeRepository.payees()` ou o `CompanyNames.load/byCnpj/activityCla
 port ou das classes que o implementam não conta. E o de **comando repetido**, sobre o observador JDBC que o `FlowTest`
 liga (`SensorsConfig`): cada requisição HTTP e cada execução nos executores dos eventos é uma unidade de trabalho, e a
 mesma leitura (`SELECT` ou `WITH`, pelo SQL normalizado) mais de uma vez na unidade é achado, releitura (os mesmos
-parâmetros) ou N+1 (outros parâmetros). O que roda fora de uma unidade (o Flyway, a semente, as conferências do próprio
-`FlowTest`) não é observado.
+parâmetros) ou N+1 (outros parâmetros). E o do **plano**, sobre o mesmo observador: cada comando que lê uma tabela
+(`SELECT`, `WITH`, `UPDATE`, `DELETE`, `INSERT … SELECT`) ganha o `EXPLAIN QUERY PLAN` na conexão de verdade, uma vez
+por SQL normalizado na execução, e a linha `SCAN <tabela>` numa tabela que cresce com o histórico é achado (a leitura
+sem filtro ou o filtro sem índice; o apelido do SQL volta à tabela). As tabelas estão classificadas em
+`DatabaseTables` (cresce com o histórico ou é cadastro, com o motivo), e a tabela nova sem classificação reprova o
+build (`DatabaseTablesTest`, em qualquer modo). O que roda fora de uma unidade (o Flyway, a semente, as conferências do
+próprio `FlowTest`) não é observado.
 
 - Cada achado diz onde está e o que fazer, e vai para `back/target/sensores/resumo.md` (a contagem na primeira linha,
   uma seção por sensor). O CI põe o arquivo no relatório da execução e, com achados, um aviso com a contagem.
@@ -138,7 +143,8 @@ parâmetros) ou N+1 (outros parâmetros). O que roda fora de uma unidade (o Flyw
   [#558](https://github.com/Arthur-Luciani/financas/issues/558) corrige o que os sensores apontam, decide as exceções
   e a vira.
 - Cada sensor tem um autoteste que reprova no modo falha com uma fixture que viola (`boot/support/sensors/fixture` e
-  as unidades de fixture do `RepeatedStatementSensorTest`).
+  as unidades de fixture do `RepeatedStatementSensorTest` e do `QueryPlanSensorTest`, que também reprova se a versão do
+  SQLite mudar o formato do plano).
 
 ## Diagramas desenhados
 

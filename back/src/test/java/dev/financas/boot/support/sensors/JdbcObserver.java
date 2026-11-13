@@ -24,7 +24,8 @@ import org.jspecify.annotations.Nullable;
  * {@link Connection}, o {@link Statement}/{@link PreparedStatement} e o {@link ResultSet}. Cada execução feita numa
  * thread com uma {@link WorkUnit} aberta vai para ela, com o SQL, os parâmetros ({@code set*}) e a primeira linha do
  * código do Cofre na pilha; cada {@code ResultSet.next()} que devolve {@code true} conta uma linha lida. Sem unidade
- * aberta, nada é registrado. O comportamento do JDBC não muda: toda chamada vai para o objeto de verdade.
+ * aberta, nada é registrado. Antes de o comando rodar, o {@link QueryPlanSensor} pega o plano dele na conexão de
+ * verdade. O comportamento do JDBC não muda: toda chamada vai para o objeto de verdade.
  */
 public final class JdbcObserver {
 
@@ -36,15 +37,20 @@ public final class JdbcObserver {
 	private JdbcObserver() {
 	}
 
-	/** O {@code DataSource} observado. */
+	/** O {@code DataSource} observado, com o sensor do plano da execução. */
 	public static DataSource wrap(DataSource target) {
+		return wrap(target, QueryPlanSensor.instance());
+	}
+
+	/** O {@code DataSource} observado, com este sensor do plano (o autoteste, com um banco próprio). */
+	public static DataSource wrap(DataSource target, QueryPlanSensor plans) {
 		return proxy(DataSource.class, target, (proxy, method, args) -> {
 			Object result = call(target, method, args);
-			return result instanceof Connection connection ? connection(connection) : result;
+			return result instanceof Connection connection ? connection(connection, plans) : result;
 		});
 	}
 
-	private static Connection connection(Connection target) {
+	private static Connection connection(Connection target, QueryPlanSensor plans) {
 		return proxy(Connection.class, target, new InvocationHandler() {
 			@Override
 			public @Nullable Object invoke(Object proxy, Method method, @Nullable Object @Nullable [] args)
@@ -52,27 +58,31 @@ public final class JdbcObserver {
 				Object result = call(target, method, args);
 				if (result instanceof PreparedStatement statement && method.getName().equals("prepareStatement")
 						&& args != null && args[0] instanceof String sql) {
-					return preparedStatement(statement, sql, (Connection) proxy);
+					return preparedStatement(statement, sql, new Observed((Connection) proxy, target, plans));
 				}
 				if (result instanceof Statement statement && method.getName().equals("createStatement")) {
-					return statement(statement, (Connection) proxy);
+					return statement(statement, new Observed((Connection) proxy, target, plans));
 				}
 				return result;
 			}
 		});
 	}
 
-	private static Statement statement(Statement target, Connection connection) {
+	/** A conexão de um comando: o proxy, que o comando devolve, e a de verdade, onde o plano roda. */
+	private record Observed(Connection proxy, Connection real, QueryPlanSensor plans) {
+	}
+
+	private static Statement statement(Statement target, Observed connection) {
 		return proxy(Statement.class, target, (proxy, method, args) -> {
 			if (method.getName().startsWith("execute") && args != null && args.length > 0
 					&& args[0] instanceof String sql) {
-				executed(sql, List.of());
+				executed(sql, List.of(), connection);
 			}
-			return result(target, method, args, connection);
+			return result(target, method, args, connection.proxy());
 		});
 	}
 
-	private static PreparedStatement preparedStatement(PreparedStatement target, String sql, Connection connection) {
+	private static PreparedStatement preparedStatement(PreparedStatement target, String sql, Observed connection) {
 		Map<Integer, @Nullable Object> parameters = new TreeMap<>();
 		return proxy(PreparedStatement.class, target, (proxy, method, args) -> {
 			String name = method.getName();
@@ -84,12 +94,12 @@ public final class JdbcObserver {
 				parameters.clear();
 			}
 			else if (name.startsWith("execute") && (args == null || args.length == 0)) {
-				executed(sql, new ArrayList<>(parameters.values()));
+				executed(sql, new ArrayList<>(parameters.values()), connection);
 			}
 			else if (name.startsWith("execute") && args != null && args.length > 0 && args[0] instanceof String other) {
-				executed(other, List.of());
+				executed(other, List.of(), connection);
 			}
-			return result(target, method, args, connection);
+			return result(target, method, args, connection.proxy());
 		});
 	}
 
@@ -119,9 +129,10 @@ public final class JdbcObserver {
 		});
 	}
 
-	private static void executed(String sql, List<@Nullable Object> parameters) {
+	private static void executed(String sql, List<@Nullable Object> parameters, Observed connection) {
 		WorkUnit unit = WorkUnit.current();
 		if (unit != null) {
+			connection.plans().explain(connection.real(), sql, parameters);
 			unit.executed(new WorkUnit.Execution(sql, parameters, site()));
 		}
 	}

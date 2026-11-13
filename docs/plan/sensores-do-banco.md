@@ -289,6 +289,42 @@ com o histórico: a leitura sem filtro e o filtro sem índice, em todos os fluxo
 
 ### Handoff
 
+- **Feito**: no `boot/support/sensors`, o `QueryPlanSensor` (o `EXPLAIN QUERY PLAN` na conexão de verdade, um cache
+  por SQL normalizado na JVM, os achados por unidade no `@AfterEach` do `FlowTest`, ao lado do comando repetido), o
+  `DatabaseTables` (as duas listas do contrato, cada tabela com o motivo) e o `Sql.isPlanned` (`SELECT`, `WITH`,
+  `UPDATE`, `DELETE`, `INSERT … SELECT`). O `JdbcObserver` chama o sensor antes de o comando rodar, só dentro de uma
+  unidade; o `wrap(DataSource, QueryPlanSensor)` dá um sensor próprio aos autotestes, fora do cache da execução.
+  Autotestes: `QueryPlanSensorTest` (o formato, no modo falha: sem filtro e filtro sem índice dão achado; a chave, a
+  coluna com índice, o cadastro e o `INSERT … VALUES` não; uma vez por SQL) e `DatabaseTablesTest` (sempre reprova).
+  A seção "Sensores do banco" de `docs/desenvolvimento.md` ganhou o sensor.
+- **O apelido**: o SQLite 3.54 nomeia a tabela pelo apelido (`SCAN t`, não `SCAN ledger_transaction AS t`). O sensor
+  volta à tabela pelo `FROM`/`JOIN`/`UPDATE`/`INTO`/vírgula do próprio SQL; quando o SQL repete o apelido para
+  tabelas diferentes, o achado diz as duas (`entry` ou `account`).
+- **O formato**: o `EXPLAIN` sem parâmetros roda no sqlite-jdbc (o que falta vira `NULL`); o caminho com os parâmetros
+  guardados (o "Decidido") fica para o driver que recusar. Trocar a consulta de fixture com índice por
+  `WHERE +account_id = ?` (o `+` desliga o índice: `SEARCH` vira `SCAN`) reprova o `QueryPlanSensorTest`, conferido
+  localmente.
+- **Classificação**: o banco-modelo tem exatamente as 22 tabelas das duas listas (nenhuma parada).
+- **O que o relatório mostra hoje**: 154 achados do plano. `SCAN t` no `ledger_transaction` (90: o
+  `JdbcTransactionRepository.load` com `WHERE 1 = 1`, pela data e pelo `IN (SELECT t.id …)`), `SCAN company` (37),
+  `SCAN transaction_resolution` (22), `SCAN review_mark` (2) e `change_set` (3). Nenhum `EXPLAIN` deixou de rodar.
+- **Para a etapa 4**: o `FlowTest` monta a lista de achados de cada sensor e chama o `failIfNeeded` uma vez com
+  todos; o sensor de escala entra do mesmo jeito. O cache do plano é por SQL normalizado e vale para a JVM; os
+  autotestes usam um `QueryPlanSensor` próprio.
+- **Tempos** (Surefire, soma das 58 classes `*FlowTest`): 129,6 s antes (`mvn install` do back, na entrega) e 127,6 s
+  depois (`mvn -B clean install`; a primeira execução depois deu 133,4 s): dentro do ruído, longe dos 20%. 1447
+  testes; build completo de 4 min 12 s. `node tools/verificar.mjs` verde.
+- **Achados do `/code-review`**: o apelido repetido em subconsultas resolvido para a primeira tabela que cresce, o
+  apelido do `UPDATE … AS`/`INTO … AS` e da vírgula sem espaço, o erro de `EXPLAIN` guardado para sempre, a
+  `RuntimeException` do `EXPLAIN` que escaparia para o comando de verdade, a comparação por prefixo do nome e os
+  autotestes da etapa 2 que alimentavam o sensor da execução → resolvidos aqui. Ficam: o `SEARCH … USING AUTOMATIC
+  INDEX` (o índice temporário que o SQLite monta para uma junção sem índice) não é achado → descartado (o contrato diz
+  que `SEARCH` não é achado; a #558 pode pedir); o caminho com os parâmetros quase nunca roda e liga por posição →
+  descartado (o "Decidido" o pede; o `JdbcClient` liga todos os índices); o `containsKey`/`put` que pode rodar o
+  mesmo `EXPLAIN` duas vezes em threads diferentes → descartado (só repete trabalho, e o resultado é o mesmo); o custo
+  das expressões regulares por comando → descartado (o tempo medido está acima).
+- **Pendências**: nenhuma além das acima.
+
 ## 4. Os sensores de escala: comandos e linhas por rota
 
 **Revisar:** não

@@ -12,6 +12,8 @@ public final class Sql {
 
 	private static final Pattern WRITE = Pattern.compile("(?i)\\b(INSERT|UPDATE|DELETE|REPLACE)\\b");
 
+	private static final Pattern SELECT = Pattern.compile("(?i)\\bSELECT\\b");
+
 	private static final Pattern IN_LIST = Pattern.compile("(?i)\\bIN\\s*\\(\\s*\\?(\\s*,\\s*\\?)*\\s*\\)");
 
 	private Sql() {
@@ -31,12 +33,28 @@ public final class Sql {
 	 * Os comentários do começo não contam.
 	 */
 	public static boolean isRead(String sql) {
+		String upper = head(sql);
+		return upper.startsWith("SELECT") || (upper.startsWith("WITH") && !WRITE.matcher(upper).find());
+	}
+
+	/**
+	 * O comando lê alguma tabela e tem um plano que vale olhar: {@code SELECT}, {@code WITH} (mesmo o que grava),
+	 * {@code UPDATE}, {@code DELETE} e {@code INSERT … SELECT}. O {@code INSERT … VALUES} não lê.
+	 */
+	public static boolean isPlanned(String sql) {
+		String upper = head(sql);
+		return upper.startsWith("SELECT") || upper.startsWith("WITH") || upper.startsWith("UPDATE")
+				|| upper.startsWith("DELETE")
+				|| ((upper.startsWith("INSERT") || upper.startsWith("REPLACE")) && SELECT.matcher(upper).find());
+	}
+
+	/** O começo do comando em maiúsculas, sem comentários nem parênteses de abertura. */
+	private static String head(String sql) {
 		String head = normalize(COMMENTS.matcher(sql).replaceAll(" "));
 		while (head.startsWith("(")) {
 			head = head.substring(1).strip();
 		}
-		String upper = head.toUpperCase(Locale.ROOT);
-		return upper.startsWith("SELECT") || (upper.startsWith("WITH") && !WRITE.matcher(upper).find());
+		return head.toUpperCase(Locale.ROOT);
 	}
 
 }
