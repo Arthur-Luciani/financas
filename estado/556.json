@@ -1,0 +1,26 @@
+{
+  "versao": 1,
+  "issue": 556,
+  "estado": "disparada",
+  "etapa": 1,
+  "desde": "2026-11-13T22:10:35.659Z",
+  "tentativas": 0,
+  "entrega": "entrega/556-sensores-do-banco",
+  "pr": null,
+  "painel": 6866163439,
+  "sessao": null,
+  "pergunta": null,
+  "resposta": null,
+  "anterior": null,
+  "artefatos": [],
+  "provaDoDebrief": null,
+  "historico": [
+    {
+      "em": "2026-11-13T22:10:35.659Z",
+      "de": null,
+      "para": "disparada",
+      "evento": "iniciar",
+      "nota": "etapa 1"
+    }
+  ]
+}
