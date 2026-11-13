@@ -6,6 +6,7 @@
 alimentado pelo Open Finance, que aprende com as suas correções e roda no seu próprio PC.
 
 [![CI](https://github.com/Arthur-Luciani/financas/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Arthur-Luciani/financas/actions/workflows/ci.yml)
+[![Harness score](https://github.com/Arthur-Luciani/financas/raw/badges/harness-score.svg)](https://github.com/Arthur-Luciani/financas/actions/workflows/harness-score.yml)
 ![Java 25](https://img.shields.io/badge/Java-25-b07219?logo=openjdk&logoColor=white)
 ![Spring Boot 4](https://img.shields.io/badge/Spring%20Boot-4-6db33f?logo=springboot&logoColor=white)
 ![Angular 22](https://img.shields.io/badge/Angular-22-dd0031?logo=angular&logoColor=white)
