@@ -199,7 +199,9 @@ releitura (os mesmos parâmetros).
   `BeanPostProcessor` que embrulha o `DataSource` e põe o `TaskDecorator` nos executores `eventos-*`, e o filtro de
   maior precedência que abre a unidade da requisição e a renomeia pelo `BEST_MATCHING_PATTERN_ATTRIBUTE` no fim). O
   `FlowTest` importa o `SensorsConfig` e, num `@AfterEach`, recolhe as unidades terminadas, manda os achados para o
-  `SensorReport` e chama o `failIfNeeded`. Autotestes: `JdbcObserverTest`, `RepeatedStatementSensorTest` e `SqlTest`.
+  `SensorReport` e chama o `failIfNeeded`. Autotestes: `JdbcObserverTest`, `RepeatedStatementSensorTest` e `SqlTest`; e o `SensorsFlowTest`, que confere o nome
+  das unidades num fluxo (o padrão da rota, não a URI; o nome do executor do evento) e o "onde" no código do Cofre
+  (pedido pelo primeiro parecer do `conferir-contrato`).
   A seção "Sensores do banco" de `docs/desenvolvimento.md` ganhou o sensor.
 - **O que o relatório mostra hoje**: 636 achados de comando repetido (340 releituras, 296 N+1); os que mais aparecem
   são `POST /api/history/{id}/undo`, `POST /api/transactions/{id}/correction` e `POST /api/review/{id}` (o
@@ -220,7 +222,7 @@ releitura (os mesmos parâmetros).
   do teste entra no seguinte.
 - **Tempos** (Surefire, soma das 57 classes de fluxo): 115,8 s antes (`mvn install` do back, na entrega) e 124,9 s
   depois (`mvn -B clean install`; uma execução intermediária deu 120,6 s): de 4 a 8%. 1437 testes; build completo de
-  4 min 29 s.
+  4 min 29 s. `node tools/verificar.mjs` verde.
 - **Achados do `/code-review`**: o `setNull` que gravava o tipo como valor, o `WITH … UPDATE` contado como leitura, o
   comentário no começo do SQL e a unidade da requisição entregue depois de a resposta chegar ao cliente → resolvidos
   aqui; o Javadoc do `FlowTest` que dizia "toda execução em segundo plano" → resolvido aqui (são os executores dos
