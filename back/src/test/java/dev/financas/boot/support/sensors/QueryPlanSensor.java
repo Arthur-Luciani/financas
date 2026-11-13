@@ -14,6 +14,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
 
@@ -37,8 +38,12 @@ public final class QueryPlanSensor {
 	/** A linha do plano que varre uma tabela: {@code SCAN entry}, {@code SCAN e} (o apelido), {@code SCAN e USING …}. */
 	private static final Pattern SCAN = Pattern.compile("^SCAN (\\w+)");
 
-	/** Uma tabela com apelido no SQL: {@code FROM entry e}, {@code JOIN entry AS e}, {@code , entry e}. */
-	private static final Pattern ALIAS = Pattern.compile("(?i)(?:\\bFROM|\\bJOIN|,)\\s+(\\w+)\\s+(?:AS\\s+)?(\\w+)");
+	/**
+	 * Uma tabela com apelido no SQL: {@code FROM entry e}, {@code JOIN entry AS e}, {@code ,entry e},
+	 * {@code UPDATE entry AS e}, {@code INSERT INTO entry AS e}.
+	 */
+	private static final Pattern ALIAS = Pattern
+		.compile("(?i)(?:\\b(?:FROM|JOIN|UPDATE|INTO)\\s+|,\\s*)(\\w+)\\s+(?:AS\\s+)?(\\w+)");
 
 	/** O sensor da execução, que o {@link JdbcObserver} alimenta: o cache vale para a JVM. */
 	private static final QueryPlanSensor INSTANCE = new QueryPlanSensor();
@@ -46,8 +51,25 @@ public final class QueryPlanSensor {
 	/** O plano de cada SQL normalizado: as varreduras de tabela que cresce, ou o erro de quando ele não rodou. */
 	private final Map<String, Plan> plans = new ConcurrentHashMap<>();
 
-	/** Uma linha {@code SCAN} do plano e a tabela que cresce que ela varre. */
-	record Scan(String line, String table) {
+	/**
+	 * Uma linha {@code SCAN} do plano que varre uma tabela que cresce: o nome que o plano dá (a tabela ou o apelido) e
+	 * as tabelas que ele pode ser (mais de uma quando o SQL repete o apelido para tabelas diferentes).
+	 */
+	record Scan(String line, String name, List<String> tables) {
+
+		Scan {
+			tables = List.copyOf(tables);
+		}
+
+		/** A linha do plano e, se ela dá o apelido, a tabela. */
+		String describe() {
+			if (tables.equals(List.of(name))) {
+				return "`" + line + "`";
+			}
+			return "`" + line + "` (" + tables.stream().map(table -> "`" + table + "`").collect(Collectors.joining(" ou "))
+					+ (tables.size() > 1 ? ": o SQL repete o apelido" : "") + ")";
+		}
+
 	}
 
 	/** O plano de um comando: as varreduras de tabela que cresce, ou por que não houve plano. */
@@ -71,14 +93,16 @@ public final class QueryPlanSensor {
 	/**
 	 * O comando vai rodar dentro de uma unidade: se ele lê uma tabela e o SQL ainda não tem plano, roda o
 	 * {@code EXPLAIN QUERY PLAN} na conexão de verdade. Primeiro sem os parâmetros (o SQLite trata o que falta como
-	 * {@code NULL}, e o plano não depende dele); se o driver recusar, com os que o observador guardou.
+	 * {@code NULL}, e o plano não depende dele); se o driver recusar, com os que o observador guardou. O plano que
+	 * não rodou é tentado de novo na próxima vez (o erro pode ser passageiro, como o banco ocupado).
 	 */
 	void explain(Connection real, String sql, List<@Nullable Object> parameters) {
 		if (!Sql.isPlanned(sql)) {
 			return;
 		}
 		String key = Sql.normalize(sql);
-		if (!plans.containsKey(key)) {
+		Plan known = plans.get(key);
+		if (known == null || known.error() != null) {
 			plans.put(key, plan(real, sql, parameters));
 		}
 	}
@@ -97,23 +121,22 @@ public final class QueryPlanSensor {
 						+ execution.normalizedSql() + "`", NO_PLAN_FIX));
 			}
 			for (Scan scan : plan.scans()) {
-				String table = scan.line().startsWith("SCAN " + scan.table()) ? "" : " (`" + scan.table() + "`)";
-				findings.add(new Finding(NAME, where,
-						"`" + scan.line() + "`" + table + " em `" + execution.normalizedSql() + "`", FIX));
+				findings.add(new Finding(NAME, where, scan.describe() + " em `" + execution.normalizedSql() + "`", FIX));
 			}
 		}
 		return List.copyOf(findings);
 	}
 
+	/** O plano, sem deixar escapar exceção: o comando de verdade roda depois, e o sensor não muda o que ele faz. */
 	private static Plan plan(Connection real, String sql, List<@Nullable Object> parameters) {
 		try {
 			return new Plan(scans(sql, run(real, sql, List.of())), null);
 		}
-		catch (SQLException withoutParameters) {
+		catch (SQLException | RuntimeException withoutParameters) {
 			try {
 				return new Plan(scans(sql, run(real, sql, parameters)), null);
 			}
-			catch (SQLException e) {
+			catch (SQLException | RuntimeException e) {
 				return new Plan(List.of(), String.valueOf(e.getMessage()));
 			}
 		}
@@ -134,15 +157,10 @@ public final class QueryPlanSensor {
 				continue;
 			}
 			String name = scan.group(1).toLowerCase(Locale.ROOT);
-			if (DatabaseTables.grows(name)) {
-				scans.add(new Scan(line, name));
-			}
-			else {
-				aliases.getOrDefault(name, Set.of())
-					.stream()
-					.filter(DatabaseTables::grows)
-					.findFirst()
-					.ifPresent(table -> scans.add(new Scan(line, table)));
+			List<String> tables = DatabaseTables.grows(name) ? List.of(name)
+					: List.copyOf(aliases.getOrDefault(name, Set.of()));
+			if (tables.stream().anyMatch(DatabaseTables::grows)) {
+				scans.add(new Scan(line, name, tables));
 			}
 		}
 		return scans;

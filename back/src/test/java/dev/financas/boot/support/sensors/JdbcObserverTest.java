@@ -24,7 +24,7 @@ class JdbcObserverTest {
 	void aTestDatabase(@TempDir Path folder) {
 		SQLiteDataSource raw = new SQLiteDataSource();
 		raw.setUrl("jdbc:sqlite:" + folder.resolve("observado.db"));
-		DataSource observed = JdbcObserver.wrap(raw);
+		DataSource observed = JdbcObserver.wrap(raw, new QueryPlanSensor());
 		jdbc = JdbcClient.create(observed);
 		jdbc.sql("CREATE TABLE item (id INTEGER PRIMARY KEY, name TEXT NOT NULL)").update();
 		jdbc.sql("INSERT INTO item (name) VALUES ('a'), ('b'), ('c')").update();

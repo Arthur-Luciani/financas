@@ -105,8 +105,21 @@ class QueryPlanSensorTest {
 	void anAliasOfACatalogTableOrOfAColumnIsNotAGrowingTable() {
 		assertThat(QueryPlanSensor.scans("SELECT a.name, e.memo AS e FROM account a JOIN entry AS e ON e.account_id = a.id",
 				List.of("SCAN a", "SEARCH e USING INDEX entry_account (account_id=?)"))).isEmpty();
-		assertThat(QueryPlanSensor.scans("SELECT x.id FROM account a, entry x", List.of("SCAN a", "SCAN x")))
-			.containsExactly(new QueryPlanSensor.Scan("SCAN x", "entry"));
+		assertThat(QueryPlanSensor.scans("SELECT x.id FROM account a,entry x", List.of("SCAN a", "SCAN x")))
+			.containsExactly(new QueryPlanSensor.Scan("SCAN x", "x", List.of("entry")));
+		assertThat(QueryPlanSensor.scans("UPDATE entry AS e SET memo = ? WHERE e.memo = ?", List.of("SCAN e")))
+			.containsExactly(new QueryPlanSensor.Scan("SCAN e", "e", List.of("entry")));
+	}
+
+	@Test
+	void anAliasThatTheSqlReusesNamesEveryTableItCanBe() {
+		List<QueryPlanSensor.Scan> scans = QueryPlanSensor.scans(
+				"SELECT e.id FROM entry e WHERE e.account_id IN (SELECT e.id FROM account e)",
+				List.of("SEARCH e USING INDEX entry_account (account_id=?)", "SCAN e"));
+
+		assertThat(scans).singleElement()
+			.extracting(QueryPlanSensor.Scan::describe)
+			.isEqualTo("`SCAN e` (`entry` ou `account`: o SQL repete o apelido)");
 	}
 
 	private List<Finding> findingsOf(Consumer<JdbcClient> work) {
