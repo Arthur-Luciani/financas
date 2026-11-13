@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, test } from 'node:test';
 import {
-  ambienteDaDemo, argumentosDaDemo, atrasos, checarAmbiente, comentario, esperarDemo, esperarSemeadura, limpar, naBranchDeAnexos, nomeSeguro, principal,
+  ambienteDaDemo, argumentosDaDemo, atrasos, checarAmbiente, comentario, descartarEstadoMorto, esperarDemo, esperarSemeadura, limpar, naBranchDeAnexos, nomeSeguro, principal,
   publicar, reduzir, urlDaImagem,
 } from './comprovar-pr.mjs';
 
@@ -76,6 +76,54 @@ describe('a demonstração', () => {
     assert.equal(chamadas, 4);
     await assert.rejects(esperarSemeadura('http://x', { consultar: async () => ({ months: [], toReview: [] }), limiteMs: 50 }), /não terminou de semear/);
     await assert.rejects(esperarSemeadura('http://x', { consultar: async () => { throw new Error('caiu'); }, vivo: () => false }), /terminou antes de semear/);
+  });
+});
+
+describe('o estado de uma subida anterior (#553)', () => {
+  /** Os dublês do PID, da porta e da limpeza; nada sobe nem é apagado de verdade. */
+  function dubles({ vivo = false, health = null } = {}) {
+    const apagados = [];
+    const pids = [];
+    const portas = [];
+    return {
+      apagados, pids, portas,
+      opcoes: {
+        vivo: (pid) => { pids.push(pid); return vivo; },
+        consultar: async (porta) => { portas.push(porta); return health; },
+        apagar: (estado) => apagados.push(estado),
+      },
+    };
+  }
+  const velho = { pid: 424242, porta: 7321, pasta: '/tmp/comprovar-pr/demo-x' };
+
+  test('sem estado, segue sem olhar PID nem porta', async () => {
+    const d = dubles();
+    assert.equal(await descartarEstadoMorto({ ...d.opcoes, estado: null }), false);
+    assert.deepEqual(d.pids, []);
+    assert.deepEqual(d.portas, []);
+    assert.deepEqual(d.apagados, []);
+  });
+
+  test('com o PID morto e a porta sem a demonstração, descarta o estado e segue', async () => {
+    for (const health of [null, { status: 'ok', demo: false }]) {
+      const d = dubles({ vivo: false, health });
+      assert.equal(await descartarEstadoMorto({ ...d.opcoes, estado: velho }), true);
+      assert.deepEqual(d.pids, [424242]);
+      assert.deepEqual(d.portas, [7321]);
+      assert.deepEqual(d.apagados, [velho]);
+    }
+  });
+
+  test('com o PID vivo, recusa como hoje e não apaga nada', async () => {
+    const d = dubles({ vivo: true });
+    await assert.rejects(descartarEstadoMorto({ ...d.opcoes, estado: velho }), /rode `encerrar` antes/);
+    assert.deepEqual(d.apagados, []);
+  });
+
+  test('com o PID morto mas a porta respondendo como demonstração, também recusa', async () => {
+    const d = dubles({ vivo: false, health: { status: 'ok', demo: true } });
+    await assert.rejects(descartarEstadoMorto({ ...d.opcoes, estado: velho }), /rode `encerrar` antes/);
+    assert.deepEqual(d.apagados, []);
   });
 });
 
