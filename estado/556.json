@@ -1,9 +1,9 @@
 {
   "versao": 1,
   "issue": 556,
-  "estado": "disparada",
+  "estado": "executando",
   "etapa": 1,
-  "desde": "2026-11-13T22:10:35.659Z",
+  "desde": "2026-11-13T22:12:31.456Z",
   "tentativas": 0,
   "entrega": "entrega/556-sensores-do-banco",
   "pr": null,
@@ -20,6 +20,13 @@
       "de": null,
       "para": "disparada",
       "evento": "iniciar",
+      "nota": "etapa 1"
+    },
+    {
+      "em": "2026-11-13T22:12:31.456Z",
+      "de": "disparada",
+      "para": "executando",
+      "evento": "comecei",
       "nota": "etapa 1"
     }
   ]
