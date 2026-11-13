@@ -120,6 +120,21 @@ cd back
 mvn test -Dskip.installnodenpm -Dskip.npm -Dtest='dev.financas.ledger.**'   # testes de um contexto
 ```
 
+### Sensores do banco
+
+Testes que apontam o acesso ao banco que não escala ([ADR-0052](adr/0052-sensores-do-acesso-ao-banco.md)). Hoje roda o
+de **leitura completa** (`FullReadSensorTest`, ArchUnit): só as classes da lista de exceções dele chamam o `findAll` de
+um port, o `PayeeRepository.payees()` ou o `CompanyNames.load/byCnpj/activityClasses`; a chamada de dentro do próprio
+port ou das classes que o implementam não conta.
+
+- Cada achado diz onde está e o que fazer, e vai para `back/target/sensores/resumo.md` (a contagem na primeira linha,
+  uma seção por sensor). O CI põe o arquivo no relatório da execução e, com achados, um aviso com a contagem.
+- A chave é uma só, `SensorMode.CURRENT` em `boot/support/sensors`: em aviso (`WARN`, hoje), o achado só vai para o
+  relatório; em falha (`FAIL`), o teste que o achou reprova. A
+  [#558](https://github.com/Arthur-Luciani/financas/issues/558) corrige o que os sensores apontam, decide as exceções
+  e a vira.
+- Cada sensor tem um autoteste que reprova no modo falha com uma fixture que viola (`boot/support/sensors/fixture`).
+
 ## Diagramas desenhados
 
 Os diagramas desenhados (#454) são SVGs escritos à mão, no visual do Cofre, a maioria com animação em CSS (um loop

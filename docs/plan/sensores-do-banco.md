@@ -100,6 +100,41 @@ mostra toda leitura completa de hoje, cada uma com o que fazer, e nada reprova.
 
 ### Handoff
 
+- **Feito**: o pacote `boot/support/sensors` (`SensorMode` com a chave `CURRENT = WARN`, `Finding`, `SensorReport`) e
+  o `FullReadSensorTest` ao lado do `ArchitectureTest`, com a lista de exceções vazia. O relatório lista **80** leituras
+  completas no código de produção de hoje. O passo "Sensores do banco" no job `build` do `ci.yml` (`if: always()`, o
+  resumo no `$GITHUB_STEP_SUMMARY`, `::warning::` com a contagem, "não rodaram" sem o arquivo). A seção "Sensores do
+  banco" em `docs/desenvolvimento.md`, dentro de "Testes".
+- **Como a regra acha o port**: o `findAll` conta quando o dono da chamada, ou uma interface dele, é uma interface de
+  `..application..` que declara `findAll`; assim a chamada pelo tipo concreto (o `TrackedAccounts` chamando o
+  `JdbcAccountRepository.findAll`) também conta; o mesmo vale para o `payees()` e o `CompanyNames`. Não conta a chamada de dentro do port nem de quem o implementa
+  (`isAssignableTo`). Chamada de dentro de lambda conta para o método que o declara (o de construtor, para `<init>`).
+  Os achados saem da avaliação da própria regra (a condição os junta), não de um caminho paralelo.
+- **Integridade**: o `FullReadSensorTest` reprova sempre (não é aviso) se o `PayeeRepository` ou o `CompanyNames`
+  sumirem do código: a regra ficaria cega sem ninguém ver.
+- **Chave em falha** (feito localmente, revertido): o `FullReadSensorTest` reprova com os mesmos 80 achados.
+- **Para as etapas 2 a 4**: um sensor chama `SensorReport.instance().report(<nome>, achados)` mesmo sem achado (a
+  seção aparece com "Nenhum achado") e depois `SensorReport.failIfNeeded(SensorMode.CURRENT, achados)`. O `Finding`
+  tem de levar o nome do sensor da seção (o `report` recusa o de outro). O autoteste usa um `SensorReport` próprio
+  numa `@TempDir`, para a fixture não entrar no relatório da execução.
+- **Pegadinha**: a fixture importada sozinha no `ClassFileImporter` deixa o port como stub; importe a fixture com o
+  port (`fixtureClasses()`).
+- **Pegadinha do ambiente** (nuvem): o Maven baixando em paralelo falhou pelo proxy e guardou a falha no `~/.m2`;
+  `-U` e `MAVEN_OPTS=-Daether.connector.basic.threads=1` resolveram.
+- **Tempos** (Surefire, `mvn -B clean install`): `ArchitectureTest` 0,86 s antes e 1,65 s depois (a mesma JVM agora
+  importa o código duas vezes; varia entre execuções), `FullReadSensorTest` 1,91 s, `SensorReportTest` 0,02 s; 1428
+  testes, build de 4 min 19 s.
+- **Achados do `/code-review`**: corrigidos aqui o `payees()` chamado pelo tipo concreto, o nome do lambda de
+  construtor e da classe interna, a regra que a produção não avaliava, a importação repetida e a contagem do CI (pela
+  primeira linha do resumo) → resolvidos aqui. Ficam, por serem o que o contrato fixa: o `findAll(Kind)` filtrado
+  conta como leitura completa ("com qualquer parâmetro"; os dois do `ListPayeesUseCase` são candidatos a exceção na
+  #558) → #558; quem implementa o port não conta → descartado (é o contrato); a fixture em
+  `boot/support/sensors/fixture` e não em `archfixtures` → descartado (é o "Onde mexe"). Anotados: duas chamadas
+  iguais na mesma linha viram um achado e o número da linha entra na identidade → descartado (raro; a linha é o "onde");
+  o `resumo.md` é relativo à pasta do `back` e fica velho num `mvn install` sem `clean` → descartado (o CI e o
+  "Pronto quando" usam `clean`).
+- **Pendências**: nenhuma além das acima.
+
 ## 2. O observador JDBC e o sensor de comando repetido
 
 **Revisar:** não
