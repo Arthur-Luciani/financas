@@ -1,9 +1,9 @@
 {
   "versao": 1,
   "issue": 556,
-  "estado": "parada",
+  "estado": "disparada",
   "etapa": 4,
-  "desde": "2026-11-13T23:58:49.280Z",
+  "desde": "2026-11-14T01:08:40.027Z",
   "tentativas": 0,
   "entrega": "entrega/556-sensores-do-banco",
   "pr": null,
@@ -32,7 +32,7 @@
     "porque": "Numa conta já ligada, a sincronização só relê os últimos 30 dias (SyncWindow.next em SyncConnectionUseCase.windowFor); só a conta nova lê o histórico inteiro (SyncWindow.first, 12 meses). Então \"o mês mais recente, mais onze meses anteriores sincronizados depois\" não acontece pelo caminho de verdade, e o contrato manda parar. Recomendo A: segue o padrão da demonstração (a primeira sincronização com o histórico todo), sem truque no relógio nem conta extra, e o histórico continua fora do mês pedido; o custo é que \"a mesma transação\" vira \"a transação equivalente\" (mesmo favorecido, valor e dia do mês modelo), achada pelo mesmo critério nas duas medidas.",
     "texto": "A sincronização não aceita meses anteriores aos já sincronizados (um \"Parar se\" da etapa 4): como montar a medida com muito histórico?"
   },
-  "resposta": null,
+  "resposta": "A",
   "anterior": null,
   "artefatos": [],
   "provaDoDebrief": null,
@@ -133,6 +133,13 @@
       "de": "executando",
       "para": "parada",
       "evento": "parei",
+      "nota": "etapa 4"
+    },
+    {
+      "em": "2026-11-14T01:08:40.027Z",
+      "de": "parada",
+      "para": "disparada",
+      "evento": "seguir",
       "nota": "etapa 4"
     }
   ]
