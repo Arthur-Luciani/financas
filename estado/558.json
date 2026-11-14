@@ -1,38 +1,16 @@
 {
   "versao": 1,
   "issue": 558,
-  "estado": "em_revisao",
-  "etapa": 3,
-  "desde": "2026-11-14T23:19:14.982Z",
+  "estado": "disparada",
+  "etapa": 4,
+  "desde": "2026-11-14T23:28:33.243Z",
   "tentativas": 0,
   "entrega": "entrega/558-leituras-do-banco",
-  "pr": 569,
+  "pr": null,
   "painel": 6878151063,
   "sessao": "https://claude.ai/code/cse_015EoPZvydt7kY2QBpoYkdUe",
-  "pergunta": {
-    "branch": "feat/558-agregados-no-sql",
-    "feito": "Tudo o mais da etapa está na branch, com mvn -B clean install verde (1475 testes) e o verificador verde: o palpite, a lista de Favorecidos, a padronização, o destino do favorecido, o uso das regras (índices na V23), a cobertura, o a receber e a Visão geral agregados no SQL, sem SCAN novo no sensor do plano. GET /api/review foi de 63/327 para 41/41, GET /api/rules de 37/389 para 5/5 e GET /api/month de 71/335 para 49/49; a leitura completa caiu de 65 para 60. O Handoff da etapa 3 está no plano. Faltam o /code-review, o PR e o parecer.",
-    "opcoes": [
-      {
-        "letra": "A",
-        "recomendada": true,
-        "texto": "Aceitar a janela e os meses como leitura limitada: abrir o PR com a tabela como está e o que sobra explicado. A janela das dicas fica com a etapa 4 (que já faz dela o período da consulta), e como o sensor de escala trata uma janela fixa e uma linha por mês fica com a etapa 9."
-      },
-      {
-        "letra": "B",
-        "recomendada": false,
-        "texto": "A etapa 3 conta as dicas de regra no SQL (agregado por favorecido, conta e valor dentro da janela), e o GET /api/payees fica plano já nela; a Visão geral fica como na A."
-      },
-      {
-        "letra": "C",
-        "recomendada": false,
-        "texto": "Mudar o fluxo de escala nesta etapa: o pouco histórico passa a ter os 3 meses da janela (o pedido continua o mesmo mês), e a medida compara com isso; a Visão geral fica como na A."
-      }
-    ],
-    "porque": "O Pronto quando pede as rotas da etapa sem crescer na tabela de escala, e o GET /api/payees está nos Comportamentos. Mas o ADR-0052, item 6, aceita a janela fixa de uma tela e o agregado, e o fluxo de escala põe 1 mês dentro da janela no pouco histórico e 3 no muito, então qualquer leitura da janela cresce ali. A lista de Favorecidos já lê só a janela (o RuleHints.inWindow filtrava em memória) e conta o resto pelos grupos. Deixar a rota plana pede contar as dicas no SQL (o RuleHints, que o plano dá à etapa 4) ou mexer no fluxo de escala (o sensor, da etapa 9). A recomendada (A) segue a ordem do plano, como a resposta da etapa 2: a etapa fica com o que é dela, e o PR mostra que o que sobra é só a janela e os meses.",
-    "texto": "Na etapa 3, GET /api/payees ainda cresce na tabela de escala (46 → 91 linhas) só pela janela de 90 dias das dicas de regra, e GET /api/overview (11 → 22) por uma linha por mês com pendente: a janela fixa e o agregado por mês valem como leitura limitada, ou a etapa 3 tem de deixar essas rotas planas?"
-  },
-  "resposta": "A",
+  "pergunta": null,
+  "resposta": null,
   "anterior": null,
   "artefatos": [
     {
@@ -175,6 +153,13 @@
       "para": "em_revisao",
       "evento": "aprovado",
       "nota": "etapa 3"
+    },
+    {
+      "em": "2026-11-14T23:28:33.243Z",
+      "de": "em_revisao",
+      "para": "disparada",
+      "evento": "mergeada",
+      "nota": "etapa 4"
     }
   ]
 }
