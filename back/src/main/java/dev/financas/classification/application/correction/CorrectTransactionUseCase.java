@@ -251,9 +251,9 @@ public class CorrectTransactionUseCase {
 	private Outcome apply(Command command, boolean review) {
 		Transaction tx = transactions.findExisting(command.transactionId());
 		transactions.requireNotOpeningBalance(tx.id());
-		// a transação e as que ela leva junto: o classificador é delas (#558)
+		// a transação e as que ela leva junto (só "Sempre para" e regra levam): o classificador é delas (#558)
 		Map<Long, Transaction> adopted = new LinkedHashMap<>();
-		for (long id : command.adopt()) {
+		for (long id : command.scope() == Scope.ONLY_THIS ? Set.<Long>of() : command.adopt()) {
 			if (id != tx.id()) {
 				adopted.put(id, transactions.findExisting(id));
 			}

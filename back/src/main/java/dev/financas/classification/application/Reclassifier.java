@@ -220,15 +220,12 @@ public class Reclassifier {
 	/** A resolução gravada de cada transação (lidas de uma vez); calculada na hora se ainda não há. */
 	public Map<Long, Resolution> resolutionsOf(Collection<Transaction> txs) {
 		Map<Long, Resolution> stored = resolutions.findAll();
-		Classifier classifier = null;
+		List<Transaction> missing = txs.stream().filter(tx -> !stored.containsKey(tx.id())).toList();
+		Classifier classifier = missing.isEmpty() ? null : classifierFor(missing);
 		Map<Long, Resolution> result = new HashMap<>();
 		for (Transaction tx : txs) {
 			Resolution resolution = stored.get(tx.id());
-			if (resolution == null) {
-				classifier = classifier == null ? classifierFor(txs) : classifier;
-				resolution = classifier.resolve(tx);
-			}
-			result.put(tx.id(), resolution);
+			result.put(tx.id(), resolution != null ? resolution : classifier.resolve(tx));
 		}
 		return result;
 	}

@@ -37,7 +37,7 @@ public record Also(Set<Long> payeeIds, Set<Long> accountIds, Set<Long> ruleIds) 
 	}
 
 	public static Also payees(Collection<Long> ids) {
-		return new Also(Set.copyOf(ids), Set.of(), Set.of());
+		return new Also(ids.stream().filter(Objects::nonNull).collect(Collectors.toSet()), Set.of(), Set.of());
 	}
 
 	public static Also accounts(Long... ids) {
