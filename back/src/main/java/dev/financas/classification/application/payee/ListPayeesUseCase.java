@@ -214,7 +214,7 @@ public class ListPayeesUseCase {
 		List<CounterpartyTally> tallies = this.tallies.byCounterparty();
 		LocalDate today = LocalDate.now(clock);
 		// as dicas de regra só olham a janela (RuleHints.inWindow): é ela que se lê, não o histórico
-		List<Transaction> window = transactions.findByPeriod(today.minusDays(RuleHints.WINDOW_DAYS), today, null);
+		List<Transaction> window = transactions.findByPeriod(RuleHints.windowStart(today), today, null);
 		List<Payee> registered = payees.findAll();
 		List<ReportedCounterparty> reported = tallies.stream()
 			.map(CounterpartyTally::counterparty)
@@ -231,8 +231,15 @@ public class ListPayeesUseCase {
 				byIdentity.computeIfAbsent(identity, k -> new Own()).tallies.add(tally);
 			}
 		}
+		// os descartes do "pede regra" das identidades da janela, pelo começo da assinatura (#558, etapa 4)
+		List<String> hintPrefixes = window.stream()
+			.map(classifier::identityOf)
+			.filter(Objects::nonNull)
+			.distinct()
+			.map(identity -> "NEEDS_RULE:" + identity + ":")
+			.toList();
 		Map<String, RuleHints.Hint> hints = RuleHints.all(window, classifier, today,
-				dismissals.findAll(DismissalRepository.Kind.RULE));
+				dismissals.findStartingWith(DismissalRepository.Kind.RULE, hintPrefixes));
 		Map<String, CounterpartyTally.At> samples = new LinkedHashMap<>();
 		hints.keySet().forEach(identity -> Optional.ofNullable(byIdentity.get(identity))
 			.map(Own::sample)

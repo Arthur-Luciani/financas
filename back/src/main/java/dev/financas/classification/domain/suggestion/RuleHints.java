@@ -82,9 +82,14 @@ public final class RuleHints {
 		return found;
 	}
 
+	/** O primeiro dia da janela que termina em {@code today}: o período que a consulta lê (#558, etapa 4). */
+	public static LocalDate windowStart(LocalDate today) {
+		return today.minusDays(WINDOW_DAYS);
+	}
+
 	/** As transações da janela com um fato só. */
 	static Stream<Transaction> inWindow(Collection<Transaction> all, LocalDate today) {
-		LocalDate from = today.minusDays(WINDOW_DAYS);
+		LocalDate from = windowStart(today);
 		return all.stream()
 			.filter(tx -> !tx.date().isBefore(from) && !tx.date().isAfter(today))
 			.filter(tx -> Classifier.theFact(tx).isPresent());
