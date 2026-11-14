@@ -19,7 +19,7 @@
       "em": "2026-11-14T01:45:29.305Z"
     }
   ],
-  "provaDoDebrief": "pedida",
+  "provaDoDebrief": "respondida",
   "historico": [
     {
       "em": "2026-11-13T22:10:35.659Z",
@@ -163,6 +163,13 @@
     },
     {
       "em": "2026-11-14T03:06:25.709Z",
+      "de": "entrega_aberta",
+      "para": "entrega_aberta",
+      "evento": "prova",
+      "nota": "etapa 4"
+    },
+    {
+      "em": "2026-11-14T03:07:26.680Z",
       "de": "entrega_aberta",
       "para": "entrega_aberta",
       "evento": "prova",
