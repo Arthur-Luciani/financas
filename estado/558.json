@@ -8,7 +8,7 @@
   "entrega": "entrega/558-leituras-do-banco",
   "pr": null,
   "painel": 6878151063,
-  "sessao": "https://claude.ai/code/cse_015EoPZtio797FowzGAfmDTP",
+  "sessao": "https://claude.ai/code/cse_015EoPZuVvUhEWjpJPnsSzrr",
   "pergunta": {
     "branch": null,
     "feito": "Nada no código: a sessão leu o contrato, o código das rotas e rodou a linha de base (mvn -B clean install verde na entrega; a tabela de escala acima é dela). Nenhuma branch enviada.",
