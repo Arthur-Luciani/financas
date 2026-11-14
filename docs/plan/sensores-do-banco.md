@@ -100,6 +100,41 @@ mostra toda leitura completa de hoje, cada uma com o que fazer, e nada reprova.
 
 ### Handoff
 
+- **Feito**: o pacote `boot/support/sensors` (`SensorMode` com a chave `CURRENT = WARN`, `Finding`, `SensorReport`) e
+  o `FullReadSensorTest` ao lado do `ArchitectureTest`, com a lista de exceções vazia. O relatório lista **80** leituras
+  completas no código de produção de hoje. O passo "Sensores do banco" no job `build` do `ci.yml` (`if: always()`, o
+  resumo no `$GITHUB_STEP_SUMMARY`, `::warning::` com a contagem, "não rodaram" sem o arquivo). A seção "Sensores do
+  banco" em `docs/desenvolvimento.md`, dentro de "Testes".
+- **Como a regra acha o port**: o `findAll` conta quando o dono da chamada, ou uma interface dele, é uma interface de
+  `..application..` que declara `findAll`; assim a chamada pelo tipo concreto (o `TrackedAccounts` chamando o
+  `JdbcAccountRepository.findAll`) também conta; o mesmo vale para o `payees()` e o `CompanyNames`. Não conta a chamada de dentro do port nem de quem o implementa
+  (`isAssignableTo`). Chamada de dentro de lambda conta para o método que o declara (o de construtor, para `<init>`).
+  Os achados saem da avaliação da própria regra (a condição os junta), não de um caminho paralelo.
+- **Integridade**: o `FullReadSensorTest` reprova sempre (não é aviso) se o `PayeeRepository` ou o `CompanyNames`
+  sumirem do código: a regra ficaria cega sem ninguém ver.
+- **Chave em falha** (feito localmente, revertido): o `FullReadSensorTest` reprova com os mesmos 80 achados.
+- **Para as etapas 2 a 4**: um sensor chama `SensorReport.instance().report(<nome>, achados)` mesmo sem achado (a
+  seção aparece com "Nenhum achado") e depois `SensorReport.failIfNeeded(SensorMode.CURRENT, achados)`. O `Finding`
+  tem de levar o nome do sensor da seção (o `report` recusa o de outro). O autoteste usa um `SensorReport` próprio
+  numa `@TempDir`, para a fixture não entrar no relatório da execução.
+- **Pegadinha**: a fixture importada sozinha no `ClassFileImporter` deixa o port como stub; importe a fixture com o
+  port (`fixtureClasses()`).
+- **Pegadinha do ambiente** (nuvem): o Maven baixando em paralelo falhou pelo proxy e guardou a falha no `~/.m2`;
+  `-U` e `MAVEN_OPTS=-Daether.connector.basic.threads=1` resolveram.
+- **Tempos** (Surefire, `mvn -B clean install`): `ArchitectureTest` 0,86 s antes e 1,65 s depois (a mesma JVM agora
+  importa o código duas vezes; varia entre execuções), `FullReadSensorTest` 1,91 s, `SensorReportTest` 0,02 s; 1428
+  testes, build de 4 min 19 s.
+- **Achados do `/code-review`**: corrigidos aqui o `payees()` chamado pelo tipo concreto, o nome do lambda de
+  construtor e da classe interna, a regra que a produção não avaliava, a importação repetida e a contagem do CI (pela
+  primeira linha do resumo) → resolvidos aqui. Ficam, por serem o que o contrato fixa: o `findAll(Kind)` filtrado
+  conta como leitura completa ("com qualquer parâmetro"; os dois do `ListPayeesUseCase` são candidatos a exceção na
+  #558) → #558; quem implementa o port não conta → descartado (é o contrato); a fixture em
+  `boot/support/sensors/fixture` e não em `archfixtures` → descartado (é o "Onde mexe"). Anotados: duas chamadas
+  iguais na mesma linha viram um achado e o número da linha entra na identidade → descartado (raro; a linha é o "onde");
+  o `resumo.md` é relativo à pasta do `back` e fica velho num `mvn install` sem `clean` → descartado (o CI e o
+  "Pronto quando" usam `clean`).
+- **Pendências**: nenhuma além das acima.
+
 ## 2. O observador JDBC e o sensor de comando repetido
 
 **Revisar:** não
@@ -158,6 +193,49 @@ releitura (os mesmos parâmetros).
 
 ### Handoff
 
+- **Feito**: no `boot/support/sensors`, o `JdbcObserver` (proxies do JDK sobre `DataSource`, `Connection`,
+  `Statement`/`PreparedStatement` e `ResultSet`), a `WorkUnit` (presa à thread; comandos com SQL, parâmetros e onde, e
+  as linhas lidas), o `Sql` (a normalização e o que é leitura), o `RepeatedStatementSensor` e o `SensorsConfig` (o
+  `BeanPostProcessor` que embrulha o `DataSource` e põe o `TaskDecorator` nos executores `eventos-*`, e o filtro de
+  maior precedência que abre a unidade da requisição e a renomeia pelo `BEST_MATCHING_PATTERN_ATTRIBUTE` no fim). O
+  `FlowTest` importa o `SensorsConfig` e, num `@AfterEach`, recolhe as unidades terminadas, manda os achados para o
+  `SensorReport` e chama o `failIfNeeded`. Autotestes: `JdbcObserverTest`, `RepeatedStatementSensorTest` e `SqlTest`; e o `SensorsFlowTest`, que confere o nome
+  das unidades num fluxo (o padrão da rota, não a URI; o nome do executor do evento) e o "onde" no código do Cofre
+  (pedido pelo primeiro parecer do `conferir-contrato`).
+  A seção "Sensores do banco" de `docs/desenvolvimento.md` ganhou o sensor.
+- **O que o relatório mostra hoje**: 636 achados de comando repetido (340 releituras, 296 N+1); os que mais aparecem
+  são `POST /api/history/{id}/undo`, `POST /api/transactions/{id}/correction` e `POST /api/review/{id}` (o
+  `JdbcTransactionRepository.load` relido e os cadastros lidos inteiros várias vezes). O `@Import` do `FlowTest` vale
+  também para as classes que têm o seu `@Import` (os achados de `eventos-cnpj` e `eventos-pedidos` aparecem).
+- **Para a etapa 3**: o `QueryPlanSensor` entra no `JdbcObserver.executed` (ou recebe as `WorkUnit` no `@AfterEach`,
+  como o comando repetido); o `Sql.isRead` serve de partida, mas o plano também olha `UPDATE`, `DELETE` e
+  `INSERT … SELECT`. A conexão de verdade está no `target` do proxy da `Connection`.
+- **Para a etapa 4**: a `WorkUnit` já conta comandos (`executions().size()`) e linhas (`rowsRead()`); o nome da unidade
+  da requisição é `MÉTODO padrão` (`GET /api/transactions/{id}`). As unidades terminadas saem de
+  `WorkUnit.drainFinished()`; antes, `SensorsConfig.awaitRequests(...)`.
+- **Decisões**: o achado leva quantas vezes no texto (o contrato pede), então o mesmo ponto com contagens diferentes vira
+  achados diferentes no relatório. O "onde" é a primeira linha de `dev.financas` fora do suporte de teste na **segunda**
+  execução (a que repetiu). Com os mesmos parâmetros em todas as execuções é releitura; com qualquer diferença, N+1. O
+  `setNull` grava `null` (não o tipo SQL). `WITH … UPDATE/INSERT/DELETE` não é leitura; comentário no começo não conta.
+- **Pegadinha**: a resposta pode chegar ao cliente antes de o filtro terminar; o `@AfterEach` espera as requisições em
+  andamento (`SensorsConfig.awaitRequests`, até 5 s) antes de recolher. A execução em segundo plano que termina depois
+  do teste entra no seguinte.
+- **Tempos** (Surefire, soma das 57 classes de fluxo): 115,8 s antes (`mvn install` do back, na entrega) e 124,9 s
+  depois (`mvn -B clean install`; uma execução intermediária deu 120,6 s): de 4 a 8%. 1437 testes; build completo de
+  4 min 29 s. `node tools/verificar.mjs` verde.
+- **Achados do `/code-review`**: o `setNull` que gravava o tipo como valor, o `WITH … UPDATE` contado como leitura, o
+  comentário no começo do SQL e a unidade da requisição entregue depois de a resposta chegar ao cliente → resolvidos
+  aqui; o Javadoc do `FlowTest` que dizia "toda execução em segundo plano" → resolvido aqui (são os executores dos
+  eventos, como o contrato). Ficam: a contagem no texto do achado → descartado (o contrato pede "quantas vezes"); a
+  execução em segundo plano que termina depois do último teste não entra no relatório → descartado (raro; o relatório
+  é de aviso e a #558 decide com ele); o `@Scheduled` (o `EventRetry`, a sincronização) sem unidade e o prefixo
+  `eventos-` fixo → descartado (o contrato define a unidade em segundo plano pelos executores dos eventos); o
+  `TaskDecorator` que substituiria um existente → descartado (nenhum existe; se um entrar, o teste do evento mostra); o
+  `Statement` com o valor no texto do SQL não é comparável → descartado (o código usa parâmetros; o plano da etapa 3 o
+  veria); o custo do `StackWalker` por comando e o `rowsRead` sem sensor nesta etapa → descartado (o tempo medido está
+  acima; o `rowsRead` é do contrato e da etapa 4).
+- **Pendências**: nenhuma além das acima.
+
 ## 3. O sensor do plano
 
 **Revisar:** não
@@ -210,6 +288,42 @@ com o histórico: a leitura sem filtro e o filtro sem índice, em todos os fluxo
 - `node tools/verificar.mjs` verde.
 
 ### Handoff
+
+- **Feito**: no `boot/support/sensors`, o `QueryPlanSensor` (o `EXPLAIN QUERY PLAN` na conexão de verdade, um cache
+  por SQL normalizado na JVM, os achados por unidade no `@AfterEach` do `FlowTest`, ao lado do comando repetido), o
+  `DatabaseTables` (as duas listas do contrato, cada tabela com o motivo) e o `Sql.isPlanned` (`SELECT`, `WITH`,
+  `UPDATE`, `DELETE`, `INSERT … SELECT`). O `JdbcObserver` chama o sensor antes de o comando rodar, só dentro de uma
+  unidade; o `wrap(DataSource, QueryPlanSensor)` dá um sensor próprio aos autotestes, fora do cache da execução.
+  Autotestes: `QueryPlanSensorTest` (o formato, no modo falha: sem filtro e filtro sem índice dão achado; a chave, a
+  coluna com índice, o cadastro e o `INSERT … VALUES` não; uma vez por SQL) e `DatabaseTablesTest` (sempre reprova).
+  A seção "Sensores do banco" de `docs/desenvolvimento.md` ganhou o sensor.
+- **O apelido**: o SQLite 3.54 nomeia a tabela pelo apelido (`SCAN t`, não `SCAN ledger_transaction AS t`). O sensor
+  volta à tabela pelo `FROM`/`JOIN`/`UPDATE`/`INTO`/vírgula do próprio SQL; quando o SQL repete o apelido para
+  tabelas diferentes, o achado diz as duas (`entry` ou `account`).
+- **O formato**: o `EXPLAIN` sem parâmetros roda no sqlite-jdbc (o que falta vira `NULL`); o caminho com os parâmetros
+  guardados (o "Decidido") fica para o driver que recusar. Trocar a consulta de fixture com índice por
+  `WHERE +account_id = ?` (o `+` desliga o índice: `SEARCH` vira `SCAN`) reprova o `QueryPlanSensorTest`, conferido
+  localmente.
+- **Classificação**: o banco-modelo tem exatamente as 22 tabelas das duas listas (nenhuma parada).
+- **O que o relatório mostra hoje**: 154 achados do plano. `SCAN t` no `ledger_transaction` (90: o
+  `JdbcTransactionRepository.load` com `WHERE 1 = 1`, pela data e pelo `IN (SELECT t.id …)`), `SCAN company` (37),
+  `SCAN transaction_resolution` (22), `SCAN review_mark` (2) e `change_set` (3). Nenhum `EXPLAIN` deixou de rodar.
+- **Para a etapa 4**: o `FlowTest` monta a lista de achados de cada sensor e chama o `failIfNeeded` uma vez com
+  todos; o sensor de escala entra do mesmo jeito. O cache do plano é por SQL normalizado e vale para a JVM; os
+  autotestes usam um `QueryPlanSensor` próprio.
+- **Tempos** (Surefire, soma das 58 classes `*FlowTest`): 129,6 s antes (`mvn install` do back, na entrega) e 127,6 s
+  depois (`mvn -B clean install`; a primeira execução depois deu 133,4 s): dentro do ruído, longe dos 20%. 1447
+  testes; build completo de 4 min 12 s. `node tools/verificar.mjs` verde.
+- **Achados do `/code-review`**: o apelido repetido em subconsultas resolvido para a primeira tabela que cresce, o
+  apelido do `UPDATE … AS`/`INTO … AS` e da vírgula sem espaço, o erro de `EXPLAIN` guardado para sempre, a
+  `RuntimeException` do `EXPLAIN` que escaparia para o comando de verdade, a comparação por prefixo do nome e os
+  autotestes da etapa 2 que alimentavam o sensor da execução → resolvidos aqui. Ficam: o `SEARCH … USING AUTOMATIC
+  INDEX` (o índice temporário que o SQLite monta para uma junção sem índice) não é achado → descartado (o contrato diz
+  que `SEARCH` não é achado; a #558 pode pedir); o caminho com os parâmetros quase nunca roda e liga por posição →
+  descartado (o "Decidido" o pede; o `JdbcClient` liga todos os índices); o `containsKey`/`put` que pode rodar o
+  mesmo `EXPLAIN` duas vezes em threads diferentes → descartado (só repete trabalho, e o resultado é o mesmo); o custo
+  das expressões regulares por comando → descartado (o tempo medido está acima).
+- **Pendências**: nenhuma além das acima.
 
 ## 4. Os sensores de escala: comandos e linhas por rota
 
@@ -268,3 +382,53 @@ executa mais comandos ou lê mais linhas no segundo caso: o N+1 e a leitura sem 
 - `node tools/verificar.mjs` verde.
 
 ### Handoff
+
+- **Feito**: no `boot/support/sensors`, o `HistoryGenerator` (o mês modelo são as transações efetivadas de setembro das
+  fixtures do Pluggy, repetidas em cada mês no mesmo dia e hora, com os mesmos favorecidos, descrições e valores e outro
+  id; e o saldo do banco como a soma delas), o `ScaleSensor` (as duas medidas por rota, os achados de comandos e de
+  linhas e a tabela) e o `ScaleSensorTest`. O `SensorReport` ganhou o `detail` (um bloco depois dos achados da seção:
+  a tabela). Em `boot/web/scale`, o `ScaleFlowTest` (pouco: só setembro de 2026) e o `ScaleManyFlowTest` (muito: o
+  mesmo setembro e os onze meses anteriores), que o estende e só troca a medida e o primeiro mês. A seção "Sensores do
+  banco" de `docs/desenvolvimento.md` ganhou os sensores de escala.
+- **Decisão da parada** (`/seguir A`): duas classes, cada uma com o seu banco-modelo, e a que terminar por último
+  compara as duas medidas (o `ScaleSensor.measured` guarda a primeira e compara quando chega a segunda, em qualquer
+  ordem). "A mesma transação" é a equivalente: achada no mês pedido pela descrição da transação modelo (a 6, o Pix ao
+  transporte, para o painel e o favorecido; a 3, a compra no débito, para a pendente da Revisar), o mesmo critério nas
+  duas. Rodando só uma das classes, a seção de escala não aparece.
+- **O relógio**: 1/10/2026, para a primeira sincronização (doze meses, `SyncWindow.first`) alcançar outubro de 2025;
+  setembro é o mês completo mais recente.
+- **Pegadinha: a abertura de saldo.** Ela é datada no primeiro dia com lançamento: com só setembro, cairia dentro do
+  mês pedido, e as rotas leriam uma transação a mais com pouco histórico (o `GET /api/transactions` dava 27 linhas com
+  pouco e 24 com muito). O saldo informado pelo `FakePluggy` é a soma do histórico (`HistoryGenerator.balance`), a
+  âncora bate e não há abertura em nenhuma das duas; o fluxo confere isso.
+- **Pegadinha: o favorecido** só tem id depois de cadastrado: o fluxo faz o `POST /api/payees` da transação do painel,
+  como a tela, antes de medir a busca pelo favorecido.
+- **O "controlador de teste" do autoteste** é um `record` com três handlers sobre um `JdbcClient` observado, cada um
+  numa `WorkUnit` com o nome da rota (como os autotestes das etapas 2 e 3, sem subir o Spring): a tabela inteira dá
+  achado de linhas; uma consulta por item, de comandos (e de linhas); o filtro pelo período, nenhum.
+- **O que o relatório mostra hoje**: 9 achados de escala, todos de **linhas** (nenhuma rota executa mais comandos com
+  mais histórico): `GET /api/rules/suggestions`, `GET /api/review`, `GET /api/month/{period}`,
+  `GET /api/transactions/search`, `GET /api/payees`, `GET /api/rules`, `GET /api/join-suggestions`, `GET /api/overview`
+  e `POST /api/review/{id}` (de 146 para 938 linhas). Não crescem: `GET /api/transactions/{id}`,
+  `GET /api/transactions/{id}/resolution` e `GET /api/transactions?from=&to=`. A busca pelo favorecido sem período
+  traz todas as datas por definição (o `TransactionSearchFlowTest` o fixa): é candidata a exceção → #558.
+- **Tempos** (Surefire): `ScaleFlowTest` 1,1 s e `ScaleManyFlowTest` 1,9 s no build completo (6,4 s rodando sozinho,
+  com a subida da JVM), longe dos 60 s. Soma das classes `*FlowTest`: 132,6 s antes (58 classes, `mvn install` do back,
+  na entrega) e 136,4 s depois (60 classes, `mvn -B clean install`; sem as duas novas, 133,5 s). 1454 testes; build
+  completo de 4 min 41 s. `node tools/verificar.mjs` verde.
+- **Pegadinha do ambiente** (nuvem): o Maven guardou no `~/.m2` a falha de download do Surefire 3.5.6 pelo proxy
+  (`*.lastUpdated`); apagar os `.lastUpdated` e baixar os jars com o `curl` resolveu.
+- **Chave em falha** (feito localmente, revertido): o `ScaleManyFlowTest` e o `ScaleFlowTest` reprovam, com os
+  achados `[Escala]` (e os dos outros sensores).
+- **Achados do `/code-review`**: as unidades drenadas perdidas se uma medida reprova (agora voltam num `finally`), o
+  `String.format` do id sem `Locale.ROOT`, o modelo que aceitaria dia 29 a 31 ou um dia diferente em UTC e no fuso do
+  Cofre (agora recusa), as duas escritas do relatório (a tabela entra antes dos achados) e a conferência das rotas que
+  só os achados faziam (a tabela também) → resolvidos aqui. A medida que não roda (só uma classe, ou a outra reprovou)
+  passava calada: a seção agora aparece já na primeira, dizendo que falta a outra → resolvido aqui; no modo falha, a
+  falta da segunda não reprova sozinha (a classe que reprovou já reprova o build) → descartado. Ficam: a unidade dos
+  executores dos eventos que a rota dispara não conta na medida → descartado (o contrato mede a unidade da rota; a do
+  executor tem os outros sensores, e neste fluxo o CNPJ e o email estão desligados); as rotas sem período (Favorecidos,
+  Regras, junções, A fazer) crescem por definição e viram achado → #558 (é ela que decide as exceções e os orçamentos);
+  o `FakePluggy` e o relógio estáticos divididos pelas duas classes → descartado (as classes rodam em sequência, como
+  as do `SourcesFlowTest`).
+- **Pendências**: nenhuma além das acima.
