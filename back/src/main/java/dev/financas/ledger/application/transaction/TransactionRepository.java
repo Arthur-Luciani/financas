@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 
@@ -104,4 +105,16 @@ public interface TransactionRepository {
 
 	/** A conta tem lançamento não removido depois de {@code date}? */
 	boolean hasEntriesAfter(long accountId, LocalDate date);
+
+	/**
+	 * O saldo da conta no fim de cada dia, como {@link #balance}, numa consulta só (#558, etapa 3: a conferência das
+	 * âncoras de uma conta).
+	 */
+	Map<LocalDate, BigDecimal> balances(long accountId, Collection<LocalDate> dates, BalanceMode mode);
+
+	/** O primeiro dia com lançamento não removido na conta (como {@code Coverage.startOfData}); vazio se não há. */
+	Optional<LocalDate> firstPostedOn(long accountId);
+
+	/** O último dia com lançamento (de qualquer status) na conta até {@code upTo}, inclusive; vazio se não há. */
+	Optional<LocalDate> lastPostedOn(long accountId, LocalDate upTo);
 }
