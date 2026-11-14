@@ -95,21 +95,22 @@ public class SuggestionsUseCase {
 		Set<PayeeIdentifier> identifiers = new LinkedHashSet<>(PayeeIdentifier.of(reported));
 		manualCounterparties.forEach(cp -> identifiers.addAll(PayeeIdentifier.of(cp)));
 		windowCounterparties.forEach(cp -> identifiers.addAll(PayeeIdentifier.of(cp)));
-		Payees owners = new Payees(payees.findOwners(identifiers));
-		Optional<Long> payeeId = owners.resolve(reported).map(Payee::id);
-		String identity = identityOf(owners, reported);
+		// só os favorecidos das contrapartes: basta para o favorecido e a identidade de cada uma, como o domínio os vê
+		Classifier owners = Classifier.of(new Payees(payees.findOwners(identifiers)), List.of(), List.of());
+		Optional<Long> payeeId = owners.payeeOf(reported).map(Payee::id);
+		String identity = owners.identityOf(reported);
 		// a mesma contraparte da correção repetida: o mesmo favorecido, ou, sem ele, o mesmo nome normalizado
 		List<Long> sameIds = idsOf(manual, manualCounterparties.stream()
-			.filter(cp -> payeeId.isPresent() ? payeeId.equals(owners.resolve(cp).map(Payee::id))
+			.filter(cp -> payeeId.isPresent() ? payeeId.equals(owners.payeeOf(cp).map(Payee::id))
 					: cp != null && key.equals(CounterpartyNames.key(cp.name())))
 			.toList());
 		List<ReportedCounterparty> sameIdentity = windowCounterparties.stream()
-			.filter(cp -> identity.equals(identityOf(owners, cp)))
+			.filter(cp -> identity.equals(owners.identityOf(cp)))
 			.toList();
-		// o "pede regra" pede ao menos RuleHints.MIN_MANUAL escolhas à mão da identidade na janela: sem elas (pelos
-		// nomes, um superconjunto), a janela não é lida, e o domínio não acharia motivo
-		List<Long> windowIds = idsOf(window.onlyManual(), sameIdentity).size() < RuleHints.MIN_MANUAL ? List.of()
-				: idsOf(window, sameIdentity);
+		// as escolhas à mão pelos nomes são um superconjunto das da identidade: sem base para o "pede regra", a janela
+		// não é lida, e o domínio não acharia motivo
+		List<Long> windowIds = RuleHints.mayHint(idsOf(window.onlyManual(), sameIdentity).size())
+				? idsOf(window, sameIdentity) : List.of();
 		Set<Long> wanted = new LinkedHashSet<>(sameIds);
 		wanted.addAll(windowIds);
 		List<Transaction> found = transactions.findByIds(wanted);
@@ -163,16 +164,6 @@ public class SuggestionsUseCase {
 	@Transactional
 	public void dismissJoin(String signature) {
 		dismissals.add(DismissalRepository.Kind.JOIN, signature);
-	}
-
-	/** Quem está do outro lado da contraparte, como {@link Classifier#identityOf}: o favorecido, senão o nome. */
-	private static String identityOf(Payees owners, ReportedCounterparty reported) {
-		Optional<Payee> payee = owners.resolve(reported);
-		if (payee.isPresent()) {
-			return "payee:" + payee.get().id();
-		}
-		String key = reported == null ? null : CounterpartyNames.key(reported.name());
-		return key == null ? null : "key:" + key;
 	}
 
 	/** As transações do escopo com um fato destas contrapartes, pelos nomes informados (o domínio confere o resto). */

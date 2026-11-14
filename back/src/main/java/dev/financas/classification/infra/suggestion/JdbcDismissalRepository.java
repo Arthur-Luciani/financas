@@ -62,13 +62,16 @@ public class JdbcDismissalRepository implements DismissalRepository {
 		return found;
 	}
 
-	/** O primeiro texto depois de todos os que começam por {@code prefix} (na comparação binária do SQLite). */
+	/**
+	 * O primeiro texto depois de todos os que começam por {@code prefix} (na comparação binária do SQLite). O prefixo
+	 * termina num caractere ASCII antes do último (as assinaturas terminam o prefixo em {@code :}).
+	 */
 	static String next(String prefix) {
-		if (prefix.isEmpty()) {
-			throw new IllegalArgumentException("Prefixo vazio");
+		char last = prefix.isEmpty() ? 0 : prefix.charAt(prefix.length() - 1);
+		if (last == 0 || last >= 0x7F) {
+			throw new IllegalArgumentException("O prefixo precisa terminar num caractere ASCII: " + prefix);
 		}
-		int last = prefix.codePointBefore(prefix.length());
-		return prefix.substring(0, prefix.length() - Character.charCount(last)) + Character.toString(last + 1);
+		return prefix.substring(0, prefix.length() - 1) + (char) (last + 1);
 	}
 
 	@Override
