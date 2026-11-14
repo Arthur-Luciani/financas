@@ -1,0 +1,511 @@
+# Leituras do banco: nenhuma lista sem limite, e os sensores em falha
+
+Issue: [#558](https://github.com/Arthur-Luciani/financas/issues/558). Decisões: [ADR-0052](../adr/0052-sensores-do-acesso-ao-banco.md),
+itens 3 e 6 (emendados no discovery). Processo: [`processo.md`](processo.md), itens 4 (contrato e entrega) e 7 (o Piloto).
+
+Hoje o Cofre lê tabelas inteiras para usar uma parte: o classificador é montado com o cadastro inteiro a cada pedido, a
+Revisar de um mês lê todas as transações, as resoluções são lidas todas para usar as de uma lista, e o front carrega o
+plano de contas inteiro. Os sensores da #556 apontam isso em `back/target/sensores/resumo.md` (902 achados em `0db098c`:
+80 de leitura completa, 156 do plano, 9 de escala e 657 de comando repetido). Esta entrega faz **nenhuma lista sem
+limite** (ADR-0052, item 6): toda leitura é limitada por ids ou chave, por um período limitado, por uma página, por um
+lote ou por um agregado; e, no fim, os sensores de leitura completa, do plano e de escala passam a reprovar o CI. As
+etapas andam na branch `entrega/558-leituras-do-banco`.
+
+**Decidido no discovery** (comentário na issue): a área não foi tratada como quente (o mapa de `classification` foi feito
+a pedido); **nenhuma leitura completa é legítima**, nem de cadastro, e a lista de exceções do `FullReadSensorTest` fica
+vazia; o classificador passa a ser montado **sob demanda**, com o banco filtrando as candidatas e o `Classifier` decidindo;
+o palpite, a sugestão "repetida" e as junções ganham **consulta própria** com o mesmo resultado; o que passa por todas
+anda **em lotes**; Favorecidos, Regras e o plano de contas **paginam no servidor**; lista filtrada por um período
+limitado (um mês, ou a janela fixa de uma tela) é aceita sem `LIMIT`; o orçamento de comandos das rotas quentes é fixo e as
+linhas com muito histórico não passam das com pouco; a chave é **por sensor**. Nenhuma etapa tem `Revisar: sim` (decisão
+do usuário).
+
+**Fora do escopo:** o comando repetido nas gravações (o "antes" da alteração, o desfazer, a sincronização) e a chave
+dele em falha → [#565](https://github.com/Arthur-Luciani/financas/issues/565); o nome da regra gravado como decisão
+→ [#512](https://github.com/Arthur-Luciani/financas/issues/512), que decide depois desta, com o caminho já limitado;
+telemetria no uso real → [#450](https://github.com/Arthur-Luciani/financas/issues/450); a gravação em laço e o
+`USE TEMP B-TREE` (ADR-0052, Consequências); `deploy/` e `installer/`. **O que se vê não muda**, salvo a paginação da
+Revisar quando a fila do mês passa de uma página (etapa 2) e a tela Categorias paginada (etapa 8); os fluxos atuais
+continuam passando sem mudar a expectativa.
+
+**Em toda etapa**: o PR cola o trecho do `resumo.md` antes e depois (os achados que a etapa tirou e a tabela de escala),
+anota o tempo dos fluxos (soma das classes `*FlowTest` no Surefire) antes e depois, e nenhuma etapa fala com o Pluggy, o
+Gmail, o Ollama, a BrasilAPI nem o GitHub de verdade (o `FlowTest` como está, e o `FakePluggy` nos fluxos de escala).
+`domain` continua Java puro: mudam os ports da `application` e a `infra`. Consulta nova que o sensor do plano apontar
+ganha índice numa migração Flyway nova em `back/src/main/resources/db/cofre` (a última hoje é a `V21`).
+
+| # | Etapa | Revisar |
+|---|---|---|
+| 1 | [O classificador sob demanda](#1-o-classificador-sob-demanda) | não |
+| 2 | [As telas pelo mês e pelos ids](#2-as-telas-pelo-mês-e-pelos-ids) | não |
+| 3 | [Os agregados no SQL](#3-os-agregados-no-sql) | não |
+| 4 | [Sugestões e junções com consulta própria](#4-sugestões-e-junções-com-consulta-própria) | não |
+| 5 | [O que passa por todas, em lotes](#5-o-que-passa-por-todas-em-lotes) | não |
+| 6 | [Os cadastros por pergunta](#6-os-cadastros-por-pergunta) | não |
+| 7 | [Favorecidos e Regras paginados no servidor](#7-favorecidos-e-regras-paginados-no-servidor) | não |
+| 8 | [O plano de contas sob demanda](#8-o-plano-de-contas-sob-demanda) | não |
+| 9 | [Os sensores em falha](#9-os-sensores-em-falha) | não |
+
+## 1. O classificador sob demanda
+
+**Revisar:** não — decisão do usuário; a propriedade de equivalência é o portão.
+
+### Objetivo
+O classificador deixa de ser o retrato do cadastro inteiro: é montado para um conjunto de transações, com o banco
+devolvendo só as candidatas, e decide o mesmo que decidiria com o cadastro inteiro.
+
+### Onde mexe
+- `classification/application/Reclassifier.java`: o `classifier()` sem argumento (`:62`) dá lugar a um
+  `classifierFor(Collection<Transaction>)`; cada chamador (os 33 usos de `classifier()` em `ReviewUseCase`,
+  `SuggestionsUseCase`, `CorrectTransactionUseCase`, `EditRulesUseCase`, `ListPayeesUseCase`,
+  `StandardizePayeeNamesUseCase`, `SplitBillUseCase`, `GetResolutionUseCase`, `GetRecurringUseCase` e
+  `MigrateFromV0UseCase`) passa as transações que vai classificar, e a mesma operação monta uma vez e passa adiante.
+- Um port novo na `classification/application` (o cadastro das candidatas), com a implementação na `infra`:
+  - os favorecidos donos dos identificadores das contrapartes (`PayeeIdentifier.of`), por `payee_identifier`;
+  - as regras que podem casar: as do favorecido achado, as da conta, as do documento e as sem favorecido, filtradas
+    pela direção, faixa de valor e dia; as de texto, por `instr(chave, texto) > 0`, com a chave de cada transação
+    calculada em Java (`CounterpartyNames.key`) e passada ao SQL (uma lista `VALUES`, sem coluna nova);
+  - as contas pelos ids que as regras candidatas apontam, e as contas de sistema por `system_code`;
+  - os nomes de empresa só dos CNPJs dos favorecidos achados.
+- `classification/application/company/CompanyNames.java`: `load`, `byCnpj` e `activityClasses` passam a receber os
+  CNPJs pedidos (consulta por `cnpj IN (…)`, com teto de ids por chamada).
+- `classification/domain/classifier/Classifier.java`: só se o domínio precisar saber que o cadastro é parcial (por
+  exemplo, `system` achar as de sistema); nenhuma regra de casamento sai do domínio.
+
+### Comportamentos
+- **Propriedade nova (jqwik, domínio)**: para cadastros e transações aleatórios, o classificador montado com as
+  candidatas que o filtro devolve decide o mesmo (`apply`, `reapply`, `resolve`, `payeeOf`, `matching`) que o montado
+  com o cadastro inteiro. O filtro das candidatas é uma função pura no domínio (o que o SQL replica); um teste de
+  persistência confere que o SQL devolve as mesmas candidatas que a função, com fixtures de cada condição (favorecido,
+  conta, documento, direção, valor, dia, texto `IS`, `CONTAINS`, `STARTS_WITH`).
+- Os fluxos atuais passam sem mudar a expectativa.
+- O sensor de leitura completa deixa de apontar `Reclassifier.classifier` e `CompanyNames.*`; a tabela de escala mostra
+  `GET /api/transactions/{id}/resolution` igual.
+
+### Decidido
+- **O banco filtra, o domínio decide** (ADR-0052, item 6): a ordem das regras, o desempate e a resolução continuam no
+  `Classifier`; o SQL devolve um superconjunto das que podem casar.
+- A chave do texto é calculada em Java e passada ao SQL: o texto da regra já é gravado normalizado (`TextMatch.java:26`),
+  e assim não há coluna nova nem migração de dados.
+- Uma montagem por operação: quem monta passa o classificador aos passos seguintes, sem cache entre requisições.
+
+### Parar se
+- A equivalência falhar por uma condição de regra que o SQL não consegue filtrar sem trazer todas as regras.
+- Algum chamador precisar do cadastro inteiro por regra de negócio (não por conveniência): parar e perguntar na issue.
+- O `instr` sobre a lista `VALUES` der `SCAN` numa tabela que cresce com o histórico.
+
+### Pronto quando
+- `cd back && mvn -B clean install` verde; a propriedade de equivalência e o teste das candidatas no SQL passam.
+- O `resumo.md` não tem mais `Reclassifier.classifier` nem `CompanyNames` na seção de leitura completa; o PR cola o antes
+  e o depois.
+- O PR traz o tempo dos fluxos antes e depois.
+- `node tools/verificar.mjs` verde.
+
+### Handoff
+
+## 2. As telas pelo mês e pelos ids
+
+**Revisar:** não — decisão do usuário.
+
+### Objetivo
+As telas que mostram um mês, uma lista ou uma transação leem só o mês ou os ids pedidos: o mês vira filtro no SQL, e as
+resoluções e marcas são lidas pelos ids da lista.
+
+### Onde mexe
+- `classification/application/review/ReviewUseCase.java`: `month` e `queue` (`:148`, `:158`) leem as pendentes e as
+  revisadas do mês por consulta (`findByPeriod` mais a pendência no SQL); `pendingIds` (`:321`), `previewEdit` (`:252`),
+  `edit` (`:267`) e `plan` (`:301`) leem só o grupo da decisão (as marcas por `decided_with`, as pendentes pelo mês ou
+  pelos ids).
+- `classification/application/Reclassifier.java`: `resolutionsOf` (`:178`) lê as resoluções pelos ids da lista
+  (`ResolutionRepository`, `transaction_id IN (…)` com teto de ids por chamada, em mais de uma consulta se passar).
+- `classification/application/review/ReviewMarkRepository.java` e `classification/infra/review/JdbcReviewMarkRepository.java`:
+  a leitura pelas marcas da mesma decisão.
+- `insights/application/search/SearchTransactionsUseCase.java` (`:54`): o filtro por favorecido ou categoria sem período
+  vira consulta filtrada e paginada no servidor (`limit`/`offset` e o total por `COUNT`); com período, o período.
+- `insights/application/month/GetMonthUseCase.java`, `insights/application/overview/GetOverviewUseCase.java`: o que
+  ainda ler além do mês.
+- `ledger/application/transaction/TransactionRepository.java` e `ledger/infra/transaction/JdbcTransactionRepository.java`:
+  os métodos novos (pendentes do mês, por ids, busca paginada); o `load` com `WHERE 1 = 1` deixa de ser chamado por esses
+  caminhos.
+- Front: `front/src/app/review/review-page.ts` e o `app-pagination` (`shared/ui/pagination.ts`) no fim da fila da
+  Revisar; `front/src/app/transaction/transactions-page.ts` passa a pedir a página ao servidor na busca sem período;
+  `front/src/app/api/insights-api.ts` e `classification-api.ts`; `contrato/openapi.json` e `schema.d.ts` regenerados.
+
+### Comportamentos
+- Fluxos via HTTP (estendendo o `FlowTest`): a fila e as revisadas do mês são as mesmas de hoje com transações em outros
+  meses; a busca por favorecido sem período devolve a mesma lista que hoje, página a página, com o total; a decisão na
+  Revisar marca as mesmas transações que hoje.
+- A fila da Revisar com mais pendentes que `PAGE_SIZE` mostra a paginação, e decidir a última pendente da página leva à
+  próxima (spec do Vitest e uma jornada em `tools/e2e/`).
+- Tabela de escala: `GET /api/review`, `GET /api/month/{period}`, `GET /api/transactions/search` e `GET /api/overview`
+  leem as mesmas linhas com pouco e com muito histórico.
+
+### Decidido
+- **Período limitado basta** (ADR-0052, item 6): o mês filtrado no SQL é aceito sem `LIMIT` (pergunta do usuário: "por
+  que só não faz um select com filtro por mês?").
+- A busca sem período pagina no servidor; as Transações já têm o `app-pagination`, e o visual não muda.
+- A Revisar ganha o `app-pagination` no fim da fila só quando a fila do mês passa de `PAGE_SIZE` (o componente já some
+  com uma página só); o desenho é o da tela Transações (o mesmo componente, no fim da lista), em 1440×900 e 390×844.
+- O palpite da Revisar continua lendo o que lê hoje até a etapa 3; esta etapa não muda o que ele usa.
+
+### Parar se
+- A fila da Revisar depender de uma transação de outro mês para algum campo que hoje aparece (o "decidida com").
+- A paginação da Revisar mudar o atalho de teclado ou a ordem da fila.
+
+### Pronto quando
+- `cd back && mvn -B clean install` verde; os fluxos novos passam; `npm test` e `npm run lint` verdes em `front/`.
+- A tabela de escala do `resumo.md` mostra as quatro rotas com as mesmas linhas nas duas medidas; o PR cola a tabela.
+- Os prints do `comprovar-pr` da Revisar com a paginação (1440×900 e 390×844) e das Transações na busca por favorecido.
+- `node tools/e2e/rodar.mjs` verde; o PR traz o tempo dos fluxos antes e depois.
+- `node tools/verificar.mjs` verde.
+
+### Handoff
+
+## 3. Os agregados no SQL
+
+**Revisar:** não — decisão do usuário.
+
+### Objetivo
+O que é conta sobre o histórico (os votos do palpite, as contagens, somas e datas por favorecido, o uso das regras, a
+última data e a cobertura de uma conta) vira `GROUP BY` no SQL, e só o resultado agregado vem para o Java.
+
+### Onde mexe
+- `classification/domain/guess/CategoryGuesses.java` (`:169`): passa a receber os grupos já contados (por identidade e
+  direção: a conta, quantas, a mais recente) em vez das transações; `ReviewUseCase.queue` (`:169`) os pede ao port.
+- `classification/application/payee/ListPayeesUseCase.java` (`:165`), `EditPayeesUseCase.java` (`:210`),
+  `StandardizePayeeNamesUseCase.java` (`:93`): a contagem, a soma e as datas por favorecido por consulta agregada.
+- `classification/application/rule/EditRulesUseCase.java` (`list`, `:76`): o uso de cada regra (quantas e a última)
+  agregado no SQL.
+- `insights/application/coverage/CoverageReader.java` (`:69`) e `insights/application/receivable/GetReceivablesUseCase.java`
+  (`:61`): a última data e o que a cobertura usa, por consulta agregada por conta.
+- `insights/application/trend/GetTrendsUseCase.java` e `insights/application/recurring/GetRecurringUseCase.java`: a janela
+  fixa deles fica (período limitado); só o que eles leem além dela.
+- Os ports e a `infra` correspondentes (`TransactionRepository`/`JdbcTransactionRepository` ou um port de leitura do
+  `classification`).
+
+### Comportamentos
+- Testes de domínio do `CategoryGuesses` reescritos sobre os grupos, com os mesmos casos de hoje (`CategoryGuessesTest`);
+  um teste de persistência confere que a consulta agregada dá os mesmos grupos que a contagem em Java sobre as mesmas
+  transações.
+- Fluxos: os palpites da Revisar, os números da lista de Favorecidos, o uso das Regras, a cobertura e o a receber são os
+  mesmos de hoje.
+- Tabela de escala: `GET /api/payees`, `GET /api/rules` e o palpite dentro de `GET /api/review` leem as mesmas linhas com
+  pouco e com muito histórico (o agregado tem uma linha por grupo, não por transação).
+
+### Decidido
+- O agregado é consulta, não tabela de contagem mantida: nada novo a manter na gravação.
+- O palpite continua usando o histórico inteiro (ADR-0052, item 6, "agregado"): a janela não muda (`heuristicas.md`,
+  "Palpite de categoria da revisão").
+
+### Parar se
+- Algum agregado precisar de uma informação que só o Java calcula (a identidade do favorecido pelo `Classifier`) e não
+  houver como agrupar no SQL sem trazer as transações: parar e propor o caminho na issue.
+
+### Pronto quando
+- `cd back && mvn -B clean install` verde; os testes de domínio e de persistência dos agregados passam.
+- A tabela de escala mostra as rotas da etapa sem crescer; o PR cola a tabela e a seção de leitura completa antes e depois.
+- O PR traz o tempo dos fluxos antes e depois.
+- `node tools/verificar.mjs` verde.
+
+### Handoff
+
+## 4. Sugestões e junções com consulta própria
+
+**Revisar:** não — decisão do usuário.
+
+### Objetivo
+A sugestão de regra do painel e as sugestões de junção leem só as transações que a regra delas usa, com o mesmo
+resultado na tela.
+
+### Onde mexe
+- `classification/application/suggestion/SuggestionsUseCase.java`: `forTransaction` (`:59`) e `joins` (`:88`).
+- `classification/domain/suggestion/RuleSuggestions.java`: a "repetida" (`:164`) recebe as escolhas à mão do mesmo
+  favorecido ou contraparte (sem janela, como hoje); a "pede regra" (`:117`) recebe as da janela de
+  `RuleHints.WINDOW_DAYS`.
+- `classification/domain/suggestion/RuleHints.java` (`:86`): a janela vira o período da consulta.
+- `classification/domain/suggestion/JoinSuggestions.java` (`:61`): recebe os grupos de mesmo valor absoluto que têm par
+  possível (as transações de mesmo valor absoluto com datas a até `REVERSAL_DAYS` uma da outra).
+- `DismissalRepository` (`classification/application/suggestion/`): os descartes lidos pelas assinaturas pedidas.
+- Os ports e a `infra` das consultas novas.
+
+### Comportamentos
+- Teste de domínio novo, que hoje falta (o mapa o mostrou): a "repetida" conta escolhas à mão de qualquer época (três
+  de março sustentam a sugestão em novembro).
+- Teste de domínio: as junções com só os grupos candidatos dão o mesmo que com todas as transações (os casos do
+  `JoinSuggestionsTest` repetidos com a entrada filtrada).
+- Fluxos: `GET /api/rules/suggestions?transactionId=` e `GET /api/join-suggestions` devolvem o mesmo que hoje.
+- Tabela de escala: as duas rotas leem as mesmas linhas com pouco e com muito histórico.
+
+### Decidido
+- **Consulta própria com o mesmo resultado** (decisão do usuário): nenhuma janela nova; o comportamento é o de hoje.
+- As junções olham o histórico inteiro por valor, mas só os pares que a regra aceita (até `TRANSFER_DAYS` ou
+  `REVERSAL_DAYS`): a consulta junta a transação com as de mesmo valor absoluto em datas próximas, com índice se o plano
+  pedir.
+
+### Parar se
+- A consulta das junções não conseguir ficar sem `SCAN` em `entry` ou `ledger_transaction` com um índice razoável.
+- O resultado de algum caso do `JoinSuggestionsTest` ou do `RuleSuggestionsTest` mudar.
+
+### Pronto quando
+- `cd back && mvn -B clean install` verde; o teste novo da "repetida" e os das junções filtradas passam.
+- A tabela de escala mostra as duas rotas sem crescer; o PR cola a tabela.
+- O PR traz o tempo dos fluxos antes e depois.
+- `node tools/verificar.mjs` verde.
+
+### Handoff
+
+## 5. O que passa por todas, em lotes
+
+**Revisar:** não — decisão do usuário.
+
+### Objetivo
+O que precisa passar por todas as transações anda em lotes de tamanho fixo por id, com memória constante; e o que só
+mexe nas pendentes lê só as pendentes.
+
+### Onde mexe
+- `classification/application/Reclassifier.java`:
+  - `reapply` (`:72`) lê só as pendentes (o que o `Classifier.reapply` muda; `ClassificationPropertyTest.java:143`);
+  - `reapplyAll` (`:84`) e `refreshResolutions(null)` (`:141`) em lotes por id (keyset), lendo as resoluções do lote;
+  - `refreshResolutions(ids)` (`:147`) sem o N+1: as transações e as resoluções dos ids em lote;
+  - `refreshResolutionsOfCnpj` (`:156`) acha no SQL as transações do CNPJ (pelo favorecido com o identificador ou pela
+    contraparte que informa o documento);
+  - `classifyArrived` (`:114`) lê as candidatas a devolução (o mesmo valor absoluto, `RefundPairs`) em vez de todas.
+- `classification/application/rule/EditRulesUseCase.java` (`preview`, `:177`; `previewDelete`, `:186`) e
+  `classification/application/correction/CorrectTransactionUseCase.java` (`preview`, `:205` e `:239`): a prévia
+  (`RulePreview`) soma lote a lote, com o mesmo relatório.
+- `boot/application/migration/MigrateFromV0UseCase.java` e `boot/application/demo/SeedDemoUseCase.java`: o que leem
+  inteiro, em lotes.
+- `classification/infra/resolution/ResolutionsOnStartup.java`: a subida pelo caminho em lotes.
+- `TransactionRepository`/`JdbcTransactionRepository` e `ResolutionRepository`/`JdbcResolutionRepository`: a leitura por
+  lote (`id > ? ORDER BY id LIMIT ?`) e por ids.
+
+### Comportamentos
+- Propriedade (jqwik): reaplicar e refazer as resoluções em lotes dá o mesmo que de uma vez, para qualquer tamanho de
+  lote (inclusive 1).
+- Fluxos: editar uma regra muda o que muda hoje (`ClassifiedStaysFlowTest`), a prévia mostra o mesmo relatório, a
+  devolução que chega junta com a saída antiga (`RefundFlowTest`), o CNPJ que ganha nome dá nome às transações dele
+  (`CompanyEventFlowTest`).
+- O comando repetido do `refreshResolutions(ids)` (o `findById` e o `resolutions.find` num laço) some do `resumo.md`.
+
+### Decidido
+- **Filtro e lotes** (decisão do usuário): nada de teto que recusa; o lote tem tamanho fixo numa constante.
+- A prévia continua sobre o histórico inteiro (é o que ela mostra), somando por lote.
+- A #512 decide depois: esta etapa não muda o que a resolução guarda nem quando é refeita.
+
+### Parar se
+- A prévia precisar de duas passadas pelo histórico e o relatório mudar com o tamanho do lote.
+- A semente da demonstração ficar mais de 20% mais lenta.
+
+### Pronto quando
+- `cd back && mvn -B clean install` verde; a propriedade dos lotes passa.
+- O `resumo.md` não tem mais `Reclassifier`, `EditRulesUseCase.preview`, `CorrectTransactionUseCase.preview`,
+  `MigrateFromV0UseCase` nem a semente na leitura completa; o PR cola o antes e o depois.
+- O PR traz o tempo dos fluxos e da semente da demonstração antes e depois.
+- `node tools/verificar.mjs` verde.
+
+### Handoff
+
+## 6. Os cadastros por pergunta
+
+**Revisar:** não — decisão do usuário.
+
+### Objetivo
+Quem lê um cadastro para fazer uma pergunta faz a pergunta no SQL: `EXISTS` no lugar de `findAll().anyMatch`, a conta
+pelo id ou pelo nome, os ancestrais por consulta recursiva, e uma leitura por operação.
+
+### Onde mexe
+- `ledger/infra/account/TrackedAccounts.java` (`:60`, `:72`) e `classification/infra/payee/TrackedPayees.java` (`:53`):
+  `EXISTS`.
+- `classification/application/payee/EditPayeesUseCase.java` (`:77`, `:114`, `:134`, `:147`, `:180`, `:209`, `:229`,
+  `:230`, `:258`, `:283`): as regras do favorecido por favorecido, o favorecido pelo identificador ou nome, uma leitura
+  por operação.
+- `ledger/application/account/ReceivableAccounts.java` (`:35`, `:47`), `CreateAccountUseCase.java` (`:47`),
+  `UpdateAccountUseCase.java` (`:37`, `:44`, `:49`), `MoveAccountUseCase.java` (`:29`): o nome livre por `EXISTS`, os
+  filhos e os ancestrais por consulta (recursiva para mover). O `ChartOfAccounts` recebe só o pedaço do plano que a
+  invariante usa (o ramo de quem move, os irmãos de quem nasce).
+- `sources/application/sync/SyncApplier.java` (`:165`): a conta nova sem reler as contas.
+- `insights/application/coverage/CoverageReader.java` (`:65`) e `insights/application/receivable/GetReceivablesUseCase.java`
+  (`:48`): as acompanhadas e as a receber por consulta.
+- `classification/application/rule/EditRulesUseCase.java` (`:153`, `:192`), `CorrectTransactionUseCase.java` (`:342`),
+  `SplitBillUseCase.java` (`:159`): as regras pela pergunta (as do favorecido, a do topo).
+- `insights/application/month/GetMonthUseCase.java` (`:51`), `trend/GetTrendsUseCase.java` (`:67`),
+  `recurring/GetRecurringUseCase.java` (`:64`, `:77`, `:78`): as contas pelos ids que o mês usa; os descartes pelas
+  assinaturas pedidas.
+- `sources/application/connection/ConnectionsUseCase.java` (`:29`) e `sync/SyncConnectionUseCase.java` (`:90`): as
+  conexões com limite (a lista do Sistema paginada como o Histórico; a sincronização de todas em lotes).
+- `classification/web/payee/PayeeController.java` (`:106`): os nomes de empresa só dos CNPJs da resposta.
+
+### Comportamentos
+- Fluxos: criar, renomear, mover, arquivar e restaurar conta, juntar e separar favorecido, sincronizar uma conta nova e
+  as telas do Mês, Tendências, Recorrentes, a receber e cobertura dão o mesmo que hoje.
+- Teste de domínio do `ChartOfAccounts` com o pedaço do plano: mover para um descendente continua recusado, o nome
+  repetido continua recusado.
+- O `resumo.md` não tem mais nenhuma das classes desta etapa na leitura completa.
+
+### Decidido
+- A invariante do plano de contas recebe o que ela precisa (o ramo, os irmãos), não o plano inteiro (decisão do usuário:
+  nenhuma leitura completa é legítima, nem o `ChartOfAccounts`).
+- A lista de conexões do Sistema pagina como o Histórico (`HistoryController.java:31`, `limit`/`offset`).
+
+### Parar se
+- Alguma invariante do `ChartOfAccounts` precisar do plano inteiro por regra de negócio.
+- A consulta recursiva dos ancestrais não rodar no SQLite do sqlite-jdbc.
+
+### Pronto quando
+- `cd back && mvn -B clean install` verde; os testes de domínio do `ChartOfAccounts` passam.
+- A seção de leitura completa do `resumo.md` só tem o que as etapas 7 e 8 tiram (as listas de Favorecidos, Regras e o
+  plano de contas); o PR cola o antes e o depois.
+- O PR traz o tempo dos fluxos antes e depois.
+- `node tools/verificar.mjs` verde.
+
+### Handoff
+
+## 7. Favorecidos e Regras paginados no servidor
+
+**Revisar:** não — decisão do usuário.
+
+### Objetivo
+A lista de Favorecidos e a de Regras passam a pedir a página, a busca e os filtros ao servidor, com as contagens dos
+filtros vindas do servidor; o que se vê não muda.
+
+### Onde mexe
+- `classification/web/payee/PayeeController.java` (`GET`, `:109`) e `classification/web/rule/RuleController.java`
+  (`GET`, `:80`): `limit`, `offset`, a busca e o filtro, e a resposta com o total e as contagens de cada filtro.
+- `classification/application/payee/ListPayeesUseCase.java` e `classification/application/rule/EditRulesUseCase.java`
+  (`list`): a página, a busca e o filtro no SQL.
+- Front: `front/src/app/learned/learned-page.ts` (`:136`, `:137`, `:203`, `:209`) e `front/src/app/rule/rules-page.ts`
+  (`:45`, `:46`, `:62`, `:75`) trocam o `pageSlice` e o filtro em memória pela página do servidor, com a página na URL
+  (`urlPage`) como hoje; `front/src/app/api/classification-api.ts`; `contrato/openapi.json` e `schema.d.ts`.
+
+### Comportamentos
+- Fluxos: a busca e cada filtro (os chips de Favorecidos: "Juntar?" e os outros; os de Regras: "Desligadas", "Sem uso")
+  devolvem os mesmos itens de hoje, página a página, e as contagens são as de hoje.
+- Specs do Vitest: a troca de página, de filtro e de busca pede a página nova; a busca volta à página 1
+  (`resetPageOnChange`).
+- Tabela de escala: `GET /api/payees` e `GET /api/rules` com orçamento de linhas igual nas duas medidas.
+
+### Decidido
+- **Paginar no servidor** (decisão do usuário), com `limit`/`offset` como o Histórico.
+- O desenho é o de hoje: as duas telas já paginam no front com o `app-pagination` e os chips com contagem; nenhum
+  artboard novo. Os prints do `comprovar-pr` mostram as telas iguais, em 1440×900 e 390×844.
+- A busca casa como hoje (as mesmas colunas, sem acento e sem caixa); a regra de casamento vai para o SQL com a mesma
+  normalização (`CounterpartyNames.key` aplicado ao termo em Java).
+
+### Parar se
+- Algum filtro de hoje depender de algo que só o Java calcula sobre a lista inteira e não couber numa consulta.
+- A busca no SQL der resultado diferente da de hoje em algum caso dos fluxos ou das specs.
+
+### Pronto quando
+- `cd back && mvn -B clean install` verde; `npm test` e `npm run lint` verdes em `front/`.
+- Os prints do `comprovar-pr` das duas telas (com busca, com filtro, na página 2) em 1440×900 e 390×844.
+- `node tools/e2e/rodar.mjs` verde.
+- O `resumo.md` não tem mais `ListPayeesUseCase` nem `EditRulesUseCase.list` na leitura completa.
+- `node tools/verificar.mjs` verde.
+
+### Handoff
+
+## 8. O plano de contas sob demanda
+
+**Revisar:** não — decisão do usuário.
+
+### Objetivo
+O front deixa de carregar todas as contas: os nomes vêm de um cache por id, o seletor de categoria busca no servidor por
+nível e por texto, e a tela Categorias pagina.
+
+### Onde mexe
+- `front/src/app/ledger/account-store.ts`: o `AccountStore` vira cache por id; `get(id)` junta os ids que faltam e busca
+  em lote (`GET /api/accounts?ids=…`, com teto de ids por chamada); `all`, `options` e `tracked` saem ou passam a pedir
+  ao servidor. Os 19 arquivos que o usam (`shared/ui/category-picker.ts`, `shared/undo.ts`, `category/categories-page.ts`,
+  `trend/trends-page.ts`, `review/review-page.ts`, `recurring/recurring-page.ts`, `app.ts`, `system/sync.ts`,
+  `system/connections-section.ts`, `transaction/transactions-page.ts`, `transaction/split-dialog.ts`,
+  `transaction/month-page.ts`, `transaction/transaction-drawer.ts`, `rule/rules-page.ts`, `rule/rule-editor.ts`,
+  `rule/rule-dialog.ts`, `learned/learned-page.ts`, `shared/ui/components-page.ts`) se ajustam.
+- `front/src/app/shared/ui/category-picker.ts` e `.html`: sem busca, as categorias de topo da direção e os filhos ao
+  expandir (`GET /api/accounts/options?direction=&parent=`); com busca, as que casam até um limite (`q=`, `limit=`).
+- `front/src/app/category/categories-page.ts` e `.html`: a árvore achatada (topo e filhos na ordem de hoje) em páginas de
+  `PAGE_SIZE` linhas, com o `app-pagination` no fim; as arquivadas, nas últimas páginas.
+- `ledger/web/account/AccountController.java`, `ledger/application/account/ListAccountsUseCase.java` (`:30`),
+  `AccountRepository`/`JdbcAccountRepository`: por ids, por nível, por busca, a página da árvore (keyset pela posição), as
+  acompanhadas da barra lateral com limite e "ver todas".
+- `front/src/app/api/ledger-api.ts` (`:14`), `contrato/openapi.json`, `schema.d.ts`.
+
+### Comportamentos
+- Fluxos: as rotas novas (por ids, por nível, por busca, a página da árvore) devolvem o que o plano de contas de hoje
+  mostraria naquela posição.
+- Specs do Vitest: o cache pede só os ids que faltam e uma vez; o seletor expande um topo e busca por texto; a tela
+  Categorias troca de página; toda alteração de conta invalida o cache (como hoje recarrega a lista).
+- Jornadas em `tools/e2e/`: classificar pela busca do seletor; criar categoria pelo "Buscar ou criar"; mover uma
+  categoria na tela Categorias.
+- O `resumo.md` não tem mais `ListAccountsUseCase` na leitura completa.
+
+### Decidido
+- **Cache por id** para os nomes (decisão do usuário): as views continuam trazendo ids; o contrato delas não muda.
+- **Nível e busca no servidor** no seletor (decisão do usuário): o visual do seletor é o de hoje (o "Buscar ou criar", os
+  grupos por topo, a seta para expandir).
+- **Paginada por linhas** na tela Categorias (decisão do usuário): o visual de cada linha não muda; o `app-pagination`
+  no fim, como em Favorecidos e Regras. Desenho: o da tela de hoje com a paginação das Regras; sem artboard novo, os
+  prints em 1440×900 e 390×844.
+- A barra lateral mostra as contas acompanhadas até um limite, com "ver todas" levando à tela das contas (decisão do
+  usuário: toda lista tem limite).
+
+### Parar se
+- Alguma tela precisar do plano inteiro para uma conta que não cabe no cache por id (uma soma por árvore feita no front).
+- O seletor por nível não conseguir mostrar o "transferência" (as contas suas) como hoje.
+- O desenho de alguma tela mudar além da paginação da tela Categorias.
+
+### Pronto quando
+- `cd back && mvn -B clean install` verde; `npm test`, `npm run lint` e `npm run format:check` verdes em `front/`.
+- `node tools/e2e/rodar.mjs` verde, com as jornadas novas.
+- Os prints do `comprovar-pr` do seletor (sem busca, expandido, com busca), da tela Categorias (página 1 e a última, com
+  as arquivadas) e da barra lateral, em 1440×900 e 390×844.
+- `node tools/verificar.mjs` verde.
+
+### Handoff
+
+## 9. Os sensores em falha
+
+**Revisar:** não — decisão do usuário.
+
+### Objetivo
+A chave passa a ser por sensor, e a leitura completa, o plano e a escala passam a reprovar o CI, sem exceções; as rotas
+quentes ganham orçamento fixo de comandos.
+
+### Onde mexe
+- `back/src/test/java/dev/financas/boot/support/sensors/SensorMode.java`: uma chave por sensor (leitura completa, plano e
+  escala em `FAIL`; comando repetido em `WARN`, com o comentário de que a #565 a vira).
+- `back/src/test/java/dev/financas/FullReadSensorTest.java`: a regra passa a reprovar o `findAll` de um port **e** todo
+  método de interface em `..application..` que devolve coleção (`List`, `Set`, `Map`, `Collection`, `Stream`) sem
+  parâmetro (ADR-0052, item 6); o `PayeeRepository.payees()` e o `CompanyNames` saem da lista de "outras leituras" se não
+  existirem mais; `EXCEPTIONS` continua vazia.
+- `back/src/test/java/dev/financas/boot/support/sensors/ScaleSensor.java` e `boot/web/scale/ScaleFlowTest.java`: o
+  orçamento de comandos de cada rota quente, fixado no teste com o número medido depois das etapas 1 a 8; achado quando a
+  rota passa do orçamento ou lê mais linhas com muito histórico.
+- O que o sensor do plano ainda apontar: o índice que falta, numa migração nova em `db/cofre`.
+- `.github/workflows/ci.yml`: o passo "Sensores do banco" diz quais sensores reprovam e quais só avisam.
+- `docs/desenvolvimento.md`, seção "Sensores do banco": a chave por sensor e os orçamentos.
+
+### Comportamentos
+- Autotestes: a fixture que chama um port sem parâmetro que devolve lista reprova o `FullReadSensorTest`; a rota de
+  fixture que passa do orçamento reprova o `ScaleSensorTest`; os autotestes de hoje continuam passando.
+- Com a chave em falha, `mvn -B clean install` verde: as seções de leitura completa, do plano e de escala do `resumo.md`
+  dizem "Nenhum achado"; a de comando repetido segue avisando.
+
+### Decidido
+- **Chave por sensor** (decisão do usuário; ADR-0052, item 3, emendado): o comando repetido fica em aviso, com a #565.
+- **Orçamento de comandos fixo e linhas iguais** (decisão do usuário): uma consulta a mais numa rota quente reprova mesmo
+  sem crescer.
+- Lista de exceções vazia (decisão do usuário: nenhuma leitura completa é legítima).
+
+### Parar se
+- Sobrar um achado de leitura completa, do plano ou de escala que nenhuma etapa anterior previu: parar e perguntar na issue
+  (não entra exceção).
+- Alguma rota quente variar de comandos entre execuções (o orçamento ficaria instável).
+
+### Pronto quando
+- `cd back && mvn -B clean install` verde com a chave em falha; o `resumo.md` sem achados de leitura completa, do plano e
+  de escala; o PR cola o `resumo.md` inteiro.
+- Trocando localmente um método de port por um que lê tudo, o build reprova (o PR diz que foi feito).
+- O PR traz o tempo dos fluxos antes (o de `0db098c`) e depois da entrega inteira.
+- `node tools/verificar.mjs` e `node --test tools/*.test.mjs` verdes.
+
+### Handoff

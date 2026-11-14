@@ -31,6 +31,7 @@ sessões: [prompt-de-sessao.md](prompt-de-sessao.md).
 | Piloto mais legível: o estado num arquivo, eventos da sessão, um App na issue e comandos (ADR-0049) | [#514](https://github.com/Arthur-Luciani/financas/issues/514) | [piloto-legivel.md](piloto-legivel.md) |
 | O Piloto ensina antes de decidir: simulator, discovery, artefatos na issue, debrief e invariantes (ADR-0051) | [#537](https://github.com/Arthur-Luciani/financas/issues/537) | [piloto-ensina.md](piloto-ensina.md) |
 | Sensores do acesso ao banco nos testes: leitura completa, comando repetido, plano e escala, primeiro avisando (ADR-0052) | [#556](https://github.com/Arthur-Luciani/financas/issues/556) | [sensores-do-banco.md](sensores-do-banco.md) |
+| Leituras do banco: nenhuma lista sem limite, e os sensores em falha (ADR-0052) | [#558](https://github.com/Arthur-Luciani/financas/issues/558) | [leituras-do-banco.md](leituras-do-banco.md) |
 
 Os planos em pastas são do processo anterior (uma pasta por plano, uma fase por arquivo, com cabeçalhos
 YAML) e ficam como registro; todos estão encerrados. Os de arquivo único seguem o

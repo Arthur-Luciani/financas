@@ -7,7 +7,9 @@ status: aceito
 ## Status
 Aceito (2026-11-13). Origem: [#556](https://github.com/Arthur-Luciani/financas/issues/556), que entrega os sensores em
 modo aviso; a [#558](https://github.com/Arthur-Luciani/financas/issues/558) corrige o que eles apontam e os passa a
-reprovar o CI.
+reprovar o CI. Item 3 emendado em 2026-11-14, no discovery da #558: a chave passa a ser **por sensor**, a lista de
+exceções fica vazia e a leitura completa vira "lista sem limite" (item 6); o comando repetido nas gravações ficou para a
+[#565](https://github.com/Arthur-Luciani/financas/issues/565).
 
 ## Contexto
 O código lê tabelas inteiras para usar uma parte (`findAll()` seguido de filtro em memória ou de `anyMatch`), repete a
@@ -71,11 +73,13 @@ próprio `FlowTest`) não conta.
 ### 3. Primeiro avisar, depois reprovar
 Os sensores nascem em **modo aviso**: gravam o que acharam em `back/target/sensores/` e o CI põe o resumo no relatório da
 execução, sem reprovar. O código de hoje viola, e a decisão do que é legítimo só se toma com o relatório na mão (#558).
-Uma chave só, no suporte de teste, passa todos para **modo falha** no fim da #558; a partir daí a violação nova reprova o
-build, e a exceção legítima fica numa lista com o motivo, como as outras regras do ArchUnit.
+~~Uma chave só, no suporte de teste, passa todos para **modo falha** no fim da #558; a partir daí a violação nova reprova o
+build, e a exceção legítima fica numa lista com o motivo, como as outras regras do ArchUnit.~~
 
-Mesmo avisando, cada sensor tem um teste que **prova que ele detecta** (uma classe ou um comando de fixture que viola),
-rodando no modo falha: um sensor que só avisa não pode quebrar sem ninguém ver.
+**Emenda (#558):** uma chave **por sensor** no suporte de teste. A #558 passa para falha a leitura completa, o plano e a
+escala; o comando repetido fica em aviso até a #565, porque quase tudo o que ele aponta está no caminho das gravações (o
+"antes" da alteração, o desfazer, a sincronização). A lista de exceções existe e fica **vazia**: nenhuma leitura completa
+é legítima (item 6).
 
 ### 4. A mensagem diz o que fazer
 Cada achado traz onde está (a classe, a rota ou o SQL), o que é e a correção esperada ("um método filtrado no port",
@@ -86,6 +90,30 @@ A documentação avisa: *"The output format may change between SQLite releases. 
 output format"* (mudou na 3.24.0 e na 3.36.0). O sensor só lê o começo da linha (`SCAN <tabela>`), e um autoteste roda o
 `EXPLAIN QUERY PLAN` de uma consulta sem filtro e de uma com índice: se a atualização do sqlite-jdbc mudar o formato, o
 teste reprova em vez de o sensor passar calado.
+
+### 6. Nenhuma lista sem limite (emenda da #558)
+Nenhum caminho traz uma tabela inteira, nem de histórico nem de cadastro. Uma leitura é aceita quando é limitada por um
+destes:
+
+- **ids ou chave**: os ids pedidos (com um teto de ids por chamada), o identificador do favorecido, o CNPJ;
+- **período limitado**: um mês, ou a janela fixa de uma tela (os meses das Tendências e dos Recorrentes), que não cresce
+  com o histórico;
+- **página**: `limit` e `offset` ou chave de continuação, nas listas de cadastro (Favorecidos, Regras, Categorias, o
+  seletor de categoria) e na busca sem período;
+- **lote**: o que precisa passar por todas (reaplicar, refazer as resoluções, a prévia de uma regra, a migração, a
+  semente) anda em lotes de tamanho fixo por id, com memória constante;
+- **agregado**: o que é conta (votos do palpite, contagens e somas por favorecido, uso das regras) vira `GROUP BY` no SQL.
+
+O classificador é montado **sob demanda**: o banco devolve só as candidatas (o favorecido pelo identificador, as regras
+pelas condições, as de texto por `instr` sobre a chave normalizada da contraparte) e o `Classifier` decide. Uma
+propriedade do jqwik garante que ele decide igual ao montado com o cadastro inteiro. A regra continua no domínio; o banco
+só filtra.
+
+O sensor estático passa a reprovar o `findAll` de um port e todo método de port que devolve coleção sem parâmetro; o de
+escala, a rota que lê mais linhas com mais histórico e a que passa do orçamento de comandos fixado no teste.
+
+Mesmo avisando, cada sensor tem um teste que **prova que ele detecta** (uma classe ou um comando de fixture que viola),
+rodando no modo falha: um sensor que só avisa não pode quebrar sem ninguém ver.
 
 ## Alternativas consideradas
 
