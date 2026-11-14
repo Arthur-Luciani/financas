@@ -189,7 +189,7 @@ public class ListPayeesUseCase {
 			return tallies.stream().map(tally -> tally.latest().date()).max(Comparator.naturalOrder()).orElse(null);
 		}
 
-		/** As contas dos fatos das de um fato só (veja {@link EditPayeesUseCase#factAccountIds}). */
+		/** As contas dos fatos das de um fato só: nenhuma serve de destino do favorecido. */
 		List<Long> factAccountIds() {
 			return tallies.stream()
 				.map(CounterpartyTally::factAccountId)

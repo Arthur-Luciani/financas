@@ -9,8 +9,9 @@ import java.util.Optional;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import dev.financas.classification.application.tally.CounterpartyTally;
+import dev.financas.classification.application.tally.TallyRepository;
 import dev.financas.classification.application.rule.RuleRepository;
-import dev.financas.classification.domain.classifier.Classifier;
 import dev.financas.classification.domain.payee.DisplayNames;
 import dev.financas.classification.domain.payee.Payee;
 import dev.financas.classification.domain.payee.PayeeIdentifier;
@@ -47,13 +48,16 @@ public class EditPayeesUseCase {
 
 	private final ChangeRecorder recorder;
 
+	private final TallyRepository tallies;
+
 	public EditPayeesUseCase(PayeeRepository payees, RuleRepository rules, AccountRepository accounts,
-			TransactionRepository transactions, ChangeRecorder recorder) {
+			TransactionRepository transactions, ChangeRecorder recorder, TallyRepository tallies) {
 		this.payees = payees;
 		this.rules = rules;
 		this.accounts = accounts;
 		this.transactions = transactions;
 		this.recorder = recorder;
+		this.tallies = tallies;
 	}
 
 	/**
@@ -170,7 +174,7 @@ public class EditPayeesUseCase {
 		if (account.archived()) {
 			throw new IllegalStateException("\"" + account.name() + "\" está arquivada");
 		}
-		if (!account.isCategory() && factAccountIds(transactionsOf(payee)).contains(account.id())) {
+		if (!account.isCategory() && factAccountIdsOf(payee).contains(account.id())) {
 			throw new IllegalArgumentException("\"" + account.name() + "\" é a conta das transações de " + payee.label()
 					+ ": uma regra do favorecido para ela seria uma transferência para ela mesma");
 		}
@@ -181,7 +185,7 @@ public class EditPayeesUseCase {
 		if (mine.isEmpty()) {
 			return;
 		}
-		List<Long> facts = factAccountIds(transactionsOf(payee));
+		List<Long> facts = factAccountIdsOf(payee);
 		for (Rule rule : mine) {
 			Account account = accounts.findExisting(rule.then().counterAccountId());
 			if (!account.isCategory() && facts.contains(account.id())) {
@@ -193,25 +197,21 @@ public class EditPayeesUseCase {
 
 	/**
 	 * As contas onde estão os fatos das transações do favorecido (as de um fato só, que são as que a
-	 * conta de um favorecido classifica): nenhuma delas serve de destino dele.
+	 * conta de um favorecido classifica): nenhuma delas serve de destino dele. Cadastrado ou ainda um rascunho (pelos
+	 * identificadores), pelos grupos da contraparte agregados no banco (#558, etapa 3): o favorecido de cada grupo sai
+	 * da contraparte dele, a mesma em todas as transações do grupo.
 	 */
-	static List<Long> factAccountIds(Collection<Transaction> ofThePayee) {
-		return ofThePayee.stream()
-			.flatMap(tx -> Classifier.theFact(tx).stream())
-			.map(fact -> fact.account().id())
-			.distinct()
-			.sorted()
-			.toList();
-	}
-
-	/** As transações do favorecido, cadastrado ou ainda um rascunho (pelos identificadores). */
-	private List<Transaction> transactionsOf(Payee payee) {
+	private List<Long> factAccountIdsOf(Payee payee) {
 		Payees all = payees.payees();
-		return transactions.findAll()
+		return tallies.byCounterparty()
 			.stream()
-			.filter(tx -> all.resolveOrDraft(tx.facts().getFirst().counterparty())
+			.filter(tally -> tally.factAccountId() != null)
+			.filter(tally -> all.resolveOrDraft(tally.counterparty())
 				.filter(p -> p.identifiers().equals(payee.identifiers()))
 				.isPresent())
+			.map(CounterpartyTally::factAccountId)
+			.distinct()
+			.sorted()
 			.toList();
 	}
 
