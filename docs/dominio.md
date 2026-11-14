@@ -189,6 +189,11 @@ flowchart LR
 - **Cascata da contrapartida** (ADR-0017, item 4): a escolha à mão fica → estorno pareado pela fonte → a primeira
   regra que dá uma conta que serve → entrada em conta de ativo vai para Rendimentos ou Receitas → pendente. Nome e
   extraordinário seguem cascatas parecidas.
+- **Classificador sob demanda** (ADR-0052, item 6): cada operação monta o classificador só com as candidatas das
+  transações que ela olha: os favorecidos donos dos identificadores delas (com todas as regras deles), as regras
+  sem favorecido que podem casar (o banco filtra por conta, documento, direção, valor, dia e texto), as contas que
+  essas regras citam e as dos lançamentos, e os nomes de empresa desses CNPJs. O banco filtra, o domínio decide: o
+  resultado é o mesmo do cadastro inteiro (`Candidates`).
 - **Origem da classificação**: `AUTO` (o app, sem regra), `RULE` (uma regra), `MANUAL` (o usuário).
 - **Reaplicar**: ao fim de cada alteração, o app classifica as pendentes; mudar o cadastro reaplica só nas pendentes,
   e as já classificadas ficam onde estão (ADR-0033, item 3). O desfazer não reaplica: só restaura.

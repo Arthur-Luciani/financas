@@ -19,10 +19,12 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import dev.financas.classification.application.Also;
 import dev.financas.classification.application.Reclassifier;
 import dev.financas.classification.application.company.CompanyNames;
 import dev.financas.classification.application.suggestion.DismissalRepository;
 import dev.financas.classification.application.suggestion.SuggestionsUseCase;
+import dev.financas.classification.domain.classifier.Candidates;
 import dev.financas.classification.domain.classifier.Classifier;
 import dev.financas.classification.domain.company.Company;
 import dev.financas.classification.domain.payee.CounterpartyNames;
@@ -31,9 +33,9 @@ import dev.financas.classification.domain.payee.Payee;
 import dev.financas.classification.domain.payee.PayeeIdentifier;
 import dev.financas.classification.domain.payee.PayeeNameSource;
 import dev.financas.classification.domain.payee.PayeeNames;
+import dev.financas.classification.domain.rule.Direction;
 import dev.financas.classification.domain.rule.PayeeRules;
 import dev.financas.classification.domain.rule.Rule;
-import dev.financas.classification.domain.rule.Direction;
 import dev.financas.classification.domain.suggestion.RuleHints;
 import dev.financas.classification.domain.suggestion.RuleSuggestions;
 import dev.financas.ledger.application.transaction.TransactionRepository;
@@ -58,8 +60,11 @@ public class ListPayeesUseCase {
 
 	private final CompanyNames companyNames;
 
+	private final PayeeRepository payees;
+
 	public ListPayeesUseCase(TransactionRepository transactions, Reclassifier reclassifier,
-			DismissalRepository dismissals, Clock clock, CompanyNames companyNames) {
+			DismissalRepository dismissals, Clock clock, CompanyNames companyNames, PayeeRepository payees) {
+		this.payees = payees;
 		this.transactions = transactions;
 		this.reclassifier = reclassifier;
 		this.dismissals = dismissals;
@@ -160,9 +165,10 @@ public class ListPayeesUseCase {
 	}
 
 	public List<Entry> execute() {
-		Classifier classifier = reclassifier.classifier();
-		Map<String, List<Transaction>> byIdentity = new LinkedHashMap<>();
 		List<Transaction> all = transactions.findAll();
+		List<Payee> registered = payees.findAll();
+		Classifier classifier = reclassifier.classifierFor(all, Also.payees(registered.stream().map(Payee::id).toList()));
+		Map<String, List<Transaction>> byIdentity = new LinkedHashMap<>();
 		for (Transaction tx : all) {
 			String identity = classifier.identityOf(tx);
 			if (identity != null) {
@@ -205,7 +211,7 @@ public class ListPayeesUseCase {
 			}
 		}
 		List<Draft> drafts = new ArrayList<>();
-		classifier.payees().all().forEach(payee -> drafts.add(new Draft(payee, null)));
+		registered.forEach(payee -> drafts.add(new Draft(payee, null)));
 		byIdentity.keySet()
 			.stream()
 			.filter(identity -> identity.startsWith("key:"))
@@ -213,7 +219,7 @@ public class ListPayeesUseCase {
 
 		Map<String, RuleHints.Hint> hints = RuleHints.all(all, classifier, LocalDate.now(clock),
 				dismissals.findAll(DismissalRepository.Kind.RULE));
-		CompanyNames.Names names = companyNames.load();
+		CompanyNames.Names names = companyNames.load(Candidates.cnpjs(registered, all));
 		Set<String> dismissedMerges = dismissals.findAll(DismissalRepository.Kind.MERGE);
 		List<Entry> entries = new ArrayList<>();
 		for (Draft draft : drafts) {

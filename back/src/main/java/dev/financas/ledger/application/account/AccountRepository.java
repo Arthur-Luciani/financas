@@ -1,5 +1,6 @@
 package dev.financas.ledger.application.account;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
@@ -26,6 +27,12 @@ public interface AccountRepository {
 
 	/** A conta de sistema, criada pela migração. */
 	Account findSystem(SystemAccount code);
+
+	/** As contas de sistema (uma por código, ADR-0014). */
+	List<Account> findSystemAccounts();
+
+	/** As contas com estes ids (as que não existem não vêm). */
+	List<Account> findByIds(Collection<Long> ids);
 
 	/**
 	 * Grava a conta: sem id, cria; com id, atualiza (ou recria com esse id, ao desfazer). Classe,

@@ -1,20 +1,26 @@
 package dev.financas.classification.application;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.UnaryOperator;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Component;
 
 import dev.financas.classification.application.company.CompanyNames;
 import dev.financas.classification.application.payee.PayeeRepository;
 import dev.financas.classification.application.resolution.ResolutionRepository;
+import dev.financas.classification.application.rule.CandidateRuleRepository;
 import dev.financas.classification.application.rule.RuleRepository;
+import dev.financas.classification.domain.classifier.Candidates;
 import dev.financas.classification.domain.classifier.Classifier;
 import dev.financas.classification.domain.classifier.RefundPair;
 import dev.financas.classification.domain.classifier.RefundPairs;
@@ -22,8 +28,10 @@ import dev.financas.classification.domain.classifier.Resolution;
 import dev.financas.classification.domain.payee.Payee;
 import dev.financas.classification.domain.payee.PayeeIdentifier;
 import dev.financas.classification.domain.payee.Payees;
+import dev.financas.classification.domain.rule.Rule;
 import dev.financas.ledger.application.account.AccountRepository;
 import dev.financas.ledger.application.transaction.TransactionRepository;
+import dev.financas.ledger.domain.account.Account;
 import dev.financas.ledger.domain.account.SystemAccount;
 import dev.financas.ledger.domain.transaction.ReportedCounterparty;
 import dev.financas.ledger.domain.transaction.Transaction;
@@ -46,21 +54,57 @@ public class Reclassifier {
 
 	private final ResolutionRepository resolutions;
 
+	private final CandidateRuleRepository candidateRules;
+
 	private final CompanyNames companyNames;
 
 	public Reclassifier(TransactionRepository transactions, AccountRepository accounts, PayeeRepository payees,
-			RuleRepository rules, ResolutionRepository resolutions, CompanyNames companyNames) {
+			RuleRepository rules, CandidateRuleRepository candidateRules, ResolutionRepository resolutions,
+			CompanyNames companyNames) {
 		this.transactions = transactions;
 		this.accounts = accounts;
 		this.payees = payees;
 		this.rules = rules;
+		this.candidateRules = candidateRules;
 		this.resolutions = resolutions;
 		this.companyNames = companyNames;
 	}
 
-	/** O retrato do cadastro agora. */
-	public Classifier classifier() {
-		return Classifier.of(payees.payees(), rules.findAll(), accounts.findAll(), companyNames.byCnpj());
+	/**
+	 * O classificador destas transações (ADR-0052, item 6): montado só com as candidatas delas ({@link Candidates}),
+	 * decide para cada uma o mesmo que o cadastro inteiro. Uma montagem por operação, passada adiante.
+	 */
+	public Classifier classifierFor(Collection<Transaction> txs) {
+		return classifierFor(txs, Also.NOTHING);
+	}
+
+	/** O classificador destas transações e do que a operação cita além delas. */
+	public Classifier classifierFor(Collection<Transaction> txs, Also also) {
+		Map<Long, Payee> found = new LinkedHashMap<>();
+		payees.findOwners(Candidates.identifiers(txs)).forEach(payee -> found.put(payee.id(), payee));
+		Set<Long> cited = new LinkedHashSet<>(also.payeeIds());
+		cited.removeAll(found.keySet());
+		if (!cited.isEmpty()) {
+			payees.findByIds(cited).forEach(payee -> found.put(payee.id(), payee));
+		}
+		List<Rule> candidates = new ArrayList<>(candidateRules.findCandidates(Candidates.subjects(txs), found.keySet()));
+		Set<Long> ruleIds = candidates.stream().map(Rule::id).collect(Collectors.toSet());
+		for (long id : also.ruleIds()) {
+			if (!ruleIds.contains(id)) {
+				rules.findById(id).ifPresent(candidates::add);
+			}
+		}
+		Map<Long, Account> chosen = new LinkedHashMap<>();
+		accounts.findSystemAccounts().forEach(account -> chosen.put(account.id(), account));
+		Set<Long> accountIds = new LinkedHashSet<>(Candidates.accountIds(candidates, txs));
+		accountIds.addAll(also.accountIds());
+		accountIds.removeAll(chosen.keySet());
+		if (!accountIds.isEmpty()) {
+			accounts.findByIds(accountIds).forEach(account -> chosen.put(account.id(), account));
+		}
+		Set<String> cnpjs = Candidates.cnpjs(found.values(), txs);
+		return Classifier.of(new Payees(found.values()), candidates, chosen.values(),
+				cnpjs.isEmpty() ? Map.of() : companyNames.byCnpj(cnpjs));
 	}
 
 	/**
@@ -70,8 +114,8 @@ public class Reclassifier {
 	 * @return os ids das transações que mudaram
 	 */
 	public Set<Long> reapply() {
-		Classifier classifier = classifier();
-		return save(transactions.findAll(), classifier::reapply);
+		List<Transaction> all = transactions.findAll();
+		return save(all, classifierFor(all)::reapply);
 	}
 
 	/**
@@ -82,13 +126,8 @@ public class Reclassifier {
 	 * @return os ids das transações que mudaram
 	 */
 	public Set<Long> reapplyAll() {
-		Classifier classifier = classifier();
-		return save(transactions.findAll(), classifier::apply);
-	}
-
-	/** Os favorecidos de agora. */
-	public Payees payees() {
-		return payees.payees();
+		List<Transaction> all = transactions.findAll();
+		return save(all, classifierFor(all)::apply);
 	}
 
 	private Set<Long> save(List<Transaction> txs, UnaryOperator<Transaction> classify) {
@@ -115,8 +154,8 @@ public class Reclassifier {
 		if (arrivedIds.isEmpty()) {
 			return Set.of();
 		}
-		Classifier classifier = classifier();
 		List<Transaction> all = transactions.findAll();
+		Classifier classifier = classifierFor(all);
 		List<Transaction> arrived = all.stream().filter(tx -> arrivedIds.contains(tx.id())).toList();
 		Set<Long> changed = new HashSet<>();
 		Set<Long> joined = new HashSet<>();
@@ -136,16 +175,19 @@ public class Reclassifier {
 		if (ids != null && ids.isEmpty()) {
 			return;
 		}
-		Classifier classifier = classifier();
 		if (ids == null) {
 			Map<Long, Resolution> stored = resolutions.findAll();
-			for (Transaction tx : transactions.findAll()) {
+			List<Transaction> all = transactions.findAll();
+			Classifier classifier = classifierFor(all);
+			for (Transaction tx : all) {
 				save(tx, classifier.resolve(tx), stored.get(tx.id()));
 			}
 			return;
 		}
-		for (long id : ids) {
-			transactions.findById(id).ifPresent(tx -> save(tx, classifier.resolve(tx), resolutions.find(id).orElse(null)));
+		List<Transaction> found = ids.stream().map(transactions::findById).flatMap(Optional::stream).toList();
+		Classifier classifier = classifierFor(found);
+		for (Transaction tx : found) {
+			save(tx, classifier.resolve(tx), resolutions.find(tx.id()).orElse(null));
 		}
 	}
 
@@ -154,9 +196,10 @@ public class Reclassifier {
 	 * resposta da consulta passou a dar nome a elas (ADR-0046, item 3).
 	 */
 	public void refreshResolutionsOfCnpj(String cnpj) {
-		Classifier classifier = classifier();
 		PayeeIdentifier document = PayeeIdentifier.document(cnpj);
-		List<Long> ids = transactions.findAll()
+		List<Transaction> all = transactions.findAll();
+		Classifier classifier = classifierFor(all);
+		List<Long> ids = all
 			.stream()
 			.filter(tx -> !tx.facts().isEmpty())
 			.filter(tx -> classifier.payeeOf(tx).map(p -> p.identifiers().contains(document)).orElse(false)
@@ -182,7 +225,7 @@ public class Reclassifier {
 		for (Transaction tx : txs) {
 			Resolution resolution = stored.get(tx.id());
 			if (resolution == null) {
-				classifier = classifier == null ? classifier() : classifier;
+				classifier = classifier == null ? classifierFor(txs) : classifier;
 				resolution = classifier.resolve(tx);
 			}
 			result.put(tx.id(), resolution);
@@ -193,7 +236,7 @@ public class Reclassifier {
 	/** A resolução gravada da transação; calculada na hora se ainda não há. */
 	public Resolution resolutionOf(Transaction tx) {
 		Optional<Resolution> stored = resolutions.find(tx.id());
-		return stored.orElseGet(() -> classifier().resolve(tx));
+		return stored.orElseGet(() -> classifierFor(List.of(tx)).resolve(tx));
 	}
 
 }

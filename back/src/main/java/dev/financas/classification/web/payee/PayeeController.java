@@ -103,7 +103,8 @@ class PayeeController {
 	}
 
 	private PayeeChange changed(Recorded<Payee> recorded) {
-		return PayeeChange.of(recorded, editPayees.updatedAt(recorded.value()), companyNames.byCnpj());
+		return PayeeChange.of(recorded, editPayees.updatedAt(recorded.value()),
+				companyNames.of(recorded.value()));
 	}
 
 	@GetMapping

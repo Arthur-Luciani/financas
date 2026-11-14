@@ -2,6 +2,7 @@ package dev.financas.classification.application.payee;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -10,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import dev.financas.classification.application.Reclassifier;
 import dev.financas.classification.application.company.CompanyNames;
+import dev.financas.classification.domain.classifier.Candidates;
 import dev.financas.classification.domain.classifier.Classifier;
 import dev.financas.classification.domain.payee.Payee;
 import dev.financas.classification.domain.payee.PayeeIdentifier;
@@ -89,15 +91,17 @@ public class StandardizePayeeNamesUseCase {
 	}
 
 	private List<Candidate> candidates() {
-		Classifier classifier = reclassifier.classifier();
 		List<Transaction> all = transactions.findAll();
+		Classifier classifier = reclassifier.classifierFor(all);
+		List<Payee> registered = payees.findAll();
+		Map<String, String> companies = companyNames.byCnpj(Candidates.cnpjs(registered, List.of()));
 		List<Candidate> result = new ArrayList<>();
-		for (Payee payee : payees.findAll()) {
+		for (Payee payee : registered) {
 			if (payee.nickname() != null) {
 				continue;
 			}
 			// quem já mostra o nome da empresa não ganha apelido por aqui: o apelido o esconderia (ADR-0046)
-			if (PayeeNames.of(payee, null, companyNames.byCnpj())
+			if (PayeeNames.of(payee, null, companies)
 				.filter(shown -> shown.source() == PayeeNameSource.COMPANY)
 				.isPresent()) {
 				continue;

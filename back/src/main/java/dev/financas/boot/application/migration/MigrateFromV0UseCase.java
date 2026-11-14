@@ -20,21 +20,22 @@ import org.springframework.transaction.annotation.Transactional;
 import dev.financas.boot.domain.migration.CategoryOrder;
 import dev.financas.boot.domain.migration.GroupKeys;
 import dev.financas.boot.domain.migration.MigrationReport;
-import dev.financas.boot.domain.migration.NameMatcher;
 import dev.financas.boot.domain.migration.NameMatcher.Candidate;
-import dev.financas.boot.domain.migration.PayeePlan;
+import dev.financas.boot.domain.migration.NameMatcher;
 import dev.financas.boot.domain.migration.PayeePlan.Create;
 import dev.financas.boot.domain.migration.PayeePlan.Reuse;
 import dev.financas.boot.domain.migration.PayeePlan.Skip;
-import dev.financas.boot.domain.migration.RuleTranslator;
+import dev.financas.boot.domain.migration.PayeePlan;
 import dev.financas.boot.domain.migration.RuleTranslator.Skipped;
 import dev.financas.boot.domain.migration.RuleTranslator.Translated;
+import dev.financas.boot.domain.migration.RuleTranslator;
 import dev.financas.boot.domain.migration.V0Accounts;
 import dev.financas.boot.domain.migration.V0Category;
 import dev.financas.boot.domain.migration.V0Data;
 import dev.financas.boot.domain.migration.V0Payee;
 import dev.financas.boot.domain.migration.V0Rule;
 import dev.financas.boot.domain.migration.V0Transaction;
+import dev.financas.classification.application.Also;
 import dev.financas.classification.application.Reclassifier;
 import dev.financas.classification.application.payee.EditPayeesUseCase;
 import dev.financas.classification.application.payee.PayeeRepository;
@@ -45,8 +46,8 @@ import dev.financas.classification.domain.payee.Payee;
 import dev.financas.classification.domain.payee.PayeeIdentifier;
 import dev.financas.classification.domain.payee.Payees;
 import dev.financas.classification.domain.rule.Rule;
-import dev.financas.history.application.ChangeHistory;
 import dev.financas.history.application.ChangeHistory.ChangeSetSummary;
+import dev.financas.history.application.ChangeHistory;
 import dev.financas.history.application.ChangeRecorder;
 import dev.financas.history.application.Recorded;
 import dev.financas.history.domain.ChangeCause;
@@ -395,7 +396,8 @@ public class MigrateFromV0UseCase {
 				case Translated translated -> {
 					// confere antes: a recusa de dentro do create marcaria a transação inteira para desfazer
 					try {
-						EditRulesUseCase.check(translated.rule(), reclassifier.classifier());
+						EditRulesUseCase.check(translated.rule(),
+								reclassifier.classifierFor(List.of(), Also.rules(translated.rule())));
 					}
 					catch (IllegalArgumentException | IllegalStateException e) {
 						leftOut.add(old.label() + ": o Cofre recusa: " + e.getMessage());

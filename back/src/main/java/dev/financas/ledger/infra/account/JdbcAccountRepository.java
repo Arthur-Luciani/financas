@@ -3,6 +3,8 @@ package dev.financas.ledger.infra.account;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
@@ -34,6 +36,9 @@ public class JdbcAccountRepository implements AccountRepository {
 
 	private final JsonMapper json;
 
+	/** Quantos ids por consulta, abaixo do teto de parâmetros do SQLite. */
+	private static final int MAX_IDS = 400;
+
 	public JdbcAccountRepository(JdbcClient jdbc, JsonMapper json) {
 		this.jdbc = jdbc;
 		this.json = json;
@@ -56,6 +61,24 @@ public class JdbcAccountRepository implements AccountRepository {
 			.query((rs, i) -> map(rs))
 			.optional()
 			.orElseThrow(() -> new NoSuchElementException("A conta de sistema \"" + code.label() + "\" não existe"));
+	}
+
+	@Override
+	public List<Account> findSystemAccounts() {
+		return jdbc.sql(SELECT + " WHERE system_code IS NOT NULL ORDER BY position, id").query((rs, i) -> map(rs)).list();
+	}
+
+	@Override
+	public List<Account> findByIds(Collection<Long> ids) {
+		List<Long> all = List.copyOf(ids);
+		List<Account> found = new ArrayList<>();
+		for (int from = 0; from < all.size(); from += MAX_IDS) {
+			found.addAll(jdbc.sql(SELECT + " WHERE id IN (:ids) ORDER BY position, id")
+				.param("ids", all.subList(from, Math.min(all.size(), from + MAX_IDS)))
+				.query((rs, i) -> map(rs))
+				.list());
+		}
+		return found;
 	}
 
 	@Override

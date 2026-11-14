@@ -66,7 +66,7 @@ public class GetRecurringUseCase {
 		List<Transaction> txs = transactions.findByPeriod(window.getFirst().atDay(1), window.getLast().atEndOfMonth(),
 				null);
 		Map<Long, String> nameOf = names.of(txs);
-		Classifier classifier = reclassifier.classifier();
+		Classifier classifier = reclassifier.classifierFor(txs);
 		List<RecurringCandidate> candidates = new ArrayList<>();
 		for (Transaction tx : txs) {
 			RecurringCandidate.of(tx, classifier.groupKeyOf(tx), MonthSummary.nameOf(tx, nameOf))

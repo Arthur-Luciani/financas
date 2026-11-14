@@ -1,10 +1,12 @@
 package dev.financas.classification.application.payee;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 
 import dev.financas.classification.domain.payee.Payee;
+import dev.financas.classification.domain.payee.PayeeIdentifier;
 import dev.financas.classification.domain.payee.Payees;
 
 /** Port dos favorecidos, com os identificadores. */
@@ -18,6 +20,12 @@ public interface PayeeRepository {
 	}
 
 	Optional<Payee> findById(long id);
+
+	/** Os favorecidos donos de algum destes identificadores (ADR-0052, item 6: limitado pelas chaves). */
+	List<Payee> findOwners(Collection<PayeeIdentifier> identifiers);
+
+	/** Os favorecidos com estes ids (os que não existem mais não vêm). */
+	List<Payee> findByIds(Collection<Long> ids);
 
 	/**
 	 * O favorecido com esse id.

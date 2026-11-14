@@ -1,6 +1,7 @@
 package dev.financas.classification.application.payee;
 
 import java.time.Clock;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -11,6 +12,7 @@ import org.springframework.stereotype.Component;
 import dev.financas.classification.application.ClassificationAggregates;
 import dev.financas.classification.domain.Stamp;
 import dev.financas.classification.domain.payee.Payee;
+import dev.financas.classification.domain.payee.PayeeIdentifier;
 import dev.financas.history.application.ChangeRecorder;
 import dev.financas.history.application.DomainEventPublisher;
 import dev.financas.history.domain.AggregateKey;
@@ -65,6 +67,16 @@ public class RecordingPayeeRepository implements PayeeRepository {
 	@Override
 	public Optional<Payee> findById(long id) {
 		return delegate.findById(id);
+	}
+
+	@Override
+	public List<Payee> findOwners(Collection<PayeeIdentifier> identifiers) {
+		return delegate.findOwners(identifiers);
+	}
+
+	@Override
+	public List<Payee> findByIds(Collection<Long> ids) {
+		return delegate.findByIds(ids);
 	}
 
 	private Payee stamped(Payee payee, Payee before) {

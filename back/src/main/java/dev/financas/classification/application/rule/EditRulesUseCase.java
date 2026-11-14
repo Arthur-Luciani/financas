@@ -14,6 +14,7 @@ import java.util.stream.Stream;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import dev.financas.classification.application.Also;
 import dev.financas.classification.application.Labels;
 import dev.financas.classification.application.Outcome;
 import dev.financas.classification.application.Outcomes;
@@ -70,10 +71,11 @@ public class EditRulesUseCase {
 
 	/** Todas as regras, em ordem de prioridade. */
 	public List<Entry> list() {
-		Classifier classifier = reclassifier.classifier();
 		Map<Long, Integer> counts = new HashMap<>();
 		Map<Long, YearMonth> last = new HashMap<>();
 		List<Transaction> all = transactions.findAll();
+		List<Rule> registered = RuleOrder.sorted(rules.findAll());
+		Classifier classifier = reclassifier.classifierFor(List.of(), Also.rules(registered));
 		Map<Long, Resolution> resolutions = reclassifier.resolutionsOf(all);
 		for (Transaction tx : all) {
 			Resolution r = resolutions.get(tx.id());
@@ -86,7 +88,7 @@ public class EditRulesUseCase {
 				last.merge(id, YearMonth.from(tx.date()), (a, b) -> a.isAfter(b) ? a : b);
 			}
 		}
-		return classifier.rules()
+		return registered
 			.stream()
 			.map(rule -> new Entry(rule, Labels.rule(rule, classifier, true), counts.getOrDefault(rule.id(), 0),
 					last.get(rule.id())))
@@ -105,7 +107,7 @@ public class EditRulesUseCase {
 	@Transactional
 	public Recorded<Saved> create(Rule rule) {
 		return saved(recorder.recorded(ChangeCause.RULES, () -> {
-			Classifier classifier = reclassifier.classifier();
+			Classifier classifier = reclassifier.classifierFor(List.of(), Also.rules(rule));
 			check(rule, classifier);
 			Rule saved = saveOnTop(rule.withId(null));
 			recorder.describe("Regra criada: " + Labels.rule(saved, classifier));
@@ -118,7 +120,7 @@ public class EditRulesUseCase {
 	public Recorded<Saved> update(long id, Rule rule) {
 		return saved(recorder.recorded(ChangeCause.RULES, () -> {
 			Rule current = rules.findExisting(id);
-			Classifier classifier = reclassifier.classifier();
+			Classifier classifier = reclassifier.classifierFor(List.of(), Also.rules(rule));
 			check(rule, classifier);
 			Rule saved = rules.save(rule.withId(id).withPriority(current.priority()));
 			boolean onlySwitched = current.withEnabled(saved.enabled()).decidesTheSameAs(saved)
@@ -131,7 +133,8 @@ public class EditRulesUseCase {
 
 	/** A regra gravada com o que ela ensinou, contando as transações que a alteração mudou. */
 	private Recorded<Saved> saved(Recorded<Rule> recorded) {
-		Outcome outcome = Outcomes.rule(recorded.value(), reclassifier.classifier())
+		Outcome outcome = Outcomes.rule(recorded.value(),
+				reclassifier.classifierFor(List.of(), Also.rules(recorded.value())))
 			.withAlong(outcomes.along(recorded.changeSetId(), null));
 		return new Recorded<>(new Saved(recorded.value(), outcome), recorded.changeSetId());
 	}
@@ -141,7 +144,8 @@ public class EditRulesUseCase {
 		return recorder.recorded(ChangeCause.RULES, () -> {
 			Rule current = rules.findExisting(id);
 			rules.delete(id);
-			recorder.describe("Regra excluída: " + Labels.rule(current, reclassifier.classifier()));
+			recorder.describe(
+					"Regra excluída: " + Labels.rule(current, reclassifier.classifierFor(List.of(), Also.rules(current))));
 			return null;
 		});
 	}
@@ -159,7 +163,8 @@ public class EditRulesUseCase {
 
 	/** O que mudaria: sem id, uma regra nova no topo; com id, a regra editada no lugar. */
 	public PreviewReport preview(Rule rule) {
-		Classifier now = reclassifier.classifier();
+		List<Transaction> all = transactions.findAll();
+		Classifier now = reclassifier.classifierFor(all, Also.rules(rule));
 		List<Rule> after = new ArrayList<>(now.rules());
 		Rule draft;
 		if (rule.id() == null) {
@@ -174,16 +179,17 @@ public class EditRulesUseCase {
 		after.add(draft);
 		Classifier with = now.withRules(after);
 		return PreviewReport.of(
-				RulePreview.of(transactions.findAll(), now, with, draft, null, UnaryOperator.identity()), now, with);
+				RulePreview.of(all, now, with, draft, null, UnaryOperator.identity()), now, with);
 	}
 
 	/** O que mudaria ao excluir a regra: o que volta para a revisão ou cai na regra de baixo. */
 	public PreviewReport previewDelete(long id) {
 		rules.findExisting(id);
-		Classifier now = reclassifier.classifier();
+		List<Transaction> all = transactions.findAll();
+		Classifier now = reclassifier.classifierFor(all);
 		Classifier without = now.withRules(now.rules().stream().filter(r -> r.id() != id).toList());
 		return PreviewReport.of(
-				RulePreview.of(transactions.findAll(), now, without, null, null, UnaryOperator.identity()), now,
+				RulePreview.of(all, now, without, null, null, UnaryOperator.identity()), now,
 				without);
 	}
 

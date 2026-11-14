@@ -14,12 +14,14 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import dev.financas.classification.application.Also;
 import dev.financas.classification.application.Labels;
 import dev.financas.classification.application.Outcome;
 import dev.financas.classification.application.Outcomes;
 import dev.financas.classification.application.Reclassifier;
 import dev.financas.classification.application.company.CompanyNames;
 import dev.financas.classification.application.correction.CorrectTransactionUseCase;
+import dev.financas.classification.domain.classifier.Candidates;
 import dev.financas.classification.domain.classifier.Classifier;
 import dev.financas.classification.domain.classifier.Resolution;
 import dev.financas.classification.domain.guess.CategoryGuesses;
@@ -165,9 +167,10 @@ public class ReviewUseCase {
 			.filter(tx -> month == null || YearMonth.from(tx.date()).equals(month))
 			.toList();
 		Map<Long, Resolution> resolutions = reclassifier.resolutionsOf(pending);
-		Classifier classifier = reclassifier.classifier();
-		CategoryGuesses guesses = CategoryGuesses.of(classifier, pending.isEmpty() ? List.of() : all,
-				pending.isEmpty() ? Map.of() : companyNames.activityClasses());
+		List<Transaction> history = pending.isEmpty() ? List.of() : all;
+		Classifier classifier = reclassifier.classifierFor(history);
+		CategoryGuesses guesses = CategoryGuesses.of(classifier, history, pending.isEmpty() ? Map.of()
+				: companyNames.activityClasses(Candidates.cnpjs(classifier.payees().all(), List.of())));
 		return pending.stream().map(tx -> {
 			Resolution resolution = resolutions.get(tx.id());
 			String payee = payeeName(tx, resolution, remembersByDefault(tx));
@@ -270,7 +273,7 @@ public class ReviewUseCase {
 					CorrectTransactionUseCase.Scope.ONLY_THIS, command.accountId(), null, null, extraordinary, null,
 					Set.of(), null));
 			ReviewMark.edited(id, false, List.of()).forEach(marks::save);
-			Classifier now = reclassifier.classifier();
+			Classifier now = reclassifier.classifierFor(List.of(plan.transaction()), Also.accounts(command.accountId()));
 			recorder.describe("Revisão alterada: " + now.resolve(plan.transaction()).name() + " → "
 					+ Labels.account(now, command.accountId()) + " · só esta");
 			return done;
@@ -292,7 +295,7 @@ public class ReviewUseCase {
 		ReviewMark mark = marks.findByTransaction(id)
 			.filter(found -> !tx.isPending())
 			.orElseThrow(() -> new IllegalArgumentException("Esta transação não foi revisada"));
-		Classifier now = reclassifier.classifier();
+		Classifier now = reclassifier.classifierFor(List.of(tx));
 		boolean rememberable = remembersByDefault(tx);
 		Optional<Payee> payee = rememberable ? now.payees().resolveOrDraft(tx.facts().getFirst().counterparty())
 				: Optional.empty();
