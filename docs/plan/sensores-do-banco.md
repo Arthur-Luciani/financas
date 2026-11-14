@@ -418,4 +418,17 @@ executa mais comandos ou lê mais linhas no segundo caso: o N+1 e a leitura sem 
   completo de 4 min 41 s. `node tools/verificar.mjs` verde.
 - **Pegadinha do ambiente** (nuvem): o Maven guardou no `~/.m2` a falha de download do Surefire 3.5.6 pelo proxy
   (`*.lastUpdated`); apagar os `.lastUpdated` e baixar os jars com o `curl` resolveu.
+- **Chave em falha** (feito localmente, revertido): o `ScaleManyFlowTest` e o `ScaleFlowTest` reprovam, com os
+  achados `[Escala]` (e os dos outros sensores).
+- **Achados do `/code-review`**: as unidades drenadas perdidas se uma medida reprova (agora voltam num `finally`), o
+  `String.format` do id sem `Locale.ROOT`, o modelo que aceitaria dia 29 a 31 ou um dia diferente em UTC e no fuso do
+  Cofre (agora recusa), as duas escritas do relatório (a tabela entra antes dos achados) e a conferência das rotas que
+  só os achados faziam (a tabela também) → resolvidos aqui. A medida que não roda (só uma classe, ou a outra reprovou)
+  passava calada: a seção agora aparece já na primeira, dizendo que falta a outra → resolvido aqui; no modo falha, a
+  falta da segunda não reprova sozinha (a classe que reprovou já reprova o build) → descartado. Ficam: a unidade dos
+  executores dos eventos que a rota dispara não conta na medida → descartado (o contrato mede a unidade da rota; a do
+  executor tem os outros sensores, e neste fluxo o CNPJ e o email estão desligados); as rotas sem período (Favorecidos,
+  Regras, junções, A fazer) crescem por definição e viram achado → #558 (é ela que decide as exceções e os orçamentos);
+  o `FakePluggy` e o relógio estáticos divididos pelas duas classes → descartado (as classes rodam em sequência, como
+  as do `SourcesFlowTest`).
 - **Pendências**: nenhuma além das acima.

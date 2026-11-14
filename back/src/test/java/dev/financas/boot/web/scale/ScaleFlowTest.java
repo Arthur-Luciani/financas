@@ -126,25 +126,29 @@ class ScaleFlowTest extends FlowTest {
 
 		Map<String, Measure> measures = new LinkedHashMap<>();
 		List<WorkUnit> seen = new ArrayList<>();
-		measure(measures, seen, "GET /api/transactions/{id}", () -> api().get("/api/transactions/{id}", transaction));
-		measure(measures, seen, "GET /api/transactions/{id}/resolution",
-				() -> api().get("/api/transactions/{id}/resolution", transaction));
-		measure(measures, seen, "GET /api/rules/suggestions",
-				() -> api().get("/api/rules/suggestions?transactionId={id}", transaction));
-		measure(measures, seen, "GET /api/review", () -> api().get("/api/review?month={month}", MONTH.toString()));
-		measure(measures, seen, "GET /api/month/{period}", () -> api().get("/api/month/{period}", MONTH.toString()));
-		measure(measures, seen, "GET /api/transactions",
-				() -> api().get("/api/transactions?from={from}&to={to}", from, to));
-		measure(measures, seen, "GET /api/transactions/search",
-				() -> api().get("/api/transactions/search?payeeId={payee}", payee));
-		measure(measures, seen, "GET /api/payees", () -> api().get("/api/payees"));
-		measure(measures, seen, "GET /api/rules", () -> api().get("/api/rules"));
-		measure(measures, seen, "GET /api/join-suggestions", () -> api().get("/api/join-suggestions"));
-		measure(measures, seen, "GET /api/overview", () -> api().get("/api/overview"));
-		measure(measures, seen, "POST /api/review/{id}", () -> api()
-			.post(Map.of("scope", "ONLY_THIS", "accountId", category), "/api/review/{id}", toReview));
-		// as unidades voltam para os outros sensores, que o FlowTest chama depois do teste
-		seen.forEach(WorkUnit::finished);
+		try {
+			measure(measures, seen, "GET /api/transactions/{id}", () -> api().get("/api/transactions/{id}", transaction));
+			measure(measures, seen, "GET /api/transactions/{id}/resolution",
+					() -> api().get("/api/transactions/{id}/resolution", transaction));
+			measure(measures, seen, "GET /api/rules/suggestions",
+					() -> api().get("/api/rules/suggestions?transactionId={id}", transaction));
+			measure(measures, seen, "GET /api/review", () -> api().get("/api/review?month={month}", MONTH.toString()));
+			measure(measures, seen, "GET /api/month/{period}", () -> api().get("/api/month/{period}", MONTH.toString()));
+			measure(measures, seen, "GET /api/transactions",
+					() -> api().get("/api/transactions?from={from}&to={to}", from, to));
+			measure(measures, seen, "GET /api/transactions/search",
+					() -> api().get("/api/transactions/search?payeeId={payee}", payee));
+			measure(measures, seen, "GET /api/payees", () -> api().get("/api/payees"));
+			measure(measures, seen, "GET /api/rules", () -> api().get("/api/rules"));
+			measure(measures, seen, "GET /api/join-suggestions", () -> api().get("/api/join-suggestions"));
+			measure(measures, seen, "GET /api/overview", () -> api().get("/api/overview"));
+			measure(measures, seen, "POST /api/review/{id}", () -> api()
+				.post(Map.of("scope", "ONLY_THIS", "accountId", category), "/api/review/{id}", toReview));
+		}
+		finally {
+			// as unidades voltam para os outros sensores, que o FlowTest chama depois do teste
+			seen.forEach(WorkUnit::finished);
+		}
 
 		List<Finding> findings = ScaleSensor.instance().measured(history(), measures);
 		SensorReport.failIfNeeded(SensorMode.CURRENT, findings);

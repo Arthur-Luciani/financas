@@ -37,6 +37,10 @@ class ScaleSensorTest {
 
 		assertThat(sensor.measured(History.FEW, measure(database(folder, "pouco", 1)))).as("falta a outra medida")
 			.isEmpty();
+		assertThat(Files.readString(folder.resolve("resumo.md"), StandardCharsets.UTF_8))
+			.as("a seção diz que só uma medida rodou")
+			.contains("## Escala (0)")
+			.contains("Só rodou a medida com pouco histórico");
 		List<Finding> findings = sensor.measured(History.MANY, measure(database(folder, "muito", 12)));
 
 		assertThat(findings).extracting(Finding::where)
@@ -57,7 +61,8 @@ class ScaleSensorTest {
 		assertThat(text).contains("## Escala (3)")
 			.contains("| Rota | Comandos (pouco) | Comandos (muito) | Linhas (pouco) | Linhas (muito) |")
 			.contains("| `" + FixtureController.BY_PERIOD + "` | 1 | 1 | 3 | 3 |")
-			.contains("| `" + FixtureController.WHOLE_TABLE + "` | 1 | 1 | 3 | **36** |");
+			.contains("| `" + FixtureController.WHOLE_TABLE + "` | 1 | 1 | 3 | **36** |")
+			.doesNotContain("Só rodou");
 	}
 
 	@Test

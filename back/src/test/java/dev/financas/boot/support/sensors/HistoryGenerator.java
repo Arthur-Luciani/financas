@@ -8,8 +8,11 @@ import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import tools.jackson.databind.node.ObjectNode;
+
+import dev.financas.sources.infra.pluggy.PluggyTranslator;
 
 import dev.financas.sources.infra.pluggy.PluggyFixtures;
 
@@ -45,7 +48,7 @@ public final class HistoryGenerator {
 			ZonedDateTime date = Instant.parse(model.path("date").asString()).atZone(ZoneOffset.UTC);
 			tx.put("date", date.withYear(month.getYear()).withMonth(month.getMonthValue()).toInstant().toString());
 			// o id do Pluggy é um UUID: o mês entra no primeiro bloco, no lugar do "7e000000" das fixtures
-			tx.put("id", String.format("7e%04d%02d", month.getYear(), month.getMonthValue())
+			tx.put("id", String.format(Locale.ROOT, "7e%04d%02d", month.getYear(), month.getMonthValue())
 					+ model.path("id").asString().substring(8));
 			transactions.add(tx);
 		}
@@ -64,14 +67,30 @@ public final class HistoryGenerator {
 			.toPlainString();
 	}
 
-	/** As transações efetivadas do mês modelo, nas fixtures. */
+	/**
+	 * As transações efetivadas do mês modelo, nas fixtures. A cópia troca o ano e o mês do instante em UTC; por isso o
+	 * modelo só aceita o dia que existe em todo mês e que é o mesmo em UTC e no fuso do Cofre (senão a cópia cairia em
+	 * outro dia ou em outro mês do que as rotas pedem).
+	 */
 	static List<ObjectNode> model() {
-		return PluggyFixtures.transactions()
+		List<ObjectNode> model = PluggyFixtures.transactions()
 			.stream()
 			.filter(tx -> tx.path("status").asString().equals("POSTED"))
-			.filter(tx -> YearMonth.from(LocalDate.ofInstant(Instant.parse(tx.path("date").asString()), ZoneOffset.UTC))
-				.equals(MODEL))
+			.filter(tx -> YearMonth.from(utcDay(tx)).equals(MODEL))
 			.toList();
+		for (ObjectNode tx : model) {
+			LocalDate day = utcDay(tx);
+			LocalDate local = LocalDate.ofInstant(Instant.parse(tx.path("date").asString()), PluggyTranslator.ZONE);
+			if (day.getDayOfMonth() > 28 || !day.equals(local)) {
+				throw new IllegalStateException("a transação modelo " + tx.path("id").asString()
+						+ " não pode ser copiada para todo mês: " + tx.path("date").asString());
+			}
+		}
+		return model;
+	}
+
+	private static LocalDate utcDay(ObjectNode tx) {
+		return LocalDate.ofInstant(Instant.parse(tx.path("date").asString()), ZoneOffset.UTC);
 	}
 
 }
