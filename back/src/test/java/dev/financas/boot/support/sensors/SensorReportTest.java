@@ -51,6 +51,27 @@ class SensorReportTest {
 	}
 
 	@Test
+	void theDetailGoesAfterTheFindingsOfItsSection(@TempDir Path folder) throws IOException {
+		Path file = folder.resolve("resumo.md");
+		SensorReport report = new SensorReport(file);
+
+		report.detail("Escala", "| rota | pouco |\n|---|---|\n| antiga | 1 |");
+		report.detail("Escala", "| rota | pouco |\n|---|---|\n| GET /api/x | 2 |");
+		report.report("Escala", List.of(new Finding("Escala", "GET /api/x", "linhas: 2 e 9", "filtre no SQL")));
+
+		String text = Files.readString(file, StandardCharsets.UTF_8);
+		assertThat(text).contains("""
+				## Escala (1)
+
+				- GET /api/x: linhas: 2 e 9. Correção: filtre no SQL
+
+				| rota | pouco |
+				|---|---|
+				| GET /api/x | 2 |
+				""").doesNotContain("antiga");
+	}
+
+	@Test
 	void aFindingOfAnotherSensorIsRefused(@TempDir Path folder) {
 		SensorReport report = new SensorReport(folder.resolve("resumo.md"));
 

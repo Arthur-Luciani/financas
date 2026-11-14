@@ -29,6 +29,8 @@ public final class SensorReport {
 
 	private final Map<String, Set<Finding>> bySensor = new LinkedHashMap<>();
 
+	private final Map<String, String> details = new LinkedHashMap<>();
+
 	public SensorReport(Path file) {
 		this.file = file;
 	}
@@ -56,6 +58,17 @@ public final class SensorReport {
 		}
 	}
 
+	/**
+	 * Um bloco em Markdown que vai depois dos achados na seção do sensor (a tabela das medidas do sensor de escala); o
+	 * novo substitui o anterior. A seção aparece mesmo sem achado.
+	 */
+	public synchronized void detail(String sensor, String markdown) {
+		bySensor.computeIfAbsent(sensor, name -> new LinkedHashSet<>());
+		if (!markdown.equals(details.put(sensor, markdown))) {
+			write();
+		}
+	}
+
 	/** Quantos achados distintos o relatório tem. */
 	public synchronized int count() {
 		return bySensor.values().stream().mapToInt(Set::size).sum();
@@ -78,6 +91,10 @@ public final class SensorReport {
 			}
 			for (Finding finding : section.getValue()) {
 				text.append("- ").append(finding.line()).append('\n');
+			}
+			String detail = details.get(section.getKey());
+			if (detail != null) {
+				text.append('\n').append(detail.strip()).append('\n');
 			}
 		}
 		return text.toString();
