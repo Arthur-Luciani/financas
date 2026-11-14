@@ -1,9 +1,9 @@
 {
   "versao": 1,
   "issue": 558,
-  "estado": "parada",
+  "estado": "disparada",
   "etapa": 2,
-  "desde": "2026-11-14T17:24:31.678Z",
+  "desde": "2026-11-14T21:46:16.303Z",
   "tentativas": 0,
   "entrega": "entrega/558-leituras-do-banco",
   "pr": null,
@@ -32,7 +32,7 @@
     "porque": "Na linha de base (entrega em 13794fc), as linhas vão de 50 para 490 (review), 71 para 423 (month), 39 para 391 (search) e 32 para 296 (overview). No /api/review, o palpite lê o histórico inteiro, e o \"Decidido\" da etapa 2 diz que ele fica como está até a etapa 3, que o agrega. O /api/month e o /api/overview leem todas as transações de cada conta acompanhada no CoverageReader (a cobertura), que está no \"Onde mexe\" da etapa 3. Na busca sem período, a resposta traz o gasto (spent) de todas as encontradas; com a paginação, ele pede todas as linhas do favorecido ou uma soma no SQL que repete o Spending do domínio, e o contrato não decide nenhum dos dois. A recomendada (A) segue a ordem do plano: a etapa 2 faz o mês e os ids, e a medida do Pronto quando passa a ser do que ela tira (fila e revisadas pelo mês, resoluções e marcas por ids, a busca paginada). As rotas chegam iguais na etapa 3.",
     "texto": "O \"Pronto quando\" da etapa 2 pede GET /api/review, /api/month/{period}, /api/transactions/search e /api/overview com as mesmas linhas nas duas medidas, mas três delas crescem por partes que o plano deixa para a etapa 3: vale só o que a etapa 2 limita, ou a etapa 2 absorve isso?"
   },
-  "resposta": null,
+  "resposta": "A",
   "anterior": null,
   "artefatos": [
     {
@@ -97,6 +97,13 @@
       "de": "executando",
       "para": "parada",
       "evento": "parei",
+      "nota": "etapa 2"
+    },
+    {
+      "em": "2026-11-14T21:46:16.303Z",
+      "de": "parada",
+      "para": "disparada",
+      "evento": "seguir",
       "nota": "etapa 2"
     }
   ]
