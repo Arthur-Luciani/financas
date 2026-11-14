@@ -1,11 +1,11 @@
 {
   "versao": 1,
   "issue": 558,
-  "estado": "discovery",
-  "etapa": null,
-  "desde": "2026-11-14T13:43:07.284Z",
+  "estado": "disparada",
+  "etapa": 1,
+  "desde": "2026-11-14T16:36:08.023Z",
   "tentativas": 0,
-  "entrega": null,
+  "entrega": "entrega/558-leituras-do-banco",
   "pr": null,
   "painel": 6878151063,
   "sessao": null,
@@ -27,6 +27,13 @@
       "para": "discovery",
       "evento": "artefato",
       "nota": ""
+    },
+    {
+      "em": "2026-11-14T16:36:08.023Z",
+      "de": "discovery",
+      "para": "disparada",
+      "evento": "iniciar",
+      "nota": "etapa 1"
     }
   ]
 }
