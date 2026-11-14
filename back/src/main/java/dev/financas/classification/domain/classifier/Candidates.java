@@ -171,6 +171,18 @@ public final class Candidates {
 		return cnpjs;
 	}
 
+	/** Os documentos informados nas contrapartes (os de um agregado, #558), que o classificador pode mostrar. */
+	public static Set<String> documents(Collection<ReportedCounterparty> reported) {
+		Set<String> documents = new LinkedHashSet<>();
+		for (ReportedCounterparty counterparty : reported) {
+			String document = counterparty == null ? null : PayeeIdentifier.normalizedDocument(counterparty.document());
+			if (document != null) {
+				documents.add(document);
+			}
+		}
+		return documents;
+	}
+
 	/**
 	 * O classificador das transações tirado do cadastro inteiro pelo filtro: o que o banco devolve, feito em memória
 	 * (é a referência da propriedade e do teste do SQL).

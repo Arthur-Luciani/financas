@@ -8,7 +8,6 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.UnaryOperator;
@@ -114,11 +113,7 @@ public class Reclassifier {
 			accounts.findByIds(accountIds).forEach(account -> chosen.put(account.id(), account));
 		}
 		Set<String> cnpjs = Candidates.cnpjs(found.values(), txs);
-		reported.stream()
-			.filter(Objects::nonNull)
-			.map(counterparty -> PayeeIdentifier.normalizedDocument(counterparty.document()))
-			.filter(Objects::nonNull)
-			.forEach(cnpjs::add);
+		cnpjs.addAll(Candidates.documents(reported));
 		return Classifier.of(new Payees(found.values()), candidates, chosen.values(),
 				cnpjs.isEmpty() ? Map.of() : companyNames.byCnpj(cnpjs));
 	}

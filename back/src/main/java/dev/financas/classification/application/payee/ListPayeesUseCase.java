@@ -24,6 +24,8 @@ import dev.financas.classification.application.Reclassifier;
 import dev.financas.classification.application.company.CompanyNames;
 import dev.financas.classification.application.suggestion.DismissalRepository;
 import dev.financas.classification.application.suggestion.SuggestionsUseCase;
+import dev.financas.classification.application.tally.CounterpartyTally;
+import dev.financas.classification.application.tally.TallyRepository;
 import dev.financas.classification.domain.classifier.Candidates;
 import dev.financas.classification.domain.classifier.Classifier;
 import dev.financas.classification.domain.company.Company;
@@ -62,9 +64,13 @@ public class ListPayeesUseCase {
 
 	private final PayeeRepository payees;
 
+	private final TallyRepository tallies;
+
 	public ListPayeesUseCase(TransactionRepository transactions, Reclassifier reclassifier,
-			DismissalRepository dismissals, Clock clock, CompanyNames companyNames, PayeeRepository payees) {
+			DismissalRepository dismissals, Clock clock, CompanyNames companyNames, PayeeRepository payees,
+			TallyRepository tallies) {
 		this.payees = payees;
+		this.tallies = tallies;
 		this.transactions = transactions;
 		this.reclassifier = reclassifier;
 		this.dismissals = dismissals;
@@ -150,31 +156,95 @@ public class ListPayeesUseCase {
 	 * O motivo e a regra proposta a partir da transação mais recente do favorecido (a pendente, se houver); sem base
 	 * para a regra (ADR-0040), o favorecido não pede regra.
 	 */
-	private RuleHint ruleHint(RuleHints.Hint hint, String identity, List<Transaction> own, List<Transaction> all,
+	private RuleHint ruleHint(RuleHints.Hint hint, String identity, Transaction sample, List<Transaction> window,
 			Classifier classifier) {
-		Comparator<Transaction> latest = Comparator.comparing(Transaction::date).thenComparing(Transaction::id);
-		Optional<Transaction> sample = own.stream()
-			.filter(Transaction::isPending)
-			.max(latest)
-			.or(() -> own.stream().filter(tx -> Classifier.theFact(tx).isPresent()).max(latest));
-		return sample.flatMap(tx -> RuleSuggestions.proposalFor(identity, tx, all, classifier, LocalDate.now(clock))
+		return RuleSuggestions.proposalFor(identity, sample, window, classifier, LocalDate.now(clock))
 			.map(proposal -> new RuleHint(hint.signal(), SuggestionsUseCase.reason(hint), hint.signature(),
-					Direction.of(Classifier.theFact(tx).orElseThrow()), proposal.amountMin(), proposal.amountMax(),
-					proposal.accountId(), proposal.title())))
+					Direction.of(Classifier.theFact(sample).orElseThrow()), proposal.amountMin(), proposal.amountMax(),
+					proposal.accountId(), proposal.title()))
 			.orElse(null);
 	}
 
+	/**
+	 * As transações de uma identidade, pelos grupos dela ({@link CounterpartyTally}), na ordem da primeira de cada
+	 * grupo: a contagem, a soma e as datas sem trazer as transações (#558, etapa 3).
+	 */
+	private static final class Own {
+
+		final List<CounterpartyTally> tallies = new ArrayList<>();
+
+		int size() {
+			return tallies.stream().mapToInt(CounterpartyTally::count).sum();
+		}
+
+		BigDecimal total() {
+			return tallies.stream().map(CounterpartyTally::total).reduce(Money.ZERO, BigDecimal::add);
+		}
+
+		@Nullable LocalDate first() {
+			return tallies.stream().map(tally -> tally.first().date()).min(Comparator.naturalOrder()).orElse(null);
+		}
+
+		@Nullable LocalDate last() {
+			return tallies.stream().map(tally -> tally.latest().date()).max(Comparator.naturalOrder()).orElse(null);
+		}
+
+		/** As contas dos fatos das de um fato só (veja {@link EditPayeesUseCase#factAccountIds}). */
+		List<Long> factAccountIds() {
+			return tallies.stream()
+				.map(CounterpartyTally::factAccountId)
+				.filter(Objects::nonNull)
+				.distinct()
+				.sorted()
+				.toList();
+		}
+
+		/**
+		 * A transação que dá o motivo e a regra proposta: a pendente mais recente; sem pendente, a mais recente de
+		 * um fato só. Nula se nenhuma.
+		 */
+		CounterpartyTally.@Nullable At sample() {
+			Optional<CounterpartyTally.At> pending = tallies.stream()
+				.map(CounterpartyTally::latestPending)
+				.filter(Objects::nonNull)
+				.max(Comparator.naturalOrder());
+			return pending.or(() -> tallies.stream()
+				.filter(tally -> tally.factAccountId() != null)
+				.map(CounterpartyTally::latest)
+				.max(Comparator.naturalOrder())).orElse(null);
+		}
+	}
+
 	public List<Entry> execute() {
-		List<Transaction> all = transactions.findAll();
+		List<CounterpartyTally> tallies = this.tallies.byCounterparty();
+		LocalDate today = LocalDate.now(clock);
+		// as dicas de regra só olham a janela (RuleHints.inWindow): é ela que se lê, não o histórico
+		List<Transaction> window = transactions.findByPeriod(today.minusDays(RuleHints.WINDOW_DAYS), today, null);
 		List<Payee> registered = payees.findAll();
-		Classifier classifier = reclassifier.classifierFor(all, Also.payees(registered.stream().map(Payee::id).toList()));
-		Map<String, List<Transaction>> byIdentity = new LinkedHashMap<>();
-		for (Transaction tx : all) {
-			String identity = classifier.identityOf(tx);
+		List<ReportedCounterparty> reported = tallies.stream()
+			.map(CounterpartyTally::counterparty)
+			.filter(Objects::nonNull)
+			.distinct()
+			.toList();
+		Also cited = Also.payees(registered.stream().map(Payee::id).toList());
+		// a identidade da amostra é a do grupo dela: as contrapartes bastam para o classificador
+		Classifier classifier = reclassifier.classifierFor(window, cited, reported);
+		Map<String, Own> byIdentity = new LinkedHashMap<>();
+		for (CounterpartyTally tally : tallies) {
+			String identity = classifier.identityOf(tally.counterparty());
 			if (identity != null) {
-				byIdentity.computeIfAbsent(identity, k -> new ArrayList<>()).add(tx);
+				byIdentity.computeIfAbsent(identity, k -> new Own()).tallies.add(tally);
 			}
 		}
+		Map<String, RuleHints.Hint> hints = RuleHints.all(window, classifier, today,
+				dismissals.findAll(DismissalRepository.Kind.RULE));
+		Map<String, CounterpartyTally.At> samples = new LinkedHashMap<>();
+		hints.keySet().forEach(identity -> Optional.ofNullable(byIdentity.get(identity))
+			.map(Own::sample)
+			.ifPresent(at -> samples.put(identity, at)));
+		Map<Long, Transaction> sampled = new LinkedHashMap<>();
+		transactions.findByIds(samples.values().stream().map(CounterpartyTally.At::id).toList())
+			.forEach(tx -> sampled.put(tx.id(), tx));
 		record Draft(Payee payee, String key) {
 
 			List<String> names() {
@@ -217,15 +287,17 @@ public class ListPayeesUseCase {
 			.filter(identity -> identity.startsWith("key:"))
 			.forEach(identity -> drafts.add(new Draft(null, identity.substring(4))));
 
-		Map<String, RuleHints.Hint> hints = RuleHints.all(all, classifier, LocalDate.now(clock),
-				dismissals.findAll(DismissalRepository.Kind.RULE));
-		CompanyNames.Names names = companyNames.load(Candidates.cnpjs(registered, all));
+		Set<String> cnpjs = Candidates.cnpjs(registered, List.of());
+		cnpjs.addAll(Candidates.documents(reported));
+		CompanyNames.Names names = companyNames.load(cnpjs);
 		Set<String> dismissedMerges = dismissals.findAll(DismissalRepository.Kind.MERGE);
 		List<Entry> entries = new ArrayList<>();
 		for (Draft draft : drafts) {
-			List<Transaction> own = byIdentity.getOrDefault(draft.identity(), List.of());
+			Own own = byIdentity.getOrDefault(draft.identity(), new Own());
+			Transaction sample = Optional.ofNullable(samples.get(draft.identity())).map(at -> sampled.get(at.id())).orElse(null);
 			RuleHint ruleHint = Optional.ofNullable(hints.get(draft.identity()))
-				.map(h -> ruleHint(h, draft.identity(), own, all, classifier))
+				.filter(h -> sample != null)
+				.map(h -> ruleHint(h, draft.identity(), sample, window, classifier))
 				.orElse(null);
 			List<MergeSuggestion> suggestions = new ArrayList<>();
 			for (Draft other : drafts) {
@@ -244,19 +316,18 @@ public class ListPayeesUseCase {
 						.anyMatch(b -> CounterpartyNames.truncationOf(a, b) || CounterpartyNames.truncationOf(b, a)));
 				String signature = mergeSignature(draft.identity(), other.identity());
 				if ((sameCompany || cutName) && !dismissedMerges.contains(signature)) {
-					List<Transaction> theirs = byIdentity.getOrDefault(other.identity(), List.of());
+					Own theirs = byIdentity.getOrDefault(other.identity(), new Own());
 					suggestions.add(new MergeSuggestion(other.payee() == null ? null : other.payee().id(),
 							other.payee() == null ? other.key() : classifier.shownName(other.payee()),
 							sameCompany ? MergeSuggestion.Reason.SAME_COMPANY : MergeSuggestion.Reason.TRUNCATED_NAME,
-							signature, other.payee() == null ? null : other.completeCnpj(), theirs.size(),
-							theirs.stream().map(Transaction::date).min(Comparator.naturalOrder()).orElse(null),
-							theirs.stream().map(Transaction::date).max(Comparator.naturalOrder()).orElse(null)));
+							signature, other.payee() == null ? null : other.completeCnpj(), theirs.size(), theirs.first(),
+							theirs.last()));
 				}
 			}
-			BigDecimal total = own.stream().map(Transaction::factsTotal).reduce(Money.ZERO, BigDecimal::add);
-			LocalDate first = own.stream().map(Transaction::date).min(Comparator.naturalOrder()).orElse(null);
-			LocalDate last = own.stream().map(Transaction::date).max(Comparator.naturalOrder()).orElse(null);
-			List<Long> factAccountIds = EditPayeesUseCase.factAccountIds(own);
+			BigDecimal total = own.total();
+			LocalDate first = own.first();
+			LocalDate last = own.last();
+			List<Long> factAccountIds = own.factAccountIds();
 			Payee payee = draft.payee();
 			if (payee == null) {
 				PayeeNames.Shown unregistered = PayeeNames.of(null, reportedCounterparty(own), names.byCnpj())
@@ -291,13 +362,12 @@ public class ListPayeesUseCase {
 	}
 
 	/** Cada identificador do favorecido com quantas das transações dele o trouxeram. */
-	private static List<IdentifierCount> identifierCounts(Payee payee, List<Transaction> own) {
+	private static List<IdentifierCount> identifierCounts(Payee payee, Own own) {
 		Map<PayeeIdentifier, Integer> counts = new LinkedHashMap<>();
 		payee.identifiers().forEach(identifier -> counts.put(identifier, 0));
-		for (Transaction tx : own) {
-			ReportedCounterparty reported = tx.facts().getFirst().counterparty();
-			for (PayeeIdentifier identifier : PayeeIdentifier.of(reported)) {
-				counts.computeIfPresent(identifier, (k, n) -> n + 1);
+		for (CounterpartyTally tally : own.tallies) {
+			for (PayeeIdentifier identifier : PayeeIdentifier.of(tally.counterparty())) {
+				counts.computeIfPresent(identifier, (k, n) -> n + tally.count());
 			}
 		}
 		return counts.entrySet().stream().map(e -> new IdentifierCount(e.getKey().kind(), e.getKey().value(), e.getValue())).toList();
@@ -315,18 +385,18 @@ public class ListPayeesUseCase {
 	}
 
 	/** A primeira contraparte informada com nome entre as transações; nula se nenhuma. */
-	private static ReportedCounterparty reportedCounterparty(List<Transaction> own) {
-		return own.stream()
-			.map(tx -> tx.facts().getFirst().counterparty())
+	private static ReportedCounterparty reportedCounterparty(Own own) {
+		return own.tallies.stream()
+			.map(CounterpartyTally::counterparty)
 			.filter(c -> c != null && c.name() != null && !c.name().isBlank())
 			.findFirst()
 			.orElse(null);
 	}
 
 	/** O nome como a fonte o informou (o primeiro visto); a chave, se nenhum. */
-	private static String reportedName(List<Transaction> own, String key) {
-		return own.stream()
-			.map(tx -> tx.facts().getFirst().counterparty())
+	private static String reportedName(Own own, String key) {
+		return own.tallies.stream()
+			.map(CounterpartyTally::counterparty)
 			.filter(Objects::nonNull)
 			.map(ReportedCounterparty::name)
 			.filter(Objects::nonNull)
