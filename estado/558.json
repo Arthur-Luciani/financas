@@ -8,7 +8,7 @@
   "entrega": "entrega/558-leituras-do-banco",
   "pr": null,
   "painel": 6878151063,
-  "sessao": "https://claude.ai/code/cse_015EoPZtsE6jXVcdhTjzeQ5k",
+  "sessao": "https://claude.ai/code/cse_015EoPZvydt7kY2QBpoYkdUe",
   "pergunta": {
     "branch": "feat/558-agregados-no-sql",
     "feito": "Tudo o mais da etapa está na branch, com mvn -B clean install verde (1475 testes) e o verificador verde: o palpite, a lista de Favorecidos, a padronização, o destino do favorecido, o uso das regras (índices na V23), a cobertura, o a receber e a Visão geral agregados no SQL, sem SCAN novo no sensor do plano. GET /api/review foi de 63/327 para 41/41, GET /api/rules de 37/389 para 5/5 e GET /api/month de 71/335 para 49/49; a leitura completa caiu de 65 para 60. O Handoff da etapa 3 está no plano. Faltam o /code-review, o PR e o parecer.",
