@@ -198,6 +198,45 @@ resoluções e marcas são lidas pelos ids da lista.
 
 ### Handoff
 
+- **A resposta da parada** (`/seguir A`): a etapa faz o mês, os ids e a busca paginada; o que ainda cresce nas quatro
+  rotas é o palpite (o histórico inteiro, etapa 3), a cobertura (`CoverageReader`, etapa 3) e, na busca, as linhas do
+  próprio favorecido (a página e as contrapartidas do gasto, que crescem com as transações dele e param na página).
+- **Feito**: a Revisar lê o mês por `findByPeriod` (fila e revisadas da mesma leitura); a escolhida de outro mês (o
+  "decidida com") vem por `TransactionRepository.findByIds`, em pedaços de 400; o grupo da mudança de uma revisada vem por
+  `ReviewMarkRepository.findByDecision` (o índice `review_mark_decided_with`, da V8) e `findByIds`; as que saem da fila
+  junto com a decisão saem das mudanças da alteração aberta (`ChangeRecorder.openChanges`: pendente no primeiro antes,
+  não mais no último depois), sem as duas leituras do livro do `pendingIds`. O `Reclassifier.resolutionsOf` lê as
+  resoluções pelos ids da lista (`ResolutionRepository.findByTransactions`, com o `Chunks`). A busca sem período (favorecido
+  ou conta) pagina no banco: o port `insights/application/search/SearchRepository` (o `JdbcSearchRepository`) dá os ids
+  da página (`LIMIT`/`OFFSET`), o total (`COUNT`) e as contrapartidas do gasto, somadas no Java pela regra do Mês
+  (`Spending.counts`, a mesma do `Spending.of`); a resposta ganhou `total`, e a rota, `offset` e `limit` (50 sem pedir, até
+  200). Com a busca por texto ou a natureza, o filtro do banco passa em lotes de 200 pelo `TransactionSearch` e só a
+  página fica. A V22 põe o índice em `transaction_resolution (payee_id)`. No front, as Transações sem período pedem a
+  página ao servidor (`offset`, `limit`, e a paginação conta o `total`); a Revisar ganhou o `app-pagination` no fim de
+  "A revisar" (o `Pagination` e o `shared/pagination.ts` de sempre, nada novo em `shared/`), com a página seguindo a
+  pendente aberta e a escolhida na paginação até abrir outra.
+- **Testes**: `ReviewMarkFlowTest` (o mês lido pelas datas é o livro inteiro cortado pelo mês, fila e revisadas, com a
+  escolhida de outro mês), `TransactionSearchFlowTest` (a busca pelo favorecido página a página é a lista inteira, com o
+  total e o gasto de todas; texto e natureza em lotes; a conta sem período; os limites da página), `SpendingTest` (o
+  domínio do `counts`), as specs da Revisar (50 por vez, a página 2, decidir a última da página leva à próxima, a
+  pendente aberta traz a página dela) e das Transações (a página do servidor), e a jornada nova em
+  `tools/e2e/revisar.e2e.mjs` (55 pendentes lançadas à mão em jan/2025 e desfeitas no fim).
+- **Decisões**: o filtro de favorecido no banco usa a resolução gravada (`transaction_resolution.payee_id`), que a
+  subida (`ResolutionsOnStartup`) e o fim de cada alteração mantêm; a resolução que falta (calculada na hora no
+  `resolutionsOf`) não entra no filtro do banco. O `leftTheQueue` vale porque o `decide` é a alteração de fora (só o
+  `CorrectionController` o chama) e as gravações passam pelo `RecordingTransactionRepository`. O "Parar se" do "decidida
+  com" não disparou: a escolhida de outro mês vem pelo id, sem ler o outro mês. O atalho de teclado e a ordem da fila não
+  mudam (a paginação só corta a lista do lado).
+- **Pegadinhas**: a classe de fluxo copia o banco por classe, então datas novas em `TransactionSearchFlowTest` não podem
+  cair em setembro de 2026 (o mês que o primeiro teste lê inteiro). O `HealthFlowTest` confere a versão do schema e a
+  lista das migrações: migração nova pede os dois.
+- **Pendências**: `GET /api/review` sem mês ainda lê o livro inteiro (`ReviewUseCase.ofTheMonth`; a tela sempre manda o mês,
+  os fluxos `DemoFlowTest` e `FirstSyncFlowTest` não) → etapa 9 da #558 (exigir o mês, com a lista de exceções vazia);
+  o plano de contas inteiro na busca (`SearchTransactionsUseCase`, `AccountRepository.findAll`) → etapa 8; o palpite e a
+  cobertura → etapa 3; o `JdbcResolutionRepository.findAll` do `refreshResolutions(null)` → etapa 5; três cópias do
+  corte em pedaços de 400 (`Chunks`, `JdbcAccountRepository.MAX_IDS`, `JdbcTransactionRepository.IDS_PER_QUERY`, em
+  contextos que não se enxergam) → descartada (juntar pede um pacote comum que as dependências entre contextos não preveem; cada uma tem dez linhas).
+
 ## 3. Os agregados no SQL
 
 **Revisar:** não — decisão do usuário.
