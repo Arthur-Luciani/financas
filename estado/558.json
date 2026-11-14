@@ -1,12 +1,12 @@
 {
   "versao": 1,
   "issue": 558,
-  "estado": "executando",
+  "estado": "em_revisao",
   "etapa": 1,
-  "desde": "2026-11-14T16:37:04.564Z",
+  "desde": "2026-11-14T17:07:48.520Z",
   "tentativas": 0,
   "entrega": "entrega/558-leituras-do-banco",
-  "pr": null,
+  "pr": 567,
   "painel": 6878151063,
   "sessao": "https://claude.ai/code/cse_015EoPZtSRbfm67A8XqpqVJs",
   "pergunta": null,
@@ -40,6 +40,13 @@
       "de": "disparada",
       "para": "executando",
       "evento": "comecei",
+      "nota": "etapa 1"
+    },
+    {
+      "em": "2026-11-14T17:07:48.520Z",
+      "de": "executando",
+      "para": "em_revisao",
+      "evento": "pr",
       "nota": "etapa 1"
     }
   ]
