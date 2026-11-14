@@ -2,14 +2,9 @@ package dev.financas.classification.application.rule;
 
 import java.time.YearMonth;
 import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
 import java.util.function.UnaryOperator;
-import java.util.stream.Stream;
 
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,8 +14,8 @@ import dev.financas.classification.application.Labels;
 import dev.financas.classification.application.Outcome;
 import dev.financas.classification.application.Outcomes;
 import dev.financas.classification.application.Reclassifier;
+import dev.financas.classification.application.resolution.ResolutionRepository;
 import dev.financas.classification.domain.classifier.Classifier;
-import dev.financas.classification.domain.classifier.Resolution;
 import dev.financas.classification.domain.preview.RulePreview;
 import dev.financas.classification.domain.rule.Rule;
 import dev.financas.classification.domain.rule.RuleOrder;
@@ -50,13 +45,16 @@ public class EditRulesUseCase {
 
 	private final Outcomes outcomes;
 
+	private final ResolutionRepository resolutions;
+
 	public EditRulesUseCase(RuleRepository rules, TransactionRepository transactions, Reclassifier reclassifier,
-			ChangeRecorder recorder, Outcomes outcomes) {
+			ChangeRecorder recorder, Outcomes outcomes, ResolutionRepository resolutions) {
 		this.rules = rules;
 		this.transactions = transactions;
 		this.reclassifier = reclassifier;
 		this.recorder = recorder;
 		this.outcomes = outcomes;
+		this.resolutions = resolutions;
 	}
 
 	/**
@@ -69,29 +67,18 @@ public class EditRulesUseCase {
 	public record Entry(Rule rule, String label, int followCount, YearMonth lastMonth) {
 	}
 
-	/** Todas as regras, em ordem de prioridade. */
+	/** Todas as regras, em ordem de prioridade, com o uso de cada uma agregado no banco (#558, etapa 3). */
 	public List<Entry> list() {
-		Map<Long, Integer> counts = new HashMap<>();
-		Map<Long, YearMonth> last = new HashMap<>();
-		List<Transaction> all = transactions.findAll();
+		Map<Long, ResolutionRepository.RuleUse> uses = resolutions.ruleUses();
 		List<Rule> registered = RuleOrder.sorted(rules.findAll());
 		Classifier classifier = reclassifier.classifierFor(List.of(), Also.rules(registered));
-		Map<Long, Resolution> resolutions = reclassifier.resolutionsOf(all);
-		for (Transaction tx : all) {
-			Resolution r = resolutions.get(tx.id());
-			Set<Long> following = new HashSet<>();
-			Stream.of(r.accountRuleId(), r.nameRuleId(), r.extraordinaryRuleId())
-				.filter(Objects::nonNull)
-				.forEach(following::add);
-			for (Long id : following) {
-				counts.merge(id, 1, Integer::sum);
-				last.merge(id, YearMonth.from(tx.date()), (a, b) -> a.isAfter(b) ? a : b);
-			}
-		}
 		return registered
 			.stream()
-			.map(rule -> new Entry(rule, Labels.rule(rule, classifier, true), counts.getOrDefault(rule.id(), 0),
-					last.get(rule.id())))
+			.map(rule -> {
+				ResolutionRepository.RuleUse use = uses.get(rule.id());
+				return new Entry(rule, Labels.rule(rule, classifier, true), use == null ? 0 : use.count(),
+						use == null ? null : YearMonth.from(use.last()));
+			})
 			.toList();
 	}
 
