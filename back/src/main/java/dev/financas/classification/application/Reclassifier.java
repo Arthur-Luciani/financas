@@ -8,6 +8,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.UnaryOperator;
@@ -80,8 +81,18 @@ public class Reclassifier {
 
 	/** O classificador destas transações e do que a operação cita além delas. */
 	public Classifier classifierFor(Collection<Transaction> txs, Also also) {
+		return classifierFor(txs, also, List.of());
+	}
+
+	/**
+	 * O classificador destas transações, do que a operação cita além delas e das contrapartes informadas de um
+	 * agregado (#558, etapa 3): o favorecido e o nome mostrado de cada uma saem como os de uma transação dela.
+	 */
+	public Classifier classifierFor(Collection<Transaction> txs, Also also, Collection<ReportedCounterparty> reported) {
+		Set<PayeeIdentifier> identifiers = new LinkedHashSet<>(Candidates.identifiers(txs));
+		reported.forEach(counterparty -> identifiers.addAll(PayeeIdentifier.of(counterparty)));
 		Map<Long, Payee> found = new LinkedHashMap<>();
-		payees.findOwners(Candidates.identifiers(txs)).forEach(payee -> found.put(payee.id(), payee));
+		payees.findOwners(identifiers).forEach(payee -> found.put(payee.id(), payee));
 		Set<Long> cited = new LinkedHashSet<>(also.payeeIds());
 		cited.removeAll(found.keySet());
 		if (!cited.isEmpty()) {
@@ -103,6 +114,11 @@ public class Reclassifier {
 			accounts.findByIds(accountIds).forEach(account -> chosen.put(account.id(), account));
 		}
 		Set<String> cnpjs = Candidates.cnpjs(found.values(), txs);
+		reported.stream()
+			.filter(Objects::nonNull)
+			.map(counterparty -> PayeeIdentifier.normalizedDocument(counterparty.document()))
+			.filter(Objects::nonNull)
+			.forEach(cnpjs::add);
 		return Classifier.of(new Payees(found.values()), candidates, chosen.values(),
 				cnpjs.isEmpty() ? Map.of() : companyNames.byCnpj(cnpjs));
 	}

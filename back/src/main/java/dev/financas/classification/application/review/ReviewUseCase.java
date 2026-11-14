@@ -23,6 +23,7 @@ import dev.financas.classification.application.Outcomes;
 import dev.financas.classification.application.Reclassifier;
 import dev.financas.classification.application.company.CompanyNames;
 import dev.financas.classification.application.correction.CorrectTransactionUseCase;
+import dev.financas.classification.application.tally.TallyRepository;
 import dev.financas.classification.domain.classifier.Candidates;
 import dev.financas.classification.domain.classifier.Classifier;
 import dev.financas.classification.domain.classifier.Resolution;
@@ -63,11 +64,13 @@ public class ReviewUseCase {
 
 	private final CompanyNames companyNames;
 
+	private final TallyRepository tallies;
+
 	private final Outcomes outcomes;
 
 	public ReviewUseCase(TransactionRepository transactions, Reclassifier reclassifier,
 			CorrectTransactionUseCase correct, ReviewMarkRepository marks,
-			ChangeRecorder recorder, CompanyNames companyNames, Outcomes outcomes) {
+			ChangeRecorder recorder, CompanyNames companyNames, Outcomes outcomes, TallyRepository tallies) {
 		this.transactions = transactions;
 		this.reclassifier = reclassifier;
 		this.correct = correct;
@@ -75,6 +78,7 @@ public class ReviewUseCase {
 		this.recorder = recorder;
 		this.companyNames = companyNames;
 		this.outcomes = outcomes;
+		this.tallies = tallies;
 	}
 
 	/** O que a decisão fez dentro da alteração: as que saíram junto e o que foi gravado (ainda sem a contagem). */
@@ -152,7 +156,7 @@ public class ReviewUseCase {
 	 */
 	public Month month(YearMonth month) {
 		List<Transaction> ofTheMonth = ofTheMonth(month);
-		return new Month(queue(ofTheMonth, month == null), reviewed(ofTheMonth));
+		return new Month(queue(ofTheMonth), reviewed(ofTheMonth));
 	}
 
 	/**
@@ -161,7 +165,7 @@ public class ReviewUseCase {
 	 * @param month o mês da fila (pela data da operação); nulo = todos
 	 */
 	public List<Item> queue(YearMonth month) {
-		return queue(ofTheMonth(month), month == null);
+		return queue(ofTheMonth(month));
 	}
 
 	/** As transações do mês, filtradas no banco pela data (ADR-0052, item 6: o mês basta); todas sem mês. */
@@ -170,21 +174,29 @@ public class ReviewUseCase {
 				: transactions.findByPeriod(month.atDay(1), month.atEndOfMonth(), null);
 	}
 
-	/** @param whole {@code ofTheMonth} já é o livro inteiro (sem mês): o palpite não o relê */
-	private List<Item> queue(List<Transaction> ofTheMonth, boolean whole) {
+	private List<Item> queue(List<Transaction> ofTheMonth) {
 		List<Transaction> pending = ofTheMonth.stream().filter(Transaction::isPending).toList();
 		Map<Long, Resolution> resolutions = reclassifier.resolutionsOf(pending);
-		// o palpite lê o histórico inteiro, como antes, até virar agregado (etapa 3 da #558)
-		List<Transaction> history = pending.isEmpty() ? List.of() : whole ? ofTheMonth : transactions.findAll();
-		Classifier classifier = reclassifier.classifierFor(history);
-		CategoryGuesses guesses = CategoryGuesses.of(classifier, history, pending.isEmpty() ? Map.of()
-				: companyNames.activityClasses(Candidates.cnpjs(classifier.payees().all(), List.of())));
+		CategoryGuesses guesses = pending.isEmpty() ? null : guesses(pending);
 		return pending.stream().map(tx -> {
 			Resolution resolution = resolutions.get(tx.id());
 			String payee = payeeName(tx, resolution, remembersByDefault(tx));
 			return new Item(tx, resolution, tx.facts().stream().anyMatch(fact -> fact.status() == EntryStatus.PENDING),
 					payee, guesses.forTransaction(tx));
 		}).toList();
+	}
+
+	/**
+	 * O palpite das pendentes (#558, etapa 3): o histórico inteiro, agregado no banco ({@link TallyRepository}), e o
+	 * classificador das pendentes, das contrapartes dos grupos e das contas deles.
+	 */
+	private CategoryGuesses guesses(List<Transaction> pending) {
+		List<CategoryGuesses.Tally> tallies = this.tallies.classified();
+		Set<Long> accountIds = tallies.stream().map(CategoryGuesses.Tally::accountId).collect(Collectors.toSet());
+		Classifier classifier = reclassifier.classifierFor(pending, new Also(Set.of(), accountIds, Set.of()),
+				tallies.stream().map(CategoryGuesses.Tally::counterparty).filter(Objects::nonNull).distinct().toList());
+		return CategoryGuesses.of(classifier, tallies,
+				companyNames.activityClasses(Candidates.cnpjs(classifier.payees().all(), List.of())));
 	}
 
 	/**

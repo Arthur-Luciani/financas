@@ -137,12 +137,22 @@ public final class Classifier {
 
 	/** O favorecido da contraparte do (primeiro) lançamento de fato. */
 	public Optional<Payee> payeeOf(Transaction tx) {
-		return payees.resolve(tx.facts().getFirst().counterparty());
+		return payeeOf(tx.facts().getFirst().counterparty());
+	}
+
+	/** O favorecido da contraparte informada; vazio sem cadastro (ou sem contraparte). */
+	public Optional<Payee> payeeOf(ReportedCounterparty reported) {
+		return payees.resolve(reported);
 	}
 
 	/** O nome mostrado do favorecido da transação (ADR-0046); vazio sem apelido, sem CNPJ com nome e sem nome informado. */
 	public Optional<PayeeNames.Shown> payeeNameOf(Transaction tx) {
-		return PayeeNames.of(payeeOf(tx).orElse(null), tx.facts().getFirst().counterparty(), companies);
+		return payeeNameOf(tx.facts().getFirst().counterparty());
+	}
+
+	/** O nome mostrado do favorecido da contraparte informada (ADR-0046), como em {@link #payeeNameOf(Transaction)}. */
+	public Optional<PayeeNames.Shown> payeeNameOf(ReportedCounterparty reported) {
+		return PayeeNames.of(payeeOf(reported).orElse(null), reported, companies);
 	}
 
 	/** O nome mostrado do favorecido sem transação (ADR-0046): apelido, nome do CNPJ ou o nome do cadastro escrito direito. */
@@ -317,11 +327,15 @@ public final class Classifier {
 	 * ({@code key:ZAMP S A}); nulo sem nenhum dos dois.
 	 */
 	public String identityOf(Transaction tx) {
-		Optional<Payee> payee = payeeOf(tx);
+		return identityOf(tx.facts().getFirst().counterparty());
+	}
+
+	/** Quem está do outro lado da contraparte informada, como em {@link #identityOf(Transaction)}. */
+	public String identityOf(ReportedCounterparty reported) {
+		Optional<Payee> payee = payeeOf(reported);
 		if (payee.isPresent()) {
 			return "payee:" + payee.get().id();
 		}
-		ReportedCounterparty reported = tx.facts().getFirst().counterparty();
 		String key = reported == null ? null : CounterpartyNames.key(reported.name());
 		return key == null ? null : "key:" + key;
 	}
