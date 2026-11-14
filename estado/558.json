@@ -1,0 +1,32 @@
+{
+  "versao": 1,
+  "issue": 558,
+  "estado": "discovery",
+  "etapa": null,
+  "desde": "2026-11-14T13:43:07.284Z",
+  "tentativas": 0,
+  "entrega": null,
+  "pr": null,
+  "painel": 6878151063,
+  "sessao": null,
+  "pergunta": null,
+  "resposta": null,
+  "anterior": null,
+  "artefatos": [
+    {
+      "tipo": "mapa",
+      "url": "https://claude.ai/artifact/PdNjRHWLTZ68e2MqWAhyrA",
+      "em": "2026-11-14T13:43:07.284Z"
+    }
+  ],
+  "provaDoDebrief": null,
+  "historico": [
+    {
+      "em": "2026-11-14T13:43:07.284Z",
+      "de": null,
+      "para": "discovery",
+      "evento": "artefato",
+      "nota": ""
+    }
+  ]
+}
