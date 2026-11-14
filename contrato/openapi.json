@@ -1698,6 +1698,24 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "name" : "offset",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 50
+          }
         } ],
         "responses" : {
           "200" : {
@@ -4904,6 +4922,10 @@
           "spent" : {
             "type" : "number"
           },
+          "total" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "transactions" : {
             "type" : "array",
             "items" : {
@@ -4911,7 +4933,7 @@
             }
           }
         },
-        "required" : [ "spent", "transactions" ]
+        "required" : [ "spent", "total", "transactions" ]
       },
       "dev.financas.boot.application.access.GetAccessUseCase.Access" : {
         "type" : "object",

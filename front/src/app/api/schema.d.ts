@@ -1641,6 +1641,8 @@ export interface components {
         };
         "dev.financas.insights.web.search.SearchController.SearchResponse": {
             spent: number;
+            /** Format: int32 */
+            total: number;
             transactions: components["schemas"]["dev.financas.insights.web.search.SearchController.Row"][];
         };
         "dev.financas.boot.application.access.GetAccessUseCase.Access": {
@@ -3341,6 +3343,8 @@ export interface operations {
                 extraordinary?: boolean;
                 pending?: boolean;
                 payeeId?: number;
+                offset?: number;
+                limit?: number;
             };
             header?: never;
             path?: never;

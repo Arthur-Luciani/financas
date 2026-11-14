@@ -17,8 +17,9 @@ import dev.financas.ledger.domain.transaction.Nature;
 import dev.financas.ledger.web.transaction.TransactionView;
 
 /**
- * A tela Transações: o período pela data da operação, com busca e filtros. Com {@code payeeId} o período é
- * opcional: sem ele, vêm todas as transações do favorecido.
+ * A tela Transações: o período pela data da operação, com busca e filtros. Com {@code payeeId} ou {@code categoryId}
+ * o período é opcional: sem ele, vêm as transações do favorecido de qualquer data, uma página por vez
+ * ({@code offset} e {@code limit}).
  */
 @RestController
 class SearchController {
@@ -34,9 +35,12 @@ class SearchController {
 			@RequestParam(required = false) LocalDate to,
 			@RequestParam(required = false) String q, @RequestParam(required = false) Long categoryId,
 			@RequestParam(required = false) Nature nature, @RequestParam(required = false) Boolean extraordinary,
-			@RequestParam(required = false) Boolean pending, @RequestParam(required = false) Long payeeId) {
-		Found found = search.search(from, to, new TransactionFilter(q, categoryId, nature, extraordinary, pending, payeeId));
-		return new SearchResponse(found.search().spent(), found.search()
+			@RequestParam(required = false) Boolean pending, @RequestParam(required = false) Long payeeId,
+			@RequestParam(defaultValue = "0") int offset,
+			@RequestParam(defaultValue = "" + SearchTransactionsUseCase.PAGE_SIZE) int limit) {
+		Found found = search.search(from, to, new TransactionFilter(q, categoryId, nature, extraordinary, pending, payeeId),
+				new SearchTransactionsUseCase.Page(offset, limit));
+		return new SearchResponse(found.search().spent(), found.total(), found.search()
 			.transactions()
 			.stream()
 			.map(tx -> Row.of(TransactionView.of(tx), found.labels().get(tx.id())))
@@ -44,9 +48,12 @@ class SearchController {
 	}
 
 	/**
-	 * @param spent o gasto das transações encontradas (positivo), pela regra do Mês
+	 * @param spent o gasto das transações encontradas (positivo), pela regra do Mês: sem período, de todas, não só as da
+	 *              página
+	 * @param total quantas foram encontradas; sem período, as da página vêm em {@code transactions} (a partir de
+	 *              {@code offset}, até {@code limit}), e com período vêm todas
 	 */
-	record SearchResponse(BigDecimal spent, List<Row> transactions) {
+	record SearchResponse(BigDecimal spent, int total, List<Row> transactions) {
 	}
 
 	/**

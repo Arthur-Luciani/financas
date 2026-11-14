@@ -295,7 +295,7 @@ ADRs: [0016](adr/0016-historico-generico-por-fotografia.md), [0045](adr/0045-eve
 | Leitura | O que conta |
 |---|---|
 | **Mês** | pela data da operação: gasto por categoria de topo (reembolso abate), entradas por categoria de receita, "Sem categoria" com as saídas pendentes, "Sobrou" = entradas − gasto; dia a dia sem os extraordinários, ou com eles |
-| **Transações** | a busca por período, natureza, categoria, conta, favorecido e texto |
+| **Transações** | a busca por período, natureza, categoria, conta, favorecido e texto; sem período (o favorecido ou a conta), uma página por vez, com o total e o gasto de todas |
 | **Início** (a conta) | o patrimônio das contas acompanhadas, o saldo, a curva e o livro mês a mês pela data de cada lançamento, com a cobertura; os devedores com saldo em aberto (ADR-0029, ADR-0048) |
 | **Tendências** | os números do Mês, mês a mês; média só dos meses cobertos; variação relevante |
 | **Recorrentes** | o que se repete nos gastos, mês a mês; "Não é recorrente" fica guardado |

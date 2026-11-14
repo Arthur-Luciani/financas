@@ -48,6 +48,9 @@ public interface TransactionRepository {
 	 */
 	List<Transaction> findByPeriod(LocalDate from, LocalDate to, Long accountId);
 
+	/** As transações com esses ids (as que não existem ficam de fora), por data e id. */
+	List<Transaction> findByIds(Collection<Long> ids);
+
 	/**
 	 * Todas as transações, por data e id. A reaplicação das regras e a prévia passam por todas (o
 	 * volume de um usuário é pequeno).

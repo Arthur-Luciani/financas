@@ -6,6 +6,7 @@ import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -85,6 +86,21 @@ public class JdbcTransactionRepository implements TransactionRepository {
 			StatementSpec with = spec.param("from", from.toString()).param("to", to.toString());
 			return accountId == null ? with : with.param("account", accountId);
 		});
+	}
+
+	/** Quantos ids por consulta: o {@code IN (…)} não passa do teto de parâmetros do SQLite. */
+	static final int IDS_PER_QUERY = 400;
+
+	@Override
+	public List<Transaction> findByIds(Collection<Long> ids) {
+		List<Long> distinct = ids.stream().distinct().toList();
+		List<Transaction> found = new ArrayList<>();
+		for (int from = 0; from < distinct.size(); from += IDS_PER_QUERY) {
+			List<Long> chunk = distinct.subList(from, Math.min(distinct.size(), from + IDS_PER_QUERY));
+			found.addAll(load("t.id IN (:ids)", spec -> spec.param("ids", chunk)));
+		}
+		found.sort(Comparator.comparing(Transaction::date).thenComparing(Transaction::id));
+		return found;
 	}
 
 	@Override

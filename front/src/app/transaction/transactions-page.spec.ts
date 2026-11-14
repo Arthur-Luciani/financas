@@ -18,6 +18,7 @@ const OVERVIEW: Overview = {
 
 const RESULT: SearchResult = {
   spent: 50,
+  total: 2,
   transactions: [
     { transaction: transaction({ id: 1 }), name: 'Mercado', nameSource: 'NICKNAME', payeeName: 'Mercado Bom Preço' },
     { transaction: transaction({ id: 2, date: '2026-03-02' }), name: 'Mercado', nameSource: 'NICKNAME', payeeName: 'Mercado Bom Preço' },
@@ -103,6 +104,7 @@ describe('tela Transações por favorecido', () => {
   it('com nome próprio a linha mostra os dois; sem ele, só o favorecido', async () => {
     result = {
       spent: 0,
+      total: 3,
       transactions: [
         { transaction: transaction({ id: 1 }), name: 'Almoço de domingo', nameSource: 'MANUAL', payeeName: 'Mercado Bom Preço' },
         { transaction: transaction({ id: 2 }), name: 'Mercado Bom Preço', nameSource: 'NICKNAME', payeeName: 'Mercado Bom Preço' },
@@ -163,6 +165,7 @@ describe('tela Transações por favorecido', () => {
 describe('tela Transações com mais de 50 linhas', () => {
   const MANY: SearchResult = {
     spent: 900,
+    total: 120,
     transactions: Array.from({ length: 120 }, (_, i) => ({
       transaction: transaction({ id: i + 1, date: '2026-08-15' }),
       name: `Compra ${i + 1}`,
@@ -271,5 +274,77 @@ describe('tela Transações com mais de 50 linhas', () => {
       expect(scrolled.length).toBe(1);
       expect(scrolled[0].tagName).toBe('APP-PAGINATION');
     });
+  });
+});
+
+/** Sem período (o favorecido na URL), a página vem do servidor: o total é o dele, e mudar de página pede outra. */
+describe('tela Transações por favorecido, paginada no servidor', () => {
+  let http: HttpTestingController;
+  let fixture: ReturnType<typeof TestBed.createComponent<TransactionsPage>>;
+  let el: HTMLElement;
+  let asked: string[];
+
+  function pageOf(offset: number): SearchResult {
+    const size = Math.max(0, Math.min(50, 120 - offset));
+    return {
+      spent: 900,
+      total: 120,
+      transactions: Array.from({ length: size }, (_, i) => ({
+        transaction: transaction({ id: offset + i + 1, date: '2026-08-15' }),
+        name: `Compra ${offset + i + 1}`,
+        nameSource: 'MANUAL',
+        payeeName: 'Mercado Bom Preço',
+      })),
+    };
+  }
+
+  async function render(): Promise<void> {
+    for (let i = 0; i < 4; i++) {
+      fixture.detectChanges();
+      for (const req of http.match(() => true)) {
+        const url = req.request.url;
+        if (url === '/api/overview') req.flush(OVERVIEW);
+        else if (url === '/api/accounts') req.flush([account({ id: 2, name: 'Mercado' })]);
+        else if (url === '/api/connections') req.flush([]);
+        else if (url === '/api/transactions/search') {
+          asked.push(req.request.urlWithParams);
+          req.flush(pageOf(Number(req.request.params.get('offset'))));
+        }
+      }
+      await fixture.whenStable();
+      // a busca sai num setTimeout (o atraso da digitação)
+      await new Promise((resolve) => setTimeout(resolve));
+    }
+    fixture.detectChanges();
+  }
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(TransactionsPage);
+    el = fixture.nativeElement;
+    asked = [];
+    fixture.componentRef.setInput('favorecido', '7');
+  });
+
+  it('pede a primeira página e mostra o total e a paginação do servidor', async () => {
+    await render();
+    expect(asked.at(-1)).toContain('offset=0');
+    expect(asked.at(-1)).toContain('limit=50');
+    expect(el.querySelectorAll('.row').length).toBe(50);
+    expect(el.querySelector('.bar .muted')!.textContent).toContain('120 transações');
+    expect([...el.querySelectorAll('app-pagination button')].map((b) => b.textContent!.trim())).toEqual(['‹', '1', '2', '3', '›']);
+  });
+
+  it('a página 3 é outra busca, com o resto', async () => {
+    await render();
+    const router = TestBed.inject(Router);
+    [...el.querySelectorAll<HTMLButtonElement>('app-pagination button')].find((b) => b.textContent!.trim() === '3')!.click();
+    await render();
+    expect(router.url).toContain('pagina=3');
+    expect(asked.at(-1)).toContain('offset=100');
+    expect(el.querySelectorAll('.row').length).toBe(20);
+    expect(el.querySelector('.row')!.textContent).toContain('Compra 101');
+    expect(el.querySelector('.bar .muted')!.textContent).toContain('120 transações');
   });
 });

@@ -1,5 +1,6 @@
 package dev.financas.classification.application.resolution;
 
+import java.util.Collection;
 import java.util.Map;
 import java.util.Optional;
 
@@ -15,6 +16,9 @@ public interface ResolutionRepository {
 
 	/** Todas, pela transação. */
 	Map<Long, Resolution> findAll();
+
+	/** As destas transações, pela transação (as sem resolução gravada ficam de fora). */
+	Map<Long, Resolution> findByTransactions(Collection<Long> transactionIds);
 
 	void save(long transactionId, Resolution resolution);
 }
