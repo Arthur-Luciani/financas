@@ -182,7 +182,10 @@ export type MonthGroup = S['dev.financas.insights.domain.month.CategoryGroup'];
 
 export type Month = S['dev.financas.insights.web.month.MonthController.MonthResponse'];
 
-/** Só no front: os parâmetros de consulta. Sem `from` e `to`, só com `payeeId`: tudo do favorecido, de qualquer data. */
+/**
+ * Só no front: os parâmetros de consulta. Sem `from` e `to`, só com `payeeId` ou `categoryId`: o do favorecido ou da
+ * conta, de qualquer data, uma página por vez (`offset`, `limit`), com o `total` e o gasto de todas.
+ */
 export interface SearchFilter {
   from?: string;
   to?: string;
@@ -193,6 +196,10 @@ export interface SearchFilter {
   pending?: boolean;
   /** o favorecido cadastrado, com todos os nomes juntados nele */
   payeeId?: number;
+  /** sem período, a página: a partir desta (de 0) */
+  offset?: number;
+  /** sem período, quantas por página (o back devolve 50 sem ela) */
+  limit?: number;
 }
 
 export type SearchRow = S['dev.financas.insights.web.search.SearchController.Row'];

@@ -47,6 +47,11 @@ public class RecordingReviewMarkRepository implements ReviewMarkRepository {
 	}
 
 	@Override
+	public List<ReviewMark> findByDecision(long decidedWith) {
+		return delegate.findByDecision(decidedWith);
+	}
+
+	@Override
 	public void save(ReviewMark mark) {
 		ReviewMark before = delegate.findByTransaction(mark.transactionId()).orElse(null);
 		delegate.save(mark);

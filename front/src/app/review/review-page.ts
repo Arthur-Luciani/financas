@@ -20,6 +20,8 @@ import { CategoryPicker } from '../shared/ui/category-picker';
 import { MAX_TITLE_LENGTH, normalize } from '../shared/rule-text';
 import { Notice, outcomeNotice } from '../shared/learned';
 import { cardKey } from '../shared/keys';
+import { PAGE_SIZE, clampPage, pageCount, pageSlice } from '../shared/pagination';
+import { Pagination } from '../shared/ui/pagination';
 import { RuleDialogStore } from '../shared/rule-dialog-store';
 import { editChanged, editLines, editTitle } from './edit';
 import { guessReason } from './guess';
@@ -62,7 +64,7 @@ interface Done {
  */
 @Component({
   selector: 'app-review-page',
-  imports: [CategoryPicker, EmptyState, Money, Tag, PrivacyToggle, Skeleton],
+  imports: [CategoryPicker, EmptyState, Money, Tag, PrivacyToggle, Skeleton, Pagination],
   templateUrl: './review-page.html',
   styleUrl: './review-page.css',
   host: { '(document:keydown)': 'onKey($event)' },
@@ -103,6 +105,21 @@ export class ReviewPage {
   protected readonly backLabel = computed(() => capitalize(this.monthLabel()) || 'Mês');
 
   protected readonly queue = signal<ReviewItem[]>([]);
+  /** A página de "A revisar" escolhida na paginação; `null` = a da pendente aberta (abrir outra volta a seguir). */
+  protected readonly listPage = signal<number | null>(null);
+  /** A página de "A revisar": a escolhida ou a que tem a pendente aberta (decidir a última da página leva à próxima). */
+  protected readonly queuePage = computed(() => {
+    const pages = pageCount(this.queue().length);
+    const chosen = this.listPage();
+    if (chosen !== null) {
+      return clampPage(chosen, pages);
+    }
+    const id = this.current()?.transaction.id;
+    const index = this.queue().findIndex((i) => i.transaction.id === id);
+    return index < 0 ? 1 : Math.floor(index / PAGE_SIZE) + 1;
+  });
+  /** As pendentes da página aberta, na ordem da fila. */
+  protected readonly queueRows = computed(() => pageSlice(this.queue(), this.queuePage()));
   /** As revisadas do mês, pela marca de revisão (o back as diz). */
   protected readonly reviewed = signal<ReviewedItem[]>([]);
   protected readonly joins = signal<JoinSuggestion[]>([]);
@@ -219,6 +236,12 @@ export class ReviewPage {
 
   constructor() {
     this.accounts.ensureLoaded();
+    // abrir outra pendente (escolher, pular, decidir) volta a lista para a página dela
+    const openId = computed(() => this.current()?.transaction.id ?? null);
+    effect(() => {
+      openId();
+      untracked(() => this.listPage.set(null));
+    });
     // a sugestão acompanha o item da vez
     effect((onCleanup) => {
       const item = this.current();

@@ -271,3 +271,66 @@ jornada('a cafeteria em O que o Cofre aprendeu: a etiqueta "Regra sugerida" e o 
   assert.equal(await editor.locator('.cond', { hasText: 'Valor' }).locator('input').first().inputValue(), '8,50', 'e com a faixa da proposta');
   assert.match(texto(await editor.locator('app-category-picker').innerText()), /Café/, 'e com a categoria dos 3 cafés');
 });
+
+// A fila de um mês com mais pendentes que uma página (#558, etapa 2): "A revisar" mostra 50 por vez, com a paginação no
+// fim, na ordem da fila; decidir a última pendente da página abre a próxima, e a lista vai junto. As pendentes são
+// lançadas à mão num mês antes da demonstração e desfeitas no fim, para as outras jornadas acharem a demo como era.
+jornada('a fila com mais de uma página: a paginação no fim de "A revisar" e decidir a última da página leva à próxima', async ({ page }) => {
+  const periodo = '2025-01';
+  const conta = (await api('/accounts')).find((c) => c.klass === 'ASSET' && c.type === 'CHECKING');
+  assert.ok(conta, 'a demonstração tem uma conta corrente acompanhada');
+  const alteracoes = [];
+  try {
+    for (let i = 1; i <= 55; i++) {
+      const lancada = await api('/transactions', {
+        metodo: 'POST',
+        corpo: { accountId: conta.id, amount: -(10 + i), postedOn: `${periodo}-15`, description: `Compra paginada ${i}` },
+      });
+      alteracoes.push(lancada.changeSetId);
+    }
+    const fila = (await api(`/review?month=${periodo}`)).pending;
+    assert.equal(fila.length, 55);
+
+    await abrir(page, `/revisar/${periodo}`);
+    const bloco = page.locator('.month-block', { has: page.getByRole('heading', { name: /^A revisar/ }) });
+    await bloco.getByRole('heading', { name: 'A revisar · 55' }).waitFor();
+    assert.equal(await bloco.locator('.row').count(), 50, 'a primeira página tem 50');
+    const paginas = bloco.locator('app-pagination');
+    assert.deepEqual((await paginas.locator('button').allInnerTexts()).map(texto), ['‹', '1', '2', '›']);
+
+    await paginas.getByRole('button', { name: '2', exact: true }).click();
+    assert.equal(await bloco.locator('.row').count(), 5, 'a segunda página tem o resto');
+    assert.deepEqual(
+      (await bloco.locator('.row-desc').allInnerTexts()).map(texto),
+      fila.slice(50).map((item) => texto(item.name)),
+      'na ordem da fila',
+    );
+    await paginas.getByRole('button', { name: '1', exact: true }).click();
+
+    // a última pendente da primeira página
+    await bloco.locator('.row').nth(49).click();
+    const nome = page.getByRole('textbox', { name: 'Nome desta transação' });
+    await page.waitForFunction(() => document.querySelector('.current .name-input')?.value === 'Compra paginada 50');
+    const contas = await api('/accounts');
+    const despesa = contas.find((c) => c.klass === 'EXPENSE' && c.parentId === null && !c.archived && c.closedOn === null && c.system === null);
+    assert.ok(despesa, 'a demonstração tem uma categoria de despesa');
+    await page.keyboard.press('/');
+    const busca = page.locator('.current app-category-picker .search input');
+    await busca.fill(despesa.name);
+    const resposta = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith(`/api/review/${fila[49].transaction.id}`));
+    await busca.press('Enter');
+    const decisao = await (await resposta).json();
+    alteracoes.push(decisao.changeSetId);
+
+    await bloco.getByRole('heading', { name: 'A revisar · 54' }).waitFor();
+    await page.waitForFunction(() => document.querySelector('.current .name-input')?.value === 'Compra paginada 51');
+    assert.equal(texto(await nome.inputValue()), 'Compra paginada 51', 'o cartão abre a próxima');
+    const ativa = bloco.locator('.row[aria-current="true"]');
+    assert.equal(texto(await ativa.locator('.row-desc').innerText()), 'Compra paginada 51', 'e a lista mostra ela aberta');
+  } finally {
+    for (const id of alteracoes.reverse()) {
+      await api(`/history/${id}/undo`, { metodo: 'POST', corpo: {} });
+    }
+  }
+  assert.equal((await api(`/review?month=${periodo}`)).pending.length, 0, 'a demo voltou como era');
+});

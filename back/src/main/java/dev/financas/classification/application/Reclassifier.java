@@ -217,9 +217,12 @@ public class Reclassifier {
 		}
 	}
 
-	/** A resolução gravada de cada transação (lidas de uma vez); calculada na hora se ainda não há. */
+	/** A resolução gravada de cada transação (lidas pelos ids delas); calculada na hora se ainda não há. */
 	public Map<Long, Resolution> resolutionsOf(Collection<Transaction> txs) {
-		Map<Long, Resolution> stored = resolutions.findAll();
+		if (txs.isEmpty()) {
+			return new HashMap<>();
+		}
+		Map<Long, Resolution> stored = resolutions.findByTransactions(txs.stream().map(Transaction::id).toList());
 		List<Transaction> missing = txs.stream().filter(tx -> !stored.containsKey(tx.id())).toList();
 		Classifier classifier = missing.isEmpty() ? null : classifierFor(missing);
 		Map<Long, Resolution> result = new HashMap<>();

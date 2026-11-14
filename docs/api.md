@@ -21,7 +21,7 @@ erros no formato `{code, message}`.
 | `POST` | `/api/transactions/{id}/classify` · `/split` · `/join` · `/separate` | Classificar, dividir, juntar, separar |
 | `POST` | `/api/transactions/{id}/split-bill` | Racha: a minha parte numa categoria e uma conta a receber por devedor (ADR-0048) |
 | `GET` | `/api/transactions/{id}/history` | A linha do tempo da transação |
-| `GET` | `/api/transactions/search` | A busca da tela Transações (sem período, só com `payeeId` ou `categoryId`: de qualquer data) |
+| `GET` | `/api/transactions/search` | A busca da tela Transações (sem período, só com `payeeId` ou `categoryId`: de qualquer data, uma página por vez, com `offset`, `limit` e o `total`) |
 | `GET` | `/api/transactions/{id}/resolution` | Favorecido, nome e regras que valem para ela |
 | `POST` | `/api/transactions/{id}/correction` · `/preview` | A correção da sidebar (escopo só esta, favorecido, regra; "aplicar também" em `adopt`) e a prévia, com as já classificadas à parte |
 | `GET` · `POST` | `/api/review` · `/api/review/{id}` | O mês na revisão (pendentes e revisadas) · classificar na revisão |

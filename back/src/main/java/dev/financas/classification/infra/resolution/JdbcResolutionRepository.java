@@ -2,7 +2,10 @@ package dev.financas.classification.infra.resolution;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -13,6 +16,7 @@ import dev.financas.classification.application.resolution.ResolutionRepository;
 import dev.financas.classification.domain.classifier.NameSource;
 import dev.financas.classification.domain.classifier.Resolution;
 import dev.financas.classification.domain.payee.PayeeNameSource;
+import dev.financas.classification.infra.Chunks;
 
 /** A resolução gravada, uma linha por transação; some junto com ela (FK em cascata). */
 @Repository
@@ -39,6 +43,18 @@ public class JdbcResolutionRepository implements ResolutionRepository {
 			.query((rs, i) -> all.put(rs.getLong("transaction_id"), map(rs)))
 			.list();
 		return all;
+	}
+
+	@Override
+	public Map<Long, Resolution> findByTransactions(Collection<Long> transactionIds) {
+		Map<Long, Resolution> found = new LinkedHashMap<>();
+		for (List<Long> chunk : Chunks.of(new LinkedHashSet<>(transactionIds))) {
+			jdbc.sql("SELECT * FROM transaction_resolution WHERE transaction_id IN (:ids)")
+				.param("ids", chunk)
+				.query((rs, i) -> found.put(rs.getLong("transaction_id"), map(rs)))
+				.list();
+		}
+		return found;
 	}
 
 	@Override

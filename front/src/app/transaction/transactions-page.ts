@@ -20,7 +20,7 @@ import {
 import { OverviewStore } from '../shared/overview-store';
 import { formatBrl, formatDayMonth, monthName } from '../shared/format';
 import { MonthSwitcher } from '../shared/month-switcher';
-import { clampPage, pageCount, pageSlice, resetPageOnChange, urlPage } from '../shared/pagination';
+import { PAGE_SIZE, clampPage, pageCount, pageSlice, resetPageOnChange, urlPage } from '../shared/pagination';
 import { ChipOption, Chips } from '../shared/ui/chips';
 import { Column, ColumnHead } from '../shared/ui/column-head';
 import { EmptyState } from '../shared/ui/empty-state';
@@ -110,6 +110,8 @@ export class TransactionsPage {
   protected readonly month = computed(() => this.period() ?? this.overview.lastMonth());
   protected readonly found = signal<SearchRow[]>([]);
   protected readonly spent = signal(0);
+  /** Quantas a busca achou: sem período, além da página que veio (a página é do servidor). */
+  protected readonly total = signal(0);
   protected readonly loading = signal(true);
   protected readonly query = signal('');
   protected readonly filter = signal<Filter>('all');
@@ -198,9 +200,12 @@ export class TransactionsPage {
   });
 
   private readonly url = urlPage();
+  /** Quantas linhas a paginação conta: sem período, o total do servidor; no mês, as linhas da lista. */
+  protected readonly pagedTotal = computed(() => (this.allDates() ? this.total() : this.rows().length));
   /** A página aberta (`?pagina=`), limitada ao que existe. */
-  protected readonly page = computed(() => clampPage(this.url.page(), pageCount(this.rows().length)));
-  protected readonly pageRows = computed(() => pageSlice(this.rows(), this.page()));
+  protected readonly page = computed(() => clampPage(this.url.page(), pageCount(this.pagedTotal())));
+  /** Sem período, o servidor já mandou só a página; no mês, a lista é cortada aqui. */
+  protected readonly pageRows = computed(() => (this.allDates() ? this.rows() : pageSlice(this.rows(), this.page())));
 
   protected readonly brl = formatBrl;
   protected readonly monthName = monthName;
@@ -225,7 +230,9 @@ export class TransactionsPage {
         this.loading.set(!this.overview.loaded());
         return;
       }
-      const filter = this.searchFilter(month, payeeId);
+      // sem período, a página vem do servidor (ADR-0052, item 6): mudar de página é outra busca
+      const page = this.allDates() ? this.url.page() : 1;
+      const filter = this.searchFilter(month, payeeId, page);
       const timer = setTimeout(
         () => {
           const sub = this.api.search(filter).subscribe((result) => {
@@ -236,6 +243,11 @@ export class TransactionsPage {
               this.payeeLabel.set(name);
             }
             this.spent.set(result.spent);
+            this.total.set(result.total);
+            // a página da URL passou do fim (a lista encolheu): vai para a última
+            if (this.allDates() && result.transactions.length === 0 && result.total > 0 && page > 1) {
+              this.url.go(pageCount(result.total));
+            }
             this.loading.set(false);
           });
           onCleanup(() => sub.unsubscribe());
@@ -246,7 +258,7 @@ export class TransactionsPage {
     });
   }
 
-  private searchFilter(month: string | null | undefined, payeeId: number | null): SearchFilter {
+  private searchFilter(month: string | null | undefined, payeeId: number | null, page: number): SearchFilter {
     const f = this.filter();
     const contaId = this.contaId();
     const category = contaId !== null ? String(contaId) : this.categoryFilter();
@@ -261,6 +273,8 @@ export class TransactionsPage {
       nature: f === 'all' || f === 'pending' || f === 'extraordinary' ? undefined : f,
       pending: f === 'pending' ? true : undefined,
       extraordinary: f === 'extraordinary' ? true : undefined,
+      offset: allDates ? (page - 1) * PAGE_SIZE : undefined,
+      limit: allDates ? PAGE_SIZE : undefined,
     };
   }
 
