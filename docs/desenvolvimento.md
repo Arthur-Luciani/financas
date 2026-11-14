@@ -122,7 +122,7 @@ mvn test -Dskip.installnodenpm -Dskip.npm -Dtest='dev.financas.ledger.**'   # te
 
 ### Sensores do banco
 
-Testes que apontam o acesso ao banco que não escala ([ADR-0052](adr/0052-sensores-do-acesso-ao-banco.md)). Hoje roda o
+Testes que apontam o acesso ao banco que não escala ([ADR-0052](adr/0052-sensores-do-acesso-ao-banco.md)). Roda o
 de **leitura completa** (`FullReadSensorTest`, ArchUnit): só as classes da lista de exceções dele chamam o `findAll` de
 um port, o `PayeeRepository.payees()` ou o `CompanyNames.load/byCnpj/activityClasses`; a chamada de dentro do próprio
 port ou das classes que o implementam não conta. E o de **comando repetido**, sobre o observador JDBC que o `FlowTest`
@@ -134,7 +134,13 @@ por SQL normalizado na execução, e a linha `SCAN <tabela>` numa tabela que cre
 sem filtro ou o filtro sem índice; o apelido do SQL volta à tabela). As tabelas estão classificadas em
 `DatabaseTables` (cresce com o histórico ou é cadastro, com o motivo), e a tabela nova sem classificação reprova o
 build (`DatabaseTablesTest`, em qualquer modo). O que roda fora de uma unidade (o Flyway, a semente, as conferências do
-próprio `FlowTest`) não é observado.
+próprio `FlowTest`) não é observado. E os de **escala**, comandos e linhas por rota (`ScaleSensor`): o `ScaleFlowTest`
+sincroniza só um mês pelo `FakePluggy` (o mês modelo do `HistoryGenerator`, as transações efetivadas de setembro das
+fixtures) e o `ScaleManyFlowTest`, o mesmo mês com os onze anteriores, num banco seu; as rotas quentes pedem o mesmo
+mês nos dois, e a classe que terminar por último compara. A rota que executa mais comandos com muito histórico é
+achado de comandos (o N+1), a que lê mais linhas, de linhas (a leitura sem limite), e a tabela das medidas de todas as
+rotas (pouco × muito) vai para a seção do sensor. Rodando só uma das duas classes, a seção não aparece. Rota quente nova
+entra na lista do `ScaleFlowTest`.
 
 - Cada achado diz onde está e o que fazer, e vai para `back/target/sensores/resumo.md` (a contagem na primeira linha,
   uma seção por sensor). O CI põe o arquivo no relatório da execução e, com achados, um aviso com a contagem.
@@ -143,8 +149,9 @@ próprio `FlowTest`) não é observado.
   [#558](https://github.com/Arthur-Luciani/financas/issues/558) corrige o que os sensores apontam, decide as exceções
   e a vira.
 - Cada sensor tem um autoteste que reprova no modo falha com uma fixture que viola (`boot/support/sensors/fixture` e
-  as unidades de fixture do `RepeatedStatementSensorTest` e do `QueryPlanSensorTest`, que também reprova se a versão do
-  SQLite mudar o formato do plano).
+  as unidades de fixture do `RepeatedStatementSensorTest`, do `QueryPlanSensorTest`, que também reprova se a versão do
+  SQLite mudar o formato do plano, e do `ScaleSensorTest`, com um controlador de fixture sobre um banco de um mês e um
+  de doze).
 
 ## Diagramas desenhados
 

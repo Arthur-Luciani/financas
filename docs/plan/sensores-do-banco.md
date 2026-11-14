@@ -382,3 +382,53 @@ executa mais comandos ou lê mais linhas no segundo caso: o N+1 e a leitura sem 
 - `node tools/verificar.mjs` verde.
 
 ### Handoff
+
+- **Feito**: no `boot/support/sensors`, o `HistoryGenerator` (o mês modelo são as transações efetivadas de setembro das
+  fixtures do Pluggy, repetidas em cada mês no mesmo dia e hora, com os mesmos favorecidos, descrições e valores e outro
+  id; e o saldo do banco como a soma delas), o `ScaleSensor` (as duas medidas por rota, os achados de comandos e de
+  linhas e a tabela) e o `ScaleSensorTest`. O `SensorReport` ganhou o `detail` (um bloco depois dos achados da seção:
+  a tabela). Em `boot/web/scale`, o `ScaleFlowTest` (pouco: só setembro de 2026) e o `ScaleManyFlowTest` (muito: o
+  mesmo setembro e os onze meses anteriores), que o estende e só troca a medida e o primeiro mês. A seção "Sensores do
+  banco" de `docs/desenvolvimento.md` ganhou os sensores de escala.
+- **Decisão da parada** (`/seguir A`): duas classes, cada uma com o seu banco-modelo, e a que terminar por último
+  compara as duas medidas (o `ScaleSensor.measured` guarda a primeira e compara quando chega a segunda, em qualquer
+  ordem). "A mesma transação" é a equivalente: achada no mês pedido pela descrição da transação modelo (a 6, o Pix ao
+  transporte, para o painel e o favorecido; a 3, a compra no débito, para a pendente da Revisar), o mesmo critério nas
+  duas. Rodando só uma das classes, a seção de escala não aparece.
+- **O relógio**: 1/10/2026, para a primeira sincronização (doze meses, `SyncWindow.first`) alcançar outubro de 2025;
+  setembro é o mês completo mais recente.
+- **Pegadinha: a abertura de saldo.** Ela é datada no primeiro dia com lançamento: com só setembro, cairia dentro do
+  mês pedido, e as rotas leriam uma transação a mais com pouco histórico (o `GET /api/transactions` dava 27 linhas com
+  pouco e 24 com muito). O saldo informado pelo `FakePluggy` é a soma do histórico (`HistoryGenerator.balance`), a
+  âncora bate e não há abertura em nenhuma das duas; o fluxo confere isso.
+- **Pegadinha: o favorecido** só tem id depois de cadastrado: o fluxo faz o `POST /api/payees` da transação do painel,
+  como a tela, antes de medir a busca pelo favorecido.
+- **O "controlador de teste" do autoteste** é um `record` com três handlers sobre um `JdbcClient` observado, cada um
+  numa `WorkUnit` com o nome da rota (como os autotestes das etapas 2 e 3, sem subir o Spring): a tabela inteira dá
+  achado de linhas; uma consulta por item, de comandos (e de linhas); o filtro pelo período, nenhum.
+- **O que o relatório mostra hoje**: 9 achados de escala, todos de **linhas** (nenhuma rota executa mais comandos com
+  mais histórico): `GET /api/rules/suggestions`, `GET /api/review`, `GET /api/month/{period}`,
+  `GET /api/transactions/search`, `GET /api/payees`, `GET /api/rules`, `GET /api/join-suggestions`, `GET /api/overview`
+  e `POST /api/review/{id}` (de 146 para 938 linhas). Não crescem: `GET /api/transactions/{id}`,
+  `GET /api/transactions/{id}/resolution` e `GET /api/transactions?from=&to=`. A busca pelo favorecido sem período
+  traz todas as datas por definição (o `TransactionSearchFlowTest` o fixa): é candidata a exceção → #558.
+- **Tempos** (Surefire): `ScaleFlowTest` 1,1 s e `ScaleManyFlowTest` 1,9 s no build completo (6,4 s rodando sozinho,
+  com a subida da JVM), longe dos 60 s. Soma das classes `*FlowTest`: 132,6 s antes (58 classes, `mvn install` do back,
+  na entrega) e 136,4 s depois (60 classes, `mvn -B clean install`; sem as duas novas, 133,5 s). 1454 testes; build
+  completo de 4 min 41 s. `node tools/verificar.mjs` verde.
+- **Pegadinha do ambiente** (nuvem): o Maven guardou no `~/.m2` a falha de download do Surefire 3.5.6 pelo proxy
+  (`*.lastUpdated`); apagar os `.lastUpdated` e baixar os jars com o `curl` resolveu.
+- **Chave em falha** (feito localmente, revertido): o `ScaleManyFlowTest` e o `ScaleFlowTest` reprovam, com os
+  achados `[Escala]` (e os dos outros sensores).
+- **Achados do `/code-review`**: as unidades drenadas perdidas se uma medida reprova (agora voltam num `finally`), o
+  `String.format` do id sem `Locale.ROOT`, o modelo que aceitaria dia 29 a 31 ou um dia diferente em UTC e no fuso do
+  Cofre (agora recusa), as duas escritas do relatório (a tabela entra antes dos achados) e a conferência das rotas que
+  só os achados faziam (a tabela também) → resolvidos aqui. A medida que não roda (só uma classe, ou a outra reprovou)
+  passava calada: a seção agora aparece já na primeira, dizendo que falta a outra → resolvido aqui; no modo falha, a
+  falta da segunda não reprova sozinha (a classe que reprovou já reprova o build) → descartado. Ficam: a unidade dos
+  executores dos eventos que a rota dispara não conta na medida → descartado (o contrato mede a unidade da rota; a do
+  executor tem os outros sensores, e neste fluxo o CNPJ e o email estão desligados); as rotas sem período (Favorecidos,
+  Regras, junções, A fazer) crescem por definição e viram achado → #558 (é ela que decide as exceções e os orçamentos);
+  o `FakePluggy` e o relógio estáticos divididos pelas duas classes → descartado (as classes rodam em sequência, como
+  as do `SourcesFlowTest`).
+- **Pendências**: nenhuma além das acima.
