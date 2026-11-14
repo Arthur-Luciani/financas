@@ -411,8 +411,13 @@ resultado na tela.
   qualquer época, porque a ordem dos pares empatados depende da ordem dos grupos (o "Parar se" não disparou: nenhum
   caso mudou). As duas consultas de todas as épocas partem das contas, como as da etapa 3; nenhuma tem `SCAN` de tabela
   que cresce.
-- **Relatório dos sensores** (`mvn -B clean install`, RESUMO_TESTES testes): RESUMO_ACHADOS.
-- **Tempo dos fluxos** (soma das 60 classes `*FlowTest` no Surefire): RESUMO_TEMPO.
+- **Relatório dos sensores** (`mvn -B clean install`, 1482 testes): 1088 → 1078 achados. Leitura
+  completa 60 → 55: saíram `SuggestionsUseCase.forTransaction` e `joins` (`TransactionRepository.findAll` e
+  `DismissalRepository.findAll`, quatro) e o `DismissalRepository.findAll(RULE)` da lista de Favorecidos; ficou o de
+  `MERGE` (veja as pendências). Plano 86 → 82 (os `SCAN` das duas rotas). Escala 6 → 4: `GET /api/rules/suggestions`
+  12/12 comandos e 37/301 linhas → 15/15 e 25/25; `GET /api/join-suggestions` 10/10 e 34/298 → 2/2 e 5/5. Comando
+  repetido 936 → 937 (aviso).
+- **Tempo dos fluxos** (soma das 60 classes `*FlowTest` no Surefire): 138,0 s antes, 139,3 s depois.
 - **Pendências**: os descartes de junção de favorecidos na lista de Favorecidos (`ListPayeesUseCase`,
   `DismissalRepository.findAll(MERGE)`) → etapa 7 da #558 (a lista paginada calcula as junções da página); a janela das
   dicas em `GET /api/payees` (46 → 91 linhas, da parada da etapa 3) → etapa 9 da #558 (como o sensor de escala trata a
