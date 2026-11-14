@@ -15,6 +15,7 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 import dev.financas.boot.support.TestDatabase;
+import dev.financas.classification.application.resolution.ResolutionRepository;
 import dev.financas.classification.application.suggestion.DismissalRepository.Kind;
 import dev.financas.classification.domain.classifier.NameSource;
 import dev.financas.classification.domain.classifier.Resolution;
@@ -176,6 +177,35 @@ class ClassificationPersistenceTest {
 		assertThat(resolutions.findAll()).containsEntry(tx.id(), second).hasSize(1);
 		transactions.delete(tx.id());
 		assertThat(resolutions.find(tx.id())).isEmpty();
+	}
+
+	@Test
+	void theUseOfEachRuleIsCountedOncePerTransactionWithTheLatestDate() {
+		JdbcTransactionRepository transactions = new JdbcTransactionRepository(jdbc);
+		Account suspense = accounts.findSystem(SystemAccount.SUSPENSE);
+		Rule naming = rules.save(new Rule(null, 1, true, Rule.Conditions.builder().direction(Direction.OUT).build(),
+				new Rule.Actions("Dia 5", null, false)));
+		Rule account = rules.save(new Rule(null, 1, true, Rule.Conditions.builder().direction(Direction.IN).build(),
+				new Rule.Actions(null, market.id(), true)));
+		Rule unused = rules.save(new Rule(null, 1, true, Rule.Conditions.builder().days(5, 5).build(),
+				new Rule.Actions("Nunca", null, false)));
+		long[] ids = new long[3];
+		LocalDate[] days = { LocalDate.of(2026, 8, 5), LocalDate.of(2026, 9, 1), LocalDate.of(2026, 7, 1) };
+		for (int i = 0; i < ids.length; i++) {
+			Entry fact = Entry.fact(checking, new BigDecimal("-10.00"), days[i], EntryStatus.POSTED, Channel.PIX, "PIX",
+					null);
+			ids[i] = transactions.save(Transaction.pending(days[i], fact, suspense)).id();
+		}
+		// a mesma regra em duas colunas conta uma vez; a regra que sumiu do cadastro não aparece
+		resolutions.save(ids[0], new Resolution(null, null, null, "Dia 5", NameSource.RULE, naming.id(), naming.id(), null));
+		resolutions.save(ids[1], new Resolution(null, null, null, "PIX", NameSource.REPORTED, null, account.id(),
+				account.id()));
+		resolutions.save(ids[2], new Resolution(null, null, null, "Dia 5", NameSource.RULE, naming.id(), 999L, null));
+
+		assertThat(resolutions.ruleUses()).containsOnlyKeys(naming.id(), account.id())
+			.containsEntry(naming.id(), new ResolutionRepository.RuleUse(2, LocalDate.of(2026, 8, 5)))
+			.containsEntry(account.id(), new ResolutionRepository.RuleUse(1, LocalDate.of(2026, 9, 1)))
+			.doesNotContainKey(unused.id());
 	}
 
 	@Test

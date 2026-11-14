@@ -130,6 +130,21 @@ public class RecordingTransactionRepository implements TransactionRepository {
 		return delegate.hasEntriesAfter(accountId, date);
 	}
 
+	@Override
+	public Map<LocalDate, BigDecimal> balances(long accountId, Collection<LocalDate> dates, BalanceMode mode) {
+		return delegate.balances(accountId, dates, mode);
+	}
+
+	@Override
+	public Optional<LocalDate> firstPostedOn(long accountId) {
+		return delegate.firstPostedOn(accountId);
+	}
+
+	@Override
+	public Optional<LocalDate> lastPostedOn(long accountId, LocalDate upTo) {
+		return delegate.lastPostedOn(accountId, upTo);
+	}
+
 	private static AggregateKey key(long id) {
 		return new AggregateKey(LedgerAggregates.TRANSACTION, id);
 	}

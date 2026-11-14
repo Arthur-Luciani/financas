@@ -1,9 +1,11 @@
 package dev.financas.insights.application.coverage;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.stereotype.Component;
 
@@ -12,10 +14,11 @@ import dev.financas.ledger.application.account.AccountRepository;
 import dev.financas.ledger.application.balance.BalanceAssertionRepository;
 import dev.financas.ledger.application.transaction.TransactionRepository;
 import dev.financas.ledger.domain.account.Account;
+import dev.financas.ledger.domain.balance.BalanceAssertion;
 import dev.financas.ledger.domain.balance.BalanceCheck;
 import dev.financas.ledger.domain.balance.Coverage;
 import dev.financas.ledger.domain.balance.DateRange;
-import dev.financas.ledger.domain.transaction.Transaction;
+import dev.financas.ledger.domain.balance.BalanceMode;
 
 /**
  * Lê a cobertura das contas acompanhadas (ADR-0014, item 11; ADR-0019): as âncoras de cada uma,
@@ -43,11 +46,11 @@ public class CoverageReader {
 	/**
 	 * Uma conta acompanhada e o que se sabe da conferência dela.
 	 *
-	 * @param transactions as transações com lançamento na conta
-	 * @param checks       as âncoras, por data, conferidas
-	 * @param ranges       os intervalos cobertos
+	 * @param hasTransactions se alguma transação tem lançamento na conta
+	 * @param checks          as âncoras, por data, conferidas
+	 * @param ranges          os intervalos cobertos
 	 */
-	public record AccountCoverage(Account account, List<Transaction> transactions, List<BalanceCheck> checks,
+	public record AccountCoverage(Account account, boolean hasTransactions, List<BalanceCheck> checks,
 			List<DateRange> ranges) {
 
 		/** A âncora mais recente; nula se não há. */
@@ -65,13 +68,21 @@ public class CoverageReader {
 		return accounts.findAll().stream().filter(account -> account.ref().isTracked()).map(this::of).toList();
 	}
 
+	/**
+	 * A cobertura da conta sem trazer as transações dela (#558, etapa 3): o saldo de cada âncora e o primeiro dia
+	 * agregados no banco, como {@code BalanceCheck.of} e {@code Coverage.startOfData} os contam.
+	 */
 	public AccountCoverage of(Account account) {
-		List<Transaction> all = transactions.findByAccount(account.id());
-		List<BalanceCheck> checks = anchors.findByAccount(account.id())
-			.stream()
-			.map(anchor -> BalanceCheck.of(anchor, all))
+		List<BalanceAssertion> assertions = anchors.findByAccount(account.id());
+		Map<LocalDate, BigDecimal> computed = transactions.balances(account.id(),
+				assertions.stream().map(BalanceAssertion::date).toList(), BalanceMode.POSTED);
+		List<BalanceCheck> checks = assertions.stream()
+			.map(anchor -> new BalanceCheck(anchor, computed.get(anchor.date())))
 			.toList();
-		return new AccountCoverage(account, all, checks, Coverage.of(checks, Coverage.startOfData(account.id(), all)));
+		LocalDate start = transactions.firstPostedOn(account.id()).orElse(null);
+		// o lançamento removido não dá o início, mas a transação dele continua na conta
+		boolean hasTransactions = start != null || transactions.hasEntries(account.id());
+		return new AccountCoverage(account, hasTransactions, checks, Coverage.of(checks, start));
 	}
 
 	/** A cobertura por mês, juntando as contas. */

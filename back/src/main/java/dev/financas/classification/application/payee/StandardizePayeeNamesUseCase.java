@@ -9,7 +9,10 @@ import java.util.Optional;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import dev.financas.classification.application.Also;
 import dev.financas.classification.application.Reclassifier;
+import dev.financas.classification.application.tally.CounterpartyTally;
+import dev.financas.classification.application.tally.TallyRepository;
 import dev.financas.classification.application.company.CompanyNames;
 import dev.financas.classification.domain.classifier.Candidates;
 import dev.financas.classification.domain.classifier.Classifier;
@@ -20,9 +23,7 @@ import dev.financas.classification.domain.payee.PayeeNames;
 import dev.financas.history.application.ChangeRecorder;
 import dev.financas.history.application.Recorded;
 import dev.financas.history.domain.ChangeCause;
-import dev.financas.ledger.application.transaction.TransactionRepository;
 import dev.financas.ledger.domain.transaction.ReportedCounterparty;
-import dev.financas.ledger.domain.transaction.Transaction;
 
 /**
  * Padronizar nomes (#145): grava como apelido o nome que o banco manda todo em maiúsculas, escrito como
@@ -34,7 +35,7 @@ public class StandardizePayeeNamesUseCase {
 
 	private final PayeeRepository payees;
 
-	private final TransactionRepository transactions;
+	private final TallyRepository tallies;
 
 	private final Reclassifier reclassifier;
 
@@ -44,12 +45,12 @@ public class StandardizePayeeNamesUseCase {
 
 	private final CompanyNames companyNames;
 
-	public StandardizePayeeNamesUseCase(PayeeRepository payees, TransactionRepository transactions,
+	public StandardizePayeeNamesUseCase(PayeeRepository payees, TallyRepository tallies,
 			Reclassifier reclassifier, EditPayeesUseCase editPayees, ChangeRecorder recorder,
 			CompanyNames companyNames) {
 		this.companyNames = companyNames;
 		this.payees = payees;
-		this.transactions = transactions;
+		this.tallies = tallies;
 		this.reclassifier = reclassifier;
 		this.editPayees = editPayees;
 		this.recorder = recorder;
@@ -91,8 +92,9 @@ public class StandardizePayeeNamesUseCase {
 	}
 
 	private List<Candidate> candidates() {
-		List<Transaction> all = transactions.findAll();
-		Classifier classifier = reclassifier.classifierFor(all);
+		List<CounterpartyTally> all = tallies.byCounterparty();
+		Classifier classifier = reclassifier.classifierFor(List.of(), Also.NOTHING,
+				all.stream().map(CounterpartyTally::counterparty).filter(Objects::nonNull).distinct().toList());
 		List<Payee> registered = payees.findAll();
 		Map<String, String> companies = companyNames.byCnpj(Candidates.cnpjs(registered, List.of()));
 		List<Candidate> result = new ArrayList<>();
@@ -116,15 +118,14 @@ public class StandardizePayeeNamesUseCase {
 	}
 
 	/**
-	 * O nome como a fonte informou, com os acentos: o da primeira transação do favorecido; sem
-	 * transação, o nome do identificador (a chave).
+	 * O nome como a fonte informou, com os acentos: o da primeira transação do favorecido (pelos grupos da
+	 * contraparte, na ordem da primeira de cada um); sem transação, o nome do identificador (a chave).
 	 */
-	private static String reportedNameOf(Payee payee, Classifier classifier, List<Transaction> all) {
+	private static String reportedNameOf(Payee payee, Classifier classifier, List<CounterpartyTally> all) {
 		Optional<String> reported = all.stream()
-			.filter(tx -> !tx.facts().isEmpty())
-			.filter(tx -> classifier.payeeOf(tx).filter(p -> Objects.equals(p.id(), payee.id())).isPresent())
-			.map(tx -> tx.facts().getFirst().counterparty())
+			.map(CounterpartyTally::counterparty)
 			.filter(Objects::nonNull)
+			.filter(counterparty -> classifier.payeeOf(counterparty).filter(p -> Objects.equals(p.id(), payee.id())).isPresent())
 			.map(ReportedCounterparty::name)
 			.filter(name -> name != null && !name.isBlank())
 			.map(String::strip)

@@ -2,6 +2,7 @@ package dev.financas.classification.infra.resolution;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -43,6 +44,27 @@ public class JdbcResolutionRepository implements ResolutionRepository {
 			.query((rs, i) -> all.put(rs.getLong("transaction_id"), map(rs)))
 			.list();
 		return all;
+	}
+
+	@Override
+	public Map<Long, RuleUse> ruleUses() {
+		// parte das regras (cadastro) para as resoluções que as citam, pelos índices da V23; o UNION conta a
+		// transação uma vez por regra, mesmo que ela a siga por mais de uma coluna
+		Map<Long, RuleUse> uses = new LinkedHashMap<>();
+		jdbc.sql("""
+				SELECT f.rule_id, count(*) AS n, max(t.date) AS last FROM (
+				    SELECT ru.id AS rule_id, r.transaction_id FROM rule ru
+				        CROSS JOIN transaction_resolution r ON r.account_rule_id = ru.id
+				    UNION SELECT ru.id, r.transaction_id FROM rule ru
+				        CROSS JOIN transaction_resolution r ON r.name_rule_id = ru.id
+				    UNION SELECT ru.id, r.transaction_id FROM rule ru
+				        CROSS JOIN transaction_resolution r ON r.extraordinary_rule_id = ru.id
+				) f CROSS JOIN ledger_transaction t ON t.id = f.transaction_id
+				GROUP BY f.rule_id ORDER BY f.rule_id""")
+			.query((rs, i) -> uses.put(rs.getLong("rule_id"),
+					new RuleUse(rs.getInt("n"), LocalDate.parse(rs.getString("last")))))
+			.list();
+		return uses;
 	}
 
 	@Override
