@@ -1,5 +1,6 @@
 package dev.financas.classification.infra.tally;
 
+import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
@@ -8,6 +9,7 @@ import java.util.List;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
+import dev.financas.classification.application.tally.CounterpartyTally;
 import dev.financas.classification.application.tally.TallyRepository;
 import dev.financas.classification.domain.guess.CategoryGuesses;
 import dev.financas.classification.domain.rule.Direction;
@@ -25,9 +27,8 @@ import dev.financas.ledger.domain.transaction.ReportedCounterparty;
 public class JdbcTallyRepository implements TallyRepository {
 
 	/** As colunas da contraparte informada no fato {@code f}, na ordem do {@code GROUP BY}. */
-	static final String COUNTERPARTY = """
-			f.counterparty_name, f.counterparty_document, f.counterparty_person_type, f.counterparty_bank,
-			f.counterparty_branch, f.counterparty_account_number""";
+	static final String COUNTERPARTY = "f.counterparty_name, f.counterparty_document, f.counterparty_person_type,"
+			+ " f.counterparty_bank, f.counterparty_branch, f.counterparty_account_number";
 
 	/** A chave de ordem de uma transação: a data e o id, como o Livro as lê ({@code ORDER BY t.date, t.id}). */
 	static final String ORDER_KEY = "t.date || ' ' || printf('%019d', t.id)";
@@ -40,11 +41,10 @@ public class JdbcTallyRepository implements TallyRepository {
 
 	@Override
 	public List<CategoryGuesses.Tally> classified() {
-		return jdbc.sql("SELECT " + COUNTERPARTY + """
-				,
+		return jdbc.sql("""
+				SELECT %s,
 				    CASE WHEN CAST(f.amount AS REAL) < 0 THEN 'OUT' ELSE 'IN' END AS direction,
-				    c.account_id, count(*) AS n, max(t.date) AS latest, min(""" + ORDER_KEY + """
-				) AS first
+				    c.account_id, count(*) AS n, max(t.date) AS latest, min(%s) AS first
 				FROM account a
 				CROSS JOIN entry c ON c.account_id = a.id AND c.role = 'COUNTER'
 				CROSS JOIN ledger_transaction t ON t.id = c.transaction_id
@@ -54,10 +54,51 @@ public class JdbcTallyRepository implements TallyRepository {
 				    AND NOT EXISTS (SELECT 1 FROM entry x JOIN account s ON s.id = x.account_id
 				        WHERE x.transaction_id = t.id AND s.system_code = 'SUSPENSE')
 				GROUP BY 1, 2, 3, 4, 5, 6, 7, 8
-				ORDER BY first""")
+				ORDER BY first""".formatted(COUNTERPARTY, ORDER_KEY))
 			.query((rs, i) -> new CategoryGuesses.Tally(counterparty(rs), Direction.valueOf(rs.getString("direction")),
 					rs.getLong("account_id"), rs.getInt("n"), LocalDate.parse(rs.getString("latest"))))
 			.list();
+	}
+
+	@Override
+	public List<CounterpartyTally> byCounterparty() {
+		// a soma é em centavos inteiros (exata): o sum() do SQLite sobre TEXT passaria por REAL; round(valor * 100)
+		// devolve o centavo exato de um valor com duas casas
+		String perTransaction = """
+				SELECT %s,
+				    CASE WHEN (SELECT count(*) FROM entry x WHERE x.transaction_id = t.id AND x.role = 'FACT') = 1
+				        THEN f.account_id END AS fact_account,
+				    (SELECT sum(CAST(round(x.amount * 100) AS INTEGER)) FROM entry x
+				        WHERE x.transaction_id = t.id AND x.role = 'FACT') AS cents,
+				    EXISTS (SELECT 1 FROM entry x JOIN account s ON s.id = x.account_id
+				        WHERE x.transaction_id = t.id AND s.system_code = 'SUSPENSE') AS pending,
+				    %s AS k
+				FROM account a
+				CROSS JOIN entry f ON f.account_id = a.id AND f.role = 'FACT'
+				CROSS JOIN ledger_transaction t ON t.id = f.transaction_id
+				WHERE f.id = (SELECT min(x.id) FROM entry x WHERE x.transaction_id = t.id AND x.role = 'FACT')"""
+			.formatted(COUNTERPARTY, ORDER_KEY);
+		return jdbc.sql("""
+				SELECT %s, g.fact_account, count(*) AS n, sum(g.cents) AS cents, min(g.k) AS first,
+				    max(g.k) AS latest, max(CASE WHEN g.pending THEN g.k END) AS latest_pending
+				FROM (%s) g
+				GROUP BY 1, 2, 3, 4, 5, 6, 7
+				ORDER BY first""".formatted(COUNTERPARTY.replace("f.", "g."), perTransaction))
+			.query((rs, i) -> {
+				long factAccount = rs.getLong("fact_account");
+				Long factAccountId = rs.wasNull() ? null : factAccount;
+				String pending = rs.getString("latest_pending");
+				return new CounterpartyTally(counterparty(rs), factAccountId, rs.getInt("n"),
+						BigDecimal.valueOf(rs.getLong("cents"), 2), at(rs.getString("first")), at(rs.getString("latest")),
+						pending == null ? null : at(pending));
+			})
+			.list();
+	}
+
+	/** A transação pela chave de ordem ({@link #ORDER_KEY}): a data e o id. */
+	private static CounterpartyTally.At at(String key) {
+		int space = key.indexOf(' ');
+		return new CounterpartyTally.At(LocalDate.parse(key.substring(0, space)), Long.parseLong(key.substring(space + 1)));
 	}
 
 	/** A contraparte informada nas colunas {@link #COUNTERPARTY}, como o Livro a monta ao ler o lançamento. */

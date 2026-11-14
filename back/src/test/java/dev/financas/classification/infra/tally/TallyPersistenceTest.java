@@ -13,6 +13,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 import dev.financas.boot.support.TestDatabase;
+import dev.financas.classification.application.tally.CounterpartyTally;
 import dev.financas.classification.domain.guess.CategoryGuesses;
 import dev.financas.ledger.domain.account.Account;
 import dev.financas.ledger.domain.account.AccountClass;
@@ -107,6 +108,33 @@ class TallyPersistenceTest {
 		assertThat(found).isEqualTo(CategoryGuesses.tallies(transactions.findAll()));
 		assertThat(found).hasSize(7);
 		assertThat(found.getFirst().direction().name()).isEqualTo("IN");
+	}
+
+	@Test
+	void theCounterpartyGroupsAreTheJavaCountOverTheSameTransactions() {
+		ReportedCounterparty padaria = new ReportedCounterparty("Padaria Pão", null, PersonType.COMPANY, null);
+		ReportedCounterparty pessoa = new ReportedCounterparty("Beltrano", "123.456.789-09", PersonType.INDIVIDUAL,
+				new CounterpartyAccount("033", "1", "999"));
+		classified(checking, "-12.35", DAY.plusDays(9), padaria, restaurants);
+		classified(checking, "-10.10", DAY, padaria, restaurants);
+		classified(card, "-0.07", DAY.plusDays(2), padaria, market);
+		classified(checking, "1234567.89", DAY.minusDays(3), padaria, restaurants);
+		classified(checking, "-50.00", DAY.plusDays(4), pessoa, market);
+		classified(checking, "-7.00", DAY.plusDays(5), null, market);
+		transactions.save(pending(checking, "-8.20", DAY.plusDays(1), padaria));
+		transactions.save(pending(checking, "-8.30", DAY.minusDays(1), padaria));
+		// a transferência entre contas próprias: dois fatos, o primeiro dá a contraparte e a conta fica de fora
+		Transaction out = transactions.save(pending(checking, "-100.00", DAY.plusDays(3), pessoa));
+		Transaction in = transactions.save(pending(card, "100.00", DAY.plusDays(3), padaria));
+		transactions.saveAll(List.of(out.join(in, ClassificationSource.MANUAL)), List.of(in.id()));
+
+		List<CounterpartyTally> found = tallies.byCounterparty();
+
+		assertThat(found).isEqualTo(CounterpartyTally.of(transactions.findAll()));
+		assertThat(found).filteredOn(tally -> tally.factAccountId() == null).hasSize(1);
+		assertThat(found.stream().filter(tally -> padaria.equals(tally.counterparty())
+				&& Long.valueOf(checking.id()).equals(tally.factAccountId())).findFirst().orElseThrow().total())
+			.isEqualByComparingTo("1234528.94");
 	}
 
 	@Test

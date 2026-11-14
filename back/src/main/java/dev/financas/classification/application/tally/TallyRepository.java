@@ -16,4 +16,7 @@ public interface TallyRepository {
 	 * direção e conta; na ordem da primeira transação de cada grupo (como {@link CategoryGuesses#tallies}).
 	 */
 	List<CategoryGuesses.Tally> classified();
+
+	/** Os grupos pela contraparte do primeiro fato ({@link CounterpartyTally}), na ordem da primeira transação de cada um. */
+	List<CounterpartyTally> byCounterparty();
 }
