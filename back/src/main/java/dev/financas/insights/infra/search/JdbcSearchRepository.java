@@ -74,15 +74,15 @@ public class JdbcSearchRepository implements SearchRepository {
 
 	private static Where where(Scope scope) {
 		List<String> conditions = new ArrayList<>();
-		conditions.add("1 = 1");
-		if (scope.payeeId() != null) {
+				if (scope.payeeId() != null) {
 			conditions.add("t.id IN (SELECT r.transaction_id FROM transaction_resolution r WHERE r.payee_id = :payee)");
 		}
 		if (scope.categoryId() != null) {
+			// parte das contas (a categoria e as filhas, pelo índice de parent_id) para os lançamentos delas
 			conditions.add("""
-					EXISTS (SELECT 1 FROM entry c JOIN account a ON a.id = c.account_id
-					    WHERE c.transaction_id = t.id AND c.role = 'COUNTER' AND c.status <> 'REMOVED'
-					    AND (a.id = :category OR a.parent_id = :category))""");
+					t.id IN (SELECT c.transaction_id FROM entry c
+					    WHERE c.account_id IN (SELECT a.id FROM account a WHERE a.id = :category OR a.parent_id = :category)
+					    AND c.role = 'COUNTER' AND c.status <> 'REMOVED')""");
 		}
 		if (scope.pending() != null) {
 			conditions.add((scope.pending() ? "" : "NOT ") + """
@@ -105,6 +105,7 @@ public class JdbcSearchRepository implements SearchRepository {
 			}
 			return with;
 		};
-		return new Where(String.join(" AND ", conditions), params);
+		// o caso de uso só chega aqui com o favorecido ou a contrapartida, que limitam pelo índice
+		return new Where(conditions.isEmpty() ? "1 = 1" : String.join(" AND ", conditions), params);
 	}
 }
