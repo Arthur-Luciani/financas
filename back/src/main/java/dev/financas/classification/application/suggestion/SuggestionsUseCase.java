@@ -58,9 +58,10 @@ public class SuggestionsUseCase {
 
 	public List<RuleSuggestion> forTransaction(long transactionId) {
 		Transaction tx = transactions.findExisting(transactionId);
-		Classifier classifier = reclassifier.classifier();
+		List<Transaction> all = transactions.findAll();
+		Classifier classifier = reclassifier.classifierFor(all);
 		return RuleSuggestions
-			.forTransaction(tx, transactions.findAll(), classifier, dismissals.findAll(DismissalRepository.Kind.RULE),
+			.forTransaction(tx, all, classifier, dismissals.findAll(DismissalRepository.Kind.RULE),
 					LocalDate.now(clock))
 			.stream()
 			.map(s -> {
@@ -86,8 +87,9 @@ public class SuggestionsUseCase {
 
 	/** As junções sugeridas, das datas mais próximas. */
 	public List<Join> joins() {
-		Classifier classifier = reclassifier.classifier();
-		return JoinSuggestions.find(transactions.findAll(), classifier, dismissals.findAll(DismissalRepository.Kind.JOIN))
+		List<Transaction> all = transactions.findAll();
+		Classifier classifier = reclassifier.classifierFor(all);
+		return JoinSuggestions.find(all, classifier, dismissals.findAll(DismissalRepository.Kind.JOIN))
 			.stream()
 			.map(s -> new Join(s, classifier.resolve(s.first()).name(), classifier.resolve(s.second()).name()))
 			.toList();

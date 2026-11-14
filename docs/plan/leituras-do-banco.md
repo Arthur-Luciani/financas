@@ -103,6 +103,43 @@ devolvendo só as candidatas, e decide o mesmo que decidiria com o cadastro inte
 
 ### Handoff
 
+- **Feito**: o `Candidates` (domínio, `classification/domain/classifier`) é o filtro puro: os identificadores das
+  contrapartes, os sujeitos dos fatos (`Candidates.Subject`: conta, documento, direção, valor, dia, chave do nome e da
+  descrição), o `mayMatch` das regras, as contas citadas e os CNPJs; e o `Candidates.of`, que tira o classificador do
+  cadastro inteiro em memória (a referência). O `Reclassifier.classifier()` deu lugar ao `classifierFor(txs)` e ao
+  `classifierFor(txs, Also)`; o `Also` (application) diz o que a operação cita além das transações (favorecidos e
+  contas por id, regras por id; o favorecido citado traz todas as regras dele). Os ports ganharam
+  `PayeeRepository.findOwners`/`findByIds`, `AccountRepository.findSystemAccounts`/`findByIds` e
+  `CompanyEntryRepository.findByCnpjs`; o port novo `CandidateRuleRepository` (o `JdbcCandidateRuleRepository`, com a
+  lista `VALUES` e o `instr`). O `CompanyNames` só tem `load`, `byCnpj` e `activityClasses` pelos CNPJs (e o `of(payee)`).
+  Tudo em pedaços (`classification/infra/Chunks`, 400 valores; 100 sujeitos por consulta).
+- **Testes**: `CandidatesPropertyTest` (jqwik: `apply`, `reapply`, `resolve`, `decide`, `payeeOf`, `matching`,
+  `followedRule`, `groupKeyOf`, `payeeNameOf`, `hasRuleToOwnAccount` e `canCounter` iguais; e as candidatas são um
+  subconjunto com toda regra que casa; quebrar o filtro do dia de propósito reprova) e `CandidatesPersistenceTest` (o
+  SQL devolve o mesmo que o `mayMatch`, condição por condição, um sujeito por vez e 300 de uma vez, e as leituras por
+  chave). O `FullReadSensorTest` passou a conferir que `CompanyNames` e `Reclassifier.classifier` não aparecem.
+- **Decisões**: as regras de um favorecido achado entram todas, ligadas ou não (o `PayeeRules`, o
+  `hasRuleToOwnAccount` e o `lastChange` olham todas, sem filtrar pela direção); as sem favorecido entram ligadas e
+  admitidas por algum sujeito, e o meio não filtra (superconjunto). As contas dos lançamentos das transações entram
+  (o palpite pergunta `canCounter` pelas contas do histórico). Os nomes de empresa entram pelos CNPJs dos favorecidos e
+  pelos documentos informados. Quem percorre todas as transações (prévia, sugestões, reaplicar, a lista de
+  favorecidos) monta com todas: continua equivalente, e as etapas 2, 5 e 7 limitam essas leituras.
+- **Relatório dos sensores** (`mvn -B clean install`, 1462 testes): 902 → 1152 achados. Leitura completa 80 → 70: saíram
+  `Reclassifier.classifier` (4), `Reclassifier.payees`, `CompanyNames.load`/`activityClasses` e os chamadores de
+  `CompanyNames` (`ReviewUseCase.queue`, `StandardizePayeeNamesUseCase.candidates`, `PayeeController.changed`,
+  `ListPayeesUseCase.execute`) e uma das duas de `CorrectTransactionUseCase.preview`; entraram `EditRulesUseCase.list`
+  (`RuleRepository.findAll`) e `ListPayeesUseCase.execute` (`PayeeRepository.findAll`), as listas que a etapa 7 pagina.
+  Plano 156 → 119; escala igual (9 rotas; `GET /api/transactions/{id}/resolution` 10/10 comandos, 14/14 linhas).
+  Comando repetido 657 → 954 → ver a pegadinha.
+- **Tempo dos fluxos** (soma das 60 classes `*FlowTest` no Surefire): 121,1 s antes, 126,8 s depois.
+- **Pegadinha**: o comando repetido subiu porque a montagem sobre todas as transações vira várias consultas em pedaços
+  (`JdbcPayeeRepository.load`, `findCandidates`) e algumas operações montam mais de uma vez (a correção remonta depois
+  de gravar o favorecido ou a regra, como antes). É aviso, e cai quando as etapas 2 e 5 limitarem o que entra
+  → resolvida nas etapas 2 e 5 (o resto das gravações, #565).
+- **Para a etapa 2**: o `classifierFor` já recebe só as transações que a tela olha; filtrar a Revisar pelo mês reduz
+  junto as consultas do classificador. O `refreshResolutions(ids)` ainda lê transação por transação (`findById` +
+  `resolutions.find` num laço) → etapa 5.
+
 ## 2. As telas pelo mês e pelos ids
 
 **Revisar:** não — decisão do usuário.

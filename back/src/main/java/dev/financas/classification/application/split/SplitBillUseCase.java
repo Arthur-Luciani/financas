@@ -122,7 +122,7 @@ public class SplitBillUseCase {
 				debtorAccounts.add(account);
 				allocations.add(new Allocation(account, debtor.amount()));
 			}
-			String name = reclassifier.classifier().resolve(tx).name();
+			String name = reclassifier.classifierFor(List.of(tx)).resolve(tx).name();
 			Transaction saved = transactions.save(tx.split(allocations, ClassificationSource.MANUAL));
 			for (int i = 0; i < debtorAccounts.size(); i++) {
 				for (long payeeId : command.debtors().get(i).payeeIds()) {

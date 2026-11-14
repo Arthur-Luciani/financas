@@ -1,5 +1,6 @@
 package dev.financas.ledger.application.account;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -59,6 +60,16 @@ public class RecordingAccountRepository implements AccountRepository {
 	@Override
 	public Account findSystem(SystemAccount code) {
 		return delegate.findSystem(code);
+	}
+
+	@Override
+	public List<Account> findSystemAccounts() {
+		return delegate.findSystemAccounts();
+	}
+
+	@Override
+	public List<Account> findByIds(Collection<Long> ids) {
+		return delegate.findByIds(ids);
 	}
 
 	private static AggregateKey key(long id) {

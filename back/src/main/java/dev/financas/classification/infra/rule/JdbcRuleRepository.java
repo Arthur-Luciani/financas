@@ -104,7 +104,7 @@ public class JdbcRuleRepository implements RuleRepository {
 			.param("updatedAt", StampColumns.updatedAt(rule.stamp()));
 	}
 
-	private static Rule map(ResultSet rs) throws SQLException {
+	static Rule map(ResultSet rs) throws SQLException {
 		String channels = rs.getString("channels");
 		String direction = rs.getString("direction");
 		Rule.Conditions when = new Rule.Conditions(longOrNull(rs, "payee_id"),
