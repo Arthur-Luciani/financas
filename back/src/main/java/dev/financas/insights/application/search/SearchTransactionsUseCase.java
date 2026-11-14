@@ -131,7 +131,7 @@ public class SearchTransactionsUseCase {
 			Map<Long, SearchLabels> labels = labels(lot);
 			TransactionSearch found = TransactionSearch.of(lot, filter, plan, labels);
 			for (Transaction tx : found.transactions()) {
-				if (total >= page.offset() && total < page.offset() + page.limit()) {
+				if (total >= page.offset() && total < (long) page.offset() + page.limit()) {
 					kept.add(tx);
 					keptLabels.put(tx.id(), labels.get(tx.id()));
 				}

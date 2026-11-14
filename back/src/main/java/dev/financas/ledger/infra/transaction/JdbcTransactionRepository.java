@@ -94,9 +94,6 @@ public class JdbcTransactionRepository implements TransactionRepository {
 	@Override
 	public List<Transaction> findByIds(Collection<Long> ids) {
 		List<Long> distinct = ids.stream().distinct().toList();
-		if (distinct.size() <= IDS_PER_QUERY) {
-			return distinct.isEmpty() ? List.of() : load("t.id IN (:ids)", spec -> spec.param("ids", distinct));
-		}
 		List<Transaction> found = new ArrayList<>();
 		for (int from = 0; from < distinct.size(); from += IDS_PER_QUERY) {
 			List<Long> chunk = distinct.subList(from, Math.min(distinct.size(), from + IDS_PER_QUERY));

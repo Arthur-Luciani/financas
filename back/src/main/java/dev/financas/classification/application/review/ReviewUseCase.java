@@ -152,7 +152,7 @@ public class ReviewUseCase {
 	 */
 	public Month month(YearMonth month) {
 		List<Transaction> ofTheMonth = ofTheMonth(month);
-		return new Month(queue(ofTheMonth), reviewed(ofTheMonth));
+		return new Month(queue(ofTheMonth, month == null), reviewed(ofTheMonth));
 	}
 
 	/**
@@ -161,7 +161,7 @@ public class ReviewUseCase {
 	 * @param month o mês da fila (pela data da operação); nulo = todos
 	 */
 	public List<Item> queue(YearMonth month) {
-		return queue(ofTheMonth(month));
+		return queue(ofTheMonth(month), month == null);
 	}
 
 	/** As transações do mês, filtradas no banco pela data (ADR-0052, item 6: o mês basta); todas sem mês. */
@@ -170,11 +170,12 @@ public class ReviewUseCase {
 				: transactions.findByPeriod(month.atDay(1), month.atEndOfMonth(), null);
 	}
 
-	private List<Item> queue(List<Transaction> ofTheMonth) {
+	/** @param whole {@code ofTheMonth} já é o livro inteiro (sem mês): o palpite não o relê */
+	private List<Item> queue(List<Transaction> ofTheMonth, boolean whole) {
 		List<Transaction> pending = ofTheMonth.stream().filter(Transaction::isPending).toList();
 		Map<Long, Resolution> resolutions = reclassifier.resolutionsOf(pending);
 		// o palpite lê o histórico inteiro, como antes, até virar agregado (etapa 3 da #558)
-		List<Transaction> history = pending.isEmpty() ? List.of() : transactions.findAll();
+		List<Transaction> history = pending.isEmpty() ? List.of() : whole ? ofTheMonth : transactions.findAll();
 		Classifier classifier = reclassifier.classifierFor(history);
 		CategoryGuesses guesses = CategoryGuesses.of(classifier, history, pending.isEmpty() ? Map.of()
 				: companyNames.activityClasses(Candidates.cnpjs(classifier.payees().all(), List.of())));
