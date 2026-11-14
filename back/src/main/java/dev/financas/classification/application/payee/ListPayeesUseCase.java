@@ -191,12 +191,7 @@ public class ListPayeesUseCase {
 
 		/** As contas dos fatos das de um fato só: nenhuma serve de destino do favorecido. */
 		List<Long> factAccountIds() {
-			return tallies.stream()
-				.map(CounterpartyTally::factAccountId)
-				.filter(Objects::nonNull)
-				.distinct()
-				.sorted()
-				.toList();
+			return CounterpartyTally.factAccountIds(tallies);
 		}
 
 		/**

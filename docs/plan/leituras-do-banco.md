@@ -285,9 +285,11 @@ O que é conta sobre o histórico (os votos do palpite, as contagens, somas e da
 
 ### Handoff
 
-- **Parada** (antes do PR): `GET /api/payees` ainda cresce na tabela de escala (46 → 91 linhas), só pela janela de 90 dias
-  das dicas de regra (`RuleHints.WINDOW_DAYS`), que no "muito histórico" tem três meses e no "pouco", um. A pergunta está
-  na issue; o resto da etapa está feito e verde.
+- **A resposta da parada** (`/seguir A`): a janela fixa e o agregado por mês valem como leitura limitada (ADR-0052,
+  item 6). `GET /api/payees` ainda cresce na tabela de escala (46 → 91 linhas) só pela janela de 90 dias das dicas de
+  regra (`RuleHints.WINDOW_DAYS`), que no "muito histórico" tem três meses e no "pouco", um; `GET /api/overview`
+  (11 → 22), por uma linha por mês com pendente (é o que a tela lista). A janela das dicas fica com a etapa 4, que já faz
+  dela o período da consulta; como o sensor de escala trata uma janela fixa e uma linha por mês fica com a etapa 9.
 - **Feito**: o port `classification/application/tally/TallyRepository` (o `JdbcTallyRepository`) agrega o histórico em
   duas formas: `classified()`, os grupos do palpite (`CategoryGuesses.Tally`: contraparte informada, direção, conta,
   quantas, a mais recente; na ordem da primeira transação) e `byCounterparty()`, os grupos pela contraparte do primeiro
@@ -322,11 +324,19 @@ O que é conta sobre o histórico (os votos do palpite, as contagens, somas e da
   `GET /api/review` 63/327 → 41/41, `GET /api/rules` 37/389 → 5/5, `GET /api/month/{period}` 71/335 → 49/49; `GET
   /api/payees` 38/302 → 46/91 (a janela) e `GET /api/overview` 32/296 → 11/22 (uma linha por mês com pendente).
 - **Tempo dos fluxos** (soma das 60 classes `*FlowTest` no Surefire): 126,9 s antes, 131,2 s depois.
-- **Pendências**: a janela das dicas em `GET /api/payees` → a parada desta etapa; `GET /api/overview` com uma linha por mês
-  com pendente (é o que a tela lista) → a parada desta etapa; o comando repetido por conta acompanhada nas leituras da
+- **Pendências**: a janela das dicas em `GET /api/payees` → etapa 4 da #558 (a resposta da parada); `GET /api/overview`
+  com uma linha por mês com pendente → etapa 9 da #558 (como o sensor de escala trata o agregado por mês e a janela); o comando repetido por conta acompanhada nas leituras da
   cobertura e do a receber (`balances`, `firstPostedOn`, `lastPostedOn`, uma por conta, como o `findByAccount` de antes)
   → aviso, fora das chaves da etapa 9; a tela da conta ainda lê as transações dela inteiras (`findByAccount`) → descartada
-  (leitura pela chave da conta, que o ADR-0052, item 6, aceita, e que esta etapa não mudou).
+  (leitura pela chave da conta, que o ADR-0052, item 6, aceita, e que esta etapa não mudou); a tela da conta lê a
+  cobertura no banco (3 a 4 comandos) e depois as transações dela inteiras → descartada (são comandos fixos, que não
+  crescem com o histórico, e a cobertura fica uma só para a conta e para as acompanhadas); o `factAccountIdsOf` do destino roda o agregado do histórico inteiro a cada regra de favorecido
+  gravada (uma linha por grupo, não por transação) e lê o cadastro de favorecidos → etapa 6 da #558 (o cadastro por
+  pergunta); a soma em centavos no SQL passa por REAL (`round(valor * 100)`), exata para valores de duas casas abaixo
+  de 2^53 centavos → resolvida (a conta nunca volta em `double`: o resultado é um inteiro que vira `BigDecimal` de
+  escala 2); a leitura da contraparte copiada em `JdbcTallyRepository` (a do `JdbcTransactionRepository` é privada do
+  `ledger`, e o `classification` não usa a `infra` dele) → descartada (seis colunas, conferidas pelo `TallyPersistenceTest`
+  contra o Livro); as contas dos fatos contadas em dois lugares → resolvida aqui (`CounterpartyTally.factAccountIds`).
 
 ## 4. Sugestões e junções com consulta própria
 

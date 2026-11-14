@@ -33,6 +33,14 @@ import dev.financas.ledger.domain.transaction.Transaction;
 public record CounterpartyTally(@Nullable ReportedCounterparty counterparty, @Nullable Long factAccountId, int count,
 		BigDecimal total, At first, At latest, @Nullable At latestPending) {
 
+	/**
+	 * As contas dos fatos dos grupos de um fato só, sem repetir e em ordem: as que não servem de destino do favorecido
+	 * deles (a lista de Favorecidos e a validação do destino contam igual).
+	 */
+	public static List<Long> factAccountIds(Collection<CounterpartyTally> tallies) {
+		return tallies.stream().map(CounterpartyTally::factAccountId).filter(Objects::nonNull).distinct().sorted().toList();
+	}
+
 	/** Uma transação na ordem do Livro: a data, depois o id. */
 	public record At(LocalDate date, long id) implements Comparable<At> {
 

@@ -203,16 +203,12 @@ public class EditPayeesUseCase {
 	 */
 	private List<Long> factAccountIdsOf(Payee payee) {
 		Payees all = payees.payees();
-		return tallies.byCounterparty()
+		return CounterpartyTally.factAccountIds(tallies.byCounterparty()
 			.stream()
-			.filter(tally -> tally.factAccountId() != null)
 			.filter(tally -> all.resolveOrDraft(tally.counterparty())
 				.filter(p -> p.identifiers().equals(payee.identifiers()))
 				.isPresent())
-			.map(CounterpartyTally::factAccountId)
-			.distinct()
-			.sorted()
-			.toList();
+			.toList());
 	}
 
 	/** Junta o outro favorecido neste: os identificadores e as regras dele passam para este (a regra do favorecido

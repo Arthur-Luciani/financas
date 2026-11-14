@@ -24,7 +24,6 @@ import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Repository;
 
 import dev.financas.ledger.application.transaction.TransactionRepository;
-import dev.financas.ledger.domain.Money;
 import dev.financas.ledger.domain.account.AccountClass;
 import dev.financas.ledger.domain.account.AccountRef;
 import dev.financas.ledger.domain.account.AccountType;
