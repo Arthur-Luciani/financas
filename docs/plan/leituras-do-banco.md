@@ -285,6 +285,49 @@ O que é conta sobre o histórico (os votos do palpite, as contagens, somas e da
 
 ### Handoff
 
+- **Parada** (antes do PR): `GET /api/payees` ainda cresce na tabela de escala (46 → 91 linhas), só pela janela de 90 dias
+  das dicas de regra (`RuleHints.WINDOW_DAYS`), que no "muito histórico" tem três meses e no "pouco", um. A pergunta está
+  na issue; o resto da etapa está feito e verde.
+- **Feito**: o port `classification/application/tally/TallyRepository` (o `JdbcTallyRepository`) agrega o histórico em
+  duas formas: `classified()`, os grupos do palpite (`CategoryGuesses.Tally`: contraparte informada, direção, conta,
+  quantas, a mais recente; na ordem da primeira transação) e `byCounterparty()`, os grupos pela contraparte do primeiro
+  fato (`CounterpartyTally`: a conta do fato nas de um fato só, quantas, a soma dos fatos, a primeira, a mais recente e a
+  pendente mais recente). O favorecido de cada grupo sai da contraparte (o `Classifier` ganhou `payeeOf`, `payeeNameOf` e
+  `identityOf` por `ReportedCounterparty`; o `Reclassifier.classifierFor(txs, also, contrapartes)` acha os favorecidos e
+  os CNPJs delas), então o "Parar se" da identidade não disparou: a identidade depende só da contraparte, que é a mesma em
+  todo o grupo. Usam os grupos: o palpite da Revisar (`ReviewUseCase.guesses`), a lista de Favorecidos (contagem, soma,
+  datas, contas dos fatos, contagem por identificador, a contraparte e o nome informados, as junções), a padronização dos
+  nomes e o destino do favorecido (`EditPayeesUseCase.factAccountIdsOf`). As dicas de regra da lista leem só a janela
+  (`findByPeriod` de `WINDOW_DAYS`, que é o que o `RuleHints.inWindow` já filtrava) e a amostra de cada dica pelo id. O uso
+  das regras é `ResolutionRepository.ruleUses()` (a V23 põe índice nas três colunas de regra da resolução). A cobertura
+  (`CoverageReader.of`) não traz mais as transações: o saldo de cada âncora numa consulta
+  (`TransactionRepository.balances`), o primeiro dia (`firstPostedOn`); o a receber, o último dia (`lastPostedOn`); a
+  Visão geral, os meses a revisar por `insights/application/overview/PendingMonthRepository`. O `balance` passou a somar
+  em centavos inteiros no SQL (`CAST(round(valor * 100) AS INTEGER)`, exato para duas casas). O `Overview.of` recebe os
+  meses; `Overview.toReview` ficou como a conta em Java. A conta (`GetAccountActivityUseCase.activity`) lê as transações
+  dela à parte, como antes. Tendências e Recorrentes já liam só a janela: o que passava dela era a cobertura.
+- **Testes**: `CategoryGuessesTest` sobre os grupos (`CategoryGuesses.tallies`, os mesmos 21 casos e dois novos dos
+  grupos); `TallyPersistenceTest` (os dois agregados do SQL iguais à contagem em Java, com transferência de dois fatos,
+  pendentes, dividida, contraparte nula e só com conta); `ClassificationPersistenceTest` (o uso das regras, uma vez por
+  transação); `JdbcTransactionRepositoryTest` (saldos, primeiro e último dia iguais a `Balance.of` e
+  `Coverage.startOfData`); `JdbcPendingMonthRepositoryTest` (igual a `Overview.toReview`).
+- **Decisões**: as consultas partem do cadastro (a conta, a regra, "A classificar") com `CROSS JOIN`, que fixa a ordem no
+  SQLite, e chegam aos lançamentos pelos índices: nenhuma tem `SCAN` de tabela que cresce (o sensor do plano não aponta
+  nenhuma). O uso das regras lê a resolução gravada (como a busca da etapa 2): a que falta não conta. Os grupos do palpite
+  não separam a conta do fato (o palpite nunca separou).
+- **Relatório dos sensores** (`mvn -B clean install`, 1475 testes): 1129 → 1088 achados. Leitura completa 65 → 60: saíram
+  `ReviewUseCase.queue`, `EditRulesUseCase.list` e `ListPayeesUseCase.execute` (`TransactionRepository.findAll`),
+  `StandardizePayeeNamesUseCase.candidates` e `EditPayeesUseCase.transactionsOf` (`TransactionRepository.findAll`); o
+  `PayeeRepository.payees()` do destino ficou (agora em `factAccountIdsOf`, etapa 6). Plano 104 → 86. Escala 9 → 6:
+  `GET /api/review` 63/327 → 41/41, `GET /api/rules` 37/389 → 5/5, `GET /api/month/{period}` 71/335 → 49/49; `GET
+  /api/payees` 38/302 → 46/91 (a janela) e `GET /api/overview` 32/296 → 11/22 (uma linha por mês com pendente).
+- **Tempo dos fluxos** (soma das 60 classes `*FlowTest` no Surefire): 126,9 s antes, 131,2 s depois.
+- **Pendências**: a janela das dicas em `GET /api/payees` → a parada desta etapa; `GET /api/overview` com uma linha por mês
+  com pendente (é o que a tela lista) → a parada desta etapa; o comando repetido por conta acompanhada nas leituras da
+  cobertura e do a receber (`balances`, `firstPostedOn`, `lastPostedOn`, uma por conta, como o `findByAccount` de antes)
+  → aviso, fora das chaves da etapa 9; a tela da conta ainda lê as transações dela inteiras (`findByAccount`) → descartada
+  (leitura pela chave da conta, que o ADR-0052, item 6, aceita, e que esta etapa não mudou).
+
 ## 4. Sugestões e junções com consulta própria
 
 **Revisar:** não — decisão do usuário.
