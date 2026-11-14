@@ -1,9 +1,9 @@
 {
   "versao": 1,
   "issue": 558,
-  "estado": "disparada",
+  "estado": "executando",
   "etapa": 2,
-  "desde": "2026-11-14T17:17:13.402Z",
+  "desde": "2026-11-14T17:18:23.542Z",
   "tentativas": 0,
   "entrega": "entrega/558-leituras-do-banco",
   "pr": null,
@@ -61,6 +61,13 @@
       "de": "em_revisao",
       "para": "disparada",
       "evento": "mergeada",
+      "nota": "etapa 2"
+    },
+    {
+      "em": "2026-11-14T17:18:23.542Z",
+      "de": "disparada",
+      "para": "executando",
+      "evento": "comecei",
       "nota": "etapa 2"
     }
   ]
