@@ -299,6 +299,7 @@ jornada('a fila com mais de uma página: a paginação no fim de "A revisar" e d
     assert.deepEqual((await paginas.locator('button').allInnerTexts()).map(texto), ['‹', '1', '2', '›']);
 
     await paginas.getByRole('button', { name: '2', exact: true }).click();
+    await bloco.locator('.row-desc', { hasText: /^Compra paginada 51$/ }).waitFor();
     assert.equal(await bloco.locator('.row').count(), 5, 'a segunda página tem o resto');
     assert.deepEqual(
       (await bloco.locator('.row-desc').allInnerTexts()).map(texto),
@@ -306,6 +307,7 @@ jornada('a fila com mais de uma página: a paginação no fim de "A revisar" e d
       'na ordem da fila',
     );
     await paginas.getByRole('button', { name: '1', exact: true }).click();
+    await bloco.locator('.row-desc', { hasText: /^Compra paginada 50$/ }).waitFor();
 
     // a última pendente da primeira página
     await bloco.locator('.row').nth(49).click();
