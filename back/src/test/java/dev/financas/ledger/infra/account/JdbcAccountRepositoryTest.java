@@ -120,7 +120,7 @@ class JdbcAccountRepositoryTest {
 		assertThat(accounts.hasChildren(fruit.id())).isFalse();
 		assertThat(accounts.findChildren(food.id())).containsExactly(fruit);
 		assertThat(accounts.findSiblings(food.id(), AccountClass.EXPENSE)).containsExactly(fruit);
-		assertThat(accounts.findSiblings(null, AccountClass.ASSET)).contains(bank, card).doesNotContain(food);
+		assertThat(accounts.findSiblings(null, AccountClass.ASSET)).contains(bank, receivable).doesNotContain(card, food);
 		assertThat(accounts.findNameCandidates("Banco")).contains(bank).doesNotContain(food);
 		assertThat(accounts.findNameCandidates("BANCO")).contains(bank);
 		assertThat(accounts.findTracked()).contains(bank, card)
