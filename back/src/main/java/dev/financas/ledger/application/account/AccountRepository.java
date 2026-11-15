@@ -35,6 +35,12 @@ public interface AccountRepository {
 	List<Account> findByIds(Collection<Long> ids);
 
 	/**
+	 * Um lote de quem passa por todas (#558, etapa 5): as contas de id maior que {@code afterId}, por id, até
+	 * {@code limit}; o próximo lote começa depois do maior id deste.
+	 */
+	List<Account> findBatch(long afterId, int limit);
+
+	/**
 	 * Grava a conta: sem id, cria; com id, atualiza (ou recria com esse id, ao desfazer). Classe,
 	 * tipo, mãe e código de sistema não mudam depois de criada.
 	 *

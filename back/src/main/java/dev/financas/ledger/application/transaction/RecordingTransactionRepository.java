@@ -96,6 +96,21 @@ public class RecordingTransactionRepository implements TransactionRepository {
 	}
 
 	@Override
+	public List<Transaction> findBatch(long afterId, int limit) {
+		return delegate.findBatch(afterId, limit);
+	}
+
+	@Override
+	public List<Transaction> findPendingBatch(long afterId, int limit) {
+		return delegate.findPendingBatch(afterId, limit);
+	}
+
+	@Override
+	public List<Transaction> findByFact(long accountId, BigDecimal amount, LocalDate upTo) {
+		return delegate.findByFact(accountId, amount, upTo);
+	}
+
+	@Override
 	public Optional<Transaction> findByEntryId(long entryId) {
 		return delegate.findByEntryId(entryId);
 	}

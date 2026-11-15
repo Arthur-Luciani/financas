@@ -6,7 +6,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Set;
+import java.util.function.Function;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -38,6 +40,7 @@ import dev.financas.ledger.domain.transaction.Channel;
 import dev.financas.ledger.domain.transaction.CounterpartyAccount;
 import dev.financas.ledger.domain.transaction.Entry;
 import dev.financas.ledger.domain.transaction.EntryStatus;
+import dev.financas.ledger.domain.transaction.ReportedCounterparty;
 import dev.financas.ledger.domain.transaction.Transaction;
 import dev.financas.ledger.infra.account.JdbcAccountRepository;
 import dev.financas.ledger.infra.transaction.JdbcTransactionRepository;
@@ -161,6 +164,32 @@ class ClassificationPersistenceTest {
 	}
 
 	@Test
+	void theTransactionsOfADocumentComeByTheStoredPayeeAndByTheReportedDocumentWithoutTheMask() {
+		JdbcTransactionRepository transactions = new JdbcTransactionRepository(jdbc);
+		Account suspense = accounts.findSystem(SystemAccount.SUSPENSE);
+		LocalDate day = LocalDate.of(2026, 8, 5);
+		Function<String, Transaction> withDocument = document -> transactions
+			.save(Transaction.pending(day, Entry.fact(checking, new BigDecimal("-10.00"), day, EntryStatus.POSTED,
+					Channel.PIX, "PIX", document == null ? null : new ReportedCounterparty("Primor", document, null, null)),
+					suspense));
+		Transaction digits = withDocument.apply("12345678000190");
+		Transaction masked = withDocument.apply("12.345.678/0001-90");
+		Transaction other = withDocument.apply("98765432000110");
+		Transaction ofThePayee = withDocument.apply(null);
+		Transaction ofAnotherPayee = withDocument.apply(null);
+		resolutions.save(ofThePayee.id(), new Resolution(7L, "Primor", PayeeNameSource.REPORTED, "Primor",
+				NameSource.REPORTED, null, null, null));
+		resolutions.save(ofAnotherPayee.id(), new Resolution(8L, "Aurora", PayeeNameSource.REPORTED, "Aurora",
+				NameSource.REPORTED, null, null, null));
+
+		assertThat(resolutions.transactionsOfDocument("12345678000190", List.of(7L)))
+			.containsExactly(digits.id(), masked.id(), ofThePayee.id())
+			.doesNotContain(other.id(), ofAnotherPayee.id());
+		assertThat(resolutions.transactionsOfDocument("12345678000190", List.of())).containsExactly(digits.id(),
+				masked.id());
+	}
+
+	@Test
 	void theResolutionIsReplacedAndLeavesWithTheTransaction() {
 		JdbcTransactionRepository transactions = new JdbcTransactionRepository(jdbc);
 		Account suspense = accounts.findSystem(SystemAccount.SUSPENSE);
@@ -174,7 +203,11 @@ class ClassificationPersistenceTest {
 		resolutions.save(tx.id(), second);
 
 		assertThat(resolutions.find(tx.id())).contains(second);
-		assertThat(resolutions.findAll()).containsEntry(tx.id(), second).hasSize(1);
+		assertThat(resolutions.findByTransactions(List.of(tx.id()))).containsEntry(tx.id(), second).hasSize(1);
+		assertThat(jdbc.sql("SELECT count(*) FROM transaction_resolution WHERE transaction_id = :id")
+			.param("id", tx.id())
+			.query(Integer.class)
+			.single()).isEqualTo(1);
 		transactions.delete(tx.id());
 		assertThat(resolutions.find(tx.id())).isEmpty();
 	}

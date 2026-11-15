@@ -175,6 +175,33 @@ class JdbcTransactionRepositoryTest {
 	}
 
 	@Test
+	void theBatchesGoThroughEveryTransactionByIdAndThePendingOnesThroughThePending() {
+		Transaction first = save(checking, "-10.00", LocalDate.of(2026, 9, 1));
+		Transaction second = transactions.save(save(checking, "-20.00", LocalDate.of(2026, 8, 1)).classify(market, MANUAL));
+		Transaction third = save(savings, "30.00", LocalDate.of(2026, 8, 10));
+
+		assertThat(transactions.findBatch(Long.MIN_VALUE, 2)).containsExactly(first, second);
+		assertThat(transactions.findBatch(second.id(), 2)).containsExactly(third);
+		assertThat(transactions.findBatch(third.id(), 2)).isEmpty();
+		assertThat(transactions.findPendingBatch(Long.MIN_VALUE, 1)).containsExactly(first);
+		assertThat(transactions.findPendingBatch(first.id(), 5)).containsExactly(third);
+		assertThat(transactions.findPendingBatch(third.id(), 5)).isEmpty();
+	}
+
+	@Test
+	void theCandidatesOfARefundHaveAFactOfThatAmountInTheAccountUpToTheDay() {
+		Transaction out = save(checking, "-87.40", LocalDate.of(2026, 8, 3));
+		save(checking, "87.40", LocalDate.of(2026, 8, 4));
+		save(checking, "-87.40", LocalDate.of(2026, 8, 6));
+		save(savings, "-87.40", LocalDate.of(2026, 8, 3));
+		save(checking, "-87.41", LocalDate.of(2026, 8, 3));
+		Transaction earlier = save(checking, "-87.40", LocalDate.of(2026, 7, 30));
+
+		assertThat(transactions.findByFact(checking.id(), new BigDecimal("-87.40"), LocalDate.of(2026, 8, 5)))
+			.containsExactly(earlier, out);
+	}
+
+	@Test
 	void theBalanceInSqlMatchesTheDomainBalance() {
 		save(checking, "1000.00", LocalDate.of(2026, 8, 1));
 		save(checking, "-87.40", LocalDate.of(2026, 8, 5));

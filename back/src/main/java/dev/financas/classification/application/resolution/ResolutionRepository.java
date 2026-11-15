@@ -2,6 +2,7 @@ package dev.financas.classification.application.resolution;
 
 import java.time.LocalDate;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -15,13 +16,17 @@ public interface ResolutionRepository {
 
 	Optional<Resolution> find(long transactionId);
 
-	/** Todas, pela transação. */
-	Map<Long, Resolution> findAll();
-
 	/** As destas transações, pela transação (as sem resolução gravada ficam de fora). */
 	Map<Long, Resolution> findByTransactions(Collection<Long> transactionIds);
 
 	void save(long transactionId, Resolution resolution);
+
+	/**
+	 * As transações de um CNPJ (#558, etapa 5), um superconjunto que o domínio filtra: as que a resolução gravada dá a
+	 * um destes favorecidos e as que têm um lançamento de fato cujo documento informado, sem a máscara de costume, é
+	 * esse; por id.
+	 */
+	List<Long> transactionsOfDocument(String cnpj, Collection<Long> payeeIds);
 
 	/**
 	 * O uso de uma regra: quantas transações a seguem (dela vem o nome, a conta ou o extraordinário, na resolução

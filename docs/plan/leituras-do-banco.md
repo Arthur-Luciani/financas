@@ -474,6 +474,37 @@ mexe nas pendentes lê só as pendentes.
 
 ### Handoff
 
+- **Feito**: `Reclassifier.inBatches` (a paginação pela chave: `id > ? ORDER BY id LIMIT ?`, lote de `Reclassifier.BATCH` = 500)
+  e as leituras novas dos ports: `TransactionRepository.findBatch`/`findPendingBatch` (as pendentes pela conta "A
+  classificar") e `findByFact` (as candidatas a original de uma devolução: mesmo valor em centavos pelo índice da V24, na
+  conta, até o dia), `AccountRepository.findBatch` e `ResolutionRepository.transactionsOfDocument`. O
+  `ResolutionRepository.findAll` saiu. `reapply` lê só as pendentes; `reapplyAll` e `refreshResolutions(null)` (a subida, a
+  demonstração, a migração) andam em lotes, cada um com o `classifierFor` do lote; `refreshResolutions(ids)` lê por
+  `findByIds` e as resoluções do lote por `findByTransactions` (o N+1 acabou); `refreshResolutionsOfCnpj` acha no SQL as
+  candidatas (a resolução gravada dos favorecidos do CNPJ e o documento informado sem máscara, pelo índice da V25) e o
+  classificador decide; `classifyArrived` lê as chegadas e, para cada devolução, só as saídas candidatas. A prévia
+  (`EditRulesUseCase.preview`/`previewDelete`, `CorrectTransactionUseCase.preview`) soma lote a lote em
+  `PreviewReport.Combined` (cada lote com o cadastro de agora e o simulado dele; a origem da correção entra em todo lote);
+  a migração lê as contas em lotes (`accountsWhere`) e os donos dos nomes por `findOwners`, no lugar de `payees()`.
+- **Testes**: `BatchesPropertyTest` (jqwik: cada transação é visitada uma vez, em ordem de id, para qualquer lote, até 1),
+  `BatchesFlowTest` (a prévia da regra e da correção é igual para lotes de 1, 2, 3, 4, 9 e 1000; reaplicar e refazer em
+  lotes de 1 não mudam o que já está certo), `JdbcTransactionRepositoryTest` (lotes, pendentes, candidatas da devolução),
+  `ClassificationPersistenceTest` (o CNPJ pelo favorecido gravado e pelo documento com e sem máscara); os fluxos
+  `ClassifiedStaysFlowTest`, `PreviewFlowTest`, `RefundFlowTest` e `CompanyEventFlowTest` seguem sem mudar a expectativa.
+  O `FullReadSensorTest` confere que `Reclassifier`, as duas prévias e a `MigrateFromV0UseCase` saíram.
+- **Decisões**: a V25 põe o índice parcial do documento do fato (a expressão tira `. / - ` e espaço, como o
+  `PayeeIdentifier.normalizedDocument` para os documentos completos); o filtro do banco é superconjunto e o domínio
+  decide. A prévia da correção sempre inclui a origem no classificador do lote, de onde sai o favorecido ou a regra dela.
+- **Relatório dos sensores** (`mvn -B clean install`): 1078 → 820 achados. Leitura completa 55 → 42 (saíram
+  `Reclassifier`, as duas prévias e a `MigrateFromV0UseCase`); plano 82 → 27; escala igual (4 rotas, as da etapa 9);
+  comando repetido 937 → 747 (aviso).
+- **Tempo dos fluxos** (soma das classes `*FlowTest` no Surefire): 127,4 s antes (60 classes), 139,8 s depois (61, com a
+  nova; a máquina oscila). **Semente da demonstração** (`semeada em … ms`, jar da entrega contra o da branch, 4+4 subidas
+  alternadas): 1,6–1,9 s nos dois, sem diferença.
+- **Pendências**: o `GET /api/review` sem mês, a janela de `GET /api/payees`, o uma-linha-por-mês de `GET /api/overview` e
+  `POST /api/review/{id}` (89 → 353 linhas) → etapa 9 da #558 (os sensores de escala); o resto da leitura completa →
+  etapas 6, 7 e 8 como no plano.
+
 ## 6. Os cadastros por pergunta
 
 **Revisar:** não — decisão do usuário.

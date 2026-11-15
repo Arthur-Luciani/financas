@@ -4,6 +4,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -12,6 +13,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
@@ -165,10 +167,8 @@ public class MigrateFromV0UseCase {
 
 	/** A conta acompanhada de cada conta antiga; recusa se alguma não tem par. */
 	private Map<String, Account> trackedAccounts(List<V0Transaction> old) {
-		List<Account> tracked = accounts.findAll()
-			.stream()
-			.filter(account -> account.type().isTracked() && account.details() instanceof BankDetails)
-			.toList();
+		List<Account> tracked = accountsWhere(
+				account -> account.type().isTracked() && account.details() instanceof BankDetails);
 		Map<String, Account> byStatementAccount = new LinkedHashMap<>();
 		for (String statementAccount : old.stream().map(V0Transaction::account).distinct().toList()) {
 			Account account = tracked.stream()
@@ -233,10 +233,27 @@ public class MigrateFromV0UseCase {
 
 	private Optional<Account> byName(String name) {
 		String wanted = name.strip().toLowerCase(Locale.ROOT);
-		return accounts.findAll()
-			.stream()
-			.filter(account -> account.name().strip().toLowerCase(Locale.ROOT).equals(wanted))
+		return accountsWhere(account -> account.name().strip().toLowerCase(Locale.ROOT).equals(wanted)).stream()
 			.findFirst();
+	}
+
+	/** Quantas contas por lote ao passar pelo plano de contas (#558, etapa 5). */
+	static final int ACCOUNT_BATCH = 500;
+
+	/** As contas que passam no filtro, lidas em lotes, na ordem do plano (posição e id). */
+	private List<Account> accountsWhere(Predicate<Account> filter) {
+		List<Account> found = new ArrayList<>();
+		long after = Long.MIN_VALUE;
+		while (true) {
+			List<Account> lot = accounts.findBatch(after, ACCOUNT_BATCH);
+			if (lot.isEmpty()) {
+				break;
+			}
+			lot.stream().filter(filter).forEach(found::add);
+			after = lot.getLast().id();
+		}
+		found.sort(Comparator.comparingInt(Account::position).thenComparing(Account::id));
+		return found;
 	}
 
 	/**
@@ -249,7 +266,7 @@ public class MigrateFromV0UseCase {
 		int created = 0;
 		int reused = 0;
 		for (V0Payee old : data.payees().stream().sorted(Comparator.comparingLong(V0Payee::id)).toList()) {
-			Payees book = payees.payees();
+			Payees book = new Payees(payees.findOwners(old.names().stream().map(PayeeIdentifier::name).toList()));
 			Map<String, Long> owners = new HashMap<>();
 			for (String name : old.names()) {
 				book.owner(PayeeIdentifier.name(name)).ifPresent(owner -> owners.put(name, owner.id()));
@@ -324,7 +341,9 @@ public class MigrateFromV0UseCase {
 		int learned = 0;
 		Set<String> notes = new LinkedHashSet<>();
 		List<NameMatcher.Unmatched> unmatched = new ArrayList<>();
-		Payees book = payees.payees();
+		// os donos só dos nomes que a fonte usa, lidos por conta pelos identificadores (#558, etapa 5)
+		Payees book = new Payees(List.of());
+		Set<PayeeIdentifier> asked = new HashSet<>();
 		Map<Long, V0Payee> oldPayees = data.payees()
 			.stream()
 			.collect(Collectors.toMap(V0Payee::id, payee -> payee));
@@ -335,6 +354,18 @@ public class MigrateFromV0UseCase {
 				.toList();
 			NameMatcher.Result result = NameMatcher.match(old, candidates(pair.getValue().id()));
 			unmatched.addAll(result.unmatched());
+			Set<PayeeIdentifier> names = new LinkedHashSet<>();
+			for (Candidate candidate : result.matches().values()) {
+				String key = candidate.counterpartyName() == null ? null : CounterpartyNames.key(candidate.counterpartyName());
+				if (key != null && asked.add(PayeeIdentifier.name(key))) {
+					names.add(PayeeIdentifier.name(key));
+				}
+			}
+			if (!names.isEmpty()) {
+				for (Payee owner : payees.findOwners(names)) {
+					book = book.with(owner);
+				}
+			}
 			for (V0Transaction tx : old) {
 				Candidate candidate = result.matches().get(tx.id());
 				Long payeeId = tx.payeeId() == null ? null : payeeIds.get(tx.payeeId());
