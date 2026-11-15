@@ -83,17 +83,20 @@ public class JdbcRuleRepository implements RuleRepository {
 
 	@Override
 	public java.util.OptionalInt maxPriority() {
-		return extreme("max");
+		return extreme("DESC");
 	}
 
 	@Override
 	public java.util.OptionalInt minPriority() {
-		return extreme("min");
+		return extreme("ASC");
 	}
 
-	private java.util.OptionalInt extreme(String function) {
-		Integer value = jdbc.sql("SELECT " + function + "(priority) FROM rule").query(Integer.class).single();
-		return value == null ? java.util.OptionalInt.empty() : java.util.OptionalInt.of(value);
+	private java.util.OptionalInt extreme(String order) {
+		return jdbc.sql("SELECT priority FROM rule ORDER BY priority " + order + " LIMIT 1")
+			.query(Integer.class)
+			.optional()
+			.map(java.util.OptionalInt::of)
+			.orElseGet(java.util.OptionalInt::empty);
 	}
 
 	@Override
