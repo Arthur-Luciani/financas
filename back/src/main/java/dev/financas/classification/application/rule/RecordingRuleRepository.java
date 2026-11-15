@@ -1,8 +1,10 @@
 package dev.financas.classification.application.rule;
 
 import java.time.Clock;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Primary;
@@ -57,7 +59,7 @@ public class RecordingRuleRepository implements RuleRepository {
 	}
 
 	@Override
-	public List<Rule> findByIds(java.util.Collection<Long> ids) {
+	public List<Rule> findByIds(Collection<Long> ids) {
 		return delegate.findByIds(ids);
 	}
 
@@ -77,12 +79,12 @@ public class RecordingRuleRepository implements RuleRepository {
 	}
 
 	@Override
-	public java.util.OptionalInt maxPriority() {
+	public OptionalInt maxPriority() {
 		return delegate.maxPriority();
 	}
 
 	@Override
-	public java.util.OptionalInt minPriority() {
+	public OptionalInt minPriority() {
 		return delegate.minPriority();
 	}
 

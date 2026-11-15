@@ -38,7 +38,7 @@ class ConnectionController {
 	}
 
 	@GetMapping
-	List<ConnectionView> list(@RequestParam(defaultValue = "50") int limit, @RequestParam(defaultValue = "0") int offset) {
+	List<ConnectionView> list(@RequestParam(defaultValue = "200") int limit, @RequestParam(defaultValue = "0") int offset) {
 		boolean configured = connections.credentialsConfigured();
 		String file = connections.credentialsLocation();
 		return connections.list(offset, limit)

@@ -162,7 +162,7 @@ public class SyncApplier {
 	}
 
 	private Account createLedgerAccount(SourceAccount account, LocalDate openedOn) {
-		String name = AccountNames.suggest(account, candidate -> accounts.findNameCandidates(candidate)
+		String name = AccountNames.suggest(account, candidate -> accounts.findNameCandidates(Account.normalizeName(candidate))
 			.stream()
 			.anyMatch(other -> other.name().strip().equalsIgnoreCase(candidate.strip())));
 		return createAccount.execute(new CreateAccountUseCase.Command(name, AccountType.CHECKING, null, null,

@@ -58,7 +58,7 @@ public class JdbcAccountRepository implements AccountRepository {
 	@Override
 	public List<Account> findNameCandidates(String name) {
 		return jdbc.sql(SELECT + " WHERE length(name) = :length ORDER BY position, id")
-			.param("length", name.length())
+			.param("length", name.codePointCount(0, name.length()))
 			.query((rs, i) -> map(rs))
 			.list();
 	}

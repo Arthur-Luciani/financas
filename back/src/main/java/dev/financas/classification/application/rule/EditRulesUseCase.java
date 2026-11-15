@@ -2,6 +2,7 @@ package dev.financas.classification.application.rule;
 
 import java.time.YearMonth;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.UnaryOperator;
@@ -217,9 +218,11 @@ public class EditRulesUseCase {
 			at++;
 		}
 		ordered.add(at, moved);
+		Map<Long, Integer> before = new HashMap<>();
+		slice.forEach(rule -> before.put(rule.id(), rule.priority()));
 		for (int i = 0; i < ordered.size(); i++) {
 			Rule next = ordered.get(i).withPriority(priorities.get(i));
-			if (next.priority() != slice.stream().filter(r -> r.id().equals(next.id())).findFirst().orElseThrow().priority()) {
+			if (!before.get(next.id()).equals(next.priority())) {
 				rules.save(next);
 			}
 		}
