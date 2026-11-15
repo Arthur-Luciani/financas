@@ -1,36 +1,16 @@
 {
   "versao": 1,
   "issue": 558,
-  "estado": "em_revisao",
-  "etapa": 7,
-  "desde": "2026-11-15T15:12:36.112Z",
+  "estado": "disparada",
+  "etapa": 8,
+  "desde": "2026-11-15T15:30:54.294Z",
   "tentativas": 0,
   "entrega": "entrega/558-leituras-do-banco",
-  "pr": 575,
+  "pr": null,
   "painel": 6878151063,
   "sessao": "https://claude.ai/code/cse_015EoPZtn6nWS7PcobwbYAa2",
-  "pergunta": {
-    "branch": null,
-    "feito": "Nada implementado: li o contrato, o ListPayeesUseCase, o EditRulesUseCase, o RuleOrder, os repositórios e as duas telas, e conferi quais testes de fluxo tocam GET /api/rules e /api/payees (17 classes). Nenhuma branch enviada.",
-    "opcoes": [
-      {
-        "letra": "A",
-        "recomendada": true,
-        "texto": "Servidor ordena em SQL pela especificidade (soma de CASE por coluna) e prioridade, devolve a posição de cada regra e a página; subir/descer vira PUT /api/rules/{id}/move (delta e escopo: todas, favorecido ou gerais) que troca a prioridade com a vizinha do grupo, sem ler todas; o PUT /order continua na API, só que sem uso da tela; a busca varre em lotes e as regras gerais do painel de Favorecidos vêm limitadas às 50 primeiras, com link para Todas as regras. Favorecidos: lista montada em memória como na B, a página já traz as regras de cada um."
-      },
-      {
-        "letra": "B",
-        "texto": "Igual à A, mas sem mexer no subir/descer: ele só vale na tela Todas as regras sem busca nem filtro, e continua mandando todos os ids (a lista de ids, só a coluna, em lotes), mantendo essa leitura como exceção até a etapa 9; no painel de Favorecidos o subir/descer some."
-      },
-      {
-        "letra": "C",
-        "texto": "Tirar o subir/descer da lista paginada e mantê-lo só no painel de cada favorecido (grupo pequeno, trocando a prioridade com a vizinha do grupo no servidor); Todas as regras passa a só listar, com a posição."
-      }
-    ],
-    "porque": "A lista de Regras é ordenada por RuleOrder.sorted (mais condições primeiro, depois prioridade manual), e a posição, o subir/descer (moveInGroup sobre a ordem global inteira, no front) e o PUT /order (todas as regras, uma vez cada) dependem dessa ordem completa. Paginar no SQL pede reproduzir a especificidade em SQL e trocar o subir/descer por uma operação do servidor; o contrato não diz como, nem o que fazer com as regras gerais (sem favorecido) no painel de Favorecidos, que hoje vêm todas. A busca também casa a frase da regra (montada em Java com os nomes de favorecido e contas), então com busca o servidor varre em lotes de tamanho fixo.",
-    "texto": "Com Favorecidos pela opção B, como paginar e reordenar as Regras no servidor, se a ordem mostrada é a efetiva (especificidade, calculada em Java, depois prioridade) e o PUT /api/rules/order exige todos os ids?"
-  },
-  "resposta": "não precisa ficar me perguntando tudo, você pode ter autonomia para decidir",
+  "pergunta": null,
+  "resposta": null,
   "anterior": null,
   "artefatos": [
     {
@@ -362,6 +342,13 @@
       "para": "em_revisao",
       "evento": "aprovado",
       "nota": "etapa 7"
+    },
+    {
+      "em": "2026-11-15T15:30:54.294Z",
+      "de": "em_revisao",
+      "para": "disparada",
+      "evento": "mergeada",
+      "nota": "etapa 8"
     }
   ]
 }
