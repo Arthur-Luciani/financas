@@ -1,9 +1,9 @@
 {
   "versao": 1,
   "issue": 558,
-  "estado": "parada",
+  "estado": "disparada",
   "etapa": 7,
-  "desde": "2026-11-15T03:59:05.433Z",
+  "desde": "2026-11-15T04:03:27.713Z",
   "tentativas": 0,
   "entrega": "entrega/558-leituras-do-banco",
   "pr": null,
@@ -32,7 +32,7 @@
     "porque": "O \"Parar se\" da etapa diz para parar se um filtro de hoje depender de algo que só o Java calcula sobre a lista inteira. É o caso: (1) \"Juntar?\" vem do ListPayeesUseCase comparando cada favorecido com todos os outros (CounterpartyNames.truncationOf, CNPJ base e descartes), que não cabe numa consulta sem reescrever a heurística; (2) a busca da tela casa também o texto do destino, que o front monta de GET /api/rules inteiro e do AccountStore, e com as Regras paginadas o front deixa de ter todas as regras (o groupRules, as regras gerais e o showGeneral dependem delas); (3) o ↑/↓ e o abrir pelo ?favorecido= percorrem a lista filtrada de todas as páginas. O contrato não diz qual comportamento vale em cada um.",
     "texto": "A tela Favorecidos calcula no front, sobre a lista inteira, o filtro \"Juntar?\" (as sugestões de juntar, pares comparados em Java), a busca pelo destino (\"Vai para\", montado das regras e dos rótulos das contas), as regras gerais no topo e o ↑/↓ entre páginas; como pagina no servidor sem mudar o que se vê?"
   },
-  "resposta": null,
+  "resposta": "mas essa sugestão ser calculada em tempo real faz sentido? Não deveria ficar guardado e rever isso apenas quando entra um novo favorecido?",
   "anterior": null,
   "artefatos": [
     {
@@ -279,6 +279,13 @@
       "de": "executando",
       "para": "parada",
       "evento": "parei",
+      "nota": "etapa 7"
+    },
+    {
+      "em": "2026-11-15T04:03:27.713Z",
+      "de": "parada",
+      "para": "disparada",
+      "evento": "seguir",
       "nota": "etapa 7"
     }
   ]
