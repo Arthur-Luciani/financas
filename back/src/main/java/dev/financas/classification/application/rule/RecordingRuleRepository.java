@@ -3,6 +3,7 @@ package dev.financas.classification.application.rule;
 import java.time.Clock;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 
@@ -51,6 +52,41 @@ public class RecordingRuleRepository implements RuleRepository {
 		Rule before = delegate.findById(id).orElse(null);
 		delegate.delete(id);
 		recorder.changed(key(id), before, null);
+	}
+
+	@Override
+	public List<Rule> findEffective(Boolean enabled, int limit, int offset) {
+		return delegate.findEffective(enabled, limit, offset);
+	}
+
+	@Override
+	public int countEnabled(boolean enabled) {
+		return delegate.countEnabled(enabled);
+	}
+
+	@Override
+	public Map<Long, Integer> positionsOf(Collection<Long> ids) {
+		return delegate.positionsOf(ids);
+	}
+
+	@Override
+	public Optional<Rule> neighbor(Rule rule, int delta, Scope scope) {
+		return delegate.neighbor(rule, delta, scope);
+	}
+
+	@Override
+	public List<Rule> findByPayees(Collection<Long> payeeIds) {
+		return delegate.findByPayees(payeeIds);
+	}
+
+	@Override
+	public List<Rule> findGeneral(int limit) {
+		return delegate.findGeneral(limit);
+	}
+
+	@Override
+	public int countGeneral() {
+		return delegate.countGeneral();
 	}
 
 	@Override

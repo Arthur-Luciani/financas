@@ -7,7 +7,7 @@ import { RuleEntry } from '../../api/types';
 import { maskAmounts } from '../format';
 import { Column, ColumnHead } from './column-head';
 import { Tag } from './tag';
-import { IDLE_MONTHS, RuleSaved, isIdle, moveInGroup, ruleMonth, ruleSentence, stampShort } from '../rule-form';
+import { IDLE_MONTHS, RuleSaved, isIdle, ruleMonth, ruleSentence, stampShort } from '../rule-form';
 
 /**
  * Uma lista de regras em ordem (ADR-0012, item 6): cada uma lida como frase (QUANDO … ENTÃO …), com
@@ -27,10 +27,12 @@ export class RuleList {
 
   /** as regras mostradas, na ordem em que valem */
   readonly rules = input.required<RuleEntry[]>();
-  /** o grupo inteiro em que subir e descer trocam de lugar, quando `rules` é só uma página dele */
-  readonly group = input<RuleEntry[] | null>(null);
-  /** a ordem global (os ids de todas as regras) */
-  readonly order = input.required<number[]>();
+  /** onde subir e descer procuram a vizinha: entre todas, entre as do favorecido ou entre as gerais */
+  readonly scope = input<'ALL' | 'PAYEE' | 'GENERAL'>('PAYEE');
+  /** quantas regras há no escopo `ALL`, para saber qual é a última */
+  readonly total = input(0);
+  /** há regras do grupo que esta lista não mostra (as gerais passam das primeiras): a última mostrada não é a última */
+  readonly more = input(false);
   /** mostra a posição de cada uma na ordem global */
   readonly positions = input(false);
   /** subir e descer valem nesta lista */
@@ -59,21 +61,19 @@ export class RuleList {
   ]);
   protected readonly canAct = computed(() => !this.busy());
   protected readonly canReorder = computed(() => this.reorderable() && this.canAct());
-  /** a posição de cada regra na ordem global */
-  private readonly positionOf = computed(() => new Map(this.order().map((id, i) => [id, i + 1])));
-
-  private readonly groupIds = computed(() => (this.group() ?? this.rules()).map((r) => r.rule.id));
+  private readonly groupIds = computed(() => this.rules().map((r) => r.rule.id));
 
   protected isFirst(e: RuleEntry): boolean {
-    return this.groupIds()[0] === e.rule.id;
+    return this.scope() === 'ALL' ? e.position === 1 : this.groupIds()[0] === e.rule.id;
   }
 
   protected isLast(e: RuleEntry): boolean {
-    return this.groupIds().at(-1) === e.rule.id;
+    if (this.scope() === 'ALL') return e.position === this.total();
+    return !this.more() && this.groupIds().at(-1) === e.rule.id;
   }
 
   protected position(e: RuleEntry): number {
-    return this.positionOf().get(e.rule.id) ?? 0;
+    return e.position;
   }
 
   protected done(saved: RuleSaved): void {
@@ -89,8 +89,7 @@ export class RuleList {
 
   protected move(e: RuleEntry, delta: -1 | 1): void {
     if (!this.canReorder()) return;
-    const ids = moveInGroup(this.order(), this.groupIds(), e.rule.id, delta);
-    if (ids) this.run(this.api.orderRules(ids), delta < 0 ? 'Regra subiu' : 'Regra desceu');
+    this.run(this.api.moveRule(e.rule.id, delta, this.scope()), delta < 0 ? 'Regra subiu' : 'Regra desceu');
   }
 
   private run(action: Observable<{ changeSetId: number | null }>, text: string): void {

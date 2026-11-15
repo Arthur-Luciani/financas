@@ -6,6 +6,31 @@
   },
   "paths" : {
     "/api/rules/{id}" : {
+      "get" : {
+        "tags" : [ "rule-controller" ],
+        "operationId" : "get",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/dev.financas.classification.web.rule.RuleEntry"
+                }
+              }
+            }
+          }
+        }
+      },
       "put" : {
         "tags" : [ "rule-controller" ],
         "operationId" : "update",
@@ -53,6 +78,43 @@
             "format" : "int64"
           }
         } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/dev.financas.classification.web.rule.RuleController.ChangeSetOnly"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/rules/{id}/move" : {
+      "put" : {
+        "tags" : [ "rule-controller" ],
+        "operationId" : "move",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/dev.financas.classification.web.rule.RuleController.MoveRequest"
+              }
+            }
+          },
+          "required" : true
+        },
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -135,7 +197,7 @@
     "/api/orders/settings" : {
       "get" : {
         "tags" : [ "order-settings-controller" ],
-        "operationId" : "get",
+        "operationId" : "get_1",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -179,7 +241,7 @@
     "/api/connections/settings" : {
       "get" : {
         "tags" : [ "connection-settings-controller" ],
-        "operationId" : "get_1",
+        "operationId" : "get_2",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -607,16 +669,49 @@
       "get" : {
         "tags" : [ "rule-controller" ],
         "operationId" : "list_1",
+        "parameters" : [ {
+          "name" : "q",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : ""
+          }
+        }, {
+          "name" : "filter",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "ALL",
+            "enum" : [ "ALL", "ON", "OFF", "IDLE" ]
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 50
+          }
+        }, {
+          "name" : "offset",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        } ],
         "responses" : {
           "200" : {
             "description" : "OK",
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "type" : "array",
-                  "items" : {
-                    "$ref" : "#/components/schemas/dev.financas.classification.web.rule.RuleController.RuleEntry"
-                  }
+                  "$ref" : "#/components/schemas/dev.financas.classification.web.rule.RuleController.RulePage"
                 }
               }
             }
@@ -856,16 +951,57 @@
       "get" : {
         "tags" : [ "payee-controller" ],
         "operationId" : "list_2",
+        "parameters" : [ {
+          "name" : "q",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : ""
+          }
+        }, {
+          "name" : "filter",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "ALL",
+            "enum" : [ "ALL", "WITH_RULE", "NO_RULE", "MERGE" ]
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 50
+          }
+        }, {
+          "name" : "offset",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        }, {
+          "name" : "focus",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          }
+        } ],
         "responses" : {
           "200" : {
             "description" : "OK",
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "type" : "array",
-                  "items" : {
-                    "$ref" : "#/components/schemas/dev.financas.classification.web.payee.PayeeController.PayeeEntry"
-                  }
+                  "$ref" : "#/components/schemas/dev.financas.classification.web.payee.PayeeController.PayeePage"
                 }
               }
             }
@@ -1328,7 +1464,7 @@
     "/api/accounts/{id}/move" : {
       "post" : {
         "tags" : [ "account-controller" ],
-        "operationId" : "move",
+        "operationId" : "move_1",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -1464,7 +1600,7 @@
     "/api/transactions/{id}" : {
       "get" : {
         "tags" : [ "transaction-controller" ],
-        "operationId" : "get_2",
+        "operationId" : "get_3",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -1949,7 +2085,7 @@
     "/api/orders/{transactionId}" : {
       "get" : {
         "tags" : [ "order-controller" ],
-        "operationId" : "get_3",
+        "operationId" : "get_4",
         "parameters" : [ {
           "name" : "transactionId",
           "in" : "path",
@@ -2143,7 +2279,7 @@
     "/api/background" : {
       "get" : {
         "tags" : [ "background-controller" ],
-        "operationId" : "get_4",
+        "operationId" : "get_5",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -2605,6 +2741,42 @@
         },
         "required" : [ "accountId", "amountMax", "amountMin", "channels", "counterAccountId", "counterpartyOp", "counterpartyText", "createdAt", "dayMax", "dayMin", "descriptionOp", "descriptionText", "direction", "document", "enabled", "extraordinary", "id", "payeeId", "priority", "title", "updatedAt" ]
       },
+      "dev.financas.classification.web.rule.RuleController.MoveRequest" : {
+        "type" : "object",
+        "properties" : {
+          "delta" : {
+            "oneOf" : [ {
+              "type" : "integer",
+              "format" : "int32"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "scope" : {
+            "oneOf" : [ {
+              "type" : "string",
+              "enum" : [ "ALL", "PAYEE", "GENERAL" ]
+            }, {
+              "type" : "null"
+            } ]
+          }
+        },
+        "required" : [ "delta", "scope" ]
+      },
+      "dev.financas.classification.web.rule.RuleController.ChangeSetOnly" : {
+        "type" : "object",
+        "properties" : {
+          "changeSetId" : {
+            "oneOf" : [ {
+              "type" : "integer",
+              "format" : "int64"
+            }, {
+              "type" : "null"
+            } ]
+          }
+        },
+        "required" : [ "changeSetId" ]
+      },
       "dev.financas.classification.web.rule.RuleController.OrderRequest" : {
         "type" : "object",
         "properties" : {
@@ -2621,20 +2793,6 @@
           }
         },
         "required" : [ "ids" ]
-      },
-      "dev.financas.classification.web.rule.RuleController.ChangeSetOnly" : {
-        "type" : "object",
-        "properties" : {
-          "changeSetId" : {
-            "oneOf" : [ {
-              "type" : "integer",
-              "format" : "int64"
-            }, {
-              "type" : "null"
-            } ]
-          }
-        },
-        "required" : [ "changeSetId" ]
       },
       "dev.financas.classification.web.payee.PayeeController.UpdateRequest" : {
         "type" : "object",
@@ -4967,7 +5125,44 @@
         },
         "required" : [ "tailnetUrl" ]
       },
-      "dev.financas.classification.web.rule.RuleController.RuleEntry" : {
+      "dev.financas.classification.web.rule.RuleController.RuleCounts" : {
+        "type" : "object",
+        "properties" : {
+          "all" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "off" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "idle" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "all", "idle", "off" ]
+      },
+      "dev.financas.classification.web.rule.RuleController.RulePage" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/dev.financas.classification.web.rule.RuleEntry"
+            }
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "counts" : {
+            "$ref" : "#/components/schemas/dev.financas.classification.web.rule.RuleController.RuleCounts"
+          }
+        },
+        "required" : [ "counts", "items", "total" ]
+      },
+      "dev.financas.classification.web.rule.RuleEntry" : {
         "type" : "object",
         "properties" : {
           "rule" : {
@@ -4986,9 +5181,13 @@
             }, {
               "type" : "null"
             } ]
+          },
+          "position" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         },
-        "required" : [ "followCount", "label", "lastMonth", "rule" ]
+        "required" : [ "followCount", "label", "lastMonth", "position", "rule" ]
       },
       "dev.financas.classification.web.rule.RuleController.SuggestionView" : {
         "type" : "object",
@@ -5434,6 +5633,22 @@
         },
         "required" : [ "accountId", "amountMax", "amountMin", "direction", "signal", "signature", "text", "title" ]
       },
+      "dev.financas.classification.web.payee.PayeeController.GeneralRules" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/dev.financas.classification.web.rule.RuleEntry"
+            }
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "items", "total" ]
+      },
       "dev.financas.classification.web.payee.PayeeController.PayeeEntry" : {
         "type" : "object",
         "properties" : {
@@ -5537,9 +5752,42 @@
             }, {
               "type" : "null"
             } ]
+          },
+          "rules" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/dev.financas.classification.web.rule.RuleEntry"
+            }
           }
         },
-        "required" : [ "company", "createdAt", "factAccountIds", "firstDate", "id", "identifiers", "lastDate", "mergeSuggestions", "name", "nameSource", "nickname", "ruleHint", "ruleIds", "total", "transactionCount", "updatedAt" ]
+        "required" : [ "company", "createdAt", "factAccountIds", "firstDate", "id", "identifiers", "lastDate", "mergeSuggestions", "name", "nameSource", "nickname", "ruleHint", "ruleIds", "rules", "total", "transactionCount", "updatedAt" ]
+      },
+      "dev.financas.classification.web.payee.PayeeController.PayeePage" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/dev.financas.classification.web.payee.PayeeController.PayeeEntry"
+            }
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "offset" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "mergeCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "general" : {
+            "$ref" : "#/components/schemas/dev.financas.classification.web.payee.PayeeController.GeneralRules"
+          }
+        },
+        "required" : [ "general", "items", "mergeCount", "offset", "total" ]
       },
       "dev.financas.classification.application.payee.StandardizePayeeNamesUseCase.Proposal" : {
         "type" : "object",

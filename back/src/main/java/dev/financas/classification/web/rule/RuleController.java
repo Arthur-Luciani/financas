@@ -1,6 +1,5 @@
 package dev.financas.classification.web.rule;
 
-import java.time.YearMonth;
 import java.util.List;
 
 import org.jspecify.annotations.Nullable;
@@ -17,6 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 import dev.financas.classification.application.ClassificationAggregates;
 import dev.financas.classification.application.rule.EditRulesUseCase;
 import dev.financas.classification.application.rule.PreviewReport;
+import dev.financas.classification.application.rule.RuleRepository;
 import dev.financas.classification.application.suggestion.SuggestionsUseCase;
 import dev.financas.classification.domain.suggestion.RuleSuggestions;
 import dev.financas.classification.web.correction.CorrectionRequest;
@@ -32,6 +32,8 @@ import dev.financas.history.web.ChangeSetView;
 @RequestMapping("/api/rules")
 class RuleController {
 
+	private static final int MAX_LIMIT = 200;
+
 	private final EditRulesUseCase editRules;
 
 	private final SuggestionsUseCase suggestions;
@@ -42,13 +44,6 @@ class RuleController {
 		this.editRules = editRules;
 		this.suggestions = suggestions;
 		this.history = history;
-	}
-
-	/**
-	 * @param followCount quantas transações seguem a regra
-	 * @param lastMonth   o último mês em que alguma a seguiu
-	 */
-	record RuleEntry(RuleView rule, String label, int followCount, @Nullable YearMonth lastMonth) {
 	}
 
 	/** @param outcome o que a regra ensinou, para o aviso */
@@ -77,12 +72,46 @@ class RuleController {
 	record SuggestionView(String signature, RuleSuggestions.Kind kind, String text, CorrectionRequest command) {
 	}
 
+	/** Uma página das regras na ordem em que valem, com as contagens dos filtros (#558, etapa 7). */
+	record RulePage(List<RuleEntry> items, int total, RuleCounts counts) {
+	}
+
+	/** Quantas regras cada filtro mostra: todas, desligadas e sem uso. */
+	record RuleCounts(int all, int off, int idle) {
+	}
+
+	record MoveRequest(@Nullable Integer delta, RuleRepository.@Nullable Scope scope) {
+	}
+
+	/**
+	 * A página pedida; {@code filter} é {@code ALL}, {@code ON}, {@code OFF} ou {@code IDLE}, e {@code q} busca a
+	 * frase da regra e a conta de destino.
+	 */
 	@GetMapping
-	List<RuleEntry> list() {
-		return editRules.list()
-			.stream()
-			.map(e -> new RuleEntry(RuleView.of(e.rule()), e.label(), e.followCount(), e.lastMonth()))
-			.toList();
+	RulePage list(@RequestParam(defaultValue = "") String q, @RequestParam(defaultValue = "ALL") EditRulesUseCase.Filter filter,
+			@RequestParam(defaultValue = "50") int limit, @RequestParam(defaultValue = "0") int offset) {
+		if (limit < 1 || limit > MAX_LIMIT || offset < 0) {
+			throw new IllegalArgumentException("Informe um limite de 1 a " + MAX_LIMIT + " e um deslocamento de 0 em diante");
+		}
+		EditRulesUseCase.Page page = editRules.page(q, filter, limit, offset);
+		return new RulePage(page.items().stream().map(RuleEntry::of).toList(), page.total(),
+				new RuleCounts(page.counts().all(), page.counts().off(), page.counts().idle()));
+	}
+
+	@GetMapping("/{id}")
+	RuleEntry get(@PathVariable long id) {
+		return RuleEntry.of(editRules.entry(id));
+	}
+
+	/** Sobe ({@code delta} -1) ou desce (1) a regra entre as do escopo, sem mandar a lista inteira. */
+	@PutMapping("/{id}/move")
+	ChangeSetOnly move(@PathVariable long id, @RequestBody MoveRequest request) {
+		if (request.delta() == null) {
+			throw new IllegalArgumentException("Informe subir (-1) ou descer (1)");
+		}
+		return new ChangeSetOnly(editRules
+			.move(id, request.delta(), request.scope() == null ? RuleRepository.Scope.ALL : request.scope())
+			.changeSetId());
 	}
 
 	@PostMapping

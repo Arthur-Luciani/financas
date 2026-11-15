@@ -5,7 +5,7 @@ import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 
 import { account } from '../api/testing';
-import { PayeeEntry, Preview, Rule, RuleEntry, StandardizeProposal } from '../api/types';
+import { PayeeEntry, PayeePage, Preview, Rule, RuleEntry, StandardizeProposal } from '../api/types';
 import { RuleDialogStore } from '../shared/rule-dialog-store';
 import { SidePanels } from '../shared/side-panels';
 import { LearnedPage } from './learned-page';
@@ -41,16 +41,29 @@ function rule(id: number, payeeId: number | null, over: Partial<Rule> = {}): Rul
 
 // a ordem global: 1 (geral), 2 (Aurora), 3 (Primor), 4 (geral), 5 (Aurora)
 const RULES: RuleEntry[] = [
-  { rule: rule(1, null), label: 'nome contém UBER · saída → Restaurantes', followCount: 2, lastMonth: '2026-10' },
-  { rule: rule(2, 7), label: 'Favorecido é Aurora · valor é igual a 55,00 → Restaurantes', followCount: 3, lastMonth: '2026-10' },
-  { rule: rule(3, 8), label: 'Favorecido é Primor → Mercado', followCount: 1, lastMonth: '2026-09' },
+  { rule: rule(1, null), label: 'nome contém UBER · saída → Restaurantes', followCount: 2, lastMonth: '2026-10', position: 1 },
+  {
+    rule: rule(2, 7),
+    label: 'Favorecido é Aurora · valor é igual a 55,00 → Restaurantes',
+    followCount: 3,
+    lastMonth: '2026-10',
+    position: 2,
+  },
+  { rule: rule(3, 8), label: 'Favorecido é Primor → Mercado', followCount: 1, lastMonth: '2026-09', position: 3 },
   {
     rule: rule(4, null, { counterpartyText: 'IFOOD' }),
     label: 'nome contém IFOOD · saída → Restaurantes',
     followCount: 0,
     lastMonth: null,
+    position: 4,
   },
-  { rule: rule(5, 7), label: 'Favorecido é Aurora · descrição contém JANTAR → Restaurantes', followCount: 0, lastMonth: '2026-05' },
+  {
+    rule: rule(5, 7),
+    label: 'Favorecido é Aurora · descrição contém JANTAR → Restaurantes',
+    followCount: 0,
+    lastMonth: '2026-05',
+    position: 5,
+  },
 ];
 
 function suggestion(
@@ -87,6 +100,7 @@ function payee(over: Partial<PayeeEntry> & { name: string }): PayeeEntry {
     ruleHint: null,
     company: null,
     firstDate: '2026-08-01',
+    rules: [],
     ...over,
   };
 }
@@ -137,11 +151,50 @@ describe('O que o Cofre aprendeu', () => {
   let payees = PAYEES;
   let proposals: StandardizeProposal[] = [];
 
+  /** O servidor, como o contrato dele diz: filtra, busca, pagina e manda as regras de cada favorecido. */
+  function serve(params: { get(name: string): string | null }): PayeePage {
+    const filter = params.get('filter') ?? 'ALL';
+    const q = (params.get('q') ?? '').trim().toLowerCase();
+    const destinations = (p: PayeeEntry): string =>
+      RULES.filter((r) => r.rule.payeeId === p.id)
+        .map((r) => ACCOUNTS.find((a) => a.id === r.rule.counterAccountId)?.name ?? '')
+        .join(' ');
+    const matching = payees.filter(
+      (p) =>
+        (filter !== 'WITH_RULE' || p.ruleIds.length > 0) &&
+        (filter !== 'NO_RULE' || p.ruleIds.length === 0) &&
+        (filter !== 'MERGE' || p.mergeSuggestions.length > 0) &&
+        (!q ||
+          p.name.toLowerCase().includes(q) ||
+          p.identifiers.some((i) => i.value.toLowerCase().includes(q)) ||
+          destinations(p).toLowerCase().includes(q)),
+    );
+    const limit = Number(params.get('limit') ?? 50);
+    let offset = Number(params.get('offset') ?? 0);
+    const focus = params.get('focus');
+    if (focus !== null) {
+      const at = matching.findIndex((p) => p.id === Number(focus));
+      if (at >= 0) offset = Math.floor(at / limit) * limit;
+    }
+    const general = RULES.filter((r) => r.rule.payeeId === null);
+    const showGeneral = (filter === 'ALL' || filter === 'WITH_RULE') && (!q || general.some((r) => r.label.toLowerCase().includes(q)));
+    return {
+      items: matching
+        .slice(offset, offset + limit)
+        .map((p) => ({ ...p, rules: RULES.filter((r) => p.id !== null && r.rule.payeeId === p.id) })),
+      total: matching.length,
+      offset,
+      mergeCount: payees.filter((p) => p.mergeSuggestions.length > 0).length,
+      general: showGeneral ? { items: general, total: general.length } : { items: [], total: 0 },
+    };
+  }
+
   function answer(): void {
     for (const req of http.match(() => true)) {
+      // o pedido que a tela trocou por outro (a busca ou a página mudou) já foi cancelado
+      if (req.cancelled) continue;
       const url = req.request.url;
-      if (req.request.method === 'GET' && url === '/api/rules') req.flush(RULES);
-      else if (req.request.method === 'GET' && url === '/api/payees') req.flush(payees);
+      if (req.request.method === 'GET' && url === '/api/payees') req.flush(serve(req.request.params));
       else if (req.request.method === 'GET' && url === '/api/payees/standardize') req.flush(proposals);
       else if (req.request.method === 'GET' && url === '/api/accounts') req.flush(ACCOUNTS);
       else if (req.request.method === 'POST' && url === '/api/rules/preview') req.flush(PREVIEW);
@@ -162,6 +215,14 @@ describe('O que o Cofre aprendeu', () => {
   const panel = () => el.querySelector<HTMLElement>('app-side-panel.payee-panel')!;
   const button = (scope: HTMLElement, text: string) =>
     [...scope.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent!.trim().startsWith(text))!;
+
+  /** O servidor responde o pedido que a tela fez (filtro, busca, página) e a tela se atualiza. */
+  async function settle(): Promise<void> {
+    await harness.fixture.whenStable();
+    answer();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+  }
 
   function click(b: HTMLElement): void {
     b.click();
@@ -422,19 +483,14 @@ describe('O que o Cofre aprendeu', () => {
       harness.detectChanges();
       expect(item('Loja 051').classList).toContain('active');
 
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }));
-      harness.detectChanges();
-      await harness.fixture.whenStable();
-      harness.detectChanges();
-      expect(TestBed.inject(Router).url).not.toContain('pagina=');
-      expect(panel().querySelector('h2')!.textContent).toBe('Loja 050');
-      expect(item('Loja 050').classList).toContain('active');
-
       click(button(el.querySelector('app-pagination')!, '3'));
+      await harness.fixture.whenStable();
+      answer();
       await harness.fixture.whenStable();
       harness.detectChanges();
       expect(TestBed.inject(Router).url).toContain('pagina=3');
-      expect(panel().querySelector('h2')!.textContent).toBe('Loja 050');
+      // o aberto era da página que saiu: o painel fecha
+      expect(panel()).toBeNull();
     });
 
     it('buscar volta para a primeira página', async () => {
@@ -620,6 +676,7 @@ describe('O que o Cofre aprendeu', () => {
     it('seguem a lista filtrada', async () => {
       await open();
       click(button(el.querySelector('app-chips')!, 'Com regra'));
+      await settle();
       toggle('Estrela Centro');
       key('ArrowDown');
       // o PIX MARKETPLACE, sem regra, ficou de fora
@@ -640,24 +697,16 @@ describe('O que o Cofre aprendeu', () => {
       expect(opened()).toBe('Aurora');
     });
 
-    it('passam de página: do último da primeira, ↓ abre o primeiro da segunda', async () => {
+    it('só percorrem a página aberta: do último da primeira, ↓ não passa de página', async () => {
       payees = Array.from({ length: 120 }, (_, i) => payee({ id: 100 + i, name: `Loja ${String(i + 1).padStart(3, '0')}` }));
       try {
         await open();
         toggle('Loja 050');
         key('ArrowDown');
-        await harness.fixture.whenStable();
-        harness.detectChanges();
-        expect(TestBed.inject(Router).url).toContain('pagina=2');
-        expect(opened()).toBe('Loja 051');
-        expect(item('Loja 051').classList).toContain('active');
-        expect(position()).toBe('52 de 121');
-
-        key('ArrowUp');
-        await harness.fixture.whenStable();
-        harness.detectChanges();
+        await settle();
         expect(TestBed.inject(Router).url).not.toContain('pagina');
         expect(opened()).toBe('Loja 050');
+        expect(position()).toBe('51 de 51');
       } finally {
         payees = PAYEES;
       }
@@ -673,6 +722,7 @@ describe('O que o Cofre aprendeu', () => {
   it('os filtros: Sem regra deixa de fora quem tem', async () => {
     await open();
     click(button(el.querySelector('app-chips')!, 'Sem regra'));
+    await settle();
     const names = items().map((i) => i.querySelector('.name')!.textContent);
     expect(names).toEqual(['PIX MARKETPLACE']);
   });
@@ -723,12 +773,13 @@ describe('O que o Cofre aprendeu', () => {
       .flush({ code: 'INVALID', message: 'Não deu' }, { status: 400, statusText: 'Bad Request' });
     // a lista volta com o nome já cadastrado
     const registered = PAYEES.map((p) => (p.id === null ? { ...p, id: 20 } : p));
-    http.expectOne((r) => r.method === 'GET' && r.url === '/api/payees').flush(registered);
+    payees = registered;
     answer();
     harness.detectChanges();
 
     expect(item('PIX MARKETPLACE').classList).toContain('active');
     expect(panel().querySelector('.alert-error')!.textContent).toContain('Não deu');
+    payees = PAYEES;
   });
 
   it('clicar numa regra do favorecido abre o diálogo de regra, sem expandir a linha', async () => {
@@ -832,8 +883,8 @@ describe('O que o Cofre aprendeu', () => {
     const aurora = toggle('Aurora');
     const ups = aurora.querySelectorAll<HTMLButtonElement>('app-rule-list button[title="Subir"]');
     click(ups[1]);
-    const req = http.expectOne((r) => r.method === 'PUT' && r.url === '/api/rules/order');
-    expect(req.request.body).toEqual({ ids: [1, 5, 2, 3, 4] });
+    const req = http.expectOne((r) => r.method === 'PUT' && r.url === '/api/rules/5/move');
+    expect(req.request.body).toEqual({ delta: -1, scope: 'PAYEE' });
     req.flush({ changeSetId: 15 });
   });
 

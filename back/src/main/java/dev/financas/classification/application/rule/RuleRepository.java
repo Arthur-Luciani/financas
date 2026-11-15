@@ -2,6 +2,7 @@ package dev.financas.classification.application.rule;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -33,6 +34,40 @@ public interface RuleRepository {
 
 	/** A menor prioridade (a regra do topo da ordem manual); vazio sem regra. */
 	OptionalInt minPriority();
+
+	/** Onde a vizinha de uma regra é procurada ao subir e descer (#558, etapa 7). */
+	enum Scope {
+		/** todas as regras */
+		ALL,
+		/** as do mesmo favorecido da regra */
+		PAYEE,
+		/** as sem favorecido */
+		GENERAL
+	}
+
+	/**
+	 * Uma página das regras na ordem em que valem (mais condições primeiro, depois a prioridade, depois o id), só as
+	 * ligadas ({@code true}), só as desligadas ({@code false}) ou todas ({@code null}) (#558, etapa 7).
+	 */
+	List<Rule> findEffective(Boolean enabled, int limit, int offset);
+
+	/** Quantas regras estão ligadas ({@code true}) ou desligadas ({@code false}). */
+	int countEnabled(boolean enabled);
+
+	/** A posição de cada regra na ordem em que valem, de 1 em diante, pelos ids dados. */
+	Map<Long, Integer> positionsOf(Collection<Long> ids);
+
+	/** A regra vizinha, acima ({@code delta} negativo) ou abaixo, na ordem em que valem, dentro do escopo. */
+	Optional<Rule> neighbor(Rule rule, int delta, Scope scope);
+
+	/** As regras destes favorecidos, em ordem de prioridade. */
+	List<Rule> findByPayees(Collection<Long> payeeIds);
+
+	/** As primeiras regras sem favorecido, na ordem em que valem. */
+	List<Rule> findGeneral(int limit);
+
+	/** Quantas regras não têm favorecido. */
+	int countGeneral();
 
 	/** Quantas regras há. */
 	int count();

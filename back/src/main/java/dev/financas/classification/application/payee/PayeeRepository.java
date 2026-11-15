@@ -14,6 +14,9 @@ public interface PayeeRepository {
 
 	List<Payee> findAll();
 
+	/** Até {@code limit} favorecidos de id maior que {@code afterId}, por id: o cadastro lido em lotes (#558, etapa 7). */
+	List<Payee> findAfter(long afterId, int limit);
+
 	/**
 	 * Os favorecidos donos destes identificadores, indexados por eles (#558, etapa 6): o que o cadastro responde sobre
 	 * a contraparte, sem ler o cadastro inteiro.

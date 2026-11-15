@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, catchError, of, throwError } from 'rxjs';
+import { Observable, catchError, expand, map, of, reduce, throwError, EMPTY } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 
 import {
@@ -11,6 +11,8 @@ import {
   OrderResult,
   Payee,
   PayeeEntry,
+  PayeePage,
+  RulePage,
   StandardizeProposal,
   PayeeIdentifierKind,
   Preview,
@@ -31,6 +33,22 @@ import {
 export type { RuleChange } from './types';
 
 /** A Classificação: revisão, correção, favorecidos, regras e sugestões (R3). */
+/** O que as listas paginadas pedem: a página (`limit` e `offset`), a busca e o filtro. */
+export interface ListParams {
+  limit?: number;
+  offset?: number;
+  q?: string;
+  filter?: string;
+}
+
+function listParams(params: ListParams & { focus?: number | null }): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null && value !== '') out[key] = String(value);
+  }
+  return out;
+}
+
 @Injectable({ providedIn: 'root' })
 export class ClassificationApi {
   private readonly http = inject(HttpClient);
@@ -73,8 +91,24 @@ export class ClassificationApi {
     return this.http.post<ReviewEditResult>(`/api/review/${transactionId}/edit`, edit);
   }
 
+  /** Uma página de Favorecidos, com a busca e o filtro no servidor (#558, etapa 7). */
+  payeesPage(params: ListParams & { focus?: number | null }): Observable<PayeePage> {
+    return this.http.get<PayeePage>('/api/payees', { params: listParams(params) });
+  }
+
+  /**
+   * Todos os favorecidos, página a página: para os seletores de favorecido, que ainda precisam da lista inteira
+   * (o seletor sob demanda é a #581).
+   */
   payees(): Observable<PayeeEntry[]> {
-    return this.http.get<PayeeEntry[]>('/api/payees');
+    const size = 200;
+    return this.payeesPage({ limit: size, offset: 0 }).pipe(
+      expand((page) =>
+        page.offset + page.items.length < page.total ? this.payeesPage({ limit: size, offset: page.offset + size }) : EMPTY,
+      ),
+      map((page) => page.items),
+      reduce((all, items) => all.concat(items), [] as PayeeEntry[]),
+    );
   }
 
   /** A prévia do "Padronizar nomes": os apelidos que seriam gravados, sem gravar. */
@@ -114,8 +148,19 @@ export class ClassificationApi {
     return this.http.get<ChangeSet[]>(`/api/payees/${id}/history`);
   }
 
-  rules(): Observable<RuleEntry[]> {
-    return this.http.get<RuleEntry[]>('/api/rules');
+  /** Uma página das regras na ordem em que valem, com a busca e o filtro no servidor (#558, etapa 7). */
+  rulesPage(params: ListParams & { filter?: 'ALL' | 'ON' | 'OFF' | 'IDLE' }): Observable<RulePage> {
+    return this.http.get<RulePage>('/api/rules', { params: listParams(params) });
+  }
+
+  /** Uma regra, com o uso e o lugar dela na ordem. */
+  rule(id: number): Observable<RuleEntry> {
+    return this.http.get<RuleEntry>(`/api/rules/${id}`);
+  }
+
+  /** Sobe (-1) ou desce (1) a regra uma posição entre as do escopo. */
+  moveRule(id: number, delta: -1 | 1, scope: 'ALL' | 'PAYEE' | 'GENERAL'): Observable<{ changeSetId: number | null }> {
+    return this.http.put<{ changeSetId: number | null }>(`/api/rules/${id}/move`, { delta, scope });
   }
 
   /** Nova regra, no topo. */
@@ -130,11 +175,6 @@ export class ClassificationApi {
 
   deleteRule(id: number): Observable<{ changeSetId: number | null }> {
     return this.http.delete<{ changeSetId: number | null }>(`/api/rules/${id}`);
-  }
-
-  /** A ordem nova (todas as regras, uma vez cada). */
-  orderRules(ids: number[]): Observable<{ changeSetId: number | null }> {
-    return this.http.put<{ changeSetId: number | null }>('/api/rules/order', { ids });
   }
 
   /** A prévia de criar (sem id), editar (com id) ou apagar uma regra. */

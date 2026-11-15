@@ -95,7 +95,7 @@ abstract class ClassificationFlowTest extends FlowTest {
 	}
 
 	protected List<JsonNode> rules() {
-		return list(api().get("/api/rules").ok());
+		return list(api().get("/api/rules?limit=200").ok());
 	}
 
 	/**
@@ -125,7 +125,7 @@ abstract class ClassificationFlowTest extends FlowTest {
 	}
 
 	protected List<JsonNode> payees() {
-		return list(api().get("/api/payees").ok());
+		return list(api().get("/api/payees?limit=200").ok());
 	}
 
 	protected Response undo(long changeSetId) {
@@ -149,6 +149,6 @@ abstract class ClassificationFlowTest extends FlowTest {
 	}
 
 	protected static List<JsonNode> list(JsonNode array) {
-		return StreamSupport.stream(array.spliterator(), false).toList();
+		return StreamSupport.stream((array.has("items") ? array.get("items") : array).spliterator(), false).toList();
 	}
 }

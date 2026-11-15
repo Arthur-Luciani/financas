@@ -635,6 +635,33 @@ filtros vindas do servidor; o que se vê não muda.
 
 ### Handoff
 
+- **Decisões** (o usuário deu autonomia depois de quatro paradas; valeram as recomendadas): Regras ordenam, pesquisam e
+  paginam no SQL (a especificidade é a soma de um `CASE` por condição, a mesma do `Rule.Conditions.specificity`), com o
+  lugar de cada regra na ordem inteira (`position`, uma consulta `ROW_NUMBER()` só dos ids da página). Subir e descer
+  viram `PUT /api/rules/{id}/move` (`delta` e `scope`: `ALL`, `PAYEE` ou `GENERAL`): o servidor acha a vizinha por uma
+  consulta e troca a prioridade só entre as duas (`putAbove`); o `PUT /order` fica na API, sem uso da tela. Favorecidos
+  seguem a opção B: a lista continua montada em memória pelos agregados, com o cadastro lido em lotes de 200
+  (`PayeeRepository.findAfter`), e a busca, o filtro e a página são aplicados a ela; a página já traz as regras de cada
+  favorecido, e as regras gerais vêm limitadas às 50 primeiras (com o total e a faixa "mais regras: Todas as regras").
+  O "Juntar?" ficou como era (calculado em Java); só a leitura dos descartes passou a pedir as assinaturas dos pares
+  candidatos (`DismissalRepository.find`) em vez de ler a tabela.
+- **Feito**: `GET /api/rules` e `GET /api/payees` devolvem uma página (`limit` até 200, `offset`, `q`, `filter`), com o
+  total e as contagens; `GET /api/rules/{id}` (o diálogo e a gaveta pedem a regra que a transação seguiu, não a lista).
+  Front: `RulesPage` e `LearnedPage` pedem a página ao servidor (a busca espera 250 ms, `debouncedSearch`), e o ↑/↓ percorre
+  só a página aberta (trocar de página fecha o painel); a URL `?favorecido=` pede `focus` e o servidor devolve a página
+  dele. `FullReadSensorTest` agora exige que `ListPayeesUseCase` e `EditRulesUseCase` não leiam tabela inteira.
+- **Testes**: `RulePageFlowTest`, `PayeePageFlowTest` (um cenário cada, o banco é um só por classe); os specs das duas
+  telas simulam o servidor; saíram os specs de `moveInGroup`, `groupRules`, `matchesFilter` e `matchesQuery`
+  (o servidor decide, e os fluxos cobrem).
+- **Pegadinhas**: os fluxos antigos leem `{items}` da página (os helpers `list()` desembrulham); os seletores de
+  favorecido (`split-dialog`, `rule-dialog`) ainda precisam da lista inteira e a leem página a página
+  (`ClassificationApi.payees()`) → #573 (o seletor sob demanda). O ↑/↓ entre páginas e o painel aberto numa página que
+  saiu eram do cálculo no front: mudou, como decidido. A busca de Regras casa a frase e o nome da conta de destino (não o
+  caminho completo da conta); a de Favorecidos, o nome, os identificadores e as contas de destino.
+- **Pendências descobertas**: o seletor de favorecido com a lista inteira → #573; Favorecidos ainda monta a lista toda em
+  memória a cada página (opção B) e o "Juntar?" é O(n²) → #574 (modelo de leitura do favorecido, junto com a
+  decisão sobre guardar os pares).
+
 ## 8. O plano de contas sob demanda
 
 **Revisar:** não — decisão do usuário.

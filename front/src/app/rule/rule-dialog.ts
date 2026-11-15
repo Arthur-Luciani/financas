@@ -1,5 +1,5 @@
 import { Component, DestroyRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
-import { Observable, Subscription, forkJoin } from 'rxjs';
+import { Observable, Subscription, catchError, forkJoin, map, of, switchMap } from 'rxjs';
 
 import { AccountStore } from '../ledger/account-store';
 import { ClassificationApi } from '../api/classification-api';
@@ -227,18 +227,27 @@ export class RuleDialog {
         forkJoin({
           transaction: this.ledger.transaction(transactionId),
           resolution: this.classification.resolution(transactionId),
-          rules: this.classification.rules(),
           payees: this.classification.payees(),
-        }).subscribe({
-          next: ({ transaction, resolution, rules, payees }) => {
-            const rule = rules.find((r) => r.rule.id === resolution.followedRuleId)?.rule ?? null;
-            const origin: RuleOrigin = { transaction, resolution, rule };
-            this.payees.set(payeeOptionsOf(payees));
-            this.origin.set(origin);
-            this.seed.set(seedOf(origin, request.suggestion, request.accountId));
-          },
-          error: (e) => this.error.set(apiMessage(e)),
-        }),
+        })
+          .pipe(
+            // a regra que ela seguiu, pelo id: a lista das regras é paginada
+            switchMap((loaded) =>
+              (loaded.resolution.followedRuleId === null
+                ? of(null)
+                : this.classification.rule(loaded.resolution.followedRuleId).pipe(catchError(() => of(null)))
+              ).pipe(map((followed) => ({ ...loaded, followed }))),
+            ),
+          )
+          .subscribe({
+            next: ({ transaction, resolution, followed, payees }) => {
+              const rule = followed?.rule ?? null;
+              const origin: RuleOrigin = { transaction, resolution, rule };
+              this.payees.set(payeeOptionsOf(payees));
+              this.origin.set(origin);
+              this.seed.set(seedOf(origin, request.suggestion, request.accountId));
+            },
+            error: (e) => this.error.set(apiMessage(e)),
+          }),
       );
       onCleanup(() => subs.unsubscribe());
     });

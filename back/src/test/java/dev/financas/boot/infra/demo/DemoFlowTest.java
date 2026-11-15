@@ -136,8 +136,8 @@ class DemoFlowTest extends DemoFlowBase {
 		List<String> causes = list(get("/api/history").get("changeSets")).stream().map(changeSet -> changeSet.get("cause").asString()).toList();
 		assertThat(causes).contains("SYNC", "DEMO", "TRANSACTION");
 		assertThat(changeSetOf("DEMO").get("summary").asString()).isEqualTo("Dados da demonstração");
-		assertThat(get("/api/rules")).hasSizeGreaterThanOrEqualTo(5);
-		assertThat(get("/api/payees")).hasSizeGreaterThan(20);
+		assertThat(get("/api/rules").get("total").asInt()).isGreaterThanOrEqualTo(5);
+		assertThat(get("/api/payees?limit=200").get("total").asInt()).isGreaterThan(20);
 	}
 
 	@Test
@@ -163,7 +163,7 @@ class DemoFlowTest extends DemoFlowBase {
 	@Test
 	@Order(6)
 	void theBakeryMovedByHandHasNoBaseForARuleSoItDoesNotAskForOne() {
-		JsonNode bakery = list(get("/api/payees")).stream()
+		JsonNode bakery = list(get("/api/payees?limit=200")).stream()
 			.filter(payee -> payee.get("name").asString().contains("Trigo Bom"))
 			.findFirst()
 			.orElseThrow();

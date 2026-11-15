@@ -124,7 +124,8 @@ class FullReadSensorTest {
 			.noneMatch(finding -> finding.where().startsWith("ReceivableAccounts."))
 			.noneMatch(finding -> finding.where().startsWith("CoverageReader."))
 			.noneMatch(finding -> finding.where().startsWith("SyncApplier."))
-			.anyMatch(finding -> finding.where().startsWith("ListPayeesUseCase."));
+			.noneMatch(finding -> finding.where().startsWith("ListPayeesUseCase."))
+			.noneMatch(finding -> finding.where().startsWith("EditRulesUseCase."));
 	}
 
 	@Test

@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 
-import { ACCOUNTS, MERCADO, account, counter, fact, transaction } from '../api/testing';
+import { ACCOUNTS, MERCADO, account, counter, fact, payeePage, transaction } from '../api/testing';
 import { SplitDialog } from './split-dialog';
 
 const MAE = account({ id: 50, name: 'A receber', klass: 'ASSET', type: 'RECEIVABLE', category: false });
@@ -23,7 +23,7 @@ describe('diálogo Dividir (tela)', () => {
       fixture.detectChanges();
       for (const req of http.match(() => true)) {
         if (req.request.url === '/api/accounts') req.flush([...ACCOUNTS, MAE, ANA]);
-        else if (req.request.url === '/api/payees') req.flush(PAYEES);
+        else if (req.request.url === '/api/payees') req.flush(payeePage(PAYEES));
       }
       await fixture.whenStable();
     }

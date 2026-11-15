@@ -272,20 +272,6 @@ export function isIdle(e: RuleEntry, today: Date): boolean {
   return age >= IDLE_MONTHS;
 }
 
-/**
- * A ordem global com a regra trocada de lugar com a vizinha do grupo: subir a põe logo antes da
- * anterior, descer, logo depois da seguinte; as outras ficam na mesma ordem entre si. Null quando não
- * há vizinha para aquele lado.
- */
-export function moveInGroup(order: number[], group: number[], id: number, delta: -1 | 1): number[] | null {
-  const neighbor = group[group.indexOf(id) + delta];
-  if (neighbor === undefined || !group.includes(id)) return null;
-  const ids = order.filter((x) => x !== id);
-  const at = ids.indexOf(neighbor);
-  ids.splice(delta < 0 ? at : at + 1, 0, id);
-  return ids;
-}
-
 /** Quando a regra ou o favorecido foi criado e mudado (nulos: de antes das datas, ou nunca mudou). */
 export interface Stamped {
   createdAt: string | null;
