@@ -109,6 +109,45 @@ public class JdbcTransactionRepository implements TransactionRepository {
 	}
 
 	@Override
+	public List<Transaction> findBatch(long afterId, int limit) {
+		return byId(load("t.id IN (SELECT b.id FROM ledger_transaction b WHERE b.id > :after ORDER BY b.id LIMIT :limit)",
+				spec -> spec.param("after", afterId).param("limit", limit)));
+	}
+
+	@Override
+	public List<Transaction> findPendingBatch(long afterId, int limit) {
+		// parte da conta "A classificar" (cadastro) para os lançamentos dela, pelo índice da conta
+		return byId(load("""
+				t.id IN (SELECT DISTINCT x.transaction_id FROM account a CROSS JOIN entry x ON x.account_id = a.id
+				    WHERE a.system_code = :suspense AND x.transaction_id > :after
+				    ORDER BY x.transaction_id LIMIT :limit)""",
+				spec -> spec.param("suspense", SystemAccount.SUSPENSE.name())
+					.param("after", afterId)
+					.param("limit", limit)));
+	}
+
+	@Override
+	public List<Transaction> findByFact(long accountId, BigDecimal amount, LocalDate upTo) {
+		// o valor em centavos pelo índice parcial da V24; o sinal e o resto o domínio confere
+		return load("""
+				t.id IN (SELECT e.transaction_id FROM entry e WHERE e.role = 'FACT'
+				    AND CAST(round(abs(e.amount) * 100) AS INTEGER) = :cents AND e.posted_on <= :upTo
+				    AND e.account_id = :account)""",
+				spec -> spec.param("cents", amount.abs().movePointRight(2).setScale(0, java.math.RoundingMode.HALF_UP).longValueExact())
+					.param("upTo", upTo.toString())
+					.param("account", accountId))
+			.stream()
+			.filter(tx -> tx.facts()
+				.stream()
+				.anyMatch(fact -> fact.account().id() == accountId && fact.amount().compareTo(amount) == 0))
+			.toList();
+	}
+
+	private static List<Transaction> byId(List<Transaction> txs) {
+		return txs.stream().sorted(Comparator.comparing(Transaction::id)).toList();
+	}
+
+	@Override
 	public List<Transaction> findByAccount(long accountId) {
 		return load("EXISTS (SELECT 1 FROM entry x WHERE x.transaction_id = t.id AND x.account_id = :account)",
 				spec -> spec.param("account", accountId));

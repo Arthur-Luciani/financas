@@ -69,6 +69,15 @@ public class JdbcAccountRepository implements AccountRepository {
 	}
 
 	@Override
+	public List<Account> findBatch(long afterId, int limit) {
+		return jdbc.sql(SELECT + " WHERE id > :after ORDER BY id LIMIT :limit")
+			.param("after", afterId)
+			.param("limit", limit)
+			.query((rs, i) -> map(rs))
+			.list();
+	}
+
+	@Override
 	public List<Account> findByIds(Collection<Long> ids) {
 		List<Long> all = List.copyOf(ids);
 		List<Account> found = new ArrayList<>();

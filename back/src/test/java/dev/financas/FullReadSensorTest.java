@@ -114,7 +114,10 @@ class FullReadSensorTest {
 			.noneMatch(finding -> finding.where().startsWith("RecordingPayeeRepository."))
 			.noneMatch(finding -> finding.where().startsWith("CompanyNames.byCnpj"))
 			.noneMatch(finding -> finding.where().startsWith("CompanyNames."))
-			.noneMatch(finding -> finding.where().startsWith("Reclassifier.classifier"))
+			.noneMatch(finding -> finding.where().startsWith("Reclassifier."))
+			.noneMatch(finding -> finding.where().startsWith("EditRulesUseCase.preview"))
+			.noneMatch(finding -> finding.where().startsWith("CorrectTransactionUseCase.preview"))
+			.noneMatch(finding -> finding.where().startsWith("MigrateFromV0UseCase."))
 			.anyMatch(finding -> finding.where().startsWith("TrackedPayees."));
 	}
 

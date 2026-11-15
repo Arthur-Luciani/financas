@@ -52,11 +52,23 @@ public interface TransactionRepository {
 	/** As transações com esses ids (as que não existem ficam de fora), por data e id. */
 	List<Transaction> findByIds(Collection<Long> ids);
 
-	/**
-	 * Todas as transações, por data e id. A reaplicação das regras e a prévia passam por todas (o
-	 * volume de um usuário é pequeno).
-	 */
+	/** Todas as transações, por data e id. Quem passa por todas lê em lotes ({@link #findBatch}). */
 	List<Transaction> findAll();
+
+	/**
+	 * Um lote de quem passa por todas (#558, etapa 5): as transações de id maior que {@code afterId}, por id, até
+	 * {@code limit}. O próximo lote começa depois do maior id deste (a paginação pela chave, sem {@code OFFSET}).
+	 */
+	List<Transaction> findBatch(long afterId, int limit);
+
+	/** Um lote das pendentes (com lançamento em "A classificar"), como {@link #findBatch}. */
+	List<Transaction> findPendingBatch(long afterId, int limit);
+
+	/**
+	 * As transações com um lançamento de fato na conta, com o valor exato e o dia até {@code upTo} (inclusive), por data
+	 * e id: as candidatas a original de uma devolução.
+	 */
+	List<Transaction> findByFact(long accountId, BigDecimal amount, LocalDate upTo);
 
 	/** A transação que tem o lançamento (de fato ou contrapartida), se houver. */
 	Optional<Transaction> findByEntryId(long entryId);

@@ -68,6 +68,11 @@ public class RecordingAccountRepository implements AccountRepository {
 	}
 
 	@Override
+	public List<Account> findBatch(long afterId, int limit) {
+		return delegate.findBatch(afterId, limit);
+	}
+
+	@Override
 	public List<Account> findByIds(Collection<Long> ids) {
 		return delegate.findByIds(ids);
 	}

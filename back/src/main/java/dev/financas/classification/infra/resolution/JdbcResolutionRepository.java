@@ -9,6 +9,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -38,12 +40,22 @@ public class JdbcResolutionRepository implements ResolutionRepository {
 	}
 
 	@Override
-	public Map<Long, Resolution> findAll() {
-		Map<Long, Resolution> all = new LinkedHashMap<>();
-		jdbc.sql("SELECT * FROM transaction_resolution ORDER BY transaction_id")
-			.query((rs, i) -> all.put(rs.getLong("transaction_id"), map(rs)))
-			.list();
-		return all;
+	public List<Long> transactionsOfDocument(String cnpj, Collection<Long> payeeIds) {
+		// a expressão é a do índice da V25; os favorecidos vão pela resolução gravada (o índice da V22)
+		Set<Long> found = new TreeSet<>(jdbc.sql("""
+				SELECT e.transaction_id FROM entry e WHERE e.role = 'FACT' AND e.counterparty_document IS NOT NULL
+				    AND replace(replace(replace(replace(e.counterparty_document, '.', ''), '/', ''), '-', ''), ' ', '')
+				        = :cnpj""")
+			.param("cnpj", cnpj)
+			.query(Long.class)
+			.list());
+		for (List<Long> chunk : Chunks.of(new LinkedHashSet<>(payeeIds))) {
+			found.addAll(jdbc.sql("SELECT transaction_id FROM transaction_resolution WHERE payee_id IN (:ids)")
+				.param("ids", chunk)
+				.query(Long.class)
+				.list());
+		}
+		return List.copyOf(found);
 	}
 
 	@Override

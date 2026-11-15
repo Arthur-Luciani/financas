@@ -150,34 +150,45 @@ public class EditRulesUseCase {
 
 	/** O que mudaria: sem id, uma regra nova no topo; com id, a regra editada no lugar. */
 	public PreviewReport preview(Rule rule) {
-		List<Transaction> all = transactions.findAll();
-		Classifier now = reclassifier.classifierFor(all, Also.rules(rule));
-		List<Rule> after = new ArrayList<>(now.rules());
-		Rule draft;
-		if (rule.id() == null) {
-			draft = rule.withId(RulePreview.DRAFT_ID).withPriority(topPriority(now));
-		}
-		else {
-			Rule current = rules.findExisting(rule.id());
-			after.removeIf(r -> r.id().equals(rule.id()));
-			draft = rule.withPriority(current.priority());
-		}
-		check(draft, now);
-		after.add(draft);
-		Classifier with = now.withRules(after);
-		return PreviewReport.of(
-				RulePreview.of(all, now, with, draft, null, UnaryOperator.identity()), now, with);
+		return preview(rule, Reclassifier.BATCH);
+	}
+
+	/**
+	 * A prévia passando pelo histórico em lotes de {@code batch} (#558, etapa 5): cada lote com o classificador das
+	 * transações dele; o relatório é o mesmo para qualquer tamanho.
+	 */
+	public PreviewReport preview(Rule rule, int batch) {
+		Integer priority = rule.id() == null ? null : rules.findExisting(rule.id()).priority();
+		check(rule, reclassifier.classifierFor(List.of(), Also.rules(rule)));
+		PreviewReport.Combined combined = new PreviewReport.Combined(rule.id() == null ? RulePreview.DRAFT_ID : rule.id());
+		Reclassifier.inBatches(transactions::findBatch, batch, lot -> {
+			Classifier now = reclassifier.classifierFor(lot, Also.rules(rule));
+			Rule draft = priority == null ? rule.withId(RulePreview.DRAFT_ID).withPriority(topPriority(now))
+					: rule.withPriority(priority);
+			List<Rule> after = new ArrayList<>(now.rules());
+			after.removeIf(r -> r.id().equals(draft.id()));
+			after.add(draft);
+			Classifier with = now.withRules(after);
+			combined.add(RulePreview.of(lot, now, with, draft, null, UnaryOperator.identity()), now, with);
+		});
+		return combined.report();
 	}
 
 	/** O que mudaria ao excluir a regra: o que volta para a revisão ou cai na regra de baixo. */
 	public PreviewReport previewDelete(long id) {
+		return previewDelete(id, Reclassifier.BATCH);
+	}
+
+	/** A prévia da exclusão em lotes de {@code batch}, como {@link #preview(Rule, int)}. */
+	public PreviewReport previewDelete(long id, int batch) {
 		rules.findExisting(id);
-		List<Transaction> all = transactions.findAll();
-		Classifier now = reclassifier.classifierFor(all);
-		Classifier without = now.withRules(now.rules().stream().filter(r -> r.id() != id).toList());
-		return PreviewReport.of(
-				RulePreview.of(all, now, without, null, null, UnaryOperator.identity()), now,
-				without);
+		PreviewReport.Combined combined = new PreviewReport.Combined(null);
+		Reclassifier.inBatches(transactions::findBatch, batch, lot -> {
+			Classifier now = reclassifier.classifierFor(lot);
+			Classifier without = now.withRules(now.rules().stream().filter(r -> r.id() != id).toList());
+			combined.add(RulePreview.of(lot, now, without, null, null, UnaryOperator.identity()), now, without);
+		});
+		return combined.report();
 	}
 
 	/** Grava a regra nova (sem id) no topo da lista, renumerando as outras; devolve a gravada. Numa alteração. */

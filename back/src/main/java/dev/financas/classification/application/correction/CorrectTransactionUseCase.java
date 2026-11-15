@@ -10,6 +10,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.UnaryOperator;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -176,10 +177,42 @@ public class CorrectTransactionUseCase {
 
 	/** O que salvar faria (só nos escopos que mexem no cadastro), sem gravar nada. */
 	public PreviewReport preview(Command command) {
+		return preview(command, Reclassifier.BATCH);
+	}
+
+	/**
+	 * A prévia passando pelo histórico em lotes de {@code batch} (#558, etapa 5): cada lote com o classificador das
+	 * transações dele e da origem, e a mudança simulada sobre ele; o relatório é o mesmo para qualquer tamanho.
+	 */
+	public PreviewReport preview(Command command, int batch) {
 		Transaction tx = transactions.findExisting(command.transactionId());
-		List<Transaction> all = transactions.findAll();
-		Classifier now = reclassifier.classifierFor(all, cited(command));
+		if (command.scope() == Scope.ONLY_THIS) {
+			throw new IllegalArgumentException("A prévia é de uma mudança no cadastro");
+		}
+		Also cited = cited(command);
 		Account suspense = accounts.findSystem(SystemAccount.SUSPENSE);
+		PreviewReport.Combined combined = new PreviewReport.Combined(null);
+		Reclassifier.inBatches(transactions::findBatch, batch, lot -> {
+			List<Transaction> classified = new ArrayList<>(lot);
+			if (lot.stream().noneMatch(other -> other.id().equals(tx.id()))) {
+				classified.add(tx);
+			}
+			Classifier now = reclassifier.classifierFor(classified, cited);
+			Simulation simulated = simulate(command, tx, now, suspense);
+			combined.add(RulePreview.of(lot, now, simulated.after(), simulated.draft(), tx.id(), simulated.forced()), now,
+					simulated.after());
+		});
+		return combined.report();
+	}
+
+	/**
+	 * A mudança simulada sobre o cadastro de agora (o classificador de um lote, que sempre tem a origem): o cadastro
+	 * depois, a regra criada ou editada (nula se só o favorecido muda) e o que acontece com a origem antes de reaplicar.
+	 */
+	private record Simulation(Classifier after, @Nullable Rule draft, UnaryOperator<Transaction> forced) {
+	}
+
+	private Simulation simulate(Command command, Transaction tx, Classifier now, Account suspense) {
 		return switch (command.scope()) {
 			case ONLY_THIS -> throw new IllegalArgumentException("A prévia é de uma mudança no cadastro");
 			case PAYEE -> {
@@ -205,9 +238,8 @@ public class CorrectTransactionUseCase {
 					rulesAfter.removeIf(rule -> rule.id() == replaced);
 					rulesAfter.add(draft);
 				}
-				Classifier after = now.withPayees(now.payees().with(asked)).withRules(rulesAfter);
-				yield PreviewReport.of(RulePreview.of(all, now, after, draft, tx.id(),
-						following(command.title() != null, suspense)), now, after);
+				yield new Simulation(now.withPayees(now.payees().with(asked)).withRules(rulesAfter), draft,
+						following(command.title() != null, suspense));
 			}
 			case RULE -> {
 				Optional<Payee> payee = now.payees().resolve(counterparty(tx));
@@ -239,9 +271,7 @@ public class CorrectTransactionUseCase {
 					after.removeIf(r -> r.id() == replaced);
 					after.add(draft);
 				}
-				Classifier with = now.withRules(after);
-				yield PreviewReport.of(RulePreview.of(all, now, with, draft, tx.id(),
-						following(rule.then().title() != null, suspense)), now, with);
+				yield new Simulation(now.withRules(after), draft, following(rule.then().title() != null, suspense));
 			}
 		};
 	}
