@@ -222,6 +222,14 @@ export class LearnedPage {
     // o painel sai junto com a página
     inject(DestroyRef).onDestroy(() => this.panels.forget(this.owner));
     resetPageOnChange(this.url, () => this.filter() + '|' + this.query());
+    // trocar o filtro ou a busca tira da página o favorecido aberto: o painel fecha com ela
+    effect(() => {
+      this.filter();
+      this.query();
+      untracked(() => {
+        if (this.openKey() !== null) this.close();
+      });
+    });
     // só quando o favorecido da URL muda: trocar de página mantém o parâmetro e não pode reabrir quem veio pelo link
     this.route.queryParamMap
       .pipe(
@@ -273,6 +281,8 @@ export class LearnedPage {
         }
         this.data.set(page);
         this.loading.set(false);
+        // o favorecido pedido pela URL que o filtro ou a busca deixam de fora não fica pedido para sempre
+        if (this.wanted() !== null && !page.items.some((e) => e.id === this.wanted())) this.wanted.set(null);
         const last = pageCount(page.total);
         if (this.url.page() > last && this.wanted() === null) this.url.go(last);
       });

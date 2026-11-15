@@ -41,6 +41,16 @@ export function brl(valor, { sinal = false } = {}) {
 }
 
 export async function api(caminho, { metodo = 'GET', corpo } = {}) {
+  // as listas de Favorecidos e de Regras vêm em página (#558, etapa 7): quem pede a lista sem filtro recebe os itens
+  // das páginas todas, para as jornadas continuarem conferindo o conjunto
+  if (metodo === 'GET' && (caminho === '/payees' || caminho === '/rules')) {
+    const itens = [];
+    for (let offset = 0; ; offset += 200) {
+      const pagina = await api(`${caminho}?limit=200&offset=${offset}`);
+      itens.push(...pagina.items);
+      if (itens.length >= pagina.total || pagina.items.length === 0) return itens;
+    }
+  }
   const resposta = await fetch(`${BASE}/api${caminho}`, {
     method: metodo,
     headers: corpo === undefined ? {} : { 'content-type': 'application/json' },

@@ -9,11 +9,12 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -412,7 +413,7 @@ public class ListPayeesUseCase {
 		record Candidate(Draft other, boolean sameCompany, String signature) {
 		}
 		Map<String, List<Candidate>> candidates = new LinkedHashMap<>();
-		Set<String> signatures = new java.util.LinkedHashSet<>();
+		Set<String> signatures = new LinkedHashSet<>();
 		for (Draft draft : drafts) {
 			List<Candidate> mine = new ArrayList<>();
 			for (Draft other : drafts) {

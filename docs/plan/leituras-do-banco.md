@@ -621,6 +621,13 @@ filtros vindas do servidor; o que se vê não muda.
   artboard novo. Os prints do `comprovar-pr` mostram as telas iguais, em 1440×900 e 390×844.
 - A busca casa como hoje (as mesmas colunas, sem acento e sem caixa); a regra de casamento vai para o SQL com a mesma
   normalização (`CounterpartyNames.key` aplicado ao termo em Java).
+- **Emenda (decisões do usuário nas paradas, com a autonomia dada em 15/11):** Regras ordenam e paginam no SQL (a
+  especificidade como soma de `CASE`), com `position` por regra, `GET /api/rules/{id}` e subir/descer por
+  `PUT /api/rules/{id}/move` (`delta` e escopo `ALL`/`PAYEE`/`GENERAL`); a busca de Regras e o filtro "Sem uso" varrem em
+  lotes de 200 pela mesma ordem. Favorecidos seguem a opção B: a lista derivada continua montada em memória (cadastro
+  em lotes de 200) e a busca, o filtro e a página se aplicam a ela, sem tabela nova; a página traz as regras de cada
+  favorecido, as regras gerais vêm limitadas às 50 primeiras, e `focus` devolve a página de um favorecido. O ↑/↓ e o
+  painel valem só na página aberta. O "Juntar?" fica em Java, e o modelo de leitura que o tiraria de lá é a #574.
 
 ### Parar se
 - Algum filtro de hoje depender de algo que só o Java calcula sobre a lista inteira e não couber numa consulta.

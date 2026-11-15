@@ -51,8 +51,8 @@ public class JdbcRuleRepository implements RuleRepository {
 
 	@Override
 	public List<Rule> findByIds(Collection<Long> ids) {
-		java.util.List<Long> all = List.copyOf(new TreeSet<>(ids));
-		java.util.List<Rule> found = new ArrayList<>();
+		List<Long> all = List.copyOf(new TreeSet<>(ids));
+		List<Rule> found = new ArrayList<>();
 		for (int from = 0; from < all.size(); from += 400) {
 			found.addAll(jdbc.sql("SELECT * FROM rule WHERE id IN (:ids)")
 				.param("ids", all.subList(from, Math.min(all.size(), from + 400)))
@@ -172,8 +172,8 @@ public class JdbcRuleRepository implements RuleRepository {
 
 	@Override
 	public List<Rule> findByPayees(Collection<Long> payeeIds) {
-		java.util.List<Long> all = List.copyOf(new TreeSet<>(payeeIds));
-		java.util.List<Rule> found = new ArrayList<>();
+		List<Long> all = List.copyOf(new TreeSet<>(payeeIds));
+		List<Rule> found = new ArrayList<>();
 		for (int from = 0; from < all.size(); from += 400) {
 			found.addAll(jdbc.sql("SELECT * FROM rule WHERE payee_id IN (:ids)")
 				.param("ids", all.subList(from, Math.min(all.size(), from + 400)))
