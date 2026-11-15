@@ -75,7 +75,8 @@ class AccountController {
 		if (ids != null) {
 			return listAccounts.byIds(ids).stream().map(AccountView::of).toList();
 		}
-		AccountFilter filter = AccountFilter.of(klass, includeArchived).withType(type);
+		// as acompanhadas incluem as arquivadas: uma regra antiga pode apontar para uma
+		AccountFilter filter = AccountFilter.of(klass, includeArchived || tracked).withType(type);
 		if (parentId != null) {
 			filter = filter.withParents(List.of(parentId));
 		}

@@ -73,7 +73,15 @@ public class AccountOptionsUseCase {
 			.withType(dev.financas.ledger.domain.account.AccountType.CATEGORY)
 			.withParents(parentIds)
 			.onlyOpen();
-		return accounts.findPage(filter, 0, ListAccountsUseCase.MAX_PAGE);
+		// até 100 mães: as filhas delas podem passar de uma página, então lê página a página
+		List<Account> all = new ArrayList<>();
+		for (int offset = 0;; offset += ListAccountsUseCase.MAX_PAGE) {
+			List<Account> page = accounts.findPage(filter, offset, ListAccountsUseCase.MAX_PAGE);
+			all.addAll(page);
+			if (page.size() < ListAccountsUseCase.MAX_PAGE) {
+				return all;
+			}
+		}
 	}
 
 	/** As suas contas que dá para escolher (transferência, pagamento de fatura), por posição. */
@@ -111,8 +119,9 @@ public class AccountOptionsUseCase {
 				if (!choosable(account)) {
 					continue;
 				}
-				Account parent = account.parentId() == null ? null : parents.get(account.parentId());
-				if (account.parentId() != null && (parent == null || !choosable(parent))) {
+				// a categoria filha mostra a mãe; a conta sua (o devedor, filha de "A receber") vale pelo próprio nome
+				Account parent = !account.isCategory() || account.parentId() == null ? null : parents.get(account.parentId());
+				if (account.isCategory() && account.parentId() != null && (parent == null || !choosable(parent))) {
 					continue;
 				}
 				String leaf = normalize(account.name());

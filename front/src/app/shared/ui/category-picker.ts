@@ -126,7 +126,8 @@ export class CategoryPicker {
   protected readonly listId = this.combo.id;
 
   /** O que a busca achou no servidor, com o texto a que responde (a busca espera o digitar parar). */
-  private readonly found = signal<{ q: string; result: AccountSearch } | null>(null);
+  private readonly found = signal<{ q: string; direction: 'IN' | 'OUT'; result: AccountSearch } | null>(null);
+  private readonly searchKey = computed(() => ({ q: this.combo.query().trim(), direction: this.direction() }));
 
   constructor() {
     this.suggestions.ensureTops();
@@ -147,16 +148,16 @@ export class CategoryPicker {
       this.suggestions.ensureChildren(withKids);
     });
     // a busca é do servidor: espera o digitar parar e descarta a resposta de um texto que já passou
-    toObservable(this.combo.query)
+    toObservable(this.searchKey)
       .pipe(
-        map((q) => q.trim()),
         debounceTime(120),
-        distinctUntilChanged(),
-        switchMap((q) =>
+        distinctUntilChanged((a, b) => a.q === b.q && a.direction === b.direction),
+        switchMap(({ q, direction }) =>
           q
-            ? this.api.searchOptions(q, this.direction()).pipe(
-                map((result) => ({ q, result })),
-                catchError(() => of(null)),
+            ? this.api.searchOptions(q, direction).pipe(
+                map((result) => ({ q, direction, result })),
+                // falhou: sem achados (o criar fica oferecido), em vez de "Buscando…" para sempre
+                catchError(() => of({ q, direction, result: { hits: [], exact: false } })),
               )
             : of(null),
         ),
@@ -220,7 +221,7 @@ export class CategoryPicker {
     if (q) {
       const name = this.query().trim();
       const answer = this.found();
-      if (answer?.q !== name) {
+      if (answer?.q !== name || answer.direction !== this.direction()) {
         // a resposta ainda não chegou: nada para escolher nem criar com o texto de antes
         rows.push(row({ key: 'searching', label: 'Buscando…', heading: true, run: () => undefined }));
         return this.markActive(rows);

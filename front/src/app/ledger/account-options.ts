@@ -90,7 +90,7 @@ export class AccountOptions {
     const loaded = [...this.kids().keys()];
     this.loadTops();
     if (loaded.length > 0) {
-      this.loadChildren(loaded, true);
+      this.loadChildren(loaded);
     }
   }
 
@@ -107,7 +107,7 @@ export class AccountOptions {
     });
   }
 
-  private loadChildren(parentIds: number[], replace = false): void {
+  private loadChildren(parentIds: number[]): void {
     parentIds.forEach((id) => this.asking.add(id));
     const chunks: number[][] = [];
     for (let i = 0; i < parentIds.length; i += CHUNK) {
@@ -118,7 +118,8 @@ export class AccountOptions {
         const found = lists.flat();
         this.store.put(found);
         this.kids.update((current) => {
-          const next = new Map(replace ? [] : current);
+          // só as mães pedidas mudam: o que outro pedido trouxe ao mesmo tempo fica
+          const next = new Map(current);
           for (const id of parentIds) next.set(id, []);
           for (const child of found) next.get(child.parentId!)?.push(child);
           return next;

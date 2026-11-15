@@ -95,12 +95,14 @@ export class AccountStore {
       .subscribe((lists) => {
         const fresh = new Map<number, Account>();
         lists.flat().forEach((a) => fresh.set(a.id, a));
-        // o que não voltou não existe mais (o desfazer de uma criação); o resto vem renovado
+        // o que foi pedido e não voltou não existe mais (o desfazer de uma criação); o resto vem renovado, e o que
+        // entrou no cache depois do pedido fica
         this.byId.update((current) => {
-          const next = new Map<number, Account>();
-          for (const id of current.keys()) {
+          const next = new Map(current);
+          for (const id of cached) {
             const a = fresh.get(id);
             if (a) next.set(id, a);
+            else next.delete(id);
           }
           for (const [id, a] of fresh) next.set(id, a);
           return next;
