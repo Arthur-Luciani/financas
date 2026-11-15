@@ -730,6 +730,34 @@ nível e por texto, e a tela Categorias pagina.
 
 ### Handoff
 
+- **Decisões**: o contrato dá a forma; o que ele deixou aberto foi decidido assim (sem ninguém na frente, pelo desenho que
+  menos muda o que se vê). `GET /api/accounts` virou uma página (`limit` até 200, `offset`) com filtros (`klass`, `type`,
+  `ids`, `parentId`, `children`, `tracked`); com `ids` (até 100) devolve também as mães, para o rótulo "Lazer › Futebol"
+  vir num pedido só. O seletor ganhou `/options/tops` (as de topo de uma classe, com quantas filhas ativas têm),
+  `/options/children?parent=…`, `/options/own` e `/options/search` (o caminho inteiro, em lotes de 200 pelo `findBatch`,
+  com o `exact` que esconde o "Criar"); a tela Categorias, `/tree` (a árvore das ativas, cada linha com o lugar entre as
+  irmãs `rank`/`siblings`, e depois as arquivadas). A busca de contas casa como a do front casava (`normalize` das regras).
+- **Feito**: back (`AccountFilter`, `AccountOptionsUseCase`, `AccountTreeUseCase`, `ListAccountsUseCase` por página/ids; a
+  busca de transações lê só as contas das contrapartidas, não o plano). Front: `AccountStore` é um cache por id (`get` e
+  `label` juntam os ids que faltam num pedido em lote; toda alteração renova o cache e sobe `version`); `AccountOptions`
+  (`ledger/account-options.ts`) carrega as de topo e as filhas só ao abrir a mãe; o `CategoryPicker` usa a busca do servidor
+  (espera 120 ms; "Buscando…" até a resposta, para o ↵ não criar com o texto velho); a tela Categorias pagina por linhas
+  (`app-pagination`, página na URL) e recarrega com a `version`; o filtro de categoria de Transações, o seletor de contas
+  acompanhadas da regra e as contas a receber do racha pedem o que precisam. `FullReadSensorTest` agora exige que
+  `ListAccountsUseCase` e `SearchTransactionsUseCase` não leiam o plano inteiro.
+- **Testes**: `AccountsOnDemandFlowTest` (ids com mães, tops, filhas, suas contas, busca e exato, a árvore em páginas com as
+  arquivadas por último, a lista sempre em página); specs do front com `flushAccountRequests` (`ledger/testing.ts`), que
+  responde as rotas novas como o servidor; jornadas novas em `tools/e2e/categorias.e2e.mjs` (classificar pela busca, criar
+  pelo "Buscar ou criar", mover na tela Categorias) e `buscarCategoria` em `suporte.mjs` (as jornadas esperam a resposta da
+  busca antes do ↵).
+- **Pegadinhas**: a busca do seletor agora é assíncrona, então quem digita e dá ↵ sem esperar não escolhe nada (as jornadas
+  e os specs esperam). No catálogo (`/componentes`), a categoria criada fica só no cache e não entra na lista (ela vem do
+  servidor). `ensureLoaded` e `AccountStore.all/options/tracked` saíram.
+- **Pendências descobertas**: a "barra lateral com as contas acompanhadas e 'ver todas'" do contrato não existe no app (a
+  barra mostra as Visões, o A fazer e o Sistema; as contas aparecem no Início, por outra rota) → descartada (nada a
+  limitar). `ReviewUseCase.ofTheMonth` e `StandardizePayeeNamesUseCase.candidates` ainda leem uma tabela inteira no
+  sensor de leitura completa → não são do plano de contas; ficam para a etapa 9 resolver ou excetuar → #558 (etapa 9).
+
 ## 9. Os sensores em falha
 
 **Revisar:** não — decisão do usuário.

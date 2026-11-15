@@ -16,8 +16,8 @@ import dev.financas.ledger.domain.account.AccountClass;
 /**
  * Caso de uso: o que dá para escolher como contrapartida (#558, etapa 8), sob demanda: as categorias de topo de uma
  * classe, as filhas de umas mães, as suas contas, e a busca pelo caminho inteiro ("sau farm" acha Saúde › Farmácia).
- * Só as ativas e não encerradas. Heurística: a busca casa por pedaços do texto, sem acento nem caixa
- * (docs/heuristicas.md).
+ * Só as ativas e não encerradas. A busca é um filtro do que a pessoa digita (pedaços do texto, sem acento nem
+ * caixa), não um palpite sobre dado.
  */
 @Component
 public class AccountOptionsUseCase {

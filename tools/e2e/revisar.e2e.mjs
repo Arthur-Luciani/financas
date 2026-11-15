@@ -6,7 +6,7 @@
 // para onde foram as do favorecido, com o motivo, e o ↵ o escolhe (#262).
 import assert from 'node:assert/strict';
 
-import { abrir, api, doMesmoFavorecido, jornadas, texto } from './suporte.mjs';
+import { abrir, api, doMesmoFavorecido, jornadas, texto, buscarCategoria } from './suporte.mjs';
 
 const jornada = jornadas();
 
@@ -46,7 +46,7 @@ jornada('classificar uma transação em Revisar e desfazer', async ({ page }) =>
   await page.keyboard.press('/');
   await suspensa.waitFor();
   assert.ok(await busca.evaluate((el) => el === document.activeElement), '/ põe o foco na busca');
-  await busca.fill(`${mae.name.slice(0, 3)} ${filha.name}`);
+  await buscarCategoria(page, busca, `${mae.name.slice(0, 3)} ${filha.name}`);
   const marcada = page.locator('.current .row.active');
   assert.ok(texto(await marcada.innerText()).includes(`${mae.name} › ${filha.name}`), 'o ↵ vai na subcategoria achada');
   const resposta = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith(`/api/review/${alvo}`));
@@ -111,7 +111,7 @@ jornada('mudar uma revisada na própria revisão e desfazer', async ({ page }) =
 
   const previa = page.waitForResponse((r) => r.url().endsWith(`/api/review/${alvo}/edit/preview`));
   const busca = cartao.locator('app-category-picker .search input');
-  await busca.fill(`${mae.name.slice(0, 3)} ${para.name}`);
+  await buscarCategoria(page, busca, `${mae.name.slice(0, 3)} ${para.name}`);
   await busca.press('Enter');
   const oQueMuda = await (await previa).json();
   const linhas = cartao.locator('.effect-lines li');
@@ -318,7 +318,7 @@ jornada('a fila com mais de uma página: a paginação no fim de "A revisar" e d
     assert.ok(despesa, 'a demonstração tem uma categoria de despesa');
     await page.keyboard.press('/');
     const busca = page.locator('.current app-category-picker .search input');
-    await busca.fill(despesa.name);
+    await buscarCategoria(page, busca, despesa.name);
     const resposta = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith(`/api/review/${fila[49].transaction.id}`));
     await busca.press('Enter');
     const decisao = await (await resposta).json();

@@ -106,3 +106,14 @@ export async function abrir(page, rota) {
   await page.waitForLoadState('networkidle');
   await page.locator('app-skeleton').first().waitFor({ state: 'detached', timeout: 10_000 }).catch(() => {});
 }
+
+/**
+ * Digita na busca do seletor de categoria e espera a resposta do servidor (#558, etapa 8): a busca espera o digitar
+ * parar e pergunta ao back, e o ↵ ou o clique só valem depois que a lista chegou.
+ */
+export async function buscarCategoria(page, busca, texto) {
+  const resposta = page.waitForResponse((r) => r.url().includes('/api/accounts/options/search') && r.ok());
+  await busca.fill(texto);
+  await resposta;
+  await page.getByText('Buscando…').waitFor({ state: 'detached' });
+}

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import AxeBuilder from '@axe-core/playwright';
 
-import { abrir, api, doMesmoFavorecido, jornadas } from './suporte.mjs';
+import { abrir, api, doMesmoFavorecido, jornadas, buscarCategoria } from './suporte.mjs';
 
 const jornada = jornadas();
 
@@ -74,7 +74,7 @@ jornada('O cartão de mudar uma revisada não tem violação grave de acessibili
     await bloco.locator('.row', { hasText: item.name }).first().click();
     const cartao = page.locator('.reviewed-card');
     // outra categoria, para o "Ao salvar" aparecer
-    await cartao.locator('app-category-picker .search input').fill(categorias[1].name);
+    await buscarCategoria(page, cartao.locator('app-category-picker .search input'), categorias[1].name);
     await cartao.locator('app-category-picker .search input').press('Enter');
     await cartao.locator('.effect-lines li').first().waitFor();
     await semViolacaoGrave(page);
