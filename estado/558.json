@@ -1,9 +1,9 @@
 {
   "versao": 1,
   "issue": 558,
-  "estado": "parada",
+  "estado": "disparada",
   "etapa": 7,
-  "desde": "2026-11-15T04:04:24.285Z",
+  "desde": "2026-11-15T04:07:04.141Z",
   "tentativas": 0,
   "entrega": "entrega/558-leituras-do-banco",
   "pr": null,
@@ -32,7 +32,7 @@
     "porque": "Sua resposta propõe guardar as sugestões de junção e revê-las só quando entra um favorecido novo. Faz sentido para a paginação (o filtro e a contagem viram um SELECT simples), mas é decisão de arquitetura que o contrato não cobre: tabela nova com migração Flyway, um ponto de invalidação (criar, renomear, juntar, apagar favorecido, mudar o CNPJ, descartar sugestão) e uma heurística guardada, o que pede ADR e linha em docs/heuristicas.md (ADR-0035). O risco é o guardado ficar velho se algum caminho de gravação esquecer de recalcular; por isso a recomendada guarda só os pares candidatos e mantém o veredito final no domínio, com uma propriedade do jqwik provando que o guardado é igual ao calculado do zero. Os outros pontos (busca pelo destino, regras gerais, ↑/↓) seguem a opção A da pergunta anterior.",
     "texto": "O \"Juntar?\" passa a ser guardado numa tabela (pares candidatos), recalculada só quando entra ou muda um favorecido, em vez de calculado a cada leitura?"
   },
-  "resposta": "mas essa sugestão ser calculada em tempo real faz sentido? Não deveria ficar guardado e rever isso apenas quando entra um novo favorecido?",
+  "resposta": "B",
   "anterior": null,
   "artefatos": [
     {
@@ -293,6 +293,13 @@
       "de": "disparada",
       "para": "parada",
       "evento": "parei",
+      "nota": "etapa 7"
+    },
+    {
+      "em": "2026-11-15T04:07:04.141Z",
+      "de": "parada",
+      "para": "disparada",
+      "evento": "seguir",
       "nota": "etapa 7"
     }
   ]
