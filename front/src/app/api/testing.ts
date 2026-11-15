@@ -1,4 +1,4 @@
-import { Account, Entry, Outcome, Transaction } from './types';
+import { Account, Entry, Outcome, PayeeEntry, PayeePage, Transaction } from './types';
 
 /**
  * Dados de teste do contrato (só os specs importam): cada construtor devolve um valor completo e
@@ -138,4 +138,9 @@ export function outcome(over: Partial<Outcome> = {}): Outcome {
     along: 0,
     ...over,
   };
+}
+
+/** A resposta de `GET /api/payees`: uma página só, com todos os dados (#558, etapa 7). */
+export function payeePage(items: Partial<PayeeEntry>[] = []): PayeePage {
+  return { items: items as PayeeEntry[], total: items.length, offset: 0, mergeCount: 0, general: { items: [], total: 0 } };
 }

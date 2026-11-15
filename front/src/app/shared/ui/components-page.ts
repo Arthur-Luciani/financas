@@ -182,8 +182,8 @@ export class ComponentsPage {
     label: id === 1 ? 'nome contém PADARIA · saída → Padaria' : 'nome contém MERCADO · saída → Mercado',
     followCount: id === 1 ? 4 : 0,
     lastMonth: id === 1 ? '2026-10' : null,
+    position: id,
   }));
-  protected readonly demoRuleOrder = [1, 2];
 
   protected readonly chip = signal('all');
 

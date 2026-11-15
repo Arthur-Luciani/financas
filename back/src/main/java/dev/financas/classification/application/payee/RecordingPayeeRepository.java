@@ -60,6 +60,11 @@ public class RecordingPayeeRepository implements PayeeRepository {
 	}
 
 	@Override
+	public List<Payee> findAfter(long afterId, int limit) {
+		return delegate.findAfter(afterId, limit);
+	}
+
+	@Override
 	public List<Payee> findAll() {
 		return delegate.findAll();
 	}

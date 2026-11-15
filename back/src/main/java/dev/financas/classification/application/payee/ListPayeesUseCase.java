@@ -7,8 +7,11 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -22,6 +25,8 @@ import org.springframework.transaction.annotation.Transactional;
 import dev.financas.classification.application.Also;
 import dev.financas.classification.application.Reclassifier;
 import dev.financas.classification.application.company.CompanyNames;
+import dev.financas.classification.application.rule.EditRulesUseCase;
+import dev.financas.classification.application.rule.RuleRepository;
 import dev.financas.classification.application.suggestion.DismissalRepository;
 import dev.financas.classification.application.suggestion.SuggestionsUseCase;
 import dev.financas.classification.application.tally.CounterpartyTally;
@@ -66,9 +71,15 @@ public class ListPayeesUseCase {
 
 	private final TallyRepository tallies;
 
+	private final RuleRepository rules;
+
+	private final EditRulesUseCase editRules;
+
 	public ListPayeesUseCase(TransactionRepository transactions, Reclassifier reclassifier,
 			DismissalRepository dismissals, Clock clock, CompanyNames companyNames, PayeeRepository payees,
-			TallyRepository tallies) {
+			TallyRepository tallies, RuleRepository rules, EditRulesUseCase editRules) {
+		this.rules = rules;
+		this.editRules = editRules;
 		this.payees = payees;
 		this.tallies = tallies;
 		this.transactions = transactions;
@@ -210,12 +221,118 @@ public class ListPayeesUseCase {
 		}
 	}
 
-	public List<Entry> execute() {
+	/** O filtro da lista de Favorecidos. */
+	public enum Filter {
+		ALL, WITH_RULE, NO_RULE, MERGE
+	}
+
+	/** Um favorecido da página, com as regras dele na ordem em que valem. */
+	public record Item(Entry entry, List<EditRulesUseCase.Entry> rules) {
+	}
+
+	/** As regras sem favorecido: as primeiras e quantas há, para a lista de Regras. */
+	public record General(List<EditRulesUseCase.Entry> items, int total) {
+	}
+
+	/**
+	 * Uma página dos favorecidos.
+	 *
+	 * @param total      quantos há com o filtro e a busca
+	 * @param offset     onde a página começa (a que tem o {@code focus}, quando ele é pedido)
+	 * @param mergeCount quantos têm sugestão de juntar, para o chip
+	 * @param general    as regras gerais, quando a lista as mostra
+	 */
+	public record Page(List<Item> items, int total, int offset, int mergeCount, General general) {
+	}
+
+	private static final int GENERAL_LIMIT = 50;
+
+	private static final int REGISTRY_BATCH = 200;
+
+	/**
+	 * Uma página da lista (#558, etapa 7): a lista de cada favorecido é montada como sempre, em memória, pelos
+	 * agregados; a busca, o filtro e a página são aplicados a ela, e só a página volta com as regras de cada um. As
+	 * regras gerais (as primeiras) vêm à parte, com Todos e Com regra.
+	 *
+	 * @param focus o favorecido que a página precisa conter (a URL {@code ?favorecido=}); nulo, a de {@code offset}
+	 */
+	public Page execute(String query, Filter filter, int limit, int offset, Long focus) {
+		Built built = build();
+		String q = query == null ? "" : query.strip().toLowerCase(Locale.ROOT);
+		Map<Long, List<Long>> destinations = new HashMap<>();
+		for (Rule rule : built.classifier().rules()) {
+			if (rule.when().payeeId() != null && rule.then().counterAccountId() != null) {
+				destinations.computeIfAbsent(rule.when().payeeId(), k -> new ArrayList<>())
+					.add(rule.then().counterAccountId());
+			}
+		}
+		int mergeCount = (int) built.entries().stream().filter(e -> !e.mergeSuggestions().isEmpty()).count();
+		List<Entry> matching = built.entries()
+			.stream()
+			.filter(e -> switch (filter) {
+				case WITH_RULE -> !e.ruleIds().isEmpty();
+				case NO_RULE -> e.ruleIds().isEmpty();
+				case MERGE -> !e.mergeSuggestions().isEmpty();
+				default -> true;
+			})
+			.filter(e -> q.isEmpty() || matches(e, built.classifier(), destinations.getOrDefault(e.id(), List.of()), q))
+			.toList();
+		int from = offset;
+		if (focus != null) {
+			for (int i = 0; i < matching.size(); i++) {
+				if (Objects.equals(matching.get(i).id(), focus)) {
+					from = i / limit * limit;
+				}
+			}
+		}
+		from = Math.min(from, Math.max(0, (matching.size() - 1) / limit * limit));
+		List<Entry> slice = matching.subList(from, Math.min(matching.size(), from + limit));
+		List<Long> ids = slice.stream().map(Entry::id).filter(Objects::nonNull).toList();
+		Map<Long, List<EditRulesUseCase.Entry>> byPayee = new HashMap<>();
+		editRules.entries(rules.findByPayees(ids)).forEach(
+				entry -> byPayee.computeIfAbsent(entry.rule().when().payeeId(), k -> new ArrayList<>()).add(entry));
+		byPayee.values().forEach(list -> list.sort(Comparator.comparingInt(EditRulesUseCase.Entry::position)));
+		List<Item> items = slice.stream()
+			.map(e -> new Item(e, e.id() == null ? List.of() : byPayee.getOrDefault(e.id(), List.of())))
+			.toList();
+		General general = new General(List.of(), 0);
+		if (filter == Filter.ALL || filter == Filter.WITH_RULE) {
+			List<EditRulesUseCase.Entry> first = editRules.entries(rules.findGeneral(GENERAL_LIMIT));
+			boolean shown = !first.isEmpty() && (q.isEmpty()
+					|| first.stream().anyMatch(entry -> entry.label().toLowerCase(Locale.ROOT).contains(q)));
+			if (shown) {
+				general = new General(first, rules.countGeneral());
+			}
+		}
+		return new Page(items, matching.size(), from, mergeCount, general);
+	}
+
+	/** Pelo nome, pelos nomes e documentos com que aparece no banco e pelas contas das regras dele. */
+	private static boolean matches(Entry entry, Classifier classifier, List<Long> destinations, String q) {
+		return entry.name().toLowerCase(Locale.ROOT).contains(q)
+				|| entry.identifiers().stream().anyMatch(i -> i.value().toLowerCase(Locale.ROOT).contains(q))
+				|| destinations.stream()
+					.distinct()
+					.anyMatch(id -> classifier.account(id)
+						.map(account -> account.name().toLowerCase(Locale.ROOT).contains(q))
+						.orElse(false));
+	}
+
+	/** A lista inteira montada e o classificador que a montou (as regras dos favorecidos citados). */
+	private record Built(List<Entry> entries, Classifier classifier) {
+	}
+
+	private Built build() {
 		List<CounterpartyTally> tallies = this.tallies.byCounterparty();
 		LocalDate today = LocalDate.now(clock);
 		// as dicas de regra só olham a janela (RuleHints.inWindow): é ela que se lê, não o histórico
 		List<Transaction> window = transactions.findByPeriod(RuleHints.windowStart(today), today, null);
-		List<Payee> registered = payees.findAll();
+		// o cadastro em lotes de tamanho fixo (a lista é derivada: os sem transação só se listam lendo o cadastro)
+		List<Payee> registered = new ArrayList<>();
+		for (List<Payee> lot = payees.findAfter(0, REGISTRY_BATCH); !lot.isEmpty();
+				lot = payees.findAfter(lot.getLast().id(), REGISTRY_BATCH)) {
+			registered.addAll(lot);
+		}
 		List<ReportedCounterparty> reported = tallies.stream()
 			.map(CounterpartyTally::counterparty)
 			.filter(Objects::nonNull)
@@ -292,16 +409,13 @@ public class ListPayeesUseCase {
 		Set<String> cnpjs = Candidates.cnpjs(registered, List.of());
 		cnpjs.addAll(Candidates.documents(reported));
 		CompanyNames.Names names = companyNames.load(cnpjs);
-		Set<String> dismissedMerges = dismissals.findAll(DismissalRepository.Kind.MERGE);
-		List<Entry> entries = new ArrayList<>();
+		// os pares candidatos de cada um, antes de saber quais foram dispensados: só as assinaturas deles se consultam
+		record Candidate(Draft other, boolean sameCompany, String signature) {
+		}
+		Map<String, List<Candidate>> candidates = new LinkedHashMap<>();
+		Set<String> signatures = new LinkedHashSet<>();
 		for (Draft draft : drafts) {
-			Own own = byIdentity.getOrDefault(draft.identity(), new Own());
-			Transaction sample = Optional.ofNullable(samples.get(draft.identity())).map(at -> sampled.get(at.id())).orElse(null);
-			RuleHint ruleHint = Optional.ofNullable(hints.get(draft.identity()))
-				.filter(h -> sample != null)
-				.map(h -> ruleHint(h, draft.identity(), sample, window, classifier))
-				.orElse(null);
-			List<MergeSuggestion> suggestions = new ArrayList<>();
+			List<Candidate> mine = new ArrayList<>();
 			for (Draft other : drafts) {
 				// o próprio rascunho fica de fora da comparação
 				@SuppressWarnings("ReferenceEquality")
@@ -316,15 +430,36 @@ public class ListPayeesUseCase {
 					.anyMatch(a -> other.names()
 						.stream()
 						.anyMatch(b -> CounterpartyNames.truncationOf(a, b) || CounterpartyNames.truncationOf(b, a)));
-				String signature = mergeSignature(draft.identity(), other.identity());
-				if ((sameCompany || cutName) && !dismissedMerges.contains(signature)) {
-					Own theirs = byIdentity.getOrDefault(other.identity(), new Own());
-					suggestions.add(new MergeSuggestion(other.payee() == null ? null : other.payee().id(),
-							other.payee() == null ? other.key() : classifier.shownName(other.payee()),
-							sameCompany ? MergeSuggestion.Reason.SAME_COMPANY : MergeSuggestion.Reason.TRUNCATED_NAME,
-							signature, other.payee() == null ? null : other.completeCnpj(), theirs.size(), theirs.first(),
-							theirs.last()));
+				if (sameCompany || cutName) {
+					String signature = mergeSignature(draft.identity(), other.identity());
+					mine.add(new Candidate(other, sameCompany, signature));
+					signatures.add(signature);
 				}
+			}
+			candidates.put(draft.identity(), mine);
+		}
+		Set<String> dismissedMerges = dismissals.find(DismissalRepository.Kind.MERGE, signatures);
+		List<Entry> entries = new ArrayList<>();
+		for (Draft draft : drafts) {
+			Own own = byIdentity.getOrDefault(draft.identity(), new Own());
+			Transaction sample = Optional.ofNullable(samples.get(draft.identity())).map(at -> sampled.get(at.id())).orElse(null);
+			RuleHint ruleHint = Optional.ofNullable(hints.get(draft.identity()))
+				.filter(h -> sample != null)
+				.map(h -> ruleHint(h, draft.identity(), sample, window, classifier))
+				.orElse(null);
+			List<MergeSuggestion> suggestions = new ArrayList<>();
+			for (Candidate candidate : candidates.get(draft.identity())) {
+				Draft other = candidate.other();
+				if (dismissedMerges.contains(candidate.signature())) {
+					continue;
+				}
+				Own theirs = byIdentity.getOrDefault(other.identity(), new Own());
+				suggestions.add(new MergeSuggestion(other.payee() == null ? null : other.payee().id(),
+						other.payee() == null ? other.key() : classifier.shownName(other.payee()),
+						candidate.sameCompany() ? MergeSuggestion.Reason.SAME_COMPANY
+								: MergeSuggestion.Reason.TRUNCATED_NAME,
+						candidate.signature(), other.payee() == null ? null : other.completeCnpj(), theirs.size(),
+						theirs.first(), theirs.last()));
 			}
 			BigDecimal total = own.total();
 			LocalDate first = own.first();
@@ -360,7 +495,7 @@ public class ListPayeesUseCase {
 			}
 		}
 		entries.sort(Comparator.comparingInt(Entry::transactionCount).reversed().thenComparing(Entry::name));
-		return entries;
+		return new Built(entries, classifier);
 	}
 
 	/** Cada identificador do favorecido com quantas das transações dele o trouxeram. */

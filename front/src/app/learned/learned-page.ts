@@ -1,11 +1,20 @@
 import { Component, DestroyRef, ElementRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { Observable, distinctUntilChanged, map, of, switchMap } from 'rxjs';
+import { toObservable } from '@angular/core/rxjs-interop';
+import { BehaviorSubject, Observable, combineLatest, distinctUntilChanged, map, of, switchMap } from 'rxjs';
 
 import { AccountStore } from '../ledger/account-store';
 import { ClassificationApi, PayeeChange } from '../api/classification-api';
 import { apiMessage } from '../api/errors';
-import { MergeSuggestion, PayeeEntry, PayeeIdentifier, PayeeIdentifierCount, RuleEntry, StandardizeProposal } from '../api/types';
+import {
+  MergeSuggestion,
+  PayeeEntry,
+  PayeeIdentifier,
+  PayeeIdentifierCount,
+  PayeePage,
+  RuleEntry,
+  StandardizeProposal,
+} from '../api/types';
 import { UndoService } from '../shared/undo';
 import { OverviewStore } from '../shared/overview-store';
 import { RuleDialogStore } from '../shared/rule-dialog-store';
@@ -13,16 +22,16 @@ import { RuleSaved } from '../shared/rule-form';
 import { formatCnpj, formatMoneyRaw } from '../shared/format';
 import { RuleForm, emptyForm, stampText } from '../shared/rule-form';
 import { RuleList } from '../shared/ui/rule-list';
-import { maskAmounts } from '../shared/format';
 import { afterEachStep, neighbor, panelKey, positionOf, revealActive } from '../shared/list-panel';
 import { PanelOwner, SidePanels } from '../shared/side-panels';
 import { UnsavedChoice } from '../shared/ui/unsaved-choice';
-import { clampPage, pageCount, pageSlice, resetPageOnChange, urlPage, PAGE_SIZE } from '../shared/pagination';
+import { clampPage, pageCount, resetPageOnChange, urlPage, PAGE_SIZE } from '../shared/pagination';
 import { ChipOption, Chips } from '../shared/ui/chips';
 import { Column, ColumnHead } from '../shared/ui/column-head';
 import { EmptyState } from '../shared/ui/empty-state';
 import { Money } from '../shared/ui/money';
 import { Popover } from '../shared/ui/popover';
+import { debouncedSearch } from '../shared/search-debounce';
 import { PageHeader } from '../shared/ui/page-header';
 import { Pagination } from '../shared/ui/pagination';
 import { SearchField } from '../shared/ui/search-field';
@@ -31,17 +40,9 @@ import { SidePanel } from '../shared/ui/side-panel';
 import { Skeleton } from '../shared/ui/skeleton';
 import { Tag } from '../shared/ui/tag';
 import { MAX_TITLE_LENGTH } from '../shared/rule-text';
-import {
-  LearnedFilter,
-  PayeeTag,
-  destinationIds,
-  groupRules,
-  matchesFilter,
-  matchesQuery,
-  ownCnpj,
-  payeeTags,
-  periodText,
-} from './learned';
+import { LearnedFilter, PayeeTag, destinationIds, ownCnpj, payeeTags, periodText } from './learned';
+
+const SERVER_FILTER = { all: 'ALL', withRule: 'WITH_RULE', noRule: 'NO_RULE', merge: 'MERGE' } as const;
 
 interface Draft {
   nickname: string;
@@ -118,8 +119,10 @@ export class LearnedPage {
     { label: 'Transações', end: true, hide: 'medium' },
     { label: 'Total', end: true },
   ];
-  protected readonly entries = signal<PayeeEntry[]>([]);
-  protected readonly rules = signal<RuleEntry[]>([]);
+  /** a página que o servidor devolveu (a busca, o filtro e a página são dele, #558 etapa 7) */
+  protected readonly data = signal<PayeePage | null>(null);
+  protected readonly entries = computed<PayeeEntry[]>(() => this.data()?.items ?? []);
+  private readonly reloads = new BehaviorSubject(0);
   protected readonly loading = signal(true);
   /** os apelidos que o "Padronizar nomes" gravaria (a prévia) */
   protected readonly proposals = signal<StandardizeProposal[]>([]);
@@ -171,7 +174,7 @@ export class LearnedPage {
     { id: 'all', label: 'Todos' },
     { id: 'withRule', label: 'Com regra' },
     { id: 'noRule', label: 'Sem regra' },
-    { id: 'merge', label: 'Juntar?', count: this.entries().filter((e) => matchesFilter(e, 'merge')).length },
+    { id: 'merge', label: 'Juntar?', count: this.data()?.mergeCount },
   ]);
 
   /** O favorecido aberto no painel (null com nada aberto ou com as regras gerais). */
@@ -180,63 +183,53 @@ export class LearnedPage {
     return key === null || key === GENERAL ? null : (this.entries().find((e) => this.keyOf(e) === key) ?? null);
   });
 
-  protected readonly order = computed(() => this.rules().map((r) => r.rule.id));
-
-  protected readonly groups = computed(() =>
-    groupRules(
-      this.rules(),
-      this.entries().flatMap((e) => (e.id === null ? [] : [e.id])),
-    ),
-  );
+  /** as regras sem favorecido: as primeiras que o servidor mandou, e quantas há */
+  protected readonly general = computed(() => this.data()?.general ?? { items: [], total: 0 });
 
   private readonly views = computed(() => {
-    const byPayee = this.groups().byPayee;
     return new Map<string, PayeeRow>(
       this.entries().map((e) => {
-        const rules = e.id === null ? [] : (byPayee.get(e.id) ?? []);
+        const rules = e.rules;
         return [this.keyOf(e), { rules, tags: payeeTags(e, rules, this.today), label: this.destinationLabel(rules) }];
       }),
     );
   });
 
-  protected readonly rows = computed(() =>
-    this.entries().filter((e) => matchesFilter(e, this.filter()) && matchesQuery(e, this.query(), this.destinations(this.view(e).rules))),
-  );
-
   private readonly url = urlPage();
+  /** quantos favorecidos há com o filtro e a busca */
+  protected readonly total = computed(() => this.data()?.total ?? 0);
   /** A página aberta (`?pagina=`), limitada ao que existe. */
-  protected readonly page = computed(() => clampPage(this.url.page(), pageCount(this.rows().length)));
-  protected readonly pageRows = computed(() => pageSlice(this.rows(), this.page()));
+  protected readonly page = computed(() => clampPage(this.url.page(), pageCount(this.total())));
 
-  /** As regras gerais aparecem com Todos e Com regra, e na busca quando alguma delas bate. */
-  protected readonly showGeneral = computed(() => {
-    const general = this.groups().general;
-    const f = this.filter();
-    if (general.length === 0 || (f !== 'all' && f !== 'withRule')) return false;
-    const q = this.query().trim().toLowerCase();
-    // com os valores escondidos, a busca não acha pelo valor
-    return !q || general.some((r) => maskAmounts(r.label).toLowerCase().includes(q));
-  });
+  /** As regras gerais aparecem quando o servidor as manda (com Todos e Com regra, e na busca quando alguma bate). */
+  protected readonly showGeneral = computed(() => this.general().items.length > 0);
 
   /** As regras gerais ficam no topo, só na primeira página. */
   protected readonly generalShown = computed(() => this.showGeneral() && this.page() === 1);
 
-  /** A lista que o ↑ e o ↓ percorrem: a filtrada, de todas as páginas, com as regras gerais como a primeira linha. */
-  private readonly keys = computed(() => [...(this.showGeneral() ? [GENERAL] : []), ...this.rows().map((e) => this.keyOf(e))]);
+  /** A lista que o ↑ e o ↓ percorrem: a página aberta, com as regras gerais como a primeira linha. */
+  private readonly keys = computed(() => [...(this.generalShown() ? [GENERAL] : []), ...this.entries().map((e) => this.keyOf(e))]);
   /** "2 de 5": a posição do aberto nessa lista */
   protected readonly position = computed(() => positionOf(this.keys(), this.openKey()));
   /** conta as trocas com ↑/↓, para a lista rolar até a linha aberta */
   private readonly stepped = signal(0);
   /** o sentido da última troca (1 = para baixo) */
   private stepDirection: 1 | -1 = 1;
-  /** a página para onde a troca foi, à espera da navegação (a rolagem vem depois dela) */
-  private stepPage: number | null = null;
 
   constructor() {
     this.accounts.ensureLoaded();
+    this.listen();
     // o painel sai junto com a página
     inject(DestroyRef).onDestroy(() => this.panels.forget(this.owner));
     resetPageOnChange(this.url, () => this.filter() + '|' + this.query());
+    // trocar o filtro ou a busca tira da página o favorecido aberto: o painel fecha com ela
+    effect(() => {
+      this.filter();
+      this.query();
+      untracked(() => {
+        if (this.openKey() !== null) this.close();
+      });
+    });
     // só quando o favorecido da URL muda: trocar de página mantém o parâmetro e não pode reabrir quem veio pelo link
     this.route.queryParamMap
       .pipe(
@@ -244,7 +237,7 @@ export class LearnedPage {
         distinctUntilChanged(),
       )
       .subscribe((id) => this.wanted.set(id === null ? null : Number(id)));
-    // o favorecido da URL abre quando a lista chega, uma vez
+    // o favorecido da URL abre quando a página que o tem chega, uma vez (o servidor acha a página dele: `focus`)
     effect(() => {
       const id = this.wanted();
       const e = this.entries().find((x) => x.id !== null && x.id === id);
@@ -252,32 +245,53 @@ export class LearnedPage {
       untracked(() => {
         this.wanted.set(null);
         // cai na página onde o favorecido está
-        const index = this.rows().indexOf(e);
-        if (index >= 0 && Math.floor(index / PAGE_SIZE) + 1 !== this.page()) this.url.go(Math.floor(index / PAGE_SIZE) + 1);
+        const onPage = Math.floor((this.data()?.offset ?? 0) / PAGE_SIZE) + 1;
+        if (onPage !== this.page()) this.url.go(onPage);
         // a abertura vinda da URL não é de quem clicou: sem a transição, para a rolagem seguinte já achar o layout final
         if (this.openKey() !== this.keyOf(e)) this.toggle(e, false);
         setTimeout(() => document.getElementById(this.anchorOf(e))?.scrollIntoView?.({ block: 'start' }));
       });
     });
-    // ↑/↓: a lista segue o aberto; na troca de página, depois que a página nova chega, a linha aberta vai para o meio
-    afterEachStep(this.stepped, () => {
-      if (this.stepPage === null) {
-        revealActive(this.host.nativeElement, '.list-row', this.stepDirection, 'app-pagination');
-      } else {
-        this.stepPage = null;
-        this.host.nativeElement.querySelector<HTMLElement>('.list-row.active')?.scrollIntoView?.({ block: 'center' });
-      }
-    });
-    effect(() => {
-      const page = this.page();
-      untracked(() => {
-        if (this.stepPage === page) this.stepped.update((n) => n + 1);
+    // ↑/↓: a lista segue o aberto
+    afterEachStep(this.stepped, () => revealActive(this.host.nativeElement, '.list-row', this.stepDirection, 'app-pagination'));
+  }
+
+  /** Pede ao servidor a página, a cada mudança de busca, filtro ou página, e quando a tela recarrega. */
+  private listen(): void {
+    // a busca espera a pessoa parar de digitar; o resto pede na hora
+    combineLatest([toObservable(this.filter), debouncedSearch(this.query), toObservable(this.url.page), this.reloads])
+      .pipe(
+        switchMap(([filter, q, page]) => {
+          const focus = this.wanted();
+          return this.api.payeesPage({
+            q: q.trim(),
+            filter: SERVER_FILTER[filter],
+            limit: PAGE_SIZE,
+            offset: (page - 1) * PAGE_SIZE,
+            focus,
+          });
+        }),
+      )
+      .subscribe((page) => {
+        // o nome aberto que acabou de ser cadastrado continua aberto (com o erro, se o passo seguinte falhou)
+        const open = this.openKey();
+        if (open?.startsWith('name:') && !page.items.some((e) => this.keyOf(e) === open)) {
+          const registered = page.items.find((e) => e.id !== null && 'name:' + e.name === open);
+          if (registered) this.openKey.set(this.keyOf(registered));
+        }
+        this.data.set(page);
+        this.loading.set(false);
+        // o favorecido pedido pela URL que o filtro ou a busca deixam de fora não fica pedido para sempre
+        if (this.wanted() !== null && !page.items.some((e) => e.id === this.wanted())) this.wanted.set(null);
+        const last = pageCount(page.total);
+        if (this.url.page() > last && this.wanted() === null) this.url.go(last);
       });
-    });
-    this.load();
+    this.api.standardizePreview().subscribe((list) => this.proposals.set(list));
   }
 
   protected goTo(page: number): void {
+    // o favorecido aberto é da página que sai: o painel fecha com ela
+    if (this.openKey() !== null) this.close();
     this.url.go(page);
     window.scrollTo?.({ top: 0 });
   }
@@ -366,22 +380,16 @@ export class LearnedPage {
     }
   }
 
-  /** Abre o de cima (-1) ou o de baixo (1) na lista filtrada, passando de página se preciso; nas pontas, nada. */
+  /** Abre o de cima (-1) ou o de baixo (1) na página aberta; nas pontas, nada. */
   protected step(delta: -1 | 1): void {
     const key = neighbor(this.keys(), this.openKey(), delta);
     if (key === undefined) return;
-    const entry = key === GENERAL ? null : this.rows().find((e) => this.keyOf(e) === key);
+    const entry = key === GENERAL ? null : this.entries().find((e) => this.keyOf(e) === key);
     if (entry === undefined) return;
-    const page = entry === null ? 1 : Math.floor(this.rows().indexOf(entry) / PAGE_SIZE) + 1;
     // a lista segue o aberto só quando a troca acontece (com o apelido alterado, ela espera a pergunta)
     const follow = (): void => {
       this.stepDirection = delta;
-      if (page !== this.page()) {
-        this.stepPage = page;
-        this.url.go(page);
-      } else {
-        this.stepped.update((n) => n + 1);
-      }
+      this.stepped.update((n) => n + 1);
     };
     if (entry === null) this.toggleGeneral(follow);
     else this.toggle(entry, true, follow);
@@ -571,17 +579,7 @@ export class LearnedPage {
   }
 
   private load(): void {
-    this.api.payees().subscribe((list) => {
-      // o nome aberto que acabou de ser cadastrado continua aberto (com o erro, se o passo seguinte falhou)
-      const open = this.openKey();
-      if (open?.startsWith('name:') && !list.some((e) => this.keyOf(e) === open)) {
-        const registered = list.find((e) => e.id !== null && 'name:' + e.name === open);
-        if (registered) this.openKey.set(this.keyOf(registered));
-      }
-      this.entries.set(list);
-      this.loading.set(false);
-    });
-    this.api.rules().subscribe((list) => this.rules.set(list));
+    this.reloads.next(this.reloads.value + 1);
     this.api.standardizePreview().subscribe((list) => {
       this.proposals.set(list);
       if (list.length === 0) this.previewOpen.set(false);

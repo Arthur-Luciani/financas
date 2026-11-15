@@ -1,9 +1,12 @@
 package dev.financas.classification.application.rule;
 
+import java.time.Clock;
 import java.time.YearMonth;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.UnaryOperator;
 
@@ -48,8 +51,11 @@ public class EditRulesUseCase {
 
 	private final ResolutionRepository resolutions;
 
+	private final Clock clock;
+
 	public EditRulesUseCase(RuleRepository rules, TransactionRepository transactions, Reclassifier reclassifier,
-			ChangeRecorder recorder, Outcomes outcomes, ResolutionRepository resolutions) {
+			ChangeRecorder recorder, Outcomes outcomes, ResolutionRepository resolutions, Clock clock) {
+		this.clock = clock;
 		this.rules = rules;
 		this.transactions = transactions;
 		this.reclassifier = reclassifier;
@@ -64,23 +70,151 @@ public class EditRulesUseCase {
 	 * @param label       a regra em prosa
 	 * @param followCount quantas transações a seguem (dela vem o nome, a conta ou o extraordinário)
 	 * @param lastMonth   o último mês com transação que a segue; nulo se nenhuma
+	 * @param position    o lugar dela na ordem em que valem, de 1 em diante
 	 */
-	public record Entry(Rule rule, String label, int followCount, YearMonth lastMonth) {
+	public record Entry(Rule rule, String label, int followCount, YearMonth lastMonth, int position) {
 	}
 
-	/** Todas as regras, em ordem de prioridade, com o uso de cada uma agregado no banco (#558, etapa 3). */
-	public List<Entry> list() {
+	/** O filtro da lista de regras. */
+	public enum Filter {
+		ALL, ON, OFF, IDLE
+	}
+
+	/** Quantas regras cada filtro mostra, sem a busca. */
+	public record Counts(int all, int off, int idle) {
+	}
+
+	/** Uma página da lista: as regras dela, quantas há com o filtro e a busca, e as contagens dos filtros. */
+	public record Page(List<Entry> items, int total, Counts counts) {
+	}
+
+	/** Os meses sem ninguém seguir uma regra ligada até ela ficar "sem uso" (o mesmo da tela). */
+	static final int IDLE_MONTHS = 3;
+
+	private static final int BATCH = 200;
+
+	/**
+	 * Uma página das regras na ordem em que valem, com o uso de cada uma agregado no banco (#558, etapas 3 e 7). Sem
+	 * busca e sem o filtro "Sem uso", a página sai do SQL; com eles, as regras passam em lotes pela mesma ordem.
+	 */
+	public Page page(String query, Filter filter, int limit, int offset) {
 		Map<Long, ResolutionRepository.RuleUse> uses = resolutions.ruleUses();
-		List<Rule> registered = RuleOrder.sorted(rules.findAll());
+		Counts counts = counts(uses);
+		String q = query == null ? "" : query.strip().toLowerCase(Locale.ROOT);
+		List<Rule> found = new ArrayList<>();
+		int total;
+		if (q.isEmpty() && filter != Filter.IDLE) {
+			Boolean enabled = filter == Filter.ON ? Boolean.TRUE : filter == Filter.OFF ? Boolean.FALSE : null;
+			total = filter == Filter.ON ? counts.all() - counts.off() : filter == Filter.OFF ? counts.off() : counts.all();
+			found.addAll(rules.findEffective(enabled, limit, offset));
+		}
+		else {
+			Boolean enabled = filter == Filter.ON ? Boolean.TRUE : filter == Filter.OFF ? Boolean.FALSE : null;
+			int matched = 0;
+			for (int from = 0;; from += BATCH) {
+				List<Rule> lot = rules.findEffective(enabled, BATCH, from);
+				Classifier classifier = reclassifier.classifierFor(List.of(), Also.rules(lot));
+				for (Rule rule : lot) {
+					if (filter == Filter.IDLE && !idle(rule, uses.get(rule.id()))) {
+						continue;
+					}
+					if (!q.isEmpty() && !matches(rule, classifier, q)) {
+						continue;
+					}
+					if (matched >= offset && found.size() < limit) {
+						found.add(rule);
+					}
+					matched++;
+				}
+				if (lot.size() < BATCH) {
+					break;
+				}
+			}
+			total = matched;
+		}
+		return new Page(entries(found, uses), total, counts);
+	}
+
+	/** As regras dadas como na tela, com a posição de cada uma. */
+	public List<Entry> entries(List<Rule> registered) {
+		return entries(registered, resolutions.ruleUses());
+	}
+
+	/** Uma regra como na tela. */
+	public Entry entry(long id) {
+		return entries(List.of(rules.findExisting(id))).getFirst();
+	}
+
+	private List<Entry> entries(List<Rule> registered, Map<Long, ResolutionRepository.RuleUse> uses) {
+		if (registered.isEmpty()) {
+			return List.of();
+		}
+		Map<Long, Integer> positions = rules.positionsOf(registered.stream().map(Rule::id).toList());
 		Classifier classifier = reclassifier.classifierFor(List.of(), Also.rules(registered));
-		return registered
+		return registered.stream().map(rule -> {
+			ResolutionRepository.RuleUse use = uses.get(rule.id());
+			return new Entry(rule, Labels.rule(rule, classifier, true), use == null ? 0 : use.count(),
+					use == null ? null : YearMonth.from(use.last()), positions.getOrDefault(rule.id(), 0));
+		}).toList();
+	}
+
+	/** Os filtros contam sem trazer as regras: o total e as desligadas pelo SQL, as sem uso pelo agregado do uso. */
+	private Counts counts(Map<Long, ResolutionRepository.RuleUse> uses) {
+		int all = rules.count();
+		int off = rules.countEnabled(false);
+		int followedRecently = (int) rules.findByIds(uses.keySet())
 			.stream()
-			.map(rule -> {
-				ResolutionRepository.RuleUse use = uses.get(rule.id());
-				return new Entry(rule, Labels.rule(rule, classifier, true), use == null ? 0 : use.count(),
-						use == null ? null : YearMonth.from(use.last()));
-			})
-			.toList();
+			.filter(rule -> rule.enabled() && !idle(rule, uses.get(rule.id())))
+			.count();
+		return new Counts(all, off, all - off - followedRecently);
+	}
+
+	/** Ligada e sem nenhuma transação que a siga nos últimos meses (a mesma conta da tela). */
+	private boolean idle(Rule rule, ResolutionRepository.RuleUse use) {
+		if (!rule.enabled()) {
+			return false;
+		}
+		if (use == null) {
+			return true;
+		}
+		return ChronoUnit.MONTHS.between(YearMonth.from(use.last()), YearMonth.now(clock)) >= IDLE_MONTHS;
+	}
+
+	/** A busca casa a frase da regra ou o nome da conta de destino, sem olhar a caixa. */
+	private static boolean matches(Rule rule, Classifier classifier, String q) {
+		if (Labels.rule(rule, classifier, true).toLowerCase(Locale.ROOT).contains(q)) {
+			return true;
+		}
+		Long counter = rule.then().counterAccountId();
+		return counter != null && classifier.account(counter)
+			.map(account -> account.name().toLowerCase(Locale.ROOT).contains(q))
+			.orElse(false);
+	}
+
+	/**
+	 * Sobe ({@code delta} -1) ou desce (1) a regra uma posição entre as do escopo, trocando a prioridade com a
+	 * vizinha, sem ler as outras (#558, etapa 7). Sem vizinha daquele lado, nada muda.
+	 */
+	@Transactional
+	public Recorded<Void> move(long id, int delta, RuleRepository.Scope scope) {
+		if (delta != -1 && delta != 1) {
+			throw new IllegalArgumentException("Informe subir (-1) ou descer (1)");
+		}
+		return recorder.recorded(ChangeCause.RULES, () -> {
+			Rule rule = rules.findExisting(id);
+			RuleRepository.Scope within = scope == RuleRepository.Scope.PAYEE && rule.when().payeeId() == null
+					? RuleRepository.Scope.GENERAL : scope;
+			rules.neighbor(rule, delta, within).ifPresent(neighbor -> {
+				if (delta < 0) {
+					putAbove(rule, neighbor);
+				}
+				else {
+					putAbove(neighbor, rule);
+				}
+			});
+			recorder.describe(delta < 0 ? "Regra subiu" : "Regra desceu");
+			return null;
+		});
 	}
 
 	/**

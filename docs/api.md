@@ -26,15 +26,17 @@ erros no formato `{code, message}`.
 | `POST` | `/api/transactions/{id}/correction` · `/preview` | A correção da sidebar (escopo só esta, favorecido, regra; "aplicar também" em `adopt`) e a prévia, com as já classificadas à parte |
 | `GET` · `POST` | `/api/review` · `/api/review/{id}` | O mês na revisão (pendentes e revisadas) · classificar na revisão |
 | `POST` | `/api/review/{id}/edit` · `/api/review/{id}/edit/preview` | Mudar uma revisada na própria revisão · o que a mudança faz |
-| `GET` `POST` | `/api/payees` | Favorecidos (com movimento, a ficha da empresa, as contagens por identificador e as sugestões de juntar) · cadastra |
+| `GET` `POST` | `/api/payees` | Uma página dos favorecidos (`limit`, `offset`, `q`, `filter` = `ALL`/`WITH_RULE`/`NO_RULE`/`MERGE`, `focus` = a página que tem esse favorecido), cada um com o movimento, a ficha da empresa, as contagens por identificador, as sugestões de juntar e as regras dele; com o total, quantos têm juntar? e as primeiras regras gerais · cadastra |
 | `PUT` | `/api/payees/{id}` | Apelido e a conta do favorecido (a regra dele) |
 | `POST` | `/api/payees/{id}/merge` · `/separate` | Junta · separa um identificador |
 | `POST` | `/api/payees/merge-suggestions/dismissed` | "São diferentes": dispensa a sugestão de juntar pela assinatura |
 | `POST` | `/api/payees/standardize` | "Padronizar nomes": grava como apelido o nome do banco escrito direito dos favorecidos sem apelido que não mostram o nome da empresa |
 | `GET` | `/api/payees/{id}/history` | A linha do tempo do favorecido |
-| `GET` `POST` | `/api/rules` | Regras em ordem, em prosa, com quantas seguem · cria no topo |
+| `GET` `POST` | `/api/rules` | Uma página das regras na ordem em que valem (`limit`, `offset`, `q`, `filter` = `ALL`/`ON`/`OFF`/`IDLE`), em prosa, com quantas seguem e o lugar de cada uma, o total e as contagens dos filtros · cria no topo |
+| `GET` | `/api/rules/{id}` | Uma regra, com o uso e o lugar dela |
+| `PUT` | `/api/rules/{id}/move` | Sobe (`delta` -1) ou desce (1) a regra entre as do escopo (`ALL`, `PAYEE`, `GENERAL`), sem mandar a ordem inteira |
 | `PUT` `DELETE` | `/api/rules/{id}` | Edita no lugar · exclui |
-| `PUT` | `/api/rules/order` | Nova ordem |
+| `PUT` | `/api/rules/order` | Nova ordem (todas as regras; a tela já não usa) |
 | `POST` | `/api/rules/preview` | Prévia de criar, editar ou excluir |
 | `GET` · `POST` | `/api/rules/suggestions` · `/dismiss` | Sugestões de regra · "Não sugerir" |
 | `GET` · `POST` | `/api/join-suggestions` · `/dismiss` | Sugestões de junção · "Não é a mesma coisa" |

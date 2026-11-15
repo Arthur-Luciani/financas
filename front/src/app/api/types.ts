@@ -132,7 +132,10 @@ export type Rule = S['dev.financas.classification.web.rule.RuleView'];
 /** O corpo de criar, editar e pré-visualizar uma regra: sem `priority`, e com `id` só na prévia de edição. */
 export type RuleDraft = S['dev.financas.classification.web.rule.RuleRequest'];
 
-export type RuleEntry = S['dev.financas.classification.web.rule.RuleController.RuleEntry'];
+export type RuleEntry = S['dev.financas.classification.web.rule.RuleEntry'];
+
+/** Uma página das regras, com as contagens dos filtros. */
+export type RulePage = S['dev.financas.classification.web.rule.RuleController.RulePage'];
 
 export type RuleSuggestion = S['dev.financas.classification.web.rule.RuleController.SuggestionView'];
 
@@ -146,6 +149,9 @@ export type Payee = S['dev.financas.classification.web.payee.PayeeController.Pay
 export type StandardizeProposal = S['dev.financas.classification.application.payee.StandardizePayeeNamesUseCase.Proposal'];
 
 export type PayeeEntry = S['dev.financas.classification.web.payee.PayeeController.PayeeEntry'];
+
+/** Uma página de Favorecidos, com as regras de cada um e as regras gerais. */
+export type PayeePage = S['dev.financas.classification.web.payee.PayeeController.PayeePage'];
 
 /** Um identificador do favorecido com quantas transações chegaram por ele. */
 export type PayeeIdentifierCount = PayeeEntry['identifiers'][number];

@@ -38,6 +38,12 @@ public class JdbcPayeeRepository implements PayeeRepository {
 	}
 
 	@Override
+	public List<Payee> findAfter(long afterId, int limit) {
+		return load("p.id IN (SELECT id FROM payee WHERE id > :after ORDER BY id LIMIT :limit)",
+				Map.of("after", afterId, "limit", limit));
+	}
+
+	@Override
 	public Optional<Payee> findById(long id) {
 		return load("p.id = :id", Map.of("id", id)).stream().findFirst();
 	}

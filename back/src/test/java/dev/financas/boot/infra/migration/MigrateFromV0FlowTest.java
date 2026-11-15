@@ -100,7 +100,7 @@ class MigrateFromV0FlowTest extends SourcesFlowTest {
 		assertThat(accounts).noneMatch(a -> a.get("name").asString().equals("Não é gasto"));
 
 		// favorecidos: nomes do PDF e os aprendidos do Pluggy, apelido, a conta (o "sou eu" é a regra para uma conta sua)
-		List<JsonNode> payees = list(api().get("/api/payees").ok()).stream().filter(p -> !p.get("id").isNull()).toList();
+		List<JsonNode> payees = list(api().get("/api/payees?limit=200").ok()).stream().filter(p -> !p.get("id").isNull()).toList();
 		assertThat(payees).hasSize(8);
 		assertThat(names(payee(payees, "Mercado do bairro"))).containsExactly("MERCADO BOM PRECO");
 		assertThat(ruleAccountOf(payee(payees, "Mercado do bairro"))).isEqualTo(mercado);
@@ -121,7 +121,7 @@ class MigrateFromV0FlowTest extends SourcesFlowTest {
 		// regras: na ordem efetiva (mais condições primeiro, a de antes desempata, ADR-0036), com os meios no
 		// lugar dos tipos; a categoria padrão e o "sou eu" dos favorecidos também são regras, sem direção, no fim
 		// (as quatro categorias e a conta própria do "sou eu", com 1 condição)
-		List<JsonNode> rules = list(api().get("/api/rules").ok()).stream().map(entry -> entry.get("rule")).toList();
+		List<JsonNode> rules = list(api().get("/api/rules?limit=200").ok()).stream().map(entry -> entry.get("rule")).toList();
 		assertThat(rules).extracting(rule -> rule.path("title").asString(rule.path("counterpartyText").asString("")))
 			.containsExactly("FAZENDA", "Lanche da tarde", "Pix do começo do mês", "", "Xyz", "", "Uber", "LOJA VELHA",
 					"PIX MARKETPLACE", "", "", "", "", "");
@@ -172,21 +172,21 @@ class MigrateFromV0FlowTest extends SourcesFlowTest {
 		assertThat(changeSet.get("cause").asString()).isEqualTo("MIGRATION");
 		assertThat(changeSet.get("summary").asString()).isEqualTo("Migração do app antigo");
 		List<JsonNode> accountsBefore = list(api().get("/api/accounts?includeArchived=true").ok());
-		List<JsonNode> rulesBefore = list(api().get("/api/rules").ok());
+		List<JsonNode> rulesBefore = list(api().get("/api/rules?limit=200").ok());
 		long undo = api().post(null, "/api/history/{id}/undo", changeSet.get("id").asLong()).ok().get("changeSetId").asLong();
 
 		List<JsonNode> after = list(api().get("/api/accounts?includeArchived=true").ok());
 		assertThat(expenseTopLevel(after)).containsExactly("Mercado");
-		assertThat(list(api().get("/api/payees").ok())).filteredOn(p -> !p.get("id").isNull())
+		assertThat(list(api().get("/api/payees?limit=200").ok())).filteredOn(p -> !p.get("id").isNull())
 			.extracting(p -> p.get("id").asLong())
 			.containsExactly(padaria);
-		assertThat(list(api().get("/api/rules").ok())).isEmpty();
+		assertThat(list(api().get("/api/rules?limit=200").ok())).isEmpty();
 		assertThat(counterSystem(checking, 6)).isEqualTo("SUSPENSE");
 
 		// refazer a migração restaura contas, favorecidos e regras, na ordem das dependências
 		long redo = api().post(null, "/api/history/{id}/undo", undo).ok().get("changeSetId").asLong();
 		assertThat(list(api().get("/api/accounts?includeArchived=true").ok())).hasSameSizeAs(accountsBefore);
-		assertThat(list(api().get("/api/rules").ok())).hasSameSizeAs(rulesBefore);
+		assertThat(list(api().get("/api/rules?limit=200").ok())).hasSameSizeAs(rulesBefore);
 		api().post(null, "/api/history/{id}/undo", redo).ok();
 
 		// desfeita, a migração pode rodar de novo
@@ -263,7 +263,7 @@ class MigrateFromV0FlowTest extends SourcesFlowTest {
 
 	/** A conta da regra do favorecido sem direção (a categoria dele é uma regra, ADR-0036); nula sem ela. */
 	private Long ruleAccountOf(JsonNode payee) {
-		return list(api().get("/api/rules").ok()).stream()
+		return list(api().get("/api/rules?limit=200").ok()).stream()
 			.map(entry -> entry.get("rule"))
 			.filter(rule -> !rule.get("payeeId").isNull() && rule.get("payeeId").asLong() == payee.get("id").asLong()
 					&& rule.get("direction").isNull())

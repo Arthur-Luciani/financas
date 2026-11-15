@@ -76,7 +76,7 @@ describe('sidebar de correção (tela)', () => {
       if (url === '/api/accounts') req.flush(ACCOUNTS);
       else if (/^\/api\/transactions\/\d+$/.test(url)) req.flush(transaction({ id: Number(url.split('/').at(-1)), ...opened }));
       else if (url.endsWith('/resolution')) req.flush(resolution);
-      else if (url === '/api/rules') req.flush(rules);
+      else if (/^\/api\/rules\/\d+$/.test(url)) req.flush(rules.find((r) => r.rule.id === Number(url.split('/').at(-1))) ?? null);
       else if (url === '/api/rules/suggestions') req.flush(suggestions);
       else if (url.endsWith('/history')) req.flush([]);
       else if (url.endsWith('/source-records')) req.flush([]);
