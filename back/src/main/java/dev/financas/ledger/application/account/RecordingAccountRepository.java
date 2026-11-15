@@ -12,6 +12,8 @@ import dev.financas.history.application.ChangeRecorder;
 import dev.financas.history.domain.AggregateKey;
 import dev.financas.ledger.application.LedgerAggregates;
 import dev.financas.ledger.domain.account.Account;
+import dev.financas.ledger.domain.account.AccountClass;
+import dev.financas.ledger.domain.account.AccountType;
 import dev.financas.ledger.domain.account.SystemAccount;
 
 /**
@@ -50,6 +52,46 @@ public class RecordingAccountRepository implements AccountRepository {
 	@Override
 	public List<Account> findAll() {
 		return delegate.findAll();
+	}
+
+	@Override
+	public List<Account> findNameCandidates(String name) {
+		return delegate.findNameCandidates(name);
+	}
+
+	@Override
+	public List<Account> findChildren(long parentId) {
+		return delegate.findChildren(parentId);
+	}
+
+	@Override
+	public boolean hasChildren(long id) {
+		return delegate.hasChildren(id);
+	}
+
+	@Override
+	public List<Account> findSiblings(Long parentId, AccountClass klass) {
+		return delegate.findSiblings(parentId, klass);
+	}
+
+	@Override
+	public int nextPosition(Long parentId) {
+		return delegate.nextPosition(parentId);
+	}
+
+	@Override
+	public Optional<Account> findTopLevelOfType(AccountType type) {
+		return delegate.findTopLevelOfType(type);
+	}
+
+	@Override
+	public List<Account> findTracked() {
+		return delegate.findTracked();
+	}
+
+	@Override
+	public List<Account> findChildrenOfType(AccountType type) {
+		return delegate.findChildrenOfType(type);
 	}
 
 	@Override

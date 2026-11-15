@@ -1,5 +1,6 @@
 package dev.financas.insights.application.recurring;
 
+import java.util.Collection;
 import java.util.Set;
 
 /**
@@ -8,7 +9,8 @@ import java.util.Set;
  */
 public interface RecurringDismissalRepository {
 
-	Set<String> findAll();
+	/** Dos grupos pedidos, os dispensados (#558, etapa 6: a pergunta, não a lista inteira). */
+	Set<String> findAmong(Collection<String> groupKeys);
 
 	/** Idempotente. */
 	void add(String groupKey);

@@ -14,9 +14,12 @@ public interface PayeeRepository {
 
 	List<Payee> findAll();
 
-	/** O cadastro inteiro, indexado pelos identificadores. */
-	default Payees payees() {
-		return new Payees(findAll());
+	/**
+	 * Os favorecidos donos destes identificadores, indexados por eles (#558, etapa 6): o que o cadastro responde sobre
+	 * a contraparte, sem ler o cadastro inteiro.
+	 */
+	default Payees owning(Collection<PayeeIdentifier> identifiers) {
+		return new Payees(findOwners(identifiers));
 	}
 
 	Optional<Payee> findById(long id);

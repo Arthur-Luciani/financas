@@ -38,7 +38,7 @@ erros no formato `{code, message}`.
 | `POST` | `/api/rules/preview` | Prévia de criar, editar ou excluir |
 | `GET` · `POST` | `/api/rules/suggestions` · `/dismiss` | Sugestões de regra · "Não sugerir" |
 | `GET` · `POST` | `/api/join-suggestions` · `/dismiss` | Sugestões de junção · "Não é a mesma coisa" |
-| `GET` `POST` | `/api/connections` | Conexões com o Pluggy · conecta um item |
+| `GET` `POST` | `/api/connections` | Conexões com o Pluggy (`limit`, `offset`, como o Histórico) · conecta um item |
 | `POST` | `/api/connections/{id}/sync` | Sincronizar agora |
 | `GET` `PUT` · `POST` | `/api/connections/settings` · `/test` | A configuração do Pluggy (`clientId`, `itemId`, `since`; o `clientSecret` só de escrita) · testa o que está gravado (ADR-0044) |
 | `GET` · `POST` | `/api/orders/{transactionId}` · `/search` | O resultado da busca do pedido do gasto; sem resultado, `NOT_SEARCHED` ou `WAITING` (com o motivo); 404 se não é gasto ou é anterior ao "desde" · "Buscar agora/de novo", síncrono (409 já achado, sem email ou antes do "desde"; 422 não é gasto; 503 fonte fora) |

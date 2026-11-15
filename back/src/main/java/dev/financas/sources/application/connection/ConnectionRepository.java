@@ -10,7 +10,11 @@ import dev.financas.sources.domain.connection.SourceKind;
 /** Port das conexões, com o mapa de contas. */
 public interface ConnectionRepository {
 
-	List<Connection> findAll();
+	/** Uma página das conexões, por id (#558, etapa 6: nenhuma lista sem limite). */
+	List<Connection> findPage(int offset, int limit);
+
+	/** Um lote de quem passa por todas: as de id maior que {@code afterId}, por id, até {@code limit}. */
+	List<Connection> findBatch(long afterId, int limit);
 
 	Optional<Connection> findById(long id);
 

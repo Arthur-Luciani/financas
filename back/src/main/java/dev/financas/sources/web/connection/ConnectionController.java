@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import dev.financas.ledger.domain.balance.BalanceCheck;
@@ -37,10 +38,10 @@ class ConnectionController {
 	}
 
 	@GetMapping
-	List<ConnectionView> list() {
+	List<ConnectionView> list(@RequestParam(defaultValue = "200") int limit, @RequestParam(defaultValue = "0") int offset) {
 		boolean configured = connections.credentialsConfigured();
 		String file = connections.credentialsLocation();
-		return connections.list()
+		return connections.list(offset, limit)
 			.stream()
 			.map(connection -> ConnectionView.of(connection, configured, file, clock.instant()))
 			.toList();

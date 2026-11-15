@@ -118,7 +118,13 @@ class FullReadSensorTest {
 			.noneMatch(finding -> finding.where().startsWith("EditRulesUseCase.preview"))
 			.noneMatch(finding -> finding.where().startsWith("CorrectTransactionUseCase.preview"))
 			.noneMatch(finding -> finding.where().startsWith("MigrateFromV0UseCase."))
-			.anyMatch(finding -> finding.where().startsWith("TrackedPayees."));
+			.noneMatch(finding -> finding.where().startsWith("TrackedPayees."))
+			.noneMatch(finding -> finding.where().startsWith("TrackedAccounts."))
+			.noneMatch(finding -> finding.where().startsWith("EditPayeesUseCase."))
+			.noneMatch(finding -> finding.where().startsWith("ReceivableAccounts."))
+			.noneMatch(finding -> finding.where().startsWith("CoverageReader."))
+			.noneMatch(finding -> finding.where().startsWith("SyncApplier."))
+			.anyMatch(finding -> finding.where().startsWith("ListPayeesUseCase."));
 	}
 
 	@Test

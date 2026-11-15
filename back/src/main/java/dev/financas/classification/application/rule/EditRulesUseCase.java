@@ -2,6 +2,7 @@ package dev.financas.classification.application.rule;
 
 import java.time.YearMonth;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.UnaryOperator;
@@ -141,7 +142,11 @@ public class EditRulesUseCase {
 	@Transactional
 	public Recorded<Void> reorder(List<Long> ids) {
 		return recorder.recorded(ChangeCause.RULES, () -> {
-			List<Rule> all = rules.findAll();
+			// a nova ordem cita todas as regras, uma vez cada: as lidas são as dela (#558, etapa 6)
+			List<Rule> all = rules.findByIds(ids);
+			if (ids.size() != rules.count()) {
+				throw new IllegalArgumentException("A nova ordem precisa ter todas as regras, uma vez cada");
+			}
 			RuleOrder.changed(all, RuleOrder.reorder(all, ids)).forEach(rules::save);
 			recorder.describe("Ordem das regras");
 			return null;
@@ -193,15 +198,34 @@ public class EditRulesUseCase {
 
 	/** Grava a regra nova (sem id) no topo da lista, renumerando as outras; devolve a gravada. Numa alteração. */
 	public Rule saveOnTop(Rule rule) {
-		List<Rule> all = rules.findAll();
-		Rule saved = null;
-		for (Rule changed : RuleOrder.changed(all, RuleOrder.onTop(all, rule))) {
-			Rule result = rules.save(changed);
-			if (changed.id() == null) {
-				saved = result;
+		// acima da que vale primeiro, sem renumerar as outras (#558, etapa 6)
+		return rules.save(rule.withPriority(rules.minPriority().orElse(2) - 1));
+	}
+
+	/**
+	 * Põe {@code moved} logo acima de {@code above} na ordem manual, mexendo só nas regras entre as duas (#558, etapa
+	 * 6): elas trocam de lugar entre as prioridades que já tinham, e as de fora ficam como estão.
+	 */
+	public void putAbove(Rule moved, Rule above) {
+		int from = Math.min(moved.priority(), above.priority());
+		int to = Math.max(moved.priority(), above.priority());
+		List<Rule> slice = rules.findByPriorityBetween(from, to);
+		List<Integer> priorities = slice.stream().map(Rule::priority).toList();
+		List<Rule> ordered = new ArrayList<>(slice);
+		ordered.removeIf(rule -> rule.id().equals(moved.id()));
+		int at = 0;
+		while (at < ordered.size() && !ordered.get(at).id().equals(above.id())) {
+			at++;
+		}
+		ordered.add(at, moved);
+		Map<Long, Integer> before = new HashMap<>();
+		slice.forEach(rule -> before.put(rule.id(), rule.priority()));
+		for (int i = 0; i < ordered.size(); i++) {
+			Rule next = ordered.get(i).withPriority(priorities.get(i));
+			if (!before.get(next.id()).equals(next.priority())) {
+				rules.save(next);
 			}
 		}
-		return saved;
 	}
 
 	/** A prioridade de quem fica acima de todas (para simular uma regra nova). */

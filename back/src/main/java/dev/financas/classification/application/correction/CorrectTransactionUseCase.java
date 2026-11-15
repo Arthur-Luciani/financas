@@ -382,8 +382,9 @@ public class CorrectTransactionUseCase {
 					if (command.aboveRuleId().equals(saved.id())) {
 						throw new IllegalArgumentException("A regra não fica acima dela mesma");
 					}
-					List<Rule> all = rules.findAll();
-					RuleOrder.changed(all, RuleOrder.above(all, saved, command.aboveRuleId())).forEach(rules::save);
+					Rule above = rules.findById(command.aboveRuleId())
+						.orElseThrow(() -> new IllegalArgumentException("A regra " + command.aboveRuleId() + " não existe"));
+					editRules.putAbove(saved, above);
 				}
 				Classifier withRule = reclassifier.classifierFor(demand, cited);
 				recorder.describe((followed.isPresent() ? "Regra editada: " : "Regra: ") + Labels.rule(saved, withRule));

@@ -3,10 +3,15 @@ package dev.financas.classification.infra.rule;
 import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -40,6 +45,68 @@ public class JdbcRuleRepository implements RuleRepository {
 	@Override
 	public List<Rule> findAll() {
 		return jdbc.sql("SELECT * FROM rule ORDER BY priority, id").query((rs, i) -> map(rs)).list();
+	}
+
+	@Override
+	public List<Rule> findByIds(Collection<Long> ids) {
+		java.util.List<Long> all = List.copyOf(new TreeSet<>(ids));
+		java.util.List<Rule> found = new ArrayList<>();
+		for (int from = 0; from < all.size(); from += 400) {
+			found.addAll(jdbc.sql("SELECT * FROM rule WHERE id IN (:ids)")
+				.param("ids", all.subList(from, Math.min(all.size(), from + 400)))
+				.query((rs, i) -> map(rs))
+				.list());
+		}
+		found.sort(Comparator.comparingInt(Rule::priority).thenComparing(Rule::id));
+		return found;
+	}
+
+	@Override
+	public List<Rule> findByPayee(long payeeId) {
+		return jdbc.sql("SELECT * FROM rule WHERE payee_id = :payee ORDER BY priority, id")
+			.param("payee", payeeId)
+			.query((rs, i) -> map(rs))
+			.list();
+	}
+
+	@Override
+	public boolean existsWithPayee(long payeeId) {
+		return jdbc.sql("SELECT EXISTS (SELECT 1 FROM rule WHERE payee_id = :payee)")
+			.param("payee", payeeId)
+			.query(Integer.class)
+			.single() == 1;
+	}
+
+	@Override
+	public List<Rule> findByPriorityBetween(int from, int to) {
+		return jdbc.sql("SELECT * FROM rule WHERE priority BETWEEN :from AND :to ORDER BY priority, id")
+			.param("from", from)
+			.param("to", to)
+			.query((rs, i) -> map(rs))
+			.list();
+	}
+
+	@Override
+	public OptionalInt maxPriority() {
+		return extreme("DESC");
+	}
+
+	@Override
+	public OptionalInt minPriority() {
+		return extreme("ASC");
+	}
+
+	private OptionalInt extreme(String order) {
+		return jdbc.sql("SELECT priority FROM rule ORDER BY priority " + order + " LIMIT 1")
+			.query(Integer.class)
+			.optional()
+			.map(OptionalInt::of)
+			.orElseGet(OptionalInt::empty);
+	}
+
+	@Override
+	public int count() {
+		return jdbc.sql("SELECT count(*) FROM rule").query(Integer.class).single();
 	}
 
 	@Override

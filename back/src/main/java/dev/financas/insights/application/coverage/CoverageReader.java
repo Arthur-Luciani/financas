@@ -65,7 +65,7 @@ public class CoverageReader {
 
 	/** As contas acompanhadas (inclusive as encerradas), por posição. */
 	public List<AccountCoverage> accounts() {
-		return accounts.findAll().stream().filter(account -> account.ref().isTracked()).map(this::of).toList();
+		return accounts.findTracked().stream().map(this::of).toList();
 	}
 
 	/**

@@ -4,6 +4,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 import java.util.NoSuchElementException;
@@ -52,6 +53,75 @@ public class JdbcAccountRepository implements AccountRepository {
 	@Override
 	public Optional<Account> findById(long id) {
 		return jdbc.sql(SELECT + " WHERE id = :id").param("id", id).query((rs, i) -> map(rs)).optional();
+	}
+
+	@Override
+	public List<Account> findNameCandidates(String name) {
+		return jdbc.sql(SELECT + " WHERE length(name) = :length ORDER BY position, id")
+			.param("length", name.codePointCount(0, name.length()))
+			.query((rs, i) -> map(rs))
+			.list();
+	}
+
+	@Override
+	public List<Account> findChildren(long parentId) {
+		return jdbc.sql(SELECT + " WHERE parent_id = :parent ORDER BY position, id")
+			.param("parent", parentId)
+			.query((rs, i) -> map(rs))
+			.list();
+	}
+
+	@Override
+	public boolean hasChildren(long id) {
+		return jdbc.sql("SELECT EXISTS (SELECT 1 FROM account WHERE parent_id = :id)")
+			.param("id", id)
+			.query(Integer.class)
+			.single() == 1;
+	}
+
+	@Override
+	public List<Account> findSiblings(Long parentId, AccountClass klass) {
+		return jdbc.sql(SELECT + " WHERE parent_id IS :parent AND klass = :klass ORDER BY position, id")
+			.param("parent", parentId)
+			.param("klass", klass.name())
+			.query((rs, i) -> map(rs))
+			.list();
+	}
+
+	@Override
+	public int nextPosition(Long parentId) {
+		return jdbc.sql("SELECT coalesce(max(position), -1) + 1 FROM account WHERE parent_id IS :parent")
+			.param("parent", parentId)
+			.query(Integer.class)
+			.single();
+	}
+
+	@Override
+	public Optional<Account> findTopLevelOfType(AccountType type) {
+		return jdbc.sql(SELECT + " WHERE type = :type AND parent_id IS NULL ORDER BY position, id LIMIT 1")
+			.param("type", type.name())
+			.query((rs, i) -> map(rs))
+			.optional();
+	}
+
+	@Override
+	public List<Account> findTracked() {
+		List<String> types = Arrays.stream(AccountType.values())
+			.filter(AccountType::isTracked)
+			.map(AccountType::name)
+			.toList();
+		return jdbc.sql(SELECT + " WHERE system_code IS NULL AND type IN (:types) ORDER BY position, id")
+			.param("types", types)
+			.query((rs, i) -> map(rs))
+			.list();
+	}
+
+	@Override
+	public List<Account> findChildrenOfType(AccountType type) {
+		return jdbc.sql(SELECT + " WHERE type = :type AND parent_id IS NOT NULL ORDER BY position, id")
+			.param("type", type.name())
+			.query((rs, i) -> map(rs))
+			.list();
 	}
 
 	@Override

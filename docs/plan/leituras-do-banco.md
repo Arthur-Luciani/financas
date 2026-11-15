@@ -560,6 +560,37 @@ pelo id ou pelo nome, os ancestrais por consulta recursiva, e uma leitura por op
 
 ### Handoff
 
+- **Feito**: o `AccountRepository` responde por pergunta (`findNameCandidates`, `hasChildren`, `findChildren`, `findSiblings`,
+  `nextPosition`, `findTopLevelOfType`, `findTracked`, `findChildrenOfType`), e criar, renomear, arquivar, restaurar e mover
+  conta, o racha (`ReceivableAccounts`) e o desfazer (`TrackedAccounts`) usam só o pedaço do plano que a invariante lê: o
+  `ChartOfAccounts` não mudou, recebe a lista menor (os nomes de mesmo comprimento, as filhas, a mãe, as irmãs). O
+  `RuleRepository` ganhou `findByPayee`, `existsWithPayee`, `findByIds`, `findByPriorityBetween`, `minPriority`,
+  `maxPriority` e `count`; `EditPayeesUseCase`, `SplitBillUseCase`, `TrackedPayees` e `CorrectTransactionUseCase` perguntam
+  por favorecido ou pelo topo em vez de ler todas. O `PayeeRepository.payees()` saiu: `owning(identificadores)` monta o
+  retrato só dos donos. Mês, Tendências e Recorrentes leem as contas pelos ids que o mês usa
+  (`MonthSummary.accountIds`) e os descartes pelas chaves pedidas (`RecurringDismissalRepository.findAmong`);
+  `CoverageReader` e a receber leem `findTracked`/`findChildrenOfType`; a conta nova da sincronização pergunta o nome a cada
+  tentativa (`AccountNames.suggest` com predicado); as conexões saem por página (`GET /api/connections?limit&offset`) e a
+  sincronização de todas anda em lotes de 50 por id.
+- **Testes**: `JdbcAccountRepositoryTest` e o novo `RulesQuestionsPersistenceTest` (as perguntas do SQL);
+  `FullReadSensorTest` confere que `TrackedAccounts`, `TrackedPayees`, `EditPayeesUseCase`, `ReceivableAccounts`,
+  `CoverageReader` e `SyncApplier` saíram; os fluxos existentes passam sem mudar a expectativa.
+- **Decisões**: (1) a lista de conexões pagina com `limit`/`offset` e devolve o mesmo array, sem `total` (o plano dizia "como
+  o Histórico"; a tela não muda e o teto é 200); (2) regra nova no topo recebe a menor prioridade menos 1, sem renumerar as
+  outras (a ordem efetiva é a mesma; só os números mudam); (3) pôr uma regra acima de outra (`EditRulesUseCase.putAbove`) só
+  reatribui as prioridades entre as duas; (4) o nome da conta é comparado por candidatas de mesmo comprimento no SQL e pelo
+  domínio sem diferenciar caixa, porque o SQLite só dobra a caixa do ASCII; (5) `reorder` lê as regras pelos ids do pedido e
+  confere o total por `count()`.
+- **Relatório dos sensores** (`mvn -B clean install`): 820 → 761 achados. Leitura completa 42 → 8; plano 27 e escala 4,
+  iguais (etapa 9); comando repetido 747 → 722 (aviso). A seção de leitura completa só tem Favorecidos, Regras e plano de
+  contas, além de `SearchTransactionsUseCase` (plano de contas) e `ReviewUseCase.ofTheMonth` (a Revisar sem mês).
+- **Tempo dos fluxos**: 130,7 s antes, 130,4 s depois (61 classes `*FlowTest`).
+- **Pendências**: `SearchTransactionsUseCase` (`:102`, `:127`) lê o plano de contas para o filtro por categoria → etapa 8;
+  `ReviewUseCase.ofTheMonth` (`findAll` sem mês) → etapa 9; `ListPayeesUseCase`, `StandardizePayeeNamesUseCase` e
+  `EditRulesUseCase.list` → etapa 7; `ListAccountsUseCase` → etapa 8; `PayeeController:106` já lê só os CNPJs da resposta →
+  descartada (já limitado na etapa 5); o `npm test` e o lint do front não rodaram (só o `schema.d.ts` mudou) → CI.
+
+
 ## 7. Favorecidos e Regras paginados no servidor
 
 **Revisar:** não — decisão do usuário.
