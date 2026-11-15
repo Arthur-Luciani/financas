@@ -383,6 +383,46 @@ resultado na tela.
 
 ### Handoff
 
+- **Feito**: o port `classification/application/suggestion/SuggestionCandidateRepository` (o
+  `JdbcSuggestionCandidateRepository`) dá às duas rotas só o que a regra delas olha. **A sugestão de regra**
+  (`SuggestionsUseCase.forTransaction`): as contrapartes distintas das classificadas à mão (de qualquer época) e das da
+  janela (`RuleHints.windowStart`), um agregado; o cadastro (`PayeeRepository.findOwners` e o `Payees`) diz quais são a
+  mesma do painel (o favorecido, ou o nome normalizado sem ele, para a repetida; a identidade, para o "pede regra"); as
+  transações vêm pelos nomes informados delas (`withCounterpartyNames`), e o domínio filtra o resto. A janela só é lida
+  com ao menos `RuleHints.MIN_MANUAL` escolhas à mão dela pelos nomes (sem elas o `RuleHints` não acharia motivo), e a
+  transação que não pode ter sugestão (`RuleSuggestions.keyOf` vazio: mais de um fato, classificada pelo app, sem nome)
+  não lê nada. O `RuleSuggestions.forTransaction` ganhou a forma com as duas listas à parte (`sameCounterparty` e
+  `window`); a de antes passa a mesma lista às duas. **As junções** (`joins`): os grupos inteiros de mesmo valor absoluto
+  com um par possível (`JoinSuggestions.candidates`, a referência em Java; `joinCandidates` no SQL: dois fatos únicos de
+  transações diferentes que somam zero a até `JoinSuggestions.MAX_DAYS` dias, depois o grupo do valor), e os descartes
+  dos pares que a regra aceita (`JoinSuggestions.signatures`). **Os descartes** (`DismissalRepository`): `find` pelas
+  assinaturas e `findStartingWith` pelo começo delas (o intervalo da chave primária, numa consulta só); a sugestão de
+  regra lê os de `REPEATED:<chave>:` e `NEEDS_RULE:<identidade>:`, e a lista de Favorecidos, os `NEEDS_RULE:` das
+  identidades da janela (→ resolvida aqui, era a mesma leitura completa). A V24 põe os índices parciais dos fatos: pelo
+  nome informado e pelo valor em centavos com a data.
+- **Testes**: `RuleSuggestionsTest` (a repetida com três de março sustenta em novembro, sem janela; o "pede regra" só
+  pela janela entregue à parte); `JoinSuggestionsTest` (todos os casos conferem que os grupos candidatos e os descartes
+  dos pares aceitos dão o mesmo, e o caso novo dos grupos inteiros); `SuggestionCandidatesPersistenceTest` (o SQL das
+  junções é o `JoinSuggestions.candidates`, e as junções dele são as de todas; as contrapartes e os nomes por escopo;
+  os descartes por assinatura e por prefixo); `DemoFlowTest` (para cada transação da demonstração, a rota dá as
+  sugestões do domínio sobre o histórico inteiro e todos os descartes, e as junções também).
+- **Decisões**: os nomes vão como a fonte informou (o índice é sobre a coluna), um superconjunto que o domínio filtra; a
+  contraparte sem nome entra pelo `IS NULL` (o favorecido achado pelo documento). Os grupos das junções vêm inteiros, de
+  qualquer época, porque a ordem dos pares empatados depende da ordem dos grupos (o "Parar se" não disparou: nenhum
+  caso mudou). As duas consultas de todas as épocas partem das contas, como as da etapa 3; nenhuma tem `SCAN` de tabela
+  que cresce.
+- **Relatório dos sensores** (`mvn -B clean install`, 1482 testes): 1088 → 1078 achados. Leitura
+  completa 60 → 55: saíram `SuggestionsUseCase.forTransaction` e `joins` (`TransactionRepository.findAll` e
+  `DismissalRepository.findAll`, quatro) e o `DismissalRepository.findAll(RULE)` da lista de Favorecidos; ficou o de
+  `MERGE` (veja as pendências). Plano 86 → 82 (os `SCAN` das duas rotas). Escala 6 → 4: `GET /api/rules/suggestions`
+  12/12 comandos e 37/301 linhas → 15/15 e 25/25; `GET /api/join-suggestions` 10/10 e 34/298 → 2/2 e 5/5. Comando
+  repetido 936 → 937 (aviso).
+- **Tempo dos fluxos** (soma das 60 classes `*FlowTest` no Surefire): 138,0 s antes, 139,3 s depois.
+- **Pendências**: os descartes de junção de favorecidos na lista de Favorecidos (`ListPayeesUseCase`,
+  `DismissalRepository.findAll(MERGE)`) → etapa 7 da #558 (a lista paginada calcula as junções da página); a janela das
+  dicas em `GET /api/payees` (46 → 91 linhas, da parada da etapa 3) → etapa 9 da #558 (como o sensor de escala trata a
+  janela fixa), sem mudança aqui: a lista olha todas as identidades da janela, não uma.
+
 ## 5. O que passa por todas, em lotes
 
 **Revisar:** não — decisão do usuário.

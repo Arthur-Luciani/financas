@@ -82,9 +82,22 @@ public final class RuleHints {
 		return found;
 	}
 
+	/**
+	 * Com {@code manual} escolhas à mão da identidade na janela (ou um número maior que elas), ela pode pedir regra? Sem
+	 * isso nenhum sinal vale: quem lê a janela para uma identidade pode deixar de ler (#558, etapa 4).
+	 */
+	public static boolean mayHint(int manual) {
+		return manual >= MIN_MANUAL;
+	}
+
+	/** O primeiro dia da janela que termina em {@code today}: o período que a consulta lê (#558, etapa 4). */
+	public static LocalDate windowStart(LocalDate today) {
+		return today.minusDays(WINDOW_DAYS);
+	}
+
 	/** As transações da janela com um fato só. */
 	static Stream<Transaction> inWindow(Collection<Transaction> all, LocalDate today) {
-		LocalDate from = today.minusDays(WINDOW_DAYS);
+		LocalDate from = windowStart(today);
 		return all.stream()
 			.filter(tx -> !tx.date().isBefore(from) && !tx.date().isAfter(today))
 			.filter(tx -> Classifier.theFact(tx).isPresent());
@@ -95,7 +108,7 @@ public final class RuleHints {
 		List<Transaction> manual = own.stream()
 			.filter(tx -> tx.source() == ClassificationSource.MANUAL && RuleSuggestions.accountOf(tx) != null)
 			.toList();
-		if (manual.size() < MIN_MANUAL || ownAccount(identity, classifier)) {
+		if (!mayHint(manual.size()) || ownAccount(identity, classifier)) {
 			return Optional.empty();
 		}
 		for (Signal signal : Signal.values()) {

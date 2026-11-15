@@ -27,7 +27,7 @@ import dev.financas.ledger.domain.transaction.ReportedCounterparty;
 public class JdbcTallyRepository implements TallyRepository {
 
 	/** As colunas da contraparte informada no fato {@code f}, na ordem do {@code GROUP BY}. */
-	static final String COUNTERPARTY = "f.counterparty_name, f.counterparty_document, f.counterparty_person_type,"
+	public static final String COUNTERPARTY = "f.counterparty_name, f.counterparty_document, f.counterparty_person_type,"
 			+ " f.counterparty_bank, f.counterparty_branch, f.counterparty_account_number";
 
 	/** A chave de ordem de uma transação: a data e o id, como o Livro as lê ({@code ORDER BY t.date, t.id}). */
@@ -102,7 +102,7 @@ public class JdbcTallyRepository implements TallyRepository {
 	}
 
 	/** A contraparte informada nas colunas {@link #COUNTERPARTY}, como o Livro a monta ao ler o lançamento. */
-	static ReportedCounterparty counterparty(ResultSet rs) throws SQLException {
+	public static ReportedCounterparty counterparty(ResultSet rs) throws SQLException {
 		String name = rs.getString("counterparty_name");
 		String document = rs.getString("counterparty_document");
 		String personType = rs.getString("counterparty_person_type");
