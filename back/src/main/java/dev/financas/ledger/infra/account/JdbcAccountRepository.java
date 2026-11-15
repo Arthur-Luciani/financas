@@ -6,6 +6,8 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
@@ -17,6 +19,7 @@ import org.springframework.stereotype.Repository;
 
 import tools.jackson.databind.json.JsonMapper;
 
+import dev.financas.ledger.application.account.AccountFilter;
 import dev.financas.ledger.application.account.AccountRepository;
 import dev.financas.ledger.domain.account.Account;
 import dev.financas.ledger.domain.account.AccountClass;
@@ -33,6 +36,16 @@ public class JdbcAccountRepository implements AccountRepository {
 			SELECT id, name, klass, type, parent_id, position, archived, system_code, opened_on, closed_on, details
 			FROM account""";
 
+	/** As categorias ativas de uma classe, cada uma com o lugar entre as irmãs (as de topo são irmãs entre si). */
+	private static final String ACTIVE_TREE = """
+			WITH act AS (
+			  SELECT id, name, klass, type, parent_id, position, archived, system_code, opened_on, closed_on, details,
+			         ROW_NUMBER() OVER (PARTITION BY parent_id ORDER BY position, id) - 1 AS rnk,
+			         COUNT(*) OVER (PARTITION BY parent_id) AS sib
+			  FROM account
+			  WHERE type = 'CATEGORY' AND klass = :klass AND archived = 0)
+			""";
+
 	private final JdbcClient jdbc;
 
 	private final JsonMapper json;
@@ -48,6 +61,129 @@ public class JdbcAccountRepository implements AccountRepository {
 	@Override
 	public List<Account> findAll() {
 		return jdbc.sql(SELECT + " ORDER BY position, id").query((rs, i) -> map(rs)).list();
+	}
+
+	@Override
+	public List<Account> findPage(AccountFilter filter, int offset, int limit) {
+		StringBuilder where = new StringBuilder(" WHERE 1 = 1");
+		Map<String, Object> params = new HashMap<>();
+		if (filter.klass() != null) {
+			where.append(" AND klass = :klass");
+			params.put("klass", filter.klass().name());
+		}
+		if (filter.type() != null) {
+			where.append(" AND type = :type");
+			params.put("type", filter.type().name());
+		}
+		if (!filter.includeArchived()) {
+			where.append(" AND archived = 0");
+		}
+		if (filter.ids() != null) {
+			where.append(" AND id IN (:ids)");
+			params.put("ids", filter.ids().isEmpty() ? List.of(-1L) : filter.ids());
+		}
+		if (filter.parentIds() != null) {
+			where.append(" AND parent_id IN (:parents)");
+			params.put("parents", filter.parentIds().isEmpty() ? List.of(-1L) : filter.parentIds());
+		}
+		if (filter.topLevel() != null) {
+			where.append(filter.topLevel() ? " AND parent_id IS NULL" : " AND parent_id IS NOT NULL");
+		}
+		if (filter.tracked()) {
+			where.append(" AND system_code IS NULL AND type IN (:trackedTypes)");
+			params.put("trackedTypes", Arrays.stream(AccountType.values())
+				.filter(AccountType::isTracked)
+				.map(AccountType::name)
+				.toList());
+		}
+		if (filter.openChoices()) {
+			where.append(" AND closed_on IS NULL AND klass IN ('ASSET', 'LIABILITY')"
+					+ " AND NOT (type = 'RECEIVABLE' AND parent_id IS NULL)");
+		}
+		if (filter.open()) {
+			where.append(" AND closed_on IS NULL");
+		}
+		JdbcClient.StatementSpec sql = jdbc.sql(SELECT + where + " ORDER BY position, id LIMIT :limit OFFSET :offset");
+		params.forEach(sql::param);
+		return sql.param("limit", limit).param("offset", offset).query((rs, i) -> map(rs)).list();
+	}
+
+	@Override
+	public List<Account> findWithParents(Collection<Long> ids) {
+		List<Account> found = findByIds(ids);
+		List<Long> parents = found.stream()
+			.map(Account::parentId)
+			.filter(parent -> parent != null && !ids.contains(parent))
+			.distinct()
+			.toList();
+		if (parents.isEmpty()) {
+			return found;
+		}
+		List<Account> all = new ArrayList<>(found);
+		all.addAll(findByIds(parents));
+		return all;
+	}
+
+	@Override
+	public Map<Long, Integer> countActiveChildren(Collection<Long> parentIds) {
+		Map<Long, Integer> counts = new HashMap<>();
+		List<Long> all = List.copyOf(parentIds);
+		for (int from = 0; from < all.size(); from += MAX_IDS) {
+			jdbc.sql("""
+					SELECT parent_id, count(*) FROM account
+					WHERE parent_id IN (:ids) AND archived = 0 AND closed_on IS NULL AND type = 'CATEGORY'
+					GROUP BY parent_id""")
+				.param("ids", all.subList(from, Math.min(all.size(), from + MAX_IDS)))
+				.query((rs, i) -> {
+					counts.put(rs.getLong(1), rs.getInt(2));
+					return null;
+				})
+				.list();
+		}
+		return counts;
+	}
+
+	@Override
+	public List<TreeRow> findActiveTree(AccountClass klass, int offset, int limit) {
+		return jdbc.sql(ACTIVE_TREE + """
+				SELECT c.id, c.name, c.klass, c.type, c.parent_id, c.position, c.archived, c.system_code, c.opened_on,
+				       c.closed_on, c.details, c.rnk, c.sib
+				FROM act c LEFT JOIN act p ON p.id = c.parent_id
+				ORDER BY COALESCE(p.position, c.position), COALESCE(p.id, c.id), (c.parent_id IS NOT NULL),
+				         c.position, c.id
+				LIMIT :limit OFFSET :offset""")
+			.param("klass", klass.name())
+			.param("limit", limit)
+			.param("offset", offset)
+			.query((rs, i) -> new TreeRow(map(rs), rs.getInt("rnk"), rs.getInt("sib")))
+			.list();
+	}
+
+	@Override
+	public int countActiveTree(AccountClass klass) {
+		return jdbc.sql("SELECT count(*) FROM account WHERE type = 'CATEGORY' AND klass = :klass AND archived = 0")
+			.param("klass", klass.name())
+			.query(Integer.class)
+			.single();
+	}
+
+	@Override
+	public List<Account> findArchivedCategories(AccountClass klass, int offset, int limit) {
+		return jdbc.sql(SELECT + " WHERE type = 'CATEGORY' AND klass = :klass AND archived = 1"
+				+ " ORDER BY position, id LIMIT :limit OFFSET :offset")
+			.param("klass", klass.name())
+			.param("limit", limit)
+			.param("offset", offset)
+			.query((rs, i) -> map(rs))
+			.list();
+	}
+
+	@Override
+	public int countArchivedCategories(AccountClass klass) {
+		return jdbc.sql("SELECT count(*) FROM account WHERE type = 'CATEGORY' AND klass = :klass AND archived = 1")
+			.param("klass", klass.name())
+			.query(Integer.class)
+			.single();
 	}
 
 	@Override

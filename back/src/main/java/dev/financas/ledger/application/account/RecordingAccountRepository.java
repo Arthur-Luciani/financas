@@ -55,6 +55,41 @@ public class RecordingAccountRepository implements AccountRepository {
 	}
 
 	@Override
+	public List<Account> findPage(AccountFilter filter, int offset, int limit) {
+		return delegate.findPage(filter, offset, limit);
+	}
+
+	@Override
+	public List<Account> findWithParents(java.util.Collection<Long> ids) {
+		return delegate.findWithParents(ids);
+	}
+
+	@Override
+	public java.util.Map<Long, Integer> countActiveChildren(java.util.Collection<Long> parentIds) {
+		return delegate.countActiveChildren(parentIds);
+	}
+
+	@Override
+	public List<TreeRow> findActiveTree(AccountClass klass, int offset, int limit) {
+		return delegate.findActiveTree(klass, offset, limit);
+	}
+
+	@Override
+	public int countActiveTree(AccountClass klass) {
+		return delegate.countActiveTree(klass);
+	}
+
+	@Override
+	public List<Account> findArchivedCategories(AccountClass klass, int offset, int limit) {
+		return delegate.findArchivedCategories(klass, offset, limit);
+	}
+
+	@Override
+	public int countArchivedCategories(AccountClass klass) {
+		return delegate.countArchivedCategories(klass);
+	}
+
+	@Override
 	public List<Account> findNameCandidates(String name) {
 		return delegate.findNameCandidates(name);
 	}

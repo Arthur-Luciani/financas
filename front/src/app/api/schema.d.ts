@@ -1044,6 +1044,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/accounts/tree": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["tree"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/options/tops": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["tops"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/options/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["search_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/options/own": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["own"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/options/children": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["children"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2046,6 +2126,31 @@ export interface components {
             days: components["schemas"]["dev.financas.insights.domain.account.Day"][];
             months: components["schemas"]["dev.financas.insights.domain.account.MonthBook"][];
             highlights: components["schemas"]["dev.financas.insights.domain.account.Highlight"][];
+        };
+        "dev.financas.ledger.web.account.AccountController.TreeRowView": {
+            account: components["schemas"]["dev.financas.ledger.web.account.AccountView"];
+            /** Format: int32 */
+            rank: number;
+            /** Format: int32 */
+            siblings: number;
+        };
+        "dev.financas.ledger.web.account.AccountController.TreeView": {
+            rows: components["schemas"]["dev.financas.ledger.web.account.AccountController.TreeRowView"][];
+            /** Format: int32 */
+            total: number;
+        };
+        "dev.financas.ledger.web.account.AccountController.OptionView": {
+            account: components["schemas"]["dev.financas.ledger.web.account.AccountView"];
+            /** Format: int32 */
+            children: number;
+        };
+        "dev.financas.ledger.web.account.AccountController.HitView": {
+            account: components["schemas"]["dev.financas.ledger.web.account.AccountView"];
+            parent: components["schemas"]["dev.financas.ledger.web.account.AccountView"] | null;
+        };
+        "dev.financas.ledger.web.account.AccountController.SearchView": {
+            hits: components["schemas"]["dev.financas.ledger.web.account.AccountController.HitView"][];
+            exact: boolean;
         };
     };
     responses: never;
@@ -3162,7 +3267,14 @@ export interface operations {
         parameters: {
             query?: {
                 klass?: "ASSET" | "LIABILITY" | "EXPENSE" | "INCOME" | "EQUITY";
+                type?: "CHECKING" | "SAVINGS" | "PAYMENT" | "INVESTMENT" | "CASH" | "OWN_UNTRACKED" | "RECEIVABLE" | "CREDIT_CARD" | "LOAN" | "CATEGORY" | "SYSTEM";
+                ids?: number[];
+                parentId?: number;
+                tracked?: boolean;
+                children?: boolean;
                 includeArchived?: boolean;
+                offset?: number;
+                limit?: number;
             };
             header?: never;
             path?: never;
@@ -3862,6 +3974,117 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["dev.financas.insights.web.account.AccountActivityController.ActivityResponse"];
+                };
+            };
+        };
+    };
+    tree: {
+        parameters: {
+            query: {
+                klass: "ASSET" | "LIABILITY" | "EXPENSE" | "INCOME" | "EQUITY";
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["dev.financas.ledger.web.account.AccountController.TreeView"];
+                };
+            };
+        };
+    };
+    tops: {
+        parameters: {
+            query: {
+                klass: "ASSET" | "LIABILITY" | "EXPENSE" | "INCOME" | "EQUITY";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["dev.financas.ledger.web.account.AccountController.OptionView"][];
+                };
+            };
+        };
+    };
+    search_2: {
+        parameters: {
+            query: {
+                q: string;
+                direction?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["dev.financas.ledger.web.account.AccountController.SearchView"];
+                };
+            };
+        };
+    };
+    own: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["dev.financas.ledger.web.account.AccountView"][];
+                };
+            };
+        };
+    };
+    children: {
+        parameters: {
+            query: {
+                parent: number[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["dev.financas.ledger.web.account.AccountView"][];
                 };
             };
         };

@@ -1410,12 +1410,73 @@
             "enum" : [ "ASSET", "LIABILITY", "EXPENSE", "INCOME", "EQUITY" ]
           }
         }, {
+          "name" : "type",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "CHECKING", "SAVINGS", "PAYMENT", "INVESTMENT", "CASH", "OWN_UNTRACKED", "RECEIVABLE", "CREDIT_CARD", "LOAN", "CATEGORY", "SYSTEM" ]
+          }
+        }, {
+          "name" : "ids",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          }
+        }, {
+          "name" : "parentId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "tracked",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "name" : "children",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
           "name" : "includeArchived",
           "in" : "query",
           "required" : false,
           "schema" : {
             "type" : "boolean",
             "default" : false
+          }
+        }, {
+          "name" : "offset",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 200
           }
         } ],
         "responses" : {
@@ -2358,6 +2419,169 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/dev.financas.insights.web.account.AccountActivityController.ActivityResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/accounts/tree" : {
+      "get" : {
+        "tags" : [ "account-controller" ],
+        "operationId" : "tree",
+        "parameters" : [ {
+          "name" : "klass",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ASSET", "LIABILITY", "EXPENSE", "INCOME", "EQUITY" ]
+          }
+        }, {
+          "name" : "offset",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 50
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/dev.financas.ledger.web.account.AccountController.TreeView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/accounts/options/tops" : {
+      "get" : {
+        "tags" : [ "account-controller" ],
+        "operationId" : "tops",
+        "parameters" : [ {
+          "name" : "klass",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ASSET", "LIABILITY", "EXPENSE", "INCOME", "EQUITY" ]
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/dev.financas.ledger.web.account.AccountController.OptionView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/accounts/options/search" : {
+      "get" : {
+        "tags" : [ "account-controller" ],
+        "operationId" : "search_2",
+        "parameters" : [ {
+          "name" : "q",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "direction",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "OUT"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/dev.financas.ledger.web.account.AccountController.SearchView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/accounts/options/own" : {
+      "get" : {
+        "tags" : [ "account-controller" ],
+        "operationId" : "own",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/dev.financas.ledger.web.account.AccountView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/accounts/options/children" : {
+      "get" : {
+        "tags" : [ "account-controller" ],
+        "operationId" : "children",
+        "parameters" : [ {
+          "name" : "parent",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/dev.financas.ledger.web.account.AccountView"
+                  }
                 }
               }
             }
@@ -6436,6 +6660,83 @@
           }
         },
         "required" : [ "accountId", "balance", "balanceWithPending", "coverage", "days", "highlights", "lastAnchor", "months" ]
+      },
+      "dev.financas.ledger.web.account.AccountController.TreeRowView" : {
+        "type" : "object",
+        "properties" : {
+          "account" : {
+            "$ref" : "#/components/schemas/dev.financas.ledger.web.account.AccountView"
+          },
+          "rank" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "siblings" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "account", "rank", "siblings" ]
+      },
+      "dev.financas.ledger.web.account.AccountController.TreeView" : {
+        "type" : "object",
+        "properties" : {
+          "rows" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/dev.financas.ledger.web.account.AccountController.TreeRowView"
+            }
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "rows", "total" ]
+      },
+      "dev.financas.ledger.web.account.AccountController.OptionView" : {
+        "type" : "object",
+        "properties" : {
+          "account" : {
+            "$ref" : "#/components/schemas/dev.financas.ledger.web.account.AccountView"
+          },
+          "children" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "account", "children" ]
+      },
+      "dev.financas.ledger.web.account.AccountController.HitView" : {
+        "type" : "object",
+        "properties" : {
+          "account" : {
+            "$ref" : "#/components/schemas/dev.financas.ledger.web.account.AccountView"
+          },
+          "parent" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/dev.financas.ledger.web.account.AccountView"
+            }, {
+              "type" : "null"
+            } ]
+          }
+        },
+        "required" : [ "account", "parent" ]
+      },
+      "dev.financas.ledger.web.account.AccountController.SearchView" : {
+        "type" : "object",
+        "properties" : {
+          "hits" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/dev.financas.ledger.web.account.AccountController.HitView"
+            }
+          },
+          "exact" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "exact", "hits" ]
       }
     }
   }

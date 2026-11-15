@@ -6,8 +6,10 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.springframework.stereotype.Component;
 
@@ -99,7 +101,7 @@ public class SearchTransactionsUseCase {
 		}
 		List<Transaction> txs = inPeriod(from, to);
 		Map<Long, SearchLabels> labels = labels(txs);
-		TransactionSearch found = TransactionSearch.of(txs, filter, accounts.findAll(), labels);
+		TransactionSearch found = TransactionSearch.of(txs, filter, accountsOf(txs), labels);
 		return new Found(found, found.transactions().size(), labels);
 	}
 
@@ -124,12 +126,11 @@ public class SearchTransactionsUseCase {
 		Map<Long, SearchLabels> keptLabels = new HashMap<>();
 		BigDecimal spent = Money.ZERO;
 		int total = 0;
-		List<Account> plan = accounts.findAll();
 		for (int offset = 0;; offset += LOT) {
 			List<Long> ids = search.findIds(scope, offset, LOT);
 			List<Transaction> lot = transactions.findByIds(ids);
 			Map<Long, SearchLabels> labels = labels(lot);
-			TransactionSearch found = TransactionSearch.of(lot, filter, plan, labels);
+			TransactionSearch found = TransactionSearch.of(lot, filter, accountsOf(lot), labels);
 			for (Transaction tx : found.transactions()) {
 				if (total >= page.offset() && total < (long) page.offset() + page.limit()) {
 					kept.add(tx);
@@ -143,6 +144,15 @@ public class SearchTransactionsUseCase {
 			}
 		}
 		return new Found(new TransactionSearch(kept, spent), total, keptLabels);
+	}
+
+	/** As contas de contrapartida das transações (não o plano inteiro): é nelas que a busca olha a categoria. */
+	private List<Account> accountsOf(Collection<Transaction> txs) {
+		Set<Long> ids = new HashSet<>();
+		for (Transaction tx : txs) {
+			tx.counters().forEach(counter -> ids.add(counter.account().id()));
+		}
+		return accounts.findByIds(ids);
 	}
 
 	private Map<Long, SearchLabels> labels(Collection<Transaction> txs) {
