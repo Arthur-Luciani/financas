@@ -34,7 +34,7 @@ export class UndoService {
     this.api.undo(changeSetId).subscribe({
       next: (r) => {
         this.undone.update((n) => n + 1);
-        this.accounts.reload().subscribe();
+        this.accounts.invalidate();
         afterUndo?.();
         if (r.changeSetId === null) {
           this.toast.show('Nada mudou', 'O que essa alteração fez já não estava valendo.');

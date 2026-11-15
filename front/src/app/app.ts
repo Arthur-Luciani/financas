@@ -3,7 +3,6 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
 
-import { AccountStore } from './ledger/account-store';
 import { CATALOGS, VIEWS } from './navigation';
 import { SyncService } from './system/sync';
 import { OverviewStore } from './shared/overview-store';
@@ -47,7 +46,6 @@ export class App {
   protected readonly when = formatDateTime;
 
   constructor() {
-    inject(AccountStore).ensureLoaded();
     this.overview.refresh();
     this.update.start();
     this.mode.load();

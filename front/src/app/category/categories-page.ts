@@ -1,19 +1,29 @@
 import { Component, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
-import { Observable } from 'rxjs';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { Observable, combineLatest, switchMap } from 'rxjs';
 
 import { AccountStore } from '../ledger/account-store';
-import { AccountChange } from '../api/ledger-api';
+import { AccountChange, AccountTreePage, AccountTreeRow, LedgerApi } from '../api/ledger-api';
 import { apiMessage } from '../api/errors';
 import { Account } from '../api/types';
 import { UndoService } from '../shared/undo';
-import { CATEGORY_KEYS, accountTree } from '../ledger/accounts';
+import { CATEGORY_KEYS } from '../ledger/accounts';
+import { PAGE_SIZE, clampPage, pageCount, resetPageOnChange, urlPage } from '../shared/pagination';
 import { Dialog } from '../shared/ui/dialog';
+import { Pagination } from '../shared/ui/pagination';
 import { PageHeader } from '../shared/ui/page-header';
 import { SegmentOption, Segmented } from '../shared/ui/segmented';
 import { Tag } from '../shared/ui/tag';
 import { Tip } from '../shared/ui/tip';
 
 type Kind = 'EXPENSE' | 'INCOME';
+
+/** Uma mãe da página (nula se ela ficou na página anterior) com as filhas que estão nesta. */
+interface TreeItem {
+  top: AccountTreeRow | null;
+  children: AccountTreeRow[];
+  key: string | null;
+}
 
 /**
  * Gerenciar categorias (contas de despesa e de receita, ADR-0014, item 2), em duas abas: criar (de
@@ -23,12 +33,13 @@ type Kind = 'EXPENSE' | 'INCOME';
  */
 @Component({
   selector: 'app-categories-page',
-  imports: [Dialog, PageHeader, Segmented, Tag, Tip],
+  imports: [Dialog, PageHeader, Pagination, Segmented, Tag, Tip],
   templateUrl: './categories-page.html',
   styleUrl: './categories-page.css',
 })
 export class CategoriesPage {
   protected readonly store = inject(AccountStore);
+  private readonly api = inject(LedgerApi);
   private readonly undo = inject(UndoService);
 
   protected readonly kinds: SegmentOption<Kind>[] = [
@@ -43,22 +54,62 @@ export class CategoriesPage {
   protected readonly busy = signal(false);
   private readonly newTop = viewChild<ElementRef<HTMLInputElement>>('newTop');
 
-  private readonly ofKind = computed(() => this.store.all().filter((a) => a.category && a.klass === this.kind()));
+  /** A página aberta: a árvore das ativas e, nas últimas páginas, as arquivadas (#558, etapa 8). */
+  private readonly data = signal<AccountTreePage | null>(null);
+  protected readonly loading = signal(true);
+  private readonly url = urlPage();
+  protected readonly total = computed(() => this.data()?.total ?? 0);
+  protected readonly page = computed(() => clampPage(this.url.page(), pageCount(this.total())));
 
-  /** A árvore das ativas, com o atalho da revisão nas despesas de topo. */
-  protected readonly tree = computed(() =>
-    accountTree(this.ofKind().filter((a) => !a.archived)).map((node, i) => ({
-      ...node,
-      key: this.kind() === 'EXPENSE' ? (CATEGORY_KEYS[i] ?? null) : null,
-    })),
-  );
+  /**
+   * As mães da página com as filhas dela, na ordem; se a página começa numa filha (a mãe ficou na anterior), o primeiro
+   * item não tem a linha da mãe. O atalho da revisão é o lugar da despesa de topo.
+   */
+  protected readonly tree = computed<TreeItem[]>(() => {
+    const items: TreeItem[] = [];
+    for (const row of this.data()?.rows ?? []) {
+      if (row.rank < 0) {
+        continue;
+      }
+      if (row.account.parentId === null) {
+        items.push({ top: row, children: [], key: this.kind() === 'EXPENSE' ? (CATEGORY_KEYS[row.rank] ?? null) : null });
+      } else if (items.length === 0) {
+        items.push({ top: null, children: [row], key: null });
+      } else {
+        items[items.length - 1].children.push(row);
+      }
+    }
+    return items;
+  });
 
-  protected readonly archived = computed(() => this.ofKind().filter((a) => a.archived));
+  protected readonly archived = computed(() => (this.data()?.rows ?? []).filter((r) => r.rank < 0).map((r) => r.account));
 
   constructor() {
-    this.store.ensureLoaded();
     // o pop-up abre com o cursor no campo do nome
     effect(() => this.newTop()?.nativeElement.focus());
+    resetPageOnChange(this.url, () => this.kind());
+    // a página, a aba e qualquer alteração de conta (a `version` do cadastro) pedem a página ao servidor
+    combineLatest([toObservable(this.kind), toObservable(this.url.page), toObservable(this.store.version)])
+      .pipe(
+        switchMap(([kind, page]) => this.api.categoryTree(kind, (page - 1) * PAGE_SIZE, PAGE_SIZE)),
+        takeUntilDestroyed(),
+      )
+      .subscribe({
+        next: (page) => {
+          this.store.put(page.rows.map((r) => r.account));
+          this.data.set(page);
+          this.loading.set(false);
+          // a página passou do fim (arquivou ou desfez): vai para a última
+          const last = pageCount(page.total);
+          if (this.url.page() > last) this.url.go(last);
+        },
+        error: () => this.loading.set(false),
+      });
+  }
+
+  protected goTo(page: number): void {
+    this.url.go(page);
+    window.scrollTo?.({ top: 0 });
   }
 
   protected setKind(kind: Kind): void {

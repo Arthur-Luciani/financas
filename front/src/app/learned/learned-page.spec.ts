@@ -5,6 +5,7 @@ import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 
 import { account } from '../api/testing';
+import { flushAccountRequests } from '../ledger/testing';
 import { PayeeEntry, PayeePage, Preview, Rule, RuleEntry, StandardizeProposal } from '../api/types';
 import { RuleDialogStore } from '../shared/rule-dialog-store';
 import { SidePanels } from '../shared/side-panels';
@@ -190,6 +191,7 @@ describe('O que o Cofre aprendeu', () => {
   }
 
   function answer(): void {
+    flushAccountRequests(http, ACCOUNTS);
     for (const req of http.match(() => true)) {
       // o pedido que a tela trocou por outro (a busca ou a página mudou) já foi cancelado
       if (req.cancelled) continue;
@@ -203,6 +205,10 @@ describe('O que o Cofre aprendeu', () => {
 
   async function open(url = '/aprendido'): Promise<void> {
     await harness.navigateByUrl(url, LearnedPage);
+    answer();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    // os nomes das contas chegam num segundo pedido, em lote
     answer();
     await harness.fixture.whenStable();
     harness.detectChanges();

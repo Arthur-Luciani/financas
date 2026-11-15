@@ -1,4 +1,4 @@
-import { Component, Injectable, inject, signal } from '@angular/core';
+import { Component, Injectable, signal } from '@angular/core';
 import { Observable, of } from 'rxjs';
 
 import { ChipOption, Chips } from './chips';
@@ -28,8 +28,8 @@ import { AccountChange } from '../../api/ledger-api';
 import { Account, NewAccount } from '../../api/types';
 
 /**
- * No catálogo, o seletor mostra as categorias do livro, mas a que se cria fica só na página (id negativo): experimentar
- * não grava nada no livro.
+ * No catálogo, o seletor mostra as categorias do livro, mas a que se cria fica só no cache da página (id negativo): experimentar
+ * não grava nada no livro (e ela não entra na lista, que vem do servidor).
  */
 @Injectable()
 class CatalogAccounts extends AccountStore {
@@ -43,7 +43,7 @@ class CatalogAccounts extends AccountStore {
       type: account.type,
       category: true,
       parentId: account.parentId ?? null,
-      position: this.all().length,
+      position: 99,
       archived: false,
       system: null,
       openedOn: null,
@@ -51,7 +51,7 @@ class CatalogAccounts extends AccountStore {
       institution: null,
       identification: null,
     };
-    this.all.update((list) => [...list, created]);
+    this.put([created]);
     return of({ account: created, changeSetId: null });
   }
 }
@@ -203,8 +203,4 @@ export class ComponentsPage {
   protected readonly query = signal('');
   protected readonly toggleOn = signal(true);
   protected readonly extraOn = signal(false);
-
-  constructor() {
-    inject(AccountStore).ensureLoaded();
-  }
 }

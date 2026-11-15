@@ -1,13 +1,17 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, ElementRef, booleanAttribute, computed, inject, input, output, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, booleanAttribute, computed, effect, inject, input, output, signal, viewChild } from '@angular/core';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { catchError, debounceTime, distinctUntilChanged, map, of, switchMap } from 'rxjs';
 
+import { AccountOptions } from '../../ledger/account-options';
 import { AccountStore } from '../../ledger/account-store';
+import { AccountSearch, LedgerApi } from '../../api/ledger-api';
 import { apiMessage } from '../../api/errors';
 import { CATEGORY_KEYS, PickerGroup, pickerGroups } from '../../ledger/accounts';
 import { ComboList, comboKey } from '../combobox';
 import { normalize } from '../rule-text';
 import { Popover } from './popover';
-import { searchCategories } from '../category-search';
+import { subcategoryOf } from '../category-search';
 
 /** Uma linha da lista suspensa. */
 interface Row {
@@ -64,6 +68,8 @@ interface Row {
 })
 export class CategoryPicker {
   protected readonly accounts = inject(AccountStore);
+  private readonly suggestions = inject(AccountOptions);
+  private readonly api = inject(LedgerApi);
 
   /** A conta escolhida (topo = "Geral", subcategoria ou conta sua); null = sem categoria. */
   readonly value = input<number | null>(null);
@@ -119,7 +125,52 @@ export class CategoryPicker {
   /** o id da lista, para o `aria-controls` da busca */
   protected readonly listId = this.combo.id;
 
-  protected readonly groups = computed(() => pickerGroups(this.accounts.options(), this.direction(), this.exclude()));
+  /** O que a busca achou no servidor, com o texto a que responde (a busca espera o digitar parar). */
+  private readonly found = signal<{ q: string; result: AccountSearch } | null>(null);
+
+  constructor() {
+    this.suggestions.ensureTops();
+    // a lista aberta precisa das filhas das mães abertas (e, no `inline`, das do grupo principal)
+    effect(() => {
+      const ids = new Set(this.expanded());
+      const selectedTop = this.selectedTop();
+      if (selectedTop) {
+        ids.add(selectedTop.id);
+      }
+      if (this.inline()) {
+        this.groups()[0].nodes.forEach((n) => ids.add(n.account.id));
+      }
+      const withKids = this.groups()
+        .flatMap((g) => g.nodes)
+        .filter((n) => n.count > 0 && ids.has(n.account.id))
+        .map((n) => n.account.id);
+      this.suggestions.ensureChildren(withKids);
+    });
+    // a busca é do servidor: espera o digitar parar e descarta a resposta de um texto que já passou
+    toObservable(this.combo.query)
+      .pipe(
+        map((q) => q.trim()),
+        debounceTime(120),
+        distinctUntilChanged(),
+        switchMap((q) =>
+          q
+            ? this.api.searchOptions(q, this.direction()).pipe(
+                map((result) => ({ q, result })),
+                catchError(() => of(null)),
+              )
+            : of(null),
+        ),
+        takeUntilDestroyed(),
+      )
+      .subscribe((r) => {
+        this.found.set(r);
+        this.accounts.put(r?.result.hits.flatMap((h) => (h.parent ? [h.account, h.parent] : [h.account])) ?? []);
+        // as linhas mudaram: o alvo (a linha marcada) é outro
+        this.emitActive();
+      });
+  }
+
+  protected readonly groups = computed(() => pickerGroups(this.suggestions.options(), this.direction(), this.exclude()));
 
   /** As de topo do grupo principal, com os atalhos (só a sidebar). */
   readonly shortcuts = computed(() =>
@@ -168,8 +219,13 @@ export class CategoryPicker {
 
     if (q) {
       const name = this.query().trim();
-      const found = searchCategories(this.groups(), name);
-      for (const h of found.hits) {
+      const answer = this.found();
+      if (answer?.q !== name) {
+        // a resposta ainda não chegou: nada para escolher nem criar com o texto de antes
+        rows.push(row({ key: 'searching', label: 'Buscando…', heading: true, run: () => undefined }));
+        return this.markActive(rows);
+      }
+      for (const h of answer.result.hits) {
         rows.push(
           row({
             key: `${h.parent ? 's' : 'c'}${h.account.id}`,
@@ -181,9 +237,9 @@ export class CategoryPicker {
           }),
         );
       }
-      if (!found.exact) {
+      if (!answer.result.exact) {
         // "Lazer Natação": criar na mãe digitada vem antes de criar uma categoria com o texto todo
-        const under = found.under;
+        const under = subcategoryOf(this.groups(), name);
         if (under) {
           rows.push(
             row({
@@ -241,11 +297,12 @@ export class CategoryPicker {
       }
       for (const n of g.nodes) {
         const c = n.account;
-        const hasSubs = n.children.length > 0;
+        const hasSubs = n.count > 0;
         // no inline, as do grupo principal começam abertas e o clique as fecha
         const isOpen = hasSubs && toggled.has(c.id) !== (this.inline() && i === 0);
-        const inThis = value === c.id || n.children.some((s) => s.id === value);
-        const sub = n.children.find((s) => s.id === value);
+        const chosen = this.selected();
+        const sub = chosen && chosen.parentId === c.id ? chosen : undefined;
+        const inThis = value === c.id || sub !== undefined;
         rows.push(
           row({
             key: `c${c.id}`,
@@ -253,7 +310,7 @@ export class CategoryPicker {
             kbd: keyOf.get(c.id) ?? '',
             chevron: hasSubs ? (isOpen ? '▾' : '▸') : '',
             mother: hasSubs ? c.id : null,
-            hint: hasSubs && !isOpen ? (sub ? `› ${sub.name}` : `${n.children.length} sub`) : '',
+            hint: hasSubs && !isOpen ? (sub ? `› ${sub.name}` : `${n.count} sub`) : '',
             selected: inThis && !isOpen,
             accountId: hasSubs ? null : c.id,
             run: () => (hasSubs ? this.toggle(c.id) : this.pick(c.id)),
@@ -293,7 +350,8 @@ export class CategoryPicker {
 
   /** No compacto, um grupo fora do principal está aberto se o usuário o abriu (ou fechou o que tinha a escolha). */
   private groupOpen(i: number, g: PickerGroup): boolean {
-    const hasValue = g.nodes.some((n) => n.account.id === this.value() || n.children.some((s) => s.id === this.value()));
+    const chosen = this.selected();
+    const hasValue = g.nodes.some((n) => n.account.id === this.value() || n.account.id === chosen?.parentId);
     return this.toggledGroups().has(i) !== hasValue;
   }
 
@@ -357,7 +415,7 @@ export class CategoryPicker {
     if (!hit) {
       return false;
     }
-    if (hit.node.children.length > 0) {
+    if (hit.node.count > 0) {
       this.open(hit.node.account.id);
     } else {
       this.valueChange.emit(hit.node.account.id);

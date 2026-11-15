@@ -217,7 +217,6 @@ export class LearnedPage {
   private stepDirection: 1 | -1 = 1;
 
   constructor() {
-    this.accounts.ensureLoaded();
     this.listen();
     // o painel sai junto com a página
     inject(DestroyRef).onDestroy(() => this.panels.forget(this.owner));
