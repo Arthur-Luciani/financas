@@ -43,6 +43,65 @@ public class JdbcRuleRepository implements RuleRepository {
 	}
 
 	@Override
+	public List<Rule> findByIds(java.util.Collection<Long> ids) {
+		java.util.List<Long> all = List.copyOf(new java.util.TreeSet<>(ids));
+		java.util.List<Rule> found = new java.util.ArrayList<>();
+		for (int from = 0; from < all.size(); from += 400) {
+			found.addAll(jdbc.sql("SELECT * FROM rule WHERE id IN (:ids)")
+				.param("ids", all.subList(from, Math.min(all.size(), from + 400)))
+				.query((rs, i) -> map(rs))
+				.list());
+		}
+		found.sort(java.util.Comparator.comparingInt(Rule::priority).thenComparing(Rule::id));
+		return found;
+	}
+
+	@Override
+	public List<Rule> findByPayee(long payeeId) {
+		return jdbc.sql("SELECT * FROM rule WHERE payee_id = :payee ORDER BY priority, id")
+			.param("payee", payeeId)
+			.query((rs, i) -> map(rs))
+			.list();
+	}
+
+	@Override
+	public boolean existsWithPayee(long payeeId) {
+		return jdbc.sql("SELECT EXISTS (SELECT 1 FROM rule WHERE payee_id = :payee)")
+			.param("payee", payeeId)
+			.query(Integer.class)
+			.single() == 1;
+	}
+
+	@Override
+	public List<Rule> findByPriorityBetween(int from, int to) {
+		return jdbc.sql("SELECT * FROM rule WHERE priority BETWEEN :from AND :to ORDER BY priority, id")
+			.param("from", from)
+			.param("to", to)
+			.query((rs, i) -> map(rs))
+			.list();
+	}
+
+	@Override
+	public java.util.OptionalInt maxPriority() {
+		return extreme("max");
+	}
+
+	@Override
+	public java.util.OptionalInt minPriority() {
+		return extreme("min");
+	}
+
+	private java.util.OptionalInt extreme(String function) {
+		Integer value = jdbc.sql("SELECT " + function + "(priority) FROM rule").query(Integer.class).single();
+		return value == null ? java.util.OptionalInt.empty() : java.util.OptionalInt.of(value);
+	}
+
+	@Override
+	public int count() {
+		return jdbc.sql("SELECT count(*) FROM rule").query(Integer.class).single();
+	}
+
+	@Override
 	public Optional<Rule> findById(long id) {
 		return jdbc.sql("SELECT * FROM rule WHERE id = :id").param("id", id).query((rs, i) -> map(rs)).optional();
 	}

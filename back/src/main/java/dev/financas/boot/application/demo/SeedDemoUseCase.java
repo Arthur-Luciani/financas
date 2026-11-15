@@ -85,7 +85,7 @@ public class SeedDemoUseCase {
 	 * @return se semeou; num banco que já tem conexão, não faz nada
 	 */
 	public boolean seedIfEmpty() {
-		if (!connections.list().isEmpty()) {
+		if (connections.any()) {
 			return false;
 		}
 		Instant started = clock.instant();

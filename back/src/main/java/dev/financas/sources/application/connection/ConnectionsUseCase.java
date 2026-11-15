@@ -16,6 +16,9 @@ import dev.financas.sources.domain.connection.SourceKind;
 @Component
 public class ConnectionsUseCase {
 
+	/** O teto de uma página. */
+	static final int MAX_PAGE = 200;
+
 	private final ConnectionRepository connections;
 
 	private final SourceGateway gateway;
@@ -25,8 +28,14 @@ public class ConnectionsUseCase {
 		this.gateway = gateway;
 	}
 
-	public List<Connection> list() {
-		return connections.findAll();
+	/** Uma página das conexões (a lista do Sistema pagina como o Histórico). */
+	public List<Connection> list(int offset, int limit) {
+		return connections.findPage(Math.max(0, offset), Math.max(1, Math.min(limit, MAX_PAGE)));
+	}
+
+	/** Há alguma conexão? */
+	public boolean any() {
+		return !connections.findPage(0, 1).isEmpty();
 	}
 
 	/** A credencial da fonte está configurada? */

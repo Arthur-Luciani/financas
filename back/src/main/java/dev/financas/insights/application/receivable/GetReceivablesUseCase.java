@@ -44,9 +44,9 @@ public class GetReceivablesUseCase {
 
 	public Receivables receivables() {
 		LocalDate today = LocalDate.now(clock);
-		List<Receivable> debtors = accounts.findAll()
+		List<Receivable> debtors = accounts.findChildrenOfType(AccountType.RECEIVABLE)
 			.stream()
-			.filter(account -> account.type() == AccountType.RECEIVABLE && !account.isTopLevel() && !account.archived())
+			.filter(account -> !account.archived())
 			.map(account -> of(account, today))
 			.filter(receivable -> receivable.balance().signum() != 0)
 			.sorted(Comparator.comparing(Receivable::balance).reversed())

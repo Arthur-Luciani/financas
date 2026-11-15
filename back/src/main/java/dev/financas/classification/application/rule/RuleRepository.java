@@ -14,6 +14,27 @@ public interface RuleRepository {
 
 	Optional<Rule> findById(long id);
 
+	/** As regras com estes ids (as que não existem não vêm), em ordem de prioridade. */
+	List<Rule> findByIds(java.util.Collection<Long> ids);
+
+	/** As regras que têm o favorecido como condição, em ordem de prioridade (#558, etapa 6). */
+	List<Rule> findByPayee(long payeeId);
+
+	/** Alguma regra tem o favorecido como condição? */
+	boolean existsWithPayee(long payeeId);
+
+	/** As regras de prioridade entre {@code from} e {@code to}, inclusive, em ordem de prioridade. */
+	List<Rule> findByPriorityBetween(int from, int to);
+
+	/** A maior prioridade (a regra que vale por último); vazio sem regra. */
+	java.util.OptionalInt maxPriority();
+
+	/** A menor prioridade (a regra do topo da ordem manual); vazio sem regra. */
+	java.util.OptionalInt minPriority();
+
+	/** Quantas regras há. */
+	int count();
+
 	/**
 	 * A regra com esse id.
 	 *

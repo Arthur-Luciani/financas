@@ -6,6 +6,8 @@ import java.util.NoSuchElementException;
 import java.util.Optional;
 
 import dev.financas.ledger.domain.account.Account;
+import dev.financas.ledger.domain.account.AccountClass;
+import dev.financas.ledger.domain.account.AccountType;
 import dev.financas.ledger.domain.account.SystemAccount;
 
 /** Port das contas do Livro (inclusive categorias e contas de sistema). */
@@ -24,6 +26,33 @@ public interface AccountRepository {
 	default Account findExisting(long id) {
 		return findById(id).orElseThrow(() -> new NoSuchElementException("A conta " + id + " não existe"));
 	}
+
+	/**
+	 * As candidatas a ter o mesmo nome (#558, etapa 6): as de mesmo comprimento, para o domínio comparar sem diferenciar
+	 * caixa (o SQLite só dobra a caixa do ASCII).
+	 */
+	List<Account> findNameCandidates(String name);
+
+	/** As filhas da conta, por posição. */
+	List<Account> findChildren(long parentId);
+
+	/** Alguma conta tem esta como mãe? */
+	boolean hasChildren(long id);
+
+	/** As contas desta mãe (nulo: as de topo) e desta classe, por posição: as irmãs de quem nasce ou se move. */
+	List<Account> findSiblings(Long parentId, AccountClass klass);
+
+	/** A posição de uma conta nova entre as filhas de {@code parentId} (nulo: as de topo): depois da última. */
+	int nextPosition(Long parentId);
+
+	/** A conta de topo de um tipo (a mãe "A receber"), a primeira por posição; vazio se não há. */
+	Optional<Account> findTopLevelOfType(AccountType type);
+
+	/** As contas acompanhadas (de um fato, inclusive as encerradas), por posição. */
+	List<Account> findTracked();
+
+	/** As filhas de um tipo, ativas ou não, por posição (os devedores do racha). */
+	List<Account> findChildrenOfType(AccountType type);
 
 	/** A conta de sistema, criada pela migração. */
 	Account findSystem(SystemAccount code);

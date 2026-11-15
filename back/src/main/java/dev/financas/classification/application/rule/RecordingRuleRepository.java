@@ -57,6 +57,41 @@ public class RecordingRuleRepository implements RuleRepository {
 	}
 
 	@Override
+	public List<Rule> findByIds(java.util.Collection<Long> ids) {
+		return delegate.findByIds(ids);
+	}
+
+	@Override
+	public List<Rule> findByPayee(long payeeId) {
+		return delegate.findByPayee(payeeId);
+	}
+
+	@Override
+	public boolean existsWithPayee(long payeeId) {
+		return delegate.existsWithPayee(payeeId);
+	}
+
+	@Override
+	public List<Rule> findByPriorityBetween(int from, int to) {
+		return delegate.findByPriorityBetween(from, to);
+	}
+
+	@Override
+	public java.util.OptionalInt maxPriority() {
+		return delegate.maxPriority();
+	}
+
+	@Override
+	public java.util.OptionalInt minPriority() {
+		return delegate.minPriority();
+	}
+
+	@Override
+	public int count() {
+		return delegate.count();
+	}
+
+	@Override
 	public Optional<Rule> findById(long id) {
 		return delegate.findById(id);
 	}
