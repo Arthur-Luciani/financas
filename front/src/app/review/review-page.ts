@@ -235,7 +235,6 @@ export class ReviewPage {
   protected readonly joinQuestion = joinQuestion;
 
   constructor() {
-    this.accounts.ensureLoaded();
     // abrir outra pendente (escolher, pular, decidir) volta a lista para a página dela
     const openId = computed(() => this.current()?.transaction.id ?? null);
     effect(() => {

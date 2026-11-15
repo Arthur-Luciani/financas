@@ -4,6 +4,7 @@ import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@a
 import { provideRouter } from '@angular/router';
 
 import { ACCOUNTS, CINEMA, FUTEBOL, LAZER, MERCADO, account, counter, fact, outcome, transaction } from '../api/testing';
+import { flushAccountRequests } from '../ledger/testing';
 import { Account, ReviewItem, ReviewMonth, ReviewedItem, RuleSuggestion } from '../api/types';
 import { RuleDialogStore } from '../shared/rule-dialog-store';
 import { ReviewPage } from './review-page';
@@ -44,6 +45,7 @@ describe('revisão (tela)', () => {
 
   /** Responde as leituras da tela (contas, fila, sugestões, visão geral). */
   function answerReads(): void {
+    flushAccountRequests(http, accounts);
     for (const req of http.match((r) => r.method === 'GET')) {
       const url = req.request.url;
       if (url === '/api/accounts') req.flush(accounts);
@@ -71,6 +73,8 @@ describe('revisão (tela)', () => {
     search().focus();
     search().value = text;
     search().dispatchEvent(new Event('input'));
+    // a busca é do servidor e espera o digitar parar
+    await new Promise((r) => setTimeout(r, 160));
     await render();
   }
 

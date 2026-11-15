@@ -47,6 +47,8 @@ describe('tela Transações por favorecido', () => {
       fixture.detectChanges();
       answer();
       await fixture.whenStable();
+      // a busca espera um instante (o debounce) antes de pedir
+      await new Promise((r) => setTimeout(r, 5));
     }
     fixture.detectChanges();
   }
@@ -188,6 +190,8 @@ describe('tela Transações com mais de 50 linhas', () => {
         else if (url === '/api/transactions/search') req.flush(MANY);
       }
       await fixture.whenStable();
+      // a busca espera um instante (o debounce) antes de pedir
+      await new Promise((r) => setTimeout(r, 5));
     }
     fixture.detectChanges();
   }

@@ -4,6 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideRouter } from '@angular/router';
 
 import { ACCOUNTS, A_CLASSIFICAR, LAZER, SALDO_INICIAL, MERCADO, counter, fact, transaction, outcome } from '../api/testing';
+import { flushAccountRequests } from '../ledger/testing';
 import { OrderResult, Resolution, Rule, RuleEntry, RuleSuggestion, Transaction } from '../api/types';
 import { RuleDialogStore } from '../shared/rule-dialog-store';
 import { ToastStore } from '../shared/toast';
@@ -70,6 +71,7 @@ describe('sidebar de correção (tela)', () => {
 
   /** Responde o que a sidebar pede (contas, transação, resolução, regras, histórico). */
   function answerReads(): void {
+    flushAccountRequests(http);
     for (const req of http.match(() => true)) {
       const url = req.request.url;
       if (req.request.method !== 'GET') continue;

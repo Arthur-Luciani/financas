@@ -11,14 +11,14 @@
     <select class="select category-filter" aria-label="Filtrar por categoria" [value]="categoryFilter()" (change)="onCategory($event)">
       <option value="">Todas as categorias</option>
       <optgroup label="Despesas">
-        @for (n of accounts.options().expenses; track n.account.id) {
+        @for (n of categoryOptions().expenses; track n.account.id) {
         <option [value]="n.account.id">{{ n.account.name }}</option>
         @for (c of n.children; track c.id) {
         <option [value]="c.id">&nbsp;&nbsp;&nbsp;{{ n.account.name }} › {{ c.name }}</option>
         } }
       </optgroup>
       <optgroup label="Receitas">
-        @for (n of accounts.options().incomes; track n.account.id) {
+        @for (n of categoryOptions().incomes; track n.account.id) {
         <option [value]="n.account.id">{{ n.account.name }}</option>
         @for (c of n.children; track c.id) {
         <option [value]="c.id">&nbsp;&nbsp;&nbsp;{{ n.account.name }} › {{ c.name }}</option>

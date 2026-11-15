@@ -4,7 +4,8 @@ import { Observable } from 'rxjs';
 import { AccountStore } from '../ledger/account-store';
 import { ClassificationApi } from '../api/classification-api';
 import { apiMessage } from '../api/errors';
-import { Channel, Preview, PreviewChange, RuleDraft, RuleEntry } from '../api/types';
+import { LedgerApi } from '../api/ledger-api';
+import { Account, Channel, Preview, PreviewChange, RuleDraft, RuleEntry } from '../api/types';
 import { capitalize, formatDayMonth, maskAmounts } from '../shared/format';
 import { Money } from '../shared/ui/money';
 import { Popover } from '../shared/ui/popover';
@@ -64,6 +65,8 @@ export type RulePreviewFn = (rule: RuleDraft, options: { payeeOfTransaction: boo
 export class RuleEditor {
   private readonly api = inject(ClassificationApi);
   protected readonly accounts = inject(AccountStore);
+  /** As contas acompanhadas, para a condição "Conta". */
+  protected readonly tracked = signal<Account[]>([]);
 
   /** a regra que já existe; null = uma regra nova */
   readonly entry = input<RuleEntry | null>(null);
@@ -148,13 +151,15 @@ export class RuleEditor {
     if (!('rule' in p)) return '';
     return ruleDescription(p.rule, p.payeeOfTransaction, {
       payee: (id) => this.payees().find((x) => x.id === id)?.name ?? 'o cadastrado',
-      account: (id) => this.accounts.tracked().find((a) => a.id === id)?.name ?? '',
+      account: (id) => this.accounts.get(id)?.name ?? '',
       category: (id) => this.accounts.categoryLabel(id),
     });
   });
 
   constructor() {
-    this.accounts.ensureLoaded();
+    inject(LedgerApi)
+      .trackedAccounts()
+      .subscribe({ next: (list) => this.tracked.set(list), error: () => this.tracked.set([]) });
     afterNextRender(() => {
       if (this.autofocus()) {
         this.host.nativeElement.querySelector<HTMLElement>('.conds select, .conds input, .conds button:not(.x-btn)')?.focus();

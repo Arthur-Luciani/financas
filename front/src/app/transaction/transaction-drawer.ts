@@ -215,7 +215,6 @@ export class TransactionDrawer {
   }
 
   constructor() {
-    this.accounts.ensureLoaded();
     if (typeof window.matchMedia === 'function') {
       const query = window.matchMedia('(max-width: 760px)');
       this.phone.set(query.matches);

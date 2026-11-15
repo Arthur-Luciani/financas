@@ -16,6 +16,35 @@ public interface AccountRepository {
 	/** Todas as contas, de todas as classes, inclusive arquivadas, por posição. */
 	List<Account> findAll();
 
+	/** Uma página das contas que passam no filtro, por posição (#558, etapa 8). */
+	List<Account> findPage(AccountFilter filter, int offset, int limit);
+
+	/** As contas com estes ids e as mães delas (as que não existem não vêm), por posição. */
+	List<Account> findWithParents(Collection<Long> ids);
+
+	/** Quantas filhas ativas (não arquivadas, não encerradas) cada mãe tem; sem filha, a mãe não vem. */
+	java.util.Map<Long, Integer> countActiveChildren(Collection<Long> parentIds);
+
+	/** Uma categoria da árvore da tela Categorias, com o lugar dela entre as irmãs ativas. */
+	record TreeRow(Account account, int rank, int siblings) {
+	}
+
+	/**
+	 * Uma página da árvore das categorias ativas de uma classe: cada mãe seguida das filhas, por posição.
+	 *
+	 * @param klass despesa ou receita
+	 */
+	List<TreeRow> findActiveTree(AccountClass klass, int offset, int limit);
+
+	/** Quantas categorias ativas a árvore tem. */
+	int countActiveTree(AccountClass klass);
+
+	/** Uma página das categorias arquivadas de uma classe (mães e filhas, juntas), por posição. */
+	List<Account> findArchivedCategories(AccountClass klass, int offset, int limit);
+
+	/** Quantas categorias arquivadas a classe tem. */
+	int countArchivedCategories(AccountClass klass);
+
 	Optional<Account> findById(long id);
 
 	/**

@@ -1,6 +1,7 @@
 import { Component, ElementRef, computed, effect, inject, input, signal } from '@angular/core';
 import { Router } from '@angular/router';
 
+import { AccountOptions } from '../ledger/account-options';
 import { AccountStore } from '../ledger/account-store';
 import { endOfMonth } from '../shared/format';
 import { InsightsApi } from '../api/insights-api';
@@ -88,6 +89,9 @@ export class TransactionsPage {
   private readonly api = inject(InsightsApi);
   protected readonly overview = inject(OverviewStore);
   protected readonly accounts = inject(AccountStore);
+  private readonly accountOptions = inject(AccountOptions);
+  /** As categorias do filtro, com as filhas (as de topo e as filhas de cada uma, carregadas sob demanda). */
+  protected readonly categoryOptions = this.accountOptions.options;
   protected readonly drawer = inject(TransactionDrawerStore);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly columns: Column[] = [
@@ -211,7 +215,7 @@ export class TransactionsPage {
   protected readonly monthName = monthName;
 
   constructor() {
-    this.accounts.ensureLoaded();
+    this.accountOptions.ensureAllChildren();
     // ↑/↓ no painel: a lista segue a transação aberta, rolando com folga (a navegação fica na página; a
     // paginação é do clique); passando da última linha, mostra os controles de página
     afterEachStep(this.drawer.reveal, () =>

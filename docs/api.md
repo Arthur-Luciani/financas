@@ -11,7 +11,9 @@ erros no formato `{code, message}`.
 
 | Método | Rota | O que faz |
 |---|---|---|
-| `GET` `POST` | `/api/accounts` | Contas e categorias (`klass`, `includeArchived`); cria |
+| `GET` `POST` | `/api/accounts` | Uma página de contas e categorias (`klass`, `type`, `ids` (até 100, com as mães), `parentId`, `children`, `tracked`, `includeArchived`, `limit` até 200, `offset`); cria. Nunca o plano inteiro (#558) |
+| `GET` | `/api/accounts/options/tops` · `/children` · `/own` · `/search` | O seletor sob demanda: as de topo de uma classe com a contagem de filhas · as filhas de umas mães (`parent`) · as suas contas · a busca pelo caminho (`q`, `direction`) |
+| `GET` | `/api/accounts/tree` | A tela Categorias em páginas de linhas (`klass`, `offset`, `limit`): a árvore das ativas, com o lugar entre as irmãs, e depois as arquivadas |
 | `PATCH` | `/api/accounts/{id}` | Renomeia, arquiva, restaura |
 | `POST` | `/api/accounts/{id}/move` · `/close` | Reordena · encerra |
 | `GET` | `/api/accounts/{id}/balance` | Saldo numa data (efetivado ou com pendentes) |
